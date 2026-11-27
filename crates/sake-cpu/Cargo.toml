@@ -7,13 +7,13 @@ rust-version.workspace = true
 repository.workspace = true
 description = "x86-32 の命令の意味定義と参照実行器。OS・ホスト・kome のどれにも依存しない"
 
-# 依存を持たない。sake-lint の cpu-no-deps が確かめる。
+# 依存を持たない。sake-lint の ARCH001-dependencies が architecture.toml と照合する。
 [dependencies]
 
 [dev-dependencies]
 proptest.workspace = true
 
-# 作業場の規則から arithmetic_side_effects だけを外した表 (sake-lint の required-lints が照合する)。
+# 作業場の規則から arithmetic_side_effects だけを外した表 (docs/exceptions.toml の例外。sake-lint の required-lints が照合する)。
 # この crate は整数演算そのものを定義する。演算が止まらないことは、lint の代わりに Kani の
 # 証明 (src/proofs.rs の *_never_panics) が全ての入力について確かめる。
 [lints.rust]

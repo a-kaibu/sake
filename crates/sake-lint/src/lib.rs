@@ -7,6 +7,7 @@
 //! 依存の向き、kome の固定、lint を緩めないこと、書いて済ませないこと、台帳と実装の一致。
 
 mod arch;
+mod exceptions;
 mod rules;
 #[cfg(test)]
 mod tests;

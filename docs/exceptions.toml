@@ -1,0 +1,33 @@
+# 規則の例外の台帳。sake-lint の exceptions-ledger が照合する。
+#
+# 例外は、規則を外す場所と理由だけでなく、外した分を何が代わりに確かめるかを持つ。
+# - rule: 外す規則の名前 (sake-lint --list の名前)。
+# - location: 外す場所 (ファイルまたはディレクトリ)。
+# - omits: required-lints の例外で、外す lint の名前。
+# - reason: なぜ外すか。
+# - covered_by: 代わりに確かめる試験・証明。`ファイル#関数名` で、その関数が実在すること。
+#
+# 台帳に無い逸脱は、それぞれの規則が拒む。台帳の項目は、逸脱が無くなったら消す
+# (消し忘れも exceptions-ledger が拒む)。
+
+[[exception]]
+rule = "required-lints"
+location = "crates/sake-cpu/Cargo.toml"
+omits = ["arithmetic_side_effects"]
+reason = "整数演算そのものを定義する crate で、x86 の演算を Rust の演算でそのまま書く"
+covered_by = [
+    "crates/sake-cpu/src/proofs.rs#add_and_sub_stay_in_width",
+    "crates/sake-cpu/src/proofs.rs#unary_operations_stay_in_width",
+    "crates/sake-cpu/src/proofs.rs#shifts_never_panic_and_stay_in_width",
+    "crates/sake-cpu/src/proofs.rs#multiplications_never_panic_and_stay_in_width",
+    "crates/sake-cpu/src/proofs.rs#signed_division_never_panics",
+    "crates/sake-cpu/src/proofs.rs#decode_prefixes_never_panic",
+    "crates/sake-cpu/tests/decode.rs#every_three_byte_start_decodes_without_panicking",
+    "crates/sake-cpu/tests/divide.rs#unsigned_division_is_exact_in_32_bits",
+]
+
+[[exception]]
+rule = "ARCH005-unsafe"
+location = "checks/x86-oracle"
+reason = "命令を実 CPU で動かすため、機械語を実行できるメモリへ置いて呼ぶ。ワークスペースの外に置き、sake は依存しない"
+covered_by = ["checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu"]

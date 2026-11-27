@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch};
+use crate::{Repo, Report, Rule, arch, exceptions};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -90,6 +90,28 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(ROOT_MANIFEST, |text| text.replace("arithmetic_side_effects = \"deny\"", "arithmetic_side_effects = \"warn\"")),
             |repo| repo.edit(CPU_MANIFEST, |text| text.replace("unsafe_code = \"forbid\"\n", "")),
             |repo| repo.edit(TESTKIT_MANIFEST, |text| text.replace("[lints]\nworkspace = true", "")),
+            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("omits = [\"arithmetic_side_effects\"]", "omits = [\"arithmetic_side_effects\", \"panic\"]")),
+            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"crates/sake-cpu/Cargo.toml\"", "location = \"crates/sake/Cargo.toml\"")),
+        ],
+    },
+    Rule {
+        id: "unsafe-outside-workspace",
+        about: "ワークスペースの外 (checks/) の unsafe は、docs/exceptions.toml に例外がある所だけ",
+        check: unsafe_outside,
+        breaks: &[
+            |repo| repo.append("checks/other/src/lib.rs", &["pub fn f() { uns", "afe {} }"].concat()),
+            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"checks/x86-oracle\"", "location = \"checks/gone\"")),
+        ],
+    },
+    Rule {
+        id: "exceptions-ledger",
+        about: "例外は既知の規則・実在する場所・理由・実在する代わりの試験を持つ",
+        check: exceptions::ledger,
+        breaks: &[
+            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("rule = \"required-lints\"", "rule = \"no-such-rule\"", 1)),
+            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("#add_and_sub_stay_in_width", "#add_and_sub_are_right", 1)),
+            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.lines().filter(|line| !line.starts_with("reason")).map(|line| format!("{line}\n")).collect()),
+            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"checks/x86-oracle\"", "location = \"checks/x86-gone\"")),
         ],
     },
     Rule {
@@ -223,22 +245,56 @@ const REQUIRED: [&str; 13] = [
 
 fn required_lints(repo: &Repo, report: &mut Report) {
     let root = repo.text(ROOT_MANIFEST);
-    for lint in REQUIRED.iter().chain(&["arithmetic_side_effects = \"deny\""]) {
+    let all: Vec<&str> = REQUIRED.iter().copied().chain(["arithmetic_side_effects = \"deny\""]).collect();
+    for lint in &all {
         if !root.contains(lint) {
             report.add(ROOT_MANIFEST, 1, format!("ワークスペースの lint に `{lint}` が無い"));
         }
     }
-    // sake-cpu は演算の意味をそのまま書くため arithmetic_side_effects だけを外し、その代わりを
-    // Kani の証明 (proofs-listed) が担う。それ以外はワークスペースと同じ。
-    let cpu = repo.text(CPU_MANIFEST);
-    for lint in REQUIRED {
-        if !cpu.contains(lint) {
-            report.add(CPU_MANIFEST, 1, format!("sake-cpu の lint に `{lint}` が無い"));
+    // 自分の表を持つ crate は、docs/exceptions.toml の例外が外した lint の他は全てを持つ。
+    let ledger = exceptions::exceptions(repo, report);
+    for (path, text) in repo.under("crates/", "/Cargo.toml") {
+        let exception = exceptions::find(&ledger, "required-lints", path);
+        if text.contains("[lints]\nworkspace = true") {
+            if exception.is_some() {
+                report.add(path, 1, "ワークスペースの表を使っているのに docs/exceptions.toml に例外がある (消す)");
+            }
+            continue;
+        }
+        let Some(exception) = exception else {
+            report.add(path, 1, "`[lints] workspace = true` が無く、docs/exceptions.toml にも例外が無い");
+            continue;
+        };
+        for lint in &all {
+            let name = lint.split(' ').next().unwrap_or("");
+            let omitted = exception.omits.iter().any(|omit| omit == name);
+            match (text.contains(lint), omitted) {
+                (false, false) => report.add(path, 1, format!("lint の表に `{lint}` が無い (例外が外したのは {:?} だけ)", exception.omits)),
+                (true, true) => report.add(path, 1, format!("`{name}` は表にあるのに例外が外している (例外から消す)")),
+                (true, false) | (false, true) => {}
+            }
         }
     }
-    for (path, text) in repo.under("crates/", "Cargo.toml") {
-        if path != CPU_MANIFEST && !text.contains("[lints]\nworkspace = true") {
-            report.add(path, 1, "`[lints] workspace = true` が無い");
+}
+
+/// ワークスペースの外 (checks/) の unsafe は、docs/exceptions.toml の例外がある所だけ。
+fn unsafe_outside(repo: &Repo, report: &mut Report) {
+    let ledger = exceptions::exceptions(repo, report);
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    for (path, text) in repo.under("checks/", ".rs") {
+        let Some(dir) = path.splitn(3, '/').take(2).reduce(|_, name| name).map(|name| format!("checks/{name}")) else { continue };
+        let uses = arch::code_lines(text).any(|(_, code)| code.split(|c: char| !c.is_alphanumeric() && c != '_').any(|word| word == "unsafe"));
+        if !uses {
+            continue;
+        }
+        seen.insert(dir.clone());
+        if exceptions::find(&ledger, "ARCH005-unsafe", &dir).is_none() {
+            report.add(path, 1, format!("unsafe: {dir} は docs/exceptions.toml に ARCH005-unsafe の例外が無い"));
+        }
+    }
+    for exception in ledger.iter().filter(|exception| exception.rule == "ARCH005-unsafe") {
+        if exception.location.starts_with("checks/") && !seen.contains(&exception.location) {
+            report.add(exceptions::EXCEPTIONS, exception.line, format!("{} はもう unsafe を使わない (例外を消す)", exception.location));
         }
     }
 }
