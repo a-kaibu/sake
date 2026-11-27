@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch, exceptions, ledger, scope, size};
+use crate::{Repo, Report, Rule, arch, exceptions, ledger, replay, scope, size};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -74,11 +74,20 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "kome-pinned",
         about: "kome はワークスペースの一か所で、revision を固定して指定する",
-        check: kome_pinned,
+        check: replay::kome_pinned,
         breaks: &[
             |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "branch = \"main\"")),
             |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "rev = \"d74ea60\"")),
             |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
+        ],
+    },
+    Rule {
+        id: "replay-complete",
+        about: "記録が名乗る kome の revision はワークスペースと同じ。ホストの契約に既定の実装を書かない",
+        check: replay::replay_complete,
+        breaks: &[
+            |repo| repo.edit(replay::TRACE_RS, |text| text.replace("pub const KOME_REVISION: &str = \"", "pub const KOME_REVISION: &str = \"0")),
+            |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, steps: u64);", "    fn ran(&mut self, steps: u64) {\n        let _ = steps;\n    }")),
         ],
     },
     Rule {
@@ -253,27 +262,6 @@ pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
     out
 }
 
-
-fn kome_pinned(repo: &Repo, report: &mut Report) {
-    let pinned = repo.text(ROOT_MANIFEST).lines().enumerate().find(|(_, line)| line.starts_with("kome = "));
-    match pinned {
-        None => report.add(ROOT_MANIFEST, 1, "ワークスペースに kome の指定が無い"),
-        Some((at, line)) => {
-            let rev = line.split("rev = \"").nth(1).and_then(|rest| rest.split('"').next()).unwrap_or("");
-            let full = rev.len() == 40 && rev.bytes().all(|byte| byte.is_ascii_hexdigit());
-            if !full || line.contains("branch") || line.contains("tag") || !line.contains("git = \"https://github.com/komodaru/kome\"") {
-                report.add(ROOT_MANIFEST, at.saturating_add(1), "kome は komodaru/kome の 40 桁の revision で固定する");
-            }
-        }
-    }
-    for (path, text) in repo.under("crates/", "Cargo.toml") {
-        for (at, line) in text.lines().enumerate() {
-            if line.trim_start().starts_with("kome") && !line.contains("kome.workspace = true") {
-                report.add(path, at.saturating_add(1), "kome はワークスペースの指定 (`kome.workspace = true`) だけを使う");
-            }
-        }
-    }
-}
 
 /// どのクレートでも拒否する lint。
 const REQUIRED: [&str; 13] = [

@@ -10,6 +10,7 @@
 //! | [`mem`] | ゲストのメモリへの経路 (kome の対応づけと内容) |
 //! | [`run`] | 実行統括 |
 //! | [`end`] | 実行の終わり方 |
+//! | [`trace`] | 記録と再生 (ホストとのやり取りの列) |
 //!
 //! 依存の向きは sake → kome と sake → sake-cpu だけである。
 
@@ -21,4 +22,5 @@ pub mod mem;
 pub mod pe;
 pub mod run;
 pub mod svc;
+pub mod trace;
 pub mod win;

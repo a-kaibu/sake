@@ -1,0 +1,70 @@
+//! kome の固定と、記録と再生の完全さ: kome は一か所で revision を固定し、記録が名乗る
+//! ランタイムの revision はそれと同じで、ホストの契約の全ての要求が記録を通ること。
+
+use crate::{Repo, Report};
+
+const ROOT_MANIFEST: &str = "Cargo.toml";
+/// 記録と再生の入口。
+pub(crate) const TRACE_RS: &str = "crates/sake/src/trace/mod.rs";
+/// ホストの契約。
+pub(crate) const HOST_RS: &str = "crates/sake/src/host/mod.rs";
+/// 記録・再生されるホストの契約。
+const TRAITS: [&str; 3] = ["pub trait Storage", "pub trait Clock", "pub trait Console"];
+
+/// 記録の revision がワークスペースの kome と同じで、ホストの契約に既定の実装が無い
+/// (記録・再生のホストが全ての要求を自分で実装し、記録を通らない要求が無い)。
+pub fn replay_complete(repo: &Repo, report: &mut Report) {
+    let rev = repo
+        .text(ROOT_MANIFEST)
+        .lines()
+        .find(|line| line.starts_with("kome = "))
+        .and_then(|line| line.split("rev = \"").nth(1))
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or("");
+    let constant = repo.text(TRACE_RS).lines().enumerate().find(|(_, line)| line.starts_with("pub const KOME_REVISION: &str = "));
+    match constant {
+        None => report.add(TRACE_RS, 1, "記録が名乗る kome の revision (KOME_REVISION) が無い"),
+        Some((at, line)) if !line.contains(&format!("\"{rev}\"")) || rev.is_empty() => {
+            report.add(TRACE_RS, at.saturating_add(1), format!("KOME_REVISION をワークスペースの kome の revision {rev} に合わせる"));
+        }
+        Some(_) => {}
+    }
+    let host = repo.text(HOST_RS);
+    for name in TRAITS {
+        let Some(start) = host.lines().position(|line| line.starts_with(name)) else {
+            report.add(HOST_RS, 1, format!("ホストの契約 `{name}` が無い"));
+            continue;
+        };
+        for (at, line) in host.lines().enumerate().skip(start.saturating_add(1)) {
+            if line.starts_with('}') {
+                break;
+            }
+            let code = line.trim();
+            if code.starts_with("fn ") && !code.ends_with(';') {
+                report.add(HOST_RS, at.saturating_add(1), "ホストの契約に既定の実装を書かない (記録と再生のホストを通らない要求になる)");
+            }
+        }
+    }
+}
+
+/// kome はワークスペースの一か所で、komodaru/kome の 40 桁の revision で固定する。
+pub fn kome_pinned(repo: &Repo, report: &mut Report) {
+    let pinned = repo.text(ROOT_MANIFEST).lines().enumerate().find(|(_, line)| line.starts_with("kome = "));
+    match pinned {
+        None => report.add(ROOT_MANIFEST, 1, "ワークスペースに kome の指定が無い"),
+        Some((at, line)) => {
+            let rev = line.split("rev = \"").nth(1).and_then(|rest| rest.split('"').next()).unwrap_or("");
+            let full = rev.len() == 40 && rev.bytes().all(|byte| byte.is_ascii_hexdigit());
+            if !full || line.contains("branch") || line.contains("tag") || !line.contains("git = \"https://github.com/komodaru/kome\"") {
+                report.add(ROOT_MANIFEST, at.saturating_add(1), "kome は komodaru/kome の 40 桁の revision で固定する");
+            }
+        }
+    }
+    for (path, text) in repo.under("crates/", "Cargo.toml") {
+        for (at, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with("kome") && !line.contains("kome.workspace = true") {
+                report.add(path, at.saturating_add(1), "kome はワークスペースの指定 (`kome.workspace = true`) だけを使う");
+            }
+        }
+    }
+}

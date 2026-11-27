@@ -243,7 +243,7 @@ impl Storage for FakeHost {
         if waiting.deliveries == 0 { Some(self.waiting.remove(at).finished) } else { Some(waiting.finished.clone()) }
     }
 
-    fn next_ready(&self) -> Option<Instant> {
+    fn next_ready(&mut self) -> Option<Instant> {
         self.waiting.iter().map(|waiting| waiting.ready).min()
     }
 }

@@ -1,34 +1,44 @@
 //! sake のコマンド。
 //!
-//! `sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>]`: 実行ファイルを、`--root`
-//! (既定は実行ファイルのあるディレクトリ) を C:\ として実行し、ゲストの終了コードで終わる。
-//! ゲストの終了以外の終わり方は標準エラーに書き、終了コード 125 で終わる。
+//! - `sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>]`: 実行ファイルを、`--root`
+//!   (既定は実行ファイルのあるディレクトリ) を C:\ として実行し、ゲストの終了コードで終わる。
+//!   ゲストの終了以外の終わり方は標準エラーに書き、終了コード 125 で終わる。
+//! - `sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>]`: `run` と同じく
+//!   実行し、ホストとのやり取りを `<記録>` へ書く。
+//! - `sake replay <実行ファイル> <記録>`: 記録を再生し、記録と同じ実行になったかを確かめる。
+//!   同じなら 0、違えば 1 で終わる。
+//! - `sake minimize <実行ファイル> <記録> <出力>`: 同じ終わり方の、縮めた記録を `<出力>` へ書く。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use sake::end::End;
 use sake::host::native::NativeHost;
-use sake::run::{Options, run};
+use sake::run::{Options, Outcome, run};
+use sake::trace::{self, ReplayError, text};
 
 /// ゲストの終了以外で終わったときの終了コード。
 const NOT_EXITED: u8 = 125;
 /// 引数の誤り。
 const USAGE: u8 = 2;
+/// 再生が記録と違った。
+const MISMATCH: u8 = 1;
 
-struct Args {
-    exe: PathBuf,
-    root: Option<PathBuf>,
-    steps: Option<u64>,
+const HELP: &str = "使い方:
+  sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>]
+  sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>]
+  sake replay <実行ファイル> <記録>
+  sake minimize <実行ファイル> <記録> <出力>";
+
+enum Command {
+    Run { exe: PathBuf, root: Option<PathBuf>, steps: Option<u64>, record: Option<PathBuf> },
+    Replay { exe: PathBuf, trace: PathBuf },
+    Minimize { exe: PathBuf, trace: PathBuf, out: PathBuf },
 }
 
-fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
-    match args.next().as_deref() {
-        Some("run") => {}
-        Some(other) => return Err(format!("知らないコマンド: {other}")),
-        None => return Err("コマンドがありません".to_owned()),
-    }
-    let mut exe = None;
+fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
+    let command = args.next().ok_or("コマンドがありません")?;
+    let mut positional = Vec::new();
     let mut root = None;
     let mut steps = None;
     while let Some(arg) = args.next() {
@@ -38,36 +48,52 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 let value = args.next().ok_or("--steps の値がありません")?;
                 steps = Some(value.parse::<u64>().map_err(|error| format!("--steps の値 {value}: {error}"))?);
             }
-            _ if exe.is_none() => exe = Some(PathBuf::from(arg)),
-            _ => return Err(format!("余分な引数: {arg}")),
+            _ => positional.push(PathBuf::from(arg)),
         }
     }
-    Ok(Args { exe: exe.ok_or("実行ファイルがありません")?, root, steps })
+    let options = root.is_some() || steps.is_some();
+    let mut positional = positional.into_iter();
+    let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
+    let parsed = match command.as_str() {
+        "run" => Command::Run { exe: next("実行ファイル")?, root, steps, record: None },
+        "record" => Command::Run { exe: next("実行ファイル")?, record: Some(next("記録")?), root, steps },
+        "replay" | "minimize" if options => return Err(format!("{command} は記録の設定で実行する (--root・--steps は使えない)")),
+        "replay" => Command::Replay { exe: next("実行ファイル")?, trace: next("記録")? },
+        "minimize" => Command::Minimize { exe: next("実行ファイル")?, trace: next("記録")?, out: next("出力")? },
+        other => return Err(format!("知らないコマンド: {other}")),
+    };
+    match positional.next() {
+        Some(extra) => Err(format!("余分な引数: {}", extra.display())),
+        None => Ok(parsed),
+    }
 }
 
-fn main() -> ExitCode {
-    let args = match parse(std::env::args().skip(1)) {
-        Ok(args) => args,
-        Err(message) => {
-            eprintln!("sake: {message}\n使い方: sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>]");
-            return ExitCode::from(USAGE);
-        }
-    };
-    let exe = match std::fs::read(&args.exe) {
-        Ok(exe) => exe,
-        Err(error) => {
-            eprintln!("sake: {}: {error}", args.exe.display());
-            return ExitCode::from(USAGE);
-        }
-    };
-    let root = args.root.unwrap_or_else(|| args.exe.parent().map(PathBuf::from).unwrap_or_default());
-    let mut host = NativeHost::new(root);
-    let mut options = Options::default();
-    if let Some(steps) = args.steps {
-        options.step_limit = steps;
-    }
-    let outcome = run(&mut host, &exe, options);
-    match outcome.end {
+fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
+    std::fs::read(path).map_err(|error| {
+        eprintln!("sake: {}: {error}", path.display());
+        ExitCode::from(USAGE)
+    })
+}
+
+fn read_trace(path: &Path) -> Result<trace::Trace, ExitCode> {
+    let bytes = read(path)?;
+    let parsed = String::from_utf8(bytes).map_err(|_| ReplayError::Format { line: 0, reason: "UTF-8 でない" }).and_then(|text| text::parse(&text));
+    parsed.map_err(|error| {
+        eprintln!("sake: {}: {error:?}", path.display());
+        ExitCode::from(USAGE)
+    })
+}
+
+fn write(path: &Path, contents: &str) -> Result<(), ExitCode> {
+    std::fs::write(path, contents).map_err(|error| {
+        eprintln!("sake: {}: {error}", path.display());
+        ExitCode::from(USAGE)
+    })
+}
+
+/// 実行の終わり方を、このコマンドの終了コードにする。
+fn finish(outcome: &Outcome) -> ExitCode {
+    match &outcome.end {
         End::Exited { code, exception } => {
             if let Some(exception) = exception {
                 eprintln!("sake: 処理されなかった例外 {exception:x?}");
@@ -85,5 +111,73 @@ fn main() -> ExitCode {
             eprintln!("sake: {end:?} ({} 命令)", outcome.steps);
             ExitCode::from(NOT_EXITED)
         }
+    }
+}
+
+fn execute(command: Command) -> Result<ExitCode, ExitCode> {
+    match command {
+        Command::Run { exe, root, steps, record } => {
+            let image = read(&exe)?;
+            let root = root.unwrap_or_else(|| exe.parent().map(PathBuf::from).unwrap_or_default());
+            let host = NativeHost::new(root);
+            let mut options = Options::default();
+            if let Some(steps) = steps {
+                options.step_limit = steps;
+            }
+            let outcome = match record {
+                None => {
+                    let mut host = host;
+                    run(&mut host, &image, options)
+                }
+                Some(path) => {
+                    let (outcome, recorded, _) = trace::record(host, &image, options);
+                    write(&path, &text::write(&recorded))?;
+                    outcome
+                }
+            };
+            Ok(finish(&outcome))
+        }
+        Command::Replay { exe, trace: path } => {
+            let image = read(&exe)?;
+            let recorded = read_trace(&path)?;
+            match recorded.header.options().and_then(|options| trace::replay(&recorded, &image, options)) {
+                Ok(outcome) => {
+                    eprintln!("sake: 記録と同じ実行 ({:?}、{} 命令、{} のやり取り)", outcome.end, outcome.steps, recorded.events.len());
+                    Ok(ExitCode::SUCCESS)
+                }
+                Err(error) => {
+                    eprintln!("sake: 記録と違う: {error:?}");
+                    Ok(ExitCode::from(MISMATCH))
+                }
+            }
+        }
+        Command::Minimize { exe, trace: path, out } => {
+            let image = read(&exe)?;
+            let recorded = read_trace(&path)?;
+            match recorded.header.options().and_then(|options| trace::minimize(&recorded, &image, options)) {
+                Ok(minimized) => {
+                    write(&out, &text::write(&minimized))?;
+                    eprintln!("sake: {} から {} のやり取りへ ({})", recorded.events.len(), minimized.events.len(), minimized.end);
+                    Ok(ExitCode::SUCCESS)
+                }
+                Err(error) => {
+                    eprintln!("sake: 記録を再生できない: {error:?}");
+                    Ok(ExitCode::from(MISMATCH))
+                }
+            }
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let command = match parse(std::env::args().skip(1)) {
+        Ok(command) => command,
+        Err(message) => {
+            eprintln!("sake: {message}\n{HELP}");
+            return ExitCode::from(USAGE);
+        }
+    };
+    match execute(command) {
+        Ok(code) | Err(code) => code,
     }
 }

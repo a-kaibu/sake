@@ -1,0 +1,308 @@
+//! 記録と再生。
+//!
+//! sake の実行は、実行ファイル・設定・ホストの応答が同じなら同じになる (ランタイムは
+//! 時刻も乱数もホストからしか受け取らない)。そこで、ホストとの全てのやり取り (要求と応答)
+//! を順に記録し ([`Recorder`])、記録だけを応答として同じ実行を繰り返す ([`Replayer`])。
+//! 再生は、ランタイムの要求が記録と一つでも違えば、その位置を [`Divergence`] として返す。
+//! 終わり方と命令の数も記録と比べる。
+//!
+//! 記録は、形式の版、ランタイムの revision (sake の版と kome の revision)、実行ファイルの
+//! SHA-256、実行の設定 (命令の上限と kome の資源の上限)、やり取りの列、終わり方を持つ。
+//! テキストの形は [`text`] が定める。
+//!
+//! [`minimize`] は、記録の応答から作った台本のホスト ([`scripted`]) で実行し直し、時刻の
+//! 揺らぎ・遅れた通知・重複した通知・短い転送の続きを取り除いた、同じ終わり方の記録を作る。
+
+mod recorder;
+mod replayer;
+pub mod scripted;
+pub mod text;
+
+pub use recorder::Recorder;
+pub use replayer::Replayer;
+
+use kome::{Instant, IoId, IoOutcome, Limits};
+use sha2::{Digest, Sha256};
+
+use crate::end::End;
+use crate::host::{FileToken, Host, HostPath, OpenHow, Opened, StorageError, Stream, Transfer};
+use crate::run::{Options, Outcome, run};
+
+/// 記録の形式の版。
+pub const FORMAT: &str = "sake-trace 1";
+
+/// 依存している kome の revision。sake-lint の kome-pinned が、ワークスペースの指定と同じで
+/// あることを確かめる。
+pub const KOME_REVISION: &str = "4f193e4dd96108727437488d5eabdd942d81ac0e";
+
+/// I/O 要求の ID の記録の形。kome の ID はここから作れないので、再生は要求を受けたときに
+/// 実際の ID と対応づける。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct IoKey {
+    /// スロット番号。
+    pub slot: u32,
+    /// 世代番号。
+    pub generation: u32,
+    /// 発行した実行インスタンス。
+    pub issuer: u64,
+}
+
+impl IoKey {
+    /// `io` の記録の形。
+    #[must_use]
+    pub const fn of(io: IoId) -> IoKey {
+        IoKey { slot: io.slot(), generation: io.generation(), issuer: io.issuer().get() }
+    }
+}
+
+/// 転送の識別の記録の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct TicketKey {
+    /// 要求。
+    pub io: IoKey,
+    /// 要求の中での番号。
+    pub part: u32,
+}
+
+/// 終端した転送の記録の形。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Polled {
+    /// 転送。
+    pub ticket: TicketKey,
+    /// 結果。
+    pub outcome: IoOutcome,
+    /// 読んだ内容。
+    pub data: Vec<u8>,
+}
+
+/// ホストとのやり取り一つ。要求とその応答を持つ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// [`crate::host::Storage::open`]。
+    Open {
+        /// 道筋。
+        path: HostPath,
+        /// 開き方。
+        how: OpenHow,
+        /// 応答。
+        result: Result<Opened, StorageError>,
+    },
+    /// [`crate::host::Storage::close`]。
+    Close {
+        /// ファイル。
+        file: FileToken,
+    },
+    /// [`crate::host::Storage::submit`]。
+    Submit {
+        /// 転送。
+        ticket: TicketKey,
+        /// 内容。
+        transfer: Transfer,
+        /// 時刻。
+        now: Instant,
+    },
+    /// [`crate::host::Storage::cancel`]。
+    Cancel {
+        /// 要求。
+        io: IoKey,
+        /// 時刻。
+        now: Instant,
+    },
+    /// [`crate::host::Storage::poll`]。
+    Poll {
+        /// 時刻。
+        now: Instant,
+        /// 応答。
+        finished: Option<Polled>,
+    },
+    /// [`crate::host::Storage::next_ready`]。
+    NextReady {
+        /// 応答。
+        at: Option<Instant>,
+    },
+    /// [`crate::host::Clock::now`]。
+    Now {
+        /// 応答。
+        at: Instant,
+    },
+    /// [`crate::host::Clock::sleep_until`]。
+    Sleep {
+        /// 時刻。
+        at: Instant,
+    },
+    /// [`crate::host::Clock::ran`]。
+    Ran {
+        /// 命令の数。
+        steps: u64,
+    },
+    /// [`crate::host::Console::write`]。
+    Write {
+        /// 出力先。
+        stream: Stream,
+        /// 内容。
+        bytes: Vec<u8>,
+        /// 応答。
+        result: Result<(), StorageError>,
+    },
+}
+
+/// 記録した実行の形。再生の前に、いまの実行と同じであることを確かめる。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Header {
+    /// ランタイムの revision。
+    pub runtime: String,
+    /// 実行ファイルの SHA-256。
+    pub image: [u8; 32],
+    /// 命令の数の上限。
+    pub step_limit: u64,
+    /// kome の資源の上限 (`Debug` の形)。
+    pub limits: String,
+}
+
+impl Header {
+    /// `exe` を `options` で実行する記録の形。
+    #[must_use]
+    pub fn new(exe: &[u8], options: Options) -> Header {
+        Header { runtime: runtime(), image: image_hash(exe), step_limit: options.step_limit, limits: format!("{:?}", options.limits) }
+    }
+
+    /// 記録した設定。kome の資源の上限は既定の値だけを記録から戻せる (それ以外は、再生する側が
+    /// 同じ設定を渡し、[`check`] が照合する)。
+    pub fn options(&self) -> Result<Options, ReplayError> {
+        let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT };
+        if format!("{:?}", options.limits) == self.limits { Ok(options) } else { Err(ReplayError::Options) }
+    }
+}
+
+/// このランタイムの revision。
+#[must_use]
+pub fn runtime() -> String {
+    format!("sake {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"))
+}
+
+/// 実行ファイルの SHA-256。
+#[must_use]
+pub fn image_hash(exe: &[u8]) -> [u8; 32] {
+    Sha256::digest(exe).into()
+}
+
+/// 終わり方の記録の形。
+#[must_use]
+pub fn end_text(end: &End) -> String {
+    format!("{end:?}")
+}
+
+/// 一つの実行の記録。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trace {
+    /// 実行の形。
+    pub header: Header,
+    /// ホストとのやり取りの列。
+    pub events: Vec<Event>,
+    /// 終わり方 ([`end_text`] の形)。
+    pub end: String,
+    /// 実行した命令の数。
+    pub steps: u64,
+}
+
+/// 再生が記録と食い違った位置。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Divergence {
+    /// 記録の何番目のやり取りか (0 から数える)。
+    pub index: usize,
+    /// 記録にあったやり取り。記録が尽きていれば `None`。
+    pub expected: Option<Event>,
+    /// ランタイムが出した要求 (記録が残っているのに実行が終わったなら `None`)。
+    pub got: Option<String>,
+}
+
+/// 再生の失敗。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReplayError {
+    /// 記録のテキストが読めない。
+    Format {
+        /// 行の番号 (1 から数える)。
+        line: usize,
+        /// 理由。
+        reason: &'static str,
+    },
+    /// 記録した形式の版がこの版と違う。
+    Version(String),
+    /// 記録したランタイムの revision が、いまのランタイムと違う。
+    Runtime(String),
+    /// 記録した実行ファイルと違う。
+    Image,
+    /// 記録した設定と違う。
+    Options,
+    /// ランタイムの要求が記録と食い違った。
+    Diverged(Divergence),
+    /// 終わり方が違う。
+    End {
+        /// 記録。
+        recorded: String,
+        /// 再生。
+        replayed: String,
+    },
+    /// 実行した命令の数が違う。
+    Steps {
+        /// 記録。
+        recorded: u64,
+        /// 再生。
+        replayed: u64,
+    },
+}
+
+/// `exe` を `host` の上で `options` で実行し、やり取りを記録する。
+pub fn record<H: Host>(host: H, exe: &[u8], options: Options) -> (Outcome, Trace, H) {
+    let mut recorder = Recorder::new(host);
+    let outcome = run(&mut recorder, exe, options);
+    let (host, events) = recorder.into_parts();
+    let trace = Trace { header: Header::new(exe, options), events, end: end_text(&outcome.end), steps: outcome.steps };
+    (outcome, trace, host)
+}
+
+/// 記録した実行の形が、`exe` を `options` で実行するいまの実行と同じか確かめる。
+pub fn check(trace: &Trace, exe: &[u8], options: Options) -> Result<(), ReplayError> {
+    let now = Header::new(exe, options);
+    if trace.header.runtime != now.runtime {
+        return Err(ReplayError::Runtime(trace.header.runtime.clone()));
+    }
+    if trace.header.image != now.image {
+        return Err(ReplayError::Image);
+    }
+    if trace.header != now {
+        return Err(ReplayError::Options);
+    }
+    Ok(())
+}
+
+/// 記録を `options` で再生する。記録と同じ要求・同じ終わり方・同じ命令の数なら、その結果を返す。
+pub fn replay(trace: &Trace, exe: &[u8], options: Options) -> Result<Outcome, ReplayError> {
+    check(trace, exe, options)?;
+    let mut replayer = Replayer::new(trace.events.clone());
+    let outcome = run(&mut replayer, exe, options);
+    replayer.finish().map_err(ReplayError::Diverged)?;
+    let replayed = end_text(&outcome.end);
+    if replayed != trace.end {
+        return Err(ReplayError::End { recorded: trace.end.clone(), replayed });
+    }
+    if outcome.steps != trace.steps {
+        return Err(ReplayError::Steps { recorded: trace.steps, replayed: outcome.steps });
+    }
+    Ok(outcome)
+}
+
+/// 記録を縮める。記録が再生できることを確かめてから、[`scripted::Shape`] の順に台本の
+/// ホストで実行し直し、終わり方が同じになった最初の記録を返す。どれも同じにならなければ、
+/// 元の記録を返す。
+pub fn minimize(trace: &Trace, exe: &[u8], options: Options) -> Result<Trace, ReplayError> {
+    replay(trace, exe, options)?;
+    for shape in scripted::Shape::ALL {
+        let script = scripted::Scripted::new(&trace.events, shape);
+        let (outcome, candidate, script) = record(script, exe, options);
+        if script.missing().is_none() && end_text(&outcome.end) == trace.end && candidate.events.len() < trace.events.len() {
+            return Ok(candidate);
+        }
+    }
+    Ok(trace.clone())
+}

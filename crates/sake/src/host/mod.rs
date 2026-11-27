@@ -174,7 +174,7 @@ pub trait Storage {
     /// `now` までに終端した要求を一つ取り出す。
     fn poll(&mut self, now: Instant) -> Option<Finished>;
     /// 次に要求が終端する時刻。待っている要求が無ければ `None`。
-    fn next_ready(&self) -> Option<Instant>;
+    fn next_ready(&mut self) -> Option<Instant>;
 }
 
 /// 単調時刻。

@@ -68,6 +68,16 @@ x64 の ABI (呼び出し規約、例外の表、TEB の形) と、対象の D3D
 
 Windows 以外の Personality を、Windows 固有の前提を kome に入れずに追加する。GUI の観測・操作 API (画面、音声、UI の意味情報、入力、成果物)。
 
+## 状況
+
+- A1–A6: 済 (sake-lint の ARCH001–ARCH005・exceptions-ledger・file-size・function-size・flux-scope・invariants-ledger・test-budget)。
+- A7: 済。`crates/sake/src/trace/` が記録 (Recorder)・再生 (Replayer)・縮小 (台本のホスト) とテキストの形を持ち、
+  `sake record`・`sake replay`・`sake minimize` がそれを使う。記録はホストの境界のやり取りの列で、sake は
+  ホストの応答だけから決まるので、kome に入る入力の列もこれで決まる。kome の #2 と同じく、最初に違った
+  位置で止めて両方の値を返し、読み飛ばしも並べ替えもしない。記録は実行ファイルの SHA-256 とランタイムの
+  revision を持つので、ゲストを作り直した・kome を上げたときは記録を取り直す (縮めた記録は回帰として
+  保存できるが、clang の版でゲストのバイト列が変わるため、試験は記録をその場で取って確かめる)。
+
 ## 進め方
 
 - main へ直接 push する。各項目は試験 (unit 以外を含む)、lint の規則、台帳の更新と一緒に入れる。

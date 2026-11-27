@@ -140,7 +140,7 @@ impl Storage for NativeHost {
         self.finished.pop_front()
     }
 
-    fn next_ready(&self) -> Option<Instant> {
+    fn next_ready(&mut self) -> Option<Instant> {
         if self.finished.is_empty() { None } else { Some(Instant::ZERO) }
     }
 }

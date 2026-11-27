@@ -1,0 +1,191 @@
+//! 記録の応答から作る台本のホスト。[`super::minimize`] が使う。
+//!
+//! 時刻は 0 から始まる仮想の時刻で、ランタイムが待つときにだけ進む。転送は受けた時刻に
+//! 終端し、一度だけ通知する。ファイルを開いた結果、転送の結果、コンソールへの書き込みの
+//! 結果は、同じ要求に対する記録の応答を返す。記録に無い要求を受けたら、それを覚えて以後は
+//! 何も成功させない (その実行は縮めた記録にしない)。
+
+use std::collections::{BTreeMap, VecDeque};
+
+use kome::{Instant, IoId, IoOutcome};
+
+use super::recorder::ticket_key;
+use super::{Event, IoKey, Polled};
+use crate::guest::host_len;
+use crate::host::{Clock, Console, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+
+/// 縮め方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// 短い転送の続きを一つの転送にまとめ、全ての転送を受けた時刻に終端させる。
+    Merged,
+    /// 転送は記録の通りに分け、受けた時刻に終端させる。
+    Immediate,
+}
+
+impl Shape {
+    /// 試す順。
+    pub const ALL: [Shape; 2] = [Shape::Merged, Shape::Immediate];
+}
+
+/// 記録した一つの転送。
+#[derive(Debug)]
+struct Part {
+    part: u32,
+    transfer: Transfer,
+    /// 記録の最初の終端。
+    finished: Option<Polled>,
+}
+
+/// 台本のホスト。
+#[derive(Debug)]
+pub struct Scripted {
+    shape: Shape,
+    now: Instant,
+    opens: Vec<(HostPath, OpenHow, Result<Opened, StorageError>)>,
+    writes: Vec<(Stream, Vec<u8>, Result<(), StorageError>)>,
+    parts: BTreeMap<IoKey, Vec<Part>>,
+    ready: VecDeque<Finished>,
+    missing: Option<String>,
+}
+
+impl Scripted {
+    /// `events` の応答を台本にする。
+    #[must_use]
+    pub fn new(events: &[Event], shape: Shape) -> Scripted {
+        let mut opens = Vec::new();
+        let mut writes = Vec::new();
+        let mut parts: BTreeMap<IoKey, Vec<Part>> = BTreeMap::new();
+        for event in events {
+            match event {
+                Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
+                Event::Write { stream, bytes, result } => writes.push((*stream, bytes.clone(), *result)),
+                Event::Submit { ticket, transfer, .. } => {
+                    parts.entry(ticket.io).or_default().push(Part { part: ticket.part, transfer: transfer.clone(), finished: None });
+                }
+                Event::Poll { finished: Some(polled), .. } => {
+                    let part = parts.get_mut(&polled.ticket.io).and_then(|parts| parts.iter_mut().find(|part| part.part == polled.ticket.part));
+                    if let Some(part) = part
+                        && part.finished.is_none()
+                    {
+                        part.finished = Some(polled.clone());
+                    }
+                }
+                Event::Poll { finished: None, .. }
+                | Event::Close { .. }
+                | Event::Cancel { .. }
+                | Event::NextReady { .. }
+                | Event::Now { .. }
+                | Event::Sleep { .. }
+                | Event::Ran { .. } => {}
+            }
+        }
+        Scripted { shape, now: Instant::ZERO, opens, writes, parts, ready: VecDeque::new(), missing: None }
+    }
+
+    /// 記録に無かった最初の要求。
+    #[must_use]
+    pub fn missing(&self) -> Option<&str> {
+        self.missing.as_deref()
+    }
+
+    fn miss(&mut self, request: String) {
+        if self.missing.is_none() {
+            self.missing = Some(request);
+        }
+    }
+
+    /// `ticket` の転送 `transfer` への応答。まとめるなら、要求の最初の転送に、続きの転送の
+    /// うち読み書きが進んだものと、最初に進まなかった (失敗・取消) ものを合わせて答える。
+    fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<(IoOutcome, Vec<u8>)> {
+        let key = ticket_key(ticket);
+        let parts = self.parts.get(&key.io)?;
+        let merge = self.shape == Shape::Merged;
+        let found = parts.iter().position(|part| (part.part == key.part || (merge && key.part > 0)) && part.transfer == *transfer)?;
+        let first = parts.get(found)?;
+        if !merge || key.part > 0 {
+            let polled = first.finished.as_ref()?;
+            return Some((polled.outcome, polled.data.clone()));
+        }
+        let mut done = 0u64;
+        let mut data = Vec::new();
+        for part in parts.get(found..)? {
+            let polled = part.finished.as_ref()?;
+            match polled.outcome {
+                IoOutcome::Done { transferred: 0 } => break,
+                IoOutcome::Done { transferred } => {
+                    data.extend_from_slice(polled.data.get(..host_len(u32::try_from(transferred).ok()?))?);
+                    done = done.checked_add(transferred)?;
+                }
+                IoOutcome::Failed { error, transferred } => {
+                    data.extend_from_slice(&polled.data);
+                    return Some((IoOutcome::Failed { error, transferred: done.checked_add(transferred)? }, data));
+                }
+                IoOutcome::Cancelled { transferred } => {
+                    data.extend_from_slice(&polled.data);
+                    return Some((IoOutcome::Cancelled { transferred: done.checked_add(transferred)? }, data));
+                }
+            }
+        }
+        Some((IoOutcome::Done { transferred: done }, data))
+    }
+}
+
+impl Storage for Scripted {
+    fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
+        if self.missing.is_none()
+            && let Some(at) = self.opens.iter().position(|(p, h, _)| p == path && *h == how)
+        {
+            let (_, _, result) = self.opens.remove(at);
+            return result;
+        }
+        self.miss(format!("open {path:?} {how:?}"));
+        Err(StorageError::Failed)
+    }
+
+    fn close(&mut self, _file: FileToken) {}
+
+    fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
+        match self.answer(ticket, &transfer).filter(|_| self.missing.is_none()) {
+            Some((outcome, data)) => self.ready.push_back(Finished { ticket, outcome, data }),
+            None => self.miss(format!("submit {:?} {transfer:?}", ticket_key(ticket))),
+        }
+    }
+
+    fn cancel(&mut self, _io: IoId, _now: Instant) {
+        // 転送は受けた時刻に終端している。取消より完了が先に決まっている。
+    }
+
+    fn poll(&mut self, _now: Instant) -> Option<Finished> {
+        self.ready.pop_front()
+    }
+
+    fn next_ready(&mut self) -> Option<Instant> {
+        if self.ready.is_empty() { None } else { Some(self.now) }
+    }
+}
+
+impl Clock for Scripted {
+    fn now(&mut self) -> Instant {
+        self.now
+    }
+
+    fn sleep_until(&mut self, at: Instant) {
+        self.now = self.now.max(at);
+    }
+
+    fn ran(&mut self, _steps: u64) {}
+}
+
+impl Console for Scripted {
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+        if self.missing.is_none()
+            && let Some(at) = self.writes.iter().position(|(s, b, _)| *s == stream && b == bytes)
+        {
+            let (_, _, result) = self.writes.remove(at);
+            return result;
+        }
+        self.miss(format!("write {stream:?} {} バイト", bytes.len()));
+        Err(StorageError::Failed)
+    }
+}

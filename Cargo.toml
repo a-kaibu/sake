@@ -17,6 +17,8 @@ sake-cpu = { path = "crates/sake-cpu" }
 sake-testkit = { path = "crates/sake-testkit" }
 # 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。
 flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7c57e2f55e4399adfbc56" }
+# 記録した実行ファイルの照合に使うハッシュ (純粋な Rust の実装だけ)。
+sha2 = { version = "0.10", default-features = false }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]

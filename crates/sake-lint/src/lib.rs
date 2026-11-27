@@ -9,6 +9,7 @@
 mod arch;
 mod exceptions;
 mod ledger;
+mod replay;
 mod rules;
 mod scope;
 mod size;

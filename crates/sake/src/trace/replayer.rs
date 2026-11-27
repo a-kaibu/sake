@@ -1,0 +1,138 @@
+//! 記録だけを応答とするホスト。
+//!
+//! 要求を一つ受けるごとに記録の次のやり取りと比べ、同じなら記録の応答を返す。違えば、その
+//! 位置を食い違いとして覚え、以後は何も成功させない (ファイルは開けず、書けず、完了も時刻も
+//! 進まない) ので、実行は間もなく止まる。食い違った後の実行の結果は使わない。
+
+use kome::{Instant, IoId};
+
+use super::recorder::ticket_key;
+use super::{Divergence, Event, IoKey, Polled};
+use crate::host::{Clock, Console, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+
+/// 記録を再生するホスト。
+#[derive(Debug)]
+pub struct Replayer {
+    events: Vec<Event>,
+    at: usize,
+    /// 受けた要求の、記録の形から実際の ID へ。
+    ios: Vec<(IoKey, IoId)>,
+    /// 最後に返した時刻。
+    now: Instant,
+    divergence: Option<Divergence>,
+}
+
+impl Replayer {
+    /// `events` を再生する。
+    #[must_use]
+    pub const fn new(events: Vec<Event>) -> Replayer {
+        Replayer { events, at: 0, ios: Vec::new(), now: Instant::ZERO, divergence: None }
+    }
+
+    /// 再生を終える。食い違いがあった、または記録が残っていれば、その位置。
+    pub fn finish(self) -> Result<(), Divergence> {
+        if let Some(divergence) = self.divergence {
+            return Err(divergence);
+        }
+        match self.events.get(self.at) {
+            Some(event) => Err(Divergence { index: self.at, expected: Some(event.clone()), got: None }),
+            None => Ok(()),
+        }
+    }
+
+    /// 次のやり取りが `same` なら取り出す。違えば食い違いを覚える。
+    fn take(&mut self, got: impl FnOnce() -> String, same: impl FnOnce(&Event) -> bool) -> Option<Event> {
+        if self.divergence.is_some() {
+            return None;
+        }
+        match self.events.get(self.at) {
+            Some(event) if same(event) => {
+                self.at = self.at.saturating_add(1);
+                Some(event.clone())
+            }
+            expected => {
+                self.divergence = Some(Divergence { index: self.at, expected: expected.cloned(), got: Some(got()) });
+                None
+            }
+        }
+    }
+
+    fn diverge(&mut self, got: String) {
+        if self.divergence.is_none() {
+            let index = self.at.saturating_sub(1);
+            self.divergence = Some(Divergence { index, expected: self.events.get(index).cloned(), got: Some(got) });
+        }
+    }
+
+    /// 記録の終端を、受けた要求の ID で表す。
+    fn finished(&mut self, polled: Polled) -> Option<Finished> {
+        let io = self.ios.iter().find(|(key, _)| *key == polled.ticket.io).map(|(_, io)| *io);
+        let Some(io) = io else {
+            self.diverge(format!("受けていない要求の終端 {:?}", polled.ticket));
+            return None;
+        };
+        Some(Finished { ticket: Ticket { io, part: polled.ticket.part }, outcome: polled.outcome, data: polled.data })
+    }
+}
+
+impl Storage for Replayer {
+    fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
+        let event = self.take(|| format!("open {path:?} {how:?}"), |event| matches!(event, Event::Open { path: p, how: h, .. } if p == path && *h == how));
+        let Some(Event::Open { result, .. }) = event else { return Err(StorageError::Failed) };
+        result
+    }
+
+    fn close(&mut self, file: FileToken) {
+        self.take(|| format!("close {file:?}"), |event| matches!(event, Event::Close { file: f } if *f == file));
+    }
+
+    fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
+        let key = ticket_key(ticket);
+        let same = |event: &Event| matches!(event, Event::Submit { ticket: t, transfer: d, now: n } if *t == key && *d == transfer && *n == now);
+        if self.take(|| format!("submit {key:?} {transfer:?} {now:?}"), same).is_some() && !self.ios.iter().any(|(known, _)| *known == key.io) {
+            self.ios.push((key.io, ticket.io));
+        }
+    }
+
+    fn cancel(&mut self, io: IoId, now: Instant) {
+        let key = IoKey::of(io);
+        self.take(|| format!("cancel {key:?} {now:?}"), |event| matches!(event, Event::Cancel { io: i, now: n } if *i == key && *n == now));
+    }
+
+    fn poll(&mut self, now: Instant) -> Option<Finished> {
+        let event = self.take(|| format!("poll {now:?}"), |event| matches!(event, Event::Poll { now: n, .. } if *n == now));
+        let Some(Event::Poll { finished: Some(polled), .. }) = event else { return None };
+        self.finished(polled)
+    }
+
+    fn next_ready(&mut self) -> Option<Instant> {
+        let event = self.take(|| "next_ready".to_owned(), |event| matches!(event, Event::NextReady { .. }));
+        let Some(Event::NextReady { at }) = event else { return None };
+        at
+    }
+}
+
+impl Clock for Replayer {
+    fn now(&mut self) -> Instant {
+        if let Some(Event::Now { at }) = self.take(|| "now".to_owned(), |event| matches!(event, Event::Now { .. })) {
+            self.now = at;
+        }
+        self.now
+    }
+
+    fn sleep_until(&mut self, at: Instant) {
+        self.take(|| format!("sleep_until {at:?}"), |event| matches!(event, Event::Sleep { at: a } if *a == at));
+    }
+
+    fn ran(&mut self, steps: u64) {
+        self.take(|| format!("ran {steps}"), |event| matches!(event, Event::Ran { steps: s } if *s == steps));
+    }
+}
+
+impl Console for Replayer {
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+        let event = self.take(|| format!("write {stream:?} {} バイト", bytes.len()), |event| matches!(event, Event::Write { stream: s, bytes: b, .. } if *s == stream && b == bytes));
+        let Some(Event::Write { result, .. }) = event else { return Err(StorageError::Failed) };
+        result
+    }
+}

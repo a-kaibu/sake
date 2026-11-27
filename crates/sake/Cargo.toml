@@ -7,10 +7,11 @@ rust-version.workspace = true
 repository.workspace = true
 description = "既存のアプリケーションバイナリを別の OS・CPU の上で動かすランタイム: ローダ、OS 互換層、サービス、ホスト接続、実行統括"
 
-# 依存してよいのは kome と sake-cpu だけ。sake-lint の dependency-direction が確かめる。
+# 依存は architecture.toml の表 (kome、sake-cpu、記録の照合のハッシュ sha2) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 kome.workspace = true
 sake-cpu.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

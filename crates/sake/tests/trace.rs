@@ -1,0 +1,203 @@
+//! 記録と再生: 偽のホストの様々な振る舞いで記録した実行が、テキストを通しても同じに再生
+//! されること、記録の改変・実行ファイルの違い・設定の違いを再生が見つけること、縮めた記録が
+//! 同じ終わり方で再生されることを確かめる。実ホストの記録はコマンドとして確かめる。
+
+use std::process::Command;
+
+use kome::{Budget, Duration, Limits};
+use proptest::prelude::*;
+use sake::end::End;
+use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
+use sake::host::StorageError;
+use sake::run::{Options, Outcome};
+use sake::trace::{self, Event, ReplayError, Trace, text};
+use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+
+fn host(behavior: Behavior) -> FakeHost {
+    let mut host = FakeHost::new(behavior);
+    host.add_file("data.txt", HEADLESS_DATA);
+    host
+}
+
+fn record(exe: &[u8], behavior: Behavior, options: Options) -> (Outcome, Trace) {
+    let (outcome, trace, _) = trace::record(host(behavior), exe, options);
+    (outcome, trace)
+}
+
+/// テキストに書いて読み戻し、再生する。
+fn round_trip(exe: &[u8], trace: &Trace, options: Options) -> Result<Outcome, ReplayError> {
+    let written = text::write(trace);
+    let parsed = text::parse(&written)?;
+    assert_eq!(&parsed, trace, "テキストを通すと記録が変わった");
+    assert_eq!(text::write(&parsed), written);
+    trace::replay(&parsed, exe, options)
+}
+
+fn behaviors() -> impl Strategy<Value = Behavior> {
+    let fail = proptest::option::of(proptest::sample::select(StorageError::ALL.to_vec()));
+    (0u64..20_000_000, proptest::option::of(1u32..32), any::<bool>(), 0u64..2_000, any::<bool>(), fail).prop_map(
+        |(latency, chunk, duplicate, step_cost, ignore, fail)| Behavior {
+            latency: Duration::from_nanos(latency),
+            chunk,
+            fail,
+            cancel: if ignore { CancelPolicy::Ignore } else { CancelPolicy::Honor },
+            duplicate,
+            step_cost: Duration::from_nanos(step_cost),
+        },
+    )
+}
+
+fn options(quantum: u64) -> Options {
+    Options { limits: Limits::DEFAULT.with_quantum(Budget::new(quantum)), ..Options::default() }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
+
+    /// どの振る舞い (失敗を含む) で記録しても、テキストを通した再生が同じ結果になる。
+    #[test]
+    fn any_recorded_run_replays_the_same(behavior in behaviors(), quantum in 1u64..5_000, exit_early in any::<bool>()) {
+        let exe = if exit_early { EXIT_DURING_READ } else { HEADLESS };
+        let (outcome, trace) = record(exe, behavior, options(quantum));
+        prop_assert_eq!(round_trip(exe, &trace, options(quantum)), Ok(outcome));
+    }
+
+    /// 記録からやり取りを一つ消すと、再生は必ず食い違いを見つける。
+    #[test]
+    fn a_removed_event_is_found(behavior in behaviors(), at in any::<prop::sample::Index>()) {
+        let (_, mut trace) = record(HEADLESS, behavior, Options::default());
+        trace.events.remove(at.index(trace.events.len()));
+        prop_assert!(matches!(trace::replay(&trace, HEADLESS, Options::default()), Err(ReplayError::Diverged(_))));
+    }
+
+    /// どんなテキストでも、読めないなら誤りを返す (止まらない)。
+    #[test]
+    fn any_text_is_read_or_refused(lines in proptest::collection::vec("[ -~]{0,40}", 0..8), keep in 0usize..12) {
+        let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
+        let written = text::write(&trace);
+        let mut mixed: Vec<String> = written.lines().take(keep).map(str::to_owned).collect();
+        mixed.extend(lines);
+        let _ = text::parse(&mixed.join("\n"));
+        for line in &mixed {
+            let _ = text::event(line, 1);
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 6, ..ProptestConfig::default() })]
+
+    /// 縮めた記録は元より短く、同じ終わり方で再生される。もう一度縮めても変わらない。
+    #[test]
+    fn a_minimized_run_keeps_its_end(behavior in behaviors()) {
+        let behavior = Behavior { chunk: Some(behavior.chunk.unwrap_or(4)), duplicate: true, ..behavior };
+        let (outcome, trace) = record(HEADLESS, behavior, Options::default());
+        let minimized = trace::minimize(&trace, HEADLESS, Options::default()).unwrap();
+        prop_assert!(minimized.events.len() < trace.events.len(), "{} -> {}", trace.events.len(), minimized.events.len());
+        let replayed = round_trip(HEADLESS, &minimized, Options::default()).unwrap();
+        prop_assert_eq!(replayed.end, outcome.end);
+        prop_assert_eq!(trace::minimize(&minimized, HEADLESS, Options::default()).unwrap(), minimized);
+    }
+}
+
+#[test]
+fn a_changed_answer_is_found() {
+    let (_, trace) = record(HEADLESS, Behavior { chunk: Some(5), ..Behavior::default() }, Options::default());
+    let read = trace.events.iter().position(|event| matches!(event, Event::Poll { finished: Some(polled), .. } if !polled.data.is_empty())).unwrap();
+    let mut changed = trace.clone();
+    if let Some(Event::Poll { finished: Some(polled), .. }) = changed.events.get_mut(read) {
+        polled.data[0] ^= 1;
+    }
+    // ゲストが読んだ内容は出力に出るので、出力の書き込みで食い違う。
+    assert!(matches!(trace::replay(&changed, HEADLESS, Options::default()), Err(ReplayError::Diverged(_))));
+}
+
+#[test]
+fn another_image_or_setting_or_runtime_is_refused() {
+    let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
+    assert_eq!(trace::replay(&trace, EXIT_DURING_READ, Options::default()), Err(ReplayError::Image));
+    assert_eq!(trace::replay(&trace, HEADLESS, options(7)), Err(ReplayError::Options));
+    let steps = Options { step_limit: 99, ..Options::default() };
+    assert_eq!(trace::replay(&trace, HEADLESS, steps), Err(ReplayError::Options));
+    let mut other = trace.clone();
+    other.header.runtime = "sake 0.0.0 kome 0".to_owned();
+    assert!(matches!(trace::replay(&other, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
+    let mut ended = trace.clone();
+    ended.end = format!("{:?}", End::Hung);
+    assert!(matches!(trace::replay(&ended, HEADLESS, Options::default()), Err(ReplayError::End { .. })));
+    let mut counted = trace;
+    counted.steps = counted.steps.saturating_add(1);
+    assert!(matches!(trace::replay(&counted, HEADLESS, Options::default()), Err(ReplayError::Steps { .. })));
+}
+
+#[test]
+fn a_cancelled_read_is_recorded_and_replayed() {
+    for cancel in [CancelPolicy::Honor, CancelPolicy::Ignore] {
+        let behavior = Behavior { latency: Duration::from_nanos(1_000_000_000), cancel, ..Behavior::default() };
+        let (outcome, trace) = record(EXIT_DURING_READ, behavior, Options::default());
+        assert_eq!(outcome.end, End::Exited { code: 3, exception: None });
+        assert!(trace.events.iter().any(|event| matches!(event, Event::Cancel { .. })));
+        assert_eq!(round_trip(EXIT_DURING_READ, &trace, Options::default()), Ok(outcome));
+    }
+}
+
+#[test]
+fn the_text_format_is_refused_line_by_line() {
+    let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
+    let written = text::write(&trace);
+    assert!(matches!(text::parse(&written.replacen("sake-trace 1", "sake-trace 2", 1)), Err(ReplayError::Version(_))));
+    assert!(matches!(text::parse(&written.replacen("\nimage ", "\nimage 00", 1)), Err(ReplayError::Format { line: 3, .. })));
+    assert!(matches!(text::parse(&format!("{written}extra\n")), Err(ReplayError::Format { .. })));
+    assert!(matches!(text::event("poll 5 1.1.1 0 done 3 abc", 9), Err(ReplayError::Format { line: 9, .. })));
+    assert!(matches!(text::event("ran 1 2", 1), Err(ReplayError::Format { .. })));
+    assert!(matches!(text::event("open . r-- never err nope", 1), Err(ReplayError::Format { .. })));
+}
+
+fn sake(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {
+    Command::new(env!("CARGO_BIN_EXE_sake")).args(args).output()
+}
+
+#[test]
+fn the_command_records_replays_and_minimizes_a_native_run() {
+    let dir = std::env::temp_dir().join(format!("sake-trace-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("headless.exe");
+    std::fs::write(&exe, HEADLESS).unwrap();
+    std::fs::write(dir.join("data.txt"), HEADLESS_DATA).unwrap();
+    let recorded = dir.join("run.trace");
+    let small = dir.join("small.trace");
+    let output = sake(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
+    assert_eq!(output.status.code(), Some(i32::try_from(HEADLESS_EXIT).unwrap()));
+    // 再生は実ホストのファイルを読まない。
+    std::fs::remove_file(dir.join("data.txt")).unwrap();
+    let replayed = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
+    assert_eq!(replayed.status.code(), Some(0), "{}", String::from_utf8_lossy(&replayed.stderr));
+    assert!(replayed.stdout.is_empty());
+    let minimized = sake(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str()]).unwrap();
+    assert_eq!(minimized.status.code(), Some(0), "{}", String::from_utf8_lossy(&minimized.stderr));
+    let again = sake(&["replay".as_ref(), exe.as_os_str(), small.as_os_str()]).unwrap();
+    assert_eq!(again.status.code(), Some(0), "{}", String::from_utf8_lossy(&again.stderr));
+    let original = std::fs::read_to_string(&recorded).unwrap();
+    let broken = original.lines().filter(|line| !line.starts_with("write ")).collect::<Vec<_>>().join("\n");
+    std::fs::write(&recorded, broken).unwrap();
+    let refused = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(refused.status.code(), Some(1), "{}", String::from_utf8_lossy(&refused.stderr));
+}
+
+#[test]
+fn replay_takes_its_settings_from_the_record() {
+    let output = sake(&["replay".as_ref(), "a.exe".as_ref(), "b.trace".as_ref(), "--steps".as_ref(), "5".as_ref()]).unwrap();
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn minimizing_merges_short_transfers() {
+    let submits = |trace: &Trace| trace.events.iter().filter(|event| matches!(event, Event::Submit { .. })).count();
+    let (outcome, trace) = record(HEADLESS, Behavior { chunk: Some(1), latency: Duration::from_nanos(2_000_000), ..Behavior::default() }, Options::default());
+    let minimized = trace::minimize(&trace, HEADLESS, Options::default()).unwrap();
+    assert!(submits(&minimized) < submits(&trace), "{} -> {}", submits(&trace), submits(&minimized));
+    assert!(!minimized.events.iter().any(|event| matches!(event, Event::Poll { finished: Some(polled), .. } if polled.ticket.part > 1)));
+    assert_eq!(trace::replay(&minimized, HEADLESS, Options::default()).unwrap().end, outcome.end);
+}
