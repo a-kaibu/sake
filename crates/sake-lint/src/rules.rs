@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch, exceptions, scope, size};
+use crate::{Repo, Report, Rule, arch, exceptions, ledger, scope, size};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -111,6 +111,17 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/flux.sh", "run: echo flux")),
             |repo| repo.edit(CPU_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
             |repo| repo.append(VM_RS, &["#[flux_rs::tru", "sted]\nfn unchecked() {}"].concat()),
+        ],
+    },
+    Rule {
+        id: "invariants-ledger",
+        about: "docs/invariants.toml の各不変条件が、一つずつの識別子と実在する持ち主・試験・証明を持つ",
+        check: ledger::invariants,
+        breaks: &[
+            |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("id = \"CPU-2\"", "id = \"CPU-1\"", 1)),
+            |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("::a_faulting_store_changes_nothing", "::a_faulting_store_is_fine", 1)),
+            |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("\"bit_scan_finds_a_set_bit\"", "\"bit_scan_is_right\"", 1)),
+            |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("owner = \"crates/sake/src/run.rs\"", "owner = \"crates/sake/src/gone.rs\"", 1)),
         ],
     },
     Rule {

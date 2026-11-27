@@ -1,0 +1,127 @@
+# sake の不変条件の台帳。
+#
+# 一つの不変条件につき: 識別子 (id)、文 (statement)、持ち主のファイル (owner)、
+# 型や API で守っているもの (types、文で)、守られていることの試験 (tests、`ファイル::関数名`)、
+# Kani の証明 (proofs、crates/sake-cpu/src/proofs.rs の関数名)、示していること (shown) と
+# 示していないこと (not_shown)。
+#
+# sake-lint の invariants-ledger が、識別子が一つずつであること、owner と試験と証明が実在する
+# ことを確かめる。試験も証明も無い不変条件は載せられない。
+
+[[invariant]]
+id = "CPU-1"
+statement = "失敗した命令 (fault・例外) は、CPU の状態もメモリも変えない。メモリへ書くのは一つの命令につき一度、全ての読み出しと計算の後である。"
+owner = "crates/sake-cpu/src/exec.rs"
+types = "命令の本体 (Ctx) は読み出しだけができ、書き込みは値 (Store) として返す。書き込みは step が最後に一度だけ行う。"
+tests = [
+    "crates/sake-cpu/tests/exec.rs::a_faulting_store_changes_nothing",
+    "crates/sake-cpu/tests/exec.rs::a_faulting_call_does_not_push_the_return_address",
+    "crates/sake-cpu/tests/exec.rs::division_errors_say_why_and_leave_the_state",
+    "checks/x86-oracle/tests/oracle.rs::the_reference_interpreter_matches_the_real_cpu",
+]
+proofs = []
+shown = "試験した命令の形で、失敗の前後の状態が等しい。実 CPU との比較で、成功した命令の結果とメモリが一致する。"
+not_shown = "全ての命令の全ての失敗の位置についての証明は無い。"
+
+[[invariant]]
+id = "CPU-2"
+statement = "演算は止まらず (panic しない)、結果とフラグの変更は演算の幅とマスクの中に収まる。"
+owner = "crates/sake-cpu/src/alu.rs"
+types = "Update はフィールドが非公開で、Update::new が値と未定義のビットを mask の中へ切り詰める。Width::bits は篩型で 8・16・32 に絞る。"
+tests = [
+    "crates/sake-cpu/tests/divide.rs::unsigned_division_is_exact_in_16_bits",
+    "crates/sake-cpu/tests/divide.rs::unsigned_division_is_exact_in_32_bits",
+    "crates/sake-cpu/tests/divide.rs::the_largest_quotient_is_not_an_overflow",
+]
+proofs = [
+    "add_and_sub_stay_in_width",
+    "unary_operations_stay_in_width",
+    "shifts_never_panic_and_stay_in_width",
+    "shifts_write_carry_and_overflow_when_the_count_is_not_zero",
+    "multiplications_never_panic_and_stay_in_width",
+    "unsigned_division_is_exact_in_8_bits",
+    "signed_division_never_panics",
+    "bit_scan_finds_a_set_bit",
+]
+shown = "Kani: 全ての幅と全ての値で止まらず幅に収まる (割り算の正確さは 8 ビット)。Flux: sake-cpu の全ての算術で下への桁あふれと 0 での割り算が無い。"
+not_shown = "16・32 ビットの割り算の正確さは証明でなく、性質試験と実 CPU との比較である。"
+
+[[invariant]]
+id = "CPU-3"
+statement = "解読は止まらず、読んだ長さは 1 以上で、渡した列と 15 バイトに収まる。"
+owner = "crates/sake-cpu/src/decode.rs"
+types = "Cursor は 15 バイト目を読む前に TooLong を返し、列の外は Short を返す。"
+tests = [
+    "crates/sake-cpu/tests/decode.rs::every_three_byte_start_decodes_without_panicking",
+    "crates/sake-cpu/tests/decode.rs::any_bytes_decode_without_panicking",
+    "crates/sake-cpu/tests/exec.rs::an_instruction_longer_than_fifteen_bytes_is_refused",
+]
+proofs = ["decode_prefixes_never_panic"]
+shown = "接頭辞の読み取りは全ての入力で証明した。続きは先頭 3 バイトの全ての組み合わせと無作為な列。"
+not_shown = "続きの全ての 15 バイトの列についての証明は無い (証明器のメモリが足りない)。"
+
+[[invariant]]
+id = "ABI-1"
+statement = "実装していない API の使い方には、推測した値を返さず End::Unsupported で止まる。扱う使い方の戻り値と最後のエラーは Windows と同じ。"
+owner = "crates/sake/src/win/api.rs"
+types = "API の表 (APIS) の引数の数は配列の長さで、呼び出しの規約 (stdcall) の後始末はゲートが引数の数から行う。"
+tests = [
+    "crates/sake/src/win/api.rs::names_are_unique_within_a_module",
+    "crates/sake/tests/headless.rs::the_default_host_matches_windows",
+    "crates/sake/tests/native.rs::the_command_runs_headless_like_windows",
+]
+proofs = []
+shown = "台帳 docs/apis.toml の unsupported と実装の一致 (lint api-ledger)。Windows 実機と同じ出力 (CI windows)。"
+not_shown = "台帳の contract の全ての文の場合を、実機の出力が確かめているわけではない (verified の行だけ)。"
+
+[[invariant]]
+id = "IO-1"
+statement = "ゲストから見える I/O の結果は、ホストの遅れ・短い転送・重複した通知・実行の速さに依らない。一つの要求は一度だけ終わる。"
+owner = "crates/sake/src/run.rs"
+types = "ホストへの要求は Ticket { io, part } で区別し、古い部分と重複の完了を捨てる。"
+tests = [
+    "crates/sake/tests/headless.rs::short_transfers_are_continued_until_the_request_is_whole",
+    "crates/sake/tests/headless.rs::duplicate_completions_are_ignored",
+    "crates/sake/tests/headless.rs::slow_storage_does_not_change_the_result_and_time_passes",
+    "crates/sake/tests/headless.rs::any_working_host_matches_windows",
+]
+proofs = []
+shown = "縦断シナリオで、遅れ・転送の長さ・重複・実行の速さ・取消の扱いの全ての組み合わせ (PBT) が Windows と同じ出力になる。"
+not_shown = "書き込みの短い転送と、複数のファイルへの同時の要求は縦断シナリオが通っていない。"
+
+[[invariant]]
+id = "RES-1"
+statement = "プロセスが終わった後に、ホストのファイルも kome の資源も残らない。取消に応じないホストの要求は、終わってから回収する。"
+owner = "crates/sake/src/win/calls.rs"
+types = "閉じたファイルは未完了の要求が終わるまでホストで閉じない (discarded の集合)。"
+tests = [
+    "crates/sake/tests/headless.rs::a_process_exit_cancels_a_pending_read",
+    "crates/sake/tests/headless.rs::a_read_that_ignores_cancellation_is_reclaimed_when_it_finishes",
+    "crates/sake/tests/headless.rs::a_memory_limit_ends_the_guest_with_an_access_violation",
+]
+proofs = []
+shown = "終了・取消・取消の無視・資源の上限で、ホストに開いたファイルが残らない。"
+not_shown = "スレッドの途中終了 (TerminateThread) は API に無い。"
+
+[[invariant]]
+id = "LIM-1"
+statement = "資源が足りなければ、ゲストに Windows のエラーを返す (確保は 8、ほかは 1450)。誰も通知しない待機は Hung で止まる。"
+owner = "crates/sake/src/win/mod.rs"
+types = "kome の Exhausted を End ではなく WinError へ写す関数を一か所に置く。"
+tests = [
+    "crates/sake/tests/headless.rs::a_thread_limit_leaves_the_guest_waiting_for_nobody",
+    "crates/sake/tests/headless.rs::a_memory_limit_ends_the_guest_with_an_access_violation",
+]
+proofs = []
+shown = "スレッドの数と実体のバイト数の上限で、ゲストの中の失敗または Hung になる。"
+not_shown = "I/O 要求と待機の数の上限は縦断シナリオで試していない。"
+
+[[invariant]]
+id = "DET-1"
+statement = "同じ実行ファイル・同じホストの振る舞い・同じ上限なら、同じ実行になる (終わり方・出力・ホストへの要求の列・手数・仮想時刻)。"
+owner = "crates/sake/src/run.rs"
+types = "時刻は kome の仮想時計とホストの now だけから読む (ARCH003)。可変な大域の状態を持たない (ARCH004)。"
+tests = ["crates/sake/tests/headless.rs::the_same_inputs_give_the_same_run"]
+proofs = []
+shown = "偽ホストでの縦断シナリオで、二度の実行が全て等しい。"
+not_shown = "実ホスト (ファイルシステム・実時間) での実行の決定性は保証しない。"

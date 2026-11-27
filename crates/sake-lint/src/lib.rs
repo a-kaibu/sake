@@ -8,6 +8,7 @@
 
 mod arch;
 mod exceptions;
+mod ledger;
 mod rules;
 mod scope;
 mod size;
