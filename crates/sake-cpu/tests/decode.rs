@@ -1,0 +1,50 @@
+//! 解読が止まらない (panic しない) こと、読んだ長さが渡した列と 15 バイトに収まることを
+//! 確かめる。接頭辞の読み取りは Kani が全ての入力で証明する (src/proofs.rs)。その後の続きは
+//! 記号的に解くと証明器のメモリが足りないため、ここで先頭 3 バイトの全ての組み合わせを
+//! 決まった続きと共に、また無作為な列を全ての長さで解読する。
+
+#[cfg(test)]
+mod total {
+use proptest::prelude::*;
+use sake_cpu::decode::{MAX_LEN, decode};
+
+fn check(bytes: &[u8], eip: u32) {
+    if let Ok(inst) = decode(bytes, eip) {
+        assert!(inst.len > 0, "{bytes:02x?}");
+        assert!(usize::from(inst.len) <= bytes.len(), "{bytes:02x?}");
+        assert!(inst.len <= MAX_LEN, "{bytes:02x?}");
+    }
+}
+
+/// 先頭 3 バイトの全ての組み合わせ。続きは 0、全て 1 のビット、SIB と 32 ビットの変位を
+/// 呼ぶ 0x25 の三通り。長さは 3 バイトちょうどと 15 バイトの両方。
+#[test]
+fn every_three_byte_start_decodes_without_panicking() {
+    for tail in [0x00u8, 0xFF, 0x25] {
+        let mut bytes = [tail; 15];
+        for first in 0..=u8::MAX {
+            for second in 0..=u8::MAX {
+                for third in 0..=u8::MAX {
+                    bytes[0] = first;
+                    bytes[1] = second;
+                    bytes[2] = third;
+                    check(&bytes[..3], 0x40_1000);
+                    check(&bytes, u32::MAX);
+                }
+            }
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 50_000, ..ProptestConfig::default() })]
+
+    /// 無作為な 15 バイトの列を、0 から 15 の全ての長さで。
+    #[test]
+    fn any_bytes_decode_without_panicking(bytes in proptest::array::uniform15(any::<u8>()), eip in any::<u32>()) {
+        for len in 0..=bytes.len() {
+            check(&bytes[..len], eip);
+        }
+    }
+}
+}

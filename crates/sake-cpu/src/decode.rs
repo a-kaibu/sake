@@ -148,6 +148,12 @@ impl Prefixes {
 /// 命令より長くてよい。
 pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
     let mut cur = Cursor { bytes, at: 0 };
+    let (prefixes, opcode) = read_prefixes(&mut cur)?;
+    finish(cur, &prefixes, opcode, eip)
+}
+
+/// 接頭辞を読み、その後の最初の (接頭辞でない) バイトを返す。
+fn read_prefixes(cur: &mut Cursor<'_>) -> Result<(Prefixes, u8), DecodeError> {
     let mut prefixes = Prefixes { narrow: false, lock: false, rep: Rep::None, seg: Seg::Flat };
     let opcode = loop {
         let byte = cur.u8()?;
@@ -163,11 +169,29 @@ pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
             other => break other,
         }
     };
-    let op = if opcode == 0x0F { two_byte(&mut cur, &prefixes, eip)? } else { one_byte(&mut cur, &prefixes, opcode, eip)? };
+    Ok((prefixes, opcode))
+}
+
+/// 命令の番号 `opcode` を読んだ後の続きを解読する。
+fn finish(mut cur: Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Inst, DecodeError> {
+    let op = if opcode == 0x0F { two_byte(&mut cur, prefixes, eip)? } else { one_byte(&mut cur, prefixes, opcode, eip)? };
     if prefixes.lock && !lockable(&op) {
         return Err(DecodeError::Invalid);
     }
     Ok(Inst { len: cur.at, op })
+}
+
+/// Kani の証明が接頭辞の読み取りを確かめるための入口 (src/proofs.rs)。
+#[cfg(kani)]
+pub(crate) mod parts {
+    use super::{Cursor, DecodeError, read_prefixes};
+
+    /// 接頭辞を読んだ後の位置と、最初の接頭辞でないバイト。
+    pub(crate) fn prefixes(bytes: &[u8]) -> Result<(u8, u8), DecodeError> {
+        let mut cur = Cursor { bytes, at: 0 };
+        let (_, opcode) = read_prefixes(&mut cur)?;
+        Ok((cur.at, opcode))
+    }
 }
 
 /// LOCK を付けてよい命令か (メモリを読んで書き換えるものだけ)。

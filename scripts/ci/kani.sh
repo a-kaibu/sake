@@ -18,15 +18,24 @@ if [ "$(grep -c '^#\[kani::proof\]' crates/sake-cpu/src/proofs.rs)" -ne "${#harn
     exit 1
 fi
 
+# 一つの証明の時間の上限 (秒)。超えた証明は失敗にし、どれが遅いかを出す。全ての証明が
+# CI の kani ジョブの時間 (ci.yml の timeout-minutes) に収まるように保つ。
+limit=300
 for harness in "${harnesses[@]}"; do
-    out="$(cargo kani -p sake-cpu --harness "$harness" 2>&1 || true)"
+    started=$SECONDS
+    status=0
+    out="$(timeout "$limit" cargo kani -p sake-cpu --harness "$harness" 2>&1)" || status=$?
+    if [ "$status" -eq 124 ]; then
+        echo "FAILED    $harness: ${limit} 秒で終わらない (証明を分けるか、範囲を狭めて docs/proofs.tsv に書く)" >&2
+        exit 1
+    fi
     if echo "$out" | grep -q '^VERIFICATION:- SUCCESSFUL' && echo "$out" | grep -q '1 successfully verified harnesses, 0 failures'; then
         bounds="$(awk -F'\t' -v name="$harness" '$1 == name { print "展開の上限 " $2 "、範囲: " $3 }' docs/proofs.tsv)"
         if [ -z "$bounds" ]; then
             echo "FAILED    $harness: docs/proofs.tsv に検証条件と範囲が無い" >&2
             exit 1
         fi
-        echo "ok        $harness ($bounds)"
+        echo "ok        $harness ($((SECONDS - started)) 秒、$bounds)"
     else
         echo "FAILED    $harness" >&2
         echo "$out" | tail -60 >&2
