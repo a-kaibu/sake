@@ -12,12 +12,16 @@ sake (ローダ・Windows Personality・サービス・ホスト・実行統括)
 ```
 
 - sake-cpu (x86-32 の意味定義と参照実行器) は依存を持たず、`no_std` である。OS の API、
-  ホスト、kome を知らない。検査: lint `dependency-direction`。
+  ホスト、kome を知らない。検査: lint `ARCH001-dependencies`。
 - sake が依存してよいのは kome と sake-cpu だけ。kome は sake を参照しない。
 - kome はワークスペースの一か所で、40 桁の revision で固定する。検査: lint `kome-pinned`。
   更新するときは、縦断シナリオ (`crates/sake/tests/headless.rs`) と Windows 実機の比較を通す。
 - sake-testkit (ゲストのビルド) は試験からだけ使う。sake-lint は依存を持たない。
 - `checks/x86-oracle` は `unsafe` を使う (実機で命令を動かす) ので、ワークスペースの外に置く。
+- crate ごとに許す依存、unsafe、ホストの I/O に触れてよいファイル、実時間を読んでよいファイル、
+  可変な大域の状態は `architecture.toml` に書く。sake-lint の ARCH の規則 (ARCH001 依存、
+  ARCH002 ホストの I/O、ARCH003 実時間、ARCH004 可変な大域の状態、ARCH005 unsafe) が、
+  実際の依存とコードを表に照合する。新しい crate は表へ足してから作る。
 
 ## 所有するもの
 

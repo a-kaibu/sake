@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule};
+use crate::{Repo, Report, Rule, arch};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -20,15 +20,55 @@ const WORDS: &str = "crates/sake-lint/src/escape-words.txt";
 /// すべての規則。
 pub const RULES: &[Rule] = &[
     Rule {
-        id: "dependency-direction",
-        about: "依存は sake → kome と sake → sake-cpu だけ。sake-cpu と sake-testkit は依存を持たない",
-        check: dependency_direction,
+        id: "ARCH001-dependencies",
+        about: "依存は architecture.toml の component が許したものだけ。どの crate も表にある",
+        check: arch::dependencies,
         breaks: &[
             |repo| repo.append(CPU_MANIFEST, "[dependencies]\nkome.workspace = true"),
             |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nlibc = \"0.2\"\n")),
             |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nsake-testkit.workspace = true\n")),
             |repo| repo.append(TESTKIT_MANIFEST, "[dependencies]\nsake.workspace = true"),
-            |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\"\n[dependencies]\nkome.workspace = true"),
+            |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
+            |repo| repo.append(arch::ARCHITECTURE, "[component.ghost]\ndependencies = []\nunsafe = false\nmutable_globals = false"),
+        ],
+    },
+    Rule {
+        id: "ARCH002-host-io",
+        about: "ファイル・ネットワーク・プロセス・標準入出力・環境変数・スレッドは、表の host_io のファイルだけが触れる",
+        check: arch::host_io,
+        breaks: &[
+            |repo| repo.append(VM_RS, &["fn leak() { let _ = std::", "fs::read(\"x\"); }"].concat()),
+            |repo| repo.append("crates/sake-cpu/src/exec.rs", &["fn out() { let _ = std::io::std", "out(); }"].concat()),
+            |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("host_io = [\"src/host/native.rs\", \"src/main.rs\"]", "host_io = [\"src/main.rs\"]")),
+        ],
+    },
+    Rule {
+        id: "ARCH003-real-time",
+        about: "実時間は表の real_time のファイルだけが読む。ほかは kome の仮想時計を使う",
+        check: arch::real_time,
+        breaks: &[
+            |repo| repo.append("crates/sake/src/run.rs", &["fn now() { let _ = std::time::Ins", "tant::now(); }"].concat()),
+            |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("real_time = [\"src/host/native.rs\"]", "real_time = [\"src/host/gone.rs\"]")),
+        ],
+    },
+    Rule {
+        id: "ARCH004-mutable-globals",
+        about: "可変な大域の状態 (static mut、内部可変の static、thread_local) を持たない",
+        check: arch::mutable_globals,
+        breaks: &[
+            |repo| repo.append("crates/sake/src/run.rs", &["static mut ", "COUNT: u32 = 0;"].concat()),
+            |repo| repo.append("crates/sake-cpu/src/exec.rs", &["static SEEN: core::sync::atomic::Ato", "micU32 = core::sync::atomic::AtomicU32::new(0);"].concat()),
+            |repo| repo.append("crates/sake/src/win/mod.rs", &["thread_", "local! { static X: u32 = 0; }"].concat()),
+        ],
+    },
+    Rule {
+        id: "ARCH005-unsafe",
+        about: "unsafe = false の component は unsafe を禁じた表を使い、unsafe を書かない",
+        check: arch::unsafe_code,
+        breaks: &[
+            |repo| repo.append("crates/sake/src/mem.rs", &["fn raw() { uns", "afe {} }"].concat()),
+            |repo| repo.edit(CPU_MANIFEST, |text| text.replace("unsafe_code = \"forbid\"\n", "")),
+            |repo| repo.edit(arch::ARCHITECTURE, |text| text.replacen("unsafe = false", "unsafe = maybe", 1)),
         ],
     },
     Rule {
@@ -124,7 +164,7 @@ fn replace_rev(text: &str, with: &str) -> String {
 }
 
 /// マニフェストの `[section]` の中の、項目の名前。
-fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
+pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
     let header = format!("[{section}]");
     let mut inside = false;
     let mut out = Vec::new();
@@ -142,27 +182,6 @@ fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
     out
 }
 
-fn dependency_direction(repo: &Repo, report: &mut Report) {
-    let allowed: [(&str, &[&str]); 3] = [(CPU_MANIFEST, &[]), (SAKE_MANIFEST, &["kome", "sake-cpu"]), (TESTKIT_MANIFEST, &[])];
-    for (path, text) in repo.under("crates/", "Cargo.toml") {
-        let Some((_, allow)) = allowed.iter().find(|(known, _)| *known == path) else {
-            if path != "crates/sake-lint/Cargo.toml" {
-                report.add(path, 1, "依存の向きが決まっていないクレート。この規則の表へ足す");
-            }
-            continue;
-        };
-        for section in ["dependencies", "build-dependencies"] {
-            for (line, name) in entries(text, section) {
-                if !allow.contains(&name.as_str()) {
-                    report.add(path, line, format!("[{section}] の `{name}`: 許した依存は {allow:?} だけ"));
-                }
-            }
-        }
-    }
-    if !entries(repo.text("crates/sake-lint/Cargo.toml"), "dependencies").is_empty() {
-        report.add("crates/sake-lint/Cargo.toml", 1, "sake-lint は依存を持たない");
-    }
-}
 
 fn kome_pinned(repo: &Repo, report: &mut Report) {
     let pinned = repo.text(ROOT_MANIFEST).lines().enumerate().find(|(_, line)| line.starts_with("kome = "));
