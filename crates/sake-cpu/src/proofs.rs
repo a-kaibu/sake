@@ -26,10 +26,10 @@ fn add_and_sub_stay_in_width() {
     let (a, b, carry): (u32, u32, bool) = (kani::any(), kani::any(), kani::any());
     let (sum, update) = alu::add(width, a, b, carry);
     assert_eq!(sum & !width.mask(), 0);
-    assert_eq!(update.value & !update.mask, 0);
+    assert_eq!(update.value() & !update.mask(), 0);
     let (difference, update) = alu::sub(width, a, b, carry);
     assert_eq!(difference & !width.mask(), 0);
-    assert_eq!(update.value & !update.mask, 0);
+    assert_eq!(update.value() & !update.mask(), 0);
     // 引いた結果に引いた数を足すと元に戻る。
     assert_eq!(alu::add(width, difference, b, carry).0, a & width.mask());
 }
@@ -40,7 +40,7 @@ fn unary_operations_stay_in_width() {
     let a: u32 = kani::any();
     for (result, update) in [alu::inc(width, a), alu::dec(width, a), alu::neg(width, a), alu::logic(width, a)] {
         assert_eq!(result & !width.mask(), 0);
-        assert_eq!(update.value & !update.mask, 0);
+        assert_eq!(update.value() & !update.mask(), 0);
     }
 }
 
@@ -50,10 +50,26 @@ fn shifts_never_panic_and_stay_in_width() {
     let (a, count, flags): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let (result, update) = alu::shift(any_shift(), width, a, count, Flags::from_bits(flags));
     assert_eq!(result & !width.mask(), 0);
-    assert_eq!(update.value & !update.mask, 0);
+    assert_eq!(update.value() & !update.mask(), 0);
     let (result, update) = alu::double_shift(kani::any(), width, a, kani::any(), count);
     assert_eq!(result & !width.mask(), 0);
-    assert_eq!(update.value & !update.mask, 0);
+    assert_eq!(update.value() & !update.mask(), 0);
+}
+
+/// 切り詰めた回数が 0 でなければ、どのシフト・回転も CF と OF を書き、回数が 1 でなければ
+/// OF を未定義とする (回転の幅の倍数の回数でも、実機は OF を書く)。
+#[kani::proof]
+fn shifts_write_carry_and_overflow_when_the_count_is_not_zero() {
+    let width = any_width();
+    let (a, count, flags): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let (_, update) = alu::shift(any_shift(), width, a, count, Flags::from_bits(flags));
+    let masked = count & 31;
+    if masked != 0 {
+        assert_eq!(update.mask() & (Flags::CF | Flags::OF), Flags::CF | Flags::OF);
+    }
+    if masked > 1 {
+        assert_eq!(update.undefined() & Flags::OF, Flags::OF);
+    }
 }
 
 #[kani::proof]

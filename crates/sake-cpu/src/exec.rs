@@ -236,7 +236,7 @@ impl<B: Bus> Ctx<'_, B> {
 
     fn flags(&mut self, update: Update) {
         self.next.flags = update.apply(self.next.flags);
-        self.undefined |= update.undefined;
+        self.undefined |= update.undefined();
     }
 
     fn carry(&self) -> bool {
