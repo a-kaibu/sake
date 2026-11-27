@@ -1,0 +1,39 @@
+# sake の fuzz (cargo fuzz、夜間版のコンパイラが要る)。ワークスペースの外に置く。
+# 週次の CI (.github/workflows/weekly.yml) が scripts/ci/fuzz.sh で各対象を決まった時間だけ動かす。
+[package]
+name = "sake-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+sake = { path = "../crates/sake" }
+sake-cpu = { path = "../crates/sake-cpu" }
+sake-testkit = { path = "../crates/sake-testkit" }
+
+[workspace]
+
+[[bin]]
+name = "decode"
+path = "fuzz_targets/decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pe"
+path = "fuzz_targets/pe.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gate"
+path = "fuzz_targets/gate.rs"
+test = false
+doc = false
+bench = false

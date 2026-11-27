@@ -1,0 +1,4 @@
+# cargo fuzz は夜間版のコンパイラが要る (Flux と同じ版)。
+[toolchain]
+channel = "nightly-2026-11-23"
+profile = "minimal"

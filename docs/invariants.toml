@@ -69,9 +69,11 @@ tests = [
     "crates/sake/src/win/api.rs::names_are_unique_within_a_module",
     "crates/sake/tests/headless.rs::the_default_host_matches_windows",
     "crates/sake/tests/native.rs::the_command_runs_headless_like_windows",
+    "crates/sake/tests/gate.rs::any_calls_keep_the_runtime_whole",
+    "crates/sake/tests/gate.rs::every_function_with_zero_arguments_keeps_the_runtime_whole",
 ]
 proofs = []
-shown = "台帳 docs/apis.toml の unsupported と実装の一致 (lint api-ledger)。Windows 実機と同じ出力 (CI windows)。"
+shown = "台帳 docs/apis.toml の unsupported と実装の一致 (lint api-ledger)。Windows 実機と同じ出力 (CI windows)。表の全ての関数を任意の引数の列で呼んでも、ランタイム内部の障害にも資源の残りにもならない (性質試験と週次の fuzz の gate)。"
 not_shown = "台帳の contract の全ての文の場合を、実機の出力が確かめているわけではない (verified の行だけ)。"
 
 [[invariant]]
@@ -98,6 +100,7 @@ tests = [
     "crates/sake/tests/headless.rs::a_process_exit_cancels_a_pending_read",
     "crates/sake/tests/headless.rs::a_read_that_ignores_cancellation_is_reclaimed_when_it_finishes",
     "crates/sake/tests/headless.rs::a_memory_limit_ends_the_guest_with_an_access_violation",
+    "crates/sake/tests/gate.rs::any_calls_keep_the_runtime_whole",
 ]
 proofs = []
 shown = "終了・取消・取消の無視・資源の上限で、ホストに開いたファイルが残らない。"
@@ -111,6 +114,7 @@ types = "kome の Exhausted を End ではなく WinError へ写す関数を一�
 tests = [
     "crates/sake/tests/headless.rs::a_thread_limit_leaves_the_guest_waiting_for_nobody",
     "crates/sake/tests/headless.rs::a_memory_limit_ends_the_guest_with_an_access_violation",
+    "crates/sake/tests/gate.rs::any_calls_keep_the_runtime_whole",
 ]
 proofs = []
 shown = "スレッドの数と実体のバイト数の上限で、ゲストの中の失敗または Hung になる。"

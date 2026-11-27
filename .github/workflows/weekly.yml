@@ -1,0 +1,106 @@
+name: weekly
+
+# 週次の長い検査: fuzz (fuzz/ の各対象) と変異試験 (cargo-mutants)。結果は一つの Issue にする
+# (scripts/ci/weekly-report.sh)。sake-lint の weekly-checks が対象と段の揃いを確かめる。
+on:
+  schedule:
+    # 毎週日曜 18:00 UTC (月曜 03:00 JST)。
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+
+jobs:
+  fuzz:
+    name: fuzz ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [decode, pe, gate]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: fuzz の道具
+        run: |
+          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          (cd fuzz && rustup show active-toolchain || rustup toolchain install)
+          cargo fuzz --version 2>/dev/null | grep -q '0\.13\.2' || cargo install --locked cargo-fuzz --version 0.13.2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: fuzz-${{ matrix.target }}
+          workspaces: |
+            .
+            fuzz
+          cache-on-failure: true
+      - name: fuzz
+        run: scripts/ci/fuzz.sh ${{ matrix.target }} 1200
+      - name: 止まった入力
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+
+  mutants:
+    name: mutants ${{ matrix.shard }}/16
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: 変異試験の道具
+        run: |
+          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
+          cargo mutants --version 2>/dev/null | grep -q '27\.1\.0' || cargo install --locked cargo-mutants --version 27.1.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: mutants
+          cache-on-failure: true
+      - name: mutants
+        run: scripts/ci/mutants.sh ${{ matrix.shard }} 16
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: |
+            mutants.out/missed.txt
+            mutants.out/timeout.txt
+
+  report:
+    name: report
+    needs: [fuzz, mutants]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: mutants-*
+          path: reports
+      - name: Issue にする
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUZZ_RESULT: ${{ needs.fuzz.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/ci/weekly-report.sh reports

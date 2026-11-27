@@ -1,17 +1,29 @@
 //! ゲストの実行ファイルと、ゲストが読むデータを `<ディレクトリ>` へ書き出す。
-//! CI の Windows のジョブが、同じ実行ファイルを実機で動かすために使う。
+//! CI の Windows のジョブが、同じ実行ファイルを実機で動かすために使う。週次の fuzz は、
+//! 関数を呼ぶ作った実行ファイル (`synth.exe`) と合わせて PE の対象の種にする。
 
 use std::path::PathBuf;
 use std::process::ExitCode;
+
+use sake_testkit::synth;
 
 fn main() -> ExitCode {
     let Some(dir) = std::env::args_os().nth(1).map(PathBuf::from) else {
         eprintln!("使い方: sake-guest <ディレクトリ>");
         return ExitCode::from(2);
     };
-    let files: [(&str, &[u8]); 3] = [
+    let synth = synth::program(
+        &[
+            synth::Call { function: "SetLastError", args: vec![synth::Arg::Value(7)] },
+            synth::Call { function: "VirtualAlloc", args: [0, 0x1000, 0x3000, 4].map(synth::Arg::Value).to_vec() },
+            synth::Call { function: "GetLastError", args: Vec::new() },
+        ],
+        b"C:\\data.txt\0",
+    );
+    let files: [(&str, &[u8]); 4] = [
         ("headless.exe", sake_testkit::HEADLESS),
         ("exit_during_read.exe", sake_testkit::EXIT_DURING_READ),
+        ("synth.exe", &synth),
         ("data.txt", sake_testkit::HEADLESS_DATA),
     ];
     let written = std::fs::create_dir_all(&dir).and_then(|()| files.iter().try_for_each(|(name, bytes)| std::fs::write(dir.join(name), bytes)));

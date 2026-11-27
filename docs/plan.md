@@ -78,6 +78,13 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   revision を持つので、ゲストを作り直した・kome を上げたときは記録を取り直す (縮めた記録は回帰として
   保存できるが、clang の版でゲストのバイト列が変わるため、試験は記録をその場で取って確かめる)。
 
+- A8: 済。fuzz/ (cargo fuzz) の対象は decode (解読)、pe (解析と短い実行)、gate (互換層の全ての関数を
+  任意の引数で呼ぶ実行ファイル、crates/sake-testkit/src/synth.rs)。gate は同じ入力の読み方の性質試験
+  (crates/sake/tests/gate.rs) が毎回の CI でも走る。週次のジョブ (.github/workflows/weekly.yml) が
+  各対象を 20 分、変異試験 (cargo-mutants、16 に分けてワークスペースの試験で) を走らせ、生き残った
+  変異・時間切れ・fuzz の失敗を一つの Issue にする。最初に手元で見つかった生き残り
+  (Update の読み出しを Kani の証明だけが見ていた) は crates/sake-cpu/tests/update.rs で捕まえた。
+
 ## 進め方
 
 - main へ直接 push する。各項目は試験 (unit 以外を含む)、lint の規則、台帳の更新と一緒に入れる。

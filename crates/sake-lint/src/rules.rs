@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch, exceptions, ledger, replay, scope, size};
+use crate::{Repo, Report, Rule, arch, exceptions, ledger, replay, scope, size, weekly};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -88,6 +88,18 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace("pub const KOME_REVISION: &str = \"", "pub const KOME_REVISION: &str = \"0")),
             |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, steps: u64);", "    fn ran(&mut self, steps: u64) {\n        let _ = steps;\n    }")),
+        ],
+    },
+    Rule {
+        id: "weekly-checks",
+        about: "週次のジョブが fuzz の全ての対象と製品のコードの変異試験を走らせ、結果を Issue にする",
+        check: weekly::weekly_checks,
+        breaks: &[
+            |repo| repo.edit(weekly::WEEKLY, |text| text.replace("target: [decode, pe, gate]", "target: [decode, gate]")),
+            |repo| repo.append(weekly::FUZZ_MANIFEST, "[[bin]]\nname = \"extra\"\npath = \"fuzz_targets/extra.rs\""),
+            |repo| repo.edit(weekly::WEEKLY, |text| text.replace("run: scripts/ci/weekly-report.sh", "run: true")),
+            |repo| repo.edit(weekly::WEEKLY, |text| text.replace("  schedule:\n", "  push:\n")),
+            |repo| repo.edit(weekly::MUTANTS, |text| text.replace(", \"crates/sake/src/**/*.rs\"", "")),
         ],
     },
     Rule {

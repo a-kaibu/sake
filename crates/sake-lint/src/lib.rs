@@ -15,6 +15,7 @@ mod scope;
 mod size;
 #[cfg(test)]
 mod tests;
+mod weekly;
 
 use std::collections::BTreeMap;
 use std::path::Path;
