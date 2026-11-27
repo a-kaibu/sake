@@ -1,0 +1,84 @@
+//! ブロックの切り出し: 命令を順に読み、制御が移る命令・境界の手前・上限で区切る。
+
+use sake_cpu::exec::{Bus, Gate, fetch_decode};
+use sake_cpu::inst::{Inst, Op};
+
+use crate::emit::{self, TargetProfile};
+
+/// 翻訳したブロック。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Block {
+    /// 最初の命令のアドレス。
+    pub start: u32,
+    /// ブロックの後の EIP (最後の命令が制御を移さないとき)。
+    pub end: u32,
+    /// 命令の数。
+    pub insts: usize,
+    /// 命令が占めるバイト数 (書き換えの検出の範囲)。
+    pub bytes: u32,
+    /// module。
+    pub wasm: Vec<u8>,
+}
+
+/// 制御を移す、またはフラグの TF を変えうる命令。ブロックの最後に置く。
+const fn ends_block(op: Op) -> bool {
+    match op {
+        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popfd | Op::Trap(_) | Op::Into => true,
+        Op::Alu { .. }
+        | Op::Test { .. }
+        | Op::Mov { .. }
+        | Op::MovExtend { .. }
+        | Op::Lea { .. }
+        | Op::Xchg { .. }
+        | Op::Unary { .. }
+        | Op::MulDiv { .. }
+        | Op::Imul { .. }
+        | Op::Shift { .. }
+        | Op::DoubleShift { .. }
+        | Op::Bit { .. }
+        | Op::BitScan { .. }
+        | Op::Bswap { .. }
+        | Op::Xadd { .. }
+        | Op::Cmpxchg { .. }
+        | Op::Setcc { .. }
+        | Op::Cmov { .. }
+        | Op::Push { .. }
+        | Op::Pop { .. }
+        | Op::Pushad
+        | Op::Popad
+        | Op::Pushfd
+        | Op::Lahf
+        | Op::Sahf
+        | Op::Flag(_)
+        | Op::Extend { .. }
+        | Op::SignSplit { .. }
+        | Op::Xlat { .. }
+        | Op::Leave
+        | Op::Str { .. }
+        | Op::Nop => false,
+    }
+}
+
+/// `eip` から始まるブロックを翻訳する。最初の命令を読めない・解読できないなら `None`
+/// (その命令は参照実行器が実行し、止まる理由を出す)。
+pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile) -> Option<Block> {
+    let mut insts: Vec<(u32, Inst)> = Vec::new();
+    let mut at = eip;
+    let mut bytes = 0u32;
+    loop {
+        if !insts.is_empty() && gate.is_some_and(|gate| gate.contains(at)) {
+            break;
+        }
+        let Ok(inst) = fetch_decode(bus, at) else { break };
+        insts.push((at, inst));
+        bytes = bytes.saturating_add(u32::from(inst.len));
+        at = at.wrapping_add(u32::from(inst.len));
+        if ends_block(inst.op) || insts.len() >= usize::from(profile.block_limit) {
+            break;
+        }
+    }
+    if insts.is_empty() {
+        return None;
+    }
+    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(&insts, at) })
+}

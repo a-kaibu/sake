@@ -1,0 +1,498 @@
+//! 一つのブロックの Wasm を作る。
+//!
+//! 生成する関数 `run` の形:
+//!
+//! ```text
+//! レジスタ・フラグを記憶から局所変数へ読む。命令の数を 0 にする。
+//! block $exit
+//!   TF が立っていれば Interpret で抜ける。
+//!   命令ごとに: 実行量が尽きていれば Budget で抜ける。命令の作用。命令の数を 1 増やす。
+//!   Next で抜ける (最後の命令の後)。
+//! end
+//! レジスタ・フラグ・EIP・命令の数を記憶へ書き、理由を返す。
+//! ```
+//!
+//! 一つの命令は、参照実行器と同じく、完了するか何も変えないかのどちらかである。命令の中の
+//! レジスタとフラグの書き込みは影の局所変数へ書き、メモリの読み出しと (ただ一度の) 書き込みが
+//! 全て成功した後で本物へ写す。読み出しか書き込みが失敗したら、写さずに Fault で抜ける。
+
+mod ops;
+
+use std::collections::BTreeMap;
+
+use sake_cpu::inst::{Inst, MemRef, Seg};
+use sake_cpu::{Flags, Part, Reg, RegRef, Width};
+use wasm_encoder::{
+    BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
+    MemArg, MemoryType, Module, TypeSection, ValType,
+};
+
+use crate::abi::{self, Code, Import};
+
+/// 局所変数の番号。0 は引数 `budget`。
+const STEPS: u32 = 1;
+const FIRST_REG: u32 = 2;
+const FLAGS: u32 = 10;
+const CODE: u32 = 11;
+const EXIT_EIP: u32 = 12;
+const FIRST_TEMP: u32 = 13;
+
+/// 状態の記憶への読み書きの即値。
+fn at(offset: u32, align: u32) -> MemArg {
+    MemArg { offset: u64::from(offset), align, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None }
+}
+
+const fn reg_index(reg: Reg) -> u32 {
+    match reg {
+        Reg::Eax => 0,
+        Reg::Ecx => 1,
+        Reg::Edx => 2,
+        Reg::Ebx => 3,
+        Reg::Esp => 4,
+        Reg::Ebp => 5,
+        Reg::Esi => 6,
+        Reg::Edi => 7,
+    }
+}
+
+/// 局所変数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Local(u32);
+
+/// 一つの命令の中で書いたレジスタとフラグ (影)。
+#[derive(Debug, Default)]
+struct Shadow {
+    regs: BTreeMap<u32, Local>,
+    flags: Option<Local>,
+}
+
+/// 命令の列を作る途中の状態。
+pub(crate) struct Emit {
+    code: Vec<Instruction<'static>>,
+    /// `$exit` の中での入れ子の深さ。
+    depth: u32,
+    next_temp: u32,
+    max_temp: u32,
+    shadow: Shadow,
+}
+
+impl Emit {
+    fn new() -> Emit {
+        Emit { code: Vec::new(), depth: 0, next_temp: FIRST_TEMP, max_temp: FIRST_TEMP, shadow: Shadow::default() }
+    }
+
+    fn op(&mut self, instruction: Instruction<'static>) {
+        self.code.push(instruction);
+    }
+
+    fn temp(&mut self) -> Local {
+        let local = Local(self.next_temp);
+        self.next_temp = self.next_temp.saturating_add(1);
+        self.max_temp = self.max_temp.max(self.next_temp);
+        local
+    }
+
+    fn get(&mut self, local: Local) {
+        self.op(Instruction::LocalGet(local.0));
+    }
+
+    fn set(&mut self, local: Local) {
+        self.op(Instruction::LocalSet(local.0));
+    }
+
+    fn konst(&mut self, value: u32) {
+        self.op(Instruction::I32Const(value.cast_signed()));
+    }
+
+    /// スタックの上の値を新しい局所変数へ移す。
+    fn keep(&mut self) -> Local {
+        let local = self.temp();
+        self.set(local);
+        local
+    }
+
+    fn call(&mut self, import: Import) {
+        self.op(Instruction::Call(import.index()));
+    }
+
+    /// 条件のブロックを開く (スタックの上の i32 が 0 でなければ中を実行する)。
+    fn open_if(&mut self) {
+        self.op(Instruction::If(BlockType::Empty));
+        self.depth = self.depth.saturating_add(1);
+    }
+
+    fn close(&mut self) {
+        self.op(Instruction::End);
+        self.depth = self.depth.saturating_sub(1);
+    }
+
+    /// `code` で抜ける。EIP は `eip` の局所変数の値。
+    fn exit_at(&mut self, code: Code, eip: Local) {
+        self.op(Instruction::I32Const(code.number()));
+        self.set(Local(CODE));
+        self.get(eip);
+        self.set(Local(EXIT_EIP));
+        self.op(Instruction::Br(self.depth));
+    }
+
+    /// `code` で抜ける。EIP は定数。
+    fn exit(&mut self, code: Code, eip: u32) {
+        let local = self.temp();
+        self.konst(eip);
+        self.set(local);
+        self.exit_at(code, local);
+    }
+
+    /// スタックの上の i32 が 0 でなければ `code` で抜ける。
+    fn exit_if(&mut self, code: Code, eip: u32) {
+        self.open_if();
+        self.exit(code, eip);
+        self.close();
+    }
+
+    /// トラップの種類と値を書く。
+    fn trap(&mut self, trap: sake_cpu::inst::Trap) {
+        let (kind, value) = abi::trap_code(trap);
+        self.konst(0);
+        self.op(Instruction::I32Const(kind));
+        self.op(Instruction::I32Store(at(abi::TRAP_KIND, 2)));
+        self.konst(0);
+        self.op(Instruction::I32Const(value));
+        self.op(Instruction::I32Store(at(abi::TRAP_VALUE, 2)));
+    }
+
+    // --- レジスタ ---
+
+    /// 命令の前のレジスタ全体。
+    fn old_reg(&mut self, reg: Reg) {
+        self.op(Instruction::LocalGet(FIRST_REG.saturating_add(reg_index(reg))));
+    }
+
+    /// 命令の後のレジスタ全体 (この命令で書いていれば影)。
+    fn next_reg(&mut self, reg: Reg) {
+        match self.shadow.regs.get(&reg_index(reg)).copied() {
+            Some(local) => self.get(local),
+            None => self.old_reg(reg),
+        }
+    }
+
+    /// 全体の値から `part` を取り出す (スタックの上の値に施す)。
+    fn extract(&mut self, part: Part) {
+        match part {
+            Part::Low8 => {
+                self.konst(0xFF);
+                self.op(Instruction::I32And);
+            }
+            Part::High8 => {
+                self.konst(8);
+                self.op(Instruction::I32ShrU);
+                self.konst(0xFF);
+                self.op(Instruction::I32And);
+            }
+            Part::Low16 => {
+                self.konst(0xFFFF);
+                self.op(Instruction::I32And);
+            }
+            Part::Full => {}
+        }
+    }
+
+    /// 命令の前のレジスタの一部。
+    fn old_part(&mut self, at: RegRef) {
+        self.old_reg(at.reg);
+        self.extract(at.part);
+    }
+
+    /// レジスタの影 (無ければ命令の前の値で作る)。
+    fn shadow_reg(&mut self, reg: Reg) -> Local {
+        if let Some(local) = self.shadow.regs.get(&reg_index(reg)).copied() {
+            return local;
+        }
+        self.old_reg(reg);
+        let local = self.keep();
+        self.shadow.regs.insert(reg_index(reg), local);
+        local
+    }
+
+    /// `value` をレジスタの一部へ書く (影へ。他の部分は変えない)。
+    fn set_part(&mut self, at: RegRef, value: Local) {
+        let shadow = self.shadow_reg(at.reg);
+        let (keep, shift, mask) = match at.part {
+            Part::Low8 => (!0xFFu32, 0, 0xFFu32),
+            Part::High8 => (!0xFF00u32, 8, 0xFFu32),
+            Part::Low16 => (!0xFFFFu32, 0, 0xFFFFu32),
+            Part::Full => (0, 0, u32::MAX),
+        };
+        self.get(shadow);
+        self.konst(keep);
+        self.op(Instruction::I32And);
+        self.get(value);
+        self.konst(mask);
+        self.op(Instruction::I32And);
+        if shift != 0 {
+            self.konst(shift);
+            self.op(Instruction::I32Shl);
+        }
+        self.op(Instruction::I32Or);
+        self.set(shadow);
+    }
+
+    /// `when` が 0 でなければ `value` をレジスタの一部へ書く。影は条件の外で作る (条件が
+    /// 成り立たなかったときも、影が命令の前の値を持つように)。
+    fn set_part_when(&mut self, when: Local, at: RegRef, value: Local) {
+        self.shadow_reg(at.reg);
+        self.get(when);
+        self.open_if();
+        self.set_part(at, value);
+        self.close();
+    }
+
+    /// `value` をレジスタ全体へ書く。
+    fn set_reg(&mut self, reg: Reg, value: Local) {
+        self.set_part(RegRef { reg, part: Part::Full }, value);
+    }
+
+    // --- フラグ ---
+
+    fn old_flags(&mut self) {
+        self.op(Instruction::LocalGet(FLAGS));
+    }
+
+    fn shadow_flags(&mut self) -> Local {
+        if let Some(local) = self.shadow.flags {
+            return local;
+        }
+        self.old_flags();
+        let local = self.keep();
+        self.shadow.flags = Some(local);
+        local
+    }
+
+    /// 命令の後のフラグ。
+    fn next_flags(&mut self) {
+        match self.shadow.flags {
+            Some(local) => self.get(local),
+            None => self.old_flags(),
+        }
+    }
+
+    /// フラグの `mask` を `value` の同じビットにする (影へ)。`Update::apply` と同じ。
+    fn apply(&mut self, mask: Local, value: Local) {
+        let flags = self.shadow_flags();
+        self.get(flags);
+        self.get(mask);
+        self.op(Instruction::I32Const(-1));
+        self.op(Instruction::I32Xor);
+        self.op(Instruction::I32And);
+        self.get(value);
+        self.get(mask);
+        self.op(Instruction::I32And);
+        self.op(Instruction::I32Or);
+        self.set(flags);
+    }
+
+    /// 定数の `mask` と `value` でフラグを書く。
+    fn apply_const(&mut self, mask: u32, value: u32) {
+        let (m, v) = (self.temp(), self.temp());
+        self.konst(mask);
+        self.set(m);
+        self.konst(value);
+        self.set(v);
+        self.apply(m, v);
+    }
+
+    /// 命令の前のフラグの `bit` が立っているか (スタックへ 0 か 1)。
+    fn old_flag(&mut self, bit: u32) {
+        self.old_flags();
+        self.konst(bit);
+        self.op(Instruction::I32And);
+        self.op(Instruction::I32Const(0));
+        self.op(Instruction::I32Ne);
+    }
+
+    // --- メモリ ---
+
+    /// 実効アドレス (セグメントの基底を足す前、命令の前のレジスタで)。
+    fn offset(&mut self, mem: MemRef, next: bool) {
+        self.konst(mem.disp);
+        if let Some(base) = mem.base {
+            if next { self.next_reg(base) } else { self.old_reg(base) }
+            self.op(Instruction::I32Add);
+        }
+        if let Some((index, scale)) = mem.index {
+            if next { self.next_reg(index) } else { self.old_reg(index) }
+            self.konst(u32::from(scale & 3));
+            self.op(Instruction::I32Shl);
+            self.op(Instruction::I32Add);
+        }
+    }
+
+    fn segment(&mut self, seg: Seg) {
+        match seg {
+            Seg::Flat => self.konst(0),
+            Seg::Fs => {
+                self.konst(0);
+                self.op(Instruction::I32Load(at(abi::FS_BASE, 2)));
+            }
+            Seg::Gs => {
+                self.konst(0);
+                self.op(Instruction::I32Load(at(abi::GS_BASE, 2)));
+            }
+        }
+    }
+
+    /// アドレス (局所変数)。`next` なら命令の後のレジスタで計算する。
+    fn address(&mut self, mem: MemRef, next: bool) -> Local {
+        self.segment(mem.seg);
+        self.offset(mem, next);
+        self.op(Instruction::I32Add);
+        self.keep()
+    }
+
+    /// `addr` から `width` を読む。失敗したら Fault で抜ける。
+    fn load(&mut self, width: Width, addr: Local, eip: u32) -> Local {
+        self.get(addr);
+        self.konst(width.bytes());
+        self.call(Import::Load);
+        self.exit_if(Code::Fault, eip);
+        self.konst(0);
+        self.op(match width {
+            Width::W8 => Instruction::I32Load8U(at(abi::SCRATCH, 0)),
+            Width::W16 => Instruction::I32Load16U(at(abi::SCRATCH, 1)),
+            Width::W32 => Instruction::I32Load(at(abi::SCRATCH, 2)),
+        });
+        self.keep()
+    }
+
+    /// `value` を `addr` へ書く。失敗したら Fault で抜ける。
+    fn store(&mut self, width: Width, addr: Local, value: Local, eip: u32) {
+        self.konst(0);
+        self.get(value);
+        self.op(match width {
+            Width::W8 => Instruction::I32Store8(at(abi::SCRATCH, 0)),
+            Width::W16 => Instruction::I32Store16(at(abi::SCRATCH, 1)),
+            Width::W32 => Instruction::I32Store(at(abi::SCRATCH, 2)),
+        });
+        self.get(addr);
+        self.konst(width.bytes());
+        self.call(Import::Store);
+        self.exit_if(Code::Fault, eip);
+    }
+
+    /// `len` バイトを受け渡しの領域と `addr` の間で読み書きする。失敗したら Fault で抜ける。
+    fn block_transfer(&mut self, import: Import, addr: Local, len: u32, eip: u32) {
+        self.get(addr);
+        self.konst(len);
+        self.call(import);
+        self.exit_if(Code::Fault, eip);
+    }
+
+    // --- 命令の区切り ---
+
+    /// 命令の初め: 実行量が尽きていれば Budget で抜ける。
+    fn begin(&mut self, eip: u32) {
+        self.shadow = Shadow::default();
+        self.next_temp = FIRST_TEMP;
+        self.op(Instruction::LocalGet(STEPS));
+        self.op(Instruction::LocalGet(0));
+        self.op(Instruction::I64GeU);
+        self.exit_if(Code::Budget, eip);
+    }
+
+    /// 影を本物へ写し、命令の数を 1 増やす。
+    fn commit(&mut self) {
+        let shadow = core::mem::take(&mut self.shadow);
+        for (index, local) in shadow.regs {
+            self.get(local);
+            self.op(Instruction::LocalSet(FIRST_REG.saturating_add(index)));
+        }
+        if let Some(flags) = shadow.flags {
+            self.get(flags);
+            self.set(Local(FLAGS));
+        }
+        self.op(Instruction::LocalGet(STEPS));
+        self.op(Instruction::I64Const(1));
+        self.op(Instruction::I64Add);
+        self.op(Instruction::LocalSet(STEPS));
+    }
+}
+
+/// 翻訳の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TargetProfile {
+    /// 一つのブロックの命令の数の上限。
+    pub block_limit: u16,
+}
+
+impl TargetProfile {
+    /// baseline: ゲストのメモリは import の関数で読み書きし、演算は import の意味定義を呼ぶ。
+    /// Wasm の機能は MVP と複数の値の結果 (multi-value) だけを使う。
+    pub const BASELINE: TargetProfile = TargetProfile { block_limit: 64 };
+}
+
+/// 翻訳した命令の列 (`eip`、命令) から module を作る。`end` はブロックの後の EIP。
+pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
+    let mut emit = Emit::new();
+    let start = insts.first().map_or(end, |(eip, _)| *eip);
+    emit.op(Instruction::Block(BlockType::Empty));
+    emit.old_flag(Flags::TF);
+    emit.exit_if(Code::Interpret, start);
+    for (eip, inst) in insts {
+        let next = eip.wrapping_add(u32::from(inst.len));
+        emit.begin(*eip);
+        ops::instruction(&mut emit, *eip, next, inst.op);
+    }
+    emit.exit(Code::Next, end);
+    emit.op(Instruction::End);
+
+    let mut body = Vec::new();
+    // 記憶からレジスタとフラグを読む。
+    for index in 0..8u32 {
+        body.push(Instruction::I32Const(0));
+        body.push(Instruction::I32Load(at(abi::REGS.saturating_add(index.saturating_mul(4)), 2)));
+        body.push(Instruction::LocalSet(FIRST_REG.saturating_add(index)));
+    }
+    body.push(Instruction::I32Const(0));
+    body.push(Instruction::I32Load(at(abi::FLAGS, 2)));
+    body.push(Instruction::LocalSet(FLAGS));
+    body.extend(emit.code);
+    for index in 0..8u32 {
+        body.push(Instruction::I32Const(0));
+        body.push(Instruction::LocalGet(FIRST_REG.saturating_add(index)));
+        body.push(Instruction::I32Store(at(abi::REGS.saturating_add(index.saturating_mul(4)), 2)));
+    }
+    for (local, offset) in [(FLAGS, abi::FLAGS), (EXIT_EIP, abi::EIP)] {
+        body.push(Instruction::I32Const(0));
+        body.push(Instruction::LocalGet(local));
+        body.push(Instruction::I32Store(at(offset, 2)));
+    }
+    body.push(Instruction::I32Const(0));
+    body.push(Instruction::LocalGet(STEPS));
+    body.push(Instruction::I64Store(at(abi::STEPS, 3)));
+    body.push(Instruction::LocalGet(CODE));
+    body.push(Instruction::End);
+
+    let mut types = TypeSection::new();
+    let mut imports = ImportSection::new();
+    imports.import("env", "state", EntityType::Memory(MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None }));
+    for (index, import) in Import::ALL.iter().enumerate() {
+        let (params, results) = import.arity();
+        types.ty().function(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
+        imports.import("env", import.name(), EntityType::Function(u32::try_from(index).unwrap_or(0)));
+    }
+    let run_type = u32::try_from(Import::ALL.len()).unwrap_or(0);
+    types.ty().function([ValType::I64], [ValType::I32]);
+    let mut functions = FunctionSection::new();
+    functions.function(run_type);
+    let mut exports = ExportSection::new();
+    exports.export("run", ExportKind::Func, run_type);
+    let mut function = Function::new([(1, ValType::I64), (emit.max_temp.saturating_sub(STEPS.saturating_add(1)), ValType::I32)]);
+    for instruction in &body {
+        function.instruction(instruction);
+    }
+    let mut code = CodeSection::new();
+    code.function(&function);
+    let mut module = Module::new();
+    module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
+    module.finish()
+}

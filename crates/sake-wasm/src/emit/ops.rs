@@ -1,0 +1,183 @@
+//! 命令ごとの Wasm。参照実行器 (sake-cpu の exec) の作用を、同じ順序で書く: 読み出し、演算
+//! (import の意味定義)、ただ一度のメモリへの書き込み、レジスタとフラグの影の書き込み。
+
+use sake_cpu::inst::{Count, Op, Place, Value};
+use sake_cpu::{Flags, Part, Reg, RegRef, Width};
+use wasm_encoder::Instruction;
+
+mod arith;
+mod flow;
+mod string;
+
+use super::{Emit, Local};
+use crate::abi::{Code, Import, cond_code};
+
+/// LAHF・SAHF が扱うフラグ。
+const LAHF: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF | Flags::CF;
+/// PUSHAD・POPAD の順。
+const PUSHAD: [Reg; 8] = [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
+
+const fn accumulator(width: Width) -> RegRef {
+    RegRef::low(width, Reg::Eax)
+}
+
+const fn accumulator_high(width: Width) -> RegRef {
+    match width {
+        Width::W8 => RegRef { reg: Reg::Eax, part: Part::High8 },
+        Width::W16 | Width::W32 => RegRef::low(width, Reg::Edx),
+    }
+}
+
+/// 演算の結果 (値と、フラグの変更)。
+struct Changed {
+    result: Local,
+    mask: Local,
+    value: Local,
+}
+
+impl Emit {
+    fn width(&mut self, width: Width) {
+        self.konst(width.bits());
+    }
+
+    /// 結果が (result, mask, value) の import を呼んだ後、スタックから取る。
+    fn changed(&mut self, import: Import) -> Changed {
+        self.call(import);
+        let value = self.keep();
+        let mask = self.keep();
+        let result = self.keep();
+        Changed { result, mask, value }
+    }
+
+    fn read(&mut self, width: Width, place: Place, eip: u32) -> Local {
+        match place {
+            Place::Reg(reg) => {
+                self.old_part(reg);
+                self.keep()
+            }
+            Place::Mem(mem) => {
+                let addr = self.address(mem, false);
+                self.load(width, addr, eip)
+            }
+        }
+    }
+
+    fn value(&mut self, width: Width, value: Value, eip: u32) -> Local {
+        match value {
+            Value::Place(place) => self.read(width, place, eip),
+            Value::Imm(imm) => {
+                self.konst(imm);
+                self.keep()
+            }
+        }
+    }
+
+    /// 場所へ書く。メモリなら、ここがその命令のただ一度の書き込みである。
+    fn write(&mut self, width: Width, place: Place, value: Local, eip: u32) {
+        match place {
+            Place::Reg(reg) => self.set_part(reg, value),
+            Place::Mem(mem) => {
+                let addr = self.address(mem, false);
+                self.store(width, addr, value, eip);
+            }
+        }
+    }
+
+    fn cond(&mut self, cond: sake_cpu::alu::Cond) -> Local {
+        self.op(Instruction::I32Const(cond_code(cond)));
+        self.old_flags();
+        self.call(Import::Cond);
+        self.keep()
+    }
+
+    fn count(&mut self, count: Count) -> Local {
+        match count {
+            Count::Imm(imm) => self.konst(u32::from(imm)),
+            Count::Cl => {
+                self.old_reg(Reg::Ecx);
+                self.konst(0xFF);
+                self.op(Instruction::I32And);
+            }
+        }
+        self.keep()
+    }
+
+    /// ESP を 4 減らした所へ `value` を積む (ESP は影へ)。
+    fn push(&mut self, value: Local, eip: u32) {
+        self.next_reg(Reg::Esp);
+        self.konst(4);
+        self.op(Instruction::I32Sub);
+        let esp = self.keep();
+        self.store(Width::W32, esp, value, eip);
+        self.set_reg(Reg::Esp, esp);
+    }
+
+    /// 積んだ値を下ろし、ESP を進める (影へ)。
+    fn pop(&mut self, eip: u32) -> Local {
+        self.next_reg(Reg::Esp);
+        let esp = self.keep();
+        let value = self.load(Width::W32, esp, eip);
+        self.get(esp);
+        self.konst(4);
+        self.op(Instruction::I32Add);
+        let after = self.keep();
+        self.set_reg(Reg::Esp, after);
+        value
+    }
+
+    /// 0 でなければ `then` の EIP、0 なら `next` の EIP で抜ける (スタックの上の値で選ぶ)。
+    fn branch(&mut self, taken: Local, then: Local, next: u32) {
+        self.commit();
+        self.get(taken);
+        self.open_if();
+        self.exit_at(Code::Next, then);
+        self.close();
+        self.exit(Code::Next, next);
+    }
+}
+
+/// 一つの命令。`eip` は命令の先頭、`next` は次の命令。
+pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
+    match op {
+        Op::Alu { op, width, dst, src } => arith::alu(e, eip, op, width, dst, src),
+        Op::Test { width, a, b } => arith::test(e, eip, width, a, b),
+        Op::Mov { width, dst, src } => arith::mov(e, eip, width, dst, src),
+        Op::MovExtend { signed, width: _, from, dst, src } => arith::mov_extend(e, eip, signed, from, dst, src),
+        Op::Lea { dst, mem } => arith::lea(e, dst, mem),
+        Op::Xchg { width, a, b } => arith::xchg(e, eip, width, a, b),
+        Op::Unary { op, width, dst } => arith::unary(e, eip, op, width, dst),
+        Op::MulDiv { op, width, src } => arith::mul_div(e, eip, op, width, src),
+        Op::Imul { width, dst, a, b } => arith::imul(e, eip, width, dst, a, b),
+        Op::Shift { op, width, dst, count } => arith::shift(e, eip, op, width, dst, count),
+        Op::DoubleShift { left, width, dst, src, count } => arith::double_shift(e, eip, left, width, dst, src, count),
+        Op::Bit { op, width, base, index } => arith::bit(e, eip, op, width, base, index),
+        Op::BitScan { reverse, width, dst, src } => arith::bit_scan(e, eip, reverse, width, dst, src),
+        Op::Bswap { reg } => arith::bswap(e, reg),
+        Op::Xadd { width, dst, src } => arith::xadd(e, eip, width, dst, src),
+        Op::Cmpxchg { width, dst, src } => arith::cmpxchg(e, eip, width, dst, src),
+        Op::Setcc { cond, dst } => arith::setcc(e, eip, cond, dst),
+        Op::Cmov { cond, width, dst, src } => arith::cmov(e, eip, cond, width, dst, src),
+        Op::Push { src } => flow::push(e, eip, src),
+        Op::Pop { dst } => flow::pop(e, eip, dst),
+        Op::Pushad => flow::pushad(e, eip),
+        Op::Popad => flow::popad(e, eip),
+        Op::Pushfd => flow::pushfd(e, eip),
+        Op::Popfd => flow::popfd(e, eip, next),
+        Op::Lahf => flow::lahf(e),
+        Op::Sahf => flow::sahf(e),
+        Op::Flag(op) => flow::flag(e, op),
+        Op::Extend { narrow } => flow::extend(e, narrow),
+        Op::SignSplit { narrow } => flow::sign_split(e, narrow),
+        Op::Xlat { seg } => flow::xlat(e, eip, seg),
+        Op::Call { target } => flow::call(e, eip, next, target),
+        Op::Jmp { target } => flow::jmp(e, eip, target),
+        Op::Jcc { cond, target } => flow::jcc(e, next, cond, target),
+        Op::Loop { kind, target } => flow::looping(e, next, kind, target),
+        Op::Ret { pop } => flow::ret(e, eip, pop),
+        Op::Leave => flow::leave(e, eip),
+        Op::Str { op, width, rep, seg } => string::string(e, eip, next, op, width, rep, seg),
+        Op::Nop => e.commit(),
+        Op::Trap(trap) => flow::trap(e, eip, next, trap),
+        Op::Into => flow::into_overflow(e, next),
+    }
+}

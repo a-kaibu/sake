@@ -1,0 +1,385 @@
+//! 生成した Wasm とホストの約束: 状態の置き場所、import の関数、止まった理由の番号。
+//!
+//! 生成した module は、ホストが用意する二つのものを import する。
+//!
+//! - 記憶 `env.state`: CPU の状態と受け渡しの領域 ([`STATE_BYTES`] バイト)。配置は下の定数。
+//! - 関数 `env.<名前>`: ゲストのメモリへのアクセスと、演算の意味 ([`Import`])。演算の意味は
+//!   sake-cpu の `alu` そのもの (ホストが [`crate::helpers`] を通して呼ぶ) で、生成した
+//!   コードは意味を二重に持たない。
+//!
+//! module は関数 `run(budget: i64) -> i32` を export する。`budget` は実行してよい命令の数で、
+//! 返り値は [`Code`] の番号である。返る前に、レジスタ・EIP・フラグ・実行した命令の数を記憶へ
+//! 書く。
+
+use sake_cpu::alu::{Cond, DivideError, Shift};
+use sake_cpu::inst::{MulDiv, Trap};
+use sake_cpu::Width;
+
+/// 汎用レジスタ 8 つ (`Reg::ALL` の順、4 バイトずつ)。
+pub const REGS: u32 = 0;
+/// EIP。
+pub const EIP: u32 = 32;
+/// EFLAGS。
+pub const FLAGS: u32 = 36;
+/// FS の基底。
+pub const FS_BASE: u32 = 40;
+/// GS の基底。
+pub const GS_BASE: u32 = 44;
+/// 実行した命令の数 (8 バイト)。
+pub const STEPS: u32 = 48;
+/// トラップの種類 ([`trap_code`])。
+pub const TRAP_KIND: u32 = 56;
+/// トラップの付随の値。
+pub const TRAP_VALUE: u32 = 60;
+/// メモリとの受け渡しの領域 ([`SCRATCH_BYTES`] バイト)。
+pub const SCRATCH: u32 = 64;
+/// 受け渡しの領域の大きさ (PUSHAD・POPAD の 32 バイト)。
+pub const SCRATCH_BYTES: u32 = 32;
+/// 状態の記憶の大きさ。
+pub const STATE_BYTES: u32 = SCRATCH + SCRATCH_BYTES;
+/// 状態の記憶の大きさ (ホストの配列の長さ)。
+pub const STATE_LEN: usize = 96;
+const _: () = assert!(STATE_BYTES == 96, "STATE_LEN と同じにする");
+
+/// `run` が返る理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Code {
+    /// 実行量を使い切った。EIP は次に実行する命令。
+    Budget,
+    /// ブロックの終わりまで実行した。EIP は次に実行する命令。
+    Next,
+    /// メモリのアクセスが失敗した。状態はその命令の前のまま。失敗の中身はホストが覚えている。
+    Fault,
+    /// トラップ。種類と値は [`TRAP_KIND`]・[`TRAP_VALUE`]。
+    Trap,
+    /// ブロックに入ったとき TF が立っていた。何もせずに返る (参照実行器が一つ実行する)。
+    Interpret,
+}
+
+impl Code {
+    /// 全ての理由。番号の順。
+    pub const ALL: [Code; 5] = [Code::Budget, Code::Next, Code::Fault, Code::Trap, Code::Interpret];
+
+    /// 番号。
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Code::Budget => 0,
+            Code::Next => 1,
+            Code::Fault => 2,
+            Code::Trap => 3,
+            Code::Interpret => 4,
+        }
+    }
+
+    /// 番号から戻す。
+    #[must_use]
+    pub fn from_number(number: i32) -> Option<Code> {
+        Code::ALL.into_iter().find(|code| code.number() == number)
+    }
+}
+
+/// import する関数。引数と結果は全て i32 である。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Import {
+    /// `load(addr, len) -> status`: `addr` から `len` バイトを受け渡しの領域へ読む。0 で成功、1 で失敗。
+    Load,
+    /// `store(addr, len) -> status`: 受け渡しの領域の `len` バイトを `addr` へ書く。
+    Store,
+    /// `add(width, a, b, carry) -> (result, mask, value)`。
+    Add,
+    /// `sub(width, a, b, borrow) -> (result, mask, value)`。
+    Sub,
+    /// `logic(width, result) -> (result, mask, value)`。
+    Logic,
+    /// `inc(width, a) -> (result, mask, value)`。
+    Inc,
+    /// `dec(width, a) -> (result, mask, value)`。
+    Dec,
+    /// `neg(width, a) -> (result, mask, value)`。
+    Neg,
+    /// `shift(op, width, a, count, flags) -> (result, mask, value)`。
+    Shift,
+    /// `double_shift(left, width, a, b, count) -> (result, mask, value)`。
+    DoubleShift,
+    /// `muldiv(op, width, low, high, src) -> (status, low, high, mask, value)`。status は [`divide_code`]。
+    MulDiv,
+    /// `imul_truncating(width, a, b) -> (result, mask, value)`。
+    ImulTruncating,
+    /// `bit_scan(reverse, width, a) -> (found, index, mask, value)`。
+    BitScan,
+    /// `bit_test(bit) -> (mask, value)`。
+    BitTest,
+    /// `cond(code, flags) -> holds`。
+    Cond,
+    /// `popped(flags, value) -> flags` (POPFD)。
+    Popped,
+    /// `pushed(flags) -> value` (PUSHFD)。
+    Pushed,
+}
+
+impl Import {
+    /// 全ての関数。関数の番号の順。
+    pub const ALL: [Import; 17] = [
+        Import::Load,
+        Import::Store,
+        Import::Add,
+        Import::Sub,
+        Import::Logic,
+        Import::Inc,
+        Import::Dec,
+        Import::Neg,
+        Import::Shift,
+        Import::DoubleShift,
+        Import::MulDiv,
+        Import::ImulTruncating,
+        Import::BitScan,
+        Import::BitTest,
+        Import::Cond,
+        Import::Popped,
+        Import::Pushed,
+    ];
+
+    /// import の名前。
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Import::Load => "load",
+            Import::Store => "store",
+            Import::Add => "add",
+            Import::Sub => "sub",
+            Import::Logic => "logic",
+            Import::Inc => "inc",
+            Import::Dec => "dec",
+            Import::Neg => "neg",
+            Import::Shift => "shift",
+            Import::DoubleShift => "double_shift",
+            Import::MulDiv => "muldiv",
+            Import::ImulTruncating => "imul_truncating",
+            Import::BitScan => "bit_scan",
+            Import::BitTest => "bit_test",
+            Import::Cond => "cond",
+            Import::Popped => "popped",
+            Import::Pushed => "pushed",
+        }
+    }
+
+    /// 引数の数と結果の数。
+    #[must_use]
+    pub const fn arity(self) -> (u8, u8) {
+        match self {
+            Import::Load | Import::Store | Import::Cond | Import::Popped => (2, 1),
+            Import::Pushed => (1, 1),
+            Import::Add | Import::Sub => (4, 3),
+            Import::Logic | Import::Inc | Import::Dec | Import::Neg => (2, 3),
+            Import::Shift | Import::DoubleShift => (5, 3),
+            Import::MulDiv => (5, 5),
+            Import::ImulTruncating => (3, 3),
+            Import::BitScan => (3, 4),
+            Import::BitTest => (1, 2),
+        }
+    }
+
+    /// 関数の番号 (import は関数の番号の先頭に並ぶ)。
+    #[must_use]
+    pub fn index(self) -> u32 {
+        let at = Import::ALL.iter().position(|import| *import == self).unwrap_or(0);
+        u32::try_from(at).unwrap_or(0)
+    }
+}
+
+/// 幅の番号 (ビット数)。
+#[must_use]
+pub const fn width_code(width: Width) -> i32 {
+    match width {
+        Width::W8 => 8,
+        Width::W16 => 16,
+        Width::W32 => 32,
+    }
+}
+
+/// 幅の番号から戻す。
+#[must_use]
+pub const fn width_from(code: i32) -> Option<Width> {
+    match code {
+        8 => Some(Width::W8),
+        16 => Some(Width::W16),
+        32 => Some(Width::W32),
+        _ => None,
+    }
+}
+
+/// シフトの番号 (命令の中の 3 ビットの番号)。
+#[must_use]
+pub const fn shift_code(shift: Shift) -> i32 {
+    match shift {
+        Shift::Rol => 0,
+        Shift::Ror => 1,
+        Shift::Rcl => 2,
+        Shift::Rcr => 3,
+        Shift::Shl => 4,
+        Shift::Shr => 5,
+        Shift::Sar => 7,
+    }
+}
+
+/// シフトの番号から戻す。
+#[must_use]
+pub fn shift_from(code: i32) -> Option<Shift> {
+    let bits = u8::try_from(code).ok().filter(|bits| *bits < 8 && *bits != 6)?;
+    Some(Shift::from_bits(bits))
+}
+
+/// 条件の番号 (命令の中の 4 ビットの番号)。
+#[must_use]
+pub const fn cond_code(cond: Cond) -> i32 {
+    match cond {
+        Cond::O => 0,
+        Cond::No => 1,
+        Cond::B => 2,
+        Cond::Ae => 3,
+        Cond::E => 4,
+        Cond::Ne => 5,
+        Cond::Be => 6,
+        Cond::A => 7,
+        Cond::S => 8,
+        Cond::Ns => 9,
+        Cond::P => 10,
+        Cond::Np => 11,
+        Cond::L => 12,
+        Cond::Ge => 13,
+        Cond::Le => 14,
+        Cond::G => 15,
+    }
+}
+
+/// 条件の番号から戻す。
+#[must_use]
+pub fn cond_from(code: i32) -> Option<Cond> {
+    u8::try_from(code).ok().filter(|bits| *bits < 16).map(Cond::from_bits)
+}
+
+/// 掛け算・割り算の番号。
+#[must_use]
+pub const fn muldiv_code(op: MulDiv) -> i32 {
+    match op {
+        MulDiv::Mul => 0,
+        MulDiv::Imul => 1,
+        MulDiv::Div => 2,
+        MulDiv::Idiv => 3,
+    }
+}
+
+/// 掛け算・割り算の番号から戻す。
+#[must_use]
+pub const fn muldiv_from(code: i32) -> Option<MulDiv> {
+    match code {
+        0 => Some(MulDiv::Mul),
+        1 => Some(MulDiv::Imul),
+        2 => Some(MulDiv::Div),
+        3 => Some(MulDiv::Idiv),
+        _ => None,
+    }
+}
+
+/// 割り算の結果の番号 (0 は成功)。
+#[must_use]
+pub const fn divide_code(result: Result<(), DivideError>) -> i32 {
+    match result {
+        Ok(()) => 0,
+        Err(DivideError::ByZero) => 1,
+        Err(DivideError::Overflow) => 2,
+    }
+}
+
+/// 割り算の結果の番号から戻す。
+#[must_use]
+pub const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
+    match code {
+        0 => Some(Ok(())),
+        1 => Some(Err(DivideError::ByZero)),
+        2 => Some(Err(DivideError::Overflow)),
+        _ => None,
+    }
+}
+
+/// 割り算の誤りのトラップの種類。値は [`divide_code`] の番号。
+pub const DIVIDE_KIND: i32 = 0;
+
+/// トラップの種類と付随の値。
+#[must_use]
+pub fn trap_code(trap: Trap) -> (i32, i32) {
+    match trap {
+        Trap::DivideError(error) => (DIVIDE_KIND, divide_code(Err(error))),
+        Trap::InvalidOpcode => (1, 0),
+        Trap::Privileged => (2, 0),
+        Trap::TooLong => (3, 0),
+        Trap::Breakpoint => (4, 0),
+        Trap::Overflow => (5, 0),
+        Trap::Interrupt(vector) => (6, i32::from(vector)),
+        Trap::SingleStep => (7, 0),
+    }
+}
+
+/// トラップの種類と付随の値から戻す。
+#[must_use]
+pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
+    Some(match kind {
+        DIVIDE_KIND => match divide_from(value)? {
+            Ok(()) => return None,
+            Err(error) => Trap::DivideError(error),
+        },
+        1 => Trap::InvalidOpcode,
+        2 => Trap::Privileged,
+        3 => Trap::TooLong,
+        4 => Trap::Breakpoint,
+        5 => Trap::Overflow,
+        6 => Trap::Interrupt(u8::try_from(value).ok()?),
+        7 => Trap::SingleStep,
+        _ => return None,
+    })
+}
+
+/// 状態の記憶の初めの内容 (`cpu` を書き、命令の数とトラップを 0 にする)。
+#[must_use]
+pub fn encode(cpu: &sake_cpu::Cpu) -> [u8; STATE_LEN] {
+    let mut bytes = [0u8; STATE_LEN];
+    let mut put = |offset: u32, value: u32| {
+        let start = usize::try_from(offset).unwrap_or(usize::MAX);
+        if let Some(target) = bytes.get_mut(start..start.saturating_add(4)) {
+            target.copy_from_slice(&value.to_le_bytes());
+        }
+    };
+    for (index, reg) in (0u32..).zip(sake_cpu::Reg::ALL) {
+        put(REGS.saturating_add(index.saturating_mul(4)), cpu.reg(reg));
+    }
+    put(EIP, cpu.eip);
+    put(FLAGS, cpu.flags.bits());
+    put(FS_BASE, cpu.fs_base);
+    put(GS_BASE, cpu.gs_base);
+    bytes
+}
+
+/// `run` が返った後の状態の記憶の中身。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Returned {
+    /// 実行した命令の数。
+    pub steps: u64,
+    /// トラップの種類と値 (理由が [`Code::Trap`] のときだけ意味がある)。
+    pub trap: (i32, i32),
+}
+
+/// 状態の記憶から、レジスタ・EIP・フラグを `cpu` へ戻し、命令の数とトラップを返す。
+pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
+    let word = |offset: u32| -> Option<u32> {
+        let start = usize::try_from(offset).ok()?;
+        Some(u32::from_le_bytes(bytes.get(start..start.checked_add(4)?)?.try_into().ok()?))
+    };
+    for (index, reg) in (0u32..).zip(sake_cpu::Reg::ALL) {
+        cpu.set_reg(reg, word(REGS.saturating_add(index.saturating_mul(4)))?);
+    }
+    cpu.eip = word(EIP)?;
+    cpu.flags = sake_cpu::Flags::from_bits(word(FLAGS)?);
+    let steps = u64::from(word(STEPS)?) | (u64::from(word(STEPS.saturating_add(4))?) << 32);
+    Some(Returned { steps, trap: (word(TRAP_KIND)?.cast_signed(), word(TRAP_VALUE)?.cast_signed()) })
+}

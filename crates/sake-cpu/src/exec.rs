@@ -295,6 +295,20 @@ fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
     (bytes, len, None)
 }
 
+/// `eip` の命令を読んで解読する。読めない・解読できないなら、その命令を実行したときの止まる
+/// 理由 (状態は変えない) を返す。コンパイラも、翻訳する命令をここで読む。
+pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, Exit> {
+    let (bytes, len, fault) = fetch(bus, eip);
+    match decode(bytes.get(..usize::from(len)).unwrap_or(&bytes), eip) {
+        Ok(inst) => Ok(inst),
+        // 15 バイト読めていれば `Short` にはならない。読めなかった理由が必ずある。
+        Err(DecodeError::Short) => Err(fault.map_or(Exit::Trap(Trap::TooLong), Exit::Fault)),
+        Err(DecodeError::Unsupported) => Err(Exit::Unsupported(Unsupported { eip, bytes, len })),
+        Err(DecodeError::Invalid) => Err(Exit::Trap(Trap::InvalidOpcode)),
+        Err(DecodeError::TooLong) => Err(Exit::Trap(Trap::TooLong)),
+    }
+}
+
 /// 命令を一つ実行する。
 ///
 /// 失敗のうち [`Exit::Fault`]・[`Exit::Unsupported`] と、命令の先頭を指す例外
@@ -302,17 +316,7 @@ fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
 /// それ以外のトラップでは、命令は完了している。
 pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let eip = cpu.eip;
-    let (bytes, len, fault) = fetch(bus, eip);
-    let inst = match decode(bytes.get(..usize::from(len)).unwrap_or(&bytes), eip) {
-        Ok(inst) => inst,
-        Err(DecodeError::Short) => {
-            // 15 バイト読めていれば `Short` にはならない。読めなかった理由が必ずある。
-            return Err(fault.map_or(Exit::Trap(Trap::TooLong), Exit::Fault));
-        }
-        Err(DecodeError::Unsupported) => return Err(Exit::Unsupported(Unsupported { eip, bytes, len })),
-        Err(DecodeError::Invalid) => return Err(Exit::Trap(Trap::InvalidOpcode)),
-        Err(DecodeError::TooLong) => return Err(Exit::Trap(Trap::TooLong)),
-    };
+    let inst = fetch_decode(bus, eip)?;
     let single_step = cpu.flags.any(Flags::TF);
     let mut next = *cpu;
     next.eip = eip.wrapping_add(u32::from(inst.len));
@@ -333,6 +337,20 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     Ok(Stepped { undefined })
 }
 
+/// [`step`] が `exit` で止まったとき、その命令を完了した数に数えるか (命令の後のトラップは 1、
+/// 命令の前の状態のまま止まったものは 0)。
+#[must_use]
+pub const fn completed(exit: Exit) -> u64 {
+    match exit {
+        Exit::Trap(Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep) => 1,
+        Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong)
+        | Exit::Budget
+        | Exit::Gate(_)
+        | Exit::Fault(_)
+        | Exit::Unsupported(_) => 0,
+    }
+}
+
 /// 止まる理由が生じるまで、最大 `budget` 個の命令を実行する。
 ///
 /// `gate` があれば、EIP がその範囲に入った時点で、その命令を読まずに止まる。
@@ -347,17 +365,7 @@ pub fn run<B: Bus>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) 
         }
         match step(cpu, bus) {
             Ok(_) => steps = steps.saturating_add(1),
-            Err(exit) => {
-                let completed = match exit {
-                    Exit::Trap(Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep) => 1,
-                    Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong)
-                    | Exit::Budget
-                    | Exit::Gate(_)
-                    | Exit::Fault(_)
-                    | Exit::Unsupported(_) => 0,
-                };
-                return Ran { exit, steps: steps.saturating_add(completed) };
-            }
+            Err(exit) => return Ran { exit, steps: steps.saturating_add(completed(exit)) },
         }
     }
 }

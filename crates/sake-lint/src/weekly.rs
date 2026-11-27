@@ -9,7 +9,7 @@ pub(crate) const FUZZ_MANIFEST: &str = "fuzz/Cargo.toml";
 /// 変異試験の設定。
 pub(crate) const MUTANTS: &str = ".cargo/mutants.toml";
 /// 変異させる製品のコード。
-const PRODUCTS: [&str; 2] = ["crates/sake-cpu/src/**/*.rs", "crates/sake/src/**/*.rs"];
+const PRODUCTS: [&str; 3] = ["crates/sake-cpu/src/**/*.rs", "crates/sake/src/**/*.rs", "crates/sake-wasm/src/**/*.rs"];
 /// 週次のジョブが走らせる段。
 const STEPS: [&str; 3] = ["run: scripts/ci/fuzz.sh ${{ matrix.target }}", "run: scripts/ci/mutants.sh ${{ matrix.shard }}", "run: scripts/ci/weekly-report.sh"];
 

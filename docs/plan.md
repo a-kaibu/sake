@@ -85,6 +85,15 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   変異・時間切れ・fuzz の失敗を一つの Issue にする。最初に手元で見つかった生き残り
   (Update の読み出しを Kani の証明だけが見ていた) は crates/sake-cpu/tests/update.rs で捕まえた。
 
+- B1・B2: 済。crates/sake-wasm が基本ブロックを Wasm に訳す (emit・translate)。状態はメモリ env.state の
+  決まった位置 (abi.rs)、演算は import で sake-cpu の alu を呼び、メモリのアクセスは import でホストが
+  答える。ブロックは実行量の切れ目・fault・トラップ・TF で参照実行器と同じ所で止まり、状態を書き戻す
+  (Code: Budget・Next・Fault・Trap・Interpret)。訳せない命令 (境界の中・ブロックの始めで解読できない)
+  は参照実行器で一つ進める (dispatch.rs の Translator)。差分試験 (tests/differential.rs) は全ての命令の
+  種類と任意の命令の列を wasmi と参照実行器で走らせて比べる。見つかった誤り (条件の中で作った影が
+  条件の外で 0 を書き戻す) は lint の jit-shadow で戻らないようにした。TargetProfile は今は
+  ブロックの長さだけを持つ。
+
 ## 進め方
 
 - main へ直接 push する。各項目は試験 (unit 以外を含む)、lint の規則、台帳の更新と一緒に入れる。

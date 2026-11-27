@@ -140,3 +140,13 @@ proofs = []
 shown = "偽ホストの任意の振る舞い (失敗・取消・重複・短い転送) と実ホストの記録が、テキストを通して同じに再生される。やり取りを一つ消す・応答を変えると食い違いになる。"
 not_shown = "記録は実行ファイル・ゲストが読むファイルの内容をハッシュでなく応答の列として持つ。記録の外で変わったホストの状態 (再生の後のファイル) は扱わない。"
 
+
+[[invariant]]
+id = "JIT-1"
+statement = "baseline の Wasm で走らせても、参照実行器 (sake-cpu の exec) と同じ停止点・同じ状態 (レジスタ・フラグ・EIP・メモリ・fault・トラップ・命令の数) になる。生成した Wasm は検証を通る。"
+owner = "crates/sake-wasm/src/dispatch.rs"
+types = "演算の意味は import で sake-cpu の alu に任せ、訳す側は同じ順序で作用を書くだけにする。命令の種類の分岐は全て網羅の match (Op・Import・ends_block)。影は条件の外で作る (jit-shadow)。"
+tests = ["crates/sake-wasm/tests/differential.rs::every_kind_of_instruction_runs_the_same_as_the_reference", "crates/sake-wasm/tests/differential.rs::random_programs_run_the_same_as_the_reference", "crates/sake-wasm/tests/differential.rs::the_generator_reaches_every_kind_of_instruction"]
+proofs = []
+shown = "全ての命令の種類と任意の命令の列で、ブロックの境界・実行量の切れ目・fault・トラップ・TF を含めて参照実行器と一致する (wasmi で実行、wasmparser で検証)。"
+not_shown = "ブラウザと Node の Wasm エンジンでの実行は B4 で確かめる。自己書き換えの検出は B3。"

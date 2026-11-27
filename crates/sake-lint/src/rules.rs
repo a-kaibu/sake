@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch, exceptions, ledger, replay, scope, size, weekly};
+use crate::{Repo, Report, Rule, arch, exceptions, jit, ledger, replay, scope, size, weekly};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -89,6 +89,12 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace("pub const KOME_REVISION: &str = \"", "pub const KOME_REVISION: &str = \"0")),
             |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, steps: u64);", "    fn ran(&mut self, steps: u64) {\n        let _ = steps;\n    }")),
         ],
+    },
+    Rule {
+        id: "jit-shadow",
+        about: "訳したコードは Wasm の if の中で影を初めて作らない (条件の外で作る)",
+        check: jit::jit_shadow,
+        breaks: &[jit::unshadowed],
     },
     Rule {
         id: "weekly-checks",

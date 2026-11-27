@@ -8,6 +8,7 @@
 
 mod arch;
 mod exceptions;
+mod jit;
 mod ledger;
 mod replay;
 mod rules;
