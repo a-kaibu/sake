@@ -1,0 +1,274 @@
+//! 制御できるホスト。時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。
+//!
+//! 同じ内容と同じ指定からは、同じ順序で同じ結果を返す。
+
+use std::collections::BTreeMap;
+
+use kome::{Duration, Instant, IoId, IoOutcome};
+
+use super::{Clock, Console, Create, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::guest::{host_len, len64};
+
+/// 取消の要求への応じ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CancelPolicy {
+    /// 終端していなければ、取り消されたものとして直ちに終端する。
+    Honor,
+    /// 要求を無視し、元の結果のまま終端する (取消より完了が先に決まっていた場合)。
+    Ignore,
+}
+
+/// 記憶域の振る舞い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Behavior {
+    /// 要求から終端までの時間。
+    pub latency: Duration,
+    /// 一度の読み出しで返す最大のバイト数。
+    pub chunk: Option<u32>,
+    /// 転送の代わりに返す失敗。
+    pub fail: Option<StorageError>,
+    /// 取消の要求への応じ方。
+    pub cancel: CancelPolicy,
+    /// 終端を二度通知するか。
+    pub duplicate: bool,
+    /// ゲストの命令一つにつき進める時刻。
+    pub step_cost: Duration,
+}
+
+impl Default for Behavior {
+    fn default() -> Behavior {
+        Behavior {
+            latency: Duration::from_nanos(0),
+            chunk: None,
+            fail: None,
+            cancel: CancelPolicy::Honor,
+            duplicate: false,
+            step_cost: Duration::from_nanos(0),
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Waiting {
+    ready: Instant,
+    finished: Finished,
+    /// まだ通知する回数。
+    deliveries: u8,
+}
+
+/// 制御できるホスト。
+#[derive(Debug)]
+pub struct FakeHost {
+    behavior: Behavior,
+    now: Instant,
+    /// 大文字と小文字の違いを除いた道筋から内容へ。
+    files: BTreeMap<HostPath, Vec<u8>>,
+    open: BTreeMap<FileToken, HostPath>,
+    next_token: u64,
+    /// 受けた順。
+    waiting: Vec<Waiting>,
+    out: Vec<u8>,
+    err: Vec<u8>,
+    submitted: u64,
+    cancels: u64,
+}
+
+impl FakeHost {
+    /// 空の記憶域を持つホスト。
+    #[must_use]
+    pub fn new(behavior: Behavior) -> FakeHost {
+        FakeHost {
+            behavior,
+            now: Instant::ZERO,
+            files: BTreeMap::new(),
+            open: BTreeMap::new(),
+            next_token: 1,
+            waiting: Vec::new(),
+            out: Vec::new(),
+            err: Vec::new(),
+            submitted: 0,
+            cancels: 0,
+        }
+    }
+
+    /// ファイルを置く。道筋は `/` で区切る。
+    pub fn add_file(&mut self, path: &str, contents: &[u8]) {
+        let parts = path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect();
+        self.files.insert(HostPath::new(parts).folded(), contents.to_vec());
+    }
+
+    /// ファイルの内容。
+    #[must_use]
+    pub fn file(&self, path: &str) -> Option<&[u8]> {
+        let parts = path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect();
+        self.files.get(&HostPath::new(parts).folded()).map(Vec::as_slice)
+    }
+
+    /// 振る舞いを変える。受け付け済みの要求には及ばない。
+    pub const fn set_behavior(&mut self, behavior: Behavior) {
+        self.behavior = behavior;
+    }
+
+    /// 標準出力へ書かれた内容。
+    #[must_use]
+    pub fn stdout(&self) -> &[u8] {
+        &self.out
+    }
+
+    /// 標準エラー出力へ書かれた内容。
+    #[must_use]
+    pub fn stderr(&self) -> &[u8] {
+        &self.err
+    }
+
+    /// 開いたままのファイルの数。
+    #[must_use]
+    pub fn open_files(&self) -> usize {
+        self.open.len()
+    }
+
+    /// 受けた要求の数。
+    #[must_use]
+    pub const fn submitted(&self) -> u64 {
+        self.submitted
+    }
+
+    /// 受けた取消の要求の数。
+    #[must_use]
+    pub const fn cancels(&self) -> u64 {
+        self.cancels
+    }
+
+    /// `path` がディレクトリか (根、またはどれかのファイルの途中にある)。
+    fn is_directory(&self, path: &HostPath) -> bool {
+        let parts = path.parts();
+        self.files.keys().any(|file| file.parts().len() > parts.len() && file.parts().starts_with(parts))
+    }
+
+    fn transfer(&mut self, transfer: &Transfer) -> (IoOutcome, Vec<u8>) {
+        if let Some(error) = self.behavior.fail {
+            return (IoOutcome::Failed { error: error.code(), transferred: 0 }, Vec::new());
+        }
+        let failed = (IoOutcome::Failed { error: StorageError::Failed.code(), transferred: 0 }, Vec::new());
+        match transfer {
+            Transfer::Read { file, offset, len } => {
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get(path)) else { return failed };
+                let len = self.behavior.chunk.map_or(*len, |chunk| chunk.min(*len));
+                let start = usize::try_from(*offset).unwrap_or(usize::MAX).min(contents.len());
+                let end = start.saturating_add(host_len(len)).min(contents.len());
+                let data = contents.get(start..end).map(<[u8]>::to_vec).unwrap_or_default();
+                (IoOutcome::Done { transferred: len64(data.len()) }, data)
+            }
+            Transfer::Write { file, offset, data } => {
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path)) else {
+                    return failed;
+                };
+                let start = usize::try_from(*offset).unwrap_or(usize::MAX);
+                let end = start.saturating_add(data.len());
+                if contents.len() < end {
+                    contents.resize(end, 0);
+                }
+                match contents.get_mut(start..end) {
+                    Some(target) => target.copy_from_slice(data),
+                    None => return failed,
+                }
+                (IoOutcome::Done { transferred: len64(data.len()) }, Vec::new())
+            }
+        }
+    }
+}
+
+impl Storage for FakeHost {
+    fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
+        let path = path.folded();
+        if path.parts().is_empty() || self.is_directory(&path) {
+            return Err(StorageError::IsDirectory);
+        }
+        let existed = self.files.contains_key(&path);
+        if !existed {
+            let parent = HostPath::new(path.parts().split_last().map_or_else(Vec::new, |(_, parent)| parent.to_vec()));
+            if !parent.parts().is_empty() && !self.is_directory(&parent) {
+                return Err(StorageError::PathNotFound);
+            }
+            match how.create {
+                Create::Never => return Err(StorageError::NotFound),
+                Create::IfMissing | Create::New => {
+                    self.files.insert(path.clone(), Vec::new());
+                }
+            }
+        } else if how.create == Create::New {
+            return Err(StorageError::AlreadyExists);
+        }
+        if how.truncate
+            && let Some(contents) = self.files.get_mut(&path)
+        {
+            contents.clear();
+        }
+        let file = FileToken(self.next_token);
+        self.next_token = self.next_token.saturating_add(1);
+        self.open.insert(file, path);
+        Ok(Opened { file, existed })
+    }
+
+    fn close(&mut self, file: FileToken) {
+        self.open.remove(&file);
+    }
+
+    fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
+        self.submitted = self.submitted.saturating_add(1);
+        let (outcome, data) = self.transfer(&transfer);
+        let ready = now.checked_add(self.behavior.latency).unwrap_or(now);
+        let deliveries = if self.behavior.duplicate { 2 } else { 1 };
+        self.waiting.push(Waiting { ready, finished: Finished { ticket, outcome, data }, deliveries });
+    }
+
+    fn cancel(&mut self, io: IoId, now: Instant) {
+        self.cancels = self.cancels.saturating_add(1);
+        if self.behavior.cancel == CancelPolicy::Ignore {
+            return;
+        }
+        for waiting in &mut self.waiting {
+            if waiting.finished.ticket.io == io && waiting.ready > now {
+                waiting.ready = now;
+                waiting.finished.outcome = IoOutcome::Cancelled { transferred: 0 };
+                waiting.finished.data.clear();
+            }
+        }
+    }
+
+    fn poll(&mut self, now: Instant) -> Option<Finished> {
+        let at = self.waiting.iter().position(|waiting| waiting.ready <= now)?;
+        let waiting = self.waiting.get_mut(at)?;
+        waiting.deliveries = waiting.deliveries.saturating_sub(1);
+        if waiting.deliveries == 0 { Some(self.waiting.remove(at).finished) } else { Some(waiting.finished.clone()) }
+    }
+
+    fn next_ready(&self) -> Option<Instant> {
+        self.waiting.iter().map(|waiting| waiting.ready).min()
+    }
+}
+
+impl Clock for FakeHost {
+    fn now(&mut self) -> Instant {
+        self.now
+    }
+
+    fn sleep_until(&mut self, at: Instant) {
+        self.now = self.now.max(at);
+    }
+
+    fn ran(&mut self, steps: u64) {
+        let nanos = self.behavior.step_cost.nanos().saturating_mul(steps);
+        self.now = self.now.checked_add(Duration::from_nanos(nanos)).unwrap_or(self.now);
+    }
+}
+
+impl Console for FakeHost {
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+        match stream {
+            Stream::Out => self.out.extend_from_slice(bytes),
+            Stream::Err => self.err.extend_from_slice(bytes),
+        }
+        Ok(())
+    }
+}

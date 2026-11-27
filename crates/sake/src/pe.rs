@@ -1,0 +1,425 @@
+//! PE (32 ビット) の解析: ファイルのバイト列から、配置前のイメージを作る。
+//!
+//! ここはバイト列だけを見る。アドレス空間への配置、再配置の適用、import の解決は
+//! [`crate::load`] が行う。壊れたファイル ([`PeError::Malformed`]・[`PeError::Truncated`]) と、
+//! 正しいがこのローダの対応範囲に無いファイル ([`PeError::Unsupported`]) を区別する。
+
+use kome::Prot;
+
+use crate::guest::{GRANULE, PAGE, align_up, host_len};
+
+/// 受け付けるイメージの大きさの上限。
+pub const MAX_IMAGE: u32 = 0x1000_0000;
+/// 受け付ける import の数の上限。
+pub const MAX_IMPORTS: usize = 0x1_0000;
+/// 受け付ける名前の長さの上限。
+pub const MAX_NAME: usize = 256;
+
+/// ファイルが途中で終わっていた場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// DOS ヘッダ。
+    DosHeader,
+    /// PE のシグネチャと COFF ヘッダ。
+    CoffHeader,
+    /// オプションヘッダ。
+    OptionalHeader,
+    /// セクションの表。
+    SectionTable,
+    /// ヘッダ全体 (`SizeOfHeaders`)。
+    Headers,
+    /// セクションの内容。
+    SectionData,
+}
+
+/// ファイルの壊れ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Defect {
+    /// 先頭が `MZ` でない。
+    DosMagic,
+    /// `PE\0\0` が無い。
+    PeMagic,
+    /// オプションヘッダが PE32 の大きさに足りない、またはデータディレクトリの数が合わない。
+    OptionalHeaderSize,
+    /// アラインメントが 2 の冪でない、または範囲の外にある。
+    Alignment,
+    /// 基底が 64 KiB の倍数でない、またはイメージが 4 GiB を越える。
+    ImageBase,
+    /// イメージの大きさが 0、上限より大きい、またはヘッダより小さい。
+    ImageSize,
+    /// セクションが揃っていない、イメージの外にある、順に並んでいない、または重なる。
+    SectionLayout,
+    /// 入口がイメージの外にある。
+    EntryPoint,
+    /// データディレクトリがイメージの外を指す。
+    Directory,
+    /// 再配置の表が壊れている、またはイメージの外を指す。
+    Relocation,
+    /// import の表が壊れている、またはイメージの外を指す。
+    Import,
+    /// 名前が終わらない、長すぎる、または表示できない文字を含む。
+    Name,
+}
+
+/// 正しいファイルだが、このローダが扱わないもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Feature {
+    /// x86 (32 ビット) 以外の機械。値は COFF ヘッダの `Machine`。
+    Machine(u16),
+    /// PE32 以外のオプションヘッダ (PE32+ など)。値は `Magic`。
+    OptionalMagic(u16),
+    /// DLL を最初のイメージとして読むこと。
+    Dll,
+    /// ページより小さいセクションのアラインメント。
+    LowAlignment,
+    /// スレッドごとの記憶域 (TLS) のディレクトリ。
+    Tls,
+    /// マネージドコード (COM 記述子のディレクトリ)。
+    Managed,
+    /// HIGHLOW 以外の再配置。値は種類の番号。
+    RelocationType(u8),
+}
+
+/// 解析の失敗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PeError {
+    /// ファイルが途中で終わっている。
+    Truncated(Part),
+    /// ファイルが壊れている。
+    Malformed(Defect),
+    /// 対応範囲に無い。
+    Unsupported(Feature),
+}
+
+/// import する相手。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Symbol {
+    /// 名前。
+    Name(String),
+    /// 序数。
+    Ordinal(u16),
+}
+
+/// 一つの import。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Import {
+    /// モジュールの名前 (ファイルに書かれたまま)。
+    pub module: String,
+    /// 相手。
+    pub symbol: Symbol,
+    /// 解決したアドレスを書く場所 (イメージの先頭からの位置)。
+    pub slot: u32,
+}
+
+/// 配置前のイメージ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Image {
+    /// 望む基底。
+    pub preferred_base: u32,
+    /// 入口 (イメージの先頭からの位置)。無いこともある。
+    pub entry: Option<u32>,
+    /// 最初のスレッドのスタックとして予約する大きさ。
+    pub stack_reserve: u32,
+    /// サブシステム (2 が GUI、3 がコンソール)。
+    pub subsystem: u16,
+    /// 望む基底以外へ配置できるか (再配置の情報が取り除かれていない)。
+    pub relocatable: bool,
+    /// 望む基底に置いたときの内容。長さはページの倍数で、イメージの大きさに等しい。
+    pub contents: Vec<u8>,
+    /// ページごとの権限。`None` のページには内容を見せない。
+    pub pages: Vec<Option<Prot>>,
+    /// 基底との差を足す 32 ビットの場所 (イメージの先頭からの位置)。
+    pub relocations: Vec<u32>,
+    /// import。
+    pub imports: Vec<Import>,
+}
+
+impl Image {
+    /// イメージの大きさ。
+    #[must_use]
+    pub fn size(&self) -> u32 {
+        u32::try_from(self.contents.len()).unwrap_or(u32::MAX)
+    }
+}
+
+fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
+    let end = at.checked_add(2)?;
+    Some(u16::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
+}
+
+fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
+    let end = at.checked_add(4)?;
+    Some(u32::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
+}
+
+/// イメージの中の位置 (RVA) から 32 ビットを読む。
+fn rva_u32(contents: &[u8], rva: u32) -> Option<u32> {
+    u32_at(contents, host_len(rva))
+}
+
+/// イメージの中の、0 で終わる表示可能な ASCII の名前。
+fn name_at(contents: &[u8], rva: u32) -> Result<String, PeError> {
+    let bad = PeError::Malformed(Defect::Name);
+    let tail = contents.get(host_len(rva)..).ok_or(bad)?;
+    let len = tail.iter().take(MAX_NAME.saturating_add(1)).position(|byte| *byte == 0).ok_or(bad)?;
+    let text = tail.get(..len).ok_or(bad)?;
+    if text.is_empty() || !text.iter().all(|byte| byte.is_ascii_graphic()) {
+        return Err(bad);
+    }
+    String::from_utf8(text.to_vec()).map_err(|_| bad)
+}
+
+/// オプションヘッダのうち、配置に使う項目。
+struct Optional {
+    entry: u32,
+    base: u32,
+    section_align: u32,
+    size: u32,
+    headers: u32,
+    subsystem: u16,
+    stack_reserve: u32,
+    directories: Vec<(u32, u32)>,
+}
+
+/// データディレクトリの番号。
+const DIR_IMPORT: usize = 1;
+const DIR_RELOC: usize = 5;
+const DIR_TLS: usize = 9;
+const DIR_COM: usize = 14;
+
+fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
+    let short = PeError::Truncated(Part::OptionalHeader);
+    let header = bytes.get(at..at.checked_add(len).ok_or(short)?).ok_or(short)?;
+    let magic = u16_at(header, 0).ok_or(PeError::Malformed(Defect::OptionalHeaderSize))?;
+    if magic != 0x10B {
+        return Err(PeError::Unsupported(Feature::OptionalMagic(magic)));
+    }
+    let small = PeError::Malformed(Defect::OptionalHeaderSize);
+    let field = |offset: usize| u32_at(header, offset).ok_or(small);
+    let count = host_len(field(92)?);
+    if count > 16 {
+        return Err(small);
+    }
+    let mut directories = Vec::new();
+    for index in 0..count {
+        let entry = index.checked_mul(8).and_then(|offset| offset.checked_add(96)).ok_or(small)?;
+        directories.push((field(entry)?, field(entry.checked_add(4).ok_or(small)?)?));
+    }
+    Ok(Optional {
+        entry: field(16)?,
+        base: field(28)?,
+        section_align: field(32)?,
+        size: field(56)?,
+        headers: field(60)?,
+        subsystem: u16_at(header, 68).ok_or(small)?,
+        stack_reserve: field(72)?,
+        directories,
+    })
+}
+
+/// セクションの特性から権限を決める。
+fn section_prot(characteristics: u32) -> Prot {
+    Prot::new(
+        characteristics & 0x4000_0000 != 0,
+        characteristics & 0x8000_0000 != 0,
+        characteristics & 0x2000_0000 != 0,
+    )
+}
+
+/// `pages` のうち、`rva` から `len` バイトにかかるページへ権限を付ける。
+fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()> {
+    let first = host_len(rva / PAGE);
+    let end = host_len(align_up(rva.checked_add(len)?, PAGE)? / PAGE);
+    for page in pages.get_mut(first..end)? {
+        *page = Some(prot);
+    }
+    Some(())
+}
+
+/// PE のファイルを解析する。
+pub fn parse(file: &[u8]) -> Result<Image, PeError> {
+    if file.get(..2) != Some(b"MZ") {
+        return Err(if file.len() < 2 { PeError::Truncated(Part::DosHeader) } else { PeError::Malformed(Defect::DosMagic) });
+    }
+    let pe = host_len(u32_at(file, 0x3C).ok_or(PeError::Truncated(Part::DosHeader))?);
+    let coff = pe.checked_add(4).ok_or(PeError::Truncated(Part::CoffHeader))?;
+    let short = PeError::Truncated(Part::CoffHeader);
+    if file.get(pe..coff).ok_or(short)? != b"PE\0\0" {
+        return Err(PeError::Malformed(Defect::PeMagic));
+    }
+    let coff_field = |offset: usize| coff.checked_add(offset).and_then(|at| u16_at(file, at)).ok_or(short);
+    let machine = coff_field(0)?;
+    let section_count = usize::from(coff_field(2)?);
+    let optional_len = usize::from(coff_field(16)?);
+    let characteristics = coff_field(18)?;
+    if machine != 0x14C {
+        return Err(PeError::Unsupported(Feature::Machine(machine)));
+    }
+    let optional_at = coff.checked_add(20).ok_or(short)?;
+    let opt = optional(file, optional_at, optional_len)?;
+    if characteristics & 0x2000 != 0 {
+        return Err(PeError::Unsupported(Feature::Dll));
+    }
+
+    if !opt.section_align.is_power_of_two() {
+        return Err(PeError::Malformed(Defect::Alignment));
+    }
+    if opt.section_align < PAGE {
+        return Err(PeError::Unsupported(Feature::LowAlignment));
+    }
+    let size = align_up(opt.size, PAGE).ok_or(PeError::Malformed(Defect::ImageSize))?;
+    if size == 0 || size > MAX_IMAGE || opt.headers > size || opt.headers == 0 {
+        return Err(PeError::Malformed(Defect::ImageSize));
+    }
+    if opt.base % GRANULE != 0 || opt.base.checked_add(size).is_none() {
+        return Err(PeError::Malformed(Defect::ImageBase));
+    }
+
+    let mut contents = vec![0u8; host_len(size)];
+    let mut pages = vec![None; host_len(size / PAGE)];
+    let headers = file.get(..host_len(opt.headers)).ok_or(PeError::Truncated(Part::Headers))?;
+    contents.get_mut(..headers.len()).ok_or(PeError::Malformed(Defect::ImageSize))?.copy_from_slice(headers);
+    mark(&mut pages, 0, opt.headers, Prot::READ).ok_or(PeError::Malformed(Defect::ImageSize))?;
+
+    // セクションはヘッダの後ろに、アドレスの順に、重ならずに並ぶ。
+    let table = optional_at.checked_add(optional_len).ok_or(PeError::Truncated(Part::SectionTable))?;
+    let layout = PeError::Malformed(Defect::SectionLayout);
+    let mut floor = align_up(opt.headers, opt.section_align).ok_or(layout)?;
+    for index in 0..section_count {
+        let short = PeError::Truncated(Part::SectionTable);
+        let at = index.checked_mul(40).and_then(|offset| table.checked_add(offset)).ok_or(short)?;
+        let field = |offset: usize| at.checked_add(offset).and_then(|at| u32_at(file, at)).ok_or(short);
+        let (virtual_size, rva, raw_size, raw_at) = (field(8)?, field(12)?, field(16)?, field(20)?);
+        let prot = section_prot(field(36)?);
+        let span = if virtual_size == 0 { raw_size } else { virtual_size };
+        let end = rva.checked_add(span).ok_or(layout)?;
+        if span == 0 || !rva.is_multiple_of(opt.section_align) || rva < floor || end > size {
+            return Err(layout);
+        }
+        floor = align_up(end, opt.section_align).ok_or(layout)?;
+        mark(&mut pages, rva, span, prot).ok_or(layout)?;
+        let copied = host_len(raw_size.min(span));
+        if copied != 0 {
+            let short = PeError::Truncated(Part::SectionData);
+            let start = host_len(raw_at);
+            let source = file.get(start..start.checked_add(copied).ok_or(short)?).ok_or(short)?;
+            let start = host_len(rva);
+            let target = contents.get_mut(start..start.checked_add(copied).ok_or(layout)?).ok_or(layout)?;
+            target.copy_from_slice(source);
+        }
+    }
+
+    let entry = if opt.entry == 0 {
+        None
+    } else if opt.entry < size {
+        Some(opt.entry)
+    } else {
+        return Err(PeError::Malformed(Defect::EntryPoint));
+    };
+
+    let directory = |index: usize| opt.directories.get(index).copied().filter(|(rva, len)| *rva != 0 && *len != 0);
+    if directory(DIR_COM).is_some() {
+        return Err(PeError::Unsupported(Feature::Managed));
+    }
+    if directory(DIR_TLS).is_some() {
+        return Err(PeError::Unsupported(Feature::Tls));
+    }
+    let relocations = match directory(DIR_RELOC) {
+        Some((rva, len)) => relocations(&contents, rva, len)?,
+        None => Vec::new(),
+    };
+    let imports = match directory(DIR_IMPORT) {
+        Some((rva, _)) => imports(&contents, rva)?,
+        None => Vec::new(),
+    };
+
+    Ok(Image {
+        preferred_base: opt.base,
+        entry,
+        stack_reserve: opt.stack_reserve,
+        subsystem: opt.subsystem,
+        relocatable: characteristics & 1 == 0 && directory(DIR_RELOC).is_some(),
+        contents,
+        pages,
+        relocations,
+        imports,
+    })
+}
+
+fn relocations(contents: &[u8], rva: u32, len: u32) -> Result<Vec<u32>, PeError> {
+    let bad = PeError::Malformed(Defect::Relocation);
+    let end = rva.checked_add(len).ok_or(bad)?;
+    if host_len(end) > contents.len() {
+        return Err(PeError::Malformed(Defect::Directory));
+    }
+    let mut places = Vec::new();
+    let mut at = rva;
+    // 8 バイトに満たない残りは、表の終わりの詰め物である。
+    while end.saturating_sub(at) >= 8 {
+        let page = rva_u32(contents, at).ok_or(bad)?;
+        let block = rva_u32(contents, at.checked_add(4).ok_or(bad)?).ok_or(bad)?;
+        let next = at.checked_add(block).ok_or(bad)?;
+        if block < 8 || block % 2 != 0 || next > end {
+            return Err(bad);
+        }
+        let mut entry = at.checked_add(8).ok_or(bad)?;
+        while entry < next {
+            let value = u16_at(contents, host_len(entry)).ok_or(bad)?;
+            let kind = u8::try_from(value >> 12).map_err(|_| bad)?;
+            match kind {
+                // 詰め物。
+                0 => {}
+                3 => {
+                    let place = page.checked_add(u32::from(value & 0xFFF)).ok_or(bad)?;
+                    rva_u32(contents, place).ok_or(bad)?;
+                    places.push(place);
+                }
+                other => return Err(PeError::Unsupported(Feature::RelocationType(other))),
+            }
+            entry = entry.checked_add(2).ok_or(bad)?;
+        }
+        at = next;
+    }
+    Ok(places)
+}
+
+fn imports(contents: &[u8], rva: u32) -> Result<Vec<Import>, PeError> {
+    let bad = PeError::Malformed(Defect::Import);
+    let field = |at: u32, offset: u32| at.checked_add(offset).and_then(|at| rva_u32(contents, at)).ok_or(bad);
+    let mut found = Vec::new();
+    let mut descriptor = rva;
+    loop {
+        let (lookup, name, first) = (field(descriptor, 0)?, field(descriptor, 12)?, field(descriptor, 16)?);
+        if name == 0 && first == 0 {
+            return Ok(found);
+        }
+        if name == 0 || first == 0 {
+            return Err(bad);
+        }
+        let module = name_at(contents, name)?;
+        // 名前の表が無ければ、アドレスの表が名前を兼ねる。
+        let lookup = if lookup == 0 { first } else { lookup };
+        let mut index = 0u32;
+        loop {
+            let offset = index.checked_mul(4).ok_or(bad)?;
+            let thunk = field(lookup, offset)?;
+            if thunk == 0 {
+                break;
+            }
+            let slot = first.checked_add(offset).ok_or(bad)?;
+            rva_u32(contents, slot).ok_or(bad)?;
+            let symbol = if thunk & 0x8000_0000 != 0 {
+                Symbol::Ordinal(u16::try_from(thunk & 0xFFFF).map_err(|_| bad)?)
+            } else {
+                // 名前の前に 2 バイトのヒントがある。
+                Symbol::Name(name_at(contents, thunk.checked_add(2).ok_or(bad)?)?)
+            };
+            if found.len() >= MAX_IMPORTS {
+                return Err(bad);
+            }
+            found.push(Import { module: module.clone(), symbol, slot });
+            index = index.checked_add(1).ok_or(bad)?;
+        }
+        descriptor = descriptor.checked_add(20).ok_or(bad)?;
+    }
+}

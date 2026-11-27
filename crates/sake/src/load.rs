@@ -1,0 +1,96 @@
+//! 配置: 解析したイメージをプロセスのアドレス空間へ置き、再配置と import の解決を行う。
+//!
+//! イメージの内容は一つの実体に置き、ページの権限が同じ並びごとにマッピングする。内容を
+//! 見せないページは予約だけにする。
+
+use kome::{BackingOffset, MapSource, PageSize, ProcessId, Prot};
+
+use crate::end::{Broken, End, Unsupported};
+use crate::guest::{GRANULE, PAGE, Va, host_len};
+use crate::pe::{Image, Import};
+use crate::win::{Env, USER_FIRST, USER_LAST};
+
+fn state(what: &'static str) -> End {
+    End::Broken(Broken::State(what))
+}
+
+/// イメージを置く基底を選ぶ。望む基底が空いていればそこへ、空いていなければ再配置できる
+/// ときに限り、利用者の領域で最も低い空きへ置く。
+fn choose_base(env: &Env<'_>, process: ProcessId, image: &Image) -> Result<u32, End> {
+    let size = image.size();
+    let preferred = image.preferred_base;
+    let fits = preferred >= USER_FIRST
+        && preferred.is_multiple_of(GRANULE)
+        && preferred.checked_add(size).is_some_and(|end| end.wrapping_sub(1) <= USER_LAST);
+    if fits {
+        let range = Va::new(preferred).range(u64::from(size)).ok_or(state("長さ 0 のイメージ"))?;
+        let free = !env.kernel.next_mapping(process, range.start())?.is_some_and(|mapping| mapping.range().overlaps(range));
+        if free {
+            return Ok(preferred);
+        }
+    }
+    if !image.relocatable {
+        return Err(End::Unsupported(Unsupported::FixedBase(preferred)));
+    }
+    let within = Va::new(USER_FIRST).range(u64::from(USER_LAST.wrapping_sub(USER_FIRST)).saturating_add(1)).ok_or(state("利用者の範囲"))?;
+    let granule = PageSize::new(u64::from(GRANULE)).ok_or(state("確保の粒度"))?;
+    let found = env.kernel.find_free(process, u64::from(size), granule, within)?.ok_or(End::Limit(kome::Resource::Mappings))?;
+    u32::try_from(found.get()).map_err(|_| state("32 ビットに収まらないアドレス"))
+}
+
+/// 内容の `at` にある 32 ビットへ `f` を施す。
+fn patch(contents: &mut [u8], at: u32, f: impl FnOnce(u32) -> u32) -> Result<(), End> {
+    let start = host_len(at);
+    let word = contents.get_mut(start..start.saturating_add(4)).ok_or(state("イメージの外の場所"))?;
+    let bytes: [u8; 4] = (&*word).try_into().map_err(|_| state("4 バイトでない場所"))?;
+    word.copy_from_slice(&f(u32::from_le_bytes(bytes)).to_le_bytes());
+    Ok(())
+}
+
+/// イメージを `process` へ置き、基底を返す。`bind` は import ごとに境界の入口のアドレスを返す。
+pub fn place(
+    env: &mut Env<'_>,
+    process: ProcessId,
+    image: &Image,
+    mut bind: impl FnMut(&Import) -> Option<u32>,
+) -> Result<Va, End> {
+    let base = choose_base(env, process, image)?;
+    let mut contents = image.contents.clone();
+    let delta = base.wrapping_sub(image.preferred_base);
+    if delta != 0 {
+        for &at in &image.relocations {
+            patch(&mut contents, at, |value| value.wrapping_add(delta))?;
+        }
+    }
+    for import in &image.imports {
+        let target = bind(import).ok_or(End::Unsupported(Unsupported::TooManyImports))?;
+        patch(&mut contents, import.slot, |_| target)?;
+    }
+
+    let size = image.size();
+    let backing = env.kernel.create_backing(process, u64::from(size))?;
+    if env.backings.insert(backing, u64::from(size)).is_err() {
+        env.kernel.release_backing(process, backing)?;
+        return Err(End::Limit(kome::Resource::HostMemory));
+    }
+    env.backings.get_mut(backing).ok_or(state("作った実体が無い"))?.copy_from_slice(&contents);
+
+    // 権限が同じページの並びごとに置く。
+    let mut first = 0usize;
+    while first < image.pages.len() {
+        let prot: Option<Prot> = *image.pages.get(first).ok_or(state("ページの表"))?;
+        let count = image.pages.iter().skip(first).take_while(|page| **page == prot).count();
+        let offset = u32::try_from(first).ok().and_then(|page| page.checked_mul(PAGE)).ok_or(state("ページの位置"))?;
+        let len = u32::try_from(count).ok().and_then(|pages| pages.checked_mul(PAGE)).ok_or(state("ページの数"))?;
+        let range = Va::new(base).checked_add(offset).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;
+        let source = match prot {
+            Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
+            None => MapSource::Reserved,
+        };
+        env.kernel.map(process, range, source, prot.unwrap_or(Prot::NONE))?;
+        first = first.saturating_add(count);
+    }
+    // 以後はマッピングだけが実体を生かす。
+    env.kernel.release_backing(process, backing)?;
+    Ok(Va::new(base))
+}

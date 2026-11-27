@@ -1,0 +1,164 @@
+# 実装している Win32 の関数の台帳。
+#
+# 一つの [[api]] が crates/sake/src/win/api.rs の表 (APIS) の一行に対応する。sake-lint の
+# api-ledger が、名前と引数の数の一致と、実装が「扱わない使い方」として止める全ての場合が
+# unsupported に載っていることを確かめる。
+#
+# - contract: 扱う使い方と、返す値・最後のエラーコード。
+# - unsupported: 実装が End::Unsupported で止める使い方。ゲストへ推測した値を返さない。
+# - verified: Windows 実機の出力 (guest/*.golden) のどの行がこの契約を確かめるか。
+
+[[api]]
+module = "kernel32"
+name = "GetStdHandle"
+args = 1
+contract = "STD_INPUT_HANDLE・STD_OUTPUT_HANDLE・STD_ERROR_HANDLE はコンソールのハンドルを返す。他の値は INVALID_HANDLE_VALUE と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["headless: start (出力そのもの)"]
+
+[[api]]
+module = "kernel32"
+name = "WriteFile"
+args = 5
+contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。読めないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
+unsupported = [
+    "OVERLAPPED の指定",
+    "OVERLAPPED も転送量の出力先も無い呼び出し",
+    "現在のプロセスまたはスレッドの疑似ハンドル",
+    "コンソールの入力",
+    "同じファイルへの同時の同期読み書き",
+]
+verified = ["全ての行 (出力そのもの)"]
+
+[[api]]
+module = "kernel32"
+name = "ReadFile"
+args = 5
+contract = "*read を先に 0 にする。無効なハンドルは ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。"
+unsupported = [
+    "OVERLAPPED の指定",
+    "OVERLAPPED も転送量の出力先も無い呼び出し",
+    "現在のプロセスまたはスレッドの疑似ハンドル",
+    "コンソールの入力",
+    "コンソールの出力からの読み出し",
+    "同じファイルへの同時の同期読み書き",
+]
+verified = ["read.ok", "read.count", "read.text", "read.rest.ok", "read.rest.count", "read.rest.text", "read.eof.ok", "read.eof.count"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFileA"
+args = 7
+contract = "C:\\ を記憶域の根とする ASCII の名前。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。"
+unsupported = [
+    "セキュリティ属性の指定",
+    "テンプレートのファイル",
+    "FILE_ATTRIBUTE_NORMAL 以外の属性とフラグ",
+    "GENERIC_READ と GENERIC_WRITE 以外のアクセス",
+    "FILE_SHARE_* 以外の共有の指定",
+    "GENERIC_WRITE の無い TRUNCATE_EXISTING",
+    "NULL の名前",
+    "MAX_PATH を超える名前",
+    "ASCII 以外の文字を含む名前",
+    "UNC とデバイスの名前空間",
+    "C: 以外のドライブ",
+    "ドライブごとの現在のディレクトリからの相対名",
+    "名前の中のコロン (ストリーム)",
+    "点または空白で終わる名前",
+    "DOS のデバイスの名前",
+]
+verified = ["open.missing.invalid", "open.missing.error", "open.ok"]
+
+[[api]]
+module = "kernel32"
+name = "CloseHandle"
+args = 1
+contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+verified = ["close.thread", "close.event", "close.file", "close.again", "close.again.error"]
+
+[[api]]
+module = "kernel32"
+name = "VirtualAlloc"
+args = 4
+contract = "MEM_RESERVE・MEM_COMMIT・その両方。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。"
+unsupported = [
+    "MEM_RESET、MEM_TOP_DOWN、MEM_WRITE_WATCH、MEM_PHYSICAL、MEM_LARGE_PAGES",
+    "PAGE_GUARD、PAGE_NOCACHE、PAGE_WRITECOMBINE",
+    "PAGE_WRITECOPY、PAGE_EXECUTE_WRITECOPY",
+    "PAGE_EXECUTE",
+    "利用者の範囲の外のアドレス",
+]
+verified = ["alloc.ok", "alloc.aligned", "alloc.zero", "alloc.pattern"]
+
+[[api]]
+module = "kernel32"
+name = "VirtualFree"
+args = 3
+contract = "MEM_RELEASE は大きさ 0 で領域の先頭を渡すと領域全体を外す (大きさが 0 でなければ ERROR_INVALID_PARAMETER、先頭でなければ ERROR_INVALID_ADDRESS)。MEM_DECOMMIT は範囲のページを予約だけに戻す (大きさ 0 で先頭なら領域全体)。他の種類は ERROR_INVALID_PARAMETER。"
+unsupported = ["領域の途中からの長さ 0 の MEM_DECOMMIT"]
+verified = ["free.ok"]
+
+[[api]]
+module = "kernel32"
+name = "CreateEventA"
+args = 4
+contract = "名前の無いイベント。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。成功したら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
+unsupported = ["セキュリティ属性の指定", "名前つきのイベント"]
+verified = ["event.ok", "wait.event", "wait.event.again"]
+
+[[api]]
+module = "kernel32"
+name = "SetEvent"
+args = 1
+contract = "イベントを通知状態にして TRUE。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+verified = ["worker.set"]
+
+[[api]]
+module = "kernel32"
+name = "WaitForSingleObject"
+args = 2
+contract = "イベントとスレッドを待つ。満たされれば WAIT_OBJECT_0、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機"]
+verified = ["wait.timeout", "wait.event", "wait.thread", "wait.event.again"]
+
+[[api]]
+module = "kernel32"
+name = "CreateThread"
+args = 6
+contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。"
+unsupported = ["セキュリティ属性の指定", "CREATE_SUSPENDED などの作成フラグ"]
+verified = ["thread.ok", "wait.thread", "thread.code"]
+
+[[api]]
+module = "kernel32"
+name = "GetExitCodeThread"
+args = 2
+contract = "終わったスレッドは終了コードを、動いているスレッドは STILL_ACTIVE (259) を書いて TRUE。出力先へ書けなければアクセス違反の例外。スレッド以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+verified = ["thread.code.ok", "thread.code"]
+
+[[api]]
+module = "kernel32"
+name = "GetLastError"
+args = 0
+contract = "スレッド環境の最後のエラーコード (TEB+0x34) を返す。"
+unsupported = []
+verified = ["open.missing.error", "close.again.error"]
+
+[[api]]
+module = "kernel32"
+name = "SetLastError"
+args = 1
+contract = "スレッド環境の最後のエラーコードを書く。"
+unsupported = []
+verified = ["open.missing.error"]
+
+[[api]]
+module = "kernel32"
+name = "ExitProcess"
+args = 1
+contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。"
+unsupported = []
+verified = ["終了コード 42"]

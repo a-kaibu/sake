@@ -1,0 +1,423 @@
+//! 規則と、それぞれが検出しなければならない壊し方。
+
+use std::collections::BTreeSet;
+
+use crate::{Repo, Report, Rule};
+
+const ROOT_MANIFEST: &str = "Cargo.toml";
+const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
+const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
+const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
+const API_RS: &str = "crates/sake/src/win/api.rs";
+const VM_RS: &str = "crates/sake/src/win/vm.rs";
+const PATH_RS: &str = "crates/sake/src/win/path.rs";
+const APIS_TOML: &str = "docs/apis.toml";
+const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
+const PROOFS_TSV: &str = "docs/proofs.tsv";
+const CI: &str = ".github/workflows/ci.yml";
+const WORDS: &str = "crates/sake-lint/src/escape-words.txt";
+
+/// すべての規則。
+pub const RULES: &[Rule] = &[
+    Rule {
+        id: "dependency-direction",
+        about: "依存は sake → kome と sake → sake-cpu だけ。sake-cpu と sake-testkit は依存を持たない",
+        check: dependency_direction,
+        breaks: &[
+            |repo| repo.append(CPU_MANIFEST, "[dependencies]\nkome.workspace = true"),
+            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nlibc = \"0.2\"\n")),
+            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nsake-testkit.workspace = true\n")),
+            |repo| repo.append(TESTKIT_MANIFEST, "[dependencies]\nsake.workspace = true"),
+            |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\"\n[dependencies]\nkome.workspace = true"),
+        ],
+    },
+    Rule {
+        id: "kome-pinned",
+        about: "kome はワークスペースの一か所で、revision を固定して指定する",
+        check: kome_pinned,
+        breaks: &[
+            |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "branch = \"main\"")),
+            |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "rev = \"d74ea60\"")),
+            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
+        ],
+    },
+    Rule {
+        id: "required-lints",
+        about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",
+        check: required_lints,
+        breaks: &[
+            |repo| repo.edit(ROOT_MANIFEST, |text| text.replace("unwrap_used = \"deny\"\n", "")),
+            |repo| repo.edit(ROOT_MANIFEST, |text| text.replace("arithmetic_side_effects = \"deny\"", "arithmetic_side_effects = \"warn\"")),
+            |repo| repo.edit(CPU_MANIFEST, |text| text.replace("unsafe_code = \"forbid\"\n", "")),
+            |repo| repo.edit(TESTKIT_MANIFEST, |text| text.replace("[lints]\nworkspace = true", "")),
+        ],
+    },
+    Rule {
+        id: "no-local-allow",
+        about: "その場で lint を黙らせない (allow / expect 属性を書かない)",
+        check: no_local_allow,
+        breaks: &[
+            |repo| repo.append(API_RS, &format!("{}(dead_code)]\nfn unused() {{}}", ["#[al", "low"].concat())),
+            |repo| repo.append("crates/sake-cpu/src/lib.rs", &format!("{}(clippy::all)]", ["#![ex", "pect"].concat())),
+        ],
+    },
+    Rule {
+        id: "escape-comments",
+        about: "コメントに書いて実装を簡単にしない (escape-words.txt の語を書かない)",
+        check: escape_comments,
+        breaks: &[
+            |repo| repo.append(VM_RS, &format!("// {}: MEM_RESET", native_word())),
+            |repo| repo.append("guest/win.h", &format!("/* {} */", first_word())),
+            |repo| repo.append("docs/architecture.md", &format!("この節は{}。", native_word())),
+        ],
+    },
+    Rule {
+        id: "no-skipped-tests",
+        about: "試験を外す属性を書かない (走らない試験は合格に混ざる)",
+        check: no_skipped_tests,
+        breaks: &[|repo| repo.append("crates/sake/tests/headless.rs", &format!("#[test]\n#[{}]\nfn later() {{}}", skip_word()))],
+    },
+    Rule {
+        id: "api-ledger",
+        about: "実装している関数の表と docs/apis.toml が一致し、扱わない使い方は全て台帳にある",
+        check: api_ledger,
+        breaks: &[
+            |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"SetEvent\"", "name = \"ResetEvent\"", 1)),
+            |repo| repo.edit(APIS_TOML, |text| text.replacen("args = 2", "args = 3", 1)),
+            |repo| repo.edit(API_RS, |text| text.replacen("\"名前つきのイベント\"", "\"名前の付いたイベント\"", 1)),
+            |repo| repo.edit(VM_RS, |text| text.replacen("\"PAGE_EXECUTE\"", "\"PAGE_EXECUTE (実行だけ)\"", 1)),
+        ],
+    },
+    Rule {
+        id: "proofs-listed",
+        about: "Kani の証明と docs/proofs.tsv (検証条件と範囲) が一致する",
+        check: proofs_listed,
+        breaks: &[
+            |repo| repo.append(PROOFS_RS, "#[kani::proof]\nfn another() {}"),
+            |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).map(|line| format!("{line}\n")).collect()),
+        ],
+    },
+    Rule {
+        id: "golden-on-windows",
+        about: "guest/ の .golden はどれも、CI の Windows 実機のジョブが実機の出力と比べる",
+        check: golden_on_windows,
+        breaks: &[
+            |repo| repo.append("guest/other.golden", "x"),
+            |repo| repo.edit(CI, |text| text.replace("guest/headless.golden", "guest/headless.txt")),
+        ],
+    },
+];
+
+fn replace_rev(text: &str, with: &str) -> String {
+    text.lines()
+        .map(|line| {
+            if line.starts_with("kome = ") {
+                match (line.find("rev = \""), line.rfind('"')) {
+                    (Some(start), Some(end)) => format!("{}{with}{}\n", line.get(..start).unwrap_or(""), line.get(end.saturating_add(1)..).unwrap_or("")),
+                    (Some(_) | None, _) => format!("{line}\n"),
+                }
+            } else {
+                format!("{line}\n")
+            }
+        })
+        .collect()
+}
+
+/// マニフェストの `[section]` の中の、項目の名前。
+fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
+    let header = format!("[{section}]");
+    let mut inside = false;
+    let mut out = Vec::new();
+    for (at, line) in manifest.lines().enumerate() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            inside = line == header;
+            continue;
+        }
+        if inside && !line.is_empty() && !line.starts_with('#') {
+            let name = line.split(['=', '.']).next().unwrap_or("").trim().to_owned();
+            out.push((at.saturating_add(1), name));
+        }
+    }
+    out
+}
+
+fn dependency_direction(repo: &Repo, report: &mut Report) {
+    let allowed: [(&str, &[&str]); 3] = [(CPU_MANIFEST, &[]), (SAKE_MANIFEST, &["kome", "sake-cpu"]), (TESTKIT_MANIFEST, &[])];
+    for (path, text) in repo.under("crates/", "Cargo.toml") {
+        let Some((_, allow)) = allowed.iter().find(|(known, _)| *known == path) else {
+            if path != "crates/sake-lint/Cargo.toml" {
+                report.add(path, 1, "依存の向きが決まっていないクレート。この規則の表へ足す");
+            }
+            continue;
+        };
+        for section in ["dependencies", "build-dependencies"] {
+            for (line, name) in entries(text, section) {
+                if !allow.contains(&name.as_str()) {
+                    report.add(path, line, format!("[{section}] の `{name}`: 許した依存は {allow:?} だけ"));
+                }
+            }
+        }
+    }
+    if !entries(repo.text("crates/sake-lint/Cargo.toml"), "dependencies").is_empty() {
+        report.add("crates/sake-lint/Cargo.toml", 1, "sake-lint は依存を持たない");
+    }
+}
+
+fn kome_pinned(repo: &Repo, report: &mut Report) {
+    let pinned = repo.text(ROOT_MANIFEST).lines().enumerate().find(|(_, line)| line.starts_with("kome = "));
+    match pinned {
+        None => report.add(ROOT_MANIFEST, 1, "ワークスペースに kome の指定が無い"),
+        Some((at, line)) => {
+            let rev = line.split("rev = \"").nth(1).and_then(|rest| rest.split('"').next()).unwrap_or("");
+            let full = rev.len() == 40 && rev.bytes().all(|byte| byte.is_ascii_hexdigit());
+            if !full || line.contains("branch") || line.contains("tag") || !line.contains("git = \"https://github.com/komodaru/kome\"") {
+                report.add(ROOT_MANIFEST, at.saturating_add(1), "kome は komodaru/kome の 40 桁の revision で固定する");
+            }
+        }
+    }
+    for (path, text) in repo.under("crates/", "Cargo.toml") {
+        for (at, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with("kome") && !line.contains("kome.workspace = true") {
+                report.add(path, at.saturating_add(1), "kome はワークスペースの指定 (`kome.workspace = true`) だけを使う");
+            }
+        }
+    }
+}
+
+/// どのクレートでも拒否する lint。
+const REQUIRED: [&str; 13] = [
+    "unsafe_code = \"forbid\"",
+    "missing_docs = \"deny\"",
+    "unwrap_used = \"deny\"",
+    "expect_used = \"deny\"",
+    "panic = \"deny\"",
+    "unreachable = \"deny\"",
+    "todo = \"deny\"",
+    "unimplemented = \"deny\"",
+    "as_conversions = \"deny\"",
+    "indexing_slicing = \"deny\"",
+    "wildcard_enum_match_arm = \"deny\"",
+    "match_wildcard_for_single_variants = \"deny\"",
+    "all = { level = \"deny\", priority = -1 }",
+];
+
+fn required_lints(repo: &Repo, report: &mut Report) {
+    let root = repo.text(ROOT_MANIFEST);
+    for lint in REQUIRED.iter().chain(&["arithmetic_side_effects = \"deny\""]) {
+        if !root.contains(lint) {
+            report.add(ROOT_MANIFEST, 1, format!("ワークスペースの lint に `{lint}` が無い"));
+        }
+    }
+    // sake-cpu は演算の意味をそのまま書くため arithmetic_side_effects だけを外し、その代わりを
+    // Kani の証明 (proofs-listed) が担う。それ以外はワークスペースと同じ。
+    let cpu = repo.text(CPU_MANIFEST);
+    for lint in REQUIRED {
+        if !cpu.contains(lint) {
+            report.add(CPU_MANIFEST, 1, format!("sake-cpu の lint に `{lint}` が無い"));
+        }
+    }
+    for (path, text) in repo.under("crates/", "Cargo.toml") {
+        if path != CPU_MANIFEST && !text.contains("[lints]\nworkspace = true") {
+            report.add(path, 1, "`[lints] workspace = true` が無い");
+        }
+    }
+}
+
+fn rust_files(repo: &Repo) -> impl Iterator<Item = (&str, &str)> {
+    repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")).chain(repo.under("fuzz/", ".rs"))
+}
+
+fn no_local_allow(repo: &Repo, report: &mut Report) {
+    let words = [["#[al", "low("].concat(), ["#![al", "low("].concat(), ["#[ex", "pect("].concat(), ["#![ex", "pect("].concat()];
+    for (path, text) in rust_files(repo) {
+        for (at, line) in text.lines().enumerate() {
+            if words.iter().any(|word| line.contains(word.as_str())) {
+                report.add(path, at.saturating_add(1), "lint をその場で黙らせない。コードを直す");
+            }
+        }
+    }
+}
+
+fn escape_words() -> impl Iterator<Item = &'static str> {
+    include_str!("escape-words.txt").lines().filter(|line| !line.is_empty())
+}
+
+fn native_word() -> &'static str {
+    escape_words().find(|word| !word.is_ascii()).unwrap_or("")
+}
+
+fn first_word() -> &'static str {
+    escape_words().next().unwrap_or("")
+}
+
+/// ファイルのコメント部分を行ごとに返す。文書 (md) は全体をコメントとして扱う。
+fn comments(path: &str, text: &str) -> Vec<(usize, String)> {
+    let extension = path.rsplit('.').next().unwrap_or("");
+    let (line_marks, block): (&[&str], Option<(&str, &str)>) = match extension {
+        "rs" | "c" | "h" => (&["//"], Some(("/*", "*/"))),
+        "toml" | "sh" | "yml" | "yaml" | "tsv" | "def" => (&["#"], None),
+        "md" => (&[""], None),
+        _ => (&[], None),
+    };
+    let mut out = Vec::new();
+    let mut in_block = false;
+    for (at, line) in text.lines().enumerate() {
+        let number = at.saturating_add(1);
+        if in_block {
+            out.push((number, line.to_owned()));
+            in_block = block.is_some_and(|(_, close)| !line.contains(close));
+            continue;
+        }
+        if let Some(start) = line_marks.iter().filter_map(|mark| line.find(mark)).min() {
+            out.push((number, line.get(start..).unwrap_or("").to_owned()));
+        } else if let Some((open, close)) = block
+            && let Some(start) = line.find(open)
+        {
+            let rest = line.get(start..).unwrap_or("");
+            out.push((number, rest.to_owned()));
+            in_block = !rest.contains(close);
+        }
+    }
+    out
+}
+
+fn mentions(comment: &str, word: &str) -> bool {
+    if !word.is_ascii() {
+        return comment.contains(word);
+    }
+    let lower = comment.to_lowercase();
+    lower.match_indices(word).any(|(at, _)| {
+        let before = lower.get(..at).and_then(|head| head.chars().last());
+        let after = lower.get(at.saturating_add(word.len())..).and_then(|tail| tail.chars().next());
+        !before.is_some_and(|c| c.is_ascii_alphanumeric()) && !after.is_some_and(|c| c.is_ascii_alphanumeric())
+    })
+}
+
+fn escape_comments(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under("", "") {
+        if path == WORDS || path == "Cargo.lock" || path.starts_with("checks/x86-oracle/Cargo.lock") {
+            continue;
+        }
+        for (line, comment) in comments(path, text) {
+            for word in escape_words() {
+                if mentions(&comment, word) {
+                    report.add(path, line, format!("コメントの「{word}」: 書いて済ませず、正しい動作を最後まで実装する"));
+                }
+            }
+        }
+    }
+}
+
+/// 試験を外す属性の名前 (この規則のファイル自身に、その属性の形を書かないために組み立てる)。
+fn skip_word() -> String {
+    ["ig", "nore"].concat()
+}
+
+fn no_skipped_tests(repo: &Repo, report: &mut Report) {
+    let word = format!("#[{}", skip_word());
+    for (path, text) in rust_files(repo) {
+        for (at, line) in text.lines().enumerate() {
+            if line.contains(word.as_str()) {
+                report.add(path, at.saturating_add(1), "試験を外さない。直すか、試験の前提を直す");
+            }
+        }
+    }
+}
+
+/// `"..."` の中身を順に返す。
+fn literals(text: &str) -> Vec<&str> {
+    text.split('"').skip(1).step_by(2).collect()
+}
+
+fn api_ledger(repo: &Repo, report: &mut Report) {
+    let mut table = BTreeSet::new();
+    for line in repo.text(API_RS).lines().filter(|line| line.trim_start().starts_with("api!(\"")) {
+        let quoted = literals(line);
+        let inner = line.trim().trim_end_matches(',').trim_end_matches(')');
+        let args = inner.rsplit(',').next().unwrap_or("").trim().to_owned();
+        if let [module, name, ..] = quoted.as_slice() {
+            table.insert(((*module).to_owned(), (*name).to_owned(), args));
+        }
+    }
+    if table.is_empty() {
+        report.add(API_RS, 1, "関数の表を読めない");
+    }
+    let ledger_text = repo.text(APIS_TOML);
+    let mut ledger = BTreeSet::new();
+    let mut current: (String, String, String) = Default::default();
+    let field = |line: &str, key: &str| -> Option<String> {
+        let rest = line.strip_prefix(key)?.trim_start().strip_prefix('=')?.trim();
+        Some(rest.trim_matches('"').to_owned())
+    };
+    for line in ledger_text.lines().map(str::trim).chain(["[[api]]"]) {
+        if line == "[[api]]" {
+            if !current.1.is_empty() {
+                ledger.insert(std::mem::take(&mut current));
+            }
+        } else if let Some(value) = field(line, "module") {
+            current.0 = value;
+        } else if let Some(value) = field(line, "name") {
+            current.1 = value;
+        } else if let Some(value) = field(line, "args") {
+            current.2 = value;
+        }
+    }
+    for missing in table.difference(&ledger) {
+        report.add(APIS_TOML, 1, format!("{}!{} (引数 {}) が台帳に無い", missing.0, missing.1, missing.2));
+    }
+    for extra in ledger.difference(&table) {
+        report.add(APIS_TOML, 1, format!("{}!{} (引数 {}) は実装の表に無い", extra.0, extra.1, extra.2));
+    }
+    // 扱わない使い方は、ゲストの誤りでも黙った近似でもなく、台帳に載せた範囲の外である。
+    for path in [API_RS, VM_RS, PATH_RS] {
+        for (at, line) in repo.text(path).lines().enumerate() {
+            let marked = line.contains("unsupported(") || line.contains("case: \"") || line.contains("Unsupported(\"");
+            if !marked {
+                continue;
+            }
+            for case in literals(line).into_iter().filter(|case| table.iter().all(|(_, name, _)| name != case)) {
+                if !ledger_text.contains(&format!("\"{case}\"")) {
+                    report.add(path, at.saturating_add(1), format!("扱わない使い方「{case}」が {APIS_TOML} に無い"));
+                }
+            }
+        }
+    }
+}
+
+fn proofs_listed(repo: &Repo, report: &mut Report) {
+    let mut proofs = BTreeSet::new();
+    let mut marked = false;
+    for line in repo.text(PROOFS_RS).lines() {
+        if line.trim() == "#[kani::proof]" {
+            marked = true;
+        } else if marked && let Some(rest) = line.strip_prefix("fn ") {
+            proofs.insert(rest.split('(').next().unwrap_or("").to_owned());
+            marked = false;
+        }
+    }
+    let listed: BTreeSet<String> =
+        repo.text(PROOFS_TSV).lines().filter(|line| !line.starts_with('#') && !line.is_empty()).map(|line| line.split('\t').next().unwrap_or("").to_owned()).collect();
+    if proofs.is_empty() {
+        report.add(PROOFS_RS, 1, "証明が一つも無い");
+    }
+    for name in proofs.difference(&listed) {
+        report.add(PROOFS_TSV, 1, format!("証明 {name} の検証条件と範囲が無い"));
+    }
+    for name in listed.difference(&proofs) {
+        report.add(PROOFS_TSV, 1, format!("{name} という証明は無い"));
+    }
+}
+
+fn golden_on_windows(repo: &Repo, report: &mut Report) {
+    let ci = repo.text(CI);
+    let goldens: Vec<&str> = repo.under("guest/", ".golden").map(|(path, _)| path).collect();
+    if goldens.is_empty() {
+        report.add("guest", 1, "Windows 実機の出力 (*.golden) が一つも無い");
+    }
+    for golden in goldens {
+        if !ci.contains(golden) {
+            report.add(golden, 1, format!("{CI} の Windows のジョブが、この出力を実機と比べていない"));
+        }
+    }
+}

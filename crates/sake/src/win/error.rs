@@ -1,0 +1,66 @@
+//! Win32 のエラーコードと、例外・待機の番号。
+
+/// Win32 のエラーコード (`GetLastError` の値)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WinError(pub u32);
+
+impl WinError {
+    /// ERROR_SUCCESS
+    pub const SUCCESS: WinError = WinError(0);
+    /// ERROR_FILE_NOT_FOUND
+    pub const FILE_NOT_FOUND: WinError = WinError(2);
+    /// ERROR_PATH_NOT_FOUND
+    pub const PATH_NOT_FOUND: WinError = WinError(3);
+    /// ERROR_ACCESS_DENIED
+    pub const ACCESS_DENIED: WinError = WinError(5);
+    /// ERROR_INVALID_HANDLE
+    pub const INVALID_HANDLE: WinError = WinError(6);
+    /// ERROR_NOT_ENOUGH_MEMORY
+    pub const NOT_ENOUGH_MEMORY: WinError = WinError(8);
+    /// ERROR_SHARING_VIOLATION
+    pub const SHARING_VIOLATION: WinError = WinError(32);
+    /// ERROR_FILE_EXISTS
+    pub const FILE_EXISTS: WinError = WinError(80);
+    /// ERROR_INVALID_PARAMETER
+    pub const INVALID_PARAMETER: WinError = WinError(87);
+    /// ERROR_INVALID_NAME
+    pub const INVALID_NAME: WinError = WinError(123);
+    /// ERROR_ALREADY_EXISTS
+    pub const ALREADY_EXISTS: WinError = WinError(183);
+    /// ERROR_INVALID_ADDRESS
+    pub const INVALID_ADDRESS: WinError = WinError(487);
+    /// ERROR_OPERATION_ABORTED
+    pub const OPERATION_ABORTED: WinError = WinError(995);
+    /// ERROR_NOACCESS
+    pub const NOACCESS: WinError = WinError(998);
+    /// ERROR_NO_SYSTEM_RESOURCES
+    pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
+}
+
+/// STATUS_ACCESS_VIOLATION
+pub const STATUS_ACCESS_VIOLATION: u32 = 0xC000_0005;
+/// STATUS_ILLEGAL_INSTRUCTION
+pub const STATUS_ILLEGAL_INSTRUCTION: u32 = 0xC000_001D;
+/// STATUS_INTEGER_DIVIDE_BY_ZERO
+pub const STATUS_INTEGER_DIVIDE_BY_ZERO: u32 = 0xC000_0094;
+/// STATUS_INTEGER_OVERFLOW
+pub const STATUS_INTEGER_OVERFLOW: u32 = 0xC000_0095;
+/// STATUS_PRIVILEGED_INSTRUCTION
+pub const STATUS_PRIVILEGED_INSTRUCTION: u32 = 0xC000_0096;
+/// STATUS_BREAKPOINT
+pub const STATUS_BREAKPOINT: u32 = 0x8000_0003;
+/// STATUS_SINGLE_STEP
+pub const STATUS_SINGLE_STEP: u32 = 0x8000_0004;
+
+/// WAIT_OBJECT_0
+pub const WAIT_OBJECT_0: u32 = 0;
+/// WAIT_TIMEOUT
+pub const WAIT_TIMEOUT: u32 = 0x102;
+/// WAIT_FAILED
+pub const WAIT_FAILED: u32 = 0xFFFF_FFFF;
+/// INFINITE
+pub const INFINITE: u32 = 0xFFFF_FFFF;
+/// STILL_ACTIVE
+pub const STILL_ACTIVE: u32 = 259;
+/// INVALID_HANDLE_VALUE
+pub const INVALID_HANDLE_VALUE: u32 = 0xFFFF_FFFF;

@@ -1,0 +1,206 @@
+//! 参照実行器の契約: 失敗した命令は状態を変えない、境界と実行量で止まる、二種類の命令の失敗を
+//! 区別する。
+//! (対応範囲の外の命令と、定義されていない命令の例外は別の止まり方である。) 値の意味は checks/x86-oracle が実機と比べて確かめる。
+
+// 補助の関数も試験の一部として、試験に許した書き方 (unwrap・添字) を使う。
+#[cfg(test)]
+mod contract {
+use sake_cpu::exec::{Access, Bus, Cause, Exit, Gate, MemFault, run, step};
+use sake_cpu::inst::Trap;
+use sake_cpu::alu::DivideError;
+use sake_cpu::{Cpu, Reg};
+
+/// 0x1000 から 0x2FFF に読み書きできるメモリがあり、0x3000 から 0x3FFF は読み出しだけできる。
+struct Ram {
+    bytes: Vec<u8>,
+    stores: usize,
+}
+
+const BASE: u32 = 0x1000;
+const READ_ONLY: u32 = 0x3000;
+const END: u32 = 0x4000;
+
+impl Ram {
+    fn new(code: &[u8]) -> Ram {
+        let mut bytes = vec![0; usize::try_from(END - BASE).unwrap()];
+        bytes[..code.len()].copy_from_slice(code);
+        Ram { bytes, stores: 0 }
+    }
+
+    fn range(&self, addr: u32, len: usize, access: Access) -> Result<core::ops::Range<usize>, MemFault> {
+        let fault = |at: u32, cause| MemFault { addr: at, access, cause };
+        let len32 = u32::try_from(len).unwrap();
+        let Some(last) = addr.checked_add(len32.saturating_sub(1)) else { return Err(fault(addr, Cause::NotPresent)) };
+        if addr < BASE {
+            return Err(fault(addr, Cause::NotPresent));
+        }
+        if last >= END {
+            return Err(fault(addr.max(END), Cause::NotPresent));
+        }
+        if access == Access::Write && last >= READ_ONLY {
+            return Err(fault(addr.max(READ_ONLY), Cause::Protection));
+        }
+        let start = usize::try_from(addr - BASE).unwrap();
+        Ok(start..start + len)
+    }
+
+    fn u32_at(&self, addr: u32) -> u32 {
+        let start = usize::try_from(addr - BASE).unwrap();
+        u32::from_le_bytes(self.bytes[start..start + 4].try_into().unwrap())
+    }
+}
+
+impl Bus for Ram {
+    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        let range = self.range(addr, out.len(), Access::Read)?;
+        out.copy_from_slice(&self.bytes[range]);
+        Ok(())
+    }
+
+    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        let range = self.range(addr, out.len(), Access::Execute)?;
+        out.copy_from_slice(&self.bytes[range]);
+        Ok(())
+    }
+
+    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
+        let range = self.range(addr, data.len(), Access::Write)?;
+        self.bytes[range].copy_from_slice(data);
+        self.stores += 1;
+        Ok(())
+    }
+}
+
+fn fresh() -> Cpu {
+    let mut cpu = Cpu::new(BASE);
+    cpu.set_reg(Reg::Esp, 0x2000);
+    cpu
+}
+
+#[test]
+fn push_and_pop_move_the_stack_by_four() {
+    // push 0x11223344; pop eax
+    let mut ram = Ram::new(&[0x68, 0x44, 0x33, 0x22, 0x11, 0x58]);
+    let mut cpu = fresh();
+    step(&mut cpu, &mut ram).unwrap();
+    assert_eq!(cpu.reg(Reg::Esp), 0x1FFC);
+    assert_eq!(ram.u32_at(0x1FFC), 0x1122_3344);
+    step(&mut cpu, &mut ram).unwrap();
+    assert_eq!((cpu.reg(Reg::Eax), cpu.reg(Reg::Esp), cpu.eip), (0x1122_3344, 0x2000, BASE + 6));
+}
+
+#[test]
+fn pop_into_memory_addressed_by_esp_uses_the_incremented_esp() {
+    // pop dword [esp]: 宛先のアドレスは ESP を 4 進めた後で計算する。
+    let mut ram = Ram::new(&[0x8F, 0x04, 0x24]);
+    ram.bytes[0x1000 - 8..0x1000 - 4].copy_from_slice(&0xAABB_CCDDu32.to_le_bytes());
+    let mut cpu = fresh();
+    cpu.set_reg(Reg::Esp, 0x1FF8);
+    step(&mut cpu, &mut ram).unwrap();
+    assert_eq!(cpu.reg(Reg::Esp), 0x1FFC);
+    assert_eq!(ram.u32_at(0x1FFC), 0xAABB_CCDD);
+}
+
+#[test]
+fn a_faulting_store_changes_nothing() {
+    // push eax で、スタックが読み出し専用の領域にある。
+    let mut ram = Ram::new(&[0x50]);
+    let mut cpu = fresh();
+    cpu.set_reg(Reg::Esp, READ_ONLY + 0x10);
+    cpu.set_reg(Reg::Eax, 7);
+    let before = cpu;
+    let exit = step(&mut cpu, &mut ram).unwrap_err();
+    assert_eq!(exit, Exit::Fault(MemFault { addr: READ_ONLY + 0xC, access: Access::Write, cause: Cause::Protection }));
+    assert_eq!(cpu, before);
+    assert_eq!(ram.stores, 0);
+}
+
+#[test]
+fn a_faulting_call_does_not_push_the_return_address() {
+    // call [0x0] (読めない場所から飛び先を読む)。
+    let mut ram = Ram::new(&[0xFF, 0x15, 0, 0, 0, 0]);
+    let mut cpu = fresh();
+    let before = cpu;
+    let exit = step(&mut cpu, &mut ram).unwrap_err();
+    assert!(matches!(exit, Exit::Fault(MemFault { addr: 0, access: Access::Read, .. })), "{exit:?}");
+    assert_eq!(cpu, before);
+    assert_eq!(ram.stores, 0);
+}
+
+#[test]
+fn division_errors_say_why_and_leave_the_state() {
+    // xor ecx, ecx; div ecx
+    let mut ram = Ram::new(&[0x31, 0xC9, 0xF7, 0xF1]);
+    let mut cpu = fresh();
+    step(&mut cpu, &mut ram).unwrap();
+    let before = cpu;
+    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::DivideError(DivideError::ByZero))));
+    assert_eq!(cpu, before);
+    // mov edx, 2; mov ecx, 1; div ecx: 商が 32 ビットに収まらない。
+    let mut ram = Ram::new(&[0xBA, 2, 0, 0, 0, 0xB9, 1, 0, 0, 0, 0xF7, 0xF1]);
+    let mut cpu = fresh();
+    step(&mut cpu, &mut ram).unwrap();
+    step(&mut cpu, &mut ram).unwrap();
+    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::DivideError(DivideError::Overflow))));
+}
+
+#[test]
+fn a_gate_stops_before_running_anything_there() {
+    // call 0x1100 (その場所が境界)。
+    let mut ram = Ram::new(&[0xE8, 0xFB, 0x00, 0x00, 0x00]);
+    let mut cpu = fresh();
+    let ran = run(&mut cpu, &mut ram, Some(Gate { first: 0x1100, last: 0x110F }), 100);
+    assert_eq!((ran.exit, ran.steps), (Exit::Gate(0x1100), 1));
+    assert_eq!(ram.u32_at(0x1FFC), BASE + 5);
+}
+
+#[test]
+fn the_budget_counts_instructions_and_rep_iterations() {
+    // mov ecx, 5; rep stosb; nop
+    let mut ram = Ram::new(&[0xB9, 5, 0, 0, 0, 0xF3, 0xAA, 0x90]);
+    let mut cpu = fresh();
+    cpu.set_reg(Reg::Edi, 0x1800);
+    let ran = run(&mut cpu, &mut ram, None, 3);
+    assert_eq!((ran.exit, ran.steps), (Exit::Budget, 3));
+    // 2 回の繰り返しを終えて、同じ命令の途中で止まっている。
+    assert_eq!((cpu.reg(Reg::Ecx), cpu.eip), (3, BASE + 5));
+    let ran = run(&mut cpu, &mut ram, None, 100);
+    assert_eq!(cpu.reg(Reg::Ecx), 0);
+    assert!(matches!(ran.exit, Exit::Fault(_)), "{:?}", ran.exit);
+}
+
+#[test]
+fn unsupported_and_undefined_instructions_are_different() {
+    // ud2 は定義されていない命令の例外。
+    let mut ram = Ram::new(&[0x0F, 0x0B]);
+    let mut cpu = fresh();
+    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::InvalidOpcode)));
+    // アドレスの大きさの接頭辞 (0x67) は、この実行器の対応範囲に無い。
+    let mut ram = Ram::new(&[0x67, 0x8B, 0x07]);
+    let mut cpu = fresh();
+    let Err(Exit::Unsupported(unsupported)) = step(&mut cpu, &mut ram) else { panic!() };
+    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x67, 0x8B, 0x07][..]));
+    // hlt は利用者のコードには許されない。
+    let mut ram = Ram::new(&[0xF4]);
+    let mut cpu = fresh();
+    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::Privileged)));
+}
+
+#[test]
+fn an_instruction_longer_than_fifteen_bytes_is_refused() {
+    let mut code = vec![0x66; 15];
+    code.push(0x90);
+    let mut ram = Ram::new(&code);
+    let mut cpu = fresh();
+    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::TooLong)));
+}
+
+#[test]
+fn fetching_past_the_end_of_memory_faults_as_execute() {
+    let mut ram = Ram::new(&[]);
+    let mut cpu = Cpu::new(END - 1);
+    // 最後の 1 バイトは 0 (add [eax], al の先頭) で、続きを読めない。
+    let exit = step(&mut cpu, &mut ram).unwrap_err();
+    assert!(matches!(exit, Exit::Fault(MemFault { access: Access::Execute, .. })), "{exit:?}");
+}
+}

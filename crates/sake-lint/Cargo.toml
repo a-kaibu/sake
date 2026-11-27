@@ -1,0 +1,12 @@
+[package]
+name = "sake-lint"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "sake の設計上の規則を機械で確かめる"
+publish = false
+
+[lints]
+workspace = true

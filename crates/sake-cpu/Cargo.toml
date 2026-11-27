@@ -1,0 +1,40 @@
+[package]
+name = "sake-cpu"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "x86-32 の命令の意味定義と参照実行器。OS・ホスト・kome のどれにも依存しない"
+
+# 依存を持たない。sake-lint の cpu-no-deps が確かめる。
+[dependencies]
+
+[dev-dependencies]
+proptest.workspace = true
+
+# 作業場の規則から arithmetic_side_effects だけを外した表 (sake-lint の required-lints が照合する)。
+# この crate は整数演算そのものを定義する。演算が止まらないことは、lint の代わりに Kani の
+# 証明 (src/proofs.rs の *_never_panics) が全ての入力について確かめる。
+[lints.rust]
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+missing_docs = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+as_conversions = "deny"
+indexing_slicing = "deny"
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+std_instead_of_core = "deny"
+std_instead_of_alloc = "deny"
+alloc_instead_of_core = "deny"

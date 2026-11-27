@@ -1,0 +1,8 @@
+add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
+unary_operations_stay_in_width	5	全ての幅、全ての 32 ビットの値 (INC・DEC・NEG・論理演算)
+shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
+multiplications_never_panic_and_stay_in_width	3	全ての幅、全ての 32 ビットの値
+unsigned_division_is_exact_when_it_succeeds	1	全ての幅、全ての被除数と除数
+signed_division_never_panics	1	全ての幅、全ての被除数と除数
+bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
+decode_never_panics	17	長さ 0 から 15 の全てのバイト列、全ての EIP

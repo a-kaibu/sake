@@ -1,0 +1,24 @@
+//! sake: kome の上で、32 ビットの Windows の実行ファイルを動かすランタイム。
+//!
+//! | モジュール | 中身 |
+//! | --- | --- |
+//! | [`pe`] | 実行ファイルの解析 |
+//! | [`load`] | アドレス空間への配置、再配置、import の解決 |
+//! | [`win`] | Windows Personality (API、ハンドル、スレッド環境、エラーコード、例外) |
+//! | [`svc`] | Personality に依らないサービス (ファイル) |
+//! | [`host`] | ホストとの境界 (記憶域、時計、コンソール) と、その偽物と実物 |
+//! | [`mem`] | ゲストのメモリへの経路 (kome の対応づけと内容) |
+//! | [`run`] | 実行統括 |
+//! | [`end`] | 実行の終わり方 |
+//!
+//! 依存の向きは sake → kome と sake → sake-cpu だけである。
+
+pub mod end;
+pub mod guest;
+pub mod host;
+pub mod load;
+pub mod mem;
+pub mod pe;
+pub mod run;
+pub mod svc;
+pub mod win;

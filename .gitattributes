@@ -1,0 +1,2 @@
+*.golden -text
+guest/data.txt -text

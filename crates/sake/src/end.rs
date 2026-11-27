@@ -1,0 +1,118 @@
+//! 実行の終わり方。ゲストの結果、対応範囲の外、資源の上限、ホストの失敗、ランタイム内部の
+//! 障害を一つの値へ潰さない。
+
+use kome::Resource;
+
+use crate::host::StorageError;
+use crate::mem::MemoryBroken;
+use crate::pe;
+
+/// ゲストの中で起きた、処理されなかった例外。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Exception {
+    /// 例外の番号 (NTSTATUS)。
+    pub code: u32,
+    /// 例外が起きた命令のアドレス。
+    pub eip: u32,
+    /// アクセス違反なら、触れようとしたアドレス。
+    pub address: Option<u32>,
+}
+
+/// このランタイムの対応範囲に無いもの。ゲストの誤りではない。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Unsupported {
+    /// 参照実行器が扱わない命令。
+    Instruction {
+        /// 命令のアドレス。
+        eip: u32,
+        /// 命令の先頭から読めたバイト列。
+        bytes: Vec<u8>,
+    },
+    /// 実装していない関数が呼ばれた。
+    Import {
+        /// モジュールの名前。
+        module: String,
+        /// 関数の名前、または序数。
+        symbol: String,
+    },
+    /// 実装している関数の、扱わない使い方。
+    Api {
+        /// 関数の名前。
+        api: &'static str,
+        /// 扱わない使い方。
+        case: &'static str,
+    },
+    /// 扱わない形の実行ファイル。
+    Image(pe::Feature),
+    /// 入口の無い実行ファイル。
+    NoEntry,
+    /// 再配置の情報が無く、望む基底へ置けない実行ファイル。
+    FixedBase(u32),
+    /// 境界の入口の数を超える import。
+    TooManyImports,
+    /// 例外ハンドラを登録したスレッドで例外が起きた (ハンドラの呼び出しは対応範囲に無い)。
+    ExceptionHandler(Exception),
+    /// カーネルと共有する読み出し専用の領域へのアクセス。
+    SharedUserData(Exception),
+    /// ソフトウェア割り込み。
+    Interrupt(u8),
+}
+
+/// ランタイム内部の障害。ゲストの結果にしてはならない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Broken {
+    /// kome が、互換層の誤りを示す失敗を返した。
+    Kernel(kome::Error),
+    /// メモリの経路の障害。
+    Memory(MemoryBroken),
+    /// 互換層の状態が食い違っている。
+    State(&'static str),
+    /// プロセスが終わったのに資源が残っている。
+    Leak,
+}
+
+/// 実行の終わり方。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum End {
+    /// プロセスが終了した。
+    Exited {
+        /// 終了コード。
+        code: u32,
+        /// 処理されなかった例外で終わったなら、その例外。
+        exception: Option<Exception>,
+    },
+    /// 対応範囲に無いものに当たった。
+    Unsupported(Unsupported),
+    /// 実行ファイルが壊れている。
+    BadImage(pe::PeError),
+    /// 実行できるスレッドも、待っている出来事も無い。
+    Hung,
+    /// 実行量の上限に達した。
+    StepLimit,
+    /// ゲストの結果へ対応づけていない場所で、資源の上限に達した。
+    Limit(Resource),
+    /// ホストが、ゲストの結果へ対応づけられない失敗を返した。
+    Host(StorageError),
+    /// ランタイム内部の障害。
+    Broken(Broken),
+}
+
+impl From<kome::Error> for End {
+    fn from(error: kome::Error) -> End {
+        match error {
+            kome::Error::Exhausted(resource) => End::Limit(resource),
+            kome::Error::Stale(_) | kome::Error::Refused(_) | kome::Error::Foreign | kome::Error::Broken(_) => {
+                End::Broken(Broken::Kernel(error))
+            }
+        }
+    }
+}
+
+/// kome の結果を、資源の上限 (ゲストへ返せる) と、それ以外の失敗 (実行を止める) に分ける。
+pub fn or_limit<T>(result: Result<T, kome::Error>) -> Result<Result<T, Resource>, End> {
+    match result {
+        Ok(value) => Ok(Ok(value)),
+        Err(kome::Error::Exhausted(resource)) => Ok(Err(resource)),
+        Err(error) => Err(End::from(error)),
+    }
+}

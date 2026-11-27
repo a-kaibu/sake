@@ -1,0 +1,51 @@
+[workspace]
+resolver = "3"
+members = ["crates/sake-cpu", "crates/sake", "crates/sake-testkit", "crates/sake-lint"]
+exclude = ["checks", "fuzz"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+rust-version = "1.100"
+repository = "https://github.com/a-kaibu/sake"
+
+[workspace.dependencies]
+# kome は revision を固定して使う。更新するときは scripts/ci/test.sh (縦断シナリオを含む) を通す。
+# sake-lint の kome-pinned が、ここ以外で kome を指定していないことを確かめる。
+kome = { git = "https://github.com/komodaru/kome", rev = "d74ea608601c995f1e49c6a76e0060fe2c52f1b5" }
+sake-cpu = { path = "crates/sake-cpu" }
+sake-testkit = { path = "crates/sake-testkit" }
+proptest = { version = "1.5", default-features = false, features = ["std"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+missing_docs = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+as_conversions = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+
+# cargo-mutants 用 (`cargo mutants --profile mutants`)。
+[profile.mutants]
+inherits = "dev"
+opt-level = 1
+debug = false
+
+# 試験は命令を何百万回も解釈する。試験される側だけ最適化する。
+[profile.dev.package.sake-cpu]
+opt-level = 2
+[profile.dev.package.kome]
+opt-level = 2

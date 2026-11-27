@@ -1,0 +1,5 @@
+# 全員と CI が同じコンパイラを使う (kome と同じ版)。
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy"]

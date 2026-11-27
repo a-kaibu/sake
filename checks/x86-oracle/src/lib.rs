@@ -1,0 +1,130 @@
+//! 短い命令列を実 CPU (x86-64 の Linux) で実行する。
+//!
+//! 32 ビットの命令のうち、64 ビットモードでも同じバイト列が同じ意味を持つもの
+//! (レジスタとフラグの演算、`[rbx + disp]` のメモリオペランド、文字列命令) だけを扱う。
+//! 命令の前後でレジスタとフラグを [`State`] と出し入れする。
+#![cfg(all(target_arch = "x86_64", target_os = "linux"))]
+
+use std::ptr::NonNull;
+
+/// 命令の前後のレジスタとフラグ。レジスタは命令の中の番号の順で、ESP の欄は使わない。
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct State {
+    pub regs: [u32; 8],
+    pub flags: u64,
+}
+
+/// 命令の前に、[`State`] (r12 が指す) からフラグとレジスタを入れる。
+const PROLOGUE: &[u8] = &[
+    0x53, // push rbx
+    0x55, // push rbp
+    0x41, 0x54, // push r12
+    0x49, 0x89, 0xFC, // mov r12, rdi
+    0x41, 0xFF, 0x74, 0x24, 0x20, // push qword [r12+32]
+    0x9D, // popfq
+    0x41, 0x8B, 0x04, 0x24, // mov eax, [r12]
+    0x41, 0x8B, 0x4C, 0x24, 0x04, // mov ecx, [r12+4]
+    0x41, 0x8B, 0x54, 0x24, 0x08, // mov edx, [r12+8]
+    0x41, 0x8B, 0x5C, 0x24, 0x0C, // mov ebx, [r12+12]
+    0x41, 0x8B, 0x6C, 0x24, 0x14, // mov ebp, [r12+20]
+    0x41, 0x8B, 0x74, 0x24, 0x18, // mov esi, [r12+24]
+    0x41, 0x8B, 0x7C, 0x24, 0x1C, // mov edi, [r12+28]
+];
+
+/// 命令の後に、レジスタとフラグを [`State`] へ戻し、呼び出し側の規約どおりに復帰する。
+const EPILOGUE: &[u8] = &[
+    0x41, 0x89, 0x04, 0x24, // mov [r12], eax
+    0x41, 0x89, 0x4C, 0x24, 0x04, // mov [r12+4], ecx
+    0x41, 0x89, 0x54, 0x24, 0x08, // mov [r12+8], edx
+    0x41, 0x89, 0x5C, 0x24, 0x0C, // mov [r12+12], ebx
+    0x41, 0x89, 0x6C, 0x24, 0x14, // mov [r12+20], ebp
+    0x41, 0x89, 0x74, 0x24, 0x18, // mov [r12+24], esi
+    0x41, 0x89, 0x7C, 0x24, 0x1C, // mov [r12+28], edi
+    0x9C, // pushfq
+    0x41, 0x8F, 0x44, 0x24, 0x20, // pop qword [r12+32]
+    0xFC, // cld
+    0x41, 0x5C, // pop r12
+    0x5D, // pop rbp
+    0x5B, // pop rbx
+    0xC3, // ret
+];
+
+/// 一ページの大きさ。
+pub const PAGE: usize = 4096;
+
+/// 実 CPU で命令を実行する場所: 機械語を書くページと、命令が読み書きするページ。
+pub struct Native {
+    code: NonNull<u8>,
+    scratch: NonNull<u8>,
+}
+
+fn map(prot: libc::c_int) -> NonNull<u8> {
+    // SAFETY: 新しい無名のマッピングを求めるだけで、既存のメモリには触れない。
+    let page = unsafe {
+        libc::mmap(
+            std::ptr::null_mut(),
+            PAGE,
+            prot,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_32BIT,
+            -1,
+            0,
+        )
+    };
+    assert_ne!(page, libc::MAP_FAILED, "mmap に失敗した");
+    NonNull::new(page.cast()).expect("mmap は null を返さない")
+}
+
+impl Native {
+    pub fn new() -> Native {
+        Native {
+            code: map(libc::PROT_READ | libc::PROT_WRITE | libc::PROT_EXEC),
+            scratch: map(libc::PROT_READ | libc::PROT_WRITE),
+        }
+    }
+
+    /// 命令が読み書きするページのアドレス。4 GiB より下にある。
+    pub fn scratch_addr(&self) -> u32 {
+        u32::try_from(self.scratch.as_ptr() as usize).expect("MAP_32BIT のアドレスは 32 ビットに収まる")
+    }
+
+    /// 命令が読み書きするページの内容。
+    pub fn scratch(&mut self) -> &mut [u8] {
+        // SAFETY: `scratch` はこの値が持つ読み書きできる一ページで、借用は `self` に結びつく。
+        unsafe { std::slice::from_raw_parts_mut(self.scratch.as_ptr(), PAGE) }
+    }
+
+    /// `instruction` を一度実行する。
+    ///
+    /// 呼び出し側は、命令が `State` のレジスタと `scratch` のページ以外に触れず、分岐も例外も
+    /// 起こさないことを保証する。フラグには状態フラグと DF だけを渡す。
+    pub fn run(&mut self, instruction: &[u8], state: &mut State) {
+        let total = PROLOGUE.len() + instruction.len() + EPILOGUE.len();
+        assert!(total <= PAGE);
+        // SAFETY: `code` はこの値が持つ書き込める一ページ。
+        let code = unsafe { std::slice::from_raw_parts_mut(self.code.as_ptr(), PAGE) };
+        code[..PROLOGUE.len()].copy_from_slice(PROLOGUE);
+        code[PROLOGUE.len()..PROLOGUE.len() + instruction.len()].copy_from_slice(instruction);
+        code[PROLOGUE.len() + instruction.len()..total].copy_from_slice(EPILOGUE);
+        // SAFETY: ページには上で書いた完結した関数がある。System V の規約で第一引数 (rdi) に
+        // `State` を受け取り、呼び出し先保存のレジスタと DF を元に戻して復帰する。
+        let entry: extern "sysv64" fn(*mut State) = unsafe { std::mem::transmute(self.code.as_ptr()) };
+        entry(state);
+    }
+}
+
+impl Default for Native {
+    fn default() -> Native {
+        Native::new()
+    }
+}
+
+impl Drop for Native {
+    fn drop(&mut self) {
+        // SAFETY: どちらも `map` が返した一ページで、この値だけが持っている。
+        unsafe {
+            libc::munmap(self.code.as_ptr().cast(), PAGE);
+            libc::munmap(self.scratch.as_ptr().cast(), PAGE);
+        }
+    }
+}

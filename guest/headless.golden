@@ -1,0 +1,32 @@
+headless: start
+alloc.ok=0x00000001
+alloc.aligned=0x00000001
+alloc.zero=0x00000001
+alloc.pattern=0xd6ef8000
+open.missing.invalid=0x00000001
+open.missing.error=0x00000002
+open.ok=0x00000001
+read.ok=0x00000001
+read.count=0x00000008
+read.text=sake-hea
+read.rest.ok=0x00000001
+read.rest.count=0x0000000a
+read.rest.text=dless-data
+read.eof.ok=0x00000001
+read.eof.count=0x00000000
+event.ok=0x00000001
+wait.timeout=0x00000102
+thread.ok=0x00000001
+wait.event=0x00000000
+wait.thread=0x00000000
+worker.set=0x00000001
+thread.code.ok=0x00000001
+thread.code=0x00000007
+wait.event.again=0x00000102
+close.thread=0x00000001
+close.event=0x00000001
+close.file=0x00000001
+close.again=0x00000000
+close.again.error=0x00000006
+free.ok=0x00000001
+headless: done

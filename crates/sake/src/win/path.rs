@@ -1,0 +1,93 @@
+//! Win32 のファイル名から、記憶域の根からの道筋を作る。
+//!
+//! 扱うのは、ASCII だけの、現在のディレクトリからの相対名と `C:\` からの絶対名である。
+//! 現在のディレクトリは `C:\` で、記憶域の根に対応する。それ以外の形は、エラーコードが
+//! 決まっているものはそれを、決めていないものは対応範囲の外であることを返す。
+
+use crate::host::HostPath;
+use crate::win::error::WinError;
+
+/// 名前から道筋を作れなかった理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PathError {
+    /// ゲストへ返すエラー。
+    Guest(WinError),
+    /// 対応範囲に無い形。
+    Unsupported(&'static str),
+}
+
+/// 名前として使えない文字。
+const fn forbidden(byte: u8) -> bool {
+    matches!(byte, 0x01..=0x1F | b'<' | b'>' | b'"' | b'|' | b'?' | b'*')
+}
+
+/// 拡張子を除いた名前が、DOS のデバイスの名前か。
+fn is_device(part: &str) -> bool {
+    let stem = part.split('.').next().unwrap_or(part).trim_end_matches(' ');
+    const FIXED: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
+    if FIXED.iter().any(|name| stem.eq_ignore_ascii_case(name)) {
+        return true;
+    }
+    let (head, digit) = stem.split_at(stem.len().min(3));
+    (head.eq_ignore_ascii_case("COM") || head.eq_ignore_ascii_case("LPT"))
+        && digit.len() == 1
+        && digit.bytes().all(|byte| byte.is_ascii_digit() && byte != b'0')
+}
+
+/// ANSI 版の関数が受け取る名前の長さの上限 (終わりの 0 を含めない)。
+pub const MAX_PATH_CHARS: usize = 259;
+
+/// Win32 のファイル名を解釈する。
+pub fn resolve(name: &[u8]) -> Result<HostPath, PathError> {
+    if name.is_empty() {
+        return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+    }
+    if name.len() > MAX_PATH_CHARS {
+        return Err(PathError::Unsupported("MAX_PATH を超える名前"));
+    }
+    if !name.is_ascii() {
+        return Err(PathError::Unsupported("ASCII 以外の文字を含む名前"));
+    }
+    let text = std::str::from_utf8(name).map_err(|_| PathError::Unsupported("ASCII 以外の文字を含む名前"))?;
+    let separator = |c: char| c == '\\' || c == '/';
+    if text.starts_with(separator) && text.chars().nth(1).is_some_and(separator) {
+        return Err(PathError::Unsupported("UNC とデバイスの名前空間"));
+    }
+    let rest = match text.as_bytes() {
+        [drive, b':', tail @ ..] if drive.is_ascii_alphabetic() => {
+            if !drive.eq_ignore_ascii_case(&b'C') {
+                return Err(PathError::Unsupported("C: 以外のドライブ"));
+            }
+            if !matches!(tail.first(), Some(b'\\' | b'/')) {
+                return Err(PathError::Unsupported("ドライブごとの現在のディレクトリからの相対名"));
+            }
+            text.get(2..).unwrap_or_default()
+        }
+        _ => text,
+    };
+    let mut parts: Vec<String> = Vec::new();
+    for part in rest.split(separator) {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            _ => {
+                if part.bytes().any(forbidden) {
+                    return Err(PathError::Guest(WinError::INVALID_NAME));
+                }
+                if part.contains(':') {
+                    return Err(PathError::Unsupported("名前の中のコロン (ストリーム)"));
+                }
+                if part.ends_with(['.', ' ']) {
+                    return Err(PathError::Unsupported("点または空白で終わる名前"));
+                }
+                if is_device(part) {
+                    return Err(PathError::Unsupported("DOS のデバイスの名前"));
+                }
+                parts.push(part.to_owned());
+            }
+        }
+    }
+    Ok(HostPath::new(parts))
+}

@@ -1,0 +1,73 @@
+# 責務と依存方向
+
+sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kome) の上で動かすランタイムである。
+この文書は、sake の各部が何を所有するか、どうつながるかを定める。機械で確かめられる規則は
+`sake-lint` と CI が確かめる (各節の「検査」)。
+
+## 依存方向
+
+```
+sake (ローダ・Windows Personality・サービス・ホスト・実行統括) → kome
+                                                        → sake-cpu
+```
+
+- sake-cpu (x86-32 の意味定義と参照実行器) は依存を持たず、`no_std` である。OS の API、
+  ホスト、kome を知らない。検査: lint `dependency-direction`。
+- sake が依存してよいのは kome と sake-cpu だけ。kome は sake を参照しない。
+- kome はワークスペースの一か所で、40 桁の revision で固定する。検査: lint `kome-pinned`。
+  更新するときは、縦断シナリオ (`crates/sake/tests/headless.rs`) と Windows 実機の比較を通す。
+- sake-testkit (ゲストのビルド) は試験からだけ使う。sake-lint は依存を持たない。
+- `checks/x86-oracle` は `unsafe` を使う (実機で命令を動かす) ので、ワークスペースの外に置く。
+
+## 所有するもの
+
+| 部分 | 所有するもの | 場所 | 所有しないもの |
+| --- | --- | --- | --- |
+| 命令 | x86-32 の命令の意味、フラグ、例外、解読 | `crates/sake-cpu` | メモリの対応づけ、API |
+| 解析 | PE のバイト列から配置前のイメージ | `crates/sake/src/pe.rs` | アドレス空間 |
+| 配置 | 基底の選択、再配置、import の解決、ページの権限 | `crates/sake/src/load.rs` | import 先の意味 |
+| Personality | ハンドルの数値、スレッド環境 (TEB/PEB) の ABI、stdcall、最後のエラー、例外の扱い、各 API の契約 | `crates/sake/src/win` | 資源の寿命と待機 (kome)、ファイルの内容 (ホスト) |
+| サービス | 開いたファイル、位置、共有の条件、未完了の要求との寿命 | `crates/sake/src/svc` | 名前の書式 |
+| ホスト | 記憶域・時計・コンソールの契約、偽物 (制御できる) と実物 | `crates/sake/src/host` | ゲストの値 |
+| メモリの経路 | kome の対応づけ (`translate`) と実体の内容をつなぐ | `crates/sake/src/mem.rs` | 権限の判断 (kome) |
+| 実行統括 | Effect とホストの完了と実行器の停止から、次の操作を選ぶ | `crates/sake/src/run.rs` | 個々の API |
+
+## 実行の流れ
+
+1. `pe::parse` が解析し、`Windows::start` が kome のプロセスを作り、`load::place` が配置する。
+   利用者が使えない範囲 (0 から 64 KiB、境界、カーネルと共有する領域から上) は予約で塞ぐ。
+2. 実行統括は `grant` で実行権を借り、`sake_cpu::exec::run` で命令を実行する。境界
+   (0x7FF00000 から 0x7FF0FFFF、16 バイトごとの入口) に入ると止まる。入口 0 はスレッドの
+   開始関数からの復帰、それ以外は import である。
+3. 止まった理由ごとに `relinquish` する (`Preempted` か `Trapped`)。`Trapped` ならサービス中の
+   スレッドとして、互換層が API を処理するか、例外を扱う。
+4. 同期の読み書きは kome の I/O 要求になる。スレッドは自分の通知の資源を待ち、実行統括が
+   `IoSubmit` でホストへ渡し、完了を `complete` で伝える。互換層がゲストのバッファと転送量を
+   書いてから `publish_io` し、待機が解ける。短い転送は実行統括が続きを出してつなぐ。
+5. 実行できるスレッドが無ければ、kome の期限とホストの完了の早い方まで時計を進める。どちらも
+   無ければ `End::Hung` で止まる。
+6. `ProcessReclaimed` の後、kome の資源・実体・未完了の要求・ハンドルが残っていないことを
+   確かめる (`Broken::Leak`)。
+
+## 終わり方を潰さない
+
+`End` は、ゲストの結果 (`Exited`)、対応範囲の外 (`Unsupported`)、壊れた実行ファイル
+(`BadImage`)、待つものが無い (`Hung`)、実行量の上限 (`StepLimit`)、資源の上限 (`Limit`)、
+ホストの失敗 (`Host`)、ランタイムの障害 (`Broken`) を分ける。
+
+- 扱わない使い方は、推測した値をゲストへ返さず `Unsupported::Api` で止める。全ての場合を
+  `docs/apis.toml` に載せる。検査: lint `api-ledger`。
+- 例外ハンドラが登録されていないスレッドの例外は、Windows と同じく例外の番号でプロセスを
+  終わらせる。登録されていれば、ハンドラの呼び出しは対応範囲に無いので `Unsupported` にする。
+
+## 確かめ方
+
+| 何を | どう | 場所 |
+| --- | --- | --- |
+| 命令の意味 | 同じ命令を実機 (x86-64 の 32 ビットの命令) で動かして比べる、20 万通り | `checks/x86-oracle` |
+| 演算と解読が止まらない | Kani で全ての入力 | `crates/sake-cpu/src/proofs.rs`、`docs/proofs.tsv` |
+| 実行器の契約 | 失敗した命令は状態を変えない、境界・実行量 | `crates/sake-cpu/tests/exec.rs` |
+| Windows と同じ結果 | 同じ実行ファイルを Windows 実機・sake の実ホスト・偽ホストで動かし、`guest/headless.golden` と終了コードを比べる | CI `windows`、`crates/sake/tests` |
+| ホストの振る舞いに依らない | 遅れ・短い転送・重複・失敗・取消の無視・実行の速さを変える (PBT) | `crates/sake/tests/headless.rs` |
+| 資源の上限 | スレッド・実体のバイト数の上限で、ゲストの中の失敗または `Hung` になり、資源が残らない | 同上 |
+| 規則 | 壊して検出することを自己試験で確かめる | `crates/sake-lint` |

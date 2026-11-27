@@ -1,0 +1,502 @@
+//! 命令の意味定義: 解読した一つの命令を、幅・オペランド・作用が分かる形で表す。
+//!
+//! 参照実行器 ([`crate::exec`]) とコンパイラは、どちらもこの表現から出発する。
+
+use crate::alu::{Cond, Shift};
+use crate::state::{Reg, RegRef, Width};
+
+/// メモリのオペランドに足すセグメントの基底。CS・DS・ES・SS の基底は 0 で、区別しない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seg {
+    /// 基底 0。
+    Flat,
+    /// FS。
+    Fs,
+    /// GS。
+    Gs,
+}
+
+/// メモリのオペランド: `seg:[base + index * scale + disp]`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MemRef {
+    /// セグメント。
+    pub seg: Seg,
+    /// 基底のレジスタ。
+    pub base: Option<Reg>,
+    /// 指標のレジスタと、掛ける数の 2 の指数 (0 から 3)。
+    pub index: Option<(Reg, u8)>,
+    /// 変位。
+    pub disp: u32,
+}
+
+/// 読み書きできる場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// レジスタ。
+    Reg(RegRef),
+    /// メモリ。
+    Mem(MemRef),
+}
+
+/// 読む値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Value {
+    /// 場所の内容。
+    Place(Place),
+    /// 即値 (命令の幅へ符号拡張・切り詰め済み)。
+    Imm(u32),
+}
+
+/// 二項の算術・論理演算。命令の中の 3 ビットの番号の順。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Alu {
+    /// 加算。
+    Add,
+    /// 論理和。
+    Or,
+    /// キャリーつき加算。
+    Adc,
+    /// ボローつき減算。
+    Sbb,
+    /// 論理積。
+    And,
+    /// 減算。
+    Sub,
+    /// 排他的論理和。
+    Xor,
+    /// 比較 (減算のフラグだけ)。
+    Cmp,
+}
+
+impl Alu {
+    /// 命令の中の 3 ビットの番号から決める。
+    #[must_use]
+    pub const fn from_bits(bits: u8) -> Alu {
+        match bits & 7 {
+            0 => Alu::Add,
+            1 => Alu::Or,
+            2 => Alu::Adc,
+            3 => Alu::Sbb,
+            4 => Alu::And,
+            5 => Alu::Sub,
+            6 => Alu::Xor,
+            _ => Alu::Cmp,
+        }
+    }
+}
+
+/// 単項の演算。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unary {
+    /// 1 を足す。
+    Inc,
+    /// 1 を引く。
+    Dec,
+    /// ビットを反転する。フラグは変えない。
+    Not,
+    /// 符号を反転する。
+    Neg,
+}
+
+/// 累算器を使う掛け算・割り算。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MulDiv {
+    /// 符号なしの掛け算。
+    Mul,
+    /// 符号つきの掛け算。
+    Imul,
+    /// 符号なしの割り算。
+    Div,
+    /// 符号つきの割り算。
+    Idiv,
+}
+
+/// シフトの回数の出どころ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Count {
+    /// 即値。
+    Imm(u8),
+    /// CL。
+    Cl,
+}
+
+/// ビット検査の後の操作。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BitOp {
+    /// 検査だけ。
+    Test,
+    /// 1 にする。
+    Set,
+    /// 0 にする。
+    Reset,
+    /// 反転する。
+    Complement,
+}
+
+/// ビット検査のビット番号の出どころ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BitIndex {
+    /// レジスタ。メモリが相手なら、幅を超える番号は隣の語を指す。
+    Reg(RegRef),
+    /// 即値。幅で割った余りを使う。
+    Imm(u8),
+}
+
+/// フラグを直接変える命令。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlagOp {
+    /// CF = 0
+    Clc,
+    /// CF = 1
+    Stc,
+    /// CF を反転
+    Cmc,
+    /// DF = 0
+    Cld,
+    /// DF = 1
+    Std,
+}
+
+/// 分岐先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// 命令で決まるアドレス。
+    Direct(u32),
+    /// 場所の内容。
+    Indirect(Place),
+}
+
+/// ECX を数える分岐。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoopKind {
+    /// ECX を減らし、0 でなければ分岐。
+    Loop,
+    /// ECX を減らし、0 でなく ZF = 1 なら分岐。
+    Loope,
+    /// ECX を減らし、0 でなく ZF = 0 なら分岐。
+    Loopne,
+    /// ECX が 0 なら分岐 (ECX は変えない)。
+    Jecxz,
+}
+
+/// 文字列命令。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StrOp {
+    /// `[EDI] = [ESI]`
+    Movs,
+    /// `[ESI]` と `[EDI]` を比べる。
+    Cmps,
+    /// `[EDI] = 累算器`
+    Stos,
+    /// `累算器 = [ESI]`
+    Lods,
+    /// 累算器と `[EDI]` を比べる。
+    Scas,
+}
+
+/// 文字列命令の繰り返し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rep {
+    /// 一度だけ。
+    None,
+    /// ECX が 0 になるまで (比較では ZF = 1 の間)。
+    Rep,
+    /// ECX が 0 になるまで、ZF = 0 の間 (比較だけ)。
+    Repne,
+}
+
+/// CPU の例外と、ソフトウェア割り込み。ゲストへどう渡すかは Personality が決める。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trap {
+    /// 0 で割った、または商が収まらない (#DE)。EIP は命令の先頭。
+    DivideError(crate::alu::DivideError),
+    /// 命令として定義されていない (#UD)。EIP は命令の先頭。
+    InvalidOpcode,
+    /// 利用者のコードには許されない命令 (#GP)。EIP は命令の先頭。
+    Privileged,
+    /// 15 バイトを超える命令 (#GP)。EIP は命令の先頭。
+    TooLong,
+    /// `INT3`。EIP は命令の次。
+    Breakpoint,
+    /// `INTO` で OF = 1 だった。EIP は命令の次。
+    Overflow,
+    /// `INT n`。EIP は命令の次。
+    Interrupt(u8),
+    /// TF = 1 で一命令を実行した (#DB)。EIP は次の命令。
+    SingleStep,
+}
+
+/// 一つの命令。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Op {
+    /// 二項演算。`Cmp` は結果を書かない。
+    Alu {
+        /// 演算。
+        op: Alu,
+        /// 幅。
+        width: Width,
+        /// 左辺と結果の場所。
+        dst: Place,
+        /// 右辺。
+        src: Value,
+    },
+    /// 論理積のフラグだけを求める。
+    Test {
+        /// 幅。
+        width: Width,
+        /// 左辺。
+        a: Place,
+        /// 右辺。
+        b: Value,
+    },
+    /// 代入。
+    Mov {
+        /// 幅。
+        width: Width,
+        /// 宛先。
+        dst: Place,
+        /// 値。
+        src: Value,
+    },
+    /// 狭い値を広げて代入する。
+    MovExtend {
+        /// 符号拡張か (そうでなければ 0 拡張)。
+        signed: bool,
+        /// 宛先の幅。
+        width: Width,
+        /// 値の幅。
+        from: Width,
+        /// 宛先。
+        dst: RegRef,
+        /// 値。
+        src: Place,
+    },
+    /// 実効アドレス (セグメントの基底は足さない) を代入する。
+    Lea {
+        /// 宛先。
+        dst: RegRef,
+        /// アドレスの式。
+        mem: MemRef,
+    },
+    /// 交換。
+    Xchg {
+        /// 幅。
+        width: Width,
+        /// 一方。
+        a: Place,
+        /// 他方。
+        b: RegRef,
+    },
+    /// 単項演算。
+    Unary {
+        /// 演算。
+        op: Unary,
+        /// 幅。
+        width: Width,
+        /// 場所。
+        dst: Place,
+    },
+    /// 累算器を使う掛け算・割り算。
+    MulDiv {
+        /// 演算。
+        op: MulDiv,
+        /// 幅。
+        width: Width,
+        /// 掛ける数、または割る数。
+        src: Place,
+    },
+    /// 切り詰める符号つきの掛け算: `dst = a * b` (`b` が無ければ `dst * a`)。
+    Imul {
+        /// 幅。
+        width: Width,
+        /// 宛先。
+        dst: RegRef,
+        /// 掛けられる数。
+        a: Place,
+        /// 即値の掛ける数。
+        b: Option<u32>,
+    },
+    /// シフト・回転。
+    Shift {
+        /// 種類。
+        op: Shift,
+        /// 幅。
+        width: Width,
+        /// 場所。
+        dst: Place,
+        /// 回数。
+        count: Count,
+    },
+    /// 二つの値をつないだシフト。
+    DoubleShift {
+        /// 左か。
+        left: bool,
+        /// 幅。
+        width: Width,
+        /// 場所。
+        dst: Place,
+        /// 空いたビットを埋める値。
+        src: RegRef,
+        /// 回数。
+        count: Count,
+    },
+    /// ビット検査。
+    Bit {
+        /// 検査の後の操作。
+        op: BitOp,
+        /// 幅。
+        width: Width,
+        /// ビット列。
+        base: Place,
+        /// ビット番号。
+        index: BitIndex,
+    },
+    /// 最も下 (上) の 1 のビットを探す。
+    BitScan {
+        /// 上から探すか。
+        reverse: bool,
+        /// 幅。
+        width: Width,
+        /// 宛先。
+        dst: RegRef,
+        /// 調べる値。
+        src: Place,
+    },
+    /// バイトの並びを反転する。
+    Bswap {
+        /// レジスタ。
+        reg: Reg,
+    },
+    /// 交換して加算。
+    Xadd {
+        /// 幅。
+        width: Width,
+        /// 和の場所。
+        dst: Place,
+        /// 元の値を受け取るレジスタ。
+        src: RegRef,
+    },
+    /// 比較して交換。
+    Cmpxchg {
+        /// 幅。
+        width: Width,
+        /// 比べる場所。
+        dst: Place,
+        /// 等しいときに書く値。
+        src: RegRef,
+    },
+    /// 条件を 0 か 1 として書く。
+    Setcc {
+        /// 条件。
+        cond: Cond,
+        /// 宛先 (8 ビット)。
+        dst: Place,
+    },
+    /// 条件が成り立てば代入する。値は成り立たなくても読む。
+    Cmov {
+        /// 条件。
+        cond: Cond,
+        /// 幅。
+        width: Width,
+        /// 宛先。
+        dst: RegRef,
+        /// 値。
+        src: Place,
+    },
+    /// スタックへ積む。
+    Push {
+        /// 値。
+        src: Value,
+    },
+    /// スタックから下ろす。
+    Pop {
+        /// 宛先。
+        dst: Place,
+    },
+    /// 8 つのレジスタを積む。
+    Pushad,
+    /// 8 つのレジスタを下ろす (ESP は捨てる)。
+    Popad,
+    /// EFLAGS を積む。
+    Pushfd,
+    /// EFLAGS を下ろす。
+    Popfd,
+    /// AH へフラグの下位 8 ビットを入れる。
+    Lahf,
+    /// AH からフラグの下位 8 ビットを入れる。
+    Sahf,
+    /// フラグを直接変える。
+    Flag(FlagOp),
+    /// 累算器の下位半分を符号拡張する (CWDE。`narrow` なら AL を AX へ広げる CBW)。
+    Extend {
+        /// 16 ビットの形か。
+        narrow: bool,
+    },
+    /// 累算器の符号を上位のレジスタへ広げる (CDQ。`narrow` なら AX から DX への CWD)。
+    SignSplit {
+        /// 16 ビットの形か。
+        narrow: bool,
+    },
+    /// `AL = seg:[EBX + AL]`
+    Xlat {
+        /// セグメント。
+        seg: Seg,
+    },
+    /// 呼び出し。
+    Call {
+        /// 呼び出し先。
+        target: Target,
+    },
+    /// 分岐。
+    Jmp {
+        /// 分岐先。
+        target: Target,
+    },
+    /// 条件つき分岐。
+    Jcc {
+        /// 条件。
+        cond: Cond,
+        /// 分岐先。
+        target: u32,
+    },
+    /// ECX を数える分岐。
+    Loop {
+        /// 種類。
+        kind: LoopKind,
+        /// 分岐先。
+        target: u32,
+    },
+    /// 復帰。その後 `pop` バイトの引数を捨てる。
+    Ret {
+        /// 捨てるバイト数。
+        pop: u16,
+    },
+    /// `ESP = EBP` の後に EBP を下ろす。
+    Leave,
+    /// 文字列命令。
+    Str {
+        /// 種類。
+        op: StrOp,
+        /// 幅。
+        width: Width,
+        /// 繰り返し。
+        rep: Rep,
+        /// 読む側 (`[ESI]`) のセグメント。
+        seg: Seg,
+    },
+    /// 何もしない。
+    Nop,
+    /// 必ず例外・割り込みになる命令。
+    Trap(Trap),
+    /// OF = 1 なら [`Trap::Overflow`]。
+    Into,
+}
+
+/// 解読した命令と、その長さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Inst {
+    /// 命令のバイト数 (1 から 15)。
+    pub len: u8,
+    /// 命令。
+    pub op: Op,
+}

@@ -1,0 +1,20 @@
+//! sake の試験基盤。guest/ の C のゲストをビルドした実行ファイルと、ゲストが読むデータを渡す。
+//!
+//! 同じ実行ファイルを Windows 実機でも動かし、`guest/*.golden` (Windows 実機の標準出力) と
+//! 比べる。CI の `windows` ジョブが実機の側を確かめる。
+
+/// 縦断シナリオのゲスト (`guest/headless.c`)。
+pub const HEADLESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/headless.exe"));
+
+/// 縦断シナリオのゲストが C:\data.txt として読む内容。
+pub const HEADLESS_DATA: &[u8] = include_bytes!("../../../guest/data.txt");
+
+/// 縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const HEADLESS_GOLDEN: &[u8] = include_bytes!("../../../guest/headless.golden");
+
+/// 縦断シナリオのゲストの終了コード。
+pub const HEADLESS_EXIT: u32 = 42;
+
+/// 読み出しを待つスレッドを残してプロセスが終了するゲスト (`guest/exit_during_read.c`)。
+/// 偽のホストでだけ使う。
+pub const EXIT_DURING_READ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/exit_during_read.exe"));

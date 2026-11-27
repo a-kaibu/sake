@@ -1,0 +1,22 @@
+# 参照実行器を、試験を動かしている実 CPU と比べる。
+#
+# 実行できるメモリを確保して機械語を直接呼ぶので unsafe が要る。作業場 (unsafe 禁止) の外に置く。
+[package]
+name = "x86-oracle"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.100"
+publish = false
+
+[workspace]
+
+[dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+sake-cpu = { path = "../../crates/sake-cpu" }
+proptest = { version = "1.5", default-features = false, features = ["std"] }
+
+[profile.dev.package.sake-cpu]
+opt-level = 2

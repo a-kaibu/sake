@@ -1,0 +1,208 @@
+//! ホストとの境界。記憶域、時計、コンソールの契約を分けて定める。
+//!
+//! 実行統括と互換層は、ここの契約だけを通して外へ働きかける。試験では制御できる実装
+//! ([`fake::FakeHost`]) に、実際の実行では OS の機能を使う実装 ([`native::NativeHost`]) に差し替える。
+
+pub mod fake;
+pub mod native;
+
+use kome::{HostError, Instant, IoId, IoOutcome};
+
+/// ホストが開いたファイルの識別。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct FileToken(pub u64);
+
+/// 記憶域の失敗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StorageError {
+    /// ファイルが無い (置かれるはずのディレクトリはある)。
+    NotFound,
+    /// 途中のディレクトリが無い。
+    PathNotFound,
+    /// 権限が無い。
+    AccessDenied,
+    /// ディレクトリをファイルとして開こうとした。
+    IsDirectory,
+    /// 新しく作るはずのファイルが既にある。
+    AlreadyExists,
+    /// それ以外の失敗。互換層はゲストの結果へ対応づけず、実行を止める。
+    Failed,
+}
+
+impl StorageError {
+    /// 全ての失敗。
+    pub const ALL: [StorageError; 6] = [
+        StorageError::NotFound,
+        StorageError::PathNotFound,
+        StorageError::AccessDenied,
+        StorageError::IsDirectory,
+        StorageError::AlreadyExists,
+        StorageError::Failed,
+    ];
+
+    /// kome を通すときの番号。
+    #[must_use]
+    pub const fn code(self) -> HostError {
+        HostError::new(match self {
+            StorageError::NotFound => 1,
+            StorageError::PathNotFound => 2,
+            StorageError::AccessDenied => 3,
+            StorageError::IsDirectory => 4,
+            StorageError::AlreadyExists => 5,
+            StorageError::Failed => 6,
+        })
+    }
+
+    /// 番号から戻す。この境界が出していない番号なら `None`。
+    #[must_use]
+    pub fn from_code(code: HostError) -> Option<StorageError> {
+        StorageError::ALL.into_iter().find(|error| error.code() == code)
+    }
+}
+
+/// ファイルが無いときの扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Create {
+    /// 作らない。無ければ失敗する。
+    Never,
+    /// 無ければ作る。
+    IfMissing,
+    /// 必ず新しく作る。既にあれば失敗する。
+    New,
+}
+
+/// ファイルの開き方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpenHow {
+    /// 読むか。
+    pub read: bool,
+    /// 書くか。
+    pub write: bool,
+    /// 無いときの扱い。
+    pub create: Create,
+    /// 既にある内容を捨てるか。
+    pub truncate: bool,
+}
+
+/// 開いた結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Opened {
+    /// ファイル。
+    pub file: FileToken,
+    /// 開く前から在ったか。
+    pub existed: bool,
+}
+
+/// 記憶域の根からの道筋。名前の大文字と小文字を区別しない照合は、記憶域の実装が行う。
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct HostPath(Vec<String>);
+
+impl HostPath {
+    /// 区切った名前の列から作る。
+    #[must_use]
+    pub const fn new(parts: Vec<String>) -> HostPath {
+        HostPath(parts)
+    }
+
+    /// 名前の列。
+    #[must_use]
+    pub fn parts(&self) -> &[String] {
+        &self.0
+    }
+
+    /// 大文字と小文字の違いを除いた形 (同じファイルかどうかの照合に使う)。
+    #[must_use]
+    pub fn folded(&self) -> HostPath {
+        HostPath(self.0.iter().map(|part| part.to_ascii_lowercase()).collect())
+    }
+}
+
+/// 記憶域への非同期の要求。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Transfer {
+    /// `offset` から最大 `len` バイト読む。
+    Read {
+        /// ファイル。
+        file: FileToken,
+        /// 位置。
+        offset: u64,
+        /// 最大のバイト数。
+        len: u32,
+    },
+    /// `offset` へ `data` を書く。
+    Write {
+        /// ファイル。
+        file: FileToken,
+        /// 位置。
+        offset: u64,
+        /// 内容。
+        data: Vec<u8>,
+    },
+}
+
+/// ホストへ出した一つの転送の識別。一つの I/O 要求は、短い転送の続きとして複数の転送に
+/// 分かれることがある。`part` で、同じ要求の前の転送の (遅れた・重複した) 通知と区別する。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Ticket {
+    /// kome の要求。
+    pub io: IoId,
+    /// 要求の中での番号。0 から数える。
+    pub part: u32,
+}
+
+/// 終端した転送。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finished {
+    /// 転送。
+    pub ticket: Ticket,
+    /// 結果。
+    pub outcome: IoOutcome,
+    /// 読んだ内容 (読み出しが成功したときだけ中身がある)。
+    pub data: Vec<u8>,
+}
+
+/// 記憶域。
+pub trait Storage {
+    /// ファイルを開く。
+    fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError>;
+    /// ファイルを閉じる。未完了の要求が残っていてもよい。
+    fn close(&mut self, file: FileToken);
+    /// 要求を始める。結果は [`Storage::poll`] で返す。
+    fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant);
+    /// 取消を求める。取消の完了ではない。結果は [`Storage::poll`] で返す。
+    fn cancel(&mut self, io: IoId, now: Instant);
+    /// `now` までに終端した要求を一つ取り出す。
+    fn poll(&mut self, now: Instant) -> Option<Finished>;
+    /// 次に要求が終端する時刻。待っている要求が無ければ `None`。
+    fn next_ready(&self) -> Option<Instant>;
+}
+
+/// 単調時刻。
+pub trait Clock {
+    /// 現在の時刻。
+    fn now(&mut self) -> Instant;
+    /// `at` まで待つ。
+    fn sleep_until(&mut self, at: Instant);
+    /// ゲストの命令を `steps` 個実行したことを知らせる。
+    fn ran(&mut self, steps: u64);
+}
+
+/// コンソールの出力先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stream {
+    /// 標準出力。
+    Out,
+    /// 標準エラー出力。
+    Err,
+}
+
+/// コンソール。
+pub trait Console {
+    /// `bytes` を全部書く。
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError>;
+}
+
+/// 実行に要るホストの機能の組。
+pub trait Host: Storage + Clock + Console {}
+
+impl<T: Storage + Clock + Console> Host for T {}
