@@ -125,6 +125,17 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
+        id: "test-budget",
+        about: "試験は一つずつの上限と全体の予算の下で動き、走った数が docs/test-count.txt を下回らない",
+        check: scope::test_budget,
+        breaks: &[
+            |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
+            |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("TOTAL_SECONDS=60", "TOTAL_SECONDS=")),
+            |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run --workspace --locked --profile ci", "cargo test --workspace")),
+            |repo| repo.edit("docs/test-count.txt", |_| "0\n".to_owned()),
+        ],
+    },
+    Rule {
         id: "file-size",
         about: "Rust のファイルのコードは 500 行まで。超えるものは docs/exceptions.toml に理由を書く",
         check: size::file_size,

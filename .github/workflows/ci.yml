@@ -54,6 +54,8 @@ jobs:
           key: test
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: nextest を入れる
+        run: cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
       - name: test
         run: scripts/ci/test.sh
 

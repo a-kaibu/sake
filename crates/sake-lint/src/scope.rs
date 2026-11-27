@@ -45,3 +45,31 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
         }
     }
 }
+
+const NEXTEST: &str = ".config/nextest.toml";
+const TEST_SH: &str = "scripts/ci/test.sh";
+const TEST_COUNT: &str = "docs/test-count.txt";
+
+/// 試験の時間の予算: 一つの試験の上限、全体の予算、試験の数の下限。
+pub fn test_budget(repo: &Repo, report: &mut Report) {
+    let nextest = repo.text(NEXTEST);
+    for profile in ["[profile.default]", "[profile.ci]"] {
+        let section = nextest.split(profile).nth(1).map(|rest| rest.split("\n[").next().unwrap_or("")).unwrap_or("");
+        if !section.contains("terminate-after") {
+            report.add(NEXTEST, 1, format!("{profile} に一つの試験の上限 (slow-timeout の terminate-after) が無い"));
+        }
+    }
+    let script = repo.text(TEST_SH);
+    if !script.contains("cargo nextest run --workspace --locked --profile ci") {
+        report.add(TEST_SH, 1, "試験は cargo nextest の ci の表で動かす");
+    }
+    if !script.lines().any(|line| line.strip_prefix("TOTAL_SECONDS=").is_some_and(|value| value.parse::<u32>().is_ok_and(|seconds| seconds > 0))) {
+        report.add(TEST_SH, 1, "全体の時間の予算 TOTAL_SECONDS が無い");
+    }
+    if !repo.text(TEST_COUNT).trim().parse::<u32>().is_ok_and(|count| count > 0) {
+        report.add(TEST_COUNT, 1, "試験の数の下限 (正の整数) が無い");
+    }
+    if !repo.text(CI).contains("run: scripts/ci/test.sh") {
+        report.add(CI, 1, "CI に scripts/ci/test.sh を走らせるジョブが無い");
+    }
+}

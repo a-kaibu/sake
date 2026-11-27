@@ -52,3 +52,5 @@ debug = false
 opt-level = 2
 [profile.test.package.kome]
 opt-level = 2
+[profile.test.package.sake]
+opt-level = 2
