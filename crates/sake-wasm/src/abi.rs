@@ -79,12 +79,68 @@ impl Code {
     }
 }
 
+/// 実行中のブロックの命令が占めるバイト (`start` から `bytes` バイト。アドレスは 32 ビットで回る)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Span {
+    /// 最初のバイト。
+    pub start: u32,
+    /// バイト数。
+    pub bytes: u32,
+}
+
+impl Span {
+    /// `addr` から `len` バイトと重なるか。
+    #[must_use]
+    pub const fn overlaps(self, addr: u32, len: u32) -> bool {
+        addr.wrapping_sub(self.start) < self.bytes || (self.bytes > 0 && self.start.wrapping_sub(addr) < len)
+    }
+}
+
+/// `store` の結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stored {
+    /// 書いた。
+    Done,
+    /// 書けなかった (状態はその命令の前のまま。失敗の中身はホストが覚えている)。
+    Fault,
+    /// 書いたが、実行中のブロックの命令のバイトを変えた。生成したコードはその命令を終えた所で
+    /// Next で返り、続きは書き換えた後のバイトから翻訳し直す。
+    Code,
+}
+
+impl Stored {
+    /// 全ての結果。番号の順。
+    pub const ALL: [Stored; 3] = [Stored::Done, Stored::Fault, Stored::Code];
+
+    /// 番号。
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Stored::Done => 0,
+            Stored::Fault => 1,
+            Stored::Code => 2,
+        }
+    }
+
+    /// ホストが `addr` から `len` バイトを書いた結果 `written` を、実行中のブロック `code` に
+    /// 照らして `store` の結果にする。
+    #[must_use]
+    pub const fn of<E>(written: &Result<(), E>, addr: u32, len: u32, code: Span) -> Stored {
+        match written {
+            Err(_) => Stored::Fault,
+            Ok(()) if code.overlaps(addr, len) => Stored::Code,
+            Ok(()) => Stored::Done,
+        }
+    }
+}
+
 /// import する関数。引数と結果は全て i32 である。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Import {
     /// `load(addr, len) -> status`: `addr` から `len` バイトを受け渡しの領域へ読む。0 で成功、1 で失敗。
     Load,
-    /// `store(addr, len) -> status`: 受け渡しの領域の `len` バイトを `addr` へ書く。
+    /// `store(addr, len) -> status`: 受け渡しの領域の `len` バイトを `addr` へ書く。status は
+    /// [`Stored`] の番号。
     Store,
     /// `add(width, a, b, carry) -> (result, mask, value)`。
     Add,

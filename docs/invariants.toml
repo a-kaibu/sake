@@ -146,7 +146,17 @@ id = "JIT-1"
 statement = "baseline の Wasm で走らせても、参照実行器 (sake-cpu の exec) と同じ停止点・同じ状態 (レジスタ・フラグ・EIP・メモリ・fault・トラップ・命令の数) になる。生成した Wasm は検証を通る。"
 owner = "crates/sake-wasm/src/dispatch.rs"
 types = "演算の意味は import で sake-cpu の alu に任せ、訳す側は同じ順序で作用を書くだけにする。命令の種類の分岐は全て網羅の match (Op・Import・ends_block)。影は条件の外で作る (jit-shadow)。"
-tests = ["crates/sake-wasm/tests/differential.rs::every_kind_of_instruction_runs_the_same_as_the_reference", "crates/sake-wasm/tests/differential.rs::random_programs_run_the_same_as_the_reference", "crates/sake-wasm/tests/differential.rs::the_generator_reaches_every_kind_of_instruction"]
+tests = ["crates/sake-wasm/tests/differential/kinds.rs::every_kind_of_instruction_runs_the_same_as_the_reference", "crates/sake-wasm/tests/differential/kinds.rs::random_programs_run_the_same_as_the_reference", "crates/sake-wasm/tests/differential/kinds.rs::the_generator_reaches_every_kind_of_instruction"]
 proofs = []
 shown = "全ての命令の種類と任意の命令の列で、ブロックの境界・実行量の切れ目・fault・トラップ・TF を含めて参照実行器と一致する (wasmi で実行、wasmparser で検証)。"
 not_shown = "ブラウザと Node の Wasm エンジンでの実行は B4 で確かめる。自己書き換えの検出は B3。"
+
+[[invariant]]
+id = "JIT-2"
+statement = "翻訳したコードは、そのバイトが書き換わった後には走らない: 頁の世代が変わったブロックは入る前に捨て、実行中のブロックが自分の命令を書いたらその命令の後で返る。コードキャッシュはブロックの数と Wasm のバイト数の上限を超えない。"
+owner = "crates/sake-wasm/src/dispatch.rs"
+types = "メモリは頁の世代を持つ (Backing)。書き込みは block_transfer だけを通り、実行器は store の結果を Stored::of で作る (jit-store)。ブロックは互いに直接飛ばず、毎回表で引く。"
+tests = ["crates/sake-wasm/tests/differential/rewrite.rs::a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction", "crates/sake-wasm/tests/differential/rewrite.rs::a_repeated_store_that_rewrites_its_own_instruction_stops_repeating_it", "crates/sake-wasm/tests/differential/rewrite.rs::a_host_write_between_runs_retranslates_the_block", "crates/sake-wasm/tests/differential/rewrite.rs::programs_that_rewrite_their_own_code_run_the_same_as_the_reference", "crates/sake-wasm/tests/differential/rewrite.rs::any_cache_limits_run_the_same_as_the_reference"]
+proofs = []
+shown = "自分を書き換えるプログラム (同じブロックの後の命令・REP の自分の接頭辞・既に訳したブロック)、実行の合間のホストの書き込み、どんな上限のキャッシュでも参照実行器と一致し、上限を超えない。"
+not_shown = "世代を増やすのはメモリの実装の責任で、sake の本体のメモリが全ての書き込みと保護の変更で世代を増やすことは B4 で確かめる。"

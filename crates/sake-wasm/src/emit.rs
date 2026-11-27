@@ -27,7 +27,7 @@ use wasm_encoder::{
     MemArg, MemoryType, Module, TypeSection, ValType,
 };
 
-use crate::abi::{self, Code, Import};
+use crate::abi::{self, Code, Import, Stored};
 
 /// 局所変数の番号。0 は引数 `budget`。
 const STEPS: u32 = 1;
@@ -35,7 +35,9 @@ const FIRST_REG: u32 = 2;
 const FLAGS: u32 = 10;
 const CODE: u32 = 11;
 const EXIT_EIP: u32 = 12;
-const FIRST_TEMP: u32 = 13;
+/// 実行中のブロックの命令のバイトを書き換えたか (0 か 1)。
+const WROTE: u32 = 13;
+const FIRST_TEMP: u32 = 14;
 
 /// 状態の記憶への読み書きの即値。
 fn at(offset: u32, align: u32) -> MemArg {
@@ -373,26 +375,62 @@ impl Emit {
             Width::W16 => Instruction::I32Store16(at(abi::SCRATCH, 1)),
             Width::W32 => Instruction::I32Store(at(abi::SCRATCH, 2)),
         });
-        self.get(addr);
-        self.konst(width.bytes());
-        self.call(Import::Store);
-        self.exit_if(Code::Fault, eip);
+        self.block_transfer(Import::Store, addr, width.bytes(), eip);
     }
 
     /// `len` バイトを受け渡しの領域と `addr` の間で読み書きする。失敗したら Fault で抜ける。
+    /// 書き込みが実行中のブロックの命令を変えたら ([`Stored::Code`])、それを覚えておき、次の
+    /// 命令の初めで抜ける ([`Emit::begin`])。
     fn block_transfer(&mut self, import: Import, addr: Local, len: u32, eip: u32) {
         self.get(addr);
         self.konst(len);
         self.call(import);
-        self.exit_if(Code::Fault, eip);
+        match import {
+            Import::Store => {
+                let status = self.keep();
+                self.get(status);
+                self.op(Instruction::I32Const(Stored::Fault.number()));
+                self.op(Instruction::I32Eq);
+                self.exit_if(Code::Fault, eip);
+                self.get(status);
+                self.op(Instruction::I32Const(Stored::Code.number()));
+                self.op(Instruction::I32Eq);
+                self.op(Instruction::LocalGet(WROTE));
+                self.op(Instruction::I32Or);
+                self.op(Instruction::LocalSet(WROTE));
+            }
+            Import::Load
+            | Import::Add
+            | Import::Sub
+            | Import::Logic
+            | Import::Inc
+            | Import::Dec
+            | Import::Neg
+            | Import::Shift
+            | Import::DoubleShift
+            | Import::MulDiv
+            | Import::ImulTruncating
+            | Import::BitScan
+            | Import::BitTest
+            | Import::Cond
+            | Import::Popped
+            | Import::Pushed => self.exit_if(Code::Fault, eip),
+        }
+    }
+
+    /// 前の命令が実行中のブロックの命令を書き換えていたら、`eip` (次に実行する命令) で抜ける。
+    fn rewritten(&mut self, eip: u32) {
+        self.op(Instruction::LocalGet(WROTE));
+        self.exit_if(Code::Next, eip);
     }
 
     // --- 命令の区切り ---
 
-    /// 命令の初め: 実行量が尽きていれば Budget で抜ける。
+    /// 命令の初め: 前の命令がブロックを書き換えていれば Next で、実行量が尽きていれば Budget で抜ける。
     fn begin(&mut self, eip: u32) {
         self.shadow = Shadow::default();
         self.next_temp = FIRST_TEMP;
+        self.rewritten(eip);
         self.op(Instruction::LocalGet(STEPS));
         self.op(Instruction::LocalGet(0));
         self.op(Instruction::I64GeU);

@@ -3,15 +3,73 @@
 //!
 //! 翻訳できない命令 (読めない・解読できない) と、TF が立っているときの命令は、参照実行器の
 //! [`step`] が一つずつ実行する。どちらも止まる理由と状態は参照実行器そのものである。
+//!
+//! 翻訳したブロックの置き場 (コードキャッシュ) は、次の三つで古いコードを走らせない:
+//!
+//! - ブロックは翻訳したときの頁の世代 ([`Backing::generation`]) を持ち、入るたびに確かめる。
+//!   世代が変わっていれば (ゲスト・参照実行器・ホストの誰が書いても、保護を変えても) 捨てて
+//!   翻訳し直す。
+//! - 実行中のブロックが自分の命令のバイトを書いたら、生成したコードはその命令を終えた所で返る
+//!   ([`crate::abi::Stored::Code`])。続きは上の確かめで翻訳し直される。
+//! - ブロックは互いに直接は飛ばず、次のブロックを毎回この表で引く。表から消せば、そのブロック
+//!   へのリンクは全て消える。
+//!
+//! 表には上限 ([`Limits`]) があり、超えるときは表を空にしてから入れる (どのブロックを残すかの
+//! 選び方を持たず、実行は決定的なまま)。上限より大きな一つのブロックは置かず、その命令は
+//! 参照実行器が実行する。
 
 use std::collections::BTreeMap;
 
 use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, completed, step};
 use sake_cpu::Cpu;
 
-use crate::abi::{Code, trap_from};
+use crate::abi::{Code, Span, trap_from};
 use crate::emit::TargetProfile;
 use crate::translate::{Block, translate};
+
+/// ゲストのメモリ。頁 (4 KiB) ごとに、内容か保護が変わるたびに増える世代を持つ。
+pub trait Backing: Bus {
+    /// 頁 `page` (アドレスを 12 ビット右へずらした値) の世代。
+    fn generation(&self, page: u32) -> u64;
+}
+
+/// 頁の大きさのビット数。
+pub const PAGE_BITS: u32 = 12;
+
+/// コードキャッシュの上限。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    /// ブロックの数。
+    pub blocks: usize,
+    /// 生成した Wasm のバイト数の合計。
+    pub bytes: usize,
+}
+
+impl Limits {
+    /// 既定の上限。
+    pub const DEFAULT: Limits = Limits { blocks: 16_384, bytes: 64 << 20 };
+}
+
+/// 置いたブロック。
+struct Entry<M> {
+    block: Block,
+    module: M,
+    /// ブロックが占める頁と、翻訳したときの世代。
+    pages: Vec<(u32, u64)>,
+}
+
+/// `block` が占める頁と、今の世代。
+fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(u32, u64)> {
+    let first = block.start >> PAGE_BITS;
+    let last = block.start.wrapping_add(block.bytes.saturating_sub(1)) >> PAGE_BITS;
+    let mut pages = vec![(first, bus.generation(first))];
+    let mut page = first;
+    while page != last {
+        page = page.wrapping_add(1) & (u32::MAX >> PAGE_BITS);
+        pages.push((page, bus.generation(page)));
+    }
+    pages
+}
 
 /// Wasm の実行器 (試験では Wasm の解釈器、製品ではホストの JavaScript の実行環境)。
 pub trait Engine<B: Bus> {
@@ -23,8 +81,9 @@ pub trait Engine<B: Bus> {
     fn instantiate(&mut self, wasm: &[u8]) -> Result<Self::Module, Self::Error>;
     /// `run(budget)` を呼ぶ。状態の記憶は [`crate::abi::encode`] で作り、返った後に
     /// [`crate::abi::decode`] で `cpu` へ戻す。メモリの import は `bus` で答え、最後に失敗した
-    /// アクセスを返す。
-    fn call(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, budget: u64) -> Result<Called, Self::Error>;
+    /// アクセスを返す。`store` の結果は [`crate::abi::Stored::of`] で、実行中のブロックの命令
+    /// `code` に照らして作る。
+    fn call(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Span) -> Result<Called, Self::Error>;
 }
 
 /// `run` の結果。
@@ -64,20 +123,28 @@ pub struct Stats {
     pub interpreted: u64,
     /// 翻訳したブロックの数。
     pub translated: u64,
+    /// 世代が変わって捨てたブロックの数。
+    pub invalidated: u64,
+    /// 上限に届いて表を空にした回数。
+    pub flushes: u64,
 }
 
 /// 翻訳したブロックの置き場と、実行器。
 pub struct Translator<E, M> {
     engine: E,
     profile: TargetProfile,
-    blocks: BTreeMap<u32, (Block, M)>,
+    limits: Limits,
+    blocks: BTreeMap<u32, Entry<M>>,
+    /// 置いたブロックの Wasm のバイト数の合計。
+    bytes: usize,
     stats: Stats,
 }
 
 impl<E, M> Translator<E, M> {
     /// `engine` で動かす。
-    pub const fn new(engine: E, profile: TargetProfile) -> Translator<E, M> {
-        Translator { engine, profile, blocks: BTreeMap::new(), stats: Stats { compiled: 0, interpreted: 0, translated: 0 } }
+    pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
+        let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0 };
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, stats }
     }
 
     /// 実行した命令の内訳。
@@ -86,15 +153,63 @@ impl<E, M> Translator<E, M> {
         self.stats
     }
 
-    /// 翻訳したブロックの数。
+    /// 置いているブロックの数。
     #[must_use]
     pub fn blocks(&self) -> usize {
         self.blocks.len()
     }
 
-    /// 翻訳したブロック。
+    /// 置いているブロックの Wasm のバイト数の合計。
+    #[must_use]
+    pub const fn bytes(&self) -> usize {
+        self.bytes
+    }
+
+    /// 置いているブロック。
     pub fn block(&self, start: u32) -> Option<&Block> {
-        self.blocks.get(&start).map(|(block, _)| block)
+        self.blocks.get(&start).map(|entry| &entry.block)
+    }
+
+    /// `start` のブロックを置いていて、その頁の世代が翻訳したときのままか。
+    fn current<B: Backing>(&self, bus: &B, start: u32) -> bool {
+        self.blocks.get(&start).is_some_and(|entry| entry.pages.iter().all(|&(page, generation)| bus.generation(page) == generation))
+    }
+
+    fn remove(&mut self, start: u32) {
+        if let Some(entry) = self.blocks.remove(&start) {
+            self.bytes = self.bytes.saturating_sub(entry.block.wasm.len());
+            self.stats.invalidated = self.stats.invalidated.saturating_add(1);
+        }
+    }
+
+    /// 上限に収まるように置く (一つのブロックは上限に収まることを [`Translator::place`] が確かめてある)。
+    fn insert(&mut self, block: Block, module: M, pages: Vec<(u32, u64)>) {
+        let size = block.wasm.len();
+        if self.blocks.len() >= self.limits.blocks || self.bytes.saturating_add(size) > self.limits.bytes {
+            self.blocks.clear();
+            self.bytes = 0;
+            self.stats.flushes = self.stats.flushes.saturating_add(1);
+        }
+        self.bytes = self.bytes.saturating_add(size);
+        self.blocks.insert(block.start, Entry { block, module, pages });
+    }
+}
+
+impl<E, M> Translator<E, M> {
+    /// `eip` から翻訳して置く。翻訳できない・上限より大きいなら `false`。
+    fn place<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<bool, Broken<E::Error>>
+    where
+        E: Engine<B, Module = M>,
+    {
+        let Some(block) = translate(bus, eip, gate, self.profile) else { return Ok(false) };
+        if block.wasm.len() > self.limits.bytes || self.limits.blocks == 0 {
+            return Ok(false);
+        }
+        let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
+        self.stats.translated = self.stats.translated.saturating_add(1);
+        let pages = pages_of(bus, &block);
+        self.insert(block, module, pages);
+        Ok(true)
     }
 }
 
@@ -111,7 +226,7 @@ fn interpret<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut St
 
 impl<E, M> Translator<E, M> {
     /// [`sake_cpu::exec::run`] と同じ契約で、最大 `budget` 個の命令を実行する。
-    pub fn run<B: Bus>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Result<Ran, Broken<E::Error>>
+    pub fn run<B: Backing>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Result<Ran, Broken<E::Error>>
     where
         E: Engine<B, Module = M>,
     {
@@ -124,29 +239,29 @@ impl<E, M> Translator<E, M> {
                 return Ok(Ran { exit: Exit::Budget, steps });
             }
             let eip = cpu.eip;
-            if !self.blocks.contains_key(&eip) {
-                match translate(bus, eip, gate, self.profile) {
-                    Some(block) => {
-                        let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
-                        self.stats.translated = self.stats.translated.saturating_add(1);
-                        self.blocks.insert(eip, (block, module));
+            if !self.current(bus, eip) {
+                self.remove(eip);
+                if !self.place(bus, eip, gate)? {
+                    if let Some(ran) = interpret(cpu, bus, &mut steps, &mut self.stats) {
+                        return Ok(ran);
                     }
-                    None => {
-                        if let Some(ran) = interpret(cpu, bus, &mut steps, &mut self.stats) {
-                            return Ok(ran);
-                        }
-                        continue;
-                    }
+                    continue;
                 }
             }
-            let Some((_, module)) = self.blocks.get(&eip) else { continue };
+            let Some(entry) = self.blocks.get(&eip) else { continue };
+            let module = &entry.module;
+            let code = Span { start: entry.block.start, bytes: entry.block.bytes };
             let left = budget.saturating_sub(steps);
-            let called = self.engine.call(module, cpu, bus, left).map_err(Broken::Engine)?;
+            let called = self.engine.call(module, cpu, bus, left, code).map_err(Broken::Engine)?;
             if called.steps > left {
                 return Err(Broken::Overrun);
             }
             steps = steps.saturating_add(called.steps);
             self.stats.compiled = self.stats.compiled.saturating_add(called.steps);
+            // 走らせている間に自分の頁が書かれたブロックは、すぐ捨てる。
+            if !self.current(bus, eip) {
+                self.remove(eip);
+            }
             match Code::from_number(called.code).ok_or(Broken::Code(called.code))? {
                 Code::Budget | Code::Next => {}
                 Code::Fault => return Ok(Ran { exit: Exit::Fault(called.fault.ok_or(Broken::NoFault)?), steps }),

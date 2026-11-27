@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch, exceptions, jit, ledger, replay, scope, size, weekly};
+use crate::{Repo, Report, Rule, arch, exceptions, jit, ledger, replay, scope, size, weekly, words};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -15,7 +15,6 @@ const APIS_TOML: &str = "docs/apis.toml";
 const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
 const PROOFS_TSV: &str = "docs/proofs.tsv";
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
-const WORDS: &str = "crates/sake-lint/src/escape-words.txt";
 
 /// すべての規則。
 pub const RULES: &[Rule] = &[
@@ -95,6 +94,12 @@ pub const RULES: &[Rule] = &[
         about: "訳したコードは Wasm の if の中で影を初めて作らない (条件の外で作る)",
         check: jit::jit_shadow,
         breaks: &[jit::unshadowed],
+    },
+    Rule {
+        id: "jit-store",
+        about: "訳したコードの書き込みは書き換えの検出を通り、実行器は store の結果を Stored::of で作る",
+        check: jit::jit_store,
+        breaks: &[jit::direct_store, jit::own_status],
     },
     Rule {
         id: "weekly-checks",
@@ -202,18 +207,18 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "escape-comments",
         about: "コメントに書いて実装を簡単にしない (escape-words.txt の語を書かない)",
-        check: escape_comments,
+        check: words::escape_comments,
         breaks: &[
-            |repo| repo.append(VM_RS, &format!("// {}: MEM_RESET", native_word())),
-            |repo| repo.append("guest/win.h", &format!("/* {} */", first_word())),
-            |repo| repo.append("docs/architecture.md", &format!("この節は{}。", native_word())),
+            |repo| repo.append(VM_RS, &format!("// {}: MEM_RESET", words::native_word())),
+            |repo| repo.append("guest/win.h", &format!("/* {} */", words::first_word())),
+            |repo| repo.append("docs/architecture.md", &format!("この節は{}。", words::native_word())),
         ],
     },
     Rule {
         id: "no-skipped-tests",
         about: "試験を外す属性を書かない (走らない試験は合格に混ざる)",
-        check: no_skipped_tests,
-        breaks: &[|repo| repo.append("crates/sake/tests/headless.rs", &format!("#[test]\n#[{}]\nfn later() {{}}", skip_word()))],
+        check: words::no_skipped_tests,
+        breaks: &[|repo| repo.append("crates/sake/tests/headless.rs", &format!("#[test]\n#[{}]\nfn later() {{}}", words::skip_word()))],
     },
     Rule {
         id: "api-ledger",
@@ -333,7 +338,7 @@ fn required_lints(repo: &Repo, report: &mut Report) {
 }
 
 
-fn rust_files(repo: &Repo) -> impl Iterator<Item = (&str, &str)> {
+pub(crate) fn rust_files(repo: &Repo) -> impl Iterator<Item = (&str, &str)> {
     repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")).chain(repo.under("fuzz/", ".rs"))
 }
 
@@ -343,92 +348,6 @@ fn no_local_allow(repo: &Repo, report: &mut Report) {
         for (at, line) in text.lines().enumerate() {
             if words.iter().any(|word| line.contains(word.as_str())) {
                 report.add(path, at.saturating_add(1), "lint をその場で黙らせない。コードを直す");
-            }
-        }
-    }
-}
-
-fn escape_words() -> impl Iterator<Item = &'static str> {
-    include_str!("escape-words.txt").lines().filter(|line| !line.is_empty())
-}
-
-fn native_word() -> &'static str {
-    escape_words().find(|word| !word.is_ascii()).unwrap_or("")
-}
-
-fn first_word() -> &'static str {
-    escape_words().next().unwrap_or("")
-}
-
-/// ファイルのコメント部分を行ごとに返す。文書 (md) は全体をコメントとして扱う。
-fn comments(path: &str, text: &str) -> Vec<(usize, String)> {
-    let extension = path.rsplit('.').next().unwrap_or("");
-    let (line_marks, block): (&[&str], Option<(&str, &str)>) = match extension {
-        "rs" | "c" | "h" => (&["//"], Some(("/*", "*/"))),
-        "toml" | "sh" | "yml" | "yaml" | "tsv" | "def" => (&["#"], None),
-        "md" => (&[""], None),
-        _ => (&[], None),
-    };
-    let mut out = Vec::new();
-    let mut in_block = false;
-    for (at, line) in text.lines().enumerate() {
-        let number = at.saturating_add(1);
-        if in_block {
-            out.push((number, line.to_owned()));
-            in_block = block.is_some_and(|(_, close)| !line.contains(close));
-            continue;
-        }
-        if let Some(start) = line_marks.iter().filter_map(|mark| line.find(mark)).min() {
-            out.push((number, line.get(start..).unwrap_or("").to_owned()));
-        } else if let Some((open, close)) = block
-            && let Some(start) = line.find(open)
-        {
-            let rest = line.get(start..).unwrap_or("");
-            out.push((number, rest.to_owned()));
-            in_block = !rest.contains(close);
-        }
-    }
-    out
-}
-
-fn mentions(comment: &str, word: &str) -> bool {
-    if !word.is_ascii() {
-        return comment.contains(word);
-    }
-    let lower = comment.to_lowercase();
-    lower.match_indices(word).any(|(at, _)| {
-        let before = lower.get(..at).and_then(|head| head.chars().last());
-        let after = lower.get(at.saturating_add(word.len())..).and_then(|tail| tail.chars().next());
-        !before.is_some_and(|c| c.is_ascii_alphanumeric()) && !after.is_some_and(|c| c.is_ascii_alphanumeric())
-    })
-}
-
-fn escape_comments(repo: &Repo, report: &mut Report) {
-    for (path, text) in repo.under("", "") {
-        if path == WORDS || path == "Cargo.lock" || path.starts_with("checks/x86-oracle/Cargo.lock") {
-            continue;
-        }
-        for (line, comment) in comments(path, text) {
-            for word in escape_words() {
-                if mentions(&comment, word) {
-                    report.add(path, line, format!("コメントの「{word}」: 書いて済ませず、正しい動作を最後まで実装する"));
-                }
-            }
-        }
-    }
-}
-
-/// 試験を外す属性の名前 (この規則のファイル自身に、その属性の形を書かないために組み立てる)。
-fn skip_word() -> String {
-    ["ig", "nore"].concat()
-}
-
-fn no_skipped_tests(repo: &Repo, report: &mut Report) {
-    let word = format!("#[{}", skip_word());
-    for (path, text) in rust_files(repo) {
-        for (at, line) in text.lines().enumerate() {
-            if line.contains(word.as_str()) {
-                report.add(path, at.saturating_add(1), "試験を外さない。直すか、試験の前提を直す");
             }
         }
     }

@@ -118,6 +118,8 @@ pub(super) fn string(e: &mut Emit, eip: u32, next: u32, op: StrOp, width: Width,
     e.op(Instruction::LocalGet(0));
     e.op(Instruction::I64GeU);
     e.exit_if(Code::Budget, eip);
+    // この回が命令のバイトを書き換えていたら、この命令から翻訳し直す。
+    e.rewritten(eip);
     e.op(Instruction::Br(e.depth.saturating_sub(again)));
     e.close();
     e.op(Instruction::End);

@@ -1,0 +1,13 @@
+//! 差分試験: 無作為な命令の列と状態を、参照実行器 (sake-cpu の exec::run) と baseline
+//! (翻訳した Wasm を Wasm の解釈器 wasmi で動かす統括) で実行し、止まる理由・実行した命令の数・
+//! CPU の状態・メモリが全て等しいことを確かめる。生成した module は全て wasmparser が検証する。
+//!
+//! - kinds: 命令の生成が全ての命令の種類 (`Op` の全ての変種) に届き、どれも参照実行器と一致する。
+//! - rewrite: 自分を書き換えるプログラム、ホストの書き込み、コードキャッシュの上限。
+
+#[cfg(test)]
+mod harness;
+#[cfg(test)]
+mod kinds;
+#[cfg(test)]
+mod rewrite;

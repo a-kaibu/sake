@@ -4,11 +4,17 @@
 //! 成り立たなかった道では初期化されず、書き戻しで 0 を書いてしまう (CMOV・BSF・CMPXCHG で
 //! 実際に起きた誤り)。条件の中でレジスタやフラグを書くのは、同じ関数で条件の前に影を作った
 //! とき (`shadow_reg`・`shadow_flags`) だけにする。
+//!
+//! 書き込みは、実行中のブロックの命令を書き換えたかを覚える `block_transfer` だけを通す。
+//! Wasm の実行器 (`Engine` の実装) は `store` の結果を `Stored::of` で作る。どちらかを外すと、
+//! 自分を書き換えたブロックが古い命令のまま走り続ける。
 
 use crate::{Repo, Report};
 
 /// 訳す側のコード。
 pub(crate) const EMIT: &str = "crates/sake-wasm/src/";
+/// 書き込みの道。
+const TRANSFER: &str = "fn block_transfer(";
 /// 影を作りうる書き込み。
 const WRITES: [&str; 5] = [".set_part(", ".set_reg(", ".apply(", ".apply_const(", ".shadow_flags("];
 /// 条件の前に影を作る呼び出し。
@@ -43,6 +49,42 @@ pub fn jit_shadow(repo: &Repo, report: &mut Report) {
             }
         }
     }
+}
+
+/// 書き込みは `block_transfer` だけを通し、実行器は `store` の結果を `Stored::of` で作る。
+pub fn jit_store(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under(EMIT, ".rs") {
+        if path.ends_with("/abi.rs") || path.ends_with("/helpers.rs") {
+            continue;
+        }
+        let mut inside = false;
+        for (at, line) in text.lines().enumerate() {
+            if starts_fn(line) {
+                inside = line.contains(TRANSFER);
+            }
+            if line.contains("Import::Store") && !inside && !line.contains("block_transfer(Import::Store") {
+                report.add(path, at.saturating_add(1), "Import::Store を block_transfer の外で呼んでいる (書き換えの検出を通らない)");
+            }
+        }
+    }
+    for (path, text) in repo.under("crates/", ".rs") {
+        let implements = text.lines().any(|line| line.trim_start().starts_with("impl") && line.contains(" Engine<"));
+        if implements && !text.contains("Stored::of(") {
+            report.add(path, 1, "Engine を実装しているのに store の結果を Stored::of で作っていない");
+        }
+    }
+}
+
+/// 自己試験: `store` が `block_transfer` を通らなくなる。
+pub(crate) fn direct_store(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/emit.rs", |text| {
+        text.replace("        self.block_transfer(Import::Store, addr, width.bytes(), eip);", "        self.get(addr);\n        self.konst(width.bytes());\n        self.call(Import::Store);\n        self.exit_if(Code::Fault, eip);")
+    });
+}
+
+/// 自己試験: 試験の実行器が `store` の結果を自分で作る。
+pub(crate) fn own_status(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/tests/differential/harness.rs", |text| text.replace("Stored::of(&result, addr, u32::try_from(len).unwrap(), host.code).number()", "i32::from(result.is_err())"));
 }
 
 /// 自己試験: `set_part_when` が条件の前に影を作らなくなる。
