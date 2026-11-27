@@ -91,8 +91,9 @@ pub fn ledger(repo: &Repo, report: &mut Report) {
         if !known.contains(&exception.rule.as_str()) {
             report.add(EXCEPTIONS, at, format!("知らない規則 `{}`", exception.rule));
         }
-        let location_exists = repo.has(&exception.location)
-            || repo.under(&exception.location, "").any(|(path, _)| path.starts_with(&format!("{}/", exception.location)));
+        let place = exception.location.split('#').next().unwrap_or("");
+        let location_exists =
+            repo.has(place) || repo.under(place, "").any(|(path, _)| path.starts_with(&format!("{place}/")));
         if exception.location.is_empty() || !location_exists {
             report.add(EXCEPTIONS, at, format!("場所 `{}` が無い", exception.location));
         }

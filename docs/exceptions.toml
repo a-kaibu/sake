@@ -31,3 +31,27 @@ rule = "ARCH005-unsafe"
 location = "checks/x86-oracle"
 reason = "命令を実 CPU で動かすため、機械語を実行できるメモリへ置いて呼ぶ。ワークスペースの外に置き、sake は依存しない"
 covered_by = ["checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu"]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake-cpu/src/exec/execute.rs#execute"
+reason = "Op の全ての種類に対する網羅的な match。種類ごとの腕は数行で、分けると一つの命令の作用が複数の場所に散る"
+covered_by = [
+    "checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu",
+    "crates/sake-cpu/tests/exec.rs#a_faulting_store_changes_nothing",
+]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake-cpu/src/decode/one_byte.rs#one_byte"
+reason = "1 バイトの命令の番号 256 通りに対する網羅的な match (命令の表)"
+covered_by = [
+    "crates/sake-cpu/tests/decode.rs#every_three_byte_start_decodes_without_panicking",
+    "checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu",
+]
+
+[[exception]]
+rule = "function-size"
+location = "checks/x86-oracle/tests/oracle.rs#generate"
+reason = "比べる命令の形の表 (命令の種類ごとに一行の生成規則)"
+covered_by = ["checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu"]

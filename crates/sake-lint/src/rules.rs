@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch, exceptions};
+use crate::{Repo, Report, Rule, arch, exceptions, size};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -101,6 +101,23 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.append("checks/other/src/lib.rs", &["pub fn f() { uns", "afe {} }"].concat()),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"checks/x86-oracle\"", "location = \"checks/gone\"")),
+        ],
+    },
+    Rule {
+        id: "file-size",
+        about: "Rust のファイルのコードは 500 行まで。超えるものは docs/exceptions.toml に理由を書く",
+        check: size::file_size,
+        breaks: &[
+            |repo| repo.append("crates/sake/src/run.rs", &"const X: u8 = 0;\n".repeat(size::FILE_LINES)),
+        ],
+    },
+    Rule {
+        id: "function-size",
+        about: "関数は 120 行まで。網羅的な match などは docs/exceptions.toml に理由を書く",
+        check: size::function_size,
+        breaks: &[
+            |repo| repo.append("crates/sake/src/run.rs", &format!("fn long() {{\n{}}}", "    let _ = 0;\n".repeat(size::FUNCTION_LINES))),
+            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"crates/sake-cpu/src/exec/execute.rs#execute\"", "location = \"crates/sake-cpu/src/exec/execute.rs#other\"")),
         ],
     },
     Rule {

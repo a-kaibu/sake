@@ -1,0 +1,229 @@
+//! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
+
+use super::*;
+
+impl Windows {
+    /// 実行器が境界の `addr` で止まった。関数を処理するか、スレッドを終わらせる。
+    pub fn gate(&mut self, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
+        let offset = addr.wrapping_sub(GATE_FIRST);
+        let target = if offset.is_multiple_of(GATE_SLOT) {
+            usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.gates.get(index)).cloned()
+        } else {
+            None
+        };
+        let cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let Some(target) = target else {
+            // どの入口でもないアドレスへ飛んだ。そこに命令は無い。
+            return self.raise(env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: addr, address: Some(addr) });
+        };
+        let index = match target {
+            GateTarget::ThreadReturn => {
+                env.kernel.terminate_thread(thread, ExitCode::new(u64::from(cpu.reg(Reg::Eax))))?;
+                return Ok(());
+            }
+            GateTarget::Missing { module, symbol } => {
+                return Err(End::Unsupported(Unsupported::Import { module, symbol }));
+            }
+            GateTarget::Api(index) => index,
+        };
+        let spec = api::APIS.get(index).ok_or(state("関数の表に無い入口"))?;
+        let esp = Va::new(cpu.reg(Reg::Esp));
+        let mut args = [0u32; api::MAX_ARGS];
+        let count = usize::from(spec.args).min(api::MAX_ARGS);
+        let read = env.mem(self.process, |mem| {
+            let ret = mem.read_u32(esp)?;
+            let mut at = esp;
+            for arg in args.iter_mut().take(count) {
+                at = at.wrapping_add(4);
+                *arg = mem.read_u32(at)?;
+            }
+            Ok(ret)
+        })?;
+        let ret = match read {
+            Ok(ret) => ret,
+            Err(fault) => return self.raise(env, thread, access_violation(addr, fault)),
+        };
+        let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
+        let call = api::Call { thread, eip: addr, args: args.get(..count).ok_or(state("引数の数"))? };
+        match (spec.call)(self, env, &call)? {
+            Reply::Return(value) => self.resume(env, thread, frame, value),
+            Reply::Block(pending) => {
+                self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
+                Ok(())
+            }
+            Reply::Ended => Ok(()),
+            Reply::Raise(exception) => self.raise(env, thread, exception),
+        }
+    }
+
+    /// 関数から `value` を返して、スレッドを実行待ちへ戻す。
+    pub(super) fn resume(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u32) -> Result<(), End> {
+        let cpu = &mut self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        cpu.set_reg(Reg::Eax, value);
+        cpu.set_reg(Reg::Esp, frame.esp);
+        cpu.eip = frame.ret;
+        env.kernel.continue_thread(thread)?;
+        Ok(())
+    }
+
+    /// ゲストの中で例外が起きた。
+    ///
+    /// 例外ハンドラが一つも登録されていなければ、Windows と同じく、プロセスを例外の番号で
+    /// 終了させる。登録されていれば、ハンドラの呼び出しは対応範囲に無いので実行を止める。
+    pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
+        if exception.address.is_some_and(|addr| (SHARED_FIRST..=SHARED_LAST).contains(&addr)) {
+            return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
+        }
+        let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
+        let handlers = env
+            .mem(self.process, |mem| mem.read_u32(teb.wrapping_add(TEB_EXCEPTION_LIST)))?
+            .map_err(|_| state("スレッド環境を読めない"))?;
+        if handlers != NO_HANDLER {
+            return Err(End::Unsupported(Unsupported::ExceptionHandler(exception)));
+        }
+        self.exception = Some(exception);
+        env.kernel.exit_process(self.process, ExitCode::new(u64::from(exception.code)))?;
+        Ok(())
+    }
+
+    /// 登録してあった待機の結果が確定した。
+    pub fn wait_done(&mut self, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
+        let waiting = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
+        let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
+        match pending {
+            Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
+            Pending::Transfer { io, error, fault, settled, file: _, direction: _, count: _ } => {
+                if !settled || !matches!(outcome, WaitOutcome::Signaled { .. }) {
+                    return Err(state("終端していない読み書きの待機が解けた"));
+                }
+                env.kernel.release_io(io)?;
+                self.transfers.remove(&io);
+                if let Some(exception) = fault {
+                    return self.raise(env, thread, exception);
+                }
+                match error {
+                    Some(error) => {
+                        self.set_last_error(env, thread, error)?;
+                        self.resume(env, thread, frame, 0)
+                    }
+                    None => self.resume(env, thread, frame, 1),
+                }
+            }
+        }
+    }
+
+    /// 読み書きの終端結果が確定した。ゲストから見える出力を全て書く。この後で実行統括が
+    /// 結果を公開し、待機が解ける。
+    pub fn io_settled(&mut self, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
+        let thread = *self.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
+        let process = self.process;
+        let entry = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+        let eip = entry.cpu.eip;
+        let Some((Pending::Transfer { direction, file, count, error, fault, settled, io: _ }, _)) = &mut entry.pending else {
+            return Err(state("読み書きを待っていないスレッドの要求が終端した"));
+        };
+        let (transferred, failure) = match outcome {
+            IoOutcome::Done { transferred } => (transferred, None),
+            IoOutcome::Cancelled { transferred } => (transferred, Some(WinError::OPERATION_ABORTED)),
+            IoOutcome::Failed { error: code, transferred } => match StorageError::from_code(code) {
+                Some(StorageError::AccessDenied) => (transferred, Some(WinError::ACCESS_DENIED)),
+                Some(
+                    other @ (StorageError::NotFound
+                    | StorageError::PathNotFound
+                    | StorageError::IsDirectory
+                    | StorageError::AlreadyExists
+                    | StorageError::Failed),
+                ) => return Err(End::Host(other)),
+                None => return Err(state("記憶域が出していない失敗の番号")),
+            },
+        };
+        let mut done = u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?;
+        *error = failure;
+        if let Direction::Read { buffer } = *direction
+            && failure.is_none()
+        {
+            let bytes = data.get(..crate::guest::host_len(done)).ok_or(state("転送量より短い内容"))?;
+            let buffer_written = {
+                let mut memory = Memory::new(env.kernel, process, env.backings);
+                let written = memory.write(buffer, bytes);
+                if let Some(broken) = memory.broken() {
+                    return Err(End::Broken(Broken::Memory(broken)));
+                }
+                written
+            };
+            if buffer_written.is_err() {
+                *error = Some(WinError::NOACCESS);
+                done = 0;
+            }
+        }
+        if error.is_some() {
+            done = 0;
+        }
+        let count_written = {
+            let mut memory = Memory::new(env.kernel, process, env.backings);
+            let written = memory.write_u32(*count, done);
+            if let Some(broken) = memory.broken() {
+                return Err(End::Broken(Broken::Memory(broken)));
+            }
+            written
+        };
+        if let Err(memory_fault) = count_written {
+            *fault = Some(access_violation(eip, memory_fault));
+        }
+        *settled = true;
+        if let Some(key) = *file {
+            self.files.end(key, u64::from(done), env.storage);
+        }
+        Ok(())
+    }
+
+    /// スレッドが終了した。ゲストに見せていた領域と、スレッドごとの資源を手放す。
+    pub fn thread_exited(&mut self, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
+        if self.discarded.remove(&thread) {
+            return Ok(());
+        }
+        let Some(entry) = self.threads.remove(&thread) else { return Err(state("知らないスレッドが終了した")) };
+        if let Some((Pending::Transfer { io, file, settled, .. }, _)) = entry.pending {
+            // 読み書きを待ったまま終わった。要求は kome が取消を求め、終端したら回収する。
+            self.transfers.remove(&io);
+            if let Some(key) = file
+                && !settled
+            {
+                self.files.end(key, 0, env.storage);
+            }
+        }
+        let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
+        if alive {
+            self.unmap(env, entry.stack, entry.stack_len)?;
+            self.unmap(env, entry.teb, PAGE)?;
+            env.kernel.release_object(self.process, entry.io_done)?;
+        }
+        let record = self.records.get_mut(&entry.id).ok_or(state("スレッドの記録が無い"))?;
+        record.thread = None;
+        record.code = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
+        self.sweep_record(env, entry.id)
+    }
+
+    /// 終了していてハンドルも無いスレッドの記録を消す。
+    pub(super) fn sweep_record(&mut self, env: &mut Env<'_>, id: u32) -> Result<(), End> {
+        let finished = self.records.get(&id).is_some_and(|record| record.thread.is_none() && record.handles == 0);
+        if finished
+            && let Some(record) = self.records.remove(&id)
+            && env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive)
+        {
+            env.kernel.release_object(self.process, record.exit)?;
+        }
+        Ok(())
+    }
+
+    /// プロセスが終了した。ハンドルを全て閉じる。
+    pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
+        self.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
+        self.handles.clear();
+        self.files.close_all(env.storage);
+        self.records.clear();
+        self.regions.clear();
+        self.transfers.clear();
+        if self.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
+    }
+}
