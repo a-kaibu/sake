@@ -202,7 +202,14 @@ pub trait Console {
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError>;
 }
 
-/// 実行に要るホストの機能の組。
-pub trait Host: Storage + Clock + Console {}
+/// 実行の継続。
+pub trait Control {
+    /// ホストがこれ以上の実行を受け付けない (再生が記録と食い違った、など)。実行統括は
+    /// 次の判断の前に確かめ、[`crate::end::End::Halted`] で止める。
+    fn halted(&self) -> bool;
+}
 
-impl<T: Storage + Clock + Console> Host for T {}
+/// 実行に要るホストの機能の組。
+pub trait Host: Storage + Clock + Console + Control {}
+
+impl<T: Storage + Clock + Console + Control> Host for T {}

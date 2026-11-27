@@ -62,12 +62,19 @@ proptest! {
         prop_assert_eq!(round_trip(exe, &trace, options(quantum)), Ok(outcome));
     }
 
-    /// 記録からやり取りを一つ消すと、再生は必ず食い違いを見つける。
+    /// 記録からやり取りを一つ消すと、再生は食い違いを見つける。ただし重複した終端の通知
+    /// (ランタイムが捨てる) を消した記録は、重複の無いホストの正しい記録なので再生できる。
     #[test]
     fn a_removed_event_is_found(behavior in behaviors(), at in any::<prop::sample::Index>()) {
         let (_, mut trace) = record(HEADLESS, behavior, Options::default());
-        trace.events.remove(at.index(trace.events.len()));
-        prop_assert!(matches!(trace::replay(&trace, HEADLESS, Options::default()), Err(ReplayError::Diverged(_))));
+        let at = at.index(trace.events.len());
+        let removed = trace.events.remove(at);
+        let duplicate = matches!(&removed, Event::Poll { finished: Some(polled), .. }
+            if trace.events.iter().any(|event| matches!(event, Event::Poll { finished: Some(other), .. } if other == polled)));
+        match trace::replay(&trace, HEADLESS, Options::default()) {
+            Ok(_) => prop_assert!(duplicate, "消した {removed:?} を見つけなかった"),
+            Err(error) => prop_assert!(matches!(error, ReplayError::Diverged(_)), "{error:?}"),
+        }
     }
 
     /// どんなテキストでも、読めないなら誤りを返す (止まらない)。

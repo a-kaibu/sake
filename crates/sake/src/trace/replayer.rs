@@ -1,14 +1,14 @@
 //! 記録だけを応答とするホスト。
 //!
 //! 要求を一つ受けるごとに記録の次のやり取りと比べ、同じなら記録の応答を返す。違えば、その
-//! 位置を食い違いとして覚え、以後は何も成功させない (ファイルは開けず、書けず、完了も時刻も
-//! 進まない) ので、実行は間もなく止まる。食い違った後の実行の結果は使わない。
+//! 位置を食い違いとして覚え、[`Control::halted`] で実行を止める (止まるまでの要求には何も
+//! 成功させない)。食い違った後の実行の結果は使わない。
 
 use kome::{Instant, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, IoKey, Polled};
-use crate::host::{Clock, Console, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -134,5 +134,11 @@ impl Console for Replayer {
         let event = self.take(|| format!("write {stream:?} {} バイト", bytes.len()), |event| matches!(event, Event::Write { stream: s, bytes: b, .. } if *s == stream && b == bytes));
         let Some(Event::Write { result, .. }) = event else { return Err(StorageError::Failed) };
         result
+    }
+}
+
+impl Control for Replayer {
+    fn halted(&self) -> bool {
+        self.divergence.is_some()
     }
 }

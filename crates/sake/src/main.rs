@@ -105,6 +105,7 @@ fn finish(outcome: &Outcome) -> ExitCode {
         | End::BadImage(_)
         | End::Hung
         | End::StepLimit
+        | End::Halted
         | End::Limit(_)
         | End::Host(_)
         | End::Broken(_)) => {

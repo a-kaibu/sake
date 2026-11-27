@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
-use super::{Clock, Console, Create, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
@@ -173,6 +173,12 @@ impl Console for NativeHost {
             }
         };
         result.map_err(|error| storage_error(&error))
+    }
+}
+
+impl Control for NativeHost {
+    fn halted(&self) -> bool {
+        false
     }
 }
 

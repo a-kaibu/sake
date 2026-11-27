@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
-use super::{Clock, Console, Create, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// 取消の要求への応じ方。
@@ -270,5 +270,11 @@ impl Console for FakeHost {
             Stream::Err => self.err.extend_from_slice(bytes),
         }
         Ok(())
+    }
+}
+
+impl Control for FakeHost {
+    fn halted(&self) -> bool {
+        false
     }
 }

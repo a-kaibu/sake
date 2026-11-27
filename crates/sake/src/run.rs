@@ -177,6 +177,9 @@ impl<H: Host> Runtime<'_, H> {
                 self.advance()?;
                 continue;
             }
+            if self.host.halted() {
+                return Ok(End::Halted);
+            }
             if self.steps >= self.options.step_limit {
                 return Ok(End::StepLimit);
             }

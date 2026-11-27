@@ -89,6 +89,8 @@ pub enum End {
     Hung,
     /// 実行量の上限に達した。
     StepLimit,
+    /// ホストが実行を止めた ([`crate::host::Control::halted`])。
+    Halted,
     /// ゲストの結果へ対応づけていない場所で、資源の上限に達した。
     Limit(Resource),
     /// ホストが、ゲストの結果へ対応づけられない失敗を返した。

@@ -2,8 +2,8 @@
 //!
 //! 時刻は 0 から始まる仮想の時刻で、ランタイムが待つときにだけ進む。転送は受けた時刻に
 //! 終端し、一度だけ通知する。ファイルを開いた結果、転送の結果、コンソールへの書き込みの
-//! 結果は、同じ要求に対する記録の応答を返す。記録に無い要求を受けたら、それを覚えて以後は
-//! 何も成功させない (その実行は縮めた記録にしない)。
+//! 結果は、同じ要求に対する記録の応答を返す。記録に無い要求を受けたら、それを覚えて実行を
+//! 止める (その実行は縮めた記録にしない)。
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -12,7 +12,7 @@ use kome::{Instant, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Clock, Console, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,5 +187,11 @@ impl Console for Scripted {
         }
         self.miss(format!("write {stream:?} {} バイト", bytes.len()));
         Err(StorageError::Failed)
+    }
+}
+
+impl Control for Scripted {
+    fn halted(&self) -> bool {
+        self.missing.is_some()
     }
 }
