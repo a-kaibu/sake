@@ -197,7 +197,8 @@ const fn shift_undefined(count: u32) -> u32 {
 #[must_use]
 pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) -> (u32, Update) {
     let a = a & width.mask();
-    let count = count & 31;
+    // 下位 5 ビット (& 31 と同じ。篩型の検査器が範囲を追えるよう剰余で書く)。
+    let count = count % 32;
     if count == 0 {
         return (a, Update::NONE);
     }
@@ -244,7 +245,8 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
             // 回数が 9 または 17 の倍数でも、切り詰めた回数が 0 でなければ実機は OF を書く
             // (未定義の値として)。CF と結果は回転しないのと同じになる。
             let by = count % ring;
-            let all = (1u64 << ring) - 1;
+            // 下位 ring (= bits + 1) ビットが全て 1。
+            let all = u64::MAX >> (63 - bits);
             let joined = wide(a) | (if flags.any(Flags::CF) { 1u64 << bits } else { 0 });
             let rotated = match op {
                 Shift::Rcl => ((joined << by) | (joined >> (ring - by))) & all,
@@ -273,7 +275,8 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
 #[must_use]
 pub const fn double_shift(left: bool, width: Width, a: u32, b: u32, count: u32) -> (u32, Update) {
     let (a, b) = (a & width.mask(), b & width.mask());
-    let count = count & 31;
+    // 下位 5 ビット (& 31 と同じ。篩型の検査器が範囲を追えるよう剰余で書く)。
+    let count = count % 32;
     if count == 0 {
         return (a, Update::NONE);
     }
@@ -388,7 +391,7 @@ pub const fn bit_scan(reverse: bool, width: Width, a: u32) -> (Option<u32>, Upda
     let found = if a == 0 {
         None
     } else if reverse {
-        Some(31 - a.leading_zeros())
+        a.checked_ilog2()
     } else {
         Some(a.trailing_zeros())
     };

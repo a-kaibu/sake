@@ -2,10 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch, exceptions, size};
+use crate::{Repo, Report, Rule, arch, exceptions, scope, size};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
-const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
+pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
 const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
 const API_RS: &str = "crates/sake/src/win/api.rs";
@@ -14,7 +14,7 @@ const PATH_RS: &str = "crates/sake/src/win/path.rs";
 const APIS_TOML: &str = "docs/apis.toml";
 const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
 const PROOFS_TSV: &str = "docs/proofs.tsv";
-const CI: &str = ".github/workflows/ci.yml";
+pub(crate) const CI: &str = ".github/workflows/ci.yml";
 const WORDS: &str = "crates/sake-lint/src/escape-words.txt";
 
 /// すべての規則。
@@ -97,10 +97,20 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "unsafe-outside-workspace",
         about: "ワークスペースの外 (checks/) の unsafe は、docs/exceptions.toml に例外がある所だけ",
-        check: unsafe_outside,
+        check: scope::unsafe_outside,
         breaks: &[
             |repo| repo.append("checks/other/src/lib.rs", &["pub fn f() { uns", "afe {} }"].concat()),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"checks/x86-oracle\"", "location = \"checks/gone\"")),
+        ],
+    },
+    Rule {
+        id: "flux-scope",
+        about: "篩型の検査を CI で走らせ、sake-cpu で有効にし、検査を外す属性は docs/exceptions.toml の例外だけ",
+        check: scope::flux_scope,
+        breaks: &[
+            |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/flux.sh", "run: echo flux")),
+            |repo| repo.edit(CPU_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
+            |repo| repo.append(VM_RS, &["#[flux_rs::tru", "sted]\nfn unchecked() {}"].concat()),
         ],
     },
     Rule {
@@ -294,27 +304,6 @@ fn required_lints(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// ワークスペースの外 (checks/) の unsafe は、docs/exceptions.toml の例外がある所だけ。
-fn unsafe_outside(repo: &Repo, report: &mut Report) {
-    let ledger = exceptions::exceptions(repo, report);
-    let mut seen: BTreeSet<String> = BTreeSet::new();
-    for (path, text) in repo.under("checks/", ".rs") {
-        let Some(dir) = path.splitn(3, '/').take(2).reduce(|_, name| name).map(|name| format!("checks/{name}")) else { continue };
-        let uses = arch::code_lines(text).any(|(_, code)| code.split(|c: char| !c.is_alphanumeric() && c != '_').any(|word| word == "unsafe"));
-        if !uses {
-            continue;
-        }
-        seen.insert(dir.clone());
-        if exceptions::find(&ledger, "ARCH005-unsafe", &dir).is_none() {
-            report.add(path, 1, format!("unsafe: {dir} は docs/exceptions.toml に ARCH005-unsafe の例外が無い"));
-        }
-    }
-    for exception in ledger.iter().filter(|exception| exception.rule == "ARCH005-unsafe") {
-        if exception.location.starts_with("checks/") && !seen.contains(&exception.location) {
-            report.add(exceptions::EXCEPTIONS, exception.line, format!("{} はもう unsafe を使わない (例外を消す)", exception.location));
-        }
-    }
-}
 
 fn rust_files(repo: &Repo) -> impl Iterator<Item = (&str, &str)> {
     repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")).chain(repo.under("fuzz/", ".rs"))

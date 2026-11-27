@@ -228,13 +228,15 @@ impl<B: Bus> Ctx<'_, B> {
             Op::Xlat { seg } => {
                 let al = accumulator(Width::W8);
                 let offset = self.old.reg(Reg::Ebx).wrapping_add(self.old.part(al));
-                let value = self.load(Width::W8, segment_base(self.old, seg).wrapping_add(offset))?;
+                let address = segment_base(self.old, seg).wrapping_add(offset);
+                let value = self.load(Width::W8, address)?;
                 self.next.set_part(al, value);
                 Done::NOTHING
             }
             Op::Call { target } => {
                 let target = self.target(target)?;
-                let store = self.push(self.next.eip);
+                let back = self.next.eip;
+                let store = self.push(back);
                 self.next.eip = target;
                 Done::store(Some(store))
             }

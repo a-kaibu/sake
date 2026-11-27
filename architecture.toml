@@ -12,7 +12,7 @@
 
 [component.sake-cpu]
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
-dependencies = []
+dependencies = ["flux-rs"]
 unsafe = false
 host_io = []
 real_time = []

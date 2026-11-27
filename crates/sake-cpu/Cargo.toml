@@ -7,8 +7,13 @@ rust-version.workspace = true
 repository.workspace = true
 description = "x86-32 の命令の意味定義と参照実行器。OS・ホスト・kome のどれにも依存しない"
 
-# 依存を持たない。sake-lint の ARCH001-dependencies が architecture.toml と照合する。
+# 依存は篩型の注釈 (flux-rs、属性だけ) だけ。sake-lint の ARCH001-dependencies が architecture.toml と照合する。
 [dependencies]
+flux-rs.workspace = true
+
+# cargo flux で検査する (scripts/ci/flux.sh)。
+[package.metadata.flux]
+enabled = true
 
 [dev-dependencies]
 proptest.workspace = true

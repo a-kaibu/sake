@@ -15,6 +15,8 @@ repository = "https://github.com/a-kaibu/sake"
 kome = { git = "https://github.com/komodaru/kome", rev = "95b0a14c5ec69ab234e035a7de748d9570867264" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-testkit = { path = "crates/sake-testkit" }
+# 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。
+flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7c57e2f55e4399adfbc56" }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
@@ -44,8 +46,9 @@ inherits = "dev"
 opt-level = 1
 debug = false
 
-# 試験は命令を何百万回も解釈する。試験される側だけ最適化する。
-[profile.dev.package.sake-cpu]
+# 試験は命令を何百万回も解釈する。試験される側だけ最適化する (dev ではなく test の表に置く。
+# cargo flux が dev から作る表と重ならないように)。
+[profile.test.package.sake-cpu]
 opt-level = 2
-[profile.dev.package.kome]
+[profile.test.package.kome]
 opt-level = 2

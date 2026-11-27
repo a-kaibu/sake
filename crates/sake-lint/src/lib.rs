@@ -9,6 +9,7 @@
 mod arch;
 mod exceptions;
 mod rules;
+mod scope;
 mod size;
 #[cfg(test)]
 mod tests;

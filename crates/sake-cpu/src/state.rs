@@ -12,8 +12,9 @@ pub enum Width {
 }
 
 impl Width {
-    /// ビット数。
+    /// ビット数 (8・16・32 のどれか。篩型で述べる)。
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 8 || v == 16 || v == 32})]
     pub const fn bits(self) -> u32 {
         match self {
             Width::W8 => 8,

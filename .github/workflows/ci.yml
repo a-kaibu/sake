@@ -96,6 +96,24 @@ jobs:
       - name: kani
         run: scripts/ci/kani.sh
 
+  flux:
+    name: flux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: flux
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-directories: |
+            ~/.flux
+            ~/.rustup/toolchains
+      - name: flux
+        run: scripts/ci/flux.sh
+
   windows:
     # Windows 実機で guest/headless.golden を確かめ、sake の実ホストの結果と比べる。
     name: windows
