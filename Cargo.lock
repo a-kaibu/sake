@@ -61,7 +61,7 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=d74ea608601c995f1e49c6a76e0060fe2c52f1b5#d74ea608601c995f1e49c6a76e0060fe2c52f1b5"
+source = "git+https://github.com/komodaru/kome?rev=95b0a14c5ec69ab234e035a7de748d9570867264#95b0a14c5ec69ab234e035a7de748d9570867264"
 
 [[package]]
 name = "libc"

@@ -102,6 +102,8 @@ struct Runtime<'h, H: Host> {
     host: &'h mut H,
     outgoing: BTreeMap<IoId, Outgoing>,
     in_flight: BTreeMap<IoId, InFlight>,
+    /// kome の時刻がホストの時刻に追いついていない (期限が一度に処理しきれなかった)。
+    behind: bool,
     steps: u64,
     options: Options,
 }
@@ -117,7 +119,7 @@ pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
         Ok(kernel) => kernel,
         Err(error) => return early(host, End::from(error)),
     };
-    let mut runtime = Runtime { kernel, backings: Backings::default(), host, outgoing: BTreeMap::new(), in_flight: BTreeMap::new(), steps: 0, options };
+    let mut runtime = Runtime { kernel, backings: Backings::default(), host, outgoing: BTreeMap::new(), in_flight: BTreeMap::new(), behind: false, steps: 0, options };
     let end = runtime.start(&image).and_then(|mut win| runtime.drive(&mut win));
     let end = match end {
         Ok(end) | Err(end) => end,
@@ -149,9 +151,15 @@ impl<H: Host> Runtime<'_, H> {
         Env { kernel: &mut self.kernel, backings: &mut self.backings, storage: &mut *self.host, outgoing: &mut self.outgoing }
     }
 
-    fn start(&mut self, image: &pe::Image) -> Result<Windows, End> {
+    /// kome の時刻をホストの時刻まで進める。期限が残れば、Effect を処理してから続きを進める。
+    fn advance(&mut self) -> Result<(), End> {
         let now = self.host.now();
-        self.kernel.advance(now)?;
+        self.behind = self.kernel.advance(now)?.more();
+        Ok(())
+    }
+
+    fn start(&mut self, image: &pe::Image) -> Result<Windows, End> {
+        self.advance()?;
         Windows::start(&mut self.env(), image)
     }
 
@@ -163,6 +171,10 @@ impl<H: Host> Runtime<'_, H> {
             }
             self.collect(win)?;
             if self.kernel.pending_effects() > 0 {
+                continue;
+            }
+            if self.behind {
+                self.advance()?;
                 continue;
             }
             if self.steps >= self.options.step_limit {
@@ -302,9 +314,13 @@ impl<H: Host> Runtime<'_, H> {
             Exit::Budget => Stop::Preempted,
             Exit::Gate(_) | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => Stop::Trapped,
         };
-        let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps))?;
-        let now = self.host.now();
-        self.kernel.advance(now)?;
+        // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
+        // 拒否された実行権は取り戻さない。
+        let fate = self
+            .kernel
+            .relinquish(permit, stop, Budget::new(ran.steps))
+            .map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
+        self.advance()?;
         match fate {
             ThreadFate::Ready | ThreadFate::Exited(_) => return Ok(()),
             ThreadFate::Servicing => {}
@@ -332,8 +348,7 @@ impl<H: Host> Runtime<'_, H> {
             (None, None) => return Ok(false),
         };
         self.host.sleep_until(next);
-        let now = self.host.now();
-        self.kernel.advance(now)?;
+        self.advance()?;
         Ok(true)
     }
 
