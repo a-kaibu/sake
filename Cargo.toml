@@ -12,7 +12,7 @@ repository = "https://github.com/a-kaibu/sake"
 [workspace.dependencies]
 # kome は revision を固定して使う。更新するときは scripts/ci/test.sh (縦断シナリオを含む) を通す。
 # sake-lint の kome-pinned が、ここ以外で kome を指定していないことを確かめる。
-kome = { git = "https://github.com/komodaru/kome", rev = "95b0a14c5ec69ab234e035a7de748d9570867264" }
+kome = { git = "https://github.com/komodaru/kome", rev = "4f193e4dd96108727437488d5eabdd942d81ac0e" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-testkit = { path = "crates/sake-testkit" }
 # 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。

@@ -299,10 +299,10 @@ impl<H: Host> Runtime<'_, H> {
         let thread = permit.thread();
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
-        let (ran, broken) = {
+        let (ran, broken, fault) = {
             let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings);
             let ran = exec::run(&mut cpu, &mut memory, Some(GATE), budget);
-            (ran, memory.broken())
+            (ran, memory.broken(), memory.fault())
         };
         if let Some(broken) = broken {
             return Err(End::Broken(Broken::Memory(broken)));
@@ -311,8 +311,12 @@ impl<H: Host> Runtime<'_, H> {
         self.host.ran(ran.steps);
         win.set_cpu(thread, cpu)?;
         let stop = match ran.exit {
-            Exit::Budget => Stop::Preempted,
-            Exit::Gate(_) | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => Stop::Trapped,
+            // 貸した量を使い切った。手前で止めたのは実行の手数の上限 (Options::step_limit) で、
+            // そのときは実行を譲ったとして返す (実行はこの後 StepLimit で終わる)。
+            Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,
+            Exit::Budget => Stop::Yielded,
+            Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
+            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) => Stop::Trap,
         };
         // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
         // 拒否された実行権は取り戻さない。

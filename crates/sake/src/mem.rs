@@ -82,6 +82,8 @@ pub struct Memory<'a> {
     process: ProcessId,
     backings: &'a mut Backings,
     broken: Option<MemoryBroken>,
+    /// 最後に失敗したゲストのアクセスの、kome から見た理由 (実行器の止まった理由として返す)。
+    fault: Option<kome::MemFault>,
 }
 
 /// アクセスの向き。
@@ -95,13 +97,19 @@ enum Transfer<'a> {
 impl<'a> Memory<'a> {
     /// `process` のメモリへのアクセスを作る。
     pub fn new(kernel: &'a Kernel, process: ProcessId, backings: &'a mut Backings) -> Memory<'a> {
-        Memory { kernel, process, backings, broken: None }
+        Memory { kernel, process, backings, broken: None, fault: None }
     }
 
     /// 経路そのものの障害が起きていれば、それを返す。起きたアクセスは fault として返っている。
     #[must_use]
     pub const fn broken(&self) -> Option<MemoryBroken> {
         self.broken
+    }
+
+    /// 最後に失敗したゲストのアクセスの、kome から見た理由。
+    #[must_use]
+    pub const fn fault(&self) -> Option<kome::MemFault> {
+        self.fault
     }
 
     fn fail(&mut self, broken: MemoryBroken, addr: u32, access: exec::Access) -> MemFault {
@@ -123,11 +131,13 @@ impl<'a> Memory<'a> {
             let at = u64::from(addr).saturating_add(len64(done));
             let fault_addr = u32::try_from(at).unwrap_or(u32::MAX);
             let Some(range) = kome::GuestRange::new(kome::GuestAddr::new(at), len64(rest)) else {
+                self.fault = Some(kome::MemFault::new(kome::GuestAddr::new(at), MemFaultKind::Unmapped));
                 return Err(MemFault { addr: fault_addr, access, cause: Cause::NotPresent });
             };
             let span = match self.kernel.translate(self.process, range, wanted) {
                 Ok(Ok(span)) => span,
                 Ok(Err(fault)) => {
+                    self.fault = Some(fault);
                     let cause = match fault.kind() {
                         MemFaultKind::Unmapped | MemFaultKind::Reserved => Cause::NotPresent,
                         MemFaultKind::Denied => Cause::Protection,
