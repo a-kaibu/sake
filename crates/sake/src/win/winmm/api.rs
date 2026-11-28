@@ -160,7 +160,7 @@ fn wave_out_open(win: &mut Windows, env: &mut Env<'_>, _: At, [out, device, form
     let handle = win.winmm.take_handle().ok_or(End::Limit(Resource::Objects))?;
     let wake = or_limit(env.kernel.create_object(win.process, SignalSpec::new(SignalMode::Consume, 0, 1)))?.map_err(End::Limit)?;
     let gate = win.wave_service_gate();
-    let id = win.spawn(env, Va::new(gate), handle, SERVICE_STACK)?.map_err(End::Limit)?;
+    let id = win.spawn(env, Va::new(gate), handle, SERVICE_STACK, crate::win::TlsReason::ThreadAttach)?.map_err(End::Limit)?;
     let service = win.records.get(&id).and_then(|record| record.thread).ok_or(state("通知のスレッドが無い"))?;
     if !write_word(win, env, out, handle)? {
         return Err(unsupported(API, "書けない HWAVEOUT の出力先"));

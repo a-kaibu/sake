@@ -383,6 +383,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Destroy { hwnd, step, done } => destroy_step(win, env, thread, hwnd, step, done),
         Then::Sequence => super::seq::returned(win, env, thread, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(win, env, thread, retrieve, result),
+        Then::TlsDetach { reason, next, code } => win.tls_detach(env, thread, reason, next, code),
     }
 }
 

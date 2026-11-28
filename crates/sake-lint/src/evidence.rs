@@ -79,3 +79,9 @@ pub(crate) fn synth_chains(repo: &Repo, report: &mut Report) {
         }
     }
 }
+
+/// 任意の呼び出しの列の規則の自己試験の壊し方: 結果を記憶へ置かない、前の結果を引数にしない。
+pub(crate) const SYNTH_BREAKS: [fn(&mut Repo); 2] = [
+    |repo| repo.edit(SYNTH_RS, |text| text.replace(&["        code.push(0x", "A3);\n"].concat(), "")),
+    |repo| repo.edit(SYNTH_RS, |text| text.replace(&["6 | 7 if earlier > 0 => Arg::Res", "ult(earlier.saturating_sub(1)),"].concat(), "")),
+];

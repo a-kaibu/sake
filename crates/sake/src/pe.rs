@@ -59,6 +59,8 @@ pub enum Defect {
     Import,
     /// 名前が終わらない、長すぎる、または表示できない文字を含む。
     Name,
+    /// スレッドごとの記憶域 (TLS) のディレクトリが短い、または指すアドレスがイメージの外にある。
+    Tls,
 }
 
 /// 正しいファイルだが、このローダが扱わないもの。
@@ -72,12 +74,12 @@ pub enum Feature {
     Dll,
     /// ページより小さいセクションのアラインメント。
     LowAlignment,
-    /// スレッドごとの記憶域 (TLS) のディレクトリ。
-    Tls,
     /// マネージドコード (COM 記述子のディレクトリ)。
     Managed,
     /// HIGHLOW 以外の再配置。値は種類の番号。
     RelocationType(u8),
+    /// ページより大きい TLS の内容のアラインメント。値はバイト数。
+    TlsAlignment(u32),
 }
 
 /// 解析の失敗。
@@ -111,6 +113,22 @@ pub struct Import {
     pub slot: u32,
 }
 
+/// スレッドごとの記憶域 (TLS) のディレクトリ (`IMAGE_TLS_DIRECTORY32`)。アドレスは望む基底に
+/// 置いたときの仮想アドレス (配置で基底との差を足す)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tls {
+    /// 初めの内容 (スレッドごとに写す) の始まり。
+    pub start: u32,
+    /// 初めの内容の終わり。
+    pub end: u32,
+    /// TLS の番号を書く場所。
+    pub index: u32,
+    /// 呼ぶ関数のアドレスの表 (0 で終わる)。0 なら無い。
+    pub callbacks: u32,
+    /// 初めの内容の後に 0 で埋めるバイト数。
+    pub zero_fill: u32,
+}
+
 /// 配置前のイメージ。内容 (イメージの大きさ) を持つので複製しない (Clone を実装しない。
 /// load::place が受け取り、その場で書き換える)。
 #[derive(Debug, PartialEq, Eq)]
@@ -133,6 +151,8 @@ pub struct Image {
     pub relocations: Vec<u32>,
     /// import。
     pub imports: Vec<Import>,
+    /// スレッドごとの記憶域。
+    pub tls: Option<Tls>,
 }
 
 impl Image {
@@ -322,9 +342,10 @@ pub fn parse(file: &[u8]) -> Result<Image, PeError> {
     if directory(DIR_COM).is_some() {
         return Err(PeError::Unsupported(Feature::Managed));
     }
-    if directory(DIR_TLS).is_some() {
-        return Err(PeError::Unsupported(Feature::Tls));
-    }
+    let tls = match directory(DIR_TLS) {
+        Some((rva, len)) => Some(tls(&contents, opt.base, rva, len)?),
+        None => None,
+    };
     let relocations = match directory(DIR_RELOC) {
         Some((rva, len)) => relocations(&contents, rva, len)?,
         None => Vec::new(),
@@ -344,7 +365,32 @@ pub fn parse(file: &[u8]) -> Result<Image, PeError> {
         pages,
         relocations,
         imports,
+        tls,
     })
+}
+
+/// TLS のディレクトリ (`rva` から `len` バイト)。指すアドレス (望む基底 `base` での仮想アドレス) は
+/// イメージの中になければならない。内容はスレッドごとにページの境から置くので、ページまでの
+/// アラインメント (Characteristics の値 13 まで) を満たす。
+fn tls(contents: &[u8], base: u32, rva: u32, len: u32) -> Result<Tls, PeError> {
+    let bad = PeError::Malformed(Defect::Tls);
+    if len < 24 {
+        return Err(bad);
+    }
+    let field = |offset: u32| rva.checked_add(offset).and_then(|at| rva_u32(contents, at)).ok_or(bad);
+    let (start, end, index, callbacks, zero_fill) = (field(0)?, field(4)?, field(8)?, field(12)?, field(16)?);
+    // Characteristics の 20〜23 ビット: 0 なら既定、n なら 2^(n-1) バイト。
+    let align = (field(20)? >> 20) & 0xF;
+    if align > 13 {
+        return Err(PeError::Unsupported(Feature::TlsAlignment(1u32.checked_shl(align.saturating_sub(1)).unwrap_or(u32::MAX))));
+    }
+    let size = u32::try_from(contents.len()).map_err(|_| bad)?;
+    let inside = |va: u32, len: u32| va.checked_sub(base).and_then(|at| at.checked_add(len)).is_some_and(|end| end <= size);
+    let template = end.checked_sub(start).ok_or(bad)?;
+    if !(inside(start, template) && inside(index, 4) && (callbacks == 0 || inside(callbacks, 4))) {
+        return Err(bad);
+    }
+    Ok(Tls { start, end, index, callbacks, zero_fill })
 }
 
 fn relocations(contents: &[u8], rva: u32, len: u32) -> Result<Vec<u32>, PeError> {

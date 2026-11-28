@@ -179,9 +179,8 @@ fn set_last_error(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]
     Ok(Reply::Return(0))
 }
 
-fn exit_process(win: &mut Windows, env: &mut Env<'_>, _: At, [code]: [u32; 1]) -> Result<Reply, End> {
-    env.kernel.exit_process(win.process, kome::ExitCode::new(u64::from(code)))?;
-    Ok(Reply::Ended)
+fn exit_process(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
+    win.exit_process(env, at.thread, code)
 }
 
 fn virtual_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind, protect]: [u32; 4]) -> Result<Reply, End> {
@@ -467,7 +466,7 @@ fn create_thread(
         return Err(unsupported(API, "CREATE_SUSPENDED などの作成フラグ"));
     }
     let stack = if stack == 0 { win.default_stack } else { stack };
-    let id = match win.spawn(env, Va::new(start), parameter, stack)? {
+    let id = match win.spawn(env, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach)? {
         Ok(id) => id,
         Err(_) => return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
     };

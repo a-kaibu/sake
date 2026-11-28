@@ -42,6 +42,15 @@ pub enum Then {
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
     Retrieve(crate::win::user::retrieve::Retrieve),
+    /// 終わるスレッド・プロセスの TLS の関数の、`next` 番目からを呼ぶ (呼び終えたら終わる)。
+    TlsDetach {
+        /// 関数に渡す理由 (DLL_THREAD_DETACH か DLL_PROCESS_DETACH)。
+        reason: crate::win::TlsReason,
+        /// 次に呼ぶ関数の番号。
+        next: u32,
+        /// 終了コード。
+        code: u32,
+    },
     /// DestroyWindow の続き。
     Destroy {
         /// 壊しているウィンドウ。

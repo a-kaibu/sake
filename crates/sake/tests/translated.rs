@@ -18,7 +18,7 @@ mod translated {
     use sake::run::{Options, Outcome, Reference, run_with};
     use sake::win::api::APIS;
     use sake_testkit::synth::{Signature, from_bytes, program};
-    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN};
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
     use sake_wasmi::{Instance, Wasmi};
@@ -138,6 +138,14 @@ mod translated {
         // (つながなければ 34 万回、つないで 1289 回)。
         let stats = translator.stats();
         assert!(stats.calls.saturating_mul(1000) < stats.compiled, "{stats:?}");
+    }
+
+    /// TLS の変数と関数 (入口の前・新しいスレッド・終わるとき) も、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_tls_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(TLS, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: TLS_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(TLS_GOLDEN));
     }
 
     #[test]

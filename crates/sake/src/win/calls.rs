@@ -18,8 +18,21 @@ impl Windows {
         };
         let spec = match target {
             GateTarget::ThreadReturn => {
-                env.kernel.terminate_thread(thread, ExitCode::new(u64::from(cpu.reg(Reg::Eax))))?;
-                return Ok(());
+                // 開始関数から戻った。最初のスレッド (実行ファイルの入口) なら、Windows と同じく
+                // ExitProcess と同じに終わる。他のスレッドは、TLS があれば、終わる前に TLS の関数を
+                // DLL_THREAD_DETACH で呼ぶ。
+                let code = cpu.reg(Reg::Eax);
+                let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
+                if self.threads.get(&thread).is_some_and(|entry| entry.id == MAIN_THREAD_ID) {
+                    let reply = self.exit_process(env, thread, code)?;
+                    return self.reply(env, thread, frame, reply);
+                }
+                if self.tls.is_none() {
+                    env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
+                    return Ok(());
+                }
+                let reply = self.tls_detach(env, thread, TlsReason::ThreadDetach, 0, code)?;
+                return self.reply(env, thread, frame, reply);
             }
             GateTarget::CallbackReturn => return self.callback_returned(env, thread),
             GateTarget::WaveService => {
@@ -211,6 +224,9 @@ impl Windows {
             }
             self.unmap(env, entry.stack, entry.stack_len)?;
             self.unmap(env, entry.teb, PAGE)?;
+            if let Some((block, len)) = entry.tls {
+                self.unmap(env, block, len)?;
+            }
             env.kernel.release_object(self.process, entry.io_done)?;
         }
         let record = self.records.get_mut(&entry.id).ok_or(state("スレッドの記録が無い"))?;

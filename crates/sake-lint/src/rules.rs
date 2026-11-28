@@ -236,10 +236,7 @@ pub const RULES: &[Rule] = &[
         id: "synth-chains",
         about: "任意の呼び出しの列は前の呼び出しの結果 (ハンドル) と名前のファイル名を渡せ、作る・使う・閉じるの列を試す",
         check: evidence::synth_chains,
-        breaks: &[
-            |repo| repo.edit(evidence::SYNTH_RS, |text| text.replace(&["        code.push(0x", "A3);\n"].concat(), "")),
-            |repo| repo.edit(evidence::SYNTH_RS, |text| text.replace(&["6 | 7 if earlier > 0 => Arg::Res", "ult(earlier.saturating_sub(1)),"].concat(), "")),
-        ],
+        breaks: &evidence::SYNTH_BREAKS,
     },
     Rule {
         id: "dup",
@@ -257,11 +254,7 @@ pub const RULES: &[Rule] = &[
         id: "jit-tier",
         about: "最適化の段 (sake-wasm の tier.rs) は演算の import を呼ばずメモリの読み書きの import だけを使い、繰り返しが残す欄だけ書き戻しを飛ばす",
         check: jit::jit_tier,
-        breaks: &[
-            |repo| repo.append(jit::TIER, "fn add(t: &mut Tier<'_>) { t.op(Instruction::Call(Import::Add.index())); }"),
-            |repo| repo.remove(jit::TIER),
-            jit::unkept_writeback,
-        ],
+        breaks: &jit::TIER_BREAKS,
     },
     Rule {
         id: "jit-link",
@@ -280,6 +273,12 @@ pub const RULES: &[Rule] = &[
         about: "ブロックは 1・2・4 バイトのアクセスを表で引き、書き込みは書き込みの側で照らし、実行器は遅い経路で答えた頁を表に載せる",
         check: crate::fast::fast_path_emitted,
         breaks: &crate::fast::EMITTED_BREAKS,
+    },
+    Rule {
+        id: "tls-notified",
+        about: "実行ファイルの TLS は、どのスレッドも作るときに置いて DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH で知らせ、終わるときに DETACH で知らせる",
+        check: crate::tls::tls_notified,
+        breaks: &crate::tls::BREAKS,
     },
     Rule {
         id: "weekly-checks",
@@ -465,7 +464,7 @@ pub const RULES: &[Rule] = &[
         check: evidence::golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
-            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw compute)", "guests=(headless window gdi audio input gui ddraw)")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw compute tls)", "guests=(headless window gdi audio input gui ddraw compute)")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
         ],
     },

@@ -166,6 +166,10 @@ sake::session session::session_inputs_match_host_inputs
 sake::session session::the_gui_scenario_through_a_session_matches_windows
 sake::session session::the_headless_scenario_through_a_session_matches_windows
 sake::session session::the_input_scenario_through_a_session_matches_windows
+sake::tls tls::a_short_tls_directory_is_malformed
+sake::tls tls::any_tls_directory_is_checked
+sake::tls tls::any_working_host_matches_windows
+sake::tls tls::the_default_host_matches_windows
 sake::trace a_cancelled_read_is_recorded_and_replayed
 sake::trace a_changed_answer_is_found
 sake::trace a_halting_host_is_recorded_and_replayed
@@ -191,6 +195,7 @@ sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
+sake::translated translated::the_tls_scenario_translated_matches_windows
 sake::translated translated::the_window_scenario_translated_matches_windows
 sake::window window::any_speed_gives_the_windows_output
 sake::window window::the_default_host_matches_windows

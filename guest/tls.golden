@@ -1,0 +1,24 @@
+tls: start
+tls.index=0x00000000
+process.attach.reason=0x00000001
+process.attach.counter=0x00001234
+process.attach.base=0x00000001
+process.attach.before_entry=0x00000001
+main.counter=0x00001235
+main.seen_reason=0x00000001
+main.role=0x00000000
+thread.ok=0x00000001
+wait.thread=0x00000000
+thread.code.ok=0x00000001
+thread.code=0x00000007
+worker.counter=0x00001234
+worker.seen_reason=0x00000002
+worker.detach.reason=0x00000003
+worker.detach.counter=0x00005678
+worker.detach.base=0x00000001
+main.counter.after=0x00001235
+close.thread=0x00000001
+tls: exit
+process.detach.reason=0x00000000
+process.detach.counter=0x00001235
+process.detach.base=0x00000001

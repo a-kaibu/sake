@@ -126,6 +126,14 @@ pub fn jit_tier(repo: &Repo, report: &mut Report) {
 }
 
 /// 入口の値に見える値を、繰り返しが変える欄でも書き戻さない。
+/// 最適化の段の規則の自己試験の壊し方。
+pub(crate) const TIER_BREAKS: [fn(&mut Repo); 3] = [tier_calls_helper, |repo| repo.remove(TIER), unkept_writeback];
+
+/// 自己試験: 最適化の段が演算の import を呼ぶ。
+fn tier_calls_helper(repo: &mut Repo) {
+    repo.append(TIER, "fn add(t: &mut Tier<'_>) { t.op(Instruction::Call(Import::Add.index())); }");
+}
+
 pub(crate) fn unkept_writeback(repo: &mut Repo) {
     repo.edit(TIER, |text| text.replace(&["if !(self.kept(index) && self.entry_", "value(index, value)) {"].concat(), "if !self.entry_value(index, value) {"));
 }

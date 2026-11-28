@@ -56,6 +56,8 @@ pub enum Unsupported {
     SharedUserData(Exception),
     /// ソフトウェア割り込み。
     Interrupt(u8),
+    /// TLS の関数の表が [`crate::win::MAX_TLS_CALLBACKS`] 個を超えても終わらない。
+    TlsCallbacks,
 }
 
 /// ランタイム内部の障害。ゲストの結果にしてはならない。

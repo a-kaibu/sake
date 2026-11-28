@@ -68,10 +68,40 @@ const TEB_PROCESS_ID: u32 = 0x20;
 const TEB_THREAD_ID: u32 = 0x24;
 const TEB_PEB: u32 = 0x30;
 const TEB_LAST_ERROR: u32 = 0x34;
+/// スレッド環境の、TLS の内容への指し先の表 (ThreadLocalStoragePointer) の場所。
+const TEB_TLS_POINTER: u32 = 0x2C;
+/// TLS の関数の表の長さの上限 (0 で終わらなければ止める)。
+pub const MAX_TLS_CALLBACKS: u32 = 256;
+/// TLS の関数に渡す理由 (DLL_PROCESS_DETACH・DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH・DLL_THREAD_DETACH)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TlsReason {
+    /// DLL_PROCESS_DETACH (0)。
+    ProcessDetach,
+    /// DLL_PROCESS_ATTACH (1)。
+    ProcessAttach,
+    /// DLL_THREAD_ATTACH (2)。
+    ThreadAttach,
+    /// DLL_THREAD_DETACH (3)。
+    ThreadDetach,
+}
+
+impl TlsReason {
+    /// 関数に渡す値。
+    const fn value(self) -> u32 {
+        match self {
+            TlsReason::ProcessDetach => 0,
+            TlsReason::ProcessAttach => 1,
+            TlsReason::ThreadAttach => 2,
+            TlsReason::ThreadDetach => 3,
+        }
+    }
+}
 /// プロセス環境の中の位置。
 const PEB_IMAGE_BASE: u32 = 0x08;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
+/// 最初のスレッド (実行ファイルの入口から始まる) の ID。
+const MAIN_THREAD_ID: u32 = PROCESS_ID + 4;
 
 /// ホストへ出す要求の中身。kome の I/O 要求の ID に対応づけて、実行統括が持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -216,6 +246,8 @@ struct ThreadState {
     teb: Va,
     stack: Va,
     stack_len: u32,
+    /// TLS の内容と指し先の表を置いた領域 (先頭と長さ)。
+    tls: Option<(Va, u32)>,
     /// 同期の読み書きの終端を知らせる資源。
     io_done: ObjectId,
     pending: Option<(Pending, Frame)>,
@@ -271,6 +303,8 @@ pub struct Windows {
     exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
     image_base: u32,
+    /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
+    tls: Option<crate::pe::Tls>,
     /// ウィンドウとメッセージ。
     user: user::User,
     /// GDI のオブジェクト。
@@ -327,13 +361,14 @@ impl Windows {
             records: BTreeMap::new(),
             transfers: BTreeMap::new(),
             discarded: BTreeSet::new(),
-            next_thread_id: PROCESS_ID.wrapping_add(4),
+            next_thread_id: MAIN_THREAD_ID,
             peb: Va::new(0),
             default_stack: if image.stack_reserve == 0 { DEFAULT_STACK } else { image.stack_reserve },
             std_handles: [Handle(0); 3],
             exit: None,
             exception: None,
             image_base: 0,
+            tls: None,
             user: user::User::default(),
             gdi: gdi::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),
@@ -341,8 +376,18 @@ impl Windows {
             ddraw: ddraw::Ddraw::default(),
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
+        let (preferred, tls) = (image.preferred_base, image.tls);
         let base = load::place(env, process, image, |import| win.bind(import))?;
         win.image_base = base.get();
+        if let Some(tls) = tls {
+            // ディレクトリの値は望む基底での仮想アドレス (表の中身は再配置が直してある)。
+            let delta = base.get().wrapping_sub(preferred);
+            let moved = |va: u32| if va == 0 { 0 } else { va.wrapping_add(delta) };
+            let tls = crate::pe::Tls { start: moved(tls.start), end: moved(tls.end), index: moved(tls.index), callbacks: moved(tls.callbacks), zero_fill: tls.zero_fill };
+            // 実行ファイルの TLS の番号は 0。
+            env.mem(process, |mem| mem.write_u32(Va::new(tls.index), 0))?.map_err(|_| state("TLS の番号の場所へ書けない"))?;
+            win.tls = Some(tls);
+        }
 
         let peb = win.system_page(env)?.map_err(End::Limit)?;
         env.mem(process, |mem| mem.write_u32(peb.wrapping_add(PEB_IMAGE_BASE), base.get()))?
@@ -355,7 +400,7 @@ impl Windows {
         }
 
         let start = base.wrapping_add(entry);
-        win.spawn(env, start, peb.get(), win.default_stack)?.map_err(End::Limit)?;
+        win.spawn(env, start, peb.get(), win.default_stack, TlsReason::ProcessAttach)?.map_err(End::Limit)?;
         Ok(win)
     }
 

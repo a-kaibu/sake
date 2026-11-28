@@ -128,9 +128,9 @@ verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.
 module = "kernel32"
 name = "CreateThread"
 args = 6
-contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。"
+contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。実行ファイルに TLS があれば、新しいスレッドの TLS の変数は初めの内容から始まり、開始関数の前に TLS の関数を DLL_THREAD_ATTACH (2) で、戻った後に DLL_THREAD_DETACH (3) で呼ぶ。"
 unsupported = ["セキュリティ属性の指定", "CREATE_SUSPENDED などの作成フラグ"]
-verified = ["headless.golden: thread.ok, wait.thread, thread.code"]
+verified = ["headless.golden: thread.ok, wait.thread, thread.code", "tls.golden: worker.counter, worker.seen_reason, worker.detach.reason, worker.detach.counter, thread.code"]
 
 [[api]]
 module = "kernel32"
@@ -160,9 +160,9 @@ verified = ["headless.golden: open.missing.error"]
 module = "kernel32"
 name = "ExitProcess"
 args = 1
-contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。"
+contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。実行ファイルに TLS の関数があれば、他のスレッドを終わらせた後、呼んだスレッドで関数を順に DLL_PROCESS_DETACH (0) で呼んでから終わる。最初のスレッドが入口から戻ったときも同じ。"
 unsupported = []
-verified = ["headless.golden: (終了コード 42)"]
+verified = ["headless.golden: (終了コード 42)", "tls.golden: process.detach.reason, process.detach.counter, process.detach.base"]
 
 [[api]]
 module = "kernel32"

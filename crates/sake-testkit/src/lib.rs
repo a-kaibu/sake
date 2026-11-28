@@ -83,3 +83,12 @@ pub const COMPUTE_GOLDEN: &[u8] = include_bytes!("../../../guest/compute.golden"
 
 /// 計算の縦断シナリオのゲストの終了コード。
 pub const COMPUTE_EXIT: u32 = 42;
+
+/// TLS の縦断シナリオのゲスト (`guest/tls.c`)。
+pub const TLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tls.exe"));
+
+/// TLS の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const TLS_GOLDEN: &[u8] = include_bytes!("../../../guest/tls.golden");
+
+/// TLS の縦断シナリオのゲストの終了コード。
+pub const TLS_EXIT: u32 = 42;
