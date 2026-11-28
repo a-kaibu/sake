@@ -11,7 +11,7 @@ mod node {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN};
 
     fn repository() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -27,7 +27,7 @@ mod node {
     fn guests(name: &str) -> PathBuf {
         let dir = repository().join("target/node-test").join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("data.txt", HEADLESS_DATA)] {
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("data.txt", HEADLESS_DATA)] {
             std::fs::write(dir.join(file), bytes).unwrap();
         }
         dir
@@ -41,12 +41,17 @@ mod node {
     }
 
     fn run(dir: &Path, exe: &str, reference: bool) -> Ran {
+        run_args(dir, exe, reference, &[])
+    }
+
+    fn run_args(dir: &Path, exe: &str, reference: bool, args: &[&str]) -> Ran {
         let metrics = dir.join(format!("{exe}.{}.json", if reference { "reference" } else { "translated" }));
         let mut command = Command::new("node");
         command.arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join(exe)).arg(dir).env("SAKE_METRICS", &metrics);
         if reference {
             command.arg("--reference");
         }
+        command.args(args);
         let output = command.output().unwrap();
         assert!(output.stderr.is_empty(), "{exe}: {}", String::from_utf8_lossy(&output.stderr));
         Ran { code: output.status.code(), stdout: output.stdout, metrics: std::fs::read_to_string(metrics).unwrap() }
@@ -103,6 +108,19 @@ mod node {
         let exit = i32::try_from(INPUT_EXIT).unwrap();
         assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(INPUT_GOLDEN));
+        assert_eq!(translated.stdout, reference.stdout);
+    }
+
+    /// 音の装置の無い Node のホストで、GUI のシナリオ (描画・入力・音) が Windows 実機と同じ。
+    #[test]
+    fn the_gui_scenario_on_node_matches_windows() {
+        let dir = guests("gui");
+        let none = ["--speakers", "none"];
+        let translated = run_args(&dir, "gui.exe", false, &none);
+        let reference = run_args(&dir, "gui.exe", true, &none);
+        let exit = i32::try_from(GUI_EXIT).unwrap();
+        assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(GUI_GOLDEN));
         assert_eq!(translated.stdout, reference.stdout);
     }
 

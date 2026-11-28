@@ -115,6 +115,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::user::unhandled_destroy, crate::user::unhandled_activation],
     },
     Rule {
+        id: "guest-stdout",
+        about: "縦断シナリオのゲストの入口は、書く前に標準出力のハンドルを取る",
+        check: crate::guest::stdout_first,
+        breaks: &[crate::guest::missing_stdout],
+    },
+    Rule {
         id: "user-queue-writes",
         about: "スレッドのメッセージの列への書き込みは msg::queue を通し、列が無いときに黙って捨てない",
         check: crate::user::queue_writes,

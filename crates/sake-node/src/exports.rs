@@ -8,7 +8,7 @@ use core::cell::RefCell;
 use core::sync::atomic::{AtomicU64, Ordering};
 
 use sake::end::End;
-use sake::run::{Options, Outcome, Reference, run_with};
+use sake::run::{Options, Outcome, Reference, Speakers, run_with};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Stats, Translator};
 use sake_wasm::adapter;
@@ -128,15 +128,24 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 }
 
 /// 入力の領域の実行ファイルを、`translate` が 0 でなければ翻訳したブロックを V8 で動かして、
-/// 0 なら参照実行器で、最大 `step_limit` 個の命令まで実行する。報告を出力の領域へ書き、
+/// 0 なら参照実行器で、最大 `step_limit` 個の命令まで実行する。`speakers` が 1 ならゲストから音の
+/// 装置を無くす (0 なら仮想の装置が一つ)。報告を出力の領域へ書き、
 /// 終了コードを返す (終了しなかったら u32::MAX)。
 #[unsafe(no_mangle)]
-pub extern "C" fn sake_run(translate: u32, step_limit: u64) -> u32 {
+pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32) -> u32 {
     let exe = INPUT.with(|input| core::mem::take(&mut *input.borrow_mut()));
     MEMORY_CALLS.store(0, Ordering::Relaxed);
     HELPER_CALLS.store(0, Ordering::Relaxed);
     let mut host = JsHost::default();
-    let options = Options { step_limit, ..Options::default() };
+    let speakers = match speakers {
+        0 => Speakers::Virtual,
+        1 => Speakers::None,
+        _ => {
+            set_output(&format!("error speakers {speakers}\n"));
+            return u32::MAX;
+        }
+    };
+    let options = Options { step_limit, speakers, ..Options::default() };
     let (outcome, stats) = if translate != 0 {
         let mut translator = Translator::new(JsEngine, TargetProfile::BASELINE, Limits::DEFAULT);
         let outcome = run_with(&mut host, &mut translator, &exe, options);

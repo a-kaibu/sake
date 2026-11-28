@@ -162,6 +162,20 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   覗くたびに WM_NCHITTEST、取り出すときに WM_SETCURSOR を送る。WINDOWPOS の hwndInsertAfter は
   最も前のウィンドウの最後か HWND_TOP。台帳に INPUT-1、lint user-queue-writes (列が無いときに
   書き込みを捨てない)。
+- C5 (済): 小さな GUI。guest/gui.c は見えるポップアップの画像を DIB に持ち、WM_PAINT で
+  BeginPaint の DC へ写す。クリックで四角を描いて InvalidateRect、キーで色を変えて消去つきの
+  InvalidateRect、UpdateWindow、GetDC の DC への直の描画、'S' のキーで CALLBACK_WINDOW の音。
+  win/user/paint.rs が GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow を、
+  win/gdi が DC の描く先 (Surface: ビットマップかウィンドウの面) とシステムの領域 (Region) を持つ。
+  描いた面は EndPaint・ReleaseDC でホストの境界 Screen (Frame) へ渡す。音の装置の有無は
+  Options の speakers (sake run の --speakers、記録の見出しの speakers の行)。出力は実機
+  (音の装置の無い CI)・実ホスト・偽ホスト・翻訳した実行・Node で一致し、偽ホストの画面は
+  ゲストが読んだ画素と同じ。実機で分かったこと: fErase は最後の WM_ERASEBKGND が 0 を返したかで
+  消すまで立つ (bErase の無い InvalidateRect の後も)、BeginPaint は更新の領域 (離れた矩形は
+  その間を含まない) だけへ描き、rcPaint はそれを囲む矩形、UpdateWindow は WM_PAINT を直に送る、
+  前の実行のプロセスが最後の入力を受けていると ShowWindow は前面にせずに活性化する
+  (WM_NCACTIVATE が 0)。台帳に PAINT-1、lint guest-stdout (ゲストは書く前に標準出力の
+  ハンドルを取る)。
 
 ## 進め方
 

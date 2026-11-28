@@ -10,6 +10,7 @@ mod apis;
 mod arch;
 mod audio;
 mod exceptions;
+mod guest;
 mod jit;
 mod ledger;
 mod node;

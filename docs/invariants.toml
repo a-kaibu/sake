@@ -207,7 +207,7 @@ tests = [
 ]
 proofs = []
 shown = "無作為な大きさ・向き・形式・帯で画素の位置が模型と一致し、色の変換が往復し、名前のある ROP が式と一致する。GDI の縦断シナリオ (32・24・16・8 ビット、ROP、点、原点、clip、色表、直接の書き込み、重なる転送) が、解釈と翻訳した実行と Node で Windows 実機の画素と一致する。"
-not_shown = "1・4 ビットの DIB、BI_BITFIELDS、拡大縮小 (StretchBlt)、領域 (HRGN)、ペン・文字・線の描画、ウィンドウの DC は扱わない (段階 C5 以降)。最も近い色の同じ距離の場合の選び方は実機で確かめていない。"
+not_shown = "1・4 ビットの DIB、BI_BITFIELDS、拡大縮小 (StretchBlt)、アプリの領域 (HRGN)、ペン・文字・線の描画は扱わない。ウィンドウの DC は PAINT-1 にある。最も近い色の同じ距離の場合の選び方は実機で確かめていない。"
 
 [[invariant]]
 id = "AUDIO-1"
@@ -242,3 +242,20 @@ tests = [
 proofs = []
 shown = "入力の縦断シナリオ (表示と活性化、SetForegroundWindow、SetFocus、カーソル、キー、Unicode の文字、ボタン、ダブルクリック、ホイール、別のスレッドへの活性の移りと戻り、既定の処理へ渡さない手続き、破棄) が、解釈と翻訳した実行と Node で Windows 実機の出力と一致する。無作為な時刻に届く無作為なホストの入力の実行は、記録してテキストを通して再生すると同じ終わり方と命令の数になる。キーの状態・lParam・米国の配列の文字の規則が無作為な押し方で成り立つ。"
 not_shown = "IME の入力 (Ime の出来事は記録できるが、届くと End::Unsupported で止まる)、WM_SYSKEYDOWN と Alt の組み合わせ、マウスの捕まえ (SetCapture)、米国以外の配列は扱わない。届いた入力の並びの全ての組についての証明は無い。"
+
+[[invariant]]
+id = "PAINT-1"
+statement = "ウィンドウの更新の領域は互いに重ならない矩形の組で、InvalidateRect がクライアントとの重なりを足し、BeginPaint が空にする。BeginPaint・GetDC の DC はウィンドウの面 (32 ビット) の、システムの領域 (BeginPaint は更新の領域、GetDC はクライアント) と clip の重なりにだけ描く。PAINTSTRUCT の fErase は最後の WM_ERASEBKGND が 0 を返したかで、消すまで立つ。描いた面は返した EndPaint・ReleaseDC でホストの Screen へ渡す。"
+owner = "crates/sake/src/win/user/paint.rs"
+types = "領域は Region (互いに重ならない空でない Area、足すときに重なりを引く)。DC の描く先は Surface (Bitmap・Window) の網羅した match で、ウィンドウの DC は DcKind (Get・Paint) で返す関数を区別し、DeleteDC と SelectObject のビットマップはウィンドウの DC を拒む。BeginPaint の続きは Done::BeginPaint、WM_ERASEBKGND の結果は Check::Erase。音の装置の有無は Speakers の列挙で、記録の見出しにある。ゲストは書く前に標準出力のハンドルを取る (lint guest-stdout)。"
+tests = [
+    "crates/sake/tests/gui.rs::the_gui_scenario_matches_windows",
+    "crates/sake/tests/gui.rs::the_host_sees_what_the_guest_reads",
+    "crates/sake/tests/gui.rs::with_a_speaker_the_sound_reaches_the_host",
+    "crates/sake/tests/gui.rs::recorded_input_replays_the_same",
+    "crates/sake/tests/gui.rs::regions_are_pixel_sets",
+    "crates/sake/tests/translated.rs::the_gui_scenario_translated_matches_windows",
+]
+proofs = []
+shown = "GUI の縦断シナリオ (クリックで DIB に描いて InvalidateRect、消去つきの InvalidateRect、UpdateWindow、GetDC の DC へ直に描く、消去を扱う・扱わない手続き、離れた二つの無効な矩形、音の装置の無い waveOutOpen) が、解釈と翻訳した実行と Node で Windows 実機の出力と画素と一致し、ホストへ見せた画面がゲストの読んだ色と同じ。無作為な矩形の列で領域が画素の集合の模型と一致する。無作為なホストの入力の GUI の実行は記録と再生で同じになる。"
+not_shown = "見せて前面にする間の活性化は、CI の実機で前の実行に左右されるので GUI のゲストでは書かない (入力の縦断シナリオ INPUT-1 が確かめる)。音の装置のある機械での CALLBACK_WINDOW の通知の順は実機で確かめていない (C3)。子ウィンドウ、枠のあるウィンドウ (WM_NCPAINT の描画)、クラスのブラシの消去、ScrollWindow、ValidateRect・GetUpdateRect は扱わない。"

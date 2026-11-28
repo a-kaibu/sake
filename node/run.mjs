@@ -1,4 +1,4 @@
-// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference]
+// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none]
 //
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
@@ -10,13 +10,14 @@ import { Sake } from "./sake.mjs";
 
 const [wasm, exe, root, ...rest] = process.argv.slice(2);
 if (wasm === undefined || exe === undefined || root === undefined) {
-  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference]\n");
+  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none]\n");
   process.exit(2);
 }
 const translate = !rest.includes("--reference");
 const sake = new Sake(root);
 await sake.load(wasm);
-const result = sake.run(fs.readFileSync(exe), { translate });
+const speakers = rest.includes("--speakers") ? rest[rest.indexOf("--speakers") + 1] : "virtual";
+const result = sake.run(fs.readFileSync(exe), { translate, speakers });
 if (process.env.SAKE_METRICS) {
   const milliseconds = (nanos) => Number(nanos) / 1e6;
   const metrics = {

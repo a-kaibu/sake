@@ -231,10 +231,10 @@ export class Sake {
   }
 
   // 実行ファイル `exe` を実行する。`translate` なら翻訳したブロックを V8 で動かす。
-  run(exe, { translate = true, stepLimit = 1_000_000_000n } = {}) {
+  run(exe, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual" } = {}) {
     this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
     const started = process.hrtime.bigint();
-    const code = this.exports.sake_run(translate ? 1 : 0, stepLimit);
+    const code = this.exports.sake_run(translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0);
     const runNanos = process.hrtime.bigint() - started;
     const report = Object.fromEntries(this.output().trim().split("\n").map((line) => {
       const space = line.indexOf(" ");
