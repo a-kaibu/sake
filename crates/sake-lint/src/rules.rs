@@ -274,6 +274,7 @@ pub const RULES: &[Rule] = &[
     crate::alias::RULE,
     crate::reuse::RULE,
     crate::x87::RULE,
+    crate::crt::RULE,
     crate::cold::RULE,
     crate::cost::RULE,
     crate::testfloat::RULE,

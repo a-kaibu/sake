@@ -232,6 +232,7 @@ sake::translated translated::exiting_during_a_read_translated_gives_the_same_run
 sake::translated translated::the_audio_scenario_translated_matches_windows
 sake::translated translated::the_compute_scenario_translated_matches_windows
 sake::translated translated::the_critical_section_scenario_translated_matches_windows
+sake::translated translated::the_crt_scenario_translated_matches_windows
 sake::translated translated::the_ddraw_scenario_translated_matches_windows
 sake::translated translated::the_dll_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows

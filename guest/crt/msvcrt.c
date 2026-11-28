@@ -267,7 +267,7 @@ int strncmp(const char *a, const char *b, size_t n) {
     const unsigned char *y = (const unsigned char *)b;
     for (; n != 0; n--, x++, y++) {
         if (*x != *y) {
-            return *x < *y ? -1 : 1;
+            return (int)*x - (int)*y;
         }
         if (*x == 0) {
             return 0;
@@ -373,7 +373,7 @@ int _stricmp(const char *a, const char *b) {
         x = tolower((unsigned char)*a++);
         y = tolower((unsigned char)*b++);
     } while (x != 0 && x == y);
-    return x - y;
+    return x == y ? 0 : (x < y ? -1 : 1);
 }
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */

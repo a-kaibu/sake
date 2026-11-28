@@ -35,6 +35,7 @@ static void strings(void) {
     signed_line("strncmp.differs", strncmp("abcx", "abcy", 4));
     signed_line("strncmp.far", strncmp("a", "z", 1));
     signed_line("strncmp.zero", strncmp("a", "b", 0));
+    signed_line("strncmp.high", strncmp("\x80", "\x01", 1));
     signed_line("memcmp.equal", memcmp("abc", "abc", 3));
     signed_line("memcmp.less", memcmp("ab\x01", "ab\x02", 3));
     signed_line("memcmp.far", memcmp("a", "z", 1));
@@ -43,6 +44,7 @@ static void strings(void) {
     signed_line("stricmp.less", _stricmp("ABC", "abd"));
     signed_line("stricmp.bracket", _stricmp("a", "["));
     signed_line("stricmp.prefix", _stricmp("ab", "ABC"));
+    signed_line("stricmp.high", _stricmp("\xE0", "\x01"));
     at_line("strchr.found", strchr(text, 'c'), text);
     at_line("strchr.terminator", strchr(text, 0), text);
     at_line("strchr.missing", strchr(text, 'z'), text);

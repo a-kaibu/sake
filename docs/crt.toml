@@ -1,0 +1,152 @@
+# ゲストの中で動く C のランタイム (guest/crt/) の関数の台帳。
+#
+# 一つの [[function]] が guest/crt/<module>.def の一つの export に対応する。sake-lint の crt-ledger が、
+# .def の export と台帳が一対一であること、どの関数にも Windows 実機の出力の行 (verified) があり、
+# その行が guest/<名前>.golden に実在することを確かめる。
+#
+# - contract: 扱う使い方と、返す値。
+# - verified: 「<名前>.golden: <行の名前>, ...」。Windows 実機の msvcrt.dll で出した行と sake の行が同じ。
+
+[[function]]
+module = "msvcrt"
+name = "malloc"
+contract = "n バイトの塊を返す。8 バイトの境に揃える。0 バイトも NULL でない塊を返す。0x7FFFFFF0 から印の大きさを引いた値より大きい要求と、領域が取れない時は NULL。"
+verified = ["crt.golden: malloc.zero, malloc.huge, malloc.misaligned, malloc.failed, malloc.damaged"]
+
+[[function]]
+module = "msvcrt"
+name = "free"
+contract = "malloc・calloc・realloc・_strdup の返した塊を空きに戻し、隣の空きとつなぐ。NULL は何もしない。"
+verified = ["crt.golden: malloc.zero, malloc.damaged"]
+
+[[function]]
+module = "msvcrt"
+name = "calloc"
+contract = "count * size バイトを 0 で埋めて返す。count * size が 0x7FFFFFF0 を越えるなら NULL。"
+verified = ["crt.golden: calloc.zeroed, calloc.overflow"]
+
+[[function]]
+module = "msvcrt"
+name = "realloc"
+contract = "NULL は malloc と同じ。大きさ 0 は塊を解放して NULL。今の塊に収まれば同じ指し先、収まらなければ新しい塊へ中身を写して元を解放する。取れなければ NULL を返し元の塊は残す。"
+verified = ["crt.golden: realloc.kept, realloc.zero, realloc.null"]
+
+[[function]]
+module = "msvcrt"
+name = "memcpy"
+contract = "n バイトを前から写し、写し先を返す。"
+verified = ["crt.golden: memcpy.copied"]
+
+[[function]]
+module = "msvcrt"
+name = "memmove"
+contract = "重なりがあっても元の内容を写す (写し先が後ろなら後ろから)。写し先を返す。"
+verified = ["crt.golden: memmove.forward, memmove.backward"]
+
+[[function]]
+module = "msvcrt"
+name = "memset"
+contract = "値の下位 8 ビットで n バイトを埋め、先頭を返す。"
+verified = ["crt.golden: memset.low_byte"]
+
+[[function]]
+module = "msvcrt"
+name = "memcmp"
+contract = "符号なしのバイトで比べ、最初に違うバイトで -1 か 1、全て同じなら 0。"
+verified = ["crt.golden: memcmp.equal, memcmp.less, memcmp.far, memcmp.high"]
+
+[[function]]
+module = "msvcrt"
+name = "memchr"
+contract = "値の下位 8 ビットに等しい最初のバイトを n バイトの中で探す。無ければ NULL。"
+verified = ["crt.golden: memchr.found, memchr.short, memchr.wide_value"]
+
+[[function]]
+module = "msvcrt"
+name = "strlen"
+contract = "終端の 0 の前までのバイト数。"
+verified = ["crt.golden: strlen.empty, strlen.word"]
+
+[[function]]
+module = "msvcrt"
+name = "strcmp"
+contract = "符号なしのバイトで比べ、-1・0・1 を返す (差の値ではない)。"
+verified = ["crt.golden: strcmp.equal, strcmp.less, strcmp.greater, strcmp.prefix, strcmp.high, strcmp.far"]
+
+[[function]]
+module = "msvcrt"
+name = "strncmp"
+contract = "先頭の最大 n バイトを比べ、最初に違うバイトの符号なしの値の差を返す (strcmp と違い -1・1 に丸めない)。n が 0 なら 0。"
+verified = ["crt.golden: strncmp.within, strncmp.differs, strncmp.far, strncmp.zero, strncmp.high"]
+
+[[function]]
+module = "msvcrt"
+name = "strcpy"
+contract = "終端の 0 まで写し、写し先を返す。"
+verified = ["crt.golden: strcat.length, strdup.compare"]
+
+[[function]]
+module = "msvcrt"
+name = "strncpy"
+contract = "最大 n バイトを写し、元が短ければ残りを n バイトまで 0 で埋める。元が長ければ終端を付けない。"
+verified = ["crt.golden: strncpy.padded, strncpy.after, strncpy.cut"]
+
+[[function]]
+module = "msvcrt"
+name = "strcat"
+contract = "写し先の終端の位置へ写し、写し先を返す。"
+verified = ["crt.golden: strcat.length, strcat.compare"]
+
+[[function]]
+module = "msvcrt"
+name = "strchr"
+contract = "値を char にした文字の最初の位置。0 なら終端の位置。無ければ NULL。"
+verified = ["crt.golden: strchr.found, strchr.terminator, strchr.missing, strchr.wide_value"]
+
+[[function]]
+module = "msvcrt"
+name = "strrchr"
+contract = "値を char にした文字の最後の位置。0 なら終端の位置。無ければ NULL。"
+verified = ["crt.golden: strrchr.found, strrchr.terminator, strrchr.missing"]
+
+[[function]]
+module = "msvcrt"
+name = "strstr"
+contract = "部分の列の最初の位置。空の列は先頭。無ければ NULL。"
+verified = ["crt.golden: strstr.found, strstr.empty, strstr.missing"]
+
+[[function]]
+module = "msvcrt"
+name = "_strdup"
+contract = "malloc で取った塊へ写して返す。取れなければ NULL。"
+verified = ["crt.golden: strdup.compare, strdup.distinct"]
+
+[[function]]
+module = "msvcrt"
+name = "_stricmp"
+contract = "\"C\" のロケールで小文字にした符号なしのバイトで比べ、最初に違う所の大小を -1・0・1 で返す (差の値ではない)。英字と記号は小文字にしてから比べる ('a' は '[' より大きい)。"
+verified = ["crt.golden: stricmp.equal, stricmp.less, stricmp.bracket, stricmp.prefix, stricmp.high"]
+
+[[function]]
+module = "msvcrt"
+name = "tolower"
+contract = "\"C\" のロケールで A から Z だけを小文字にし、他の値 (EOF・128 以上・256 以上) はそのまま返す。"
+verified = ["crt.golden: ctype.tolower, ctype.tolower.eof, ctype.tolower.wide"]
+
+[[function]]
+module = "msvcrt"
+name = "toupper"
+contract = "\"C\" のロケールで a から z だけを大文字にし、他の値はそのまま返す。"
+verified = ["crt.golden: ctype.toupper, ctype.toupper.high, ctype.toupper.wide"]
+
+[[function]]
+module = "msvcrt"
+name = "isspace"
+contract = "\"C\" のロケールで空白 (' '・\\t から \\r) なら _SPACE (0x08)、他は 0。"
+verified = ["crt.golden: ctype.isspace, ctype.isspace.tab, ctype.isspace.space, ctype.isspace.letter"]
+
+[[function]]
+module = "msvcrt"
+name = "isxdigit"
+contract = "\"C\" のロケールで 16 進の数字なら _HEX (0x80)、他は 0。"
+verified = ["crt.golden: ctype.isxdigit, ctype.isxdigit.digit, ctype.isxdigit.upper, ctype.isxdigit.letter"]

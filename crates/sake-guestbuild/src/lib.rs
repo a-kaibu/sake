@@ -110,7 +110,6 @@ pub fn dirs() -> Result<(PathBuf, PathBuf), String> {
 }
 
 /// build.rs の main: `build` が失敗したら、`what` を添えて cargo にビルドを失敗させる。
-#[must_use]
 pub fn main(what: &str, build: fn() -> Result<(), String>) -> std::process::ExitCode {
     match build() {
         Ok(()) => std::process::ExitCode::SUCCESS,
