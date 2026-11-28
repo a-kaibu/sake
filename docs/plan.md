@@ -146,6 +146,22 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   実時間の音声の callback は svc/audio.rs の Ring から取り出すだけで確保しない (試験で確保を数え、
   lint audio-pull が形を守る)。台帳に AUDIO-1。残り: CI の Windows には音声の装置が無く
   (waveOutGetNumDevs が 0)、guest/audio.golden を実機で取る方法を決めている。
+- C4 (済): 入力。ホストの入力は InputEvent (移動・ボタン・ホイール・キー・文字・フォーカス・IME) で、
+  trace の input・next-input の行として記録・再生できる (無作為な時刻の入力の再生で同じ実行、
+  crates/sake/tests/input.rs)。win/user/input.rs がデスクトップ (カーソル・非同期のキーの状態・
+  活性とフォーカス・重なりの順) とスレッドの入力の列を持ち、seq.rs が活性化・非活性化・表示・
+  破棄で送るメッセージの列を Step の列として順に送る (再入は Then::Sequence)。retrieve.rs が
+  取り出しの順 (送られたもの、投函、入力、WM_PAINT、WM_TIMER) と、マウスの WM_NCHITTEST・
+  WM_SETCURSOR、ダブルクリック、同期のキーの状態を扱う。user32 の 11 関数 (ShowWindow・
+  SetForegroundWindow・SetFocus・SendInput・GetKeyState・GetAsyncKeyState・TranslateMessage など)
+  は台帳にある。guest/input.c の出力は実機・偽ホスト・翻訳した実行・Node で一致する。実機で
+  分かったこと: 表示は WM_SHOWWINDOW・WM_WINDOWPOSCHANGING (0x43、0x03)・WM_ACTIVATEAPP・
+  WM_NCACTIVATE・WM_ACTIVATE の順で、フォーカスは WM_ACTIVATE の既定の処理の中で移り
+  (WM_IME_SETCONTEXT の既定の処理が WM_IME_NOTIFY を送る)、手続きが WM_ACTIVATE を既定の処理へ
+  渡さなくても後で移る。押し続けたキーの WM_KEYDOWN は繰り返しの数へまとまり、マウスの取り出しは
+  覗くたびに WM_NCHITTEST、取り出すときに WM_SETCURSOR を送る。WINDOWPOS の hwndInsertAfter は
+  最も前のウィンドウの最後か HWND_TOP。台帳に INPUT-1、lint user-queue-writes (列が無いときに
+  書き込みを捨てない)。
 
 ## 進め方
 

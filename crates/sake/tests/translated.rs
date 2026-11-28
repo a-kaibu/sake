@@ -12,7 +12,7 @@ mod translated {
     use sake::run::{Options, Outcome, Reference, run_with};
     use sake::win::api::APIS;
     use sake_testkit::synth::{Signature, from_bytes, program};
-    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN};
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
     use sake_wasmi::{Instance, Wasmi};
@@ -67,6 +67,16 @@ mod translated {
             let (outcome, stdout, _) = same(GDI, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: GDI_EXIT, exception: None });
             assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(GDI_GOLDEN));
+        }
+    }
+
+    /// 翻訳した実行でも、入力のメッセージの列・活性化・フォーカス・キーの状態が Windows 実機と同じ。
+    #[test]
+    fn the_input_scenario_translated_matches_windows() {
+        for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
+            let (outcome, stdout, _) = same(INPUT, Behavior::default(), Options::default(), limits);
+            assert_eq!(outcome.end, End::Exited { code: INPUT_EXIT, exception: None });
+            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(INPUT_GOLDEN));
         }
     }
 

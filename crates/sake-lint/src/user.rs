@@ -71,3 +71,31 @@ pub(crate) fn unhandled_destroy(repo: &mut Repo) {
 pub(crate) fn unhandled_activation(repo: &mut Repo) {
     repo.edit(DEFPROC_RS, |text| text.replace("        WM_NCACTIVATE => Ok(Reply::Return(TRUE)),\n", ""));
 }
+
+/// スレッドのメッセージの列を作る所 (msg::queue)。
+const MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
+/// 列が無ければ黙って書き込みを飛ばす形。
+const SKIPPING: [&str; 3] = ["if let Some(", "for_each(", ".map(|"];
+
+/// スレッドの列への書き込みは msg::queue を通す: 列がまだ無いスレッド (最初の呼び出しの前の
+/// フォーカスなど) の書き込みを、`queues.get_mut` の `None` で黙って捨てない。
+pub fn queue_writes(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under(USER_DIR, ".rs") {
+        if path == MSG_RS {
+            continue;
+        }
+        for (at, line) in text.lines().enumerate() {
+            if line.contains("queues.get_mut(") && SKIPPING.iter().any(|form| line.contains(form)) {
+                report.add(path, at.saturating_add(1), "列が無ければ書き込みを捨てる queues.get_mut: msg::queue で列を作るか、無いことを誤りにする");
+            }
+        }
+    }
+}
+
+/// 自己試験: 列が無ければフォーカスを捨てる書き込み。
+pub(crate) fn skipped_focus(repo: &mut Repo) {
+    repo.append(
+        "crates/sake/src/win/user/seq.rs",
+        "fn focus_if_queued(win: &mut Windows, thread: ThreadId, hwnd: Hwnd) {\n    if let Some(queue) = win.user.queues.get_mut(&thread) {\n        queue.focus = Some(hwnd);\n    }\n}\n",
+    );
+}

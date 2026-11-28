@@ -195,15 +195,48 @@ pub(super) fn get_async_key_state(win: &mut Windows, _: &mut Env<'_>, _: At, [vk
     Ok(Reply::Return(win.user.desktop.keys.async_state(Vk(vk))))
 }
 
-/// INPUT 一つを出来事にする。
-fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
-    const API: &str = "SendInput";
-    let [kind, first, second, third, fourth, fifth, _] = words;
+/// KEYBDINPUT (INPUT の 4 バイト目から)。
+struct KeybdInput {
+    vk: u16,
+    scan: u16,
+    flags: u32,
+    time: u32,
+}
+
+/// MOUSEINPUT (INPUT の 4 バイト目から)。dx・dy は MOUSEEVENTF_MOVE の無いときには使わない。
+struct MouseInput {
+    data: u32,
+    flags: u32,
+    time: u32,
+}
+
+/// INPUT の種類と中身。
+enum RawInput {
+    Keyboard(KeybdInput),
+    Mouse(MouseInput),
+    Other,
+}
+
+/// INPUT の 7 語 (type と、28 バイトの共用体の大きい方 MOUSEINPUT の 6 語) を名前のある欄へ分ける。
+/// KEYBDINPUT は wVk・wScan・dwFlags・time・dwExtraInfo、MOUSEINPUT は dx・dy・mouseData・
+/// dwFlags・time・dwExtraInfo。
+fn raw_input(words: [u32; 7]) -> RawInput {
+    let [kind, first, second, third, fourth, fifth, _sixth] = words;
     match kind {
         INPUT_KEYBOARD => {
             let [vk0, vk1, scan0, scan1] = first.to_le_bytes();
-            let (vk, scan) = (u16::from_le_bytes([vk0, vk1]), u16::from_le_bytes([scan0, scan1]));
-            let (flags, time) = (second, third);
+            RawInput::Keyboard(KeybdInput { vk: u16::from_le_bytes([vk0, vk1]), scan: u16::from_le_bytes([scan0, scan1]), flags: second, time: third })
+        }
+        INPUT_MOUSE => RawInput::Mouse(MouseInput { data: third, flags: fourth, time: fifth }),
+        _ => RawInput::Other,
+    }
+}
+
+/// INPUT 一つを出来事にする。
+fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
+    const API: &str = "SendInput";
+    match raw_input(words) {
+        RawInput::Keyboard(KeybdInput { vk, scan, flags, time }) => {
             if time != 0 {
                 return Err(unsupported(API, "時刻を指定した INPUT"));
             }
@@ -221,9 +254,7 @@ fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
             let code = u8::try_from(scan).map_err(|_| unsupported(API, "8 ビットを超える走査コード"))?;
             Ok(InputEvent::Key { vk: Vk(vk), scan: Scan { code, extended: flags & KEYEVENTF_EXTENDEDKEY != 0 }, down })
         }
-        INPUT_MOUSE => {
-            // dx・dy は MOUSEEVENTF_MOVE の無いときには使わない。
-            let (data, flags, time) = (third, fourth, fifth);
+        RawInput::Mouse(MouseInput { data, flags, time }) => {
             if time != 0 {
                 return Err(unsupported(API, "時刻を指定した INPUT"));
             }
@@ -235,7 +266,7 @@ fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
                 (_, _, _) => Err(unsupported(API, "ボタンかホイールの一つ以外の MOUSEEVENTF (移動・XBUTTON・横のホイール・組)")),
             }
         }
-        _ => Err(unsupported(API, "INPUT_HARDWARE と知らない種類の INPUT")),
+        RawInput::Other => Err(unsupported(API, "INPUT_HARDWARE と知らない種類の INPUT")),
     }
 }
 

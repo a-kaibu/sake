@@ -6,6 +6,7 @@
 //! 型や API で防げる誤りはそちらで防ぐ。ここにあるのは、型では表せない約束である:
 //! 依存の向き、kome の固定、lint を緩めないこと、書いて済ませないこと、台帳と実装の一致。
 
+mod apis;
 mod arch;
 mod audio;
 mod exceptions;

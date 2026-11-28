@@ -20,8 +20,17 @@ static int swallow;
 
 static void put_handle(const char *name, DWORD value) {
     put(name);
+    put(value == 0 ? "=0" : value == (DWORD)window ? "=self" : value == (DWORD)other_window ? "=peer" : "=other");
+}
+
+/* WINDOWPOS の hwndInsertAfter。前面へ出すとき、デスクトップの最も前の (WS_EX_TOPMOST の)
+ * ウィンドウの最後を指すか、それが無ければ HWND_TOP (0) である。CI の Windows には別のプロセスの
+ * 最も前のウィンドウがあり (実機: 0x00060128)、sake のデスクトップには無い。どちらもこのアプリの
+ * 普通のウィンドウの全ての前なので、0 と別のプロセスのハンドルは "top" と書く。 */
+static void put_after(DWORD value) {
+    put(" after");
     if (value == 0) {
-        put("=0");
+        put("=top");
     } else if (value == (DWORD)window) {
         put("=self");
     } else if (value == (DWORD)other_window) {
@@ -33,8 +42,7 @@ static void put_handle(const char *name, DWORD value) {
     } else if (value == 0xFFFFFFFE) {
         put("=notopmost");
     } else {
-        put("=other:");
-        put_hex(value);
+        put("=top");
     }
 }
 
@@ -60,7 +68,7 @@ static void key_state(void) {
 
 static void put_pos(const WINDOWPOS *pos) {
     put_handle(" hwnd", (DWORD)pos->hwnd);
-    put_handle(" after", (DWORD)pos->insert_after);
+    put_after((DWORD)pos->insert_after);
     put_value(" x", (DWORD)pos->x);
     put_value(" y", (DWORD)pos->y);
     put_value(" cx", (DWORD)pos->cx);

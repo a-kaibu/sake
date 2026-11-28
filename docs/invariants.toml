@@ -189,7 +189,7 @@ types = "選び方は Filter (宛先 Target と範囲)、タイマの周期は N
 tests = ["crates/sake/tests/messages.rs::taking_follows_the_windows_order", "crates/sake/tests/window.rs::the_default_host_matches_windows", "crates/sake/tests/window.rs::any_speed_gives_the_windows_output", "crates/sake/tests/translated.rs::the_window_scenario_translated_matches_windows"]
 proofs = []
 shown = "無作為な投函・終了・タイマ・時刻の列で順序の規則が成り立つ。ウィンドウの縦断シナリオ (作成・破棄の順序、再入、範囲の指定、タイマのまとめ、TIMERPROC、WM_QUIT) が、任意の命令の速さと書き込みの遅れで Windows 実機の出力と一致する。"
-not_shown = "別のスレッドのウィンドウへの送信、入力・描画のメッセージ (WM_PAINT など) は扱わない (段階 C2・C4)。"
+not_shown = "別のスレッドのウィンドウへの送信は扱わない。入力と活性化のメッセージの順は INPUT-1 にある。"
 
 [[invariant]]
 id = "GDI-1"
@@ -224,3 +224,21 @@ tests = [
 proofs = []
 shown = "無作為な送り出し・時刻・一時停止・再開・リセットの列で位置と返る順の規則が成り立ち、次に返る時刻の 1 ns 前には返らない。列は待ち行列の模型と同じで、取り出しは確保しない。"
 not_shown = "Windows 実機の waveOut との一致は、実機の出力 (guest/audio.golden) を取るまで示していない。繰り返し (WHDR_BEGINLOOP)・CALLBACK_THREAD・3 チャンネル以上は扱わない。"
+
+[[invariant]]
+id = "INPUT-1"
+statement = "ホストの入力は届いた時刻の順に機器の状態 (カーソル・非同期のキーの状態) を変え、キーはフォーカスのウィンドウの、マウスはカーソルの下のウィンドウのスレッドの入力の列へ入る。列のマウスの移動は続けば一つにまとまり、押し続けたキーの WM_KEYDOWN は繰り返しの数へまとまる。同期のキーの状態は取り出したキーのメッセージまでで変わり、切り替えは離した状態から押したときにだけ反転する。活性化・非活性化・フォーカスで送るメッセージの順は Windows 実機と同じで、手続きが既定の処理へ渡さなくてもフォーカスは移る。"
+owner = "crates/sake/src/win/user/input.rs"
+types = "ホストの入力は InputEvent の網羅した match (Vk・Scan・Button は newtype と列挙)。送る列は Step と Effect の列挙で、続きは Then::Sequence・Then::Retrieve。取り出しの段階は Stage (Fresh・Hitting・Cursoring)。INPUT は名前のある欄 (KeybdInput・MouseInput) に分けてから読む。sake が送るメッセージは全て DefWindowProcA が扱い (lint user-default)、列への書き込みは列を作る msg::queue を通す (lint user-queue-writes)。"
+tests = [
+    "crates/sake/tests/input.rs::the_input_scenario_matches_windows",
+    "crates/sake/tests/input.rs::recorded_input_replays_the_same",
+    "crates/sake/tests/input.rs::synchronous_key_state_follows_the_presses",
+    "crates/sake/tests/input.rs::asynchronous_key_state_reports_presses_once",
+    "crates/sake/tests/input.rs::key_lparam_has_the_windows_layout",
+    "crates/sake/tests/input.rs::letters_follow_shift_caps_and_ctrl",
+    "crates/sake/tests/translated.rs::the_input_scenario_translated_matches_windows",
+]
+proofs = []
+shown = "入力の縦断シナリオ (表示と活性化、SetForegroundWindow、SetFocus、カーソル、キー、Unicode の文字、ボタン、ダブルクリック、ホイール、別のスレッドへの活性の移りと戻り、既定の処理へ渡さない手続き、破棄) が、解釈と翻訳した実行と Node で Windows 実機の出力と一致する。無作為な時刻に届く無作為なホストの入力の実行は、記録してテキストを通して再生すると同じ終わり方と命令の数になる。キーの状態・lParam・米国の配列の文字の規則が無作為な押し方で成り立つ。"
+not_shown = "IME の入力 (Ime の出来事は記録できるが、届くと End::Unsupported で止まる)、WM_SYSKEYDOWN と Alt の組み合わせ、マウスの捕まえ (SetCapture)、米国以外の配列は扱わない。届いた入力の並びの全ての組についての証明は無い。"

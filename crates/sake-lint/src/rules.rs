@@ -2,18 +2,16 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch, exceptions, jit, ledger, node, replay, scope, size, weekly, words};
+use crate::{Repo, Report, Rule, apis, arch, exceptions, jit, ledger, node, replay, scope, size, weekly, words};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
 const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
-const API_RS: &str = "crates/sake/src/win/api.rs";
 const VM_RS: &str = "crates/sake/src/win/vm.rs";
 /// 互換層 (関数の表と、扱わない使い方を止める所)。
-const WIN_DIR: &str = "crates/sake/src/win/";
 const USER_MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
-const APIS_TOML: &str = "docs/apis.toml";
+use apis::{API_RS, APIS_TOML};
 const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
 const PROOFS_TSV: &str = "docs/proofs.tsv";
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
@@ -115,6 +113,12 @@ pub const RULES: &[Rule] = &[
         about: "sake が手続きへ送るメッセージは、どれも sake の DefWindowProcA が扱う",
         check: crate::user::default_handles_sent,
         breaks: &[crate::user::unhandled_destroy, crate::user::unhandled_activation],
+    },
+    Rule {
+        id: "user-queue-writes",
+        about: "スレッドのメッセージの列への書き込みは msg::queue を通し、列が無いときに黙って捨てない",
+        check: crate::user::queue_writes,
+        breaks: &[crate::user::skipped_focus],
     },
     Rule {
         id: "node-contract",
@@ -256,7 +260,7 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "api-ledger",
         about: "実装している関数の表と docs/apis.toml が一致し、扱わない使い方は全て台帳にある",
-        check: api_ledger,
+        check: apis::api_ledger,
         breaks: &[
             |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"SetEvent\"", "name = \"ResetEvent\"", 1)),
             |repo| repo.edit(APIS_TOML, |text| text.replacen("args = 2", "args = 3", 1)),
@@ -384,89 +388,6 @@ fn no_local_allow(repo: &Repo, report: &mut Report) {
         for (at, line) in text.lines().enumerate() {
             if words.iter().any(|word| line.contains(word.as_str())) {
                 report.add(path, at.saturating_add(1), "lint をその場で黙らせない。コードを直す");
-            }
-        }
-    }
-}
-
-/// `"..."` の中身を順に返す。
-fn literals(text: &str) -> Vec<&str> {
-    text.split('"').skip(1).step_by(2).collect()
-}
-
-fn api_ledger(repo: &Repo, report: &mut Report) {
-    let mut table = BTreeSet::new();
-    let sources: Vec<(&str, &str)> = repo.under(WIN_DIR, ".rs").collect();
-    for line in sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.trim_start().starts_with("api!(\"")) {
-        let quoted = literals(line);
-        let inner = line.trim().trim_end_matches(',').trim_end_matches(')');
-        let args = inner.rsplit(',').next().unwrap_or("").trim().to_owned();
-        if let [module, name, ..] = quoted.as_slice() {
-            table.insert(((*module).to_owned(), (*name).to_owned(), args));
-        }
-    }
-    if table.is_empty() {
-        report.add(API_RS, 1, "関数の表を読めない");
-    }
-    let ledger_text = repo.text(APIS_TOML);
-    let mut ledger = BTreeSet::new();
-    let mut current: (String, String, String) = Default::default();
-    let field = |line: &str, key: &str| -> Option<String> {
-        let rest = line.strip_prefix(key)?.trim_start().strip_prefix('=')?.trim();
-        Some(rest.trim_matches('"').to_owned())
-    };
-    for line in ledger_text.lines().map(str::trim).chain(["[[api]]"]) {
-        if line == "[[api]]" {
-            if !current.1.is_empty() {
-                ledger.insert(std::mem::take(&mut current));
-            }
-        } else if let Some(value) = field(line, "module") {
-            current.0 = value;
-        } else if let Some(value) = field(line, "name") {
-            current.1 = value;
-        } else if let Some(value) = field(line, "args") {
-            current.2 = value;
-        }
-    }
-    for missing in table.difference(&ledger) {
-        report.add(APIS_TOML, 1, format!("{}!{} (引数 {}) が台帳に無い", missing.0, missing.1, missing.2));
-    }
-    for extra in ledger.difference(&table) {
-        report.add(APIS_TOML, 1, format!("{}!{} (引数 {}) は実装の表に無い", extra.0, extra.1, extra.2));
-    }
-    // 扱わない使い方は、ゲストの誤りでも黙った近似でもなく、台帳に載せた範囲の外である。
-    let mut cases = BTreeSet::new();
-    for (path, text) in sources {
-        for (at, line) in text.lines().enumerate() {
-            let marked = line.contains("unsupported(") || line.contains("case: \"") || line.contains("Unsupported(\"");
-            if !marked {
-                continue;
-            }
-            for case in literals(line).into_iter().filter(|case| table.iter().all(|(_, name, _)| name != case)) {
-                if !ledger_text.contains(&format!("\"{case}\"")) {
-                    report.add(path, at.saturating_add(1), format!("扱わない使い方「{case}」が {APIS_TOML} に無い"));
-                }
-                cases.insert(case.to_owned());
-            }
-        }
-    }
-    // 台帳の扱わない使い方は、実装が実際に止める場合である (古い項目を残さない)。
-    let mut listing = false;
-    for (at, line) in ledger_text.lines().enumerate() {
-        let line = line.trim();
-        if line.starts_with("unsupported = [") {
-            listing = !line.ends_with(']');
-            for case in literals(line) {
-                if !cases.contains(case) {
-                    report.add(APIS_TOML, at.saturating_add(1), format!("台帳の扱わない使い方「{case}」を実装が止めない"));
-                }
-            }
-        } else if listing {
-            listing = line != "]";
-            for case in literals(line) {
-                if !cases.contains(case) {
-                    report.add(APIS_TOML, at.saturating_add(1), format!("台帳の扱わない使い方「{case}」を実装が止めない"));
-                }
             }
         }
     }
