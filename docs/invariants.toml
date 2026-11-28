@@ -299,3 +299,19 @@ tests = [
 proofs = []
 shown = "DirectDraw の縦断シナリオ (作成・問い合わせ・協調レベル・主面・クリッパ・オフスクリーン面・Lock・塗りつぶし・転送・拡大・色のキー・色表・喪失と復旧・参照の数) が、解釈・翻訳・Node のどれでも Windows 実機の出力と全行一致する。無作為な面と矩形で、行の幅・塗りつぶし・整数倍の転送が単純な模型と同じ。"
 not_shown = "整数倍でない拡大と縮小、形式の違う面の間の転送 (8 ビットから 32 ビットの E_NOTIMPL の他)、主面の Lock、全画面の協調レベル、Flip は実機で測っていないので扱わない (End::Unsupported)。主面への転送はウィンドウの重なりを考えない (sake のウィンドウはそれぞれの面を持つ)。"
+
+[[invariant]]
+id = "COMPAT-1"
+statement = "作品ごとの回避策は互換設定 (compat/、crates/sake/src/compat.rs) だけが持ち、対象の実行ファイル (内容の SHA-256 が同じもの) にだけ当たる。回避策は実行の設定の値を変えるだけで、互換層とカーネルは作品で分岐しない。互換設定は書いて読むと同じ値に戻り、欄の足りない・重なる・知らない設定は理由をつけて断る。"
+owner = "crates/sake/src/compat.rs"
+types = "設定は Setting の網羅した match で、当てる先は Options のフィールドだけ。対象は 32 バイトの SHA-256 で、名前では照合しない。製品のコードに作品の名前と実行ファイルの名前が現れないことは lint compat-titles が守る。"
+tests = [
+    "crates/sake/tests/compat.rs::profiles_survive_writing_and_reading",
+    "crates/sake/tests/compat.rs::other_executables_are_not_targets",
+    "crates/sake/tests/compat.rs::broken_documents_are_refused_with_the_reason",
+    "crates/sake/tests/compat.rs::an_applied_profile_runs_like_the_setting_itself",
+    "crates/sake/tests/compat.rs::the_command_applies_profiles_only_to_their_target",
+]
+proofs = []
+shown = "任意の互換設定が書いて読むと同じ値に戻る。任意の違う実行ファイルには当たらない。当てた実行は同じ設定を直に渡した実行と同じ出力になる (偽ホストと sake コマンド)。"
+not_shown = "設定は今は音の装置 (speakers) だけで、実際の作品の互換設定はまだ無い (作品を動かす段階で足す)。"

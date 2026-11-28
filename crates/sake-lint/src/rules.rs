@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, apis, arch, com, exceptions, jit, ledger, node, replay, scope, size, weekly, words};
+use crate::{Repo, Report, Rule, apis, arch, com, compat, exceptions, jit, ledger, node, replay, scope, size, weekly, words};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -295,6 +295,21 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(com::COM_RS, |text| text.replacen("    &super::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
             |repo| repo.edit(com::DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
             |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("        Slot::Missing(\"IDirectDrawClipper::SetClipList\"),\n", "", 1)),
+        ],
+    },
+    Rule {
+        id: "compat-titles",
+        about: "製品のコードは作品で分岐しない (実行ファイルの名前・互換設定の作品の名前と SHA-256 を書かず、実行ファイルを計るのは照合と記録だけ)。互換設定は対象と、回避策ごとに設定・値・理由・条件・検証結果を持つ",
+        check: compat::compat_titles,
+        breaks: &[
+            |repo| repo.append("crates/sake/src/win/user/api.rs", "fn quirk(name: &str) -> bool { name == \"Game.EXE\" }"),
+            |repo| {
+                repo.append("compat/sample.toml", "[target]\ntitle = \"見本の作品\"\nsha256 = \"00\"\n");
+                repo.append("crates/sake/src/run.rs", "const TITLE: &str = \"見本の作品\";");
+            },
+            |repo| repo.append("crates/sake/src/win/api.rs", "fn id(image: &[u8]) -> [u8; 32] { sha2::Sha256::digest(image).into() }"),
+            |repo| repo.append("compat/sample.toml", "[target]\ntitle = \"t\"\nsha256 = \"00\"\n\n[[workaround]]\nsetting = \"speakers\"\nvalue = \"none\"\ncondition = \"c\"\nverified = \"v\"\n"),
+            |repo| repo.edit(compat::COMPAT_RS, |text| text.replace("pub fn apply(", "pub fn use_on(")),
         ],
     },
     Rule {

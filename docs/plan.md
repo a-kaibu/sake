@@ -202,6 +202,13 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   RGB、面の外へ出る矩形は切り詰めずに DDERR_INVALIDRECT、8 ビットから 32 ビットへの Blt は E_NOTIMPL、
   GetPalette は参照を増やす、Lock の記述のフラグに DDSD_LPSURFACE は無い。
 
+- D3 (済): 作品ごとの互換設定。compat/<名前>.toml が対象 (実行ファイルの SHA-256 と人が読む作品の名前) と
+  回避策 (設定・値・理由・条件・検証結果) を持ち、crates/sake/src/compat.rs が読んで実行の設定
+  (Options) に当てる (`sake run --compat`)。対象と違う実行ファイルには当てずに止める。互換層と
+  カーネルは作品を知らず、lint compat-titles が製品のコードの実行ファイルの名前・互換設定の作品の名前と
+  SHA-256・実行ファイルを計る所 (照合と記録の他) を拒む。台帳に COMPAT-1。設定は今は speakers だけで、
+  作品を動かす段階で Setting に足す。
+
 ## 進め方
 
 - main へ直接 push する。各項目は試験 (unit 以外を含む)、lint の規則、台帳の更新と一緒に入れる。
