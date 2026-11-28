@@ -69,6 +69,8 @@ static void message(UINT msg, WPARAM wparam, LPARAM lparam) {
         put_value(" at", (DWORD)lparam);
     } else if (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) {
         put_value(" wparam", wparam);
+    } else if (msg == WM_ACTIVATE || msg == WM_NCACTIVATE || msg == WM_ACTIVATEAPP || msg == WM_SHOWWINDOW) {
+        put_value(" wparam", wparam);
     } else if (msg == 0x03BBu || msg == 0x03BCu || msg == MM_WOM_DONE) {
         put(wparam != 0 ? " wparam=handle" : " wparam=0");
         put(lparam == (LPARAM)&header ? " lparam=header" : lparam == 0 ? " lparam=0" : " lparam=other");
@@ -220,10 +222,13 @@ static void key(WORD vk) {
     line("send", SendInput(2, inputs, sizeof(INPUT)));
 }
 
+/* カーソルを動かし、動いたことの WM_MOUSEMOVE を配ってからクリックする (動きとボタンの
+ * WM_MOUSEMOVE の順が、届く時機で変わらないように)。 */
 static void press(LONG x, LONG y) {
     static INPUT inputs[2];
     DWORD i;
     line("cursor", (DWORD)SetCursorPos(LEFT + x, TOP + y));
+    pump("after.cursor");
     for (i = 0; i < 2; i++) {
         inputs[i].type = INPUT_MOUSE;
         inputs[i].u.mi.dx = 0;
@@ -291,9 +296,12 @@ void entry(void) {
     /* 前の実行のプロセスが最後の入力を受けていると、前面にできない。このプロセスが最後の入力を
      * 受けたことにする (どのウィンドウにも意味の無い Shift を押して離す)。 */
     key(VK_SHIFT);
+    /* カーソルはウィンドウの外 (前の実行の位置に依らない)。 */
+    line("cursor.start", (DWORD)SetCursorPos(512, 384));
     line("show", (DWORD)ShowWindow(window, SW_SHOWNORMAL));
-    line("foreground", (DWORD)SetForegroundWindow(window));
     pump("after.show");
+    line("foreground", (DWORD)SetForegroundWindow(window));
+    pump("after.foreground");
     pixels("pixels.show");
 
     press(40, 30);
