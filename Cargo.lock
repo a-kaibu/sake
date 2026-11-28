@@ -328,6 +328,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-ssa"
+version = "0.1.0"
+dependencies = [
+ "sake-cpu",
+ "sake-testkit",
+]
+
+[[package]]
 name = "sake-testkit"
 version = "0.1.0"
 

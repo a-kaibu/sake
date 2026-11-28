@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint"]
+members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -60,6 +60,8 @@ debug = false
 # 試験は命令を何百万回も解釈する。試験される側だけ最適化する (dev ではなく test の表に置く。
 # cargo flux が dev から作る表と重ならないように)。
 [profile.test.package.sake-cpu]
+opt-level = 2
+[profile.test.package.sake-ssa]
 opt-level = 2
 [profile.test.package.kome]
 opt-level = 2

@@ -1,0 +1,288 @@
+//! 値・作用・statepoint・ブロック。
+//!
+//! 値は作った順に番号が付き、どの値も自分より前の値だけを使う。読み出しの値 ([`Node::Load`]) は
+//! その作用の後でだけ決まり、作用の値 (番地と書く値) はその作用より前に作った値だけを使う。
+
+use alloc::vec::Vec;
+
+use sake_cpu::{Reg, Width};
+
+/// 値の番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Value(pub u32);
+
+impl Value {
+    /// 値の表の位置。
+    #[must_use]
+    pub fn index(self) -> usize {
+        usize::try_from(self.0).unwrap_or(usize::MAX)
+    }
+}
+
+/// ブロックの入口の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Input {
+    /// レジスタ。
+    Reg(Reg),
+    /// EFLAGS。
+    Flags,
+    /// FS の基底。
+    FsBase,
+    /// GS の基底。
+    GsBase,
+}
+
+/// 32 ビットの二項演算。シフトの量は下位 5 ビット。比較は 0 か 1。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Bin {
+    /// 和 (2^32 を法とする)。
+    Add,
+    /// 差 (2^32 を法とする)。
+    Sub,
+    /// ビットごとの積。
+    And,
+    /// ビットごとの和。
+    Or,
+    /// ビットごとの排他的和。
+    Xor,
+    /// 左シフト。
+    Shl,
+    /// 論理右シフト。
+    Shr,
+    /// 算術右シフト。
+    Sar,
+    /// 等しければ 1。
+    Eq,
+    /// 符号なしで小さければ 1。
+    Ult,
+    /// 符号つきで小さければ 1。
+    Slt,
+}
+
+impl Bin {
+    /// 全ての演算。
+    pub const ALL: [Bin; 11] = [Bin::Add, Bin::Sub, Bin::And, Bin::Or, Bin::Xor, Bin::Shl, Bin::Shr, Bin::Sar, Bin::Eq, Bin::Ult, Bin::Slt];
+
+    /// 値。
+    #[must_use]
+    pub const fn apply(self, a: u32, b: u32) -> u32 {
+        match self {
+            Bin::Add => a.wrapping_add(b),
+            Bin::Sub => a.wrapping_sub(b),
+            Bin::And => a & b,
+            Bin::Or => a | b,
+            Bin::Xor => a ^ b,
+            Bin::Shl => a.wrapping_shl(b),
+            Bin::Shr => a.wrapping_shr(b),
+            Bin::Sar => a.cast_signed().wrapping_shr(b).cast_unsigned(),
+            Bin::Eq => bit(a == b),
+            Bin::Ult => bit(a < b),
+            Bin::Slt => bit(a.cast_signed() < b.cast_signed()),
+        }
+    }
+
+    /// 二つの引数を入れ替えても値が変わらないか。
+    #[must_use]
+    pub const fn commutes(self) -> bool {
+        match self {
+            Bin::Add | Bin::And | Bin::Or | Bin::Xor | Bin::Eq => true,
+            Bin::Sub | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Ult | Bin::Slt => false,
+        }
+    }
+}
+
+/// 真なら 1。
+const fn bit(condition: bool) -> u32 {
+    if condition { 1 } else { 0 }
+}
+
+/// 一つの値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Node {
+    /// 定数。
+    Const(u32),
+    /// ブロックの入口の状態。
+    Input(Input),
+    /// 作用 (番号) が読んだ値。
+    Load(u32),
+    /// 二項演算。
+    Bin(Bin, Value, Value),
+    /// 条件 (0 でなければ成り立つ) で選ぶ。
+    Select(Value, Value, Value),
+}
+
+/// メモリの作用。番地はセグメントの基底を足した後。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effect {
+    /// 読み出し。
+    Load {
+        /// 幅。
+        width: Width,
+        /// 番地。
+        addr: Value,
+    },
+    /// 書き込み。
+    Store {
+        /// 幅。
+        width: Width,
+        /// 番地。
+        addr: Value,
+        /// 値 (幅に切り詰めて書く)。
+        value: Value,
+    },
+}
+
+/// 命令の後の状態 (statepoint)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct State {
+    /// レジスタ ([`Reg::ALL`] の順)。
+    pub regs: [Value; 8],
+    /// EFLAGS。
+    pub flags: Value,
+    /// 次の命令のアドレス。
+    pub eip: Value,
+}
+
+/// 一つの命令: 作用の範囲と、命令の後の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Step {
+    /// 作用の表のこの命令の範囲の始め。
+    pub first: u32,
+    /// 範囲の終わり (含まない)。
+    pub end: u32,
+    /// 命令の後の状態。
+    pub after: State,
+}
+
+/// ブロックが終わった理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stop {
+    /// 最後の命令が分岐・呼び出し・復帰だった。次のアドレスは最後の statepoint の EIP。
+    Branch,
+    /// 次の命令は読めて解読できたが、持ち上げの範囲の外だった (参照実行器か baseline が実行する)。
+    Unlifted,
+    /// 次の命令は読めないか解読できない (実行すると止まる)。
+    Undecodable,
+    /// 命令の数の上限に達した。
+    Limit,
+}
+
+/// 一つのブロック。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Block {
+    /// 最初の命令のアドレス。
+    pub start: u32,
+    /// 値。
+    pub nodes: Vec<Node>,
+    /// メモリの作用 (命令の順)。
+    pub effects: Vec<Effect>,
+    /// 命令。
+    pub steps: Vec<Step>,
+    /// 終わった理由。
+    pub stop: Stop,
+}
+
+impl Block {
+    /// 値の定義。
+    #[must_use]
+    pub fn node(&self, value: Value) -> Option<Node> {
+        self.nodes.get(value.index()).copied()
+    }
+
+    /// 作用と statepoint が使う値 (ブロックの外から見える値)。
+    pub fn roots(&self) -> impl Iterator<Item = Value> + '_ {
+        let effects = self.effects.iter().flat_map(|effect| effect.operands());
+        let states = self.steps.iter().flat_map(|step| step.after.values());
+        effects.chain(states)
+    }
+
+    /// 各値が決まる時: 0 はブロックの入口、k + 1 は作用 k の後 (読み出しの値は、その作用の後で
+    /// 決まる)。値の番号の約束が成り立たなければ `None`。
+    #[must_use]
+    pub fn times(&self) -> Option<Vec<u32>> {
+        let mut times: Vec<u32> = Vec::with_capacity(self.nodes.len());
+        let mut loaded = alloc::vec![false; self.effects.len()];
+        for (at, node) in self.nodes.iter().enumerate() {
+            let before = |value: Value| (value.index() < at).then(|| times.get(value.index()).copied()).flatten();
+            let time = match *node {
+                Node::Const(_) | Node::Input(_) => 0,
+                Node::Load(effect) => {
+                    let k = usize::try_from(effect).ok()?;
+                    let once = loaded.get_mut(k)?;
+                    if *once || !matches!(self.effects.get(k), Some(Effect::Load { .. })) {
+                        return None;
+                    }
+                    *once = true;
+                    effect.checked_add(1)?
+                }
+                Node::Bin(_, a, b) => before(a)?.max(before(b)?),
+                Node::Select(c, a, b) => before(c)?.max(before(a)?).max(before(b)?),
+            };
+            times.push(time);
+        }
+        Some(times)
+    }
+
+    /// 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は作用 k より前に決まる値
+    /// だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の書き込みは範囲の最後に
+    /// 一つまでで、statepoint はその命令までに決まる値だけを使う。
+    #[must_use]
+    pub fn well_formed(&self) -> bool {
+        let Some(times) = self.times() else { return false };
+        let time = |value: Value| times.get(value.index()).copied();
+        let effects_ok = self.effects.iter().enumerate().all(|(k, effect)| {
+            let k = u32::try_from(k).unwrap_or(u32::MAX);
+            effect.operands().all(|value| time(value).is_some_and(|t| t <= k))
+        });
+        let mut expected = 0u32;
+        for step in &self.steps {
+            if step.first != expected || step.end < step.first {
+                return false;
+            }
+            let range = usize::try_from(step.first).ok().zip(usize::try_from(step.end).ok());
+            let Some(effects) = range.and_then(|(first, end)| self.effects.get(first..end)) else { return false };
+            let stores = effects.iter().filter(|effect| matches!(effect, Effect::Store { .. })).count();
+            let last_store = matches!(effects.last(), Some(Effect::Store { .. }));
+            if stores > 1 || (stores == 1 && !last_store) {
+                return false;
+            }
+            if !step.after.values().all(|value| time(value).is_some_and(|t| t <= step.end)) {
+                return false;
+            }
+            expected = step.end;
+        }
+        effects_ok && usize::try_from(expected).ok() == Some(self.effects.len())
+    }
+}
+
+impl Effect {
+    /// 使う値 (番地と、書き込みなら書く値)。
+    pub fn operands(self) -> impl Iterator<Item = Value> {
+        let (addr, value) = match self {
+            Effect::Load { addr, width: _ } => (addr, None),
+            Effect::Store { addr, value, width: _ } => (addr, Some(value)),
+        };
+        core::iter::once(addr).chain(value)
+    }
+
+    /// 幅。
+    #[must_use]
+    pub const fn width(self) -> Width {
+        match self {
+            Effect::Load { width, addr: _ } | Effect::Store { width, addr: _, value: _ } => width,
+        }
+    }
+}
+
+impl State {
+    /// 使う値 (レジスタ、EFLAGS、EIP の順)。
+    pub fn values(self) -> impl Iterator<Item = Value> {
+        self.regs.into_iter().chain([self.flags, self.eip])
+    }
+
+    /// 値を `map` で置き換えたもの。
+    #[must_use]
+    pub fn map(self, mut map: impl FnMut(Value) -> Value) -> State {
+        State { regs: self.regs.map(&mut map), flags: map(self.flags), eip: map(self.eip) }
+    }
+}

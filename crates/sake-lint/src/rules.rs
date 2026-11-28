@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, apis, arch, com, compat, exceptions, jit, ledger, node, replay, scope, size, weekly, words};
+use crate::{Repo, Report, Rule, apis, arch, com, compat, exceptions, jit, ledger, node, replay, scope, size, ssa, weekly, words};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -310,6 +310,18 @@ pub const RULES: &[Rule] = &[
             |repo| repo.append("crates/sake/src/win/api.rs", "fn id(image: &[u8]) -> [u8; 32] { sha2::Sha256::digest(image).into() }"),
             |repo| repo.append("compat/sample.toml", "[target]\ntitle = \"t\"\nsha256 = \"00\"\n\n[[workaround]]\nsetting = \"speakers\"\nvalue = \"none\"\ncondition = \"c\"\nverified = \"v\"\n"),
             |repo| repo.edit(compat::COMPAT_RS, |text| text.replace("pub fn apply(", "pub fn use_on(")),
+        ],
+    },
+    Rule {
+        id: "ssa-validated",
+        about: "Guest SSA のブロックを変換する関数は、どれも翻訳の検証の試験 (tests/ssa/smt.rs) が z3 で前後の同値 (unsat) を確かめ、全ての試験を走らせる CI のジョブは z3 を入れる",
+        check: ssa::ssa_validated,
+        breaks: &[
+            |repo| repo.append("crates/sake-ssa/src/simplify.rs", "/// 二度の簡約。\npub fn twice(block: &Block) -> Block { simplify(&simplify(block)) }"),
+            |repo| repo.edit(ssa::SMT_TESTS, |text| text.replace("fn simplify_is_equivalent_", "fn simplify_runs_")),
+            |repo| repo.edit(ssa::SMT_TESTS, |text| text.replace("assert_eq!(answer, \"unsat\"", "assert_ne!(answer, \"unknown\"")),
+            |repo| repo.edit(CI, |text| text.replace("command -v z3 || sudo apt-get install -y --no-install-recommends z3", "command -v z3 || true")),
+            |repo| repo.edit(crate::weekly::WEEKLY, |text| text.replace("          command -v z3 || sudo apt-get install -y --no-install-recommends z3\n", "")),
         ],
     },
     Rule {

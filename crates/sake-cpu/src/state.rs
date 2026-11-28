@@ -62,7 +62,7 @@ impl Width {
 }
 
 /// 32 ビットの汎用レジスタ。命令の中の 3 ビットの番号の順。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Reg {
     /// EAX
     Eax,

@@ -18,6 +18,14 @@ host_io = []
 real_time = []
 mutable_globals = false
 
+[component.sake-ssa]
+about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
+dependencies = ["sake-cpu"]
+unsafe = false
+host_io = []
+real_time = []
+mutable_globals = false
+
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
 dependencies = ["kome", "sake-cpu", "sake-wasm", "sha2"]

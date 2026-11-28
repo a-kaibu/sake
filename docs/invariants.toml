@@ -315,3 +315,20 @@ tests = [
 proofs = []
 shown = "任意の互換設定が書いて読むと同じ値に戻る。任意の違う実行ファイルには当たらない。当てた実行は同じ設定を直に渡した実行と同じ出力になる (偽ホストと sake コマンド)。"
 not_shown = "設定は今は音の装置 (speakers) だけで、実際の作品の互換設定はまだ無い (作品を動かす段階で足す)。"
+
+[[invariant]]
+id = "SSA-1"
+statement = "持ち上げたブロック (crates/sake-ssa) を実行すると、参照実行器を同じ数の命令だけ動かしたのと、完了した命令の数・止まったときの状態・作用の失敗・メモリまで同じになる。簡約したブロックも同じで、簡約の前後のブロックは、同じ入口の状態とメモリから同じ作用 (番地と書く値) と同じ statepoint を持つ (z3 で unsat)。命令の書き込みは命令の作用の最後に一つまでで、失敗した命令はメモリを変えない。"
+owner = "crates/sake-ssa/src/ir.rs"
+types = "値は番号の newtype で前の値だけを使い、読み出しの値は作用ごとに一つで作用の後に決まる (Block::times と well_formed)。命令の扱いは Op の網羅した match で、持ち上げない命令はブロックを終える (Stop)。ブロックを変換する関数に z3 の試験があることは lint ssa-validated が守る。"
+tests = [
+    "crates/sake-ssa/tests/ssa/lift.rs::lifted_and_simplified_blocks_match_the_reference",
+    "crates/sake-ssa/tests/ssa/lift.rs::malformed_blocks_are_refused",
+    "crates/sake-ssa/tests/ssa/smt.rs::simplify_is_equivalent_on_random_blocks",
+    "crates/sake-ssa/tests/ssa/smt.rs::simplify_is_equivalent_on_guest_code",
+    "crates/sake-ssa/tests/ssa/smt.rs::smt_operations_mean_what_eval_computes",
+    "crates/sake-ssa/tests/ssa/smt.rs::smt_finds_a_wrong_transformation",
+]
+proofs = []
+shown = "無作為な命令の列 5000 件 (持ち上げる全ての種類の命令を含む) で、持ち上げと簡約のブロックが参照実行器と一致する。試験用の実行ファイルのコードと無作為なブロックで、簡約の前後が z3 で同値。問いの式の意味は Bin::apply と同じで、フラグ・書き込む値を変えた変換を問いは見逃さない。"
+not_shown = "持ち上げるのは 32 ビットの演算で書ける命令 (掛け算・割り算・回転・ビット検査・文字列命令は持ち上げずにブロックを終える)。ブロックを実行に使うのは E2 から。"

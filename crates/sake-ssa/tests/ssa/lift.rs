@@ -1,0 +1,138 @@
+//! 持ち上げの差分試験。
+
+use sake_cpu::exec::Bus;
+use sake_ssa::eval::{Refused, eval};
+use sake_ssa::ir::{Block, Node, Stop, Value};
+use sake_ssa::lift::{LIMIT, lift};
+use sake_ssa::simplify::simplify;
+
+use sake_cpu::{Reg, Width};
+use sake_ssa::ir::{Effect, Input, State, Step};
+
+use super::harness::{CODE, Ram, case, compare};
+
+/// 一つの命令で `effects` を行い、全てを値 0 にするブロック。
+fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
+    let end = u32::try_from(effects.len()).unwrap();
+    let after = State { regs: [Value(0); 8], flags: Value(0), eip: Value(0) };
+    Block { start: CODE, nodes, effects, steps: vec![Step { first: 0, end, after }], stop: Stop::Branch }
+}
+
+/// 無作為な命令の列を持ち上げたブロックと、それを簡約したブロックは、参照実行器と同じに動く。
+#[test]
+fn lifted_and_simplified_blocks_match_the_reference() {
+    let mut instructions = 0usize;
+    let mut stops = [0usize; 4];
+    let (mut lifted, mut kept) = (0usize, 0usize);
+    let mut seen = std::collections::BTreeSet::new();
+    for seed in 0..5000u64 {
+        let case = case(seed, 1usize.wrapping_add(usize::try_from(seed % 24).unwrap()));
+        let block = lift(&mut case.ram.clone(), CODE);
+        assert!(block.well_formed(), "種 {seed}: 約束が成り立たない");
+        assert!(!block.steps.is_empty(), "種 {seed}: 一つも持ち上げなかった");
+        instructions = instructions.wrapping_add(block.steps.len());
+        let slot = match block.stop {
+            Stop::Branch => 0,
+            Stop::Unlifted => 1,
+            Stop::Undecodable => 2,
+            Stop::Limit => 3,
+        };
+        stops[slot] = stops[slot].wrapping_add(1);
+        let mut eip = CODE;
+        for _ in 0..block.steps.len() {
+            let inst = sake_cpu::exec::fetch_decode(&mut case.ram.clone(), eip).unwrap();
+            let name = format!("{:?}", inst.op);
+            seen.insert(name.split(|c: char| !c.is_ascii_alphanumeric()).next().unwrap().to_owned());
+            eip = eip.wrapping_add(u32::from(inst.len));
+        }
+        compare(&block, &case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
+        let simple = simplify(&block);
+        assert!(simple.well_formed(), "種 {seed}: 簡約で約束が崩れた");
+        assert!(simple.nodes.len() <= block.nodes.len(), "種 {seed}: 簡約で値が増えた");
+        lifted = lifted.wrapping_add(block.nodes.len());
+        kept = kept.wrapping_add(simple.nodes.len());
+        compare(&simple, &case).unwrap_or_else(|error| panic!("種 {seed} (簡約): {error}"));
+    }
+    assert!(instructions > 10_000, "命令が {instructions} 個しか無い");
+    // 簡約は値の 4 割より多くを除く (定数・幅の切り詰め・使わない式)。
+    assert!(kept.wrapping_mul(5) < lifted.wrapping_mul(3), "値 {lifted} 個が {kept} 個にしか減らない");
+    // 命令の生成は、持ち上げる全ての種類の命令に届く。
+    let kinds = [
+        "Alu", "Test", "Mov", "MovExtend", "Lea", "Xchg", "Unary", "Shift", "Setcc", "Cmov", "Push", "Pop", "Leave", "Lahf", "Sahf",
+        "Flag", "Extend", "SignSplit", "Xlat", "Bswap", "Nop", "Jmp", "Jcc", "Call", "Ret", "Loop",
+    ];
+    let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.contains(*kind)).collect();
+    assert!(missing.is_empty(), "生成が届かない命令: {missing:?}");
+    assert!(stops[0] > 100 && stops[1] > 100, "終わり方が偏っている: {stops:?}");
+}
+
+/// 命令の数の上限でブロックが終わり、その次から続けられる。
+#[test]
+fn a_long_run_stops_at_the_limit() {
+    let mut ram = Ram::new();
+    // NOP (0x90) を並べる。
+    ram.bytes[..0x200].fill(0x90);
+    let block = lift(&mut ram, CODE);
+    assert_eq!((block.steps.len(), block.stop), (LIMIT, Stop::Limit));
+    let mut cpu = sake_cpu::Cpu::new(CODE);
+    let ran = eval(&block, &cpu, &mut ram).unwrap();
+    assert_eq!(ran.cpu.eip, CODE.checked_add(u32::try_from(LIMIT).unwrap()).unwrap());
+    cpu.eip = 0;
+    assert_eq!(eval(&block, &cpu, &mut ram), Err(Refused::Elsewhere));
+    cpu.eip = CODE;
+    cpu.flags = sake_cpu::Flags::from_bits(sake_cpu::Flags::TF);
+    assert_eq!(eval(&block, &cpu, &mut ram), Err(Refused::SingleStep));
+}
+
+/// 読めない命令の前で終わる。
+#[test]
+fn a_block_stops_before_an_unreadable_instruction() {
+    let mut ram = Ram::new();
+    // データの領域の手前で 1 バイトの命令が終わり、次の命令は実行できない領域にある。
+    let at = usize::try_from(super::harness::DATA.checked_sub(CODE).unwrap()).unwrap();
+    ram.bytes[at.checked_sub(2).unwrap()..at].fill(0x90);
+    let start = super::harness::DATA.checked_sub(2).unwrap();
+    let block = lift(&mut ram, start);
+    assert_eq!((block.steps.len(), block.stop), (2, Stop::Undecodable));
+    let mut probe = [0u8; 1];
+    assert!(ram.fetch(super::harness::DATA, &mut probe).is_err());
+}
+
+/// 値の番号の約束を崩したブロックは、約束の検査と実行が拒む。
+#[test]
+fn malformed_blocks_are_refused() {
+    let case = case(7, 8);
+    let block = lift(&mut case.ram.clone(), CODE);
+    assert!(block.well_formed());
+    let mut breaks: Vec<Block> = Vec::new();
+    // 後の値を使う値。
+    let mut forward = block.clone();
+    let last = Value(u32::try_from(forward.nodes.len()).unwrap());
+    forward.nodes.push(Node::Bin(sake_ssa::ir::Bin::Add, last, last));
+    breaks.push(forward);
+    // 作用の範囲が全ての作用を覆わない。
+    let mut uncovered = block.clone();
+    uncovered.effects.push(Effect::Load { width: Width::W8, addr: Value(0) });
+    breaks.push(uncovered);
+    // statepoint が無い値を指す。
+    let mut dangling = block.clone();
+    dangling.steps[0].after.eip = Value(u32::MAX);
+    breaks.push(dangling);
+    // 作用の無い読み出しの値。
+    let mut orphan = block;
+    orphan.nodes.push(Node::Load(u32::MAX));
+    breaks.push(orphan);
+    // 読み出しの番地が、その読み出しの値を使う。
+    let own = Effect::Load { width: Width::W32, addr: Value(1) };
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(0)], vec![own]));
+    // 命令の書き込みの後に読み出しがある (命令の途中でメモリが変わる)。
+    let store = Effect::Store { width: Width::W8, addr: Value(0), value: Value(0) };
+    let load = Effect::Load { width: Width::W8, addr: Value(0) };
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(1)], vec![store, load]));
+    for (at, broken) in breaks.iter().enumerate() {
+        assert!(!broken.well_formed(), "{at} 番目の崩し方を受け入れた");
+        assert_eq!(eval(broken, &case.cpu, &mut case.ram.clone()), Err(Refused::Malformed), "{at}");
+    }
+}
+
+

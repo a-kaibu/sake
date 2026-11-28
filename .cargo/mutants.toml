@@ -1,7 +1,7 @@
 # cargo-mutants の設定 (週次の CI、scripts/ci/mutants.sh)。
-# 変異させるのは製品のコード (sake-cpu と sake)。試験基盤・lint・Kani の証明 (cfg(kani) で
+# 変異させるのは製品のコード (sake-cpu、sake、sake-wasm、sake-ssa)。試験基盤・lint・Kani の証明 (cfg(kani) で
 # 通常のビルドに入らない) は変異させない。
 test_tool = "nextest"
-examine_globs = ["crates/sake-cpu/src/**/*.rs", "crates/sake/src/**/*.rs", "crates/sake-wasm/src/**/*.rs"]
+examine_globs = ["crates/sake-cpu/src/**/*.rs", "crates/sake/src/**/*.rs", "crates/sake-wasm/src/**/*.rs", "crates/sake-ssa/src/**/*.rs"]
 exclude_globs = ["crates/sake-cpu/src/proofs.rs"]
 timeout_multiplier = 3.0

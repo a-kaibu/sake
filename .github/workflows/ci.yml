@@ -58,6 +58,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: nextest を入れる
         run: cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
+      - name: SMT のソルバ (Guest SSA の翻訳の検証)
+        run: command -v z3 || sudo apt-get install -y --no-install-recommends z3
       - name: Node と wasm32
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: test
