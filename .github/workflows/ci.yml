@@ -159,5 +159,8 @@ jobs:
           key: windows
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: 実機と sake の比較 (guest/headless.golden)
+      - name: 仮想の音声装置 (guest/audio.golden のため)
+        shell: pwsh
+        run: scripts/ci/audio-device.ps1
+      - name: 実機と sake の比較 (guest/*.golden)
         run: scripts/ci/windows.sh
