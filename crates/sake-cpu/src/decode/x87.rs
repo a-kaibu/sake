@@ -13,6 +13,7 @@ use crate::inst::x87::{Arith, Constant, MoveIf, Operand, Real, StatusTo, Unary, 
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 /// D8 から DF の命令を読む (`opcode` は読み終えている)。
+#[inline(never)]
 pub(super) fn x87(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Op, DecodeError> {
     let (reg, rm) = modrm(cur, prefixes.seg)?;
     Ok(Op::X87(match rm {

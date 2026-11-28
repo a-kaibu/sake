@@ -261,9 +261,43 @@ impl Flags {
     }
 }
 
-/// 一つのスレッドの CPU の状態。
+/// 一つのスレッドの CPU の状態: 整数の部分 ([`Regs`]、`Deref` で直に触れる) と x87 の状態。
+///
+/// 一つの命令は整数の部分の写しの上で実行し、成功したら書き戻す。x87 の状態は x87 の命令の
+/// ときだけ写す (毎命令の写しを小さく保つ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cpu {
+    /// 整数のレジスタ、EIP、フラグ、セグメントの基底。
+    pub regs: Regs,
+    /// x87 の状態。
+    pub fpu: crate::fpu::Fpu,
+}
+
+impl Cpu {
+    /// 全てのレジスタが 0 で、`eip` から始まる状態 (x87 は FNINIT の後の状態)。
+    #[must_use]
+    pub const fn new(eip: u32) -> Cpu {
+        Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT }
+    }
+}
+
+impl core::ops::Deref for Cpu {
+    type Target = Regs;
+
+    fn deref(&self) -> &Regs {
+        &self.regs
+    }
+}
+
+impl core::ops::DerefMut for Cpu {
+    fn deref_mut(&mut self) -> &mut Regs {
+        &mut self.regs
+    }
+}
+
+/// CPU の整数の部分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Regs {
     eax: u32,
     ecx: u32,
     edx: u32,
@@ -280,15 +314,13 @@ pub struct Cpu {
     pub fs_base: u32,
     /// GS セグメントの基底。
     pub gs_base: u32,
-    /// x87 の状態。
-    pub fpu: crate::fpu::Fpu,
 }
 
-impl Cpu {
+impl Regs {
     /// 全てのレジスタが 0 で、`eip` から始まる状態。
     #[must_use]
-    pub const fn new(eip: u32) -> Cpu {
-        Cpu {
+    pub const fn new(eip: u32) -> Regs {
+        Regs {
             eax: 0,
             ecx: 0,
             edx: 0,
@@ -301,7 +333,6 @@ impl Cpu {
             flags: Flags::INITIAL,
             fs_base: 0,
             gs_base: 0,
-            fpu: crate::fpu::Fpu::INIT,
         }
     }
 
