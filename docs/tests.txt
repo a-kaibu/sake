@@ -1,5 +1,9 @@
 sake win::api::tests::every_disposition_has_one_meaning
 sake win::api::tests::names_are_unique_within_a_module
+sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_stage_is_ignored
+sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
+sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
+sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
 sake win::vm::tests::alloc_kinds_accept_only_reserve_and_commit
 sake win::vm::tests::every_protect_value_has_one_meaning
 sake win::vm::tests::pages_cover_partial_pages_on_both_ends

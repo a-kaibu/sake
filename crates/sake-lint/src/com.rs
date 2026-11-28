@@ -118,3 +118,34 @@ pub(crate) fn swapped(repo: &mut Repo) {
         )
     });
 }
+
+/// ゲストと受け渡す DirectDraw の構造体。
+pub(crate) const DESC_RS: &str = "crates/sake/src/win/ddraw/desc.rs";
+/// DirectDraw の互換層。
+const DDRAW_DIR: &str = "crates/sake/src/win/ddraw/";
+/// 構造体の中の位置を数で書いて読む道 (DDSCAPS2 の caps2 を 4 バイトずれた所で見た誤りの元)。
+const OFFSETS: [&str; 3] = ["fn word_at(", "word_at(&", "_at(desc, "];
+/// desc.rs の大きさの表明 (ddraw.h の sizeof)。
+const SIZES: &str = "const _: () = assert!(DESC_LEN == 124 && FORMAT_LEN == 32 && FX_LEN == 100";
+
+/// DirectDraw の構造体は desc.rs の型 (欄を宣言の順に読み書きする) だけで読み書きし、位置を数で書かない。
+pub fn ddraw_layout(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under(DDRAW_DIR, ".rs") {
+        if path == DESC_RS {
+            continue;
+        }
+        for (at, line) in text.lines().enumerate() {
+            if OFFSETS.iter().any(|offset| line.contains(offset)) || (line.contains("const DESC_") && !line.contains("use ")) {
+                report.add(path, at.saturating_add(1), "構造体の欄を位置の数で読んでいる。desc.rs の型 (Layout) で読む");
+            }
+        }
+    }
+    if !repo.text(DESC_RS).contains(SIZES) {
+        report.add(DESC_RS, 1, "構造体の大きさを ddraw.h の sizeof と照合する const の表明が無い");
+    }
+}
+
+/// 自己試験: 位置の数で語を読む関数を戻す。
+pub(crate) fn offset_reader(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/ddraw/api.rs", &["pub(super) fn word", "_at(bytes: &[u8], at: usize) -> u32 { 0 }"].concat());
+}

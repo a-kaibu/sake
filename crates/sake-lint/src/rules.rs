@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, apis, arch, com, compat, exceptions, jit, ledger, node, replay, scope, size, ssa, weekly, words};
+use crate::{Repo, Report, Rule, apis, arch, com, compat, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, weekly, words};
 
-const ROOT_MANIFEST: &str = "Cargo.toml";
+pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
 const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
@@ -159,6 +159,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[jit::direct_store, jit::own_status],
     },
     Rule {
+        id: "ddraw-layout",
+        about: "DirectDraw の構造体は desc.rs の型で欄を宣言の順に読み書きし、位置を数で書かない (大きさは sizeof と照合する)",
+        check: com::ddraw_layout,
+        breaks: &[com::offset_reader, |repo| repo.append("crates/sake/src/win/ddraw/api.rs", &["const DESC", "_CAPS: usize = 104;"].concat()), |repo| repo.edit(com::DESC_RS, |text| text.replace("DESC_LEN == 124 && ", ""))],
+    },
+    Rule {
         id: "jit-cache",
         about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
         check: jit::jit_cache,
@@ -188,7 +194,7 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "required-lints",
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",
-        check: required_lints,
+        check: lints::required_lints,
         breaks: &[
             |repo| repo.edit(ROOT_MANIFEST, |text| text.replace("unwrap_used = \"deny\"\n", "")),
             |repo| repo.edit(ROOT_MANIFEST, |text| text.replace("arithmetic_side_effects = \"deny\"", "arithmetic_side_effects = \"warn\"")),
@@ -272,7 +278,7 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "no-local-allow",
         about: "その場で lint を黙らせない (allow / expect 属性を書かない)",
-        check: no_local_allow,
+        check: lints::no_local_allow,
         breaks: &[
             |repo| repo.append(API_RS, &format!("{}(dead_code)]\nfn unused() {{}}", ["#[al", "low"].concat())),
             |repo| repo.append("crates/sake-cpu/src/lib.rs", &format!("{}(clippy::all)]", ["#![ex", "pect"].concat())),
@@ -402,73 +408,6 @@ pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
     out
 }
 
-
-/// どのクレートでも拒否する lint。
-const REQUIRED: [&str; 13] = [
-    "unsafe_code = \"forbid\"",
-    "missing_docs = \"deny\"",
-    "unwrap_used = \"deny\"",
-    "expect_used = \"deny\"",
-    "panic = \"deny\"",
-    "unreachable = \"deny\"",
-    "todo = \"deny\"",
-    "unimplemented = \"deny\"",
-    "as_conversions = \"deny\"",
-    "indexing_slicing = \"deny\"",
-    "wildcard_enum_match_arm = \"deny\"",
-    "match_wildcard_for_single_variants = \"deny\"",
-    "all = { level = \"deny\", priority = -1 }",
-];
-
-fn required_lints(repo: &Repo, report: &mut Report) {
-    let root = repo.text(ROOT_MANIFEST);
-    let all: Vec<&str> = REQUIRED.iter().copied().chain(["arithmetic_side_effects = \"deny\""]).collect();
-    for lint in &all {
-        if !root.contains(lint) {
-            report.add(ROOT_MANIFEST, 1, format!("ワークスペースの lint に `{lint}` が無い"));
-        }
-    }
-    // 自分の表を持つ crate は、docs/exceptions.toml の例外が外した lint の他は全てを持つ。
-    let ledger = exceptions::exceptions(repo, report);
-    for (path, text) in repo.under("crates/", "/Cargo.toml") {
-        let exception = exceptions::find(&ledger, "required-lints", path);
-        if text.contains("[lints]\nworkspace = true") {
-            if exception.is_some() {
-                report.add(path, 1, "ワークスペースの表を使っているのに docs/exceptions.toml に例外がある (消す)");
-            }
-            continue;
-        }
-        let Some(exception) = exception else {
-            report.add(path, 1, "`[lints] workspace = true` が無く、docs/exceptions.toml にも例外が無い");
-            continue;
-        };
-        for lint in &all {
-            let name = lint.split(' ').next().unwrap_or("");
-            let omitted = exception.omits.iter().any(|omit| omit == name);
-            match (text.contains(lint), omitted) {
-                (false, false) => report.add(path, 1, format!("lint の表に `{lint}` が無い (例外が外したのは {:?} だけ)", exception.omits)),
-                (true, true) => report.add(path, 1, format!("`{name}` は表にあるのに例外が外している (例外から消す)")),
-                (true, false) | (false, true) => {}
-            }
-        }
-    }
-}
-
-
-pub(crate) fn rust_files(repo: &Repo) -> impl Iterator<Item = (&str, &str)> {
-    repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")).chain(repo.under("fuzz/", ".rs"))
-}
-
-fn no_local_allow(repo: &Repo, report: &mut Report) {
-    let words = [["#[al", "low("].concat(), ["#![al", "low("].concat(), ["#[ex", "pect("].concat(), ["#![ex", "pect("].concat()];
-    for (path, text) in rust_files(repo) {
-        for (at, line) in text.lines().enumerate() {
-            if words.iter().any(|word| line.contains(word.as_str())) {
-                report.add(path, at.saturating_add(1), "lint をその場で黙らせない。コードを直す");
-            }
-        }
-    }
-}
 
 fn proofs_listed(repo: &Repo, report: &mut Report) {
     let mut proofs = BTreeSet::new();

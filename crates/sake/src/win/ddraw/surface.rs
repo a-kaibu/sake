@@ -3,6 +3,7 @@
 
 use super::api::*;
 use super::blit::{self, Format, Plane, Rect, Transfer};
+use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
 use super::{Clipper, Kind, Locked, Role, Surface};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -18,31 +19,24 @@ pub(super) fn screen() -> Result<Plane, End> {
 }
 
 /// 面の DDSURFACEDESC2 (実機: フラグは DDSD_CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)。
-fn describe(surface: &Surface, pointer: u32) -> Result<Vec<u8>, End> {
-    let mut desc = vec![0u8; host_len(DESC_LEN)];
+fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
     let plane = surface.plane;
-    let mut put = |at: usize, value: u32| -> Result<(), End> {
-        desc.get_mut(at..at.checked_add(4).ok_or(state("記述の位置"))?).ok_or(state("記述の位置"))?.copy_from_slice(&value.to_le_bytes());
-        Ok(())
-    };
-    put(0, DESC_LEN)?;
-    put(4, DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT)?;
-    put(8, plane.height())?;
-    put(12, plane.width())?;
-    put(16, plane.pitch())?;
-    put(DESC_SURFACE, pointer)?;
     let (flags, bits, masks) = match plane.format() {
         Format::Rgb32 => (DDPF_RGB, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]),
         Format::Indexed8 => (DDPF_RGB | DDPF_PALETTEINDEXED8, 8, [0; 4]),
     };
-    put(DESC_FORMAT, FORMAT_LEN)?;
-    put(DESC_FORMAT.saturating_add(4), flags)?;
-    put(DESC_FORMAT.saturating_add(12), bits)?;
-    for (at, mask) in [16usize, 20, 24, 28].into_iter().zip(masks) {
-        put(DESC_FORMAT.saturating_add(at), mask)?;
+    SurfaceDesc {
+        size: DESC_LEN,
+        flags: DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT,
+        height: plane.height(),
+        width: plane.width(),
+        pitch: plane.pitch(),
+        surface: pointer,
+        format: PixelFormat { size: FORMAT_LEN, flags, four_cc: 0, bits, masks },
+        caps: Caps2 { caps: surface.caps(), ..Caps2::default() },
+        ..SurfaceDesc::default()
     }
-    put(DESC_CAPS, surface.caps())?;
-    Ok(desc)
+    .bytes()
 }
 
 pub(super) fn get_surface_desc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc]: [u32; 2]) -> Result<Reply, End> {
@@ -51,7 +45,7 @@ pub(super) fn get_surface_desc(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
     if read_word(win, env, API, desc)? != DESC_LEN {
         return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
     }
-    let bytes = describe(surface(win, API, this)?, 0)?;
+    let bytes = describe(surface(win, API, this)?, 0);
     write_out(win, env, API, desc, &bytes)?;
     Ok(Reply::Return(DD_OK))
 }
@@ -99,7 +93,7 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, des
         }
         Some(_) => return Err(unsupported(API, "空か面の外へ出る Lock の矩形")),
     };
-    let bytes = describe(current, pixels.checked_add(first).ok_or(state("画素の番地"))?)?;
+    let bytes = describe(current, pixels.checked_add(first).ok_or(state("画素の番地"))?);
     write_out(win, env, API, desc, &bytes)?;
     surface_mut(win, API, this)?.locked = Some(locked);
     Ok(Reply::Return(DD_OK))
@@ -125,8 +119,7 @@ pub(super) fn set_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
         return Err(unsupported(API, "DDCKEY_SRCBLT 以外の色のキーか、キーを外す呼び出し"));
     }
     let mask = current.format().mask();
-    let bytes = read_in(win, env, API, key, 8)?;
-    let (low, high) = (word_at(&bytes, 0)?, word_at(&bytes, 4)?);
+    let ColorKey { low, high } = ColorKey::read(&read_in(win, env, API, key, ColorKey::LEN)?)?;
     if low != high || low & !mask != 0 || (mask == u32::MAX && low >> 24 != 0) {
         return Err(unsupported(API, "範囲の色のキーか、色に使わないビットのある色のキー"));
     }
@@ -140,9 +133,7 @@ pub(super) fn get_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
         return Err(unsupported(API, "DDCKEY_SRCBLT 以外の色のキー"));
     }
     let value = surface(win, API, this)?.key.ok_or(unsupported(API, "色のキーを決めていない面"))?;
-    let mut bytes = value.to_le_bytes().to_vec();
-    bytes.extend_from_slice(&value.to_le_bytes());
-    write_out(win, env, API, key, &bytes)?;
+    write_out(win, env, API, key, &ColorKey { low: value, high: value }.bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -333,11 +324,10 @@ fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>,
     pixels_of(target, API)?;
     let mask = target.format().mask();
     let plane = target.plane;
-    let bytes = read_in(win, env, API, fx, FX_LEN)?;
-    if word_at(&bytes, 0)? != FX_LEN {
+    let BltFx { size, fill_color: color, .. } = BltFx::read(&read_in(win, env, API, fx, FX_LEN)?)?;
+    if size != FX_LEN {
         return Err(unsupported(API, "DDBLTFX でない大きさ"));
     }
-    let color = word_at(&bytes, host_len(FX_FILL_COLOR))?;
     if color & !mask != 0 {
         return Err(unsupported(API, "面の画素に収まらない塗りの色"));
     }

@@ -1,6 +1,6 @@
 //! 書いて済ませないこと: 逃げの言葉のコメントと、試験を外す属性。
 
-use crate::rules::rust_files;
+use crate::lints::rust_files;
 use crate::{Repo, Report};
 
 /// 逃げの言葉の表。

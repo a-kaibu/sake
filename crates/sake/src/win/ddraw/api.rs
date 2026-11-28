@@ -4,6 +4,7 @@
 use kome::{Prot, Resource};
 
 use super::blit::{Format, Plane, Rect};
+use super::desc::{Caps2, Layout, PixelFormat, SurfaceDesc};
 use super::{Clipper, Device, Kind, Object, Palette, Role, Surface};
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
@@ -49,16 +50,7 @@ pub(super) const DDCKEY_SRCBLT: u32 = 0x8;
 const DDPCAPS_8BIT: u32 = 0x4;
 const DDPCAPS_ALLOW256: u32 = 0x40;
 
-/// DDSURFACEDESC2 の大きさと、中の位置。
-pub(super) const DESC_LEN: u32 = 124;
-pub(super) const DESC_SURFACE: usize = 36;
-pub(super) const DESC_FORMAT: usize = 72;
-pub(super) const DESC_CAPS: usize = 104;
-/// DDPIXELFORMAT の大きさ。
-pub(super) const FORMAT_LEN: u32 = 32;
-/// DDBLTFX の大きさと、塗る色の位置。
-pub(super) const FX_LEN: u32 = 100;
-pub(super) const FX_FILL_COLOR: u32 = 80;
+pub(super) use super::desc::{DESC_LEN, FORMAT_LEN, FX_LEN};
 /// 色表の色の数。
 pub(super) const COLORS: u32 = 256;
 
@@ -96,13 +88,6 @@ pub(super) fn read_word(win: &Windows, env: &mut Env<'_>, api: &'static str, add
     let bytes = read_in(win, env, api, addr, 4)?;
     let mut four = [0u8; 4];
     four.copy_from_slice(bytes.get(..4).ok_or(state("語の長さ"))?);
-    Ok(u32::from_le_bytes(four))
-}
-
-/// バイト列の `at` の位置の 32 ビットの語。
-pub(super) fn word_at(bytes: &[u8], at: usize) -> Result<u32, End> {
-    let mut four = [0u8; 4];
-    four.copy_from_slice(bytes.get(at..at.checked_add(4).ok_or(state("語の位置"))?).ok_or(state("語の位置"))?);
     Ok(u32::from_le_bytes(four))
 }
 
@@ -348,11 +333,10 @@ enum Wanted {
 }
 
 /// DDSURFACEDESC2 を読んで、作る面を決める。
-fn wanted(desc: &[u8]) -> Result<Wanted, End> {
+fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
-    let flags = word_at(desc, 4)?;
-    let caps = word_at(desc, DESC_CAPS)?;
-    if [8usize, 12, 16].iter().any(|at| word_at(desc, DESC_CAPS.saturating_add(*at)).is_ok_and(|word| word != 0)) {
+    let SurfaceDesc { flags, caps: Caps2 { caps, caps2, caps3, caps4 }, .. } = *desc;
+    if [caps2, caps3, caps4] != [0; 3] {
         return Err(unsupported(API, "DDSCAPS2 の caps2・caps3・caps4"));
     }
     if flags == DDSD_CAPS && caps == super::DDSCAPS_PRIMARYSURFACE {
@@ -371,16 +355,14 @@ fn wanted(desc: &[u8]) -> Result<Wanted, End> {
         // 形式を指定しない面は表示の形式 (実機: 32 ビットの RGB)。
         Format::Rgb32
     } else {
-        let field = |at: usize| word_at(desc, DESC_FORMAT.saturating_add(at));
-        let (size, pf, four_cc, bits) = (field(0)?, field(4)?, field(8)?, field(12)?);
-        let masks = [field(16)?, field(20)?, field(24)?, field(28)?];
-        match (size, pf, four_cc, bits, masks) {
+        let PixelFormat { size, flags, four_cc, bits, masks } = desc.format;
+        match (size, flags, four_cc, bits, masks) {
             (FORMAT_LEN, DDPF_RGB, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]) => Format::Rgb32,
             (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
             _other => return Err(unsupported(API, "32 ビットの RGB と 8 ビットの色表以外の画素の形式")),
         }
     };
-    let plane = Plane::surface(word_at(desc, 12)?, word_at(desc, 8)?, format).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+    let plane = Plane::surface(desc.width, desc.height, format).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
     Ok(Wanted::Offscreen { plane, video })
 }
 
@@ -394,7 +376,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
         return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
     }
     let bytes = read_in(win, env, API, desc, DESC_LEN)?;
-    let surface = match wanted(&bytes)? {
+    let surface = match wanted(&SurfaceDesc::read(&bytes)?)? {
         Wanted::Primary => {
             if level.is_none() {
                 return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
@@ -425,3 +407,33 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     Ok(Reply::Return(DD_OK))
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    /// システムメモリのオフスクリーン面 (幅 `width`・高さ `height`) を求める記述。
+    fn offscreen(width: u32, height: u32) -> SurfaceDesc {
+        let caps = Caps2 { caps: super::super::DDSCAPS_OFFSCREENPLAIN | super::super::DDSCAPS_SYSTEMMEMORY, ..Caps2::default() };
+        SurfaceDesc { size: DESC_LEN, flags: DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT, width, height, caps, ..SurfaceDesc::default() }
+    }
+
+    proptest! {
+        /// DDSCAPS2 の caps2・caps3・caps4 のどれかが 0 でなければ扱わない使い方で、
+        /// dwTextureStage (DDSD_TEXTURESTAGE が無ければ読まない欄) は面を変えない。
+        #[test]
+        fn each_extra_caps_word_is_refused_and_the_texture_stage_is_ignored(which in 0usize..3, value in 1u32.., stage in any::<u32>(), width in 1u32..64, height in 1u32..64) {
+            let mut desc = offscreen(width, height);
+            match which {
+                0 => desc.caps.caps2 = value,
+                1 => desc.caps.caps3 = value,
+                _ => desc.caps.caps4 = value,
+            }
+            prop_assert!(matches!(wanted(&desc), Err(End::Unsupported(_))));
+            let staged = SurfaceDesc { texture_stage: stage, ..offscreen(width, height) };
+            let Ok(Wanted::Offscreen { plane, video: false }) = wanted(&staged) else { return Err(TestCaseError::fail("面にならない")) };
+            prop_assert_eq!((plane.width(), plane.height()), (width, height));
+        }
+    }
+}

@@ -7,6 +7,7 @@
 
 pub mod api;
 pub mod blit;
+mod desc;
 mod surface;
 pub mod vtables;
 

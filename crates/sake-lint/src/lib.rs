@@ -16,6 +16,7 @@ mod guest;
 mod jit;
 mod ledger;
 mod lifetime;
+mod lints;
 mod node;
 mod replay;
 mod rules;
