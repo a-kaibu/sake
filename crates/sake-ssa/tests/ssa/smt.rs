@@ -3,7 +3,7 @@
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};
 use sake_cpu::{Flags, Width};
 use sake_ssa::dedupe::dedupe_loads;
-use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Value};
+use sake_ssa::ir::{Code, Bin, Block, Effect, Node, State, Step, Stop, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::{equivalence, outcome};
@@ -127,10 +127,17 @@ fn simplify_is_equivalent_on_guest_code() {
 fn all_same_outcome(pairs: &[(String, Block, Block)], fewer: usize) {
     let removed: usize = pairs.iter().map(|(_, a, b)| a.effects.len().checked_sub(b.effects.len()).unwrap()).sum();
     assert!(removed >= fewer, "作用が {removed} 個しか減らない");
-    let queries: Vec<String> = pairs.iter().map(|(_, a, b)| outcome(a, b).unwrap()).collect();
+    let mut names = Vec::new();
+    let mut queries = Vec::new();
+    for (name, a, b) in pairs {
+        for query in outcome(a, b).unwrap() {
+            names.push(name);
+            queries.push(query);
+        }
+    }
     let answers = z3(&queries);
-    assert_eq!(answers.len(), pairs.len(), "z3 の答えの数: {answers:?}");
-    for ((name, _, _), answer) in pairs.iter().zip(&answers) {
+    assert_eq!(answers.len(), queries.len(), "z3 の答えの数: {answers:?}");
+    for (name, answer) in names.iter().zip(&answers) {
         assert_eq!(answer, "unsat", "{name}: 重複ロードの削減の前後が同じ結果にならない");
     }
 }
@@ -149,6 +156,15 @@ fn dedupe_loads_is_equivalent_on_stack_blocks() {
     all_same_outcome(&pairs, 50);
 }
 
+/// 問いの並びを足す: 補題の問いは `unsat`、最後の問いは `last` の答えになるはず。
+fn ask(queries: &mut Vec<String>, expected: &mut Vec<(u64, &'static str, &'static str)>, asked: Vec<String>, last: (u64, &'static str, &'static str)) {
+    let lemmas = asked.len().checked_sub(1).unwrap();
+    for (at, query) in asked.into_iter().enumerate() {
+        queries.push(query);
+        expected.push(if at < lemmas { (last.0, "補題", "unsat") } else { last });
+    }
+}
+
 /// メモリの模型つきの問いは違いを見逃さない: 読み出しを定数にした、書き込みを除いた、書き込みの
 /// 番地を変えたブロックは、同じ結果にならない。同じブロックどうしは同じ結果になる。
 #[test]
@@ -158,15 +174,13 @@ fn outcome_finds_a_wrong_transformation() {
     for seed in 0..20u64 {
         let case = stack_case(seed.wrapping_add(40_000));
         let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
-        queries.push(outcome(&block, &block).unwrap());
-        expected.push((seed, "同じ", "unsat"));
+        ask(&mut queries, &mut expected, outcome(&block, &block).unwrap(), (seed, "同じ", "unsat"));
         // 最初の読み出しの値を 0 にする (読み出しの作用は残す)。
         if let Some(at) = block.nodes.iter().position(|node| matches!(node, Node::Load(_))) {
             let mut constant = block.clone();
             constant.nodes[at] = Node::Const(0);
             if constant.well_formed() {
-                queries.push(outcome(&block, &constant).unwrap());
-                expected.push((seed, "読み出しを定数に", "sat"));
+                ask(&mut queries, &mut expected, outcome(&block, &constant).unwrap(), (seed, "読み出しを定数に", "sat"));
             }
         }
         // 最初の書き込みを除く。
@@ -184,8 +198,7 @@ fn outcome_finds_a_wrong_transformation() {
                 step.end = if step.end > at { step.end.wrapping_sub(1) } else { step.end };
             }
             assert!(dropped.well_formed(), "種 {seed}");
-            queries.push(outcome(&block, &dropped).unwrap());
-            expected.push((seed, "書き込みを除く", "sat"));
+            ask(&mut queries, &mut expected, outcome(&block, &dropped).unwrap(), (seed, "書き込みを除く", "sat"));
             // 書き込みの番地に 1 を足す。
             let mut moved = block.clone();
             let one = Value(u32::try_from(moved.nodes.len()).unwrap());
@@ -195,8 +208,7 @@ fn outcome_finds_a_wrong_transformation() {
                 *addr = Value(one.0.wrapping_add(1));
             }
             assert!(moved.well_formed(), "種 {seed}");
-            queries.push(outcome(&block, &moved).unwrap());
-            expected.push((seed, "書き込みの番地を変える", "sat"));
+            ask(&mut queries, &mut expected, outcome(&block, &moved).unwrap(), (seed, "書き込みの番地を変える", "sat"));
         }
     }
     let answers = z3(&queries);
@@ -209,7 +221,7 @@ fn outcome_finds_a_wrong_transformation() {
 /// 一つの命令で、全てのレジスタ・EFLAGS・EIP を値 `value` にするブロック。
 fn constant_block(nodes: Vec<Node>, value: Value) -> Block {
     let after = State { regs: [value; 8], flags: value, eip: value };
-    Block { start: CODE, end: CODE, nodes, effects: Vec::new(), steps: vec![Step { first: 0, end: 0, after }], stop: Stop::Branch }
+    Block { start: CODE, code: Code { start: CODE, bytes: 0 }, nodes, effects: Vec::new(), steps: vec![Step { first: 0, end: 0, after }], stop: Stop::Branch }
 }
 
 /// 問いの式の意味は実行 (Bin::apply、選択) と同じである: 定数の演算と、その値の定数は同値で、
@@ -280,4 +292,6 @@ fn smt_finds_a_wrong_transformation() {
     assert_eq!(answers.len(), queries.len());
     assert!(answers.iter().all(|answer| answer == "sat"), "違いを見逃した: {answers:?}");
 }
+
+
 

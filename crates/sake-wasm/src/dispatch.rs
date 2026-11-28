@@ -83,8 +83,8 @@ enum Tier {
 
 /// `block` が占める頁と、今の世代。
 fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(u32, Generation)> {
-    let first = block.start >> PAGE_BITS;
-    let last = block.start.wrapping_add(block.bytes.saturating_sub(1)) >> PAGE_BITS;
+    let first = block.code.start >> PAGE_BITS;
+    let last = block.code.start.wrapping_add(block.code.bytes.saturating_sub(1)) >> PAGE_BITS;
     let mut pages = vec![(first, bus.generation(first))];
     let mut page = first;
     while page != last {
@@ -264,7 +264,8 @@ impl<E, M> Translator<E, M> {
         let lifted = sake_ssa::simplify::simplify(&sake_ssa::dedupe::dedupe_loads(&simple));
         let Some(wasm) = crate::tier::module(&lifted) else { return Ok(()) };
         let insts = lifted.steps.len();
-        let block = Block { start: eip, end: lifted.end, insts, bytes: lifted.end.wrapping_sub(eip), wasm };
+        let code = Span { start: lifted.code.start, bytes: lifted.code.bytes };
+        let block = Block { start: eip, insts, code, wasm };
         if block.wasm.len() > self.limits.bytes {
             return Ok(());
         }
@@ -317,7 +318,7 @@ impl<E, M> Translator<E, M> {
             let Some(entry) = self.blocks.get(&eip) else { continue };
             let module = &entry.module;
             let optimized = entry.tier == Tier::Optimized;
-            let code = Span { start: entry.block.start, bytes: entry.block.bytes };
+            let code = entry.block.code;
             let left = budget.saturating_sub(steps);
             let called = self.engine.call(module, cpu, bus, left, code).map_err(Broken::Engine)?;
             self.stats.calls = self.stats.calls.saturating_add(1);

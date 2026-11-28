@@ -169,13 +169,22 @@ pub enum Stop {
     Gate,
 }
 
+/// 命令が占めるバイトの範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Code {
+    /// 最初のバイト。
+    pub start: u32,
+    /// バイト数 (アドレスは 32 ビットで回る)。
+    pub bytes: u32,
+}
+
 /// 一つのブロック。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Block {
     /// 最初の命令のアドレス。
     pub start: u32,
-    /// 最後の命令の次のアドレス (命令は `start` から `end` の手前までを続けて占める)。
-    pub end: u32,
+    /// 命令が占めるバイトを覆う範囲 (書き換えの検出に使う)。
+    pub code: Code,
     /// 値。
     pub nodes: Vec<Node>,
     /// メモリの作用 (命令の順)。

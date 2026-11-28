@@ -155,7 +155,7 @@ fn rebuild(block: &Block, nodes: Vec<Node>, map: impl Fn(Value) -> Value) -> Blo
         })
         .collect();
     let steps = block.steps.iter().map(|step| Step { after: step.after.map(&map), ..*step }).collect();
-    Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop }
+    Block { start: block.start, code: block.code, nodes, effects, steps, stop: block.stop }
 }
 
 /// 作用と statepoint から辿れない値を除く。

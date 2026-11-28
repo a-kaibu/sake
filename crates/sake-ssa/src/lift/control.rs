@@ -3,8 +3,29 @@
 use sake_cpu::inst::{FlagOp, LoopKind, Op, Target};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
-use super::{AH, Exec, LAHF, accumulator};
-use crate::ir::{Bin, Value};
+use super::{AH, Exec, LAHF, Lifter, PAGE_BITS, accumulator};
+use crate::alias::stored;
+use crate::ir::{Bin, Node, Value};
+
+impl Lifter {
+    /// 最後の命令 (分岐) の行き先を続けて持ち上げてよいなら、その行き先。行き先が定数か、同じ番地・
+    /// 同じ幅の前の書き込みが書いた定数を読んだ値で、`start` と同じ頁にあり、`start` でも
+    /// `visited` のアドレスでもないとき。
+    pub(super) fn follow(&self, start: u32, visited: &[u32]) -> Option<u32> {
+        let eip = self.steps.last()?.after.eip;
+        let constant = |value: Value| match self.b.nodes.get(value.index()).copied() {
+            Some(Node::Const(k)) => Some(k),
+            Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Select(..)) | None => None,
+        };
+        let target = match self.b.nodes.get(eip.index()).copied()? {
+            Node::Const(k) => k,
+            Node::Load(k) => constant(stored(&self.b.nodes, &self.b.effects, usize::try_from(k).ok()?)?)?,
+            Node::Input(_) | Node::Bin(..) | Node::Select(..) => return None,
+        };
+        let same_page = target >> PAGE_BITS == start >> PAGE_BITS;
+        (same_page && target != start && !visited.contains(&target)).then_some(target)
+    }
+}
 
 impl Exec<'_> {
     /// フラグ・累算器・バイトの並びの命令。持ち上げない命令なら `false`。

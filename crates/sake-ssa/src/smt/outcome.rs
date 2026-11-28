@@ -14,6 +14,7 @@ use core::fmt::Write;
 use sake_cpu::{Reg, Width};
 
 use super::{Shape, expr, input_name};
+use crate::alias::Earlier;
 use crate::ir::{Block, Effect, Input, Node};
 
 fn predicate(effect: Effect) -> String {
@@ -119,21 +120,8 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     Ok(())
 }
 
-/// 二つのブロックの結果が違う場合があるかの問い。ソルバが `unsat` と答えれば、同じ結果になる。
-///
-/// # Errors
-///
-/// 最初のアドレス・終わった理由・命令の数が違うか、約束が成り立たなければ [`Shape`]。
-pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
-    if !a.well_formed() || !b.well_formed() {
-        return Err(Shape::Malformed);
-    }
-    if a.start != b.start || a.stop != b.stop {
-        return Err(Shape::Entry);
-    }
-    if a.steps.len() != b.steps.len() {
-        return Err(Shape::Steps);
-    }
+/// 入口の状態・メモリ・アクセスの成否の宣言。
+fn header() -> String {
     let mut out = String::from("(set-logic QF_AUFBV)\n");
     let inputs = Reg::ALL.map(Input::Reg).into_iter().chain([Input::Flags, Input::FsBase, Input::GsBase]);
     for input in inputs {
@@ -147,8 +135,65 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
             out.push_str(&alloc::format!("(declare-fun ok{kind}{bits} ((_ BitVec 32)) Bool)\n"));
         }
     }
+    out
+}
+
+/// ブロック `block` (名前の頭 `p`) の補題: 前の同じ番地・同じ幅の読み出しか書き込みと同じ値を読むと
+/// [`crate::alias::earlier`] が見る読み出しの値は、前の読み出しの値か、書いた値の下位の幅に等しい。
+/// 式の並び。
+fn lemmas(p: char, block: &Block) -> Vec<String> {
+    let mut out = Vec::new();
+    for (k, effect) in block.effects.iter().enumerate() {
+        let same = match crate::alias::earlier(&block.nodes, &block.effects, k) {
+            Some(Earlier::Load(j)) => alloc::format!("{p}l{j}"),
+            Some(Earlier::Store(value)) => match effect.width() {
+                Width::W32 => alloc::format!("{p}{}", value.0),
+                Width::W8 | Width::W16 => alloc::format!("(bvand {p}{} #x{:08x})", value.0, effect.width().mask()),
+            },
+            None => continue,
+        };
+        out.push(alloc::format!("(= {p}l{k} {same})"));
+    }
+    out
+}
+
+/// 二つのブロックの結果が違う場合があるかの問いの並び。ソルバが全てに `unsat` と答えれば、同じ
+/// 結果になる。
+///
+/// 最後の問いの前の問いは、それぞれのブロックの補題 (書いた値を読む読み出しの値) が常に成り立つ
+/// ことを確かめ、最後の問いは補題を仮定して結果の違いを問う (補題はソルバの手間を減らすためで、
+/// 補題が成り立つことも問いが確かめるので、答えの正しさは補題の作り方に依らない)。
+///
+/// # Errors
+///
+/// 最初のアドレス・終わった理由・命令の数が違うか、約束が成り立たなければ [`Shape`]。
+pub fn outcome(a: &Block, b: &Block) -> Result<Vec<String>, Shape> {
+    if !a.well_formed() || !b.well_formed() {
+        return Err(Shape::Malformed);
+    }
+    if a.start != b.start || a.stop != b.stop {
+        return Err(Shape::Entry);
+    }
+    if a.steps.len() != b.steps.len() {
+        return Err(Shape::Steps);
+    }
+    let mut queries = Vec::new();
+    let mut assumed = String::new();
+    for (p, block) in [('a', a), ('b', b)] {
+        let lemmas = lemmas(p, block);
+        if lemmas.is_empty() {
+            continue;
+        }
+        let mut query = header();
+        define(&mut query, p, block)?;
+        query.push_str(&alloc::format!("(assert (not (and {})))\n(check-sat)\n", lemmas.join(" ")));
+        queries.push(query);
+        assumed.push_str(&alloc::format!("(assert (and {}))\n", lemmas.join(" ")));
+    }
+    let mut out = header();
     define(&mut out, 'a', a)?;
     define(&mut out, 'b', b)?;
+    out.push_str(&assumed);
     out.push_str("(assert (or false");
     for (i, (x, y)) in a.steps.iter().zip(&b.steps).enumerate() {
         out.push_str(&alloc::format!("\n  (distinct adone{i} bdone{i})"));
@@ -159,5 +204,6 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     }
     out.push_str("\n  (distinct afault bfault)\n  (distinct aaccess baccess)");
     out.push_str("))\n(check-sat)\n");
-    Ok(out)
+    queries.push(out);
+    Ok(queries)
 }

@@ -3,6 +3,7 @@
 use sake_cpu::exec::{Bus, Gate, fetch_decode};
 use sake_cpu::inst::{Inst, Op};
 
+use crate::abi::Span;
 use crate::emit::{self, TargetProfile};
 
 /// 翻訳したブロック。
@@ -10,12 +11,10 @@ use crate::emit::{self, TargetProfile};
 pub struct Block {
     /// 最初の命令のアドレス。
     pub start: u32,
-    /// ブロックの後の EIP (最後の命令が制御を移さないとき)。
-    pub end: u32,
     /// 命令の数。
     pub insts: usize,
-    /// 命令が占めるバイト数 (書き換えの検出の範囲)。
-    pub bytes: u32,
+    /// 命令が占めるバイトを覆う範囲 (書き換えの検出の範囲)。
+    pub code: Span,
     /// module。
     pub wasm: Vec<u8>,
 }
@@ -80,5 +79,5 @@ pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: Tar
     if insts.is_empty() {
         return None;
     }
-    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(&insts, at) })
+    Some(Block { start: eip, insts: insts.len(), code: Span { start: eip, bytes }, wasm: emit::module(&insts, at) })
 }

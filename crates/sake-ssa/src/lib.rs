@@ -20,6 +20,7 @@
 
 extern crate alloc;
 
+pub(crate) mod alias;
 mod build;
 pub mod dedupe;
 pub mod eval;

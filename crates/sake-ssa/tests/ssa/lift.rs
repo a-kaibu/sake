@@ -2,7 +2,7 @@
 
 use sake_cpu::exec::Bus;
 use sake_ssa::eval::{Refused, eval};
-use sake_ssa::ir::{Block, Node, Stop, Value};
+use sake_ssa::ir::{Code, Block, Node, Stop, Value};
 use sake_ssa::lift::{LIMIT, lift};
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::simplify::simplify;
@@ -16,7 +16,7 @@ use super::harness::{CODE, Ram, case, compare, stack_case};
 fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
     let end = u32::try_from(effects.len()).unwrap();
     let after = State { regs: [Value(0); 8], flags: Value(0), eip: Value(0) };
-    Block { start: CODE, end: CODE, nodes, effects, steps: vec![Step { first: 0, end, after }], stop: Stop::Branch }
+    Block { start: CODE, code: Code { start: CODE, bytes: 0 }, nodes, effects, steps: vec![Step { first: 0, end, after }], stop: Stop::Branch }
 }
 
 /// 無作為な命令の列を持ち上げたブロックと、それを簡約したブロックは、参照実行器と同じに動く。

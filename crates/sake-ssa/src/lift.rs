@@ -12,14 +12,15 @@ use sake_cpu::inst::{Alu, Count, MemRef, Op, Place, Seg, Unary, Value as Operand
 use sake_cpu::{Flags, Part, Reg, RegRef, Width};
 
 use crate::build::{Builder, Shift3};
-use crate::ir::{Bin, Block, Effect, Input, Node, State, Step, Stop, Value};
+use crate::ir::{Bin, Block, Code, Effect, Input, Node, State, Step, Stop, Value};
 
 mod control;
 
 /// 一つのブロックの命令の数の上限。
 pub const LIMIT: usize = 64;
 
-/// 分岐・呼び出し・復帰か (持ち上げたら、ブロックはこの命令で終わる)。
+/// 分岐・呼び出し・復帰か (持ち上げたら、行き先が一つに決まって続けて辿れる時のほかは、ブロックは
+/// この命令で終わる)。
 #[must_use]
 pub const fn branches(op: Op) -> bool {
     match op {
@@ -73,6 +74,10 @@ const fn shift3(op: Shift) -> Option<Shift3> {
 
 /// `start` からのブロックを作る。命令は `bus` から読む (読めない命令の前で終わる)。`gate` の範囲に
 /// ある命令 (最初の命令を除く) の前でも終わる。
+///
+/// 分岐の行き先が一つの定数に決まれば (直接の jmp・call と、同じブロックの call が積んだ戻り先へ
+/// 戻る ret)、行き先が最初の命令と同じ頁にあり、まだ持ち上げていないアドレスで、最初の命令でない
+/// 限り、その先を続けて持ち上げる (呼び出しの境を越えたブロック)。
 pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
     let mut b = Builder::default();
     let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
@@ -81,6 +86,8 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
     let gs = b.push(Node::Input(Input::GsBase));
     let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new() };
     let mut eip = start;
+    let mut cover = Cover::new(start);
+    let mut visited: Vec<u32> = Vec::new();
     let stop = loop {
         if lifter.steps.len() >= LIMIT {
             break Stop::Limit;
@@ -93,12 +100,46 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
         if !lifter.instruction(inst.op, next) {
             break Stop::Unlifted;
         }
+        cover.add(eip, inst.len);
+        visited.push(eip);
         eip = next;
         if branches(inst.op) {
-            break Stop::Branch;
+            match lifter.follow(start, &visited) {
+                Some(target) => eip = target,
+                None => break Stop::Branch,
+            }
         }
     };
-    Block { start, end: eip, nodes: lifter.b.nodes, effects: lifter.b.effects, steps: lifter.steps, stop }
+    Block { start, code: cover.code(), nodes: lifter.b.nodes, effects: lifter.b.effects, steps: lifter.steps, stop }
+}
+
+/// 頁の大きさのビット数。
+const PAGE_BITS: u32 = 12;
+
+/// 持ち上げた命令のバイトを覆う範囲。最初の命令の頁の先頭からの位置で持つ (続けて辿る分岐の先は
+/// 同じ頁にあり、命令の数は [`LIMIT`] までなので、位置は回らない)。
+struct Cover {
+    page: u32,
+    low: u32,
+    high: u32,
+}
+
+impl Cover {
+    const fn new(start: u32) -> Self {
+        let page = start >> PAGE_BITS << PAGE_BITS;
+        let at = start.wrapping_sub(page);
+        Self { page, low: at, high: at }
+    }
+
+    fn add(&mut self, eip: u32, len: u8) {
+        let at = eip.wrapping_sub(self.page);
+        self.low = self.low.min(at);
+        self.high = self.high.max(at.saturating_add(u32::from(len)));
+    }
+
+    const fn code(&self) -> Code {
+        Code { start: self.page.wrapping_add(self.low), bytes: self.high.saturating_sub(self.low) }
+    }
 }
 
 /// レジスタと EFLAGS の値。
