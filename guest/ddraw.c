@@ -257,6 +257,46 @@ void entry(void) {
     line("fill.empty", (DWORD)fill(image, 10, 10, 10, 20, 0x00445566u));
     pixels("image.fill", image, 4);
 
+    /* 行の幅が端数の面、画素の形式を指定しない面、ビデオメモリの面。 */
+    {
+        SURFACE *odd = offscreen("odd32", dd, 33, 5, 32);
+        if (odd != NULL) {
+            pixels("odd32.pixels", odd, 4);
+            line("odd32.release", odd->vtbl->release(odd));
+        }
+        odd = offscreen("odd8", dd, 13, 3, 8);
+        if (odd != NULL) {
+            pixels("odd8.pixels", odd, 1);
+            line("odd8.release", odd->vtbl->release(odd));
+        }
+        zero(&d, sizeof d);
+        d.size = sizeof d;
+        d.flags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
+        d.width = 17;
+        d.height = 3;
+        d.caps.caps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
+        odd = NULL;
+        line("plain", (DWORD)dd->vtbl->create_surface(dd, &d, &odd, NULL));
+        if (odd != NULL) {
+            desc("plain.desc", odd);
+            pixels("plain.pixels", odd, 4);
+            line("plain.release", odd->vtbl->release(odd));
+        }
+        d.caps.caps = DDSCAPS_OFFSCREENPLAIN;
+        odd = NULL;
+        line("video", (DWORD)dd->vtbl->create_surface(dd, &d, &odd, NULL));
+        if (odd != NULL) {
+            desc("video.desc", odd);
+            line("video.lost", (DWORD)odd->vtbl->is_lost(odd));
+            line("video.release", odd->vtbl->release(odd));
+        }
+    }
+    zero(&d, sizeof d);
+    d.size = sizeof d;
+    line("primary.size.desc", (DWORD)primary->vtbl->get_surface_desc(primary, &d));
+    line("primary.size", d.width << 16 | d.height);
+    line("primary.pitch", (DWORD)d.pitch);
+
     /* 転送: 同じ大きさ、拡大、BltFast、色のキー。 */
     copy = offscreen("copy", dd, 64, 48, 32);
     line("copy.fill", (DWORD)fill(copy, 0, 0, 64, 48, 0x00808080u));
