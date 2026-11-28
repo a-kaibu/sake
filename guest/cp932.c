@@ -359,6 +359,36 @@ static void contracts(void) {
     api_wide("mb.bad_flags", MultiByteToWideChar(CP, 0x100, sjis, -1, wide, 16), wide, 0);
     SetLastError(0);
     api_wide("mb.bad_code_page", MultiByteToWideChar(12345, 0, sjis, -1, wide, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.null_out", MultiByteToWideChar(CP, 0, sjis, -1, NULL, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.flags_and_page", MultiByteToWideChar(12345, 0x100, sjis, -1, wide, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.flags_and_zero", MultiByteToWideChar(CP, 0x100, sjis, 0, wide, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.page_and_zero", MultiByteToWideChar(12345, 0, sjis, 0, wide, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.null_and_zero", MultiByteToWideChar(CP, 0, NULL, 0, wide, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.null_and_flags", MultiByteToWideChar(CP, 0x100, NULL, 3, wide, 16), wide, 0);
+    /* 変換できない列の前の文字を書くか、足りない入れ物とどちらが先か、大きさを問うときはどうか。 */
+    {
+        static const char broken[] = "AB\x81";
+        for (i = 0; i < 16; i++) {
+            wide[i] = 0xAAAA;
+        }
+        SetLastError(0);
+        api_wide("mb.strict_partial", MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, broken, 3, wide, 16), wide, 3);
+        for (i = 0; i < 16; i++) {
+            wide[i] = 0xAAAA;
+        }
+        SetLastError(0);
+        api_wide("mb.strict_and_short", MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, broken, 3, wide, 1), wide, 2);
+        SetLastError(0);
+        api_wide("mb.strict_size", MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, broken, 3, NULL, 0), wide, 0);
+        SetLastError(0);
+        api_wide("mb.loose_size", MultiByteToWideChar(CP, 0, broken, 3, NULL, 0), wide, 0);
+    }
 
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
@@ -410,6 +440,49 @@ static void contracts(void) {
     api_text("wc.bad_flags", WideCharToMultiByte(CP, 0x8, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
     SetLastError(0);
     api_text("wc.bad_code_page", WideCharToMultiByte(12345, 0, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_text("wc.null_out", WideCharToMultiByte(CP, 0, unicode, -1, NULL, 32, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_text("wc.flags_and_page", WideCharToMultiByte(12345, 0x8, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_text("wc.flags_and_zero", WideCharToMultiByte(CP, 0x8, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_text("wc.page_and_zero", WideCharToMultiByte(12345, 0, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_text("wc.null_and_zero", WideCharToMultiByte(CP, 0, NULL, 0, (char *)text, 32, NULL, NULL), text, 0, 0);
+    /* 大きさを問うときの used、足りない入れ物の used、2 バイトの既定の文字、長い既定の文字。 */
+    used = 7;
+    SetLastError(0);
+    api_text("wc.size_used", WideCharToMultiByte(CP, 0, odd, -1, NULL, 0, NULL, &used), text, 0, used);
+    for (i = 0; i < 32; i++) {
+        text[i] = 0xAA;
+    }
+    used = 7;
+    SetLastError(0);
+    api_text("wc.short_used", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 3, NULL, &used), text, 5, used);
+    for (i = 0; i < 32; i++) {
+        text[i] = 0xAA;
+    }
+    used = 7;
+    SetLastError(0);
+    api_text("wc.default_dbcs", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "\x81\x40", &used), text, 12, used);
+    for (i = 0; i < 32; i++) {
+        text[i] = 0xAA;
+    }
+    used = 7;
+    SetLastError(0);
+    api_text("wc.default_long", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "#$", &used), text, 12, used);
+    for (i = 0; i < 32; i++) {
+        text[i] = 0xAA;
+    }
+    used = 7;
+    SetLastError(0);
+    api_text("wc.default_lead_only", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "\x81", &used), text, 12, used);
+    {
+        static const WCHAR pair[] = {0x0041, 0xd83d, 0xde00, 0x0042, 0};
+        SetLastError(0);
+        api_text("wc.surrogate_size", WideCharToMultiByte(CP, 0, pair, -1, NULL, 0, NULL, NULL), text, 0, 0);
+    }
     /* フラグの一つずつ。 */
     {
         static const DWORD MB_FLAGS[] = {0x1, 0x2, 0x4, 0x9, 0x10, 0x20, 0x40, 0x80, 0x100, 0x80000000u};
