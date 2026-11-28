@@ -123,3 +123,30 @@ fn registers_the_loop_keeps_are_not_written_back() {
         assert!(stores_to(&wasm, changed) >= 4, "{changed}");
     }
 }
+
+/// `imul eax, ecx; add eax, 1; dec ecx; jnz 先頭; hlt`: 最初の命令を持ち上げない (IMUL) ブロックは、その
+/// 命令だけのブロックに作り直され、続きの `add` からのブロックが最適化の段へ上がる。どの回でも参照実行器と
+/// 等しい。
+#[test]
+fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
+    use sake_cpu::{Cpu, Reg};
+    const CODE: [u8; 10] = [0x0F, 0xAF, 0xC1, 0x83, 0xC0, 0x01, 0x49, 0x75, 0xF7, 0xF4];
+    let mut ram = super::harness::Ram::new(false);
+    ram.bytes[..CODE.len()].copy_from_slice(&CODE);
+    let mut translator = eager();
+    let mut start = Cpu::new(super::harness::CODE);
+    start.set_reg(Reg::Ecx, 50);
+    start.set_reg(Reg::Eax, 3);
+    let (mut cpu, mut memory) = (start, ram.clone());
+    let expected = sake_cpu::exec::run(&mut cpu, &mut memory, None, 1000);
+    for _ in 0..3 {
+        let (mut got_cpu, mut got_memory) = (start, ram.clone());
+        let got = translator.run(&mut got_cpu, &mut got_memory, None, 1000).unwrap();
+        assert_eq!((got, got_cpu), (expected, cpu));
+        assert!(got_memory == memory);
+    }
+    let rest = super::harness::CODE.wrapping_add(3);
+    assert_eq!(translator.block(super::harness::CODE).map(|block| block.insts), Some(1));
+    assert!(translator.block(rest).is_some_and(|block| block.insts == 3), "{:?}", translator.block(rest));
+    assert!(translator.stats().optimized_steps > 50, "{:?}", translator.stats());
+}

@@ -29,9 +29,9 @@
         "memory_calls": 35,
         "helper_calls": 1252,
         "block_calls": 504,
-        "load_ms": 6.595492,
-        "run_ms": 26.434779,
-        "instantiate_ms": 2.163547
+        "load_ms": 5.017567,
+        "run_ms": 22.798499,
+        "instantiate_ms": 1.329562
       }
     },
     "headless_reference": {
@@ -48,8 +48,8 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 3.751608,
-        "run_ms": 146.58603,
+        "load_ms": 3.895586,
+        "run_ms": 131.381399,
         "instantiate_ms": 0
       }
     },
@@ -58,18 +58,18 @@
       "translate": true,
       "baseline": {
         "steps": 2664012,
-        "translated": 56,
+        "translated": 67,
         "invalidated": 0,
-        "blocks": 56,
-        "wasm_bytes": 148222,
-        "engine_bytes": 148222,
+        "blocks": 62,
+        "wasm_bytes": 158002,
+        "engine_bytes": 158002,
         "peak_guest_bytes": 1138688,
         "memory_calls": 18,
-        "helper_calls": 149253,
-        "block_calls": 1378,
-        "load_ms": 2.985046,
-        "run_ms": 28.042404,
-        "instantiate_ms": 5.049876
+        "helper_calls": 40681,
+        "block_calls": 1618,
+        "load_ms": 3.193226,
+        "run_ms": 27.600482,
+        "instantiate_ms": 6.187874
       }
     },
     "compute_reference": {
@@ -86,8 +86,8 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 3.494722,
-        "run_ms": 337.747909,
+        "load_ms": 3.783359,
+        "run_ms": 336.432056,
         "instantiate_ms": 0
       }
     }

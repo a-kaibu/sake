@@ -433,11 +433,31 @@ impl<E, M> Translator<E, M> {
         if block.wasm.len() > self.limits.bytes {
             return Ok(false);
         }
-        self.make_room(bus, block.wasm.len());
-        let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
         self.stats.translated = self.stats.translated.saturating_add(1);
         let tier = if self.profile.tier_up.is_some() { Tier::Baseline(0) } else { Tier::Settled };
+        self.load(bus, block, gate, tier)
+    }
+
+    /// `block` を読み込んで置く (上限に届くなら先に表を空にする)。置けなければ `false`。
+    fn load<B: Backing>(&mut self, bus: &mut B, block: Block, gate: Option<Gate>, tier: Tier) -> Result<bool, Broken<E::Error>>
+    where
+        E: Engine<B, Module = M>,
+    {
+        self.make_room(bus, block.wasm.len());
+        let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
         Ok(self.insert(bus, block, module, gate, tier))
+    }
+
+    /// 先頭 `eip` のブロックを、作り直すために捨てる (世代が変わって捨てたのではない)。
+    fn discard<B: Backing>(&mut self, eip: u32)
+    where
+        E: Engine<B, Module = M>,
+    {
+        self.unlink::<B>();
+        if let Some(old) = self.blocks.remove(&eip) {
+            self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
+            self.engine.release(old.module);
+        }
     }
 
     /// 走った回数を数え、`tier_up` に届いた baseline のブロックを最適化の段で作り直す。持ち上げる
@@ -457,22 +477,39 @@ impl<E, M> Translator<E, M> {
         entry.tier = Tier::Settled;
         let simple = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(bus, eip, gate));
         let lifted = sake_ssa::simplify::simplify(&sake_ssa::dedupe::dedupe_loads(&simple));
+        if lifted.steps.is_empty() {
+            // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
+            // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。
+            return self.split_unlifted(bus, eip, gate);
+        }
         let Some(wasm) = crate::tier::module(&lifted) else { return Ok(()) };
         let insts = lifted.steps.len();
         let block = Block { start: eip, end: lifted.end, insts, bytes: lifted.end.wrapping_sub(eip), wasm };
         if block.wasm.len() > self.limits.bytes {
             return Ok(());
         }
-        // 作り直したので捨てる (世代が変わって捨てたのではない)。
-        self.unlink::<B>();
-        if let Some(old) = self.blocks.remove(&eip) {
-            self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
-            self.engine.release(old.module);
-        }
-        self.make_room(bus, block.wasm.len());
-        let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
+        self.discard::<B>(eip);
         self.stats.optimized = self.stats.optimized.saturating_add(1);
-        self.insert(bus, block, module, gate, Tier::Optimized);
+        self.load(bus, block, gate, Tier::Optimized)?;
+        Ok(())
+    }
+}
+
+impl<E, M> Translator<E, M> {
+    /// 先頭 `eip` の baseline のブロックを、最初の命令だけのブロックに作り直す (以後は数えない)。
+    /// 既に一つの命令のブロックなら、そのまま。
+    fn split_unlifted<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<(), Broken<E::Error>>
+    where
+        E: Engine<B, Module = M>,
+    {
+        if self.blocks.get(&eip).is_none_or(|entry| entry.block.insts <= 1) {
+            return Ok(());
+        }
+        let single = TargetProfile { block_limit: 1, ..self.profile };
+        let Some(block) = translate(bus, eip, gate, single) else { return Ok(()) };
+        self.discard::<B>(eip);
+        self.stats.translated = self.stats.translated.saturating_add(1);
+        self.load(bus, block, gate, Tier::Settled)?;
         Ok(())
     }
 }

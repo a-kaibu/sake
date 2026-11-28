@@ -3,6 +3,10 @@
 //! 参照実行器は翻訳と同じ区切り (制御を移す命令) で止まらないと、入口ではない所を入口として数え、
 //! 翻訳したブロックの境目が変わる。置き場を空にしたのに回数を残すと、別のメモリの同じアドレスの
 //! 回数を引き継ぐ。数えずに翻訳すると、数回しか走らないコードの翻訳と読み込みが戻る。
+//!
+//! 段上げ: 最初の命令を持ち上げない (Guest SSA が式にしない) ブロックは、その命令だけのブロックに
+//! 作り直す。作り直さないと、続きの命令も baseline の演算の import を呼び続ける (compute で 149,253 回が
+//! 40,681 回になった)。
 
 use crate::{Repo, Report, Rule};
 
@@ -10,11 +14,12 @@ const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 4] = [
+const KEEPS: [(&str, &str, &str); 5] = [
     (DISPATCH, "let ends = fetch_decode(bus, cpu.eip).is_ok_and(|inst| ends_block(inst.op));", "冷たい入口の実行が、翻訳と同じ区切りで止まらない"),
     (DISPATCH, "        self.cold.clear();\n    }", "置き場を空にしても、冷たい入口の回数が残る"),
     (DISPATCH, "                if self.cold(eip) {", "冷たい入口を数えずに翻訳する"),
     (EMIT, "tier_up: Some(16), translate_after: COLD_RUNS };", "製品の翻訳の形が、冷たい入口を参照実行器で走らせない"),
+    (DISPATCH, "            return self.split_unlifted(bus, eip, gate);", "最初の命令を持ち上げないブロックの続きが、最適化の段へ上がらず baseline のまま走る"),
 ];
 
 /// 冷たい入口は数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせる。
@@ -27,7 +32,7 @@ pub fn cold_entries(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 3] = [no_boundary, kept_counts, eager];
+pub(crate) const BREAKS: [fn(&mut Repo); 4] = [no_boundary, kept_counts, eager, unsplit];
 
 /// 自己試験: 一つの命令ごとに入口として数える。
 fn no_boundary(repo: &mut Repo) {
@@ -44,10 +49,15 @@ fn eager(repo: &mut Repo) {
     repo.edit(EMIT, |text| text.replace(&["translate_after: COLD", "_RUNS };"].concat(), "translate_after: 0 };"));
 }
 
+/// 自己試験: 最初の命令を持ち上げないブロックを作り直さない。
+fn unsplit(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replace(&["return self.split_", "unlifted(bus, eip, gate);"].concat(), "return Ok(());"));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "cold-entries",
-    about: "翻訳する前の冷たい入口は、数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせ、置き場と一緒に回数を捨てる",
+    about: "翻訳する前の冷たい入口は、数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせ、置き場と一緒に回数を捨てる。最初の命令を持ち上げないブロックは、その命令だけに作り直す",
     check: cold_entries,
     breaks: &BREAKS,
 };
