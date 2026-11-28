@@ -102,6 +102,15 @@ pub const CRITSEC_GOLDEN: &[u8] = include_bytes!("../../../guest/critsec.golden"
 /// クリティカルセクションの縦断シナリオのゲストの終了コード。
 pub const CRITSEC_EXIT: u32 = 42;
 
+/// スレッドごとの記憶域の番号の縦断シナリオのゲスト (`guest/slots.c`)。
+pub const SLOTS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/slots.exe"));
+
+/// スレッドごとの記憶域の番号の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SLOTS_GOLDEN: &[u8] = include_bytes!("../../../guest/slots.golden");
+
+/// スレッドごとの記憶域の番号の縦断シナリオのゲストの終了コード。
+pub const SLOTS_EXIT: u32 = 42;
+
 /// x87 の縦断シナリオのゲスト (`guest/x87.c`)。
 pub const X87: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/x87.exe"));
 

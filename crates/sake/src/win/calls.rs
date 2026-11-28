@@ -244,6 +244,9 @@ impl Windows {
             if let Some((block, len)) = entry.tls {
                 self.unmap(env, block, len)?;
             }
+            if let Some(expansion) = entry.expansion {
+                self.unmap(env, expansion, PAGE)?;
+            }
             env.kernel.release_object(self.process, entry.io_done)?;
         }
         let record = self.records.get_mut(&entry.id).ok_or(state("スレッドの記録が無い"))?;

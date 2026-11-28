@@ -1,7 +1,6 @@
 //! ゲストの中で動く C のランタイム (guest/crt/) の台帳 (docs/crt.toml) は、guest/crt/<名前>.def の
 //! export と一対一で、どの関数にも契約と、Windows 実機の出力 (guest/<名前>.golden) に実在する行がある。
-//! その golden は Windows の CI のジョブ (scripts/ci/windows.sh) が実機の msvcrt.dll で出し直して比べる
-//! ゲストのもの。.def の DLL は sake-crt のビルド (crates/sake-crt/build.rs) が作る。
+//! その golden を Windows 実機で出し直して比べることは lint golden-on-windows が確かめる。.def の DLL は sake-crt のビルド (crates/sake-crt/build.rs) が作る。
 
 use std::collections::BTreeMap;
 
@@ -16,8 +15,6 @@ pub(crate) const CRT_TOML: &str = "docs/crt.toml";
 const CRT_DIR: &str = "guest/crt/";
 /// DLL を作るビルド。
 const BUILD_RS: &str = "crates/sake-crt/build.rs";
-/// Windows 実機でゲストを走らせる所。
-const WINDOWS_SH: &str = "scripts/ci/windows.sh";
 
 /// 台帳の一つの行。
 #[derive(Clone, Debug, Deserialize)]
@@ -55,17 +52,8 @@ fn exports(text: &str) -> (Option<String>, Vec<(String, usize)>) {
     (library, out)
 }
 
-/// Windows の CI のジョブが走らせるゲストの名前の並び。
-fn windows_guests(repo: &Repo) -> Vec<&str> {
-    repo.text(WINDOWS_SH)
-        .lines()
-        .find_map(|line| line.trim().strip_prefix("guests=(")?.strip_suffix(')'))
-        .map(|list| list.split_whitespace().collect())
-        .unwrap_or_default()
-}
-
 /// 一つの行の欄と verified を確かめる。
-fn row(repo: &Repo, report: &mut Report, at: usize, row: &Row, guests: &[&str]) {
+fn row(repo: &Repo, report: &mut Report, at: usize, row: &Row) {
     if row.contract.trim().is_empty() {
         report.add(CRT_TOML, at, format!("{} の contract が空", row.name));
     }
@@ -74,11 +62,6 @@ fn row(repo: &Repo, report: &mut Report, at: usize, row: &Row, guests: &[&str]) 
     }
     for entry in &row.verified {
         crate::verified::item(repo, report, CRT_TOML, at, entry);
-        if let Some((guest, _)) = entry.split_once(".golden: ")
-            && !guests.contains(&guest)
-        {
-            report.add(CRT_TOML, at, format!("verified のゲスト {guest} を {WINDOWS_SH} が Windows 実機で走らせない"));
-        }
     }
 }
 
@@ -101,7 +84,6 @@ pub(crate) fn crt_ledger(repo: &Repo, report: &mut Report) {
     if defined.is_empty() {
         report.add(CRT_DIR, 1, "export が一つも読めない");
     }
-    let guests = windows_guests(repo);
     let mut listed: BTreeMap<(String, String), usize> = BTreeMap::new();
     if let Some(ledger) = doc::load::<Ledger>(repo, CRT_TOML, report) {
         for spanned in &ledger.value.function {
@@ -114,7 +96,7 @@ pub(crate) fn crt_ledger(repo: &Repo, report: &mut Report) {
             if !defined.contains_key(&key) {
                 report.add(CRT_TOML, at, format!("{}!{} が {CRT_DIR}{}.def の export に無い", key.0, key.1, key.0));
             }
-            row(repo, report, at, function, &guests);
+            row(repo, report, at, function);
         }
     }
     for ((module, name), (path, at)) in defined {
@@ -139,11 +121,6 @@ pub(crate) fn stale_line(repo: &mut Repo) {
     repo.edit("guest/crt.golden", |text| text.replace("strstr.empty=", "strstr.blank="));
 }
 
-/// Windows の CI のジョブから crt を外す。
-pub(crate) fn not_on_windows(repo: &mut Repo) {
-    repo.edit(WINDOWS_SH, |text| text.replacen(" x87 crt)", " x87)", 1));
-}
-
 /// DLL をビルドの並びから外す。
 pub(crate) fn not_built(repo: &mut Repo) {
     repo.edit(BUILD_RS, |text| text.replacen("[\"msvcrt\"]", "[]", 1));
@@ -152,7 +129,7 @@ pub(crate) fn not_built(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "crt-ledger",
-    about: "ゲストの C のランタイムの export (guest/crt/*.def) は、どれも台帳 docs/crt.toml に契約と Windows 実機で出し直す golden の行と一緒に並ぶ",
+    about: "ゲストの C のランタイムの export (guest/crt/*.def) は、どれも台帳 docs/crt.toml に契約と Windows 実機の golden の行と一緒に並び、sake-crt がその DLL をビルドする",
     check: crt_ledger,
-    breaks: &[new_export, dropped_row, stale_line, not_on_windows, not_built],
+    breaks: &[new_export, dropped_row, stale_line, not_built],
 };

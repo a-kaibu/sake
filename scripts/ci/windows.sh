@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # 実機と比べるゲスト。guest/ の全ての .golden がここにある (sake-lint の golden-on-windows)。
-guests=(headless window gdi audio input gui ddraw compute tls critsec dll x87 crt)
+guests=(headless window gdi audio input gui ddraw compute tls critsec dll x87 crt slots)
 # sake (実ホスト) へ渡すゲストごとの設定。CI の Windows には仮想の音声装置を入れる
 # (scripts/ci/audio-device.ps1) ので、どのゲストも既定の設定 (仮想の装置が一つ) で比べる。
 declare -A options=()

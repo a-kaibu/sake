@@ -14,6 +14,7 @@ pub mod gdi;
 pub mod handles;
 mod modules;
 pub mod path;
+mod slots;
 pub mod sync;
 mod threads;
 pub mod user;
@@ -257,6 +258,8 @@ struct ThreadState {
     stack_len: u32,
     /// TLS の内容と指し先の表を置いた領域 (先頭と長さ)。
     tls: Option<(Va, u32)>,
+    /// `TlsSetValue` が番号 64 からの値のために取った欄 (一ページ)。
+    expansion: Option<Va>,
     /// 知らせの入口から始まるスレッドの、知らせた後に移る開始関数と、知らせる理由。
     attach: Option<(u32, TlsReason)>,
     /// 同期の読み書きの終端を知らせる資源。
@@ -322,6 +325,8 @@ pub struct Windows {
     modules: Vec<modules::Module>,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
     sections: BTreeMap<u32, sync::Section>,
+    /// `TlsAlloc` の番号。
+    slots: slots::Slots,
     /// ウィンドウとメッセージ。
     user: user::User,
     /// GDI のオブジェクト。
@@ -388,6 +393,7 @@ impl Windows {
             image_base: 0,
             tls: None,
             sections: BTreeMap::new(),
+            slots: slots::Slots::default(),
             libraries,
             modules: Vec::new(),
             user: user::User::default(),

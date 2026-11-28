@@ -17,6 +17,10 @@ SetLastError@4
 ExitProcess@4
 GetModuleHandleA@4
 GetCurrentThreadId@0
+TlsAlloc@0
+TlsFree@4
+TlsGetValue@4
+TlsSetValue@8
 InitializeCriticalSection@4
 DeleteCriticalSection@4
 EnterCriticalSection@4

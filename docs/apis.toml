@@ -1338,3 +1338,35 @@ args = 1
 contract = "RecursionCount を一つ減らし、0 になれば持ち主を外し (LockCount の持ち主のビットを戻す)、待つスレッドがあれば一つを起こす。値を返さない。"
 unsupported = ["初期化していないクリティカルセクション", "持っていないスレッドが抜ける"]
 verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, leave.all.owner_is_zero, after.worker.lock_count, after.counters.lock_count"]
+
+[[api]]
+module = "kernel32"
+name = "TlsAlloc"
+args = 0
+contract = "空いた最も小さい番号 (0 から 1087) を返す。番号 0 から 63 の値はスレッド環境の TlsSlots、64 からの値は TlsExpansionSlots の指す欄に置く。新しい番号の値はどのスレッドでも 0。使い切っていれば TLS_OUT_OF_INDEXES (0xFFFFFFFF) と ERROR_NO_MORE_ITEMS。"
+unsupported = []
+verified = ["slots.golden: alloc.ok, alloc.direct, alloc.distinct, get.fresh, exhaust.failed, exhaust.error, exhaust.below_all, high.found"]
+
+[[api]]
+module = "kernel32"
+name = "TlsFree"
+args = 1
+contract = "番号を空きに戻し、全てのスレッドのその番号の値を 0 にする (取り直した番号の値は 0)。使っていない番号と 1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
+unsupported = []
+verified = ["slots.golden: free.ok, free.again, free.again.error, reuse.same, reuse.value, free.out_of_range, free.out_of_range.error, high.free, high.reuse.same, high.reuse.value"]
+
+[[api]]
+module = "kernel32"
+name = "TlsGetValue"
+args = 1
+contract = "呼んだスレッドの番号の値を返し、最後のエラーを 0 にする (番号 64 からの値は、そのスレッドがまだ書いていなければ 0)。1088 以上の番号は 0 と ERROR_INVALID_PARAMETER。"
+unsupported = []
+verified = ["slots.golden: get.fresh, get.fresh.error, get.set, get.set.error, thread.fresh, thread.error, thread.mine, get.out_of_range, get.out_of_range.error, high.fresh, high.fresh.error, high.thread.fresh, high.thread.error"]
+
+[[api]]
+module = "kernel32"
+name = "TlsSetValue"
+args = 2
+contract = "呼んだスレッドの番号の値を書き、TRUE を返す。番号 64 からは、そのスレッドで初めて書くときに 1024 個の欄を取り (取れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY)、スレッド環境の TlsExpansionSlots から指す。1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
+unsupported = []
+verified = ["slots.golden: set.ok, get.set, thread.own, thread.mine, set.out_of_range, set.out_of_range.error, high.set, high.get, high.thread.own, high.thread.mine"]

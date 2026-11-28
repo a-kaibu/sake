@@ -157,6 +157,14 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::CRT_GOLDEN));
     }
 
+    /// スレッドごとの記憶域の番号 (TlsAlloc など) も、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_slots_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::SLOTS, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::SLOTS_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SLOTS_GOLDEN));
+    }
+
     /// TLS の変数と関数 (入口の前・新しいスレッド・終わるとき) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_tls_scenario_translated_matches_windows() {
