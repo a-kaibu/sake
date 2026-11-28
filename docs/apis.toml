@@ -128,7 +128,7 @@ verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.
 module = "kernel32"
 name = "CreateThread"
 args = 6
-contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。実行ファイルに TLS があれば、新しいスレッドの TLS の変数は初めの内容から始まる。開始関数の前に、読み込んだ DLL の初期化の関数を初期化の順に、続けて実行ファイルの TLS の関数を DLL_THREAD_ATTACH (2) で呼び、戻った後に逆の順に DLL_THREAD_DETACH (3) で呼ぶ。"
+contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。実行ファイルに TLS があれば、新しいスレッドの TLS の変数は初めの内容から始まる。開始関数の前に、読み込んだ DLL の初期化の関数を初期化の順に、続けて実行ファイルの TLS の関数を DLL_THREAD_ATTACH (2) で呼び、戻った後に DLL を逆の順に、続けて TLS の関数を DLL_THREAD_DETACH (3) で呼ぶ。"
 unsupported = ["セキュリティ属性の指定", "CREATE_SUSPENDED などの作成フラグ"]
 verified = ["headless.golden: thread.ok, wait.thread, thread.code", "tls.golden: worker.counter, worker.seen_reason, worker.detach.reason, worker.detach.counter, thread.code", "dll.golden: log.0x00000003.worker, log.0x00000006.worker, log.0x00000009.worker, thread.code"]
 
@@ -160,7 +160,7 @@ verified = ["headless.golden: open.missing.error"]
 module = "kernel32"
 name = "ExitProcess"
 args = 1
-contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。他のスレッドを終わらせた後、呼んだスレッドで、実行ファイルの TLS の関数を、続けて読み込んだ DLL の初期化の関数を初期化の逆の順に、DLL_PROCESS_DETACH (0) で呼んでから終わる (DLL の三つ目の引数は NULL でない)。最初のスレッドが入口から戻ったときも同じ。"
+contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。他のスレッドを終わらせた後、呼んだスレッドで、読み込んだ DLL の初期化の関数を初期化の逆の順に、続けて実行ファイルの TLS の関数を、DLL_PROCESS_DETACH (0) で呼んでから終わる (DLL の三つ目の引数は NULL でない)。最初のスレッドが入口から戻ったときも同じ。"
 unsupported = []
 verified = ["headless.golden: (終了コード 42)", "tls.golden: process.detach.reason, process.detach.counter, process.detach.base", "dll.golden: detach.tls, detach.dllmod, detach.dllmod.reserved, detach.dllbase, detach.dllbase.reserved"]
 

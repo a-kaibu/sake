@@ -20,12 +20,12 @@ log.0x00000003.worker=0x00420002
 log.0x00000004.worker=0x004d0002
 log.0x00000005.worker=0x00540002
 log.0x00000006.worker=0x00570099
-log.0x00000007.worker=0x00540003
-log.0x00000008.worker=0x004d0003
-log.0x00000009.worker=0x00420003
+log.0x00000007.worker=0x004d0003
+log.0x00000008.worker=0x00420003
+log.0x00000009.worker=0x00540003
 dll: exit
-detach.tls=0x00000000
 detach.dllmod=0x00000000
 detach.dllmod.reserved=0x00000001
 detach.dllbase=0x00000000
 detach.dllbase.reserved=0x00000001
+detach.tls=0x00000000

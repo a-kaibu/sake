@@ -4,7 +4,7 @@
 //! C の実行時ライブラリは、初期化の関数 (DllMain) と TLS の関数でスレッドとプロセスの初めと終わりを
 //! 知る (MinGW の実行時ライブラリは、ここでスレッドごとの鍵の後始末をする)。どれかのスレッドで領域を
 //! 置かないか知らせないと、そのスレッドの変数が別のスレッドの値になるか、初期化や後始末が走らない。
-//! 知らせる順は、初めは DLL の初期化の順の後に実行ファイルの TLS、終わりはその逆。
+//! 知らせる順は、初めは DLL の初期化の順の後に実行ファイルの TLS、終わりは DLL の逆の順の後に TLS。
 
 use crate::{Repo, Report, Rule};
 
@@ -15,7 +15,7 @@ const MOD: &str = "crates/sake/src/win/mod.rs";
 const MODULES: &str = "crates/sake/src/win/modules.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 10] = [
+const KEEPS: [(&str, &str, &str); 11] = [
     (THREADS, "Some(dir) => match self.thread_tls(env, dir, teb)? {", "作るスレッドに TLS の領域を置かない"),
     (THREADS, "mem.write_u32(teb.wrapping_add(TEB_TLS_POINTER), table.get())", "スレッド環境が TLS の表を指さない (変数のアクセスが別の所を読む)"),
     (THREADS, "(self.attach_gate(), Some((start.get(), reason)))", "知らせる関数があるのに、スレッドが開始関数から直に始まる"),
@@ -25,6 +25,7 @@ const KEEPS: [(&str, &str, &str); 10] = [
     (API, "win.exit_process(env, at.thread, code)", "ExitProcess が DLL_PROCESS_DETACH で知らせずに終わる"),
     (MOD, "win.spawn(env, start, peb.get(), win.default_stack, TlsReason::ProcessAttach)?", "最初のスレッドを DLL_PROCESS_ATTACH で知らせない"),
     (MODULES, "TlsReason::ProcessAttach | TlsReason::ThreadAttach => dlls.into_iter().chain(tls).collect(),", "初めの知らせが DLL の初期化の順でない"),
+    (MODULES, "TlsReason::ProcessDetach | TlsReason::ThreadDetach => dlls.into_iter().rev().chain(tls).collect(),", "終わりの知らせが、DLL の逆の順の後に TLS の関数の順 (Windows 実機) でない"),
     (THREADS, "return Err(End::Unsupported(Unsupported::DllInit(name.to_owned())));", "プロセスの初めに FALSE を返した DLL を見過ごす"),
 ];
 
@@ -71,7 +72,7 @@ fn no_attach(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "tls-notified",
-    about: "実行ファイルの TLS はどのスレッドにも置き、DLL の初期化の関数と TLS の関数は、スレッドを作るときに DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH (DLL の初期化の順、TLS は後) で、終わるときに DETACH (逆の順) で知らせる",
+    about: "実行ファイルの TLS はどのスレッドにも置き、DLL の初期化の関数と TLS の関数は、スレッドを作るときに DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH (DLL の初期化の順、TLS は後) で、終わるときに DETACH (DLL は逆の順、TLS はやはり後) で知らせる",
     check: tls_notified,
     breaks: &BREAKS,
 };

@@ -4,7 +4,7 @@
 //! 探す順は Windows と同じく、KnownDLLs に載る DLL はいつも OS のもの (sake では互換層の関数の
 //! 表)、それ以外は実行ファイルと同じ所が先で、無ければ OS のもの。読み込みは依存の先から順に
 //! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH を知らせる。終わるときは
-//! 逆の順に知らせる。
+//! 逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
 use std::rc::Rc;
 
@@ -125,8 +125,8 @@ impl Windows {
     }
 
     /// `reason` で知らせる関数と引数 (関数、イメージの基底、三つ目の引数)。DLL の初期化の関数を
-    /// 初期化の順に (終わるときは逆の順に)、実行ファイルの TLS の関数は DLL の後に (終わるときは
-    /// 先に) 並べる。
+    /// 初期化の順に (終わるときは逆の順に) 並べ、実行ファイルの TLS の関数はどちらでも DLL の後に
+    /// 並べる (Windows 実機の順)。
     pub(super) fn notices(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<Vec<(u32, u32, u32)>, End> {
         // 静的に読み込んだ DLL の初めと、プロセスの終わりでは、三つ目の引数は NULL でない。
         let reserved = match reason {
@@ -141,7 +141,7 @@ impl Windows {
         };
         Ok(match reason {
             TlsReason::ProcessAttach | TlsReason::ThreadAttach => dlls.into_iter().chain(tls).collect(),
-            TlsReason::ProcessDetach | TlsReason::ThreadDetach => tls.into_iter().chain(dlls.into_iter().rev()).collect(),
+            TlsReason::ProcessDetach | TlsReason::ThreadDetach => dlls.into_iter().rev().chain(tls).collect(),
         })
     }
 
