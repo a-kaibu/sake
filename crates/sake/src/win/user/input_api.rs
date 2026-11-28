@@ -59,8 +59,8 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 ];
 
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
-fn own_window(win: &Windows, at: At, api: &'static str, hwnd: u32) -> Result<super::Window, End> {
-    let window = win.user.window(hwnd).cloned().ok_or_else(|| unsupported(api, "無いウィンドウ"))?;
+fn own_window<'w>(win: &'w Windows, at: At, api: &'static str, hwnd: u32) -> Result<&'w super::Window, End> {
+    let window = win.user.window(hwnd).ok_or_else(|| unsupported(api, "無いウィンドウ"))?;
     if window.thread != at.thread {
         return Err(unsupported(api, "別のスレッドのウィンドウ"));
     }
@@ -85,7 +85,8 @@ fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static s
 pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, command]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
     let window = own_window(win, at, API, hwnd)?;
-    match (window.visible, command) {
+    let (visible, rect) = (window.visible, window.window);
+    match (visible, command) {
         (true, SW_SHOW) => return Ok(Reply::Return(WAS_VISIBLE)),
         (false, SW_SHOW | SW_SHOWNORMAL) => {}
         (true, SW_SHOWNORMAL) => return Err(unsupported(API, "見えるウィンドウへの SW_SHOWNORMAL")),
@@ -96,7 +97,6 @@ pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, c
     }
     let handle = Hwnd(hwnd);
     let previous = take_activation(win, env, at, API, handle)?;
-    let rect = window.window;
     let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: 0, rect, flags });
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });

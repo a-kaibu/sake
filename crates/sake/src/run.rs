@@ -170,7 +170,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             delivery,
             returned_idle: false,
         };
-        match runtime.start(&image) {
+        match runtime.start(image) {
             Ok(win) => Ok((runtime, win)),
             Err(end) => Err(runtime.abandon(end)),
         }
@@ -254,7 +254,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         Ok(())
     }
 
-    fn start(&mut self, image: &pe::Image) -> Result<Windows, End> {
+    fn start(&mut self, image: pe::Image) -> Result<Windows, End> {
         self.advance()?;
         let speakers = self.options.speakers;
         Windows::start(&mut self.env(), image, speakers)

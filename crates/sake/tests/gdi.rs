@@ -70,6 +70,31 @@ mod gdi {
             prop_assert!(layout.band(top, rows.wrapping_add(1)).is_none());
         }
 
+        /// 一行の列 `left..right` の帯は、その列の画素のバイトだけを持ち (行の他の画素を含まない)、
+        /// 行の全体の帯と同じ位置の同じ値を読み書きする。列の外の画素は帯の外。
+        #[test]
+        fn a_span_holds_only_its_columns(width in 1i32..20, rows in 1i32..12, top_down: bool, depth in depth(), y: u8, cut in any::<(u8, u8)>(), row_bytes in prop::collection::vec(any::<u8>(), 80)) {
+            let height = if top_down { rows.wrapping_neg() } else { rows };
+            let layout = Layout::new(width, height, depth).unwrap();
+            let bpp = u32::try_from(depth.bytes()).unwrap();
+            let y = u32::from(y).checked_rem(layout.height()).unwrap();
+            let left = u32::from(cut.0).checked_rem(layout.width()).unwrap();
+            let right = left.wrapping_add(1).wrapping_add(u32::from(cut.1).checked_rem(layout.width().wrapping_sub(left)).unwrap());
+            let row = layout.band(y, y.wrapping_add(1)).unwrap();
+            let span = layout.span(y, left, right).unwrap();
+            prop_assert_eq!(span.len, right.wrapping_sub(left).wrapping_mul(bpp));
+            prop_assert_eq!(span.offset, row.offset.wrapping_add(left.wrapping_mul(bpp)));
+            let whole = &row_bytes[..usize::try_from(row.len).unwrap()];
+            let start = usize::try_from(left.wrapping_mul(bpp)).unwrap();
+            let part = &whole[start..start.wrapping_add(usize::try_from(span.len).unwrap())];
+            for x in 0..layout.width() {
+                let inside = (left..right).contains(&x);
+                prop_assert_eq!(span.get(part, x, y), if inside { row.get(whole, x, y) } else { None }, "x {}", x);
+            }
+            prop_assert!(layout.span(y, left, left).is_none());
+            prop_assert!(layout.span(y, left, layout.width().wrapping_add(1)).is_none());
+        }
+
         /// 表せる色は往復で変わらず、どの色も一度丸めた後は変わらない。
         #[test]
         fn colors_round_trip(color in rgb(), depth in depth(), palette in palette()) {

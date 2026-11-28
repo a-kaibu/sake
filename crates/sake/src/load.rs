@@ -48,26 +48,27 @@ fn patch(contents: &mut [u8], at: u32, f: impl FnOnce(u32) -> u32) -> Result<(),
 }
 
 /// イメージを `process` へ置き、基底を返す。`bind` は import ごとに境界の入口のアドレスを返す。
+/// イメージを受け取り、内容をその場で書き換えて実体へ写す (内容を複製しない)。
 pub fn place(
     env: &mut Env<'_>,
     process: ProcessId,
-    image: &Image,
+    image: Image,
     mut bind: impl FnMut(&Import) -> Option<u32>,
 ) -> Result<Va, End> {
-    let base = choose_base(env, process, image)?;
-    let mut contents = image.contents.clone();
+    let base = choose_base(env, process, &image)?;
+    let size = image.size();
+    let Image { mut contents, pages, relocations, imports, .. } = image;
     let delta = base.wrapping_sub(image.preferred_base);
     if delta != 0 {
-        for &at in &image.relocations {
+        for &at in &relocations {
             patch(&mut contents, at, |value| value.wrapping_add(delta))?;
         }
     }
-    for import in &image.imports {
+    for import in &imports {
         let target = bind(import).ok_or(End::Unsupported(Unsupported::TooManyImports))?;
         patch(&mut contents, import.slot, |_| target)?;
     }
 
-    let size = image.size();
     let backing = env.kernel.create_backing(process, u64::from(size))?;
     if env.backings.insert(backing, u64::from(size)).is_err() {
         env.kernel.release_backing(process, backing)?;
@@ -79,9 +80,9 @@ pub fn place(
 
     // 権限が同じページの並びごとに置く。
     let mut first = 0usize;
-    while first < image.pages.len() {
-        let prot: Option<Prot> = *image.pages.get(first).ok_or(state("ページの表"))?;
-        let count = image.pages.iter().skip(first).take_while(|page| **page == prot).count();
+    while first < pages.len() {
+        let prot: Option<Prot> = *pages.get(first).ok_or(state("ページの表"))?;
+        let count = pages.iter().skip(first).take_while(|page| **page == prot).count();
         let offset = u32::try_from(first).ok().and_then(|page| page.checked_mul(PAGE)).ok_or(state("ページの位置"))?;
         let len = u32::try_from(count).ok().and_then(|pages| pages.checked_mul(PAGE)).ok_or(state("ページの数"))?;
         let range = Va::new(base).checked_add(offset).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;

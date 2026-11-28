@@ -99,3 +99,49 @@ pub(crate) fn skipped_focus(repo: &mut Repo) {
         "fn focus_if_queued(win: &mut Windows, thread: ThreadId, hwnd: Hwnd) {\n    if let Some(queue) = win.user.queues.get_mut(&thread) {\n        queue.focus = Some(hwnd);\n    }\n}\n",
     );
 }
+
+/// ウィンドウの構造体。
+pub(crate) const WINDOW_RS: &str = "crates/sake/src/win/user/mod.rs";
+/// GDI の描画。
+pub(crate) const DRAW_RS: &str = "crates/sake/src/win/gdi/draw.rs";
+/// PE の解析。
+pub(crate) const PE_RS: &str = "crates/sake/src/pe.rs";
+/// イメージの配置。
+pub(crate) const LOAD_RS: &str = "crates/sake/src/load.rs";
+
+/// `path` の `pub struct NAME {` の derive に Clone があれば報告する。
+fn no_clone(repo: &Repo, report: &mut Report, path: &str, name: &str, why: &str) {
+    let text = repo.text(path);
+    let lines: Vec<&str> = text.lines().collect();
+    let head = format!("pub struct {name} {{");
+    match lines.iter().position(|line| line.starts_with(&head)) {
+        None => report.add(path, 1, format!("pub struct {name} が無い")),
+        Some(at) => {
+            let mut attributes = lines.get(..at).unwrap_or(&[]).iter().rev().take_while(|line| line.starts_with("#[") || line.starts_with("///"));
+            if attributes.any(|line| line.starts_with("#[derive(") && line.contains("Clone")) {
+                report.add(path, at.saturating_add(1), format!("{name} が Clone を実装している ({why})"));
+            }
+        }
+    }
+}
+
+/// 大きな内容を複製しない: Window (面の画素) と Image (イメージの内容) は Clone を実装せず、
+/// load::place は Image を受け取ってその場で書き換え、一行の矩形の読み書き (SetPixel・GetPixel・
+/// 一行の転送) はその列の帯 (Layout::span) だけを読み書きする。
+pub fn no_bulk_copies(repo: &Repo, report: &mut Report) {
+    no_clone(repo, report, WINDOW_RS, "Window", "面の画素ごと複製する。借りて読む");
+    no_clone(repo, report, PE_RS, "Image", "イメージの内容ごと複製する。load::place へ渡す");
+    if !repo.text(LOAD_RS).contains("    image: Image,\n") {
+        report.add(LOAD_RS, 1, "load::place が Image を受け取っていない (内容を複製して書き換える)");
+    }
+    for (path, text) in repo.under("crates/sake/src/win/", ".rs") {
+        for (at, line) in text.lines().enumerate() {
+            if line.contains(".window(") && line.contains(").cloned()") {
+                report.add(path, at.saturating_add(1), "ウィンドウを複製している。借りるか、要る値だけを写す");
+            }
+        }
+    }
+    if !repo.text(DRAW_RS).contains("layout.span(") {
+        report.add(DRAW_RS, 1, "一行の矩形でも行の全体を読み書きしている (Layout::span を使う)");
+    }
+}

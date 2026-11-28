@@ -111,8 +111,9 @@ pub struct Import {
     pub slot: u32,
 }
 
-/// 配置前のイメージ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// 配置前のイメージ。内容 (イメージの大きさ) を持つので複製しない (Clone を実装しない。
+/// load::place が受け取り、その場で書き換える)。
+#[derive(Debug, PartialEq, Eq)]
 pub struct Image {
     /// 望む基底。
     pub preferred_base: u32,

@@ -199,8 +199,8 @@ impl Rect {
     }
 }
 
-/// 一つのウィンドウ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// 一つのウィンドウ。面の画素を持つので複製しない (Clone を実装しない。読むときは借りる)。
+#[derive(Debug, PartialEq, Eq)]
 pub struct Window {
     /// クラスのアトム。
     pub atom: u16,

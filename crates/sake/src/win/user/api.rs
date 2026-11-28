@@ -133,9 +133,9 @@ pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
 }
 
 /// `hwnd` のウィンドウ。無ければ ERROR_INVALID_WINDOW_HANDLE で `value` を返す。
-pub(super) fn window_or_fail(win: &Windows, env: &mut Env<'_>, at: At, hwnd: u32, value: u32) -> Result<Result<Window, Reply>, End> {
+pub(super) fn window_or_fail<'w>(win: &'w Windows, env: &mut Env<'_>, at: At, hwnd: u32, value: u32) -> Result<Result<&'w Window, Reply>, End> {
     match win.user.window(hwnd) {
-        Some(window) => Ok(Ok(window.clone())),
+        Some(window) => Ok(Ok(window)),
         None => Ok(Err(win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, value)?)),
     }
 }

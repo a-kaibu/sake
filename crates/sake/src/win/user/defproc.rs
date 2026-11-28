@@ -54,7 +54,10 @@ fn point(lparam: u32) -> Point {
 }
 
 pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, message, wparam, lparam]: [u32; 4]) -> Result<Reply, End> {
-    let Some(window) = win.user.window(hwnd).cloned() else { return Ok(Reply::Return(0)) };
+    // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
+    let Some((atom, erase, frame, client_rect)) = win.user.window(hwnd).map(|window| (window.atom, window.erase, window.window, window.client)) else {
+        return Ok(Reply::Return(0));
+    };
     let handle = Hwnd(hwnd);
     match message {
         WM_NCCREATE => {
@@ -101,7 +104,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_IME_NOTIFY, notify, 0))], Done::Value(0))
         }
         WM_ERASEBKGND => {
-            let background = win.user.classes.get(&window.atom).map_or(0, |class| class.background);
+            let background = win.user.classes.get(&atom).map_or(0, |class| class.background);
             if background != 0 {
                 return Err(unsupported(API, "クラスのブラシで背景を消す WM_ERASEBKGND"));
             }
@@ -110,7 +113,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
-            if window.erase {
+            if erase {
                 steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }));
             }
             steps.push(Step::Effect(Effect::Validate(handle)));
@@ -118,12 +121,12 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         }
         WM_NCHITTEST => {
             let pt = point(lparam);
-            let rect = window.window;
+            let rect = frame;
             let inside = rect.left <= pt.x && pt.x < rect.right && rect.top <= pt.y && pt.y < rect.bottom;
             Ok(Reply::Return(if inside { HTCLIENT } else { HTNOWHERE }))
         }
         WM_SETCURSOR => {
-            let cursor = win.user.classes.get(&window.atom).map_or(0, |class| class.cursor);
+            let cursor = win.user.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
                 return Err(unsupported(API, "クラスのカーソルを使う WM_SETCURSOR"));
             }
@@ -131,7 +134,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         }
         WM_RBUTTONUP => {
             let client = point(lparam);
-            let screen = Point { x: client.x.wrapping_add(window.client.left), y: client.y.wrapping_add(window.client.top) };
+            let screen = Point { x: client.x.wrapping_add(client_rect.left), y: client.y.wrapping_add(client_rect.top) };
             let send = Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen));
             seq::run(win, env, at.thread, vec![Step::Send(send)], Done::Value(0))
         }

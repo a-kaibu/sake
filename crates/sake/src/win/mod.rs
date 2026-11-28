@@ -304,7 +304,7 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
-    pub fn start(env: &mut Env<'_>, image: &Image, speakers: crate::run::Speakers) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Image, speakers: crate::run::Speakers) -> Result<Windows, End> {
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         // 利用者が使えない範囲を、内容の無い予約で塞ぐ。

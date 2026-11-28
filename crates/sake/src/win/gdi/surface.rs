@@ -389,7 +389,19 @@ impl Layout {
         }
         let first = if self.top_down { top } else { self.height.checked_sub(bottom)? };
         let rows = bottom.checked_sub(top)?;
-        Some(Band { layout: self, top, bottom, offset: first.checked_mul(self.stride)?, len: rows.checked_mul(self.stride)? })
+        Some(Band { layout: self, top, bottom, left: 0, right: self.width, offset: first.checked_mul(self.stride)?, len: rows.checked_mul(self.stride)? })
+    }
+
+    /// 画面の行 `y` の列 `left..right` だけのメモリの帯 (行の他の画素は含まない)。
+    #[must_use]
+    pub fn span(self, y: u32, left: u32, right: u32) -> Option<Band> {
+        if left >= right || right > self.width {
+            return None;
+        }
+        let row = self.band(y, y.checked_add(1)?)?;
+        let size = u32::try_from(self.depth.bytes()).ok()?;
+        let offset = row.offset.checked_add(left.checked_mul(size)?)?;
+        Some(Band { left, right, offset, len: right.checked_sub(left)?.checked_mul(size)?, ..row })
     }
 }
 
@@ -399,6 +411,9 @@ pub struct Band {
     layout: Layout,
     top: u32,
     bottom: u32,
+    /// 帯が含む列 `left..right` (行の全体か、一行の一部)。
+    left: u32,
+    right: u32,
     /// DIB の先頭から帯の先頭までのバイト数。
     pub offset: u32,
     /// 帯のバイト数。
@@ -408,11 +423,12 @@ pub struct Band {
 impl Band {
     /// 帯の中の画素 (x, y) の位置 (y は画面の行)。帯の外なら `None`。
     fn at(self, x: u32, y: u32) -> Option<usize> {
-        if x >= self.layout.width || y < self.top || y >= self.bottom {
+        if x < self.left || x >= self.right || y < self.top || y >= self.bottom {
             return None;
         }
         let row = if self.layout.top_down { y.checked_sub(self.top)? } else { self.bottom.checked_sub(1)?.checked_sub(y)? };
-        let at = row.checked_mul(self.layout.stride)?.checked_add(x.checked_mul(u32::try_from(self.layout.depth.bytes()).ok()?)?)?;
+        let column = x.checked_sub(self.left)?;
+        let at = row.checked_mul(self.layout.stride)?.checked_add(column.checked_mul(u32::try_from(self.layout.depth.bytes()).ok()?)?)?;
         usize::try_from(at).ok()
     }
 

@@ -92,9 +92,13 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels) -> Result<u32, End>
 }
 
 /// 矩形 `area` (面の中) を含む行の帯。
+/// 一行だけの矩形なら、その列だけの帯 (SetPixel・GetPixel が行の全体を読み書きしない)。
 fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
     let row = |value: i64| u32::try_from(value).map_err(|_| state("面の外の行"));
-    pixels.layout().band(row(area.top)?, row(area.bottom)?).ok_or(state("面の外の行"))
+    let (top, bottom) = (row(area.top)?, row(area.bottom)?);
+    let layout = pixels.layout();
+    let band = if top.checked_add(1) == Some(bottom) { layout.span(top, row(area.left)?, row(area.right)?) } else { layout.band(top, bottom) };
+    band.ok_or(state("面の外の行"))
 }
 
 /// 帯を読む。
