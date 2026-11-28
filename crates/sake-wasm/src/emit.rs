@@ -26,7 +26,7 @@ use sake_cpu::inst::{Inst, MemRef, Seg};
 use sake_cpu::{Flags, Part, Reg, RegRef, Width};
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
-    MemArg, MemoryType, Module, RefType, TableType, TypeSection, ValType,
+    MemArg, MemoryType, Module, TypeSection, ValType,
 };
 
 use crate::abi::{self, Code, Import, Stored};
@@ -526,21 +526,22 @@ pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     }
     let used = [Instruction::LocalGet(STEPS)];
     add_steps(&mut body, &used);
-    let slot = emit.max_temp;
     body.push(Instruction::LocalGet(CODE));
     body.push(Instruction::I32Const(Code::Next.number()));
     body.push(Instruction::I32Eq);
     body.push(Instruction::If(BlockType::Empty));
-    chain(&mut body, EXIT_EIP, &used, slot);
+    chain(&mut body, EXIT_EIP, &used);
     body.push(Instruction::End);
     body.push(Instruction::LocalGet(CODE));
     body.push(Instruction::End);
-    wrap(&body, slot.saturating_add(1).saturating_sub(STEPS.saturating_add(1)))
+    wrap(&body, emit.max_temp.saturating_sub(STEPS.saturating_add(1)))
 }
 
-/// `run` の型の番号 (import の関数の型の後)。
-const RUN_TYPE: u32 = 17;
-const _: () = assert!(Import::ALL.len() == 17, "RUN_TYPE は import の関数の数");
+/// `env.chain` の関数の番号と型の番号 (演算とメモリの import の後)。
+const CHAIN_FUNCTION: u32 = 17;
+const _: () = assert!(Import::ALL.len() == 17, "CHAIN_FUNCTION は演算とメモリの import の関数の数");
+/// `run` の型の番号と関数の番号 (`env.chain` の後)。
+const RUN_TYPE: u32 = CHAIN_FUNCTION + 1;
 
 /// 入口: 状態の記憶の [`abi::RUNNING`] に、このブロックの先頭 `start` を書く。
 pub(crate) fn enter(body: &mut Vec<Instruction<'static>>, start: u32) {
@@ -559,42 +560,16 @@ pub(crate) fn add_steps(body: &mut Vec<Instruction<'static>>, used: &[Instructio
     body.push(Instruction::I64Store(at(abi::STEPS, 3)));
 }
 
-/// ブロックの終わりまで実行して抜けるところ (状態は記憶へ書いた後): 実行量が残り、次の EIP (局所変数
-/// `eip`) の欄の印が同じ EIP で、欄に関数があれば、残りの実行量でその関数を末尾呼び出しする。`used` は
-/// このブロックが実行した命令の数 (i64) を積む。`slot` は作業用の i32 の局所変数。
-pub(crate) fn chain(body: &mut Vec<Instruction<'static>>, eip: u32, used: &[Instruction<'static>], slot: u32) {
-    let remaining = |body: &mut Vec<Instruction<'static>>| {
-        body.push(Instruction::LocalGet(0));
-        body.extend(used.iter().cloned());
-        body.push(Instruction::I64Sub);
-    };
-    remaining(body);
-    body.push(Instruction::I64Eqz);
-    body.push(Instruction::I32Eqz);
-    body.push(Instruction::If(BlockType::Empty));
+/// ブロックの終わりまで実行して抜けるところ (状態は記憶へ書いた後): 残りの実行量と次の EIP (局所変数
+/// `eip`) で、つなぎの module の `env.chain` ([`crate::chain`]) を末尾呼び出しする。`chain` は欄の印が
+/// 同じ EIP で欄に関数があればその関数へ移り、でなければ Next を返す。`used` はこのブロックが実行した
+/// 命令の数 (i64) を積む。
+pub(crate) fn chain(body: &mut Vec<Instruction<'static>>, eip: u32, used: &[Instruction<'static>]) {
+    body.push(Instruction::LocalGet(0));
+    body.extend(used.iter().cloned());
+    body.push(Instruction::I64Sub);
     body.push(Instruction::LocalGet(eip));
-    body.push(Instruction::I32Const(abi::LINK_HASH.cast_signed()));
-    body.push(Instruction::I32Mul);
-    body.push(Instruction::I32Const(abi::LINK_SHIFT.cast_signed()));
-    body.push(Instruction::I32ShrU);
-    body.push(Instruction::LocalTee(slot));
-    body.push(Instruction::I32Const(2));
-    body.push(Instruction::I32Shl);
-    body.push(Instruction::I32Load(at(abi::LINK_TAGS, 2)));
-    body.push(Instruction::LocalGet(eip));
-    body.push(Instruction::I32Eq);
-    body.push(Instruction::If(BlockType::Empty));
-    body.push(Instruction::LocalGet(slot));
-    body.push(Instruction::TableGet(0));
-    body.push(Instruction::RefIsNull);
-    body.push(Instruction::I32Eqz);
-    body.push(Instruction::If(BlockType::Empty));
-    remaining(body);
-    body.push(Instruction::LocalGet(slot));
-    body.push(Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: 0 });
-    body.push(Instruction::End);
-    body.push(Instruction::End);
-    body.push(Instruction::End);
+    body.push(Instruction::ReturnCall(CHAIN_FUNCTION));
 }
 
 /// ブロックの import `import` の関数の型 (i32 の引数と結果) を `types` に足す。
@@ -610,13 +585,13 @@ pub(crate) fn wrap(body: &[Instruction<'_>], i32_locals: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
     let mut imports = ImportSection::new();
     imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
-    let slots = u64::from(abi::LINK_SLOTS);
     imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
-    imports.import("env", "links", EntityType::Table(TableType { element_type: RefType::FUNCREF, table64: false, minimum: slots, maximum: Some(slots), shared: false }));
     for (index, import) in Import::ALL.iter().enumerate() {
         import_type(&mut types, *import);
         imports.import("env", import.name(), EntityType::Function(u32::try_from(index).unwrap_or(0)));
     }
+    types.ty().function(crate::chain::PARAMS, crate::chain::RESULTS);
+    imports.import("env", crate::chain::EXPORT, EntityType::Function(CHAIN_FUNCTION));
     let run_type = RUN_TYPE;
     types.ty().function([ValType::I64], [ValType::I32]);
     let mut functions = FunctionSection::new();

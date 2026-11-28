@@ -120,9 +120,13 @@ export class Sake {
       sake: Object.fromEntries(Object.entries(exports).filter(([name]) => name.startsWith("sake_jit_")).map(([name, f]) => [name.slice("sake_".length), f])),
       env: { state, load_block: block(true), store_block: block(false) },
     });
+    // つなぎの表を import するのはつなぎの module (crates/sake-wasm/src/chain.rs) だけ。ブロックはその
+    // chain を import する (表を import する Instance が多いと、V8 の Instance と Table.set が重くなる)。
+    const chainLen = exports.sake_jit_chain();
+    const chain = new WebAssembly.Instance(new WebAssembly.Module(this.bytes(exports.sake_output(), chainLen).slice()), { env: { state, links: this.links } });
     // 速い経路 (crates/sake-wasm/src/fast.rs): ブロックは sake_node.wasm の記憶を env.guest として import し、
     // その中の表と領域を直に読み書きする。
-    return { env: { state, guest: this.memory, links: this.links, ...adapter.exports } };
+    return { env: { state, guest: this.memory, chain: chain.exports.chain, ...adapter.exports } };
   }
 
   // 状態の記憶を 4 バイトずつ写す (Rust の側の State は 4 バイトの境にある)。

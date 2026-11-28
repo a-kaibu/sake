@@ -223,10 +223,12 @@ impl Tier<'_> {
         let used = [Instruction::LocalGet(DONE), Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
         crate::emit::add_steps(&mut self.code, &used);
         if let (Some(state), Code::Next) = (state, code) {
-            crate::emit::chain(&mut self.code, local(state.eip), &used, self.status);
+            // つながらなければ chain が Next を返す。
+            crate::emit::chain(&mut self.code, local(state.eip), &used);
+        } else {
+            self.op(Instruction::I32Const(code.number()));
+            self.op(Instruction::Return);
         }
-        self.op(Instruction::I32Const(code.number()));
-        self.op(Instruction::Return);
     }
 
     /// スタックの上の i32 が 0 でなければ抜ける。

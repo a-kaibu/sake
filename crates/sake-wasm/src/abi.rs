@@ -4,7 +4,9 @@
 //!
 //! - 記憶 `env.state`: CPU の状態と受け渡しの領域 ([`STATE_BYTES`] バイト) と、つなぎの表の印
 //!   ([`LINK_TAGS`])。配置は下の定数。
-//! - 表 `env.links`: つないだブロックの `run` ([`LINK_SLOTS`] 欄)。
+//! - 関数 `env.chain(remaining: i64, eip: i32) -> i32`: Next で抜けるときに末尾呼び出しする、つなぎの
+//!   module ([`crate::chain`]) の関数。つないだブロックの `run` ([`LINK_SLOTS`] 欄) の表 `env.links` を
+//!   import するのはつなぎの module だけである。
 //! - 関数 `env.<名前>`: ゲストのメモリへのアクセスと、演算の意味 ([`Import`])。演算の意味は
 //!   sake-cpu の `alu` そのもの (ホストが [`crate::helpers`] を通して呼ぶ) で、生成した
 //!   コードは意味を二重に持たない。
@@ -61,7 +63,8 @@ const _: () = assert!(STATE_BYTES == 108, "STATE_LEN と同じにする");
 /// 関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
 /// 同じ欄に落ちる二つのブロックは、後からつないだ方が欄を持つ (もう一方へは移らずホストへ返る)。
 /// V8 は表を import する Instance ごとに表の大きさの分の仕事をするので、欄は多くしすぎない
-/// (4096 欄ではブロックの読み込みの時間が 4〜9 倍になった。docs/measurements.md)。
+/// (ブロックが表を import していたとき、4096 欄ではブロックの読み込みの時間が 4〜9 倍になった。
+/// 今は表を import するのはつなぎの module だけ。docs/measurements.md)。
 pub const LINK_SLOTS: u32 = 256;
 const _: () = assert!(LINK_SLOTS.is_power_of_two(), "欄の番号はハッシュの上のビット");
 /// つなぎの表の欄ごとの印 (欄に置いたブロックの先頭の EIP、4 バイトずつ) の位置。状態の記憶の中。

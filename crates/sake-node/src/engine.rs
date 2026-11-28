@@ -5,7 +5,8 @@
 //! [`memory`] がゲストのメモリに触れられるのは、[`JsEngine::call`] がブロックを呼んでいる間
 //! だけである: その間だけ、呼び出しが受け取った `&mut B` を [`Lent`] として置き、返る前に外す。
 //!
-//! つなぎの表 (`env.links`) は JavaScript の `WebAssembly.Table` で、欄と印は
+//! つなぎの表 (`env.links`) は JavaScript の `WebAssembly.Table` で、それを import するのはつなぎの
+//! module ([`sake_wasm::chain`]) だけ (ブロックはその `env.chain` を import する)。欄と印は
 //! [`imports::link`] が置き、[`imports::unlink`] が全て空にする。書き込みは、書いたブロックの先頭
 //! (状態の記憶の RUNNING。受け口と JavaScript が渡す) で、入口のブロックか、つないだブロックの
 //! 命令 ([`Chain`]) に照らす。

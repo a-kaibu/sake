@@ -74,6 +74,13 @@ pub extern "C" fn sake_jit_adapter() -> usize {
     sake_output_len()
 }
 
+/// つなぎの module (sake_wasm::chain) を出力の領域へ書き、そのバイト数を返す。
+#[unsafe(no_mangle)]
+pub extern "C" fn sake_jit_chain() -> usize {
+    set_output_bytes(&sake_wasm::chain::module());
+    sake_output_len()
+}
+
 /// 演算 `import` の口の答え: 一語目を返し、二語目を `jit_high` のために覚える。
 fn answer(import: Import, args: &[i32]) -> i64 {
     count(&HELPER_CALLS);

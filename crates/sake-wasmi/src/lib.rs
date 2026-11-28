@@ -7,8 +7,9 @@
 //! [`sake_wasm::helpers::call`] がその場で答える。読み込む module は全て wasmparser で検証する。
 //! 速い経路の表は、呼び出しの初めと、表に載せた後ごとに `env.guest` の先頭へ写す (表を変えるのは
 //! ホストだけなので、写しはいつも同じ内容)。ゲストのメモリの領域は `env.guest` の [`REGION_AT`] から。
-//! つなぎの表 `env.links` は Store の中の funcref の表で、ブロックは末尾呼び出し
-//! (`return_call_indirect`、wasmi では既定で使える) で表の中のブロックへ移る。
+//! つなぎの表は Store の中の funcref の表で、それを import するのはつなぎの module
+//! ([`sake_wasm::chain`]) だけである。ブロックはその `env.chain` を末尾呼び出しし、`chain` が
+//! 末尾呼び出し (`return_call_indirect`、wasmi では既定で使える) で表の中のブロックへ移る。
 
 use core::cell::RefCell;
 use core::fmt;
@@ -216,7 +217,12 @@ fn build(guest_bytes: &[u8]) -> Result<Parts, Failure> {
     linker.define("env", "state", memory)?;
     linker.define("env", "guest", guest)?;
     let links = Table::new(&mut store, TableType::new(RefType::Func, LINK_SLOTS, Some(LINK_SLOTS)), Ref::Func(Nullable::Null))?;
-    linker.define("env", "links", links)?;
+    // 表を import するのはつなぎの module だけ。ブロックはその `chain` を import する。
+    let mut chaining = Linker::new(&engine);
+    chaining.define("env", "state", memory)?;
+    chaining.define("env", "links", links)?;
+    let chain = chaining.instantiate_and_start(&mut store, &Module::new(&engine, sake_wasm::chain::module())?)?;
+    linker.define("env", sake_wasm::chain::EXPORT, chain.get_func(&store, sake_wasm::chain::EXPORT).ok_or(Failure::State)?)?;
     for import in Import::ALL {
         let (params, results) = import.arity();
         let ty = FuncType::new(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);

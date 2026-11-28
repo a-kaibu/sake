@@ -258,9 +258,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "jit-link",
-        about: "つないで移ったブロックの書き込みは走っているブロックに照らし、見張った頁を書いたらつなぎを外し、module を返す前に外す",
+        about: "つないで移ったブロックの書き込みは走っているブロックに照らし、見張った頁を書いたらつなぎを外し、module を返す前に外す。表を import するのはつなぎの module だけ",
         check: crate::link::jit_link,
-        breaks: &[crate::link::entry_only, crate::link::kept_links, crate::link::no_running, crate::link::linked_across_runs, crate::link::release_linked],
+        breaks: &crate::link::BREAKS,
     },
     Rule {
         id: "fast-path-observed",

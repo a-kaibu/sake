@@ -164,3 +164,39 @@ compute のプロファイル (5 回の実行) で、sake の翻訳 (Guest SSA�
 module の読み込みとブロックの初めての呼び出し (V8 が関数を遅れて訳す) が約 1.7 割、ブロックのコード
 そのものが約 2.3 割、演算の口が約 4% だった。翻訳の速さと Wasm の大きさ (一つのメモリのアクセスの
 照合が約 30 の Wasm の命令) が次の候補で、IMUL・MUL・DIV の持ち上げは E3 (docs/ssa-ops.toml)。
+
+## つなぎの表を一つの module に持たせる (翻訳と V8 の読み込み、2026-11-28)
+
+compute を `node --cpu-prof` で 30 回の実行を取ると、V8 の側は `WebAssembly.Module` 4.6%・`Instance`
+4.2%・遅れて訳す関数の初めての呼び出し (`js-to-wasm` の自分の時間) 5.6%・`Table.set` 1.9% だった。
+compute が作る 114 個の module (baseline と最適化の段、234,894 バイト) を Node で作り直して測ると、
+`new WebAssembly.Module` は合わせて約 1 ms、`new WebAssembly.Instance` は約 2.4 ms で、Instance が重い。
+
+同じ形の小さな module で import を一つずつ外して Instance の時間を測った (Node 22、別々の process、
+200 回の最小):
+
+| ブロックの import | Instance 一つ |
+|---|---|
+| 今まで (関数 17・記憶 2・表 1) | 15.0 µs |
+| 表を外す | 5.2 µs |
+| 関数を 4 つに減らす (表は残す) | 12.9 µs |
+| 何も import しない | 1.7 µs |
+
+表を import する Instance は、それまでに同じ表を import した Instance の数でも重くなる (全部で 100 個
+作ると 12.8 µs、1,000 個で 16.1 µs、5,000 個で 37.3 µs)。長く遊ぶゲームではブロックを作り直し続ける
+ので、時間とともに読み込みが遅くなる。`Table.set` も表を import した Instance が多いほど重い。
+
+そこで、表を import するのはつなぎの module (crates/sake-wasm/src/chain.rs) だけにした。ブロックは
+`env.chain(残りの実行量, 次の EIP)` を末尾呼び出し (`return_call`) し、`chain` が欄の印を見て
+`return_call_indirect` でつないだブロックへ移る (つながらなければ Next を返す)。移る道が一つの
+末尾呼び出しだけ長くなるが、ブロックの呼び出しの数 (compute 1,618) は変わらない。同じ機械で前の版
+(c0a7cea) と交互に 4 回ずつ (各 11 回の実行) 走らせた:
+
+| 項目 | 前 | 後 |
+|---|---|---|
+| compute の module の読み込み (中央値の範囲) | 3.5〜4.4 ms | 2.3〜3.0 ms |
+| compute の実行 (中央値の範囲) | 32.8〜35.3 ms | 29.6〜33.7 ms |
+| headless の module の読み込み (中央値の範囲) | 1.5〜2.1 ms | 1.2〜2.0 ms |
+| Wasm のバイト数 (headless / compute) | 16,476 / 158,002 | 15,981 / 153,207 |
+
+lint jit-link は、ブロックの module・wasmi・JavaScript のどれかが表をブロックに渡すと落ちる。

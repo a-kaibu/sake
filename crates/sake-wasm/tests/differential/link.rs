@@ -150,3 +150,35 @@ fn a_chained_block_that_rewrites_itself_runs_the_new_instruction() {
     let (ran, after) = same_for(&mut translator, &ram, cpu, None, 1000);
     assert_eq!((ran.exit, after.reg(Reg::Eax)), (Exit::Trap(Trap::Privileged), 1));
 }
+
+/// module の import (module の名前, 名前, 表か)。
+fn imports(wasm: &[u8]) -> Vec<(String, String, bool)> {
+    let mut out = Vec::new();
+    for payload in wasmparser::Parser::new(0).parse_all(wasm) {
+        let wasmparser::Payload::ImportSection(reader) = payload.unwrap() else { continue };
+        for import in reader.into_imports() {
+            let import = import.unwrap();
+            out.push((import.module.to_owned(), import.name.to_owned(), matches!(import.ty, wasmparser::TypeRef::Table(_))));
+        }
+    }
+    out
+}
+
+/// つなぎの表を import するのはつなぎの module だけで、baseline と最適化の段のブロックは表を import せず
+/// `env.chain` を import する (V8 は表を import する Instance ごとに表の大きさの分の仕事をし、表を import
+/// した Instance が多いほど `Table.set` も重くなる)。
+#[test]
+fn only_the_chain_module_imports_the_link_table() {
+    let (mut ram, _) = program(&calls_and_returns());
+    let baseline = sake_wasm::translate::translate(&mut ram, CODE, None, sake_wasm::TargetProfile::BASELINE).unwrap().wasm;
+    let lifted = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE + 10, None));
+    let optimized = sake_wasm::tier::module(&lifted).unwrap();
+    for wasm in [&baseline, &optimized] {
+        let imports = imports(wasm);
+        assert!(imports.iter().all(|(_, _, table)| !table), "{imports:?}");
+        assert!(imports.iter().any(|(module, name, _)| module == "env" && name == sake_wasm::chain::EXPORT), "{imports:?}");
+    }
+    let chain = imports(&sake_wasm::chain::module());
+    assert_eq!(chain.iter().filter(|(_, _, table)| *table).count(), 1, "{chain:?}");
+    wasmparser::Validator::new().validate_all(&sake_wasm::chain::module()).unwrap();
+}
