@@ -1,6 +1,6 @@
 # 実装している Win32 の関数の台帳。
 #
-# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs・user/api.rs・gdi/api.rs・winmm/api.rs の APIS) の一行に対応する。sake-lint の
+# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs・user/api.rs・gdi/api.rs・winmm/api.rs・ddraw/api.rs の APIS) か、COM の仮想関数の表 (ddraw/vtables.rs の Slot::Api) の一行に対応する。sake-lint の
 # api-ledger が、名前と引数の数の一致と、実装が「扱わない使い方」として止める全ての場合が
 # unsupported に載っていることを確かめる。
 #
@@ -853,3 +853,448 @@ unsupported = [
     "書けない MMTIME",
 ]
 verified = ["audio.golden: position.bytes, position.samples, position.ms, position.underrun"]
+
+[[api]]
+module = "ddraw"
+name = "DirectDrawCreateEx"
+args = 4
+contract = "既定の表示装置 (lpGUID が NULL) の IDirectDraw7 を作り、参照の数 1 で *lplpDD に書いて DD_OK。IID_IDirectDraw7 以外の IID は E_INVALIDARG。"
+unsupported = [
+    "既定以外の表示装置",
+    "集約 (pUnkOuter)",
+    "読めない引数",
+    "書けない出力先",
+]
+verified = ["ddraw.golden: create, create.bad_iid"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::QueryInterface"
+args = 3
+contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw は参照の数を別に数える古い IDirectDraw を作って返す。DD_OK。"
+unsupported = [
+    "古い IDirectDraw を二度目に問い合わせる",
+    "IDirectDraw7・IDirectDraw 以外のインターフェイス",
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: query.old, query.old.release"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: add_ref"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放",
+]
+verified = ["ddraw.golden: release, dd.release"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::CreateClipper"
+args = 4
+contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
+unsupported = [
+    "0 以外のフラグか集約 (pUnkOuter)",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: clipper"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::CreatePalette"
+args = 5
+contract = "256 色の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。"
+unsupported = [
+    "DDPCAPS_8BIT と DDPCAPS_ALLOW256 以外の色表か集約 (pUnkOuter)",
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: palette"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::CreateSurface"
+args = 4
+contract = "主面 (DDSD_CAPS と DDSCAPS_PRIMARYSURFACE だけ): 協調レベルの前は DDERR_NOCOOPERATIVELEVELSET、既にあれば DDERR_PRIMARYSURFACEALREADYEXISTS、画面の大きさ 1024×768 の 32 ビット RGB で caps 0x1000C200。オフスクリーン面 (DDSD_CAPS・WIDTH・HEIGHT、任意で PIXELFORMAT。DDSCAPS_OFFSCREENPLAIN、任意で SYSTEMMEMORY): 画素の形式は 32 ビット RGB か 8 ビットの色表 (指定しなければ 32 ビット RGB)、行の幅は一行のバイト数を 8 の倍数に切り上げた数、内容は 0、caps はシステムメモリなら 0x840、そうでなければ 0x10004040。DD_OK。"
+unsupported = [
+    "集約 (pUnkOuter)",
+    "DDSURFACEDESC2 でない大きさ",
+    "協調レベルを決める前のオフスクリーン面",
+    "幅か高さが 0 の面か、大きすぎる面",
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+    "DDSCAPS2 の caps2・caps3・caps4",
+    "主面とオフスクリーン面以外の DDSURFACEDESC2 のフラグ",
+    "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY 以外の面の性質",
+    "32 ビットの RGB と 8 ビットの色表以外の画素の形式",
+]
+verified = ["ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::SetCooperativeLevel"
+args = 3
+contract = "DDSCL_NORMAL でウィンドウを決めて DD_OK。"
+unsupported = [
+    "DDSCL_NORMAL 以外の協調レベル",
+    "ウィンドウでない hWnd",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: level.normal"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::RestoreAllSurfaces"
+args = 1
+contract = "表示の形式を変えないので失われた面は無く、DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: restore_all"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::TestCooperativeLevel"
+args = 1
+contract = "協調レベルを決めた後は DD_OK。"
+unsupported = [
+    "協調レベルを決める前の問い合わせ",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: test_level"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: add_ref"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す (IDirectDraw7 は残る)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: query.old.release"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: add_ref"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊し、付けた色表とクリッパの参照を一つずつ減らし、画素のメモリを返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "Lock したままの面の解放",
+]
+verified = ["ddraw.golden: odd32.release, indexed.release, primary.release, palette.release, clipper.release"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::Blt"
+args = 6
+contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、転送先の大きさが転送元の整数倍なら各画素を繰り返す。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。"
+unsupported = [
+    "DDBLT_WAIT・DDBLT_COLORFILL 以外のフラグ",
+    "DDBLTFX を伴う転送",
+    "32 ビットの面から 8 ビットの面への転送",
+    "空か面の外へ出る転送元の矩形",
+    "空か面の外へ出る転送先の矩形",
+    "整数倍でない拡大か縮小",
+    "読めない引数",
+    "同じ面の中の転送",
+    "Lock した面への転送か、Lock した面からの転送",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+    "上の 8 ビットが 0 でない画素の色のキーでの転送",
+    "主面の画素への直のアクセス",
+    "クリッパの無い主面への転送",
+    "ウィンドウを決めていないクリッパの主面への転送",
+    "壊したウィンドウのクリッパの主面への転送",
+    "枠のあるウィンドウのクリッパの主面への転送",
+    "転送元のある塗りつぶしか、DDBLTFX の無い塗りつぶし",
+    "DDBLTFX でない大きさ",
+    "面の画素に収まらない塗りの色",
+]
+verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::BltFast"
+args = 6
+contract = "転送元の矩形 (NULL は全体) を (x, y) へ等倍で写す。DDBLTFAST_SRCCOLORKEY は転送元の色のキーと同じ画素を書かない。面の外へ出る位置は DDERR_INVALIDRECT。DD_OK。"
+unsupported = [
+    "DDBLTFAST_WAIT・DDBLTFAST_SRCCOLORKEY 以外のフラグ",
+    "形式の違う面の間の BltFast",
+    "空か面の外へ出る転送元の矩形",
+    "色のキーを決めていない転送元",
+    "読めない引数",
+    "主面の画素への直のアクセス",
+    "同じ面の中の転送",
+    "Lock した面への転送か、Lock した面からの転送",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+    "上の 8 ビットが 0 でない画素の色のキーでの転送",
+]
+verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetColorKey"
+args = 3
+contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。"
+unsupported = [
+    "DDCKEY_SRCBLT 以外の色のキー",
+    "色のキーを決めていない面",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: color_key.get, color_key.low"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetPalette"
+args = 2
+contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
+unsupported = [
+    "8 ビットでない面の色表",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: indexed.get_palette.none, indexed.get_palette, indexed.same_palette, indexed.got.release"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetSurfaceDesc"
+args = 2
+contract = "DDSURFACEDESC2 を書く: フラグ 0x100F (CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)、大きさ、行の幅、画素の形式、caps。DD_OK。"
+unsupported = [
+    "DDSURFACEDESC2 でない大きさ",
+    "書けない出力先",
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: primary.desc, image.desc, plain.desc, video.desc, indexed.desc, primary.size, primary.pitch"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::IsLost"
+args = 1
+contract = "表示の形式を変えないので失われず、DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: primary.lost, video.lost, image.lost"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::Lock"
+args = 5
+contract = "DDSURFACEDESC2 を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。Lock 中の Lock は DDERR_SURFACEBUSY。"
+unsupported = [
+    "DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent",
+    "DDSURFACEDESC2 でない大きさ",
+    "空か面の外へ出る Lock の矩形",
+    "書けない出力先",
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+    "主面の画素への直のアクセス",
+]
+verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.rect.first, lock.rect.size"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::Restore"
+args = 1
+contract = "失われないので DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: image.restore"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::SetClipper"
+args = 2
+contract = "主面にクリッパを付け、その参照を一つ増やして DD_OK。"
+unsupported = [
+    "主面でない面か、クリッパを付けた面か、クリッパを外す呼び出し",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: primary.set_clipper"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::SetColorKey"
+args = 3
+contract = "DDCKEY_SRCBLT の一つの色を決めて DD_OK。"
+unsupported = [
+    "DDCKEY_SRCBLT 以外の色のキーか、キーを外す呼び出し",
+    "範囲の色のキーか、色に使わないビットのある色のキー",
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+    "主面の画素への直のアクセス",
+]
+verified = ["ddraw.golden: color_key"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::SetPalette"
+args = 2
+contract = "8 ビットの面に色表を付け、その参照を一つ増やして DD_OK。"
+unsupported = [
+    "8 ビットの面でないか、色表を付けた面か、色表を外す呼び出し",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: indexed.set_palette"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::Unlock"
+args = 2
+contract = "Lock を解いて DD_OK (矩形は NULL か Lock と同じ矩形)。Lock していなければ DDERR_NOTLOCKED。"
+unsupported = [
+    "Lock と違う Unlock の矩形",
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: unlock.first, unlock.again, lock.rect.unlock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawPalette::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: add_ref"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawPalette::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: indexed.got.release, palette.release"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawPalette::GetEntries"
+args = 5
+contract = "色 dwBase から dwNumEntries 個の PALETTEENTRY を書いて DD_OK。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+    "0 以外のフラグか、空の範囲か、256 色を超える範囲",
+]
+verified = ["ddraw.golden: palette.get, palette.read"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawPalette::SetEntries"
+args = 5
+contract = "色 dwStartingEntry から dwCount 個を置き換えて DD_OK。"
+unsupported = [
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+    "0 以外のフラグか、空の範囲か、256 色を超える範囲",
+]
+verified = ["ddraw.golden: palette.set"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawClipper::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: add_ref"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawClipper::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: clipper.release"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawClipper::GetHWnd"
+args = 2
+contract = "決めたウィンドウ (無ければ NULL) を書いて DD_OK。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: clipper.hwnd.none, clipper.get_hwnd, clipper.same"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawClipper::SetHWnd"
+args = 3
+contract = "ウィンドウを決めて DD_OK。"
+unsupported = [
+    "0 以外のフラグか、ウィンドウでない hWnd",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddraw.golden: clipper.set_hwnd"]

@@ -20,7 +20,9 @@ fn literals(text: &str) -> Vec<&str> {
 pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
     let mut table = BTreeSet::new();
     let sources: Vec<(&str, &str)> = repo.under(WIN_DIR, ".rs").collect();
-    for line in sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.trim_start().starts_with("api!(\"")) {
+    // 関数の表の行 (`api!(...)`) と、COM の仮想関数の表の実装した方法の行 (`Slot::Api(api!(...))`)。
+    let rows = sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.trim_start().trim_start_matches("Slot::Api(").starts_with("api!(\""));
+    for line in rows {
         let quoted = literals(line);
         let inner = line.trim().trim_end_matches(',').trim_end_matches(')');
         let args = inner.rsplit(',').next().unwrap_or("").trim().to_owned();

@@ -9,6 +9,7 @@
 mod apis;
 mod arch;
 mod audio;
+mod com;
 mod exceptions;
 mod guest;
 mod jit;

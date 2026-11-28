@@ -191,6 +191,17 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   出し、GUI の画面が masu に届く (masu の CI ジョブ sake-adapter、masu-lint sake-session が
   session・host・run・end 以外の sake の道筋を拒む)。
 
+- D2 (済): DirectDraw 7。代表アプリは自前のゲスト guest/ddraw.c (VN のエンジンが使う形: ウィンドウの
+  協調レベル、主面とクリッパ、システムメモリの 32 ビットと 8 ビットの面、Lock、塗りつぶし、Blt・BltFast、
+  整数倍の拡大、色のキー、色表、喪失と復旧、参照の数) で、起動から終了まで Windows 実機と全行一致する
+  (偽ホスト・翻訳した実行・Node)。COM の土台 (crates/sake/src/win/com.rs) は仮想関数の表をゲストの
+  メモリにインターフェイスごとに一度置き、実装した方法は境界の入口へ、実装していない方法は実装して
+  いない import と同じ入口へ結ぶ。表の並びは lint com-vtables がゲストのヘッダ (SDK の順) と比べる。
+  方法は 34 個を台帳 (docs/apis.toml) に載せ、測っていない使い方は End::Unsupported。台帳に DDRAW-1。
+  実機で分かったこと: 行の幅は一行のバイト数を 8 の倍数に切り上げた数、形式を指定しない面は 32 ビットの
+  RGB、面の外へ出る矩形は切り詰めずに DDERR_INVALIDRECT、8 ビットから 32 ビットへの Blt は E_NOTIMPL、
+  GetPalette は参照を増やす、Lock の記述のフラグに DDSD_LPSURFACE は無い。
+
 ## 進め方
 
 - main へ直接 push する。各項目は試験 (unit 以外を含む)、lint の規則、台帳の更新と一緒に入れる。

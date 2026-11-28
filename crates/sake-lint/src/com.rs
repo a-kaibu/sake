@@ -1,0 +1,120 @@
+//! COM の仮想関数の表 (crates/sake/src/win/ddraw/vtables.rs) の約束:
+//!
+//! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h、表の後の注記がインター
+//!   フェイスの名前) と同じ。並びがずれると、ゲストの呼んだ方法と違う方法が動く。
+//! - 表の各行の名前の前半 (`インターフェイス::`) は、その表のインターフェイスの名前。
+//! - 表はどれも crates/sake/src/win/com.rs の INTERFACES にある (無ければ境界の入口を作れない)。
+
+use crate::{Repo, Report};
+
+/// 仮想関数の表。
+pub(crate) const VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
+/// インターフェイスの一覧。
+pub(crate) const COM_RS: &str = "crates/sake/src/win/com.rs";
+/// ゲストのヘッダ。
+pub(crate) const DDRAW_H: &str = "guest/ddraw.h";
+
+/// 比べるための名前 (小文字、下線なし)。
+fn normal(name: &str) -> String {
+    name.chars().filter(|c| *c != '_').flat_map(char::to_lowercase).collect()
+}
+
+/// Rust の表: (静的な項目の名前、インターフェイスの名前、行の番号と方法の名前の列)。
+struct Table {
+    item: String,
+    name: String,
+    line: usize,
+    slots: Vec<(usize, String)>,
+}
+
+fn tables(text: &str) -> Vec<Table> {
+    let mut found: Vec<Table> = Vec::new();
+    for (at, line) in text.lines().enumerate() {
+        let line_no = at.saturating_add(1);
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("pub static ")
+            && let Some((item, kind)) = rest.split_once(':')
+            && kind.trim_start().starts_with("Interface")
+        {
+            found.push(Table { item: item.trim().to_owned(), name: String::new(), line: line_no, slots: Vec::new() });
+        } else if let Some(table) = found.last_mut() {
+            if let Some(name) = trimmed.strip_prefix("name: \"").and_then(|rest| rest.strip_suffix("\",")) {
+                table.name = name.to_owned();
+            } else if trimmed.starts_with("Slot::")
+                && let Some(full) = trimmed.split('"').skip(1).step_by(2).find(|part| part.contains("::"))
+            {
+                table.slots.push((line_no, full.to_owned()));
+            }
+        }
+    }
+    found
+}
+
+/// ヘッダの表: インターフェイスの名前から、方法の名前の列へ。
+fn header(text: &str) -> Vec<(String, Vec<String>)> {
+    let mut found = Vec::new();
+    let mut current: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim) {
+        if line == "typedef struct {" {
+            current.clear();
+        } else if line.starts_with("UNKNOWN(") {
+            current.extend(["queryinterface", "addref", "release"].map(str::to_owned));
+        } else if let Some(rest) = line.strip_prefix("METHOD(") {
+            current.push(normal(rest.split(',').next().unwrap_or("")));
+        } else if line.starts_with('}')
+            && let Some(interface) = line.split("/* ").nth(1).and_then(|rest| rest.strip_suffix(" */"))
+        {
+            found.push((interface.to_owned(), std::mem::take(&mut current)));
+        }
+    }
+    found
+}
+
+/// 仮想関数の表はゲストのヘッダと同じ並びで、名前の前半は表のインターフェイスで、全て一覧にある。
+pub(crate) fn com_vtables(repo: &Repo, report: &mut Report) {
+    let tables = tables(repo.text(VTABLES_RS));
+    if tables.is_empty() {
+        report.add(VTABLES_RS, 1, "仮想関数の表を読めない");
+    }
+    let listed = repo.text(COM_RS);
+    for table in &tables {
+        if !listed.contains(&format!("&super::ddraw::vtables::{},", table.item)) {
+            report.add(COM_RS, 1, format!("{} が INTERFACES に無い", table.item));
+        }
+        for (line, full) in &table.slots {
+            if full.split_once("::").is_none_or(|(interface, _)| interface != table.name) {
+                report.add(VTABLES_RS, *line, format!("{full} は {} の表にある", table.name));
+            }
+        }
+    }
+    let declared = header(repo.text(DDRAW_H));
+    if declared.is_empty() {
+        report.add(DDRAW_H, 1, "仮想関数の表 (注記つき) を読めない");
+    }
+    for (interface, methods) in declared {
+        let Some(table) = tables.iter().find(|table| table.name == interface) else {
+            report.add(DDRAW_H, 1, format!("{interface} の表が {VTABLES_RS} に無い"));
+            continue;
+        };
+        if methods.len() > table.slots.len() {
+            report.add(VTABLES_RS, table.line, format!("{interface} の表がヘッダの {} 個より短い", methods.len()));
+        }
+        for (at, (method, (line, full))) in methods.iter().zip(&table.slots).enumerate() {
+            let ours = normal(full.split_once("::").map_or(full.as_str(), |(_, method)| method));
+            if ours != *method {
+                report.add(VTABLES_RS, *line, format!("{interface} の {at} 番目はヘッダでは {method}、表では {full}"));
+            }
+        }
+    }
+}
+
+/// 自己試験: 二つの方法の並びを入れ替える。
+pub(crate) fn swapped(repo: &mut Repo) {
+    repo.edit(VTABLES_RS, |text| {
+        text.replacen(
+            "        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::Lock\", lock, 5)),\n        Slot::Missing(\"IDirectDrawSurface7::ReleaseDC\"),\n",
+            "        Slot::Missing(\"IDirectDrawSurface7::ReleaseDC\"),\n        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::Lock\", lock, 5)),\n",
+            1,
+        )
+    });
+}

@@ -9,6 +9,8 @@
  */
 #include "out.h"
 #include "ddraw.h"
+#include "input.h"
+#include "paint.h"
 
 static const GUID IID_IDirectDraw7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
 static const GUID IID_IDirectDrawSurface7 = {0x06675a80, 0x3b9b, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
@@ -198,7 +200,7 @@ void entry(void) {
         ExitProcess(1);
     }
     line("create.bad_iid", (DWORD)DirectDrawCreateEx(NULL, (void **)&old, &IID_IDirectDrawSurface7, NULL));
-    line("query.old", (DWORD)dd->vtbl->query(dd, &IID_IDirectDraw, (void **)&old));
+    line("query.old", (DWORD)dd->vtbl->query_interface(dd, &IID_IDirectDraw, (void **)&old));
     if (old != NULL) {
         line("query.old.release", ((DD *)old)->vtbl->release(old));
     }
@@ -366,6 +368,17 @@ void entry(void) {
     to.right = 164;
     to.bottom = 148;
     line("primary.blt", (DWORD)primary->vtbl->blt(primary, &to, image, NULL, DDBLT_WAIT, NULL));
+
+    /* 見えているウィンドウへの主面の転送。クライアントの (5, 5) は塗った色、(30, 20) は模様。 */
+    {
+        HDC dc;
+        line("show", (DWORD)ShowWindow(window, SW_SHOW));
+        line("shown.blt", (DWORD)primary->vtbl->blt(primary, &to, image, NULL, DDBLT_WAIT, NULL));
+        dc = GetDC(window);
+        line("shown.fill", GetPixel(dc, 5, 5));
+        line("shown.pattern", GetPixel(dc, 30, 20));
+        line("shown.release_dc", (DWORD)ReleaseDC(window, dc));
+    }
 
     /* 喪失と復旧。システムメモリの面は失われない。 */
     line("image.lost", (DWORD)image->vtbl->is_lost(image));

@@ -96,8 +96,8 @@ pub static APIS: [Api; 17] = [
     api!("kernel32", "GetCurrentThreadId", get_current_thread_id, 0),
 ];
 
-/// 関数の表 (kernel32・user32・gdi32・winmm)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 4] = [&APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS];
+/// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
+pub static TABLES: [&[Api]; 5] = [&APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS];
 
 /// 表の中の関数を探す。
 #[must_use]

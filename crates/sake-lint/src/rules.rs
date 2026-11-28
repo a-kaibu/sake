@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, apis, arch, exceptions, jit, ledger, node, replay, scope, size, weekly, words};
+use crate::{Repo, Report, Rule, apis, arch, com, exceptions, jit, ledger, node, replay, scope, size, weekly, words};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -11,6 +11,8 @@ const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
 const VM_RS: &str = "crates/sake/src/win/vm.rs";
 /// 互換層 (関数の表と、扱わない使い方を止める所)。
 const USER_MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
+/// COM の仮想関数の表。
+pub(crate) const DDRAW_VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
 use apis::{API_RS, APIS_TOML};
 const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
 const PROOFS_TSV: &str = "docs/proofs.tsv";
@@ -280,6 +282,19 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(VM_RS, |text| text.replacen("\"PAGE_EXECUTE\"", "\"PAGE_EXECUTE (実行だけ)\"", 1)),
             |repo| repo.edit(USER_MSG_RS, |text| text.replacen("\"別のスレッドのウィンドウへの送信\"", "\"別のスレッドへの送信\"", 1)),
             |repo| repo.edit(APIS_TOML, |text| text.replacen("    \"領域の指定\",\n", "    \"領域の指定\",\n    \"もう止めない使い方\",\n", 1)),
+            |repo| repo.edit(DDRAW_VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Lock\", lock, 5", "\"IDirectDrawSurface7::Lock\", lock, 4", 1)),
+        ],
+    },
+    Rule {
+        id: "com-vtables",
+        about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
+        check: com::com_vtables,
+        breaks: &[
+            com::swapped,
+            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("Slot::Missing(\"IDirectDrawSurface7::Flip\")", "Slot::Missing(\"IDirectDraw7::Flip\")", 1)),
+            |repo| repo.edit(com::COM_RS, |text| text.replacen("    &super::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
+            |repo| repo.edit(com::DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
+            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("        Slot::Missing(\"IDirectDrawClipper::SetClipList\"),\n", "", 1)),
         ],
     },
     Rule {
@@ -297,7 +312,7 @@ pub const RULES: &[Rule] = &[
         check: golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
-            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui)", "guests=(headless window gdi audio input)")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw)", "guests=(headless window gdi audio input gui)")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
         ],
     },

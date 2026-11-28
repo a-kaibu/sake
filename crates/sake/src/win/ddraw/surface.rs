@@ -1,0 +1,424 @@
+//! 面・色表・クリッパの方法: 記述、Lock と Unlock、色のキー、色表とクリッパを付けること、
+//! 転送 (Blt・BltFast、塗りつぶし、主面への転送)、色表の色、クリッパのウィンドウ。
+
+use super::api::*;
+use super::blit::{self, Format, Plane, Rect, Transfer};
+use super::{Clipper, Kind, Locked, Role, Surface};
+use crate::end::End;
+use crate::guest::{Va, host_len};
+use crate::win::api::{At, unsupported};
+use crate::win::user::{Hwnd, input::SCREEN};
+use crate::win::{Env, Reply, Windows, state};
+
+/// 画面の並び (実機: 1024×768、行の幅 4096)。
+pub(super) fn screen() -> Result<Plane, End> {
+    let width = u32::try_from(SCREEN.x).map_err(|_| state("画面の幅"))?;
+    let height = u32::try_from(SCREEN.y).map_err(|_| state("画面の高さ"))?;
+    Plane::surface(width, height, Format::Rgb32).ok_or(state("画面の大きさ"))
+}
+
+/// 面の DDSURFACEDESC2 (実機: フラグは DDSD_CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)。
+fn describe(surface: &Surface, pointer: u32) -> Result<Vec<u8>, End> {
+    let mut desc = vec![0u8; host_len(DESC_LEN)];
+    let plane = surface.plane;
+    let mut put = |at: usize, value: u32| -> Result<(), End> {
+        desc.get_mut(at..at.checked_add(4).ok_or(state("記述の位置"))?).ok_or(state("記述の位置"))?.copy_from_slice(&value.to_le_bytes());
+        Ok(())
+    };
+    put(0, DESC_LEN)?;
+    put(4, DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT)?;
+    put(8, plane.height())?;
+    put(12, plane.width())?;
+    put(16, plane.pitch())?;
+    put(DESC_SURFACE, pointer)?;
+    let (flags, bits, masks) = match plane.format() {
+        Format::Rgb32 => (DDPF_RGB, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]),
+        Format::Indexed8 => (DDPF_RGB | DDPF_PALETTEINDEXED8, 8, [0; 4]),
+    };
+    put(DESC_FORMAT, FORMAT_LEN)?;
+    put(DESC_FORMAT.saturating_add(4), flags)?;
+    put(DESC_FORMAT.saturating_add(12), bits)?;
+    for (at, mask) in [16usize, 20, 24, 28].into_iter().zip(masks) {
+        put(DESC_FORMAT.saturating_add(at), mask)?;
+    }
+    put(DESC_CAPS, surface.caps())?;
+    Ok(desc)
+}
+
+pub(super) fn get_surface_desc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetSurfaceDesc";
+    surface(win, API, this)?;
+    if read_word(win, env, API, desc)? != DESC_LEN {
+        return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
+    }
+    let bytes = describe(surface(win, API, this)?, 0)?;
+    write_out(win, env, API, desc, &bytes)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn is_lost(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    surface(win, "IDirectDrawSurface7::IsLost", this)?;
+    // 表示の形式を変えないので、面は失われない (実機: 主面・システムメモリ・ビデオメモリの面で 0)。
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn restore(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    surface(win, "IDirectDrawSurface7::Restore", this)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// オフスクリーン面の画素の番地。
+fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
+    match surface.role {
+        Role::Offscreen { pixels, reserved: _, video: _ } => Ok(pixels),
+        Role::Primary => Err(unsupported(api, "主面の画素への直のアクセス")),
+    }
+}
+
+pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::Lock";
+    let current = surface(win, API, this)?;
+    let pixels = pixels_of(current, API)?;
+    if event != 0 || flags & !(DDLOCK_WAIT | DDLOCK_READONLY | DDLOCK_WRITEONLY) != 0 {
+        return Err(unsupported(API, "DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent"));
+    }
+    if current.locked.is_some() {
+        return Ok(Reply::Return(DDERR_SURFACEBUSY));
+    }
+    if read_word(win, env, API, desc)? != DESC_LEN {
+        return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
+    }
+    let area = read_rect(win, env, API, rect)?;
+    let current = surface(win, API, this)?;
+    let (locked, first) = match area {
+        None => (Locked::Whole, 0),
+        Some(area) if current.plane.contains(area) => {
+            let x = u32::try_from(area.left).map_err(|_| state("矩形の左"))?;
+            let y = u32::try_from(area.top).map_err(|_| state("矩形の上"))?;
+            (Locked::Rect(area), current.plane.offset(x, y).ok_or(state("矩形の位置"))?)
+        }
+        Some(_) => return Err(unsupported(API, "空か面の外へ出る Lock の矩形")),
+    };
+    let bytes = describe(current, pixels.checked_add(first).ok_or(state("画素の番地"))?)?;
+    write_out(win, env, API, desc, &bytes)?;
+    surface_mut(win, API, this)?.locked = Some(locked);
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::Unlock";
+    let Some(locked) = surface(win, API, this)?.locked else { return Ok(Reply::Return(DDERR_NOTLOCKED)) };
+    match (read_rect(win, env, API, rect)?, locked) {
+        (None, Locked::Whole | Locked::Rect(_)) => {}
+        (Some(area), Locked::Rect(held)) if area == held => {}
+        (Some(_), Locked::Whole | Locked::Rect(_)) => return Err(unsupported(API, "Lock と違う Unlock の矩形")),
+    }
+    surface_mut(win, API, this)?.locked = None;
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn set_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, key]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::SetColorKey";
+    let current = surface(win, API, this)?;
+    pixels_of(current, API)?;
+    if flags != DDCKEY_SRCBLT || key == 0 {
+        return Err(unsupported(API, "DDCKEY_SRCBLT 以外の色のキーか、キーを外す呼び出し"));
+    }
+    let mask = current.format().mask();
+    let bytes = read_in(win, env, API, key, 8)?;
+    let (low, high) = (word_at(&bytes, 0)?, word_at(&bytes, 4)?);
+    if low != high || low & !mask != 0 || (mask == u32::MAX && low >> 24 != 0) {
+        return Err(unsupported(API, "範囲の色のキーか、色に使わないビットのある色のキー"));
+    }
+    surface_mut(win, API, this)?.key = Some(low);
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn get_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, key]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetColorKey";
+    if flags != DDCKEY_SRCBLT {
+        return Err(unsupported(API, "DDCKEY_SRCBLT 以外の色のキー"));
+    }
+    let value = surface(win, API, this)?.key.ok_or(unsupported(API, "色のキーを決めていない面"))?;
+    let mut bytes = value.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&value.to_le_bytes());
+    write_out(win, env, API, key, &bytes)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn set_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [this, palette]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::SetPalette";
+    let current = surface(win, API, this)?;
+    if current.format() != Format::Indexed8 || current.palette.is_some() || palette == 0 {
+        return Err(unsupported(API, "8 ビットの面でないか、色表を付けた面か、色表を外す呼び出し"));
+    }
+    palette_mut(win, API, palette)?;
+    retain(win, API, palette)?;
+    surface_mut(win, API, this)?.palette = Some(palette);
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn get_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetPalette";
+    let current = surface(win, API, this)?;
+    if current.format() != Format::Indexed8 {
+        return Err(unsupported(API, "8 ビットでない面の色表"));
+    }
+    let Some(palette) = current.palette else { return Ok(Reply::Return(DDERR_NOPALETTEATTACHED)) };
+    // 渡す色表は参照を一つ増やす (実機: 受け取った色表の Release が 2 を返す)。
+    retain(win, API, palette)?;
+    write_out(win, env, API, out, &palette.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn set_clipper(win: &mut Windows, _: &mut Env<'_>, _: At, [this, clipper]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::SetClipper";
+    let current = surface(win, API, this)?;
+    if current.role != Role::Primary || current.clipper.is_some() || clipper == 0 {
+        return Err(unsupported(API, "主面でない面か、クリッパを付けた面か、クリッパを外す呼び出し"));
+    }
+    clipper_mut(win, API, clipper)?;
+    retain(win, API, clipper)?;
+    surface_mut(win, API, this)?.clipper = Some(clipper);
+    Ok(Reply::Return(DD_OK))
+}
+
+/// 面の矩形の行の帯をゲストのメモリから読む: 帯の先頭の番地、帯の並び、帯の中の矩形、内容。
+struct Band {
+    addr: u32,
+    plane: Plane,
+    rect: Rect,
+    bytes: Vec<u8>,
+}
+
+fn read_band(win: &Windows, env: &mut Env<'_>, api: &'static str, surface: &Surface, rect: Rect) -> Result<Band, End> {
+    let pixels = pixels_of(surface, api)?;
+    let top = u32::try_from(rect.top).map_err(|_| state("帯の上"))?;
+    let bottom = u32::try_from(rect.bottom).map_err(|_| state("帯の下"))?;
+    let (offset, plane) = surface.plane.band(top, bottom).ok_or(state("面の外の帯"))?;
+    let addr = pixels.checked_add(offset).ok_or(state("帯の番地"))?;
+    let mut bytes = vec![0u8; host_len(plane.bytes())];
+    if env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.is_err() {
+        return Err(state("面の画素を読めない"));
+    }
+    let shift = rect.top.checked_neg().ok_or(state("帯の上"))?;
+    Ok(Band { addr, plane, rect: rect.moved(0, shift).ok_or(state("帯の中の矩形"))?, bytes })
+}
+
+fn write_band(win: &Windows, env: &mut Env<'_>, band: &Band) -> Result<(), End> {
+    if env.mem(win.process, |mem| mem.write(Va::new(band.addr), &band.bytes))?.is_err() {
+        return Err(state("面の画素へ書けない"));
+    }
+    Ok(())
+}
+
+/// 転送元と転送先の面の、Lock していないことと形式の確かめ。
+fn pair<'a>(win: &'a Windows, api: &'static str, this: u32, source: u32) -> Result<(&'a Surface, &'a Surface), End> {
+    if source == this {
+        return Err(unsupported(api, "同じ面の中の転送"));
+    }
+    let target = surface(win, api, this)?;
+    let from = surface(win, api, source)?;
+    if target.locked.is_some() || from.locked.is_some() {
+        return Err(unsupported(api, "Lock した面への転送か、Lock した面からの転送"));
+    }
+    Ok((target, from))
+}
+
+pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, source, from, flags, fx]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::Blt";
+    if flags & !(DDBLT_WAIT | DDBLT_COLORFILL) != 0 {
+        return Err(unsupported(API, "DDBLT_WAIT・DDBLT_COLORFILL 以外のフラグ"));
+    }
+    let to = read_rect(win, env, API, dest)?;
+    if flags & DDBLT_COLORFILL != 0 {
+        return color_fill(win, env, this, to, source, fx);
+    }
+    if fx != 0 {
+        return Err(unsupported(API, "DDBLTFX を伴う転送"));
+    }
+    let from = read_rect(win, env, API, from)?;
+    let (target, origin) = pair(win, API, this, source)?;
+    match (target.format(), origin.format()) {
+        (Format::Rgb32, Format::Rgb32) | (Format::Indexed8, Format::Indexed8) => {}
+        // 実機: 8 ビットの面から 32 ビットの面への Blt は E_NOTIMPL。
+        (Format::Rgb32, Format::Indexed8) => return Ok(Reply::Return(E_NOTIMPL)),
+        (Format::Indexed8, Format::Rgb32) => return Err(unsupported(API, "32 ビットの面から 8 ビットの面への転送")),
+    }
+    let from = from.unwrap_or(origin.plane.bounds());
+    if !origin.plane.contains(from) {
+        return Err(unsupported(API, "空か面の外へ出る転送元の矩形"));
+    }
+    let to = to.unwrap_or(target.plane.bounds());
+    if !target.plane.contains(to) {
+        return Err(unsupported(API, "空か面の外へ出る転送先の矩形"));
+    }
+    if [(from.width(), to.width()), (from.height(), to.height())]
+        .into_iter()
+        .any(|(from, to)| from.zip(to).and_then(|(from, to)| blit::ratio(from, to)).is_none())
+    {
+        return Err(unsupported(API, "整数倍でない拡大か縮小"));
+    }
+    let transfer = Transfer { from, to, key: None };
+    match target.role {
+        Role::Primary => to_primary(win, env, this, source, transfer)?,
+        Role::Offscreen { .. } => copy(win, env, API, this, source, transfer)?,
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// オフスクリーン面からオフスクリーン面への転送。
+fn copy(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, source: u32, transfer: Transfer) -> Result<(), End> {
+    let origin = read_band(win, env, api, surface(win, api, source)?, transfer.from)?;
+    let mut target = read_band(win, env, api, surface(win, api, this)?, transfer.to)?;
+    if transfer.key.is_some() && blit::has_high_bits(&origin.bytes, origin.plane, origin.rect) {
+        return Err(unsupported(api, "上の 8 ビットが 0 でない画素の色のキーでの転送"));
+    }
+    let moved = Transfer { from: origin.rect, to: target.rect, key: transfer.key };
+    blit::copy(&mut target.bytes, target.plane, &origin.bytes, origin.plane, moved).ok_or(state("確かめた転送ができない"))?;
+    write_band(win, env, &target)
+}
+
+/// 主面への転送: 付けたクリッパのウィンドウのクライアントの面へ書き、ホストへ見せる。ウィンドウが
+/// 見えていなければ、見える部分が無いので何も書かない。
+fn to_primary(win: &mut Windows, env: &mut Env<'_>, this: u32, source: u32, transfer: Transfer) -> Result<(), End> {
+    const API: &str = "IDirectDrawSurface7::Blt";
+    let target = surface(win, API, this)?;
+    let clipper = target.clipper.ok_or(unsupported(API, "クリッパの無い主面への転送"))?;
+    let Kind::Clipper(Clipper { hwnd, device: _ }) = kind(win, API, clipper)? else { return Err(state("主面のクリッパが無い")) };
+    let hwnd = hwnd.ok_or(unsupported(API, "ウィンドウを決めていないクリッパの主面への転送"))?;
+    let window = win.user.window(hwnd.0).ok_or(unsupported(API, "壊したウィンドウのクリッパの主面への転送"))?;
+    if !window.visible {
+        return Ok(());
+    }
+    if window.window != window.client {
+        return Err(unsupported(API, "枠のあるウィンドウのクリッパの主面への転送"));
+    }
+    let client = window.client;
+    let client = Rect { left: client.left, top: client.top, right: client.right, bottom: client.bottom };
+    let (width, height) = (transfer.to.width().ok_or(state("転送先の幅"))?, transfer.to.height().ok_or(state("転送先の高さ"))?);
+    // 転送先の矩形の大きさの面へ写してから、ウィンドウに重なる部分を書く。
+    let whole = Plane::packed(width, height, Format::Rgb32).ok_or(state("転送先の大きさ"))?;
+    let mut scaled = vec![0u8; host_len(whole.bytes())];
+    let origin = read_band(win, env, API, surface(win, API, source)?, transfer.from)?;
+    blit::copy(&mut scaled, whole, &origin.bytes, origin.plane, Transfer { from: origin.rect, to: whole.bounds(), key: None }).ok_or(state("確かめた転送ができない"))?;
+    // ウィンドウの面は青・緑・赤・0 の並び。
+    for pixel in scaled.as_chunks_mut::<4>().0 {
+        let [_, _, _, unused] = pixel;
+        *unused = 0;
+    }
+    let Some(part) = transfer.to.intersect(client) else { return Ok(()) };
+    let layout = window.layout().ok_or(state("ウィンドウの面の大きさ"))?;
+    let face = Plane::packed(layout.width(), layout.height(), Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
+    let from = part.moved(transfer.to.left.checked_neg().ok_or(state("転送先の左"))?, transfer.to.top.checked_neg().ok_or(state("転送先の上"))?).ok_or(state("転送先の中の矩形"))?;
+    let to = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
+    let window = win.user.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
+    window.surface.resize(host_len(face.bytes()), 0);
+    blit::copy(&mut window.surface, face, &scaled, whole, Transfer { from, to, key: None }).ok_or(state("確かめた転送ができない"))?;
+    window.drawn = true;
+    crate::win::user::paint::present(win, env, hwnd);
+    Ok(())
+}
+
+/// DDBLT_COLORFILL: 矩形を DDBLTFX の dwFillColor の生の値で塗る。
+fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>, source: u32, fx: u32) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::Blt";
+    let target = surface(win, API, this)?;
+    if source != 0 || fx == 0 {
+        return Err(unsupported(API, "転送元のある塗りつぶしか、DDBLTFX の無い塗りつぶし"));
+    }
+    if target.locked.is_some() {
+        return Err(unsupported(API, "Lock した面への転送か、Lock した面からの転送"));
+    }
+    pixels_of(target, API)?;
+    let mask = target.format().mask();
+    let plane = target.plane;
+    let bytes = read_in(win, env, API, fx, FX_LEN)?;
+    if word_at(&bytes, 0)? != FX_LEN {
+        return Err(unsupported(API, "DDBLTFX でない大きさ"));
+    }
+    let color = word_at(&bytes, host_len(FX_FILL_COLOR))?;
+    if color & !mask != 0 {
+        return Err(unsupported(API, "面の画素に収まらない塗りの色"));
+    }
+    let to = to.unwrap_or(plane.bounds());
+    // 実機: 面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT (切り詰めない)。
+    if !plane.contains(to) {
+        return Ok(Reply::Return(DDERR_INVALIDRECT));
+    }
+    let mut band = read_band(win, env, API, surface(win, API, this)?, to)?;
+    blit::fill(&mut band.bytes, band.plane, band.rect, color).ok_or(state("確かめた塗りつぶしができない"))?;
+    write_band(win, env, &band)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y, source, from, flags]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::BltFast";
+    if flags & !(DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY) != 0 {
+        return Err(unsupported(API, "DDBLTFAST_WAIT・DDBLTFAST_SRCCOLORKEY 以外のフラグ"));
+    }
+    let from = read_rect(win, env, API, from)?;
+    let (target, origin) = pair(win, API, this, source)?;
+    pixels_of(target, API)?;
+    if target.format() != origin.format() {
+        return Err(unsupported(API, "形式の違う面の間の BltFast"));
+    }
+    let from = from.unwrap_or(origin.plane.bounds());
+    if !origin.plane.contains(from) {
+        return Err(unsupported(API, "空か面の外へ出る転送元の矩形"));
+    }
+    let key = if flags & DDBLTFAST_SRCCOLORKEY == 0 {
+        None
+    } else {
+        Some(origin.key.ok_or(unsupported(API, "色のキーを決めていない転送元"))?)
+    };
+    let to = Rect::at(x, y, from.width().ok_or(state("転送元の幅"))?, from.height().ok_or(state("転送元の高さ"))?);
+    // 実機: 面の外へ出る位置は DDERR_INVALIDRECT (切り詰めない)。
+    let Some(to) = to.filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
+    copy(win, env, API, this, source, Transfer { from, to, key })?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// 色表の範囲 `first..first+count` の、PALETTEENTRY の位置。
+fn entry_range(api: &'static str, flags: u32, first: u32, count: u32) -> Result<core::ops::Range<usize>, End> {
+    if flags != 0 || count == 0 || first.checked_add(count).is_none_or(|end| end > COLORS) {
+        return Err(unsupported(api, "0 以外のフラグか、空の範囲か、256 色を超える範囲"));
+    }
+    let start = host_len(first);
+    Ok(start..start.checked_add(host_len(count)).ok_or(state("色表の範囲"))?)
+}
+
+pub(super) fn get_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, base, count, entries]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawPalette::GetEntries";
+    let range = entry_range(API, flags, base, count)?;
+    let colors = palette_mut(win, API, this)?.entries.get(range).ok_or(state("色表の範囲"))?.concat();
+    write_out(win, env, API, entries, &colors)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn set_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, start, count, entries]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawPalette::SetEntries";
+    let range = entry_range(API, flags, start, count)?;
+    palette_mut(win, API, this)?;
+    let bytes = read_in(win, env, API, entries, count.checked_mul(4).ok_or(state("色表の長さ"))?)?;
+    let colors = bytes.as_chunks::<4>().0;
+    palette_mut(win, API, this)?.entries.get_mut(range).ok_or(state("色表の範囲"))?.copy_from_slice(colors);
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn get_hwnd(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawClipper::GetHWnd";
+    // 実機: ウィンドウを決めていなければ NULL を書いて DD_OK。
+    let hwnd = clipper_mut(win, API, this)?.hwnd.map_or(0, |hwnd| hwnd.0);
+    write_out(win, env, API, out, &hwnd.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+pub(super) fn set_hwnd(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, hwnd]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawClipper::SetHWnd";
+    if flags != 0 || win.user.window(hwnd).is_none() {
+        return Err(unsupported(API, "0 以外のフラグか、ウィンドウでない hWnd"));
+    }
+    clipper_mut(win, API, this)?.hwnd = Some(Hwnd(hwnd));
+    Ok(Reply::Return(DD_OK))
+}

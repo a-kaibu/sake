@@ -281,3 +281,21 @@ tests = [
 proofs = []
 shown = "無作為な区切りの列・待ち方・記憶域の遅れで、headless・GUI・入力の縦断シナリオが run と同じ実行になり、Windows 実機の出力と一致する。無作為な入力の列を接続から渡した GUI の実行が、ホストが届けた場合と同じになる。出力の上限 1 で、溜まったまま進めても命令の数が変わらず、取り出すと最後まで run と同じに進む。"
 not_shown = "ホストの入力と接続の入力が同じ時刻に両方あるときは、ホストの入力を先に渡す (どちらか一方だけの列でしか比べていない)。実時間のホスト (NativeHost) で待たずに返す使い方は、masu の adapter の試験が確かめる。"
+
+[[invariant]]
+id = "DDRAW-1"
+statement = "COM のオブジェクトの仮想関数の表は SDK の宣言の順で、ゲストが呼んだ位置の方法が動く (実装していない位置は実装していない import として止まる)。DirectDraw の面の行の幅は一行のバイト数を 8 の倍数に切り上げた数で、塗りつぶしと転送は面の中の矩形だけを変え、面の外へ出る矩形を切り詰めずに断る。整数倍の転送は各画素を繰り返し、転送元の色のキーと同じ画素を書かない。参照の数が 0 になったオブジェクトは、付けた色表とクリッパの参照を返してから壊れる。"
+owner = "crates/sake/src/win/ddraw/blit.rs"
+types = "仮想関数の表は Slot (Api・Missing) の網羅した match で、実装した方法の引数の数は処理の関数の配列の長さから決まる。並びは lint com-vtables がゲストのヘッダと比べる。画素の形式は Format (Rgb32・Indexed8) の網羅した match、面の並びは作るときに確かめる Plane (フィールドは非公開)。オブジェクトの種類は Kind の網羅した match。"
+tests = [
+    "crates/sake/tests/ddraw.rs::the_ddraw_scenario_matches_windows",
+    "crates/sake/tests/ddraw.rs::pitches_round_rows_up_to_eight_bytes",
+    "crates/sake/tests/ddraw.rs::fills_change_only_the_rectangle",
+    "crates/sake/tests/ddraw.rs::transfers_repeat_pixels",
+    "crates/sake/tests/ddraw.rs::transfers_refuse_what_they_cannot_do",
+    "crates/sake/tests/translated.rs::the_ddraw_scenario_translated_matches_windows",
+    "crates/sake-node/tests/node.rs::the_ddraw_scenario_on_node_matches_windows",
+]
+proofs = []
+shown = "DirectDraw の縦断シナリオ (作成・問い合わせ・協調レベル・主面・クリッパ・オフスクリーン面・Lock・塗りつぶし・転送・拡大・色のキー・色表・喪失と復旧・参照の数) が、解釈・翻訳・Node のどれでも Windows 実機の出力と全行一致する。無作為な面と矩形で、行の幅・塗りつぶし・整数倍の転送が単純な模型と同じ。"
+not_shown = "整数倍でない拡大と縮小、形式の違う面の間の転送 (8 ビットから 32 ビットの E_NOTIMPL の他)、主面の Lock、全画面の協調レベル、Flip は実機で測っていないので扱わない (End::Unsupported)。主面への転送はウィンドウの重なりを考えない (sake のウィンドウはそれぞれの面を持つ)。"

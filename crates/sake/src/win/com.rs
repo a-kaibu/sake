@@ -1,0 +1,152 @@
+//! COM のオブジェクト: ゲストのメモリに置く仮想関数の表 (vtable) と、オブジェクトの番地。
+//!
+//! 一つのインターフェイスは [`Interface`] の表で、並びは SDK のヘッダの宣言の順と同じである。
+//! 実装した方法は境界の入口 ([`super::GateTarget::Method`]) に、実装していない方法は実装していない
+//! import と同じ入口 ([`super::GateTarget::Missing`]) に結びつく。表はインターフェイスごとに一度だけ
+//! ゲストのメモリに置き、オブジェクトは先頭の語がその表を指す 16 バイトの区画である。
+
+use std::collections::BTreeMap;
+
+use kome::{Prot, Resource};
+
+use super::api::Api;
+use super::{Env, GateTarget, Windows, state};
+use crate::end::End;
+use crate::guest::{GRANULE, Va};
+
+/// 仮想関数の表の一つの位置。
+#[derive(Clone, Copy, Debug)]
+pub enum Slot {
+    /// 実装した方法 (名前は `インターフェイス::方法`、引数の数は this を含む)。
+    Api(Api),
+    /// 実装していない方法 (呼ばれたら実装していない import として止まる)。
+    Missing(&'static str),
+}
+
+/// 一つのインターフェイス。
+#[derive(Debug)]
+pub struct Interface {
+    /// モジュール (小文字、拡張子なし)。
+    pub module: &'static str,
+    /// インターフェイスの名前。
+    pub name: &'static str,
+    /// 仮想関数の表。
+    pub slots: &'static [Slot],
+}
+
+/// 実装しているインターフェイス。[`super::GateTarget::Method`] はここの番号を持つ。
+pub static INTERFACES: [&Interface; 5] = [
+    &super::ddraw::vtables::IDIRECTDRAW7,
+    &super::ddraw::vtables::IDIRECTDRAW,
+    &super::ddraw::vtables::IDIRECTDRAWSURFACE7,
+    &super::ddraw::vtables::IDIRECTDRAWPALETTE,
+    &super::ddraw::vtables::IDIRECTDRAWCLIPPER,
+];
+
+/// インターフェイスの番号。
+pub fn index_of(interface: &'static Interface) -> Option<usize> {
+    INTERFACES.iter().position(|known| core::ptr::eq(*known, interface))
+}
+
+/// 実装した方法。
+pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
+    match INTERFACES.get(interface)?.slots.get(slot)? {
+        Slot::Api(api) => Some(api),
+        Slot::Missing(_) => None,
+    }
+}
+
+/// オブジェクトの区画の大きさ。
+const OBJECT: u32 = 16;
+
+/// ゲストのメモリの COM の領域。
+#[derive(Debug, Default)]
+pub struct Com {
+    /// インターフェイスの番号から、ゲストに置いた仮想関数の表へ。
+    vtables: BTreeMap<usize, u32>,
+    /// 空いた区画。
+    free: Vec<u32>,
+    /// 今の確保の領域の次に使う番地と終わり。
+    cursor: Option<(u32, u32)>,
+}
+
+impl Windows {
+    /// COM の領域から `len` バイト (16 の倍数に切り上げる) を確保する。
+    fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
+        let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
+        if let Some((next, end)) = self.com.cursor
+            && let Some(after) = next.checked_add(len).filter(|after| *after <= end)
+        {
+            self.com.cursor = Some((after, end));
+            return Ok(Ok(next));
+        }
+        if len > GRANULE {
+            return Err(state("COM の区画が確保の粒度より大きい"));
+        }
+        let Some(base) = self.find_user(env, GRANULE)? else { return Ok(Err(Resource::Mappings)) };
+        if let Err(resource) = env.commit(self.process, base, GRANULE, Prot::READ_WRITE)? {
+            return Ok(Err(resource));
+        }
+        let end = base.get().checked_add(GRANULE).ok_or(state("COM の領域の終わり"))?;
+        self.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
+        Ok(Ok(base.get()))
+    }
+
+    /// インターフェイスの仮想関数の表を (無ければ置いて) 返す。
+    fn vtable(&mut self, env: &mut Env<'_>, interface: usize) -> Result<Result<u32, Resource>, End> {
+        if let Some(addr) = self.com.vtables.get(&interface) {
+            return Ok(Ok(*addr));
+        }
+        let spec = INTERFACES.get(interface).ok_or(state("無いインターフェイス"))?;
+        let mut words = Vec::with_capacity(spec.slots.len().saturating_mul(4));
+        for (at, slot) in spec.slots.iter().enumerate() {
+            let target = match slot {
+                Slot::Api(_) => GateTarget::Method(interface, at),
+                Slot::Missing(name) => GateTarget::Missing { module: format!("{}.dll", spec.module), symbol: (*name).to_owned() },
+            };
+            let gate = self.gate_address(target).ok_or(End::Limit(Resource::Objects))?;
+            words.extend_from_slice(&gate.to_le_bytes());
+        }
+        let len = u32::try_from(words.len()).map_err(|_| state("仮想関数の表の大きさ"))?;
+        let addr = match self.com_bytes(env, len)? {
+            Ok(addr) => addr,
+            Err(resource) => return Ok(Err(resource)),
+        };
+        if env.mem(self.process, |mem| mem.write(Va::new(addr), &words))?.is_err() {
+            return Err(state("仮想関数の表を書けない"));
+        }
+        self.com.vtables.insert(interface, addr);
+        Ok(Ok(addr))
+    }
+
+    /// `interface` のオブジェクトの区画を作り、その番地 (ゲストに渡すポインタ) を返す。
+    pub(crate) fn com_new(&mut self, env: &mut Env<'_>, interface: &'static Interface) -> Result<Result<u32, Resource>, End> {
+        let index = index_of(interface).ok_or(state("表に無いインターフェイス"))?;
+        let vtable = match self.vtable(env, index)? {
+            Ok(vtable) => vtable,
+            Err(resource) => return Ok(Err(resource)),
+        };
+        let addr = match self.com.free.pop() {
+            Some(addr) => addr,
+            None => match self.com_bytes(env, OBJECT)? {
+                Ok(addr) => addr,
+                Err(resource) => return Ok(Err(resource)),
+            },
+        };
+        let mut bytes = [0u8; 16];
+        bytes[..4].copy_from_slice(&vtable.to_le_bytes());
+        if env.mem(self.process, |mem| mem.write(Va::new(addr), &bytes))?.is_err() {
+            return Err(state("COM のオブジェクトを書けない"));
+        }
+        Ok(Ok(addr))
+    }
+
+    /// オブジェクトの区画を空ける (先頭の語を 0 にして、古いポインタからの呼び出しを捕まえる)。
+    pub(crate) fn com_free(&mut self, env: &mut Env<'_>, addr: u32) -> Result<(), End> {
+        if env.mem(self.process, |mem| mem.write(Va::new(addr), &[0u8; 16]))?.is_err() {
+            return Err(state("COM のオブジェクトを消せない"));
+        }
+        self.com.free.push(addr);
+        Ok(())
+    }
+}

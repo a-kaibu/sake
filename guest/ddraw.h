@@ -1,5 +1,6 @@
 /* ddraw のゲストが使う DirectDraw 7 の宣言。SDK のヘッダには依存しない。
- * 仮想関数の表の並びは ddraw.h (DirectX 7 SDK) の宣言の順と同じ。 */
+ * 仮想関数の表の並びは ddraw.h (DirectX 7 SDK) の宣言の順と同じ。表の後の注記がインターフェイスの
+ * 名前で、sake-lint の com-vtables が crates/sake/src/win/ddraw/api.rs の表と並びを比べる。 */
 #ifndef SAKE_GUEST_DDRAW_H
 #define SAKE_GUEST_DDRAW_H
 
@@ -110,7 +111,7 @@ typedef struct CLIPPER CLIPPER;
 
 #define METHOD(name, ...) HRESULT(WINAPI *name)(__VA_ARGS__)
 #define UNKNOWN(type)                                          \
-    METHOD(query, type *self, const GUID *iid, void **object); \
+    METHOD(query_interface, type *self, const GUID *iid, void **object); \
     DWORD(WINAPI *add_ref)(type * self);                       \
     DWORD(WINAPI *release)(type * self)
 
@@ -143,7 +144,7 @@ typedef struct {
     METHOD(get_device_identifier, DD *self, void *identifier, DWORD flags);
     METHOD(start_mode_test, DD *self, void *modes, DWORD count, DWORD flags);
     METHOD(evaluate_mode, DD *self, DWORD flags, DWORD *timeout);
-} DD_VTBL;
+} DD_VTBL; /* IDirectDraw7 */
 
 typedef struct {
     UNKNOWN(SURFACE);
@@ -177,7 +178,7 @@ typedef struct {
     METHOD(set_overlay_position, SURFACE *self, LONG x, LONG y);
     METHOD(set_palette, SURFACE *self, PALETTE *palette);
     METHOD(unlock, SURFACE *self, DDRECT *rect);
-} SURFACE_VTBL;
+} SURFACE_VTBL; /* IDirectDrawSurface7 */
 
 typedef struct {
     UNKNOWN(PALETTE);
@@ -185,7 +186,7 @@ typedef struct {
     METHOD(get_entries, PALETTE *self, DWORD flags, DWORD base, DWORD count, PALETTEENTRY *entries);
     METHOD(initialize, PALETTE *self, DD *dd, DWORD flags, PALETTEENTRY *entries);
     METHOD(set_entries, PALETTE *self, DWORD flags, DWORD start, DWORD count, PALETTEENTRY *entries);
-} PALETTE_VTBL;
+} PALETTE_VTBL; /* IDirectDrawPalette */
 
 typedef struct {
     UNKNOWN(CLIPPER);
@@ -195,7 +196,7 @@ typedef struct {
     METHOD(is_clip_list_changed, CLIPPER *self, BOOL *changed);
     METHOD(set_clip_list, CLIPPER *self, void *list, DWORD flags);
     METHOD(set_hwnd, CLIPPER *self, DWORD flags, HWND hwnd);
-} CLIPPER_VTBL;
+} CLIPPER_VTBL; /* IDirectDrawClipper */
 
 struct DD {
     const DD_VTBL *vtbl;

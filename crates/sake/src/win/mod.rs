@@ -7,6 +7,8 @@
 pub mod api;
 pub mod callback;
 mod calls;
+pub mod com;
+pub mod ddraw;
 pub mod error;
 pub mod gdi;
 pub mod handles;
@@ -146,6 +148,8 @@ enum GateTarget {
     WaveService,
     /// 実装している関数 ([`api::TABLES`] の表の番号と位置)。
     Api(usize, usize),
+    /// 実装している COM の方法 ([`com::INTERFACES`] の番号と仮想関数の表の位置)。
+    Method(usize, usize),
     /// 実装していない関数。
     Missing { module: String, symbol: String },
 }
@@ -273,6 +277,10 @@ pub struct Windows {
     gdi: gdi::Gdi,
     /// 開いた音の出力装置。
     winmm: winmm::Winmm,
+    /// COM のオブジェクトの領域。
+    com: com::Com,
+    /// DirectDraw のオブジェクト。
+    ddraw: ddraw::Ddraw,
 }
 
 fn state(what: &'static str) -> End {
@@ -329,6 +337,8 @@ impl Windows {
             user: user::User::default(),
             gdi: gdi::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),
+            com: com::Com::default(),
+            ddraw: ddraw::Ddraw::default(),
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let base = load::place(env, process, image, |import| win.bind(import))?;
@@ -409,6 +419,11 @@ impl Windows {
                 },
             },
         };
+        self.gate_address(target)
+    }
+
+    /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
+    fn gate_address(&mut self, target: GateTarget) -> Option<u32> {
         let index = match self.gates.iter().position(|gate| *gate == target) {
             Some(index) => index,
             None => {

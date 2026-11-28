@@ -16,7 +16,7 @@ impl Windows {
             // どの入口でもないアドレスへ飛んだ。そこに命令は無い。
             return self.raise(env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: addr, address: Some(addr) });
         };
-        let index = match target {
+        let spec = match target {
             GateTarget::ThreadReturn => {
                 env.kernel.terminate_thread(thread, ExitCode::new(u64::from(cpu.reg(Reg::Eax))))?;
                 return Ok(());
@@ -31,9 +31,9 @@ impl Windows {
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
-            GateTarget::Api(table, index) => (table, index),
+            GateTarget::Api(table, index) => api::get(table, index).ok_or(state("関数の表に無い入口"))?,
+            GateTarget::Method(interface, slot) => com::method(interface, slot).ok_or(state("インターフェイスの表に無い入口"))?,
         };
-        let spec = api::get(index.0, index.1).ok_or(state("関数の表に無い入口"))?;
         let esp = Va::new(cpu.reg(Reg::Esp));
         let mut args = [0u32; api::MAX_ARGS];
         let count = usize::from(spec.args).min(api::MAX_ARGS);

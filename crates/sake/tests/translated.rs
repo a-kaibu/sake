@@ -101,6 +101,16 @@ mod translated {
         }
     }
 
+    /// 翻訳した実行でも、DirectDraw のシナリオが Windows 実機と同じ。
+    #[test]
+    fn the_ddraw_scenario_translated_matches_windows() {
+        for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
+            let (outcome, stdout, _) = same(sake_testkit::DDRAW, Behavior::default(), Options::default(), limits);
+            assert_eq!(outcome.end, End::Exited { code: sake_testkit::DDRAW_EXIT, exception: None });
+            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(sake_testkit::DDRAW_GOLDEN));
+        }
+    }
+
     #[test]
     fn a_small_code_cache_gives_the_same_run() {
         for limits in [CacheLimits { blocks: 8, bytes: 1 << 16 }, CacheLimits { blocks: 0, bytes: 0 }] {

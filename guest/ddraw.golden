@@ -1,1 +1,111 @@
 ddraw: start
+class=0x00000001
+window=0x00000001
+create=0x00000000
+create.bad_iid=0x80070057
+query.old=0x00000000
+query.old.release=0x00000000
+add_ref=0x00000002
+release=0x00000001
+primary.before_level=0x887600d4
+level.normal=0x00000000
+primary=0x00000000
+primary.desc=0x00000000
+primary.desc.flags=0x0000100f caps=0x1000c200 format=0x00000040,0x00000020,0x00ff0000,0x0000ff00,0x000000ff,0x00000000
+primary.lost=0x00000000
+primary.second=0x88760234
+clipper=0x00000000
+clipper.hwnd.none=0x00000000
+clipper.set_hwnd=0x00000000
+clipper.get_hwnd=0x00000000
+clipper.same=0x00000001
+primary.set_clipper=0x00000000
+image=0x00000000
+image.desc=0x00000000
+image.desc.flags=0x0000100f caps=0x00000840 format=0x00000040,0x00000020,0x00ff0000,0x0000ff00,0x000000ff,0x00000000
+image.new lock=0x00000000 size=0x00000040,0x00000030 pitch=0x00000100 flags=0x0000100f hash=0x52965dc5 first=0x00000000 unlock=0x00000000
+pattern.lock=0x00000000
+pattern.unlock=0x00000000
+image.pattern lock=0x00000000 size=0x00000040,0x00000030 pitch=0x00000100 flags=0x0000100f hash=0x989f0845 first=0x00000000 unlock=0x00000000
+lock.first=0x00000000
+lock.twice=0x887601ae
+unlock.first=0x00000000
+unlock.again=0x88760248
+lock.rect=0x00000000
+lock.rect.first=0x0020140c
+lock.rect.size=0x00400030
+lock.rect.unlock=0x00000000
+fill=0x00000000
+fill.outside=0x88760096
+fill.empty=0x88760096
+image.fill lock=0x00000000 size=0x00000040,0x00000030 pitch=0x00000100 flags=0x0000100f hash=0xfaf479d5 first=0x00000000 unlock=0x00000000
+odd32=0x00000000
+odd32.pixels lock=0x00000000 size=0x00000021,0x00000005 pitch=0x00000088 flags=0x0000100f hash=0x9d7c8655 first=0x00000000 unlock=0x00000000
+odd32.release=0x00000000
+odd8=0x00000000
+odd8.pixels lock=0x00000000 size=0x0000000d,0x00000003 pitch=0x00000010 flags=0x0000100f hash=0x2bff9ba7 first=0x00000000 unlock=0x00000000
+odd8.release=0x00000000
+plain=0x00000000
+plain.desc=0x00000000
+plain.desc.flags=0x0000100f caps=0x00000840 format=0x00000040,0x00000020,0x00ff0000,0x0000ff00,0x000000ff,0x00000000
+plain.pixels lock=0x00000000 size=0x00000011,0x00000003 pitch=0x00000048 flags=0x0000100f hash=0xf0a419b5 first=0x00000000 unlock=0x00000000
+plain.release=0x00000000
+video=0x00000000
+video.desc=0x00000000
+video.desc.flags=0x0000100f caps=0x10004040 format=0x00000040,0x00000020,0x00ff0000,0x0000ff00,0x000000ff,0x00000000
+video.lost=0x00000000
+video.release=0x00000000
+primary.size.desc=0x00000000
+primary.size=0x04000300
+primary.pitch=0x00001000
+copy=0x00000000
+copy.fill=0x00000000
+blt=0x00000000
+blt.stretch=0x00000000
+copy.blt lock=0x00000000 size=0x00000040,0x00000030 pitch=0x00000100 flags=0x0000100f hash=0xf7dfcc5d first=0x00808080 unlock=0x00000000
+blt_fast=0x00000000
+blt_fast.outside=0x88760096
+color_key=0x00000000
+color_key.get=0x00000000
+color_key.low=0x00112233
+blt_fast.key=0x00000000
+copy.fast lock=0x00000000 size=0x00000040,0x00000030 pitch=0x00000100 flags=0x0000100f hash=0x77233775 first=0x00808080 unlock=0x00000000
+palette=0x00000000
+indexed=0x00000000
+indexed.desc=0x00000000
+indexed.desc.flags=0x0000100f caps=0x00000840 format=0x00000060,0x00000008,0x00000000,0x00000000,0x00000000,0x00000000
+indexed.get_palette.none=0x8876023c
+indexed.set_palette=0x00000000
+indexed.get_palette=0x00000000
+indexed.same_palette=0x00000001
+indexed.got.release=0x00000002
+palette.get=0x00000000
+palette.read=0x0021f40b
+palette.set=0x00000000
+indexed.fill=0x00000000
+indexed.fill.part=0x00000000
+indexed.pixels lock=0x00000000 size=0x00000020,0x00000010 pitch=0x00000020 flags=0x0000100f hash=0x8c1f6f25 first=0x00000007 unlock=0x00000000
+indexed.copy=0x00000000
+indexed.blt=0x00000000
+indexed.copy.pixels lock=0x00000000 size=0x00000020,0x00000010 pitch=0x00000020 flags=0x0000100f hash=0x8c1f6f25 first=0x00000007 unlock=0x00000000
+blt.cross_format=0x80004001
+primary.blt=0x00000000
+show=0x00000000
+shown.blt=0x00000000
+shown.fill=0x00332211
+shown.pattern=0x00326478
+shown.release_dc=0x00000001
+image.lost=0x00000000
+image.restore=0x00000000
+restore_all=0x00000000
+test_level=0x00000000
+indexed_copy.release=0x00000000
+indexed.release=0x00000000
+palette.release=0x00000000
+copy.release=0x00000000
+image.release=0x00000000
+primary.release=0x00000000
+clipper.release=0x00000000
+dd.release=0x00000000
+destroy=0x00000001
+ddraw: done
