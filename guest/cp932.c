@@ -394,6 +394,17 @@ static void contracts(void) {
         }
         SetLastError(0);
         api_wide("mb.full_then_invalid", MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, broken + 1, 2, wide, 1), wide, 2);
+        /* MB_COMPOSITE で二つに分かれる文字 (が) が、入れ物の境目にかかるとき。 */
+        {
+            static const char ga[] = "A\x82\xaa";
+            for (i = 0; i < 16; i++) {
+                wide[i] = 0xAAAA;
+            }
+            SetLastError(0);
+            api_wide("mb.composite_split", MultiByteToWideChar(CP, 0x2, ga, 3, wide, 2), wide, 3);
+            SetLastError(0);
+            api_wide("mb.composite_size", MultiByteToWideChar(CP, 0x2, ga, 3, NULL, 0), wide, 0);
+        }
         SetLastError(0);
         api_wide("mb.strict_size", MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, broken, 3, NULL, 0), wide, 0);
         SetLastError(0);
