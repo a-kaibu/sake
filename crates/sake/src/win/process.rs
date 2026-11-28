@@ -4,11 +4,11 @@
 //! 空白一つと引数を続けたもの ([`crate::run::Program::command_line`])。コマンド行はプロセスを作るときに
 //! システムの範囲へ一度だけ置き、`GetCommandLineA` はいつも同じ指し先を返す (guest/process.golden)。
 
-use super::api::{Api, At, api};
+use super::api::{Api, At, api, write_guest};
 use super::error::WinError;
-use super::{Env, PAGE, Reply, Windows, access_violation, state};
+use super::{Env, PAGE, Reply, Windows, state};
 use crate::end::End;
-use crate::guest::{Va, align_up};
+use crate::guest::align_up;
 use kome::Resource;
 
 /// プロセスの名前とコマンド行の関数。
@@ -68,8 +68,8 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
     }
     if size != 0 {
         text.push(0);
-        if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(buffer), &text))? {
-            return Ok(Reply::Raise(access_violation(at.eip, fault)));
+        if let Err(reply) = write_guest(win, env, at, buffer, &text)? {
+            return Ok(reply);
         }
     }
     if fits {

@@ -1386,3 +1386,35 @@ args = 3
 contract = "NULL と実行ファイルの基底は C:\\<名前>、読み込んだ DLL の基底はそのパス (実行ファイルと同じ所の DLL は C:\\<ファイル名>、sake の C のランタイムは C:\\Windows\\System32\\<名前>)。収まれば 0 で終えて長さを返し、最後のエラーを変えない。収まらなければ size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER (size が 0 なら何も書かず 0)。知らない基底は 0 と ERROR_MOD_NOT_FOUND。書けないバッファはアクセス違反の例外。"
 unsupported = []
 verified = ["process.golden: module.error, module.length_matches, module.ends_with_exe, module.drive, module.base.same, fit.length, fit.terminated, fit.error, short.returns_size, short.terminated, short.after, short.error, one.returns, one.first, one.second, one.error, zero.returns, zero.first, zero.error, unknown.returns, unknown.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetEnvironmentVariableA"
+args = 3
+contract = "名前を大文字と小文字を区別せずに探す。収まれば値と 0 を書いて長さを返し、最後のエラーを変えない (空の値は 0 を返し、最後のエラーを 0 にする)。収まらなければ何も書かず、0 を含めた要る大きさを返す。無ければ 0 と ERROR_ENVVAR_NOT_FOUND。名前が読めないかバッファへ書けなければアクセス違反の例外。"
+unsupported = ["32767 文字を超える名前"]
+verified = ["environ.golden: get.length, get.value, get.error, reset.length, reset.value, short.returns, short.untouched, short.error, exact.returns, query.returns, missing.returns, missing.error, empty.returns, empty.first, empty.error, delete.gone, delete.gone.error, bad.equals.get, bad.equals.get.error"]
+
+[[api]]
+module = "kernel32"
+name = "SetEnvironmentVariableA"
+args = 2
+contract = "値を書く (既にある変数は最初の綴りを保つ)。値の NULL は消す (無くても TRUE)。空の名前と、先頭の後に = を含む名前は FALSE と ERROR_INVALID_PARAMETER。成功では最後のエラーを変えない。"
+unsupported = ["32767 文字を超える名前か値"]
+verified = ["environ.golden: set.ok, set.error, reset.ok, empty.set, z.set, a.set, delete.ok, delete.missing, delete.missing.error, bad.empty_name, bad.empty_name.error, bad.equals, bad.equals.error, block.spelling"]
+
+[[api]]
+module = "kernel32"
+name = "GetEnvironmentStringsA"
+args = 0
+contract = "呼ぶたびに、今の環境の写しを新しい領域に置いて返す。「名前=値」を 0 で終え、名前の大文字にした順に並べ、最後にもう一つの 0 (空の環境は 0 二つ)。領域が取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
+unsupported = []
+verified = ["environ.golden: block.sake_count, block.order, block.spelling"]
+
+[[api]]
+module = "kernel32"
+name = "FreeEnvironmentStringsA"
+args = 1
+contract = "GetEnvironmentStringsA の返した写しを返し、TRUE。"
+unsupported = ["GetEnvironmentStringsA の返していない指し先"]
+verified = ["environ.golden: block.free"]

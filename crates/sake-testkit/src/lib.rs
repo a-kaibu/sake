@@ -120,6 +120,15 @@ pub const PROCESS_GOLDEN: &[u8] = include_bytes!("../../../guest/process.golden"
 /// プロセスの名前とコマンド行の縦断シナリオのゲストの終了コード。
 pub const PROCESS_EXIT: u32 = 42;
 
+/// 環境変数の縦断シナリオのゲスト (`guest/environ.c`)。
+pub const ENVIRON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/environ.exe"));
+
+/// 環境変数の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const ENVIRON_GOLDEN: &[u8] = include_bytes!("../../../guest/environ.golden");
+
+/// 環境変数の縦断シナリオのゲストの終了コード。
+pub const ENVIRON_EXIT: u32 = 42;
+
 /// x87 の縦断シナリオのゲスト (`guest/x87.c`)。
 pub const X87: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/x87.exe"));
 

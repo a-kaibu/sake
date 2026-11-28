@@ -146,6 +146,8 @@ sake::dll dll::any_working_host_matches_windows
 sake::dll dll::exports_are_read_by_name_ordinal_and_forward
 sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
+sake::environ environ::any_working_host_matches_windows
+sake::environ environ::the_default_host_matches_windows
 sake::gate a_built_program_calls_functions_in_order
 sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next
 sake::gate a_built_program_passes_addresses_in_its_data
@@ -242,6 +244,7 @@ sake::translated translated::the_critical_section_scenario_translated_matches_wi
 sake::translated translated::the_crt_scenario_translated_matches_windows
 sake::translated translated::the_ddraw_scenario_translated_matches_windows
 sake::translated translated::the_dll_scenario_translated_matches_windows
+sake::translated translated::the_environ_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows

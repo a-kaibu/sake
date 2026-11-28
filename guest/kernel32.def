@@ -18,6 +18,10 @@ ExitProcess@4
 GetModuleHandleA@4
 GetCommandLineA@0
 GetModuleFileNameA@12
+GetEnvironmentVariableA@12
+SetEnvironmentVariableA@8
+GetEnvironmentStringsA@0
+FreeEnvironmentStringsA@4
 GetCurrentThreadId@0
 TlsAlloc@0
 TlsFree@4

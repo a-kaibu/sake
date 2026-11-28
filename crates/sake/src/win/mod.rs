@@ -9,6 +9,7 @@ pub mod callback;
 mod calls;
 pub mod com;
 pub mod ddraw;
+mod environ;
 pub mod error;
 pub mod gdi;
 pub mod handles;
@@ -330,6 +331,8 @@ pub struct Windows {
     slots: slots::Slots,
     /// 実行ファイルのパスとコマンド行。
     process_text: process::Process,
+    /// 環境変数。
+    environment: environ::Environment,
     /// ウィンドウとメッセージ。
     user: user::User,
     /// GDI のオブジェクト。
@@ -398,6 +401,7 @@ impl Windows {
             sections: BTreeMap::new(),
             slots: slots::Slots::default(),
             process_text: process::Process::default(),
+            environment: environ::Environment::default(),
             libraries,
             modules: Vec::new(),
             user: user::User::default(),
