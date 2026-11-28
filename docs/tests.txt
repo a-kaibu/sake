@@ -40,6 +40,8 @@ sake-ssa::ssa lift::a_long_run_stops_at_the_limit
 sake-ssa::ssa lift::deduplicated_loads_match_the_reference
 sake-ssa::ssa lift::lifted_and_simplified_blocks_match_the_reference
 sake-ssa::ssa lift::malformed_blocks_are_refused
+sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write
+sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch
 sake-ssa::ssa smt::dedupe_loads_is_equivalent_on_stack_blocks
 sake-ssa::ssa smt::outcome_finds_a_wrong_transformation
 sake-ssa::ssa smt::simplify_is_equivalent_on_guest_code

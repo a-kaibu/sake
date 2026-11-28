@@ -198,6 +198,15 @@ pub const RULES: &[Rule] = &[
         breaks: &[|repo| repo.edit(lints::ORACLE_RS, |text| text.replace(&["pub unsafe", " fn run("].concat(), "pub fn run("))],
     },
     Rule {
+        id: "ssa-rewrite",
+        about: "Guest SSA のブロックの実行は、自分の命令を (別名からも) 書き換えたらその命令の後で止まる",
+        check: ssa::ssa_rewrite,
+        breaks: &[
+            |repo| repo.edit(ssa::EVAL_RS, |text| text.replace(&[" || rewr", "itten(bus)"].concat(), "")),
+            |repo| repo.edit(ssa::EVAL_RS, |text| text.replace(&["        if chan", "ged {"].concat(), "        if false {")),
+        ],
+    },
+    Rule {
         id: "jit-cache",
         about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
         check: jit::jit_cache,

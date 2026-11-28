@@ -12,6 +12,7 @@ description = "Guest SSA: 基本ブロックのレジスタ・フラグ・メモ
 sake-cpu.workspace = true
 
 [dev-dependencies]
+proptest.workspace = true
 sake-testkit.workspace = true
 
 [lints]

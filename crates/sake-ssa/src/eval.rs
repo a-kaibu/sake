@@ -3,6 +3,11 @@
 //! 作用を順に行い、値はそれが決まる時 ([`Block::times`]) に計算する。作用が失敗したら、その命令の
 //! 前の状態 (直前の statepoint) で止まる。命令の書き込みは命令の最後にあるので、失敗した命令は
 //! メモリを変えない。
+//!
+//! 命令がブロック自身の命令のバイトを書き換えたら (書き込み先がブロックの範囲に重なるか、
+//! 別名を含めて呼び出し側の `rewritten` が書き換わったと答えたら)、その命令の後で止まり
+//! [`Ran::rewritten`] を立てる。残りの命令は古いバイトから作ったものなので実行しない。呼び出し側は
+//! 止まった所から持ち上げ直す。
 
 use alloc::vec::Vec;
 
@@ -20,6 +25,8 @@ pub struct Ran {
     pub cpu: Cpu,
     /// 作用が失敗したなら、その失敗。
     pub fault: Option<MemFault>,
+    /// 最後に完了した命令がブロックの命令のバイトを書き換えたので、そこで止まった。
+    pub rewritten: bool,
 }
 
 /// 実行しなかった理由。
@@ -101,6 +108,14 @@ fn bytes(width: Width) -> usize {
     }
 }
 
+/// 書き込み `addr`・`len` がブロックの命令の範囲 `start..end` に重なるか。
+fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
+    let (start, end) = (u64::from(block.start), u64::from(block.end));
+    let first = u64::from(addr);
+    let last = first.saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
+    first < end && start < last
+}
+
 /// 作用を行う。読み出しなら読んだ値。
 fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result<Result<u32, MemFault>, Refused> {
     let mut four = [0u8; 4];
@@ -118,12 +133,23 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result
     })
 }
 
-/// `cpu` からブロックを実行する。メモリは `bus` を通して読み書きする。
+/// `cpu` からブロックを実行する。メモリは `bus` を通して読み書きする。ブロックの命令の範囲への
+/// 書き込みで止まる (別名は見ない。見るなら [`eval_watched`])。
 ///
 /// # Errors
 ///
 /// 約束の成り立たないブロック、EIP が違う、TF が立っているなら [`Refused`] (何も変えない)。
 pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refused> {
+    eval_watched(block, cpu, bus, |_| false)
+}
+
+/// [`eval`] と同じ。加えて、書き込みのたびに `rewritten(bus)` を問い、真ならブロックの命令が
+/// (別名から) 書き換わったとしてその命令の後で止まる。
+///
+/// # Errors
+///
+/// [`eval`] と同じ。
+pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: impl Fn(&B) -> bool) -> Result<Ran, Refused> {
     if !block.well_formed() {
         return Err(Refused::Malformed);
     }
@@ -147,17 +173,24 @@ pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refuse
     };
     let mut now = *cpu;
     for (done, step) in block.steps.iter().enumerate() {
+        let mut changed = false;
         for k in step.first..step.end {
             machine.compute(k)?;
             let at = usize::try_from(k).map_err(|_| Refused::Malformed)?;
             let effect = block.effects.get(at).copied().ok_or(Refused::Malformed)?;
             match perform(&machine, bus, effect)? {
                 Ok(value) => *machine.loaded.get_mut(at).ok_or(Refused::Malformed)? = value,
-                Err(fault) => return Ok(Ran { steps: done, cpu: now, fault: Some(fault) }),
+                Err(fault) => return Ok(Ran { steps: done, cpu: now, fault: Some(fault), rewritten: false }),
+            }
+            if let Effect::Store { width, addr, value: _ } = effect {
+                changed = changed || overlaps(block, machine.value(addr)?, bytes(width)) || rewritten(bus);
             }
         }
         machine.compute(step.end)?;
         now = machine.state(step.after)?;
+        if changed {
+            return Ok(Ran { steps: done.saturating_add(1), cpu: now, fault: None, rewritten: true });
+        }
     }
-    Ok(Ran { steps: block.steps.len(), cpu: now, fault: None })
+    Ok(Ran { steps: block.steps.len(), cpu: now, fault: None, rewritten: false })
 }

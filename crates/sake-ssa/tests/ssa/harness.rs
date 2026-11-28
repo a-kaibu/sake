@@ -21,11 +21,13 @@ pub(super) struct Ram {
     pub(super) bytes: Vec<u8>,
     /// 書き込める最初のアドレス。
     pub(super) writable: u32,
+    /// 命令の領域 (writable の手前) にも書けるか (自分を書き換えるプログラム)。
+    pub(super) code_writable: bool,
 }
 
 impl Ram {
     pub(super) fn new() -> Ram {
-        Ram { base: CODE, bytes: vec![0; usize::try_from(END.checked_sub(CODE).unwrap()).unwrap()], writable: DATA }
+        Ram { base: CODE, bytes: vec![0; usize::try_from(END.checked_sub(CODE).unwrap()).unwrap()], writable: DATA, code_writable: false }
     }
 
     fn check(&self, addr: u32, len: usize, access: Access) -> Result<usize, MemFault> {
@@ -37,7 +39,7 @@ impl Ram {
             }
             let denied = match access {
                 Access::Read => false,
-                Access::Write => at < self.writable,
+                Access::Write => at < self.writable && !self.code_writable,
                 Access::Execute => at >= self.writable,
             };
             if denied {
@@ -187,23 +189,51 @@ pub(super) fn case(seed: u64, count: usize) -> Case {
     Case { ram, cpu }
 }
 
-/// 参照実行器で `steps` 個の命令を実行する (作用の失敗で止まる)。
-pub(super) fn reference(cpu: &Cpu, ram: &mut Ram, steps: usize) -> Result<Ran, String> {
+/// 書き込みの範囲を覚える Ram。
+struct Watched<'a> {
+    ram: &'a mut Ram,
+    /// `start..end` に重なる書き込みがあったか。
+    code: (u32, u32),
+    wrote: bool,
+}
+
+impl Bus for Watched<'_> {
+    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        self.ram.load(addr, out)
+    }
+
+    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        self.ram.fetch(addr, out)
+    }
+
+    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
+        self.ram.store(addr, data)?;
+        let last = u64::from(addr).wrapping_add(u64::try_from(data.len()).unwrap());
+        self.wrote |= u64::from(addr) < u64::from(self.code.1) && u64::from(self.code.0) < last;
+        Ok(())
+    }
+}
+
+/// 参照実行器で `steps` 個の命令を実行する (作用の失敗で止まる)。命令が `code` の範囲を書いたら、
+/// その命令の後で止まる (ブロックの残りは古い命令から作ったもの)。
+pub(super) fn reference(cpu: &Cpu, ram: &mut Ram, steps: usize, code: (u32, u32)) -> Result<Ran, String> {
     let mut cpu = *cpu;
+    let mut bus = Watched { ram, code, wrote: false };
     for done in 0..steps {
-        match step(&mut cpu, ram) {
+        match step(&mut cpu, &mut bus) {
+            Ok(_) if bus.wrote => return Ok(Ran { steps: done.wrapping_add(1), cpu, fault: None, rewritten: true }),
             Ok(_) => {}
-            Err(Exit::Fault(fault)) => return Ok(Ran { steps: done, cpu, fault: Some(fault) }),
+            Err(Exit::Fault(fault)) => return Ok(Ran { steps: done, cpu, fault: Some(fault), rewritten: false }),
             Err(other) => return Err(format!("{done} 個目の命令で参照実行器が止まった: {other:?}")),
         }
     }
-    Ok(Ran { steps, cpu, fault: None })
+    Ok(Ran { steps, cpu, fault: None, rewritten: false })
 }
 
 /// ブロックを実行して、参照実行器と比べる。
 pub(super) fn compare(block: &Block, case: &Case) -> Result<(), String> {
     let mut expected_ram = case.ram.clone();
-    let expected = reference(&case.cpu, &mut expected_ram, block.steps.len())?;
+    let expected = reference(&case.cpu, &mut expected_ram, block.steps.len(), (block.start, block.end))?;
     let mut got_ram = case.ram.clone();
     let got = eval(block, &case.cpu, &mut got_ram).map_err(|refused| format!("{refused:?}"))?;
     if expected != got || expected_ram != got_ram {
