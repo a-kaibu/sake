@@ -393,6 +393,15 @@ static void contracts(void) {
     SetLastError(0);
     api_text("wc.odd_no_best_fit", WideCharToMultiByte(CP, WC_NO_BEST_FIT_CHARS, odd, -1, (char *)text, 32, NULL, &used),
              text, 12, used);
+    {
+        static const WCHAR pair[] = {0x0041, 0xd83d, 0xde00, 0x0042, 0};
+        for (i = 0; i < 32; i++) {
+            text[i] = 0xAA;
+        }
+        used = 7;
+        SetLastError(0);
+        api_text("wc.surrogate_pair", WideCharToMultiByte(CP, 0, pair, -1, (char *)text, 32, NULL, &used), text, 8, used);
+    }
     SetLastError(0);
     api_text("wc.zero_length", WideCharToMultiByte(CP, 0, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, 0);
     SetLastError(0);
