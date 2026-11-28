@@ -13,6 +13,7 @@
  * - alone.LL: 先頭のバイトだけの 1 バイトの列を、フラグ付きとフラグ無しで変換した結果。
  * - enc.UUUU: UTF-16 の一文字 (0000..FFFF) を WideCharToMultiByte(932, 0) で変換した結果が、dbcs・single
  *   の表を逆に引いたものと違うか、既定の文字を使ったときだけ。WC_NO_BEST_FIT_CHARS の結果も並べる。
+ *   表に無く、どちらのフラグでも既定の文字 ('?') 一つになる文字は書かない。
  * - api.*: 関数の約束。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -245,6 +246,10 @@ static void encodes(void) {
         got = count == 1 ? (text[0] | 0x10000u) : count == 2 ? ((DWORD)text[0] << 8 | text[1]) : 0;
         if (!used && !strict_used && expected != 0 && got == expected && strict_count == count &&
             (count < 1 || strict[0] == text[0]) && (count < 2 || strict[1] == text[1])) {
+            continue;
+        }
+        /* 表に無く、どちらのフラグでも既定の文字 ('?') 一つになるものは書かない (書いた行と表から分かる)。 */
+        if (expected == 0 && count == 1 && strict_count == 1 && text[0] == 0x3f && strict[0] == 0x3f && used && strict_used) {
             continue;
         }
         add("enc.");
