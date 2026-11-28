@@ -307,9 +307,11 @@ fn destroy_step(win: &mut Windows, hwnd: Hwnd, step: DestroyStep, done: u32) -> 
 }
 
 /// 手続きが戻った後の続き ([`crate::win::callback`] から)。
-pub(crate) fn then(win: &mut Windows, _: &mut Env<'_>, _: ThreadId, then: Then, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then: Then, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     match then {
         Then::Result => Ok(Reply::Return(result)),
+        Then::Value(value) => Ok(Reply::Return(value)),
+        Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Create { hwnd, step } => create_step(win, hwnd, step, result, contents),
         Then::Destroy { hwnd, step, done } => destroy_step(win, hwnd, step, done),
     }

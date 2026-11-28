@@ -12,7 +12,7 @@ use kome::{Instant, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,6 +175,11 @@ impl Clock for Scripted {
     }
 
     fn ran(&mut self, _steps: u64) {}
+}
+
+impl Speaker for Scripted {
+    // 音はゲストへ何も返さない出力で、記録にも無い (再生は音を鳴らさない)。
+    fn sound(&mut self, _sound: Sound) {}
 }
 
 impl Console for Scripted {

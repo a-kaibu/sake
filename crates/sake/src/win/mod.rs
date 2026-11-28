@@ -14,6 +14,7 @@ pub mod path;
 mod threads;
 pub mod user;
 pub mod vm;
+pub mod winmm;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -94,6 +95,8 @@ pub struct Env<'a> {
     pub storage: &'a mut dyn Storage,
     /// まだホストへ出していない要求の中身。
     pub outgoing: &'a mut BTreeMap<IoId, Outgoing>,
+    /// まだホストへ渡していない音。
+    pub sounds: &'a mut Vec<crate::host::Sound>,
 }
 
 impl Env<'_> {
@@ -139,6 +142,8 @@ enum GateTarget {
     ThreadReturn,
     /// 手続きの呼び出し ([`callback`]) からの復帰。
     CallbackReturn,
+    /// 音の出力装置の通知のスレッドの入口 ([`winmm::api::service`])。
+    WaveService,
     /// 実装している関数 ([`api::TABLES`] の表の番号と位置)。
     Api(usize, usize),
     /// 実装していない関数。
@@ -171,6 +176,8 @@ pub enum Direction {
 pub enum Pending {
     /// `WaitForSingleObject` の待機。
     Wait,
+    /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
+    Wave,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
         /// MSG を書く場所。
@@ -264,6 +271,8 @@ pub struct Windows {
     user: user::User,
     /// GDI のオブジェクト。
     gdi: gdi::Gdi,
+    /// 開いた音の出力装置。
+    winmm: winmm::Winmm,
 }
 
 fn state(what: &'static str) -> End {
@@ -302,7 +311,7 @@ impl Windows {
 
         let mut win = Windows {
             process,
-            gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn],
+            gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService],
             handles: Handles::default(),
             files: Files::default(),
             regions: BTreeMap::new(),
@@ -319,6 +328,7 @@ impl Windows {
             image_base: 0,
             user: user::User::default(),
             gdi: gdi::Gdi::default(),
+            winmm: winmm::Winmm::default(),
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let base = load::place(env, process, image, |import| win.bind(import))?;
@@ -419,6 +429,11 @@ impl Windows {
         };
         let addr = Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))?;
         Ok(env.commit(self.process, addr, PAGE, Prot::READ_WRITE)?.map(|()| addr))
+    }
+
+    /// 通知のスレッドの入口のアドレス (境界の入口 2)。
+    fn wave_service_gate(&self) -> u32 {
+        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
     }
 
     /// 利用者の領域のうち、`len` バイトが入る最も低い空きを探す。

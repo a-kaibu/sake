@@ -34,7 +34,7 @@ fn queue<'w>(win: &'w mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Resul
 }
 
 /// `thread` の列へ積み、待っている GetMessageA へ知らせる。
-fn post(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, message: Message) -> Result<(), End> {
+pub(crate) fn post(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, message: Message) -> Result<(), End> {
     let entry = queue(win, env, thread)?;
     entry.posted.push_back(message);
     let wake = entry.wake;

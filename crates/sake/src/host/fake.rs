@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
-use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, OpenHow, Opened, Sound, SoundStream, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::svc::audio::Ring;
 use crate::guest::{host_len, len64};
 
 /// 取消の要求への応じ方。
@@ -71,6 +72,10 @@ pub struct FakeHost {
     err: Vec<u8>,
     submitted: u64,
     cancels: u64,
+    /// 受けた音 (受けた順)。
+    sounds: Vec<Sound>,
+    /// 流れごとの、音声の callback が取り出す列。
+    rings: BTreeMap<SoundStream, Ring>,
 }
 
 impl FakeHost {
@@ -88,6 +93,8 @@ impl FakeHost {
             err: Vec::new(),
             submitted: 0,
             cancels: 0,
+            sounds: Vec::new(),
+            rings: BTreeMap::new(),
         }
     }
 
@@ -260,6 +267,53 @@ impl Clock for FakeHost {
     fn ran(&mut self, steps: u64) {
         let nanos = self.behavior.step_cost.nanos().saturating_mul(steps);
         self.now = self.now.checked_add(Duration::from_nanos(nanos)).unwrap_or(self.now);
+    }
+}
+
+impl FakeHost {
+    /// 受けた音 (受けた順)。
+    #[must_use]
+    pub fn sounds(&self) -> &[Sound] {
+        &self.sounds
+    }
+
+    /// 音声の callback として、流れ `stream` の列から `out` を埋める。流れが無ければ `false`。
+    pub fn pull(&mut self, stream: SoundStream, out: &mut [u8]) -> bool {
+        match self.rings.get_mut(&stream) {
+            Some(ring) => {
+                ring.pull(out);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// 流れの列 (取り出した後も、閉じた後も残る)。
+    #[must_use]
+    pub fn ring(&self, stream: SoundStream) -> Option<&Ring> {
+        self.rings.get(&stream)
+    }
+}
+
+/// 一つの流れの列の容量 (秒)。
+const RING_SECONDS: u32 = 2;
+
+impl Speaker for FakeHost {
+    fn sound(&mut self, sound: Sound) {
+        match &sound {
+            Sound::Open { stream, format } => {
+                let bytes = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.bits / 8)).saturating_mul(RING_SECONDS);
+                let silence = if format.bits == 8 { 0x80 } else { 0 };
+                self.rings.insert(*stream, Ring::new(host_len(bytes), silence));
+            }
+            Sound::Play { stream, bytes, .. } => {
+                if let Some(ring) = self.rings.get_mut(stream) {
+                    ring.push(bytes);
+                }
+            }
+            Sound::Close { .. } => {}
+        }
+        self.sounds.push(sound);
     }
 }
 

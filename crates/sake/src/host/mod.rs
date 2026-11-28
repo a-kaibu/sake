@@ -209,7 +209,55 @@ pub trait Control {
     fn halted(&self) -> bool;
 }
 
-/// 実行に要るホストの機能の組。
-pub trait Host: Storage + Clock + Console + Control {}
+/// 音の流れ (開いた出力装置) の識別。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SoundStream(pub u32);
 
-impl<T: Storage + Clock + Console + Control> Host for T {}
+/// PCM の形式。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SoundFormat {
+    /// サンプリング周波数。
+    pub rate: u32,
+    /// チャンネル数。
+    pub channels: u16,
+    /// 一サンプルのビット数 (8 か 16)。
+    pub bits: u16,
+}
+
+/// 互換層が鳴らした音。仮想の時計で消費した順に、消費した時刻とともに渡す。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Sound {
+    /// 流れを開いた。
+    Open {
+        /// 流れ。
+        stream: SoundStream,
+        /// 形式。
+        format: SoundFormat,
+    },
+    /// サンプルを鳴らした。
+    Play {
+        /// 流れ。
+        stream: SoundStream,
+        /// 鳴らし終えた時刻 (仮想の時計)。
+        at: Instant,
+        /// PCM のバイト。
+        bytes: Vec<u8>,
+    },
+    /// 流れを閉じた。
+    Close {
+        /// 流れ。
+        stream: SoundStream,
+    },
+}
+
+/// 音の出力先。実時間の音声の callback へは、[`crate::svc::audio::Ring`] を通して渡す
+/// (callback は確保せず、積まれたサンプルを取り出すだけ)。
+pub trait Speaker {
+    /// 鳴らした音を受け取る。
+    fn sound(&mut self, sound: Sound);
+}
+
+/// 実行に要るホストの機能の組。
+pub trait Host: Storage + Clock + Console + Control + Speaker {}
+
+impl<T: Storage + Clock + Console + Control + Speaker> Host for T {}

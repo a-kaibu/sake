@@ -140,6 +140,12 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   上の 8 ビットを捨てる、GetObjectA の高さは常に正、色表の違う 8 ビットの間の転送は最も近い色の
   番号を通す、IntersectClipRect は重なりが空でも COMPLEXREGION を返す、標準のオブジェクトの
   DeleteObject は TRUE。台帳に GDI-1、lint verified-lines (台帳の verified が golden の行を指す)。
+- C3 (途中): 音声。crates/sake/src/win/winmm が waveOut の 10 関数と、開いた装置ごとの通知の
+  スレッド (ゲストから見える一つのスレッド。CALLBACK_FUNCTION の手続きはここで呼ぶ) を持つ。
+  仮想の装置 (winmm/device.rs) は仮想の時計で消費し、鳴らした PCM はホストの境界 Speaker へ渡す。
+  実時間の音声の callback は svc/audio.rs の Ring から取り出すだけで確保しない (試験で確保を数え、
+  lint audio-pull が形を守る)。台帳に AUDIO-1。残り: CI の Windows には音声の装置が無く
+  (waveOutGetNumDevs が 0)、guest/audio.golden を実機で取る方法を決めている。
 
 ## 進め方
 

@@ -99,6 +99,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[jit::unshadowed],
     },
     Rule {
+        id: "audio-pull",
+        about: "音声の callback の側 (Ring::pull) は確保・ロック・待ちを書かない",
+        check: crate::audio::pull_does_not_allocate,
+        breaks: &[crate::audio::allocating_pull],
+    },
+    Rule {
         id: "verified-lines",
         about: "台帳の verified は Windows 実機の出力 (guest/*.golden) に実在する行を指し、どの関数にもある",
         check: crate::verified::verified_lines,

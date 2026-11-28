@@ -16,7 +16,7 @@ use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, End, Exception, Unsupported};
 use crate::guest::len64;
-use crate::host::{Finished, Host, Ticket, Transfer};
+use crate::host::{Finished, Host, Sound, Ticket, Transfer};
 use crate::mem::{Backings, Memory};
 use crate::pe;
 use crate::win::error::{
@@ -142,6 +142,8 @@ struct Runtime<'h, H: Host> {
     host: &'h mut H,
     executor: &'h mut dyn Executor,
     outgoing: BTreeMap<IoId, Outgoing>,
+    /// 互換層が鳴らし、まだホストへ渡していない音。
+    sounds: Vec<Sound>,
     in_flight: BTreeMap<IoId, InFlight>,
     /// kome の時刻がホストの時刻に追いついていない (期限が一度に処理しきれなかった)。
     behind: bool,
@@ -165,11 +167,14 @@ pub fn run_with<H: Host>(host: &mut H, executor: &mut dyn Executor, exe: &[u8], 
         Ok(kernel) => kernel,
         Err(error) => return early(host, End::from(error)),
     };
-    let mut runtime = Runtime { kernel, backings: Backings::default(), host, executor, outgoing: BTreeMap::new(), in_flight: BTreeMap::new(), behind: false, steps: 0, options };
+    let mut runtime = Runtime { kernel, backings: Backings::default(), host, executor, outgoing: BTreeMap::new(), sounds: Vec::new(), in_flight: BTreeMap::new(), behind: false, steps: 0, options };
     let end = runtime.start(&image).and_then(|mut win| runtime.drive(&mut win));
     let end = match end {
         Ok(end) | Err(end) => end,
     };
+    for sound in runtime.sounds.drain(..) {
+        runtime.host.sound(sound);
+    }
     Outcome { end, steps: runtime.steps, time: runtime.kernel.now(), peak_guest_bytes: runtime.backings.peak_bytes() }
 }
 
@@ -194,7 +199,7 @@ fn exception(eip: u32, trap: Trap) -> Result<Exception, End> {
 
 impl<H: Host> Runtime<'_, H> {
     fn env(&mut self) -> Env<'_> {
-        Env { kernel: &mut self.kernel, backings: &mut self.backings, storage: &mut *self.host, outgoing: &mut self.outgoing }
+        Env { kernel: &mut self.kernel, backings: &mut self.backings, storage: &mut *self.host, outgoing: &mut self.outgoing, sounds: &mut self.sounds }
     }
 
     /// kome の時刻をホストの時刻まで進める。期限が残れば、Effect を処理してから続きを進める。
@@ -212,6 +217,9 @@ impl<H: Host> Runtime<'_, H> {
     /// 終わるまで回す。
     fn drive(&mut self, win: &mut Windows) -> Result<End, End> {
         loop {
+            for sound in self.sounds.drain(..) {
+                self.host.sound(sound);
+            }
             if let Some(end) = self.drain(win)? {
                 return Ok(end);
             }

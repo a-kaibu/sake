@@ -22,6 +22,12 @@ impl Windows {
                 return Ok(());
             }
             GateTarget::CallbackReturn => return self.callback_returned(env, thread),
+            GateTarget::WaveService => {
+                // 戻る所の無いスレッド。待ちが解けたらまた入口から処理する。
+                let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
+                let reply = winmm::api::service(self, env, thread)?;
+                return self.reply(env, thread, frame, reply);
+            }
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
@@ -86,6 +92,10 @@ impl Windows {
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         match pending {
             Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
+            Pending::Wave => {
+                let reply = winmm::api::service(self, env, thread)?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::Message { msg, filter } => {
                 if matches!(outcome, WaitOutcome::Interrupted) {
                     return Err(state("中断を受け付けない待機が中断された"));

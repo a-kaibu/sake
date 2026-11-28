@@ -208,3 +208,19 @@ tests = [
 proofs = []
 shown = "無作為な大きさ・向き・形式・帯で画素の位置が模型と一致し、色の変換が往復し、名前のある ROP が式と一致する。GDI の縦断シナリオ (32・24・16・8 ビット、ROP、点、原点、clip、色表、直接の書き込み、重なる転送) が、解釈と翻訳した実行と Node で Windows 実機の画素と一致する。"
 not_shown = "1・4 ビットの DIB、BI_BITFIELDS、拡大縮小 (StretchBlt)、領域 (HRGN)、ペン・文字・線の描画、ウィンドウの DC は扱わない (段階 C5 以降)。最も近い色の同じ距離の場合の選び方は実機で確かめていない。"
+
+[[invariant]]
+id = "AUDIO-1"
+statement = "仮想の出力装置の位置は、鳴っている間は鳴り始めてからの経過の整数のフレーム、列が空の間 (underrun) と一時停止の間は止まり、送った量を超えず、リセットの他で減らない。バッファは送った順に、その終わりまで消費された時刻にだけ返る。音声の callback の側 (Ring::pull) は確保せず、足りない分を無音で埋めて数える。"
+owner = "crates/sake/src/win/winmm/device.rs"
+types = "時計の状態は Clock の網羅した match (Playing・Starved・Paused)、形式は作るときに確かめる Pcm (フィールドは非公開)。callback の側の形は lint audio-pull が守る。"
+tests = [
+    "crates/sake/tests/audio.rs::the_device_follows_the_clock",
+    "crates/sake/tests/audio.rs::playing_position_is_whole_frames_of_elapsed_time",
+    "crates/sake/tests/audio.rs::formats_are_checked",
+    "crates/sake/tests/audio.rs::the_ring_is_a_bounded_queue",
+    "crates/sake/tests/audio.rs::pulling_does_not_allocate",
+]
+proofs = []
+shown = "無作為な送り出し・時刻・一時停止・再開・リセットの列で位置と返る順の規則が成り立ち、次に返る時刻の 1 ns 前には返らない。列は待ち行列の模型と同じで、取り出しは確保しない。"
+not_shown = "Windows 実機の waveOut との一致は、実機の出力 (guest/audio.golden) を取るまで示していない。繰り返し (WHDR_BEGINLOOP)・CALLBACK_THREAD・3 チャンネル以上は扱わない。"

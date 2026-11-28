@@ -1,6 +1,6 @@
 # 実装している Win32 の関数の台帳。
 #
-# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs・user/api.rs・gdi/api.rs の APIS) の一行に対応する。sake-lint の
+# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs・user/api.rs・gdi/api.rs・winmm/api.rs の APIS) の一行に対応する。sake-lint の
 # api-ledger が、名前と引数の数の一致と、実装が「扱わない使い方」として止める全ての場合が
 # unsupported に載っていることを確かめる。
 #
@@ -563,3 +563,122 @@ unsupported = [
     "色表が空の DIB",
 ]
 verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept"]
+
+[[api]]
+module = "kernel32"
+name = "GetCurrentThreadId"
+args = 0
+contract = "呼んだスレッドの ID。"
+unsupported = []
+verified = ["audio.golden: (function.call の main で、通知の手続きのスレッドと比べる)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutGetNumDevs"
+args = 0
+contract = "1 (sake の仮想の出力装置)。"
+unsupported = []
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutOpen"
+args = 6
+contract = "調べる順は、出力先の NULL (MMSYSERR_INVALPARAM)、装置の番号 (WAVE_MAPPER と 0 の他は MMSYSERR_BADDEVICEID)、形式 (PCM の 8・16 ビット、1・2 チャンネル、nBlockAlign と nAvgBytesPerSec が合わなければ WAVERR_BADFORMAT)。WAVE_FORMAT_QUERY は形式を確かめるだけ。開くと通知のスレッドを作り、WOM_OPEN を通知する (CALLBACK_FUNCTION は呼んだスレッドで手続きを呼ぶ)。"
+unsupported = [
+    "WAVE_ALLOWSYNC・WAVE_MAPPED・WAVE_FORMAT_DIRECT の指定",
+    "読めない WAVEFORMATEX",
+    "3 チャンネル以上",
+    "イベントでないハンドルの CALLBACK_EVENT",
+    "無いウィンドウの CALLBACK_WINDOW",
+    "CALLBACK_THREAD",
+    "知らない種類の通知",
+    "書けない HWAVEOUT の出力先",
+]
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutClose"
+args = 1
+contract = "列にバッファが残れば WAVERR_STILLPLAYING。閉じて WOM_CLOSE を通知し、通知のスレッドを終える。閉じた装置は MMSYSERR_INVALHANDLE。"
+unsupported = []
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutPrepareHeader"
+args = 3
+contract = "WHDR_PREPARED を立てる。"
+unsupported = [
+    "WAVEHDR より小さい大きさ",
+    "読めない WAVEHDR",
+    "書けない WAVEHDR",
+]
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutUnprepareHeader"
+args = 3
+contract = "列にあれば WAVERR_STILLPLAYING。無ければ WHDR_PREPARED を下ろす。"
+unsupported = [
+    "WAVEHDR より小さい大きさ",
+    "読めない WAVEHDR",
+    "書けない WAVEHDR",
+]
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutWrite"
+args = 3
+contract = "準備していなければ WAVERR_UNPREPARED。WHDR_DONE を下ろし WHDR_INQUEUE を立てて列の終わりへ足す。列が空で止まっていたなら、今から鳴り始める。バッファはその終わりまで仮想の時計で消費された時刻に WHDR_DONE になり、WOM_DONE を通知する。"
+unsupported = [
+    "WHDR_BEGINLOOP・WHDR_ENDLOOP (繰り返し)",
+    "列にあるバッファをもう一度送る",
+    "フレームの倍数でない長さ",
+    "WAVEHDR より小さい大きさ",
+    "読めない WAVEHDR",
+    "書けない WAVEHDR",
+    "鳴らす前に読めなくなったバッファ",
+    "返す前に読めなくなった WAVEHDR",
+]
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutPause"
+args = 1
+contract = "位置を止める。"
+unsupported = []
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutRestart"
+args = 1
+contract = "一時停止を解く。列が空なら送られるまで止まったまま。"
+unsupported = []
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutReset"
+args = 1
+contract = "列の全てのバッファを WHDR_DONE にして順に返し、位置を 0 にする。一時停止の状態は保つ。"
+unsupported = []
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+
+[[api]]
+module = "winmm"
+name = "waveOutGetPosition"
+args = 3
+contract = "TIME_BYTES は消費したバイト数、TIME_SAMPLES はフレーム数。鳴っている間は経過時間の整数のフレーム、列が空の間と一時停止の間は止まる。"
+unsupported = [
+    "MMTIME より小さい大きさ",
+    "読めない MMTIME",
+    "TIME_BYTES・TIME_SAMPLES 以外の単位",
+    "書けない MMTIME",
+]
+verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]

@@ -1,0 +1,218 @@
+//! 音声: 仮想の出力装置 (sake::win::winmm::device) とホストへ渡す列 (sake::svc::audio::Ring)。
+//!
+//! - 装置の性質試験: 無作為な送り出し・時刻の進み・一時停止・再開・リセットの列の上で、位置は
+//!   減らず (リセットを除く)、送った量を超えず、一時停止の間と空の間 (underrun) は止まる。
+//!   バッファは送った順に、その終わりまで消費されたときにだけ返る。鳴らした区間の長さの和は
+//!   位置の進みと同じ。次に返る時刻の 1 ns 前には返らず、その時刻には返る。
+//! - 列の性質試験: 待ち行列の模型と同じ順で出し、足りない分は無音で埋めて数え、溢れた分は捨てて
+//!   数える。
+//! - callback の側 (Ring::pull) は確保しない (確保を数える割り当て器で確かめる)。
+
+#[cfg(test)]
+mod audio {
+    use std::collections::VecDeque;
+
+    use kome::Instant;
+    use proptest::prelude::*;
+    use sake::svc::audio::Ring;
+    use sake::win::winmm::device::{Clock, Device, FormatError, Pcm};
+
+    /// `run` の間にこのスレッドが確保・解放した回数。
+    fn allocations(run: impl FnOnce()) -> u64 {
+        allocation_counter::measure(run).count_total
+    }
+
+    #[derive(Clone, Debug)]
+    enum Op {
+        Write(u32),
+        Advance(u64),
+        Pause,
+        Restart,
+        Reset,
+    }
+
+    fn op() -> impl Strategy<Value = Op> {
+        prop_oneof![
+            3 => (1u32..400).prop_map(Op::Write),
+            4 => (0u64..80_000_000).prop_map(Op::Advance),
+            1 => Just(Op::Pause),
+            1 => Just(Op::Restart),
+            1 => Just(Op::Reset),
+        ]
+    }
+
+    fn pcm() -> impl Strategy<Value = Pcm> {
+        (prop_oneof![Just(8000u32), Just(11025), Just(22050), Just(44100), Just(48000)], 1u16..=2, prop_oneof![Just(8u16), Just(16)]).prop_map(
+            |(rate, channels, bits)| {
+                let block = channels.wrapping_mul(bits.wrapping_div(8));
+                Pcm::new(1, channels, rate, rate.wrapping_mul(u32::from(block)), block, bits).unwrap()
+            },
+        )
+    }
+
+    #[test]
+    fn formats_are_checked() {
+        assert_eq!(Pcm::new(2, 1, 8000, 16000, 2, 16), Err(FormatError::Bad));
+        assert_eq!(Pcm::new(1, 1, 8000, 16000, 3, 16), Err(FormatError::Bad));
+        assert_eq!(Pcm::new(1, 1, 8000, 8000, 2, 16), Err(FormatError::Bad));
+        assert_eq!(Pcm::new(1, 1, 8000, 24000, 3, 24), Err(FormatError::Bad));
+        assert_eq!(Pcm::new(1, 0, 8000, 0, 0, 16), Err(FormatError::Bad));
+        assert!(matches!(Pcm::new(1, 6, 8000, 96000, 12, 16), Err(FormatError::Unsupported(_))));
+        assert!(Pcm::new(1, 2, 44100, 176_400, 4, 16).is_ok());
+    }
+
+    #[test]
+    fn pulling_does_not_allocate() {
+        let mut ring = Ring::new(4096, 0x80);
+        ring.push(&[1u8; 1000]);
+        let mut out = [0u8; 1500];
+        let count = allocations(|| {
+            ring.pull(&mut out);
+            ring.pull(&mut out);
+        });
+        assert_eq!(count, 0);
+        // 数える仕組みそのものが確保を数えること。
+        assert!(allocations(|| drop(std::hint::black_box(vec![0u8; 16]))) > 0);
+        assert_eq!(ring.underrun(), 2000);
+        assert!(out.iter().all(|&byte| byte == 0x80));
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 300, ..ProptestConfig::default() })]
+
+        #[test]
+        fn the_ring_is_a_bounded_queue(capacity in 1usize..64, ops in prop::collection::vec((any::<bool>(), prop::collection::vec(any::<u8>(), 0..40)), 1..40)) {
+            let mut ring = Ring::new(capacity, 7);
+            let mut model: VecDeque<u8> = VecDeque::new();
+            let (mut underrun, mut dropped) = (0u64, 0u64);
+            for (push, bytes) in ops {
+                if push {
+                    let room = capacity.wrapping_sub(model.len());
+                    let taken = bytes.len().min(room);
+                    model.extend(&bytes[..taken]);
+                    dropped = dropped.wrapping_add(u64::try_from(bytes.len().wrapping_sub(taken)).unwrap());
+                    prop_assert_eq!(ring.push(&bytes), taken);
+                } else {
+                    let mut out = vec![0u8; bytes.len()];
+                    prop_assert_eq!(allocations(|| ring.pull(&mut out)), 0);
+                    for byte in out {
+                        match model.pop_front() {
+                            Some(expected) => prop_assert_eq!(byte, expected),
+                            None => {
+                                prop_assert_eq!(byte, 7);
+                                underrun = underrun.wrapping_add(1);
+                            }
+                        }
+                    }
+                }
+                prop_assert_eq!(ring.len(), model.len());
+                prop_assert_eq!(ring.underrun(), underrun);
+                prop_assert_eq!(ring.dropped(), dropped);
+            }
+        }
+
+        #[test]
+        fn the_device_follows_the_clock(pcm in pcm(), ops in prop::collection::vec(op(), 1..50)) {
+            let mut device = Device::new(pcm);
+            let mut now = Instant::ZERO;
+            let mut written: u64 = 0;
+            let mut queue: VecDeque<(u32, u64)> = VecDeque::new();
+            let mut next_header = 0x1000u32;
+            let block = u64::from(pcm.block());
+            let mut last = 0u64;
+            for op in ops {
+                match op {
+                    Op::Write(frames) => {
+                        device.advance(now);
+                        let len = frames.wrapping_mul(u32::from(pcm.block()));
+                        written = written.wrapping_add(u64::from(len));
+                        queue.push_back((next_header, written));
+                        device.write(next_header, next_header.wrapping_mul(16), len, now);
+                        next_header = next_header.wrapping_add(1);
+                    }
+                    Op::Advance(nanos) => {
+                        let before = device.position(now);
+                        let paused = matches!(device.clock(), Clock::Paused { .. });
+                        let due = device.next_due();
+                        let target = Instant::from_nanos(now.nanos().wrapping_add(nanos));
+                        if let Some(due) = due.filter(|due| *due <= target && due.nanos() > now.nanos()) {
+                            // 期限の 1 ns 前には先頭は返らず、期限には返る。
+                            let mut probe = device.clone();
+                            let early = probe.advance(Instant::from_nanos(due.nanos().wrapping_sub(1)));
+                            prop_assert!(!early.done.contains(&queue[0].0));
+                            let mut probe = device.clone();
+                            let on_time = probe.advance(due);
+                            prop_assert_eq!(on_time.done.first().copied(), Some(queue[0].0));
+                        }
+                        now = target;
+                        let progress = device.advance(now);
+                        let after = device.position(now);
+                        prop_assert!(after >= before);
+                        prop_assert!(after <= written);
+                        prop_assert_eq!(after.checked_rem(block).unwrap(), 0);
+                        if paused {
+                            prop_assert_eq!(after, before);
+                        }
+                        let played: u64 = progress.played.iter().map(|(_, len)| u64::from(*len)).sum();
+                        prop_assert_eq!(played, after.wrapping_sub(last));
+                        last = after;
+                        for header in progress.done {
+                            let (expected, end) = queue.pop_front().unwrap();
+                            prop_assert_eq!(header, expected);
+                            prop_assert!(end <= after);
+                        }
+                        if let Some((_, end)) = queue.front() {
+                            prop_assert!(*end > after);
+                        } else {
+                            prop_assert!(!device.busy());
+                            // 空の間 (underrun) は進まない。
+                            let later = device.position(Instant::from_nanos(now.nanos().wrapping_add(1_000_000_000)));
+                            prop_assert_eq!(later, after);
+                        }
+                    }
+                    Op::Pause => {
+                        let progress = device.advance(now);
+                        for header in progress.done {
+                            prop_assert_eq!(Some(header), queue.pop_front().map(|(h, _)| h));
+                        }
+                        last = device.position(now);
+                        device.pause(now);
+                        prop_assert_eq!(device.position(now), last);
+                    }
+                    Op::Restart => {
+                        let progress = device.advance(now);
+                        for header in progress.done {
+                            prop_assert_eq!(Some(header), queue.pop_front().map(|(h, _)| h));
+                        }
+                        last = device.position(now);
+                        device.restart(now);
+                        prop_assert_eq!(device.position(now), last);
+                    }
+                    Op::Reset => {
+                        let progress = device.advance(now);
+                        for header in progress.done {
+                            prop_assert_eq!(Some(header), queue.pop_front().map(|(h, _)| h));
+                        }
+                        let returned = device.reset();
+                        let expected: Vec<u32> = queue.drain(..).map(|(header, _)| header).collect();
+                        prop_assert_eq!(returned, expected);
+                        prop_assert_eq!(device.position(now), 0);
+                        written = 0;
+                        last = 0;
+                    }
+                }
+            }
+        }
+
+        /// 止まらずに鳴っている間の位置は、鳴り始めてからの経過の整数のフレーム。
+        #[test]
+        fn playing_position_is_whole_frames_of_elapsed_time(pcm in pcm(), frames in 1u32..100_000, start in 0u64..1_000_000_000, nanos in 0u64..3_000_000_000) {
+            let mut device = Device::new(pcm);
+            let len = frames.wrapping_mul(u32::from(pcm.block()));
+            let at = Instant::from_nanos(start);
+            device.write(1, 0x1000, len, at);
+            let expected = u64::try_from(u128::from(nanos).wrapping_mul(u128::from(pcm.rate())).wrapping_div(1_000_000_000)).unwrap().wrapping_mul(u64::from(pcm.block()));
+            prop_assert_eq!(device.position(Instant::from_nanos(start.wrapping_add(nanos))), expected.min(u64::from(len)));
+        }
+    }
+}

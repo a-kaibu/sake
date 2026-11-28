@@ -1,0 +1,75 @@
+//! winmm の waveOut: 仮想の出力装置 ([`device`]) と、開いた装置ごとの通知の仕方と通知の
+//! スレッド。関数は [`api`]。
+//!
+//! 開いた装置ごとに、Windows の winmm と同じく通知のためのスレッド (ゲストから見える一つの
+//! スレッド) を作る。そのスレッドは装置の知らせ (送り出し・再開・閉じる) か次のバッファの返る
+//! 時刻まで待ち、起きたら装置を今まで進めて、返ったバッファに印を付けて通知する
+//! (CALLBACK_FUNCTION の手続きはこのスレッドで呼ぶ)。
+
+pub mod api;
+pub mod device;
+
+use std::collections::{BTreeMap, VecDeque};
+
+use kome::{ObjectId, ThreadId};
+
+use crate::win::user::Hwnd;
+use device::Device;
+
+/// 通知の仕方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notify {
+    /// 通知しない (CALLBACK_NULL)。
+    Nothing,
+    /// イベントを知らせる (CALLBACK_EVENT)。
+    Event(ObjectId),
+    /// ウィンドウへ投函する (CALLBACK_WINDOW)。
+    Window(Hwnd),
+    /// 手続きを呼ぶ (CALLBACK_FUNCTION)。
+    Function {
+        /// 手続き。
+        proc_addr: u32,
+        /// 手続きへ渡す値。
+        instance: u32,
+    },
+}
+
+/// 開いた装置。
+#[derive(Debug)]
+pub struct Wave {
+    /// 仮想の装置。
+    pub device: Device,
+    /// 通知の仕方。
+    pub notify: Notify,
+    /// 通知のスレッド。
+    pub service: ThreadId,
+    /// 通知のスレッドを起こす資源。
+    pub wake: ObjectId,
+    /// 通知のスレッドが呼ぶ手続きの引数 (メッセージ、param1)。呼ぶ順。
+    pub calls: VecDeque<(u32, u32)>,
+    /// 閉じた (通知のスレッドは手続きから戻ったら終わる)。
+    pub closed: bool,
+}
+
+/// 開いた装置の全て。
+#[derive(Debug, Default)]
+pub struct Winmm {
+    /// HWAVEOUT から装置へ。
+    pub waves: BTreeMap<u32, Wave>,
+    /// 通知のスレッドから HWAVEOUT へ。
+    pub services: BTreeMap<ThreadId, u32>,
+    /// 次の HWAVEOUT。
+    next: u32,
+}
+
+/// 最初の HWAVEOUT。
+const FIRST_WAVE: u32 = 0x0000_C001;
+
+impl Winmm {
+    /// 新しい HWAVEOUT の値。
+    pub fn take_handle(&mut self) -> Option<u32> {
+        let handle = if self.next == 0 { FIRST_WAVE } else { self.next };
+        self.next = handle.checked_add(2)?;
+        Some(handle)
+    }
+}

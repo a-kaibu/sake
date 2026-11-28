@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
-use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
@@ -158,6 +158,12 @@ impl Clock for NativeHost {
     }
 
     fn ran(&mut self, _steps: u64) {}
+}
+
+impl Speaker for NativeHost {
+    // コマンドの実ホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
+    // ゲストの振る舞いは変わらない (音を出すホストは公開 API の接続で作る、段階 D1)。
+    fn sound(&mut self, _sound: Sound) {}
 }
 
 impl Console for NativeHost {

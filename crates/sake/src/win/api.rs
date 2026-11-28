@@ -76,7 +76,7 @@ macro_rules! api {
 pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 16] = [
+pub static APIS: [Api; 17] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
@@ -93,10 +93,11 @@ pub static APIS: [Api; 16] = [
     api!("kernel32", "SetLastError", set_last_error, 1),
     api!("kernel32", "ExitProcess", exit_process, 1),
     api!("kernel32", "GetModuleHandleA", get_module_handle_a, 1),
+    api!("kernel32", "GetCurrentThreadId", get_current_thread_id, 0),
 ];
 
-/// 関数の表 (kernel32・user32・gdi32)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 3] = [&APIS, &super::user::api::APIS, &super::gdi::api::APIS];
+/// 関数の表 (kernel32・user32・gdi32・winmm)。境界の入口は (表の番号、表の中の位置) で関数を指す。
+pub static TABLES: [&[Api]; 4] = [&APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS];
 
 /// 表の中の関数を探す。
 #[must_use]
@@ -151,6 +152,11 @@ fn get_module_handle_a(win: &mut Windows, _: &mut Env<'_>, _: At, [name]: [u32; 
         return Err(unsupported("GetModuleHandleA", "名前を指定したモジュール"));
     }
     Ok(Reply::Return(win.image_base))
+}
+
+fn get_current_thread_id(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
+    let id = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
+    Ok(Reply::Return(id))
 }
 
 fn get_std_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [which]: [u32; 1]) -> Result<Reply, End> {

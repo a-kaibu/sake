@@ -27,6 +27,10 @@ pub enum Arg {
 pub enum Then {
     /// 手続きの結果を関数の結果にする。
     Result,
+    /// 手続きの結果に関わらず、この値を関数の結果にする。
+    Value(u32),
+    /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
+    Wave,
     /// CreateWindowExA の続き。
     Create {
         /// 作っているウィンドウ。
