@@ -27,10 +27,20 @@ use crate::abi::{Code, Span, trap_from};
 use crate::emit::TargetProfile;
 use crate::translate::{Block, translate};
 
-/// ゲストのメモリ。頁 (4 KiB) ごとに、内容か保護が変わるたびに増える世代を持つ。
+/// 頁の世代: 対応か保護が変わるたびに `map` が、内容が変わるたびに `contents` が進む。
+/// どちらかが違えば、その頁の上で翻訳したブロックは捨てる。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Generation {
+    /// アドレス空間の対応と保護の世代。
+    pub map: u64,
+    /// 頁の内容の世代 (別名で見せた同じ内容への書き込みも数える)。
+    pub contents: u64,
+}
+
+/// ゲストのメモリ。頁 (4 KiB) ごとに世代を持つ。
 pub trait Backing: Bus {
     /// 頁 `page` (アドレスを 12 ビット右へずらした値) の世代。
-    fn generation(&self, page: u32) -> u64;
+    fn generation(&self, page: u32) -> Generation;
 }
 
 /// 頁の大きさのビット数。
@@ -55,11 +65,11 @@ struct Entry<M> {
     block: Block,
     module: M,
     /// ブロックが占める頁と、翻訳したときの世代。
-    pages: Vec<(u32, u64)>,
+    pages: Vec<(u32, Generation)>,
 }
 
 /// `block` が占める頁と、今の世代。
-fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(u32, u64)> {
+fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(u32, Generation)> {
     let first = block.start >> PAGE_BITS;
     let last = block.start.wrapping_add(block.bytes.saturating_sub(1)) >> PAGE_BITS;
     let mut pages = vec![(first, bus.generation(first))];
@@ -183,7 +193,7 @@ impl<E, M> Translator<E, M> {
     }
 
     /// 上限に収まるように置く (一つのブロックは上限に収まることを [`Translator::place`] が確かめてある)。
-    fn insert(&mut self, block: Block, module: M, pages: Vec<(u32, u64)>) {
+    fn insert(&mut self, block: Block, module: M, pages: Vec<(u32, Generation)>) {
         let size = block.wasm.len();
         if self.blocks.len() >= self.limits.blocks || self.bytes.saturating_add(size) > self.limits.bytes {
             self.blocks.clear();
@@ -201,8 +211,11 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<B, Module = M>,
     {
+        if self.limits.blocks == 0 {
+            return Ok(false);
+        }
         let Some(block) = translate(bus, eip, gate, self.profile) else { return Ok(false) };
-        if block.wasm.len() > self.limits.bytes || self.limits.blocks == 0 {
+        if block.wasm.len() > self.limits.bytes {
             return Ok(false);
         }
         let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;

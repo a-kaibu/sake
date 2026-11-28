@@ -160,3 +160,13 @@ tests = ["crates/sake-wasm/tests/differential/rewrite.rs::a_block_that_rewrites_
 proofs = []
 shown = "自分を書き換えるプログラム (同じブロックの後の命令・REP の自分の接頭辞・既に訳したブロック)、実行の合間のホストの書き込み、どんな上限のキャッシュでも参照実行器と一致し、上限を超えない。"
 not_shown = "世代を増やすのはメモリの実装の責任で、sake の本体のメモリが全ての書き込みと保護の変更で世代を増やすことは B4 で確かめる。"
+
+[[invariant]]
+id = "JIT-3"
+statement = "sake の実行を翻訳したコードで行っても、参照実行器と同じ終わり方・命令の数・仮想時刻・出力・ホストへの要求の列になる。"
+owner = "crates/sake/src/run.rs"
+types = "実行器は Executor の一つの契約 (exec::run と同じ止まり方) で差し替える。ゲストのメモリの内容は Memory と Backings::fill を通してだけ書け (実体の内容を書き換える公開の道は無い)、書くたびに実体の頁の世代が進む。対応と保護の世代は kome の MapGen。"
+tests = ["crates/sake/tests/translated.rs::the_headless_scenario_translated_matches_windows", "crates/sake/tests/translated.rs::any_host_and_quantum_give_the_same_run", "crates/sake/tests/translated.rs::any_calls_give_the_same_run", "crates/sake/tests/translated.rs::a_small_code_cache_gives_the_same_run"]
+proofs = []
+shown = "縦断シナリオ・読み出し中の終了・互換層の任意の呼び出しで、任意のホストの振る舞いと区切りとキャッシュの上限の下で、翻訳した実行が参照実行器と全て等しく、Windows 実機の出力と一致する (Wasm の実行器は wasmi)。"
+not_shown = "V8 (Node) とブラウザの Wasm の実行器での実行は Node のホストの試験 (scripts/ci/node.sh) が確かめる。"

@@ -73,7 +73,9 @@ pub fn place(
         env.kernel.release_backing(process, backing)?;
         return Err(End::Limit(kome::Resource::HostMemory));
     }
-    env.backings.get_mut(backing).ok_or(state("作った実体が無い"))?.copy_from_slice(&contents);
+    if !env.backings.fill(backing, &contents) {
+        return Err(state("作った実体が無い"));
+    }
 
     // 権限が同じページの並びごとに置く。
     let mut first = 0usize;

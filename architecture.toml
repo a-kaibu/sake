@@ -20,7 +20,7 @@ mutable_globals = false
 
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["kome", "sake-cpu", "sha2"]
+dependencies = ["kome", "sake-cpu", "sake-wasm", "sha2"]
 unsafe = false
 host_io = ["src/host/native.rs", "src/main.rs"]
 real_time = ["src/host/native.rs"]
@@ -45,6 +45,14 @@ mutable_globals = false
 [component.sake-wasm]
 about = "baseline コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る。Wasm を動かすのはホスト"
 dependencies = ["sake-cpu", "wasm-encoder"]
+unsafe = false
+host_io = []
+real_time = []
+mutable_globals = false
+
+[component.sake-wasmi]
+about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
+dependencies = ["sake-cpu", "sake-wasm", "wasmi", "wasmparser"]
 unsafe = false
 host_io = []
 real_time = []

@@ -82,9 +82,9 @@ pub(crate) fn direct_store(repo: &mut Repo) {
     });
 }
 
-/// 自己試験: 試験の実行器が `store` の結果を自分で作る。
+/// 自己試験: wasmi の実行器が `store` の結果を自分で作る。
 pub(crate) fn own_status(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/tests/differential/harness.rs", |text| text.replace("Stored::of(&result, addr, u32::try_from(len).unwrap(), host.code).number()", "i32::from(result.is_err())"));
+    repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("Stored::of(&written, access.addr, access.len, code).number()", "i32::from(written.is_err())"));
 }
 
 /// 自己試験: `set_part_when` が条件の前に影を作らなくなる。

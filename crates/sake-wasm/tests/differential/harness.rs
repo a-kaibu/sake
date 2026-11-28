@@ -1,12 +1,11 @@
-//! 差分試験の道具: メモリ、wasmi の上の実行器、無作為な場合、比べ方。
+//! 差分試験の道具: メモリ、無作為な場合、比べ方。実行器は sake-wasmi (wasmi の上)。
 
 use sake_cpu::decode::decode;
 use sake_cpu::exec::{Access, Bus, Cause, Gate, MemFault, run};
 use sake_cpu::inst::Op;
 use sake_cpu::{Cpu, Flags, Reg};
-use sake_wasm::abi::{self, Import, STATE_LEN, Span, Stored};
-use sake_wasm::dispatch::{Backing, Called, Engine, PAGE_BITS, Translator};
-use sake_wasm::helpers;
+use sake_wasm::dispatch::{Backing, Generation, PAGE_BITS, Translator};
+pub(super) use sake_wasmi::Wasmi;
 
 pub(super) const CODE: u32 = 0x1000;
 pub(super) const DATA: u32 = 0x3000;
@@ -23,8 +22,9 @@ pub(super) struct Ram {
 }
 
 impl Backing for Ram {
-    fn generation(&self, page: u32) -> u64 {
-        usize::try_from(page).ok().and_then(|page| self.generations.get(page)).copied().unwrap_or(0)
+    fn generation(&self, page: u32) -> Generation {
+        let contents = usize::try_from(page).ok().and_then(|page| self.generations.get(page)).copied().unwrap_or(0);
+        Generation { map: 0, contents }
     }
 }
 
@@ -69,98 +69,6 @@ impl Bus for Ram {
             self.generations[page] = self.generations[page].checked_add(1).unwrap();
         }
         Ok(())
-    }
-}
-
-/// wasmi の上の実行器。
-struct Host {
-    ram: Ram,
-    code: Span,
-    memory: Option<wasmi::Memory>,
-    fault: Option<MemFault>,
-}
-
-pub(super) struct Wasmi {
-    engine: wasmi::Engine,
-    linker: wasmi::Linker<Host>,
-    store: wasmi::Store<Host>,
-    memory: wasmi::Memory,
-    modules: usize,
-}
-
-fn memory_call(mut caller: wasmi::Caller<'_, Host>, load: bool, params: &[wasmi::Val], results: &mut [wasmi::Val]) {
-    let addr = params[0].i32().unwrap().cast_unsigned();
-    let len = usize::try_from(params[1].i32().unwrap()).unwrap();
-    let memory = caller.data().memory.unwrap();
-    let scratch = usize::try_from(abi::SCRATCH).unwrap();
-    let mut buffer = memory.data(&caller)[scratch..scratch.checked_add(len).unwrap()].to_vec();
-    let host = caller.data_mut();
-    let result = if load { host.ram.load(addr, &mut buffer) } else { host.ram.store(addr, &buffer) };
-    let status = if load { i32::from(result.is_err()) } else { Stored::of(&result, addr, u32::try_from(len).unwrap(), host.code).number() };
-    if let Err(fault) = result {
-        host.fault = Some(fault);
-    }
-    if load && status == 0 {
-        memory.data_mut(&mut caller)[scratch..scratch.checked_add(len).unwrap()].copy_from_slice(&buffer);
-    }
-    results[0] = wasmi::Val::I32(status);
-}
-
-impl Wasmi {
-    pub(super) fn new() -> Wasmi {
-        let engine = wasmi::Engine::default();
-        let mut store = wasmi::Store::new(&engine, Host { ram: Ram::default(), code: Span { start: 0, bytes: 0 }, memory: None, fault: None });
-        let memory = wasmi::Memory::new(&mut store, wasmi::MemoryType::new(1, None)).unwrap();
-        store.data_mut().memory = Some(memory);
-        let mut linker = wasmi::Linker::new(&engine);
-        linker.define("env", "state", memory).unwrap();
-        for import in Import::ALL {
-            let (params, results) = import.arity();
-            let ty = wasmi::FuncType::new(vec![wasmi::ValType::I32; usize::from(params)], vec![wasmi::ValType::I32; usize::from(results)]);
-            linker
-                .func_new("env", import.name(), ty, move |caller, params, results| {
-                    let args: Vec<i32> = params.iter().map(|value| value.i32().unwrap()).collect();
-                    let mut out = vec![0; results.len()];
-                    match helpers::call(import, &args, &mut out) {
-                        Ok(()) => {
-                            for (slot, value) in results.iter_mut().zip(out) {
-                                *slot = wasmi::Val::I32(value);
-                            }
-                        }
-                        Err(helpers::BadCall::Memory(memory)) => memory_call(caller, memory == Import::Load, params, results),
-                        Err(bad) => panic!("{bad:?}"),
-                    }
-                    Ok(())
-                })
-                .unwrap();
-        }
-        Wasmi { engine, linker, store, memory, modules: 0 }
-    }
-}
-
-impl Engine<Ram> for Wasmi {
-    type Module = wasmi::Instance;
-    type Error = String;
-
-    fn instantiate(&mut self, wasm: &[u8]) -> Result<wasmi::Instance, String> {
-        wasmparser::Validator::new().validate_all(wasm).map_err(|error| format!("検証: {error}"))?;
-        let module = wasmi::Module::new(&self.engine, wasm).map_err(|error| error.to_string())?;
-        self.modules = self.modules.checked_add(1).unwrap();
-        self.linker.instantiate_and_start(&mut self.store, &module).map_err(|error| error.to_string())
-    }
-
-    fn call(&mut self, module: &wasmi::Instance, cpu: &mut Cpu, ram: &mut Ram, budget: u64, code: Span) -> Result<Called, String> {
-        let state = abi::encode(cpu);
-        self.memory.data_mut(&mut self.store)[..STATE_LEN].copy_from_slice(&state);
-        self.store.data_mut().ram = core::mem::take(ram);
-        self.store.data_mut().fault = None;
-        self.store.data_mut().code = code;
-        let run = module.get_typed_func::<i64, i32>(&self.store, "run").map_err(|error| error.to_string())?;
-        let code = run.call(&mut self.store, i64::try_from(budget).unwrap_or(i64::MAX)).map_err(|error| error.to_string());
-        *ram = core::mem::take(&mut self.store.data_mut().ram);
-        let code = code?;
-        let returned = abi::decode(&self.memory.data(&self.store)[..STATE_LEN], cpu).ok_or("状態が読めない")?;
-        Ok(Called { code, steps: returned.steps, trap: returned.trap, fault: self.store.data().fault })
     }
 }
 
@@ -280,7 +188,7 @@ impl Ram {
 }
 
 /// 翻訳の統括。
-pub(super) type Jit = Translator<Wasmi, wasmi::Instance>;
+pub(super) type Jit = Translator<Wasmi, sake_wasmi::Instance>;
 
 /// 参照実行器と baseline で実行して比べる。
 pub(super) fn compare(seed: u64, count: usize, rewrite: bool, translator: &mut Jit) -> Result<(), String> {

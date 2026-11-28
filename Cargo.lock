@@ -292,6 +292,8 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-testkit",
+ "sake-wasm",
+ "sake-wasmi",
  "sha2",
 ]
 
@@ -317,7 +319,16 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sake-cpu",
+ "sake-wasmi",
  "wasm-encoder",
+]
+
+[[package]]
+name = "sake-wasmi"
+version = "0.1.0"
+dependencies = [
+ "sake-cpu",
+ "sake-wasm",
  "wasmi",
  "wasmparser 0.263.0",
 ]

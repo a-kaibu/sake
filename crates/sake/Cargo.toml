@@ -12,10 +12,12 @@ description = "既存のアプリケーションバイナリを別の OS・CPU �
 kome.workspace = true
 sake-cpu.workspace = true
 sha2.workspace = true
+sake-wasm.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
 sake-testkit.workspace = true
+sake-wasmi.workspace = true
 
 [lints]
 workspace = true

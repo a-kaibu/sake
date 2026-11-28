@@ -11,7 +11,7 @@ use sake_wasm::dispatch::{Limits, Translator};
 use super::harness::{CODE, DATA, Jit, Ram, Wasmi, case, compare, compare_case};
 
 fn jit(limits: Limits) -> Jit {
-    Translator::new(Wasmi::new(), TargetProfile::BASELINE, limits)
+    Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, limits)
 }
 
 /// コードの領域へ書ける、`code` を CODE に置いたメモリと、ESP がデータの領域を指す CPU。

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake", "crates/sake-testkit", "crates/sake-lint"]
+members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-testkit", "crates/sake-lint"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -15,6 +15,8 @@ repository = "https://github.com/a-kaibu/sake"
 kome = { git = "https://github.com/komodaru/kome", rev = "4f193e4dd96108727437488d5eabdd942d81ac0e" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-testkit = { path = "crates/sake-testkit" }
+sake-wasm = { path = "crates/sake-wasm" }
+sake-wasmi = { path = "crates/sake-wasmi" }
 # 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。
 flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7c57e2f55e4399adfbc56" }
 # 記録した実行ファイルの照合に使うハッシュ (純粋な Rust の実装だけ)。
@@ -59,4 +61,14 @@ opt-level = 2
 [profile.test.package.kome]
 opt-level = 2
 [profile.test.package.sake]
+opt-level = 2
+[profile.test.package.sake-wasm]
+opt-level = 2
+[profile.test.package.sake-wasmi]
+opt-level = 2
+[profile.test.package.wasmi]
+opt-level = 2
+[profile.test.package.wasmparser]
+opt-level = 2
+[profile.test.package.wasm-encoder]
 opt-level = 2

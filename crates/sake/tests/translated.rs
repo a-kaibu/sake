@@ -1,0 +1,101 @@
+//! 翻訳した実行: 同じ実行ファイルを、参照実行器と、翻訳したブロックを Wasm で動かす統括
+//! (sake-wasm の Translator と sake-wasmi の実行器) で動かし、終わり方・命令の数・仮想時刻・
+//! 出力・ホストへの要求の列が全て等しいことを確かめる。翻訳した実行は Windows 実機の出力
+//! (`guest/headless.golden`) とも一致する。
+
+#[cfg(test)]
+mod translated {
+    use kome::{Budget, Duration, Limits};
+    use proptest::prelude::*;
+    use sake::end::End;
+    use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
+    use sake::run::{Options, Outcome, Reference, run_with};
+    use sake::win::api::APIS;
+    use sake_testkit::synth::{Signature, from_bytes, program};
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+    use sake_wasm::TargetProfile;
+    use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
+    use sake_wasmi::{Instance, Wasmi};
+
+    type Jit = Translator<Wasmi, Instance>;
+
+    fn jit(limits: CacheLimits) -> Jit {
+        Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, limits)
+    }
+
+    /// 実行の結果と、ホストから見えたもの (標準出力・要求の列)。
+    fn execute(exe: &[u8], behavior: Behavior, options: Options, executor: &mut dyn sake::run::Executor) -> (Outcome, Vec<u8>, String) {
+        let mut host = FakeHost::new(behavior);
+        host.add_file("data.txt", HEADLESS_DATA);
+        let outcome = run_with(&mut host, executor, exe, options);
+        (outcome, host.stdout().to_vec(), format!("{:?}", host.submitted()))
+    }
+
+    /// 参照実行器と翻訳した実行を比べ、翻訳した実行の結果を返す。
+    fn same(exe: &[u8], behavior: Behavior, options: Options, limits: CacheLimits) -> (Outcome, Vec<u8>, Jit) {
+        let expected = execute(exe, behavior, options, &mut Reference);
+        let mut translator = jit(limits);
+        let got = execute(exe, behavior, options, &mut translator);
+        assert_eq!(got, expected);
+        (got.0, got.1, translator)
+    }
+
+    #[test]
+    fn the_headless_scenario_translated_matches_windows() {
+        let (outcome, stdout, translator) = same(HEADLESS, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
+        // 命令の大半を翻訳したコードが実行した (参照実行器へ落ちてばかりではない)。
+        let stats = translator.stats();
+        assert!(stats.compiled > stats.interpreted, "{stats:?}");
+    }
+
+    #[test]
+    fn a_small_code_cache_gives_the_same_run() {
+        for limits in [CacheLimits { blocks: 8, bytes: 1 << 16 }, CacheLimits { blocks: 0, bytes: 0 }] {
+            same(HEADLESS, Behavior::default(), Options::default(), limits);
+        }
+    }
+
+    #[test]
+    fn exiting_during_a_read_translated_gives_the_same_run() {
+        let behavior = Behavior { latency: Duration::from_nanos(5_000_000), ..Behavior::default() };
+        same(EXIT_DURING_READ, behavior, Options::default(), CacheLimits::DEFAULT);
+    }
+
+    fn behaviors() -> impl Strategy<Value = Behavior> {
+        (0u64..20_000_000, proptest::option::of(1u32..32), any::<bool>(), 0u64..2_000, any::<bool>()).prop_map(
+            |(latency, chunk, duplicate, step_cost, ignore)| Behavior {
+                latency: Duration::from_nanos(latency),
+                chunk,
+                fail: None,
+                cancel: if ignore { CancelPolicy::Ignore } else { CancelPolicy::Honor },
+                duplicate,
+                step_cost: Duration::from_nanos(step_cost),
+            },
+        )
+    }
+
+    fn signatures() -> Vec<Signature> {
+        APIS.iter().map(|api| (api.name, api.args)).collect()
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 6, ..ProptestConfig::default() })]
+
+        /// どんなホストの振る舞いと実行の区切り (quantum) でも、翻訳した実行は参照実行器と等しい。
+        #[test]
+        fn any_host_and_quantum_give_the_same_run(behavior in behaviors(), quantum in 1u64..5_000) {
+            let options = Options { limits: Limits::DEFAULT.with_quantum(Budget::new(quantum)), ..Options::default() };
+            same(HEADLESS, behavior, options, CacheLimits::DEFAULT);
+        }
+
+        /// 互換層の関数を任意の引数で呼ぶ実行ファイルでも、翻訳した実行は参照実行器と等しい。
+        #[test]
+        fn any_calls_give_the_same_run(bytes in proptest::collection::vec(any::<u8>(), 0..400)) {
+            let (calls, data) = from_bytes(&bytes, &signatures());
+            let options = Options { step_limit: 200_000, ..Options::default() };
+            same(&program(&calls, &data), Behavior::default(), options, CacheLimits::DEFAULT);
+        }
+    }
+}

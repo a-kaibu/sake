@@ -10,7 +10,8 @@ use kome::{
     Budget, Completion, CompletionKind, Effect, Error, Instant, InstanceId, IoId, IoOutcome, IoSettled, Kernel,
     Limits, Refusal, RunPermit, Stop, ThreadFate, WorkerId,
 };
-use sake_cpu::exec::{self, Exit, Gate, MemFault};
+use sake_cpu::Cpu;
+use sake_cpu::exec::{self, Exit, Gate, MemFault, Ran};
 use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, End, Exception, Unsupported};
@@ -95,11 +96,49 @@ impl InFlight {
     }
 }
 
+/// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括
+/// (`sake_wasm::dispatch::Translator`)。どちらも [`exec::run`] と同じ契約で止まる。
+pub trait Executor {
+    /// `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進める。
+    ///
+    /// # Errors
+    ///
+    /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str>;
+}
+
+/// 参照実行器 ([`exec::run`])。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Reference;
+
+impl Executor for Reference {
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+        Ok(exec::run(cpu, memory, Some(gate), budget))
+    }
+}
+
+impl<E, M> Executor for sake_wasm::dispatch::Translator<E, M>
+where
+    E: for<'a> sake_wasm::dispatch::Engine<Memory<'a>, Module = M>,
+{
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+        use sake_wasm::dispatch::Broken as Jit;
+        sake_wasm::dispatch::Translator::run(self, cpu, memory, Some(gate), budget).map_err(|broken| match broken {
+            Jit::Engine(_) => "Wasm の実行器が失敗した",
+            Jit::Code(_) => "生成したコードが知らない理由で返った",
+            Jit::Trap(_, _) => "生成したコードが知らないトラップを返した",
+            Jit::NoFault => "生成したコードが失敗したアクセス無しに Fault で返った",
+            Jit::Overrun => "生成したコードが実行量より多く実行した",
+        })
+    }
+}
+
 /// 一つの実行。
 struct Runtime<'h, H: Host> {
     kernel: Kernel,
     backings: Backings,
     host: &'h mut H,
+    executor: &'h mut dyn Executor,
     outgoing: BTreeMap<IoId, Outgoing>,
     in_flight: BTreeMap<IoId, InFlight>,
     /// kome の時刻がホストの時刻に追いついていない (期限が一度に処理しきれなかった)。
@@ -110,6 +149,11 @@ struct Runtime<'h, H: Host> {
 
 /// 実行ファイル `exe` を `host` の上で、終わるまで実行する。
 pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
+    run_with(host, &mut Reference, exe, options)
+}
+
+/// [`run`] と同じく実行し、命令は `executor` で実行する。
+pub fn run_with<H: Host>(host: &mut H, executor: &mut dyn Executor, exe: &[u8], options: Options) -> Outcome {
     let image = match pe::parse(exe) {
         Ok(image) => image,
         Err(pe::PeError::Unsupported(feature)) => return early(host, End::Unsupported(Unsupported::Image(feature))),
@@ -119,7 +163,7 @@ pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
         Ok(kernel) => kernel,
         Err(error) => return early(host, End::from(error)),
     };
-    let mut runtime = Runtime { kernel, backings: Backings::default(), host, outgoing: BTreeMap::new(), in_flight: BTreeMap::new(), behind: false, steps: 0, options };
+    let mut runtime = Runtime { kernel, backings: Backings::default(), host, executor, outgoing: BTreeMap::new(), in_flight: BTreeMap::new(), behind: false, steps: 0, options };
     let end = runtime.start(&image).and_then(|mut win| runtime.drive(&mut win));
     let end = match end {
         Ok(end) | Err(end) => end,
@@ -304,9 +348,10 @@ impl<H: Host> Runtime<'_, H> {
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
         let (ran, broken, fault) = {
             let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings);
-            let ran = exec::run(&mut cpu, &mut memory, Some(GATE), budget);
+            let ran = self.executor.run(&mut cpu, &mut memory, GATE, budget);
             (ran, memory.broken(), memory.fault())
         };
+        let ran = ran.map_err(|broken| End::Broken(Broken::Executor(broken)))?;
         if let Some(broken) = broken {
             return Err(End::Broken(Broken::Memory(broken)));
         }

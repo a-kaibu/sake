@@ -10,7 +10,7 @@ use sake_wasm::dispatch::{Limits, Translator};
 use super::harness::{Jit, Rng, Wasmi, case, compare, instruction};
 
 fn jit() -> Jit {
-    Translator::new(Wasmi::new(), TargetProfile::BASELINE, Limits::DEFAULT)
+    Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, Limits::DEFAULT)
 }
 
 /// 命令の種類の名前。

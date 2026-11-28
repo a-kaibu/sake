@@ -9,13 +9,20 @@ use std::collections::BTreeMap;
 use kome::{Access, BackingId, Kernel, MemFaultKind, ProcessId};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
 
+use sake_wasm::dispatch::Generation;
+
 use crate::guest::{Va, len64};
 
-/// 実体の内容。
+/// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
 #[derive(Debug, Default)]
 pub struct Backings {
     bytes: BTreeMap<BackingId, Vec<u8>>,
+    /// (実体、実体の中の頁) ごとの書き込みの数。書いたことの無い頁は 0。
+    writes: BTreeMap<(BackingId, u64), u64>,
 }
+
+/// 頁の大きさのビット数 (翻訳したブロックの頁と同じ)。
+const PAGE_BITS: u32 = sake_wasm::dispatch::PAGE_BITS;
 
 /// ホストのメモリが足りず、実体の内容を確保できなかった。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +41,7 @@ impl Backings {
 
     /// 内容を解放する。確保してあったかを返す。
     pub fn remove(&mut self, backing: BackingId) -> bool {
+        self.writes.retain(|(owner, _), _| *owner != backing);
         self.bytes.remove(&backing).is_some()
     }
 
@@ -43,9 +51,30 @@ impl Backings {
         self.bytes.get(&backing).map(Vec::as_slice)
     }
 
-    /// 書き換えられる内容。
-    pub fn get_mut(&mut self, backing: BackingId) -> Option<&mut [u8]> {
-        self.bytes.get_mut(&backing).map(Vec::as_mut_slice)
+    /// `backing` の内容の全体を `contents` にする (長さが違えば `false`)。
+    pub fn fill(&mut self, backing: BackingId, contents: &[u8]) -> bool {
+        let Some(bytes) = self.bytes.get_mut(&backing).filter(|bytes| bytes.len() == contents.len()) else { return false };
+        bytes.copy_from_slice(contents);
+        self.wrote(backing, 0, len64(contents.len()));
+        true
+    }
+
+    /// `backing` の `offset` から `len` バイトを書いたことを数える。
+    fn wrote(&mut self, backing: BackingId, offset: u64, len: u64) {
+        if len == 0 {
+            return;
+        }
+        let last = offset.saturating_add(len.saturating_sub(1)) >> PAGE_BITS;
+        for page in (offset >> PAGE_BITS)..=last {
+            let count = self.writes.entry((backing, page)).or_insert(0);
+            *count = count.saturating_add(1);
+        }
+    }
+
+    /// `backing` の `offset` から `len` バイトにかかる頁の書き込みの数の和。
+    fn written(&self, backing: BackingId, offset: u64, len: u64) -> u64 {
+        let last = offset.saturating_add(len.saturating_sub(1)) >> PAGE_BITS;
+        self.writes.range((backing, offset >> PAGE_BITS)..=(backing, last)).map(|(_, count)| *count).fold(0, u64::saturating_add)
     }
 
     /// 確保してある実体の数。
@@ -166,11 +195,12 @@ impl<'a> Memory<'a> {
                     }
                 }
                 Transfer::Store(data) => {
-                    let target = self.backings.get_mut(span.backing()).and_then(|bytes| bytes.get_mut(start..end));
+                    let target = self.backings.bytes.get_mut(&span.backing()).and_then(|bytes| bytes.get_mut(start..end));
                     match (target, data.get(done..until)) {
                         (Some(target), Some(source)) => target.copy_from_slice(source),
                         (None, _) | (_, None) => return Err(self.fail(missing, fault_addr, access)),
                     }
+                    self.backings.wrote(span.backing(), span.offset().get(), len64(piece));
                 }
             }
             done = until;
@@ -237,5 +267,32 @@ impl Bus for Memory<'_> {
 
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
         self.write(Va::new(addr), data)
+    }
+}
+
+impl sake_wasm::dispatch::Backing for Memory<'_> {
+    /// 対応と保護の世代は kome のアドレス空間の世代、内容の世代はその頁に見えている実体の頁の
+    /// 書き込みの数の和 (どれかの書き込みで必ず増える)。kome がこのプロセスを知らないなら、
+    /// どの世代とも違う値を返し、次のアクセスが障害として止まる。
+    fn generation(&self, page: u32) -> Generation {
+        let unknown = Generation { map: u64::MAX, contents: u64::MAX };
+        let Ok(map) = self.kernel.map_generation(self.process) else { return unknown };
+        let first = u64::from(page) << PAGE_BITS;
+        let last = first.saturating_add((1 << PAGE_BITS) - 1);
+        let mut contents = 0u64;
+        let mut at = first;
+        while at <= last {
+            let Ok(next) = self.kernel.next_mapping(self.process, kome::GuestAddr::new(at)) else { return unknown };
+            let Some(mapping) = next.filter(|mapping| mapping.range().start().get() <= last) else { break };
+            let start = mapping.range().start().get().max(at);
+            let end = mapping.range().last().get().min(last);
+            if let kome::MapSource::Backing { backing, offset } = mapping.source() {
+                let skipped = start.saturating_sub(mapping.range().start().get());
+                let len = end.saturating_sub(start).saturating_add(1);
+                contents = contents.saturating_add(self.backings.written(backing, offset.get().saturating_add(skipped), len));
+            }
+            at = end.saturating_add(1);
+        }
+        Generation { map: map.get(), contents }
     }
 }

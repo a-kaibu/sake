@@ -69,6 +69,8 @@ pub enum Broken {
     State(&'static str),
     /// プロセスが終わったのに資源が残っている。
     Leak,
+    /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
+    Executor(&'static str),
 }
 
 /// 実行の終わり方。
