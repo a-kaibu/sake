@@ -5,6 +5,7 @@ use crate::state::{Reg, RegRef, Width};
 
 mod one_byte;
 mod two_byte;
+mod x87;
 
 use one_byte::one_byte;
 use two_byte::two_byte;
@@ -248,7 +249,8 @@ fn lockable(op: &Op) -> bool {
         | Op::Str { .. }
         | Op::Nop
         | Op::Trap(_)
-        | Op::Into => false,
+        | Op::Into
+        | Op::X87(_) => false,
     }
 }
 

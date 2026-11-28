@@ -273,6 +273,7 @@ pub const RULES: &[Rule] = &[
     crate::sections::RULE,
     crate::alias::RULE,
     crate::reuse::RULE,
+    crate::x87::RULE,
     crate::cold::RULE,
     crate::cost::RULE,
     crate::testfloat::RULE,
@@ -448,7 +449,7 @@ pub const RULES: &[Rule] = &[
         check: evidence::golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
-            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw compute tls critsec dll)", "guests=(headless window gdi audio input gui ddraw compute tls critsec)")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw compute tls critsec dll x87)", "guests=(headless window gdi audio input gui ddraw compute tls critsec dll)")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
             |repo| repo.edit(evidence::GUEST_BIN, |text| text.replace("(\"tls.exe\", sake_testkit::TLS)", "(\"tls.dat\", sake_testkit::TLS)")),
         ],

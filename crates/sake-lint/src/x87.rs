@@ -1,0 +1,60 @@
+//! x87: Windows と同じ初めの状態、隠していない例外の扱い、翻訳の外での実行。
+//!
+//! - Windows は 32 ビットのスレッドを制御語 0x027F (53 ビットの精度) で始める。FNINIT の後は
+//!   0x037F (64 ビット)。取り違えると double の計算の丸めが変わる (guest/x87.golden)。
+//! - 隠していない例外と、例外を待つ命令の前の保留は #MF になる。この実行器は #MF を遅らせて
+//!   起こさないので、黙って続けずに対応範囲の外で止まる。
+//! - x87 の状態はブロックの外 (参照実行器) にあるので、翻訳は x87 の命令の前で抜ける。
+
+use crate::{Repo, Report, Rule};
+
+const THREADS: &str = "crates/sake/src/win/threads.rs";
+const FPU: &str = "crates/sake-cpu/src/fpu.rs";
+const EXEC: &str = "crates/sake-cpu/src/exec/x87.rs";
+const OPS: &str = "crates/sake-wasm/src/emit/ops.rs";
+
+/// 守る約束 (行の断片) と、外したときに起きる誤り。
+const KEEPS: [(&str, &str, &str); 6] = [
+    (THREADS, "const THREAD_CONTROL: u16 = 0x027F;", "スレッドの初めの精度が Windows (53 ビット) と違い、double の計算の丸めが変わる"),
+    (THREADS, "        cpu.fpu.set_control(THREAD_CONTROL);", "スレッドを FNINIT の制御語 (64 ビットの精度) のまま始める"),
+    (FPU, "pub const CONTROL_INIT: u16 = 0x037F;", "FNINIT の後の制御語が実機と違う"),
+    (EXEC, "        if op.waits() && old.pending() {\n            return Err(self.unsupported());", "保留した例外を待つ命令が #MF を起こさずに続く"),
+    (EXEC, "        if raised.flags & !old.control() & EXCEPTIONS != 0 {\n            return Err(self.unsupported());", "隠していない例外が #MF を起こさずに続く"),
+    (OPS, "        Op::X87(_) => e.exit(Code::Interpret, eip),", "翻訳したブロックが x87 の状態を持たずに x87 の命令を実行する"),
+];
+
+/// x87 の初めの状態、#MF、翻訳の外での実行。
+pub fn x87_state(repo: &Repo, report: &mut Report) {
+    report.keeps(repo, &KEEPS);
+}
+
+/// 自己試験の壊し方。
+pub(crate) const BREAKS: [fn(&mut Repo); 4] = [extended_threads, unset, swallowed, translated];
+
+/// 自己試験: スレッドを 64 ビットの精度で始める。
+fn extended_threads(repo: &mut Repo) {
+    repo.edit(THREADS, |text| text.replace(&["const THREAD_CONTROL: u16 = ", "0x027F;"].concat(), "const THREAD_CONTROL: u16 = 0x037F;"));
+}
+
+/// 自己試験: 制御語を置かない。
+fn unset(repo: &mut Repo) {
+    repo.edit(THREADS, |text| text.replace(&["cpu.fpu.set_control(", "THREAD_CONTROL);"].concat(), "let _ = THREAD_CONTROL;"));
+}
+
+/// 自己試験: 隠していない例外を黙って続ける。
+fn swallowed(repo: &mut Repo) {
+    repo.edit(EXEC, |text| text.replace(&["if raised.flags & !old.control() ", "& EXCEPTIONS != 0 {"].concat(), "if false {"));
+}
+
+/// 自己試験: 翻訳が x87 の命令の前で抜けない。
+fn translated(repo: &mut Repo) {
+    repo.edit(OPS, |text| text.replace(&["Op::X87(_) => e.exit(", "Code::Interpret, eip),"].concat(), "Op::X87(_) => {}"));
+}
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "x87-state",
+    about: "スレッドは Windows と同じ x87 の制御語 0x027F で始め、隠していない例外は #MF の代わりに対応範囲の外で止め、翻訳は x87 の命令の前で抜ける",
+    check: x87_state,
+    breaks: &BREAKS,
+};

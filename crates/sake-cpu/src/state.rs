@@ -280,6 +280,8 @@ pub struct Cpu {
     pub fs_base: u32,
     /// GS セグメントの基底。
     pub gs_base: u32,
+    /// x87 の状態。
+    pub fpu: crate::fpu::Fpu,
 }
 
 impl Cpu {
@@ -299,6 +301,7 @@ impl Cpu {
             flags: Flags::INITIAL,
             fs_base: 0,
             gs_base: 0,
+            fpu: crate::fpu::Fpu::INIT,
         }
     }
 

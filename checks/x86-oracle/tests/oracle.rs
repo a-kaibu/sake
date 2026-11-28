@@ -10,6 +10,9 @@ use sake_cpu::inst::Trap;
 use sake_cpu::{Cpu, Flags, Reg};
 use x86_oracle::{Native, PAGE, State};
 
+#[path = "oracle/x87.rs"]
+mod x87;
+
 /// 命令を置く、ゲストから見たアドレス。
 const CODE: u32 = 0x1000;
 /// 比べるフラグ。
@@ -326,6 +329,27 @@ fn divide_faults(signed: bool, bits: u32, low: u32, high: u32, divisor: u32) -> 
     quotient < -(1i128 << (bits - 1)) || quotient >= (1i128 << (bits - 1))
 }
 
+/// 小さな値に寄せた、無作為な scratch のページ。
+fn scratch_memory(rng: &mut Rng) -> Vec<u8> {
+    let mut memory = vec![0u8; PAGE];
+    for byte in &mut memory {
+        *byte = if rng.below(4) == 0 { rng.byte() } else { rng.below(3) as u8 };
+    }
+    memory
+}
+
+/// 命令 `bytes` を CODE に置き、レジスタとフラグを入れた参照実行器と、そのメモリ。
+fn reference(bytes: &[u8], regs: [u32; 8], flags: u32, memory: &[u8], scratch_at: u32) -> (Cpu, Model) {
+    let mut cpu = Cpu::new(CODE);
+    for (reg, value) in Reg::ALL.into_iter().zip(regs) {
+        cpu.set_reg(reg, value);
+    }
+    cpu.flags = Flags::from_bits(flags);
+    let mut code = bytes.to_vec();
+    code.resize(bytes.len() + 16, 0x90);
+    (cpu, Model { code, scratch: memory.to_vec(), scratch_at })
+}
+
 fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     let case = generate(seed);
     let mut rng = Rng(sake_harness::Rng::new(seed ^ 0xA5A5_5A5A_0F0F_F0F0));
@@ -346,20 +370,10 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
             flags |= Flags::DF;
         }
     }
-    let mut memory = vec![0u8; PAGE];
-    for byte in &mut memory {
-        *byte = if rng.below(4) == 0 { rng.byte() } else { rng.below(3) as u8 };
-    }
+    let memory = scratch_memory(&mut rng);
 
     // 参照実行器。
-    let mut cpu = Cpu::new(CODE);
-    for (reg, value) in Reg::ALL.into_iter().zip(regs) {
-        cpu.set_reg(reg, value);
-    }
-    cpu.flags = Flags::from_bits(flags);
-    let mut code = case.bytes.clone();
-    code.resize(case.bytes.len() + 16, 0x90);
-    let mut model = Model { code, scratch: memory.clone(), scratch_at };
+    let (mut cpu, mut model) = reference(&case.bytes, regs, flags, &memory, scratch_at);
     let end = CODE + case.bytes.len() as u32;
     let mut undefined = 0;
     let mut steps = 0;

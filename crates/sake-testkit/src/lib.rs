@@ -102,6 +102,15 @@ pub const CRITSEC_GOLDEN: &[u8] = include_bytes!("../../../guest/critsec.golden"
 /// クリティカルセクションの縦断シナリオのゲストの終了コード。
 pub const CRITSEC_EXIT: u32 = 42;
 
+/// x87 の縦断シナリオのゲスト (`guest/x87.c`)。
+pub const X87: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/x87.exe"));
+
+/// x87 の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const X87_GOLDEN: &[u8] = include_bytes!("../../../guest/x87.golden");
+
+/// x87 の縦断シナリオのゲストの終了コード。
+pub const X87_EXIT: u32 = 42;
+
 /// DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。
 pub const DLL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dll.exe"));
 

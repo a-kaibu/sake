@@ -207,3 +207,36 @@ fn f80_conversions_never_panic() {
     let _ = crate::f80::F80::from_f64_bits(kani::any());
     let _ = crate::f80::F80::from_i64(kani::any());
 }
+
+/// x87 の状態語とタグ語の読み書き、積む・下ろすが、FLDENV・FNSTENV と同じ形を保つ。
+#[kani::proof]
+#[kani::unwind(9)]
+fn fpu_words_round_trip() {
+    let mut fpu = crate::fpu::Fpu::with_control(kani::any());
+    let (status, tags): (u16, u16) = (kani::any(), kani::any());
+    fpu.set_status(status);
+    fpu.set_tags(tags);
+    // 状態語: 例外・SF・条件の符号・TOP は書いた値のまま、ES と B は隠していない例外から決まる。
+    let read = fpu.status();
+    let kept = 0x3F | 0x40 | 0x4700 | 0x3800;
+    assert_eq!(read & kept, status & kept);
+    let pending = status & !fpu.control() & 0x3F != 0;
+    assert_eq!(read & 0x8080 == 0x8080, pending);
+    assert_eq!(read & 0x8080 == 0, !pending);
+    // タグ語: 空き (3) かどうかは書いた値のまま。空きでない欄は中身から決まる (3 にならない)。
+    let words = fpu.tags();
+    for at in 0..8u32 {
+        assert_eq!(words.wrapping_shr(at * 2) & 3 == 3, tags.wrapping_shr(at * 2) & 3 == 3);
+    }
+    // 積んで下ろすと TOP と空きが戻る。
+    let (top, before) = (fpu.top(), fpu.tags() & 0xFFFF);
+    let room = fpu.room();
+    fpu.push(any_f80());
+    assert_eq!(fpu.top(), top.wrapping_add(7) & 7);
+    assert!(fpu.st(0).is_some());
+    fpu.pop();
+    assert_eq!(fpu.top(), top);
+    if room {
+        assert_eq!(fpu.tags(), before);
+    }
+}

@@ -288,7 +288,9 @@ fn assert_hits((reference, slow): (u64, u64)) {
 /// baseline のブロックが、表で当たったアクセスを領域へ直に読み書きしても参照実行器と等しい。
 #[test]
 fn baseline_blocks_with_the_fast_path_run_the_same() {
-    assert_hits(sweep(0..1500, false, 1, baseline));
+    // 無作為な列には x87 の命令も入り、ブロックはその前で参照実行器へ抜ける。読み書きの数を
+    // 確かめられるだけ集めるので、種を多めに取る。
+    assert_hits(sweep(0..1800, false, 1, baseline));
 }
 
 /// 最適化の段のブロックが、表で当たったアクセスを領域へ直に読み書きしても参照実行器と等しい。

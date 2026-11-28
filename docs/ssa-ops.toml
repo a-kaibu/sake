@@ -96,3 +96,10 @@ ops = "INT3・INT n・UD2・HLT・特権命令・INTO"
 why = "命令が必ず (INTO は OF が立っていれば) 例外になり、ゲストへの渡し方は Personality が決める。ブロックの外の道 (実行器の Exit::Trap) で扱うもので、持ち上げても得る物が無い"
 lift_in = "持ち上げない"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "X87"
+ops = "x87 の命令 (D8 から DF、FWAIT)"
+why = "80 ビットの値のスタック・制御語・状態語を持ち、丸めと例外のフラグをソフトウェアで計算する (sake_cpu::f80)。SSA の値は 32 ビットだけで、浮動小数点の値も TOP で回るレジスタの番号も表せない。熱い所に x87 が来たら、80 ビットの値の型と演算を足して持ち上げる"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]

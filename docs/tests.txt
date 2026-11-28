@@ -234,6 +234,9 @@ sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows
 sake::translated translated::the_window_scenario_translated_matches_windows
+sake::translated translated::the_x87_scenario_translated_matches_windows
 sake::window window::any_speed_gives_the_windows_output
 sake::window window::the_default_host_matches_windows
 sake::window window::the_same_inputs_give_the_same_run
+sake::x87 x87::any_working_host_matches_windows
+sake::x87 x87::the_default_host_matches_windows

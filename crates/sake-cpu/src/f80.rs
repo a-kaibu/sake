@@ -353,7 +353,8 @@ impl F80 {
             (Class::Infinity, Class::Infinity) | (Class::Zero, Class::Zero) => return Rounded::invalid().also(denormal),
             (Class::Infinity, _) => return Rounded::exact(F80::infinity(negative)).also(denormal),
             (_, Class::Infinity) | (Class::Zero, _) => return Rounded::exact(F80::zero(negative)).also(denormal),
-            (_, Class::Zero) => return Rounded::exact(F80::infinity(negative)).also(denormal.with(Exceptions::ZERO_DIVIDE)),
+            // 0 で割るなら、非正規化数の被除数は DE を知らせない (実機で確かめた。checks/x86-oracle)。
+            (_, Class::Zero) => return Rounded { value: F80::infinity(negative), raised: Exceptions::ZERO_DIVIDE, up: false },
             _ => {}
         }
         let (ea, ma) = self.unpack();
@@ -372,10 +373,8 @@ impl F80 {
             Class::Unsupported => return Rounded::invalid(),
             Class::Signaling => return Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false },
             Class::Quiet | Class::Zero => return Rounded::exact(self),
-            Class::Infinity | Class::Normal | Class::Denormal if self.negative() => {
-                let denormal = if self.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE };
-                return Rounded::invalid().also(denormal);
-            }
+            // 負の非正規化数も、無効な演算だけを知らせる (実機で確かめた。checks/x86-oracle)。
+            Class::Infinity | Class::Normal | Class::Denormal if self.negative() => return Rounded::invalid(),
             Class::Infinity => return Rounded::exact(self),
             Class::Normal | Class::Denormal => {}
         }

@@ -20,10 +20,10 @@ pub struct Block {
     pub wasm: Vec<u8>,
 }
 
-/// 制御を移す、またはフラグの TF を変えうる命令。ブロックの最後に置く。
+/// 制御を移す、フラグの TF を変えうる、または参照実行器に任せる (x87) 命令。ブロックの最後に置く。
 pub(crate) const fn ends_block(op: Op) -> bool {
     match op {
-        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popfd | Op::Trap(_) | Op::Into => true,
+        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popfd | Op::Trap(_) | Op::Into | Op::X87(_) => true,
         Op::Alu { .. }
         | Op::Test { .. }
         | Op::Mov { .. }

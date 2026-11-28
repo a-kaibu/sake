@@ -413,6 +413,7 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
+            | Op::X87(_)
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }

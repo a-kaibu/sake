@@ -294,6 +294,7 @@ impl<B: Bus> Ctx<'_, B> {
                 let after = if self.old.flags.any(Flags::OF) { Some(Trap::Overflow) } else { None };
                 Done { store: None, after }
             }
+            Op::X87(op) => self.x87(op)?,
         })
     }
 }

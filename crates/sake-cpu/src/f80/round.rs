@@ -105,17 +105,19 @@ pub(super) fn round_pack(negative: bool, exponent: i32, significand: u64, extra:
         }
         let mut result = shifted;
         let mut field = 0u16;
-        let up = increments(rest);
+        // 同じ近さで偶数へ戻したなら、絶対値は大きくなっていない (C1 = 0。実機で確かめた)。
+        let mut up = increments(rest);
         if up {
             result = result.wrapping_add(1);
             if nearest && rest & 0x7FFF_FFFF_FFFF_FFFF == 0 {
                 result &= !1;
+                up = result != shifted;
             }
             field = u16::from(result & INTEGER != 0);
         }
         return Rounded { value: F80::pack(negative, field, result), raised, up };
     }
-    let up = increments(extra);
+    let mut up = increments(extra);
     if exponent > 0x7FFE || (exponent == 0x7FFE && significand == u64::MAX && up) {
         return overflow(negative, rounding, u64::MAX);
     }
@@ -127,11 +129,11 @@ pub(super) fn round_pack(negative: bool, exponent: i32, significand: u64, extra:
         if carried {
             exponent += 1;
             significand = INTEGER;
+        } else if nearest && extra & 0x7FFF_FFFF_FFFF_FFFF == 0 {
+            up = sum & !1 != significand;
+            significand = sum & !1;
         } else {
             significand = sum;
-            if nearest && extra & 0x7FFF_FFFF_FFFF_FFFF == 0 {
-                significand &= !1;
-            }
         }
     }
     Rounded { value: F80::pack(negative, u16::try_from(exponent).unwrap_or(0x7FFF), significand), raised, up }

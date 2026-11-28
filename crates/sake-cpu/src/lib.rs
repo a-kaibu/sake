@@ -7,8 +7,9 @@
 //! | [`decode`] | バイト列から命令への解読 |
 //! | [`exec`] | 明示的なメモリアクセスを通る参照実行器 |
 //! | [`f80`] | x87 の 80 ビットの浮動小数点の演算 (丸め、精度、例外のフラグ) |
+//! | [`fpu`] | x87 の状態 (レジスタのスタック、制御語、状態語) |
 //!
-//! OS の API、ホスト、kome のどれにも依存しない。対応範囲は i686 の整数命令で、
+//! OS の API、ホスト、kome のどれにも依存しない。対応範囲は i686 の整数命令と x87 の命令で、
 //! 範囲の外の命令は [`exec::Exit::Unsupported`] として止まる (定義されていない命令の
 //! 例外とは区別する)。
 #![no_std]
@@ -17,6 +18,7 @@ pub mod alu;
 pub mod decode;
 pub mod exec;
 pub mod f80;
+pub mod fpu;
 pub mod inst;
 #[cfg(kani)]
 mod proofs;

@@ -141,6 +141,14 @@ mod translated {
         assert!(stats.calls.saturating_mul(1000) < stats.compiled, "{stats:?}");
     }
 
+    /// x87 の命令は翻訳せずに参照実行器で動かす。その前後を翻訳した実行も、Windows 実機と同じ。
+    #[test]
+    fn the_x87_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::X87, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::X87_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::X87_GOLDEN));
+    }
+
     /// TLS の変数と関数 (入口の前・新しいスレッド・終わるとき) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_tls_scenario_translated_matches_windows() {

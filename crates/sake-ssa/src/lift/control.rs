@@ -96,6 +96,7 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
+            | Op::X87(_)
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }
@@ -174,7 +175,8 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::Nop
             | Op::Trap(_)
-            | Op::Into => return None,
+            | Op::Into
+            | Op::X87(_) => return None,
         })
     }
 

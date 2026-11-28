@@ -1,6 +1,7 @@
 //! 1 バイトの命令の番号 (0x0F 以外) の続き。
 
 use crate::alu::{Cond, Shift};
+use crate::inst::x87::X87;
 use crate::inst::{Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
 use crate::state::{Reg, RegRef, Width};
 
@@ -271,9 +272,11 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
                 _ => return Err(DecodeError::Invalid),
             }
         }
-        // セグメントレジスタ、BCD、BOUND、ARPL、セグメントをまたぐ分岐、ENTER、x87、IRET、INT1。
+        0x9B => Op::X87(X87::Wait),
+        0xD8..=0xDF => super::x87::x87(cur, prefixes, opcode)?,
+        // セグメントレジスタ、BCD、BOUND、ARPL、セグメントをまたぐ分岐、ENTER、IRET、INT1。
         0x06 | 0x07 | 0x0E | 0x16 | 0x17 | 0x1E | 0x1F | 0x27 | 0x2F | 0x37 | 0x3F | 0x62 | 0x63 | 0x8C | 0x8E
-        | 0x9A | 0x9B | 0xC4 | 0xC5 | 0xC8 | 0xCA | 0xCB | 0xCF | 0xD4 | 0xD5 | 0xD6 | 0xD8..=0xDF | 0xEA | 0xF1 => {
+        | 0x9A | 0xC4 | 0xC5 | 0xC8 | 0xCA | 0xCB | 0xCF | 0xD4 | 0xD5 | 0xD6 | 0xEA | 0xF1 => {
             return Err(DecodeError::Unsupported);
         }
         // 接頭辞と 2 バイト命令の先頭は、ここへ来る前に読み終えている。

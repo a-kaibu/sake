@@ -3,6 +3,9 @@
 use super::*;
 use crate::win::callback::{After, Arg, Callback, Then};
 
+/// 32 ビットのスレッドを始めるときの x87 の制御語: 全ての例外を隠し、53 ビットの精度、最も近い値への丸め。
+const THREAD_CONTROL: u16 = 0x027F;
+
 impl Windows {
     /// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに
     /// TLS があれば、スレッドの TLS の内容を置く。知らせる関数 ([`Windows::notices`]) があれば、
@@ -95,6 +98,9 @@ impl Windows {
         };
         let mut cpu = Cpu::new(eip);
         cpu.set_reg(Reg::Esp, esp.get());
+        // Windows は 32 ビットのスレッドを、x87 の精度を 53 ビット (double) にして始める
+        // (guest/x87.golden の initial.control と thread.control)。
+        cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
         self.threads.insert(thread, ThreadState { cpu, id, teb, stack: stack_base, stack_len, tls, attach, io_done, pending: None, callbacks: Vec::new() });
         self.records.insert(id, ThreadRecord { thread: Some(thread), exit, code: None, handles: 0 });

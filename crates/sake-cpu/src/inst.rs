@@ -5,6 +5,8 @@
 use crate::alu::{Cond, Shift};
 use crate::state::{Reg, RegRef, Width};
 
+pub mod x87;
+
 /// メモリのオペランドに足すセグメントの基底。CS・DS・ES・SS の基底は 0 で、区別しない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seg {
@@ -513,6 +515,8 @@ pub enum Op {
     Trap(Trap),
     /// OF = 1 なら [`Trap::Overflow`]。
     Into,
+    /// x87 の命令。
+    X87(x87::X87),
 }
 
 /// 命令の読み書きが、他の CPU から一つの不可分な操作に見えるか。

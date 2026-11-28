@@ -1,0 +1,304 @@
+//! x87 の命令の意味定義 (D8 から DF の番号と、FWAIT)。
+//!
+//! レジスタの番号 `i` は、スタックの先頭 ST(0) からの相対 (ST(i))。物理的なレジスタは
+//! [`crate::fpu::Fpu`] がスタックの先頭 (TOP) から引く。
+
+use crate::f80::Integer;
+use crate::inst::MemRef;
+
+/// メモリの浮動小数点数の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Real {
+    /// 単精度 (m32real)。
+    F32,
+    /// 倍精度 (m64real)。
+    F64,
+    /// 拡張精度 (m80real)。
+    F80,
+}
+
+/// 演算の相手。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Operand {
+    /// ST(i)。
+    St(u8),
+    /// メモリの浮動小数点数。
+    Real(MemRef, Real),
+    /// メモリの符号つき整数。
+    Int(MemRef, Integer),
+}
+
+/// 四則。`SubR`・`DivR` は相手から引く・相手を割る。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arith {
+    /// 足し算。
+    Add,
+    /// 掛け算。
+    Mul,
+    /// 引き算 (`dst - src`)。
+    Sub,
+    /// 逆の引き算 (`src - dst`)。
+    SubR,
+    /// 割り算 (`dst / src`)。
+    Div,
+    /// 逆の割り算 (`src / dst`)。
+    DivR,
+}
+
+impl Arith {
+    /// 命令の中の 3 ビットの番号 (0 足し算、1 掛け算、4 引き算、5 逆の引き算、6 割り算、7 逆の割り算)。
+    /// 2・3 (比べる) なら `None`。
+    #[must_use]
+    pub const fn from_bits(bits: u8) -> Option<Arith> {
+        match bits & 7 {
+            0 => Some(Arith::Add),
+            1 => Some(Arith::Mul),
+            4 => Some(Arith::Sub),
+            5 => Some(Arith::SubR),
+            6 => Some(Arith::Div),
+            7 => Some(Arith::DivR),
+            _ => None,
+        }
+    }
+
+    /// 向きを入れ替えた演算 (`ST(i) op ST(0)` の形で、ST(i) を左に置く)。
+    #[must_use]
+    pub const fn reversed(self) -> Arith {
+        match self {
+            Arith::Add => Arith::Add,
+            Arith::Mul => Arith::Mul,
+            Arith::Sub => Arith::SubR,
+            Arith::SubR => Arith::Sub,
+            Arith::Div => Arith::DivR,
+            Arith::DivR => Arith::Div,
+        }
+    }
+}
+
+/// 読み込む定数 (FLD1・FLDL2T・FLDL2E・FLDPI・FLDLG2・FLDLN2・FLDZ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Constant {
+    /// 1。
+    One,
+    /// log2(10)。
+    Log2Ten,
+    /// log2(e)。
+    Log2E,
+    /// π。
+    Pi,
+    /// log10(2)。
+    Log10Two,
+    /// ln(2)。
+    Ln2,
+    /// +0。
+    Zero,
+}
+
+/// FCMOVcc の条件 (EFLAGS)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoveIf {
+    /// CF = 1。
+    Below,
+    /// ZF = 1。
+    Equal,
+    /// CF = 1 か ZF = 1。
+    BelowEqual,
+    /// PF = 1。
+    Unordered,
+    /// CF = 0。
+    NotBelow,
+    /// ZF = 0。
+    NotEqual,
+    /// CF = 0 かつ ZF = 0。
+    NotBelowEqual,
+    /// PF = 0。
+    NotUnordered,
+}
+
+/// ST(0) だけの演算。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unary {
+    /// FCHS。
+    Negate,
+    /// FABS。
+    Abs,
+    /// FSQRT。
+    Sqrt,
+    /// FRNDINT。
+    Round,
+}
+
+/// 状態語を書く先 (FNSTSW)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatusTo {
+    /// AX。
+    Ax,
+    /// メモリの 16 ビット。
+    Mem(MemRef),
+}
+
+/// 一つの x87 の命令。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum X87 {
+    /// FLD・FILD: 相手をスタックへ積む。
+    Load(Operand),
+    /// 定数を積む。
+    Constant(Constant),
+    /// FST・FSTP (ST(i) かメモリの浮動小数点数) と FIST・FISTP・FISTTP (メモリの整数)。`truncate` は
+    /// 0 へ向けて丸める (FISTTP)。
+    Store {
+        /// 書く先 (`Operand::St`・`Real`・`Int`)。
+        dst: Operand,
+        /// 書いた後に下ろす。
+        pop: bool,
+        /// 制御語によらず 0 へ向けて丸める (FISTTP)。
+        truncate: bool,
+    },
+    /// D9 D8+i (FSTPNCE): FSTP ST(i) と同じだが、ST(0) が空きなら下位桁あふれにせず、ST(i) を変えずに
+    /// 下ろす (実機で確かめた。checks/x86-oracle)。
+    StorePopQuiet(u8),
+    /// `ST(0) = ST(0) op src`。
+    Arith {
+        /// 演算。
+        op: Arith,
+        /// 相手。
+        src: Operand,
+    },
+    /// `ST(i) = ST(i) op ST(0)`、`pop` なら下ろす (FADDP など)。
+    ArithTo {
+        /// 演算 (ST(i) が左)。
+        op: Arith,
+        /// i。
+        dst: u8,
+        /// 下ろす。
+        pop: bool,
+    },
+    /// FCOM・FCOMP・FCOMPP・FUCOM*・FICOM*: ST(0) と比べて C0・C2・C3 を書き、`pops` 回下ろす。
+    /// `unordered` なら静かな NaN は無効な演算にしない。
+    Compare {
+        /// 相手。
+        src: Operand,
+        /// 下ろす回数 (0 から 2)。
+        pops: u8,
+        /// 静かな NaN を許す (FUCOM)。
+        unordered: bool,
+    },
+    /// FCOMI・FCOMIP・FUCOMI・FUCOMIP: ST(0) と ST(i) を比べて ZF・PF・CF を書く。
+    CompareFlags {
+        /// i。
+        src: u8,
+        /// 下ろす。
+        pop: bool,
+        /// 静かな NaN を許す。
+        unordered: bool,
+    },
+    /// FTST: ST(0) と 0 を比べる。
+    Test,
+    /// FXAM: ST(0) の種類を C0・C2・C3 に、符号を C1 に。
+    Examine,
+    /// ST(0) だけの演算。
+    Unary(Unary),
+    /// FXCH ST(i)。
+    Exchange(u8),
+    /// FFREE ST(i) (`pop` なら FFREEP: その後 ST(0) も空きにして下ろす。実機で確かめた)。
+    Free {
+        /// i。
+        reg: u8,
+        /// 下ろす。
+        pop: bool,
+    },
+    /// FINCSTP。
+    IncrementTop,
+    /// FDECSTP。
+    DecrementTop,
+    /// FCMOVcc ST(0), ST(i)。
+    MoveIf {
+        /// 条件。
+        cond: MoveIf,
+        /// i。
+        src: u8,
+    },
+    /// FNSTSW。
+    StoreStatus(StatusTo),
+    /// FNSTCW。
+    StoreControl(MemRef),
+    /// FLDCW。
+    LoadControl(MemRef),
+    /// FNSTENV (32 ビットの形、28 バイト)。書いた後、全ての例外を隠す。
+    StoreEnv(MemRef),
+    /// FLDENV (32 ビットの形)。
+    LoadEnv(MemRef),
+    /// FNINIT。
+    Init,
+    /// FNCLEX。
+    ClearExceptions,
+    /// FWAIT: 隠していない例外が待っていれば #MF。
+    Wait,
+    /// FNOP (待つ)。
+    Nop,
+    /// 387 以後は何もしない FNENI・FNDISI・FNSETPM (待たない)。
+    Legacy,
+}
+
+impl X87 {
+    /// 待つ命令か (始める前に、隠していない例外が待っていれば #MF を起こす)。FN* の制御の命令は待たない。
+    #[must_use]
+    pub const fn waits(self) -> bool {
+        match self {
+            X87::StoreStatus(_) | X87::StoreControl(_) | X87::StoreEnv(_) | X87::Init | X87::ClearExceptions | X87::Legacy => false,
+            X87::Load(_)
+            | X87::Constant(_)
+            | X87::Store { .. }
+            | X87::StorePopQuiet(_)
+            | X87::Arith { .. }
+            | X87::ArithTo { .. }
+            | X87::Compare { .. }
+            | X87::CompareFlags { .. }
+            | X87::Test
+            | X87::Examine
+            | X87::Unary(_)
+            | X87::Exchange(_)
+            | X87::Free { .. }
+            | X87::IncrementTop
+            | X87::DecrementTop
+            | X87::MoveIf { .. }
+            | X87::LoadControl(_)
+            | X87::LoadEnv(_)
+            | X87::Wait
+            | X87::Nop => true,
+        }
+    }
+
+    /// 制御の命令か (最後の命令の場所 = FIP を書き換えない)。
+    #[must_use]
+    pub const fn control(self) -> bool {
+        match self {
+            X87::StoreStatus(_)
+            | X87::StoreControl(_)
+            | X87::LoadControl(_)
+            | X87::StoreEnv(_)
+            | X87::LoadEnv(_)
+            | X87::Init
+            | X87::ClearExceptions
+            | X87::Wait
+            | X87::Legacy => true,
+            X87::Load(_)
+            | X87::Constant(_)
+            | X87::Store { .. }
+            | X87::StorePopQuiet(_)
+            | X87::Arith { .. }
+            | X87::ArithTo { .. }
+            | X87::Compare { .. }
+            | X87::CompareFlags { .. }
+            | X87::Test
+            | X87::Examine
+            | X87::Unary(_)
+            | X87::Exchange(_)
+            | X87::Free { .. }
+            | X87::IncrementTop
+            | X87::DecrementTop
+            | X87::MoveIf { .. }
+            | X87::Nop => false,
+        }
+    }
+}

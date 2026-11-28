@@ -1,0 +1,191 @@
+//! x87 の命令の差分試験: 参照実行器と実 CPU で同じ x87 の状態から一つの命令を実行し、命令の後の
+//! 制御語・状態語・タグ語・8 つのレジスタ (空きの中身も)・EFLAGS・汎用レジスタ・メモリを比べる。
+//!
+//! 実 CPU では、命令の前に FRSTOR で状態を入れ、命令の後に FNSAVE で取り出す (64 ビットのモードでも、
+//! REX.W の無い形は 32 ビットの保護モードの 108 バイトの形)。最後の命令のアドレス (FIP) は、実 CPU の
+//! アドレスが参照実行器のものと違うので比べない (FOP・FDP は比べる)。
+//!
+//! 例外は全て隠した状態から始める (隠していない例外は参照実行器の対応範囲に無い)。FLDCW・FLDENV は
+//! 無作為な値を読むので、命令の後に隠していない例外が待つ状態にもなる (FNSAVE は待たない)。
+
+use proptest::prelude::*;
+use sake_cpu::decode::{DecodeError, decode};
+use sake_cpu::exec::step;
+use sake_cpu::f80::F80;
+use sake_cpu::fpu::Fpu;
+use sake_cpu::inst::Op;
+use sake_cpu::inst::x87::X87;
+use sake_cpu::{Flags, Reg};
+use x86_oracle::{Native, PAGE, State};
+
+use super::{CODE, Rng, reference, scratch_memory};
+
+/// FNSAVE・FRSTOR の像の、EBX からの位置 (命令のメモリのオペランドは EBX ± 128 の中)。
+const IMAGE: i32 = -0x700;
+/// 像のバイト数。
+const IMAGE_BYTES: usize = 108;
+
+/// 比べる値に寄せた 80 ビットの値。
+fn value(rng: &mut Rng) -> F80 {
+    let sign = if rng.chance() { 0x8000u16 } else { 0 };
+    let random = rng.next();
+    let (exponent, significand) = match rng.below(14) {
+        0 => (0, 0),
+        1 => (0, random >> 1 >> rng.below(63)),
+        2 => (0, (1 << 63) | (random >> 1)),
+        3 => (0x7FFF, 1 << 63),
+        4 => (0x7FFF, (3 << 62) | (random >> 2)),
+        5 => (0x7FFF, (1 << 63) | ((random >> 2) | 1)),
+        6 => (0x7FFF, 0xC000_0000_0000_0000),
+        7 => (rng.below(0x7FFF) as u16, random >> 1),
+        8 => (0x3FFF + rng.below(64) as u16, (1 << 63) | (random >> rng.below(64))),
+        9 => (0x3FFF + rng.below(64) as u16, 1 << 63 | (random & !0xFFFF)),
+        10 => (1 + rng.below(80) as u16, (1 << 63) | random),
+        11 => (0x7FFE - rng.below(80) as u16, (1 << 63) | random),
+        12 => (0x3FFF - rng.below(80) as u16, (1 << 63) | (random & 0xFFFF_FF00_0000_0000)),
+        _ => (rng.below(0x8000) as u16, (1 << 63) | random),
+    };
+    F80 { significand, sign_exponent: sign | (exponent & 0x7FFF) }
+}
+
+/// 解読でき、参照実行器が扱う x87 の命令。メモリの形は `[ebx + disp8]`。
+fn instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
+    loop {
+        let opcode = 0xD8 + rng.below(8) as u8;
+        let reg = rng.below(8) as u8;
+        let mut bytes = vec![opcode];
+        if rng.below(3) == 0 {
+            bytes.push(0x43 | (reg << 3));
+            bytes.push((rng.below(96) as i32 - 48) as u8);
+        } else {
+            bytes.push(0xC0 | (reg << 3) | rng.below(8) as u8);
+        }
+        match decode(&bytes, CODE) {
+            Ok(inst) if usize::from(inst.len) == bytes.len() => {
+                if let Op::X87(op) = inst.op {
+                    return (bytes, op);
+                }
+            }
+            Ok(_) | Err(DecodeError::Unsupported) => {}
+            Err(other) => panic!("{bytes:02x?}: {other:?}"),
+        }
+    }
+}
+
+/// 32 ビットの形の環境 (28 バイト) と、ST(0) から ST(7) の並びのレジスタの像。予約の上位 16 ビットは 1、
+/// FCS・FDS は 0 (FIP は比べないので 0)。
+fn image(fpu: &Fpu) -> [u8; IMAGE_BYTES] {
+    let mut out = [0u8; IMAGE_BYTES];
+    for at in [2, 6, 10, 26] {
+        out[at..at + 2].copy_from_slice(&[0xFF, 0xFF]);
+    }
+    out[0..2].copy_from_slice(&fpu.control().to_le_bytes());
+    out[4..6].copy_from_slice(&fpu.status().to_le_bytes());
+    out[8..10].copy_from_slice(&fpu.tags().to_le_bytes());
+    out[18..20].copy_from_slice(&fpu.last_opcode.to_le_bytes());
+    out[20..24].copy_from_slice(&fpu.last_data.to_le_bytes());
+    for i in 0..8u8 {
+        let at = 28 + usize::from(i) * 10;
+        out[at..at + 10].copy_from_slice(&fpu.raw(i).to_bytes());
+    }
+    out
+}
+
+fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
+    let mut rng = Rng(sake_harness::Rng::new(seed));
+    let (bytes, op) = instruction(&mut rng);
+    let scratch_at = native.scratch_addr();
+    let ebx = scratch_at + (PAGE as u32) / 2;
+    let mut regs = [0u32; 8];
+    for reg in &mut regs {
+        *reg = rng.value();
+    }
+    regs[3] = ebx;
+    let flags = (rng.next() as u32) & Flags::STATUS;
+
+    // x87 の状態: 例外は全て隠し、PC・RC・IC と、例外のフラグ・条件の符号・TOP・空きは無作為。
+    let mut fpu = Fpu::INIT;
+    fpu.set_control(0x3F | (rng.below(0x80) as u16) << 8);
+    fpu.set_status(rng.next() as u16 & 0x7F7F);
+    for i in 0..8 {
+        fpu.set_st(i, value(&mut rng));
+    }
+    let mut tags = 0u16;
+    for at in 0..8 {
+        if rng.below(3) == 0 {
+            tags |= 3 << (at * 2);
+        }
+    }
+    fpu.set_tags(tags);
+    fpu.last_opcode = rng.below(0x800) as u16;
+    fpu.last_data = rng.next() as u32;
+
+    let mut memory = scratch_memory(&mut rng);
+    // メモリのオペランドの浮動小数点数も、寄せた値にする。
+    for at in (PAGE / 2 - 64..PAGE / 2 + 64).step_by(16) {
+        if rng.chance() {
+            memory[at..at + 10].copy_from_slice(&value(&mut rng).to_bytes());
+        }
+    }
+    let image_at = (PAGE / 2).wrapping_add_signed(IMAGE as isize);
+    memory[image_at..image_at + IMAGE_BYTES].copy_from_slice(&image(&fpu));
+
+    // 参照実行器。
+    let (mut cpu, mut model) = reference(&bytes, regs, flags, &memory, scratch_at);
+    cpu.fpu = fpu;
+    match step(&mut cpu, &mut model) {
+        Ok(_) => {}
+        Err(exit) => return Err(TestCaseError::fail(format!("{bytes:02x?} {op:?}: {exit:?}"))),
+    }
+
+    // 実 CPU: FRSTOR [ebx + IMAGE]、命令、FNSAVE [ebx + IMAGE]。
+    let mut program = vec![0xDD, 0xA3];
+    program.extend_from_slice(&IMAGE.to_le_bytes());
+    program.extend_from_slice(&bytes);
+    program.extend_from_slice(&[0xDD, 0xB3]);
+    program.extend_from_slice(&IMAGE.to_le_bytes());
+    native.scratch().copy_from_slice(&memory);
+    let mut state = State { regs, flags: u64::from(flags | 2) };
+    // SAFETY: 命令は x87 の命令一つで、メモリのオペランドは EBX ± 128 (scratch のページの中) だけ。
+    // 例外は全て隠してあり、分岐も #MF も起こさない (FNSAVE は待たず、FPU を初期化して戻る)。
+    unsafe { native.run(&program, &mut state) };
+
+    let saved = native.scratch()[image_at..image_at + IMAGE_BYTES].to_vec();
+    let got = image(&cpu.fpu);
+    let operand = &memory[(PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1] as i8))..][..10];
+    let what = format!("{bytes:02x?} {op:?} (オペランド {operand:02x?} 入力 {:02x?}、実 CPU {saved:02x?}、参照 {got:02x?})", image(&fpu));
+    let word = |image: &[u8], at: usize| u16::from_le_bytes([image[at], image[at + 1]]);
+    prop_assert_eq!(format!("{:#06x}", word(&got, 0)), format!("{:#06x}", word(&saved, 0)), "制御語 {}", what);
+    prop_assert_eq!(format!("{:#06x}", word(&got, 4)), format!("{:#06x}", word(&saved, 4)), "状態語 {}", what);
+    prop_assert_eq!(format!("{:#06x}", word(&got, 8)), format!("{:#06x}", word(&saved, 8)), "タグ語 {}", what);
+    prop_assert_eq!(&got[..12], &saved[..12], "環境 {}", what);
+    prop_assert_eq!(&got[16..28], &saved[16..28], "FOP・FDP {}", what);
+    prop_assert_eq!(&got[28..], &saved[28..], "レジスタ {}", what);
+    for (reg, expected) in Reg::ALL.into_iter().zip(state.regs) {
+        if reg != Reg::Esp {
+            prop_assert_eq!(cpu.reg(reg), expected, "{:?} {}", reg, what);
+        }
+    }
+    prop_assert_eq!(cpu.flags.bits() & Flags::STATUS, state.flags as u32 & Flags::STATUS, "フラグ {}", what);
+    // 環境を書く命令の FIP は比べない (実 CPU の命令のアドレス)。
+    let mut expected_memory = native.scratch().to_vec();
+    expected_memory[image_at..image_at + IMAGE_BYTES].copy_from_slice(&memory[image_at..image_at + IMAGE_BYTES]);
+    if let X87::StoreEnv(_) = op {
+        let at = (PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1] as i8));
+        expected_memory[at + 12..at + 16].copy_from_slice(&model.scratch[at + 12..at + 16]);
+    }
+    prop_assert!(model.scratch == expected_memory, "メモリ {}", what);
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 100_000, ..ProptestConfig::default() })]
+
+    #[test]
+    fn x87_instructions_match_the_real_cpu(seed in any::<u64>()) {
+        thread_local! {
+            static NATIVE: std::cell::RefCell<Native> = std::cell::RefCell::new(Native::new());
+        }
+        NATIVE.with(|native| check(seed, &mut native.borrow_mut()))?;
+    }
+}

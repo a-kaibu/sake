@@ -15,6 +15,7 @@ use crate::state::{Cpu, Flags, Reg, Width};
 
 mod execute;
 mod ops;
+mod x87;
 
 /// メモリへのアクセスの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,6 +143,16 @@ impl Store {
         };
         Store { addr, bytes, len }
     }
+
+    /// `data` (32 バイトまで。超えた分は書かない) を `addr` から書く。
+    fn bytes(addr: u32, data: &[u8]) -> Store {
+        let mut bytes = [0; 32];
+        let len = data.len().min(bytes.len());
+        if let (Some(to), Some(from)) = (bytes.get_mut(..len), data.get(..len)) {
+            to.copy_from_slice(from);
+        }
+        Store { addr, bytes, len: u8::try_from(len).unwrap_or(0) }
+    }
 }
 
 /// 命令の後に起こすトラップと、書き込み。
@@ -195,6 +206,20 @@ impl<B: Bus> Ctx<'_, B> {
         };
         self.bus.load(addr, out).map_err(Exit::Fault)?;
         Ok(u32::from_le_bytes(bytes))
+    }
+
+    /// `addr` から `N` バイトを読む。
+    fn load_array<const N: usize>(&mut self, addr: u32) -> Result<[u8; N], Exit> {
+        let mut bytes = [0; N];
+        self.bus.load(addr, &mut bytes).map_err(Exit::Fault)?;
+        Ok(bytes)
+    }
+
+    /// この命令を、実行器の対応範囲に無いものとして止まる理由。
+    fn unsupported(&mut self) -> Exit {
+        let eip = self.old.eip;
+        let (bytes, len, _) = fetch(self.bus, eip);
+        Exit::Unsupported(Unsupported { eip, bytes, len })
     }
 
     fn read(&mut self, width: Width, place: Place) -> Result<u32, Exit> {

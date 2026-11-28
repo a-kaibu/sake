@@ -45,11 +45,13 @@ pub enum Unlifted {
     /// 必ず例外・割り込みになる命令 (INT3・INT n・UD2・HLT・特権命令) と、OF が立っていれば
     /// 例外になる INTO。
     Trap,
+    /// x87 の命令 (浮動小数点のスタックと状態語は参照実行器が持つ)。
+    X87,
 }
 
 impl Unlifted {
     /// 全ての種類 (台帳の行の順)。
-    pub const ALL: [Unlifted; 12] = [
+    pub const ALL: [Unlifted; 13] = [
         Unlifted::Rotate,
         Unlifted::MulDiv,
         Unlifted::Imul,
@@ -62,6 +64,7 @@ impl Unlifted {
         Unlifted::PushPopFlags,
         Unlifted::Str,
         Unlifted::Trap,
+        Unlifted::X87,
     ];
 }
 
@@ -105,5 +108,6 @@ pub const fn support(op: Op) -> Support {
         Op::Pushfd | Op::Popfd => Support::Stops(Unlifted::PushPopFlags),
         Op::Str { .. } => Support::Stops(Unlifted::Str),
         Op::Trap(_) | Op::Into => Support::Stops(Unlifted::Trap),
+        Op::X87(_) => Support::Stops(Unlifted::X87),
     }
 }

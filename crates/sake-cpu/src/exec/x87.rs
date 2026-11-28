@@ -1,0 +1,496 @@
+//! x87 の命令の作用。
+//!
+//! 例外は全て、隠したときの振る舞い (Intel SDM の masked response) で計算する。命令が隠していない
+//! 例外を起こすとき、と、隠していない例外が待っている (ES) ところで待つ命令を始めるときは、
+//! [`Exit::Unsupported`] で止まる (#MF を遅らせて起こす仕組みは、この実行器の対応範囲に無い)。
+//! どちらも状態は命令の前のままである。
+
+use core::cmp::Ordering;
+
+use crate::f80::{Class, Exceptions, F80, Integer, Precision, Rounded, Rounding};
+use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};
+use crate::inst::MemRef;
+use crate::inst::x87::{Arith, Constant, MoveIf, Operand, Real, StatusTo, Unary, X87};
+use crate::state::{Flags, Reg, RegRef, Width};
+
+use super::{Bus, Ctx, Done, Exit, Store, address_of};
+
+/// スタックの誤り (空きのレジスタを読んだ、空きでないところへ積んだ): 無効な演算と SF。
+const STACK: u16 = 0x01 | STACK_FAULT;
+
+/// 静かな NaN の印 (仮数のビット 62)。
+const QUIET: u64 = 1 << 62;
+
+/// FNSTENV・FLDENV の 32 ビットの形のバイト数。
+const ENV_BYTES: usize = 28;
+
+/// 一つの命令の計算: 起きた例外 (状態語の並び、SF を含む) と、C1 の値。
+#[derive(Clone, Copy)]
+struct Raised {
+    flags: u16,
+    c1: Option<bool>,
+}
+
+impl Raised {
+    const fn add(&mut self, raised: Exceptions) {
+        self.flags |= raised.bits();
+    }
+
+    /// ST(i) を読む。空きなら下位桁あふれで `None`。
+    fn st(&mut self, fpu: &Fpu, i: u8) -> Option<F80> {
+        let value = fpu.st(i);
+        if value.is_none() {
+            self.flags |= STACK;
+            self.c1 = Some(false);
+        }
+        value
+    }
+
+    /// 丸めた結果の例外と C1 を足し、値を返す。
+    fn rounded(&mut self, rounded: Rounded) -> F80 {
+        self.add(rounded.raised);
+        self.c1 = Some(rounded.up);
+        rounded.value
+    }
+}
+
+/// 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111)。
+const fn condition(order: Option<Ordering>) -> u16 {
+    match order {
+        Some(Ordering::Greater) => 0,
+        Some(Ordering::Less) => C0,
+        Some(Ordering::Equal) => C3,
+        None => C3 | C2 | C0,
+    }
+}
+
+/// 定数の値 (指数、0 へ向けて丸めた仮数、最も近い値への丸めで切り上げるか)。x87 は定数を 66 ビットで
+/// 持ち、制御語の丸めの方向で 64 ビットへ丸める (精度の制御は効かない。不正確は知らせない)。
+const fn constant(constant: Constant) -> (u16, u64, bool) {
+    match constant {
+        Constant::One => (0x3FFF, 1 << 63, false),
+        Constant::Log2Ten => (0x4000, 0xD49A_784B_CD1B_8AFE, false),
+        Constant::Log2E => (0x3FFF, 0xB8AA_3B29_5C17_F0BB, true),
+        Constant::Pi => (0x4000, 0xC90F_DAA2_2168_C234, true),
+        Constant::Log10Two => (0x3FFD, 0x9A20_9A84_FBCF_F798, true),
+        Constant::Ln2 => (0x3FFE, 0xB172_17F7_D1CF_79AB, true),
+        Constant::Zero => (0, 0, false),
+    }
+}
+
+fn constant_value(which: Constant, rounding: Rounding) -> F80 {
+    let (sign_exponent, significand, nearest_up) = constant(which);
+    let exact = matches!(which, Constant::One | Constant::Zero);
+    let up = match rounding {
+        Rounding::Nearest => nearest_up,
+        Rounding::Up => !exact,
+        Rounding::Down | Rounding::Zero => false,
+    };
+    F80 { significand: if up { significand.wrapping_add(1) } else { significand }, sign_exponent }
+}
+
+/// FXAM の C3・C2・C0。
+const fn examine(class: Option<Class>) -> u16 {
+    match class {
+        Some(Class::Unsupported) => 0,
+        Some(Class::Quiet | Class::Signaling) => C0,
+        Some(Class::Normal) => C2,
+        Some(Class::Infinity) => C2 | C0,
+        Some(Class::Zero) => C3,
+        None => C3 | C0,
+        Some(Class::Denormal) => C3 | C2,
+    }
+}
+
+fn arith(op: Arith, a: F80, b: F80, precision: Precision, rounding: Rounding) -> Rounded {
+    match op {
+        Arith::Add => a.add(b, precision, rounding),
+        Arith::Mul => a.mul(b, precision, rounding),
+        Arith::Sub => a.sub(b, precision, rounding),
+        Arith::SubR => b.sub(a, precision, rounding),
+        Arith::Div => a.div(b, precision, rounding),
+        Arith::DivR => b.div(a, precision, rounding),
+    }
+}
+
+/// メモリの相手の変換で起きた例外のうち、演算 `op` (比べるなら `None`) に入るもの。どちらかが NaN か
+/// 受け付けない形なら、演算は NaN の規則か無効な演算になり、非正規化数 (DE) は知らせない。0 で割るときも
+/// 知らせない (どちらも実機で確かめた。80 ビットの値の非正規化数は [`F80`] の演算が同じ規則で扱う)。
+fn operand_exceptions(exceptions: Exceptions, op: Option<Arith>, a: F80, b: F80) -> Exceptions {
+    let nan = |value: F80| value.is_nan() || value.class() == Class::Unsupported;
+    let zero_divide = match op {
+        Some(Arith::Div) => b.class() == Class::Zero,
+        Some(Arith::DivR) => a.class() == Class::Zero,
+        Some(Arith::Add | Arith::Mul | Arith::Sub | Arith::SubR) | None => false,
+    };
+    if nan(a) || nan(b) || zero_divide { without_denormal(exceptions) } else { exceptions }
+}
+
+/// DE を除いた例外。FST・FIST は非正規化数を知らせない (Intel SDM の例外の表に #D が無い。実機で
+/// 確かめた)。
+const fn without_denormal(exceptions: Exceptions) -> Exceptions {
+    Exceptions::from_bits(exceptions.bits() & !Exceptions::DENORMAL.bits())
+}
+
+/// 整数の幅のバイト数。
+const fn int_bytes(integer: Integer) -> usize {
+    match integer {
+        Integer::I16 => 2,
+        Integer::I32 => 4,
+        Integer::I64 => 8,
+    }
+}
+
+/// FCMOVcc の条件が成り立つか。
+const fn holds(cond: MoveIf, flags: Flags) -> bool {
+    let (cf, zf, pf) = (flags.any(Flags::CF), flags.any(Flags::ZF), flags.any(Flags::PF));
+    match cond {
+        MoveIf::Below => cf,
+        MoveIf::Equal => zf,
+        MoveIf::BelowEqual => cf || zf,
+        MoveIf::Unordered => pf,
+        MoveIf::NotBelow => !cf,
+        MoveIf::NotEqual => !zf,
+        MoveIf::NotBelowEqual => !cf && !zf,
+        MoveIf::NotUnordered => !pf,
+    }
+}
+
+impl<B: Bus> Ctx<'_, B> {
+    pub(super) fn x87(&mut self, op: X87) -> Result<Done, Exit> {
+        let old = self.old.fpu;
+        if op.waits() && old.pending() {
+            return Err(self.unsupported());
+        }
+        if !op.control() {
+            self.next.fpu.last_ip = self.old.eip;
+        }
+        let mut raised = Raised { flags: 0, c1: None };
+        let done = self.x87_op(op, &mut raised)?;
+        if raised.flags & !old.control() & EXCEPTIONS != 0 {
+            return Err(self.unsupported());
+        }
+        let fpu = &mut self.next.fpu;
+        fpu.set_status_bits(raised.flags, raised.flags);
+        if let Some(c1) = raised.c1 {
+            fpu.set_status_bits(C1, if c1 { C1 } else { 0 });
+        }
+        Ok(done)
+    }
+
+    /// 相手を読み、80 ビットの値にする。ST(i) が空きなら下位桁あふれ (`raised` に足す) で `None`。メモリの
+    /// 値の変換で起きた例外 (SNaN の IE、非正規化数の DE) は返すだけで、足すのは呼び出し側。
+    fn load_operand(&mut self, src: Operand, raised: &mut Raised) -> Result<(Option<F80>, Exceptions), Exit> {
+        let converted = |loaded: Rounded| (Some(loaded.value), loaded.raised);
+        Ok(match src {
+            Operand::St(i) => (raised.st(&self.old.fpu, i), Exceptions::NONE),
+            Operand::Real(mem, Real::F32) => converted(F80::from_f32_bits(u32::from_le_bytes(self.load_array(address_of(self.old, mem))?))),
+            Operand::Real(mem, Real::F64) => converted(F80::from_f64_bits(u64::from_le_bytes(self.load_array(address_of(self.old, mem))?))),
+            Operand::Real(mem, Real::F80) => (Some(F80::from_bytes(self.load_array(address_of(self.old, mem))?)), Exceptions::NONE),
+            Operand::Int(mem, integer) => {
+                let addr = address_of(self.old, mem);
+                let value = match integer {
+                    Integer::I16 => i64::from(i16::from_le_bytes(self.load_array(addr)?)),
+                    Integer::I32 => i64::from(i32::from_le_bytes(self.load_array(addr)?)),
+                    Integer::I64 => i64::from_le_bytes(self.load_array(addr)?),
+                };
+                (Some(F80::from_i64(value)), Exceptions::NONE)
+            }
+        })
+    }
+
+    /// `value` を積む。積む先が空きでなければ上位桁あふれ (C1 = 1) で、不定値を積む。読む相手が空きだった
+    /// (`value` が `None`、下位桁あふれ) なら、積む先によらず C1 = 0 で不定値を積む (実機で確かめた)。
+    fn push_value(&mut self, value: Option<F80>, raised: &mut Raised) {
+        let fpu = &mut self.next.fpu;
+        match value {
+            Some(value) if fpu.room() => {
+                fpu.push(value);
+                raised.c1 = Some(false);
+            }
+            Some(_) => {
+                fpu.push(F80::INDEFINITE);
+                raised.flags |= STACK;
+                raised.c1 = Some(true);
+            }
+            None => fpu.push(F80::INDEFINITE),
+        }
+    }
+
+    fn x87_op(&mut self, op: X87, raised: &mut Raised) -> Result<Done, Exit> {
+        let control = self.old.fpu.control();
+        let (precision, rounding) = (Precision::from_control(control), Rounding::from_control(control));
+        Ok(match op {
+            X87::Load(src) => self.load_st(src, raised)?,
+            X87::Constant(which) => {
+                self.push_value(Some(constant_value(which, rounding)), raised);
+                Done::NOTHING
+            }
+            X87::Store { dst, pop, truncate } => {
+                let value = raised.st(&self.old.fpu, 0).unwrap_or(F80::INDEFINITE);
+                let store = self.store_value(dst, value, if truncate { Rounding::Zero } else { rounding }, raised);
+                if pop {
+                    self.next.fpu.pop();
+                }
+                Done::store(store)
+            }
+            X87::StorePopQuiet(i) => {
+                if let Some(value) = self.old.fpu.st(0) {
+                    self.next.fpu.set_st(i, value);
+                }
+                raised.c1 = Some(false);
+                self.next.fpu.pop();
+                Done::NOTHING
+            }
+            X87::Arith { op, src } => self.arith(op, src, precision, rounding, raised)?,
+            X87::ArithTo { op, dst, pop } => {
+                let (a, b) = (raised.st(&self.old.fpu, dst), raised.st(&self.old.fpu, 0));
+                let value = match (a, b) {
+                    (Some(a), Some(b)) => raised.rounded(arith(op, a, b, precision, rounding)),
+                    (None, _) | (_, None) => F80::INDEFINITE,
+                };
+                self.next.fpu.set_st(dst, value);
+                if pop {
+                    self.next.fpu.pop();
+                }
+                Done::NOTHING
+            }
+            X87::Compare { src, pops, unordered } => self.compare_st(src, pops, unordered, raised)?,
+            X87::CompareFlags { src, pop, unordered } => self.compare_flags(src, pop, unordered, raised),
+            X87::Test => {
+                let a = raised.st(&self.old.fpu, 0);
+                let order = self.compare(a, Some(F80::ZERO), true, raised);
+                raised.c1 = Some(false);
+                self.next.fpu.set_status_bits(C3 | C2 | C0, condition(order));
+                Done::NOTHING
+            }
+            X87::Examine => {
+                let fpu = &mut self.next.fpu;
+                let class = fpu.st(0).map(F80::class);
+                let sign = if fpu.raw(0).negative() { C1 } else { 0 };
+                fpu.set_status_bits(C3 | C2 | C1 | C0, examine(class) | sign);
+                Done::NOTHING
+            }
+            X87::Unary(unary) => self.unary(unary, precision, rounding, raised),
+            X87::Exchange(i) => {
+                let fpu = &self.old.fpu;
+                let (a, b) = (raised.st(fpu, 0).unwrap_or(F80::INDEFINITE), raised.st(fpu, i).unwrap_or(F80::INDEFINITE));
+                raised.c1 = Some(false);
+                self.next.fpu.set_st(0, b);
+                self.next.fpu.set_st(i, a);
+                Done::NOTHING
+            }
+            X87::Free { reg, pop } => {
+                self.next.fpu.free(reg);
+                raised.c1 = Some(false);
+                if pop {
+                    self.next.fpu.pop();
+                }
+                Done::NOTHING
+            }
+            X87::IncrementTop | X87::DecrementTop => {
+                self.next.fpu.rotate(if op == X87::IncrementTop { 1 } else { 7 });
+                raised.c1 = Some(false);
+                Done::NOTHING
+            }
+            X87::MoveIf { cond, src } => self.move_if(cond, src, raised),
+            X87::StoreStatus(StatusTo::Ax) => {
+                self.next.set_part(RegRef::low(Width::W16, Reg::Eax), u32::from(self.old.fpu.status()));
+                Done::NOTHING
+            }
+            X87::StoreStatus(StatusTo::Mem(mem)) => Done::store(Some(Store::value(address_of(self.old, mem), Width::W16, u32::from(self.old.fpu.status())))),
+            X87::StoreControl(mem) => Done::store(Some(Store::value(address_of(self.old, mem), Width::W16, u32::from(control)))),
+            X87::LoadControl(mem) => {
+                let value = u16::from_le_bytes(self.load_array(address_of(self.old, mem))?);
+                self.next.fpu.set_control(value);
+                Done::NOTHING
+            }
+            X87::StoreEnv(mem) => {
+                let env = environment(&self.old.fpu);
+                self.next.fpu.set_control(control | EXCEPTIONS);
+                Done::store(Some(Store::bytes(address_of(self.old, mem), &env)))
+            }
+            X87::LoadEnv(mem) => {
+                let env: [u8; ENV_BYTES] = self.load_array(address_of(self.old, mem))?;
+                load_environment(&mut self.next.fpu, env);
+                Done::NOTHING
+            }
+            X87::Init => {
+                self.next.fpu.init();
+                Done::NOTHING
+            }
+            X87::ClearExceptions => {
+                self.next.fpu.set_status_bits(EXCEPTIONS | STACK_FAULT, 0);
+                Done::NOTHING
+            }
+            X87::Wait | X87::Nop | X87::Legacy => Done::NOTHING,
+        })
+    }
+
+    fn load_st(&mut self, src: Operand, raised: &mut Raised) -> Result<Done, Exit> {
+        let (value, exceptions) = self.load_operand(src, raised)?;
+        // 上位桁あふれなら、変換の例外 (DE・SNaN の IE) は知らせない (実機で確かめた)。
+        if self.old.fpu.room() {
+            raised.add(exceptions);
+        }
+        self.push_value(value, raised);
+        Ok(Done::NOTHING)
+    }
+
+    fn move_if(&mut self, cond: MoveIf, src: u8, raised: &mut Raised) -> Done {
+        let fpu = &self.old.fpu;
+        let (a, b) = (raised.st(fpu, 0), raised.st(fpu, src));
+        match (a, b) {
+            (Some(_), Some(b)) if holds(cond, self.old.flags) => self.next.fpu.set_st(0, b),
+            (Some(_), Some(_)) => {}
+            (None, _) | (_, None) => self.next.fpu.set_st(0, F80::INDEFINITE),
+        }
+        Done::NOTHING
+    }
+
+    fn arith(&mut self, op: Arith, src: Operand, precision: Precision, rounding: Rounding, raised: &mut Raised) -> Result<Done, Exit> {
+        let a = raised.st(&self.old.fpu, 0);
+        let (b, exceptions) = self.load_operand(src, raised)?;
+        // メモリの SNaN は静かにせずに演算へ渡す (二つの NaN の規則は、SNaN と静かな NaN を区別する)。
+        let b = b.map(|b| if exceptions.contains(Exceptions::INVALID) { F80 { significand: b.significand & !QUIET, ..b } } else { b });
+        let value = match (a, b) {
+            (Some(a), Some(b)) => {
+                raised.add(operand_exceptions(exceptions, Some(op), a, b));
+                raised.rounded(arith(op, a, b, precision, rounding))
+            }
+            (None, _) | (_, None) => F80::INDEFINITE,
+        };
+        self.next.fpu.set_st(0, value);
+        Ok(Done::NOTHING)
+    }
+
+    fn compare_st(&mut self, src: Operand, pops: u8, unordered: bool, raised: &mut Raised) -> Result<Done, Exit> {
+        let a = raised.st(&self.old.fpu, 0);
+        let (b, exceptions) = self.load_operand(src, raised)?;
+        if let (Some(a), Some(b)) = (a, b) {
+            raised.add(operand_exceptions(exceptions, None, a, b));
+        }
+        let order = self.compare(a, b, !unordered, raised);
+        raised.c1 = Some(false);
+        self.next.fpu.set_status_bits(C3 | C2 | C0, condition(order));
+        for _ in 0..pops {
+            self.next.fpu.pop();
+        }
+        Ok(Done::NOTHING)
+    }
+
+    fn compare_flags(&mut self, src: u8, pop: bool, unordered: bool, raised: &mut Raised) -> Done {
+        let (a, b) = (raised.st(&self.old.fpu, 0), raised.st(&self.old.fpu, src));
+        let order = self.compare(a, b, !unordered, raised);
+        let bits = match order {
+            Some(Ordering::Greater) => 0,
+            Some(Ordering::Less) => Flags::CF,
+            Some(Ordering::Equal) => Flags::ZF,
+            None => Flags::ZF | Flags::PF | Flags::CF,
+        };
+        self.next.flags = self.next.flags.with(Flags::STATUS, bits);
+        if pop {
+            self.next.fpu.pop();
+        }
+        Done::NOTHING
+    }
+
+    fn unary(&mut self, unary: Unary, precision: Precision, rounding: Rounding, raised: &mut Raised) -> Done {
+        let value = match raised.st(&self.old.fpu, 0) {
+            None => F80::INDEFINITE,
+            Some(value) => match unary {
+                Unary::Negate => {
+                    raised.c1 = Some(false);
+                    value.neg()
+                }
+                Unary::Abs => {
+                    raised.c1 = Some(false);
+                    value.abs()
+                }
+                Unary::Sqrt => raised.rounded(value.sqrt(precision, rounding)),
+                Unary::Round => raised.rounded(value.round_int(rounding)),
+            },
+        };
+        self.next.fpu.set_st(0, value);
+        Done::NOTHING
+    }
+
+    /// 比べる。どちらかが空きなら、順序が無い (下位桁あふれは `raised` に足してある)。
+    fn compare(&mut self, a: Option<F80>, b: Option<F80>, signaling: bool, raised: &mut Raised) -> Option<Ordering> {
+        let (a, b) = (a?, b?);
+        let (order, exceptions) = a.compare(b, signaling);
+        raised.add(exceptions);
+        order
+    }
+
+    /// ST(0) の値 `value` を `dst` へ書く (レジスタなら `next` を変え、メモリなら書き込みを返す)。
+    fn store_value(&mut self, dst: Operand, value: F80, rounding: Rounding, raised: &mut Raised) -> Option<Store> {
+        let at = |mem: MemRef| address_of(self.old, mem);
+        match dst {
+            Operand::St(i) => {
+                raised.c1.get_or_insert(false);
+                self.next.fpu.set_st(i, value);
+                None
+            }
+            Operand::Real(mem, Real::F32) => {
+                let (bits, exceptions, up) = value.to_f32_bits(rounding);
+                raised.add(without_denormal(exceptions));
+                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                Some(Store::bytes(at(mem), &bits.to_le_bytes()))
+            }
+            Operand::Real(mem, Real::F64) => {
+                let (bits, exceptions, up) = value.to_f64_bits(rounding);
+                raised.add(without_denormal(exceptions));
+                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                Some(Store::bytes(at(mem), &bits.to_le_bytes()))
+            }
+            Operand::Real(mem, Real::F80) => {
+                raised.c1.get_or_insert(false);
+                Some(Store::bytes(at(mem), &value.to_bytes()))
+            }
+            Operand::Int(mem, integer) => {
+                let (int, exceptions, up) = value.to_int(integer, rounding);
+                raised.add(without_denormal(exceptions));
+                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                let bytes = int.to_le_bytes();
+                Some(Store::bytes(at(mem), bytes.get(..int_bytes(integer)).unwrap_or(&bytes)))
+            }
+        }
+    }
+}
+
+/// FNSTENV の 32 ビットの形 (制御語、状態語、タグ語、FIP、FCS と FOP、FDP、FDS)。予約の上位 16 ビットは
+/// 1、セレクタ (FCS・FDS) は 0 を書く (今の Intel の実機と同じ。checks/x86-oracle)。
+fn environment(fpu: &Fpu) -> [u8; ENV_BYTES] {
+    let reserved = 0xFFFF_0000u32;
+    let words = [
+        reserved | u32::from(fpu.control()),
+        reserved | u32::from(fpu.status()),
+        reserved | u32::from(fpu.tags()),
+        fpu.last_ip,
+        u32::from(fpu.last_opcode & 0x7FF) << 16,
+        fpu.last_data,
+        reserved,
+    ];
+    let mut env = [0u8; ENV_BYTES];
+    for (chunk, word) in env.as_chunks_mut::<4>().0.iter_mut().zip(words) {
+        *chunk = word.to_le_bytes();
+    }
+    env
+}
+
+/// FLDENV の 32 ビットの形を読む。
+fn load_environment(fpu: &mut Fpu, env: [u8; ENV_BYTES]) {
+    let mut words = [0u32; 7];
+    for (word, chunk) in words.iter_mut().zip(env.as_chunks::<4>().0) {
+        *word = u32::from_le_bytes(*chunk);
+    }
+    let [control, status, tags, ip, opcode, data, _] = words;
+    let low = |word: u32| u16::try_from(word & 0xFFFF).unwrap_or(0);
+    fpu.set_control(low(control));
+    fpu.set_status(low(status));
+    fpu.set_tags(low(tags));
+    fpu.last_ip = ip;
+    fpu.last_opcode = low(opcode >> 16) & 0x7FF;
+    fpu.last_data = data;
+}

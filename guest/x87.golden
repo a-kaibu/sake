@@ -1,0 +1,41 @@
+x87: start
+initial.control=0x0000027f status=0x00000000 tags=0x0000ffff
+double.third=0x3fd55555:0x55555555
+double.harmonic=0x4011ff2f:0xaf287436
+double.product=0x3ffdf565:0x6287b046
+double.sqrt2=0x3ff6a09e:0x667f3bcd
+double.mixed=0x00000000:0x00000000
+double.less=0x00000000
+double.equal=0x00000001
+divide.default=0x00003ffd:0xaaaaaaaa:0xaaaaa800
+divide.extended=0x00003ffd:0xaaaaaaaa:0xaaaaaaab
+divide.single=0x00003ffd:0xaaaaab00:0x00000000
+after.precision.control=0x0000027f status=0x00000020 tags=0x0000ffff
+round.nearest=0x00000002 0xfffffffe 0x00000004 0xffffffff
+round.down=0x00000002 0xfffffffd 0x00000003 0xffffffff
+round.up=0x00000003 0xfffffffe 0x00000004 0x00000000
+round.zero=0x00000002 0xfffffffe 0x00000003 0x00000000
+masked.divide_by_zero=0x7ff00000:0x00000000
+masked.divide_by_zero.status=0x00000004
+masked.invalid=0xfff80000:0x00000000
+masked.invalid.status=0x00000001
+masked.overflow=0x7ff00000:0x00000000
+masked.overflow.status=0x00000028
+masked.underflow=0x00000000:0x00000000
+masked.underflow.status=0x00000030
+masked.inexact.status=0x00000020
+masked.integer_overflow=0x80000000
+masked.integer_overflow.status=0x00000001
+int.from32=0xc0fe2400:0x00000000
+int.from64=0xc3400000:0x00000000
+int.back64.low=0x00000000
+int.back64.high=0xfff00000
+int.truncated=0xfffffff9
+compare.less=0x00000001
+compare.greater=0x00000000
+compare.nan_equal=0x00000000
+compare.nan_unordered=0x00000001
+compare.nan_less=0x00000000
+final.control=0x0000027f status=0x00000000 tags=0x0000ffff
+thread.control=0x0000027f
+x87: done

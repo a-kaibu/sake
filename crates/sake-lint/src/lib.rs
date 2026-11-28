@@ -24,6 +24,7 @@ mod lifetime;
 mod link;
 mod alias;
 mod reuse;
+mod x87;
 mod cold;
 mod sections;
 mod testfloat;
