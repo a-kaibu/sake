@@ -8,6 +8,9 @@ use kome::Prot;
 
 use crate::guest::{GRANULE, PAGE, align_up, host_len};
 
+mod exports;
+pub use exports::{Export, Exports};
+
 /// 受け付けるイメージの大きさの上限。
 pub const MAX_IMAGE: u32 = 0x1000_0000;
 /// 受け付ける import の数の上限。
@@ -61,6 +64,8 @@ pub enum Defect {
     Name,
     /// スレッドごとの記憶域 (TLS) のディレクトリが短い、または指すアドレスがイメージの外にある。
     Tls,
+    /// export の表が壊れている、またはイメージの外を指す。
+    Export,
 }
 
 /// 正しいファイルだが、このローダが扱わないもの。
@@ -72,6 +77,8 @@ pub enum Feature {
     OptionalMagic(u16),
     /// DLL を最初のイメージとして読むこと。
     Dll,
+    /// DLL として読むファイルが実行ファイルである。
+    NotDll,
     /// ページより小さいセクションのアラインメント。
     LowAlignment,
     /// マネージドコード (COM 記述子のディレクトリ)。
@@ -153,6 +160,10 @@ pub struct Image {
     pub imports: Vec<Import>,
     /// スレッドごとの記憶域。
     pub tls: Option<Tls>,
+    /// DLL か。
+    pub dll: bool,
+    /// export (無ければ空)。
+    pub exports: Exports,
 }
 
 impl Image {
@@ -203,6 +214,7 @@ struct Optional {
 }
 
 /// データディレクトリの番号。
+const DIR_EXPORT: usize = 0;
 const DIR_IMPORT: usize = 1;
 const DIR_RELOC: usize = 5;
 const DIR_TLS: usize = 9;
@@ -257,8 +269,18 @@ fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()
     Some(())
 }
 
-/// PE のファイルを解析する。
+/// 実行ファイル (DLL でない PE) を解析する。
 pub fn parse(file: &[u8]) -> Result<Image, PeError> {
+    parse_image(file, false)
+}
+
+/// DLL を解析する。
+pub fn parse_dll(file: &[u8]) -> Result<Image, PeError> {
+    parse_image(file, true)
+}
+
+/// PE のファイルを解析する。`dll` は DLL を求めるか。
+fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
     if file.get(..2) != Some(b"MZ") {
         return Err(if file.len() < 2 { PeError::Truncated(Part::DosHeader) } else { PeError::Malformed(Defect::DosMagic) });
     }
@@ -278,8 +300,10 @@ pub fn parse(file: &[u8]) -> Result<Image, PeError> {
     }
     let optional_at = coff.checked_add(20).ok_or(short)?;
     let opt = optional(file, optional_at, optional_len)?;
-    if characteristics & 0x2000 != 0 {
-        return Err(PeError::Unsupported(Feature::Dll));
+    match (characteristics & 0x2000 != 0, dll) {
+        (true, false) => return Err(PeError::Unsupported(Feature::Dll)),
+        (false, true) => return Err(PeError::Unsupported(Feature::NotDll)),
+        (true, true) | (false, false) => {}
     }
 
     if !opt.section_align.is_power_of_two() {
@@ -350,6 +374,10 @@ pub fn parse(file: &[u8]) -> Result<Image, PeError> {
         Some((rva, len)) => relocations(&contents, rva, len)?,
         None => Vec::new(),
     };
+    let exports = match directory(DIR_EXPORT) {
+        Some((rva, len)) => exports::exports(&contents, rva, len)?,
+        None => Exports::default(),
+    };
     let imports = match directory(DIR_IMPORT) {
         Some((rva, _)) => imports(&contents, rva)?,
         None => Vec::new(),
@@ -366,6 +394,8 @@ pub fn parse(file: &[u8]) -> Result<Image, PeError> {
         relocations,
         imports,
         tls,
+        dll,
+        exports,
     })
 }
 

@@ -1319,9 +1319,9 @@ verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.rec
 module = "kernel32"
 name = "EnterCriticalSection"
 args = 1
-contract = "持ち主が無ければ入り (RecursionCount 1、OwningThread は呼んだスレッドの ID)、自分が持ち主なら RecursionCount を一つ増やす。他のスレッドが持つ間は待ち、LockCount は待つスレッドの数を表す (一つなら -6)。抜けたスレッドに起こされたら入り直す。値を返さない。"
+contract = "持ち主が無ければ入り (RecursionCount 1、OwningThread は呼んだスレッドの ID)、自分が持ち主なら RecursionCount を一つ増やす。他のスレッドが持つ間は待ち、LockCount は待つスレッドの数を表す (一つなら -6)。一度でも待ったセクションは、以後 LockSemaphore が -1。抜けたスレッドに起こされたら入り直す。値を返さない。"
 unsupported = ["初期化していないクリティカルセクション"]
-verified = ["critsec.golden: enter.lock_count, enter.owner_is_me, enter.again.recursion_count, wait.blocked, contended.lock_count, worker.entered.before, worker.entered, worker.recursion, worker.owner_ok, total"]
+verified = ["critsec.golden: enter.lock_count, enter.owner_is_me, enter.again.recursion_count, wait.blocked, contended.lock_count, contended.lock_semaphore, after.counters.lock_semaphore, worker.entered.before, worker.entered, worker.recursion, worker.owner_ok, total"]
 
 [[api]]
 module = "kernel32"

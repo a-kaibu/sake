@@ -2,7 +2,7 @@
 //!
 //! 所有の状態 (持ち主、再入の数、待っているスレッドの数) はホストが持ち、ゲストの
 //! `RTL_CRITICAL_SECTION` の欄 (LockCount・RecursionCount・OwningThread) へ、変わるたびに
-//! Windows (Vista 以降) と同じ形で書き写す。待つスレッドは、セクションごとの自動で戻る
+//! Windows (Vista 以降) と同じ形で書き写す (一度でもスレッドが待ったセクションは LockSemaphore も -1)。待つスレッドは、セクションごとの自動で戻る
 //! 合図を待つ。抜けるときに待つスレッドがあれば一つを起こし、起きたスレッドは入り直す
 //! (Windows と同じく、起こしたスレッドへ所有を渡さない)。
 
@@ -35,6 +35,8 @@ const SECTION_LEN: usize = 24;
 
 /// Windows 8 以降の `InitializeCriticalSection` が置く値。DebugInfo は「記録なし」の印 (-1)。
 const NO_DEBUG_INFO: u32 = 0xFFFF_FFFF;
+/// 一度でもスレッドが待ったセクションの LockSemaphore。
+const CONTENDED: u32 = 0xFFFF_FFFF;
 /// 回る回数の欄 (既定の初期化が置く、回る回数を動的に決める印と回数)。
 const DEFAULT_SPIN: u32 = 0x0200_07D0;
 
@@ -54,6 +56,8 @@ pub(super) struct Section {
     waiters: u32,
     /// 抜けたときに起こしたスレッドが、まだ入り直していない。
     woken: bool,
+    /// 一度でもスレッドが待った (Windows はそれ以後 LockSemaphore を -1 にしておく)。
+    contended: bool,
     /// 待つスレッドを起こす合図。
     wake: ObjectId,
 }
@@ -79,6 +83,7 @@ fn mirror(win: &mut Windows, env: &mut Env<'_>, at: Va, eip: u32) -> Result<Opti
         (LOCK_COUNT, section.lock_count()),
         (RECURSION_COUNT, section.recursion),
         (OWNING_THREAD, section.owner.unwrap_or(0)),
+        (LOCK_SEMAPHORE, if section.contended { CONTENDED } else { 0 }),
     ];
     let written = env.mem(win.process, |mem| fields.iter().try_for_each(|&(offset, value)| mem.write_u32(at.wrapping_add(offset), value)))?;
     Ok(written.err().map(|fault| Reply::Raise(access_violation(eip, fault))))
@@ -109,7 +114,7 @@ fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs
         Ok(object) => object,
         Err(resource) => return Err(End::Limit(resource)),
     };
-    win.sections.insert(cs, Section { owner: None, recursion: 0, waiters: 0, woken: false, wake });
+    win.sections.insert(cs, Section { owner: None, recursion: 0, waiters: 0, woken: false, contended: false, wake });
     Ok(Reply::Return(0))
 }
 
@@ -163,6 +168,7 @@ pub(super) fn enter(win: &mut Windows, env: &mut Env<'_>, at: At, cs: u32, retry
         }
         let section = win.sections.get_mut(&cs).ok_or(state("クリティカルセクションの状態が無い"))?;
         section.waiters = section.waiters.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+        section.contended = true;
         let wake = section.wake;
         if let Some(raised) = mirror(win, env, Va::new(cs), at.eip)? {
             return Ok(raised);
