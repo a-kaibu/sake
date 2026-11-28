@@ -20,7 +20,7 @@ use crate::svc::files::Share;
 use sake_cpu::exec::Access;
 
 /// 引数の数の上限。
-pub const MAX_ARGS: usize = 7;
+pub const MAX_ARGS: usize = 12;
 
 /// 一つの呼び出し。
 #[derive(Debug)]
@@ -51,9 +51,11 @@ pub struct Api {
 
 /// 呼び出したスレッドと位置。
 #[derive(Clone, Copy, Debug)]
-struct At {
-    thread: ThreadId,
-    eip: u32,
+pub(crate) struct At {
+    /// 呼び出したスレッド。
+    pub(crate) thread: ThreadId,
+    /// 呼び出された入口のアドレス。
+    pub(crate) eip: u32,
 }
 
 /// 表の一行を作る。引数の数を処理の関数の配列の長さから決める。
@@ -64,15 +66,17 @@ macro_rules! api {
             name: $name,
             args: $count,
             call: |win, env, call| {
-                let args: [u32; $count] = call.args.try_into().map_err(|_| state("引数の数が表と違う"))?;
-                $handler(win, env, At { thread: call.thread, eip: call.eip }, args)
+                let args: [u32; $count] =
+                    call.args.try_into().map_err(|_| $crate::end::End::Broken($crate::end::Broken::State("引数の数が表と違う")))?;
+                $handler(win, env, $crate::win::api::At { thread: call.thread, eip: call.eip }, args)
             },
         }
     };
 }
+pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 15] = [
+pub static APIS: [Api; 16] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
@@ -88,14 +92,32 @@ pub static APIS: [Api; 15] = [
     api!("kernel32", "GetLastError", get_last_error, 0),
     api!("kernel32", "SetLastError", set_last_error, 1),
     api!("kernel32", "ExitProcess", exit_process, 1),
+    api!("kernel32", "GetModuleHandleA", get_module_handle_a, 1),
 ];
 
-const fn unsupported(api: &'static str, case: &'static str) -> End {
+/// 関数の表 (kernel32 と user32)。境界の入口は (表の番号、表の中の位置) で関数を指す。
+pub static TABLES: [&[Api]; 2] = [&APIS, &super::user::api::APIS];
+
+/// 表の中の関数を探す。
+#[must_use]
+pub fn find(module: &str, name: &str) -> Option<(usize, usize)> {
+    TABLES.iter().enumerate().find_map(|(table, apis)| {
+        apis.iter().position(|spec| spec.module == module && spec.name == name).map(|index| (table, index))
+    })
+}
+
+/// 表の番号と位置の関数。
+#[must_use]
+pub fn get(table: usize, index: usize) -> Option<&'static Api> {
+    TABLES.get(table).and_then(|apis| apis.get(index))
+}
+
+pub(crate) const fn unsupported(api: &'static str, case: &'static str) -> End {
     End::Unsupported(Unsupported::Api { api, case })
 }
 
-const TRUE: u32 = 1;
-const FALSE: u32 = 0;
+pub(crate) const TRUE: u32 = 1;
+pub(crate) const FALSE: u32 = 0;
 /// 現在のプロセスと現在のスレッドを表す疑似ハンドル。
 const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
@@ -122,6 +144,13 @@ fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
         return Err(unsupported(api, "現在のプロセスまたはスレッドの疑似ハンドル"));
     }
     Ok(())
+}
+
+fn get_module_handle_a(win: &mut Windows, _: &mut Env<'_>, _: At, [name]: [u32; 1]) -> Result<Reply, End> {
+    if name != 0 {
+        return Err(unsupported("GetModuleHandleA", "名前を指定したモジュール"));
+    }
+    Ok(Reply::Return(win.image_base))
 }
 
 fn get_std_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [which]: [u32; 1]) -> Result<Reply, End> {

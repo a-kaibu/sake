@@ -176,7 +176,17 @@ id = "NODE-1"
 statement = "Node (V8) のホストで、翻訳したブロックを V8 で動かした実行は、同じ Wasm の中の参照実行器と同じ出力・終了コード・命令の数になり、縦断シナリオは Windows 実機の出力と一致する。"
 owner = "crates/sake-node/src/engine.rs"
 types = "Rust と JavaScript の関数の名前と状態の記憶の位置は node-contract が照合する。ゲストのメモリはブロックの呼び出しの間だけ貸し (Lent)、返る前に外す。store の結果は Stored::of (jit-store)。"
-tests = ["crates/sake-node/tests/node.rs::the_node_host_matches_windows_with_v8_compiled_blocks", "crates/sake-node/tests/node.rs::exiting_during_a_read_on_node_gives_the_same_run"]
+tests = ["crates/sake-node/tests/node.rs::the_node_host_matches_windows_with_v8_compiled_blocks", "crates/sake-node/tests/node.rs::exiting_during_a_read_on_node_gives_the_same_run", "crates/sake-node/tests/node.rs::the_window_scenario_on_node_matches_windows"]
 proofs = []
 shown = "縦断シナリオと読み出し中の終了で、V8 の上の翻訳した実行と参照実行器が一致し、Windows の出力と同じ。全ての命令を翻訳したコードが実行した。"
 not_shown = "ブラウザのホスト (記憶域とコンソールが違う) は扱わない。Node の版による違いは CI の Node の版だけで確かめる。"
+
+[[invariant]]
+id = "USER-1"
+statement = "スレッドのメッセージは、選び方に合う投函したメッセージ (古い順)、WM_QUIT、期限を過ぎたタイマの WM_TIMER (期限の順、何周期過ぎても一つ) の順に取り出され、取り出したタイマの期限は今より後へ進む。GetMessageA の待ちは、選び方に合うタイマの今より後の期限か、列に何か入るまでで、空回りしない。"
+owner = "crates/sake/src/win/user/mod.rs"
+types = "選び方は Filter (宛先 Target と範囲)、タイマの周期は NonZeroU64、ウィンドウのハンドルは Hwnd。CreateWindowExA・DestroyWindow が送る順は CreateStep・DestroyStep の列挙で、続きは Then の網羅した match。sake が送るメッセージは全て sake の DefWindowProcA が扱う (lint user-default)。"
+tests = ["crates/sake/tests/messages.rs::taking_follows_the_windows_order", "crates/sake/tests/window.rs::the_default_host_matches_windows", "crates/sake/tests/window.rs::any_speed_gives_the_windows_output", "crates/sake/tests/translated.rs::the_window_scenario_translated_matches_windows"]
+proofs = []
+shown = "無作為な投函・終了・タイマ・時刻の列で順序の規則が成り立つ。ウィンドウの縦断シナリオ (作成・破棄の順序、再入、範囲の指定、タイマのまとめ、TIMERPROC、WM_QUIT) が、任意の命令の速さと書き込みの遅れで Windows 実機の出力と一致する。"
+not_shown = "別のスレッドのウィンドウへの送信、入力・描画のメッセージ (WM_PAINT など) は扱わない (段階 C2・C4)。"

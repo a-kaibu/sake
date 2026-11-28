@@ -74,7 +74,7 @@ impl Windows {
         let mut cpu = Cpu::new(start.get());
         cpu.set_reg(Reg::Esp, esp.get());
         cpu.fs_base = teb.get();
-        self.threads.insert(thread, ThreadState { cpu, id, teb, stack: stack_base, stack_len, io_done, pending: None });
+        self.threads.insert(thread, ThreadState { cpu, id, teb, stack: stack_base, stack_len, io_done, pending: None, callbacks: Vec::new() });
         self.records.insert(id, ThreadRecord { thread: Some(thread), exit, code: None, handles: 0 });
         Ok(Ok(id))
     }

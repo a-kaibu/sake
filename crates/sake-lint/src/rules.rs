@@ -10,7 +10,9 @@ const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
 const API_RS: &str = "crates/sake/src/win/api.rs";
 const VM_RS: &str = "crates/sake/src/win/vm.rs";
-const PATH_RS: &str = "crates/sake/src/win/path.rs";
+/// 互換層 (関数の表と、扱わない使い方を止める所)。
+const WIN_DIR: &str = "crates/sake/src/win/";
+const USER_MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
 const APIS_TOML: &str = "docs/apis.toml";
 const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
 const PROOFS_TSV: &str = "docs/proofs.tsv";
@@ -95,6 +97,12 @@ pub const RULES: &[Rule] = &[
         about: "訳したコードは Wasm の if の中で影を初めて作らない (条件の外で作る)",
         check: jit::jit_shadow,
         breaks: &[jit::unshadowed],
+    },
+    Rule {
+        id: "user-default",
+        about: "sake が手続きへ送るメッセージは、どれも sake の DefWindowProcA が扱う",
+        check: crate::user::default_handles_sent,
+        breaks: &[crate::user::unhandled_destroy],
     },
     Rule {
         id: "node-contract",
@@ -242,6 +250,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(APIS_TOML, |text| text.replacen("args = 2", "args = 3", 1)),
             |repo| repo.edit(API_RS, |text| text.replacen("\"名前つきのイベント\"", "\"名前の付いたイベント\"", 1)),
             |repo| repo.edit(VM_RS, |text| text.replacen("\"PAGE_EXECUTE\"", "\"PAGE_EXECUTE (実行だけ)\"", 1)),
+            |repo| repo.edit(USER_MSG_RS, |text| text.replacen("\"別のスレッドのウィンドウへの送信\"", "\"別のスレッドへの送信\"", 1)),
         ],
     },
     Rule {
@@ -374,7 +383,8 @@ fn literals(text: &str) -> Vec<&str> {
 
 fn api_ledger(repo: &Repo, report: &mut Report) {
     let mut table = BTreeSet::new();
-    for line in repo.text(API_RS).lines().filter(|line| line.trim_start().starts_with("api!(\"")) {
+    let sources: Vec<(&str, &str)> = repo.under(WIN_DIR, ".rs").collect();
+    for line in sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.trim_start().starts_with("api!(\"")) {
         let quoted = literals(line);
         let inner = line.trim().trim_end_matches(',').trim_end_matches(')');
         let args = inner.rsplit(',').next().unwrap_or("").trim().to_owned();
@@ -412,8 +422,8 @@ fn api_ledger(repo: &Repo, report: &mut Report) {
         report.add(APIS_TOML, 1, format!("{}!{} (引数 {}) は実装の表に無い", extra.0, extra.1, extra.2));
     }
     // 扱わない使い方は、ゲストの誤りでも黙った近似でもなく、台帳に載せた範囲の外である。
-    for path in [API_RS, VM_RS, PATH_RS] {
-        for (at, line) in repo.text(path).lines().enumerate() {
+    for (path, text) in sources {
+        for (at, line) in text.lines().enumerate() {
             let marked = line.contains("unsupported(") || line.contains("case: \"") || line.contains("Unsupported(\"");
             if !marked {
                 continue;

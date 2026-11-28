@@ -123,6 +123,13 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   メモリのアクセスは JavaScript を通らない (実行 441 ms → 139 ms、docs/measurements.md)。受け口は
   wasmi の上で helpers と直のメモリに対する差分試験 (crates/sake-wasm/tests/adapter.rs) を持ち、
   lint の node-contract が受け口の import の名前を JavaScript と照合する。
+- C1 (済): ウィンドウとメッセージ。crates/sake/src/win/user がクラス・ウィンドウ・スレッドごとの
+  メッセージの列・タイマを持ち、win/callback.rs がゲストの手続きを呼ぶ (再入。境界の入口
+  CallbackReturn へ戻り、ESP を積む前へ戻して続き Then を処理する)。user32 の 16 関数と
+  GetModuleHandleA は台帳 (docs/apis.toml) にある。guest/window.c の出力は Windows 実機
+  (guest/window.golden、CI の windows ジョブ)・sake の実ホスト・偽ホスト (任意の速さ)・翻訳した
+  実行・Node で一致する。実機で分かったこと: DestroyWindow は WM_DESTROY の前に 0x0090 を送り、
+  DispatchMessageA は TIMERPROC の EAX を返す。台帳に USER-1、lint user-default。
 
 ## 進め方
 

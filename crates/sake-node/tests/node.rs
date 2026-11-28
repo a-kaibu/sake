@@ -11,7 +11,7 @@ mod node {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN};
 
     fn repository() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -27,7 +27,7 @@ mod node {
     fn guests(name: &str) -> PathBuf {
         let dir = repository().join("target/node-test").join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("data.txt", HEADLESS_DATA)] {
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("data.txt", HEADLESS_DATA)] {
             std::fs::write(dir.join(file), bytes).unwrap();
         }
         dir
@@ -71,6 +71,17 @@ mod node {
         // 命令の全てを V8 の上の翻訳したコードが実行した。
         assert_eq!(number(&translated.metrics, "compiled"), number(&translated.metrics, "steps"));
         assert!(number(&translated.metrics, "translated") > 0);
+    }
+
+    #[test]
+    fn the_window_scenario_on_node_matches_windows() {
+        let dir = guests("window");
+        let translated = run(&dir, "window.exe", false);
+        let reference = run(&dir, "window.exe", true);
+        let exit = i32::try_from(WINDOW_EXIT).unwrap();
+        assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(WINDOW_GOLDEN));
+        assert_eq!(translated.stdout, reference.stdout);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # 実装している Win32 の関数の台帳。
 #
-# 一つの [[api]] が crates/sake/src/win/api.rs の表 (APIS) の一行に対応する。sake-lint の
+# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs と user/api.rs の APIS) の一行に対応する。sake-lint の
 # api-ledger が、名前と引数の数の一致と、実装が「扱わない使い方」として止める全ての場合が
 # unsupported に載っていることを確かめる。
 #
@@ -162,3 +162,154 @@ args = 1
 contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。"
 unsupported = []
 verified = ["終了コード 42"]
+
+[[api]]
+module = "kernel32"
+name = "GetModuleHandleA"
+args = 1
+contract = "NULL は実行ファイルを置いた基底を返す。"
+unsupported = ["名前を指定したモジュール"]
+verified = ["window.golden: instance.ok"]
+
+[[api]]
+module = "user32"
+name = "RegisterClassA"
+args = 1
+contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。"
+unsupported = [
+    "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS 以外の様式",
+    "クラスの追加のバイト",
+    "1024 バイトを超えるウィンドウの追加のバイト",
+    "メニューの名前",
+    "アトムで指定したクラスの名前",
+    "256 バイトを超える名前",
+]
+verified = ["window.golden: class.atom, class.again, class.again.error"]
+
+[[api]]
+module = "user32"
+name = "UnregisterClassA"
+args = 2
+contract = "名前 (大文字と小文字を区別しない) かアトムとモジュールでクラスを消して TRUE。無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。"
+unsupported = ["256 バイトを超える名前"]
+verified = ["window.golden: unregister"]
+
+[[api]]
+module = "user32"
+name = "CreateWindowExA"
+args = 12
+contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可) を作る。手続きへ WM_NCCREATE (CREATESTRUCTA)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ)、WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。"
+unsupported = [
+    "隠れたポップアップ以外の様式",
+    "拡張の様式",
+    "親・持ち主・メニューの指定",
+    "CW_USEDEFAULT の位置と大きさ",
+    "システムのウィンドウクラス",
+    "WM_NCCREATE か WM_CREATE が作成を拒む",
+    "256 バイトを超える名前",
+]
+verified = ["window.golden: create: begin から create: end まで"]
+
+[[api]]
+module = "user32"
+name = "DestroyWindow"
+args = 1
+contract = "手続きへ 0x0090 (WM_UAHDESTROYWINDOW)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージを消して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。"
+unsupported = ["作成か破棄の途中のウィンドウの破棄"]
+verified = ["window.golden: destroy: begin から destroy: end まで"]
+
+[[api]]
+module = "user32"
+name = "IsWindow"
+args = 1
+contract = "ウィンドウがあれば TRUE (作成と破棄の途中も含む)。"
+unsupported = []
+verified = ["window.golden: iswindow"]
+
+[[api]]
+module = "user32"
+name = "DefWindowProcA"
+args = 4
+contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・WM_NCCALCSIZE (枠の無いポップアップなので長方形を変えない)・0x0090・WM_TIMER と WM_USER 以上は 0。無いウィンドウは 0。"
+unsupported = ["上に挙げていない WM_USER より下のメッセージ", "資源の番号の題名", "256 バイトを超える名前", "作成か破棄の途中のウィンドウの破棄"]
+verified = ["window.golden: 手続きが DefWindowProcA へ渡す全ての行"]
+
+[[api]]
+module = "user32"
+name = "GetWindowLongA"
+args = 2
+contract = "GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT (0)・GWL_ID (0)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = []
+verified = ["window.golden: userdata, userdata.new"]
+
+[[api]]
+module = "user32"
+name = "SetWindowLongA"
+args = 3
+contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["様式・モジュール・親・番号の書き換え"]
+verified = ["window.golden: userdata.old"]
+
+[[api]]
+module = "user32"
+name = "SendMessageA"
+args = 4
+contract = "同じスレッドのウィンドウの手続きをその場で呼び (入れ子にできる)、その結果を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["HWND_BROADCAST", "別のスレッドのウィンドウへの送信"]
+verified = ["window.golden: send.result, proc.inner.result, send.destroyed"]
+
+[[api]]
+module = "user32"
+name = "PostMessageA"
+args = 4
+contract = "ウィンドウの持ち主のスレッドの列 (hwnd が NULL なら呼んだスレッドの列) の後ろへ積み、待っている GetMessageA を起こして TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["HWND_BROADCAST", "WM_NULL・WM_CLOSE・WM_QUIT 以外の WM_USER より下か 0xFFFF より上のメッセージ"]
+verified = ["window.golden: post, proc.post.inside, post.destroyed"]
+
+[[api]]
+module = "user32"
+name = "PeekMessageA"
+args = 5
+contract = "投函したメッセージ (古い順)、WM_QUIT、期限を過ぎたタイマの WM_TIMER の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG へ書いて TRUE。PM_REMOVE なら取り出す (タイマは次の期限へ進む)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["PM_QS_* の指定"]
+verified = ["window.golden: peek.keep, peek, peek.empty, timer.none"]
+
+[[api]]
+module = "user32"
+name = "GetMessageA"
+args = 4
+contract = "PeekMessageA (PM_REMOVE) と同じ順で取り出す。無ければ、列に何か入るか、選び方に合うタイマの次の期限まで待つ。WM_QUIT なら 0、他は TRUE。無いウィンドウは -1 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = []
+verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread, get.quit"]
+
+[[api]]
+module = "user32"
+name = "DispatchMessageA"
+args = 1
+contract = "WM_TIMER で lParam があれば、登録したその TIMERPROC を (hwnd, WM_TIMER, 番号, ミリ秒の時刻) で呼び、手続きの EAX を返す。hwnd が NULL なら 0。他はウィンドウの手続きを呼んでその結果を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["登録していない TIMERPROC の WM_TIMER", "別のスレッドのウィンドウへのメッセージ"]
+verified = ["window.golden: dispatch, timerproc.*"]
+
+[[api]]
+module = "user32"
+name = "PostQuitMessage"
+args = 1
+contract = "呼んだスレッドの列に終了コードを置き、待っている GetMessageA を起こす。WM_QUIT は投函したメッセージが無いときに取り出される。"
+unsupported = []
+verified = ["window.golden: get.quit, get.quit.msg, get.quit.wparam"]
+
+[[api]]
+module = "user32"
+name = "SetTimer"
+args = 4
+contract = "周期 (USER_TIMER_MINIMUM から USER_TIMER_MAXIMUM へ丸める) のタイマを置いて番号を返す。同じウィンドウと番号のタイマは置き換える。hwnd が NULL なら、既存のスレッドのタイマの番号でなければ新しい番号を作る。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["別のスレッドのウィンドウのタイマ", "ウィンドウのタイマの番号 0"]
+verified = ["window.golden: timer.set, timer.thread"]
+
+[[api]]
+module = "user32"
+name = "KillTimer"
+args = 2
+contract = "タイマを消して TRUE。無ければ FALSE と ERROR_INVALID_PARAMETER。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = []
+verified = ["window.golden: timer.kill, timer.kill.again, timer.kill.again.error, timer.thread.kill"]

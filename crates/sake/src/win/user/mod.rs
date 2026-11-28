@@ -1,0 +1,388 @@
+//! ウィンドウとメッセージ (user32): ウィンドウクラス、ウィンドウ、スレッドごとのメッセージの列、
+//! タイマ。
+//!
+//! ここはゲストのメモリにも実行器にも触れない状態と規則だけを持つ。関数の処理は [`api`] と
+//! [`msg`]、ゲストの手続きの呼び出し (再入) は [`super::callback`] が持つ。
+//!
+//! メッセージを取り出す順序は Windows と同じく、投函したメッセージ、WM_QUIT、期限を過ぎた
+//! タイマの順である (同じ順のうちでは古いものから)。タイマの WM_TIMER は列に積まず、取り出す
+//! ときに作る。期限を何周期過ぎても一つだけ作り、取り出したら次の期限を周期の倍数だけ先へ
+//! 進める。
+
+pub mod api;
+pub mod msg;
+
+use std::collections::{BTreeMap, VecDeque};
+use std::num::NonZeroU64;
+
+use kome::{Instant, ObjectId, ThreadId};
+
+/// WM_QUIT。
+pub const WM_QUIT: u32 = 0x0012;
+/// WM_TIMER。
+pub const WM_TIMER: u32 = 0x0113;
+/// タイマの最も短い周期 (USER_TIMER_MINIMUM、ミリ秒)。
+pub const TIMER_MINIMUM: u32 = 0x0A;
+/// タイマの最も長い周期 (USER_TIMER_MAXIMUM、ミリ秒)。
+pub const TIMER_MAXIMUM: u32 = 0x7FFF_FFFF;
+/// 最初のクラスのアトム。
+const FIRST_ATOM: u16 = 0xC000;
+/// 最初のウィンドウのハンドル。
+const FIRST_HWND: u32 = 0x0001_0002;
+/// ウィンドウの無いタイマに作る最初の番号。
+const FIRST_THREAD_TIMER: u32 = 0x7FFF;
+
+/// ウィンドウのハンドル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Hwnd(pub u32);
+
+/// 時刻をミリ秒 (32 ビットで回る) にする。MSG の time と TIMERPROC の引数。
+#[must_use]
+pub fn millis(now: Instant) -> u32 {
+    let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
+    u32::from_le_bytes([b0, b1, b2, b3])
+}
+
+/// 一つのメッセージ (MSG の時刻と位置を除く)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Message {
+    /// 宛先のウィンドウ。0 ならスレッドへのメッセージ。
+    pub hwnd: u32,
+    /// 番号。
+    pub message: u32,
+    /// 引数。
+    pub wparam: u32,
+    /// 引数。
+    pub lparam: u32,
+    /// 投函した時刻 (ミリ秒)。
+    pub time: u32,
+}
+
+/// 取り出すメッセージの選び方 (GetMessageA・PeekMessageA の hwnd・first・last)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Filter {
+    /// 宛先。
+    pub target: Target,
+    /// 番号の範囲 (両端を含む)。`None` なら全て。
+    pub range: Option<(u32, u32)>,
+}
+
+/// 取り出すメッセージの宛先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// 全て (hwnd が NULL)。
+    Any,
+    /// スレッドへのメッセージだけ (hwnd が -1)。
+    Thread,
+    /// このウィンドウへのメッセージだけ。
+    Window(Hwnd),
+}
+
+impl Filter {
+    /// `first`・`last` から作る。両方 0 なら全ての番号。
+    #[must_use]
+    pub const fn new(target: Target, first: u32, last: u32) -> Filter {
+        Filter { target, range: if first == 0 && last == 0 { None } else { Some((first, last)) } }
+    }
+
+    /// `hwnd` 宛ての `message` を選ぶか。
+    #[must_use]
+    pub const fn accepts(&self, hwnd: u32, message: u32) -> bool {
+        let target = match self.target {
+            Target::Any => true,
+            Target::Thread => hwnd == 0,
+            Target::Window(window) => window.0 == hwnd,
+        };
+        let range = match self.range {
+            None => true,
+            Some((first, last)) => first <= message && message <= last,
+        };
+        target && range
+    }
+}
+
+/// ウィンドウクラス。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Class {
+    /// 名前 (大文字にした ASCII で比べる)。
+    pub key: Vec<u8>,
+    /// アトム。
+    pub atom: u16,
+    /// 登録したモジュール。
+    pub instance: u32,
+    /// ウィンドウの手続き。
+    pub proc_addr: u32,
+    /// CS_* の様式。
+    pub style: u32,
+    /// ウィンドウごとの追加のバイト数。
+    pub window_extra: u32,
+    /// 背景のブラシ。
+    pub background: u32,
+    /// このクラスの生きているウィンドウの数。
+    pub windows: u32,
+}
+
+/// ウィンドウの寿命の段階。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Life {
+    /// CreateWindowExA の途中。
+    Creating,
+    /// 作り終えた。
+    Alive,
+    /// DestroyWindow の途中。
+    Destroying,
+}
+
+/// 長方形 (left, top, right, bottom)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rect {
+    /// 左。
+    pub left: i32,
+    /// 上。
+    pub top: i32,
+    /// 右。
+    pub right: i32,
+    /// 下。
+    pub bottom: i32,
+}
+
+impl Rect {
+    /// RECT の 16 バイト。
+    #[must_use]
+    pub fn bytes(self) -> [u8; 16] {
+        let mut out = [0u8; 16];
+        for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip([self.left, self.top, self.right, self.bottom]) {
+            slot.copy_from_slice(&value.to_le_bytes());
+        }
+        out
+    }
+
+    /// RECT の 16 バイトから。
+    #[must_use]
+    pub fn from_bytes(bytes: [u8; 16]) -> Rect {
+        let word = |at: usize| -> i32 {
+            let mut four = [0u8; 4];
+            if let Some(part) = bytes.get(at..at.saturating_add(4)) {
+                four.copy_from_slice(part);
+            }
+            i32::from_le_bytes(four)
+        };
+        Rect { left: word(0), top: word(4), right: word(8), bottom: word(12) }
+    }
+
+    /// 幅と高さ (負なら 0)。
+    #[must_use]
+    pub fn size(self) -> (u32, u32) {
+        let span = |from: i32, to: i32| u32::try_from(i64::from(to).saturating_sub(i64::from(from))).unwrap_or(0);
+        (span(self.left, self.right), span(self.top, self.bottom))
+    }
+}
+
+/// 一つのウィンドウ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Window {
+    /// クラスのアトム。
+    pub atom: u16,
+    /// 作ったスレッド (メッセージの列の持ち主)。
+    pub thread: ThreadId,
+    /// ウィンドウの手続き。
+    pub proc_addr: u32,
+    /// WS_* の様式。
+    pub style: u32,
+    /// WS_EX_* の様式。
+    pub ex_style: u32,
+    /// 作成に渡したモジュール。
+    pub instance: u32,
+    /// 画面の座標のウィンドウの長方形。
+    pub window: Rect,
+    /// 画面の座標のクライアントの長方形。
+    pub client: Rect,
+    /// 題名 (ANSI のバイト列)。
+    pub text: Vec<u8>,
+    /// GWL_USERDATA。
+    pub user_data: u32,
+    /// クラスが決めた追加のバイト。
+    pub extra: Vec<u8>,
+    /// 寿命の段階。
+    pub life: Life,
+}
+
+/// タイマ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Timer {
+    /// 持ち主のスレッド。
+    pub thread: ThreadId,
+    /// ウィンドウ (0 ならスレッドのタイマ)。
+    pub hwnd: u32,
+    /// 番号。
+    pub id: u32,
+    /// 周期 (ナノ秒)。
+    pub period: NonZeroU64,
+    /// 次の期限。
+    pub due: Instant,
+    /// TIMERPROC (0 なら無し)。
+    pub proc_addr: u32,
+    /// 作った順 (期限が同じなら先に作ったものから)。
+    pub order: u64,
+}
+
+impl Timer {
+    /// 期限を、`now` より後になるまで周期の倍数だけ進める。
+    pub fn restart(&mut self, now: Instant) {
+        let late = now.nanos().saturating_sub(self.due.nanos());
+        let periods = (late / self.period).saturating_add(1);
+        self.due = Instant::from_nanos(self.due.nanos().saturating_add(periods.saturating_mul(self.period.get())));
+    }
+}
+
+/// スレッドのメッセージの列。
+#[derive(Debug)]
+pub struct Queue {
+    /// 投函したメッセージ。
+    pub posted: VecDeque<Message>,
+    /// PostQuitMessage の終了コード。
+    pub quit: Option<u32>,
+    /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
+    pub wake: ObjectId,
+}
+
+/// user32 の状態。
+#[derive(Debug, Default)]
+pub struct User {
+    /// 登録したクラス。アトムから。
+    pub classes: BTreeMap<u16, Class>,
+    /// ウィンドウ。
+    pub windows: BTreeMap<Hwnd, Window>,
+    /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
+    pub queues: BTreeMap<ThreadId, Queue>,
+    /// タイマ。
+    pub timers: Vec<Timer>,
+    /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
+    pub creating: BTreeMap<Hwnd, [u32; 12]>,
+    next_atom: u16,
+    next_hwnd: u32,
+    next_thread_timer: u32,
+    next_order: u64,
+}
+
+/// クラスの名前を比べるための形 (ASCII の大文字)。
+#[must_use]
+pub fn class_key(name: &[u8]) -> Vec<u8> {
+    name.to_ascii_uppercase()
+}
+
+impl User {
+    /// 名前とモジュールでクラスを探す。
+    #[must_use]
+    pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
+        self.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
+    }
+
+    /// 次のアトム。尽きたら `None`。
+    pub fn take_atom(&mut self) -> Option<u16> {
+        let atom = if self.next_atom == 0 { FIRST_ATOM } else { self.next_atom };
+        self.next_atom = atom.checked_add(1)?;
+        Some(atom)
+    }
+
+    /// 次のウィンドウのハンドル。尽きたら `None`。
+    pub fn take_hwnd(&mut self) -> Option<Hwnd> {
+        let hwnd = if self.next_hwnd == 0 { FIRST_HWND } else { self.next_hwnd };
+        self.next_hwnd = hwnd.checked_add(2)?;
+        Some(Hwnd(hwnd))
+    }
+
+    /// 生きている (作成と破棄の途中も含む) ウィンドウ。
+    #[must_use]
+    pub fn window(&self, hwnd: u32) -> Option<&Window> {
+        self.windows.get(&Hwnd(hwnd))
+    }
+
+    /// タイマを置く。同じ持ち主・ウィンドウ・番号のタイマがあれば置き換える。スレッドのタイマで
+    /// 番号が既存のどれでもなければ、新しい番号を作る。置いた番号を返す。尽きたら `None`。
+    pub fn set_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32, millis: u32, proc_addr: u32, now: Instant) -> Option<u32> {
+        let millis = millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM);
+        let period = NonZeroU64::new(u64::from(millis).saturating_mul(1_000_000))?;
+        let due = Instant::from_nanos(now.nanos().saturating_add(period.get()));
+        let order = self.next_order;
+        self.next_order = order.saturating_add(1);
+        let existing = self.timers.iter_mut().find(|timer| timer.thread == thread && timer.hwnd == hwnd && timer.id == id && (hwnd != 0 || id != 0));
+        if let Some(timer) = existing {
+            *timer = Timer { thread, hwnd, id, period, due, proc_addr, order };
+            return Some(id);
+        }
+        let id = if hwnd == 0 {
+            let fresh = if self.next_thread_timer == 0 { FIRST_THREAD_TIMER } else { self.next_thread_timer };
+            self.next_thread_timer = fresh.checked_sub(1).filter(|next| *next > 0)?;
+            fresh
+        } else {
+            id
+        };
+        self.timers.push(Timer { thread, hwnd, id, period, due, proc_addr, order });
+        Some(id)
+    }
+
+    /// タイマを外す。あったか。
+    pub fn kill_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32) -> bool {
+        let before = self.timers.len();
+        self.timers.retain(|timer| !(timer.thread == thread && timer.hwnd == hwnd && timer.id == id));
+        self.timers.len() != before
+    }
+
+    /// `thread` のタイマのうち `filter` が選ぶもので最も近い期限。
+    #[must_use]
+    pub fn next_due(&self, thread: ThreadId, filter: Filter) -> Option<Instant> {
+        self.timers.iter().filter(|timer| timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER)).map(|timer| timer.due).min()
+    }
+
+    /// `thread` の列から `filter` に合うメッセージを一つ選ぶ。`remove` なら取り出す (タイマは
+    /// 次の期限へ進める)。列が無ければ空とみなす。
+    pub fn take(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
+        if let Some(queue) = self.queues.get_mut(&thread) {
+            if let Some(at) = queue.posted.iter().position(|message| filter.accepts(message.hwnd, message.message)) {
+                return if remove { queue.posted.remove(at) } else { queue.posted.get(at).copied() };
+            }
+            if let Some(code) = queue.quit {
+                if remove {
+                    queue.quit = None;
+                }
+                return Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: millis(now) });
+            }
+        }
+        let due = self
+            .timers
+            .iter_mut()
+            .filter(|timer| timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER))
+            .min_by_key(|timer| (timer.due, timer.order))?;
+        let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: millis(now) };
+        if remove {
+            due.restart(now);
+        }
+        Some(message)
+    }
+
+    /// ウィンドウを忘れる。そのタイマと、列に残ったそのウィンドウ宛てのメッセージも消す。
+    pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
+        let window = self.windows.remove(&hwnd)?;
+        self.timers.retain(|timer| timer.hwnd != hwnd.0);
+        for queue in self.queues.values_mut() {
+            queue.posted.retain(|message| message.hwnd != hwnd.0);
+        }
+        if let Some(class) = self.classes.get_mut(&window.atom) {
+            class.windows = class.windows.saturating_sub(1);
+        }
+        Some(window)
+    }
+
+    /// スレッドが終わった。そのウィンドウ (メッセージは送らない) とタイマを消し、列を返す
+    /// (資源は呼び出し側が手放す)。
+    pub fn thread_exited(&mut self, thread: ThreadId) -> Option<Queue> {
+        let owned: Vec<Hwnd> = self.windows.iter().filter(|(_, window)| window.thread == thread).map(|(hwnd, _)| *hwnd).collect();
+        for hwnd in owned {
+            self.creating.remove(&hwnd);
+            self.forget(hwnd);
+        }
+        self.timers.retain(|timer| timer.thread != thread);
+        self.queues.remove(&thread)
+    }
+}

@@ -5,11 +5,13 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
+pub mod callback;
 mod calls;
 pub mod error;
 pub mod handles;
 pub mod path;
 mod threads;
+pub mod user;
 pub mod vm;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -134,8 +136,10 @@ impl Env<'_> {
 enum GateTarget {
     /// スレッドの開始関数からの復帰。
     ThreadReturn,
-    /// 実装している関数 ([`api::APIS`] の添字)。
-    Api(usize),
+    /// 手続きの呼び出し ([`callback`]) からの復帰。
+    CallbackReturn,
+    /// 実装している関数 ([`api::TABLES`] の表の番号と位置)。
+    Api(usize, usize),
     /// 実装していない関数。
     Missing { module: String, symbol: String },
 }
@@ -166,6 +170,13 @@ pub enum Direction {
 pub enum Pending {
     /// `WaitForSingleObject` の待機。
     Wait,
+    /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
+    Message {
+        /// MSG を書く場所。
+        msg: Va,
+        /// 取り出すメッセージの選び方。
+        filter: user::Filter,
+    },
     /// 同期の読み書き。
     Transfer {
         /// kome の要求。
@@ -196,6 +207,8 @@ struct ThreadState {
     /// 同期の読み書きの終端を知らせる資源。
     io_done: ObjectId,
     pending: Option<(Pending, Frame)>,
+    /// 呼び出し中のゲストの手続き (内側が最後)。
+    callbacks: Vec<callback::Saved>,
 }
 
 /// スレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
@@ -219,6 +232,8 @@ pub enum Reply {
     Ended,
     /// ゲストの中で例外を起こす。
     Raise(Exception),
+    /// ゲストの関数を呼び、戻ったら続きを処理する。
+    Call(callback::Callback),
 }
 
 /// 一つの Windows プロセス。
@@ -242,6 +257,10 @@ pub struct Windows {
     std_handles: [Handle; 3],
     exit: Option<u32>,
     exception: Option<Exception>,
+    /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
+    image_base: u32,
+    /// ウィンドウとメッセージ。
+    user: user::User,
 }
 
 fn state(what: &'static str) -> End {
@@ -280,7 +299,7 @@ impl Windows {
 
         let mut win = Windows {
             process,
-            gates: vec![GateTarget::ThreadReturn],
+            gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn],
             handles: Handles::default(),
             files: Files::default(),
             regions: BTreeMap::new(),
@@ -294,9 +313,12 @@ impl Windows {
             std_handles: [Handle(0); 3],
             exit: None,
             exception: None,
+            image_base: 0,
+            user: user::User::default(),
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let base = load::place(env, process, image, |import| win.bind(import))?;
+        win.image_base = base.get();
 
         let peb = win.system_page(env)?.map_err(End::Limit)?;
         env.mem(process, |mem| mem.write_u32(peb.wrapping_add(PEB_IMAGE_BASE), base.get()))?
@@ -360,11 +382,11 @@ impl Windows {
         let module = import.module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").unwrap_or(&module);
         let known = match &import.symbol {
-            Symbol::Name(name) => api::APIS.iter().position(|spec| spec.module == module && spec.name == name),
+            Symbol::Name(name) => api::find(module, name),
             Symbol::Ordinal(_) => None,
         };
         let target = match known {
-            Some(index) => GateTarget::Api(index),
+            Some((table, index)) => GateTarget::Api(table, index),
             None => GateTarget::Missing {
                 module: import.module.clone(),
                 symbol: match &import.symbol {

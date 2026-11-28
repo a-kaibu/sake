@@ -33,6 +33,18 @@ impl WinError {
     pub const OPERATION_ABORTED: WinError = WinError(995);
     /// ERROR_NOACCESS
     pub const NOACCESS: WinError = WinError(998);
+    /// ERROR_INVALID_WINDOW_HANDLE
+    pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
+    /// ERROR_CANNOT_FIND_WND_CLASS
+    pub const CANNOT_FIND_WND_CLASS: WinError = WinError(1407);
+    /// ERROR_CLASS_ALREADY_EXISTS
+    pub const CLASS_ALREADY_EXISTS: WinError = WinError(1410);
+    /// ERROR_CLASS_DOES_NOT_EXIST
+    pub const CLASS_DOES_NOT_EXIST: WinError = WinError(1411);
+    /// ERROR_CLASS_HAS_WINDOWS
+    pub const CLASS_HAS_WINDOWS: WinError = WinError(1412);
+    /// ERROR_INVALID_INDEX
+    pub const INVALID_INDEX: WinError = WinError(1413);
     /// ERROR_NO_SYSTEM_RESOURCES
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
 }

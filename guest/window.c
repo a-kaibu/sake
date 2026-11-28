@@ -202,7 +202,9 @@ void entry(void) {
         line("dispatch", (DWORD)DispatchMessageA(&msg));
     }
     line("timer.kill", (DWORD)KillTimer(window, 7));
+    SetLastError(0);
     line("timer.kill.again", (DWORD)KillTimer(window, 7));
+    line("timer.kill.again.error", GetLastError());
     line("timer.none", (DWORD)PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE));
 
     /* 待つ GetMessageA: 次の WM_TIMER まで待つ。周期ごとに届く。 */

@@ -45,6 +45,7 @@ proc depth=0x00000000 msg=0x00000113 wparam=0x00000007 lparam=0x00000000
 dispatch=0x00000000
 timer.kill=0x00000001
 timer.kill.again=0x00000000
+timer.kill.again.error=0x00000057
 timer.none=0x00000000
 timer.set=0x00000008
 get.wait=0x00000001
@@ -62,10 +63,11 @@ get.thread.proc=0x00000001
 timerproc.hwnd=0x00000000
 timerproc.msg=0x00000113
 timerproc.id=0x00000001
-dispatch=0x00000000
+dispatch=0x00000001
 timerproc.calls=0x00000001
 timer.thread.kill=0x00000001
 destroy: begin
+proc depth=0x00000000 msg=0x00000090
 proc depth=0x00000000 msg=0x00000002
 proc depth=0x00000000 msg=0x00000082
 destroy=0x00000001

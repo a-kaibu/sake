@@ -17,6 +17,7 @@ mod scope;
 mod size;
 #[cfg(test)]
 mod tests;
+mod user;
 mod weekly;
 mod words;
 

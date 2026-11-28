@@ -21,12 +21,13 @@ impl Windows {
                 env.kernel.terminate_thread(thread, ExitCode::new(u64::from(cpu.reg(Reg::Eax))))?;
                 return Ok(());
             }
+            GateTarget::CallbackReturn => return self.callback_returned(env, thread),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
-            GateTarget::Api(index) => index,
+            GateTarget::Api(table, index) => (table, index),
         };
-        let spec = api::APIS.get(index).ok_or(state("関数の表に無い入口"))?;
+        let spec = api::get(index.0, index.1).ok_or(state("関数の表に無い入口"))?;
         let esp = Va::new(cpu.reg(Reg::Esp));
         let mut args = [0u32; api::MAX_ARGS];
         let count = usize::from(spec.args).min(api::MAX_ARGS);
@@ -45,15 +46,8 @@ impl Windows {
         };
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: args.get(..count).ok_or(state("引数の数"))? };
-        match (spec.call)(self, env, &call)? {
-            Reply::Return(value) => self.resume(env, thread, frame, value),
-            Reply::Block(pending) => {
-                self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
-                Ok(())
-            }
-            Reply::Ended => Ok(()),
-            Reply::Raise(exception) => self.raise(env, thread, exception),
-        }
+        let reply = (spec.call)(self, env, &call)?;
+        self.reply(env, thread, frame, reply)
     }
 
     /// 関数から `value` を返して、スレッドを実行待ちへ戻す。
@@ -92,6 +86,13 @@ impl Windows {
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         match pending {
             Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
+            Pending::Message { msg, filter } => {
+                if matches!(outcome, WaitOutcome::Interrupted) {
+                    return Err(state("中断を受け付けない待機が中断された"));
+                }
+                let reply = user::msg::retrieve(self, env, thread, msg, filter)?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::Transfer { io, error, fault, settled, file: _, direction: _, count: _ } => {
                 if !settled || !matches!(outcome, WaitOutcome::Signaled { .. }) {
                     return Err(state("終端していない読み書きの待機が解けた"));
@@ -193,7 +194,11 @@ impl Windows {
             }
         }
         let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
+        let queue = self.user.thread_exited(thread);
         if alive {
+            if let Some(queue) = queue {
+                env.kernel.release_object(self.process, queue.wake)?;
+            }
             self.unmap(env, entry.stack, entry.stack_len)?;
             self.unmap(env, entry.teb, PAGE)?;
             env.kernel.release_object(self.process, entry.io_done)?;
