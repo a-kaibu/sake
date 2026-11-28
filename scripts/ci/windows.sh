@@ -11,9 +11,9 @@ cd "$(dirname "$0")/../.."
 
 # 実機と比べるゲスト。guest/ の全ての .golden がここにある (sake-lint の golden-on-windows)。
 guests=(headless window gdi audio input gui)
-# sake (実ホスト) へ渡す設定。CI の Windows には音の装置が無いので、音の装置の有無で出力の変わる
-# gui は装置を無くして比べる。
-declare -A options=([gui]="--speakers none")
+# sake (実ホスト) へ渡すゲストごとの設定。CI の Windows には仮想の音声装置を入れる
+# (scripts/ci/audio-device.ps1) ので、どのゲストも既定の設定 (仮想の装置が一つ) で比べる。
+declare -A options=()
 
 out="target/guest"
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"

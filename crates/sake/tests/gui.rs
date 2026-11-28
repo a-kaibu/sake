@@ -1,9 +1,10 @@
 //! 小さな GUI (guest/gui.c と sake::win::user::paint・sake::win::gdi::surface::Region)。
 //!
-//! - 縦断シナリオ: 音の装置の無い偽のホストで、ゲストの出力が Windows 実機 (`guest/gui.golden`、
-//!   音の装置の無い CI) と同じ。ホストへ見せた画面は、ゲストが GetPixel で読んだ色と同じ。
-//! - 音の装置のあるホスト: 'S' のキーで鳴らした音が CALLBACK_WINDOW の通知と一緒に届き、ホストの
-//!   Speaker が同じ PCM を受ける。出力の違いは音の行だけ。
+//! - 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (`guest/gui.golden`、仮想の音声装置を
+//!   入れた CI) と同じ。'S' のキーで鳴らした音が CALLBACK_WINDOW の通知と一緒に届き、ホストの
+//!   Speaker が同じ PCM を受ける。ホストへ見せた画面は、ゲストが GetPixel で読んだ色と同じ。
+//! - 音の装置の無いホスト: 出力の違いは音の行だけで、装置の無い Windows 実機 (CI に装置を入れる前に
+//!   測った) と同じく、数は 0、開くと MMSYSERR_BADDEVICEID。
 //! - 記録と再生: 無作為な時刻のホストの入力を受けた GUI の実行を記録し、再生すると同じ実行になる。
 //! - 領域の性質試験: 足した矩形の和と重なりが画素の集合の模型と一致し、矩形は互いに重ならない。
 
@@ -35,12 +36,16 @@ mod gui {
     #[test]
     fn the_gui_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, GUI, without_speakers());
+        let outcome = run(&mut host, GUI, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: GUI_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(GUI_GOLDEN));
         assert!(host.stderr().is_empty());
-        assert!(host.sounds().is_empty());
+        let square: Vec<u8> = (0..400u32).map(|i| if (i / 10) % 2 != 0 { 0xC0 } else { 0x40 }).collect();
+        let played: Vec<u8> = host.sounds().iter().flat_map(|sound| if let Sound::Play { bytes, .. } = sound { bytes.clone() } else { Vec::new() }).collect();
+        assert_eq!(played, square);
+        assert!(matches!(host.sounds().first(), Some(Sound::Open { format: SoundFormat { rate: 8000, channels: 1, bits: 8 }, .. })));
+        assert!(matches!(host.sounds().last(), Some(Sound::Close { .. })));
     }
 
     /// ホストへ見せた最後の画面は、ゲストが最後に GetPixel で読んだ色 (guest/gui.golden の
@@ -67,12 +72,11 @@ mod gui {
         assert!(host.frames().len() <= releases);
     }
 
-    /// 音の装置があれば 'S' で鳴らし、通知 (MM_WOM_OPEN・MM_WOM_DONE・MM_WOM_CLOSE) が届く。
-    /// 出力の違いは音の行だけで、ホストは書いた PCM を受ける。
+    /// 音の装置が無ければ 'S' で開けず、通知も音も無い。出力の違いは音の行だけ。
     #[test]
-    fn with_a_speaker_the_sound_reaches_the_host() {
+    fn without_a_speaker_only_the_sound_lines_differ() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, GUI, Options::default());
+        let outcome = run(&mut host, GUI, without_speakers());
         assert_eq!(outcome.end, End::Exited { code: GUI_EXIT, exception: None });
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         let golden = String::from_utf8_lossy(GUI_GOLDEN).into_owned();
@@ -81,25 +85,8 @@ mod gui {
         let expected: Vec<&str> = golden.lines().filter(|line| !sound(line)).collect();
         assert_eq!(quiet, expected);
         let sounds: Vec<&str> = stdout.lines().filter(sound).collect();
-        assert_eq!(
-            sounds,
-            [
-                "sound.devices=0x00000001",
-                "sound.open=0x00000000",
-                "sound.prepare=0x00000000",
-                "sound.write=0x00000000",
-                "proc depth=0x00000000 msg=0x000003bb wparam=handle lparam=0",
-                "proc depth=0x00000000 msg=0x000003bd wparam=handle lparam=header",
-                "sound.unprepare=0x00000000",
-                "sound.close=0x00000000",
-                "proc depth=0x00000000 msg=0x000003bc wparam=handle lparam=0",
-            ]
-        );
-        let square: Vec<u8> = (0..400u32).map(|i| if (i / 10) % 2 != 0 { 0xC0 } else { 0x40 }).collect();
-        let played: Vec<u8> = host.sounds().iter().flat_map(|sound| if let Sound::Play { bytes, .. } = sound { bytes.clone() } else { Vec::new() }).collect();
-        assert_eq!(played, square);
-        assert!(matches!(host.sounds().first(), Some(Sound::Open { format: SoundFormat { rate: 8000, channels: 1, bits: 8 }, .. })));
-        assert!(matches!(host.sounds().last(), Some(Sound::Close { .. })));
+        assert_eq!(sounds, ["sound.devices=0x00000000", "sound.open=0x00000002"]);
+        assert!(host.sounds().is_empty());
     }
 
     fn event() -> impl Strategy<Value = InputEvent> {

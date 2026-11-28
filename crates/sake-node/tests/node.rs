@@ -111,13 +111,18 @@ mod node {
         assert_eq!(translated.stdout, reference.stdout);
     }
 
-    /// 音の装置の無い Node のホストで、GUI のシナリオ (描画・入力・音) が Windows 実機と同じ。
+    /// Node のホストで、GUI のシナリオ (描画・入力・音) が Windows 実機と同じ。音の装置の無い
+    /// 設定 (--speakers none) は、音の行の他は同じ。
     #[test]
     fn the_gui_scenario_on_node_matches_windows() {
         let dir = guests("gui");
-        let none = ["--speakers", "none"];
-        let translated = run_args(&dir, "gui.exe", false, &none);
-        let reference = run_args(&dir, "gui.exe", true, &none);
+        let translated = run_args(&dir, "gui.exe", false, &[]);
+        let reference = run_args(&dir, "gui.exe", true, &[]);
+        let quiet = run_args(&dir, "gui.exe", false, &["--speakers", "none"]);
+        let sound = |line: &&str| line.starts_with("sound.") || line.contains("msg=0x000003b");
+        let quiet = String::from_utf8_lossy(&quiet.stdout).into_owned();
+        let golden = String::from_utf8_lossy(GUI_GOLDEN).into_owned();
+        assert_eq!(quiet.lines().filter(|line| !sound(line)).collect::<Vec<_>>(), golden.lines().filter(|line| !sound(line)).collect::<Vec<_>>());
         let exit = i32::try_from(GUI_EXIT).unwrap();
         assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(GUI_GOLDEN));

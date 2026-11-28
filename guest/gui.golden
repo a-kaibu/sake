@@ -126,14 +126,21 @@ apart.left=0x00ff00ff
 apart.gap=0x00604020
 apart.right=0x00ff00ff
 apart.release=0x00000001
-sound.devices=0x00000000
+sound.devices=0x00000001
 send=0x00000002
 after.sound
 proc depth=0x00000000 msg=0x00000100 wparam=0x00000053
-sound.open=0x00000002
+sound.open=0x00000000
+sound.prepare=0x00000000
+sound.write=0x00000000
 proc depth=0x00000000 msg=0x00000102 wparam=0x00000073
+proc depth=0x00000000 msg=0x000003bb wparam=handle lparam=0
 proc depth=0x00000000 msg=0x00000101 wparam=0x00000053
 after.sound.done
+proc depth=0x00000000 msg=0x000003bd wparam=handle lparam=header
+sound.unprepare=0x00000000
+sound.close=0x00000000
+proc depth=0x00000000 msg=0x000003bc wparam=handle lparam=0
 proc depth=0x00000000 msg=0x00000090
 proc depth=0x00000000 msg=0x00000046
 proc depth=0x00000000 msg=0x00000047

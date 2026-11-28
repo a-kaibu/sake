@@ -93,13 +93,13 @@ mod session {
 
     #[test]
     fn the_gui_scenario_through_a_session_matches_windows() {
-        let session = start(GUI, FakeHost::new(Behavior::default()), quiet(), Flow::default());
+        let session = start(GUI, FakeHost::new(Behavior::default()), Options::default(), Flow::default());
         let (ended, taken) = drive(session, &[10_000], Wait::Return);
         assert_eq!(ended.outcome.end, End::Exited { code: GUI_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(GUI_GOLDEN));
         // 出力は接続が持ち、ホストへは渡さない。
         assert!(ended.host.frames().is_empty());
-        let (_, expected) = reference(GUI, FakeHost::new(Behavior::default()), quiet());
+        let (_, expected) = reference(GUI, FakeHost::new(Behavior::default()), Options::default());
         same_outputs(&taken, &expected);
     }
 
