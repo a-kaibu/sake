@@ -28,8 +28,39 @@ const fn i(value: u32) -> i32 {
     value.cast_signed()
 }
 
-fn update(result: u32, update: Update) -> [i32; 3] {
-    [i(result), i(update.mask()), i(update.value())]
+/// 演算の import の引数の数の上限。
+pub const MAX_ARGS: usize = 5;
+/// 演算の import の結果の数の上限 (掛け算と割り算の 5)。
+pub const MAX_RESULTS: usize = 5;
+
+/// どの import の引数と結果も上限 (5) に収まる。
+const _: () = {
+    assert!(MAX_ARGS == 5 && MAX_RESULTS == 5);
+    let mut rest: &[Import] = &Import::ALL;
+    while let [first, more @ ..] = rest {
+        let (params, results) = first.arity();
+        assert!(params <= 5 && results <= 5);
+        rest = more;
+    }
+};
+
+/// 演算の結果 (先頭の `len` 個)。呼び出しごとに確保しない。
+struct Out {
+    values: [i32; MAX_RESULTS],
+    len: usize,
+}
+
+fn out<const N: usize>(values: [i32; N]) -> Out {
+    const { assert!(N <= MAX_RESULTS) };
+    let mut all = [0; MAX_RESULTS];
+    for (slot, value) in all.iter_mut().zip(values) {
+        *slot = value;
+    }
+    Out { values: all, len: N }
+}
+
+fn update(result: u32, update: Update) -> Out {
+    out([i(result), i(update.mask()), i(update.value())])
 }
 
 /// 演算の import `import` を引数 `args` で呼び、結果を `results` へ書く。
@@ -40,42 +71,42 @@ pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), Bad
     }
     let arg = |at: usize| args.get(at).copied().ok_or(BadCall::Arity(import));
     let width = || width_from(arg(0)?).ok_or(BadCall::Code(import));
-    let out: Vec<i32> = match import {
+    let done: Out = match import {
         Import::Load | Import::Store => return Err(BadCall::Memory(import)),
         Import::Add => {
             let (result, change) = alu::add(width()?, u(arg(1)?), u(arg(2)?), arg(3)? != 0);
-            update(result, change).to_vec()
+            update(result, change)
         }
         Import::Sub => {
             let (result, change) = alu::sub(width()?, u(arg(1)?), u(arg(2)?), arg(3)? != 0);
-            update(result, change).to_vec()
+            update(result, change)
         }
         Import::Logic => {
             let (result, change) = alu::logic(width()?, u(arg(1)?));
-            update(result, change).to_vec()
+            update(result, change)
         }
         Import::Inc => {
             let (result, change) = alu::inc(width()?, u(arg(1)?));
-            update(result, change).to_vec()
+            update(result, change)
         }
         Import::Dec => {
             let (result, change) = alu::dec(width()?, u(arg(1)?));
-            update(result, change).to_vec()
+            update(result, change)
         }
         Import::Neg => {
             let (result, change) = alu::neg(width()?, u(arg(1)?));
-            update(result, change).to_vec()
+            update(result, change)
         }
         Import::Shift => {
             let op = shift_from(arg(0)?).ok_or(BadCall::Code(import))?;
             let width = width_from(arg(1)?).ok_or(BadCall::Code(import))?;
             let (result, change) = alu::shift(op, width, u(arg(2)?), u(arg(3)?), Flags::from_bits(u(arg(4)?)));
-            update(result, change).to_vec()
+            update(result, change)
         }
         Import::DoubleShift => {
             let width = width_from(arg(1)?).ok_or(BadCall::Code(import))?;
             let (result, change) = alu::double_shift(arg(0)? != 0, width, u(arg(2)?), u(arg(3)?), u(arg(4)?));
-            update(result, change).to_vec()
+            update(result, change)
         }
         Import::MulDiv => {
             let op = muldiv_from(arg(0)?).ok_or(BadCall::Code(import))?;
@@ -88,33 +119,34 @@ pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), Bad
                 MulDiv::Idiv => alu::idiv(width, low, high, src),
             };
             match done {
-                Ok((pair, change)) => vec![0, i(pair.low), i(pair.high), i(change.mask()), i(change.value())],
-                Err(error) => vec![divide_code(Err(error)), 0, 0, 0, 0],
+                Ok((pair, change)) => out([0, i(pair.low), i(pair.high), i(change.mask()), i(change.value())]),
+                Err(error) => out([divide_code(Err(error)), 0, 0, 0, 0]),
             }
         }
         Import::ImulTruncating => {
             let (result, change) = alu::imul_truncating(width_from(arg(0)?).ok_or(BadCall::Code(import))?, u(arg(1)?), u(arg(2)?));
-            update(result, change).to_vec()
+            update(result, change)
         }
         Import::BitScan => {
             let width = width_from(arg(1)?).ok_or(BadCall::Code(import))?;
             let (found, change) = alu::bit_scan(arg(0)? != 0, width, u(arg(2)?));
-            vec![i32::from(found.is_some()), i(found.unwrap_or(0)), i(change.mask()), i(change.value())]
+            out([i32::from(found.is_some()), i(found.unwrap_or(0)), i(change.mask()), i(change.value())])
         }
         Import::BitTest => {
             let change = alu::bit_test(arg(0)? != 0);
-            vec![i(change.mask()), i(change.value())]
+            out([i(change.mask()), i(change.value())])
         }
         Import::Cond => {
             let cond = cond_from(arg(0)?).ok_or(BadCall::Code(import))?;
-            vec![i32::from(cond.holds(Flags::from_bits(u(arg(1)?))))]
+            out([i32::from(cond.holds(Flags::from_bits(u(arg(1)?))))])
         }
-        Import::Popped => vec![i(Flags::from_bits(u(arg(0)?)).popped(u(arg(1)?)).bits())],
-        Import::Pushed => vec![i(Flags::from_bits(u(arg(0)?)).pushed())],
+        Import::Popped => out([i(Flags::from_bits(u(arg(0)?)).popped(u(arg(1)?)).bits())]),
+        Import::Pushed => out([i(Flags::from_bits(u(arg(0)?)).pushed())]),
     };
-    if out.len() != results.len() {
+    let values = done.values.get(..done.len).ok_or(BadCall::Arity(import))?;
+    if values.len() != results.len() {
         return Err(BadCall::Arity(import));
     }
-    results.copy_from_slice(&out);
+    results.copy_from_slice(values);
     Ok(())
 }

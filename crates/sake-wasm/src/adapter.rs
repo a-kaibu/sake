@@ -43,7 +43,7 @@ const LOAD_BLOCK: u32 = 3;
 const STORE_BLOCK: u32 = 4;
 
 /// `jit_packed` に渡す引数の数 (演算の引数の数の上限)。
-pub const PACKED_ARGS: usize = 5;
+pub const PACKED_ARGS: usize = helpers::MAX_ARGS;
 
 /// 一つの結果を、詰めた語 `word` の `shift` ビット目から `bits` ビットに置く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,19 +119,86 @@ pub fn pack(import: Import, results: &[i32], word: u32) -> Option<i64> {
     (packed >= 0).then_some(packed)
 }
 
+/// 語の数の上限。
+pub const MAX_WORDS: usize = 2;
+
+/// 演算 `import` を一度呼び、全ての語。約束に合わない呼び出しなら全て -1。
+fn all_words(import: Import, args: [i32; PACKED_ARGS]) -> [i64; MAX_WORDS] {
+    let failed = [-1; MAX_WORDS];
+    let (params, results) = import.arity();
+    let Some(given) = args.get(..usize::from(params)) else { return failed };
+    let mut out = [0i32; helpers::MAX_RESULTS];
+    let Some(out) = out.get_mut(..usize::from(results)) else { return failed };
+    let count = usize::try_from(words(import)).unwrap_or(usize::MAX);
+    if count > MAX_WORDS || helpers::call(import, given, out).is_err() {
+        return failed;
+    }
+    let mut packed = failed;
+    for (word, slot) in (0u32..).zip(packed.iter_mut()).take(count) {
+        *slot = pack(import, out, word).unwrap_or(-1);
+    }
+    packed
+}
+
+fn import_of(index: u32) -> Option<Import> {
+    usize::try_from(index).ok().and_then(|index| Import::ALL.get(index)).copied()
+}
+
+fn word_of(words: [i64; MAX_WORDS], word: u32) -> i64 {
+    usize::try_from(word).ok().and_then(|word| words.get(word)).copied().unwrap_or(-1)
+}
+
 /// `jit_packed` の答え: `Import::ALL[index]` の演算を引数 `args` で呼び、結果の語 `word`。
-/// 約束に合わない呼び出しなら -1。
+/// 約束に合わない呼び出しなら -1。呼ぶたびに演算する ([`Packer`] は同じ呼び出しの語を覚える)。
 #[must_use]
 pub fn packed(index: u32, word: u32, args: [i32; PACKED_ARGS]) -> i64 {
-    let Some(import) = usize::try_from(index).ok().and_then(|index| Import::ALL.get(index)).copied() else { return -1 };
-    let (params, results) = import.arity();
-    let Some(given) = args.get(..usize::from(params)) else { return -1 };
-    let mut out = [0i32; PACKED_ARGS];
-    let Some(out) = out.get_mut(..usize::from(results)) else { return -1 };
-    if word >= words(import) || helpers::call(import, given, out).is_err() {
-        return -1;
+    import_of(index).map_or(-1, |import| word_of(all_words(import, args), word))
+}
+
+/// 最後の呼び出し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Last {
+    index: u32,
+    args: [i32; PACKED_ARGS],
+    words: [i64; MAX_WORDS],
+}
+
+/// `jit_packed` の答えを、同じ演算と引数の二つ目からの語には覚えた値で返す。受け口は語の数
+/// だけ続けて呼ぶので (掛け算と割り算は二語)、演算は一度で済む。覚えた値は演算と引数が全て
+/// 同じときにしか使わない (演算は引数だけで決まる)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Packer {
+    last: Option<Last>,
+    computed: u64,
+}
+
+impl Packer {
+    /// まだ何も覚えていない。
+    #[must_use]
+    pub const fn new() -> Packer {
+        Packer { last: None, computed: 0 }
     }
-    pack(import, out, word).unwrap_or(-1)
+
+    /// [`packed`] と同じ答え。
+    pub fn packed(&mut self, index: u32, word: u32, args: [i32; PACKED_ARGS]) -> i64 {
+        if let Some(last) = self.last
+            && last.index == index
+            && last.args == args
+        {
+            return word_of(last.words, word);
+        }
+        let Some(import) = import_of(index) else { return -1 };
+        let words = all_words(import, args);
+        self.computed = self.computed.saturating_add(1);
+        self.last = Some(Last { index, args, words });
+        word_of(words, word)
+    }
+
+    /// 演算した回数。
+    #[must_use]
+    pub const fn computed(&self) -> u64 {
+        self.computed
+    }
 }
 
 fn scratch(align: u32) -> MemArg {

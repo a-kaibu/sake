@@ -177,3 +177,31 @@ pub(crate) fn no_begin(repo: &mut Repo) {
 pub(crate) fn kept_instance(repo: &mut Repo) {
     repo.edit(crate::node::SAKE_MJS, |text| text.replace(&["this.blocks[index]", " = undefined;"].concat(), ""));
 }
+
+/// 演算の import のホスト側 (ブロックの演算のたびに呼ばれる)。
+pub(crate) const HELPERS: &str = "crates/sake-wasm/src/helpers.rs";
+/// 呼び出しごとに確保する書き方。
+const ALLOCATES: [&str; 4] = ["Vec<", "vec!", ".collect", ".to_vec()"];
+
+/// 演算の import の答えは呼び出しごとに確保せず、受け口の二語目を演算し直さない (Packer を通す)。
+pub fn jit_hot_path(repo: &Repo, report: &mut Report) {
+    for (at, line) in repo.text(HELPERS).lines().enumerate() {
+        if ALLOCATES.iter().any(|allocate| line.contains(allocate)) {
+            report.add(HELPERS, at.saturating_add(1), "演算の import の答えで確保している (演算のたびに呼ばれる)。固定の長さの配列にする");
+        }
+    }
+    let wasmi = "crates/sake-wasmi/src/lib.rs";
+    let mut inside = false;
+    for (at, line) in repo.text(wasmi).lines().enumerate() {
+        if starts_fn(line) {
+            inside = line.contains("fn arith(");
+        }
+        if inside && ALLOCATES.iter().any(|allocate| line.contains(allocate)) {
+            report.add(wasmi, at.saturating_add(1), "wasmi の演算の import で確保している。固定の長さの配列にする");
+        }
+    }
+    let exports = crate::node::EXPORTS_RS;
+    if repo.text(exports).contains("adapter::packed(") || !repo.text(exports).contains(".packed(index, word,") {
+        report.add(exports, 1, "jit_packed を adapter::Packer で答えていない (掛け算と割り算の二語目を演算し直す)");
+    }
+}

@@ -25,6 +25,8 @@ mod adapter {
         state: Option<Memory>,
         /// 長さが 1・2・4 でない読み書きの数 (load_block・store_block)。
         blocks: u32,
+        /// jit_packed の答え (Node のホストと同じもの)。
+        packer: adapter::Packer,
     }
 
     fn range(addr: i32, len: i32) -> Option<core::ops::Range<usize>> {
@@ -89,8 +91,8 @@ mod adapter {
         let mut linker = Linker::<Data>::new(&engine);
         linker.define("env", "state", memory).unwrap();
         linker
-            .func_wrap("sake", "jit_packed", |index: i32, word: i32, a: i32, b: i32, c: i32, d: i32, e: i32| -> i64 {
-                adapter::packed(index.cast_unsigned(), word.cast_unsigned(), [a, b, c, d, e])
+            .func_wrap("sake", "jit_packed", |mut caller: Caller<'_, Data>, index: i32, word: i32, a: i32, b: i32, c: i32, d: i32, e: i32| -> i64 {
+                caller.data_mut().packer.packed(index.cast_unsigned(), word.cast_unsigned(), [a, b, c, d, e])
             })
             .unwrap();
         linker
@@ -230,6 +232,37 @@ mod adapter {
             let wanted = helpers::call(import, given, &mut expected).ok().map(|()| expected);
             let got = call(&mut store, &instance, import, given);
             prop_assert_eq!(got, wanted, "{:?} {:?}", import, given);
+        }
+
+        /// 受け口を通した演算は、語がいくつでも (掛け算と割り算は二語) 一度だけ演算する。
+        #[test]
+        fn each_arith_call_through_the_adapter_computes_once(calls in prop::collection::vec((2usize..Import::ALL.len(), prop::array::uniform5(arg())), 1..40)) {
+            let (mut store, instance, _) = instance();
+            let mut previous = None;
+            for (which, args) in &calls {
+                let import = Import::ALL[*which];
+                let params = usize::from(import.arity().0);
+                let given = &args[..params];
+                // 受け口は足りない引数を 0 にして渡す。
+                let mut padded = [0i32; 5];
+                padded[..params].copy_from_slice(given);
+                let before = store.data().packer.computed();
+                call(&mut store, &instance, import, given);
+                let computed = store.data().packer.computed().wrapping_sub(before);
+                let again = previous == Some((which, padded));
+                prop_assert_eq!(computed, u64::from(!again), "{:?} {:?}", import, given);
+                previous = Some((which, padded));
+            }
+        }
+
+        /// 覚えた値を使う答えは、どんな順の呼び出しでも、毎回演算する答えと同じ。
+        #[test]
+        fn the_packer_answers_like_packed(calls in prop::collection::vec((0u32..20, 0u32..3, prop::array::uniform5(arg())), 1..60)) {
+            let mut packer = adapter::Packer::default();
+            for (index, word, args) in calls {
+                prop_assert_eq!(packer.packed(index, word, args), adapter::packed(index, word, args), "{} {} {:?}", index, word, args);
+                prop_assert_eq!(packer.packed(index, word, args), adapter::packed(index, word, args));
+            }
         }
 
         #[test]

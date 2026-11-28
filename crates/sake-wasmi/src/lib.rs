@@ -81,9 +81,14 @@ fn int(value: &Val) -> Result<i32, Error> {
 }
 
 fn arith(import: Import, params: &[Val], results: &mut [Val]) -> Result<(), Error> {
-    let args = params.iter().map(int).collect::<Result<Vec<i32>, Error>>()?;
-    let mut out = vec![0; results.len()];
-    helpers::call(import, &args, &mut out).map_err(|bad| Error::new(format!("{bad:?}")))?;
+    let mut args = [0i32; helpers::MAX_ARGS];
+    for (slot, value) in args.iter_mut().zip(params) {
+        *slot = int(value)?;
+    }
+    let mut out = [0i32; helpers::MAX_RESULTS];
+    let given = args.get(..params.len()).ok_or_else(|| Error::new("引数が多すぎる"))?;
+    let wanted = out.get_mut(..results.len()).ok_or_else(|| Error::new("結果が多すぎる"))?;
+    helpers::call(import, given, wanted).map_err(|bad| Error::new(format!("{bad:?}")))?;
     for (slot, value) in results.iter_mut().zip(out) {
         *slot = Val::I32(value);
     }

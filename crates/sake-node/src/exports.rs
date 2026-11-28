@@ -27,6 +27,8 @@ fn count(calls: &AtomicU64) {
 thread_local! {
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 受け口の演算の答え (掛け算と割り算の二語目を演算し直さない)。
+    static PACKER: RefCell<adapter::Packer> = const { RefCell::new(adapter::Packer::new()) };
 }
 
 /// 入力の領域を `len` バイトにし、その先頭を返す (JavaScript が実行ファイルを書く)。
@@ -77,7 +79,7 @@ pub extern "C" fn sake_jit_packed(index: u32, word: u32, a0: i32, a1: i32, a2: i
     if word == 0 {
         count(&HELPER_CALLS);
     }
-    adapter::packed(index, word, [a0, a1, a2, a3, a4])
+    PACKER.with(|packer| packer.borrow_mut().packed(index, word, [a0, a1, a2, a3, a4]))
 }
 
 /// 受け口の `jit_load` (1・2・4 バイトの読み出し)。

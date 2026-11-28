@@ -47,9 +47,11 @@ sake-ssa::ssa smt::simplify_is_equivalent_on_random_blocks
 sake-ssa::ssa smt::smt_finds_a_wrong_transformation
 sake-ssa::ssa smt::smt_operations_mean_what_eval_computes
 sake-wasm::adapter adapter::arith_matches_helpers
+sake-wasm::adapter adapter::each_arith_call_through_the_adapter_computes_once
 sake-wasm::adapter adapter::every_result_fits_its_field
 sake-wasm::adapter adapter::exports_every_import_with_its_type
 sake-wasm::adapter adapter::memory_matches_ram
+sake-wasm::adapter adapter::the_packer_answers_like_packed
 sake-wasm::differential cache::a_new_gate_inside_a_translated_block_is_respected
 sake-wasm::differential cache::a_write_through_an_alias_rewrites_the_running_block
 sake-wasm::differential cache::another_memory_with_the_same_generations_is_translated_again

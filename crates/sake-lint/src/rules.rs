@@ -165,6 +165,16 @@ pub const RULES: &[Rule] = &[
         breaks: &[com::offset_reader, |repo| repo.append("crates/sake/src/win/ddraw/api.rs", &["const DESC", "_CAPS: usize = 104;"].concat()), |repo| repo.edit(com::DESC_RS, |text| text.replace("DESC_LEN == 124 && ", ""))],
     },
     Rule {
+        id: "jit-hot-path",
+        about: "演算の import の答えは呼び出しごとに確保せず、受け口の二語目は Packer の覚えた値で答える",
+        check: jit::jit_hot_path,
+        breaks: &[
+            |repo| repo.append(jit::HELPERS, "fn f() -> Vec<i32> { Vec::new() }"),
+            |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("let mut args = [0i32; helpers::MAX_ARGS];", "let mut args = vec![0i32; 5];")),
+            |repo| repo.edit(crate::node::EXPORTS_RS, |text| text.replace("PACKER.with(|packer| packer.borrow_mut().packed(index, word, [a0, a1, a2, a3, a4]))", "adapter::packed(index, word, [a0, a1, a2, a3, a4])")),
+        ],
+    },
+    Rule {
         id: "jit-cache",
         about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
         check: jit::jit_cache,
