@@ -26,6 +26,8 @@ static HDC memory;
 static BYTE *bits;
 static COLORREF color = RGB(0xFF, 0x00, 0x00);
 static DWORD depth;
+/* 真の間は、手続きのメッセージと描画を書かない (見せて前面にするまで。下の main を見よ)。 */
+static int quiet;
 static HWAVEOUT wave;
 static WAVEHDR header;
 static BYTE sound[SOUND_BYTES];
@@ -56,7 +58,7 @@ static int environmental(UINT msg) {
 }
 
 static void message(UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (environmental(msg)) {
+    if (quiet || environmental(msg)) {
         return;
     }
     put("proc");
@@ -95,6 +97,11 @@ static void paint(HWND hwnd) {
     depth++;
     dc = BeginPaint(hwnd, &ps);
     depth--;
+    if (quiet) {
+        BitBlt(dc, ps.paint.left, ps.paint.top, ps.paint.right - ps.paint.left, ps.paint.bottom - ps.paint.top, memory, ps.paint.left, ps.paint.top, SRCCOPY);
+        EndPaint(hwnd, &ps);
+        return;
+    }
     put(dc != NULL ? "paint dc=handle" : "paint dc=0");
     put(ps.hdc == dc ? " same=1" : " same=0");
     put_value(" erase", (DWORD)ps.erase);
@@ -293,8 +300,12 @@ void entry(void) {
     fill(memory, 0, 0, WIDTH, HEIGHT, BACKGROUND);
     window = CreateWindowExA(0, "SakeGui", "gui", WS_POPUP, LEFT, TOP, WIDTH, HEIGHT, NULL, NULL, GetModuleHandleA(NULL), NULL);
     line("window", window != NULL);
-    /* 前の実行のプロセスが最後の入力を受けていると、前面にできない。このプロセスが最後の入力を
-     * 受けたことにする (どのウィンドウにも意味の無い Shift を押して離し、届くのを待つ)。 */
+    /* 見せて前面にする間の活性化のメッセージは、前の実行のプロセスが前面だったかで変わる
+     * (CI の実機: 前の実行が最後の入力を受けていると、ShowWindow は前面にせずに活性化し
+     * (WM_NCACTIVATE が 0)、SetForegroundWindow が後で前面にする)。活性化の順は入力の
+     * シナリオ (guest/input.c) が確かめるので、ここでは前面になった後の状態だけを書く。
+     * このプロセスが最後の入力を受けたことにする (どのウィンドウにも意味の無い Shift)。 */
+    quiet = 1;
     key(VK_SHIFT);
     pump("after.shift");
     /* カーソルはウィンドウの外 (前の実行の位置に依らない)。 */
@@ -303,6 +314,9 @@ void entry(void) {
     pump("after.show");
     line("foreground", (DWORD)SetForegroundWindow(window));
     pump("after.foreground");
+    quiet = 0;
+    put(GetForegroundWindow() == window ? "foreground.window=self\r\n" : "foreground.window=other\r\n");
+    put(GetFocus() == window ? "focus=self\r\n" : "focus=other\r\n");
     pixels("pixels.show");
 
     press(40, 30);
