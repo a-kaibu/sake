@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 3] = ["headless", "exit_during_read", "window"];
+const GUESTS: [&str; 4] = ["headless", "exit_during_read", "window", "gdi"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 2] = ["kernel32", "user32"];
+const DLLS: [&str; 3] = ["kernel32", "user32", "gdi32"];
 
 fn tool(name: &str) -> PathBuf {
     match env::var_os("SAKE_LLVM_BIN") {

@@ -29,3 +29,12 @@ pub const WINDOW_GOLDEN: &[u8] = include_bytes!("../../../guest/window.golden");
 
 /// ウィンドウとメッセージの縦断シナリオのゲストの終了コード。
 pub const WINDOW_EXIT: u32 = 42;
+
+/// GDI と DIB の縦断シナリオのゲスト (`guest/gdi.c`)。
+pub const GDI: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdi.exe"));
+
+/// GDI と DIB の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const GDI_GOLDEN: &[u8] = include_bytes!("../../../guest/gdi.golden");
+
+/// GDI と DIB の縦断シナリオのゲストの終了コード。
+pub const GDI_EXIT: u32 = 42;

@@ -1,0 +1,21 @@
+LIBRARY gdi32.dll
+EXPORTS
+CreateCompatibleDC@4
+DeleteDC@4
+CreateDIBSection@24
+SelectObject@8
+DeleteObject@4
+GetObjectA@12
+CreateSolidBrush@4
+GetStockObject@4
+PatBlt@24
+BitBlt@36
+SetPixel@16
+GetPixel@12
+SetViewportOrgEx@16
+SetWindowOrgEx@16
+IntersectClipRect@20
+SelectClipRgn@8
+GdiFlush@0
+SetDIBColorTable@16
+GetDIBColorTable@16

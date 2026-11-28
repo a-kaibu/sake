@@ -16,3 +16,4 @@ SetTimer@16
 KillTimer@8
 GetWindowLongA@8
 SetWindowLongA@12
+FillRect@12
