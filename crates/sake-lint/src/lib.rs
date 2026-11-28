@@ -17,6 +17,7 @@ mod node;
 mod replay;
 mod rules;
 mod scope;
+mod session;
 mod size;
 #[cfg(test)]
 mod tests;

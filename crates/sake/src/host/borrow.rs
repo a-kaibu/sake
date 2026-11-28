@@ -1,0 +1,80 @@
+//! 借りたホスト (`&mut H`) もホストである。[`crate::run::run`] は呼び出し側のホストを借りて、
+//! [`crate::session::Session`] はホストを持って、同じ実行統括を使う。
+
+use kome::{Instant, IoId};
+
+use super::{Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, OpenHow, Opened, Screen, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+
+impl<T: Storage + ?Sized> Storage for &mut T {
+    fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
+        (**self).open(path, how)
+    }
+
+    fn close(&mut self, file: FileToken) {
+        (**self).close(file);
+    }
+
+    fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
+        (**self).submit(ticket, transfer, now);
+    }
+
+    fn cancel(&mut self, io: IoId, now: Instant) {
+        (**self).cancel(io, now);
+    }
+
+    fn poll(&mut self, now: Instant) -> Option<Finished> {
+        (**self).poll(now)
+    }
+
+    fn next_ready(&mut self) -> Option<Instant> {
+        (**self).next_ready()
+    }
+}
+
+impl<T: Clock + ?Sized> Clock for &mut T {
+    fn now(&mut self) -> Instant {
+        (**self).now()
+    }
+
+    fn sleep_until(&mut self, at: Instant) {
+        (**self).sleep_until(at);
+    }
+
+    fn ran(&mut self, steps: u64) {
+        (**self).ran(steps);
+    }
+}
+
+impl<T: Console + ?Sized> Console for &mut T {
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+        (**self).write(stream, bytes)
+    }
+}
+
+impl<T: Control + ?Sized> Control for &mut T {
+    fn halted(&self) -> bool {
+        (**self).halted()
+    }
+}
+
+impl<T: Speaker + ?Sized> Speaker for &mut T {
+    fn sound(&mut self, sound: Sound) {
+        (**self).sound(sound);
+    }
+}
+
+impl<T: Screen + ?Sized> Screen for &mut T {
+    fn frame(&mut self, frame: Frame) {
+        (**self).frame(frame);
+    }
+}
+
+impl<T: Input + ?Sized> Input for &mut T {
+    fn input(&mut self, now: Instant) -> Option<InputEvent> {
+        (**self).input(now)
+    }
+
+    fn next_input(&mut self) -> Option<Instant> {
+        (**self).next_input()
+    }
+}

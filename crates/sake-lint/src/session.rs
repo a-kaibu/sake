@@ -1,0 +1,49 @@
+//! 公開の接続 (crates/sake/src/session.rs) の約束: 製品へ見せるのは接続の型とホストの境界だけで、
+//! 互換層の表 (ウィンドウ、ハンドル、スレッド、カーネル) と実行統括の中身は見せない。
+
+use crate::{Repo, Report};
+
+/// 公開の接続。
+const SESSION_RS: &str = "crates/sake/src/session.rs";
+/// 実行統括。
+const RUN_RS: &str = "crates/sake/src/run.rs";
+/// 公開の接続の公開の項目が名指してはならない、内部の型とモジュール。
+const INTERNAL: [&str; 9] = ["Windows", "Runtime", "Kernel", "Backings", "Hwnd", "Hgdi", "crate::win", "crate::mem", "Stopped"];
+
+/// 公開の項目の行 (`pub ` で始まり、`pub(crate)`・`pub(super)` ではない)。
+fn public_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    text.lines().enumerate().filter(|(_, line)| line.trim_start().starts_with("pub ")).map(|(at, line)| (at.saturating_add(1), line))
+}
+
+/// 公開の接続は内部の型を見せず、実行統括の `Runtime` は crate の外へ出ない。
+pub fn session_surface(repo: &Repo, report: &mut Report) {
+    let session = repo.text(SESSION_RS);
+    if !session.contains("pub struct Session<") {
+        report.add(SESSION_RS, 1, "公開の接続 (pub struct Session) が無い");
+    }
+    for (line, text) in public_lines(session) {
+        for name in INTERNAL.iter().filter(|name| text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == ':')).any(|word| word == **name)) {
+            report.add(SESSION_RS, line, format!("公開の接続の公開の項目が内部の {name} を見せている"));
+        }
+    }
+    for (path, text) in repo.under("crates/sake/src/", ".rs") {
+        for (line, row) in public_lines(text) {
+            if row.contains("struct Runtime") || row.contains("use crate::run::Runtime") || row.contains("Runtime,") {
+                report.add(path, line, "実行統括の Runtime を crate の外へ見せている (製品は session::Session を使う)");
+            }
+        }
+    }
+    if !repo.text(RUN_RS).contains("pub(crate) struct Runtime<") {
+        report.add(RUN_RS, 1, "実行統括の Runtime (pub(crate) struct Runtime) が無い");
+    }
+}
+
+/// 自己試験: 接続が互換層の表を見せる。
+pub(crate) fn exposed_windows(repo: &mut Repo) {
+    repo.edit(SESSION_RS, |text| text.replace("    /// 実行の状態。\n    #[must_use]\n    pub fn status(", "    /// 互換層。\n    pub fn windows(&self) -> &Windows {\n        &self.win\n    }\n\n    /// 実行の状態。\n    #[must_use]\n    pub fn status("));
+}
+
+/// 自己試験: 実行統括が crate の外へ出る。
+pub(crate) fn public_runtime(repo: &mut Repo) {
+    repo.edit(RUN_RS, |text| text.replace("pub(crate) struct Runtime<", "pub struct Runtime<"));
+}

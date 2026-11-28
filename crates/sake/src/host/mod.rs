@@ -3,6 +3,7 @@
 //! 実行統括と互換層は、ここの契約だけを通して外へ働きかける。試験では制御できる実装
 //! ([`fake::FakeHost`]) に、実際の実行では OS の機能を使う実装 ([`native::NativeHost`]) に差し替える。
 
+mod borrow;
 pub mod fake;
 pub mod input;
 pub mod native;

@@ -9,6 +9,7 @@
 //! | [`host`] | ホストとの境界 (記憶域、時計、コンソール) と、その偽物と実物 |
 //! | [`mem`] | ゲストのメモリへの経路 (kome の対応づけと内容) |
 //! | [`run`] | 実行統括 |
+//! | [`session`] | 製品から動かす公開の接続 (起動・区切った実行・停止・状態・入出力) |
 //! | [`end`] | 実行の終わり方 |
 //! | [`trace`] | 記録と再生 (ホストとのやり取りの列) |
 //!
@@ -21,6 +22,7 @@ pub mod load;
 pub mod mem;
 pub mod pe;
 pub mod run;
+pub mod session;
 pub mod svc;
 pub mod trace;
 pub mod win;

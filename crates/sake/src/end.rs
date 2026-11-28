@@ -93,6 +93,8 @@ pub enum End {
     StepLimit,
     /// ホストが実行を止めた ([`crate::host::Control::halted`])。
     Halted,
+    /// 接続した側が実行を止めた ([`crate::session::Session::cancel`])。
+    Cancelled,
     /// ゲストの結果へ対応づけていない場所で、資源の上限に達した。
     Limit(Resource),
     /// ホストが、ゲストの結果へ対応づけられない失敗を返した。

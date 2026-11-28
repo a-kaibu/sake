@@ -156,6 +156,6 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32) -> u3
     set_output(&report(&outcome, stats));
     match outcome.end {
         End::Exited { code, .. } => code,
-        End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Broken(_) | End::Limit(_) | End::Host(_) => u32::MAX,
+        End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Broken(_) | End::Limit(_) | End::Host(_) => u32::MAX,
     }
 }

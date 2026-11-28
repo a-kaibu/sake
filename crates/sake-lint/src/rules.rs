@@ -127,6 +127,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::user::skipped_focus],
     },
     Rule {
+        id: "session-surface",
+        about: "公開の接続 (sake::session) は内部の型 (互換層の表、カーネル、実行統括) を見せない",
+        check: crate::session::session_surface,
+        breaks: &[crate::session::exposed_windows, crate::session::public_runtime],
+    },
+    Rule {
         id: "node-contract",
         about: "Node のホストの Rust と JavaScript で、関数の名前と状態の記憶の位置が一致する",
         check: node::node_contract,

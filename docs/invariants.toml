@@ -259,3 +259,23 @@ tests = [
 proofs = []
 shown = "GUI の縦断シナリオ (クリックで DIB に描いて InvalidateRect、消去つきの InvalidateRect、UpdateWindow、GetDC の DC へ直に描く、消去を扱う・扱わない手続き、離れた二つの無効な矩形、音の装置の無い waveOutOpen) が、解釈と翻訳した実行と Node で Windows 実機の出力と画素と一致し、ホストへ見せた画面がゲストの読んだ色と同じ。無作為な矩形の列で領域が画素の集合の模型と一致する。無作為なホストの入力の GUI の実行は記録と再生で同じになる。"
 not_shown = "見せて前面にする間の活性化は、CI の実機で前の実行に左右されるので GUI のゲストでは書かない (入力の縦断シナリオ INPUT-1 が確かめる)。音の装置のある機械での CALLBACK_WINDOW の通知の順は実機で確かめていない (C3)。子ウィンドウ、枠のあるウィンドウ (WM_NCPAINT の描画)、クラスのブラシの消去、ScrollWindow、ValidateRect・GetUpdateRect は扱わない。"
+
+[[invariant]]
+id = "SESSION-1"
+statement = "公開の接続 (Session) で区切って進めた実行は、区切りの長さ・待ち方 (Sleep・Return) に依らず run と同じ実行 (終わり方、命令の数、時刻、標準出力、画面と音の列) になる。区切りは実行権の切れ目にだけ置く。出力は取り出されるまで持ち、上限まで溜まると命令を一つも実行せずに Backlog で返る。入力は届く時刻の順に上限まで積め、ホストが同じ時刻に届けた入力と同じ実行になる。止めると Cancelled で終わり、ホストへ出している要求に取消を求める。"
+owner = "crates/sake/src/session.rs"
+types = "終わった実行は進められない (advance と cancel が Session を受け取り、終われば Ended を返す)。列の上限は NonZeroUsize (上限 0 で永久に止まる設定を書けない)。区切った理由は Pause の網羅した match。実行統括 Runtime は pub(crate) で、接続は内部の型を見せない (lint session-surface)。"
+tests = [
+    "crates/sake/tests/session.rs::any_slicing_runs_the_same",
+    "crates/sake/tests/session.rs::session_inputs_match_host_inputs",
+    "crates/sake/tests/session.rs::a_full_backlog_holds_the_guest_until_drained",
+    "crates/sake/tests/session.rs::inputs_are_refused_when_full_or_backwards",
+    "crates/sake/tests/session.rs::cancelling_ends_with_the_state_so_far",
+    "crates/sake/tests/session.rs::a_broken_image_ends_at_start",
+    "crates/sake/tests/session.rs::the_headless_scenario_through_a_session_matches_windows",
+    "crates/sake/tests/session.rs::the_gui_scenario_through_a_session_matches_windows",
+    "crates/sake/tests/session.rs::the_input_scenario_through_a_session_matches_windows",
+]
+proofs = []
+shown = "無作為な区切りの列・待ち方・記憶域の遅れで、headless・GUI・入力の縦断シナリオが run と同じ実行になり、Windows 実機の出力と一致する。無作為な入力の列を接続から渡した GUI の実行が、ホストが届けた場合と同じになる。出力の上限 1 で、溜まったまま進めても命令の数が変わらず、取り出すと最後まで run と同じに進む。"
+not_shown = "ホストの入力と接続の入力が同じ時刻に両方あるときは、ホストの入力を先に渡す (どちらか一方だけの列でしか比べていない)。実時間のホスト (NativeHost) で待たずに返す使い方は、masu の adapter の試験が確かめる。"

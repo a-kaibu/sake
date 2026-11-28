@@ -112,6 +112,7 @@ fn finish(outcome: &Outcome) -> ExitCode {
         | End::Hung
         | End::StepLimit
         | End::Halted
+        | End::Cancelled
         | End::Limit(_)
         | End::Host(_)
         | End::Broken(_)) => {

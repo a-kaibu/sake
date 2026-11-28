@@ -1,0 +1,50 @@
+//! 命令を実行するもの (実行器) の契約。
+
+use sake_cpu::Cpu;
+use sake_cpu::exec::{self, Gate, Ran};
+
+use crate::mem::Memory;
+
+/// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括
+/// (`sake_wasm::dispatch::Translator`)。どちらも [`exec::run`] と同じ契約で止まる。
+pub trait Executor {
+    /// `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進める。
+    ///
+    /// # Errors
+    ///
+    /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str>;
+}
+
+/// 参照実行器 ([`exec::run`])。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Reference;
+
+impl Executor for Reference {
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+        Ok(exec::run(cpu, memory, Some(gate), budget))
+    }
+}
+
+impl<E, M> Executor for sake_wasm::dispatch::Translator<E, M>
+where
+    E: for<'a> sake_wasm::dispatch::Engine<Memory<'a>, Module = M>,
+{
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+        use sake_wasm::dispatch::Broken as Jit;
+        sake_wasm::dispatch::Translator::run(self, cpu, memory, Some(gate), budget).map_err(|broken| match broken {
+            Jit::Engine(_) => "Wasm の実行器が失敗した",
+            Jit::Code(_) => "生成したコードが知らない理由で返った",
+            Jit::Trap(_, _) => "生成したコードが知らないトラップを返した",
+            Jit::NoFault => "生成したコードが失敗したアクセス無しに Fault で返った",
+            Jit::Overrun => "生成したコードが実行量より多く実行した",
+        })
+    }
+}
+
+/// 借りた実行器も実行器である ([`super::run_with`] は呼び出し側の実行器を借りる)。
+impl<E: Executor + ?Sized> Executor for &mut E {
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+        (**self).run(cpu, memory, gate, budget)
+    }
+}

@@ -162,18 +162,18 @@ impl Clock for NativeHost {
 
 impl Screen for NativeHost {
     // コマンドの実ホストは画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの
-    // 振る舞いは変わらない (画面を出すホストは公開 API の接続で作る、段階 D1)。
+    // 振る舞いは変わらない (画面を受け取るのは公開の接続 crate::session::Session の出力)。
     fn frame(&mut self, _frame: Frame) {}
 }
 
 impl Speaker for NativeHost {
     // コマンドの実ホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
-    // ゲストの振る舞いは変わらない (音を出すホストは公開 API の接続で作る、段階 D1)。
+    // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 crate::session::Session の出力)。
     fn sound(&mut self, _sound: Sound) {}
 }
 
 impl Input for NativeHost {
-    // コマンドの実ホストは入力の機器を持たない (入力を渡すホストは公開 API の接続で作る、段階 D1)。
+    // コマンドの実ホストは入力の機器を持たない (入力は公開の接続 crate::session::Session::input で渡す)。
     fn input(&mut self, _now: Instant) -> Option<InputEvent> {
         None
     }
