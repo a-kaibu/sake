@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, com, compat, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, weekly, words};
+use crate::{Rule, apis, arch, com, compat, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -204,10 +204,13 @@ pub const RULES: &[Rule] = &[
         id: "ssa-rewrite",
         about: "Guest SSA のブロックの実行は、自分の命令を (別名からも) 書き換えたらその命令の後で止まる",
         check: ssa::ssa_rewrite,
-        breaks: &[
-            |repo| repo.edit(ssa::EVAL_RS, |text| text.replace(&[" || rewr", "itten(bus)"].concat(), "")),
-            |repo| repo.edit(ssa::EVAL_RS, |text| text.replace(&["        if chan", "ged {"].concat(), "        if false {")),
-        ],
+        breaks: &[ssa::unwatched_write, ssa::no_stop_after_rewrite],
+    },
+    Rule {
+        id: "ssa-ledger",
+        about: "Guest SSA が持ち上げない命令の種類は、どれも台帳 docs/ssa-ops.toml に理由・予定の段・確かめる試験と一緒に並ぶ",
+        check: ssa_ops::ssa_ledger,
+        breaks: &[ssa_ops::new_kind, ssa_ops::stale_test, ssa_ops::missing_why, ssa_ops::duplicate_row],
     },
     Rule {
         id: "ssa-atomic",

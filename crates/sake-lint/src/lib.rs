@@ -26,6 +26,7 @@ mod scope;
 mod session;
 mod size;
 mod ssa;
+mod ssa_ops;
 #[cfg(test)]
 mod tests;
 mod user;

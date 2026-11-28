@@ -1,0 +1,98 @@
+# Guest SSA が持ち上げない命令の台帳 (crates/sake-ssa/src/support.rs の Unlifted と一対一)。
+#
+# 持ち上げない命令の前でブロックは終わり (Stop::Unlifted)、その命令は baseline の Wasm か参照実行器が
+# 実行する。正しさはどちらの道でも参照実行器と同じであることで確かめる。
+#
+# - kind: Unlifted の種類の名前。
+# - ops: その種類の命令。
+# - why: SSA の式にしていない理由 (いま式にすると何が要るか)。
+# - lift_in: 持ち上げる予定の段 (docs/plan.md の段の名前)。
+# - verified: 確かめる試験 (docs/tests.txt の行)。ブロックがその前で終わることと、その命令を
+#   baseline が参照実行器と同じに実行することの両方。
+#
+# lint ssa-ledger が、Unlifted の全ての種類が一度ずつ並ぶこと、欄が揃うこと、試験が実在することを
+# 確かめる。
+
+[[unlifted]]
+kind = "Rotate"
+ops = "ROL・ROR・RCL・RCR"
+why = "回数を 32 (RCL・RCR は 8 ビット・16 ビットで 9・17) で割った余りで回し、回数 0 ではフラグを変えず、回数 1 でだけ OF を決める。SSA の演算 (Bin) に回転と剰余が無く、回数で分かれる選択を式にする道具が要る"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "MulDiv"
+ops = "MUL・IMUL (オペランド一つ)・DIV・IDIV"
+why = "結果が二つのレジスタ (EDX:EAX) にまたがる 64 ビットの積と商・余りで、割り算は #DE を起こす。SSA の値は 32 ビットだけで、命令の途中の例外を表す作用が無い"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "Imul"
+ops = "IMUL (オペランド二つ・三つ)"
+why = "CF・OF は 64 ビットの積が切った結果と違うかで決まる。SSA に 32 ビットを超える積 (上位の半分) の演算が無い"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "DoubleShift"
+ops = "SHLD・SHRD"
+why = "二つのレジスタをつないだ 64 ビットのシフトで、16 ビットの回数 16 以上と回数 0 の振る舞いが分かれる。SSA に 64 ビットの値が無い"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "Bit"
+ops = "BT・BTS・BTR・BTC"
+why = "メモリのオペランドではビットの番号 (符号つき) で読む番地が変わり、作用の番地が値に依る。いまの作用の並びは番地を命令の前の値から作るだけで、番号からの番地の式を足す必要がある"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "BitScan"
+ops = "BSF・BSR"
+why = "入力が 0 なら宛先を変えず ZF を立てる。SSA に最下位・最上位のビットの位置を求める演算 (ctz・clz) が無い"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "Xadd"
+ops = "XADD"
+why = "LOCK つきでは読み出しと書き込みが一つの不可分な作用で、並列の worker (段階 9) のメモリ順序の模型と一緒に決める。命令の作用の不可分さ (Atomicity) は持つが、読みと書きの組を一つの作用にする表現が無い"
+lift_in = "F"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "Cmpxchg"
+ops = "CMPXCHG"
+why = "比べた結果で書き込むかが決まる条件つきの書き込みで、LOCK つきは不可分。SSA の書き込みの作用は条件を持たず、不可分な読み書きの組も無い (XADD と同じく段階 9 で決める)"
+lift_in = "F"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "PushPopAll"
+ops = "PUSHAD・POPAD"
+why = "参照実行器は 8 つのレジスタの 32 バイトを一つの書き込み (POPAD は一つの読み出し) として行い、ページを跨いで途中で失敗すれば何も書かない。SSA の作用の幅は 1・2・4 バイトだけで、命令の書き込みは最後に一つという約束なので、32 バイトの作用が要る"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "PushPopFlags"
+ops = "PUSHFD・POPFD"
+why = "POPFD は TF・DF・IF などフラグの全体を変え、TF が立つと次の命令の後で単一ステップの例外になる。ブロックの実行は TF が立っていると断る (Refused::SingleStep) ので、TF を変えうる命令をブロックの途中に置かない"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "Str"
+ops = "MOVS・CMPS・STOS・LODS・SCAS (REP・REPNE つきを含む)"
+why = "REP つきは一つの命令が回数だけ読み書きし、回ごとに実行量を確かめ、途中で自分を書き換えうる。SSA の命令は作用の数が決まった並びなので、繰り返しを表すループの構造が要る"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "Trap"
+ops = "INT3・INT n・UD2・HLT・特権命令・INTO"
+why = "命令が必ず (INTO は OF が立っていれば) 例外になり、ゲストへの渡し方は Personality が決める。ブロックの外の道 (実行器の Exit::Trap) で扱うもので、持ち上げても得る物が無い"
+lift_in = "持ち上げない"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]

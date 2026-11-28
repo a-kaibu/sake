@@ -53,6 +53,8 @@ sake-ssa::ssa smt::simplify_is_equivalent_on_guest_code
 sake-ssa::ssa smt::simplify_is_equivalent_on_random_blocks
 sake-ssa::ssa smt::smt_finds_a_wrong_transformation
 sake-ssa::ssa smt::smt_operations_mean_what_eval_computes
+sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
+sake-ssa::ssa support::support_matches_what_the_lifter_does
 sake-wasm::adapter adapter::arith_matches_helpers
 sake-wasm::adapter adapter::each_arith_call_through_the_adapter_computes_once
 sake-wasm::adapter adapter::every_result_fits_its_field

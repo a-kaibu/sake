@@ -103,3 +103,13 @@ pub fn ssa_atomic(repo: &Repo, report: &mut Report) {
         }
     }
 }
+
+/// 書き込みのたびの呼び出し側の書き換えの問いを外す。
+pub(crate) fn unwatched_write(repo: &mut Repo) {
+    repo.edit(EVAL_RS, |text| text.replace(&[" || rewr", "itten(bus)"].concat(), ""));
+}
+
+/// 書き換えた命令の後で止まらない。
+pub(crate) fn no_stop_after_rewrite(repo: &mut Repo) {
+    repo.edit(EVAL_RS, |text| text.replace(&["        if chan", "ged {"].concat(), "        if false {"));
+}

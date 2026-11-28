@@ -13,6 +13,7 @@ use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use crate::build::{Builder, Shift3};
 use crate::ir::{Bin, Block, Effect, Input, Node, State, Step, Stop, Value};
+use crate::support::{Support, support};
 
 mod control;
 
@@ -22,44 +23,7 @@ pub const LIMIT: usize = 64;
 /// 分岐・呼び出し・復帰か (持ち上げたら、ブロックはこの命令で終わる)。
 #[must_use]
 pub const fn branches(op: Op) -> bool {
-    match op {
-        Op::Jmp { .. } | Op::Jcc { .. } | Op::Call { .. } | Op::Ret { .. } | Op::Loop { .. } => true,
-        Op::Alu { .. }
-        | Op::Test { .. }
-        | Op::Mov { .. }
-        | Op::MovExtend { .. }
-        | Op::Lea { .. }
-        | Op::Xchg { .. }
-        | Op::Unary { .. }
-        | Op::MulDiv { .. }
-        | Op::Imul { .. }
-        | Op::Shift { .. }
-        | Op::DoubleShift { .. }
-        | Op::Bit { .. }
-        | Op::BitScan { .. }
-        | Op::Bswap { .. }
-        | Op::Xadd { .. }
-        | Op::Cmpxchg { .. }
-        | Op::Setcc { .. }
-        | Op::Cmov { .. }
-        | Op::Push { .. }
-        | Op::Pop { .. }
-        | Op::Pushad
-        | Op::Popad
-        | Op::Pushfd
-        | Op::Popfd
-        | Op::Lahf
-        | Op::Sahf
-        | Op::Flag(_)
-        | Op::Extend { .. }
-        | Op::SignSplit { .. }
-        | Op::Xlat { .. }
-        | Op::Leave
-        | Op::Str { .. }
-        | Op::Nop
-        | Op::Trap(_)
-        | Op::Into => false,
-    }
+    matches!(support(op), Support::Branch)
 }
 
 const fn shift3(op: Shift) -> Option<Shift3> {
@@ -142,12 +106,10 @@ impl Lifter {
         let (nodes, effects) = (self.b.nodes.len(), self.b.effects.len());
         let first = u32::try_from(effects).unwrap_or(u32::MAX);
         let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None };
-        let eip = if branches(op) {
-            exec.branch(op, next)
-        } else if exec.body(op) {
-            Some(exec.b.c(next))
-        } else {
-            None
+        let eip = match support(op) {
+            Support::Branch => exec.branch(op, next),
+            Support::Body => exec.body(op).then(|| exec.b.c(next)),
+            Support::Stops(_) => None,
         };
         let Some(eip) = eip else {
             self.b.nodes.truncate(nodes);
