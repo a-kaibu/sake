@@ -2,12 +2,13 @@
 
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};
 use sake_cpu::{Flags, Width};
-use sake_ssa::ir::{Bin, Block, Node, State, Step, Stop, Value};
+use sake_ssa::dedupe::dedupe_loads;
+use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
-use sake_ssa::smt::equivalence;
+use sake_ssa::smt::{equivalence, outcome};
 
-use super::harness::{CODE, Rng, case, z3};
+use super::harness::{CODE, Rng, case, stack_case, z3};
 
 /// 全ての問いが `unsat` (同値) と答えられる。
 fn all_equivalent(pairs: &[(String, Block, Block)]) {
@@ -84,11 +85,10 @@ fn text(image: &[u8]) -> Text {
     panic!(".text が無い");
 }
 
-/// 試験用の実行ファイルのコードを先頭から区切ったブロック (ブロックの次の命令から次のブロック) で、
-/// 簡約の前後は同値である。
-#[test]
-fn simplify_is_equivalent_on_guest_code() {
-    let mut pairs = Vec::new();
+/// 試験用の実行ファイルのコードを先頭から区切ったブロック (ブロックの次の命令から次のブロック) のうち、
+/// 二つ以上の命令のもの。
+fn guest_blocks() -> Vec<(String, Block)> {
+    let mut blocks = Vec::new();
     for (name, image) in [("headless", sake_testkit::HEADLESS), ("gdi", sake_testkit::GDI), ("ddraw", sake_testkit::DDRAW)] {
         let mut text = text(image);
         let end = text.base.checked_add(u32::try_from(text.bytes.len()).unwrap()).unwrap();
@@ -104,14 +104,106 @@ fn simplify_is_equivalent_on_guest_code() {
                 };
             }
             if block.steps.len() > 1 {
-                let simple = simplify(&block);
-                pairs.push((format!("{name} {at:#x}"), block, simple));
+                blocks.push((format!("{name} {at:#x}"), block));
             }
             at = next;
         }
     }
+    blocks
+}
+
+/// 試験用の実行ファイルのコードのブロックで、簡約の前後は同値である。
+#[test]
+fn simplify_is_equivalent_on_guest_code() {
+    let pairs: Vec<(String, Block, Block)> = guest_blocks().into_iter().map(|(name, block)| {
+        let simple = simplify(&block);
+        (name, block, simple)
+    }).collect();
     assert!(pairs.len() > 300, "ブロックが {} 個しか無い", pairs.len());
     all_equivalent(&pairs);
+}
+
+/// 全ての問い (メモリの模型つき) が `unsat` と答えられ、作用が `fewer` 個以上減る。
+fn all_same_outcome(pairs: &[(String, Block, Block)], fewer: usize) {
+    let removed: usize = pairs.iter().map(|(_, a, b)| a.effects.len().checked_sub(b.effects.len()).unwrap()).sum();
+    assert!(removed >= fewer, "作用が {removed} 個しか減らない");
+    let queries: Vec<String> = pairs.iter().map(|(_, a, b)| outcome(a, b).unwrap()).collect();
+    let answers = z3(&queries);
+    assert_eq!(answers.len(), pairs.len(), "z3 の答えの数: {answers:?}");
+    for ((name, _, _), answer) in pairs.iter().zip(&answers) {
+        assert_eq!(answer, "unsat", "{name}: 重複ロードの削減の前後が同じ結果にならない");
+    }
+}
+
+/// スタックの枠を読み書きするブロックで、重複ロードの削減の前後は同じ結果になる。
+#[test]
+fn dedupe_loads_is_equivalent_on_stack_blocks() {
+    let pairs: Vec<(String, Block, Block)> = (0..150u64)
+        .map(|seed| {
+            let case = stack_case(seed.wrapping_add(30_000));
+            let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
+            let deduped = dedupe_loads(&block);
+            (format!("種 {seed}"), block, deduped)
+        })
+        .collect();
+    all_same_outcome(&pairs, 50);
+}
+
+/// メモリの模型つきの問いは違いを見逃さない: 読み出しを定数にした、書き込みを除いた、書き込みの
+/// 番地を変えたブロックは、同じ結果にならない。同じブロックどうしは同じ結果になる。
+#[test]
+fn outcome_finds_a_wrong_transformation() {
+    let mut queries = Vec::new();
+    let mut expected = Vec::new();
+    for seed in 0..20u64 {
+        let case = stack_case(seed.wrapping_add(40_000));
+        let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
+        queries.push(outcome(&block, &block).unwrap());
+        expected.push((seed, "同じ", "unsat"));
+        // 最初の読み出しの値を 0 にする (読み出しの作用は残す)。
+        if let Some(at) = block.nodes.iter().position(|node| matches!(node, Node::Load(_))) {
+            let mut constant = block.clone();
+            constant.nodes[at] = Node::Const(0);
+            if constant.well_formed() {
+                queries.push(outcome(&block, &constant).unwrap());
+                expected.push((seed, "読み出しを定数に", "sat"));
+            }
+        }
+        // 最初の書き込みを除く。
+        if let Some(at) = block.effects.iter().position(|effect| matches!(effect, Effect::Store { .. })) {
+            let mut dropped = block.clone();
+            dropped.effects.remove(at);
+            let at = u32::try_from(at).unwrap();
+            for node in &mut dropped.nodes {
+                if let Node::Load(k) = node && *k > at {
+                    *k = k.wrapping_sub(1);
+                }
+            }
+            for step in &mut dropped.steps {
+                step.first = if step.first > at { step.first.wrapping_sub(1) } else { step.first };
+                step.end = if step.end > at { step.end.wrapping_sub(1) } else { step.end };
+            }
+            assert!(dropped.well_formed(), "種 {seed}");
+            queries.push(outcome(&block, &dropped).unwrap());
+            expected.push((seed, "書き込みを除く", "sat"));
+            // 書き込みの番地に 1 を足す。
+            let mut moved = block.clone();
+            let one = Value(u32::try_from(moved.nodes.len()).unwrap());
+            moved.nodes.push(Node::Const(1));
+            if let Effect::Store { addr, .. } = &mut moved.effects[usize::try_from(at).unwrap()] {
+                moved.nodes.push(Node::Bin(Bin::Add, *addr, one));
+                *addr = Value(one.0.wrapping_add(1));
+            }
+            assert!(moved.well_formed(), "種 {seed}");
+            queries.push(outcome(&block, &moved).unwrap());
+            expected.push((seed, "書き込みの番地を変える", "sat"));
+        }
+    }
+    let answers = z3(&queries);
+    assert_eq!(answers.len(), expected.len());
+    for (answer, (seed, what, expected)) in answers.iter().zip(&expected) {
+        assert_eq!(answer, expected, "種 {seed}: {what}");
+    }
 }
 
 /// 一つの命令で、全てのレジスタ・EFLAGS・EIP を値 `value` にするブロック。
@@ -168,18 +260,18 @@ fn smt_finds_a_wrong_transformation() {
         wrong.steps[last].after.flags = Value(carry.0.checked_add(1).unwrap());
         queries.push(equivalence(&block, &wrong).unwrap());
         // 書き込む値の、幅の中の最下位ビットを変える。
-        if let Some(at) = wrong.effects.iter().position(|effect| matches!(effect, sake_ssa::ir::Effect::Store { .. })) {
+        if let Some(at) = wrong.effects.iter().position(|effect| matches!(effect, Effect::Store { .. })) {
             let mut store = simplify(&block);
             let one = Value(u32::try_from(store.nodes.len()).unwrap());
             store.nodes.push(Node::Const(1));
-            if let sake_ssa::ir::Effect::Store { value, .. } = &mut store.effects[at] {
+            if let Effect::Store { value, .. } = &mut store.effects[at] {
                 store.nodes.push(Node::Bin(Bin::Xor, *value, one));
                 *value = Value(one.0.checked_add(1).unwrap());
             }
             queries.push(equivalence(&block, &store).unwrap());
         }
         let mut narrow = simplify(&block);
-        if let Some(sake_ssa::ir::Effect::Load { width, .. }) = narrow.effects.first_mut() {
+        if let Some(Effect::Load { width, .. }) = narrow.effects.first_mut() {
             *width = if *width == Width::W8 { Width::W16 } else { Width::W8 };
             assert!(equivalence(&block, &narrow).is_err(), "種 {seed}: 幅の違う作用を比べた");
         }
@@ -188,3 +280,4 @@ fn smt_finds_a_wrong_transformation() {
     assert_eq!(answers.len(), queries.len());
     assert!(answers.iter().all(|answer| answer == "sat"), "違いを見逃した: {answers:?}");
 }
+

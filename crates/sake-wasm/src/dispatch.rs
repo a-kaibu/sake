@@ -260,7 +260,8 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         entry.tier = Tier::Settled;
-        let lifted = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(bus, eip, gate));
+        let simple = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(bus, eip, gate));
+        let lifted = sake_ssa::simplify::simplify(&sake_ssa::dedupe::dedupe_loads(&simple));
         let Some(wasm) = crate::tier::module(&lifted) else { return Ok(()) };
         let insts = lifted.steps.len();
         let block = Block { start: eip, end: lifted.end, insts, bytes: lifted.end.wrapping_sub(eip), wasm };

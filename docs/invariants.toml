@@ -346,4 +346,18 @@ tests = [
 ]
 proofs = []
 shown = "無作為な命令の列 5000 件 (持ち上げる全ての種類の命令を含む) で、持ち上げと簡約のブロックが参照実行器と一致する。試験用の実行ファイルのコードと無作為なブロックで、簡約の前後が z3 で同値。問いの式の意味は Bin::apply と同じで、フラグ・書き込む値を変えた変換を問いは見逃さない。"
-not_shown = "持ち上げるのは 32 ビットの演算で書ける命令 (掛け算・割り算・回転・ビット検査・文字列命令は持ち上げずにブロックを終える)。ブロックを実行に使うのは E2 から。"
+not_shown = "持ち上げるのは 32 ビットの演算で書ける命令 (掛け算・割り算・回転・ビット検査・文字列命令は持ち上げずにブロックを終える)。"
+
+[[invariant]]
+id = "SSA-2"
+statement = "重複ロードの削減 (crates/sake-ssa/src/dedupe.rs) の前後のブロックは、同じ入口の状態・メモリ・アクセスの成否から、完了した命令の数・完了した命令ごとの statepoint とメモリ・最初に失敗したアクセスまで同じになる (メモリの模型つきの問いで z3 が unsat)。除くのは、前の同じ番地・同じ幅の読み出しとの間に重なりうる書き込みの無い読み出しだけで、書き込みの値を読み出しに回すことはしない (書き込みだけできるページがあるので、書けた番地が読めるとは限らない)。"
+owner = "crates/sake-ssa/src/dedupe.rs"
+types = "重なりの判定は同じ基底の値に定数を足した番地どうしだけを重ならないと見る (split と disjoint)。アクセスの成否は番地・幅・種類の述語として問いに入る (smt::outcome)。ブロックを変換する関数に z3 の試験があることは lint ssa-validated が守る。"
+tests = [
+    "crates/sake-ssa/tests/ssa/lift.rs::deduplicated_loads_match_the_reference",
+    "crates/sake-ssa/tests/ssa/smt.rs::dedupe_loads_is_equivalent_on_stack_blocks",
+    "crates/sake-ssa/tests/ssa/smt.rs::outcome_finds_a_wrong_transformation",
+]
+proofs = []
+shown = "スタックの枠を読み書きする命令の列 3000 件で、削減したブロックが参照実行器と一致し、作用が 1 割より多く減る。150 件で削減の前後が z3 で同じ結果。読み出しを定数にする・書き込みを除く・書き込みの番地を変える変換を、問いは見逃さない。"
+not_shown = "基底の違う番地どうしは重なりうると見るので、別の基底の書き込みの後の読み出しは除かない。"

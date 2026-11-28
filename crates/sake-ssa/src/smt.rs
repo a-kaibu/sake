@@ -13,6 +13,10 @@ use sake_cpu::{Reg, Width};
 
 use crate::ir::{Bin, Block, Effect, Input, Node, Value};
 
+mod outcome;
+
+pub use outcome::outcome;
+
 /// 問いにできない (形の違う) 二つのブロック。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
@@ -64,35 +68,33 @@ const fn bits(width: Width) -> u32 {
     width.bits()
 }
 
+/// 値 `node` の式。値の名前は `prefix` + 番号、読み出しの値は `load` の式。
+fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
+    match node {
+        Node::Const(k) => alloc::format!("#x{k:08x}"),
+        Node::Input(input) => String::from(input_name(input)),
+        Node::Load(k) => load(k),
+        Node::Bin(op, a, b) => match op {
+            // 参照実行器と同じく、シフトの量は下位 5 ビットだけを使う。
+            Bin::Shl | Bin::Shr | Bin::Sar => alloc::format!("({} {prefix}{} (bvand {prefix}{} #x0000001f))", bin_name(op), a.0, b.0),
+            Bin::Eq | Bin::Ult | Bin::Slt => alloc::format!("(ite ({} {prefix}{} {prefix}{}) #x00000001 #x00000000)", bin_name(op), a.0, b.0),
+            Bin::Add | Bin::Sub | Bin::And | Bin::Or | Bin::Xor => alloc::format!("({} {prefix}{} {prefix}{})", bin_name(op), a.0, b.0),
+        },
+        Node::Select(c, a, b) => alloc::format!("(ite (distinct {prefix}{} #x00000000) {prefix}{} {prefix}{})", c.0, a.0, b.0),
+    }
+}
+
 /// ブロック `block` の値を、名前 `prefix` + 番号の定義として書く。
 fn define(out: &mut String, prefix: char, block: &Block) -> core::fmt::Result {
     for (at, node) in block.nodes.iter().enumerate() {
-        write!(out, "(define-fun {prefix}{at} () (_ BitVec 32) ")?;
-        match *node {
-            Node::Const(k) => write!(out, "#x{k:08x}")?,
-            Node::Input(input) => out.push_str(input_name(input)),
-            Node::Load(k) => {
-                let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).map_or(Width::W32, |effect| effect.width());
-                match width {
-                    Width::W32 => write!(out, "l{k}")?,
-                    Width::W8 | Width::W16 => write!(out, "((_ zero_extend {}) l{k})", 32u32.saturating_sub(bits(width)))?,
-                }
+        let load = |k: u32| {
+            let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).map_or(Width::W32, |effect| effect.width());
+            match width {
+                Width::W32 => alloc::format!("l{k}"),
+                Width::W8 | Width::W16 => alloc::format!("((_ zero_extend {}) l{k})", 32u32.saturating_sub(bits(width))),
             }
-            Node::Bin(op, a, b) => match op {
-                // 参照実行器と同じく、シフトの量は下位 5 ビットだけを使う。
-                Bin::Shl | Bin::Shr | Bin::Sar => {
-                    write!(out, "({} {prefix}{} (bvand {prefix}{} #x0000001f))", bin_name(op), a.0, b.0)?;
-                }
-                Bin::Eq | Bin::Ult | Bin::Slt => {
-                    write!(out, "(ite ({} {prefix}{} {prefix}{}) #x00000001 #x00000000)", bin_name(op), a.0, b.0)?;
-                }
-                Bin::Add | Bin::Sub | Bin::And | Bin::Or | Bin::Xor => {
-                    write!(out, "({} {prefix}{} {prefix}{})", bin_name(op), a.0, b.0)?;
-                }
-            },
-            Node::Select(c, a, b) => write!(out, "(ite (distinct {prefix}{} #x00000000) {prefix}{} {prefix}{})", c.0, a.0, b.0)?,
-        }
-        out.push_str(")\n");
+        };
+        writeln!(out, "(define-fun {prefix}{at} () (_ BitVec 32) {})", expr(prefix, *node, load))?;
     }
     Ok(())
 }

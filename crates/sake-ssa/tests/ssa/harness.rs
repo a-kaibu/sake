@@ -229,5 +229,46 @@ pub(super) fn z3(queries: &[String]) -> Vec<String> {
     }
     let output = child.wait_with_output().unwrap();
     assert!(output.status.success(), "z3 が失敗した: {}", String::from_utf8_lossy(&output.stdout));
-    String::from_utf8(output.stdout).unwrap().lines().map(str::to_owned).collect()
+    let answers: Vec<String> = String::from_utf8(output.stdout).unwrap().lines().map(str::to_owned).collect();
+    assert!(answers.iter().all(|answer| answer == "sat" || answer == "unsat"), "z3 が問いを読めない: {answers:?}");
+    answers
+}
+
+/// スタックの枠を読み書きする命令の列 (同じ番地の読み出しと、重なる・重ならない書き込みが多い)。
+/// EBP と EBX はデータの領域の同じ所か近くを指す。
+pub(super) fn stack_case(seed: u64) -> Case {
+    let mut rng = Rng::new(seed);
+    let mut ram = Ram::new();
+    ram.bytes[..usize::try_from(DATA.checked_sub(CODE).unwrap()).unwrap()].fill(0xF4);
+    let mut code = Vec::new();
+    for _ in 0..(4u64.wrapping_add(rng.below(20))) {
+        // EAX・ECX・EDX・ESI・EDI のどれか (基底のレジスタは書かないことが多い)。
+        let choices = if rng.below(8) == 0 { 6 } else { 5 };
+        let reg = [0u8, 1, 2, 6, 7, 3][usize::try_from(rng.below(choices)).unwrap()];
+        let (base, disp) = (if rng.below(8) == 0 { 3u8 } else { 5u8 }, [0u8, 1, 2, 4, 8, 0xFC][usize::try_from(rng.below(6)).unwrap()]);
+        let modrm = 0x40 | (reg << 3) | base;
+        let inst: Vec<u8> = match rng.below(10) {
+            0..=3 => vec![0x8B, modrm, disp],
+            4 => vec![0x89, modrm, disp],
+            5 | 6 => vec![0x03, modrm, disp],
+            7 => vec![0x01, modrm, disp],
+            8 => vec![0x0F, 0xB6, modrm, disp],
+            _ => vec![0x88, modrm, disp],
+        };
+        code.extend(inst);
+    }
+    ram.bytes[..code.len()].copy_from_slice(&code);
+    let mut cpu = Cpu::new(CODE);
+    for reg in Reg::ALL {
+        cpu.set_reg(reg, rng.word());
+    }
+    let frame = DATA.checked_add(0x100).unwrap();
+    cpu.set_reg(Reg::Ebp, frame);
+    cpu.set_reg(Reg::Ebx, frame.checked_add(u32::try_from(rng.below(3)).unwrap().checked_mul(4).unwrap()).unwrap());
+    cpu.set_reg(Reg::Esp, DATA.checked_add(0x2000).unwrap());
+    cpu.flags = Flags::from_bits((rng.word() & Flags::STATUS) | Flags::IF);
+    for byte in &mut ram.bytes[usize::try_from(DATA.checked_sub(CODE).unwrap()).unwrap()..] {
+        *byte = rng.byte();
+    }
+    Case { ram, cpu }
 }

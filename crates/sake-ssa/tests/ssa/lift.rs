@@ -4,12 +4,13 @@ use sake_cpu::exec::Bus;
 use sake_ssa::eval::{Refused, eval};
 use sake_ssa::ir::{Block, Node, Stop, Value};
 use sake_ssa::lift::{LIMIT, lift};
+use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::simplify::simplify;
 
 use sake_cpu::{Reg, Width};
 use sake_ssa::ir::{Effect, Input, State, Step};
 
-use super::harness::{CODE, Ram, case, compare};
+use super::harness::{CODE, Ram, case, compare, stack_case};
 
 /// 一つの命令で `effects` を行い、全てを値 0 にするブロック。
 fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
@@ -53,6 +54,8 @@ fn lifted_and_simplified_blocks_match_the_reference() {
         lifted = lifted.wrapping_add(block.nodes.len());
         kept = kept.wrapping_add(simple.nodes.len());
         compare(&simple, &case).unwrap_or_else(|error| panic!("種 {seed} (簡約): {error}"));
+        let deduped = simplify(&dedupe_loads(&simple));
+        compare(&deduped, &case).unwrap_or_else(|error| panic!("種 {seed} (重複ロードの削減): {error}"));
     }
     assert!(instructions > 10_000, "命令が {instructions} 個しか無い");
     // 簡約は値の 4 割より多くを除く (定数・幅の切り詰め・使わない式)。
@@ -137,3 +140,20 @@ fn malformed_blocks_are_refused() {
 }
 
 
+
+/// スタックの枠を読み書きする命令の列で、重複ロードを除いたブロックは参照実行器と同じに動き、
+/// 読み出しの作用が減る。
+#[test]
+fn deduplicated_loads_match_the_reference() {
+    let (mut before, mut after) = (0usize, 0usize);
+    for seed in 0..3000u64 {
+        let case = stack_case(seed);
+        let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
+        let deduped = simplify(&dedupe_loads(&block));
+        assert!(deduped.well_formed(), "種 {seed}");
+        before = before.wrapping_add(block.effects.len());
+        after = after.wrapping_add(deduped.effects.len());
+        compare(&deduped, &case).unwrap_or_else(|error| panic!("種 {seed}: {error}"));
+    }
+    assert!(after.wrapping_mul(10) < before.wrapping_mul(9), "作用が {before} 個から {after} 個にしか減らない");
+}
