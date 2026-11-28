@@ -65,3 +65,12 @@ pub const GUI_GOLDEN: &[u8] = include_bytes!("../../../guest/gui.golden");
 
 /// 小さな GUI の縦断シナリオのゲストの終了コード。
 pub const GUI_EXIT: u32 = 42;
+
+/// DirectDraw の縦断シナリオのゲスト (`guest/ddraw.c`)。
+pub const DDRAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddraw.exe"));
+
+/// DirectDraw の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const DDRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/ddraw.golden");
+
+/// DirectDraw の縦断シナリオのゲストの終了コード。
+pub const DDRAW_EXIT: u32 = 42;
