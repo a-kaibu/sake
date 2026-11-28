@@ -10,12 +10,24 @@ use wasm_encoder::{Encode, Instruction};
 #[derive(Debug, Default)]
 pub(crate) struct Body {
     bytes: Vec<u8>,
+    /// 開いている構造 (block・loop・if) の数。
+    depth: u32,
 }
 
 impl Body {
     /// 命令を一つ足す。
     pub(crate) fn push(&mut self, instruction: Instruction<'_>) {
+        if matches!(instruction, Instruction::Block(_) | Instruction::Loop(_) | Instruction::If(_)) {
+            self.depth = self.depth.saturating_add(1);
+        } else if matches!(instruction, Instruction::End) {
+            self.depth = self.depth.saturating_sub(1);
+        }
         instruction.encode(&mut self.bytes);
+    }
+
+    /// 開いている構造の数 (関数の本体そのものは数えない)。
+    pub(crate) const fn depth(&self) -> u32 {
+        self.depth
     }
 
     /// 命令を順に足す。
@@ -28,6 +40,7 @@ impl Body {
     /// 別の本体の命令を、その後に足す。
     pub(crate) fn append(&mut self, other: &Body) {
         self.bytes.extend_from_slice(&other.bytes);
+        self.depth = self.depth.saturating_add(other.depth);
     }
 
     /// 命令の符号。

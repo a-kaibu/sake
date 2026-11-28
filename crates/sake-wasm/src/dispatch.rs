@@ -651,6 +651,12 @@ impl<E, M> Translator<E, M> {
                         return Ok(ran);
                     }
                 }
+                // 周の入口へ戻った: 参照実行器が翻訳と同じ区切りまで (実行量の中で) 実行し直す。
+                Code::Short => {
+                    if let Some(ran) = interpret_block(cpu, bus, gate, budget, self.profile.block_limit, &mut steps, &mut self.stats) {
+                        return Ok(ran);
+                    }
+                }
             }
         }
     }

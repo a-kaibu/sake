@@ -120,11 +120,14 @@ pub enum Code {
     /// 参照実行器が次の一命令を実行する: ブロックに入ったとき TF が立っていた (何もせずに返る)か、
     /// ブロックの最後の命令が x87 の命令 (その前まで実行して返る)。EIP はその命令。
     Interpret,
+    /// 周の入口で返る: 残りの実行量が周の命令の数より少ない。状態と命令の数はその周の入口のまま。
+    /// 参照実行器が実行量の中で翻訳と同じ区切りまで実行する。最適化の段だけが返す ([`crate::tier`])。
+    Short,
 }
 
 impl Code {
     /// 全ての理由。番号の順。
-    pub const ALL: [Code; 5] = [Code::Budget, Code::Next, Code::Fault, Code::Trap, Code::Interpret];
+    pub const ALL: [Code; 6] = [Code::Budget, Code::Next, Code::Fault, Code::Trap, Code::Interpret, Code::Short];
 
     /// 番号。
     #[must_use]
@@ -135,6 +138,7 @@ impl Code {
             Code::Fault => 2,
             Code::Trap => 3,
             Code::Interpret => 4,
+            Code::Short => 5,
         }
     }
 

@@ -134,7 +134,7 @@ fn stores_to(wasm: &[u8], offset: u32) -> usize {
 }
 
 /// 繰り返しが入口の値のまま残すレジスタ (`nop; inc eax; dec ecx; jnz 先頭` の EBX) は、どの抜け道でも
-/// 記憶へ書き戻さない。変えるレジスタ (EAX・ECX) と EFLAGS は抜け道ごとに書く。
+/// 記憶へ書き戻さない。変えるレジスタ (EAX・ECX) と EFLAGS は抜け道 (TF・周の入口へ戻る・終わり) ごとに書く。
 #[test]
 fn registers_the_loop_keeps_are_not_written_back() {
     let mut ram = super::harness::Ram::new(false);
@@ -146,7 +146,7 @@ fn registers_the_loop_keeps_are_not_written_back() {
         assert_eq!(stores_to(&wasm, slot(kept)), 0, "{kept:?}");
     }
     for changed in [slot(sake_cpu::Reg::Eax), slot(sake_cpu::Reg::Ecx), sake_wasm::abi::FLAGS] {
-        assert!(stores_to(&wasm, changed) >= 4, "{changed}");
+        assert!(stores_to(&wasm, changed) >= 3, "{changed}");
     }
 }
 

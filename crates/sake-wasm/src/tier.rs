@@ -239,6 +239,12 @@ impl Tier<'_> {
         self.op(Instruction::End);
     }
 
+    /// スタックの上の i32 が 0 でなければ、周の入口へ戻して返る ([`Code::Short`]、関数の一番外の
+    /// ブロック `$short` へ移る)。
+    fn short_if(&mut self) {
+        self.op(Instruction::BrIf(self.code.depth().saturating_sub(1)));
+    }
+
     /// 作用 `effect` (作用 `k`、命令 `step` の中、命令の後の状態は `after`)。失敗したら命令の前の
     /// 状態で抜ける。
     fn effect(&mut self, k: u32, effect: Effect, before: Option<State>, step: u32, after: State) {
@@ -367,18 +373,19 @@ pub fn module(block: &Block) -> Option<Vec<u8>> {
     tier.konst(sake_cpu::Flags::TF);
     tier.op(Instruction::I32And);
     tier.exit_if(None, 0, Code::Interpret);
+    // $short: 周の入口へ戻して返る (Code::Short)。関数の一番外のブロック。
+    tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
     tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+    // 周の全ての命令を実行するだけの実行量が無ければ、何もせずに周の入口で返る (命令ごとに実行量を
+    // 確かめて、その statepoint の状態を書き戻す抜け道を作らない)。
+    tier.op(Instruction::LocalGet(0));
+    tier.op(Instruction::LocalGet(DONE));
+    tier.op(Instruction::I64Sub);
+    tier.op(Instruction::I64Const(i64::from(count)));
+    tier.op(Instruction::I64LtU);
+    tier.short_if();
     let mut before: Option<State> = None;
     for (index, step) in (0u32..).zip(&block.steps) {
-        if index > 0 {
-            // 実行量が尽きていれば、直前の statepoint で返る。
-            tier.op(Instruction::LocalGet(0));
-            tier.op(Instruction::LocalGet(DONE));
-            tier.op(Instruction::I64Const(i64::from(index)));
-            tier.op(Instruction::I64Add);
-            tier.op(Instruction::I64LeU);
-            tier.exit_if(before, index, Code::Budget);
-        }
         for k in step.first..step.end {
             tier.advance(&times, k);
             let effect = block.effects.get(usize::try_from(k).ok()?).copied()?;
@@ -390,7 +397,8 @@ pub fn module(block: &Block) -> Option<Vec<u8>> {
     tier.again(last.after, count);
     tier.exit(Some(last.after), count, Code::Next);
     tier.op(Instruction::End);
-    tier.op(Instruction::I32Const(Code::Next.number()));
+    tier.op(Instruction::End);
+    tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
     Some(wrap(&tier.code, values.saturating_add(2).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
 }
