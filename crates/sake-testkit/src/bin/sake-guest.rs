@@ -20,7 +20,7 @@ fn main() -> ExitCode {
         ],
         b"C:\\data.txt\0",
     );
-    let files: [(&str, &[u8]); 17] = [
+    let files: [(&str, &[u8]); 18] = [
         ("headless.exe", sake_testkit::HEADLESS),
         ("window.exe", sake_testkit::WINDOW),
         ("gdi.exe", sake_testkit::GDI),
@@ -33,6 +33,7 @@ fn main() -> ExitCode {
         ("critsec.exe", sake_testkit::CRITSEC),
         ("dll.exe", sake_testkit::DLL),
         ("x87.exe", sake_testkit::X87),
+        ("cp932.exe", sake_testkit::CP932),
         ("dllbase.dll", sake_testkit::DLLBASE),
         ("dllmod.dll", sake_testkit::DLLMOD),
         ("exit_during_read.exe", sake_testkit::EXIT_DURING_READ),

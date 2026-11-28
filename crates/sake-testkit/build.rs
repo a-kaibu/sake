@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 13] = ["headless", "exit_during_read", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87"];
+const GUESTS: [&str; 14] = ["headless", "exit_during_read", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87", "cp932"];
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
 const GUEST_DLLS: [&str; 2] = ["dllbase", "dllmod"];
 /// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の

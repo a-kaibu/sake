@@ -1,0 +1,397 @@
+/*
+ * コードページ 932 (日本語の Shift_JIS、Windows の CP932) の縦断シナリオ: 変換の表の全体と、変換の
+ * 関数の約束 (大きさを問う、足りない入れ物、終わりの 0、不正な列、知らないフラグとコードページ) を書く。
+ *
+ * - cpinfo: GetCPInfo(932) の MaxCharSize・DefaultChar・LeadByte。
+ * - lead.XX: IsDBCSLeadByteEx(932, b) を 64 バイトずつ (0 か 1)。
+ * - single.XX: 先頭のバイトでない 1 バイトを、MB_ERR_INVALID_CHARS 付きで変換した UTF-16 (16 個ずつ。
+ *   変換できなければ ----)。
+ * - dbcs.LL: 先頭のバイト LL と続きのバイト 00..FF の 2 バイトを、MB_ERR_INVALID_CHARS 付きで変換した
+ *   UTF-16 (1 文字にならなければ ----)。
+ * - loose.LL: 同じ 2 バイトをフラグ無しで変換した結果のうち、dbcs で ---- だったもの (続きのバイト:
+ *   文字の列)。
+ * - alone.LL: 先頭のバイトだけの 1 バイトの列を、フラグ付きとフラグ無しで変換した結果。
+ * - enc.UUUU: UTF-16 の一文字 (0000..FFFF) を WideCharToMultiByte(932, 0) で変換した結果が、dbcs・single
+ *   の表を逆に引いたものと違うか、既定の文字を使ったときだけ。WC_NO_BEST_FIT_CHARS の結果も並べる。
+ * - api.*: 関数の約束。
+ *
+ * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ */
+#include "out.h"
+
+#define CP 932u
+#define MB_ERR_INVALID_CHARS 0x8u
+#define WC_NO_BEST_FIT_CHARS 0x400u
+
+typedef unsigned short WCHAR;
+
+typedef struct {
+    DWORD max_char_size;
+    unsigned char default_char[2];
+    unsigned char lead_byte[12];
+} CPINFO;
+
+IMPORT int WINAPI MultiByteToWideChar(DWORD cp, DWORD flags, const char *text, int len, WCHAR *wide, int wide_len);
+IMPORT int WINAPI WideCharToMultiByte(DWORD cp, DWORD flags, const WCHAR *wide, int wide_len, char *text, int len,
+                                      const char *default_char, BOOL *used_default);
+IMPORT BOOL WINAPI IsDBCSLeadByteEx(DWORD cp, unsigned char byte);
+IMPORT BOOL WINAPI GetCPInfo(DWORD cp, CPINFO *info);
+
+static const char HEX[] = "0123456789abcdef";
+
+/* 書きかけの行。 */
+static char row[2048];
+static DWORD at;
+
+static void add(const char *text) {
+    while (*text != 0 && at < sizeof(row) - 3) {
+        row[at++] = *text++;
+    }
+}
+
+static void add_hex(DWORD value, int digits) {
+    int i;
+    for (i = digits - 1; i >= 0 && at < sizeof(row) - 3; i--) {
+        row[at++] = HEX[(value >> (4 * i)) & 0xFu];
+    }
+}
+
+static void end_row(void) {
+    row[at++] = '\r';
+    row[at++] = '\n';
+    row[at] = 0;
+    put(row);
+    at = 0;
+}
+
+/* フラグ付きで 1 文字になったものの逆引き (UTF-16 → バイト列。0 なら無い)。 */
+static DWORD reverse[0x10000];
+
+/* 変換した UTF-16 の列を書く (`,` 区切り)。0 なら "e" とエラーコード。 */
+static void add_wide(int count, const WCHAR *wide) {
+    int i;
+    if (count <= 0) {
+        add("e");
+        add_hex(GetLastError(), 4);
+        return;
+    }
+    for (i = 0; i < count; i++) {
+        if (i > 0) {
+            add(",");
+        }
+        add_hex(wide[i], 4);
+    }
+}
+
+static void cpinfo(void) {
+    CPINFO info;
+    int i;
+    BOOL ok = GetCPInfo(CP, &info);
+    add("cpinfo=");
+    add_hex((DWORD)ok, 1);
+    add(" max=");
+    add_hex(info.max_char_size, 1);
+    add(" default=");
+    add_hex(info.default_char[0], 2);
+    add_hex(info.default_char[1], 2);
+    add(" lead=");
+    for (i = 0; i < 12; i++) {
+        add_hex(info.lead_byte[i], 2);
+    }
+    end_row();
+}
+
+static void leads(void) {
+    DWORD b;
+    for (b = 0; b < 256; b++) {
+        if (b % 64 == 0) {
+            add("lead.");
+            add_hex(b, 2);
+            add("=");
+        }
+        add(IsDBCSLeadByteEx(CP, (unsigned char)b) ? "1" : "0");
+        if (b % 64 == 63) {
+            end_row();
+        }
+    }
+}
+
+static void singles(void) {
+    DWORD b;
+    for (b = 0; b < 256; b++) {
+        char text[1];
+        WCHAR wide[4];
+        int count;
+        if (b % 16 == 0) {
+            add("single.");
+            add_hex(b, 2);
+            add("=");
+        }
+        add(b % 16 == 0 ? "" : " ");
+        text[0] = (char)b;
+        if (IsDBCSLeadByteEx(CP, (unsigned char)b)) {
+            add("lead");
+        } else {
+            SetLastError(0);
+            count = MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, text, 1, wide, 4);
+            if (count == 1) {
+                add_hex(wide[0], 4);
+                if (reverse[wide[0]] == 0) {
+                    reverse[wide[0]] = b | 0x10000u;
+                }
+            } else {
+                add("----");
+            }
+        }
+        if (b % 16 == 15) {
+            end_row();
+        }
+    }
+}
+
+static void pairs(void) {
+    DWORD lead;
+    for (lead = 0; lead < 256; lead++) {
+        DWORD trail;
+        char alone[1];
+        WCHAR wide[4];
+        if (!IsDBCSLeadByteEx(CP, (unsigned char)lead)) {
+            continue;
+        }
+        add("dbcs.");
+        add_hex(lead, 2);
+        add("=");
+        for (trail = 0; trail < 256; trail++) {
+            char text[2];
+            int count;
+            text[0] = (char)lead;
+            text[1] = (char)trail;
+            add(trail == 0 ? "" : " ");
+            SetLastError(0);
+            count = MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, text, 2, wide, 4);
+            if (count == 1) {
+                add_hex(wide[0], 4);
+                if (reverse[wide[0]] == 0) {
+                    reverse[wide[0]] = (lead << 8) | trail;
+                }
+            } else {
+                add("----");
+            }
+        }
+        end_row();
+        add("loose.");
+        add_hex(lead, 2);
+        add("=");
+        for (trail = 0; trail < 256; trail++) {
+            char text[2];
+            int count;
+            text[0] = (char)lead;
+            text[1] = (char)trail;
+            if (MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, text, 2, wide, 4) == 1) {
+                continue;
+            }
+            SetLastError(0);
+            count = MultiByteToWideChar(CP, 0, text, 2, wide, 4);
+            add(" ");
+            add_hex(trail, 2);
+            add(":");
+            add_wide(count, wide);
+        }
+        end_row();
+        alone[0] = (char)lead;
+        add("alone.");
+        add_hex(lead, 2);
+        add("=");
+        SetLastError(0);
+        add_wide(MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, alone, 1, wide, 4), wide);
+        add(" ");
+        SetLastError(0);
+        add_wide(MultiByteToWideChar(CP, 0, alone, 1, wide, 4), wide);
+        end_row();
+    }
+}
+
+/* WideCharToMultiByte の一つの結果を書く: バイト列か e エラーコード、既定の文字を使ったか。 */
+static void add_encoded(int count, const unsigned char *text, BOOL used) {
+    int i;
+    if (count <= 0) {
+        add("e");
+        add_hex(GetLastError(), 4);
+        return;
+    }
+    for (i = 0; i < count; i++) {
+        add_hex(text[i], 2);
+    }
+    add(used ? "!" : "");
+}
+
+static void encodes(void) {
+    DWORD unit;
+    for (unit = 0; unit < 0x10000u; unit++) {
+        WCHAR wide[1];
+        unsigned char text[4];
+        unsigned char strict[4];
+        BOOL used = 0;
+        BOOL strict_used = 0;
+        int count;
+        int strict_count;
+        DWORD expected = reverse[unit];
+        DWORD got;
+        wide[0] = (WCHAR)unit;
+        SetLastError(0);
+        count = WideCharToMultiByte(CP, 0, wide, 1, (char *)text, 4, NULL, &used);
+        SetLastError(0);
+        strict_count = WideCharToMultiByte(CP, WC_NO_BEST_FIT_CHARS, wide, 1, (char *)strict, 4, NULL, &strict_used);
+        got = count == 1 ? (text[0] | 0x10000u) : count == 2 ? ((DWORD)text[0] << 8 | text[1]) : 0;
+        if (!used && !strict_used && expected != 0 && got == expected && strict_count == count &&
+            (count < 1 || strict[0] == text[0]) && (count < 2 || strict[1] == text[1])) {
+            continue;
+        }
+        add("enc.");
+        add_hex(unit, 4);
+        add("=");
+        add_encoded(count, text, used);
+        add(" ");
+        add_encoded(strict_count, strict, strict_used);
+        end_row();
+    }
+}
+
+/* api.<名前>=<返した値> <最後のエラーコード> <書いた内容> */
+static void api_wide(const char *name, int result, const WCHAR *wide, int shown) {
+    DWORD error = GetLastError();
+    int i;
+    add("api.");
+    add(name);
+    add("=");
+    add_hex((DWORD)result, 8);
+    add(" ");
+    add_hex(error, 4);
+    for (i = 0; i < shown; i++) {
+        add(i == 0 ? " " : ",");
+        add_hex(wide[i], 4);
+    }
+    end_row();
+}
+
+static void api_text(const char *name, int result, const unsigned char *text, int shown, BOOL used) {
+    DWORD error = GetLastError();
+    int i;
+    add("api.");
+    add(name);
+    add("=");
+    add_hex((DWORD)result, 8);
+    add(" ");
+    add_hex(error, 4);
+    add(used ? " used" : " clean");
+    for (i = 0; i < shown; i++) {
+        add(i == 0 ? " " : ",");
+        add_hex(text[i], 2);
+    }
+    end_row();
+}
+
+static void contracts(void) {
+    /* 「日本語ABC」と終わりの 0。 */
+    static const char sjis[] = "\x93\xfa\x96\x7b\x8c\xea" "ABC";
+    static const WCHAR unicode[] = {0x65e5, 0x672c, 0x8a9e, 0x0041, 0x0042, 0x0043, 0};
+    static const WCHAR odd[] = {0x0041, 0xd800, 0x0042, 0xdc00, 0x00e9, 0x2161, 0};
+    WCHAR wide[16];
+    unsigned char text[32];
+    BOOL used;
+    int i;
+
+    for (i = 0; i < 16; i++) {
+        wide[i] = 0xAAAA;
+    }
+    SetLastError(0);
+    api_wide("mb.size", MultiByteToWideChar(CP, 0, sjis, -1, NULL, 0), wide, 0);
+    SetLastError(0);
+    api_wide("mb.size_counted", MultiByteToWideChar(CP, 0, sjis, 6, NULL, 0), wide, 0);
+    SetLastError(0);
+    api_wide("mb.whole", MultiByteToWideChar(CP, 0, sjis, -1, wide, 16), wide, 8);
+    for (i = 0; i < 16; i++) {
+        wide[i] = 0xAAAA;
+    }
+    SetLastError(0);
+    api_wide("mb.short", MultiByteToWideChar(CP, 0, sjis, -1, wide, 3), wide, 5);
+    for (i = 0; i < 16; i++) {
+        wide[i] = 0xAAAA;
+    }
+    SetLastError(0);
+    api_wide("mb.counted", MultiByteToWideChar(CP, 0, sjis, 7, wide, 16), wide, 5);
+    SetLastError(0);
+    api_wide("mb.split_pair", MultiByteToWideChar(CP, 0, sjis, 5, wide, 16), wide, 3);
+    SetLastError(0);
+    api_wide("mb.split_pair_strict", MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, sjis, 5, wide, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.zero_length", MultiByteToWideChar(CP, 0, sjis, 0, wide, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.null_text", MultiByteToWideChar(CP, 0, NULL, 3, wide, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.negative_out", MultiByteToWideChar(CP, 0, sjis, -1, wide, -1), wide, 0);
+    SetLastError(0);
+    api_wide("mb.bad_flags", MultiByteToWideChar(CP, 0x100, sjis, -1, wide, 16), wide, 0);
+    SetLastError(0);
+    api_wide("mb.bad_code_page", MultiByteToWideChar(12345, 0, sjis, -1, wide, 16), wide, 0);
+
+    for (i = 0; i < 32; i++) {
+        text[i] = 0xAA;
+    }
+    used = 7;
+    SetLastError(0);
+    api_text("wc.size", WideCharToMultiByte(CP, 0, unicode, -1, NULL, 0, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_text("wc.whole", WideCharToMultiByte(CP, 0, unicode, -1, (char *)text, 32, NULL, &used), text, 10, used);
+    for (i = 0; i < 32; i++) {
+        text[i] = 0xAA;
+    }
+    used = 7;
+    SetLastError(0);
+    api_text("wc.short", WideCharToMultiByte(CP, 0, unicode, -1, (char *)text, 3, NULL, &used), text, 5, used);
+    for (i = 0; i < 32; i++) {
+        text[i] = 0xAA;
+    }
+    used = 7;
+    SetLastError(0);
+    api_text("wc.odd", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, NULL, &used), text, 12, used);
+    for (i = 0; i < 32; i++) {
+        text[i] = 0xAA;
+    }
+    used = 7;
+    SetLastError(0);
+    api_text("wc.odd_default", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "#", &used), text, 12, used);
+    for (i = 0; i < 32; i++) {
+        text[i] = 0xAA;
+    }
+    used = 7;
+    SetLastError(0);
+    api_text("wc.odd_no_best_fit", WideCharToMultiByte(CP, WC_NO_BEST_FIT_CHARS, odd, -1, (char *)text, 32, NULL, &used),
+             text, 12, used);
+    SetLastError(0);
+    api_text("wc.zero_length", WideCharToMultiByte(CP, 0, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_text("wc.null_wide", WideCharToMultiByte(CP, 0, NULL, 3, (char *)text, 32, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_text("wc.bad_flags", WideCharToMultiByte(CP, 0x8, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_text("wc.bad_code_page", WideCharToMultiByte(12345, 0, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
+    SetLastError(0);
+    api_wide("lead.bad_code_page", IsDBCSLeadByteEx(12345, 0x81), wide, 0);
+    {
+        CPINFO info;
+        SetLastError(0);
+        api_wide("cpinfo.bad_code_page", GetCPInfo(12345, &info), wide, 0);
+    }
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    cpinfo();
+    leads();
+    singles();
+    pairs();
+    encodes();
+    contracts();
+    ExitProcess(42);
+}
