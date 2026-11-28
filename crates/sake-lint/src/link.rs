@@ -4,7 +4,7 @@
 //! RUNNING (走っているブロックの先頭) で照らし、書き込みが見張った頁 (つないだブロックの頁) に
 //! 届いたらその場で全てのつなぎを外す。どれかが欠けると、書き換えた命令の古い翻訳へ移る。
 
-use crate::{Repo, Report};
+use crate::{Repo, Report, Rule};
 use crate::jit::{DISPATCH, starts_fn};
 
 const WASMI: &str = "crates/sake-wasmi/src/lib.rs";
@@ -139,3 +139,11 @@ pub(crate) fn wasmi_blocks_get_table(repo: &mut Repo) {
 pub(crate) fn node_blocks_get_table(repo: &mut Repo) {
     repo.edit(crate::node::SAKE_MJS, |text| text.replacen("guest: this.memory, chain: chain.exports.chain,", "guest: this.memory, links: this.links, chain: chain.exports.chain,", 1));
 }
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "jit-link",
+    about: "つないで移ったブロックの書き込みは走っているブロックに照らし、見張った頁を書いたらつなぎを外し、module を返す前に外す。表を import するのはつなぎの module だけ",
+    check: jit_link,
+    breaks: &BREAKS,
+};

@@ -21,6 +21,7 @@
 pub mod abi;
 pub mod adapter;
 pub mod chain;
+mod body;
 pub mod dispatch;
 mod emit;
 mod fast;

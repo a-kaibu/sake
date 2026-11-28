@@ -256,12 +256,7 @@ pub const RULES: &[Rule] = &[
         check: jit::jit_tier,
         breaks: &jit::TIER_BREAKS,
     },
-    Rule {
-        id: "jit-link",
-        about: "つないで移ったブロックの書き込みは走っているブロックに照らし、見張った頁を書いたらつなぎを外し、module を返す前に外す。表を import するのはつなぎの module だけ",
-        check: crate::link::jit_link,
-        breaks: &crate::link::BREAKS,
-    },
+    crate::link::RULE,
     Rule {
         id: "fast-path-observed",
         about: "sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す",
@@ -279,6 +274,7 @@ pub const RULES: &[Rule] = &[
     crate::alias::RULE,
     crate::reuse::RULE,
     crate::cold::RULE,
+    crate::cost::RULE,
     crate::testfloat::RULE,
     Rule {
         id: "weekly-checks",

@@ -11,6 +11,7 @@ mod arch;
 mod audio;
 mod com;
 mod compat;
+mod cost;
 mod doc;
 mod dup;
 mod evidence;

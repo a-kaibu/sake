@@ -20,6 +20,8 @@
 
 mod ops;
 
+use crate::body::Body;
+
 use std::collections::BTreeMap;
 
 use sake_cpu::inst::{Inst, MemRef, Seg};
@@ -60,7 +62,7 @@ struct Shadow {
 
 /// 命令の列を作る途中の状態。
 pub(crate) struct Emit {
-    code: Vec<Instruction<'static>>,
+    code: Body,
     /// `$exit` の中での入れ子の深さ。
     depth: u32,
     next_temp: u32,
@@ -70,7 +72,7 @@ pub(crate) struct Emit {
 
 impl Emit {
     fn new() -> Emit {
-        Emit { code: Vec::new(), depth: 0, next_temp: FIRST_TEMP, max_temp: FIRST_TEMP, shadow: Shadow::default() }
+        Emit { code: Body::default(), depth: 0, next_temp: FIRST_TEMP, max_temp: FIRST_TEMP, shadow: Shadow::default() }
     }
 
     fn op(&mut self, instruction: Instruction<'static>) {
@@ -515,7 +517,7 @@ pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     emit.exit(Code::Next, end);
     emit.op(Instruction::End);
 
-    let mut body = Vec::new();
+    let mut body = Body::default();
     enter(&mut body, start);
     // 記憶からレジスタとフラグを読む。
     for index in 0..8u32 {
@@ -526,7 +528,7 @@ pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Load(at(abi::FLAGS, 2)));
     body.push(Instruction::LocalSet(FLAGS));
-    body.extend(emit.code);
+    body.append(&emit.code);
     for index in 0..8u32 {
         body.push(Instruction::I32Const(0));
         body.push(Instruction::LocalGet(FIRST_REG.saturating_add(index)));
@@ -557,14 +559,14 @@ const _: () = assert!(Import::ALL.len() == 17, "CHAIN_FUNCTION は演算とメ�
 const RUN_TYPE: u32 = CHAIN_FUNCTION + 1;
 
 /// 入口: 状態の記憶の [`abi::RUNNING`] に、このブロックの先頭 `start` を書く。
-pub(crate) fn enter(body: &mut Vec<Instruction<'static>>, start: u32) {
+pub(crate) fn enter(body: &mut Body, start: u32) {
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Const(start.cast_signed()));
     body.push(Instruction::I32Store(at(abi::RUNNING, 2)));
 }
 
 /// 状態の記憶の [`abi::STEPS`] に、このブロックが実行した命令の数 (`used` が積む i64) を足す。
-pub(crate) fn add_steps(body: &mut Vec<Instruction<'static>>, used: &[Instruction<'static>]) {
+pub(crate) fn add_steps(body: &mut Body, used: &[Instruction<'static>]) {
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I64Load(at(abi::STEPS, 3)));
@@ -577,7 +579,7 @@ pub(crate) fn add_steps(body: &mut Vec<Instruction<'static>>, used: &[Instructio
 /// `eip`) で、つなぎの module の `env.chain` ([`crate::chain`]) を末尾呼び出しする。`chain` は欄の印が
 /// 同じ EIP で欄に関数があればその関数へ移り、でなければ Next を返す。`used` はこのブロックが実行した
 /// 命令の数 (i64) を積む。
-pub(crate) fn chain(body: &mut Vec<Instruction<'static>>, eip: u32, used: &[Instruction<'static>]) {
+pub(crate) fn chain(body: &mut Body, eip: u32, used: &[Instruction<'static>]) {
     body.push(Instruction::LocalGet(0));
     body.extend(used.iter().cloned());
     body.push(Instruction::I64Sub);
@@ -594,7 +596,7 @@ pub(crate) fn import_type(types: &mut TypeSection, import: Import) {
 /// 関数 `run` の本体 `body` (局所変数は引数 0 の後に i64 を一つ、i32 を `i32_locals` 個) から
 /// module を作る。import は全ての関数 ([`Import::ALL`])、状態の記憶 (記憶 0)、速い経路の表と
 /// ゲストのメモリの領域のある記憶 `env.guest` (記憶 1、[`crate::fast`])、つなぎの表。
-pub(crate) fn wrap(body: &[Instruction<'_>], i32_locals: u32) -> Vec<u8> {
+pub(crate) fn wrap(body: &Body, i32_locals: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
     let mut imports = ImportSection::new();
     imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
@@ -612,9 +614,7 @@ pub(crate) fn wrap(body: &[Instruction<'_>], i32_locals: u32) -> Vec<u8> {
     let mut exports = ExportSection::new();
     exports.export("run", ExportKind::Func, run_type);
     let mut function = Function::new([(1, ValType::I64), (i32_locals, ValType::I32)]);
-    for instruction in body {
-        function.instruction(instruction);
-    }
+    function.raw(body.bytes().iter().copied());
     let mut code = CodeSection::new();
     code.function(&function);
     let mut module = Module::new();

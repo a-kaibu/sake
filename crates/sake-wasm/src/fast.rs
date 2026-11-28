@@ -26,6 +26,7 @@ use sake_cpu::Width;
 use wasm_encoder::{BlockType, Instruction, MemArg, MemArgTarget, ValType};
 
 use crate::abi;
+use crate::body::Body;
 use crate::emit::at;
 
 /// 頁の大きさ。
@@ -71,7 +72,7 @@ const ADDEND: u32 = 8;
 
 /// 速い経路を書き、遅い経路の前 (`$done` の中、`$slow` の後) で止める。呼び手は遅い経路を書いてから
 /// [`close`] を呼ぶ。遅い経路の中の分岐から見ると、外のブロックが一つ増えている。
-pub(crate) fn open(code: &mut Vec<Instruction<'static>>, access: Access, addr: u32, entry: u32) {
+pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
         Access::Store(..) => BlockType::Empty,
@@ -128,6 +129,6 @@ pub(crate) fn open(code: &mut Vec<Instruction<'static>>, access: Access, addr: u
 }
 
 /// 遅い経路の後: `$done` を閉じる。
-pub(crate) fn close(code: &mut Vec<Instruction<'static>>) {
+pub(crate) fn close(code: &mut Body) {
     code.push(Instruction::End);
 }
