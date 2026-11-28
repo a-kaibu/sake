@@ -298,7 +298,8 @@ static void api_wide(const char *name, int result, const WCHAR *wide, int shown)
     end_row();
 }
 
-static void api_text(const char *name, int result, const unsigned char *text, int shown, BOOL used) {
+/* used は呼んだ後に読む (引数の値で渡すと、呼ぶ前に読まれることがある)。NULL なら used=none。 */
+static void api_text(const char *name, int result, const unsigned char *text, int shown, const BOOL *used) {
     DWORD error = GetLastError();
     int i;
     add("api.");
@@ -307,8 +308,12 @@ static void api_text(const char *name, int result, const unsigned char *text, in
     add_hex((DWORD)result, 8);
     add(" ");
     add_hex(error, 4);
-    add(" used=");
-    add_hex((DWORD)used, 8);
+    if (used == NULL) {
+        add(" used=none");
+    } else {
+        add(" used=");
+        add_hex((DWORD)*used, 8);
+    }
     for (i = 0; i < shown; i++) {
         add(i == 0 ? " " : ",");
         add_hex(text[i], 2);
@@ -395,34 +400,34 @@ static void contracts(void) {
     }
     used = 7;
     SetLastError(0);
-    api_text("wc.size", WideCharToMultiByte(CP, 0, unicode, -1, NULL, 0, NULL, NULL), text, 0, 0);
+    api_text("wc.size", WideCharToMultiByte(CP, 0, unicode, -1, NULL, 0, NULL, NULL), text, 0, NULL);
     SetLastError(0);
-    api_text("wc.whole", WideCharToMultiByte(CP, 0, unicode, -1, (char *)text, 32, NULL, &used), text, 10, used);
+    api_text("wc.whole", WideCharToMultiByte(CP, 0, unicode, -1, (char *)text, 32, NULL, &used), text, 10, &used);
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
     }
     used = 7;
     SetLastError(0);
-    api_text("wc.short", WideCharToMultiByte(CP, 0, unicode, -1, (char *)text, 3, NULL, &used), text, 5, used);
+    api_text("wc.short", WideCharToMultiByte(CP, 0, unicode, -1, (char *)text, 3, NULL, &used), text, 5, &used);
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
     }
     used = 7;
     SetLastError(0);
-    api_text("wc.odd", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, NULL, &used), text, 12, used);
+    api_text("wc.odd", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, NULL, &used), text, 12, &used);
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
     }
     used = 7;
     SetLastError(0);
-    api_text("wc.odd_default", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "#", &used), text, 12, used);
+    api_text("wc.odd_default", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "#", &used), text, 12, &used);
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
     }
     used = 7;
     SetLastError(0);
     api_text("wc.odd_no_best_fit", WideCharToMultiByte(CP, WC_NO_BEST_FIT_CHARS, odd, -1, (char *)text, 32, NULL, &used),
-             text, 12, used);
+             text, 12, &used);
     {
         static const WCHAR pair[] = {0x0041, 0xd83d, 0xde00, 0x0042, 0};
         for (i = 0; i < 32; i++) {
@@ -430,58 +435,58 @@ static void contracts(void) {
         }
         used = 7;
         SetLastError(0);
-        api_text("wc.surrogate_pair", WideCharToMultiByte(CP, 0, pair, -1, (char *)text, 32, NULL, &used), text, 8, used);
+        api_text("wc.surrogate_pair", WideCharToMultiByte(CP, 0, pair, -1, (char *)text, 32, NULL, &used), text, 8, &used);
     }
     SetLastError(0);
-    api_text("wc.zero_length", WideCharToMultiByte(CP, 0, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, 0);
+    api_text("wc.zero_length", WideCharToMultiByte(CP, 0, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, NULL);
     SetLastError(0);
-    api_text("wc.null_wide", WideCharToMultiByte(CP, 0, NULL, 3, (char *)text, 32, NULL, NULL), text, 0, 0);
+    api_text("wc.null_wide", WideCharToMultiByte(CP, 0, NULL, 3, (char *)text, 32, NULL, NULL), text, 0, NULL);
     SetLastError(0);
-    api_text("wc.bad_flags", WideCharToMultiByte(CP, 0x8, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
+    api_text("wc.bad_flags", WideCharToMultiByte(CP, 0x8, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, NULL);
     SetLastError(0);
-    api_text("wc.bad_code_page", WideCharToMultiByte(12345, 0, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
+    api_text("wc.bad_code_page", WideCharToMultiByte(12345, 0, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, NULL);
     SetLastError(0);
-    api_text("wc.null_out", WideCharToMultiByte(CP, 0, unicode, -1, NULL, 32, NULL, NULL), text, 0, 0);
+    api_text("wc.null_out", WideCharToMultiByte(CP, 0, unicode, -1, NULL, 32, NULL, NULL), text, 0, NULL);
     SetLastError(0);
-    api_text("wc.flags_and_page", WideCharToMultiByte(12345, 0x8, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
+    api_text("wc.flags_and_page", WideCharToMultiByte(12345, 0x8, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, NULL);
     SetLastError(0);
-    api_text("wc.flags_and_zero", WideCharToMultiByte(CP, 0x8, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, 0);
+    api_text("wc.flags_and_zero", WideCharToMultiByte(CP, 0x8, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, NULL);
     SetLastError(0);
-    api_text("wc.page_and_zero", WideCharToMultiByte(12345, 0, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, 0);
+    api_text("wc.page_and_zero", WideCharToMultiByte(12345, 0, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, NULL);
     SetLastError(0);
-    api_text("wc.null_and_zero", WideCharToMultiByte(CP, 0, NULL, 0, (char *)text, 32, NULL, NULL), text, 0, 0);
+    api_text("wc.null_and_zero", WideCharToMultiByte(CP, 0, NULL, 0, (char *)text, 32, NULL, NULL), text, 0, NULL);
     /* 大きさを問うときの used、足りない入れ物の used、2 バイトの既定の文字、長い既定の文字。 */
     used = 7;
     SetLastError(0);
-    api_text("wc.size_used", WideCharToMultiByte(CP, 0, odd, -1, NULL, 0, NULL, &used), text, 0, used);
+    api_text("wc.size_used", WideCharToMultiByte(CP, 0, odd, -1, NULL, 0, NULL, &used), text, 0, &used);
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
     }
     used = 7;
     SetLastError(0);
-    api_text("wc.short_used", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 3, NULL, &used), text, 5, used);
+    api_text("wc.short_used", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 3, NULL, &used), text, 5, &used);
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
     }
     used = 7;
     SetLastError(0);
-    api_text("wc.default_dbcs", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "\x81\x40", &used), text, 12, used);
+    api_text("wc.default_dbcs", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "\x81\x40", &used), text, 12, &used);
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
     }
     used = 7;
     SetLastError(0);
-    api_text("wc.default_long", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "#$", &used), text, 12, used);
+    api_text("wc.default_long", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "#$", &used), text, 12, &used);
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
     }
     used = 7;
     SetLastError(0);
-    api_text("wc.default_lead_only", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "\x81", &used), text, 12, used);
+    api_text("wc.default_lead_only", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "\x81", &used), text, 12, &used);
     {
         static const WCHAR pair[] = {0x0041, 0xd83d, 0xde00, 0x0042, 0};
         SetLastError(0);
-        api_text("wc.surrogate_size", WideCharToMultiByte(CP, 0, pair, -1, NULL, 0, NULL, NULL), text, 0, 0);
+        api_text("wc.surrogate_size", WideCharToMultiByte(CP, 0, pair, -1, NULL, 0, NULL, NULL), text, 0, NULL);
     }
     /* フラグの一つずつ。 */
     {
@@ -514,9 +519,11 @@ static void contracts(void) {
             end_row();
         }
     }
-    /* 他のコードページの有無と CPINFO。既定のコードページの名前 (CP_ACP など) は機械の設定で変わるので書かない。 */
+    /* 他のコードページの有無と CPINFO。既定のコードページの名前 (CP_ACP など) は機械の設定で変わるので書かない。
+     * 50220 (ISO-2022-JP) の GetCPInfo は Windows 実機で 2 分の制限の中に戻らなかった (CI の
+     * windows-2025) ので書かない。 */
     {
-        static const DWORD PAGES[] = {42, 437, 850, 936, 949, 950, 1252, 12345, 20932, 50220, 51932, 65000, 65001};
+        static const DWORD PAGES[] = {42, 437, 850, 936, 949, 950, 1252, 12345, 20932, 65001};
         for (i = 0; i < (int)(sizeof(PAGES) / sizeof(PAGES[0])); i++) {
             CPINFO info;
             BOOL ok;
@@ -558,6 +565,93 @@ static void contracts(void) {
     }
 }
 
+/* 受け付けるフラグが、1 バイトと 2 バイトの全ての列、UTF-16 の全ての一文字で、どのフラグの無い変換と違うか。
+ * 違うものだけを書く (flag.mb.<フラグ>.<列>・flag.wc.<フラグ>.<文字>)。 */
+static void flag_effects(void) {
+    static const DWORD MB_FLAGS[] = {0x1, 0x2, 0x4, 0x9, 0xa, 0xc};
+    static const DWORD WC_FLAGS[][2] = {{0x200, 0}, {0x600, 0x400}};
+    int f;
+    for (f = 0; f < (int)(sizeof(MB_FLAGS) / sizeof(MB_FLAGS[0])); f++) {
+        DWORD flags = MB_FLAGS[f];
+        DWORD base = flags & MB_ERR_INVALID_CHARS;
+        DWORD code;
+        for (code = 0; code < 0x10000u; code++) {
+            char text[2];
+            WCHAR plain[4];
+            WCHAR flagged[4];
+            int len = code < 0x100u ? 1 : 2;
+            int plain_count;
+            int flagged_count;
+            DWORD plain_error;
+            DWORD flagged_error;
+            int i;
+            int same;
+            if (len == 1) {
+                text[0] = (char)code;
+            } else {
+                if (!IsDBCSLeadByteEx(CP, (unsigned char)(code >> 8))) {
+                    continue;
+                }
+                text[0] = (char)(code >> 8);
+                text[1] = (char)code;
+            }
+            SetLastError(0);
+            plain_count = MultiByteToWideChar(CP, base, text, len, plain, 4);
+            plain_error = GetLastError();
+            SetLastError(0);
+            flagged_count = MultiByteToWideChar(CP, flags, text, len, flagged, 4);
+            flagged_error = GetLastError();
+            same = plain_count == flagged_count && plain_error == flagged_error;
+            for (i = 0; same && i < plain_count; i++) {
+                same = plain[i] == flagged[i];
+            }
+            if (same) {
+                continue;
+            }
+            add("flag.mb.");
+            add_hex(flags, 2);
+            add(".");
+            add_hex(code, len * 2);
+            add("=");
+            add_wide(flagged_count, flagged);
+            end_row();
+        }
+    }
+    for (f = 0; f < (int)(sizeof(WC_FLAGS) / sizeof(WC_FLAGS[0])); f++) {
+        DWORD unit;
+        for (unit = 0; unit < 0x10000u; unit++) {
+            WCHAR wide[1];
+            unsigned char plain[4];
+            unsigned char flagged[4];
+            BOOL plain_used = 0;
+            BOOL flagged_used = 0;
+            int plain_count;
+            int flagged_count;
+            int i;
+            int same;
+            wide[0] = (WCHAR)unit;
+            SetLastError(0);
+            plain_count = WideCharToMultiByte(CP, WC_FLAGS[f][1], wide, 1, (char *)plain, 4, NULL, &plain_used);
+            SetLastError(0);
+            flagged_count = WideCharToMultiByte(CP, WC_FLAGS[f][0], wide, 1, (char *)flagged, 4, NULL, &flagged_used);
+            same = plain_count == flagged_count && plain_used == flagged_used;
+            for (i = 0; same && i < plain_count; i++) {
+                same = plain[i] == flagged[i];
+            }
+            if (same) {
+                continue;
+            }
+            add("flag.wc.");
+            add_hex(WC_FLAGS[f][0], 3);
+            add(".");
+            add_hex(unit, 4);
+            add("=");
+            add_encoded(flagged_count, flagged, flagged_used);
+            end_row();
+        }
+    }
+}
+
 /* 3 バイト以上の列: 変換できない組の後のバイトを、どこから読み直すか。 */
 static void sequences(void) {
     static const char *const SEQUENCES[] = {
@@ -590,6 +684,7 @@ void entry(void) {
     singles();
     pairs();
     encodes();
+    flag_effects();
     sequences();
     contracts();
     ExitProcess(42);
