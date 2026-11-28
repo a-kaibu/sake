@@ -389,6 +389,11 @@ static void contracts(void) {
         }
         SetLastError(0);
         api_wide("mb.strict_and_short", MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, broken, 3, wide, 1), wide, 2);
+        for (i = 0; i < 16; i++) {
+            wide[i] = 0xAAAA;
+        }
+        SetLastError(0);
+        api_wide("mb.full_then_invalid", MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, broken + 1, 2, wide, 1), wide, 2);
         SetLastError(0);
         api_wide("mb.strict_size", MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, broken, 3, NULL, 0), wide, 0);
         SetLastError(0);
