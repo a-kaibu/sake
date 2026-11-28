@@ -72,12 +72,12 @@ fn deduplication_does_not_reuse_a_load_across_a_locked_instruction() {
     let deduped = dedupe_loads(&block);
     let loads = |block: &sake_ssa::ir::Block| block.effects.iter().filter(|effect| matches!(effect, Effect::Load { .. })).count();
     assert_eq!(loads(&deduped), loads(&block), "{:?}", deduped.effects);
-    // LOCK を外せば、三つ目の読み出しは一つ目と同じ番地なので除かれる (削減そのものは効いている)。
+    // LOCK を外しても、間の加算の書き込みを越えては除かない (別名の頁なら同じ実体を書きうる)。
     let mut plain = block.clone();
     for step in &mut plain.steps {
         step.atomicity = Atomicity::Plain;
     }
-    assert!(loads(&dedupe_loads(&plain)) < loads(&plain));
+    assert_eq!(loads(&dedupe_loads(&plain)), loads(&plain));
     // どちらも参照実行器と同じに動く。
     let mut cpu = sake_cpu::Cpu::new(CODE);
     cpu.set_reg(Reg::Ebx, DATA);

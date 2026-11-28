@@ -44,7 +44,7 @@ fn a_write_through_an_alias_rewrites_the_running_block() {
     let code = [0xC6, 0x05, at[0], at[1], at[2], at[3], 0x40, 0x90, 0xF4];
     let (mut ram, cpu) = program(&code);
     ram.space = 1;
-    ram.alias = Some(ALIAS);
+    ram.alias = Some(sake_harness::Alias { page: ALIAS, of: CODE });
     let mut translator = jit(Limits::DEFAULT);
     let (_, done) = same(&mut translator, &ram, cpu, None);
     assert_eq!(done.reg(Reg::Eax), 1);

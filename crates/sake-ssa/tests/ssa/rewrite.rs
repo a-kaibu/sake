@@ -69,7 +69,7 @@ fn aliased(at: u32, value: u8) -> Ram {
     let mut ram = program(at, value);
     let target = ALIAS.wrapping_add(at).to_le_bytes();
     ram.bytes[2..6].copy_from_slice(&target);
-    ram.alias = Some(ALIAS);
+    ram.alias = Some(sake_harness::Alias { page: ALIAS, of: CODE });
     ram
 }
 

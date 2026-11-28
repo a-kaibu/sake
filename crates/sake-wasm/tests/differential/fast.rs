@@ -86,7 +86,7 @@ impl FastRam {
     /// 頁 `page` に見えている実体の頁。
     fn physical(&self, page: u32) -> u32 {
         match self.ram.alias {
-            Some(alias) if alias >> PAGE_BITS == page => CODE >> PAGE_BITS,
+            Some(alias) if alias.page >> PAGE_BITS == page => alias.of >> PAGE_BITS,
             Some(_) | None => page,
         }
     }

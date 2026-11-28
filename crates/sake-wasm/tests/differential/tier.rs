@@ -3,7 +3,9 @@
 
 use proptest::prelude::*;
 
-use super::harness::{Jit, case, compare_case, eager};
+use sake_cpu::Reg;
+
+use super::harness::{ALIAS, DATA, Jit, case, compare_case, eager, program, same_for};
 
 
 /// 同じ場合を二度走らせる (二度目は最適化の段のブロックを使う)。
@@ -149,4 +151,24 @@ fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
     assert_eq!(translator.block(super::harness::CODE).map(|block| block.insts), Some(1));
     assert!(translator.block(rest).is_some_and(|block| block.insts == 3), "{:?}", translator.block(rest));
     assert!(translator.stats().optimized_steps > 50, "{:?}", translator.stats());
+}
+
+/// 別名の頁への書き込みを挟んだ同じ番地の二つの読み出し (`mov eax, [DATA+0x10]`、
+/// `mov [ALIAS+0x10], ecx`、`mov edx, [DATA+0x10]` の繰り返し)。ALIAS の頁は DATA の頁と同じ実体で、
+/// 二つ目の読み出しは書いた値を返す。最適化の段のブロックも参照実行器と等しい (重複ロードの削減が
+/// 書き込みを越えない)。
+#[test]
+fn a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks() {
+    let [d0, d1, d2, d3] = DATA.wrapping_add(0x10).to_le_bytes();
+    let [a0, a1, a2, a3] = ALIAS.wrapping_add(0x10).to_le_bytes();
+    // inc ecx、dec ebx、jnz 先頭、hlt。
+    let code = [0xA1, d0, d1, d2, d3, 0x89, 0x0D, a0, a1, a2, a3, 0x8B, 0x15, d0, d1, d2, d3, 0x41, 0x4B, 0x75, 0xEB, 0xF4];
+    let (mut ram, mut cpu) = program(&code);
+    ram.alias = Some(sake_harness::Alias { page: ALIAS, of: DATA });
+    cpu.set_reg(Reg::Ebx, 20);
+    cpu.set_reg(Reg::Ecx, 100);
+    let mut translator = eager();
+    let (_, after) = same_for(&mut translator, &ram, cpu, None, 1000);
+    assert_eq!((after.reg(Reg::Eax), after.reg(Reg::Edx)), (118, 119));
+    assert!(translator.stats().optimized_steps > 50, "最適化の段が実行した命令が {} 個", translator.stats().optimized_steps);
 }

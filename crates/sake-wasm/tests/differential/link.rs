@@ -116,7 +116,7 @@ fn a_chained_store_into_another_linked_block_unlinks_it() {
 fn a_chained_store_through_an_alias_unlinks_the_block_it_rewrites() {
     let c = CODE + 0x10;
     let (mut ram, cpu) = rewrites_the_next_block(CODE + 0x1000, c, ALIAS + 0x12);
-    ram.alias = Some(ALIAS);
+    ram.alias = Some(sake_harness::Alias { page: ALIAS, of: CODE });
     runs_the_rewritten_block(&ram, cpu);
 }
 

@@ -1,10 +1,12 @@
-//! 重複ロードの削減: 前の読み出しと同じ番地・同じ幅の読み出しで、その間に重なりうる書き込みが
-//! 無ければ、前の読み出しの値を使い、読み出しの作用を除く。
+//! 重複ロードの削減: 前の読み出しと同じ番地・同じ幅の読み出しで、その間に書き込みが無ければ、前の
+//! 読み出しの値を使い、読み出しの作用を除く。
 //!
 //! 同じ番地・同じ幅の読み出しは、メモリの内容が変わらない限り同じ値を返し、前の読み出しが成功
-//! していれば失敗しない (アクセスの成否は番地・幅・種類だけで決まる)。書き込みとの重なりは、同じ
-//! 基底の値に定数を足した番地どうしだけを重ならないと見て、それ以外は重なりうると見る。作用の数が
-//! 変わるので、変換の前後は試験がメモリの模型つきの問い ([`crate::smt::outcome`]) で確かめる。
+//! していれば失敗しない (アクセスの成否は番地・幅・種類だけで決まる)。書き込みがあれば、それより前の
+//! 読み出しは全て忘れる: 仮想アドレスが重ならない書き込みでも、二つの頁が同じ実体の別名なら前の
+//! 読み出しの値を変える (Backing は別名を許す。kome のメモリの契約)。作用の数が変わるので、変換の前後は
+//! 試験が、仮想の頁から実体の頁への対応を任意に置いたメモリの模型つきの問い ([`crate::smt::outcome`])
+//! で確かめる。
 //!
 //! 不可分な命令 (LOCK) は他の CPU との順序を決めるバリアなので、その読み出しは除かず、その前の
 //! 読み出しの値をその後で使い回さない。
@@ -14,24 +16,6 @@ use alloc::vec::Vec;
 use sake_cpu::inst::Atomicity;
 
 use crate::ir::{Bin, Block, Effect, Node, Step, Value};
-
-/// 番地を (基底, 定数) に分ける。基底が無ければ定数の番地。
-fn split(block: &Block, addr: Value) -> (Option<Value>, u32) {
-    match block.node(addr) {
-        Some(Node::Const(k)) => (None, k),
-        Some(Node::Bin(Bin::Add, base, offset)) => match block.node(offset) {
-            Some(Node::Const(k)) => (Some(base), k),
-            Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Select(..)) | None => (Some(addr), 0),
-        },
-        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Select(..)) | None => (Some(addr), 0),
-    }
-}
-
-/// `a` から `wa` バイトと `b` から `wb` バイトが重ならないと分かるか。
-fn disjoint(block: &Block, a: Value, wa: u32, b: Value, wb: u32) -> bool {
-    let ((base_a, at_a), (base_b, at_b)) = (split(block, a), split(block, b));
-    base_a == base_b && at_b.wrapping_sub(at_a) >= wa && at_a.wrapping_sub(at_b) >= wb
-}
 
 /// 重複した読み出しを除いたブロック。約束の成り立たないブロックは、そのまま返す。
 #[must_use]
@@ -72,9 +56,8 @@ pub fn dedupe_loads(block: &Block) -> Block {
                     }
                 }
             }
-            Effect::Store { width, addr, value: _ } => {
-                known.retain(|(_, at, w)| disjoint(block, *at, *w, addr, width.bytes()));
-            }
+            // 別名の頁があれば、どの書き込みも前の読み出しの値を変えうる。
+            Effect::Store { .. } => known.clear(),
         }
     }
     // 残す作用の新しい番号。

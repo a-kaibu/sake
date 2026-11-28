@@ -2,7 +2,9 @@
 //! 成否から、同じ結果 (どの命令まで完了したか、完了した命令ごとの statepoint とメモリ、失敗した
 //! アクセス) になるか。
 //!
-//! - メモリは番地からバイトへの配列 `mem` で、書き込みは配列を書き換え、読み出しは配列から読む。
+//! - メモリは実体の番地からバイトへの配列 `mem` で、書き込みは配列を書き換え、読み出しは配列から読む。
+//!   仮想アドレスは頁 (4 KiB) ごとに任意の実体の頁へ対応する (関数 `frame`、未解釈): 二つの仮想の頁が
+//!   同じ実体を見せる別名も、ソルバが選べる。頁の中の位置は変わらない。
 //! - アクセスの成否は、種類と幅ごとの番地の述語 (`okr8` から `okw32`) で決まる (同じ番地・幅・種類の
 //!   アクセスは同じに成否する。それ以外の約束は置かない)。
 //! - 作用は順に行い、失敗した作用で止まる。命令 i は、範囲の作用が全て成功したら完了する。
@@ -43,7 +45,7 @@ fn read(m: &str, addr: &str, width: Width) -> String {
     let bytes = width.bytes();
     let mut parts = Vec::new();
     for at in (0..bytes).rev() {
-        parts.push(alloc::format!("(select {m} (bvadd {addr} #x{at:08x}))"));
+        parts.push(alloc::format!("(select {m} (phys (bvadd {addr} #x{at:08x})))"));
     }
     let joined = if parts.len() == 1 { parts.concat() } else { alloc::format!("(concat {})", parts.join(" ")) };
     match width {
@@ -57,7 +59,7 @@ fn write(m: &str, addr: &str, value: &str, width: Width) -> String {
     let mut out = String::from(m);
     for at in 0..width.bytes() {
         let low = at.saturating_mul(8);
-        out = alloc::format!("(store {out} (bvadd {addr} #x{at:08x}) ((_ extract {} {low}) {value}))", low.saturating_add(7));
+        out = alloc::format!("(store {out} (phys (bvadd {addr} #x{at:08x})) ((_ extract {} {low}) {value}))", low.saturating_add(7));
     }
     out
 }
@@ -130,6 +132,9 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
         out.push_str(&alloc::format!("(declare-const {} (_ BitVec 32))\n", input_name(input)));
     }
     out.push_str("(declare-const mem (Array (_ BitVec 32) (_ BitVec 8)))\n");
+    // 仮想の頁から実体の頁への対応 (別名を許す)。
+    out.push_str("(declare-fun frame ((_ BitVec 20)) (_ BitVec 20))\n");
+    out.push_str("(define-fun phys ((v (_ BitVec 32))) (_ BitVec 32) (concat (frame ((_ extract 31 12) v)) ((_ extract 11 0) v)))\n");
     // メモリの違いは、違う番地 `probe` があることとして問う (配列どうしの等しさより速い)。
     out.push_str("(declare-const probe (_ BitVec 32))\n");
     for kind in ['r', 'w'] {

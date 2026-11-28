@@ -4,7 +4,7 @@
 //! - 決まった種からの乱数 (SplitMix64): [`Rng`]。
 //! - 試験のメモリ [`Ram`]: [`CODE`] から [`END`] の手前。[`CODE`] から [`DATA`] の手前は読み出しと
 //!   実行 (`code_writable` なら書き込みも)、[`DATA`] から [`END`] の手前は読み書き。頁ごとに書き込みの
-//!   世代を数え、`alias` の頁を [`CODE`] の頁と同じ実体の別名にできる。
+//!   世代を数え、`alias` の頁を別の頁と同じ実体の別名にできる。
 //! - 命令だけを読ませるメモリ (読み書きは無い領域として失敗する): [`Code`]。
 //! - 無作為な入口の状態と命令のバイト列: [`entry`]、[`instruction_bytes`]。
 
@@ -80,6 +80,15 @@ fn low(value: u64) -> u32 {
     u32::from_le_bytes([a, b, c, d])
 }
 
+/// 別名の頁: `page` の頁 (の始まりのアドレス) は `of` の頁と同じ実体を見せる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Alias {
+    /// 別名の頁の始まりのアドレス。
+    pub page: u32,
+    /// 実体の頁の始まりのアドレス。
+    pub of: u32,
+}
+
 /// 試験のメモリ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ram {
@@ -87,9 +96,9 @@ pub struct Ram {
     pub bytes: Vec<u8>,
     /// 命令の領域にも書けるか (自分を書き換えるプログラム)。
     pub code_writable: bool,
-    /// この頁 (の始まりのアドレス) を [`CODE`] の頁と同じ実体の別名にする (読み書きだけができる)。
-    /// どちらへの書き込みも両方の頁の世代を進める。
-    pub alias: Option<u32>,
+    /// 頁を、別の頁と同じ実体の別名にする (読み書きだけができる)。どちらへの書き込みも両方の頁の
+    /// 世代を進める。
+    pub alias: Option<Alias>,
     generations: Vec<u64>,
 }
 
@@ -139,10 +148,10 @@ impl Ram {
         }
     }
 
-    /// `addr` が別名の頁にあるなら、同じ実体の命令の領域のアドレス。
+    /// `addr` が別名の頁にあるなら、同じ実体の頁のアドレス。
     fn physical(&self, addr: u32) -> u32 {
         match self.alias {
-            Some(alias) if addr >> PAGE_BITS == alias >> PAGE_BITS => addr.wrapping_sub(alias).wrapping_add(CODE),
+            Some(alias) if addr >> PAGE_BITS == alias.page >> PAGE_BITS => addr.wrapping_sub(alias.page).wrapping_add(alias.of),
             Some(_) | None => addr,
         }
     }
@@ -169,10 +178,9 @@ impl Ram {
     /// `addr` の頁と、同じ実体を見せる頁の番号。
     fn pages(&self, addr: u32) -> [Option<u32>; 2] {
         let page = addr >> PAGE_BITS;
-        let code = CODE >> PAGE_BITS;
-        let other = match self.alias.map(|alias| alias >> PAGE_BITS) {
-            Some(alias) if page == alias => Some(code),
-            Some(alias) if page == code => Some(alias),
+        let other = match self.alias.map(|alias| (alias.page >> PAGE_BITS, alias.of >> PAGE_BITS)) {
+            Some((alias, of)) if page == alias => Some(of),
+            Some((alias, of)) if page == of => Some(alias),
             Some(_) | None => None,
         };
         [Some(page), other]
