@@ -294,8 +294,9 @@ void entry(void) {
     window = CreateWindowExA(0, "SakeGui", "gui", WS_POPUP, LEFT, TOP, WIDTH, HEIGHT, NULL, NULL, GetModuleHandleA(NULL), NULL);
     line("window", window != NULL);
     /* 前の実行のプロセスが最後の入力を受けていると、前面にできない。このプロセスが最後の入力を
-     * 受けたことにする (どのウィンドウにも意味の無い Shift を押して離す)。 */
+     * 受けたことにする (どのウィンドウにも意味の無い Shift を押して離し、届くのを待つ)。 */
     key(VK_SHIFT);
+    pump("after.shift");
     /* カーソルはウィンドウの外 (前の実行の位置に依らない)。 */
     line("cursor.start", (DWORD)SetCursorPos(512, 384));
     line("show", (DWORD)ShowWindow(window, SW_SHOWNORMAL));
