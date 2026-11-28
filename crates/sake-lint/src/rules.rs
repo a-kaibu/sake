@@ -285,7 +285,7 @@ pub const RULES: &[Rule] = &[
         check: golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
-            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input)", "guests=(headless window gdi audio)")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui)", "guests=(headless window gdi audio input)")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
         ],
     },

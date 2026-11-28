@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # 実機と比べるゲスト。guest/ の全ての .golden がここにある (sake-lint の golden-on-windows)。
-guests=(headless window gdi audio input)
+guests=(headless window gdi audio input gui)
 
 out="target/guest"
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"

@@ -56,3 +56,12 @@ pub const INPUT_GOLDEN: &[u8] = include_bytes!("../../../guest/input.golden");
 
 /// 入力の縦断シナリオのゲストの終了コード。
 pub const INPUT_EXIT: u32 = 42;
+
+/// 小さな GUI の縦断シナリオのゲスト (`guest/gui.c`)。
+pub const GUI: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gui.exe"));
+
+/// 小さな GUI の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const GUI_GOLDEN: &[u8] = include_bytes!("../../../guest/gui.golden");
+
+/// 小さな GUI の縦断シナリオのゲストの終了コード。
+pub const GUI_EXIT: u32 = 42;

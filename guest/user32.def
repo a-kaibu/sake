@@ -28,3 +28,9 @@ SendInput@12
 GetKeyState@4
 GetAsyncKeyState@4
 TranslateMessage@4
+BeginPaint@8
+EndPaint@8
+InvalidateRect@12
+UpdateWindow@4
+GetDC@4
+ReleaseDC@8
