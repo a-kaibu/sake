@@ -1,0 +1,294 @@
+//! 表示・活性化・フォーカス・カーソル・キーの状態・入力の関数。
+//!
+//! Windows 実機 (guest/input.golden) の順: 隠れたポップアップを見せると WM_SHOWWINDOW、
+//! WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP・
+//! WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED を送り、
+//! 0 を返す。見えるウィンドウへの SW_SHOW は何も送らず 0x18 を返す。
+
+use super::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver};
+use super::keys::{VK_PACKET, us_char};
+use super::msg::{MSG_LEN, post};
+use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use super::{Hwnd, Message, Point};
+use crate::end::End;
+use crate::guest::Va;
+use crate::host::{Button, InputEvent, Scan, Vk};
+use crate::win::api::{At, FALSE, TRUE, unsupported};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows, access_violation, state};
+
+/// SW_SHOWNORMAL・SW_SHOW。
+const SW_SHOWNORMAL: u32 = 1;
+const SW_SHOW: u32 = 5;
+/// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
+const WAS_VISIBLE: u32 = 0x18;
+/// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
+const WM_SHOWWINDOW: u32 = 0x0018;
+const WM_NCPAINT: u32 = 0x0085;
+const WM_ERASEBKGND: u32 = 0x0014;
+/// 見せるときの SWP の組 (SWP_SHOWWINDOW・SWP_NOSIZE・SWP_NOMOVE)。
+const SWP_SHOW: u32 = 0x0043;
+/// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
+const SWP_SHOWN: u32 = 0x1000_1843;
+/// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
+const WM_KEYDOWN: u32 = 0x0100;
+const WM_KEYUP: u32 = 0x0101;
+const WM_CHAR: u32 = 0x0102;
+const WM_SYSKEYDOWN: u32 = 0x0104;
+const WM_SYSKEYUP: u32 = 0x0105;
+/// INPUT の大きさ。
+const INPUT_LEN: u32 = 28;
+/// 一度の SendInput の INPUT の数の上限。
+const INPUT_LIMIT: u32 = 1024;
+/// INPUT_MOUSE・INPUT_KEYBOARD。
+const INPUT_MOUSE: u32 = 0;
+const INPUT_KEYBOARD: u32 = 1;
+/// KEYEVENTF_*。
+const KEYEVENTF_EXTENDEDKEY: u32 = 0x0001;
+const KEYEVENTF_KEYUP: u32 = 0x0002;
+const KEYEVENTF_UNICODE: u32 = 0x0004;
+/// 扱う MOUSEEVENTF_* (ボタンとホイール) と、その出来事。
+const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
+    (0x0002, Some((Button::Left, true))),
+    (0x0004, Some((Button::Left, false))),
+    (0x0008, Some((Button::Right, true))),
+    (0x0010, Some((Button::Right, false))),
+    (0x0020, Some((Button::Middle, true))),
+    (0x0040, Some((Button::Middle, false))),
+    (0x0800, None),
+];
+
+/// 呼んだスレッドの、見えるか隠れたウィンドウ。
+fn own_window(win: &Windows, at: At, api: &'static str, hwnd: u32) -> Result<super::Window, End> {
+    let window = win.user.window(hwnd).cloned().ok_or_else(|| unsupported(api, "無いウィンドウ"))?;
+    if window.thread != at.thread {
+        return Err(unsupported(api, "別のスレッドのウィンドウ"));
+    }
+    Ok(window)
+}
+
+/// 活性のウィンドウが別のスレッドのものなら、それを非活性にする (そのスレッドへ積む)。前に活性
+/// だったスレッドの番号 (無ければ他のアプリ)。
+fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
+    let own = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
+    let Some(active) = win.user.desktop.active else { return Ok(OTHER_APP_THREAD) };
+    let thread = win.user.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
+    if thread == at.thread && active != hwnd {
+        return Err(unsupported(api, "同じスレッドの別のウィンドウからの活性化"));
+    }
+    let previous = win.threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
+    win.user.desktop.active = None;
+    deliver(win, env, active, deactivation_steps(active, own))?;
+    Ok(previous)
+}
+
+pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, command]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "ShowWindow";
+    let window = own_window(win, at, API, hwnd)?;
+    match (window.visible, command) {
+        (true, SW_SHOW) => return Ok(Reply::Return(WAS_VISIBLE)),
+        (false, SW_SHOW | SW_SHOWNORMAL) => {}
+        (true, SW_SHOWNORMAL) => return Err(unsupported(API, "見えるウィンドウへの SW_SHOWNORMAL")),
+        (_, _) => return Err(unsupported(API, "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定")),
+    }
+    if !win.user.desktop.focused {
+        return Err(unsupported(API, "他のアプリが前面のときにウィンドウを見せる"));
+    }
+    let handle = Hwnd(hwnd);
+    let previous = take_activation(win, env, at, API, handle)?;
+    let rect = window.window;
+    let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
+    let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: 0, rect, flags });
+    let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
+    let steps = vec![
+        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0)),
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], SWP_SHOW)),
+        Step::Effect(Effect::Show(handle)),
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], input::SWP_ZORDER)),
+        Step::Effect(Effect::Activate(handle)),
+        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
+        send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
+        send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
+        Step::FocusIfNone(handle),
+        send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
+        send(WM_ERASEBKGND, Param::Dc, Param::Value(0)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), pos(size, SWP_SHOWN)),
+        Step::Effect(Effect::Arranged),
+    ];
+    seq::run(win, env, at.thread, steps, Done::Value(0))
+}
+
+pub(super) fn set_foreground_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "SetForegroundWindow";
+    let window = own_window(win, at, API, hwnd)?;
+    if !window.visible {
+        return Err(unsupported(API, "隠れたウィンドウ"));
+    }
+    if !win.user.desktop.focused {
+        return Err(unsupported(API, "他のアプリが前面のとき"));
+    }
+    let handle = Hwnd(hwnd);
+    match win.user.desktop.active {
+        Some(active) if active == handle => return Ok(Reply::Return(TRUE)),
+        Some(_) => {}
+        None => return Err(unsupported(API, "活性のウィンドウが無いとき")),
+    }
+    let previous = take_activation(win, env, at, API, handle)?;
+    let steps = activation_steps(win, handle, previous)?;
+    seq::run(win, env, at.thread, steps, Done::Value(TRUE))
+}
+
+pub(super) fn get_foreground_window(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    match (win.user.desktop.focused, win.user.desktop.active) {
+        (true, Some(active)) => Ok(Reply::Return(active.0)),
+        (true, None) | (false, _) => Err(unsupported("GetForegroundWindow", "他のアプリのウィンドウが前面のとき")),
+    }
+}
+
+pub(super) fn set_focus(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "SetFocus";
+    if hwnd == 0 {
+        return Err(unsupported(API, "NULL (フォーカスを外す)"));
+    }
+    own_window(win, at, API, hwnd)?;
+    let handle = Hwnd(hwnd);
+    let current = super::msg::queue(win, env, at.thread)?.focus;
+    match current {
+        Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
+        Some(_) => Err(unsupported(API, "別のウィンドウからのフォーカスの移動")),
+        None if win.user.desktop.active == Some(handle) => seq::run(win, env, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
+        None => Err(unsupported(API, "活性でないウィンドウ")),
+    }
+}
+
+pub(super) fn get_focus(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
+    let focus = win.user.queues.get(&at.thread).and_then(|queue| queue.focus);
+    Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
+}
+
+pub(super) fn set_cursor_pos(win: &mut Windows, env: &mut Env<'_>, _: At, [x, y]: [u32; 2]) -> Result<Reply, End> {
+    let (x, y) = (x.cast_signed(), y.cast_signed());
+    if win.user.desktop.cursor == (Point { x, y }) {
+        return Err(unsupported("SetCursorPos", "位置の変わらない SetCursorPos"));
+    }
+    input::move_cursor(win, env, x, y)?;
+    Ok(Reply::Return(TRUE))
+}
+
+pub(super) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [point]: [u32; 1]) -> Result<Reply, End> {
+    let cursor = win.user.desktop.cursor;
+    let bytes: Vec<u8> = [cursor.x, cursor.y].iter().flat_map(|value| value.to_le_bytes()).collect();
+    match env.mem(win.process, |mem| mem.write(Va::new(point), &bytes))? {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
+    }
+}
+
+pub(super) fn get_key_state(win: &mut Windows, _: &mut Env<'_>, at: At, [vk]: [u32; 1]) -> Result<Reply, End> {
+    let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", "256 以上の仮想キー"))?;
+    let value = win.user.queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk)));
+    Ok(Reply::Return(value))
+}
+
+pub(super) fn get_async_key_state(win: &mut Windows, _: &mut Env<'_>, _: At, [vk]: [u32; 1]) -> Result<Reply, End> {
+    let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", "256 以上の仮想キー"))?;
+    Ok(Reply::Return(win.user.desktop.keys.async_state(Vk(vk))))
+}
+
+/// INPUT 一つを出来事にする。
+fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
+    const API: &str = "SendInput";
+    let [kind, first, second, third, fourth, fifth, _] = words;
+    match kind {
+        INPUT_KEYBOARD => {
+            let [vk0, vk1, scan0, scan1] = first.to_le_bytes();
+            let (vk, scan) = (u16::from_le_bytes([vk0, vk1]), u16::from_le_bytes([scan0, scan1]));
+            let (flags, time) = (second, third);
+            if time != 0 {
+                return Err(unsupported(API, "時刻を指定した INPUT"));
+            }
+            if flags & !(KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP | KEYEVENTF_UNICODE) != 0 {
+                return Err(unsupported(API, "KEYEVENTF_SCANCODE と知らない KEYEVENTF の組"));
+            }
+            let down = flags & KEYEVENTF_KEYUP == 0;
+            if flags & KEYEVENTF_UNICODE != 0 {
+                if vk != 0 || flags & KEYEVENTF_EXTENDEDKEY != 0 {
+                    return Err(unsupported(API, "仮想キーか拡張キーを伴う KEYEVENTF_UNICODE"));
+                }
+                return Ok(InputEvent::Text { unit: scan, down });
+            }
+            let vk = u8::try_from(vk).map_err(|_| unsupported(API, "256 以上の仮想キー"))?;
+            let code = u8::try_from(scan).map_err(|_| unsupported(API, "8 ビットを超える走査コード"))?;
+            Ok(InputEvent::Key { vk: Vk(vk), scan: Scan { code, extended: flags & KEYEVENTF_EXTENDEDKEY != 0 }, down })
+        }
+        INPUT_MOUSE => {
+            // dx・dy は MOUSEEVENTF_MOVE の無いときには使わない。
+            let (data, flags, time) = (third, fourth, fifth);
+            if time != 0 {
+                return Err(unsupported(API, "時刻を指定した INPUT"));
+            }
+            let mut found = MOUSE_FLAGS.iter().filter(|(flag, _)| flags & flag != 0);
+            let known = MOUSE_FLAGS.iter().fold(0, |all, (flag, _)| all | flag);
+            match (found.next(), found.next(), flags & !known) {
+                (Some((_, Some((button, down)))), None, 0) => Ok(InputEvent::Button { button: *button, down: *down }),
+                (Some((_, None)), None, 0) => Ok(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, "16 ビットを超えるホイールの量"))? }),
+                (_, _, _) => Err(unsupported(API, "ボタンかホイールの一つ以外の MOUSEEVENTF (移動・XBUTTON・横のホイール・組)")),
+            }
+        }
+        _ => Err(unsupported(API, "INPUT_HARDWARE と知らない種類の INPUT")),
+    }
+}
+
+pub(super) fn send_input(win: &mut Windows, env: &mut Env<'_>, at: At, [count, inputs, size]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "SendInput";
+    if size != INPUT_LEN || count == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
+    if count > INPUT_LIMIT {
+        return Err(unsupported(API, "1024 個を超える INPUT"));
+    }
+    let mut events = Vec::new();
+    for index in 0..count {
+        let addr = inputs.wrapping_add(index.wrapping_mul(INPUT_LEN));
+        let words = match super::api::words::<7>(win, env, addr)? {
+            Ok(words) => words,
+            Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        };
+        events.push(input_event(words)?);
+    }
+    for event in events {
+        input::inject(win, env, event)?;
+    }
+    Ok(Reply::Return(count))
+}
+
+pub(super) fn translate_message(win: &mut Windows, env: &mut Env<'_>, at: At, [msg]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "TranslateMessage";
+    let mut bytes = [0u8; MSG_LEN];
+    if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(msg), &mut bytes))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    }
+    let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+    let [hwnd, message, wparam, lparam, time, x, y] = <[u32; 7]>::try_from(words).map_err(|_| state("MSG の語の数"))?;
+    match message {
+        WM_KEYUP => return Ok(Reply::Return(TRUE)),
+        WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, "WM_SYSKEYDOWN・WM_SYSKEYUP")),
+        WM_KEYDOWN => {}
+        _ => return Ok(Reply::Return(FALSE)),
+    }
+    let queue = super::msg::queue(win, env, at.thread)?;
+    let unit = if wparam == u32::from(VK_PACKET.0) {
+        Some(queue.packet)
+    } else {
+        let vk = u8::try_from(wparam).map_err(|_| unsupported(API, "256 以上の仮想キー"))?;
+        us_char(Vk(vk), &queue.keys).map(u16::from)
+    };
+    if let Some(unit) = unit {
+        if unit > 0x7F {
+            return Err(unsupported(API, "ASCII 以外の文字 (コードページの変換)"));
+        }
+        let pt = Point { x: x.cast_signed(), y: y.cast_signed() };
+        post(win, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
+    }
+    Ok(Reply::Return(TRUE))
+}

@@ -224,6 +224,7 @@ impl<H: Host> Runtime<'_, H> {
                 return Ok(end);
             }
             self.collect(win)?;
+            self.inputs(win)?;
             if self.kernel.pending_effects() > 0 {
                 continue;
             }
@@ -299,6 +300,15 @@ impl<H: Host> Runtime<'_, H> {
         let now = self.host.now();
         while let Some(finished) = self.host.poll(now) {
             self.finished(win, finished)?;
+        }
+        Ok(())
+    }
+
+    /// ホストから届いた入力を、届いた順に互換層へ渡す。
+    fn inputs(&mut self, win: &mut Windows) -> Result<(), End> {
+        let now = self.host.now();
+        while let Some(event) = self.host.input(now) {
+            crate::win::user::input::inject(win, &mut self.env(), event)?;
         }
         Ok(())
     }
@@ -404,11 +414,8 @@ impl<H: Host> Runtime<'_, H> {
 
     /// 実行できるスレッドが無い。次の出来事まで時計を進める。出来事が無ければ `false`。
     fn idle(&mut self) -> Result<bool, End> {
-        let next = match (self.kernel.next_deadline(), self.host.next_ready()) {
-            (Some(deadline), Some(ready)) => deadline.min(ready),
-            (Some(at), None) | (None, Some(at)) => at,
-            (None, None) => return Ok(false),
-        };
+        let candidates = [self.kernel.next_deadline(), self.host.next_ready(), self.host.next_input()];
+        let Some(next) = candidates.into_iter().flatten().min() else { return Ok(false) };
         self.host.sleep_until(next);
         self.advance()?;
         Ok(true)

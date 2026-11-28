@@ -38,6 +38,10 @@ pub enum Then {
         /// 戻ってきたメッセージ。
         step: CreateStep,
     },
+    /// 順に送るメッセージの列の続き ([`crate::win::user::seq`])。
+    Sequence,
+    /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
+    Retrieve(crate::win::user::retrieve::Retrieve),
     /// DestroyWindow の続き。
     Destroy {
         /// 壊しているウィンドウ。

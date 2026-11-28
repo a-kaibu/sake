@@ -1,5 +1,7 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
+use super::defproc::def_window_proc_a;
+use super::input_api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::msg::{dispatch_message_a, get_message_a, kill_timer, peek_message_a, post_message_a, post_quit_message, send_message_a, set_timer};
 use super::{Class, Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
@@ -13,7 +15,7 @@ use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 28] = [
     api!("user32", "RegisterClassA", register_class_a, 1),
     api!("user32", "UnregisterClassA", unregister_class_a, 2),
     api!("user32", "CreateWindowExA", create_window_ex_a, 12),
@@ -31,6 +33,17 @@ pub static APIS: [Api; 17] = [
     api!("user32", "SetTimer", set_timer, 4),
     api!("user32", "KillTimer", kill_timer, 2),
     api!("user32", "FillRect", fill_rect, 3),
+    api!("user32", "ShowWindow", show_window, 2),
+    api!("user32", "SetForegroundWindow", set_foreground_window, 1),
+    api!("user32", "GetForegroundWindow", get_foreground_window, 0),
+    api!("user32", "SetFocus", set_focus, 1),
+    api!("user32", "GetFocus", get_focus, 0),
+    api!("user32", "SetCursorPos", set_cursor_pos, 2),
+    api!("user32", "GetCursorPos", get_cursor_pos, 1),
+    api!("user32", "SendInput", send_input, 3),
+    api!("user32", "GetKeyState", get_key_state, 1),
+    api!("user32", "GetAsyncKeyState", get_async_key_state, 1),
+    api!("user32", "TranslateMessage", translate_message, 1),
 ];
 
 /// WM_NULL。
@@ -58,6 +71,8 @@ pub const WM_USER: u32 = 0x0400;
 
 /// WS_POPUP。
 const WS_POPUP: u32 = 0x8000_0000;
+/// WS_VISIBLE。
+pub const WS_VISIBLE: u32 = 0x1000_0000;
 /// 描画だけに効く様式 (WS_CLIPSIBLINGS・WS_CLIPCHILDREN)。描画の無い今の範囲では作成に影響しない。
 const WS_CLIP: u32 = 0x0400_0000 | 0x0200_0000;
 /// CW_USEDEFAULT。
@@ -85,7 +100,7 @@ const SYSTEM_CLASSES: [&[u8]; 9] =
     [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];
 
 /// `addr` からの `N` 個の u32。読めなければその失敗。
-fn words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Result<[u32; N], MemFault>, End> {
+pub(super) fn words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Result<[u32; N], MemFault>, End> {
     let mut out = [0u32; N];
     let read = env.mem(win.process, |mem| {
         let mut at = Va::new(addr);
@@ -99,7 +114,7 @@ fn words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<
 }
 
 /// ゲストの名前 (C の文字列)。HIWORD が 0 ならアトムとして `Err(atom)`。
-fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
+pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     if addr >> 16 == 0 {
         return Ok(Ok(Err(u16::try_from(addr).unwrap_or(0))));
     }
@@ -130,7 +145,7 @@ fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]
         Ok(fields) => fields,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let [style, proc_addr, class_extra, window_extra, instance, _icon, _cursor, background, menu_name, class_name] = fields;
+    let [style, proc_addr, class_extra, window_extra, instance, _icon, cursor, background, menu_name, class_name] = fields;
     if style & !CS_KNOWN != 0 {
         return Err(unsupported(API, "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS 以外の様式"));
     }
@@ -153,7 +168,7 @@ fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]
         return win.fail(env, at.thread, WinError::CLASS_ALREADY_EXISTS, 0);
     }
     let atom = win.user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    win.user.classes.insert(atom, Class { key, atom, instance, proc_addr, style, window_extra, background, windows: 0 });
+    win.user.classes.insert(atom, Class { key, atom, instance, proc_addr, style, window_extra, background, cursor, windows: 0 });
     Ok(Reply::Return(u32::from(atom)))
 }
 
@@ -229,6 +244,8 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         user_data: 0,
         extra: vec![0; usize::try_from(extra).unwrap_or(0)],
         life: Life::Creating,
+        visible: false,
+        paint: false,
     };
     win.user.windows.insert(hwnd, window);
     win.user.creating.insert(hwnd, args);
@@ -295,15 +312,54 @@ pub(super) fn begin_destroy(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: 
     send(win, Hwnd(hwnd), WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::UahDestroy, done })
 }
 
-fn destroy_step(win: &mut Windows, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
+fn destroy_step(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
     match step {
-        DestroyStep::UahDestroy => send(win, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done }),
+        DestroyStep::UahDestroy => {
+            if win.user.window(hwnd.0).is_some_and(|window| window.visible) {
+                let steps = hide_steps(win, hwnd)?;
+                return super::seq::run(win, env, thread, steps, super::seq::Done::Destroy { hwnd, done });
+            }
+            destroy_hidden(win, hwnd, done)
+        }
         DestroyStep::Destroy => send(win, hwnd, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::NcDestroy, done }),
         DestroyStep::NcDestroy => {
             win.user.forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
             Ok(Reply::Return(done))
         }
     }
+}
+
+/// 見えるウィンドウを壊す前に隠す段 (Windows 実機: 隠してから、活性なら非活性にする)。
+fn hide_steps(win: &mut Windows, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, End> {
+    use super::seq::{Check, Effect, Param, Send, Step, WindowPos};
+    const API: &str = "DestroyWindow";
+    const SWP_HIDE: u32 = 0x0097;
+    const SWP_HIDDEN: u32 = 0x2000_1897;
+    let window = win.user.window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
+    let rect = window.window;
+    let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
+    let pos = |rect, flags| Param::Pos(WindowPos { hwnd, after: 0, rect, flags });
+    let send = |message, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
+    let mut steps = vec![
+        send(super::input::WM_WINDOWPOSCHANGING, pos([0; 4], SWP_HIDE)),
+        Step::Effect(Effect::Hide(hwnd)),
+        send(super::input::WM_WINDOWPOSCHANGED, pos(size, SWP_HIDDEN)),
+    ];
+    if win.user.desktop.active == Some(hwnd) {
+        let others = win.user.windows.iter().any(|(other, entry)| *other != hwnd && entry.visible);
+        if others {
+            return Err(unsupported(API, "他に見えるウィンドウがあるときの活性のウィンドウの破棄"));
+        }
+        win.user.desktop.active = None;
+        steps.extend(super::input::deactivation_steps(hwnd, super::input::OTHER_APP_THREAD));
+    }
+    steps.push(Step::Effect(Effect::Arranged));
+    Ok(steps)
+}
+
+/// 隠したウィンドウの破棄を続ける (WM_DESTROY を送る)。
+pub(super) fn destroy_hidden(win: &mut Windows, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+    send(win, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
 }
 
 /// 手続きが戻った後の続き ([`crate::win::callback`] から)。
@@ -313,7 +369,9 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Value(value) => Ok(Reply::Return(value)),
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Create { hwnd, step } => create_step(win, hwnd, step, result, contents),
-        Then::Destroy { hwnd, step, done } => destroy_step(win, hwnd, step, done),
+        Then::Destroy { hwnd, step, done } => destroy_step(win, env, thread, hwnd, step, done),
+        Then::Sequence => super::seq::returned(win, env, thread, result, contents),
+        Then::Retrieve(retrieve) => super::retrieve::returned(win, env, thread, retrieve, result),
     }
 }
 
@@ -323,41 +381,6 @@ fn destroy_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]
 
 fn is_window(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(win.user.window(hwnd).is_some())))
-}
-
-fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, message, _wparam, lparam]: [u32; 4]) -> Result<Reply, End> {
-    const API: &str = "DefWindowProcA";
-    if win.user.window(hwnd).is_none() {
-        return Ok(Reply::Return(0));
-    }
-    match message {
-        WM_NCCREATE => {
-            let fields = match words::<12>(win, env, lparam)? {
-                Ok(fields) => fields,
-                Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
-            };
-            let [_, _, _, _, _, _, _, _, _, title, _, _] = fields;
-            let text = if title == 0 {
-                Vec::new()
-            } else {
-                match name(win, env, at, API, title)? {
-                    Ok(Ok(text)) => text,
-                    Ok(Err(_)) => return Err(unsupported(API, "資源の番号の題名")),
-                    Err(reply) => return Ok(reply),
-                }
-            };
-            if let Some(window) = win.user.windows.get_mut(&Hwnd(hwnd)) {
-                window.text = text;
-            }
-            Ok(Reply::Return(TRUE))
-        }
-        WM_CLOSE => begin_destroy(win, env, at, hwnd, 0),
-        // 隠れたポップアップには枠が無いので、WM_NCCALCSIZE はクライアントをウィンドウと同じにする
-        // (長方形を変えずに 0)。
-        WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | super::WM_TIMER => Ok(Reply::Return(0)),
-        message if message >= WM_USER => Ok(Reply::Return(0)),
-        _ => Err(unsupported(API, "上に挙げていない WM_USER より下のメッセージ")),
-    }
 }
 
 fn get_window_long_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, index]: [u32; 2]) -> Result<Reply, End> {

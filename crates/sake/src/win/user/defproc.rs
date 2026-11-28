@@ -1,0 +1,142 @@
+//! DefWindowProcA: 手続きが既定の処理へ渡したメッセージ。
+//!
+//! 枠の無いポップアップの既定の処理 (Windows 実機: guest/window.golden・guest/input.golden):
+//! WM_NCHITTEST はウィンドウの中なら HTCLIENT、WM_SETCURSOR はクラスのカーソルが無ければ FALSE、
+//! WM_NCACTIVATE は TRUE、WM_ACTIVATE は活性化ならフォーカスを移し、WM_IME_SETCONTEXT は
+//! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
+//! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
+
+use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER, begin_destroy, name, words};
+use super::input::{WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
+use super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
+use super::seq::{self, Done, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
+use super::{Hwnd, Point, WM_TIMER};
+use crate::end::End;
+use crate::win::api::{At, TRUE, unsupported};
+use crate::win::{Env, Reply, Windows, access_violation};
+
+/// WM_ERASEBKGND。
+const WM_ERASEBKGND: u32 = 0x0014;
+/// WM_SHOWWINDOW。
+const WM_SHOWWINDOW: u32 = 0x0018;
+/// WM_NCPAINT。
+const WM_NCPAINT: u32 = 0x0085;
+/// WM_CONTEXTMENU。
+const WM_CONTEXTMENU: u32 = 0x007B;
+/// WM_IME_NOTIFY。
+const WM_IME_NOTIFY: u32 = 0x0282;
+/// IMN_CLOSESTATUSWINDOW・IMN_OPENSTATUSWINDOW。
+const IMN_CLOSESTATUSWINDOW: u32 = 0x0001;
+const IMN_OPENSTATUSWINDOW: u32 = 0x0002;
+/// WM_KEYDOWN・WM_KEYUP・WM_CHAR。
+const KEYS: [u32; 3] = [0x0100, 0x0101, 0x0102];
+/// WM_MOUSEMOVE から WM_MBUTTONDBLCLK まで。
+const MOUSE: core::ops::RangeInclusive<u32> = 0x0200..=0x0209;
+/// WM_RBUTTONUP。
+const WM_RBUTTONUP: u32 = 0x0205;
+/// WM_MOUSEWHEEL。
+const WM_MOUSEWHEEL: u32 = 0x020A;
+/// HTNOWHERE。
+const HTNOWHERE: u32 = 0;
+/// SWP_NOSIZE・SWP_NOMOVE。
+const SWP_NOSIZE_NOMOVE: u32 = 0x0003;
+/// WINDOWPOS の flags の位置 (7 番目の語)。
+const WINDOWPOS_WORDS: usize = 7;
+
+const API: &str = "DefWindowProcA";
+
+/// lParam の点 (符号つき 16 ビットの組)。
+fn point(lparam: u32) -> Point {
+    let [x0, x1, y0, y1] = lparam.to_le_bytes();
+    Point { x: i32::from(i16::from_le_bytes([x0, x1])), y: i32::from(i16::from_le_bytes([y0, y1])) }
+}
+
+pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, message, wparam, lparam]: [u32; 4]) -> Result<Reply, End> {
+    let Some(window) = win.user.window(hwnd).cloned() else { return Ok(Reply::Return(0)) };
+    let handle = Hwnd(hwnd);
+    match message {
+        WM_NCCREATE => {
+            let fields = match words::<12>(win, env, lparam)? {
+                Ok(fields) => fields,
+                Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+            };
+            let [_, _, _, _, _, _, _, _, _, title, _, _] = fields;
+            let text = if title == 0 {
+                Vec::new()
+            } else {
+                match name(win, env, at, API, title)? {
+                    Ok(Ok(text)) => text,
+                    Ok(Err(_)) => return Err(unsupported(API, "資源の番号の題名")),
+                    Err(reply) => return Ok(reply),
+                }
+            };
+            if let Some(window) = win.user.windows.get_mut(&handle) {
+                window.text = text;
+            }
+            Ok(Reply::Return(TRUE))
+        }
+        WM_CLOSE => begin_destroy(win, env, at, hwnd, 0),
+        WM_WINDOWPOSCHANGED => {
+            let fields = match words::<WINDOWPOS_WORDS>(win, env, lparam)? {
+                Ok(fields) => fields,
+                Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+            };
+            let [_, _, _, _, _, _, flags] = fields;
+            if flags & SWP_NOSIZE_NOMOVE != SWP_NOSIZE_NOMOVE {
+                return Err(unsupported(API, "位置か大きさの変わった WM_WINDOWPOSCHANGED"));
+            }
+            Ok(Reply::Return(0))
+        }
+        WM_NCACTIVATE => Ok(Reply::Return(TRUE)),
+        WM_ACTIVATE if wparam & 0xFFFF != 0 => {
+            if win.user.desktop.active != Some(handle) {
+                return Err(unsupported(API, "活性でないウィンドウの活性化の WM_ACTIVATE"));
+            }
+            seq::run(win, env, at.thread, vec![Step::Focus(handle)], Done::Value(0))
+        }
+        WM_IME_SETCONTEXT => {
+            let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };
+            seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_IME_NOTIFY, notify, 0))], Done::Value(0))
+        }
+        WM_ERASEBKGND => {
+            let background = win.user.classes.get(&window.atom).map_or(0, |class| class.background);
+            if background != 0 {
+                return Err(unsupported(API, "クラスのブラシで背景を消す WM_ERASEBKGND"));
+            }
+            Ok(Reply::Return(0))
+        }
+        WM_PAINT => {
+            if let Some(window) = win.user.windows.get_mut(&handle) {
+                window.paint = false;
+            }
+            Ok(Reply::Return(0))
+        }
+        WM_NCHITTEST => {
+            let pt = point(lparam);
+            let rect = window.window;
+            let inside = rect.left <= pt.x && pt.x < rect.right && rect.top <= pt.y && pt.y < rect.bottom;
+            Ok(Reply::Return(if inside { HTCLIENT } else { HTNOWHERE }))
+        }
+        WM_SETCURSOR => {
+            let cursor = win.user.classes.get(&window.atom).map_or(0, |class| class.cursor);
+            if cursor != 0 {
+                return Err(unsupported(API, "クラスのカーソルを使う WM_SETCURSOR"));
+            }
+            Ok(Reply::Return(0))
+        }
+        WM_RBUTTONUP => {
+            let client = point(lparam);
+            let screen = Point { x: client.x.wrapping_add(window.client.left), y: client.y.wrapping_add(window.client.top) };
+            let send = Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen));
+            seq::run(win, env, at.thread, vec![Step::Send(send)], Done::Value(0))
+        }
+        // 隠れたポップアップには枠が無いので、WM_NCCALCSIZE はクライアントをウィンドウと同じにする
+        // (長方形を変えずに 0)。枠の無いポップアップの WM_NCPAINT は描くものが無い。
+        WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
+        | WM_WINDOWPOSCHANGING | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
+        | WM_MOUSEWHEEL => Ok(Reply::Return(0)),
+        message if KEYS.contains(&message) || MOUSE.contains(&message) => Ok(Reply::Return(0)),
+        message if message >= WM_USER => Ok(Reply::Return(0)),
+        _ => Err(unsupported(API, "上に挙げていない WM_USER より下のメッセージ")),
+    }
+}

@@ -45,6 +45,7 @@ static void key_state(void) {
 
 static void put_pos(const WINDOWPOS *pos) {
     put_handle(" hwnd", (DWORD)pos->hwnd);
+    put_handle(" after", (DWORD)pos->insert_after);
     put_value(" x", (DWORD)pos->x);
     put_value(" y", (DWORD)pos->y);
     put_value(" cx", (DWORD)pos->cx);

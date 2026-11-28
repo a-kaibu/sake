@@ -1,16 +1,23 @@
 //! ウィンドウとメッセージ (user32): ウィンドウクラス、ウィンドウ、スレッドごとのメッセージの列、
-//! タイマ。
+//! タイマ、入力 ([`input`]、[`keys`])、活性化とフォーカス ([`seq`])。
 //!
 //! ここはゲストのメモリにも実行器にも触れない状態と規則だけを持つ。関数の処理は [`api`] と
 //! [`msg`]、ゲストの手続きの呼び出し (再入) は [`super::callback`] が持つ。
 //!
-//! メッセージを取り出す順序は Windows と同じく、投函したメッセージ、WM_QUIT、期限を過ぎた
-//! タイマの順である (同じ順のうちでは古いものから)。タイマの WM_TIMER は列に積まず、取り出す
+//! メッセージを取り出すときは、先に他から送られた処理 (活性化の変化) を手続きへ渡し、それから
+//! 投函したメッセージ、WM_QUIT、入力のメッセージ、描き直しの WM_PAINT、期限を過ぎたタイマの順に
+//! 選ぶ (同じ順のうちでは古いものから)。タイマの WM_TIMER は列に積まず、取り出す
 //! ときに作る。期限を何周期過ぎても一つだけ作り、取り出したら次の期限を周期の倍数だけ先へ
 //! 進める。
 
 pub mod api;
+mod defproc;
+pub mod input;
+mod input_api;
+pub mod keys;
 pub mod msg;
+pub mod retrieve;
+pub mod seq;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU64;
@@ -43,7 +50,16 @@ pub fn millis(now: Instant) -> u32 {
     u32::from_le_bytes([b0, b1, b2, b3])
 }
 
-/// 一つのメッセージ (MSG の時刻と位置を除く)。
+/// 画面の座標の点。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Point {
+    /// 横。
+    pub x: i32,
+    /// 縦。
+    pub y: i32,
+}
+
+/// 一つのメッセージ (MSG の全て)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Message {
     /// 宛先のウィンドウ。0 ならスレッドへのメッセージ。
@@ -56,6 +72,8 @@ pub struct Message {
     pub lparam: u32,
     /// 投函した時刻 (ミリ秒)。
     pub time: u32,
+    /// 投函したときのカーソルの位置 (画面の座標)。
+    pub pt: Point,
 }
 
 /// 取り出すメッセージの選び方 (GetMessageA・PeekMessageA の hwnd・first・last)。
@@ -118,6 +136,8 @@ pub struct Class {
     pub window_extra: u32,
     /// 背景のブラシ。
     pub background: u32,
+    /// クラスのカーソル (hCursor)。
+    pub cursor: u32,
     /// このクラスの生きているウィンドウの数。
     pub windows: u32,
 }
@@ -205,6 +225,10 @@ pub struct Window {
     pub extra: Vec<u8>,
     /// 寿命の段階。
     pub life: Life,
+    /// 見えるか (WS_VISIBLE)。
+    pub visible: bool,
+    /// 描き直しが要るか (WM_PAINT を作る)。
+    pub paint: bool,
 }
 
 /// タイマ。
@@ -244,6 +268,36 @@ pub struct Queue {
     pub quit: Option<u32>,
     /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
     pub wake: ObjectId,
+    /// 入力のメッセージ (届いた順)。
+    pub input: VecDeque<input::Queued>,
+    /// 他から送られた、まだ手続きへ渡していない処理 (活性化の変化)。取り出すときに先に処理する。
+    pub incoming: VecDeque<seq::Step>,
+    /// 同期のキーの状態。
+    pub keys: keys::Keys,
+    /// キーボードのフォーカス。
+    pub focus: Option<Hwnd>,
+    /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
+    pub packet: u16,
+    /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
+    pub click: Option<input::Click>,
+}
+
+impl Queue {
+    /// 空の列。
+    #[must_use]
+    pub fn new(wake: ObjectId) -> Queue {
+        Queue {
+            posted: VecDeque::new(),
+            quit: None,
+            wake,
+            input: VecDeque::new(),
+            incoming: VecDeque::new(),
+            keys: keys::Keys::default(),
+            focus: None,
+            packet: 0,
+            click: None,
+        }
+    }
 }
 
 /// user32 の状態。
@@ -259,6 +313,10 @@ pub struct User {
     pub timers: Vec<Timer>,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
+    /// 画面とポインタとキーボードと活性化。
+    pub desktop: input::Desktop,
+    /// スレッドごとの、送っている途中のメッセージの列 (入れ子の順)。
+    pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,
@@ -335,39 +393,21 @@ impl User {
         self.timers.iter().filter(|timer| timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER)).map(|timer| timer.due).min()
     }
 
-    /// `thread` の列から `filter` に合うメッセージを一つ選ぶ。`remove` なら取り出す (タイマは
-    /// 次の期限へ進める)。列が無ければ空とみなす。
-    pub fn take(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
-        if let Some(queue) = self.queues.get_mut(&thread) {
-            if let Some(at) = queue.posted.iter().position(|message| filter.accepts(message.hwnd, message.message)) {
-                return if remove { queue.posted.remove(at) } else { queue.posted.get(at).copied() };
-            }
-            if let Some(code) = queue.quit {
-                if remove {
-                    queue.quit = None;
-                }
-                return Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: millis(now) });
-            }
-        }
-        let due = self
-            .timers
-            .iter_mut()
-            .filter(|timer| timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER))
-            .min_by_key(|timer| (timer.due, timer.order))?;
-        let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: millis(now) };
-        if remove {
-            due.restart(now);
-        }
-        Some(message)
-    }
-
     /// ウィンドウを忘れる。そのタイマと、列に残ったそのウィンドウ宛てのメッセージも消す。
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
         for queue in self.queues.values_mut() {
             queue.posted.retain(|message| message.hwnd != hwnd.0);
+            queue.input.retain(|queued| queued.message.hwnd != hwnd.0);
+            if queue.focus == Some(hwnd) {
+                queue.focus = None;
+            }
+            if queue.click.is_some_and(|click| click.hwnd == hwnd) {
+                queue.click = None;
+            }
         }
+        self.desktop.forget(hwnd);
         if let Some(class) = self.classes.get_mut(&window.atom) {
             class.windows = class.windows.saturating_sub(1);
         }

@@ -192,7 +192,7 @@ fn deliver(win: &mut Windows, env: &mut Env<'_>, handle: u32, notify: Notify, me
         Notify::Window(hwnd) => {
             let Some(owner) = win.user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
             let time = millis(env.kernel.now());
-            crate::win::user::msg::post(win, env, owner, Message { hwnd: hwnd.0, message, wparam: handle, lparam: param, time })
+            crate::win::user::msg::post(win, env, owner, Message { hwnd: hwnd.0, message, wparam: handle, lparam: param, time, pt: win.user.desktop.cursor })
         }
     }
 }

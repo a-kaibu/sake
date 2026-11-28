@@ -94,6 +94,8 @@ pub enum Object {
     Bitmap(Bitmap, Option<Hgdi>),
     /// ブラシ。
     Brush(Brush),
+    /// ウィンドウの DC (メッセージを送る間だけある)。描画は扱わない。
+    WindowDc(crate::win::user::Hwnd),
 }
 
 /// GDI の全てのオブジェクト。
@@ -174,7 +176,7 @@ impl Gdi {
     pub fn dc(&self, handle: Hgdi) -> Option<Dc> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(*dc),
-            Some(Object::Bitmap(..) | Object::Brush(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::WindowDc(_)) | None => None,
         }
     }
 
@@ -182,7 +184,7 @@ impl Gdi {
     pub fn dc_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::WindowDc(_)) | None => None,
         }
     }
 
@@ -191,7 +193,7 @@ impl Gdi {
     pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
         match self.objects.get(&handle) {
             Some(Object::Brush(brush)) => Some(*brush),
-            Some(Object::Bitmap(..) | Object::Dc(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Dc(_) | Object::WindowDc(_)) | None => None,
         }
     }
 
@@ -200,7 +202,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::WindowDc(_)) | None => None,
         }
     }
 
@@ -217,7 +219,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default, _) | Object::Brush(_) | Object::Dc(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default, _) | Object::Brush(_) | Object::Dc(_) | Object::WindowDc(_)) | None => None,
         }
     }
 
@@ -233,7 +235,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::WindowDc(_)) | None => None,
         }
     }
 

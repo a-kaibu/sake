@@ -1,15 +1,17 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
-use kome::{Deadline, Interruptible, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
+use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 use super::api::{WM_CLOSE, WM_NULL, WM_USER, send, window_or_fail};
+use super::retrieve::{How, Retrieve, retrieve_with};
 use super::{Filter, Hwnd, Message, Queue, Target, WM_QUIT, WM_TIMER, millis};
 use crate::end::{End, or_limit};
+
 use crate::guest::Va;
 use crate::win::api::{At, FALSE, TRUE, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
-use crate::win::{Env, Pending, Reply, Windows, access_violation, state};
+use crate::win::{Env, Reply, Windows, access_violation, state};
 
 /// HWND_BROADCAST。
 const HWND_BROADCAST: u32 = 0xFFFF;
@@ -19,16 +21,14 @@ const THREAD_ONLY: u32 = 0xFFFF_FFFF;
 const PM_REMOVE: u32 = 0x0001;
 const PM_NOYIELD: u32 = 0x0002;
 /// MSG の大きさ。
-const MSG_LEN: usize = 28;
-/// 一度の GetMessageA の中で、待ちが解けてから取り出し直す回数の上限 (古い知らせを一度捨てる分)。
-const RETRIES: u32 = 4;
+pub(super) const MSG_LEN: usize = 28;
 
 /// `thread` の列。無ければ作る。
-fn queue<'w>(win: &'w mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<&'w mut Queue, End> {
+pub(crate) fn queue<'w>(win: &'w mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<&'w mut Queue, End> {
     if !win.user.queues.contains_key(&thread) {
         let spec = SignalSpec::new(SignalMode::Consume, 0, 1);
         let wake = or_limit(env.kernel.create_object(win.process, spec))?.map_err(End::Limit)?;
-        win.user.queues.insert(thread, Queue { posted: Default::default(), quit: None, wake });
+        win.user.queues.insert(thread, Queue::new(wake));
     }
     win.user.queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))
 }
@@ -48,23 +48,6 @@ fn target(win: &Windows, hwnd: u32) -> Option<Target> {
         0 => Some(Target::Any),
         THREAD_ONLY => Some(Target::Thread),
         hwnd => win.user.window(hwnd).map(|_| Target::Window(Hwnd(hwnd))),
-    }
-}
-
-/// MSG の 28 バイト。位置は sake の仮想の画面の上のカーソル (入力が無い間は 0, 0)。
-fn msg_bytes(message: Message) -> [u8; MSG_LEN] {
-    let mut out = [0u8; MSG_LEN];
-    for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip([message.hwnd, message.message, message.wparam, message.lparam, message.time, 0, 0]) {
-        slot.copy_from_slice(&value.to_le_bytes());
-    }
-    out
-}
-
-/// 取り出したメッセージを `msg` へ書く。書けなければ例外。
-fn deliver(win: &Windows, env: &mut Env<'_>, eip: u32, msg: Va, message: Message, value: u32) -> Result<Reply, End> {
-    match env.mem(win.process, |mem| mem.write(msg, &msg_bytes(message)))? {
-        Ok(()) => Ok(Reply::Return(value)),
-        Err(fault) => Ok(Reply::Raise(access_violation(eip, fault))),
     }
 }
 
@@ -101,7 +84,8 @@ pub(super) fn post_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd
         }
     };
     let time = millis(env.kernel.now());
-    post(win, env, owner, Message { hwnd, message, wparam, lparam, time })?;
+    let pt = win.user.desktop.cursor;
+    post(win, env, owner, Message { hwnd, message, wparam, lparam, time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -118,11 +102,8 @@ pub(super) fn peek_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [msg,
         return Err(unsupported("PeekMessageA", "PM_QS_* の指定"));
     }
     let Some(target) = target(win, hwnd) else { return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, FALSE) };
-    let now = env.kernel.now();
-    match win.user.take(at.thread, Filter::new(target, first, last), flags & PM_REMOVE != 0, now) {
-        Some(message) => deliver(win, env, at.eip, Va::new(msg), message, TRUE),
-        None => Ok(Reply::Return(FALSE)),
-    }
+    let how = How::Peek { remove: flags & PM_REMOVE != 0 };
+    retrieve_with(win, env, at.thread, Retrieve::new(Va::new(msg), Filter::new(target, first, last), how))
 }
 
 pub(super) fn get_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [msg, hwnd, first, last]: [u32; 4]) -> Result<Reply, End> {
@@ -130,24 +111,9 @@ pub(super) fn get_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [msg, 
     retrieve(win, env, at.thread, Va::new(msg), Filter::new(target, first, last))
 }
 
-/// GetMessageA の取り出し。無ければ、列に何か入るか次のタイマの期限まで待つ。
+/// GetMessageA の取り出し (待ちが解けた後も)。
 pub(crate) fn retrieve(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, msg: Va, filter: Filter) -> Result<Reply, End> {
-    let eip = win.cpu(thread).map_or(0, |cpu| cpu.eip);
-    for _ in 0..RETRIES {
-        let now = env.kernel.now();
-        if let Some(message) = win.user.take(thread, filter, true, now) {
-            let value = u32::from(message.message != WM_QUIT);
-            return deliver(win, env, eip, msg, message, value);
-        }
-        let wake = queue(win, env, thread)?.wake;
-        let deadline = win.user.next_due(thread, filter).map_or(Deadline::Never, Deadline::At);
-        match or_limit(env.kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
-            Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { msg, filter })),
-            Ok(WaitStart::Done(_)) => {}
-            Err(resource) => return Err(End::Limit(resource)),
-        }
-    }
-    Err(state("GetMessageA の待ちが何も無いのに解け続けた"))
+    retrieve_with(win, env, thread, Retrieve::new(msg, filter, How::Get))
 }
 
 pub(super) fn dispatch_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [msg]: [u32; 1]) -> Result<Reply, End> {

@@ -143,7 +143,7 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
             true
         }
         Some(Object::Brush(_)) => false,
-        Some(Object::Dc(_)) | None => return Err(unsupported(API, "選べないハンドル")),
+        Some(Object::Dc(_) | Object::WindowDc(_)) | None => return Err(unsupported(API, "選べないハンドル")),
     };
     let old = if selects_bitmap {
         win.gdi.set_owner(current.bitmap, None);
@@ -172,7 +172,7 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
     }
     match win.gdi.get(object) {
         None => return Ok(Reply::Return(FALSE)),
-        Some(Object::Dc(_)) => return Err(unsupported(API, "DC のハンドル")),
+        Some(Object::Dc(_) | Object::WindowDc(_)) => return Err(unsupported(API, "DC のハンドル")),
         Some(Object::Bitmap(_, Some(_))) => return Err(unsupported(API, "DC に選んであるビットマップ")),
         Some(Object::Brush(_)) if win.gdi.brush_in_use(object) => return Err(unsupported(API, "DC に選んであるブラシ")),
         Some(Object::Bitmap(_, None) | Object::Brush(_)) => {}
