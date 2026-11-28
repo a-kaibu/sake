@@ -456,6 +456,9 @@ impl Emit {
     }
 }
 
+/// ブロックと受け口が import する記憶 (状態の記憶・ゲストの記憶) の型: 1 頁から、上限なし。
+pub(crate) const SHARED_MEMORY: MemoryType = MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None };
+
 /// [`TargetProfile::OPTIMIZING`] が翻訳する前に参照実行器で走らせる回数 (docs/measurements.md で選んだ)。
 pub const COLD_RUNS: u32 = 4;
 
@@ -594,19 +597,24 @@ pub(crate) fn chain(body: &mut Vec<Instruction<'static>>, eip: u32, used: &[Inst
     body.push(Instruction::End);
 }
 
+/// ブロックの import `import` の関数の型 (i32 の引数と結果) を `types` に足す。
+pub(crate) fn import_type(types: &mut TypeSection, import: Import) {
+    let (params, results) = import.arity();
+    types.ty().function(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
+}
+
 /// 関数 `run` の本体 `body` (局所変数は引数 0 の後に i64 を一つ、i32 を `i32_locals` 個) から
 /// module を作る。import は全ての関数 ([`Import::ALL`])、状態の記憶 (記憶 0)、速い経路の表と
 /// ゲストのメモリの領域のある記憶 `env.guest` (記憶 1、[`crate::fast`])、つなぎの表。
 pub(crate) fn wrap(body: &[Instruction<'_>], i32_locals: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
     let mut imports = ImportSection::new();
-    imports.import("env", "state", EntityType::Memory(MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None }));
+    imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
     let slots = u64::from(abi::LINK_SLOTS);
-    imports.import("env", "guest", EntityType::Memory(MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None }));
+    imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
     imports.import("env", "links", EntityType::Table(TableType { element_type: RefType::FUNCREF, table64: false, minimum: slots, maximum: Some(slots), shared: false }));
     for (index, import) in Import::ALL.iter().enumerate() {
-        let (params, results) = import.arity();
-        types.ty().function(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
+        import_type(&mut types, *import);
         imports.import("env", import.name(), EntityType::Function(u32::try_from(index).unwrap_or(0)));
     }
     let run_type = RUN_TYPE;

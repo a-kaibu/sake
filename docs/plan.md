@@ -218,7 +218,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   問いが違いを見逃さないことも z3 で確かめる。ブロックを変換する関数に z3 の試験があることと、CI が
   z3 を入れることは lint ssa-validated が守る。台帳に SSA-1。
 
-- E2 (途中): 最初の最適化。最適化の段 (crates/sake-wasm/src/tier.rs) は Guest SSA の簡約 (不要なフラグの
+- E2 (済): 最初の最適化。最適化の段 (crates/sake-wasm/src/tier.rs) は Guest SSA の簡約 (不要なフラグの
   式・定数・共有・使わない値) と重複ロードの削減の後のブロックを訳し、書き戻しはブロック (自分へ戻る
   繰り返しなら、繰り返し) が変えた欄だけにする。持ち上げない命令は台帳 docs/ssa-ops.toml (lint
   ssa-ledger)。直接分岐の接続: ブロックは共有の funcref の表 `env.links` (256 欄、欄の番号は抜ける EIP の
@@ -243,7 +243,10 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   形は 4 回) 入り、翻訳と同じ区切りで止める。それを超えた入口だけを baseline で翻訳し、さらに 16 回
   走ったら最適化の段へ上げる (lint cold-entries)。headless の翻訳は 129 個から 31 個、実行は中央値で
   32.8 ms から 23.3 ms になった。最初の命令を持ち上げないブロックはその命令だけに作り直し、続きを
-  最適化の段へ上げる (compute の演算の import は 149,253 回から 40,681 回)。残り: 呼び出し境界の特殊化。
+  最適化の段へ上げる (compute の演算の import は 149,253 回から 40,681 回)。呼び出し境界の特殊化:
+  受け口は演算ごとの口 `sake.jit_<演算>` と二語目の `sake.jit_high` を import し、sake_node.wasm は
+  演算ごとの export で答える (番号で振り分ける汎用の口を通らない。lint node-contract・jit-hot-path)。
+  E2 は済。
 
 ## 進め方
 

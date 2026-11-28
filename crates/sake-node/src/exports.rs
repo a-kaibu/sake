@@ -11,6 +11,7 @@ use sake::end::End;
 use sake::run::{Options, Outcome, Reference, Speakers, run_with};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Stats, Translator};
+use sake_wasm::abi::Import;
 use sake_wasm::adapter;
 
 use crate::engine::{JsEngine, SCRATCH, load_word, memory, store_word};
@@ -27,8 +28,8 @@ fn count(calls: &AtomicU64) {
 thread_local! {
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    /// 受け口の演算の答え (掛け算と割り算の二語目を演算し直さない)。
-    static PACKER: RefCell<adapter::Packer> = const { RefCell::new(adapter::Packer::new()) };
+    /// 直前の演算の結果の二語目 (受け口の `jit_high` が読む。掛け算と割り算を演算し直さない)。
+    static HIGH: core::cell::Cell<i64> = const { core::cell::Cell::new(-1) };
 }
 
 /// 入力の領域を `len` バイトにし、その先頭を返す (JavaScript が実行ファイルを書く)。
@@ -73,13 +74,49 @@ pub extern "C" fn sake_jit_adapter() -> usize {
     sake_output_len()
 }
 
-/// 受け口の `jit_packed`: 演算の結果を詰めた語 (sake_wasm::adapter::packed)。
+/// 演算 `import` の口の答え: 一語目を返し、二語目を `jit_high` のために覚える。
+fn answer(import: Import, args: &[i32]) -> i64 {
+    count(&HELPER_CALLS);
+    let [low, high] = adapter::answer(import, args);
+    HIGH.with(|slot| slot.set(high));
+    low
+}
+
+/// 演算ごとの口 (`sake_jit_<演算の名前>`、sake_wasm::adapter::host_name)。引数は演算の import と同じ。
+macro_rules! arith {
+    ($($name:ident => $import:ident ($($arg:ident),*);)*) => {
+        $(
+            #[doc = concat!("受け口の `", stringify!($name), "` の口。")]
+            #[unsafe(no_mangle)]
+            pub extern "C" fn $name($($arg: i32),*) -> i64 {
+                answer(Import::$import, &[$($arg),*])
+            }
+        )*
+    };
+}
+
+arith! {
+    sake_jit_add => Add(a0, a1, a2, a3);
+    sake_jit_sub => Sub(a0, a1, a2, a3);
+    sake_jit_logic => Logic(a0, a1);
+    sake_jit_inc => Inc(a0, a1);
+    sake_jit_dec => Dec(a0, a1);
+    sake_jit_neg => Neg(a0, a1);
+    sake_jit_shift => Shift(a0, a1, a2, a3, a4);
+    sake_jit_double_shift => DoubleShift(a0, a1, a2, a3, a4);
+    sake_jit_muldiv => MulDiv(a0, a1, a2, a3, a4);
+    sake_jit_imul_truncating => ImulTruncating(a0, a1, a2);
+    sake_jit_bit_scan => BitScan(a0, a1, a2);
+    sake_jit_bit_test => BitTest(a0);
+    sake_jit_cond => Cond(a0, a1);
+    sake_jit_popped => Popped(a0, a1);
+    sake_jit_pushed => Pushed(a0);
+}
+
+/// 受け口の `jit_high`: 直前の演算の結果の二語目。
 #[unsafe(no_mangle)]
-pub extern "C" fn sake_jit_packed(index: u32, word: u32, a0: i32, a1: i32, a2: i32, a3: i32, a4: i32) -> i64 {
-    if word == 0 {
-        count(&HELPER_CALLS);
-    }
-    PACKER.with(|packer| packer.borrow_mut().packed(index, word, [a0, a1, a2, a3, a4]))
+pub extern "C" fn sake_jit_high() -> i64 {
+    HIGH.with(core::cell::Cell::get)
 }
 
 /// 受け口の `jit_load` (1・2・4 バイトの読み出し)。

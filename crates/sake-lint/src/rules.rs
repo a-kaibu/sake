@@ -137,7 +137,7 @@ pub const RULES: &[Rule] = &[
         id: "node-contract",
         about: "Node のホストの Rust と JavaScript で、関数の名前と状態の記憶の位置が一致する",
         check: node::node_contract,
-        breaks: &[node::missing_import, node::missing_adapter_import, node::missing_export, node::state_size],
+        breaks: &[node::missing_import, node::missing_adapter_import, node::unpassed_exports, node::missing_export, node::state_size],
     },
     Rule {
         id: "bench-gate",
@@ -164,12 +164,12 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "jit-hot-path",
-        about: "演算の import の答えは呼び出しごとに確保せず、受け口の二語目は Packer の覚えた値で答える",
+        about: "演算の import の答えは呼び出しごとに確保せず、受け口の二語目は演算の口が覚えた値で答える",
         check: jit::jit_hot_path,
         breaks: &[
             |repo| repo.append(jit::HELPERS, "fn f() -> Vec<i32> { Vec::new() }"),
             |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("let mut args = [0i32; helpers::MAX_ARGS];", "let mut args = vec![0i32; 5];")),
-            |repo| repo.edit(crate::node::EXPORTS_RS, |text| text.replace("PACKER.with(|packer| packer.borrow_mut().packed(index, word, [a0, a1, a2, a3, a4]))", "adapter::packed(index, word, [a0, a1, a2, a3, a4])")),
+            |repo| repo.edit(crate::node::EXPORTS_RS, |text| text.replace("HIGH.with(core::cell::Cell::get)", "adapter::answer(Import::MulDiv, &[0; 5])[1]")),
         ],
     },
     Rule {

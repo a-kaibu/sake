@@ -10,7 +10,7 @@ mod adapter {
     use sake_wasm::dispatch::{Backing, Generation, Space};
     use sake_wasm::adapter;
     use sake_wasm::helpers;
-    use wasmi::{Caller, Engine, Instance, Linker, Memory, MemoryType, Module, Store, Val};
+    use wasmi::{Caller, Engine, FuncType, Instance, Linker, Memory, MemoryType, Module, Store, Val, ValType};
 
     /// ゲストのメモリの大きさ。これより先に掛かるアクセスは失敗する。
     const RAM: u32 = 0x100;
@@ -25,8 +25,10 @@ mod adapter {
         state: Option<Memory>,
         /// 長さが 1・2・4 でない読み書きの数 (load_block・store_block)。
         blocks: u32,
-        /// jit_packed の答え (Node のホストと同じもの)。
-        packer: adapter::Packer,
+        /// 演算の口が演算した回数。
+        computed: u64,
+        /// 直前の演算の二語目 (jit_high の答え。Node のホストと同じもの)。
+        high: i64,
         /// jit_store が受けた、書いたブロックの先頭 (状態の記憶の RUNNING)。
         running: Vec<i32>,
     }
@@ -118,11 +120,21 @@ mod adapter {
         store.data_mut().state = Some(memory);
         let mut linker = Linker::<Data>::new(&engine);
         linker.define("env", "state", memory).unwrap();
-        linker
-            .func_wrap("sake", "jit_packed", |mut caller: Caller<'_, Data>, index: i32, word: i32, a: i32, b: i32, c: i32, d: i32, e: i32| -> i64 {
-                caller.data_mut().packer.packed(index.cast_unsigned(), word.cast_unsigned(), [a, b, c, d, e])
-            })
-            .unwrap();
+        for import in adapter::ARITH {
+            let (params, _) = import.arity();
+            let ty = FuncType::new(vec![ValType::I32; usize::from(params)], [ValType::I64]);
+            linker
+                .func_new("sake", &adapter::host_name(import), ty, move |mut caller: Caller<'_, Data>, args: &[Val], out: &mut [Val]| {
+                    let args: Vec<i32> = args.iter().map(|arg| arg.i32().unwrap()).collect();
+                    let [low, high] = adapter::answer(import, &args);
+                    caller.data_mut().computed = caller.data().computed.wrapping_add(1);
+                    caller.data_mut().high = high;
+                    out[0] = Val::I64(low);
+                    Ok(())
+                })
+                .unwrap();
+        }
+        linker.func_wrap("sake", "jit_high", |caller: Caller<'_, Data>| -> i64 { caller.data().high }).unwrap();
         linker
             .func_wrap("sake", "jit_load", |caller: Caller<'_, Data>, addr: i32, len: i32| -> i64 {
                 if ![1, 2, 4].contains(&len) {
@@ -208,6 +220,16 @@ mod adapter {
         ]
     }
 
+    /// 受け口が import する演算の口は、Import::ALL からメモリのアクセスを除いた全てと同じ順。
+    #[test]
+    fn arith_lists_every_operation_in_order() {
+        let operations: Vec<Import> = Import::ALL.into_iter().filter(|import| !matches!(import, Import::Load | Import::Store)).collect();
+        assert_eq!(adapter::ARITH.to_vec(), operations);
+        for import in operations {
+            assert!(!adapter::fields(import).is_empty(), "{import:?}");
+        }
+    }
+
     #[test]
     fn exports_every_import_with_its_type() {
         let (store, instance, _) = instance();
@@ -236,8 +258,8 @@ mod adapter {
                         let given = &args[..usize::from(params)];
                         let mut out = vec![0; usize::from(results)];
                         if helpers::call(import, given, &mut out).is_ok() {
-                            for word in 0..2 {
-                                let packed = adapter::packed(import.index(), word, args);
+                            let words = adapter::answer(import, given);
+                            for (word, packed) in (0u32..).zip(words) {
                                 let wanted = adapter::fields(import).iter().any(|field| field.word == word);
                                 assert_eq!(packed >= 0, wanted, "{import:?} {given:?} 語 {word}");
                             }
@@ -267,30 +289,22 @@ mod adapter {
         #[test]
         fn each_arith_call_through_the_adapter_computes_once(calls in prop::collection::vec((2usize..Import::ALL.len(), prop::array::uniform5(arg())), 1..40)) {
             let (mut store, instance, _) = instance();
-            let mut previous = None;
             for (which, args) in &calls {
                 let import = Import::ALL[*which];
-                let params = usize::from(import.arity().0);
-                let given = &args[..params];
-                // 受け口は足りない引数を 0 にして渡す。
-                let mut padded = [0i32; 5];
-                padded[..params].copy_from_slice(given);
-                let before = store.data().packer.computed();
+                let given = &args[..usize::from(import.arity().0)];
+                let before = store.data().computed;
                 call(&mut store, &instance, import, given);
-                let computed = store.data().packer.computed().wrapping_sub(before);
-                let again = previous == Some((which, padded));
-                prop_assert_eq!(computed, u64::from(!again), "{:?} {:?}", import, given);
-                previous = Some((which, padded));
+                prop_assert_eq!(store.data().computed.wrapping_sub(before), 1, "{:?} {:?}", import, given);
             }
         }
 
-        /// 覚えた値を使う答えは、どんな順の呼び出しでも、毎回演算する答えと同じ。
+        /// 演算の口は、引数の数が演算の import と違えば答えない。
         #[test]
-        fn the_packer_answers_like_packed(calls in prop::collection::vec((0u32..20, 0u32..3, prop::array::uniform5(arg())), 1..60)) {
-            let mut packer = adapter::Packer::default();
-            for (index, word, args) in calls {
-                prop_assert_eq!(packer.packed(index, word, args), adapter::packed(index, word, args), "{} {} {:?}", index, word, args);
-                prop_assert_eq!(packer.packed(index, word, args), adapter::packed(index, word, args));
+        fn answer_refuses_other_arities(which in 0usize..Import::ALL.len(), args in prop::collection::vec(arg(), 0..6)) {
+            let import = Import::ALL[which];
+            let fits = args.len() == usize::from(import.arity().0) && !adapter::fields(import).is_empty();
+            if !fits {
+                prop_assert_eq!(adapter::answer(import, &args), [-1, -1]);
             }
         }
 

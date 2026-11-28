@@ -205,7 +205,7 @@ pub(crate) const HELPERS: &str = "crates/sake-wasm/src/helpers.rs";
 /// 呼び出しごとに確保する書き方。
 const ALLOCATES: [&str; 4] = ["Vec<", "vec!", ".collect", ".to_vec()"];
 
-/// 演算の import の答えは呼び出しごとに確保せず、受け口の二語目を演算し直さない (Packer を通す)。
+/// 演算の import の答えは呼び出しごとに確保せず、受け口の二語目を演算し直さない (演算の口が覚えた値)。
 pub fn jit_hot_path(repo: &Repo, report: &mut Report) {
     for (at, line) in repo.text(HELPERS).lines().enumerate() {
         if ALLOCATES.iter().any(|allocate| line.contains(allocate)) {
@@ -223,8 +223,9 @@ pub fn jit_hot_path(repo: &Repo, report: &mut Report) {
         }
     }
     let exports = crate::node::EXPORTS_RS;
-    if repo.text(exports).contains("adapter::packed(") || !repo.text(exports).contains(".packed(index, word,") {
-        report.add(exports, 1, "jit_packed を adapter::Packer で答えていない (掛け算と割り算の二語目を演算し直す)");
+    let text = repo.text(exports);
+    if !text.contains("let [low, high] = adapter::answer(import, args);") || !text.contains("pub extern \"C\" fn sake_jit_high() -> i64 {\n    HIGH.with(core::cell::Cell::get)\n}") {
+        report.add(exports, 1, "jit_high を演算の口が覚えた二語目で答えていない (掛け算と割り算を演算し直す)");
     }
 }
 

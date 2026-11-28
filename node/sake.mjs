@@ -116,7 +116,8 @@ export class Sake {
     };
     const len = exports.sake_jit_adapter();
     const adapter = new WebAssembly.Instance(new WebAssembly.Module(this.bytes(exports.sake_output(), len).slice()), {
-      sake: { jit_packed: exports.sake_jit_packed, jit_load: exports.sake_jit_load, jit_store: exports.sake_jit_store },
+      // 受け口の sake.jit_* は sake_node.wasm の export の sake_jit_* (演算ごとの口、jit_load・jit_store・jit_high)。
+      sake: Object.fromEntries(Object.entries(exports).filter(([name]) => name.startsWith("sake_jit_")).map(([name, f]) => [name.slice("sake_".length), f])),
       env: { state, load_block: block(true), store_block: block(false) },
     });
     // 速い経路 (crates/sake-wasm/src/fast.rs): ブロックは sake_node.wasm の記憶を env.guest として import し、

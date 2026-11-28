@@ -60,6 +60,21 @@ fn adapter_imports(text: &str) -> Vec<String> {
     list.split('"').skip(1).step_by(2).skip(1).step_by(2).map(str::to_owned).collect()
 }
 
+/// JavaScript が受け口へ sake_node.wasm の sake_jit_* の export を渡す書き方。
+const JIT_EXPORTS: &str = "filter(([name]) => name.startsWith(\"sake_jit_\"))";
+
+/// 演算の口の名前 (`jit_` と、abi.rs の `Import::name` が返すメモリのアクセスでない名前)。
+fn arith_names(abi: &str) -> Vec<String> {
+    let Some(start) = abi.find("pub const fn name(self)") else { return Vec::new() };
+    let body = abi.get(start..).and_then(|rest| rest.split_once("\n    }\n")).map_or("", |(body, _)| body);
+    body.lines()
+        .filter_map(|line| line.trim().strip_prefix("Import::"))
+        .filter_map(|rest| rest.split_once("=> \"").map(|(_, name)| name.trim_end_matches("\",").to_owned()))
+        .filter(|name| name != "load" && name != "store")
+        .map(|name| ["jit_", name.as_str()].concat())
+        .collect()
+}
+
 /// Rust と JavaScript の関数の名前と、状態の記憶の位置が一致する。
 pub fn node_contract(repo: &Repo, report: &mut Report) {
     let script = repo.text(SAKE_MJS);
@@ -82,9 +97,20 @@ pub fn node_contract(repo: &Repo, report: &mut Report) {
     if adapter.is_empty() {
         report.add(ADAPTER_RS, 1, "受け口が import する関数の表 (HOST_IMPORTS) が無い");
     }
-    for name in adapter {
-        if !script.contains(&format!("{name}: ")) {
-            report.add(ADAPTER_RS, 1, format!("受け口の import {name} を {SAKE_MJS} が与えていない"));
+    // sake の module の import (jit_*) は、JavaScript が sake_node.wasm の sake_jit_* の export を名前の
+    // まま渡す。env の import は JavaScript が書く。
+    let passes_exports = script.contains(JIT_EXPORTS);
+    if !passes_exports {
+        report.add(SAKE_MJS, 1, format!("受け口の sake の import を sake_node.wasm の export から渡していない (`{JIT_EXPORTS}` が無い)"));
+    }
+    for name in adapter.iter().chain(&arith_names(repo.text(ABI_RS))) {
+        let given = if name.starts_with("jit_") {
+            exports.contains(&format!("pub extern \"C\" fn sake_{name}(")) || exports.contains(&format!("    sake_{name} => "))
+        } else {
+            script.contains(&format!("{name}: "))
+        };
+        if !given {
+            report.add(ADAPTER_RS, 1, format!("受け口の import {name} を与えるものが無い ({SAKE_MJS} か {EXPORTS_RS})"));
         }
     }
     let abi = repo.text(ABI_RS);
@@ -165,7 +191,12 @@ pub(crate) fn missing_import(repo: &mut Repo) {
 
 /// 自己試験: JavaScript が受け口の import を一つ与えなくなる。
 pub(crate) fn missing_adapter_import(repo: &mut Repo) {
-    repo.edit(SAKE_MJS, |text| text.replace("jit_packed: ", "jit_pack: "));
+    repo.edit(EXPORTS_RS, |text| text.replace("    sake_jit_imul_truncating => ", "    sake_jit_imul => "));
+}
+
+/// 自己試験: JavaScript が受け口へ sake_node.wasm の export を渡さなくなる。
+pub(crate) fn unpassed_exports(repo: &mut Repo) {
+    repo.edit(SAKE_MJS, |text| text.replace(JIT_EXPORTS, "filter(() => false)"));
 }
 
 /// 自己試験: JavaScript が無い関数を呼ぶ。

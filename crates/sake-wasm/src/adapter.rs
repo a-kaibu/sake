@@ -9,8 +9,10 @@
 //!
 //! 受け口の import ([`HOST_IMPORTS`] の順):
 //!
-//! - `sake.jit_packed(index, word, a0, a1, a2, a3, a4) -> i64`: `Import::ALL[index]` の演算を
-//!   引数 (足りない分は 0) で呼び、結果の語 `word` ([`pack`])。約束に合わない呼び出しなら負。
+//! - `sake.jit_<演算の名前>(引数…) -> i64` ([`host_name`]): 演算ごとの口。演算の import と同じ数の
+//!   引数を受け、結果の一語目 ([`pack`]) を返す。約束に合わない呼び出しなら負。演算の番号で振り分ける
+//!   汎用の口を通らない (呼び出し境界の特殊化)。
+//! - `sake.jit_high() -> i64`: 直前の演算の結果の二語目 (二語の演算、掛け算と割り算だけが呼ぶ)。
 //! - `sake.jit_load(addr, len) -> i64`: `len` が 1・2・4 の読み出し。値 (下位 32 ビット)、
 //!   失敗なら 1 << 32、約束に合わない呼び出しなら負。
 //! - `sake.jit_store(addr, len, value, running) -> i32`: `len` が 1・2・4 の書き込み。`running` は
@@ -28,24 +30,54 @@
 
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
-    MemArg, MemoryType, Module, TypeSection, ValType,
+    MemArg, Module, TypeSection, ValType,
 };
 
 use crate::abi::{Import, RUNNING, SCRATCH};
 use crate::helpers;
 
-/// 受け口が import する関数の名前 (module の名前、関数の名前)。関数の番号の順。
+/// 受け口が import する、演算でない関数の名前 (module の名前、関数の名前)。関数の番号の順。演算の口
+/// ([`host_name`]) はこの後に [`ARITH`] の順に並ぶ。
 pub const HOST_IMPORTS: [(&str, &str); 5] =
-    [("sake", "jit_packed"), ("sake", "jit_load"), ("sake", "jit_store"), ("env", "load_block"), ("env", "store_block")];
+    [("sake", "jit_load"), ("sake", "jit_store"), ("env", "load_block"), ("env", "store_block"), ("sake", "jit_high")];
 
-const PACKED: u32 = 0;
-const LOAD: u32 = 1;
-const STORE: u32 = 2;
-const LOAD_BLOCK: u32 = 3;
-const STORE_BLOCK: u32 = 4;
+const LOAD: u32 = 0;
+const STORE: u32 = 1;
+const LOAD_BLOCK: u32 = 2;
+const STORE_BLOCK: u32 = 3;
+const HIGH: u32 = 4;
 
-/// `jit_packed` に渡す引数の数 (演算の引数の数の上限)。
-pub const PACKED_ARGS: usize = helpers::MAX_ARGS;
+/// 演算の import (メモリのアクセスでないもの)。受け口はこの順に演算の口を import する
+/// (Import::ALL からメモリのアクセスを除いた全てと同じ順であることは tests/adapter.rs が確かめる)。
+pub const ARITH: [Import; 15] = [
+    Import::Add,
+    Import::Sub,
+    Import::Logic,
+    Import::Inc,
+    Import::Dec,
+    Import::Neg,
+    Import::Shift,
+    Import::DoubleShift,
+    Import::MulDiv,
+    Import::ImulTruncating,
+    Import::BitScan,
+    Import::BitTest,
+    Import::Cond,
+    Import::Popped,
+    Import::Pushed,
+];
+
+/// 演算 `import` の口の名前 (`jit_` と演算の import の名前)。
+#[must_use]
+pub fn host_name(import: Import) -> String {
+    ["jit_", import.name()].concat()
+}
+
+/// 演算 `import` の口の、受け口の中の関数の番号。演算でなければ `None`。
+fn arith_function(import: Import) -> Option<u32> {
+    let at = ARITH.iter().position(|arith| *arith == import)?;
+    u32::try_from(HOST_IMPORTS.len().checked_add(at)?).ok()
+}
 
 /// 一つの結果を、詰めた語 `word` の `shift` ビット目から `bits` ビットに置く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,15 +156,19 @@ pub fn pack(import: Import, results: &[i32], word: u32) -> Option<i64> {
 /// 語の数の上限。
 pub const MAX_WORDS: usize = 2;
 
-/// 演算 `import` を一度呼び、全ての語。約束に合わない呼び出しなら全て -1。
-fn all_words(import: Import, args: [i32; PACKED_ARGS]) -> [i64; MAX_WORDS] {
+/// 演算 `import` を引数 `args` (`import` の引数の数) で一度呼び、全ての語。約束に合わない呼び出し
+/// (演算でない、引数の数が違う、結果が欄に収まらない) なら全て -1。
+#[must_use]
+pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     let failed = [-1; MAX_WORDS];
     let (params, results) = import.arity();
-    let Some(given) = args.get(..usize::from(params)) else { return failed };
+    if args.len() != usize::from(params) || fields(import).is_empty() {
+        return failed;
+    }
     let mut out = [0i32; helpers::MAX_RESULTS];
     let Some(out) = out.get_mut(..usize::from(results)) else { return failed };
     let count = usize::try_from(words(import)).unwrap_or(usize::MAX);
-    if count > MAX_WORDS || helpers::call(import, given, out).is_err() {
+    if count > MAX_WORDS || helpers::call(import, args, out).is_err() {
         return failed;
     }
     let mut packed = failed;
@@ -140,67 +176,6 @@ fn all_words(import: Import, args: [i32; PACKED_ARGS]) -> [i64; MAX_WORDS] {
         *slot = pack(import, out, word).unwrap_or(-1);
     }
     packed
-}
-
-fn import_of(index: u32) -> Option<Import> {
-    usize::try_from(index).ok().and_then(|index| Import::ALL.get(index)).copied()
-}
-
-fn word_of(words: [i64; MAX_WORDS], word: u32) -> i64 {
-    usize::try_from(word).ok().and_then(|word| words.get(word)).copied().unwrap_or(-1)
-}
-
-/// `jit_packed` の答え: `Import::ALL[index]` の演算を引数 `args` で呼び、結果の語 `word`。
-/// 約束に合わない呼び出しなら -1。呼ぶたびに演算する ([`Packer`] は同じ呼び出しの語を覚える)。
-#[must_use]
-pub fn packed(index: u32, word: u32, args: [i32; PACKED_ARGS]) -> i64 {
-    import_of(index).map_or(-1, |import| word_of(all_words(import, args), word))
-}
-
-/// 最後の呼び出し。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Last {
-    index: u32,
-    args: [i32; PACKED_ARGS],
-    words: [i64; MAX_WORDS],
-}
-
-/// `jit_packed` の答えを、同じ演算と引数の二つ目からの語には覚えた値で返す。受け口は語の数
-/// だけ続けて呼ぶので (掛け算と割り算は二語)、演算は一度で済む。覚えた値は演算と引数が全て
-/// 同じときにしか使わない (演算は引数だけで決まる)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Packer {
-    last: Option<Last>,
-    computed: u64,
-}
-
-impl Packer {
-    /// まだ何も覚えていない。
-    #[must_use]
-    pub const fn new() -> Packer {
-        Packer { last: None, computed: 0 }
-    }
-
-    /// [`packed`] と同じ答え。
-    pub fn packed(&mut self, index: u32, word: u32, args: [i32; PACKED_ARGS]) -> i64 {
-        if let Some(last) = self.last
-            && last.index == index
-            && last.args == args
-        {
-            return word_of(last.words, word);
-        }
-        let Some(import) = import_of(index) else { return -1 };
-        let words = all_words(import, args);
-        self.computed = self.computed.saturating_add(1);
-        self.last = Some(Last { index, args, words });
-        word_of(words, word)
-    }
-
-    /// 演算した回数。
-    #[must_use]
-    pub const fn computed(&self) -> u64 {
-        self.computed
-    }
 }
 
 fn scratch(align: u32) -> MemArg {
@@ -309,18 +284,21 @@ fn store(body: &mut Function) {
     otherwise_block(body, STORE_BLOCK, 2);
 }
 
-/// 演算の import。引数の後の局所変数は語 (i64) が二つ。
-fn arith(body: &mut Function, index: u32, import: Import) {
+/// 演算の import: 演算の口を引数のまま呼び、二語の演算なら二語目も受ける。引数の後の局所変数は
+/// 語 (i64) が二つ。
+fn arith(body: &mut Function, import: Import) {
     let (params, _) = import.arity();
     let params = u32::from(params);
-    for word in 0..words(import) {
-        body.instruction(&Instruction::I32Const(index.cast_signed()));
-        body.instruction(&Instruction::I32Const(word.cast_signed()));
-        for at in 0u32..5 {
-            body.instruction(&if at < params { Instruction::LocalGet(at) } else { Instruction::I32Const(0) });
-        }
-        body.instruction(&Instruction::Call(PACKED));
-        trap_if_negative(body, params.saturating_add(word), true);
+    for at in 0..params {
+        body.instruction(&Instruction::LocalGet(at));
+    }
+    // 演算の口の無い import はここへ来ない (module が演算の import にだけ使う)。
+    body.instruction(&arith_function(import).map_or(Instruction::Unreachable, Instruction::Call));
+    trap_if_negative(body, params, true);
+    body.instruction(&Instruction::Drop);
+    if words(import) > 1 {
+        body.instruction(&Instruction::Call(HIGH));
+        trap_if_negative(body, params.saturating_add(1), true);
         body.instruction(&Instruction::Drop);
     }
     for field in fields(import) {
@@ -341,27 +319,33 @@ fn arith(body: &mut Function, index: u32, import: Import) {
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();
     let host_types: [(&[ValType], &[ValType]); 5] = [
-        (&[ValType::I32; 7], &[ValType::I64]),
         (&[ValType::I32; 2], &[ValType::I64]),
         (&[ValType::I32; 4], &[ValType::I32]),
         (&[ValType::I32; 2], &[ValType::I32]),
         (&[ValType::I32; 2], &[ValType::I32]),
+        (&[], &[ValType::I64]),
     ];
     let mut imports = ImportSection::new();
-    for (at, ((module, name), (params, results))) in (0u32..).zip(HOST_IMPORTS.iter().zip(host_types)) {
+    let mut ty = 0u32;
+    for ((module, name), (params, results)) in HOST_IMPORTS.iter().zip(host_types) {
         types.ty().function(params.iter().copied(), results.iter().copied());
-        imports.import(module, name, EntityType::Function(at));
+        imports.import(module, name, EntityType::Function(ty));
+        ty = ty.saturating_add(1);
     }
-    imports.import("env", "state", EntityType::Memory(MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None }));
+    for import in ARITH {
+        let (params, _) = import.arity();
+        types.ty().function(vec![ValType::I32; usize::from(params)], [ValType::I64]);
+        imports.import("sake", &host_name(import), EntityType::Function(ty));
+        ty = ty.saturating_add(1);
+    }
+    imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
     let mut functions = FunctionSection::new();
     let mut exports = ExportSection::new();
     let mut code = CodeSection::new();
-    let imported = u32::try_from(HOST_IMPORTS.len()).unwrap_or(0);
+    let imported = u32::try_from(HOST_IMPORTS.len().saturating_add(ARITH.len())).unwrap_or(0);
     for (index, import) in (0u32..).zip(Import::ALL) {
-        let (params, results) = import.arity();
-        let ty = imported.saturating_add(index);
-        types.ty().function(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
-        functions.function(ty);
+        crate::emit::import_type(&mut types, import);
+        functions.function(ty.saturating_add(index));
         exports.export(import.name(), ExportKind::Func, imported.saturating_add(index));
         let mut body = match import {
             Import::Load => Function::new([(1, ValType::I64), (1, ValType::I32)]),
@@ -399,7 +383,7 @@ pub fn module() -> Vec<u8> {
             | Import::BitTest
             | Import::Cond
             | Import::Popped
-            | Import::Pushed => arith(&mut body, index, import),
+            | Import::Pushed => arith(&mut body, import),
         }
         body.instruction(&Instruction::End);
         code.function(&body);
