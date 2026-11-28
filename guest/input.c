@@ -14,6 +14,9 @@ static HWND window;
 static HANDLE idle;
 
 static HWND other_window;
+static DWORD depth;
+/* 真なら、手続きは WM_ACTIVATE と WM_IME_SETCONTEXT を DefWindowProcA へ渡さない。 */
+static int swallow;
 
 static void put_handle(const char *name, DWORD value) {
     put(name);
@@ -59,6 +62,7 @@ static void message(const char *where, UINT msg, WPARAM wparam, LPARAM lparam) {
         return;
     }
     put(where);
+    put_value(" depth", depth);
     put_value(" msg", msg);
     if (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) {
         put_value(" wparam", wparam);
@@ -123,12 +127,26 @@ static void message(const char *where, UINT msg, WPARAM wparam, LPARAM lparam) {
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    LRESULT result;
     message("proc", msg, wparam, lparam);
     if (msg == WM_DESTROY) {
         PostQuitMessage(7);
         return 0;
     }
-    return DefWindowProcA(hwnd, msg, wparam, lparam);
+    if (swallow && (msg == WM_ACTIVATE || msg == WM_IME_SETCONTEXT)) {
+        return 0;
+    }
+    depth++;
+    result = DefWindowProcA(hwnd, msg, wparam, lparam);
+    depth--;
+    if (!environmental(msg)) {
+        put("proc.result");
+        put_value(" depth", depth);
+        put_value(" msg", msg);
+        put_value(" value", (DWORD)result);
+        put("\r\n");
+    }
+    return result;
 }
 
 /* 入力が届くのを待ってから、列のメッセージを全て取り出して配る。 */
@@ -313,7 +331,9 @@ void entry(void) {
         put("\r\n");
         put_handle("peer.foreground.window", (DWORD)GetForegroundWindow());
         put("\r\n");
+        swallow = 1;
         line("back.foreground", (DWORD)SetForegroundWindow(window));
+        swallow = 0;
         pump("after.back");
         put_handle("back.focus", (DWORD)GetFocus());
         put("\r\n");
