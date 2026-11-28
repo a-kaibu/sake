@@ -1343,7 +1343,7 @@ verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, le
 module = "kernel32"
 name = "TlsAlloc"
 args = 0
-contract = "空いた最も小さい番号 (0 から 1087) を返す。番号 0 から 63 の値はスレッド環境の TlsSlots、64 からの値は TlsExpansionSlots の指す欄に置く。新しい番号の値はどのスレッドでも 0。使い切っていれば TLS_OUT_OF_INDEXES (0xFFFFFFFF) と ERROR_NO_MORE_ITEMS。"
+contract = "空いた最も小さい番号 (0 から 1087) を返す。番号 0 から 63 の値はスレッド環境の TlsSlots、64 からの値は TlsExpansionSlots の指す欄に置く。新しい番号の値はどのスレッドでも 0。使い切っていれば TLS_OUT_OF_INDEXES (0xFFFFFFFF) と ERROR_NOT_ENOUGH_MEMORY (ERROR_NO_MORE_ITEMS ではない)。"
 unsupported = []
 verified = ["slots.golden: alloc.ok, alloc.direct, alloc.distinct, get.fresh, exhaust.failed, exhaust.error, exhaust.below_all, high.found"]
 

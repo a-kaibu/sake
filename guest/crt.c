@@ -208,6 +208,40 @@ static void number_lines(const char *name, const char *text, int base, int is_un
     line(label, (DWORD)*_errno());
 }
 
+/* 64 ビットの数を読み、上下の半分・読み終えた位置・errno を書く。 */
+static void wide_lines(const char *high, const char *low, const char *errno_name, const char *text, int base, int is_unsigned) {
+    char *end = NULL;
+    unsigned long long value;
+    *_errno() = 0;
+    value = is_unsigned ? _strtoui64(text, &end, base) : (unsigned long long)_strtoi64(text, &end, base);
+    line(high, (DWORD)(value >> 32));
+    line(low, (DWORD)value);
+    line(errno_name, (DWORD)*_errno() | (DWORD)(end - text) << 8);
+}
+
+static void wide_numbers(void) {
+    long long a;
+    wide_lines("strtoi64.big.high", "strtoi64.big.low", "strtoi64.big.errno_end", "  -1234567890123", 10, 0);
+    wide_lines("strtoi64.max.high", "strtoi64.max.low", "strtoi64.max.errno_end", "9223372036854775807", 10, 0);
+    wide_lines("strtoi64.over.high", "strtoi64.over.low", "strtoi64.over.errno_end", "9223372036854775808", 10, 0);
+    wide_lines("strtoi64.min.high", "strtoi64.min.low", "strtoi64.min.errno_end", "-9223372036854775808", 10, 0);
+    wide_lines("strtoi64.under.high", "strtoi64.under.low", "strtoi64.under.errno_end", "-9223372036854775809", 10, 0);
+    wide_lines("strtoi64.hex.high", "strtoi64.hex.low", "strtoi64.hex.errno_end", "0x7fffFFFF0", 0, 0);
+    wide_lines("strtoui64.max.high", "strtoui64.max.low", "strtoui64.max.errno_end", "18446744073709551615", 10, 1);
+    wide_lines("strtoui64.over.high", "strtoui64.over.low", "strtoui64.over.errno_end", "18446744073709551616", 10, 1);
+    wide_lines("strtoui64.negative.high", "strtoui64.negative.low", "strtoui64.negative.errno_end", "-2", 10, 1);
+    wide_lines("strtoui64.base36.high", "strtoui64.base36.low", "strtoui64.base36.errno_end", "3w5e11264sgsf", 36, 1);
+    wide_lines("strtoui64.base36_over.high", "strtoui64.base36_over.low", "strtoui64.base36_over.errno_end", "3w5e11264sgsg", 36, 1);
+    a = _atoi64(" -42");
+    line("atoi64.high", (DWORD)((unsigned long long)a >> 32));
+    line("atoi64.low", (DWORD)a);
+    *_errno() = 0;
+    a = _atoi64("99999999999999999999");
+    line("atoi64.over.high", (DWORD)((unsigned long long)a >> 32));
+    line("atoi64.over.low", (DWORD)a);
+    line("atoi64.over.errno", (DWORD)*_errno());
+}
+
 static void numbers(void) {
     number_lines("strtol.signed", "  -123abc", 10, 0);
     number_lines("strtol.hex_prefix", "0x1A", 0, 0);
@@ -327,6 +361,7 @@ void entry(void) {
     characters();
     allocation();
     numbers();
+    wide_numbers();
     per_thread();
     sorting();
     put("crt: done\r\n");

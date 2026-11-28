@@ -102,7 +102,7 @@ impl Windows {
 
 fn tls_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
     let Some(index) = (0..ALL).find(|index| !win.slots.used.contains(index)) else {
-        return win.fail(env, at.thread, WinError::NO_MORE_ITEMS, OUT_OF_INDEXES);
+        return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
     };
     win.slots.used.insert(index);
     // 前に同じ番号を使ったスレッドの値は TlsFree が消した。

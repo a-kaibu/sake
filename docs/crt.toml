@@ -184,13 +184,13 @@ verified = ["crt.golden: strtoul.negative, strtoul.negative.errno, strtoul.max, 
 [[function]]
 module = "msvcrt"
 name = "atoi"
-contract = "strtol (基数 10) と同じ値 (範囲を越えたら端の値と ERANGE)。"
+contract = "strtol を通らない: \"C\" のロケールの空白と符号の後の数字を、範囲を見ずに 32 ビットで回って足す。errno を変えない。"
 verified = ["crt.golden: atoi.digits, atoi.negative, atoi.over, atoi.over.errno"]
 
 [[function]]
 module = "msvcrt"
 name = "atol"
-contract = "strtol (基数 10) と同じ値。"
+contract = "atoi と同じ (範囲を見ずに 32 ビットで回って足す)。"
 verified = ["crt.golden: atol.under"]
 
 [[function]]
@@ -198,3 +198,21 @@ module = "msvcrt"
 name = "qsort"
 contract = "Windows の msvcrt と同じ手順で並べる (比べる関数を呼ぶ順と回数、等しい要素の並びが同じ): 8 個以下は最大を末尾へ移す選択、長い範囲は先頭・中央・末尾を並べて中央を軸に分け、長い側を積んで短い側から続ける。2 個未満は比べない。"
 verified = ["crt.golden: qsort.small.calls, qsort.small.order, qsort.ties.calls, qsort.ties.order, qsort.spread.calls, qsort.spread.order, qsort.empty.calls"]
+
+[[function]]
+module = "msvcrt"
+name = "_strtoi64"
+contract = "strtol と同じ手順で 64 ビットの数を読む。範囲を越えたら _I64_MAX か _I64_MIN と ERANGE。"
+verified = ["crt.golden: strtoi64.big.high, strtoi64.big.low, strtoi64.big.errno_end, strtoi64.max.high, strtoi64.max.low, strtoi64.over.high, strtoi64.over.errno_end, strtoi64.min.high, strtoi64.min.low, strtoi64.under.errno_end, strtoi64.hex.high, strtoi64.hex.low, strtoi64.hex.errno_end"]
+
+[[function]]
+module = "msvcrt"
+name = "_strtoui64"
+contract = "strtoul と同じ手順で 64 ビットの数を読む。範囲を越えたら _UI64_MAX と ERANGE。負の符号は最後に符号反転する。"
+verified = ["crt.golden: strtoui64.max.high, strtoui64.max.low, strtoui64.over.errno_end, strtoui64.negative.high, strtoui64.negative.low, strtoui64.base36.low, strtoui64.base36.errno_end, strtoui64.base36_over.errno_end"]
+
+[[function]]
+module = "msvcrt"
+name = "_atoi64"
+contract = "atoi と同じ手順で、64 ビットで回って足す。errno を変えない。"
+verified = ["crt.golden: atoi64.high, atoi64.low, atoi64.over.high, atoi64.over.low, atoi64.over.errno"]

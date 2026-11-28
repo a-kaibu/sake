@@ -32,3 +32,6 @@ strtoul
 atoi
 atol
 qsort
+_strtoi64
+_strtoui64
+_atoi64

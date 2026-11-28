@@ -23,8 +23,6 @@ impl WinError {
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
     pub const INVALID_PARAMETER: WinError = WinError(87);
-    /// ERROR_NO_MORE_ITEMS
-    pub const NO_MORE_ITEMS: WinError = WinError(259);
     /// ERROR_INVALID_NAME
     pub const INVALID_NAME: WinError = WinError(123);
     /// ERROR_ALREADY_EXISTS
