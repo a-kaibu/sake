@@ -466,6 +466,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.append("guest/other.golden", "x"),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw compute tls)", "guests=(headless window gdi audio input gui ddraw compute)")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
+            |repo| repo.edit(evidence::GUEST_BIN, |text| text.replace("(\"tls.exe\", sake_testkit::TLS)", "(\"tls.dat\", sake_testkit::TLS)")),
         ],
     },
 ];

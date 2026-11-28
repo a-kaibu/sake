@@ -56,7 +56,16 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
             report.add(golden, 1, format!("{WINDOWS_SH} の guests=(...) に無く、実機の出力と比べていない"));
         }
     }
+    let written = repo.text(GUEST_BIN);
+    for name in listed {
+        if !written.contains(&format!("(\"{name}.exe\", sake_testkit::")) {
+            report.add(GUEST_BIN, 1, format!("{WINDOWS_SH} が実機で動かす {name}.exe を書き出していない"));
+        }
+    }
 }
+
+/// 実機で動かすゲストを書き出す道具。
+pub(crate) const GUEST_BIN: &str = "crates/sake-testkit/src/bin/sake-guest.rs";
 
 /// 互換層の関数を任意の引数で呼ぶ実行ファイルの生成。
 pub(crate) const SYNTH_RS: &str = "crates/sake-testkit/src/synth.rs";
