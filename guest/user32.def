@@ -17,3 +17,14 @@ KillTimer@8
 GetWindowLongA@8
 SetWindowLongA@12
 FillRect@12
+ShowWindow@8
+SetForegroundWindow@4
+GetForegroundWindow@0
+SetFocus@4
+GetFocus@0
+SetCursorPos@8
+GetCursorPos@4
+SendInput@12
+GetKeyState@4
+GetAsyncKeyState@4
+TranslateMessage@4

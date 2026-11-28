@@ -47,3 +47,12 @@ pub const AUDIO_GOLDEN: &[u8] = include_bytes!("../../../guest/audio.golden");
 
 /// 音声の縦断シナリオのゲストの終了コード。
 pub const AUDIO_EXIT: u32 = 42;
+
+/// 入力の縦断シナリオのゲスト (`guest/input.c`)。
+pub const INPUT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/input.exe"));
+
+/// 入力の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const INPUT_GOLDEN: &[u8] = include_bytes!("../../../guest/input.golden");
+
+/// 入力の縦断シナリオのゲストの終了コード。
+pub const INPUT_EXIT: u32 = 42;
