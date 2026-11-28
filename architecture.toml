@@ -51,8 +51,8 @@ real_time = []
 mutable_globals = false
 
 [component.sake-wasm]
-about = "baseline コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る。Wasm を動かすのはホスト"
-dependencies = ["sake-cpu", "wasm-encoder"]
+about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト"
+dependencies = ["sake-cpu", "sake-ssa", "wasm-encoder"]
 unsafe = false
 host_io = []
 real_time = []

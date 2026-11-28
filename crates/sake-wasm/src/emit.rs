@@ -40,7 +40,7 @@ const WROTE: u32 = 13;
 const FIRST_TEMP: u32 = 14;
 
 /// 状態の記憶への読み書きの即値。
-fn at(offset: u32, align: u32) -> MemArg {
+pub(crate) fn at(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None }
 }
 
@@ -460,12 +460,18 @@ impl Emit {
 pub struct TargetProfile {
     /// 一つのブロックの命令の数の上限。
     pub block_limit: u16,
+    /// baseline のブロックがこの回数だけ走ったら、最適化の段 ([`crate::tier`]) で作り直す。
+    /// `None` なら baseline のまま。
+    pub tier_up: Option<u32>,
 }
 
 impl TargetProfile {
     /// baseline: ゲストのメモリは import の関数で読み書きし、演算は import の意味定義を呼ぶ。
     /// Wasm の機能は MVP と複数の値の結果 (multi-value) だけを使う。
-    pub const BASELINE: TargetProfile = TargetProfile { block_limit: 64 };
+    pub const BASELINE: TargetProfile = TargetProfile { block_limit: 64, tier_up: None };
+
+    /// baseline で始め、16 回走ったブロックを最適化の段へ上げる。
+    pub const OPTIMIZING: TargetProfile = TargetProfile { block_limit: 64, tier_up: Some(16) };
 }
 
 /// 翻訳した命令の列 (`eip`、命令) から module を作る。`end` はブロックの後の EIP。
@@ -509,7 +515,12 @@ pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     body.push(Instruction::I64Store(at(abi::STEPS, 3)));
     body.push(Instruction::LocalGet(CODE));
     body.push(Instruction::End);
+    wrap(&body, emit.max_temp.saturating_sub(STEPS.saturating_add(1)))
+}
 
+/// 関数 `run` の本体 `body` (局所変数は引数 0 の後に i64 を一つ、i32 を `i32_locals` 個) から
+/// module を作る。import は全ての関数 ([`Import::ALL`]) と状態の記憶。
+pub(crate) fn wrap(body: &[Instruction<'_>], i32_locals: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
     let mut imports = ImportSection::new();
     imports.import("env", "state", EntityType::Memory(MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None }));
@@ -524,8 +535,8 @@ pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     functions.function(run_type);
     let mut exports = ExportSection::new();
     exports.export("run", ExportKind::Func, run_type);
-    let mut function = Function::new([(1, ValType::I64), (emit.max_temp.saturating_sub(STEPS.saturating_add(1)), ValType::I32)]);
-    for instruction in &body {
+    let mut function = Function::new([(1, ValType::I64), (i32_locals, ValType::I32)]);
+    for instruction in body {
         function.instruction(instruction);
     }
     let mut code = CodeSection::new();

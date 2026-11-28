@@ -147,7 +147,7 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32) -> u3
     };
     let options = Options { step_limit, speakers, ..Options::default() };
     let (outcome, stats) = if translate != 0 {
-        let mut translator = Translator::new(JsEngine, TargetProfile::BASELINE, Limits::DEFAULT);
+        let mut translator = Translator::new(JsEngine, TargetProfile::OPTIMIZING, Limits::DEFAULT);
         let outcome = run_with(&mut host, &mut translator, &exe, options);
         (outcome, Some((translator.stats(), translator.blocks(), translator.bytes())))
     } else {

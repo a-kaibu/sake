@@ -165,6 +165,8 @@ pub enum Stop {
     Undecodable,
     /// 命令の数の上限に達した。
     Limit,
+    /// 次の命令は境界の範囲 (API の入口) にある。
+    Gate,
 }
 
 /// 一つのブロック。
@@ -172,6 +174,8 @@ pub enum Stop {
 pub struct Block {
     /// 最初の命令のアドレス。
     pub start: u32,
+    /// 最後の命令の次のアドレス (命令は `start` から `end` の手前までを続けて占める)。
+    pub end: u32,
     /// 値。
     pub nodes: Vec<Node>,
     /// メモリの作用 (命令の順)。

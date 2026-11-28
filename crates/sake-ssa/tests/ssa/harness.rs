@@ -143,7 +143,7 @@ fn instruction(rng: &mut Rng, at: u32, last: bool) -> (Vec<u8>, bool) {
         let Ok(inst) = decode(&bytes, at) else { continue };
         bytes.truncate(usize::from(inst.len));
         // 持ち上げる命令かを、その命令だけを読めるメモリでの持ち上げそのもので決める。
-        if lift(&mut One(&bytes, at), at).steps.len() == 1 && (last || !branches(inst.op)) {
+        if lift(&mut One(&bytes, at), at, None).steps.len() == 1 && (last || !branches(inst.op)) {
             return (bytes, branches(inst.op));
         }
     }

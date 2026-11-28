@@ -15,19 +15,19 @@ use super::harness::{CODE, Ram, case, compare};
 fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
     let end = u32::try_from(effects.len()).unwrap();
     let after = State { regs: [Value(0); 8], flags: Value(0), eip: Value(0) };
-    Block { start: CODE, nodes, effects, steps: vec![Step { first: 0, end, after }], stop: Stop::Branch }
+    Block { start: CODE, end: CODE, nodes, effects, steps: vec![Step { first: 0, end, after }], stop: Stop::Branch }
 }
 
 /// 無作為な命令の列を持ち上げたブロックと、それを簡約したブロックは、参照実行器と同じに動く。
 #[test]
 fn lifted_and_simplified_blocks_match_the_reference() {
     let mut instructions = 0usize;
-    let mut stops = [0usize; 4];
+    let mut stops = [0usize; 5];
     let (mut lifted, mut kept) = (0usize, 0usize);
     let mut seen = std::collections::BTreeSet::new();
     for seed in 0..5000u64 {
         let case = case(seed, 1usize.wrapping_add(usize::try_from(seed % 24).unwrap()));
-        let block = lift(&mut case.ram.clone(), CODE);
+        let block = lift(&mut case.ram.clone(), CODE, None);
         assert!(block.well_formed(), "種 {seed}: 約束が成り立たない");
         assert!(!block.steps.is_empty(), "種 {seed}: 一つも持ち上げなかった");
         instructions = instructions.wrapping_add(block.steps.len());
@@ -36,6 +36,7 @@ fn lifted_and_simplified_blocks_match_the_reference() {
             Stop::Unlifted => 1,
             Stop::Undecodable => 2,
             Stop::Limit => 3,
+            Stop::Gate => 4,
         };
         stops[slot] = stops[slot].wrapping_add(1);
         let mut eip = CODE;
@@ -72,7 +73,7 @@ fn a_long_run_stops_at_the_limit() {
     let mut ram = Ram::new();
     // NOP (0x90) を並べる。
     ram.bytes[..0x200].fill(0x90);
-    let block = lift(&mut ram, CODE);
+    let block = lift(&mut ram, CODE, None);
     assert_eq!((block.steps.len(), block.stop), (LIMIT, Stop::Limit));
     let mut cpu = sake_cpu::Cpu::new(CODE);
     let ran = eval(&block, &cpu, &mut ram).unwrap();
@@ -92,7 +93,7 @@ fn a_block_stops_before_an_unreadable_instruction() {
     let at = usize::try_from(super::harness::DATA.checked_sub(CODE).unwrap()).unwrap();
     ram.bytes[at.checked_sub(2).unwrap()..at].fill(0x90);
     let start = super::harness::DATA.checked_sub(2).unwrap();
-    let block = lift(&mut ram, start);
+    let block = lift(&mut ram, start, None);
     assert_eq!((block.steps.len(), block.stop), (2, Stop::Undecodable));
     let mut probe = [0u8; 1];
     assert!(ram.fetch(super::harness::DATA, &mut probe).is_err());
@@ -102,7 +103,7 @@ fn a_block_stops_before_an_unreadable_instruction() {
 #[test]
 fn malformed_blocks_are_refused() {
     let case = case(7, 8);
-    let block = lift(&mut case.ram.clone(), CODE);
+    let block = lift(&mut case.ram.clone(), CODE, None);
     assert!(block.well_formed());
     let mut breaks: Vec<Block> = Vec::new();
     // 後の値を使う値。

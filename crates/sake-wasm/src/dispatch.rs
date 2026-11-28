@@ -66,6 +66,19 @@ struct Entry<M> {
     module: M,
     /// ブロックが占める頁と、翻訳したときの世代。
     pages: Vec<(u32, Generation)>,
+    /// 段。
+    tier: Tier,
+}
+
+/// ブロックの段。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tier {
+    /// baseline。走った回数を数える。
+    Baseline(u32),
+    /// baseline のまま (最適化の段へ上げない、または上げられない)。
+    Settled,
+    /// 最適化の段。
+    Optimized,
 }
 
 /// `block` が占める頁と、今の世代。
@@ -137,6 +150,12 @@ pub struct Stats {
     pub invalidated: u64,
     /// 上限に届いて表を空にした回数。
     pub flushes: u64,
+    /// 最適化の段で作り直したブロックの数。
+    pub optimized: u64,
+    /// 最適化の段のブロックが実行した命令の数 (`compiled` の内数)。
+    pub optimized_steps: u64,
+    /// ブロックを呼んだ回数。
+    pub calls: u64,
 }
 
 /// 翻訳したブロックの置き場と、実行器。
@@ -153,7 +172,7 @@ pub struct Translator<E, M> {
 impl<E, M> Translator<E, M> {
     /// `engine` で動かす。
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
-        let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0 };
+        let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0 };
         Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, stats }
     }
 
@@ -193,7 +212,7 @@ impl<E, M> Translator<E, M> {
     }
 
     /// 上限に収まるように置く (一つのブロックは上限に収まることを [`Translator::place`] が確かめてある)。
-    fn insert(&mut self, block: Block, module: M, pages: Vec<(u32, Generation)>) {
+    fn insert(&mut self, block: Block, module: M, pages: Vec<(u32, Generation)>, tier: Tier) {
         let size = block.wasm.len();
         if self.blocks.len() >= self.limits.blocks || self.bytes.saturating_add(size) > self.limits.bytes {
             self.blocks.clear();
@@ -201,7 +220,7 @@ impl<E, M> Translator<E, M> {
             self.stats.flushes = self.stats.flushes.saturating_add(1);
         }
         self.bytes = self.bytes.saturating_add(size);
-        self.blocks.insert(block.start, Entry { block, module, pages });
+        self.blocks.insert(block.start, Entry { block, module, pages, tier });
     }
 }
 
@@ -221,8 +240,41 @@ impl<E, M> Translator<E, M> {
         let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
         self.stats.translated = self.stats.translated.saturating_add(1);
         let pages = pages_of(bus, &block);
-        self.insert(block, module, pages);
+        let tier = if self.profile.tier_up.is_some() { Tier::Baseline(0) } else { Tier::Settled };
+        self.insert(block, module, pages, tier);
         Ok(true)
+    }
+
+    /// 走った回数を数え、`tier_up` に届いた baseline のブロックを最適化の段で作り直す。持ち上げる
+    /// 命令が一つも無ければ、そのブロックは baseline のまま (以後は数えない)。
+    fn count<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<(), Broken<E::Error>>
+    where
+        E: Engine<B, Module = M>,
+    {
+        let Some(threshold) = self.profile.tier_up else { return Ok(()) };
+        let Some(entry) = self.blocks.get_mut(&eip) else { return Ok(()) };
+        let Tier::Baseline(runs) = entry.tier else { return Ok(()) };
+        let runs = runs.saturating_add(1);
+        if runs < threshold {
+            entry.tier = Tier::Baseline(runs);
+            return Ok(());
+        }
+        entry.tier = Tier::Settled;
+        let lifted = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(bus, eip, gate));
+        let Some(wasm) = crate::tier::module(&lifted) else { return Ok(()) };
+        let insts = lifted.steps.len();
+        let block = Block { start: eip, end: lifted.end, insts, bytes: lifted.end.wrapping_sub(eip), wasm };
+        if block.wasm.len() > self.limits.bytes {
+            return Ok(());
+        }
+        let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
+        if let Some(old) = self.blocks.remove(&eip) {
+            self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
+        }
+        self.stats.optimized = self.stats.optimized.saturating_add(1);
+        let pages = pages_of(bus, &block);
+        self.insert(block, module, pages, Tier::Optimized);
+        Ok(())
     }
 }
 
@@ -263,16 +315,23 @@ impl<E, M> Translator<E, M> {
             }
             let Some(entry) = self.blocks.get(&eip) else { continue };
             let module = &entry.module;
+            let optimized = entry.tier == Tier::Optimized;
             let code = Span { start: entry.block.start, bytes: entry.block.bytes };
             let left = budget.saturating_sub(steps);
             let called = self.engine.call(module, cpu, bus, left, code).map_err(Broken::Engine)?;
+            self.stats.calls = self.stats.calls.saturating_add(1);
             if called.steps > left {
                 return Err(Broken::Overrun);
             }
             steps = steps.saturating_add(called.steps);
             self.stats.compiled = self.stats.compiled.saturating_add(called.steps);
+            if optimized {
+                self.stats.optimized_steps = self.stats.optimized_steps.saturating_add(called.steps);
+            }
             // 走らせている間に自分の頁が書かれたブロックは、すぐ捨てる。
-            if !self.current(bus, eip) {
+            if self.current(bus, eip) {
+                self.count(bus, eip, gate)?;
+            } else {
                 self.remove(eip);
             }
             match Code::from_number(called.code).ok_or(Broken::Code(called.code))? {

@@ -92,3 +92,26 @@ pub(crate) fn own_status(repo: &mut Repo) {
 pub(crate) fn unshadowed(repo: &mut Repo) {
     repo.edit("crates/sake-wasm/src/emit.rs", |text| text.replace("        self.shadow_reg(at.reg);\n        self.get(when);", "        self.get(when);"));
 }
+
+/// 最適化の段のコード。
+pub(crate) const TIER: &str = "crates/sake-wasm/src/tier.rs";
+
+/// 最適化の段は演算の import を呼ばない (演算は Guest SSA の式をその場で計算する)。呼ぶ import は
+/// メモリの読み書き (`Import::Load`・`Import::Store`) だけ。
+pub fn jit_tier(repo: &Repo, report: &mut Report) {
+    for (at, line) in repo.text(TIER).lines().enumerate() {
+        let code = line.trim_start();
+        if code.starts_with("//") {
+            continue;
+        }
+        for (start, _) in line.match_indices("Import::") {
+            let name: String = line.get(start.saturating_add(8)..).unwrap_or("").chars().take_while(char::is_ascii_alphanumeric).collect();
+            if name != "Load" && name != "Store" {
+                report.add(TIER, at.saturating_add(1), format!("最適化の段が演算の import (Import::{name}) を使っている"));
+            }
+        }
+    }
+    if !repo.has(TIER) {
+        report.add(TIER, 1, "最適化の段が無い");
+    }
+}

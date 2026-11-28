@@ -7,9 +7,10 @@ rust-version.workspace = true
 repository.workspace = true
 description = "baseline コンパイラ: sake-cpu の命令の意味定義から、基本ブロックを WebAssembly へ翻訳する"
 
-# 依存は architecture.toml の表 (sake-cpu と Wasm の符号化) だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表 (sake-cpu、sake-ssa と Wasm の符号化) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 sake-cpu.workspace = true
+sake-ssa.workspace = true
 wasm-encoder.workspace = true
 
 [dev-dependencies]

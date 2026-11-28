@@ -19,8 +19,8 @@ mod translated {
 
     type Jit = Translator<Wasmi, Instance>;
 
-    fn jit(limits: CacheLimits) -> Jit {
-        Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, limits)
+    fn jit(profile: TargetProfile, limits: CacheLimits) -> Jit {
+        Translator::new(Wasmi::new().unwrap(), profile, limits)
     }
 
     /// 実行の結果と、ホストから見えたもの (標準出力・要求の列)。
@@ -31,12 +31,15 @@ mod translated {
         (outcome, host.stdout().to_vec(), format!("{:?}", host.submitted()))
     }
 
-    /// 参照実行器と翻訳した実行を比べ、翻訳した実行の結果を返す。
+    /// 参照実行器と、baseline だけの翻訳した実行と、最適化の段へ上げる翻訳した実行を比べ、
+    /// 最適化の段へ上げる実行の結果を返す。
     fn same(exe: &[u8], behavior: Behavior, options: Options, limits: CacheLimits) -> (Outcome, Vec<u8>, Jit) {
         let expected = execute(exe, behavior, options, &mut Reference);
-        let mut translator = jit(limits);
+        let mut baseline = jit(TargetProfile::BASELINE, limits);
+        assert_eq!(execute(exe, behavior, options, &mut baseline), expected, "baseline");
+        let mut translator = jit(TargetProfile::OPTIMIZING, limits);
         let got = execute(exe, behavior, options, &mut translator);
-        assert_eq!(got, expected);
+        assert_eq!(got, expected, "最適化の段");
         (got.0, got.1, translator)
     }
 
@@ -48,6 +51,8 @@ mod translated {
         // 命令の大半を翻訳したコードが実行した (参照実行器へ落ちてばかりではない)。
         let stats = translator.stats();
         assert!(stats.compiled > stats.interpreted, "{stats:?}");
+        // 翻訳したコードが実行した命令の大半は、最適化の段のブロックが実行した。
+        assert!(stats.optimized_steps.saturating_mul(2) > stats.compiled, "{stats:?}");
     }
 
     /// 翻訳したブロックの中からゲストの手続きを呼び、戻ってきた後も翻訳した実行を続ける。

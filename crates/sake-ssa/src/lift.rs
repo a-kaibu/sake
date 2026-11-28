@@ -7,7 +7,7 @@
 use alloc::vec::Vec;
 
 use sake_cpu::alu::Shift;
-use sake_cpu::exec::{Bus, fetch_decode};
+use sake_cpu::exec::{Bus, Gate, fetch_decode};
 use sake_cpu::inst::{Alu, Count, MemRef, Op, Place, Seg, Unary, Value as Operand};
 use sake_cpu::{Flags, Part, Reg, RegRef, Width};
 
@@ -71,8 +71,9 @@ const fn shift3(op: Shift) -> Option<Shift3> {
     }
 }
 
-/// `start` からのブロックを作る。命令は `bus` から読む (読めない命令の前で終わる)。
-pub fn lift<B: Bus>(bus: &mut B, start: u32) -> Block {
+/// `start` からのブロックを作る。命令は `bus` から読む (読めない命令の前で終わる)。`gate` の範囲に
+/// ある命令 (最初の命令を除く) の前でも終わる。
+pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
     let mut b = Builder::default();
     let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
     let flags = b.push(Node::Input(Input::Flags));
@@ -84,17 +85,20 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32) -> Block {
         if lifter.steps.len() >= LIMIT {
             break Stop::Limit;
         }
+        if !lifter.steps.is_empty() && gate.is_some_and(|gate| gate.contains(eip)) {
+            break Stop::Gate;
+        }
         let Ok(inst) = fetch_decode(bus, eip) else { break Stop::Undecodable };
         let next = eip.wrapping_add(u32::from(inst.len));
         if !lifter.instruction(inst.op, next) {
             break Stop::Unlifted;
         }
+        eip = next;
         if branches(inst.op) {
             break Stop::Branch;
         }
-        eip = next;
     };
-    Block { start, nodes: lifter.b.nodes, effects: lifter.b.effects, steps: lifter.steps, stop }
+    Block { start, end: eip, nodes: lifter.b.nodes, effects: lifter.b.effects, steps: lifter.steps, stop }
 }
 
 /// レジスタと EFLAGS の値。

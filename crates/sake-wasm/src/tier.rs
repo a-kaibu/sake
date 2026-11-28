@@ -1,0 +1,356 @@
+//! 最適化の段: Guest SSA (sake-ssa) のブロックから Wasm を作る。
+//!
+//! baseline ([`crate::emit`]) と同じ約束 (状態の記憶、import、返る理由) を守る。違うのは次の点:
+//!
+//! - 演算とフラグはその場の Wasm の命令で計算する (演算の import を呼ばない)。式は sake-ssa の
+//!   持ち上げが sake-cpu の alu と同じ形で作り、参照実行器との差分試験で確かめてある。
+//! - 値は、作用 (メモリの読み書き) と最後の statepoint が使うものだけを本筋で計算する。途中の
+//!   statepoint (命令の後の状態) は、そこで抜けるとき (作用の失敗、実行中のブロックの書き換え)
+//!   だけ、抜ける枝の中で計算する。次の命令が上書きするフラグは計算しない。
+//! - 実行量は命令の初めごとに確かめ、尽きたら直前の statepoint で Budget で返る。TF が立っていれば、
+//!   入口で何もせずに Interpret で返る (参照実行器が一つ実行する)。
+//! - 最後の命令がブロックの先頭へ戻る (自分への直接分岐) とき、実行量が残っていれば、返らずに
+//!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
+
+use sake_cpu::Reg;
+use sake_ssa::ir::{Bin, Block, Effect, Input, Node, State, Value};
+use wasm_encoder::Instruction;
+
+use crate::abi::{self, Code, Import, Stored};
+use crate::emit::{at, wrap};
+
+/// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
+/// レジスタ 8 つと EFLAGS、その後に値 (値の番号の順)、その後に作業用。
+const DONE: u32 = 1;
+const ENTRY: u32 = 2;
+const ENTRY_FLAGS: u32 = 10;
+const FIRST_VALUE: u32 = 11;
+
+struct Tier<'a> {
+    block: &'a Block,
+    code: Vec<Instruction<'static>>,
+    /// 本筋で計算した値。
+    done: Vec<bool>,
+    /// 本筋で計算する値。
+    main: Vec<bool>,
+    /// 作業用の局所変数。
+    status: u32,
+}
+
+/// 値の局所変数。
+fn local(value: Value) -> u32 {
+    FIRST_VALUE.saturating_add(value.0)
+}
+
+/// 値が使う値。
+fn operands(node: Node) -> [Option<Value>; 3] {
+    match node {
+        Node::Bin(_, a, b) => [Some(a), Some(b), None],
+        Node::Select(c, a, b) => [Some(c), Some(a), Some(b)],
+        Node::Const(_) | Node::Input(_) | Node::Load(_) => [None, None, None],
+    }
+}
+
+/// `roots` から辿れる値。
+fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) {
+    for root in roots {
+        if let Some(slot) = into.get_mut(root.index()) {
+            *slot = true;
+        }
+    }
+    for at in (0..block.nodes.len()).rev() {
+        if !into.get(at).copied().unwrap_or(false) {
+            continue;
+        }
+        let Some(node) = block.nodes.get(at).copied() else { continue };
+        for operand in operands(node).into_iter().flatten() {
+            if let Some(slot) = into.get_mut(operand.index()) {
+                *slot = true;
+            }
+        }
+    }
+}
+
+const fn bin(op: Bin) -> Instruction<'static> {
+    match op {
+        Bin::Add => Instruction::I32Add,
+        Bin::Sub => Instruction::I32Sub,
+        Bin::And => Instruction::I32And,
+        Bin::Or => Instruction::I32Or,
+        Bin::Xor => Instruction::I32Xor,
+        // Wasm のシフトも量の下位 5 ビットだけを使う。
+        Bin::Shl => Instruction::I32Shl,
+        Bin::Shr => Instruction::I32ShrU,
+        Bin::Sar => Instruction::I32ShrS,
+        Bin::Eq => Instruction::I32Eq,
+        Bin::Ult => Instruction::I32LtU,
+        Bin::Slt => Instruction::I32LtS,
+    }
+}
+
+const fn input_offset(input: Input) -> u32 {
+    match input {
+        Input::Reg(reg) => abi::REGS.saturating_add(reg_index(reg).saturating_mul(4)),
+        Input::Flags => abi::FLAGS,
+        Input::FsBase => abi::FS_BASE,
+        Input::GsBase => abi::GS_BASE,
+    }
+}
+
+const fn reg_index(reg: Reg) -> u32 {
+    match reg {
+        Reg::Eax => 0,
+        Reg::Ecx => 1,
+        Reg::Edx => 2,
+        Reg::Ebx => 3,
+        Reg::Esp => 4,
+        Reg::Ebp => 5,
+        Reg::Esi => 6,
+        Reg::Edi => 7,
+    }
+}
+
+impl Tier<'_> {
+    fn op(&mut self, instruction: Instruction<'static>) {
+        self.code.push(instruction);
+    }
+
+    fn konst(&mut self, value: u32) {
+        self.op(Instruction::I32Const(value.cast_signed()));
+    }
+
+    /// 値 `at` を局所変数へ計算する (使う値は計算してある)。読み出しの値は作用が書く。
+    fn compute(&mut self, at: usize) {
+        let Some(node) = self.block.nodes.get(at).copied() else { return };
+        let target = FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX));
+        match node {
+            Node::Const(k) => self.konst(k),
+            Node::Input(input) => match input {
+                Input::Reg(reg) => self.op(Instruction::LocalGet(ENTRY.saturating_add(reg_index(reg)))),
+                Input::Flags => self.op(Instruction::LocalGet(ENTRY_FLAGS)),
+                Input::FsBase | Input::GsBase => {
+                    self.konst(0);
+                    self.op(Instruction::I32Load(at_state(input_offset(input))));
+                }
+            },
+            Node::Load(_) => return,
+            Node::Bin(op, a, b) => {
+                self.op(Instruction::LocalGet(local(a)));
+                self.op(Instruction::LocalGet(local(b)));
+                self.op(bin(op));
+            }
+            Node::Select(c, a, b) => {
+                self.op(Instruction::LocalGet(local(a)));
+                self.op(Instruction::LocalGet(local(b)));
+                self.op(Instruction::LocalGet(local(c)));
+                self.op(Instruction::Select);
+            }
+        }
+        self.op(Instruction::LocalSet(target));
+    }
+
+    /// 本筋の値のうち、時 `time` までに決まるものを計算する。
+    fn advance(&mut self, times: &[u32], time: u32) {
+        for at in 0..self.block.nodes.len() {
+            let ready = times.get(at).is_some_and(|t| *t <= time);
+            if ready && self.main.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
+                self.compute(at);
+                if let Some(slot) = self.done.get_mut(at) {
+                    *slot = true;
+                }
+            }
+        }
+    }
+
+    /// 状態 `state` (周の入口なら `None`) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由
+    /// `code` で返る。本筋で計算していない値は、ここで計算する。
+    fn exit(&mut self, state: Option<State>, steps: u32, code: Code) {
+        if state.is_none() {
+            for index in 0..8u32 {
+                self.konst(0);
+                self.op(Instruction::LocalGet(ENTRY.saturating_add(index)));
+                self.op(Instruction::I32Store(at_state(abi::REGS.saturating_add(index.saturating_mul(4)))));
+            }
+            self.konst(0);
+            self.op(Instruction::LocalGet(ENTRY_FLAGS));
+            self.op(Instruction::I32Store(at_state(abi::FLAGS)));
+            self.konst(0);
+            self.konst(self.block.start);
+            self.op(Instruction::I32Store(at_state(abi::EIP)));
+        }
+        if let Some(state) = state {
+            let mut need = alloc_flags(self.block.nodes.len());
+            reach(self.block, state.values(), &mut need);
+            for at in 0..self.block.nodes.len() {
+                if need.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
+                    self.compute(at);
+                }
+            }
+            for (index, value) in (0u32..).zip(state.regs) {
+                self.konst(0);
+                self.op(Instruction::LocalGet(local(value)));
+                self.op(Instruction::I32Store(at_state(abi::REGS.saturating_add(index.saturating_mul(4)))));
+            }
+            for (value, offset) in [(state.flags, abi::FLAGS), (state.eip, abi::EIP)] {
+                self.konst(0);
+                self.op(Instruction::LocalGet(local(value)));
+                self.op(Instruction::I32Store(at_state(offset)));
+            }
+        }
+        self.konst(0);
+        self.op(Instruction::LocalGet(DONE));
+        self.op(Instruction::I64Const(i64::from(steps)));
+        self.op(Instruction::I64Add);
+        self.op(Instruction::I64Store(at(abi::STEPS, 3)));
+        self.op(Instruction::I32Const(code.number()));
+        self.op(Instruction::Return);
+    }
+
+    /// スタックの上の i32 が 0 でなければ抜ける。
+    fn exit_if(&mut self, state: Option<State>, steps: u32, code: Code) {
+        self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+        self.exit(state, steps, code);
+        self.op(Instruction::End);
+    }
+
+    /// 作用 `effect` (作用 `k`、命令 `step` の中、命令の後の状態は `after`)。失敗したら命令の前の
+    /// 状態で抜ける。
+    fn effect(&mut self, k: u32, effect: Effect, before: Option<State>, step: u32, after: State) {
+        let len = effect.width().bytes();
+        match effect {
+            Effect::Load { addr, width } => {
+                self.op(Instruction::LocalGet(local(addr)));
+                self.konst(len);
+                self.op(Instruction::Call(Import::Load.index()));
+                self.exit_if(before, step, Code::Fault);
+                if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(k)) {
+                    self.konst(0);
+                    self.op(match width {
+                        sake_cpu::Width::W8 => Instruction::I32Load8U(at(abi::SCRATCH, 0)),
+                        sake_cpu::Width::W16 => Instruction::I32Load16U(at(abi::SCRATCH, 1)),
+                        sake_cpu::Width::W32 => Instruction::I32Load(at(abi::SCRATCH, 2)),
+                    });
+                    self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
+                    if let Some(slot) = self.done.get_mut(at_node) {
+                        *slot = true;
+                    }
+                }
+            }
+            Effect::Store { addr, value, width } => {
+                self.konst(0);
+                self.op(Instruction::LocalGet(local(value)));
+                self.op(match width {
+                    sake_cpu::Width::W8 => Instruction::I32Store8(at(abi::SCRATCH, 0)),
+                    sake_cpu::Width::W16 => Instruction::I32Store16(at(abi::SCRATCH, 1)),
+                    sake_cpu::Width::W32 => Instruction::I32Store(at(abi::SCRATCH, 2)),
+                });
+                self.block_transfer(addr, len, before, step, after);
+            }
+        }
+    }
+
+    /// 受け渡しの領域の `len` バイトを `addr` へ書く。失敗したら命令の前の状態 `before` で抜け、
+    /// 実行中のブロックの命令を書き換えたら ([`Stored::Code`]) この命令の後の状態 `after` で抜ける
+    /// (続きは書き換えた後のバイトから翻訳し直す)。
+    fn block_transfer(&mut self, addr: Value, len: u32, before: Option<State>, step: u32, after: State) {
+        self.op(Instruction::LocalGet(local(addr)));
+        self.konst(len);
+        self.op(Instruction::Call(Import::Store.index()));
+        self.op(Instruction::LocalSet(self.status));
+        self.op(Instruction::LocalGet(self.status));
+        self.op(Instruction::I32Const(Stored::Fault.number()));
+        self.op(Instruction::I32Eq);
+        self.exit_if(before, step, Code::Fault);
+        self.op(Instruction::LocalGet(self.status));
+        self.op(Instruction::I32Const(Stored::Code.number()));
+        self.op(Instruction::I32Eq);
+        self.exit_if(Some(after), step.saturating_add(1), Code::Next);
+    }
+}
+
+impl Tier<'_> {
+    /// 次の周へ: 最後の statepoint の EIP がブロックの先頭で、実行量が残っていれば、周の入口を最後の
+    /// statepoint にして先頭へ戻る (`state` の値は本筋で計算してある)。
+    fn again(&mut self, state: State, count: u32) {
+        self.op(Instruction::LocalGet(local(state.eip)));
+        self.konst(self.block.start);
+        self.op(Instruction::I32Eq);
+        self.op(Instruction::LocalGet(0));
+        self.op(Instruction::LocalGet(DONE));
+        self.op(Instruction::I64Const(i64::from(count)));
+        self.op(Instruction::I64Add);
+        self.op(Instruction::I64GtU);
+        self.op(Instruction::I32And);
+        self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+        for (index, value) in (0u32..).zip(state.regs) {
+            self.op(Instruction::LocalGet(local(value)));
+            self.op(Instruction::LocalSet(ENTRY.saturating_add(index)));
+        }
+        self.op(Instruction::LocalGet(local(state.flags)));
+        self.op(Instruction::LocalSet(ENTRY_FLAGS));
+        self.op(Instruction::LocalGet(DONE));
+        self.op(Instruction::I64Const(i64::from(count)));
+        self.op(Instruction::I64Add);
+        self.op(Instruction::LocalSet(DONE));
+        // If の中から外の loop へ。
+        self.op(Instruction::Br(1));
+        self.op(Instruction::End);
+    }
+}
+
+fn alloc_flags(len: usize) -> Vec<bool> {
+    vec![false; len]
+}
+
+fn at_state(offset: u32) -> wasm_encoder::MemArg {
+    at(offset, 2)
+}
+
+/// ブロック `block` (約束の成り立つもの) の module。命令が一つも無ければ `None`。
+#[must_use]
+pub fn module(block: &Block) -> Option<Vec<u8>> {
+    let times = block.times().filter(|_| block.well_formed())?;
+    let last = block.steps.last()?;
+    let count = u32::try_from(block.steps.len()).ok()?;
+    let mut main = alloc_flags(block.nodes.len());
+    reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(last.after.values()), &mut main);
+    let values = u32::try_from(block.nodes.len()).ok()?;
+    let status = FIRST_VALUE.saturating_add(values);
+    let mut tier = Tier { block, code: Vec::new(), done: alloc_flags(block.nodes.len()), main, status };
+    for (index, offset) in (0..8u32).map(|index| (index, abi::REGS.saturating_add(index.saturating_mul(4)))).chain([(8, abi::FLAGS)]) {
+        tier.konst(0);
+        tier.op(Instruction::I32Load(at_state(offset)));
+        tier.op(Instruction::LocalSet(ENTRY.saturating_add(index)));
+    }
+    // 入口: TF が立っていれば何もせずに返る。実行量は 1 以上で呼ばれる。
+    tier.op(Instruction::LocalGet(ENTRY_FLAGS));
+    tier.konst(sake_cpu::Flags::TF);
+    tier.op(Instruction::I32And);
+    tier.exit_if(None, 0, Code::Interpret);
+    tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+    let mut before: Option<State> = None;
+    for (index, step) in (0u32..).zip(&block.steps) {
+        if index > 0 {
+            // 実行量が尽きていれば、直前の statepoint で返る。
+            tier.op(Instruction::LocalGet(0));
+            tier.op(Instruction::LocalGet(DONE));
+            tier.op(Instruction::I64Const(i64::from(index)));
+            tier.op(Instruction::I64Add);
+            tier.op(Instruction::I64LeU);
+            tier.exit_if(before, index, Code::Budget);
+        }
+        for k in step.first..step.end {
+            tier.advance(&times, k);
+            let effect = block.effects.get(usize::try_from(k).ok()?).copied()?;
+            tier.effect(k, effect, before, index, step.after);
+        }
+        before = Some(step.after);
+    }
+    tier.advance(&times, u32::MAX);
+    tier.again(last.after, count);
+    tier.exit(Some(last.after), count, Code::Next);
+    tier.op(Instruction::End);
+    tier.op(Instruction::I32Const(Code::Next.number()));
+    tier.op(Instruction::End);
+    Some(wrap(&tier.code, values.saturating_add(1).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
+}

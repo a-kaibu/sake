@@ -25,7 +25,7 @@ fn simplify_is_equivalent_on_random_blocks() {
     let pairs: Vec<(String, Block, Block)> = (0..100u64)
         .map(|seed| {
             let case = case(seed.wrapping_add(10_000), 1usize.wrapping_add(usize::try_from(seed % 16).unwrap()));
-            let block = lift(&mut case.ram.clone(), CODE);
+            let block = lift(&mut case.ram.clone(), CODE, None);
             let simple = simplify(&block);
             (format!("種 {seed}"), block, simple)
         })
@@ -94,7 +94,7 @@ fn simplify_is_equivalent_on_guest_code() {
         let end = text.base.checked_add(u32::try_from(text.bytes.len()).unwrap()).unwrap();
         let mut at = text.base;
         while at < end {
-            let block = lift(&mut text, at);
+            let block = lift(&mut text, at, None);
             // 次のブロックは、このブロックの後の命令 (持ち上げなかった命令は飛ばす) から。
             let mut next = at;
             for _ in 0..block.steps.len().max(1) {
@@ -117,7 +117,7 @@ fn simplify_is_equivalent_on_guest_code() {
 /// 一つの命令で、全てのレジスタ・EFLAGS・EIP を値 `value` にするブロック。
 fn constant_block(nodes: Vec<Node>, value: Value) -> Block {
     let after = State { regs: [value; 8], flags: value, eip: value };
-    Block { start: CODE, nodes, effects: Vec::new(), steps: vec![Step { first: 0, end: 0, after }], stop: Stop::Branch }
+    Block { start: CODE, end: CODE, nodes, effects: Vec::new(), steps: vec![Step { first: 0, end: 0, after }], stop: Stop::Branch }
 }
 
 /// 問いの式の意味は実行 (Bin::apply、選択) と同じである: 定数の演算と、その値の定数は同値で、
@@ -158,7 +158,7 @@ fn smt_finds_a_wrong_transformation() {
     let mut queries = Vec::new();
     for seed in 0..60u64 {
         let case = case(seed.wrapping_add(20_000), 6);
-        let block = lift(&mut case.ram.clone(), CODE);
+        let block = lift(&mut case.ram.clone(), CODE, None);
         let mut wrong = simplify(&block);
         let last = wrong.steps.len().checked_sub(1).unwrap();
         let flags = wrong.steps[last].after.flags;

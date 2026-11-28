@@ -155,7 +155,7 @@ not_shown = "ブラウザと Node の Wasm エンジンでの実行は B4 で確
 id = "JIT-2"
 statement = "翻訳したコードは、そのバイトが書き換わった後には走らない: 頁の世代が変わったブロックは入る前に捨て、実行中のブロックが自分の命令を書いたらその命令の後で返る。コードキャッシュはブロックの数と Wasm のバイト数の上限を超えない。"
 owner = "crates/sake-wasm/src/dispatch.rs"
-types = "メモリは頁の世代を持つ (Backing)。書き込みは block_transfer だけを通り、実行器は store の結果を Stored::of で作る (jit-store)。ブロックは互いに直接飛ばず、毎回表で引く。"
+types = "メモリは頁の世代を持つ (Backing)。書き込みは block_transfer だけを通り、実行器は store の結果を Stored::of で作る (jit-store)。ブロックは互いに直接飛ばず、毎回表で引く (最適化の段のブロックが module の中で戻るのは自分の先頭だけで、その間に頁を書けるのは自分の書き込みだけ。書き込みは同じ検出を通る)。"
 tests = ["crates/sake-wasm/tests/differential/rewrite.rs::a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction", "crates/sake-wasm/tests/differential/rewrite.rs::a_repeated_store_that_rewrites_its_own_instruction_stops_repeating_it", "crates/sake-wasm/tests/differential/rewrite.rs::a_host_write_between_runs_retranslates_the_block", "crates/sake-wasm/tests/differential/rewrite.rs::programs_that_rewrite_their_own_code_run_the_same_as_the_reference", "crates/sake-wasm/tests/differential/rewrite.rs::any_cache_limits_run_the_same_as_the_reference"]
 proofs = []
 shown = "自分を書き換えるプログラム (同じブロックの後の命令・REP の自分の接頭辞・既に訳したブロック)、実行の合間のホストの書き込み、どんな上限のキャッシュでも参照実行器と一致し、上限を超えない。"
@@ -170,6 +170,21 @@ tests = ["crates/sake/tests/translated.rs::the_headless_scenario_translated_matc
 proofs = []
 shown = "縦断シナリオ・読み出し中の終了・互換層の任意の呼び出しで、任意のホストの振る舞いと区切りとキャッシュの上限の下で、翻訳した実行が参照実行器と全て等しく、Windows 実機の出力と一致する (Wasm の実行器は wasmi)。"
 not_shown = "V8 (Node) での実行は NODE-1 が確かめる。ブラウザの Wasm の実行器では確かめていない。"
+
+[[invariant]]
+id = "TIER-1"
+statement = "よく走るブロックを最適化の段 (Guest SSA から作る Wasm) へ上げても、参照実行器と同じ停止点・状態・メモリ・命令の数になる。最適化の段は演算をその場で計算し、途中の statepoint は抜けるときだけ作り、自分の先頭へ戻る繰り返しは実行量が足りる限り module の中で回る。"
+owner = "crates/sake-wasm/src/tier.rs"
+types = "最適化の段は Guest SSA のブロック (約束の成り立つもの) だけから作り、演算の import を呼ばない (lint jit-tier)。書き込みは block_transfer を通る (jit-store)。段は Tier の網羅の match (Baseline・Settled・Optimized)。"
+tests = [
+    "crates/sake-wasm/tests/differential/tier.rs::optimized_blocks_run_the_same_as_the_reference",
+    "crates/sake-wasm/tests/differential/tier.rs::optimized_blocks_that_rewrite_their_code_run_the_same",
+    "crates/sake-wasm/tests/differential/tier.rs::a_loop_to_its_own_start_runs_many_rounds_in_one_call",
+    "crates/sake/tests/translated.rs::the_headless_scenario_translated_matches_windows",
+]
+proofs = []
+shown = "無作為な命令の列 (自分を書き換えるものを含む) を二度走らせた二度目、自分へ戻る繰り返しの任意の回数と実行量、全ての縦断シナリオ (Windows 実機の出力と一致) で、最適化の段の実行が参照実行器と等しい。V8 で headless の演算の import の呼び出しが 724771 回から 1458 回、ブロックの呼び出しが 197723 回から 568 回、実行時間が 143 ms から 46 msに減った (docs/bench.json)。"
+not_shown = "持ち上げない命令 (掛け算・割り算・回転・文字列命令など) で始まるブロックは baseline のまま。"
 
 [[invariant]]
 id = "NODE-1"

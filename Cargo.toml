@@ -14,6 +14,7 @@ repository = "https://github.com/a-kaibu/sake"
 # sake-lint の kome-pinned が、ここ以外で kome を指定していないことを確かめる。
 kome = { git = "https://github.com/komodaru/kome", rev = "4f193e4dd96108727437488d5eabdd942d81ac0e" }
 sake-cpu = { path = "crates/sake-cpu" }
+sake-ssa = { path = "crates/sake-ssa" }
 sake-testkit = { path = "crates/sake-testkit" }
 sake = { path = "crates/sake" }
 sake-wasm = { path = "crates/sake-wasm" }

@@ -11,14 +11,14 @@
         "translated": 110,
         "invalidated": 22,
         "blocks": 88,
-        "wasm_bytes": 111703,
+        "wasm_bytes": 116410,
         "peak_guest_bytes": 2195456,
         "memory_calls": 198979,
-        "helper_calls": 724771,
-        "block_calls": 197723,
+        "helper_calls": 1458,
+        "block_calls": 568,
         "load_ms": 2.56666,
-        "run_ms": 143.31117,
-        "instantiate_ms": 5.826736
+        "run_ms": 45.501686,
+        "instantiate_ms": 2.619713
       }
     },
     "headless_reference": {

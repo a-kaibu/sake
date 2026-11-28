@@ -4,6 +4,7 @@
 //!
 //! - kinds: 命令の生成が全ての命令の種類 (`Op` の全ての変種) に届き、どれも参照実行器と一致する。
 //! - rewrite: 自分を書き換えるプログラム、ホストの書き込み、コードキャッシュの上限。
+//! - tier: 最適化の段へ上げたブロック (Guest SSA から作った Wasm)。
 
 #[cfg(test)]
 mod harness;
@@ -11,3 +12,5 @@ mod harness;
 mod kinds;
 #[cfg(test)]
 mod rewrite;
+#[cfg(test)]
+mod tier;

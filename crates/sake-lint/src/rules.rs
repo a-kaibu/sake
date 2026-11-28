@@ -153,6 +153,15 @@ pub const RULES: &[Rule] = &[
         breaks: &[jit::direct_store, jit::own_status],
     },
     Rule {
+        id: "jit-tier",
+        about: "最適化の段 (sake-wasm の tier.rs) は演算の import を呼ばず、メモリの読み書きの import だけを使う",
+        check: jit::jit_tier,
+        breaks: &[
+            |repo| repo.append(jit::TIER, "fn add(t: &mut Tier<'_>) { t.op(Instruction::Call(Import::Add.index())); }"),
+            |repo| repo.remove(jit::TIER),
+        ],
+    },
+    Rule {
         id: "weekly-checks",
         about: "週次のジョブが fuzz の全ての対象と製品のコードの変異試験を走らせ、結果を Issue にする",
         check: weekly::weekly_checks,
