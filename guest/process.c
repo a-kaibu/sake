@@ -3,7 +3,7 @@
  *
  * - GetCommandLineA はいつも同じ指し先を返し、コマンド行は実行ファイルの名前で終わる (引数が無い)。
  * - GetModuleFileNameA (NULL と実行ファイルの基底) は実行ファイルのパスを返し、成功では最後のエラーを
- *   変えない。収まらないときは size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER を返す。
+ *   0 にする。収まらないときは size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER を返す。
  *   知らない基底は 0 と ERROR_MOD_NOT_FOUND。
  *
  * パスとコマンド行の文字そのもの (実機では置いた所で変わる) は書かず、長さの関係と終わりの名前だけを書く。

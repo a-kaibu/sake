@@ -54,7 +54,7 @@ fn get_command_line_a(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -
     Ok(Reply::Return(win.process_text.command_line))
 }
 
-/// Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返す。収まらなければ `size - 1` 文字と 0 を
+/// Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を
 /// 書き、`size` と ERROR_INSUFFICIENT_BUFFER を返す。
 fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, buffer, size]: [u32; 3]) -> Result<Reply, End> {
     let Some(path) = win.module_path(module) else {
@@ -73,6 +73,8 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
         }
     }
     if fits {
+        // 成功は最後のエラーを 0 にする (guest/process.golden の module.error)。
+        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
         return Ok(Reply::Return(length));
     }
     win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, size)

@@ -1,14 +1,14 @@
 process: start
 command.same=0x00000001
 command.ends_with_exe=0x00000001
-module.error=0x00001234
+module.error=0x00000000
 module.length_matches=0x00000001
 module.ends_with_exe=0x00000001
 module.drive=0x00000001
 module.base.same=0x00000001
 fit.length=0x00000001
 fit.terminated=0x00000001
-fit.error=0x00001234
+fit.error=0x00000000
 short.returns_size=0x00000001
 short.terminated=0x00000001
 short.after=0x00000023
