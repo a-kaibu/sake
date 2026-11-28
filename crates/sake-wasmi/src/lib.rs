@@ -5,6 +5,8 @@
 //! 呼び出し)、ここでゲストのメモリ (`Bus`) で答えてから再開する。ゲストのメモリを wasmi の
 //! 記憶に預けないので、どんな寿命の `Bus` でも動かせる。演算の import は
 //! [`sake_wasm::helpers::call`] がその場で答える。読み込む module は全て wasmparser で検証する。
+//! 速い経路の表は、呼び出しの初めと、表に載せた後ごとに `env.guest` の先頭へ写す (表を変えるのは
+//! ホストだけなので、写しはいつも同じ内容)。ゲストのメモリの領域は `env.guest` の [`REGION_AT`] から。
 //! つなぎの表 `env.links` は Store の中の funcref の表で、ブロックは末尾呼び出し
 //! (`return_call_indirect`、wasmi では既定で使える) で表の中のブロックへ移る。
 
@@ -101,6 +103,9 @@ struct Shared {
 const REGION_AT: u64 = 1 << 16;
 /// Wasm の記憶の頁の大きさ。
 const WASM_PAGE: u64 = 1 << 16;
+/// 表の写しのバイト数 (`env.guest` の先頭から)。
+const TABLE_BYTES: usize = abi::TLB_WORDS * 4;
+const _: () = assert!(TABLE_BYTES <= 1 << 16, "表の写しは領域の前に収める (REGION_AT)");
 
 /// [`Shared`] の中の領域 ([`Region`])。
 struct WasmiRegion {
@@ -284,6 +289,22 @@ impl Wasmi {
         Ok(u32::from_le_bytes(bytes))
     }
 
+    /// 速い経路の表の写しを `env.guest` の先頭へ書く。ブロックは呼び出しの間これを引く。表が無い、
+    /// 項目の数が違う、または表の領域がこの実行器の領域でなければ、何も載っていない表
+    /// ([`abi::NEVER_TABLE`]) にする (全てのアクセスが遅い経路を通る)。
+    fn copy_table<B: Backing>(&self, bus: &B) -> Result<(), Failure> {
+        let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
+        let Shared { store, guest } = &mut *shared;
+        let out = guest.data_mut(store).get_mut(..TABLE_BYTES).ok_or(Failure::State)?;
+        let ours = bus.fast().filter(|fast| fast.table.slots() == abi::TLB_SLOTS && u64::from(fast.region) == REGION_AT);
+        if !ours.is_some_and(|fast| fast.table.copy_to(out)) {
+            for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(abi::NEVER_TABLE) {
+                *chunk = word.to_le_bytes();
+            }
+        }
+        Ok(())
+    }
+
     /// 受け渡しの領域の長さ `len` の範囲 (領域の外へ出るなら失敗)。
     fn scratch_len(len: u32) -> Result<usize, Failure> {
         let len = usize::try_from(len).map_err(|_| Failure::State)?;
@@ -298,11 +319,15 @@ impl Wasmi {
     /// 見張った頁を書いたら、その場でつなぎを全て外して `unlinked` を立てる。
     fn answer<B: Backing>(&mut self, access: Access, bus: &mut B, code: Running, chain: &Chain, out: &mut Out) -> Result<i32, Failure> {
         let mut buffer = vec![0; Wasmi::scratch_len(access.len)?];
+        let word = matches!(access.len, 1 | 2 | 4);
         if access.load {
             let read = bus.load(access.addr, &mut buffer);
             match read {
                 Ok(()) => self.state_write(SCRATCH, &buffer)?,
                 Err(error) => out.fault = Some(error),
+            }
+            if word && read.is_ok() {
+                self.missed(bus, access.addr, false)?;
             }
             return Ok(i32::from(read.is_err()));
         }
@@ -315,10 +340,18 @@ impl Wasmi {
             self.clear()?;
             out.unlinked = true;
         }
-        if let Err(error) = written {
-            out.fault = Some(error);
+        match written {
+            Ok(()) if word => self.missed(bus, access.addr, true)?,
+            Ok(()) => {}
+            Err(error) => out.fault = Some(error),
         }
         Ok(Stored::of(&written, access.addr, access.len, running, bus).number())
+    }
+
+    /// 速い経路で外れて遅い経路で答えた 1・2・4 バイトのアクセスの頁を表に載せ、写しを書き直す。
+    fn missed<B: Backing>(&self, bus: &mut B, addr: u32, write: bool) -> Result<(), Failure> {
+        bus.missed(addr, write);
+        self.copy_table(bus)
     }
 
     /// つなぎの表の置いた欄を全て空にする。
@@ -392,7 +425,9 @@ impl<B: Backing> Engine<B> for Wasmi {
         if self.broken {
             return Err(Failure::Unlink);
         }
-        self.state_write(0, &abi::encode(cpu))?;
+        let bases = abi::Bases { tlb: 0, region: u32::try_from(REGION_AT).map_err(|_| Failure::State)? };
+        self.state_write(0, &abi::encode(cpu, bases))?;
+        self.copy_table(bus)?;
         let mut out = Out::default();
         let mut call = {
             let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;

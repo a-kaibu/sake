@@ -211,6 +211,41 @@ impl Bus for Ram {
     }
 }
 
+/// 読み書きの種類 ([`Observed`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
+    /// 読み出し。
+    Load,
+    /// 書き込み。
+    Store,
+}
+
+/// 読み書きのたびに `seen(種類, アドレス, 長さ, 成功したか)` を呼ぶメモリ (命令の読み出しは知らせない)。
+pub struct Observed<'a, B, F> {
+    /// 本物のメモリ。
+    pub bus: &'a mut B,
+    /// 知らせる先。
+    pub seen: F,
+}
+
+impl<B: Bus, F: FnMut(Seen, u32, usize, bool)> Bus for Observed<'_, B, F> {
+    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        let done = self.bus.load(addr, out);
+        (self.seen)(Seen::Load, addr, out.len(), done.is_ok());
+        done
+    }
+
+    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        self.bus.fetch(addr, out)
+    }
+
+    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
+        let done = self.bus.store(addr, data);
+        (self.seen)(Seen::Store, addr, data.len(), done.is_ok());
+        done
+    }
+}
+
 /// `base` に置いた命令だけを読ませるメモリ。読み書きは、無い領域として失敗する。
 #[derive(Clone, Copy, Debug)]
 pub struct Code<'a> {

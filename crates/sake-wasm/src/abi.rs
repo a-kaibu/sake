@@ -45,11 +45,17 @@ pub const SCRATCH_BYTES: u32 = 32;
 /// ホストがこの値で実行中のブロックの命令を引いて照らす ([`Stored::of`])。
 pub const RUNNING: u32 = 96;
 const _: () = assert!(RUNNING == SCRATCH + SCRATCH_BYTES, "受け渡しの領域のすぐ後");
+/// 速い経路の表 ([`TLB_SLOTS`] 項目) の先頭の、`env.guest` の中の番地。ホストが呼び出しごとに書く
+/// ([`Bases`])。
+pub const TLB_BASE: u32 = 100;
+/// ゲストのメモリの領域の先頭の、`env.guest` の中の番地。ホストが呼び出しごとに書く ([`Bases`])。
+pub const REGION_BASE: u32 = 104;
+const _: () = assert!(TLB_BASE == RUNNING + 4 && REGION_BASE == TLB_BASE + 4, "RUNNING の後に並べる");
 /// 状態の記憶の大きさ。
-pub const STATE_BYTES: u32 = RUNNING + 4;
+pub const STATE_BYTES: u32 = REGION_BASE + 4;
 /// 状態の記憶の大きさ (ホストの配列の長さ)。
-pub const STATE_LEN: usize = 100;
-const _: () = assert!(STATE_BYTES == 100, "STATE_LEN と同じにする");
+pub const STATE_LEN: usize = 108;
+const _: () = assert!(STATE_BYTES == 108, "STATE_LEN と同じにする");
 
 /// つなぎの表 (`env.links`、funcref の表) の欄の数。ブロックは抜ける EIP の欄 ([`link_slot`]) に
 /// 関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
@@ -74,6 +80,23 @@ pub const TLB_SLOTS: u32 = 1024;
 /// 速い経路の表の一項目のバイト数 (読み出しの頁、書き込みの頁、位置の差の三語)。
 pub const TLB_ENTRY_BYTES: u32 = 12;
 const _: () = assert!(TLB_SLOTS.is_power_of_two(), "項目は頁の番号の下位のビットで選ぶ");
+/// 表の語の数 (一語 4 バイト)。
+pub const TLB_WORDS: usize = 3072;
+const _: () = assert!(TLB_SLOTS * TLB_ENTRY_BYTES == 12288 && TLB_WORDS * 4 == 12288, "項目の数 × 項目のバイト数");
+/// 表の中の、読めない・書けない頁の印 (頁の先頭の番地は頁の大きさの倍数なので、決して一致しない)。
+pub const TLB_NEVER: u32 = 1;
+/// 何も載っていない表 (どの語も [`TLB_NEVER`])。表を持たないメモリで、ブロックの全てのアクセスを
+/// 遅い経路へ回す。
+pub const NEVER_TABLE: [u32; TLB_WORDS] = [TLB_NEVER; TLB_WORDS];
+
+/// 呼び出しごとに状態の記憶へ書く、`env.guest` の中の番地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bases {
+    /// 速い経路の表の先頭 ([`TLB_BASE`])。
+    pub tlb: u32,
+    /// 領域の先頭 ([`REGION_BASE`])。
+    pub region: u32,
+}
 
 /// [`link_slot`] の乗数。
 pub const LINK_HASH: u32 = 0x9E37_79B1;
@@ -478,9 +501,9 @@ pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
     })
 }
 
-/// 状態の記憶の初めの内容 (`cpu` を書き、命令の数とトラップを 0 にする)。
+/// 状態の記憶の初めの内容 (`cpu` と速い経路の番地 `bases` を書き、命令の数とトラップを 0 にする)。
 #[must_use]
-pub fn encode(cpu: &sake_cpu::Cpu) -> [u8; STATE_LEN] {
+pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; STATE_LEN] {
     let mut bytes = [0u8; STATE_LEN];
     let mut put = |offset: u32, value: u32| {
         let start = usize::try_from(offset).unwrap_or(usize::MAX);
@@ -495,6 +518,8 @@ pub fn encode(cpu: &sake_cpu::Cpu) -> [u8; STATE_LEN] {
     put(FLAGS, cpu.flags.bits());
     put(FS_BASE, cpu.fs_base);
     put(GS_BASE, cpu.gs_base);
+    put(TLB_BASE, bases.tlb);
+    put(REGION_BASE, bases.region);
     bytes
 }
 

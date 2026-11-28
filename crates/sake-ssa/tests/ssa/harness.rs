@@ -4,7 +4,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 use sake_cpu::decode::decode;
-use sake_cpu::exec::{Bus, Exit, MemFault, step};
+use sake_cpu::exec::{Exit, step};
 use sake_cpu::{Cpu, Flags, Reg};
 use sake_ssa::eval::{Ran, eval};
 use sake_ssa::ir::Block;
@@ -59,39 +59,24 @@ fn halting() -> Ram {
     ram
 }
 
-/// 書き込みの範囲を覚える Ram。
-struct Watched<'a> {
-    ram: &'a mut Ram,
-    /// `start..end` に重なる書き込みがあったか。
-    code: (u32, u32),
-    wrote: bool,
-}
-
-impl Bus for Watched<'_> {
-    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        self.ram.load(addr, out)
-    }
-
-    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        self.ram.fetch(addr, out)
-    }
-
-    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        self.ram.store(addr, data)?;
-        let last = u64::from(addr).wrapping_add(u64::try_from(data.len()).unwrap());
-        self.wrote |= u64::from(addr) < u64::from(self.code.1) && u64::from(self.code.0) < last;
-        Ok(())
-    }
-}
-
 /// 参照実行器で `steps` 個の命令を実行する (作用の失敗で止まる)。命令が `code` の範囲を書いたら、
 /// その命令の後で止まる (ブロックの残りは古い命令から作ったもの)。
 pub(super) fn reference(cpu: &Cpu, ram: &mut Ram, steps: usize, code: (u32, u32)) -> Result<Ran, String> {
     let mut cpu = *cpu;
-    let mut bus = Watched { ram, code, wrote: false };
+    // `code` の範囲に重なる書き込みがあったか。
+    let wrote = core::cell::Cell::new(false);
+    let mut bus = sake_harness::Observed {
+        bus: ram,
+        seen: |seen, addr: u32, len: usize, done| {
+            let last = u64::from(addr).wrapping_add(u64::try_from(len).unwrap());
+            if seen == sake_harness::Seen::Store && done && u64::from(addr) < u64::from(code.1) && u64::from(code.0) < last {
+                wrote.set(true);
+            }
+        },
+    };
     for done in 0..steps {
         match step(&mut cpu, &mut bus) {
-            Ok(_) if bus.wrote => return Ok(Ran { steps: done.wrapping_add(1), cpu, fault: None, rewritten: true }),
+            Ok(_) if wrote.get() => return Ok(Ran { steps: done.wrapping_add(1), cpu, fault: None, rewritten: true }),
             Ok(_) => {}
             Err(Exit::Fault(fault)) => return Ok(Ran { steps: done, cpu, fault: Some(fault), rewritten: false }),
             Err(other) => return Err(format!("{done} 個目の命令で参照実行器が止まった: {other:?}")),

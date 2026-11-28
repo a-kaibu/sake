@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const STATE_LEN = 100;
+const STATE_LEN = 108;
 const SCRATCH = 64;
 const RUNNING = 96;
 const LINK_SLOTS = 256;
@@ -119,7 +119,9 @@ export class Sake {
       sake: { jit_packed: exports.sake_jit_packed, jit_load: exports.sake_jit_load, jit_store: exports.sake_jit_store },
       env: { state, load_block: block(true), store_block: block(false) },
     });
-    return { env: { state, links: this.links, ...adapter.exports } };
+    // 速い経路 (crates/sake-wasm/src/fast.rs): ブロックは sake_node.wasm の記憶を env.guest として import し、
+    // その中の表と領域を直に読み書きする。
+    return { env: { state, guest: this.memory, links: this.links, ...adapter.exports } };
   }
 
   // 状態の記憶を 4 バイトずつ写す (Rust の側の State は 4 バイトの境にある)。

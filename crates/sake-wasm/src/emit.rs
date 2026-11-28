@@ -16,6 +16,7 @@
 //! 一つの命令は、参照実行器と同じく、完了するか何も変えないかのどちらかである。命令の中の
 //! レジスタとフラグの書き込みは影の局所変数へ書き、メモリの読み出しと (ただ一度の) 書き込みが
 //! 全て成功した後で本物へ写す。読み出しか書き込みが失敗したら、写さずに Fault で抜ける。
+//! 1・2・4 バイトのアクセスは、まず速い経路の表で引く ([`crate::fast`])。
 
 mod ops;
 
@@ -29,6 +30,7 @@ use wasm_encoder::{
 };
 
 use crate::abi::{self, Code, Import, Stored};
+use crate::fast;
 
 /// 局所変数の番号。0 は引数 `budget`。
 const STEPS: u32 = 1;
@@ -341,6 +343,7 @@ impl Emit {
 
     /// `addr` から `width` を読む。失敗したら Fault で抜ける。
     fn load(&mut self, width: Width, addr: Local, eip: u32) -> Local {
+        self.fast(fast::Access::Load(width), addr);
         self.get(addr);
         self.konst(width.bytes());
         self.call(Import::Load);
@@ -351,11 +354,20 @@ impl Emit {
             Width::W16 => Instruction::I32Load16U(at(abi::SCRATCH, 1)),
             Width::W32 => Instruction::I32Load(at(abi::SCRATCH, 2)),
         });
+        self.close();
         self.keep()
+    }
+
+    /// 速い経路 ([`fast`]) を書き、遅い経路の前で止める。遅い経路の後で [`Emit::close`] で閉じる。
+    fn fast(&mut self, access: fast::Access, addr: Local) {
+        let entry = self.temp();
+        fast::open(&mut self.code, access, addr.0, entry.0);
+        self.depth = self.depth.saturating_add(1);
     }
 
     /// `value` を `addr` へ書く。失敗したら Fault で抜ける。
     fn store(&mut self, width: Width, addr: Local, value: Local, eip: u32) {
+        self.fast(fast::Access::Store(width, value.0), addr);
         self.konst(0);
         self.get(value);
         self.op(match width {
@@ -364,6 +376,7 @@ impl Emit {
             Width::W32 => Instruction::I32Store(at(abi::SCRATCH, 2)),
         });
         self.block_transfer(Import::Store, addr, width.bytes(), eip);
+        self.close();
     }
 
     /// `len` バイトを受け渡しの領域と `addr` の間で読み書きする。失敗したら Fault で抜ける。
@@ -454,8 +467,9 @@ pub struct TargetProfile {
 }
 
 impl TargetProfile {
-    /// baseline: ゲストのメモリは import の関数で読み書きし、演算は import の意味定義を呼ぶ。
-    /// Wasm の機能は MVP と複数の値の結果 (multi-value) だけを使う。
+    /// baseline: ゲストのメモリの 1・2・4 バイトのアクセスは速い経路の表で引き ([`crate::fast`])、
+    /// 外れたら import の関数で読み書きする。演算は import の意味定義を呼ぶ。Wasm の機能は MVP と
+    /// 複数の値の結果 (multi-value)、複数の記憶 (multi-memory)、参照型と末尾呼び出し (つなぎ) を使う。
     pub const BASELINE: TargetProfile = TargetProfile { block_limit: 64, tier_up: None };
 
     /// baseline で始め、16 回走ったブロックを最適化の段へ上げる。
@@ -573,12 +587,14 @@ pub(crate) fn chain(body: &mut Vec<Instruction<'static>>, eip: u32, used: &[Inst
 }
 
 /// 関数 `run` の本体 `body` (局所変数は引数 0 の後に i64 を一つ、i32 を `i32_locals` 個) から
-/// module を作る。import は全ての関数 ([`Import::ALL`]) と状態の記憶。
+/// module を作る。import は全ての関数 ([`Import::ALL`])、状態の記憶 (記憶 0)、速い経路の表と
+/// ゲストのメモリの領域のある記憶 `env.guest` (記憶 1、[`crate::fast`])、つなぎの表。
 pub(crate) fn wrap(body: &[Instruction<'_>], i32_locals: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
     let mut imports = ImportSection::new();
     imports.import("env", "state", EntityType::Memory(MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None }));
     let slots = u64::from(abi::LINK_SLOTS);
+    imports.import("env", "guest", EntityType::Memory(MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None }));
     imports.import("env", "links", EntityType::Table(TableType { element_type: RefType::FUNCREF, table64: false, minimum: slots, maximum: Some(slots), shared: false }));
     for (index, import) in Import::ALL.iter().enumerate() {
         let (params, results) = import.arity();

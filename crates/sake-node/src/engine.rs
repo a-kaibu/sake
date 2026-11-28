@@ -57,8 +57,14 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
     // 一つのスレッドで、呼び返しは入れ子にならない (メモリの import はブロックを呼ばない) ので、
     // ここで作る参照は唯一である。
     let bus = unsafe { &mut *bus.cast::<B>() };
+    // 1・2・4 バイトのアクセスは、速い経路で外れて来た。答えられたら頁を表に載せる (表は sake の
+    // メモリの中にあり、ブロックはそこを直に引くので、次からは速い経路で当たる)。
+    let word = matches!(data.len(), 1 | 2 | 4);
     if load {
         let done = bus.load(addr, data);
+        if word && done.is_ok() {
+            bus.missed(addr, false);
+        }
         let number = i32::from(done.is_err());
         (done, number)
     } else {
@@ -67,6 +73,9 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
         if bus.watched_writes() != watched {
             imports::unlink();
             UNLINKED.with(|cell| cell.set(true));
+        }
+        if word && done.is_ok() {
+            bus.missed(addr, true);
         }
         let wide = u32::try_from(data.len()).unwrap_or(u32::MAX);
         let number = Stored::of(&done, addr, wide, code, bus).number();
@@ -138,6 +147,20 @@ pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if filled { memory(false, addr, len, running) } else { -1 }
 }
 
+/// 表を持たないメモリのブロックが引く、何も載っていない表 (sake_node.wasm の記憶の中)。
+static NEVER_TABLE: [u32; abi::TLB_WORDS] = abi::NEVER_TABLE;
+
+/// 状態の記憶に書く速い経路の番地。ブロックは sake_node.wasm の記憶を `env.guest` として import
+/// するので、表も領域もこの Wasm の記憶の中の番地のまま渡す。表が無いか項目の数が違えば、何も
+/// 載っていない表。番地が 32 ビットに収まらない (Wasm の記憶の中でない) なら失敗。
+fn bases<B: Backing>(bus: &B) -> Result<abi::Bases, &'static str> {
+    const FAR: &str = "速い経路の表が sake_node.wasm の記憶の中に無い";
+    match bus.fast().filter(|fast| fast.table.slots() == abi::TLB_SLOTS) {
+        Some(fast) => Ok(abi::Bases { tlb: u32::try_from(fast.table.host_addr()).map_err(|_| FAR)?, region: fast.region }),
+        None => Ok(abi::Bases { tlb: u32::try_from(NEVER_TABLE.as_ptr().addr()).map_err(|_| FAR)?, region: 0 }),
+    }
+}
+
 /// V8 で動かす実行器。module は JavaScript の側の番号 (返した番号は JavaScript が次の module に
 /// 使い直し、`WebAssembly.Instance` への参照を消す)。
 #[derive(Debug, Default)]
@@ -198,7 +221,7 @@ impl<B: Backing> Engine<B> for JsEngine {
     }
 
     fn call(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, &'static str> {
-        let mut state = imports::State(abi::encode(cpu));
+        let mut state = imports::State(abi::encode(cpu, bases(bus)?));
         FAULT.with(|cell| cell.set(None));
         UNLINKED.with(|cell| cell.set(false));
         let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<B>, code, chain: core::ptr::from_ref(chain) };

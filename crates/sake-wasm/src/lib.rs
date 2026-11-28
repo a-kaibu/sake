@@ -21,6 +21,7 @@ pub mod abi;
 pub mod adapter;
 pub mod dispatch;
 mod emit;
+mod fast;
 pub mod helpers;
 pub mod region;
 pub mod tier;

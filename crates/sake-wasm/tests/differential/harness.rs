@@ -173,6 +173,11 @@ pub(super) fn jit(limits: Limits) -> Jit {
     Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, limits)
 }
 
+/// 一度走ったら最適化の段へ上げる統括。
+pub(super) fn eager() -> Jit {
+    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tier_up: Some(1) }, Limits::DEFAULT)
+}
+
 /// コードの領域へ書ける、`code` を CODE に置いたメモリと、ESP がデータの領域を指す CPU。
 pub(super) fn program(code: &[u8]) -> (Ram, Cpu) {
     let mut ram = Ram::new(true);

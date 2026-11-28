@@ -1,0 +1,133 @@
+//! 速い経路: ブロックの中で、ゲストのメモリの 1・2・4 バイトのアクセスを表 (kome の `SoftTlb`) で
+//! 引き、当たれば `env.guest` (記憶 1) の領域を直に読み書きする。外れたら、呼び手が続けて書く遅い
+//! 経路 (メモリの import) を通る。
+//!
+//! 生成する形 (`addr` は番地の局所変数、`entry` は作業用の局所変数):
+//!
+//! ```text
+//! block $done (読み出しなら result i32)
+//!   block $slow
+//!     (2・4 バイト) 頁の中の位置 > 頁の大きさ − 幅 なら br $slow   ;; 頁を跨ぐ
+//!     entry = TLB_BASE + ((addr >> 12) & (TLB_SLOTS − 1)) × 12
+//!     guest[entry + 0 (読む) / 4 (書く)] ≠ addr & ~(頁の大きさ − 1) なら br $slow
+//!     guest[REGION_BASE + addr + guest[entry + 8]] を読む・書く
+//!     br $done
+//!   end
+//!   遅い経路 (呼び手が書く。読み出しなら値を一つ積む)
+//! end
+//! ```
+//!
+//! 表の印 (読み出しの頁・書き込みの頁) は、載せていない側が [`abi::TLB_NEVER`] で、頁の先頭の
+//! 番地とは決して一致しない。翻訳したコードの頁は書き込みの側を載せない (kome の `protect_code`)
+//! ので、命令のバイトへの書き込みは必ず遅い経路を通り、[`crate::abi::Stored::Code`]・見張り・
+//! 世代の数え方はそのまま成り立つ。
+
+use sake_cpu::Width;
+use wasm_encoder::{BlockType, Instruction, MemArg, MemArgTarget, ValType};
+
+use crate::abi;
+use crate::emit::at;
+
+/// 頁の大きさ。
+const PAGE: u32 = 1 << crate::dispatch::PAGE_BITS;
+const _: () = assert!(PAGE == 4096, "表の一項目は 4 KiB の頁");
+/// 頁の中の位置のビット。
+const IN_PAGE: u32 = PAGE - 1;
+/// 項目の番号のビット (頁の番号の下位)。
+const SLOT_MASK: u32 = abi::TLB_SLOTS - 1;
+
+/// `env.guest` (記憶 1) の読み書きの即値。
+fn guest(offset: u32, align: u32) -> MemArg {
+    MemArg { offset: u64::from(offset), align, target: MemArgTarget::Memory(1), ordering: None }
+}
+
+/// 速い経路で引くアクセス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Access {
+    /// `width` を読む (値を一つ積む)。
+    Load(Width),
+    /// 局所変数 `value` の下位 `width` を書く。
+    Store(Width, u32),
+}
+
+impl Access {
+    const fn width(self) -> Width {
+        match self {
+            Access::Load(width) | Access::Store(width, _) => width,
+        }
+    }
+
+    /// 項目の中の印の位置 (読み出しの頁か書き込みの頁)。
+    const fn tag(self) -> u32 {
+        match self {
+            Access::Load(_) => 0,
+            Access::Store(..) => 4,
+        }
+    }
+}
+
+/// 項目の中の、位置の差の語の位置。
+const ADDEND: u32 = 8;
+
+/// 速い経路を書き、遅い経路の前 (`$done` の中、`$slow` の後) で止める。呼び手は遅い経路を書いてから
+/// [`close`] を呼ぶ。遅い経路の中の分岐から見ると、外のブロックが一つ増えている。
+pub(crate) fn open(code: &mut Vec<Instruction<'static>>, access: Access, addr: u32, entry: u32) {
+    code.push(Instruction::Block(match access {
+        Access::Load(_) => BlockType::Result(ValType::I32),
+        Access::Store(..) => BlockType::Empty,
+    }));
+    code.push(Instruction::Block(BlockType::Empty));
+    let width = access.width();
+    if width != Width::W8 {
+        code.push(Instruction::LocalGet(addr));
+        code.push(Instruction::I32Const(IN_PAGE.cast_signed()));
+        code.push(Instruction::I32And);
+        code.push(Instruction::I32Const(PAGE.saturating_sub(width.bytes()).cast_signed()));
+        code.push(Instruction::I32GtU);
+        code.push(Instruction::BrIf(0));
+    }
+    code.push(Instruction::I32Const(0));
+    code.push(Instruction::I32Load(at(abi::TLB_BASE, 2)));
+    code.push(Instruction::LocalGet(addr));
+    code.push(Instruction::I32Const(crate::dispatch::PAGE_BITS.cast_signed()));
+    code.push(Instruction::I32ShrU);
+    code.push(Instruction::I32Const(SLOT_MASK.cast_signed()));
+    code.push(Instruction::I32And);
+    code.push(Instruction::I32Const(abi::TLB_ENTRY_BYTES.cast_signed()));
+    code.push(Instruction::I32Mul);
+    code.push(Instruction::I32Add);
+    code.push(Instruction::LocalTee(entry));
+    code.push(Instruction::I32Load(guest(access.tag(), 2)));
+    code.push(Instruction::LocalGet(addr));
+    code.push(Instruction::I32Const((!IN_PAGE).cast_signed()));
+    code.push(Instruction::I32And);
+    code.push(Instruction::I32Ne);
+    code.push(Instruction::BrIf(0));
+    code.push(Instruction::I32Const(0));
+    code.push(Instruction::I32Load(at(abi::REGION_BASE, 2)));
+    code.push(Instruction::LocalGet(addr));
+    code.push(Instruction::I32Add);
+    code.push(Instruction::LocalGet(entry));
+    code.push(Instruction::I32Load(guest(ADDEND, 2)));
+    code.push(Instruction::I32Add);
+    match access {
+        Access::Load(Width::W8) => code.push(Instruction::I32Load8U(guest(0, 0))),
+        Access::Load(Width::W16) => code.push(Instruction::I32Load16U(guest(0, 0))),
+        Access::Load(Width::W32) => code.push(Instruction::I32Load(guest(0, 0))),
+        Access::Store(width, value) => {
+            code.push(Instruction::LocalGet(value));
+            code.push(match width {
+                Width::W8 => Instruction::I32Store8(guest(0, 0)),
+                Width::W16 => Instruction::I32Store16(guest(0, 0)),
+                Width::W32 => Instruction::I32Store(guest(0, 0)),
+            });
+        }
+    }
+    code.push(Instruction::Br(1));
+    code.push(Instruction::End);
+}
+
+/// 遅い経路の後: `$done` を閉じる。
+pub(crate) fn close(code: &mut Vec<Instruction<'static>>) {
+    code.push(Instruction::End);
+}

@@ -2,6 +2,7 @@
 //!
 //! baseline ([`crate::emit`]) と同じ約束 (状態の記憶、import、返る理由) を守る。違うのは次の点:
 //!
+//! - ゲストのメモリのアクセスは baseline と同じ速い経路の表で引く ([`crate::fast`])。
 //! - 演算とフラグはその場の Wasm の命令で計算する (演算の import を呼ばない)。式は sake-ssa の
 //!   持ち上げが sake-cpu の alu と同じ形で作り、参照実行器との差分試験で確かめてある。
 //! - 値は、作用 (メモリの読み書き) と最後の statepoint が使うものだけを本筋で計算する。途中の
@@ -20,7 +21,7 @@ use crate::abi::{self, Code, Import, Stored};
 use crate::emit::{at, wrap};
 
 /// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
-/// レジスタ 8 つと EFLAGS、その後に値 (値の番号の順)、その後に作業用。
+/// レジスタ 8 つと EFLAGS、その後に値 (値の番号の順)、その後に作業用が二つ (`status`・`entry`)。
 const DONE: u32 = 1;
 const ENTRY: u32 = 2;
 const ENTRY_FLAGS: u32 = 10;
@@ -35,6 +36,8 @@ struct Tier<'a> {
     main: Vec<bool>,
     /// 作業用の局所変数。
     status: u32,
+    /// 速い経路の表の項目の番地の局所変数 ([`crate::fast`])。
+    entry: u32,
     /// レジスタ 8 つと EFLAGS (添字 8) のうち、最後の statepoint が入口の値のまま残すもの。どの周の
     /// 入口でも記憶の値と同じなので、その値で抜けるときは記憶へ書き戻さない。
     kept: [bool; 9],
@@ -239,24 +242,29 @@ impl Tier<'_> {
         let len = effect.width().bytes();
         match effect {
             Effect::Load { addr, width } => {
+                crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(addr), self.entry);
                 self.op(Instruction::LocalGet(local(addr)));
                 self.konst(len);
                 self.op(Instruction::Call(Import::Load.index()));
                 self.exit_if(before, step, Code::Fault);
+                self.konst(0);
+                self.op(match width {
+                    sake_cpu::Width::W8 => Instruction::I32Load8U(at(abi::SCRATCH, 0)),
+                    sake_cpu::Width::W16 => Instruction::I32Load16U(at(abi::SCRATCH, 1)),
+                    sake_cpu::Width::W32 => Instruction::I32Load(at(abi::SCRATCH, 2)),
+                });
+                crate::fast::close(&mut self.code);
                 if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(k)) {
-                    self.konst(0);
-                    self.op(match width {
-                        sake_cpu::Width::W8 => Instruction::I32Load8U(at(abi::SCRATCH, 0)),
-                        sake_cpu::Width::W16 => Instruction::I32Load16U(at(abi::SCRATCH, 1)),
-                        sake_cpu::Width::W32 => Instruction::I32Load(at(abi::SCRATCH, 2)),
-                    });
                     self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
                     if let Some(slot) = self.done.get_mut(at_node) {
                         *slot = true;
                     }
+                } else {
+                    self.op(Instruction::Drop);
                 }
             }
             Effect::Store { addr, value, width } => {
+                crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(value)), local(addr), self.entry);
                 self.konst(0);
                 self.op(Instruction::LocalGet(local(value)));
                 self.op(match width {
@@ -265,6 +273,7 @@ impl Tier<'_> {
                     sake_cpu::Width::W32 => Instruction::I32Store(at(abi::SCRATCH, 2)),
                 });
                 self.block_transfer(addr, len, before, step, after);
+                crate::fast::close(&mut self.code);
             }
         }
     }
@@ -336,7 +345,8 @@ pub fn module(block: &Block) -> Option<Vec<u8>> {
     reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(last.after.values()), &mut main);
     let values = u32::try_from(block.nodes.len()).ok()?;
     let status = FIRST_VALUE.saturating_add(values);
-    let mut tier = Tier { block, code: Vec::new(), done: alloc_flags(block.nodes.len()), main, status, kept: [false; 9] };
+    let entry = status.saturating_add(1);
+    let mut tier = Tier { block, code: Vec::new(), done: alloc_flags(block.nodes.len()), main, status, entry, kept: [false; 9] };
     for ((index, _), value) in STATE_SLOTS.into_iter().zip(last.after.regs.into_iter().chain([last.after.flags])) {
         let kept = tier.entry_value(index, value);
         if let Some(slot) = usize::try_from(index).ok().and_then(|at| tier.kept.get_mut(at)) {
@@ -379,5 +389,5 @@ pub fn module(block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::End);
     tier.op(Instruction::I32Const(Code::Next.number()));
     tier.op(Instruction::End);
-    Some(wrap(&tier.code, values.saturating_add(1).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
+    Some(wrap(&tier.code, values.saturating_add(2).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
 }

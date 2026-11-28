@@ -2,15 +2,9 @@
 //! 止まり方・命令の数・状態・メモリが参照実行器と等しいことを確かめる。
 
 use proptest::prelude::*;
-use sake_wasm::TargetProfile;
-use sake_wasm::dispatch::{Limits, Translator};
 
-use super::harness::{Jit, Wasmi, case, compare_case};
+use super::harness::{Jit, case, compare_case, eager};
 
-/// 一度走ったら最適化の段へ上げる。
-fn eager() -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tier_up: Some(1) }, Limits::DEFAULT)
-}
 
 /// 同じ場合を二度走らせる (二度目は最適化の段のブロックを使う)。
 fn twice(seed: u64, count: usize, rewrite: bool, translator: &mut Jit) -> Result<(), String> {

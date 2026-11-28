@@ -276,6 +276,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::fast::direct_unmap, crate::fast::unobserved_unmap],
     },
     Rule {
+        id: "fast-path-emitted",
+        about: "ブロックは 1・2・4 バイトのアクセスを表で引き、書き込みは書き込みの側で照らし、実行器は遅い経路で答えた頁を表に載せる",
+        check: crate::fast::fast_path_emitted,
+        breaks: &crate::fast::EMITTED_BREAKS,
+    },
+    Rule {
         id: "weekly-checks",
         about: "週次のジョブが fuzz の全ての対象と製品のコードの変異試験を走らせ、結果を Issue にする",
         check: weekly::weekly_checks,

@@ -67,6 +67,12 @@ sake-wasm::differential cache::a_new_gate_inside_a_translated_block_is_respected
 sake-wasm::differential cache::a_write_through_an_alias_rewrites_the_running_block
 sake-wasm::differential cache::another_memory_with_the_same_generations_is_translated_again
 sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_within_the_limit
+sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path
+sake-wasm::differential fast::a_write_to_code_read_through_the_table_takes_the_slow_path
+sake-wasm::differential fast::baseline_blocks_with_the_fast_path_run_the_same
+sake-wasm::differential fast::byte_and_word_accesses_take_the_fast_path_except_across_pages
+sake-wasm::differential fast::fast_path_blocks_that_rewrite_their_code_run_the_same
+sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference
 sake-wasm::differential kinds::random_programs_run_the_same_as_the_reference
 sake-wasm::differential kinds::the_generator_reaches_every_kind_of_instruction
