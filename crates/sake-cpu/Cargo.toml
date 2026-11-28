@@ -17,6 +17,7 @@ enabled = true
 
 [dev-dependencies]
 proptest.workspace = true
+iced-x86.workspace = true
 
 # 作業場の規則から arithmetic_side_effects だけを外した表 (docs/exceptions.toml の例外。sake-lint の required-lints が照合する)。
 # この crate は整数演算そのものを定義する。演算が止まらないことは、lint の代わりに Kani の

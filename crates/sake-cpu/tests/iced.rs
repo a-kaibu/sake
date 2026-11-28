@@ -1,0 +1,104 @@
+//! sake-cpu の解読器を、独立した解読器 (iced-x86) と突き合わせる。
+//!
+//! sake-cpu は全ての命令を扱うわけではない (扱わない命令は `DecodeError::Unsupported`)。そこで
+//! 「iced-x86 が受け付ける命令を全て受け付ける」ではなく、sake-cpu が言い切った答えだけを確かめる:
+//!
+//! - 解読できた (`Ok`) 命令は、iced-x86 も命令として読み、長さが同じ。
+//! - 定義されていない (`Invalid`、#UD) と言った列は、iced-x86 も命令として読まない。
+//! - 15 バイトを超える (`TooLong`) と言った列は、iced-x86 も命令として読まない。
+//! - 列が途中で終わる (`Short`) と言った列から、iced-x86 も命令を読み切らない。
+//!
+//! iced-x86 は全ての拡張命令 (CPU の機能) を読む。sake-cpu は CPU の機能の表 (CPUID) を
+//! 持たないので、機能で決まる命令は `Unsupported` にする (#UD と決めつけない)。
+
+extern crate alloc;
+
+use alloc::collections::BTreeMap;
+
+use iced_x86::{Decoder, DecoderError, DecoderOptions};
+use proptest::prelude::*;
+use sake_cpu::decode::{DecodeError, decode};
+
+/// 突き合わせの食い違い。
+fn mismatch(bytes: &[u8], eip: u32) -> Option<String> {
+    let ours = decode(bytes, eip);
+    let mut decoder = Decoder::with_ip(32, bytes, u64::from(eip), DecoderOptions::NONE);
+    let theirs = decoder.decode();
+    let error = decoder.last_error();
+    let agrees = match ours {
+        Ok(inst) => error == DecoderError::None && usize::from(inst.len) == theirs.len(),
+        Err(DecodeError::Invalid | DecodeError::TooLong) => error == DecoderError::InvalidInstruction,
+        // 続きを求める答えは途中の答えで、続きを足した列の答えを他の場合が確かめる。ここでは、
+        // iced-x86 がその列から一つの命令を読み切らないことだけを確かめる (定義されていないと
+        // 先に分かる列を、sake-cpu は変位や即値を読み終えるまで続きを求めることがある)。
+        Err(DecodeError::Short) => error != DecoderError::None,
+        Err(DecodeError::Unsupported) => true,
+    };
+    (!agrees).then(|| format!("{bytes:02x?}: sake-cpu {ours:?}, iced-x86 {error:?} {:?} (長さ {})", theirs.code(), theirs.len()))
+}
+
+/// 食い違いを、食い違い方 (バイト列を除いた部分) ごとに一つずつ見せる。
+fn assert_agrees(found: &[String]) {
+    let mut kinds = BTreeMap::new();
+    for message in found {
+        let kind = message.split_once("]: ").map_or(message.as_str(), |(_, rest)| rest);
+        kinds.entry(kind.split(" (").next().unwrap_or(kind).to_owned()).or_insert(message.as_str());
+    }
+    let shown: Vec<&str> = kinds.values().take(40).copied().collect();
+    assert!(found.is_empty(), "{} 件の食い違い ({} 通り):\n{}", found.len(), kinds.len(), shown.join("\n"));
+}
+
+/// 先頭 2 バイトの全ての組み合わせに、ModRM・SIB・続きの代表を付ける。列は全ての長さで切る
+/// (途中で終わる列の扱いも確かめる)。
+#[test]
+fn every_two_byte_start_agrees_with_iced() {
+    let mut found = Vec::new();
+    for tail in [0x00u8, 0xFF, 0x25] {
+        for third in [0x00u8, 0x05, 0x25, 0x44, 0x84, 0xC0, 0xF8, 0xFF, 0x0F, 0x66] {
+            for first in 0..=u8::MAX {
+                for second in 0..=u8::MAX {
+                    let mut bytes = [tail; 15];
+                    bytes[0] = first;
+                    bytes[1] = second;
+                    bytes[2] = third;
+                    for len in 1..=bytes.len() {
+                        found.extend(mismatch(&bytes[..len], 0x40_1000));
+                    }
+                }
+            }
+        }
+    }
+    assert_agrees(&found);
+}
+
+/// 0F で始まる命令の、2 バイト目と ModRM の全ての組み合わせ。
+#[test]
+fn every_two_byte_opcode_and_modrm_agrees_with_iced() {
+    let mut found = Vec::new();
+    for prefix in [None, Some(0x66u8), Some(0xF3), Some(0xF2)] {
+        for opcode in 0..=u8::MAX {
+            for modrm in 0..=u8::MAX {
+                let mut bytes = vec![0x0F, opcode, modrm];
+                if let Some(prefix) = prefix {
+                    bytes.insert(0, prefix);
+                }
+                bytes.resize(15, 0x11);
+                found.extend(mismatch(&bytes, 0x40_1000));
+            }
+        }
+    }
+    assert_agrees(&found);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 100_000, ..ProptestConfig::default() })]
+
+    /// 無作為な 15 バイトの列を、全ての長さで。
+    #[test]
+    fn any_bytes_agree_with_iced(bytes in proptest::array::uniform15(any::<u8>()), eip in any::<u32>()) {
+        for len in 0..=bytes.len() {
+            let found = mismatch(&bytes[..len], eip);
+            prop_assert!(found.is_none(), "{}", found.unwrap_or_default());
+        }
+    }
+}

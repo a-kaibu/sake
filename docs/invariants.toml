@@ -61,6 +61,20 @@ shown = "接頭辞の読み取りは全ての入力で証明した。続きは�
 not_shown = "続きの全ての 15 バイトの列についての証明は無い (証明器のメモリが足りない)。"
 
 [[invariant]]
+id = "CPU-4"
+statement = "解読器が言い切った答えは、独立した解読器 (iced-x86) と一致する: 解読できた命令は iced-x86 も読み長さが同じ、Invalid と TooLong の列は iced-x86 も読まず、Short の列から iced-x86 も命令を読み切らない。機能 (CPUID) で決まる命令 (XOP・RTM など) は Unsupported で、#UD と決めつけない。"
+owner = "crates/sake-cpu/src/decode.rs"
+types = "DecodeError は Short・Unsupported・Invalid・TooLong を分け、扱わない命令を Invalid に混ぜない。"
+tests = [
+    "crates/sake-cpu/tests/iced.rs::every_two_byte_start_agrees_with_iced",
+    "crates/sake-cpu/tests/iced.rs::every_two_byte_opcode_and_modrm_agrees_with_iced",
+    "crates/sake-cpu/tests/iced.rs::any_bytes_agree_with_iced",
+]
+proofs = []
+shown = "先頭 2 バイトの全ての組み合わせ (ModRM・SIB・続きの代表と、全ての長さの切り方)、0F の命令の 2 バイト目と ModRM の全ての組み合わせ (接頭辞 なし・66・F3・F2)、無作為な 15 バイトの列で、長さと受け付けるかどうかが一致する。"
+not_shown = "オペランド (レジスタ・メモリの指し方・即値・分岐先) の一致は確かめていない (実 CPU との比較 checks/x86-oracle が実行の結果で確かめる)。Unsupported の列は比べない。"
+
+[[invariant]]
 id = "ABI-1"
 statement = "実装していない API の使い方には、推測した値を返さず End::Unsupported で止まる。扱う使い方の戻り値と最後のエラーは Windows と同じ。"
 owner = "crates/sake/src/win/api.rs"

@@ -32,6 +32,14 @@ struct Cursor<'a> {
 }
 
 impl Cursor<'_> {
+    /// 次のバイトを、読み進めずに見る。
+    fn peek(&self) -> Result<u8, DecodeError> {
+        if self.at >= MAX_LEN {
+            return Err(DecodeError::TooLong);
+        }
+        self.bytes.get(usize::from(self.at)).copied().ok_or(DecodeError::Short)
+    }
+
     fn u8(&mut self) -> Result<u8, DecodeError> {
         if self.at >= MAX_LEN {
             return Err(DecodeError::TooLong);

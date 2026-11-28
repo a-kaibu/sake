@@ -4,7 +4,7 @@ use crate::alu::{Cond, Shift};
 use crate::inst::{Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
 use crate::state::{Reg, RegRef, Width};
 
-use super::{Cursor, DecodeError, Prefixes, modrm, relative};
+use super::{Cursor, DecodeError, Prefixes, Rm, modrm, relative};
 
 pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Op, DecodeError> {
     let seg = prefixes.seg;
@@ -101,6 +101,12 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         }
         0x8F => {
             prefixes.only_wide()?;
+            // 続くバイトの下 5 ビットが 8 以上なら、AMD の XOP の接頭辞 (POP の ModRM の reg は 0 で、
+            // 下 5 ビットは 8 未満)。#UD になるかは CPU の機能で決まり、CPU の機能の表 (CPUID) を
+            // 持たないので、扱わない命令とする (iced-x86 との突き合わせ tests/iced.rs)。
+            if cur.peek()? & 0x1F >= 8 {
+                return Err(DecodeError::Unsupported);
+            }
             let (reg, rm) = modrm(cur, seg)?;
             if reg != 0 {
                 return Err(DecodeError::Invalid);
@@ -173,6 +179,11 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0xC6 | 0xC7 => {
             let width = prefixes.width(opcode);
             let (reg, rm) = modrm(cur, seg)?;
+            // C6 F8 (XABORT) と C7 F8 (XBEGIN) は RTM の命令で、#UD になるかは CPU の機能で
+            // 決まる。CPU の機能の表 (CPUID) を持たないので、扱わない命令とする。
+            if reg == 7 && matches!(rm, Rm::Reg(0)) {
+                return Err(DecodeError::Unsupported);
+            }
             if reg != 0 {
                 return Err(DecodeError::Invalid);
             }
@@ -211,8 +222,13 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             let offset = cur.i8()?;
             Op::Jmp { target: Target::Direct(relative(cur, eip, offset)) }
         }
-        // 入出力、HLT、CLI、STI は利用者のコードには許されない。
-        0x6C..=0x6F | 0xE4..=0xE7 | 0xEC..=0xEF | 0xF4 | 0xFA | 0xFB => Op::Trap(Trap::Privileged),
+        // 入出力、HLT、CLI、STI は利用者のコードには許されない。即値の口の番号 (E4..E7) も命令の
+        // 一部で、長さに数える (iced-x86 との突き合わせ tests/iced.rs)。
+        0xE4..=0xE7 => {
+            cur.u8()?;
+            Op::Trap(Trap::Privileged)
+        }
+        0x6C..=0x6F | 0xEC..=0xEF | 0xF4 | 0xFA | 0xFB => Op::Trap(Trap::Privileged),
         0xF5 => Op::Flag(FlagOp::Cmc),
         0xF6 | 0xF7 => {
             let width = prefixes.width(opcode);
