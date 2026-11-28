@@ -3,7 +3,11 @@
 //!
 //! 実 CPU では、命令の前に FRSTOR で状態を入れ、命令の後に FNSAVE で取り出す (64 ビットのモードでも、
 //! REX.W の無い形は 32 ビットの保護モードの 108 バイトの形)。最後の命令のアドレス (FIP) は、実 CPU の
-//! アドレスが参照実行器のものと違うので比べない (FOP・FDP は比べる)。
+//! アドレスが参照実行器のものと違うので比べない。
+//!
+//! FOP・FDP (と FCS・FDS) は CPU の型で振る舞いが違う。新しい Intel の CPU (参照実行器が倣う形) は
+//! 隠していない例外のときだけ書き、ほかの CPU は x87 の命令のたびに書く。初めに一度だけ実 CPU を
+//! 調べ (FOP を 0 にして FLD1 を実行し、FOP が変わるか)、命令のたびに書く CPU ではこの欄を比べない。
 //!
 //! 例外は全て隠した状態から始める (隠していない例外は参照実行器の対応範囲に無い)。FLDCW・FLDENV は
 //! 無作為な値を読むので、命令の後に隠していない例外が待つ状態にもなる (FNSAVE は待たない)。
@@ -92,6 +96,8 @@ fn image(fpu: &Fpu) -> [u8; IMAGE_BYTES] {
 }
 
 fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
+    // 実 CPU を調べるのは、この場合の scratch を置く前に。
+    let updates = updates_last_instruction(native);
     let mut rng = Rng(sake_harness::Rng::new(seed));
     let (bytes, op) = instruction(&mut rng);
     let scratch_at = native.scratch_addr();
@@ -159,7 +165,9 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     prop_assert_eq!(format!("{:#06x}", word(&got, 4)), format!("{:#06x}", word(&saved, 4)), "状態語 {}", what);
     prop_assert_eq!(format!("{:#06x}", word(&got, 8)), format!("{:#06x}", word(&saved, 8)), "タグ語 {}", what);
     prop_assert_eq!(&got[..12], &saved[..12], "環境 {}", what);
-    prop_assert_eq!(&got[16..28], &saved[16..28], "FOP・FDP {}", what);
+    if !updates {
+        prop_assert_eq!(&got[16..28], &saved[16..28], "FOP・FDP {}", what);
+    }
     prop_assert_eq!(&got[28..], &saved[28..], "レジスタ {}", what);
     for (reg, expected) in Reg::ALL.into_iter().zip(state.regs) {
         if reg != Reg::Esp {
@@ -172,10 +180,42 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     expected_memory[image_at..image_at + IMAGE_BYTES].copy_from_slice(&memory[image_at..image_at + IMAGE_BYTES]);
     if let X87::StoreEnv(_) = op {
         let at = (PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1] as i8));
-        expected_memory[at + 12..at + 16].copy_from_slice(&model.scratch[at + 12..at + 16]);
+        let end = if updates { at + 28 } else { at + 16 };
+        expected_memory[at + 12..end].copy_from_slice(&model.scratch[at + 12..end]);
     }
     prop_assert!(model.scratch == expected_memory, "メモリ {}", what);
     Ok(())
+}
+
+/// 実 CPU が FOP を x87 の命令のたびに書くか (一度だけ調べる)。
+fn updates_last_instruction(native: &mut Native) -> bool {
+    thread_local! {
+        static UPDATES: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    }
+    if let Some(updates) = UPDATES.get() {
+        return updates;
+    }
+    let image_at = (PAGE / 2).wrapping_add_signed(IMAGE as isize);
+    let mut memory = vec![0u8; PAGE];
+    memory[image_at..image_at + IMAGE_BYTES].copy_from_slice(&image(&Fpu::INIT));
+    // FRSTOR [ebx + IMAGE]、FLD1、FNSAVE [ebx + IMAGE]。
+    let mut program = vec![0xDD, 0xA3];
+    program.extend_from_slice(&IMAGE.to_le_bytes());
+    program.extend_from_slice(&[0xD9, 0xE8, 0xDD, 0xB3]);
+    program.extend_from_slice(&IMAGE.to_le_bytes());
+    native.scratch().copy_from_slice(&memory);
+    let mut regs = [0u32; 8];
+    regs[3] = native.scratch_addr() + (PAGE as u32) / 2;
+    let mut state = State { regs, flags: 2 };
+    // SAFETY: FLD1 は例外を起こさず、メモリは scratch のページの中の像だけ。
+    unsafe { native.run(&program, &mut state) };
+    let saved = &native.scratch()[image_at..image_at + IMAGE_BYTES];
+    let updates = u16::from_le_bytes([saved[18], saved[19]]) != 0;
+    if updates {
+        eprintln!("この CPU は FOP・FDP を x87 の命令のたびに書く。FOP・FDP・FCS・FDS は比べない");
+    }
+    UPDATES.set(Some(updates));
+    updates
 }
 
 proptest! {
