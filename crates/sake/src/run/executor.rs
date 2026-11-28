@@ -3,6 +3,8 @@
 use sake_cpu::Cpu;
 use sake_cpu::exec::{self, Gate, Ran};
 
+use sake_wasm::region::{Region, VecRegion};
+
 use crate::mem::Memory;
 
 /// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括
@@ -10,6 +12,10 @@ use crate::mem::Memory;
 pub trait Executor {
     /// 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨てる。
     fn begin(&mut self);
+
+    /// 新しい実行のゲストのメモリの内容を置く領域 ([`Region`])。翻訳したブロックが直に読み書きできる
+    /// 所に置く。`begin` の後に一度呼ぶ。
+    fn region(&mut self) -> Box<dyn Region>;
 
     /// `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進める。
     ///
@@ -26,6 +32,10 @@ pub struct Reference;
 impl Executor for Reference {
     fn begin(&mut self) {}
 
+    fn region(&mut self) -> Box<dyn Region> {
+        Box::new(VecRegion::default())
+    }
+
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
         Ok(exec::run(cpu, memory, Some(gate), budget))
     }
@@ -37,6 +47,10 @@ where
 {
     fn begin(&mut self) {
         self.forget::<Memory<'_>>();
+    }
+
+    fn region(&mut self) -> Box<dyn Region> {
+        <E as sake_wasm::dispatch::Engine<Memory<'_>>>::region(self.engine_mut())
     }
 
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
@@ -55,6 +69,10 @@ where
 impl<E: Executor + ?Sized> Executor for &mut E {
     fn begin(&mut self) {
         (**self).begin();
+    }
+
+    fn region(&mut self) -> Box<dyn Region> {
+        (**self).region()
     }
 
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {

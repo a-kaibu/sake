@@ -10,7 +10,8 @@ mod memory {
     use proptest::prelude::*;
     use sake::guest::Va;
     use sake::mem::{Backings, Memory};
-    use sake_wasm::dispatch::Backing;
+    use sake_wasm::dispatch::{Backing, Engine};
+    use sake_wasm::region::{Region, VecRegion};
 
     const PAGE: u64 = 0x1000;
 
@@ -23,10 +24,10 @@ mod memory {
         pages: [(u32, (BackingId, u64)); 4],
     }
 
-    fn layout() -> Layout {
+    fn layout(region: Box<dyn Region>) -> Layout {
         let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
         let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(PAGE).unwrap()).unwrap();
-        let mut backings = Backings::default();
+        let mut backings = Backings::new(region, 1 << 32);
         let b = kernel.create_backing(process, 2 * PAGE).unwrap();
         let c = kernel.create_backing(process, PAGE).unwrap();
         backings.insert(b, 2 * PAGE).unwrap();
@@ -47,13 +48,20 @@ mod memory {
     proptest! {
         #![proptest_config(ProptestConfig { cases: 400, ..ProptestConfig::default() })]
 
+        /// 領域は sake 自身のメモリの中 (参照実行器と V8) か、wasmi の Store の中。
         #[test]
         fn a_write_counts_exactly_when_it_reaches_a_watched_backing_page(
             watched in prop::collection::vec(0usize..4, 0..4),
             writes in prop::collection::vec(write(), 1..20),
             unwatch_at in 0usize..20,
+            in_wasmi in any::<bool>(),
         ) {
-            let mut layout = layout();
+            let region: Box<dyn Region> = if in_wasmi {
+                <sake_wasmi::Wasmi as Engine<Memory<'_>>>::region(&mut sake_wasmi::Wasmi::new().unwrap())
+            } else {
+                Box::new(VecRegion::default())
+            };
+            let mut layout = layout(region);
             let pages = layout.pages;
             let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
             let mut model: BTreeSet<(BackingId, u64)> = BTreeSet::new();

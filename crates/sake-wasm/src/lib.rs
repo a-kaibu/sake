@@ -6,6 +6,7 @@
 //! | [`adapter`] | 受け口の module (ブロックの import を、結果を一つ返すホストの export に繋ぐ) |
 //! | [`abi`] | 生成した module とホストの約束 (状態の記憶、import、返る理由) |
 //! | [`helpers`] | 演算の import のホスト側 (sake-cpu の alu を呼ぶ) |
+//! | [`region`] | ゲストのメモリの内容を置く一続きの領域 (実行器が置き場所を決める) |
 //! | [`translate`] | ブロックの切り出し |
 //! | [`tier`] | 最適化の段: Guest SSA のブロックから、演算をその場で計算し途中の状態を出口でだけ作る Wasm |
 //! | [`dispatch`] | 統括: 翻訳・実行・参照実行器への受け渡し。よく走るブロックを最適化の段へ上げる。参照実行器の `run` と同じ契約 |
@@ -21,6 +22,7 @@ pub mod adapter;
 pub mod dispatch;
 mod emit;
 pub mod helpers;
+pub mod region;
 pub mod tier;
 pub mod translate;
 

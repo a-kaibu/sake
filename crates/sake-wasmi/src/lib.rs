@@ -8,13 +8,16 @@
 //! つなぎの表 `env.links` は Store の中の funcref の表で、ブロックは末尾呼び出し
 //! (`return_call_indirect`、wasmi では既定で使える) で表の中のブロックへ移る。
 
+use core::cell::RefCell;
 use core::fmt;
+use std::rc::Rc;
 
 use sake_cpu::Cpu;
 use sake_cpu::exec::MemFault;
 use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, STATE_LEN, Stored};
 use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
 use sake_wasm::helpers::{self, BadCall};
+use sake_wasm::region::{Region, RegionFull};
 pub use wasmi::Instance;
 use wasmi::{Caller, Error, FuncType, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedResumableCall, Val, ValType};
 
@@ -71,7 +74,9 @@ impl From<wasmi::errors::LinkerError> for Failure {
 pub struct Wasmi {
     engine: wasmi::Engine,
     linker: Linker<()>,
-    store: Store<()>,
+    /// Store と、ゲストのメモリの領域 (`env.guest`)。領域 ([`Engine::region`]) と分け合う。
+    shared: Rc<RefCell<Shared>>,
+    /// 状態の記憶 `env.state`。
     memory: Memory,
     /// つなぎの表 `env.links`。
     links: Table,
@@ -83,6 +88,79 @@ pub struct Wasmi {
     live: usize,
     /// 作り直してから読み込んだ module の Wasm のバイト数。
     held: usize,
+}
+
+/// wasmi の Store と、その中のゲストのメモリの領域の記憶。
+struct Shared {
+    store: Store<()>,
+    /// `env.guest`: 先頭の [`REGION_AT`] バイトは速い経路の表の写し、その後が領域。
+    guest: Memory,
+}
+
+/// `env.guest` の中の領域の始まり (その前に速い経路の表の写しを置く)。
+const REGION_AT: u64 = 1 << 16;
+/// Wasm の記憶の頁の大きさ。
+const WASM_PAGE: u64 = 1 << 16;
+
+/// [`Shared`] の中の領域 ([`Region`])。
+struct WasmiRegion {
+    shared: Rc<RefCell<Shared>>,
+}
+
+impl WasmiRegion {
+    /// 領域の `at` から `len` バイトの、`env.guest` の中の範囲。
+    fn span(shared: &Shared, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
+        let start = usize::try_from(REGION_AT.checked_add(at)?).ok()?;
+        let end = start.checked_add(len)?;
+        (end <= shared.guest.data(&shared.store).len()).then_some(start..end)
+    }
+}
+
+impl Region for WasmiRegion {
+    fn reserve(&mut self, len: u64) -> Result<(), RegionFull> {
+        let mut shared = self.shared.try_borrow_mut().map_err(|_| RegionFull)?;
+        let Shared { store, guest } = &mut *shared;
+        let have = u64::try_from(guest.data(&*store).len()).map_err(|_| RegionFull)?;
+        let want = REGION_AT.checked_add(len).ok_or(RegionFull)?;
+        if want > have {
+            let pages = want.saturating_sub(have).div_ceil(WASM_PAGE);
+            guest.grow(&mut *store, pages).map_err(|_| RegionFull)?;
+        }
+        Ok(())
+    }
+
+    fn read(&self, at: u64, out: &mut [u8]) -> bool {
+        let Ok(shared) = self.shared.try_borrow() else { return false };
+        let Some(range) = Self::span(&shared, at, out.len()) else { return false };
+        shared.guest.data(&shared.store).get(range).is_some_and(|bytes| {
+            out.copy_from_slice(bytes);
+            true
+        })
+    }
+
+    fn write(&mut self, at: u64, data: &[u8]) -> bool {
+        let Ok(mut shared) = self.shared.try_borrow_mut() else { return false };
+        let Some(range) = Self::span(&shared, at, data.len()) else { return false };
+        let Shared { store, guest } = &mut *shared;
+        guest.data_mut(store).get_mut(range).is_some_and(|bytes| {
+            bytes.copy_from_slice(data);
+            true
+        })
+    }
+
+    fn zero(&mut self, at: u64, len: u64) -> bool {
+        let Ok(mut shared) = self.shared.try_borrow_mut() else { return false };
+        let Some(range) = usize::try_from(len).ok().and_then(|len| Self::span(&shared, at, len)) else { return false };
+        let Shared { store, guest } = &mut *shared;
+        guest.data_mut(store).get_mut(range).is_some_and(|bytes| {
+            bytes.fill(0);
+            true
+        })
+    }
+
+    fn base(&self) -> u32 {
+        u32::try_from(REGION_AT).unwrap_or(0)
+    }
 }
 
 /// `value` を i32 として読む。
@@ -111,6 +189,55 @@ fn suspend(load: bool, params: &[Val]) -> Result<(), Error> {
     Err(Error::host(Access { load, addr: int(addr)?.cast_unsigned(), len }))
 }
 
+/// 新しい Store の上の実行器の部品。
+struct Parts {
+    engine: wasmi::Engine,
+    linker: Linker<()>,
+    memory: Memory,
+    links: Table,
+    shared: Shared,
+}
+
+/// 新しい Store と、内容が `guest_bytes` (`env.guest` の先頭から) の `env.guest` と、import を全て
+/// 定義した linker。
+fn build(guest_bytes: &[u8]) -> Result<Parts, Failure> {
+    let engine = wasmi::Engine::default();
+    let mut store = Store::new(&engine, ());
+    let memory = Memory::new(&mut store, MemoryType::new(1, None))?;
+    let pages = u64::try_from(guest_bytes.len()).map_err(|_| Failure::State)?.div_ceil(WASM_PAGE).max(REGION_AT / WASM_PAGE);
+    let guest = Memory::new(&mut store, MemoryType::new(u32::try_from(pages).map_err(|_| Failure::State)?, None))?;
+    guest.data_mut(&mut store).get_mut(..guest_bytes.len()).ok_or(Failure::State)?.copy_from_slice(guest_bytes);
+    let mut linker = Linker::new(&engine);
+    linker.define("env", "state", memory)?;
+    linker.define("env", "guest", guest)?;
+    let links = Table::new(&mut store, TableType::new(RefType::Func, LINK_SLOTS, Some(LINK_SLOTS)), Ref::Func(Nullable::Null))?;
+    linker.define("env", "links", links)?;
+    for import in Import::ALL {
+        let (params, results) = import.arity();
+        let ty = FuncType::new(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
+        linker.func_new("env", import.name(), ty, move |_: Caller<'_, ()>, params: &[Val], results: &mut [Val]| match import {
+            Import::Load => suspend(true, params),
+            Import::Store => suspend(false, params),
+            Import::Add
+            | Import::Sub
+            | Import::Logic
+            | Import::Inc
+            | Import::Dec
+            | Import::Neg
+            | Import::Shift
+            | Import::DoubleShift
+            | Import::MulDiv
+            | Import::ImulTruncating
+            | Import::BitScan
+            | Import::BitTest
+            | Import::Cond
+            | Import::Popped
+            | Import::Pushed => arith(import, params, results),
+        })?;
+    }
+Ok(Parts { engine, linker, memory, links, shared: Shared { store, guest } })
+}
+
 impl Wasmi {
     /// 空の実行器。
     ///
@@ -118,72 +245,70 @@ impl Wasmi {
     ///
     /// wasmi が記憶や import を作れない。
     pub fn new() -> Result<Wasmi, Failure> {
-        let engine = wasmi::Engine::default();
-        let mut store = Store::new(&engine, ());
-        let memory = Memory::new(&mut store, MemoryType::new(1, None))?;
-        let mut linker = Linker::new(&engine);
-        linker.define("env", "state", memory)?;
-        let links = Table::new(&mut store, TableType::new(RefType::Func, LINK_SLOTS, Some(LINK_SLOTS)), Ref::Func(Nullable::Null))?;
-        linker.define("env", "links", links)?;
-        for import in Import::ALL {
-            let (params, results) = import.arity();
-            let ty = FuncType::new(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
-            linker.func_new("env", import.name(), ty, move |_: Caller<'_, ()>, params: &[Val], results: &mut [Val]| match import {
-                Import::Load => suspend(true, params),
-                Import::Store => suspend(false, params),
-                Import::Add
-                | Import::Sub
-                | Import::Logic
-                | Import::Inc
-                | Import::Dec
-                | Import::Neg
-                | Import::Shift
-                | Import::DoubleShift
-                | Import::MulDiv
-                | Import::ImulTruncating
-                | Import::BitScan
-                | Import::BitTest
-                | Import::Cond
-                | Import::Popped
-                | Import::Pushed => arith(import, params, results),
-            })?;
-        }
-        Ok(Wasmi { engine, linker, store, memory, links, linked: Vec::new(), broken: false, live: 0, held: 0 })
+        let Parts { engine, linker, memory, links, shared } = build(&[])?;
+        Ok(Wasmi { engine, linker, shared: Rc::new(RefCell::new(shared)), memory, links, linked: Vec::new(), broken: false, live: 0, held: 0 })
     }
 
-    fn scratch(&self, len: u32) -> Result<core::ops::Range<usize>, Failure> {
-        let start = usize::try_from(SCRATCH).map_err(|_| Failure::State)?;
-        let end = start.checked_add(usize::try_from(len).map_err(|_| Failure::State)?).ok_or(Failure::State)?;
-        if end > self.memory.data(&self.store).len() {
-            return Err(Failure::State);
-        }
-        Ok(start..end)
+
+    /// Store を作り直す (読み込んだ module を全て解放する)。ゲストのメモリの領域の内容は写して残し、
+    /// 領域 ([`Engine::region`]) は新しい Store を見る。
+    fn rebuild(&mut self) -> Result<(), Failure> {
+        let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
+        let bytes = shared.guest.data(&shared.store).to_vec();
+        let Parts { engine, linker, memory, links, shared: fresh } = build(&bytes)?;
+        *shared = fresh;
+        drop(shared);
+        (self.engine, self.linker, self.memory, self.links) = (engine, linker, memory, links);
+        (self.linked, self.broken, self.live, self.held) = (Vec::new(), false, 0, 0);
+        Ok(())
+    }
+
+    /// 状態の記憶の `at` から `out` の長さだけ読む。
+    fn state_read(&self, at: u32, out: &mut [u8]) -> Result<(), Failure> {
+        let shared = self.shared.try_borrow().map_err(|_| Failure::State)?;
+        let at = usize::try_from(at).map_err(|_| Failure::State)?;
+        self.memory.read(&shared.store, at, out).map_err(|_| Failure::State)
+    }
+
+    /// 状態の記憶の `at` から `data` を書く。
+    fn state_write(&self, at: u32, data: &[u8]) -> Result<(), Failure> {
+        let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
+        let at = usize::try_from(at).map_err(|_| Failure::State)?;
+        self.memory.write(&mut shared.store, at, data).map_err(|_| Failure::State)
     }
 
     /// 状態の記憶の `at` からの 4 バイト。
     fn word(&self, at: u32) -> Result<u32, Failure> {
-        let start = usize::try_from(at).map_err(|_| Failure::State)?;
-        let bytes = self.memory.data(&self.store).get(start..start.saturating_add(4)).ok_or(Failure::State)?;
-        Ok(u32::from_le_bytes(bytes.try_into().map_err(|_| Failure::State)?))
+        let mut bytes = [0; 4];
+        self.state_read(at, &mut bytes)?;
+        Ok(u32::from_le_bytes(bytes))
+    }
+
+    /// 受け渡しの領域の長さ `len` の範囲 (領域の外へ出るなら失敗)。
+    fn scratch_len(len: u32) -> Result<usize, Failure> {
+        let len = usize::try_from(len).map_err(|_| Failure::State)?;
+        if len > usize::try_from(abi::SCRATCH_BYTES).map_err(|_| Failure::State)? {
+            return Err(Failure::State);
+        }
+        Ok(len)
     }
 
     /// 中断したアクセスにゲストのメモリで答え、`store` の結果を返す。書き込みは、状態の記憶の
     /// [`RUNNING`] が指すブロック (入口のブロック `code` か、`chain` につないだブロック) に照らす。
     /// 見張った頁を書いたら、その場でつなぎを全て外して `unlinked` を立てる。
     fn answer<B: Backing>(&mut self, access: Access, bus: &mut B, code: Running, chain: &Chain, out: &mut Out) -> Result<i32, Failure> {
-        let range = self.scratch(access.len)?;
+        let mut buffer = vec![0; Wasmi::scratch_len(access.len)?];
         if access.load {
-            let mut buffer = vec![0; range.len()];
             let read = bus.load(access.addr, &mut buffer);
             match read {
-                Ok(()) => self.memory.data_mut(&mut self.store).get_mut(range).ok_or(Failure::State)?.copy_from_slice(&buffer),
+                Ok(()) => self.state_write(SCRATCH, &buffer)?,
                 Err(error) => out.fault = Some(error),
             }
             return Ok(i32::from(read.is_err()));
         }
         let running = self.word(RUNNING)?;
         let running = if running == code.span.start { code } else { chain.running(running).ok_or(Failure::State)? };
-        let buffer = self.memory.data(&self.store).get(range).ok_or(Failure::State)?.to_vec();
+        self.state_read(SCRATCH, &mut buffer)?;
         let watched = bus.watched_writes();
         let written = bus.store(access.addr, &buffer);
         if bus.watched_writes() != watched {
@@ -198,8 +323,9 @@ impl Wasmi {
 
     /// つなぎの表の置いた欄を全て空にする。
     fn clear(&mut self) -> Result<(), Failure> {
+        let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         for slot in core::mem::take(&mut self.linked) {
-            self.links.set(&mut self.store, u64::from(slot), Ref::Func(Nullable::Null)).map_err(|error| Failure::Wasmi(Error::from(error)))?;
+            self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Null)).map_err(|error| Failure::Wasmi(Error::from(error)))?;
         }
         Ok(())
     }
@@ -219,7 +345,8 @@ impl<B: Backing> Engine<B> for Wasmi {
     fn instantiate(&mut self, wasm: &[u8]) -> Result<Instance, Failure> {
         wasmparser::Validator::new().validate_all(wasm).map_err(|error| Failure::Invalid(error.to_string()))?;
         let module = Module::new(&self.engine, wasm)?;
-        let instance = self.linker.instantiate_and_start(&mut self.store, &module)?;
+        let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
+        let instance = self.linker.instantiate_and_start(&mut shared.store, &module)?;
         self.live = self.live.saturating_add(1);
         self.held = self.held.saturating_add(wasm.len());
         Ok(instance)
@@ -228,10 +355,9 @@ impl<B: Backing> Engine<B> for Wasmi {
     fn release(&mut self, _module: Instance) {
         self.live = self.live.saturating_sub(1);
         if self.live == 0 && self.held > 0 {
-            // 作り直せなければ、持ったまま次に返されるのを待つ (held はそのまま数える)。
-            if let Ok(fresh) = Wasmi::new() {
-                *self = fresh;
-            }
+            // 作り直せなければ、持ったまま次に返されるのを待つ (held はそのまま数える)。作り直しの途中で
+            // 失敗しても、Store は前のまま (置き換えは最後に一度だけ行う)。
+            self.rebuild().ok();
         }
     }
 
@@ -239,12 +365,17 @@ impl<B: Backing> Engine<B> for Wasmi {
         self.held
     }
 
+    fn region(&mut self) -> Box<dyn Region> {
+        Box::new(WasmiRegion { shared: Rc::clone(&self.shared) })
+    }
+
     fn link(&mut self, start: u32, module: &Instance) -> Result<(), Failure> {
         let slot = abi::link_slot(start);
-        let run = module.get_func(&self.store, "run").ok_or(Failure::State)?;
-        let tag = usize::try_from(LINK_TAGS.saturating_add(slot.saturating_mul(4))).map_err(|_| Failure::State)?;
-        self.memory.data_mut(&mut self.store).get_mut(tag..tag.saturating_add(4)).ok_or(Failure::State)?.copy_from_slice(&start.to_le_bytes());
-        self.links.set(&mut self.store, u64::from(slot), Ref::Func(Nullable::Val(run))).map_err(|error| Failure::Wasmi(Error::from(error)))?;
+        self.state_write(LINK_TAGS.saturating_add(slot.saturating_mul(4)), &start.to_le_bytes())?;
+        let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
+        let run = module.get_func(&shared.store, "run").ok_or(Failure::State)?;
+        self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Val(run))).map_err(|error| Failure::Wasmi(Error::from(error)))?;
+        drop(shared);
         self.linked.push(slot);
         Ok(())
     }
@@ -261,23 +392,29 @@ impl<B: Backing> Engine<B> for Wasmi {
         if self.broken {
             return Err(Failure::Unlink);
         }
-        let state = abi::encode(cpu);
-        self.memory.data_mut(&mut self.store).get_mut(..STATE_LEN).ok_or(Failure::State)?.copy_from_slice(&state);
-        let run = module.get_typed_func::<i64, i32>(&self.store, "run")?;
+        self.state_write(0, &abi::encode(cpu))?;
         let mut out = Out::default();
-        let mut call = run.call_resumable(&mut self.store, i64::try_from(budget).unwrap_or(i64::MAX))?;
+        let mut call = {
+            let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
+            let run = module.get_typed_func::<i64, i32>(&shared.store, "run")?;
+            run.call_resumable(&mut shared.store, i64::try_from(budget).unwrap_or(i64::MAX))?
+        };
         let number = loop {
             match call {
                 TypedResumableCall::Finished(number) => break number,
                 TypedResumableCall::HostTrap(trap) => {
                     let access = *trap.host_error().downcast_ref::<Access>().ok_or(Failure::State)?;
+                    // 答えるときは Store を借りていない (ゲストのメモリの領域も同じ Store の中にある)。
                     let status = self.answer(access, bus, code, chain, &mut out)?;
-                    call = trap.resume(&mut self.store, &[Val::I32(status)])?;
+                    let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
+                    call = trap.resume(&mut shared.store, &[Val::I32(status)])?;
                 }
                 TypedResumableCall::OutOfFuel(_) => return Err(Failure::State),
             }
         };
-        let returned = abi::decode(self.memory.data(&self.store).get(..STATE_LEN).ok_or(Failure::State)?, cpu).ok_or(Failure::State)?;
+        let mut state = [0; STATE_LEN];
+        self.state_read(0, &mut state)?;
+        let returned = abi::decode(&state, cpu).ok_or(Failure::State)?;
         Ok(Called { code: number, steps: returned.steps, trap: returned.trap, fault: out.fault, unlinked: out.unlinked })
     }
 }

@@ -1,0 +1,97 @@
+//! ゲストのメモリの内容を置く一続きの領域。
+//!
+//! ゲストの全ての実体は、一つの領域の中の重ならない位置に置く (位置は kome の `LinearLayout` が
+//! 決める)。翻訳したブロックの速い経路は、ゲストの番地をこの領域の中の位置へ写して直に読み書き
+//! する。そのため領域は、ブロックが読み書きできる記憶の中に置かなければならない。どこに置くかは
+//! 実行器が決める ([`crate::dispatch::Engine::region`]):
+//!
+//! - 参照実行器と V8 の実行器は [`VecRegion`] (sake 自身のメモリの中。V8 のブロックは sake_node.wasm
+//!   の線形メモリを import するので、そのまま読み書きできる)。
+//! - wasmi の実行器は自分の Store の中の Wasm の記憶。
+//!
+//! 領域が伸びると中身の番地が動くことがある。ブロックは呼ばれるたびに、状態の記憶の
+//! [`crate::abi::REGION_BASE`] から先頭の番地を読むので、呼び出しの間で動いても構わない。呼び出しの
+//! 間 (ブロックの実行中) には伸ばさない。
+
+/// 領域を伸ばせなかった (ホストのメモリが足りない、または上限を越える)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RegionFull;
+
+/// ゲストのメモリの内容を置く一続きの領域。位置は先頭からのバイト数。
+pub trait Region {
+    /// 長さを `len` 以上にする。増えた部分は 0。
+    ///
+    /// # Errors
+    ///
+    /// 伸ばせない。長さも中身も変えない。
+    fn reserve(&mut self, len: u64) -> Result<(), RegionFull>;
+    /// `at` から `out` の長さだけ読む。領域の外へ出るなら何もせず `false`。
+    fn read(&self, at: u64, out: &mut [u8]) -> bool;
+    /// `at` から `data` を書く。領域の外へ出るなら何もせず `false`。
+    fn write(&mut self, at: u64, data: &[u8]) -> bool;
+    /// `at` から `len` バイトを 0 にする。領域の外へ出るなら何もせず `false`。
+    fn zero(&mut self, at: u64, len: u64) -> bool;
+    /// 先頭の、ブロックの記憶 `env.guest` の中の番地。
+    fn base(&self) -> u32;
+}
+
+fn len64(len: usize) -> u64 {
+    u64::try_from(len).unwrap_or(u64::MAX)
+}
+
+/// `at` から `len` バイトの範囲 (`usize` に収まり、`limit` を越えないとき)。
+fn span(at: u64, len: u64, limit: usize) -> Option<core::ops::Range<usize>> {
+    let start = usize::try_from(at).ok()?;
+    let end = start.checked_add(usize::try_from(len).ok()?)?;
+    (end <= limit).then_some(start..end)
+}
+
+/// sake 自身のメモリの中の領域。
+#[derive(Debug, Default)]
+pub struct VecRegion {
+    bytes: Vec<u8>,
+}
+
+impl Region for VecRegion {
+    fn reserve(&mut self, len: u64) -> Result<(), RegionFull> {
+        let len = usize::try_from(len).map_err(|_| RegionFull)?;
+        if len > self.bytes.len() {
+            self.bytes.try_reserve_exact(len.saturating_sub(self.bytes.len())).map_err(|_| RegionFull)?;
+            self.bytes.resize(len, 0);
+        }
+        Ok(())
+    }
+
+    fn read(&self, at: u64, out: &mut [u8]) -> bool {
+        let Some(range) = span(at, len64(out.len()), self.bytes.len()) else { return false };
+        self.bytes.get(range).is_some_and(|bytes| {
+            out.copy_from_slice(bytes);
+            true
+        })
+    }
+
+    fn write(&mut self, at: u64, data: &[u8]) -> bool {
+        let limit = self.bytes.len();
+        let Some(range) = span(at, len64(data.len()), limit) else { return false };
+        self.bytes.get_mut(range).is_some_and(|bytes| {
+            bytes.copy_from_slice(data);
+            true
+        })
+    }
+
+    fn zero(&mut self, at: u64, len: u64) -> bool {
+        let limit = self.bytes.len();
+        let Some(range) = span(at, len, limit) else { return false };
+        self.bytes.get_mut(range).is_some_and(|bytes| {
+            bytes.fill(0);
+            true
+        })
+    }
+
+    /// sake 自身のメモリの中の番地 (wasm32 では、ブロックが import する sake_node.wasm の線形メモリの
+    /// 番地そのもの)。ほかの機械では番地が 32 ビットに収まらないことがあり、ブロックはこの領域を
+    /// 読まない (参照実行器だけが使う)。
+    fn base(&self) -> u32 {
+        u32::try_from(self.bytes.as_ptr().addr()).unwrap_or(0)
+    }
+}

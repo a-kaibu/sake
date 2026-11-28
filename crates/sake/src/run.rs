@@ -148,6 +148,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let mut host = host;
         let mut executor = executor;
         executor.begin();
+        let region = executor.region();
         let instance = host.begin();
         let kernel = match Kernel::new(instance, options.limits) {
             Ok(kernel) => kernel,
@@ -156,7 +157,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let mut runtime = Runtime {
             kernel,
             instance,
-            backings: Backings::default(),
+            backings: Backings::new(region, options.limits.backing_bytes()),
             host,
             executor,
             outgoing: BTreeMap::new(),

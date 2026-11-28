@@ -1,22 +1,27 @@
 //! ゲストのメモリの内容と、基準のアクセス経路。
 //!
-//! 範囲・対応・権限は kome が持ち、内容のバイト列はここ ([`Backings`]) が持つ。
+//! 範囲・対応・権限は kome が持ち、内容のバイト列はここ ([`Backings`]) が持つ。全ての実体は、実行器が
+//! 用意した一続きの領域 ([`Region`]) の中の、kome の [`LinearLayout`] が決めた重ならない位置に置く
+//! (翻訳したブロックの速い経路が、同じ領域を直に読み書きする)。
 //! [`Memory`] は、アクセスのたびに [`kome::Kernel::translate`] で実体の中の位置を引く。
 //! 一度のアクセスは、範囲の全部が成功するか、何も変えずに失敗するかのどちらかである。
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kome::{Access, BackingId, Kernel, MemFaultKind, ProcessId};
+use kome::{Access, BackingId, Kernel, LinearLayout, MemFaultKind, PageSize, ProcessId};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
 
 use sake_wasm::dispatch::Generation;
+use sake_wasm::region::Region;
 
 use crate::guest::{Va, len64};
 
 /// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
-#[derive(Debug, Default)]
 pub struct Backings {
-    bytes: BTreeMap<BackingId, Vec<u8>>,
+    /// 実体の領域の中の位置。
+    layout: LinearLayout,
+    /// 実体の内容を置く領域。
+    region: Box<dyn Region>,
     /// (実体、実体の中の頁) ごとの書き込みの数。書いたことの無い頁は 0。
     writes: BTreeMap<(BackingId, u64), u64>,
     /// 見張っている (実体、実体の中の頁) と、それらへの書き込みの数 (つないだブロックの書き換えの検出)。
@@ -29,32 +34,67 @@ pub struct Backings {
 
 /// 頁の大きさのビット数 (翻訳したブロックの頁と同じ)。
 const PAGE_BITS: u32 = sake_wasm::dispatch::PAGE_BITS;
+/// 実体を置く位置と長さの粒度 (頁)。
+const PAGE: PageSize = match PageSize::new(1 << PAGE_BITS) {
+    Some(page) => page,
+    None => panic!("頁の大きさは 2 の冪"),
+};
 
 /// ホストのメモリが足りず、実体の内容を確保できなかった。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OutOfHostMemory;
 
 impl Backings {
-    /// 0 で埋めた `len` バイトの内容を、`backing` のものとして確保する。
+    /// `region` の先頭から `capacity` バイトまでに実体を置く。
+    #[must_use]
+    pub fn new(region: Box<dyn Region>, capacity: u64) -> Backings {
+        let layout = LinearLayout::new(capacity, PAGE);
+        Backings { layout, region, writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
+    }
+
+    /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域に置く。もう置いてあれば失敗する。
     pub fn insert(&mut self, backing: BackingId, len: u64) -> Result<(), OutOfHostMemory> {
-        let len = usize::try_from(len).map_err(|_| OutOfHostMemory)?;
-        let mut bytes = Vec::new();
-        bytes.try_reserve_exact(len).map_err(|_| OutOfHostMemory)?;
-        bytes.resize(len, 0);
-        if let Some(old) = self.bytes.insert(backing, bytes) {
-            self.total = self.total.saturating_sub(len64(old.len()));
+        let at = self.layout.place(backing, len).map_err(|_| OutOfHostMemory)?.get();
+        // 前に置いてあった実体の内容が残っているので消す。
+        let placed = at.checked_add(len).ok_or(OutOfHostMemory).and_then(|end| self.region.reserve(end).map_err(|_| OutOfHostMemory));
+        if placed.is_err() || !self.region.zero(at, len) {
+            self.layout.release(backing);
+            return Err(OutOfHostMemory);
         }
-        self.total = self.total.saturating_add(len64(len));
+        self.total = self.total.saturating_add(len);
         self.peak = self.peak.max(self.total);
         Ok(())
     }
 
-    /// 内容を解放する。確保してあったかを返す。
+    /// 内容を解放する。置いてあったかを返す。
     pub fn remove(&mut self, backing: BackingId) -> bool {
         self.writes.retain(|(owner, _), _| *owner != backing);
         self.watched.retain(|(owner, _)| *owner != backing);
-        let Some(old) = self.bytes.remove(&backing) else { return false };
-        self.total = self.total.saturating_sub(len64(old.len()));
+        let Some((_, len)) = self.layout.locate(backing) else { return false };
+        self.layout.release(backing);
+        self.total = self.total.saturating_sub(len);
+        true
+    }
+
+    /// `backing` の `offset` から `len` バイトの、領域の中の位置。実体の外へ出るなら `None`。
+    fn position(&self, backing: BackingId, offset: u64, len: usize) -> Option<u64> {
+        let (start, size) = self.layout.locate(backing)?;
+        offset.checked_add(len64(len)).filter(|end| *end <= size)?;
+        start.get().checked_add(offset)
+    }
+
+    /// `backing` の `offset` から `out` の長さだけ読む。実体の外へ出るなら `false`。
+    fn read(&self, backing: BackingId, offset: u64, out: &mut [u8]) -> bool {
+        self.position(backing, offset, out.len()).is_some_and(|at| self.region.read(at, out))
+    }
+
+    /// `backing` の `offset` から `data` を書いて数える。実体の外へ出るなら `false`。
+    fn write(&mut self, backing: BackingId, offset: u64, data: &[u8]) -> bool {
+        let Some(at) = self.position(backing, offset, data.len()) else { return false };
+        if !self.region.write(at, data) {
+            return false;
+        }
+        self.wrote(backing, offset, len64(data.len()));
         true
     }
 
@@ -64,18 +104,9 @@ impl Backings {
         self.peak
     }
 
-    /// 内容。
-    #[must_use]
-    pub fn get(&self, backing: BackingId) -> Option<&[u8]> {
-        self.bytes.get(&backing).map(Vec::as_slice)
-    }
-
     /// `backing` の内容の全体を `contents` にする (長さが違えば `false`)。
     pub fn fill(&mut self, backing: BackingId, contents: &[u8]) -> bool {
-        let Some(bytes) = self.bytes.get_mut(&backing).filter(|bytes| bytes.len() == contents.len()) else { return false };
-        bytes.copy_from_slice(contents);
-        self.wrote(backing, 0, len64(contents.len()));
-        true
+        self.layout.locate(backing).is_some_and(|(_, len)| len == len64(contents.len())) && self.write(backing, 0, contents)
     }
 
     /// `backing` の `offset` から `len` バイトを書いたことを数える。
@@ -99,16 +130,16 @@ impl Backings {
         self.writes.range((backing, offset >> PAGE_BITS)..=(backing, last)).map(|(_, count)| *count).fold(0, u64::saturating_add)
     }
 
-    /// 確保してある実体の数。
+    /// 置いてある実体の数。
     #[must_use]
     pub fn len(&self) -> usize {
-        self.bytes.len()
+        self.layout.len()
     }
 
-    /// 一つも確保していないか。
+    /// 一つも置いていないか。
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.bytes.is_empty()
+        self.layout.is_empty()
     }
 
     /// 確保してあるバイト数の合計。
@@ -219,31 +250,15 @@ impl<'a> Memory<'a> {
             };
             let piece = usize::try_from(span.bytes()).unwrap_or(usize::MAX).min(rest);
             let missing = MemoryBroken::MissingContents(span.backing());
-            let start = usize::try_from(span.offset().get()).unwrap_or(usize::MAX);
-            let end = start.saturating_add(piece);
+            let (backing, offset) = (span.backing(), span.offset().get());
             let until = done.saturating_add(piece);
-            match &mut transfer {
-                Transfer::Probe => {
-                    let present = self.backings.get(span.backing()).is_some_and(|bytes| bytes.get(start..end).is_some());
-                    if !present {
-                        return Err(self.fail(missing, fault_addr, access));
-                    }
-                }
-                Transfer::Load(out) => {
-                    let source = self.backings.get(span.backing()).and_then(|bytes| bytes.get(start..end));
-                    match (source, out.get_mut(done..until)) {
-                        (Some(source), Some(target)) => target.copy_from_slice(source),
-                        (None, _) | (_, None) => return Err(self.fail(missing, fault_addr, access)),
-                    }
-                }
-                Transfer::Store(data) => {
-                    let target = self.backings.bytes.get_mut(&span.backing()).and_then(|bytes| bytes.get_mut(start..end));
-                    match (target, data.get(done..until)) {
-                        (Some(target), Some(source)) => target.copy_from_slice(source),
-                        (None, _) | (_, None) => return Err(self.fail(missing, fault_addr, access)),
-                    }
-                    self.backings.wrote(span.backing(), span.offset().get(), len64(piece));
-                }
+            let moved = match &mut transfer {
+                Transfer::Probe => self.backings.position(backing, offset, piece).is_some(),
+                Transfer::Load(out) => out.get_mut(done..until).is_some_and(|target| self.backings.read(backing, offset, target)),
+                Transfer::Store(data) => data.get(done..until).is_some_and(|source| self.backings.write(backing, offset, source)),
+            };
+            if !moved {
+                return Err(self.fail(missing, fault_addr, access));
             }
             done = until;
         }

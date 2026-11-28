@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 
 use sake_wasm::abi::{self, Running, Stored};
 use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
+use sake_wasm::region::{Region, VecRegion};
 
 use crate::imports;
 
@@ -178,6 +179,11 @@ impl<B: Backing> Engine<B> for JsEngine {
 
     fn held(&self) -> usize {
         self.held
+    }
+
+    /// sake_node.wasm の線形メモリの中 (ブロックは同じ線形メモリを `env.guest` として import する)。
+    fn region(&mut self) -> Box<dyn Region> {
+        Box::new(VecRegion::default())
     }
 
     fn link(&mut self, start: u32, module: &i32) -> Result<(), &'static str> {

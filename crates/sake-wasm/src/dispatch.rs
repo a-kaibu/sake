@@ -156,6 +156,8 @@ pub trait Engine<B: Backing> {
     fn link(&mut self, start: u32, module: &Self::Module) -> Result<(), Self::Error>;
     /// つなぎの表の欄を全て空にする。
     fn unlink(&mut self);
+    /// ゲストのメモリの内容を置く領域。ブロックの記憶 `env.guest` の中に置く ([`crate::region`])。
+    fn region(&mut self) -> Box<dyn crate::region::Region>;
     /// 置き場から外した module を返す。返した module は二度と呼ばない。
     fn release(&mut self, module: Self::Module);
     /// 実行器が持っている module の Wasm のバイト数 (返された後もまだ解放していない分を含む)。
@@ -256,6 +258,11 @@ impl<E, M> Translator<E, M> {
     /// 実行器。
     pub const fn engine(&self) -> &E {
         &self.engine
+    }
+
+    /// 実行器 (書き換えられる)。
+    pub fn engine_mut(&mut self) -> &mut E {
+        &mut self.engine
     }
 
     /// 置いているブロック。
