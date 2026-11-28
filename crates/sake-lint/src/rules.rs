@@ -99,6 +99,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[jit::unshadowed],
     },
     Rule {
+        id: "verified-lines",
+        about: "台帳の verified は Windows 実機の出力 (guest/*.golden) に実在する行を指し、どの関数にもある",
+        check: crate::verified::verified_lines,
+        breaks: &[crate::verified::renamed_line, crate::verified::loose_item, crate::verified::empty_list],
+    },
+    Rule {
         id: "user-default",
         about: "sake が手続きへ送るメッセージは、どれも sake の DefWindowProcA が扱う",
         check: crate::user::default_handles_sent,

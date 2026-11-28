@@ -8,6 +8,7 @@ pub mod api;
 pub mod callback;
 mod calls;
 pub mod error;
+pub mod gdi;
 pub mod handles;
 pub mod path;
 mod threads;
@@ -261,6 +262,8 @@ pub struct Windows {
     image_base: u32,
     /// ウィンドウとメッセージ。
     user: user::User,
+    /// GDI のオブジェクト。
+    gdi: gdi::Gdi,
 }
 
 fn state(what: &'static str) -> End {
@@ -315,6 +318,7 @@ impl Windows {
             exception: None,
             image_base: 0,
             user: user::User::default(),
+            gdi: gdi::Gdi::default(),
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let base = load::place(env, process, image, |import| win.bind(import))?;

@@ -1,12 +1,13 @@
 # 実装している Win32 の関数の台帳。
 #
-# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs と user/api.rs の APIS) の一行に対応する。sake-lint の
+# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs・user/api.rs・gdi/api.rs の APIS) の一行に対応する。sake-lint の
 # api-ledger が、名前と引数の数の一致と、実装が「扱わない使い方」として止める全ての場合が
 # unsupported に載っていることを確かめる。
 #
 # - contract: 扱う使い方と、返す値・最後のエラーコード。
 # - unsupported: 実装が End::Unsupported で止める使い方。ゲストへ推測した値を返さない。
-# - verified: Windows 実機の出力 (guest/*.golden) のどの行がこの契約を確かめるか。
+# - verified: Windows 実機の出力のどの行がこの契約を確かめるか。「<名前>.golden: <行の名前>, ...」か、
+#   出力の全体や終了コードなら「<名前>.golden: (<説明>)」。sake-lint の verified-lines が行の実在を確かめる。
 
 [[api]]
 module = "kernel32"
@@ -14,7 +15,7 @@ name = "GetStdHandle"
 args = 1
 contract = "STD_INPUT_HANDLE・STD_OUTPUT_HANDLE・STD_ERROR_HANDLE はコンソールのハンドルを返す。他の値は INVALID_HANDLE_VALUE と ERROR_INVALID_HANDLE。"
 unsupported = []
-verified = ["headless: start (出力そのもの)"]
+verified = ["headless.golden: (出力の全て)"]
 
 [[api]]
 module = "kernel32"
@@ -28,7 +29,7 @@ unsupported = [
     "コンソールの入力",
     "同じファイルへの同時の同期読み書き",
 ]
-verified = ["全ての行 (出力そのもの)"]
+verified = ["headless.golden: (出力の全て)"]
 
 [[api]]
 module = "kernel32"
@@ -43,7 +44,7 @@ unsupported = [
     "コンソールの出力からの読み出し",
     "同じファイルへの同時の同期読み書き",
 ]
-verified = ["read.ok", "read.count", "read.text", "read.rest.ok", "read.rest.count", "read.rest.text", "read.eof.ok", "read.eof.count"]
+verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count"]
 
 [[api]]
 module = "kernel32"
@@ -67,7 +68,7 @@ unsupported = [
     "点または空白で終わる名前",
     "DOS のデバイスの名前",
 ]
-verified = ["open.missing.invalid", "open.missing.error", "open.ok"]
+verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok"]
 
 [[api]]
 module = "kernel32"
@@ -75,7 +76,7 @@ name = "CloseHandle"
 args = 1
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
-verified = ["close.thread", "close.event", "close.file", "close.again", "close.again.error"]
+verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error"]
 
 [[api]]
 module = "kernel32"
@@ -89,7 +90,7 @@ unsupported = [
     "PAGE_EXECUTE",
     "利用者の範囲の外のアドレス",
 ]
-verified = ["alloc.ok", "alloc.aligned", "alloc.zero", "alloc.pattern"]
+verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern"]
 
 [[api]]
 module = "kernel32"
@@ -97,7 +98,7 @@ name = "VirtualFree"
 args = 3
 contract = "MEM_RELEASE は大きさ 0 で領域の先頭を渡すと領域全体を外す (大きさが 0 でなければ ERROR_INVALID_PARAMETER、先頭でなければ ERROR_INVALID_ADDRESS)。MEM_DECOMMIT は範囲のページを予約だけに戻す (大きさ 0 で先頭なら領域全体)。他の種類は ERROR_INVALID_PARAMETER。"
 unsupported = ["領域の途中からの長さ 0 の MEM_DECOMMIT"]
-verified = ["free.ok"]
+verified = ["headless.golden: free.ok"]
 
 [[api]]
 module = "kernel32"
@@ -105,7 +106,7 @@ name = "CreateEventA"
 args = 4
 contract = "名前の無いイベント。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。成功したら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
 unsupported = ["セキュリティ属性の指定", "名前つきのイベント"]
-verified = ["event.ok", "wait.event", "wait.event.again"]
+verified = ["headless.golden: event.ok, wait.event, wait.event.again"]
 
 [[api]]
 module = "kernel32"
@@ -113,7 +114,7 @@ name = "SetEvent"
 args = 1
 contract = "イベントを通知状態にして TRUE。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
-verified = ["worker.set"]
+verified = ["headless.golden: worker.set"]
 
 [[api]]
 module = "kernel32"
@@ -121,7 +122,7 @@ name = "WaitForSingleObject"
 args = 2
 contract = "イベントとスレッドを待つ。満たされれば WAIT_OBJECT_0、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
 unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機"]
-verified = ["wait.timeout", "wait.event", "wait.thread", "wait.event.again"]
+verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again"]
 
 [[api]]
 module = "kernel32"
@@ -129,7 +130,7 @@ name = "CreateThread"
 args = 6
 contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。"
 unsupported = ["セキュリティ属性の指定", "CREATE_SUSPENDED などの作成フラグ"]
-verified = ["thread.ok", "wait.thread", "thread.code"]
+verified = ["headless.golden: thread.ok, wait.thread, thread.code"]
 
 [[api]]
 module = "kernel32"
@@ -137,7 +138,7 @@ name = "GetExitCodeThread"
 args = 2
 contract = "終わったスレッドは終了コードを、動いているスレッドは STILL_ACTIVE (259) を書いて TRUE。出力先へ書けなければアクセス違反の例外。スレッド以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
-verified = ["thread.code.ok", "thread.code"]
+verified = ["headless.golden: thread.code.ok, thread.code"]
 
 [[api]]
 module = "kernel32"
@@ -145,7 +146,7 @@ name = "GetLastError"
 args = 0
 contract = "スレッド環境の最後のエラーコード (TEB+0x34) を返す。"
 unsupported = []
-verified = ["open.missing.error", "close.again.error"]
+verified = ["headless.golden: open.missing.error, close.again.error"]
 
 [[api]]
 module = "kernel32"
@@ -153,7 +154,7 @@ name = "SetLastError"
 args = 1
 contract = "スレッド環境の最後のエラーコードを書く。"
 unsupported = []
-verified = ["open.missing.error"]
+verified = ["headless.golden: open.missing.error"]
 
 [[api]]
 module = "kernel32"
@@ -161,7 +162,7 @@ name = "ExitProcess"
 args = 1
 contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。"
 unsupported = []
-verified = ["終了コード 42"]
+verified = ["headless.golden: (終了コード 42)"]
 
 [[api]]
 module = "kernel32"
@@ -208,7 +209,7 @@ unsupported = [
     "WM_NCCREATE か WM_CREATE が作成を拒む",
     "256 バイトを超える名前",
 ]
-verified = ["window.golden: create: begin から create: end まで"]
+verified = ["window.golden: (create: begin から create: end まで)"]
 
 [[api]]
 module = "user32"
@@ -216,7 +217,7 @@ name = "DestroyWindow"
 args = 1
 contract = "手続きへ 0x0090 (WM_UAHDESTROYWINDOW)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージを消して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。"
 unsupported = ["作成か破棄の途中のウィンドウの破棄"]
-verified = ["window.golden: destroy: begin から destroy: end まで"]
+verified = ["window.golden: (destroy: begin から destroy: end まで)"]
 
 [[api]]
 module = "user32"
@@ -232,7 +233,7 @@ name = "DefWindowProcA"
 args = 4
 contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・WM_NCCALCSIZE (枠の無いポップアップなので長方形を変えない)・0x0090・WM_TIMER と WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = ["上に挙げていない WM_USER より下のメッセージ", "資源の番号の題名", "256 バイトを超える名前", "作成か破棄の途中のウィンドウの破棄"]
-verified = ["window.golden: 手続きが DefWindowProcA へ渡す全ての行"]
+verified = ["window.golden: (手続きが DefWindowProcA へ渡す全ての行)"]
 
 [[api]]
 module = "user32"
@@ -288,7 +289,7 @@ name = "DispatchMessageA"
 args = 1
 contract = "WM_TIMER で lParam があれば、登録したその TIMERPROC を (hwnd, WM_TIMER, 番号, ミリ秒の時刻) で呼び、手続きの EAX を返す。hwnd が NULL なら 0。他はウィンドウの手続きを呼んでその結果を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["登録していない TIMERPROC の WM_TIMER", "別のスレッドのウィンドウへのメッセージ"]
-verified = ["window.golden: dispatch, timerproc.*"]
+verified = ["window.golden: dispatch, timerproc.hwnd, timerproc.msg, timerproc.id, timerproc.calls"]
 
 [[api]]
 module = "user32"
@@ -310,6 +311,256 @@ verified = ["window.golden: timer.set, timer.thread"]
 module = "user32"
 name = "KillTimer"
 args = 2
-contract = "タイマを消して TRUE。無ければ FALSE と ERROR_INVALID_PARAMETER。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "タイマを消して TRUE。無ければ FALSE で、最後のエラーは変えない。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
 verified = ["window.golden: timer.kill, timer.kill.again, timer.kill.again.error, timer.thread.kill"]
+
+[[api]]
+module = "gdi32"
+name = "CreateCompatibleDC"
+args = 1
+contract = "画面と互換のメモリ DC を作る。選んでいるのは 1×1 の白黒ビットマップ、ブラシは WHITE_BRUSH、原点は 0, 0、clip は無い。"
+unsupported = [
+    "画面以外の DC と互換の DC",
+]
+verified = ["gdi.golden: dc.ok, select.old, brush.previous"]
+
+[[api]]
+module = "gdi32"
+name = "DeleteDC"
+args = 1
+contract = "DC を消して TRUE。選んでいたビットマップは選ばれていない状態に戻る。"
+unsupported = [
+    "DC でないハンドル",
+]
+verified = ["gdi.golden: delete.dc, delete.dc.first, delete.dc.other"]
+
+[[api]]
+module = "gdi32"
+name = "CreateDIBSection"
+args = 6
+contract = "BI_RGB の 8・16・24・32 ビットの DIB を作り、0 で埋めた画素のメモリをプロセスの中に置いて *ppvBits へ書く。高さが負なら上から下。行の幅は 4 バイトの境へ揃える。8 ビットの色表は biClrUsed 個 (0 なら 256)。"
+unsupported = [
+    "DIB_PAL_COLORS",
+    "ファイルの写像の指定",
+    "読めない BITMAPINFO",
+    "BITMAPINFOHEADER 以外の見出し",
+    "planes が 1 でない",
+    "8・16・24・32 以外のビット数",
+    "BI_RGB 以外の圧縮",
+    "幅が正でないか高さが 0 か大きすぎる DIB",
+    "256 を超える色の数",
+    "書けない ppvBits",
+]
+verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows"]
+
+[[api]]
+module = "gdi32"
+name = "SelectObject"
+args = 2
+contract = "ビットマップかブラシを DC に選び、同じ種類の前のオブジェクトを返す。"
+unsupported = [
+    "DC でないハンドル",
+    "別の DC に選んであるビットマップ",
+    "選べないハンドル",
+]
+verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept"]
+
+[[api]]
+module = "gdi32"
+name = "DeleteObject"
+args = 1
+contract = "ビットマップ (画素のメモリも外す) かブラシを消して TRUE。標準のオブジェクトは消えずに TRUE。無いハンドル (消したもの) は FALSE。"
+unsupported = [
+    "DC のハンドル",
+    "DC に選んであるビットマップ",
+    "DC に選んであるブラシ",
+]
+verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock"]
+
+[[api]]
+module = "gdi32"
+name = "GetObjectA"
+args = 3
+contract = "DIB セクションの BITMAP (24 バイト) を書いて 24 を返す。高さは向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ。"
+unsupported = [
+    "既定の 1 ビットのビットマップ",
+    "ビットマップ以外のオブジェクト",
+    "出力先が NULL",
+    "BITMAP 以外の大きさ (DIBSECTION など)",
+    "書けない出力先",
+]
+verified = ["gdi.golden: dib32, dib24, dib8"]
+
+[[api]]
+module = "gdi32"
+name = "CreateSolidBrush"
+args = 1
+contract = "一色のブラシを作る。"
+unsupported = [
+    "PALETTEINDEX・PALETTERGB の色",
+]
+verified = ["gdi.golden: patcopy.inside, dib16.brush, dib8.patcopy.rows"]
+
+[[api]]
+module = "gdi32"
+name = "GetStockObject"
+args = 1
+contract = "WHITE_BRUSH・LTGRAY_BRUSH・GRAY_BRUSH・DKGRAY_BRUSH・BLACK_BRUSH・NULL_BRUSH を返す。"
+unsupported = [
+    "ブラシ以外の標準のオブジェクト",
+]
+verified = ["gdi.golden: brush.previous, fillrect.pixel, delete.stock"]
+
+[[api]]
+module = "gdi32"
+name = "PatBlt"
+args = 6
+contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。"
+unsupported = [
+    "既定の 1 ビットのビットマップへの描画",
+    "DC でないハンドル",
+    "転送元を使う ROP",
+    "負の幅か高さ",
+    "色表が空の DIB",
+    "中空のブラシで塗る ROP",
+]
+verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows"]
+
+[[api]]
+module = "gdi32"
+name = "BitBlt"
+args = 9
+contract = "転送元の DC の論理の点からの矩形を、三項の ROP で転送先へ描いて TRUE。転送元は先に全て読む (同じ DIB の中で重なっても)。同じ形式 (8 ビットは同じ色表) なら生の画素のまま、違えば色を通し、8 ビットの転送先は最も近い色の番号にする。転送元を使わない ROP は PatBlt と同じ。"
+unsupported = [
+    "既定の 1 ビットのビットマップへの描画",
+    "DC でないハンドル",
+    "負の幅か高さ",
+    "転送元を使う ROP で転送元の DC が NULL",
+    "転送元のビットマップの外を含む転送",
+    "色表の外の番号の画素",
+    "色表が空の DIB",
+    "中空のブラシで塗る ROP",
+]
+verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
+
+[[api]]
+module = "gdi32"
+name = "SetPixel"
+args = 4
+contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。"
+unsupported = [
+    "既定の 1 ビットのビットマップへの描画",
+    "DC でないハンドル",
+    "PALETTEINDEX・PALETTERGB の色",
+    "色表が空の DIB",
+]
+verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel.outside, dib16.setpixel, dib8.setpixel.near"]
+
+[[api]]
+module = "gdi32"
+name = "GetPixel"
+args = 3
+contract = "点の色。32 ビットの上の 8 ビットと 16 ビットの上の 1 ビットは含めず、5 ビットは上の 3 ビットを下へ繰り返して広げる。8 ビットは色表を引く。面か clip の外は CLR_INVALID。"
+unsupported = [
+    "既定の 1 ビットのビットマップへの描画",
+    "DC でないハンドル",
+    "色表の外の番号の画素",
+]
+verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alpha.getpixel, clip.getpixel.outside, dib16.getpixel, dib8.getpixel.recolored"]
+
+[[api]]
+module = "gdi32"
+name = "SetViewportOrgEx"
+args = 4
+contract = "ビューポートの原点を置いて TRUE。前の原点を POINT へ書く (NULL なら書かない)。装置 = 論理 - ウィンドウの原点 + ビューポートの原点。"
+unsupported = [
+    "DC でないハンドル",
+    "書けない POINT",
+]
+verified = ["gdi.golden: viewport, viewport.old.x, origin.moved, getpixel.logical"]
+
+[[api]]
+module = "gdi32"
+name = "SetWindowOrgEx"
+args = 4
+contract = "ウィンドウの原点を置いて TRUE。前の原点を POINT へ書く (NULL なら書かない)。"
+unsupported = [
+    "DC でないハンドル",
+    "書けない POINT",
+]
+verified = ["gdi.golden: window, origin.moved, origin.unmoved"]
+
+[[api]]
+module = "gdi32"
+name = "IntersectClipRect"
+args = 5
+contract = "論理の矩形を呼んだときの原点で装置の座標にし、clip をそれとの重なりにする。返す値は、面との重なりが空なら NULLREGION、空でなければ COMPLEXREGION。"
+unsupported = [
+    "DC でないハンドル",
+    "左と右か上と下が逆の矩形",
+    "既定の 1 ビットのビットマップの DC",
+]
+verified = ["gdi.golden: clip.intersect, clip.inside, clip.outside.left, clip.outside.top, clip.fresh.inside, clip.again, clip.apart, clip.beyond, clip.cover"]
+
+[[api]]
+module = "gdi32"
+name = "SelectClipRgn"
+args = 2
+contract = "NULL の領域で clip を外して SIMPLEREGION。"
+unsupported = [
+    "DC でないハンドル",
+    "領域の指定",
+]
+verified = ["gdi.golden: clip.reset, clip.reset.again, dib32.unclipped"]
+
+[[api]]
+module = "gdi32"
+name = "GdiFlush"
+args = 0
+contract = "TRUE。描画は関数の中で DIB のメモリへ書き終えているので、ゲストの直の読み書きはいつでも描画の結果と一致する。"
+unsupported = []
+verified = ["gdi.golden: gdiflush, direct.getpixel"]
+
+[[api]]
+module = "gdi32"
+name = "SetDIBColorTable"
+args = 4
+contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書き換えて count を返す。画素の番号は変わらない。"
+unsupported = [
+    "DC でないハンドル",
+    "色表の無い DIB",
+    "色表を超える範囲",
+    "読めない色",
+]
+verified = ["gdi.golden: dib8.recolor, dib8.getpixel.recolored, dib8.recolored.rows"]
+
+[[api]]
+module = "gdi32"
+name = "GetDIBColorTable"
+args = 4
+contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書いて count を返す。"
+unsupported = [
+    "DC でないハンドル",
+    "色表の無い DIB",
+    "色表を超える範囲",
+    "書けない出力先",
+]
+verified = ["gdi.golden: dib8.table, dib8.table.3"]
+
+[[api]]
+module = "user32"
+name = "FillRect"
+args = 3
+contract = "選んでいないブラシで論理の矩形を PATCOPY で塗って 1。DC のブラシは変わらない。"
+unsupported = [
+    "既定の 1 ビットのビットマップへの描画",
+    "DC でないハンドル",
+    "システムの色の番号のブラシ",
+    "ブラシでないハンドル",
+    "読めない RECT",
+    "左と右か上と下が逆の矩形",
+    "中空のブラシで塗る ROP",
+    "色表が空の DIB",
+]
+verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept"]

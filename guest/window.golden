@@ -45,7 +45,7 @@ proc depth=0x00000000 msg=0x00000113 wparam=0x00000007 lparam=0x00000000
 dispatch=0x00000000
 timer.kill=0x00000001
 timer.kill.again=0x00000000
-timer.kill.again.error=0x00000057
+timer.kill.again.error=0x00000000
 timer.none=0x00000000
 timer.set=0x00000008
 get.wait=0x00000001

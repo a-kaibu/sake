@@ -172,7 +172,20 @@ void entry(void) {
     line("clip.outside.top", pixels[1 * 8 + 6]);
     line("dib32.clip", hash(bits, 8 * 6 * 4));
     line("clip.setpixel.outside", SetPixel(dc, 0, 0, RGB(9, 9, 9)));
+    line("clip.getpixel.outside", GetPixel(dc, 0, 0));
+    line("clip.getpixel.inside", GetPixel(dc, 6, 2));
     line("clip.reset", (DWORD)SelectClipRgn(dc, NULL));
+    /* IntersectClipRect の返す値: 内側、重ねて、離れた (空)、面の外へはみ出す、面を覆う。 */
+    line("clip.fresh.inside", (DWORD)IntersectClipRect(dc, 1, 1, 3, 3));
+    line("clip.again", (DWORD)IntersectClipRect(dc, 2, 2, 4, 4));
+    line("clip.apart", (DWORD)IntersectClipRect(dc, 5, 5, 6, 6));
+    PatBlt(dc, 0, 0, 8, 6, WHITENESS);
+    line("clip.empty.hash", hash(bits, 8 * 6 * 4));
+    SelectClipRgn(dc, NULL);
+    line("clip.beyond", (DWORD)IntersectClipRect(dc, 4, 1, 6, 9));
+    SelectClipRgn(dc, NULL);
+    line("clip.cover", (DWORD)IntersectClipRect(dc, -2, -2, 20, 20));
+    line("clip.reset.again", (DWORD)SelectClipRgn(dc, NULL));
     PatBlt(dc, 0, 0, 8, 6, BLACKNESS);
     line("dib32.unclipped", hash(bits, 8 * 6 * 4));
 
@@ -242,6 +255,11 @@ void entry(void) {
     line("dib16.getpixel", GetPixel(dc, 0, 0));
     PatBlt(dc, 0, 0, 2, 1, PATCOPY);
     line("dib16.brush", words[1]);
+    PatBlt(dc, 0, 0, 1, 1, WHITENESS);
+    line("dib16.whiteness", words[0]);
+    PatBlt(dc, 1, 0, 1, 1, DSTINVERT);
+    line("dib16.dstinvert", words[1]);
+    line("dib16.getpixel.white", GetPixel(dc, 0, 0));
 
     /* 8 ビット、4 色の色表。点は最も近い色の番号になり、読むときは色表を引く。 */
     SelectObject(dc, bitmap);

@@ -12,7 +12,7 @@ mod translated {
     use sake::run::{Options, Outcome, Reference, run_with};
     use sake::win::api::APIS;
     use sake_testkit::synth::{Signature, from_bytes, program};
-    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN};
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
     use sake_wasmi::{Instance, Wasmi};
@@ -57,6 +57,16 @@ mod translated {
             let (outcome, stdout, _) = same(WINDOW, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: WINDOW_EXIT, exception: None });
             assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(WINDOW_GOLDEN));
+        }
+    }
+
+    /// 翻訳した実行でも、DIB のメモリへの GDI の描画とゲストの直の読み書きが Windows 実機と同じ。
+    #[test]
+    fn the_gdi_scenario_translated_matches_windows() {
+        for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
+            let (outcome, stdout, _) = same(GDI, Behavior::default(), Options::default(), limits);
+            assert_eq!(outcome.end, End::Exited { code: GDI_EXIT, exception: None });
+            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(GDI_GOLDEN));
         }
     }
 

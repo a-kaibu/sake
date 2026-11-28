@@ -18,6 +18,7 @@ mod size;
 #[cfg(test)]
 mod tests;
 mod user;
+mod verified;
 mod weekly;
 mod words;
 

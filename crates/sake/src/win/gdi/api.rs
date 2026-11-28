@@ -1,0 +1,256 @@
+//! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
+//! 描画の関数は [`super::draw`]。
+
+use kome::{Prot, Resource};
+
+use super::draw::{bit_blt, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
+use super::surface::{Depth, Layout, Quad, Rgb};
+use super::{Bitmap, Brush, Dc, Dib, Hgdi, Object};
+use crate::end::End;
+use crate::guest::{PAGE, Va, align_up, host_len};
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::{Env, Reply, Windows, state};
+
+/// 実装している gdi32 の関数。
+pub static APIS: [Api; 19] = [
+    api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
+    api!("gdi32", "DeleteDC", delete_dc, 1),
+    api!("gdi32", "CreateDIBSection", create_dib_section, 6),
+    api!("gdi32", "SelectObject", select_object, 2),
+    api!("gdi32", "DeleteObject", delete_object, 1),
+    api!("gdi32", "GetObjectA", get_object_a, 3),
+    api!("gdi32", "CreateSolidBrush", create_solid_brush, 1),
+    api!("gdi32", "GetStockObject", get_stock_object, 1),
+    api!("gdi32", "PatBlt", pat_blt, 6),
+    api!("gdi32", "BitBlt", bit_blt, 9),
+    api!("gdi32", "SetPixel", set_pixel, 4),
+    api!("gdi32", "GetPixel", get_pixel, 3),
+    api!("gdi32", "SetViewportOrgEx", set_viewport_org_ex, 4),
+    api!("gdi32", "SetWindowOrgEx", set_window_org_ex, 4),
+    api!("gdi32", "IntersectClipRect", intersect_clip_rect, 5),
+    api!("gdi32", "SelectClipRgn", select_clip_rgn, 2),
+    api!("gdi32", "GdiFlush", gdi_flush, 0),
+    api!("gdi32", "SetDIBColorTable", set_dib_color_table, 4),
+    api!("gdi32", "GetDIBColorTable", get_dib_color_table, 4),
+];
+
+/// BITMAPINFOHEADER の大きさ。
+const HEADER_LEN: usize = 40;
+/// BITMAP の大きさ。
+const BITMAP_LEN: u32 = 24;
+/// DIB_RGB_COLORS。
+const DIB_RGB_COLORS: u32 = 0;
+/// BI_RGB。
+const BI_RGB: u32 = 0;
+/// 8 ビットの色表の最大の数。
+const MAX_COLORS: u32 = 256;
+
+/// ゲストのメモリを読む。読めなければ `None`。
+pub(super) fn read_guest(win: &Windows, env: &mut Env<'_>, addr: u32, len: usize) -> Result<Option<Vec<u8>>, End> {
+    let mut bytes = vec![0u8; len];
+    Ok(env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.ok().map(|()| bytes))
+}
+
+/// ゲストのメモリへ書く。書けなければ `false`。
+pub(super) fn write_guest(win: &Windows, env: &mut Env<'_>, addr: u32, bytes: &[u8]) -> Result<bool, End> {
+    Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.is_ok())
+}
+
+/// DC のハンドル。DC でなければ扱わない使い方。
+pub(super) fn dc_of(win: &Windows, api: &'static str, handle: u32) -> Result<Dc, End> {
+    win.gdi.dc(Hgdi(handle)).ok_or(unsupported(api, "DC でないハンドル"))
+}
+
+fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+    if dc != 0 {
+        return Err(unsupported("CreateCompatibleDC", "画面以外の DC と互換の DC"));
+    }
+    let state = Dc { bitmap: win.gdi.default_bitmap(), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None };
+    let handle = win.gdi.insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
+    Ok(Reply::Return(handle.0))
+}
+
+fn delete_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+    let state = dc_of(win, "DeleteDC", dc)?;
+    win.gdi.set_owner(state.bitmap, None);
+    win.gdi.remove(Hgdi(dc));
+    Ok(Reply::Return(TRUE))
+}
+
+/// 見出しの 32 ビットの語。
+fn header_word(header: &[u8], at: usize) -> u32 {
+    header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes)
+}
+
+fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, usage, bits_out, section, _offset]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "CreateDIBSection";
+    if usage != DIB_RGB_COLORS {
+        return Err(unsupported(API, "DIB_PAL_COLORS"));
+    }
+    if section != 0 {
+        return Err(unsupported(API, "ファイルの写像の指定"));
+    }
+    let header = read_guest(win, env, info, HEADER_LEN)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+    if header_word(&header, 0) != 40 {
+        return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
+    }
+    let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
+    if u16::from_le_bytes([planes_low, planes_high]) != 1 {
+        return Err(unsupported(API, "planes が 1 でない"));
+    }
+    let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(API, "8・16・24・32 以外のビット数"))?;
+    if header_word(&header, 16) != BI_RGB {
+        return Err(unsupported(API, "BI_RGB 以外の圧縮"));
+    }
+    let width = header_word(&header, 4).cast_signed();
+    let height = header_word(&header, 8).cast_signed();
+    let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
+    let palette = match depth {
+        Depth::Indexed8 => {
+            let used = header_word(&header, 32);
+            let count = if used == 0 { MAX_COLORS } else { used };
+            if count > MAX_COLORS {
+                return Err(unsupported(API, "256 を超える色の数"));
+            }
+            let table = info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+            let bytes = read_guest(win, env, table, host_len(count.saturating_mul(4)))?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+            bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
+        }
+        Depth::Rgb555 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
+    };
+    let mapped = align_up(layout.bytes(), PAGE).ok_or(End::Limit(Resource::BackingBytes))?;
+    let bits = win.find_user(env, mapped)?.ok_or(End::Limit(Resource::Mappings))?;
+    env.commit(win.process, bits, mapped, Prot::READ_WRITE)?.map_err(End::Limit)?;
+    if bits_out != 0 && !write_guest(win, env, bits_out, &bits.get().to_le_bytes())? {
+        win.unmap(env, bits, mapped)?;
+        return Err(unsupported(API, "書けない ppvBits"));
+    }
+    let dib = Dib { bits, mapped, layout, palette };
+    let handle = win.gdi.insert(Object::Bitmap(Bitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))?;
+    Ok(Reply::Return(handle.0))
+}
+
+fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "SelectObject";
+    let current = dc_of(win, API, dc)?;
+    let (object, dc) = (Hgdi(object), Hgdi(dc));
+    let selects_bitmap = match win.gdi.get(object) {
+        Some(Object::Bitmap(Bitmap::Default, _)) => true,
+        Some(Object::Bitmap(Bitmap::Dib(_), owner)) => {
+            if owner.is_some_and(|owner| owner != dc) {
+                return Err(unsupported(API, "別の DC に選んであるビットマップ"));
+            }
+            true
+        }
+        Some(Object::Brush(_)) => false,
+        Some(Object::Dc(_)) | None => return Err(unsupported(API, "選べないハンドル")),
+    };
+    let old = if selects_bitmap {
+        win.gdi.set_owner(current.bitmap, None);
+        if !win.gdi.is_stock(object) {
+            win.gdi.set_owner(object, Some(dc));
+        }
+        current.bitmap
+    } else {
+        current.brush
+    };
+    let state = win.gdi.dc_mut(dc).ok_or(state("選んだ DC が無い"))?;
+    if selects_bitmap {
+        state.bitmap = object;
+    } else {
+        state.brush = object;
+    }
+    Ok(Reply::Return(old.0))
+}
+
+fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "DeleteObject";
+    let object = Hgdi(object);
+    if win.gdi.is_stock(object) {
+        // 標準のオブジェクトは消えず、TRUE を返す (Windows 実機)。
+        return Ok(Reply::Return(TRUE));
+    }
+    match win.gdi.get(object) {
+        None => return Ok(Reply::Return(FALSE)),
+        Some(Object::Dc(_)) => return Err(unsupported(API, "DC のハンドル")),
+        Some(Object::Bitmap(_, Some(_))) => return Err(unsupported(API, "DC に選んであるビットマップ")),
+        Some(Object::Brush(_)) if win.gdi.brush_in_use(object) => return Err(unsupported(API, "DC に選んであるブラシ")),
+        Some(Object::Bitmap(_, None) | Object::Brush(_)) => {}
+    }
+    if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = win.gdi.remove(object) {
+        win.unmap(env, dib.bits, dib.mapped)?;
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+fn get_object_a(win: &mut Windows, env: &mut Env<'_>, _: At, [object, size, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "GetObjectA";
+    let dib = match win.gdi.bitmap(Hgdi(object)) {
+        Some(Bitmap::Dib(dib)) => dib.clone(),
+        Some(Bitmap::Default) => return Err(unsupported(API, "既定の 1 ビットのビットマップ")),
+        None => return Err(unsupported(API, "ビットマップ以外のオブジェクト")),
+    };
+    if out == 0 {
+        return Err(unsupported(API, "出力先が NULL"));
+    }
+    if size != BITMAP_LEN {
+        return Err(unsupported(API, "BITMAP 以外の大きさ (DIBSECTION など)"));
+    }
+    // 高さは向きに関わらず正 (Windows 実機)。行の幅は 4 バイトの境へ揃えた DIB の行の幅。
+    let layout = dib.layout;
+    let planes_bits = u32::from(layout.depth().bits()) << 16 | 1;
+    let words = [0, layout.width(), layout.height(), layout.stride(), planes_bits, dib.bits.get()];
+    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    if !write_guest(win, env, out, &bytes)? {
+        return Err(unsupported(API, "書けない出力先"));
+    }
+    Ok(Reply::Return(BITMAP_LEN))
+}
+
+fn create_solid_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [color]: [u32; 1]) -> Result<Reply, End> {
+    let color = Rgb::from_colorref(color).ok_or(unsupported("CreateSolidBrush", "PALETTEINDEX・PALETTERGB の色"))?;
+    let handle = win.gdi.insert(Object::Brush(Brush::Solid(color))).ok_or(End::Limit(Resource::Objects))?;
+    Ok(Reply::Return(handle.0))
+}
+
+fn get_stock_object(win: &mut Windows, _: &mut Env<'_>, _: At, [index]: [u32; 1]) -> Result<Reply, End> {
+    let handle = win.gdi.stock(index).ok_or(unsupported("GetStockObject", "ブラシ以外の標準のオブジェクト"))?;
+    Ok(Reply::Return(handle.0))
+}
+
+/// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
+fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
+    let state = dc_of(win, api, dc)?;
+    let dib = win.gdi.dib_of(&state).ok_or(unsupported(api, "色表の無い DIB"))?;
+    if dib.layout.depth() != Depth::Indexed8 {
+        return Err(unsupported(api, "色表の無い DIB"));
+    }
+    let first = host_len(start);
+    let end = first.checked_add(host_len(count)).filter(|end| *end <= dib.palette.len()).ok_or(unsupported(api, "色表を超える範囲"))?;
+    Ok((state.bitmap, first, end))
+}
+
+fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "SetDIBColorTable";
+    let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
+    let bytes = read_guest(win, env, colors, end.saturating_sub(first).saturating_mul(4))?.ok_or(unsupported(API, "読めない色"))?;
+    let palette = win.gdi.palette_mut(bitmap).ok_or(state("色表が無い"))?;
+    for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
+        *slot = Quad::from_bytes(*quad);
+    }
+    Ok(Reply::Return(count))
+}
+
+fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "GetDIBColorTable";
+    let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
+    let palette = match win.gdi.bitmap(bitmap) {
+        Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
+        Some(Bitmap::Default) | None => return Err(state("色表が無い")),
+    };
+    let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
+    if !write_guest(win, env, colors, &bytes)? {
+        return Err(unsupported(API, "書けない出力先"));
+    }
+    Ok(Reply::Return(count))
+}

@@ -129,7 +129,17 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   GetModuleHandleA は台帳 (docs/apis.toml) にある。guest/window.c の出力は Windows 実機
   (guest/window.golden、CI の windows ジョブ)・sake の実ホスト・偽ホスト (任意の速さ)・翻訳した
   実行・Node で一致する。実機で分かったこと: DestroyWindow は WM_DESTROY の前に 0x0090 を送り、
-  DispatchMessageA は TIMERPROC の EAX を返す。台帳に USER-1、lint user-default。
+  DispatchMessageA は TIMERPROC の EAX を返す。KillTimer は無いタイマで最後のエラーを変えない。
+  台帳に USER-1、lint user-default。
+- C2 (済): GDI と DIB。crates/sake/src/win/gdi がメモリ DC・DIB セクション (8・16・24・32 ビット、
+  向きと 4 バイトの境の行の幅)・ブラシ・原点・clip を持ち、画素はゲストのメモリだけに置いて
+  関数ごとに行の帯を読み書きする (直接の書き込みとの同期)。画素の規則は gdi/surface.rs (純粋)。
+  gdi32 の 19 関数と user32 の FillRect は台帳にある。guest/gdi.c の出力は実機・実ホスト・
+  偽ホスト・翻訳した実行・Node で一致する。実機で分かったこと: ROP は 32 ビットの上の 8 ビットも
+  含む生の画素のビット演算 (WHITENESS は 0xFFFFFFFF、ブラシの色の上の 8 ビットは 0)、GetPixel は
+  上の 8 ビットを捨てる、GetObjectA の高さは常に正、色表の違う 8 ビットの間の転送は最も近い色の
+  番号を通す、IntersectClipRect は空でなければ COMPLEXREGION を返す、標準のオブジェクトの
+  DeleteObject は TRUE。台帳に GDI-1、lint verified-lines (台帳の verified が golden の行を指す)。
 
 ## 進め方
 

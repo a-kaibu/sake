@@ -206,9 +206,6 @@ pub(super) fn kill_timer(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, id
     {
         return Ok(reply);
     }
-    if win.user.kill_timer(at.thread, hwnd, id) {
-        Ok(Reply::Return(TRUE))
-    } else {
-        win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE)
-    }
+    // 無いタイマでは FALSE を返し、最後のエラーは変えない (Windows 実機)。
+    Ok(Reply::Return(if win.user.kill_timer(at.thread, hwnd, id) { TRUE } else { FALSE }))
 }

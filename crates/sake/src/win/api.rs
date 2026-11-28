@@ -95,8 +95,8 @@ pub static APIS: [Api; 16] = [
     api!("kernel32", "GetModuleHandleA", get_module_handle_a, 1),
 ];
 
-/// 関数の表 (kernel32 と user32)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 2] = [&APIS, &super::user::api::APIS];
+/// 関数の表 (kernel32・user32・gdi32)。境界の入口は (表の番号、表の中の位置) で関数を指す。
+pub static TABLES: [&[Api]; 3] = [&APIS, &super::user::api::APIS, &super::gdi::api::APIS];
 
 /// 表の中の関数を探す。
 #[must_use]

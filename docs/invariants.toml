@@ -176,7 +176,7 @@ id = "NODE-1"
 statement = "Node (V8) のホストで、翻訳したブロックを V8 で動かした実行は、同じ Wasm の中の参照実行器と同じ出力・終了コード・命令の数になり、縦断シナリオは Windows 実機の出力と一致する。"
 owner = "crates/sake-node/src/engine.rs"
 types = "Rust と JavaScript の関数の名前と状態の記憶の位置は node-contract が照合する。ゲストのメモリはブロックの呼び出しの間だけ貸し (Lent)、返る前に外す。store の結果は Stored::of (jit-store)。"
-tests = ["crates/sake-node/tests/node.rs::the_node_host_matches_windows_with_v8_compiled_blocks", "crates/sake-node/tests/node.rs::exiting_during_a_read_on_node_gives_the_same_run", "crates/sake-node/tests/node.rs::the_window_scenario_on_node_matches_windows"]
+tests = ["crates/sake-node/tests/node.rs::the_node_host_matches_windows_with_v8_compiled_blocks", "crates/sake-node/tests/node.rs::exiting_during_a_read_on_node_gives_the_same_run", "crates/sake-node/tests/node.rs::the_window_scenario_on_node_matches_windows", "crates/sake-node/tests/node.rs::the_gdi_scenario_on_node_matches_windows"]
 proofs = []
 shown = "縦断シナリオと読み出し中の終了で、V8 の上の翻訳した実行と参照実行器が一致し、Windows の出力と同じ。全ての命令を翻訳したコードが実行した。"
 not_shown = "ブラウザのホスト (記憶域とコンソールが違う) は扱わない。Node の版による違いは CI の Node の版だけで確かめる。"
@@ -190,3 +190,21 @@ tests = ["crates/sake/tests/messages.rs::taking_follows_the_windows_order", "cra
 proofs = []
 shown = "無作為な投函・終了・タイマ・時刻の列で順序の規則が成り立つ。ウィンドウの縦断シナリオ (作成・破棄の順序、再入、範囲の指定、タイマのまとめ、TIMERPROC、WM_QUIT) が、任意の命令の速さと書き込みの遅れで Windows 実機の出力と一致する。"
 not_shown = "別のスレッドのウィンドウへの送信、入力・描画のメッセージ (WM_PAINT など) は扱わない (段階 C2・C4)。"
+
+[[invariant]]
+id = "GDI-1"
+statement = "DIB の画素はゲストのメモリにだけあり、GDI の関数は呼ぶたびにそのメモリの行の帯を読んで書く。画素 (x, y) は DIB の先頭から (向きで決まる行 × 4 バイトの境へ揃えた行の幅 + x × 画素のバイト数) にある。ROP は生の画素のビットごとの三項の演算で、形式の違う転送と 8 ビットへの色は色表の最も近い色 (二乗の距離、同じなら小さい番号) を通す。"
+owner = "crates/sake/src/win/gdi/surface.rs"
+types = "Layout は作るときに行の幅と全体の大きさを確かめ、フィールドは非公開。画素の位置は Band だけが計算する。画素の形式は Depth の網羅した match、色は上の 8 ビットが 0 の Rgb、ハンドルは Hgdi。台帳の verified は golden に実在する行を指す (lint verified-lines)。"
+tests = [
+    "crates/sake/tests/gdi.rs::bands_follow_the_row_order",
+    "crates/sake/tests/gdi.rs::colors_round_trip",
+    "crates/sake/tests/gdi.rs::the_nearest_color_is_nearest",
+    "crates/sake/tests/gdi.rs::rop3_matches_the_named_operations",
+    "crates/sake/tests/gdi.rs::intersection_is_the_common_points",
+    "crates/sake/tests/gdi.rs::the_gdi_scenario_matches_windows",
+    "crates/sake/tests/translated.rs::the_gdi_scenario_translated_matches_windows",
+]
+proofs = []
+shown = "無作為な大きさ・向き・形式・帯で画素の位置が模型と一致し、色の変換が往復し、名前のある ROP が式と一致する。GDI の縦断シナリオ (32・24・16・8 ビット、ROP、点、原点、clip、色表、直接の書き込み、重なる転送) が、解釈と翻訳した実行と Node で Windows 実機の画素と一致する。"
+not_shown = "1・4 ビットの DIB、BI_BITFIELDS、拡大縮小 (StretchBlt)、領域 (HRGN)、ペン・文字・線の描画、ウィンドウの DC は扱わない (段階 C5 以降)。最も近い色の同じ距離の場合の選び方は実機で確かめていない。"
