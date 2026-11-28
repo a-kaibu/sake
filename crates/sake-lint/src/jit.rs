@@ -114,6 +114,20 @@ pub fn jit_tier(repo: &Repo, report: &mut Report) {
     if !repo.has(TIER) {
         report.add(TIER, 1, "最適化の段が無い");
     }
+    // 書き戻しの削減は、繰り返しが入口の値のまま残す欄 (kept) にだけ効く。値が入口の値に見えても、
+    // 繰り返しが変える欄を書かずに抜けると、記憶には最初の周の値が残る。
+    let text = repo.text(TIER);
+    if !text.contains("if !(self.kept(index) && self.entry_value(index, value)) {") {
+        report.add(TIER, 1, "statepoint で抜けるとき、繰り返しが残す欄 (kept) でない欄を書き戻さないことがある");
+    }
+    if text.matches("if !self.kept(index) {").count() != 2 {
+        report.add(TIER, 1, "周の入口で抜けるときと次の周へ移るとき、繰り返しが残す欄 (kept) だけを飛ばしていない");
+    }
+}
+
+/// 入口の値に見える値を、繰り返しが変える欄でも書き戻さない。
+pub(crate) fn unkept_writeback(repo: &mut Repo) {
+    repo.edit(TIER, |text| text.replace(&["if !(self.kept(index) && self.entry_", "value(index, value)) {"].concat(), "if !self.entry_value(index, value) {"));
 }
 
 /// 翻訳の置き場。

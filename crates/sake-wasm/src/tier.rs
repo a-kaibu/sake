@@ -12,6 +12,7 @@
 //! - 最後の命令がブロックの先頭へ戻る (自分への直接分岐) とき、実行量が残っていれば、返らずに
 //!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
 
+use sake_cpu::Reg;
 use sake_ssa::ir::{Bin, Block, Effect, Input, Node, State, Value};
 use wasm_encoder::Instruction;
 
@@ -34,6 +35,9 @@ struct Tier<'a> {
     main: Vec<bool>,
     /// 作業用の局所変数。
     status: u32,
+    /// レジスタ 8 つと EFLAGS (添字 8) のうち、最後の statepoint が入口の値のまま残すもの。どの周の
+    /// 入口でも記憶の値と同じなので、その値で抜けるときは記憶へ書き戻さない。
+    kept: [bool; 9],
 }
 
 /// 値の局所変数。
@@ -96,7 +100,38 @@ const fn input_offset(input: Input) -> u32 {
     }
 }
 
+/// 入口で読み、抜けるときに書く状態の欄: レジスタ 8 つ (番号の順) と EFLAGS (添字 8)。
+const STATE_SLOTS: [(u32, u32); 9] = [
+    (0, abi::REGS),
+    (1, abi::REGS.saturating_add(4)),
+    (2, abi::REGS.saturating_add(8)),
+    (3, abi::REGS.saturating_add(12)),
+    (4, abi::REGS.saturating_add(16)),
+    (5, abi::REGS.saturating_add(20)),
+    (6, abi::REGS.saturating_add(24)),
+    (7, abi::REGS.saturating_add(28)),
+    (8, abi::FLAGS),
+];
+
+/// 欄 `index` の入口の値。
+fn entry_input(index: u32) -> Option<Input> {
+    if index == 8 {
+        return Some(Input::Flags);
+    }
+    Reg::ALL.into_iter().find(|reg| reg.number() == index).map(Input::Reg)
+}
+
 impl Tier<'_> {
+    /// 欄 `index` を最後の statepoint が入口の値のまま残すか。
+    fn kept(&self, index: u32) -> bool {
+        usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
+    }
+
+    /// 値 `value` が欄 `index` の入口の値そのものか。
+    fn entry_value(&self, index: u32, value: Value) -> bool {
+        entry_input(index).is_some_and(|input| self.block.nodes.get(value.index()) == Some(&Node::Input(input)))
+    }
+
     fn op(&mut self, instruction: Instruction<'static>) {
         self.code.push(instruction);
     }
@@ -152,14 +187,13 @@ impl Tier<'_> {
     /// `code` で返る。本筋で計算していない値は、ここで計算する。
     fn exit(&mut self, state: Option<State>, steps: u32, code: Code) {
         if state.is_none() {
-            for index in 0..8u32 {
-                self.konst(0);
-                self.op(Instruction::LocalGet(ENTRY.saturating_add(index)));
-                self.op(Instruction::I32Store(at_state(abi::REGS.saturating_add(index.saturating_mul(4)))));
+            for (index, offset) in STATE_SLOTS {
+                if !self.kept(index) {
+                    self.konst(0);
+                    self.op(Instruction::LocalGet(ENTRY.saturating_add(index)));
+                    self.op(Instruction::I32Store(at_state(offset)));
+                }
             }
-            self.konst(0);
-            self.op(Instruction::LocalGet(ENTRY_FLAGS));
-            self.op(Instruction::I32Store(at_state(abi::FLAGS)));
             self.konst(0);
             self.konst(self.block.start);
             self.op(Instruction::I32Store(at_state(abi::EIP)));
@@ -172,16 +206,16 @@ impl Tier<'_> {
                     self.compute(at);
                 }
             }
-            for (index, value) in (0u32..).zip(state.regs) {
-                self.konst(0);
-                self.op(Instruction::LocalGet(local(value)));
-                self.op(Instruction::I32Store(at_state(abi::REGS.saturating_add(index.saturating_mul(4)))));
+            for ((index, offset), value) in STATE_SLOTS.into_iter().zip(state.regs.into_iter().chain([state.flags])) {
+                if !(self.kept(index) && self.entry_value(index, value)) {
+                    self.konst(0);
+                    self.op(Instruction::LocalGet(local(value)));
+                    self.op(Instruction::I32Store(at_state(offset)));
+                }
             }
-            for (value, offset) in [(state.flags, abi::FLAGS), (state.eip, abi::EIP)] {
-                self.konst(0);
-                self.op(Instruction::LocalGet(local(value)));
-                self.op(Instruction::I32Store(at_state(offset)));
-            }
+            self.konst(0);
+            self.op(Instruction::LocalGet(local(state.eip)));
+            self.op(Instruction::I32Store(at_state(abi::EIP)));
         }
         self.konst(0);
         self.op(Instruction::LocalGet(DONE));
@@ -268,12 +302,12 @@ impl Tier<'_> {
         self.op(Instruction::I64GtU);
         self.op(Instruction::I32And);
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
-        for (index, value) in (0u32..).zip(state.regs) {
-            self.op(Instruction::LocalGet(local(value)));
-            self.op(Instruction::LocalSet(ENTRY.saturating_add(index)));
+        for (index, value) in (0u32..).zip(state.regs.into_iter().chain([state.flags])) {
+            if !self.kept(index) {
+                self.op(Instruction::LocalGet(local(value)));
+                self.op(Instruction::LocalSet(ENTRY.saturating_add(index)));
+            }
         }
-        self.op(Instruction::LocalGet(local(state.flags)));
-        self.op(Instruction::LocalSet(ENTRY_FLAGS));
         self.op(Instruction::LocalGet(DONE));
         self.op(Instruction::I64Const(i64::from(count)));
         self.op(Instruction::I64Add);
@@ -302,8 +336,14 @@ pub fn module(block: &Block) -> Option<Vec<u8>> {
     reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(last.after.values()), &mut main);
     let values = u32::try_from(block.nodes.len()).ok()?;
     let status = FIRST_VALUE.saturating_add(values);
-    let mut tier = Tier { block, code: Vec::new(), done: alloc_flags(block.nodes.len()), main, status };
-    for (index, offset) in (0..8u32).map(|index| (index, abi::REGS.saturating_add(index.saturating_mul(4)))).chain([(8, abi::FLAGS)]) {
+    let mut tier = Tier { block, code: Vec::new(), done: alloc_flags(block.nodes.len()), main, status, kept: [false; 9] };
+    for ((index, _), value) in STATE_SLOTS.into_iter().zip(last.after.regs.into_iter().chain([last.after.flags])) {
+        let kept = tier.entry_value(index, value);
+        if let Some(slot) = usize::try_from(index).ok().and_then(|at| tier.kept.get_mut(at)) {
+            *slot = kept;
+        }
+    }
+    for (index, offset) in STATE_SLOTS {
         tier.konst(0);
         tier.op(Instruction::I32Load(at_state(offset)));
         tier.op(Instruction::LocalSet(ENTRY.saturating_add(index)));

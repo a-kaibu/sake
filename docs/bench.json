@@ -18,15 +18,15 @@
         "translated": 129,
         "invalidated": 22,
         "blocks": 107,
-        "wasm_bytes": 142443,
-        "engine_bytes": 152718,
+        "wasm_bytes": 141287,
+        "engine_bytes": 150468,
         "peak_guest_bytes": 2195456,
         "memory_calls": 199696,
         "helper_calls": 1523,
         "block_calls": 691,
-        "load_ms": 4.53918,
-        "run_ms": 47.636957,
-        "instantiate_ms": 2.438286
+        "load_ms": 5.079904,
+        "run_ms": 47.128957,
+        "instantiate_ms": 2.360941
       }
     },
     "headless_reference": {
@@ -43,8 +43,8 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 3.051525,
-        "run_ms": 131.236443,
+        "load_ms": 3.44156,
+        "run_ms": 135.125153,
         "instantiate_ms": 0
       }
     }

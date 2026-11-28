@@ -46,31 +46,86 @@ proptest! {
 }
 
 
+/// `code` を CODE に置き、`start` から実行量 `budget` で、一度目 (最適化の段へ上がる) と二度目 (その段で
+/// 走る) のどちらも参照実行器と等しいことを確かめる。統括を返す。
+fn loop_matches(code: &[u8], start: sake_cpu::Cpu, budget: u64) -> Jit {
+    let mut ram = super::harness::Ram::new(false);
+    ram.bytes[..code.len()].copy_from_slice(code);
+    let mut translator = eager();
+    let (mut cpu, mut memory) = (start, ram.clone());
+    let expected = sake_cpu::exec::run(&mut cpu, &mut memory, None, budget);
+    for _ in 0..2 {
+        let (mut got_cpu, mut got_memory) = (start, ram.clone());
+        let got = translator.run(&mut got_cpu, &mut got_memory, None, budget).unwrap();
+        assert_eq!((got, got_cpu), (expected, cpu), "実行量 {budget}");
+        assert!(got_memory == memory);
+    }
+    translator
+}
+
 /// 自分へ戻る短い繰り返し (`add eax, ecx; dec ecx; jnz 先頭`) は、最適化の段の一度の呼び出しの中で
 /// 何周も回り、どの実行量・回数でも参照実行器と等しい。
 #[test]
 fn a_loop_to_its_own_start_runs_many_rounds_in_one_call() {
-    use sake_cpu::exec::run;
     use sake_cpu::{Cpu, Reg};
-    let code = [0x01, 0xC8, 0x49, 0x75, 0xFB, 0xF4];
     for (rounds, budget) in [(1u32, 100u64), (2, 100), (1000, 5000), (1000, 2999), (1000, 3000), (1000, 3001), (5000, 7)] {
-        let mut ram = super::harness::Ram::new(false);
-        ram.bytes[..code.len()].copy_from_slice(&code);
         let mut start = Cpu::new(super::harness::CODE);
         start.set_reg(Reg::Ecx, rounds);
-        let mut translator = eager();
-        let (mut cpu, mut memory) = (start, ram.clone());
-        let expected = run(&mut cpu, &mut memory, None, budget);
-        // 一度目で最適化の段へ上がり、二度目はその段で走る。
-        for _ in 0..2 {
-            let (mut got_cpu, mut got_memory) = (start, ram.clone());
-            let got = translator.run(&mut got_cpu, &mut got_memory, None, budget).unwrap();
-            assert_eq!((got, got_cpu), (expected, cpu), "{rounds} 周、実行量 {budget}");
-            assert!(got_memory == memory);
-        }
+        let translator = loop_matches(&[0x01, 0xC8, 0x49, 0x75, 0xFB, 0xF4], start, budget);
         let stats = translator.stats();
         if rounds == 1000 && budget >= 3000 {
             assert!(stats.calls < 50, "{rounds} 周で {} 回呼んだ", stats.calls);
         }
+    }
+}
+
+/// 抜ける statepoint で入口の値のままのレジスタも、繰り返しが変えるなら書き戻す。`nop; inc eax;
+/// dec ecx; jnz 先頭` で、二周目より後に `nop` の後で尽きる (EAX は周の入口の値のままだが、記憶の
+/// 値より進んでいる)。どの実行量でも参照実行器と等しい。
+#[test]
+fn an_exit_writes_back_what_the_loop_changed() {
+    use sake_cpu::{Cpu, Reg};
+    for budget in 1u64..40 {
+        let mut start = Cpu::new(super::harness::CODE);
+        start.set_reg(Reg::Ecx, 6);
+        start.set_reg(Reg::Ebx, 0x1234_5678);
+        loop_matches(&KEEPS_EBX, start, budget);
+    }
+}
+
+/// `nop; inc eax; dec ecx; jnz 先頭; hlt`。
+const KEEPS_EBX: [u8; 6] = [0x90, 0x40, 0x49, 0x75, 0xFB, 0xF4];
+
+/// 最適化の段の module が状態の欄 `offset` へ書く回数 (i32.store の数)。
+fn stores_to(wasm: &[u8], offset: u32) -> usize {
+    let mut count = 0usize;
+    for payload in wasmparser::Parser::new(0).parse_all(wasm) {
+        let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+        let mut reader = body.get_operators_reader().unwrap();
+        while !reader.eof() {
+            if let wasmparser::Operator::I32Store { memarg } = reader.read().unwrap()
+                && memarg.offset == u64::from(offset)
+            {
+                count = count.wrapping_add(1);
+            }
+        }
+    }
+    count
+}
+
+/// 繰り返しが入口の値のまま残すレジスタ (`nop; inc eax; dec ecx; jnz 先頭` の EBX) は、どの抜け道でも
+/// 記憶へ書き戻さない。変えるレジスタ (EAX・ECX) と EFLAGS は抜け道ごとに書く。
+#[test]
+fn registers_the_loop_keeps_are_not_written_back() {
+    let mut ram = super::harness::Ram::new(false);
+    ram.bytes[..KEEPS_EBX.len()].copy_from_slice(&KEEPS_EBX);
+    let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, super::harness::CODE, None));
+    let wasm = sake_wasm::tier::module(&block).unwrap();
+    let slot = |reg: sake_cpu::Reg| sake_wasm::abi::REGS.wrapping_add(reg.number().wrapping_mul(4));
+    for kept in [sake_cpu::Reg::Ebx, sake_cpu::Reg::Edx, sake_cpu::Reg::Esp, sake_cpu::Reg::Ebp, sake_cpu::Reg::Esi, sake_cpu::Reg::Edi] {
+        assert_eq!(stores_to(&wasm, slot(kept)), 0, "{kept:?}");
+    }
+    for changed in [slot(sake_cpu::Reg::Eax), slot(sake_cpu::Reg::Ecx), sake_wasm::abi::FLAGS] {
+        assert!(stores_to(&wasm, changed) >= 4, "{changed}");
     }
 }

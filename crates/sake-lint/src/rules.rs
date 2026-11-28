@@ -265,11 +265,12 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "jit-tier",
-        about: "最適化の段 (sake-wasm の tier.rs) は演算の import を呼ばず、メモリの読み書きの import だけを使う",
+        about: "最適化の段 (sake-wasm の tier.rs) は演算の import を呼ばずメモリの読み書きの import だけを使い、繰り返しが残す欄だけ書き戻しを飛ばす",
         check: jit::jit_tier,
         breaks: &[
             |repo| repo.append(jit::TIER, "fn add(t: &mut Tier<'_>) { t.op(Instruction::Call(Import::Add.index())); }"),
             |repo| repo.remove(jit::TIER),
+            jit::unkept_writeback,
         ],
     },
     Rule {
