@@ -28,6 +28,7 @@ use sake_cpu::Cpu;
 
 use crate::abi::{Code, Running, Span, Watch, trap_from};
 use crate::emit::{TargetProfile, Tiering};
+use crate::head::Head;
 use crate::translate::{Block, ends_block, translate};
 
 /// 頁の世代: 対応か保護が変わるたびに `map` が、内容が変わるたびに `contents` が進む。
@@ -261,13 +262,15 @@ pub struct Translator<E, M> {
     /// 上限 ([`Limits::blocks`]) を超えるときは空にする (置き場と同じく、残す入口を選ばない)。
     cold: BTreeMap<u32, u32>,
     stats: Stats,
+    /// ブロックの module の頭 (最初に翻訳するときに作る)。
+    head: Option<Head>,
 }
 
 impl<E, M> Translator<E, M> {
     /// `engine` で動かす。
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
         let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0 };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, cold: BTreeMap::new(), stats }
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, cold: BTreeMap::new(), stats, head: None }
     }
 
     /// 実行した命令の内訳。
@@ -429,13 +432,14 @@ impl<E, M> Translator<E, M> {
         if self.limits.blocks == 0 {
             return Ok(false);
         }
+        let head = self.head.get_or_insert_with(Head::new);
         let (block, tier) = match self.profile.tiering {
-            Tiering::Baseline => (translate(bus, eip, gate, self.profile), Tier::Settled),
-            Tiering::After(_) => (translate(bus, eip, gate, self.profile), Tier::Baseline(0)),
-            Tiering::Direct => match lift(bus, eip, gate) {
+            Tiering::Baseline => (translate(bus, eip, gate, self.profile, head), Tier::Settled),
+            Tiering::After(_) => (translate(bus, eip, gate, self.profile, head), Tier::Baseline(0)),
+            Tiering::Direct => match lift(bus, eip, gate, head) {
                 Lifted::Block(block) => (Some(block), Tier::Optimized),
-                Lifted::Unlifted => (translate(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }), Tier::Settled),
-                Lifted::Unemitted => (translate(bus, eip, gate, self.profile), Tier::Settled),
+                Lifted::Unlifted => (translate(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head), Tier::Settled),
+                Lifted::Unemitted => (translate(bus, eip, gate, self.profile, head), Tier::Settled),
             },
         };
         let Some(block) = block else { return Ok(false) };
@@ -489,7 +493,7 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         entry.tier = Tier::Settled;
-        let block = match lift(bus, eip, gate) {
+        let block = match lift(bus, eip, gate, self.head.get_or_insert_with(Head::new)) {
             Lifted::Block(block) => block,
             // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
             // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。
@@ -517,7 +521,7 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         let single = TargetProfile { block_limit: 1, ..self.profile };
-        let Some(block) = translate(bus, eip, gate, single) else { return Ok(()) };
+        let Some(block) = translate(bus, eip, gate, single, self.head.get_or_insert_with(Head::new)) else { return Ok(()) };
         self.discard::<B>(eip);
         self.stats.translated = self.stats.translated.saturating_add(1);
         self.load(bus, block, gate, Tier::Settled)?;
@@ -536,13 +540,15 @@ enum Lifted {
 }
 
 /// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で訳す。
-fn lift<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>) -> Lifted {
+fn lift<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>, head: &Head) -> Lifted {
     let simple = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(bus, eip, gate));
-    let lifted = sake_ssa::simplify::simplify(&sake_ssa::dedupe::dedupe_loads(&simple));
+    let deduped = sake_ssa::dedupe::dedupe_loads(&simple);
+    // 除いた読み出しが無ければ、簡約し直しても変わらない (簡約は二度しても同じ、sake-ssa の試験)。
+    let lifted = if deduped.effects.len() == simple.effects.len() { simple } else { sake_ssa::simplify::simplify(&deduped) };
     if lifted.steps.is_empty() {
         return Lifted::Unlifted;
     }
-    let Some(wasm) = crate::tier::module(&lifted) else { return Lifted::Unemitted };
+    let Some(wasm) = crate::tier::module(head, &lifted) else { return Lifted::Unemitted };
     Lifted::Block(Block { start: eip, end: lifted.end, insts: lifted.steps.len(), bytes: lifted.end.wrapping_sub(eip), wasm })
 }
 

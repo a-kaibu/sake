@@ -20,15 +20,16 @@
 
 mod ops;
 
-use crate::body::Body;
+use crate::body::{Body, unsigned, unsigned_len};
+use crate::head::Head;
 
 use std::collections::BTreeMap;
 
 use sake_cpu::inst::{Inst, MemRef, Seg};
 use sake_cpu::{Flags, Part, Reg, RegRef, Width};
 use wasm_encoder::{
-    BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
-    MemArg, MemoryType, Module, TypeSection, ValType,
+    BlockType, Instruction,
+    MemArg, MemoryType, TypeSection, ValType,
 };
 
 use crate::abi::{self, Code, Import, Stored};
@@ -503,7 +504,7 @@ impl TargetProfile {
 }
 
 /// 翻訳した命令の列 (`eip`、命令) から module を作る。`end` はブロックの後の EIP。
-pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
+pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     let mut emit = Emit::new();
     let start = insts.first().map_or(end, |(eip, _)| *eip);
     emit.op(Instruction::Block(BlockType::Empty));
@@ -549,14 +550,14 @@ pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     body.push(Instruction::End);
     body.push(Instruction::LocalGet(CODE));
     body.push(Instruction::End);
-    wrap(&body, emit.max_temp.saturating_sub(STEPS.saturating_add(1)))
+    wrap(head, &body, emit.max_temp.saturating_sub(STEPS.saturating_add(1)))
 }
 
 /// `env.chain` の関数の番号と型の番号 (演算とメモリの import の後)。
-const CHAIN_FUNCTION: u32 = 17;
+pub(crate) const CHAIN_FUNCTION: u32 = 17;
 const _: () = assert!(Import::ALL.len() == 17, "CHAIN_FUNCTION は演算とメモリの import の関数の数");
 /// `run` の型の番号と関数の番号 (`env.chain` の後)。
-const RUN_TYPE: u32 = CHAIN_FUNCTION + 1;
+pub(crate) const RUN_TYPE: u32 = CHAIN_FUNCTION + 1;
 
 /// 入口: 状態の記憶の [`abi::RUNNING`] に、このブロックの先頭 `start` を書く。
 pub(crate) fn enter(body: &mut Body, start: u32) {
@@ -593,31 +594,33 @@ pub(crate) fn import_type(types: &mut TypeSection, import: Import) {
     types.ty().function(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
 }
 
-/// 関数 `run` の本体 `body` (局所変数は引数 0 の後に i64 を一つ、i32 を `i32_locals` 個) から
-/// module を作る。import は全ての関数 ([`Import::ALL`])、状態の記憶 (記憶 0)、速い経路の表と
-/// ゲストのメモリの領域のある記憶 `env.guest` (記憶 1、[`crate::fast`])、つなぎの表。
-pub(crate) fn wrap(body: &Body, i32_locals: u32) -> Vec<u8> {
-    let mut types = TypeSection::new();
-    let mut imports = ImportSection::new();
-    imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
-    imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
-    for (index, import) in Import::ALL.iter().enumerate() {
-        import_type(&mut types, *import);
-        imports.import("env", import.name(), EntityType::Function(u32::try_from(index).unwrap_or(0)));
-    }
-    types.ty().function(crate::chain::PARAMS, crate::chain::RESULTS);
-    imports.import("env", crate::chain::EXPORT, EntityType::Function(CHAIN_FUNCTION));
-    let run_type = RUN_TYPE;
-    types.ty().function([ValType::I64], [ValType::I32]);
-    let mut functions = FunctionSection::new();
-    functions.function(run_type);
-    let mut exports = ExportSection::new();
-    exports.export("run", ExportKind::Func, run_type);
-    let mut function = Function::new([(1, ValType::I64), (i32_locals, ValType::I32)]);
-    function.raw(body.bytes().iter().copied());
-    let mut code = CodeSection::new();
-    code.function(&function);
-    let mut module = Module::new();
-    module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
-    module.finish()
+/// 関数 `run` の本体 `body` (局所変数は引数 0 の後に i64 を一つ、i32 を `i32_locals` 個) を頭 `head`
+/// の後に足して module を作る。
+pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
+    let code = body.bytes();
+    let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);
+    // 局所変数の宣言: 二組 (i64 を一つ、i32 を i32_locals 個)。
+    let locals_len = 4u64.saturating_add(unsigned_len(u64::from(i32_locals)));
+    let function_len = locals_len.saturating_add(code_len);
+    let section_len = 1u64.saturating_add(unsigned_len(function_len)).saturating_add(function_len);
+    let total = u64::try_from(head.bytes().len()).unwrap_or(u64::MAX).saturating_add(6).saturating_add(section_len);
+    let mut module = Vec::with_capacity(usize::try_from(total).unwrap_or(0));
+    module.extend_from_slice(head.bytes());
+    module.push(CODE_SECTION);
+    unsigned(&mut module, section_len);
+    unsigned(&mut module, 1);
+    unsigned(&mut module, function_len);
+    unsigned(&mut module, 2);
+    unsigned(&mut module, 1);
+    module.push(I64_TYPE);
+    unsigned(&mut module, u64::from(i32_locals));
+    module.push(I32_TYPE);
+    module.extend_from_slice(code);
+    module
 }
+
+/// code section の番号。
+const CODE_SECTION: u8 = 10;
+/// 値の型 i64 と i32 の符号。
+const I64_TYPE: u8 = 0x7E;
+const I32_TYPE: u8 = 0x7F;

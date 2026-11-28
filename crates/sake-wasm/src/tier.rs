@@ -19,6 +19,7 @@ use wasm_encoder::Instruction;
 
 use crate::abi::{self, Code, Import, Stored};
 use crate::body::Body;
+use crate::head::Head;
 use crate::emit::{at, wrap};
 
 /// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
@@ -346,7 +347,7 @@ fn at_state(offset: u32) -> wasm_encoder::MemArg {
 
 /// ブロック `block` (約束の成り立つもの) の module。命令が一つも無ければ `None`。
 #[must_use]
-pub fn module(block: &Block) -> Option<Vec<u8>> {
+pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let times = block.times().filter(|_| block.well_formed())?;
     let last = block.steps.last()?;
     let count = u32::try_from(block.steps.len()).ok()?;
@@ -400,5 +401,5 @@ pub fn module(block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
-    Some(wrap(&tier.code, values.saturating_add(2).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
+    Some(wrap(head, &tier.code, values.saturating_add(2).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
 }

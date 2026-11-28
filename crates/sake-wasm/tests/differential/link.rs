@@ -170,9 +170,9 @@ fn imports(wasm: &[u8]) -> Vec<(String, String, bool)> {
 #[test]
 fn only_the_chain_module_imports_the_link_table() {
     let (mut ram, _) = program(&calls_and_returns());
-    let baseline = sake_wasm::translate::translate(&mut ram, CODE, None, sake_wasm::TargetProfile::BASELINE).unwrap().wasm;
+    let baseline = sake_wasm::translate::translate(&mut ram, CODE, None, sake_wasm::TargetProfile::BASELINE, &sake_wasm::head::Head::new()).unwrap().wasm;
     let lifted = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE + 10, None));
-    let optimized = sake_wasm::tier::module(&lifted).unwrap();
+    let optimized = sake_wasm::tier::module(&sake_wasm::head::Head::new(), &lifted).unwrap();
     for wasm in [&baseline, &optimized] {
         let imports = imports(wasm);
         assert!(imports.iter().all(|(_, _, table)| !table), "{imports:?}");

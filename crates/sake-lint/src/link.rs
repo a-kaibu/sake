@@ -121,10 +121,10 @@ fn link_table_owner(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: ブロックの module が表を import する。
 pub(crate) fn block_imports_table(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/emit.rs", |text| {
+    repo.edit("crates/sake-wasm/src/head.rs", |text| {
         text.replacen(
-            "    imports.import(\"env\", \"guest\", EntityType::Memory(crate::emit::SHARED_MEMORY));\n",
-            "    imports.import(\"env\", \"guest\", EntityType::Memory(crate::emit::SHARED_MEMORY));\n    imports.import(\"env\", \"links\", EntityType::Table(crate::chain::table_type()));\n",
+            "        imports.import(\"env\", \"guest\", EntityType::Memory(crate::emit::SHARED_MEMORY));\n",
+            "        imports.import(\"env\", \"guest\", EntityType::Memory(crate::emit::SHARED_MEMORY));\n        imports.import(\"env\", \"links\", EntityType::Table(crate::chain::table_type()));\n",
             1,
         )
     });

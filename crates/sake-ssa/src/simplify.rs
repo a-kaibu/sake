@@ -72,6 +72,12 @@ impl Hasher for Mix {
 }
 
 impl Seen {
+    /// `count` 個の値を、欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍以上)。
+    fn with_room(count: usize) -> Seen {
+        let size = count.saturating_mul(2).saturating_add(1).checked_next_power_of_two().unwrap_or(64).max(64);
+        Seen { slots: alloc::vec![0; size], len: 0 }
+    }
+
     /// `node` の欄の番号の始まり (欄の数 `mask + 1` は 2 の冪)。
     fn start(node: Node, mask: usize) -> usize {
         let mut mix = Mix::default();
@@ -202,8 +208,10 @@ impl Table {
         if let Some(Node::Bin(Bin::And, x, j)) = self.node(a)
             && let Some(j) = self.constant(j)
         {
+            // `j & k` が 0 や `x` の届くビットを覆うこともあるので、もう一度簡約する (しないと、二度目の
+            // 簡約が畳む値が残る)。
             let both = self.add(Node::Const(j & k));
-            return Some(self.add(Node::Bin(Bin::And, x, both)));
+            return Some(self.bin(Bin::And, x, both));
         }
         None
     }
@@ -234,7 +242,7 @@ impl Table {
 
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
 fn fold(block: &Block) -> Block {
-    let mut table = Table::default();
+    let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()) };
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
     let get = |map: &Vec<Value>, value: Value| map.get(value.index()).copied().unwrap_or(value);
     for node in &block.nodes {
@@ -286,7 +294,7 @@ fn sweep(block: &Block) -> Block {
         }
     }
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
-    let mut nodes = Vec::new();
+    let mut nodes = Vec::with_capacity(live.iter().filter(|keep| **keep).count());
     let get = |map: &Vec<Value>, value: Value| map.get(value.index()).copied().unwrap_or(value);
     for (node, keep) in block.nodes.iter().zip(&live) {
         map.push(Value(u32::try_from(nodes.len()).unwrap_or(u32::MAX)));

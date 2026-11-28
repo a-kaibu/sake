@@ -140,7 +140,7 @@ fn registers_the_loop_keeps_are_not_written_back() {
     let mut ram = super::harness::Ram::new(false);
     ram.bytes[..KEEPS_EBX.len()].copy_from_slice(&KEEPS_EBX);
     let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, super::harness::CODE, None));
-    let wasm = sake_wasm::tier::module(&block).unwrap();
+    let wasm = sake_wasm::tier::module(&sake_wasm::head::Head::new(), &block).unwrap();
     let slot = |reg: sake_cpu::Reg| sake_wasm::abi::REGS.wrapping_add(reg.number().wrapping_mul(4));
     for kept in [sake_cpu::Reg::Ebx, sake_cpu::Reg::Edx, sake_cpu::Reg::Esp, sake_cpu::Reg::Ebp, sake_cpu::Reg::Esi, sake_cpu::Reg::Edi] {
         assert_eq!(stores_to(&wasm, slot(kept)), 0, "{kept:?}");

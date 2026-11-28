@@ -4,6 +4,7 @@ use sake_cpu::exec::{Bus, Gate, fetch_decode};
 use sake_cpu::inst::{Inst, Op};
 
 use crate::emit::{self, TargetProfile};
+use crate::head::Head;
 
 /// 翻訳したブロック。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,7 +62,7 @@ pub(crate) const fn ends_block(op: Op) -> bool {
 
 /// `eip` から始まるブロックを翻訳する。最初の命令を読めない・解読できないなら `None`
 /// (その命令は参照実行器が実行し、止まる理由を出す)。
-pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile) -> Option<Block> {
+pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile, head: &Head) -> Option<Block> {
     let mut insts: Vec<(u32, Inst)> = Vec::new();
     let mut at = eip;
     let mut bytes = 0u32;
@@ -80,5 +81,5 @@ pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: Tar
     if insts.is_empty() {
         return None;
     }
-    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(&insts, at) })
+    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at) })
 }

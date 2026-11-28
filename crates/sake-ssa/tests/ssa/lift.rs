@@ -54,7 +54,13 @@ fn lifted_and_simplified_blocks_match_the_reference() {
         lifted = lifted.wrapping_add(block.nodes.len());
         kept = kept.wrapping_add(simple.nodes.len());
         compare(&simple, &case).unwrap_or_else(|error| panic!("種 {seed} (簡約): {error}"));
-        let deduped = simplify(&dedupe_loads(&simple));
+        // 簡約は二度しても同じで、除く読み出しの無い重複ロードの削減は何も変えない (統括は、除いた
+        // 読み出しが無ければ簡約し直さない)。
+        let again = simplify(&simple);
+        assert!(again == simple, "種 {seed}: 二度目の簡約でブロックが変わった\n{:?}\n{:?}", simple.nodes, again.nodes);
+        let removed = dedupe_loads(&simple);
+        assert!(removed.effects.len() < simple.effects.len() || removed == simple, "種 {seed}: 読み出しを除かずにブロックが変わった");
+        let deduped = simplify(&removed);
         compare(&deduped, &case).unwrap_or_else(|error| panic!("種 {seed} (重複ロードの削減): {error}"));
         for (name, simplified) in [("簡約", &simple), ("重複ロードの削減", &deduped)] {
             if let Some(twice) = shared_twice(simplified) {

@@ -8,6 +8,10 @@
 //!   命令の数だけ写し、Wasm と翻訳の手間の半分近くを占めた。
 //! - 簡約の共有の表は木の表 (`BTreeMap`) ではなくハッシュ表 (`Seen`)。木の表の比較と確保が簡約の
 //!   時間の半分近くだった。
+//! - ブロックの module の頭 (型・import・関数・export の section) は翻訳器が一度だけ作る (sake-wasm の
+//!   `Head`)。ブロックごとに作り直すと一つの module に三万命令ほどかかった。ブロックの module を作る
+//!   所 (emit.rs・tier.rs) は section を組み立てない。
+//! - 重複ロードの削減が読み出しを一つも除かなければ、簡約し直さない (簡約は二度しても同じ)。
 
 use crate::{Repo, Report, Rule};
 
@@ -15,10 +19,15 @@ const WASM: &str = "crates/sake-wasm/src/";
 const BODY: &str = "crates/sake-wasm/src/body.rs";
 const SIMPLIFY: &str = "crates/sake-ssa/src/simplify.rs";
 const TIER: &str = "crates/sake-wasm/src/tier.rs";
+const EMIT: &str = "crates/sake-wasm/src/emit.rs";
+const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
 /// 守る約束 (行の断片) と、外したときに起きること。
-const KEEPS: [(&str, &str, &str); 1] = [
+const KEEPS: [(&str, &str, &str); 2] = [
     (TIER, "    tier.op(Instruction::I64LtU);\n    tier.short_if();\n", "最適化の段が周の初めに実行量を確かめない"),
+    (DISPATCH, "if deduped.effects.len() == simple.effects.len() { simple }", "読み出しを除かなかったブロックも簡約し直す"),
 ];
+/// ブロックの module を作る所で組み立ててはならない section。
+const SECTIONS: [&str; 4] = ["TypeSection::new", "ImportSection::new", "ExportSection::new", "FunctionSection::new"];
 
 /// 命令の値の列を作らず、簡約は木の表を使わない。
 fn translator_cost(repo: &Repo, report: &mut Report) {
@@ -47,6 +56,13 @@ fn translator_cost(repo: &Repo, report: &mut Report) {
             report.add(TIER, at.saturating_add(1), "最適化の段が命令ごとの実行量の抜け道を作っている。周の初めに確かめて Code::Short で戻す");
         }
     }
+    for path in [EMIT, TIER] {
+        for (at, line) in repo.text(path).lines().enumerate() {
+            if SECTIONS.iter().any(|section| line.contains(section)) {
+                report.add(path, at.saturating_add(1), "ブロックごとに module の頭の section を組み立てている。翻訳器が一度だけ作る Head を使う");
+            }
+        }
+    }
     if !repo.text(SIMPLIFY).contains("    seen: Seen,") {
         report.add(SIMPLIFY, 1, "簡約の共有の表が Seen でない");
     }
@@ -67,10 +83,20 @@ fn budget_per_step(repo: &mut Repo) {
     repo.edit(TIER, |text| text.replacen("        for k in step.first..step.end {", "        tier.op(Instruction::LocalGet(0));\n        tier.exit_if(before, index, Code::Budget);\n        for k in step.first..step.end {", 1));
 }
 
+/// 自己試験: ブロックごとに module の頭を組み立てる。
+fn head_per_block(repo: &mut Repo) {
+    repo.edit(EMIT, |text| text.replacen("    let code = body.bytes();\n", "    let code = body.bytes();\n    let _types = TypeSection::new();\n", 1));
+}
+
+/// 自己試験: 読み出しを除かなくても簡約し直す。
+fn simplify_twice(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replacen("if deduped.effects.len() == simple.effects.len() { simple }", "if false { simple }", 1));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "translator-cost",
-    about: "翻訳器は命令の値の列を作らず関数の本体へその場で符号にし、簡約の共有の表はハッシュ表を使う。最適化の段は周の初めに実行量を確かめる",
+    about: "翻訳器は命令の値の列を作らず関数の本体へその場で符号にし、簡約の共有の表はハッシュ表を使う。最適化の段は周の初めに実行量を確かめる。module の頭は一度だけ作り、要らない二度目の簡約をしない",
     check: translator_cost,
-    breaks: &[instruction_list, tree_table, budget_per_step],
+    breaks: &[instruction_list, tree_table, budget_per_step, head_per_block, simplify_twice],
 };

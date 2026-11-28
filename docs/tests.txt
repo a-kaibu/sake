@@ -83,6 +83,8 @@ sake-wasm::differential cache::another_memory_with_the_same_generations_is_trans
 sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_within_the_limit
 sake-wasm::differential cold::every_run_matches_the_reference_from_cold_to_optimized
 sake-wasm::differential cold::rewriting_programs_match_from_cold_to_optimized
+sake-wasm::differential encoding::a_block_module_is_the_head_and_a_code_section_like_wasm_encoder
+sake-wasm::differential encoding::the_body_encodes_like_wasm_encoder
 sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path
 sake-wasm::differential fast::a_write_to_code_read_through_the_table_takes_the_slow_path
 sake-wasm::differential fast::baseline_blocks_with_the_fast_path_run_the_same

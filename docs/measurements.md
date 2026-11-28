@@ -265,3 +265,24 @@ lint jit-link は、ブロックの module・wasmi・JavaScript のどれかが�
 | headless の翻訳 (callgrind) | 12,892,946 命令 | 9,246,500 命令 |
 
 lint translator-cost は最適化の段に `Code::Budget` が戻ることと、周の入口の確かめが消えることを拒む。
+
+## module の頭を一度だけ作る (2026-11-28)
+
+`Code::Short` の後の compute の翻訳 (12.9M 命令、callgrind) の内訳を見ると、ブロックごとに
+`wasm_encoder` で型・import の section を作り直す所 (一つの module に三万命令ほど)、`wasm_encoder` の
+LEB128 (一つの数に数十命令)、重複ロードの削減の後の二度目の簡約 (読み出しを一つも除かないブロックでも
+全部やり直す) が大きかった。
+
+| 変えたこと | compute の翻訳 | headless の翻訳 |
+|---|---|---|
+| 前 (`Code::Short`) | 12,906,859 命令 | 9,246,500 命令 |
+| 頭 (`Head`) を翻訳器が一度だけ作り、ブロックごとには code section だけを書く。局所変数・定数・記憶の読み書きを直に符号にする (`Body`)。読み出しを除かなければ簡約し直さない。簡約の表を初めから要る大きさで取る | 7,583,147 | 5,828,220 |
+
+生成する module は前と一バイトも違わない (bench の wasm_bytes が同じ、試験 `encoding::*` が
+`wasm_encoder` の符号と比べる)。簡約が二度で変わる穴を一つ直した (`x & j` の `j & k` が 0 になる
+とき畳まなかった)。sake-ssa の試験が、簡約が二度しても同じことと、読み出しを除かない重複ロードの
+削減が何も変えないことを確かめる。
+
+Node の `--cpu-prof` (50 µs ごと、40 回) で `sake_run` に対する割合は、compute で翻訳 8.5%・
+`jit_instantiate` 6.8%、headless で翻訳 8.3%・`jit_instantiate` 5.5%。交互に 15 回ずつ走らせた
+compute の実行の最小は 21.0〜21.9 ms から 19.3〜20.2 ms。

@@ -5,6 +5,8 @@
 //! | --- | --- |
 //! | [`adapter`] | 受け口の module (ブロックの import を、結果を一つ返すホストの export に繋ぐ) |
 //! | [`chain`] | つなぎの module (つなぎの表を持ち、Next で抜けたブロックを次のブロックへ末尾呼び出しで移す) |
+//! | [`head`] | ブロックの module の頭 (型・import・export、翻訳器が一度だけ作る) |
+//! | [`body`] | 書き出し途中の関数の本体 (命令を足すたびに符号にする) |
 //! | [`abi`] | 生成した module とホストの約束 (状態の記憶、import、返る理由) |
 //! | [`helpers`] | 演算の import のホスト側 (sake-cpu の alu を呼ぶ) |
 //! | [`region`] | ゲストのメモリの内容を置く一続きの領域 (実行器が置き場所を決める) |
@@ -21,10 +23,11 @@
 pub mod abi;
 pub mod adapter;
 pub mod chain;
-mod body;
+pub mod body;
 pub mod dispatch;
 mod emit;
 mod fast;
+pub mod head;
 pub mod helpers;
 pub mod region;
 pub mod tier;

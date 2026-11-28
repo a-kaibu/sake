@@ -8,12 +8,15 @@
 //! - cache: 置き場の同一性 (別のメモリ・境界の変更・別名からの書き込み) と、実行器へ返した module。
 //! - fast: 速い経路の表で当たったアクセスを領域へ直に読み書きするブロック (baseline と最適化の段)。
 //! - cold: 翻訳する前に参照実行器で走らせる冷たい入口 (何度目の実行でも参照実行器と等しい)。
+//! - encoding: 翻訳器が自分で書く Wasm の符号 (命令の本体、module の頭の後の code section) が wasm_encoder と同じ。
 //! - link: ブロックからブロックへ直に移るつなぎ (直接・間接の分岐、書き換え、別名、境界、実行量)。
 
 #[cfg(test)]
 mod cache;
 #[cfg(test)]
 mod cold;
+#[cfg(test)]
+mod encoding;
 #[cfg(test)]
 mod fast;
 #[cfg(test)]
