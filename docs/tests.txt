@@ -35,6 +35,9 @@ sake-node::node node::the_gui_scenario_on_node_matches_windows
 sake-node::node node::the_input_scenario_on_node_matches_windows
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_window_scenario_on_node_matches_windows
+sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction
+sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it
+sake-ssa::ssa atomic::lock_makes_an_instruction_atomic
 sake-ssa::ssa lift::a_block_stops_before_an_unreadable_instruction
 sake-ssa::ssa lift::a_long_run_stops_at_the_limit
 sake-ssa::ssa lift::deduplicated_loads_match_the_reference

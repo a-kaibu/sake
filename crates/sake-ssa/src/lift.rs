@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 
 use sake_cpu::alu::Shift;
 use sake_cpu::exec::{Bus, Gate, fetch_decode};
-use sake_cpu::inst::{Alu, Count, MemRef, Op, Place, Seg, Unary, Value as Operand};
+use sake_cpu::inst::{Alu, Atomicity, Count, MemRef, Op, Place, Seg, Unary, Value as Operand};
 use sake_cpu::{Flags, Part, Reg, RegRef, Width};
 
 use crate::build::{Builder, Shift3};
@@ -90,7 +90,7 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
         }
         let Ok(inst) = fetch_decode(bus, eip) else { break Stop::Undecodable };
         let next = eip.wrapping_add(u32::from(inst.len));
-        if !lifter.instruction(inst.op, next) {
+        if !lifter.instruction(inst.op, inst.atomicity, next) {
             break Stop::Unlifted;
         }
         eip = next;
@@ -138,7 +138,7 @@ struct Lifter {
 
 impl Lifter {
     /// 一つの命令を足す。持ち上げない命令なら、何も足さずに `false`。
-    fn instruction(&mut self, op: Op, next: u32) -> bool {
+    fn instruction(&mut self, op: Op, atomicity: Atomicity, next: u32) -> bool {
         let (nodes, effects) = (self.b.nodes.len(), self.b.effects.len());
         let first = u32::try_from(effects).unwrap_or(u32::MAX);
         let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None };
@@ -160,7 +160,7 @@ impl Lifter {
         }
         let end = u32::try_from(self.b.effects.len()).unwrap_or(u32::MAX);
         self.now = after;
-        self.steps.push(Step { first, end, after: State { regs: after.regs, flags: after.flags, eip } });
+        self.steps.push(Step { first, end, after: State { regs: after.regs, flags: after.flags, eip }, atomicity });
         true
     }
 }

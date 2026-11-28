@@ -207,6 +207,17 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
+        id: "ssa-atomic",
+        about: "LOCK とメモリとの XCHG は命令の不可分さとして Guest SSA に残り、変換はそれを越えて読み出しを使い回さない",
+        check: ssa::ssa_atomic,
+        breaks: &[
+            |repo| repo.edit(ssa::DECODE_RS, |text| text.replace(&["prefixes.lock |", "| implicit"].concat(), "prefixes.lock")),
+            |repo| repo.edit(ssa::LIFT_RS, |text| text.replace(&["inst.op, inst.atom", "icity, next"].concat(), "inst.op, Atomicity::Plain, next")),
+            |repo| repo.edit(ssa::DEDUPE_RS, |text| text.replace(&["        if lock", "ed(k) {"].concat(), "        if false {")),
+            |repo| repo.edit(ssa::SMT_RS, |text| text.replace(&["(x.first, x.end, x.atom", "icity)"].concat(), "(x.first, x.end, x.first)")),
+        ],
+    },
+    Rule {
         id: "jit-cache",
         about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
         check: jit::jit_cache,

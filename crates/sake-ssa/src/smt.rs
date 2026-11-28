@@ -22,7 +22,7 @@ pub use outcome::outcome;
 pub enum Shape {
     /// 最初のアドレスか終わった理由が違う。
     Entry,
-    /// 命令の数か、命令の作用の範囲が違う。
+    /// 命令の数か、命令の作用の範囲か、命令の不可分さ (LOCK) が違う。
     Steps,
     /// 作用の種類か幅が違う。
     Effects,
@@ -111,7 +111,7 @@ pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
     if a.start != b.start || a.stop != b.stop {
         return Err(Shape::Entry);
     }
-    if a.steps.len() != b.steps.len() || a.steps.iter().zip(&b.steps).any(|(x, y)| (x.first, x.end) != (y.first, y.end)) {
+    if a.steps.len() != b.steps.len() || a.steps.iter().zip(&b.steps).any(|(x, y)| (x.first, x.end, x.atomicity) != (y.first, y.end, y.atomicity)) {
         return Err(Shape::Steps);
     }
     let same_kind = |x: &Effect, y: &Effect| {

@@ -1,6 +1,6 @@
 //! 命令の解読: バイト列から [`Inst`] を作る。メモリも CPU の状態も読まない。
 
-use crate::inst::{Alu, BitOp, Inst, MemRef, Op, Place, Rep, Seg};
+use crate::inst::{Alu, Atomicity, BitOp, Inst, MemRef, Op, Place, Rep, Seg};
 use crate::state::{Reg, RegRef, Width};
 
 mod one_byte;
@@ -180,7 +180,10 @@ fn finish(mut cur: Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Res
     if prefixes.lock && !lockable(&op) {
         return Err(DecodeError::Invalid);
     }
-    Ok(Inst { len: cur.at, op })
+    // メモリと交換する XCHG は、LOCK が無くても不可分 (Intel SDM の XCHG)。
+    let implicit = matches!(op, Op::Xchg { a: Place::Mem(_), .. });
+    let atomicity = if prefixes.lock || implicit { Atomicity::Locked } else { Atomicity::Plain };
+    Ok(Inst { len: cur.at, op, atomicity })
 }
 
 /// Kani の証明が接頭辞の読み取りを確かめるための入口 (src/proofs.rs)。

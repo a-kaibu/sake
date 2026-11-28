@@ -5,6 +5,7 @@
 
 use alloc::vec::Vec;
 
+use sake_cpu::inst::Atomicity;
 use sake_cpu::{Reg, Width};
 
 /// 値の番号。
@@ -152,6 +153,8 @@ pub struct Step {
     pub end: u32,
     /// 命令の後の状態。
     pub after: State,
+    /// 命令の作用が不可分な一組か (LOCK)。変換はこれを変えず、前後の読み出しを跨いで使い回さない。
+    pub atomicity: Atomicity,
 }
 
 /// ブロックが終わった理由。

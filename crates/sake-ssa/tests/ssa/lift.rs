@@ -16,7 +16,7 @@ use super::harness::{CODE, Ram, case, compare, stack_case};
 fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
     let end = u32::try_from(effects.len()).unwrap();
     let after = State { regs: [Value(0); 8], flags: Value(0), eip: Value(0) };
-    Block { start: CODE, end: CODE, nodes, effects, steps: vec![Step { first: 0, end, after }], stop: Stop::Branch }
+    Block { start: CODE, end: CODE, nodes, effects, steps: vec![Step { first: 0, end, after, atomicity: sake_cpu::inst::Atomicity::Plain }], stop: Stop::Branch }
 }
 
 /// 無作為な命令の列を持ち上げたブロックと、それを簡約したブロックは、参照実行器と同じに動く。

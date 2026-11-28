@@ -78,3 +78,28 @@ pub fn ssa_rewrite(repo: &Repo, report: &mut Report) {
         report.add(EVAL_RS, 1, format!("作用を行う所が {performs} か所ある (eval_watched の一か所だけにする)"));
     }
 }
+
+/// 命令の読み取り。
+pub(crate) const DECODE_RS: &str = "crates/sake-cpu/src/decode.rs";
+/// Guest SSA への持ち上げ。
+pub(crate) const LIFT_RS: &str = "crates/sake-ssa/src/lift.rs";
+/// 読み出しの重複の除去。
+pub(crate) const DEDUPE_RS: &str = "crates/sake-ssa/src/dedupe.rs";
+/// z3 への問い。
+pub(crate) const SMT_RS: &str = "crates/sake-ssa/src/smt.rs";
+
+/// LOCK (と暗黙に不可分なメモリとの XCHG) は命令の不可分さとして IR に残り、重複の除去は
+/// それを越えて読み出しを使い回さず、翻訳の検証は不可分さの違いを同値と見なさない。
+pub fn ssa_atomic(repo: &Repo, report: &mut Report) {
+    for (path, needle, why) in [
+        (DECODE_RS, "if prefixes.lock || implicit { Atomicity::Locked }", "LOCK の接頭辞かメモリとの XCHG を不可分としていない"),
+        (DECODE_RS, "matches!(op, Op::Xchg { a: Place::Mem(_), .. })", "メモリとの XCHG を暗黙に不可分としていない"),
+        (LIFT_RS, "lifter.instruction(inst.op, inst.atomicity, next)", "持ち上げが命令の不可分さを Step に渡していない"),
+        (DEDUPE_RS, "        if locked(k) {\n            // バリア: 前の読み出しを忘れ、この命令の読み出しも覚えない。\n            known.clear();\n            continue;", "重複の除去が不可分な命令をバリアにしていない"),
+        (SMT_RS, "(x.first, x.end, x.atomicity) != (y.first, y.end, y.atomicity)", "翻訳の検証が命令の不可分さを比べていない"),
+    ] {
+        if !repo.text(path).contains(needle) {
+            report.add(path, 1, format!("{why} (並列にしたときに不可分な読み書きが崩れる)"));
+        }
+    }
+}

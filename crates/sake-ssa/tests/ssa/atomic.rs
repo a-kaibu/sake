@@ -1,0 +1,88 @@
+//! 不可分な命令 (LOCK と、メモリと交換する XCHG): 解読した命令と持ち上げたブロックが不可分さを
+//! 持ち、変換がそれを変えず、重複ロードの削減が不可分な命令を跨いで読み出しを使い回さない。
+
+use proptest::prelude::*;
+use sake_cpu::Reg;
+use sake_cpu::decode::decode;
+use sake_cpu::inst::{Atomicity, Op, Place};
+use sake_ssa::dedupe::dedupe_loads;
+use sake_ssa::ir::Effect;
+use sake_ssa::lift::lift;
+use sake_ssa::simplify::simplify;
+use sake_ssa::smt::{Shape, equivalence};
+
+use super::harness::{CODE, DATA, Ram, compare};
+
+/// LOCK (0xF0) と同時に付けられる接頭辞。
+fn prefixed(bytes: &[u8]) -> bool {
+    matches!(bytes.first(), Some(0xF0 | 0x66 | 0x67 | 0xF2 | 0xF3 | 0x26 | 0x2E | 0x36 | 0x3E | 0x64 | 0x65))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 20_000, ..ProptestConfig::default() })]
+
+    /// 接頭辞の無い命令は、メモリと交換する XCHG だけが不可分。LOCK を付けた命令は、解読できれば
+    /// 必ず不可分で、長さが 1 増え、命令そのものは同じ。
+    #[test]
+    fn lock_makes_an_instruction_atomic(bytes in proptest::array::uniform14(any::<u8>())) {
+        prop_assume!(!prefixed(&bytes));
+        let Ok(plain) = decode(&bytes, 0x1000) else { return Ok(()) };
+        let exchange = matches!(plain.op, Op::Xchg { a: Place::Mem(_), .. });
+        prop_assert_eq!(plain.atomicity, if exchange { Atomicity::Locked } else { Atomicity::Plain });
+        let mut locked = vec![0xF0];
+        locked.extend_from_slice(&bytes);
+        if let Ok(inst) = decode(&locked, 0x1000) {
+            prop_assert_eq!(inst.atomicity, Atomicity::Locked);
+            prop_assert_eq!(inst.op, plain.op);
+            prop_assert_eq!(inst.len, plain.len.wrapping_add(1));
+        }
+    }
+}
+
+/// `mov eax, [ebx]`・`lock add [ebx + 8], ecx`・`mov edx, [ebx]`・`xchg [ebx + 16], esi`・`ret`。
+fn program() -> Ram {
+    let mut ram = Ram::new();
+    let code = [0x8B, 0x03, 0xF0, 0x01, 0x4B, 0x08, 0x8B, 0x13, 0x87, 0x73, 0x10, 0xC3];
+    ram.bytes[..code.len()].copy_from_slice(&code);
+    ram
+}
+
+#[test]
+fn lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it() {
+    let mut ram = program();
+    let block = lift(&mut ram, CODE, None);
+    let kinds: Vec<Atomicity> = block.steps.iter().map(|step| step.atomicity).collect();
+    assert_eq!(kinds, [Atomicity::Plain, Atomicity::Locked, Atomicity::Plain, Atomicity::Locked, Atomicity::Plain]);
+    for changed in [simplify(&block), dedupe_loads(&block), simplify(&dedupe_loads(&simplify(&block)))] {
+        let after: Vec<Atomicity> = changed.steps.iter().map(|step| step.atomicity).collect();
+        assert_eq!(after, kinds);
+    }
+    // 不可分さだけが違うブロックは同値と見ない。
+    let mut other = block.clone();
+    other.steps[1].atomicity = Atomicity::Plain;
+    assert_eq!(equivalence(&block, &other), Err(Shape::Steps));
+}
+
+/// LOCK の後の `mov edx, [ebx]` は、前の `mov eax, [ebx]` の値を使い回さない (他の CPU が書いて
+/// いてよい)。LOCK の付いた加算の読み出しも除かない。
+#[test]
+fn deduplication_does_not_reuse_a_load_across_a_locked_instruction() {
+    let mut ram = program();
+    let block = simplify(&lift(&mut ram, CODE, None));
+    let deduped = dedupe_loads(&block);
+    let loads = |block: &sake_ssa::ir::Block| block.effects.iter().filter(|effect| matches!(effect, Effect::Load { .. })).count();
+    assert_eq!(loads(&deduped), loads(&block), "{:?}", deduped.effects);
+    // LOCK を外せば、三つ目の読み出しは一つ目と同じ番地なので除かれる (削減そのものは効いている)。
+    let mut plain = block.clone();
+    for step in &mut plain.steps {
+        step.atomicity = Atomicity::Plain;
+    }
+    assert!(loads(&dedupe_loads(&plain)) < loads(&plain));
+    // どちらも参照実行器と同じに動く。
+    let mut cpu = sake_cpu::Cpu::new(CODE);
+    cpu.set_reg(Reg::Ebx, DATA);
+    cpu.set_reg(Reg::Esp, DATA.wrapping_add(0x800));
+    let case = super::harness::Case { ram: program(), cpu };
+    compare(&block, &case).unwrap();
+    compare(&deduped, &case).unwrap();
+}

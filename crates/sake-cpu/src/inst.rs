@@ -492,6 +492,16 @@ pub enum Op {
     Into,
 }
 
+/// 命令の読み書きが、他の CPU から一つの不可分な操作に見えるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Atomicity {
+    /// 普通の命令 (読み出しと書き込みの間に他の CPU が書いてよい)。
+    Plain,
+    /// LOCK の付いた命令か、メモリと交換する XCHG (暗に LOCK)。メモリを読んで書き換える一組が
+    /// 不可分で、前後の読み書きとの順序も保つ (完全なバリア)。
+    Locked,
+}
+
 /// 解読した命令と、その長さ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inst {
@@ -499,4 +509,6 @@ pub struct Inst {
     pub len: u8,
     /// 命令。
     pub op: Op,
+    /// 不可分か (逐次の実行では意味は変わらない。並べて動かすときに要る)。
+    pub atomicity: Atomicity,
 }
