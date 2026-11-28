@@ -8,7 +8,10 @@
 //!
 //! object は import・export の表と名前が一つのセクションの中にあるものだけを読む (Windows の
 //! ローダはイメージのどこにあっても読む)。壊したヘッダで object がその表を読めないときは、その表は
-//! 比べない。試験のゲストでは全ての表を比べる (読めない表があれば失敗にする)。
+//! 比べない。object はヘッダの形も sake より狭く読む (たとえば NumberOfRvaAndSizes が 0 のファイルを
+//! 拒む。データディレクトリの無いイメージとして読むのは sake と Windows のローダ)。壊したヘッダで
+//! object がファイルそのものを読めないときも比べない。試験のゲストでは、ファイルも全ての表も
+//! object が読むことを求める (読めないものがあれば失敗にする)。
 //!
 //! 入力は Windows 実機で動かしている試験のゲスト (sake-testkit) と、そのヘッダを無作為に壊した
 //! もの。配置した後の振る舞いは、ファイルの解析と別に Windows 実機の出力 (guest/*.golden) と比べる。
@@ -122,7 +125,7 @@ mod pe_object {
         let mut found = Vec::new();
         let pe = match PeFile32::parse(file) {
             Ok(pe) => pe,
-            Err(error) => return (vec![format!("sake は読んだが object は読めない: {error}")], Vec::new()),
+            Err(_) => return (Vec::new(), vec!["ファイル"]),
         };
         let mut same = |what: &str, ours: String, theirs: String| {
             if ours != theirs {
@@ -215,6 +218,20 @@ mod pe_object {
         }
         let exports: usize = DLLS.iter().map(|(_, file)| read(file, true).map_or(0, |image| image.exports.entries.len())).sum();
         assert!(exports > 0, "DLL に export が無い (比べたことにならない)");
+    }
+
+    /// NumberOfRvaAndSizes が 0 のファイル: sake はデータディレクトリの無いイメージとして読み、object は
+    /// ファイルを拒む。壊したヘッダの試験はこの形を比べずに通す (無作為な試験が見つけた形)。
+    #[test]
+    fn no_data_directories_is_read_by_sake_and_refused_by_object() {
+        let mut file = sake_testkit::DLL.to_vec();
+        let pe = index(u32::from_le_bytes(file[0x3C..0x40].try_into().unwrap()));
+        let count = pe + 24 + 92;
+        assert_eq!(file[count], 0x10);
+        file[count] = 0;
+        let image = parse(&file).unwrap();
+        assert!(image.imports.is_empty() && image.relocations.is_empty() && image.exports.entries.is_empty() && image.tls.is_none());
+        assert_eq!(differences(&file, &image), (Vec::new(), vec!["ファイル"]));
     }
 
     /// ヘッダとセクションの表の位置。壊す場所をこの中に絞る。

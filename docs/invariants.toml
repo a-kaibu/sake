@@ -98,10 +98,11 @@ types = "Image は配置前の値だけを持ち (Clone しない)、PeError が
 tests = [
     "crates/sake/tests/pe_object.rs::every_guest_image_reads_the_same_as_object",
     "crates/sake/tests/pe_object.rs::a_damaged_header_still_reads_the_same_as_object",
+    "crates/sake/tests/pe_object.rs::no_data_directories_is_read_by_sake_and_refused_by_object",
 ]
 proofs = []
 shown = "試験のゲスト (実行ファイル 12、DLL 2) の全ての項目と、そのヘッダを無作為に壊した列のうち sake が読み切ったもの (object が読める表について) で一致する。"
-not_shown = "object が読めない表 (一つのセクションに収まらない import・export) は壊した列では比べない。大きさ 0 のデータディレクトリを無いものとする扱いと、配置した後の振る舞いは Windows 実機の出力 (guest/*.golden) が確かめる。"
+not_shown = "object が読めない表 (一つのセクションに収まらない import・export) と、object が拒むヘッダ (NumberOfRvaAndSizes が 0 など) は壊した列では比べない。大きさ 0 のデータディレクトリを無いものとする扱いと、配置した後の振る舞いは Windows 実機の出力 (guest/*.golden) が確かめる。"
 
 [[invariant]]
 id = "IO-1"
