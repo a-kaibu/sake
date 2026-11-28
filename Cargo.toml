@@ -31,6 +31,8 @@ wasmi = "2.0"
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 # sake-cpu の解読器と独立した x86 の解読器 (試験だけ): 受け付ける命令と長さを突き合わせる。
 iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "instr_info"] }
+# sake の PE の解析と独立した解析 (試験だけ): ヘッダ・セクション・import・export・再配置を突き合わせる。
+object = { version = "0.37", default-features = false, features = ["std", "read_core", "pe"] }
 # 試験で確保の回数を数える (音声の callback の側が確保しないことの検査)。
 allocation-counter = "0.8"
 # sake-lint の重複の検出 (dup) が Rust のコードを構文木として読む。行番号のために span-locations。

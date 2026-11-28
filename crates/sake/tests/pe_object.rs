@@ -1,0 +1,250 @@
+//! PE の解析 (`sake::pe`) を、独立した解析器 (object) と突き合わせる。
+//!
+//! sake は扱わない形 (再配置の種類、64 ビットの PE、.NET など) を拒むので、「object が読む
+//! ファイルを sake も読む」ではなく、sake が読み切ったファイルについて、読んだ中身が object の
+//! 読み方と同じことを確かめる: 望む基底・入口・大きさ・サブシステム・スタック・DLL か、
+//! セクションの中身と権限、import (モジュール・名前か序数・書く場所)、再配置 (HIGHLOW の場所)、
+//! export (序数の基底・アドレス・転送・名前)。
+//!
+//! object は import・export の表と名前が一つのセクションの中にあるものだけを読む (Windows の
+//! ローダはイメージのどこにあっても読む)。壊したヘッダで object がその表を読めないときは、その表は
+//! 比べない。試験のゲストでは全ての表を比べる (読めない表があれば失敗にする)。
+//!
+//! 入力は Windows 実機で動かしている試験のゲスト (sake-testkit) と、そのヘッダを無作為に壊した
+//! もの。配置した後の振る舞いは、ファイルの解析と別に Windows 実機の出力 (guest/*.golden) と比べる。
+
+#[cfg(test)]
+mod pe_object {
+    use object::LittleEndian as LE;
+    use object::pe::{IMAGE_DIRECTORY_ENTRY_BASERELOC, IMAGE_DIRECTORY_ENTRY_EXPORT, IMAGE_DIRECTORY_ENTRY_IMPORT, IMAGE_FILE_DLL, IMAGE_REL_BASED_ABSOLUTE, IMAGE_REL_BASED_HIGHLOW, ImageNtHeaders32};
+    use object::read::pe::{ExportTarget, ImageNtHeaders, ImageOptionalHeader, ImageThunkData, PeFile32};
+    use proptest::prelude::*;
+    use kome::Prot;
+    use sake::guest::PAGE;
+    use sake::pe::{Export, Exports, Image, Symbol, parse, parse_dll};
+
+    /// 試験のゲストの実行ファイルと DLL。
+    const EXES: [(&str, &[u8]); 12] = [
+        ("dll", sake_testkit::DLL),
+        ("headless", sake_testkit::HEADLESS),
+        ("exit_during_read", sake_testkit::EXIT_DURING_READ),
+        ("window", sake_testkit::WINDOW),
+        ("gdi", sake_testkit::GDI),
+        ("audio", sake_testkit::AUDIO),
+        ("input", sake_testkit::INPUT),
+        ("gui", sake_testkit::GUI),
+        ("ddraw", sake_testkit::DDRAW),
+        ("compute", sake_testkit::COMPUTE),
+        ("tls", sake_testkit::TLS),
+        ("critsec", sake_testkit::CRITSEC),
+    ];
+    const DLLS: [(&str, &[u8]); 2] = [("dllbase", sake_testkit::DLLBASE), ("dllmod", sake_testkit::DLLMOD)];
+
+    fn index(value: u32) -> usize {
+        usize::try_from(value).unwrap()
+    }
+
+    /// 名前の文字 (UTF-8 でないバイトは置き換える。壊したヘッダのセクションの名前がそうなる)。
+    fn text(bytes: &[u8]) -> String {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+
+    /// object が読んだ import (モジュール・相手・書く場所)。
+    fn imports(pe: &PeFile32<'_>) -> Result<Vec<(String, Symbol, u32)>, object::Error> {
+        let mut found = Vec::new();
+        let Some(table) = pe.import_table()? else { return Ok(found) };
+        let mut descriptors = table.descriptors()?;
+        while let Some(descriptor) = descriptors.next()? {
+            let module = text(table.name(descriptor.name.get(LE))?);
+            let first = descriptor.first_thunk.get(LE);
+            let lookup = match descriptor.original_first_thunk.get(LE) {
+                0 => first,
+                lookup => lookup,
+            };
+            let mut thunks = table.thunks(lookup)?;
+            let mut slot = first;
+            while let Some(thunk) = thunks.next::<ImageNtHeaders32>()? {
+                let symbol = if thunk.is_ordinal() {
+                    Symbol::Ordinal(thunk.ordinal())
+                } else {
+                    Symbol::Name(text(table.hint_name(thunk.address())?.1))
+                };
+                found.push((module.clone(), symbol, slot));
+                slot = slot.checked_add(4).unwrap();
+            }
+        }
+        Ok(found)
+    }
+
+    /// object が読んだ再配置の場所 (詰め物を除く)。HIGHLOW 以外の種類は sake が拒むので、ここに来ない。
+    fn relocations(pe: &PeFile32<'_>, file: &[u8]) -> Result<Vec<u32>, String> {
+        let mut found = Vec::new();
+        let blocks = pe.data_directories().relocation_blocks(file, &pe.section_table()).map_err(|error| error.to_string())?;
+        let Some(mut blocks) = blocks else { return Ok(found) };
+        while let Some(block) = blocks.next().map_err(|error| error.to_string())? {
+            for relocation in block {
+                match relocation.typ {
+                    IMAGE_REL_BASED_ABSOLUTE => {}
+                    IMAGE_REL_BASED_HIGHLOW => found.push(relocation.virtual_address),
+                    other => return Err(format!("HIGHLOW でない再配置の種類 {other}")),
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// object が読んだ export: 序数の基底、アドレスの表 (転送は `"MODULE.Name"`・`"MODULE.#序数"`)、名前。
+    fn exports(pe: &PeFile32<'_>) -> Result<Exports, object::Error> {
+        let Some(table) = pe.export_table()? else { return Ok(Exports::default()) };
+        let mut entries = Vec::new();
+        for at in 0..table.addresses().len() {
+            let address = table.address_by_index(u32::try_from(at).unwrap())?;
+            entries.push(if address == 0 {
+                None
+            } else {
+                Some(match table.target_from_address(address)? {
+                    ExportTarget::Address(rva) => Export::Code(rva),
+                    ExportTarget::ForwardByName(module, name) => Export::Forward(format!("{}.{}", text(module), text(name))),
+                    ExportTarget::ForwardByOrdinal(module, ordinal) => Export::Forward(format!("{}.#{ordinal}", text(module))),
+                })
+            });
+        }
+        let mut names = Vec::new();
+        for (pointer, at) in table.name_iter() {
+            names.push((text(table.name_from_pointer(pointer)?), u32::from(at)));
+        }
+        Ok(Exports { base: table.ordinal_base(), entries, names })
+    }
+
+    /// sake が読んだ `image` が、object の読み方と食い違う所。
+    /// 二つ目は object が読めなかった表の名前。
+    fn differences(file: &[u8], image: &Image) -> (Vec<String>, Vec<&'static str>) {
+        let mut found = Vec::new();
+        let pe = match PeFile32::parse(file) {
+            Ok(pe) => pe,
+            Err(error) => return (vec![format!("sake は読んだが object は読めない: {error}")], Vec::new()),
+        };
+        let mut same = |what: &str, ours: String, theirs: String| {
+            if ours != theirs {
+                found.push(format!("{what}: sake {ours}, object {theirs}"));
+            }
+        };
+        let nt = pe.nt_headers();
+        let optional = nt.optional_header();
+        same("望む基底", image.preferred_base.to_string(), optional.image_base().to_string());
+        same("入口", format!("{:?}", image.entry), format!("{:?}", Some(optional.address_of_entry_point()).filter(|entry| *entry != 0)));
+        same("スタックの予約", image.stack_reserve.to_string(), optional.size_of_stack_reserve().to_string());
+        same("サブシステム", image.subsystem.to_string(), optional.subsystem().to_string());
+        same("DLL か", image.dll.to_string(), (nt.file_header().characteristics.get(LE) & IMAGE_FILE_DLL != 0).to_string());
+        let size = optional.size_of_image().div_ceil(PAGE).checked_mul(PAGE).unwrap();
+        same("イメージの大きさ", image.size().to_string(), size.to_string());
+        for section in pe.section_table().iter() {
+            let rva = section.virtual_address.get(LE);
+            let (raw_at, raw_size) = section.pe_file_range();
+            let span = match section.virtual_size.get(LE) {
+                0 => section.size_of_raw_data.get(LE),
+                virtual_size => virtual_size,
+            };
+            let copied = raw_size.min(span);
+            let name = text(section.raw_name()).trim_end_matches('\0').to_owned();
+            // ファイルから写すバイトが無いセクションでは、PointerToRawData は使わない。
+            let raw_at = if copied == 0 { 0 } else { raw_at };
+            let theirs = file.get(index(raw_at)..index(raw_at.saturating_add(copied)));
+            let ours = image.contents.get(index(rva)..index(rva.saturating_add(copied)));
+            let shown = |bytes: Option<&[u8]>| bytes.map_or_else(|| "範囲の外".to_owned(), |bytes| format!("{} バイト", bytes.len()));
+            same(&format!("セクション {name} ({rva:#x}) の中身"), format!("{} {:?}", shown(ours), ours == theirs), format!("{} true", shown(theirs)));
+            let characteristics = section.characteristics.get(LE);
+            let wanted = Prot::new(characteristics & 0x4000_0000 != 0, characteristics & 0x8000_0000 != 0, characteristics & 0x2000_0000 != 0);
+            let first = index(rva / PAGE);
+            let end = index(rva.checked_add(span).unwrap().div_ceil(PAGE));
+            for (page, prot) in image.pages.iter().enumerate().take(end).skip(first) {
+                same(&format!("セクション {name} のページ {page} の権限"), format!("{prot:?}"), format!("{:?}", Some(wanted)));
+            }
+        }
+        // 大きさが 0 のデータディレクトリを sake は無いものとする (object は位置が 0 のときだけ)。
+        // その違いの所は比べない。
+        let mut unread = Vec::new();
+        let present = |entry: usize| pe.data_directories().get(entry).is_some_and(|directory| directory.size.get(LE) != 0);
+        if !present(IMAGE_DIRECTORY_ENTRY_IMPORT) {
+            same("import", format!("{:?}", image.imports), "[]".to_owned());
+        } else { match imports(&pe) {
+            Ok(theirs) => {
+                let ours: Vec<(String, Symbol, u32)> = image.imports.iter().map(|import| (import.module.clone(), import.symbol.clone(), import.slot)).collect();
+                same("import", format!("{ours:?}"), format!("{theirs:?}"));
+            }
+            Err(_) => unread.push("import"),
+        } }
+        if !present(IMAGE_DIRECTORY_ENTRY_BASERELOC) {
+            same("再配置", format!("{:?}", image.relocations), "[]".to_owned());
+        } else { match relocations(&pe, file) {
+            Ok(theirs) => same("再配置", format!("{:?}", image.relocations), format!("{theirs:?}")),
+            Err(_) => unread.push("再配置"),
+        } }
+        if !present(IMAGE_DIRECTORY_ENTRY_EXPORT) {
+            same("export", format!("{:?}", image.exports.entries), "[]".to_owned());
+        } else { match exports(&pe) {
+            Ok(theirs) => {
+                if !theirs.entries.is_empty() {
+                    same("export の序数の基底", image.exports.base.to_string(), theirs.base.to_string());
+                }
+                same("export のアドレス", format!("{:?}", image.exports.entries), format!("{:?}", theirs.entries));
+                same("export の名前", format!("{:?}", image.exports.names), format!("{:?}", theirs.names));
+            }
+            Err(_) => unread.push("export"),
+        } }
+        (found, unread)
+    }
+
+    fn read(file: &[u8], dll: bool) -> Option<Image> {
+        if dll { parse_dll(file).ok() } else { parse(file).ok() }
+    }
+
+    /// 試験のゲストは全て、sake が読み、object と同じに読む。
+    #[test]
+    fn every_guest_image_reads_the_same_as_object() {
+        let all = EXES.iter().map(|(name, file)| (name, file, false)).chain(DLLS.iter().map(|(name, file)| (name, file, true)));
+        for (name, file, dll) in all {
+            // object は構造体の境に揃った列を読む (include_bytes! の列は揃っていない)。
+            let file = file.to_vec();
+            let file = file.as_slice();
+            let image = read(file, dll).unwrap_or_else(|| panic!("{name}: sake が読めない"));
+            let (found, unread) = differences(file, &image);
+            assert!(found.is_empty(), "{name}:\n{}", found.join("\n"));
+            assert!(unread.is_empty(), "{name}: object が読めない表 {unread:?}");
+            assert!(!image.imports.is_empty(), "{name}: import が無い (比べたことにならない)");
+        }
+        let exports: usize = DLLS.iter().map(|(_, file)| read(file, true).map_or(0, |image| image.exports.entries.len())).sum();
+        assert!(exports > 0, "DLL に export が無い (比べたことにならない)");
+    }
+
+    /// ヘッダとセクションの表の位置。壊す場所をこの中に絞る。
+    fn header_len(file: &[u8]) -> usize {
+        PeFile32::parse(file).map_or(0x400, |pe| index(pe.nt_headers().optional_header().size_of_headers())).min(file.len())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 20_000, ..ProptestConfig::default() })]
+
+        /// ヘッダを無作為に壊しても、sake が読み切ったなら object と同じに読む。
+        #[test]
+        fn a_damaged_header_still_reads_the_same_as_object(
+            which in 0..EXES.len().checked_add(DLLS.len()).unwrap(),
+            damage in proptest::collection::vec((any::<prop::sample::Index>(), any::<u8>()), 1..8),
+        ) {
+            let all: Vec<(&str, &[u8], bool)> = EXES.iter().map(|(name, file)| (*name, *file, false)).chain(DLLS.iter().map(|(name, file)| (*name, *file, true))).collect();
+            let (name, original, dll) = all[which];
+            let mut file = original.to_vec();
+            let len = header_len(&file);
+            let mut changed = Vec::new();
+            for (at, byte) in damage {
+                let at = at.index(len);
+                changed.push(format!("{at:#x} {:#04x}→{byte:#04x}", file[at]));
+                file[at] = byte;
+            }
+            if let Some(image) = read(&file, dll) {
+                let (found, _) = differences(&file, &image);
+                prop_assert!(found.is_empty(), "{name} ({}):\n{}", changed.join(", "), found.join("\n"));
+            }
+        }
+    }
+}

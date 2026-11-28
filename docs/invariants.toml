@@ -91,6 +91,19 @@ shown = "台帳 docs/apis.toml の unsupported と実装の一致 (lint api-ledg
 not_shown = "台帳の contract の全ての文の場合を、実機の出力が確かめているわけではない (verified の行だけ)。"
 
 [[invariant]]
+id = "PE-1"
+statement = "PE の解析が読み切ったファイルは、独立した解析器 (object) と同じに読む: 望む基底・入口・スタックの予約・サブシステム・DLL か・イメージの大きさ、セクションの中身とページの権限、import (モジュール・名前か序数・書く場所)、再配置 (HIGHLOW の場所)、export (序数の基底・アドレスと転送・名前)。"
+owner = "crates/sake/src/pe.rs"
+types = "Image は配置前の値だけを持ち (Clone しない)、PeError が壊れたファイル・途中で終わるファイル・扱わない形を分ける。"
+tests = [
+    "crates/sake/tests/pe_object.rs::every_guest_image_reads_the_same_as_object",
+    "crates/sake/tests/pe_object.rs::a_damaged_header_still_reads_the_same_as_object",
+]
+proofs = []
+shown = "試験のゲスト (実行ファイル 12、DLL 2) の全ての項目と、そのヘッダを無作為に壊した列のうち sake が読み切ったもの (object が読める表について) で一致する。"
+not_shown = "object が読めない表 (一つのセクションに収まらない import・export) は壊した列では比べない。大きさ 0 のデータディレクトリを無いものとする扱いと、配置した後の振る舞いは Windows 実機の出力 (guest/*.golden) が確かめる。"
+
+[[invariant]]
 id = "IO-1"
 statement = "ゲストから見える I/O の結果は、ホストの遅れ・短い転送・重複した通知・実行の速さに依らない。一つの要求は一度だけ終わる。"
 owner = "crates/sake/src/run.rs"

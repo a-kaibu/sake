@@ -184,6 +184,8 @@ sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_pa
 sake::messages messages::taking_follows_the_windows_order
 sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
+sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
+sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
 sake::reclaim a_host_failure_and_a_hang_return_every_host_file
 sake::reclaim a_reused_host_does_not_give_an_old_completion_to_a_new_run
 sake::reclaim a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record
