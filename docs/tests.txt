@@ -91,9 +91,11 @@ sake::ddraw ddraw::the_ddraw_scenario_matches_windows
 sake::ddraw ddraw::transfers_refuse_what_they_cannot_do
 sake::ddraw ddraw::transfers_repeat_pixels
 sake::gate a_built_program_calls_functions_in_order
+sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next
 sake::gate a_built_program_passes_addresses_in_its_data
 sake::gate any_calls_keep_the_runtime_whole
 sake::gate every_function_with_zero_arguments_keeps_the_runtime_whole
+sake::gate handle_lifecycles_keep_the_runtime_whole
 sake::gdi gdi::a_span_holds_only_its_columns
 sake::gdi gdi::bands_follow_the_row_order
 sake::gdi gdi::colors_round_trip

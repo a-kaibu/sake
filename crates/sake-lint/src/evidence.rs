@@ -57,3 +57,25 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         }
     }
 }
+
+/// 互換層の関数を任意の引数で呼ぶ実行ファイルの生成。
+pub(crate) const SYNTH_RS: &str = "crates/sake-testkit/src/synth.rs";
+/// その性質試験。
+pub(crate) const GATE_RS: &str = "crates/sake/tests/gate.rs";
+
+/// 任意の呼び出しの列は、前の呼び出しの結果 (作ったハンドル) と名前の表のファイル名を引数に
+/// 渡せ、fuzz の入力の読み方もそれを選び、性質試験は作る・使う・閉じるの列を試す。
+pub(crate) fn synth_chains(repo: &Repo, report: &mut Report) {
+    for (path, needle, why) in [
+        (SYNTH_RS, "        code.push(0xA3);\n        code.extend_from_slice(&result(index).to_le_bytes());", "呼び出しの結果を結果の表に残していない"),
+        (SYNTH_RS, "4 if earlier > 0 => Arg::Result(pick(earlier)),", "fuzz の入力の読み方が前の呼び出しの結果を選べない"),
+        (SYNTH_RS, "6 | 7 if earlier > 0 => Arg::Result(earlier.saturating_sub(1)),", "fuzz の入力の読み方が直前の呼び出しの結果を選べない"),
+        (SYNTH_RS, "5 => Arg::Name(", "fuzz の入力の読み方が名前の表のファイル名を選べない"),
+        (GATE_RS, "fn handle_lifecycles_keep_the_runtime_whole(calls in lifecycles())", "作る・使う・閉じるの列の性質試験が無い"),
+        (GATE_RS, "fn a_built_program_passes_a_handle_from_one_call_to_the_next()", "作ったハンドルが次の呼び出しへ渡ることを確かめていない"),
+    ] {
+        if !repo.text(path).contains(needle) {
+            report.add(path, 1, format!("{why} (ハンドルを作って使う列を試さない)"));
+        }
+    }
+}

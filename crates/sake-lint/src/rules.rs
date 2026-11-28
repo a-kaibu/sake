@@ -235,6 +235,15 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
+        id: "synth-chains",
+        about: "任意の呼び出しの列は前の呼び出しの結果 (ハンドル) と名前のファイル名を渡せ、作る・使う・閉じるの列を試す",
+        check: evidence::synth_chains,
+        breaks: &[
+            |repo| repo.edit(evidence::SYNTH_RS, |text| text.replace(&["        code.push(0x", "A3);\n"].concat(), "")),
+            |repo| repo.edit(evidence::SYNTH_RS, |text| text.replace(&["6 | 7 if earlier > 0 => Arg::Res", "ult(earlier.saturating_sub(1)),"].concat(), "")),
+        ],
+    },
+    Rule {
         id: "jit-cache",
         about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
         check: jit::jit_cache,

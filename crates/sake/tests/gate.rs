@@ -8,7 +8,7 @@ use sake::end::End;
 use sake::host::fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome, run};
 use sake::win::api::APIS;
-use sake_testkit::synth::{Arg, Call, Signature, from_bytes, program};
+use sake_testkit::synth::{Arg, Call, Name, Signature, from_bytes, program};
 use sake_testkit::HEADLESS_DATA;
 
 fn signatures() -> Vec<Signature> {
@@ -56,8 +56,64 @@ fn every_function_with_zero_arguments_keeps_the_runtime_whole() {
     }
 }
 
+/// 作ったハンドルを後の呼び出しへ渡せる: 開いたファイルを読み、閉じ、閉じたものはもう閉じられない。
+#[test]
+fn a_built_program_passes_a_handle_from_one_call_to_the_next() {
+    let open = call("CreateFileA", &[Arg::Name(Name::Data), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
+    let read = call("ReadFile", &[Arg::Result(0), Arg::Data(0), Arg::Value(8), Arg::Data(16), Arg::Value(0)]);
+    let close = call("CloseHandle", &[Arg::Result(0)]);
+    for (calls, code) in [(vec![open.clone(), read.clone()], 1), (vec![open.clone(), read.clone(), close.clone()], 1), (vec![open.clone(), close.clone(), close.clone()], 0)] {
+        assert_eq!(execute(&program(&calls, &[])).end, End::Exited { code, exception: None }, "{calls:?}");
+    }
+    // 名前の表の無いファイルは開けない (GetLastError が ERROR_FILE_NOT_FOUND)。
+    let missing = call("CreateFileA", &[Arg::Name(Name::Missing), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
+    assert_eq!(execute(&program(&[missing, call("GetLastError", &[])], &[])).end, End::Exited { code: 2, exception: None });
+    // まだ行っていない呼び出しの結果は 0。
+    assert_eq!(execute(&program(&[call("SetLastError", &[Arg::Result(5)]), call("GetLastError", &[])], &[])).end, End::Exited { code: 0, exception: None });
+}
+
+/// 作る・使う・閉じるの列: 作る呼び出しの後に、その結果を使う呼び出しと閉じる呼び出しを並べる。
+fn lifecycles() -> impl Strategy<Value = Vec<Call>> {
+    let access = prop_oneof![Just(0x8000_0000u32), Just(0x4000_0000), Just(0xC000_0000), Just(0)];
+    let create = (proptest::sample::select(Name::ALL.to_vec()), access, 0u32..6).prop_map(|(name, access, how)| {
+        call("CreateFileA", &[Arg::Name(name), Arg::Value(access), Arg::Value(1), Arg::Value(0), Arg::Value(how), Arg::Value(0), Arg::Value(0)])
+    });
+    let event = (0u32..2, 0u32..2).prop_map(|(manual, initial)| call("CreateEventA", &[Arg::Value(0), Arg::Value(manual), Arg::Value(initial), Arg::Value(0)]));
+    let object = prop_oneof![create, event];
+    let uses = proptest::collection::vec((0usize..6, 0u32..64, 0u32..32), 0..6);
+    proptest::collection::vec((object, uses, 0usize..3), 1..5).prop_map(|objects| {
+        let mut calls = Vec::new();
+        for (create, uses, closes) in objects {
+            let handle = Arg::Result(calls.len());
+            calls.push(create);
+            for (kind, offset, len) in uses {
+                calls.push(match kind {
+                    0 => call("ReadFile", &[handle, Arg::Data(offset), Arg::Value(len), Arg::Data(0x800), Arg::Value(0)]),
+                    1 => call("WriteFile", &[handle, Arg::Data(offset), Arg::Value(len), Arg::Data(0x800), Arg::Value(0)]),
+                    2 => call("SetEvent", &[handle]),
+                    3 => call("WaitForSingleObject", &[handle, Arg::Value(len)]),
+                    4 => call("GetExitCodeThread", &[handle, Arg::Data(0x800)]),
+                    _ => call("GetLastError", &[]),
+                });
+            }
+            for _ in 0..closes {
+                calls.push(call("CloseHandle", &[handle]));
+            }
+        }
+        calls
+    })
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+    /// 作ったハンドルを使い、閉じ (閉じないことも、二度閉じることもある) る列でも、ランタイムは
+    /// 壊れず、資源を残さない。
+    #[test]
+    fn handle_lifecycles_keep_the_runtime_whole(calls in lifecycles()) {
+        let outcome = execute(&program(&calls, b"some bytes to write"));
+        prop_assert!(!matches!(outcome.end, End::Broken(_) | End::BadImage(_)), "{calls:?}: {:?}", outcome.end);
+    }
 
     /// 任意の呼び出しの列でも、ランタイムは壊れず、資源を残さない。
     #[test]

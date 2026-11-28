@@ -1,16 +1,17 @@
 //! 関数の呼び出しの列から、32 ビットの Windows の実行ファイルを作る。
 //!
 //! 互換層の関数を任意の引数で呼ぶ試験 (性質試験と fuzz) に使う。作る実行ファイルは、
-//! 呼び出しを順に行い (引数を逆順に積み、import のアドレスの表を通して呼ぶ)、最後の呼び出しの
-//! 結果を終了コードとして `ExitProcess` を呼ぶ。引数には、即値のほか、書き込める
-//! データ領域の中の位置を渡せる。
+//! 呼び出しを順に行い (引数を逆順に積み、import のアドレスの表を通して呼ぶ)、呼び出しごとに
+//! 結果 (EAX) を結果の表に残し、最後の呼び出しの結果を終了コードとして `ExitProcess` を呼ぶ。
+//! 引数には、即値のほか、書き込めるデータ領域の中の位置、前の呼び出しの結果 (作ったハンドルを
+//! 使い、閉じる)、名前の表のファイル名を渡せる。
 //!
 //! | 位置 (RVA) | 中身 |
 //! | --- | --- |
 //! | 0x0000 | ヘッダ |
 //! | 0x1000 | コード (読み出し・実行) |
 //! | 0x2000 + コードの大きさ | import の表 (読み書き) |
-//! | その後 | データ (読み書き) |
+//! | その後 | データ (DATA_MAX バイト)、結果の表 (呼び出しごとに 4 バイト)、名前の表 (読み書き) |
 
 /// 置く位置 (再配置の情報を持たないので、この位置に置かれる)。
 pub const BASE: u32 = 0x0040_0000;
@@ -24,6 +25,35 @@ const CODE_RVA: u32 = 0x1000;
 /// セクション一つ: 名前、位置、内容、大きさ、特性。
 type Section<'a> = (&'a [u8; 8], u32, &'a [u8], u32, u32);
 
+/// 名前の表のファイル名 (C:\ からの道筋、NUL で終わる)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Name {
+    /// 試験のゲストのデータ (`C:\data.txt`、[`crate::HEADLESS_DATA`] を置く)。
+    Data,
+    /// 無いファイル (`C:\missing.txt`)。
+    Missing,
+    /// 書くためのファイル (`C:\written.txt`)。
+    Written,
+    /// ディレクトリ (`C:\`)。
+    Root,
+}
+
+impl Name {
+    /// 全ての名前 (名前の表の順)。
+    pub const ALL: [Name; 4] = [Name::Data, Name::Missing, Name::Written, Name::Root];
+
+    /// NUL で終わる道筋。
+    #[must_use]
+    pub const fn path(self) -> &'static [u8] {
+        match self {
+            Name::Data => b"C:\\data.txt\0",
+            Name::Missing => b"C:\\missing.txt\0",
+            Name::Written => b"C:\\written.txt\0",
+            Name::Root => b"C:\\\0",
+        }
+    }
+}
+
 /// 引数一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Arg {
@@ -31,6 +61,11 @@ pub enum Arg {
     Value(u32),
     /// データ領域の先頭からの位置のアドレス。
     Data(u32),
+    /// `n` 番目 (0 から数える) の呼び出しの結果。まだ行っていない呼び出し (この呼び出し自身と
+    /// その後) を指すなら 0 (結果の表は 0 で始まる)。
+    Result(usize),
+    /// 名前の表のファイル名のアドレス。
+    Name(Name),
 }
 
 /// 呼び出し一つ。
@@ -73,9 +108,10 @@ pub fn program(calls: &[Call], data: &[u8]) -> Vec<u8> {
     }
     let slots = len32(names.len()).saturating_add(1).saturating_mul(4);
 
-    // コードの大きさ: 引数ごとに push imm32 (5)、呼び出しごとに call [imm32] (6)、終わりの
-    // push eax (1) と call [imm32] (6)。
-    let code_len = calls.iter().fold(7u32, |len, call| len.saturating_add(len32(call.args.len()).saturating_mul(5)).saturating_add(6));
+    // コードの大きさ: 引数ごとに push imm32 (5) か push [imm32] (6)、呼び出しごとに
+    // call [imm32] (6) と mov [imm32], eax (5)、終わりの push eax (1) と call [imm32] (6)。
+    let arg_len = |arg: &Arg| if matches!(arg, Arg::Result(_)) { 6u32 } else { 5 };
+    let code_len = calls.iter().fold(7u32, |len, call| call.args.iter().fold(len.saturating_add(11), |len, arg| len.saturating_add(arg_len(arg))));
     let idata_rva = align(CODE_RVA.saturating_add(code_len), ALIGN);
     // import の表: 記述子 2 つ (終わりの 0 を含む)、名前の表、アドレスの表、名前。
     let lookup = idata_rva.saturating_add(40);
@@ -100,34 +136,62 @@ pub fn program(calls: &[Call], data: &[u8]) -> Vec<u8> {
         put(&mut idata, iat.saturating_sub(idata_rva).saturating_add(offset), &thunk.to_le_bytes());
     }
     let data_rva = align(idata_rva.saturating_add(idata_len), ALIGN);
-    let size = data_rva.saturating_add(len32(DATA_MAX));
+    let results_rva = data_rva.saturating_add(len32(DATA_MAX));
+    let names_rva = results_rva.saturating_add(len32(calls.len()).saturating_mul(4));
+    let mut names_area = Vec::new();
+    let mut name_at = Vec::new();
+    for name in Name::ALL {
+        name_at.push((name, names_rva.saturating_add(len32(names_area.len()))));
+        names_area.extend_from_slice(name.path());
+    }
+    let data_span = names_rva.saturating_add(len32(names_area.len())).saturating_sub(data_rva);
+    let size = align(data_rva.saturating_add(data_span), ALIGN);
+    let mut data_section = data.to_vec();
+    data_section.resize(DATA_MAX, 0);
+    data_section.resize(usize::try_from(names_rva.saturating_sub(data_rva)).unwrap_or(usize::MAX), 0);
+    data_section.extend_from_slice(&names_area);
 
     let slot = |name: &str| {
         let index = names.iter().position(|known| *known == name).unwrap_or(0);
         BASE.saturating_add(iat).saturating_add(len32(index).saturating_mul(4))
     };
+    let result = |index: usize| BASE.saturating_add(results_rva).saturating_add(len32(index).saturating_mul(4));
     let mut code = Vec::new();
-    for call in calls {
+    for (index, call) in calls.iter().enumerate() {
         for arg in call.args.iter().rev() {
             let value = match *arg {
                 Arg::Value(value) => value,
                 Arg::Data(offset) => BASE.saturating_add(data_rva).saturating_add(offset),
+                Arg::Name(name) => BASE.saturating_add(name_at.iter().find(|(known, _)| *known == name).map_or(0, |(_, at)| *at)),
+                Arg::Result(earlier) => {
+                    // 行っていない呼び出しは、この呼び出しの (まだ 0 の) 欄を読む。
+                    code.extend_from_slice(&[0xFF, 0x35]);
+                    code.extend_from_slice(&result(earlier.min(index)).to_le_bytes());
+                    continue;
+                }
             };
             code.push(0x68);
             code.extend_from_slice(&value.to_le_bytes());
         }
         code.extend_from_slice(&[0xFF, 0x15]);
         code.extend_from_slice(&slot(call.function).to_le_bytes());
+        code.push(0xA3);
+        code.extend_from_slice(&result(index).to_le_bytes());
     }
     code.extend_from_slice(&[0x50, 0xFF, 0x15]);
     code.extend_from_slice(&slot("ExitProcess").to_le_bytes());
 
-    // データ領域は内容の長さによらず DATA_MAX バイト。
+    // データ領域は内容の長さによらず DATA_MAX バイトで、結果の表と名前の表が続く。
     let sections: [Section<'_>; 3] = [
         (b".text\0\0\0", CODE_RVA, &code, len32(code.len()), 0x6000_0020),
         (b".idata\0\0", idata_rva, &idata, idata_len, 0xC000_0040),
-        (b".data\0\0\0", data_rva, data, len32(DATA_MAX), 0xC000_0040),
+        (b".data\0\0\0", data_rva, &data_section, data_span, 0xC000_0040),
     ];
+    assemble(&sections, idata_rva, idata_len, size)
+}
+
+/// ヘッダとセクションを並べた実行ファイル。
+fn assemble(sections: &[Section<'_>; 3], idata_rva: u32, idata_len: u32, size: u32) -> Vec<u8> {
     let mut file = Vec::new();
     put(&mut file, 0, b"MZ");
     put(&mut file, 0x3C, &0x40u32.to_le_bytes());
@@ -176,9 +240,11 @@ pub type Signature = (&'static str, u8);
 /// 任意のバイト列を、`functions` の関数の呼び出しの列とデータに読む (fuzz の入力)。
 ///
 /// 先頭の 1 バイトがデータの長さ (0 から 255)、続いてデータ、残りは呼び出しの列である。呼び出しは関数の
-/// 番号の 1 バイトと、引数ごとに種類の 1 バイトと値の 4 バイトからなる。種類の下位 2 ビットは
+/// 番号の 1 バイトと、引数ごとに種類の 1 バイトと値の 4 バイトからなる。種類の下位 3 ビットは
 /// 即値・データの中の位置・小さな値 (0 から 15)・よく使う特別な値 (疑似ハンドル、`INFINITE`、
-/// 無効なハンドル) を選ぶ。足りないバイトは 0 と読む。
+/// 無効なハンドル)・前の呼び出しのどれかの結果 (値で選ぶ)・名前の表のファイル名 (値で選ぶ)・
+/// 直前の呼び出しの結果 (6 と 7。作ったハンドルを続けて使い、閉じる列が多く出る) を選ぶ。
+/// 最初の呼び出しの「前の呼び出しの結果」は 0 になる。足りないバイトは 0 と読む。
 #[must_use]
 pub fn from_bytes(bytes: &[u8], functions: &[Signature]) -> (Vec<Call>, Vec<u8>) {
     const SPECIAL: [u32; 6] = [0xFFFF_FFFF, 0xFFFF_FFFE, 0xFFFF_FFF5, 0xFFFF_FFF4, 0xFFFF_FFF6, 0x8000_0000];
@@ -193,11 +259,17 @@ pub fn from_bytes(bytes: &[u8], functions: &[Signature]) -> (Vec<Call>, Vec<u8>)
         for _ in 0..count {
             let kind = byte().unwrap_or(0);
             let value = u32::from_le_bytes([byte().unwrap_or(0), byte().unwrap_or(0), byte().unwrap_or(0), byte().unwrap_or(0)]);
-            args.push(match kind & 3 {
+            let pick = |len: usize| usize::try_from(value).unwrap_or(0).checked_rem(len).unwrap_or(0);
+            let earlier = calls.len();
+            args.push(match kind & 7 {
                 0 => Arg::Value(value),
                 1 => Arg::Data(value.checked_rem(len32(DATA_MAX)).unwrap_or(0)),
                 2 => Arg::Value(value % 16),
-                _ => Arg::Value(SPECIAL.get(usize::try_from(value).unwrap_or(0).checked_rem(SPECIAL.len()).unwrap_or(0)).copied().unwrap_or(0)),
+                3 => Arg::Value(SPECIAL.get(pick(SPECIAL.len())).copied().unwrap_or(0)),
+                4 if earlier > 0 => Arg::Result(pick(earlier)),
+                5 => Arg::Name(Name::ALL.get(pick(Name::ALL.len())).copied().unwrap_or(Name::Data)),
+                6 | 7 if earlier > 0 => Arg::Result(earlier.saturating_sub(1)),
+                _ => Arg::Value(0),
             });
         }
         calls.push(Call { function, args });
