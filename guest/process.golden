@@ -1,0 +1,25 @@
+process: start
+command.same=0x00000001
+command.ends_with_exe=0x00000001
+module.error=0x00001234
+module.length_matches=0x00000001
+module.ends_with_exe=0x00000001
+module.drive=0x00000001
+module.base.same=0x00000001
+fit.length=0x00000001
+fit.terminated=0x00000001
+fit.error=0x00001234
+short.returns_size=0x00000001
+short.terminated=0x00000001
+short.after=0x00000023
+short.error=0x0000007a
+one.returns=0x00000001
+one.first=0x00000000
+one.second=0x00000023
+one.error=0x0000007a
+zero.returns=0x00000000
+zero.first=0x00000023
+zero.error=0x0000007a
+unknown.returns=0x00000000
+unknown.error=0x0000007e
+process: done

@@ -135,11 +135,12 @@ unsigned long long _strtoui64(const char *text, char **end, int base) {
     return read_number(text, end, base, FLAG_UNSIGNED, &WIDTH64);
 }
 
-/* Windows の msvcrt の atoi・atol・_atoi64 は strtol を通らない: 空白と符号の後の数字を、範囲を
- * 見ずに (桁あふれは幅で回って) 足し、errno を変えない。 */
-static u64 add_digits(const char *text) {
+/* Windows の msvcrt の atoi・atol は strtol を通らない: 空白と符号の後の数字を、範囲を見ずに
+ * (桁あふれは 32 ビットで回って) 足し、errno を変えない。_atoi64 は _strtoi64 と同じ (範囲で止まり
+ * ERANGE)。 */
+static unsigned long add_digits(const char *text) {
     const unsigned char *p = (const unsigned char *)text;
-    u64 total = 0;
+    unsigned long total = 0;
     int sign;
     int c;
     while (isspace(*p)) {
@@ -151,9 +152,7 @@ static u64 add_digits(const char *text) {
         c = *p++;
     }
     while (c >= '0' && c <= '9') {
-        u64 low = (total & 0xFFFFFFFFull) * 10u + (unsigned int)(c - '0');
-        u64 high = (total >> 32) * 10u + (low >> 32);
-        total = (high << 32) | (low & 0xFFFFFFFFull);
+        total = total * 10u + (unsigned long)(c - '0');
         c = *p++;
     }
     return sign == '-' ? 0u - total : total;
@@ -168,5 +167,5 @@ long atol(const char *text) {
 }
 
 long long _atoi64(const char *text) {
-    return (long long)add_digits(text);
+    return (long long)read_number(text, NULL, 10, 0, &WIDTH64);
 }

@@ -14,6 +14,7 @@ pub mod gdi;
 pub mod handles;
 mod modules;
 pub mod path;
+mod process;
 mod slots;
 pub mod sync;
 mod threads;
@@ -327,6 +328,8 @@ pub struct Windows {
     sections: BTreeMap<u32, sync::Section>,
     /// `TlsAlloc` の番号。
     slots: slots::Slots,
+    /// 実行ファイルのパスとコマンド行。
+    process_text: process::Process,
     /// ウィンドウとメッセージ。
     user: user::User,
     /// GDI のオブジェクト。
@@ -360,8 +363,8 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
-    pub fn start(env: &mut Env<'_>, image: Image, libraries: &[crate::run::Library<'_>], speakers: crate::run::Speakers) -> Result<Windows, End> {
-        let libraries = modules::libraries(libraries);
+    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers) -> Result<Windows, End> {
+        let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         // 利用者が使えない範囲を、内容の無い予約で塞ぐ。
@@ -394,6 +397,7 @@ impl Windows {
             tls: None,
             sections: BTreeMap::new(),
             slots: slots::Slots::default(),
+            process_text: process::Process::default(),
             libraries,
             modules: Vec::new(),
             user: user::User::default(),
@@ -429,6 +433,8 @@ impl Windows {
         env.mem(process, |mem| mem.write_u32(peb.wrapping_add(PEB_IMAGE_BASE), base.get()))?
             .map_err(|_| state("プロセス環境へ書けない"))?;
         win.peb = peb;
+
+        win.place_process_text(env, program)?.map_err(End::Limit)?;
 
         let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
         for (slot, object) in win.std_handles.iter_mut().zip(streams) {
@@ -526,13 +532,18 @@ impl Windows {
 
     /// プロセスとスレッドの環境のための一ページを確保する。
     fn system_page(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
+        self.system_block(env, PAGE)
+    }
+
+    /// システムの範囲に `len` バイト (ページの倍数) の読み書きできる領域を取る。
+    fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
         let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1).ok_or(state("環境の範囲"))?;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
-        let Some(addr) = env.kernel.find_free(self.process, u64::from(PAGE), page, within)? else {
+        let Some(addr) = env.kernel.find_free(self.process, u64::from(len), page, within)? else {
             return Ok(Err(Resource::Mappings));
         };
         let addr = Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))?;
-        Ok(env.commit(self.process, addr, PAGE, Prot::READ_WRITE)?.map(|()| addr))
+        Ok(env.commit(self.process, addr, len, Prot::READ_WRITE)?.map(|()| addr))
     }
 
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。

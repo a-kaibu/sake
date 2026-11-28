@@ -49,6 +49,8 @@ IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 IMPORT void WINAPI ExitProcess(DWORD code);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
+IMPORT LPCSTR WINAPI GetCommandLineA(void);
+IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
 IMPORT DWORD WINAPI TlsAlloc(void);
 IMPORT BOOL WINAPI TlsFree(DWORD index);
 IMPORT LPVOID WINAPI TlsGetValue(DWORD index);

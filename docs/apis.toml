@@ -1370,3 +1370,19 @@ args = 2
 contract = "呼んだスレッドの番号の値を書き、TRUE を返す。番号 64 からは、そのスレッドで初めて書くときに 1024 個の欄を取り (取れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY)、スレッド環境の TlsExpansionSlots から指す。1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = []
 verified = ["slots.golden: set.ok, get.set, thread.own, thread.mine, set.out_of_range, set.out_of_range.error, high.set, high.get, high.thread.own, high.thread.mine"]
+
+[[api]]
+module = "kernel32"
+name = "GetCommandLineA"
+args = 0
+contract = "プロセスを作るときに置いたコマンド行 (\"C:\\<名前>\" に空白一つと引数を続けたもの、引数が無ければ名前だけ) の指し先。いつも同じ指し先。"
+unsupported = []
+verified = ["process.golden: command.same, command.ends_with_exe"]
+
+[[api]]
+module = "kernel32"
+name = "GetModuleFileNameA"
+args = 3
+contract = "NULL と実行ファイルの基底は C:\\<名前>、読み込んだ DLL の基底はそのパス (実行ファイルと同じ所の DLL は C:\\<ファイル名>、sake の C のランタイムは C:\\Windows\\System32\\<名前>)。収まれば 0 で終えて長さを返し、最後のエラーを変えない。収まらなければ size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER (size が 0 なら何も書かず 0)。知らない基底は 0 と ERROR_MOD_NOT_FOUND。書けないバッファはアクセス違反の例外。"
+unsupported = []
+verified = ["process.golden: module.error, module.length_matches, module.ends_with_exe, module.drive, module.base.same, fit.length, fit.terminated, fit.error, short.returns_size, short.terminated, short.after, short.error, one.returns, one.first, one.second, one.error, zero.returns, zero.first, zero.error, unknown.returns, unknown.error"]

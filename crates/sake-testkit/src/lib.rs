@@ -111,6 +111,15 @@ pub const SLOTS_GOLDEN: &[u8] = include_bytes!("../../../guest/slots.golden");
 /// スレッドごとの記憶域の番号の縦断シナリオのゲストの終了コード。
 pub const SLOTS_EXIT: u32 = 42;
 
+/// プロセスの名前とコマンド行の縦断シナリオのゲスト (`guest/process.c`)。名前 `process.exe` で動かす。
+pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/process.exe"));
+
+/// プロセスの名前とコマンド行の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const PROCESS_GOLDEN: &[u8] = include_bytes!("../../../guest/process.golden");
+
+/// プロセスの名前とコマンド行の縦断シナリオのゲストの終了コード。
+pub const PROCESS_EXIT: u32 = 42;
+
 /// x87 の縦断シナリオのゲスト (`guest/x87.c`)。
 pub const X87: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/x87.exe"));
 

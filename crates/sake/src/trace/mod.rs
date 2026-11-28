@@ -219,6 +219,13 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
         hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());
         hasher.update(bytes);
     }
+    // 既定の名前で引数の無い実行の値は、名前と引数を足さない値と同じ。
+    if program.name != crate::run::DEFAULT_NAME || !program.arguments.get().is_empty() {
+        hasher.update(b"\0name\0");
+        hasher.update(program.name.get().as_bytes());
+        hasher.update(b"\0arguments\0");
+        hasher.update(program.arguments.get().as_bytes());
+    }
     hasher.finalize().into()
 }
 

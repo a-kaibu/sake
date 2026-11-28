@@ -165,6 +165,16 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SLOTS_GOLDEN));
     }
 
+    /// プロセスの名前とコマンド行も、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_process_scenario_translated_matches_windows() {
+        let name = sake::run::ExeName::new("process.exe").expect("名前");
+        let program = Program::exe(sake_testkit::PROCESS).named(name);
+        let (outcome, seen, _) = same(program, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::PROCESS_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::PROCESS_GOLDEN));
+    }
+
     /// TLS の変数と関数 (入口の前・新しいスレッド・終わるとき) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_tls_scenario_translated_matches_windows() {
@@ -185,7 +195,7 @@ mod translated {
     #[test]
     fn the_dll_scenario_translated_matches_windows() {
         let libraries = [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: DLLMOD }];
-        let program = Program { exe: DLL, libraries: &libraries };
+        let program = Program::exe(DLL).with_libraries(&libraries);
         let (outcome, seen, _) = same(program, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
         assert_eq!(outcome.end, End::Exited { code: DLL_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(DLL_GOLDEN));

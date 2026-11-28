@@ -25,6 +25,8 @@ const KNOWN_DLLS: [&str; 34] = [
 pub(super) struct Module {
     /// ファイルの名前 (小文字、拡張子つき)。
     pub(super) name: String,
+    /// ゲストから見えるパス (大文字と小文字は元のまま)。
+    pub(super) path: String,
     /// 置いた基底。
     pub(super) base: u32,
     /// 初期化の関数のアドレス。無ければ `None`。
@@ -34,7 +36,17 @@ pub(super) struct Module {
 }
 
 /// 読み込める DLL の中身 (名前は小文字、拡張子つき)。
-pub(super) type Libraries = BTreeMap<String, Rc<[u8]>>;
+pub(super) type Libraries = BTreeMap<String, Library>;
+
+/// 読み込める DLL 一つ: ゲストから見えるパス (GetModuleFileNameA) と中身。
+#[derive(Clone, Debug)]
+pub(super) struct Library {
+    path: String,
+    bytes: Rc<[u8]>,
+}
+
+/// sake の C のランタイムを置いたことにする所 (Windows の 32 ビットのシステムの DLL と同じ)。
+const SYSTEM_DIR: &str = "C:\\Windows\\System32\\";
 
 /// sake の C のランタイムの DLL の中身。KnownDLLs と同じく、実行ファイルと同じ所の同じ名前の
 /// DLL より先に使う。
@@ -44,9 +56,12 @@ pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
 
 /// 読み込める DLL: 実行ファイルと同じ所の DLL と、sake の C のランタイム (同じ名前なら C のランタイム)。
 pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
-    let mut libraries: Libraries = beside.iter().map(|library| (file_name(library.name), Rc::from(library.bytes))).collect();
+    let mut libraries: Libraries = beside
+        .iter()
+        .map(|library| (file_name(library.name), Library { path: format!("C:\\{}", library.name), bytes: Rc::from(library.bytes) }))
+        .collect();
     for (name, bytes) in sake_crt::RUNTIMES {
-        libraries.insert(name.to_owned(), Rc::from(bytes));
+        libraries.insert(name.to_owned(), Library { path: format!("{SYSTEM_DIR}{name}"), bytes: Rc::from(bytes) });
     }
     libraries
 }
@@ -75,7 +90,7 @@ impl Windows {
         if chain.contains(&name) {
             return Err(End::Unsupported(Unsupported::ImportCycle(name)));
         }
-        let bytes = self.libraries.get(&name).cloned().ok_or(state("読み込む DLL の中身が無い"))?;
+        let Library { path, bytes } = self.libraries.get(&name).cloned().ok_or(state("読み込む DLL の中身が無い"))?;
         let mut image = match crate::pe::parse_dll(&bytes) {
             Ok(image) => image,
             Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
@@ -99,7 +114,7 @@ impl Windows {
         let entry = image.entry;
         let base = load::place(env, self.process, image, |import| self.bind(import))?;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
-        self.modules.push(Module { name, base: base.get(), entry, exports });
+        self.modules.push(Module { name, path, base: base.get(), entry, exports });
         Ok(())
     }
 
