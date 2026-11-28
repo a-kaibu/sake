@@ -1,0 +1,18 @@
+LIBRARY user32.dll
+EXPORTS
+RegisterClassA@4
+UnregisterClassA@8
+CreateWindowExA@48
+DestroyWindow@4
+IsWindow@4
+DefWindowProcA@16
+SendMessageA@16
+PostMessageA@16
+PeekMessageA@20
+GetMessageA@16
+DispatchMessageA@4
+PostQuitMessage@4
+SetTimer@16
+KillTimer@8
+GetWindowLongA@8
+SetWindowLongA@12

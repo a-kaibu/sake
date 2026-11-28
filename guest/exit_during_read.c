@@ -4,23 +4,9 @@
  * 完了の遅れを制御できる偽のホストで使う。実機ではファイルの読み出しがすぐ終わるので、
  * 出力の順序が決まらず、Windows との比較には使わない。
  */
-#include "win.h"
+#include "out.h"
 
-static HANDLE out;
 static HANDLE file;
-
-static DWORD length(const char *text) {
-    DWORD n = 0;
-    while (text[n] != 0) {
-        n++;
-    }
-    return n;
-}
-
-static void put(const char *text) {
-    DWORD written = 0;
-    WriteFile(out, text, length(text), &written, NULL);
-}
 
 static DWORD WINAPI reader(LPVOID parameter) {
     char buffer[16];

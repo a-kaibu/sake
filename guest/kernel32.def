@@ -15,3 +15,4 @@ GetExitCodeThread@8
 GetLastError@0
 SetLastError@4
 ExitProcess@4
+GetModuleHandleA@4

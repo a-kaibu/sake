@@ -4,44 +4,10 @@
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  * 出力には、実行のたびに変わる値 (アドレス、ハンドルの数値、スレッド ID) を含めない。
  */
-#include "win.h"
+#include "out.h"
 
-static HANDLE out;
 /* 別のスレッドが書く結果。出力はそのスレッドの終了を待ってから主スレッドが書く。 */
 static volatile DWORD worker_set;
-
-static DWORD length(const char *text) {
-    DWORD n = 0;
-    while (text[n] != 0) {
-        n++;
-    }
-    return n;
-}
-
-static void put(const char *text) {
-    DWORD written = 0;
-    WriteFile(out, text, length(text), &written, NULL);
-}
-
-static void put_hex(DWORD value) {
-    char digits[11];
-    int i;
-    digits[0] = '0';
-    digits[1] = 'x';
-    for (i = 0; i < 8; i++) {
-        DWORD nibble = (value >> (28 - 4 * i)) & 0xFu;
-        digits[2 + i] = (char)(nibble < 10 ? '0' + nibble : 'a' + (nibble - 10));
-    }
-    digits[10] = 0;
-    put(digits);
-}
-
-static void line(const char *name, DWORD value) {
-    put(name);
-    put("=");
-    put_hex(value);
-    put("\r\n");
-}
 
 static DWORD WINAPI worker(LPVOID parameter) {
     HANDLE event = (HANDLE)parameter;

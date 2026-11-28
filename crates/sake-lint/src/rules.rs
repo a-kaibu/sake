@@ -259,7 +259,8 @@ pub const RULES: &[Rule] = &[
         check: golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
-            |repo| repo.edit(CI, |text| text.replace("guest/headless.golden", "guest/headless.txt")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window)", "guests=(headless)")),
+            |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
         ],
     },
 ];
@@ -451,14 +452,24 @@ fn proofs_listed(repo: &Repo, report: &mut Report) {
 }
 
 fn golden_on_windows(repo: &Repo, report: &mut Report) {
-    let ci = repo.text(CI);
+    const WINDOWS_SH: &str = "scripts/ci/windows.sh";
+    if !repo.text(CI).contains(&format!("run: {WINDOWS_SH}")) {
+        report.add(CI, 1, format!("CI の Windows のジョブが {WINDOWS_SH} を走らせていない"));
+    }
+    let listed: Vec<&str> = repo
+        .text(WINDOWS_SH)
+        .lines()
+        .find_map(|line| line.strip_prefix("guests=("))
+        .map(|list| list.trim_end_matches(')').split_whitespace().collect())
+        .unwrap_or_default();
     let goldens: Vec<&str> = repo.under("guest/", ".golden").map(|(path, _)| path).collect();
     if goldens.is_empty() {
         report.add("guest", 1, "Windows 実機の出力 (*.golden) が一つも無い");
     }
     for golden in goldens {
-        if !ci.contains(golden) {
-            report.add(golden, 1, format!("{CI} の Windows のジョブが、この出力を実機と比べていない"));
+        let name = golden.strip_prefix("guest/").and_then(|name| name.strip_suffix(".golden")).unwrap_or(golden);
+        if !listed.contains(&name) {
+            report.add(golden, 1, format!("{WINDOWS_SH} の guests=(...) に無く、実機の出力と比べていない"));
         }
     }
 }

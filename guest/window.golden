@@ -1,0 +1,82 @@
+window: start
+instance.ok=0x00000001
+class.atom=0x00000001
+class.again=0x00000000
+class.again.error=0x00000582
+create: begin
+proc depth=0x00000000 msg=0x00000081 name=first style=0x80000000 x=0x0000000a y=0x00000014 cx=0x000000c8 cy=0x00000064 param=0x00001234
+proc depth=0x00000000 msg=0x00000083 wparam=0x00000000 rect=0x0000000a,0x00000014,0x000000d2,0x00000078
+proc depth=0x00000000 msg=0x00000001 name=first style=0x80000000 x=0x0000000a y=0x00000014 cx=0x000000c8 cy=0x00000064 param=0x00001234
+proc depth=0x00000000 msg=0x00000005 wparam=0x00000000 lparam=0x006400c8
+proc depth=0x00000000 msg=0x00000003 wparam=0x00000000 lparam=0x0014000a
+create: end
+create.ok=0x00000001
+userdata=0x00000000
+userdata.old=0x00000000
+userdata.new=0x00005678
+proc depth=0x00000000 msg=0x00008000 wparam=0x00000001 lparam=0x00000002
+proc depth=0x00000001 msg=0x00008001 wparam=0x00000005 lparam=0x00000006
+proc.inner.result=0x0000001e
+proc.post.inside=0x00000001
+send.result=0x00000103
+post=0x00000001
+peek.keep=0x00000001
+peek.keep own=0x00000001 msg=0x00008002 wparam=0x00000009 lparam=0x0000000a
+peek own=0x00000001 msg=0x00008002 wparam=0x00000009 lparam=0x0000000a
+proc depth=0x00000000 msg=0x00008002 wparam=0x00000009 lparam=0x0000000a
+dispatch=0x00000000
+peek own=0x00000001 msg=0x00008003 wparam=0x00000007 lparam=0x00000008
+proc depth=0x00000000 msg=0x00008003 wparam=0x00000007 lparam=0x00000008
+dispatch=0x00000000
+peek.empty=0x00000000
+get.range=0x00000001
+get.range own=0x00000001 msg=0x00008006 wparam=0x00000002 lparam=0x00000000
+get.rest=0x00000001
+get.rest own=0x00000001 msg=0x00008005 wparam=0x00000001 lparam=0x00000000
+timer.set=0x00000007
+pause=0x00000102
+get.timer=0x00000001
+get.timer own=0x00000001 msg=0x00008007 wparam=0x00000000 lparam=0x00000000
+proc depth=0x00000000 msg=0x00008007 wparam=0x00000000 lparam=0x00000000
+dispatch=0x00000000
+get.timer=0x00000001
+get.timer own=0x00000001 msg=0x00000113 wparam=0x00000007 lparam=0x00000000
+proc depth=0x00000000 msg=0x00000113 wparam=0x00000007 lparam=0x00000000
+dispatch=0x00000000
+timer.kill=0x00000001
+timer.kill.again=0x00000000
+timer.none=0x00000000
+timer.set=0x00000008
+get.wait=0x00000001
+get.wait own=0x00000001 msg=0x00000113 wparam=0x00000008 lparam=0x00000000
+get.wait=0x00000001
+get.wait own=0x00000001 msg=0x00000113 wparam=0x00000008 lparam=0x00000000
+get.wait=0x00000001
+get.wait own=0x00000001 msg=0x00000113 wparam=0x00000008 lparam=0x00000000
+timer.thread=0x00000001
+get.thread=0x00000001
+get.thread.hwnd=0x00000000
+get.thread.msg=0x00000113
+get.thread.id=0x00000001
+get.thread.proc=0x00000001
+timerproc.hwnd=0x00000000
+timerproc.msg=0x00000113
+timerproc.id=0x00000001
+dispatch=0x00000000
+timerproc.calls=0x00000001
+timer.thread.kill=0x00000001
+destroy: begin
+proc depth=0x00000000 msg=0x00000002
+proc depth=0x00000000 msg=0x00000082
+destroy=0x00000001
+destroy: end
+iswindow=0x00000000
+send.destroyed=0x00000000
+send.destroyed.error=0x00000578
+post.destroyed=0x00000000
+post.destroyed.error=0x00000578
+get.quit=0x00000000
+get.quit.msg=0x00000012
+get.quit.wparam=0x00000003
+unregister=0x00000001
+window: done

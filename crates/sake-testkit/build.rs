@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 2] = ["headless", "exit_during_read"];
+const GUESTS: [&str; 3] = ["headless", "exit_during_read", "window"];
+/// import ライブラリを作る DLL。
+const DLLS: [&str; 2] = ["kernel32", "user32"];
 
 fn tool(name: &str) -> PathBuf {
     match env::var_os("SAKE_LLVM_BIN") {
@@ -29,8 +31,12 @@ fn build() -> Result<(), String> {
     let guest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("CARGO_MANIFEST_DIR が無い")?).join("../../guest");
     println!("cargo::rerun-if-env-changed=SAKE_LLVM_BIN");
     println!("cargo::rerun-if-changed={}", guest.display());
-    let lib = out.join("kernel32.lib");
-    run(Command::new(tool("llvm-dlltool")).args(["-m", "i386", "-k", "-d"]).arg(guest.join("kernel32.def")).arg("-l").arg(&lib))?;
+    let mut libs = Vec::new();
+    for dll in DLLS {
+        let lib = out.join(format!("{dll}.lib"));
+        run(Command::new(tool("llvm-dlltool")).args(["-m", "i386", "-k", "-d"]).arg(guest.join(format!("{dll}.def"))).arg("-l").arg(&lib))?;
+        libs.push(lib);
+    }
     for name in GUESTS {
         let obj = out.join(format!("{name}.obj"));
         let exe = out.join(format!("{name}.exe"));
@@ -56,7 +62,7 @@ fn build() -> Result<(), String> {
             .args(["/nologo", "/machine:x86", "/subsystem:console", "/entry:entry", "/nodefaultlib", "/fixed:no", "/dynamicbase", "/Brepro"])
             .arg(format!("/out:{}", exe.display()))
             .arg(&obj)
-            .arg(&lib))?;
+            .args(&libs))?;
     }
     Ok(())
 }

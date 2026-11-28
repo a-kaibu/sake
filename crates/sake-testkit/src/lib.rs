@@ -20,3 +20,12 @@ pub const HEADLESS_EXIT: u32 = 42;
 /// 読み出しを待つスレッドを残してプロセスが終了するゲスト (`guest/exit_during_read.c`)。
 /// 偽のホストでだけ使う。
 pub const EXIT_DURING_READ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/exit_during_read.exe"));
+
+/// ウィンドウとメッセージの縦断シナリオのゲスト (`guest/window.c`)。
+pub const WINDOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/window.exe"));
+
+/// ウィンドウとメッセージの縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const WINDOW_GOLDEN: &[u8] = include_bytes!("../../../guest/window.golden");
+
+/// ウィンドウとメッセージの縦断シナリオのゲストの終了コード。
+pub const WINDOW_EXIT: u32 = 42;
