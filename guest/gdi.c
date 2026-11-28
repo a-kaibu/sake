@@ -167,8 +167,9 @@ void entry(void) {
     SetViewportOrgEx(dc, 0, 0, NULL);
     SetWindowOrgEx(dc, 0, 0, NULL);
     PatBlt(dc, 0, 0, 8, 6, WHITENESS);
-    line("clip.inside", pixels[0 * 8 + 6]);
-    line("clip.outside", pixels[0 * 8 + 5]);
+    line("clip.inside", pixels[2 * 8 + 6]);
+    line("clip.outside.left", pixels[2 * 8 + 5]);
+    line("clip.outside.top", pixels[1 * 8 + 6]);
     line("dib32.clip", hash(bits, 8 * 6 * 4));
     line("clip.setpixel.outside", SetPixel(dc, 0, 0, RGB(9, 9, 9)));
     line("clip.reset", (DWORD)SelectClipRgn(dc, NULL));
@@ -209,6 +210,7 @@ void entry(void) {
     dump("overlap.left", bits + 64, 32);
     SelectObject(other, old_other);
     line("delete.second", (DWORD)DeleteObject(second));
+    line("delete.dc.first", (DWORD)DeleteDC(other));
 
     /* FillRect: 選んでいないブラシで塗る。 */
     rect.left = 6;
