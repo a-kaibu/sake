@@ -18,6 +18,7 @@
 #define TOP 100
 #define BACKGROUND RGB(0x20, 0x40, 0x60)
 #define SOUND_BYTES 400
+#define VK_SHIFT 0x10
 
 static HWND window;
 static HANDLE idle;
@@ -29,6 +30,8 @@ static HWAVEOUT wave;
 static WAVEHDR header;
 static BYTE sound[SOUND_BYTES];
 static BITMAPINFO256 info;
+/* 真なら、手続きは WM_ERASEBKGND で背景を消したとして 1 を返す。 */
+static int erases;
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -159,6 +162,11 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         line("sound.unprepare", waveOutUnprepareHeader(wave, &header, sizeof(WAVEHDR)));
         line("sound.close", waveOutClose(wave));
         return 0;
+    case WM_ERASEBKGND:
+        if (erases) {
+            return 1;
+        }
+        break;
     case WM_DESTROY:
         PostQuitMessage(7);
         return 0;
@@ -228,6 +236,19 @@ static void press(LONG x, LONG y) {
     line("send", SendInput(2, inputs, sizeof(INPUT)));
 }
 
+/* `rect` を `erase` で無効にして、直ちに描かせる。 */
+static void update(const char *name, LONG left, LONG top, LONG right, LONG bottom, BOOL erase) {
+    RECT rect;
+    rect.left = left;
+    rect.top = top;
+    rect.right = right;
+    rect.bottom = bottom;
+    put(name);
+    put("\r\n");
+    line("update.invalidate", (DWORD)InvalidateRect(window, &rect, erase));
+    line("update", (DWORD)UpdateWindow(window));
+}
+
 static HBITMAP image(void) {
     info.header.size = sizeof(BITMAPINFOHEADER);
     info.header.width = WIDTH;
@@ -267,6 +288,9 @@ void entry(void) {
     fill(memory, 0, 0, WIDTH, HEIGHT, BACKGROUND);
     window = CreateWindowExA(0, "SakeGui", "gui", WS_POPUP, LEFT, TOP, WIDTH, HEIGHT, NULL, NULL, GetModuleHandleA(NULL), NULL);
     line("window", window != NULL);
+    /* 前の実行のプロセスが最後の入力を受けていると、前面にできない。このプロセスが最後の入力を
+     * 受けたことにする (どのウィンドウにも意味の無い Shift を押して離す)。 */
+    key(VK_SHIFT);
     line("show", (DWORD)ShowWindow(window, SW_SHOWNORMAL));
     line("foreground", (DWORD)SetForegroundWindow(window));
     pump("after.show");
@@ -301,6 +325,30 @@ void entry(void) {
     line("direct.release", (DWORD)ReleaseDC(window, dc));
     pump("after.direct");
     pixels("pixels.direct");
+
+    update("erase.unhandled", 10, 10, 20, 20, TRUE);
+    erases = 1;
+    update("erase.handled", 10, 10, 20, 20, TRUE);
+    update("erase.handled.none", 10, 10, 20, 20, FALSE);
+    erases = 0;
+    update("erase.none", 10, 10, 20, 20, FALSE);
+
+    /* 離れた二つの矩形: rcPaint は二つを囲み、描く範囲は二つだけか。 */
+    fill(memory, 10, 50, 60, 60, RGB(0xFF, 0x00, 0xFF));
+    rect.left = 10;
+    rect.top = 50;
+    rect.right = 20;
+    rect.bottom = 60;
+    line("apart.first", (DWORD)InvalidateRect(window, &rect, FALSE));
+    rect.left = 50;
+    rect.right = 60;
+    line("apart.second", (DWORD)InvalidateRect(window, &rect, FALSE));
+    line("apart.update", (DWORD)UpdateWindow(window));
+    dc = GetDC(window);
+    line("apart.left", GetPixel(dc, 15, 55));
+    line("apart.gap", GetPixel(dc, 35, 55));
+    line("apart.right", GetPixel(dc, 55, 55));
+    line("apart.release", (DWORD)ReleaseDC(window, dc));
 
     line("sound.devices", waveOutGetNumDevs());
     key('S');
