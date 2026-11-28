@@ -14,6 +14,7 @@
  * - enc.UUUU: UTF-16 の一文字 (0000..FFFF) を WideCharToMultiByte(932, 0) で変換した結果が、dbcs・single
  *   の表を逆に引いたものと違うか、既定の文字を使ったときだけ。WC_NO_BEST_FIT_CHARS の結果も並べる。
  *   表に無く、どちらのフラグでも既定の文字 ('?') 一つになる文字は書かない。
+ * - seq.*: 3 バイト以上の列 (変換できない組の後を、どこから読み直すか)。フラグ無しとフラグ付き。
  * - api.*: 関数の約束。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -41,7 +42,7 @@ IMPORT BOOL WINAPI GetCPInfo(DWORD cp, CPINFO *info);
 static const char HEX[] = "0123456789abcdef";
 
 /* 書きかけの行。 */
-static char row[2048];
+static char row[8192];
 static DWORD at;
 
 static void add(const char *text) {
@@ -148,6 +149,24 @@ static void singles(void) {
             end_row();
         }
     }
+    /* 変換できない 1 バイトを、フラグ無しで変換した結果。 */
+    add("single.loose=");
+    for (b = 0; b < 256; b++) {
+        char text[1];
+        WCHAR wide[4];
+        int count;
+        text[0] = (char)b;
+        if (IsDBCSLeadByteEx(CP, (unsigned char)b) || MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, text, 1, wide, 4) == 1) {
+            continue;
+        }
+        SetLastError(0);
+        count = MultiByteToWideChar(CP, 0, text, 1, wide, 4);
+        add(" ");
+        add_hex(b, 2);
+        add(":");
+        add_wide(count, wide);
+    }
+    end_row();
 }
 
 static void pairs(void) {
@@ -288,7 +307,8 @@ static void api_text(const char *name, int result, const unsigned char *text, in
     add_hex((DWORD)result, 8);
     add(" ");
     add_hex(error, 4);
-    add(used ? " used" : " clean");
+    add(" used=");
+    add_hex((DWORD)used, 8);
     for (i = 0; i < shown; i++) {
         add(i == 0 ? " " : ",");
         add_hex(text[i], 2);
@@ -390,6 +410,31 @@ static void contracts(void) {
     }
 }
 
+/* 3 バイト以上の列: 変換できない組の後のバイトを、どこから読み直すか。 */
+static void sequences(void) {
+    static const char *const SEQUENCES[] = {
+        "\x81\x00\x41", "\x81\x7f\x41", "\x81\x81\x40", "\x81\x81\x41\x42", "\x81\xfd\x41", "\x81\x20\x81\x40",
+        "\x41\xa0\x42", "\x41\xfd\xfe\xff\x42", "\x80\x81\x40", "\x85\x40\x41", "\xeb\x40\x41", "\xa0\x81",
+    };
+    static const int LENGTHS[] = {3, 3, 3, 4, 3, 4, 3, 5, 3, 3, 3, 2};
+    int i;
+    for (i = 0; i < (int)(sizeof(LENGTHS) / sizeof(LENGTHS[0])); i++) {
+        WCHAR wide[8];
+        int j;
+        add("seq.");
+        for (j = 0; j < LENGTHS[i]; j++) {
+            add_hex((unsigned char)SEQUENCES[i][j], 2);
+        }
+        add("=");
+        SetLastError(0);
+        add_wide(MultiByteToWideChar(CP, 0, SEQUENCES[i], LENGTHS[i], wide, 8), wide);
+        add(" ");
+        SetLastError(0);
+        add_wide(MultiByteToWideChar(CP, MB_ERR_INVALID_CHARS, SEQUENCES[i], LENGTHS[i], wide, 8), wide);
+        end_row();
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     cpinfo();
@@ -397,6 +442,7 @@ void entry(void) {
     singles();
     pairs();
     encodes();
+    sequences();
     contracts();
     ExitProcess(42);
 }
