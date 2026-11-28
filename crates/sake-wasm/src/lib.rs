@@ -29,4 +29,4 @@ pub mod region;
 pub mod tier;
 pub mod translate;
 
-pub use emit::TargetProfile;
+pub use emit::{TargetProfile, Tiering};

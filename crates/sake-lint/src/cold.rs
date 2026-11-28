@@ -14,12 +14,14 @@ const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 5] = [
+const KEEPS: [(&str, &str, &str); 7] = [
     (DISPATCH, "let ends = fetch_decode(bus, cpu.eip).is_ok_and(|inst| ends_block(inst.op));", "冷たい入口の実行が、翻訳と同じ区切りで止まらない"),
     (DISPATCH, "        self.cold.clear();\n    }", "置き場を空にしても、冷たい入口の回数が残る"),
     (DISPATCH, "                if self.cold(eip) {", "冷たい入口を数えずに翻訳する"),
-    (EMIT, "tier_up: Some(16), translate_after: COLD_RUNS };", "製品の翻訳の形が、冷たい入口を参照実行器で走らせない"),
-    (DISPATCH, "            return self.split_unlifted(bus, eip, gate);", "最初の命令を持ち上げないブロックの続きが、最適化の段へ上がらず baseline のまま走る"),
+    (EMIT, "tiering: Tiering::Direct, translate_after: COLD_RUNS };", "製品の翻訳の形が、冷たい入口を参照実行器で走らせないか、baseline を経て最適化の段へ上がる (翻訳と V8 の読み込みが二度になる)"),
+    (DISPATCH, "Lifted::Unlifted => (translate(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }), Tier::Settled),", "初めから最適化の段で翻訳するとき、最初の命令を持ち上げないブロックの続きが baseline のまま走る"),
+    (DISPATCH, "Tiering::Baseline | Tiering::Direct => return Ok(()),", "初めから最適化の段で訳したブロックや baseline だけのブロックを、走った回数で作り直す"),
+    (DISPATCH, "Lifted::Unlifted => return self.split_unlifted(bus, eip, gate),", "最初の命令を持ち上げないブロックの続きが、最適化の段へ上がらず baseline のまま走る"),
 ];
 
 /// 冷たい入口は数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせる。
@@ -32,7 +34,7 @@ pub fn cold_entries(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 4] = [no_boundary, kept_counts, eager, unsplit];
+pub(crate) const BREAKS: [fn(&mut Repo); 7] = [no_boundary, kept_counts, eager, unsplit, through_baseline, direct_unsplit, recount_direct];
 
 /// 自己試験: 一つの命令ごとに入口として数える。
 fn no_boundary(repo: &mut Repo) {
@@ -51,13 +53,29 @@ fn eager(repo: &mut Repo) {
 
 /// 自己試験: 最初の命令を持ち上げないブロックを作り直さない。
 fn unsplit(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replace(&["return self.split_", "unlifted(bus, eip, gate);"].concat(), "return Ok(());"));
+    repo.edit(DISPATCH, |text| text.replace(&["Lifted::Unlifted => return self.split_", "unlifted(bus, eip, gate),"].concat(), "Lifted::Unlifted => return Ok(()),"));
+}
+
+/// 自己試験: 製品の形が baseline を経て最適化の段へ上がる。
+fn through_baseline(repo: &mut Repo) {
+    repo.edit(EMIT, |text| text.replace(&["tiering: Tiering::", "Direct, translate_after: COLD_RUNS };"].concat(), "tiering: Tiering::After(16), translate_after: COLD_RUNS };"));
+}
+
+/// 自己試験: 初めから最適化の段で翻訳するとき、持ち上げない命令で始まるブロックを一つの命令に区切らない。
+fn direct_unsplit(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replace(&["Lifted::Unlifted => (translate(bus, eip, gate, TargetProfile { block_", "limit: 1, ..self.profile }), Tier::Settled),"].concat(), "Lifted::Unlifted => (translate(bus, eip, gate, self.profile), Tier::Settled),"));
+}
+
+/// 自己試験: 初めから最適化の段で訳したブロックも数えて作り直す。
+fn recount_direct(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replace(&["Tiering::Baseline | Tiering::", "Direct => return Ok(()),"].concat(), "Tiering::Baseline => return Ok(()),
+            Tiering::Direct => 16,"));
 }
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "cold-entries",
-    about: "翻訳する前の冷たい入口は、数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせ、置き場と一緒に回数を捨てる。最初の命令を持ち上げないブロックは、その命令だけに作り直す",
+    about: "翻訳する前の冷たい入口は、数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせ、置き場と一緒に回数を捨てる。最初の命令を持ち上げないブロックは、その命令だけに作り直す。製品の形は baseline を経ずに最適化の段で翻訳する",
     check: cold_entries,
     breaks: &BREAKS,
 };

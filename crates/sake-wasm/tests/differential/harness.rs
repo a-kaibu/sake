@@ -175,7 +175,12 @@ pub(super) fn jit(limits: Limits) -> Jit {
 
 /// 一度走ったら最適化の段へ上げる統括。
 pub(super) fn eager() -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tier_up: Some(1), translate_after: 0 }, Limits::DEFAULT)
+    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tiering: sake_wasm::Tiering::After(1), translate_after: 0 }, Limits::DEFAULT)
+}
+
+/// 初めから最適化の段で翻訳する統括 (製品の形 [`TargetProfile::OPTIMIZING`] から、冷たい入口を数えない)。
+pub(super) fn direct() -> Jit {
+    Translator::new(Wasmi::new().unwrap(), TargetProfile { translate_after: 0, ..TargetProfile::OPTIMIZING }, Limits::DEFAULT)
 }
 
 /// コードの領域へ書ける、`code` を CODE に置いたメモリと、ESP がデータの領域を指す CPU。

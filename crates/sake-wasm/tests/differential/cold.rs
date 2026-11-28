@@ -11,7 +11,7 @@ use super::harness::{Jit, case, compare_case};
 
 /// 冷たい入口を `after` 回だけ参照実行器で走らせ、二回走ったブロックを最適化の段へ上げる統括。
 fn cold(after: u32) -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tier_up: Some(2), translate_after: after }, Limits::DEFAULT)
+    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tiering: sake_wasm::Tiering::After(2), translate_after: after }, Limits::DEFAULT)
 }
 
 /// 同じ場合を、冷たい回・baseline の回・最適化の段の回の全てに届くまで繰り返す。

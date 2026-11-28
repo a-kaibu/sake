@@ -5,7 +5,7 @@ use proptest::prelude::*;
 
 use sake_cpu::Reg;
 
-use super::harness::{ALIAS, DATA, Jit, case, compare_case, eager, program, same_for};
+use super::harness::{ALIAS, DATA, Jit, case, compare_case, direct, eager, program, same_for};
 
 
 /// 同じ場合を二度走らせる (二度目は最適化の段のブロックを使う)。
@@ -14,24 +14,48 @@ fn twice(seed: u64, count: usize, rewrite: bool, translator: &mut Jit) -> Result
     compare_case(seed, case(seed, count, rewrite), translator)
 }
 
-/// 無作為な命令の列 (場合ごとに新しい置き場。同じアドレスに違うコードを置くので) で、最適化の段の
-/// ブロックが参照実行器と等しい。
-#[test]
-fn optimized_blocks_run_the_same_as_the_reference() {
-    let (mut optimized, mut steps) = (0u64, 0u64);
-    for seed in 0..3000u64 {
-        let mut translator = eager();
+/// 場合ごとに `make` で作った新しい置き場 (同じアドレスに違うコードを置くので) で、`seeds` の無作為な
+/// 命令の列を二度ずつ参照実行器と比べ、統括の数を足し合わせる。
+fn random_programs(seeds: u64, make: fn() -> Jit) -> sake_wasm::dispatch::Stats {
+    let mut total = sake_wasm::dispatch::Stats::default();
+    for seed in 0..seeds {
+        let mut translator = make();
         let count = 1usize.wrapping_add(usize::try_from(seed % 40).unwrap());
         twice(seed, count, false, &mut translator).unwrap();
-        optimized = optimized.wrapping_add(translator.stats().optimized);
-        steps = steps.wrapping_add(translator.stats().optimized_steps);
+        let stats = translator.stats();
+        total.optimized = total.optimized.wrapping_add(stats.optimized);
+        total.optimized_steps = total.optimized_steps.wrapping_add(stats.optimized_steps);
+        total.translated = total.translated.wrapping_add(stats.translated);
     }
-    assert!(optimized > 1000, "最適化の段へ上げたブロックが {optimized} 個");
-    assert!(steps > 4000, "最適化の段が実行した命令が {steps} 個");
+    total
+}
+
+/// 無作為な命令の列で、一度走ったら最適化の段へ上げたブロックが参照実行器と等しい。
+#[test]
+fn optimized_blocks_run_the_same_as_the_reference() {
+    let stats = random_programs(3000, eager);
+    assert!(stats.optimized > 1000, "最適化の段へ上げたブロックが {} 個", stats.optimized);
+    assert!(stats.optimized_steps > 4000, "最適化の段が実行した命令が {} 個", stats.optimized_steps);
+}
+
+/// 初めから最適化の段で翻訳する (baseline で数えない) 製品の形でも、無作為な命令の列で参照実行器と
+/// 等しい。最初の命令を持ち上げないブロックは、その命令だけの baseline のブロックになる。
+#[test]
+fn directly_optimized_blocks_run_the_same_as_the_reference() {
+    let stats = random_programs(2000, direct);
+    assert!(stats.optimized > 1000, "最適化の段で翻訳したブロックが {} 個", stats.optimized);
+    assert!(stats.translated > stats.optimized, "baseline のブロック (持ち上げない命令で始まる) が無い");
 }
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: 300, ..ProptestConfig::default() })]
+
+    /// 初めから最適化の段で翻訳する形で、自分を書き換えるプログラムでも参照実行器と等しい。
+    #[test]
+    fn directly_optimized_blocks_that_rewrite_their_code_run_the_same(seed in any::<u64>(), count in 1usize..48) {
+        let mut translator = direct();
+        prop_assert_eq!(twice(seed, count, true, &mut translator), Ok(()));
+    }
 
     /// 自分を書き換えるプログラムでも、最適化の段のブロックは参照実行器と等しい。
     #[test]

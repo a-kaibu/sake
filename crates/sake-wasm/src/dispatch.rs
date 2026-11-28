@@ -27,7 +27,7 @@ use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, completed, fetch_decode, st
 use sake_cpu::Cpu;
 
 use crate::abi::{Code, Running, Span, Watch, trap_from};
-use crate::emit::TargetProfile;
+use crate::emit::{TargetProfile, Tiering};
 use crate::translate::{Block, ends_block, translate};
 
 /// 頁の世代: 対応か保護が変わるたびに `map` が、内容が変わるたびに `contents` が進む。
@@ -429,12 +429,23 @@ impl<E, M> Translator<E, M> {
         if self.limits.blocks == 0 {
             return Ok(false);
         }
-        let Some(block) = translate(bus, eip, gate, self.profile) else { return Ok(false) };
+        let (block, tier) = match self.profile.tiering {
+            Tiering::Baseline => (translate(bus, eip, gate, self.profile), Tier::Settled),
+            Tiering::After(_) => (translate(bus, eip, gate, self.profile), Tier::Baseline(0)),
+            Tiering::Direct => match lift(bus, eip, gate) {
+                Lifted::Block(block) => (Some(block), Tier::Optimized),
+                Lifted::Unlifted => (translate(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }), Tier::Settled),
+                Lifted::Unemitted => (translate(bus, eip, gate, self.profile), Tier::Settled),
+            },
+        };
+        let Some(block) = block else { return Ok(false) };
         if block.wasm.len() > self.limits.bytes {
             return Ok(false);
         }
         self.stats.translated = self.stats.translated.saturating_add(1);
-        let tier = if self.profile.tier_up.is_some() { Tier::Baseline(0) } else { Tier::Settled };
+        if tier == Tier::Optimized {
+            self.stats.optimized = self.stats.optimized.saturating_add(1);
+        }
         self.load(bus, block, gate, tier)
     }
 
@@ -466,7 +477,10 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<B, Module = M>,
     {
-        let Some(threshold) = self.profile.tier_up else { return Ok(()) };
+        let threshold = match self.profile.tiering {
+            Tiering::After(threshold) => threshold,
+            Tiering::Baseline | Tiering::Direct => return Ok(()),
+        };
         let Some(entry) = self.blocks.get_mut(&eip) else { return Ok(()) };
         let Tier::Baseline(runs) = entry.tier else { return Ok(()) };
         let runs = runs.saturating_add(1);
@@ -475,16 +489,13 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         entry.tier = Tier::Settled;
-        let simple = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(bus, eip, gate));
-        let lifted = sake_ssa::simplify::simplify(&sake_ssa::dedupe::dedupe_loads(&simple));
-        if lifted.steps.is_empty() {
+        let block = match lift(bus, eip, gate) {
+            Lifted::Block(block) => block,
             // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
             // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。
-            return self.split_unlifted(bus, eip, gate);
-        }
-        let Some(wasm) = crate::tier::module(&lifted) else { return Ok(()) };
-        let insts = lifted.steps.len();
-        let block = Block { start: eip, end: lifted.end, insts, bytes: lifted.end.wrapping_sub(eip), wasm };
+            Lifted::Unlifted => return self.split_unlifted(bus, eip, gate),
+            Lifted::Unemitted => return Ok(()),
+        };
         if block.wasm.len() > self.limits.bytes {
             return Ok(());
         }
@@ -512,6 +523,27 @@ impl<E, M> Translator<E, M> {
         self.load(bus, block, gate, Tier::Settled)?;
         Ok(())
     }
+}
+
+/// `eip` から Guest SSA に持ち上げて最適化の段で訳した結果。
+enum Lifted {
+    /// 最適化の段のブロック。
+    Block(Block),
+    /// 最初の命令を持ち上げない (Guest SSA が式にしない)。
+    Unlifted,
+    /// 持ち上げたが、最適化の段で module を作れない。
+    Unemitted,
+}
+
+/// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で訳す。
+fn lift<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>) -> Lifted {
+    let simple = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(bus, eip, gate));
+    let lifted = sake_ssa::simplify::simplify(&sake_ssa::dedupe::dedupe_loads(&simple));
+    if lifted.steps.is_empty() {
+        return Lifted::Unlifted;
+    }
+    let Some(wasm) = crate::tier::module(&lifted) else { return Lifted::Unemitted };
+    Lifted::Block(Block { start: eip, end: lifted.end, insts: lifted.steps.len(), bytes: lifted.end.wrapping_sub(eip), wasm })
 }
 
 /// 参照実行器で一つ実行する。止まったなら、その結果。
