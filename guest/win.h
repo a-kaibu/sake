@@ -45,5 +45,6 @@ IMPORT BOOL WINAPI GetExitCodeThread(HANDLE thread, DWORD *code);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 IMPORT void WINAPI ExitProcess(DWORD code);
+IMPORT DWORD WINAPI GetCurrentThreadId(void);
 
 #endif

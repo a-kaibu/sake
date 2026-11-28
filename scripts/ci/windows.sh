@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # 実機と比べるゲスト。guest/ の全ての .golden がここにある (sake-lint の golden-on-windows)。
-guests=(headless window gdi)
+guests=(headless window gdi audio)
 
 out="target/guest"
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
@@ -35,7 +35,7 @@ check() {
 
 for name in "${guests[@]}"; do
     set +e
-    (cd "$out" && "./$name.exe" > "../windows-$name.txt")
+    (cd "$out" && timeout 120 "./$name.exe" > "../windows-$name.txt")
     code=$?
     set -e
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code"
@@ -47,7 +47,7 @@ fi
 cargo build -q --locked --release -p sake
 for name in "${guests[@]}"; do
     set +e
-    target/release/sake run "$out/$name.exe" > "target/sake-$name.txt"
+    timeout 120 target/release/sake run "$out/$name.exe" > "target/sake-$name.txt"
     code=$?
     set -e
     check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code"

@@ -20,10 +20,11 @@ fn main() -> ExitCode {
         ],
         b"C:\\data.txt\0",
     );
-    let files: [(&str, &[u8]); 6] = [
+    let files: [(&str, &[u8]); 7] = [
         ("headless.exe", sake_testkit::HEADLESS),
         ("window.exe", sake_testkit::WINDOW),
         ("gdi.exe", sake_testkit::GDI),
+        ("audio.exe", sake_testkit::AUDIO),
         ("exit_during_read.exe", sake_testkit::EXIT_DURING_READ),
         ("synth.exe", &synth),
         ("data.txt", sake_testkit::HEADLESS_DATA),

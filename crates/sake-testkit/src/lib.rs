@@ -38,3 +38,12 @@ pub const GDI_GOLDEN: &[u8] = include_bytes!("../../../guest/gdi.golden");
 
 /// GDI と DIB の縦断シナリオのゲストの終了コード。
 pub const GDI_EXIT: u32 = 42;
+
+/// 音声の縦断シナリオのゲスト (`guest/audio.c`)。
+pub const AUDIO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/audio.exe"));
+
+/// 音声の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const AUDIO_GOLDEN: &[u8] = include_bytes!("../../../guest/audio.golden");
+
+/// 音声の縦断シナリオのゲストの終了コード。
+pub const AUDIO_EXIT: u32 = 42;
