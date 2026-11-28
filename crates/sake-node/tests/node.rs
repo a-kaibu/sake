@@ -73,8 +73,12 @@ mod node {
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
         assert_eq!(translated.stdout, reference.stdout);
         assert_eq!(number(&translated.metrics, "steps"), number(&reference.metrics, "steps"));
-        // 命令の全てを V8 の上の翻訳したコードが実行した。
-        assert_eq!(number(&translated.metrics, "compiled"), number(&translated.metrics, "steps"));
+        // 命令は、翻訳する前の冷たい入口 (TargetProfile::translate_after) を参照実行器が、残りの全てを
+        // V8 の上の翻訳したコードが実行した。冷たい所はわずか (1% 未満)。
+        let (steps, compiled, interpreted) =
+            (number(&translated.metrics, "steps"), number(&translated.metrics, "compiled"), number(&translated.metrics, "interpreted"));
+        assert_eq!(compiled + interpreted, steps);
+        assert!(interpreted > 0 && interpreted * 100 < steps, "参照実行器が {interpreted} / {steps} 命令");
         assert!(number(&translated.metrics, "translated") > 0);
     }
 

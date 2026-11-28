@@ -21,7 +21,7 @@ pub struct Block {
 }
 
 /// 制御を移す、またはフラグの TF を変えうる命令。ブロックの最後に置く。
-const fn ends_block(op: Op) -> bool {
+pub(crate) const fn ends_block(op: Op) -> bool {
     match op {
         Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popfd | Op::Trap(_) | Op::Into => true,
         Op::Alu { .. }

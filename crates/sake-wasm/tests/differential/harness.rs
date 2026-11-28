@@ -175,7 +175,7 @@ pub(super) fn jit(limits: Limits) -> Jit {
 
 /// 一度走ったら最適化の段へ上げる統括。
 pub(super) fn eager() -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tier_up: Some(1) }, Limits::DEFAULT)
+    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tier_up: Some(1), translate_after: 0 }, Limits::DEFAULT)
 }
 
 /// コードの領域へ書ける、`code` を CODE に置いたメモリと、ESP がデータの領域を指す CPU。

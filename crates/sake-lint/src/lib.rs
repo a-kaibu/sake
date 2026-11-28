@@ -20,6 +20,7 @@ mod jit;
 mod ledger;
 mod lifetime;
 mod link;
+mod cold;
 mod sections;
 mod testfloat;
 mod tls;

@@ -23,12 +23,12 @@
 
 use std::collections::BTreeMap;
 
-use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, completed, step};
+use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, completed, fetch_decode, step};
 use sake_cpu::Cpu;
 
 use crate::abi::{Code, Running, Span, Watch, trap_from};
 use crate::emit::TargetProfile;
-use crate::translate::{Block, translate};
+use crate::translate::{Block, ends_block, translate};
 
 /// 頁の世代: 対応か保護が変わるたびに `map` が、内容が変わるたびに `contents` が進む。
 /// どちらかが違えば、その頁の上で翻訳したブロックは捨てる。
@@ -257,6 +257,9 @@ pub struct Translator<E, M> {
     space: Option<Space>,
     /// この実行 ([`Translator::run`] の一度) の間につないだブロック。
     chain: Chain,
+    /// まだ翻訳していない入口ごとの、参照実行器で入った回数 ([`TargetProfile::translate_after`])。
+    /// 上限 ([`Limits::blocks`]) を超えるときは空にする (置き場と同じく、残す入口を選ばない)。
+    cold: BTreeMap<u32, u32>,
     stats: Stats,
 }
 
@@ -264,7 +267,7 @@ impl<E, M> Translator<E, M> {
     /// `engine` で動かす。
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
         let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0 };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, stats }
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, cold: BTreeMap::new(), stats }
     }
 
     /// 実行した命令の内訳。
@@ -363,6 +366,22 @@ impl<E, M> Translator<E, M> {
             self.engine.release(entry.module);
         }
         self.bytes = 0;
+        self.cold.clear();
+    }
+
+    /// まだ冷たい (参照実行器で入った回数が [`TargetProfile::translate_after`] に届いていない) 入口なら
+    /// 数えて `true`。届いたら数えるのをやめて `false` (翻訳する)。
+    fn cold(&mut self, eip: u32) -> bool {
+        let runs = self.cold.get(&eip).copied().unwrap_or(0);
+        if runs >= self.profile.translate_after {
+            self.cold.remove(&eip);
+            return false;
+        }
+        if self.cold.len() >= self.limits.blocks && !self.cold.contains_key(&eip) {
+            self.cold.clear();
+        }
+        self.cold.insert(eip, runs.saturating_add(1));
+        true
     }
 
     /// `size` バイトの module を読み込めるように、上限に届くなら表を空にする (一つのブロックは
@@ -469,6 +488,22 @@ fn interpret<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut St
     stopped.map(|exit| Ran { exit, steps: *steps })
 }
 
+/// 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`limit` 個) まで実行する。
+/// 止まったなら、その結果。
+fn interpret_block<B: Bus>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64, limit: u16, steps: &mut u64, stats: &mut Stats) -> Option<Ran> {
+    let mut done = 0u16;
+    loop {
+        let ends = fetch_decode(bus, cpu.eip).is_ok_and(|inst| ends_block(inst.op));
+        if let Some(ran) = interpret(cpu, bus, steps, stats) {
+            return Some(ran);
+        }
+        done = done.saturating_add(1);
+        if ends || done >= limit || *steps >= budget || gate.is_some_and(|gate| gate.contains(cpu.eip)) {
+            return None;
+        }
+    }
+}
+
 impl<E, M> Translator<E, M> {
     /// [`sake_cpu::exec::run`] と同じ契約で、最大 `budget` 個の命令を実行する。
     pub fn run<B: Backing>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Result<Ran, Broken<E::Error>>
@@ -495,6 +530,12 @@ impl<E, M> Translator<E, M> {
             let eip = cpu.eip;
             if !self.current(bus, eip, gate) {
                 self.remove::<B>(eip);
+                if self.cold(eip) {
+                    if let Some(ran) = interpret_block(cpu, bus, gate, budget, self.profile.block_limit, &mut steps, &mut self.stats) {
+                        return Ok(ran);
+                    }
+                    continue;
+                }
                 if !self.place(bus, eip, gate)? {
                     if let Some(ran) = interpret(cpu, bus, &mut steps, &mut self.stats) {
                         return Ok(ran);

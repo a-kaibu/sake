@@ -1,0 +1,53 @@
+//! 冷たい入口: 翻訳する前に参照実行器で走らせる回数 (`TargetProfile::translate_after`) の約束。
+//!
+//! 参照実行器は翻訳と同じ区切り (制御を移す命令) で止まらないと、入口ではない所を入口として数え、
+//! 翻訳したブロックの境目が変わる。置き場を空にしたのに回数を残すと、別のメモリの同じアドレスの
+//! 回数を引き継ぐ。数えずに翻訳すると、数回しか走らないコードの翻訳と読み込みが戻る。
+
+use crate::{Repo, Report, Rule};
+
+const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
+const EMIT: &str = "crates/sake-wasm/src/emit.rs";
+
+/// 守る約束 (行の断片) と、外したときに起きる誤り。
+const KEEPS: [(&str, &str, &str); 4] = [
+    (DISPATCH, "let ends = fetch_decode(bus, cpu.eip).is_ok_and(|inst| ends_block(inst.op));", "冷たい入口の実行が、翻訳と同じ区切りで止まらない"),
+    (DISPATCH, "        self.cold.clear();\n    }", "置き場を空にしても、冷たい入口の回数が残る"),
+    (DISPATCH, "                if self.cold(eip) {", "冷たい入口を数えずに翻訳する"),
+    (EMIT, "tier_up: Some(16), translate_after: COLD_RUNS };", "製品の翻訳の形が、冷たい入口を参照実行器で走らせない"),
+];
+
+/// 冷たい入口は数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせる。
+pub fn cold_entries(repo: &Repo, report: &mut Report) {
+    for (path, keep, why) in KEEPS {
+        if !repo.text(path).contains(keep) {
+            report.add(path, 1, format!("`{keep}` が無い: {why}"));
+        }
+    }
+}
+
+/// 自己試験の壊し方。
+pub(crate) const BREAKS: [fn(&mut Repo); 3] = [no_boundary, kept_counts, eager];
+
+/// 自己試験: 一つの命令ごとに入口として数える。
+fn no_boundary(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replace(&["is_ok_and(|inst| ends_", "block(inst.op))"].concat(), "is_ok()"));
+}
+
+/// 自己試験: 置き場を空にしても回数を残す。
+fn kept_counts(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replace(&["        self.cold", ".clear();\n    }"].concat(), "    }"));
+}
+
+/// 自己試験: 製品の形で数えない。
+fn eager(repo: &mut Repo) {
+    repo.edit(EMIT, |text| text.replace(&["translate_after: COLD", "_RUNS };"].concat(), "translate_after: 0 };"));
+}
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "cold-entries",
+    about: "翻訳する前の冷たい入口は、数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせ、置き場と一緒に回数を捨てる",
+    check: cold_entries,
+    breaks: &BREAKS,
+};

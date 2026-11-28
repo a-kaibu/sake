@@ -456,6 +456,9 @@ impl Emit {
     }
 }
 
+/// [`TargetProfile::OPTIMIZING`] が翻訳する前に参照実行器で走らせる回数 (docs/measurements.md で選んだ)。
+pub const COLD_RUNS: u32 = 4;
+
 /// 翻訳の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TargetProfile {
@@ -464,16 +467,21 @@ pub struct TargetProfile {
     /// baseline のブロックがこの回数だけ走ったら、最適化の段 ([`crate::tier`]) で作り直す。
     /// `None` なら baseline のまま。
     pub tier_up: Option<u32>,
+    /// 翻訳する前に、ブロックの入口へ参照実行器で何回入るか (0 なら初めて入るときに翻訳する)。
+    /// 数回しか走らないコードは、翻訳と実行器の読み込み (V8 の `WebAssembly.Instance`) の方が
+    /// 参照実行器で走らせるより重い。
+    pub translate_after: u32,
 }
 
 impl TargetProfile {
     /// baseline: ゲストのメモリの 1・2・4 バイトのアクセスは速い経路の表で引き ([`crate::fast`])、
     /// 外れたら import の関数で読み書きする。演算は import の意味定義を呼ぶ。Wasm の機能は MVP と
     /// 複数の値の結果 (multi-value)、複数の記憶 (multi-memory)、参照型と末尾呼び出し (つなぎ) を使う。
-    pub const BASELINE: TargetProfile = TargetProfile { block_limit: 64, tier_up: None };
+    pub const BASELINE: TargetProfile = TargetProfile { block_limit: 64, tier_up: None, translate_after: 0 };
 
-    /// baseline で始め、16 回走ったブロックを最適化の段へ上げる。
-    pub const OPTIMIZING: TargetProfile = TargetProfile { block_limit: 64, tier_up: Some(16) };
+    /// 入口へ `COLD_RUNS` 回入るまで参照実行器で走らせ、baseline で翻訳し、16 回走ったブロックを
+    /// 最適化の段へ上げる。
+    pub const OPTIMIZING: TargetProfile = TargetProfile { block_limit: 64, tier_up: Some(16), translate_after: COLD_RUNS };
 }
 
 /// 翻訳した命令の列 (`eip`、命令) から module を作る。`end` はブロックの後の EIP。
