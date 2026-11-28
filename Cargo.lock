@@ -184,7 +184,7 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=b974e012892a0864082d021b6a8d7f31a40bc45f#b974e012892a0864082d021b6a8d7f31a40bc45f"
+source = "git+https://github.com/komodaru/kome?rev=37bc95bd89799c30b9745f838e149a7fae506ae6#37bc95bd89799c30b9745f838e149a7fae506ae6"
 
 [[package]]
 name = "leb128fmt"
