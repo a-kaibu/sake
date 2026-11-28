@@ -4,7 +4,7 @@
 //! [`crate::load`] が行う。壊れたファイル ([`PeError::Malformed`]・[`PeError::Truncated`]) と、
 //! 正しいがこのローダの対応範囲に無いファイル ([`PeError::Unsupported`]) を区別する。
 
-use kome::Prot;
+use kome::{Access, Prot};
 
 use crate::guest::{GRANULE, PAGE, align_up, host_len};
 
@@ -252,11 +252,10 @@ fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
 
 /// セクションの特性から権限を決める。
 fn section_prot(characteristics: u32) -> Prot {
-    Prot::new(
-        characteristics & 0x4000_0000 != 0,
-        characteristics & 0x8000_0000 != 0,
-        characteristics & 0x2000_0000 != 0,
-    )
+    Prot::NONE
+        .with_if(Access::Read, characteristics & 0x4000_0000 != 0)
+        .with_if(Access::Write, characteristics & 0x8000_0000 != 0)
+        .with_if(Access::Execute, characteristics & 0x2000_0000 != 0)
 }
 
 /// `pages` のうち、`rva` から `len` バイトにかかるページへ権限を付ける。

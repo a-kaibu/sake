@@ -50,7 +50,7 @@ mod messages {
         let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
         let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap();
         let (thread, _) = kernel.create_thread(process, Start::Ready).unwrap();
-        let wake = kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 0, 1)).unwrap();
+        let wake = kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)).unwrap();
         (kernel, thread, wake)
     }
 

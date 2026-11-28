@@ -53,7 +53,7 @@ impl Backings {
     #[must_use]
     pub fn new(region: Box<dyn Region>, capacity: u64) -> Backings {
         let layout = LinearLayout::new(capacity, PAGE);
-        Backings { layout, region, tlbs: Tlbs(BTreeMap::new()), code: CodePages::new(), writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
+        Backings { layout, region, tlbs: Tlbs(BTreeMap::new()), code: CodePages::new(PAGE), writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域に置く。もう置いてあれば失敗する。
@@ -476,7 +476,7 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
     }
 
     fn release_code(&mut self) {
-        self.backings.code = CodePages::new();
+        self.backings.code = CodePages::new(PAGE);
     }
 
     /// 実行の識別 (ホストが実行ごとに出す) とプロセス。

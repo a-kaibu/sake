@@ -24,7 +24,7 @@ const PM_NOYIELD: u32 = 0x0002;
 /// `thread` の列。無ければ作る。
 pub(crate) fn queue<'w>(win: &'w mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<&'w mut Queue, End> {
     if !win.user.queues.contains_key(&thread) {
-        let spec = SignalSpec::new(SignalMode::Consume, 0, 1);
+        let spec = SignalSpec::new(SignalMode::Consume, 1);
         let wake = or_limit(env.kernel.create_object(win.process, spec))?.map_err(End::Limit)?;
         win.user.queues.insert(thread, Queue::new(wake));
     }

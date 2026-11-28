@@ -407,7 +407,7 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
         return Err(unsupported(API, "名前つきのイベント"));
     }
     let mode = if manual != 0 { SignalMode::Keep } else { SignalMode::Consume };
-    let spec = SignalSpec::new(mode, u64::from(initial != 0), 1);
+    let spec = SignalSpec::new(mode, 1).starting_at(u64::from(initial != 0));
     let object = match or_limit(env.kernel.create_object(win.process, spec))? {
         Ok(object) => object,
         Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, 0),

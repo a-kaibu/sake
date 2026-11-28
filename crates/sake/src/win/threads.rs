@@ -27,7 +27,7 @@ impl Windows {
             win.unmap(env, stack_base, stack_len)?;
             win.unmap(env, teb, PAGE)
         };
-        let spec = SignalSpec::new(SignalMode::Consume, 0, 1);
+        let spec = SignalSpec::new(SignalMode::Consume, 1);
         let io_done = match or_limit(env.kernel.create_object(self.process, spec))? {
             Ok(object) => object,
             Err(resource) => {

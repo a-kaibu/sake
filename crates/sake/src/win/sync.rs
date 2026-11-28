@@ -109,7 +109,7 @@ fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs
     if let Err(fault) = env.mem(win.process, |mem| mem.write(base, &image))? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
-    let spec = SignalSpec::new(SignalMode::Consume, 0, 1);
+    let spec = SignalSpec::new(SignalMode::Consume, 1);
     let wake = match or_limit(env.kernel.create_object(win.process, spec))? {
         Ok(object) => object,
         Err(resource) => return Err(End::Limit(resource)),

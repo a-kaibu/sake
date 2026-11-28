@@ -22,7 +22,6 @@ mod pe_object {
     use object::pe::{IMAGE_DIRECTORY_ENTRY_BASERELOC, IMAGE_DIRECTORY_ENTRY_EXPORT, IMAGE_DIRECTORY_ENTRY_IMPORT, IMAGE_FILE_DLL, IMAGE_REL_BASED_ABSOLUTE, IMAGE_REL_BASED_HIGHLOW, ImageNtHeaders32};
     use object::read::pe::{ExportTarget, ImageNtHeaders, ImageOptionalHeader, ImageThunkData, PeFile32};
     use proptest::prelude::*;
-    use kome::Prot;
     use sake::guest::PAGE;
     use sake::pe::{Export, Exports, Image, Symbol, parse, parse_dll};
 
@@ -157,7 +156,7 @@ mod pe_object {
             let shown = |bytes: Option<&[u8]>| bytes.map_or_else(|| "範囲の外".to_owned(), |bytes| format!("{} バイト", bytes.len()));
             same(&format!("セクション {name} ({rva:#x}) の中身"), format!("{} {:?}", shown(ours), ours == theirs), format!("{} true", shown(theirs)));
             let characteristics = section.characteristics.get(LE);
-            let wanted = Prot::new(characteristics & 0x4000_0000 != 0, characteristics & 0x8000_0000 != 0, characteristics & 0x2000_0000 != 0);
+            let wanted = kome::Prot::NONE.with_if(kome::Access::Read, characteristics & 0x4000_0000 != 0).with_if(kome::Access::Write, characteristics & 0x8000_0000 != 0).with_if(kome::Access::Execute, characteristics & 0x2000_0000 != 0);
             let first = index(rva / PAGE);
             let end = index(rva.checked_add(span).unwrap().div_ceil(PAGE));
             for (page, prot) in image.pages.iter().enumerate().take(end).skip(first) {

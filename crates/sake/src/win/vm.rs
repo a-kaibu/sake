@@ -62,7 +62,7 @@ impl PageProtect {
             PageProtect::ReadOnly => Prot::READ,
             PageProtect::ReadWrite => Prot::READ_WRITE,
             PageProtect::ExecuteRead => Prot::READ_EXECUTE,
-            PageProtect::ExecuteReadWrite => Prot::new(true, true, true),
+            PageProtect::ExecuteReadWrite => Prot::READ_WRITE_EXECUTE,
         }
     }
 }
