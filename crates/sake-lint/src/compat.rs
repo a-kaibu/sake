@@ -6,6 +6,9 @@
 //! - 実行ファイルの SHA-256 を計るのは、互換設定の照合 (compat.rs) と記録 (trace/) だけ。
 //! - compat/ の設定はどれも対象 (title・sha256) を持ち、回避策はどれも設定・値・理由・条件・検証結果を持つ。
 
+use serde::Deserialize;
+
+use crate::doc;
 use crate::{Repo, Report};
 
 /// 製品のコード (互換層・カーネルとの接続・実行器・ホスト)。
@@ -34,50 +37,45 @@ fn literals(line: &str) -> Vec<&str> {
     code.split('"').skip(1).step_by(2).collect()
 }
 
-/// `キー = "値"` の値。
-fn value<'a>(line: &'a str, key: &str) -> Option<&'a str> {
-    let rest = line.trim().strip_prefix(key)?.trim_start().strip_prefix('=')?.trim();
-    rest.strip_prefix('"')?.strip_suffix('"')
+/// 互換設定の対象。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Target {
+    title: String,
+    sha256: String,
 }
 
-/// 互換設定の対象と回避策の欄を確かめ、作品の名前と SHA-256 を返す。
-fn profile(path: &str, text: &str, report: &mut Report) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut blocks: Vec<(usize, Vec<&str>)> = Vec::new();
-    for (at, line) in text.lines().enumerate() {
-        let trimmed = line.trim();
-        if trimmed == "[target]" || trimmed == "[[workaround]]" {
-            blocks.push((at.saturating_add(1), Vec::new()));
-        } else if let Some((_, keys)) = blocks.last_mut()
-            && let Some((key, _)) = trimmed.split_once('=')
-        {
-            keys.push(key.trim());
-        }
-        for key in ["title", "sha256"] {
-            if let Some(found) = value(line, key) {
-                names.push(found.to_owned());
-            }
-        }
-    }
-    let target = ["title", "sha256"];
-    let workaround = ["setting", "value", "reason", "condition", "verified"];
-    if blocks.is_empty() {
-        report.add(path, 1, "[target] が無い");
-    }
-    for (index, (line, keys)) in blocks.iter().enumerate() {
-        let required: &[&str] = if index == 0 { &target } else { &workaround };
-        for key in required.iter().filter(|key| !keys.contains(key)) {
-            report.add(path, *line, format!("{key} が無い"));
-        }
-    }
-    names
+/// 一つの回避策。欄は全て要る (lint は値を照合しない。値を解釈するのは compat.rs)。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Workaround {
+    #[serde(rename = "setting")]
+    _setting: String,
+    #[serde(rename = "value")]
+    _value: String,
+    #[serde(rename = "reason")]
+    _reason: String,
+    #[serde(rename = "condition")]
+    _condition: String,
+    #[serde(rename = "verified")]
+    _verified: String,
+}
+
+/// 一つの互換設定。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Profile {
+    target: Target,
+    #[serde(rename = "workaround", default)]
+    _workaround: Vec<Workaround>,
 }
 
 /// 製品のコードは作品で分岐しない。回避策は compat/ の設定だけが持つ。
 pub(crate) fn compat_titles(repo: &Repo, report: &mut Report) {
     let mut forbidden = Vec::new();
-    for (path, text) in repo.under(COMPAT_DIR, ".toml") {
-        forbidden.extend(profile(path, text, report));
+    for (_, profile) in doc::load_under::<Profile>(repo, COMPAT_DIR, report) {
+        forbidden.push(profile.value.target.title);
+        forbidden.push(profile.value.target.sha256);
     }
     if !repo.text(COMPAT_RS).contains("pub fn apply(") {
         report.add(COMPAT_RS, 1, "互換設定を当てる所 (Profile::apply) が無い");

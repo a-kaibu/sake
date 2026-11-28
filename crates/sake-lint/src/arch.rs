@@ -3,22 +3,34 @@
 //! 型と可視性と Cargo の依存で防げるものはそちらで防ぐ。ここでは、言語の仕組みでは表せない
 //! 「どの crate が何に触れてよいか」を表から確かめる。
 
-use crate::values::list;
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
+
+use crate::doc::{self, Spanned};
 use crate::{Repo, Report};
 
 pub const ARCHITECTURE: &str = "architecture.toml";
 
 /// 表の一つの component。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Component {
+    /// `[component.NAME]` の NAME。読んだ後に埋める。
+    #[serde(skip)]
     pub name: String,
-    /// 表の中の `[component.NAME]` の行 (1 始まり)。
+    /// 表の中の `[component.NAME]` の行 (1 始まり)。読んだ後に埋める。
+    #[serde(skip)]
     pub line: usize,
+    /// 何をする component か (人が読むための文。lint は照合しない)。
+    #[serde(rename = "about")]
+    _about: String,
     pub dependencies: Vec<String>,
-    pub unsafe_allowed: Option<bool>,
+    #[serde(rename = "unsafe")]
+    pub unsafe_allowed: bool,
     pub host_io: Vec<String>,
     pub real_time: Vec<String>,
-    pub mutable_globals: Option<bool>,
+    pub mutable_globals: bool,
 }
 
 impl Component {
@@ -27,52 +39,20 @@ impl Component {
     }
 }
 
-/// 表を読む。読めない行は report に出す。
-pub fn components(repo: &Repo, report: &mut Report) -> Vec<Component> {
-    let mut out: Vec<Component> = Vec::new();
-    for (at, raw) in repo.text(ARCHITECTURE).lines().enumerate() {
-        let line_no = at.saturating_add(1);
-        let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        if let Some(name) = line.strip_prefix("[component.").and_then(|rest| rest.strip_suffix(']')) {
-            out.push(Component { name: name.to_owned(), line: line_no, ..Component::default() });
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            report.add(ARCHITECTURE, line_no, "読めない行 (`key = value` でない)");
-            continue;
-        };
-        let Some(current) = out.last_mut() else {
-            report.add(ARCHITECTURE, line_no, "[component.NAME] の外の項目");
-            continue;
-        };
-        let (key, value) = (key.trim(), value.trim());
-        match key {
-            "about" => {}
-            "dependencies" => current.dependencies = list(value),
-            "host_io" => current.host_io = list(value),
-            "real_time" => current.real_time = list(value),
-            "unsafe" => current.unsafe_allowed = boolean(value),
-            "mutable_globals" => current.mutable_globals = boolean(value),
-            other => report.add(ARCHITECTURE, line_no, format!("知らない項目 `{other}`")),
-        }
-    }
-    for component in &out {
-        if component.unsafe_allowed.is_none() || component.mutable_globals.is_none() {
-            report.add(ARCHITECTURE, component.line, format!("{}: unsafe と mutable_globals を true か false で書く", component.name));
-        }
-    }
-    out
+/// 表の全体。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Table {
+    component: BTreeMap<String, Spanned<Component>>,
 }
 
-fn boolean(value: &str) -> Option<bool> {
-    match value {
-        "true" => Some(true),
-        "false" => Some(false),
-        _ => None,
-    }
+/// 表を読む (表に書いた順)。読めなければ報告して空。
+pub fn components(repo: &Repo, report: &mut Report) -> Vec<Component> {
+    let Some(table) = doc::load::<Table>(repo, ARCHITECTURE, report) else { return Vec::new() };
+    let mut out: Vec<Component> =
+        table.value.component.iter().map(|(name, entry)| Component { name: name.clone(), line: table.line(entry), ..entry.get_ref().clone() }).collect();
+    out.sort_by_key(|component| component.line);
+    out
 }
 
 /// component の Rust のファイル (src/ 以下と build.rs)。パスは crate からの相対。
@@ -290,7 +270,7 @@ pub fn real_time(repo: &Repo, report: &mut Report) {
 /// ARCH004: 可変な大域の状態を持たない (表が許した component を除く)。
 pub fn mutable_globals(repo: &Repo, report: &mut Report) {
     for component in components(repo, report) {
-        if component.mutable_globals == Some(true) {
+        if component.mutable_globals {
             continue;
         }
         for (_, path, text) in sources(repo, &component) {
@@ -307,7 +287,7 @@ pub fn mutable_globals(repo: &Repo, report: &mut Report) {
 pub fn unsafe_code(repo: &Repo, report: &mut Report) {
     let workspace_forbids = repo.text("Cargo.toml").contains("unsafe_code = \"forbid\"");
     for component in components(repo, report) {
-        if component.unsafe_allowed != Some(false) {
+        if component.unsafe_allowed {
             continue;
         }
         let manifest_path = format!("{}Cargo.toml", component.root());
@@ -341,6 +321,6 @@ pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 9] = [
     |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nsake-testkit.workspace = true\n")),
     |repo| repo.append(crate::rules::TESTKIT_MANIFEST, "[dependencies]\nsake.workspace = true"),
     |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
-    |repo| repo.append(ARCHITECTURE, "[component.ghost]\ndependencies = []\nunsafe = false\nmutable_globals = false"),
+    |repo| repo.append(ARCHITECTURE, "[component.ghost]\nabout = \"crate の無い component\"\ndependencies = []\nunsafe = false\nhost_io = []\nreal_time = []\nmutable_globals = false"),
     target_dependency,
 ];

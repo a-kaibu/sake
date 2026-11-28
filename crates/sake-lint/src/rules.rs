@@ -1,17 +1,17 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, com, compat, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, weekly, words};
+use crate::{Rule, apis, arch, com, compat, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
 pub(crate) const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 pub(crate) const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
-const VM_RS: &str = "crates/sake/src/win/vm.rs";
+pub(crate) const VM_RS: &str = "crates/sake/src/win/vm.rs";
 /// 互換層 (関数の表と、扱わない使い方を止める所)。
-const USER_MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
+pub(crate) const USER_MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
 /// COM の仮想関数の表。
 pub(crate) const DDRAW_VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
-use apis::{API_RS, APIS_TOML};
+use apis::API_RS;
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
 
 /// すべての規則。
@@ -61,7 +61,7 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.append("crates/sake/src/mem.rs", &["fn raw() { uns", "afe {} }"].concat()),
             |repo| repo.edit(CPU_MANIFEST, |text| text.replace("unsafe_code = \"forbid\"\n", "")),
-            |repo| repo.edit(arch::ARCHITECTURE, |text| text.replacen("unsafe = false", "unsafe = maybe", 1)),
+            |repo| repo.edit(arch::ARCHITECTURE, |text| text.replacen("unsafe = false", "unsafe = \"maybe\"", 1)),
         ],
     },
     Rule {
@@ -396,20 +396,8 @@ pub const RULES: &[Rule] = &[
         check: words::no_skipped_tests,
         breaks: &[|repo| repo.append("crates/sake/tests/headless.rs", &format!("#[test]\n#[{}]\nfn later() {{}}", words::skip_word()))],
     },
-    Rule {
-        id: "api-ledger",
-        about: "実装している関数の表と docs/apis.toml が一致し、扱わない使い方は全て台帳にある",
-        check: apis::api_ledger,
-        breaks: &[
-            |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"SetEvent\"", "name = \"ResetEvent\"", 1)),
-            |repo| repo.edit(APIS_TOML, |text| text.replacen("args = 2", "args = 3", 1)),
-            |repo| repo.edit(API_RS, |text| text.replacen("\"名前つきのイベント\"", "\"名前の付いたイベント\"", 1)),
-            |repo| repo.edit(VM_RS, |text| text.replacen("\"PAGE_EXECUTE\"", "\"PAGE_EXECUTE (実行だけ)\"", 1)),
-            |repo| repo.edit(USER_MSG_RS, |text| text.replacen("\"別のスレッドのウィンドウへの送信\"", "\"別のスレッドへの送信\"", 1)),
-            |repo| repo.edit(APIS_TOML, |text| text.replacen("    \"領域の指定\",\n", "    \"領域の指定\",\n    \"もう止めない使い方\",\n", 1)),
-            |repo| repo.edit(DDRAW_VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Lock\", lock, 5", "\"IDirectDrawSurface7::Lock\", lock, 4", 1)),
-        ],
-    },
+    apis::RULE,
+    typed::RULE,
     Rule {
         id: "com-vtables",
         about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",

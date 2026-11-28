@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use crate::{Repo, Report};
 
-const APIS_TOML: &str = "docs/apis.toml";
+use crate::apis::APIS_TOML;
 
 /// golden の行の名前。
 fn names(golden: &str) -> BTreeSet<&str> {
@@ -23,11 +23,6 @@ fn names(golden: &str) -> BTreeSet<&str> {
         }
     }
     found
-}
-
-/// `"..."` の中身の列。
-fn quoted(value: &str) -> Vec<&str> {
-    value.split('"').skip(1).step_by(2).collect()
 }
 
 /// 一つの項目を確かめる。
@@ -55,38 +50,18 @@ fn item(repo: &Repo, report: &mut Report, at: usize, entry: &str) {
 /// verified の全ての項目が golden の行を指し、どの関数にも項目がある (verified の欄が無い関数も
 /// 項目が無いものとして数える)。
 pub fn verified_lines(repo: &Repo, report: &mut Report) {
-    let mut name = String::new();
-    // いまの [[api]] の始まりの行と、そこに verified の欄があったか。
-    let mut open: Option<(usize, bool)> = None;
-    let close = |open: Option<(usize, bool)>, name: &str, report: &mut Report| {
-        if let Some((start, false)) = open {
-            report.add(APIS_TOML, start, format!("{name} に verified の欄が無い (確かめる Windows 実機の出力が無い)"));
+    for (at, api) in crate::apis::ledger(repo, report) {
+        let Some(entries) = &api.verified else {
+            report.add(APIS_TOML, at, format!("{} に verified の欄が無い (確かめる Windows 実機の出力が無い)", api.name));
+            continue;
+        };
+        if entries.is_empty() {
+            report.add(APIS_TOML, at, format!("{} を確かめる Windows 実機の出力が無い", api.name));
         }
-    };
-    for (index, line) in repo.text(APIS_TOML).lines().enumerate() {
-        let at = index.saturating_add(1);
-        let line = line.trim();
-        if line.starts_with("[[") {
-            close(open.take(), &name, report);
-            if line == "[[api]]" {
-                open = Some((at, false));
-            }
-        } else if line.starts_with("verified") && let Some((start, _)) = open {
-            open = Some((start, true));
-        }
-        if let Some(value) = line.strip_prefix("name = ") {
-            value.trim_matches('"').clone_into(&mut name);
-        } else if let Some(value) = line.strip_prefix("verified = ") {
-            let entries = quoted(value);
-            if entries.is_empty() {
-                report.add(APIS_TOML, at, format!("{name} を確かめる Windows 実機の出力が無い"));
-            }
-            for entry in entries {
-                item(repo, report, at, entry);
-            }
+        for entry in entries {
+            item(repo, report, at, entry);
         }
     }
-    close(open, &name, report);
 }
 
 /// 自己試験: ゲストの行の名前を変えたのに台帳が古い名前のまま。

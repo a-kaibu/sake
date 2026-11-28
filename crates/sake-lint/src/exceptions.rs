@@ -1,72 +1,40 @@
 //! 規則の例外の台帳 (docs/exceptions.toml)。
 
-use crate::values::list;
+use serde::Deserialize;
+
+use crate::doc::{self, Spanned};
 use crate::{Repo, Report};
 
 pub const EXCEPTIONS: &str = "docs/exceptions.toml";
 
 /// 台帳の一つの例外。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Exception {
+    /// 見出し (`[[exception]]`) の行。読んだ後に埋める。
+    #[serde(skip)]
     pub line: usize,
     pub rule: String,
     pub location: String,
+    #[serde(default)]
     pub omits: Vec<String>,
     pub reason: String,
+    #[serde(default)]
     pub covered_by: Vec<String>,
 }
 
-/// 台帳を読む。複数行の配列 (`[` で始まり `]` で閉じる) を一つの値として扱う。
-pub fn exceptions(repo: &Repo, report: &mut Report) -> Vec<Exception> {
-    let mut out: Vec<Exception> = Vec::new();
-    let mut pending: Option<(String, String, usize)> = None;
-    for (at, raw) in repo.text(EXCEPTIONS).lines().enumerate() {
-        let line_no = at.saturating_add(1);
-        let line = raw.trim();
-        if let Some((key, mut value, start)) = pending.take() {
-            value.push_str(line);
-            if line.ends_with(']') {
-                set(out.last_mut(), &key, &value, start, report);
-            } else {
-                pending = Some((key, value, start));
-            }
-            continue;
-        }
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        if line == "[[exception]]" {
-            out.push(Exception { line: line_no, ..Exception::default() });
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            report.add(EXCEPTIONS, line_no, "読めない行 (`key = value` でない)");
-            continue;
-        };
-        let (key, value) = (key.trim().to_owned(), value.trim().to_owned());
-        if value.starts_with('[') && !value.ends_with(']') {
-            pending = Some((key, value, line_no));
-        } else {
-            set(out.last_mut(), &key, &value, line_no, report);
-        }
-    }
-    out
+/// 台帳の全体。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ledger {
+    #[serde(default)]
+    exception: Vec<Spanned<Exception>>,
 }
 
-fn set(current: Option<&mut Exception>, key: &str, value: &str, line: usize, report: &mut Report) {
-    let Some(current) = current else {
-        report.add(EXCEPTIONS, line, "[[exception]] の外の項目");
-        return;
-    };
-    let text = || value.trim_matches('"').to_owned();
-    match key {
-        "rule" => current.rule = text(),
-        "location" => current.location = text(),
-        "reason" => current.reason = text(),
-        "omits" => current.omits = list(value),
-        "covered_by" => current.covered_by = list(value),
-        other => report.add(EXCEPTIONS, line, format!("知らない項目 `{other}`")),
-    }
+/// 台帳を読む。読めなければ報告して空。
+pub fn exceptions(repo: &Repo, report: &mut Report) -> Vec<Exception> {
+    let Some(ledger) = doc::load::<Ledger>(repo, EXCEPTIONS, report) else { return Vec::new() };
+    ledger.value.exception.iter().map(|entry| Exception { line: ledger.line(entry), ..entry.get_ref().clone() }).collect()
 }
 
 /// `rule` を `location` で外す例外。

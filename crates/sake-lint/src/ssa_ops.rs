@@ -4,7 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use crate::values::list;
+use serde::Deserialize;
+
+use crate::doc::{self, Spanned};
 use crate::{Repo, Report};
 
 /// 持ち上げない命令の種類を決める所。
@@ -15,8 +17,6 @@ pub(crate) const SSA_OPS: &str = "docs/ssa-ops.toml";
 const PLAN: &str = "docs/plan.md";
 /// どの段でも持ち上げない種類の `lift_in`。
 const NEVER: &str = "持ち上げない";
-/// 一つの行の欄。
-const FIELDS: [&str; 5] = ["kind", "ops", "why", "lift_in", "verified"];
 
 /// `pub enum Unlifted` の種類の名前と行。
 fn kinds(text: &str) -> Vec<(String, usize)> {
@@ -34,17 +34,28 @@ fn kinds(text: &str) -> Vec<(String, usize)> {
     out
 }
 
-/// 台帳の行: 始まりの行と、欄の名前から値 (引用符を外した文字列、または配列の元の文字列)。
-fn rows(text: &str) -> Vec<(usize, BTreeMap<String, String>)> {
-    let mut out: Vec<(usize, BTreeMap<String, String>)> = Vec::new();
-    for (at, line) in text.lines().enumerate() {
-        if line == "[[unlifted]]" {
-            out.push((at.saturating_add(1), BTreeMap::new()));
-        } else if let (Some((key, value)), Some((_, row))) = (line.split_once(" = "), out.last_mut()) {
-            row.insert(key.to_owned(), value.trim_matches('"').to_owned());
-        }
-    }
-    out
+/// 台帳の一つの行。
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Row {
+    kind: String,
+    ops: String,
+    why: String,
+    lift_in: String,
+    verified: Vec<String>,
+}
+
+/// 台帳の全体。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ledger {
+    unlifted: Vec<Spanned<Row>>,
+}
+
+/// 台帳の行と、その見出しの行。読めなければ報告して空。
+fn rows(repo: &Repo, report: &mut Report) -> Vec<(usize, Row)> {
+    let Some(ledger) = doc::load::<Ledger>(repo, SSA_OPS, report) else { return Vec::new() };
+    ledger.value.unlifted.iter().map(|row| (ledger.line(row), row.get_ref().clone())).collect()
 }
 
 /// 台帳が `Unlifted` と一対一で、欄・試験・段が揃う。
@@ -56,25 +67,27 @@ pub(crate) fn ssa_ledger(repo: &Repo, report: &mut Report) {
     let tests: Vec<&str> = repo.text(crate::scope::TESTS_TXT).lines().collect();
     let plan = repo.text(PLAN);
     let mut listed: BTreeMap<String, usize> = BTreeMap::new();
-    for (at, row) in rows(repo.text(SSA_OPS)) {
-        for field in FIELDS {
-            if row.get(field).is_none_or(|value| value.trim().is_empty() || value == "[]") {
-                report.add(SSA_OPS, at, format!("欄 {field} が無いか空"));
-            }
+    for (at, row) in rows(repo, report) {
+        let fields = [("kind", row.kind.as_str()), ("ops", row.ops.as_str()), ("why", row.why.as_str()), ("lift_in", row.lift_in.as_str())];
+        for (field, _) in fields.iter().filter(|(_, value)| value.trim().is_empty()) {
+            report.add(SSA_OPS, at, format!("欄 {field} が空"));
         }
-        let kind = row.get("kind").cloned().unwrap_or_default();
+        if row.verified.is_empty() {
+            report.add(SSA_OPS, at, "欄 verified が空");
+        }
+        let kind = row.kind.clone();
         if let Some(first) = listed.insert(kind.clone(), at) {
             report.add(SSA_OPS, at, format!("種類 {kind} が {first} 行目と二度並ぶ"));
         }
         if !kinds.iter().any(|(name, _)| *name == kind) {
             report.add(SSA_OPS, at, format!("種類 {kind} が {SUPPORT_RS} の Unlifted に無い"));
         }
-        for test in list(row.get("verified").map_or("", String::as_str)) {
+        for test in &row.verified {
             if !tests.contains(&test.as_str()) {
                 report.add(SSA_OPS, at, format!("verified の試験「{test}」が {} に無い", crate::scope::TESTS_TXT));
             }
         }
-        let stage = row.get("lift_in").map_or("", String::as_str);
+        let stage = row.lift_in.as_str();
         if stage != NEVER && !plan.contains(&format!("| {stage} ")) && !plan.contains(&format!("## {stage}. ")) {
             report.add(SSA_OPS, at, format!("lift_in の段「{stage}」が {PLAN} に無い (どの段でも持ち上げないなら「{NEVER}」)"));
         }

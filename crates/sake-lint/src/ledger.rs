@@ -2,74 +2,44 @@
 
 use std::collections::BTreeSet;
 
-use crate::values::list;
+use serde::Deserialize;
+
+use crate::doc::{self, Spanned};
 use crate::{Repo, Report};
 
 pub const INVARIANTS: &str = "docs/invariants.toml";
 const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
 
-#[derive(Debug, Default)]
+/// 台帳の一つの不変条件。
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Entry {
-    line: usize,
     id: String,
     owner: String,
     statement: String,
+    /// 型や API で守っているもの (人が読むための文。lint は照合しない)。
+    #[serde(rename = "types", default)]
+    _types: Option<String>,
+    #[serde(default)]
     tests: Vec<String>,
+    #[serde(default)]
     proofs: Vec<String>,
     shown: String,
     not_shown: String,
 }
 
-fn entries(repo: &Repo, report: &mut Report) -> Vec<Entry> {
-    let mut out: Vec<Entry> = Vec::new();
-    let mut pending: Option<(String, String)> = None;
-    for (at, raw) in repo.text(INVARIANTS).lines().enumerate() {
-        let line_no = at.saturating_add(1);
-        let line = raw.trim();
-        let (key, value) = if let Some((key, mut value)) = pending.take() {
-            value.push_str(line);
-            if !line.ends_with(']') {
-                pending = Some((key, value));
-                continue;
-            }
-            (key, value)
-        } else {
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            if line == "[[invariant]]" {
-                out.push(Entry { line: line_no, ..Entry::default() });
-                continue;
-            }
-            let Some((key, value)) = line.split_once('=') else {
-                report.add(INVARIANTS, line_no, "読めない行 (`key = value` でない)");
-                continue;
-            };
-            let (key, value) = (key.trim().to_owned(), value.trim().to_owned());
-            if value.starts_with('[') && !value.ends_with(']') {
-                pending = Some((key, value));
-                continue;
-            }
-            (key, value)
-        };
-        let Some(entry) = out.last_mut() else {
-            report.add(INVARIANTS, line_no, "[[invariant]] の外の項目");
-            continue;
-        };
-        let text = value.trim_matches('"').to_owned();
-        match key.as_str() {
-            "id" => entry.id = text,
-            "owner" => entry.owner = text,
-            "statement" => entry.statement = text,
-            "types" => {}
-            "tests" => entry.tests = list(&value),
-            "proofs" => entry.proofs = list(&value),
-            "shown" => entry.shown = text,
-            "not_shown" => entry.not_shown = text,
-            other => report.add(INVARIANTS, line_no, format!("知らない項目 `{other}`")),
-        }
-    }
-    out
+/// 台帳の全体。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ledger {
+    #[serde(default)]
+    invariant: Vec<Spanned<Entry>>,
+}
+
+/// 不変条件と、その見出しの行。
+fn entries(repo: &Repo, report: &mut Report) -> Vec<(usize, Entry)> {
+    let Some(ledger) = doc::load::<Ledger>(repo, INVARIANTS, report) else { return Vec::new() };
+    ledger.value.invariant.iter().map(|entry| (ledger.line(entry), entry.get_ref().clone())).collect()
 }
 
 /// `path` に `fn name` が定義されているか。
@@ -89,8 +59,8 @@ pub fn invariants(repo: &Repo, report: &mut Report) {
         report.add(INVARIANTS, 1, "不変条件が一つも無い");
     }
     let mut ids = BTreeSet::new();
-    for entry in &all {
-        let at = entry.line;
+    for (at, entry) in &all {
+        let at = *at;
         if entry.id.is_empty() || !ids.insert(entry.id.clone()) {
             report.add(INVARIANTS, at, format!("識別子 `{}` が空か、二つある", entry.id));
         }

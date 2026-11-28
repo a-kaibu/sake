@@ -35,6 +35,9 @@ allocation-counter = "0.8"
 syn = { version = "2", default-features = false, features = ["full", "parsing", "visit", "printing", "clone-impls"] }
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 quote = { version = "1", default-features = false }
+# sake-lint が台帳 (docs/*.toml・architecture.toml・compat/*.toml) を型として読む。未知の欄と欠けた欄を拒み、位置は Spanned から取る。
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }
+serde = { version = "1", default-features = false, features = ["std", "derive"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

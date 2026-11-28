@@ -11,6 +11,7 @@ mod arch;
 mod audio;
 mod com;
 mod compat;
+mod doc;
 mod dup;
 mod evidence;
 mod exceptions;
@@ -37,8 +38,8 @@ mod ssa;
 mod ssa_ops;
 #[cfg(test)]
 mod tests;
+mod typed;
 mod user;
-mod values;
 mod verified;
 mod weekly;
 mod words;
