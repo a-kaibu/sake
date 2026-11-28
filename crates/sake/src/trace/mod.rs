@@ -25,7 +25,7 @@ use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::end::End;
-use crate::host::{FileToken, Host, HostPath, OpenHow, Opened, StorageError, Stream, Transfer};
+use crate::host::{FileToken, Host, HostPath, InputEvent, OpenHow, Opened, StorageError, Stream, Transfer};
 use crate::run::{Options, Outcome, run};
 
 /// 記録の形式の版。
@@ -134,6 +134,18 @@ pub enum Event {
     Ran {
         /// 命令の数。
         steps: u64,
+    },
+    /// [`crate::host::Input::input`]。
+    Input {
+        /// 時刻。
+        now: Instant,
+        /// 応答。
+        event: Option<InputEvent>,
+    },
+    /// [`crate::host::Input::next_input`]。
+    NextInput {
+        /// 応答。
+        at: Option<Instant>,
     },
     /// [`crate::host::Console::write`]。
     Write {

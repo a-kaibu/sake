@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use kome::{HostError, Instant, IoId, IoOutcome};
-use sake::host::{Clock, Console, Control, Create, FileToken, Finished, HostPath, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Clock, Console, Control, Create, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 
 use crate::imports;
 
@@ -96,6 +96,17 @@ impl Speaker for JsHost {
     // Node の試験のホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
     // ゲストの振る舞いは変わらない (ブラウザの再生は公開 API の接続で作る、段階 D1)。
     fn sound(&mut self, _sound: Sound) {}
+}
+
+impl Input for JsHost {
+    // Node の試験のホストは入力の機器を持たない (ブラウザの入力は公開 API の接続で作る、段階 D1)。
+    fn input(&mut self, _now: Instant) -> Option<InputEvent> {
+        None
+    }
+
+    fn next_input(&mut self) -> Option<Instant> {
+        None
+    }
 }
 
 impl Console for JsHost {

@@ -189,16 +189,10 @@ static DWORD WINAPI peer(LPVOID parameter) {
     return 0;
 }
 
-/* 別のスレッドが `state` になるまで、このスレッドのメッセージを配りながら待つ。 */
+/* 別のスレッドが `state` になるまで待つ。このスレッドのメッセージはここでは配らず、続く
+ * pump で配る (待ちの間に届く時機で出力が変わらないように)。 */
 static void wait_peer(LONG state) {
-    MSG msg;
     while (peer_state != state) {
-        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-            if (msg.hwnd == window && !environmental(msg.message)) {
-                line("peer.get", msg.message);
-            }
-            DispatchMessageA(&msg);
-        }
         WaitForSingleObject(idle, 10);
     }
 }

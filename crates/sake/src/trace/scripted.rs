@@ -12,7 +12,7 @@ use kome::{Instant, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +46,8 @@ pub struct Scripted {
     writes: Vec<(Stream, Vec<u8>, Result<(), StorageError>)>,
     parts: BTreeMap<IoKey, Vec<Part>>,
     ready: VecDeque<Finished>,
+    /// 記録で届いた入力と、届いた時刻 (届いた順)。
+    inputs: VecDeque<(Instant, InputEvent)>,
     missing: Option<String>,
 }
 
@@ -56,6 +58,7 @@ impl Scripted {
         let mut opens = Vec::new();
         let mut writes = Vec::new();
         let mut parts: BTreeMap<IoKey, Vec<Part>> = BTreeMap::new();
+        let mut inputs = VecDeque::new();
         for event in events {
             match event {
                 Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
@@ -71,7 +74,10 @@ impl Scripted {
                         part.finished = Some(polled.clone());
                     }
                 }
+                Event::Input { now, event: Some(input) } => inputs.push_back((*now, input.clone())),
                 Event::Poll { finished: None, .. }
+                | Event::Input { event: None, .. }
+                | Event::NextInput { .. }
                 | Event::Close { .. }
                 | Event::Cancel { .. }
                 | Event::NextReady { .. }
@@ -80,7 +86,7 @@ impl Scripted {
                 | Event::Ran { .. } => {}
             }
         }
-        Scripted { shape, now: Instant::ZERO, opens, writes, parts, ready: VecDeque::new(), missing: None }
+        Scripted { shape, now: Instant::ZERO, opens, writes, parts, ready: VecDeque::new(), inputs, missing: None }
     }
 
     /// 記録に無かった最初の要求。
@@ -175,6 +181,17 @@ impl Clock for Scripted {
     }
 
     fn ran(&mut self, _steps: u64) {}
+}
+
+impl Input for Scripted {
+    // 入力は記録で届いた時刻に届ける (台本の時刻は待つときにだけ進むので、届く時刻までは待つ)。
+    fn input(&mut self, now: Instant) -> Option<InputEvent> {
+        if self.inputs.front().is_some_and(|(due, _)| *due <= now) { self.inputs.pop_front().map(|(_, event)| event) } else { None }
+    }
+
+    fn next_input(&mut self) -> Option<Instant> {
+        self.inputs.front().map(|(due, _)| *due)
+    }
 }
 
 impl Speaker for Scripted {

@@ -8,7 +8,7 @@ use kome::{Instant, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, IoKey, Polled};
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -126,6 +126,20 @@ impl Clock for Replayer {
 
     fn ran(&mut self, steps: u64) {
         self.take(|| format!("ran {steps}"), |event| matches!(event, Event::Ran { steps: s } if *s == steps));
+    }
+}
+
+impl Input for Replayer {
+    fn input(&mut self, now: Instant) -> Option<InputEvent> {
+        let event = self.take(|| format!("input {now:?}"), |event| matches!(event, Event::Input { now: n, .. } if *n == now));
+        let Some(Event::Input { event, .. }) = event else { return None };
+        event
+    }
+
+    fn next_input(&mut self) -> Option<Instant> {
+        let event = self.take(|| "next_input".to_owned(), |event| matches!(event, Event::NextInput { .. }));
+        let Some(Event::NextInput { at }) = event else { return None };
+        at
     }
 }
 

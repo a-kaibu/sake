@@ -3,7 +3,7 @@
 use kome::{Instant, IoId};
 
 use super::{Event, IoKey, Polled, TicketKey};
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
 #[derive(Debug)]
@@ -99,6 +99,20 @@ impl<H: Speaker> Speaker for Recorder<H> {
     // 音はゲストへ何も返さない出力なので、記録せずに渡すだけ (再生の結果を変えない)。
     fn sound(&mut self, sound: Sound) {
         self.host.sound(sound);
+    }
+}
+
+impl<H: Input> Input for Recorder<H> {
+    fn input(&mut self, now: Instant) -> Option<InputEvent> {
+        let event = self.host.input(now);
+        self.events.push(Event::Input { now, event: event.clone() });
+        event
+    }
+
+    fn next_input(&mut self) -> Option<Instant> {
+        let at = self.host.next_input();
+        self.events.push(Event::NextInput { at });
+        at
     }
 }
 

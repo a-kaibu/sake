@@ -25,6 +25,12 @@
 //! | now・sleep | `now <時刻>`、`sleep <時刻>` |
 //! | ran | `ran <命令の数>` |
 //! | write | `write <out\|err> <内容> ok`、`write … err <失敗>` |
+//! | input | `input <時刻> none`、`input <時刻> <入力>` |
+//! | next-input | `next-input none`、`next-input <時刻>` |
+//!
+//! 入力は `move <横> <縦>`、`button <left\|right\|middle> <down\|up>`、`wheel <量>`、
+//! `key <仮想キー> <走査コード> <-\|e> <down\|up>`、`text <UTF-16 の単位> <down\|up>`、`focus <in\|out>`、
+//! `ime start`、`ime compose <UTF-8>`、`ime commit <UTF-8>`、`ime end` と書く。
 //!
 //! 道筋は名前ごとに 16 進で書いて `/` でつなぐ。名前の無い道筋は `.` と書く。
 
@@ -33,7 +39,7 @@ use core::fmt::Write as _;
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Create, FileToken, HostPath, OpenHow, Opened, StorageError, Stream, Transfer};
+use crate::host::{Button, Create, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Scan, StorageError, Stream, Transfer, Vk};
 
 /// 記録をテキストにする。
 #[must_use]
@@ -104,6 +110,33 @@ fn outcome(outcome: IoOutcome) -> String {
     }
 }
 
+const fn press(down: bool) -> &'static str {
+    if down { "down" } else { "up" }
+}
+
+const fn button(button: Button) -> &'static str {
+    match button {
+        Button::Left => "left",
+        Button::Right => "right",
+        Button::Middle => "middle",
+    }
+}
+
+fn input(event: &InputEvent) -> String {
+    match event {
+        InputEvent::Move { x, y } => format!("move {x} {y}"),
+        InputEvent::Button { button: b, down } => format!("button {} {}", button(*b), press(*down)),
+        InputEvent::Wheel { delta } => format!("wheel {delta}"),
+        InputEvent::Key { vk, scan, down } => format!("key {} {} {} {}", vk.0, scan.code, if scan.extended { "e" } else { "-" }, press(*down)),
+        InputEvent::Text { unit, down } => format!("text {unit} {}", press(*down)),
+        InputEvent::Focus { focused } => format!("focus {}", if *focused { "in" } else { "out" }),
+        InputEvent::Ime(Ime::Start) => "ime start".to_owned(),
+        InputEvent::Ime(Ime::Compose { text }) => format!("ime compose {}", hex(text.as_bytes())),
+        InputEvent::Ime(Ime::Commit { text }) => format!("ime commit {}", hex(text.as_bytes())),
+        InputEvent::Ime(Ime::End) => "ime end".to_owned(),
+    }
+}
+
 /// やり取り一つの行。
 #[must_use]
 pub fn line(event: &Event) -> String {
@@ -134,6 +167,10 @@ pub fn line(event: &Event) -> String {
         Event::Now { at } => format!("now {}", at.nanos()),
         Event::Sleep { at } => format!("sleep {}", at.nanos()),
         Event::Ran { steps } => format!("ran {steps}"),
+        Event::Input { now, event: None } => format!("input {} none", now.nanos()),
+        Event::Input { now, event: Some(event) } => format!("input {} {}", now.nanos(), input(event)),
+        Event::NextInput { at: None } => "next-input none".to_owned(),
+        Event::NextInput { at: Some(at) } => format!("next-input {}", at.nanos()),
         Event::Write { stream, bytes, result } => {
             let stream = match stream {
                 Stream::Out => "out",
@@ -178,6 +215,68 @@ impl<'a> Words<'a> {
 
     fn instant(&mut self) -> Result<Instant, ReplayError> {
         self.u64().map(Instant::from_nanos)
+    }
+
+    fn press(&mut self) -> Result<bool, ReplayError> {
+        match self.word()? {
+            "down" => Ok(true),
+            "up" => Ok(false),
+            _ => Err(self.bad("down か up")),
+        }
+    }
+
+    fn text(&mut self) -> Result<String, ReplayError> {
+        let bytes = self.hex()?;
+        String::from_utf8(bytes).map_err(|_| self.bad("UTF-8 でない"))
+    }
+
+    fn input(&mut self) -> Result<Option<InputEvent>, ReplayError> {
+        let event = match self.word()? {
+            "none" => return Ok(None),
+            "move" => {
+                let x = self.word()?.parse().map_err(|_| self.bad("座標でない"))?;
+                let y = self.word()?.parse().map_err(|_| self.bad("座標でない"))?;
+                InputEvent::Move { x, y }
+            }
+            "button" => {
+                let button = match self.word()? {
+                    "left" => Button::Left,
+                    "right" => Button::Right,
+                    "middle" => Button::Middle,
+                    _ => return Err(self.bad("知らないボタン")),
+                };
+                InputEvent::Button { button, down: self.press()? }
+            }
+            "wheel" => InputEvent::Wheel { delta: self.word()?.parse().map_err(|_| self.bad("ホイールの量でない"))? },
+            "key" => {
+                let vk = Vk(self.word()?.parse().map_err(|_| self.bad("仮想キーでない"))?);
+                let code = self.word()?.parse().map_err(|_| self.bad("走査コードでない"))?;
+                let extended = match self.word()? {
+                    "e" => true,
+                    "-" => false,
+                    _ => return Err(self.bad("e か -")),
+                };
+                InputEvent::Key { vk, scan: Scan { code, extended }, down: self.press()? }
+            }
+            "text" => {
+                let unit = self.word()?.parse().map_err(|_| self.bad("UTF-16 の単位でない"))?;
+                InputEvent::Text { unit, down: self.press()? }
+            }
+            "focus" => match self.word()? {
+                "in" => InputEvent::Focus { focused: true },
+                "out" => InputEvent::Focus { focused: false },
+                _ => return Err(self.bad("in か out")),
+            },
+            "ime" => InputEvent::Ime(match self.word()? {
+                "start" => Ime::Start,
+                "compose" => Ime::Compose { text: self.text()? },
+                "commit" => Ime::Commit { text: self.text()? },
+                "end" => Ime::End,
+                _ => return Err(self.bad("知らない IME の出来事")),
+            }),
+            _ => return Err(self.bad("知らない入力")),
+        };
+        Ok(Some(event))
     }
 
     fn hex(&mut self) -> Result<Vec<u8>, ReplayError> {
@@ -313,6 +412,16 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                 Event::NextReady { at: None }
             } else {
                 Event::NextReady { at: Some(words.instant()?) }
+            }
+        }
+        "input" => Event::Input { now: words.instant()?, event: words.input()? },
+        "next-input" => {
+            let mut peek = Words { words: words.words.clone(), line };
+            if peek.word()? == "none" {
+                words.word()?;
+                Event::NextInput { at: None }
+            } else {
+                Event::NextInput { at: Some(words.instant()?) }
             }
         }
         "now" => Event::Now { at: words.instant()? },

@@ -2,11 +2,11 @@
 //!
 //! 同じ内容と同じ指定からは、同じ順序で同じ結果を返す。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
-use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, OpenHow, Opened, Sound, SoundStream, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, SoundStream, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::svc::audio::Ring;
 use crate::guest::{host_len, len64};
 
@@ -76,6 +76,8 @@ pub struct FakeHost {
     sounds: Vec<Sound>,
     /// 流れごとの、音声の callback が取り出す列。
     rings: BTreeMap<SoundStream, Ring>,
+    /// 届ける入力 (届く時刻の順。同じ時刻なら足した順)。
+    inputs: VecDeque<(Instant, InputEvent)>,
 }
 
 impl FakeHost {
@@ -95,6 +97,7 @@ impl FakeHost {
             cancels: 0,
             sounds: Vec::new(),
             rings: BTreeMap::new(),
+            inputs: VecDeque::new(),
         }
     }
 
@@ -324,6 +327,30 @@ impl Console for FakeHost {
             Stream::Err => self.err.extend_from_slice(bytes),
         }
         Ok(())
+    }
+}
+
+impl FakeHost {
+    /// 時刻 `at` に届く入力を足す。
+    pub fn add_input(&mut self, at: Instant, event: InputEvent) {
+        let index = self.inputs.partition_point(|(due, _)| *due <= at);
+        self.inputs.insert(index, (at, event));
+    }
+
+    /// まだ届けていない入力の数。
+    #[must_use]
+    pub fn pending_inputs(&self) -> usize {
+        self.inputs.len()
+    }
+}
+
+impl Input for FakeHost {
+    fn input(&mut self, now: Instant) -> Option<InputEvent> {
+        if self.inputs.front().is_some_and(|(due, _)| *due <= now) { self.inputs.pop_front().map(|(_, event)| event) } else { None }
+    }
+
+    fn next_input(&mut self) -> Option<Instant> {
+        self.inputs.front().map(|(due, _)| *due)
     }
 }
 
