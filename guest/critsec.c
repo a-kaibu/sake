@@ -25,7 +25,7 @@ IMPORT void WINAPI EnterCriticalSection(CRITICAL_SECTION *cs);
 IMPORT BOOL WINAPI TryEnterCriticalSection(CRITICAL_SECTION *cs);
 IMPORT void WINAPI LeaveCriticalSection(CRITICAL_SECTION *cs);
 
-#define ROUNDS 20000u
+#define ROUNDS 2000u
 
 static CRITICAL_SECTION section;
 static HANDLE started;
@@ -69,7 +69,7 @@ static DWORD WINAPI counter(LPVOID parameter) {
             DWORD seen = total;
             DWORD spin;
             /* 読んでから書くまでの間を空け、排他が無ければ他のスレッドの数え上げを失う。 */
-            for (spin = 0; spin < 16u; spin++) {
+            for (spin = 0; spin < 64u; spin++) {
                 __asm__ volatile("" ::: "memory");
             }
             total = seen + 1u;

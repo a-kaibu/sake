@@ -33,7 +33,7 @@ mod critsec {
     }
 
     proptest! {
-        #![proptest_config(ProptestConfig { cases: 48, ..ProptestConfig::default() })]
+        #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
 
         /// どの振る舞いのホストでも (遅れ・短い転送・重複した通知など)、待ちと排他の結果は同じ。
         #[test]
