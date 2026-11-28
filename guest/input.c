@@ -20,7 +20,22 @@ static int swallow;
 
 static void put_handle(const char *name, DWORD value) {
     put(name);
-    put(value == 0 ? "=0" : value == (DWORD)window ? "=self" : value == (DWORD)other_window ? "=peer" : "=other");
+    if (value == 0) {
+        put("=0");
+    } else if (value == (DWORD)window) {
+        put("=self");
+    } else if (value == (DWORD)other_window) {
+        put("=peer");
+    } else if (value == 1) {
+        put("=bottom");
+    } else if (value == 0xFFFFFFFF) {
+        put("=topmost");
+    } else if (value == 0xFFFFFFFE) {
+        put("=notopmost");
+    } else {
+        put("=other:");
+        put_hex(value);
+    }
 }
 
 static void put_value(const char *name, DWORD value) {

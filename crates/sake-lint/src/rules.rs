@@ -114,7 +114,7 @@ pub const RULES: &[Rule] = &[
         id: "user-default",
         about: "sake が手続きへ送るメッセージは、どれも sake の DefWindowProcA が扱う",
         check: crate::user::default_handles_sent,
-        breaks: &[crate::user::unhandled_destroy],
+        breaks: &[crate::user::unhandled_destroy, crate::user::unhandled_activation],
     },
     Rule {
         id: "node-contract",
@@ -281,7 +281,7 @@ pub const RULES: &[Rule] = &[
         check: golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
-            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio)", "guests=(headless window gdi)")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input)", "guests=(headless window gdi audio)")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
         ],
     },

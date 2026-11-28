@@ -12,7 +12,7 @@ use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 use super::input::{Kind, Queued, point_lparam};
 use super::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Done};
-use super::{Filter, Hwnd, Message, WM_QUIT, WM_TIMER, millis};
+use super::{Filter, Hwnd, Message, WM_QUIT, millis};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::host::{Button, Vk};
@@ -139,7 +139,7 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
         if let Some(step) = queue.incoming.pop_front() {
             return seq::run(win, env, thread, vec![step], Done::Retrieve(fresh));
         }
-        if let Some(message) = take_posted(win, thread, fresh, now) {
+        if let Some(message) = win.user.take_posted(thread, fresh.filter, fresh.removes(), now) {
             return deliver(win, env, thread, fresh, message);
         }
         let queue = win.user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
@@ -149,7 +149,7 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
         if let Some(message) = paint(win, thread, fresh.filter, now) {
             return deliver(win, env, thread, fresh, message);
         }
-        if let Some(message) = timer(win, thread, fresh.filter, fresh.removes(), now) {
+        if let Some(message) = win.user.take_timer(thread, fresh.filter, fresh.removes(), now) {
             return deliver(win, env, thread, fresh, message);
         }
         if let How::Peek { .. } = retrieve.how {
@@ -166,40 +166,10 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
     Err(state("GetMessageA の待ちが何も無いのに解け続けた"))
 }
 
-/// 投函したメッセージか WM_QUIT。
-fn take_posted(win: &mut Windows, thread: ThreadId, retrieve: Retrieve, now: Instant) -> Option<Message> {
-    let pt = win.user.desktop.cursor;
-    let queue = win.user.queues.get_mut(&thread)?;
-    if let Some(at) = queue.posted.iter().position(|message| retrieve.filter.accepts(message.hwnd, message.message)) {
-        return if retrieve.removes() { queue.posted.remove(at) } else { queue.posted.get(at).copied() };
-    }
-    let code = queue.quit?;
-    if retrieve.removes() {
-        queue.quit = None;
-    }
-    Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: millis(now), pt })
-}
-
 /// 描き直しの要る、見えるウィンドウの WM_PAINT (取り除かない。描き直すまで作り続ける)。
 fn paint(win: &Windows, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
     let (hwnd, _) = win.user.windows.iter().find(|(hwnd, window)| window.thread == thread && window.visible && window.paint && filter.accepts(hwnd.0, WM_PAINT))?;
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: millis(now), pt: win.user.desktop.cursor })
-}
-
-/// 期限を過ぎたタイマ。取り除くなら次の期限へ進める。
-fn timer(win: &mut Windows, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
-    let pt = win.user.desktop.cursor;
-    let due = win
-        .user
-        .timers
-        .iter_mut()
-        .filter(|timer| timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER))
-        .min_by_key(|timer| (timer.due, timer.order))?;
-    let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: millis(now), pt };
-    if remove {
-        due.restart(now);
-    }
-    Some(message)
 }
 
 /// 入力のメッセージ。マウスとホイールは当たりを確かめてから。

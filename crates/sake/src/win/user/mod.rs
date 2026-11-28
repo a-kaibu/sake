@@ -393,6 +393,41 @@ impl User {
         self.timers.iter().filter(|timer| timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER)).map(|timer| timer.due).min()
     }
 
+    /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
+    pub fn take_posted(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
+        let pt = self.desktop.cursor;
+        let queue = self.queues.get_mut(&thread)?;
+        if let Some(at) = queue.posted.iter().position(|message| filter.accepts(message.hwnd, message.message)) {
+            return if remove { queue.posted.remove(at) } else { queue.posted.get(at).copied() };
+        }
+        let code = queue.quit?;
+        if remove {
+            queue.quit = None;
+        }
+        Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: millis(now), pt })
+    }
+
+    /// `thread` の期限を過ぎたタイマのうち、最も早く (同じなら先に作った) `filter` に合うものの
+    /// WM_TIMER。`remove` なら次の期限へ進める。
+    pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
+        let pt = self.desktop.cursor;
+        let due = self
+            .timers
+            .iter_mut()
+            .filter(|timer| timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER))
+            .min_by_key(|timer| (timer.due, timer.order))?;
+        let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: millis(now), pt };
+        if remove {
+            due.restart(now);
+        }
+        Some(message)
+    }
+
+    /// 入力と描き直しの無い列の取り出し: 投函したメッセージ、WM_QUIT、タイマの順。
+    pub fn take(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
+        self.take_posted(thread, filter, remove, now).or_else(|| self.take_timer(thread, filter, remove, now))
+    }
+
     /// ウィンドウを忘れる。そのタイマと、列に残ったそのウィンドウ宛てのメッセージも消す。
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;

@@ -15,7 +15,7 @@ mod messages {
 
     use kome::{AddrWidth, Instant, InstanceId, Kernel, Limits, PageSize, SignalMode, SignalSpec, Start, ThreadId};
     use proptest::prelude::*;
-    use sake::win::user::{Filter, Hwnd, Message, Queue, Target, User, WM_QUIT, WM_TIMER};
+    use sake::win::user::{Filter, Hwnd, Message, Point, Queue, Target, User, WM_QUIT, WM_TIMER};
 
     const WINDOWS: [u32; 2] = [0x0001_0002, 0x0001_0004];
 
@@ -71,14 +71,14 @@ mod messages {
         fn taking_follows_the_windows_order(ops in prop::collection::vec(op(), 1..60)) {
             let (_kernel, thread, wake) = kernel();
             let mut user = User::default();
-            user.queues.insert(thread, Queue { posted: VecDeque::new(), quit: None, wake });
+            user.queues.insert(thread, Queue::new(wake));
             let mut posted: VecDeque<(u32, u32)> = VecDeque::new();
             let mut quit: Option<u32> = None;
             let mut now = Instant::ZERO;
             for op in ops {
                 match op {
                     Op::Post { hwnd, message } => {
-                        user.queues.get_mut(&thread).unwrap().posted.push_back(Message { hwnd, message, wparam: 0, lparam: 0, time: 0 });
+                        user.queues.get_mut(&thread).unwrap().posted.push_back(Message { hwnd, message, wparam: 0, lparam: 0, time: 0, pt: Point::default() });
                         posted.push_back((hwnd, message));
                     }
                     Op::Quit(code) => {

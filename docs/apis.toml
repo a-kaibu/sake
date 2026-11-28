@@ -215,9 +215,9 @@ verified = ["window.golden: (create: begin から create: end まで)"]
 module = "user32"
 name = "DestroyWindow"
 args = 1
-contract = "手続きへ 0x0090 (WM_UAHDESTROYWINDOW)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージを消して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。"
-unsupported = ["作成か破棄の途中のウィンドウの破棄"]
-verified = ["window.golden: (destroy: begin から destroy: end まで)"]
+contract = "手続きへ 0x0090 (WM_UAHDESTROYWINDOW) を送り、見えるウィンドウなら隠して (WM_WINDOWPOSCHANGING・WM_WINDOWPOSCHANGED、SWP_HIDEWINDOW)、活性なら非活性にし (WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージと入力を消して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。"
+unsupported = ["作成か破棄の途中のウィンドウの破棄", "他に見えるウィンドウがあるときの活性のウィンドウの破棄"]
+verified = ["window.golden: (destroy: begin から destroy: end まで)", "input.golden: destroy"]
 
 [[api]]
 module = "user32"
@@ -231,9 +231,18 @@ verified = ["window.golden: iswindow"]
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・WM_NCCALCSIZE (枠の無いポップアップなので長方形を変えない)・0x0090・WM_TIMER と WM_USER 以上は 0。無いウィンドウは 0。"
-unsupported = ["上に挙げていない WM_USER より下のメッセージ", "資源の番号の題名", "256 バイトを超える名前", "作成か破棄の途中のウィンドウの破棄"]
-verified = ["window.golden: (手続きが DefWindowProcA へ渡す全ての行)"]
+contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はウィンドウの中なら HTCLIENT、外なら HTNOWHERE。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は描き直しを済ませて 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED は位置と大きさが変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・WM_NCCALCSIZE (枠の無いポップアップなので長方形を変えない)・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+unsupported = [
+    "上に挙げていない WM_USER より下のメッセージ",
+    "資源の番号の題名",
+    "256 バイトを超える名前",
+    "作成か破棄の途中のウィンドウの破棄",
+    "位置か大きさの変わった WM_WINDOWPOSCHANGED",
+    "活性でないウィンドウの活性化の WM_ACTIVATE",
+    "クラスのブラシで背景を消す WM_ERASEBKGND",
+    "クラスのカーソルを使う WM_SETCURSOR",
+]
+verified = ["window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)"]
 
 [[api]]
 module = "user32"
@@ -271,9 +280,9 @@ verified = ["window.golden: post, proc.post.inside, post.destroyed"]
 module = "user32"
 name = "PeekMessageA"
 args = 5
-contract = "投函したメッセージ (古い順)、WM_QUIT、期限を過ぎたタイマの WM_TIMER の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG へ書いて TRUE。PM_REMOVE なら取り出す (タイマは次の期限へ進む)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["PM_QS_* の指定"]
-verified = ["window.golden: peek.keep, peek, peek.empty, timer.none"]
+contract = "先に他から送られた活性化の変化を手続きへ渡し、それから投函したメッセージ (古い順)、WM_QUIT、入力のメッセージ (届いた順)、描き直しの WM_PAINT、期限を過ぎたタイマの WM_TIMER の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG (時刻とカーソルの位置を含む) へ書いて TRUE。マウスとホイールの入力は見るたびに WM_NCHITTEST を送り、取り除くマウスの入力は続けて WM_SETCURSOR (HIWORD は元のメッセージ) を送る。取り除くときに二度押しを判定し (CS_DBLCLKS、500 ミリ秒、4×4)、同期のキーの状態を変える。PM_REMOVE なら取り出す (タイマは次の期限へ進む。WM_PAINT は描き直すまで残る)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["PM_QS_* の指定", "クライアントの外の当たり (WM_NCHITTEST が HTCLIENT 以外)"]
+verified = ["window.golden: peek.keep, peek, peek.empty, timer.none", "input.golden: peek.keep, peek.keep.msg"]
 
 [[api]]
 module = "user32"
@@ -281,7 +290,7 @@ name = "GetMessageA"
 args = 4
 contract = "PeekMessageA (PM_REMOVE) と同じ順で取り出す。無ければ、列に何か入るか、選び方に合うタイマの次の期限まで待つ。WM_QUIT なら 0、他は TRUE。無いウィンドウは -1 と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
-verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread, get.quit"]
+verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread, get.quit", "input.golden: quit"]
 
 [[api]]
 module = "user32"
@@ -314,6 +323,118 @@ args = 2
 contract = "タイマを消して TRUE。無ければ FALSE で、最後のエラーは変えない。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
 verified = ["window.golden: timer.kill, timer.kill.again, timer.kill.again.error, timer.thread.kill"]
+
+[[api]]
+module = "user32"
+name = "ShowWindow"
+args = 2
+contract = "隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。"
+unsupported = [
+    "無いウィンドウ",
+    "別のスレッドのウィンドウ",
+    "見えるウィンドウへの SW_SHOWNORMAL",
+    "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定",
+    "他のアプリが前面のときにウィンドウを見せる",
+    "同じスレッドの別のウィンドウからの活性化",
+    "手続きが書き換えた WINDOWPOS",
+    "非活性化を拒む WM_NCACTIVATE",
+    "別のウィンドウからのフォーカスの移動",
+]
+verified = ["input.golden: show, show.again"]
+
+[[api]]
+module = "user32"
+name = "SetForegroundWindow"
+args = 1
+contract = "既に活性なら何も送らず TRUE。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化 (WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT) を積み、Z 順の WM_WINDOWPOSCHANGING (3)・WM_WINDOWPOSCHANGED (0x1803)、WM_ACTIVATEAPP、WM_NCACTIVATE、WM_ACTIVATE を送り、手続きがフォーカスを移さなければ移して TRUE。"
+unsupported = ["隠れたウィンドウ", "他のアプリが前面のとき", "活性のウィンドウが無いとき"]
+verified = ["input.golden: foreground, peer.foreground, back.foreground, back.focus"]
+
+[[api]]
+module = "user32"
+name = "GetForegroundWindow"
+args = 0
+contract = "このアプリが前面なら活性のウィンドウ (別のスレッドのものも)。"
+unsupported = ["他のアプリのウィンドウが前面のとき"]
+verified = ["input.golden: foreground.window, peer.foreground.window"]
+
+[[api]]
+module = "user32"
+name = "SetFocus"
+args = 1
+contract = "既にフォーカスがあれば何も送らずそのウィンドウを返す。活性のウィンドウでフォーカスが無ければ WM_IME_SETCONTEXT (1, ISC_SHOWUIALL)・WM_SETFOCUS (0) を送り、0 を返す。"
+unsupported = ["NULL (フォーカスを外す)", "活性でないウィンドウ"]
+verified = ["input.golden: focus.set, focus.after"]
+
+[[api]]
+module = "user32"
+name = "GetFocus"
+args = 0
+contract = "呼んだスレッドのフォーカスのウィンドウ。無ければ 0 (他のスレッドか他のアプリへ移った後も)。"
+unsupported = []
+verified = ["input.golden: focus.before, peer.focus, back.focus"]
+
+[[api]]
+module = "user32"
+name = "SetCursorPos"
+args = 2
+contract = "画面 (1024×768) の中へ切り詰めてカーソルを動かし、下のウィンドウへ WM_MOUSEMOVE を積んで TRUE。"
+unsupported = ["位置の変わらない SetCursorPos"]
+verified = ["input.golden: cursor.set, cursor.x, cursor.y"]
+
+[[api]]
+module = "user32"
+name = "GetCursorPos"
+args = 1
+contract = "カーソルの位置 (画面の座標、始めは画面の中央) を POINT へ書いて TRUE。書けなければアクセス違反の例外。"
+unsupported = []
+verified = ["input.golden: cursor.get, cursor.x, cursor.y"]
+
+[[api]]
+module = "user32"
+name = "SendInput"
+args = 3
+contract = "大きさが 28 でないか数が 0 なら 0 と ERROR_INVALID_PARAMETER。INPUT を全て読み (読めなければアクセス違反の例外)、ホストの入力と同じ規則で順に処理して、数を返す。キーは活性のウィンドウのスレッドのフォーカスへ WM_KEYDOWN・WM_KEYUP (lParam は繰り返し・走査コード・拡張・前の状態・遷移、押したままの WM_KEYDOWN は列の最後へまとめる)、KEYEVENTF_UNICODE は VK_PACKET。ボタンはカーソルの下のウィンドウへ (wParam は MK_*、lParam はクライアントの座標)、ホイールはフォーカスへ (wParam の上位は量、lParam は画面の座標)。非同期のキーの状態を変える。"
+unsupported = [
+    "時刻を指定した INPUT",
+    "KEYEVENTF_SCANCODE と知らない KEYEVENTF の組",
+    "仮想キーか拡張キーを伴う KEYEVENTF_UNICODE",
+    "256 以上の仮想キー",
+    "8 ビットを超える走査コード",
+    "16 ビットを超えるホイールの量",
+    "ボタンかホイールの一つ以外の MOUSEEVENTF (移動・XBUTTON・横のホイール・組)",
+    "INPUT_HARDWARE と知らない種類の INPUT",
+    "1024 個を超える INPUT",
+    "フォーカスの無い活性のウィンドウへのキー",
+    "活性でないウィンドウでのボタン",
+    "Alt か F10 のキー (WM_SYSKEYDOWN)",
+    "IME の入力",
+]
+verified = ["input.golden: send.a, send.shift_a, send.shift_up, send.delete, send.unicode, send.left, send.right, send.wheel, send.bad_size, send.bad_size.error, send.none, send.none.error"]
+
+[[api]]
+module = "user32"
+name = "GetKeyState"
+args = 1
+contract = "呼んだスレッドが取り出したキーとボタンのメッセージまでの状態。押していれば 0xFF80 (SHORT の負の値、EAX は符号拡張)、押すたびに反転する切り替えを 1 として足す。Shift・Ctrl・Alt は左右のどちらかを押していれば押している。"
+unsupported = ["256 以上の仮想キー"]
+verified = ["input.golden: (shift・a・lbutton の全ての値)"]
+
+[[api]]
+module = "user32"
+name = "GetAsyncKeyState"
+args = 1
+contract = "入力が届いた時点の状態。押していれば 0x8000 (EAX は符号拡張)、前の問い合わせから押されたなら 1 を足し、問い合わせでそれを消す。"
+unsupported = ["256 以上の仮想キー"]
+verified = ["input.golden: async.shift"]
+
+[[api]]
+module = "user32"
+name = "TranslateMessage"
+args = 1
+contract = "WM_KEYDOWN と WM_KEYUP は TRUE、他は FALSE。WM_KEYDOWN は米国の配列 (kbdus) で仮想キーと同期のキーの状態 (Shift・Ctrl・Caps Lock) から文字を作り、文字になれば WM_CHAR (lParam は WM_KEYDOWN と同じ) を投函する。VK_PACKET は最後に取り出した文字。"
+unsupported = ["WM_SYSKEYDOWN・WM_SYSKEYUP", "256 以上の仮想キー", "ASCII 以外の文字 (コードページの変換)"]
+verified = ["input.golden: translate"]
 
 [[api]]
 module = "gdi32"
