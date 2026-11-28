@@ -8,7 +8,7 @@ pub(super) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: 
         return (value, false, false);
     }
     let wide = u128::from(value);
-    let (kept, rest, half) = if shift > 64 { (0u128, wide, None) } else { (wide >> shift, wide & ((1u128 << shift) - 1), Some(1u128 << (shift - 1))) };
+    let (kept, rest, half) = if shift > 64 { (0u128, wide, None) } else { (wide >> shift, wide & !(u128::MAX << shift), Some(1u128 << (shift - 1))) };
     if rest == 0 {
         return (low(kept), false, false);
     }

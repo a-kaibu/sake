@@ -12,7 +12,7 @@
 //!
 //! testfloat_gen が無ければ失敗する (checks/testfloat/build.sh で作る。TF_GEN で場所を変えられる)。
 //! TF_LEVEL=2 で TestFloat の level 2 (ずっと長い)。
-use sake_cpu::f80::{Class, Exceptions, F80, Precision, Rounding};
+use sake_cpu::f80::{Class, Exceptions, F80, Integer, Precision, Rounding};
 use std::cmp::Ordering;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -147,13 +147,13 @@ fn conversions() {
             let raised = without_denormal(raised);
             Some((u128::from(bits) == t[1] && raised == flags, format!("{bits:#x} {:#x}", raised.bits())))
         });
-        for (function, width) in [("extF80_to_i32", 32u32), ("extF80_to_i64", 64)] {
+        for (function, integer, width) in [("extF80_to_i32", Integer::I32, 32u32), ("extF80_to_i64", Integer::I64, 64)] {
             run.cases(function, &[option, "-exact"], |t, flags| {
                 let a = f80(t[0]);
                 if rejected(a) {
                     return None;
                 }
-                let (value, raised, _) = a.to_int(width, rounding);
+                let (value, raised, _) = a.to_int(integer, rounding);
                 let raised = without_denormal(raised);
                 let mask = if width == 64 { u64::MAX } else { (1u64 << width) - 1 };
                 Some((u128::from(value as u64 & mask) == t[1] && raised == flags, format!("{value:#x} {:#x}", raised.bits())))

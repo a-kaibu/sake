@@ -200,7 +200,9 @@ fn f80_conversions_never_panic() {
     let _ = value.compare(any_f80(), kani::any());
     let _ = value.to_f32_bits(rounding);
     let _ = value.to_f64_bits(rounding);
-    let _ = value.to_int(kani::any::<u32>(), rounding);
+    for integer in [crate::f80::Integer::I16, crate::f80::Integer::I32, crate::f80::Integer::I64] {
+        let _ = value.to_int(integer, rounding);
+    }
     let _ = crate::f80::F80::from_f32_bits(kani::any());
     let _ = crate::f80::F80::from_f64_bits(kani::any());
     let _ = crate::f80::F80::from_i64(kani::any());

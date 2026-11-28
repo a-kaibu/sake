@@ -122,6 +122,28 @@ impl Rounding {
     }
 }
 
+/// FIST・FISTP が書く符号つき整数の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Integer {
+    /// 16 ビット (m16int)。
+    I16,
+    /// 32 ビット (m32int)。
+    I32,
+    /// 64 ビット (m64int)。
+    I64,
+}
+
+impl Integer {
+    /// (整数の不定値 = 最小の値、絶対値の上限 = 最小の値の絶対値)。
+    const fn range(self) -> (i64, u64) {
+        match self {
+            Integer::I16 => (-0x8000, 0x8000),
+            Integer::I32 => (-0x8000_0000, 0x8000_0000),
+            Integer::I64 => (i64::MIN, 1 << 63),
+        }
+    }
+}
+
 /// 80 ビットの値。メモリでは仮数 (8 バイト) の後に符号と指数 (2 バイト) が並ぶ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct F80 {
@@ -300,7 +322,7 @@ impl F80 {
             return special;
         }
         let denormal = denormal_operands(self, other);
-        let negative = self.negative() ^ other.negative();
+        let negative = self.negative() != other.negative();
         let (a, b) = (self.class(), other.class());
         match (a, b) {
             (Class::Infinity, Class::Zero) | (Class::Zero, Class::Infinity) => return Rounded::invalid().also(denormal),
@@ -326,7 +348,7 @@ impl F80 {
             return special;
         }
         let denormal = denormal_operands(self, other);
-        let negative = self.negative() ^ other.negative();
+        let negative = self.negative() != other.negative();
         match (self.class(), other.class()) {
             (Class::Infinity, Class::Infinity) | (Class::Zero, Class::Zero) => return Rounded::invalid().also(denormal),
             (Class::Infinity, _) => return Rounded::exact(F80::infinity(negative)).also(denormal),
@@ -487,10 +509,11 @@ fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Round
     let y = if distance >= 127 {
         1
     } else {
-        let lost = y_full & ((1u128 << distance) - 1);
+        let lost = y_full & !(u128::MAX << distance);
         (y_full >> distance) | u128::from(lost != 0)
     };
-    let sum = if sx == sy { x + y } else { x - y };
+    // 大きい方を x に置いたので、引くときは x - y (差の絶対値と同じ)。
+    let sum = if sx == sy { x + y } else { x.abs_diff(y) };
     if sum == 0 {
         return Rounded::exact(F80::zero(rounding == Rounding::Down)).also(denormal);
     }
