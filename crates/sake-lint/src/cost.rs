@@ -16,6 +16,9 @@
 //!   Wasm の命令で計算するので、他の import は module を大きくし、V8 の Instance を重くするだけ。
 //!   最適化の段が `Import::Load`・`Import::Store` の他を呼ばないことは jit-tier が確かめる。
 //! - 最適化の段は、一度だけ使う値と定数を局所変数に置かず、使う所で式のまま書く (`inlined`)。
+//! - 頁の世代の対応と保護は、頁が一つの実体の区間に見えていれば頁ごとの識別 (`MapId::Page`) にする。
+//!   アドレス空間の世代にすると、ヒープの確保のたびに全てのブロックを訳し直す (headless で訳した
+//!   ブロックの 8 割を捨てていた)。
 
 use crate::{Repo, Report, Rule};
 
@@ -26,7 +29,9 @@ const TIER: &str = "crates/sake-wasm/src/tier.rs";
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
 const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
 /// 守る約束 (行の断片) と、外したときに起きること。
-const KEEPS: [(&str, &str, &str); 4] = [
+const MEM: &str = "crates/sake/src/mem.rs";
+const KEEPS: [(&str, &str, &str); 5] = [
+    (MEM, "let map = self.page_mapping(page).unwrap_or(MapId::Space(space.get()));", "頁の世代がアドレス空間の世代で、どこかの対応が変わるたびに全てのブロックを訳し直す"),
     (DISPATCH, "Tiering::Direct => match lift(bus, eip, gate, &heads.optimized) {", "最適化の段のブロックが全ての演算を import する"),
     (TIER, "    let inline = inlined(block, &main);\n", "最適化の段が一度だけ使う値も局所変数に置く"),
     (TIER, "    tier.op(Instruction::I64LtU);\n    tier.short_if();\n", "最適化の段が周の初めに実行量を確かめない"),
@@ -109,10 +114,15 @@ fn every_value_in_a_local(repo: &mut Repo) {
     repo.edit(TIER, |text| text.replacen("    let inline = inlined(block, &main);\n", "    let inline = vec![false; block.nodes.len()];\n", 1));
 }
 
+/// 自己試験: 頁の世代をアドレス空間の世代にする。
+fn space_wide_generation(repo: &mut Repo) {
+    repo.edit(MEM, |text| text.replacen("let map = self.page_mapping(page).unwrap_or(MapId::Space(space.get()));", "let map = MapId::Space(space.get());", 1));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "translator-cost",
-    about: "翻訳器は命令の値の列を作らず関数の本体へその場で符号にし、簡約の共有の表はハッシュ表を使う。最適化の段は周の初めに実行量を確かめる。module の頭は一度だけ作り、要らない二度目の簡約をしない。最適化の段はメモリの import だけを持ち、一度だけ使う値を式のまま書く",
+    about: "翻訳器は命令の値の列を作らず関数の本体へその場で符号にし、簡約の共有の表はハッシュ表を使う。最適化の段は周の初めに実行量を確かめる。module の頭は一度だけ作り、要らない二度目の簡約をしない。最適化の段はメモリの import だけを持ち、一度だけ使う値を式のまま書く。頁の世代は頁ごとの対応の識別",
     check: translator_cost,
-    breaks: &[instruction_list, tree_table, budget_per_step, head_per_block, simplify_twice, tier_with_all_imports, every_value_in_a_local],
+    breaks: &[instruction_list, tree_table, budget_per_step, head_per_block, simplify_twice, tier_with_all_imports, every_value_in_a_local, space_wide_generation],
 };

@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapChange, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SoftTlb, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
 
-use sake_wasm::dispatch::Generation;
+use sake_wasm::dispatch::{Generation, MapId};
 use sake_wasm::region::Region;
 
 use crate::guest::{Va, len64};
@@ -295,6 +295,24 @@ impl<'a> Memory<'a> {
         Ok(())
     }
 
+    /// 頁 `page` の全体が一つのマッピングで一つの実体の一続きの区間に見えていれば、その実体・位置・
+    /// 権限。
+    fn page_mapping(&self, page: u32) -> Option<MapId> {
+        let first = u64::from(page) << PAGE_BITS;
+        let last = first.saturating_add((1 << PAGE_BITS) - 1);
+        let mapping = self.kernel.mapping_at(self.process, kome::GuestAddr::new(first)).ok().flatten()?;
+        let range = mapping.range();
+        if range.last().get() < last {
+            return None;
+        }
+        let kome::MapSource::Backing { backing, offset } = mapping.source() else { return None };
+        let offset = offset.get().checked_add(first.checked_sub(range.start().get())?)?;
+        let backing = (u64::from(backing.slot()) << 32) | u64::from(backing.generation());
+        let prot = mapping.prot();
+        let bits = [(Access::Read, 1u8), (Access::Write, 2), (Access::Execute, 4)].into_iter().filter(|(access, _)| prot.allows(*access)).fold(0u8, |all, (_, bit)| all | bit);
+        Some(MapId::Page { backing, offset, prot: bits })
+    }
+
     fn fail(&mut self, broken: MemoryBroken, addr: u32, access: exec::Access) -> MemFault {
         self.broken.get_or_insert(broken);
         MemFault { addr, access, cause: Cause::NotPresent }
@@ -409,12 +427,14 @@ impl Bus for Memory<'_> {
 }
 
 impl sake_wasm::dispatch::Backing for Memory<'_> {
-    /// 対応と保護の世代は kome のアドレス空間の世代、内容の世代はその頁に見えている実体の頁の
-    /// 書き込みの数の和 (どれかの書き込みで必ず増える)。kome がこのプロセスを知らないなら、
-    /// どの世代とも違う値を返し、次のアクセスが障害として止まる。
+    /// 対応と保護は、頁の全体が一つのマッピングの実体の区間なら、その実体・位置・権限 ([`MapId::Page`])、
+    /// でなければ kome のアドレス空間の世代。内容の世代はその頁に見えている実体の頁の書き込みの数の和
+    /// (どれかの書き込みで必ず増える)。kome がこのプロセスを知らないなら、どの世代とも違う値を返し、
+    /// 次のアクセスが障害として止まる。
     fn generation(&self, page: u32) -> Generation {
-        let unknown = Generation { map: u64::MAX, contents: u64::MAX };
-        let Ok(map) = self.kernel.map_generation(self.process) else { return unknown };
+        let unknown = Generation { map: MapId::Space(u64::MAX), contents: u64::MAX };
+        let Ok(space) = self.kernel.map_generation(self.process) else { return unknown };
+        let map = self.page_mapping(page).unwrap_or(MapId::Space(space.get()));
         let mut contents = 0u64;
         let walked = self.pieces(page, |backing, offset, len| {
             contents = contents.saturating_add(self.backings.written(backing, offset, len));
@@ -422,7 +442,7 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
         if walked.is_err() {
             return unknown;
         }
-        Generation { map: map.get(), contents }
+        Generation { map, contents }
     }
 
     /// 頁 `page` に見えている実体の頁を見張る。kome がこのプロセスを知らないなら何も見張らない

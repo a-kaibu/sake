@@ -97,6 +97,12 @@ fn memory_op(instruction: &Instruction<'_>) -> Option<(u8, MemArg)> {
 }
 
 impl Body {
+    /// 符号 `bytes` バイトの分を初めから取った、空の本体。
+    #[must_use]
+    pub fn with_capacity(bytes: usize) -> Body {
+        Body { bytes: Vec::with_capacity(bytes), depth: 0 }
+    }
+
     /// 命令を一つ足す。
     pub fn push(&mut self, instruction: Instruction<'_>) {
         if matches!(instruction, Instruction::Block(_) | Instruction::Loop(_) | Instruction::If(_)) {

@@ -38,8 +38,13 @@ struct Tier<'a> {
     code: Body,
     /// 本筋で計算した値。
     done: Vec<bool>,
-    /// 本筋で計算する値。
-    main: Vec<bool>,
+    /// 本筋で計算する値 (作用と最後の statepoint から辿れる値) の番号を、決まる時の順に (同じ時なら番号の順) 並べたもの。使う値は使う値より
+    /// 前に来る (値の時は使う値の時の最大)。
+    order: Vec<usize>,
+    /// [`Tier::order`] のうち、次に見る位置。
+    next: usize,
+    /// 抜け道で要る値 (抜け道ごとに使い直す)。
+    need: Vec<bool>,
     /// 局所変数に置かず、使う所で式のまま書く値 ([`inlined`])。
     inline: Vec<bool>,
     /// 作業用の局所変数。
@@ -108,14 +113,16 @@ fn inlined(block: &Block, main: &[bool]) -> Vec<bool> {
         .collect()
 }
 
-/// `roots` から辿れる値。
-fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) {
+/// `roots` から辿れる値。辿れる値の番号の上限 (根の番号の最大、根が無ければ 0) を返す。
+fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -> usize {
+    let mut top = 0usize;
     for root in roots {
         if let Some(slot) = into.get_mut(root.index()) {
             *slot = true;
+            top = top.max(root.index());
         }
     }
-    for at in (0..block.nodes.len()).rev() {
+    for at in (0..=top).rev() {
         if !into.get(at).copied().unwrap_or(false) {
             continue;
         }
@@ -126,6 +133,7 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) {
             }
         }
     }
+    top
 }
 
 const fn bin(op: Bin) -> Instruction<'static> {
@@ -244,10 +252,14 @@ impl Tier<'_> {
     }
 
     /// 本筋の値のうち、時 `time` までに決まるものを計算する。
+    /// 本筋の値は決まる時の順 ([`Tier::order`]) に一度ずつ見る。
     fn advance(&mut self, times: &[u32], time: u32) {
-        for at in 0..self.block.nodes.len() {
-            let ready = times.get(at).is_some_and(|t| *t <= time);
-            if ready && self.main.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
+        while let Some(at) = self.order.get(self.next).copied() {
+            if times.get(at).is_none_or(|t| *t > time) {
+                break;
+            }
+            self.next = self.next.saturating_add(1);
+            if !self.done.get(at).copied().unwrap_or(true) {
                 self.compute(at);
                 if let Some(slot) = self.done.get_mut(at) {
                     *slot = true;
@@ -272,13 +284,16 @@ impl Tier<'_> {
             self.op(Instruction::I32Store(at_state(abi::EIP)));
         }
         if let Some(state) = state {
-            let mut need = alloc_flags(self.block.nodes.len());
-            reach(self.block, state.values(), &mut need);
-            for at in 0..self.block.nodes.len() {
+            let mut need = core::mem::take(&mut self.need);
+            need.clear();
+            need.resize(self.block.nodes.len(), false);
+            let top = reach(self.block, state.values(), &mut need);
+            for at in 0..=top {
                 if need.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
                     self.compute(at);
                 }
             }
+            self.need = need;
             for ((index, offset), value) in STATE_SLOTS.into_iter().zip(state.regs.into_iter().chain([state.flags])) {
                 if !(self.kept(index) && self.entry_value(index, value)) {
                     self.konst(0);
@@ -435,7 +450,10 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let status = FIRST_VALUE.saturating_add(values);
     let entry = status.saturating_add(1);
     let inline = inlined(block, &main);
-    let mut tier = Tier { block, code: Body::default(), done: alloc_flags(block.nodes.len()), main, inline, status, chain: head.chain(), entry, kept: [false; 9] };
+    let mut order: Vec<usize> = (0..block.nodes.len()).filter(|at| main.get(*at).copied().unwrap_or(false)).collect();
+    order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
+    let code = Body::with_capacity(block.nodes.len().saturating_mul(16));
+    let mut tier = Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 9] };
     for ((index, _), value) in STATE_SLOTS.into_iter().zip(last.after.regs.into_iter().chain([last.after.flags])) {
         let kept = tier.entry_value(index, value);
         if let Some(slot) = usize::try_from(index).ok().and_then(|at| tier.kept.get_mut(at)) {

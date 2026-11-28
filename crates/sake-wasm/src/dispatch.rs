@@ -31,14 +31,43 @@ use crate::emit::{TargetProfile, Tiering};
 use crate::head::{Head, Imports};
 use crate::translate::{Block, ends_block, translate};
 
-/// 頁の世代: 対応か保護が変わるたびに `map` が、内容が変わるたびに `contents` が進む。
+/// 頁の世代: 頁の対応か保護が変わると `map` が、内容が変わると `contents` が変わる。
 /// どちらかが違えば、その頁の上で翻訳したブロックは捨てる。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Generation {
-    /// アドレス空間の対応と保護の世代。
-    pub map: u64,
+    /// 頁の対応と保護。
+    pub map: MapId,
     /// 頁の内容の世代 (別名で見せた同じ内容への書き込みも数える)。
     pub contents: u64,
+}
+
+/// 頁の対応と保護の識別。頁に見えるバイト (どの実体のどこか) か頁の権限が変われば、前と違う値になる。
+///
+/// 頁の全体が一つの実体の一続きの区間に見えていれば、その区間と権限そのもの ([`MapId::Page`]) で、
+/// 他の頁の対応の変更 (ヒープの確保・ファイルの対応づけ) では変わらない。アドレス空間の世代
+/// ([`MapId::Space`]) で表すと、どこかの対応が変わるたびに全てのブロックを訳し直す
+/// (docs/measurements.md「頁ごとの対応の識別」)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MapId {
+    /// 頁の全体が、実体 `backing` の `offset` バイト目から見え、権限が `prot` (読み・書き・実行の
+    /// ビット)。
+    Page {
+        /// 実体の識別。
+        backing: u64,
+        /// 頁の先頭に対応する、実体の中の位置。
+        offset: u64,
+        /// 権限 (1: 読み、2: 書き、4: 実行)。
+        prot: u8,
+    },
+    /// アドレス空間の対応と保護の世代 (どこかの対応か保護が変わるたびに進む)。頁が一つの区間に
+    /// 見えていないときに使う。
+    Space(u64),
+}
+
+impl Default for MapId {
+    fn default() -> MapId {
+        MapId::Space(0)
+    }
 }
 
 /// メモリの識別。同じ [`Translator`] に渡しうる別のメモリ (別の実行・別のアドレス空間) とは違う値。

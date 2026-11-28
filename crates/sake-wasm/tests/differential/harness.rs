@@ -54,7 +54,7 @@ pub(super) const ALIAS: u32 = 0x6000;
 
 impl Backing for Ram {
     fn generation(&self, page: u32) -> Generation {
-        Generation { map: 0, contents: self.mem.generation(page) }
+        Generation { map: sake_wasm::dispatch::MapId::Space(0), contents: self.mem.generation(page) }
     }
 
     fn space(&self) -> Space {
