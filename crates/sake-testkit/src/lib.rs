@@ -74,3 +74,12 @@ pub const DDRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/ddraw.golden");
 
 /// DirectDraw の縦断シナリオのゲストの終了コード。
 pub const DDRAW_EXIT: u32 = 42;
+
+/// 計算の縦断シナリオのゲスト (`guest/compute.c`。性能のゲートの代表)。
+pub const COMPUTE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/compute.exe"));
+
+/// 計算の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const COMPUTE_GOLDEN: &[u8] = include_bytes!("../../../guest/compute.golden");
+
+/// 計算の縦断シナリオのゲストの終了コード。
+pub const COMPUTE_EXIT: u32 = 42;

@@ -1,0 +1,8 @@
+compute: start
+sort.ordered=0x00000001
+sort.sum=0x84b74229
+crc.value=0x8a951e71
+vm.value=0x73b18251
+list.walked=0x00000e40
+list.sum=0x0912164d
+compute: done

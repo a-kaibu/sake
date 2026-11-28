@@ -465,7 +465,7 @@ pub const RULES: &[Rule] = &[
         check: evidence::golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
-            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw)", "guests=(headless window gdi audio input gui)")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw compute)", "guests=(headless window gdi audio input gui ddraw)")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
         ],
     },

@@ -31,6 +31,7 @@ sake-lint::weekly_report missing_empty_or_failed_results_are_reported
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
 sake-node::node node::the_audio_scenario_on_node_matches_windows
+sake-node::node node::the_compute_scenario_on_node_matches_windows
 sake-node::node node::the_ddraw_scenario_on_node_matches_windows
 sake-node::node node::the_gdi_scenario_on_node_matches_windows
 sake-node::node node::the_gui_scenario_on_node_matches_windows
@@ -171,6 +172,7 @@ sake::translated translated::any_calls_give_the_same_run
 sake::translated translated::any_host_and_quantum_give_the_same_run
 sake::translated translated::exiting_during_a_read_translated_gives_the_same_run
 sake::translated translated::the_audio_scenario_translated_matches_windows
+sake::translated translated::the_compute_scenario_translated_matches_windows
 sake::translated translated::the_ddraw_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows

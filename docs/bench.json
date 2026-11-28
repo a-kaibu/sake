@@ -7,6 +7,11 @@
       "fast": "headless_v8",
       "slow": "headless_reference",
       "min": 2.5
+    },
+    {
+      "fast": "compute_v8",
+      "slow": "compute_reference",
+      "min": 1
     }
   ],
   "scenarios": {
@@ -24,9 +29,9 @@
         "memory_calls": 199696,
         "helper_calls": 1523,
         "block_calls": 691,
-        "load_ms": 5.079904,
-        "run_ms": 47.128957,
-        "instantiate_ms": 2.360941
+        "load_ms": 5.481452,
+        "run_ms": 50.052063,
+        "instantiate_ms": 3.034973
       }
     },
     "headless_reference": {
@@ -43,8 +48,46 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 3.44156,
-        "run_ms": 135.125153,
+        "load_ms": 3.080798,
+        "run_ms": 142.614261,
+        "instantiate_ms": 0
+      }
+    },
+    "compute_v8": {
+      "exe": "compute.exe",
+      "translate": true,
+      "baseline": {
+        "steps": 2664012,
+        "translated": 97,
+        "invalidated": 0,
+        "blocks": 97,
+        "wasm_bytes": 181356,
+        "engine_bytes": 181356,
+        "peak_guest_bytes": 1138688,
+        "memory_calls": 785048,
+        "helper_calls": 149584,
+        "block_calls": 340596,
+        "load_ms": 3.024894,
+        "run_ms": 190.848049,
+        "instantiate_ms": 3.016428
+      }
+    },
+    "compute_reference": {
+      "exe": "compute.exe",
+      "translate": false,
+      "baseline": {
+        "steps": 2664012,
+        "translated": 0,
+        "invalidated": 0,
+        "blocks": 0,
+        "wasm_bytes": 0,
+        "engine_bytes": 0,
+        "peak_guest_bytes": 1138688,
+        "memory_calls": 0,
+        "helper_calls": 0,
+        "block_calls": 0,
+        "load_ms": 3.778688,
+        "run_ms": 334.433262,
         "instantiate_ms": 0
       }
     }

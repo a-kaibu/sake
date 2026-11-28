@@ -128,6 +128,14 @@ mod translated {
         }
     }
 
+    /// 翻訳した実行でも、計算のシナリオ (呼び出し・分岐・表を引くアクセスが多い) が Windows 実機と同じ。
+    #[test]
+    fn the_compute_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::COMPUTE, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::COMPUTE_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::COMPUTE_GOLDEN));
+    }
+
     #[test]
     fn a_small_code_cache_gives_the_same_run() {
         for limits in [CacheLimits { blocks: 8, bytes: 1 << 16 }, CacheLimits { blocks: 0, bytes: 0 }] {
