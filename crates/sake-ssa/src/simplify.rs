@@ -4,8 +4,8 @@
 //! 元の値と同じか早い時に決まるので、[`Block::well_formed`] の約束も保つ。変換の前後の同値は
 //! 試験が SMT のソルバで確かめる ([`crate::smt`])。
 
-use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
+use core::hash::{Hash, Hasher};
 
 use crate::ir::{Bin, Block, Effect, Node, Step, Value};
 
@@ -23,7 +23,111 @@ pub fn simplify(block: &Block) -> Block {
 #[derive(Default)]
 struct Table {
     nodes: Vec<Node>,
-    seen: BTreeMap<Node, Value>,
+    seen: Seen,
+}
+
+/// 値の表の中の、共有する値 (読み出しでない値) の索引。開番地法のハッシュ表で、欄は値の番号 + 1
+/// (0 は空き)。同じ値は `nodes` で比べる。ブロックごとに値は数百あり、木の表の比較と
+/// 確保が簡約の時間の半分近くを占めた (docs/measurements.md「翻訳器の確保を減らす」)。
+#[derive(Default)]
+struct Seen {
+    slots: Vec<u32>,
+    len: usize,
+}
+
+/// 値の形の 64 ビットのハッシュ (FxHash と同じ混ぜ方)。
+#[derive(Default)]
+struct Mix(u64);
+
+impl Hasher for Mix {
+    fn write(&mut self, bytes: &[u8]) {
+        for byte in bytes {
+            self.write_u64(u64::from(*byte));
+        }
+    }
+
+    fn write_u8(&mut self, value: u8) {
+        self.write_u64(u64::from(value));
+    }
+
+    fn write_u32(&mut self, value: u32) {
+        self.write_u64(u64::from(value));
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x517C_C1B7_2722_0A95);
+    }
+
+    fn write_usize(&mut self, value: usize) {
+        self.write_u64(u64::try_from(value).unwrap_or(u64::MAX));
+    }
+
+    fn write_isize(&mut self, value: isize) {
+        self.write_u64(u64::from_ne_bytes(i64::try_from(value).unwrap_or(i64::MAX).to_ne_bytes()));
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+impl Seen {
+    /// `node` の欄の番号の始まり (欄の数 `mask + 1` は 2 の冪)。
+    fn start(node: Node, mask: usize) -> usize {
+        let mut mix = Mix::default();
+        node.hash(&mut mix);
+        // 上のビットほどよく混ざる。
+        usize::try_from(mix.finish() >> 32).unwrap_or(0) & mask
+    }
+
+    /// `nodes` の中で `node` と同じ値。
+    fn get(&self, nodes: &[Node], node: Node) -> Option<Value> {
+        let mask = self.slots.len().checked_sub(1)?;
+        let mut at = Seen::start(node, mask);
+        loop {
+            let slot = *self.slots.get(at)?;
+            let index = slot.checked_sub(1)?;
+            let value = Value(index);
+            if nodes.get(value.index()) == Some(&node) {
+                return Some(value);
+            }
+            at = at.wrapping_add(1) & mask;
+        }
+    }
+
+    /// 値 `value` (`nodes` の中の `node`) を覚える。`get` で無いと分かった後に呼ぶ。
+    fn insert(&mut self, nodes: &[Node], node: Node, value: Value) {
+        if self.len.saturating_mul(2) >= self.slots.len() {
+            self.grow(nodes);
+        }
+        self.place(node, value);
+        self.len = self.len.saturating_add(1);
+    }
+
+    fn place(&mut self, node: Node, value: Value) {
+        let Some(mask) = self.slots.len().checked_sub(1) else { return };
+        let mut at = Seen::start(node, mask);
+        while let Some(slot) = self.slots.get_mut(at) {
+            if *slot == 0 {
+                *slot = value.0.saturating_add(1);
+                return;
+            }
+            at = at.wrapping_add(1) & mask;
+        }
+    }
+
+    /// 欄を倍にして入れ直す (64 欄から)。
+    fn grow(&mut self, nodes: &[Node]) {
+        let size = self.slots.len().saturating_mul(2).max(64);
+        let old = core::mem::replace(&mut self.slots, alloc::vec![0; size]);
+        for slot in old {
+            if let Some(index) = slot.checked_sub(1)
+                && let Some(node) = nodes.get(Value(index).index())
+            {
+                self.place(*node, Value(index));
+            }
+        }
+    }
 }
 
 impl Table {
@@ -40,13 +144,13 @@ impl Table {
 
     /// 値を足す (同じ値が既にあればそれを使う)。読み出しの値は作用ごとに一つなので共有しない。
     fn add(&mut self, node: Node) -> Value {
-        if let Some(found) = self.seen.get(&node) {
-            return *found;
+        if let Some(found) = self.seen.get(&self.nodes, node) {
+            return found;
         }
         let value = Value(u32::try_from(self.nodes.len()).unwrap_or(u32::MAX));
         self.nodes.push(node);
         if !matches!(node, Node::Load(_)) {
-            self.seen.insert(node, value);
+            self.seen.insert(&self.nodes, node, value);
         }
         value
     }

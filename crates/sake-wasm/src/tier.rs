@@ -18,6 +18,7 @@ use sake_ssa::ir::{Bin, Block, Effect, Input, Node, State, Value};
 use wasm_encoder::Instruction;
 
 use crate::abi::{self, Code, Import, Stored};
+use crate::body::Body;
 use crate::emit::{at, wrap};
 
 /// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
@@ -29,7 +30,7 @@ const FIRST_VALUE: u32 = 11;
 
 struct Tier<'a> {
     block: &'a Block,
-    code: Vec<Instruction<'static>>,
+    code: Body,
     /// 本筋で計算した値。
     done: Vec<bool>,
     /// 本筋で計算する値。
@@ -348,7 +349,7 @@ pub fn module(block: &Block) -> Option<Vec<u8>> {
     let values = u32::try_from(block.nodes.len()).ok()?;
     let status = FIRST_VALUE.saturating_add(values);
     let entry = status.saturating_add(1);
-    let mut tier = Tier { block, code: Vec::new(), done: alloc_flags(block.nodes.len()), main, status, entry, kept: [false; 9] };
+    let mut tier = Tier { block, code: Body::default(), done: alloc_flags(block.nodes.len()), main, status, entry, kept: [false; 9] };
     for ((index, _), value) in STATE_SLOTS.into_iter().zip(last.after.regs.into_iter().chain([last.after.flags])) {
         let kept = tier.entry_value(index, value);
         if let Some(slot) = usize::try_from(index).ok().and_then(|at| tier.kept.get_mut(at)) {

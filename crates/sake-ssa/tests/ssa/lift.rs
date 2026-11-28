@@ -56,6 +56,11 @@ fn lifted_and_simplified_blocks_match_the_reference() {
         compare(&simple, &case).unwrap_or_else(|error| panic!("種 {seed} (簡約): {error}"));
         let deduped = simplify(&dedupe_loads(&simple));
         compare(&deduped, &case).unwrap_or_else(|error| panic!("種 {seed} (重複ロードの削減): {error}"));
+        for (name, simplified) in [("簡約", &simple), ("重複ロードの削減", &deduped)] {
+            if let Some(twice) = shared_twice(simplified) {
+                panic!("種 {seed} ({name}): 同じ値 {twice:?} が二つ残った (共有の表が同じ値を見つけない)");
+            }
+        }
     }
     assert!(instructions > 10_000, "命令が {instructions} 個しか無い");
     // 簡約は値の 4 割より多くを除く (定数・幅の切り詰め・使わない式)。
@@ -156,4 +161,10 @@ fn deduplicated_loads_match_the_reference() {
         compare(&deduped, &case).unwrap_or_else(|error| panic!("種 {seed}: {error}"));
     }
     assert!(after.wrapping_mul(10) < before.wrapping_mul(9), "作用が {before} 個から {after} 個にしか減らない");
+}
+
+/// 簡約したブロックに二つ以上ある、読み出しでない同じ値 (簡約は全て一つに共有する)。
+fn shared_twice(block: &sake_ssa::ir::Block) -> Option<sake_ssa::ir::Node> {
+    let mut seen = std::collections::BTreeSet::new();
+    block.nodes.iter().copied().filter(|node| !matches!(node, sake_ssa::ir::Node::Load(_))).find(|node| !seen.insert(*node))
 }

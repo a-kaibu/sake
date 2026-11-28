@@ -279,6 +279,7 @@ pub const RULES: &[Rule] = &[
     crate::alias::RULE,
     crate::reuse::RULE,
     crate::cold::RULE,
+    crate::cost::RULE,
     crate::testfloat::RULE,
     Rule {
         id: "weekly-checks",
