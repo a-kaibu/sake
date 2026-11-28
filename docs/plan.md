@@ -138,7 +138,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   偽ホスト・翻訳した実行・Node で一致する。実機で分かったこと: ROP は 32 ビットの上の 8 ビットも
   含む生の画素のビット演算 (WHITENESS は 0xFFFFFFFF、ブラシの色の上の 8 ビットは 0)、GetPixel は
   上の 8 ビットを捨てる、GetObjectA の高さは常に正、色表の違う 8 ビットの間の転送は最も近い色の
-  番号を通す、IntersectClipRect は空でなければ COMPLEXREGION を返す、標準のオブジェクトの
+  番号を通す、IntersectClipRect は重なりが空でも COMPLEXREGION を返す、標準のオブジェクトの
   DeleteObject は TRUE。台帳に GDI-1、lint verified-lines (台帳の verified が golden の行を指す)。
 
 ## 進め方

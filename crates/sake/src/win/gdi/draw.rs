@@ -13,8 +13,7 @@ use crate::win::{Env, Reply, Windows, state};
 
 /// CLR_INVALID。
 const CLR_INVALID: u32 = 0xFFFF_FFFF;
-/// NULLREGION・SIMPLEREGION・COMPLEXREGION。
-const NULLREGION: u32 = 1;
+/// SIMPLEREGION・COMPLEXREGION。
 const SIMPLEREGION: u32 = 2;
 const COMPLEXREGION: u32 = 3;
 /// PATCOPY の番号。
@@ -258,11 +257,10 @@ pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     let (x1, y1) = current.device(right, bottom);
     let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
     let clip = current.clip.map_or(rect, |clip| clip.intersect(rect));
-    let bounds = win.gdi.dib_of(&current).map(|dib| dib.layout.bounds()).ok_or(unsupported(API, "既定の 1 ビットのビットマップの DC"))?;
     win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
-    // 空でない clip は、面の中の一つの矩形でも COMPLEXREGION を返す (Windows 実機、
-    // guest/gdi.golden の clip.intersect)。
-    Ok(Reply::Return(if clip.intersect(bounds).is_empty() { NULLREGION } else { COMPLEXREGION }))
+    // 重なりが空でも、面の中の一つの矩形でも COMPLEXREGION を返す (Windows 実機、
+    // guest/gdi.golden の clip.intersect・clip.fresh.inside・clip.apart・clip.cover)。
+    Ok(Reply::Return(COMPLEXREGION))
 }
 
 pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {

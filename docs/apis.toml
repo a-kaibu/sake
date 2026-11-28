@@ -495,11 +495,10 @@ verified = ["gdi.golden: window, origin.moved, origin.unmoved"]
 module = "gdi32"
 name = "IntersectClipRect"
 args = 5
-contract = "論理の矩形を呼んだときの原点で装置の座標にし、clip をそれとの重なりにする。返す値は、面との重なりが空なら NULLREGION、空でなければ COMPLEXREGION。"
+contract = "論理の矩形を呼んだときの原点で装置の座標にし、clip をそれとの重なりにする。返す値は、重なりが空でも一つの矩形でも COMPLEXREGION。"
 unsupported = [
     "DC でないハンドル",
     "左と右か上と下が逆の矩形",
-    "既定の 1 ビットのビットマップの DC",
 ]
 verified = ["gdi.golden: clip.intersect, clip.inside, clip.outside.left, clip.outside.top, clip.fresh.inside, clip.again, clip.apart, clip.beyond, clip.cover"]
 

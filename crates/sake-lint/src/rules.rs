@@ -257,6 +257,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(API_RS, |text| text.replacen("\"名前つきのイベント\"", "\"名前の付いたイベント\"", 1)),
             |repo| repo.edit(VM_RS, |text| text.replacen("\"PAGE_EXECUTE\"", "\"PAGE_EXECUTE (実行だけ)\"", 1)),
             |repo| repo.edit(USER_MSG_RS, |text| text.replacen("\"別のスレッドのウィンドウへの送信\"", "\"別のスレッドへの送信\"", 1)),
+            |repo| repo.edit(APIS_TOML, |text| text.replacen("    \"領域の指定\",\n", "    \"領域の指定\",\n    \"もう止めない使い方\",\n", 1)),
         ],
     },
     Rule {
@@ -428,6 +429,7 @@ fn api_ledger(repo: &Repo, report: &mut Report) {
         report.add(APIS_TOML, 1, format!("{}!{} (引数 {}) は実装の表に無い", extra.0, extra.1, extra.2));
     }
     // 扱わない使い方は、ゲストの誤りでも黙った近似でもなく、台帳に載せた範囲の外である。
+    let mut cases = BTreeSet::new();
     for (path, text) in sources {
         for (at, line) in text.lines().enumerate() {
             let marked = line.contains("unsupported(") || line.contains("case: \"") || line.contains("Unsupported(\"");
@@ -437,6 +439,27 @@ fn api_ledger(repo: &Repo, report: &mut Report) {
             for case in literals(line).into_iter().filter(|case| table.iter().all(|(_, name, _)| name != case)) {
                 if !ledger_text.contains(&format!("\"{case}\"")) {
                     report.add(path, at.saturating_add(1), format!("扱わない使い方「{case}」が {APIS_TOML} に無い"));
+                }
+                cases.insert(case.to_owned());
+            }
+        }
+    }
+    // 台帳の扱わない使い方は、実装が実際に止める場合である (古い項目を残さない)。
+    let mut listing = false;
+    for (at, line) in ledger_text.lines().enumerate() {
+        let line = line.trim();
+        if line.starts_with("unsupported = [") {
+            listing = !line.ends_with(']');
+            for case in literals(line) {
+                if !cases.contains(case) {
+                    report.add(APIS_TOML, at.saturating_add(1), format!("台帳の扱わない使い方「{case}」を実装が止めない"));
+                }
+            }
+        } else if listing {
+            listing = line != "]";
+            for case in literals(line) {
+                if !cases.contains(case) {
+                    report.add(APIS_TOML, at.saturating_add(1), format!("台帳の扱わない使い方「{case}」を実装が止めない"));
                 }
             }
         }
