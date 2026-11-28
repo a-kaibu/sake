@@ -176,6 +176,17 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   前の実行のプロセスが最後の入力を受けていると ShowWindow は前面にせずに活性化する
   (WM_NCACTIVATE が 0)。台帳に PAINT-1、lint guest-stdout (ゲストは書く前に標準出力の
   ハンドルを取る)。
+- D1 (済): 公開の接続。crates/sake/src/session.rs の Session が起動 (start)・区切った実行 (advance)・
+  停止 (cancel)・状態 (status)・入力 (input、届く時刻つき)・出力 (output、画面と音) を持つ。advance と
+  cancel は Session を受け取って終われば Ended を返すので、終わった実行は進められない
+  (compile_fail の doc 試験)。区切りは実行権の切れ目にだけ置き、待たずに返した (Wait::Return)
+  後はまず時計を進めるので、どう区切っても run と同じ実行になる (性質試験)。背圧: 出力は上限
+  (Flow::outputs、NonZeroUsize) まで溜まると命令を実行せずに Backlog で返り、入力は上限と時刻の
+  逆順を拒む。台帳 SESSION-1、lint session-surface (接続は内部の型を見せず、Runtime は crate の外へ
+  出ない)。masu 側は a-kaibu/masu の crates/sake-adapter (独立したワークスペース) が、ゲームの
+  フォルダと .exe から実時間のホストで動かし、headless・GUI のゲストが Windows 実機と同じ出力を
+  出し、GUI の画面が masu に届く (masu の CI ジョブ sake-adapter、masu-lint sake-session が
+  session・host・run・end 以外の sake の道筋を拒む)。
 
 ## 進め方
 
