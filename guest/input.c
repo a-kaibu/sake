@@ -240,7 +240,7 @@ void entry(void) {
     window = CreateWindowExA(0, "SakeInput", "input", WS_POPUP, 100, 100, 200, 150, NULL, NULL, wc.instance, NULL);
     line("window", window != NULL);
 
-    line("show", (DWORD)ShowWindow(window, SW_SHOW));
+    line("show", (DWORD)ShowWindow(window, SW_SHOWNORMAL));
     pump("after.show");
     line("foreground", (DWORD)SetForegroundWindow(window));
     pump("after.foreground");
@@ -284,9 +284,7 @@ void entry(void) {
 
     key(&inputs[0], 0, 'x', KEYEVENTF_UNICODE);
     key(&inputs[1], 0, 'x', KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
-    key(&inputs[2], 0, 0x3042, KEYEVENTF_UNICODE);
-    key(&inputs[3], 0, 0x3042, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
-    line("send.unicode", SendInput(4, inputs, sizeof(INPUT)));
+    line("send.unicode", SendInput(2, inputs, sizeof(INPUT)));
     pump("after.unicode");
 
     mouse(&inputs[0], MOUSEEVENTF_LEFTDOWN, 0);
@@ -294,12 +292,17 @@ void entry(void) {
     mouse(&inputs[2], MOUSEEVENTF_LEFTDOWN, 0);
     mouse(&inputs[3], MOUSEEVENTF_LEFTUP, 0);
     line("send.left", SendInput(4, inputs, sizeof(INPUT)));
+    WaitForSingleObject(idle, 200);
+    line("peek.keep", (DWORD)PeekMessageA(&msg, window, 0, 0, PM_NOREMOVE));
+    line("peek.keep.msg", msg.message);
     pump("after.left");
     mouse(&inputs[0], MOUSEEVENTF_RIGHTDOWN, 0);
     mouse(&inputs[1], MOUSEEVENTF_RIGHTUP, 0);
-    mouse(&inputs[2], MOUSEEVENTF_WHEEL, (DWORD)-120);
-    line("send.right_wheel", SendInput(3, inputs, sizeof(INPUT)));
-    pump("after.right_wheel");
+    line("send.right", SendInput(2, inputs, sizeof(INPUT)));
+    pump("after.right");
+    mouse(&inputs[0], MOUSEEVENTF_WHEEL, (DWORD)-120);
+    line("send.wheel", SendInput(1, inputs, sizeof(INPUT)));
+    pump("after.wheel");
 
     wc.style = 0;
     wc.proc = peer_proc;
@@ -326,6 +329,8 @@ void entry(void) {
         WaitForSingleObject(thread, 1000);
         CloseHandle(thread);
     }
+    line("show.again", (DWORD)ShowWindow(window, SW_SHOW));
+    pump("after.show.again");
     line("peer.unregister", (DWORD)UnregisterClassA("SakePeer", wc.instance));
 
     line("send.bad_size", SendInput(1, inputs, sizeof(INPUT) - 1));

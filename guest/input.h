@@ -54,6 +54,7 @@ typedef struct {
     UINT flags;
 } WINDOWPOS;
 
+#define SW_SHOWNORMAL 1
 #define SW_SHOW 5
 #define WS_VISIBLE 0x10000000u
 #define CS_DBLCLKS 0x0008u

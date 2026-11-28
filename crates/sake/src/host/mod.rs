@@ -4,7 +4,10 @@
 //! ([`fake::FakeHost`]) に、実際の実行では OS の機能を使う実装 ([`native::NativeHost`]) に差し替える。
 
 pub mod fake;
+pub mod input;
 pub mod native;
+
+pub use input::{Button, Ime, Input, InputEvent, Scan, Vk};
 
 use kome::{HostError, Instant, IoId, IoOutcome};
 
@@ -258,6 +261,6 @@ pub trait Speaker {
 }
 
 /// 実行に要るホストの機能の組。
-pub trait Host: Storage + Clock + Console + Control + Speaker {}
+pub trait Host: Storage + Clock + Console + Control + Speaker + Input {}
 
-impl<T: Storage + Clock + Console + Control + Speaker> Host for T {}
+impl<T: Storage + Clock + Console + Control + Speaker + Input> Host for T {}
