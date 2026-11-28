@@ -101,3 +101,18 @@ pub const CRITSEC_GOLDEN: &[u8] = include_bytes!("../../../guest/critsec.golden"
 
 /// クリティカルセクションの縦断シナリオのゲストの終了コード。
 pub const CRITSEC_EXIT: u32 = 42;
+
+/// DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。
+pub const DLL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dll.exe"));
+
+/// DLL の縦断シナリオの下の DLL (`guest/dllbase.c`、dllbase.dll)。
+pub const DLLBASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dllbase.dll"));
+
+/// DLL の縦断シナリオの上の DLL (`guest/dllmod.c`、dllmod.dll)。
+pub const DLLMOD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dllmod.dll"));
+
+/// DLL の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const DLL_GOLDEN: &[u8] = include_bytes!("../../../guest/dll.golden");
+
+/// DLL の縦断シナリオのゲストの終了コード。
+pub const DLL_EXIT: u32 = 42;

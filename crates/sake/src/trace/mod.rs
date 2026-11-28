@@ -27,7 +27,7 @@ use sha2::{Digest, Sha256};
 
 use crate::end::End;
 use crate::host::{FileToken, Host, HostPath, InputEvent, OpenHow, Opened, StorageError, Stream, Transfer};
-use crate::run::{Options, Outcome, Speakers, run};
+use crate::run::{Options, Outcome, Program, Reference, Speakers, run_program};
 
 /// 記録の形式の版。
 pub const FORMAT: &str = "sake-trace 2";
@@ -182,10 +182,10 @@ pub struct Header {
 }
 
 impl Header {
-    /// `exe` を `options` で実行する記録の形。
+    /// `program` を `options` で実行する記録の形。
     #[must_use]
-    pub fn new(exe: &[u8], options: Options) -> Header {
-        Header { runtime: runtime(), image: image_hash(exe), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers }
+    pub fn new(program: Program<'_>, options: Options) -> Header {
+        Header { runtime: runtime(), image: image_hash(program), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers }
     }
 
     /// 記録した設定。kome の資源の上限は既定の値だけを記録から戻せる (それ以外は、再生する側が
@@ -207,8 +207,19 @@ pub fn runtime() -> String {
 
 /// 実行ファイルの SHA-256。
 #[must_use]
-pub fn image_hash(exe: &[u8]) -> [u8; 32] {
-    Sha256::digest(exe).into()
+pub fn image_hash(program: Program<'_>) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(program.exe);
+    // DLL を伴わない実行の値は、実行ファイルだけの値と同じ。DLL は名前の順に、名前と長さと中身を足す。
+    let mut libraries: Vec<_> = program.libraries.iter().map(|library| (library.name.to_ascii_lowercase(), library.bytes)).collect();
+    libraries.sort();
+    for (name, bytes) in libraries {
+        hasher.update(name.as_bytes());
+        hasher.update([0u8]);
+        hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());
+        hasher.update(bytes);
+    }
+    hasher.finalize().into()
 }
 
 /// 終わり方の記録の形。
@@ -279,18 +290,19 @@ pub enum ReplayError {
     },
 }
 
-/// `exe` を `host` の上で `options` で実行し、やり取りを記録する。
-pub fn record<H: Host>(host: H, exe: &[u8], options: Options) -> (Outcome, Trace, H) {
+/// `program` を `host` の上で `options` で実行し、やり取りを記録する。
+pub fn record<'p, H: Host>(host: H, program: impl Into<Program<'p>>, options: Options) -> (Outcome, Trace, H) {
+    let program = program.into();
     let mut recorder = Recorder::new(host);
-    let outcome = run(&mut recorder, exe, options);
+    let outcome = run_program(&mut recorder, &mut Reference, program, options);
     let (host, events) = recorder.into_parts();
-    let trace = Trace { header: Header::new(exe, options), events, end: end_text(&outcome.end), steps: outcome.steps };
+    let trace = Trace { header: Header::new(program, options), events, end: end_text(&outcome.end), steps: outcome.steps };
     (outcome, trace, host)
 }
 
-/// 記録した実行の形が、`exe` を `options` で実行するいまの実行と同じか確かめる。
-pub fn check(trace: &Trace, exe: &[u8], options: Options) -> Result<(), ReplayError> {
-    let now = Header::new(exe, options);
+/// 記録した実行の形が、`program` を `options` で実行するいまの実行と同じか確かめる。
+pub fn check<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options) -> Result<(), ReplayError> {
+    let now = Header::new(program.into(), options);
     if trace.header.runtime != now.runtime {
         return Err(ReplayError::Runtime(trace.header.runtime.clone()));
     }
@@ -304,10 +316,11 @@ pub fn check(trace: &Trace, exe: &[u8], options: Options) -> Result<(), ReplayEr
 }
 
 /// 記録を `options` で再生する。記録と同じ要求・同じ終わり方・同じ命令の数なら、その結果を返す。
-pub fn replay(trace: &Trace, exe: &[u8], options: Options) -> Result<Outcome, ReplayError> {
-    check(trace, exe, options)?;
+pub fn replay<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
+    let program = program.into();
+    check(trace, program, options)?;
     let mut replayer = Replayer::new(trace.events.clone());
-    let outcome = run(&mut replayer, exe, options);
+    let outcome = run_program(&mut replayer, &mut Reference, program, options);
     replayer.finish().map_err(ReplayError::Diverged)?;
     let replayed = end_text(&outcome.end);
     if replayed != trace.end {
@@ -355,14 +368,15 @@ impl Keep {
 /// 記録を縮める。記録が再生でき、記録が `keep` を満たすことを確かめてから、
 /// [`scripted::Shape`] の順に台本のホストで実行し直し、`keep` を保つ最初の短い記録を返す。
 /// どれも保たなければ、元の記録を返す。
-pub fn minimize(trace: &Trace, exe: &[u8], options: Options, keep: &Keep) -> Result<Trace, ReplayError> {
-    let outcome = replay(trace, exe, options)?;
+pub fn minimize<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options, keep: &Keep) -> Result<Trace, ReplayError> {
+    let program = program.into();
+    let outcome = replay(trace, program, options)?;
     if !keep.holds(trace, &outcome, trace) {
         return Err(ReplayError::NotKept);
     }
     for shape in scripted::Shape::ALL {
         let script = scripted::Scripted::new(&trace.events, shape);
-        let (outcome, candidate, script) = record(script, exe, options);
+        let (outcome, candidate, script) = record(script, program, options);
         if script.missing().is_none() && keep.holds(trace, &outcome, &candidate) && candidate.events.len() < trace.events.len() {
             return Ok(candidate);
         }

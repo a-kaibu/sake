@@ -166,7 +166,7 @@ impl<H: Host, X: Executor> core::fmt::Debug for Session<H, X> {
 impl<H: Host, X: Executor> Session<H, X> {
     /// 実行ファイル `exe` を `host` の上で起動する。命令は `executor` で実行する。
     pub fn start(host: H, executor: X, exe: &[u8], options: Options, flow: Flow) -> Started<H, X> {
-        match Runtime::launch(host, executor, exe, options, Delivery::Hold(flow.outputs)) {
+        match Runtime::launch(host, executor, crate::run::Program::exe(exe), options, Delivery::Hold(flow.outputs)) {
             Ok((runtime, win)) => Started::Running(Session { inner: Box::new(Inner { runtime, win }), flow }),
             Err(stopped) => Started::Ended(stopped.into()),
         }

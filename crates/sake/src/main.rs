@@ -20,7 +20,7 @@ use std::process::ExitCode;
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
 use sake::host::native::NativeHost;
-use sake::run::{Options, Outcome, Speakers, run};
+use sake::run::{Library, Options, Outcome, Program, Reference, Speakers, run_program};
 use sake::trace::{self, Keep, ReplayError, text};
 
 /// ゲストの終了以外で終わったときの終了コード。
@@ -154,10 +154,36 @@ fn finish(outcome: &Outcome) -> ExitCode {
     }
 }
 
+/// 実行ファイルと同じディレクトリの DLL (拡張子 .dll、大文字と小文字は区別しない) の名前と中身。
+fn libraries(exe: &Path) -> Result<Vec<(String, Vec<u8>)>, ExitCode> {
+    let dir = exe.parent().map(PathBuf::from).unwrap_or_default();
+    let dir = if dir.as_os_str().is_empty() { PathBuf::from(".") } else { dir };
+    let entries = std::fs::read_dir(&dir).map_err(|error| {
+        eprintln!("sake: {}: {error}", dir.display());
+        ExitCode::from(USAGE)
+    })?;
+    let mut found = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.to_ascii_lowercase().ends_with(".dll") && entry.path().is_file() {
+            found.push((name, read(&entry.path())?));
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// 実行ファイル `exe` と同じディレクトリの DLL を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
+fn with_program<R>(exe: &Path, use_it: impl FnOnce(Program<'_>) -> Result<R, ExitCode>) -> Result<R, ExitCode> {
+    let image = read(exe)?;
+    let found = libraries(exe)?;
+    let shelf: Vec<Library<'_>> = found.iter().map(|(name, bytes)| Library { name, bytes }).collect();
+    use_it(Program { exe: &image, libraries: &shelf })
+}
+
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
-        Command::Run { exe, root, steps, speakers, compat, record } => {
-            let image = read(&exe)?;
+        Command::Run { exe, root, steps, speakers, compat, record } => with_program(&exe, |program| {
             let root = root.unwrap_or_else(|| exe.parent().map(PathBuf::from).unwrap_or_default());
             let host = NativeHost::new(root);
             let mut options = Options::default();
@@ -168,25 +194,24 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                 options.speakers = speakers;
             }
             if let Some(path) = compat {
-                options = with_compat(&path, &image, options)?;
+                options = with_compat(&path, program.exe, options)?;
             }
             let outcome = match record {
                 None => {
                     let mut host = host;
-                    run(&mut host, &image, options)
+                    run_program(&mut host, &mut Reference, program, options)
                 }
                 Some(path) => {
-                    let (outcome, recorded, _) = trace::record(host, &image, options);
+                    let (outcome, recorded, _) = trace::record(host, program, options);
                     write(&path, &text::write(&recorded))?;
                     outcome
                 }
             };
             Ok(finish(&outcome))
-        }
-        Command::Replay { exe, trace: path } => {
-            let image = read(&exe)?;
+        }),
+        Command::Replay { exe, trace: path } => with_program(&exe, |program| {
             let recorded = read_trace(&path)?;
-            match recorded.header.options().and_then(|options| trace::replay(&recorded, &image, options)) {
+            match recorded.header.options().and_then(|options| trace::replay(&recorded, program, options)) {
                 Ok(outcome) => {
                     eprintln!("sake: 記録と同じ実行 ({:?}、{} 命令、{} のやり取り)", outcome.end, outcome.steps, recorded.events.len());
                     Ok(ExitCode::SUCCESS)
@@ -196,11 +221,10 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                     Ok(ExitCode::from(MISMATCH))
                 }
             }
-        }
-        Command::Minimize { exe, trace: path, out, keep } => {
-            let image = read(&exe)?;
+        }),
+        Command::Minimize { exe, trace: path, out, keep } => with_program(&exe, |program| {
             let recorded = read_trace(&path)?;
-            match recorded.header.options().and_then(|options| trace::minimize(&recorded, &image, options, &keep)) {
+            match recorded.header.options().and_then(|options| trace::minimize(&recorded, program, options, &keep)) {
                 Ok(minimized) => {
                     write(&out, &text::write(&minimized))?;
                     eprintln!("sake: {} から {} のやり取りへ ({})", recorded.events.len(), minimized.events.len(), minimized.end);
@@ -211,7 +235,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                     Ok(ExitCode::from(MISMATCH))
                 }
             }
-        }
+        }),
     }
 }
 

@@ -12,6 +12,7 @@ pub mod ddraw;
 pub mod error;
 pub mod gdi;
 pub mod handles;
+mod modules;
 pub mod path;
 pub mod sync;
 mod threads;
@@ -177,6 +178,8 @@ enum GateTarget {
     CallbackReturn,
     /// 音の出力装置の通知のスレッドの入口 ([`winmm::api::service`])。
     WaveService,
+    /// DLL の初期化の関数と TLS の関数を呼んでから開始関数へ移る、スレッドの入口。
+    Attach,
     /// 実装している関数 ([`api::TABLES`] の表の番号と位置)。
     Api(usize, usize),
     /// 実装している COM の方法 ([`com::INTERFACES`] の番号と仮想関数の表の位置)。
@@ -254,6 +257,8 @@ struct ThreadState {
     stack_len: u32,
     /// TLS の内容と指し先の表を置いた領域 (先頭と長さ)。
     tls: Option<(Va, u32)>,
+    /// 知らせの入口から始まるスレッドの、知らせた後に移る開始関数と、知らせる理由。
+    attach: Option<(u32, TlsReason)>,
     /// 同期の読み書きの終端を知らせる資源。
     io_done: ObjectId,
     pending: Option<(Pending, Frame)>,
@@ -311,6 +316,10 @@ pub struct Windows {
     image_base: u32,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     tls: Option<crate::pe::Tls>,
+    /// 実行ファイルと同じ所の DLL の中身。
+    libraries: modules::Libraries,
+    /// 読み込んだ DLL (初期化の順)。
+    modules: Vec<modules::Module>,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
     sections: BTreeMap<u32, sync::Section>,
     /// ウィンドウとメッセージ。
@@ -346,7 +355,8 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
-    pub fn start(env: &mut Env<'_>, image: Image, speakers: crate::run::Speakers) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Image, libraries: &[crate::run::Library<'_>], speakers: crate::run::Speakers) -> Result<Windows, End> {
+        let libraries: modules::Libraries = libraries.iter().map(|library| (modules::file_name(library.name), std::rc::Rc::from(library.bytes))).collect();
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         // 利用者が使えない範囲を、内容の無い予約で塞ぐ。
@@ -361,7 +371,7 @@ impl Windows {
 
         let mut win = Windows {
             process,
-            gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService],
+            gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach],
             handles: Handles::default(),
             files: Files::default(),
             regions: BTreeMap::new(),
@@ -378,6 +388,8 @@ impl Windows {
             image_base: 0,
             tls: None,
             sections: BTreeMap::new(),
+            libraries,
+            modules: Vec::new(),
             user: user::User::default(),
             gdi: gdi::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),
@@ -386,6 +398,15 @@ impl Windows {
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
+        let mut needed: Vec<String> = Vec::new();
+        for import in &image.imports {
+            if win.beside_exe(&import.module) && !needed.contains(&import.module) {
+                needed.push(import.module.clone());
+            }
+        }
+        for module in &needed {
+            win.load_library(env, module, &mut Vec::new())?;
+        }
         let base = load::place(env, process, image, |import| win.bind(import))?;
         win.image_base = base.get();
         if let Some(tls) = tls {
@@ -455,8 +476,16 @@ impl Windows {
         Ok(())
     }
 
-    /// import を境界の入口へ結びつけ、そのアドレスを返す。
-    fn bind(&mut self, import: &Import) -> Option<u32> {
+    /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
+    fn bind(&mut self, import: &Import) -> Result<u32, End> {
+        if self.beside_exe(&import.module) {
+            return self.export(&import.module, &import.symbol);
+        }
+        self.host_gate(import).ok_or(End::Unsupported(Unsupported::TooManyImports))
+    }
+
+    /// import を互換層の関数の境界の入口へ結びつけ、そのアドレスを返す。入口が尽きたら `None`。
+    fn host_gate(&mut self, import: &Import) -> Option<u32> {
         let module = import.module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").unwrap_or(&module);
         let known = match &import.symbol {
@@ -503,6 +532,11 @@ impl Windows {
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。
     fn wave_service_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
+    }
+
+    /// 知らせの入口のアドレス (境界の入口 3)。
+    fn attach_gate(&self) -> u32 {
+        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
     }
 
     /// 利用者の領域のうち、`len` バイトが入る最も低い空きを探す。

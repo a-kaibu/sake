@@ -1,0 +1,31 @@
+dll: start
+log.0x00000000.main=0x00420001
+log.0x00000001.main=0x004d0001
+log.0x00000002.main=0x00540001
+attach.reserved=0x00000001
+attach.base_is_module=0x00000001
+mod.seen_base=0x00000001
+data=0x5a5a0001
+table=0x0000000f
+ordinal=0x00000d0d
+forward.kernel32=0x00000001
+forward.dll=0x00000001
+wait.thread=0x00000000
+thread.code=0x00000003
+after.thread
+log.0x00000000.main=0x00420001
+log.0x00000001.main=0x004d0001
+log.0x00000002.main=0x00540001
+log.0x00000003.worker=0x00420002
+log.0x00000004.worker=0x004d0002
+log.0x00000005.worker=0x00540002
+log.0x00000006.worker=0x00570099
+log.0x00000007.worker=0x00540003
+log.0x00000008.worker=0x004d0003
+log.0x00000009.worker=0x00420003
+dll: exit
+detach.tls=0x00000000
+detach.dllmod=0x00000000
+detach.dllmod.reserved=0x00000001
+detach.dllbase=0x00000000
+detach.dllbase.reserved=0x00000001

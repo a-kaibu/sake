@@ -1,0 +1,152 @@
+//! DLL の読み込み: 実行ファイルと同じ所の DLL ([`crate::run::Library`]) を、import の名前で探して
+//! 置き、import を export へ結び、初期化の関数 (DllMain) を呼ぶ順を持つ。
+//!
+//! 探す順は Windows と同じく、KnownDLLs に載る DLL はいつも OS のもの (sake では互換層の関数の
+//! 表)、それ以外は実行ファイルと同じ所が先で、無ければ OS のもの。読み込みは依存の先から順に
+//! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH を知らせる。終わるときは
+//! 逆の順に知らせる。
+
+use std::rc::Rc;
+
+use super::*;
+use crate::pe::{Export, Exports};
+
+/// KnownDLLs (32 ビットのプロセス): 実行ファイルと同じ所に同じ名前の DLL があっても、OS のものを使う。
+const KNOWN_DLLS: [&str; 34] = [
+    "advapi32.dll", "clbcatq.dll", "combase.dll", "comdlg32.dll", "coml2.dll", "difxapi.dll", "gdi32.dll", "gdi32full.dll",
+    "gdiplus.dll", "imagehlp.dll", "imm32.dll", "kernel32.dll", "kernelbase.dll", "msctf.dll", "msvcp_win.dll", "msvcrt.dll",
+    "normaliz.dll", "nsi.dll", "ntdll.dll", "ole32.dll", "oleaut32.dll", "psapi.dll", "rpcrt4.dll", "sechost.dll",
+    "setupapi.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "ucrtbase.dll", "user32.dll", "win32u.dll", "wldap32.dll",
+    "ws2_32.dll", "wow64.dll",
+];
+
+/// 読み込んだ DLL。
+#[derive(Debug)]
+pub(super) struct Module {
+    /// ファイルの名前 (小文字、拡張子つき)。
+    pub(super) name: String,
+    /// 置いた基底。
+    pub(super) base: u32,
+    /// 初期化の関数のアドレス。無ければ `None`。
+    pub(super) entry: Option<u32>,
+    /// export。
+    exports: Exports,
+}
+
+/// 読み込める DLL の中身 (名前は小文字、拡張子つき)。
+pub(super) type Libraries = BTreeMap<String, Rc<[u8]>>;
+
+/// import に書かれたモジュールの名前を、探すときの名前 (小文字、拡張子が無ければ `.dll`) にする。
+pub(super) fn file_name(module: &str) -> String {
+    let lower = module.to_ascii_lowercase();
+    if lower.contains('.') { lower } else { format!("{lower}.dll") }
+}
+
+impl Windows {
+    /// `module` を実行ファイルと同じ所の DLL から読むか (KnownDLLs と、同じ所に無い DLL は OS のもの)。
+    pub(super) fn beside_exe(&self, module: &str) -> bool {
+        let name = file_name(module);
+        !KNOWN_DLLS.contains(&name.as_str()) && (self.libraries.contains_key(&name) || self.modules.iter().any(|loaded| loaded.name == name))
+    }
+
+    /// `module` (実行ファイルと同じ所の DLL) と、その依存を読み込む。`chain` は読み込みの途中の DLL。
+    pub(super) fn load_library(&mut self, env: &mut Env<'_>, module: &str, chain: &mut Vec<String>) -> Result<(), End> {
+        let name = file_name(module);
+        if self.modules.iter().any(|loaded| loaded.name == name) {
+            return Ok(());
+        }
+        if chain.contains(&name) {
+            return Err(End::Unsupported(Unsupported::ImportCycle(name)));
+        }
+        let bytes = self.libraries.get(&name).cloned().ok_or(state("読み込む DLL の中身が無い"))?;
+        let mut image = match crate::pe::parse_dll(&bytes) {
+            Ok(image) => image,
+            Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
+            Err(error @ (crate::pe::PeError::Truncated(_) | crate::pe::PeError::Malformed(_))) => return Err(End::BadImage(error)),
+        };
+        if image.tls.is_some() {
+            return Err(End::Unsupported(Unsupported::DllTls(name)));
+        }
+        chain.push(name.clone());
+        let mut needed: Vec<String> = Vec::new();
+        for import in &image.imports {
+            if self.beside_exe(&import.module) && !needed.contains(&import.module) {
+                needed.push(import.module.clone());
+            }
+        }
+        for dependency in &needed {
+            self.load_library(env, dependency, chain)?;
+        }
+        chain.pop();
+        let exports = core::mem::take(&mut image.exports);
+        let entry = image.entry;
+        let base = load::place(env, self.process, image, |import| self.bind(import))?;
+        let entry = entry.map(|rva| base.wrapping_add(rva).get());
+        self.modules.push(Module { name, base: base.get(), entry, exports });
+        Ok(())
+    }
+
+    /// 読み込んだ DLL `module` の export `symbol` のアドレス。転送なら転送先を引く。
+    pub(super) fn export(&mut self, module: &str, symbol: &Symbol) -> Result<u32, End> {
+        let name = file_name(module);
+        let missing = || {
+            let symbol = match symbol {
+                Symbol::Name(text) => text.clone(),
+                Symbol::Ordinal(ordinal) => format!("#{ordinal}"),
+            };
+            End::Unsupported(Unsupported::MissingExport { module: name.clone(), symbol })
+        };
+        let loaded = self.modules.iter().find(|loaded| loaded.name == name).ok_or(state("読み込んでいない DLL の export"))?;
+        let found = match symbol {
+            Symbol::Name(text) => loaded.exports.by_name(text),
+            Symbol::Ordinal(ordinal) => loaded.exports.by_ordinal(u32::from(*ordinal)),
+        };
+        match found.cloned().ok_or_else(missing)? {
+            Export::Code(rva) => Ok(loaded.base.wrapping_add(rva)),
+            Export::Forward(target) => self.forward(&target),
+        }
+    }
+
+    /// 転送 (`MODULE.Name` か `MODULE.#序数`) の先のアドレス。
+    fn forward(&mut self, target: &str) -> Result<u32, End> {
+        let (module, rest) = target.rsplit_once('.').ok_or(state("転送の形"))?;
+        let symbol = match rest.strip_prefix('#').map(str::parse::<u16>) {
+            Some(Ok(ordinal)) => Symbol::Ordinal(ordinal),
+            Some(Err(_)) | None => Symbol::Name(rest.to_owned()),
+        };
+        if self.beside_exe(module) {
+            if !self.modules.iter().any(|loaded| loaded.name == file_name(module)) {
+                return Err(End::Unsupported(Unsupported::Forward(target.to_owned())));
+            }
+            return self.export(module, &symbol);
+        }
+        let import = Import { module: module.to_owned(), symbol, slot: 0 };
+        self.host_gate(&import).ok_or(End::Unsupported(Unsupported::TooManyImports))
+    }
+
+    /// `reason` で知らせる関数と引数 (関数、イメージの基底、三つ目の引数)。DLL の初期化の関数を
+    /// 初期化の順に (終わるときは逆の順に)、実行ファイルの TLS の関数は DLL の後に (終わるときは
+    /// 先に) 並べる。
+    pub(super) fn notices(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<Vec<(u32, u32, u32)>, End> {
+        // 静的に読み込んだ DLL の初めと、プロセスの終わりでは、三つ目の引数は NULL でない。
+        let reserved = match reason {
+            TlsReason::ProcessAttach | TlsReason::ProcessDetach => 1,
+            TlsReason::ThreadAttach | TlsReason::ThreadDetach => 0,
+        };
+        let dlls: Vec<(u32, u32, u32)> =
+            self.modules.iter().filter_map(|loaded| loaded.entry.map(|entry| (entry, loaded.base, reserved))).collect();
+        let tls: Vec<(u32, u32, u32)> = match self.tls {
+            Some(dir) => self.tls_callbacks(env, dir)?.into_iter().map(|callback| (callback, self.image_base, 0)).collect(),
+            None => Vec::new(),
+        };
+        Ok(match reason {
+            TlsReason::ProcessAttach | TlsReason::ThreadAttach => dlls.into_iter().chain(tls).collect(),
+            TlsReason::ProcessDetach | TlsReason::ThreadDetach => tls.into_iter().chain(dlls.into_iter().rev()).collect(),
+        })
+    }
+
+    /// 知らせる関数の `index` 番目が DLL の初期化の関数なら、その DLL の名前。
+    pub(super) fn notice_module(&self, entry: u32) -> Option<&str> {
+        self.modules.iter().find(|loaded| loaded.entry == Some(entry)).map(|loaded| loaded.name.as_str())
+    }
+}

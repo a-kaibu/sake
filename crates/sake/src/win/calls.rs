@@ -1,6 +1,7 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
 use super::*;
+use crate::win::callback::After;
 
 impl Windows {
     /// 実行器が境界の `addr` で止まった。関数を処理するか、スレッドを終わらせる。
@@ -27,11 +28,19 @@ impl Windows {
                     let reply = self.exit_process(env, thread, code)?;
                     return self.reply(env, thread, frame, reply);
                 }
-                if self.tls.is_none() {
+                if self.notices(env, TlsReason::ThreadDetach)?.is_empty() {
                     env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
                     return Ok(());
                 }
-                let reply = self.tls_detach(env, thread, TlsReason::ThreadDetach, 0, code)?;
+                let reply = self.notify(env, thread, TlsReason::ThreadDetach, 0, After::Exit(code))?;
+                return self.reply(env, thread, frame, reply);
+            }
+            GateTarget::Attach => {
+                // スレッドの初め: 知らせる関数を順に呼び、呼び終えたら開始関数へ移る (ESP は開始関数の
+                // 戻り先と引数を指したまま)。
+                let (start, reason) = self.threads.get_mut(&thread).and_then(|entry| entry.attach.take()).ok_or(state("知らせの入口から始まらないスレッド"))?;
+                let frame = Frame { ret: start, esp: cpu.reg(Reg::Esp) };
+                let reply = self.notify(env, thread, reason, 0, After::Start)?;
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::CallbackReturn => return self.callback_returned(env, thread),

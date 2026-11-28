@@ -92,7 +92,7 @@ const FLIGHT_RS: &str = "crates/sake/src/run/flight.rs";
 /// 終端に内容を求めない。続きの形 (`Transfer::after`) はランタイムと台本で一つ。
 pub fn minimize_keeps(repo: &Repo, report: &mut Report) {
     for (path, needle, why) in [
-        (TRACE_RS, "pub fn minimize(trace: &Trace, exe: &[u8], options: Options, keep: &Keep)", "縮小が失敗の条件を受け取らない"),
+        (TRACE_RS, "pub fn minimize<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options, keep: &Keep)", "縮小が失敗の条件を受け取らない"),
         (TRACE_RS, "    if !keep.holds(trace, &outcome, trace) {\n        return Err(ReplayError::NotKept);", "元の記録が失敗の条件を満たすか確かめていない"),
         (TRACE_RS, "keep.holds(trace, &outcome, &candidate)", "縮めた記録が失敗の条件を保つか確かめていない"),
         (SCRIPTED_RS, "            if part.transfer != transfer.after(done)? {\n                return None;", "まとめる続きが、運んだバイト数の後の続きか確かめていない"),

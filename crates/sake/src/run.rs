@@ -27,7 +27,7 @@ mod io;
 mod options;
 
 pub use executor::{Executor, Reference};
-pub use options::{Options, Outcome, Speakers};
+pub use options::{Library, Options, Outcome, Program, Speakers};
 use flight::InFlight;
 use crate::session::{Pause, Slice, Wait};
 
@@ -94,10 +94,10 @@ pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
     run_with(host, &mut Reference, exe, options)
 }
 
-/// [`run`] と同じく実行し、命令は `executor` で実行する。
-pub fn run_with<H: Host>(host: &mut H, executor: &mut dyn Executor, exe: &[u8], options: Options) -> Outcome {
+/// [`run`] と同じく実行し、import は同じ所の DLL (`program.libraries`) からも探す。
+pub fn run_program<H: Host>(host: &mut H, executor: &mut dyn Executor, program: Program<'_>, options: Options) -> Outcome {
     let whole = Slice { steps: u64::MAX, wait: Wait::Sleep };
-    let stopped = match Runtime::launch(host, executor, exe, options, Delivery::Host) {
+    let stopped = match Runtime::launch(host, executor, program, options, Delivery::Host) {
         Ok((mut runtime, mut win)) => loop {
             match runtime.pump(&mut win, whole) {
                 Ok(Next::Paused(_)) => {}
@@ -107,6 +107,11 @@ pub fn run_with<H: Host>(host: &mut H, executor: &mut dyn Executor, exe: &[u8], 
         Err(stopped) => stopped,
     };
     stopped.outcome
+}
+
+/// [`run`] と同じく実行し、命令は `executor` で実行する。
+pub fn run_with<H: Host>(host: &mut H, executor: &mut dyn Executor, exe: &[u8], options: Options) -> Outcome {
+    run_program(host, executor, Program::exe(exe), options)
 }
 
 /// 終えた実行: 結果と、渡していない出力と、ホスト。
@@ -139,8 +144,8 @@ fn exception(eip: u32, trap: Trap) -> Result<Exception, End> {
 
 impl<H: Host, X: Executor> Runtime<H, X> {
     /// 実行ファイルを解析し、プロセスを作り、入口のスレッドを用意する。
-    pub(crate) fn launch(host: H, executor: X, exe: &[u8], options: Options, delivery: Delivery) -> Result<(Runtime<H, X>, Windows), Stopped<H>> {
-        let image = match pe::parse(exe) {
+    pub(crate) fn launch(host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X>, Windows), Stopped<H>> {
+        let image = match pe::parse(program.exe) {
             Ok(image) => image,
             Err(pe::PeError::Unsupported(feature)) => return Err(early(host, End::Unsupported(Unsupported::Image(feature)))),
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
@@ -171,7 +176,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             delivery,
             returned_idle: false,
         };
-        match runtime.start(image) {
+        match runtime.start(image, program.libraries) {
             Ok(win) => Ok((runtime, win)),
             Err(end) => Err(runtime.abandon(end)),
         }
@@ -255,10 +260,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         Ok(())
     }
 
-    fn start(&mut self, image: pe::Image) -> Result<Windows, End> {
+    fn start(&mut self, image: pe::Image, libraries: &[Library<'_>]) -> Result<Windows, End> {
         self.advance()?;
         let speakers = self.options.speakers;
-        Windows::start(&mut self.env(), image, speakers)
+        Windows::start(&mut self.env(), image, libraries, speakers)
     }
 
     /// 終わるか、`slice` の命令を実行し終えるか、出力が溜まるか、(`slice.wait` が

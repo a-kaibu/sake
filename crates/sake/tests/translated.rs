@@ -15,10 +15,10 @@ mod translated {
     use super::behaviors::behaviors;
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost, Seen};
-    use sake::run::{Options, Outcome, Reference, run_with};
+    use sake::run::{Library, Options, Outcome, Program, Reference, run_program};
     use sake::win::api::module;
     use sake_testkit::synth::{Signature, from_bytes, program};
-    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN};
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN, DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
     use sake_wasmi::{Instance, Wasmi};
@@ -30,21 +30,22 @@ mod translated {
     }
 
     /// 実行の結果と、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル・要求の数)。
-    fn execute(exe: &[u8], behavior: Behavior, options: Options, executor: &mut dyn sake::run::Executor) -> (Outcome, Seen) {
+    fn execute(program: Program<'_>, behavior: Behavior, options: Options, executor: &mut dyn sake::run::Executor) -> (Outcome, Seen) {
         let mut host = FakeHost::new(behavior);
         host.add_file("data.txt", HEADLESS_DATA);
-        let outcome = run_with(&mut host, executor, exe, options);
+        let outcome = run_program(&mut host, executor, program, options);
         (outcome, host.seen())
     }
 
     /// 参照実行器と、baseline だけの翻訳した実行と、最適化の段へ上げる翻訳した実行を比べ、
     /// 最適化の段へ上げる実行の結果を返す。
-    fn same(exe: &[u8], behavior: Behavior, options: Options, limits: CacheLimits) -> (Outcome, Seen, Jit) {
-        let expected = execute(exe, behavior, options, &mut Reference);
+    fn same<'p>(program: impl Into<Program<'p>>, behavior: Behavior, options: Options, limits: CacheLimits) -> (Outcome, Seen, Jit) {
+        let program = program.into();
+        let expected = execute(program, behavior, options, &mut Reference);
         let mut baseline = jit(TargetProfile::BASELINE, limits);
-        assert_eq!(execute(exe, behavior, options, &mut baseline), expected, "baseline");
+        assert_eq!(execute(program, behavior, options, &mut baseline), expected, "baseline");
         let mut translator = jit(TargetProfile::OPTIMIZING, limits);
-        let got = execute(exe, behavior, options, &mut translator);
+        let got = execute(program, behavior, options, &mut translator);
         assert_eq!(got, expected, "最適化の段");
         (got.0, got.1, translator)
     }
@@ -154,6 +155,16 @@ mod translated {
         let (outcome, seen, _) = same(CRITSEC, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
         assert_eq!(outcome.end, End::Exited { code: CRITSEC_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(CRITSEC_GOLDEN));
+    }
+
+    /// 実行ファイルと同じ所の DLL (再配置した DLL を含む) のコードも、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_dll_scenario_translated_matches_windows() {
+        let libraries = [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: DLLMOD }];
+        let program = Program { exe: DLL, libraries: &libraries };
+        let (outcome, seen, _) = same(program, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: DLL_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(DLL_GOLDEN));
     }
 
     #[test]

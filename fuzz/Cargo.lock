@@ -130,7 +130,13 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=4f193e4dd96108727437488d5eabdd942d81ac0e#4f193e4dd96108727437488d5eabdd942d81ac0e"
+source = "git+https://github.com/komodaru/kome?rev=37bc95bd89799c30b9745f838e149a7fae506ae6#37bc95bd89799c30b9745f838e149a7fae506ae6"
+
+[[package]]
+name = "leb128fmt"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 
 [[package]]
 name = "libc"
@@ -178,6 +184,7 @@ version = "0.1.0"
 dependencies = [
  "kome",
  "sake-cpu",
+ "sake-wasm",
  "sha2",
 ]
 
@@ -199,8 +206,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-ssa"
+version = "0.1.0"
+dependencies = [
+ "sake-cpu",
+]
+
+[[package]]
 name = "sake-testkit"
 version = "0.1.0"
+
+[[package]]
+name = "sake-wasm"
+version = "0.1.0"
+dependencies = [
+ "sake-cpu",
+ "sake-ssa",
+ "wasm-encoder",
+]
 
 [[package]]
 name = "sha2"
@@ -247,3 +270,12 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "wasm-encoder"
+version = "0.263.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b883a26aea02eaabe2d2c3fba7eb039ef5cdcb5d5201ae5551e73d5e251a81f"
+dependencies = [
+ "leb128fmt",
+]

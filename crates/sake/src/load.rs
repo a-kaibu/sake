@@ -53,7 +53,7 @@ pub fn place(
     env: &mut Env<'_>,
     process: ProcessId,
     image: Image,
-    mut bind: impl FnMut(&Import) -> Option<u32>,
+    mut bind: impl FnMut(&Import) -> Result<u32, End>,
 ) -> Result<Va, End> {
     let base = choose_base(env, process, &image)?;
     let size = image.size();
@@ -65,7 +65,7 @@ pub fn place(
         }
     }
     for import in &imports {
-        let target = bind(import).ok_or(End::Unsupported(Unsupported::TooManyImports))?;
+        let target = bind(import)?;
         patch(&mut contents, import.slot, |_| target)?;
     }
 

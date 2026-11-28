@@ -42,14 +42,14 @@ pub enum Then {
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
     Retrieve(crate::win::user::retrieve::Retrieve),
-    /// 終わるスレッド・プロセスの TLS の関数の、`next` 番目からを呼ぶ (呼び終えたら終わる)。
-    TlsDetach {
-        /// 関数に渡す理由 (DLL_THREAD_DETACH か DLL_PROCESS_DETACH)。
+    /// DLL の初期化の関数と TLS の関数 ([`Windows::notices`]) の、`next` 番目からを呼ぶ。
+    Notify {
+        /// 関数に渡す理由。
         reason: crate::win::TlsReason,
         /// 次に呼ぶ関数の番号。
         next: u32,
-        /// 終了コード。
-        code: u32,
+        /// 呼び終えた後。
+        after: After,
     },
     /// DestroyWindow の続き。
     Destroy {
@@ -60,6 +60,15 @@ pub enum Then {
         /// 壊し終えたときの関数の結果 (DestroyWindow は TRUE、WM_CLOSE の既定の処理は 0)。
         done: u32,
     },
+}
+
+/// 知らせ終えた後。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum After {
+    /// スレッドの開始関数 (最初のスレッドなら実行ファイルの入口) へ移る。
+    Start,
+    /// スレッド (DLL_THREAD_DETACH) かプロセス (DLL_PROCESS_DETACH) をこの終了コードで終わらせる。
+    Exit(u32),
 }
 
 /// CreateWindowExA が送るメッセージ (送る順)。

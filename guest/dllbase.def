@@ -1,0 +1,7 @@
+LIBRARY dllbase.dll
+EXPORTS
+note
+log_count
+log_entry
+base_reserved
+base_handle

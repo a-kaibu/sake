@@ -60,3 +60,41 @@ pub struct Outcome {
     /// ゲストのメモリの実体の内容が、同時に最も多く占めたバイト数 (メモリの予算の guest)。
     pub peak_guest_bytes: u64,
 }
+
+/// 実行ファイルと同じ所にある DLL 一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Library<'a> {
+    /// ファイルの名前 (大文字と小文字は区別しない)。
+    pub name: &'a str,
+    /// 中身。
+    pub bytes: &'a [u8],
+}
+
+/// 実行するもの: 実行ファイルと、同じ所にある DLL (import の名前で探す)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Program<'a> {
+    /// 実行ファイル。
+    pub exe: &'a [u8],
+    /// 同じ所の DLL。
+    pub libraries: &'a [Library<'a>],
+}
+
+impl<'a> From<&'a [u8]> for Program<'a> {
+    fn from(exe: &'a [u8]) -> Program<'a> {
+        Program::exe(exe)
+    }
+}
+
+impl<'a> From<&'a Vec<u8>> for Program<'a> {
+    fn from(exe: &'a Vec<u8>) -> Program<'a> {
+        Program::exe(exe)
+    }
+}
+
+impl<'a> Program<'a> {
+    /// DLL を伴わない実行ファイル。
+    #[must_use]
+    pub const fn exe(exe: &'a [u8]) -> Program<'a> {
+        Program { exe, libraries: &[] }
+    }
+}

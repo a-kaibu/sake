@@ -1,0 +1,112 @@
+//! 縦断シナリオ: 実行ファイルと同じ所の DLL (`guest/dll.c`・`guest/dllbase.c`・`guest/dllmod.c`)。
+//! 依存の先からの初期化の関数の呼び出し、関数・データ・序数・転送の export、再配置、スレッドと
+//! プロセスの初めと終わりの知らせの順が、偽のホストの様々な振る舞いの下で Windows 実機
+//! (`guest/dll.golden`) と同じで、終わった後に資源が残らない。壊した DLL を置いても、ランタイムは
+//! 内部の障害にならない。
+
+#[cfg(test)]
+#[path = "common/behaviors.rs"]
+mod behaviors;
+#[cfg(test)]
+#[path = "common/scenario.rs"]
+mod scenario;
+
+#[cfg(test)]
+mod dll {
+    use super::behaviors::behaviors;
+    use proptest::prelude::*;
+    use sake::end::{End, Unsupported};
+    use sake::host::fake::{Behavior, FakeHost};
+    use sake::pe::{Export, Feature, PeError, parse, parse_dll};
+    use sake::run::{Library, Options, Outcome, Program, Reference, run_program};
+    use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};
+
+    fn execute(libraries: &[Library<'_>], behavior: Behavior) -> (Outcome, FakeHost) {
+        let mut host = FakeHost::new(behavior);
+        let outcome = run_program(&mut host, &mut Reference, Program { exe: DLL, libraries }, Options::default());
+        (outcome, host)
+    }
+
+    fn matches_windows(libraries: &[Library<'_>], behavior: Behavior) -> Result<(), String> {
+        super::scenario::matches_windows(Program { exe: DLL, libraries }, DLL_GOLDEN, DLL_EXIT, behavior)
+    }
+
+    const BOTH: [Library<'static>; 2] = [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: DLLMOD }];
+
+    #[test]
+    fn the_default_host_matches_windows() {
+        assert_eq!(matches_windows(&BOTH, Behavior::default()), Ok(()));
+    }
+
+    /// ファイルの名前の大文字と小文字は区別しない。
+    #[test]
+    fn library_names_ignore_case() {
+        let upper = [Library { name: "DLLBASE.DLL", bytes: DLLBASE }, Library { name: "DllMod.Dll", bytes: DLLMOD }];
+        assert_eq!(matches_windows(&upper, Behavior::default()), Ok(()));
+    }
+
+    /// 同じ所に DLL が無ければ、OS の DLL として探し、互換層に無い関数の呼び出しで止まる。
+    #[test]
+    fn a_missing_library_is_looked_up_in_the_system() {
+        let (outcome, _) = execute(&[], Behavior::default());
+        assert!(matches!(&outcome.end, End::Unsupported(Unsupported::Import { module, .. }) if module == "dllbase.dll"), "{:?}", outcome.end);
+    }
+
+    /// 片方だけなら、もう片方の import は OS の DLL として探す。
+    #[test]
+    fn a_library_without_its_dependency_stops_at_the_dependency() {
+        let (outcome, _) = execute(&[Library { name: "dllmod.dll", bytes: DLLMOD }], Behavior::default());
+        assert!(matches!(&outcome.end, End::Unsupported(Unsupported::Import { module, .. }) if module == "dllbase.dll"), "{:?}", outcome.end);
+    }
+
+    /// export の表: 名前・序数だけ・データ・転送。DLL と実行ファイルの取り違えは対応範囲の外。
+    #[test]
+    fn exports_are_read_by_name_ordinal_and_forward() {
+        let image = parse_dll(DLLMOD).unwrap();
+        assert!(image.dll);
+        assert!(matches!(image.exports.by_name("call_table"), Some(Export::Code(_))));
+        assert!(matches!(image.exports.by_name("dll_value"), Some(Export::Code(_))));
+        assert!(matches!(image.exports.by_ordinal(7), Some(Export::Code(_))));
+        assert_eq!(image.exports.by_name("forwarded_thread_id"), Some(&Export::Forward("KERNEL32.GetCurrentThreadId".to_owned())));
+        assert_eq!(image.exports.by_name("forwarded_count"), Some(&Export::Forward("dllbase.log_count".to_owned())));
+        assert_eq!(image.exports.by_name("by_ordinal"), None);
+        assert_eq!(image.exports.by_ordinal(6), None);
+        assert_eq!(parse(DLLMOD).err(), Some(PeError::Unsupported(Feature::Dll)));
+        assert_eq!(parse_dll(DLL).err(), Some(PeError::Unsupported(Feature::NotDll)));
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
+
+        /// どの振る舞いのホストでも、知らせの順と export の値は同じ。
+        #[test]
+        fn any_working_host_matches_windows(behavior in behaviors()) {
+            prop_assert_eq!(matches_windows(&BOTH, behavior), Ok(()));
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 128, ..ProptestConfig::default() })]
+
+        /// DLL のどのバイトを書き換えても、ランタイムは内部の障害にならない (壊れた DLL、無い export、
+        /// 違う初期化など、どれかの終わり方になる)。
+        #[test]
+        fn any_damaged_library_keeps_the_runtime_whole(edits in proptest::collection::vec((any::<prop::sample::Index>(), any::<u8>()), 1..8), which in any::<bool>()) {
+            let mut damaged = if which { DLLBASE.to_vec() } else { DLLMOD.to_vec() };
+            for (at, value) in edits {
+                let index = at.index(damaged.len());
+                if let Some(byte) = damaged.get_mut(index) {
+                    *byte = value;
+                }
+            }
+            let libraries = if which {
+                [Library { name: "dllbase.dll", bytes: &damaged }, Library { name: "dllmod.dll", bytes: DLLMOD }]
+            } else {
+                [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: &damaged }]
+            };
+            let mut host = FakeHost::new(Behavior::default());
+            let outcome = run_program(&mut host, &mut Reference, Program { exe: DLL, libraries: &libraries }, Options { step_limit: 2_000_000, ..Options::default() });
+            prop_assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
+        }
+    }
+}

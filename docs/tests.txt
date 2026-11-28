@@ -113,6 +113,13 @@ sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes
 sake::ddraw ddraw::the_ddraw_scenario_matches_windows
 sake::ddraw ddraw::transfers_refuse_what_they_cannot_do
 sake::ddraw ddraw::transfers_repeat_pixels
+sake::dll dll::a_library_without_its_dependency_stops_at_the_dependency
+sake::dll dll::a_missing_library_is_looked_up_in_the_system
+sake::dll dll::any_damaged_library_keeps_the_runtime_whole
+sake::dll dll::any_working_host_matches_windows
+sake::dll dll::exports_are_read_by_name_ordinal_and_forward
+sake::dll dll::library_names_ignore_case
+sake::dll dll::the_default_host_matches_windows
 sake::gate a_built_program_calls_functions_in_order
 sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next
 sake::gate a_built_program_passes_addresses_in_its_data
@@ -196,6 +203,7 @@ sake::translated translated::the_audio_scenario_translated_matches_windows
 sake::translated translated::the_compute_scenario_translated_matches_windows
 sake::translated translated::the_critical_section_scenario_translated_matches_windows
 sake::translated translated::the_ddraw_scenario_translated_matches_windows
+sake::translated translated::the_dll_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows

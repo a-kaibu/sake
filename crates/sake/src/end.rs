@@ -58,6 +58,21 @@ pub enum Unsupported {
     Interrupt(u8),
     /// TLS の関数の表が [`crate::win::MAX_TLS_CALLBACKS`] 個を超えても終わらない。
     TlsCallbacks,
+    /// DLL が互いに import しあう (読み込みの順が決まらない)。値は輪の中の DLL。
+    ImportCycle(String),
+    /// DLL に無い export の import。Windows もプロセスを始めない (STATUS_ENTRYPOINT_NOT_FOUND)。
+    MissingExport {
+        /// DLL の名前。
+        module: String,
+        /// 関数の名前、または序数。
+        symbol: String,
+    },
+    /// スレッドごとの記憶域 (TLS) のディレクトリを持つ DLL。
+    DllTls(String),
+    /// DLL の初期化の関数がプロセスの初めに FALSE を返した。
+    DllInit(String),
+    /// まだ読み込んでいない、実行ファイルと同じ所の DLL への export の転送。値は転送先。
+    Forward(String),
 }
 
 /// ランタイム内部の障害。ゲストの結果にしてはならない。
