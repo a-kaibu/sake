@@ -248,6 +248,7 @@ void entry(void) {
     MSG msg;
     RECT rect;
     HDC dc;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("gui: start\r\n");
     idle = CreateEventA(NULL, TRUE, FALSE, NULL);
     wc.style = 0;
