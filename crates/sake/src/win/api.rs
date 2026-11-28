@@ -97,7 +97,7 @@ pub static APIS: [Api; 17] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 5] = [&APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS];
+pub static TABLES: [&[Api]; 6] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS];
 
 /// 表の中の関数を探す。
 #[must_use]
@@ -105,6 +105,11 @@ pub fn find(module: &str, name: &str) -> Option<(usize, usize)> {
     TABLES.iter().enumerate().find_map(|(table, apis)| {
         apis.iter().position(|spec| spec.module == module && spec.name == name).map(|index| (table, index))
     })
+}
+
+/// `module` の関数 (全ての表から、表の順に)。
+pub fn module(module: &'static str) -> impl Iterator<Item = &'static Api> {
+    TABLES.iter().flat_map(|apis| apis.iter()).filter(move |spec| spec.module == module)
 }
 
 /// 表の番号と位置の関数。

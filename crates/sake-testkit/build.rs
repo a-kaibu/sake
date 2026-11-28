@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 10] = ["headless", "exit_during_read", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls"];
+const GUESTS: [&str; 11] = ["headless", "exit_during_read", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec"];
 /// import ライブラリを作る DLL。
 const DLLS: [&str; 5] = ["kernel32", "user32", "gdi32", "winmm", "ddraw"];
 

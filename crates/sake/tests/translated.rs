@@ -16,9 +16,9 @@ mod translated {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost, Seen};
     use sake::run::{Options, Outcome, Reference, run_with};
-    use sake::win::api::APIS;
+    use sake::win::api::module;
     use sake_testkit::synth::{Signature, from_bytes, program};
-    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN};
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
     use sake_wasmi::{Instance, Wasmi};
@@ -148,6 +148,14 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(TLS_GOLDEN));
     }
 
+    /// クリティカルセクションの待ちと排他も、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_critical_section_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(CRITSEC, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: CRITSEC_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(CRITSEC_GOLDEN));
+    }
+
     #[test]
     fn a_small_code_cache_gives_the_same_run() {
         for limits in [CacheLimits { blocks: 8, bytes: 1 << 16 }, CacheLimits { blocks: 0, bytes: 0 }] {
@@ -162,7 +170,7 @@ mod translated {
     }
 
     fn signatures() -> Vec<Signature> {
-        APIS.iter().map(|api| (api.name, api.args)).collect()
+        module("kernel32").map(|api| (api.name, api.args)).collect()
     }
 
     proptest! {

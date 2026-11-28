@@ -104,6 +104,10 @@ sake::compat compat::broken_documents_are_refused_with_the_reason
 sake::compat compat::other_executables_are_not_targets
 sake::compat compat::profiles_survive_writing_and_reading
 sake::compat compat::the_command_applies_profiles_only_to_their_target
+sake::critsec critsec::a_single_thread_matches_the_model
+sake::critsec critsec::an_uninitialized_section_is_unsupported
+sake::critsec critsec::any_working_host_matches_windows
+sake::critsec critsec::the_default_host_matches_windows
 sake::ddraw ddraw::fills_change_only_the_rectangle
 sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes
 sake::ddraw ddraw::the_ddraw_scenario_matches_windows
@@ -190,6 +194,7 @@ sake::translated translated::any_host_and_quantum_give_the_same_run
 sake::translated translated::exiting_during_a_read_translated_gives_the_same_run
 sake::translated translated::the_audio_scenario_translated_matches_windows
 sake::translated translated::the_compute_scenario_translated_matches_windows
+sake::translated translated::the_critical_section_scenario_translated_matches_windows
 sake::translated translated::the_ddraw_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows

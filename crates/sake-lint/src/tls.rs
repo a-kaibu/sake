@@ -5,7 +5,7 @@
 //! スレッドごとの鍵の後始末をする)。どれかのスレッドで領域を置かないか関数を呼ばないと、そのスレッドの
 //! 変数が別のスレッドの値になるか、後始末が走らない。
 
-use crate::{Repo, Report};
+use crate::{Repo, Report, Rule};
 
 const THREADS: &str = "crates/sake/src/win/threads.rs";
 const CALLS: &str = "crates/sake/src/win/calls.rs";
@@ -56,3 +56,11 @@ fn no_detach(repo: &mut Repo) {
 fn direct_exit(repo: &mut Repo) {
     repo.edit(API, |text| text.replace(&["win.exit_process(env, at.thread, ", "code)"].concat(), "{ env.kernel.exit_process(win.process, kome::ExitCode::new(u64::from(code)))?; Ok(Reply::Ended) }"));
 }
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "tls-notified",
+    about: "実行ファイルの TLS は、どのスレッドも作るときに置いて DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH で知らせ、終わるときに DETACH で知らせる",
+    check: tls_notified,
+    breaks: &BREAKS,
+};

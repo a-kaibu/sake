@@ -1298,3 +1298,43 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
 verified = ["ddraw.golden: clipper.set_hwnd"]
+
+[[api]]
+module = "kernel32"
+name = "InitializeCriticalSection"
+args = 1
+contract = "構造を Windows 8 以降の形で初期化する: DebugInfo は記録なしの印 (-1)、LockCount は -1 (持ち主なし・待つスレッドなし)、RecursionCount・OwningThread・LockSemaphore は 0、SpinCount は既定の印と回数。値を返さない。構造へ書けなければアクセス違反。"
+unsupported = ["初期化済みのクリティカルセクションの初期化し直し"]
+verified = ["critsec.golden: init.lock_count, init.recursion_count, init.owner_is_zero, init.lock_semaphore, init.debug_info, init.spin_count"]
+
+[[api]]
+module = "kernel32"
+name = "DeleteCriticalSection"
+args = 1
+contract = "待つスレッドの無いセクションを削除し、構造の欄を書き換える。呼んだスレッドが持っていても削除できる。値を返さない。"
+unsupported = ["初期化していないクリティカルセクション", "スレッドが待っているクリティカルセクションの削除", "他のスレッドが持つクリティカルセクションの削除"]
+verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.recursion_count, deleted.owning_thread, deleted.lock_semaphore, deleted.spin_count"]
+
+[[api]]
+module = "kernel32"
+name = "EnterCriticalSection"
+args = 1
+contract = "持ち主が無ければ入り (RecursionCount 1、OwningThread は呼んだスレッドの ID)、自分が持ち主なら RecursionCount を一つ増やす。他のスレッドが持つ間は待ち、LockCount は待つスレッドの数を表す (一つなら -6)。抜けたスレッドに起こされたら入り直す。値を返さない。"
+unsupported = ["初期化していないクリティカルセクション"]
+verified = ["critsec.golden: enter.lock_count, enter.owner_is_me, enter.again.recursion_count, wait.blocked, contended.lock_count, worker.entered.before, worker.entered, worker.recursion, worker.owner_ok, total"]
+
+[[api]]
+module = "kernel32"
+name = "TryEnterCriticalSection"
+args = 1
+contract = "持ち主が無いか自分が持ち主なら、EnterCriticalSection と同じく入って TRUE。他のスレッドが持つなら待たずに FALSE。"
+unsupported = ["初期化していないクリティカルセクション"]
+verified = ["critsec.golden: try.own, try.own.fields.recursion_count, worker.tried, try.free"]
+
+[[api]]
+module = "kernel32"
+name = "LeaveCriticalSection"
+args = 1
+contract = "RecursionCount を一つ減らし、0 になれば持ち主を外し (LockCount の持ち主のビットを戻す)、待つスレッドがあれば一つを起こす。値を返さない。"
+unsupported = ["初期化していないクリティカルセクション", "持っていないスレッドが抜ける"]
+verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, leave.all.owner_is_zero, after.worker.lock_count, after.counters.lock_count"]

@@ -92,3 +92,12 @@ pub const TLS_GOLDEN: &[u8] = include_bytes!("../../../guest/tls.golden");
 
 /// TLS の縦断シナリオのゲストの終了コード。
 pub const TLS_EXIT: u32 = 42;
+
+/// クリティカルセクションの縦断シナリオのゲスト (`guest/critsec.c`)。
+pub const CRITSEC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/critsec.exe"));
+
+/// クリティカルセクションの縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const CRITSEC_GOLDEN: &[u8] = include_bytes!("../../../guest/critsec.golden");
+
+/// クリティカルセクションの縦断シナリオのゲストの終了コード。
+pub const CRITSEC_EXIT: u32 = 42;

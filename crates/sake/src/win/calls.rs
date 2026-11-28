@@ -105,6 +105,11 @@ impl Windows {
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         match pending {
             Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
+            Pending::Section { cs } => {
+                let at = api::At { thread, eip: frame.ret };
+                let reply = super::sync::woken(self, env, at, cs, outcome)?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::Wave => {
                 let reply = winmm::api::service(self, env, thread)?;
                 self.reply(env, thread, frame, reply)
@@ -216,6 +221,9 @@ impl Windows {
                 self.files.end(key, 0, env.storage);
             }
         }
+        if let Some((Pending::Section { cs }, _)) = entry.pending {
+            super::sync::abandon(self, cs)?;
+        }
         let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
         let queue = self.user.thread_exited(thread);
         if alive {
@@ -267,6 +275,7 @@ impl Windows {
         self.records.clear();
         self.regions.clear();
         self.transfers.clear();
+        self.sections.clear();
         if self.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }
 }

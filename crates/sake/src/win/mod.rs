@@ -13,6 +13,7 @@ pub mod error;
 pub mod gdi;
 pub mod handles;
 pub mod path;
+pub mod sync;
 mod threads;
 pub mod user;
 pub mod vm;
@@ -210,6 +211,11 @@ pub enum Direction {
 pub enum Pending {
     /// `WaitForSingleObject` の待機。
     Wait,
+    /// クリティカルセクションの待機。起こされたら入り直す。
+    Section {
+        /// 待っているクリティカルセクション。
+        cs: u32,
+    },
     /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
     Wave,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
@@ -305,6 +311,8 @@ pub struct Windows {
     image_base: u32,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     tls: Option<crate::pe::Tls>,
+    /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
+    sections: BTreeMap<u32, sync::Section>,
     /// ウィンドウとメッセージ。
     user: user::User,
     /// GDI のオブジェクト。
@@ -369,6 +377,7 @@ impl Windows {
             exception: None,
             image_base: 0,
             tls: None,
+            sections: BTreeMap::new(),
             user: user::User::default(),
             gdi: gdi::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),

@@ -6,11 +6,11 @@ use libfuzzer_sys::fuzz_target;
 use sake::end::End;
 use sake::host::fake::{Behavior, FakeHost};
 use sake::run::{Options, run};
-use sake::win::api::APIS;
+use sake::win::api::module;
 use sake_testkit::synth::{Signature, from_bytes, program};
 
 fuzz_target!(|bytes: &[u8]| {
-    let signatures: Vec<Signature> = APIS.iter().map(|api| (api.name, api.args)).collect();
+    let signatures: Vec<Signature> = module("kernel32").map(|api| (api.name, api.args)).collect();
     let (calls, data) = from_bytes(bytes, &signatures);
     let mut host = FakeHost::new(Behavior::default());
     host.add_file("data.txt", sake_testkit::HEADLESS_DATA);

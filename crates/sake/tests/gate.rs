@@ -7,12 +7,12 @@ use proptest::prelude::*;
 use sake::end::End;
 use sake::host::fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome, run};
-use sake::win::api::APIS;
+use sake::win::api::module;
 use sake_testkit::synth::{Arg, Call, Name, Signature, from_bytes, program};
 use sake_testkit::HEADLESS_DATA;
 
 fn signatures() -> Vec<Signature> {
-    APIS.iter().map(|api| (api.name, api.args)).collect()
+    module("kernel32").map(|api| (api.name, api.args)).collect()
 }
 
 fn execute(exe: &[u8]) -> Outcome {
@@ -49,7 +49,7 @@ fn a_built_program_passes_addresses_in_its_data() {
 
 #[test]
 fn every_function_with_zero_arguments_keeps_the_runtime_whole() {
-    for api in &APIS {
+    for api in module("kernel32") {
         let args = vec![Arg::Value(0); usize::from(api.args)];
         let outcome = execute(&program(&[Call { function: api.name, args }], &[]));
         assert!(!matches!(outcome.end, End::Broken(_)), "{}: {:?}", api.name, outcome.end);

@@ -7,30 +7,19 @@
 #[cfg(test)]
 #[path = "common/behaviors.rs"]
 mod behaviors;
+#[cfg(test)]
+#[path = "common/scenario.rs"]
+mod scenario;
 
 #[cfg(test)]
 mod tls {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::host::fake::Behavior;
     use sake_testkit::{TLS, TLS_EXIT, TLS_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        let mut host = FakeHost::new(behavior);
-        let outcome = run(&mut host, TLS, Options::default());
-        if outcome.end != (End::Exited { code: TLS_EXIT, exception: None }) {
-            return Err(format!("終わり方 {:?}", outcome.end));
-        }
-        let (got, want) = (String::from_utf8_lossy(host.stdout()), String::from_utf8_lossy(TLS_GOLDEN));
-        if got != want {
-            return Err(format!("標準出力が違う:\n{got}"));
-        }
-        if host.open_files() != 0 || !host.stderr().is_empty() {
-            return Err("資源か標準エラーが残った".to_owned());
-        }
-        Ok(())
+        super::scenario::matches_windows(TLS, TLS_GOLDEN, TLS_EXIT, behavior)
     }
 
     #[test]

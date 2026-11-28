@@ -274,12 +274,8 @@ pub const RULES: &[Rule] = &[
         check: crate::fast::fast_path_emitted,
         breaks: &crate::fast::EMITTED_BREAKS,
     },
-    Rule {
-        id: "tls-notified",
-        about: "実行ファイルの TLS は、どのスレッドも作るときに置いて DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH で知らせ、終わるときに DETACH で知らせる",
-        check: crate::tls::tls_notified,
-        breaks: &crate::tls::BREAKS,
-    },
+    crate::tls::RULE,
+    crate::sections::RULE,
     Rule {
         id: "weekly-checks",
         about: "週次のジョブが fuzz の全ての対象と製品のコードの変異試験を走らせ、結果を Issue にする",
@@ -464,7 +460,7 @@ pub const RULES: &[Rule] = &[
         check: evidence::golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
-            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw compute tls)", "guests=(headless window gdi audio input gui ddraw compute)")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw compute tls critsec)", "guests=(headless window gdi audio input gui ddraw compute tls)")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
             |repo| repo.edit(evidence::GUEST_BIN, |text| text.replace("(\"tls.exe\", sake_testkit::TLS)", "(\"tls.dat\", sake_testkit::TLS)")),
         ],
