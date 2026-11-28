@@ -514,18 +514,38 @@ static void contracts(void) {
             end_row();
         }
     }
-    /* 既定のコードページの名前 (CP_ACP・CP_OEMCP・CP_MACCP・CP_THREAD_ACP) と、他のコードページの有無。 */
+    /* 他のコードページの有無と CPINFO。既定のコードページの名前 (CP_ACP など) は機械の設定で変わるので書かない。 */
     {
-        static const DWORD PAGES[] = {0, 1, 2, 3, 42, 437, 850, 936, 949, 950, 1252, 20932, 50220, 51932, 65000, 65001};
+        static const DWORD PAGES[] = {42, 437, 850, 936, 949, 950, 1252, 12345, 20932, 50220, 51932, 65000, 65001};
         for (i = 0; i < (int)(sizeof(PAGES) / sizeof(PAGES[0])); i++) {
             CPINFO info;
+            BOOL ok;
+            int j;
+            for (j = 0; j < 12; j++) {
+                info.lead_byte[j] = 0xAA;
+            }
+            info.max_char_size = 0xAAAAAAAAu;
+            info.default_char[0] = 0xAA;
+            info.default_char[1] = 0xAA;
             add("api.page.");
             add_hex(PAGES[i], 4);
             add("=");
             SetLastError(0);
-            add_hex((DWORD)GetCPInfo(PAGES[i], &info), 1);
+            ok = GetCPInfo(PAGES[i], &info);
+            add_hex((DWORD)ok, 1);
             add(" ");
             add_hex(GetLastError(), 4);
+            if (ok) {
+                add(" max=");
+                add_hex(info.max_char_size, 8);
+                add(" default=");
+                add_hex(info.default_char[0], 2);
+                add_hex(info.default_char[1], 2);
+                add(" lead=");
+                for (j = 0; j < 12; j++) {
+                    add_hex(info.lead_byte[j], 2);
+                }
+            }
             end_row();
         }
     }
