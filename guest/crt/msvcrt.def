@@ -1,0 +1,26 @@
+LIBRARY msvcrt.dll
+EXPORTS
+calloc
+free
+malloc
+memchr
+memcmp
+memcpy
+memmove
+memset
+realloc
+strcat
+strchr
+strcmp
+strcpy
+strlen
+strncmp
+strncpy
+strrchr
+strstr
+_stricmp
+_strdup
+tolower
+toupper
+isspace
+isxdigit

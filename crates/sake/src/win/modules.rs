@@ -36,6 +36,21 @@ pub(super) struct Module {
 /// 読み込める DLL の中身 (名前は小文字、拡張子つき)。
 pub(super) type Libraries = BTreeMap<String, Rc<[u8]>>;
 
+/// sake の C のランタイムの DLL の中身。KnownDLLs と同じく、実行ファイルと同じ所の同じ名前の
+/// DLL より先に使う。
+pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
+    sake_crt::RUNTIMES.iter().find(|(runtime, _)| *runtime == name).map(|(_, bytes)| *bytes)
+}
+
+/// 読み込める DLL: 実行ファイルと同じ所の DLL と、sake の C のランタイム (同じ名前なら C のランタイム)。
+pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
+    let mut libraries: Libraries = beside.iter().map(|library| (file_name(library.name), Rc::from(library.bytes))).collect();
+    for (name, bytes) in sake_crt::RUNTIMES {
+        libraries.insert(name.to_owned(), Rc::from(bytes));
+    }
+    libraries
+}
+
 /// import に書かれたモジュールの名前を、探すときの名前 (小文字、拡張子が無ければ `.dll`) にする。
 pub(super) fn file_name(module: &str) -> String {
     let lower = module.to_ascii_lowercase();
@@ -43,10 +58,12 @@ pub(super) fn file_name(module: &str) -> String {
 }
 
 impl Windows {
-    /// `module` を実行ファイルと同じ所の DLL から読むか (KnownDLLs と、同じ所に無い DLL は OS のもの)。
+    /// `module` をゲストの DLL として読むか: sake の C のランタイム ([`sake_crt::RUNTIMES`]) か、
+    /// 実行ファイルと同じ所の DLL (KnownDLLs と、同じ所に無い DLL は互換層の関数の表)。
     pub(super) fn beside_exe(&self, module: &str) -> bool {
         let name = file_name(module);
-        !KNOWN_DLLS.contains(&name.as_str()) && (self.libraries.contains_key(&name) || self.modules.iter().any(|loaded| loaded.name == name))
+        let guest = runtime(&name).is_some() || !KNOWN_DLLS.contains(&name.as_str());
+        guest && (self.libraries.contains_key(&name) || self.modules.iter().any(|loaded| loaded.name == name))
     }
 
     /// `module` (実行ファイルと同じ所の DLL) と、その依存を読み込む。`chain` は読み込みの途中の DLL。

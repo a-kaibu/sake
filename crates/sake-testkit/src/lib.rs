@@ -111,6 +111,15 @@ pub const X87_GOLDEN: &[u8] = include_bytes!("../../../guest/x87.golden");
 /// x87 の縦断シナリオのゲストの終了コード。
 pub const X87_EXIT: u32 = 42;
 
+/// C のランタイムの縦断シナリオのゲスト (`guest/crt.c`)。
+pub const CRT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crt.exe"));
+
+/// C のランタイムの縦断シナリオのゲストが Windows 実機 (OS の msvcrt.dll) で書く標準出力。
+pub const CRT_GOLDEN: &[u8] = include_bytes!("../../../guest/crt.golden");
+
+/// C のランタイムの縦断シナリオのゲストの終了コード。
+pub const CRT_EXIT: u32 = 42;
+
 /// DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。
 pub const DLL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dll.exe"));
 

@@ -28,7 +28,7 @@ mutable_globals = false
 
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["kome", "sake-cpu", "sake-wasm", "sha2"]
+dependencies = ["kome", "sake-cpu", "sake-crt", "sake-wasm", "sha2"]
 unsafe = false
 host_io = ["build.rs", "src/host/native.rs", "src/main.rs"]
 real_time = ["src/host/native.rs"]
@@ -42,9 +42,25 @@ host_io = []
 real_time = []
 mutable_globals = false
 
+[component.sake-guestbuild]
+about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)"
+dependencies = []
+unsafe = false
+host_io = ["src/lib.rs"]
+real_time = []
+mutable_globals = false
+
+[component.sake-crt]
+about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
+dependencies = ["sake-guestbuild"]
+unsafe = false
+host_io = ["build.rs"]
+real_time = []
+mutable_globals = false
+
 [component.sake-testkit]
 about = "ゲストのビルドと試験用の実行ファイル"
-dependencies = []
+dependencies = ["sake-guestbuild"]
 unsafe = false
 host_io = ["build.rs", "src/bin/sake-guest.rs"]
 real_time = []

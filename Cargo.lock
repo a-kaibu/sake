@@ -323,6 +323,7 @@ dependencies = [
  "object",
  "proptest",
  "sake-cpu",
+ "sake-crt",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
@@ -337,6 +338,17 @@ dependencies = [
  "iced-x86",
  "proptest",
 ]
+
+[[package]]
+name = "sake-crt"
+version = "0.1.0"
+dependencies = [
+ "sake-guestbuild",
+]
+
+[[package]]
+name = "sake-guestbuild"
+version = "0.1.0"
 
 [[package]]
 name = "sake-harness"
@@ -380,6 +392,9 @@ dependencies = [
 [[package]]
 name = "sake-testkit"
 version = "0.1.0"
+dependencies = [
+ "sake-guestbuild",
+]
 
 [[package]]
 name = "sake-wasm"
