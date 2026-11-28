@@ -5,16 +5,18 @@
 //! 呼び出し)、ここでゲストのメモリ (`Bus`) で答えてから再開する。ゲストのメモリを wasmi の
 //! 記憶に預けないので、どんな寿命の `Bus` でも動かせる。演算の import は
 //! [`sake_wasm::helpers::call`] がその場で答える。読み込む module は全て wasmparser で検証する。
+//! つなぎの表 `env.links` は Store の中の funcref の表で、ブロックは末尾呼び出し
+//! (`return_call_indirect`、wasmi では既定で使える) で表の中のブロックへ移る。
 
 use core::fmt;
 
 use sake_cpu::Cpu;
 use sake_cpu::exec::MemFault;
-use sake_wasm::abi::{self, Import, Running, SCRATCH, STATE_LEN, Stored};
-use sake_wasm::dispatch::{Backing, Called, Engine};
+use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, STATE_LEN, Stored};
+use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
 use sake_wasm::helpers::{self, BadCall};
 pub use wasmi::Instance;
-use wasmi::{Caller, Error, FuncType, Linker, Memory, MemoryType, Module, Store, TypedResumableCall, Val, ValType};
+use wasmi::{Caller, Error, FuncType, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedResumableCall, Val, ValType};
 
 /// 中断して答えるメモリのアクセス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +47,8 @@ pub enum Failure {
     BadCall(BadCall),
     /// 状態の記憶が読めない。
     State,
+    /// つなぎの表の欄を空にできなかった。
+    Unlink,
 }
 
 impl From<Error> for Failure {
@@ -69,6 +73,12 @@ pub struct Wasmi {
     linker: Linker<()>,
     store: Store<()>,
     memory: Memory,
+    /// つなぎの表 `env.links`。
+    links: Table,
+    /// 関数を置いた欄 (外すときに空にする)。
+    linked: Vec<u32>,
+    /// つなぎを外せなかった (以後は呼ばない)。
+    broken: bool,
     /// 返されていない module の数。
     live: usize,
     /// 作り直してから読み込んだ module の Wasm のバイト数。
@@ -113,6 +123,8 @@ impl Wasmi {
         let memory = Memory::new(&mut store, MemoryType::new(1, None))?;
         let mut linker = Linker::new(&engine);
         linker.define("env", "state", memory)?;
+        let links = Table::new(&mut store, TableType::new(RefType::Func, LINK_SLOTS, Some(LINK_SLOTS)), Ref::Func(Nullable::Null))?;
+        linker.define("env", "links", links)?;
         for import in Import::ALL {
             let (params, results) = import.arity();
             let ty = FuncType::new(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
@@ -136,7 +148,7 @@ impl Wasmi {
                 | Import::Pushed => arith(import, params, results),
             })?;
         }
-        Ok(Wasmi { engine, linker, store, memory, live: 0, held: 0 })
+        Ok(Wasmi { engine, linker, store, memory, links, linked: Vec::new(), broken: false, live: 0, held: 0 })
     }
 
     fn scratch(&self, len: u32) -> Result<core::ops::Range<usize>, Failure> {
@@ -148,25 +160,56 @@ impl Wasmi {
         Ok(start..end)
     }
 
-    /// 中断したアクセスにゲストのメモリで答え、`store` の結果を返す。
-    fn answer<B: Backing>(&mut self, access: Access, bus: &mut B, code: Running, fault: &mut Option<MemFault>) -> Result<i32, Failure> {
+    /// 状態の記憶の `at` からの 4 バイト。
+    fn word(&self, at: u32) -> Result<u32, Failure> {
+        let start = usize::try_from(at).map_err(|_| Failure::State)?;
+        let bytes = self.memory.data(&self.store).get(start..start.saturating_add(4)).ok_or(Failure::State)?;
+        Ok(u32::from_le_bytes(bytes.try_into().map_err(|_| Failure::State)?))
+    }
+
+    /// 中断したアクセスにゲストのメモリで答え、`store` の結果を返す。書き込みは、状態の記憶の
+    /// [`RUNNING`] が指すブロック (入口のブロック `code` か、`chain` につないだブロック) に照らす。
+    /// 見張った頁を書いたら、その場でつなぎを全て外して `unlinked` を立てる。
+    fn answer<B: Backing>(&mut self, access: Access, bus: &mut B, code: Running, chain: &Chain, out: &mut Out) -> Result<i32, Failure> {
         let range = self.scratch(access.len)?;
-        let written = if access.load {
+        if access.load {
             let mut buffer = vec![0; range.len()];
             let read = bus.load(access.addr, &mut buffer);
-            if read.is_ok() {
-                self.memory.data_mut(&mut self.store).get_mut(range).ok_or(Failure::State)?.copy_from_slice(&buffer);
+            match read {
+                Ok(()) => self.memory.data_mut(&mut self.store).get_mut(range).ok_or(Failure::State)?.copy_from_slice(&buffer),
+                Err(error) => out.fault = Some(error),
             }
-            read
-        } else {
-            let buffer = self.memory.data(&self.store).get(range).ok_or(Failure::State)?.to_vec();
-            bus.store(access.addr, &buffer)
-        };
-        if let Err(error) = written {
-            *fault = Some(error);
+            return Ok(i32::from(read.is_err()));
         }
-        Ok(if access.load { i32::from(written.is_err()) } else { Stored::of(&written, access.addr, access.len, code, bus).number() })
+        let running = self.word(RUNNING)?;
+        let running = if running == code.span.start { code } else { chain.running(running).ok_or(Failure::State)? };
+        let buffer = self.memory.data(&self.store).get(range).ok_or(Failure::State)?.to_vec();
+        let watched = bus.watched_writes();
+        let written = bus.store(access.addr, &buffer);
+        if bus.watched_writes() != watched {
+            self.clear()?;
+            out.unlinked = true;
+        }
+        if let Err(error) = written {
+            out.fault = Some(error);
+        }
+        Ok(Stored::of(&written, access.addr, access.len, running, bus).number())
     }
+
+    /// つなぎの表の置いた欄を全て空にする。
+    fn clear(&mut self) -> Result<(), Failure> {
+        for slot in core::mem::take(&mut self.linked) {
+            self.links.set(&mut self.store, u64::from(slot), Ref::Func(Nullable::Null)).map_err(|error| Failure::Wasmi(Error::from(error)))?;
+        }
+        Ok(())
+    }
+}
+
+/// 一度の呼び出しの間に答えから分かったこと。
+#[derive(Default)]
+struct Out {
+    fault: Option<MemFault>,
+    unlinked: bool,
 }
 
 impl<B: Backing> Engine<B> for Wasmi {
@@ -196,24 +239,45 @@ impl<B: Backing> Engine<B> for Wasmi {
         self.held
     }
 
-    fn call(&mut self, module: &Instance, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running) -> Result<Called, Failure> {
+    fn link(&mut self, start: u32, module: &Instance) -> Result<(), Failure> {
+        let slot = abi::link_slot(start);
+        let run = module.get_func(&self.store, "run").ok_or(Failure::State)?;
+        let tag = usize::try_from(LINK_TAGS.saturating_add(slot.saturating_mul(4))).map_err(|_| Failure::State)?;
+        self.memory.data_mut(&mut self.store).get_mut(tag..tag.saturating_add(4)).ok_or(Failure::State)?.copy_from_slice(&start.to_le_bytes());
+        self.links.set(&mut self.store, u64::from(slot), Ref::Func(Nullable::Val(run))).map_err(|error| Failure::Wasmi(Error::from(error)))?;
+        self.linked.push(slot);
+        Ok(())
+    }
+
+    fn unlink(&mut self) {
+        // 空にできなかったら (欄の番号か関数の型が表に合わない)、以後の呼び出しは全て失敗にする
+        // (つないだままのブロックへ移らせない)。
+        if self.clear().is_err() {
+            self.broken = true;
+        }
+    }
+
+    fn call(&mut self, module: &Instance, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, Failure> {
+        if self.broken {
+            return Err(Failure::Unlink);
+        }
         let state = abi::encode(cpu);
         self.memory.data_mut(&mut self.store).get_mut(..STATE_LEN).ok_or(Failure::State)?.copy_from_slice(&state);
         let run = module.get_typed_func::<i64, i32>(&self.store, "run")?;
-        let mut fault = None;
+        let mut out = Out::default();
         let mut call = run.call_resumable(&mut self.store, i64::try_from(budget).unwrap_or(i64::MAX))?;
         let number = loop {
             match call {
                 TypedResumableCall::Finished(number) => break number,
                 TypedResumableCall::HostTrap(trap) => {
                     let access = *trap.host_error().downcast_ref::<Access>().ok_or(Failure::State)?;
-                    let status = self.answer(access, bus, code, &mut fault)?;
+                    let status = self.answer(access, bus, code, chain, &mut out)?;
                     call = trap.resume(&mut self.store, &[Val::I32(status)])?;
                 }
                 TypedResumableCall::OutOfFuel(_) => return Err(Failure::State),
             }
         };
         let returned = abi::decode(self.memory.data(&self.store).get(..STATE_LEN).ok_or(Failure::State)?, cpu).ok_or(Failure::State)?;
-        Ok(Called { code: number, steps: returned.steps, trap: returned.trap, fault })
+        Ok(Called { code: number, steps: returned.steps, trap: returned.trap, fault: out.fault, unlinked: out.unlinked })
     }
 }

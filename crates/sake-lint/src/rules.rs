@@ -274,18 +274,16 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
+        id: "jit-link",
+        about: "つないで移ったブロックの書き込みは走っているブロックに照らし、見張った頁を書いたらつなぎを外し、module を返す前に外す",
+        check: crate::link::jit_link,
+        breaks: &[crate::link::entry_only, crate::link::kept_links, crate::link::no_running, crate::link::linked_across_runs, crate::link::release_linked],
+    },
+    Rule {
         id: "weekly-checks",
         about: "週次のジョブが fuzz の全ての対象と製品のコードの変異試験を走らせ、結果を Issue にする",
         check: weekly::weekly_checks,
-        breaks: &[
-            |repo| repo.edit(weekly::WEEKLY, |text| text.replace("target: [decode, pe, gate]", "target: [decode, gate]")),
-            |repo| repo.append(weekly::FUZZ_MANIFEST, "[[bin]]\nname = \"extra\"\npath = \"fuzz_targets/extra.rs\""),
-            |repo| repo.edit(weekly::WEEKLY, |text| text.replace("run: scripts/ci/weekly-report.sh", "run: true")),
-            |repo| repo.edit(weekly::WEEKLY, |text| text.replace("  schedule:\n", "  push:\n")),
-            |repo| repo.edit(weekly::MUTANTS, |text| text.replace(", \"crates/sake/src/**/*.rs\"", "")),
-            |repo| repo.edit(weekly::WEEKLY, |text| text.replace(&["weekly-report.sh rep", "orts 16"].concat(), "weekly-report.sh reports 15")),
-            |repo| repo.edit("scripts/ci/weekly-report.sh", |text| text.replace(&["[ -z \"$miss", "ing\" ] && "].concat(), "")),
-        ],
+        breaks: &weekly::BREAKS,
     },
     Rule {
         id: "required-lints",

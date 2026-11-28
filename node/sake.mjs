@@ -6,13 +6,17 @@
 //
 // 翻訳したブロックは V8 が `WebAssembly.Instance` にする。ブロックのメモリと演算の import は
 // 受け口の module を通して sake_node.wasm の関数を直に呼ぶ。状態の記憶 (abi.rs の STATE_LEN バイト) はブロックごとの
-// 記憶へ、呼ぶ前に写し、返った後に写し戻す。
+// 記憶へ、呼ぶ前に写し、返った後に写し戻す。つなぎの表 (abi.rs の LINK_SLOTS 欄の funcref の表) と
+// 欄の印 (状態の記憶の LINK_TAGS から) は jit_link が置き、jit_unlink が全て空にする。
 
 import fs from "node:fs";
 import path from "node:path";
 
-const STATE_LEN = 96;
+const STATE_LEN = 100;
 const SCRATCH = 64;
+const RUNNING = 96;
+const LINK_SLOTS = 256;
+const LINK_TAGS = 1024;
 const SCRATCH_LEN = 32;
 const STATE_WORDS = STATE_LEN / 4;
 
@@ -64,6 +68,10 @@ export class Sake {
     this.sleeper = new Int32Array(new SharedArrayBuffer(4));
     this.stateMemory = new WebAssembly.Memory({ initial: 1 });
     this.stateWords = new Int32Array(this.stateMemory.buffer, 0, STATE_LEN / 4);
+    this.tags = new Int32Array(this.stateMemory.buffer, LINK_TAGS, LINK_SLOTS);
+    this.links = new WebAssembly.Table({ element: "anyfunc", initial: LINK_SLOTS, maximum: LINK_SLOTS });
+    // 関数を置いた欄 (jit_unlink が空にする)。
+    this.linked = [];
     this.instantiateNanos = 0n;
     // ブロックの呼び出しの数 (メモリと演算の呼び出しは sake_node.wasm が数えて報告に書く)。
     this.counts = { call: 0 };
@@ -101,7 +109,8 @@ export class Sake {
       const scratch = new Uint8Array(state.buffer, SCRATCH, SCRATCH_LEN);
       if (len > SCRATCH_LEN) return -1;
       if (!load) this.bytes(exports.sake_jit_scratch(), len).set(scratch.subarray(0, len));
-      const status = exports.sake_jit_memory(load ? 1 : 0, addr, len);
+      const running = new Int32Array(state.buffer, RUNNING, 1)[0];
+      const status = exports.sake_jit_memory(load ? 1 : 0, addr, len, running);
       if (load && status === 0) scratch.set(this.bytes(exports.sake_jit_scratch(), len));
       return status;
     };
@@ -110,7 +119,7 @@ export class Sake {
       sake: { jit_packed: exports.sake_jit_packed, jit_load: exports.sake_jit_load, jit_store: exports.sake_jit_store },
       env: { state, load_block: block(true), store_block: block(false) },
     });
-    return { env: { state, ...adapter.exports } };
+    return { env: { state, links: this.links, ...adapter.exports } };
   }
 
   // 状態の記憶を 4 バイトずつ写す (Rust の側の State は 4 バイトの境にある)。
@@ -195,6 +204,18 @@ export class Sake {
         this.liveBytes -= this.blockBytes[index];
         this.blockBytes[index] = 0;
         this.freeBlocks.push(index);
+      },
+      jit_link: (index, slot, start) => {
+        const block = this.blocks[index];
+        if (block === undefined || slot >= LINK_SLOTS) return -1;
+        this.links.set(slot, block.exports.run);
+        this.tags[slot] = start;
+        this.linked.push(slot);
+        return 0;
+      },
+      jit_unlink: () => {
+        for (const slot of this.linked) this.links.set(slot, null);
+        this.linked = [];
       },
       jit_call: (index, statePtr, budget) => {
         const block = this.blocks[index];

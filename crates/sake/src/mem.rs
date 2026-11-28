@@ -4,7 +4,7 @@
 //! [`Memory`] は、アクセスのたびに [`kome::Kernel::translate`] で実体の中の位置を引く。
 //! 一度のアクセスは、範囲の全部が成功するか、何も変えずに失敗するかのどちらかである。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Access, BackingId, Kernel, MemFaultKind, ProcessId};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
@@ -19,6 +19,9 @@ pub struct Backings {
     bytes: BTreeMap<BackingId, Vec<u8>>,
     /// (実体、実体の中の頁) ごとの書き込みの数。書いたことの無い頁は 0。
     writes: BTreeMap<(BackingId, u64), u64>,
+    /// 見張っている (実体、実体の中の頁) と、それらへの書き込みの数 (つないだブロックの書き換えの検出)。
+    watched: BTreeSet<(BackingId, u64)>,
+    watched_writes: u64,
     /// 確保してあるバイト数の合計と、その最大。
     total: u64,
     peak: u64,
@@ -49,6 +52,7 @@ impl Backings {
     /// 内容を解放する。確保してあったかを返す。
     pub fn remove(&mut self, backing: BackingId) -> bool {
         self.writes.retain(|(owner, _), _| *owner != backing);
+        self.watched.retain(|(owner, _)| *owner != backing);
         let Some(old) = self.bytes.remove(&backing) else { return false };
         self.total = self.total.saturating_sub(len64(old.len()));
         true
@@ -83,6 +87,9 @@ impl Backings {
         for page in (offset >> PAGE_BITS)..=last {
             let count = self.writes.entry((backing, page)).or_insert(0);
             *count = count.saturating_add(1);
+            if self.watched.contains(&(backing, page)) {
+                self.watched_writes = self.watched_writes.saturating_add(1);
+            }
         }
     }
 
@@ -154,6 +161,26 @@ impl<'a> Memory<'a> {
     #[must_use]
     pub const fn fault(&self) -> Option<kome::MemFault> {
         self.fault
+    }
+
+    /// 頁 `page` に見えている実体の部分を (実体、実体の中の位置、バイト数) で順に `each` へ渡す。
+    /// kome がこのプロセスを知らなければ失敗する。
+    fn pieces(&self, page: u32, mut each: impl FnMut(BackingId, u64, u64)) -> Result<(), kome::Error> {
+        let first = u64::from(page) << PAGE_BITS;
+        let last = first.saturating_add((1 << PAGE_BITS) - 1);
+        let mut at = first;
+        while at <= last {
+            let next = self.kernel.next_mapping(self.process, kome::GuestAddr::new(at))?;
+            let Some(mapping) = next.filter(|mapping| mapping.range().start().get() <= last) else { break };
+            let start = mapping.range().start().get().max(at);
+            let end = mapping.range().last().get().min(last);
+            if let kome::MapSource::Backing { backing, offset } = mapping.source() {
+                let skipped = start.saturating_sub(mapping.range().start().get());
+                each(backing, offset.get().saturating_add(skipped), end.saturating_sub(start).saturating_add(1));
+            }
+            at = end.saturating_add(1);
+        }
+        Ok(())
     }
 
     fn fail(&mut self, broken: MemoryBroken, addr: u32, access: exec::Access) -> MemFault {
@@ -292,23 +319,37 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
     fn generation(&self, page: u32) -> Generation {
         let unknown = Generation { map: u64::MAX, contents: u64::MAX };
         let Ok(map) = self.kernel.map_generation(self.process) else { return unknown };
-        let first = u64::from(page) << PAGE_BITS;
-        let last = first.saturating_add((1 << PAGE_BITS) - 1);
         let mut contents = 0u64;
-        let mut at = first;
-        while at <= last {
-            let Ok(next) = self.kernel.next_mapping(self.process, kome::GuestAddr::new(at)) else { return unknown };
-            let Some(mapping) = next.filter(|mapping| mapping.range().start().get() <= last) else { break };
-            let start = mapping.range().start().get().max(at);
-            let end = mapping.range().last().get().min(last);
-            if let kome::MapSource::Backing { backing, offset } = mapping.source() {
-                let skipped = start.saturating_sub(mapping.range().start().get());
-                let len = end.saturating_sub(start).saturating_add(1);
-                contents = contents.saturating_add(self.backings.written(backing, offset.get().saturating_add(skipped), len));
-            }
-            at = end.saturating_add(1);
+        let walked = self.pieces(page, |backing, offset, len| {
+            contents = contents.saturating_add(self.backings.written(backing, offset, len));
+        });
+        if walked.is_err() {
+            return unknown;
         }
         Generation { map: map.get(), contents }
+    }
+
+    /// 頁 `page` に見えている実体の頁を見張る。kome がこのプロセスを知らないなら何も見張らない
+    /// (その頁の世代は [`Self::generation`] がどれとも違う値で返し、ブロックは入口で捨てられる)。
+    fn watch(&mut self, page: u32) {
+        let mut seen = Vec::new();
+        if self.pieces(page, |backing, offset, len| seen.push((backing, offset, len))).is_err() {
+            return;
+        }
+        for (backing, offset, len) in seen {
+            let last = offset.saturating_add(len.saturating_sub(1)) >> PAGE_BITS;
+            for at in (offset >> PAGE_BITS)..=last {
+                self.backings.watched.insert((backing, at));
+            }
+        }
+    }
+
+    fn unwatch(&mut self) {
+        self.backings.watched.clear();
+    }
+
+    fn watched_writes(&self) -> u64 {
+        self.backings.watched_writes
     }
 
     /// 実行の識別 (ホストが実行ごとに出す) とプロセス。

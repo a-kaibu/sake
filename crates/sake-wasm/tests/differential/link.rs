@@ -1,0 +1,152 @@
+//! つなぎ: ブロックが Next で抜ける EIP のブロックへ、ホストへ返らずに末尾呼び出しで移る。どの実行量・
+//! 境界でも、つないだブロックが書き込みでほかのつないだブロック (別名の頁からも) や自分の命令を変えても、
+//! 参照実行器と同じに動く。
+
+use sake_cpu::Reg;
+use sake_cpu::exec::{Bus, Exit, Gate};
+use sake_cpu::inst::Trap;
+use sake_wasm::dispatch::Limits;
+
+use super::harness::{ALIAS, CODE, Ram, jit, program, same_for};
+
+/// `at` にある `len` バイトの分岐 (最後の 4 バイトが相対の位置) から `to` への位置。
+fn rel32(at: u32, len: u32, to: u32) -> [u8; 4] {
+    to.wrapping_sub(at.wrapping_add(len)).to_le_bytes()
+}
+
+/// `at` から `to` への `jmp rel32` (5 バイト)。
+fn jmp(at: u32, to: u32) -> [u8; 5] {
+    let [a, b, c, d] = rel32(at, 5, to);
+    [0xE9, a, b, c, d]
+}
+
+/// `ram` の `at` にバイトを置く (ゲストの書き込みと同じ経路で、世代も進める)。
+fn put(ram: &mut Ram, at: u32, bytes: &[u8]) {
+    ram.store(at, bytes).unwrap();
+}
+
+/// 呼び出し・戻り (間接)・条件分岐・レジスタへの間接の分岐を含む 50 周の繰り返し:
+///
+/// ```text
+/// CODE+0:  mov ecx, 50
+/// CODE+5:  call f          ; 周の先頭
+/// CODE+10: dec ecx
+/// CODE+11: jnz CODE+5
+/// CODE+13: mov eax, CODE+23
+/// CODE+18: jmp eax
+/// CODE+20: f: add edx, ecx
+/// CODE+22: ret
+/// CODE+23: hlt
+/// ```
+fn calls_and_returns() -> [u8; 24] {
+    let end = (CODE + 23).to_le_bytes();
+    [
+        0xB9, 50, 0, 0, 0, 0xE8, 10, 0, 0, 0, 0x49, 0x75, 0xF8, 0xB8, end[0], end[1], end[2], end[3], 0xFF, 0xE0, 0x01, 0xCA, 0xC3, 0xF4,
+    ]
+}
+
+/// 全ての実行量で、つないだブロックの繰り返しが参照実行器と同じ所で止まる。終わりまで走らせると、
+/// ホストからの呼び出しは周の数よりずっと少ない (ブロックからブロックへ直に移った)。
+#[test]
+fn chained_calls_returns_and_jumps_match_at_every_budget() {
+    let (ram, cpu) = program(&calls_and_returns());
+    let mut translator = jit(Limits::DEFAULT);
+    for budget in 0..=260 {
+        same_for(&mut translator, &ram, cpu, None, budget);
+    }
+    let before = translator.stats().calls;
+    let (ran, after) = same_for(&mut translator, &ram, cpu, None, 1000);
+    assert_eq!(ran.exit, Exit::Trap(Trap::Privileged));
+    assert_eq!(after.reg(Reg::Edx), (1..=50).sum::<u32>());
+    let calls = translator.stats().calls.wrapping_sub(before);
+    // 50 周 × 3 ブロック (呼び出し・f・戻った先) を、つながなければ 150 回以上呼ぶ。
+    assert!(calls < 10, "ホストから {calls} 回呼んだ");
+}
+
+/// 境界の中の EIP へは、つないだブロックからも移らない (前の実行でつないだブロックがあっても)。
+#[test]
+fn a_gate_stops_chained_blocks() {
+    let (ram, cpu) = program(&calls_and_returns());
+    let mut translator = jit(Limits::DEFAULT);
+    same_for(&mut translator, &ram, cpu, None, 1000);
+    let f = CODE + 20;
+    for budget in [3, 4, 50, 1000] {
+        let (ran, stopped) = same_for(&mut translator, &ram, cpu, Some(Gate { first: f, last: f }), budget);
+        if budget > 3 {
+            assert_eq!((ran.exit, stopped.eip), (Exit::Gate(f), f));
+        }
+    }
+}
+
+/// 周ごとに、ブロック B が別の頁のブロック C の即値を書き換え (`write` へ、`cl` を)、C へ移る。C は前の周で
+/// つないである。B の書き込みでつなぎを外さないと、C の古い翻訳へ移ってしまう。
+///
+/// `a` (CODE) から B へ、B から C へ、C から B へ: `mov ecx, 5`; B: `mov [write], cl; jmp C`;
+/// C: `add edx, imm8; dec ecx; jnz B; hlt`。
+fn rewrites_the_next_block(b: u32, c: u32, write: u32) -> (Ram, sake_cpu::Cpu) {
+    let (mut ram, cpu) = program(&[0xB9, 5, 0, 0, 0]);
+    put(&mut ram, CODE + 5, &jmp(CODE + 5, b));
+    let [w0, w1, w2, w3] = write.to_le_bytes();
+    put(&mut ram, b, &[0x88, 0x0D, w0, w1, w2, w3]);
+    put(&mut ram, b.wrapping_add(6), &jmp(b.wrapping_add(6), c));
+    let [r0, r1, r2, r3] = rel32(c.wrapping_add(4), 6, b);
+    put(&mut ram, c, &[0x83, 0xC2, 0x00, 0x49, 0x0F, 0x85, r0, r1, r2, r3, 0xF4]);
+    (ram, cpu)
+}
+
+/// 書き換えられた C を、書き換えた後の即値で走らせる (5 + 4 + 3 + 2 + 1)。
+fn runs_the_rewritten_block(ram: &Ram, cpu: sake_cpu::Cpu) {
+    let mut translator = jit(Limits::DEFAULT);
+    for budget in 0..=40 {
+        same_for(&mut translator, ram, cpu, None, budget);
+    }
+    let (ran, after) = same_for(&mut translator, ram, cpu, None, 1000);
+    assert_eq!((ran.exit, after.reg(Reg::Edx)), (Exit::Trap(Trap::Privileged), 15));
+}
+
+#[test]
+fn a_chained_store_into_another_linked_block_unlinks_it() {
+    let c = CODE + 0x1000;
+    let (ram, cpu) = rewrites_the_next_block(CODE + 0x10, c, c.wrapping_add(2));
+    runs_the_rewritten_block(&ram, cpu);
+}
+
+/// 同じ実体の別名の頁から書いても、つないだブロックの頁の書き込みとして外す。
+#[test]
+fn a_chained_store_through_an_alias_unlinks_the_block_it_rewrites() {
+    let c = CODE + 0x10;
+    let (mut ram, cpu) = rewrites_the_next_block(CODE + 0x1000, c, ALIAS + 0x12);
+    ram.alias = Some(ALIAS);
+    runs_the_rewritten_block(&ram, cpu);
+}
+
+/// つないで移ったブロックが自分の次の命令を書き換えると、書き換えた後の命令を実行する (書き込みは、
+/// 入口のブロックではなく、走っているブロックの命令に照らす)。
+///
+/// ```text
+/// CODE+0:      mov ecx, 5; jmp L
+/// L=CODE+0x10: sub esi, 0x1000; dec ecx; jz end; jmp B
+/// end:         hlt
+/// B=CODE+0x1000: mov byte [esi], 0x40; nop; jmp L
+/// ```
+///
+/// ESI は 0x6003 から周ごとに 0x1000 減り、4 周目に B の NOP (B+3) を指して INC EAX にする。それまでの
+/// 周の書き込みはデータの頁へ行くので、4 周目の B はつないで移ったブロックである。
+#[test]
+fn a_chained_block_that_rewrites_itself_runs_the_new_instruction() {
+    let (l, b) = (CODE + 0x10, CODE + 0x1000);
+    let (mut ram, mut cpu) = program(&[0xB9, 5, 0, 0, 0]);
+    put(&mut ram, CODE + 5, &jmp(CODE + 5, l));
+    put(&mut ram, l, &[0x81, 0xEE, 0x00, 0x10, 0x00, 0x00, 0x49, 0x74, 0x05]);
+    put(&mut ram, l.wrapping_add(9), &jmp(l.wrapping_add(9), b));
+    put(&mut ram, l.wrapping_add(14), &[0xF4]);
+    put(&mut ram, b, &[0xC6, 0x06, 0x40, 0x90]);
+    put(&mut ram, b.wrapping_add(4), &jmp(b.wrapping_add(4), l));
+    cpu.set_reg(Reg::Esi, b.wrapping_add(3 + 0x4000));
+    let mut translator = jit(Limits::DEFAULT);
+    for budget in 0..=40 {
+        same_for(&mut translator, &ram, cpu, None, budget);
+    }
+    let (ran, after) = same_for(&mut translator, &ram, cpu, None, 1000);
+    assert_eq!((ran.exit, after.reg(Reg::Eax)), (Exit::Trap(Trap::Privileged), 1));
+}

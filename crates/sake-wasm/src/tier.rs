@@ -217,11 +217,11 @@ impl Tier<'_> {
             self.op(Instruction::LocalGet(local(state.eip)));
             self.op(Instruction::I32Store(at_state(abi::EIP)));
         }
-        self.konst(0);
-        self.op(Instruction::LocalGet(DONE));
-        self.op(Instruction::I64Const(i64::from(steps)));
-        self.op(Instruction::I64Add);
-        self.op(Instruction::I64Store(at(abi::STEPS, 3)));
+        let used = [Instruction::LocalGet(DONE), Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
+        crate::emit::add_steps(&mut self.code, &used);
+        if let (Some(state), Code::Next) = (state, code) {
+            crate::emit::chain(&mut self.code, local(state.eip), &used, self.status);
+        }
         self.op(Instruction::I32Const(code.number()));
         self.op(Instruction::Return);
     }
@@ -343,6 +343,7 @@ pub fn module(block: &Block) -> Option<Vec<u8>> {
             *slot = kept;
         }
     }
+    crate::emit::enter(&mut tier.code, block.start);
     for (index, offset) in STATE_SLOTS {
         tier.konst(0);
         tier.op(Instruction::I32Load(at_state(offset)));

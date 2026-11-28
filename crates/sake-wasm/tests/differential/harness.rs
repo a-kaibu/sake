@@ -16,13 +16,24 @@ pub(super) const GATE: Gate = Gate { first: 0x2F00, last: 0x2FFF };
 const _: () = assert!(sake_harness::PAGE_BITS == PAGE_BITS);
 
 /// 差分試験のメモリ ([`sake_harness::Ram`]) に、メモリの識別 ([`Backing::space`]) を足したもの。
-/// 頁ごとの世代は、書き込みのたびに増える。
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// 頁ごとの世代は、書き込みのたびに増える。見張った頁 ([`Backing::watch`]) は、別名の頁を含めて
+/// 世代が増えた書き込みを数える。比べるのは内容と識別だけ (見張りは翻訳の側の都合)。
+#[derive(Clone, Debug)]
 pub(super) struct Ram {
     pub(super) mem: sake_harness::Ram,
     /// メモリの識別。
     pub(super) space: u64,
+    watched: std::collections::BTreeSet<u32>,
+    watched_writes: u64,
 }
+
+impl PartialEq for Ram {
+    fn eq(&self, other: &Ram) -> bool {
+        self.mem == other.mem && self.space == other.space
+    }
+}
+
+impl Eq for Ram {}
 
 impl std::ops::Deref for Ram {
     type Target = sake_harness::Ram;
@@ -49,12 +60,24 @@ impl Backing for Ram {
     fn space(&self) -> Space {
         Space(self.space, 0)
     }
+
+    fn watch(&mut self, page: u32) {
+        self.watched.insert(page);
+    }
+
+    fn unwatch(&mut self) {
+        self.watched.clear();
+    }
+
+    fn watched_writes(&self) -> u64 {
+        self.watched_writes
+    }
 }
 
 impl Ram {
     /// 全て 0 のメモリ。
     pub(super) fn new(code_writable: bool) -> Ram {
-        Ram { mem: sake_harness::Ram::new(code_writable), space: 0 }
+        Ram { mem: sake_harness::Ram::new(code_writable), space: 0, watched: std::collections::BTreeSet::new(), watched_writes: 0 }
     }
 
     /// `addr` の頁の世代。
@@ -73,7 +96,13 @@ impl Bus for Ram {
     }
 
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        self.mem.store(addr, data)
+        let before: Vec<u64> = self.watched.iter().map(|page| self.mem.generation(*page)).collect();
+        let stored = self.mem.store(addr, data);
+        let hit = self.watched.iter().zip(before).any(|(page, generation)| self.mem.generation(*page) != generation);
+        if hit {
+            self.watched_writes = self.watched_writes.wrapping_add(1);
+        }
+        stored
     }
 }
 
@@ -142,12 +171,17 @@ pub(super) fn program(code: &[u8]) -> (Ram, Cpu) {
 /// 参照実行器と統括で `ram` の上を `cpu` から (最大 100 命令) 実行し、終わり方・CPU・メモリが
 /// 同じであることを確かめる。終わり方と、実行した後の CPU を返す。
 pub(super) fn same(translator: &mut Jit, ram: &Ram, cpu: Cpu, gate: Option<Gate>) -> (Ran, Cpu) {
+    same_for(translator, ram, cpu, gate, 100)
+}
+
+/// [`same`] を、最大 `budget` 命令で。
+pub(super) fn same_for(translator: &mut Jit, ram: &Ram, cpu: Cpu, gate: Option<Gate>, budget: u64) -> (Ran, Cpu) {
     let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
-    let expected = run(&mut expected_cpu, &mut expected_ram, gate, 100);
+    let expected = run(&mut expected_cpu, &mut expected_ram, gate, budget);
     let (mut got_cpu, mut got_ram) = (cpu, ram.clone());
-    let got = translator.run(&mut got_cpu, &mut got_ram, gate, 100).unwrap();
-    assert_eq!((got, got_cpu), (expected, expected_cpu));
-    assert_eq!(got_ram, expected_ram);
+    let got = translator.run(&mut got_cpu, &mut got_ram, gate, budget).unwrap();
+    assert_eq!((got, got_cpu), (expected, expected_cpu), "実行量 {budget}");
+    assert_eq!(got_ram, expected_ram, "実行量 {budget}");
     (got, got_cpu)
 }
 

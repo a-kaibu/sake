@@ -13,10 +13,12 @@
 //!   引数 (足りない分は 0) で呼び、結果の語 `word` ([`pack`])。約束に合わない呼び出しなら負。
 //! - `sake.jit_load(addr, len) -> i64`: `len` が 1・2・4 の読み出し。値 (下位 32 ビット)、
 //!   失敗なら 1 << 32、約束に合わない呼び出しなら負。
-//! - `sake.jit_store(addr, len, value) -> i32`: `len` が 1・2・4 の書き込み。[`Stored`] の
-//!   番号、約束に合わない呼び出しなら負。
+//! - `sake.jit_store(addr, len, value, running) -> i32`: `len` が 1・2・4 の書き込み。`running` は
+//!   状態の記憶の [`RUNNING`] (書いたブロックの先頭。つないだブロックへ移った後でも、その書き込みを
+//!   照らすブロックが分かる)。[`Stored`] の番号、約束に合わない呼び出しなら負。
 //! - `env.load_block(addr, len) -> i32`・`env.store_block(addr, len) -> i32`: それ以外の長さの
-//!   読み書き。ブロックの import の `load`・`store` と同じ約束で、受け渡しの領域を使う。
+//!   読み書き。ブロックの import の `load`・`store` と同じ約束で、受け渡しの領域を使う (書き込みの
+//!   [`RUNNING`] はホストが状態の記憶から読む)。
 //! - 記憶 `env.state`: ブロックと同じ状態の記憶。読み出した値は受け渡しの領域へ書き、書き込む
 //!   値はそこから読む。
 //!
@@ -29,7 +31,7 @@ use wasm_encoder::{
     MemArg, MemoryType, Module, TypeSection, ValType,
 };
 
-use crate::abi::{Import, SCRATCH};
+use crate::abi::{Import, RUNNING, SCRATCH};
 use crate::helpers;
 
 /// 受け口が import する関数の名前 (module の名前、関数の名前)。関数の番号の順。
@@ -202,7 +204,7 @@ impl Packer {
 }
 
 fn scratch(align: u32) -> MemArg {
-    MemArg { offset: u64::from(SCRATCH), align, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None }
+    crate::emit::at(SCRATCH, align)
 }
 
 /// スタックの上の値が負なら trap する (値は残す)。`local` は同じ型の局所変数。
@@ -301,6 +303,8 @@ fn store(body: &mut Function) {
     body.instruction(&Instruction::I32Load(scratch(2)));
     body.instruction(&Instruction::End);
     body.instruction(&Instruction::End);
+    body.instruction(&Instruction::I32Const(0));
+    body.instruction(&Instruction::I32Load(crate::emit::at(RUNNING, 2)));
     body.instruction(&Instruction::Call(STORE));
     otherwise_block(body, STORE_BLOCK, 2);
 }
@@ -339,7 +343,7 @@ pub fn module() -> Vec<u8> {
     let host_types: [(&[ValType], &[ValType]); 5] = [
         (&[ValType::I32; 7], &[ValType::I64]),
         (&[ValType::I32; 2], &[ValType::I64]),
-        (&[ValType::I32; 3], &[ValType::I32]),
+        (&[ValType::I32; 4], &[ValType::I32]),
         (&[ValType::I32; 2], &[ValType::I32]),
         (&[ValType::I32; 2], &[ValType::I32]),
     ];

@@ -6,6 +6,7 @@
 //! - rewrite: 自分を書き換えるプログラム、ホストの書き込み、コードキャッシュの上限。
 //! - tier: 最適化の段へ上げたブロック (Guest SSA から作った Wasm)。
 //! - cache: 置き場の同一性 (別のメモリ・境界の変更・別名からの書き込み) と、実行器へ返した module。
+//! - link: ブロックからブロックへ直に移るつなぎ (直接・間接の分岐、書き換え、別名、境界、実行量)。
 
 #[cfg(test)]
 mod cache;
@@ -13,6 +14,8 @@ mod cache;
 mod harness;
 #[cfg(test)]
 mod kinds;
+#[cfg(test)]
+mod link;
 #[cfg(test)]
 mod rewrite;
 #[cfg(test)]

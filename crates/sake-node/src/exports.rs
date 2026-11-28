@@ -89,11 +89,11 @@ pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
     load_word(addr, len)
 }
 
-/// 受け口の `jit_store` (1・2・4 バイトの書き込み)。
+/// 受け口の `jit_store` (1・2・4 バイトの書き込み。`running` は書いたブロックの先頭)。
 #[unsafe(no_mangle)]
-pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32) -> i32 {
+pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     count(&MEMORY_CALLS);
-    store_word(addr, len, value)
+    store_word(addr, len, value, running)
 }
 
 /// メモリの import の受け渡しの領域。
@@ -103,11 +103,11 @@ pub extern "C" fn sake_jit_scratch() -> *mut u8 {
 }
 
 /// 受け口の `load_block`・`store_block` (1・2・4 でない長さ。受け渡しの領域を使う)。
-/// `load` が 0 でなければ読み、でなければ書く。
+/// `load` が 0 でなければ読み、でなければ先頭が `running` のブロックの書き込みとして書く。
 #[unsafe(no_mangle)]
-pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32) -> i32 {
+pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) -> i32 {
     count(&MEMORY_CALLS);
-    memory(load != 0, addr, len)
+    memory(load != 0, addr, len, running)
 }
 
 fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {

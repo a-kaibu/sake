@@ -91,6 +91,9 @@ pub fn node_contract(repo: &Repo, report: &mut Report) {
     let pairs = [
         ("const STATE_LEN = ", abi, "pub const STATE_LEN: usize = "),
         ("const SCRATCH = ", abi, "pub const SCRATCH: u32 = "),
+        ("const RUNNING = ", abi, "pub const RUNNING: u32 = "),
+        ("const LINK_SLOTS = ", abi, "pub const LINK_SLOTS: u32 = "),
+        ("const LINK_TAGS = ", abi, "pub const LINK_TAGS: u32 = "),
         ("const SCRATCH_LEN = ", repo.text(ENGINE_RS), "pub const SCRATCH_LEN: usize = "),
         ("const SCRATCH_LEN = ", abi, "pub const SCRATCH_BYTES: u32 = "),
     ];
@@ -172,5 +175,5 @@ pub(crate) fn missing_export(repo: &mut Repo) {
 
 /// 自己試験: 状態の記憶の大きさが食い違う。
 pub(crate) fn state_size(repo: &mut Repo) {
-    repo.edit(SAKE_MJS, |text| text.replace("const STATE_LEN = 96;", "const STATE_LEN = 92;"));
+    repo.edit(SAKE_MJS, |text| text.replace("const STATE_LEN = 100;", "const STATE_LEN = 96;"));
 }

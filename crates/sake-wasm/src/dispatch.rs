@@ -50,6 +50,37 @@ pub trait Backing: Bus {
     fn generation(&self, page: u32) -> Generation;
     /// このメモリの識別。
     fn space(&self) -> Space;
+    /// 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁への書き込みは (どの別名の
+    /// アドレスからでも) [`Backing::watched_writes`] を増やす。
+    fn watch(&mut self, page: u32);
+    /// 見張りを全て外す。
+    fn unwatch(&mut self);
+    /// 見張った実体の頁への書き込みの数 (増えたかだけを比べる)。
+    fn watched_writes(&self) -> u64;
+}
+
+/// つないだブロック: 先頭の EIP から、実行中のブロックの命令 ([`Running`])。実行器は、状態の記憶の
+/// [`crate::abi::RUNNING`] でここを引いて、つないだ先のブロックの書き込みを照らす。
+#[derive(Debug, Default)]
+pub struct Chain {
+    /// つないだことのあるブロック (欄を後のブロックに取られても残す。書き込みを照らすのに使う)。
+    running: BTreeMap<u32, Running>,
+    /// 欄ごとの、いま欄を持つブロックの先頭。
+    slots: BTreeMap<u32, u32>,
+}
+
+impl Chain {
+    /// 先頭が `start` のつないだブロックの命令。つないでいなければ `None`。
+    #[must_use]
+    pub fn running(&self, start: u32) -> Option<Running> {
+        self.running.get(&start).copied()
+    }
+
+    /// 何もつないでいない。
+    fn clear(&mut self) {
+        self.running.clear();
+        self.slots.clear();
+    }
 }
 
 /// 頁の大きさのビット数。
@@ -116,8 +147,15 @@ pub trait Engine<B: Backing> {
     /// `run(budget)` を呼ぶ。状態の記憶は [`crate::abi::encode`] で作り、返った後に
     /// [`crate::abi::decode`] で `cpu` へ戻す。メモリの import は `bus` で答え、最後に失敗した
     /// アクセスを返す。`store` の結果は [`crate::abi::Stored::of`] で、実行中のブロックの命令
-    /// `code` に照らして作る。
-    fn call(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running) -> Result<Called, Self::Error>;
+    /// (状態の記憶の [`crate::abi::RUNNING`] を `chain` で引いたもの。つないでいないなら入口の
+    /// ブロックの `code`) に照らして作る。書き込みが見張った頁を書いたら ([`Backing::watched_writes`]
+    /// が増えたら)、その場で全てのつなぎを外し、[`Called::unlinked`] を立てる。
+    fn call(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, Self::Error>;
+    /// 先頭が `start` のブロック `module` を、つなぎの表の欄 [`crate::abi::link_slot`] に置き、
+    /// 欄の印を `start` にする (その欄にあった別のブロックは外れる)。
+    fn link(&mut self, start: u32, module: &Self::Module) -> Result<(), Self::Error>;
+    /// つなぎの表の欄を全て空にする。
+    fn unlink(&mut self);
     /// 置き場から外した module を返す。返した module は二度と呼ばない。
     fn release(&mut self, module: Self::Module);
     /// 実行器が持っている module の Wasm のバイト数 (返された後もまだ解放していない分を含む)。
@@ -135,6 +173,8 @@ pub struct Called {
     pub trap: (i32, i32),
     /// 最後に失敗したメモリのアクセス。
     pub fault: Option<MemFault>,
+    /// 書き込みが見張った頁を書いたので、呼び出しの途中でつなぎを全て外した。
+    pub unlinked: bool,
 }
 
 /// 統括の失敗 (生成したコードか実行器の誤り)。
@@ -183,6 +223,8 @@ pub struct Translator<E, M> {
     bytes: usize,
     /// 置いたブロックを翻訳したメモリ。
     space: Option<Space>,
+    /// この実行 ([`Translator::run`] の一度) の間につないだブロック。
+    chain: Chain,
     stats: Stats,
 }
 
@@ -190,7 +232,7 @@ impl<E, M> Translator<E, M> {
     /// `engine` で動かす。
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
         let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0 };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, stats }
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, stats }
     }
 
     /// 実行した命令の内訳。
@@ -228,10 +270,45 @@ impl<E, M> Translator<E, M> {
 }
 
 impl<E, M> Translator<E, M> {
+    /// つなぎを全て外す (module を返す前、置き場が変わる前)。
+    fn unlink<B: Backing>(&mut self)
+    where
+        E: Engine<B, Module = M>,
+    {
+        if !self.chain.slots.is_empty() {
+            self.engine.unlink();
+        }
+        self.chain.clear();
+    }
+
+    /// 入口から入るブロック `start` を、数え終えていれば (baseline のまま走った回数を数えていなければ)
+    /// つなぐ。境界と世代は呼び出し側が確かめてある。
+    fn link<B: Backing>(&mut self, bus: &mut B, start: u32) -> Result<(), Broken<E::Error>>
+    where
+        E: Engine<B, Module = M>,
+    {
+        let slot = crate::abi::link_slot(start);
+        if self.chain.slots.get(&slot) == Some(&start) {
+            return Ok(());
+        }
+        let Some(entry) = self.blocks.get(&start) else { return Ok(()) };
+        if matches!(entry.tier, Tier::Baseline(_)) {
+            return Ok(());
+        }
+        self.engine.link(start, &entry.module).map_err(Broken::Engine)?;
+        for page in entry.watch.pages() {
+            bus.watch(page);
+        }
+        self.chain.slots.insert(slot, start);
+        self.chain.running.insert(start, Running { span: Span { start: entry.block.start, bytes: entry.block.bytes }, watch: entry.watch });
+        Ok(())
+    }
+
     fn remove<B: Backing>(&mut self, start: u32)
     where
         E: Engine<B, Module = M>,
     {
+        self.unlink::<B>();
         if let Some(entry) = self.blocks.remove(&start) {
             self.bytes = self.bytes.saturating_sub(entry.block.wasm.len());
             self.stats.invalidated = self.stats.invalidated.saturating_add(1);
@@ -244,6 +321,7 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<B, Module = M>,
     {
+        self.unlink::<B>();
         for (_, entry) in core::mem::take(&mut self.blocks) {
             self.engine.release(entry.module);
         }
@@ -272,6 +350,9 @@ impl<E, M> Translator<E, M> {
             return false;
         };
         self.bytes = self.bytes.saturating_add(block.wasm.len());
+        if self.blocks.contains_key(&block.start) {
+            self.unlink::<B>();
+        }
         if let Some(old) = self.blocks.insert(block.start, Entry { block, module, watch, gate, tier }) {
             self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
             self.engine.release(old.module);
@@ -322,6 +403,7 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         // 作り直したので捨てる (世代が変わって捨てたのではない)。
+        self.unlink::<B>();
         if let Some(old) = self.blocks.remove(&eip) {
             self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
             self.engine.release(old.module);
@@ -356,6 +438,10 @@ impl<E, M> Translator<E, M> {
             self.forget::<B>();
             self.space = Some(bus.space());
         }
+        // つなぎは一度の実行の中だけ: 実行の合間にホストが書いた命令、変わった境界・対応は、入口で
+        // 確かめ直すまでつながない。
+        self.unlink::<B>();
+        bus.unwatch();
         loop {
             if gate.is_some_and(|gate| gate.contains(cpu.eip)) {
                 return Ok(Ran { exit: Exit::Gate(cpu.eip), steps });
@@ -373,13 +459,18 @@ impl<E, M> Translator<E, M> {
                     continue;
                 }
             }
+            self.link(bus, eip)?;
             let Some(entry) = self.blocks.get(&eip) else { continue };
             let module = &entry.module;
             let optimized = entry.tier == Tier::Optimized;
             let code = Running { span: Span { start: entry.block.start, bytes: entry.block.bytes }, watch: entry.watch };
             let left = budget.saturating_sub(steps);
-            let called = self.engine.call(module, cpu, bus, left, code).map_err(Broken::Engine)?;
+            let called = self.engine.call(module, cpu, bus, left, code, &self.chain).map_err(Broken::Engine)?;
             self.stats.calls = self.stats.calls.saturating_add(1);
+            if called.unlinked {
+                self.chain.clear();
+                bus.unwatch();
+            }
             if called.steps > left {
                 return Err(Broken::Overrun);
             }

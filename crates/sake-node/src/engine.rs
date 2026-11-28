@@ -4,6 +4,11 @@
 //! JavaScript を通して [`memory`] に、演算の import は [`crate::exports`] の helper に返ってくる。
 //! [`memory`] がゲストのメモリに触れられるのは、[`JsEngine::call`] がブロックを呼んでいる間
 //! だけである: その間だけ、呼び出しが受け取った `&mut B` を [`Lent`] として置き、返る前に外す。
+//!
+//! つなぎの表 (`env.links`) は JavaScript の `WebAssembly.Table` で、欄と印は
+//! [`imports::link`] が置き、[`imports::unlink`] が全て空にする。書き込みは、書いたブロックの先頭
+//! (状態の記憶の RUNNING。受け口と JavaScript が渡す) で、入口のブロックか、つないだブロックの
+//! 命令 ([`Chain`]) に照らす。
 
 use core::cell::{Cell, RefCell};
 
@@ -12,7 +17,7 @@ use sake_cpu::exec::MemFault;
 use std::collections::BTreeMap;
 
 use sake_wasm::abi::{self, Running, Stored};
-use sake_wasm::dispatch::{Backing, Called, Engine};
+use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
 
 use crate::imports;
 
@@ -29,13 +34,17 @@ struct Lent {
     bus: *mut (),
     /// `B` に戻してアクセスする関数。書き込みなら、その結果を [`Stored`] の番号にもする。
     access: fn(*mut (), bool, u32, &mut [u8], Running) -> Accessed,
-    /// 実行中のブロックの命令。
+    /// 入口のブロックの命令。
     code: Running,
+    /// 呼び出しが受け取った `&Chain` から作った指し先 (つないだブロックの命令)。
+    chain: *const Chain,
 }
 
 thread_local! {
     static LENT: Cell<Option<Lent>> = const { Cell::new(None) };
     static FAULT: Cell<Option<MemFault>> = const { Cell::new(None) };
+    /// 呼び出しの間に、書き込みが見張った頁を書いてつなぎを外した。
+    static UNLINKED: Cell<bool> = const { Cell::new(false) };
     /// メモリの import の受け渡しの領域。JavaScript がブロックの記憶との間で写す。
     pub static SCRATCH: RefCell<[u8; SCRATCH_LEN]> = const { RefCell::new([0; SCRATCH_LEN]) };
 }
@@ -52,22 +61,41 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
         let number = i32::from(done.is_err());
         (done, number)
     } else {
+        let watched = bus.watched_writes();
         let done = bus.store(addr, data);
+        if bus.watched_writes() != watched {
+            imports::unlink();
+            UNLINKED.with(|cell| cell.set(true));
+        }
         let wide = u32::try_from(data.len()).unwrap_or(u32::MAX);
         let number = Stored::of(&done, addr, wide, code, bus).number();
         (done, number)
     }
 }
 
+/// 書いたブロックの先頭 `running` の命令: 入口のブロックか、つないだブロック。どちらでもなければ
+/// `None` (生成したコードか受け口の誤り)。
+fn running(lent: Lent, running: u32) -> Option<Running> {
+    if running == lent.code.span.start {
+        return Some(lent.code);
+    }
+    // SAFETY: `chain` は JsEngine::call が受け取った `&Chain` から作り、その呼び出しが返る前に
+    // LENT から外す。呼び出しの間、Chain を変える者はいない (Translator は呼び出しを待っている)。
+    let chain = unsafe { &*lent.chain };
+    chain.running(running)
+}
+
 /// ブロックのメモリの import (`load` なら読み、でなければ書く)。結果は `load` なら 0 か 1、
-/// `store` なら [`Stored`] の番号。貸したメモリが無い (ブロックの呼び出しの外) なら -1。
-pub fn memory(load: bool, addr: u32, len: u32) -> i32 {
+/// `store` なら [`Stored`] の番号。書き込みは、書いたブロックの先頭 `running` の命令に照らす。
+/// 貸したメモリが無い (ブロックの呼び出しの外)、または `running` がどのブロックでもないなら -1。
+pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
     let Some(lent) = LENT.with(Cell::get) else { return -1 };
+    let Some(code) = (if load { Some(lent.code) } else { running(lent, running_at) }) else { return -1 };
     let Some(len) = usize::try_from(len).ok().filter(|len| *len <= SCRATCH_LEN) else { return -1 };
     SCRATCH.with(|scratch| {
         let Ok(mut scratch) = scratch.try_borrow_mut() else { return -1 };
         let Some(data) = scratch.get_mut(..len) else { return -1 };
-        let (done, number) = (lent.access)(lent.bus, load, addr, data, lent.code);
+        let (done, number) = (lent.access)(lent.bus, load, addr, data, code);
         if let Err(fault) = done {
             FAULT.with(|cell| cell.set(Some(fault)));
         }
@@ -81,7 +109,7 @@ pub fn load_word(addr: u32, len: u32) -> i64 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
     }
-    match memory(true, addr, len) {
+    match memory(true, addr, len, 0) {
         0 => SCRATCH.with(|scratch| {
             let Ok(scratch) = scratch.try_borrow() else { return -1 };
             let [b0, b1, b2, b3, ..] = *scratch;
@@ -94,9 +122,9 @@ pub fn load_word(addr: u32, len: u32) -> i64 {
     }
 }
 
-/// 受け口の `jit_store`: `value` の下位 `len` (1・2・4) バイトを書く。[`Stored`] の番号、約束に
-/// 合わない呼び出しなら -1。
-pub fn store_word(addr: u32, len: u32, value: u32) -> i32 {
+/// 受け口の `jit_store`: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの
+/// 書き込みとして書く。[`Stored`] の番号、約束に合わない呼び出しなら -1。
+pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
     }
@@ -106,7 +134,7 @@ pub fn store_word(addr: u32, len: u32, value: u32) -> i32 {
         head.copy_from_slice(&value.to_le_bytes());
         true
     });
-    if filled { memory(false, addr, len) } else { -1 }
+    if filled { memory(false, addr, len, running) } else { -1 }
 }
 
 /// V8 で動かす実行器。module は JavaScript の側の番号 (返した番号は JavaScript が次の module に
@@ -152,10 +180,22 @@ impl<B: Backing> Engine<B> for JsEngine {
         self.held
     }
 
-    fn call(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running) -> Result<Called, &'static str> {
+    fn link(&mut self, start: u32, module: &i32) -> Result<(), &'static str> {
+        if imports::link(*module, abi::link_slot(start), start) < 0 {
+            return Err("V8 がブロックをつなぎの表に置けなかった");
+        }
+        Ok(())
+    }
+
+    fn unlink(&mut self) {
+        imports::unlink();
+    }
+
+    fn call(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, &'static str> {
         let mut state = imports::State(abi::encode(cpu));
         FAULT.with(|cell| cell.set(None));
-        let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<B>, code };
+        UNLINKED.with(|cell| cell.set(false));
+        let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<B>, code, chain: core::ptr::from_ref(chain) };
         LENT.with(|cell| cell.set(Some(lent)));
         let number = imports::call(*module, &mut state, budget);
         LENT.with(|cell| cell.set(None));
@@ -163,6 +203,6 @@ impl<B: Backing> Engine<B> for JsEngine {
             return Err("V8 でブロックの実行が失敗した");
         }
         let returned = abi::decode(&state.0, cpu).ok_or("ブロックの状態の記憶が読めない")?;
-        Ok(Called { code: number, steps: returned.steps, trap: returned.trap, fault: FAULT.with(Cell::get) })
+        Ok(Called { code: number, steps: returned.steps, trap: returned.trap, fault: FAULT.with(Cell::get), unlinked: UNLINKED.with(Cell::get) })
     }
 }

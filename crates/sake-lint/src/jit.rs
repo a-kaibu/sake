@@ -20,7 +20,7 @@ const WRITES: [&str; 5] = [".set_part(", ".set_reg(", ".apply(", ".apply_const("
 /// 条件の前に影を作る呼び出し。
 const SHADOWS: [&str; 2] = [".shadow_reg(", ".shadow_flags("];
 
-fn starts_fn(line: &str) -> bool {
+pub(crate) fn starts_fn(line: &str) -> bool {
     let trimmed = line.trim_start();
     trimmed.starts_with("fn ") || trimmed.starts_with("pub fn ") || trimmed.starts_with("pub(super) fn ") || trimmed.starts_with("pub(crate) fn ")
 }
@@ -85,7 +85,7 @@ pub(crate) fn direct_store(repo: &mut Repo) {
 
 /// 自己試験: wasmi の実行器が `store` の結果を自分で作る。
 pub(crate) fn own_status(repo: &mut Repo) {
-    repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("Stored::of(&written, access.addr, access.len, code, bus).number()", "i32::from(written.is_err())"));
+    repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("Stored::of(&written, access.addr, access.len, running, bus).number()", "i32::from(written.is_err())"));
 }
 
 /// 自己試験: `set_part_when` が条件の前に影を作らなくなる。

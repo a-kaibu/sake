@@ -131,9 +131,13 @@ mod translated {
     /// 翻訳した実行でも、計算のシナリオ (呼び出し・分岐・表を引くアクセスが多い) が Windows 実機と同じ。
     #[test]
     fn the_compute_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::COMPUTE, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        let (outcome, seen, translator) = same(sake_testkit::COMPUTE, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
         assert_eq!(outcome.end, End::Exited { code: sake_testkit::COMPUTE_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::COMPUTE_GOLDEN));
+        // ブロックからブロックへ直に移るので、ホストからの呼び出しは命令の数よりずっと少ない
+        // (つながなければ 34 万回、つないで 1289 回)。
+        let stats = translator.stats();
+        assert!(stats.calls.saturating_mul(1000) < stats.compiled, "{stats:?}");
     }
 
     #[test]

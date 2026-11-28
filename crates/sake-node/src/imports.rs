@@ -15,6 +15,8 @@ unsafe extern "C" {
     fn jit_instantiate(wasm: *const u8, len: usize) -> i32;
     fn jit_call(module: i32, state: *mut u8, budget: u64) -> i32;
     fn jit_release(module: i32);
+    fn jit_link(module: i32, slot: u32, start: u32) -> i32;
+    fn jit_unlink();
 }
 
 /// ファイルを開く。`path` は名前を 0 で区切った道筋。成功なら (番号、在ったか)、失敗なら
@@ -91,4 +93,17 @@ pub fn call(module: i32, state: &mut State, budget: u64) -> i32 {
     // SAFETY: JavaScript は `state` の STATE_LEN バイトを読み書きするだけである。呼び出しの間の
     // 呼び返しは `state` に触れない。
     unsafe { jit_call(module, state.0.as_mut_ptr(), budget) }
+}
+
+/// ブロック `module` の `run` を、つなぎの表の欄 `slot` に置き、欄の印を `start` にする。0 で成功、
+/// 番号の module が無い・欄が表の外なら負。
+pub fn link(module: i32, slot: u32, start: u32) -> i32 {
+    // SAFETY: 指し先を渡さない。
+    unsafe { jit_link(module, slot, start) }
+}
+
+/// つなぎの表の置いた欄を全て空にする。
+pub fn unlink() {
+    // SAFETY: 指し先を渡さない。
+    unsafe { jit_unlink() }
 }

@@ -6,7 +6,7 @@
 mod adapter {
     use proptest::prelude::*;
     use sake_cpu::exec::{Bus, MemFault};
-    use sake_wasm::abi::{Import, Running, SCRATCH, Span, Stored, Watch};
+    use sake_wasm::abi::{Import, RUNNING, Running, SCRATCH, Span, Stored, Watch};
     use sake_wasm::dispatch::{Backing, Generation, Space};
     use sake_wasm::adapter;
     use sake_wasm::helpers;
@@ -27,6 +27,8 @@ mod adapter {
         blocks: u32,
         /// jit_packed の答え (Node のホストと同じもの)。
         packer: adapter::Packer,
+        /// jit_store が受けた、書いたブロックの先頭 (状態の記憶の RUNNING)。
+        running: Vec<i32>,
     }
 
     fn range(addr: i32, len: i32) -> Option<core::ops::Range<usize>> {
@@ -65,6 +67,14 @@ mod adapter {
 
         fn space(&self) -> Space {
             Space(0, 0)
+        }
+
+        fn watch(&mut self, _: u32) {}
+
+        fn unwatch(&mut self) {}
+
+        fn watched_writes(&self) -> u64 {
+            0
         }
     }
 
@@ -111,10 +121,11 @@ mod adapter {
             })
             .unwrap();
         linker
-            .func_wrap("sake", "jit_store", |mut caller: Caller<'_, Data>, addr: i32, len: i32, value: i32| -> i32 {
+            .func_wrap("sake", "jit_store", |mut caller: Caller<'_, Data>, addr: i32, len: i32, value: i32, running: i32| -> i32 {
                 if ![1, 2, 4].contains(&len) {
                     return -1;
                 }
+                caller.data_mut().running.push(running);
                 let at = range(addr, len);
                 if let Some(at) = at.clone() {
                     let bytes = value.to_le_bytes();
@@ -271,10 +282,13 @@ mod adapter {
             len in prop::sample::select(vec![0, 1, 2, 3, 4, 8, 16, 32, 33, -1]),
             ram in prop::collection::vec(any::<u8>(), 0x100),
             data in prop::array::uniform32(any::<u8>()),
+            running in any::<i32>(),
         ) {
             let (mut store, instance, memory) = instance();
             store.data_mut().ram.clone_from(&ram);
             memory.data_mut(&mut store)[window(32)].copy_from_slice(&data);
+            let running_at = usize::try_from(RUNNING).unwrap();
+            memory.data_mut(&mut store)[running_at..running_at.wrapping_add(4)].copy_from_slice(&running.to_le_bytes());
             let fits = (0..=32).contains(&len);
             let at = range(addr, len);
             let status = call(&mut store, &instance, Import::Store, &[addr, len]);
@@ -301,6 +315,8 @@ mod adapter {
             prop_assert_eq!(&memory.data(&store)[window(32)], &wanted[..]);
             let word = [1, 2, 4].contains(&len);
             prop_assert_eq!(store.data().blocks, if word { 0 } else { 2 });
+            // 1・2・4 バイトの書き込みは、状態の記憶の RUNNING (書いたブロック) を渡す。
+            prop_assert_eq!(&store.data().running, &if word { vec![running] } else { Vec::new() });
         }
     }
 }

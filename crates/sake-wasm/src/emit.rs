@@ -9,7 +9,8 @@
 //!   命令ごとに: 実行量が尽きていれば Budget で抜ける。命令の作用。命令の数を 1 増やす。
 //!   Next で抜ける (最後の命令の後)。
 //! end
-//! レジスタ・フラグ・EIP・命令の数を記憶へ書き、理由を返す。
+//! レジスタ・フラグ・EIP を記憶へ書き、命令の数を記憶へ足す。Next で、次の EIP につないだブロックが
+//! あれば、残りの実行量でそこへ末尾呼び出しで移る ([`chain`])。でなければ理由を返す。
 //! ```
 //!
 //! 一つの命令は、参照実行器と同じく、完了するか何も変えないかのどちらかである。命令の中の
@@ -24,7 +25,7 @@ use sake_cpu::inst::{Inst, MemRef, Seg};
 use sake_cpu::{Flags, Part, Reg, RegRef, Width};
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
-    MemArg, MemoryType, Module, TypeSection, ValType,
+    MemArg, MemoryType, Module, RefType, TableType, TypeSection, ValType,
 };
 
 use crate::abi::{self, Code, Import, Stored};
@@ -477,6 +478,7 @@ pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     emit.op(Instruction::End);
 
     let mut body = Vec::new();
+    enter(&mut body, start);
     // 記憶からレジスタとフラグを読む。
     for index in 0..8u32 {
         body.push(Instruction::I32Const(0));
@@ -497,12 +499,77 @@ pub(crate) fn module(insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
         body.push(Instruction::LocalGet(local));
         body.push(Instruction::I32Store(at(offset, 2)));
     }
-    body.push(Instruction::I32Const(0));
-    body.push(Instruction::LocalGet(STEPS));
-    body.push(Instruction::I64Store(at(abi::STEPS, 3)));
+    let used = [Instruction::LocalGet(STEPS)];
+    add_steps(&mut body, &used);
+    let slot = emit.max_temp;
+    body.push(Instruction::LocalGet(CODE));
+    body.push(Instruction::I32Const(Code::Next.number()));
+    body.push(Instruction::I32Eq);
+    body.push(Instruction::If(BlockType::Empty));
+    chain(&mut body, EXIT_EIP, &used, slot);
+    body.push(Instruction::End);
     body.push(Instruction::LocalGet(CODE));
     body.push(Instruction::End);
-    wrap(&body, emit.max_temp.saturating_sub(STEPS.saturating_add(1)))
+    wrap(&body, slot.saturating_add(1).saturating_sub(STEPS.saturating_add(1)))
+}
+
+/// `run` の型の番号 (import の関数の型の後)。
+const RUN_TYPE: u32 = 17;
+const _: () = assert!(Import::ALL.len() == 17, "RUN_TYPE は import の関数の数");
+
+/// 入口: 状態の記憶の [`abi::RUNNING`] に、このブロックの先頭 `start` を書く。
+pub(crate) fn enter(body: &mut Vec<Instruction<'static>>, start: u32) {
+    body.push(Instruction::I32Const(0));
+    body.push(Instruction::I32Const(start.cast_signed()));
+    body.push(Instruction::I32Store(at(abi::RUNNING, 2)));
+}
+
+/// 状態の記憶の [`abi::STEPS`] に、このブロックが実行した命令の数 (`used` が積む i64) を足す。
+pub(crate) fn add_steps(body: &mut Vec<Instruction<'static>>, used: &[Instruction<'static>]) {
+    body.push(Instruction::I32Const(0));
+    body.push(Instruction::I32Const(0));
+    body.push(Instruction::I64Load(at(abi::STEPS, 3)));
+    body.extend(used.iter().cloned());
+    body.push(Instruction::I64Add);
+    body.push(Instruction::I64Store(at(abi::STEPS, 3)));
+}
+
+/// ブロックの終わりまで実行して抜けるところ (状態は記憶へ書いた後): 実行量が残り、次の EIP (局所変数
+/// `eip`) の欄の印が同じ EIP で、欄に関数があれば、残りの実行量でその関数を末尾呼び出しする。`used` は
+/// このブロックが実行した命令の数 (i64) を積む。`slot` は作業用の i32 の局所変数。
+pub(crate) fn chain(body: &mut Vec<Instruction<'static>>, eip: u32, used: &[Instruction<'static>], slot: u32) {
+    let remaining = |body: &mut Vec<Instruction<'static>>| {
+        body.push(Instruction::LocalGet(0));
+        body.extend(used.iter().cloned());
+        body.push(Instruction::I64Sub);
+    };
+    remaining(body);
+    body.push(Instruction::I64Eqz);
+    body.push(Instruction::I32Eqz);
+    body.push(Instruction::If(BlockType::Empty));
+    body.push(Instruction::LocalGet(eip));
+    body.push(Instruction::I32Const(abi::LINK_HASH.cast_signed()));
+    body.push(Instruction::I32Mul);
+    body.push(Instruction::I32Const(abi::LINK_SHIFT.cast_signed()));
+    body.push(Instruction::I32ShrU);
+    body.push(Instruction::LocalTee(slot));
+    body.push(Instruction::I32Const(2));
+    body.push(Instruction::I32Shl);
+    body.push(Instruction::I32Load(at(abi::LINK_TAGS, 2)));
+    body.push(Instruction::LocalGet(eip));
+    body.push(Instruction::I32Eq);
+    body.push(Instruction::If(BlockType::Empty));
+    body.push(Instruction::LocalGet(slot));
+    body.push(Instruction::TableGet(0));
+    body.push(Instruction::RefIsNull);
+    body.push(Instruction::I32Eqz);
+    body.push(Instruction::If(BlockType::Empty));
+    remaining(body);
+    body.push(Instruction::LocalGet(slot));
+    body.push(Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: 0 });
+    body.push(Instruction::End);
+    body.push(Instruction::End);
+    body.push(Instruction::End);
 }
 
 /// 関数 `run` の本体 `body` (局所変数は引数 0 の後に i64 を一つ、i32 を `i32_locals` 個) から
@@ -511,12 +578,14 @@ pub(crate) fn wrap(body: &[Instruction<'_>], i32_locals: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
     let mut imports = ImportSection::new();
     imports.import("env", "state", EntityType::Memory(MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None }));
+    let slots = u64::from(abi::LINK_SLOTS);
+    imports.import("env", "links", EntityType::Table(TableType { element_type: RefType::FUNCREF, table64: false, minimum: slots, maximum: Some(slots), shared: false }));
     for (index, import) in Import::ALL.iter().enumerate() {
         let (params, results) = import.arity();
         types.ty().function(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
         imports.import("env", import.name(), EntityType::Function(u32::try_from(index).unwrap_or(0)));
     }
-    let run_type = u32::try_from(Import::ALL.len()).unwrap_or(0);
+    let run_type = RUN_TYPE;
     types.ty().function([ValType::I64], [ValType::I32]);
     let mut functions = FunctionSection::new();
     functions.function(run_type);

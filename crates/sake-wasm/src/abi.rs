@@ -2,14 +2,18 @@
 //!
 //! 生成した module は、ホストが用意する二つのものを import する。
 //!
-//! - 記憶 `env.state`: CPU の状態と受け渡しの領域 ([`STATE_BYTES`] バイト)。配置は下の定数。
+//! - 記憶 `env.state`: CPU の状態と受け渡しの領域 ([`STATE_BYTES`] バイト) と、つなぎの表の印
+//!   ([`LINK_TAGS`])。配置は下の定数。
+//! - 表 `env.links`: つないだブロックの `run` ([`LINK_SLOTS`] 欄)。
 //! - 関数 `env.<名前>`: ゲストのメモリへのアクセスと、演算の意味 ([`Import`])。演算の意味は
 //!   sake-cpu の `alu` そのもの (ホストが [`crate::helpers`] を通して呼ぶ) で、生成した
 //!   コードは意味を二重に持たない。
 //!
 //! module は関数 `run(budget: i64) -> i32` を export する。`budget` は実行してよい命令の数で、
-//! 返り値は [`Code`] の番号である。返る前に、レジスタ・EIP・フラグ・実行した命令の数を記憶へ
-//! 書く。
+//! 返り値は [`Code`] の番号である。返る前に、レジスタ・EIP・フラグを記憶へ書き、実行した命令の数を
+//! 記憶の [`STEPS`] へ足す (ホストは 0 にしてから呼ぶ)。ブロックの終わりまで実行して (Next) 実行量が
+//! 残り、次の EIP の欄につないだブロックがあれば、返らずにそのブロックの `run` を残りの実行量で
+//! 末尾呼び出しする (どこまで進んでも、返るのは最後のブロックの理由と、足した命令の数)。
 
 use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::inst::{MulDiv, Trap};
@@ -37,11 +41,38 @@ pub const TRAP_VALUE: u32 = 60;
 pub const SCRATCH: u32 = 64;
 /// 受け渡しの領域の大きさ (PUSHAD・POPAD の 32 バイト)。
 pub const SCRATCH_BYTES: u32 = 32;
+/// いま走っているブロックの先頭の EIP。ブロックは入口で書く。つないだブロックへ移った後の書き込みは、
+/// ホストがこの値で実行中のブロックの命令を引いて照らす ([`Stored::of`])。
+pub const RUNNING: u32 = 96;
+const _: () = assert!(RUNNING == SCRATCH + SCRATCH_BYTES, "受け渡しの領域のすぐ後");
 /// 状態の記憶の大きさ。
-pub const STATE_BYTES: u32 = SCRATCH + SCRATCH_BYTES;
+pub const STATE_BYTES: u32 = RUNNING + 4;
 /// 状態の記憶の大きさ (ホストの配列の長さ)。
-pub const STATE_LEN: usize = 96;
-const _: () = assert!(STATE_BYTES == 96, "STATE_LEN と同じにする");
+pub const STATE_LEN: usize = 100;
+const _: () = assert!(STATE_BYTES == 100, "STATE_LEN と同じにする");
+
+/// つなぎの表 (`env.links`、funcref の表) の欄の数。ブロックは抜ける EIP の欄 ([`link_slot`]) に
+/// 関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
+/// 同じ欄に落ちる二つのブロックは、後からつないだ方が欄を持つ (もう一方へは移らずホストへ返る)。
+/// V8 は表を import する Instance ごとに表の大きさの分の仕事をするので、欄は多くしすぎない
+/// (4096 欄ではブロックの読み込みの時間が 4〜9 倍になった。docs/measurements.md)。
+pub const LINK_SLOTS: u32 = 256;
+const _: () = assert!(LINK_SLOTS.is_power_of_two(), "欄の番号はハッシュの上のビット");
+/// つなぎの表の欄ごとの印 (欄に置いたブロックの先頭の EIP、4 バイトずつ) の位置。状態の記憶の中。
+pub const LINK_TAGS: u32 = 1024;
+const _: () = assert!(LINK_TAGS >= STATE_BYTES && LINK_TAGS + LINK_SLOTS * 4 <= 65536, "印は状態の記憶の一頁に収める");
+
+/// ブロックの先頭 `eip` を置くつなぎの表の欄 (乗算のハッシュの上の [`LINK_SLOTS`] のビット数だけ)。生成したコードも同じ式で
+/// 引く。
+#[must_use]
+pub const fn link_slot(eip: u32) -> u32 {
+    eip.wrapping_mul(LINK_HASH) >> LINK_SHIFT
+}
+
+/// [`link_slot`] の乗数。
+pub const LINK_HASH: u32 = 0x9E37_79B1;
+/// [`link_slot`] のずらす幅 (32 − 欄の数のビット数)。
+pub const LINK_SHIFT: u32 = 32 - LINK_SLOTS.trailing_zeros();
 
 /// `run` が返る理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,6 +147,11 @@ impl Watch {
             [first, second] => Some(Watch { first, second: Some(second) }),
             [] | [_, _, _, ..] => None,
         }
+    }
+
+    /// 占める頁。
+    pub fn pages(&self) -> impl Iterator<Item = u32> {
+        core::iter::once(self.first.0).chain(self.second.map(|(page, _)| page))
     }
 
     /// どれかの頁の世代が変わったか。
