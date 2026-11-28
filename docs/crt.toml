@@ -150,3 +150,51 @@ module = "msvcrt"
 name = "isxdigit"
 contract = "\"C\" のロケールで 16 進の数字なら _HEX (0x80)、他は 0。"
 verified = ["crt.golden: ctype.isxdigit, ctype.isxdigit.digit, ctype.isxdigit.upper, ctype.isxdigit.letter"]
+
+[[function]]
+module = "msvcrt"
+name = "_errno"
+contract = "呼んだスレッドの errno の指し先。スレッドごとのデータは初めて要るときに確保し (取れなければ R6016 を標準エラーへ書き終了コード 255)、TlsAlloc の番号から指す。新しいスレッドの errno は 0。最後のエラー (GetLastError) を変えない。"
+verified = ["crt.golden: errno.keeps_last_error, errno.thread.fresh, errno.thread.mine, strtol.over.errno"]
+
+[[function]]
+module = "msvcrt"
+name = "rand"
+contract = "スレッドごとの種を seed * 214013 + 2531011 にし、(種 >> 16) & 0x7FFF を返す。種の初めは 1。"
+verified = ["crt.golden: rand.first, rand.seed42, rand.seed0, rand.thread.first"]
+
+[[function]]
+module = "msvcrt"
+name = "srand"
+contract = "呼んだスレッドの rand の種を値そのものにする。"
+verified = ["crt.golden: rand.seed42, rand.seed0"]
+
+[[function]]
+module = "msvcrt"
+name = "strtol"
+contract = "\"C\" のロケールの空白を飛ばし、符号を読み、基数 0 なら 0x で 16・0 で 8・他は 10 にし、基数 16 なら 0x を読み飛ばして、基数より小さい数字を読む。数字が無ければ 0 で、終わりの位置は元の列の先頭 (0x だけでも)。範囲を越えたら LONG_MAX か LONG_MIN と ERANGE。基数が 0 と 2 から 36 以外か列が NULL なら 0 と EINVAL。"
+verified = ["crt.golden: strtol.signed, strtol.signed.end, strtol.hex_prefix, strtol.octal, strtol.prefix_only, strtol.prefix_only.end, strtol.prefix_only_auto.end, strtol.zero.end, strtol.base36, strtol.max, strtol.over, strtol.over.errno, strtol.min, strtol.min.errno, strtol.under, strtol.under.errno, strtol.far_over.end, strtol.empty.end, strtol.sign_only.end, strtol.tab, strtol.tab.end"]
+
+[[function]]
+module = "msvcrt"
+name = "strtoul"
+contract = "strtol と同じく読み、範囲を越えたら ULONG_MAX と ERANGE。負の符号は最後に値を符号反転する (\"-1\" は 0xFFFFFFFF、範囲を越えた負の数は ULONG_MAX を反転した 1)。"
+verified = ["crt.golden: strtoul.negative, strtoul.negative.errno, strtoul.max, strtoul.over, strtoul.over.errno, strtoul.negative_over, strtoul.negative_over.errno, strtoul.binary, strtoul.binary.end"]
+
+[[function]]
+module = "msvcrt"
+name = "atoi"
+contract = "strtol (基数 10) と同じ値 (範囲を越えたら端の値と ERANGE)。"
+verified = ["crt.golden: atoi.digits, atoi.negative, atoi.over, atoi.over.errno"]
+
+[[function]]
+module = "msvcrt"
+name = "atol"
+contract = "strtol (基数 10) と同じ値。"
+verified = ["crt.golden: atol.under"]
+
+[[function]]
+module = "msvcrt"
+name = "qsort"
+contract = "Windows の msvcrt と同じ手順で並べる (比べる関数を呼ぶ順と回数、等しい要素の並びが同じ): 8 個以下は最大を末尾へ移す選択、長い範囲は先頭・中央・末尾を並べて中央を軸に分け、長い側を積んで短い側から続ける。2 個未満は比べない。"
+verified = ["crt.golden: qsort.small.calls, qsort.small.order, qsort.ties.calls, qsort.ties.order, qsort.spread.calls, qsort.spread.order, qsort.empty.calls"]

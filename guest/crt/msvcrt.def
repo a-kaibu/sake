@@ -24,3 +24,11 @@ tolower
 toupper
 isspace
 isxdigit
+_errno
+rand
+srand
+strtol
+strtoul
+atoi
+atol
+qsort

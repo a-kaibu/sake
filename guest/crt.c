@@ -188,12 +188,147 @@ static void allocation(void) {
     line("malloc.damaged", damaged);
 }
 
+/* 数を読み、値・読み終えた位置・errno を三つの行で書く。 */
+static void number_lines(const char *name, const char *text, int base, int is_unsigned) {
+    char *end = NULL;
+    DWORD value;
+    char label[48];
+    DWORD n = 0;
+    *_errno() = 0;
+    value = is_unsigned ? (DWORD)strtoul(text, &end, base) : (DWORD)strtol(text, &end, base);
+    while (name[n] != 0 && n < 40) {
+        label[n] = name[n];
+        n++;
+    }
+    label[n] = 0;
+    line(label, value);
+    strcpy(label + n, ".end");
+    line(label, (DWORD)(end - text));
+    strcpy(label + n, ".errno");
+    line(label, (DWORD)*_errno());
+}
+
+static void numbers(void) {
+    number_lines("strtol.signed", "  -123abc", 10, 0);
+    number_lines("strtol.hex_prefix", "0x1A", 0, 0);
+    number_lines("strtol.octal", "077", 0, 0);
+    number_lines("strtol.prefix_only", "0x", 16, 0);
+    number_lines("strtol.prefix_only_auto", "0xg", 0, 0);
+    number_lines("strtol.zero", "0", 0, 0);
+    number_lines("strtol.base36", "Zz", 36, 0);
+    number_lines("strtol.max", "2147483647", 10, 0);
+    number_lines("strtol.over", "2147483648", 10, 0);
+    number_lines("strtol.min", "-2147483648", 10, 0);
+    number_lines("strtol.under", "-2147483649", 10, 0);
+    number_lines("strtol.far_over", "99999999999999999999x", 10, 0);
+    number_lines("strtol.empty", "", 10, 0);
+    number_lines("strtol.sign_only", "  +", 10, 0);
+    number_lines("strtol.tab", "\t\n\v\f\r 5", 10, 0);
+    number_lines("strtoul.negative", "-1", 10, 1);
+    number_lines("strtoul.max", "4294967295", 10, 1);
+    number_lines("strtoul.over", "4294967296", 10, 1);
+    number_lines("strtoul.negative_over", "-4294967296", 10, 1);
+    number_lines("strtoul.binary", " 12", 2, 1);
+    *_errno() = 0;
+    signed_line("atoi.digits", atoi("  42xyz"));
+    signed_line("atoi.negative", atoi("-17"));
+    signed_line("atoi.over", atoi("99999999999"));
+    signed_line("atoi.over.errno", *_errno());
+    signed_line("atol.under", (int)atol("-99999999999"));
+}
+
+static DWORD thread_errno, thread_rand;
+
+static DWORD WINAPI other_thread(LPVOID parameter) {
+    (void)parameter;
+    thread_errno = (DWORD)*_errno();
+    *_errno() = 99;
+    thread_rand = (DWORD)rand();
+    return 0;
+}
+
+static void per_thread(void) {
+    DWORD hash = 0;
+    int i;
+    HANDLE thread;
+    SetLastError(0x77u);
+    *_errno() = 5;
+    line("errno.keeps_last_error", GetLastError());
+    for (i = 0; i < 5; i++) {
+        hash = hash * 31u + (DWORD)rand();
+    }
+    line("rand.first", hash);
+    srand(42);
+    hash = 0;
+    for (i = 0; i < 100; i++) {
+        hash = hash * 31u + (DWORD)rand();
+    }
+    line("rand.seed42", hash);
+    srand(0);
+    signed_line("rand.seed0", rand());
+    thread = CreateThread(NULL, 0, other_thread, NULL, 0, NULL);
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+    line("errno.thread.fresh", thread_errno);
+    signed_line("errno.thread.mine", *_errno());
+    signed_line("rand.thread.first", (int)thread_rand);
+}
+
+typedef struct {
+    int key;
+    int tag;
+} Item;
+
+static DWORD comparisons;
+
+static int __cdecl by_key(const void *a, const void *b) {
+    comparisons++;
+    return ((const Item *)a)->key - ((const Item *)b)->key;
+}
+
+/* count 個を鍵 (多くが等しい) で並べ、比べた回数と、並んだ順の札の混ぜた値を書く。 */
+static void sort_lines(const char *calls, const char *order, int count, int keys) {
+    static Item items[300];
+    DWORD hash = 0, unsorted = 0;
+    int i;
+    seed = 11u;
+    for (i = 0; i < count; i++) {
+        items[i].key = (int)(next_random() % (DWORD)keys);
+        items[i].tag = i;
+    }
+    comparisons = 0;
+    qsort(items, (size_t)count, sizeof(Item), by_key);
+    for (i = 0; i < count; i++) {
+        hash = hash * 31u + (DWORD)items[i].tag;
+        if (i > 0 && items[i - 1].key > items[i].key) {
+            unsorted++;
+        }
+    }
+    line(calls, comparisons);
+    line(order, hash);
+    if (unsorted != 0) {
+        line("qsort.unsorted", unsorted);
+    }
+}
+
+static void sorting(void) {
+    sort_lines("qsort.small.calls", "qsort.small.order", 7, 3);
+    sort_lines("qsort.ties.calls", "qsort.ties.order", 300, 5);
+    sort_lines("qsort.spread.calls", "qsort.spread.order", 300, 100000);
+    comparisons = 0;
+    qsort(NULL, 0, sizeof(Item), by_key);
+    line("qsort.empty.calls", comparisons);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("crt: start\r\n");
     strings();
     characters();
     allocation();
+    numbers();
+    per_thread();
+    sorting();
     put("crt: done\r\n");
     ExitProcess(42);
 }

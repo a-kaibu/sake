@@ -29,5 +29,13 @@ IMPORT int tolower(int c);
 IMPORT int toupper(int c);
 IMPORT int isspace(int c);
 IMPORT int isxdigit(int c);
+IMPORT int *_errno(void);
+IMPORT int rand(void);
+IMPORT void srand(unsigned int seed);
+IMPORT long strtol(const char *text, char **end, int base);
+IMPORT unsigned long strtoul(const char *text, char **end, int base);
+IMPORT int atoi(const char *text);
+IMPORT long atol(const char *text);
+IMPORT void qsort(void *base, size_t count, size_t width, int(__cdecl *compare)(const void *, const void *));
 
 #endif
