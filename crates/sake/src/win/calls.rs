@@ -231,11 +231,23 @@ impl Windows {
         Ok(())
     }
 
+    /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる。終わり方に
+    /// 依らず、実行を終えるときに必ず通る ([`crate::run`] の `stop`)。二度目は何もしない。
+    pub fn release_host(&mut self, env: &mut Env<'_>) {
+        self.files.close_all(env.storage);
+        for (handle, wave) in &mut self.winmm.waves {
+            if !wave.closed {
+                wave.closed = true;
+                env.outputs.push(crate::host::Output::Sound(crate::host::Sound::Close { stream: crate::host::SoundStream(*handle) }));
+            }
+        }
+    }
+
     /// プロセスが終了した。ハンドルを全て閉じる。
     pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
         self.handles.clear();
-        self.files.close_all(env.storage);
+        self.release_host(env);
         self.records.clear();
         self.regions.clear();
         self.transfers.clear();

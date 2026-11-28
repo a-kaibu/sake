@@ -3,7 +3,7 @@
 use kome::{Completion, CompletionKind, Error, IoId, IoOutcome, IoSettled, Refusal};
 
 use super::flight::InFlight;
-use super::{Executor, INSTANCE, Runtime};
+use super::{Executor, Runtime};
 use crate::end::{Broken, End};
 use crate::guest::len64;
 use crate::host::{Finished, Host, Ticket};
@@ -65,7 +65,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
 
     /// 要求の終端を kome へ伝え、ゲストから見える結果を書いてから公開する。
     fn settle(&mut self, win: &mut Windows, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
-        let completion = Completion::new(INSTANCE, CompletionKind::Io { io, outcome });
+        let completion = Completion::new(self.instance, CompletionKind::Io { io, outcome });
         match self.kernel.complete(completion) {
             Ok(IoSettled::Held(outcome)) => {
                 if win.waiting_on(io) {

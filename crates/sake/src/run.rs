@@ -42,13 +42,14 @@ enum Idle {
 }
 
 const WORKER: WorkerId = WorkerId::new(0);
-const INSTANCE: InstanceId = InstanceId::new(1);
 const GATE: Gate = Gate { first: GATE_FIRST, last: GATE_LAST };
 
 /// 一つの実行。ホスト `H` と実行器 `X` を持つ ([`run`] は借りたものを、
 /// [`crate::session::Session`] は渡されたものを持つ)。
 pub(crate) struct Runtime<H: Host, X: Executor> {
     kernel: Kernel,
+    /// この実行の識別 ([`crate::host::Control::begin`])。kome の資源と I/O 要求の発行元。
+    instance: InstanceId,
     backings: Backings,
     host: H,
     executor: X,
@@ -100,7 +101,7 @@ pub fn run_with<H: Host>(host: &mut H, executor: &mut dyn Executor, exe: &[u8], 
         Ok((mut runtime, mut win)) => loop {
             match runtime.pump(&mut win, whole) {
                 Ok(Next::Paused(_)) => {}
-                Ok(Next::Ended(end)) | Err(end) => break runtime.stop(end),
+                Ok(Next::Ended(end)) | Err(end) => break runtime.stop(&mut win, end),
             }
         },
         Err(stopped) => stopped,
@@ -144,12 +145,15 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Err(pe::PeError::Unsupported(feature)) => return Err(early(host, End::Unsupported(Unsupported::Image(feature)))),
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
         };
-        let kernel = match Kernel::new(INSTANCE, options.limits) {
+        let mut host = host;
+        let instance = host.begin();
+        let kernel = match Kernel::new(instance, options.limits) {
             Ok(kernel) => kernel,
             Err(error) => return Err(early(host, End::from(error))),
         };
         let mut runtime = Runtime {
             kernel,
+            instance,
             backings: Backings::default(),
             host,
             executor,
@@ -166,13 +170,20 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         };
         match runtime.start(&image) {
             Ok(win) => Ok((runtime, win)),
-            Err(end) => Err(runtime.stop(end)),
+            Err(end) => Err(runtime.abandon(end)),
         }
     }
 
-    /// 実行を終える。ホストへ出している要求は取り消しを求め、渡していない出力は、渡し方が
-    /// [`Delivery::Host`] ならホストへ渡し、そうでなければ返す。
-    pub(crate) fn stop(mut self, end: End) -> Stopped<H> {
+    /// 実行を終える。終わり方に依らず、ホストの資源 (開いたファイル・音の流れ) を返し
+    /// ([`Windows::release_host`])、ホストへ出している要求は取り消しを求め、渡していない出力は、
+    /// 渡し方が [`Delivery::Host`] ならホストへ渡し、そうでなければ返す。
+    pub(crate) fn stop(mut self, win: &mut Windows, end: End) -> Stopped<H> {
+        win.release_host(&mut self.env());
+        self.abandon(end)
+    }
+
+    /// 互換層を作る前に終える (ホストの資源はまだ渡していない)。
+    fn abandon(mut self, end: End) -> Stopped<H> {
         let now = self.host.now();
         for (io, entry) in &mut self.in_flight {
             if !entry.cancel {

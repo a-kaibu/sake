@@ -1,7 +1,7 @@
 //! 記録のテキストの形。
 //!
 //! ```text
-//! sake-trace 1
+//! sake-trace 2
 //! runtime <ランタイムの revision>
 //! image <実行ファイルの SHA-256>
 //! step-limit <命令の数の上限>
@@ -17,6 +17,8 @@
 //!
 //! | やり取り | 形 |
 //! | --- | --- |
+//! | begin | `begin <実行の識別>` |
+//! | halted | `halted` |
 //! | open | `open <道筋> <rwt> <never\|if-missing\|new> ok <ファイル> <0\|1>`、`open … err <失敗>` |
 //! | close | `close <ファイル>` |
 //! | submit | `submit <要求> <番号> <時刻> read <ファイル> <位置> <長さ>`、`… write <ファイル> <位置> <内容>` |
@@ -144,6 +146,8 @@ fn input(event: &InputEvent) -> String {
 #[must_use]
 pub fn line(event: &Event) -> String {
     match event {
+        Event::Begin { instance } => format!("begin {instance}"),
+        Event::Halted => "halted".to_owned(),
         Event::Open { path: p, how: h, result: Ok(opened) } => {
             format!("open {} {} ok {} {}", path(p), how(*h), opened.file.0, u8::from(opened.existed))
         }
@@ -381,6 +385,8 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             };
             Event::Open { path, how, result }
         }
+        "begin" => Event::Begin { instance: words.u64()? },
+        "halted" => Event::Halted,
         "close" => Event::Close { file: FileToken(words.u64()?) },
         "submit" => {
             let ticket = words.ticket()?;

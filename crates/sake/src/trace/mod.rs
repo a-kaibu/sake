@@ -29,7 +29,7 @@ use crate::host::{FileToken, Host, HostPath, InputEvent, OpenHow, Opened, Storag
 use crate::run::{Options, Outcome, Speakers, run};
 
 /// 記録の形式の版。
-pub const FORMAT: &str = "sake-trace 1";
+pub const FORMAT: &str = "sake-trace 2";
 
 /// 依存している kome の revision。sake-lint の kome-pinned が、ワークスペースの指定と同じで
 /// あることを確かめる。
@@ -78,6 +78,13 @@ pub struct Polled {
 /// ホストとのやり取り一つ。要求とその応答を持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
+    /// [`crate::host::Control::begin`]。
+    Begin {
+        /// 応答 (実行の識別)。
+        instance: u64,
+    },
+    /// [`crate::host::Control::halted`] が実行を止めると答えた (止めないという答えは記録しない)。
+    Halted,
     /// [`crate::host::Storage::open`]。
     Open {
         /// 道筋。

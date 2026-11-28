@@ -35,14 +35,17 @@ fn round_trip(exe: &[u8], trace: &Trace, options: Options) -> Result<Outcome, Re
 
 fn behaviors() -> impl Strategy<Value = Behavior> {
     let fail = proptest::option::of(proptest::sample::select(StorageError::ALL.to_vec()));
-    (0u64..20_000_000, proptest::option::of(1u32..32), any::<bool>(), 0u64..2_000, any::<bool>(), fail).prop_map(
-        |(latency, chunk, duplicate, step_cost, ignore, fail)| Behavior {
+    // ホストが止める命令の数 (0 は最初から止める)。
+    let halt = proptest::option::weighted(0.2, prop_oneof![Just(0u64), 1u64..200_000]);
+    (0u64..20_000_000, proptest::option::of(1u32..32), any::<bool>(), 0u64..2_000, any::<bool>(), fail, halt).prop_map(
+        |(latency, chunk, duplicate, step_cost, ignore, fail, halt_after)| Behavior {
             latency: Duration::from_nanos(latency),
             chunk,
             fail,
             cancel: if ignore { CancelPolicy::Ignore } else { CancelPolicy::Honor },
             duplicate,
             step_cost: Duration::from_nanos(step_cost),
+            halt_after,
         },
     )
 }
@@ -97,13 +100,27 @@ proptest! {
     /// 縮めた記録は元より短く、同じ終わり方で再生される。もう一度縮めても変わらない。
     #[test]
     fn a_minimized_run_keeps_its_end(behavior in behaviors()) {
-        let behavior = Behavior { chunk: Some(behavior.chunk.unwrap_or(4)), duplicate: true, ..behavior };
+        let behavior = Behavior { chunk: Some(behavior.chunk.unwrap_or(4)), duplicate: true, halt_after: None, ..behavior };
         let (outcome, trace) = record(HEADLESS, behavior, Options::default());
         let minimized = trace::minimize(&trace, HEADLESS, Options::default()).unwrap();
         prop_assert!(minimized.events.len() < trace.events.len(), "{} -> {}", trace.events.len(), minimized.events.len());
         let replayed = round_trip(HEADLESS, &minimized, Options::default()).unwrap();
         prop_assert_eq!(replayed.end, outcome.end);
         prop_assert_eq!(trace::minimize(&minimized, HEADLESS, Options::default()).unwrap(), minimized);
+    }
+}
+
+/// ホストが止めた実行 (最初から止めた実行を含む) の記録は、同じ所で止まって再生される。
+#[test]
+fn a_halting_host_is_recorded_and_replayed() {
+    for after in [0u64, 1, 500, 5_000] {
+        let behavior = Behavior { halt_after: Some(after), ..Behavior::default() };
+        let (outcome, trace) = record(HEADLESS, behavior, Options::default());
+        assert_eq!(outcome.end, End::Halted, "{after} 命令で止めた");
+        assert!(trace.events.contains(&Event::Halted), "{after}: 止めた答えが記録に無い");
+        assert_eq!(round_trip(HEADLESS, &trace, Options::default()), Ok(outcome), "{after}");
+        let small = trace::minimize(&trace, HEADLESS, Options::default()).unwrap();
+        assert_eq!(trace::replay(&small, HEADLESS, Options::default()).map(|replayed| replayed.end), Ok(End::Halted), "{after}");
     }
 }
 
@@ -152,7 +169,7 @@ fn a_cancelled_read_is_recorded_and_replayed() {
 fn the_text_format_is_refused_line_by_line() {
     let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
     let written = text::write(&trace);
-    assert!(matches!(text::parse(&written.replacen("sake-trace 1", "sake-trace 2", 1)), Err(ReplayError::Version(_))));
+    assert!(matches!(text::parse(&written.replacen(trace::FORMAT, "sake-trace 0", 1)), Err(ReplayError::Version(_))));
     assert!(matches!(text::parse(&written.replacen("\nimage ", "\nimage 00", 1)), Err(ReplayError::Format { line: 3, .. })));
     assert!(matches!(text::parse(&format!("{written}extra\n")), Err(ReplayError::Format { .. })));
     assert!(matches!(text::event("poll 5 1.1.1 0 done 3 abc", 9), Err(ReplayError::Format { line: 9, .. })));

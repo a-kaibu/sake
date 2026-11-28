@@ -5,8 +5,9 @@
 # - 試験を外す属性は sake-lint の no-skipped-tests が拒否し、ここでは飛ばした試験が 0 である
 #   ことを結果 (JUnit) と照合する。
 # - Node のホストの試験のため、先に sake_node.wasm を作る (wasm32-unknown-unknown)。
-# - 走った試験の数は docs/test-count.txt の数を下回ってはならない (試験を減らして速くしない)。
-#   増えたら、その数へ書き換える。
+# - 走った試験の名前 (binary と試験の名前) の集まりは docs/tests.txt と同じでなければならない。
+#   消えた試験があれば失敗し (試験を減らして速くしない。一つ消して別の一つを足しても見つける)、
+#   増えた試験は docs/tests.txt に足す。
 # - 全体の時間 (ビルドを除く) が TOTAL_SECONDS を超えたら、遅い試験を名前つきで出して失敗する。
 set -euo pipefail
 
@@ -49,15 +50,20 @@ if [ "$skipped" -ne 0 ]; then
     echo "走らなかった試験がある" >&2
     exit 1
 fi
-floor="$(tr -d '[:space:]' < docs/test-count.txt)"
-if [ "$tests" -lt "$floor" ]; then
-    echo "試験が $tests 件で、docs/test-count.txt の $floor 件より少ない (試験を減らさない)" >&2
-    exit 1
-fi
-if [ "$tests" -gt "$floor" ]; then
-    echo "試験が $floor 件から $tests 件に増えた。docs/test-count.txt を $tests にする" >&2
-    exit 1
-fi
+python3 -I - "$junit" docs/tests.txt <<'PY'
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+ran = {f"{case.get('classname')} {case.get('name')}" for case in root.iter("testcase")}
+with open(sys.argv[2], encoding="utf-8") as listed_file:
+    listed = {line.strip() for line in listed_file if line.strip()}
+gone = sorted(listed - ran)
+new = sorted(ran - listed)
+for name in gone:
+    print(f"docs/tests.txt にある試験が走らなかった (消した・名前を変えた): {name}", file=sys.stderr)
+for name in new:
+    print(f"docs/tests.txt に無い試験が走った (足す): {name}", file=sys.stderr)
+sys.exit(1 if gone or new else 0)
+PY
 if [ "$elapsed" -gt "$TOTAL_SECONDS" ]; then
     echo "試験の時間が予算を超えた: ${elapsed} 秒 > ${TOTAL_SECONDS} 秒" >&2
     exit 1

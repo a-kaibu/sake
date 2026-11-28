@@ -15,6 +15,7 @@ mod exceptions;
 mod guest;
 mod jit;
 mod ledger;
+mod lifetime;
 mod node;
 mod replay;
 mod rules;

@@ -48,9 +48,38 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
 
 const NEXTEST: &str = ".config/nextest.toml";
 const TEST_SH: &str = "scripts/ci/test.sh";
-const TEST_COUNT: &str = "docs/test-count.txt";
+pub(crate) const TESTS_TXT: &str = "docs/tests.txt";
 
-/// 試験の時間の予算: 一つの試験の上限、全体の予算、試験の数の下限。
+/// 試験の一覧 (docs/tests.txt): 空でなく、名前の順に一つずつ並び、どの試験の関数も
+/// リポジトリにある (試験を消したら、走らせる前にここで見つかる)。
+fn listed_tests(repo: &Repo, report: &mut Report) {
+    let text = repo.text(TESTS_TXT);
+    let lines: Vec<&str> = text.lines().collect();
+    if lines.is_empty() {
+        report.add(TESTS_TXT, 1, "試験の一覧が空");
+    }
+    let sources: Vec<&str> = repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")).map(|(_, text)| text).collect();
+    for (at, pair) in lines.windows(2).enumerate() {
+        if let [before, after] = pair
+            && before >= after
+        {
+            report.add(TESTS_TXT, at.saturating_add(2), "試験の一覧が名前の順に一つずつ並んでいない");
+        }
+    }
+    for (at, line) in lines.iter().enumerate() {
+        let Some((_, name)) = line.split_once(' ') else {
+            report.add(TESTS_TXT, at.saturating_add(1), "binary と試験の名前の二つの語でない");
+            continue;
+        };
+        let function = name.rsplit("::").next().unwrap_or(name);
+        let wanted = format!("fn {function}(");
+        if !sources.iter().any(|text| text.contains(&wanted)) {
+            report.add(TESTS_TXT, at.saturating_add(1), format!("一覧の試験 {function} の関数が無い"));
+        }
+    }
+}
+
+/// 試験の時間の予算: 一つの試験の上限、全体の予算、走る試験の一覧。
 pub fn test_budget(repo: &Repo, report: &mut Report) {
     let nextest = repo.text(NEXTEST);
     for profile in ["[profile.default]", "[profile.ci]"] {
@@ -66,9 +95,7 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
     if !script.lines().any(|line| line.strip_prefix("TOTAL_SECONDS=").is_some_and(|value| value.parse::<u32>().is_ok_and(|seconds| seconds > 0))) {
         report.add(TEST_SH, 1, "全体の時間の予算 TOTAL_SECONDS が無い");
     }
-    if !repo.text(TEST_COUNT).trim().parse::<u32>().is_ok_and(|count| count > 0) {
-        report.add(TEST_COUNT, 1, "試験の数の下限 (正の整数) が無い");
-    }
+    listed_tests(repo, report);
     if !repo.text(CI).contains("run: scripts/ci/test.sh") {
         report.add(CI, 1, "CI に scripts/ci/test.sh を走らせるジョブが無い");
     }

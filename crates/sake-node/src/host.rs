@@ -3,8 +3,8 @@
 
 use std::collections::VecDeque;
 
-use kome::{HostError, Instant, IoId, IoOutcome};
-use sake::host::{Clock, Console, Control, Create, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
+use sake::host::{Clock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 use crate::imports;
 
@@ -12,6 +12,7 @@ use crate::imports;
 #[derive(Debug, Default)]
 pub struct JsHost {
     finished: VecDeque<Finished>,
+    runs: Runs,
 }
 
 /// 開き方を JavaScript へ渡す番号: 1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る。
@@ -126,7 +127,11 @@ impl Console for JsHost {
 }
 
 impl Control for JsHost {
-    fn halted(&self) -> bool {
+    fn begin(&mut self) -> InstanceId {
+        self.runs.next()
+    }
+
+    fn halted(&mut self) -> bool {
         false
     }
 }

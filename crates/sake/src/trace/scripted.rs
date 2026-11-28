@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use kome::{Instant, IoId, IoOutcome};
+use kome::{Instant, InstanceId, IoId, IoOutcome};
 
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
@@ -49,6 +49,12 @@ pub struct Scripted {
     /// 記録で届いた入力と、届いた時刻 (届いた順)。
     inputs: VecDeque<(Instant, InputEvent)>,
     missing: Option<String>,
+    /// 記録の実行の識別 (台本の転送は記録の識別で引く)。
+    instance: u64,
+    /// 記録でホストが実行を止めたなら、それまでに実行した命令の数。
+    halt_after: Option<u64>,
+    /// 実行した命令の数。
+    ran: u64,
 }
 
 impl Scripted {
@@ -59,8 +65,16 @@ impl Scripted {
         let mut writes = Vec::new();
         let mut parts: BTreeMap<IoKey, Vec<Part>> = BTreeMap::new();
         let mut inputs = VecDeque::new();
+        let mut instance = 0;
+        let mut halt_after = None;
+        let mut ran = 0u64;
         for event in events {
             match event {
+                Event::Begin { instance: at } => instance = *at,
+                Event::Halted => {
+                    halt_after.get_or_insert(ran);
+                }
+                Event::Ran { steps } => ran = ran.saturating_add(*steps),
                 Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
                 Event::Write { stream, bytes, result } => writes.push((*stream, bytes.clone(), *result)),
                 Event::Submit { ticket, transfer, .. } => {
@@ -82,11 +96,10 @@ impl Scripted {
                 | Event::Cancel { .. }
                 | Event::NextReady { .. }
                 | Event::Now { .. }
-                | Event::Sleep { .. }
-                | Event::Ran { .. } => {}
+                | Event::Sleep { .. } => {}
             }
         }
-        Scripted { shape, now: Instant::ZERO, opens, writes, parts, ready: VecDeque::new(), inputs, missing: None }
+        Scripted { shape, now: Instant::ZERO, opens, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0 }
     }
 
     /// 記録に無かった最初の要求。
@@ -180,7 +193,9 @@ impl Clock for Scripted {
         self.now = self.now.max(at);
     }
 
-    fn ran(&mut self, _steps: u64) {}
+    fn ran(&mut self, steps: u64) {
+        self.ran = self.ran.saturating_add(steps);
+    }
 }
 
 impl Input for Scripted {
@@ -218,7 +233,12 @@ impl Console for Scripted {
 }
 
 impl Control for Scripted {
-    fn halted(&self) -> bool {
-        self.missing.is_some()
+    fn begin(&mut self) -> InstanceId {
+        InstanceId::new(self.instance)
+    }
+
+    // 記録でホストが止めたなら、同じ数の命令を実行したところで止める。
+    fn halted(&mut self) -> bool {
+        self.missing.is_some() || self.halt_after.is_some_and(|after| self.ran >= after)
     }
 }

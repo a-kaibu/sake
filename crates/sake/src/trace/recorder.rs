@@ -1,6 +1,6 @@
 //! 任意のホストを包み、やり取りを全て記録する。
 
-use kome::{Instant, IoId};
+use kome::{Instant, InstanceId, IoId};
 
 use super::{Event, IoKey, Polled, TicketKey};
 use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
@@ -124,8 +124,19 @@ impl<H: Input> Input for Recorder<H> {
 }
 
 impl<H: Control> Control for Recorder<H> {
-    // 要求ではなく、実行統括への知らせなので記録しない (再生では再生のホストが答える)。
-    fn halted(&self) -> bool {
-        self.host.halted()
+    fn begin(&mut self) -> InstanceId {
+        let instance = self.host.begin();
+        self.events.push(Event::Begin { instance: instance.get() });
+        instance
+    }
+
+    // 実行を止める答えは実行の結果を変える入力なので記録する。止めない答えは、問われるたびに
+    // 同じなので記録しない (再生は、記録の次が止める答えでなければ止めない)。
+    fn halted(&mut self) -> bool {
+        let halted = self.host.halted();
+        if halted {
+            self.events.push(Event::Halted);
+        }
+        halted
     }
 }

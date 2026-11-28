@@ -10,7 +10,7 @@ pub mod native;
 
 pub use input::{Button, Ime, Input, InputEvent, Scan, Vk};
 
-use kome::{HostError, Instant, IoId, IoOutcome};
+use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 
 /// ホストが開いたファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -208,9 +208,27 @@ pub trait Console {
 
 /// 実行の継続。
 pub trait Control {
+    /// 新しく始める実行の識別。同じホストが前に返した識別とは違う値を返す。実行統括は、この
+    /// 識別で kome の資源と I/O 要求を発行するので、前の実行が出した要求の (取消の後に遅れて
+    /// 届いた) 終端を、新しい実行の要求と取り違えない。
+    fn begin(&mut self) -> InstanceId;
     /// ホストがこれ以上の実行を受け付けない (再生が記録と食い違った、など)。実行統括は
     /// 次の判断の前に確かめ、[`crate::end::End::Halted`] で止める。
-    fn halted(&self) -> bool;
+    fn halted(&mut self) -> bool;
+}
+
+/// 実行の識別を 1 から順に返す数え手。ホストが一つ持ち、[`Control::begin`] に使う。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Runs {
+    last: u64,
+}
+
+impl Runs {
+    /// 次の識別。
+    pub const fn next(&mut self) -> InstanceId {
+        self.last = self.last.saturating_add(1);
+        InstanceId::new(self.last)
+    }
 }
 
 /// 音の流れ (開いた出力装置) の識別。

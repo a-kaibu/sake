@@ -4,7 +4,7 @@
 //! 位置を食い違いとして覚え、[`Control::halted`] で実行を止める (止まるまでの要求には何も
 //! 成功させない)。食い違った後の実行の結果は使わない。
 
-use kome::{Instant, IoId};
+use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, IoKey, Polled};
@@ -162,7 +162,21 @@ impl Console for Replayer {
 }
 
 impl Control for Replayer {
-    fn halted(&self) -> bool {
-        self.divergence.is_some()
+    fn begin(&mut self) -> InstanceId {
+        let event = self.take(|| "begin".to_owned(), |event| matches!(event, Event::Begin { .. }));
+        // 食い違ったら、どの識別でも実行は次の判断で止まる (halted)。
+        let Some(Event::Begin { instance }) = event else { return InstanceId::new(0) };
+        InstanceId::new(instance)
+    }
+
+    fn halted(&mut self) -> bool {
+        if self.divergence.is_some() {
+            return true;
+        }
+        if matches!(self.events.get(self.at), Some(Event::Halted)) {
+            self.at = self.at.saturating_add(1);
+            return true;
+        }
+        false
     }
 }

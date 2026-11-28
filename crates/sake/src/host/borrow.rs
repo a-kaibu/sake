@@ -1,7 +1,7 @@
 //! 借りたホスト (`&mut H`) もホストである。[`crate::run::run`] は呼び出し側のホストを借りて、
 //! [`crate::session::Session`] はホストを持って、同じ実行統括を使う。
 
-use kome::{Instant, IoId};
+use kome::{Instant, InstanceId, IoId};
 
 use super::{Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, OpenHow, Opened, Screen, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 
@@ -52,7 +52,11 @@ impl<T: Console + ?Sized> Console for &mut T {
 }
 
 impl<T: Control + ?Sized> Control for &mut T {
-    fn halted(&self) -> bool {
+    fn begin(&mut self) -> InstanceId {
+        (**self).begin()
+    }
+
+    fn halted(&mut self) -> bool {
         (**self).halted()
     }
 }

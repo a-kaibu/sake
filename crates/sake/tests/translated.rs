@@ -138,6 +138,7 @@ mod translated {
                 cancel: if ignore { CancelPolicy::Ignore } else { CancelPolicy::Honor },
                 duplicate,
                 step_cost: Duration::from_nanos(step_cost),
+            halt_after: None,
             },
         )
     }

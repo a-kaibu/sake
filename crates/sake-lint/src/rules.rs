@@ -111,6 +111,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::verified::renamed_line, crate::verified::loose_item, crate::verified::empty_list],
     },
     Rule {
+        id: "run-lifetime",
+        about: "実行の識別はホストが実行ごとに出し (固定の InstanceId を作らない)、どの終わり方でもホストの資源を返す",
+        check: crate::lifetime::run_lifetime,
+        breaks: &[crate::lifetime::fixed_instance, crate::lifetime::stop_without_release, crate::lifetime::exit_without_release],
+    },
+    Rule {
         id: "user-default",
         about: "sake が手続きへ送るメッセージは、どれも sake の DefWindowProcA が扱う",
         check: crate::user::default_handles_sent,
@@ -218,13 +224,15 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "test-budget",
-        about: "試験は一つずつの上限と全体の予算の下で動き、走った数が docs/test-count.txt を下回らない",
+        about: "試験は一つずつの上限と全体の予算の下で動き、docs/tests.txt の試験が全て実在する (走った試験の集まりとの照合は scripts/ci/test.sh)",
         check: scope::test_budget,
         breaks: &[
             |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
             |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("TOTAL_SECONDS=60", "TOTAL_SECONDS=")),
             |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run --workspace --locked --profile ci", "cargo test --workspace")),
-            |repo| repo.edit("docs/test-count.txt", |_| "0\n".to_owned()),
+            |repo| repo.edit(scope::TESTS_TXT, |_| String::new()),
+            |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
+            |repo| repo.edit(scope::TESTS_TXT, |text| format!("zzz last\n{text}")),
         ],
     },
     Rule {

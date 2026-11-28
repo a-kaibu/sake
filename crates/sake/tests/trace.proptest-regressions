@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 66634ec5a9b9b0ce32211cdae5320532ba90d6e221dc429e31178368a80772a9 # shrinks to behavior = Behavior { latency: Duration(1), chunk: None, fail: None, cancel: Honor, duplicate: true, step_cost: Duration(0) }, at = Index(8605371129202053794)
+cc 134caa8d870f8f185f96e39e90caac112abfee8329ff28757c4ea8788d15f67f # shrinks to behavior = Behavior { latency: Duration(0), chunk: None, fail: Some(AccessDenied), cancel: Honor, duplicate: true, step_cost: Duration(1054), halt_after: Some(0) }

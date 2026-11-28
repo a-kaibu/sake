@@ -5,9 +5,9 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use kome::{Duration, Instant, IoId, IoOutcome};
+use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
@@ -18,6 +18,7 @@ pub struct NativeHost {
     open: BTreeMap<FileToken, File>,
     next_token: u64,
     finished: VecDeque<Finished>,
+    runs: Runs,
 }
 
 /// ゲストの結果へ対応づける OS の失敗。`io::ErrorKind` は種類が増えうるので、表に無いものは
@@ -61,6 +62,7 @@ impl NativeHost {
             open: BTreeMap::new(),
             next_token: 1,
             finished: VecDeque::new(),
+            runs: Runs::default(),
         }
     }
 
@@ -200,7 +202,11 @@ impl Console for NativeHost {
 }
 
 impl Control for NativeHost {
-    fn halted(&self) -> bool {
+    fn begin(&mut self) -> InstanceId {
+        self.runs.next()
+    }
+
+    fn halted(&mut self) -> bool {
         false
     }
 }

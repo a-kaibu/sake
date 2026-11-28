@@ -107,6 +107,23 @@ shown = "終了・取消・取消の無視・資源の上限で、ホストに�
 not_shown = "スレッドの途中終了 (TerminateThread) は API に無い。"
 
 [[invariant]]
+id = "RUN-1"
+statement = "同じホストで続けて始めた実行は、前の実行が出した要求の (取消の後に遅れて届いた) 終端を受け取らない。どの終わり方 (終了、命令の上限、ホストの失敗、実行できるスレッドが無い、止める) でも、終わった後にホストのファイルと音の流れが開いたまま残らない。ホストが実行を止めた答えも記録され、同じ所で止まって再生される。"
+owner = "crates/sake/src/run.rs"
+types = "実行の識別はホストの Control::begin が実行ごとに出し (host::Runs)、kome の資源と要求の ID の発行元になる。実行統括の stop は互換層を受け取り、Windows::release_host を通る (互換層を作る前の終わりは abandon)。固定の識別を作らないこと・stop と process_exited が資源を返すことは lint run-lifetime が守る。"
+tests = [
+    "crates/sake/tests/reclaim.rs::a_reused_host_does_not_give_an_old_completion_to_a_new_run",
+    "crates/sake/tests/reclaim.rs::a_step_limit_anywhere_returns_every_host_file",
+    "crates/sake/tests/reclaim.rs::cancelling_anywhere_returns_every_host_file",
+    "crates/sake/tests/reclaim.rs::a_host_failure_and_a_hang_return_every_host_file",
+    "crates/sake/tests/reclaim.rs::a_step_limit_anywhere_closes_every_sound_stream",
+    "crates/sake/tests/trace.rs::a_halting_host_is_recorded_and_replayed",
+]
+proofs = []
+shown = "読み出しの途中で止めた実行のホストで次の実行を始め、止めた要求が取消を無視して後から終端しても、次の実行は新しい内容を読む。命令の上限と止める位置をどこにしても (PBT)、ホストの失敗・実行できるスレッドが無い終わりでも、開いたファイルが 0。音声のシナリオをどこで止めても、開いた音の流れが全て閉じる。ホストが止める命令の数を変えても (最初から止めるを含む)、記録・テキスト・再生・縮小が同じ終わり方になる。"
+not_shown = "ホストの資源は記憶域のファイルと音の流れで、ほかのホストの資源は持たない。"
+
+[[invariant]]
 id = "LIM-1"
 statement = "資源が足りなければ、ゲストに Windows のエラーを返す (確保は 8、ほかは 1450)。誰も通知しない待機は Hung で止まる。"
 owner = "crates/sake/src/win/mod.rs"

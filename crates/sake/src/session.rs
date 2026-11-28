@@ -177,14 +177,18 @@ impl<H: Host, X: Executor> Session<H, X> {
         let Inner { runtime, win } = &mut *self.inner;
         match runtime.pump(win, slice) {
             Ok(Next::Paused(pause)) => Advanced::Paused(self, pause),
-            Ok(Next::Ended(end)) | Err(end) => Advanced::Ended(self.inner.runtime.stop(end).into()),
+            Ok(Next::Ended(end)) | Err(end) => {
+                let Inner { runtime, mut win } = *self.inner;
+                Advanced::Ended(runtime.stop(&mut win, end).into())
+            }
         }
     }
 
     /// 実行を止める ([`End::Cancelled`])。ホストへ出している要求には取消を求める。
     #[must_use]
     pub fn cancel(self) -> Ended<H> {
-        self.inner.runtime.stop(End::Cancelled).into()
+        let Inner { runtime, mut win } = *self.inner;
+        runtime.stop(&mut win, End::Cancelled).into()
     }
 
     /// 入力を、届く時刻 `at` とともに渡す。`at` が過ぎていれば、次に実行を進めたときに渡す。

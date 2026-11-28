@@ -4,9 +4,9 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use kome::{Duration, Instant, IoId, IoOutcome};
+use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::svc::audio::Ring;
 use crate::guest::{host_len, len64};
 
@@ -34,6 +34,8 @@ pub struct Behavior {
     pub duplicate: bool,
     /// ゲストの命令一つにつき進める時刻。
     pub step_cost: Duration,
+    /// この数の命令を実行した後は、実行を受け付けない ([`Control::halted`])。
+    pub halt_after: Option<u64>,
 }
 
 impl Default for Behavior {
@@ -45,6 +47,7 @@ impl Default for Behavior {
             cancel: CancelPolicy::Honor,
             duplicate: false,
             step_cost: Duration::from_nanos(0),
+            halt_after: None,
         }
     }
 }
@@ -79,6 +82,9 @@ pub struct FakeHost {
     rings: BTreeMap<SoundStream, Ring>,
     /// 届ける入力 (届く時刻の順。同じ時刻なら足した順)。
     inputs: VecDeque<(Instant, InputEvent)>,
+    runs: Runs,
+    /// 実行した命令の数。
+    ran: u64,
 }
 
 impl FakeHost {
@@ -100,6 +106,8 @@ impl FakeHost {
             frames: Vec::new(),
             rings: BTreeMap::new(),
             inputs: VecDeque::new(),
+            runs: Runs::default(),
+            ran: 0,
         }
     }
 
@@ -270,6 +278,7 @@ impl Clock for FakeHost {
     }
 
     fn ran(&mut self, steps: u64) {
+        self.ran = self.ran.saturating_add(steps);
         let nanos = self.behavior.step_cost.nanos().saturating_mul(steps);
         self.now = self.now.checked_add(Duration::from_nanos(nanos)).unwrap_or(self.now);
     }
@@ -369,7 +378,11 @@ impl Input for FakeHost {
 }
 
 impl Control for FakeHost {
-    fn halted(&self) -> bool {
-        false
+    fn begin(&mut self) -> InstanceId {
+        self.runs.next()
+    }
+
+    fn halted(&mut self) -> bool {
+        self.behavior.halt_after.is_some_and(|after| self.ran >= after)
     }
 }
