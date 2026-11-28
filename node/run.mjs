@@ -34,6 +34,10 @@ if (process.env.SAKE_METRICS) {
     invalidated: Number(result.report.invalidated ?? 0),
     blocks: Number(result.report.blocks ?? 0),
     wasm_bytes: Number(result.report.wasm_bytes ?? 0),
+    peak_guest_bytes: Number(result.report.peak_guest_bytes),
+    memory_calls: result.counts.memory,
+    helper_calls: result.counts.helper,
+    block_calls: result.counts.call,
   };
   fs.writeFileSync(process.env.SAKE_METRICS, `${JSON.stringify(metrics, null, 2)}\n`);
 }

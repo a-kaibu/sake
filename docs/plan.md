@@ -112,6 +112,14 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   なる (crates/sake-node/tests/node.rs)。起動・実行の時間、翻訳の量、記憶は docs/measurements.md。
   lint の node-contract が Rust と JavaScript の関数の名前と状態の記憶の位置を照合する。
 
+- B5 (途中): 性能のゲート。node/bench.mjs が試験のゲストを Node のホストで何度か動かし、数
+  (命令・翻訳・捨てたブロック・生成した Wasm・呼び返し・ブロックの呼び出し・ゲストの記憶の最大) は
+  docs/bench.json の基準と完全に、時間 (読み込み・実行・ブロックの読み込み) は中央値を基準の
+  time_ratio 倍と基準 + time_slack_ms の大きい方と比べる。記憶は docs/memory-budget.json の内訳
+  (guest・jit・runtime・image・audio・trace) ごとの上限と全体の上限と比べる。CI の bench の
+  ジョブ (scripts/ci/bench.sh) が走らせ、基準を一つ悪くした写しで落ちることも確かめる。
+  lint の bench-gate が、ジョブと予算の内訳と基準の在ることを守る。
+
 ## 進め方
 
 - main へ直接 push する。各項目は試験 (unit 以外を含む)、lint の規則、台帳の更新と一緒に入れる。

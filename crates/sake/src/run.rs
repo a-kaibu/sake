@@ -49,6 +49,8 @@ pub struct Outcome {
     pub steps: u64,
     /// 終わったときの仮想時刻。
     pub time: Instant,
+    /// ゲストのメモリの実体の内容が、同時に最も多く占めたバイト数 (メモリの予算の guest)。
+    pub peak_guest_bytes: u64,
 }
 
 const WORKER: WorkerId = WorkerId::new(0);
@@ -168,11 +170,11 @@ pub fn run_with<H: Host>(host: &mut H, executor: &mut dyn Executor, exe: &[u8], 
     let end = match end {
         Ok(end) | Err(end) => end,
     };
-    Outcome { end, steps: runtime.steps, time: runtime.kernel.now() }
+    Outcome { end, steps: runtime.steps, time: runtime.kernel.now(), peak_guest_bytes: runtime.backings.peak_bytes() }
 }
 
 fn early<H: Host>(host: &mut H, end: End) -> Outcome {
-    Outcome { end, steps: 0, time: host.now() }
+    Outcome { end, steps: 0, time: host.now(), peak_guest_bytes: 0 }
 }
 
 /// 実行器の停止を、ゲストの中の例外にする。対応範囲に無いものは `Err`。

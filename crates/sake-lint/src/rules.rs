@@ -103,6 +103,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[node::missing_import, node::missing_export, node::state_size],
     },
     Rule {
+        id: "bench-gate",
+        about: "CI が性能のゲートを走らせ、記憶の予算が全ての内訳に上限を持ち、基準が測った値を持つ",
+        check: node::bench_gate,
+        breaks: &[node::no_bench_job, node::no_audio_budget],
+    },
+    Rule {
         id: "jit-store",
         about: "訳したコードの書き込みは書き換えの検出を通り、実行器は store の結果を Stored::of で作る",
         check: jit::jit_store,

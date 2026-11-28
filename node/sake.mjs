@@ -47,8 +47,10 @@ function find(dir, name) {
 }
 
 export class Sake {
-  constructor(root) {
+  // `quiet` なら、ゲストのコンソールへの出力を捨てる (性能のゲートで測るとき)。
+  constructor(root, { quiet = false } = {}) {
     this.root = root;
+    this.quiet = quiet;
     this.start = process.hrtime.bigint();
     this.files = new Map();
     this.nextToken = 1n;
@@ -56,6 +58,8 @@ export class Sake {
     this.sleeper = new Int32Array(new SharedArrayBuffer(4));
     this.stateMemory = new WebAssembly.Memory({ initial: 1 });
     this.instantiateNanos = 0n;
+    // ブロックから sake_node.wasm への呼び返しと、ブロックの呼び出しの数。
+    this.counts = { memory: 0, helper: 0, call: 0 };
   }
 
   bytes(ptr, len) {
@@ -92,6 +96,7 @@ export class Sake {
       if (name === "load" || name === "store") {
         const load = name === "load";
         env[name] = (addr, len) => {
+          this.counts.memory++;
           const state = new Uint8Array(this.stateMemory.buffer, SCRATCH, SCRATCH_LEN);
           if (!load) this.bytes(exports.sake_jit_scratch(), len).set(state.subarray(0, len));
           const status = exports.sake_jit_memory(load ? 1 : 0, addr, len);
@@ -103,6 +108,7 @@ export class Sake {
       }
       if (params > ARGS_LEN || results > ARGS_LEN) throw new Error(`${name}: 引数か結果が多すぎる`);
       env[name] = (...args) => {
+        this.counts.helper++;
         const slots = new Int32Array(this.memory.buffer, exports.sake_jit_args(), ARGS_LEN);
         for (let at = 0; at < params; at++) slots[at] = args[at];
         if (exports.sake_jit_helper(index) !== 0) throw new Error(`${name} の呼び出しが約束に合わない`);
@@ -153,6 +159,7 @@ export class Sake {
         if (wait > 0n) Atomics.wait(this.sleeper, 0, 0, Number(wait / 1_000_000n) + 1);
       },
       host_console: (stream, ptr, len) => {
+        if (this.quiet) return 0;
         try {
           fs.writeSync(stream === 0 ? 1 : 2, this.bytes(ptr, len));
           return 0;
@@ -175,6 +182,7 @@ export class Sake {
       jit_call: (index, statePtr, budget) => {
         const block = this.blocks[index];
         if (block === undefined) return -1;
+        this.counts.call++;
         const state = new Uint8Array(this.stateMemory.buffer, 0, STATE_LEN);
         state.set(this.bytes(statePtr, STATE_LEN));
         const code = block.exports.run(budget);
@@ -229,6 +237,6 @@ export class Sake {
       const space = line.indexOf(" ");
       return [line.slice(0, space), line.slice(space + 1)];
     }));
-    return { code: code >>> 0, report, runNanos, loadNanos: this.loadNanos, instantiateNanos: this.instantiateNanos, memoryBytes: this.memory.buffer.byteLength };
+    return { code: code >>> 0, report, counts: { ...this.counts }, runNanos, loadNanos: this.loadNanos, instantiateNanos: this.instantiateNanos, memoryBytes: this.memory.buffer.byteLength };
   }
 }

@@ -1,0 +1,12 @@
+{
+  "about": "記憶の予算 (バイト)。node/bench.mjs が測った値と比べる。guest: ゲストのメモリの実体の同時の最大。jit: コードキャッシュに残った生成した Wasm。runtime: sake_node.wasm の線形メモリ全体 (guest と sake の状態を含む)。image・audio・trace は段階 6 以降で測る値を足すまで、ここで上限だけを決める。",
+  "total_max_bytes": 268435456,
+  "parts": {
+    "guest": { "max_bytes": 134217728 },
+    "jit": { "max_bytes": 67108864 },
+    "runtime": { "max_bytes": 201326592 },
+    "image": { "max_bytes": 33554432 },
+    "audio": { "max_bytes": 8388608 },
+    "trace": { "max_bytes": 16777216 }
+  }
+}

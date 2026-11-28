@@ -108,7 +108,7 @@ pub extern "C" fn sake_jit_helper(index: u32) -> i32 {
 }
 
 fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
-    let mut text = format!("end {:?}\nsteps {}\ntime {}\n", outcome.end, outcome.steps, outcome.time.nanos());
+    let mut text = format!("end {:?}\nsteps {}\ntime {}\npeak_guest_bytes {}\n", outcome.end, outcome.steps, outcome.time.nanos(), outcome.peak_guest_bytes);
     if let Some((stats, blocks, bytes)) = stats {
         text.push_str(&format!(
             "compiled {}\ninterpreted {}\ntranslated {}\ninvalidated {}\nflushes {}\nblocks {blocks}\nwasm_bytes {bytes}\n",

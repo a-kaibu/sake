@@ -19,6 +19,9 @@ pub struct Backings {
     bytes: BTreeMap<BackingId, Vec<u8>>,
     /// (実体、実体の中の頁) ごとの書き込みの数。書いたことの無い頁は 0。
     writes: BTreeMap<(BackingId, u64), u64>,
+    /// 確保してあるバイト数の合計と、その最大。
+    total: u64,
+    peak: u64,
 }
 
 /// 頁の大きさのビット数 (翻訳したブロックの頁と同じ)。
@@ -35,14 +38,26 @@ impl Backings {
         let mut bytes = Vec::new();
         bytes.try_reserve_exact(len).map_err(|_| OutOfHostMemory)?;
         bytes.resize(len, 0);
-        self.bytes.insert(backing, bytes);
+        if let Some(old) = self.bytes.insert(backing, bytes) {
+            self.total = self.total.saturating_sub(len64(old.len()));
+        }
+        self.total = self.total.saturating_add(len64(len));
+        self.peak = self.peak.max(self.total);
         Ok(())
     }
 
     /// 内容を解放する。確保してあったかを返す。
     pub fn remove(&mut self, backing: BackingId) -> bool {
         self.writes.retain(|(owner, _), _| *owner != backing);
-        self.bytes.remove(&backing).is_some()
+        let Some(old) = self.bytes.remove(&backing) else { return false };
+        self.total = self.total.saturating_sub(len64(old.len()));
+        true
+    }
+
+    /// 同時に確保していたバイト数の最大。
+    #[must_use]
+    pub const fn peak_bytes(&self) -> u64 {
+        self.peak
     }
 
     /// 内容。
@@ -92,7 +107,7 @@ impl Backings {
     /// 確保してあるバイト数の合計。
     #[must_use]
     pub fn total_bytes(&self) -> u64 {
-        self.bytes.values().map(|bytes| len64(bytes.len())).fold(0, u64::saturating_add)
+        self.total
     }
 }
 

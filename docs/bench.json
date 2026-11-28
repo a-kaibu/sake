@@ -1,0 +1,43 @@
+{
+  "repeat": 5,
+  "time_ratio": 3,
+  "time_slack_ms": 50,
+  "scenarios": {
+    "headless_v8": {
+      "exe": "headless.exe",
+      "translate": true,
+      "baseline": {
+        "steps": 991658,
+        "translated": 109,
+        "invalidated": 26,
+        "blocks": 83,
+        "wasm_bytes": 96845,
+        "peak_guest_bytes": 2195456,
+        "memory_calls": 199641,
+        "helper_calls": 725260,
+        "block_calls": 198169,
+        "load_ms": 2.527247,
+        "run_ms": 440.886556,
+        "instantiate_ms": 3.556446
+      }
+    },
+    "headless_reference": {
+      "exe": "headless.exe",
+      "translate": false,
+      "baseline": {
+        "steps": 991658,
+        "translated": 0,
+        "invalidated": 0,
+        "blocks": 0,
+        "wasm_bytes": 0,
+        "peak_guest_bytes": 2195456,
+        "memory_calls": 0,
+        "helper_calls": 0,
+        "block_calls": 0,
+        "load_ms": 2.167516,
+        "run_ms": 138.512646,
+        "instantiate_ms": 0
+      }
+    }
+  }
+}

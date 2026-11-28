@@ -83,6 +83,46 @@ pub fn node_contract(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 性能のゲートの基準。
+pub(crate) const BENCH: &str = "docs/bench.json";
+/// 記憶の予算。
+pub(crate) const BUDGET: &str = "docs/memory-budget.json";
+/// 予算が上限を持つ内訳 (設計書の guest・JIT・画像・音声・記録と、sake の線形メモリ全体)。
+const PARTS: [&str; 6] = ["guest", "jit", "runtime", "image", "audio", "trace"];
+
+/// CI が性能のゲートを走らせ、記憶の予算が全ての内訳に上限を持ち、基準が測った値を持つ。
+pub fn bench_gate(repo: &Repo, report: &mut Report) {
+    if !repo.text(crate::rules::CI).contains("        run: scripts/ci/bench.sh\n") {
+        report.add(crate::rules::CI, 1, "CI が性能のゲート (scripts/ci/bench.sh) を走らせていない");
+    }
+    let budget = repo.text(BUDGET);
+    for part in PARTS {
+        let positive = budget.lines().any(|line| {
+            line.trim_start().starts_with(&format!("\"{part}\": {{ \"max_bytes\": ")) && !line.contains("\"max_bytes\": 0 ")
+        });
+        if !positive {
+            report.add(BUDGET, 1, format!("記憶の予算に {part} の正の上限 (max_bytes) が無い"));
+        }
+    }
+    if !budget.contains("\"total_max_bytes\": ") {
+        report.add(BUDGET, 1, "記憶の予算に全体の上限 (total_max_bytes) が無い");
+    }
+    let bench = repo.text(BENCH);
+    if bench.contains("\"baseline\": {}") || !bench.contains("\"helper_calls\": ") {
+        report.add(BENCH, 1, "性能のゲートの基準に測った値が無い (node node/bench.mjs --update)");
+    }
+}
+
+/// 自己試験: CI が性能のゲートを走らせなくなる。
+pub(crate) fn no_bench_job(repo: &mut Repo) {
+    repo.edit(crate::rules::CI, |text| text.replace("        run: scripts/ci/bench.sh\n", "        run: true\n"));
+}
+
+/// 自己試験: 音声の予算が消える。
+pub(crate) fn no_audio_budget(repo: &mut Repo) {
+    repo.edit(BUDGET, |text| text.replace("    \"audio\": { \"max_bytes\": 8388608 },\n", ""));
+}
+
 /// 自己試験: JavaScript が関数を一つ与えなくなる。
 pub(crate) fn missing_import(repo: &mut Repo) {
     repo.edit(SAKE_MJS, |text| text.replace("      host_now: (", "      host_clock: ("));
