@@ -29,7 +29,7 @@ unsupported = [
     "コンソールの入力",
     "同じファイルへの同時の同期読み書き",
 ]
-verified = ["headless.golden: (出力の全て)"]
+verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text"]
 
 [[api]]
 module = "kernel32"
@@ -68,7 +68,7 @@ unsupported = [
     "点または空白で終わる名前",
     "DOS のデバイスの名前",
 ]
-verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok"]
+verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok"]
 
 [[api]]
 module = "kernel32"

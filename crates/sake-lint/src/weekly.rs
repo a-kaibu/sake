@@ -1,4 +1,5 @@
-//! 週次の長い検査: fuzz の全ての対象と変異試験が週次のジョブで走り、結果が Issue になること。
+//! 週次の長い検査: fuzz の全ての対象と変異試験が週次のジョブで走り、全ての shard の結果が揃い、
+//! 結果が Issue になること。
 
 use crate::{Repo, Report};
 
@@ -12,6 +13,10 @@ pub(crate) const MUTANTS: &str = ".cargo/mutants.toml";
 const PRODUCTS: [&str; 4] = ["crates/sake-cpu/src/**/*.rs", "crates/sake/src/**/*.rs", "crates/sake-wasm/src/**/*.rs", "crates/sake-ssa/src/**/*.rs"];
 /// 週次のジョブが走らせる段。
 const STEPS: [&str; 3] = ["run: scripts/ci/fuzz.sh ${{ matrix.target }}", "run: scripts/ci/mutants.sh ${{ matrix.shard }}", "run: scripts/ci/weekly-report.sh"];
+/// 変異試験の一つの shard。
+const MUTANTS_SH: &str = "scripts/ci/mutants.sh";
+/// 週次の報告。
+const REPORT_SH: &str = "scripts/ci/weekly-report.sh";
 
 /// fuzz/Cargo.toml の [[bin]] の名前と道筋。
 fn targets(manifest: &str) -> Vec<(String, String, usize)> {
@@ -60,10 +65,42 @@ pub fn weekly_checks(repo: &Repo, report: &mut Report) {
             report.add(WEEKLY, 1, format!("週次のジョブの matrix.target の {name} は fuzz/Cargo.toml に無い"));
         }
     }
+    shard_manifest(repo, report);
     let mutants = repo.text(MUTANTS);
     for product in PRODUCTS {
         if !mutants.lines().any(|line| line.starts_with("examine_globs = ") && line.contains(&format!("\"{product}\""))) {
             report.add(MUTANTS, 1, format!("変異試験が {product} を変異させない (examine_globs)"));
+        }
+    }
+}
+
+/// 変異試験の shard の数は、matrix の shard の数・mutants.sh へ渡す数・報告へ渡す数で同じで、
+/// 各 shard は manifest を残し、報告は全ての manifest と試した変異の数とジョブの結果を確かめる
+/// (欠けた・空の結果を「何も無い」としない)。
+fn shard_manifest(repo: &Repo, report: &mut Report) {
+    let weekly = repo.text(WEEKLY);
+    let shards = weekly.lines().find_map(|line| line.trim().strip_prefix("shard: [")).and_then(|rest| rest.strip_suffix(']')).map_or(0, |list| list.split(',').filter(|item| !item.trim().is_empty()).count());
+    for (step, what) in [(format!("run: {MUTANTS_SH} ${{{{ matrix.shard }}}} {shards}"), "mutants.sh"), (format!("run: {REPORT_SH} reports {shards}"), "weekly-report.sh")] {
+        if shards == 0 || !weekly.contains(&step) {
+            report.add(WEEKLY, 1, format!("{what} へ matrix の shard の数 ({shards}) を渡していない (`{step}`)"));
+        }
+    }
+    for (needle, why) in [("            mutants.out/manifest.txt\n", "shard の manifest を成果物に残していない"), ("          MUTANTS_RESULT: ${{ needs.mutants.result }}\n", "報告へ変異試験のジョブの結果を渡していない")] {
+        if !weekly.contains(needle) {
+            report.add(WEEKLY, 1, why);
+        }
+    }
+    if !repo.text(MUTANTS_SH).contains("echo \"$shard $count $tested\" > mutants.out/manifest.txt") {
+        report.add(MUTANTS_SH, 1, "shard が manifest (番号、shard の数、試した変異の数) を残していない");
+    }
+    let script = repo.text(REPORT_SH);
+    for (needle, why) in [
+        ("        missing=\"$missing $shard\"", "報告が欠けた shard を数えていない"),
+        ("[ -z \"$missing\" ] && [ \"$tested\" -gt 0 ] && [ \"$fuzz\" = success ] && [ \"$mutants\" = success ]", "報告が、欠けた shard・空の結果・ジョブの失敗を「何も無い」としている"),
+        ("fuzz=${FUZZ_RESULT:?", "報告が fuzz のジョブの結果の無いことを成功としている"),
+    ] {
+        if !script.contains(needle) {
+            report.add(REPORT_SH, 1, why);
         }
     }
 }

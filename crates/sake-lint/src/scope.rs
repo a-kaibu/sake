@@ -27,6 +27,13 @@ pub fn unsafe_outside(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 篩型の検査。
+pub(crate) const FLUX_SH: &str = "scripts/ci/flux.sh";
+/// 検査器の効き目を確かめるために壊す所。
+const ALU_RS: &str = "crates/sake-cpu/src/alu.rs";
+/// その壊し方。
+const FLUX_BREAK: &str = "s/^    if count == 0 {$/    if count == 32 {/";
+
 /// 篩型の検査の範囲。
 pub fn flux_scope(repo: &Repo, report: &mut Report) {
     if !repo.text(CI).contains("run: scripts/ci/flux.sh") {
@@ -34,6 +41,15 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     }
     if !repo.text(CPU_MANIFEST).contains("[package.metadata.flux]\nenabled = true") {
         report.add(CPU_MANIFEST, 1, "sake-cpu で Flux の検査を有効にする ([package.metadata.flux] enabled = true)");
+    }
+    // 検査器の効き目は、同じ意味の書き換え (`% 32` と `& 31`) ではなく、実際に桁あふれする変更
+    // (shift の回数 0 の早期の return を起こらない条件にする) で確かめる。
+    let flux = repo.text(FLUX_SH);
+    if !flux.contains(FLUX_BREAK) || flux.contains("& 31") {
+        report.add(FLUX_SH, 1, format!("検査器の効き目を、実際に桁あふれする変更 (`{FLUX_BREAK}`) で確かめていない"));
+    }
+    if !repo.text(ALU_RS).contains("    let count = count % 32;\n    if count == 0 {\n        return (a, Update::NONE);") {
+        report.add(ALU_RS, 1, "flux.sh が壊す shift の回数 0 の扱いが無い (壊す変更を合わせる)");
     }
     let ledger = exceptions::exceptions(repo, report);
     for (path, text) in repo.under("crates/", ".rs") {

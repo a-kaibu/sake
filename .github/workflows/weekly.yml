@@ -83,6 +83,7 @@ jobs:
           path: |
             mutants.out/missed.txt
             mutants.out/timeout.txt
+            mutants.out/manifest.txt
 
   report:
     name: report
@@ -103,5 +104,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FUZZ_RESULT: ${{ needs.fuzz.result }}
+          MUTANTS_RESULT: ${{ needs.mutants.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: scripts/ci/weekly-report.sh reports
+        run: scripts/ci/weekly-report.sh reports 16

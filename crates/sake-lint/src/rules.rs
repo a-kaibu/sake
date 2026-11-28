@@ -23,6 +23,8 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.append(CPU_MANIFEST, "[dependencies]\nkome.workspace = true"),
             |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nlibc = \"0.2\"\n")),
+            |repo| repo.append(SAKE_MANIFEST, "[dependencies.tokio]\nversion = \"1\""),
+            |repo| repo.append(SAKE_MANIFEST, "[target.'cfg(unix)'.dependencies.libc]\nversion = \"0.2\""),
             |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nsake-testkit.workspace = true\n")),
             |repo| repo.append(TESTKIT_MANIFEST, "[dependencies]\nsake.workspace = true"),
             |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
@@ -36,6 +38,7 @@ pub const RULES: &[Rule] = &[
         check: arch::host_io,
         breaks: &[
             |repo| repo.append(VM_RS, &["fn leak() { let _ = std::", "fs::read(\"x\"); }"].concat()),
+            |repo| repo.append(VM_RS, &["use std::{f", "s, io};"].concat()),
             |repo| repo.append("crates/sake-cpu/src/exec.rs", &["fn out() { let _ = std::io::std", "out(); }"].concat()),
             |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/host/native.rs\", \"src/main.rs\"]", "host_io = [\"build.rs\", \"src/main.rs\"]")),
         ],
@@ -46,6 +49,8 @@ pub const RULES: &[Rule] = &[
         check: arch::real_time,
         breaks: &[
             |repo| repo.append("crates/sake/src/run.rs", &["fn now() { let _ = std::time::Ins", "tant::now(); }"].concat()),
+            |repo| repo.append("crates/sake/src/run.rs", &["use std::{ti", "me::Instant};"].concat()),
+            |repo| repo.append("crates/sake/src/run.rs", &["use std::{\n    collections::BTreeMap,\n    ti", "me::{Duration as D, Instant},\n};"].concat()),
             |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("real_time = [\"src/host/native.rs\"]", "real_time = [\"src/host/gone.rs\"]")),
         ],
     },
@@ -106,7 +111,7 @@ pub const RULES: &[Rule] = &[
         id: "verified-lines",
         about: "台帳の verified は Windows 実機の出力 (guest/*.golden) に実在する行を指し、どの関数にもある",
         check: crate::verified::verified_lines,
-        breaks: &[crate::verified::renamed_line, crate::verified::loose_item, crate::verified::empty_list],
+        breaks: &[crate::verified::renamed_line, crate::verified::loose_item, crate::verified::empty_list, crate::verified::missing_column],
     },
     Rule {
         id: "run-lifetime",
@@ -268,6 +273,8 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(weekly::WEEKLY, |text| text.replace("run: scripts/ci/weekly-report.sh", "run: true")),
             |repo| repo.edit(weekly::WEEKLY, |text| text.replace("  schedule:\n", "  push:\n")),
             |repo| repo.edit(weekly::MUTANTS, |text| text.replace(", \"crates/sake/src/**/*.rs\"", "")),
+            |repo| repo.edit(weekly::WEEKLY, |text| text.replace(&["weekly-report.sh rep", "orts 16"].concat(), "weekly-report.sh reports 15")),
+            |repo| repo.edit("scripts/ci/weekly-report.sh", |text| text.replace(&["[ -z \"$miss", "ing\" ] && "].concat(), "")),
         ],
     },
     Rule {
@@ -298,6 +305,7 @@ pub const RULES: &[Rule] = &[
         check: scope::flux_scope,
         breaks: &[
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/flux.sh", "run: echo flux")),
+            |repo| repo.edit(scope::FLUX_SH, |text| text.replace(&["s/^    if count == 0 {$/    if count == 3", "2 {/"].concat(), "s/    let count = count % 32;/    let count = count \\& 31;/")),
             |repo| repo.edit(CPU_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
             |repo| repo.append(VM_RS, &["#[flux_rs::tru", "sted]\nfn unchecked() {}"].concat()),
         ],
@@ -468,15 +476,19 @@ fn replace_rev(text: &str, with: &str) -> String {
         .collect()
 }
 
-/// マニフェストの `[section]` の中の、項目の名前。
+/// マニフェストの `[section]` の中の項目の名前と、`[section.NAME]` の表の名前。
 pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
     let header = format!("[{section}]");
+    let table = format!("[{section}.");
     let mut inside = false;
     let mut out = Vec::new();
     for (at, line) in manifest.lines().enumerate() {
         let line = line.trim();
         if line.starts_with('[') {
             inside = line == header;
+            if let Some(name) = line.strip_prefix(table.as_str()).and_then(|rest| rest.strip_suffix(']')) {
+                out.push((at.saturating_add(1), name.trim().trim_matches('"').to_owned()));
+            }
             continue;
         }
         if inside && !line.is_empty() && !line.starts_with('#') {

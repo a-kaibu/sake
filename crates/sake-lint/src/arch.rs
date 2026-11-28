@@ -100,6 +100,69 @@ pub fn code_lines(text: &str) -> impl Iterator<Item = (usize, String)> + '_ {
     text.lines().enumerate().map(|(at, line)| (at.saturating_add(1), strip(line)))
 }
 
+/// `use` の木を広げた道筋 (行番号は `use` の始まりの行)。`use std::{fs, time::Instant};` は
+/// `std::fs` と `std::time::Instant` になる (道筋の中の空白と改行は除く)。
+pub fn used_paths(text: &str) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    let mut pending: Option<(usize, String)> = None;
+    for (line, code) in code_lines(text) {
+        let trimmed = code.trim_start();
+        // 空白を除く前に ` as ` を印に変える (`Hasher` の中の as と区別する)。
+        let squeeze = |part: &str| part.replace(" as ", "@").split_whitespace().collect::<String>();
+        let (at, tree) = match pending.take() {
+            Some((at, mut tree)) => {
+                tree.push_str(&squeeze(trimmed));
+                (at, tree)
+            }
+            None => match ["use ", "pub use ", "pub(crate) use ", "pub(super) use "].iter().find_map(|prefix| trimmed.strip_prefix(prefix)) {
+                Some(rest) => (line, squeeze(rest)),
+                None => continue,
+            },
+        };
+        match tree.split_once(';') {
+            Some((whole, _)) => expand("", whole, &mut |path| found.push((at, path))),
+            None => pending = Some((at, tree)),
+        }
+    }
+    found
+}
+
+/// `prefix` の後の `tree` (`a::b`、`a::{b, c::d}`、`a@b` (`a as b`)) を広げる。
+fn expand(prefix: &str, tree: &str, out: &mut dyn FnMut(String)) {
+    let tree = tree.trim_start_matches("::");
+    match tree.find('{') {
+        Some(open) if tree.ends_with('}') => {
+            let head = format!("{prefix}{}", tree.get(..open).unwrap_or(""));
+            let inner = tree.get(open.saturating_add(1)..tree.len().saturating_sub(1)).unwrap_or("");
+            let mut depth = 0usize;
+            let mut from = 0usize;
+            for (at, c) in inner.char_indices() {
+                match c {
+                    '{' => depth = depth.saturating_add(1),
+                    '}' => depth = depth.saturating_sub(1),
+                    ',' if depth == 0 => {
+                        expand(&head, inner.get(from..at).unwrap_or(""), out);
+                        from = at.saturating_add(1);
+                    }
+                    _ => {}
+                }
+            }
+            expand(&head, inner.get(from..).unwrap_or(""), out);
+        }
+        Some(_) | None if tree.is_empty() => {}
+        Some(_) | None => {
+            let path = tree.split('@').next().unwrap_or(tree);
+            let path = if path == "self" { prefix.trim_end_matches("::").to_owned() } else { format!("{prefix}{path}") };
+            out(path);
+        }
+    }
+}
+
+/// 行と、use の木を広げた道筋。ホストの I/O と実時間の書き方は、どちらにも探す。
+fn facts(text: &str) -> impl Iterator<Item = (usize, String)> + '_ {
+    code_lines(text).chain(used_paths(text))
+}
+
 /// `//` から後と、`"..."` の中身を落とす。
 fn strip(line: &str) -> String {
     let mut out = String::new();
@@ -161,9 +224,16 @@ pub fn dependencies(repo: &Repo, report: &mut Report) {
             continue;
         };
         // 特定の環境だけの依存 ([target.'cfg(...)'.dependencies]) も同じ表で照合する。
-        let targets = text.lines().filter_map(|line| line.trim().strip_prefix('[').and_then(|rest| rest.strip_suffix(']'))).filter(|header| {
-            header.starts_with("target.") && (header.ends_with(".dependencies") || header.ends_with(".build-dependencies"))
-        });
+        // `[target.'cfg(...)'.dependencies.NAME]` の形の表も、その環境の依存の表として数える。
+        let mut targets: Vec<&str> = Vec::new();
+        for header in text.lines().filter_map(|line| line.trim().strip_prefix('[').and_then(|rest| rest.strip_suffix(']'))).filter(|header| header.starts_with("target.")) {
+            let section = [".build-dependencies", ".dependencies"].iter().find_map(|kind| header.rfind(&format!("{kind}.")).or_else(|| header.ends_with(kind).then(|| header.len().saturating_sub(kind.len()))).and_then(|at| header.get(..at.saturating_add(kind.len()))));
+            if let Some(section) = section
+                && !targets.contains(&section)
+            {
+                targets.push(section);
+            }
+        }
         let sections: Vec<&str> = ["dependencies", "build-dependencies"].into_iter().chain(targets).collect();
         for section in sections {
             for (line, dep) in crate::rules::entries(text, section) {
@@ -197,7 +267,7 @@ pub fn host_io(repo: &Repo, report: &mut Report) {
             if component.host_io.contains(&relative) {
                 continue;
             }
-            for (line, code) in code_lines(text) {
+            for (line, code) in facts(text) {
                 if let Some(found) = HOST_IO.iter().find(|pattern| code.contains(*pattern)) {
                     report.add(path, line, format!("`{found}`: {} でホストの I/O に触れてよいのは {:?} だけ", component.name, component.host_io));
                 }
@@ -214,7 +284,7 @@ pub fn real_time(repo: &Repo, report: &mut Report) {
             if component.real_time.contains(&relative) {
                 continue;
             }
-            for (line, code) in code_lines(text) {
+            for (line, code) in facts(text) {
                 if let Some(found) = REAL_TIME.iter().find(|pattern| code.contains(*pattern)) {
                     report.add(path, line, format!("`{found}`: {} で実時間を読んでよいのは {:?} だけ", component.name, component.real_time));
                 }
