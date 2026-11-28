@@ -157,20 +157,27 @@ const fn holds(cond: MoveIf, flags: Flags) -> bool {
 }
 
 impl<B: Bus> Ctx<'_, B> {
+    /// この命令が書く x87 の状態 (初めて触れるときに、命令の前の状態から写す)。
+    fn fpu(&mut self) -> &mut Fpu {
+        let old = self.old;
+        self.fpu.get_or_insert(old.fpu)
+    }
+
+    #[inline(never)]
     pub(super) fn x87(&mut self, op: X87) -> Result<Done, Exit> {
         let old = self.old.fpu;
         if op.waits() && old.pending() {
             return Err(self.unsupported());
         }
         if !op.control() {
-            self.next.fpu.last_ip = self.old.eip;
+            self.fpu().last_ip = self.old.eip;
         }
         let mut raised = Raised { flags: 0, c1: None };
         let done = self.x87_op(op, &mut raised)?;
         if raised.flags & !old.control() & EXCEPTIONS != 0 {
             return Err(self.unsupported());
         }
-        let fpu = &mut self.next.fpu;
+        let fpu = self.fpu();
         fpu.set_status_bits(raised.flags, raised.flags);
         if let Some(c1) = raised.c1 {
             fpu.set_status_bits(C1, if c1 { C1 } else { 0 });
@@ -202,7 +209,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// `value` を積む。積む先が空きでなければ上位桁あふれ (C1 = 1) で、不定値を積む。読む相手が空きだった
     /// (`value` が `None`、下位桁あふれ) なら、積む先によらず C1 = 0 で不定値を積む (実機で確かめた)。
     fn push_value(&mut self, value: Option<F80>, raised: &mut Raised) {
-        let fpu = &mut self.next.fpu;
+        let fpu = self.fpu();
         match value {
             Some(value) if fpu.room() => {
                 fpu.push(value);
@@ -230,16 +237,16 @@ impl<B: Bus> Ctx<'_, B> {
                 let value = raised.st(&self.old.fpu, 0).unwrap_or(F80::INDEFINITE);
                 let store = self.store_value(dst, value, if truncate { Rounding::Zero } else { rounding }, raised);
                 if pop {
-                    self.next.fpu.pop();
+                    self.fpu().pop();
                 }
                 Done::store(store)
             }
             X87::StorePopQuiet(i) => {
                 if let Some(value) = self.old.fpu.st(0) {
-                    self.next.fpu.set_st(i, value);
+                    self.fpu().set_st(i, value);
                 }
                 raised.c1 = Some(false);
-                self.next.fpu.pop();
+                self.fpu().pop();
                 Done::NOTHING
             }
             X87::Arith { op, src } => self.arith(op, src, precision, rounding, raised)?,
@@ -249,9 +256,9 @@ impl<B: Bus> Ctx<'_, B> {
                     (Some(a), Some(b)) => raised.rounded(arith(op, a, b, precision, rounding)),
                     (None, _) | (_, None) => F80::INDEFINITE,
                 };
-                self.next.fpu.set_st(dst, value);
+                self.fpu().set_st(dst, value);
                 if pop {
-                    self.next.fpu.pop();
+                    self.fpu().pop();
                 }
                 Done::NOTHING
             }
@@ -261,11 +268,11 @@ impl<B: Bus> Ctx<'_, B> {
                 let a = raised.st(&self.old.fpu, 0);
                 let order = self.compare(a, Some(F80::ZERO), true, raised);
                 raised.c1 = Some(false);
-                self.next.fpu.set_status_bits(C3 | C2 | C0, condition(order));
+                self.fpu().set_status_bits(C3 | C2 | C0, condition(order));
                 Done::NOTHING
             }
             X87::Examine => {
-                let fpu = &mut self.next.fpu;
+                let fpu = self.fpu();
                 let class = fpu.st(0).map(F80::class);
                 let sign = if fpu.raw(0).negative() { C1 } else { 0 };
                 fpu.set_status_bits(C3 | C2 | C1 | C0, examine(class) | sign);
@@ -276,20 +283,20 @@ impl<B: Bus> Ctx<'_, B> {
                 let fpu = &self.old.fpu;
                 let (a, b) = (raised.st(fpu, 0).unwrap_or(F80::INDEFINITE), raised.st(fpu, i).unwrap_or(F80::INDEFINITE));
                 raised.c1 = Some(false);
-                self.next.fpu.set_st(0, b);
-                self.next.fpu.set_st(i, a);
+                self.fpu().set_st(0, b);
+                self.fpu().set_st(i, a);
                 Done::NOTHING
             }
             X87::Free { reg, pop } => {
-                self.next.fpu.free(reg);
+                self.fpu().free(reg);
                 raised.c1 = Some(false);
                 if pop {
-                    self.next.fpu.pop();
+                    self.fpu().pop();
                 }
                 Done::NOTHING
             }
             X87::IncrementTop | X87::DecrementTop => {
-                self.next.fpu.rotate(if op == X87::IncrementTop { 1 } else { 7 });
+                self.fpu().rotate(if op == X87::IncrementTop { 1 } else { 7 });
                 raised.c1 = Some(false);
                 Done::NOTHING
             }
@@ -302,25 +309,25 @@ impl<B: Bus> Ctx<'_, B> {
             X87::StoreControl(mem) => Done::store(Some(Store::value(address_of(self.old, mem), Width::W16, u32::from(control)))),
             X87::LoadControl(mem) => {
                 let value = u16::from_le_bytes(self.load_array(address_of(self.old, mem))?);
-                self.next.fpu.set_control(value);
+                self.fpu().set_control(value);
                 Done::NOTHING
             }
             X87::StoreEnv(mem) => {
                 let env = environment(&self.old.fpu);
-                self.next.fpu.set_control(control | EXCEPTIONS);
+                self.fpu().set_control(control | EXCEPTIONS);
                 Done::store(Some(Store::bytes(address_of(self.old, mem), &env)))
             }
             X87::LoadEnv(mem) => {
                 let env: [u8; ENV_BYTES] = self.load_array(address_of(self.old, mem))?;
-                load_environment(&mut self.next.fpu, env);
+                load_environment(self.fpu(), env);
                 Done::NOTHING
             }
             X87::Init => {
-                self.next.fpu.init();
+                self.fpu().init();
                 Done::NOTHING
             }
             X87::ClearExceptions => {
-                self.next.fpu.set_status_bits(EXCEPTIONS | STACK_FAULT, 0);
+                self.fpu().set_status_bits(EXCEPTIONS | STACK_FAULT, 0);
                 Done::NOTHING
             }
             X87::Wait | X87::Nop | X87::Legacy => Done::NOTHING,
@@ -341,9 +348,9 @@ impl<B: Bus> Ctx<'_, B> {
         let fpu = &self.old.fpu;
         let (a, b) = (raised.st(fpu, 0), raised.st(fpu, src));
         match (a, b) {
-            (Some(_), Some(b)) if holds(cond, self.old.flags) => self.next.fpu.set_st(0, b),
+            (Some(_), Some(b)) if holds(cond, self.old.flags) => self.fpu().set_st(0, b),
             (Some(_), Some(_)) => {}
-            (None, _) | (_, None) => self.next.fpu.set_st(0, F80::INDEFINITE),
+            (None, _) | (_, None) => self.fpu().set_st(0, F80::INDEFINITE),
         }
         Done::NOTHING
     }
@@ -360,7 +367,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             (None, _) | (_, None) => F80::INDEFINITE,
         };
-        self.next.fpu.set_st(0, value);
+        self.fpu().set_st(0, value);
         Ok(Done::NOTHING)
     }
 
@@ -372,9 +379,9 @@ impl<B: Bus> Ctx<'_, B> {
         }
         let order = self.compare(a, b, !unordered, raised);
         raised.c1 = Some(false);
-        self.next.fpu.set_status_bits(C3 | C2 | C0, condition(order));
+        self.fpu().set_status_bits(C3 | C2 | C0, condition(order));
         for _ in 0..pops {
-            self.next.fpu.pop();
+            self.fpu().pop();
         }
         Ok(Done::NOTHING)
     }
@@ -390,7 +397,7 @@ impl<B: Bus> Ctx<'_, B> {
         };
         self.next.flags = self.next.flags.with(Flags::STATUS, bits);
         if pop {
-            self.next.fpu.pop();
+            self.fpu().pop();
         }
         Done::NOTHING
     }
@@ -411,7 +418,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Unary::Round => raised.rounded(value.round_int(rounding)),
             },
         };
-        self.next.fpu.set_st(0, value);
+        self.fpu().set_st(0, value);
         Done::NOTHING
     }
 
@@ -429,7 +436,7 @@ impl<B: Bus> Ctx<'_, B> {
         match dst {
             Operand::St(i) => {
                 raised.c1.get_or_insert(false);
-                self.next.fpu.set_st(i, value);
+                self.fpu().set_st(i, value);
                 None
             }
             Operand::Real(mem, Real::F32) => {

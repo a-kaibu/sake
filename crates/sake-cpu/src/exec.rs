@@ -11,7 +11,7 @@
 use crate::alu::Update;
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Count, MemRef, Place, Seg, Target, Trap, Value};
-use crate::state::{Cpu, Flags, Reg, Width};
+use crate::state::{Cpu, Flags, Reg, Regs, Width};
 
 mod execute;
 mod ops;
@@ -172,19 +172,21 @@ impl Done {
 /// 一つの命令の実行の文脈。`old` は命令の前の状態、`next` は命令の後の状態になる写し。
 struct Ctx<'a, B> {
     old: &'a Cpu,
-    next: Cpu,
+    next: Regs,
+    /// x87 の命令が書く x87 の状態 (x87 の命令のときだけ写す)。
+    fpu: Option<crate::fpu::Fpu>,
     bus: &'a mut B,
     undefined: u32,
 }
 
 /// セグメントの基底を足す前の実効アドレス。
-fn offset_of(cpu: &Cpu, mem: MemRef) -> u32 {
+fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
     let base = mem.base.map_or(0, |reg| cpu.reg(reg));
     let index = mem.index.map_or(0, |(reg, scale)| cpu.reg(reg) << (scale & 3));
     base.wrapping_add(index).wrapping_add(mem.disp)
 }
 
-fn segment_base(cpu: &Cpu, seg: Seg) -> u32 {
+fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
     match seg {
         Seg::Flat => 0,
         Seg::Fs => cpu.fs_base,
@@ -192,7 +194,7 @@ fn segment_base(cpu: &Cpu, seg: Seg) -> u32 {
     }
 }
 
-fn address_of(cpu: &Cpu, mem: MemRef) -> u32 {
+fn address_of(cpu: &Regs, mem: MemRef) -> u32 {
     segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, mem))
 }
 
@@ -329,16 +331,19 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let eip = cpu.eip;
     let inst = fetch_decode(bus, eip)?;
     let single_step = cpu.flags.any(Flags::TF);
-    let mut next = *cpu;
+    let mut next = cpu.regs;
     next.eip = eip.wrapping_add(u32::from(inst.len));
-    let mut ctx = Ctx { old: cpu, next, bus, undefined: 0 };
+    let mut ctx = Ctx { old: cpu, next, fpu: None, bus, undefined: 0 };
     let done = ctx.execute(inst.op)?;
-    let (next, undefined) = (ctx.next, ctx.undefined);
+    let (next, fpu, undefined) = (ctx.next, ctx.fpu, ctx.undefined);
     if let Some(store) = done.store {
         let data = store.bytes.get(..usize::from(store.len)).unwrap_or(&store.bytes);
         bus.store(store.addr, data).map_err(Exit::Fault)?;
     }
-    *cpu = next;
+    cpu.regs = next;
+    if let Some(fpu) = fpu {
+        cpu.fpu = fpu;
+    }
     if let Some(trap) = done.after {
         return Err(Exit::Trap(trap));
     }

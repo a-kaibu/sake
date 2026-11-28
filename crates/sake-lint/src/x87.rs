@@ -5,6 +5,8 @@
 //! - 隠していない例外と、例外を待つ命令の前の保留は #MF になる。この実行器は #MF を遅らせて
 //!   起こさないので、黙って続けずに対応範囲の外で止まる。
 //! - x87 の状態はブロックの外 (参照実行器) にあるので、翻訳は x87 の命令の前で抜ける。
+//! - 参照実行器は命令ごとに整数の部分だけを写し、x87 の状態は x87 の命令のときだけ写す。x87 の
+//!   解読と実行は外の関数に置き、毎命令の道に入れない (入れると参照実行器が 15% ほど遅くなった)。
 
 use crate::{Repo, Report, Rule};
 
@@ -12,9 +14,14 @@ const THREADS: &str = "crates/sake/src/win/threads.rs";
 const FPU: &str = "crates/sake-cpu/src/fpu.rs";
 const EXEC: &str = "crates/sake-cpu/src/exec/x87.rs";
 const OPS: &str = "crates/sake-wasm/src/emit/ops.rs";
+const STEP: &str = "crates/sake-cpu/src/exec.rs";
+const DECODE: &str = "crates/sake-cpu/src/decode/x87.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 6] = [
+const KEEPS: [(&str, &str, &str); 9] = [
+    (STEP, "    let mut next = cpu.regs;", "命令ごとに x87 の状態まで写し、参照実行器が遅くなる"),
+    (EXEC, "    #[inline(never)]\n    pub(super) fn x87(", "x87 の実行が毎命令の道に入り、参照実行器が遅くなる"),
+    (DECODE, "#[inline(never)]\npub(super) fn x87(", "x87 の解読が毎命令の道に入り、参照実行器が遅くなる"),
     (THREADS, "const THREAD_CONTROL: u16 = 0x027F;", "スレッドの初めの精度が Windows (53 ビット) と違い、double の計算の丸めが変わる"),
     (THREADS, "        cpu.fpu.set_control(THREAD_CONTROL);", "スレッドを FNINIT の制御語 (64 ビットの精度) のまま始める"),
     (FPU, "pub const CONTROL_INIT: u16 = 0x037F;", "FNINIT の後の制御語が実機と違う"),
@@ -29,7 +36,17 @@ pub fn x87_state(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 4] = [extended_threads, unset, swallowed, translated];
+pub(crate) const BREAKS: [fn(&mut Repo); 6] = [extended_threads, unset, swallowed, translated, whole_copy, inlined];
+
+/// 自己試験: 命令ごとに CPU の全体を写す。
+fn whole_copy(repo: &mut Repo) {
+    repo.edit(STEP, |text| text.replace(&["let mut next = ", "cpu.regs;"].concat(), "let mut next = *cpu;"));
+}
+
+/// 自己試験: x87 の実行を毎命令の道に入れる。
+fn inlined(repo: &mut Repo) {
+    repo.edit(EXEC, |text| text.replace(&["    #[inline(never)]\n", "    pub(super) fn x87("].concat(), "    pub(super) fn x87("));
+}
 
 /// 自己試験: スレッドを 64 ビットの精度で始める。
 fn extended_threads(repo: &mut Repo) {
