@@ -14,6 +14,10 @@ sake-cpu.workspace = true
 sha2.workspace = true
 sake-wasm.workspace = true
 
+# ビルドの識別 (build.rs) のハッシュ。
+[build-dependencies]
+sha2.workspace = true
+
 [dev-dependencies]
 allocation-counter.workspace = true
 proptest.workspace = true

@@ -1,11 +1,13 @@
 //! kome の固定と、記録と再生の完全さ: kome は一か所で revision を固定し、記録が名乗る
-//! ランタイムの revision はそれと同じで、ホストの契約の全ての要求が記録を通ること。
+//! ランタイムの revision はそれと同じでビルドの識別 (ソースのハッシュ) を含み、ホストの契約の全ての要求が記録を通ること。
 
 use crate::{Repo, Report};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 /// 記録と再生の入口。
 pub(crate) const TRACE_RS: &str = "crates/sake/src/trace/mod.rs";
+/// ビルドの識別を計る build script。
+pub(crate) const BUILD_RS: &str = "crates/sake/build.rs";
 /// ホストの契約。
 pub(crate) const HOST_RS: &str = "crates/sake/src/host/mod.rs";
 /// 記録・再生されるホストの契約。
@@ -28,6 +30,17 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
             report.add(TRACE_RS, at.saturating_add(1), format!("KOME_REVISION をワークスペースの kome の revision {rev} に合わせる"));
         }
         Some(_) => {}
+    }
+    let trace = repo.text(TRACE_RS);
+    for (path, text, needle, why) in [
+        (TRACE_RS, trace, "pub const BUILD: &str = env!(\"SAKE_BUILD\");", "記録が名乗るビルドの識別 (BUILD) を build.rs の SAKE_BUILD から取っていない"),
+        (TRACE_RS, trace, "\"sake {} build {BUILD} kome {KOME_REVISION}\"", "ランタイムの revision がビルドの識別を含まない"),
+        (BUILD_RS, repo.text(BUILD_RS), "walk(&dir.join(\"src\"), &mut files)?;", "ビルドの識別が crate のソースを含まない"),
+        (BUILD_RS, repo.text(BUILD_RS), "println!(\"cargo:rerun-if-changed={}\", crates.display());", "ソースが変わってもビルドの識別を計り直さない"),
+    ] {
+        if !text.contains(needle) {
+            report.add(path, 1, format!("{why} (別のビルドで録った記録を再生してしまう)"));
+        }
     }
     let host = repo.text(HOST_RS);
     for name in TRAITS {

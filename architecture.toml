@@ -30,7 +30,7 @@ mutable_globals = false
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
 dependencies = ["kome", "sake-cpu", "sake-wasm", "sha2"]
 unsafe = false
-host_io = ["src/host/native.rs", "src/main.rs"]
+host_io = ["build.rs", "src/host/native.rs", "src/main.rs"]
 real_time = ["src/host/native.rs"]
 mutable_globals = false
 

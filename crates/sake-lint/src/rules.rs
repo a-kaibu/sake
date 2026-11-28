@@ -41,7 +41,7 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.append(VM_RS, &["fn leak() { let _ = std::", "fs::read(\"x\"); }"].concat()),
             |repo| repo.append("crates/sake-cpu/src/exec.rs", &["fn out() { let _ = std::io::std", "out(); }"].concat()),
-            |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("host_io = [\"src/host/native.rs\", \"src/main.rs\"]", "host_io = [\"src/main.rs\"]")),
+            |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/host/native.rs\", \"src/main.rs\"]", "host_io = [\"build.rs\", \"src/main.rs\"]")),
         ],
     },
     Rule {
@@ -85,10 +85,12 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "replay-complete",
-        about: "記録が名乗る kome の revision はワークスペースと同じ。ホストの契約に既定の実装を書かない",
+        about: "記録が名乗る kome の revision はワークスペースと同じで、ビルドの識別を含む。ホストの契約に既定の実装を書かない",
         check: replay::replay_complete,
         breaks: &[
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace("pub const KOME_REVISION: &str = \"", "pub const KOME_REVISION: &str = \"0")),
+            |repo| repo.edit(replay::TRACE_RS, |text| text.replace(&[" build {BU", "ILD}"].concat(), "")),
+            |repo| repo.edit(replay::BUILD_RS, |text| text.replace(&["rerun-if-changed={}\", cra", "tes.display()"].concat(), "rerun-if-changed={}\", manifest.display()")),
             |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, steps: u64);", "    fn ran(&mut self, steps: u64) {\n        let _ = steps;\n    }")),
         ],
     },

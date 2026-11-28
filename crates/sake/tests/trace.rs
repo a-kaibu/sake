@@ -225,3 +225,50 @@ fn minimizing_merges_short_transfers() {
     assert!(!minimized.events.iter().any(|event| matches!(event, Event::Poll { finished: Some(polled), .. } if polled.ticket.part > 1)));
     assert_eq!(trace::replay(&minimized, HEADLESS, Options::default()).unwrap().end, outcome.end);
 }
+
+/// ワークスペースの根からの相対パスで、`dir` 以下の全てのファイル。
+fn sources(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(&next) else { continue };
+        for entry in entries {
+            let path = entry?.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                out.push(path.strip_prefix(root)?.to_str().ok_or("UTF-8 でないパス")?.replace('\\', "/"));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_build_identity_names_the_sources_it_was_built_from() {
+    use sha2::{Digest, Sha256};
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
+    let mut files = vec!["Cargo.toml".to_owned(), "Cargo.lock".to_owned()];
+    for entry in std::fs::read_dir(root.join("crates")).unwrap() {
+        let dir = entry.unwrap().path();
+        let name = dir.file_name().unwrap().to_str().unwrap().to_owned();
+        files.push(format!("crates/{name}/Cargo.toml"));
+        sources(&root, &dir.join("src"), &mut files).unwrap();
+    }
+    files.sort();
+    let mut hash = Sha256::new();
+    for file in &files {
+        let bytes = std::fs::read(root.join(file)).unwrap();
+        hash.update(file.as_bytes());
+        hash.update([0]);
+        hash.update(u64::try_from(bytes.len()).unwrap().to_le_bytes());
+        hash.update(&bytes);
+    }
+    let expected: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(trace::BUILD, expected, "ビルドの識別がいまのソースのハッシュでない");
+    assert!(trace::runtime().contains(&format!(" build {expected} ")));
+    // 同じ版・同じ kome で、ビルドだけが違う記録も断る。
+    let (_, recorded) = record(HEADLESS, Behavior::default(), Options::default());
+    let mut other = recorded;
+    other.header.runtime = trace::runtime().replace(trace::BUILD, &"0".repeat(64));
+    assert!(matches!(trace::replay(&other, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
+}

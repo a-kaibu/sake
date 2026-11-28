@@ -195,10 +195,13 @@ impl Header {
     }
 }
 
-/// このランタイムの revision。
+/// このビルドの識別: ワークスペースのソースと固定した依存の SHA-256 (build.rs)。
+pub const BUILD: &str = env!("SAKE_BUILD");
+
+/// このランタイムの revision: 版、ビルドの識別、kome の revision。
 #[must_use]
 pub fn runtime() -> String {
-    format!("sake {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"))
+    format!("sake {} build {BUILD} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"))
 }
 
 /// 実行ファイルの SHA-256。
