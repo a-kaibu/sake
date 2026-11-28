@@ -112,13 +112,17 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   なる (crates/sake-node/tests/node.rs)。起動・実行の時間、翻訳の量、記憶は docs/measurements.md。
   lint の node-contract が Rust と JavaScript の関数の名前と状態の記憶の位置を照合する。
 
-- B5 (途中): 性能のゲート。node/bench.mjs が試験のゲストを Node のホストで何度か動かし、数
+- B5 (済): 性能のゲート。node/bench.mjs が試験のゲストを Node のホストで何度か動かし、数
   (命令・翻訳・捨てたブロック・生成した Wasm・呼び返し・ブロックの呼び出し・ゲストの記憶の最大) は
   docs/bench.json の基準と完全に、時間 (読み込み・実行・ブロックの読み込み) は中央値を基準の
   time_ratio 倍と基準 + time_slack_ms の大きい方と比べる。記憶は docs/memory-budget.json の内訳
   (guest・jit・runtime・image・audio・trace) ごとの上限と全体の上限と比べる。CI の bench の
   ジョブ (scripts/ci/bench.sh) が走らせ、基準を一つ悪くした写しで落ちることも確かめる。
-  lint の bench-gate が、ジョブと予算の内訳と基準の在ることを守る。
+  lint の bench-gate が、ジョブと予算の内訳と基準の在ることを守る。ブロックの import は受け口の
+  module (crates/sake-wasm/src/adapter.rs) が sake_node.wasm の export に直に繋ぎ、演算と短い
+  メモリのアクセスは JavaScript を通らない (実行 441 ms → 139 ms、docs/measurements.md)。受け口は
+  wasmi の上で helpers と直のメモリに対する差分試験 (crates/sake-wasm/tests/adapter.rs) を持ち、
+  lint の node-contract が受け口の import の名前を JavaScript と照合する。
 
 ## 進め方
 

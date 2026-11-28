@@ -62,6 +62,40 @@ pub fn memory(load: bool, addr: u32, len: u32) -> i32 {
     })
 }
 
+/// 受け口の `jit_load`: `len` (1・2・4) バイトを読んだ値、失敗なら 1 << 32、約束に合わない
+/// 呼び出しなら -1。
+pub fn load_word(addr: u32, len: u32) -> i64 {
+    if !matches!(len, 1 | 2 | 4) {
+        return -1;
+    }
+    match memory(true, addr, len) {
+        0 => SCRATCH.with(|scratch| {
+            let Ok(scratch) = scratch.try_borrow() else { return -1 };
+            let [b0, b1, b2, b3, ..] = *scratch;
+            let word = u32::from_le_bytes([b0, b1, b2, b3]);
+            let kept = 1u32.checked_shl(len.saturating_mul(8)).map_or(u32::MAX, |top| top.wrapping_sub(1));
+            i64::from(word & kept)
+        }),
+        1 => 1 << 32,
+        _ => -1,
+    }
+}
+
+/// 受け口の `jit_store`: `value` の下位 `len` (1・2・4) バイトを書く。[`Stored`] の番号、約束に
+/// 合わない呼び出しなら -1。
+pub fn store_word(addr: u32, len: u32, value: u32) -> i32 {
+    if !matches!(len, 1 | 2 | 4) {
+        return -1;
+    }
+    let filled = SCRATCH.with(|scratch| {
+        let Ok(mut scratch) = scratch.try_borrow_mut() else { return false };
+        let Some(head) = scratch.get_mut(..4) else { return false };
+        head.copy_from_slice(&value.to_le_bytes());
+        true
+    });
+    if filled { memory(false, addr, len) } else { -1 }
+}
+
 /// V8 で動かす実行器。module は JavaScript の側の番号。
 #[derive(Debug, Default)]
 pub struct JsEngine;
@@ -76,7 +110,7 @@ impl<B: Bus> Engine<B> for JsEngine {
     }
 
     fn call(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Span) -> Result<Called, &'static str> {
-        let mut state = abi::encode(cpu);
+        let mut state = imports::State(abi::encode(cpu));
         FAULT.with(|cell| cell.set(None));
         let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<B>, code };
         LENT.with(|cell| cell.set(Some(lent)));
@@ -85,7 +119,7 @@ impl<B: Bus> Engine<B> for JsEngine {
         if number < 0 {
             return Err("V8 でブロックの実行が失敗した");
         }
-        let returned = abi::decode(&state, cpu).ok_or("ブロックの状態の記憶が読めない")?;
+        let returned = abi::decode(&state.0, cpu).ok_or("ブロックの状態の記憶が読めない")?;
         Ok(Called { code: number, steps: returned.steps, trap: returned.trap, fault: FAULT.with(Cell::get) })
     }
 }

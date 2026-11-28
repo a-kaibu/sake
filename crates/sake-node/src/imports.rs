@@ -73,10 +73,14 @@ pub fn instantiate(wasm: &[u8]) -> i32 {
     unsafe { jit_instantiate(wasm.as_ptr(), wasm.len()) }
 }
 
+/// 状態の記憶。JavaScript が 4 バイトずつ写せるよう、4 バイトの境に置く。
+#[repr(C, align(4))]
+pub struct State(pub [u8; sake_wasm::abi::STATE_LEN]);
+
 /// ブロック `module` の `run(budget)` を呼ぶ。`state` は状態の記憶 (呼ぶ前に読まれ、返った後に
 /// 書かれる)。返る理由の番号、または JavaScript の失敗なら負。
-pub fn call(module: i32, state: &mut [u8; sake_wasm::abi::STATE_LEN], budget: u64) -> i32 {
+pub fn call(module: i32, state: &mut State, budget: u64) -> i32 {
     // SAFETY: JavaScript は `state` の STATE_LEN バイトを読み書きするだけである。呼び出しの間の
     // 呼び返しは `state` に触れない。
-    unsafe { jit_call(module, state.as_mut_ptr(), budget) }
+    unsafe { jit_call(module, state.0.as_mut_ptr(), budget) }
 }

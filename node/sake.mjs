@@ -5,7 +5,7 @@
 // (crates/sake/src/host/native.rs と同じ振る舞い)。要求は受けた時点で終わる。
 //
 // 翻訳したブロックは V8 が `WebAssembly.Instance` にする。ブロックのメモリと演算の import は
-// sake_node.wasm の関数を呼び返す。状態の記憶 (abi.rs の STATE_LEN バイト) はブロックごとの
+// 受け口の module を通して sake_node.wasm の関数を直に呼ぶ。状態の記憶 (abi.rs の STATE_LEN バイト) はブロックごとの
 // 記憶へ、呼ぶ前に写し、返った後に写し戻す。
 
 import fs from "node:fs";
@@ -14,7 +14,7 @@ import path from "node:path";
 const STATE_LEN = 96;
 const SCRATCH = 64;
 const SCRATCH_LEN = 32;
-const ARGS_LEN = 8;
+const STATE_WORDS = STATE_LEN / 4;
 
 // StorageError::code と同じ番号。
 const NOT_FOUND = 1;
@@ -57,9 +57,10 @@ export class Sake {
     this.blocks = [];
     this.sleeper = new Int32Array(new SharedArrayBuffer(4));
     this.stateMemory = new WebAssembly.Memory({ initial: 1 });
+    this.stateWords = new Int32Array(this.stateMemory.buffer, 0, STATE_LEN / 4);
     this.instantiateNanos = 0n;
-    // ブロックから sake_node.wasm への呼び返しと、ブロックの呼び出しの数。
-    this.counts = { memory: 0, helper: 0, call: 0 };
+    // ブロックの呼び出しの数 (メモリと演算の呼び出しは sake_node.wasm が数えて報告に書く)。
+    this.counts = { call: 0 };
   }
 
   bytes(ptr, len) {
@@ -84,39 +85,36 @@ export class Sake {
     this.loadNanos = process.hrtime.bigint() - started;
   }
 
+  // ブロックの import は受け口の module (crates/sake-wasm/src/adapter.rs) の export。受け口は
+  // sake_node.wasm の export を直に呼ぶので、演算と 1・2・4 バイトのメモリのアクセスは
+  // JavaScript を通らない。それ以外の長さの読み書きだけが load_block・store_block に来る。
   makeBlockImports() {
-    const env = { state: this.stateMemory };
     const exports = this.exports;
-    const count = exports.sake_jit_imports();
-    for (let index = 0; index < count; index++) {
-      const arity = exports.sake_jit_import(index);
-      const name = this.output();
-      const params = arity & 0xff;
-      const results = arity >> 8;
-      if (name === "load" || name === "store") {
-        const load = name === "load";
-        env[name] = (addr, len) => {
-          this.counts.memory++;
-          const state = new Uint8Array(this.stateMemory.buffer, SCRATCH, SCRATCH_LEN);
-          if (!load) this.bytes(exports.sake_jit_scratch(), len).set(state.subarray(0, len));
-          const status = exports.sake_jit_memory(load ? 1 : 0, addr, len);
-          if (load && status === 0) state.set(this.bytes(exports.sake_jit_scratch(), len));
-          if (status < 0) throw new Error(`${name} の呼び返しが拒まれた`);
-          return status;
-        };
-        continue;
-      }
-      if (params > ARGS_LEN || results > ARGS_LEN) throw new Error(`${name}: 引数か結果が多すぎる`);
-      env[name] = (...args) => {
-        this.counts.helper++;
-        const slots = new Int32Array(this.memory.buffer, exports.sake_jit_args(), ARGS_LEN);
-        for (let at = 0; at < params; at++) slots[at] = args[at];
-        if (exports.sake_jit_helper(index) !== 0) throw new Error(`${name} の呼び出しが約束に合わない`);
-        const out = new Int32Array(this.memory.buffer, exports.sake_jit_args(), ARGS_LEN);
-        return results === 1 ? out[0] : Array.from(out.subarray(0, results));
-      };
-    }
-    return { env };
+    const state = this.stateMemory;
+    const block = (load) => (addr, len) => {
+      const scratch = new Uint8Array(state.buffer, SCRATCH, SCRATCH_LEN);
+      if (len > SCRATCH_LEN) return -1;
+      if (!load) this.bytes(exports.sake_jit_scratch(), len).set(scratch.subarray(0, len));
+      const status = exports.sake_jit_memory(load ? 1 : 0, addr, len);
+      if (load && status === 0) scratch.set(this.bytes(exports.sake_jit_scratch(), len));
+      return status;
+    };
+    const len = exports.sake_jit_adapter();
+    const adapter = new WebAssembly.Instance(new WebAssembly.Module(this.bytes(exports.sake_output(), len).slice()), {
+      sake: { jit_packed: exports.sake_jit_packed, jit_load: exports.sake_jit_load, jit_store: exports.sake_jit_store },
+      env: { state, load_block: block(true), store_block: block(false) },
+    });
+    return { env: { state, ...adapter.exports } };
+  }
+
+  // 状態の記憶を 4 バイトずつ写す (Rust の側の State は 4 バイトの境にある)。
+  copyState(statePtr, toBlock) {
+    if (this.heapWords?.buffer !== this.memory.buffer) this.heapWords = new Int32Array(this.memory.buffer);
+    const heap = this.heapWords;
+    const words = this.stateWords;
+    const base = statePtr >>> 2;
+    if (toBlock) for (let at = 0; at < STATE_WORDS; at++) words[at] = heap[base + at];
+    else for (let at = 0; at < STATE_WORDS; at++) heap[base + at] = words[at];
   }
 
   imports() {
@@ -181,12 +179,17 @@ export class Sake {
       },
       jit_call: (index, statePtr, budget) => {
         const block = this.blocks[index];
-        if (block === undefined) return -1;
+        if (block === undefined || statePtr % 4 !== 0) return -1;
         this.counts.call++;
-        const state = new Uint8Array(this.stateMemory.buffer, 0, STATE_LEN);
-        state.set(this.bytes(statePtr, STATE_LEN));
-        const code = block.exports.run(budget);
-        this.bytes(statePtr, STATE_LEN).set(new Uint8Array(this.stateMemory.buffer, 0, STATE_LEN));
+        this.copyState(statePtr, true);
+        let code;
+        try {
+          code = block.exports.run(budget);
+        } catch {
+          // 受け口が約束に合わない答えで trap した。
+          return -1;
+        }
+        this.copyState(statePtr, false);
         return code;
       },
     };
@@ -237,6 +240,6 @@ export class Sake {
       const space = line.indexOf(" ");
       return [line.slice(0, space), line.slice(space + 1)];
     }));
-    return { code: code >>> 0, report, counts: { ...this.counts }, runNanos, loadNanos: this.loadNanos, instantiateNanos: this.instantiateNanos, memoryBytes: this.memory.buffer.byteLength };
+    return { code: code >>> 0, report, counts: { memory: Number(report.memory_calls ?? 0), helper: Number(report.helper_calls ?? 0), ...this.counts }, runNanos, loadNanos: this.loadNanos, instantiateNanos: this.instantiateNanos, memoryBytes: this.memory.buffer.byteLength };
   }
 }

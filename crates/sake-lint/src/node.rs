@@ -11,6 +11,8 @@ pub(crate) const EXPORTS_RS: &str = "crates/sake-node/src/exports.rs";
 const ENGINE_RS: &str = "crates/sake-node/src/engine.rs";
 /// 状態の記憶の位置。
 const ABI_RS: &str = "crates/sake-wasm/src/abi.rs";
+/// 受け口の module (ブロックの import を sake_node.wasm の export に繋ぐ)。
+const ADAPTER_RS: &str = "crates/sake-wasm/src/adapter.rs";
 /// JavaScript のホスト。
 pub(crate) const SAKE_MJS: &str = "node/sake.mjs";
 
@@ -50,6 +52,14 @@ fn called(text: &str) -> Vec<(String, usize)> {
     names
 }
 
+/// 受け口が import する関数の名前 (`HOST_IMPORTS` の (module, 名前) の名前の方)。
+fn adapter_imports(text: &str) -> Vec<String> {
+    let Some(start) = text.find("pub const HOST_IMPORTS") else { return Vec::new() };
+    let rest = text.get(start..).unwrap_or("");
+    let list = rest.split_once('=').map_or("", |(_, list)| list.split_once(';').map_or("", |(list, _)| list));
+    list.split('"').skip(1).step_by(2).skip(1).step_by(2).map(str::to_owned).collect()
+}
+
 /// Rust と JavaScript の関数の名前と、状態の記憶の位置が一致する。
 pub fn node_contract(repo: &Repo, report: &mut Report) {
     let script = repo.text(SAKE_MJS);
@@ -66,6 +76,15 @@ pub fn node_contract(repo: &Repo, report: &mut Report) {
     for (name, line) in called(script) {
         if !exports.contains(&format!("pub extern \"C\" fn {name}(")) {
             report.add(SAKE_MJS, line, format!("{name} は {EXPORTS_RS} に無い"));
+        }
+    }
+    let adapter = adapter_imports(repo.text(ADAPTER_RS));
+    if adapter.is_empty() {
+        report.add(ADAPTER_RS, 1, "受け口が import する関数の表 (HOST_IMPORTS) が無い");
+    }
+    for name in adapter {
+        if !script.contains(&format!("{name}: ")) {
+            report.add(ADAPTER_RS, 1, format!("受け口の import {name} を {SAKE_MJS} が与えていない"));
         }
     }
     let abi = repo.text(ABI_RS);
@@ -126,6 +145,11 @@ pub(crate) fn no_audio_budget(repo: &mut Repo) {
 /// 自己試験: JavaScript が関数を一つ与えなくなる。
 pub(crate) fn missing_import(repo: &mut Repo) {
     repo.edit(SAKE_MJS, |text| text.replace("      host_now: (", "      host_clock: ("));
+}
+
+/// 自己試験: JavaScript が受け口の import を一つ与えなくなる。
+pub(crate) fn missing_adapter_import(repo: &mut Repo) {
+    repo.edit(SAKE_MJS, |text| text.replace("jit_packed: ", "jit_pack: "));
 }
 
 /// 自己試験: JavaScript が無い関数を呼ぶ。

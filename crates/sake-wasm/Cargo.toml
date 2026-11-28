@@ -15,6 +15,8 @@ wasm-encoder.workspace = true
 [dev-dependencies]
 proptest.workspace = true
 sake-wasmi.workspace = true
+wasmi.workspace = true
+wasmparser.workspace = true
 
 [lints]
 workspace = true

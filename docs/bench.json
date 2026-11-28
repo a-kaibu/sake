@@ -16,9 +16,9 @@
         "memory_calls": 199641,
         "helper_calls": 725260,
         "block_calls": 198169,
-        "load_ms": 2.527247,
-        "run_ms": 440.886556,
-        "instantiate_ms": 3.556446
+        "load_ms": 2.364097,
+        "run_ms": 115.333317,
+        "instantiate_ms": 5.495692
       }
     },
     "headless_reference": {
@@ -34,8 +34,8 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 2.167516,
-        "run_ms": 138.512646,
+        "load_ms": 2.398595,
+        "run_ms": 140.924333,
         "instantiate_ms": 0
       }
     }

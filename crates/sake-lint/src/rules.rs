@@ -100,7 +100,7 @@ pub const RULES: &[Rule] = &[
         id: "node-contract",
         about: "Node のホストの Rust と JavaScript で、関数の名前と状態の記憶の位置が一致する",
         check: node::node_contract,
-        breaks: &[node::missing_import, node::missing_export, node::state_size],
+        breaks: &[node::missing_import, node::missing_adapter_import, node::missing_export, node::state_size],
     },
     Rule {
         id: "bench-gate",

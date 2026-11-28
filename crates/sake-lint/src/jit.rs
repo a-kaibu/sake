@@ -54,7 +54,8 @@ pub fn jit_shadow(repo: &Repo, report: &mut Report) {
 /// 書き込みは `block_transfer` だけを通し、実行器は `store` の結果を `Stored::of` で作る。
 pub fn jit_store(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under(EMIT, ".rs") {
-        if path.ends_with("/abi.rs") || path.ends_with("/helpers.rs") {
+        // abi は約束、helpers と adapter はホストの側 (import を受ける) で、生成したコードではない。
+        if path.ends_with("/abi.rs") || path.ends_with("/helpers.rs") || path.ends_with("/adapter.rs") {
             continue;
         }
         let mut inside = false;

@@ -3,6 +3,7 @@
 //!
 //! | モジュール | 中身 |
 //! | --- | --- |
+//! | [`adapter`] | 受け口の module (ブロックの import を、結果を一つ返すホストの export に繋ぐ) |
 //! | [`abi`] | 生成した module とホストの約束 (状態の記憶、import、返る理由) |
 //! | [`helpers`] | 演算の import のホスト側 (sake-cpu の alu を呼ぶ) |
 //! | [`translate`] | ブロックの切り出し |
@@ -15,6 +16,7 @@
 //! Wasm を動かすのはホストである ([`dispatch::Engine`])。
 
 pub mod abi;
+pub mod adapter;
 pub mod dispatch;
 mod emit;
 pub mod helpers;
