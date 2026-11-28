@@ -57,6 +57,7 @@ const WAVEHDR_LEN: u32 = 32;
 const FLAGS_AT: u32 = 16;
 /// MMTIME の大きさと単位。
 const MMTIME_LEN: u32 = 12;
+const TIME_MS: u32 = 0x0001;
 const TIME_SAMPLES: u32 = 0x0002;
 const TIME_BYTES: u32 = 0x0004;
 /// 通知のメッセージ (MM_WOM_* と WOM_* は同じ番号)。
@@ -388,11 +389,16 @@ fn wave_out_get_position(win: &mut Windows, env: &mut Env<'_>, _: At, [handle, t
     let now = env.kernel.now();
     let wave = win.winmm.waves.get(&handle).ok_or(state("装置が無い"))?;
     let bytes = wave.device.position(now);
-    let value = match kind {
-        TIME_BYTES => bytes,
-        TIME_SAMPLES => bytes.checked_div(u64::from(wave.device.pcm().block())).ok_or(state("フレームの大きさが 0"))?,
-        _ => return Err(unsupported(API, "TIME_BYTES・TIME_SAMPLES 以外の単位")),
+    // TIME_MS は、Windows 実機では wType を TIME_BYTES に書き換えてバイト数で答える
+    // (guest/audio.golden の position.ms)。
+    let (kind, value) = match kind {
+        TIME_BYTES | TIME_MS => (TIME_BYTES, bytes),
+        TIME_SAMPLES => (TIME_SAMPLES, bytes.checked_div(u64::from(wave.device.pcm().block())).ok_or(state("フレームの大きさが 0"))?),
+        _ => return Err(unsupported(API, "TIME_MS・TIME_BYTES・TIME_SAMPLES 以外の単位")),
     };
+    if !write_word(win, env, time, kind)? {
+        return Err(unsupported(API, "書けない MMTIME"));
+    }
     // DWORD に収まらない位置は 2^32 で回る。
     let low = u32::try_from(value & 0xFFFF_FFFF).map_err(|_| state("下の 32 ビット"))?;
     if !write_word(win, env, time.wrapping_add(4), low)? {

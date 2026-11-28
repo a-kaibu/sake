@@ -91,6 +91,16 @@ mod translated {
         }
     }
 
+    /// 翻訳した実行でも、音声のシナリオが Windows 実機と同じ。
+    #[test]
+    fn the_audio_scenario_translated_matches_windows() {
+        for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
+            let (outcome, stdout, _) = same(sake_testkit::AUDIO, Behavior::default(), Options::default(), limits);
+            assert_eq!(outcome.end, End::Exited { code: sake_testkit::AUDIO_EXIT, exception: None });
+            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(sake_testkit::AUDIO_GOLDEN));
+        }
+    }
+
     #[test]
     fn a_small_code_cache_gives_the_same_run() {
         for limits in [CacheLimits { blocks: 8, bytes: 1 << 16 }, CacheLimits { blocks: 0, bytes: 0 }] {

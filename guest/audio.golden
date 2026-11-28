@@ -1,1 +1,87 @@
 audio: start
+devices.any=0x00000001
+query=0x00000000
+query.bad_tag=0x00000020
+query.bad_align=0x00000020
+query.wave=0x00000001
+open.null_handle=0x0000000b
+open.event=0x00000000
+open.event.signaled=0x00000000
+position.open result=0x00000000 type=0x00000004 value=0x00000000
+write.unprepared=0x00000022
+prepare=0x00000000
+prepare=0x00000000
+prepare=0x00000000
+flags.prepared 0x00000002 0x00000002 0x00000002
+pause=0x00000000
+write=0x00000000
+write=0x00000000
+write=0x00000000
+flags.queued 0x00000012 0x00000012 0x00000012
+paused.wait=0x00000102
+flags.paused 0x00000012 0x00000012 0x00000012
+position.paused result=0x00000000 type=0x00000004 value=0x00000000
+unprepare.queued=0x00000021
+close.queued=0x00000021
+restart=0x00000000
+done.last=0x00000001
+flags.done 0x00000003 0x00000003 0x00000003
+position.bytes result=0x00000000 type=0x00000004 value=0x00000960
+position.samples result=0x00000000 type=0x00000002 value=0x000004b0
+position.ms result=0x00000000 type=0x00000004 value=0x00000960
+position.underrun result=0x00000000 type=0x00000004 value=0x00000960
+write.again=0x00000000
+done.again=0x00000001
+position.again result=0x00000000 type=0x00000004 value=0x00000c80
+pause.again=0x00000000
+write.reset.0=0x00000000
+write.reset.1=0x00000000
+reset=0x00000000
+flags.reset 0x00000003 0x00000003 0x00000003
+position.reset result=0x00000000 type=0x00000004 value=0x00000000
+unprepare=0x00000000
+unprepare=0x00000000
+unprepare=0x00000000
+flags.unprepared 0x00000001 0x00000001 0x00000001
+close=0x00000000
+close.signaled=0x00000000
+close.again=0x00000005
+open.window=0x00000000
+prepare=0x00000000
+prepare=0x00000000
+prepare=0x00000000
+window.get=0x00000001
+window.msg=0x000003bb
+window.own=0x00000001
+window.wparam.wave=0x00000001
+window.get=0x00000001
+window.msg=0x000003bd
+window.own=0x00000001
+window.wparam.wave=0x00000001
+window.lparam.header=0x00000001
+window.get=0x00000001
+window.msg=0x000003bd
+window.own=0x00000001
+window.wparam.wave=0x00000001
+window.lparam.header=0x00000001
+unprepare=0x00000000
+unprepare=0x00000000
+unprepare=0x00000000
+close.window=0x00000000
+window.close.get=0x00000001
+window.close.msg=0x000003bc
+open.function=0x00000000
+prepare=0x00000000
+prepare=0x00000000
+prepare=0x00000000
+function.done=0x00000001
+unprepare=0x00000000
+unprepare=0x00000000
+unprepare=0x00000000
+close.function=0x00000000
+function.calls=0x00000003
+function.call msg=0x000003bb main=0x00000001
+function.call msg=0x000003bd main=0x00000000
+function.call msg=0x000003bc main=0x00000001
+function.instance=0x00000066
+audio: done

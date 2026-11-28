@@ -774,7 +774,7 @@ name = "waveOutClose"
 args = 1
 contract = "列にバッファが残れば WAVERR_STILLPLAYING。閉じて WOM_CLOSE を通知し、通知のスレッドを終える。閉じた装置は MMSYSERR_INVALHANDLE。"
 unsupported = []
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["audio.golden: close, close.queued, close.again"]
 
 [[api]]
 module = "winmm"
@@ -786,7 +786,7 @@ unsupported = [
     "読めない WAVEHDR",
     "書けない WAVEHDR",
 ]
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["audio.golden: prepare, flags.prepared"]
 
 [[api]]
 module = "winmm"
@@ -798,7 +798,7 @@ unsupported = [
     "読めない WAVEHDR",
     "書けない WAVEHDR",
 ]
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["audio.golden: unprepare, unprepare.queued, flags.unprepared"]
 
 [[api]]
 module = "winmm"
@@ -815,7 +815,7 @@ unsupported = [
     "鳴らす前に読めなくなったバッファ",
     "返す前に読めなくなった WAVEHDR",
 ]
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["audio.golden: write, write.unprepared, write.again"]
 
 [[api]]
 module = "winmm"
@@ -823,7 +823,7 @@ name = "waveOutPause"
 args = 1
 contract = "位置を止める。"
 unsupported = []
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["audio.golden: pause, paused.wait, position.paused"]
 
 [[api]]
 module = "winmm"
@@ -831,7 +831,7 @@ name = "waveOutRestart"
 args = 1
 contract = "一時停止を解く。列が空なら送られるまで止まったまま。"
 unsupported = []
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["audio.golden: restart, done.last"]
 
 [[api]]
 module = "winmm"
@@ -839,17 +839,17 @@ name = "waveOutReset"
 args = 1
 contract = "列の全てのバッファを WHDR_DONE にして順に返し、位置を 0 にする。一時停止の状態は保つ。"
 unsupported = []
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["audio.golden: reset, flags.reset, position.reset"]
 
 [[api]]
 module = "winmm"
 name = "waveOutGetPosition"
 args = 3
-contract = "TIME_BYTES は消費したバイト数、TIME_SAMPLES はフレーム数。鳴っている間は経過時間の整数のフレーム、列が空の間と一時停止の間は止まる。"
+contract = "TIME_BYTES は消費したバイト数、TIME_SAMPLES はフレーム数。TIME_MS は wType を TIME_BYTES に書き換えてバイト数で答える。鳴っている間は経過時間の整数のフレーム、列が空の間と一時停止の間は止まる。"
 unsupported = [
     "MMTIME より小さい大きさ",
     "読めない MMTIME",
-    "TIME_BYTES・TIME_SAMPLES 以外の単位",
+    "TIME_MS・TIME_BYTES・TIME_SAMPLES 以外の単位",
     "書けない MMTIME",
 ]
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["audio.golden: position.bytes, position.samples, position.ms, position.underrun"]

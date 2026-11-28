@@ -140,12 +140,15 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   上の 8 ビットを捨てる、GetObjectA の高さは常に正、色表の違う 8 ビットの間の転送は最も近い色の
   番号を通す、IntersectClipRect は重なりが空でも COMPLEXREGION を返す、標準のオブジェクトの
   DeleteObject は TRUE。台帳に GDI-1、lint verified-lines (台帳の verified が golden の行を指す)。
-- C3 (途中): 音声。crates/sake/src/win/winmm が waveOut の 10 関数と、開いた装置ごとの通知の
+- C3 (済): 音声。crates/sake/src/win/winmm が waveOut の 10 関数と、開いた装置ごとの通知の
   スレッド (ゲストから見える一つのスレッド。CALLBACK_FUNCTION の手続きはここで呼ぶ) を持つ。
   仮想の装置 (winmm/device.rs) は仮想の時計で消費し、鳴らした PCM はホストの境界 Speaker へ渡す。
   実時間の音声の callback は svc/audio.rs の Ring から取り出すだけで確保しない (試験で確保を数え、
-  lint audio-pull が形を守る)。台帳に AUDIO-1。残り: CI の Windows には音声の装置が無く
-  (waveOutGetNumDevs が 0)、guest/audio.golden を実機で取る方法を決めている。
+  lint audio-pull が形を守る)。台帳に AUDIO-1。CI の Windows には音声の装置が無いので、使用者の
+  判断で仮想の音声装置 Scream 3.6 を版と SHA-256 を固定して入れ (scripts/ci/audio-device.ps1。
+  4.0 は windows-2025 で devcon が止まった)、guest/audio.golden を実機で取った。出力は実機・実ホスト・
+  偽ホスト・翻訳した実行・Node で一致する。実機で分かったこと: TIME_MS の waveOutGetPosition は
+  wType を TIME_BYTES に書き換えてバイト数で答える。
 - C4 (済): 入力。ホストの入力は InputEvent (移動・ボタン・ホイール・キー・文字・フォーカス・IME) で、
   trace の input・next-input の行として記録・再生できる (無作為な時刻の入力の再生で同じ実行、
   crates/sake/tests/input.rs)。win/user/input.rs がデスクトップ (カーソル・非同期のキーの状態・

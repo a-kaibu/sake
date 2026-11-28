@@ -14,8 +14,24 @@ mod audio {
 
     use kome::Instant;
     use proptest::prelude::*;
+    use sake::end::End;
+    use sake::host::fake::{Behavior, FakeHost};
+    use sake::run::{Options, run};
     use sake::svc::audio::Ring;
     use sake::win::winmm::device::{Clock, Device, FormatError, Pcm};
+
+    /// 音声の縦断シナリオ (問い合わせ、開く・閉じる、準備、送る、一時停止と再開、位置、underrun、
+    /// リセット、CALLBACK_EVENT・CALLBACK_WINDOW・CALLBACK_FUNCTION の通知) が、仮想の音声装置を
+    /// 入れた Windows 実機の出力と同じ。
+    #[test]
+    fn the_audio_scenario_matches_windows() {
+        let mut host = FakeHost::new(Behavior::default());
+        let outcome = run(&mut host, sake_testkit::AUDIO, Options::default());
+        let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::AUDIO_EXIT, exception: None }, "{stdout}");
+        assert_eq!(stdout, String::from_utf8_lossy(sake_testkit::AUDIO_GOLDEN));
+        assert!(host.stderr().is_empty());
+    }
 
     /// `run` の間にこのスレッドが確保・解放した回数。
     fn allocations(run: impl FnOnce()) -> u64 {

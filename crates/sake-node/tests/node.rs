@@ -27,7 +27,7 @@ mod node {
     fn guests(name: &str) -> PathBuf {
         let dir = repository().join("target/node-test").join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("data.txt", HEADLESS_DATA)] {
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("data.txt", HEADLESS_DATA)] {
             std::fs::write(dir.join(file), bytes).unwrap();
         }
         dir
@@ -121,6 +121,18 @@ mod node {
         let exit = i32::try_from(GUI_EXIT).unwrap();
         assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(GUI_GOLDEN));
+        assert_eq!(translated.stdout, reference.stdout);
+    }
+
+    /// Node のホストでも、音声のシナリオが Windows 実機と同じ。
+    #[test]
+    fn the_audio_scenario_on_node_matches_windows() {
+        let dir = guests("audio");
+        let translated = run(&dir, "audio.exe", false);
+        let reference = run(&dir, "audio.exe", true);
+        let exit = i32::try_from(sake_testkit::AUDIO_EXIT).unwrap();
+        assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::AUDIO_GOLDEN));
         assert_eq!(translated.stdout, reference.stdout);
     }
 

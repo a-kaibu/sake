@@ -220,10 +220,12 @@ tests = [
     "crates/sake/tests/audio.rs::formats_are_checked",
     "crates/sake/tests/audio.rs::the_ring_is_a_bounded_queue",
     "crates/sake/tests/audio.rs::pulling_does_not_allocate",
+    "crates/sake/tests/audio.rs::the_audio_scenario_matches_windows",
+    "crates/sake/tests/translated.rs::the_audio_scenario_translated_matches_windows",
 ]
 proofs = []
-shown = "無作為な送り出し・時刻・一時停止・再開・リセットの列で位置と返る順の規則が成り立ち、次に返る時刻の 1 ns 前には返らない。列は待ち行列の模型と同じで、取り出しは確保しない。"
-not_shown = "Windows 実機の waveOut との一致は、実機の出力 (guest/audio.golden) を取るまで示していない。繰り返し (WHDR_BEGINLOOP)・CALLBACK_THREAD・3 チャンネル以上は扱わない。"
+shown = "無作為な送り出し・時刻・一時停止・再開・リセットの列で位置と返る順の規則が成り立ち、次に返る時刻の 1 ns 前には返らない。列は待ち行列の模型と同じで、取り出しは確保しない。音声の縦断シナリオ (問い合わせ、開閉、準備、送る、一時停止と再開、位置 (TIME_MS は TIME_BYTES で答える)、underrun、リセット、CALLBACK_EVENT・CALLBACK_WINDOW・CALLBACK_FUNCTION の通知の順) が、解釈と翻訳した実行と Node で、仮想の音声装置 (Scream 3.6) を入れた Windows 実機の出力と一致する。"
+not_shown = "実機の比較は仮想の音声装置の上で、実際の音声の機器の遅れは見ていない。繰り返し (WHDR_BEGINLOOP)・CALLBACK_THREAD・3 チャンネル以上は扱わない。"
 
 [[invariant]]
 id = "INPUT-1"
@@ -258,7 +260,7 @@ tests = [
 ]
 proofs = []
 shown = "GUI の縦断シナリオ (クリックで DIB に描いて InvalidateRect、消去つきの InvalidateRect、UpdateWindow、GetDC の DC へ直に描く、消去を扱う・扱わない手続き、離れた二つの無効な矩形、音の装置の無い waveOutOpen) が、解釈と翻訳した実行と Node で Windows 実機の出力と画素と一致し、ホストへ見せた画面がゲストの読んだ色と同じ。無作為な矩形の列で領域が画素の集合の模型と一致する。無作為なホストの入力の GUI の実行は記録と再生で同じになる。"
-not_shown = "見せて前面にする間の活性化は、CI の実機で前の実行に左右されるので GUI のゲストでは書かない (入力の縦断シナリオ INPUT-1 が確かめる)。音の装置のある機械での CALLBACK_WINDOW の通知の順は実機で確かめていない (C3)。子ウィンドウ、枠のあるウィンドウ (WM_NCPAINT の描画)、クラスのブラシの消去、ScrollWindow、ValidateRect・GetUpdateRect は扱わない。"
+not_shown = "見せて前面にする間の活性化は、CI の実機で前の実行に左右されるので GUI のゲストでは書かない (入力の縦断シナリオ INPUT-1 が確かめる)。音の装置のある機械での CALLBACK_WINDOW の通知の順は音声の縦断シナリオ (AUDIO-1) が確かめる。子ウィンドウ、枠のあるウィンドウ (WM_NCPAINT の描画)、クラスのブラシの消去、ScrollWindow、ValidateRect・GetUpdateRect は扱わない。"
 
 [[invariant]]
 id = "SESSION-1"
