@@ -1,0 +1,109 @@
+//! JavaScript の関数の上の [`sake::host::Host`]。振る舞いは [`sake::host::native::NativeHost`]
+//! と同じ: 記憶域の根のディレクトリは JavaScript が決め、要求は受けた時点で終端する。
+
+use std::collections::VecDeque;
+
+use kome::{HostError, Instant, IoId, IoOutcome};
+use sake::host::{Clock, Console, Control, Create, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Stream, Ticket, Transfer};
+
+use crate::imports;
+
+/// JavaScript の上のホスト。
+#[derive(Debug, Default)]
+pub struct JsHost {
+    finished: VecDeque<Finished>,
+}
+
+/// 開き方を JavaScript へ渡す番号: 1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る。
+const fn how_bits(how: OpenHow) -> u32 {
+    let create = match how.create {
+        Create::Never => 0,
+        Create::IfMissing => 8,
+        Create::New => 16,
+    };
+    (if how.read { 1 } else { 0 }) | (if how.write { 2 } else { 0 }) | (if how.truncate { 4 } else { 0 }) | create
+}
+
+/// JavaScript の失敗の番号を戻す。知らない番号は止める失敗にする。
+fn storage_error(code: i64) -> StorageError {
+    u32::try_from(code).ok().and_then(|code| StorageError::from_code(HostError::new(code))).unwrap_or(StorageError::Failed)
+}
+
+impl JsHost {
+    fn transfer(transfer: &Transfer) -> Result<(u64, Vec<u8>), StorageError> {
+        match transfer {
+            Transfer::Read { file, offset, len } => {
+                let mut data = vec![0; usize::try_from(*len).map_err(|_| StorageError::Failed)?];
+                let got = imports::read(file.0, *offset, &mut data);
+                let got = u64::try_from(got).map_err(|_| storage_error(got.saturating_neg()))?;
+                data.truncate(usize::try_from(got).map_err(|_| StorageError::Failed)?);
+                Ok((got, data))
+            }
+            Transfer::Write { file, offset, data } => {
+                let put = imports::write(file.0, *offset, data);
+                let put = u64::try_from(put).map_err(|_| storage_error(put.saturating_neg()))?;
+                Ok((put, Vec::new()))
+            }
+        }
+    }
+}
+
+impl Storage for JsHost {
+    fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
+        let joined = path.parts().join("\0");
+        let (token, existed) = imports::open(joined.as_bytes(), how_bits(how)).map_err(|code| storage_error(i64::from(code)))?;
+        Ok(Opened { file: FileToken(token), existed })
+    }
+
+    fn close(&mut self, file: FileToken) {
+        imports::close(file.0);
+    }
+
+    fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
+        let (outcome, data) = match JsHost::transfer(&transfer) {
+            Ok((transferred, data)) => (IoOutcome::Done { transferred }, data),
+            Err(error) => (IoOutcome::Failed { error: error.code(), transferred: 0 }, Vec::new()),
+        };
+        self.finished.push_back(Finished { ticket, outcome, data });
+    }
+
+    fn cancel(&mut self, _io: IoId, _now: Instant) {
+        // 要求は受けた時点で終端している。取消より完了が先に決まっている。
+    }
+
+    fn poll(&mut self, _now: Instant) -> Option<Finished> {
+        self.finished.pop_front()
+    }
+
+    fn next_ready(&mut self) -> Option<Instant> {
+        if self.finished.is_empty() { None } else { Some(Instant::ZERO) }
+    }
+}
+
+impl Clock for JsHost {
+    fn now(&mut self) -> Instant {
+        Instant::from_nanos(imports::now())
+    }
+
+    fn sleep_until(&mut self, at: Instant) {
+        imports::sleep_until(at.nanos());
+    }
+
+    fn ran(&mut self, _steps: u64) {}
+}
+
+impl Console for JsHost {
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+        let number = match stream {
+            Stream::Out => 0,
+            Stream::Err => 1,
+        };
+        if imports::console(number, bytes) == 0 { Ok(()) } else { Err(StorageError::Failed) }
+    }
+}
+
+impl Control for JsHost {
+    fn halted(&self) -> bool {
+        false
+    }
+}

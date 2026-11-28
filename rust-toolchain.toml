@@ -3,3 +3,4 @@
 channel = "1.100.0"
 profile = "minimal"
 components = ["clippy"]
+targets = ["wasm32-unknown-unknown"]

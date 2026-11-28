@@ -1,0 +1,44 @@
+// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference]
+//
+// ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
+// 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
+// 記憶の大きさ) を JSON で書く。
+
+import fs from "node:fs";
+
+import { Sake } from "./sake.mjs";
+
+const [wasm, exe, root, ...rest] = process.argv.slice(2);
+if (wasm === undefined || exe === undefined || root === undefined) {
+  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference]\n");
+  process.exit(2);
+}
+const translate = !rest.includes("--reference");
+const sake = new Sake(root);
+await sake.load(wasm);
+const result = sake.run(fs.readFileSync(exe), { translate });
+if (process.env.SAKE_METRICS) {
+  const milliseconds = (nanos) => Number(nanos) / 1e6;
+  const metrics = {
+    translate,
+    end: result.report.end,
+    steps: Number(result.report.steps),
+    load_ms: milliseconds(result.loadNanos),
+    run_ms: milliseconds(result.runNanos),
+    instantiate_ms: milliseconds(result.instantiateNanos),
+    sake_memory_bytes: result.memoryBytes,
+    rss_bytes: process.memoryUsage().rss,
+    compiled: Number(result.report.compiled ?? 0),
+    interpreted: Number(result.report.interpreted ?? 0),
+    translated: Number(result.report.translated ?? 0),
+    invalidated: Number(result.report.invalidated ?? 0),
+    blocks: Number(result.report.blocks ?? 0),
+    wasm_bytes: Number(result.report.wasm_bytes ?? 0),
+  };
+  fs.writeFileSync(process.env.SAKE_METRICS, `${JSON.stringify(metrics, null, 2)}\n`);
+}
+if (!result.report.end.startsWith("Exited")) {
+  process.stderr.write(`sake: ${result.report.end}\n`);
+  process.exit(1);
+}
+process.exit(result.code);

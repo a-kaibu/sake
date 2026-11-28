@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-testkit", "crates/sake-lint"]
+members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -15,6 +15,7 @@ repository = "https://github.com/a-kaibu/sake"
 kome = { git = "https://github.com/komodaru/kome", rev = "4f193e4dd96108727437488d5eabdd942d81ac0e" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-testkit = { path = "crates/sake-testkit" }
+sake = { path = "crates/sake" }
 sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
 # 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。

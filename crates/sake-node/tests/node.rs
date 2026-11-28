@@ -1,0 +1,85 @@
+//! Node (V8) のホストの縦断試験: sake_node.wasm を node/run.mjs で動かし、試験のゲストを
+//! 翻訳したブロック (V8) と参照実行器の両方で実行する。出力・終了コード・命令の数が互いに
+//! 等しく、縦断シナリオは Windows 実機の出力 (`guest/headless.golden`) と同じであることを
+//! 確かめる。
+//!
+//! sake_node.wasm は scripts/ci/test.sh が試験の前に作る
+//! (`cargo build -p sake-node --target wasm32-unknown-unknown --release`)。
+
+#[cfg(test)]
+mod node {
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+
+    fn repository() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn wasm() -> PathBuf {
+        let path = repository().join("target/wasm32-unknown-unknown/release/sake_node.wasm");
+        assert!(path.exists(), "{} が無い。scripts/ci/test.sh で作る", path.display());
+        path
+    }
+
+    /// 試験のゲストとデータを置いたディレクトリ。
+    fn guests(name: &str) -> PathBuf {
+        let dir = repository().join("target/node-test").join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("data.txt", HEADLESS_DATA)] {
+            std::fs::write(dir.join(file), bytes).unwrap();
+        }
+        dir
+    }
+
+    /// 実行の結果: 終了コード、標準出力、測った値。
+    struct Ran {
+        code: Option<i32>,
+        stdout: Vec<u8>,
+        metrics: String,
+    }
+
+    fn run(dir: &Path, exe: &str, reference: bool) -> Ran {
+        let metrics = dir.join(format!("{exe}.{}.json", if reference { "reference" } else { "translated" }));
+        let mut command = Command::new("node");
+        command.arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join(exe)).arg(dir).env("SAKE_METRICS", &metrics);
+        if reference {
+            command.arg("--reference");
+        }
+        let output = command.output().unwrap();
+        assert!(output.stderr.is_empty(), "{exe}: {}", String::from_utf8_lossy(&output.stderr));
+        Ran { code: output.status.code(), stdout: output.stdout, metrics: std::fs::read_to_string(metrics).unwrap() }
+    }
+
+    /// 測った値の `key` (数)。
+    fn number(metrics: &str, key: &str) -> u64 {
+        let line = metrics.lines().find(|line| line.trim_start().starts_with(&format!("\"{key}\":"))).unwrap();
+        line.split(':').nth(1).unwrap().trim().trim_end_matches(',').parse().unwrap()
+    }
+
+    #[test]
+    fn the_node_host_matches_windows_with_v8_compiled_blocks() {
+        let dir = guests("headless");
+        let translated = run(&dir, "headless.exe", false);
+        let reference = run(&dir, "headless.exe", true);
+        let exit = i32::try_from(HEADLESS_EXIT).unwrap();
+        assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
+        assert_eq!(translated.stdout, reference.stdout);
+        assert_eq!(number(&translated.metrics, "steps"), number(&reference.metrics, "steps"));
+        // 命令の全てを V8 の上の翻訳したコードが実行した。
+        assert_eq!(number(&translated.metrics, "compiled"), number(&translated.metrics, "steps"));
+        assert!(number(&translated.metrics, "translated") > 0);
+    }
+
+    #[test]
+    fn exiting_during_a_read_on_node_gives_the_same_run() {
+        let dir = guests("exit-during-read");
+        let translated = run(&dir, "exit_during_read.exe", false);
+        let reference = run(&dir, "exit_during_read.exe", true);
+        assert_eq!(translated.code, reference.code);
+        assert_eq!(translated.stdout, reference.stdout);
+        assert_eq!(number(&translated.metrics, "steps"), number(&reference.metrics, "steps"));
+    }
+}

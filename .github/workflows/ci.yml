@@ -39,6 +39,8 @@ jobs:
         run: cargo run -q --locked -p sake-lint
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: clippy (Node のホスト、wasm32)
+        run: rustup target add wasm32-unknown-unknown && cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
 
   test:
     name: test
@@ -56,6 +58,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: nextest を入れる
         run: cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
+      - name: Node と wasm32
+        run: node --version && rustup target add wasm32-unknown-unknown
       - name: test
         run: scripts/ci/test.sh
 

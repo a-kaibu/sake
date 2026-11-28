@@ -10,6 +10,7 @@ mod arch;
 mod exceptions;
 mod jit;
 mod ledger;
+mod node;
 mod replay;
 mod rules;
 mod scope;

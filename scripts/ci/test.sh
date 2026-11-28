@@ -4,6 +4,7 @@
 # - cargo nextest で一度だけビルドし、並べて動かす。一つの試験の上限は .config/nextest.toml。
 # - 試験を外す属性は sake-lint の no-skipped-tests が拒否し、ここでは飛ばした試験が 0 である
 #   ことを結果 (JUnit) と照合する。
+# - Node のホストの試験のため、先に sake_node.wasm を作る (wasm32-unknown-unknown)。
 # - 走った試験の数は docs/test-count.txt の数を下回ってはならない (試験を減らして速くしない)。
 #   増えたら、その数へ書き換える。
 # - 全体の時間 (ビルドを除く) が TOTAL_SECONDS を超えたら、遅い試験を名前つきで出して失敗する。
@@ -13,6 +14,8 @@ cd "$(dirname "$0")/../.."
 
 TOTAL_SECONDS=60
 
+# Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
+cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
 cargo nextest run --workspace --locked --no-run
 started=$SECONDS
 cargo nextest run --workspace --locked --profile ci

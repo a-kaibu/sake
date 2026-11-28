@@ -101,11 +101,16 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   から入れ、上限より大きなブロックは置かずに参照実行器で進める。lint の jit-store が、書き込みが
   書き換えの検出を通ることと、実行器が store の結果を Stored::of で作ることを守る。
 
-- B4 (途中): sake の実行器を Executor で差し替えられるようにした (参照実行器 Reference と、翻訳した
+- B4: 済。sake の実行器を Executor で差し替えられるようにした (参照実行器 Reference と、翻訳した
   コードの Translator)。ゲストのメモリは実体の頁ごとに書き込みの世代を持ち (Backings)、kome の
   MapGen と合わせて頁の世代になる。crates/sake-wasmi は wasmi の上の実行器で、メモリの import は
   呼び出しを中断してゲストのメモリで答える。縦断シナリオは翻訳した実行でも参照実行器と全て等しく、
-  Windows 実機の出力と一致する (crates/sake/tests/translated.rs)。残り: Node (V8) のホスト。
+  Windows 実機の出力と一致する (crates/sake/tests/translated.rs)。crates/sake-node が sake を
+  wasm32 にし、node/sake.mjs がその import (記憶域・時計・コンソール・ブロックの読み込みと呼び出し)
+  を Node で与える。ブロックは V8 が WebAssembly.Instance にし、メモリと演算の import は
+  sake_node.wasm へ呼び返す。縦断シナリオは V8 の上の翻訳した実行でも Windows 実機と同じ出力に
+  なる (crates/sake-node/tests/node.rs)。起動・実行の時間、翻訳の量、記憶は docs/measurements.md。
+  lint の node-contract が Rust と JavaScript の関数の名前と状態の記憶の位置を照合する。
 
 ## 進め方
 

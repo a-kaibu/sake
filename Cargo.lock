@@ -310,6 +310,17 @@ name = "sake-lint"
 version = "0.1.0"
 
 [[package]]
+name = "sake-node"
+version = "0.1.0"
+dependencies = [
+ "kome",
+ "sake",
+ "sake-cpu",
+ "sake-testkit",
+ "sake-wasm",
+]
+
+[[package]]
 name = "sake-testkit"
 version = "0.1.0"
 

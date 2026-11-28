@@ -160,7 +160,12 @@ pub fn dependencies(repo: &Repo, report: &mut Report) {
             report.add(path, 1, format!("architecture.toml に [component.{name}] が無い"));
             continue;
         };
-        for section in ["dependencies", "build-dependencies"] {
+        // 特定の環境だけの依存 ([target.'cfg(...)'.dependencies]) も同じ表で照合する。
+        let targets = text.lines().filter_map(|line| line.trim().strip_prefix('[').and_then(|rest| rest.strip_suffix(']'))).filter(|header| {
+            header.starts_with("target.") && (header.ends_with(".dependencies") || header.ends_with(".build-dependencies"))
+        });
+        let sections: Vec<&str> = ["dependencies", "build-dependencies"].into_iter().chain(targets).collect();
+        for section in sections {
             for (line, dep) in crate::rules::entries(text, section) {
                 if !component.dependencies.contains(&dep) {
                     report.add(path, line, format!("[{section}] の `{dep}`: architecture.toml が許す依存は {:?} だけ", component.dependencies));
@@ -256,4 +261,9 @@ pub fn unsafe_code(repo: &Repo, report: &mut Report) {
             }
         }
     }
+}
+
+/// 自己試験: 特定の環境だけの依存に、表に無い crate を足す。
+pub(crate) fn target_dependency(repo: &mut Repo) {
+    repo.append("crates/sake-node/Cargo.toml", "[target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"");
 }

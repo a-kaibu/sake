@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report, Rule, arch, exceptions, jit, ledger, replay, scope, size, weekly, words};
+use crate::{Repo, Report, Rule, arch, exceptions, jit, ledger, node, replay, scope, size, weekly, words};
 
 const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -29,6 +29,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.append(TESTKIT_MANIFEST, "[dependencies]\nsake.workspace = true"),
             |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
             |repo| repo.append(arch::ARCHITECTURE, "[component.ghost]\ndependencies = []\nunsafe = false\nmutable_globals = false"),
+            arch::target_dependency,
         ],
     },
     Rule {
@@ -94,6 +95,12 @@ pub const RULES: &[Rule] = &[
         about: "訳したコードは Wasm の if の中で影を初めて作らない (条件の外で作る)",
         check: jit::jit_shadow,
         breaks: &[jit::unshadowed],
+    },
+    Rule {
+        id: "node-contract",
+        about: "Node のホストの Rust と JavaScript で、関数の名前と状態の記憶の位置が一致する",
+        check: node::node_contract,
+        breaks: &[node::missing_import, node::missing_export, node::state_size],
     },
     Rule {
         id: "jit-store",

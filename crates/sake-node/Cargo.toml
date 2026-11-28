@@ -1,0 +1,47 @@
+[package]
+name = "sake-node"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "sake を Wasm にして Node (V8) で動かすホストの Rust 側: JavaScript の import と、翻訳したブロックを V8 で動かす実行器"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
+# 中身は wasm32 でだけ作るので、依存も wasm32 でだけ使う。
+[target.'cfg(target_family = "wasm")'.dependencies]
+kome.workspace = true
+sake.workspace = true
+sake-cpu.workspace = true
+sake-wasm.workspace = true
+
+# JavaScript から呼ばれる関数 (no_mangle) と、呼び返しの間だけ貸すメモリの指し先に unsafe を
+# 使う。unsafe_code を除いたワークスペースの表 (docs/exceptions.toml)。
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+missing_docs = "deny"
+unused_must_use = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+as_conversions = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+undocumented_unsafe_blocks = "deny"
+
+[dev-dependencies]
+sake-testkit.workspace = true

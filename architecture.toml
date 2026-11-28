@@ -57,3 +57,11 @@ unsafe = false
 host_io = []
 real_time = []
 mutable_globals = false
+
+[component.sake-node]
+about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
+dependencies = ["kome", "sake", "sake-cpu", "sake-wasm"]
+unsafe = true
+host_io = ["tests/node.rs"]
+real_time = []
+mutable_globals = true
