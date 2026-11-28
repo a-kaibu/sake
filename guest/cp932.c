@@ -460,7 +460,9 @@ static void contracts(void) {
     api_text("wc.page_and_zero", WideCharToMultiByte(12345, 0, unicode, 0, (char *)text, 32, NULL, NULL), text, 0, NULL);
     SetLastError(0);
     api_text("wc.null_and_zero", WideCharToMultiByte(CP, 0, NULL, 0, (char *)text, 32, NULL, NULL), text, 0, NULL);
-    /* 大きさを問うときの used、足りない入れ物の used、2 バイトの既定の文字、長い既定の文字。 */
+    /* 大きさを問うときの used、足りない入れ物の used、長い既定の文字。先頭のバイトで始まる既定の文字は
+     * 書かない (Windows 実機は返す長さに 2 バイトずつ数え、入れ物には 1 バイトずつしか残さない。sake は
+     * 扱わない)。 */
     used = 7;
     SetLastError(0);
     api_text("wc.size_used", WideCharToMultiByte(CP, 0, odd, -1, NULL, 0, NULL, &used), text, 0, &used);
@@ -470,24 +472,29 @@ static void contracts(void) {
     used = 7;
     SetLastError(0);
     api_text("wc.short_used", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 3, NULL, &used), text, 5, &used);
-    for (i = 0; i < 32; i++) {
-        text[i] = 0xAA;
+    /* 入れ物が足りずに止まったとき、used は止まるまでに既定の文字を使ったかだけを言うか。 */
+    {
+        static const WCHAR later[] = {0x0041, 0x0042, 0x0043, 0xd800, 0};
+        static const WCHAR next[] = {0x0041, 0xd800, 0};
+        for (i = 0; i < 32; i++) {
+            text[i] = 0xAA;
+        }
+        used = 7;
+        SetLastError(0);
+        api_text("wc.short_before_default", WideCharToMultiByte(CP, 0, later, -1, (char *)text, 1, NULL, &used), text, 3, &used);
+        for (i = 0; i < 32; i++) {
+            text[i] = 0xAA;
+        }
+        used = 7;
+        SetLastError(0);
+        api_text("wc.short_at_default", WideCharToMultiByte(CP, 0, next, -1, (char *)text, 1, NULL, &used), text, 3, &used);
     }
-    used = 7;
-    SetLastError(0);
-    api_text("wc.default_dbcs", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "\x81\x40", &used), text, 12, &used);
     for (i = 0; i < 32; i++) {
         text[i] = 0xAA;
     }
     used = 7;
     SetLastError(0);
     api_text("wc.default_long", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "#$", &used), text, 12, &used);
-    for (i = 0; i < 32; i++) {
-        text[i] = 0xAA;
-    }
-    used = 7;
-    SetLastError(0);
-    api_text("wc.default_lead_only", WideCharToMultiByte(CP, 0, odd, -1, (char *)text, 32, "\x81", &used), text, 12, &used);
     {
         static const WCHAR pair[] = {0x0041, 0xd83d, 0xde00, 0x0042, 0};
         SetLastError(0);
