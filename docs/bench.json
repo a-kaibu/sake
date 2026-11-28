@@ -1,7 +1,14 @@
 {
   "repeat": 5,
-  "time_ratio": 3,
-  "time_slack_ms": 50,
+  "time_ratio": 1.75,
+  "time_slack_ms": 20,
+  "speedups": [
+    {
+      "fast": "headless_v8",
+      "slow": "headless_reference",
+      "min": 2.5
+    }
+  ],
   "scenarios": {
     "headless_v8": {
       "exe": "headless.exe",
@@ -12,6 +19,7 @@
         "invalidated": 22,
         "blocks": 88,
         "wasm_bytes": 116410,
+        "engine_bytes": 126606,
         "peak_guest_bytes": 2195456,
         "memory_calls": 198979,
         "helper_calls": 1458,
@@ -30,6 +38,7 @@
         "invalidated": 0,
         "blocks": 0,
         "wasm_bytes": 0,
+        "engine_bytes": 0,
         "peak_guest_bytes": 2195456,
         "memory_calls": 0,
         "helper_calls": 0,

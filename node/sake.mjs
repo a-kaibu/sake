@@ -57,6 +57,10 @@ export class Sake {
     this.blocks = [];
     // 返されて空いた blocks の番号。
     this.freeBlocks = [];
+    // blocks の各 module の Wasm のバイト数と、その合計 (返されていないもの) と、実行の中の最大。
+    this.blockBytes = [];
+    this.liveBytes = 0;
+    this.peakBytes = 0;
     this.sleeper = new Int32Array(new SharedArrayBuffer(4));
     this.stateMemory = new WebAssembly.Memory({ initial: 1 });
     this.stateWords = new Int32Array(this.stateMemory.buffer, 0, STATE_LEN / 4);
@@ -175,6 +179,9 @@ export class Sake {
           // 返された番号を使い直す (返された Instance への参照は jit_release が消してある)。
           const index = this.freeBlocks.length > 0 ? this.freeBlocks.pop() : this.blocks.length;
           this.blocks[index] = instance;
+          this.blockBytes[index] = len;
+          this.liveBytes += len;
+          this.peakBytes = Math.max(this.peakBytes, this.liveBytes);
           return index;
         } catch {
           return -1;
@@ -185,6 +192,8 @@ export class Sake {
       jit_release: (index) => {
         if (this.blocks[index] === undefined) return;
         this.blocks[index] = undefined;
+        this.liveBytes -= this.blockBytes[index];
+        this.blockBytes[index] = 0;
         this.freeBlocks.push(index);
       },
       jit_call: (index, statePtr, budget) => {
@@ -248,6 +257,7 @@ export class Sake {
   // 実行ファイル `exe` を実行する。`translate` なら翻訳したブロックを V8 で動かす。
   run(exe, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual" } = {}) {
     this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
+    this.peakBytes = this.liveBytes;
     const started = process.hrtime.bigint();
     const code = this.exports.sake_run(translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0);
     const runNanos = process.hrtime.bigint() - started;
@@ -255,6 +265,6 @@ export class Sake {
       const space = line.indexOf(" ");
       return [line.slice(0, space), line.slice(space + 1)];
     }));
-    return { code: code >>> 0, report, counts: { memory: Number(report.memory_calls ?? 0), helper: Number(report.helper_calls ?? 0), ...this.counts }, runNanos, loadNanos: this.loadNanos, instantiateNanos: this.instantiateNanos, memoryBytes: this.memory.buffer.byteLength };
+    return { code: code >>> 0, report, counts: { memory: Number(report.memory_calls ?? 0), helper: Number(report.helper_calls ?? 0), ...this.counts }, runNanos, engineBytes: this.peakBytes, loadNanos: this.loadNanos, instantiateNanos: this.instantiateNanos, memoryBytes: this.memory.buffer.byteLength };
   }
 }
