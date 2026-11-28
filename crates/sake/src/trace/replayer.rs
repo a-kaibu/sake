@@ -3,6 +3,11 @@
 //! 要求を一つ受けるごとに記録の次のやり取りと比べ、同じなら記録の応答を返す。違えば、その
 //! 位置を食い違いとして覚え、[`Control::halted`] で実行を止める (止まるまでの要求には何も
 //! 成功させない)。食い違った後の実行の結果は使わない。
+//!
+//! 再利用したホストは、前の実行の要求の (取消の後に遅れた) 終端を返すことがあり、記録にも
+//! 入る。実行統括はそれを、この実行の要求と取り違えずに捨て ([`crate::host::Control::begin`])、
+//! 同じ時刻で取り出し直す。再生も、記録の開始の識別と違う実行の終端は照合せずに読み飛ばし、
+//! 次の取り出しの記録へ進む。
 
 use kome::{Instant, InstanceId, IoId};
 
@@ -19,6 +24,8 @@ pub struct Replayer {
     ios: Vec<(IoKey, IoId)>,
     /// 最後に返した時刻。
     now: Instant,
+    /// 記録の開始 ([`Event::Begin`]) が返した、この実行の識別。
+    instance: Option<u64>,
     divergence: Option<Divergence>,
 }
 
@@ -26,7 +33,7 @@ impl Replayer {
     /// `events` を再生する。
     #[must_use]
     pub const fn new(events: Vec<Event>) -> Replayer {
-        Replayer { events, at: 0, ios: Vec::new(), now: Instant::ZERO, divergence: None }
+        Replayer { events, at: 0, ios: Vec::new(), now: Instant::ZERO, instance: None, divergence: None }
     }
 
     /// 再生を終える。食い違いがあった、または記録が残っていれば、その位置。
@@ -100,9 +107,14 @@ impl Storage for Replayer {
     }
 
     fn poll(&mut self, now: Instant) -> Option<Finished> {
-        let event = self.take(|| format!("poll {now:?}"), |event| matches!(event, Event::Poll { now: n, .. } if *n == now));
-        let Some(Event::Poll { finished: Some(polled), .. }) = event else { return None };
-        self.finished(polled)
+        loop {
+            let event = self.take(|| format!("poll {now:?}"), |event| matches!(event, Event::Poll { now: n, .. } if *n == now));
+            let Some(Event::Poll { finished: Some(polled), .. }) = event else { return None };
+            if Some(polled.ticket.io.issuer) == self.instance {
+                return self.finished(polled);
+            }
+            // 前の実行の要求の終端。実行統括は捨てて同じ時刻で取り出し直すので、次の記録へ進む。
+        }
     }
 
     fn next_ready(&mut self) -> Option<Instant> {
@@ -166,6 +178,7 @@ impl Control for Replayer {
         let event = self.take(|| "begin".to_owned(), |event| matches!(event, Event::Begin { .. }));
         // 食い違ったら、どの識別でも実行は次の判断で止まる (halted)。
         let Some(Event::Begin { instance }) = event else { return InstanceId::new(0) };
+        self.instance = Some(instance);
         InstanceId::new(instance)
     }
 

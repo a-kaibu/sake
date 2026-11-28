@@ -26,11 +26,7 @@ const KEEPS: [(&str, &str, &str); 7] = [
 
 /// 冷たい入口は数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせる。
 pub fn cold_entries(repo: &Repo, report: &mut Report) {
-    for (path, keep, why) in KEEPS {
-        if !repo.text(path).contains(keep) {
-            report.add(path, 1, format!("`{keep}` が無い: {why}"));
-        }
-    }
+    report.keeps(repo, &KEEPS);
 }
 
 /// 自己試験の壊し方。

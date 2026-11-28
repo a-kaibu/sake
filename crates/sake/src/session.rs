@@ -11,6 +11,10 @@
 //!   進めずに [`Pause::Backlog`] で返す (背圧)。
 //! - 実行は区切って進め ([`Slice`])、次の出来事を待つときは、待つか時刻を返すかを選べる ([`Wait`])。
 //!   区切りは実行権の切れ目だけに置くので、どう区切っても [`crate::run::run`] と同じ実行になる。
+//! - ホストは借りずに持つ (`H: 'static`)。止めずに手放した `Session` はホストごと落ちるので、
+//!   ホストの資源 (開いたファイルなど) はホストと一緒に返る。借りたホストで手放すと、互換層が
+//!   開いたファイルを閉じないまま、ホストだけが残る。借りて使うなら [`crate::run::run`]
+//!   (必ず最後まで動かして返す) を使い、`Session` からは [`Ended::host`] でホストを受け取る。
 
 use std::num::NonZeroUsize;
 
@@ -117,7 +121,7 @@ impl<H> From<Stopped<H>> for Ended<H> {
 
 /// 起動の結果。
 #[derive(Debug)]
-pub enum Started<H: Host, X: Executor> {
+pub enum Started<H: Host + 'static, X: Executor> {
     /// 動いている。
     Running(Session<H, X>),
     /// 起動の途中で終わった (壊れた実行ファイル、扱わない import など)。
@@ -126,7 +130,7 @@ pub enum Started<H: Host, X: Executor> {
 
 /// 区切った実行の結果。
 #[derive(Debug)]
-pub enum Advanced<H: Host, X: Executor> {
+pub enum Advanced<H: Host + 'static, X: Executor> {
     /// まだ終わっていない。
     Paused(Session<H, X>, Pause),
     /// 終わった。
@@ -146,24 +150,35 @@ pub enum Advanced<H: Host, X: Executor> {
 /// let _ = session.advance(Slice { steps: 1, wait: Wait::Sleep });
 /// let _ = session.advance(Slice { steps: 1, wait: Wait::Sleep });
 /// ```
-pub struct Session<H: Host, X: Executor> {
+///
+/// 借りたホストでは始められない (手放したときに、開いたファイルがホストに残る)。
+///
+/// ```compile_fail,E0597
+/// use sake::host::fake::{Behavior, FakeHost};
+/// use sake::run::{Options, Reference};
+/// use sake::session::{Flow, Session};
+///
+/// let mut host = FakeHost::new(Behavior::default());
+/// let _ = Session::start(&mut host, Reference, &[], Options::default(), Flow::default());
+/// ```
+pub struct Session<H: Host + 'static, X: Executor> {
     /// 実行統括と互換層 (進めるたびに `Session` を動かすので、中身は箱に置く)。
     inner: Box<Inner<H, X>>,
     flow: Flow,
 }
 
-struct Inner<H: Host, X: Executor> {
+struct Inner<H: Host + 'static, X: Executor> {
     runtime: Runtime<H, X>,
     win: Windows,
 }
 
-impl<H: Host, X: Executor> core::fmt::Debug for Session<H, X> {
+impl<H: Host + 'static, X: Executor> core::fmt::Debug for Session<H, X> {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         formatter.debug_struct("Session").field("status", &self.status()).field("flow", &self.flow).finish_non_exhaustive()
     }
 }
 
-impl<H: Host, X: Executor> Session<H, X> {
+impl<H: Host + 'static, X: Executor> Session<H, X> {
     /// 実行ファイル `exe` を `host` の上で起動する。命令は `executor` で実行する。
     pub fn start(host: H, executor: X, exe: &[u8], options: Options, flow: Flow) -> Started<H, X> {
         match Runtime::launch(host, executor, crate::run::Program::exe(exe), options, Delivery::Hold(flow.outputs)) {

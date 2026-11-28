@@ -19,11 +19,7 @@ const KEEPS: [(&str, &str, &str); 3] = [
 
 /// 削減が書き込みで読み出しを忘れ、模型が別名の頁を表す。
 pub fn alias_safe(repo: &Repo, report: &mut Report) {
-    for (path, keep, why) in KEEPS {
-        if !repo.text(path).contains(keep) {
-            report.add(path, 1, format!("`{keep}` が無い: {why}"));
-        }
-    }
+    report.keeps(repo, &KEEPS);
     // 重なりで残す形 (`retain`) が戻ってこない。
     if repo.text(DEDUPE).contains("known.retain(") {
         report.add(DEDUPE, 1, "書き込みの後に前の読み出しを残している: 別名の頁なら重ならない仮想アドレスでも同じ実体を書く".to_owned());

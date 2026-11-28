@@ -31,11 +31,7 @@ const KEEPS: [(&str, &str, &str); 11] = [
 
 /// TLS の領域と関数の知らせが、どのスレッドの作成と終わりにもある。
 pub fn tls_notified(repo: &Repo, report: &mut Report) {
-    for (path, keep, why) in KEEPS {
-        if !repo.text(path).contains(keep) {
-            report.add(path, 1, format!("`{keep}` が無い: {why}"));
-        }
-    }
+    report.keeps(repo, &KEEPS);
     // スレッドを終わらせるのは、知らせの後 (notify) か知らせる関数の無いときだけ。
     let calls = repo.text(CALLS);
     let returned = calls.find("GateTarget::ThreadReturn => {").and_then(|start| calls.get(start..)).and_then(|rest| rest.find("GateTarget::CallbackReturn").and_then(|end| rest.get(..end)));

@@ -168,11 +168,7 @@ pub fn jit_cache(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    for (path, keep, why) in KEEPS {
-        if !repo.text(path).contains(keep) {
-            report.add(path, 1, format!("`{keep}` が無い: {why}"));
-        }
-    }
+    report.keeps(repo, &KEEPS);
 }
 
 /// 自己試験: 置き場から外した module を返さない。

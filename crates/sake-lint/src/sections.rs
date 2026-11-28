@@ -20,11 +20,7 @@ const KEEPS: [(&str, &str, &str); 5] = [
 
 /// セクションの待ちは、起こされて入り直すことで解ける。
 pub fn sections_rewait(repo: &Repo, report: &mut Report) {
-    for (path, keep, why) in KEEPS {
-        if !repo.text(path).contains(keep) {
-            report.add(path, 1, format!("`{keep}` が無い: {why}"));
-        }
-    }
+    report.keeps(repo, &KEEPS);
     // 起こされたスレッドが所有を受け取る形 (Windows と違い、割り込んだスレッドとの順が変わる) にしない。
     if repo.text(SYNC).contains("section.owner = Some(waiter)") {
         report.add(SYNC, 1, "抜けるときに待つスレッドへ所有を渡している (Windows は起こすだけ)");

@@ -31,11 +31,7 @@ const KEEPS: [(&str, &str, &str); 8] = [
 /// module を返す関数は、返す前につなぎを外す (外した module へ表から移らない)。
 pub fn jit_link(repo: &Repo, report: &mut Report) {
     link_table_owner(repo, report);
-    for (path, keep, why) in KEEPS {
-        if !repo.text(path).contains(keep) {
-            report.add(path, 1, format!("`{keep}` が無い: {why}"));
-        }
-    }
+    report.keeps(repo, &KEEPS);
     let text = repo.text(DISPATCH);
     let lines: Vec<&str> = text.lines().collect();
     let starts: Vec<usize> = lines.iter().enumerate().filter(|(_, line)| starts_fn(line)).map(|(at, _)| at).collect();
