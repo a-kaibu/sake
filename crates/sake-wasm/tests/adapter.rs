@@ -76,6 +76,24 @@ mod adapter {
         fn watched_writes(&self) -> u64 {
             0
         }
+
+        /// 速い経路の表を持たない (全てのアクセスは遅い経路で答える)。
+        fn fast(&self) -> Option<sake_wasm::dispatch::Fast<'_>> {
+            None
+        }
+
+        fn missed(&mut self, _: u32, _: bool) {
+            // 表が無いので載せる所が無い。
+        }
+
+        /// 表が無いので、どの頁も速い経路で書かれない。
+        fn protect_code(&mut self, _: u32) -> bool {
+            true
+        }
+
+        fn release_code(&mut self) {
+            // 保護している頁が無い。
+        }
     }
 
     fn window(len: usize) -> core::ops::Range<usize> {

@@ -57,6 +57,36 @@ pub trait Backing: Bus {
     fn unwatch(&mut self);
     /// 見張った実体の頁への書き込みの数 (増えたかだけを比べる)。
     fn watched_writes(&self) -> u64;
+    /// 速い経路の表と領域。無ければ `None` (ブロックの全てのアクセスは遅い経路を通る)。
+    fn fast(&self) -> Option<Fast<'_>>;
+    /// ブロックが速い経路で外れて遅い経路で答えたアクセスの頁を、載せられれば表に載せる (次からは
+    /// 速い経路で当たる)。載せられない頁 (翻訳したコードの頁への書き込みなど) は載せない。
+    fn missed(&mut self, addr: u32, write: bool);
+    /// 頁 `page` に見えている実体の頁を、翻訳したコードの頁にする。以後その実体の頁への書き込みは
+    /// (どの別名・どのプロセスからでも) 速い経路を通らない。できなければ `false` (その頁の上の
+    /// ブロックは置かない)。翻訳した直後、ブロックを置く前に呼ぶ。
+    fn protect_code(&mut self, page: u32) -> bool;
+    /// 翻訳したコードの頁を全て外す (置き場を空にした後)。
+    fn release_code(&mut self);
+}
+
+/// 速い経路の表 ([`crate::abi::TLB_SLOTS`] 項目、一項目は読み出しの頁・書き込みの頁・位置の差の三語)。
+pub trait FastTable {
+    /// 項目の数。
+    fn slots(&self) -> u32;
+    /// 最初の項目の、ホスト (sake) のメモリの中の番地。表はこの番地から動かない。
+    fn host_addr(&self) -> usize;
+    /// 全ての項目を `out` へ書く (一語 4 バイト、小さい方から)。長さが合わなければ `false`。
+    fn copy_to(&self, out: &mut [u8]) -> bool;
+}
+
+/// 速い経路: 表と、領域の先頭の `env.guest` の中の番地 ([`crate::region::Region::base`])。
+#[derive(Clone, Copy)]
+pub struct Fast<'a> {
+    /// 表。
+    pub table: &'a dyn FastTable,
+    /// 領域の先頭の番地。
+    pub region: u32,
 }
 
 /// つないだブロック: 先頭の EIP から、実行中のブロックの命令 ([`Running`])。実行器は、状態の記憶の
@@ -337,22 +367,27 @@ impl<E, M> Translator<E, M> {
 
     /// `size` バイトの module を読み込めるように、上限に届くなら表を空にする (一つのブロックは
     /// 上限に収まることを呼び出し側が確かめてある)。
-    fn make_room<B: Backing>(&mut self, size: usize)
+    fn make_room<B: Backing>(&mut self, bus: &mut B, size: usize)
     where
         E: Engine<B, Module = M>,
     {
         if self.blocks.len() >= self.limits.blocks || self.engine.held().saturating_add(size) > self.limits.bytes {
             self.forget::<B>();
+            bus.release_code();
             self.stats.flushes = self.stats.flushes.saturating_add(1);
         }
     }
 
     /// 読み込んだ module を置く。三頁以上を占めるブロックは置かず、module を返して `false`。
-    fn insert<B: Backing>(&mut self, bus: &B, block: Block, module: M, gate: Option<Gate>, tier: Tier) -> bool
+    fn insert<B: Backing>(&mut self, bus: &mut B, block: Block, module: M, gate: Option<Gate>, tier: Tier) -> bool
     where
         E: Engine<B, Module = M>,
     {
-        let Some(watch) = Watch::new(&pages_of(bus, &block)) else {
+        // 速い経路で書かせない頁にする (以後の書き込みは全て遅い経路を通り、世代を進める)。保護は世代を
+        // 変えない。
+        let pages = pages_of(bus, &block);
+        let protected = pages.iter().all(|(page, _)| bus.protect_code(*page));
+        let Some(watch) = Watch::new(&pages).filter(|_| protected) else {
             self.engine.release(module);
             return false;
         };
@@ -379,7 +414,7 @@ impl<E, M> Translator<E, M> {
         if block.wasm.len() > self.limits.bytes {
             return Ok(false);
         }
-        self.make_room::<B>(block.wasm.len());
+        self.make_room(bus, block.wasm.len());
         let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
         self.stats.translated = self.stats.translated.saturating_add(1);
         let tier = if self.profile.tier_up.is_some() { Tier::Baseline(0) } else { Tier::Settled };
@@ -415,7 +450,7 @@ impl<E, M> Translator<E, M> {
             self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
             self.engine.release(old.module);
         }
-        self.make_room::<B>(block.wasm.len());
+        self.make_room(bus, block.wasm.len());
         let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
         self.stats.optimized = self.stats.optimized.saturating_add(1);
         self.insert(bus, block, module, gate, Tier::Optimized);
@@ -443,6 +478,7 @@ impl<E, M> Translator<E, M> {
         let mut steps = 0u64;
         if self.space != Some(bus.space()) {
             self.forget::<B>();
+            bus.release_code();
             self.space = Some(bus.space());
         }
         // つなぎは一度の実行の中だけ: 実行の合間にホストが書いた命令、変わった境界・対応は、入口で

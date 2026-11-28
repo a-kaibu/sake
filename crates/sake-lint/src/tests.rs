@@ -44,3 +44,11 @@ fn rule_names_are_unique() {
     }
 }
 
+
+/// 本体が同じ行で閉じる関数は一行と数え、次の関数を巻き込まない (入れ子の字下げでも)。
+#[test]
+fn a_one_line_function_ends_on_its_own_line() {
+    let text = "    impl X for Y {\n        fn a(&self) {}\n\n        fn b(&self) {\n            body();\n        }\n    }\n";
+    let found = crate::size::functions(text);
+    assert_eq!(found, vec![("a".to_owned(), 1, 2), ("b".to_owned(), 3, 4)]);
+}

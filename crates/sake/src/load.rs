@@ -90,7 +90,7 @@ pub fn place(
             Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
             None => MapSource::Reserved,
         };
-        env.kernel.map(process, range, source, prot.unwrap_or(Prot::NONE))?;
+        env.backings.map(env.kernel, process, range, source, prot.unwrap_or(Prot::NONE))?;
         first = first.saturating_add(count);
     }
     // 以後はマッピングだけが実体を生かす。

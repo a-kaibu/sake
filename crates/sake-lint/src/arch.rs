@@ -331,3 +331,16 @@ pub fn unsafe_code(repo: &Repo, report: &mut Report) {
 pub(crate) fn target_dependency(repo: &mut Repo) {
     repo.append("crates/sake-node/Cargo.toml", "[target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"");
 }
+
+/// 自己試験: 表に無い依存を足す・表に無い crate を作る・表の component を余らせる。
+pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 9] = [
+    |repo| repo.append(crate::rules::CPU_MANIFEST, "[dependencies]\nkome.workspace = true"),
+    |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nlibc = \"0.2\"\n")),
+    |repo| repo.append(crate::rules::SAKE_MANIFEST, "[dependencies.tokio]\nversion = \"1\""),
+    |repo| repo.append(crate::rules::SAKE_MANIFEST, "[target.'cfg(unix)'.dependencies.libc]\nversion = \"0.2\""),
+    |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nsake-testkit.workspace = true\n")),
+    |repo| repo.append(crate::rules::TESTKIT_MANIFEST, "[dependencies]\nsake.workspace = true"),
+    |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
+    |repo| repo.append(ARCHITECTURE, "[component.ghost]\ndependencies = []\nunsafe = false\nmutable_globals = false"),
+    target_dependency,
+];

@@ -34,6 +34,13 @@ pub fn functions(text: &str) -> Vec<(String, usize, usize)> {
             && !trimmed.trim_end().ends_with(';')
         {
             let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            // 本体が同じ行で閉じる関数 (`fn f() {}`) は一行。次の同じ字下げの `}` まで数えると、後ろの
+            // 関数まで一つに数えてしまう。
+            if trimmed.trim_end().ends_with("{}") {
+                out.push((name, 1, at.saturating_add(1)));
+                at = at.saturating_add(1);
+                continue;
+            }
             let close = format!("{}}}", " ".repeat(indent));
             let end = lines.iter().enumerate().skip(at.saturating_add(1)).find(|(_, l)| l.starts_with(&close) && l.trim() == "}").map(|(i, _)| i);
             if let Some(end) = end {

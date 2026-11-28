@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kome::{Access, BackingId, Kernel, LinearLayout, MemFaultKind, PageSize, ProcessId};
+use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapChange, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SoftTlb, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
 
 use sake_wasm::dispatch::Generation;
@@ -22,6 +22,10 @@ pub struct Backings {
     layout: LinearLayout,
     /// 実体の内容を置く領域。
     region: Box<dyn Region>,
+    /// プロセスごとの速い経路の表 (翻訳したブロックが直に引く)。作れなかったプロセスには無い。
+    tlbs: Tlbs,
+    /// 翻訳したコードの元になった実体の頁 (速い経路で書かせない)。
+    code: CodePages,
     /// (実体、実体の中の頁) ごとの書き込みの数。書いたことの無い頁は 0。
     writes: BTreeMap<(BackingId, u64), u64>,
     /// 見張っている (実体、実体の中の頁) と、それらへの書き込みの数 (つないだブロックの書き換えの検出)。
@@ -49,7 +53,7 @@ impl Backings {
     #[must_use]
     pub fn new(region: Box<dyn Region>, capacity: u64) -> Backings {
         let layout = LinearLayout::new(capacity, PAGE);
-        Backings { layout, region, writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
+        Backings { layout, region, tlbs: Tlbs(BTreeMap::new()), code: CodePages::new(), writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域に置く。もう置いてあれば失敗する。
@@ -66,14 +70,36 @@ impl Backings {
         Ok(())
     }
 
-    /// 内容を解放する。置いてあったかを返す。
+    /// 内容を解放する ([`kome::Effect::BackingReclaimed`] を受けたとき)。置いてあったかを返す。
     pub fn remove(&mut self, backing: BackingId) -> bool {
+        self.code.forget(backing);
         self.writes.retain(|(owner, _), _| *owner != backing);
         self.watched.retain(|(owner, _)| *owner != backing);
         let Some((_, len)) = self.layout.locate(backing) else { return false };
         self.layout.release(backing);
         self.total = self.total.saturating_sub(len);
         true
+    }
+
+    /// `process` の `range` に `source` を対応づける (速い経路の表へ知らせる)。
+    pub fn map(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
+        kome::map_observed(kernel, &mut self.tlbs, process, range, source, prot)
+    }
+
+    /// `process` の `range` の対応を外す (速い経路の表へ知らせる)。外したバイト数。
+    pub fn unmap(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
+        kome::unmap_observed(kernel, &mut self.tlbs, process, range)
+    }
+
+    /// `process` の `range` の権限を `prot` にする (速い経路の表へ知らせる)。
+    pub fn protect(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange, prot: Prot) -> Result<MapGen, kome::Error> {
+        kome::protect_observed(kernel, &mut self.tlbs, process, range, prot)
+    }
+
+    /// `process` のアドレス空間が無くなった ([`kome::Effect::ProcessExited`]。kome が対応を外した)。
+    pub fn exited(&mut self, process: ProcessId) {
+        self.tlbs.cleared(process);
+        self.tlbs.0.remove(&process);
     }
 
     /// `backing` の `offset` から `len` バイトの、領域の中の位置。実体の外へ出るなら `None`。
@@ -146,6 +172,61 @@ impl Backings {
     #[must_use]
     pub fn total_bytes(&self) -> u64 {
         self.total
+    }
+}
+
+/// 全てのプロセスの速い経路の表。対応の変更は、変わったプロセスの表だけが受け取る。
+struct Tlbs(BTreeMap<ProcessId, Table>);
+
+/// 一つのプロセスの速い経路の表。
+struct Table(SoftTlb<u32>);
+
+impl Tlbs {
+    /// `process` の表。無ければ作る。作れなければ (ホストのメモリが足りない) `None` で、そのプロセスの
+    /// ブロックのアクセスは全て遅い経路を通り、翻訳したコードは置かない ([`Memory::protect_code`])。
+    fn table(&mut self, process: ProcessId) -> Option<&mut SoftTlb<u32>> {
+        match self.0.entry(process) {
+            std::collections::btree_map::Entry::Occupied(table) => Some(&mut table.into_mut().0),
+            std::collections::btree_map::Entry::Vacant(room) => {
+                let slots = usize::try_from(sake_wasm::abi::TLB_SLOTS).ok()?;
+                Some(&mut room.insert(Table(SoftTlb::new(process, PAGE, slots).ok()?)).0)
+            }
+        }
+    }
+}
+
+impl sake_wasm::dispatch::FastTable for Table {
+    fn slots(&self) -> u32 {
+        u32::try_from(self.0.entries().len()).unwrap_or(0)
+    }
+
+    fn host_addr(&self) -> usize {
+        self.0.entries().as_ptr().addr()
+    }
+
+    fn copy_to(&self, out: &mut [u8]) -> bool {
+        let words = self.0.entries().iter().flat_map(|entry| [entry.read(), entry.write(), entry.addend()]);
+        let (chunks, rest) = out.as_chunks_mut::<4>();
+        let mut chunks = chunks.iter_mut();
+        for word in words {
+            let Some(chunk) = chunks.next() else { return false };
+            *chunk = word.to_le_bytes();
+        }
+        chunks.next().is_none() && rest.is_empty()
+    }
+}
+
+impl SpaceObserver for Tlbs {
+    fn changed(&mut self, process: ProcessId, generation: MapGen, change: MapChange) {
+        if let Some(table) = self.0.get_mut(&process) {
+            table.0.changed(process, generation, change);
+        }
+    }
+
+    fn cleared(&mut self, process: ProcessId) {
+        if let Some(table) = self.0.get_mut(&process) {
+            table.0.cleared(process);
+        }
     }
 }
 
@@ -365,6 +446,37 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
 
     fn watched_writes(&self) -> u64 {
         self.backings.watched_writes
+    }
+
+    fn fast(&self) -> Option<sake_wasm::dispatch::Fast<'_>> {
+        let table = self.backings.tlbs.0.get(&self.process)?;
+        Some(sake_wasm::dispatch::Fast { table, region: self.backings.region.base() })
+    }
+
+    fn missed(&mut self, addr: u32, write: bool) {
+        let access = if write { Access::Write } else { Access::Read };
+        let Backings { tlbs, layout, code, .. } = &mut *self.backings;
+        if let Some(tlb) = tlbs.table(self.process) {
+            // 載せられない (遅い経路のままの) 頁も、アクセスそのものは遅い経路で済んでいる。
+            tlb.fill(self.kernel, layout, code, kome::GuestAddr::new(u64::from(addr)), access).ok();
+        }
+    }
+
+    fn protect_code(&mut self, page: u32) -> bool {
+        let Backings { tlbs, code, .. } = &mut *self.backings;
+        let Some(tlb) = tlbs.table(self.process) else { return false };
+        let Ok(protected) = tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS)) else { return false };
+        // 同じ実体を見せている他のプロセスの表でも、書き込みの側を空ける。
+        for (process, other) in &mut tlbs.0 {
+            if *process != self.process {
+                other.0.bar_writes(protected);
+            }
+        }
+        true
+    }
+
+    fn release_code(&mut self) {
+        self.backings.code = CodePages::new();
     }
 
     /// 実行の識別 (ホストが実行ごとに出す) とプロセス。

@@ -14,6 +14,7 @@ mod compat;
 mod dup;
 mod evidence;
 mod exceptions;
+mod fast;
 mod guest;
 mod jit;
 mod ledger;

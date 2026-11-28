@@ -69,6 +69,12 @@ pub const fn link_slot(eip: u32) -> u32 {
     eip.wrapping_mul(LINK_HASH) >> LINK_SHIFT
 }
 
+/// 速い経路の表 (kome の `SoftTlb`) の項目の数。ブロックは頁の番号の下位 10 ビットで項目を選ぶ。
+pub const TLB_SLOTS: u32 = 1024;
+/// 速い経路の表の一項目のバイト数 (読み出しの頁、書き込みの頁、位置の差の三語)。
+pub const TLB_ENTRY_BYTES: u32 = 12;
+const _: () = assert!(TLB_SLOTS.is_power_of_two(), "項目は頁の番号の下位のビットで選ぶ");
+
 /// [`link_slot`] の乗数。
 pub const LINK_HASH: u32 = 0x9E37_79B1;
 /// [`link_slot`] のずらす幅 (32 − 欄の数のビット数)。

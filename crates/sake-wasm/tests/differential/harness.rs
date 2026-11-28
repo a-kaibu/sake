@@ -72,6 +72,20 @@ impl Backing for Ram {
     fn watched_writes(&self) -> u64 {
         self.watched_writes
     }
+
+    /// 速い経路の表を持たない (全てのアクセスは遅い経路で答える)。
+    fn fast(&self) -> Option<sake_wasm::dispatch::Fast<'_>> {
+        None
+    }
+
+    fn missed(&mut self, _: u32, _: bool) {}
+
+    /// 表が無いので、どの頁も速い経路で書かれない。
+    fn protect_code(&mut self, _: u32) -> bool {
+        true
+    }
+
+    fn release_code(&mut self) {}
 }
 
 impl Ram {

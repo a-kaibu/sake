@@ -322,7 +322,11 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 Effect::Interrupt { .. } | Effect::ObjectReclaimed { .. } => {}
                 Effect::WaitDone { thread, outcome } => win.wait_done(&mut self.env(), thread, outcome)?,
                 Effect::ThreadExited { thread, code, process: _ } => win.thread_exited(&mut self.env(), thread, code)?,
-                Effect::ProcessExited { code, process: _ } => win.process_exited(&mut self.env(), code)?,
+                Effect::ProcessExited { code, process } => {
+                    // kome が対応を外した (通知は無い) ので、そのプロセスの速い経路の表を捨てる。
+                    self.backings.exited(process);
+                    win.process_exited(&mut self.env(), code)?;
+                }
                 Effect::ProcessReclaimed { process: _ } => return self.finish(win).map(Some),
                 Effect::BackingReclaimed { backing } => {
                     if !self.backings.remove(backing) {

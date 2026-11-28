@@ -23,6 +23,7 @@ sake-cpu::exec contract::push_and_pop_move_the_stack_by_four
 sake-cpu::exec contract::the_budget_counts_instructions_and_rep_iterations
 sake-cpu::exec contract::unsupported_and_undefined_instructions_are_different
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
+sake-lint tests::a_one_line_function_ends_on_its_own_line
 sake-lint tests::every_rule_detects_each_of_its_breakages
 sake-lint tests::rule_names_are_unique
 sake-lint tests::the_repository_is_clean

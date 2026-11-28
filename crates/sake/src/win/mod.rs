@@ -124,7 +124,7 @@ impl Env<'_> {
             return Ok(Err(Resource::HostMemory));
         }
         let source = MapSource::Backing { backing, offset: BackingOffset::new(0) };
-        let mapped = or_limit(self.kernel.map(process, range, source, prot))?;
+        let mapped = or_limit(self.backings.map(self.kernel, process, range, source, prot))?;
         // 以後はマッピングだけが実体を生かす。外したときに kome が解放を知らせる。
         self.kernel.release_backing(process, backing)?;
         Ok(mapped.map(|_| ()))
@@ -133,7 +133,7 @@ impl Env<'_> {
     /// 空いている範囲を、内容の無い予約にする。
     pub fn reserve(&mut self, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
         let range = base.range(len).ok_or(End::Broken(Broken::State("長さ 0 の予約")))?;
-        Ok(or_limit(self.kernel.map(process, range, MapSource::Reserved, Prot::NONE))?.map(|_| ()))
+        Ok(or_limit(self.backings.map(self.kernel, process, range, MapSource::Reserved, Prot::NONE))?.map(|_| ()))
     }
 }
 
@@ -464,7 +464,7 @@ impl Windows {
         if env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive)
             && let Some(range) = base.range(u64::from(len))
         {
-            env.kernel.unmap(self.process, range)?;
+            env.backings.unmap(env.kernel, self.process, range)?;
         }
         Ok(())
     }

@@ -4,8 +4,8 @@ use crate::{Rule, apis, arch, com, compat, dup, evidence, exceptions, jit, ledge
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
-const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
-const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
+pub(crate) const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
+pub(crate) const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
 const VM_RS: &str = "crates/sake/src/win/vm.rs";
 /// 互換層 (関数の表と、扱わない使い方を止める所)。
 const USER_MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
@@ -20,17 +20,7 @@ pub const RULES: &[Rule] = &[
         id: "ARCH001-dependencies",
         about: "依存は architecture.toml の component が許したものだけ。どの crate も表にある",
         check: arch::dependencies,
-        breaks: &[
-            |repo| repo.append(CPU_MANIFEST, "[dependencies]\nkome.workspace = true"),
-            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nlibc = \"0.2\"\n")),
-            |repo| repo.append(SAKE_MANIFEST, "[dependencies.tokio]\nversion = \"1\""),
-            |repo| repo.append(SAKE_MANIFEST, "[target.'cfg(unix)'.dependencies.libc]\nversion = \"0.2\""),
-            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nsake-testkit.workspace = true\n")),
-            |repo| repo.append(TESTKIT_MANIFEST, "[dependencies]\nsake.workspace = true"),
-            |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
-            |repo| repo.append(arch::ARCHITECTURE, "[component.ghost]\ndependencies = []\nunsafe = false\nmutable_globals = false"),
-            arch::target_dependency,
-        ],
+        breaks: &arch::DEPENDENCY_BREAKS,
     },
     Rule {
         id: "ARCH002-host-io",
@@ -278,6 +268,12 @@ pub const RULES: &[Rule] = &[
         about: "つないで移ったブロックの書き込みは走っているブロックに照らし、見張った頁を書いたらつなぎを外し、module を返す前に外す",
         check: crate::link::jit_link,
         breaks: &[crate::link::entry_only, crate::link::kept_links, crate::link::no_running, crate::link::linked_across_runs, crate::link::release_linked],
+    },
+    Rule {
+        id: "fast-path-observed",
+        about: "sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す",
+        check: crate::fast::fast_path_observed,
+        breaks: &[crate::fast::direct_unmap, crate::fast::unobserved_unmap],
     },
     Rule {
         id: "weekly-checks",
