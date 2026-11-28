@@ -12,6 +12,10 @@
 //!   `Head`)。ブロックごとに作り直すと一つの module に三万命令ほどかかった。ブロックの module を作る
 //!   所 (emit.rs・tier.rs) は section を組み立てない。
 //! - 重複ロードの削減が読み出しを一つも除かなければ、簡約し直さない (簡約は二度しても同じ)。
+//! - 最適化の段のブロックはメモリの読み書きの関数だけを import する (`Imports::Memory`)。演算はその場の
+//!   Wasm の命令で計算するので、他の import は module を大きくし、V8 の Instance を重くするだけ。
+//!   最適化の段が `Import::Load`・`Import::Store` の他を呼ばないことは jit-tier が確かめる。
+//! - 最適化の段は、一度だけ使う値と定数を局所変数に置かず、使う所で式のまま書く (`inlined`)。
 
 use crate::{Repo, Report, Rule};
 
@@ -22,7 +26,9 @@ const TIER: &str = "crates/sake-wasm/src/tier.rs";
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
 const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
 /// 守る約束 (行の断片) と、外したときに起きること。
-const KEEPS: [(&str, &str, &str); 2] = [
+const KEEPS: [(&str, &str, &str); 4] = [
+    (DISPATCH, "Tiering::Direct => match lift(bus, eip, gate, &heads.optimized) {", "最適化の段のブロックが全ての演算を import する"),
+    (TIER, "    let inline = inlined(block, &main);\n", "最適化の段が一度だけ使う値も局所変数に置く"),
     (TIER, "    tier.op(Instruction::I64LtU);\n    tier.short_if();\n", "最適化の段が周の初めに実行量を確かめない"),
     (DISPATCH, "if deduped.effects.len() == simple.effects.len() { simple }", "読み出しを除かなかったブロックも簡約し直す"),
 ];
@@ -93,10 +99,20 @@ fn simplify_twice(repo: &mut Repo) {
     repo.edit(DISPATCH, |text| text.replacen("if deduped.effects.len() == simple.effects.len() { simple }", "if false { simple }", 1));
 }
 
+/// 自己試験: 最適化の段のブロックが全ての import を持つ頭で作られる。
+fn tier_with_all_imports(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replacen("lift(bus, eip, gate, &heads.optimized)", "lift(bus, eip, gate, &heads.baseline)", 1));
+}
+
+/// 自己試験: 最適化の段が全ての値を局所変数に置く。
+fn every_value_in_a_local(repo: &mut Repo) {
+    repo.edit(TIER, |text| text.replacen("    let inline = inlined(block, &main);\n", "    let inline = vec![false; block.nodes.len()];\n", 1));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "translator-cost",
-    about: "翻訳器は命令の値の列を作らず関数の本体へその場で符号にし、簡約の共有の表はハッシュ表を使う。最適化の段は周の初めに実行量を確かめる。module の頭は一度だけ作り、要らない二度目の簡約をしない",
+    about: "翻訳器は命令の値の列を作らず関数の本体へその場で符号にし、簡約の共有の表はハッシュ表を使う。最適化の段は周の初めに実行量を確かめる。module の頭は一度だけ作り、要らない二度目の簡約をしない。最適化の段はメモリの import だけを持ち、一度だけ使う値を式のまま書く",
     check: translator_cost,
-    breaks: &[instruction_list, tree_table, budget_per_step, head_per_block, simplify_twice],
+    breaks: &[instruction_list, tree_table, budget_per_step, head_per_block, simplify_twice, tier_with_all_imports, every_value_in_a_local],
 };

@@ -546,18 +546,12 @@ pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     body.push(Instruction::I32Const(Code::Next.number()));
     body.push(Instruction::I32Eq);
     body.push(Instruction::If(BlockType::Empty));
-    chain(&mut body, EXIT_EIP, &used);
+    chain(&mut body, EXIT_EIP, &used, head.chain());
     body.push(Instruction::End);
     body.push(Instruction::LocalGet(CODE));
     body.push(Instruction::End);
     wrap(head, &body, emit.max_temp.saturating_sub(STEPS.saturating_add(1)))
 }
-
-/// `env.chain` の関数の番号と型の番号 (演算とメモリの import の後)。
-pub(crate) const CHAIN_FUNCTION: u32 = 17;
-const _: () = assert!(Import::ALL.len() == 17, "CHAIN_FUNCTION は演算とメモリの import の関数の数");
-/// `run` の型の番号と関数の番号 (`env.chain` の後)。
-pub(crate) const RUN_TYPE: u32 = CHAIN_FUNCTION + 1;
 
 /// 入口: 状態の記憶の [`abi::RUNNING`] に、このブロックの先頭 `start` を書く。
 pub(crate) fn enter(body: &mut Body, start: u32) {
@@ -579,13 +573,13 @@ pub(crate) fn add_steps(body: &mut Body, used: &[Instruction<'static>]) {
 /// ブロックの終わりまで実行して抜けるところ (状態は記憶へ書いた後): 残りの実行量と次の EIP (局所変数
 /// `eip`) で、つなぎの module の `env.chain` ([`crate::chain`]) を末尾呼び出しする。`chain` は欄の印が
 /// 同じ EIP で欄に関数があればその関数へ移り、でなければ Next を返す。`used` はこのブロックが実行した
-/// 命令の数 (i64) を積む。
-pub(crate) fn chain(body: &mut Body, eip: u32, used: &[Instruction<'static>]) {
+/// 命令の数 (i64) を積む。`function` は `env.chain` の関数の番号 ([`Head::chain`])。
+pub(crate) fn chain(body: &mut Body, eip: u32, used: &[Instruction<'static>], function: u32) {
     body.push(Instruction::LocalGet(0));
     body.extend(used.iter().cloned());
     body.push(Instruction::I64Sub);
     body.push(Instruction::LocalGet(eip));
-    body.push(Instruction::ReturnCall(CHAIN_FUNCTION));
+    body.push(Instruction::ReturnCall(function));
 }
 
 /// ブロックの import `import` の関数の型 (i32 の引数と結果) を `types` に足す。

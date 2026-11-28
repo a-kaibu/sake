@@ -28,7 +28,7 @@ use sake_cpu::Cpu;
 
 use crate::abi::{Code, Running, Span, Watch, trap_from};
 use crate::emit::{TargetProfile, Tiering};
-use crate::head::Head;
+use crate::head::{Head, Imports};
 use crate::translate::{Block, ends_block, translate};
 
 /// 頁の世代: 対応か保護が変わるたびに `map` が、内容が変わるたびに `contents` が進む。
@@ -263,14 +263,14 @@ pub struct Translator<E, M> {
     cold: BTreeMap<u32, u32>,
     stats: Stats,
     /// ブロックの module の頭 (最初に翻訳するときに作る)。
-    head: Option<Head>,
+    heads: Option<Heads>,
 }
 
 impl<E, M> Translator<E, M> {
     /// `engine` で動かす。
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
         let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0 };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, cold: BTreeMap::new(), stats, head: None }
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, cold: BTreeMap::new(), stats, heads: None }
     }
 
     /// 実行した命令の内訳。
@@ -432,11 +432,12 @@ impl<E, M> Translator<E, M> {
         if self.limits.blocks == 0 {
             return Ok(false);
         }
-        let head = self.head.get_or_insert_with(Head::new);
+        let heads = self.heads.get_or_insert_with(Heads::new);
+        let head = &heads.baseline;
         let (block, tier) = match self.profile.tiering {
             Tiering::Baseline => (translate(bus, eip, gate, self.profile, head), Tier::Settled),
             Tiering::After(_) => (translate(bus, eip, gate, self.profile, head), Tier::Baseline(0)),
-            Tiering::Direct => match lift(bus, eip, gate, head) {
+            Tiering::Direct => match lift(bus, eip, gate, &heads.optimized) {
                 Lifted::Block(block) => (Some(block), Tier::Optimized),
                 Lifted::Unlifted => (translate(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head), Tier::Settled),
                 Lifted::Unemitted => (translate(bus, eip, gate, self.profile, head), Tier::Settled),
@@ -493,7 +494,7 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         entry.tier = Tier::Settled;
-        let block = match lift(bus, eip, gate, self.head.get_or_insert_with(Head::new)) {
+        let block = match lift(bus, eip, gate, &self.heads.get_or_insert_with(Heads::new).optimized) {
             Lifted::Block(block) => block,
             // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
             // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。
@@ -521,11 +522,24 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         let single = TargetProfile { block_limit: 1, ..self.profile };
-        let Some(block) = translate(bus, eip, gate, single, self.head.get_or_insert_with(Head::new)) else { return Ok(()) };
+        let Some(block) = translate(bus, eip, gate, single, &self.heads.get_or_insert_with(Heads::new).baseline) else { return Ok(()) };
         self.discard::<B>(eip);
         self.stats.translated = self.stats.translated.saturating_add(1);
         self.load(bus, block, gate, Tier::Settled)?;
         Ok(())
+    }
+}
+
+/// ブロックの module の頭: baseline のブロック (全ての演算の import) と最適化の段のブロック (メモリの
+/// 読み書きの import だけ)。
+struct Heads {
+    baseline: Head,
+    optimized: Head,
+}
+
+impl Heads {
+    fn new() -> Heads {
+        Heads { baseline: Head::new(Imports::All), optimized: Head::new(Imports::Memory) }
     }
 }
 

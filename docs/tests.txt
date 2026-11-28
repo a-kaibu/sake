@@ -109,6 +109,7 @@ sake-wasm::differential rewrite::programs_that_rewrite_their_own_code_run_the_sa
 sake-wasm::differential rewrite::rewriting_programs_reach_the_invalidation
 sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up
 sake-wasm::differential tier::a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks
+sake-wasm::differential tier::a_loop_that_swaps_registers_starts_each_round_with_the_swapped_values
 sake-wasm::differential tier::a_loop_to_its_own_start_runs_many_rounds_in_one_call
 sake-wasm::differential tier::an_exit_writes_back_what_the_loop_changed
 sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference

@@ -59,7 +59,7 @@ proptest! {
 /// 本体から作る code section を続けたものと同じ。
 #[test]
 fn a_block_module_is_the_head_and_a_code_section_like_wasm_encoder() {
-    let head = Head::new();
+    let head = Head::new(sake_wasm::head::Imports::Memory);
     let mut modules = 0u32;
     for seed in 0..300u64 {
         let mut ram = case(seed, 1usize.wrapping_add(usize::try_from(seed % 40).unwrap()), false).ram;
