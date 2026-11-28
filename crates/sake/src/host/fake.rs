@@ -60,6 +60,38 @@ struct Waiting {
     deliveries: u8,
 }
 
+/// 実行が終わった後に、ホストから見える全て ([`FakeHost::seen`])。二つの実行 (参照実行器と翻訳した
+/// 実行など) が同じだったことは、これが等しいことで確かめる。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seen {
+    /// 仮想の時刻。
+    pub now: Instant,
+    /// 記憶域の全てのファイルと内容 (書いたファイルを含む)。
+    pub files: BTreeMap<HostPath, Vec<u8>>,
+    /// 開いたままのファイル。
+    pub open: Vec<HostPath>,
+    /// 終端を通知していない転送の数。
+    pub waiting: usize,
+    /// 標準出力。
+    pub stdout: Vec<u8>,
+    /// 標準エラー。
+    pub stderr: Vec<u8>,
+    /// 受けた転送の数。
+    pub submitted: u64,
+    /// 受けた取消の数。
+    pub cancels: u64,
+    /// 鳴らした音。
+    pub sounds: Vec<Sound>,
+    /// 見せた画面。
+    pub frames: Vec<Frame>,
+    /// 音声の callback が取り出す列。
+    pub rings: BTreeMap<SoundStream, Ring>,
+    /// 届けていない入力。
+    pub inputs: Vec<(Instant, InputEvent)>,
+    /// 実行した命令の数。
+    pub ran: u64,
+}
+
 /// 制御できるホスト。
 #[derive(Debug)]
 pub struct FakeHost {
@@ -108,6 +140,27 @@ impl FakeHost {
             inputs: VecDeque::new(),
             runs: Runs::default(),
             ran: 0,
+        }
+    }
+
+    /// ホストから見える全て。全ての欄を分けて読むので、欄を足すと (ここで扱うまで) ビルドが通らない。
+    #[must_use]
+    pub fn seen(&self) -> Seen {
+        let FakeHost { behavior: _, now, files, open, next_token: _, waiting, out, err, submitted, cancels, sounds, frames, rings, inputs, runs: _, ran } = self;
+        Seen {
+            now: *now,
+            files: files.clone(),
+            open: open.values().cloned().collect(),
+            waiting: waiting.len(),
+            stdout: out.clone(),
+            stderr: err.clone(),
+            submitted: *submitted,
+            cancels: *cancels,
+            sounds: sounds.clone(),
+            frames: frames.clone(),
+            rings: rings.clone(),
+            inputs: inputs.iter().cloned().collect(),
+            ran: *ran,
         }
     }
 

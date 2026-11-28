@@ -226,6 +226,15 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
+        id: "translated-sees-all",
+        about: "翻訳した実行と参照実行器の比較は、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル) を比べる",
+        check: jit::translated_sees_all,
+        breaks: &[
+            |repo| repo.edit(jit::TRANSLATED_RS, |text| text.replace(&["(outcome, host.se", "en())"].concat(), "(outcome, host.seen().stdout)")),
+            |repo| repo.edit(jit::FAKE_RS, |text| text.replace(&["runs: _, r", "an }"].concat(), "..}")),
+        ],
+    },
+    Rule {
         id: "jit-cache",
         about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
         check: jit::jit_cache,

@@ -1,6 +1,7 @@
 //! 翻訳した実行: 同じ実行ファイルを、参照実行器と、翻訳したブロックを Wasm で動かす統括
 //! (sake-wasm の Translator と sake-wasmi の実行器) で動かし、終わり方・命令の数・仮想時刻・
-//! 出力・ホストへの要求の列が全て等しいことを確かめる。翻訳した実行は Windows 実機の出力
+//! ホストから見えた全て (標準出力・標準エラー・画面・音・ファイルの内容・開いたファイル・要求の数。
+//! [`sake::host::fake::Seen`]) が全て等しいことを確かめる。翻訳した実行は Windows 実機の出力
 //! (`guest/headless.golden`) とも一致する。
 
 #[cfg(test)]
@@ -8,7 +9,7 @@ mod translated {
     use kome::{Budget, Duration, Limits};
     use proptest::prelude::*;
     use sake::end::End;
-    use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
+    use sake::host::fake::{Behavior, CancelPolicy, FakeHost, Seen};
     use sake::run::{Options, Outcome, Reference, run_with};
     use sake::win::api::APIS;
     use sake_testkit::synth::{Signature, from_bytes, program};
@@ -23,17 +24,17 @@ mod translated {
         Translator::new(Wasmi::new().unwrap(), profile, limits)
     }
 
-    /// 実行の結果と、ホストから見えたもの (標準出力・要求の列)。
-    fn execute(exe: &[u8], behavior: Behavior, options: Options, executor: &mut dyn sake::run::Executor) -> (Outcome, Vec<u8>, String) {
+    /// 実行の結果と、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル・要求の数)。
+    fn execute(exe: &[u8], behavior: Behavior, options: Options, executor: &mut dyn sake::run::Executor) -> (Outcome, Seen) {
         let mut host = FakeHost::new(behavior);
         host.add_file("data.txt", HEADLESS_DATA);
         let outcome = run_with(&mut host, executor, exe, options);
-        (outcome, host.stdout().to_vec(), format!("{:?}", host.submitted()))
+        (outcome, host.seen())
     }
 
     /// 参照実行器と、baseline だけの翻訳した実行と、最適化の段へ上げる翻訳した実行を比べ、
     /// 最適化の段へ上げる実行の結果を返す。
-    fn same(exe: &[u8], behavior: Behavior, options: Options, limits: CacheLimits) -> (Outcome, Vec<u8>, Jit) {
+    fn same(exe: &[u8], behavior: Behavior, options: Options, limits: CacheLimits) -> (Outcome, Seen, Jit) {
         let expected = execute(exe, behavior, options, &mut Reference);
         let mut baseline = jit(TargetProfile::BASELINE, limits);
         assert_eq!(execute(exe, behavior, options, &mut baseline), expected, "baseline");
@@ -45,9 +46,12 @@ mod translated {
 
     #[test]
     fn the_headless_scenario_translated_matches_windows() {
-        let (outcome, stdout, translator) = same(HEADLESS, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        let (outcome, seen, translator) = same(HEADLESS, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
         assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
+        // 書いたファイルの内容も比べた (参照実行器と同じで、空でない)。
+        assert_eq!(seen.files.iter().find(|(path, _)| format!("{path:?}").contains("written.txt")).map(|(_, bytes)| bytes.as_slice()), Some(&b"sake-wrote-this-file"[..]));
+        assert!(seen.open.is_empty() && seen.stderr.is_empty(), "{seen:?}");
         // 命令の大半を翻訳したコードが実行した (参照実行器へ落ちてばかりではない)。
         let stats = translator.stats();
         assert!(stats.compiled > stats.interpreted, "{stats:?}");
@@ -59,9 +63,9 @@ mod translated {
     #[test]
     fn the_window_scenario_translated_matches_windows() {
         for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
-            let (outcome, stdout, _) = same(WINDOW, Behavior::default(), Options::default(), limits);
+            let (outcome, seen, _) = same(WINDOW, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: WINDOW_EXIT, exception: None });
-            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(WINDOW_GOLDEN));
+            assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(WINDOW_GOLDEN));
         }
     }
 
@@ -69,9 +73,9 @@ mod translated {
     #[test]
     fn the_gdi_scenario_translated_matches_windows() {
         for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
-            let (outcome, stdout, _) = same(GDI, Behavior::default(), Options::default(), limits);
+            let (outcome, seen, _) = same(GDI, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: GDI_EXIT, exception: None });
-            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(GDI_GOLDEN));
+            assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(GDI_GOLDEN));
         }
     }
 
@@ -79,9 +83,9 @@ mod translated {
     #[test]
     fn the_input_scenario_translated_matches_windows() {
         for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
-            let (outcome, stdout, _) = same(INPUT, Behavior::default(), Options::default(), limits);
+            let (outcome, seen, _) = same(INPUT, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: INPUT_EXIT, exception: None });
-            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(INPUT_GOLDEN));
+            assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(INPUT_GOLDEN));
         }
     }
 
@@ -90,9 +94,10 @@ mod translated {
     fn the_gui_scenario_translated_matches_windows() {
         let options = Options::default();
         for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
-            let (outcome, stdout, _) = same(GUI, Behavior::default(), options, limits);
+            let (outcome, seen, _) = same(GUI, Behavior::default(), options, limits);
             assert_eq!(outcome.end, End::Exited { code: GUI_EXIT, exception: None });
-            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(GUI_GOLDEN));
+            assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(GUI_GOLDEN));
+            assert!(!seen.frames.is_empty() && !seen.sounds.is_empty(), "画面と音を比べていない");
         }
     }
 
@@ -100,9 +105,10 @@ mod translated {
     #[test]
     fn the_audio_scenario_translated_matches_windows() {
         for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
-            let (outcome, stdout, _) = same(sake_testkit::AUDIO, Behavior::default(), Options::default(), limits);
+            let (outcome, seen, _) = same(sake_testkit::AUDIO, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: sake_testkit::AUDIO_EXIT, exception: None });
-            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(sake_testkit::AUDIO_GOLDEN));
+            assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::AUDIO_GOLDEN));
+            assert!(!seen.sounds.is_empty(), "音を比べていない");
         }
     }
 
@@ -110,9 +116,10 @@ mod translated {
     #[test]
     fn the_ddraw_scenario_translated_matches_windows() {
         for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
-            let (outcome, stdout, _) = same(sake_testkit::DDRAW, Behavior::default(), Options::default(), limits);
+            let (outcome, seen, _) = same(sake_testkit::DDRAW, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: sake_testkit::DDRAW_EXIT, exception: None });
-            assert_eq!(String::from_utf8_lossy(&stdout), String::from_utf8_lossy(sake_testkit::DDRAW_GOLDEN));
+            assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::DDRAW_GOLDEN));
+            assert!(!seen.frames.is_empty(), "画面を比べていない");
         }
     }
 

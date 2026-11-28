@@ -205,3 +205,32 @@ pub fn jit_hot_path(repo: &Repo, report: &mut Report) {
         report.add(exports, 1, "jit_packed を adapter::Packer で答えていない (掛け算と割り算の二語目を演算し直す)");
     }
 }
+
+/// 翻訳した実行と参照実行器を比べる試験。
+pub(crate) const TRANSLATED_RS: &str = "crates/sake/tests/translated.rs";
+/// 偽のホスト。
+pub(crate) const FAKE_RS: &str = "crates/sake/src/host/fake.rs";
+
+/// 翻訳した実行の比較は、ホストから見えた全て (`FakeHost::seen`) を比べる。`seen` は偽のホストの
+/// 全ての欄を分けて読む (欄を足すと、扱うまでビルドが通らない)。
+pub fn translated_sees_all(repo: &Repo, report: &mut Report) {
+    let translated = repo.text(TRANSLATED_RS);
+    if !translated.contains("        (outcome, host.seen())\n") {
+        report.add(TRANSLATED_RS, 1, "翻訳した実行の比較が、ホストから見えた全て (host.seen()) を比べていない");
+    }
+    for part in ["host.stdout()", "host.submitted()", "host.frames()", "host.sounds()"] {
+        if translated.contains(part) {
+            report.add(TRANSLATED_RS, 1, format!("翻訳した実行の比較が {part} の一部だけを比べている (host.seen() を比べる)"));
+        }
+    }
+    let fake = repo.text(FAKE_RS);
+    let Some(fields) = fake.split("pub struct FakeHost {\n").nth(1).and_then(|rest| rest.split("\n}\n").next()) else {
+        report.add(FAKE_RS, 1, "偽のホスト (pub struct FakeHost) が無い");
+        return;
+    };
+    let names: Vec<&str> = fields.lines().filter_map(|line| line.trim().split_once(':').map(|(name, _)| name)).filter(|name| !name.starts_with("//")).collect();
+    let pattern = fake.lines().find(|line| line.trim_start().starts_with("let FakeHost {")).unwrap_or("");
+    if pattern.contains("..") || names.iter().any(|name| !pattern.contains(&format!(" {name}")) ) {
+        report.add(FAKE_RS, 1, "FakeHost::seen が偽のホストの全ての欄を分けて読んでいない (`..` を使わない)");
+    }
+}
