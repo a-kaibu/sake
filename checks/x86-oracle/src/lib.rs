@@ -96,9 +96,13 @@ impl Native {
 
     /// `instruction` を一度実行する。
     ///
-    /// 呼び出し側は、命令が `State` のレジスタと `scratch` のページ以外に触れず、分岐も例外も
-    /// 起こさないことを保証する。フラグには状態フラグと DF だけを渡す。
-    pub fn run(&mut self, instruction: &[u8], state: &mut State) {
+    /// # Safety
+    ///
+    /// `instruction` は実 CPU の上でそのまま走る。呼び出し側は、`state` の値で実行したとき、
+    /// 命令が `State` のレジスタと `scratch` のページ以外のメモリに触れず、分岐も例外 (割り算の
+    /// 例外・特権命令・不正な命令) も起こさず、命令列の終わりへ進むことを保証する。フラグには
+    /// 状態フラグと DF だけを渡す。どれかが破れると、プロセスのメモリを壊すか、プロセスが落ちる。
+    pub unsafe fn run(&mut self, instruction: &[u8], state: &mut State) {
         let total = PROLOGUE.len() + instruction.len() + EPILOGUE.len();
         assert!(total <= PAGE);
         // SAFETY: `code` はこの値が持つ書き込める一ページ。

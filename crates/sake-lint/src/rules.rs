@@ -192,6 +192,12 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
+        id: "unsafe-entry",
+        about: "実 CPU で機械語を呼ぶ oracle の入口は unsafe fn で、# Safety に呼び出し側の約束を書く",
+        check: lints::unsafe_entry,
+        breaks: &[|repo| repo.edit(lints::ORACLE_RS, |text| text.replace(&["pub unsafe", " fn run("].concat(), "pub fn run("))],
+    },
+    Rule {
         id: "jit-cache",
         about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
         check: jit::jit_cache,

@@ -69,3 +69,31 @@ pub fn no_local_allow(repo: &Repo, report: &mut Report) {
         }
     }
 }
+
+/// 実 CPU で命令を走らせる oracle。
+pub(crate) const ORACLE_RS: &str = "checks/x86-oracle/src/lib.rs";
+
+/// 機械語を関数として呼ぶ関数 (本体に `transmute(` があるもの) は `unsafe fn` で、`# Safety` に
+/// 呼び出し側の約束を書く。安全な関数のまま任意のバイト列を走らせない。
+pub fn unsafe_entry(repo: &Repo, report: &mut Report) {
+    let text = repo.text(ORACLE_RS);
+    let lines: Vec<&str> = text.lines().collect();
+    let mut header: Option<(usize, &str)> = None;
+    for (at, line) in lines.iter().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("pub fn ") || trimmed.starts_with("fn ") || trimmed.starts_with("pub unsafe fn ") || trimmed.starts_with("unsafe fn ") {
+            header = Some((at, trimmed));
+        }
+        if line.contains("transmute(")
+            && let Some((start, head)) = header
+        {
+            let documented = lines.get(..start).unwrap_or(&[]).iter().rev().take_while(|line| line.trim_start().starts_with("///")).any(|line| line.contains("# Safety"));
+            if !head.contains("unsafe fn ") || !documented {
+                report.add(ORACLE_RS, start.saturating_add(1), "機械語を呼ぶ関数が unsafe fn でないか、# Safety に呼び出し側の約束が無い");
+            }
+        }
+    }
+    if !text.contains("transmute(") {
+        report.add(ORACLE_RS, 1, "oracle が機械語を呼ぶ所 (transmute) が無い");
+    }
+}

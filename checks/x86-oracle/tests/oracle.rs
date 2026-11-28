@@ -405,7 +405,10 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     // 実 CPU。
     native.scratch().copy_from_slice(&memory);
     let mut state = State { regs, flags: u64::from(flags | 2) };
-    native.run(&case.bytes, &mut state);
+    // SAFETY: 参照実行器が同じレジスタ・フラグ・メモリで、命令のページと scratch のページ
+    // だけを置いたメモリ (Model) の上で命令を実行し、例外無しに命令列の終わりへ進んだ (上で
+    // trapped と EIP を確かめた)。命令は scratch のページの外に触れず、分岐も例外も起こさない。
+    unsafe { native.run(&case.bytes, &mut state) };
 
     for (reg, expected) in Reg::ALL.into_iter().zip(state.regs) {
         if reg != Reg::Esp {
