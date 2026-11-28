@@ -11,6 +11,7 @@ mod arch;
 mod audio;
 mod com;
 mod compat;
+mod evidence;
 mod exceptions;
 mod guest;
 mod jit;

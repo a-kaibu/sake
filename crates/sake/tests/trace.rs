@@ -10,7 +10,7 @@ use sake::end::End;
 use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
 use sake::host::StorageError;
 use sake::run::{Options, Outcome};
-use sake::trace::{self, Event, ReplayError, Trace, text};
+use sake::trace::{self, Event, Keep, ReplayError, Trace, text};
 use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 
 fn host(behavior: Behavior) -> FakeHost {
@@ -102,11 +102,41 @@ proptest! {
     fn a_minimized_run_keeps_its_end(behavior in behaviors()) {
         let behavior = Behavior { chunk: Some(behavior.chunk.unwrap_or(4)), duplicate: true, halt_after: None, ..behavior };
         let (outcome, trace) = record(HEADLESS, behavior, Options::default());
-        let minimized = trace::minimize(&trace, HEADLESS, Options::default()).unwrap();
+        let minimized = trace::minimize(&trace, HEADLESS, Options::default(), &Keep::End).unwrap();
         prop_assert!(minimized.events.len() < trace.events.len(), "{} -> {}", trace.events.len(), minimized.events.len());
         let replayed = round_trip(HEADLESS, &minimized, Options::default()).unwrap();
         prop_assert_eq!(replayed.end, outcome.end);
-        prop_assert_eq!(trace::minimize(&minimized, HEADLESS, Options::default()).unwrap(), minimized);
+        prop_assert_eq!(trace::minimize(&minimized, HEADLESS, Options::default(), &Keep::End).unwrap(), minimized);
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
+
+    /// 出力の一部を保つように縮めた記録は、短く、その一部を出力し、記録として再生できる。
+    /// 元の出力に無い並びを保たせようとすると断る。
+    #[test]
+    fn a_minimized_run_keeps_the_chosen_output(chunk in 1u32..6, start in 0usize..400, len in 1usize..24) {
+        let golden = HEADLESS_GOLDEN;
+        let start = start.min(golden.len().saturating_sub(1));
+        let wanted = golden.get(start..start.saturating_add(len).min(golden.len())).unwrap().to_vec();
+        let behavior = Behavior { chunk: Some(chunk), duplicate: true, ..Behavior::default() };
+        let (_, trace) = record(HEADLESS, behavior, Options::default());
+        let keep = Keep::Output(wanted.clone());
+        let minimized = trace::minimize(&trace, HEADLESS, Options::default(), &keep).unwrap();
+        prop_assert!(minimized.events.len() < trace.events.len());
+        let replayed = round_trip(HEADLESS, &minimized, Options::default());
+        prop_assert!(replayed.is_ok(), "{replayed:?}");
+        let mut output = Vec::new();
+        for event in &minimized.events {
+            if let Event::Write { bytes, .. } = event {
+                output.extend_from_slice(bytes);
+            }
+        }
+        prop_assert!(output.windows(wanted.len()).any(|window| window == wanted.as_slice()));
+        let mut absent = wanted;
+        absent.push(0);
+        prop_assert_eq!(trace::minimize(&trace, HEADLESS, Options::default(), &Keep::Output(absent)), Err(ReplayError::NotKept));
     }
 }
 
@@ -119,7 +149,7 @@ fn a_halting_host_is_recorded_and_replayed() {
         assert_eq!(outcome.end, End::Halted, "{after} 命令で止めた");
         assert!(trace.events.contains(&Event::Halted), "{after}: 止めた答えが記録に無い");
         assert_eq!(round_trip(HEADLESS, &trace, Options::default()), Ok(outcome), "{after}");
-        let small = trace::minimize(&trace, HEADLESS, Options::default()).unwrap();
+        let small = trace::minimize(&trace, HEADLESS, Options::default(), &Keep::End).unwrap();
         assert_eq!(trace::replay(&small, HEADLESS, Options::default()).map(|replayed| replayed.end), Ok(End::Halted), "{after}");
     }
 }
@@ -202,6 +232,10 @@ fn the_command_records_replays_and_minimizes_a_native_run() {
     assert_eq!(minimized.status.code(), Some(0), "{}", String::from_utf8_lossy(&minimized.stderr));
     let again = sake(&["replay".as_ref(), exe.as_os_str(), small.as_os_str()]).unwrap();
     assert_eq!(again.status.code(), Some(0), "{}", String::from_utf8_lossy(&again.stderr));
+    let keep = |text: &str| sake(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str(), "--keep-output".as_ref(), text.as_ref()]).unwrap();
+    let kept = keep("write.read.text=sake-wrote");
+    assert_eq!(kept.status.code(), Some(0), "{}", String::from_utf8_lossy(&kept.stderr));
+    assert_eq!(keep("not-in-the-output").status.code(), Some(1));
     let original = std::fs::read_to_string(&recorded).unwrap();
     let broken = original.lines().filter(|line| !line.starts_with("write ")).collect::<Vec<_>>().join("\n");
     std::fs::write(&recorded, broken).unwrap();
@@ -214,13 +248,17 @@ fn the_command_records_replays_and_minimizes_a_native_run() {
 fn replay_takes_its_settings_from_the_record() {
     let output = sake(&["replay".as_ref(), "a.exe".as_ref(), "b.trace".as_ref(), "--steps".as_ref(), "5".as_ref()]).unwrap();
     assert_eq!(output.status.code(), Some(2));
+    for command in ["run", "record", "replay"] {
+        let output = sake(&[command.as_ref(), "a.exe".as_ref(), "b.trace".as_ref(), "--keep-output".as_ref(), "x".as_ref()]).unwrap();
+        assert_eq!(output.status.code(), Some(2), "{command} は --keep-output を受け付けない");
+    }
 }
 
 #[test]
 fn minimizing_merges_short_transfers() {
     let submits = |trace: &Trace| trace.events.iter().filter(|event| matches!(event, Event::Submit { .. })).count();
     let (outcome, trace) = record(HEADLESS, Behavior { chunk: Some(1), latency: Duration::from_nanos(2_000_000), ..Behavior::default() }, Options::default());
-    let minimized = trace::minimize(&trace, HEADLESS, Options::default()).unwrap();
+    let minimized = trace::minimize(&trace, HEADLESS, Options::default(), &Keep::End).unwrap();
     assert!(submits(&minimized) < submits(&trace), "{} -> {}", submits(&trace), submits(&minimized));
     assert!(!minimized.events.iter().any(|event| matches!(event, Event::Poll { finished: Some(polled), .. } if polled.ticket.part > 1)));
     assert_eq!(trace::replay(&minimized, HEADLESS, Options::default()).unwrap().end, outcome.end);

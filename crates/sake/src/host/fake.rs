@@ -24,7 +24,7 @@ pub enum CancelPolicy {
 pub struct Behavior {
     /// 要求から終端までの時間。
     pub latency: Duration,
-    /// 一度の読み出しで返す最大のバイト数。
+    /// 一度の転送 (読み出しと書き込み) で運ぶ最大のバイト数。
     pub chunk: Option<u32>,
     /// 転送の代わりに返す失敗。
     pub fail: Option<StorageError>,
@@ -182,6 +182,11 @@ impl FakeHost {
             Transfer::Write { file, offset, data } => {
                 let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path)) else {
                     return failed;
+                };
+                // 短い転送: 一度に `chunk` バイトまでしか書かない。
+                let data = match self.behavior.chunk {
+                    Some(chunk) => data.get(..host_len(chunk).min(data.len())).unwrap_or(data),
+                    None => data,
                 };
                 let start = usize::try_from(*offset).unwrap_or(usize::MAX);
                 let end = start.saturating_add(data.len());

@@ -148,6 +148,7 @@ sake::trace a_cancelled_read_is_recorded_and_replayed
 sake::trace a_changed_answer_is_found
 sake::trace a_halting_host_is_recorded_and_replayed
 sake::trace a_minimized_run_keeps_its_end
+sake::trace a_minimized_run_keeps_the_chosen_output
 sake::trace a_removed_event_is_found
 sake::trace another_image_or_setting_or_runtime_is_refused
 sake::trace any_recorded_run_replays_the_same

@@ -18,7 +18,9 @@ typedef unsigned int SIZE_T;
 #define INVALID_HANDLE_VALUE ((HANDLE)(unsigned int)0xFFFFFFFFu)
 #define STD_OUTPUT_HANDLE ((DWORD)-11)
 #define GENERIC_READ 0x80000000u
+#define GENERIC_WRITE 0x40000000u
 #define FILE_SHARE_READ 0x1u
+#define CREATE_ALWAYS 2u
 #define OPEN_EXISTING 3u
 #define MEM_COMMIT 0x1000u
 #define MEM_RESERVE 0x2000u

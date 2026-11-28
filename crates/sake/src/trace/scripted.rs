@@ -116,6 +116,9 @@ impl Scripted {
 
     /// `ticket` の転送 `transfer` への応答。まとめるなら、要求の最初の転送に、続きの転送の
     /// うち読み書きが進んだものと、最初に進まなかった (失敗・取消) ものを合わせて答える。
+    /// 続きは、それまでに運んだバイト数の後の続き ([`Transfer::after`]) でなければならない
+    /// (でなければまとめない)。読んだ内容は読み出しの続きだけが運び、書き込みの終端は内容を
+    /// 持たない。
     fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<(IoOutcome, Vec<u8>)> {
         let key = ticket_key(ticket);
         let parts = self.parts.get(&key.io)?;
@@ -128,12 +131,22 @@ impl Scripted {
         }
         let mut done = 0u64;
         let mut data = Vec::new();
+        let reads = matches!(transfer, Transfer::Read { .. });
         for part in parts.get(found..)? {
+            if part.transfer != transfer.after(done)? {
+                return None;
+            }
             let polled = part.finished.as_ref()?;
             match polled.outcome {
                 IoOutcome::Done { transferred: 0 } => break,
-                IoOutcome::Done { transferred } => {
+                IoOutcome::Done { transferred } if reads => {
                     data.extend_from_slice(polled.data.get(..host_len(u32::try_from(transferred).ok()?))?);
+                    done = done.checked_add(transferred)?;
+                }
+                IoOutcome::Done { transferred } => {
+                    if !polled.data.is_empty() {
+                        return None;
+                    }
                     done = done.checked_add(transferred)?;
                 }
                 IoOutcome::Failed { error, transferred } => {

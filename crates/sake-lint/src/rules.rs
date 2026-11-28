@@ -1,8 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use std::collections::BTreeSet;
-
-use crate::{Repo, Report, Rule, apis, arch, com, compat, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, weekly, words};
+use crate::{Rule, apis, arch, com, compat, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -14,8 +12,6 @@ const USER_MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
 /// COM の仮想関数の表。
 pub(crate) const DDRAW_VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
 use apis::{API_RS, APIS_TOML};
-const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
-const PROOFS_TSV: &str = "docs/proofs.tsv";
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
 
 /// すべての規則。
@@ -220,6 +216,16 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
+        id: "minimize-keeps",
+        about: "記録の縮小は選んだ失敗の条件を保ち、短い転送は運んだ分の後の続きだけをまとめ、書き込みの終端に内容を求めない",
+        check: replay::minimize_keeps,
+        breaks: &[
+            |repo| repo.edit(replay::TRACE_RS, |text| text.replace(&["keep.holds(trace, &outcome, &cand", "idate)"].concat(), "true")),
+            |repo| repo.edit(replay::SCRIPTED_RS, |text| text.replace(&["if part.transfer != transfer.af", "ter(done)?"].concat(), "if false")),
+            |repo| repo.edit(replay::SCRIPTED_RS, |text| text.replace(&["transferred } if re", "ads =>"].concat(), "transferred } =>")),
+        ],
+    },
+    Rule {
         id: "jit-cache",
         about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
         check: jit::jit_cache,
@@ -411,16 +417,16 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "proofs-listed",
         about: "Kani の証明と docs/proofs.tsv (検証条件と範囲) が一致する",
-        check: proofs_listed,
+        check: evidence::proofs_listed,
         breaks: &[
-            |repo| repo.append(PROOFS_RS, "#[kani::proof]\nfn another() {}"),
-            |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).map(|line| format!("{line}\n")).collect()),
+            |repo| repo.append(evidence::PROOFS_RS, "#[kani::proof]\nfn another() {}"),
+            |repo| repo.edit(evidence::PROOFS_TSV, |text| text.lines().skip(1).map(|line| format!("{line}\n")).collect()),
         ],
     },
     Rule {
         id: "golden-on-windows",
         about: "guest/ の .golden はどれも、CI の Windows 実機のジョブが実機の出力と比べる",
-        check: golden_on_windows,
+        check: evidence::golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("guests=(headless window gdi audio input gui ddraw)", "guests=(headless window gdi audio input gui)")),
@@ -461,52 +467,4 @@ pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
         }
     }
     out
-}
-
-
-fn proofs_listed(repo: &Repo, report: &mut Report) {
-    let mut proofs = BTreeSet::new();
-    let mut marked = false;
-    for line in repo.text(PROOFS_RS).lines() {
-        if line.trim() == "#[kani::proof]" {
-            marked = true;
-        } else if marked && let Some(rest) = line.strip_prefix("fn ") {
-            proofs.insert(rest.split('(').next().unwrap_or("").to_owned());
-            marked = false;
-        }
-    }
-    let listed: BTreeSet<String> =
-        repo.text(PROOFS_TSV).lines().filter(|line| !line.starts_with('#') && !line.is_empty()).map(|line| line.split('\t').next().unwrap_or("").to_owned()).collect();
-    if proofs.is_empty() {
-        report.add(PROOFS_RS, 1, "証明が一つも無い");
-    }
-    for name in proofs.difference(&listed) {
-        report.add(PROOFS_TSV, 1, format!("証明 {name} の検証条件と範囲が無い"));
-    }
-    for name in listed.difference(&proofs) {
-        report.add(PROOFS_TSV, 1, format!("{name} という証明は無い"));
-    }
-}
-
-fn golden_on_windows(repo: &Repo, report: &mut Report) {
-    const WINDOWS_SH: &str = "scripts/ci/windows.sh";
-    if !repo.text(CI).contains(&format!("run: {WINDOWS_SH}")) {
-        report.add(CI, 1, format!("CI の Windows のジョブが {WINDOWS_SH} を走らせていない"));
-    }
-    let listed: Vec<&str> = repo
-        .text(WINDOWS_SH)
-        .lines()
-        .find_map(|line| line.strip_prefix("guests=("))
-        .map(|list| list.trim_end_matches(')').split_whitespace().collect())
-        .unwrap_or_default();
-    let goldens: Vec<&str> = repo.under("guest/", ".golden").map(|(path, _)| path).collect();
-    if goldens.is_empty() {
-        report.add("guest", 1, "Windows 実機の出力 (*.golden) が一つも無い");
-    }
-    for golden in goldens {
-        let name = golden.strip_prefix("guest/").and_then(|name| name.strip_suffix(".golden")).unwrap_or(golden);
-        if !listed.contains(&name) {
-            report.add(golden, 1, format!("{WINDOWS_SH} の guests=(...) に無く、実機の出力と比べていない"));
-        }
-    }
 }

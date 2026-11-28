@@ -144,6 +144,25 @@ pub enum Transfer {
     },
 }
 
+impl Transfer {
+    /// 先頭の `done` バイトを転送し終えた後の続き (短い転送の続きとしてランタイムが出す形)。
+    #[must_use]
+    pub fn after(&self, done: u64) -> Option<Transfer> {
+        match self {
+            Transfer::Read { file, offset, len } => Some(Transfer::Read {
+                file: *file,
+                offset: offset.checked_add(done)?,
+                len: len.checked_sub(u32::try_from(done).ok()?)?,
+            }),
+            Transfer::Write { file, offset, data } => Some(Transfer::Write {
+                file: *file,
+                offset: offset.checked_add(done)?,
+                data: data.get(usize::try_from(done).ok()?..)?.to_vec(),
+            }),
+        }
+    }
+}
+
 /// ホストへ出した一つの転送の識別。一つの I/O 要求は、短い転送の続きとして複数の転送に
 /// 分かれることがある。`part` で、同じ要求の前の転送の (遅れた・重複した) 通知と区別する。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

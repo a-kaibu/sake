@@ -10,7 +10,9 @@
 //!   実行し、ホストとのやり取りを `<記録>` へ書く。
 //! - `sake replay <実行ファイル> <記録>`: 記録を再生し、記録と同じ実行になったかを確かめる。
 //!   同じなら 0、違えば 1 で終わる。
-//! - `sake minimize <実行ファイル> <記録> <出力>`: 同じ終わり方の、縮めた記録を `<出力>` へ書く。
+//! - `sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]`: 縮めた記録を `<出力>` へ書く。
+//!   縮めた記録は、既定では同じ終わり方を、`--keep-output` なら出力にその文字列を含むことを保つ
+//!   (元の記録がそれを満たさなければ 1 で終わる)。
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -19,7 +21,7 @@ use sake::compat::{NotTarget, Profile};
 use sake::end::End;
 use sake::host::native::NativeHost;
 use sake::run::{Options, Outcome, Speakers, run};
-use sake::trace::{self, ReplayError, text};
+use sake::trace::{self, Keep, ReplayError, text};
 
 /// ゲストの終了以外で終わったときの終了コード。
 const NOT_EXITED: u8 = 125;
@@ -32,12 +34,12 @@ const HELP: &str = "使い方:
   sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--compat <互換設定>]
   sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--compat <互換設定>]
   sake replay <実行ファイル> <記録>
-  sake minimize <実行ファイル> <記録> <出力>";
+  sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]";
 
 enum Command {
     Run { exe: PathBuf, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, compat: Option<PathBuf>, record: Option<PathBuf> },
     Replay { exe: PathBuf, trace: PathBuf },
-    Minimize { exe: PathBuf, trace: PathBuf, out: PathBuf },
+    Minimize { exe: PathBuf, trace: PathBuf, out: PathBuf, keep: Keep },
 }
 
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
@@ -47,6 +49,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut steps = None;
     let mut speakers = None;
     let mut compat = None;
+    let mut keep_output = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = Some(PathBuf::from(args.next().ok_or("--root の値がありません")?)),
@@ -58,6 +61,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
                 let value = args.next().ok_or("--speakers の値がありません")?;
                 speakers = Some(Speakers::from_name(&value).ok_or(format!("--speakers の値 {value}: virtual か none"))?);
             }
+            "--keep-output" => keep_output = Some(args.next().ok_or("--keep-output の値がありません")?.into_bytes()),
             "--compat" => compat = Some(PathBuf::from(args.next().ok_or("--compat の値がありません")?)),
             _ => positional.push(PathBuf::from(arg)),
         }
@@ -69,11 +73,19 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut positional = positional.into_iter();
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
     let parsed = match command.as_str() {
+        "run" | "record" | "replay" if keep_output.is_some() => return Err("--keep-output は minimize だけで使う".to_owned()),
         "run" => Command::Run { exe: next("実行ファイル")?, root, steps, speakers, compat, record: None },
         "record" => Command::Run { exe: next("実行ファイル")?, record: Some(next("記録")?), root, steps, speakers, compat },
         "replay" | "minimize" if options => return Err(format!("{command} は記録の設定で実行する (--root・--steps・--speakers・--compat は使えない)")),
         "replay" => Command::Replay { exe: next("実行ファイル")?, trace: next("記録")? },
-        "minimize" => Command::Minimize { exe: next("実行ファイル")?, trace: next("記録")?, out: next("出力")? },
+        "minimize" => {
+            let keep = match keep_output {
+                Some(text) if text.is_empty() => return Err("--keep-output の値が空".to_owned()),
+                Some(text) => Keep::Output(text),
+                None => Keep::End,
+            };
+            Command::Minimize { exe: next("実行ファイル")?, trace: next("記録")?, out: next("出力")?, keep }
+        }
         other => return Err(format!("知らないコマンド: {other}")),
     };
     match positional.next() {
@@ -185,10 +197,10 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                 }
             }
         }
-        Command::Minimize { exe, trace: path, out } => {
+        Command::Minimize { exe, trace: path, out, keep } => {
             let image = read(&exe)?;
             let recorded = read_trace(&path)?;
-            match recorded.header.options().and_then(|options| trace::minimize(&recorded, &image, options)) {
+            match recorded.header.options().and_then(|options| trace::minimize(&recorded, &image, options, &keep)) {
                 Ok(minimized) => {
                     write(&out, &text::write(&minimized))?;
                     eprintln!("sake: {} から {} のやり取りへ ({})", recorded.events.len(), minimized.events.len(), minimized.end);

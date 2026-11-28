@@ -1,5 +1,5 @@
 /*
- * 最初の縦断シナリオ: メモリを確保し、小さなファイルを読み、待機し、終了する。
+ * 最初の縦断シナリオ: メモリを確保し、小さなファイルを読み、ファイルを書いて読み戻し、待機し、終了する。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  * 出力には、実行のたびに変わる値 (アドレス、ハンドルの数値、スレッド ID) を含めない。
@@ -17,7 +17,7 @@ static DWORD WINAPI worker(LPVOID parameter) {
 
 void entry(void) {
     unsigned char *memory;
-    HANDLE file, missing, event, thread;
+    HANDLE file, missing, written, event, thread;
     DWORD count, code, sum, i;
 
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -66,6 +66,24 @@ void entry(void) {
     count = 0xdeadbeefu;
     line("read.eof.ok", (DWORD)ReadFile(file, memory, 16, &count, NULL));
     line("read.eof.count", count);
+
+    /* 書き込み: 新しく作ったファイルへ書いた内容は、開き直すと読める。 */
+    written = CreateFileA("written.txt", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    line("write.open.ok", written != INVALID_HANDLE_VALUE);
+    count = 0xdeadbeefu;
+    line("write.ok", (DWORD)WriteFile(written, "sake-wrote-this-file", 20, &count, NULL));
+    line("write.count", count);
+    line("write.close", (DWORD)CloseHandle(written));
+    written = CreateFileA("written.txt", GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    line("write.reopen.ok", written != INVALID_HANDLE_VALUE);
+    count = 0xdeadbeefu;
+    line("write.read.ok", (DWORD)ReadFile(written, memory, 0x100, &count, NULL));
+    line("write.read.count", count);
+    memory[count] = 0;
+    put("write.read.text=");
+    put((const char *)memory);
+    put("\r\n");
+    line("write.reopen.close", (DWORD)CloseHandle(written));
 
     /* 待機: 期限つきの待機は時間切れになり、別のスレッドの通知で解除される。 */
     event = CreateEventA(NULL, FALSE, FALSE, NULL);

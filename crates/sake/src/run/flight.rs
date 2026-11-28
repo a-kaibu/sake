@@ -29,17 +29,6 @@ impl InFlight {
 
     /// 転送し終えた部分の後の続き。
     pub(super) fn rest(&self) -> Option<Transfer> {
-        match &self.transfer {
-            Transfer::Read { file, offset, len } => Some(Transfer::Read {
-                file: *file,
-                offset: offset.checked_add(self.done)?,
-                len: len.checked_sub(u32::try_from(self.done).ok()?)?,
-            }),
-            Transfer::Write { file, offset, data } => Some(Transfer::Write {
-                file: *file,
-                offset: offset.checked_add(self.done)?,
-                data: data.get(usize::try_from(self.done).ok()?..)?.to_vec(),
-            }),
-        }
+        self.transfer.after(self.done)
     }
 }

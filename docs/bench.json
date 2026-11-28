@@ -14,26 +14,26 @@
       "exe": "headless.exe",
       "translate": true,
       "baseline": {
-        "steps": 990498,
-        "translated": 110,
+        "steps": 992726,
+        "translated": 129,
         "invalidated": 22,
-        "blocks": 88,
-        "wasm_bytes": 116410,
-        "engine_bytes": 126606,
+        "blocks": 107,
+        "wasm_bytes": 142443,
+        "engine_bytes": 152718,
         "peak_guest_bytes": 2195456,
-        "memory_calls": 198979,
-        "helper_calls": 1458,
-        "block_calls": 568,
-        "load_ms": 2.56666,
-        "run_ms": 45.501686,
-        "instantiate_ms": 2.619713
+        "memory_calls": 199696,
+        "helper_calls": 1523,
+        "block_calls": 691,
+        "load_ms": 4.53918,
+        "run_ms": 47.636957,
+        "instantiate_ms": 2.438286
       }
     },
     "headless_reference": {
       "exe": "headless.exe",
       "translate": false,
       "baseline": {
-        "steps": 990498,
+        "steps": 992726,
         "translated": 0,
         "invalidated": 0,
         "blocks": 0,
@@ -43,8 +43,8 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 2.385455,
-        "run_ms": 142.817179,
+        "load_ms": 3.051525,
+        "run_ms": 131.236443,
         "instantiate_ms": 0
       }
     }
