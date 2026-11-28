@@ -44,7 +44,35 @@ typedef struct {
 #define MOUSEEVENTF_RIGHTUP 0x0010u
 #define MOUSEEVENTF_WHEEL 0x0800u
 
+typedef struct {
+    HWND hwnd;
+    HWND insert_after;
+    int x;
+    int y;
+    int cx;
+    int cy;
+    UINT flags;
+} WINDOWPOS;
+
 #define SW_SHOW 5
+#define WS_VISIBLE 0x10000000u
+#define CS_DBLCLKS 0x0008u
+#define WM_ACTIVATE 0x0006u
+#define WM_PAINT 0x000Fu
+#define WM_ERASEBKGND 0x0014u
+#define WM_SHOWWINDOW 0x0018u
+#define WM_ACTIVATEAPP 0x001Cu
+#define WM_SETCURSOR 0x0020u
+#define WM_MOUSEACTIVATE 0x0021u
+#define WM_WINDOWPOSCHANGING 0x0046u
+#define WM_WINDOWPOSCHANGED 0x0047u
+#define WM_CONTEXTMENU 0x007Bu
+#define WM_GETICON 0x007Fu
+#define WM_NCHITTEST 0x0084u
+#define WM_NCPAINT 0x0085u
+#define WM_NCACTIVATE 0x0086u
+#define WM_IME_SETCONTEXT 0x0281u
+#define WM_IME_NOTIFY 0x0282u
 #define WM_SETFOCUS 0x0007u
 #define WM_KILLFOCUS 0x0008u
 #define WM_KEYFIRST 0x0100u

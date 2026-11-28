@@ -13,9 +13,17 @@
 static HWND window;
 static HANDLE idle;
 
+static HWND other_window;
+
 static void put_handle(const char *name, DWORD value) {
     put(name);
-    put(value == 0 ? "=0" : value == (DWORD)window ? "=self" : "=other");
+    put(value == 0 ? "=0" : value == (DWORD)window ? "=self" : value == (DWORD)other_window ? "=peer" : "=other");
+}
+
+static void put_value(const char *name, DWORD value) {
+    put(name);
+    put("=");
+    put_hex(value);
 }
 
 static void put_point(const char *name, LPARAM lparam) {
@@ -27,27 +35,41 @@ static void put_point(const char *name, LPARAM lparam) {
 }
 
 static void key_state(void) {
-    put(" shift=");
-    put_hex((DWORD)(WORD)GetKeyState(0x10));
-    put(" a=");
-    put_hex((DWORD)(WORD)GetKeyState(0x41));
-    put(" lbutton=");
-    put_hex((DWORD)(WORD)GetKeyState(0x01));
+    put_value(" shift", (DWORD)(WORD)GetKeyState(0x10));
+    put_value(" a", (DWORD)(WORD)GetKeyState(0x41));
+    put_value(" lbutton", (DWORD)(WORD)GetKeyState(0x01));
+}
+
+static void put_pos(const WINDOWPOS *pos) {
+    put_handle(" hwnd", (DWORD)pos->hwnd);
+    put_value(" x", (DWORD)pos->x);
+    put_value(" y", (DWORD)pos->y);
+    put_value(" cx", (DWORD)pos->cx);
+    put_value(" cy", (DWORD)pos->cy);
+    put_value(" flags", pos->flags);
+}
+
+/* 環境 (シェル、テキストサービス) が送るメッセージ。実行する機械で変わるので書かない。 */
+static int environmental(UINT msg) {
+    return msg == WM_GETICON || msg >= 0xC000u;
 }
 
 static void message(const char *where, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (environmental(msg)) {
+        return;
+    }
     put(where);
-    put(" msg=");
-    put_hex(msg);
+    put_value(" msg", msg);
     if (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) {
-        put(" wparam=");
-        put_hex(wparam);
-        put(" lparam=");
-        put_hex((DWORD)lparam);
+        put_value(" wparam", wparam);
+        put_value(" lparam", (DWORD)lparam);
+        key_state();
+    } else if (msg == WM_MOUSEWHEEL) {
+        put_value(" wparam", wparam);
+        put_point(" screen", lparam);
         key_state();
     } else if (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) {
-        put(" wparam=");
-        put_hex(wparam);
+        put_value(" wparam", wparam);
         put_point(" at", lparam);
         key_state();
     } else {
@@ -55,12 +77,45 @@ static void message(const char *where, UINT msg, WPARAM wparam, LPARAM lparam) {
         case WM_SETFOCUS:
         case WM_KILLFOCUS:
             put_handle(" wparam", wparam);
-            put(" lparam=");
-            put_hex((DWORD)lparam);
+            put_value(" lparam", (DWORD)lparam);
+            break;
+        case WM_ACTIVATE:
+        case WM_NCACTIVATE:
+            put_value(" wparam", wparam);
+            put_handle(" lparam", (DWORD)lparam);
+            break;
+        case WM_ACTIVATEAPP:
+            put_value(" wparam", wparam);
+            put(lparam == 0 ? " lparam=0" : (DWORD)lparam == GetCurrentThreadId() ? " lparam=thread" : " lparam=other");
+            break;
+        case WM_SETCURSOR:
+        case WM_MOUSEACTIVATE:
+            put_handle(" wparam", wparam);
+            put_value(" lparam", (DWORD)lparam);
+            break;
+        case WM_CONTEXTMENU:
+            put_handle(" wparam", wparam);
+            put_point(" screen", lparam);
+            break;
+        case WM_NCHITTEST:
+            put_point(" screen", lparam);
+            break;
+        case WM_WINDOWPOSCHANGING:
+        case WM_WINDOWPOSCHANGED:
+            put_pos((const WINDOWPOS *)lparam);
+            break;
+        case WM_ERASEBKGND:
+            put(wparam != 0 ? " wparam=dc" : " wparam=0");
+            break;
+        case WM_SHOWWINDOW:
+        case WM_NCPAINT:
+        case WM_IME_SETCONTEXT:
+        case WM_IME_NOTIFY:
+            put_value(" wparam", wparam);
+            put_value(" lparam", (DWORD)lparam);
             break;
         default:
-            put(" wparam=");
-            put_hex(wparam);
+            put_value(" wparam", wparam);
             break;
         }
     }
@@ -83,6 +138,11 @@ static void pump(const char *phase) {
     put(phase);
     put("\r\n");
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+        if (msg.hwnd != window || environmental(msg.message)) {
+            TranslateMessage(&msg);
+            DispatchMessageA(&msg);
+            continue;
+        }
         put("get");
         put_handle(" hwnd", (DWORD)msg.hwnd);
         put(" msg=");
@@ -94,6 +154,52 @@ static void pump(const char *phase) {
         put("\r\n");
         line("translate", (DWORD)TranslateMessage(&msg));
         DispatchMessageA(&msg);
+    }
+}
+
+static volatile LONG peer_state;
+static HANDLE peer_go;
+static DWORD peer_foreground;
+
+static LRESULT CALLBACK peer_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
+
+/* 別のスレッドのウィンドウ: 前面になってこのスレッドのウィンドウを非活性にする。 */
+static DWORD WINAPI peer(LPVOID parameter) {
+    MSG msg;
+    (void)parameter;
+    other_window = CreateWindowExA(0, "SakePeer", "peer", WS_POPUP, 400, 100, 100, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    ShowWindow(other_window, SW_SHOW);
+    peer_foreground = (DWORD)SetForegroundWindow(other_window);
+    while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&msg);
+    }
+    peer_state = 1;
+    while (WaitForSingleObject(peer_go, 10) != 0) {
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&msg);
+        }
+    }
+    DestroyWindow(other_window);
+    while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&msg);
+    }
+    peer_state = 2;
+    return 0;
+}
+
+/* 別のスレッドが `state` になるまで、このスレッドのメッセージを配りながら待つ。 */
+static void wait_peer(LONG state) {
+    MSG msg;
+    while (peer_state != state) {
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            if (msg.hwnd == window && !environmental(msg.message)) {
+                line("peer.get", msg.message);
+            }
+            DispatchMessageA(&msg);
+        }
+        WaitForSingleObject(idle, 10);
     }
 }
 
@@ -126,6 +232,7 @@ void entry(void) {
     put("input: start\r\n");
     line("sizeof.input", sizeof(INPUT));
 
+    wc.style = CS_DBLCLKS;
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "SakeInput";
@@ -184,13 +291,42 @@ void entry(void) {
 
     mouse(&inputs[0], MOUSEEVENTF_LEFTDOWN, 0);
     mouse(&inputs[1], MOUSEEVENTF_LEFTUP, 0);
-    line("send.left", SendInput(2, inputs, sizeof(INPUT)));
+    mouse(&inputs[2], MOUSEEVENTF_LEFTDOWN, 0);
+    mouse(&inputs[3], MOUSEEVENTF_LEFTUP, 0);
+    line("send.left", SendInput(4, inputs, sizeof(INPUT)));
     pump("after.left");
     mouse(&inputs[0], MOUSEEVENTF_RIGHTDOWN, 0);
     mouse(&inputs[1], MOUSEEVENTF_RIGHTUP, 0);
     mouse(&inputs[2], MOUSEEVENTF_WHEEL, (DWORD)-120);
     line("send.right_wheel", SendInput(3, inputs, sizeof(INPUT)));
     pump("after.right_wheel");
+
+    wc.style = 0;
+    wc.proc = peer_proc;
+    wc.class_name = "SakePeer";
+    line("peer.class", RegisterClassA(&wc) != 0);
+    peer_go = CreateEventA(NULL, TRUE, FALSE, NULL);
+    {
+        DWORD id;
+        HANDLE thread = CreateThread(NULL, 0, peer, NULL, 0, &id);
+        wait_peer(1);
+        line("peer.foreground", peer_foreground);
+        pump("after.peer");
+        put_handle("peer.focus", (DWORD)GetFocus());
+        put("\r\n");
+        put_handle("peer.foreground.window", (DWORD)GetForegroundWindow());
+        put("\r\n");
+        line("back.foreground", (DWORD)SetForegroundWindow(window));
+        pump("after.back");
+        put_handle("back.focus", (DWORD)GetFocus());
+        put("\r\n");
+        SetEvent(peer_go);
+        wait_peer(2);
+        pump("after.peer.exit");
+        WaitForSingleObject(thread, 1000);
+        CloseHandle(thread);
+    }
+    line("peer.unregister", (DWORD)UnregisterClassA("SakePeer", wc.instance));
 
     line("send.bad_size", SendInput(1, inputs, sizeof(INPUT) - 1));
     line("send.bad_size.error", GetLastError());
