@@ -77,6 +77,33 @@ pub struct Message {
     pub pt: Point,
 }
 
+impl Message {
+    /// ゲストの MSG の大きさ (7 語)。
+    pub const LEN: usize = 28;
+
+    /// ゲストの MSG の形 (hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語)。
+    #[must_use]
+    pub fn to_bytes(self) -> [u8; Message::LEN] {
+        let mut out = [0u8; Message::LEN];
+        let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time, self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
+        for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
+            slot.copy_from_slice(&value.to_le_bytes());
+        }
+        out
+    }
+
+    /// ゲストの MSG を読む ([`Message::to_bytes`] の逆)。
+    #[must_use]
+    pub fn from_bytes(bytes: &[u8; Message::LEN]) -> Message {
+        let mut words = [0u32; 7];
+        for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
+            *word = u32::from_le_bytes(*chunk);
+        }
+        let [hwnd, message, wparam, lparam, time, x, y] = words;
+        Message { hwnd, message, wparam, lparam, time, pt: Point { x: x.cast_signed(), y: y.cast_signed() } }
+    }
+}
+
 /// 取り出すメッセージの選び方 (GetMessageA・PeekMessageA の hwnd・first・last)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Filter {

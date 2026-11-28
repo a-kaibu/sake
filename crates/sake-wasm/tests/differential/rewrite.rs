@@ -4,24 +4,10 @@
 use proptest::prelude::*;
 use sake_cpu::exec::{Bus, Exit, run};
 use sake_cpu::inst::Trap;
-use sake_cpu::{Cpu, Reg};
-use sake_wasm::TargetProfile;
-use sake_wasm::dispatch::{Limits, Translator};
+use sake_cpu::Reg;
+use sake_wasm::dispatch::Limits;
 
-use super::harness::{CODE, DATA, Jit, Ram, Wasmi, case, compare, compare_case};
-
-fn jit(limits: Limits) -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, limits)
-}
-
-/// コードの領域へ書ける、`code` を CODE に置いたメモリと、ESP がデータの領域を指す CPU。
-fn program(code: &[u8]) -> (Ram, Cpu) {
-    let mut ram = Ram::new(true);
-    ram.store(CODE, code).unwrap();
-    let mut cpu = Cpu::new(CODE);
-    cpu.set_reg(Reg::Esp, DATA.checked_add(0x1000).unwrap());
-    (ram, cpu)
-}
+use super::harness::{CODE, case, compare, compare_case, jit, program, same};
 
 /// `mov byte [CODE+7], 0x40` (7 バイト) の次の NOP を INC EAX に書き換え、HLT で止まる。
 const REWRITES_NEXT: [u8; 9] = [0xC6, 0x05, 0x07, 0x10, 0x00, 0x00, 0x40, 0x90, 0xF4];
@@ -29,15 +15,10 @@ const REWRITES_NEXT: [u8; 9] = [0xC6, 0x05, 0x07, 0x10, 0x00, 0x00, 0x40, 0x90, 
 #[test]
 fn a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction() {
     let (ram, cpu) = program(&REWRITES_NEXT);
-    let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
-    let expected = run(&mut expected_cpu, &mut expected_ram, None, 100);
-    assert_eq!(expected.exit, Exit::Trap(Trap::Privileged));
-    assert_eq!(expected_cpu.reg(Reg::Eax), 1);
     let mut translator = jit(Limits::DEFAULT);
-    let (mut got_cpu, mut got_ram) = (cpu, ram);
-    let got = translator.run(&mut got_cpu, &mut got_ram, None, 100).unwrap();
-    assert_eq!((got, got_cpu), (expected, expected_cpu));
-    assert_eq!(got_ram, expected_ram);
+    let (ran, after) = same(&mut translator, &ram, cpu, None);
+    assert_eq!(ran.exit, Exit::Trap(Trap::Privileged));
+    assert_eq!(after.reg(Reg::Eax), 1);
     // 書き換えた所で返り、書き換えた後のバイトから翻訳し直した。
     assert!(translator.stats().translated >= 2, "{:?}", translator.stats());
 }
@@ -50,14 +31,9 @@ fn a_repeated_store_that_rewrites_its_own_instruction_stops_repeating_it() {
     cpu.set_reg(Reg::Edi, CODE);
     cpu.set_reg(Reg::Ecx, 3);
     cpu.set_reg(Reg::Eax, 0x90);
-    let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
-    let expected = run(&mut expected_cpu, &mut expected_ram, None, 100);
     let mut translator = jit(Limits::DEFAULT);
-    let (mut got_cpu, mut got_ram) = (cpu, ram);
-    let got = translator.run(&mut got_cpu, &mut got_ram, None, 100).unwrap();
-    assert_eq!((got, got_cpu), (expected, expected_cpu));
-    assert_eq!(got_ram, expected_ram);
-    assert_eq!(expected_cpu.reg(Reg::Ecx), 2, "{expected:?} {expected_cpu:?}");
+    let (ran, after) = same(&mut translator, &ram, cpu, None);
+    assert_eq!(after.reg(Reg::Ecx), 2, "{ran:?} {after:?}");
 }
 
 #[test]

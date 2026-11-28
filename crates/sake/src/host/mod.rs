@@ -8,7 +8,7 @@ pub mod fake;
 pub mod input;
 pub mod native;
 
-pub use input::{Button, Ime, Input, InputEvent, Scan, Vk};
+pub use input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 

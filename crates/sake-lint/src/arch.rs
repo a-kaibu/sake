@@ -3,6 +3,7 @@
 //! 型と可視性と Cargo の依存で防げるものはそちらで防ぐ。ここでは、言語の仕組みでは表せない
 //! 「どの crate が何に触れてよいか」を表から確かめる。
 
+use crate::values::list;
 use crate::{Repo, Report};
 
 pub const ARCHITECTURE: &str = "architecture.toml";
@@ -64,16 +65,6 @@ pub fn components(repo: &Repo, report: &mut Report) -> Vec<Component> {
         }
     }
     out
-}
-
-fn list(value: &str) -> Vec<String> {
-    value
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .split(',')
-        .map(|item| item.trim().trim_matches('"').to_owned())
-        .filter(|item| !item.is_empty())
-        .collect()
 }
 
 fn boolean(value: &str) -> Option<bool> {
@@ -191,6 +182,9 @@ fn strip(line: &str) -> String {
     }
     out
 }
+
+/// この規則のファイル (重複の検出の自己試験が表を写す)。
+pub(crate) const ARCH_RS: &str = "crates/sake-lint/src/arch.rs";
 
 /// ホストの I/O に触れる書き方。
 pub const HOST_IO: [&str; 9] =

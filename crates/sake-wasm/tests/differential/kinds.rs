@@ -4,14 +4,9 @@ use std::collections::BTreeSet;
 
 use proptest::prelude::*;
 use sake_cpu::inst::Op;
-use sake_wasm::TargetProfile;
-use sake_wasm::dispatch::{Limits, Translator};
+use sake_wasm::dispatch::Limits;
 
-use super::harness::{Jit, Rng, Wasmi, case, compare, instruction};
-
-fn jit() -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, Limits::DEFAULT)
-}
+use super::harness::{Rng, case, compare, instruction, jit};
 
 /// 命令の種類の名前。
 fn kind(op: &Op) -> &'static str {
@@ -77,14 +72,14 @@ fn the_generator_reaches_every_kind_of_instruction() {
 #[test]
 fn every_kind_of_instruction_runs_the_same_as_the_reference() {
     // 種ごとに、最初の命令の種類を集めながら、全ての種類が一度は先頭で比べられるまで続ける。
-    let mut translator = jit();
+    let mut translator = jit(Limits::DEFAULT);
     let mut seen = BTreeSet::new();
     let mut seed = 0u64;
     while seen.len() < KINDS {
         assert!(seed < 400_000, "先頭に来なかった種類がある: {seen:?}");
         let first = case(seed, 1, false).first;
         if seen.insert(kind(&first)) || seed.is_multiple_of(64) {
-            let mut fresh = jit();
+            let mut fresh = jit(Limits::DEFAULT);
             compare(seed, 1, false, &mut fresh).unwrap();
         }
         seed += 1;
@@ -98,7 +93,7 @@ proptest! {
     /// 無作為な命令の列でも、止まり方・命令の数・状態・メモリが参照実行器と等しい。
     #[test]
     fn random_programs_run_the_same_as_the_reference(seed in any::<u64>(), count in 1usize..48) {
-        let mut translator = jit();
+        let mut translator = jit(Limits::DEFAULT);
         prop_assert_eq!(compare(seed, count, false, &mut translator), Ok(()));
     }
 }

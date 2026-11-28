@@ -100,6 +100,21 @@ impl Reg {
             _ => Reg::Edi,
         }
     }
+
+    /// 命令の中の番号 ([`Reg::ALL`] の中の位置。`from_bits` の逆)。
+    #[must_use]
+    pub const fn number(self) -> u32 {
+        match self {
+            Reg::Eax => 0,
+            Reg::Ecx => 1,
+            Reg::Edx => 2,
+            Reg::Ebx => 3,
+            Reg::Esp => 4,
+            Reg::Ebp => 5,
+            Reg::Esi => 6,
+            Reg::Edi => 7,
+        }
+    }
 }
 
 /// レジスタのうち、オペランドとして使う部分。
@@ -125,6 +140,9 @@ pub struct RegRef {
 }
 
 impl RegRef {
+    /// AH。
+    pub const AH: RegRef = RegRef { reg: Reg::Eax, part: Part::High8 };
+
     /// 幅と、命令の中の 3 ビットの番号から決める。8 ビットでは 4 から 7 が AH・CH・DH・BH になる。
     #[must_use]
     pub const fn from_bits(width: Width, bits: u8) -> RegRef {
@@ -151,6 +169,21 @@ impl RegRef {
             Width::W32 => Part::Full,
         };
         RegRef { reg, part }
+    }
+
+    /// 累算器 (AL・AX・EAX)。
+    #[must_use]
+    pub const fn accumulator(width: Width) -> RegRef {
+        RegRef::low(width, Reg::Eax)
+    }
+
+    /// 掛け算・割り算の上位の半分が入る場所 (AH・DX・EDX)。
+    #[must_use]
+    pub const fn accumulator_high(width: Width) -> RegRef {
+        match width {
+            Width::W8 => RegRef::AH,
+            Width::W16 | Width::W32 => RegRef::low(width, Reg::Edx),
+        }
     }
 }
 
@@ -179,6 +212,8 @@ impl Flags {
     pub const OF: u32 = 1 << 11;
     /// 演算の結果を表す 6 つのフラグ。
     pub const STATUS: u32 = Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::OF;
+    /// LAHF・SAHF が AH と移すフラグ。
+    pub const LAHF: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF | Flags::CF;
     /// 常に 1 のビット。
     const FIXED: u32 = 1 << 1;
     /// `POPFD` が利用者のコードから変えられるビット (状態、TF、DF、AC、ID)。

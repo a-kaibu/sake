@@ -20,8 +20,6 @@ const THREAD_ONLY: u32 = 0xFFFF_FFFF;
 /// PM_REMOVE・PM_NOYIELD。
 const PM_REMOVE: u32 = 0x0001;
 const PM_NOYIELD: u32 = 0x0002;
-/// MSG の大きさ。
-pub(super) const MSG_LEN: usize = 28;
 
 /// `thread` の列。無ければ作る。
 pub(crate) fn queue<'w>(win: &'w mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<&'w mut Queue, End> {
@@ -116,14 +114,21 @@ pub(crate) fn retrieve(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, m
     retrieve_with(win, env, thread, Retrieve::new(msg, filter, How::Get))
 }
 
+/// ゲストの番地 `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
+pub(super) fn read_msg(win: &Windows, env: &mut Env<'_>, at: At, msg: u32) -> Result<Result<Message, Reply>, End> {
+    let mut bytes = [0u8; Message::LEN];
+    Ok(match env.mem(win.process, |mem| mem.read(Va::new(msg), &mut bytes))? {
+        Ok(()) => Ok(Message::from_bytes(&bytes)),
+        Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
+    })
+}
+
 pub(super) fn dispatch_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [msg]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "DispatchMessageA";
-    let mut bytes = [0u8; MSG_LEN];
-    if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(msg), &mut bytes))? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
-    }
-    let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
-    let (hwnd, message, wparam, lparam) = (word(0), word(4), word(8), word(12));
+    let Message { hwnd, message, wparam, lparam, time: _, pt: _ } = match read_msg(win, env, at, msg)? {
+        Ok(read) => read,
+        Err(reply) => return Ok(reply),
+    };
     if message == WM_TIMER && lparam != 0 {
         let registered = win.user.timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == wparam && timer.proc_addr == lparam);
         if !registered {

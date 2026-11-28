@@ -12,7 +12,6 @@
 //! - 最後の命令がブロックの先頭へ戻る (自分への直接分岐) とき、実行量が残っていれば、返らずに
 //!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
 
-use sake_cpu::Reg;
 use sake_ssa::ir::{Bin, Block, Effect, Input, Node, State, Value};
 use wasm_encoder::Instruction;
 
@@ -90,23 +89,10 @@ const fn bin(op: Bin) -> Instruction<'static> {
 
 const fn input_offset(input: Input) -> u32 {
     match input {
-        Input::Reg(reg) => abi::REGS.saturating_add(reg_index(reg).saturating_mul(4)),
+        Input::Reg(reg) => abi::REGS.saturating_add(reg.number().saturating_mul(4)),
         Input::Flags => abi::FLAGS,
         Input::FsBase => abi::FS_BASE,
         Input::GsBase => abi::GS_BASE,
-    }
-}
-
-const fn reg_index(reg: Reg) -> u32 {
-    match reg {
-        Reg::Eax => 0,
-        Reg::Ecx => 1,
-        Reg::Edx => 2,
-        Reg::Ebx => 3,
-        Reg::Esp => 4,
-        Reg::Ebp => 5,
-        Reg::Esi => 6,
-        Reg::Edi => 7,
     }
 }
 
@@ -126,7 +112,7 @@ impl Tier<'_> {
         match node {
             Node::Const(k) => self.konst(k),
             Node::Input(input) => match input {
-                Input::Reg(reg) => self.op(Instruction::LocalGet(ENTRY.saturating_add(reg_index(reg)))),
+                Input::Reg(reg) => self.op(Instruction::LocalGet(ENTRY.saturating_add(reg.number()))),
                 Input::Flags => self.op(Instruction::LocalGet(ENTRY_FLAGS)),
                 Input::FsBase | Input::GsBase => {
                     self.konst(0);

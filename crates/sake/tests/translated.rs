@@ -5,11 +5,16 @@
 //! (`guest/headless.golden`) とも一致する。
 
 #[cfg(test)]
+#[path = "common/behaviors.rs"]
+mod behaviors;
+
+#[cfg(test)]
 mod translated {
     use kome::{Budget, Duration, Limits};
     use proptest::prelude::*;
+    use super::behaviors::behaviors;
     use sake::end::End;
-    use sake::host::fake::{Behavior, CancelPolicy, FakeHost, Seen};
+    use sake::host::fake::{Behavior, FakeHost, Seen};
     use sake::run::{Options, Outcome, Reference, run_with};
     use sake::win::api::APIS;
     use sake_testkit::synth::{Signature, from_bytes, program};
@@ -134,20 +139,6 @@ mod translated {
     fn exiting_during_a_read_translated_gives_the_same_run() {
         let behavior = Behavior { latency: Duration::from_nanos(5_000_000), ..Behavior::default() };
         same(EXIT_DURING_READ, behavior, Options::default(), CacheLimits::DEFAULT);
-    }
-
-    fn behaviors() -> impl Strategy<Value = Behavior> {
-        (0u64..20_000_000, proptest::option::of(1u32..32), any::<bool>(), 0u64..2_000, any::<bool>()).prop_map(
-            |(latency, chunk, duplicate, step_cost, ignore)| Behavior {
-                latency: Duration::from_nanos(latency),
-                chunk,
-                fail: None,
-                cancel: if ignore { CancelPolicy::Ignore } else { CancelPolicy::Honor },
-                duplicate,
-                step_cost: Duration::from_nanos(step_cost),
-            halt_after: None,
-            },
-        )
     }
 
     fn signatures() -> Vec<Signature> {

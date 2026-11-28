@@ -205,6 +205,29 @@ pub enum Rep {
     Repne,
 }
 
+impl StrOp {
+    /// 回ごとに (ESI, EDI) を進めるか。
+    #[must_use]
+    pub const fn pointers(self) -> (bool, bool) {
+        match self {
+            StrOp::Movs | StrOp::Cmps => (true, true),
+            StrOp::Stos | StrOp::Scas => (false, true),
+            StrOp::Lods => (true, false),
+        }
+    }
+
+    /// 繰り返しを続けるための ZF の値 (ECX が 0 でないことに加えて)。比べる命令の REP なら 1、
+    /// REPNE なら 0。それ以外は ZF を見ない。
+    #[must_use]
+    pub const fn repeat_while(self, rep: Rep) -> Option<bool> {
+        match (self, rep) {
+            (StrOp::Cmps | StrOp::Scas, Rep::Rep) => Some(true),
+            (StrOp::Cmps | StrOp::Scas, Rep::Repne) => Some(false),
+            (StrOp::Cmps | StrOp::Scas, Rep::None) | (StrOp::Movs | StrOp::Stos | StrOp::Lods, _) => None,
+        }
+    }
+}
+
 /// CPU の例外と、ソフトウェア割り込み。ゲストへどう渡すかは Personality が決める。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trap {

@@ -15,28 +15,24 @@ const CODE: u32 = 0x1000;
 /// 比べるフラグ。
 const COMPARED: u32 = Flags::STATUS | Flags::DF;
 
-/// 決定的な乱数列 (splitmix64)。
-struct Rng(u64);
+/// 決定的な乱数列 (差分試験の共通の [`sake_harness::Rng`] に、命令を作るための値の選び方を足す)。
+struct Rng(sake_harness::Rng);
 
 impl Rng {
     fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
+        self.0.next()
     }
 
     fn below(&mut self, n: u32) -> u32 {
-        (self.next() % u64::from(n)) as u32
+        self.0.below(u64::from(n)) as u32
     }
 
     fn byte(&mut self) -> u8 {
-        self.next() as u8
+        self.0.byte()
     }
 
     fn chance(&mut self) -> bool {
-        self.next() & 1 == 1
+        self.0.chance()
     }
 
     /// 境界の値に寄せた 32 ビットの値。
@@ -95,7 +91,7 @@ fn imm(rng: &mut Rng, narrow: bool, wide: bool, bytes: &mut Vec<u8>) {
 }
 
 fn generate(seed: u64) -> Case {
-    let mut rng = Rng(seed);
+    let mut rng = Rng(sake_harness::Rng::new(seed));
     let mut bytes = Vec::new();
     let narrow = rng.below(4) == 0;
     if narrow {
@@ -332,7 +328,7 @@ fn divide_faults(signed: bool, bits: u32, low: u32, high: u32, divisor: u32) -> 
 
 fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     let case = generate(seed);
-    let mut rng = Rng(seed ^ 0xA5A5_5A5A_0F0F_F0F0);
+    let mut rng = Rng(sake_harness::Rng::new(seed ^ 0xA5A5_5A5A_0F0F_F0F0));
     let scratch_at = native.scratch_addr();
     let mut regs = [0u32; 8];
     for reg in &mut regs {

@@ -99,19 +99,28 @@ fn define(out: &mut String, prefix: char, block: &Block) -> core::fmt::Result {
     Ok(())
 }
 
-/// 二つのブロックが違う場合があるかの問い。ソルバが `unsat` と答えれば同値。
-///
-/// # Errors
-///
-/// 形が違えば [`Shape`]。
-pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
+/// 二つのブロックを比べられるか: どちらも値の番号の約束を守り、同じ入口・止まる所と同じ数の命令。
+fn comparable(a: &Block, b: &Block) -> Result<(), Shape> {
     if !a.well_formed() || !b.well_formed() {
         return Err(Shape::Malformed);
     }
     if a.start != b.start || a.stop != b.stop {
         return Err(Shape::Entry);
     }
-    if a.steps.len() != b.steps.len() || a.steps.iter().zip(&b.steps).any(|(x, y)| (x.first, x.end, x.atomicity) != (y.first, y.end, y.atomicity)) {
+    if a.steps.len() != b.steps.len() {
+        return Err(Shape::Steps);
+    }
+    Ok(())
+}
+
+/// 二つのブロックが違う場合があるかの問い。ソルバが `unsat` と答えれば同値。
+///
+/// # Errors
+///
+/// 形が違えば [`Shape`]。
+pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
+    comparable(a, b)?;
+    if a.steps.iter().zip(&b.steps).any(|(x, y)| (x.first, x.end, x.atomicity) != (y.first, y.end, y.atomicity)) {
         return Err(Shape::Steps);
     }
     let same_kind = |x: &Effect, y: &Effect| {

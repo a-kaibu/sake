@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 use sake_cpu::alu::Shift;
 use sake_cpu::exec::{Bus, Gate, fetch_decode};
 use sake_cpu::inst::{Alu, Atomicity, Count, MemRef, Op, Place, Seg, Unary, Value as Operand};
-use sake_cpu::{Flags, Part, Reg, RegRef, Width};
+use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use crate::build::{Builder, Shift3};
 use crate::ir::{Bin, Block, Effect, Input, Node, State, Step, Stop, Value};
@@ -175,14 +175,7 @@ struct Exec<'a> {
     store: Option<(Width, Value, Value)>,
 }
 
-const fn accumulator(width: Width) -> RegRef {
-    RegRef::low(width, Reg::Eax)
-}
 
-const AH: RegRef = RegRef { reg: Reg::Eax, part: Part::High8 };
-
-/// LAHF・SAHF が扱うフラグ (SF・ZF・AF・PF・CF)。
-const LAHF: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF | Flags::CF;
 
 impl Exec<'_> {
     fn old_part(&mut self, at: RegRef) -> Value {

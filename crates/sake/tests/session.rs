@@ -9,14 +9,19 @@
 
 
 #[cfg(test)]
+#[path = "common/gui_events.rs"]
+mod gui_events;
+
+#[cfg(test)]
 mod session {
     use std::num::NonZeroUsize;
 
     use kome::{Duration, Instant};
     use proptest::prelude::*;
+    use super::gui_events::event;
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost};
-    use sake::host::{Button, Clock, InputEvent, Output, Scan, Vk};
+    use sake::host::{Clock, InputEvent, Output};
     use sake::run::{Options, Outcome, Reference, Speakers, run};
     use sake::session::{Advanced, Ended, Flow, Pause, Refused, Session, Slice, Started, Wait};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
@@ -167,15 +172,6 @@ mod session {
             Started::Ended(ended) => assert!(matches!(ended.outcome.end, End::BadImage(_)), "{:?}", ended.outcome),
             Started::Running(session) => panic!("動いた: {session:?}"),
         }
-    }
-
-    fn event() -> impl Strategy<Value = InputEvent> {
-        let button = prop_oneof![Just(Button::Left), Just(Button::Right)];
-        prop_oneof![
-            (100i32..260, 100i32..220).prop_map(|(x, y)| InputEvent::Move { x, y }),
-            (button, any::<bool>()).prop_map(|(button, down)| InputEvent::Button { button, down }),
-            (prop_oneof![Just(b'G'), Just(b'A'), Just(b'S')], any::<bool>()).prop_map(|(vk, down)| InputEvent::Key { vk: Vk(vk), scan: Scan { code: 0x22, extended: false }, down }),
-        ]
     }
 
     proptest! {

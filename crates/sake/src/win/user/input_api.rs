@@ -7,7 +7,7 @@
 
 use super::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver};
 use super::keys::{VK_PACKET, us_char};
-use super::msg::{MSG_LEN, post};
+use super::msg::{post, read_msg};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Hwnd, Message, Point};
 use crate::end::End;
@@ -299,12 +299,10 @@ pub(super) fn send_input(win: &mut Windows, env: &mut Env<'_>, at: At, [count, i
 
 pub(super) fn translate_message(win: &mut Windows, env: &mut Env<'_>, at: At, [msg]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "TranslateMessage";
-    let mut bytes = [0u8; MSG_LEN];
-    if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(msg), &mut bytes))? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
-    }
-    let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-    let [hwnd, message, wparam, lparam, time, x, y] = <[u32; 7]>::try_from(words).map_err(|_| state("MSG の語の数"))?;
+    let Message { hwnd, message, wparam, lparam, time, pt } = match read_msg(win, env, at, msg)? {
+        Ok(read) => read,
+        Err(reply) => return Ok(reply),
+    };
     match message {
         WM_KEYUP => return Ok(Reply::Return(TRUE)),
         WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, "WM_SYSKEYDOWN・WM_SYSKEYUP")),
@@ -322,7 +320,6 @@ pub(super) fn translate_message(win: &mut Windows, env: &mut Env<'_>, at: At, [m
         if unit > 0x7F {
             return Err(unsupported(API, "ASCII 以外の文字 (コードページの変換)"));
         }
-        let pt = Point { x: x.cast_signed(), y: y.cast_signed() };
         post(win, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
     }
     Ok(Reply::Return(TRUE))

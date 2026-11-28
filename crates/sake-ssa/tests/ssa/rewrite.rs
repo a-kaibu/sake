@@ -2,7 +2,7 @@
 //! 実行器と一致する (直接の書き込みと、同じ内容を別のアドレスに見せた別名からの書き込み)。
 
 use proptest::prelude::*;
-use sake_cpu::exec::{Bus, MemFault, step};
+use sake_cpu::exec::{Bus, step};
 use sake_cpu::{Cpu, Reg};
 use sake_ssa::eval::{eval, eval_watched};
 use sake_ssa::lift::lift;
@@ -11,7 +11,7 @@ use crate::harness::{CODE, DATA, Ram};
 
 /// `mov byte [CODE + at], value` (7 バイト) の後に NOP を並べた、自分を書き換えるプログラム。
 fn program(at: u32, value: u8) -> Ram {
-    let mut ram = Ram::new();
+    let mut ram = Ram::new(false);
     ram.code_writable = true;
     ram.bytes[..0x200].fill(0x90);
     let target = CODE.wrapping_add(at).to_le_bytes();
@@ -61,44 +61,16 @@ fn a_block_that_rewrites_its_own_code_stops_after_the_write() {
     }
 }
 
-/// 命令の領域を ALIAS にも見せるメモリ。ALIAS への書き込みは命令の領域を書き換える。
-struct Aliased {
-    ram: Ram,
-}
-
-/// 命令の領域の別名 (書き込みだけ)。
+/// 命令の領域の別名の頁 (読み書きだけ)。
 const ALIAS: u32 = DATA.wrapping_add(0x1000);
 
-impl Aliased {
-    fn into_code(addr: u32) -> u32 {
-        if (ALIAS..ALIAS.wrapping_add(0x200)).contains(&addr) { addr.wrapping_sub(ALIAS).wrapping_add(CODE) } else { addr }
-    }
-
-    fn code(&self) -> &[u8] {
-        &self.ram.bytes[..0x200]
-    }
-}
-
-impl Bus for Aliased {
-    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        self.ram.load(Aliased::into_code(addr), out)
-    }
-
-    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        self.ram.fetch(addr, out)
-    }
-
-    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        self.ram.store(Aliased::into_code(addr), data)
-    }
-}
-
-/// `mov byte [ALIAS + at], value` の後に NOP を並べる。
-fn aliased(at: u32, value: u8) -> Aliased {
+/// `mov byte [ALIAS + at], value` の後に NOP を並べ、ALIAS の頁を命令の領域の別名にしたメモリ。
+fn aliased(at: u32, value: u8) -> Ram {
     let mut ram = program(at, value);
     let target = ALIAS.wrapping_add(at).to_le_bytes();
     ram.bytes[2..6].copy_from_slice(&target);
-    Aliased { ram }
+    ram.alias = Some(ALIAS);
+    ram
 }
 
 proptest! {

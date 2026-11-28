@@ -44,19 +44,6 @@ pub(crate) fn at(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None }
 }
 
-const fn reg_index(reg: Reg) -> u32 {
-    match reg {
-        Reg::Eax => 0,
-        Reg::Ecx => 1,
-        Reg::Edx => 2,
-        Reg::Ebx => 3,
-        Reg::Esp => 4,
-        Reg::Ebp => 5,
-        Reg::Esi => 6,
-        Reg::Edi => 7,
-    }
-}
-
 /// 局所変数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Local(u32);
@@ -167,12 +154,12 @@ impl Emit {
 
     /// 命令の前のレジスタ全体。
     fn old_reg(&mut self, reg: Reg) {
-        self.op(Instruction::LocalGet(FIRST_REG.saturating_add(reg_index(reg))));
+        self.op(Instruction::LocalGet(FIRST_REG.saturating_add(reg.number())));
     }
 
     /// 命令の後のレジスタ全体 (この命令で書いていれば影)。
     fn next_reg(&mut self, reg: Reg) {
-        match self.shadow.regs.get(&reg_index(reg)).copied() {
+        match self.shadow.regs.get(&reg.number()).copied() {
             Some(local) => self.get(local),
             None => self.old_reg(reg),
         }
@@ -207,12 +194,12 @@ impl Emit {
 
     /// レジスタの影 (無ければ命令の前の値で作る)。
     fn shadow_reg(&mut self, reg: Reg) -> Local {
-        if let Some(local) = self.shadow.regs.get(&reg_index(reg)).copied() {
+        if let Some(local) = self.shadow.regs.get(&reg.number()).copied() {
             return local;
         }
         self.old_reg(reg);
         let local = self.keep();
-        self.shadow.regs.insert(reg_index(reg), local);
+        self.shadow.regs.insert(reg.number(), local);
         local
     }
 

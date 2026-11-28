@@ -13,6 +13,7 @@ sake-cpu.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+sake-harness.workspace = true
 sake-testkit.workspace = true
 
 [lints]

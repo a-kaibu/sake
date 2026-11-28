@@ -237,12 +237,28 @@ fn word_sized(body: &mut Function) {
     body.instruction(&Instruction::I32Or);
 }
 
-/// `load(addr, len) -> status`。局所変数 2 は jit_load の答え (i64)。
-fn load(body: &mut Function) {
+/// `len` が 1・2・4 なら入る `if` を開き、`addr`・`len` を積む ([`otherwise_block`] が閉じる)。
+fn word_path(body: &mut Function) {
     word_sized(body);
     body.instruction(&Instruction::If(BlockType::Result(ValType::I32)));
     body.instruction(&Instruction::LocalGet(0));
     body.instruction(&Instruction::LocalGet(1));
+}
+
+/// 1・2・4 バイトでない長さの道: `call(addr, len)` の答えを局所変数 `local` に置き、負なら止める。
+/// 1・2・4 バイトの道の `if` を閉じる。
+fn otherwise_block(body: &mut Function, call: u32, local: u32) {
+    body.instruction(&Instruction::Else);
+    body.instruction(&Instruction::LocalGet(0));
+    body.instruction(&Instruction::LocalGet(1));
+    body.instruction(&Instruction::Call(call));
+    body.instruction(&Instruction::End);
+    trap_if_negative(body, local, false);
+}
+
+/// `load(addr, len) -> status`。局所変数 2 は jit_load の答え (i64)。
+fn load(body: &mut Function) {
+    word_path(body);
     body.instruction(&Instruction::Call(LOAD));
     trap_if_negative(body, 2, true);
     body.instruction(&Instruction::I64Const(32));
@@ -268,20 +284,12 @@ fn load(body: &mut Function) {
     body.instruction(&Instruction::End);
     body.instruction(&Instruction::I32Const(0));
     body.instruction(&Instruction::End);
-    body.instruction(&Instruction::Else);
-    body.instruction(&Instruction::LocalGet(0));
-    body.instruction(&Instruction::LocalGet(1));
-    body.instruction(&Instruction::Call(LOAD_BLOCK));
-    body.instruction(&Instruction::End);
-    trap_if_negative(body, 3, false);
+    otherwise_block(body, LOAD_BLOCK, 3);
 }
 
 /// `store(addr, len) -> status`。局所変数 2 は jit_store の答え (i32)。
 fn store(body: &mut Function) {
-    word_sized(body);
-    body.instruction(&Instruction::If(BlockType::Result(ValType::I32)));
-    body.instruction(&Instruction::LocalGet(0));
-    body.instruction(&Instruction::LocalGet(1));
+    word_path(body);
     for (len, load) in [(1, Instruction::I32Load8U(scratch(0))), (2, Instruction::I32Load16U(scratch(1)))] {
         len_is(body, len);
         body.instruction(&Instruction::If(BlockType::Result(ValType::I32)));
@@ -294,12 +302,7 @@ fn store(body: &mut Function) {
     body.instruction(&Instruction::End);
     body.instruction(&Instruction::End);
     body.instruction(&Instruction::Call(STORE));
-    body.instruction(&Instruction::Else);
-    body.instruction(&Instruction::LocalGet(0));
-    body.instruction(&Instruction::LocalGet(1));
-    body.instruction(&Instruction::Call(STORE_BLOCK));
-    body.instruction(&Instruction::End);
-    trap_if_negative(body, 2, false);
+    otherwise_block(body, STORE_BLOCK, 2);
 }
 
 /// 演算の import。引数の後の局所変数は語 (i64) が二つ。

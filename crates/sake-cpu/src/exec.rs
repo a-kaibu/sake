@@ -11,7 +11,7 @@
 use crate::alu::Update;
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Count, MemRef, Place, Seg, Target, Trap, Value};
-use crate::state::{Cpu, Flags, Part, Reg, RegRef, Width};
+use crate::state::{Cpu, Flags, Reg, Width};
 
 mod execute;
 mod ops;
@@ -166,18 +166,6 @@ struct Ctx<'a, B> {
     undefined: u32,
 }
 
-const fn accumulator(width: Width) -> RegRef {
-    RegRef::low(width, Reg::Eax)
-}
-
-/// 掛け算・割り算の上位の半分が入る場所 (AH・DX・EDX)。
-const fn accumulator_high(width: Width) -> RegRef {
-    match width {
-        Width::W8 => RegRef { reg: Reg::Eax, part: Part::High8 },
-        Width::W16 | Width::W32 => RegRef::low(width, Reg::Edx),
-    }
-}
-
 /// セグメントの基底を足す前の実効アドレス。
 fn offset_of(cpu: &Cpu, mem: MemRef) -> u32 {
     let base = mem.base.map_or(0, |reg| cpu.reg(reg));
@@ -273,8 +261,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 }
 
-/// LAHF・SAHF が扱うフラグ (SF・ZF・AF・PF・CF)。
-const LAHF: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF | Flags::CF;
 
 /// EIP の命令を、読める範囲で読む。読めた数と、途中で失敗したならその失敗を返す。
 fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {

@@ -2,11 +2,11 @@
 //!
 //! 同じ内容と同じ指定からは、同じ順序で同じ結果を返す。
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Clock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::svc::audio::Ring;
 use crate::guest::{host_len, len64};
 
@@ -113,7 +113,7 @@ pub struct FakeHost {
     /// 流れごとの、音声の callback が取り出す列。
     rings: BTreeMap<SoundStream, Ring>,
     /// 届ける入力 (届く時刻の順。同じ時刻なら足した順)。
-    inputs: VecDeque<(Instant, InputEvent)>,
+    inputs: Pending,
     runs: Runs,
     /// 実行した命令の数。
     ran: u64,
@@ -137,7 +137,7 @@ impl FakeHost {
             sounds: Vec::new(),
             frames: Vec::new(),
             rings: BTreeMap::new(),
-            inputs: VecDeque::new(),
+            inputs: Pending::default(),
             runs: Runs::default(),
             ran: 0,
         }
@@ -414,8 +414,7 @@ impl Console for FakeHost {
 impl FakeHost {
     /// 時刻 `at` に届く入力を足す。
     pub fn add_input(&mut self, at: Instant, event: InputEvent) {
-        let index = self.inputs.partition_point(|(due, _)| *due <= at);
-        self.inputs.insert(index, (at, event));
+        self.inputs.add(at, event);
     }
 
     /// まだ届けていない入力の数。
@@ -427,11 +426,11 @@ impl FakeHost {
 
 impl Input for FakeHost {
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
-        if self.inputs.front().is_some_and(|(due, _)| *due <= now) { self.inputs.pop_front().map(|(_, event)| event) } else { None }
+        self.inputs.take(now)
     }
 
     fn next_input(&mut self) -> Option<Instant> {
-        self.inputs.front().map(|(due, _)| *due)
+        self.inputs.next_due()
     }
 }
 

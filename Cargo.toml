@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa"]
+members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -16,6 +16,7 @@ kome = { git = "https://github.com/komodaru/kome", rev = "b974e012892a0864082d02
 sake-cpu = { path = "crates/sake-cpu" }
 sake-ssa = { path = "crates/sake-ssa" }
 sake-testkit = { path = "crates/sake-testkit" }
+sake-harness = { path = "crates/sake-harness" }
 sake = { path = "crates/sake" }
 sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
@@ -30,6 +31,10 @@ wasmi = "2.0"
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 # 試験で確保の回数を数える (音声の callback の側が確保しないことの検査)。
 allocation-counter = "0.8"
+# sake-lint の重複の検出 (dup) が Rust のコードを構文木として読む。行番号のために span-locations。
+syn = { version = "2", default-features = false, features = ["full", "parsing", "visit", "printing", "clone-impls"] }
+proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
+quote = { version = "1", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

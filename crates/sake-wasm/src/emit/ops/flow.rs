@@ -2,10 +2,10 @@
 
 use sake_cpu::alu::Cond;
 use sake_cpu::inst::{FlagOp, LoopKind, Place, Seg, Target, Trap, Value};
-use sake_cpu::{Flags, Part, Reg, RegRef, Width};
+use sake_cpu::{Flags, Reg, RegRef, Width};
 use wasm_encoder::Instruction;
 
-use super::{LAHF, PUSHAD, accumulator, accumulator_high};
+use super::PUSHAD;
 use crate::abi::{Code, Import, SCRATCH};
 use crate::emit::{Emit, Local};
 
@@ -84,19 +84,19 @@ pub(super) fn popfd(e: &mut Emit, eip: u32, next: u32) {
 
 pub(super) fn lahf(e: &mut Emit) {
     e.old_flags();
-    e.konst(LAHF);
+    e.konst(Flags::LAHF);
     e.op(Instruction::I32And);
     e.konst(2);
     e.op(Instruction::I32Or);
     let low = e.keep();
-    e.set_part(RegRef { reg: Reg::Eax, part: Part::High8 }, low);
+    e.set_part(RegRef::AH, low);
     e.commit();
 }
 
 pub(super) fn sahf(e: &mut Emit) {
-    e.old_part(RegRef { reg: Reg::Eax, part: Part::High8 });
+    e.old_part(RegRef::AH);
     let ah = e.keep();
-    e.konst(LAHF);
+    e.konst(Flags::LAHF);
     let mask = e.keep();
     e.apply(mask, ah);
     e.commit();
@@ -123,10 +123,10 @@ pub(super) fn flag(e: &mut Emit, op: FlagOp) {
 
 pub(super) fn extend(e: &mut Emit, narrow: bool) {
     let (from, to) = if narrow { (Width::W8, Width::W16) } else { (Width::W16, Width::W32) };
-    e.old_part(accumulator(from));
+    e.old_part(RegRef::accumulator(from));
     e.op(if narrow { Instruction::I32Extend8S } else { Instruction::I32Extend16S });
     let value = e.keep();
-    e.set_part(accumulator(to), value);
+    e.set_part(RegRef::accumulator(to), value);
     e.commit();
 }
 
@@ -134,24 +134,24 @@ pub(super) fn sign_split(e: &mut Emit, narrow: bool) {
     let width = if narrow { Width::W16 } else { Width::W32 };
     e.konst(width.mask());
     e.konst(0);
-    e.old_part(accumulator(width));
+    e.old_part(RegRef::accumulator(width));
     e.konst(width.sign());
     e.op(Instruction::I32And);
     e.op(Instruction::Select);
     let value = e.keep();
-    e.set_part(accumulator_high(width), value);
+    e.set_part(RegRef::accumulator_high(width), value);
     e.commit();
 }
 
 pub(super) fn xlat(e: &mut Emit, eip: u32, seg: Seg) {
     e.segment(seg);
     e.old_reg(Reg::Ebx);
-    e.old_part(accumulator(Width::W8));
+    e.old_part(RegRef::accumulator(Width::W8));
     e.op(Instruction::I32Add);
     e.op(Instruction::I32Add);
     let addr = e.keep();
     let value = e.load(Width::W8, addr, eip);
-    e.set_part(accumulator(Width::W8), value);
+    e.set_part(RegRef::accumulator(Width::W8), value);
     e.commit();
 }
 
@@ -239,14 +239,7 @@ pub(super) fn looping(e: &mut Emit, next: u32, kind: LoopKind, target: u32) {
             e.keep()
         }
         LoopKind::Loop | LoopKind::Loope | LoopKind::Loopne => {
-            e.old_reg(Reg::Ecx);
-            e.konst(1);
-            e.op(Instruction::I32Sub);
-            let ecx = e.keep();
-            e.set_reg(Reg::Ecx, ecx);
-            e.get(ecx);
-            e.konst(0);
-            e.op(Instruction::I32Ne);
+            e.count_down();
             match kind {
                 LoopKind::Loope => {
                     e.old_flag(Flags::ZF);

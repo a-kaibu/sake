@@ -4,6 +4,10 @@
 //! 取消の無視) と、資源の上限の下で動かす。ゲストから見える結果が Windows 実機の出力
 //! (`guest/headless.golden`) と同じであること、終わった後に資源が残らないことを確かめる。
 
+#[path = "common/behaviors.rs"]
+mod behaviors;
+
+use behaviors::behaviors;
 use kome::{Duration, Limits};
 use proptest::prelude::*;
 use sake::end::{End, Exception};
@@ -35,12 +39,18 @@ fn assert_closed(host: &FakeHost) {
     assert!(host.stderr().is_empty(), "標準エラー: {}", text(host.stderr()));
 }
 
+/// `behavior` のホストで、終わり方と標準出力が Windows 実機と同じで、ホストのファイルを全て閉じる。
+fn matches_windows(behavior: Behavior, what: &str) -> Outcome {
+    let (outcome, host) = headless(behavior, Options::default());
+    assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None }, "{what}");
+    assert_eq!(text(host.stdout()), text(HEADLESS_GOLDEN), "{what}");
+    assert_closed(&host);
+    outcome
+}
+
 #[test]
 fn the_default_host_matches_windows() {
-    let (outcome, host) = headless(Behavior::default(), Options::default());
-    assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
-    assert_eq!(text(host.stdout()), text(HEADLESS_GOLDEN));
-    assert_closed(&host);
+    matches_windows(Behavior::default(), "既定");
 }
 
 #[test]
@@ -56,32 +66,20 @@ fn the_same_inputs_give_the_same_run() {
 #[test]
 fn short_transfers_are_continued_until_the_request_is_whole() {
     for chunk in 1..=9 {
-        let behavior = Behavior { chunk: Some(chunk), ..Behavior::default() };
-        let (outcome, host) = headless(behavior, Options::default());
-        assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None }, "chunk {chunk}");
-        assert_eq!(text(host.stdout()), text(HEADLESS_GOLDEN), "chunk {chunk}");
-        assert_closed(&host);
+        matches_windows(Behavior { chunk: Some(chunk), ..Behavior::default() }, &format!("chunk {chunk}"));
     }
 }
 
 #[test]
 fn duplicate_completions_are_ignored() {
-    let behavior = Behavior { duplicate: true, chunk: Some(4), ..Behavior::default() };
-    let (outcome, host) = headless(behavior, Options::default());
-    assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
-    assert_eq!(text(host.stdout()), text(HEADLESS_GOLDEN));
-    assert_closed(&host);
+    matches_windows(Behavior { duplicate: true, chunk: Some(4), ..Behavior::default() }, "重複");
 }
 
 #[test]
 fn slow_storage_does_not_change_the_result_and_time_passes() {
-    let behavior = Behavior { latency: Duration::from_nanos(50_000_000), ..Behavior::default() };
-    let (outcome, host) = headless(behavior, Options::default());
-    assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
-    assert_eq!(text(host.stdout()), text(HEADLESS_GOLDEN));
+    let outcome = matches_windows(Behavior { latency: Duration::from_nanos(50_000_000), ..Behavior::default() }, "遅い");
     // 3 回の読み出しと 10 ミリ秒の待機。
     assert!(outcome.time.nanos() >= 160_000_000, "{:?}", outcome.time);
-    assert_closed(&host);
 }
 
 #[test]
@@ -164,20 +162,6 @@ fn a_read_that_ignores_cancellation_is_reclaimed_when_it_finishes() {
     assert_eq!(text(host.stdout()), "main: started\r\nmain: exit\r\n");
     assert!(outcome.time.nanos() >= 1_000_000_000, "{:?}", outcome.time);
     assert_closed(&host);
-}
-
-fn behaviors() -> impl Strategy<Value = Behavior> {
-    (0u64..20_000_000, proptest::option::of(1u32..32), any::<bool>(), 0u64..2_000, any::<bool>()).prop_map(
-        |(latency, chunk, duplicate, step_cost, ignore)| Behavior {
-            latency: Duration::from_nanos(latency),
-            chunk,
-            fail: None,
-            cancel: if ignore { CancelPolicy::Ignore } else { CancelPolicy::Honor },
-            duplicate,
-            step_cost: Duration::from_nanos(step_cost),
-            halt_after: None,
-        },
-    )
 }
 
 proptest! {

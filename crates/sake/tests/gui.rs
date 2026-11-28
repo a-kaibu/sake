@@ -9,14 +9,19 @@
 //! - 領域の性質試験: 足した矩形の和と重なりが画素の集合の模型と一致し、矩形は互いに重ならない。
 
 #[cfg(test)]
+#[path = "common/gui_events.rs"]
+mod gui_events;
+
+#[cfg(test)]
 mod gui {
     use std::collections::BTreeSet;
 
     use kome::Instant;
     use proptest::prelude::*;
+    use super::gui_events::event;
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost};
-    use sake::host::{Button, Frame, InputEvent, Scan, Sound, SoundFormat, Vk};
+    use sake::host::{Frame, Sound, SoundFormat};
     use sake::run::{Options, Speakers, run};
     use sake::trace::{self, text};
     use sake::win::gdi::surface::{Area, Region};
@@ -87,15 +92,6 @@ mod gui {
         let sounds: Vec<&str> = stdout.lines().filter(sound).collect();
         assert_eq!(sounds, ["sound.devices=0x00000000", "sound.open=0x00000002"]);
         assert!(host.sounds().is_empty());
-    }
-
-    fn event() -> impl Strategy<Value = InputEvent> {
-        let button = prop_oneof![Just(Button::Left), Just(Button::Right)];
-        prop_oneof![
-            (100i32..260, 100i32..220).prop_map(|(x, y)| InputEvent::Move { x, y }),
-            (button, any::<bool>()).prop_map(|(button, down)| InputEvent::Button { button, down }),
-            (prop_oneof![Just(b'G'), Just(b'A'), Just(b'S')], any::<bool>()).prop_map(|(vk, down)| InputEvent::Key { vk: Vk(vk), scan: Scan { code: 0x22, extended: false }, down }),
-        ]
     }
 
     proptest! {

@@ -117,7 +117,7 @@ source = "git+https://github.com/flux-rs/flux?rev=d1df86961db05fbba7f7c57e2f55e4
 dependencies = [
  "proc-macro2",
  "quote",
- "syn",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -313,8 +313,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-harness"
+version = "0.1.0"
+dependencies = [
+ "sake-cpu",
+]
+
+[[package]]
 name = "sake-lint"
 version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "sake-node"
@@ -333,6 +345,7 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sake-cpu",
+ "sake-harness",
  "sake-testkit",
 ]
 
@@ -346,6 +359,7 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sake-cpu",
+ "sake-harness",
  "sake-ssa",
  "sake-wasmi",
  "wasm-encoder",
@@ -389,7 +403,7 @@ checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -417,6 +431,17 @@ checksum = "23de088478b31c349c9ba67816fa55d9355232d63c3afea8bf513e31f0f1d2c0"
 dependencies = [
  "hashbrown 0.15.5",
  "serde",
+]
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "unicode-ident",
 ]
 
 [[package]]

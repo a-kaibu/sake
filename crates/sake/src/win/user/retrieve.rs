@@ -34,8 +34,6 @@ const CS_DBLCLKS: u32 = 0x0008;
 const DOUBLE_CLICK_TIME: u32 = 500;
 /// 二度押しの範囲の半分 (SM_CXDOUBLECLK・SM_CYDOUBLECLK の既定 4 の半分)。
 const DOUBLE_CLICK_HALF: i32 = 2;
-/// MSG の大きさ。
-const MSG_LEN: usize = 28;
 /// 一度の GetMessageA の中で、待ちが解けてから取り出し直す回数の上限 (古い知らせを一度捨てる分)。
 const RETRIES: u32 = 4;
 
@@ -100,16 +98,6 @@ impl Retrieve {
     }
 }
 
-/// MSG の 28 バイト。
-fn msg_bytes(message: Message) -> [u8; MSG_LEN] {
-    let mut out = [0u8; MSG_LEN];
-    let words = [message.hwnd, message.message, message.wparam, message.lparam, message.time, message.pt.x.cast_unsigned(), message.pt.y.cast_unsigned()];
-    for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
-        slot.copy_from_slice(&value.to_le_bytes());
-    }
-    out
-}
-
 /// 取り出したメッセージを書いて返す。書けなければ例外。
 fn deliver(win: &Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retrieve, message: Message) -> Result<Reply, End> {
     let eip = win.cpu(thread).map_or(0, |cpu| cpu.eip);
@@ -117,7 +105,7 @@ fn deliver(win: &Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retriev
         How::Get => u32::from(message.message != WM_QUIT),
         How::Peek { .. } => TRUE,
     };
-    match env.mem(win.process, |mem| mem.write(retrieve.msg, &msg_bytes(message)))? {
+    match env.mem(win.process, |mem| mem.write(retrieve.msg, &message.to_bytes()))? {
         Ok(()) => Ok(Reply::Return(value)),
         Err(fault) => Ok(Reply::Raise(access_violation(eip, fault))),
     }

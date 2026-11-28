@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::values::list;
 use crate::{Repo, Report};
 
 pub const INVARIANTS: &str = "docs/invariants.toml";
@@ -17,16 +18,6 @@ struct Entry {
     proofs: Vec<String>,
     shown: String,
     not_shown: String,
-}
-
-fn list(value: &str) -> Vec<String> {
-    value
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .split(',')
-        .map(|item| item.trim().trim_matches('"').to_owned())
-        .filter(|item| !item.is_empty())
-        .collect()
 }
 
 fn entries(repo: &Repo, report: &mut Report) -> Vec<Entry> {

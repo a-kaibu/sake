@@ -230,6 +230,16 @@ impl Block {
         Some(times)
     }
 
+    /// 値の番号を、決まる時 ([`Block::times`]) の順に並べたもの (同じ時なら番号の順) と、その時。
+    /// 値の番号の約束が成り立たなければ `None`。
+    #[must_use]
+    pub fn schedule(&self) -> Option<(Vec<usize>, Vec<u32>)> {
+        let times = self.times()?;
+        let mut order: Vec<usize> = (0..self.nodes.len()).collect();
+        order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
+        Some((order, times))
+    }
+
     /// 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は作用 k より前に決まる値
     /// だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の書き込みは範囲の最後に
     /// 一つまでで、statepoint はその命令までに決まる値だけを使う。

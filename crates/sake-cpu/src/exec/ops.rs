@@ -2,9 +2,9 @@
 
 use crate::alu;
 use crate::inst::{BitIndex, BitOp, MemRef, Place, Rep, Seg, StrOp};
-use crate::state::{Flags, Reg, Width};
+use crate::state::{Flags, Reg, RegRef, Width};
 
-use super::{Bus, Ctx, Done, Exit, Store, accumulator, segment_base};
+use super::{Bus, Ctx, Done, Exit, Store, segment_base};
 
 impl<B: Bus> Ctx<'_, B> {
 
@@ -41,12 +41,8 @@ impl<B: Bus> Ctx<'_, B> {
         let step = if self.old.flags.any(Flags::DF) { width.bytes().wrapping_neg() } else { width.bytes() };
         let (esi, edi) = (self.old.reg(Reg::Esi), self.old.reg(Reg::Edi));
         let source = segment_base(self.old, seg).wrapping_add(esi);
-        let acc = accumulator(width);
-        let (uses_esi, uses_edi) = match op {
-            StrOp::Movs | StrOp::Cmps => (true, true),
-            StrOp::Stos | StrOp::Scas => (false, true),
-            StrOp::Lods => (true, false),
-        };
+        let acc = RegRef::accumulator(width);
+        let (uses_esi, uses_edi) = op.pointers();
         let store = match op {
             StrOp::Movs => Some(Store::value(edi, width, self.load(width, source)?)),
             StrOp::Stos => Some(Store::value(edi, width, self.old.part(acc))),
@@ -77,11 +73,7 @@ impl<B: Bus> Ctx<'_, B> {
             let ecx = self.old.reg(Reg::Ecx).wrapping_sub(1);
             self.next.set_reg(Reg::Ecx, ecx);
             let zero = self.next.flags.any(Flags::ZF);
-            let matches = match (op, rep) {
-                (StrOp::Cmps | StrOp::Scas, Rep::Rep) => zero,
-                (StrOp::Cmps | StrOp::Scas, Rep::Repne) => !zero,
-                (StrOp::Cmps | StrOp::Scas, Rep::None) | (StrOp::Movs | StrOp::Stos | StrOp::Lods, _) => true,
-            };
+            let matches = op.repeat_while(rep).is_none_or(|want| zero == want);
             if ecx != 0 && matches {
                 self.next.eip = self.old.eip;
             }

@@ -5,7 +5,6 @@ use sake_cpu::inst::{Alu, BitIndex, BitOp, Count, MemRef, MulDiv, Place, Unary, 
 use sake_cpu::{Flags, Reg, RegRef, Width};
 use wasm_encoder::Instruction;
 
-use super::{accumulator, accumulator_high};
 use crate::abi::{Code, DIVIDE_KIND, Import, muldiv_code, shift_code};
 use crate::emit::{Emit, Local};
 
@@ -120,7 +119,7 @@ pub(super) fn unary(e: &mut Emit, eip: u32, op: Unary, width: Width, dst: Place)
 
 pub(super) fn mul_div(e: &mut Emit, eip: u32, op: MulDiv, width: Width, src: Place) {
     let value = e.read(width, src, eip);
-    let (low, high) = (accumulator(width), accumulator_high(width));
+    let (low, high) = (RegRef::accumulator(width), RegRef::accumulator_high(width));
     e.op(Instruction::I32Const(muldiv_code(op)));
     e.width(width);
     e.old_part(low);
@@ -236,7 +235,7 @@ pub(super) fn xadd(e: &mut Emit, eip: u32, width: Width, dst: Place, src: RegRef
 }
 
 pub(super) fn cmpxchg(e: &mut Emit, eip: u32, width: Width, dst: Place, src: RegRef) {
-    let acc = accumulator(width);
+    let acc = RegRef::accumulator(width);
     e.old_part(acc);
     let expected = e.keep();
     let found = e.read(width, dst, eip);

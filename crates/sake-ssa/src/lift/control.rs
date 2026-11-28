@@ -3,7 +3,7 @@
 use sake_cpu::inst::{FlagOp, LoopKind, Op, Target};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
-use super::{AH, Exec, LAHF, accumulator};
+use super::Exec;
 use crate::ir::{Bin, Value};
 
 impl Exec<'_> {
@@ -11,13 +11,13 @@ impl Exec<'_> {
     pub(super) fn register_ops(&mut self, op: Op) -> bool {
         match op {
             Op::Lahf => {
-                let low = self.b.bin_c(Bin::And, self.old.flags, LAHF);
+                let low = self.b.bin_c(Bin::And, self.old.flags, Flags::LAHF);
                 let low = self.b.bin_c(Bin::Or, low, 2);
-                self.set_part(AH, low);
+                self.set_part(RegRef::AH, low);
             }
             Op::Sahf => {
-                let ah = self.old_part(AH);
-                self.next.flags = self.b.with(self.old.flags, LAHF, ah);
+                let ah = self.old_part(RegRef::AH);
+                self.next.flags = self.b.with(self.old.flags, Flags::LAHF, ah);
             }
             Op::Flag(op) => {
                 let flags = self.old.flags;
@@ -31,13 +31,13 @@ impl Exec<'_> {
             }
             Op::Extend { narrow } => {
                 let (from, to) = if narrow { (Width::W8, Width::W16) } else { (Width::W16, Width::W32) };
-                let low = self.old_part(accumulator(from));
+                let low = self.old_part(RegRef::accumulator(from));
                 let value = self.b.sign_extend(from, low);
-                self.set_part(accumulator(to), value);
+                self.set_part(RegRef::accumulator(to), value);
             }
             Op::SignSplit { narrow } => {
                 let width = if narrow { Width::W16 } else { Width::W32 };
-                let acc = self.old_part(accumulator(width));
+                let acc = self.old_part(RegRef::accumulator(width));
                 let negative = self.b.msb(width, acc);
                 let zero = self.b.c(0);
                 let fill = self.b.bin(Bin::Sub, zero, negative);
@@ -45,12 +45,12 @@ impl Exec<'_> {
                 self.set_part(RegRef::low(width, Reg::Edx), fill);
             }
             Op::Xlat { seg } => {
-                let al = self.old_part(accumulator(Width::W8));
+                let al = self.old_part(RegRef::accumulator(Width::W8));
                 let offset = self.b.bin(Bin::Add, self.old.get(Reg::Ebx), al);
                 let base = self.segment(seg);
                 let addr = self.b.bin(Bin::Add, base, offset);
                 let value = self.b.load(Width::W8, addr);
-                self.set_part(accumulator(Width::W8), value);
+                self.set_part(RegRef::accumulator(Width::W8), value);
             }
             Op::Bswap { reg } => {
                 let x = self.old.get(reg);

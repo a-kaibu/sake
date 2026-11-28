@@ -248,7 +248,3 @@ fn lockable(op: &Op) -> bool {
 fn relative(cur: &Cursor<'_>, eip: u32, offset: u32) -> u32 {
     eip.wrapping_add(u32::from(cur.at)).wrapping_add(offset)
 }
-
-fn accumulator(width: Width) -> RegRef {
-    RegRef::low(width, Reg::Eax)
-}

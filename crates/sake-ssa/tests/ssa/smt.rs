@@ -1,6 +1,5 @@
 //! 翻訳の検証: 簡約の前後のブロックが同値であることを z3 で確かめる。
 
-use sake_cpu::exec::{Access, Bus, Cause, MemFault};
 use sake_cpu::{Flags, Width};
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Value};
@@ -40,23 +39,6 @@ struct Text {
     bytes: Vec<u8>,
 }
 
-impl Bus for Text {
-    fn load(&mut self, addr: u32, _: &mut [u8]) -> Result<(), MemFault> {
-        Err(MemFault { addr, access: Access::Read, cause: Cause::NotPresent })
-    }
-
-    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let fault = MemFault { addr, access: Access::Execute, cause: Cause::NotPresent };
-        let start = usize::try_from(addr.checked_sub(self.base).ok_or(fault)?).unwrap();
-        out.copy_from_slice(self.bytes.get(start..start.checked_add(out.len()).ok_or(fault)?).ok_or(fault)?);
-        Ok(())
-    }
-
-    fn store(&mut self, addr: u32, _: &[u8]) -> Result<(), MemFault> {
-        Err(MemFault { addr, access: Access::Write, cause: Cause::NotPresent })
-    }
-}
-
 fn u16_at(image: &[u8], at: usize) -> usize {
     usize::from(u16::from_le_bytes(image[at..at.checked_add(2).unwrap()].try_into().unwrap()))
 }
@@ -90,7 +72,8 @@ fn text(image: &[u8]) -> Text {
 fn guest_blocks() -> Vec<(String, Block)> {
     let mut blocks = Vec::new();
     for (name, image) in [("headless", sake_testkit::HEADLESS), ("gdi", sake_testkit::GDI), ("ddraw", sake_testkit::DDRAW)] {
-        let mut text = text(image);
+        let text = text(image);
+        let mut text = sake_harness::Code { base: text.base, bytes: &text.bytes };
         let end = text.base.checked_add(u32::try_from(text.bytes.len()).unwrap()).unwrap();
         let mut at = text.base;
         while at < end {

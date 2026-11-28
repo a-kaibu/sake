@@ -16,6 +16,7 @@ libc = "0.2"
 
 [dev-dependencies]
 sake-cpu = { path = "../../crates/sake-cpu" }
+sake-harness = { path = "../../crates/sake-harness" }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 
 [profile.dev.package.sake-cpu]

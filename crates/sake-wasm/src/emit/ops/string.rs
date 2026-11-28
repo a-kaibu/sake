@@ -1,22 +1,17 @@
 //! 文字列の命令 (REP つきを含む)。
 
 use sake_cpu::inst::{Rep, Seg, StrOp};
-use sake_cpu::{Flags, Reg, Width};
+use sake_cpu::{Flags, Reg, RegRef, Width};
 use wasm_encoder::{BlockType, Instruction};
 
-use super::accumulator;
 use crate::abi::{Code, Import};
 use crate::emit::Emit;
 
 /// 文字列命令。繰り返しの一回が命令一つで、回ごとに実行量を確かめる。
 pub(super) fn string(e: &mut Emit, eip: u32, next: u32, op: StrOp, width: Width, rep: Rep, seg: Seg) {
     let repeated = rep != Rep::None;
-    let acc = accumulator(width);
-    let (uses_esi, uses_edi) = match op {
-        StrOp::Movs | StrOp::Cmps => (true, true),
-        StrOp::Stos | StrOp::Scas => (false, true),
-        StrOp::Lods => (true, false),
-    };
+    let acc = RegRef::accumulator(width);
+    let (uses_esi, uses_edi) = op.pointers();
     e.op(Instruction::Loop(BlockType::Empty));
     e.depth = e.depth.saturating_add(1);
     let again = e.depth;
@@ -89,25 +84,15 @@ pub(super) fn string(e: &mut Emit, eip: u32, next: u32, op: StrOp, width: Width,
         e.depth = e.depth.saturating_sub(1);
         return;
     }
-    e.old_reg(Reg::Ecx);
-    e.konst(1);
-    e.op(Instruction::I32Sub);
-    let ecx = e.keep();
-    e.set_reg(Reg::Ecx, ecx);
     // 続けるか: ECX が 0 でなく、比べる命令なら ZF が rep (等しい間) か repne (違う間) に合う。
-    e.get(ecx);
-    e.konst(0);
-    e.op(Instruction::I32Ne);
-    match (op, rep) {
-        (StrOp::Cmps | StrOp::Scas, Rep::Rep | Rep::Repne) => {
-            e.next_flags();
-            e.konst(Flags::ZF);
-            e.op(Instruction::I32And);
-            e.konst(0);
-            e.op(if rep == Rep::Rep { Instruction::I32Ne } else { Instruction::I32Eq });
-            e.op(Instruction::I32And);
-        }
-        (StrOp::Cmps | StrOp::Scas, Rep::None) | (StrOp::Movs | StrOp::Stos | StrOp::Lods, _) => {}
+    e.count_down();
+    if let Some(zero) = op.repeat_while(rep) {
+        e.next_flags();
+        e.konst(Flags::ZF);
+        e.op(Instruction::I32And);
+        e.konst(0);
+        e.op(if zero { Instruction::I32Ne } else { Instruction::I32Eq });
+        e.op(Instruction::I32And);
     }
     let more = e.keep();
     e.commit();

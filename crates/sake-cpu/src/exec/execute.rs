@@ -2,9 +2,9 @@
 
 use crate::alu::{self, Update};
 use crate::inst::{Alu, FlagOp, LoopKind, MulDiv, Op, Place, Trap, Unary};
-use crate::state::{Flags, Part, Reg, RegRef, Width};
+use crate::state::{Flags, Reg, RegRef, Width};
 
-use super::{Bus, Ctx, Done, Exit, LAHF, Store, accumulator, accumulator_high, address_of, offset_of, segment_base};
+use super::{Bus, Ctx, Done, Exit, Store, address_of, offset_of, segment_base};
 
 impl<B: Bus> Ctx<'_, B> {
 
@@ -69,7 +69,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::MulDiv { op, width, src } => {
                 let value = self.read(width, src)?;
-                let (low, high) = (accumulator(width), accumulator_high(width));
+                let (low, high) = (RegRef::accumulator(width), RegRef::accumulator_high(width));
                 let (a, d) = (self.old.part(low), self.old.part(high));
                 let (pair, update) = match op {
                     MulDiv::Mul => alu::mul(width, a, value),
@@ -124,7 +124,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::store(self.write(width, dst, sum))
             }
             Op::Cmpxchg { width, dst, src } => {
-                let acc = accumulator(width);
+                let acc = RegRef::accumulator(width);
                 let expected = self.old.part(acc);
                 let found = self.read(width, dst)?;
                 let (_, update) = alu::sub(width, expected, found, false);
@@ -193,13 +193,13 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Lahf => {
-                let low = (self.old.flags.bits() & LAHF) | 2;
-                self.next.set_part(RegRef { reg: Reg::Eax, part: Part::High8 }, low);
+                let low = (self.old.flags.bits() & Flags::LAHF) | 2;
+                self.next.set_part(RegRef::AH, low);
                 Done::NOTHING
             }
             Op::Sahf => {
-                let ah = self.old.part(RegRef { reg: Reg::Eax, part: Part::High8 });
-                self.next.flags = self.old.flags.with(LAHF, ah);
+                let ah = self.old.part(RegRef::AH);
+                self.next.flags = self.old.flags.with(Flags::LAHF, ah);
                 Done::NOTHING
             }
             Op::Flag(op) => {
@@ -215,18 +215,18 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::Extend { narrow } => {
                 let (from, to) = if narrow { (Width::W8, Width::W16) } else { (Width::W16, Width::W32) };
-                let value = from.sign_extend(self.old.part(accumulator(from)));
-                self.next.set_part(accumulator(to), value);
+                let value = from.sign_extend(self.old.part(RegRef::accumulator(from)));
+                self.next.set_part(RegRef::accumulator(to), value);
                 Done::NOTHING
             }
             Op::SignSplit { narrow } => {
                 let width = if narrow { Width::W16 } else { Width::W32 };
-                let negative = self.old.part(accumulator(width)) & width.sign() != 0;
-                self.next.set_part(accumulator_high(width), if negative { width.mask() } else { 0 });
+                let negative = self.old.part(RegRef::accumulator(width)) & width.sign() != 0;
+                self.next.set_part(RegRef::accumulator_high(width), if negative { width.mask() } else { 0 });
                 Done::NOTHING
             }
             Op::Xlat { seg } => {
-                let al = accumulator(Width::W8);
+                let al = RegRef::accumulator(Width::W8);
                 let offset = self.old.reg(Reg::Ebx).wrapping_add(self.old.part(al));
                 let address = segment_base(self.old, seg).wrapping_add(offset);
                 let value = self.load(Width::W8, address)?;

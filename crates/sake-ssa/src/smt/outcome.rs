@@ -64,9 +64,7 @@ fn write(m: &str, addr: &str, value: &str, width: Width) -> String {
 
 /// ブロック `block` の値・作用・完了・失敗の定義を、名前の頭 `p` で書く。
 fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
-    let times = block.times().ok_or(Shape::Malformed)?;
-    let mut order: Vec<usize> = (0..block.nodes.len()).collect();
-    order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
+    let (order, times) = block.schedule().ok_or(Shape::Malformed)?;
     let mut cursor = 0usize;
     let emit_until = |out: &mut String, time: u32, cursor: &mut usize| -> core::fmt::Result {
         while let Some(&at) = order.get(*cursor) {
@@ -125,15 +123,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
 ///
 /// 最初のアドレス・終わった理由・命令の数が違うか、約束が成り立たなければ [`Shape`]。
 pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
-    if !a.well_formed() || !b.well_formed() {
-        return Err(Shape::Malformed);
-    }
-    if a.start != b.start || a.stop != b.stop {
-        return Err(Shape::Entry);
-    }
-    if a.steps.len() != b.steps.len() {
-        return Err(Shape::Steps);
-    }
+    super::comparable(a, b)?;
     let mut out = String::from("(set-logic QF_AUFBV)\n");
     let inputs = Reg::ALL.map(Input::Reg).into_iter().chain([Input::Flags, Input::FsBase, Input::GsBase]);
     for input in inputs {

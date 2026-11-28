@@ -41,7 +41,7 @@ proptest! {
 
 /// `mov eax, [ebx]`・`lock add [ebx + 8], ecx`・`mov edx, [ebx]`・`xchg [ebx + 16], esi`・`ret`。
 fn program() -> Ram {
-    let mut ram = Ram::new();
+    let mut ram = Ram::new(false);
     let code = [0x8B, 0x03, 0xF0, 0x01, 0x4B, 0x08, 0x8B, 0x13, 0x87, 0x73, 0x10, 0xC3];
     ram.bytes[..code.len()].copy_from_slice(&code);
     ram

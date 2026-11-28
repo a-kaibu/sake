@@ -150,47 +150,48 @@ impl Builder {
 
     /// `alu::add`: 結果と STATUS のフラグの値。`carry` は 0 か 1。
     pub(crate) fn add(&mut self, width: Width, a: Value, b: Value, carry: Value) -> (Value, Value) {
-        let a = self.bin_c(Bin::And, a, width.mask());
-        let b = self.bin_c(Bin::And, b, width.mask());
-        let sum = self.bin(Bin::Add, a, b);
-        let sum = self.bin(Bin::Add, sum, carry);
-        let r = self.bin_c(Bin::And, sum, width.mask());
+        let (a, b, r) = self.carried(Bin::Add, width, a, b, carry);
         // 繰り上がりは、結果が a より小さいか、a と等しくて carry が 1 のとき。
-        let below = self.bin(Bin::Ult, r, a);
-        let same = self.bin(Bin::Eq, r, a);
-        let same = self.bin(Bin::And, same, carry);
-        let cf = self.bin(Bin::Or, below, same);
-        let (af, of) = {
-            let ab = self.bin(Bin::Xor, a, b);
-            let abr = self.bin(Bin::Xor, ab, r);
-            let af = self.bit(abr, 4);
-            let ar = self.bin(Bin::Xor, a, r);
-            let br = self.bin(Bin::Xor, b, r);
-            let both = self.bin(Bin::And, ar, br);
-            (af, self.msb(width, both))
-        };
-        let [sf, zf, pf] = self.szp(width, r);
-        let flags = self.compose(&[(cf, Flags::CF), pf, (af, Flags::AF), zf, sf, (of, Flags::OF)]);
-        (r, flags)
+        let cf = self.below_or_same(r, a, carry);
+        let ab = self.bin(Bin::Xor, a, b);
+        let ar = self.bin(Bin::Xor, a, r);
+        let br = self.bin(Bin::Xor, b, r);
+        let both = self.bin(Bin::And, ar, br);
+        self.arith_flags(width, r, cf, ab, both)
     }
 
     /// `alu::sub`: 結果と STATUS のフラグの値。`borrow` は 0 か 1。
     pub(crate) fn sub(&mut self, width: Width, a: Value, b: Value, borrow: Value) -> (Value, Value) {
-        let a = self.bin_c(Bin::And, a, width.mask());
-        let b = self.bin_c(Bin::And, b, width.mask());
-        let diff = self.bin(Bin::Sub, a, b);
-        let diff = self.bin(Bin::Sub, diff, borrow);
-        let r = self.bin_c(Bin::And, diff, width.mask());
+        let (a, b, r) = self.carried(Bin::Sub, width, a, b, borrow);
         // 借りは a < b + borrow、すなわち a < b か、a = b で borrow が 1 のとき。
-        let below = self.bin(Bin::Ult, a, b);
-        let same = self.bin(Bin::Eq, a, b);
-        let same = self.bin(Bin::And, same, borrow);
-        let cf = self.bin(Bin::Or, below, same);
+        let cf = self.below_or_same(a, b, borrow);
         let ab = self.bin(Bin::Xor, a, b);
-        let abr = self.bin(Bin::Xor, ab, r);
-        let af = self.bit(abr, 4);
         let ar = self.bin(Bin::Xor, a, r);
         let both = self.bin(Bin::And, ab, ar);
+        self.arith_flags(width, r, cf, ab, both)
+    }
+
+    /// `width` に切った `a`・`b` と、`(a op b) op carry` を `width` に切った結果。
+    fn carried(&mut self, op: Bin, width: Width, a: Value, b: Value, carry: Value) -> (Value, Value, Value) {
+        let a = self.bin_c(Bin::And, a, width.mask());
+        let b = self.bin_c(Bin::And, b, width.mask());
+        let once = self.bin(op, a, b);
+        let twice = self.bin(op, once, carry);
+        (a, b, self.bin_c(Bin::And, twice, width.mask()))
+    }
+
+    /// `x < y`、または `x = y` で `carry` が 1 (足し算の繰り上がりと引き算の借り)。
+    fn below_or_same(&mut self, x: Value, y: Value, carry: Value) -> Value {
+        let below = self.bin(Bin::Ult, x, y);
+        let same = self.bin(Bin::Eq, x, y);
+        let same = self.bin(Bin::And, same, carry);
+        self.bin(Bin::Or, below, same)
+    }
+
+    /// 足し算・引き算のフラグ: AF は `ab ^ r` の 4 ビット目、OF は `both` の最上位のビット。
+    fn arith_flags(&mut self, width: Width, r: Value, cf: Value, ab: Value, both: Value) -> (Value, Value) {
+        let abr = self.bin(Bin::Xor, ab, r);
+        let af = self.bit(abr, 4);
         let of = self.msb(width, both);
         let [sf, zf, pf] = self.szp(width, r);
         let flags = self.compose(&[(cf, Flags::CF), pf, (af, Flags::AF), zf, sf, (of, Flags::OF)]);

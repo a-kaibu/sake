@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, com, compat, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, weekly, words};
+use crate::{Rule, apis, arch, com, compat, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -247,6 +247,12 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(evidence::SYNTH_RS, |text| text.replace(&["        code.push(0x", "A3);\n"].concat(), "")),
             |repo| repo.edit(evidence::SYNTH_RS, |text| text.replace(&["6 | 7 if earlier > 0 => Arg::Res", "ult(earlier.saturating_sub(1)),"].concat(), "")),
         ],
+    },
+    Rule {
+        id: "dup",
+        about: "同じ処理を二か所に書かない (関数・局所の名前だけ違う関数・表)。意図した写しは docs/dup-known.tsv に理由を書く",
+        check: dup::dup,
+        breaks: &[dup::copied_function, dup::renamed_function, dup::copied_table],
     },
     Rule {
         id: "jit-cache",

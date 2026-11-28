@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,7 +47,7 @@ pub struct Scripted {
     parts: BTreeMap<IoKey, Vec<Part>>,
     ready: VecDeque<Finished>,
     /// 記録で届いた入力と、届いた時刻 (届いた順)。
-    inputs: VecDeque<(Instant, InputEvent)>,
+    inputs: Pending,
     missing: Option<String>,
     /// 記録の実行の識別 (台本の転送は記録の識別で引く)。
     instance: u64,
@@ -64,7 +64,7 @@ impl Scripted {
         let mut opens = Vec::new();
         let mut writes = Vec::new();
         let mut parts: BTreeMap<IoKey, Vec<Part>> = BTreeMap::new();
-        let mut inputs = VecDeque::new();
+        let mut inputs = Pending::default();
         let mut instance = 0;
         let mut halt_after = None;
         let mut ran = 0u64;
@@ -88,7 +88,7 @@ impl Scripted {
                         part.finished = Some(polled.clone());
                     }
                 }
-                Event::Input { now, event: Some(input) } => inputs.push_back((*now, input.clone())),
+                Event::Input { now, event: Some(input) } => inputs.add(*now, input.clone()),
                 Event::Poll { finished: None, .. }
                 | Event::Input { event: None, .. }
                 | Event::NextInput { .. }
@@ -214,11 +214,11 @@ impl Clock for Scripted {
 impl Input for Scripted {
     // 入力は記録で届いた時刻に届ける (台本の時刻は待つときにだけ進むので、届く時刻までは待つ)。
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
-        if self.inputs.front().is_some_and(|(due, _)| *due <= now) { self.inputs.pop_front().map(|(_, event)| event) } else { None }
+        self.inputs.take(now)
     }
 
     fn next_input(&mut self) -> Option<Instant> {
-        self.inputs.front().map(|(due, _)| *due)
+        self.inputs.next_due()
     }
 }
 

@@ -73,7 +73,7 @@ fn lifted_and_simplified_blocks_match_the_reference() {
 /// 命令の数の上限でブロックが終わり、その次から続けられる。
 #[test]
 fn a_long_run_stops_at_the_limit() {
-    let mut ram = Ram::new();
+    let mut ram = Ram::new(false);
     // NOP (0x90) を並べる。
     ram.bytes[..0x200].fill(0x90);
     let block = lift(&mut ram, CODE, None);
@@ -91,7 +91,7 @@ fn a_long_run_stops_at_the_limit() {
 /// 読めない命令の前で終わる。
 #[test]
 fn a_block_stops_before_an_unreadable_instruction() {
-    let mut ram = Ram::new();
+    let mut ram = Ram::new(false);
     // データの領域の手前で 1 バイトの命令が終わり、次の命令は実行できない領域にある。
     let at = usize::try_from(super::harness::DATA.checked_sub(CODE).unwrap()).unwrap();
     ram.bytes[at.checked_sub(2).unwrap()..at].fill(0x90);

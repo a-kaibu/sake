@@ -4,7 +4,7 @@ use crate::alu::{Cond, Shift};
 use crate::inst::{Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
 use crate::state::{Reg, RegRef, Width};
 
-use super::{Cursor, DecodeError, Prefixes, accumulator, modrm, relative};
+use super::{Cursor, DecodeError, Prefixes, modrm, relative};
 
 pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Op, DecodeError> {
     let seg = prefixes.seg;
@@ -31,7 +31,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
                     let dst = Place::Reg(RegRef::from_bits(width, reg));
                     Op::Alu { op, width, dst, src: Value::Place(rm.place(width)) }
                 }
-                _ => Op::Alu { op, width, dst: Place::Reg(accumulator(width)), src: Value::Imm(cur.imm(width)?) },
+                _ => Op::Alu { op, width, dst: Place::Reg(RegRef::accumulator(width)), src: Value::Imm(cur.imm(width)?) },
             }
         }
         0x40..=0x47 => Op::Unary { op: Unary::Inc, width: wide, dst: Place::Reg(RegRef::from_bits(wide, opcode)) },
@@ -108,7 +108,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             Op::Pop { dst: rm.place(Width::W32) }
         }
         0x90 => Op::Nop,
-        0x91..=0x97 => Op::Xchg { width: wide, a: Place::Reg(accumulator(wide)), b: RegRef::from_bits(wide, opcode) },
+        0x91..=0x97 => Op::Xchg { width: wide, a: Place::Reg(RegRef::accumulator(wide)), b: RegRef::from_bits(wide, opcode) },
         0x98 => Op::Extend { narrow: prefixes.narrow },
         0x99 => Op::SignSplit { narrow: prefixes.narrow },
         0x9C => {
@@ -124,7 +124,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0xA0..=0xA3 => {
             let width = prefixes.width(opcode);
             let mem = Place::Mem(MemRef { seg, base: None, index: None, disp: cur.u32()? });
-            let acc = Place::Reg(accumulator(width));
+            let acc = Place::Reg(RegRef::accumulator(width));
             if opcode < 0xA2 {
                 Op::Mov { width, dst: acc, src: Value::Place(mem) }
             } else {
@@ -143,7 +143,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         }
         0xA8 | 0xA9 => {
             let width = prefixes.width(opcode);
-            Op::Test { width, a: Place::Reg(accumulator(width)), b: Value::Imm(cur.imm(width)?) }
+            Op::Test { width, a: Place::Reg(RegRef::accumulator(width)), b: Value::Imm(cur.imm(width)?) }
         }
         0xB0..=0xB7 => {
             let dst = Place::Reg(RegRef::from_bits(Width::W8, opcode));

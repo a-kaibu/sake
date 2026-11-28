@@ -2,7 +2,7 @@
 //! (import の意味定義)、ただ一度のメモリへの書き込み、レジスタとフラグの影の書き込み。
 
 use sake_cpu::inst::{Count, Op, Place, Value};
-use sake_cpu::{Flags, Part, Reg, RegRef, Width};
+use sake_cpu::{Reg, Width};
 use wasm_encoder::Instruction;
 
 mod arith;
@@ -12,21 +12,8 @@ mod string;
 use super::{Emit, Local};
 use crate::abi::{Code, Import, cond_code};
 
-/// LAHF・SAHF が扱うフラグ。
-const LAHF: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF | Flags::CF;
 /// PUSHAD・POPAD の順。
 const PUSHAD: [Reg; 8] = [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
-
-const fn accumulator(width: Width) -> RegRef {
-    RegRef::low(width, Reg::Eax)
-}
-
-const fn accumulator_high(width: Width) -> RegRef {
-    match width {
-        Width::W8 => RegRef { reg: Reg::Eax, part: Part::High8 },
-        Width::W16 | Width::W32 => RegRef::low(width, Reg::Edx),
-    }
-}
 
 /// 演算の結果 (値と、フラグの変更)。
 struct Changed {
@@ -123,6 +110,18 @@ impl Emit {
         let after = self.keep();
         self.set_reg(Reg::Esp, after);
         value
+    }
+
+    /// ECX を一つ減らし (影へ)、減らした ECX が 0 でないかをスタックに積む (LOOP と REP の回数)。
+    fn count_down(&mut self) {
+        self.old_reg(Reg::Ecx);
+        self.konst(1);
+        self.op(Instruction::I32Sub);
+        let ecx = self.keep();
+        self.set_reg(Reg::Ecx, ecx);
+        self.get(ecx);
+        self.konst(0);
+        self.op(Instruction::I32Ne);
     }
 
     /// 0 でなければ `then` の EIP、0 なら `next` の EIP で抜ける (スタックの上の値で選ぶ)。

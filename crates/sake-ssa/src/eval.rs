@@ -159,9 +159,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
     if cpu.flags.any(Flags::TF) {
         return Err(Refused::SingleStep);
     }
-    let times = block.times().ok_or(Refused::Malformed)?;
-    let mut order: Vec<usize> = (0..block.nodes.len()).collect();
-    order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
+    let (order, times) = block.schedule().ok_or(Refused::Malformed)?;
     let mut machine = Machine {
         block,
         entry: *cpu,

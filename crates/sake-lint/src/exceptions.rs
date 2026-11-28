@@ -1,5 +1,6 @@
 //! 規則の例外の台帳 (docs/exceptions.toml)。
 
+use crate::values::list;
 use crate::{Repo, Report};
 
 pub const EXCEPTIONS: &str = "docs/exceptions.toml";
@@ -66,16 +67,6 @@ fn set(current: Option<&mut Exception>, key: &str, value: &str, line: usize, rep
         "covered_by" => current.covered_by = list(value),
         other => report.add(EXCEPTIONS, line, format!("知らない項目 `{other}`")),
     }
-}
-
-fn list(value: &str) -> Vec<String> {
-    value
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .split(',')
-        .map(|item| item.trim().trim_matches('"').to_owned())
-        .filter(|item| !item.is_empty())
-        .collect()
 }
 
 /// `rule` を `location` で外す例外。
