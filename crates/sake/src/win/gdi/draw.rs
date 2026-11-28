@@ -1,14 +1,16 @@
 //! 描画の関数: PatBlt・BitBlt・SetPixel・GetPixel・FillRect、原点、clip、GdiFlush。
 //!
 //! 描く範囲は装置の座標で、面の全体と clip の矩形の重なりへ切る。画素は DIB のメモリの行の帯を
-//! 読み、書き換えて書き戻す (ゲストが直に書いた内容も、そのまま次の描画が見る)。
+//! 読み、書き換えて書き戻す (ゲストが直に書いた内容も、そのまま次の描画が見る)。ウィンドウの DC の
+//! 画素は、ウィンドウのクライアントの面 (32 ビット、上から下への行) にある。
 
 use super::api::{dc_of, read_guest, write_guest};
-use super::surface::{Area, Band, Depth, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
-use super::{Brush, Dc, Dib, Hgdi};
+use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
+use super::{Brush, Dc, Dib, Hgdi, Surface};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::{At, TRUE, unsupported};
+use crate::win::user::Hwnd;
 use crate::win::{Env, Reply, Windows, state};
 
 /// CLR_INVALID。
@@ -21,20 +23,48 @@ const PATCOPY: u8 = 0xF0;
 /// FillRect のブラシのうち、システムの色の番号 (COLOR_* + 1) として扱われる値の上限。
 const SYSTEM_COLORS: u32 = 0x1F;
 
-/// 描く先: DC の状態、選んでいる DIB、面と clip の重なり。
-struct Target {
-    dc: Dc,
-    dib: Dib,
-    clip: Area,
+/// 画素の置き場所: ゲストのメモリの DIB か、ウィンドウのクライアントの面 (sake の中の 32 ビットの
+/// 上から下への行)。
+enum Pixels {
+    Guest(Dib),
+    Window { hwnd: Hwnd, layout: Layout },
 }
 
-/// DC と、その DC が選んでいる DIB。
+impl Pixels {
+    fn layout(&self) -> Layout {
+        match self {
+            Pixels::Guest(dib) => dib.layout,
+            Pixels::Window { layout, .. } => *layout,
+        }
+    }
+
+    fn palette(&self) -> &[Quad] {
+        match self {
+            Pixels::Guest(dib) => &dib.palette,
+            Pixels::Window { .. } => &[],
+        }
+    }
+}
+
+/// 描く先: DC の状態、画素、面とシステムの領域と clip の重なり。
+struct Target {
+    dc: Dc,
+    pixels: Pixels,
+    clip: Region,
+}
+
+/// DC と、その DC が描く画素。
 fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     let dc = dc_of(win, api, handle)?;
-    let dib = win.gdi.dib_of(&dc).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone();
-    let bounds = dib.layout.bounds();
-    let clip = dc.clip.map_or(bounds, |clip| clip.intersect(bounds));
-    Ok(Target { dc, dib, clip })
+    let pixels = match dc.surface {
+        Surface::Bitmap(_) => Pixels::Guest(win.gdi.dib_of(&dc).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
+        Surface::Window(hwnd) => Pixels::Window { hwnd, layout: win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))? },
+    };
+    let mut clip = Region::rect(pixels.layout().bounds());
+    for limit in [&dc.system, &dc.clip].into_iter().flatten() {
+        clip = clip.intersect_region(limit);
+    }
+    Ok(Target { dc, pixels, clip })
 }
 
 /// ROP の値の三項の番号。
@@ -54,29 +84,61 @@ fn area(api: &'static str, dc: &Dc, x: u32, y: u32, width: u32, height: u32) -> 
 }
 
 /// ブラシの色の、DIB の形式での生の値。
-fn pattern(api: &'static str, brush: Brush, dib: &Dib) -> Result<u32, End> {
+fn pattern(api: &'static str, brush: Brush, pixels: &Pixels) -> Result<u32, End> {
     match brush {
-        Brush::Solid(color) => to_raw(color, dib.layout.depth(), &dib.palette).ok_or(unsupported(api, "色表が空の DIB")),
+        Brush::Solid(color) => to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB")),
         Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
     }
 }
 
 /// 矩形 `area` (面の中) を含む行の帯。
-fn band_of(dib: &Dib, area: Area) -> Result<Band, End> {
+fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
     let row = |value: i64| u32::try_from(value).map_err(|_| state("面の外の行"));
-    dib.layout.band(row(area.top)?, row(area.bottom)?).ok_or(state("面の外の行"))
+    pixels.layout().band(row(area.top)?, row(area.bottom)?).ok_or(state("面の外の行"))
 }
 
 /// 帯を読む。
-fn read_band(win: &Windows, env: &mut Env<'_>, dib: &Dib, band: Band) -> Result<Vec<u8>, End> {
-    let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
-    read_guest(win, env, at, host_len(band.len))?.ok_or(state("DIB のメモリを読めない"))
+fn read_band(win: &Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band) -> Result<Vec<u8>, End> {
+    match pixels {
+        Pixels::Guest(dib) => {
+            let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
+            read_guest(win, env, at, host_len(band.len))?.ok_or(state("DIB のメモリを読めない"))
+        }
+        Pixels::Window { hwnd, .. } => {
+            let window = win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
+            let range = band_range(band)?;
+            Ok(window.surface.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
+        }
+    }
+}
+
+/// 帯の面の中のバイトの範囲。
+fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
+    let start = host_len(band.offset);
+    Ok(start..start.checked_add(host_len(band.len)).ok_or(state("帯の長さ"))?)
+}
+
+/// 帯を書き戻す。
+fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
+    match pixels {
+        Pixels::Guest(dib) => {
+            let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
+            if write_guest(win, env, at, bytes)? { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
+        }
+        Pixels::Window { hwnd, layout } => {
+            let window = win.user.windows.get_mut(hwnd).ok_or(state("DC のウィンドウが無い"))?;
+            window.surface.resize(host_len(layout.bytes()), 0);
+            window.surface.get_mut(band_range(band)?).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
+            window.drawn = true;
+            Ok(())
+        }
+    }
 }
 
 /// 面の中の空でない矩形 `area` の各画素を `pixel(x, y, 転送先)` の値にする。
-fn paint(win: &Windows, env: &mut Env<'_>, dib: &Dib, area: Area, mut pixel: impl FnMut(u32, u32, u32) -> Result<u32, End>) -> Result<(), End> {
-    let band = band_of(dib, area)?;
-    let mut bytes = read_band(win, env, dib, band)?;
+fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area: Area, mut pixel: impl FnMut(u32, u32, u32) -> Result<u32, End>) -> Result<(), End> {
+    let band = band_of(pixels, area)?;
+    let mut bytes = read_band(win, env, pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     for y in coord(area.top)?..coord(area.bottom)? {
         for x in coord(area.left)?..coord(area.right)? {
@@ -85,18 +147,20 @@ fn paint(win: &Windows, env: &mut Env<'_>, dib: &Dib, area: Area, mut pixel: imp
             band.put(&mut bytes, x, y, new).ok_or(state("帯の外の画素"))?;
         }
     }
-    let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
-    if write_guest(win, env, at, &bytes)? { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
+    write_band(win, env, pixels, band, &bytes)
 }
 
 /// 転送元を使わない ROP で、論理の矩形を塗る。
-fn fill(win: &Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
-    let clipped = area.intersect(target.clip);
+fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
+    let clipped = target.clip.intersect(area);
     if clipped.is_empty() {
         return Ok(());
     }
-    let pat = if uses_pattern(code) { pattern(api, brush, &target.dib)? } else { 0 };
-    paint(win, env, &target.dib, clipped, |_, _, old| Ok(rop3(code, pat, 0, old)))
+    let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels)? } else { 0 };
+    for part in clipped.areas() {
+        paint(win, env, &target.pixels, *part, |_, _, old| Ok(rop3(code, pat, 0, old)))?;
+    }
+    Ok(())
 }
 
 /// DC が選んでいるブラシ。
@@ -118,14 +182,14 @@ pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, wi
 
 /// 転送元の画素を、転送先の形式の生の値にする。同じ形式 (8 ビットは同じ色表) なら生の値の
 /// まま、違えば色を通して変える (8 ビットの転送先は最も近い色の番号)。
-fn convert(api: &'static str, raw: u32, from: &Dib, to: &Dib) -> Result<u32, End> {
-    let (source, dest) = (from.layout.depth(), to.layout.depth());
-    let same_table = source != Depth::Indexed8 || from.palette == to.palette;
+fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u32, End> {
+    let (source, dest) = (from.layout().depth(), to.layout().depth());
+    let same_table = source != Depth::Indexed8 || from.palette() == to.palette();
     if source == dest && same_table {
         return Ok(raw);
     }
-    let color = from_raw(raw, source, &from.palette).ok_or(unsupported(api, "色表の外の番号の画素"))?;
-    to_raw(color, dest, &to.palette).ok_or(unsupported(api, "色表が空の DIB"))
+    let color = from_raw(raw, source, from.palette()).ok_or(unsupported(api, "色表の外の番号の画素"))?;
+    to_raw(color, dest, to.palette()).ok_or(unsupported(api, "色表が空の DIB"))
 }
 
 pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
@@ -140,30 +204,39 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
         return Ok(Reply::Return(TRUE));
     }
     let source = target_of_source(win, API, source_dc)?;
-    let clipped = area.intersect(target.clip);
-    if clipped.is_empty() {
-        return Ok(Reply::Return(TRUE));
-    }
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
-    let from = clipped.shift(sx.saturating_sub(area.left), sy.saturating_sub(area.top));
-    if from.intersect(source.dib.layout.bounds()) != from {
-        return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
+    let (dx, dy) = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
+    // 転送元を先に全て読む (同じ面の中で重なる転送も、全ての部分を読んでから書く)。
+    let pat = if uses_pattern(code) { pattern(API, brush, &target.pixels)? } else { 0 };
+    let mut parts = Vec::new();
+    for part in target.clip.intersect(area).areas() {
+        let from = part.shift(dx, dy);
+        if from.intersect(source.pixels.layout().bounds()) != from {
+            return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
+        }
+        parts.push((*part, source_pixels(win, env, &source.pixels, from, &target.pixels)?));
     }
-    // 転送元を先に全て読む (同じ DIB の中で重なる転送も、読んでから書く)。
-    let band = band_of(&source.dib, from)?;
-    let bytes = read_band(win, env, &source.dib, band)?;
+    for (part, pixels) in parts {
+        let mut next = pixels.into_iter();
+        paint(win, env, &target.pixels, part, |_, _, old| Ok(rop3(code, pat, next.next().ok_or(state("転送元の画素の数"))?, old)))?;
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
+fn source_pixels(win: &Windows, env: &mut Env<'_>, source: &Pixels, from: Area, dest: &Pixels) -> Result<Vec<u32>, End> {
+    const API: &str = "BitBlt";
+    let band = band_of(source, from)?;
+    let bytes = read_band(win, env, source, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     let mut pixels = Vec::new();
     for row in coord(from.top)?..coord(from.bottom)? {
         for column in coord(from.left)?..coord(from.right)? {
             let raw = band.get(&bytes, column, row).ok_or(state("帯の外の画素"))?;
-            pixels.push(convert(API, raw, &source.dib, &target.dib)?);
+            pixels.push(convert(API, raw, source, dest)?);
         }
     }
-    let pat = if uses_pattern(code) { pattern(API, brush, &target.dib)? } else { 0 };
-    let mut next = pixels.into_iter();
-    paint(win, env, &target.dib, clipped, |_, _, old| Ok(rop3(code, pat, next.next().ok_or(state("転送元の画素の数"))?, old)))?;
-    Ok(Reply::Return(TRUE))
+    Ok(pixels)
 }
 
 /// 転送元の DC と DIB。
@@ -190,9 +263,9 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, 
     let target = target(win, API, dc)?;
     let wanted = color(API, value)?;
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
-    let (depth, palette) = (target.dib.layout.depth(), &target.dib.palette);
+    let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     let raw = to_raw(wanted, depth, palette).ok_or(unsupported(API, "色表が空の DIB"))?;
-    paint(win, env, &target.dib, at, |_, _, _| Ok(raw))?;
+    paint(win, env, &target.pixels, at, |_, _, _| Ok(raw))?;
     // 返すのは書いた画素の色 (形式で表せる色へ丸めた後)。
     let written = from_raw(raw, depth, palette).ok_or(state("書いた画素の色"))?;
     Ok(Reply::Return(written.colorref()))
@@ -202,11 +275,11 @@ pub(super) fn get_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y]:
     const API: &str = "GetPixel";
     let target = target(win, API, dc)?;
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
-    let band = band_of(&target.dib, at)?;
-    let bytes = read_band(win, env, &target.dib, band)?;
+    let band = band_of(&target.pixels, at)?;
+    let bytes = read_band(win, env, &target.pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     let raw = band.get(&bytes, coord(at.left)?, coord(at.top)?).ok_or(state("帯の外の画素"))?;
-    let found = from_raw(raw, target.dib.layout.depth(), &target.dib.palette).ok_or(unsupported(API, "色表の外の番号の画素"))?;
+    let found = from_raw(raw, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(API, "色表の外の番号の画素"))?;
     Ok(Reply::Return(found.colorref()))
 }
 
@@ -256,7 +329,7 @@ pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     let (x0, y0) = current.device(left, top);
     let (x1, y1) = current.device(right, bottom);
     let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
-    let clip = current.clip.map_or(rect, |clip| clip.intersect(rect));
+    let clip = current.clip.map_or_else(|| Region::rect(rect), |clip| clip.intersect(rect));
     win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     // 重なりが空でも、面の中の一つの矩形でも COMPLEXREGION を返す (Windows 実機、
     // guest/gdi.golden の clip.intersect・clip.fresh.inside・clip.apart・clip.cover)。

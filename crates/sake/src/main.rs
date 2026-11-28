@@ -1,9 +1,10 @@
 //! sake のコマンド。
 //!
-//! - `sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>]`: 実行ファイルを、`--root`
-//!   (既定は実行ファイルのあるディレクトリ) を C:\ として実行し、ゲストの終了コードで終わる。
+//! - `sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>]`:
+//!   実行ファイルを、`--root` (既定は実行ファイルのあるディレクトリ) を C:\ として実行し、ゲストの
+//!   終了コードで終わる。`--speakers none` はゲストから音の装置を無くす (既定は仮想の装置が一つ)。
 //!   ゲストの終了以外の終わり方は標準エラーに書き、終了コード 125 で終わる。
-//! - `sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>]`: `run` と同じく
+//! - `sake record <実行ファイル> <記録> [--root …] [--steps …] [--speakers …]`: `run` と同じく
 //!   実行し、ホストとのやり取りを `<記録>` へ書く。
 //! - `sake replay <実行ファイル> <記録>`: 記録を再生し、記録と同じ実行になったかを確かめる。
 //!   同じなら 0、違えば 1 で終わる。
@@ -14,7 +15,7 @@ use std::process::ExitCode;
 
 use sake::end::End;
 use sake::host::native::NativeHost;
-use sake::run::{Options, Outcome, run};
+use sake::run::{Options, Outcome, Speakers, run};
 use sake::trace::{self, ReplayError, text};
 
 /// ゲストの終了以外で終わったときの終了コード。
@@ -25,13 +26,13 @@ const USAGE: u8 = 2;
 const MISMATCH: u8 = 1;
 
 const HELP: &str = "使い方:
-  sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>]
-  sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>]
+  sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>]
+  sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>]
   sake replay <実行ファイル> <記録>
   sake minimize <実行ファイル> <記録> <出力>";
 
 enum Command {
-    Run { exe: PathBuf, root: Option<PathBuf>, steps: Option<u64>, record: Option<PathBuf> },
+    Run { exe: PathBuf, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, record: Option<PathBuf> },
     Replay { exe: PathBuf, trace: PathBuf },
     Minimize { exe: PathBuf, trace: PathBuf, out: PathBuf },
 }
@@ -41,6 +42,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut positional = Vec::new();
     let mut root = None;
     let mut steps = None;
+    let mut speakers = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = Some(PathBuf::from(args.next().ok_or("--root の値がありません")?)),
@@ -48,16 +50,20 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
                 let value = args.next().ok_or("--steps の値がありません")?;
                 steps = Some(value.parse::<u64>().map_err(|error| format!("--steps の値 {value}: {error}"))?);
             }
+            "--speakers" => {
+                let value = args.next().ok_or("--speakers の値がありません")?;
+                speakers = Some(Speakers::from_name(&value).ok_or(format!("--speakers の値 {value}: virtual か none"))?);
+            }
             _ => positional.push(PathBuf::from(arg)),
         }
     }
-    let options = root.is_some() || steps.is_some();
+    let options = root.is_some() || steps.is_some() || speakers.is_some();
     let mut positional = positional.into_iter();
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
     let parsed = match command.as_str() {
-        "run" => Command::Run { exe: next("実行ファイル")?, root, steps, record: None },
-        "record" => Command::Run { exe: next("実行ファイル")?, record: Some(next("記録")?), root, steps },
-        "replay" | "minimize" if options => return Err(format!("{command} は記録の設定で実行する (--root・--steps は使えない)")),
+        "run" => Command::Run { exe: next("実行ファイル")?, root, steps, speakers, record: None },
+        "record" => Command::Run { exe: next("実行ファイル")?, record: Some(next("記録")?), root, steps, speakers },
+        "replay" | "minimize" if options => return Err(format!("{command} は記録の設定で実行する (--root・--steps・--speakers は使えない)")),
         "replay" => Command::Replay { exe: next("実行ファイル")?, trace: next("記録")? },
         "minimize" => Command::Minimize { exe: next("実行ファイル")?, trace: next("記録")?, out: next("出力")? },
         other => return Err(format!("知らないコマンド: {other}")),
@@ -117,13 +123,16 @@ fn finish(outcome: &Outcome) -> ExitCode {
 
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
-        Command::Run { exe, root, steps, record } => {
+        Command::Run { exe, root, steps, speakers, record } => {
             let image = read(&exe)?;
             let root = root.unwrap_or_else(|| exe.parent().map(PathBuf::from).unwrap_or_default());
             let host = NativeHost::new(root);
             let mut options = Options::default();
             if let Some(steps) = steps {
                 options.step_limit = steps;
+            }
+            if let Some(speakers) = speakers {
+                options.speakers = speakers;
             }
             let outcome = match record {
                 None => {

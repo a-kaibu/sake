@@ -9,14 +9,14 @@
 use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER, begin_destroy, name, words};
 use super::input::{WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
-use super::seq::{self, Done, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
+use super::seq::{self, Check, Done, Effect, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::{Hwnd, Point, WM_TIMER};
 use crate::end::End;
 use crate::win::api::{At, TRUE, unsupported};
 use crate::win::{Env, Reply, Windows, access_violation};
 
 /// WM_ERASEBKGND。
-const WM_ERASEBKGND: u32 = 0x0014;
+pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// WM_SHOWWINDOW。
 const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
@@ -36,6 +36,8 @@ const MOUSE: core::ops::RangeInclusive<u32> = 0x0200..=0x0209;
 const WM_RBUTTONUP: u32 = 0x0205;
 /// WM_MOUSEWHEEL。
 const WM_MOUSEWHEEL: u32 = 0x020A;
+/// MM_WOM_OPEN から MM_WOM_DONE (CALLBACK_WINDOW の音の通知。既定の処理は何もしない)。
+const MM_WOM: core::ops::RangeInclusive<u32> = 0x03BB..=0x03BD;
 /// HTNOWHERE。
 const HTNOWHERE: u32 = 0;
 /// SWP_NOSIZE・SWP_NOMOVE。
@@ -105,11 +107,14 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             }
             Ok(Reply::Return(0))
         }
+        // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
-            if let Some(window) = win.user.windows.get_mut(&handle) {
-                window.paint = false;
+            let mut steps = Vec::new();
+            if window.erase {
+                steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }));
             }
-            Ok(Reply::Return(0))
+            steps.push(Step::Effect(Effect::Validate(handle)));
+            seq::run(win, env, at.thread, steps, Done::Value(0))
         }
         WM_NCHITTEST => {
             let pt = point(lparam);
@@ -135,7 +140,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_WINDOWPOSCHANGING | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | WM_MOUSEWHEEL => Ok(Reply::Return(0)),
-        message if KEYS.contains(&message) || MOUSE.contains(&message) => Ok(Reply::Return(0)),
+        message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, "上に挙げていない WM_USER より下のメッセージ")),
     }

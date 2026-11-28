@@ -16,6 +16,7 @@ pub mod input;
 mod input_api;
 pub mod keys;
 pub mod msg;
+pub mod paint;
 pub mod retrieve;
 pub mod seq;
 
@@ -154,7 +155,7 @@ pub enum Life {
 }
 
 /// 長方形 (left, top, right, bottom)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rect {
     /// 左。
     pub left: i32,
@@ -227,8 +228,27 @@ pub struct Window {
     pub life: Life,
     /// 見えるか (WS_VISIBLE)。
     pub visible: bool,
-    /// 描き直しが要るか (WM_PAINT を作る)。
-    pub paint: bool,
+    /// 更新の領域 (クライアントの座標)。空でなければ WM_PAINT を作る。
+    pub update: crate::win::gdi::surface::Region,
+    /// 次の BeginPaint が WM_ERASEBKGND を送るか (InvalidateRect の bErase、見せたとき)。
+    pub erase: bool,
+    /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
+    pub unerased: bool,
+    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。
+    pub surface: Vec<u8>,
+    /// 前にホストへ見せてから面へ描いたか。
+    pub drawn: bool,
+}
+
+impl Window {
+    /// クライアントの面の並び (32 ビット、上から下への行)。大きさが 0 なら `None`。
+    #[must_use]
+    pub fn layout(&self) -> Option<crate::win::gdi::surface::Layout> {
+        let (width, height) = self.client.size();
+        let width = i32::try_from(width).ok()?;
+        let height = i32::try_from(height).ok()?;
+        crate::win::gdi::surface::Layout::new(width, height.checked_neg()?, crate::win::gdi::surface::Depth::Rgb32)
+    }
 }
 
 /// タイマ。
@@ -317,6 +337,8 @@ pub struct User {
     pub desktop: input::Desktop,
     /// スレッドごとの、送っている途中のメッセージの列 (入れ子の順)。
     pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
+    /// 渡したウィンドウの DC (GetDC・BeginPaint)。
+    pub dcs: paint::Dcs,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,
@@ -443,6 +465,7 @@ impl User {
             }
         }
         self.desktop.forget(hwnd);
+        self.dcs.retain(|_, dc| dc.hwnd != hwnd);
         if let Some(class) = self.classes.get_mut(&window.atom) {
             class.windows = class.windows.saturating_sub(1);
         }

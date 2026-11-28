@@ -6,7 +6,8 @@ use super::device::{Device, FormatError, Pcm};
 use super::{Notify, Wave};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::{Sound, SoundFormat, SoundStream};
+use crate::host::{Output, Sound, SoundFormat, SoundStream};
+use crate::run::Speakers;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::handles::{Handle, Object};
@@ -85,9 +86,11 @@ fn write_word(win: &Windows, env: &mut Env<'_>, addr: u32, value: u32) -> Result
     Ok(env.mem(win.process, |mem| mem.write_u32(Va::new(addr), value))?.is_ok())
 }
 
-fn wave_out_get_num_devs(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    // sake の出力装置は一つ (仮想の装置)。
-    Ok(Reply::Return(1))
+fn wave_out_get_num_devs(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(match win.winmm.speakers {
+        Speakers::Virtual => 1,
+        Speakers::None => 0,
+    }))
 }
 
 /// WAVEFORMATEX を読んで確かめる。
@@ -141,7 +144,8 @@ fn wave_out_open(win: &mut Windows, env: &mut Env<'_>, _: At, [out, device, form
     if !query && out == 0 {
         return Ok(Reply::Return(MMSYSERR_INVALPARAM));
     }
-    if device != WAVE_MAPPER && device != 0 {
+    // 装置が無ければ、どの番号も WAVE_MAPPER も無い装置 (Windows 実機: 音の装置の無い CI)。
+    if win.winmm.speakers == Speakers::None || (device != WAVE_MAPPER && device != 0) {
         return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
     }
     let pcm = match format(win, env, API, format_addr)? {
@@ -162,7 +166,7 @@ fn wave_out_open(win: &mut Windows, env: &mut Env<'_>, _: At, [out, device, form
     }
     win.winmm.services.insert(service, handle);
     win.winmm.waves.insert(handle, Wave { device: Device::new(pcm), notify, service, wake, calls: Default::default(), closed: false });
-    env.sounds.push(Sound::Open { stream: SoundStream(handle), format: SoundFormat { rate: pcm.rate(), channels: pcm.channels(), bits: pcm.bits() } });
+    env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: SoundFormat { rate: pcm.rate(), channels: pcm.channels(), bits: pcm.bits() } }));
     announce(win, env, handle, WOM_OPEN)
 }
 
@@ -210,7 +214,7 @@ fn settle(win: &mut Windows, env: &mut Env<'_>, handle: u32) -> Result<(), End> 
         if env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))?.is_err() {
             return Err(unsupported("waveOutWrite", "鳴らす前に読めなくなったバッファ"));
         }
-        env.sounds.push(Sound::Play { stream: SoundStream(handle), at: now, bytes });
+        env.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(handle), at: now, bytes }));
     }
     for header in progress.done {
         mark_done(win, env, header)?;
@@ -260,7 +264,7 @@ fn wave_out_close(win: &mut Windows, env: &mut Env<'_>, _: At, [handle]: [u32; 1
         return Ok(Reply::Return(WAVERR_STILLPLAYING));
     }
     wave.closed = true;
-    env.sounds.push(Sound::Close { stream: SoundStream(handle) });
+    env.outputs.push(Output::Sound(Sound::Close { stream: SoundStream(handle) }));
     wake(win, env, handle)?;
     announce(win, env, handle, WOM_CLOSE)
 }

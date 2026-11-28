@@ -8,7 +8,7 @@ use kome::{Instant, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, IoKey, Polled};
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -141,6 +141,11 @@ impl Input for Replayer {
         let Some(Event::NextInput { at }) = event else { return None };
         at
     }
+}
+
+impl Screen for Replayer {
+    // 画面はゲストへ何も返さないので、再生では捨てる。
+    fn frame(&mut self, _frame: Frame) {}
 }
 
 impl Speaker for Replayer {

@@ -13,7 +13,8 @@ pub(crate) use draw::fill_rect;
 use std::collections::BTreeMap;
 
 use crate::guest::Va;
-use surface::{Area, Layout, Quad, Rgb};
+use crate::win::user::Hwnd;
+use surface::{Layout, Quad, Region, Rgb};
 
 /// GDI のオブジェクトのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -61,22 +62,42 @@ pub enum Bitmap {
     Dib(Dib),
 }
 
-/// メモリ DC の状態。
+/// DC が描く先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surface {
+    /// メモリ DC が選んでいるビットマップ。
+    Bitmap(Hgdi),
+    /// ウィンドウのクライアント (GetDC・BeginPaint・WM_ERASEBKGND の DC)。
+    Window(Hwnd),
+}
+
+/// DC の状態。
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dc {
-    /// 選んでいるビットマップ。
-    pub bitmap: Hgdi,
+    /// 描く先。
+    pub surface: Surface,
     /// 選んでいるブラシ。
     pub brush: Hgdi,
     /// ビューポートの原点。
     pub viewport: (i32, i32),
     /// ウィンドウの原点。
     pub window: (i32, i32),
-    /// clip の矩形 (装置の座標)。無ければ面の全体。
-    pub clip: Option<Area>,
+    /// アプリの clip の領域 (装置の座標)。無ければ面の全体。
+    pub clip: Option<Region>,
+    /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
+    pub system: Option<Region>,
 }
 
 impl Dc {
+    /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
+    #[must_use]
+    pub const fn bitmap(&self) -> Option<Hgdi> {
+        match self.surface {
+            Surface::Bitmap(bitmap) => Some(bitmap),
+            Surface::Window(_) => None,
+        }
+    }
+
     /// 論理の座標を装置の座標にする: 装置 = 論理 - ウィンドウの原点 + ビューポートの原点。
     #[must_use]
     pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
@@ -94,8 +115,6 @@ pub enum Object {
     Bitmap(Bitmap, Option<Hgdi>),
     /// ブラシ。
     Brush(Brush),
-    /// ウィンドウの DC (メッセージを送る間だけある)。描画は扱わない。
-    WindowDc(crate::win::user::Hwnd),
 }
 
 /// GDI の全てのオブジェクト。
@@ -147,6 +166,27 @@ impl Gdi {
         stock(0)
     }
 
+    /// ウィンドウのクライアントへ描く DC を作る。原点は 0、ブラシは白、描ける範囲は `system`
+    /// (クライアントの座標)。番号が尽きたら `None`。
+    pub fn window_dc(&mut self, hwnd: Hwnd, system: Region) -> Option<Hgdi> {
+        let dc = Dc { surface: Surface::Window(hwnd), brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: Some(system) };
+        self.insert(Object::Dc(dc))
+    }
+
+    /// ウィンドウの DC の描く先のウィンドウ。メモリ DC か DC でなければ `None`。
+    #[must_use]
+    pub fn window_of(&self, handle: Hgdi) -> Option<Hwnd> {
+        match self.dc(handle)?.surface {
+            Surface::Window(hwnd) => Some(hwnd),
+            Surface::Bitmap(_) => None,
+        }
+    }
+
+    /// ウィンドウの DC を全て消す (ウィンドウの破棄)。
+    pub fn forget_window(&mut self, hwnd: Hwnd) {
+        self.objects.retain(|_, object| !matches!(object, Object::Dc(Dc { surface: Surface::Window(owner), .. }) if *owner == hwnd));
+    }
+
     /// 登録してハンドルを返す。番号が尽きたら `None`。
     pub fn insert(&mut self, object: Object) -> Option<Hgdi> {
         let handle = Hgdi(self.next);
@@ -175,8 +215,8 @@ impl Gdi {
     #[must_use]
     pub fn dc(&self, handle: Hgdi) -> Option<Dc> {
         match self.objects.get(&handle) {
-            Some(Object::Dc(dc)) => Some(*dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::WindowDc(_)) | None => None,
+            Some(Object::Dc(dc)) => Some(dc.clone()),
+            Some(Object::Bitmap(..) | Object::Brush(_)) | None => None,
         }
     }
 
@@ -184,7 +224,7 @@ impl Gdi {
     pub fn dc_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::WindowDc(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_)) | None => None,
         }
     }
 
@@ -193,7 +233,7 @@ impl Gdi {
     pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
         match self.objects.get(&handle) {
             Some(Object::Brush(brush)) => Some(*brush),
-            Some(Object::Bitmap(..) | Object::Dc(_) | Object::WindowDc(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Dc(_)) | None => None,
         }
     }
 
@@ -202,14 +242,14 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_) | Object::WindowDc(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_)) | None => None,
         }
     }
 
     /// DC が選んでいる DIB。
     #[must_use]
     pub fn dib_of(&self, dc: &Dc) -> Option<&Dib> {
-        match self.bitmap(dc.bitmap)? {
+        match self.bitmap(dc.bitmap()?)? {
             Bitmap::Dib(dib) => Some(dib),
             Bitmap::Default => None,
         }
@@ -219,7 +259,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default, _) | Object::Brush(_) | Object::Dc(_) | Object::WindowDc(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default, _) | Object::Brush(_) | Object::Dc(_)) | None => None,
         }
     }
 
@@ -235,7 +275,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_) | Object::WindowDc(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_)) | None => None,
         }
     }
 

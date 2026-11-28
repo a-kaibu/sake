@@ -52,8 +52,10 @@ pub struct Wave {
 }
 
 /// 開いた装置の全て。
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Winmm {
+    /// 出力装置。
+    pub speakers: crate::run::Speakers,
     /// HWAVEOUT から装置へ。
     pub waves: BTreeMap<u32, Wave>,
     /// 通知のスレッドから HWAVEOUT へ。
@@ -66,6 +68,12 @@ pub struct Winmm {
 const FIRST_WAVE: u32 = 0x0000_C001;
 
 impl Winmm {
+    /// 開いた装置の無い状態。
+    #[must_use]
+    pub fn new(speakers: crate::run::Speakers) -> Winmm {
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), next: 0 }
+    }
+
     /// 新しい HWAVEOUT の値。
     pub fn take_handle(&mut self) -> Option<u32> {
         let handle = if self.next == 0 { FIRST_WAVE } else { self.next };

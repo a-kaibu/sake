@@ -111,7 +111,7 @@ pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, c
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
         Step::FocusIfNone(handle),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
-        send(WM_ERASEBKGND, Param::Dc, Param::Value(0)),
+        Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), pos(size, SWP_SHOWN)),
         Step::Effect(Effect::Arranged),
     ];
@@ -169,7 +169,11 @@ pub(super) fn get_focus(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]
 pub(super) fn set_cursor_pos(win: &mut Windows, env: &mut Env<'_>, _: At, [x, y]: [u32; 2]) -> Result<Reply, End> {
     let (x, y) = (x.cast_signed(), y.cast_signed());
     if win.user.desktop.cursor == (Point { x, y }) {
-        return Err(unsupported("SetCursorPos", "位置の変わらない SetCursorPos"));
+        // 下にこのアプリのウィンドウが無ければ、WM_MOUSEMOVE を作るかに関わらず何も届かない。
+        if win.window_at(Point { x, y }).is_none() {
+            return Ok(Reply::Return(TRUE));
+        }
+        return Err(unsupported("SetCursorPos", "ウィンドウの上で位置の変わらない SetCursorPos"));
     }
     input::move_cursor(win, env, x, y)?;
     Ok(Reply::Return(TRUE))

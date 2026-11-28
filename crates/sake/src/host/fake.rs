@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
-use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, SoundStream, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, Console, Control, Create, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::svc::audio::Ring;
 use crate::guest::{host_len, len64};
 
@@ -74,6 +74,7 @@ pub struct FakeHost {
     cancels: u64,
     /// 受けた音 (受けた順)。
     sounds: Vec<Sound>,
+    frames: Vec<Frame>,
     /// 流れごとの、音声の callback が取り出す列。
     rings: BTreeMap<SoundStream, Ring>,
     /// 届ける入力 (届く時刻の順。同じ時刻なら足した順)。
@@ -96,6 +97,7 @@ impl FakeHost {
             submitted: 0,
             cancels: 0,
             sounds: Vec::new(),
+            frames: Vec::new(),
             rings: BTreeMap::new(),
             inputs: VecDeque::new(),
         }
@@ -280,6 +282,12 @@ impl FakeHost {
         &self.sounds
     }
 
+    /// 見せた画面 (受けた順)。
+    #[must_use]
+    pub fn frames(&self) -> &[Frame] {
+        &self.frames
+    }
+
     /// 音声の callback として、流れ `stream` の列から `out` を埋める。流れが無ければ `false`。
     pub fn pull(&mut self, stream: SoundStream, out: &mut [u8]) -> bool {
         match self.rings.get_mut(&stream) {
@@ -300,6 +308,12 @@ impl FakeHost {
 
 /// 一つの流れの列の容量 (秒)。
 const RING_SECONDS: u32 = 2;
+
+impl Screen for FakeHost {
+    fn frame(&mut self, frame: Frame) {
+        self.frames.push(frame);
+    }
+}
 
 impl Speaker for FakeHost {
     fn sound(&mut self, sound: Sound) {

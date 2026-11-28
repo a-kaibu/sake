@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use kome::{HostError, Instant, IoId, IoOutcome};
-use sake::host::{Clock, Console, Control, Create, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Clock, Console, Control, Create, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 use crate::imports;
 
@@ -90,6 +90,12 @@ impl Clock for JsHost {
     }
 
     fn ran(&mut self, _steps: u64) {}
+}
+
+impl Screen for JsHost {
+    // Node の実行は画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの振る舞いは
+    // 変わらない。
+    fn frame(&mut self, _frame: Frame) {}
 }
 
 impl Speaker for JsHost {

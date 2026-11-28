@@ -260,7 +260,49 @@ pub trait Speaker {
     fn sound(&mut self, sound: Sound);
 }
 
-/// 実行に要るホストの機能の組。
-pub trait Host: Storage + Clock + Console + Control + Speaker + Input {}
+/// 互換層が見せた画面: 一つのウィンドウのクライアントの画素 (描いた後の EndPaint・ReleaseDC で渡す)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frame {
+    /// ウィンドウのハンドル。
+    pub window: u32,
+    /// 画面の座標のクライアントの左上。
+    pub left: i32,
+    /// 画面の座標のクライアントの左上。
+    pub top: i32,
+    /// 幅。
+    pub width: u32,
+    /// 高さ。
+    pub height: u32,
+    /// 見せた時刻 (仮想の時計)。
+    pub at: Instant,
+    /// 画素 (一つ 4 バイトの青・緑・赤・0、上の行から)。
+    pub pixels: Vec<u8>,
+}
 
-impl<T: Storage + Clock + Console + Control + Speaker + Input> Host for T {}
+/// 画面の出力先。
+pub trait Screen {
+    /// 見せた画面を受け取る。
+    fn frame(&mut self, frame: Frame);
+}
+
+/// 互換層からホストへの、ゲストへ何も返さない出力。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Output {
+    /// 音。
+    Sound(Sound),
+    /// 画面。
+    Frame(Frame),
+}
+
+/// 出力をホストへ渡す。
+pub fn deliver<H: Speaker + Screen + ?Sized>(host: &mut H, output: Output) {
+    match output {
+        Output::Sound(sound) => host.sound(sound),
+        Output::Frame(frame) => host.frame(frame),
+    }
+}
+
+/// 実行に要るホストの機能の組。
+pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Input {}
+
+impl<T: Storage + Clock + Console + Control + Speaker + Screen + Input> Host for T {}

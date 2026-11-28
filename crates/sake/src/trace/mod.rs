@@ -26,7 +26,7 @@ use sha2::{Digest, Sha256};
 
 use crate::end::End;
 use crate::host::{FileToken, Host, HostPath, InputEvent, OpenHow, Opened, StorageError, Stream, Transfer};
-use crate::run::{Options, Outcome, run};
+use crate::run::{Options, Outcome, Speakers, run};
 
 /// 記録の形式の版。
 pub const FORMAT: &str = "sake-trace 1";
@@ -169,19 +169,21 @@ pub struct Header {
     pub step_limit: u64,
     /// kome の資源の上限 (`Debug` の形)。
     pub limits: String,
+    /// 音の出力装置。
+    pub speakers: Speakers,
 }
 
 impl Header {
     /// `exe` を `options` で実行する記録の形。
     #[must_use]
     pub fn new(exe: &[u8], options: Options) -> Header {
-        Header { runtime: runtime(), image: image_hash(exe), step_limit: options.step_limit, limits: format!("{:?}", options.limits) }
+        Header { runtime: runtime(), image: image_hash(exe), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers }
     }
 
     /// 記録した設定。kome の資源の上限は既定の値だけを記録から戻せる (それ以外は、再生する側が
     /// 同じ設定を渡し、[`check`] が照合する)。
     pub fn options(&self) -> Result<Options, ReplayError> {
-        let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT };
+        let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT, speakers: self.speakers };
         if format!("{:?}", options.limits) == self.limits { Ok(options) } else { Err(ReplayError::Options) }
     }
 }

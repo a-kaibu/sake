@@ -5,7 +5,7 @@ use kome::{Prot, Resource};
 
 use super::draw::{bit_blt, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb};
-use super::{Bitmap, Brush, Dc, Dib, Hgdi, Object};
+use super::{Bitmap, Brush, Dc, Dib, Hgdi, Object, Surface};
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -65,14 +65,15 @@ fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1
     if dc != 0 {
         return Err(unsupported("CreateCompatibleDC", "画面以外の DC と互換の DC"));
     }
-    let state = Dc { bitmap: win.gdi.default_bitmap(), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None };
+    let state = Dc { surface: Surface::Bitmap(win.gdi.default_bitmap()), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None };
     let handle = win.gdi.insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
 fn delete_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     let state = dc_of(win, "DeleteDC", dc)?;
-    win.gdi.set_owner(state.bitmap, None);
+    let bitmap = state.bitmap().ok_or(unsupported("DeleteDC", "ウィンドウの DC (ReleaseDC・EndPaint で返す)"))?;
+    win.gdi.set_owner(bitmap, None);
     win.gdi.remove(Hgdi(dc));
     Ok(Reply::Return(TRUE))
 }
@@ -143,20 +144,21 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
             true
         }
         Some(Object::Brush(_)) => false,
-        Some(Object::Dc(_) | Object::WindowDc(_)) | None => return Err(unsupported(API, "選べないハンドル")),
+        Some(Object::Dc(_)) | None => return Err(unsupported(API, "選べないハンドル")),
     };
     let old = if selects_bitmap {
-        win.gdi.set_owner(current.bitmap, None);
+        let selected = current.bitmap().ok_or(unsupported(API, "ウィンドウの DC へのビットマップ"))?;
+        win.gdi.set_owner(selected, None);
         if !win.gdi.is_stock(object) {
             win.gdi.set_owner(object, Some(dc));
         }
-        current.bitmap
+        selected
     } else {
         current.brush
     };
     let state = win.gdi.dc_mut(dc).ok_or(state("選んだ DC が無い"))?;
     if selects_bitmap {
-        state.bitmap = object;
+        state.surface = Surface::Bitmap(object);
     } else {
         state.brush = object;
     }
@@ -172,7 +174,7 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
     }
     match win.gdi.get(object) {
         None => return Ok(Reply::Return(FALSE)),
-        Some(Object::Dc(_) | Object::WindowDc(_)) => return Err(unsupported(API, "DC のハンドル")),
+        Some(Object::Dc(_)) => return Err(unsupported(API, "DC のハンドル")),
         Some(Object::Bitmap(_, Some(_))) => return Err(unsupported(API, "DC に選んであるビットマップ")),
         Some(Object::Brush(_)) if win.gdi.brush_in_use(object) => return Err(unsupported(API, "DC に選んであるブラシ")),
         Some(Object::Bitmap(_, None) | Object::Brush(_)) => {}
@@ -220,14 +222,14 @@ fn get_stock_object(win: &mut Windows, _: &mut Env<'_>, _: At, [index]: [u32; 1]
 
 /// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
 fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
-    let state = dc_of(win, api, dc)?;
-    let dib = win.gdi.dib_of(&state).ok_or(unsupported(api, "色表の無い DIB"))?;
+    let current = dc_of(win, api, dc)?;
+    let dib = win.gdi.dib_of(&current).ok_or(unsupported(api, "色表の無い DIB"))?;
     if dib.layout.depth() != Depth::Indexed8 {
         return Err(unsupported(api, "色表の無い DIB"));
     }
     let first = host_len(start);
     let end = first.checked_add(host_len(count)).filter(|end| *end <= dib.palette.len()).ok_or(unsupported(api, "色表を超える範囲"))?;
-    Ok((state.bitmap, first, end))
+    Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
 }
 
 fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {

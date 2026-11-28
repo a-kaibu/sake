@@ -238,6 +238,87 @@ impl Area {
     }
 }
 
+impl Area {
+    /// `cut` に重ならない部分 (互いに重ならない 4 つまでの矩形。上・下の帯と、その間の左・右)。
+    #[must_use]
+    pub fn subtract(self, cut: Area) -> Vec<Area> {
+        let overlap = self.intersect(cut);
+        if overlap.is_empty() {
+            return if self.is_empty() { Vec::new() } else { vec![self] };
+        }
+        let pieces = [
+            Area { left: self.left, top: self.top, right: self.right, bottom: overlap.top },
+            Area { left: self.left, top: overlap.bottom, right: self.right, bottom: self.bottom },
+            Area { left: self.left, top: overlap.top, right: overlap.left, bottom: overlap.bottom },
+            Area { left: overlap.right, top: overlap.top, right: self.right, bottom: overlap.bottom },
+        ];
+        pieces.into_iter().filter(|piece| !piece.is_empty()).collect()
+    }
+}
+
+/// 互いに重ならない空でない矩形の組 (更新の領域と描く範囲)。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Region(Vec<Area>);
+
+impl Region {
+    /// 一つの矩形の領域 (空なら空の領域)。
+    #[must_use]
+    pub fn rect(area: Area) -> Region {
+        Region(if area.is_empty() { Vec::new() } else { vec![area] })
+    }
+
+    /// 矩形 (互いに重ならない)。
+    #[must_use]
+    pub fn areas(&self) -> &[Area] {
+        &self.0
+    }
+
+    /// 空か。
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// `area` を足す (既にある部分は足さない)。
+    pub fn add(&mut self, area: Area) {
+        let mut pieces = Region::rect(area).0;
+        for existing in &self.0 {
+            pieces = pieces.into_iter().flat_map(|piece| piece.subtract(*existing)).collect();
+        }
+        self.0.extend(pieces);
+    }
+
+    /// `area` との重なり。
+    #[must_use]
+    pub fn intersect(&self, area: Area) -> Region {
+        Region(self.0.iter().map(|part| part.intersect(area)).filter(|part| !part.is_empty()).collect())
+    }
+
+    /// 二つの領域の重なり。
+    #[must_use]
+    pub fn intersect_region(&self, other: &Region) -> Region {
+        Region(other.0.iter().flat_map(|area| self.intersect(*area).0).collect())
+    }
+
+    /// 囲む矩形。空なら `None`。
+    #[must_use]
+    pub fn bounds(&self) -> Option<Area> {
+        let first = *self.0.first()?;
+        Some(self.0.iter().fold(first, |all, area| Area {
+            left: all.left.min(area.left),
+            top: all.top.min(area.top),
+            right: all.right.max(area.right),
+            bottom: all.bottom.max(area.bottom),
+        }))
+    }
+
+    /// 点を含むか。
+    #[must_use]
+    pub fn contains(&self, x: i64, y: i64) -> bool {
+        self.0.iter().any(|area| area.contains(x, y))
+    }
+}
+
 /// DIB の大きさと行の並び。作るときに行の幅と全体の大きさが 32 ビットに収まることを確かめる。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Layout {

@@ -11,6 +11,9 @@ cd "$(dirname "$0")/../.."
 
 # 実機と比べるゲスト。guest/ の全ての .golden がここにある (sake-lint の golden-on-windows)。
 guests=(headless window gdi audio input gui)
+# sake (実ホスト) へ渡す設定。CI の Windows には音の装置が無いので、音の装置の有無で出力の変わる
+# gui は装置を無くして比べる。
+declare -A options=([gui]="--speakers none")
 
 out="target/guest"
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
@@ -47,7 +50,8 @@ fi
 cargo build -q --locked --release -p sake
 for name in "${guests[@]}"; do
     set +e
-    timeout 120 target/release/sake run "$out/$name.exe" > "target/sake-$name.txt"
+    # shellcheck disable=SC2086
+    timeout 120 target/release/sake run "$out/$name.exe" ${options[$name]:-} > "target/sake-$name.txt"
     code=$?
     set -e
     check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code"

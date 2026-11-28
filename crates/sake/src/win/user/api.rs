@@ -2,6 +2,7 @@
 
 use super::defproc::def_window_proc_a;
 use super::input_api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
+use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
 use super::msg::{dispatch_message_a, get_message_a, kill_timer, peek_message_a, post_message_a, post_quit_message, send_message_a, set_timer};
 use super::{Class, Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
@@ -15,7 +16,7 @@ use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 28] = [
+pub static APIS: [Api; 34] = [
     api!("user32", "RegisterClassA", register_class_a, 1),
     api!("user32", "UnregisterClassA", unregister_class_a, 2),
     api!("user32", "CreateWindowExA", create_window_ex_a, 12),
@@ -44,6 +45,12 @@ pub static APIS: [Api; 28] = [
     api!("user32", "GetKeyState", get_key_state, 1),
     api!("user32", "GetAsyncKeyState", get_async_key_state, 1),
     api!("user32", "TranslateMessage", translate_message, 1),
+    api!("user32", "GetDC", get_dc, 1),
+    api!("user32", "ReleaseDC", release_dc, 2),
+    api!("user32", "BeginPaint", begin_paint, 2),
+    api!("user32", "EndPaint", end_paint, 2),
+    api!("user32", "InvalidateRect", invalidate_rect, 3),
+    api!("user32", "UpdateWindow", update_window, 1),
 ];
 
 /// WM_NULL。
@@ -245,7 +252,11 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         extra: vec![0; usize::try_from(extra).unwrap_or(0)],
         life: Life::Creating,
         visible: false,
-        paint: false,
+        update: crate::win::gdi::surface::Region::default(),
+        erase: false,
+        unerased: false,
+        surface: Vec::new(),
+        drawn: false,
     };
     win.user.windows.insert(hwnd, window);
     win.user.creating.insert(hwnd, args);

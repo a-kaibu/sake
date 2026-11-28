@@ -15,6 +15,7 @@ use super::{Hwnd, Message, Point, millis};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
+use crate::win::gdi::surface::{Area, Region};
 use crate::win::{Env, Windows, state};
 
 /// 画面の大きさ (Windows 実機の CI の画面と同じ 1024×768)。カーソルは中央から始まる。
@@ -387,14 +388,17 @@ pub fn apply(win: &mut Windows, env: &mut Env<'_>, effect: Effect) -> Result<(),
         Effect::Show(hwnd) => {
             let window = win.user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
             window.visible = true;
-            window.paint = true;
+            let (width, height) = window.client.size();
+            window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
+            window.erase = true;
             window.style |= super::api::WS_VISIBLE;
             win.user.desktop.raise(hwnd);
         }
         Effect::Hide(hwnd) => {
             let window = win.user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
             window.visible = false;
-            window.paint = false;
+            window.update = Region::default();
+            window.erase = false;
             window.style &= !super::api::WS_VISIBLE;
             win.user.desktop.zorder.retain(|entry| *entry != hwnd);
         }
@@ -404,6 +408,11 @@ pub fn apply(win: &mut Windows, env: &mut Env<'_>, effect: Effect) -> Result<(),
         }
         Effect::Deactivate => win.user.desktop.active = None,
         Effect::Arranged => mouse_move(win, env)?,
+        Effect::Validate(hwnd) => {
+            if let Some(window) = win.user.windows.get_mut(&hwnd) {
+                window.update = Region::default();
+            }
+        }
     }
     Ok(())
 }

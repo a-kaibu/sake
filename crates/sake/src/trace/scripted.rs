@@ -12,7 +12,7 @@ use kome::{Instant, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,6 +192,11 @@ impl Input for Scripted {
     fn next_input(&mut self) -> Option<Instant> {
         self.inputs.front().map(|(due, _)| *due)
     }
+}
+
+impl Screen for Scripted {
+    // 画面はゲストへ何も返さないので、縮小の台本では捨てる。
+    fn frame(&mut self, _frame: Frame) {}
 }
 
 impl Speaker for Scripted {

@@ -95,8 +95,8 @@ pub struct Env<'a> {
     pub storage: &'a mut dyn Storage,
     /// まだホストへ出していない要求の中身。
     pub outgoing: &'a mut BTreeMap<IoId, Outgoing>,
-    /// まだホストへ渡していない音。
-    pub sounds: &'a mut Vec<crate::host::Sound>,
+    /// まだホストへ渡していない出力 (音と画面)。
+    pub outputs: &'a mut Vec<crate::host::Output>,
 }
 
 impl Env<'_> {
@@ -296,7 +296,7 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
-    pub fn start(env: &mut Env<'_>, image: &Image) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: &Image, speakers: crate::run::Speakers) -> Result<Windows, End> {
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         // 利用者が使えない範囲を、内容の無い予約で塞ぐ。
@@ -328,7 +328,7 @@ impl Windows {
             image_base: 0,
             user: user::User::default(),
             gdi: gdi::Gdi::default(),
-            winmm: winmm::Winmm::default(),
+            winmm: winmm::Winmm::new(speakers),
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let base = load::place(env, process, image, |import| win.bind(import))?;

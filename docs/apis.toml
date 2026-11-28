@@ -231,7 +231,7 @@ verified = ["window.golden: iswindow"]
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はウィンドウの中なら HTCLIENT、外なら HTNOWHERE。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は描き直しを済ませて 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED は位置と大きさが変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・WM_NCCALCSIZE (枠の無いポップアップなので長方形を変えない)・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はウィンドウの中なら HTCLIENT、外なら HTNOWHERE。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED は位置と大きさが変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・WM_NCCALCSIZE (枠の無いポップアップなので長方形を変えない)・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
     "上に挙げていない WM_USER より下のメッセージ",
     "資源の番号の題名",
@@ -379,7 +379,7 @@ module = "user32"
 name = "SetCursorPos"
 args = 2
 contract = "画面 (1024×768) の中へ切り詰めてカーソルを動かし、下のウィンドウへ WM_MOUSEMOVE を積んで TRUE。"
-unsupported = ["位置の変わらない SetCursorPos"]
+unsupported = ["ウィンドウの上で位置の変わらない SetCursorPos"]
 verified = ["input.golden: cursor.set, cursor.x, cursor.y"]
 
 [[api]]
@@ -437,6 +437,54 @@ unsupported = ["WM_SYSKEYDOWN・WM_SYSKEYUP", "256 以上の仮想キー", "ASCI
 verified = ["input.golden: translate"]
 
 [[api]]
+module = "user32"
+name = "GetDC"
+args = 1
+contract = "呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。"
+unsupported = ["画面の DC (hWnd が NULL)", "無いウィンドウ", "別のスレッドのウィンドウ"]
+verified = ["gui.golden: pixels.show, direct.pixel"]
+
+[[api]]
+module = "user32"
+name = "ReleaseDC"
+args = 2
+contract = "GetDC の DC を消して 1 を返す。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
+unsupported = ["BeginPaint の DC", "別のウィンドウの DC", "GetDC で得ていない DC"]
+verified = ["gui.golden: release, direct.release, apart.release"]
+
+[[api]]
+module = "user32"
+name = "BeginPaint"
+args = 2
+contract = "更新の領域を空にし、その領域だけへ描く DC を返す (離れた二つの矩形の間は描かない)。消去を求められていれば (見せたとき、InvalidateRect の bErase) WM_ERASEBKGND をその DC で送る。PAINTSTRUCT の hdc・fErase・rcPaint (更新の領域を囲む矩形)・fRestore (0)・fIncUpdate (0) を書く。fErase は最後の WM_ERASEBKGND が 0 を返したか (消すまで立ったまま。bErase の無い InvalidateRect の後も)。"
+unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ"]
+verified = ["gui.golden: paint, paint.blt"]
+
+[[api]]
+module = "user32"
+name = "EndPaint"
+args = 2
+contract = "BeginPaint の DC を消して TRUE。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
+unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "GetDC の DC", "別のウィンドウの BeginPaint の DC", "BeginPaint で得ていない DC"]
+verified = ["gui.golden: paint.end"]
+
+[[api]]
+module = "user32"
+name = "InvalidateRect"
+args = 3
+contract = "矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。"
+unsupported = ["全てのウィンドウ (hWnd が NULL)", "無いウィンドウ", "別のスレッドのウィンドウ", "隠れたウィンドウ"]
+verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second"]
+
+[[api]]
+module = "user32"
+name = "UpdateWindow"
+args = 1
+contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。無ければ何も送らずに TRUE。"
+unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ"]
+verified = ["gui.golden: update, update.again, apart.update"]
+
+[[api]]
 module = "gdi32"
 name = "CreateCompatibleDC"
 args = 1
@@ -453,6 +501,7 @@ args = 1
 contract = "DC を消して TRUE。選んでいたビットマップは選ばれていない状態に戻る。"
 unsupported = [
     "DC でないハンドル",
+    "ウィンドウの DC (ReleaseDC・EndPaint で返す)",
 ]
 verified = ["gdi.golden: delete.dc, delete.dc.first, delete.dc.other"]
 
@@ -484,6 +533,7 @@ unsupported = [
     "DC でないハンドル",
     "別の DC に選んであるビットマップ",
     "選べないハンドル",
+    "ウィンドウの DC へのビットマップ",
 ]
 verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept"]
 
@@ -697,15 +747,15 @@ verified = ["audio.golden: (function.call の main で、通知の手続きの�
 module = "winmm"
 name = "waveOutGetNumDevs"
 args = 0
-contract = "1 (sake の仮想の出力装置)。"
+contract = "仮想の出力装置 (Options の speakers が Virtual) なら 1、装置が無ければ (None) 0。"
 unsupported = []
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["gui.golden: sound.devices"]
 
 [[api]]
 module = "winmm"
 name = "waveOutOpen"
 args = 6
-contract = "調べる順は、出力先の NULL (MMSYSERR_INVALPARAM)、装置の番号 (WAVE_MAPPER と 0 の他は MMSYSERR_BADDEVICEID)、形式 (PCM の 8・16 ビット、1・2 チャンネル、nBlockAlign と nAvgBytesPerSec が合わなければ WAVERR_BADFORMAT)。WAVE_FORMAT_QUERY は形式を確かめるだけ。開くと通知のスレッドを作り、WOM_OPEN を通知する (CALLBACK_FUNCTION は呼んだスレッドで手続きを呼ぶ)。"
+contract = "調べる順は、出力先の NULL (MMSYSERR_INVALPARAM)、装置の番号 (WAVE_MAPPER と 0 の他と、装置が無ければ全てが MMSYSERR_BADDEVICEID)、形式 (PCM の 8・16 ビット、1・2 チャンネル、nBlockAlign と nAvgBytesPerSec が合わなければ WAVERR_BADFORMAT)。WAVE_FORMAT_QUERY は形式を確かめるだけ。開くと通知のスレッドを作り、WOM_OPEN を通知する (CALLBACK_FUNCTION は呼んだスレッドで手続きを呼ぶ)。"
 unsupported = [
     "WAVE_ALLOWSYNC・WAVE_MAPPED・WAVE_FORMAT_DIRECT の指定",
     "読めない WAVEFORMATEX",
@@ -716,7 +766,7 @@ unsupported = [
     "知らない種類の通知",
     "書けない HWAVEOUT の出力先",
 ]
-verified = ["audio.golden: (Windows 実機の出力の取り方を決めている途中。docs/plan.md の C3)"]
+verified = ["gui.golden: sound.open"]
 
 [[api]]
 module = "winmm"

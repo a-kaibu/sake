@@ -168,7 +168,7 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
 
 /// 描き直しの要る、見えるウィンドウの WM_PAINT (取り除かない。描き直すまで作り続ける)。
 fn paint(win: &Windows, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
-    let (hwnd, _) = win.user.windows.iter().find(|(hwnd, window)| window.thread == thread && window.visible && window.paint && filter.accepts(hwnd.0, WM_PAINT))?;
+    let (hwnd, _) = win.user.windows.iter().find(|(hwnd, window)| window.thread == thread && window.visible && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: millis(now), pt: win.user.desktop.cursor })
 }
 

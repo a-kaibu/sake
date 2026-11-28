@@ -21,7 +21,8 @@ use super::{Hwnd, input};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::gdi::{Hgdi, Object};
+use crate::win::gdi::Hgdi;
+use crate::win::gdi::surface::{Area, Region};
 use crate::win::{Env, Reply, Windows, state};
 
 /// WM_SETFOCUS。
@@ -62,7 +63,7 @@ pub enum Param {
     Value(u32),
     /// WINDOWPOS (引数はスタックに置いた中身のアドレス)。手続きが中身を変えたら扱わない。
     Pos(WindowPos),
-    /// 送る間だけのウィンドウの DC。
+    /// 送る間だけのウィンドウの DC (描ける範囲は更新の領域、無ければクライアントの全体)。
     Dc,
 }
 
@@ -71,6 +72,9 @@ pub enum Param {
 pub enum Check {
     /// 結果を使わない。
     Nothing,
+    /// WM_ERASEBKGND の結果: 消去の求めを済ませ、0 なら「背景を消していない」を立てる
+    /// (次の BeginPaint の fErase。Windows 実機 guest/gui.golden)。
+    Erase(Hwnd),
     /// 0 なら扱わない (変化を拒む結果)。
     ZeroUnsupported(&'static str),
 }
@@ -111,6 +115,8 @@ pub enum Effect {
     Deactivate,
     /// ウィンドウの並びが変わった: カーソルの下のウィンドウへ WM_MOUSEMOVE を作る。
     Arranged,
+    /// 更新の領域を空にする (描き直しを済ませた)。
+    Validate(Hwnd),
 }
 
 /// 列の段。
@@ -143,6 +149,8 @@ pub enum Done {
         /// 破棄の結果。
         done: u32,
     },
+    /// BeginPaint を終える (PAINTSTRUCT を書いて DC を返す)。
+    BeginPaint(super::paint::Painting),
 }
 
 /// 送ったメッセージの、戻りで確かめること。
@@ -176,10 +184,19 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
     if let Some(dc) = sent.dc {
         win.gdi.remove(dc);
     }
-    if let Check::ZeroUnsupported(case) = sent.check
-        && result == 0
-    {
-        return Err(unsupported(API, case));
+    match sent.check {
+        Check::Nothing => {}
+        Check::ZeroUnsupported(case) => {
+            if result == 0 {
+                return Err(unsupported(API, case));
+            }
+        }
+        Check::Erase(hwnd) => {
+            if let Some(window) = win.user.windows.get_mut(&hwnd) {
+                window.erase = false;
+                window.unerased = result == 0;
+            }
+        }
     }
     if let Some(pos) = sent.pos
         && contents.first().is_none_or(|bytes| *bytes != pos.bytes())
@@ -224,6 +241,12 @@ fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply,
     }
 }
 
+/// ウィンドウのクライアントの全体 (クライアントの座標)。
+pub(super) fn window_bounds(win: &Windows, hwnd: Hwnd) -> Result<Area, End> {
+    let (width, height) = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
+    Ok(Area::at(0, 0, i64::from(width), i64::from(height)))
+}
+
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
 fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Reply>, End> {
     let Some(window) = win.user.window(send.hwnd.0) else { return Ok(None) };
@@ -238,7 +261,9 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 Arg::Block(value.bytes())
             }
             Param::Dc => {
-                let handle = win.gdi.insert(Object::WindowDc(send.hwnd)).ok_or(End::Limit(kome::Resource::Objects))?;
+                let update = win.user.window(send.hwnd.0).map(|window| window.update.clone()).unwrap_or_default();
+                let system = if update.is_empty() { Region::rect(window_bounds(win, send.hwnd)?) } else { update };
+                let handle = win.gdi.window_dc(send.hwnd, system).ok_or(End::Limit(kome::Resource::Objects))?;
                 dc = Some(handle);
                 Arg::Value(handle.0)
             }
@@ -277,5 +302,6 @@ fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, done: Done) ->
         Done::Value(value) => Ok(Reply::Return(value)),
         Done::Retrieve(retrieve) => super::retrieve::retrieve_with(win, env, thread, retrieve),
         Done::Destroy { hwnd, done } => super::api::destroy_hidden(win, hwnd, done),
+        Done::BeginPaint(painting) => super::paint::begin_paint_done(win, env, painting),
     }
 }

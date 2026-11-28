@@ -16,7 +16,7 @@ use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, End, Exception, Unsupported};
 use crate::guest::len64;
-use crate::host::{Finished, Host, Sound, Ticket, Transfer};
+use crate::host::{Finished, Host, Output, Ticket, Transfer};
 use crate::mem::{Backings, Memory};
 use crate::pe;
 use crate::win::error::{
@@ -32,11 +32,40 @@ pub struct Options {
     pub step_limit: u64,
     /// kome の資源の上限。一度に実行権を借りて実行する命令の数 (`quantum`) もここで決める。
     pub limits: Limits,
+    /// 音の出力装置 (ゲストの waveOutGetNumDevs と waveOutOpen が見る)。
+    pub speakers: Speakers,
+}
+
+/// ゲストから見える音の出力装置。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Speakers {
+    /// 仮想の装置が一つ (鳴らした音はホストの Speaker へ渡す)。
+    #[default]
+    Virtual,
+    /// 装置が無い (音の装置の無い機械。CI の Windows 実機と同じ)。
+    None,
+}
+
+impl Speakers {
+    /// 記録の形の名前。
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Speakers::Virtual => "virtual",
+            Speakers::None => "none",
+        }
+    }
+
+    /// 記録の形の名前から。
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Speakers> {
+        [Speakers::Virtual, Speakers::None].into_iter().find(|speakers| speakers.name() == name)
+    }
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual }
     }
 }
 
@@ -143,7 +172,7 @@ struct Runtime<'h, H: Host> {
     executor: &'h mut dyn Executor,
     outgoing: BTreeMap<IoId, Outgoing>,
     /// 互換層が鳴らし、まだホストへ渡していない音。
-    sounds: Vec<Sound>,
+    outputs: Vec<Output>,
     in_flight: BTreeMap<IoId, InFlight>,
     /// kome の時刻がホストの時刻に追いついていない (期限が一度に処理しきれなかった)。
     behind: bool,
@@ -167,13 +196,13 @@ pub fn run_with<H: Host>(host: &mut H, executor: &mut dyn Executor, exe: &[u8], 
         Ok(kernel) => kernel,
         Err(error) => return early(host, End::from(error)),
     };
-    let mut runtime = Runtime { kernel, backings: Backings::default(), host, executor, outgoing: BTreeMap::new(), sounds: Vec::new(), in_flight: BTreeMap::new(), behind: false, steps: 0, options };
+    let mut runtime = Runtime { kernel, backings: Backings::default(), host, executor, outgoing: BTreeMap::new(), outputs: Vec::new(), in_flight: BTreeMap::new(), behind: false, steps: 0, options };
     let end = runtime.start(&image).and_then(|mut win| runtime.drive(&mut win));
     let end = match end {
         Ok(end) | Err(end) => end,
     };
-    for sound in runtime.sounds.drain(..) {
-        runtime.host.sound(sound);
+    for output in runtime.outputs.drain(..) {
+        crate::host::deliver(runtime.host, output);
     }
     Outcome { end, steps: runtime.steps, time: runtime.kernel.now(), peak_guest_bytes: runtime.backings.peak_bytes() }
 }
@@ -199,7 +228,7 @@ fn exception(eip: u32, trap: Trap) -> Result<Exception, End> {
 
 impl<H: Host> Runtime<'_, H> {
     fn env(&mut self) -> Env<'_> {
-        Env { kernel: &mut self.kernel, backings: &mut self.backings, storage: &mut *self.host, outgoing: &mut self.outgoing, sounds: &mut self.sounds }
+        Env { kernel: &mut self.kernel, backings: &mut self.backings, storage: &mut *self.host, outgoing: &mut self.outgoing, outputs: &mut self.outputs }
     }
 
     /// kome の時刻をホストの時刻まで進める。期限が残れば、Effect を処理してから続きを進める。
@@ -211,14 +240,15 @@ impl<H: Host> Runtime<'_, H> {
 
     fn start(&mut self, image: &pe::Image) -> Result<Windows, End> {
         self.advance()?;
-        Windows::start(&mut self.env(), image)
+        let speakers = self.options.speakers;
+        Windows::start(&mut self.env(), image, speakers)
     }
 
     /// 終わるまで回す。
     fn drive(&mut self, win: &mut Windows) -> Result<End, End> {
         loop {
-            for sound in self.sounds.drain(..) {
-                self.host.sound(sound);
+            for output in self.outputs.drain(..) {
+                crate::host::deliver(self.host, output);
             }
             if let Some(end) = self.drain(win)? {
                 return Ok(end);

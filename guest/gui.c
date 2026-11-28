@@ -376,6 +376,7 @@ void entry(void) {
     line("sound.devices", waveOutGetNumDevs());
     key('S');
     pump("after.sound");
+    pump("after.sound.done");
 
     line("destroy", (DWORD)DestroyWindow(window));
     while (GetMessageA(&msg, NULL, 0, 0) > 0) {
