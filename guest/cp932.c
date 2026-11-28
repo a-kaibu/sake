@@ -401,6 +401,52 @@ static void contracts(void) {
     api_text("wc.bad_flags", WideCharToMultiByte(CP, 0x8, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
     SetLastError(0);
     api_text("wc.bad_code_page", WideCharToMultiByte(12345, 0, unicode, -1, (char *)text, 32, NULL, NULL), text, 0, 0);
+    /* フラグの一つずつ。 */
+    {
+        static const DWORD MB_FLAGS[] = {0x1, 0x2, 0x4, 0x9, 0x10, 0x20, 0x40, 0x80, 0x100, 0x80000000u};
+        static const DWORD WC_FLAGS[] = {0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x480, 0x800, 0x80000000u};
+        for (i = 0; i < (int)(sizeof(MB_FLAGS) / sizeof(MB_FLAGS[0])); i++) {
+            add("api.mb.flags.");
+            add_hex(MB_FLAGS[i], 8);
+            add("=");
+            SetLastError(0);
+            add_wide(MultiByteToWideChar(CP, MB_FLAGS[i], sjis, -1, wide, 16), wide);
+            end_row();
+        }
+        for (i = 0; i < (int)(sizeof(WC_FLAGS) / sizeof(WC_FLAGS[0])); i++) {
+            int count;
+            add("api.wc.flags.");
+            add_hex(WC_FLAGS[i], 8);
+            add("=");
+            used = 7;
+            SetLastError(0);
+            count = WideCharToMultiByte(CP, WC_FLAGS[i], odd, -1, (char *)text, 32, NULL, &used);
+            if (count <= 0) {
+                add("e");
+                add_hex(GetLastError(), 4);
+            } else {
+                add_encoded(count, text, 0);
+                add(" used=");
+                add_hex((DWORD)used, 8);
+            }
+            end_row();
+        }
+    }
+    /* 既定のコードページの名前 (CP_ACP・CP_OEMCP・CP_MACCP・CP_THREAD_ACP) と、他のコードページの有無。 */
+    {
+        static const DWORD PAGES[] = {0, 1, 2, 3, 42, 437, 850, 936, 949, 950, 1252, 20932, 50220, 51932, 65000, 65001};
+        for (i = 0; i < (int)(sizeof(PAGES) / sizeof(PAGES[0])); i++) {
+            CPINFO info;
+            add("api.page.");
+            add_hex(PAGES[i], 4);
+            add("=");
+            SetLastError(0);
+            add_hex((DWORD)GetCPInfo(PAGES[i], &info), 1);
+            add(" ");
+            add_hex(GetLastError(), 4);
+            end_row();
+        }
+    }
     SetLastError(0);
     api_wide("lead.bad_code_page", IsDBCSLeadByteEx(12345, 0x81), wide, 0);
     {
