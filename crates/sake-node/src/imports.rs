@@ -14,6 +14,7 @@ unsafe extern "C" {
     fn host_console(stream: u32, data: *const u8, len: usize) -> i32;
     fn jit_instantiate(wasm: *const u8, len: usize) -> i32;
     fn jit_call(module: i32, state: *mut u8, budget: u64) -> i32;
+    fn jit_release(module: i32);
 }
 
 /// ファイルを開く。`path` は名前を 0 で区切った道筋。成功なら (番号、在ったか)、失敗なら
@@ -71,6 +72,13 @@ pub fn console(stream: u32, data: &[u8]) -> i32 {
 pub fn instantiate(wasm: &[u8]) -> i32 {
     // SAFETY: JavaScript は `wasm` の `wasm.len()` バイトを読むだけである。
     unsafe { jit_instantiate(wasm.as_ptr(), wasm.len()) }
+}
+
+/// ブロックの module を返す。JavaScript は `WebAssembly.Instance` への参照を消し、番号を次の
+/// module に使い直す。
+pub fn release(module: i32) {
+    // SAFETY: 指し先を渡さない。
+    unsafe { jit_release(module) }
 }
 
 /// 状態の記憶。JavaScript が 4 バイトずつ写せるよう、4 バイトの境に置く。

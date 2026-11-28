@@ -310,4 +310,10 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
         }
         Generation { map: map.get(), contents }
     }
+
+    /// 実行の識別 (ホストが実行ごとに出す) とプロセス。
+    fn space(&self) -> sake_wasm::dispatch::Space {
+        let process = (u64::from(self.process.slot()) << 32) | u64::from(self.process.generation());
+        sake_wasm::dispatch::Space(self.process.issuer().get(), process)
+    }
 }

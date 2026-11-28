@@ -146,6 +146,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
         };
         let mut host = host;
+        let mut executor = executor;
+        executor.begin();
         let instance = host.begin();
         let kernel = match Kernel::new(instance, options.limits) {
             Ok(kernel) => kernel,

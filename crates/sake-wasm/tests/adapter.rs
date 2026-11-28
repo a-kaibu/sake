@@ -5,7 +5,9 @@
 #[cfg(test)]
 mod adapter {
     use proptest::prelude::*;
-    use sake_wasm::abi::{Import, SCRATCH, Span, Stored};
+    use sake_cpu::exec::{Bus, MemFault};
+    use sake_wasm::abi::{Import, Running, SCRATCH, Span, Stored, Watch};
+    use sake_wasm::dispatch::{Backing, Generation, Space};
     use sake_wasm::adapter;
     use sake_wasm::helpers;
     use wasmi::{Caller, Engine, Instance, Linker, Memory, MemoryType, Module, Store, Val};
@@ -33,7 +35,35 @@ mod adapter {
 
     fn stored(ok: bool, addr: i32, len: i32) -> i32 {
         let written: Result<(), ()> = if ok { Ok(()) } else { Err(()) };
-        Stored::of(&written, addr.cast_unsigned(), len.cast_unsigned(), CODE).number()
+        let watch = Watch::new(&[(0, Generation::default())]).unwrap();
+        Stored::of(&written, addr.cast_unsigned(), len.cast_unsigned(), Running { span: CODE, watch }, &Unchanged).number()
+    }
+
+    /// 世代が変わらないメモリ (この試験は実行中のブロックの範囲だけを確かめる)。
+    struct Unchanged;
+
+    impl Bus for Unchanged {
+        fn load(&mut self, _: u32, _: &mut [u8]) -> Result<(), MemFault> {
+            Ok(())
+        }
+
+        fn fetch(&mut self, _: u32, _: &mut [u8]) -> Result<(), MemFault> {
+            Ok(())
+        }
+
+        fn store(&mut self, _: u32, _: &[u8]) -> Result<(), MemFault> {
+            Ok(())
+        }
+    }
+
+    impl Backing for Unchanged {
+        fn generation(&self, _: u32) -> Generation {
+            Generation::default()
+        }
+
+        fn space(&self) -> Space {
+            Space(0, 0)
+        }
     }
 
     fn window(len: usize) -> core::ops::Range<usize> {

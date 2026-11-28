@@ -1,8 +1,9 @@
-// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none]
+// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N]
 //
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
-// 記憶の大きさ) を JSON で書く。
+// 記憶の大きさ) を JSON で書く。--repeat N なら同じ実行を同じ Sake で N 回繰り返し (翻訳した
+// module を返し、空いた番号を使い直すことを確かめる)、最後の実行の値を書く。
 
 import fs from "node:fs";
 
@@ -10,14 +11,17 @@ import { Sake } from "./sake.mjs";
 
 const [wasm, exe, root, ...rest] = process.argv.slice(2);
 if (wasm === undefined || exe === undefined || root === undefined) {
-  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none]\n");
+  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N]\n");
   process.exit(2);
 }
 const translate = !rest.includes("--reference");
 const sake = new Sake(root);
 await sake.load(wasm);
 const speakers = rest.includes("--speakers") ? rest[rest.indexOf("--speakers") + 1] : "virtual";
-const result = sake.run(fs.readFileSync(exe), { translate, speakers });
+const repeat = rest.includes("--repeat") ? Number(rest[rest.indexOf("--repeat") + 1]) : 1;
+const image = fs.readFileSync(exe);
+let result = sake.run(image, { translate, speakers });
+for (let more = 1; more < repeat; more += 1) result = sake.run(image, { translate, speakers });
 if (process.env.SAKE_METRICS) {
   const milliseconds = (nanos) => Number(nanos) / 1e6;
   const metrics = {
@@ -39,6 +43,8 @@ if (process.env.SAKE_METRICS) {
     memory_calls: result.counts.memory,
     helper_calls: result.counts.helper,
     block_calls: result.counts.call,
+    live_blocks: sake.liveBlocks(),
+    block_slots: sake.blocks.length,
   };
   fs.writeFileSync(process.env.SAKE_METRICS, `${JSON.stringify(metrics, null, 2)}\n`);
 }

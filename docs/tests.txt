@@ -23,6 +23,7 @@ sake-lint tests::every_rule_detects_each_of_its_breakages
 sake-lint tests::rule_names_are_unique
 sake-lint tests::the_repository_is_clean
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
+sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
 sake-node::node node::the_audio_scenario_on_node_matches_windows
 sake-node::node node::the_ddraw_scenario_on_node_matches_windows
 sake-node::node node::the_gdi_scenario_on_node_matches_windows
@@ -45,6 +46,10 @@ sake-wasm::adapter adapter::arith_matches_helpers
 sake-wasm::adapter adapter::every_result_fits_its_field
 sake-wasm::adapter adapter::exports_every_import_with_its_type
 sake-wasm::adapter adapter::memory_matches_ram
+sake-wasm::differential cache::a_new_gate_inside_a_translated_block_is_respected
+sake-wasm::differential cache::a_write_through_an_alias_rewrites_the_running_block
+sake-wasm::differential cache::another_memory_with_the_same_generations_is_translated_again
+sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_within_the_limit
 sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference
 sake-wasm::differential kinds::random_programs_run_the_same_as_the_reference
 sake-wasm::differential kinds::the_generator_reaches_every_kind_of_instruction

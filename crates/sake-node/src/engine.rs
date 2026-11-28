@@ -8,24 +8,29 @@
 use core::cell::{Cell, RefCell};
 
 use sake_cpu::Cpu;
-use sake_cpu::exec::{Bus, MemFault};
-use sake_wasm::abi::{self, Span, Stored};
-use sake_wasm::dispatch::{Called, Engine};
+use sake_cpu::exec::MemFault;
+use std::collections::BTreeMap;
+
+use sake_wasm::abi::{self, Running, Stored};
+use sake_wasm::dispatch::{Backing, Called, Engine};
 
 use crate::imports;
 
 /// 受け渡しの領域の大きさ (abi の SCRATCH から先のバイト数と同じ)。
 pub const SCRATCH_LEN: usize = 32;
 
+/// アクセスの結果と、import が返す番号 (読み出しなら 0 か 1、書き込みなら [`Stored`] の番号)。
+type Accessed = (Result<(), MemFault>, i32);
+
 /// ブロックの呼び出しの間だけ貸したゲストのメモリ。
 #[derive(Clone, Copy)]
 struct Lent {
     /// `&mut B` から作った指し先。
     bus: *mut (),
-    /// `B` に戻してアクセスする関数。
-    access: fn(*mut (), bool, u32, &mut [u8]) -> Result<(), MemFault>,
+    /// `B` に戻してアクセスする関数。書き込みなら、その結果を [`Stored`] の番号にもする。
+    access: fn(*mut (), bool, u32, &mut [u8], Running) -> Accessed,
     /// 実行中のブロックの命令。
-    code: Span,
+    code: Running,
 }
 
 thread_local! {
@@ -35,14 +40,23 @@ thread_local! {
     pub static SCRATCH: RefCell<[u8; SCRATCH_LEN]> = const { RefCell::new([0; SCRATCH_LEN]) };
 }
 
-/// 貸した `bus` (型 `B`) でアクセスする。
-fn access<B: Bus>(bus: *mut (), load: bool, addr: u32, data: &mut [u8]) -> Result<(), MemFault> {
+/// 貸した `bus` (型 `B`) でアクセスする。結果と、`store` の結果の番号 (読み出しなら 0 か 1)。
+fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code: Running) -> Accessed {
     // SAFETY: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しが返る前に
     // LENT から外す。呼び出しの間、`&mut B` そのものは使わない (ブロックを呼んでいるだけ)。
     // 一つのスレッドで、呼び返しは入れ子にならない (メモリの import はブロックを呼ばない) ので、
     // ここで作る参照は唯一である。
     let bus = unsafe { &mut *bus.cast::<B>() };
-    if load { bus.load(addr, data) } else { bus.store(addr, data) }
+    if load {
+        let done = bus.load(addr, data);
+        let number = i32::from(done.is_err());
+        (done, number)
+    } else {
+        let done = bus.store(addr, data);
+        let wide = u32::try_from(data.len()).unwrap_or(u32::MAX);
+        let number = Stored::of(&done, addr, wide, code, bus).number();
+        (done, number)
+    }
 }
 
 /// ブロックのメモリの import (`load` なら読み、でなければ書く)。結果は `load` なら 0 か 1、
@@ -53,12 +67,11 @@ pub fn memory(load: bool, addr: u32, len: u32) -> i32 {
     SCRATCH.with(|scratch| {
         let Ok(mut scratch) = scratch.try_borrow_mut() else { return -1 };
         let Some(data) = scratch.get_mut(..len) else { return -1 };
-        let done = (lent.access)(lent.bus, load, addr, data);
+        let (done, number) = (lent.access)(lent.bus, load, addr, data, lent.code);
         if let Err(fault) = done {
             FAULT.with(|cell| cell.set(Some(fault)));
         }
-        let wide = u32::try_from(len).unwrap_or(u32::MAX);
-        if load { i32::from(done.is_err()) } else { Stored::of(&done, addr, wide, lent.code).number() }
+        number
     })
 }
 
@@ -96,20 +109,50 @@ pub fn store_word(addr: u32, len: u32, value: u32) -> i32 {
     if filled { memory(false, addr, len) } else { -1 }
 }
 
-/// V8 で動かす実行器。module は JavaScript の側の番号。
+/// V8 で動かす実行器。module は JavaScript の側の番号 (返した番号は JavaScript が次の module に
+/// 使い直し、`WebAssembly.Instance` への参照を消す)。
 #[derive(Debug, Default)]
-pub struct JsEngine;
+pub struct JsEngine {
+    /// 読み込んだ module の番号から、その Wasm のバイト数へ。
+    sizes: BTreeMap<i32, usize>,
+    /// 返されていない module の Wasm のバイト数の合計。
+    held: usize,
+}
 
-impl<B: Bus> Engine<B> for JsEngine {
+impl Drop for JsEngine {
+    /// 返されていない module も JavaScript に返す (実行器を捨てたら、JavaScript も参照を消す)。
+    fn drop(&mut self) {
+        for module in core::mem::take(&mut self.sizes).into_keys() {
+            imports::release(module);
+        }
+    }
+}
+
+impl<B: Backing> Engine<B> for JsEngine {
     type Module = i32;
     type Error = &'static str;
 
     fn instantiate(&mut self, wasm: &[u8]) -> Result<i32, &'static str> {
         let module = imports::instantiate(wasm);
-        if module < 0 { Err("V8 がブロックの module を読み込めなかった") } else { Ok(module) }
+        if module < 0 {
+            return Err("V8 がブロックの module を読み込めなかった");
+        }
+        self.sizes.insert(module, wasm.len());
+        self.held = self.held.saturating_add(wasm.len());
+        Ok(module)
     }
 
-    fn call(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Span) -> Result<Called, &'static str> {
+    fn release(&mut self, module: i32) {
+        let bytes = self.sizes.remove(&module).unwrap_or(0);
+        self.held = self.held.saturating_sub(bytes);
+        imports::release(module);
+    }
+
+    fn held(&self) -> usize {
+        self.held
+    }
+
+    fn call(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running) -> Result<Called, &'static str> {
         let mut state = imports::State(abi::encode(cpu));
         FAULT.with(|cell| cell.set(None));
         let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<B>, code };

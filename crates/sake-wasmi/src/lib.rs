@@ -9,9 +9,9 @@
 use core::fmt;
 
 use sake_cpu::Cpu;
-use sake_cpu::exec::{Bus, MemFault};
-use sake_wasm::abi::{self, Import, SCRATCH, STATE_LEN, Span, Stored};
-use sake_wasm::dispatch::{Called, Engine};
+use sake_cpu::exec::MemFault;
+use sake_wasm::abi::{self, Import, Running, SCRATCH, STATE_LEN, Stored};
+use sake_wasm::dispatch::{Backing, Called, Engine};
 use sake_wasm::helpers::{self, BadCall};
 pub use wasmi::Instance;
 use wasmi::{Caller, Error, FuncType, Linker, Memory, MemoryType, Module, Store, TypedResumableCall, Val, ValType};
@@ -60,11 +60,19 @@ impl From<wasmi::errors::LinkerError> for Failure {
 }
 
 /// wasmi の上の実行器。
+///
+/// 読み込んだ module は wasmi の Store (と Engine) が持ち、一つずつは解放できない。そこで、返されて
+/// いない module が無くなったら Store と Engine を作り直して全てを解放する。持っているバイト数
+/// ([`Engine::held`]) は、作り直してから読み込んだ module の合計である (返された分も含む)。
 pub struct Wasmi {
     engine: wasmi::Engine,
     linker: Linker<()>,
     store: Store<()>,
     memory: Memory,
+    /// 返されていない module の数。
+    live: usize,
+    /// 作り直してから読み込んだ module の Wasm のバイト数。
+    held: usize,
 }
 
 /// `value` を i32 として読む。
@@ -123,7 +131,7 @@ impl Wasmi {
                 | Import::Pushed => arith(import, params, results),
             })?;
         }
-        Ok(Wasmi { engine, linker, store, memory })
+        Ok(Wasmi { engine, linker, store, memory, live: 0, held: 0 })
     }
 
     fn scratch(&self, len: u32) -> Result<core::ops::Range<usize>, Failure> {
@@ -136,7 +144,7 @@ impl Wasmi {
     }
 
     /// 中断したアクセスにゲストのメモリで答え、`store` の結果を返す。
-    fn answer<B: Bus>(&mut self, access: Access, bus: &mut B, code: Span, fault: &mut Option<MemFault>) -> Result<i32, Failure> {
+    fn answer<B: Backing>(&mut self, access: Access, bus: &mut B, code: Running, fault: &mut Option<MemFault>) -> Result<i32, Failure> {
         let range = self.scratch(access.len)?;
         let written = if access.load {
             let mut buffer = vec![0; range.len()];
@@ -152,21 +160,38 @@ impl Wasmi {
         if let Err(error) = written {
             *fault = Some(error);
         }
-        Ok(if access.load { i32::from(written.is_err()) } else { Stored::of(&written, access.addr, access.len, code).number() })
+        Ok(if access.load { i32::from(written.is_err()) } else { Stored::of(&written, access.addr, access.len, code, bus).number() })
     }
 }
 
-impl<B: Bus> Engine<B> for Wasmi {
+impl<B: Backing> Engine<B> for Wasmi {
     type Module = Instance;
     type Error = Failure;
 
     fn instantiate(&mut self, wasm: &[u8]) -> Result<Instance, Failure> {
         wasmparser::Validator::new().validate_all(wasm).map_err(|error| Failure::Invalid(error.to_string()))?;
         let module = Module::new(&self.engine, wasm)?;
-        Ok(self.linker.instantiate_and_start(&mut self.store, &module)?)
+        let instance = self.linker.instantiate_and_start(&mut self.store, &module)?;
+        self.live = self.live.saturating_add(1);
+        self.held = self.held.saturating_add(wasm.len());
+        Ok(instance)
     }
 
-    fn call(&mut self, module: &Instance, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Span) -> Result<Called, Failure> {
+    fn release(&mut self, _module: Instance) {
+        self.live = self.live.saturating_sub(1);
+        if self.live == 0 && self.held > 0 {
+            // 作り直せなければ、持ったまま次に返されるのを待つ (held はそのまま数える)。
+            if let Ok(fresh) = Wasmi::new() {
+                *self = fresh;
+            }
+        }
+    }
+
+    fn held(&self) -> usize {
+        self.held
+    }
+
+    fn call(&mut self, module: &Instance, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running) -> Result<Called, Failure> {
         let state = abi::encode(cpu);
         self.memory.data_mut(&mut self.store).get_mut(..STATE_LEN).ok_or(Failure::State)?.copy_from_slice(&state);
         let run = module.get_typed_func::<i64, i32>(&self.store, "run")?;

@@ -159,6 +159,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[jit::direct_store, jit::own_status],
     },
     Rule {
+        id: "jit-cache",
+        about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
+        check: jit::jit_cache,
+        breaks: &[jit::kept_module, jit::ignored_gate, jit::one_space, jit::no_begin, jit::kept_instance],
+    },
+    Rule {
         id: "jit-tier",
         about: "最適化の段 (sake-wasm の tier.rs) は演算の import を呼ばず、メモリの読み書きの import だけを使う",
         check: jit::jit_tier,

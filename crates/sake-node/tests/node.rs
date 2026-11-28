@@ -78,6 +78,21 @@ mod node {
         assert!(number(&translated.metrics, "translated") > 0);
     }
 
+    /// 同じ Sake で翻訳した実行を繰り返しても、実行が終わるたびに module は全て JavaScript に
+    /// 返り、次の実行は空いた番号を使い直す (V8 の module の数は実行の数につれて増えない)。
+    #[test]
+    fn repeated_translated_runs_return_every_module_to_javascript() {
+        let dir = guests("repeat");
+        let once = run_args(&dir, "headless.exe", false, &[]);
+        let thrice = run_args(&guests("repeat-3"), "headless.exe", false, &["--repeat", "3"]);
+        let exit = i32::try_from(HEADLESS_EXIT).unwrap();
+        assert_eq!((once.code, thrice.code), (Some(exit), Some(exit)));
+        assert_eq!(number(&once.metrics, "live_blocks"), 0);
+        assert_eq!(number(&thrice.metrics, "live_blocks"), 0);
+        assert!(number(&once.metrics, "block_slots") > 0);
+        assert_eq!(number(&thrice.metrics, "block_slots"), number(&once.metrics, "block_slots"));
+    }
+
     #[test]
     fn the_window_scenario_on_node_matches_windows() {
         let dir = guests("window");

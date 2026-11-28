@@ -8,6 +8,9 @@ use crate::mem::Memory;
 /// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括
 /// (`sake_wasm::dispatch::Translator`)。どちらも [`exec::run`] と同じ契約で止まる。
 pub trait Executor {
+    /// 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨てる。
+    fn begin(&mut self);
+
     /// `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進める。
     ///
     /// # Errors
@@ -21,6 +24,8 @@ pub trait Executor {
 pub struct Reference;
 
 impl Executor for Reference {
+    fn begin(&mut self) {}
+
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
         Ok(exec::run(cpu, memory, Some(gate), budget))
     }
@@ -30,6 +35,10 @@ impl<E, M> Executor for sake_wasm::dispatch::Translator<E, M>
 where
     E: for<'a> sake_wasm::dispatch::Engine<Memory<'a>, Module = M>,
 {
+    fn begin(&mut self) {
+        self.forget::<Memory<'_>>();
+    }
+
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
         use sake_wasm::dispatch::Broken as Jit;
         sake_wasm::dispatch::Translator::run(self, cpu, memory, Some(gate), budget).map_err(|broken| match broken {
@@ -44,6 +53,10 @@ where
 
 /// 借りた実行器も実行器である ([`super::run_with`] は呼び出し側の実行器を借りる)。
 impl<E: Executor + ?Sized> Executor for &mut E {
+    fn begin(&mut self) {
+        (**self).begin();
+    }
+
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
         (**self).run(cpu, memory, gate, budget)
     }

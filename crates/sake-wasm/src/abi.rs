@@ -15,6 +15,8 @@ use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::inst::{MulDiv, Trap};
 use sake_cpu::Width;
 
+use crate::dispatch::{Backing, Generation};
+
 /// 汎用レジスタ 8 つ (`Reg::ALL` の順、4 バイトずつ)。
 pub const REGS: u32 = 0;
 /// EIP。
@@ -96,6 +98,43 @@ impl Span {
     }
 }
 
+/// 実行中のブロックが占める頁と、翻訳したときの世代 (二頁まで)。書き込みの後に世代が変わって
+/// いれば、どのアドレス (別名を含む) からの書き込みでも、ブロックの命令のバイトが変わったかも
+/// しれない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Watch {
+    first: (u32, Generation),
+    second: Option<(u32, Generation)>,
+}
+
+impl Watch {
+    /// 頁と世代の列から作る。三頁以上なら `None` (そのブロックは置かない)。
+    #[must_use]
+    pub fn new(pages: &[(u32, Generation)]) -> Option<Watch> {
+        match *pages {
+            [first] => Some(Watch { first, second: None }),
+            [first, second] => Some(Watch { first, second: Some(second) }),
+            [] | [_, _, _, ..] => None,
+        }
+    }
+
+    /// どれかの頁の世代が変わったか。
+    #[must_use]
+    pub fn changed<B: Backing + ?Sized>(&self, bus: &B) -> bool {
+        let moved = |(page, generation): (u32, Generation)| bus.generation(page) != generation;
+        moved(self.first) || self.second.is_some_and(moved)
+    }
+}
+
+/// 実行中のブロックの命令: 占めるバイトと、占める頁の世代。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Running {
+    /// 命令が占めるバイト。
+    pub span: Span,
+    /// 命令が占める頁の世代。
+    pub watch: Watch,
+}
+
 /// `store` の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stored {
@@ -122,13 +161,14 @@ impl Stored {
         }
     }
 
-    /// ホストが `addr` から `len` バイトを書いた結果 `written` を、実行中のブロック `code` に
-    /// 照らして `store` の結果にする。
+    /// ホストが `addr` から `len` バイトを `bus` へ書いた結果 `written` を、実行中のブロック
+    /// `code` に照らして `store` の結果にする。書いた所がブロックの命令と重なるか、ブロックの頁の
+    /// 世代が変わった (同じ実体を別のアドレスから書いた) なら [`Stored::Code`]。
     #[must_use]
-    pub const fn of<E>(written: &Result<(), E>, addr: u32, len: u32, code: Span) -> Stored {
+    pub fn of<E, B: Backing + ?Sized>(written: &Result<(), E>, addr: u32, len: u32, code: Running, bus: &B) -> Stored {
         match written {
             Err(_) => Stored::Fault,
-            Ok(()) if code.overlaps(addr, len) => Stored::Code,
+            Ok(()) if code.span.overlaps(addr, len) || code.watch.changed(bus) => Stored::Code,
             Ok(()) => Stored::Done,
         }
     }

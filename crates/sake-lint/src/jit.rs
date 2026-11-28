@@ -85,7 +85,7 @@ pub(crate) fn direct_store(repo: &mut Repo) {
 
 /// 自己試験: wasmi の実行器が `store` の結果を自分で作る。
 pub(crate) fn own_status(repo: &mut Repo) {
-    repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("Stored::of(&written, access.addr, access.len, code).number()", "i32::from(written.is_err())"));
+    repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("Stored::of(&written, access.addr, access.len, code, bus).number()", "i32::from(written.is_err())"));
 }
 
 /// 自己試験: `set_part_when` が条件の前に影を作らなくなる。
@@ -114,4 +114,66 @@ pub fn jit_tier(repo: &Repo, report: &mut Report) {
     if !repo.has(TIER) {
         report.add(TIER, 1, "最適化の段が無い");
     }
+}
+
+/// 翻訳の置き場。
+pub(crate) const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
+/// 置き場から項目を外す (または置き換える) 操作。
+const DROPS: [&str; 3] = ["self.blocks.remove(", "self.blocks.insert(", "take(&mut self.blocks)"];
+/// 置き場が守る約束 (行の断片) と、外したときに起きる誤り。
+const KEEPS: [(&str, &str, &str); 4] = [
+    (DISPATCH, "self.space != Some(bus.space())", "違うメモリを渡されても前のメモリで翻訳したコードを使う (Backing::space を比べる)"),
+    (DISPATCH, "entry.gate == gate", "境界 (Gate) が変わっても前の境界で翻訳したコードを使う"),
+    ("crates/sake/src/run.rs", "executor.begin();", "新しい実行が前の実行の翻訳したコードを使う (起動で Executor::begin を呼ぶ)"),
+    (crate::node::SAKE_MJS, "this.blocks[index] = undefined;", "返された module の Instance を JavaScript が持ち続ける (jit_release で参照を消す)"),
+];
+
+/// 置き場から外した module は必ず実行器へ返し、置き場はメモリ・境界・実行ごとに分かれる。
+pub fn jit_cache(repo: &Repo, report: &mut Report) {
+    let text = repo.text(DISPATCH);
+    let lines: Vec<&str> = text.lines().collect();
+    let mut start = 0usize;
+    for (at, line) in lines.iter().enumerate() {
+        if starts_fn(line) {
+            start = at;
+        }
+        if DROPS.iter().any(|drop| line.contains(drop)) {
+            // 関数の終わりは次の関数の始まり (無ければファイルの終わり)。
+            let end = lines.iter().enumerate().skip(at.saturating_add(1)).find(|(_, line)| starts_fn(line)).map_or(lines.len(), |(end, _)| end);
+            let released = lines.get(start..end).is_some_and(|body| body.iter().any(|line| line.contains("self.engine.release(")));
+            if !released {
+                report.add(DISPATCH, at.saturating_add(1), "置き場から外した module を self.engine.release で実行器へ返していない (実行器の保持量が増え続ける)");
+            }
+        }
+    }
+    for (path, keep, why) in KEEPS {
+        if !repo.text(path).contains(keep) {
+            report.add(path, 1, format!("`{keep}` が無い: {why}"));
+        }
+    }
+}
+
+/// 自己試験: 置き場から外した module を返さない。
+pub(crate) fn kept_module(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replacen("            self.engine.release(entry.module);\n        }\n    }", "        }\n    }", 1));
+}
+
+/// 自己試験: 境界を比べない。
+pub(crate) fn ignored_gate(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replace("entry.gate == gate && ", ""));
+}
+
+/// 自己試験: 違うメモリでも置き場を捨てない。
+pub(crate) fn one_space(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replace(&["self.space != ", "Some(bus.space())"].concat(), "false"));
+}
+
+/// 自己試験: 実行の始まりで置き場を捨てない。
+pub(crate) fn no_begin(repo: &mut Repo) {
+    repo.edit("crates/sake/src/run.rs", |text| text.replace(&["executor", ".begin();"].concat(), ""));
+}
+
+/// 自己試験: JavaScript が返された Instance を持ち続ける。
+pub(crate) fn kept_instance(repo: &mut Repo) {
+    repo.edit(crate::node::SAKE_MJS, |text| text.replace(&["this.blocks[index]", " = undefined;"].concat(), ""));
 }

@@ -4,26 +4,29 @@
 //! 翻訳できない命令 (読めない・解読できない) と、TF が立っているときの命令は、参照実行器の
 //! [`step`] が一つずつ実行する。どちらも止まる理由と状態は参照実行器そのものである。
 //!
-//! 翻訳したブロックの置き場 (コードキャッシュ) は、次の三つで古いコードを走らせない:
+//! 翻訳したブロックの置き場 (コードキャッシュ) は、次の五つで古いコードを走らせない:
 //!
-//! - ブロックは翻訳したときの頁の世代 ([`Backing::generation`]) を持ち、入るたびに確かめる。
-//!   世代が変わっていれば (ゲスト・参照実行器・ホストの誰が書いても、保護を変えても) 捨てて
-//!   翻訳し直す。
-//! - 実行中のブロックが自分の命令のバイトを書いたら、生成したコードはその命令を終えた所で返る
+//! - 置き場は一つのメモリ ([`Backing::space`]) に結びつく。違うメモリを渡されたら、全て捨てる。
+//! - ブロックは翻訳したときの頁の世代 ([`Backing::generation`]) と境界 (`Gate`) を持ち、入る
+//!   たびに確かめる。世代が変わっていれば (ゲスト・参照実行器・ホストの誰が書いても、保護を
+//!   変えても)、境界が違えば、捨てて翻訳し直す。
+//! - 実行中のブロックが書き込んだ後、書いた所が自分の命令と重なるか、自分の頁の世代が変わって
+//!   いれば (同じ実体を別のアドレスから書いた)、生成したコードはその命令を終えた所で返る
 //!   ([`crate::abi::Stored::Code`])。続きは上の確かめで翻訳し直される。
 //! - ブロックは互いに直接は飛ばず、次のブロックを毎回この表で引く。表から消せば、そのブロック
 //!   へのリンクは全て消える。
 //!
 //! 表には上限 ([`Limits`]) があり、超えるときは表を空にしてから入れる (どのブロックを残すかの
-//! 選び方を持たず、実行は決定的なまま)。上限より大きな一つのブロックは置かず、その命令は
-//! 参照実行器が実行する。
+//! 選び方を持たず、実行は決定的なまま)。バイト数の上限は、実行器が実際に持っている module の
+//! バイト数 ([`Engine::held`]) に対する上限である。表から外した module は実行器へ返す
+//! ([`Engine::release`])。上限より大きな一つのブロックは置かず、その命令は参照実行器が実行する。
 
 use std::collections::BTreeMap;
 
 use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, completed, step};
 use sake_cpu::Cpu;
 
-use crate::abi::{Code, Span, trap_from};
+use crate::abi::{Code, Running, Span, Watch, trap_from};
 use crate::emit::TargetProfile;
 use crate::translate::{Block, translate};
 
@@ -37,10 +40,16 @@ pub struct Generation {
     pub contents: u64,
 }
 
+/// メモリの識別。同じ [`Translator`] に渡しうる別のメモリ (別の実行・別のアドレス空間) とは違う値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Space(pub u64, pub u64);
+
 /// ゲストのメモリ。頁 (4 KiB) ごとに世代を持つ。
 pub trait Backing: Bus {
     /// 頁 `page` (アドレスを 12 ビット右へずらした値) の世代。
     fn generation(&self, page: u32) -> Generation;
+    /// このメモリの識別。
+    fn space(&self) -> Space;
 }
 
 /// 頁の大きさのビット数。
@@ -65,7 +74,9 @@ struct Entry<M> {
     block: Block,
     module: M,
     /// ブロックが占める頁と、翻訳したときの世代。
-    pages: Vec<(u32, Generation)>,
+    watch: Watch,
+    /// 翻訳したときの境界。
+    gate: Option<Gate>,
     /// 段。
     tier: Tier,
 }
@@ -95,7 +106,7 @@ fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(u32, Generation)> {
 }
 
 /// Wasm の実行器 (試験では Wasm の解釈器、製品ではホストの JavaScript の実行環境)。
-pub trait Engine<B: Bus> {
+pub trait Engine<B: Backing> {
     /// 読み込んだ module。
     type Module;
     /// 実行器の失敗。
@@ -106,7 +117,11 @@ pub trait Engine<B: Bus> {
     /// [`crate::abi::decode`] で `cpu` へ戻す。メモリの import は `bus` で答え、最後に失敗した
     /// アクセスを返す。`store` の結果は [`crate::abi::Stored::of`] で、実行中のブロックの命令
     /// `code` に照らして作る。
-    fn call(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Span) -> Result<Called, Self::Error>;
+    fn call(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running) -> Result<Called, Self::Error>;
+    /// 置き場から外した module を返す。返した module は二度と呼ばない。
+    fn release(&mut self, module: Self::Module);
+    /// 実行器が持っている module の Wasm のバイト数 (返された後もまだ解放していない分を含む)。
+    fn held(&self) -> usize;
 }
 
 /// `run` の結果。
@@ -166,6 +181,8 @@ pub struct Translator<E, M> {
     blocks: BTreeMap<u32, Entry<M>>,
     /// 置いたブロックの Wasm のバイト数の合計。
     bytes: usize,
+    /// 置いたブロックを翻訳したメモリ。
+    space: Option<Space>,
     stats: Stats,
 }
 
@@ -173,7 +190,7 @@ impl<E, M> Translator<E, M> {
     /// `engine` で動かす。
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
         let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0 };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, stats }
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, stats }
     }
 
     /// 実行した命令の内訳。
@@ -194,37 +211,74 @@ impl<E, M> Translator<E, M> {
         self.bytes
     }
 
+    /// 実行器。
+    pub const fn engine(&self) -> &E {
+        &self.engine
+    }
+
     /// 置いているブロック。
     pub fn block(&self, start: u32) -> Option<&Block> {
         self.blocks.get(&start).map(|entry| &entry.block)
     }
 
-    /// `start` のブロックを置いていて、その頁の世代が翻訳したときのままか。
-    fn current<B: Backing>(&self, bus: &B, start: u32) -> bool {
-        self.blocks.get(&start).is_some_and(|entry| entry.pages.iter().all(|&(page, generation)| bus.generation(page) == generation))
-    }
-
-    fn remove(&mut self, start: u32) {
-        if let Some(entry) = self.blocks.remove(&start) {
-            self.bytes = self.bytes.saturating_sub(entry.block.wasm.len());
-            self.stats.invalidated = self.stats.invalidated.saturating_add(1);
-        }
-    }
-
-    /// 上限に収まるように置く (一つのブロックは上限に収まることを [`Translator::place`] が確かめてある)。
-    fn insert(&mut self, block: Block, module: M, pages: Vec<(u32, Generation)>, tier: Tier) {
-        let size = block.wasm.len();
-        if self.blocks.len() >= self.limits.blocks || self.bytes.saturating_add(size) > self.limits.bytes {
-            self.blocks.clear();
-            self.bytes = 0;
-            self.stats.flushes = self.stats.flushes.saturating_add(1);
-        }
-        self.bytes = self.bytes.saturating_add(size);
-        self.blocks.insert(block.start, Entry { block, module, pages, tier });
+    /// `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか。
+    fn current<B: Backing>(&self, bus: &B, start: u32, gate: Option<Gate>) -> bool {
+        self.blocks.get(&start).is_some_and(|entry| entry.gate == gate && !entry.watch.changed(bus))
     }
 }
 
 impl<E, M> Translator<E, M> {
+    fn remove<B: Backing>(&mut self, start: u32)
+    where
+        E: Engine<B, Module = M>,
+    {
+        if let Some(entry) = self.blocks.remove(&start) {
+            self.bytes = self.bytes.saturating_sub(entry.block.wasm.len());
+            self.stats.invalidated = self.stats.invalidated.saturating_add(1);
+            self.engine.release(entry.module);
+        }
+    }
+
+    /// 置いているブロックを全て捨て、module を実行器へ返す。
+    pub fn forget<B: Backing>(&mut self)
+    where
+        E: Engine<B, Module = M>,
+    {
+        for (_, entry) in core::mem::take(&mut self.blocks) {
+            self.engine.release(entry.module);
+        }
+        self.bytes = 0;
+    }
+
+    /// `size` バイトの module を読み込めるように、上限に届くなら表を空にする (一つのブロックは
+    /// 上限に収まることを呼び出し側が確かめてある)。
+    fn make_room<B: Backing>(&mut self, size: usize)
+    where
+        E: Engine<B, Module = M>,
+    {
+        if self.blocks.len() >= self.limits.blocks || self.engine.held().saturating_add(size) > self.limits.bytes {
+            self.forget::<B>();
+            self.stats.flushes = self.stats.flushes.saturating_add(1);
+        }
+    }
+
+    /// 読み込んだ module を置く。三頁以上を占めるブロックは置かず、module を返して `false`。
+    fn insert<B: Backing>(&mut self, bus: &B, block: Block, module: M, gate: Option<Gate>, tier: Tier) -> bool
+    where
+        E: Engine<B, Module = M>,
+    {
+        let Some(watch) = Watch::new(&pages_of(bus, &block)) else {
+            self.engine.release(module);
+            return false;
+        };
+        self.bytes = self.bytes.saturating_add(block.wasm.len());
+        if let Some(old) = self.blocks.insert(block.start, Entry { block, module, watch, gate, tier }) {
+            self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
+            self.engine.release(old.module);
+        }
+        true
+    }
+
     /// `eip` から翻訳して置く。翻訳できない・上限より大きいなら `false`。
     fn place<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<bool, Broken<E::Error>>
     where
@@ -237,12 +291,11 @@ impl<E, M> Translator<E, M> {
         if block.wasm.len() > self.limits.bytes {
             return Ok(false);
         }
+        self.make_room::<B>(block.wasm.len());
         let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
         self.stats.translated = self.stats.translated.saturating_add(1);
-        let pages = pages_of(bus, &block);
         let tier = if self.profile.tier_up.is_some() { Tier::Baseline(0) } else { Tier::Settled };
-        self.insert(block, module, pages, tier);
-        Ok(true)
+        Ok(self.insert(bus, block, module, gate, tier))
     }
 
     /// 走った回数を数え、`tier_up` に届いた baseline のブロックを最適化の段で作り直す。持ち上げる
@@ -268,13 +321,15 @@ impl<E, M> Translator<E, M> {
         if block.wasm.len() > self.limits.bytes {
             return Ok(());
         }
-        let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
+        // 作り直したので捨てる (世代が変わって捨てたのではない)。
         if let Some(old) = self.blocks.remove(&eip) {
             self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
+            self.engine.release(old.module);
         }
+        self.make_room::<B>(block.wasm.len());
+        let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
         self.stats.optimized = self.stats.optimized.saturating_add(1);
-        let pages = pages_of(bus, &block);
-        self.insert(block, module, pages, Tier::Optimized);
+        self.insert(bus, block, module, gate, Tier::Optimized);
         Ok(())
     }
 }
@@ -297,6 +352,10 @@ impl<E, M> Translator<E, M> {
         E: Engine<B, Module = M>,
     {
         let mut steps = 0u64;
+        if self.space != Some(bus.space()) {
+            self.forget::<B>();
+            self.space = Some(bus.space());
+        }
         loop {
             if gate.is_some_and(|gate| gate.contains(cpu.eip)) {
                 return Ok(Ran { exit: Exit::Gate(cpu.eip), steps });
@@ -305,8 +364,8 @@ impl<E, M> Translator<E, M> {
                 return Ok(Ran { exit: Exit::Budget, steps });
             }
             let eip = cpu.eip;
-            if !self.current(bus, eip) {
-                self.remove(eip);
+            if !self.current(bus, eip, gate) {
+                self.remove::<B>(eip);
                 if !self.place(bus, eip, gate)? {
                     if let Some(ran) = interpret(cpu, bus, &mut steps, &mut self.stats) {
                         return Ok(ran);
@@ -317,7 +376,7 @@ impl<E, M> Translator<E, M> {
             let Some(entry) = self.blocks.get(&eip) else { continue };
             let module = &entry.module;
             let optimized = entry.tier == Tier::Optimized;
-            let code = Span { start: entry.block.start, bytes: entry.block.bytes };
+            let code = Running { span: Span { start: entry.block.start, bytes: entry.block.bytes }, watch: entry.watch };
             let left = budget.saturating_sub(steps);
             let called = self.engine.call(module, cpu, bus, left, code).map_err(Broken::Engine)?;
             self.stats.calls = self.stats.calls.saturating_add(1);
@@ -330,10 +389,10 @@ impl<E, M> Translator<E, M> {
                 self.stats.optimized_steps = self.stats.optimized_steps.saturating_add(called.steps);
             }
             // 走らせている間に自分の頁が書かれたブロックは、すぐ捨てる。
-            if self.current(bus, eip) {
+            if self.current(bus, eip, gate) {
                 self.count(bus, eip, gate)?;
             } else {
-                self.remove(eip);
+                self.remove::<B>(eip);
             }
             match Code::from_number(called.code).ok_or(Broken::Code(called.code))? {
                 Code::Budget | Code::Next => {}

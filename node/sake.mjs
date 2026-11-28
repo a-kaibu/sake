@@ -55,6 +55,8 @@ export class Sake {
     this.files = new Map();
     this.nextToken = 1n;
     this.blocks = [];
+    // 返されて空いた blocks の番号。
+    this.freeBlocks = [];
     this.sleeper = new Int32Array(new SharedArrayBuffer(4));
     this.stateMemory = new WebAssembly.Memory({ initial: 1 });
     this.stateWords = new Int32Array(this.stateMemory.buffer, 0, STATE_LEN / 4);
@@ -169,13 +171,21 @@ export class Sake {
         const started = process.hrtime.bigint();
         try {
           const module = new WebAssembly.Module(this.bytes(ptr, len).slice());
-          this.blocks.push(new WebAssembly.Instance(module, this.blockImports));
-          return this.blocks.length - 1;
+          const instance = new WebAssembly.Instance(module, this.blockImports);
+          // 返された番号を使い直す (返された Instance への参照は jit_release が消してある)。
+          const index = this.freeBlocks.length > 0 ? this.freeBlocks.pop() : this.blocks.length;
+          this.blocks[index] = instance;
+          return index;
         } catch {
           return -1;
         } finally {
           this.instantiateNanos += process.hrtime.bigint() - started;
         }
+      },
+      jit_release: (index) => {
+        if (this.blocks[index] === undefined) return;
+        this.blocks[index] = undefined;
+        this.freeBlocks.push(index);
       },
       jit_call: (index, statePtr, budget) => {
         const block = this.blocks[index];
@@ -228,6 +238,11 @@ export class Sake {
     } catch (error) {
       return storageError(error);
     }
+  }
+
+  // 返されていない (JavaScript が参照を持つ) 翻訳した module の数。
+  liveBlocks() {
+    return this.blocks.filter((block) => block !== undefined).length;
   }
 
   // 実行ファイル `exe` を実行する。`translate` なら翻訳したブロックを V8 で動かす。

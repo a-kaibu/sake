@@ -4,7 +4,7 @@ use sake_cpu::decode::decode;
 use sake_cpu::exec::{Access, Bus, Cause, Gate, MemFault, run};
 use sake_cpu::inst::Op;
 use sake_cpu::{Cpu, Flags, Reg};
-use sake_wasm::dispatch::{Backing, Generation, PAGE_BITS, Translator};
+use sake_wasm::dispatch::{Backing, Generation, PAGE_BITS, Space, Translator};
 pub(super) use sake_wasmi::Wasmi;
 
 pub(super) const CODE: u32 = 0x1000;
@@ -13,18 +13,30 @@ pub(super) const END: u32 = 0x7000;
 pub(super) const GATE: Gate = Gate { first: 0x2F00, last: 0x2FFF };
 
 /// CODE から DATA の手前は読み出しと実行 (`code_writable` なら書き込みも)、DATA から END の
-/// 手前は読み書きができる。頁ごとの世代は、書き込みのたびに増える。
+/// 手前は読み書きができる。頁ごとの世代は、書き込みのたびに増える。`alias` なら、ALIAS の頁は
+/// CODE の頁と同じ実体の別名 (読み書きだけができる) で、どちらへの書き込みも両方の頁の世代を
+/// 進める。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Ram {
     pub(super) bytes: Vec<u8>,
     generations: Vec<u64>,
     code_writable: bool,
+    /// メモリの識別 ([`Backing::space`])。
+    pub(super) space: u64,
+    pub(super) alias: bool,
 }
+
+/// CODE の頁の別名の頁。
+pub(super) const ALIAS: u32 = 0x6000;
 
 impl Backing for Ram {
     fn generation(&self, page: u32) -> Generation {
         let contents = usize::try_from(page).ok().and_then(|page| self.generations.get(page)).copied().unwrap_or(0);
         Generation { map: 0, contents }
+    }
+
+    fn space(&self) -> Space {
+        Space(self.space, 0)
     }
 }
 
@@ -44,7 +56,24 @@ impl Ram {
                 return Err(MemFault { addr: at, access, cause: Cause::Protection });
             }
         }
-        Ok(usize::try_from(addr.checked_sub(CODE).unwrap()).unwrap())
+        let physical = if self.alias && addr >> PAGE_BITS == ALIAS >> PAGE_BITS { addr.wrapping_sub(ALIAS).wrapping_add(CODE) } else { addr };
+        Ok(usize::try_from(physical.checked_sub(CODE).unwrap()).unwrap())
+    }
+
+    /// `addr` の頁の世代。
+    pub(super) fn generation_of(&self, addr: u32) -> Generation {
+        self.generation(addr >> PAGE_BITS)
+    }
+
+    /// `addr` の頁と、同じ実体を見せる頁。
+    fn pages(&self, addr: u32) -> Vec<usize> {
+        let page = addr >> PAGE_BITS;
+        let mut pages = vec![usize::try_from(page).unwrap()];
+        if self.alias && (page == ALIAS >> PAGE_BITS || page == CODE >> PAGE_BITS) {
+            let other = if page == ALIAS >> PAGE_BITS { CODE >> PAGE_BITS } else { ALIAS >> PAGE_BITS };
+            pages.push(usize::try_from(other).unwrap());
+        }
+        pages
     }
 }
 
@@ -65,8 +94,9 @@ impl Bus for Ram {
         let start = self.check(addr, data.len(), Access::Write)?;
         self.bytes[start..start.checked_add(data.len()).unwrap()].copy_from_slice(data);
         for offset in 0..u32::try_from(data.len()).unwrap() {
-            let page = usize::try_from(addr.wrapping_add(offset) >> PAGE_BITS).unwrap();
-            self.generations[page] = self.generations[page].checked_add(1).unwrap();
+            for page in self.pages(addr.wrapping_add(offset)) {
+                self.generations[page] = self.generations[page].checked_add(1).unwrap();
+            }
         }
         Ok(())
     }
@@ -183,7 +213,7 @@ impl Ram {
     /// 全て 0 のメモリ。
     pub(super) fn new(code_writable: bool) -> Ram {
         let pages = usize::try_from(END >> PAGE_BITS).unwrap();
-        Ram { bytes: vec![0; usize::try_from(END.checked_sub(CODE).unwrap()).unwrap()], generations: vec![0; pages], code_writable }
+        Ram { bytes: vec![0; usize::try_from(END.checked_sub(CODE).unwrap()).unwrap()], generations: vec![0; pages], code_writable, space: 0, alias: false }
     }
 }
 

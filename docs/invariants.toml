@@ -179,6 +179,22 @@ shown = "自分を書き換えるプログラム (同じブロックの後の命
 not_shown = "世代を増やすのはメモリの実装の責任で、sake の本体のメモリが全ての書き込みと保護の変更で世代を増やすことは B4 で確かめる。"
 
 [[invariant]]
+id = "JIT-4"
+statement = "翻訳の置き場は一つのメモリ・一つの実行に結びつく: 違うメモリ (同じ世代を持つものでも) や新しい実行では前のコードを使わず、境界 (Gate) が変わったブロックは訳し直し、別名の頁から実行中のブロックの頁へ書いてもその書き込みの後で返る。置き場から外した module は全て実行器へ返り、実行器の保持する Wasm のバイト数は上限を超えない。"
+owner = "crates/sake-wasm/src/dispatch.rs"
+types = "メモリは識別 (Backing::space) を持ち、実行器は起動で Executor::begin を呼ぶ。項目は訳したときの Gate と頁の世代 (Watch) を持ち、store の結果は Running (範囲と Watch) を受ける Stored::of でだけ作る。Engine は release と held を必ず実装し、置き場から外す操作は release を通る (lint jit-cache)。"
+tests = [
+    "crates/sake-wasm/tests/differential/cache.rs::another_memory_with_the_same_generations_is_translated_again",
+    "crates/sake-wasm/tests/differential/cache.rs::a_new_gate_inside_a_translated_block_is_respected",
+    "crates/sake-wasm/tests/differential/cache.rs::a_write_through_an_alias_rewrites_the_running_block",
+    "crates/sake-wasm/tests/differential/cache.rs::retranslating_many_times_keeps_the_held_code_within_the_limit",
+    "crates/sake-node/tests/node.rs::repeated_translated_runs_return_every_module_to_javascript",
+]
+proofs = []
+shown = "同じ世代の別のメモリ、ブロックの中に入った新しい境界、別名の頁からの書き換え、訳し直しの繰り返し (wasmi) で参照実行器と一致し、保持量が上限に収まる。Node で同じ実行を三度繰り返しても JavaScript の持つ module の数は一度目と同じで、各実行の後に 0 になる。"
+not_shown = "ブラウザの Wasm の実行器での回収は確かめていない (sake.mjs を共有するので Node と同じ道を通る)。"
+
+[[invariant]]
 id = "JIT-3"
 statement = "sake の実行を翻訳したコードで行っても、参照実行器と同じ終わり方・命令の数・仮想時刻・出力・ホストへの要求の列になる。"
 owner = "crates/sake/src/run.rs"
