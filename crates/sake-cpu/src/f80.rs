@@ -1,0 +1,582 @@
+//! x87 の 80 ビットの拡張精度の浮動小数点数 (符号 1 ビット、指数 15 ビット、明示の整数ビットを含む
+//! 仮数 64 ビット) の算術を、ソフトウェアで正しく丸める。
+//!
+//! 丸めは IEEE 754 の規則で、x87 の決め方に合わせる: 結果は制御語の精度 (24・53・64 ビット) と方向で
+//! 丸め、指数は 15 ビットのまま (精度を下げても指数の範囲は狭まらない)。小さすぎる結果は丸めた後で
+//! 判定し (x86 の tininess after rounding)、例外を隠したときの下位桁あふれは不正確なときだけ起こす。
+//! NaN は 8086 以降の規則 (SNaN は静かにし、二つなら仮数の大きい方、無効な演算の結果は負の
+//! 「不定値」)。ここは例外を隠したときの結果と、起きた例外 ([`Exceptions`]) と、切り上げたか
+//! (状態語の C1) を返す。隠していない例外の扱いは実行器が決める。
+//!
+//! 照らし合わせる相手は Berkeley SoftFloat 3 の roundPackToExtF80 (同じ規則の参照実装) と、実機の
+//! x87 (checks/x86-oracle)。
+
+use core::cmp::Ordering;
+
+mod convert;
+mod round;
+
+use round::{jam, round_pack, shift_round};
+
+/// 起きた例外 (状態語のビット 0 から 5 と同じ並び)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Exceptions(u16);
+
+impl Exceptions {
+    /// 何も起きていない。
+    pub const NONE: Exceptions = Exceptions(0);
+    /// 無効な演算 (IE)。
+    pub const INVALID: Exceptions = Exceptions(0x01);
+    /// 非正規化数のオペランド (DE)。
+    pub const DENORMAL: Exceptions = Exceptions(0x02);
+    /// 0 による除算 (ZE)。
+    pub const ZERO_DIVIDE: Exceptions = Exceptions(0x04);
+    /// 上位桁あふれ (OE)。
+    pub const OVERFLOW: Exceptions = Exceptions(0x08);
+    /// 下位桁あふれ (UE)。
+    pub const UNDERFLOW: Exceptions = Exceptions(0x10);
+    /// 不正確な結果 (PE)。
+    pub const PRECISION: Exceptions = Exceptions(0x20);
+
+    /// 状態語の並びのビット。
+    #[must_use]
+    pub const fn bits(self) -> u16 {
+        self.0
+    }
+
+    /// 状態語の並びのビットから (下位 6 ビットだけを見る)。
+    #[must_use]
+    pub const fn from_bits(bits: u16) -> Exceptions {
+        Exceptions(bits & 0x3F)
+    }
+
+    /// 両方の例外。
+    #[must_use]
+    pub const fn with(self, other: Exceptions) -> Exceptions {
+        Exceptions(self.0 | other.0)
+    }
+
+    /// `other` の例外を全て含むか。
+    #[must_use]
+    pub const fn contains(self, other: Exceptions) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
+
+/// 丸める精度 (制御語の PC)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Precision {
+    /// 24 ビット (PC = 0)。
+    Single,
+    /// 53 ビット (PC = 2)。
+    Double,
+    /// 64 ビット (PC = 3)。
+    Extended,
+}
+
+impl Precision {
+    /// 制御語の PC (ビット 8・9) から。予約の値 1 は、実機と同じく 64 ビットとして扱う
+    /// (checks/x86-oracle が確かめる)。
+    #[must_use]
+    pub const fn from_control(control: u16) -> Precision {
+        match (control >> 8) & 3 {
+            0 => Precision::Single,
+            2 => Precision::Double,
+            _ => Precision::Extended,
+        }
+    }
+}
+
+/// 丸めの方向 (制御語の RC)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rounding {
+    /// 最も近い値 (同じ近さなら偶数)。
+    Nearest,
+    /// 負の無限大の方向。
+    Down,
+    /// 正の無限大の方向。
+    Up,
+    /// 0 の方向。
+    Zero,
+}
+
+impl Rounding {
+    /// 制御語の RC (ビット 10・11) から。
+    #[must_use]
+    pub const fn from_control(control: u16) -> Rounding {
+        match (control >> 10) & 3 {
+            0 => Rounding::Nearest,
+            1 => Rounding::Down,
+            2 => Rounding::Up,
+            _ => Rounding::Zero,
+        }
+    }
+
+    /// 符号 `negative` の値を、0 から遠ざかる方向へ丸めるか (方向つきの丸め)。
+    const fn away(self, negative: bool) -> bool {
+        match self {
+            Rounding::Down => negative,
+            Rounding::Up => !negative,
+            Rounding::Nearest | Rounding::Zero => false,
+        }
+    }
+}
+
+/// 80 ビットの値。メモリでは仮数 (8 バイト) の後に符号と指数 (2 バイト) が並ぶ。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct F80 {
+    /// 仮数 (ビット 63 が整数ビット)。
+    pub significand: u64,
+    /// 符号 (ビット 15) と指数 (ビット 0 から 14、偏り 0x3FFF)。
+    pub sign_exponent: u16,
+}
+
+/// 指数の偏り。
+const BIAS: i32 = 0x3FFF;
+/// 整数ビット。
+const INTEGER: u64 = 1 << 63;
+/// 静かな NaN の印 (仮数のビット 62)。
+const QUIET: u64 = 1 << 62;
+
+/// 計算の結果: 例外を隠したときの値、起きた例外、切り上げたか (状態語の C1)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rounded {
+    /// 値。
+    pub value: F80,
+    /// 起きた例外。
+    pub raised: Exceptions,
+    /// 丸めで絶対値が大きくなった。
+    pub up: bool,
+}
+
+impl Rounded {
+    const fn exact(value: F80) -> Rounded {
+        Rounded { value, raised: Exceptions::NONE, up: false }
+    }
+
+    const fn invalid() -> Rounded {
+        Rounded { value: F80::INDEFINITE, raised: Exceptions::INVALID, up: false }
+    }
+
+    const fn also(self, raised: Exceptions) -> Rounded {
+        Rounded { value: self.value, raised: self.raised.with(raised), up: self.up }
+    }
+}
+
+/// 値の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    /// 0。
+    Zero,
+    /// 非正規化数 (指数が 0 で仮数が 0 でない。整数ビットの立った擬似非正規化数を含む)。
+    Denormal,
+    /// 正規化数。
+    Normal,
+    /// 無限大。
+    Infinity,
+    /// 静かな NaN。
+    Quiet,
+    /// 信号を出す NaN。
+    Signaling,
+    /// 387 以降が受け付けない形 (整数ビットの無い非正規数、擬似 NaN、擬似無限大)。
+    Unsupported,
+}
+
+impl F80 {
+    /// 無効な演算の結果 (負の静かな NaN、「不定値」)。
+    pub const INDEFINITE: F80 = F80 { significand: 0xC000_0000_0000_0000, sign_exponent: 0xFFFF };
+    /// +0。
+    pub const ZERO: F80 = F80 { significand: 0, sign_exponent: 0 };
+    /// +1。
+    pub const ONE: F80 = F80 { significand: INTEGER, sign_exponent: 0x3FFF };
+
+    /// メモリの 10 バイトから。
+    #[must_use]
+    pub fn from_bytes(bytes: [u8; 10]) -> F80 {
+        let [a, b, c, d, e, f, g, h, i, j] = bytes;
+        F80 { significand: u64::from_le_bytes([a, b, c, d, e, f, g, h]), sign_exponent: u16::from_le_bytes([i, j]) }
+    }
+
+    /// メモリの 10 バイト。
+    #[must_use]
+    pub fn to_bytes(self) -> [u8; 10] {
+        let [a, b, c, d, e, f, g, h] = self.significand.to_le_bytes();
+        let [i, j] = self.sign_exponent.to_le_bytes();
+        [a, b, c, d, e, f, g, h, i, j]
+    }
+
+    /// 負か (符号ビット)。
+    #[must_use]
+    pub const fn negative(self) -> bool {
+        self.sign_exponent & 0x8000 != 0
+    }
+
+    /// 指数の欄。
+    #[must_use]
+    pub const fn exponent(self) -> u16 {
+        self.sign_exponent & 0x7FFF
+    }
+
+    /// 値の種類。
+    #[must_use]
+    pub const fn class(self) -> Class {
+        let integer = self.significand & INTEGER != 0;
+        match (self.exponent(), integer) {
+            (0, _) if self.significand == 0 => Class::Zero,
+            (0, _) => Class::Denormal,
+            (0x7FFF, true) if self.significand << 1 == 0 => Class::Infinity,
+            (0x7FFF, true) if self.significand & QUIET != 0 => Class::Quiet,
+            (0x7FFF, true) => Class::Signaling,
+            (_, false) => Class::Unsupported,
+            (_, true) => Class::Normal,
+        }
+    }
+
+    /// NaN か。
+    #[must_use]
+    pub const fn is_nan(self) -> bool {
+        matches!(self.class(), Class::Quiet | Class::Signaling)
+    }
+
+    /// 符号を反転した値 (FCHS)。
+    #[must_use]
+    pub const fn neg(self) -> F80 {
+        F80 { significand: self.significand, sign_exponent: self.sign_exponent ^ 0x8000 }
+    }
+
+    /// 絶対値 (FABS)。
+    #[must_use]
+    pub const fn abs(self) -> F80 {
+        F80 { significand: self.significand, sign_exponent: self.sign_exponent & 0x7FFF }
+    }
+
+    /// 符号・偏った指数・仮数から。
+    const fn pack(negative: bool, exponent: u16, significand: u64) -> F80 {
+        let sign: u16 = if negative { 0x8000 } else { 0 };
+        F80 { significand, sign_exponent: sign | (exponent & 0x7FFF) }
+    }
+
+    /// 無限大。
+    const fn infinity(negative: bool) -> F80 {
+        F80::pack(negative, 0x7FFF, INTEGER)
+    }
+
+    /// 0。
+    const fn zero(negative: bool) -> F80 {
+        F80::pack(negative, 0, 0)
+    }
+
+    /// 0 でない有限の値の (偏った指数、整数ビットの立った仮数)。非正規化数の指数は 1 より小さくなる。
+    fn unpack(self) -> (i32, u64) {
+        if self.exponent() == 0 {
+            let zeros = self.significand.leading_zeros();
+            (1 - i32::try_from(zeros).unwrap_or(64), self.significand.checked_shl(zeros).unwrap_or(0))
+        } else {
+            (i32::from(self.exponent()), self.significand)
+        }
+    }
+
+    /// 静かにした NaN。
+    const fn quieted(self) -> F80 {
+        F80 { significand: self.significand | QUIET, sign_exponent: self.sign_exponent }
+    }
+
+    /// 足し算 (`self + other`)。
+    #[must_use]
+    pub fn add(self, other: F80, precision: Precision, rounding: Rounding) -> Rounded {
+        add_sub(self, other, false, precision, rounding)
+    }
+
+    /// 引き算 (`self - other`)。
+    #[must_use]
+    pub fn sub(self, other: F80, precision: Precision, rounding: Rounding) -> Rounded {
+        add_sub(self, other, true, precision, rounding)
+    }
+
+    /// 掛け算。
+    #[must_use]
+    pub fn mul(self, other: F80, precision: Precision, rounding: Rounding) -> Rounded {
+        if let Some(special) = nan_operands(self, other) {
+            return special;
+        }
+        let denormal = denormal_operands(self, other);
+        let negative = self.negative() ^ other.negative();
+        let (a, b) = (self.class(), other.class());
+        match (a, b) {
+            (Class::Infinity, Class::Zero) | (Class::Zero, Class::Infinity) => return Rounded::invalid().also(denormal),
+            (Class::Infinity, _) | (_, Class::Infinity) => return Rounded::exact(F80::infinity(negative)).also(denormal),
+            (Class::Zero, _) | (_, Class::Zero) => return Rounded::exact(F80::zero(negative)).also(denormal),
+            _ => {}
+        }
+        let (ea, ma) = self.unpack();
+        let (eb, mb) = other.unpack();
+        let mut product = u128::from(ma) * u128::from(mb);
+        let mut exponent = ea + eb - (BIAS - 1);
+        if product >> 127 == 0 {
+            product <<= 1;
+            exponent -= 1;
+        }
+        round_pack(negative, exponent, high(product), low(product), precision, rounding).also(denormal)
+    }
+
+    /// 割り算 (`self / other`)。
+    #[must_use]
+    pub fn div(self, other: F80, precision: Precision, rounding: Rounding) -> Rounded {
+        if let Some(special) = nan_operands(self, other) {
+            return special;
+        }
+        let denormal = denormal_operands(self, other);
+        let negative = self.negative() ^ other.negative();
+        match (self.class(), other.class()) {
+            (Class::Infinity, Class::Infinity) | (Class::Zero, Class::Zero) => return Rounded::invalid().also(denormal),
+            (Class::Infinity, _) => return Rounded::exact(F80::infinity(negative)).also(denormal),
+            (_, Class::Infinity) | (Class::Zero, _) => return Rounded::exact(F80::zero(negative)).also(denormal),
+            (_, Class::Zero) => return Rounded::exact(F80::infinity(negative)).also(denormal.with(Exceptions::ZERO_DIVIDE)),
+            _ => {}
+        }
+        let (ea, ma) = self.unpack();
+        let (eb, mb) = other.unpack();
+        let (dividend, exponent) = if ma >= mb { (u128::from(ma) << 63, ea - eb + BIAS) } else { (u128::from(ma) << 64, ea - eb + BIAS - 1) };
+        let divisor = u128::from(mb);
+        let (quotient, remainder) = wide_divide(dividend, divisor);
+        let (more, rest) = wide_divide(remainder << 64, divisor);
+        round_pack(negative, exponent, low(quotient), low(more) | u64::from(rest != 0), precision, rounding).also(denormal)
+    }
+
+    /// 平方根 (FSQRT)。
+    #[must_use]
+    pub fn sqrt(self, precision: Precision, rounding: Rounding) -> Rounded {
+        match self.class() {
+            Class::Unsupported => return Rounded::invalid(),
+            Class::Signaling => return Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false },
+            Class::Quiet | Class::Zero => return Rounded::exact(self),
+            Class::Infinity | Class::Normal | Class::Denormal if self.negative() => {
+                let denormal = if self.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE };
+                return Rounded::invalid().also(denormal);
+            }
+            Class::Infinity => return Rounded::exact(self),
+            Class::Normal | Class::Denormal => {}
+        }
+        let denormal = if self.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE };
+        let (exponent, significand) = self.unpack();
+        let unbiased = exponent - BIAS;
+        // 仮数を 2^63 か 2^64 倍した値の平方根が、整数ビットの立った 64 ビットの仮数になる。
+        let (radicand, result) = if unbiased & 1 == 0 {
+            (u128::from(significand) << 63, unbiased / 2 + BIAS)
+        } else {
+            (u128::from(significand) << 64, (unbiased - 1).div_euclid(2) + BIAS)
+        };
+        let root = isqrt(radicand);
+        // isqrt の根の平方は radicand を超えない (超えないことは試験 isqrt_is_the_floor_root が確かめる)。
+        let remainder = radicand.wrapping_sub(root.wrapping_mul(root));
+        // 端数が半分より大きいのは (root + 1/2)^2 < radicand のとき、すなわち remainder > root のとき。
+        let extra = match (remainder == 0, remainder > root) {
+            (true, _) => 0,
+            (false, true) => 0xC000_0000_0000_0000,
+            (false, false) => 0x4000_0000_0000_0000,
+        };
+        round_pack(false, result, low(root), extra, precision, rounding).also(denormal)
+    }
+}
+
+/// 上位 64 ビット。
+fn high(value: u128) -> u64 {
+    low(value >> 64)
+}
+
+/// 下位 64 ビット。
+fn low(value: u128) -> u64 {
+    let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
+    u64::from_le_bytes([a, b, c, d, e, f, g, h])
+}
+
+/// floor(sqrt(n)) を一桁ずつ求める。
+/// 128 ビットの割り算 (商、余り)。除数は整数ビットの立った仮数で 0 にならない (0 なら (0, 0))。
+/// Kani の証明では、どんな (商、余り) でも止まらないことを確かめるため、任意の値に置き換える
+/// (u128 の割り算は Kani では解けない大きさになる)。
+fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
+    (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0))
+}
+
+/// 平方根の整数部 (切り捨て)。足し引きは比べた後なので桁あふれしない (飽和で書き、止まる道を
+/// 持たない)。Kani の証明では任意の値に置き換える。
+fn isqrt(n: u128) -> u128 {
+    let mut rest = n;
+    let mut root = 0u128;
+    let mut bit = 1u128 << 126;
+    while bit > rest {
+        bit >>= 2;
+    }
+    while bit != 0 {
+        let trial = root.saturating_add(bit);
+        if rest >= trial {
+            rest = rest.saturating_sub(trial);
+            root = (root >> 1).saturating_add(bit);
+        } else {
+            root >>= 1;
+        }
+        bit >>= 2;
+    }
+    root
+}
+
+/// 非正規化数のオペランドがあれば DE。
+fn denormal_operands(a: F80, b: F80) -> Exceptions {
+    if a.class() == Class::Denormal || b.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE }
+}
+
+/// 二つのオペランドの NaN の規則。どちらも数なら `None`。受け付けない形は無効な演算。
+fn nan_operands(a: F80, b: F80) -> Option<Rounded> {
+    let (ca, cb) = (a.class(), b.class());
+    if ca == Class::Unsupported || cb == Class::Unsupported {
+        return Some(Rounded::invalid());
+    }
+    let (na, nb) = (a.is_nan(), b.is_nan());
+    if !na && !nb {
+        return None;
+    }
+    let signaling = ca == Class::Signaling || cb == Class::Signaling;
+    let raised = if signaling { Exceptions::INVALID } else { Exceptions::NONE };
+    let chosen = match (na, nb) {
+        (true, false) => a,
+        (false, true) => b,
+        // 一方だけが SNaN なら静かな方。どちらも同じ種類なら仮数の大きい方 (同じなら正の方)。
+        _ if ca == Class::Signaling && cb == Class::Quiet => b,
+        _ if ca == Class::Quiet && cb == Class::Signaling => a,
+        _ => match (a.significand | QUIET).cmp(&(b.significand | QUIET)) {
+            Ordering::Less => b,
+            Ordering::Greater => a,
+            Ordering::Equal if a.negative() => b,
+            Ordering::Equal => a,
+        },
+    };
+    Some(Rounded { value: chosen.quieted(), raised, up: false })
+}
+
+fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Rounding) -> Rounded {
+    if let Some(special) = nan_operands(a, b) {
+        return special;
+    }
+    let denormal = denormal_operands(a, b);
+    let b = if subtract { b.neg() } else { b };
+    match (a.class(), b.class()) {
+        (Class::Infinity, Class::Infinity) if a.negative() != b.negative() => return Rounded::invalid().also(denormal),
+        (Class::Infinity, _) => return Rounded::exact(a).also(denormal),
+        (_, Class::Infinity) => return Rounded::exact(b).also(denormal),
+        (Class::Zero, Class::Zero) => {
+            let negative = if a.negative() == b.negative() { a.negative() } else { rounding == Rounding::Down };
+            return Rounded::exact(F80::zero(negative)).also(denormal);
+        }
+        (Class::Zero, _) => {
+            let (exponent, significand) = b.unpack();
+            return round_pack(b.negative(), exponent, significand, 0, precision, rounding).also(denormal);
+        }
+        (_, Class::Zero) => {
+            let (exponent, significand) = a.unpack();
+            return round_pack(a.negative(), exponent, significand, 0, precision, rounding).also(denormal);
+        }
+        _ => {}
+    }
+    let (ea, ma) = a.unpack();
+    let (eb, mb) = b.unpack();
+    // x は絶対値の大きい方。
+    let ((sx, ex, mx), (sy, ey, my)) = if (ea, ma) >= (eb, mb) { ((a.negative(), ea, ma), (b.negative(), eb, mb)) } else { ((b.negative(), eb, mb), (a.negative(), ea, ma)) };
+    let distance = u32::try_from(ex - ey).unwrap_or(u32::MAX);
+    let x = u128::from(mx) << 63;
+    let y_full = u128::from(my) << 63;
+    let y = if distance >= 127 {
+        1
+    } else {
+        let lost = y_full & ((1u128 << distance) - 1);
+        (y_full >> distance) | u128::from(lost != 0)
+    };
+    let sum = if sx == sy { x + y } else { x - y };
+    if sum == 0 {
+        return Rounded::exact(F80::zero(rounding == Rounding::Down)).also(denormal);
+    }
+    let zeros = sum.leading_zeros();
+    let sum = sum << zeros;
+    round_pack(sx, ex + 1 - i32::try_from(zeros).unwrap_or(0), high(sum), low(sum), precision, rounding).also(denormal)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn of(value: f64) -> F80 {
+        F80::from_f64_bits(value.to_bits()).value
+    }
+
+    #[test]
+    fn a_third_at_each_precision() {
+        let third = |precision| of(1.0).div(of(3.0), precision, Rounding::Nearest);
+        let single = third(Precision::Single);
+        assert_eq!((single.value.sign_exponent, single.value.significand), (0x3FFD, 0xAAAA_AB00_0000_0000));
+        let double = third(Precision::Double);
+        assert_eq!((double.value.sign_exponent, double.value.significand), (0x3FFD, 0xAAAA_AAAA_AAAA_A800));
+        let extended = third(Precision::Extended);
+        assert_eq!((extended.value.sign_exponent, extended.value.significand), (0x3FFD, 0xAAAA_AAAA_AAAA_AAAB));
+        // 単精度と拡張精度は切り上げ、倍精度は切り捨て (外へ出る 11 ビットは 0x2AA で半分より小さい)。
+        for (rounded, up) in [(single, true), (double, false), (extended, true)] {
+            assert_eq!(rounded.raised, Exceptions::PRECISION);
+            assert_eq!(rounded.up, up);
+        }
+    }
+
+    #[test]
+    fn invalid_operations_give_the_negative_indefinite() {
+        let indefinite = F80 { significand: 0xC000_0000_0000_0000, sign_exponent: 0xFFFF };
+        let infinity = F80 { significand: INTEGER, sign_exponent: 0x7FFF };
+        assert_eq!(infinity.sub(infinity, Precision::Extended, Rounding::Nearest), Rounded { value: indefinite, raised: Exceptions::INVALID, up: false });
+        assert_eq!(F80::ZERO.div(F80::ZERO, Precision::Extended, Rounding::Nearest).value, indefinite);
+        assert_eq!(of(-1.0).sqrt(Precision::Extended, Rounding::Nearest).value, indefinite);
+        let by_zero = of(1.0).div(F80::ZERO, Precision::Extended, Rounding::Nearest);
+        assert_eq!((by_zero.value, by_zero.raised), (infinity, Exceptions::ZERO_DIVIDE));
+    }
+
+    proptest! {
+        #[test]
+        fn isqrt_is_the_floor_root(n in any::<u128>()) {
+            let root = isqrt(n);
+            prop_assert!(root.checked_mul(root).is_some_and(|square| square <= n));
+            let next = root + 1;
+            prop_assert!(next.checked_mul(next).is_none_or(|square| square > n));
+        }
+
+        /// 倍精度の精度で丸めた結果は、正規化数の範囲ではこの CPU の f64 の演算と同じ。
+        #[test]
+        fn double_precision_matches_the_host(a in any::<f64>(), b in any::<f64>()) {
+            prop_assume!(a.is_normal() && b.is_normal());
+            for (got, want) in [
+                (of(a).add(of(b), Precision::Double, Rounding::Nearest), a + b),
+                (of(a).sub(of(b), Precision::Double, Rounding::Nearest), a - b),
+                (of(a).mul(of(b), Precision::Double, Rounding::Nearest), a * b),
+                (of(a).div(of(b), Precision::Double, Rounding::Nearest), a / b),
+                (of(a.abs()).sqrt(Precision::Double, Rounding::Nearest), a.abs().sqrt()),
+            ] {
+                if want.is_normal() {
+                    prop_assert_eq!(got.value.to_f64_bits(Rounding::Nearest).0, want.to_bits());
+                }
+            }
+        }
+
+        #[test]
+        fn f64_round_trips(bits in any::<u64>()) {
+            let value = f64::from_bits(bits);
+            prop_assume!(!value.is_nan());
+            let (back, raised, _) = F80::from_f64_bits(bits).value.to_f64_bits(Rounding::Nearest);
+            prop_assert_eq!(back, bits);
+            prop_assert!(!raised.contains(Exceptions::PRECISION));
+        }
+
+        #[test]
+        fn add_is_commutative(a in any::<u64>(), ea in any::<u16>(), b in any::<u64>(), eb in any::<u16>(), control in any::<u16>()) {
+            let (x, y) = (F80 { significand: a, sign_exponent: ea }, F80 { significand: b, sign_exponent: eb });
+            let (precision, rounding) = (Precision::from_control(control), Rounding::from_control(control));
+            prop_assume!(!x.is_nan() && !y.is_nan());
+            prop_assert_eq!(x.add(y, precision, rounding), y.add(x, precision, rounding));
+            prop_assert_eq!(x.mul(y, precision, rounding), y.mul(x, precision, rounding));
+        }
+    }
+}

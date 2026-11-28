@@ -6,6 +6,7 @@
 //! | [`alu`] | 演算の値とフラグ。純粋な関数 |
 //! | [`decode`] | バイト列から命令への解読 |
 //! | [`exec`] | 明示的なメモリアクセスを通る参照実行器 |
+//! | [`f80`] | x87 の 80 ビットの浮動小数点の演算 (丸め、精度、例外のフラグ) |
 //!
 //! OS の API、ホスト、kome のどれにも依存しない。対応範囲は i686 の整数命令で、
 //! 範囲の外の命令は [`exec::Exit::Unsupported`] として止まる (定義されていない命令の
@@ -15,6 +16,7 @@
 pub mod alu;
 pub mod decode;
 pub mod exec;
+pub mod f80;
 pub mod inst;
 #[cfg(kani)]
 mod proofs;

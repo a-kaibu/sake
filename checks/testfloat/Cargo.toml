@@ -1,0 +1,18 @@
+# sake-cpu の 80 ビットの浮動小数点 (crates/sake-cpu/src/f80.rs) を Berkeley TestFloat 3e の
+# extF80 の試験と比べる。testfloat_gen (build.sh が作る、BSD のため置かない) を動かすので、
+# 作業場の試験 (時間の予算の中) の外に置く。
+[package]
+name = "testfloat"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.100"
+publish = false
+
+[workspace]
+
+[dev-dependencies]
+sake-cpu = { path = "../../crates/sake-cpu" }
+
+[profile.dev.package.sake-cpu]
+opt-level = 2

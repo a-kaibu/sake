@@ -24,7 +24,7 @@ limit=300
 for harness in "${harnesses[@]}"; do
     started=$SECONDS
     status=0
-    out="$(timeout "$limit" cargo kani -p sake-cpu --harness "$harness" 2>&1)" || status=$?
+    out="$(timeout "$limit" cargo kani -p sake-cpu -Z stubbing --harness "$harness" 2>&1)" || status=$?
     if [ "$status" -eq 124 ]; then
         echo "FAILED    $harness: ${limit} 秒で終わらない (証明を分けるか、範囲を狭めて docs/proofs.tsv に書く)" >&2
         exit 1

@@ -7,3 +7,8 @@ unsigned_division_is_exact_in_8_bits	1	8 ビットの全ての被除数と除数
 signed_division_never_panics	1	全ての幅、全ての被除数と除数
 bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
+f80_add_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
+f80_mul_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
+f80_div_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向。128 ビットの割り算は任意の (商、余り) に置き換える (値は TestFloat の比較)
+f80_sqrt_never_panics	1	全ての 80 ビットの値、全ての精度と丸めの方向。整数の平方根は任意の値に置き換える (値は TestFloat の比較と isqrt_is_the_floor_root)
+f80_conversions_never_panic	1	全ての 80 ビットの値と方向での整数への丸め・比較・単精度と倍精度への丸め・全ての幅の整数への丸め、全ての f32・f64・i64 から

@@ -276,6 +276,7 @@ pub const RULES: &[Rule] = &[
     },
     crate::tls::RULE,
     crate::sections::RULE,
+    crate::testfloat::RULE,
     Rule {
         id: "weekly-checks",
         about: "週次のジョブが fuzz の全ての対象と製品のコードの変異試験を走らせ、結果を Issue にする",

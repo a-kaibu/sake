@@ -1,0 +1,149 @@
+//! 丸め: 仮数を目的の精度と方向で丸め、指数の範囲 (15 ビット) で桁あふれ・下位桁あふれを決める。
+
+use super::{Exceptions, F80, INTEGER, Precision, Rounded, Rounding, low};
+
+/// `value >> shift` を `rounding` で丸める (符号 `negative` の値の絶対値)。(結果、不正確か、切り上げたか)。
+pub(super) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: bool) -> (u64, bool, bool) {
+    if shift == 0 {
+        return (value, false, false);
+    }
+    let wide = u128::from(value);
+    let (kept, rest, half) = if shift > 64 { (0u128, wide, None) } else { (wide >> shift, wide & ((1u128 << shift) - 1), Some(1u128 << (shift - 1))) };
+    if rest == 0 {
+        return (low(kept), false, false);
+    }
+    let up = match rounding {
+        Rounding::Nearest => half.is_some_and(|half| rest > half || (rest == half && kept & 1 != 0)),
+        Rounding::Down | Rounding::Up => rounding.away(negative),
+        Rounding::Zero => false,
+    };
+    (low(kept).wrapping_add(u64::from(up)), true, up)
+}
+
+/// `value >> count` で、外へ出たビットを最下位へ寄せる。
+pub(super) fn jam(value: u64, count: u32) -> u64 {
+    match count {
+        0 => value,
+        1..=63 => (value >> count) | u64::from(value << (64 - count) != 0),
+        _ => u64::from(value != 0),
+    }
+}
+
+/// (value:extra) >> count: 新しい仮数と、その下のビット (外へ出たビットは最下位へ寄せる)。
+pub(super) fn jam_extra(value: u64, extra: u64, count: u32) -> (u64, u64) {
+    match count {
+        0 => (value, extra),
+        1..=63 => (value >> count, (value << (64 - count)) | u64::from(extra != 0)),
+        64 => (0, value | u64::from(extra != 0)),
+        _ => (0, u64::from(value != 0 || extra != 0)),
+    }
+}
+
+/// 有限の値 (偏った指数 `exponent`、仮数 `significand` とその下のビット `extra`) を精度と方向で丸めて
+/// 詰める (SoftFloat の roundPackToExtF80 と同じ規則、小ささは丸めた後で判定)。
+pub(super) fn round_pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: Precision, rounding: Rounding) -> Rounded {
+    let nearest = rounding == Rounding::Nearest;
+    let mut raised = Exceptions::NONE;
+    let (mut exponent, mut significand) = (exponent, significand);
+    if let Some((increment, mask)) = match precision {
+        Precision::Extended => None,
+        Precision::Double => Some((0x400u64, 0x7FFu64)),
+        Precision::Single => Some((0x80_0000_0000u64, 0xFF_FFFF_FFFFu64)),
+    } {
+        significand |= u64::from(extra != 0);
+        let increment = if nearest { increment } else if rounding.away(negative) { mask } else { 0 };
+        if exponent <= 0 {
+            let tiny = exponent < 0 || significand.checked_add(increment).is_some();
+            significand = jam(significand, u32::try_from(1 - exponent).unwrap_or(u32::MAX));
+            let bits = significand & mask;
+            if bits != 0 {
+                raised = raised.with(Exceptions::PRECISION);
+                if tiny {
+                    raised = raised.with(Exceptions::UNDERFLOW);
+                }
+            }
+            let truncated = significand & !mask;
+            let mut rounded = significand.wrapping_add(increment);
+            let exponent = u16::from(rounded & INTEGER != 0);
+            let mut mask = mask;
+            if nearest && bits << 1 == mask + 1 {
+                mask |= mask + 1;
+            }
+            rounded &= !mask;
+            return Rounded { value: F80::pack(negative, exponent, rounded), raised, up: bits != 0 && rounded > truncated };
+        }
+        if exponent > 0x7FFE || (exponent == 0x7FFE && significand.checked_add(increment).is_none()) {
+            return overflow(negative, rounding, !mask);
+        }
+        let bits = significand & mask;
+        if bits != 0 {
+            raised = raised.with(Exceptions::PRECISION);
+        }
+        let truncated = significand & !mask;
+        let (mut rounded, carried) = significand.overflowing_add(increment);
+        if carried {
+            exponent += 1;
+            rounded = INTEGER;
+        }
+        let mut mask = mask;
+        if nearest && bits << 1 == mask + 1 {
+            mask |= mask + 1;
+        }
+        rounded &= !mask;
+        let up = bits != 0 && (carried || rounded > truncated);
+        return Rounded { value: F80::pack(negative, u16::try_from(exponent).unwrap_or(0x7FFF), rounded), raised, up };
+    }
+    let increments = |extra: u64| if nearest { extra >= INTEGER } else { rounding.away(negative) && extra != 0 };
+    if exponent <= 0 {
+        let tiny = exponent < 0 || !increments(extra) || significand < u64::MAX;
+        let (shifted, rest) = jam_extra(significand, extra, u32::try_from(1 - exponent).unwrap_or(u32::MAX));
+        if rest != 0 {
+            raised = raised.with(Exceptions::PRECISION);
+            if tiny {
+                raised = raised.with(Exceptions::UNDERFLOW);
+            }
+        }
+        let mut result = shifted;
+        let mut field = 0u16;
+        let up = increments(rest);
+        if up {
+            result = result.wrapping_add(1);
+            if nearest && rest & 0x7FFF_FFFF_FFFF_FFFF == 0 {
+                result &= !1;
+            }
+            field = u16::from(result & INTEGER != 0);
+        }
+        return Rounded { value: F80::pack(negative, field, result), raised, up };
+    }
+    let up = increments(extra);
+    if exponent > 0x7FFE || (exponent == 0x7FFE && significand == u64::MAX && up) {
+        return overflow(negative, rounding, u64::MAX);
+    }
+    if extra != 0 {
+        raised = raised.with(Exceptions::PRECISION);
+    }
+    if up {
+        let (sum, carried) = significand.overflowing_add(1);
+        if carried {
+            exponent += 1;
+            significand = INTEGER;
+        } else {
+            significand = sum;
+            if nearest && extra & 0x7FFF_FFFF_FFFF_FFFF == 0 {
+                significand &= !1;
+            }
+        }
+    }
+    Rounded { value: F80::pack(negative, u16::try_from(exponent).unwrap_or(0x7FFF), significand), raised, up }
+}
+
+/// 上位桁あふれ: 最も近い値への丸めと、0 から遠ざかる方向の丸めでは無限大、それ以外は精度の
+/// 最大の有限の値 (`largest` はその仮数)。
+pub(super) fn overflow(negative: bool, rounding: Rounding, largest: u64) -> Rounded {
+    let raised = Exceptions::OVERFLOW.with(Exceptions::PRECISION);
+    if rounding == Rounding::Nearest || rounding.away(negative) {
+        Rounded { value: F80::infinity(negative), raised, up: true }
+    } else {
+        Rounded { value: F80::pack(negative, 0x7FFE, largest), raised, up: false }
+    }
+}

@@ -102,6 +102,25 @@ jobs:
       - name: oracle
         run: cargo test --release --locked --manifest-path checks/x86-oracle/Cargo.toml
 
+  testfloat:
+    # 80 ビットの浮動小数点 (sake-cpu の f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
+    name: testfloat
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: testfloat
+          workspaces: checks/testfloat
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: testfloat_gen
+        run: sh checks/testfloat/build.sh
+      - name: testfloat
+        run: cargo test --release --locked --manifest-path checks/testfloat/Cargo.toml
+
   kani:
     name: kani
     runs-on: ubuntu-24.04

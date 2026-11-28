@@ -21,6 +21,7 @@ mod ledger;
 mod lifetime;
 mod link;
 mod sections;
+mod testfloat;
 mod tls;
 mod lints;
 mod node;

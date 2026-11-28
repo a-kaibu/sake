@@ -147,3 +147,61 @@ fn decode_prefixes_never_panic() {
         assert!(usize::from(at) <= len);
     }
 }
+
+fn any_f80() -> crate::f80::F80 {
+    crate::f80::F80 { significand: kani::any(), sign_exponent: kani::any() }
+}
+
+fn any_rounding() -> crate::f80::Rounding {
+    crate::f80::Rounding::from_control(kani::any())
+}
+
+#[kani::proof]
+fn f80_add_never_panics() {
+    let precision = crate::f80::Precision::from_control(kani::any());
+    let _ = any_f80().add(any_f80(), precision, any_rounding());
+}
+
+#[kani::proof]
+fn f80_mul_never_panics() {
+    let precision = crate::f80::Precision::from_control(kani::any());
+    let _ = any_f80().mul(any_f80(), precision, any_rounding());
+}
+
+/// u128 の割り算の代わり: 任意の (商、余り)。どんな値でも止まらないなら、本物の値でも止まらない。
+fn any_division(_dividend: u128, _divisor: u128) -> (u128, u128) {
+    (kani::any(), kani::any())
+}
+
+/// isqrt の代わり: 任意の根。
+fn any_root(_n: u128) -> u128 {
+    kani::any()
+}
+
+#[kani::proof]
+#[kani::stub(crate::f80::wide_divide, any_division)]
+fn f80_div_never_panics() {
+    let precision = crate::f80::Precision::from_control(kani::any());
+    let _ = any_f80().div(any_f80(), precision, any_rounding());
+}
+
+#[kani::proof]
+#[kani::stub(crate::f80::isqrt, any_root)]
+fn f80_sqrt_never_panics() {
+    let precision = crate::f80::Precision::from_control(kani::any());
+    let _ = any_f80().sqrt(precision, any_rounding());
+}
+
+#[kani::proof]
+fn f80_conversions_never_panic() {
+    let value = any_f80();
+    let rounding = any_rounding();
+    let _ = value.round_int(rounding);
+    let _ = value.compare(any_f80(), kani::any());
+    let _ = value.to_f32_bits(rounding);
+    let _ = value.to_f64_bits(rounding);
+    let _ = value.to_int(kani::any::<u32>(), rounding);
+    let _ = crate::f80::F80::from_f32_bits(kani::any());
+    let _ = crate::f80::F80::from_f64_bits(kani::any());
+    let _ = crate::f80::F80::from_i64(kani::any());
+}
