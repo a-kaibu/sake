@@ -48,6 +48,11 @@ enum Cell {
 }
 
 /// 番号 `index` の値の置き場。範囲の外なら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 番号が TLS の範囲 (ALL) の外なら `None`
+/// - 後: 直接の欄 (スレッド環境の中の番地) か、追加の欄の中の位置
 fn cell(teb: Va, index: u32) -> Option<Cell> {
     if index < DIRECT {
         Some(Cell::Direct(teb.wrapping_add(TEB_TLS_SLOTS.wrapping_add(index.wrapping_mul(4)))))
@@ -60,12 +65,25 @@ fn cell(teb: Va, index: u32) -> Option<Cell> {
 
 impl Windows {
     /// スレッドの環境と、追加の欄 (まだ無ければ `None`)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無ければ `End`
+    /// - 後: スレッドの環境の番地と、追加の欄の番地 (まだ無ければ `None`)
+    /// - 失敗: 何も変えない
     fn slot_area(&self, thread: ThreadId) -> Result<(Va, Option<Va>), End> {
         let entry = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
         Ok((entry.teb, entry.expansion))
     }
 
     /// スレッド `thread` の番号 `index` の値を読む。追加の欄がまだ無ければ 0。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無い、番号が範囲の外、または読めなければ `End`
+    /// - 後: スレッド `thread` の番号 `index` の値。追加の欄がまだ無ければ 0
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
     fn read_slot(&self, env: &mut Env<'_>, thread: ThreadId, index: u32) -> Result<u32, End> {
         let (teb, expansion) = self.slot_area(thread)?;
         let at = match (cell(teb, index), expansion) {
@@ -78,6 +96,14 @@ impl Windows {
     }
 
     /// スレッド `thread` の番号 `index` へ書く。追加の欄が要れば取る。取れなければ `Err(資源)`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無い、番号が範囲の外、またはスレッド環境や欄へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
+    /// - 後: スレッド `thread` の番号 `index` へ `value` を書く。追加の欄が要れば取ってスレッド環境から指す
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 追加の欄を取ってスレッド環境へ書いた後で止まる
+    /// - 順序: 追加の欄を取り、スレッド環境から指し、覚えてから値を書く
     fn write_slot(&mut self, env: &mut Env<'_>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
         let (teb, expansion) = self.slot_area(thread)?;
         let at = match (cell(teb, index), expansion) {
@@ -100,6 +126,12 @@ impl Windows {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 使っていない一番小さい番号を使うことにして返す。無ければ NOT_ENOUGH_MEMORY で OUT_OF_INDEXES
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn tls_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
     let Some(index) = (0..ALL).find(|index| !win.slots.used.contains(index)) else {
         return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
@@ -109,6 +141,12 @@ fn tls_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Resu
     Ok(Reply::Return(index))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 欄を読み書きできなければ `End`
+/// - 後: 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 番号を放して一部のスレッドの値を 0 にした後で止まる
 fn tls_free(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
     if !win.slots.used.remove(&index) {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
@@ -124,6 +162,12 @@ fn tls_free(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> 
     Ok(Reply::Return(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 欄を読めない、または最後のエラーを書けなければ `End`
+/// - 後: 範囲の外なら INVALID_PARAMETER で 0。そうでなければ呼んだスレッドの値を返し、最後のエラーを 0 にする
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn tls_get_value(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
     if index >= ALL {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
@@ -134,6 +178,12 @@ fn tls_get_value(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]
     Ok(Reply::Return(value))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 欄へ書けなければ `End`
+/// - 後: 範囲の外なら INVALID_PARAMETER で FALSE。そうでなければ呼んだスレッドの値を書いて TRUE。追加の欄を取れなければ NOT_ENOUGH_MEMORY で FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 追加の欄を取った後で止まる
 fn tls_set_value(win: &mut Windows, env: &mut Env<'_>, at: At, [index, value]: [u32; 2]) -> Result<Reply, End> {
     if index >= ALL {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);

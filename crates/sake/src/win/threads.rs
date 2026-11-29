@@ -10,6 +10,14 @@ impl Windows {
     /// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに
     /// TLS があれば、スレッドの TLS の内容を置く。知らせる関数 ([`Windows::notices`]) があれば、
     /// スレッドは知らせの入口から始まり、関数を `reason` で呼んでから `start` へ移る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 資源の上限でない kome の失敗、作りかけを戻せない、またはスタックやスレッド環境を書けなければ `End`。資源が足りなければ `Ok(Err(資源))` で、作りかけを戻す
+    /// - 後: スタック、スレッド環境 (と TLS) を置き、`start(parameter)` から (知らせる関数があれば知らせの入口から) 実行できるスレッドを作って、その ID を返す
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 作りかけを戻す途中か、スタックを書いた後で止まる
+    /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
     pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason) -> Result<Result<u32, Resource>, End> {
         let Some(stack_len) = align_up(stack.max(PAGE), GRANULE) else { return Ok(Err(Resource::BackingBytes)) };
         let Some(stack_base) = self.find_user(env, stack_len)? else { return Ok(Err(Resource::Mappings)) };
@@ -109,6 +117,13 @@ impl Windows {
 
     /// スレッドの TLS: 初めの内容 (実行ファイルの今の中身) と 0 の埋め草をページの境から置き、その後に
     /// 指し先の表 (番号 0 が実行ファイル) を置いて、スレッド環境から指す。置いた領域を返す。
+    ///
+    /// # 契約
+    /// - 前: `dir` は実行ファイルの TLS のディレクトリ @caller
+    /// - 拒む: 長さがあふれる、初めの内容を読めない、または領域へ書けなければ `End`。領域を取れなければ `Ok(Err(資源))`
+    /// - 後: 初めの内容と 0 の埋め草をページの境から置き、その後の指し先の表 (番号 0 が実行ファイル) をスレッド環境から指して、置いた領域を返す
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 領域を確定した後で書けずに止まる
     fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, teb: Va) -> Result<Result<(Va, u32), Resource>, End> {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let mut data = vec![0u8; template];
@@ -132,6 +147,13 @@ impl Windows {
     }
 
     /// TLS の関数の表 (実行ファイルの今の中身、0 の前まで)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 表を読めない、または 0 で終わらずに上限を超えれば `End`
+    /// - 後: TLS の関数の表の、0 の前までの関数
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
     pub(super) fn tls_callbacks(&self, env: &mut Env<'_>, dir: crate::pe::Tls) -> Result<Vec<u32>, End> {
         let mut found = Vec::new();
         if dir.callbacks == 0 {
@@ -149,6 +171,13 @@ impl Windows {
     }
 
     /// 知らせる関数 ([`Windows::notices`]) の `next` 番目を `reason` で呼ぶ。呼び終えたら `after`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 知らせる関数を読めない、知らせの理由と知らせた後が合わない、またはプロセスかスレッドを終えられなければ `End`
+    /// - 後: `next` 番目の知らせる関数があれば `reason` で呼ぶ答え。無ければ、始めるときは 0 を返し、終えるときはプロセスかスレッドを `code` で終える
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 終える途中で止まる
     pub(crate) fn notify(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
         let notices = self.notices(env, reason)?;
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
@@ -173,6 +202,13 @@ impl Windows {
 
     /// 知らせた関数 (`next` 番目の一つ前) が `result` を返した。プロセスの初めに DLL の初期化の関数が
     /// FALSE を返したら止め、そうでなければ次を知らせる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: プロセスの初めに DLL の初期化の関数が FALSE を返した、または次を知らせられなければ `End`
+    /// - 後: 次の知らせる関数を呼ぶか、知らせ終えた後の処理をする
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 終える途中で止まる
     pub(crate) fn notified(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
         if reason == TlsReason::ProcessAttach && result == 0 {
             let notices = self.notices(env, reason)?;
@@ -190,8 +226,8 @@ impl Windows {
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
     /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(the_default_host_matches_windows)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 知らせる関数を探す間に読んだ表の写し
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
     pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ThreadDetach)?.is_empty() {
             env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
@@ -202,6 +238,14 @@ impl Windows {
 
     /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を
     /// DLL_PROCESS_DETACH で呼び、`code` で終わる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 知らせる関数を読めない、またはスレッドかプロセスを終えられなければ `End`
+    /// - 後: 知らせる関数が無ければ `code` で終える。あれば他のスレッドを終わらせてから、DLL_PROCESS_DETACH で知らせ始める
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 他のスレッドを終わらせた後で止まる
+    /// - 順序: 他のスレッドを終わらせてから知らせる
     pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
             env.kernel.exit_process(self.process, ExitCode::new(u64::from(code)))?;
@@ -215,6 +259,13 @@ impl Windows {
     }
 
     /// スレッドの最後のエラーコードを書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
+    /// - 後: スレッドの最後のエラーコードを `error` にする
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 書く途中で止まる
     pub(super) fn set_last_error(&self, env: &mut Env<'_>, thread: ThreadId, error: WinError) -> Result<(), End> {
         let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         env.mem(self.process, |mem| mem.write_u32(teb.wrapping_add(TEB_LAST_ERROR), error.0))?
@@ -222,6 +273,13 @@ impl Windows {
     }
 
     /// スレッドの最後のエラーコードを読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無い、またはスレッド環境を読めなければ `End`
+    /// - 後: スレッドの最後のエラーコード
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
     pub(super) fn last_error(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         env.mem(self.process, |mem| mem.read_u32(teb.wrapping_add(TEB_LAST_ERROR)))?
@@ -229,6 +287,13 @@ impl Windows {
     }
 
     /// 失敗として `value` を返す。最後のエラーコードを `error` にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 最後のエラーを書けなければ `End`
+    /// - 後: 最後のエラーコードを `error` にして `value` を返す答え
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 書く途中で止まる
     pub(super) fn fail(&self, env: &mut Env<'_>, thread: ThreadId, error: WinError, value: u32) -> Result<Reply, End> {
         self.set_last_error(env, thread, error)?;
         Ok(Reply::Return(value))

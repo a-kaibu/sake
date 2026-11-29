@@ -19,8 +19,8 @@ pub static APIS: [Api; 1] = [
 /// - 前: なし
 /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドかプロセスを終えられなければ失敗
 /// - 後: 他にスレッドがあれば呼んだスレッドだけを終え、無ければプロセスを `code` で終える。どちらも呼び出し元へは戻らない @test(the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 他のスレッドを終えた後か、知らせる関数を探した後で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 他のスレッドを終えた後か、知らせる関数を探した後で止まる
 fn exit_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
     if win.threads.len() <= 1 {
         return win.exit_process(env, at.thread, code);

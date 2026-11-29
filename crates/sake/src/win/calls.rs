@@ -5,6 +5,14 @@ use crate::win::callback::After;
 
 impl Windows {
     /// 実行器が境界の `addr` で止まった。関数を処理するか、スレッドを終わらせる。
+    ///
+    /// # 契約
+    /// - 前: `thread` は境界の入口 `addr` で止まったスレッド @caller
+    /// - 拒む: スレッドの状態が無い、無い import の入口、表に無い入口、または関数の処理・戻し・例外を扱えなければ `End`
+    /// - 後: 入口でない番地なら access violation。スレッドの戻り先なら (最初のスレッドは ExitProcess と同じに) スレッドを終える。知らせの入口なら知らせる関数を呼ぶ。呼び戻しの戻り先なら続きを扱う。関数なら引数を読んで処理し、その答えを反映する @test(the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 関数の処理の途中で止まる。止めた実行は再開しない @test(an_unmappable_host_failure_stops_the_run)
+    /// - 順序: 引数を読んでから関数を処理し、その答えを反映する @test(a_built_program_calls_functions_in_order)
     pub fn gate(&mut self, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
         let offset = addr.wrapping_sub(GATE_FIRST);
         let target = if offset.is_multiple_of(GATE_SLOT) {
@@ -75,6 +83,13 @@ impl Windows {
     }
 
     /// 関数から `value` を返して、スレッドを実行待ちへ戻す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
+    /// - 後: EAX を `value`、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
+    /// - 変える: env, self.threads
+    /// - 失敗: 変えうる self.threads — レジスタを書いた後でスレッドを続けられずに止まる
     pub(super) fn resume(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u32) -> Result<(), End> {
         let cpu = &mut self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         cpu.set_reg(Reg::Eax, value);
@@ -88,6 +103,13 @@ impl Windows {
     ///
     /// 例外ハンドラが一つも登録されておらず、未処理の例外の関数も置いていなければ、Windows と同じく、
     /// プロセスを例外の番号で終了させる。どちらかがあれば、その呼び出しは対応範囲に無いので実行を止める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 共有の利用者データの例外、例外ハンドラか未処理の例外の関数がある、スレッドの状態が無い、スレッド環境を読めない、またはプロセスを終えられなければ `End`
+    /// - 後: 例外を覚え、プロセスを例外の番号で終える @test(the_default_host_matches_windows)
+    /// - 変える: env, self.exception
+    /// - 失敗: 変えうる self.exception — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
         if exception.address.is_some_and(|addr| (SHARED_FIRST..=SHARED_LAST).contains(&addr)) {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
@@ -105,6 +127,13 @@ impl Windows {
     }
 
     /// 登録してあった待機の結果が確定した。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無い、待っていない、待ちの種類と結果が合わない、または続きを扱えなければ `End`
+    /// - 後: 待ちの種類ごとに結果を扱い (待機の値、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 待ちを取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn wait_done(&mut self, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
         let waiting = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
@@ -152,6 +181,14 @@ impl Windows {
 
     /// 読み書きの終端結果が確定した。ゲストから見える出力を全て書く。この後で実行統括が
     /// 結果を公開し、待機が解ける。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 待つスレッドの無い要求、読み書きを待っていないスレッド、ホストの記憶域の失敗、32 ビットに収まらない転送量、または内容が短ければ `End`
+    /// - 後: 読みなら内容をバッファへ書き (書けなければ NOACCESS で 0)、転送量と最後のエラーと例外を待ちに書いて、終端したと覚える @test(short_transfers_are_continued_until_the_request_is_whole)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
+    /// - 順序: ゲストから見える出力を全て書いてから終端を覚える (公開はその後で実行統括が行う) @test(a_denied_read_fails_inside_the_guest)
     pub fn io_settled(&mut self, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
         let thread = *self.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
         let process = self.process;
@@ -217,6 +254,14 @@ impl Windows {
     }
 
     /// スレッドが終了した。ゲストに見せていた領域と、スレッドごとの資源を手放す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 知らないスレッド、記録が無い、または資源を手放せなければ `End`
+    /// - 後: 捨てたスレッドなら何もしない。そうでなければ待ちの資源 (読み書き、クリティカルセクション、mutex) を片付け、プロセスが生きていればスタック・スレッド環境・TLS・追加の欄・通知の資源を手放し、記録に終了コードを書く @test(the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 状態を外した後で手放す途中で止まる @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
+    /// - 順序: 待ちの資源を片付けてから領域を手放し、最後に記録を書く @test(the_default_host_matches_windows)
     pub fn thread_exited(&mut self, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
         if self.discarded.remove(&thread) {
             return Ok(());
@@ -261,6 +306,13 @@ impl Windows {
     }
 
     /// 終了していてハンドルも無いスレッドの記録を消す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 終了の資源を手放せなければ `End`
+    /// - 後: 終了していてハンドルも無いスレッドの記録を消し、プロセスが生きていれば終了の資源を手放す
+    /// - 変える: env, self.records
+    /// - 失敗: 変えうる self.records — 記録を消した後で手放せずに止まる
     pub(super) fn sweep_record(&mut self, env: &mut Env<'_>, id: u32) -> Result<(), End> {
         let finished = self.records.get(&id).is_some_and(|record| record.thread.is_none() && record.handles == 0);
         if finished
@@ -274,6 +326,11 @@ impl Windows {
 
     /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる。終わり方に
     /// 依らず、実行を終えるときに必ず通る ([`crate::run`] の `stop`)。二度目は何もしない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
+    /// - 変える: env, self.files, self.winmm
     pub fn release_host(&mut self, env: &mut Env<'_>) {
         self.files.close_all(env.host);
         for (handle, wave) in &mut self.winmm.waves {
@@ -285,6 +342,13 @@ impl Windows {
     }
 
     /// プロセスが終了した。ハンドルを全て閉じる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドが残っていれば `End` (他は全て片付けた後)
+    /// - 後: 終了コードを覚え、ハンドル・ホストの資源・記録・領域・転送・クリティカルセクションを全て片付ける @test(the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 片付けた後でスレッドが残っていると分かる @test(cancelling_anywhere_returns_every_host_file)
     pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
         self.handles.clear();

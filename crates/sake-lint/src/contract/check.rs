@@ -468,6 +468,8 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake/src/svc/audio.rs", |text| text.replacen("/// - 変える: out, self.len, self.read, self.underrun\n", "/// - 変える: out, self.bytes, self.len, self.read, self.underrun\n", 1)),
     // 取り出す前に書いてから、何も取り出さずに `None` で抜ける。
     |repo| repo.edit("crates/sake/src/host/input.rs", |text| text.replacen("        self.0.pop_front_if(", "        self.0.make_contiguous();\n        self.0.pop_front_if(", 1)),
+    // `&mut` で受け取る引数へ欄 (`Memory::new(env.kernel, process, env.backings)`) を渡すのに、「変える」から外す。
+    |repo| repo.edit("crates/sake/src/win/calls.rs", |text| text.replacen("    /// - 変える: env, self\n    /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる", "    /// - 変える: self\n    /// - 失敗: 変えうる self — バッファへ書いた後で止まる", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

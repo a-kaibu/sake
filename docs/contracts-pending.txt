@@ -17,7 +17,6 @@ crates/sake/src/trace/replayer.rs
 crates/sake/src/trace/scripted.rs
 crates/sake/src/trace/text.rs
 crates/sake/src/win/api.rs
-crates/sake/src/win/calls.rs
 crates/sake/src/win/ddraw/api.rs
 crates/sake/src/win/ddraw/blit.rs
 crates/sake/src/win/ddraw/desc.rs
@@ -28,9 +27,7 @@ crates/sake/src/win/gdi/mod.rs
 crates/sake/src/win/gdi/surface.rs
 crates/sake/src/win/mod.rs
 crates/sake/src/win/modules.rs
-crates/sake/src/win/slots.rs
 crates/sake/src/win/sync.rs
-crates/sake/src/win/threads.rs
 crates/sake/src/win/user/api.rs
 crates/sake/src/win/user/input.rs
 crates/sake/src/win/user/input_api.rs

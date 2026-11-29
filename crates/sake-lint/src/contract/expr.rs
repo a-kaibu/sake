@@ -347,8 +347,18 @@ impl<'a> Flow<'a> {
     /// 呼んだ関数 `callee` の、共有の参照 (`&T`) で受け取る引数に渡したものを除いて、[`Flow::passed`] と
     /// 同じく数える (共有の参照に渡したものは、呼んだ関数の中で変わらない)。
     pub(super) fn passed_to<'e>(&mut self, callee: &Func, args: impl Iterator<Item = &'e syn::Expr>) -> bool {
-        let kept: Vec<&syn::Expr> = callee.params.iter().zip(args).filter(|((name, _, _), _)| !callee.shared_params.contains(name)).map(|(_, arg)| arg).collect();
-        self.passed(kept.into_iter())
+        let pairs: Vec<(bool, &syn::Expr)> = callee.params.iter().zip(args).filter(|((name, _, _), _)| !callee.shared_params.contains(name)).map(|((_, _, unique), arg)| (*unique, arg)).collect();
+        // `&mut` で受け取る引数へ渡した欄 (`env.backings`、`&mut self.a`) は、呼んだ関数が書きうる。
+        let mut found = false;
+        for (unique, arg) in &pairs {
+            if *unique && !matches!(arg, syn::Expr::Path(_))
+                && let Some(place) = self.passed_root(arg)
+                && self.unique_base(&place.base) {
+                    self.write(place);
+                    found = true;
+                }
+        }
+        self.passed(pairs.into_iter().map(|(_, arg)| arg)) || found
     }
 
     /// 引数として渡した `&mut` の引数や `self` を書き込みとして数える。
