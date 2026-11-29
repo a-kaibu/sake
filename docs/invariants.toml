@@ -201,10 +201,10 @@ id = "JIT-2"
 statement = "翻訳したコードは、そのバイトが書き換わった後には走らない: 頁の世代が変わったブロックは入る前に捨て、実行中のブロックが自分の命令を書いたらその命令の後で返る。コードキャッシュはブロックの数と Wasm のバイト数の上限を超えない。"
 owner = "crates/sake-wasm/src/dispatch.rs"
 types = "メモリは頁の世代を持つ (Backing)。書き込みは block_transfer だけを通り、実行器は store の結果を Stored::of で作る (jit-store)。ブロックは互いに直接飛ばず、毎回表で引く (最適化の段のブロックが module の中で戻るのは自分の先頭だけで、その間に頁を書けるのは自分の書き込みだけ。書き込みは同じ検出を通る)。"
-tests = ["crates/sake-wasm/tests/differential/rewrite.rs::a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction", "crates/sake-wasm/tests/differential/rewrite.rs::a_repeated_store_that_rewrites_its_own_instruction_stops_repeating_it", "crates/sake-wasm/tests/differential/rewrite.rs::a_host_write_between_runs_retranslates_the_block", "crates/sake-wasm/tests/differential/rewrite.rs::programs_that_rewrite_their_own_code_run_the_same_as_the_reference", "crates/sake-wasm/tests/differential/rewrite.rs::any_cache_limits_run_the_same_as_the_reference"]
+tests = ["crates/sake/tests/memory.rs::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ", "crates/sake-wasm/tests/differential/rewrite.rs::a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction", "crates/sake-wasm/tests/differential/rewrite.rs::a_repeated_store_that_rewrites_its_own_instruction_stops_repeating_it", "crates/sake-wasm/tests/differential/rewrite.rs::a_host_write_between_runs_retranslates_the_block", "crates/sake-wasm/tests/differential/rewrite.rs::programs_that_rewrite_their_own_code_run_the_same_as_the_reference", "crates/sake-wasm/tests/differential/rewrite.rs::any_cache_limits_run_the_same_as_the_reference"]
 proofs = []
 shown = "自分を書き換えるプログラム (同じブロックの後の命令・REP の自分の接頭辞・既に訳したブロック)、実行の合間のホストの書き込み、どんな上限のキャッシュでも参照実行器と一致し、上限を超えない。"
-not_shown = "世代を増やすのはメモリの実装の責任で、sake の本体のメモリが全ての書き込みと保護の変更で世代を増やすことは B4 で確かめる。"
+not_shown = "世代を増やすのはメモリの実装の責任で、sake の本体のメモリが全ての書き込みで内容の世代を増やすことは B4 で確かめる (頁に見える実体の頁と権限の変更で世代が変わり、他の頁の変更では変わらないことは memory.rs の性質試験が確かめる)。"
 
 [[invariant]]
 id = "JIT-4"

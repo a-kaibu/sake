@@ -20,7 +20,7 @@ use std::process::ExitCode;
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
 use sake::host::native::NativeHost;
-use sake::run::{Library, Options, Outcome, Program, Reference, Speakers, run_program};
+use sake::run::{ExeName, Library, Options, Outcome, Program, Reference, Speakers, run_program};
 use sake::trace::{self, Keep, ReplayError, text};
 
 /// ゲストの終了以外で終わったときの終了コード。
@@ -178,7 +178,12 @@ fn with_program<R>(exe: &Path, use_it: impl FnOnce(Program<'_>) -> Result<R, Exi
     let image = read(exe)?;
     let found = libraries(exe)?;
     let shelf: Vec<Library<'_>> = found.iter().map(|(name, bytes)| Library { name, bytes }).collect();
-    use_it(Program { exe: &image, libraries: &shelf })
+    let file = exe.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let Some(name) = ExeName::new(&file) else {
+        eprintln!("sake: {}: 実行ファイルの名前は ASCII で、\\ / : * ? \" < > | を含まない", exe.display());
+        return Err(ExitCode::from(USAGE));
+    };
+    use_it(Program::exe(&image).with_libraries(&shelf).named(name))
 }
 
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {

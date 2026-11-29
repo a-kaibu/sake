@@ -1,0 +1,145 @@
+//! スレッドごとの記憶域の番号 (kernel32 の `TlsAlloc`・`TlsFree`・`TlsGetValue`・`TlsSetValue`)。
+//!
+//! Windows と同じく、番号 0 から 63 の値はスレッド環境の TlsSlots (TEB+0xE10) に、64 から 1087 の値は
+//! スレッドごとに初めて書くときに取る 1024 個の欄 (TEB+0xF94 の TlsExpansionSlots が指す) に置く。
+//! 番号は空いた最も小さいものを渡し、`TlsFree` は全てのスレッドのその番号の値を 0 にする
+//! (guest/slots.golden)。
+
+use std::collections::BTreeSet;
+
+use super::api::{Api, At, FALSE, TRUE, api};
+use super::error::WinError;
+use super::{Env, Reply, Windows, state};
+use crate::end::End;
+use crate::guest::Va;
+use kome::{Resource, ThreadId};
+
+/// スレッドごとの記憶域の関数。
+pub static APIS: [Api; 4] = [
+    api!("kernel32", "TlsAlloc", tls_alloc, 0),
+    api!("kernel32", "TlsFree", tls_free, 1),
+    api!("kernel32", "TlsGetValue", tls_get_value, 1),
+    api!("kernel32", "TlsSetValue", tls_set_value, 2),
+];
+
+/// スレッド環境の TlsSlots の位置。
+const TEB_TLS_SLOTS: u32 = 0xE10;
+/// スレッド環境の TlsExpansionSlots (指し先) の位置。
+const TEB_TLS_EXPANSION: u32 = 0xF94;
+/// スレッド環境に直接置く番号の数。
+const DIRECT: u32 = 64;
+/// 番号の全体の数 (直接の 64 と追加の 1024)。
+const ALL: u32 = 1088;
+/// `TlsAlloc` の失敗 (TLS_OUT_OF_INDEXES)。
+const OUT_OF_INDEXES: u32 = 0xFFFF_FFFF;
+
+/// 使っている番号。
+#[derive(Debug, Default)]
+pub(super) struct Slots {
+    used: BTreeSet<u32>,
+}
+
+/// 一つの番号の値の置き場。
+enum Cell {
+    /// スレッド環境の中。
+    Direct(Va),
+    /// 追加の欄の中 (欄の先頭からの位置)。
+    Expansion(u32),
+}
+
+/// 番号 `index` の値の置き場。範囲の外なら `None`。
+fn cell(teb: Va, index: u32) -> Option<Cell> {
+    if index < DIRECT {
+        Some(Cell::Direct(teb.wrapping_add(TEB_TLS_SLOTS.wrapping_add(index.wrapping_mul(4)))))
+    } else if index < ALL {
+        Some(Cell::Expansion(index.wrapping_sub(DIRECT).wrapping_mul(4)))
+    } else {
+        None
+    }
+}
+
+impl Windows {
+    /// スレッドの環境と、追加の欄 (まだ無ければ `None`)。
+    fn slot_area(&self, thread: ThreadId) -> Result<(Va, Option<Va>), End> {
+        let entry = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
+        Ok((entry.teb, entry.expansion))
+    }
+
+    /// スレッド `thread` の番号 `index` の値を読む。追加の欄がまだ無ければ 0。
+    fn read_slot(&self, env: &mut Env<'_>, thread: ThreadId, index: u32) -> Result<u32, End> {
+        let (teb, expansion) = self.slot_area(thread)?;
+        let at = match (cell(teb, index), expansion) {
+            (Some(Cell::Direct(at)), _) => at,
+            (Some(Cell::Expansion(offset)), Some(base)) => base.wrapping_add(offset),
+            (Some(Cell::Expansion(_)), None) => return Ok(0),
+            (None, _) => return Err(state("TLS の番号の範囲")),
+        };
+        env.mem(self.process, |mem| mem.read_u32(at))?.map_err(|_| state("TLS の値を読めない"))
+    }
+
+    /// スレッド `thread` の番号 `index` へ書く。追加の欄が要れば取る。取れなければ `Err(資源)`。
+    fn write_slot(&mut self, env: &mut Env<'_>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
+        let (teb, expansion) = self.slot_area(thread)?;
+        let at = match (cell(teb, index), expansion) {
+            (Some(Cell::Direct(at)), _) => at,
+            (Some(Cell::Expansion(offset)), Some(base)) => base.wrapping_add(offset),
+            (Some(Cell::Expansion(offset)), None) => {
+                let base = match self.system_page(env)? {
+                    Ok(base) => base,
+                    Err(resource) => return Ok(Err(resource)),
+                };
+                env.mem(self.process, |mem| mem.write_u32(teb.wrapping_add(TEB_TLS_EXPANSION), base.get()))?
+                    .map_err(|_| state("スレッド環境へ書けない"))?;
+                self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.expansion = Some(base);
+                base.wrapping_add(offset)
+            }
+            (None, _) => return Err(state("TLS の番号の範囲")),
+        };
+        env.mem(self.process, |mem| mem.write_u32(at, value))?.map_err(|_| state("TLS の値へ書けない"))?;
+        Ok(Ok(()))
+    }
+}
+
+fn tls_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
+    let Some(index) = (0..ALL).find(|index| !win.slots.used.contains(index)) else {
+        return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
+    };
+    win.slots.used.insert(index);
+    // 前に同じ番号を使ったスレッドの値は TlsFree が消した。
+    Ok(Reply::Return(index))
+}
+
+fn tls_free(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
+    if !win.slots.used.remove(&index) {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    }
+    let threads: Vec<ThreadId> = win.threads.keys().copied().collect();
+    for thread in threads {
+        // 追加の欄の無いスレッドの値は既に 0 (欄を取らない)。
+        let (_, expansion) = win.slot_area(thread)?;
+        if index < DIRECT || expansion.is_some() {
+            win.write_slot(env, thread, index, 0)?.map_err(|_| state("既にある TLS の欄へ書けない"))?;
+        }
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+fn tls_get_value(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
+    if index >= ALL {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
+    let value = win.read_slot(env, at.thread, index)?;
+    // 成功でも最後のエラーを 0 にする (0 の値と失敗を見分けるため)。
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    Ok(Reply::Return(value))
+}
+
+fn tls_set_value(win: &mut Windows, env: &mut Env<'_>, at: At, [index, value]: [u32; 2]) -> Result<Reply, End> {
+    if index >= ALL {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    }
+    match win.write_slot(env, at.thread, index, value)? {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(_) => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, FALSE),
+    }
+}

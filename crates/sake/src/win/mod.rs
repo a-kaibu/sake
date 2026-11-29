@@ -8,12 +8,16 @@ pub mod api;
 pub mod callback;
 mod calls;
 pub mod com;
+mod crt;
 pub mod ddraw;
+mod environ;
 pub mod error;
 pub mod gdi;
 pub mod handles;
 mod modules;
 pub mod path;
+mod process;
+mod slots;
 pub mod sync;
 mod threads;
 pub mod user;
@@ -257,6 +261,8 @@ struct ThreadState {
     stack_len: u32,
     /// TLS の内容と指し先の表を置いた領域 (先頭と長さ)。
     tls: Option<(Va, u32)>,
+    /// `TlsSetValue` が番号 64 からの値のために取った欄 (一ページ)。
+    expansion: Option<Va>,
     /// 知らせの入口から始まるスレッドの、知らせた後に移る開始関数と、知らせる理由。
     attach: Option<(u32, TlsReason)>,
     /// 同期の読み書きの終端を知らせる資源。
@@ -322,6 +328,12 @@ pub struct Windows {
     modules: Vec<modules::Module>,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
     sections: BTreeMap<u32, sync::Section>,
+    /// `TlsAlloc` の番号。
+    slots: slots::Slots,
+    /// 実行ファイルのパスとコマンド行。
+    process_text: process::Process,
+    /// 環境変数。
+    environment: environ::Environment,
     /// ウィンドウとメッセージ。
     user: user::User,
     /// GDI のオブジェクト。
@@ -355,8 +367,8 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
-    pub fn start(env: &mut Env<'_>, image: Image, libraries: &[crate::run::Library<'_>], speakers: crate::run::Speakers) -> Result<Windows, End> {
-        let libraries: modules::Libraries = libraries.iter().map(|library| (modules::file_name(library.name), std::rc::Rc::from(library.bytes))).collect();
+    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers) -> Result<Windows, End> {
+        let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         // 利用者が使えない範囲を、内容の無い予約で塞ぐ。
@@ -388,6 +400,9 @@ impl Windows {
             image_base: 0,
             tls: None,
             sections: BTreeMap::new(),
+            slots: slots::Slots::default(),
+            process_text: process::Process::default(),
+            environment: environ::Environment::default(),
             libraries,
             modules: Vec::new(),
             user: user::User::default(),
@@ -423,6 +438,8 @@ impl Windows {
         env.mem(process, |mem| mem.write_u32(peb.wrapping_add(PEB_IMAGE_BASE), base.get()))?
             .map_err(|_| state("プロセス環境へ書けない"))?;
         win.peb = peb;
+
+        win.place_process_text(env, program)?.map_err(End::Limit)?;
 
         let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
         for (slot, object) in win.std_handles.iter_mut().zip(streams) {
@@ -520,13 +537,18 @@ impl Windows {
 
     /// プロセスとスレッドの環境のための一ページを確保する。
     fn system_page(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
+        self.system_block(env, PAGE)
+    }
+
+    /// システムの範囲に `len` バイト (ページの倍数) の読み書きできる領域を取る。
+    fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
         let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1).ok_or(state("環境の範囲"))?;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
-        let Some(addr) = env.kernel.find_free(self.process, u64::from(PAGE), page, within)? else {
+        let Some(addr) = env.kernel.find_free(self.process, u64::from(len), page, within)? else {
             return Ok(Err(Resource::Mappings));
         };
         let addr = Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))?;
-        Ok(env.commit(self.process, addr, PAGE, Prot::READ_WRITE)?.map(|()| addr))
+        Ok(env.commit(self.process, addr, len, Prot::READ_WRITE)?.map(|()| addr))
     }
 
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。

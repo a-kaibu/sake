@@ -1,46 +1,80 @@
-//! ブロックの module の頭: 型・import・関数・export の section。どのブロックでも同じなので、翻訳器が
-//! 一度だけ作って持ち、ブロックごとには本体の code section だけを足す ([`crate::emit::wrap`])。
+//! ブロックの module の頭: 型・import・関数・export の section。同じ種類のブロックでは同じなので、
+//! 翻訳器が一度だけ作って持ち、ブロックごとには本体の code section だけを足す ([`crate::emit::wrap`])。
 //!
 //! ブロックごとに `wasm_encoder` で頭を作り直すと、一つの module に三万命令ほどかかった
 //! (docs/measurements.md「module の頭を一度だけ作る」)。
 //!
-//! import は全ての関数 ([`Import::ALL`])、状態の記憶 `env.state` (記憶 0)、速い経路の表とゲストの
+//! import は演算とメモリの関数 ([`Imports`])、状態の記憶 `env.state` (記憶 0)、速い経路の表とゲストの
 //! メモリの領域のある記憶 `env.guest` (記憶 1、[`crate::fast`])、つなぎの関数 `env.chain`
-//! ([`crate::chain`])。export は `run`。
+//! ([`crate::chain`]、関数の番号は演算とメモリの関数の後)。export は `run` (`env.chain` の後)。
 
 use wasm_encoder::{EntityType, ExportKind, ExportSection, FunctionSection, ImportSection, Module, TypeSection, ValType};
 
 use crate::abi::Import;
-use crate::emit::{CHAIN_FUNCTION, RUN_TYPE};
+
+/// ブロックの module が import する演算とメモリの関数。どちらも [`Import::ALL`] の先頭からなので、
+/// 関数の番号は [`Import::index`] のまま。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Imports {
+    /// 全て (baseline のブロック)。
+    All,
+    /// メモリの読み書きだけ (最適化の段のブロック: 演算はその場の Wasm の命令で計算する)。import が
+    /// 少ないほど、module が小さく、V8 の Instance を作る手間も小さい (docs/measurements.md
+    /// 「最適化の段のブロックの import を減らす」)。
+    Memory,
+}
+
+/// 最適化の段のブロックが import する関数。
+const MEMORY: [Import; 2] = [Import::Load, Import::Store];
+const _: () = assert!(
+    matches!(Import::ALL, [Import::Load, Import::Store, ..]),
+    "最適化の段の import は Import::ALL の先頭 (関数の番号が同じ)"
+);
+
+impl Imports {
+    /// import する関数 (関数の番号の順)。
+    #[must_use]
+    pub const fn functions(self) -> &'static [Import] {
+        match self {
+            Imports::All => &Import::ALL,
+            Imports::Memory => &MEMORY,
+        }
+    }
+}
 
 /// ブロックの module の、code section の前までのバイト列。
 #[derive(Debug, Clone)]
 pub struct Head {
     bytes: Vec<u8>,
+    /// `env.chain` の関数の番号 (演算とメモリの関数の後)。
+    chain: u32,
 }
 
 impl Head {
-    /// 頭を作る。
+    /// `imports` の関数を import する頭を作る。
     #[must_use]
-    pub fn new() -> Head {
+    pub fn new(imports: Imports) -> Head {
         let mut types = TypeSection::new();
-        let mut imports = ImportSection::new();
-        imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
-        imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
-        for (index, import) in (0u32..).zip(Import::ALL) {
+        let mut module_imports = ImportSection::new();
+        module_imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
+        module_imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
+        let mut chain = 0u32;
+        for (index, import) in (0u32..).zip(imports.functions().iter().copied()) {
             crate::emit::import_type(&mut types, import);
-            imports.import("env", import.name(), EntityType::Function(index));
+            module_imports.import("env", import.name(), EntityType::Function(index));
+            chain = index.saturating_add(1);
         }
+        let run = chain.saturating_add(1);
         types.ty().function(crate::chain::PARAMS, crate::chain::RESULTS);
-        imports.import("env", crate::chain::EXPORT, EntityType::Function(CHAIN_FUNCTION));
+        module_imports.import("env", crate::chain::EXPORT, EntityType::Function(chain));
         types.ty().function([ValType::I64], [ValType::I32]);
         let mut functions = FunctionSection::new();
-        functions.function(RUN_TYPE);
+        functions.function(run);
         let mut exports = ExportSection::new();
-        exports.export("run", ExportKind::Func, RUN_TYPE);
+        exports.export("run", ExportKind::Func, run);
         let mut module = Module::new();
-        module.section(&types).section(&imports).section(&functions).section(&exports);
-        Head { bytes: module.finish() }
+        module.section(&types).section(&module_imports).section(&functions).section(&exports);
+        Head { bytes: module.finish(), chain }
     }
 
     /// バイト列。
@@ -48,10 +82,10 @@ impl Head {
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
-}
 
-impl Default for Head {
-    fn default() -> Head {
-        Head::new()
+    /// `env.chain` の関数の番号。
+    #[must_use]
+    pub const fn chain(&self) -> u32 {
+        self.chain
     }
 }

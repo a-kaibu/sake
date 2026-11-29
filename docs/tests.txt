@@ -109,6 +109,7 @@ sake-wasm::differential rewrite::programs_that_rewrite_their_own_code_run_the_sa
 sake-wasm::differential rewrite::rewriting_programs_reach_the_invalidation
 sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up
 sake-wasm::differential tier::a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks
+sake-wasm::differential tier::a_loop_that_swaps_registers_starts_each_round_with_the_swapped_values
 sake-wasm::differential tier::a_loop_to_its_own_start_runs_many_rounds_in_one_call
 sake-wasm::differential tier::an_exit_writes_back_what_the_loop_changed
 sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference
@@ -131,6 +132,10 @@ sake::critsec critsec::a_single_thread_matches_the_model
 sake::critsec critsec::an_uninitialized_section_is_unsupported
 sake::critsec critsec::any_working_host_matches_windows
 sake::critsec critsec::the_default_host_matches_windows
+sake::crt crt::any_working_host_matches_windows
+sake::crt crt::the_default_host_matches_windows
+sake::crtstart crtstart::any_working_host_matches_windows
+sake::crtstart crtstart::the_default_host_matches_windows
 sake::ddraw ddraw::fills_change_only_the_rectangle
 sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes
 sake::ddraw ddraw::the_ddraw_scenario_matches_windows
@@ -143,6 +148,8 @@ sake::dll dll::any_working_host_matches_windows
 sake::dll dll::exports_are_read_by_name_ordinal_and_forward
 sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
+sake::environ environ::any_working_host_matches_windows
+sake::environ environ::the_default_host_matches_windows
 sake::gate a_built_program_calls_functions_in_order
 sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next
 sake::gate a_built_program_passes_addresses_in_its_data
@@ -182,6 +189,7 @@ sake::input input::measured_characters
 sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
+sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::messages messages::taking_follows_the_windows_order
 sake::native bad_arguments_exit_with_usage
@@ -189,6 +197,10 @@ sake::native the_command_runs_headless_like_windows
 sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
 sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
 sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_object
+sake::process process::any_working_host_matches_windows
+sake::process process::names_take_only_plain_file_names
+sake::process process::the_command_line_quotes_the_path_and_appends_the_arguments
+sake::process process::the_default_host_matches_windows
 sake::reclaim a_host_failure_and_a_hang_return_every_host_file
 sake::reclaim a_reused_host_does_not_give_an_old_completion_to_a_new_run
 sake::reclaim a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record
@@ -204,6 +216,8 @@ sake::session session::session_inputs_match_host_inputs
 sake::session session::the_gui_scenario_through_a_session_matches_windows
 sake::session session::the_headless_scenario_through_a_session_matches_windows
 sake::session session::the_input_scenario_through_a_session_matches_windows
+sake::slots slots::any_working_host_matches_windows
+sake::slots slots::the_default_host_matches_windows
 sake::tls tls::a_short_tls_directory_is_malformed
 sake::tls tls::any_tls_directory_is_checked
 sake::tls tls::any_working_host_matches_windows
@@ -229,12 +243,17 @@ sake::translated translated::exiting_during_a_read_translated_gives_the_same_run
 sake::translated translated::the_audio_scenario_translated_matches_windows
 sake::translated translated::the_compute_scenario_translated_matches_windows
 sake::translated translated::the_critical_section_scenario_translated_matches_windows
+sake::translated translated::the_crt_scenario_translated_matches_windows
+sake::translated translated::the_crtstart_scenario_translated_matches_windows
 sake::translated translated::the_ddraw_scenario_translated_matches_windows
 sake::translated translated::the_dll_scenario_translated_matches_windows
+sake::translated translated::the_environ_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
+sake::translated translated::the_process_scenario_translated_matches_windows
+sake::translated translated::the_slots_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows
 sake::translated translated::the_window_scenario_translated_matches_windows
 sake::translated translated::the_x87_scenario_translated_matches_windows

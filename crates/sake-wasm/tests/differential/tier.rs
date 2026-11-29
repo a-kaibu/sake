@@ -113,6 +113,25 @@ fn an_exit_writes_back_what_the_loop_changed() {
     }
 }
 
+/// 周の終わりで入れ替わるレジスタ (`xchg eax, ecx; xchg ecx, edx; dec ebx; jnz 先頭`) は、次の周の入口へ
+/// 一度に写す (最適化の段は入口のレジスタを入口の局所変数のまま読むので、一つずつ写すと先に写した値を
+/// 読む)。どの実行量でも参照実行器と等しい。
+#[test]
+fn a_loop_that_swaps_registers_starts_each_round_with_the_swapped_values() {
+    use sake_cpu::{Cpu, Reg};
+    for budget in [1u64, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 100] {
+        let mut start = Cpu::new(super::harness::CODE);
+        start.set_reg(Reg::Eax, 1);
+        start.set_reg(Reg::Ecx, 2);
+        start.set_reg(Reg::Edx, 3);
+        start.set_reg(Reg::Ebx, 20);
+        let translator = loop_matches(&[0x91, 0x87, 0xD1, 0x4B, 0x75, 0xFA, 0xF4], start, budget);
+        if budget == 100 {
+            assert!(translator.stats().calls < 10, "{:?}", translator.stats());
+        }
+    }
+}
+
 /// `nop; inc eax; dec ecx; jnz 先頭; hlt`。
 const KEEPS_EBX: [u8; 6] = [0x90, 0x40, 0x49, 0x75, 0xFB, 0xF4];
 
@@ -140,7 +159,7 @@ fn registers_the_loop_keeps_are_not_written_back() {
     let mut ram = super::harness::Ram::new(false);
     ram.bytes[..KEEPS_EBX.len()].copy_from_slice(&KEEPS_EBX);
     let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, super::harness::CODE, None));
-    let wasm = sake_wasm::tier::module(&sake_wasm::head::Head::new(), &block).unwrap();
+    let wasm = sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), &block).unwrap();
     let slot = |reg: sake_cpu::Reg| sake_wasm::abi::REGS.wrapping_add(reg.number().wrapping_mul(4));
     for kept in [sake_cpu::Reg::Ebx, sake_cpu::Reg::Edx, sake_cpu::Reg::Esp, sake_cpu::Reg::Ebp, sake_cpu::Reg::Esi, sake_cpu::Reg::Edi] {
         assert_eq!(stores_to(&wasm, slot(kept)), 0, "{kept:?}");

@@ -17,6 +17,7 @@ typedef unsigned int SIZE_T;
 #define FALSE 0
 #define INVALID_HANDLE_VALUE ((HANDLE)(unsigned int)0xFFFFFFFFu)
 #define STD_OUTPUT_HANDLE ((DWORD)-11)
+#define STD_ERROR_HANDLE ((DWORD)-12)
 #define GENERIC_READ 0x80000000u
 #define GENERIC_WRITE 0x40000000u
 #define FILE_SHARE_READ 0x1u
@@ -48,5 +49,15 @@ IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 IMPORT void WINAPI ExitProcess(DWORD code);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
+IMPORT LPCSTR WINAPI GetCommandLineA(void);
+IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
+IMPORT DWORD WINAPI GetEnvironmentVariableA(LPCSTR name, char *buffer, DWORD size);
+IMPORT BOOL WINAPI SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
+IMPORT char *WINAPI GetEnvironmentStringsA(void);
+IMPORT BOOL WINAPI FreeEnvironmentStringsA(char *block);
+IMPORT DWORD WINAPI TlsAlloc(void);
+IMPORT BOOL WINAPI TlsFree(DWORD index);
+IMPORT LPVOID WINAPI TlsGetValue(DWORD index);
+IMPORT BOOL WINAPI TlsSetValue(DWORD index, LPVOID value);
 
 #endif

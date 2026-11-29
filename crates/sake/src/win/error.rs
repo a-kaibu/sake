@@ -23,10 +23,16 @@ impl WinError {
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
     pub const INVALID_PARAMETER: WinError = WinError(87);
+    /// ERROR_INSUFFICIENT_BUFFER
+    pub const INSUFFICIENT_BUFFER: WinError = WinError(122);
     /// ERROR_INVALID_NAME
     pub const INVALID_NAME: WinError = WinError(123);
+    /// ERROR_MOD_NOT_FOUND
+    pub const MOD_NOT_FOUND: WinError = WinError(126);
     /// ERROR_ALREADY_EXISTS
     pub const ALREADY_EXISTS: WinError = WinError(183);
+    /// ERROR_ENVVAR_NOT_FOUND
+    pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
     /// ERROR_INVALID_ADDRESS
     pub const INVALID_ADDRESS: WinError = WinError(487);
     /// ERROR_OPERATION_ABORTED

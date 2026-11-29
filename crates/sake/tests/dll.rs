@@ -23,12 +23,12 @@ mod dll {
 
     fn execute(libraries: &[Library<'_>], behavior: Behavior) -> (Outcome, FakeHost) {
         let mut host = FakeHost::new(behavior);
-        let outcome = run_program(&mut host, &mut Reference, Program { exe: DLL, libraries }, Options::default());
+        let outcome = run_program(&mut host, &mut Reference, Program::exe(DLL).with_libraries(libraries), Options::default());
         (outcome, host)
     }
 
     fn matches_windows(libraries: &[Library<'_>], behavior: Behavior) -> Result<(), String> {
-        super::scenario::matches_windows(Program { exe: DLL, libraries }, DLL_GOLDEN, DLL_EXIT, behavior)
+        super::scenario::matches_windows(Program::exe(DLL).with_libraries(libraries), DLL_GOLDEN, DLL_EXIT, behavior)
     }
 
     const BOTH: [Library<'static>; 2] = [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: DLLMOD }];
@@ -105,7 +105,7 @@ mod dll {
                 [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: &damaged }]
             };
             let mut host = FakeHost::new(Behavior::default());
-            let outcome = run_program(&mut host, &mut Reference, Program { exe: DLL, libraries: &libraries }, Options { step_limit: 2_000_000, ..Options::default() });
+            let outcome = run_program(&mut host, &mut Reference, Program::exe(DLL).with_libraries(&libraries), Options { step_limit: 2_000_000, ..Options::default() });
             prop_assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
         }
     }

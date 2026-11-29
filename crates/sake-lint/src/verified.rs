@@ -25,15 +25,15 @@ fn names(golden: &str) -> BTreeSet<&str> {
     found
 }
 
-/// 一つの項目を確かめる。
-fn item(repo: &Repo, report: &mut Report, at: usize, entry: &str) {
+/// 台帳 `ledger` の `at` 行の一つの項目を確かめる。
+pub(crate) fn item(repo: &Repo, report: &mut Report, ledger: &str, at: usize, entry: &str) {
     let Some((guest, rest)) = entry.split_once(".golden: ") else {
-        report.add(APIS_TOML, at, format!("verified の「{entry}」が <名前>.golden: ... の形でない"));
+        report.add(ledger, at, format!("verified の「{entry}」が <名前>.golden: ... の形でない"));
         return;
     };
     let path = format!("guest/{guest}.golden");
     if !repo.has(&path) {
-        report.add(APIS_TOML, at, format!("verified の {path} が無い"));
+        report.add(ledger, at, format!("verified の {path} が無い"));
         return;
     }
     if rest.starts_with('(') && rest.ends_with(')') {
@@ -42,7 +42,7 @@ fn item(repo: &Repo, report: &mut Report, at: usize, entry: &str) {
     let known = names(repo.text(&path));
     for name in rest.split(", ") {
         if !known.contains(name) {
-            report.add(APIS_TOML, at, format!("verified の「{name}」が {path} の行に無い"));
+            report.add(ledger, at, format!("verified の「{name}」が {path} の行に無い"));
         }
     }
 }
@@ -59,7 +59,7 @@ pub fn verified_lines(repo: &Repo, report: &mut Report) {
             report.add(APIS_TOML, at, format!("{} を確かめる Windows 実機の出力が無い", api.name));
         }
         for entry in entries {
-            item(repo, report, at, entry);
+            item(repo, report, APIS_TOML, at, entry);
         }
     }
 }

@@ -20,18 +20,18 @@
       "translate": true,
       "baseline": {
         "steps": 992726,
-        "translated": 28,
-        "invalidated": 22,
-        "blocks": 6,
-        "wasm_bytes": 8681,
-        "engine_bytes": 32669,
-        "peak_guest_bytes": 2195456,
+        "translated": 16,
+        "invalidated": 0,
+        "blocks": 16,
+        "wasm_bytes": 22550,
+        "engine_bytes": 22550,
+        "peak_guest_bytes": 2199552,
         "memory_calls": 36,
         "helper_calls": 0,
-        "block_calls": 269,
-        "load_ms": 5.017567,
-        "run_ms": 22.798499,
-        "instantiate_ms": 1.329562
+        "block_calls": 344,
+        "load_ms": 4.879749,
+        "run_ms": 20.881227,
+        "instantiate_ms": 0.523781
       }
     },
     "headless_reference": {
@@ -44,12 +44,12 @@
         "blocks": 0,
         "wasm_bytes": 0,
         "engine_bytes": 0,
-        "peak_guest_bytes": 2195456,
+        "peak_guest_bytes": 2199552,
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 3.895586,
-        "run_ms": 131.381399,
+        "load_ms": 3.516214,
+        "run_ms": 137.954466,
         "instantiate_ms": 0
       }
     },
@@ -61,15 +61,15 @@
         "translated": 52,
         "invalidated": 0,
         "blocks": 52,
-        "wasm_bytes": 80364,
-        "engine_bytes": 80364,
-        "peak_guest_bytes": 1138688,
+        "wasm_bytes": 55971,
+        "engine_bytes": 55971,
+        "peak_guest_bytes": 1142784,
         "memory_calls": 19,
         "helper_calls": 38314,
         "block_calls": 1041,
-        "load_ms": 3.193226,
-        "run_ms": 27.600482,
-        "instantiate_ms": 6.187874
+        "load_ms": 3.526415,
+        "run_ms": 18.529241,
+        "instantiate_ms": 0.713347
       }
     },
     "compute_reference": {
@@ -82,12 +82,12 @@
         "blocks": 0,
         "wasm_bytes": 0,
         "engine_bytes": 0,
-        "peak_guest_bytes": 1138688,
+        "peak_guest_bytes": 1142784,
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 3.783359,
-        "run_ms": 336.432056,
+        "load_ms": 3.430453,
+        "run_ms": 368.930453,
         "instantiate_ms": 0
       }
     }

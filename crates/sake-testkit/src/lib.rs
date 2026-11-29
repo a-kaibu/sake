@@ -102,6 +102,42 @@ pub const CRITSEC_GOLDEN: &[u8] = include_bytes!("../../../guest/critsec.golden"
 /// クリティカルセクションの縦断シナリオのゲストの終了コード。
 pub const CRITSEC_EXIT: u32 = 42;
 
+/// スレッドごとの記憶域の番号の縦断シナリオのゲスト (`guest/slots.c`)。
+pub const SLOTS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/slots.exe"));
+
+/// スレッドごとの記憶域の番号の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SLOTS_GOLDEN: &[u8] = include_bytes!("../../../guest/slots.golden");
+
+/// スレッドごとの記憶域の番号の縦断シナリオのゲストの終了コード。
+pub const SLOTS_EXIT: u32 = 42;
+
+/// プロセスの名前とコマンド行の縦断シナリオのゲスト (`guest/process.c`)。名前 `process.exe` で動かす。
+pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/process.exe"));
+
+/// プロセスの名前とコマンド行の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const PROCESS_GOLDEN: &[u8] = include_bytes!("../../../guest/process.golden");
+
+/// プロセスの名前とコマンド行の縦断シナリオのゲストの終了コード。
+pub const PROCESS_EXIT: u32 = 42;
+
+/// 環境変数の縦断シナリオのゲスト (`guest/environ.c`)。
+pub const ENVIRON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/environ.exe"));
+
+/// 環境変数の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const ENVIRON_GOLDEN: &[u8] = include_bytes!("../../../guest/environ.golden");
+
+/// 環境変数の縦断シナリオのゲストの終了コード。
+pub const ENVIRON_EXIT: u32 = 42;
+
+/// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
+pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
+
+/// C のランタイムの起動と終わりの縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const CRTSTART_GOLDEN: &[u8] = include_bytes!("../../../guest/crtstart.golden");
+
+/// C のランタイムの起動と終わりの縦断シナリオのゲストの終了コード (exit の引数)。
+pub const CRTSTART_EXIT: u32 = 42;
+
 /// x87 の縦断シナリオのゲスト (`guest/x87.c`)。
 pub const X87: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/x87.exe"));
 
@@ -110,6 +146,15 @@ pub const X87_GOLDEN: &[u8] = include_bytes!("../../../guest/x87.golden");
 
 /// x87 の縦断シナリオのゲストの終了コード。
 pub const X87_EXIT: u32 = 42;
+
+/// C のランタイムの縦断シナリオのゲスト (`guest/crt.c`)。
+pub const CRT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crt.exe"));
+
+/// C のランタイムの縦断シナリオのゲストが Windows 実機 (OS の msvcrt.dll) で書く標準出力。
+pub const CRT_GOLDEN: &[u8] = include_bytes!("../../../guest/crt.golden");
+
+/// C のランタイムの縦断シナリオのゲストの終了コード。
+pub const CRT_EXIT: u32 = 42;
 
 /// コードページ 932 の縦断シナリオのゲスト (`guest/cp932.c`)。
 pub const CP932: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/cp932.exe"));

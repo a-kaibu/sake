@@ -1,0 +1,3 @@
+LIBRARY sake.dll
+EXPORTS
+CrtUnsupported@8

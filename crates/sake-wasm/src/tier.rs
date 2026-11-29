@@ -8,8 +8,12 @@
 //! - 値は、作用 (メモリの読み書き) と最後の statepoint が使うものだけを本筋で計算する。途中の
 //!   statepoint (命令の後の状態) は、そこで抜けるとき (作用の失敗、実行中のブロックの書き換え)
 //!   だけ、抜ける枝の中で計算する。次の命令が上書きするフラグは計算しない。
-//! - 実行量は命令の初めごとに確かめ、尽きたら直前の statepoint で Budget で返る。TF が立っていれば、
-//!   入口で何もせずに Interpret で返る (参照実行器が一つ実行する)。
+//! - 値を局所変数に置くのは、作用と最後の statepoint が使う値と、二度以上使う値だけ。定数と周の入口の
+//!   レジスタ・EFLAGS と、一度だけ使う演算は、使う所で式のまま書く (局所変数へ書いて読み直す命令を
+//!   作らない)。
+//! - 実行量は周の初めに、周の全ての命令の分があるかを確かめ、無ければ周の入口で [`Code::Short`] で
+//!   返る (参照実行器が続ける)。TF が立っていれば、入口で何もせずに Interpret で返る (参照実行器が
+//!   一つ実行する)。
 //! - 最後の命令がブロックの先頭へ戻る (自分への直接分岐) とき、実行量が残っていれば、返らずに
 //!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
 
@@ -34,10 +38,19 @@ struct Tier<'a> {
     code: Body,
     /// 本筋で計算した値。
     done: Vec<bool>,
-    /// 本筋で計算する値。
-    main: Vec<bool>,
+    /// 本筋で計算する値 (作用と最後の statepoint から辿れる値) の番号を、決まる時の順に (同じ時なら番号の順) 並べたもの。使う値は使う値より
+    /// 前に来る (値の時は使う値の時の最大)。
+    order: Vec<usize>,
+    /// [`Tier::order`] のうち、次に見る位置。
+    next: usize,
+    /// 抜け道で要る値 (抜け道ごとに使い直す)。
+    need: Vec<bool>,
+    /// 局所変数に置かず、使う所で式のまま書く値 ([`inlined`])。
+    inline: Vec<bool>,
     /// 作業用の局所変数。
     status: u32,
+    /// `env.chain` の関数の番号 ([`Head::chain`])。
+    chain: u32,
     /// 速い経路の表の項目の番地の局所変数 ([`crate::fast`])。
     entry: u32,
     /// レジスタ 8 つと EFLAGS (添字 8) のうち、最後の statepoint が入口の値のまま残すもの。どの周の
@@ -45,9 +58,15 @@ struct Tier<'a> {
     kept: [bool; 9],
 }
 
-/// 値の局所変数。
-fn local(value: Value) -> u32 {
-    FIRST_VALUE.saturating_add(value.0)
+/// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
+fn local(block: &Block, value: Value) -> u32 {
+    match block.nodes.get(value.index()) {
+        Some(Node::Input(Input::Reg(reg))) => ENTRY.saturating_add(reg.number()),
+        Some(Node::Input(Input::Flags)) => ENTRY_FLAGS,
+        Some(Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase) | Node::Load(_) | Node::Bin(..) | Node::Select(..)) | None => {
+            FIRST_VALUE.saturating_add(value.0)
+        }
+    }
 }
 
 /// 値が使う値。
@@ -59,14 +78,51 @@ fn operands(node: Node) -> [Option<Value>; 3] {
     }
 }
 
-/// `roots` から辿れる値。
-fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) {
-    for root in roots {
-        if let Some(slot) = into.get_mut(root.index()) {
+/// 使う所で式のまま書く値: 定数と周の入口のレジスタ・EFLAGS と、本筋で一度だけ使う演算。作用と
+/// 最後の statepoint が使う値は局所変数に置く (速い経路とつなぎは局所変数の番号を受け取り、最後の
+/// statepoint の値は周の入口の局所変数へ写す)。
+fn inlined(block: &Block, main: &[bool]) -> Vec<bool> {
+    let mut uses = vec![0u8; block.nodes.len()];
+    for (node, _) in block.nodes.iter().zip(main).filter(|(_, main)| **main) {
+        for operand in operands(*node).into_iter().flatten() {
+            if let Some(slot) = uses.get_mut(operand.index()) {
+                *slot = slot.saturating_add(1);
+            }
+        }
+    }
+    let mut forced = vec![false; block.nodes.len()];
+    let last = block.steps.last().map(|step| step.after);
+    for value in block.effects.iter().flat_map(|effect| effect.operands()).chain(last.into_iter().flat_map(State::values)) {
+        if let Some(slot) = forced.get_mut(value.index()) {
             *slot = true;
         }
     }
-    for at in (0..block.nodes.len()).rev() {
+    block
+        .nodes
+        .iter()
+        .zip(uses.iter().zip(&forced))
+        .map(|(node, (uses, forced))| {
+            !*forced
+                && match node {
+                    Node::Const(_) => true,
+                    Node::Bin(..) | Node::Select(..) => *uses == 1,
+                    // 入口のレジスタ・EFLAGS は入口の局所変数を読む ([`local`])。
+                    Node::Input(_) | Node::Load(_) => false,
+                }
+        })
+        .collect()
+}
+
+/// `roots` から辿れる値。辿れる値の番号の上限 (根の番号の最大、根が無ければ 0) を返す。
+fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -> usize {
+    let mut top = 0usize;
+    for root in roots {
+        if let Some(slot) = into.get_mut(root.index()) {
+            *slot = true;
+            top = top.max(root.index());
+        }
+    }
+    for at in (0..=top).rev() {
         if !into.get(at).copied().unwrap_or(false) {
             continue;
         }
@@ -77,6 +133,7 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) {
             }
         }
     }
+    top
 }
 
 const fn bin(op: Bin) -> Instruction<'static> {
@@ -145,10 +202,19 @@ impl Tier<'_> {
         self.op(Instruction::I32Const(value.cast_signed()));
     }
 
-    /// 値 `at` を局所変数へ計算する (使う値は計算してある)。読み出しの値は作用が書く。
-    fn compute(&mut self, at: usize) {
+    /// 値 `value` をスタックに積む: 局所変数に置く値はその局所変数を読み、式のまま書く値
+    /// ([`inlined`]) はその式を書く。
+    fn value(&mut self, value: Value) {
+        if self.inline.get(value.index()).copied().unwrap_or(false) {
+            self.expression(value.index());
+        } else {
+            self.op(Instruction::LocalGet(local(self.block, value)));
+        }
+    }
+
+    /// 値 `at` の式をスタックに積む (使う値は計算してある)。読み出しの値は作用が書いた局所変数。
+    fn expression(&mut self, at: usize) {
         let Some(node) = self.block.nodes.get(at).copied() else { return };
-        let target = FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX));
         match node {
             Node::Const(k) => self.konst(k),
             Node::Input(input) => match input {
@@ -159,27 +225,41 @@ impl Tier<'_> {
                     self.op(Instruction::I32Load(at_state(input_offset(input))));
                 }
             },
-            Node::Load(_) => return,
+            Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX)))),
             Node::Bin(op, a, b) => {
-                self.op(Instruction::LocalGet(local(a)));
-                self.op(Instruction::LocalGet(local(b)));
+                self.value(a);
+                self.value(b);
                 self.op(bin(op));
             }
             Node::Select(c, a, b) => {
-                self.op(Instruction::LocalGet(local(a)));
-                self.op(Instruction::LocalGet(local(b)));
-                self.op(Instruction::LocalGet(local(c)));
+                self.value(a);
+                self.value(b);
+                self.value(c);
                 self.op(Instruction::Select);
             }
         }
-        self.op(Instruction::LocalSet(target));
+    }
+
+    /// 値 `at` を局所変数へ計算する (使う値は計算してある)。読み出しの値は作用が書き、式のまま書く値は
+    /// 局所変数に置かない。
+    fn compute(&mut self, at: usize) {
+        let Some(node) = self.block.nodes.get(at).copied() else { return };
+        if matches!(node, Node::Load(_) | Node::Input(Input::Reg(_) | Input::Flags)) || self.inline.get(at).copied().unwrap_or(false) {
+            return;
+        }
+        self.expression(at);
+        self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX))));
     }
 
     /// 本筋の値のうち、時 `time` までに決まるものを計算する。
+    /// 本筋の値は決まる時の順 ([`Tier::order`]) に一度ずつ見る。
     fn advance(&mut self, times: &[u32], time: u32) {
-        for at in 0..self.block.nodes.len() {
-            let ready = times.get(at).is_some_and(|t| *t <= time);
-            if ready && self.main.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
+        while let Some(at) = self.order.get(self.next).copied() {
+            if times.get(at).is_none_or(|t| *t > time) {
+                break;
+            }
+            self.next = self.next.saturating_add(1);
+            if !self.done.get(at).copied().unwrap_or(true) {
                 self.compute(at);
                 if let Some(slot) = self.done.get_mut(at) {
                     *slot = true;
@@ -204,29 +284,37 @@ impl Tier<'_> {
             self.op(Instruction::I32Store(at_state(abi::EIP)));
         }
         if let Some(state) = state {
-            let mut need = alloc_flags(self.block.nodes.len());
-            reach(self.block, state.values(), &mut need);
-            for at in 0..self.block.nodes.len() {
+            let mut need = core::mem::take(&mut self.need);
+            need.clear();
+            need.resize(self.block.nodes.len(), false);
+            let top = reach(self.block, state.values(), &mut need);
+            for at in 0..=top {
                 if need.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
                     self.compute(at);
                 }
             }
+            self.need = need;
             for ((index, offset), value) in STATE_SLOTS.into_iter().zip(state.regs.into_iter().chain([state.flags])) {
                 if !(self.kept(index) && self.entry_value(index, value)) {
                     self.konst(0);
-                    self.op(Instruction::LocalGet(local(value)));
+                    self.value(value);
                     self.op(Instruction::I32Store(at_state(offset)));
                 }
             }
+            // つなぎは EIP の局所変数を読む。
+            if self.inline.get(state.eip.index()).copied().unwrap_or(false) {
+                self.expression(state.eip.index());
+                self.op(Instruction::LocalSet(local(self.block, state.eip)));
+            }
             self.konst(0);
-            self.op(Instruction::LocalGet(local(state.eip)));
+            self.op(Instruction::LocalGet(local(self.block, state.eip)));
             self.op(Instruction::I32Store(at_state(abi::EIP)));
         }
         let used = [Instruction::LocalGet(DONE), Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
         crate::emit::add_steps(&mut self.code, &used);
         if let (Some(state), Code::Next) = (state, code) {
             // つながらなければ chain が Next を返す。
-            crate::emit::chain(&mut self.code, local(state.eip), &used);
+            crate::emit::chain(&mut self.code, local(self.block, state.eip), &used, self.chain);
         } else {
             self.op(Instruction::I32Const(code.number()));
             self.op(Instruction::Return);
@@ -252,8 +340,8 @@ impl Tier<'_> {
         let len = effect.width().bytes();
         match effect {
             Effect::Load { addr, width } => {
-                crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(addr), self.entry);
-                self.op(Instruction::LocalGet(local(addr)));
+                crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry);
+                self.op(Instruction::LocalGet(local(self.block, addr)));
                 self.konst(len);
                 self.op(Instruction::Call(Import::Load.index()));
                 self.exit_if(before, step, Code::Fault);
@@ -274,9 +362,9 @@ impl Tier<'_> {
                 }
             }
             Effect::Store { addr, value, width } => {
-                crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(value)), local(addr), self.entry);
+                crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry);
                 self.konst(0);
-                self.op(Instruction::LocalGet(local(value)));
+                self.op(Instruction::LocalGet(local(self.block, value)));
                 self.op(match width {
                     sake_cpu::Width::W8 => Instruction::I32Store8(at(abi::SCRATCH, 0)),
                     sake_cpu::Width::W16 => Instruction::I32Store16(at(abi::SCRATCH, 1)),
@@ -292,7 +380,7 @@ impl Tier<'_> {
     /// 実行中のブロックの命令を書き換えたら ([`Stored::Code`]) この命令の後の状態 `after` で抜ける
     /// (続きは書き換えた後のバイトから翻訳し直す)。
     fn block_transfer(&mut self, addr: Value, len: u32, before: Option<State>, step: u32, after: State) {
-        self.op(Instruction::LocalGet(local(addr)));
+        self.op(Instruction::LocalGet(local(self.block, addr)));
         self.konst(len);
         self.op(Instruction::Call(Import::Store.index()));
         self.op(Instruction::LocalSet(self.status));
@@ -311,7 +399,7 @@ impl Tier<'_> {
     /// 次の周へ: 最後の statepoint の EIP がブロックの先頭で、実行量が残っていれば、周の入口を最後の
     /// statepoint にして先頭へ戻る (`state` の値は本筋で計算してある)。
     fn again(&mut self, state: State, count: u32) {
-        self.op(Instruction::LocalGet(local(state.eip)));
+        self.op(Instruction::LocalGet(local(self.block, state.eip)));
         self.konst(self.block.start);
         self.op(Instruction::I32Eq);
         self.op(Instruction::LocalGet(0));
@@ -321,11 +409,16 @@ impl Tier<'_> {
         self.op(Instruction::I64GtU);
         self.op(Instruction::I32And);
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+        // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。
+        let mut moved = Vec::new();
         for (index, value) in (0u32..).zip(state.regs.into_iter().chain([state.flags])) {
             if !self.kept(index) {
-                self.op(Instruction::LocalGet(local(value)));
-                self.op(Instruction::LocalSet(ENTRY.saturating_add(index)));
+                self.op(Instruction::LocalGet(local(self.block, value)));
+                moved.push(index);
             }
+        }
+        for index in moved.iter().rev() {
+            self.op(Instruction::LocalSet(ENTRY.saturating_add(*index)));
         }
         self.op(Instruction::LocalGet(DONE));
         self.op(Instruction::I64Const(i64::from(count)));
@@ -356,7 +449,11 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let values = u32::try_from(block.nodes.len()).ok()?;
     let status = FIRST_VALUE.saturating_add(values);
     let entry = status.saturating_add(1);
-    let mut tier = Tier { block, code: Body::default(), done: alloc_flags(block.nodes.len()), main, status, entry, kept: [false; 9] };
+    let inline = inlined(block, &main);
+    let mut order: Vec<usize> = (0..block.nodes.len()).filter(|at| main.get(*at).copied().unwrap_or(false)).collect();
+    order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
+    let code = Body::with_capacity(block.nodes.len().saturating_mul(16));
+    let mut tier = Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 9] };
     for ((index, _), value) in STATE_SLOTS.into_iter().zip(last.after.regs.into_iter().chain([last.after.flags])) {
         let kept = tier.entry_value(index, value);
         if let Some(slot) = usize::try_from(index).ok().and_then(|at| tier.kept.get_mut(at)) {

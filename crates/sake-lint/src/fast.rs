@@ -56,8 +56,8 @@ const NODE_ENGINE: &str = "crates/sake-node/src/engine.rs";
 const EMITTED: [(&str, &str, &str); 13] = [
     (EMIT, "self.fast(fast::Access::Load(width), addr);", "baseline の読み出しが表を引かない (全て遅い経路)"),
     (EMIT, "self.fast(fast::Access::Store(width, value.0), addr);", "baseline の書き込みが表を引かない (全て遅い経路)"),
-    (TIER, "crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(addr), self.entry);", "最適化の段の読み出しが表を引かない"),
-    (TIER, "crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(value)), local(addr), self.entry);", "最適化の段の書き込みが表を引かない"),
+    (TIER, "crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry);", "最適化の段の読み出しが表を引かない"),
+    (TIER, "crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry);", "最適化の段の書き込みが表を引かない"),
     (FAST, "Access::Store(..) => 4,", "書き込みが読み出しの側の印で当たる (翻訳したコードの頁を速い経路で書き、書き換えを見逃す)"),
     (FAST, "if width != Width::W8 {", "頁を跨ぐアクセスが一つ目の頁の項目で当たる (次の頁が領域の中で続いているとは限らない)"),
     (WASMI, "self.missed(bus, access.addr, false)?;", "wasmi の実行器が、遅い経路で答えた読み出しの頁を表に載せない"),

@@ -1,0 +1,45 @@
+/*
+ * sake の msvcrt.dll: Windows の msvcrt.dll の関数を、ゲストの中で動く C で作る。互換層 (Rust) の
+ * 関数の表ではなく、普通の DLL としてゲストのメモリに置き、kernel32 の関数だけを呼ぶ。
+ *
+ * どの関数も Windows 実機の msvcrt.dll と同じ結果になることを、guest/crt.golden の行で確かめる
+ * (docs/crt.toml の台帳が、関数ごとに確かめた行を持つ)。
+ *
+ * 部品 (guest/crt/msvcrt/ の .c) をここで一つの翻訳単位にまとめる。確保 (malloc など) は VirtualAlloc
+ * で取った領域を自分で分ける。返すアドレスは 8 バイトの境に揃える (Windows の msvcrt と同じ)。
+ * アドレスの値そのものは実機と違うが、ゲストへ見せる約束 (揃え、中身、NULL を返す場合) は同じ。
+ */
+#include "msvcrt/internal.h"
+
+/* 浮動小数点数を使うオブジェクトが参照する印 (C のランタイムが置くもの)。 */
+int _fltused = 0;
+
+#include "msvcrt/heap.c"
+#include "msvcrt/string.c"
+#include "msvcrt/ctype.c"
+#include "msvcrt/thread.c"
+#include "msvcrt/number.c"
+#include "msvcrt/sort.c"
+#include "msvcrt/startup.c"
+
+/* ---- 初期化 -------------------------------------------------------------------------------- */
+
+#define DLL_PROCESS_ATTACH 1
+#define DLL_PROCESS_DETACH 0
+#define DLL_THREAD_DETACH 3
+
+BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
+    (void)instance;
+    (void)reserved;
+    if (reason == DLL_PROCESS_ATTACH) {
+        InitializeCriticalSection(&heap_lock);
+        return threads_start() && startup_start() ? TRUE : FALSE;
+    }
+    if (reason == DLL_THREAD_DETACH) {
+        thread_ends();
+    } else if (reason == DLL_PROCESS_DETACH) {
+        threads_end();
+        DeleteCriticalSection(&heap_lock);
+    }
+    return TRUE;
+}

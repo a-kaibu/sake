@@ -1,0 +1,58 @@
+LIBRARY msvcrt.dll
+EXPORTS
+calloc
+free
+malloc
+memchr
+memcmp
+memcpy
+memmove
+memset
+realloc
+strcat
+strchr
+strcmp
+strcpy
+strlen
+strncmp
+strncpy
+strrchr
+strstr
+_stricmp
+_strdup
+tolower
+toupper
+isspace
+isxdigit
+_errno
+rand
+srand
+strtol
+strtoul
+atoi
+atol
+qsort
+_strtoi64
+_strtoui64
+_atoi64
+_acmdln DATA
+__initenv DATA
+_environ DATA
+__argc DATA
+__argv DATA
+_fmode DATA
+_commode DATA
+__p__acmdln
+__p__fmode
+__p__commode
+__set_app_type
+__setusermatherr
+__getmainargs
+_initterm
+_onexit
+atexit
+exit
+_exit
+_cexit
+_c_exit
+getenv

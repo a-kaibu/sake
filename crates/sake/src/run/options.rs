@@ -70,13 +70,62 @@ pub struct Library<'a> {
     pub bytes: &'a [u8],
 }
 
-/// 実行するもの: 実行ファイルと、同じ所にある DLL (import の名前で探す)。
+/// 実行ファイルの名前 (記憶域の根 `C:\` に置く)。表示できる ASCII で、パスの区切りとファイル名に
+/// 使えない文字 (`\ / : * ? " < > |`) を含まず、空でない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExeName<'a>(&'a str);
+
+impl<'a> ExeName<'a> {
+    /// 名前として使えなければ `None`。
+    #[must_use]
+    pub fn new(name: &'a str) -> Option<ExeName<'a>> {
+        let usable = |byte: u8| (0x20..=0x7E).contains(&byte) && !b"\\/:*?\"<>|".contains(&byte);
+        (!name.is_empty() && name.bytes().all(usable)).then_some(ExeName(name))
+    }
+
+    /// 名前の文字。
+    #[must_use]
+    pub const fn get(self) -> &'a str {
+        self.0
+    }
+}
+
+/// 名前を与えない実行の、実行ファイルの名前。製品のコードは実行ファイルの名前を書かない
+/// (lint compat-titles) ので、拡張子を付けない。
+pub const DEFAULT_NAME: ExeName<'static> = ExeName("program");
+
+/// コマンド行の、実行ファイルの名前の後の引数の部分。表示できる ASCII と空白・タブだけ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Arguments<'a>(&'a str);
+
+impl<'a> Arguments<'a> {
+    /// 引数が無い。
+    pub const NONE: Arguments<'static> = Arguments("");
+
+    /// 引数として使えなければ `None`。
+    #[must_use]
+    pub fn new(text: &'a str) -> Option<Arguments<'a>> {
+        text.bytes().all(|byte| byte == b'\t' || (0x20..=0x7E).contains(&byte)).then_some(Arguments(text))
+    }
+
+    /// 引数の文字。
+    #[must_use]
+    pub const fn get(self) -> &'a str {
+        self.0
+    }
+}
+
+/// 実行するもの: 実行ファイルと、同じ所にある DLL (import の名前で探す)、実行ファイルの名前と引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Program<'a> {
     /// 実行ファイル。
     pub exe: &'a [u8],
     /// 同じ所の DLL。
     pub libraries: &'a [Library<'a>],
+    /// 実行ファイルの名前 (GetModuleFileNameA と GetCommandLineA が見る)。
+    pub name: ExeName<'a>,
+    /// コマンド行の引数 (GetCommandLineA は `"C:\<名前>"` の後に空白一つと引数を続ける)。
+    pub arguments: Arguments<'a>,
 }
 
 impl<'a> From<&'a [u8]> for Program<'a> {
@@ -95,6 +144,31 @@ impl<'a> Program<'a> {
     /// DLL を伴わない実行ファイル。
     #[must_use]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
-        Program { exe, libraries: &[] }
+        Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE }
+    }
+
+    /// 同じ所の DLL を伴う。
+    #[must_use]
+    pub const fn with_libraries(self, libraries: &'a [Library<'a>]) -> Program<'a> {
+        Program { libraries, ..self }
+    }
+
+    /// 実行ファイルの名前を変える。
+    #[must_use]
+    pub const fn named(self, name: ExeName<'a>) -> Program<'a> {
+        Program { name, ..self }
+    }
+
+    /// コマンド行の引数を与える。
+    #[must_use]
+    pub const fn with_arguments(self, arguments: Arguments<'a>) -> Program<'a> {
+        Program { arguments, ..self }
+    }
+
+    /// ゲストが見るコマンド行 (ANSI)。
+    #[must_use]
+    pub fn command_line(&self) -> String {
+        let quoted = format!("\"C:\\{}\"", self.name.get());
+        if self.arguments.get().is_empty() { quoted } else { format!("{quoted} {}", self.arguments.get()) }
     }
 }

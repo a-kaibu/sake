@@ -1,0 +1,121 @@
+//! ゲストの C を i686 の Windows の実行ファイルと DLL にする道具。build.rs から使う。
+//!
+//! 使う道具は clang、lld-link、llvm-dlltool で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
+//! ものを使う。道具が無ければ失敗を返す (呼び出し側はビルドを失敗させ、試験を黙って省かない)。
+
+use std::env;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// 道具の道筋。
+#[must_use]
+pub fn tool(name: &str) -> PathBuf {
+    match env::var_os("SAKE_LLVM_BIN") {
+        Some(dir) => Path::new(&dir).join(name),
+        None => PathBuf::from(name),
+    }
+}
+
+/// `command` を走らせ、成功しなければ、何を走らせたかを添えた失敗を返す。
+///
+/// # Errors
+///
+/// 起動できない、または成功しなかった。
+pub fn run(command: &mut Command) -> Result<(), String> {
+    let shown = format!("{command:?}");
+    let status = command.status().map_err(|error| format!("{shown}: 起動できない: {error}"))?;
+    if status.success() { Ok(()) } else { Err(format!("{shown}: {status}")) }
+}
+
+/// `dir/<名前>.c` を i686 のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
+/// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。
+///
+/// # Errors
+///
+/// clang が失敗した。
+pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
+    let obj = out.join(format!("{name}.obj"));
+    run(Command::new(tool("clang"))
+        .args([
+            "--target=i686-pc-windows-msvc",
+            "-march=i686",
+            "-mno-sse",
+            "-Os",
+            "-ffreestanding",
+            "-fno-builtin",
+            "-fno-stack-protector",
+            "-mno-stack-arg-probe",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-c",
+        ])
+        .arg(dir.join(format!("{name}.c")))
+        .arg("-o")
+        .arg(&obj))?;
+    Ok(obj)
+}
+
+/// `def` (.def) から import ライブラリ `lib` を作る。
+///
+/// # Errors
+///
+/// llvm-dlltool が失敗した。
+pub fn import_library(def: &Path, lib: &Path) -> Result<(), String> {
+    run(Command::new(tool("llvm-dlltool")).args(["-m", "i386", "-k", "-d"]).arg(def).arg("-l").arg(lib))
+}
+
+/// 入口 `DllMain`、export を `def` で決める DLL `dll` と、その import ライブラリ `implib` を作る。
+/// `extra` はコマンド行にそのまま足す (基底、転送の export など)。
+///
+/// # Errors
+///
+/// lld-link が失敗した。
+pub fn link_dll(objects: &[PathBuf], libs: &[PathBuf], def: &Path, dll: &Path, implib: &Path, extra: &[&str]) -> Result<(), String> {
+    run(Command::new(tool("lld-link"))
+        .args(["/nologo", "/machine:x86", "/dll", "/entry:DllMain", "/nodefaultlib", "/dynamicbase", "/Brepro"])
+        .arg(format!("/def:{}", def.display()))
+        .arg(format!("/out:{}", dll.display()))
+        .arg(format!("/implib:{}", implib.display()))
+        .args(extra)
+        .args(objects)
+        .args(libs))
+}
+
+/// 入口 `entry` のコンソールの実行ファイル `exe` を作る。
+///
+/// # Errors
+///
+/// lld-link が失敗した。
+pub fn link_exe(objects: &[PathBuf], libs: &[PathBuf], exe: &Path) -> Result<(), String> {
+    run(Command::new(tool("lld-link"))
+        .args(["/nologo", "/machine:x86", "/subsystem:console", "/entry:entry", "/nodefaultlib", "/fixed:no", "/dynamicbase", "/Brepro"])
+        .arg(format!("/out:{}", exe.display()))
+        .args(objects)
+        .args(libs))
+}
+
+/// build.rs の出力先 (`OUT_DIR`) と、リポジトリの guest/ の道筋。道具の場所と guest/ が変われば
+/// ビルドし直すように cargo へ伝える。
+///
+/// # Errors
+///
+/// cargo が `OUT_DIR` か `CARGO_MANIFEST_DIR` を渡していない。
+pub fn dirs() -> Result<(PathBuf, PathBuf), String> {
+    let out = PathBuf::from(env::var_os("OUT_DIR").ok_or("OUT_DIR が無い")?);
+    let guest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("CARGO_MANIFEST_DIR が無い")?).join("../../guest");
+    println!("cargo::rerun-if-env-changed=SAKE_LLVM_BIN");
+    println!("cargo::rerun-if-changed={}", guest.display());
+    Ok((out, guest))
+}
+
+/// build.rs の main: `build` が失敗したら、`what` を添えて cargo にビルドを失敗させる。
+pub fn main(what: &str, build: fn() -> Result<(), String>) -> std::process::ExitCode {
+    match build() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(message) => {
+            println!("cargo::error={what}: {message}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}

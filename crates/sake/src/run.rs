@@ -27,7 +27,7 @@ mod io;
 mod options;
 
 pub use executor::{Executor, Reference};
-pub use options::{Library, Options, Outcome, Program, Speakers};
+pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, Options, Outcome, Program, Speakers};
 use flight::InFlight;
 use crate::session::{Pause, Slice, Wait};
 
@@ -176,7 +176,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             delivery,
             returned_idle: false,
         };
-        match runtime.start(image, program.libraries) {
+        match runtime.start(image, program) {
             Ok(win) => Ok((runtime, win)),
             Err(end) => Err(runtime.abandon(end)),
         }
@@ -260,10 +260,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         Ok(())
     }
 
-    fn start(&mut self, image: pe::Image, libraries: &[Library<'_>]) -> Result<Windows, End> {
+    fn start(&mut self, image: pe::Image, program: Program<'_>) -> Result<Windows, End> {
         self.advance()?;
         let speakers = self.options.speakers;
-        Windows::start(&mut self.env(), image, libraries, speakers)
+        Windows::start(&mut self.env(), image, program, speakers)
     }
 
     /// 終わるか、`slice` の命令を実行し終えるか、出力が溜まるか、(`slice.wait` が

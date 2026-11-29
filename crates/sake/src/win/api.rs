@@ -97,7 +97,7 @@ pub static APIS: [Api; 17] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 6] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS];
+pub static TABLES: [&[Api]; 10] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS];
 
 /// 表の中の関数を探す。
 #[must_use]
@@ -120,6 +120,12 @@ pub fn get(table: usize, index: usize) -> Option<&'static Api> {
 
 pub(crate) const fn unsupported(api: &'static str, case: &'static str) -> End {
     End::Unsupported(Unsupported::Api { api, case })
+}
+
+/// ゲストのバッファ `addr` へ `bytes` を書く。書けなければ、呼び出し元のスレッドのアクセス違反の
+/// 例外 (`Err` の返事)。
+pub(crate) fn write_guest(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
+    Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
 }
 
 pub(crate) const TRUE: u32 = 1;
