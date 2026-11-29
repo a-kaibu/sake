@@ -31,12 +31,21 @@ const KNOWN_ERRORS: [(io::ErrorKind, StorageError); 5] = [
     (io::ErrorKind::NotADirectory, StorageError::PathNotFound),
 ];
 
+/// # 契約
+/// - 前: なし
+/// - 後: 知っている入出力の失敗の種類なら対応する記憶域の失敗、他は `Failed`
 fn storage_error(error: &io::Error) -> StorageError {
     let kind = error.kind();
     KNOWN_ERRORS.iter().find(|(known, _)| *known == kind).map_or(StorageError::Failed, |(_, mapped)| *mapped)
 }
 
 /// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前を探す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ディレクトリを読めなければその失敗
+/// - 後: そのままの名前があればその道筋、無ければ ASCII の大文字と小文字を区別せずに一致する最初の項目の道筋、それも無ければ `None`
+/// - 失敗: 何も変えない
 fn find(dir: &Path, name: &str) -> Result<Option<PathBuf>, StorageError> {
     let exact = dir.join(name);
     if exact.symlink_metadata().is_ok() {
@@ -53,7 +62,20 @@ fn find(dir: &Path, name: &str) -> Result<Option<PathBuf>, StorageError> {
 }
 
 impl NativeHost {
+    /// 作ってからの実時間。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)
+    fn elapsed(&self) -> Instant {
+        Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX))
+    }
+
     /// `root` を記憶域の根にするホスト。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `root` を記憶域の根にし、開いたファイルも終端も無く、時刻の起点を今にしたホスト @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     #[must_use]
     pub fn new(root: PathBuf) -> NativeHost {
         NativeHost {
@@ -67,6 +89,12 @@ impl NativeHost {
     }
 
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 名前の無い道筋は `IsDirectory`、途中のディレクトリが無ければ `PathNotFound`、読めなければその失敗
+    /// - 後: 途中を大文字と小文字を区別せずにたどり、最後の名前があればその道筋と `true`、無ければ置かれるはずの道筋と `false`
+    /// - 失敗: 何も変えない
     fn resolve(&self, path: &HostPath) -> Result<(PathBuf, bool), StorageError> {
         let Some((last, parents)) = path.parts().split_last() else { return Err(StorageError::IsDirectory) };
         let mut dir = self.root.clone();
@@ -79,6 +107,12 @@ impl NativeHost {
         })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 開いていない識別なら `NotFound`。位置を移せないか読み書きできなければその失敗
+    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ
+    /// - 変える: self.open, 外のファイル
+    /// - 失敗: 変えうる self.open, 外のファイル — 位置を移した後か、書く途中で止まる
     fn transfer(&mut self, transfer: &Transfer) -> io::Result<(u64, Vec<u8>)> {
         let missing = || io::Error::from(io::ErrorKind::NotFound);
         match transfer {
@@ -101,6 +135,12 @@ impl NativeHost {
 }
 
 impl Storage for NativeHost {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 道筋をたどれない、ディレクトリ、作らない指定で無い、新しく作る指定で既にある、ホストが開けなければ `StorageError` @test(opening_follows_the_create_rules)
+    /// - 後: 求めた開き方で開き (無ければ作り、求めれば切り詰め)、新しい識別と前からあったかと長さを返す @test(opening_follows_the_create_rules)
+    /// - 変える: self.next_token, self.open, 外のファイル
+    /// - 失敗: 変えうる 外のファイル — 作るか切り詰めた後で長さを読めずに止まる @test(opening_follows_the_create_rules)
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         let (target, existed) = self.resolve(path)?;
         if existed && target.is_dir() {
@@ -123,10 +163,18 @@ impl Storage for NativeHost {
         Ok(Opened { file: token, existed, len })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 開いたファイルを閉じる。無い識別なら何もしない @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: self.open
     fn close(&mut self, file: FileToken) {
         self.open.remove(&file);
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 受けた時点で転送し、その終端 (失敗なら運んだ量 0 と失敗の番号) を取り出す列の終わりへ足す @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: self.finished, self.open, 外のファイル
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
         let (outcome, data) = match self.transfer(&transfer) {
             Ok((transferred, data)) => (IoOutcome::Done { transferred }, data),
@@ -135,24 +183,48 @@ impl Storage for NativeHost {
         self.finished.push_back(Finished { ticket, outcome, data });
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (要求は受けた時点で終端していて、取消より完了が先に決まっている) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
     fn cancel(&mut self, _io: IoId, _now: Instant) {
         // 要求は受けた時点で終端している。取消より完了が先に決まっている。
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 終端が無ければ `None` @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
+    /// - 後: 受けた順の最初の終端を取り出す @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: self.finished
+    /// - 失敗: 何も変えない @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     fn poll(&mut self, _now: Instant) -> Option<Finished> {
         self.finished.pop_front()
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 終端が無ければ `None` @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
+    /// - 後: 時刻 0 (終端は受けた時点で決まっている) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     fn next_ready(&mut self) -> Option<Instant> {
         if self.finished.is_empty() { None } else { Some(Instant::ZERO) }
     }
 }
 
 impl Clock for NativeHost {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
+    /// - 変える: なし
     fn now(&mut self) -> Instant {
-        Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX))
+        self.elapsed()
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 今の UTC の FILETIME (1970 年より前と表せないほど先は端に寄せる) と、ホストの時間帯の Bias (UTC - 地方時の分) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
     fn wall(&mut self) -> WallClock {
         // 1970 年より前の時計と、2^64 * 100 ナノ秒を超える時計は、表せる端に寄せる。
         let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() / 100);
@@ -162,40 +234,72 @@ impl Clock for NativeHost {
         WallClock { utc, bias: offset.saturating_neg() / 60 }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `at` が今より先なら、その時刻まで実時間で眠る @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
+    /// - 変える: なし
     fn sleep_until(&mut self, at: Instant) {
-        let now = self.now();
+        let now = self.elapsed();
         if at > now {
             std::thread::sleep(std::time::Duration::from_nanos(at.nanos().saturating_sub(now.nanos())));
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (実ホストは命令の数で止めない) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
     fn ran(&mut self, _steps: u64) {}
 }
 
 impl Screen for NativeHost {
     // コマンドの実ホストは画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの
     // 振る舞いは変わらない (画面を受け取るのは公開の接続 crate::session::Session の出力)。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
     fn frame(&mut self, _frame: Frame) {}
 }
 
 impl Speaker for NativeHost {
     // コマンドの実ホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
     // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 crate::session::Session の出力)。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (端末の実ホストには音の出力が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
     fn sound(&mut self, _sound: Sound) {}
 }
 
 impl Input for NativeHost {
     // コマンドの実ホストは入力の機器を持たない (入力は公開の接続 crate::session::Session::input で渡す)。
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 入力の機器が無いので常に `None` @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 返すものは無い @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
     fn input(&mut self, _now: Instant) -> Option<InputEvent> {
         None
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 入力の機器が無いので常に `None` @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 返すものは無い @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
     fn next_input(&mut self) -> Option<Instant> {
         None
     }
 }
 
 impl Console for NativeHost {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 標準出力か標準エラーへ書けなければその失敗 @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 全て書いて流し出した @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない @test(the_command_records_replays_and_minimizes_a_native_run)
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         let result = match stream {
             Stream::Out => {
@@ -212,16 +316,28 @@ impl Console for NativeHost {
 }
 
 impl Control for NativeHost {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 前に返したものと違う、1 から順の実行の識別 @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
+    /// - 変える: self.runs
     fn begin(&mut self) -> InstanceId {
         self.runs.next()
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 止めない (常に `false`) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
+    /// - 変える: なし
     fn halted(&mut self) -> bool {
         false
     }
 }
 
 /// 実時間の長さを kome の長さへ直す (試験と CLI の指定に使う)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `count` ミリ秒の長さ (u64 のナノ秒の上限で止まる) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
 #[must_use]
 pub const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))

@@ -272,6 +272,11 @@ impl<'a> Flow<'a> {
             syn::Expr::MethodCall(call) => {
                 self.lending_now = self.lending_call(expr);
                 let method = call.method.to_string();
+                // 開いたファイルへの書き込みと、開き方の `open` (作る・切り詰める) は、ホストのファイルを変える。
+                let kind = self.file_kind(&call.receiver);
+                if (kind == Some(FileLocal::Handle) && FILE_WRITES.contains(&method.as_str())) || (kind == Some(FileLocal::Opener) && method == "open") {
+                    self.write_interior(Place::whole(OUTSIDE_FILES));
+                }
                 let on_self = matches!(&*call.receiver, syn::Expr::Path(path) if path.path.is_ident("self"));
                 let receiver = if on_self { self.tracked("self") } else { self.passed_root(&call.receiver) };
                 match self.callee_of(expr) {

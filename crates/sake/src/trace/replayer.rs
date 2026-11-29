@@ -255,6 +255,7 @@ impl Screen for Replayer {
     /// # 契約
     /// - 前: なし
     /// - 後: 何もしない (画面は再生で比べない) @test(recorded_input_replays_the_same)
+    /// - 変える: なし
     fn frame(&mut self, _frame: Frame) {}
 }
 
@@ -263,6 +264,7 @@ impl Speaker for Replayer {
     /// # 契約
     /// - 前: なし
     /// - 後: 何もしない (音は再生で比べない) @test(without_a_speaker_only_the_sound_lines_differ)
+    /// - 変える: なし
     fn sound(&mut self, _sound: Sound) {}
 }
 

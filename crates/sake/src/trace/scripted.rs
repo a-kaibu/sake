@@ -208,6 +208,7 @@ impl Storage for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 後: 何もしない (閉じることは再生の入力に関わらない) @test(any_recorded_run_replays_the_same)
+    /// - 変える: なし
     fn close(&mut self, _file: FileToken) {}
 
     /// # 契約
@@ -224,6 +225,7 @@ impl Storage for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 後: 何もしない (転送は受けた時刻に終端していて、取消より完了が先に決まっている) @test(a_cancelled_read_is_recorded_and_replayed)
+    /// - 変える: なし
     fn cancel(&mut self, _io: IoId, _now: Instant) {
         // 転送は受けた時刻に終端している。取消より完了が先に決まっている。
     }
@@ -242,6 +244,7 @@ impl Storage for Scripted {
     /// - 前: なし
     /// - 拒む: 取り出す終端が無ければ `None`
     /// - 後: 今の時刻 (終端は受けた時刻に決まっている) @test(any_recorded_run_replays_the_same)
+    /// - 変える: なし
     /// - 失敗: 何も変えない
     fn next_ready(&mut self) -> Option<Instant> {
         if self.ready.is_empty() { None } else { Some(self.now) }
@@ -252,6 +255,7 @@ impl Clock for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 後: 今の時刻 (眠った分だけ進む) @test(any_recorded_run_replays_the_same)
+    /// - 変える: なし
     fn now(&mut self) -> Instant {
         self.now
     }
@@ -300,6 +304,7 @@ impl Input for Scripted {
     /// - 前: なし
     /// - 拒む: 残りの入力が無ければ `None`
     /// - 後: 次の入力の届く時刻 @test(recorded_input_replays_the_same)
+    /// - 変える: なし
     /// - 失敗: 何も変えない
     fn next_input(&mut self) -> Option<Instant> {
         self.inputs.next_due()
@@ -311,6 +316,7 @@ impl Screen for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 後: 何もしない (画面は再生の入力ではない) @test(recorded_input_replays_the_same)
+    /// - 変える: なし
     fn frame(&mut self, _frame: Frame) {}
 }
 
@@ -319,6 +325,7 @@ impl Speaker for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 後: 何もしない (音は再生の入力ではない) @test(any_recorded_run_replays_the_same)
+    /// - 変える: なし
     fn sound(&mut self, _sound: Sound) {}
 }
 
@@ -345,6 +352,7 @@ impl Control for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 後: 記録した実行の番号 @test(a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record)
+    /// - 変える: なし
     fn begin(&mut self) -> InstanceId {
         InstanceId::new(self.instance)
     }
@@ -353,6 +361,7 @@ impl Control for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 後: 食い違いを見つけたか、記録で止めたときの命令の数まで実行したか @test(a_halting_host_is_recorded_and_replayed)
+    /// - 変える: なし
     fn halted(&mut self) -> bool {
         self.missing.is_some() || self.halt_after.is_some_and(|after| self.ran >= after)
     }

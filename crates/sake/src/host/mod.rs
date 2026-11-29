@@ -219,9 +219,9 @@ pub trait Storage {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 無い、道筋が無い、許されない、ディレクトリ、既にある、他の失敗を `StorageError` で返す
-    /// - 後: 開いたファイルの識別と長さ
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
+    /// - 後: 開いたファイルの識別と長さ。求めれば作るか切り詰める
+    /// - 変える: self, 外のファイル
+    /// - 失敗: 変えうる self, 外のファイル — 記録係や台本は失敗の答えも記録し消費する。実ホストは作るか切り詰めた後で止まりうる
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError>;
     /// ファイルを閉じる。未完了の要求が残っていてもよい。
     ///
@@ -234,8 +234,8 @@ pub trait Storage {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 要求を始める。終端は後で [`Storage::poll`] が一度だけ返す
-    /// - 変える: self
+    /// - 後: 要求を始める。終端は後で [`Storage::poll`] が一度だけ返す。書き込みはホストのファイルを変えうる
+    /// - 変える: self, 外のファイル
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant);
     /// 取消を求める。取消の完了ではない。結果は [`Storage::poll`] で返す。
     ///

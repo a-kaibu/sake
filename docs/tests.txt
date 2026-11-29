@@ -244,6 +244,8 @@ sake::mutex mutex::any_working_host_matches_windows
 sake::mutex mutex::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
+sake::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
+sake::native_host native_host::opening_follows_the_create_rules
 sake::owndc owndc::any_working_host_matches_windows
 sake::owndc owndc::the_default_host_matches_windows
 sake::path path::any_name_is_plain_parts_or_refused
