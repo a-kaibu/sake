@@ -236,13 +236,19 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     Ok(())
 }
 
-/// ∞ で割る FPREM・FPREM1 の、非正規化数の余り (値はそのまま) で下位桁あふれを隠していないときは CPU で
-/// 違う: Xeon (Intel、参照実行器が倣う形) は下位桁あふれにせず、CI の機械の CPU は下位桁あふれにして指数を
-/// ずらした値を書く。この場合だけは比べない。
+/// 非正規化数を値はそのままに返す二つの場合 (∞ で割る FPREM・FPREM1 の余り、±0 でずらす FSCALE) で下位桁
+/// あふれを隠していないときは CPU で違う: Xeon (Intel、参照実行器が倣う形) は下位桁あふれにせず、CI の機械の
+/// CPU は下位桁あふれにして指数をずらした値を書く。この場合だけは比べない。
 fn differs_between_cpus(op: X87, fpu: &Fpu) -> bool {
     let denormal = |x: F80| x.sign_exponent & 0x7FFF == 0 && x.significand != 0 && x.significand >> 63 == 0;
     let infinite = |y: F80| y.sign_exponent & 0x7FFF == 0x7FFF && y.significand == 1 << 63;
-    matches!(op, X87::Remainder { .. }) && fpu.control() & 0x10 == 0 && fpu.st(0).is_some_and(denormal) && fpu.st(1).is_some_and(infinite)
+    let zero = |y: F80| y.sign_exponent & 0x7FFF == 0 && y.significand == 0;
+    let by = match op {
+        X87::Remainder { .. } => fpu.st(1).is_some_and(infinite),
+        X87::Scale => fpu.st(1).is_some_and(zero),
+        _ => false,
+    };
+    by && fpu.control() & 0x10 == 0 && fpu.st(0).is_some_and(denormal)
 }
 
 /// 二つの像でタグ語を比べるビット。値が一つ分ずれたレジスタ (超越関数だけ) は、タグも違いうる (非正規化数の
