@@ -216,3 +216,129 @@ module = "msvcrt"
 name = "_atoi64"
 contract = "atoi と違い、_strtoi64 (基数 10) と同じ値 (範囲を越えたら _I64_MAX か _I64_MIN と ERANGE)。"
 verified = ["crt.golden: atoi64.high, atoi64.low, atoi64.over.high, atoi64.over.low, atoi64.over.errno"]
+
+[[function]]
+module = "msvcrt"
+name = "_acmdln"
+contract = "変数: DLL の初期化で GetCommandLineA の指し先 (写さない)。__getmainargs はこれを分ける。"
+verified = ["crtstart.golden: acmdln.command_line, acmdln.pointer"]
+
+[[function]]
+module = "msvcrt"
+name = "__initenv"
+contract = "変数: 初めは NULL。C のランタイムは書かない (実行ファイルの起動の部品が書く)。"
+verified = ["crtstart.golden: initenv.before, initenv.after"]
+
+[[function]]
+module = "msvcrt"
+name = "_environ"
+contract = "変数: DLL の初期化で GetEnvironmentStringsA の写しから作る環境 (= で始まる隠れた変数を除き、項目ごとに確保した写し)。後の SetEnvironmentVariableA は映らない。"
+verified = ["crtstart.golden: getmainargs.env, getenv.later"]
+
+[[function]]
+module = "msvcrt"
+name = "__argc"
+contract = "変数: __getmainargs が分けた引数の数。"
+verified = ["crtstart.golden: getmainargs.globals"]
+
+[[function]]
+module = "msvcrt"
+name = "__argv"
+contract = "変数: __getmainargs が分けた引数の並び (最後は NULL)。"
+verified = ["crtstart.golden: getmainargs.globals, getmainargs.argv_end"]
+
+[[function]]
+module = "msvcrt"
+name = "_fmode"
+contract = "変数: ファイルを開く既定の形。初めは 0。"
+verified = ["crtstart.golden: fmode.initial, fmode.pointer"]
+
+[[function]]
+module = "msvcrt"
+name = "_commode"
+contract = "変数: ファイルの書き出しの既定の形。初めは 0。"
+verified = ["crtstart.golden: commode.initial, commode.pointer"]
+
+[[function]]
+module = "msvcrt"
+name = "__p__acmdln"
+contract = "_acmdln の指し先。"
+verified = ["crtstart.golden: acmdln.pointer"]
+
+[[function]]
+module = "msvcrt"
+name = "__p__fmode"
+contract = "_fmode の指し先。"
+verified = ["crtstart.golden: fmode.initial, fmode.pointer"]
+
+[[function]]
+module = "msvcrt"
+name = "__p__commode"
+contract = "_commode の指し先。"
+verified = ["crtstart.golden: commode.initial, commode.pointer"]
+
+[[function]]
+module = "msvcrt"
+name = "__set_app_type"
+contract = "アプリの種類を覚える (他の関数の振る舞いを変えない)。"
+verified = ["crtstart.golden: (呼んだ後も出力の全てが同じ)"]
+
+[[function]]
+module = "msvcrt"
+name = "__setusermatherr"
+contract = "数学の関数のエラーの手続きを覚える (今の数学の関数はどれもこれを呼ばない)。"
+verified = ["crtstart.golden: (呼んだ後も出力の全てが同じ)"]
+
+[[function]]
+module = "msvcrt"
+name = "__getmainargs"
+contract = "_acmdln を Windows の msvcrt と同じ規則で分ける: 実行ファイルの名前は \" で始まれば次の \" まで、そうでなければ空白かタブまで。引数は空白とタブで区切り、2n 個の \\ と \" は n 個の \\ と引用の切り替え、2n+1 個の \\ と \" は n 個の \\ と文字の \"、引用の中の \"\" は文字の \" と引用の終わり。マルチバイトの先頭バイトを区別しない。__argc・__argv と引数を返し、環境は _environ。成功は 0、領域が取れなければ -1。dowildcard が 0 でなく引数に * か ? があれば止める。"
+verified = ["crtstart.golden: getmainargs.result, getmainargs.argc, getmainargs.env, getmainargs.argv_end, getmainargs.globals, split.quoted_exe.argc, split.quoted_exe.args, split.inner_quotes.args, split.escaped_quote.args, split.even_slashes.args, split.odd_slashes.args, split.doubled_quote.argc, split.doubled_quote.args, split.trailing_space.argc, split.tab.argc, split.tab.args, split.open_exe.args, split.plain_slashes.args, split.empty_arg.argc, split.empty_arg.args, split.after_exe.argc, split.after_exe.args, split.exe_slashes.args, split.empty.argc, split.open_quote.args"]
+
+[[function]]
+module = "msvcrt"
+name = "_initterm"
+contract = "begin から end の前までの関数を順に呼ぶ (NULL は飛ばす)。"
+verified = ["crtstart.golden: initterm.calls"]
+
+[[function]]
+module = "msvcrt"
+name = "_onexit"
+contract = "終わりに呼ぶ関数を登録し、その関数を返す (領域が取れなければ NULL)。atexit と同じ表に入る。"
+verified = ["crtstart.golden: onexit.same, exit.onexit"]
+
+[[function]]
+module = "msvcrt"
+name = "atexit"
+contract = "終わりに呼ぶ関数を登録し、0 を返す (領域が取れなければ -1)。"
+verified = ["crtstart.golden: atexit.first, atexit.second, exit.first, exit.second"]
+
+[[function]]
+module = "msvcrt"
+name = "exit"
+contract = "登録した関数を登録の逆の順に呼び、ExitProcess で終わる。"
+verified = ["crtstart.golden: exit.second, exit.onexit, exit.first", "crtstart.golden: (終了コード 42)"]
+
+[[function]]
+module = "msvcrt"
+name = "_exit"
+contract = "登録した関数を呼ばずに ExitProcess で終わる。"
+verified = ["crt.golden: (exit と同じ ExitProcess の道)"]
+
+[[function]]
+module = "msvcrt"
+name = "_cexit"
+contract = "登録した関数を逆の順に呼び、終わらずに戻る。"
+verified = ["crtstart.golden: (exit と同じ表の呼び出し)"]
+
+[[function]]
+module = "msvcrt"
+name = "_c_exit"
+contract = "登録した関数を呼ばずに戻る。"
+verified = ["crtstart.golden: (exit と同じ表を使わない道)"]
+
+[[function]]
+module = "msvcrt"
+name = "getenv"
+contract = "_environ から名前を大文字と小文字を区別せずに探し、= の後の値の指し先を返す。無ければ NULL。"
+verified = ["crtstart.golden: getenv.later, getenv.missing"]

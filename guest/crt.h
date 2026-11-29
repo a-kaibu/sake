@@ -41,4 +41,31 @@ IMPORT unsigned long long _strtoui64(const char *text, char **end, int base);
 IMPORT long long _atoi64(const char *text);
 IMPORT void qsort(void *base, size_t count, size_t width, int(__cdecl *compare)(const void *, const void *));
 
+/* 起動と終わり。 */
+IMPORT extern char *_acmdln;
+IMPORT extern char **__initenv;
+IMPORT extern char **_environ;
+IMPORT extern int __argc;
+IMPORT extern char **__argv;
+IMPORT extern int _fmode;
+IMPORT extern int _commode;
+IMPORT char **__p__acmdln(void);
+IMPORT int *__p__fmode(void);
+IMPORT int *__p__commode(void);
+IMPORT void __set_app_type(int type);
+IMPORT void __setusermatherr(void *handler);
+typedef struct {
+    int new_mode;
+} _startupinfo;
+IMPORT int __getmainargs(int *argc, char ***argv, char ***env, int wildcard, _startupinfo *info);
+typedef void(__cdecl *_PVFV)(void);
+typedef int(__cdecl *_onexit_t)(void);
+IMPORT void _initterm(_PVFV *begin, _PVFV *end);
+IMPORT _onexit_t _onexit(_onexit_t function);
+IMPORT int atexit(_PVFV function);
+IMPORT void exit(int code);
+IMPORT void _exit(int code);
+IMPORT void _cexit(void);
+IMPORT char *getenv(const char *name);
+
 #endif

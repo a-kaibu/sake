@@ -1,0 +1,48 @@
+//! sake の C のランタイム (guest/crt/) だけが呼ぶ関数 (モジュール `sake`)。
+//!
+//! C のランタイムは普通の DLL としてゲストの中で動くので、扱わない使い方に出会っても自分では
+//! [`End::Unsupported`] で止められない。そのときは `CrtUnsupported(関数, 使い方)` を呼び、ここが
+//! [`CASES`] の同じ組の文字で止める (ゲストへ推測した値を返さない)。C の側が渡す組は、どれも
+//! [`CASES`] にあることを lint crt-ledger が確かめる。
+
+use super::api::{Api, At, api, unsupported};
+use super::{Env, Reply, Windows, state};
+use crate::end::End;
+use crate::guest::Va;
+
+/// C のランタイムだけが呼ぶ関数。
+pub static APIS: [Api; 1] = [
+    api!("sake", "CrtUnsupported", crt_unsupported, 2),
+];
+
+/// C のランタイムの扱わない使い方の一つ。
+struct Case {
+    api: &'static str,
+    case: &'static str,
+}
+
+/// C のランタイムの扱わない使い方。
+static CASES: [Case; 1] = [
+    Case {
+        api: "__getmainargs",
+        case: "ワイルドカードを含む引数の展開 (dowildcard)",
+    },
+];
+
+/// 組の文字の長さの上限。
+const LIMIT: usize = 256;
+
+fn crt_unsupported(win: &mut Windows, env: &mut Env<'_>, _: At, [api, case]: [u32; 2]) -> Result<Reply, End> {
+    let mut read = |addr: u32| -> Result<Vec<u8>, End> {
+        env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), LIMIT))?
+            .ok()
+            .flatten()
+            .ok_or(state("C のランタイムの扱わない使い方を読めない"))
+    };
+    let (api, case) = (read(api)?, read(case)?);
+    let found = CASES.iter().find(|known| known.api.as_bytes() == api.as_slice() && known.case.as_bytes() == case.as_slice());
+    match found {
+        Some(known) => Err(unsupported(known.api, known.case)),
+        None => Err(state("C のランタイムの知らない扱わない使い方")),
+    }
+}

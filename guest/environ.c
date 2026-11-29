@@ -8,7 +8,7 @@
  * - 書く: 値の NULL は消す。空の名前と = を含む名前は ERROR_INVALID_PARAMETER。
  * - GetEnvironmentStringsA の写しは「名前=値」を 0 で区切り、もう一つの 0 で終わる。
  *
- * 実機の環境には他の変数があるので、SAKE_ で始まる変数だけを書く。
+ * 実機の環境には他の変数 (CI の SAKE_LLVM_BIN など) があるので、SAKEGUEST_ で始まる変数だけを書く。
  */
 #include "out.h"
 
@@ -38,17 +38,17 @@ static int starts(const char *text, const char *prefix) {
     return 1;
 }
 
-/* 写しの中の SAKE_ で始まる項目を、出てきた順に数え、最初の項目の綴りと値を確かめる。 */
+/* 写しの中の SAKEGUEST_ で始まる項目を、出てきた順に数え、最初の項目の綴りと値を確かめる。 */
 static void block_lines(void) {
     char *block = GetEnvironmentStringsA();
     char *p = block;
     DWORD sake = 0, order = 0, first_spelling = 0;
     while (*p != 0) {
-        if (starts(p, "SAKE_")) {
+        if (starts(p, "SAKEGUEST_")) {
             sake++;
-            order = order * 31u + (DWORD)p[5];
-            if (starts(p, "SAKE_Mixed=")) {
-                first_spelling = same(p, "SAKE_Mixed=second");
+            order = order * 31u + (DWORD)p[10];
+            if (starts(p, "SAKEGUEST_Mixed=")) {
+                first_spelling = same(p, "SAKEGUEST_Mixed=second");
             }
         }
         p += length(p) + 1;
@@ -64,57 +64,57 @@ void entry(void) {
     put("environ: start\r\n");
 
     SetLastError(0x1234u);
-    line("set.ok", (DWORD)SetEnvironmentVariableA("SAKE_Mixed", "first"));
+    line("set.ok", (DWORD)SetEnvironmentVariableA("SAKEGUEST_Mixed", "first"));
     line("set.error", GetLastError());
     fill();
     SetLastError(0x1234u);
-    line("get.length", GetEnvironmentVariableA("SAKE_MIXED", buffer, sizeof(buffer)));
+    line("get.length", GetEnvironmentVariableA("SAKEGUEST_MIXED", buffer, sizeof(buffer)));
     line("get.value", (DWORD)same(buffer, "first"));
     line("get.error", GetLastError());
-    line("reset.ok", (DWORD)SetEnvironmentVariableA("sake_mixed", "second"));
+    line("reset.ok", (DWORD)SetEnvironmentVariableA("sakeguest_mixed", "second"));
     fill();
-    line("reset.length", GetEnvironmentVariableA("Sake_Mixed", buffer, sizeof(buffer)));
+    line("reset.length", GetEnvironmentVariableA("SakeGuest_Mixed", buffer, sizeof(buffer)));
     line("reset.value", (DWORD)same(buffer, "second"));
 
     fill();
     SetLastError(0x1234u);
-    line("short.returns", GetEnvironmentVariableA("SAKE_MIXED", buffer, 6));
+    line("short.returns", GetEnvironmentVariableA("SAKEGUEST_MIXED", buffer, 6));
     line("short.untouched", (DWORD)(unsigned char)buffer[0]);
     line("short.error", GetLastError());
-    line("exact.returns", GetEnvironmentVariableA("SAKE_MIXED", buffer, 7));
-    line("query.returns", GetEnvironmentVariableA("SAKE_MIXED", NULL, 0));
+    line("exact.returns", GetEnvironmentVariableA("SAKEGUEST_MIXED", buffer, 7));
+    line("query.returns", GetEnvironmentVariableA("SAKEGUEST_MIXED", NULL, 0));
 
     SetLastError(0);
-    line("missing.returns", GetEnvironmentVariableA("SAKE_NOT_THERE", buffer, sizeof(buffer)));
+    line("missing.returns", GetEnvironmentVariableA("SAKEGUEST_NOT_THERE", buffer, sizeof(buffer)));
     line("missing.error", GetLastError());
 
-    line("empty.set", (DWORD)SetEnvironmentVariableA("SAKE_EMPTY", ""));
+    line("empty.set", (DWORD)SetEnvironmentVariableA("SAKEGUEST_EMPTY", ""));
     fill();
     SetLastError(0x1234u);
-    line("empty.returns", GetEnvironmentVariableA("SAKE_EMPTY", buffer, sizeof(buffer)));
+    line("empty.returns", GetEnvironmentVariableA("SAKEGUEST_EMPTY", buffer, sizeof(buffer)));
     line("empty.first", (DWORD)(unsigned char)buffer[0]);
     line("empty.error", GetLastError());
 
-    line("z.set", (DWORD)SetEnvironmentVariableA("SAKE_Z", "z"));
-    line("a.set", (DWORD)SetEnvironmentVariableA("SAKE_A", "a"));
+    line("z.set", (DWORD)SetEnvironmentVariableA("SAKEGUEST_Z", "z"));
+    line("a.set", (DWORD)SetEnvironmentVariableA("SAKEGUEST_A", "a"));
     block_lines();
 
-    line("delete.ok", (DWORD)SetEnvironmentVariableA("SAKE_Z", NULL));
+    line("delete.ok", (DWORD)SetEnvironmentVariableA("SAKEGUEST_Z", NULL));
     SetLastError(0);
-    line("delete.gone", GetEnvironmentVariableA("SAKE_Z", buffer, sizeof(buffer)));
+    line("delete.gone", GetEnvironmentVariableA("SAKEGUEST_Z", buffer, sizeof(buffer)));
     line("delete.gone.error", GetLastError());
     SetLastError(0);
-    line("delete.missing", (DWORD)SetEnvironmentVariableA("SAKE_NOT_THERE", NULL));
+    line("delete.missing", (DWORD)SetEnvironmentVariableA("SAKEGUEST_NOT_THERE", NULL));
     line("delete.missing.error", GetLastError());
 
     SetLastError(0);
     line("bad.empty_name", (DWORD)SetEnvironmentVariableA("", "x"));
     line("bad.empty_name.error", GetLastError());
     SetLastError(0);
-    line("bad.equals", (DWORD)SetEnvironmentVariableA("SAKE_A=B", "x"));
+    line("bad.equals", (DWORD)SetEnvironmentVariableA("SAKEGUEST_A=B", "x"));
     line("bad.equals.error", GetLastError());
     SetLastError(0);
-    line("bad.equals.get", GetEnvironmentVariableA("SAKE_A=B", buffer, sizeof(buffer)));
+    line("bad.equals.get", GetEnvironmentVariableA("SAKEGUEST_A=B", buffer, sizeof(buffer)));
     line("bad.equals.get.error", GetLastError());
 
     put("environ: done\r\n");

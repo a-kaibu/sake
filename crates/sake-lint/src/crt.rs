@@ -15,6 +15,10 @@ pub(crate) const CRT_TOML: &str = "docs/crt.toml";
 const CRT_DIR: &str = "guest/crt/";
 /// DLL を作るビルド。
 const BUILD_RS: &str = "crates/sake-crt/build.rs";
+/// C のランタイムの扱わない使い方を止める所。
+const CASES_RS: &str = "crates/sake/src/win/crt.rs";
+/// C の側の止める呼び出し。
+const STOP_CALL: &str = "CrtUnsupported(\"";
 
 /// 台帳の一つの行。
 #[derive(Clone, Debug, Deserialize)]
@@ -65,8 +69,33 @@ fn row(repo: &Repo, report: &mut Report, at: usize, row: &Row) {
     }
 }
 
+/// C のランタイムが `CrtUnsupported("関数", "使い方")` で渡す組は、どれも互換層の CASES にある
+/// (無ければ、止めたつもりの所が「知らない使い方」で壊れる)。
+fn stop_cases(repo: &Repo, report: &mut Report) {
+    let known = repo.text(CASES_RS);
+    let mut seen = 0usize;
+    for (path, text) in repo.under(CRT_DIR, ".c") {
+        for (at, line) in text.lines().enumerate() {
+            let Some(rest) = line.split_once(STOP_CALL).map(|(_, rest)| rest) else { continue };
+            seen = seen.saturating_add(1);
+            let quoted: Vec<&str> = rest.split('"').step_by(2).take(2).collect();
+            let pair = match quoted.as_slice() {
+                [api, case] => format!("        api: \"{api}\",\n        case: \"{case}\",\n"),
+                _ => String::new(),
+            };
+            if pair.is_empty() || !known.contains(&pair) {
+                report.add(path, at.saturating_add(1), format!("止める組が {CASES_RS} の CASES に無い (api と case の二つの文字で書く)"));
+            }
+        }
+    }
+    if seen == 0 && known.contains("case: \"") {
+        report.add(CASES_RS, 1, "C のランタイムが一度も CrtUnsupported を呼ばない (使わない組を消す)");
+    }
+}
+
 /// 台帳と .def の export が一対一で、どの行にも契約と実機の行がある。
 pub(crate) fn crt_ledger(repo: &Repo, report: &mut Report) {
+    stop_cases(repo, report);
     let mut defined: BTreeMap<(String, String), (String, usize)> = BTreeMap::new();
     for (path, text) in repo.under(CRT_DIR, ".def") {
         let (library, names) = exports(text);
@@ -108,7 +137,7 @@ pub(crate) fn crt_ledger(repo: &Repo, report: &mut Report) {
 
 /// export を足して台帳に書かない。
 pub(crate) fn new_export(repo: &mut Repo) {
-    repo.append("guest/crt/msvcrt.def", "atexit\n");
+    repo.append("guest/crt/msvcrt.def", "abort\n");
 }
 
 /// 台帳から関数を消す (export は残る)。
@@ -121,6 +150,11 @@ pub(crate) fn stale_line(repo: &mut Repo) {
     repo.edit("guest/crt.golden", |text| text.replace("strstr.empty=", "strstr.blank="));
 }
 
+/// C の側の止める組の文字を、互換層の組と食い違わせる。
+pub(crate) fn unknown_stop(repo: &mut Repo) {
+    repo.edit("guest/crt/msvcrt/startup.c", |text| text.replacen("を含む引数の展開 (dowildcard)\")", "の展開\")", 1));
+}
+
 /// DLL をビルドの並びから外す。
 pub(crate) fn not_built(repo: &mut Repo) {
     repo.edit(BUILD_RS, |text| text.replacen("[\"msvcrt\"]", "[]", 1));
@@ -131,5 +165,5 @@ pub(crate) const RULE: Rule = Rule {
     id: "crt-ledger",
     about: "ゲストの C のランタイムの export (guest/crt/*.def) は、どれも台帳 docs/crt.toml に契約と Windows 実機の golden の行と一緒に並び、sake-crt がその DLL をビルドする",
     check: crt_ledger,
-    breaks: &[new_export, dropped_row, stale_line, not_built],
+    breaks: &[new_export, dropped_row, stale_line, not_built, unknown_stop],
 };

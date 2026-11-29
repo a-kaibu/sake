@@ -8,6 +8,7 @@ pub mod api;
 pub mod callback;
 mod calls;
 pub mod com;
+mod crt;
 pub mod ddraw;
 mod environ;
 pub mod error;

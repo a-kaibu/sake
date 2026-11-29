@@ -20,6 +20,7 @@ int _fltused = 0;
 #include "msvcrt/thread.c"
 #include "msvcrt/number.c"
 #include "msvcrt/sort.c"
+#include "msvcrt/startup.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 
@@ -32,7 +33,7 @@ BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         InitializeCriticalSection(&heap_lock);
-        return threads_start() ? TRUE : FALSE;
+        return threads_start() && startup_start() ? TRUE : FALSE;
     }
     if (reason == DLL_THREAD_DETACH) {
         thread_ends();

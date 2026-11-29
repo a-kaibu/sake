@@ -257,6 +257,13 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   (checks/x86-oracle の x87) で決め、スレッドの初めの制御語 0x027F と double の計算は guest/x87.c で
   Windows 実機と比べる。翻訳は x87 の命令の前で抜ける。参照実行器は命令ごとに整数の部分だけを写す
   (lint x87-state)。
+- msvcrt (進行中、2026-11-28): Windows の msvcrt.dll をゲストの中で動く C の DLL (guest/crt/、sake-crt)
+  として作り、関数ごとに docs/crt.toml の台帳と Windows 実機の golden で確かめる (lint crt-ledger)。
+  済: メモリ・文字列・文字の種類・確保・errno・rand・数の読み取り・qsort・起動と終わり。次: stdio と
+  printf・atof・setjmp・スレッド・時刻・ロケール。
+- msvcrt のマルチバイト (予定): GetACP・GetCPInfo を互換層に入れ、C のランタイムの先頭バイトの表
+  (_ismbblead・__mb_cur_max) をそのコード ページから作り、__getmainargs の分け方も先頭バイトを
+  区別する。実機の CI はコード ページ 1252 なので、932 の分け方は先頭バイトの表の golden で確かめる。
 
 ## 進め方
 

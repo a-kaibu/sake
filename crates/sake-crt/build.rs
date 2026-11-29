@@ -13,11 +13,14 @@ fn build() -> Result<(), String> {
     let crt = guest.join("crt");
     let kernel32 = out.join("kernel32.lib");
     import_library(&guest.join("kernel32.def"), &kernel32)?;
+    // sake だけが持つ関数 (扱わない使い方で止める CrtUnsupported)。
+    let sake = out.join("sake.lib");
+    import_library(&guest.join("sake.def"), &sake)?;
     for name in RUNTIMES {
         let obj = compile(&crt, &out, name)?;
         let dll = out.join(format!("{name}.dll"));
         let implib = out.join(format!("{name}.lib"));
-        link_dll(&[obj], std::slice::from_ref(&kernel32), &crt.join(format!("{name}.def")), &dll, &implib, &[BASE])?;
+        link_dll(&[obj], &[kernel32.clone(), sake.clone()], &crt.join(format!("{name}.def")), &dll, &implib, &[BASE])?;
     }
     Ok(())
 }

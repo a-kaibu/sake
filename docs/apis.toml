@@ -1391,7 +1391,7 @@ verified = ["process.golden: module.error, module.length_matches, module.ends_wi
 module = "kernel32"
 name = "GetEnvironmentVariableA"
 args = 3
-contract = "名前を大文字と小文字を区別せずに探す。収まれば値と 0 を書いて長さを返し、最後のエラーを変えない (空の値は 0 を返し、最後のエラーを 0 にする)。収まらなければ何も書かず、0 を含めた要る大きさを返す。無ければ 0 と ERROR_ENVVAR_NOT_FOUND。名前が読めないかバッファへ書けなければアクセス違反の例外。"
+contract = "名前を大文字と小文字を区別せずに探す。収まれば値と 0 を書いて長さを返し、最後のエラーを変えない (空の値も 0 を返して最後のエラーを変えないので、無い変数とは最後のエラーでは見分けられない)。収まらなければ何も書かず、0 を含めた要る大きさを返す。無ければ 0 と ERROR_ENVVAR_NOT_FOUND。名前が読めないかバッファへ書けなければアクセス違反の例外。"
 unsupported = ["32767 文字を超える名前"]
 verified = ["environ.golden: get.length, get.value, get.error, reset.length, reset.value, short.returns, short.untouched, short.error, exact.returns, query.returns, missing.returns, missing.error, empty.returns, empty.first, empty.error, delete.gone, delete.gone.error, bad.equals.get, bad.equals.get.error"]
 
@@ -1418,3 +1418,11 @@ args = 1
 contract = "GetEnvironmentStringsA の返した写しを返し、TRUE。"
 unsupported = ["GetEnvironmentStringsA の返していない指し先"]
 verified = ["environ.golden: block.free"]
+
+[[api]]
+module = "sake"
+name = "CrtUnsupported"
+args = 2
+contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
+unsupported = ["ワイルドカードを含む引数の展開 (dowildcard)"]
+verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]

@@ -40,6 +40,12 @@ int isspace(int c);
 int tolower(int c);
 int toupper(int c);
 
+/* sake だけが持つ関数: 扱わない使い方で実行を止める (crates/sake/src/win/crt.rs の CASES の組)。 */
+IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
+
+/* 文字列 (string.c)。 */
+char *strchr(const char *s, int c);
+
 /* スレッドごとのデータ (thread.c)。 */
 #define EINVAL 22
 #define ERANGE 34

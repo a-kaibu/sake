@@ -67,10 +67,6 @@ fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
     if let Err(reply) = write_guest(win, env, at, buffer, &text)? {
         return Ok(reply);
     }
-    if length == 0 {
-        // 空の値は 0 を返すので、最後のエラーを 0 にして「無い」と見分ける。
-        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
-    }
     Ok(Reply::Return(length))
 }
 
