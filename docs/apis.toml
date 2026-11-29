@@ -1666,7 +1666,7 @@ verified = ["mmtimer.golden: set.delay0, set.delay_large, set.resolution_large, 
 module = "winmm"
 name = "timeKillEvent"
 args = 1
-contract = "ある時計は消して TIMERR_NOERROR (手続きの中で自分を消せる)、番号 0 は (時計を作る前も) TIMERR_NOERROR、無い時計 (呼ばれた後の一度だけの時計、消した時計を含む) は TIMERR_NOCANDO。"
+contract = "ある時計は消して TIMERR_NOERROR (手続きの中で自分を消せる)、番号 0 は時計のスレッドを作った後なら TIMERR_NOERROR (作る前は TIMERR_NOCANDO)、無い時計 (呼ばれた後の一度だけの時計、消した時計を含む) は TIMERR_NOCANDO。"
 unsupported = []
 verified = ["mmtimer.golden: kill.resolution_large, kill.0.first, kill.0, kill.bogus, oneshot.kill.after, periodic.self_kill, periodic.self_kill.again, periodic.kill.after"]
 
@@ -1698,7 +1698,7 @@ verified = ["keyboard.golden: name, name.text, name.after"]
 module = "user32"
 name = "LoadKeyboardLayoutA"
 args = 2
-contract = "米国の配列の名前 \"00000409\" は米国の配列の HKL。"
+contract = "米国の配列の名前 \"00000409\" は米国の配列の HKL で、最後のエラーを 0 にする。"
 unsupported = ["KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印", "読めない名前", "米国の配列でない名前"]
 verified = ["keyboard.golden: load.us, load.activate"]
 
@@ -1706,7 +1706,7 @@ verified = ["keyboard.golden: load.us, load.activate"]
 module = "user32"
 name = "GetKeyboardState"
 args = 1
-contract = "呼んだスレッドの同期のキーの状態 (押した 0x80 と切り替えの 1) の 256 バイトを書いて TRUE。メッセージの列の無いスレッドは全て 0 (切り替えのキーは除いて測った)。"
+contract = "呼んだスレッドの同期のキーの状態 (押した 0x80 と切り替えの 1) の 256 バイトを書いて TRUE。メッセージの列の無いスレッドは全て 0。"
 unsupported = ["書けない場所"]
 verified = ["keyboard.golden: state, state.others"]
 
@@ -1714,7 +1714,7 @@ verified = ["keyboard.golden: state, state.others"]
 module = "user32"
 name = "MapVirtualKeyExA"
 args = 3
-contract = "米国の配列で、仮想キーから走査コード、走査コードから左右を区別しない仮想キー、仮想キーから Shift の無い文字 (英字は大文字)、走査コードから左右を区別する仮想キー。対応が無ければ 0。"
+contract = "米国の配列 (kbdus) で、仮想キーから走査コード (拡張キーは下位の 8 ビット)、走査コードから左右を区別しない仮想キー、仮想キーから Shift の無い文字 (英字は大文字、VK_CANCEL は 0x03)、走査コードから左右を区別する仮想キー。走査コードは拡張キーでない表を引く (テンキーは NumLock を切ったときの移動のキー)。対応が無ければ 0。"
 unsupported = ["0 から 3 でない種類", "米国の配列でない HKL"]
 verified = ["keyboard.golden: map.vk_to_scan, map.scan_to_vk, map.vk_to_char, map.scan_to_vk_ex"]
 
@@ -1722,17 +1722,17 @@ verified = ["keyboard.golden: map.vk_to_scan, map.scan_to_vk, map.vk_to_char, ma
 module = "user32"
 name = "ToAsciiEx"
 args = 6
-contract = "渡したキーの状態で米国の配列の文字にし (Shift・Caps Lock・Ctrl。Ctrl と Alt は文字にしない)、なれば WORD に書いて 1 (離したキーも)、ならなければ書かずに 0。"
+contract = "渡したキーの状態で米国の配列の文字にし (Shift・Caps Lock・Ctrl。Ctrl と Alt は文字にしない)、押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキー (走査コードの 0x8000) か文字にならなければ書かずに 0。"
 unsupported = ["メニューの印", "256 以上の仮想キー", "読めないキーの状態", "書けない場所", "米国の配列でない HKL"]
-verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5"]
+verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
 
 [[api]]
 module = "user32"
 name = "ToUnicode"
 args = 6
-contract = "ToAsciiEx と同じ文字を UTF-16 の一文字で書いて 1 (後ろは書かない)、ならなければ書かずに 0。"
-unsupported = ["印", "長さ 0 の場所", "256 以上の仮想キー", "読めないキーの状態", "書けない場所"]
-verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5"]
+contract = "場所の全てを 0 にし、ToAsciiEx と同じ文字を UTF-16 の一文字で先頭に書いて 1、離したキーか文字にならなければ 0。"
+unsupported = ["印", "長さが 0 か 256 を超える場所", "256 以上の仮想キー", "読めないキーの状態", "書けない場所"]
+verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
 
 [[api]]
 module = "kernel32"

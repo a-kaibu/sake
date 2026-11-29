@@ -248,7 +248,7 @@ pub fn repeat(lparam: u32) -> u32 {
 }
 
 /// 米国の配列の、Shift の無い文字と Shift の文字 (記号のキー)。
-const SYMBOLS: [(u8, u8, u8); 11] = [
+const SYMBOLS: [(u8, u8, u8); 12] = [
     (0xBA, b';', b':'),
     (0xBB, b'=', b'+'),
     (0xBC, b',', b'<'),
@@ -260,6 +260,7 @@ const SYMBOLS: [(u8, u8, u8); 11] = [
     (0xDC, b'\\', b'|'),
     (0xDD, b']', b'}'),
     (0xDE, b'\'', b'"'),
+    (0xE2, b'\\', b'|'),
 ];
 /// 数字のキーの Shift の文字 ('0' から '9')。
 const SHIFTED_DIGITS: [u8; 10] = *b")!@#$%^&*(";
@@ -311,7 +312,7 @@ pub fn us_char(vk: Vk, keys: &Keys) -> Option<u8> {
             if ctrl {
                 return match (code, shift) {
                     (0xDB, false) => Some(0x1B),
-                    (0xDC, false) => Some(0x1C),
+                    (0xDC | 0xE2, false) => Some(0x1C),
                     (0xDD, false) => Some(0x1D),
                     (0xBD, true) => Some(0x1F),
                     _ => None,

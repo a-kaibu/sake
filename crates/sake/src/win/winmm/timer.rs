@@ -168,12 +168,13 @@ fn start_service(win: &mut Windows, env: &mut Env<'_>) -> Result<ObjectId, End> 
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 時計 `id` があれば消して TIMERR_NOERROR、0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(the_default_host_matches_windows)
+/// - 後: 時計 `id` があれば消して TIMERR_NOERROR、時計のスレッドを作った後の 0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(the_default_host_matches_windows)
 /// - 変える: win
 /// - 失敗: 何も変えない
 fn time_kill_event(win: &mut Windows, _: &mut Env<'_>, _: At, [id]: [u32; 1]) -> Result<Reply, End> {
-    // Windows 実機は番号 0 に TIMERR_NOERROR を返す。
-    Ok(Reply::Return(if win.winmm.timers.events.remove(&id).is_some() || id == 0 { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
+    // Windows 実機は、時計のスレッドを作った後の番号 0 に TIMERR_NOERROR を返す。
+    let zero = id == 0 && win.winmm.timers.service.is_some();
+    Ok(Reply::Return(if win.winmm.timers.events.remove(&id).is_some() || zero { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
 }
 
 /// 時計のスレッドの一回分: 期限の来た最も早い時計の手続きを呼び (周期なら次の期限を決め、一度だけなら

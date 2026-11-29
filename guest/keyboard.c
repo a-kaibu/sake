@@ -3,10 +3,11 @@
  * LoadKeyboardLayoutA・GetKeyboardState・MapVirtualKeyExA・ToAsciiEx・ToUnicode):
  *
  * - 配列は米国の配列 (CI の実機): HKL と名前、米国の配列の読み込み。
- * - メッセージの列の無いスレッドのキーの状態 (切り替えのキーは機器で変わるので除く)。
+ * - メッセージの列の無いスレッドのキーの状態 (切り替えのキーは機器で変わるので除き、0 でないキーを書く)。
  * - MapVirtualKeyExA の四つの種類を、仮想キー (0 から 255) と走査コード (0 から 127) の全てで
  *   書く (0 でない答えだけ、「値:答え」の並び)。
- * - ToAsciiEx・ToUnicode: Shift・Caps Lock・Ctrl・Ctrl と Alt の状態、文字にならないキー、離したキー。
+ * - ToAsciiEx・ToUnicode: Shift・Caps Lock・Ctrl・Ctrl と Alt の状態、文字にならないキー、離したキー、
+ *   VK_OEM_102 と VK_OEM_5。
  *
  * 各行の前に最後のエラーを 1234 にし、関数の値と最後のエラーを書く。
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -83,18 +84,21 @@ static void names(void) {
 static void state(void) {
     BYTE keys[256];
     DWORD i;
-    DWORD others = 0;
     for (i = 0; i < 256; i++) {
         keys[i] = 0xCC;
     }
     SetLastError(MARK);
     result("state", (DWORD)GetKeyboardState(keys));
+    put("state.others=");
     for (i = 0; i < 256; i++) {
         if (i != VK_CAPITAL && i != VK_NUMLOCK && i != VK_SCROLL && keys[i] != 0) {
-            others++;
+            put_byte(i);
+            put(":");
+            put_byte(keys[i]);
+            put(" ");
         }
     }
-    line("state.others", others);
+    put("\r\n");
 }
 
 static void sweep(const char *name, UINT type, UINT count) {
@@ -166,6 +170,10 @@ void entry(void) {
     ascii("space.ctrl", 0x20, 0x39, 0, 0, 0x80, 0);
     ascii("f1", 0x70, 0x3B, 0, 0, 0, 0);
     ascii("numpad5", 0x65, 0x4C, 0, 0, 0, 0);
+    ascii("oem102", 0xE2, 0x56, 0, 0, 0, 0);
+    ascii("oem102.shift", 0xE2, 0x56, 0x80, 0, 0, 0);
+    ascii("oem102.ctrl", 0xE2, 0x56, 0, 0, 0x80, 0);
+    ascii("oem5.ctrl", 0xDC, 0x2B, 0, 0, 0x80, 0);
     put("keyboard: exit\r\n");
     ExitProcess(42);
 }

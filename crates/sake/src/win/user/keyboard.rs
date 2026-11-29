@@ -10,6 +10,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::host::Vk;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// キーボードの配列の関数。
@@ -29,6 +30,10 @@ const HKL_US: u32 = 0x0409_0409;
 const NAME_US: &[u8; 9] = b"00000409\0";
 /// LoadKeyboardLayoutA の扱う印 (KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL)。
 const KLF_KNOWN: u32 = 0x0001 | 0x0002 | 0x0080;
+/// 走査コードの、キーを離した印。
+const KEY_UP: u32 = 0x8000;
+/// ToUnicode の場所の長さの上限 (WCHAR の数)。
+const UNICODE_LIMIT: u32 = 256;
 
 /// # 契約
 /// - 前: なし
@@ -58,10 +63,10 @@ fn get_keyboard_layout_name_a(win: &mut Windows, env: &mut Env<'_>, _: At, [out]
 /// # 契約
 /// - 前: なし
 /// - 拒む: 米国の配列でない名前、読めない名前、KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印は `Unsupported`
-/// - 後: 米国の配列の HKL @test(the_default_host_matches_windows)
+/// - 後: 米国の配列の HKL。最後のエラーを 0 にする @test(the_default_host_matches_windows)
 /// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, _: At, [name, flags]: [u32; 2]) -> Result<Reply, End> {
+/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
+fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, flags]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "LoadKeyboardLayoutA";
     if flags & !KLF_KNOWN != 0 {
         return Err(unsupported(API, "KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印"));
@@ -71,7 +76,8 @@ fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, _: At, [name, fl
     if text.as_deref() != Some(us) {
         return Err(unsupported(API, "米国の配列でない名前"));
     }
-    Ok(Reply::Return(HKL_US))
+    // Windows 実機は最後のエラーを 0 にする。
+    win.fail(env, at.thread, WinError::SUCCESS, HKL_US)
 }
 
 /// # 契約
@@ -113,51 +119,73 @@ fn map_virtual_key_ex_a(_: &mut Windows, _: &mut Env<'_>, _: At, [code, kind, hk
     Ok(Reply::Return(map(code, mapping)))
 }
 
-/// 渡されたキーの状態で仮想キーを文字にして書く。
+/// 渡されたキーの状態で仮想キーを文字にする。離したキーは文字にしない。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 256 以上の仮想キー、読めない状態、書けない場所は `Unsupported`
-/// - 後: 米国の配列の文字になれば `out` へ 16 ビットで書いて 1、ならなければ書かずに 0
+/// - 拒む: 256 以上の仮想キー、読めない状態は `Unsupported`
+/// - 後: 押したキーが米国の配列の文字になればその文字、離したキーか文字にならなければ `None`
 /// - 変える: env
-/// - 失敗: 変えうる env — 状態を読むか書く途中で止まる
-fn translate(win: &Windows, env: &mut Env<'_>, api: &'static str, vk: u32, state: u32, out: u32) -> Result<Reply, End> {
+/// - 失敗: 変えうる env — 状態を読む途中で止まる
+fn translate(win: &Windows, env: &mut Env<'_>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
     let vk = u8::try_from(vk).map_err(|_| unsupported(api, "256 以上の仮想キー"))?;
     let mut bytes = [0u8; 256];
     env.mem(win.process, |mem| mem.read(Va::new(state), &mut bytes))?.map_err(|_| unsupported(api, "読めないキーの状態"))?;
-    let Some(char) = us_char(Vk(vk), &Keys::from_bytes(bytes)) else { return Ok(Reply::Return(0)) };
-    env.mem(win.process, |mem| mem.write(Va::new(out), &u16::from(char).to_le_bytes()))?.map_err(|_| unsupported(api, "書けない場所"))?;
-    Ok(Reply::Return(1))
+    if scan & KEY_UP != 0 {
+        return Ok(None);
+    }
+    Ok(us_char(Vk(vk), &Keys::from_bytes(bytes)))
+}
+
+/// 書く (書けなければ止める)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けない場所は `Unsupported`
+/// - 後: `out` に `bytes` を書く
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
+    env.mem(win.process, |mem| mem.write(Va::new(out), bytes))?.map_err(|_| unsupported(api, "書けない場所"))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: メニューの印、256 以上の仮想キー、読めない状態、書けない場所、米国の配列でない HKL は `Unsupported`
-/// - 後: 文字になれば (離したキーも) WORD に書いて 1、ならなければ何も書かずに 0 @test(the_default_host_matches_windows)
+/// - 後: 押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキーか文字にならなければ何も書かずに 0 @test(the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 状態を読むか書く途中で止まる
-fn to_ascii_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [vk, _scan, state, out, flags, hkl]: [u32; 6]) -> Result<Reply, End> {
+fn to_ascii_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [vk, scan, state, out, flags, hkl]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "ToAsciiEx";
     us_layout(API, hkl)?;
     if flags != 0 {
         return Err(unsupported(API, "メニューの印"));
     }
-    translate(win, env, API, vk, state, out)
+    let Some(char) = translate(win, env, API, vk, scan, state)? else { return Ok(Reply::Return(0)) };
+    put(win, env, API, out, &[char])?;
+    Ok(Reply::Return(1))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 印、長さ 0 の場所、256 以上の仮想キー、読めない状態、書けない場所は `Unsupported`
-/// - 後: 文字になれば (離したキーも) UTF-16 の一文字を書いて 1、ならなければ何も書かずに 0 @test(the_default_host_matches_windows)
+/// - 拒む: 印、長さが 0 か 256 を超える場所、256 以上の仮想キー、読めない状態、書けない場所は `Unsupported`
+/// - 後: 場所の全てを 0 にし、押したキーが文字になれば UTF-16 の一文字を先頭に書いて 1、離したキーか文字にならなければ 0 @test(the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 状態を読むか書く途中で止まる
-fn to_unicode(win: &mut Windows, env: &mut Env<'_>, _: At, [vk, _scan, state, out, len, flags]: [u32; 6]) -> Result<Reply, End> {
+fn to_unicode(win: &mut Windows, env: &mut Env<'_>, _: At, [vk, scan, state, out, len, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "ToUnicode";
     if flags != 0 {
         return Err(unsupported(API, "印"));
     }
-    if len == 0 {
-        return Err(unsupported(API, "長さ 0 の場所"));
+    if len == 0 || len > UNICODE_LIMIT {
+        return Err(unsupported(API, "長さが 0 か 256 を超える場所"));
     }
-    translate(win, env, API, vk, state, out)
+    let char = translate(win, env, API, vk, scan, state)?;
+    let units = usize::try_from(len).map_err(|_| crate::win::state("長さ"))?;
+    let mut bytes = vec![0u8; units.saturating_mul(2)];
+    if let (Some(char), Some(first)) = (char, bytes.first_mut()) {
+        *first = char;
+    }
+    put(win, env, API, out, &bytes)?;
+    Ok(Reply::Return(u32::from(char.is_some())))
 }
