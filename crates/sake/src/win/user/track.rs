@@ -1,0 +1,63 @@
+//! マウスの離れの追跡: TrackMouseEvent。
+//!
+//! SDL 1.2 は WM_MOUSEMOVE のたびに TME_LEAVE を頼み、WM_MOUSELEAVE でマウスのフォーカスを失う
+//! (guest/track.golden)。追跡するのはデスクトップに一つのウィンドウで、ポインタがそのウィンドウを
+//! 出れば WM_MOUSELEAVE を積んで追跡を終える ([`super::input::leave`])。
+
+use super::Hwnd;
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows, access_violation};
+
+/// 離れの追跡の関数。
+pub static APIS: [Api; 1] = [
+    api!("user32", "TrackMouseEvent", track_mouse_event, 1),
+];
+
+/// TRACKMOUSEEVENT の大きさ。
+const SIZE: u32 = 16;
+/// TME_LEAVE・TME_QUERY。
+const TME_LEAVE: u32 = 0x0000_0002;
+const TME_QUERY: u32 = 0x4000_0000;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: TME_LEAVE と TME_QUERY 以外の旗、無いか別のスレッドのウィンドウの TME_LEAVE、kome の失敗なら `End`
+/// - 後: 大きさが 16 でなければ ERROR_INVALID_PARAMETER で FALSE。TME_QUERY は大きさ 16、追跡していれば TME_LEAVE とそのウィンドウ (していなければ 0 と NULL)、hover 0 を書いて TRUE。TME_LEAVE はウィンドウを追跡し、ポインタがそのウィンドウの上に無ければ直ぐに WM_MOUSELEAVE を積んで追跡を終え、TRUE (最後のエラーは変えない)。読み書きできなければ access violation
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 追跡を替えた後で WM_MOUSELEAVE を積む途中で止まる
+fn track_mouse_event(win: &mut Windows, env: &mut Env<'_>, at: At, [event]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "TrackMouseEvent";
+    let base = Va::new(event);
+    let mut bytes = [0u8; 16];
+    if let Err(fault) = env.mem(win.process, |mem| mem.read(base, &mut bytes))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    }
+    let [s0, s1, s2, s3, f0, f1, f2, f3, h0, h1, h2, h3, _, _, _, _] = bytes;
+    let (size, flags, hwnd) = (u32::from_le_bytes([s0, s1, s2, s3]), u32::from_le_bytes([f0, f1, f2, f3]), u32::from_le_bytes([h0, h1, h2, h3]));
+    if size != SIZE {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    }
+    match flags {
+        TME_QUERY => {
+            let tracked = win.user.desktop.tracking;
+            let words = [SIZE, if tracked.is_some() { TME_LEAVE } else { 0 }, tracked.map_or(0, |hwnd| hwnd.0), 0];
+            let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+            if let Err(fault) = env.mem(win.process, |mem| mem.write(base, &bytes))? {
+                return Ok(Reply::Raise(access_violation(at.eip, fault)));
+            }
+            Ok(Reply::Return(TRUE))
+        }
+        TME_LEAVE => {
+            if win.user.window(hwnd).is_none_or(|window| window.thread != at.thread) {
+                return Err(unsupported(API, "無いか別のスレッドのウィンドウの TME_LEAVE"));
+            }
+            win.user.desktop.tracking = Some(Hwnd(hwnd));
+            super::input::leave(win, env)?;
+            Ok(Reply::Return(TRUE))
+        }
+        _ => Err(unsupported(API, "TME_LEAVE と TME_QUERY 以外の旗")),
+    }
+}

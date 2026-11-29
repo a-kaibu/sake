@@ -146,6 +146,8 @@ sake::bench bench::a_wait_line_clicks_after_its_delay_at_the_client_point
 sake::bench bench::any_split_of_the_output_gives_the_same_clicks
 sake::bench bench::the_bench_driver_clicks_through_a_wait_on_the_native_host
 sake::bench bench::the_command_clicks_a_waiting_guest_with_bench
+sake::capture capture::any_working_host_matches_windows
+sake::capture capture::the_default_host_matches_windows
 sake::clock clock::any_working_host_matches_windows
 sake::clock clock::the_default_host_matches_windows
 sake::compat compat::an_applied_profile_runs_like_the_setting_itself
@@ -344,6 +346,8 @@ sake::trace replay_takes_its_settings_from_the_record
 sake::trace the_build_identity_names_the_sources_it_was_built_from
 sake::trace the_command_records_replays_and_minimizes_a_native_run
 sake::trace the_text_format_is_refused_line_by_line
+sake::track track::any_working_host_matches_windows
+sake::track track::the_default_host_matches_windows
 sake::translated translated::a_small_code_cache_gives_the_same_run
 sake::translated translated::any_calls_give_the_same_run
 sake::translated translated::any_host_and_quantum_give_the_same_run
@@ -353,6 +357,7 @@ sake::translated translated::the_acp_scenario_translated_matches_windows
 sake::translated translated::the_amsgexit_scenario_translated_matches_windows
 sake::translated translated::the_atof_scenario_translated_matches_windows
 sake::translated translated::the_audio_scenario_translated_matches_windows
+sake::translated translated::the_capture_scenario_translated_matches_windows
 sake::translated translated::the_clock_scenario_translated_matches_windows
 sake::translated translated::the_compute_scenario_translated_matches_windows
 sake::translated translated::the_critical_section_scenario_translated_matches_windows
@@ -392,6 +397,7 @@ sake::translated translated::the_slots_scenario_translated_matches_windows
 sake::translated translated::the_stdio_scenario_translated_matches_windows
 sake::translated translated::the_threadexit_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows
+sake::translated translated::the_track_scenario_translated_matches_windows
 sake::translated translated::the_version_scenario_translated_matches_windows
 sake::translated translated::the_window_scenario_translated_matches_windows
 sake::translated translated::the_x87_scenario_translated_matches_windows

@@ -75,12 +75,16 @@ pub enum Kind {
     Mouse {
         /// ボタンと押したか。
         button: Option<(Button, bool)>,
+        /// SetCapture のウィンドウへ送るか (当たりを確かめず、カーソルも決めない)。
+        captured: bool,
     },
     /// ホイール。`hit` はカーソルの下のウィンドウ (WM_NCHITTEST を送る先)。
     Wheel {
         /// カーソルの下のウィンドウ。
         hit: Hwnd,
     },
+    /// TrackMouseEvent の WM_MOUSELEAVE (当たりを確かめず、カーソルも決めない)。
+    Leave,
 }
 
 /// 入力の列の一つ。
@@ -125,6 +129,10 @@ pub struct Desktop {
     pub last_active: Option<Hwnd>,
     /// 見えるウィンドウの Z 順 (前から)。
     pub zorder: Vec<Hwnd>,
+    /// TrackMouseEvent (TME_LEAVE) で、ポインタが出たら WM_MOUSELEAVE を積むウィンドウ。
+    pub tracking: Option<Hwnd>,
+    /// SetCapture でマウスを受けるウィンドウ。
+    pub capture: Option<Hwnd>,
     serial: u64,
 }
 
@@ -138,6 +146,8 @@ impl Default for Desktop {
             behind: false,
             last_active: None,
             zorder: Vec::new(),
+            tracking: None,
+            capture: None,
             serial: 0,
         }
     }
@@ -148,10 +158,16 @@ impl Desktop {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: Z 順から外し、活性か最後に活性だった印がそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.active, self.behind, self.last_active, self.zorder
+    /// - 後: Z 順から外し、活性か最後に活性だった印か離れの追跡かマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.active, self.behind, self.last_active, self.zorder, self.tracking, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
+        if self.tracking == Some(hwnd) {
+            self.tracking = None;
+        }
+        if self.capture == Some(hwnd) {
+            self.capture = None;
+        }
         if self.active == Some(hwnd) {
             self.active = None;
             self.behind = false;
@@ -295,20 +311,55 @@ fn queue_input(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, message: u32, w
     Ok(())
 }
 
-/// カーソルの下のウィンドウへ WM_MOUSEMOVE を積む (下に無ければ何もしない)。
+/// 離れを追跡しているウィンドウがカーソルの下に無ければ、追跡を終えて WM_MOUSELEAVE (0, 0) を積む。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: `queue_input` の拒むもの
-/// - 後: カーソルの下に見えるウィンドウがあれば WM_MOUSEMOVE を積む。無ければ何もしない
+/// - 後: 追跡しているウィンドウがカーソルの下の最も前のウィンドウでなければ、追跡を終えてそのウィンドウへ WM_MOUSELEAVE を積む。他は何もしない @test(the_track_scenario_translated_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 追跡を終えた後で `queue_input` が止まる
+pub(super) fn leave(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
+    let Some(tracked) = win.user.desktop.tracking else { return Ok(()) };
+    if win.window_at(win.user.desktop.cursor) == Some(tracked) {
+        return Ok(());
+    }
+    win.user.desktop.tracking = None;
+    queue_input(win, env, tracked, WM_MOUSELEAVE, 0, 0, Kind::Leave)
+}
+
+/// WM_MOUSELEAVE。
+const WM_MOUSELEAVE: u32 = 0x02A3;
+
+/// カーソルの下のウィンドウへ WM_MOUSEMOVE を積む (下に無ければ何もしない)。離れを追跡しているウィンドウから
+/// 出ていれば、先に WM_MOUSELEAVE を積む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `queue_input` の拒むもの
+/// - 後: 追跡しているウィンドウから出ていれば WM_MOUSELEAVE を積み ([`leave`])、カーソルの下に見えるウィンドウがあれば WM_MOUSEMOVE を積む。無ければそれだけ
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `queue_input` の失敗
 fn mouse_move(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
+    leave(win, env)?;
     let pt = win.user.desktop.cursor;
-    let Some(hwnd) = win.window_at(pt) else { return Ok(()) };
+    let Some((hwnd, captured)) = mouse_target(win, pt) else { return Ok(()) };
     let lparam = client_lparam(win, hwnd, pt)?;
     let mk = win.user.desktop.mk();
-    queue_input(win, env, hwnd, WM_MOUSEMOVE, mk, lparam, Kind::Mouse { button: None })
+    queue_input(win, env, hwnd, WM_MOUSEMOVE, mk, lparam, Kind::Mouse { button: None, captured })
+}
+
+/// マウスのメッセージの宛先: SetCapture のウィンドウ (捕まえた印つき)、無ければ点の下の見えるウィンドウ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 捕まえたウィンドウが無く、点の下にも見えるウィンドウが無ければ `None`
+/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows)
+fn mouse_target(win: &Windows, pt: Point) -> Option<(Hwnd, bool)> {
+    match win.user.desktop.capture {
+        Some(hwnd) => Some((hwnd, true)),
+        None => win.window_at(pt).map(|hwnd| (hwnd, false)),
+    }
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
@@ -371,13 +422,13 @@ pub fn inject(win: &mut Windows, env: &mut Env<'_>, event: InputEvent) -> Result
         InputEvent::Button { button, down } => {
             win.user.desktop.keys.press_async(button_vk(button), None, down);
             let pt = win.user.desktop.cursor;
-            let Some(hwnd) = win.window_at(pt) else { return Ok(()) };
+            let Some((hwnd, captured)) = mouse_target(win, pt) else { return Ok(()) };
             if down && (!win.user.desktop.focused || win.user.desktop.active != Some(hwnd)) {
                 return Err(unsupported(INPUT, "活性でないウィンドウでのボタン"));
             }
             let lparam = client_lparam(win, hwnd, pt)?;
             let mk = win.user.desktop.mk();
-            queue_input(win, env, hwnd, button_message(button, down), mk, lparam, Kind::Mouse { button: Some((button, down)) })
+            queue_input(win, env, hwnd, button_message(button, down), mk, lparam, Kind::Mouse { button: Some((button, down)), captured })
         }
         InputEvent::Wheel { delta } => {
             let pt = win.user.desktop.cursor;

@@ -23,6 +23,10 @@ GetForegroundWindow@0
 SetFocus@4
 GetFocus@0
 SetCursorPos@8
+TrackMouseEvent@4
+SetCapture@4
+ReleaseCapture@0
+GetCapture@0
 GetCursorPos@4
 SendInput@12
 GetKeyState@4

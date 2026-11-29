@@ -203,13 +203,13 @@ fn paint(win: &Windows, thread: ThreadId, filter: Filter, now: Instant) -> Optio
 /// # 契約
 /// - 前: `entry` はスレッドの入力の列にある @caller
 /// - 拒む: 入力を扱えなければ `End`
-/// - 後: キーはその場で取り出す。マウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
+/// - 後: キーと WM_MOUSELEAVE と捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 取り出す途中で止まる
 fn input(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retrieve, entry: Queued) -> Result<Reply, End> {
     match entry.kind {
-        Kind::Key { .. } => finish(win, env, thread, retrieve, entry.serial),
-        Kind::Mouse { .. } => call(win, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
+        Kind::Key { .. } | Kind::Leave | Kind::Mouse { captured: true, .. } => finish(win, env, thread, retrieve, entry.serial),
+        Kind::Mouse { captured: false, .. } => call(win, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
         Kind::Wheel { hit } => call(win, hit, WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
     }
 }
@@ -242,6 +242,7 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve
                     let message = double_click(win, thread, &entry).unwrap_or(entry.message);
                     deliver(win, env, thread, retrieve, message)
                 }
+                (Kind::Leave, _) => Err(state("当たりを確かめない WM_MOUSELEAVE の当たりの戻り")),
                 (Kind::Key { .. } | Kind::Mouse { .. }, true) => {
                     let hwnd = Hwnd(entry.message.hwnd);
                     let lparam = entry.message.message << 16 | result;
@@ -260,7 +261,7 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve
 /// - 拒む: 押したボタンでない、ウィンドウかキューか前の押しが無い、またはクラスが二度押しを受けないか、時間か位置かボタンかウィンドウが違えば `None`
 /// - 後: 二度押しのメッセージ (押しのメッセージの番号 + 2)
 fn double_click(win: &Windows, thread: ThreadId, entry: &Queued) -> Option<Message> {
-    let Kind::Mouse { button: Some((button, true)) } = entry.kind else { return None };
+    let Kind::Mouse { button: Some((button, true)), .. } = entry.kind else { return None };
     let window = win.user.window(entry.message.hwnd)?;
     let style = win.user.classes.get(&window.atom).map_or(0, |class| class.style);
     let click = win.user.queues.get(&thread)?.click?;
@@ -295,7 +296,7 @@ fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retr
                 queue.packet = unit;
             }
         }
-        Kind::Mouse { button: Some((button, down)) } => {
+        Kind::Mouse { button: Some((button, down)), .. } => {
             let vk = match button {
                 Button::Left => VK_LBUTTON,
                 Button::Right => VK_RBUTTON,
@@ -309,7 +310,7 @@ fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retr
                 };
             }
         }
-        Kind::Mouse { button: None } | Kind::Wheel { .. } => {}
+        Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave => {}
     }
     deliver(win, env, thread, retrieve, message)
 }

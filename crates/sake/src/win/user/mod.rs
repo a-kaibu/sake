@@ -23,6 +23,8 @@ pub mod paint;
 pub(crate) mod place;
 pub(crate) mod display;
 pub(crate) mod cursor;
+pub(crate) mod track;
+pub(crate) mod capture;
 pub mod retrieve;
 pub mod seq;
 

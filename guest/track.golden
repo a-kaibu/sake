@@ -1,0 +1,33 @@
+track: start
+cursor.outside=0x00000001
+class=0x00000001
+window=0x00000001
+show=0x00000000
+foreground=0x00000001
+after.show
+query.idle=0x00000001 error=0x000004d2 size=0x00000010 flags=0x00000000 hwnd=0 hover=0x00000000
+track.outside=0x00000001 error=0x000004d2
+after.track.outside
+proc msg=0x000002a3 wparam=0x00000000 lparam=0x00000000
+query.outside=0x00000001 error=0x000004d2 size=0x00000010 flags=0x00000000 hwnd=0 hover=0x00000000
+cursor.enter=0x00000001
+after.enter
+proc msg=0x00000200 wparam=0x00000000 lparam=0x003c0032
+track.inside=0x00000001 error=0x000004d2
+query.inside=0x00000001 error=0x000004d2 size=0x00000010 flags=0x00000002 hwnd=self hover=0x00000000
+after.track.inside
+cursor.leave=0x00000001
+after.leave
+proc msg=0x000002a3 wparam=0x00000000 lparam=0x00000000
+query.left=0x00000001 error=0x000004d2 size=0x00000010 flags=0x00000000 hwnd=0 hover=0x00000000
+cursor.reenter=0x00000001
+after.reenter
+proc msg=0x00000200 wparam=0x00000000 lparam=0x003c0032
+cursor.leave.again=0x00000001
+after.leave.untracked
+track.small=0x00000000 error=0x00000057
+track.big=0x00000000 error=0x00000057
+after.bad
+destroy=0x00000001
+after.destroy
+track: exit

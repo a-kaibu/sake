@@ -409,6 +409,24 @@ pub const SEMAPHORE_GOLDEN: &[u8] = include_bytes!("../../../guest/semaphore.gol
 /// セマフォのゲストの終了コード。
 pub const SEMAPHORE_EXIT: u32 = 42;
 
+/// マウスの離れの追跡のゲスト (`guest/track.c`)。
+pub const TRACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/track.exe"));
+
+/// マウスの離れの追跡のゲストが Windows 実機で書く標準出力。
+pub const TRACK_GOLDEN: &[u8] = include_bytes!("../../../guest/track.golden");
+
+/// マウスの離れの追跡のゲストの終了コード。
+pub const TRACK_EXIT: u32 = 42;
+
+/// マウスの捕まえのゲスト (`guest/capture.c`)。
+pub const CAPTURE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/capture.exe"));
+
+/// マウスの捕まえのゲストが Windows 実機で書く標準出力。
+pub const CAPTURE_GOLDEN: &[u8] = include_bytes!("../../../guest/capture.golden");
+
+/// マウスの捕まえのゲストの終了コード。
+pub const CAPTURE_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 
