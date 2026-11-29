@@ -152,7 +152,8 @@ pub(super) fn set_focus(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u
     }
     own_window(win, at, API, hwnd)?;
     let handle = Hwnd(hwnd);
-    let current = super::msg::queue(win, env, at.thread)?.focus;
+    super::msg::ensure_queue(win, env, at.thread)?;
+    let current = super::msg::queue(win, at.thread)?.focus;
     match current {
         Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
         Some(_) => Err(unsupported(API, "別のウィンドウからのフォーカスの移動")),
@@ -309,7 +310,8 @@ pub(super) fn translate_message(win: &mut Windows, env: &mut Env<'_>, at: At, [m
         WM_KEYDOWN => {}
         _ => return Ok(Reply::Return(FALSE)),
     }
-    let queue = super::msg::queue(win, env, at.thread)?;
+    super::msg::ensure_queue(win, env, at.thread)?;
+    let queue = super::msg::queue(win, at.thread)?;
     let unit = if wparam == u32::from(VK_PACKET.0) {
         Some(queue.packet)
     } else {

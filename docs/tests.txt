@@ -185,6 +185,10 @@ sake::gdi gdi::intersection_is_the_common_points
 sake::gdi gdi::rop3_matches_the_named_operations
 sake::gdi gdi::the_gdi_scenario_matches_windows
 sake::gdi gdi::the_nearest_color_is_nearest
+sake::guest guest::addresses_follow_wide_arithmetic
+sake::guest guest::alignment_picks_the_nearest_multiple
+sake::guest guest::lengths_convert_without_loss
+sake::guest guest::ranges_start_at_the_address
 sake::gui gui::recorded_input_replays_the_same
 sake::gui gui::regions_are_pixel_sets
 sake::gui gui::the_gui_scenario_matches_windows

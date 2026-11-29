@@ -64,6 +64,10 @@ pub(super) struct Section {
 
 impl Section {
     /// ゲストの LockCount の欄の値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ゲストの LockCount の欄の値 (待つスレッドの数の補数を 2 ビット上げ、起こしていなければビット 1、持ち主が無ければビット 0)
     fn lock_count(&self) -> u32 {
         let unlocked = if self.owner.is_none() { UNLOCKED_BIT } else { 0 };
         let none_woken = if self.woken { 0 } else { NONE_WOKEN_BIT };
@@ -72,11 +76,24 @@ impl Section {
 }
 
 /// 呼んだスレッドの Windows のスレッド ID。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: 呼んだスレッドの Windows のスレッド ID
+/// - 失敗: 何も変えない
 pub(super) fn caller(win: &Windows, thread: ThreadId) -> Result<u32, End> {
     win.threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
 
 /// 状態をゲストの欄へ書き写す。書けなければアクセス違反の例外。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: クリティカルセクションの状態が無ければ `End`
+/// - 後: 状態 (LockCount、RecursionCount、OwningThread、LockSemaphore) をゲストの欄へ書き写す。書けなければ access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 fn mirror(win: &mut Windows, env: &mut Env<'_>, at: Va, eip: u32) -> Result<Option<Reply>, End> {
     let section = win.sections.get(&at.get()).ok_or(state("クリティカルセクションの状態が無い"))?;
     let fields = [
@@ -90,10 +107,21 @@ fn mirror(win: &mut Windows, env: &mut Env<'_>, at: Va, eip: u32) -> Result<Opti
 }
 
 /// 初期化していないクリティカルセクションを渡された。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 初期化していないクリティカルセクションを扱わない `End`
 fn unknown(api: &'static str) -> End {
     unsupported(api, "初期化していないクリティカルセクション")
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 初期化済み、または起こす合図を作れなければ `End`
+/// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount)、起こす合図と状態を作って 0。書けなければ access violation
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 欄を書いた後で合図を作れずに止まる
+/// - 順序: ゲストの欄を書いてから状態を作る
 fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "InitializeCriticalSection";
     if win.sections.contains_key(&cs) {
@@ -118,6 +146,12 @@ fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs
     Ok(Reply::Return(0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 初期化していない、待つスレッドがある、他のスレッドが持つ、または合図を手放せなければ `End`
+/// - 後: 状態と起こす合図を手放し、ゲストの欄を 0 にして 0。書けなければ access violation
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 状態を消した後で合図を手放せずに止まる
 fn delete_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "DeleteCriticalSection";
     let section = win.sections.get(&cs).ok_or(unknown(API))?;
@@ -137,6 +171,13 @@ fn delete_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [
 }
 
 /// 入れるなら入る (持ち主が無いか、自分が持ち主)。入れたか。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 状態が無い、または入った回数があふれれば `End` で何も変えない
+/// - 後: 持ち主が無いか自分なら入って (入った回数を足して) `true`、他のスレッドが持てば何もせず `false`
+/// - 変える: win
+/// - 失敗: 何も変えない
 fn acquire(win: &mut Windows, cs: u32, me: u32) -> Result<bool, End> {
     let section = win.sections.get_mut(&cs).ok_or(state("クリティカルセクションの状態が無い"))?;
     match section.owner {
@@ -154,6 +195,14 @@ fn acquire(win: &mut Windows, cs: u32, me: u32) -> Result<bool, End> {
 }
 
 /// 入る。入れるまで合図を待つ。`retry` は、起こされたスレッドが入り直すとき。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 初期化していない、待つスレッドの数が合わない、資源が足りない、または合図の待ちが合図以外で解ければ `End`
+/// - 後: 入れれば入って状態を書き写し 0。入れなければ待つスレッドに数え、合図を待つ (待ちが解けたら入り直す)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 待つスレッドに数えた後で止まる
+/// - 順序: 待つスレッドに数えて書き写してから待つ
 pub(super) fn enter(win: &mut Windows, env: &mut Env<'_>, at: At, cs: u32, retry: bool) -> Result<Reply, End> {
     let me = caller(win, at.thread)?;
     let mut retry = retry;
@@ -185,6 +234,13 @@ pub(super) fn enter(win: &mut Windows, env: &mut Env<'_>, at: At, cs: u32, retry
 }
 
 /// 待っていたスレッドが起こされた。入り直す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 合図以外で解けた、または入り直せなければ `End`
+/// - 後: 起こされたスレッドが入り直す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 入り直す途中で止まる
 pub(super) fn woken(win: &mut Windows, env: &mut Env<'_>, at: At, cs: u32, outcome: WaitOutcome) -> Result<Reply, End> {
     match outcome {
         WaitOutcome::Signaled { .. } => enter(win, env, at, cs, true),
@@ -195,6 +251,13 @@ pub(super) fn woken(win: &mut Windows, env: &mut Env<'_>, at: At, cs: u32, outco
 }
 
 /// 待ったまま終わったスレッドを、待つスレッドの数から除く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 待つスレッドの数が 0 なら `End` で何も変えない
+/// - 後: 待ったまま終わったスレッドを待つスレッドの数から除く (状態が無ければ何もしない)
+/// - 変える: win
+/// - 失敗: 何も変えない
 pub(super) fn abandon(win: &mut Windows, cs: u32) -> Result<(), End> {
     if let Some(section) = win.sections.get_mut(&cs) {
         section.waiters = section.waiters.checked_sub(1).ok_or(state("待つスレッドの数"))?;
@@ -202,10 +265,22 @@ pub(super) fn abandon(win: &mut Windows, cs: u32) -> Result<(), End> {
     Ok(())
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 入れなければ `End`
+/// - 後: EnterCriticalSection: 入るまで待つ
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 待つスレッドに数えた後で止まる
 fn enter_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     enter(win, env, at, cs, false)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 初期化していない、または状態を書き写せなければ `End`
+/// - 後: 入れれば入って書き写し TRUE、入れなければ何もせず FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 入った後で書き写せずに止まる
 fn try_enter_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "TryEnterCriticalSection";
     if !win.sections.contains_key(&cs) {
@@ -218,6 +293,13 @@ fn try_enter_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]
     Ok(mirror(win, env, Va::new(cs), at.eip)?.unwrap_or(Reply::Return(TRUE)))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 初期化していない、持っていないスレッドが抜ける、または合図を送れなければ `End`
+/// - 後: 入った回数を減らし、0 になれば持ち主を外し、待つスレッドがいて起こしていなければ一つ起こす。状態を書き写して 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 回数を減らした後で止まる
+/// - 順序: 持ち主を外してから起こす
 fn leave_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "LeaveCriticalSection";
     let me = caller(win, at.thread)?;

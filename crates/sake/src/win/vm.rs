@@ -55,6 +55,10 @@ pub enum PageProtect {
 
 impl PageProtect {
     /// kome の権限。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: kome の権限 @test(the_default_host_matches_windows)
     #[must_use]
     pub const fn prot(self) -> Prot {
         match self {
@@ -79,6 +83,10 @@ pub enum Protect {
 }
 
 /// `PAGE_*` の値を解釈する。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `PAGE_*` の値の解釈 (扱う五つは権限、修飾と書き込み時の写しと実行だけは扱わない、他は無効) @test(any_calls_keep_the_runtime_whole)
 #[must_use]
 pub const fn protect(value: u32) -> Protect {
     // 修飾 (PAGE_GUARD、PAGE_NOCACHE、PAGE_WRITECOMBINE) は扱わない。
@@ -120,6 +128,10 @@ pub enum Kind {
 }
 
 /// `MEM_*` の値を解釈する。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `MEM_*` の値の解釈 (予約、確定、両方は扱う、特別な指定は扱わない、他は無効) @test(any_calls_keep_the_runtime_whole)
 #[must_use]
 pub const fn alloc_kind(value: u32) -> Kind {
     let special = MEM_RESET | MEM_RESET_UNDO | MEM_TOP_DOWN | MEM_WRITE_WATCH | MEM_PHYSICAL | MEM_LARGE_PAGES;
@@ -144,16 +156,27 @@ struct Pages {
 
 impl Pages {
     /// `addr` から `size` バイトにかかるページ。アドレス空間を越えるなら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: アドレス空間を越えるなら `None`
+    /// - 後: `addr` から `size` バイトにかかるページ
     fn covering(addr: u32, size: u32) -> Option<Pages> {
         let first = align_down(addr, PAGE);
         let end = align_up(addr.checked_add(size)?, PAGE)?;
         (end > first).then_some(Pages { first, end })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ページの並びのバイト数
     fn len(self) -> u32 {
         self.end.wrapping_sub(self.first)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ページの並びが `base` から `len` バイトの中にあるか
     fn within(self, base: u32, len: u32) -> bool {
         base <= self.first && base.checked_add(len).is_some_and(|end| self.end <= end)
     }
@@ -161,12 +184,23 @@ impl Pages {
 
 impl Windows {
     /// `addr` を含む領域の先頭と長さ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: どの領域にも入らなければ `None`
+    /// - 後: `addr` を含む領域の先頭と長さ
     fn region_of(&self, addr: u32) -> Option<(u32, u32)> {
         let (&base, &len) = self.regions.range(..=addr).next_back()?;
         (addr.wrapping_sub(base) < len).then_some((base, len))
     }
 
     /// `pages` の中の、確定したページと予約だけのページの並び。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 領域の中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
+    /// - 後: `pages` の中の、確定したページ (その権限) と予約だけのページの並び
+    /// - 失敗: 何も変えない
     fn runs(&self, env: &Env<'_>, pages: Pages) -> Result<Vec<(Pages, Option<Prot>)>, End> {
         let mut runs = Vec::new();
         let mut at = pages.first;
@@ -186,6 +220,13 @@ impl Windows {
 
     /// `pages` を確定し、`prot` にする。確定済みのページは内容を保ったまま権限だけ変える。
     /// 失敗したとき (資源の上限) は、このときに確定したページを予約へ戻す。
+    ///
+    /// # 契約
+    /// - 前: `pages` は予約した領域の中 @caller
+    /// - 拒む: 並びを読めない、または戻せなければ `End`。資源が足りなければ、このときに確定したページを予約へ戻して `Ok(Err(資源))`
+    /// - 後: `pages` を確定して `prot` にする。確定済みのページは内容を保ったまま権限だけ変える
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 確定したページを戻す途中で止まる
     fn commit_pages(&mut self, env: &mut Env<'_>, pages: Pages, prot: Prot) -> Result<Result<(), kome::Resource>, End> {
         let runs = self.runs(env, pages)?;
         let mut done: Vec<Pages> = Vec::new();
@@ -219,6 +260,13 @@ impl Windows {
     }
 
     /// 確定したページを予約だけへ戻す。
+    ///
+    /// # 契約
+    /// - 前: `run` は確定したページの並び @caller
+    /// - 拒む: 外せない、または予約へ戻せなければ `End`
+    /// - 後: 確定したページを予約だけへ戻す
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 外した後で予約へ戻せずに止まる
     fn decommit_run(&self, env: &mut Env<'_>, run: Pages) -> Result<(), End> {
         let range = Va::new(run.first).range(u64::from(run.len())).ok_or(state("長さ 0 の並び"))?;
         env.backings.unmap(env.kernel, self.process, range)?;
@@ -227,6 +275,13 @@ impl Windows {
     }
 
     /// `VirtualAlloc`。成功すれば領域の中のアドレスを、失敗すれば `Err(エラー)` を返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 扱わない種類か権限か範囲なら `End`
+    /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(the_default_host_matches_windows)
+    /// - 変える: env, self.regions
+    /// - 失敗: 変えうる env, self.regions — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     pub fn virtual_alloc(
         &mut self,
         env: &mut Env<'_>,
@@ -268,6 +323,13 @@ impl Windows {
     }
 
     /// 新しい領域を予約する。`commit` なら全体を確定する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 利用者の範囲の外のアドレス、または予約や確定を戻せなければ `End`
+    /// - 後: アドレスが 0 なら空きに、そうでなければ粒度の境から予約して覚え、`commit` なら全体を確定する。空きが無い・資源が足りなければ NOT_ENOUGH_MEMORY (予約も戻す)、重なれば INVALID_ADDRESS
+    /// - 変える: env, self.regions
+    /// - 失敗: 変えうる env, self.regions — 予約した後で止まる
     fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, prot: Prot, commit: bool) -> Result<Result<u32, WinError>, End> {
         let (base, len) = if addr == 0 {
             let Some(len) = align_up(size, PAGE) else { return Ok(Err(WinError::NOT_ENOUGH_MEMORY)) };
@@ -307,6 +369,13 @@ impl Windows {
     }
 
     /// `VirtualFree`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 領域の途中からの長さ 0 の MEM_DECOMMIT、または外せなければ `End`
+    /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(the_default_host_matches_windows)
+    /// - 変える: env, self.regions
+    /// - 失敗: 変えうる env, self.regions — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: u32, size: u32, kind: u32) -> Result<Result<(), WinError>, End> {
         match kind {
             MEM_RELEASE => {

@@ -330,7 +330,8 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — キューを作った後で止まる
 fn focus(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    let queue = super::msg::queue(win, env, thread)?;
+    super::msg::ensure_queue(win, env, thread)?;
+    let queue = super::msg::queue(win, thread)?;
     match queue.focus {
         Some(current) if current == hwnd => Ok(Vec::new()),
         Some(_) => Err(unsupported(API, "別のウィンドウからのフォーカスの移動")),

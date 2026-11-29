@@ -69,11 +69,15 @@ impl<'a> Flow<'a> {
     }
 
     /// 書き込みを記録する。値で受け取った引数 (`&mut` でない引数) への代入は局所の変更なので数えない。
-    pub(super) fn write(&mut self, place: Place) {
+    /// 書き込みを記録し、記録したか (関数の外から見える場所だったか) を返す。ローカル変数への書き込みは
+    /// 失敗の経路で何も残さないので数えない。
+    pub(super) fn write(&mut self, place: Place) -> bool {
         if place.base == "self" || self.unique_base(&place.base) {
             self.note_plain();
             self.writes.insert(place);
+            return true;
         }
+        false
     }
 
     /// 内側の可変性による書き込み (`&self` や値で受け取った共有の入れ物の中身) を記録する。

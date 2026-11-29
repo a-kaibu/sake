@@ -37,6 +37,10 @@ const SIDES: [(Vk, Vk); 3] = [(Vk(0xA0), Vk(0xA1)), (Vk(0xA2), Vk(0xA3)), (Vk(0x
 const RIGHT_SHIFT_SCAN: u8 = 0x36;
 
 /// 修飾キーの左右。メッセージの wParam は左右を区別しない仮想キーで、状態は両方を持つ。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 修飾キーなら左右を区別しない仮想キーと、左右の片方 (区別しない仮想キーなら走査コードか拡張キーで決める)。他のキーはそのままで `None` @test(synchronous_key_state_follows_the_presses)
 #[must_use]
 pub fn sides(vk: Vk, scan: Scan) -> (Vk, Option<Vk>) {
     let generic = [VK_SHIFT, VK_CONTROL, VK_MENU];
@@ -53,6 +57,11 @@ pub fn sides(vk: Vk, scan: Scan) -> (Vk, Option<Vk>) {
 }
 
 /// 左右の仮想キーの組。左右の無い仮想キーなら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 左右の無い仮想キーなら `None`
+/// - 後: 左右の仮想キーの組
 fn pair(generic: Vk) -> Option<(Vk, Vk)> {
     [VK_SHIFT, VK_CONTROL, VK_MENU].into_iter().zip(SIDES).find(|(candidate, _)| *candidate == generic).map(|(_, pair)| pair)
 }
@@ -68,15 +77,27 @@ impl Default for Keys {
 }
 
 impl Keys {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 仮想キーの状態のバイト (範囲の外は 0)
     fn get(&self, vk: Vk) -> u8 {
         self.0.get(usize::from(vk.0)).copied().unwrap_or(0)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 範囲の外の仮想キーなら `None`
+    /// - 後: 書き換えられる仮想キーの状態のバイトを貸す
+    /// - 変える: self
     fn slot(&mut self, vk: Vk) -> Option<&mut u8> {
         self.0.get_mut(usize::from(vk.0))
     }
 
     /// 押しているか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 押しているか @test(synchronous_key_state_follows_the_presses)
     #[must_use]
     pub fn down(&self, vk: Vk) -> bool {
         self.get(vk) & DOWN != 0
@@ -84,6 +105,11 @@ impl Keys {
 
     /// 同期の状態を変える: 押したら切り替えを反転する (離していたときだけ)。左右のあるキーは、
     /// 左右の片方と、どちらかを押しているかの両方を変える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 同期の状態を変える。押したら (離していたときだけ) 切り替えを反転する。左右のあるキーは片方と、どちらかを押しているかの両方を変える @test(synchronous_key_state_follows_the_presses)
+    /// - 変える: self
     pub fn press_sync(&mut self, generic: Vk, side: Option<Vk>, down: bool) {
         if let Some(side) = side {
             self.set_sync(side, down);
@@ -94,6 +120,10 @@ impl Keys {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 仮想キーの同期の状態を押したか離したかにし、離していたキーを押したら切り替えを反転する
+    /// - 変える: self
     fn set_sync(&mut self, vk: Vk, down: bool) {
         if let Some(slot) = self.slot(vk) {
             if down && *slot & DOWN == 0 {
@@ -104,6 +134,11 @@ impl Keys {
     }
 
     /// 非同期の状態を変える: 押したら「前の問い合わせから押された」を立てる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 非同期の状態を変える。押したら「前の問い合わせから押された」を立てる。左右のあるキーは片方と両方を変える @test(asynchronous_key_state_reports_presses_once)
+    /// - 変える: self
     pub fn press_async(&mut self, generic: Vk, side: Option<Vk>, down: bool) {
         let set = |keys: &mut Keys, vk: Vk, down: bool| {
             if let Some(slot) = keys.slot(vk) {
@@ -121,6 +156,10 @@ impl Keys {
 
     /// GetKeyState の値: 押していれば 0xFF80 (SHORT の負の値) に切り替えを足す。EAX は SHORT を
     /// 符号拡張した 32 ビット。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: GetKeyState の値 (押していれば 0xFFFFFF80 に切り替えを足す) @test(synchronous_key_state_follows_the_presses)
     #[must_use]
     pub fn key_state(&self, vk: Vk) -> u32 {
         let state = self.get(vk);
@@ -130,6 +169,11 @@ impl Keys {
 
     /// GetAsyncKeyState の値: 押していれば 0x8000、前の問い合わせから押されたなら 1。問い合わせで
     /// 「押された」を消す。EAX は SHORT を符号拡張した 32 ビット。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: GetAsyncKeyState の値 (押していれば 0xFFFF8000、前の問い合わせから押されたなら 1 を足す)。「押された」を消す @test(asynchronous_key_state_reports_presses_once)
+    /// - 変える: self
     pub fn async_state(&mut self, vk: Vk) -> u32 {
         let state = self.get(vk);
         if let Some(slot) = self.slot(vk) {
@@ -140,12 +184,20 @@ impl Keys {
     }
 
     /// 切り替えが立っているか (Caps Lock)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 切り替えが立っているか
     fn toggled(&self, vk: Vk) -> bool {
         self.get(vk) & LOW != 0
     }
 }
 
 /// キーのメッセージの lParam: 繰り返し 1、走査コード、拡張キー、Alt (文脈)、前の状態、遷移。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: キーのメッセージの lParam (繰り返し 1、走査コード、拡張キー、Alt、前の状態、遷移) @test(key_lparam_has_the_windows_layout)
 #[must_use]
 pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
     let mut lparam = 1 | u32::from(scan.code) << 16;
@@ -165,6 +217,10 @@ pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
 }
 
 /// lParam の繰り返しの数に一つ足す (列の最後の同じキーの WM_KEYDOWN へまとめる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: lParam の繰り返しの数に一つ足す (0xFFFF で止まり、他のビットは変えない) @test(key_lparam_has_the_windows_layout)
 #[must_use]
 pub fn repeat(lparam: u32) -> u32 {
     let count = (lparam & 0xFFFF).saturating_add(1).min(0xFFFF);
@@ -192,6 +248,11 @@ const NUMPAD_OPERATORS: [(u8, u8); 5] = [(0x6A, b'*'), (0x6B, b'+'), (0x6D, b'-'
 
 /// 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字。文字にならなければ `None`。
 /// Ctrl と Alt を同時に押していれば文字にしない (kbdus に AltGr の文字は無い)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 文字にならない (Ctrl と Alt を同時に押す、文字の無いキーや組み合わせ) なら `None`
+/// - 後: 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字 @test(letters_follow_shift_caps_and_ctrl)
 #[must_use]
 pub fn us_char(vk: Vk, keys: &Keys) -> Option<u8> {
     let shift = keys.down(VK_SHIFT);

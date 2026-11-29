@@ -11,10 +11,20 @@ use crate::mem::Memory;
 /// (`sake_wasm::dispatch::Translator`)。どちらも [`exec::run`] と同じ契約で止まる。
 pub trait Executor {
     /// 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨てる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨てる @test(the_headless_scenario_translated_matches_windows)
+    /// - 変える: self
     fn begin(&mut self);
 
     /// 新しい実行のゲストのメモリの内容を置く領域 ([`Region`])。翻訳したブロックが直に読み書きできる
     /// 所に置く。`begin` の後に一度呼ぶ。
+    ///
+    /// # 契約
+    /// - 前: `begin` の後に一度呼ぶ @caller
+    /// - 後: 新しい実行のゲストのメモリの内容を置く、翻訳したブロックが直に読み書きできる領域 @test(the_headless_scenario_translated_matches_windows)
+    /// - 変える: self
     fn region(&mut self) -> Box<dyn Region>;
 
     /// `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進める。
@@ -22,6 +32,13 @@ pub trait Executor {
     /// # Errors
     ///
     /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り) なら、その理由
+    /// - 後: `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進め、止まった理由と実行した命令の数 @test(every_run_matches_the_reference_from_cold_to_optimized)
+    /// - 変える: cpu, memory, self
+    /// - 失敗: 変えうる cpu, memory, self — 実行器の障害は命令の途中で起こりうる。実行は止める @test(a_failing_engine_stops_the_run_with_its_error)
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str>;
 }
 

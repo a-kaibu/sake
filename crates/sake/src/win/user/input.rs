@@ -218,7 +218,8 @@ fn queue_input(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, message: u32, w
     let time = millis(env.kernel.now());
     let serial = win.user.desktop.take_serial();
     let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind };
-    let queue = super::msg::queue(win, env, thread)?;
+    super::msg::ensure_queue(win, env, thread)?;
+    let queue = super::msg::queue(win, thread)?;
     match queue.input.back_mut() {
         Some(last) if message == WM_MOUSEMOVE && last.message.message == WM_MOUSEMOVE && last.message.hwnd == hwnd.0 => *last = entry,
         Some(last)
@@ -375,7 +376,8 @@ fn host_focus(win: &mut Windows, env: &mut Env<'_>, focused: bool) -> Result<(),
 /// `hwnd` のスレッドへ、取り出すときに処理する段を積む。
 pub fn deliver(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>) -> Result<(), End> {
     let thread = win.user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?.thread;
-    let queue = super::msg::queue(win, env, thread)?;
+    super::msg::ensure_queue(win, env, thread)?;
+    let queue = super::msg::queue(win, thread)?;
     queue.incoming.extend(steps);
     let wake = queue.wake;
     env.kernel.signal(wake, kome::SignalOp::Set(1))?;

@@ -170,15 +170,14 @@ impl<'a> Flow<'a> {
         // `(self.a, self.b) = (..)` は組の各々の根への書き込み。
         if let syn::Expr::Tuple(tuple) = &*node.left {
             let roots: Vec<Place> = tuple.elems.iter().filter_map(|elem| self.root(elem)).collect();
-            let any = !roots.is_empty();
+            let mut any = false;
             for root in roots {
-                self.write(root);
+                any |= self.write(root);
             }
             return any || place;
         }
         if let Some(root) = self.root(&node.left) {
-            self.write(root);
-            return true;
+            return self.write(root) || place;
         }
         place
     }
@@ -202,8 +201,7 @@ impl<'a> Flow<'a> {
         );
         if compound
             && let Some(root) = self.root(&node.left) {
-                self.write(root);
-                return true;
+                return self.write(root) || right;
             }
         right
     }
@@ -215,10 +213,10 @@ impl<'a> Flow<'a> {
             && let Some(root) = self.root(&node.expr) {
                 // 貸す関数の中の `&mut` は、呼んだ側へ貸すための借用である。
                 self.lending_now = self.func.lends;
-                self.write(root);
+                let recorded = self.write(root);
                 self.lending_now = false;
                 // 貸すための借用は、それ自身では何も書かない (失敗の経路では書き込みとしない)。
-                return !self.func.lends;
+                return (recorded && !self.func.lends) || inner;
             }
         inner
     }
@@ -293,7 +291,7 @@ impl<'a> Flow<'a> {
                             let shared = !self.unique_base(&place.base);
                             let ty = self.expr_type(&call.receiver).or_else(|| self.type_of(&place));
                             if self.changes_receiver(ty.as_deref(), &method, shared) {
-                                if shared { self.write_interior(place) } else { self.write(place) }
+                                if shared { self.write_interior(place) } else { self.write(place); }
                             }
                         }
                         // `.and_then(Option::take)` のように、受け手を変えるメソッドを関数として渡す。
@@ -357,8 +355,7 @@ impl<'a> Flow<'a> {
             if *unique && !matches!(arg, syn::Expr::Path(_))
                 && let Some(place) = self.passed_root(arg)
                 && self.unique_base(&place.base) {
-                    self.write(place);
-                    found = true;
+                    found |= self.write(place);
                 }
         }
         self.passed(pairs.into_iter().map(|(_, arg)| arg)) || found
@@ -373,8 +370,7 @@ impl<'a> Flow<'a> {
                     let name = ident.to_string();
                     if (self.unique_base(&name) || (self.aliases.contains_key(&name) && self.aliases.get(&name).is_some_and(|place| self.unique_base(&place.base))))
                         && let Some(place) = self.tracked(&name) {
-                            self.write(place);
-                            found = true;
+                            found |= self.write(place);
                         }
                 }
         }

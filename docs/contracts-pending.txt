@@ -1,12 +1,9 @@
 # まだ契約を書き終えていないファイル。sake-lint の contracts が、書き終えたファイルを外すよう求める (減るだけの一覧)。
-crates/sake/src/guest.rs
 crates/sake/src/host/fake.rs
 crates/sake/src/host/mod.rs
 crates/sake/src/host/native.rs
 crates/sake/src/mem.rs
-crates/sake/src/pe.rs
 crates/sake/src/run.rs
-crates/sake/src/run/executor.rs
 crates/sake/src/svc/files.rs
 crates/sake/src/trace/recorder.rs
 crates/sake/src/trace/replayer.rs
@@ -21,13 +18,9 @@ crates/sake/src/win/gdi/api.rs
 crates/sake/src/win/gdi/draw.rs
 crates/sake/src/win/gdi/surface.rs
 crates/sake/src/win/mod.rs
-crates/sake/src/win/sync.rs
 crates/sake/src/win/user/api.rs
 crates/sake/src/win/user/input.rs
 crates/sake/src/win/user/input_api.rs
-crates/sake/src/win/user/keys.rs
 crates/sake/src/win/user/mod.rs
-crates/sake/src/win/user/msg.rs
-crates/sake/src/win/vm.rs
 crates/sake/src/win/winmm/api.rs
 crates/sake/src/win/winmm/device.rs
