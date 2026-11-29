@@ -98,6 +98,11 @@ mod node {
         assert_eq!(number(&thrice.metrics, "live_blocks"), 0);
         assert!(number(&once.metrics, "block_slots") > 0);
         assert_eq!(number(&thrice.metrics, "block_slots"), number(&once.metrics, "block_slots"));
+        // 同じ Sake を使い直しても、呼び出し・読み込みの数は最後の一回分である。
+        for metric in ["block_calls", "module_count", "link_writes"] {
+            assert!(number(&once.metrics, metric) > 0);
+            assert_eq!(number(&thrice.metrics, metric), number(&once.metrics, metric), "{metric} が実行をまたいで累積した");
+        }
     }
 
     #[test]

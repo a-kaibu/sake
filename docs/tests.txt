@@ -62,6 +62,8 @@ sake-node::node node::the_input_scenario_on_node_matches_windows
 sake-node::node node::the_node_bench_driver_clicks_through_a_wait
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_window_scenario_on_node_matches_windows
+sake-ssa simplify::tests::collisions_keep_their_values_when_the_table_grows
+sake-ssa simplify::tests::the_table_returns_the_first_number_of_each_value
 sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load
 sake-ssa::ssa alias::the_memory_model_finds_a_load_forwarded_across_an_aliased_store
 sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction

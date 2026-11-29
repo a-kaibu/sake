@@ -328,3 +328,23 @@ headless は 28 個のブロックを訳し、そのうち 22 個を捨ててい
 が、頁に見える実体の頁・権限・内容が変われば世代が変わり、変わらなければ (他の頁の変更では) 世代が
 変わらないことを、無作為な対応・保護・書き込みの列で確かめる (権限を識別から外す・アドレス空間の世代に
 戻す・位置をずらすと落ちることを確かめた)。lint translator-cost はアドレス空間の世代に戻すことを拒む。
+
+
+## SSAの探索・複製とV8読み込みの実測 (2026-11-29)
+
+main `ffabb7d` を比較元に、SSA 共有表の二重探索 (entry で空き欄も返す)、読み出しを除かなかったブロックの複製 (`dedupe_loads_changed`)、Node の Module constructor 前の `.slice()` を省いた。計測値と callback 回数は実行ごとに戻すようにした (以前は同じ Sake を再実行すると積み上がった)。
+
+再実行時の `sake_run` に占める割合 (node --cpu-prof、1 プロセスで 90 回、初回を除く 89 回、100 µs):
+
+| ゲスト | 処理 | 比較元 | 修正版 |
+|---|---|---:|---:|
+| compute | SSA→Wasm 翻訳 | 9.83% | 9.11% |
+| compute | V8 読み込み callback | 9.32% | 8.79% |
+| headless | SSA→Wasm 翻訳 | 4.68% | 4.78% |
+| headless | V8 読み込み callback | 3.76% | 3.72% |
+
+profiler なしの経過時間 (9 プロセス × 2〜4 回目、27 観測の中央値) は compute 20.42 → 19.97 ms、headless 19.03 → 20.04 ms (+5.3%) で、差は揺れの幅に収まる。生成 bytes・module 数・ゲスト命令数は両版で同じ。native の `cargo bench -p sake-wasm --bench translation` (64 命令) は、レジスタ加算 98.0%、メモリを読んで加算 112.9%、反復読み出し 84.6%。
+
+**初回は 1 割に届かない**: 新しいプロセスの初回 run では、V8 の compile・instantiate・lazy compile が主スレッドの約 41% を占める (V8 trace、3 標本の中央値、compute 40.56%、headless 41.79%)。`CompileLazy` には module の識別が無く、sake_node.wasm 本体・adapter・生成ブロックへの内訳はまだ取れていない。次はこの内訳を取り、本体が大半なら compileStreaming やコンパイル済みモジュールのキャッシュ、ブロックが大半ならブロックをまとめて module 数を減らす方向を見る。
+
+再現: `node node/profile-load.mjs` (経過時間)、`node node/profile-cpu.mjs` (割合)、`node node/profile-trace.mjs` (初回の V8 trace)。どれも比較元の host を `--host` で渡せる。測定環境は Node v24.22.3 / V8 13.6、AMD EPYC 9V74、Rust 1.100.0。

@@ -7,6 +7,8 @@
 
 use core::cmp::Ordering;
 
+mod scale;
+
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
 use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};
 use crate::inst::MemRef;
@@ -358,6 +360,10 @@ impl<B: Bus> Ctx<'_, B> {
             }
             X87::Unary(unary) => self.unary(unary, precision, rounding, raised),
             X87::Trig(function) => self.trig(function, rounding, raised),
+            X87::Math(math) => self.math(math, rounding, raised),
+            X87::Scale => self.scale(rounding, raised),
+            X87::Extract => self.extract(raised),
+            X87::Remainder { nearest } => self.remainder(nearest, raised),
             X87::Exchange(i) => {
                 let fpu = &self.old.fpu;
                 let (a, b) = (raised.st(fpu, 0).unwrap_or(F80::INDEFINITE), raised.st(fpu, i).unwrap_or(F80::INDEFINITE));

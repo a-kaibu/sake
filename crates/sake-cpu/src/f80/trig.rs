@@ -168,19 +168,10 @@ impl F80 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::testing::{apart, of};
     use proptest::prelude::*;
 
-    fn of(value: f64) -> F80 {
-        F80::from_f64_bits(value.to_bits()).value
-    }
 
-    /// f64 の順序で何個離れているか (同じ符号の有限の値)。
-    fn apart(a: f64, b: f64) -> u64 {
-        if a.is_sign_negative() != b.is_sign_negative() {
-            return if a == b { 0 } else { u64::MAX };
-        }
-        a.to_bits().abs_diff(b.to_bits())
-    }
 
     fn values(x: f64) -> (Rounded, Rounded) {
         match of(x).trig(Function::SinCos, Rounding::Nearest) {

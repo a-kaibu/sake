@@ -25,3 +25,7 @@ workspace = true
 
 [package.metadata.flux]
 enabled = true
+
+[[bench]]
+name = "translation"
+harness = false

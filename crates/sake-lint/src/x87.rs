@@ -75,3 +75,82 @@ pub(crate) const RULE: Rule = Rule {
     check: x87_state,
     breaks: &BREAKS,
 };
+
+/// D9 のレジスタの形で Intel SDM が定める (reg の欄、下位 3 ビット) の組と命令の名前。FLD・FXCH・FSTPNCE
+/// (reg 0・1・3) は別の腕が読む。
+const D9_DOCUMENTED: [(&str, &str); 30] = [
+    ("(2, 0) =>", "FNOP"),
+    ("(4, 0) =>", "FCHS"),
+    ("(4, 1) =>", "FABS"),
+    ("(4, 4) =>", "FTST"),
+    ("(4, 5) =>", "FXAM"),
+    ("(5, 0) =>", "FLD1"),
+    ("(5, 1) =>", "FLDL2T"),
+    ("(5, 2) =>", "FLDL2E"),
+    ("(5, 3) =>", "FLDPI"),
+    ("(5, 4) =>", "FLDLG2"),
+    ("(5, 5) =>", "FLDLN2"),
+    ("(5, 6) =>", "FLDZ"),
+    ("(6, 0) =>", "F2XM1"),
+    ("(6, 1) =>", "FYL2X"),
+    ("(6, 2) =>", "FPTAN"),
+    ("(6, 3) =>", "FPATAN"),
+    ("(6, 4) =>", "FXTRACT"),
+    ("(6, 5) =>", "FPREM1"),
+    ("(6, 6) =>", "FDECSTP"),
+    ("(6, 7) =>", "FINCSTP"),
+    ("(7, 0) =>", "FPREM"),
+    ("(7, 1) =>", "FYL2XP1"),
+    ("(7, 2) =>", "FSQRT"),
+    ("(7, 3) =>", "FSINCOS"),
+    ("(7, 4) =>", "FRNDINT"),
+    ("(7, 5) =>", "FSCALE"),
+    ("(7, 6) =>", "FSIN"),
+    ("(7, 7) =>", "FCOS"),
+    ("(0xD9, 0) => X87::Load(st)", "FLD ST(i)"),
+    ("(0xD9, 1) | (0xDD, 1) | (0xDF, 1) => X87::Exchange(i)", "FXCH"),
+];
+
+/// 差分試験 (checks/x86-oracle) の x87 の場合。
+const ORACLE: &str = "checks/x86-oracle/tests/oracle/x87.rs";
+
+/// D9 のレジスタの形は Intel SDM の定める命令を全て解読し、実機との差分試験が D9 E0 から FF を別に選んで
+/// 確かめ、最後のビットの一つ分の差を許すのは超越関数だけ。
+pub fn x87_opcodes(repo: &Repo, report: &mut Report) {
+    let decode = repo.text(DECODE);
+    for (arm, name) in D9_DOCUMENTED {
+        if !decode.contains(arm) {
+            report.add(DECODE, 1, format!("{name} (`{arm}`) を解読しない: Intel SDM の定める x87 の命令は全て実機に合わせて実行する"));
+        }
+    }
+    report.keeps(repo, &[
+        (ORACLE, "fn d9_register_instructions_match_the_real_cpu(", "D9 E0 から FF の命令は全体の 1/800 ほどしか選ばれず、値の境目を確かめられない"),
+        (ORACLE, "let trig = matches!(op, X87::Trig(_) | X87::Math(_));", "厳密な命令の値まで最後のビットの一つ分の差を許してしまう"),
+    ]);
+}
+
+/// 自己試験: FSCALE を解読しない。
+fn unscaled(repo: &mut Repo) {
+    repo.edit(DECODE, |text| text.replace(&["(7, 5) => ", "X87::Scale,\n"].concat(), ""));
+}
+
+/// 自己試験: 剰余の値まで一つ分の差を許す。
+fn lenient(repo: &mut Repo) {
+    repo.edit(ORACLE, |text| text.replace(&["X87::Trig(_) | ", "X87::Math(_))"].concat(), "X87::Trig(_) | X87::Math(_) | X87::Remainder { .. })"));
+}
+
+/// 自己試験: D9 の命令を別に選ぶ試験を消す。
+fn unfocused(repo: &mut Repo) {
+    repo.edit(ORACLE, |text| text.replace(&["fn d9_register_instructions_", "match_the_real_cpu("].concat(), "fn d9_gone("));
+}
+
+/// 自己試験の壊し方。
+pub(crate) const OPCODE_BREAKS: [fn(&mut Repo); 3] = [unscaled, lenient, unfocused];
+
+/// 規則。
+pub(crate) const OPCODE_RULE: Rule = Rule {
+    id: "x87-opcodes",
+    about: "D9 のレジスタの形は Intel SDM の定める x87 の命令を全て解読し、差分試験が D9 E0 から FF を別に選び、一つ分の差は超越関数だけに許す",
+    check: x87_opcodes,
+    breaks: &OPCODE_BREAKS,
+};

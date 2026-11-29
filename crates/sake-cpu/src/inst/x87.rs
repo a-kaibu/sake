@@ -3,7 +3,7 @@
 //! レジスタの番号 `i` は、スタックの先頭 ST(0) からの相対 (ST(i))。物理的なレジスタは
 //! [`crate::fpu::Fpu`] がスタックの先頭 (TOP) から引く。
 
-use crate::f80::{Function, Integer};
+use crate::f80::{Function, Integer, Math};
 use crate::inst::MemRef;
 
 /// メモリの浮動小数点数の形。
@@ -210,6 +210,18 @@ pub enum X87 {
     /// FSIN・FCOS・FSINCOS・FPTAN: |ST(0)| < 2^63 なら ST(0) を結果にし (FSINCOS は cos、FPTAN は 1 を積む)、
     /// 範囲の外なら C2 = 1 で何も変えない。
     Trig(Function),
+    /// F2XM1・FYL2X・FYL2XP1・FPATAN。二つの値の命令は ST(1) を結果にして下ろす。
+    Math(Math),
+    /// FSCALE: ST(0) に 2 の、0 へ向けて丸めた ST(1) 乗を掛ける。
+    Scale,
+    /// FXTRACT: ST(0) を指数にし、仮数を積む。
+    Extract,
+    /// FPREM (`nearest` なら FPREM1): ST(0) を ST(1) で割った余りにし、商の下位 3 ビットを C0・C3・C1 に、
+    /// 簡約が終わっていなければ C2 = 1。
+    Remainder {
+        /// 商を最も近い偶数へ丸める (FPREM1)。
+        nearest: bool,
+    },
     /// FXCH ST(i)。
     Exchange(u8),
     /// FFREE ST(i) (`pop` なら FFREEP: その後 ST(0) も空きにして下ろす。実機で確かめた)。
@@ -274,6 +286,10 @@ impl X87 {
             | X87::Examine
             | X87::Unary(_)
             | X87::Trig(_)
+            | X87::Math(_)
+            | X87::Scale
+            | X87::Extract
+            | X87::Remainder { .. }
             | X87::Exchange(_)
             | X87::Free { .. }
             | X87::IncrementTop
@@ -315,6 +331,10 @@ impl X87 {
             | X87::Examine
             | X87::Unary(_)
             | X87::Trig(_)
+            | X87::Math(_)
+            | X87::Scale
+            | X87::Extract
+            | X87::Remainder { .. }
             | X87::Exchange(_)
             | X87::Free { .. }
             | X87::IncrementTop

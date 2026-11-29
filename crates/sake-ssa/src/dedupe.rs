@@ -24,8 +24,20 @@ use crate::ir::{Bin, Block, Effect, Node, Step, Value};
 /// - 後: 前の読み出しと同じ番地・同じ幅の読み出しで、間に書き込みも不可分な命令も無いものを前の値で置き換え、その作用を除いたブロック (値の番号は変えない)。約束の成り立たないブロックはそのまま @test(deduplicated_loads_match_the_reference) @test(dedupe_loads_is_equivalent_on_stack_blocks) @test(deduplication_does_not_reuse_a_load_across_a_locked_instruction)
 #[must_use]
 pub fn dedupe_loads(block: &Block) -> Block {
-    if !block.well_formed() {
-        return block.clone();
+    dedupe_loads_changed(block).unwrap_or_else(|| block.clone())
+}
+
+/// 読み出しを除いた場合だけ新しいブロックを返す。無変更、または約束の成り立たないブロックは
+/// `None` を返す。呼び出し側が元のブロックを所有していれば、不要な複製を作らずに使い続けられる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読み出しが二つ未満、約束の成り立たないブロック、除く読み出しが無いブロックは `None`
+/// - 後: dedupe_loads と同じに読み出しを除いたブロックで、作用の数は元より少ない @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(malformed_blocks_are_refused)
+#[must_use]
+pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
+    if block.effects.iter().filter(|effect| matches!(effect, Effect::Load { .. })).take(2).count() < 2 || !block.well_formed() {
+        return None;
     }
     // 読み出しの作用 k の値の位置。
     let load_node = |k: usize| block.nodes.iter().position(|node| *node == Node::Load(u32::try_from(k).unwrap_or(u32::MAX)));
@@ -63,6 +75,9 @@ pub fn dedupe_loads(block: &Block) -> Block {
             // 別名の頁があれば、どの書き込みも前の読み出しの値を変えうる。
             Effect::Store { .. } => known.clear(),
         }
+    }
+    if same.iter().all(Option::is_none) {
+        return None;
     }
     // 残す作用の新しい番号。
     let mut renumber: Vec<Option<u32>> = Vec::with_capacity(block.effects.len());
@@ -105,5 +120,5 @@ pub fn dedupe_loads(block: &Block) -> Block {
             Node::Const(_) | Node::Input(_) | Node::Bin(..) | Node::Select(..) => *node,
         })
         .collect();
-    Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop }
+    Some(Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop })
 }
