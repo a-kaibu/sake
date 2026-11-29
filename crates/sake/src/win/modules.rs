@@ -171,6 +171,13 @@ impl Windows {
     }
 
     /// 読み込んだ DLL `module` の export `symbol` のアドレス。無ければ `None`。転送なら転送先を引く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 読み込んでいない DLL、または転送先を引けなければ `End`
+    /// - 後: export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
     pub(super) fn find_export(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
         let name = file_name(module);
         let loaded = self.modules.iter().find(|loaded| loaded.name == name).ok_or(state("読み込んでいない DLL の export"))?;
