@@ -31,6 +31,9 @@ enum Pixels {
 }
 
 impl Pixels {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: DIB かウィンドウの面の並び
     fn layout(&self) -> Layout {
         match self {
             Pixels::Guest(dib) => dib.layout,
@@ -38,6 +41,9 @@ impl Pixels {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: DIB の色表 (ウィンドウの面は空)
     fn palette(&self) -> &[Quad] {
         match self {
             Pixels::Guest(dib) => &dib.palette,
@@ -54,6 +60,12 @@ struct Target {
 }
 
 /// DC と、その DC が描く画素。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、既定の 1 ビットのビットマップを選んだ DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
+/// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域
+/// - 失敗: 何も変えない
 fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     let dc = dc_of(win, api, handle)?;
     let pixels = match dc.surface {
@@ -68,12 +80,22 @@ fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> 
 }
 
 /// ROP の値の三項の番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ROP の値の 3 バイト目 (三項の番号)
 fn rop_code(rop: u32) -> u8 {
     let [_, _, code, _] = rop.to_le_bytes();
     code
 }
 
 /// 論理の左上と大きさを装置の矩形にする。負の幅・高さは扱わない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 負の幅か高さなら `End`
+/// - 後: 論理の左上を装置の座標にし、その大きさの矩形
+/// - 失敗: 何も変えない
 fn area(api: &'static str, dc: &Dc, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let (width, height) = (width.cast_signed(), height.cast_signed());
     if width < 0 || height < 0 {
@@ -84,6 +106,12 @@ fn area(api: &'static str, dc: &Dc, x: u32, y: u32, width: u32, height: u32) -> 
 }
 
 /// ブラシの色の、DIB の形式での生の値。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB なら `End`
+/// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号)
+/// - 失敗: 何も変えない
 fn pattern(api: &'static str, brush: Brush, pixels: &Pixels) -> Result<u32, End> {
     match brush {
         Brush::Solid(color) => to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB")),
@@ -93,6 +121,12 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels) -> Result<u32, End>
 
 /// 矩形 `area` (面の中) を含む行の帯。
 /// 一行だけの矩形なら、その列だけの帯 (SetPixel・GetPixel が行の全体を読み書きしない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面の外の行か列なら `End` (内部の不変条件の違反)
+/// - 後: 一行だけなら矩形の列だけの帯、そうでなければ矩形の行の全体の帯
+/// - 失敗: 何も変えない
 fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
     let row = |value: i64| u32::try_from(value).map_err(|_| state("面の外の行"));
     let (top, bottom) = (row(area.top)?, row(area.bottom)?);
@@ -102,6 +136,13 @@ fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
 }
 
 /// 帯を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DIB の位置があふれるか、読めなければ `End` (内部の不変条件の違反)
+/// - 後: DIB ならゲストのメモリの帯、ウィンドウなら面の帯 (まだ描いていない面は 0)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn read_band(win: &Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band) -> Result<Vec<u8>, End> {
     match pixels {
         Pixels::Guest(dib) => {
@@ -117,12 +158,26 @@ fn read_band(win: &Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band) -> R
 }
 
 /// 帯の面の中のバイトの範囲。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 帯の終わりがあふれれば `End`
+/// - 後: 帯の先頭から長さだけのバイトの範囲
+/// - 失敗: 何も変えない
 fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
     let start = host_len(band.offset);
     Ok(start..start.checked_add(host_len(band.len)).ok_or(state("帯の長さ"))?)
 }
 
 /// 帯を書き戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DIB の位置があふれるか書けない、ウィンドウが無いか面の外の帯なら `End` (内部の不変条件の違反)
+/// - 後: DIB ならゲストのメモリへ、ウィンドウなら面 (足りなければ並びの大きさへ 0 で伸ばす) へ帯を書き、描いた印を付けた
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 書く途中か、面を伸ばした後で止まる
+/// - 順序: 面を伸ばしてから帯を書き、描いた印を付ける
 fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
     match pixels {
         Pixels::Guest(dib) => {
@@ -140,6 +195,14 @@ fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band,
 }
 
 /// 面の中の空でない矩形 `area` の各画素を `pixel(x, y, 転送先)` の値にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `pixel` が拒めばそれ。帯を読み書きできなければ `End`
+/// - 後: 矩形の各画素を、行の順に `pixel(x, y, 今の値)` の値にして帯を書き戻した
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 帯を読むために借りるか、書く途中で止まる。`pixel` が拒めば書き戻さない
+/// - 順序: 帯を全て読み、全ての画素を決めてから一度に書き戻す
 fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area: Area, mut pixel: impl FnMut(u32, u32, u32) -> Result<u32, End>) -> Result<(), End> {
     let band = band_of(pixels, area)?;
     let mut bytes = read_band(win, env, pixels, band)?;
@@ -155,6 +218,14 @@ fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area: Area, mut 
 }
 
 /// 転送元を使わない ROP で、論理の矩形を塗る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: パターンを使う ROP で `pattern` が拒めば `End`。帯を読み書きできなければ `End`
+/// - 後: clip と重なる部分が無ければ何もしない。あれば重なる矩形ごとに、各画素を ROP (パターン、転送元 0、転送先) の値にする
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 前の矩形を塗った後で止まる
+/// - 順序: 重なる矩形を順に塗る
 fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
     let clipped = target.clip.intersect(area);
     if clipped.is_empty() {
@@ -168,10 +239,22 @@ fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target
 }
 
 /// DC が選んでいるブラシ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC のブラシが無ければ `End` (内部の不変条件の違反)
+/// - 後: DC の選んでいるブラシ
+/// - 失敗: 何も変えない
 fn selected_brush(win: &Windows, dc: &Dc) -> Result<Brush, End> {
     win.gdi.brush(dc.brush).ok_or(state("DC のブラシが無い"))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 転送元を使う ROP、DC でない、負の大きさ、`fill` の拒むものは `End`
+/// - 後: 論理の矩形を選んだブラシと ROP で塗って TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `fill` に従う
 pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, width, height, rop]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "PatBlt";
     let code = rop_code(rop);
@@ -186,6 +269,12 @@ pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, wi
 
 /// 転送元の画素を、転送先の形式の生の値にする。同じ形式 (8 ビットは同じ色表) なら生の値の
 /// まま、違えば色を通して変える (8 ビットの転送先は最も近い色の番号)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 色表の外の番号の画素か、色表が空の転送先なら `End`
+/// - 後: 同じ形式 (8 ビットは同じ色表) なら生の値のまま、違えば色を通して転送先の形式の値 (8 ビットは最も近い色の番号)
+/// - 失敗: 何も変えない
 fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u32, End> {
     let (source, dest) = (from.layout().depth(), to.layout().depth());
     let same_table = source != Depth::Indexed8 || from.palette() == to.palette();
@@ -196,6 +285,13 @@ fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u3
     to_raw(color, dest, to.palette()).ok_or(unsupported(api, "色表が空の DIB"))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
+/// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
+/// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
 pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
     const API: &str = "BitBlt";
     let [dc, x, y, width, height, source_dc, source_x, source_y, rop] = args;
@@ -228,6 +324,13 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
 }
 
 /// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 帯を読めないか、`convert` が拒めば `End`
+/// - 後: 矩形の画素を行の順に、転送先の形式の生の値にした列
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 fn source_pixels(win: &Windows, env: &mut Env<'_>, source: &Pixels, from: Area, dest: &Pixels) -> Result<Vec<u32>, End> {
     const API: &str = "BitBlt";
     let band = band_of(source, from)?;
@@ -244,6 +347,12 @@ fn source_pixels(win: &Windows, env: &mut Env<'_>, source: &Pixels, from: Area, 
 }
 
 /// 転送元の DC と DIB。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL か、`target` の拒むものは `End`
+/// - 後: 転送元の DC と画素と clip
+/// - 失敗: 何も変えない
 fn target_of_source(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     if handle == 0 {
         return Err(unsupported(api, "転送元を使う ROP で転送元の DC が NULL"));
@@ -252,16 +361,33 @@ fn target_of_source(win: &Windows, api: &'static str, handle: u32) -> Result<Tar
 }
 
 /// 色を COLORREF から読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`
+/// - 後: COLORREF の赤・緑・青
+/// - 失敗: 何も変えない
 fn color(api: &'static str, value: u32) -> Result<Rgb, End> {
     Rgb::from_colorref(value).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の色"))
 }
 
 /// 論理の点の装置の座標。clip の外なら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 装置の座標が clip の外なら `None`
+/// - 後: 論理の点の装置の座標の 1×1 の矩形
 fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
     let (x, y) = target.dc.device(x.cast_signed(), y.cast_signed());
     target.clip.contains(x, y).then_some(Area::at(x, y, 1, 1))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、PALETTEINDEX・PALETTERGB の色、色表が空の DIB、帯を読み書きできなければ `End`。clip の外なら CLR_INVALID
+/// - 後: 画素を色の形式の値にし、書いた値の色 (形式で表せる色へ丸めた色) の COLORREF を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `paint` に従う
 pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, value]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetPixel";
     let target = target(win, API, dc)?;
@@ -275,6 +401,12 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, 
     Ok(Reply::Return(written.colorref()))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、色表の外の番号の画素、帯を読めなければ `End`。clip の外なら CLR_INVALID
+/// - 後: 画素の色の COLORREF
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(super) fn get_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetPixel";
     let target = target(win, API, dc)?;
@@ -294,6 +426,13 @@ enum Origin {
     Window,
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、書けない POINT なら `End`
+/// - 後: 前の原点を (POINT があれば) 書き、ビューポートかウィンドウの原点を (x, y) にして TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる。原点は変えない
+/// - 順序: 前の原点を書いてから原点を変える
 fn set_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Origin, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
     let current = dc_of(win, api, dc)?;
     let previous = match which {
@@ -315,14 +454,32 @@ fn set_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Or
     Ok(Reply::Return(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_origin` に従う
+/// - 後: ビューポートの原点を変える (`set_origin`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `set_origin` に従う
 pub(super) fn set_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
     set_origin(win, env, "SetViewportOrgEx", Origin::Viewport, args)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_origin` に従う
+/// - 後: ウィンドウの原点を変える (`set_origin`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `set_origin` に従う
 pub(super) fn set_window_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
     set_origin(win, env, "SetWindowOrgEx", Origin::Window, args)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、左と右か上と下が逆の矩形なら `End`
+/// - 後: DC の clip を、装置の座標にした矩形と今の clip (無ければ矩形そのもの) の重なりにして COMPLEXREGION
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
 pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, left, top, right, bottom]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IntersectClipRect";
     let current = dc_of(win, API, dc)?;
@@ -340,6 +497,12 @@ pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     Ok(Reply::Return(COMPLEXREGION))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、NULL でない領域なら `End`
+/// - 後: DC の clip を外して SIMPLEREGION
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
 pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SelectClipRgn";
     dc_of(win, API, dc)?;
@@ -350,12 +513,24 @@ pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, re
     Ok(Reply::Return(SIMPLEREGION))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 待つものが無いので TRUE
+/// - 変える: なし
 pub(super) fn gdi_flush(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     // 描画は関数の中で DIB のメモリへ書き終えているので、待つものは無い。
     Ok(Reply::Return(TRUE))
 }
 
 /// user32 の FillRect: 選んでいないブラシで論理の矩形を塗る (PATCOPY)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、システムの色の番号かブラシでないハンドル、読めない RECT、左と右か上と下が逆の矩形、`fill` の拒むものは `End`
+/// - 後: 論理の矩形を装置の座標にし、渡したブラシで PATCOPY して 1
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — RECT を読むために借りるか、`fill` に従う
 pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "FillRect";
     let target = target(win, API, dc)?;
