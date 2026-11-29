@@ -4,7 +4,7 @@ use sake_cpu::exec::Bus;
 use sake_ssa::eval::{Refused, eval};
 use sake_ssa::ir::{Block, Node, Stop, Value};
 use sake_ssa::lift::{LIMIT, lift};
-use sake_ssa::dedupe::dedupe_loads;
+use sake_ssa::dedupe::{dedupe_loads, dedupe_loads_changed};
 use sake_ssa::simplify::simplify;
 
 use sake_cpu::{Reg, Width};
@@ -58,7 +58,13 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
         // 読み出しが無ければ簡約し直さない)。
         let again = simplify(&simple);
         assert!(again == simple, "種 {seed}: 二度目の簡約でブロックが変わった\n{:?}\n{:?}", simple.nodes, again.nodes);
-        let removed = dedupe_loads(&simple);
+        let removed = match dedupe_loads_changed(&simple) {
+            Some(removed) => {
+                assert!(removed.effects.len() < simple.effects.len(), "種 {seed}: Some なのに読み出しが減らない");
+                removed
+            }
+            None => simple.clone(),
+        };
         assert!(removed.effects.len() < simple.effects.len() || removed == simple, "種 {seed}: 読み出しを除かずにブロックが変わった");
         let deduped = simplify(&removed);
         compare(&deduped, &case).unwrap_or_else(|error| panic!("種 {seed} (重複ロードの削減): {error}"));
@@ -147,6 +153,8 @@ fn malformed_blocks_are_refused() {
     for (at, broken) in breaks.iter().enumerate() {
         assert!(!broken.well_formed(), "{at} 番目の崩し方を受け入れた");
         assert_eq!(eval(broken, &case.cpu, &mut case.ram.clone()), Err(Refused::Malformed), "{at}");
+        assert_eq!(dedupe_loads_changed(broken), None, "不正なブロックを変えた: {at}");
+        assert_eq!(dedupe_loads(broken), *broken, "不正なブロックの戻り値: {at}");
     }
 }
 

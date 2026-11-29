@@ -123,6 +123,7 @@ for (const { fast, slow, min } of bench.speedups) {
 }
 if (failures.length > 0) {
   process.stderr.write(`性能のゲートに落ちた:\n${failures.map((failure) => `  ${failure}`).join("\n")}\n`);
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  process.stdout.write("性能のゲートを通った\n");
 }
-process.stdout.write("性能のゲートを通った\n");
