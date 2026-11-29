@@ -82,15 +82,16 @@ pub fn link_dll(objects: &[PathBuf], libs: &[PathBuf], def: &Path, dll: &Path, i
         .args(libs))
 }
 
-/// 入口 `entry` のコンソールの実行ファイル `exe` を作る。
+/// 入口 `entry` のコンソールの実行ファイル `exe` を、追加の引数 `extra` で作る。
 ///
 /// # Errors
 ///
 /// lld-link が失敗した。
-pub fn link_exe(objects: &[PathBuf], libs: &[PathBuf], exe: &Path) -> Result<(), String> {
+pub fn link_exe(objects: &[PathBuf], libs: &[PathBuf], exe: &Path, extra: &[&str]) -> Result<(), String> {
     run(Command::new(tool("lld-link"))
         .args(["/nologo", "/machine:x86", "/subsystem:console", "/entry:entry", "/nodefaultlib", "/fixed:no", "/dynamicbase", "/Brepro"])
         .arg(format!("/out:{}", exe.display()))
+        .args(extra)
         .args(objects)
         .args(libs))
 }

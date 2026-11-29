@@ -16,6 +16,10 @@ const FORWARDS: [(&str, &str); 2] = [
     ("dllmod", "/export:forwarded_thread_id=KERNEL32.GetCurrentThreadId"),
     ("dllmod", "/export:forwarded_count=dllbase.log_count"),
 ];
+/// SEH のハンドラを置くゲスト。lld-link は既定で /SAFESEH を付け、登録したハンドラの表が空なら像に
+/// IMAGE_DLLCHARACTERISTICS_NO_SEH を立てる。Windows はその像のハンドラを全て拒むので、表を持たない
+/// 像として作る (SafeSEH の表の検査は別のゲストで確かめる)。
+const NO_SAFESEH: [&str; 3] = ["seh", "sehunhandled", "sehsearch"];
 /// DLL のゲストが望む基底 (どれも同じなので、一つを除いて再配置される)。
 const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
@@ -49,7 +53,8 @@ fn build() -> Result<(), String> {
     for name in GUESTS {
         let obj = compile(&guest, &out, name)?;
         let exe = out.join(format!("{name}.exe"));
-        link_exe(&[obj], &libs, &exe)?;
+        let extra: &[&str] = if NO_SAFESEH.contains(&name) { &["/SAFESEH:NO"] } else { &[] };
+        link_exe(&[obj], &libs, &exe, extra)?;
     }
     Ok(())
 }
