@@ -98,7 +98,7 @@ fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static s
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 呼んだスレッドのウィンドウでない、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
+/// - 拒む: 呼んだスレッドのウィンドウでない、枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
 /// - 後: 見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 前の活性を外した後で列を始める途中で止まる
@@ -106,6 +106,9 @@ fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static s
 pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, command]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
     let window = own_window(win, at, API, hwnd)?;
+    if window.window != window.client {
+        return Err(unsupported(API, "枠つきのウィンドウを見せる"));
+    }
     let (visible, rect) = (window.visible, window.window);
     match (visible, command) {
         (true, SW_SHOW) => return Ok(Reply::Return(WAS_VISIBLE)),

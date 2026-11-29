@@ -76,6 +76,8 @@ pub enum After {
 /// CreateWindowExA が送るメッセージ (送る順)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CreateStep {
+    /// WM_GETMINMAXINFO (重なるウィンドウだけ。WM_NCCREATE の前に送る)。
+    MinMax,
     /// WM_NCCREATE。
     NcCreate,
     /// WM_NCCALCSIZE。

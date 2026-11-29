@@ -12,6 +12,7 @@
 
 pub mod api;
 mod defproc;
+pub mod frame;
 pub mod input;
 mod input_api;
 pub(crate) mod keyboard;

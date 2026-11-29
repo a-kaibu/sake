@@ -6,7 +6,7 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
-use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER, begin_destroy, name, words};
+use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER, begin_destroy, name, words};
 use super::input::{WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
@@ -131,10 +131,16 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         }
         WM_NCHITTEST => {
             let pt = point(lparam);
-            let rect = frame;
-            let inside = rect.left <= pt.x && pt.x < rect.right && rect.top <= pt.y && pt.y < rect.bottom;
-            Ok(Reply::Return(if inside { HTCLIENT } else { HTNOWHERE }))
+            let inside = |rect: super::Rect| rect.left <= pt.x && pt.x < rect.right && rect.top <= pt.y && pt.y < rect.bottom;
+            if inside(client_rect) {
+                return Ok(Reply::Return(HTCLIENT));
+            }
+            if inside(frame) {
+                return Err(unsupported(API, "枠の上の WM_NCHITTEST"));
+            }
+            Ok(Reply::Return(HTNOWHERE))
         }
+        WM_NCCALCSIZE => nc_calc_size(win, env, at, handle, wparam, lparam),
         WM_SETCURSOR => {
             let cursor = win.user.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
@@ -148,13 +154,36 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             let send = Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen));
             seq::run(win, env, at.thread, vec![Step::Send(send)], Done::Value(0))
         }
-        // 隠れたポップアップには枠が無いので、WM_NCCALCSIZE はクライアントをウィンドウと同じにする
-        // (長方形を変えずに 0)。枠の無いポップアップの WM_NCPAINT は描くものが無い。
-        WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
+        // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。
+        WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_WINDOWPOSCHANGING | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | WM_MOUSEWHEEL => Ok(Reply::Return(0)),
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, "上に挙げていない WM_USER より下のメッセージ")),
     }
+}
+
+/// WM_NCCALCSIZE の既定の処理: `lparam` の長方形 (ウィンドウの長方形) をクライアントの長方形に縮める。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: wParam が 0 でない (NCCALCSIZE_PARAMS) か、ウィンドウの様式の枠を測っていなければ `End`
+/// - 後: 無いウィンドウには 0。枠の無いウィンドウは長方形を変えずに 0。枠があれば長方形を枠の幅だけ縮めて書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
+    if wparam != 0 {
+        return Err(unsupported(API, "NCCALCSIZE_PARAMS の WM_NCCALCSIZE"));
+    }
+    let Some(window) = win.user.window(hwnd.0) else { return Ok(Reply::Return(0)) };
+    let insets = super::frame::window_insets(API, window)?;
+    if insets == (super::frame::Insets { border: 0, top: 0 }) {
+        return Ok(Reply::Return(0));
+    }
+    let [left, top, right, bottom] = match words::<4>(win, env, lparam)? {
+        Ok(fields) => fields.map(u32::cast_signed),
+        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+    };
+    super::frame::write_rect(win, env, at, lparam, insets.client(super::Rect { left, top, right, bottom }), 0)
 }

@@ -342,6 +342,15 @@ pub const VERSION_GOLDEN: &[u8] = include_bytes!("../../../guest/version.golden"
 /// OS の版のゲストの終了コード。
 pub const VERSION_EXIT: u32 = 42;
 
+/// 枠つきのウィンドウのゲスト (`guest/frame.c`)。
+pub const FRAME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/frame.exe"));
+
+/// 枠つきのウィンドウのゲストが Windows 実機で書く標準出力。
+pub const FRAME_GOLDEN: &[u8] = include_bytes!("../../../guest/frame.golden");
+
+/// 枠つきのウィンドウのゲストの終了コード。
+pub const FRAME_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

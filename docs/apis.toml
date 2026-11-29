@@ -199,17 +199,20 @@ verified = ["window.golden: unregister"]
 module = "user32"
 name = "CreateWindowExA"
 args = 12
-contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可) を作る。手続きへ WM_NCCREATE (CREATESTRUCTA)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ)、WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。"
+contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (決めた位置と大きさの CREATESTRUCTA、様式は渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ)、WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。"
 unsupported = [
     "隠れたポップアップ以外の様式",
+    "題名の欄・システムメニュー・最小化のボタン以外の様式の重なるウィンドウ",
     "拡張の様式",
     "親・持ち主・メニューの指定",
-    "CW_USEDEFAULT の位置と大きさ",
+    "CW_USEDEFAULT の大きさ",
+    "位置の片方だけの CW_USEDEFAULT",
+    "ポップアップの CW_USEDEFAULT の位置",
     "システムのウィンドウクラス",
     "WM_NCCREATE か WM_CREATE が作成を拒む",
     "256 バイトを超える名前",
 ]
-verified = ["window.golden: (create: begin から create: end まで)"]
+verified = ["window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok"]
 
 [[api]]
 module = "user32"
@@ -231,7 +234,7 @@ verified = ["window.golden: iswindow"]
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はウィンドウの中なら HTCLIENT、外なら HTNOWHERE。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED は位置と大きさが変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・WM_NCCALCSIZE (枠の無いポップアップなので長方形を変えない)・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE (wParam 0) は長方形を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED は位置と大きさが変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
     "上に挙げていない WM_USER より下のメッセージ",
     "資源の番号の題名",
@@ -241,8 +244,13 @@ unsupported = [
     "活性でないウィンドウの活性化の WM_ACTIVATE",
     "クラスのブラシで背景を消す WM_ERASEBKGND",
     "クラスのカーソルを使う WM_SETCURSOR",
+    "枠の上の WM_NCHITTEST",
+    "NCCALCSIZE_PARAMS の WM_NCCALCSIZE",
+    "測っていない様式の枠",
+    "測っていない拡張の様式の枠",
+    "WS_BORDER か WS_DLGFRAME の片方だけの枠",
 ]
-verified = ["window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)"]
+verified = ["window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)"]
 
 [[api]]
 module = "user32"
@@ -332,6 +340,7 @@ contract = "隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_S
 unsupported = [
     "無いウィンドウ",
     "別のスレッドのウィンドウ",
+    "枠つきのウィンドウを見せる",
     "見えるウィンドウへの SW_SHOWNORMAL",
     "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定",
     "他のアプリが前面のときにウィンドウを見せる",
@@ -1757,3 +1766,43 @@ args = 1
 contract = "dwOSVersionInfoSize が OSVERSIONINFOA (148) なら、互換の宣言の無い実行ファイルに Windows 8 以後が見せる版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion を書いて TRUE (構造の後ろは書かない)。他の大きさは何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = ["読めない場所", "OSVERSIONINFOEXA", "書けない場所"]
 verified = ["version.golden: ok, size, major, minor, build, platform, csd.zero, after, size0, size0.major, smaller, larger"]
+
+[[api]]
+module = "user32"
+name = "GetSystemMetrics"
+args = 1
+contract = "96 DPI の 1024x768 の画面の値: SM_CXSCREEN・SM_CYSCREEN、SM_CXVSCROLL 17、SM_CYCAPTION 23、SM_CXBORDER・SM_CYBORDER 1、SM_CXFIXEDFRAME・SM_CYFIXEDFRAME 3、SM_CYMENU 20、SM_CXMIN・SM_CXMINTRACK 136、SM_CYMIN・SM_CYMINTRACK 39、SM_CXFRAME・SM_CYFRAME 4、SM_CXEDGE・SM_CYEDGE 2、SM_CXMAXTRACK・SM_CYMAXTRACK (画面 + 20)、SM_CXMAXIMIZED・SM_CYMAXIMIZED、SM_CXPADDEDBORDER 4。負か 0x2003 より大きい番号は 0。最後のエラーは変えない。"
+unsupported = ["測っていない番号"]
+verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative"]
+
+[[api]]
+module = "user32"
+name = "AdjustWindowRectEx"
+args = 4
+contract = "長方形を様式の枠だけ広げて TRUE (最後のエラーは変えない)。太い枠は四辺に SM_CXFRAME + SM_CXPADDEDBORDER、題名の欄だけなら SM_CXFIXEDFRAME、他は 0。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
+unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所"]
+verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
+
+[[api]]
+module = "user32"
+name = "AdjustWindowRect"
+args = 3
+contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
+unsupported = ["測っていない様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所"]
+verified = ["frame.golden: adjust.short"]
+
+[[api]]
+module = "user32"
+name = "GetWindowRect"
+args = 2
+contract = "画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["書けない場所"]
+verified = ["frame.golden: sdl, placed, rect.gone"]
+
+[[api]]
+module = "user32"
+name = "GetClientRect"
+args = 2
+contract = "左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["書けない場所"]
+verified = ["frame.golden: sdl, placed, client.gone"]

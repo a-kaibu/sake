@@ -177,6 +177,8 @@ sake::environ environ::any_working_host_matches_windows
 sake::environ environ::the_default_host_matches_windows
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
+sake::frame frame::any_working_host_matches_windows
+sake::frame frame::the_default_host_matches_windows
 sake::gate a_built_program_calls_functions_in_order
 sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next
 sake::gate a_built_program_passes_addresses_in_its_data
@@ -330,6 +332,7 @@ sake::translated translated::the_ddraw_scenario_translated_matches_windows
 sake::translated translated::the_dll_scenario_translated_matches_windows
 sake::translated translated::the_dynamic_scenario_translated_matches_windows
 sake::translated translated::the_environ_scenario_translated_matches_windows
+sake::translated translated::the_frame_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
