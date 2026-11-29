@@ -1,0 +1,37 @@
+wavetext: start
+error=0x00000000 size=0x00000100 result=0x00000000 length=0x00000026 ended=0x00000001 after=0x0000005a text=The specified command was carried out.
+error=0x00000001 size=0x00000100 result=0x00000000 length=0x00000019 ended=0x00000001 after=0x0000005a text=Undefined external error.
+error=0x00000002 size=0x00000100 result=0x00000000 length=0x0000003f ended=0x00000001 after=0x0000005a text=A device ID has been used that is out of range for your system.
+error=0x00000003 size=0x00000100 result=0x00000000 length=0x0000001b ended=0x00000001 after=0x0000005a text=The driver was not enabled.
+error=0x00000004 size=0x00000100 result=0x00000000 length=0x00000052 ended=0x00000001 after=0x0000005a text=The specified device is already in use. Wait until it is free, and then try again.
+error=0x00000005 size=0x00000100 result=0x00000000 length=0x00000027 ended=0x00000001 after=0x0000005a text=The specified device handle is invalid.
+error=0x00000006 size=0x00000100 result=0x00000000 length=0x0000002c ended=0x00000001 after=0x0000005a text=There is no driver installed on your system!
+error=0x00000007 size=0x00000100 result=0x00000000 length=0x0000007a ended=0x00000001 after=0x0000005a text=Not enough memory available for this task. Quit one or more applications to increase available memory, and then try again.
+error=0x00000008 size=0x00000100 result=0x00000000 length=0x0000007c ended=0x00000001 after=0x0000005a text=This function is not supported. Use the Capabilities function to determine which functions and messages the driver supports.
+error=0x00000009 size=0x00000100 result=0x00000000 length=0x00000040 ended=0x00000001 after=0x0000005a text=An error number was specified that is not defined in the system.
+error=0x0000000a size=0x00000100 result=0x00000000 length=0x00000030 ended=0x00000001 after=0x0000005a text=An invalid flag was passed to a system function.
+error=0x0000000b size=0x00000100 result=0x00000000 length=0x00000035 ended=0x00000001 after=0x0000005a text=An invalid parameter was passed to a system function.
+error=0x0000000c size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x0000000d size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x0000000e size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x0000000f size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x00000010 size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x00000011 size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x00000012 size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x00000013 size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x00000014 size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x00000015 size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x00000016 size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x00000020 size=0x00000100 result=0x00000000 length=0x0000007f ended=0x00000001 after=0x0000005a text=The specified format is not supported or cannot be translated. Use the Capabilities function to determine the supported formats
+error=0x00000021 size=0x00000100 result=0x00000000 length=0x0000007e ended=0x00000001 after=0x0000005a text=Cannot perform this operation while media data is still playing. Reset the device, or wait until the data is finished playing.
+error=0x00000022 size=0x00000100 result=0x00000000 length=0x00000065 ended=0x00000001 after=0x0000005a text=The wave header was not prepared. Use the Prepare function to prepare the header, and then try again.
+error=0x00000023 size=0x00000100 result=0x00000000 length=0x0000005f ended=0x00000001 after=0x0000005a text=Cannot open the device without using the WAVE_ALLOWSYNC flag. Use the flag, and then try again.
+error=0x00000024 size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0x00000040 size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+error=0xffffffff size=0x00000100 result=0x00000009 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+short=0x00000002 size=0x0000000a result=0x00000000 length=0x00000009 ended=0x00000001 after=0x0000005a text=A device 
+one=0x00000002 size=0x00000001 result=0x00000000 length=0x00000000 ended=0x00000001 after=0x0000005a text=
+zero=0x00000002 size=0x00000000 result=0x00000000 length=0x00000000 ended=0x00000000 after=0x0000005a text=
+null=0x0000000b
+null.zero=0x0000000b
+wavetext: done

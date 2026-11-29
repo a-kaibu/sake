@@ -454,6 +454,15 @@ pub const FOLDERS_GOLDEN: &[u8] = include_bytes!("../../../guest/folders.golden"
 /// ディレクトリを作る・消すとファイルを消す縦断シナリオのゲストの終了コード。
 pub const FOLDERS_EXIT: u32 = 42;
 
+/// waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。
+pub const WAVETEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wavetext.exe"));
+
+/// waveOut のエラーの文の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const WAVETEXT_GOLDEN: &[u8] = include_bytes!("../../../guest/wavetext.golden");
+
+/// waveOut のエラーの文の縦断シナリオのゲストの終了コード。
+pub const WAVETEXT_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

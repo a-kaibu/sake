@@ -906,6 +906,14 @@ unsupported = [
 verified = ["audio.golden: position.bytes, position.samples, position.ms, position.underrun"]
 
 [[api]]
+module = "winmm"
+name = "waveOutGetErrorTextA"
+args = 3
+contract = "MMSYSERR_* と WAVERR_* の番号の文 (英語の版の Windows と同じ) を、大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR を返す。NULL のバッファは MMSYSERR_INVALPARAM、大きさ 0 は何も書かず MMSYSERR_NOERROR、文の無い番号は何も書かず MMSYSERR_BADERRNUM。書けなければアクセス違反の例外。"
+unsupported = []
+verified = ["wavetext.golden: error, short, one, zero, null, null.zero"]
+
+[[api]]
 module = "ddraw"
 name = "DirectDrawCreateEx"
 args = 4

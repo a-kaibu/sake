@@ -8,6 +8,7 @@
 
 pub mod api;
 pub mod device;
+pub mod errortext;
 pub mod joystick;
 pub mod timer;
 
