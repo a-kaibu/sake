@@ -4,7 +4,7 @@
  *
  * - timeGetTime は戻らず、待った後の差は待った長さ以上。
  * - 分解能の要求: 範囲の内と外、要求した数だけの取り消しと、要求の無い取り消し。
- * - 範囲の外の期限と分解能の timeSetEvent。無い時計の timeKillEvent。
+ * - 範囲の外の期限の timeSetEvent と、分解能を見ないこと。無い時計の timeKillEvent。
  * - 一度だけの時計: 手続きは時計のスレッド (主のスレッドでない) で、時計の番号・メッセージ 0・渡した
  *   値・0・0 を受け取る。手続きの中で作った時計も期限の後に呼ばれる。呼ばれた後の timeKillEvent。
  * - 周期の時計: 同じ時計のスレッドで繰り返し呼ばれ、手続きの中で自分を消すと止まる。
@@ -109,9 +109,12 @@ static void periods(void) {
 }
 
 static void refused(void) {
+    UINT coarse;
     line("set.delay0", timeSetEvent(0, 0, chained, 0, TIME_ONESHOT) != 0);
     line("set.delay_large", timeSetEvent(1000001u, 0, chained, 0, TIME_ONESHOT) != 0);
-    line("set.resolution_large", timeSetEvent(PERIOD, 1000001u, chained, 0, TIME_ONESHOT) != 0);
+    coarse = timeSetEvent(1000u, 0xFFFFFFFFu, chained, 0, TIME_ONESHOT);
+    line("set.resolution_large", coarse != 0);
+    line("kill.resolution_large", timeKillEvent(coarse));
     line("kill.0", timeKillEvent(0));
     line("kill.bogus", timeKillEvent(0x7FFF1234u));
 }

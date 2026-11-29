@@ -279,6 +279,15 @@ pub const MMTIMER_GOLDEN: &[u8] = include_bytes!("../../../guest/mmtimer.golden"
 /// マルチメディアの時計のゲストの終了コード。
 pub const MMTIMER_EXIT: u32 = 42;
 
+/// 資源の像のゲスト (`guest/image.c`)。
+pub const IMAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/image.exe"));
+
+/// 資源の像のゲストが Windows 実機で書く標準出力。
+pub const IMAGE_GOLDEN: &[u8] = include_bytes!("../../../guest/image.golden");
+
+/// 資源の像のゲストの終了コード。
+pub const IMAGE_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

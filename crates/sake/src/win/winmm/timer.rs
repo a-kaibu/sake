@@ -31,8 +31,6 @@ pub static APIS: [Api; 5] = [
 const TIMERR_NOERROR: u32 = 0;
 /// 範囲の外の分解能か、作れない時計 (TIMERR_NOCANDO)。
 const TIMERR_NOCANDO: u32 = 97;
-/// 無い時計 (MMSYSERR_INVALPARAM)。
-const MMSYSERR_INVALPARAM: u32 = 11;
 /// 分解能と期限の範囲 (ミリ秒、Windows の timeGetDevCaps の wPeriodMin・wPeriodMax)。
 const PERIOD_MIN: u32 = 1;
 const PERIOD_MAX: u32 = 1_000_000;
@@ -123,15 +121,15 @@ fn time_end_period(win: &mut Windows, _: &mut Env<'_>, _: At, [period]: [u32; 1]
 /// # 契約
 /// - 前: なし
 /// - 拒む: TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE と TIME_KILL_SYNCHRONOUS は止める
-/// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限と分解能は 0 @test(the_default_host_matches_windows)
+/// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限は 0 (分解能は見ない) @test(the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 時計のスレッドを作る途中で止まる
-fn time_set_event(win: &mut Windows, env: &mut Env<'_>, _: At, [delay, resolution, callback, user, flags]: [u32; 5]) -> Result<Reply, End> {
+fn time_set_event(win: &mut Windows, env: &mut Env<'_>, _: At, [delay, _resolution, callback, user, flags]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "timeSetEvent";
     if flags & !TIME_PERIODIC != 0 {
         return Err(unsupported(API, "TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE・TIME_KILL_SYNCHRONOUS"));
     }
-    if !(PERIOD_MIN..=PERIOD_MAX).contains(&delay) || resolution > PERIOD_MAX {
+    if !(PERIOD_MIN..=PERIOD_MAX).contains(&delay) {
         return Ok(Reply::Return(0));
     }
     let span = Duration::from_nanos(u64::from(delay).saturating_mul(1_000_000));
@@ -170,11 +168,11 @@ fn start_service(win: &mut Windows, env: &mut Env<'_>) -> Result<ObjectId, End> 
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 時計 `id` があれば消して TIMERR_NOERROR、無ければ MMSYSERR_INVALPARAM @test(the_default_host_matches_windows)
+/// - 後: 時計 `id` があれば消して TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(the_default_host_matches_windows)
 /// - 変える: win
 /// - 失敗: 何も変えない
 fn time_kill_event(win: &mut Windows, _: &mut Env<'_>, _: At, [id]: [u32; 1]) -> Result<Reply, End> {
-    Ok(Reply::Return(if win.winmm.timers.events.remove(&id).is_some() { TIMERR_NOERROR } else { MMSYSERR_INVALPARAM }))
+    Ok(Reply::Return(if win.winmm.timers.events.remove(&id).is_some() { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
 }
 
 /// 時計のスレッドの一回分: 期限の来た最も早い時計の手続きを呼び (周期なら次の期限を決め、一度だけなら

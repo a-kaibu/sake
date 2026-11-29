@@ -164,6 +164,8 @@ pub struct Image {
     pub dll: bool,
     /// export (無ければ空)。
     pub exports: Exports,
+    /// 資源のディレクトリ (.rsrc) がある。
+    pub resources: bool,
 }
 
 impl Image {
@@ -239,6 +241,7 @@ struct Optional {
 /// データディレクトリの番号。
 const DIR_EXPORT: usize = 0;
 const DIR_IMPORT: usize = 1;
+const DIR_RESOURCE: usize = 2;
 const DIR_RELOC: usize = 5;
 const DIR_TLS: usize = 9;
 const DIR_COM: usize = 14;
@@ -451,6 +454,7 @@ fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
         tls,
         dll,
         exports,
+        resources: directory(DIR_RESOURCE).is_some(),
     })
 }
 

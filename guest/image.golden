@@ -1,0 +1,11 @@
+image: start
+icon.name=0x00000000 error=0x00000714
+icon.number=0x00000000 error=0x00000714
+icon.default_size=0x00000000 error=0x00000714
+icon.sized=0x00000000 error=0x00000714
+icon.shared=0x00000000 error=0x00000714
+bitmap.name=0x00000000 error=0x00000714
+bitmap.number=0x00000000 error=0x00000714
+cursor.name=0x00000000 error=0x00000714
+cursor.number=0x00000000 error=0x00000714
+image: exit

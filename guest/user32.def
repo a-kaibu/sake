@@ -34,3 +34,4 @@ InvalidateRect@12
 UpdateWindow@4
 GetDC@4
 ReleaseDC@8
+LoadImageA@24

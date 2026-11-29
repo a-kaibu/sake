@@ -61,6 +61,8 @@ impl WinError {
     pub const INVALID_INDEX: WinError = WinError(1413);
     /// ERROR_NO_SYSTEM_RESOURCES
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
+    /// ERROR_RESOURCE_DATA_NOT_FOUND (資源のディレクトリが無い)。
+    pub const RESOURCE_DATA_NOT_FOUND: WinError = WinError(1812);
 }
 
 /// STATUS_ACCESS_VIOLATION

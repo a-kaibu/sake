@@ -116,7 +116,7 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: 
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない @test(the_default_host_matches_windows)
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — ページを置くか最後のエラーを書く途中で止まる
 fn load_library_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
@@ -146,8 +146,13 @@ fn load_library_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]
         return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
     }
     let module = win.table_modules.entry(stem.clone()).or_default();
+    let fresh = !module.imported && module.loads == 0;
     module.loads = module.loads.checked_add(1).ok_or(unsupported(API, "2^32 回重ねて読み込む"))?;
     let handle = win.table_handle(env, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
+    if fresh {
+        // Windows は読み込んでいない DLL を読み込むと最後のエラーを 0 にする。
+        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    }
     Ok(Reply::Return(handle))
 }
 

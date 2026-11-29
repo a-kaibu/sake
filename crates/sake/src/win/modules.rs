@@ -33,6 +33,8 @@ pub(super) struct Module {
     pub(super) entry: Option<u32>,
     /// export。
     exports: Exports,
+    /// 資源のディレクトリがある。
+    pub(super) resources: bool,
 }
 
 /// 読み込める DLL の中身 (名前は小文字、拡張子つき)。
@@ -143,10 +145,10 @@ impl Windows {
         }
         chain.pop();
         let exports = core::mem::take(&mut image.exports);
-        let entry = image.entry;
+        let (entry, resources) = (image.entry, image.resources);
         let base = load::place(env, self.process, image, |import| self.bind(import))?;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
-        self.modules.push(Module { name, path, base: base.get(), entry, exports });
+        self.modules.push(Module { name, path, base: base.get(), entry, exports, resources });
         Ok(())
     }
 

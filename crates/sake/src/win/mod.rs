@@ -24,6 +24,7 @@ mod modules;
 mod mutex;
 pub mod path;
 mod process;
+mod resource;
 mod seek;
 mod slots;
 pub mod sync;
@@ -338,6 +339,8 @@ pub struct Windows {
     exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
     image_base: u32,
+    /// 実行ファイルに資源のディレクトリがある。
+    image_resources: bool,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
@@ -424,6 +427,7 @@ impl Windows {
             exit: None,
             exception: None,
             image_base: 0,
+            image_resources: false,
             tls: None,
             sections: BTreeMap::new(),
             mutexes: mutex::Mutexes::default(),
@@ -443,6 +447,7 @@ impl Windows {
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
+        win.image_resources = image.resources;
         let mut needed: Vec<String> = Vec::new();
         for import in &image.imports {
             if win.beside_exe(&import.module) && !needed.contains(&import.module) {

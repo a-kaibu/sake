@@ -1,5 +1,5 @@
 dynamic: start
-ddraw.load=0x00000001 error=0x000004d2
+ddraw.load=0x00000001 error=0x00000000
 ddraw.load.bare=0x00000001 error=0x000004d2
 ddraw.handle=0x00000001 error=0x000004d2
 ddraw.proc=0x00000001 error=0x000004d2
@@ -7,6 +7,8 @@ ddraw.free.first=0x00000001 error=0x000004d2
 ddraw.handle.once_freed=0x00000001 error=0x000004d2
 ddraw.free.second=0x00000001 error=0x000004d2
 ddraw.handle.freed=0x00000000 error=0x0000007e
+ddraw.load.again=0x00000001 error=0x00000000
+ddraw.free.again=0x00000001 error=0x000004d2
 kernel32.load=0x00000001 error=0x000004d2
 kernel32.proc=0x00000001 error=0x000004d2
 kernel32.free=0x00000001 error=0x000004d2

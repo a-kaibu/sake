@@ -2,7 +2,7 @@
  * 後からの読み込みの縦断シナリオ (kernel32 の LoadLibraryA・FreeLibrary・GetProcAddress):
  *
  * - import に書いていない OS の DLL (ddraw.dll): 読み込むとハンドルが返り、拡張子の無い名前でも
- *   同じハンドル、GetModuleHandleA も同じ。GetProcAddress は関数を返す。読み込んだ数だけ放すと
+ *   同じハンドル、GetModuleHandleA も同じ。読み込んでいなかった DLL を読み込むと最後のエラーは 0。GetProcAddress は関数を返す。読み込んだ数だけ放すと
  *   GetModuleHandleA は見つけない。
  * - import に書いた DLL (kernel32.dll と msvcrt.dll): LoadLibraryA と GetModuleHandleA は同じハンドルを
  *   返し、GetProcAddress は import で結んだ関数と同じアドレスを返す。msvcrt.dll に無い名前は
@@ -56,6 +56,11 @@ static void not_imported(void) {
     result("ddraw.free.second", (DWORD)FreeLibrary(first));
     SetLastError(MARK);
     result("ddraw.handle.freed", GetModuleHandleA("ddraw.dll") != NULL);
+    SetLastError(MARK);
+    again = LoadLibraryA("ddraw.dll");
+    result("ddraw.load.again", again != NULL);
+    SetLastError(MARK);
+    result("ddraw.free.again", (DWORD)FreeLibrary(again));
 }
 
 static void imported(void) {
