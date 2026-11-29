@@ -2,8 +2,8 @@
 //! 指す。ゲストの行の名前を変えたのに台帳が古い名前のまま、という食い違いを止める。
 //!
 //! 一つの項目は `<名前>.golden: <行の名前>, <行の名前>, ...` か、出力の全体や終了コードを指す
-//! `<名前>.golden: (<説明>)`。行の名前は golden の行の `=` の前、または最初の空白の前。全ての
-//! 関数に、少なくとも一つの項目がある。
+//! `<名前>.golden: (<説明>)`。日本語版 Windows 実機の出力 (guest/<名前>.ja-golden) は `<名前>.ja-golden: ...`。
+//! 行の名前は golden の行の `=` の前、または最初の空白の前。全ての関数に、少なくとも一つの項目がある。
 
 use std::collections::BTreeSet;
 
@@ -27,11 +27,11 @@ fn names(golden: &str) -> BTreeSet<&str> {
 
 /// 台帳 `ledger` の `at` 行の一つの項目を確かめる。
 pub(crate) fn item(repo: &Repo, report: &mut Report, ledger: &str, at: usize, entry: &str) {
-    let Some((guest, rest)) = entry.split_once(".golden: ") else {
+    let found = [".ja-golden", ".golden"].into_iter().find_map(|kind| entry.split_once(&format!("{kind}: ")).map(|(guest, rest)| (format!("guest/{guest}{kind}"), rest)));
+    let Some((path, rest)) = found else {
         report.add(ledger, at, format!("verified の「{entry}」が <名前>.golden: ... の形でない"));
         return;
     };
-    let path = format!("guest/{guest}.golden");
     if !repo.has(&path) {
         report.add(ledger, at, format!("verified の {path} が無い"));
         return;

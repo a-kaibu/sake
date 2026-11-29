@@ -137,7 +137,7 @@ impl HostPath {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 区切った名前の列そのままの道筋 @test(folding_ignores_only_ascii_case)
+    /// - 後: 区切った名前の列そのままの道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub const fn new(parts: Vec<String>) -> HostPath {
         HostPath(parts)
@@ -147,7 +147,7 @@ impl HostPath {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 作ったときの名前の列 @test(folding_ignores_only_ascii_case)
+    /// - 後: 作ったときの名前の列 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn parts(&self) -> &[String] {
         &self.0
@@ -157,11 +157,32 @@ impl HostPath {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 各々の名前の ASCII の大文字を小文字にした道筋 (ASCII でない文字は変えない、冪等) @test(folding_ignores_only_ascii_case)
+    /// - 後: 各々の名前の文字を `fold_name` で畳んだ道筋 (冪等) @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn folded(&self) -> HostPath {
-        HostPath(self.0.iter().map(|part| part.to_ascii_lowercase()).collect())
+        HostPath(self.0.iter().map(|part| fold_name(part)).collect())
     }
+}
+
+/// 名前の大文字と小文字の違いを除いた形。Windows (NTFS) は名前を大文字の表で照合し、ASCII だけでなく
+/// 全角の英字・ギリシャ文字・キリル文字・ローマ数字も同じ名前と見なす (日本語版 Windows 実機、
+/// guest/sjispath.ja-golden)。照合の組が同じになればよいので、表示を ASCII の小文字に保つため小文字へ畳む。
+/// 一文字の小文字にならない文字 (İ など) はそのまま。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 各々の文字を、小文字が一文字ならその小文字にした名前 (冪等)。ASCII の名前は ASCII の小文字の名前 @test(folding_ignores_case_like_windows)
+#[must_use]
+pub fn fold_name(name: &str) -> String {
+    name.chars()
+        .map(|c| {
+            let mut lower = c.to_lowercase();
+            match (lower.next(), lower.next()) {
+                (Some(one), None) => one,
+                (Some(_), Some(_)) | (None, _) => c,
+            }
+        })
+        .collect()
 }
 
 /// 記憶域への非同期の要求。

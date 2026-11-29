@@ -52,19 +52,15 @@ mod host {
         }
 
         #[test]
-        fn folding_ignores_only_ascii_case(parts in prop::collection::vec(part(), 0..5)) {
+        fn folding_ignores_case_like_windows(parts in prop::collection::vec(part(), 0..5)) {
             let path = HostPath::new(parts.clone());
             let folded = path.folded();
             prop_assert_eq!(folded.folded(), folded.clone(), "冪等");
             prop_assert_eq!(folded.parts().len(), parts.len());
             let upper = HostPath::new(parts.iter().map(|part| part.to_ascii_uppercase()).collect());
             prop_assert_eq!(upper.folded(), folded.clone(), "ASCII の大文字と小文字は同じ");
-            for (got, part) in folded.parts().iter().zip(&parts) {
-                // ASCII でない文字は畳まない (É と é は違う名前のまま)。
-                let kept: Vec<char> = part.chars().filter(|c| !c.is_ascii()).collect();
-                let got_kept: Vec<char> = got.chars().filter(|c| !c.is_ascii()).collect();
-                prop_assert_eq!(got_kept, kept);
-            }
+            let lower = HostPath::new(parts.iter().map(|part| part.to_ascii_lowercase()).collect());
+            prop_assert_eq!(lower.folded(), folded.clone(), "ASCII の大文字と小文字は同じ");
             prop_assert_eq!(path.parts(), parts.as_slice());
         }
 

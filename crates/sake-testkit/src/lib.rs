@@ -454,6 +454,19 @@ pub const FOLDERS_GOLDEN: &[u8] = include_bytes!("../../../guest/folders.golden"
 /// ディレクトリを作る・消すとファイルを消す縦断シナリオのゲストの終了コード。
 pub const FOLDERS_EXIT: u32 = 42;
 
+/// Shift_JIS の名前のファイルとディレクトリの縦断シナリオのゲスト (`guest/sjispath.c`)。
+pub const SJISPATH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sjispath.exe"));
+
+/// 日本語版 Windows 実機 (既定の ANSI コードページ 932) で測ったゲストの標準出力 (guest/*.ja-golden)。CI の
+/// Windows 実機は 1252 なので CI では出し直さず、sake も 932 で動かして比べる (型で 1252 の比べ方と分ける)。
+pub struct JapaneseGolden(pub &'static [u8]);
+
+/// Shift_JIS の名前の縦断シナリオのゲストが日本語版 Windows 実機で書く標準出力。
+pub const SJISPATH_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/sjispath.ja-golden"));
+
+/// Shift_JIS の名前の縦断シナリオのゲストの終了コード。
+pub const SJISPATH_EXIT: u32 = 42;
+
 /// waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。
 pub const WAVETEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wavetext.exe"));
 

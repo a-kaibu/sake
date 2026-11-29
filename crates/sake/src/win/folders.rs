@@ -1,5 +1,5 @@
 //! ディレクトリを作る・消す関数とファイルを消す関数 (kernel32 の `CreateDirectoryA`・`RemoveDirectoryA`・
-//! `DeleteFileA`)。
+//! `DeleteFileA`) と、名前を調べる関数 (`GetFileAttributesA`・`GetFullPathNameA`)。
 //!
 //! 名前は `CreateFileA` と同じく [`super::path::resolve`] で記憶域の道筋にし、変更は記憶域
 //! ([`crate::host::Storage::change`]) に任せる。記憶域の失敗を Windows のエラーへ写す表は関数ごとに違う
@@ -7,18 +7,29 @@
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
-use super::path::{MAX_PATH_CHARS, PathError, resolve};
-use super::{Env, Reply, Windows, access_violation};
+use super::api::write_guest;
+use super::path::{MAX_PATH_CHARS, PathError, full_name, resolve};
+use super::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{Change, HostPath, StorageError};
+use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 
-/// ディレクトリとファイルを作る・消す関数。
-pub static APIS: [Api; 3] = [
+/// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
+pub static APIS: [Api; 5] = [
     api!("kernel32", "CreateDirectoryA", create_directory_a, 2),
     api!("kernel32", "RemoveDirectoryA", remove_directory_a, 1),
     api!("kernel32", "DeleteFileA", delete_file_a, 1),
+    api!("kernel32", "GetFileAttributesA", get_file_attributes_a, 1),
+    api!("kernel32", "GetFullPathNameA", get_full_path_name_a, 4),
 ];
+
+/// ディレクトリの属性。
+const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+/// ファイルの属性。sake の記憶域は属性を持たないので、どのファイルも Windows で新しく作ったファイルと同じ
+/// 属性 (アーカイブ) にする。
+const FILE_ATTRIBUTE_ARCHIVE: u32 = 0x20;
+/// 属性を得られなかった。
+const INVALID_FILE_ATTRIBUTES: u32 = 0xFFFF_FFFF;
 
 /// 記憶域の変更の失敗を、その変更をする関数の Windows のエラーにする。
 ///
@@ -60,20 +71,35 @@ pub(crate) enum Named {
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Named, End> {
+    let text = match read_name(win, env, at, api, name)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(Named::Raise(reply)),
+    };
+    match resolve(&text, win.code_page) {
+        Ok(path) => Ok(Named::Path(path)),
+        Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
+        Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
+    }
+}
+
+/// ANSI 版のファイルの関数 `api` の名前の引数 `name` のバイト (終わりの 0 を含めない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: 名前のバイト。読めなければ呼び出し元のスレッドの access violation の答え @test(the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — kome の失敗
+fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if name == 0 {
         return Err(unsupported(api, "NULL の名前"));
     }
     let limit = MAX_PATH_CHARS.saturating_add(1);
-    let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
-        Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(api, "MAX_PATH を超える名前")),
+    match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
+        Ok(Some(text)) => Ok(Ok(text)),
+        Ok(None) => Err(unsupported(api, "MAX_PATH を超える名前")),
         // 名前の変換は呼び出し元のスレッドの中で行うので、読めなければ例外になる。
-        Err(fault) => return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault)))),
-    };
-    match resolve(&text) {
-        Ok(path) => Ok(Named::Path(path)),
-        Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
-        Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
+        Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
     }
 }
 
@@ -145,4 +171,75 @@ fn remove_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32
 /// - 失敗: 変えうる env — `change` の失敗
 fn delete_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
     change(win, env, at, "DeleteFileA", name, Change::RemoveFile)
+}
+
+/// 記憶域で開いて、ファイルかディレクトリかを調べる (開いたものはすぐ閉じる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `read_path` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
+/// - 後: ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES (日本語版 Windows 実機、guest/sjispath.ja-golden の attr.*) @test(the_japanese_host_matches_japanese_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_file_attributes_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "GetFileAttributesA";
+    let path = match read_path(win, env, at, API, name)? {
+        Named::Path(path) => path,
+        Named::Fail(error) => return win.fail(env, at.thread, error, INVALID_FILE_ATTRIBUTES),
+        Named::Raise(reply) => return Ok(reply),
+    };
+    if path.parts().is_empty() {
+        return Err(unsupported(API, "根の属性"));
+    }
+    match env.host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+        Ok(opened) => {
+            env.host.close(opened.file);
+            Ok(Reply::Return(FILE_ATTRIBUTE_ARCHIVE))
+        }
+        Err(StorageError::IsDirectory) => Ok(Reply::Return(FILE_ATTRIBUTE_DIRECTORY)),
+        Err(StorageError::NotFound) => win.fail(env, at.thread, WinError::FILE_NOT_FOUND, INVALID_FILE_ATTRIBUTES),
+        Err(StorageError::PathNotFound) => win.fail(env, at.thread, WinError::PATH_NOT_FOUND, INVALID_FILE_ATTRIBUTES),
+        Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL の入れ物、`full_name` の拒む名前、名前の誤りなら `Unsupported`
+/// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (日本語版 Windows 実機、guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 書く途中で止まる
+fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, size, buffer, file_part]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "GetFullPathNameA";
+    if buffer == 0 {
+        return Err(unsupported(API, "NULL の入れ物"));
+    }
+    let text = match read_name(win, env, at, API, name)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
+    };
+    let full = match full_name(&text, win.code_page) {
+        Ok(full) => full,
+        Err(PathError::Guest(_)) => return Err(unsupported(API, "誤りのある名前")),
+        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+    };
+    let length = u32::try_from(full.bytes.len()).map_err(|_| state("完全な名前の長さ"))?;
+    if length >= size {
+        return Ok(Reply::Return(length.saturating_add(1)));
+    }
+    let mut written = full.bytes.clone();
+    written.push(0);
+    if let Err(reply) = write_guest(win, env, at, buffer, &written)? {
+        return Ok(reply);
+    }
+    if file_part != 0 {
+        let part = match full.part {
+            Some(offset) => buffer.checked_add(u32::try_from(offset).map_err(|_| state("名前の部分の位置"))?).ok_or_else(|| state("名前の部分の番地"))?,
+            None => 0,
+        };
+        if let Err(reply) = write_guest(win, env, at, file_part, &part.to_le_bytes())? {
+            return Ok(reply);
+        }
+    }
+    Ok(Reply::Return(length))
 }

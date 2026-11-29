@@ -6,6 +6,7 @@
 mod path {
     use proptest::prelude::*;
     use sake::win::error::WinError;
+    use sake::run::CodePage;
     use sake::win::path::{PathError, resolve};
 
     /// 名前に使える部分 (デバイスの名前にも、点や空白で終わる名前にもならない)。
@@ -59,13 +60,13 @@ mod path {
             // 先頭の区切りが二つ重なると UNC になるので、その形は別に確かめる。
             prop_assume!(!(text.starts_with(['\\', '/']) && text.chars().nth(1).is_some_and(|c| c == '\\' || c == '/')));
             prop_assume!(!text.is_empty());
-            let resolved = resolve(text.as_bytes());
+            let resolved = resolve(text.as_bytes(), CodePage::Western);
             prop_assert_eq!(resolved.as_ref().map(|path| path.parts().to_vec()), Ok(model), "{}", text);
         }
 
         #[test]
         fn any_name_is_plain_parts_or_refused(name in prop::collection::vec(any::<u8>(), 0..40)) {
-            match resolve(&name) {
+            match resolve(&name, CodePage::Western) {
                 Ok(path) => {
                     for part in path.parts() {
                         prop_assert!(!part.is_empty() && part != "." && part != "..");
@@ -84,10 +85,10 @@ mod path {
 
     #[test]
     fn refused_forms_are_refused() {
-        assert_eq!(resolve(b"").map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
-        assert_eq!(resolve(b"a<b").map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::INVALID_NAME)));
+        assert_eq!(resolve(b"", CodePage::Western).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        assert_eq!(resolve(b"a<b", CodePage::Western).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::INVALID_NAME)));
         for name in [&b"\\\\server\\share"[..], b"D:\\a", b"C:a", b"a:b", b"a.", b"a ", b"CON", b"com1.txt", b"\xE3\x81\x82"] {
-            assert!(matches!(resolve(name), Err(PathError::Unsupported(_))), "{name:?}");
+            assert!(matches!(resolve(name, CodePage::Western), Err(PathError::Unsupported(_))), "{name:?}");
         }
     }
 }

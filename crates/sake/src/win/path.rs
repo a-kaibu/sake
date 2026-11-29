@@ -1,10 +1,16 @@
 //! Win32 のファイル名から、記憶域の根からの道筋を作る。
 //!
-//! 扱うのは、ASCII だけの、現在のディレクトリからの相対名と `C:\` からの絶対名である。
+//! 扱うのは、現在のディレクトリからの相対名と `C:\` からの絶対名である。名前のバイトは既定の ANSI
+//! コードページで読む: 932 では Shift_JIS の文字にし (2 バイト目の 0x5C は区切りでない)、1252 では
+//! ASCII だけを扱う。932 の読み方は日本語版 Windows 実機の出力 (guest/sjispath.ja-golden) に合わせる:
+//! 変換できない組は MultiByteToWideChar のフラグ無しと同じ U+30FB に置き換え、名前の終わりの先頭の
+//! バイトだけの文字は捨てる。
 //! 現在のディレクトリは `C:\` で、記憶域の根に対応する。それ以外の形は、エラーコードが
 //! 決まっているものはそれを、決めていないものは対応範囲の外であることを返す。
 
 use crate::host::HostPath;
+use crate::run::CodePage;
+use crate::win::codepage::cp932::{Encoded, Invalid, decode_one, encode, is_lead};
 use crate::win::error::WinError;
 
 /// 名前から道筋を作れなかった理由。
@@ -20,9 +26,38 @@ pub enum PathError {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `byte` が名前に使えない文字 (NUL を含む制御文字、`<>"|?*`) か。NUL はゲストの文字列の終わりなので名前の中には来ないが、切れ端で渡された名前の中の NUL も拒む
-const fn forbidden(byte: u8) -> bool {
-    matches!(byte, 0x00..=0x1F | b'<' | b'>' | b'"' | b'|' | b'?' | b'*')
+/// - 後: `c` が名前に使えない文字 (NUL を含む制御文字、`<>"|?*`) か。NUL はゲストの文字列の終わりなので名前の中には来ないが、切れ端で渡された名前の中の NUL も拒む
+const fn forbidden(c: char) -> bool {
+    matches!(c, '\u{0}'..='\u{1F}' | '<' | '>' | '"' | '|' | '?' | '*')
+}
+
+/// 名前のバイトを、既定の ANSI コードページ `code_page` の文字にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 1252 で ASCII でないバイトは扱わない
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
+fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
+    match code_page {
+        CodePage::Western if name.is_ascii() => Ok(name.iter().map(|byte| char::from(*byte)).collect()),
+        CodePage::Western => Err(PathError::Unsupported("1252 で ASCII 以外の文字を含む名前")),
+        CodePage::Japanese => {
+            let mut text = String::with_capacity(name.len());
+            let mut rest = name;
+            while let Some((first, tail)) = rest.split_first() {
+                // 終わりの先頭のバイトだけの文字は、Windows のファイルの関数が捨てる (MultiByteToWideChar は
+                // U+30FB にする)。
+                if tail.is_empty() && is_lead(*first) {
+                    break;
+                }
+                let (unit, next) = decode_one(*first, tail, Invalid::Replace).map_err(|_| PathError::Unsupported("932 で読めない名前"))?;
+                // 932 の表の文字は全て基本多言語面のサロゲートでない文字である。
+                text.push(char::from_u32(u32::from(unit)).ok_or(PathError::Unsupported("932 の表のサロゲート"))?);
+                rest = next;
+            }
+            Ok(text)
+        }
+    }
 }
 
 /// 拡張子を除いた名前が、DOS のデバイスの名前か。
@@ -36,7 +71,8 @@ fn is_device(part: &str) -> bool {
     if FIXED.iter().any(|name| stem.eq_ignore_ascii_case(name)) {
         return true;
     }
-    let (head, digit) = stem.split_at(stem.len().min(3));
+    // 名前は ASCII でない文字も含むので、バイトの位置ではなく文字で切る。
+    let (head, digit) = stem.char_indices().nth(3).map_or((stem, ""), |(at, _)| stem.split_at(at));
     (head.eq_ignore_ascii_case("COM") || head.eq_ignore_ascii_case("LPT"))
         && digit.len() == 1
         && digit.bytes().all(|byte| byte.is_ascii_digit() && byte != b'0')
@@ -49,20 +85,18 @@ pub const MAX_PATH_CHARS: usize = 259;
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、ASCII でない、UNC、C: 以外のドライブ、ドライブの相対名、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
-/// - 後: `.` と空の部分を除き `..` で一つ戻した、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
+/// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、UNC、C: 以外のドライブ、ドライブの相対名、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
+/// - 後: `code_page` で文字にし、`.` と空の部分を除き `..` で一つ戻した、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
-pub fn resolve(name: &[u8]) -> Result<HostPath, PathError> {
-    if name.is_empty() {
-        return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
-    }
+pub fn resolve(name: &[u8], code_page: CodePage) -> Result<HostPath, PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported("MAX_PATH を超える名前"));
     }
-    if !name.is_ascii() {
-        return Err(PathError::Unsupported("ASCII 以外の文字を含む名前"));
+    let decoded = decode(name, code_page)?;
+    if decoded.is_empty() {
+        return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
-    let text = std::str::from_utf8(name).map_err(|_| PathError::Unsupported("ASCII 以外の文字を含む名前"))?;
+    let text = decoded.as_str();
     let separator = |c: char| c == '\\' || c == '/';
     if text.starts_with(separator) && text.chars().nth(1).is_some_and(separator) {
         return Err(PathError::Unsupported("UNC とデバイスの名前空間"));
@@ -89,7 +123,7 @@ pub fn resolve(name: &[u8]) -> Result<HostPath, PathError> {
                 parts.pop();
             }
             _ => {
-                if part.bytes().any(forbidden) {
+                if part.chars().any(forbidden) {
                     return Err(PathError::Guest(WinError::INVALID_NAME));
                 }
                 if part.contains(':') {
@@ -106,4 +140,62 @@ pub fn resolve(name: &[u8]) -> Result<HostPath, PathError> {
         }
     }
     Ok(HostPath::new(parts))
+}
+
+/// 完全な名前 (`GetFullPathNameA` の答え)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FullName {
+    /// `C:\` から始まる名前のバイト (終わりの 0 を含めない)。
+    pub bytes: Vec<u8>,
+    /// 最後の部分の始まりのバイトの位置。名前が区切りで終わるときは無い。
+    pub part: Option<usize>,
+}
+
+/// 文字を既定の ANSI コードページ `code_page` のバイトにする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: そのコードページに無い文字は扱わない
+/// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
+fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError> {
+    let mut out = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        match code_page {
+            CodePage::Western => out.push(u8::try_from(c).ok().filter(u8::is_ascii).ok_or(PathError::Unsupported("1252 で ASCII 以外の文字"))?),
+            CodePage::Japanese => {
+                let unit = u16::try_from(u32::from(c)).map_err(|_| PathError::Unsupported("基本多言語面の外の文字"))?;
+                match encode(unit, false) {
+                    Encoded::One(byte) => out.push(byte),
+                    Encoded::Two(lead, trail) => out.extend([lead, trail]),
+                    Encoded::Default => return Err(PathError::Unsupported("932 に無い文字")),
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// `name` の完全な名前。現在のディレクトリは `C:\`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `resolve` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
+/// - 後: `C:\` に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+pub fn full_name(name: &[u8], code_page: CodePage) -> Result<FullName, PathError> {
+    let path = resolve(name, code_page)?;
+    let Some((last, parents)) = path.parts().split_last() else {
+        return Err(PathError::Unsupported("根の完全な名前"));
+    };
+    let trailing = decode(name, code_page)?.ends_with(['\\', '/']);
+    let mut text = String::from("C:\\");
+    for parent in parents {
+        text.push_str(parent);
+        text.push('\\');
+    }
+    let before = encode_text(&text, code_page)?.len();
+    text.push_str(last);
+    if trailing {
+        text.push('\\');
+    }
+    Ok(FullName { bytes: encode_text(&text, code_page)?, part: (!trailing).then_some(before) })
 }

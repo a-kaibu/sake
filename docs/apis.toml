@@ -50,7 +50,7 @@ verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read
 module = "kernel32"
 name = "CreateFileA"
 args = 7
-contract = "C:\\ を記憶域の根とする ASCII の名前。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。"
+contract = "C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。"
 unsupported = [
     "セキュリティ属性の指定",
     "テンプレートのファイル",
@@ -60,7 +60,9 @@ unsupported = [
     "GENERIC_WRITE の無い TRUNCATE_EXISTING",
     "NULL の名前",
     "MAX_PATH を超える名前",
-    "ASCII 以外の文字を含む名前",
+    "1252 で ASCII 以外の文字を含む名前",
+    "932 で読めない名前",
+    "932 の表のサロゲート",
     "UNC とデバイスの名前空間",
     "C: 以外のドライブ",
     "ドライブごとの現在のディレクトリからの相対名",
@@ -107,6 +109,35 @@ unsupported = [
     "FILE_SHARE_DELETE で開いているファイル",
 ]
 verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.again, delete.missing_parent"]
+
+[[api]]
+module = "kernel32"
+name = "GetFileAttributesA"
+args = 1
+contract = "ディレクトリは FILE_ATTRIBUTE_DIRECTORY (0x10)、ファイルは FILE_ATTRIBUTE_ARCHIVE (0x20、sake の記憶域は属性を持たず、どのファイルも Windows で新しく作ったファイルと同じ) を返し、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前は CreateFileA と同じ (終わりの先頭のバイトだけの名前は空の名前で ERROR_PATH_NOT_FOUND)。"
+unsupported = [
+    "NULL の名前",
+    "MAX_PATH を超える名前",
+    "根の属性",
+]
+verified = ["sjispath.ja-golden: attr.soft, attr.soft_lead, attr.soft_table, attr.soft_table_lead, attr.small_a, attr.lone_lead, attr.bad_pair_other, attr.bad_pair_replaced, attr.low_trail_kept, attr.soft.gone"]
+
+[[api]]
+module = "kernel32"
+name = "GetFullPathNameA"
+args = 4
+contract = "現在のディレクトリを C:\\ とし、名前を CreateFileA と同じく読んで `.` と `..` を畳んだ完全な名前を既定の ANSI コードページのバイトで書く。入れ物に収まれば終わりの 0 も書き、最後の部分の始まりを lpFilePart に書いて (名前が区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
+unsupported = [
+    "NULL の名前",
+    "MAX_PATH を超える名前",
+    "NULL の入れ物",
+    "誤りのある名前",
+    "根の完全な名前",
+    "1252 で ASCII 以外の文字",
+    "基本多言語面の外の文字",
+    "932 に無い文字",
+]
+verified = ["sjispath.ja-golden: full.soft_table, full.table, full.nou_dir, full.dotdot, full.short, full.trailing"]
 
 [[api]]
 module = "kernel32"

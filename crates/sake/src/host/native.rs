@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
@@ -47,7 +47,7 @@ fn storage_error(error: &io::Error) -> StorageError {
 /// # 契約
 /// - 前: なし
 /// - 拒む: ディレクトリを読めなければその失敗
-/// - 後: そのままの名前があればその道筋、無ければ ASCII の大文字と小文字を区別せずに一致する最初の項目の道筋、それも無ければ `None`
+/// - 後: そのままの名前があればその道筋、無ければ `fold_name` で畳んで一致する最初の項目の道筋、それも無ければ `None`
 /// - 失敗: 何も変えない
 fn find(dir: &Path, name: &str) -> Result<Option<PathBuf>, StorageError> {
     let exact = dir.join(name);
@@ -55,9 +55,10 @@ fn find(dir: &Path, name: &str) -> Result<Option<PathBuf>, StorageError> {
         return Ok(Some(exact));
     }
     let entries = fs::read_dir(dir).map_err(|error| storage_error(&error))?;
+    let wanted = fold_name(name);
     for entry in entries {
         let entry = entry.map_err(|error| storage_error(&error))?;
-        if entry.file_name().to_str().is_some_and(|found| found.eq_ignore_ascii_case(name)) {
+        if entry.file_name().to_str().is_some_and(|found| fold_name(found) == wanted) {
             return Ok(Some(entry.path()));
         }
     }

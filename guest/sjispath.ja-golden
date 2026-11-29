@@ -1,0 +1,70 @@
+sjispath: start
+acp=0x000003a4
+mkdir.soft=0x00000001 error=0x00001234
+attr.soft=0x00000010 error=0x00001234
+attr.soft_lead=0xffffffff error=0x00000003
+create.soft_table=0x00000001 error=0x00000000
+open.soft_table=0x00000001 error=0x00000000
+attr.soft_table=0x00000020 error=0x00001234
+attr.soft_table_lead=0x00000010 error=0x00001234
+full.soft_table=0x0000000d error=0x00001234
+  part=0x00000007
+  tail=835c837483675c955c2e747874
+full.table=0x00000006 error=0x00001234
+  part=0x00000000
+  tail=955c2e747874
+full.nou_dir=0x00000008 error=0x00001234
+  part=0x00000003
+  tail=945c5c612e747874
+full.dotdot=0x00000006 error=0x00001234
+  part=0x00000000
+  tail=955c2e747874
+mkdir.nou=0x00000001 error=0x00001234
+attr.nou=0x00000010 error=0x00001234
+create.nou_file=0x00000001 error=0x00000000
+delete.nou_file=0x00000001 error=0x00001234
+rmdir.nou=0x00000001 error=0x00001234
+create.po=0x00000001 error=0x00000000
+attr.po=0x00000020 error=0x00001234
+delete.po=0x00000001 error=0x00001234
+create.small_a=0x00000001 error=0x00000000
+open.large_a=0x00000001 error=0x00000000
+delete.large_a=0x00000001 error=0x00001234
+attr.small_a=0xffffffff error=0x00000002
+create.kana=0x00000001 error=0x00000000
+attr.kana=0x00000020 error=0x00001234
+delete.kana=0x00000001 error=0x00001234
+create.lone_lead=0x00000000 error=0x00000003
+attr.lone_lead=0xffffffff error=0x00000003
+delete.lone_lead=0x00000000 error=0x00000003
+create.bad_pair=0x00000001 error=0x00000000
+attr.bad_pair=0x00000020 error=0x00001234
+attr.bad_pair_other=0xffffffff error=0x00000002
+attr.bad_pair_replaced=0x00000020 error=0x00001234
+delete.bad_pair=0x00000001 error=0x00001234
+create.low_trail=0x00000001 error=0x00000000
+attr.low_trail_replaced=0x00000020 error=0x00001234
+attr.low_trail_kept=0xffffffff error=0x00000002
+delete.low_trail=0x00000001 error=0x00001234
+case.greek
+  create.small=0x00000001 error=0x00000000
+  open.large=0x00000001 error=0x00000000
+  delete.small=0x00000001 error=0x00001234
+case.cyrillic
+  create.small=0x00000001 error=0x00000000
+  open.large=0x00000001 error=0x00000000
+  delete.small=0x00000001 error=0x00001234
+case.roman
+  create.small=0x00000001 error=0x00000000
+  open.large=0x00000001 error=0x00000000
+  delete.small=0x00000001 error=0x00001234
+full.short=0x0000000e error=0x00001234
+  part=0xffffffff
+  tail=
+full.trailing=0x00000007 error=0x00001234
+  part=0xffffffff
+  tail=835c837483675c
+delete.soft_table=0x00000001 error=0x00001234
+rmdir.soft=0x00000001 error=0x00001234
+attr.soft.gone=0xffffffff error=0x00000002
+sjispath: end

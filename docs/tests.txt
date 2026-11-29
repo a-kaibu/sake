@@ -246,7 +246,7 @@ sake::headless the_same_inputs_give_the_same_run
 sake::heap heap::any_working_host_matches_windows
 sake::heap heap::the_default_host_matches_windows
 sake::host host::a_continuation_starts_where_the_moved_bytes_end
-sake::host host::folding_ignores_only_ascii_case
+sake::host host::folding_ignores_case_like_windows
 sake::host host::runs_never_repeat
 sake::host host::storage_errors_round_trip_their_codes
 sake::host host::unknown_codes_do_not_come_back
@@ -332,6 +332,10 @@ sake::session session::the_headless_scenario_through_a_session_matches_windows
 sake::session session::the_input_scenario_through_a_session_matches_windows
 sake::signal signal::any_working_host_matches_windows
 sake::signal signal::the_default_host_matches_windows
+sake::sjispath sjispath::any_shift_jis_name_is_plain_parts_or_refused
+sake::sjispath sjispath::measured_cases_fold_together
+sake::sjispath sjispath::shift_jis_names_decode_like_windows
+sake::sjispath sjispath::the_japanese_host_matches_japanese_windows
 sake::slots slots::any_working_host_matches_windows
 sake::slots slots::the_default_host_matches_windows
 sake::stdio stdio::any_working_host_matches_windows

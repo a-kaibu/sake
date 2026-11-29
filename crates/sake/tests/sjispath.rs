@@ -1,0 +1,74 @@
+//! 縦断シナリオ: Shift_JIS (コードページ 932) の名前のファイルとディレクトリ (`guest/sjispath.c`)。既定の ANSI
+//! コードページを 932 にした sake の標準出力と終了コードが、日本語版 Windows 実機 (`guest/sjispath.ja-golden`)
+//! と同じ。2 バイト目が 0x5C の文字は区切りにならず、終わりの先頭のバイトだけの文字は捨て、変換できない組は
+//! U+30FB (・) の名前になり、全角の英字・ギリシャ文字・キリル文字・ローマ数字の大文字と小文字は同じ名前。
+//!
+//! 名前の読み方の性質: 932 の任意のバイト列の名前は、読めれば区切りを含まない部分の並びになり、各々の
+//! 部分は MultiByteToWideChar(932, 0) の文字の列 (終わりの先頭のバイトを除いたもの) から作る。
+
+#[cfg(test)]
+#[path = "common/scenario.rs"]
+mod scenario;
+
+#[cfg(test)]
+mod sjispath {
+    use proptest::prelude::*;
+    use sake::host::HostPath;
+    use sake::host::fake::Behavior;
+    use sake::run::CodePage;
+    use sake::win::codepage::cp932::{Invalid, decode};
+    use sake::win::path::{FullName, PathError, full_name, resolve};
+    use sake_testkit::{SJISPATH, SJISPATH_EXIT, SJISPATH_GOLDEN};
+
+    #[test]
+    fn the_japanese_host_matches_japanese_windows() {
+        assert_eq!(super::scenario::matches_windows(SJISPATH, SJISPATH_GOLDEN, SJISPATH_EXIT, Behavior::default()), Ok(()));
+    }
+
+    /// 日本語版 Windows 実機で測った名前の読み方。
+    #[test]
+    fn shift_jis_names_decode_like_windows() {
+        let parts = |name: &[u8]| resolve(name, CodePage::Japanese).map(|path| path.parts().to_vec());
+        // ソフト\表.txt: 2 バイト目の 0x5C (ソ 83 5C・表 95 5C) は区切りでない。
+        assert_eq!(parts(b"\x83\x5c\x83\x74\x83\x67\\\x95\x5c.txt"), Ok(vec!["ソフト".to_owned(), "表.txt".to_owned()]));
+        // 終わりの先頭のバイトだけの文字は捨てる。
+        assert_eq!(parts(b"\x83\x5c\x83\x74\x83\x67\\\x95"), Ok(vec!["ソフト".to_owned()]));
+        assert_eq!(parts(b"\x83"), Err(PathError::Guest(sake::win::error::WinError::PATH_NOT_FOUND)));
+        // 変換できない組は ・ (U+30FB) の名前になる。
+        assert_eq!(parts(b"\x81\x7f.txt"), parts(b"\x81\x45.txt"));
+        assert_eq!(parts(b"\x95\x20x.txt"), parts(b"\x81\x45x.txt"));
+        // 1252 では ASCII だけを扱う。
+        assert!(matches!(resolve(b"\x95\x5c.txt", CodePage::Western), Err(PathError::Unsupported(_))));
+        // 完全な名前。
+        assert_eq!(full_name(b"\x83\x5c\x83\x74\x83\x67\\..\\\x95\x5c.txt", CodePage::Japanese), Ok(FullName { bytes: b"C:\\\x95\x5c.txt".to_vec(), part: Some(3) }));
+        assert_eq!(full_name(b"\x83\x5c\x83\x74\x83\x67\\", CodePage::Japanese), Ok(FullName { bytes: b"C:\\\x83\x5c\x83\x74\x83\x67\\".to_vec(), part: None }));
+    }
+
+    /// 日本語版 Windows 実機が同じ名前と見なした組 (guest/sjispath.ja-golden の case.* と open.large_a)。
+    #[test]
+    fn measured_cases_fold_together() {
+        for (small, large) in [("ａ.txt", "Ａ.txt"), ("α.txt", "Α.txt"), ("а.txt", "А.txt"), ("ⅰ.txt", "Ⅰ.txt"), ("abc", "ABC")] {
+            assert_eq!(HostPath::new(vec![small.to_owned()]).folded(), HostPath::new(vec![large.to_owned()]).folded(), "{small} {large}");
+        }
+        // 平仮名と片仮名は大文字と小文字ではない。
+        assert_ne!(HostPath::new(vec!["あ".to_owned()]).folded(), HostPath::new(vec!["ア".to_owned()]).folded());
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 512, ..ProptestConfig::default() })]
+
+        /// 任意のバイト列の名前は、読めれば区切りを含まない部分の並びで、部分を繋ぐと MultiByteToWideChar の
+        /// 文字の列の、区切りを除いた (`.` と `..` を畳む前の) 部分の一つ一つになる。
+        #[test]
+        fn any_shift_jis_name_is_plain_parts_or_refused(name in proptest::collection::vec(any::<u8>(), 1..24)) {
+            if let Ok(path) = resolve(&name, CodePage::Japanese) {
+                let units = decode(&name, Invalid::Replace).unwrap_or_default();
+                let text = String::from_utf16_lossy(&units);
+                for part in path.parts() {
+                    prop_assert!(!part.is_empty() && !part.contains(['\\', '/']));
+                    prop_assert!(text.contains(part.as_str()), "{:02x?} → {:?}", name, path.parts());
+                }
+            }
+        }
+    }
+}

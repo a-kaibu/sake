@@ -69,3 +69,5 @@ ReleaseSemaphore@12
 GetCurrentThread@0
 SetThreadPriority@8
 Sleep@4
+GetFileAttributesA@4
+GetFullPathNameA@16

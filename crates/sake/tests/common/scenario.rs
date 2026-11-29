@@ -1,19 +1,41 @@
 //! 縦断シナリオのゲストを偽のホストで動かし、Windows 実機の出力と比べる (tls.rs・critsec.rs・dll.rs が使う)。
-//! 既定の ANSI コードページは CI の Windows 実機と同じ 1252 にする。
+//! 既定の ANSI コードページは CI の Windows 実機と同じ 1252 にする。日本語版 Windows 実機で測った出力
+//! (guest/*.ja-golden、[`JapaneseGolden`]) とは 932 で比べる。
 
 use sake::end::End;
 use sake::host::fake::{Behavior, FakeHost};
 use sake::run::{CodePage, Options, Program, Reference, run_program};
+use sake_testkit::JapaneseGolden;
+
+/// 比べる実機の出力と、そのときの既定の ANSI コードページ。CI の Windows 実機の出力 (`&[u8]`) は 1252、
+/// 日本語版 Windows 実機の出力 ([`JapaneseGolden`]) は 932 で比べる。
+pub trait Measured {
+    /// 出力のバイトとコードページ。
+    fn measured(&self) -> (&[u8], CodePage);
+}
+
+impl Measured for &[u8] {
+    fn measured(&self) -> (&[u8], CodePage) {
+        (self, CodePage::Western)
+    }
+}
+
+impl Measured for JapaneseGolden {
+    fn measured(&self) -> (&[u8], CodePage) {
+        (self.0, CodePage::Japanese)
+    }
+}
 
 /// `program` の終わり方が終了コード `exit`、標準出力が `golden` で、資源と標準エラーが残らない。
-pub fn matches_windows<'p>(program: impl Into<Program<'p>>, golden: &[u8], exit: u32, behavior: Behavior) -> Result<(), String> {
+pub fn matches_windows<'p>(program: impl Into<Program<'p>>, golden: impl Measured, exit: u32, behavior: Behavior) -> Result<(), String> {
     matches_windows_with_stderr(program, golden, b"", exit, behavior)
 }
 
 /// `program` の終わり方が終了コード `exit`、標準出力が `golden`、標準エラーが `stderr` で、資源が残らない。
-pub fn matches_windows_with_stderr<'p>(program: impl Into<Program<'p>>, golden: &[u8], stderr: &[u8], exit: u32, behavior: Behavior) -> Result<(), String> {
+pub fn matches_windows_with_stderr<'p>(program: impl Into<Program<'p>>, golden: impl Measured, stderr: &[u8], exit: u32, behavior: Behavior) -> Result<(), String> {
+    let (golden, code_page) = golden.measured();
     let mut host = FakeHost::new(behavior);
-    let outcome = run_program(&mut host, &mut Reference, program.into(), Options { code_page: CodePage::Western, ..Options::default() });
+    let outcome = run_program(&mut host, &mut Reference, program.into(), Options { code_page, ..Options::default() });
     if outcome.end != (End::Exited { code: exit, exception: None }) {
         return Err(format!("終わり方 {:?}", outcome.end));
     }

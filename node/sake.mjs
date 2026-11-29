@@ -45,11 +45,20 @@ function find(dir, name) {
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  const lower = name.toLowerCase();
+  const wanted = foldName(name);
   for (const entry of fs.readdirSync(dir)) {
-    if (entry.toLowerCase() === lower) return path.join(dir, entry);
+    if (foldName(entry) === wanted) return path.join(dir, entry);
   }
   return null;
+}
+
+// 名前の大文字と小文字の違いを除いた形 (crates/sake/src/host/mod.rs の fold_name と同じ): 各々の文字を、
+// 小文字が一文字ならその小文字にする。
+function foldName(name) {
+  return Array.from(name, (c) => {
+    const lower = c.toLowerCase();
+    return Array.from(lower).length === 1 ? lower : c;
+  }).join("");
 }
 
 export class Sake {
