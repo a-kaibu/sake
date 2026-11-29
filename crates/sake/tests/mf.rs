@@ -39,15 +39,6 @@ mod mf {
         assert_eq!(matches_windows(Behavior::default()), Ok(()));
     }
 
-    /// 七つのゲストの終了コードは全て違う (どの順位も確かめる)。
-    #[test]
-    fn every_guest_ends_with_its_own_exception() {
-        let mut codes: Vec<u32> = GUESTS.iter().map(|&(_, _, exit)| exit).collect();
-        codes.sort_unstable();
-        codes.dedup();
-        assert_eq!(codes.len(), GUESTS.len());
-    }
-
     proptest! {
         #![proptest_config(ProptestConfig { cases: 2, ..ProptestConfig::default() })]
 

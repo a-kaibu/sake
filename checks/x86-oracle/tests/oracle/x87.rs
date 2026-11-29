@@ -182,6 +182,9 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     unsafe { native.run(&program, &mut state) };
 
     let saved = native.scratch()[image_at..image_at + IMAGE_BYTES].to_vec();
+    if differs_between_cpus(op, &fpu) {
+        return Ok(());
+    }
     let got = image(&cpu.fpu);
     let operand = &memory[(PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1] as i8))..][..10];
     let what = format!("{bytes:02x?} {op:?} (オペランド {operand:02x?} 入力 {:02x?}、実 CPU {saved:02x?}、参照 {got:02x?})", image(&fpu));
@@ -231,6 +234,15 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     }
     prop_assert!(model.scratch == expected_memory, "メモリ {}", what);
     Ok(())
+}
+
+/// ∞ で割る FPREM・FPREM1 の、非正規化数の余り (値はそのまま) で下位桁あふれを隠していないときは CPU で
+/// 違う: Xeon (Intel、参照実行器が倣う形) は下位桁あふれにせず、CI の機械の CPU は下位桁あふれにして指数を
+/// ずらした値を書く。この場合だけは比べない。
+fn differs_between_cpus(op: X87, fpu: &Fpu) -> bool {
+    let denormal = |x: F80| x.sign_exponent & 0x7FFF == 0 && x.significand != 0 && x.significand >> 63 == 0;
+    let infinite = |y: F80| y.sign_exponent & 0x7FFF == 0x7FFF && y.significand == 1 << 63;
+    matches!(op, X87::Remainder { .. }) && fpu.control() & 0x10 == 0 && fpu.st(0).is_some_and(denormal) && fpu.st(1).is_some_and(infinite)
 }
 
 /// 二つの像でタグ語を比べるビット。値が一つ分ずれたレジスタ (超越関数だけ) は、タグも違いうる (非正規化数の

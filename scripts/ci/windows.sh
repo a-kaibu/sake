@@ -19,7 +19,7 @@ guests=(headless window gdi audio input gui ddraw compute tls critsec dll x87 cr
 declare -A options=([acp]="--codepage 1252" [mbcs]="--codepage 1252" [nls]="--codepage 1252" [version]="--codepage 1252" [frame]="--codepage 1252" [sdlwindow]="--codepage 1252" [screen]="--codepage 1252" [cursor]="--codepage 1252" [joystick]="--codepage 1252" [heap]="--codepage 1252" [semaphore]="--codepage 1252" [track]="--codepage 1252" [capture]="--codepage 1252" [calendar]="--codepage 1252" [tangent]="--codepage 1252" [folders]="--codepage 1252" [wavetext]="--codepage 1252")
 # 42 以外の終了コードで終わるゲスト (abort は 3、_amsg_exit は 255、mf* は処理されなかった x87 の例外の
 # 番号 STATUS_FLOAT_*)。
-declare -A exits=([abort]=3 [amsgexit]=255 [mfstack]=3221225618 [mfinvalid]=3221225616 [mfzero]=3221225614 [mfdenormal]=3221225613 [mfoverflow]=3221225617 [mfunderflow]=3221225619 [mfinexact]=3221225615)
+declare -A exits=([abort]=3 [amsgexit]=255 [mfstack]=3221225618 [mfinvalid]=3221225616 [mfzero]=3221225614 [mfdenormal]=3221225616 [mfoverflow]=3221225617 [mfunderflow]=3221225619 [mfinexact]=3221225615)
 
 out="target/guest"
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"

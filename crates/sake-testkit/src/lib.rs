@@ -509,8 +509,9 @@ pub const MFDENORMAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mfdenorm
 /// 待つ x87 の例外 (非正規化数の相手) の縦断シナリオのゲストが Windows 実機で書く標準出力。
 pub const MFDENORMAL_GOLDEN: &[u8] = include_bytes!("../../../guest/mfdenormal.golden");
 
-/// 待つ x87 の例外 (非正規化数の相手) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号)。
-pub const MFDENORMAL_EXIT: u32 = 0xC000_008D;
+/// 待つ x87 の例外 (非正規化数の相手) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号。
+/// Windows は非正規化数の相手を無効な演算と同じ STATUS_FLOAT_INVALID_OPERATION にする)。
+pub const MFDENORMAL_EXIT: u32 = 0xC000_0090;
 
 /// 待つ x87 の例外 (上位桁あふれ) の縦断シナリオのゲスト (`guest/mfoverflow.c`)。
 pub const MFOVERFLOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mfoverflow.exe"));

@@ -311,7 +311,6 @@ sake::memory memory::accesses_are_whole_or_change_nothing
 sake::memory memory::backings_count_what_they_hold
 sake::messages messages::taking_follows_the_windows_order
 sake::mf mf::any_working_host_matches_windows
-sake::mf mf::every_guest_ends_with_its_own_exception
 sake::mf mf::the_default_host_matches_windows
 sake::mmtimer mmtimer::any_working_host_matches_windows
 sake::mmtimer mmtimer::the_default_host_matches_windows

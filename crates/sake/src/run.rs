@@ -18,7 +18,7 @@ use crate::host::{Host, InputEvent, Output};
 use crate::mem::Backings;
 use crate::pe;
 use crate::win::error::{
-    STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_DIVIDE_BY_ZERO,
+    STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DIVIDE_BY_ZERO,
     STATUS_FLOAT_INEXACT_RESULT, STATUS_FLOAT_INVALID_OPERATION, STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK,
     STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
@@ -158,27 +158,33 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 }
 
 /// 待っていた隠していない x87 の例外 (#MF) の例外の番号。Windows は一つの番号だけを選ぶ: 無効な演算
-/// (SF も立っていればスタックの誤り)、0 での割り算、非正規化数の相手、上位桁あふれ、下位桁あふれ、
-/// 不正確の順 (guest/mf*.c の golden)。
+/// (SF も立っていればスタックの誤り)、0 での割り算、非正規化数の相手 (無効な演算と同じ番号)、上位桁あふれ、
+/// 下位桁あふれ、不正確の順 (guest/mf*.c を Windows 実機で動かした終了コード)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK)。待つ例外が無ければ不正確と同じ @test(the_default_host_matches_windows)
+/// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK、非正規化数の相手は STATUS_FLOAT_INVALID_OPERATION)。待つ例外が無ければ不正確と同じ @test(the_default_host_matches_windows)
 fn float_status(pending: FloatPending) -> u32 {
-    let has = |exception: Exceptions| pending.unmasked.contains(exception);
-    if has(Exceptions::INVALID) {
-        if pending.stack_fault { STATUS_FLOAT_STACK_CHECK } else { STATUS_FLOAT_INVALID_OPERATION }
-    } else if has(Exceptions::ZERO_DIVIDE) {
-        STATUS_FLOAT_DIVIDE_BY_ZERO
-    } else if has(Exceptions::DENORMAL) {
-        STATUS_FLOAT_DENORMAL_OPERAND
-    } else if has(Exceptions::OVERFLOW) {
-        STATUS_FLOAT_OVERFLOW
-    } else if has(Exceptions::UNDERFLOW) {
-        STATUS_FLOAT_UNDERFLOW
-    } else {
-        STATUS_FLOAT_INEXACT_RESULT
+    let unmasked = pending.unmasked;
+    if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {
+        return STATUS_FLOAT_STACK_CHECK;
     }
+    if unmasked.contains(Exceptions::INVALID) {
+        return STATUS_FLOAT_INVALID_OPERATION;
+    }
+    if unmasked.contains(Exceptions::ZERO_DIVIDE) {
+        return STATUS_FLOAT_DIVIDE_BY_ZERO;
+    }
+    if unmasked.contains(Exceptions::DENORMAL) {
+        return STATUS_FLOAT_INVALID_OPERATION;
+    }
+    if unmasked.contains(Exceptions::OVERFLOW) {
+        return STATUS_FLOAT_OVERFLOW;
+    }
+    if unmasked.contains(Exceptions::UNDERFLOW) {
+        return STATUS_FLOAT_UNDERFLOW;
+    }
+    STATUS_FLOAT_INEXACT_RESULT
 }
 
 /// 実行器の停止を、ゲストの中の例外にする。対応範囲に無いものは `Err`。
