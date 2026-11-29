@@ -1,7 +1,7 @@
 //! x87 の命令 (D8 から DF) の解読。
 //!
-//! Intel SDM が定めない番号 (予約) は、実機の振る舞いを確かめていないので対応範囲の外とする
-//! ([`DecodeError::Unsupported`])。広く知られた別名 (DC D0+i = FCOM、DF D0+i = FSTP など) は
+//! Intel SDM が定めない番号 (予約) は、実機と同じく定義されていない命令 (#UD、[`DecodeError::Invalid`]) とする
+//! (x86-oracle の reserved_x87_encodings_raise_invalid_opcode が実機で確かめる。0x66 つきも同じ)。広く知られた別名 (DC D0+i = FCOM、DF D0+i = FSTP など) は
 //! 本来の命令として読む。
 
 use crate::f80::{Function, Integer, Math};
@@ -14,7 +14,7 @@ use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 ///
 /// # 契約
 /// - 前: `cur` は接頭辞と番号 `opcode` (D8 から DF) を読み終えた位置 @caller
-/// - 拒む: ModRM を読めなければ `u8` と同じ誤り、扱わない命令と予約の番号は `Unsupported`
+/// - 拒む: ModRM を読めなければ `u8` と同じ誤り、予約の番号は `Invalid`
 /// - 後: x87 の命令の意味 (メモリの形か、レジスタの形)
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
@@ -41,7 +41,7 @@ fn arith_or_compare(reg: u8, src: Operand) -> X87 {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 予約の番号は `Unsupported`
+/// - 拒む: 予約の番号は `Invalid`
 /// - 後: 番号 `opcode` と reg の欄 `reg` のメモリ `mem` を相手とする x87 の命令
 fn memory(opcode: u8, reg: u8, mem: crate::inst::MemRef, prefixes: &Prefixes) -> Result<X87, DecodeError> {
     let real = |real| Operand::Real(mem, real);
@@ -82,13 +82,13 @@ fn memory(opcode: u8, reg: u8, mem: crate::inst::MemRef, prefixes: &Prefixes) ->
         (0xDF, 6) => store(Operand::Bcd(mem), true, false),
         (0xDF, 7) => store(int(Integer::I64), true, false),
         // 予約 (D9 /1、DB /4・/6、DD /5)。
-        _ => return Err(DecodeError::Unsupported),
+        _ => return Err(DecodeError::Invalid),
     })
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 扱わない形と予約の番号は `Unsupported`
+/// - 拒む: 扱わない形と予約の番号は `Invalid`
 /// - 後: 番号 `opcode`、reg の欄 `reg`、ST(`i`) を相手とする x87 の命令
 fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
     let st = Operand::St(i);
@@ -100,13 +100,13 @@ fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
         (0xD8, 3) | (0xDC, 3) | (0xDE, 2) => compare(1, false),
         (0xD8, _) => match Arith::from_bits(reg) {
             Some(op) => X87::Arith { op, src: st },
-            None => return Err(DecodeError::Unsupported),
+            None => return Err(DecodeError::Invalid),
         },
         (0xDC | 0xDE, _) => match Arith::from_bits(reg) {
             Some(op) => X87::ArithTo { op: op.reversed(), dst: i, pop: opcode == 0xDE },
             None => match (opcode, i) {
                 (0xDE, 1) => compare(2, false),
-                _ => return Err(DecodeError::Unsupported),
+                _ => return Err(DecodeError::Invalid),
             },
         },
         (0xD9, 0) => X87::Load(st),
@@ -127,7 +127,7 @@ fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
             0 | 1 | 4 => X87::Legacy,
             2 => X87::ClearExceptions,
             3 => X87::Init,
-            _ => return Err(DecodeError::Unsupported),
+            _ => return Err(DecodeError::Invalid),
         },
         (0xDB, 5) => X87::CompareFlags { src: i, pop: false, unordered: true },
         (0xDB, 6) => X87::CompareFlags { src: i, pop: false, unordered: false },
@@ -140,7 +140,7 @@ fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
         (0xDF, 4) if i == 0 => X87::StoreStatus(StatusTo::Ax),
         (0xDF, 5) => X87::CompareFlags { src: i, pop: true, unordered: true },
         (0xDF, 6) => X87::CompareFlags { src: i, pop: true, unordered: false },
-        _ => return Err(DecodeError::Unsupported),
+        _ => return Err(DecodeError::Invalid),
     })
 }
 
@@ -148,7 +148,7 @@ fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 予約の番号は `Unsupported`
+/// - 拒む: 予約の番号は `Invalid`
 /// - 後: D9 のレジスタの形のうち reg の欄が 2 と 4 から 7 の命令 (ModRM の下位 3 ビット `i` が決める)
 fn d9(reg: u8, i: u8) -> Result<X87, DecodeError> {
     Ok(match (reg, i) {
@@ -181,6 +181,6 @@ fn d9(reg: u8, i: u8) -> Result<X87, DecodeError> {
         (7, 6) => X87::Trig(Function::Sin),
         (7, 7) => X87::Trig(Function::Cos),
         // 予約。
-        _ => return Err(DecodeError::Unsupported),
+        _ => return Err(DecodeError::Invalid),
     })
 }

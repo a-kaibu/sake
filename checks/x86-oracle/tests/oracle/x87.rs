@@ -74,7 +74,7 @@ fn instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
                     return (bytes, op);
                 }
             }
-            Ok(_) | Err(DecodeError::Unsupported) => {}
+            Ok(_) | Err(DecodeError::Unsupported | DecodeError::Invalid) => {}
             Err(other) => panic!("{bytes:02x?}: {other:?}"),
         }
     }
@@ -110,7 +110,7 @@ fn d9_instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
                     return (bytes, op);
                 }
             }
-            Err(DecodeError::Unsupported) => {}
+            Err(DecodeError::Unsupported | DecodeError::Invalid) => {}
             Err(other) => panic!("{bytes:02x?}: {other:?}"),
         }
     }
@@ -306,5 +306,53 @@ proptest! {
             static NATIVE: std::cell::RefCell<Native> = std::cell::RefCell::new(Native::new());
         }
         NATIVE.with(|native| check(seed, &mut native.borrow_mut(), d9_instruction))?;
+    }
+}
+
+/// 予約の番号 (Intel SDM が定めない D8 から DF の形) は、実機でも定義されていない命令 (#UD、SIGILL) になる。
+/// 全てのレジスタの形と、reg の欄ごとのメモリの形 (`[ebx + disp8]`) を、0x66 の有る無しで一つずつ別のプロセスで
+/// 実行し、参照実行器の解読が Invalid になることと実機が SIGILL で止まることが一致するか確かめる。
+#[test]
+fn reserved_x87_encodings_raise_invalid_opcode_on_the_real_cpu() {
+    let mut native = Native::new();
+    let ebx = native.scratch_addr() + (PAGE as u32) / 2;
+    let mut mismatches = Vec::new();
+    for prefixed in [false, true] {
+        for opcode in 0xD8u8..=0xDF {
+            for modrm in (0u8..=0xFF).filter(|modrm| *modrm >= 0xC0 || *modrm & 0xC7 == 0x43) {
+                let mut bytes = if prefixed { vec![0x66] } else { Vec::new() };
+                bytes.extend_from_slice(&[opcode, modrm]);
+                if modrm < 0xC0 {
+                    bytes.push(0);
+                }
+                let invalid = matches!(decode(&bytes, CODE), Err(DecodeError::Invalid));
+                let illegal = raises_sigill(&mut native, &bytes, ebx);
+                if invalid != illegal {
+                    mismatches.push(format!("{bytes:02x?}: 参照 {invalid}、実 CPU {illegal}"));
+                }
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "#UD が実機と違う: {mismatches:?}");
+}
+
+/// 命令 `bytes` を別のプロセスで実行し、SIGILL で止まったか。
+fn raises_sigill(native: &mut Native, bytes: &[u8], ebx: u32) -> bool {
+    // 例外は全て隠した初めの状態 (FNINIT) で、メモリのオペランドは scratch の中。
+    let mut program = vec![0xDB, 0xE3];
+    program.extend_from_slice(bytes);
+    // SAFETY: 子のプロセスは命令を一つ実行して終わるだけで、親の状態に触れない。
+    unsafe {
+        let child = libc::fork();
+        assert!(child >= 0, "fork できない");
+        if child == 0 {
+            let mut regs = [0u32; 8];
+            regs[3] = ebx;
+            native.run(&program, &mut State { regs, flags: 2 });
+            libc::_exit(0);
+        }
+        let mut status = 0;
+        libc::waitpid(child, &mut status, 0);
+        libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGILL
     }
 }

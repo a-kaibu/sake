@@ -129,7 +129,11 @@ pub fn x87_opcodes(repo: &Repo, report: &mut Report) {
             report.add(DECODE, 1, format!("{name} (`{arm}`) を解読しない: Intel SDM の定める x87 の命令は全て実機に合わせて実行する"));
         }
     }
+    if let Some(line) = decode.lines().position(|line| line.contains("DecodeError::Unsupported")) {
+        report.add(DECODE, line.saturating_add(1), "x87 の命令を対応範囲の外にしている: 予約の番号は実機と同じく #UD (DecodeError::Invalid)、他は全て実行する");
+    }
     report.keeps(repo, &[
+        (ORACLE, "fn reserved_x87_encodings_raise_invalid_opcode_on_the_real_cpu(", "予約の番号が実機でも #UD になるかを確かめない"),
         (ORACLE, "fn d9_register_instructions_match_the_real_cpu(", "D9 E0 から FF の命令は全体の 1/800 ほどしか選ばれず、値の境目を確かめられない"),
         (ORACLE, "let trig = matches!(op, X87::Trig(_) | X87::Math(_));", "厳密な命令の値まで最後のビットの一つ分の差を許してしまう"),
         (ORACLE, "if matches!((opcode, reg), (0xD9 | 0xDD, 4 | 6)) && rng.chance() {", "0x66 つきの 16 ビットの形の環境と状態を実機と比べない"),
@@ -146,6 +150,11 @@ fn unsaved(repo: &mut Repo) {
     repo.edit(DECODE, |text| text.replace(&["(0xDD, 6) => ", "X87::Save(mem, layout),\n"].concat(), ""));
 }
 
+/// 自己試験: 予約の番号を対応範囲の外に戻す。
+fn reserved_unsupported(repo: &mut Repo) {
+    repo.edit(DECODE, |text| text.replacen(&["Err(DecodeError::", "Invalid)"].concat(), "Err(DecodeError::Unsupported)", 1));
+}
+
 /// 自己試験: 剰余の値まで一つ分の差を許す。
 fn lenient(repo: &mut Repo) {
     repo.edit(ORACLE, |text| text.replace(&["X87::Trig(_) | ", "X87::Math(_))"].concat(), "X87::Trig(_) | X87::Math(_) | X87::Remainder { .. })"));
@@ -157,12 +166,12 @@ fn unfocused(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const OPCODE_BREAKS: [fn(&mut Repo); 4] = [unscaled, unsaved, lenient, unfocused];
+pub(crate) const OPCODE_BREAKS: [fn(&mut Repo); 5] = [unscaled, unsaved, reserved_unsupported, lenient, unfocused];
 
 /// 規則。
 pub(crate) const OPCODE_RULE: Rule = Rule {
     id: "x87-opcodes",
-    about: "Intel SDM の定める x87 の命令を全て解読し、差分試験が D9 E0 から FF と 16 ビットの形の環境を選び、一つ分の差は超越関数だけに許す",
+    about: "Intel SDM の定める x87 の命令を全て解読して予約の番号は実機と同じく #UD にし、差分試験が D9 E0 から FF と 16 ビットの形の環境を選び、一つ分の差は超越関数だけに許す",
     check: x87_opcodes,
     breaks: &OPCODE_BREAKS,
 };
