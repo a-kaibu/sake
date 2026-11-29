@@ -139,11 +139,11 @@ mod audio {
             for op in ops {
                 match op {
                     Op::Write(frames) => {
-                        device.advance(now);
+                        let (_, settled) = device.advance(now);
                         let len = frames.wrapping_mul(u32::from(pcm.block()));
                         written = written.wrapping_add(u64::from(len));
                         queue.push_back((next_header, written));
-                        device.write(next_header, next_header.wrapping_mul(16), len, now);
+                        device.write(next_header, next_header.wrapping_mul(16), len, settled);
                         next_header = next_header.wrapping_add(1);
                     }
                     Op::Advance(nanos) => {
@@ -154,14 +154,14 @@ mod audio {
                         if let Some(due) = due.filter(|due| *due <= target && due.nanos() > now.nanos()) {
                             // 期限の 1 ns 前には先頭は返らず、期限には返る。
                             let mut probe = device.clone();
-                            let early = probe.advance(Instant::from_nanos(due.nanos().wrapping_sub(1)));
+                            let (early, _) = probe.advance(Instant::from_nanos(due.nanos().wrapping_sub(1)));
                             prop_assert!(!early.done.contains(&queue[0].0));
                             let mut probe = device.clone();
-                            let on_time = probe.advance(due);
+                            let (on_time, _) = probe.advance(due);
                             prop_assert_eq!(on_time.done.first().copied(), Some(queue[0].0));
                         }
                         now = target;
-                        let progress = device.advance(now);
+                        let (progress, _) = device.advance(now);
                         let after = device.position(now);
                         prop_assert!(after >= before);
                         prop_assert!(after <= written);
@@ -187,25 +187,26 @@ mod audio {
                         }
                     }
                     Op::Pause => {
-                        let progress = device.advance(now);
+                        let (progress, settled) = device.advance(now);
                         for header in progress.done {
                             prop_assert_eq!(Some(header), queue.pop_front().map(|(h, _)| h));
                         }
                         last = device.position(now);
-                        device.pause(now);
+                        prop_assert_eq!(settled.at(), now);
+                        device.pause(settled);
                         prop_assert_eq!(device.position(now), last);
                     }
                     Op::Restart => {
-                        let progress = device.advance(now);
+                        let (progress, settled) = device.advance(now);
                         for header in progress.done {
                             prop_assert_eq!(Some(header), queue.pop_front().map(|(h, _)| h));
                         }
                         last = device.position(now);
-                        device.restart(now);
+                        device.restart(settled.at());
                         prop_assert_eq!(device.position(now), last);
                     }
                     Op::Reset => {
-                        let progress = device.advance(now);
+                        let (progress, _) = device.advance(now);
                         for header in progress.done {
                             prop_assert_eq!(Some(header), queue.pop_front().map(|(h, _)| h));
                         }
@@ -226,7 +227,8 @@ mod audio {
             let mut device = Device::new(pcm);
             let len = frames.wrapping_mul(u32::from(pcm.block()));
             let at = Instant::from_nanos(start);
-            device.write(1, 0x1000, len, at);
+            let (_, settled) = device.advance(at);
+            device.write(1, 0x1000, len, settled);
             let expected = u64::try_from(u128::from(nanos).wrapping_mul(u128::from(pcm.rate())).wrapping_div(1_000_000_000)).unwrap().wrapping_mul(u64::from(pcm.block()));
             prop_assert_eq!(device.position(Instant::from_nanos(start.wrapping_add(nanos))), expected.min(u64::from(len)));
         }

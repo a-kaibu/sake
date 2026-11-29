@@ -18,4 +18,3 @@ crates/sake/src/win/mod.rs
 crates/sake/src/win/user/input.rs
 crates/sake/src/win/user/mod.rs
 crates/sake/src/win/winmm/api.rs
-crates/sake/src/win/winmm/device.rs

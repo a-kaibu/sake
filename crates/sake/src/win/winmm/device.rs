@@ -34,6 +34,11 @@ const WAVE_FORMAT_PCM: u16 = 1;
 
 impl Pcm {
     /// WAVEFORMATEX の値から。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: PCM でない、チャンネルか周波数が 0、8・16 以外のビット数、ブロックか平均のバイト数が形式と合わなければ `Bad`。3 チャンネル以上は `Unsupported` @test(formats_are_checked)
+    /// - 後: その形式 @test(formats_are_checked)
     pub fn new(tag: u16, channels: u16, rate: u32, avg: u32, block: u16, bits: u16) -> Result<Pcm, FormatError> {
         if tag != WAVE_FORMAT_PCM || channels == 0 || rate == 0 || !matches!(bits, 8 | 16) {
             return Err(FormatError::Bad);
@@ -49,36 +54,60 @@ impl Pcm {
     }
 
     /// サンプリング周波数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: サンプリング周波数 @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
     pub const fn rate(self) -> u32 {
         self.rate
     }
 
     /// チャンネル数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: チャンネル数 @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn channels(self) -> u16 {
         self.channels
     }
 
     /// 一サンプルのビット数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 一サンプルのビット数 @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn bits(self) -> u16 {
         self.bits
     }
 
     /// 一フレームのバイト数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 一フレームのバイト数 (チャンネル数 × ビット数 / 8) @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
     pub const fn block(self) -> u16 {
         self.block
     }
 
     /// `nanos` の間に消費するバイト数 (整数のフレーム)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `nanos` の間に鳴る整数のフレームのバイト数 (切り捨て、u64 の上限で止まる)
     fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
         u64::try_from(frames.saturating_mul(u128::from(self.block))).unwrap_or(u64::MAX)
     }
 
     /// `bytes` を消費し終えるまでのナノ秒 (切り上げ)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `bytes` を鳴らし終えるまでのナノ秒 (フレームへ切り上げ、時間も切り上げ、u64 の上限で止まる)。`bytes_in` で戻せば `bytes` 以上
     fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));
         let nanos = frames.saturating_mul(NANOS).div_ceil(u128::from(self.rate));
@@ -130,6 +159,23 @@ pub struct Progress {
     pub done: Vec<u32>,
 }
 
+/// [`Device::advance`] で進めた時刻。[`Device::write`]・[`Device::pause`] はこれを受け取るので、
+/// 進め忘れは型の誤りになる。装置の外では作れない。
+#[derive(Debug, PartialEq, Eq)]
+pub struct Settled {
+    at: Instant,
+}
+
+impl Settled {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 進めた時刻 @test(the_device_follows_the_clock)
+    #[must_use]
+    pub const fn at(&self) -> Instant {
+        self.at
+    }
+}
+
 /// 一つの出力装置。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Device {
@@ -144,36 +190,60 @@ pub struct Device {
 
 impl Device {
     /// 開いたばかりの装置 (位置 0、鳴らすものが無い)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 位置 0 で止まり、列が空の装置 @test(the_device_follows_the_clock)
     #[must_use]
     pub fn new(pcm: Pcm) -> Device {
         Device { pcm, clock: Clock::Starved { at: 0 }, queue: VecDeque::new(), written: 0, reported: 0 }
     }
 
     /// 形式。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 開いたときの形式 @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn pcm(&self) -> Pcm {
         self.pcm
     }
 
     /// 時計の状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 時計の状態 (鳴っている、鳴らすものが無くて止まった、一時停止) @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn clock(&self) -> Clock {
         self.clock
     }
 
     /// 列に残っているバッファがあるか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 列に返っていないバッファがあるか @test(the_device_follows_the_clock)
     #[must_use]
     pub fn busy(&self) -> bool {
         !self.queue.is_empty()
     }
 
     /// `header` が列にあるか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `header` が列にあるか @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn queued(&self, header: u32) -> bool {
         self.queue.iter().any(|entry| entry.header == header)
     }
 
     /// 時刻 `now` の位置。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 鳴っていれば、基の位置に経った時間の整数のフレームを足し、書いた量で止めた位置。止まっていれば止めた位置 @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
     pub fn position(&self, now: Instant) -> u64 {
         match self.clock {
@@ -185,8 +255,14 @@ impl Device {
         }
     }
 
-    /// 時刻 `now` まで進める: 鳴らした区間と返るバッファ。列が空になれば止まる。
-    pub fn advance(&mut self, now: Instant) -> Progress {
+    /// 時刻 `now` まで進める: 鳴らした区間と返るバッファと、進めた印。列が空になれば止まる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `now` の位置まで、まだ知らせていない鳴らした区間を列の順に返し、鳴らし終えたバッファを列から外して返す。書いた量まで鳴らし終えれば止まる @test(the_device_follows_the_clock)
+    /// - 変える: self.clock, self.queue, self.reported
+    /// - 順序: 鳴らした区間を集めてから、終えたバッファを列の頭から外す @test(the_device_follows_the_clock)
+    pub fn advance(&mut self, now: Instant) -> (Progress, Settled) {
         let position = self.position(now);
         let mut progress = Progress::default();
         for entry in &self.queue {
@@ -208,12 +284,18 @@ impl Device {
         {
             self.clock = Clock::Starved { at: position };
         }
-        progress
+        (progress, Settled { at: now })
     }
 
-    /// バッファを列の終わりへ足す (先に [`Device::advance`] で `now` まで進めておく)。
+    /// バッファを列の終わりへ足す (先に [`Device::advance`] で進めた印を渡す)。
     /// 空で止まっていたなら、今から鳴り始める。
-    pub fn write(&mut self, header: u32, data: u32, len: u32, now: Instant) {
+    ///
+    /// # 契約
+    /// - 前: [`Device::advance`] で進めてある @type
+    /// - 後: バッファを列の終わりへ足し、書いた量を伸ばす。鳴らすものが無くて止まっていたなら `now` から鳴り始める @test(the_device_follows_the_clock)
+    /// - 変える: self.clock, self.queue, self.written
+    pub fn write(&mut self, header: u32, data: u32, len: u32, settled: Settled) {
+        let now = settled.at;
         let start = self.written;
         self.written = start.saturating_add(u64::from(len));
         self.queue.push_back(Queued { header, data, start, end: self.written });
@@ -224,12 +306,22 @@ impl Device {
         }
     }
 
-    /// 一時停止 (先に `now` まで進めておく)。
-    pub fn pause(&mut self, now: Instant) {
-        self.clock = Clock::Paused { at: self.position(now) };
+    /// 一時停止 (先に [`Device::advance`] で進めた印を渡す)。
+    ///
+    /// # 契約
+    /// - 前: [`Device::advance`] で進めてある @type
+    /// - 後: `now` の位置で一時停止する @test(the_device_follows_the_clock)
+    /// - 変える: self.clock
+    pub fn pause(&mut self, settled: Settled) {
+        self.clock = Clock::Paused { at: self.position(settled.at) };
     }
 
     /// 一時停止を解く。列が空なら、送られるまで止まったまま。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 一時停止なら、書いた量が残っていれば `now` から鳴り始め、残っていなければ止まったままにする。他は何もしない @test(the_device_follows_the_clock)
+    /// - 変える: self.clock
     pub fn restart(&mut self, now: Instant) {
         if let Clock::Paused { at } = self.clock {
             self.clock = if self.written > at { Clock::Playing { anchor: now, base: at } } else { Clock::Starved { at } };
@@ -237,6 +329,11 @@ impl Device {
     }
 
     /// 列の全てのバッファを返し、位置を 0 にする。一時停止の状態は保つ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 列の全てのバッファを列の順に返し、位置と書いた量を 0 にする。一時停止は保ち、他は止まる @test(the_device_follows_the_clock)
+    /// - 変える: self.clock, self.queue, self.reported, self.written
     pub fn reset(&mut self) -> Vec<u32> {
         let done = self.queue.drain(..).map(|entry| entry.header).collect();
         self.clock = match self.clock {
@@ -249,6 +346,11 @@ impl Device {
     }
 
     /// 次にバッファが返る時刻。鳴っていなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 鳴っていないか列が空なら `None`
+    /// - 後: 列の頭のバッファを鳴らし終える時刻 @test(the_device_follows_the_clock)
     #[must_use]
     pub fn next_due(&self) -> Option<Instant> {
         let Clock::Playing { anchor, base } = self.clock else { return None };

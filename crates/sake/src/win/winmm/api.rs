@@ -2,7 +2,7 @@
 
 use kome::{Deadline, Interruptible, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
 
-use super::device::{Device, FormatError, Pcm};
+use super::device::{Device, FormatError, Pcm, Settled};
 use super::{Notify, Wave};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
@@ -204,10 +204,10 @@ fn deliver(win: &mut Windows, env: &mut Env<'_>, handle: u32, notify: Notify, me
 
 /// 装置を今まで進め、鳴らした音をホストへ渡し、返ったバッファに印を付けて通知する。
 /// 手続きの通知は通知のスレッドの列へ積み、そのスレッドを起こす。
-fn settle(win: &mut Windows, env: &mut Env<'_>, handle: u32) -> Result<(), End> {
+fn settle(win: &mut Windows, env: &mut Env<'_>, handle: u32) -> Result<Settled, End> {
     let now = env.kernel.now();
     let wave = win.winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?;
-    let progress = wave.device.advance(now);
+    let (progress, settled) = wave.device.advance(now);
     let (notify, wake) = (wave.notify, wave.wake);
     for (data, len) in progress.played {
         let mut bytes = vec![0u8; host_len(len)];
@@ -226,7 +226,7 @@ fn settle(win: &mut Windows, env: &mut Env<'_>, handle: u32) -> Result<(), End> 
             deliver(win, env, handle, notify, WOM_DONE, header)?;
         }
     }
-    Ok(())
+    Ok(settled)
 }
 
 /// 返ったバッファの dwFlags: WHDR_DONE を立て、WHDR_INQUEUE を下ろす。
@@ -321,7 +321,7 @@ fn wave_out_write(win: &mut Windows, env: &mut Env<'_>, _: At, [handle, addr, si
     if flags & (WHDR_BEGINLOOP | WHDR_ENDLOOP) != 0 {
         return Err(unsupported(API, "WHDR_BEGINLOOP・WHDR_ENDLOOP (繰り返し)"));
     }
-    settle(win, env, handle)?;
+    let settled = settle(win, env, handle)?;
     let wave = win.winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?;
     if wave.device.queued(addr) {
         return Err(unsupported(API, "列にあるバッファをもう一度送る"));
@@ -331,21 +331,19 @@ fn wave_out_write(win: &mut Windows, env: &mut Env<'_>, _: At, [handle, addr, si
         return Err(unsupported(API, "フレームの倍数でない長さ"));
     }
     set_flags(win, env, API, addr, (flags | WHDR_INQUEUE) & !WHDR_DONE)?;
-    let now = env.kernel.now();
-    win.winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?.device.write(addr, data, len, now);
+    win.winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?.device.write(addr, data, len, settled);
     wake(win, env, handle)?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }
 
 /// 一時停止・再開・リセットの共通の形。
-fn control(win: &mut Windows, env: &mut Env<'_>, handle: u32, change: fn(&mut Device, kome::Instant) -> Vec<u32>) -> Result<Reply, End> {
+fn control(win: &mut Windows, env: &mut Env<'_>, handle: u32, change: fn(&mut Device, Settled) -> Vec<u32>) -> Result<Reply, End> {
     if let Err(reply) = wave_of(win, handle) {
         return Ok(reply);
     }
-    settle(win, env, handle)?;
-    let now = env.kernel.now();
+    let settled = settle(win, env, handle)?;
     let wave = win.winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?;
-    let done = change(&mut wave.device, now);
+    let done = change(&mut wave.device, settled);
     let notify = wave.notify;
     for header in done {
         mark_done(win, env, header)?;
@@ -360,15 +358,15 @@ fn control(win: &mut Windows, env: &mut Env<'_>, handle: u32, change: fn(&mut De
 }
 
 fn wave_out_pause(win: &mut Windows, env: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    control(win, env, handle, |device, now| {
-        device.pause(now);
+    control(win, env, handle, |device, settled| {
+        device.pause(settled);
         Vec::new()
     })
 }
 
 fn wave_out_restart(win: &mut Windows, env: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    control(win, env, handle, |device, now| {
-        device.restart(now);
+    control(win, env, handle, |device, settled| {
+        device.restart(settled.at());
         Vec::new()
     })
 }
