@@ -80,6 +80,8 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     returned_idle: bool,
     /// プロファイラーの標本が戻り先を探す、置いたイメージの基底と大きさ (数が変わったら読み直す)。
     images: Vec<(u32, u32)>,
+    /// 実行器が計測器を持つか (作ったときに一度だけ聞く。持たなければ枠の出入りは何もしない)。
+    metering: bool,
 }
 
 /// 出力の渡し方。
@@ -226,6 +228,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let mut executor = executor;
         executor.begin();
         let region = executor.region();
+        let metering = executor.meter().is_some();
         let instance = host.begin();
         let kernel = match Kernel::new(instance, options.limits) {
             Ok(kernel) => kernel,
@@ -249,6 +252,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             delivery,
             returned_idle: false,
             images: Vec::new(),
+            metering,
         };
         let open = runtime.enter(Frame::Phase(Phase::Start));
         let started = runtime.start(image, program);
@@ -589,11 +593,13 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             ThreadFate::Servicing => {}
         }
         let steps = ran.steps;
+        let service = self.enter(Frame::Phase(Phase::Service));
+        // 入口の名前を引くのは計るときだけ (計らなければ枠に入らないので、名前は使わない)。
         let frame = match ran.exit {
-            Exit::Gate(addr) => win.gate_frame(addr),
+            Exit::Gate(addr) if self.metering => win.gate_frame(addr),
+            Exit::Gate(_) => Frame::Gate(sake_meter::Gate::Unknown),
             Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => Frame::Phase(Phase::Exception),
         };
-        let service = self.enter(Frame::Phase(Phase::Service));
         let open = self.enter(frame);
         let mut env = self.env();
         let serviced = match ran.exit {

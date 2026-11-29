@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::rules::CI;
+use crate::rules::{CI, CPU_MANIFEST, SAKE_MANIFEST, VM_RS};
 use crate::{Repo, Report, Rule, arch, contract, exceptions};
 
 /// ワークスペースの外 (checks/) の unsafe は、docs/exceptions.toml の例外がある所だけ。
@@ -63,6 +63,18 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
             let pattern = code.contains("if let (") || code.contains("match (");
             if pattern && code.contains(", &mut ") {
                 report.add(path, line, "可変の借りを含む組の型紙は Flux が止まる: 条件を分けて `matches!(..) && let Some(..) = x.as_mut()` にする");
+            }
+        }
+    }
+    // 他の crate の `Bus` のメモリの読み (`bus.fetch(..)`・`bus.load(..)`) の結果を `.ok()`・`.is_err()`・`.is_ok()` で
+    // 読むと、その関数の検査が内部の誤りで止まる (sake-cpu の中の同じ書き方は通る)。計測器の借り
+    // (`meter()` の `Option<&mut dyn Meter>`) を閉包 (`and_then`・`map`) で読むのも同じ。
+    for (path, text) in contract::scope(repo).into_iter().filter(|(path, _)| !path.starts_with("crates/sake-cpu/")) {
+        for (line, code) in arch::code_lines(text) {
+            let read = [".fetch(", ".load("].iter().any(|call| code.contains(call)) && [").ok()", ").is_err()", ").is_ok()"].iter().any(|then| code.contains(then));
+            let lent = [".meter().and_then(", ".meter().map("].iter().any(|then| code.contains(then));
+            if read || lent {
+                report.add(path, line, "他の crate の Bus の読みや計測器の借りの結果を `.ok()`・`.is_err()`・閉包で読むと Flux が止まる: `match` で `Ok`・`Err` (`Some`・`None`) を見る");
             }
         }
     }
@@ -264,3 +276,19 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(SMT_HARNESS, |text| text.replace("queries.chunks(size)", "queries.chunks(queries.len().max(1))")),
     ],
 };
+
+/// 自己試験の壊し方。
+pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
+        |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/flux.sh", "run: echo flux")),
+        |repo| repo.edit(FLUX_SH, |text| text.replace(&["s/^    if count == 0 {$/    if count == 3", "2 {/"].concat(), "s/    let count = count % 32;/    let count = count \\& 31;/")),
+        |repo| repo.edit(CPU_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
+        |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
+        |repo| repo.edit("crates/sake-wasmi/Cargo.toml", |text| text.replace("\n[package.metadata.flux]\nenabled = true\n", "\n")),
+        |repo| repo.append(VM_RS, &["#[flux_rs::tru", "sted]\nfn unchecked() {}"].concat()),
+        |repo| repo.append("crates/sake/src/mem.rs", &["pub struct Held(Box<d", "yn sake_wasm::region::Region>);"].concat()),
+        |repo| repo.append("crates/sake-wasm/src/region.rs", &["pub fn shared(r: VecRegion) -> std::rc::Rc<d", "yn Region> { std::rc::Rc::new(r) }"].concat()),
+        |repo| repo.edit("crates/sake/src/win/user/cursor.rs", |text| text.replacen("#[derive(Debug, PartialEq, Eq)]\npub struct Cursor {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Cursor {", 1)),
+        |repo| repo.edit("crates/sake-node/src/host.rs", |text| text.replace("if matches!(stream, Stream::Out)\n            && let Some(bench) = self.bench.as_mut()\n", &["if let (Stream::Out, Some(bench)) = (stream, &mu", "t self.bench)\n"].concat())),
+        |repo| repo.edit("crates/sake/src/run/sample.rs", |text| text.replacen("    match bus.load(addr, &mut word) {\n        Ok(()) => Some(u32::from_le_bytes(word)),\n        Err(_) => None,\n    }", &["    bus.load(addr, &mut word)", ".ok()?;\n    Some(u32::from_le_bytes(word))"].concat(), 1)),
+        |repo| repo.edit("crates/sake/src/run/metered.rs", |text| text.replacen("        match self.executor.meter() {\n            Some(meter) => meter.sampling(),\n            None => None,\n        }", &["        self.executor.meter()", ".and_then(|meter| meter.sampling())"].concat(), 1)),
+];

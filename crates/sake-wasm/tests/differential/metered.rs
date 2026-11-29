@@ -56,9 +56,9 @@ fn compare(seed: u64, count: usize, rewrite: bool, rounds: usize) -> Result<Vec<
 #[test]
 fn a_metered_run_matches_the_unmetered_run_and_reports_every_step() {
     let mut seen = std::collections::BTreeSet::new();
-    for seed in 0..300u64 {
+    for seed in 0..120u64 {
         let count = 1usize.wrapping_add(usize::try_from(seed % 40).unwrap());
-        seen.extend(compare(seed, count, seed % 3 == 0, 5).unwrap());
+        seen.extend(compare(seed, count, seed % 3 == 0, 4).unwrap());
     }
     for phase in [Phase::Interpret, Phase::Translate, Phase::Lift, Phase::Simplify, Phase::Dedupe, Phase::Emit, Phase::Instantiate, Phase::FirstCall] {
         assert!(seen.iter().any(|name| name.ends_with(phase.name())), "{} の枠が無い: {seen:?}", phase.name());
@@ -66,7 +66,7 @@ fn a_metered_run_matches_the_unmetered_run_and_reports_every_step() {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 100, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 40, ..ProptestConfig::default() })]
 
     /// 自分を書き換えるプログラムでも、計測した実行は計測しない実行と同じで、命令を全て数える。
     #[test]

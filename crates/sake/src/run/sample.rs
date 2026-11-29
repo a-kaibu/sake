@@ -37,29 +37,65 @@ const MAX_CALL: usize = 7;
 pub(crate) fn call_before<B: Bus>(bus: &mut B, ret: u32) -> Option<(u32, Option<u32>)> {
     let mut bytes = [0u8; MAX_CALL];
     let start = ret.checked_sub(7)?;
-    bus.fetch(start, &mut bytes).ok()?;
-    // 短い順に見る (長い方の途中のバイトが短い call に見えることはあるが、どれも戻り先で終わる call)。
-    for len in 2..=MAX_CALL {
-        let Some(code) = bytes.get(MAX_CALL.saturating_sub(len)..) else { continue };
-        let width = u32::try_from(len).ok()?;
-        let at = ret.wrapping_sub(width);
-        let Ok(inst) = decode(code, at) else { continue };
-        if usize::from(inst.len) != len {
-            continue;
-        }
-        if let Op::Call { target } = inst.op {
-            let entry = match target {
-                Target::Direct(entry) => Some(entry),
-                Target::Indirect(Place::Mem(MemRef { seg: Seg::Flat, base: None, index: None, disp })) => {
-                    let mut word = [0u8; 4];
-                    bus.load(disp, &mut word).ok().map(|()| u32::from_le_bytes(word))
-                }
-                Target::Indirect(Place::Mem(_) | Place::Reg(_)) => None,
-            };
-            return Some((width, entry));
-        }
+    // Flux は Result の `.ok()?` で内部エラーになる (docs/flux.md)。match で読む。
+    match bus.fetch(start, &mut bytes) {
+        Ok(()) => {}
+        Err(_) => return None,
     }
-    None
+    // 短い順に見る (長い方の途中のバイトが短い call に見えることはあるが、どれも戻り先で終わる call)。
+    let mut len = 2;
+    let found = loop {
+        if len > MAX_CALL {
+            break None;
+        }
+        if let Some(found) = call_of(&bytes, ret, len) {
+            break Some(found);
+        }
+        len = len.saturating_add(1);
+    };
+    let (width, target) = found?;
+    Some((width, entry_of(bus, target)))
+}
+
+/// 戻り先 `ret` の直前の `bytes` (末尾が戻り先の直前) の、最後の `len` バイトが `call` なら、その長さと行き先。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最後の `len` バイトが、ちょうどその長さの `call` に解読できなければ `None`
+/// - 後: その `call` の長さ (バイト) と行き先 @test(a_call_before_a_return_address_is_recognised)
+fn call_of(bytes: &[u8], ret: u32, len: usize) -> Option<(u32, Target)> {
+    let code = bytes.get(bytes.len().saturating_sub(len)..)?;
+    let width = match u32::try_from(len) {
+        Ok(width) => width,
+        Err(_) => return None,
+    };
+    let inst = match decode(code, ret.wrapping_sub(width)) {
+        Ok(inst) => inst,
+        Err(_) => return None,
+    };
+    let Op::Call { target } = inst.op else { return None };
+    (usize::from(inst.len) == len).then_some((width, target))
+}
+
+/// `call` の行き先 `target` の番地: 直接ならその番地、絶対番地の間接ならその番地の今の値。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: レジスタか、絶対番地でない間接の呼び出し、番地が読めなければ `None`
+/// - 後: 直接の呼び出しの行き先か、絶対番地の間接の呼び出しの番地の値 @test(a_call_before_a_return_address_is_recognised)
+/// - 変える: bus
+fn entry_of<B: Bus>(bus: &mut B, target: Target) -> Option<u32> {
+    match target {
+        Target::Direct(entry) => Some(entry),
+        Target::Indirect(Place::Mem(MemRef { seg: Seg::Flat, base: None, index: None, disp })) => {
+            let mut word = [0u8; 4];
+            match bus.load(disp, &mut word) {
+                Ok(()) => Some(u32::from_le_bytes(word)),
+                Err(_) => None,
+            }
+        }
+        Target::Indirect(Place::Mem(_) | Place::Reg(_)) => None,
+    }
 }
 
 /// `addr` が置いたイメージ (`images` の基底と大きさ) のどれかの中か。
@@ -86,51 +122,79 @@ pub(crate) fn stack<B: Bus>(cpu: &Cpu, bus: &mut B, images: &[(u32, u32)], start
     let esp = cpu.reg(Reg::Esp);
     let mut offset = 0u32;
     while offset < SCAN_BYTES && frames.len() < MAX_FRAMES {
-        let mut word = [0u8; 4];
-        if bus.load(esp.wrapping_add(offset), &mut word).is_err() {
-            break;
-        }
+        let Some(ret) = word_at(bus, esp.wrapping_add(offset)) else { break };
         offset = offset.saturating_add(4);
-        let ret = u32::from_le_bytes(word);
         if !in_images(images, ret) {
-            match gate(ret) {
-                Frame::Gate(Gate::CallbackReturn) => called_back = true,
-                // スタックの底: 開始関数から戻る所。
-                Frame::Gate(Gate::ThreadReturn) => {
-                    if let Some(start) = start.filter(|start| *start <= inner && inner.wrapping_sub(*start) < MAX_FUNCTION) {
-                        frames.push(Frame::Guest(Guest::Entry(start)));
-                    }
-                    break;
+            let entry = gate(ret);
+            called_back = called_back || matches!(entry, Frame::Gate(Gate::CallbackReturn));
+            // スタックの底: 開始関数から戻る所。
+            if matches!(entry, Frame::Gate(Gate::ThreadReturn)) {
+                if let Some(frame) = start_frame(start, inner) {
+                    frames.push(frame);
                 }
-                Frame::Api { .. } | Frame::Phase(_) | Frame::Gate(_) | Frame::Kome(_) | Frame::Guest(_) => {}
+                break;
             }
             continue;
         }
-        let frame = match call_before(bus, ret) {
-            Some((len, Some(entry))) if in_images(images, entry) => {
-                if entry > inner || inner.wrapping_sub(entry) >= MAX_FUNCTION {
-                    continue;
-                }
-                (len, Frame::Guest(Guest::Entry(entry)))
-            }
-            Some((len, Some(entry))) => match gate(entry) {
-                frame @ Frame::Api { .. } if called_back => {
-                    called_back = false;
-                    (len, frame)
-                }
-                Frame::Api { .. } | Frame::Phase(_) | Frame::Gate(_) | Frame::Kome(_) | Frame::Guest(_) => continue,
-            },
-            Some((len, None)) => (len, Frame::Guest(Guest::Called(ret))),
-            None => continue,
-        };
-        frames.push(frame.1);
-        inner = ret.wrapping_sub(frame.0);
+        if let Some((len, frame)) = accepted(bus, images, &gate, ret, inner, called_back) {
+            // 呼び返しの戻り先は、その外の API 一つにだけ使う。
+            called_back = called_back && !matches!(frame, Frame::Api { .. });
+            frames.push(frame);
+            inner = ret.wrapping_sub(len);
+        }
     }
     if frames.is_empty() {
-        frames.push(Frame::Guest(Guest::Page(cpu.eip & !0xfff)));
+        frames.push(Frame::Guest(Guest::Page(cpu.eip & PAGE_MASK)));
     }
     frames.reverse();
     frames
+}
+
+/// 頁の先頭を残す印。
+const PAGE_MASK: u32 = !0xfff;
+
+/// 番地 `addr` の 4 バイトの語。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めなければ `None`
+/// - 後: `addr` から読んだ 4 バイトの小さい方から並べた語 @test(a_call_before_a_return_address_is_recognised)
+/// - 変える: bus
+fn word_at<B: Bus>(bus: &mut B, addr: u32) -> Option<u32> {
+    let mut word = [0u8; 4];
+    match bus.load(addr, &mut word) {
+        Ok(()) => Some(u32::from_le_bytes(word)),
+        Err(_) => None,
+    }
+}
+
+/// スタックの底で、開始関数 `start` を一番外の関数の枠にするか。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 開始関数が分からないか、一つ内側の位置 `inner` より後か MAX_FUNCTION 以上前なら `None`
+/// - 後: 開始関数の枠 @test(a_call_before_a_return_address_is_recognised)
+fn start_frame(start: Option<u32>, inner: u32) -> Option<Frame> {
+    let start = start?;
+    (start <= inner && inner.wrapping_sub(start) < MAX_FUNCTION).then_some(Frame::Guest(Guest::Entry(start)))
+}
+
+/// イメージの中の戻り先 `ret` を受け入れるなら、その `call` の長さと枠。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 直前が call でない、イメージの中の呼び先が一つ内側の位置 `inner` より後か MAX_FUNCTION 以上前、呼び先が境界の API でも内側に呼び返しの戻り先を見ていない (`called_back` でない)、境界の他の入口なら `None`
+/// - 後: 呼び先がイメージの中ならその関数、境界の API ならその API、呼び先が分からなければ戻り先の枠と、call の長さ @test(a_call_before_a_return_address_is_recognised)
+/// - 変える: bus
+fn accepted<B: Bus>(bus: &mut B, images: &[(u32, u32)], gate: &impl Fn(u32) -> Frame, ret: u32, inner: u32, called_back: bool) -> Option<(u32, Frame)> {
+    let (len, entry) = call_before(bus, ret)?;
+    let Some(entry) = entry else { return Some((len, Frame::Guest(Guest::Called(ret)))) };
+    if in_images(images, entry) {
+        let near = entry <= inner && inner.wrapping_sub(entry) < MAX_FUNCTION;
+        return near.then_some((len, Frame::Guest(Guest::Entry(entry))));
+    }
+    let frame = gate(entry);
+    (called_back && matches!(frame, Frame::Api { .. })).then_some((len, frame))
 }
 
 #[cfg(test)]

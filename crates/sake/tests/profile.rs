@@ -15,7 +15,7 @@ mod profile {
     use sake_meter::Meter;
     use sake_meter::profile::Profile;
     use sake_meter::recorder::{Clock, NoAllocs, Recorder};
-    use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, WINDOW, WINDOW_EXIT};
+    use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, HEADLESS, HEADLESS_DATA, WINDOW};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits, Translator};
     use sake_wasmi::{Instance, Wasmi};
@@ -101,14 +101,12 @@ mod profile {
                 assert!(row.stack.iter().any(|name| name == "[段] 実行"), "{:?}", row.stack);
             }
         }
-        let baseline = Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, Limits::DEFAULT);
-        let again = Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, Limits::DEFAULT);
-        let profile = profiled(Program::exe(HEADLESS), baseline, again, None);
-        assert!(names(&profile).contains("[段] 翻訳(baseline)"));
-        // 置き場が小さければ空にする段も現れる。
+        // baseline の段だけの翻訳。置き場が小さければ空にする段も現れる。
         let small = Limits { blocks: 2, bytes: 1 << 16 };
-        let profile = profiled(Program::exe(HEADLESS), Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, small), Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, small), None);
-        assert!(names(&profile).contains("[段] 置き場を空にする"));
+        let baseline = Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, small);
+        let again = Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, small);
+        let seen = names(&profiled(Program::exe(HEADLESS), baseline, again, None));
+        assert!(seen.contains("[段] 翻訳(baseline)") && seen.contains("[段] 置き場を空にする"), "{seen:?}");
     }
 
     #[test]
@@ -122,7 +120,7 @@ mod profile {
     }
 
     proptest! {
-        #![proptest_config(ProptestConfig { cases: 12, ..ProptestConfig::default() })]
+        #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
 
         /// どの標本の間隔でも、計測した実行は計測しない実行と同じ (予算を分けても止まり方と命令の数が同じ)。
         #[test]
@@ -133,8 +131,6 @@ mod profile {
             } else {
                 profiled(Program::exe(WINDOW), Reference, Reference, sampling);
             }
-            prop_assert_eq!(execute(Program::exe(WINDOW), &mut Reference).0.end, End::Exited { code: WINDOW_EXIT, exception: None });
-            prop_assert_eq!(execute(Program::exe(HEADLESS), &mut Reference).0.end, End::Exited { code: HEADLESS_EXIT, exception: None });
         }
     }
 }

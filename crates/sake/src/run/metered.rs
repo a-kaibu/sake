@@ -28,6 +28,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 実行器が計測器を持てば今の枠の内側に `frame` を開いてその札、持たなければ深さ 0 の札 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
     pub(super) fn enter(&mut self, frame: Frame) -> Open {
+        if !self.metering {
+            return Open::at(0);
+        }
         match self.executor.meter() {
             Some(meter) => meter.enter(frame),
             None => Open::at(0),
@@ -41,6 +44,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 実行器が計測器を持てば `open` の枠を閉じる @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
     pub(super) fn leave(&mut self, open: Open) {
+        if !self.metering {
+            return;
+        }
         if let Some(meter) = self.executor.meter() {
             meter.leave(open);
         }
@@ -97,17 +103,43 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 変える: cpu, self.backings, self.executor, self.images, self.region
     pub(super) fn execute(&mut self, win: &Windows, thread: ThreadId, cpu: &mut Cpu, budget: u64) -> Executed {
         let open = self.enter(Frame::Phase(Phase::Execute));
-        let interval = self.executor.meter().and_then(|meter| meter.sampling());
-        let executed = match interval {
-            None => {
-                let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region);
-                let ran = self.executor.run(cpu, &mut memory, GATE, budget);
-                (ran, memory.broken(), memory.fault())
-            }
+        let executed = match self.sampling() {
             Some(interval) => self.sampled(win, win.thread_start(thread), cpu, budget, interval.get()),
+            None => self.run_once(win, cpu, budget),
         };
         self.leave(open);
         executed
+    }
+
+    /// 計測器の標本の間隔。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 計測器が無いか、標本を取らないなら `None`
+    /// - 後: 実行器が持つ計測器の標本の間隔 @test(any_sampling_interval_gives_the_same_run)
+    /// - 変える: self.executor
+    fn sampling(&mut self) -> Option<core::num::NonZeroU64> {
+        if !self.metering {
+            return None;
+        }
+        match self.executor.meter() {
+            Some(meter) => meter.sampling(),
+            None => None,
+        }
+    }
+
+    /// 実行権の予算 `budget` だけ、`win` のプロセスのメモリの上で `cpu` を続けて実行する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行器で `budget` だけ (境界か予算か失敗で止まるまで) 実行した結果と、経路の障害と、最後に失敗したアクセスの理由 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
+    /// - 変える: cpu, self.backings, self.executor, self.region
+    fn run_once(&mut self, win: &Windows, cpu: &mut Cpu, budget: u64) -> Executed {
+        let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region);
+        let ran = self.executor.run(cpu, &mut memory, GATE, budget);
+        let broken = memory.broken();
+        let fault = memory.fault();
+        (ran, broken, fault)
     }
 
     /// 予算 `budget` を `interval` ごとに分けて実行し、分けるたびに標本を取ってその枠の中で実行する。
@@ -134,11 +166,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             for frame in frames {
                 opened.push(self.enter(frame));
             }
-            let (ran, broken, fault) = {
-                let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region);
-                let ran = self.executor.run(cpu, &mut memory, GATE, chunk);
-                (ran, memory.broken(), memory.fault())
-            };
+            let (ran, broken, fault) = self.run_once(win, cpu, chunk);
             while let Some(open) = opened.pop() {
                 self.leave(open);
             }
