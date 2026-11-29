@@ -104,6 +104,10 @@ pub enum TlsReason {
 
 impl TlsReason {
     /// 関数に渡す値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: TLS の関数と DllMain に渡す理由の値 (DLL_PROCESS_DETACH 0 から DLL_THREAD_DETACH 3)
     const fn value(self) -> u32 {
         match self {
             TlsReason::ProcessDetach => 0,
@@ -150,6 +154,13 @@ pub struct Env<'a> {
 
 impl Env<'_> {
     /// `process` のメモリへアクセスする。経路そのものの障害は実行を止める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メモリの経路そのものが壊れれば `Broken` @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 後: `access` をそのプロセスのメモリで行った結果 @test(the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
     pub fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
         let mut memory = Memory::new(self.kernel, process, self.backings);
         let result = access(&mut memory);
@@ -160,6 +171,14 @@ impl Env<'_> {
     }
 
     /// 空いている範囲へ、0 で埋めた内容を持つマッピングを置く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源 @test(the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel
+    /// - 失敗: 変えうる self.backings, self.kernel — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)
     pub fn commit(&mut self, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
         let range = base.range(u64::from(len)).ok_or(End::Broken(Broken::State("長さ 0 の確保")))?;
         let backing = match or_limit(self.kernel.create_backing(process, u64::from(len)))? {
@@ -178,6 +197,13 @@ impl Env<'_> {
     }
 
     /// 空いている範囲を、内容の無い予約にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 後: 空いている範囲を内容の無い予約にする。できなければその資源 @test(the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel
+    /// - 失敗: 変えうる self.backings, self.kernel — 予約の途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
     pub fn reserve(&mut self, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
         let range = base.range(len).ok_or(End::Broken(Broken::State("長さ 0 の予約")))?;
         Ok(or_limit(self.backings.map(self.kernel, process, range, MapSource::Reserved, Prot::NONE))?.map(|_| ()))
@@ -378,11 +404,19 @@ pub struct Windows {
     ddraw: ddraw::Ddraw,
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 内部の不変条件の違反 `what` での終わり
 fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 
 /// 待機の結果を、`WaitForSingleObject` の返す値にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 中断を受け付けない待機が中断されたか、位置が 32 ビットを超えれば内部の不変条件の違反
+/// - 後: WAIT_OBJECT_0 に位置を足した値、全て揃えば WAIT_OBJECT_0、時間切れなら WAIT_TIMEOUT
 fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
     match outcome {
         WaitOutcome::Signaled { index } => WAIT_OBJECT_0.checked_add(index).ok_or(state("待機の対象の位置")),
@@ -393,12 +427,24 @@ fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
 }
 
 /// ゲストのポインタへの読み書きが失敗したときの例外。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `eip` で `fault` のアドレスに触れた STATUS_ACCESS_VIOLATION の例外
 fn access_violation(eip: u32, fault: MemFault) -> Exception {
     Exception { code: STATUS_ACCESS_VIOLATION, eip, address: Some(fault.addr) }
 }
 
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 入口の無いイメージ、読めない DLL、扱わない import、資源が尽きるか kome の失敗なら `End` @test(the_default_host_matches_windows)
+    /// - 後: 32 ビットのプロセスを作り、利用者の使えない範囲を予約で塞ぎ、イメージと DLL を置いて import を結び、プロセスの環境を整えて、最初のスレッドを (TLS と DllMain の知らせを先に) 実行待ちにした Windows @test(the_command_runs_headless_like_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(the_default_host_matches_windows)
     pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
@@ -491,48 +537,89 @@ impl Windows {
     }
 
     /// このプロセス。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: このプロセス @test(the_default_host_matches_windows)
     #[must_use]
     pub const fn process(&self) -> ProcessId {
         self.process
     }
 
     /// プロセスの終了コード。終了していなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 終了していなければ `None`
+    /// - 後: プロセスの終了コード @test(the_default_host_matches_windows)
     #[must_use]
     pub const fn exit_code(&self) -> Option<u32> {
         self.exit
     }
 
     /// プロセスを終わらせた、処理されなかった例外。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 例外で終わっていなければ `None`
+    /// - 後: プロセスを終わらせた、処理されなかった例外 @test(the_default_host_matches_windows)
     #[must_use]
     pub const fn exception(&self) -> Option<Exception> {
         self.exception
     }
 
     /// 開いているハンドルの数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 開いているハンドルの数 @test(a_host_failure_and_a_hang_return_every_host_file)
     #[must_use]
     pub fn open_handles(&self) -> usize {
         self.handles.len()
     }
 
     /// `io` の終端を待っているスレッドがあるか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `io` の終端を待っているスレッドがあるか @test(cancelling_anywhere_returns_every_host_file)
     #[must_use]
     pub fn waiting_on(&self, io: IoId) -> bool {
         self.transfers.contains_key(&io)
     }
 
     /// スレッドの CPU の状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無いスレッドなら `None`
+    /// - 後: スレッドの CPU の状態 @test(the_default_host_matches_windows)
     #[must_use]
     pub fn cpu(&self, thread: ThreadId) -> Option<Cpu> {
         self.threads.get(&thread).map(|state| state.cpu)
     }
 
     /// 実行した後の CPU の状態を保存する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無いスレッドなら内部の不変条件の違反 @test(the_default_host_matches_windows)
+    /// - 後: スレッドの CPU の状態を `cpu` にする @test(the_default_host_matches_windows)
+    /// - 変える: self.threads
+    /// - 失敗: 何も変えない @test(the_default_host_matches_windows)
     pub fn set_cpu(&mut self, thread: ThreadId, cpu: Cpu) -> Result<(), End> {
         self.threads.get_mut(&thread).ok_or(state("実行したスレッドの状態が無い"))?.cpu = cpu;
         Ok(())
     }
 
     /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 隣の DLL に無い export、境界の入口が尽きれば `End`
+    /// - 後: 隣の DLL の import はその export のアドレス。他は互換層の表を覚え、境界の入口のアドレス
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 表を覚えた後で入口が尽きる
     fn bind(&mut self, import: &Import) -> Result<u32, End> {
         if self.beside_exe(&import.module) {
             return self.export(&import.module, &import.symbol);
@@ -542,6 +629,13 @@ impl Windows {
     }
 
     /// import を互換層の関数の境界の入口へ結びつけ、そのアドレスを返す。入口が尽きたら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 入口が尽きれば `None`
+    /// - 後: 互換層の表にあればその関数、無ければ扱わない関数の入口 (同じ相手は同じ入口) のアドレス
+    /// - 変える: self.gates
+    /// - 失敗: 変えうる self.gates — 新しい入口を足した後で範囲を超えると分かる
     fn host_gate(&mut self, import: &Import) -> Option<u32> {
         let module = import.module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").unwrap_or(&module);
@@ -563,6 +657,13 @@ impl Windows {
     }
 
     /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 入口が境界の範囲を超えれば `None`
+    /// - 後: `target` の入口 (無ければ足す) のアドレス
+    /// - 変える: self.gates
+    /// - 失敗: 変えうる self.gates — 新しい入口を足した後で範囲を超えると分かる
     fn gate_address(&mut self, target: GateTarget) -> Option<u32> {
         let index = match self.gates.iter().position(|gate| *gate == target) {
             Some(index) => index,
@@ -576,11 +677,25 @@ impl Windows {
     }
 
     /// プロセスとスレッドの環境のための一ページを確保する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `system_block` の拒むもの
+    /// - 後: システムの範囲の読み書きできる一ページ。場所が無ければその資源
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 確保の途中で止まる
     fn system_page(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
         self.system_block(env, PAGE)
     }
 
     /// システムの範囲に `len` バイト (ページの倍数) の読み書きできる領域を取る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
+    /// - 後: システムの範囲の最も低い空きに `len` バイトの読み書きできる領域を置く。場所が無ければ `Mappings`
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 確保の途中で止まる
     fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
         let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1).ok_or(state("環境の範囲"))?;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
@@ -592,16 +707,30 @@ impl Windows {
     }
 
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 通知のスレッドの入口 (境界の入口 2) のアドレス
     fn wave_service_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
     }
 
     /// 知らせの入口のアドレス (境界の入口 3)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 知らせの入口 (境界の入口 3) のアドレス
     fn attach_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
     }
 
     /// 利用者の領域のうち、`len` バイトが入る最も低い空きを探す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
+    /// - 後: 利用者の範囲で `len` バイトが入る、確保の粒度に揃った最も低い空き。無ければ `None`
+    /// - 失敗: 何も変えない
     fn find_user(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
         let within = Va::new(USER_FIRST).range(u64::from(USER_LAST - USER_FIRST) + 1).ok_or(state("利用者の範囲"))?;
         let granule = PageSize::new(u64::from(GRANULE)).ok_or(state("確保の粒度"))?;
@@ -610,6 +739,13 @@ impl Windows {
     }
 
     /// マッピングを外す。プロセスが終了処理に入っていれば、kome が既に外している。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: プロセスが生きていればマッピングを外す (終了処理に入っていれば kome が外している)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 外す途中で止まる
     fn unmap(&self, env: &mut Env<'_>, base: Va, len: u32) -> Result<(), End> {
         if env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive)
             && let Some(range) = base.range(u64::from(len))
