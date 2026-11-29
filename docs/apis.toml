@@ -1458,3 +1458,11 @@ args = 1
 contract = "ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
 unsupported = []
 verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]
+
+[[api]]
+module = "kernel32"
+name = "ExitThread"
+args = 1
+contract = "呼んだスレッドを code で終え、呼び出し元へは戻らない。読み込んだ DLL の初期化の関数と TLS の関数を DLL_THREAD_DETACH で呼んでから終わる。プロセスの最後のスレッドなら ExitProcess と同じくプロセスを code で終える。"
+unsupported = []
+verified = ["threadexit.golden: exit_thread, exit_thread.code, exit_thread.after", "threadexit.golden: (終了コード 42)"]

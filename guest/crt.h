@@ -118,4 +118,10 @@ typedef __builtin_va_list va_list;
 IMPORT int fprintf(FILE *stream, const char *format, ...);
 IMPORT int vfprintf(FILE *stream, const char *format, va_list args);
 
+
+/* スレッド。 */
+IMPORT HANDLE _beginthreadex(void *security, unsigned int stack, unsigned int(WINAPI *start)(void *), void *argument,
+                             unsigned int flags, unsigned int *id);
+IMPORT void _endthreadex(unsigned int code);
+
 #endif

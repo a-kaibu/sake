@@ -1,0 +1,29 @@
+//! スレッドを終えること (kernel32 の `ExitThread`)。
+//!
+//! Windows と同じく、知らせる関数 (DLL の初期化の関数と TLS の関数) を DLL_THREAD_DETACH で呼んでから
+//! スレッドを終える。プロセスの最後のスレッドなら、ExitProcess と同じくプロセスを終える
+//! (guest/threadexit.golden)。
+
+use super::api::{Api, At, api};
+use super::{Env, Reply, Windows};
+use crate::end::End;
+
+/// スレッドを終える関数。
+pub static APIS: [Api; 1] = [
+    api!("kernel32", "ExitThread", exit_thread, 1),
+];
+
+/// 呼んだスレッドを `code` で終える。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドかプロセスを終えられなければ失敗
+/// - 後: 他にスレッドがあれば呼んだスレッドだけを終え、無ければプロセスを `code` で終える。どちらも呼び出し元へは戻らない @test(the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 他のスレッドを終えた後か、知らせる関数を探した後で止まる
+fn exit_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
+    if win.threads.len() <= 1 {
+        return win.exit_process(env, at.thread, code);
+    }
+    win.end_thread(env, at.thread, code)
+}

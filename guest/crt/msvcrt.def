@@ -79,3 +79,5 @@ _fileno
 _setmode
 fprintf
 vfprintf
+_beginthreadex
+_endthreadex

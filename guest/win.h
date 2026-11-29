@@ -48,6 +48,7 @@ IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
 IMPORT HANDLE WINAPI CreateThread(LPVOID security, SIZE_T stack, THREAD_START start, LPVOID parameter, DWORD flags,
                                   DWORD *id);
 IMPORT BOOL WINAPI GetExitCodeThread(HANDLE thread, DWORD *code);
+IMPORT void WINAPI ExitThread(DWORD code);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 IMPORT void WINAPI ExitProcess(DWORD code);

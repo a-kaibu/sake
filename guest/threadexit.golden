@@ -1,0 +1,14 @@
+threadexit: start
+exit_thread=0x00000000
+exit_thread.code=0x00000005
+exit_thread.after=0x00000000
+begin.ok=0x00000001
+begin.id=0x00000001
+begin=0x00000000
+begin.code=0x0000008d
+begin.errno.here=0x00000000
+begin.rand.here=0x00000029
+end=0x00000000
+end.code=0x00000009
+end.after=0x00000000
+threadexit: done

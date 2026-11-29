@@ -184,6 +184,22 @@ impl Windows {
         self.notify(env, thread, reason, next, after)
     }
 
+    /// スレッドを `code` で終える。知らせる関数があれば DLL_THREAD_DETACH で呼んでから終わる。
+    ///
+    /// # 契約
+    /// - 前: `thread` は動いているスレッド @caller
+    /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
+    /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 知らせる関数を探す間に読んだ表の写し
+    pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+        if self.notices(env, TlsReason::ThreadDetach)?.is_empty() {
+            env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
+            return Ok(Reply::Ended);
+        }
+        self.notify(env, thread, TlsReason::ThreadDetach, 0, After::Exit(code))
+    }
+
     /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を
     /// DLL_PROCESS_DETACH で呼び、`code` で終わる。
     pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {

@@ -156,6 +156,15 @@ pub const PRINTF_GOLDEN: &[u8] = include_bytes!("../../../guest/printf.golden");
 /// C のランタイムの書式つきの書き出しの縦断シナリオのゲストの終了コード。
 pub const PRINTF_EXIT: u32 = 42;
 
+/// スレッドを終えることの縦断シナリオのゲスト (`guest/threadexit.c`)。
+pub const THREADEXIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/threadexit.exe"));
+
+/// スレッドを終えることの縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const THREADEXIT_GOLDEN: &[u8] = include_bytes!("../../../guest/threadexit.golden");
+
+/// スレッドを終えることの縦断シナリオのゲストの終了コード。
+pub const THREADEXIT_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

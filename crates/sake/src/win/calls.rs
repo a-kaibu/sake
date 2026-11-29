@@ -28,11 +28,7 @@ impl Windows {
                     let reply = self.exit_process(env, thread, code)?;
                     return self.reply(env, thread, frame, reply);
                 }
-                if self.notices(env, TlsReason::ThreadDetach)?.is_empty() {
-                    env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
-                    return Ok(());
-                }
-                let reply = self.notify(env, thread, TlsReason::ThreadDetach, 0, After::Exit(code))?;
+                let reply = self.end_thread(env, thread, code)?;
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::Attach => {

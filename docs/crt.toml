@@ -480,3 +480,15 @@ module = "msvcrt"
 name = "vfprintf"
 contract = "fprintf と同じ規則で、引数を va_list から読む。"
 verified = ["printf.golden: vfprintf"]
+
+[[function]]
+module = "msvcrt"
+name = "_beginthreadex"
+contract = "スレッドのデータ (errno と rand の種 1) を先に確保し、CreateThread で作ったスレッドのハンドルを返す。スレッドはデータを結んでから start(argument) を呼び、その値で _endthreadex する。作れなければ 0 と OS のエラーから移した errno (確保できなければ ENOMEM)。スレッドの中の例外は msvcrt の _XcptFilter (signal の関数) を通さずに、プロセスの例外の扱いへ渡る。"
+verified = ["threadexit.golden: begin.ok, begin.id, begin, begin.code, begin.errno.here, begin.rand.here"]
+
+[[function]]
+module = "msvcrt"
+name = "_endthreadex"
+contract = "呼んだスレッドのデータを解放し、ExitThread(code) で終わる。"
+verified = ["threadexit.golden: end, end.code, end.after"]
