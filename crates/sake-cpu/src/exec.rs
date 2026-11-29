@@ -54,10 +54,31 @@ pub struct MemFault {
 /// 範囲がアドレス空間の終わりをまたぐアクセスは失敗として返す。
 pub trait Bus {
     /// `addr` から `out` の長さだけ読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 範囲の一部でも読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
+    /// - 後: `out` が `addr` からの内容
+    /// - 変える: self, out
+    /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault>;
     /// `addr` から `out` の長さだけ、命令として読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 範囲の一部でも命令として読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
+    /// - 後: `out` が `addr` からの内容
+    /// - 変える: self, out
+    /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault>;
     /// `addr` から `data` を書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 範囲の一部でも書けないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
+    /// - 後: `addr` からの内容が `data`
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 実装は失敗の理由を控えてよい。ゲストのメモリは一バイトも変えない
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault>;
 }
 
@@ -98,6 +119,10 @@ pub struct Gate {
 
 impl Gate {
     /// `addr` が範囲の中か。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `first <= addr <= last` なら `true` @test(a_gate_stops_before_running_anything_there)
     #[must_use]
     pub const fn contains(self, addr: u32) -> bool {
         self.first <= addr && addr <= self.last
@@ -129,6 +154,9 @@ struct Store {
 }
 
 impl Store {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `addr` へ幅 `width` の `value` (小さい順) を書く書き込み
     fn value(addr: u32, width: Width, value: u32) -> Store {
         let mut bytes = [0; 32];
         let [b0, b1, b2, b3] = value.to_le_bytes();
@@ -145,6 +173,10 @@ impl Store {
     }
 
     /// `data` (32 バイトまで。超えた分は書かない) を `addr` から書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `addr` へ `data` の先頭 32 バイトまでを書く書き込み
     fn bytes(addr: u32, data: &[u8]) -> Store {
         let mut bytes = [0; 32];
         let len = data.len().min(bytes.len());
@@ -164,6 +196,9 @@ struct Done {
 impl Done {
     const NOTHING: Done = Done { store: None, after: None };
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 書き込み `store` だけをして、後のトラップの無い完了
     const fn store(store: Option<Store>) -> Done {
         Done { store, after: None }
     }
@@ -180,12 +215,19 @@ struct Ctx<'a, B> {
 }
 
 /// セグメントの基底を足す前の実効アドレス。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 基底 + 添字 × 2^scale + 変位 (2^32 で回る)
 fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
     let base = mem.base.map_or(0, |reg| cpu.reg(reg));
     let index = mem.index.map_or(0, |(reg, scale)| cpu.reg(reg) << (scale & 3));
     base.wrapping_add(index).wrapping_add(mem.disp)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: セグメント `seg` の基底 (平らなら 0、FS・GS はその基底)
 fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
     match seg {
         Seg::Flat => 0,
@@ -194,11 +236,20 @@ fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: セグメントの基底 + 実効アドレス (2^32 で回る)
 fn address_of(cpu: &Regs, mem: MemRef) -> u32 {
     segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, mem))
 }
 
 impl<B: Bus> Ctx<'_, B> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 読めなければ `Fault`
+    /// - 後: `addr` からの幅 `width` の値 (小さい順)
+    /// - 変える: self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     fn load(&mut self, width: Width, addr: u32) -> Result<u32, Exit> {
         let mut bytes = [0; 4];
         let out = match width {
@@ -211,6 +262,13 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// `addr` から `N` バイトを読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 読めなければ `Fault`
+    /// - 後: `addr` からの `N` バイト
+    /// - 変える: self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     fn load_array<const N: usize>(&mut self, addr: u32) -> Result<[u8; N], Exit> {
         let mut bytes = [0; N];
         self.bus.load(addr, &mut bytes).map_err(Exit::Fault)?;
@@ -218,12 +276,23 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// この命令を、実行器の対応範囲に無いものとして止まる理由。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令のアドレスと、そこから読めたバイト列を載せた `Unsupported`
+    /// - 変える: self.bus
     fn unsupported(&mut self) -> Exit {
         let eip = self.old.eip;
         let (bytes, len, _) = fetch(self.bus, eip);
         Exit::Unsupported(Unsupported { eip, bytes, len })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メモリを読めなければ `Fault`
+    /// - 後: 命令の前の状態での、場所 `place` の幅 `width` の値
+    /// - 変える: self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     fn read(&mut self, width: Width, place: Place) -> Result<u32, Exit> {
         match place {
             Place::Reg(reg) => Ok(self.old.part(reg)),
@@ -231,6 +300,12 @@ impl<B: Bus> Ctx<'_, B> {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メモリを読めなければ `Fault`
+    /// - 後: 即値ならその値、場所ならその幅 `width` の値
+    /// - 変える: self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     fn value(&mut self, width: Width, value: Value) -> Result<u32, Exit> {
         match value {
             Value::Place(place) => self.read(width, place),
@@ -239,6 +314,12 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// 場所へ書く。レジスタなら `next` を変え、メモリなら書き込みを返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: レジスタへ書いたときは `None` (書き込みは無い)
+    /// - 後: メモリなら、命令の前の状態で求めた番地へ幅 `width` の `value` を書く書き込み
+    /// - 変える: self.next
     fn write(&mut self, width: Width, place: Place, value: u32) -> Option<Store> {
         match place {
             Place::Reg(reg) => {
@@ -249,16 +330,28 @@ impl<B: Bus> Ctx<'_, B> {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の後のフラグに `update` を適用し、未定義のビットを加えた
+    /// - 変える: self.next, self.undefined
     fn flags(&mut self, update: Update) {
         self.next.flags = update.apply(self.next.flags);
         self.undefined |= update.undefined();
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の前の CF
     fn carry(&self) -> bool {
         self.old.flags.any(Flags::CF)
     }
 
     /// スタックへ積む書き込みを作り、ESP を進める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ESP を 4 減らし、新しい ESP へ `value` を書く書き込み
+    /// - 変える: self.next
     fn push(&mut self, value: u32) -> Store {
         let esp = self.next.reg(Reg::Esp).wrapping_sub(4);
         self.next.set_reg(Reg::Esp, esp);
@@ -266,6 +359,13 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// スタックから下ろし、ESP を進める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スタックの先頭を読めなければ `Fault`
+    /// - 後: スタックの先頭の値を返し、ESP を 4 増やした
+    /// - 変える: self.bus, self.next
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     fn pop(&mut self) -> Result<u32, Exit> {
         let esp = self.next.reg(Reg::Esp);
         let value = self.load(Width::W32, esp)?;
@@ -273,6 +373,9 @@ impl<B: Bus> Ctx<'_, B> {
         Ok(value)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 即値の回数か、命令の前の CL
     fn count(&self, count: Count) -> u32 {
         match count {
             Count::Imm(imm) => u32::from(imm),
@@ -280,6 +383,12 @@ impl<B: Bus> Ctx<'_, B> {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 間接の分岐先を読めなければ `Fault`
+    /// - 後: 分岐先のアドレス
+    /// - 変える: self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     fn target(&mut self, target: Target) -> Result<u32, Exit> {
         match target {
             Target::Direct(addr) => Ok(addr),
@@ -290,6 +399,11 @@ impl<B: Bus> Ctx<'_, B> {
 
 
 /// EIP の命令を、読める範囲で読む。読めた数と、途中で失敗したならその失敗を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `eip` から読めた最大 15 バイト、その数、途中で読めなくなったならその失敗
+/// - 変える: bus
 fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
     let mut bytes = [0; 15];
     if bus.fetch(eip, &mut bytes).is_ok() {
@@ -310,6 +424,13 @@ fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
 
 /// `eip` の命令を読んで解読する。読めない・解読できないなら、その命令を実行したときの止まる
 /// 理由 (状態は変えない) を返す。コンパイラも、翻訳する命令をここで読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めなければ `Fault`、15 バイトを超えれば `Trap(TooLong)`、扱わない命令は `Unsupported`、定義されていない命令は `Trap(InvalidOpcode)`
+/// - 後: `eip` の命令の解読 @test(unsupported_and_undefined_instructions_are_different) @test(an_instruction_longer_than_fifteen_bytes_is_refused) @test(fetching_past_the_end_of_memory_faults_as_execute)
+/// - 変える: bus
+/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない) @test(fetching_past_the_end_of_memory_faults_as_execute)
 pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, Exit> {
     let (bytes, len, fault) = fetch(bus, eip);
     match decode(bytes.get(..usize::from(len)).unwrap_or(&bytes), eip) {
@@ -327,6 +448,13 @@ pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, 
 /// 失敗のうち [`Exit::Fault`]・[`Exit::Unsupported`] と、命令の先頭を指す例外
 /// (`DivideError`・`InvalidOpcode`・`Privileged`・`TooLong`) では、状態は変わらない。
 /// それ以外のトラップでは、命令は完了している。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 止まる理由 (fault、扱わない命令、CPU の例外、ソフトウェア割り込み、一命令ごとのトラップ)
+/// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い、未定義にしたフラグのビットを返す @test(the_reference_interpreter_matches_the_real_cpu) @test(a_faulting_store_changes_nothing) @test(push_and_pop_move_the_stack_by_four)
+/// - 変える: bus, cpu.regs, cpu.fpu
+/// - 失敗: 変えうる cpu.regs, cpu.fpu, bus — 命令の後のトラップ (INT3・INTO・INT n・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。fault・扱わない命令・命令の先頭を指す例外では状態もメモリも変えない (Bus の実装は失敗の理由を控えてよい) @test(a_faulting_store_changes_nothing) @test(a_faulting_call_does_not_push_the_return_address) @test(division_errors_say_why_and_leave_the_state)
 pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let eip = cpu.eip;
     let inst = fetch_decode(bus, eip)?;
@@ -355,6 +483,10 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
 
 /// [`step`] が `exit` で止まったとき、その命令を完了した数に数えるか (命令の後のトラップは 1、
 /// 命令の前の状態のまま止まったものは 0)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 命令の後のトラップなら 1、命令の前の状態のまま止まったものは 0 @test(the_budget_counts_instructions_and_rep_iterations)
 #[must_use]
 pub const fn completed(exit: Exit) -> u64 {
     match exit {
@@ -370,6 +502,11 @@ pub const fn completed(exit: Exit) -> u64 {
 /// 止まる理由が生じるまで、最大 `budget` 個の命令を実行する。
 ///
 /// `gate` があれば、EIP がその範囲に入った時点で、その命令を読まずに止まる。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 境界 `gate` に入るか (その命令を読まずに)、`budget` 個の命令を完了するか、命令が止まるまで実行し、止まった理由と完了した命令の数 @test(a_gate_stops_before_running_anything_there) @test(the_budget_counts_instructions_and_rep_iterations) @test(the_reference_interpreter_matches_the_real_cpu)
+/// - 変える: bus, cpu.regs, cpu.fpu
 pub fn run<B: Bus>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Ran {
     let mut steps = 0u64;
     loop {

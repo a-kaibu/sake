@@ -8,6 +8,12 @@ use super::{Bus, Ctx, Done, Exit, Store, segment_base};
 
 impl<B: Bus> Ctx<'_, B> {
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メモリを読めなければ `Fault`
+    /// - 後: ビット検査 (BT・BTS・BTR・BTC): CF に選んだビットを入れ、書き換える形なら書き換えた値の書き込みを返す。メモリが相手でレジスタのビット番号なら、符号つきの番号が指す語を読む
+    /// - 変える: self.next, self.undefined, self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (写しは読む前に変えない)
     pub(super) fn bit(&mut self, op: BitOp, width: Width, base: Place, index: BitIndex) -> Result<Done, Exit> {
         let bits = width.bits();
         let (bit, base) = match (index, base) {
@@ -33,6 +39,13 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// 文字列命令の一回ぶん。繰り返しが残っていれば EIP を命令の先頭へ戻す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メモリを読めなければ `Fault`
+    /// - 後: 文字列命令の一回ぶん: 値を移す・比べる・積み、ESI・EDI を DF の向きへ進め、繰り返しなら ECX を減らし、続けるなら EIP を命令の先頭へ戻す。REP で ECX が 0 なら何もしない
+    /// - 変える: self.next, self.undefined, self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (写しは全ての読み出しの後に変える)
     pub(super) fn string(&mut self, op: StrOp, width: Width, rep: Rep, seg: Seg) -> Result<Done, Exit> {
         let repeated = rep != Rep::None;
         if repeated && self.old.reg(Reg::Ecx) == 0 {

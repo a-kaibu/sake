@@ -8,6 +8,12 @@ use super::{Bus, Ctx, Done, Exit, Store, address_of, offset_of, segment_base};
 
 impl<B: Bus> Ctx<'_, B> {
 
+    /// # 契約
+    /// - 前: `self.next` は命令の前の状態の写しで、EIP は次の命令 @caller
+    /// - 拒む: メモリを読めなければ `Fault`、扱わない形は `Unsupported`、命令の先頭を指す例外 (割り算の誤り、特権命令など) は `Trap`
+    /// - 後: 命令 `op` の作用を写し `self.next` (x87 なら `self.fpu`) に書き、メモリへの書き込み (一度だけ) と命令の後のトラップを返す
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 写しの上の途中の変更と、Bus が控えた失敗の理由。step は失敗した命令の写しを捨てる
     pub(super) fn execute(&mut self, op: Op) -> Result<Done, Exit> {
         Ok(match op {
             Op::Alu { op, width, dst, src } => {

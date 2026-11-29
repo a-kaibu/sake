@@ -99,7 +99,7 @@ impl<'a> Flow<'a> {
 
     /// 型 `ty` の値の上で `method` を呼ぶと、受け手を変えるか。分からなければ名前で決める。
     pub(super) fn changes_receiver(&self, ty: Option<&str>, method: &str, shared_base: bool) -> bool {
-        if shared_base {
+        if shared_base || ty.is_some_and(|ty| ty.starts_with('&')) {
             return INTERIOR.contains(&method);
         }
         if let Some(found) = ty.and_then(|ty| self.funcs.method(&self.func.path, ty, method)) {

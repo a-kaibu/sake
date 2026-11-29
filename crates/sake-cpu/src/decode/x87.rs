@@ -13,6 +13,13 @@ use crate::inst::x87::{Arith, Constant, MoveIf, Operand, Real, StatusTo, Unary, 
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 /// D8 から DF の命令を読む (`opcode` は読み終えている)。
+///
+/// # 契約
+/// - 前: `cur` は接頭辞と番号 `opcode` (D8 から DF) を読み終えた位置 @caller
+/// - 拒む: ModRM を読めなければ `u8` と同じ誤り、扱わない命令と予約の番号は `Unsupported`
+/// - 後: x87 の命令の意味 (メモリの形か、レジスタの形)
+/// - 変える: cur.at
+/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[inline(never)]
 pub(super) fn x87(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Op, DecodeError> {
     let (reg, rm) = modrm(cur, prefixes.seg)?;
@@ -23,6 +30,10 @@ pub(super) fn x87(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
 }
 
 /// 演算か比べる命令 (reg の欄 0 から 7) の、メモリの相手の形。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: reg の欄 `reg` が演算なら `src` を相手とする演算、比べる命令 (2・3) なら `src` と比べ、3 なら一つ下ろす命令
 fn arith_or_compare(reg: u8, src: Operand) -> X87 {
     match Arith::from_bits(reg) {
         Some(op) => X87::Arith { op, src },
@@ -30,6 +41,10 @@ fn arith_or_compare(reg: u8, src: Operand) -> X87 {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない形と予約の番号は `Unsupported` (0x66 つきの FNSTENV・FLDENV を含む)
+/// - 後: 番号 `opcode` と reg の欄 `reg` のメモリ `mem` を相手とする x87 の命令
 fn memory(opcode: u8, reg: u8, mem: crate::inst::MemRef, prefixes: &Prefixes) -> Result<X87, DecodeError> {
     let real = |real| Operand::Real(mem, real);
     let int = |integer| Operand::Int(mem, integer);
@@ -69,6 +84,10 @@ fn memory(opcode: u8, reg: u8, mem: crate::inst::MemRef, prefixes: &Prefixes) ->
     })
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない形と予約の番号は `Unsupported`
+/// - 後: 番号 `opcode`、reg の欄 `reg`、ST(`i`) を相手とする x87 の命令
 fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
     let st = Operand::St(i);
     let compare = |pops, unordered| X87::Compare { src: st, pops, unordered };
@@ -124,6 +143,11 @@ fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
 }
 
 /// D9 の、レジスタの形のうち reg の欄が 2 と 4 から 7 のもの (ModRM の下位 3 ビットが命令を決める)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 予約と、超越関数・FXTRACT・FPREM・FPREM1・FSCALE は `Unsupported`
+/// - 後: D9 のレジスタの形のうち reg の欄が 2 と 4 から 7 の命令 (ModRM の下位 3 ビット `i` が決める)
 fn d9(reg: u8, i: u8) -> Result<X87, DecodeError> {
     Ok(match (reg, i) {
         (2, 0) => X87::Nop,

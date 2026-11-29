@@ -7,6 +7,12 @@ use crate::state::{Reg, RegRef, Width};
 
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm, relative};
 
+/// # 契約
+/// - 前: `cur` は接頭辞と番号 `opcode` (0x0F 以外) を読み終えた位置 @caller
+/// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない命令は `Unsupported`、定義されていない命令は `Invalid`
+/// - 後: 1 バイトの番号 `opcode` の命令の意味。分岐先は `eip` と命令の終わりから決める
+/// - 変える: cur.at
+/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Op, DecodeError> {
     let seg = prefixes.seg;
     let wide = prefixes.wide();

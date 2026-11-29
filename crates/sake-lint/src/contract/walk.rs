@@ -132,6 +132,12 @@ impl<'a> Flow<'a> {
         }
     }
 
+    /// 受け手か引数として渡した式の根。貸す呼び出しの結果なら貸す先 (`self.fpu().push(..)` も
+    /// `load(self.fpu(), ..)` も `self.fpu`)。
+    pub(super) fn passed_root(&self, expr: &syn::Expr) -> Option<Place> {
+        self.lent_by(expr).or_else(|| self.root(expr))
+    }
+
     /// 書き換えられる参照を返しうる呼び出しが、どこを貸すか。呼んだ関数の「変える」が一か所なら
     /// そこ、そうでなければ受け手の根。
     pub(super) fn lent_by(&self, expr: &syn::Expr) -> Option<Place> {
