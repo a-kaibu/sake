@@ -1,0 +1,23 @@
+owndc: start
+class=0x00000001
+own.window=0x00000001
+own.dc=0x00000001
+own.again.same=0x00000001
+own.release=0x00000001
+own.release.second=0x00000001
+own.after_release.same=0x00000001
+own.release.selected=0x00000001
+own.brush.kept=0x00000001
+own.origin.x=0x00000005
+own.origin.y=0x00000007
+own.paint.same=0x00000001
+own.paint.end=0x00000001
+own.after_paint.same=0x00000001
+own.destroy=0x00000001
+class=0x00000001
+plain.dc=0x00000001
+plain.distinct=0x00000001
+plain.release.first=0x00000001
+plain.release.second=0x00000001
+plain.destroy=0x00000001
+owndc: exit

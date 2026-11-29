@@ -237,6 +237,8 @@ sake::mutex mutex::any_working_host_matches_windows
 sake::mutex mutex::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
+sake::owndc owndc::any_working_host_matches_windows
+sake::owndc owndc::the_default_host_matches_windows
 sake::path path::any_name_is_plain_parts_or_refused
 sake::path path::names_fold_dots_like_the_model
 sake::path path::refused_forms_are_refused
@@ -322,6 +324,7 @@ sake::translated translated::the_locks_scenario_translated_matches_windows
 sake::translated translated::the_mmtimer_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
 sake::translated translated::the_mutex_scenario_translated_matches_windows
+sake::translated translated::the_owndc_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows

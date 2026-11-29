@@ -84,8 +84,8 @@ pub const WS_VISIBLE: u32 = 0x1000_0000;
 const WS_CLIP: u32 = 0x0400_0000 | 0x0200_0000;
 /// CW_USEDEFAULT。
 const CW_USEDEFAULT: u32 = 0x8000_0000;
-/// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS。
-const CS_KNOWN: u32 = 0x0001 | 0x0002 | 0x0008;
+/// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC。
+const CS_KNOWN: u32 = 0x0001 | 0x0002 | 0x0008 | super::paint::CS_OWNDC;
 /// SIZE_RESTORED。
 const SIZE_RESTORED: u32 = 0;
 /// WNDCLASSA の大きさ。
@@ -154,7 +154,7 @@ fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]
     };
     let [style, proc_addr, class_extra, window_extra, instance, _icon, cursor, background, menu_name, class_name] = fields;
     if style & !CS_KNOWN != 0 {
-        return Err(unsupported(API, "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS 以外の様式"));
+        return Err(unsupported(API, "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC 以外の様式"));
     }
     if class_extra != 0 {
         return Err(unsupported(API, "クラスの追加のバイト"));

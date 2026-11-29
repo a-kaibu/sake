@@ -288,6 +288,15 @@ pub const IMAGE_GOLDEN: &[u8] = include_bytes!("../../../guest/image.golden");
 /// 資源の像のゲストの終了コード。
 pub const IMAGE_EXIT: u32 = 42;
 
+/// ウィンドウの持つ DCのゲスト (`guest/owndc.c`)。
+pub const OWNDC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/owndc.exe"));
+
+/// ウィンドウの持つ DCのゲストが Windows 実機で書く標準出力。
+pub const OWNDC_GOLDEN: &[u8] = include_bytes!("../../../guest/owndc.golden");
+
+/// ウィンドウの持つ DCのゲストの終了コード。
+pub const OWNDC_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

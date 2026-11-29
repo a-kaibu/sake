@@ -22,6 +22,41 @@ pub enum DcKind {
     Get,
     /// BeginPaint (EndPaint で返す)。
     Paint,
+    /// CS_OWNDC のクラスのウィンドウが持つ DC (GetDC と BeginPaint が同じ DC を返し、ReleaseDC と
+    /// EndPaint は消さない。選んだものと原点は残る)。
+    Own,
+}
+
+/// CS_OWNDC。
+pub const CS_OWNDC: u32 = 0x0020;
+
+/// ウィンドウ `hwnd` が CS_OWNDC のクラスなら、その DC を、描ける範囲を `system` にして返す (初めてなら
+/// 作る)。CS_OWNDC でなければ `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC を作れなければ `Limit(Objects)`
+/// - 後: CS_OWNDC のクラスのウィンドウなら、描ける範囲を `system` にしたそのウィンドウの DC (選んだものと原点は前のまま)。他は `None` @test(the_default_host_matches_windows)
+/// - 変える: win
+/// - 失敗: 変えうる win — DC を作った後で、その状態が無いと分かる
+fn own_dc(win: &mut Windows, hwnd: Hwnd, system: Region) -> Result<Option<Hgdi>, End> {
+    let window = win.user.windows.get(&hwnd).ok_or(state("ウィンドウが無い"))?;
+    let style = win.user.classes.get(&window.atom).map_or(0, |class| class.style);
+    if style & CS_OWNDC == 0 {
+        return Ok(None);
+    }
+    let found = win.user.dcs.iter().find(|(_, dc)| dc.hwnd == hwnd && dc.kind == DcKind::Own).map(|(handle, _)| *handle);
+    let handle = match found {
+        Some(handle) => handle,
+        None => {
+            let dc = win.gdi.window_dc(hwnd, Region::default()).ok_or(End::Limit(kome::Resource::Objects))?;
+            win.user.dcs.insert(dc, WindowDc { hwnd, kind: DcKind::Own });
+            dc
+        }
+    };
+    let dc = win.gdi.dc_mut(handle).ok_or(state("ウィンドウの DC が無い"))?;
+    dc.system = Some(system);
+    Ok(Some(handle))
 }
 
 /// 渡したウィンドウの DC。
@@ -69,9 +104,9 @@ fn frame(window: &Window, hwnd: Hwnd, env: &Env<'_>) -> Option<Frame> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 画面の DC、無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: クライアントの全体へ描くウィンドウの DC を作って覚え、返す
+/// - 後: クライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(the_default_host_matches_windows)
 /// - 変える: win
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる win — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
 pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetDC";
     if hwnd == 0 {
@@ -82,6 +117,9 @@ pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1
         return Err(unsupported(API, "別のスレッドのウィンドウ"));
     }
     let bounds = super::seq::window_bounds(win, Hwnd(hwnd))?;
+    if let Some(own) = own_dc(win, Hwnd(hwnd), Region::rect(bounds))? {
+        return Ok(Reply::Return(own.0));
+    }
     let dc = win.gdi.window_dc(Hwnd(hwnd), Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))?;
     win.user.dcs.insert(dc, WindowDc { hwnd: Hwnd(hwnd), kind: DcKind::Get });
     Ok(Reply::Return(dc.0))
@@ -90,15 +128,19 @@ pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1
 /// # 契約
 /// - 前: なし
 /// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC なら `End`
-/// - 後: DC を消し、描いた面をホストへ見せて TRUE
+/// - 後: DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる win — DC の覚えを消した後で、DC そのものが無いと分かる
 pub(super) fn release_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [hwnd, dc]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "ReleaseDC";
     match win.user.dcs.get(&Hgdi(dc)).copied() {
         Some(WindowDc { hwnd: owner, kind: DcKind::Get }) if owner.0 == hwnd => {}
+        Some(WindowDc { hwnd: owner, kind: DcKind::Own }) if owner.0 == hwnd => {
+            present(win, env, Hwnd(hwnd));
+            return Ok(Reply::Return(TRUE));
+        }
         Some(WindowDc { kind: DcKind::Paint, .. }) => return Err(unsupported(API, "BeginPaint の DC")),
-        Some(WindowDc { kind: DcKind::Get, .. }) => return Err(unsupported(API, "別のウィンドウの DC")),
+        Some(WindowDc { kind: DcKind::Get | DcKind::Own, .. }) => return Err(unsupported(API, "別のウィンドウの DC")),
         None => return Err(unsupported(API, "GetDC で得ていない DC")),
     }
     win.user.dcs.remove(&Hgdi(dc));
@@ -160,8 +202,14 @@ pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, o
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
     });
-    let dc = win.gdi.window_dc(handle, update).ok_or(End::Limit(kome::Resource::Objects))?;
-    win.user.dcs.insert(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
+    let dc = match own_dc(win, handle, update.clone())? {
+        Some(own) => own,
+        None => {
+            let dc = win.gdi.window_dc(handle, update).ok_or(End::Limit(kome::Resource::Objects))?;
+            win.user.dcs.insert(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
+            dc
+        }
+    };
     let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
     let mut steps = Vec::new();
     if erase {
@@ -194,7 +242,7 @@ pub(super) fn begin_paint_done(win: &mut Windows, env: &mut Env<'_>, painting: P
 /// # 契約
 /// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでない、または BeginPaint で得たそのウィンドウの DC でなければ `End`
-/// - 後: PAINTSTRUCT の DC を消し、描いた面をホストへ見せて TRUE。読めなければ access violation
+/// - 後: PAINTSTRUCT の DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さずに描ける範囲をクライアントの全体へ戻す。読めなければ access violation @test(the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — DC の覚えを消した後で、DC そのものが無いと分かる
 pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, paint]: [u32; 2]) -> Result<Reply, End> {
@@ -207,8 +255,14 @@ pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, pai
     let dc = Hgdi(u32::from_le_bytes(head));
     match win.user.dcs.get(&dc).copied() {
         Some(WindowDc { hwnd: owner, kind: DcKind::Paint }) if owner.0 == hwnd => {}
+        Some(WindowDc { hwnd: owner, kind: DcKind::Own }) if owner.0 == hwnd => {
+            let bounds = super::seq::window_bounds(win, Hwnd(hwnd))?;
+            win.gdi.dc_mut(dc).ok_or(state("ウィンドウの DC が無い"))?.system = Some(Region::rect(bounds));
+            present(win, env, Hwnd(hwnd));
+            return Ok(Reply::Return(TRUE));
+        }
         Some(WindowDc { kind: DcKind::Get, .. }) => return Err(unsupported(API, "GetDC の DC")),
-        Some(WindowDc { kind: DcKind::Paint, .. }) => return Err(unsupported(API, "別のウィンドウの BeginPaint の DC")),
+        Some(WindowDc { kind: DcKind::Paint | DcKind::Own, .. }) => return Err(unsupported(API, "別のウィンドウの BeginPaint の DC")),
         None => return Err(unsupported(API, "BeginPaint で得ていない DC")),
     }
     win.user.dcs.remove(&dc);

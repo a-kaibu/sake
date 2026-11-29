@@ -176,9 +176,9 @@ verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.ex
 module = "user32"
 name = "RegisterClassA"
 args = 1
-contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。"
+contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC。"
 unsupported = [
-    "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS 以外の様式",
+    "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC 以外の様式",
     "クラスの追加のバイト",
     "1024 バイトを超えるウィンドウの追加のバイト",
     "メニューの名前",
@@ -440,33 +440,33 @@ verified = ["input.golden: translate"]
 module = "user32"
 name = "GetDC"
 args = 1
-contract = "呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。"
+contract = "呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。CS_OWNDC のクラスのウィンドウは、いつもウィンドウの持つ一つの DC を返す (選んだものと原点は残る)。"
 unsupported = ["画面の DC (hWnd が NULL)", "無いウィンドウ", "別のスレッドのウィンドウ"]
-verified = ["gui.golden: pixels.show, direct.pixel"]
+verified = ["gui.golden: pixels.show, direct.pixel", "owndc.golden: own.dc, own.again.same, own.after_release.same, own.brush.kept, own.origin.x, own.origin.y, own.after_paint.same, plain.dc, plain.distinct"]
 
 [[api]]
 module = "user32"
 name = "ReleaseDC"
 args = 2
-contract = "GetDC の DC を消して 1 を返す。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
+contract = "GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
 unsupported = ["BeginPaint の DC", "別のウィンドウの DC", "GetDC で得ていない DC"]
-verified = ["gui.golden: release, direct.release, apart.release"]
+verified = ["gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second"]
 
 [[api]]
 module = "user32"
 name = "BeginPaint"
 args = 2
-contract = "更新の領域を空にし、その領域だけへ描く DC を返す (離れた二つの矩形の間は描かない)。消去を求められていれば (見せたとき、InvalidateRect の bErase) WM_ERASEBKGND をその DC で送る。PAINTSTRUCT の hdc・fErase・rcPaint (更新の領域を囲む矩形)・fRestore (0)・fIncUpdate (0) を書く。fErase は最後の WM_ERASEBKGND が 0 を返したか (消すまで立ったまま。bErase の無い InvalidateRect の後も)。"
+contract = "更新の領域を空にし、その領域だけへ描く DC を返す (離れた二つの矩形の間は描かない)。消去を求められていれば (見せたとき、InvalidateRect の bErase) WM_ERASEBKGND をその DC で送る。PAINTSTRUCT の hdc・fErase・rcPaint (更新の領域を囲む矩形)・fRestore (0)・fIncUpdate (0) を書く。fErase は最後の WM_ERASEBKGND が 0 を返したか (消すまで立ったまま。bErase の無い InvalidateRect の後も)。CS_OWNDC のクラスのウィンドウは、描ける範囲を更新の領域にしたウィンドウの持つ DC を返す。"
 unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ"]
-verified = ["gui.golden: paint, paint.blt"]
+verified = ["gui.golden: paint, paint.blt", "owndc.golden: own.paint.same"]
 
 [[api]]
 module = "user32"
 name = "EndPaint"
 args = 2
-contract = "BeginPaint の DC を消して TRUE。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
+contract = "BeginPaint の DC を消して TRUE (ウィンドウの持つ DC は消さずに、描ける範囲をクライアントの全体へ戻す)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
 unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "GetDC の DC", "別のウィンドウの BeginPaint の DC", "BeginPaint で得ていない DC"]
-verified = ["gui.golden: paint.end"]
+verified = ["gui.golden: paint.end", "owndc.golden: own.paint.end"]
 
 [[api]]
 module = "user32"

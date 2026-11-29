@@ -20,7 +20,7 @@ fn main() -> ExitCode {
         ],
         b"C:\\data.txt\0",
     );
-    let files: [(&str, &[u8]); 40] = [
+    let files: [(&str, &[u8]); 41] = [
         ("headless.exe", sake_testkit::HEADLESS),
         ("window.exe", sake_testkit::WINDOW),
         ("gdi.exe", sake_testkit::GDI),
@@ -53,6 +53,7 @@ fn main() -> ExitCode {
         ("dynamic.exe", sake_testkit::DYNAMIC),
         ("mmtimer.exe", sake_testkit::MMTIMER),
         ("image.exe", sake_testkit::IMAGE),
+        ("owndc.exe", sake_testkit::OWNDC),
         ("crtstart.exe", sake_testkit::CRTSTART),
         ("crt.exe", sake_testkit::CRT),
         ("cp932.exe", sake_testkit::CP932),
