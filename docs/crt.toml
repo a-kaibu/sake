@@ -504,3 +504,9 @@ module = "msvcrt"
 name = "longjmp"
 contract = "jmp_buf のレジスタを戻し、_setjmp3 から value (0 なら 1) を返したように戻る。深い呼び出しの中からも、何度でも戻れる。保存した SEH の登録が今の FS:[0] と違う (SEH の枠をまたぐ) か、後始末の関数がある (C++ の巻き戻し) なら止める。"
 verified = ["jump.golden: returned, counter, depth, nested"]
+
+[[function]]
+module = "msvcrt"
+name = "__mb_cur_max"
+contract = "変数: 今のロケールの多バイト文字の最も長いバイト数。起動したときの \"C\" のロケールで 1。"
+verified = ["crtstart.golden: mb_cur_max"]

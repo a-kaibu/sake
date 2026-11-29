@@ -42,6 +42,7 @@ __argc DATA
 __argv DATA
 _fmode DATA
 _commode DATA
+__mb_cur_max DATA
 __p__acmdln
 __p__fmode
 __p__commode

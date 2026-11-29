@@ -11,6 +11,8 @@ int __argc;
 char **__argv;
 int _fmode;
 int _commode;
+/* 今のロケールの多バイト文字の最も長いバイト数 ("C" のロケールで 1)。 */
+int __mb_cur_max = 1;
 static int app_type;
 static void *user_matherr;
 

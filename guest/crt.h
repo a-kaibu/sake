@@ -49,6 +49,7 @@ IMPORT extern int __argc;
 IMPORT extern char **__argv;
 IMPORT extern int _fmode;
 IMPORT extern int _commode;
+IMPORT extern int __mb_cur_max;
 IMPORT char **__p__acmdln(void);
 IMPORT int *__p__fmode(void);
 IMPORT int *__p__commode(void);
