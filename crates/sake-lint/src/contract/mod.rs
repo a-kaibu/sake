@@ -285,7 +285,19 @@ impl Place {
 /// 「変える」に書く、プログラムの外の場所 (ホストのファイル)。引数でも `self` でもない。
 pub(super) const OUTSIDE_FILES: &str = "外のファイル";
 
+/// ホストのファイルに触れる局所変数の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FileLocal {
+    /// 開いたファイル (`File`): [`FILE_WRITES`] のメソッドが中身を変える。
+    Handle,
+    /// 開き方 (`OpenOptions`): `open` が作る・切り詰める。
+    Opener,
+}
+
 /// 外のファイルを書き換える `std::fs` の関数。
+/// 開いたファイル (`File`) のメソッドのうち、ホストのファイルの中身や長さを変えるもの。
+const FILE_WRITES: [&str; 8] = ["write", "write_all", "write_vectored", "write_fmt", "flush", "set_len", "sync_all", "sync_data"];
+
 const FS_WRITES: [&str; 10] = ["write", "create_dir", "create_dir_all", "remove_file", "remove_dir", "remove_dir_all", "rename", "copy", "hard_link", "set_permissions"];
 
 /// 「変える」の本文を場所の並びとして読む。
@@ -406,6 +418,8 @@ pub struct Funcs {
     /// ファイルごとの、範囲の外の crate から `use` した名前 (`wasmi::Memory` の `Memory` など)。同じ名前の
     /// 範囲の中の型と取り違えないために使う。
     pub imported: BTreeMap<String, BTreeSet<String>>,
+    /// 型が開いたファイル (`File`) を持つ欄 (型の位置付きの名前と欄の名前)。その中身への書き込みはホストのファイルを変える。
+    pub file_fields: BTreeSet<(String, String)>,
 }
 
 /// 標準ライブラリの、受け手を変えるメソッド。
@@ -427,10 +441,10 @@ const STD_LENDS: [&str; 13] = [
 ];
 
 /// 標準ライブラリと基本の型 (メソッドが受け手を変えるかは STD_UNIQUE で決める)。
-const STD_TYPES: [&str; 38] = [
+const STD_TYPES: [&str; 41] = [
     "Vec", "VecDeque", "String", "str", "BTreeMap", "BTreeSet", "HashMap", "HashSet", "BinaryHeap", "Option", "Result", "Box", "Rc",
     "Arc", "Cell", "RefCell", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "bool", "char",
-    "NonZero", "NonZeroU8", "NonZeroU16", "NonZeroU32", "NonZeroU64", "NonZeroUsize", "Duration", "Ordering",
+    "NonZero", "NonZeroU8", "NonZeroU16", "NonZeroU32", "NonZeroU64", "NonZeroUsize", "Duration", "Ordering", "Instant", "SystemTime", "PathBuf",
 ];
 
 /// `&self` のままで中身を変えるメソッド (内側の可変性)。
@@ -469,6 +483,8 @@ struct Flow<'a> {
     inferred: Option<&'a Inferred>,
     /// 別名の型の名前 (貸す関数の戻り値から分かったもの)。
     alias_types: BTreeMap<String, String>,
+    /// ホストのファイルに触れる局所変数: 開いたファイル (`File`) か、開き方 (`OpenOptions`)。
+    file_locals: BTreeMap<String, FileLocal>,
     /// いま数えている書き込みが、貸す呼び出しによるものか。
     lending_now: bool,
     /// 貸す呼び出しの他の書き込みがあったか (貸す関数は、それ自身では書き込まない)。

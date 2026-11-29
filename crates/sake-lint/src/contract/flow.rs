@@ -4,7 +4,7 @@ use super::*;
 
 impl<'a> Flow<'a> {
     pub(super) fn new(funcs: &'a Funcs, func: &'a Func, unique_methods: &'a BTreeSet<String>) -> Flow<'a> {
-        Flow { funcs, func, unique_methods, writes: BTreeSet::new(), late_exits: Vec::new(), exits: false, aliases: BTreeMap::new(), closure: 0, inferred: None, lending_now: false, plain: false, alias_types: BTreeMap::new() }
+        Flow { funcs, func, unique_methods, writes: BTreeSet::new(), late_exits: Vec::new(), exits: false, aliases: BTreeMap::new(), closure: 0, inferred: None, lending_now: false, plain: false, alias_types: BTreeMap::new(), file_locals: BTreeMap::new() }
     }
 
     /// 呼んだ関数の「変える」。契約が無ければ `None`。

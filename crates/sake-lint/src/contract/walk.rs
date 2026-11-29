@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// 開いたファイルを持つ入れ物や `Option`・`Result` から、それを指したまま取り出すメソッド。
+const HANDLE_PASSES: [&str; 11] = ["get", "get_mut", "ok_or", "ok_or_else", "try_clone", "by_ref", "as_mut", "first_mut", "last_mut", "lock", "map_err"];
+
 impl<'a> Flow<'a> {
     pub(super) fn block(&mut self, block: &syn::Block, wrote: bool, tail: bool) -> bool {
         let mut wrote = wrote;
@@ -36,6 +39,10 @@ impl<'a> Flow<'a> {
         for name in &names.0 {
             self.aliases.remove(name);
             self.alias_types.remove(name);
+            self.file_locals.remove(name);
+        }
+        if let (syn::Pat::Ident(ident), Some(kind)) = (pat, self.file_kind(init)) {
+            self.file_locals.insert(ident.ident.to_string(), kind);
         }
         // `a.zip(b)` の組は、一つ目が `a`、二つ目が `b` の要素を指す。`a.enumerate()` の二つ目は `a` の要素。
         if let (syn::Expr::MethodCall(call), syn::Pat::Tuple(tuple)) = (init, pat)
@@ -68,6 +75,69 @@ impl<'a> Flow<'a> {
             self.alias_types.insert(ident.ident.to_string(), ty);
         }
         self.alias(pat, &source);
+    }
+
+    /// 束縛の初めの値がホストのファイルに触れるものか: `OpenOptions::new()` とその設定の連なりは開き方、
+    /// `File::open(..)`・開き方の `open(..)`・型に `File` を含む欄 (`self.open.get_mut(..)`) は開いたファイル。
+    pub(super) fn file_kind(&self, init: &syn::Expr) -> Option<FileLocal> {
+        match init {
+            syn::Expr::Try(inner) => self.file_kind(&inner.expr),
+            syn::Expr::Paren(inner) => self.file_kind(&inner.expr),
+            syn::Expr::Reference(inner) => self.file_kind(&inner.expr),
+            syn::Expr::Call(call) => {
+                let syn::Expr::Path(path) = &*call.func else { return None };
+                let names: Vec<String> = path.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+                match names.as_slice() {
+                    [.., ty, name] if ty == "OpenOptions" && name == "new" => Some(FileLocal::Opener),
+                    [.., ty, name] if ty == "File" && matches!(name.as_str(), "open" | "create" | "create_new") => Some(FileLocal::Handle),
+                    [.., ty, name] if ty == "File" && name == "options" => Some(FileLocal::Opener),
+                    _ => None,
+                }
+            }
+            syn::Expr::MethodCall(call) => {
+                let inner = self.file_kind(&call.receiver).or_else(|| self.file_root(&call.receiver).then_some(FileLocal::Handle));
+                match inner {
+                    Some(FileLocal::Opener) if call.method == "open" => Some(FileLocal::Handle),
+                    Some(FileLocal::Opener) => Some(FileLocal::Opener),
+                    // 入れ物から取り出す・失敗を変えるだけのメソッドは、開いたファイルを指したまま。
+                    Some(FileLocal::Handle) if HANDLE_PASSES.contains(&call.method.to_string().as_str()) => Some(FileLocal::Handle),
+                    Some(FileLocal::Handle) => None,
+                    None => None,
+                }
+            }
+            syn::Expr::Path(path) => path.path.get_ident().and_then(|ident| self.file_locals.get(&ident.to_string()).copied()),
+            syn::Expr::Field(_) => self.file_root(init).then_some(FileLocal::Handle),
+            syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
+                | syn::Expr::Block(_) | syn::Expr::Break(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_) | syn::Expr::Const(_)
+                | syn::Expr::Continue(_) | syn::Expr::ForLoop(_) | syn::Expr::Group(_) | syn::Expr::If(_) | syn::Expr::Index(_)
+                | syn::Expr::Infer(_) | syn::Expr::Let(_) | syn::Expr::Lit(_) | syn::Expr::Loop(_) | syn::Expr::Macro(_)
+                | syn::Expr::Match(_) | syn::Expr::Range(_) | syn::Expr::RawAddr(_) | syn::Expr::Repeat(_) | syn::Expr::Return(_)
+                | syn::Expr::Struct(_) | syn::Expr::TryBlock(_) | syn::Expr::Tuple(_) | syn::Expr::Unary(_) | syn::Expr::Unsafe(_)
+                | syn::Expr::Verbatim(_) | syn::Expr::While(_) | syn::Expr::Yield(_) | _ => None,
+        }
+    }
+
+    /// 式 (欄か引数) の型が開いたファイル (`File`) を持つか。
+    pub(super) fn file_root(&self, expr: &syn::Expr) -> bool {
+        match expr {
+            syn::Expr::Field(field) => {
+                let syn::Member::Named(name) = &field.member else { return false };
+                self.type_of_expr(&field.base).is_some_and(|ty| self.funcs.holds_file(&self.func.path, ty.trim_start_matches('&'), &name.to_string()))
+            }
+            syn::Expr::Path(path) => path.path.get_ident().is_some_and(|ident| {
+                let name = ident.to_string();
+                self.func.params.iter().any(|(param, ty, _)| *param == name && ty.split(|c: char| !c.is_alphanumeric() && c != '_').any(|word| word == "File"))
+            }),
+            syn::Expr::Paren(inner) => self.file_root(&inner.expr),
+            syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
+                | syn::Expr::Block(_) | syn::Expr::Break(_) | syn::Expr::Call(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_)
+                | syn::Expr::Const(_) | syn::Expr::Continue(_) | syn::Expr::ForLoop(_) | syn::Expr::Group(_) | syn::Expr::If(_)
+                | syn::Expr::Index(_) | syn::Expr::Infer(_) | syn::Expr::Let(_) | syn::Expr::Lit(_) | syn::Expr::Loop(_)
+                | syn::Expr::Macro(_) | syn::Expr::Match(_) | syn::Expr::MethodCall(_) | syn::Expr::Range(_)
+                | syn::Expr::RawAddr(_) | syn::Expr::Reference(_) | syn::Expr::Repeat(_) | syn::Expr::Return(_)
+                | syn::Expr::Struct(_) | syn::Expr::Try(_) | syn::Expr::TryBlock(_) | syn::Expr::Tuple(_) | syn::Expr::Unary(_)
+                | syn::Expr::Unsafe(_) | syn::Expr::Verbatim(_) | syn::Expr::While(_) | syn::Expr::Yield(_) | _ => false,
+        }
     }
 
     /// 式の型の名前 (`self`、引数、型の分かる別名と、その欄)。

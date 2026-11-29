@@ -132,7 +132,10 @@ pub(super) fn check_func(funcs: &Funcs, func: &Func, evidence: &Evidence, settin
         // 範囲の中の trait の実装は、宣言の契約に従う。本体が変えうる場所は、宣言の「変える」の中に
         // なければならない (引数は位置で対応させる)。
         check_impl_frame(funcs, func, name, unique, report);
-        return;
+        // 実装が自分の契約を書いたなら、それも本体と合わなければならない (宣言より細かい約束が古くならない)。
+        if func.contract.is_none() {
+            return;
+        }
     }
     let Some(contract) = &func.contract else {
         report.add(&func.path, func.line, format!("{} に契約 (`{HEADING}` の節) が無い", func.shown()));
@@ -479,6 +482,14 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake/src/win/gdi/mod.rs", |text| text.replacen("        self.objects.remove(&handle)\n", "        self.objects.retain(|_, _| true);\n        self.objects.remove(&handle)\n", 1)),
     // 欄へ代入してから失敗で抜ける (ローカル変数への書き込みを数えないことが、欄への代入を見逃さない)。
     |repo| repo.edit("crates/sake/src/win/handles.rs", |text| text.replacen("        let index = Handles::index(handle)?;\n        // 開いている", "        self.free = Vec::new();\n        let index = Handles::index(handle)?;\n        // 開いている", 1)),
+    // 開いたファイル (`File`) を持つ欄から取り出して書く (`write_all`) のに、「変える」から `外のファイル` を外す。
+    |repo| repo.edit("crates/sake/src/host/native.rs", |text| text.replacen("    /// - 変える: self.open, 外のファイル\n    /// - 失敗: 変えうる self.open, 外のファイル", "    /// - 変える: self.open\n    /// - 失敗: 変えうる self.open", 1)),
+    // 開き方 (`OpenOptions`) の `open` で作る・切り詰めるのに、「変える」から `外のファイル` を外す。
+    |repo| repo.edit("crates/sake/src/host/native.rs", |text| text.replacen("    /// - 変える: self.next_token, self.open, 外のファイル\n    /// - 失敗: 変えうる 外のファイル — 作るか", "    /// - 変える: self.next_token, self.open\n    /// - 失敗: 何も変えない — 作るか", 1)),
+    // 範囲の中の trait の実装が自分の契約を書いたなら、それも確かめる (宣言の「変える」の内でも、実装の「変える」から外せば誤り)。
+    |repo| repo.edit("crates/sake/src/trace/recorder.rs", |text| text.replacen("`Close` を記録の終わりに足す @test(any_recorded_run_replays_the_same)\n    /// - 変える: self.events, self.host\n", "`Close` を記録の終わりに足す @test(any_recorded_run_replays_the_same)\n    /// - 変える: self.host\n", 1)),
+    // 標準の `Instant` の `elapsed` は読むだけである (書き込みと数えると、「変える」に書いても古いと言えない)。
+    |repo| repo.edit("crates/sake/src/host/native.rs", |text| text.replacen("    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    fn elapsed(&self)", "    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    /// - 変える: self.start\n    fn elapsed(&self)", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

@@ -15,6 +15,15 @@ pub(super) fn field_type(ty: &syn::Type) -> String {
     }
 }
 
+/// トークン列のどこか (型引数の中を含む) に `File` という名前があるか。
+fn mentions_file(tokens: proc_macro2::TokenStream) -> bool {
+    tokens.into_iter().any(|tree| match tree {
+        proc_macro2::TokenTree::Ident(ident) => ident == "File",
+        proc_macro2::TokenTree::Group(group) => mentions_file(group.stream()),
+        proc_macro2::TokenTree::Punct(_) | proc_macro2::TokenTree::Literal(_) => false,
+    })
+}
+
 pub(super) fn last_name(ty: &syn::Type) -> String {
     match ty {
         syn::Type::Path(path) => {
@@ -192,6 +201,7 @@ pub(super) struct Collect<'a> {
     funcs: Vec<Func>,
     fields: Fields,
     traits: BTreeSet<String>,
+    file_fields: BTreeSet<(String, String)>,
 }
 
 impl Collect<'_> {
@@ -289,7 +299,13 @@ impl<'ast> Visit<'ast> for Collect<'_> {
             .iter()
             .filter_map(|field| Some((field.ident.as_ref()?.to_string(), field_type(&field.ty))))
             .collect();
-        self.fields.insert(scoped(self.path, &node.ident.to_string()), fields);
+        let ty = scoped(self.path, &node.ident.to_string());
+        for field in &node.fields {
+            if let (true, Some(name)) = (mentions_file(quote::ToTokens::to_token_stream(&field.ty)), &field.ident) {
+                self.file_fields.insert((ty.clone(), name.to_string()));
+            }
+        }
+        self.fields.insert(ty, fields);
     }
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
@@ -376,11 +392,12 @@ impl Funcs {
             if file.attrs.iter().any(|attr| excluded(std::slice::from_ref(attr))) {
                 continue;
             }
-            let mut collect = Collect { path, owner: Vec::new(), funcs: Vec::new(), fields: Fields::new(), traits: BTreeSet::new() };
+            let mut collect = Collect { path, owner: Vec::new(), funcs: Vec::new(), fields: Fields::new(), traits: BTreeSet::new(), file_fields: BTreeSet::new() };
             collect.visit_file(&file);
             all.funcs.extend(collect.funcs);
             all.fields.extend(collect.fields);
             all.traits.extend(collect.traits);
+            all.file_fields.extend(collect.file_fields);
             for item in &file.items {
                 if let syn::Item::Use(item) = item {
                     use_leaves(&item.tree, None, &mut |root, name| uses.push((path.to_owned(), root, name)));
@@ -428,6 +445,16 @@ impl Funcs {
             let first = found.next()?;
             found.next().is_none().then_some(first)
         })
+    }
+
+    /// `from` (ファイル) から見た型 `ty` の欄 `field` が、開いたファイル (`File`) を持つか。
+    pub(super) fn holds_file(&self, from: &str, ty: &str, field: &str) -> bool {
+        if self.imported(from, ty) {
+            return false;
+        }
+        let scoped_ty = scoped(from, ty);
+        let suffix = format!("::{ty}");
+        self.file_fields.iter().any(|(owner, name)| name == field && (*owner == scoped_ty || owner.ends_with(&suffix)))
     }
 
     /// `path` (ファイル) から呼んだ関数 `name`。同じファイルのものを先に探し、無ければ同じ crate に一つだけの
