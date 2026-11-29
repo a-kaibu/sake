@@ -70,7 +70,11 @@ static int build_environ(void) {
 static int startup_start(void) {
     InitializeCriticalSection(&exit_lock);
     _acmdln = (char *)GetCommandLineA();
-    return build_environ();
+    if (!build_environ()) {
+        return 0;
+    }
+    __initenv = _environ;
+    return 1;
 }
 
 char **__p__acmdln(void) {
@@ -93,8 +97,8 @@ void __setusermatherr(void *handler) {
     user_matherr = handler;
 }
 
-/* Windows の msvcrt のコマンド行の分け方。実行ファイルの名前は、" で始まれば次の " まで (\ を
- * 特別に扱わない)、そうでなければ空白かタブまで。引数は空白とタブで区切り、2n 個の \ と " は n 個の
+/* Windows の msvcrt のコマンド行の分け方。実行ファイルの名前は、引用の外の空白かタブまでで、" は
+ * 引用を切り替えるだけで写さない (\ を特別に扱わない。"C:\x"y は C:\xy)。引数は空白とタブで区切り、2n 個の \ と " は n 個の
  * \ と引用の切り替え、2n+1 個の \ と " は n 個の \ と文字の "。引用の中の "" は文字の " を一つ置いて
  * 引用を終える。argv と文字を一つの塊に置き、引数の数を返す。マルチバイトの先頭バイトを区別しない
  * (先頭バイトの表は docs/plan.md の「msvcrt のマルチバイト」で入る)。 */
@@ -108,29 +112,21 @@ static void split(const char *text, char **argv, char *args, int *count, size_t 
     if (argv != NULL) {
         *argv++ = args;
     }
-    if (*p == '"') {
-        while (*++p != '"' && *p != 0) {
-            ++*chars;
-            if (args != NULL) {
-                *args++ = *p;
-            }
-        }
-        ++*chars;
-        if (args != NULL) {
-            *args++ = 0;
-        }
-        if (*p == '"') {
-            p++;
-        }
-    } else {
+    {
         char c;
+        inquote = 0;
         do {
+            if (*p == '"') {
+                inquote = !inquote;
+                c = *p++;
+                continue;
+            }
             ++*chars;
             if (args != NULL) {
                 *args++ = *p;
             }
             c = *p++;
-        } while (c != ' ' && c != 0 && c != '\t');
+        } while (c != 0 && (inquote || (c != ' ' && c != '\t')));
         if (c == 0) {
             p--;
         } else if (args != NULL) {
