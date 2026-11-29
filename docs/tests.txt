@@ -235,6 +235,8 @@ sake::locale locale::any_working_host_matches_windows
 sake::locale locale::the_default_host_matches_windows
 sake::locks locks::any_working_host_matches_windows
 sake::locks locks::the_default_host_matches_windows
+sake::mbcs mbcs::any_working_host_matches_windows
+sake::mbcs mbcs::the_default_host_matches_windows
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::messages messages::taking_follows_the_windows_order
@@ -334,6 +336,7 @@ sake::translated translated::the_jump_scenario_translated_matches_windows
 sake::translated translated::the_keyboard_scenario_translated_matches_windows
 sake::translated translated::the_locale_scenario_translated_matches_windows
 sake::translated translated::the_locks_scenario_translated_matches_windows
+sake::translated translated::the_mbcs_scenario_translated_matches_windows
 sake::translated translated::the_mmtimer_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
 sake::translated translated::the_mutex_scenario_translated_matches_windows

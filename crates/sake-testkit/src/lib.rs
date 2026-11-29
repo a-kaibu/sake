@@ -315,6 +315,15 @@ pub const ACP_GOLDEN: &[u8] = include_bytes!("../../../guest/acp.golden");
 /// 既定の ANSI コードページのゲストの終了コード。
 pub const ACP_EXIT: u32 = 42;
 
+/// 多バイトの文字の種類のゲスト (`guest/mbcs.c`)。
+pub const MBCS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mbcs.exe"));
+
+/// 多バイトの文字の種類のゲストが Windows 実機で書く標準出力。
+pub const MBCS_GOLDEN: &[u8] = include_bytes!("../../../guest/mbcs.golden");
+
+/// 多バイトの文字の種類のゲストの終了コード。
+pub const MBCS_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

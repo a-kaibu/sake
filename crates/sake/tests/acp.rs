@@ -9,14 +9,15 @@ mod behaviors;
 #[cfg(test)]
 #[path = "common/scenario.rs"]
 mod scenario;
+#[cfg(test)]
+#[path = "common/defaults.rs"]
+mod defaults;
 
 #[cfg(test)]
 mod acp {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::host::fake::Behavior;
     use sake_testkit::{ACP, ACP_EXIT, ACP_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
@@ -32,13 +33,7 @@ mod acp {
     /// コードページ) を指す。
     #[test]
     fn the_default_code_page_is_japanese() {
-        let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, ACP, Options::default());
-        assert_eq!(outcome.end, End::Exited { code: ACP_EXIT, exception: None });
-        let text = String::from_utf8_lossy(host.stdout()).into_owned();
-        for want in ["acp=0x000003a4 error=0x000004d2", "acp.max=0x00000002", "cpinfo.acp.same=0x00000001", "cpinfo.thread_acp.same=0x00000001", "lead.acp.81=0x00000001 error=0x000004d2", "lead.acp.41=0x00000000"] {
-            assert!(text.contains(want), "{want} が無い:\n{text}");
-        }
+        assert_eq!(super::defaults::default_settings_print(ACP, ACP_EXIT, &["acp=0x000003a4 error=0x000004d2", "acp.max=0x00000002", "cpinfo.acp.same=0x00000001", "cpinfo.thread_acp.same=0x00000001", "lead.acp.81=0x00000001 error=0x000004d2", "lead.acp.41=0x00000000 error=0x000004d2"]), Ok(()));
     }
 
     proptest! {

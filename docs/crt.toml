@@ -582,3 +582,21 @@ module = "msvcrt"
 name = "time"
 contract = "GetSystemTimeAsFileTime の UTC を 1970 年 1 月 1 日からの秒 (32 ビット) にして返し、timer が NULL でなければ書く。1970 年より前と、2038 年 1 月 19 日 3 時 14 分 7 秒より後は止める。"
 verified = ["clock.golden: time.between, time.stored, time.null"]
+
+[[function]]
+module = "msvcrt"
+name = "_setmbcp"
+contract = "多バイトのコードページを変えて 0 を返す。_MB_CP_ANSI は GetACP のコードページ、0 は一バイトだけ。先行バイトは GetCPInfo の LeadByte の範囲。無いコードページは -1 と EINVAL で変えない。始まりは _MB_CP_ANSI。"
+verified = ["mbcs.golden: start.same_as_acp, start.lead.81, set, get, leads, ansi.same_as_acp"]
+
+[[function]]
+module = "msvcrt"
+name = "_getmbcp"
+contract = "今の多バイトのコードページ (一バイトだけなら 0)。"
+verified = ["mbcs.golden: get, start.same_as_acp, ansi.same_as_acp"]
+
+[[function]]
+module = "msvcrt"
+name = "_ismbblead"
+contract = "今の多バイトのコードページで下位の 8 ビットが先行バイトなら 4 (_M1)、他は 0。"
+verified = ["mbcs.golden: start.lead.81, lead.81, lead.181, lead.41, leads"]
