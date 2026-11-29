@@ -56,9 +56,10 @@ impl<B: Bus> Ctx<'_, B> {
             return Done::NOTHING;
         };
         let remainder = a.remainder(b, nearest);
-        raised.add(remainder.value.raised);
+        // C1 は下で商のビットにする。
+        let value = raised.rounded(remainder.value);
         let fpu = self.fpu();
-        fpu.set_st(0, remainder.value.value);
+        fpu.set_st(0, value);
         fpu.set_status_bits(C2, if remainder.partial { C2 } else { 0 });
         if let Some(quotient) = remainder.quotient {
             let bit = |at: u8, flag: u16| if quotient >> at & 1 != 0 { flag } else { 0 };

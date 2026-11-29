@@ -212,6 +212,20 @@ pub struct Rounded {
     pub raised: Exceptions,
     /// 丸めで絶対値が大きくなった。
     pub up: bool,
+    /// 結果が小さすぎる (丸めた後で最小の正規化数より小さい、0 を除く) か大きすぎるとき、指数を 24576
+    /// ずらして丸めた値。隠していない下位桁あふれ・上位桁あふれで、レジスタへはこの値を書く。
+    pub wrapped: Option<Wrapped>,
+}
+
+/// 指数を 24576 ずらして丸めた値 (Intel SDM の、隠していない上位桁あふれ・下位桁あふれの結果)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wrapped {
+    /// 値。
+    pub value: F80,
+    /// 丸めで外へ出たビットがあった。
+    pub inexact: bool,
+    /// 丸めで絶対値が大きくなった。
+    pub up: bool,
 }
 
 impl Rounded {
@@ -219,21 +233,21 @@ impl Rounded {
     /// - 前: なし
     /// - 後: 値 `value`、例外なし、切り上げていない
     const fn exact(value: F80) -> Rounded {
-        Rounded { value, raised: Exceptions::NONE, up: false }
+        Rounded { value, raised: Exceptions::NONE, up: false, wrapped: None }
     }
 
     /// # 契約
     /// - 前: なし
     /// - 後: 不定値 (負の静かな NaN) と無効な演算、切り上げていない
     const fn invalid() -> Rounded {
-        Rounded { value: F80::INDEFINITE, raised: Exceptions::INVALID, up: false }
+        Rounded { value: F80::INDEFINITE, raised: Exceptions::INVALID, up: false, wrapped: None }
     }
 
     /// # 契約
     /// - 前: なし
-    /// - 後: 値と切り上げは同じで、例外に `raised` を加えたもの
+    /// - 後: 値・切り上げ・ずらした値は同じで、例外に `raised` を加えたもの
     const fn also(self, raised: Exceptions) -> Rounded {
-        Rounded { value: self.value, raised: self.raised.with(raised), up: self.up }
+        Rounded { value: self.value, raised: self.raised.with(raised), up: self.up, wrapped: self.wrapped }
     }
 }
 
@@ -474,7 +488,7 @@ impl F80 {
             (Class::Infinity, _) => return Rounded::exact(F80::infinity(negative)).also(denormal),
             (_, Class::Infinity) | (Class::Zero, _) => return Rounded::exact(F80::zero(negative)).also(denormal),
             // 0 で割るなら、非正規化数の被除数は DE を知らせない (実機で確かめた。checks/x86-oracle)。
-            (_, Class::Zero) => return Rounded { value: F80::infinity(negative), raised: Exceptions::ZERO_DIVIDE, up: false },
+            (_, Class::Zero) => return Rounded { value: F80::infinity(negative), raised: Exceptions::ZERO_DIVIDE, up: false, wrapped: None },
             _ => {}
         }
         let (ea, ma) = self.unpack();
@@ -495,7 +509,7 @@ impl F80 {
     pub fn sqrt(self, precision: Precision, rounding: Rounding) -> Rounded {
         match self.class() {
             Class::Unsupported => return Rounded::invalid(),
-            Class::Signaling => return Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false },
+            Class::Signaling => return Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None },
             Class::Quiet | Class::Zero => return Rounded::exact(self),
             // 負の非正規化数も、無効な演算だけを知らせる (実機で確かめた。checks/x86-oracle)。
             Class::Infinity | Class::Normal | Class::Denormal if self.negative() => return Rounded::invalid(),
@@ -620,7 +634,7 @@ fn nan_operands(a: F80, b: F80) -> Option<Rounded> {
             Ordering::Equal => a,
         },
     };
-    Some(Rounded { value: chosen.quieted(), raised, up: false })
+    Some(Rounded { value: chosen.quieted(), raised, up: false, wrapped: None })
 }
 
 /// # 契約
@@ -702,7 +716,7 @@ mod tests {
     fn invalid_operations_give_the_negative_indefinite() {
         let indefinite = F80 { significand: 0xC000_0000_0000_0000, sign_exponent: 0xFFFF };
         let infinity = F80 { significand: INTEGER, sign_exponent: 0x7FFF };
-        assert_eq!(infinity.sub(infinity, Precision::Extended, Rounding::Nearest), Rounded { value: indefinite, raised: Exceptions::INVALID, up: false });
+        assert_eq!(infinity.sub(infinity, Precision::Extended, Rounding::Nearest), Rounded { value: indefinite, raised: Exceptions::INVALID, up: false, wrapped: None });
         assert_eq!(F80::ZERO.div(F80::ZERO, Precision::Extended, Rounding::Nearest).value, indefinite);
         assert_eq!(of(-1.0).sqrt(Precision::Extended, Rounding::Nearest).value, indefinite);
         let by_zero = of(1.0).div(F80::ZERO, Precision::Extended, Rounding::Nearest);

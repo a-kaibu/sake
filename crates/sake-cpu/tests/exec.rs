@@ -245,4 +245,36 @@ fn cpuid_reports_only_the_implemented_features() {
         assert_eq!(features >> bit & 1 == 1, decodes(bytes), "EDX のビット {bit}");
     }
 }
+
+/// 待つ x87 の命令は、隠していない例外が待っていれば始めずに #MF (待つ例外と SF を載せる) で止まり、状態を
+/// 変えない。待たない命令 (FNSTSW・FNCLEX・FNINIT) は止まらない。制御語の隠しと状態語の例外のフラグ・SF の
+/// 全ての組で確かめる。
+#[test]
+fn x87_waits_raise_the_pending_float_error() {
+    use sake_cpu::f80::Exceptions;
+    use sake_cpu::fpu::FloatPending;
+    // FWAIT、FLD1、FADD ST(0), ST(0) は待つ。FNSTSW AX、FNCLEX、FNINIT は待たない。
+    let programs: [(&[u8], bool); 6] = [(&[0x9B], true), (&[0xD9, 0xE8], true), (&[0xD8, 0xC0], true), (&[0xDF, 0xE0], false), (&[0xDB, 0xE2], false), (&[0xDB, 0xE3], false)];
+    for (code, waits) in programs {
+        let mut ram = Ram::new(code);
+        for masks in 0u16..0x40 {
+            for flags in 0u16..0x80 {
+                let mut cpu = fresh();
+                cpu.fpu.set_control(0x0340 | masks);
+                cpu.fpu.set_status(flags);
+                let before = cpu;
+                let unmasked = flags & !masks & 0x3F;
+                let got = step(&mut cpu, &mut ram);
+                if waits && unmasked != 0 {
+                    let pending = FloatPending { unmasked: Exceptions::from_bits(unmasked), stack_fault: flags & 0x40 != 0 };
+                    assert_eq!(got, Err(Exit::Trap(Trap::FloatError(pending))), "{code:02x?} 隠し {masks:#x} フラグ {flags:#x}");
+                    assert_eq!(cpu, before);
+                    assert_eq!(FloatPending::from_bits(pending.bits()), pending);
+                } else {
+                    assert!(got.is_ok(), "{code:02x?} 隠し {masks:#x} フラグ {flags:#x}: {got:?}");
+                }
+            }
+        }
+    }
+}
 }

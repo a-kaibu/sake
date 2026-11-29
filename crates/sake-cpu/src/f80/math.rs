@@ -182,7 +182,7 @@ impl F80 {
     pub fn exp2_minus_1(self, rounding: Rounding) -> Option<Rounded> {
         match self.class() {
             Class::Unsupported => return Some(Rounded::invalid()),
-            Class::Signaling => return Some(Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false }),
+            Class::Signaling => return Some(Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None }),
             Class::Quiet | Class::Zero => return Some(Rounded::exact(self)),
             Class::Infinity if self.negative() => return Some(Rounded::exact(F80::ONE.neg())),
             Class::Infinity => return Some(Rounded::exact(self)),
@@ -191,7 +191,7 @@ impl F80 {
         if self.abs() == F80::ONE {
             let half = F80 { significand: 1 << 63, sign_exponent: 0xBFFE };
             // 値は厳密だが、実機は不正確を立てる。
-            return Some(Rounded { value: if self.negative() { half } else { F80::ONE }, raised: Exceptions::PRECISION, up: false });
+            return Some(Rounded { value: if self.negative() { half } else { F80::ONE }, raised: Exceptions::PRECISION, up: false, wrapped: None });
         }
         if self.abs().compare(F80::ONE, false).0 == Some(core::cmp::Ordering::Greater) {
             return None;
@@ -229,13 +229,13 @@ impl F80 {
                 Rounded::exact(F80::infinity(sign(negative))).also(denormals)
             }
             (Log::Infinite(negative), _) if x.class() == Class::Zero => {
-                Rounded { value: F80::infinity(sign(negative)), raised: Exceptions::ZERO_DIVIDE, up: false }
+                Rounded { value: F80::infinity(sign(negative)), raised: Exceptions::ZERO_DIVIDE, up: false, wrapped: None }
             }
             (Log::Infinite(negative), _) => Rounded::exact(F80::infinity(sign(negative))).also(denormals),
             (Log::Zero(negative), _) | (Log::Finite(negative), Class::Zero) => Rounded::exact(F80::zero(sign(negative))).also(denormals),
             (Log::Finite(_), _) if plus_one && x.compare(F80::ONE.neg(), false).0 != Some(core::cmp::Ordering::Greater) => {
                 // 定義の外 (x ≤ -1): 実機 (Xeon) は x をそのまま返し、不正確を立てる。
-                Rounded { value: x, raised: Exceptions::PRECISION.with(denormals), up: false }
+                Rounded { value: x, raised: Exceptions::PRECISION.with(denormals), up: false, wrapped: None }
             }
             (Log::Finite(_), _) => {
                 let log = if plus_one { log2_plus_one(x) } else { log2(x) };

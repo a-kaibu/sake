@@ -476,6 +476,69 @@ pub const WAVETEXT_GOLDEN: &[u8] = include_bytes!("../../../guest/wavetext.golde
 /// waveOut のエラーの文の縦断シナリオのゲストの終了コード。
 pub const WAVETEXT_EXIT: u32 = 42;
 
+/// 待つ x87 の例外 (無効な演算と SF) の縦断シナリオのゲスト (`guest/mfstack.c`)。
+pub const MFSTACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mfstack.exe"));
+
+/// 待つ x87 の例外 (無効な演算と SF) の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const MFSTACK_GOLDEN: &[u8] = include_bytes!("../../../guest/mfstack.golden");
+
+/// 待つ x87 の例外 (無効な演算と SF) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号)。
+pub const MFSTACK_EXIT: u32 = 0xC000_0092;
+
+/// 待つ x87 の例外 (無効な演算) の縦断シナリオのゲスト (`guest/mfinvalid.c`)。
+pub const MFINVALID: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mfinvalid.exe"));
+
+/// 待つ x87 の例外 (無効な演算) の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const MFINVALID_GOLDEN: &[u8] = include_bytes!("../../../guest/mfinvalid.golden");
+
+/// 待つ x87 の例外 (無効な演算) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号)。
+pub const MFINVALID_EXIT: u32 = 0xC000_0090;
+
+/// 待つ x87 の例外 (0 での割り算) の縦断シナリオのゲスト (`guest/mfzero.c`)。
+pub const MFZERO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mfzero.exe"));
+
+/// 待つ x87 の例外 (0 での割り算) の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const MFZERO_GOLDEN: &[u8] = include_bytes!("../../../guest/mfzero.golden");
+
+/// 待つ x87 の例外 (0 での割り算) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号)。
+pub const MFZERO_EXIT: u32 = 0xC000_008E;
+
+/// 待つ x87 の例外 (非正規化数の相手) の縦断シナリオのゲスト (`guest/mfdenormal.c`)。
+pub const MFDENORMAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mfdenormal.exe"));
+
+/// 待つ x87 の例外 (非正規化数の相手) の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const MFDENORMAL_GOLDEN: &[u8] = include_bytes!("../../../guest/mfdenormal.golden");
+
+/// 待つ x87 の例外 (非正規化数の相手) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号)。
+pub const MFDENORMAL_EXIT: u32 = 0xC000_008D;
+
+/// 待つ x87 の例外 (上位桁あふれ) の縦断シナリオのゲスト (`guest/mfoverflow.c`)。
+pub const MFOVERFLOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mfoverflow.exe"));
+
+/// 待つ x87 の例外 (上位桁あふれ) の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const MFOVERFLOW_GOLDEN: &[u8] = include_bytes!("../../../guest/mfoverflow.golden");
+
+/// 待つ x87 の例外 (上位桁あふれ) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号)。
+pub const MFOVERFLOW_EXIT: u32 = 0xC000_0091;
+
+/// 待つ x87 の例外 (下位桁あふれ) の縦断シナリオのゲスト (`guest/mfunderflow.c`)。
+pub const MFUNDERFLOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mfunderflow.exe"));
+
+/// 待つ x87 の例外 (下位桁あふれ) の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const MFUNDERFLOW_GOLDEN: &[u8] = include_bytes!("../../../guest/mfunderflow.golden");
+
+/// 待つ x87 の例外 (下位桁あふれ) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号)。
+pub const MFUNDERFLOW_EXIT: u32 = 0xC000_0093;
+
+/// 待つ x87 の例外 (不正確) の縦断シナリオのゲスト (`guest/mfinexact.c`)。
+pub const MFINEXACT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mfinexact.exe"));
+
+/// 待つ x87 の例外 (不正確) の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const MFINEXACT_GOLDEN: &[u8] = include_bytes!("../../../guest/mfinexact.golden");
+
+/// 待つ x87 の例外 (不正確) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号)。
+pub const MFINEXACT_EXIT: u32 = 0xC000_008F;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

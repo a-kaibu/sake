@@ -41,6 +41,7 @@ sake-cpu::exec contract::pop_into_memory_addressed_by_esp_uses_the_incremented_e
 sake-cpu::exec contract::push_and_pop_move_the_stack_by_four
 sake-cpu::exec contract::the_budget_counts_instructions_and_rep_iterations
 sake-cpu::exec contract::unsupported_and_undefined_instructions_are_different
+sake-cpu::exec contract::x87_waits_raise_the_pending_float_error
 sake-cpu::iced any_bytes_agree_with_iced
 sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced
 sake-cpu::iced every_two_byte_start_agrees_with_iced
@@ -94,6 +95,7 @@ sake-wasm::adapter adapter::arith_lists_every_operation_in_order
 sake-wasm::adapter adapter::arith_matches_helpers
 sake-wasm::adapter adapter::each_arith_call_through_the_adapter_computes_once
 sake-wasm::adapter adapter::every_result_fits_its_field
+sake-wasm::adapter adapter::every_trap_round_trips_through_its_code
 sake-wasm::adapter adapter::exports_every_import_with_its_type
 sake-wasm::adapter adapter::memory_matches_ram
 sake-wasm::differential cache::a_failing_engine_stops_the_run_with_its_error
@@ -285,6 +287,9 @@ sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_pa
 sake::memory memory::accesses_are_whole_or_change_nothing
 sake::memory memory::backings_count_what_they_hold
 sake::messages messages::taking_follows_the_windows_order
+sake::mf mf::any_working_host_matches_windows
+sake::mf mf::every_guest_ends_with_its_own_exception
+sake::mf mf::the_default_host_matches_windows
 sake::mmtimer mmtimer::any_working_host_matches_windows
 sake::mmtimer mmtimer::the_default_host_matches_windows
 sake::modules modules::any_working_host_matches_windows

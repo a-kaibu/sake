@@ -8,7 +8,7 @@
 //! 切り上げなので、値がずれたときは C1 も合わないことがある。精度の制御は効かない (実機も効かない)。
 
 use super::wide::Wide;
-use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding};
+use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding, Wrapped};
 
 /// 実機の簡約に使う π × 2^64 の 66 ビットの近似。
 const PI_66: u128 = (0xC90F_DAA2_2168_C234u128 << 2) | 3;
@@ -110,7 +110,7 @@ impl F80 {
         let both = |value: Rounded| Trig::Values(value, value);
         match self.class() {
             Class::Unsupported | Class::Infinity => return both(Rounded::invalid()),
-            Class::Signaling => return both(Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false }),
+            Class::Signaling => return both(Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None }),
             Class::Quiet => return both(Rounded::exact(self)),
             Class::Zero => {
                 let zero = Rounded::exact(self);
@@ -136,8 +136,10 @@ impl F80 {
             let pseudo = denormal != Exceptions::NONE && self.significand >> 63 != 0;
             let tiny = if denormal == Exceptions::NONE || pseudo { Exceptions::NONE } else { Exceptions::UNDERFLOW };
             let x = if pseudo { F80 { significand: self.significand, sign_exponent: self.sign_exponent | 1 } } else { self };
-            let value = Rounded { value: x, raised: Exceptions::PRECISION.with(denormal).with(tiny), up: false };
-            let unit = Rounded { value: F80::ONE, raised: Exceptions::PRECISION.with(denormal), up: false };
+            // 隠していない下位桁あふれでは、x を正規化して指数を 24576 ずらした値を書く (不正確も立てる。実機で確かめた)。
+            let wrapped = self.tiny_wrapped().map(|wrapped| Wrapped { inexact: true, ..wrapped });
+            let value = Rounded { value: x, raised: Exceptions::PRECISION.with(denormal).with(tiny), up: false, wrapped };
+            let unit = Rounded { value: F80::ONE, raised: Exceptions::PRECISION.with(denormal), up: false, wrapped: None };
             return match function {
                 Function::Sin => Trig::Values(value, value),
                 Function::Cos => Trig::Values(unit, unit),

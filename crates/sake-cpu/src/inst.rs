@@ -262,6 +262,9 @@ pub enum Trap {
     Interrupt(u8),
     /// TF = 1 で一命令を実行した (#DB)。EIP は次の命令。
     SingleStep,
+    /// 隠していない x87 の例外が待つところで、待つ x87 の命令を始めた (#MF)。EIP は命令の先頭で、
+    /// 状態は命令の前のまま。
+    FloatError(crate::fpu::FloatPending),
 }
 
 /// 一つの命令。

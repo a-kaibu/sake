@@ -1,14 +1,14 @@
 //! x87 の命令の作用。
 //!
-//! 例外は全て、隠したときの振る舞い (Intel SDM の masked response) で計算する。命令が隠していない
-//! 例外を起こすとき、と、隠していない例外が待っている (ES) ところで待つ命令を始めるときは、
-//! [`Exit::Unsupported`] で止まる (#MF を遅らせて起こす仕組みは、この実行器の対応範囲に無い)。
-//! どちらも状態は命令の前のままである。
+//! 例外はまず隠したときの振る舞い (Intel SDM の masked response) で計算する。命令が隠していない
+//! 例外を起こしたときは、その振る舞いへ直し、例外を待たせる ([`unmasked`])。隠していない例外が待って
+//! いる (ES) ところで待つ命令を始めると、命令の前の状態のまま [`Trap::FloatError`] (#MF) で止まる。
 
 use core::cmp::Ordering;
 
 mod env;
 mod scale;
+mod unmasked;
 
 pub(super) use env::image;
 
@@ -19,6 +19,7 @@ use crate::inst::x87::{Arith, Constant, MoveIf, Operand, Real, StatusTo, Unary, 
 use crate::state::{Flags, Reg, RegRef, Width};
 
 use super::{Bus, Ctx, Done, Exit, Store, address_of};
+use crate::inst::Trap;
 
 /// スタックの誤り (空きのレジスタを読んだ、空きでないところへ積んだ): 無効な演算と SF。
 const STACK: u16 = 0x01 | STACK_FAULT;
@@ -32,6 +33,8 @@ const QUIET: u64 = 1 << 62;
 struct Raised {
     flags: u16,
     c1: Option<bool>,
+    /// 命令の前の制御語 (隠していない上位桁あふれ・下位桁あふれで、ずらした値を書くかを決める)。
+    control: u16,
 }
 
 impl Raised {
@@ -63,9 +66,14 @@ impl Raised {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 丸めた結果の値。その例外を足し、C1 を切り上げたかにする
+    /// - 後: 丸めた結果の値。その例外を足し、C1 を切り上げたかにする。小さすぎる・大きすぎる結果で下位桁あふれ・上位桁あふれを隠していなければ、指数をずらした値と、その丸めの不正確・切り上げ (小さすぎれば厳密でも下位桁あふれ)
     /// - 変える: self.c1, self.flags
     fn rounded(&mut self, rounded: Rounded) -> F80 {
+        if let Some(wrapped) = unmasked::wrapped(rounded, self.control) {
+            self.add(wrapped.raised);
+            self.c1 = Some(wrapped.up);
+            return wrapped.value;
+        }
         self.add(rounded.raised);
         self.c1 = Some(rounded.up);
         rounded.value
@@ -222,24 +230,22 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 待つ命令で隠していない例外が待っているか、命令が隠していない例外を起こすなら `Unsupported`。メモリを読めなければ `Fault`
-    /// - 後: x87 の命令 `op` を隠したときの振る舞いで計算し、例外と C1 を状態語へ足し、書き込みを返す。制御の命令でなければ FIP を命令の番地にする @test(x87_instructions_match_the_real_cpu)
+    /// - 拒む: 待つ命令で隠していない例外が待っていれば、その例外の `Trap::FloatError` (#MF)。メモリを読めなければ `Fault`
+    /// - 後: x87 の命令 `op` を隠したときの振る舞いで計算し (隠していない例外を起こしたら、その振る舞いへ直し)、例外と C1 を状態語へ足し、書き込みを返す。制御の命令でなければ FIP を命令の番地にする @test(x87_instructions_match_the_real_cpu)
     /// - 変える: self
     /// - 失敗: 変えうる self — 写しの上の途中の変更と Bus の失敗の理由。step は誤りのとき写しを捨てる
     #[inline(never)]
     pub(super) fn x87(&mut self, op: X87) -> Result<Done, Exit> {
         let old = self.old.fpu;
         if op.waits() && old.pending() {
-            return Err(self.unsupported());
+            return Err(Exit::Trap(Trap::FloatError(old.pending_error())));
         }
         if !op.control() {
             self.fpu().last_ip = self.old.eip;
         }
-        let mut raised = Raised { flags: 0, c1: None };
+        let mut raised = Raised { flags: 0, c1: None, control: old.control() };
         let done = self.x87_op(op, &mut raised)?;
-        if raised.flags & !old.control() & EXCEPTIONS != 0 {
-            return Err(self.unsupported());
-        }
+        let done = if raised.flags & !old.control() & EXCEPTIONS == 0 { done } else { self.unmasked(op, &mut raised, done) };
         let fpu = self.fpu();
         fpu.set_status_bits(raised.flags, raised.flags);
         if let Some(c1) = raised.c1 {

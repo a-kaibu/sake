@@ -9,8 +9,9 @@
 //! 隠していない例外のときだけ書き、ほかの CPU は x87 の命令のたびに書く。初めに一度だけ実 CPU を
 //! 調べ (FOP を 0 にして FLD1 を実行し、FOP が変わるか)、命令のたびに書く CPU ではこの欄を比べない。
 //!
-//! 例外は全て隠した状態から始める (隠していない例外は参照実行器の対応範囲に無い)。FLDCW・FLDENV は
-//! 無作為な値を読むので、命令の後に隠していない例外が待つ状態にもなる (FNSAVE は待たない)。
+//! 初めに待つ例外は無い。隠していない例外の試験では、制御語の隠すビットを無作為にして、命令が起こした
+//! 隠していない例外の振る舞いを比べる。FLDCW・FLDENV は無作為な値を読むので、命令の後に隠していない
+//! 例外が待つ状態にもなる (FNSAVE は待たない)。
 
 use proptest::prelude::*;
 use sake_cpu::decode::{DecodeError, decode};
@@ -116,7 +117,7 @@ fn d9_instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
     }
 }
 
-fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -> Result<(), TestCaseError> {
+fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), unmask: bool) -> Result<(), TestCaseError> {
     // 実 CPU を調べるのは、この場合の scratch を置く前に。
     let updates = updates_last_instruction(native);
     let mut rng = Rng(sake_harness::Rng::new(seed));
@@ -130,10 +131,12 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -
     regs[3] = ebx;
     let flags = (rng.next() as u32) & Flags::STATUS;
 
-    // x87 の状態: 例外は全て隠し、PC・RC・IC と、例外のフラグ・条件の符号・TOP・空きは無作為。
+    // x87 の状態: 例外は全て隠し (`unmask` なら隠すかは例外ごとに無作為)、PC・RC・IC と、例外のフラグ・
+    // 条件の符号・TOP・空きは無作為。立てておく例外のフラグは隠したものだけ (初めに待つ例外は無い)。
     let mut fpu = Fpu::INIT;
-    fpu.set_control(0x3F | (rng.below(0x80) as u16) << 8);
-    fpu.set_status(rng.next() as u16 & 0x7F7F);
+    let masks = if unmask { rng.below(0x40) as u16 } else { 0x3F };
+    fpu.set_control(masks | (rng.below(0x80) as u16) << 8);
+    fpu.set_status(rng.next() as u16 & (0x7F40 | masks));
     for i in 0..8 {
         fpu.set_st(i, value(&mut rng));
     }
@@ -174,7 +177,8 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -
     native.scratch().copy_from_slice(&memory);
     let mut state = State { regs, flags: u64::from(flags | 2) };
     // SAFETY: 命令は x87 の命令一つで、メモリのオペランドは EBX ± 128 (scratch のページの中) だけ。
-    // 例外は全て隠してあり、分岐も #MF も起こさない (FNSAVE は待たず、FPU を初期化して戻る)。
+    // 初めに待つ例外は無く、命令が起こした隠していない例外も FNSAVE は待たない (#MF を起こさず、FPU を
+    // 初期化して戻る)。分岐もしない。
     unsafe { native.run(&program, &mut state) };
 
     let saved = native.scratch()[image_at..image_at + IMAGE_BYTES].to_vec();
@@ -297,7 +301,7 @@ proptest! {
         thread_local! {
             static NATIVE: std::cell::RefCell<Native> = std::cell::RefCell::new(Native::new());
         }
-        NATIVE.with(|native| check(seed, &mut native.borrow_mut(), instruction))?;
+        NATIVE.with(|native| check(seed, &mut native.borrow_mut(), instruction, false))?;
     }
 
     #[test]
@@ -305,7 +309,17 @@ proptest! {
         thread_local! {
             static NATIVE: std::cell::RefCell<Native> = std::cell::RefCell::new(Native::new());
         }
-        NATIVE.with(|native| check(seed, &mut native.borrow_mut(), d9_instruction))?;
+        NATIVE.with(|native| check(seed, &mut native.borrow_mut(), d9_instruction, false))?;
+    }
+
+    /// 隠していない例外: 命令の後の状態語 (ES・B)・FOP・FDP と、行き先を書くかが実機と同じか。
+    #[test]
+    fn x87_unmasked_exceptions_match_the_real_cpu(seed in any::<u64>()) {
+        thread_local! {
+            static NATIVE: std::cell::RefCell<Native> = std::cell::RefCell::new(Native::new());
+        }
+        let pick = if seed % 4 == 0 { d9_instruction } else { instruction };
+        NATIVE.with(|native| check(seed, &mut native.borrow_mut(), pick, true))?;
     }
 }
 

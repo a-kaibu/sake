@@ -31,12 +31,18 @@ pub fn matches_windows<'p>(program: impl Into<Program<'p>>, golden: impl Measure
     matches_windows_with_stderr(program, golden, b"", exit, behavior)
 }
 
-/// `program` の終わり方が終了コード `exit`、標準出力が `golden`、標準エラーが `stderr` で、資源が残らない。
+/// `program` の終わり方が終了コード `exit` (例外で終わるなら、その番号が `exit`)、標準出力が `golden`、標準エラーが `stderr` で、資源が残らない。
 pub fn matches_windows_with_stderr<'p>(program: impl Into<Program<'p>>, golden: impl Measured, stderr: &[u8], exit: u32, behavior: Behavior) -> Result<(), String> {
     let (golden, code_page) = golden.measured();
     let mut host = FakeHost::new(behavior);
     let outcome = run_program(&mut host, &mut Reference, program.into(), Options { code_page, ..Options::default() });
-    if outcome.end != (End::Exited { code: exit, exception: None }) {
+    // 処理されなかった例外で終わるゲストは、終了コードがその例外の番号 (アクセス違反のアドレスは無い)。
+    let ended = if let End::Exited { code, exception } = outcome.end {
+        code == exit && exception.is_none_or(|exception| exception.code == exit && exception.address.is_none())
+    } else {
+        false
+    };
+    if !ended {
         return Err(format!("終わり方 {:?}", outcome.end));
     }
     let (got, want) = (String::from_utf8_lossy(host.stdout()), String::from_utf8_lossy(golden));

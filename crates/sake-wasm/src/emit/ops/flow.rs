@@ -267,11 +267,11 @@ pub(super) fn leave(e: &mut Emit, eip: u32) {
 
 /// # 契約
 /// - 前: なし
-/// - 後: トラップの命令の作用を書く: トラップ `trap` を書き、Trap で抜ける。#DE・#UD・#GP・長すぎる命令は EIP を命令の先頭のまま、INT3・INTO・INT n・単一ステップは命令を完了して EIP を `next` にする @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 後: トラップの命令の作用を書く: トラップ `trap` を書き、Trap で抜ける。#DE・#UD・#GP・長すぎる命令・#MF は EIP を命令の先頭のまま、INT3・INTO・INT n・単一ステップは命令を完了して EIP を `next` にする @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.max_temp, e.next_temp, e.shadow
 pub(super) fn trap(e: &mut Emit, eip: u32, next: u32, trap: Trap) {
     match trap {
-    Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong => {
+    Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) => {
         e.trap(trap);
         e.exit(Code::Trap, eip);
     }

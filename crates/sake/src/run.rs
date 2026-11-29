@@ -9,6 +9,8 @@ use std::num::NonZeroUsize;
 
 use kome::{Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, WorkerId};
 use sake_cpu::exec::{Exit, Gate, MemFault};
+use sake_cpu::f80::Exceptions;
+use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, End, Exception, Unsupported};
@@ -16,8 +18,10 @@ use crate::host::{Host, InputEvent, Output};
 use crate::mem::{Backings, Memory};
 use crate::pe;
 use crate::win::error::{
-    STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO,
-    STATUS_INTEGER_OVERFLOW, STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
+    STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_DIVIDE_BY_ZERO,
+    STATUS_FLOAT_INEXACT_RESULT, STATUS_FLOAT_INVALID_OPERATION, STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK,
+    STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
+    STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Outgoing, Windows};
 
@@ -148,12 +152,36 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
     Stopped { outcome, outputs: Vec::new(), host }
 }
 
+/// 待っていた隠していない x87 の例外 (#MF) の例外の番号。Windows は一つの番号だけを選ぶ: 無効な演算
+/// (SF も立っていればスタックの誤り)、0 での割り算、非正規化数の相手、上位桁あふれ、下位桁あふれ、
+/// 不正確の順 (guest/mf*.c の golden)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK)。待つ例外が無ければ不正確と同じ @test(the_default_host_matches_windows)
+fn float_status(pending: FloatPending) -> u32 {
+    let has = |exception: Exceptions| pending.unmasked.contains(exception);
+    if has(Exceptions::INVALID) {
+        if pending.stack_fault { STATUS_FLOAT_STACK_CHECK } else { STATUS_FLOAT_INVALID_OPERATION }
+    } else if has(Exceptions::ZERO_DIVIDE) {
+        STATUS_FLOAT_DIVIDE_BY_ZERO
+    } else if has(Exceptions::DENORMAL) {
+        STATUS_FLOAT_DENORMAL_OPERAND
+    } else if has(Exceptions::OVERFLOW) {
+        STATUS_FLOAT_OVERFLOW
+    } else if has(Exceptions::UNDERFLOW) {
+        STATUS_FLOAT_UNDERFLOW
+    } else {
+        STATUS_FLOAT_INEXACT_RESULT
+    }
+}
+
 /// 実行器の停止を、ゲストの中の例外にする。対応範囲に無いものは `Err`。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 割り込みと長すぎる命令は `Unsupported`
-/// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ)
+/// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外)
 fn exception(eip: u32, trap: Trap) -> Result<Exception, End> {
     let code = match trap {
         Trap::DivideError(sake_cpu::alu::DivideError::ByZero) => STATUS_INTEGER_DIVIDE_BY_ZERO,
@@ -162,6 +190,7 @@ fn exception(eip: u32, trap: Trap) -> Result<Exception, End> {
         Trap::Privileged => STATUS_PRIVILEGED_INSTRUCTION,
         Trap::Breakpoint => STATUS_BREAKPOINT,
         Trap::SingleStep => STATUS_SINGLE_STEP,
+        Trap::FloatError(pending) => float_status(pending),
         Trap::Interrupt(vector) => return Err(End::Unsupported(Unsupported::Interrupt(vector))),
         Trap::TooLong => return Err(End::Unsupported(Unsupported::Instruction { eip, bytes: Vec::new() })),
     };

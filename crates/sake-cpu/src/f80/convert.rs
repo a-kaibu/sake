@@ -14,7 +14,7 @@ impl F80 {
     pub fn round_int(self, rounding: Rounding) -> Rounded {
         match self.class() {
             Class::Unsupported => return Rounded::invalid(),
-            Class::Signaling => return Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false },
+            Class::Signaling => return Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None },
             Class::Quiet | Class::Zero | Class::Infinity => return Rounded::exact(self),
             Class::Normal | Class::Denormal => {}
         }
@@ -28,11 +28,11 @@ impl F80 {
         let (integer, inexact, up) = shift_round(significand, shift, rounding, self.negative());
         let raised = if inexact { denormal.with(Exceptions::PRECISION) } else { denormal };
         if integer == 0 {
-            return Rounded { value: F80::zero(self.negative()), raised, up };
+            return Rounded { value: F80::zero(self.negative()), raised, up, wrapped: None };
         }
         let zeros = integer.leading_zeros();
         let exponent = u16::try_from(BIAS + 63 - i32::try_from(zeros).unwrap_or(0)).unwrap_or(0);
-        Rounded { value: F80::pack(self.negative(), exponent, integer << zeros), raised, up }
+        Rounded { value: F80::pack(self.negative(), exponent, integer << zeros), raised, up, wrapped: None }
     }
 
     /// 比べる。順序の無いとき (NaN か受け付けない形) は `None`。0 の符号は区別しない。起きた例外も
@@ -259,7 +259,7 @@ fn from_ieee(bits: u64, format: &Format) -> Rounded {
         }
         let significand = INTEGER | (mantissa << format.widen);
         let nan = F80::pack(negative, 0x7FFF, significand);
-        return if nan.class() == Class::Signaling { Rounded { value: nan.quieted(), raised: Exceptions::INVALID, up: false } } else { Rounded::exact(nan) };
+        return if nan.class() == Class::Signaling { Rounded { value: nan.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None } } else { Rounded::exact(nan) };
     }
     let widen = i32::try_from(format.widen).unwrap_or(0);
     if field == 0 {
@@ -269,7 +269,7 @@ fn from_ieee(bits: u64, format: &Format) -> Rounded {
         let shift = mantissa.leading_zeros();
         let exponent = BIAS - format.bias + 1 - i32::try_from(shift).unwrap_or(0) + widen;
         let value = F80::pack(negative, u16::try_from(exponent).unwrap_or(0), mantissa << shift);
-        return Rounded { value, raised: Exceptions::DENORMAL, up: false };
+        return Rounded { value, raised: Exceptions::DENORMAL, up: false, wrapped: None };
     }
     let exponent = i32::try_from(field).unwrap_or(0) - format.bias + BIAS;
     Rounded::exact(F80::pack(negative, u16::try_from(exponent).unwrap_or(0), INTEGER | (mantissa << format.widen)))

@@ -2,8 +2,9 @@
 //!
 //! - Windows は 32 ビットのスレッドを制御語 0x027F (53 ビットの精度) で始める。FNINIT の後は
 //!   0x037F (64 ビット)。取り違えると double の計算の丸めが変わる (guest/x87.golden)。
-//! - 隠していない例外と、例外を待つ命令の前の保留は #MF になる。この実行器は #MF を遅らせて
-//!   起こさないので、黙って続けずに対応範囲の外で止まる。
+//! - 隠していない例外は、実機と同じく行き先を書かないか指数をずらした値を書き、例外を待たせる。待つ
+//!   命令を始めると #MF になり、Windows の例外 STATUS_FLOAT_* として渡す。終了コードは実機で 32 ビットの
+//!   まま比べる (guest/mf*.golden)。
 //! - x87 の状態はブロックの外 (参照実行器) にあるので、翻訳は x87 の命令の前で抜ける。
 //! - 参照実行器は命令ごとに整数の部分だけを写し、x87 の状態は x87 の命令のときだけ写す。x87 の
 //!   解読と実行は外の関数に置き、毎命令の道に入れない (入れると参照実行器が 15% ほど遅くなった)。
@@ -17,16 +18,24 @@ const OPS: &str = "crates/sake-wasm/src/emit/ops.rs";
 const STEP: &str = "crates/sake-cpu/src/exec.rs";
 const DECODE: &str = "crates/sake-cpu/src/decode/x87.rs";
 
+const RUN: &str = "crates/sake/src/run.rs";
+const WINDOWS: &str = "scripts/ci/windows.sh";
+
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 9] = [
+const KEEPS: [(&str, &str, &str); 14] = [
     (STEP, "    let mut next = cpu.regs;", "命令ごとに x87 の状態まで写し、参照実行器が遅くなる"),
     (EXEC, "    #[inline(never)]\n    pub(super) fn x87(", "x87 の実行が毎命令の道に入り、参照実行器が遅くなる"),
     (DECODE, "#[inline(never)]\npub(super) fn x87(", "x87 の解読が毎命令の道に入り、参照実行器が遅くなる"),
     (THREADS, "const THREAD_CONTROL: u16 = 0x027F;", "スレッドの初めの精度が Windows (53 ビット) と違い、double の計算の丸めが変わる"),
     (THREADS, "        cpu.fpu.set_control(THREAD_CONTROL);", "スレッドを FNINIT の制御語 (64 ビットの精度) のまま始める"),
     (FPU, "pub const CONTROL_INIT: u16 = 0x037F;", "FNINIT の後の制御語が実機と違う"),
-    (EXEC, "        if op.waits() && old.pending() {\n            return Err(self.unsupported());", "保留した例外を待つ命令が #MF を起こさずに続く"),
-    (EXEC, "        if raised.flags & !old.control() & EXCEPTIONS != 0 {\n            return Err(self.unsupported());", "隠していない例外が #MF を起こさずに続く"),
+    (EXEC, "        if op.waits() && old.pending() {\n            return Err(Exit::Trap(Trap::FloatError(old.pending_error())));", "保留した例外を待つ命令が #MF を起こさずに続く"),
+    (EXEC, "let done = if raised.flags & !old.control() & EXCEPTIONS == 0 { done } else { self.unmasked(op, &mut raised, done) };", "隠していない例外でも、隠したときの結果を書いてしまう"),
+    (EXEC, "        if let Some(wrapped) = unmasked::wrapped(rounded, self.control) {", "隠していない上位桁あふれ・下位桁あふれで、指数をずらした値を書かない"),
+    (RUN, "        Trap::FloatError(pending) => float_status(pending),", "#MF を Windows の例外 STATUS_FLOAT_* にしない"),
+    (WINDOWS, "    code=$(timeout 120 target/debug/exit-code ", "実機の終了コードを下位 8 ビットで比べ、例外の番号の違いを見逃す"),
+    (ORACLE, "    fn x87_unmasked_exceptions_match_the_real_cpu(", "隠していない例外の振る舞いを実機と比べない"),
+    (ORACLE, "    let masks = if unmask { rng.below(0x40) as u16 } else { 0x3F };", "隠していない例外の試験が、例外を隠したまま始める"),
     (OPS, "        Op::X87(_) => e.exit(Code::Interpret, eip),", "翻訳したブロックが x87 の状態を持たずに x87 の命令を実行する"),
 ];
 
@@ -36,7 +45,7 @@ pub fn x87_state(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 6] = [extended_threads, unset, swallowed, translated, whole_copy, inlined];
+pub(crate) const BREAKS: [fn(&mut Repo); 11] = [extended_threads, unset, swallowed, unwaited, unwrapped, unmapped, truncated, masked_oracle, translated, whole_copy, inlined];
 
 /// 自己試験: 命令ごとに CPU の全体を写す。
 fn whole_copy(repo: &mut Repo) {
@@ -60,7 +69,32 @@ fn unset(repo: &mut Repo) {
 
 /// 自己試験: 隠していない例外を黙って続ける。
 fn swallowed(repo: &mut Repo) {
-    repo.edit(EXEC, |text| text.replace(&["if raised.flags & !old.control() ", "& EXCEPTIONS != 0 {"].concat(), "if false {"));
+    repo.edit(EXEC, |text| text.replace(&["{ done } else { self.unmasked(", "op, &mut raised, done) };"].concat(), "{ done } else { done };"));
+}
+
+/// 自己試験: 待つ命令を、保留した例外のまま続ける。
+fn unwaited(repo: &mut Repo) {
+    repo.edit(EXEC, |text| text.replace(&["if op.waits() && ", "old.pending() {"].concat(), "if false {"));
+}
+
+/// 自己試験: 隠していない上位桁あふれ・下位桁あふれでも、隠したときの値を書く。
+fn unwrapped(repo: &mut Repo) {
+    repo.edit(EXEC, |text| text.replace(&["if let Some(wrapped) = unmasked::", "wrapped(rounded, self.control) {"].concat(), "if let Some(wrapped) = None::<unmasked::Shifted> {"));
+}
+
+/// 自己試験: #MF を不正な命令の例外にする。
+fn unmapped(repo: &mut Repo) {
+    repo.edit(RUN, |text| text.replace(&["Trap::FloatError(pending) => ", "float_status(pending),"].concat(), "Trap::FloatError(_) => STATUS_ILLEGAL_INSTRUCTION,"));
+}
+
+/// 自己試験: 実機の終了コードを bash の `$?` (下位 8 ビット) で読む。
+fn truncated(repo: &mut Repo) {
+    repo.edit(WINDOWS, |text| text.replace(&["code=$(timeout 120 ", "target/debug/exit-code "].concat(), "code=$(timeout 120 true "));
+}
+
+/// 自己試験: 隠していない例外の試験も、例外を全て隠して始める。
+fn masked_oracle(repo: &mut Repo) {
+    repo.edit(ORACLE, |text| text.replace(&["if unmask { rng.below(0x40) ", "as u16 } else { 0x3F };"].concat(), "if unmask { 0x3F } else { 0x3F };"));
 }
 
 /// 自己試験: 翻訳が x87 の命令の前で抜けない。
@@ -71,7 +105,7 @@ fn translated(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "x87-state",
-    about: "スレッドは Windows と同じ x87 の制御語 0x027F で始め、隠していない例外は #MF の代わりに対応範囲の外で止め、翻訳は x87 の命令の前で抜ける",
+    about: "スレッドは Windows と同じ x87 の制御語 0x027F で始め、隠していない例外は実機と同じ結果と保留にして待つ命令で #MF (STATUS_FLOAT_*) を起こし、翻訳は x87 の命令の前で抜ける",
     check: x87_state,
     breaks: &BREAKS,
 };

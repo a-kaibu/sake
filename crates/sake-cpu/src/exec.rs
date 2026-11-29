@@ -291,18 +291,6 @@ impl<B: Bus> Ctx<'_, B> {
         Ok(bytes)
     }
 
-    /// この命令を、実行器の対応範囲に無いものとして止まる理由。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 命令のアドレスと、そこから読めたバイト列を載せた `Unsupported`
-    /// - 変える: self.bus
-    fn unsupported(&mut self) -> Exit {
-        let eip = self.old.eip;
-        let (bytes, len, _) = fetch(self.bus, eip);
-        Exit::Unsupported(Unsupported { eip, bytes, len })
-    }
-
     /// # 契約
     /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
@@ -462,7 +450,7 @@ pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, 
 /// 命令を一つ実行する。
 ///
 /// 失敗のうち [`Exit::Fault`]・[`Exit::Unsupported`] と、命令の先頭を指す例外
-/// (`DivideError`・`InvalidOpcode`・`Privileged`・`TooLong`) では、状態は変わらない。
+/// (`DivideError`・`InvalidOpcode`・`Privileged`・`TooLong`・`FloatError`) では、状態は変わらない。
 /// それ以外のトラップでは、命令は完了している。
 ///
 /// # 契約
@@ -511,7 +499,7 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
 pub const fn completed(exit: Exit) -> u64 {
     match exit {
         Exit::Trap(Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep) => 1,
-        Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong)
+        Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_))
         | Exit::Budget
         | Exit::Gate(_)
         | Exit::Fault(_)

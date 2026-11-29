@@ -43,7 +43,7 @@ impl F80 {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: NaN と受け付けない形は二つの値の NaN の規則。0 × 2^+∞ と ∞ × 2^-∞ は無効な演算。`by` が ±∞ なら `self` の符号の ∞ か 0、`self` が 0 か ∞ なら `self`。他は 0 へ向けて丸めた `by` を指数に足し、方向 `rounding` で 64 ビットの仮数へ丸めた値 (精度の制御は効かない。実機で確かめた)。どちらかが非正規化数なら DE @test(x87_instructions_match_the_real_cpu)
+    /// - 後: NaN と受け付けない形は二つの値の NaN の規則。0 × 2^+∞ と ∞ × 2^-∞ は無効な演算。`by` が ±∞ なら `self` の符号の ∞ か 0、`self` が 0 か ∞ なら `self`。他は 0 へ向けて丸めた `by` を指数に足し、方向 `rounding` で 64 ビットの仮数へ丸めた値 (精度の制御は効かない。実機で確かめた)。どちらかが非正規化数なら DE。`by` が ±0 ならずらした値は無し @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn scale(self, by: F80, rounding: Rounding) -> Rounded {
         if let Some(special) = nan_operands(self, by) {
@@ -70,7 +70,9 @@ impl F80 {
         let (exponent, significand) = self.unpack();
         let amount = by.truncated().clamp(-SCALE_LIMIT, SCALE_LIMIT);
         let exponent = exponent.saturating_add(i32::try_from(amount).unwrap_or(0));
-        round_pack(self.negative(), exponent, significand, 0, Precision::Extended, rounding).also(denormal)
+        let rounded = round_pack(self.negative(), exponent, significand, 0, Precision::Extended, rounding).also(denormal);
+        // ±0 でずらすときは、非正規化数でも下位桁あふれにしない (隠していなくても値はそのまま。実機で確かめた)。
+        if by.class() == Class::Zero { Rounded { wrapped: None, ..rounded } } else { rounded }
     }
 
     /// 0 でない有限の値を 0 へ向けて丸めた整数 (`SCALE_LIMIT` を超える大きさは `SCALE_LIMIT` に、0 か NaN か無限大は 0)。
@@ -102,11 +104,11 @@ impl F80 {
         let both = |value: Rounded| Extracted { exponent: value, significand: value };
         match self.class() {
             Class::Unsupported => both(Rounded::invalid()),
-            Class::Signaling => both(Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false }),
+            Class::Signaling => both(Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None }),
             Class::Quiet => both(Rounded::exact(self)),
             Class::Infinity => Extracted { exponent: Rounded::exact(F80::infinity(false)), significand: Rounded::exact(self) },
             Class::Zero => Extracted {
-                exponent: Rounded { value: F80::infinity(true), raised: Exceptions::ZERO_DIVIDE, up: false },
+                exponent: Rounded { value: F80::infinity(true), raised: Exceptions::ZERO_DIVIDE, up: false, wrapped: None },
                 significand: Rounded::exact(self),
             },
             Class::Normal | Class::Denormal => {
@@ -124,7 +126,7 @@ impl F80 {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: NaN と受け付けない形は二つの値の NaN の規則、`self` が ∞ か `by` が 0 なら無効な演算で不定値 (商は書かない)。`self` が 0 か `by` が ∞ なら `self` で商 0。他は指数の差 D が 64 より小さければ、0 へ向けて (`nearest` なら最も近い偶数へ) 丸めた商 Q で `self - by × Q` (厳密、0 なら `self` の符号) と Q の下位 3 ビット。D が 64 以上なら N = 32 + (D mod 32) として商を 2^(D-N) の単位で 0 へ向けて丸めて引き、簡約が終わっていない。どちらかが非正規化数なら DE @test(x87_instructions_match_the_real_cpu)
+    /// - 後: NaN と受け付けない形は二つの値の NaN の規則、`self` が ∞ か `by` が 0 なら無効な演算で不定値 (商は書かない)。`self` が 0 か `by` が ∞ なら `self` で商 0。他は指数の差 D が 64 より小さければ、0 へ向けて (`nearest` なら最も近い偶数へ) 丸めた商 Q で `self - by × Q` (厳密、0 なら `self` の符号) と Q の下位 3 ビット。D が 64 以上なら N = 32 + (D mod 32) として商を 2^(D-N) の単位で 0 へ向けて丸めて引き、簡約が終わっていない。どちらかが非正規化数なら DE。`by` が ∞ ならずらした値は無し @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn remainder(self, by: F80, nearest: bool) -> Remainder {
         if let Some(special) = nan_operands(self, by) {
@@ -159,8 +161,11 @@ impl F80 {
             // |self| < |by|: 商は 0。FPREM1 は |self| が |by| の半分より大きければ商 1 (半分ちょうどなら偶数の 0)。
             let half = difference == -1 && ma > mb;
             if !(nearest && half) || by.class() == Class::Infinity {
-                // 擬似非正規化数は正規化した形になる (実機で確かめた)。
-                return Remainder { value: pack(negative, ea, ma).also(denormal), quotient: Some(0), partial: false };
+                // 擬似非正規化数は正規化した形になる (実機で確かめた)。∞ で割った余りは、非正規化数でも
+                // 下位桁あふれにしない (隠していなくても値はそのまま。実機で確かめた)。
+                let value = pack(negative, ea, ma).also(denormal);
+                let value = if by.class() == Class::Infinity { Rounded { wrapped: None, ..value } } else { value };
+                return Remainder { value, quotient: Some(0), partial: false };
             }
             // |by| - |self| は by の指数で表せる。
             let rest = (u128::from(mb) << 1).saturating_sub(u128::from(ma));

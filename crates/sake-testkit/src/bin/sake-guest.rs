@@ -20,7 +20,7 @@ fn main() -> ExitCode {
         ],
         b"C:\\data.txt\0",
     );
-    let files: [(&str, &[u8]); 60] = [
+    let files: [(&str, &[u8]); 67] = [
         ("headless.exe", sake_testkit::HEADLESS),
         ("window.exe", sake_testkit::WINDOW),
         ("gdi.exe", sake_testkit::GDI),
@@ -73,6 +73,13 @@ fn main() -> ExitCode {
         ("folders.exe", sake_testkit::FOLDERS),
         ("sjispath.exe", sake_testkit::SJISPATH),
         ("wavetext.exe", sake_testkit::WAVETEXT),
+        ("mfstack.exe", sake_testkit::MFSTACK),
+        ("mfinvalid.exe", sake_testkit::MFINVALID),
+        ("mfzero.exe", sake_testkit::MFZERO),
+        ("mfdenormal.exe", sake_testkit::MFDENORMAL),
+        ("mfoverflow.exe", sake_testkit::MFOVERFLOW),
+        ("mfunderflow.exe", sake_testkit::MFUNDERFLOW),
+        ("mfinexact.exe", sake_testkit::MFINEXACT),
         ("crtstart.exe", sake_testkit::CRTSTART),
         ("crt.exe", sake_testkit::CRT),
         ("cp932.exe", sake_testkit::CP932),

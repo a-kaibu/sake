@@ -298,7 +298,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Trap(trap) => match trap {
-                Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong => return Err(Exit::Trap(trap)),
+                Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {
                     Done { store: None, saved: None, after: Some(trap) }
                 }

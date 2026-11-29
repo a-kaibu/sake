@@ -351,4 +351,29 @@ mod adapter {
             prop_assert_eq!(&store.data().running, &if word { vec![running] } else { Vec::new() });
         }
     }
+
+    /// トラップは種類と付随の値へ書いて戻せる (#MF は待つ例外と SF の全ての組、割り込みは全ての番号)。
+    #[test]
+    fn every_trap_round_trips_through_its_code() {
+        use sake_cpu::alu::DivideError;
+        use sake_cpu::fpu::FloatPending;
+        use sake_cpu::inst::Trap;
+        use sake_wasm::abi::{trap_code, trap_from};
+        let mut traps = vec![
+            Trap::DivideError(DivideError::ByZero),
+            Trap::DivideError(DivideError::Overflow),
+            Trap::InvalidOpcode,
+            Trap::Privileged,
+            Trap::TooLong,
+            Trap::Breakpoint,
+            Trap::Overflow,
+            Trap::SingleStep,
+        ];
+        traps.extend((0..=u8::MAX).map(Trap::Interrupt));
+        traps.extend((0..0x80u8).map(|bits| Trap::FloatError(FloatPending::from_bits(bits))));
+        for trap in traps {
+            let (kind, value) = trap_code(trap);
+            assert_eq!(trap_from(kind, value), Some(trap), "{trap:?}");
+        }
+    }
 }

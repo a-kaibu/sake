@@ -5,7 +5,38 @@
 //! B が ES の写しで、ES は隠していない例外のフラグが立っていること)。タグ語も持たず、空きの印と
 //! レジスタの値から決める (FNSTENV が書くとき、実機もレジスタの値から決め直す)。
 
-use crate::f80::{Class, F80};
+use crate::f80::{Class, Exceptions, F80};
+
+/// 待っている隠していない例外 (#MF のときの状態語): 隠していない例外のフラグと SF。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FloatPending {
+    /// 制御語で隠していない例外のフラグ。
+    pub unmasked: Exceptions,
+    /// SF (スタックの誤り)。
+    pub stack_fault: bool,
+}
+
+impl FloatPending {
+    /// 7 ビットの値 (下位 6 ビットが例外、ビット 6 が SF。状態語と同じ並び)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 例外のビットと、SF ならビット 6 @test(x87_waits_raise_the_pending_float_error)
+    #[must_use]
+    pub fn bits(self) -> u8 {
+        u8::try_from(self.unmasked.bits()).unwrap_or(0) | if self.stack_fault { 0x40 } else { 0 }
+    }
+
+    /// [`FloatPending::bits`] の逆。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 下位 6 ビットの例外と、ビット 6 の SF (上のビットは捨てる) @test(x87_waits_raise_the_pending_float_error)
+    #[must_use]
+    pub fn from_bits(bits: u8) -> FloatPending {
+        FloatPending { unmasked: Exceptions::from_bits(u16::from(bits)), stack_fault: bits & 0x40 != 0 }
+    }
+}
 
 /// 状態語の例外のフラグ (IE・DE・ZE・OE・UE・PE)。
 pub const EXCEPTIONS: u16 = 0x3F;
@@ -127,6 +158,16 @@ impl Fpu {
     #[must_use]
     pub const fn pending(&self) -> bool {
         self.status & !self.control & EXCEPTIONS != 0
+    }
+
+    /// 待っている隠していない例外 (#MF で渡すもの)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 制御語で隠していない例外のフラグと SF @test(x87_waits_raise_the_pending_float_error)
+    #[must_use]
+    pub const fn pending_error(&self) -> FloatPending {
+        FloatPending { unmasked: Exceptions::from_bits(self.status & !self.control & EXCEPTIONS), stack_fault: self.status & STACK_FAULT != 0 }
     }
 
     /// 状態語 (TOP、ES、B を含む)。

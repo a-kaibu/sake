@@ -59,10 +59,10 @@ real_time = []
 mutable_globals = false
 
 [component.sake-testkit]
-about = "ゲストのビルドと試験用の実行ファイル"
+about = "ゲストのビルドと試験用の実行ファイル (と CI の Windows がゲストの 32 ビットの終了コードを読む道具)"
 dependencies = ["sake-guestbuild"]
 unsafe = false
-host_io = ["build.rs", "src/bin/sake-guest.rs"]
+host_io = ["build.rs", "src/bin/exit-code.rs", "src/bin/sake-guest.rs"]
 real_time = []
 mutable_globals = false
 

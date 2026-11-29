@@ -574,7 +574,7 @@ pub const DIVIDE_KIND: i32 = 0;
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: トラップの (種類, 付随の値)。割り算の誤りは (DIVIDE_KIND, divide_code)、割り込みは (6, 番号) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 後: トラップの (種類, 付随の値)。割り算の誤りは (DIVIDE_KIND, divide_code)、割り込みは (6, 番号)、#MF は (8, 待つ例外の 7 ビット) @test(every_trap_round_trips_through_its_code)
 #[must_use]
 pub fn trap_code(trap: Trap) -> (i32, i32) {
     match trap {
@@ -586,6 +586,7 @@ pub fn trap_code(trap: Trap) -> (i32, i32) {
         Trap::Overflow => (5, 0),
         Trap::Interrupt(vector) => (6, i32::from(vector)),
         Trap::SingleStep => (7, 0),
+        Trap::FloatError(pending) => (8, i32::from(pending.bits())),
     }
 }
 
@@ -594,7 +595,7 @@ pub fn trap_code(trap: Trap) -> (i32, i32) {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 知らない種類、割り算の成功の値、8 ビットに収まらない割り込みの番号なら `None`
-/// - 後: 種類 `kind` と値 `value` のトラップ (trap_code の逆) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 後: 種類 `kind` と値 `value` のトラップ (trap_code の逆) @test(every_trap_round_trips_through_its_code)
 #[must_use]
 pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
     Some(match kind {
@@ -609,6 +610,7 @@ pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
         5 => Trap::Overflow,
         6 => Trap::Interrupt(u8::try_from(value).ok()?),
         7 => Trap::SingleStep,
+        8 => Trap::FloatError(sake_cpu::fpu::FloatPending::from_bits(u8::try_from(value).ok()?)),
         _ => return None,
     })
 }
