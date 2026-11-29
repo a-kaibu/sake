@@ -3,6 +3,10 @@
 use super::{Exceptions, F80, INTEGER, Precision, Rounded, Rounding, low};
 
 /// `value >> shift` を `rounding` で丸める (符号 `negative` の値の絶対値)。(結果、不正確か、切り上げたか)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value >> shift` を `rounding` の方向 (符号 `negative` の値として) で丸めた値と、外へ出たビットがあったか、絶対値を切り上げたか。`shift` が 0 なら `(value, false, false)`。64 を越える `shift` は全てのビットを外へ出す
 pub(super) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: bool) -> (u64, bool, bool) {
     if shift == 0 {
         return (value, false, false);
@@ -21,6 +25,10 @@ pub(super) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: 
 }
 
 /// `value >> count` で、外へ出たビットを最下位へ寄せる。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value >> count` に、外へ出たビットが一つでも 1 なら最下位を 1 にした値。`count` が 64 以上なら `value` が 0 でないかだけ
 pub(super) fn jam(value: u64, count: u32) -> u64 {
     match count {
         0 => value,
@@ -30,6 +38,10 @@ pub(super) fn jam(value: u64, count: u32) -> u64 {
 }
 
 /// (value:extra) >> count: 新しい仮数と、その下のビット (外へ出たビットは最下位へ寄せる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 128 ビットの `value:extra` を `count` だけ右へずらした上位 64 ビットと、その下の 64 ビット (外へ出たビットが一つでも 1 なら最下位を 1 にする)
 pub(super) fn jam_extra(value: u64, extra: u64, count: u32) -> (u64, u64) {
     match count {
         0 => (value, extra),
@@ -41,6 +53,10 @@ pub(super) fn jam_extra(value: u64, extra: u64, count: u32) -> (u64, u64) {
 
 /// 有限の値 (偏った指数 `exponent`、仮数 `significand` とその下のビット `extra`) を精度と方向で丸めて
 /// 詰める (SoftFloat の roundPackToExtF80 と同じ規則、小ささは丸めた後で判定)。
+///
+/// # 契約
+/// - 前: `significand` の最上位 (整数ビット) は、正規化した有限の値なら 1 @caller
+/// - 後: 符号 `negative`、偏った指数 `exponent`、仮数 `significand:extra` の有限の値を、精度 `precision` と方向 `rounding` で丸めて詰めた値、起きた例外 (不正確・下位桁あふれ・上位桁あふれ)、絶対値を切り上げたか。小ささは丸めた後で判定する (SoftFloat の roundPackToExtF80 と同じ)
 pub(super) fn round_pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: Precision, rounding: Rounding) -> Rounded {
     let nearest = rounding == Rounding::Nearest;
     let mut raised = Exceptions::NONE;
@@ -141,6 +157,10 @@ pub(super) fn round_pack(negative: bool, exponent: i32, significand: u64, extra:
 
 /// 上位桁あふれ: 最も近い値への丸めと、0 から遠ざかる方向の丸めでは無限大、それ以外は精度の
 /// 最大の有限の値 (`largest` はその仮数)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 上位桁あふれと不正確を起こし、最も近い値への丸めか 0 から遠ざかる方向の丸めなら符号 `negative` の無限大 (切り上げた)、それ以外は指数 0x7FFE・仮数 `largest` の最大の有限の値 (切り上げていない)
 pub(super) fn overflow(negative: bool, rounding: Rounding, largest: u64) -> Rounded {
     let raised = Exceptions::OVERFLOW.with(Exceptions::PRECISION);
     if rounding == Rounding::Nearest || rounding.away(negative) {

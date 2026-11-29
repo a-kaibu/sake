@@ -253,7 +253,7 @@ pub(super) fn check_places(func: &Func, funcs: &Funcs, places: &[Place], line: u
             continue;
         }
         let ty = if place.base == "self" { func.type_name().map(str::to_owned) } else { func.params.iter().find(|(name, _, _)| *name == place.base).map(|(_, ty, _)| ty.clone()) };
-        if let (Some(field), Some(fields)) = (&place.field, ty.as_ref().and_then(|ty| funcs.fields.get(ty)))
+        if let (Some(field), Some(fields)) = (&place.field, ty.as_ref().and_then(|ty| funcs.fields_of(&func.path, ty)))
             && !fields.iter().any(|(name, _)| name == field) {
                 report.add(&func.path, line, format!("{}: 「変える」の {} という欄は無い", func.shown(), place.shown()));
             }
@@ -384,3 +384,23 @@ pub(crate) fn contracts(repo: &Repo, report: &mut Report) {
     let setting = Setting { ledger: LEDGER, verus: "", pending: CONTRACTS_PENDING, demands, frames: &frames };
     check_all(repo, &scope(repo), &setting, report);
 }
+
+/// 規則 contracts が検出しなければならない壊し方。
+pub const BREAKS: &[fn(&mut Repo)] = &[
+        // 一覧に無いファイルに、契約の無い関数を足す。
+        |repo| repo.append("crates/sake-cpu/src/fresh.rs", "/// 足す。\nfn plus(a: u32) -> u32 { a }"),
+        // 一覧に無いファイルを、まだ書き終えていないことにする。
+        |repo| repo.append(CONTRACTS_PENDING, "crates/sake-lint/src/lib.rs"),
+        // 書き込むのに「変える」が「なし」の契約。
+        |repo| repo.append("crates/sake-cpu/src/alu.rs", "/// 数える。\n///\n/// # 契約\n/// - 前: なし\n/// - 後: 一つ増える\n/// - 変える: なし\nfn count(n: &mut u32) { *n = n.wrapping_add(1); }"),
+        // 書いた後で失敗するのに「何も変えない」と言う契約。
+        |repo| repo.append("crates/sake-cpu/src/alu.rs", "/// 置く。\n///\n/// # 契約\n/// - 前: なし\n/// - 拒む: 0 なら失敗\n/// - 後: 置いた\n/// - 変える: n\n/// - 失敗: 何も変えない\nfn put(n: &mut u32, v: u32) -> Result<(), ()> { *n = v; if v == 0 { return Err(()); } Ok(()) }"),
+        // 実在しない試験を証拠にする。
+        |repo| repo.append("crates/sake-cpu/src/alu.rs", "/// 同じ。\n///\n/// # 契約\n/// - 前: なし\n/// - 後: 同じ値 @test(no_such_test_anywhere)\npub fn same(a: u32) -> u32 { a }"),
+        // 同じ名前の型が crate ごとにある (sake-cpu と sake-ssa の `Regs`)。他の crate の型の欄を挙げる。
+        |repo| repo.append("crates/sake-ssa/src/lift.rs", "impl Regs {\n    /// 消す。\n    ///\n    /// # 契約\n    /// - 前: なし\n    /// - 後: 0\n    /// - 変える: self.eax\n    fn wipe(&mut self) { self.regs = [Value(0); 8]; }\n}"),
+        // 篩型の仕様 (`flux_rs::spec`) を消したのに @flux を残す。
+        |repo| repo.edit("crates/sake-cpu/src/state.rs", |text| text.replacen("    #[flux_rs::spec(fn(Self) -> u32{v: v == 8 || v == 16 || v == 32})]\n", "", 1)),
+        // 文書を消す。
+        |repo| repo.remove(CONTRACTS_MD),
+];

@@ -45,3 +45,6 @@ undocumented_unsafe_blocks = "deny"
 
 [dev-dependencies]
 sake-testkit.workspace = true
+
+[package.metadata.flux]
+enabled = true

@@ -102,7 +102,7 @@ impl<'a> Flow<'a> {
         if shared_base {
             return INTERIOR.contains(&method);
         }
-        if let Some(found) = ty.and_then(|ty| self.funcs.method(ty, method)) {
+        if let Some(found) = ty.and_then(|ty| self.funcs.method(&self.func.path, ty, method)) {
             return found.receiver == Receiver::Unique;
         }
         STD_UNIQUE.contains(&method) || self.unique_methods.contains(method)
@@ -117,7 +117,7 @@ impl<'a> Flow<'a> {
         }?;
         match &place.field {
             None => Some(base_ty),
-            Some(field) => self.funcs.fields.get(&base_ty)?.iter().find(|(name, _)| name == field).map(|(_, ty)| ty.clone()),
+            Some(field) => self.funcs.fields_of(&self.func.path, &base_ty)?.iter().find(|(name, _)| name == field).map(|(_, ty)| ty.clone()),
         }
     }
 
@@ -157,7 +157,7 @@ impl<'a> Flow<'a> {
                     self.type_of_expr(&call.receiver).or_else(|| self.place_type(&call.receiver))
                 }
         }?;
-        self.funcs.method(&ty, &call.method.to_string())
+        self.funcs.method(&self.func.path, &ty, &call.method.to_string())
     }
 
     /// 場所の式 (`a.b[i]`、`*a`) の型。呼び出しの結果は、貸す関数の貸す先の型だけが分かる。
@@ -193,8 +193,8 @@ impl<'a> Flow<'a> {
                 let segments: Vec<String> = path.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
                 match segments.as_slice() {
                     [name] => self.funcs.free(&self.func.path, name),
-                    [.., ty, name] if ty == "Self" => self.func.type_name().and_then(|owner| self.funcs.method(owner, name)),
-                    [.., ty, name] => self.funcs.method(ty, name).or_else(|| self.funcs.free(&self.func.path, name)),
+                    [.., ty, name] if ty == "Self" => self.func.type_name().and_then(|owner| self.funcs.method(&self.func.path, owner, name)),
+                    [.., ty, name] => self.funcs.method(&self.func.path, ty, name).or_else(|| self.funcs.free(&self.func.path, name)),
                     [] => None,
                 }
             }
