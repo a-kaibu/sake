@@ -239,6 +239,14 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::LOCKS_GOLDEN));
     }
 
+    /// 文字から浮動小数点数
+    #[test]
+    fn the_atof_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::ATOF, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::ATOF_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::ATOF_GOLDEN));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

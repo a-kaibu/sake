@@ -192,6 +192,15 @@ pub const LOCKS_GOLDEN: &[u8] = include_bytes!("../../../guest/locks.golden");
 /// msvcrt の中の錠のゲストの終了コード。
 pub const LOCKS_EXIT: u32 = 42;
 
+/// 文字から浮動小数点数のゲスト (`guest/atof.c`)。
+pub const ATOF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/atof.exe"));
+
+/// 文字から浮動小数点数のゲストが Windows 実機で書く標準出力。
+pub const ATOF_GOLDEN: &[u8] = include_bytes!("../../../guest/atof.golden");
+
+/// 文字から浮動小数点数のゲストの終了コード。
+pub const ATOF_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

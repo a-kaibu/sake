@@ -90,3 +90,4 @@ strerror
 wcslen
 _lock
 _unlock
+atof

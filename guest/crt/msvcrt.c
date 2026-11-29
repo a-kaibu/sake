@@ -26,6 +26,7 @@ int _fltused = 0;
 #include "msvcrt/stream.c"
 #include "msvcrt/stdio.c"
 #include "msvcrt/float.c"
+#include "msvcrt/scan.c"
 #include "msvcrt/output.c"
 #include "msvcrt/jump.c"
 #include "msvcrt/locale.c"

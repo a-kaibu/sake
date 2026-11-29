@@ -120,6 +120,8 @@ sake-wasm::differential tier::directly_optimized_blocks_that_rewrite_their_code_
 sake-wasm::differential tier::optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::optimized_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential tier::registers_the_loop_keeps_are_not_written_back
+sake::atof atof::any_working_host_matches_windows
+sake::atof atof::the_default_host_matches_windows
 sake::audio audio::formats_are_checked
 sake::audio audio::playing_position_is_whole_frames_of_elapsed_time
 sake::audio audio::pulling_does_not_allocate
@@ -258,6 +260,7 @@ sake::translated translated::a_small_code_cache_gives_the_same_run
 sake::translated translated::any_calls_give_the_same_run
 sake::translated translated::any_host_and_quantum_give_the_same_run
 sake::translated translated::exiting_during_a_read_translated_gives_the_same_run
+sake::translated translated::the_atof_scenario_translated_matches_windows
 sake::translated translated::the_audio_scenario_translated_matches_windows
 sake::translated translated::the_compute_scenario_translated_matches_windows
 sake::translated translated::the_critical_section_scenario_translated_matches_windows

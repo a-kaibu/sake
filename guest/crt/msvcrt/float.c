@@ -31,11 +31,16 @@ static void big_set(Big *big, unsigned int high, unsigned int low) {
     big->used = high != 0 ? 2 : low != 0 ? 1 : 0;
 }
 
-static void big_trim(Big *big) {
-    big->used = LIMBS;
+/* used を、桁 top より下で 0 でない一番上の桁の次にする (top から上の桁は 0)。 */
+static void big_trim_from(Big *big, int top) {
+    big->used = top;
     while (big->used > 0 && big->limb[big->used - 1] == 0) {
         big->used--;
     }
+}
+
+static void big_trim(Big *big) {
+    big_trim_from(big, LIMBS);
 }
 
 /* 下の bits ビットだけを残す。 */
@@ -56,7 +61,8 @@ static void big_shift_right(Big *big, int bits) {
     int words = bits / 32;
     int rest = bits % 32;
     int i;
-    for (i = 0; i < LIMBS; i++) {
+    /* used より上の桁は 0 なので、used の桁までを動かせば足りる。 */
+    for (i = 0; i < big->used; i++) {
         unsigned int value = 0;
         int from = i + words;
         if (from < LIMBS) {
@@ -67,14 +73,15 @@ static void big_shift_right(Big *big, int bits) {
         }
         big->limb[i] = value;
     }
-    big_trim(big);
+    big_trim_from(big, big->used);
 }
 
 static void big_shift_left(Big *big, int bits) {
     int words = bits / 32;
     int rest = bits % 32;
+    int top = big->used + words < LIMBS - 1 ? big->used + words : LIMBS - 1;
     int i;
-    for (i = LIMBS - 1; i >= 0; i--) {
+    for (i = top; i >= 0; i--) {
         unsigned int value = 0;
         int from = i - words;
         if (from >= 0) {
@@ -85,7 +92,7 @@ static void big_shift_left(Big *big, int bits) {
         }
         big->limb[i] = value;
     }
-    big_trim(big);
+    big_trim_from(big, top + 1);
 }
 
 /* 10000 で割り、余りを返す (16 ビットずつの長い割り算)。 */

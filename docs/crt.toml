@@ -546,3 +546,9 @@ module = "msvcrt"
 name = "_unlock"
 contract = "_lock で取った錠を一度外す。範囲の外の番号は止める。"
 verified = ["locks.golden: recursive, waits.same"]
+
+[[function]]
+module = "msvcrt"
+name = "atof"
+contract = "空白 (isspace)、符号、小数点を含む数字の列、指数 (e・E・d・D、符号、数字) を読み、読めない続きは捨てる。数字が無ければ 0 (符号は残す)。16 進数・inf・nan は読まない。有効数字の先頭 21 桁だけを使い (先頭の 0 は数えない)、残りの整数の桁は位置だけを数え、D * 10^n を正確に求めて最も近い偶数へ丸める (非正規化数も)。あふれれば無限大、消えれば 0。errno は変えない。"
+verified = ["atof.golden: f00, f01, f05, f08, f09, f12, f15, f16, f20, f21, f24, f26, f28, f29, f30, f31, f33, f35, f39, f40, f41, f42, f46, f47, f53, f54, r"]

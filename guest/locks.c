@@ -72,6 +72,8 @@ static void waits(int which) {
         CloseHandle(finished);
         if (waited != WAIT_OBJECT_0) {
             fprintf(stdout, " %d", number);
+            /* 途中で止まっても、そこまでの番号が残る。 */
+            fflush(stdout);
         }
     }
     fprintf(stdout, " ]\n");
