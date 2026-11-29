@@ -199,7 +199,7 @@ verified = ["window.golden: unregister"]
 module = "user32"
 name = "CreateWindowExA"
 args = 12
-contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (決めた位置と大きさの CREATESTRUCTA、様式は渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ)、WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。"
+contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。"
 unsupported = [
     "隠れたポップアップ以外の様式",
     "題名の欄・システムメニュー・最小化のボタン以外の様式の重なるウィンドウ",
@@ -1771,15 +1771,15 @@ verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzer
 module = "user32"
 name = "GetSystemMetrics"
 args = 1
-contract = "96 DPI の 1024x768 の画面の値: SM_CXSCREEN・SM_CYSCREEN、SM_CXVSCROLL 17、SM_CYCAPTION 23、SM_CXBORDER・SM_CYBORDER 1、SM_CXFIXEDFRAME・SM_CYFIXEDFRAME 3、SM_CYMENU 20、SM_CXMIN・SM_CXMINTRACK 136、SM_CYMIN・SM_CYMINTRACK 39、SM_CXFRAME・SM_CYFRAME 4、SM_CXEDGE・SM_CYEDGE 2、SM_CXMAXTRACK・SM_CYMAXTRACK (画面 + 20)、SM_CXMAXIMIZED・SM_CYMAXIMIZED、SM_CXPADDEDBORDER 4。負か 0x2003 より大きい番号は 0。最後のエラーは変えない。"
+contract = "96 DPI の 1024x768 の画面の値: SM_CXSCREEN・SM_CYSCREEN、SM_CXVSCROLL 17、SM_CYCAPTION 23、SM_CXBORDER・SM_CYBORDER 1、SM_CXFIXEDFRAME・SM_CYFIXEDFRAME 3、SM_CYMENU 20、SM_CXMIN・SM_CXMINTRACK 136、SM_CYMIN・SM_CYMINTRACK 39、SM_CXFRAME・SM_CYFRAME 4、SM_CXEDGE・SM_CYEDGE 2、SM_CXMAXTRACK・SM_CYMAXTRACK (画面 + 20)、SM_CXMAXIMIZED 1040・SM_CYMAXIMIZED 736、SM_CXPADDEDBORDER 4。負か 0x2003 より大きい番号は 0 と ERROR_INVALID_PARAMETER。スレッドの最初の呼び出しは最後のエラーを 0 にし、後は変えない。"
 unsupported = ["測っていない番号"]
-verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative"]
+verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.again, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative"]
 
 [[api]]
 module = "user32"
 name = "AdjustWindowRectEx"
 args = 4
-contract = "長方形を様式の枠だけ広げて TRUE (最後のエラーは変えない)。太い枠は四辺に SM_CXFRAME + SM_CXPADDEDBORDER、題名の欄だけなら SM_CXFIXEDFRAME、他は 0。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
+contract = "長方形を様式の枠だけ広げて TRUE (最後のエラーは変えない)。題名の欄か太い枠なら四辺に SM_CXFRAME + SM_CXPADDEDBORDER (8)、他は 0。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
 unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所"]
 verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
 

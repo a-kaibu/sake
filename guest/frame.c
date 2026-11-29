@@ -188,6 +188,7 @@ void entry(void) {
 
     metric("metric.cxscreen", 0);
     metric("metric.cyscreen", 1);
+    metric("metric.cxscreen.again", 0);
     metric("metric.cxvscroll", 2);
     metric("metric.cyborder", 6);
     metric("metric.cxborder", 5);

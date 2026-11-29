@@ -23,7 +23,7 @@ pub mod paint;
 pub mod retrieve;
 pub mod seq;
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroU64;
 
 use kome::{Instant, ObjectId, ThreadId};
@@ -300,6 +300,9 @@ pub struct Window {
     pub surface: Vec<u8>,
     /// 前にホストへ見せてから面へ描いたか。
     pub drawn: bool,
+    /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
+    /// 見せるときに送る)。
+    pub size_pending: bool,
 }
 
 impl Window {
@@ -415,6 +418,9 @@ pub struct User {
     pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
     /// 渡したウィンドウの DC (GetDC・BeginPaint)。
     pub dcs: paint::Dcs,
+    /// GetSystemMetrics を呼んだスレッド (Windows 実機: スレッドの最初の GetSystemMetrics は
+    /// 最後のエラーを 0 にする)。
+    pub metrics_threads: BTreeSet<ThreadId>,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,

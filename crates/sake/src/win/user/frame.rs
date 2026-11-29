@@ -1,8 +1,8 @@
 //! 枠つきのウィンドウの大きさ: GetSystemMetrics・AdjustWindowRectEx・AdjustWindowRect・GetWindowRect・
 //! GetClientRect と、枠の幅 ([`insets`])・WM_GETMINMAXINFO の初めの値 ([`min_max`])。
 //!
-//! 値は 96 DPI の Windows 実機 (guest/frame.golden) から。題名の欄・システムメニュー・最小化のボタンの
-//! 様式 (SDL 1.2 のウィンドウ) の枠は左右と下が 3、上が 3 + 題名の欄の 23。
+//! 値は 96 DPI の Windows 実機 (guest/frame.golden) から。題名の欄か太い枠のあるウィンドウの枠は
+//! 左右と下が 8 (SM_CXFRAME + SM_CXPADDEDBORDER)、上が 8 + 題名の欄の 23。
 
 use super::api::{words, window_or_fail};
 use super::input::SCREEN;
@@ -10,6 +10,7 @@ use super::{Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, access_violation};
 
 /// 枠の大きさの関数。
@@ -46,9 +47,9 @@ pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 
-/// SM_CXFIXEDFRAME・SM_CYFIXEDFRAME (題名の欄の枠)。
+/// SM_CXFIXEDFRAME・SM_CYFIXEDFRAME。
 const FIXED_FRAME: i32 = 3;
-/// SM_CXFRAME・SM_CYFRAME (太い枠。SM_CXPADDEDBORDER を足したものが枠の幅)。
+/// SM_CXFRAME・SM_CYFRAME (SM_CXPADDEDBORDER を足したものが、題名の欄か太い枠のある枠の幅)。
 const FRAME: i32 = 4;
 /// SM_CXPADDEDBORDER。
 const PADDED_BORDER: i32 = 4;
@@ -85,10 +86,10 @@ const METRICS: [(u32, i32); 22] = [
     (59, MAX_TRACK.0),
     (60, MAX_TRACK.1),
     (61, SCREEN.x.saturating_add(16)),
-    (62, SCREEN.y.saturating_sub(24)),
+    (62, SCREEN.y.saturating_sub(32)),
     (92, PADDED_BORDER),
 ];
-/// 番号の上限 (SM_REMOTECONTROL 0x2001 を含む範囲。これより大きいか負の番号は 0)。
+/// 番号の上限 (SM_REMOTECONTROL 0x2001 を含む範囲。これより大きいか負の番号は 0 と ERROR_INVALID_PARAMETER)。
 const LAST_METRIC: u32 = 0x2003;
 
 /// ウィンドウの長方形からクライアントの長方形への、四辺の幅。
@@ -138,7 +139,7 @@ impl Insets {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 測っていない様式 (WS_BORDER か WS_DLGFRAME の片方だけ、WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE と WS_EX_CLIENTEDGE 以外の拡張の様式など) は `api` の `End`
-/// - 後: 太い枠なら SM_CXFRAME + SM_CXPADDEDBORDER、題名の欄だけなら SM_CXFIXEDFRAME、他は 0 の枠。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す @test(the_frame_scenario_translated_matches_windows)
+/// - 後: 太い枠か題名の欄なら SM_CXFRAME + SM_CXPADDEDBORDER、他は 0 の枠。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
     if style & !KNOWN_STYLES != 0 {
@@ -152,13 +153,7 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
         WS_CAPTION => true,
         _ => return Err(unsupported(api, "WS_BORDER か WS_DLGFRAME の片方だけの枠")),
     };
-    let mut border = if style & WS_THICKFRAME != 0 {
-        FRAME.saturating_add(PADDED_BORDER)
-    } else if caption {
-        FIXED_FRAME
-    } else {
-        0
-    };
+    let mut border = if caption || style & WS_THICKFRAME != 0 { FRAME.saturating_add(PADDED_BORDER) } else { 0 };
     let mut top = border;
     if caption {
         top = top.saturating_add(CAPTION);
@@ -210,14 +205,17 @@ pub fn min_max(insets: Insets) -> Vec<u8> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 範囲の中の測っていない番号は `End`
-/// - 後: 測った番号はその値。負か 0x2003 より大きい番号は 0 (最後のエラーは変えない)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn get_system_metrics(_: &mut Windows, _: &mut Env<'_>, _: At, [index]: [u32; 1]) -> Result<Reply, End> {
+/// - 後: 測った番号はその値。負か 0x2003 より大きい番号は 0 と ERROR_INVALID_PARAMETER。他の最後のエラーは、スレッドの最初の呼び出しなら 0、後は変えない
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env, win.user — スレッドを覚えた後で最後のエラーを書く途中で止まる
+fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
     if index > LAST_METRIC {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     let value = METRICS.iter().find(|(known, _)| *known == index).map(|(_, value)| *value).ok_or(unsupported("GetSystemMetrics", "測っていない番号"))?;
+    if win.user.metrics_threads.insert(at.thread) {
+        return win.fail(env, at.thread, WinError::SUCCESS, value.cast_unsigned());
+    }
     Ok(Reply::Return(value.cast_unsigned()))
 }
 

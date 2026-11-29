@@ -229,14 +229,14 @@ fn unregister_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [class_name,
     Ok(Reply::Return(TRUE))
 }
 
-/// 作成の引数 `args` の位置と大きさを、決めた長方形 `rect` にしたもの (CREATESTRUCTA に入れる)。
+/// CREATESTRUCTA に入れる作成の引数: `args` の位置を決めた長方形 `rect` の左上に、拡張の様式を
+/// 決めた `ex_style` にしたもの (Windows 実機: 様式と大きさは渡したまま)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: x・y・cx・cy を `rect` の左上と幅・高さにし、他はそのままの引数 @test(the_frame_scenario_translated_matches_windows)
-fn created(args: [u32; 12], rect: Rect) -> [u32; 12] {
-    let [ex_style, class, name, style, _, _, _, _, parent, menu, instance, param] = args;
-    let (cx, cy) = rect.size();
+/// - 後: x・y を `rect` の左上、拡張の様式を `ex_style` にし、他はそのままの引数 @test(the_frame_scenario_translated_matches_windows)
+fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
+    let [_, class, name, style, _, _, cx, cy, parent, menu, instance, param] = args;
     [ex_style, class, name, style, rect.left.cast_unsigned(), rect.top.cast_unsigned(), cx, cy, parent, menu, instance, param]
 }
 
@@ -301,15 +301,17 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         unerased: false,
         surface: Vec::new(),
         drawn: false,
+        size_pending: placement.overlapped,
     };
     win.user.windows.insert(hwnd, window);
-    win.user.creating.insert(hwnd, created(args, rect));
+    let args = created(args, rect, placement.ex_style);
+    win.user.creating.insert(hwnd, args);
     if placement.overlapped {
         let insets = super::frame::insets(API, placement.style, placement.ex_style, false)?;
         let info = super::frame::min_max(insets);
         return send(win, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
     }
-    send(win, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&created(args, rect))), Then::Create { hwnd, step: CreateStep::NcCreate })
+    send(win, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
 }
 
 /// CreateWindowExA の続き: 戻ってきたメッセージ `step` の結果 `result` を受け、次を送る。
@@ -317,10 +319,10 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
 /// # 契約
 /// - 前: なし
 /// - 拒む: WM_NCCREATE が 0 か WM_CREATE が -1 を返せば `End`。作成の途中のウィンドウか引数が無いか、MINMAXINFO が 40 バイトか WM_NCCALCSIZE の長方形が 16 バイトでなければ内部の不変条件の違反
-/// - 後: (重なるウィンドウは WM_GETMINMAXINFO の答えの範囲に大きさを収めてから) WM_NCCREATE、WM_NCCALCSIZE、WM_CREATE、WM_SIZE、WM_MOVE を Windows と同じ順で一つずつ送り、WM_NCCALCSIZE の答えをクライアントの長方形にする。WM_MOVE が戻ればウィンドウを生かし、作成の引数を忘れてハンドルを返す
+/// - 後: (重なるウィンドウは WM_GETMINMAXINFO の答えの範囲に大きさを収めてから) WM_NCCREATE、WM_NCCALCSIZE、WM_CREATE、(ポップアップだけ) WM_SIZE と WM_MOVE を Windows と同じ順で一つずつ送り、WM_NCCALCSIZE の答えをクライアントの長方形にする。最後のメッセージが戻ればウィンドウを生かし、作成の引数を忘れてハンドルを返す
 /// - 変える: win.user
 /// - 失敗: 変えうる win.user — 大きさか WM_NCCALCSIZE の答えをウィンドウに入れた後で手続きが無いと分かって止まる
-/// - 順序: (WM_GETMINMAXINFO →) WM_NCCREATE → WM_NCCALCSIZE → WM_CREATE → WM_SIZE → WM_MOVE
+/// - 順序: (WM_GETMINMAXINFO →) WM_NCCREATE → WM_NCCALCSIZE → WM_CREATE (→ WM_SIZE → WM_MOVE)
 fn create_step(win: &mut Windows, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
     let args = *win.user.creating.get(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
@@ -331,8 +333,6 @@ fn create_step(win: &mut Windows, hwnd: Hwnd, step: CreateStep, result: u32, con
             let rect = contents.first().and_then(|info| super::frame::track(window.window, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             window.window = rect;
             window.client = rect;
-            let args = created(args, rect);
-            win.user.creating.insert(hwnd, args);
             send(win, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::NcCreate))
         }
         CreateStep::NcCreate => {
@@ -351,6 +351,9 @@ fn create_step(win: &mut Windows, hwnd: Hwnd, step: CreateStep, result: u32, con
             if result == u32::MAX {
                 return Err(unsupported(API, "WM_NCCREATE か WM_CREATE が作成を拒む"));
             }
+            if window.size_pending {
+                return Ok(created_window(win, hwnd));
+            }
             let (width, height) = window.client.size();
             let size = (height & 0xFFFF) << 16 | (width & 0xFFFF);
             send(win, hwnd, WM_SIZE, Arg::Value(SIZE_RESTORED), Arg::Value(size), next(CreateStep::Size))
@@ -360,12 +363,23 @@ fn create_step(win: &mut Windows, hwnd: Hwnd, step: CreateStep, result: u32, con
             let origin = low(window.client.top) << 16 | low(window.client.left);
             send(win, hwnd, WM_MOVE, Arg::Value(0), Arg::Value(origin), next(CreateStep::Move))
         }
-        CreateStep::Move => {
-            window.life = Life::Alive;
-            win.user.creating.remove(&hwnd);
-            Ok(Reply::Return(hwnd.0))
-        }
+        CreateStep::Move => Ok(created_window(win, hwnd)),
     }
+}
+
+/// 作成を終える: ウィンドウを生かし、作成の引数を忘れてハンドルを返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ウィンドウがあれば生かし、作成の引数を忘れて、ハンドルを返す答え @test(the_frame_scenario_translated_matches_windows)
+/// - 変える: win.user
+/// - 失敗: 何も変えない
+fn created_window(win: &mut Windows, hwnd: Hwnd) -> Reply {
+    if let Some(window) = win.user.windows.get_mut(&hwnd) {
+        window.life = Life::Alive;
+    }
+    win.user.creating.remove(&hwnd);
+    Reply::Return(hwnd.0)
 }
 
 /// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
