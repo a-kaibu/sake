@@ -141,6 +141,11 @@ impl Default for Desktop {
 
 impl Desktop {
     /// ウィンドウを忘れる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: Z 順から外し、活性か最後に活性だった印がそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.active, self.last_active, self.zorder
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
         if self.active == Some(hwnd) {
@@ -152,12 +157,21 @@ impl Desktop {
     }
 
     /// Z 順の先頭へ置く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: Z 順の先頭にあり、他の並びは保つ (一度だけ現れる) @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.zorder
     pub fn raise(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
         self.zorder.insert(0, hwnd);
     }
 
     /// 今の MK_* の組 (非同期の状態)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 押している左・右・中のボタンと Shift・Ctrl の MK_* の組 (非同期の状態) @test(the_input_scenario_matches_windows)
     #[must_use]
     pub fn mk(&self) -> u32 {
         [(VK_LBUTTON, MK_LBUTTON), (VK_RBUTTON, MK_RBUTTON), (VK_SHIFT, MK_SHIFT), (VK_CONTROL, MK_CONTROL), (VK_MBUTTON, MK_MBUTTON)]
@@ -166,6 +180,10 @@ impl Desktop {
             .fold(0, |mk, (_, flag)| mk | flag)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 前より一つ大きい通し番号 (入力の順を決める)
+    /// - 変える: self.serial
     fn take_serial(&mut self) -> u64 {
         self.serial = self.serial.wrapping_add(1);
         self.serial
@@ -174,6 +192,11 @@ impl Desktop {
 
 impl Windows {
     /// 画面の点の下の、見えるウィンドウ (Z 順の前から)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 点の下に見えるウィンドウが無ければ `None`
+    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のもの @test(the_input_scenario_matches_windows)
     #[must_use]
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
         self.user.desktop.zorder.iter().copied().find(|hwnd| {
@@ -185,6 +208,12 @@ impl Windows {
     }
 
     /// キーの届く先: 活性のウィンドウのスレッドと、そのフォーカス。このアプリが前面でなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: フォーカスの無い活性のウィンドウなら `End`。活性のウィンドウが無ければ内部の不変条件の違反
+    /// - 後: このアプリが前面で活性のウィンドウがあれば、そのスレッドとフォーカス。他は `None`
+    /// - 失敗: 何も変えない
     fn keyboard(&self) -> Result<Option<(ThreadId, Hwnd)>, End> {
         if !self.user.desktop.focused {
             return Ok(None);
@@ -199,12 +228,22 @@ impl Windows {
 }
 
 /// クライアントの座標の lParam。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 画面の点をクライアントの左上からの座標にした lParam
+/// - 失敗: 何も変えない
 fn client_lparam(win: &Windows, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
     let client = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
     Ok(point_lparam(Point { x: pt.x.wrapping_sub(client.left), y: pt.y.wrapping_sub(client.top) }))
 }
 
 /// 点の lParam (下位 16 ビットが横、上位が縦)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 下位 16 ビットが横、上位 16 ビットが縦の lParam (各々の下位 16 ビット) @test(the_input_scenario_matches_windows)
 #[must_use]
 pub fn point_lparam(pt: Point) -> u32 {
     let low = |value: i32| value.cast_unsigned() & 0xFFFF;
@@ -212,6 +251,14 @@ pub fn point_lparam(pt: Point) -> u32 {
 }
 
 /// `hwnd` のスレッドの入力の列へ積む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 宛先のウィンドウが無ければ内部の不変条件の違反。kome の失敗なら `End`
+/// - 後: 宛先のスレッドの入力の列へ通し番号を付けて積み、そのスレッドを起こす。同じウィンドウへの続く WM_MOUSEMOVE は置き換え、同じキーの続く自動の繰り返しは繰り返しの数を足す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 通し番号を取り、待ち行列を作った後で止まる
+/// - 順序: 列へ積んでからスレッドを起こす
 fn queue_input(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, kind: Kind) -> Result<(), End> {
     let thread = win.user.window(hwnd.0).ok_or(state("入力の宛先のウィンドウが無い"))?.thread;
     let pt = win.user.desktop.cursor;
@@ -240,6 +287,13 @@ fn queue_input(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, message: u32, w
 }
 
 /// カーソルの下のウィンドウへ WM_MOUSEMOVE を積む (下に無ければ何もしない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `queue_input` の拒むもの
+/// - 後: カーソルの下に見えるウィンドウがあれば WM_MOUSEMOVE を積む。無ければ何もしない
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `queue_input` の失敗
 fn mouse_move(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
     let pt = win.user.desktop.cursor;
     let Some(hwnd) = win.window_at(pt) else { return Ok(()) };
@@ -249,6 +303,10 @@ fn mouse_move(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ボタンの押したか離したかの WM_*BUTTONDOWN・WM_*BUTTONUP
 const fn button_message(button: Button, down: bool) -> u32 {
     let base = match button {
         Button::Left => WM_LBUTTONDOWN,
@@ -259,6 +317,10 @@ const fn button_message(button: Button, down: bool) -> u32 {
 }
 
 /// ボタンの仮想キー。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ボタンの仮想キー
 const fn button_vk(button: Button) -> Vk {
     match button {
         Button::Left => VK_LBUTTON,
@@ -268,6 +330,14 @@ const fn button_vk(button: Button) -> Vk {
 }
 
 /// カーソルを動かす。動いたら、下のウィンドウへ WM_MOUSEMOVE を積む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `queue_input` の拒むもの
+/// - 後: 画面の内へ収めた位置へカーソルを動かし、動いたなら下のウィンドウへ WM_MOUSEMOVE を積む。同じ位置なら何もしない @test(the_input_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — カーソルを動かした後で積む途中で止まる @test(the_input_scenario_matches_windows)
+/// - 順序: カーソルを動かしてから積む @test(the_input_scenario_matches_windows)
 pub fn move_cursor(win: &mut Windows, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
     let pt = Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) };
     if pt == win.user.desktop.cursor {
@@ -278,6 +348,14 @@ pub fn move_cursor(win: &mut Windows, env: &mut Env<'_>, x: i32, y: i32) -> Resu
 }
 
 /// 入力の機器の出来事一つを処理する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 活性でないウィンドウでのボタンを押す、Alt か F10 のキー、フォーカスの無い活性のウィンドウへのキー、IME の入力なら `End` @test(the_input_scenario_matches_windows)
+/// - 後: 移動・ボタン・ホイール・キー・文字・ホストのフォーカスを Windows と同じ非同期の状態とメッセージにして積む @test(the_input_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 非同期のキーの状態を変えた後で拒むか、積む途中で止まる @test(the_input_scenario_matches_windows)
+/// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub fn inject(win: &mut Windows, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
     match event {
         InputEvent::Move { x, y } => move_cursor(win, env, x, y),
@@ -306,6 +384,13 @@ pub fn inject(win: &mut Windows, env: &mut Env<'_>, event: InputEvent) -> Result
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: Alt か F10 のキー、フォーカスの無い活性のウィンドウへのキーなら `End`
+/// - 後: 非同期のキーの状態を変え、このアプリが前面ならフォーカスのウィンドウへ WM_KEYDOWN・WM_KEYUP を積む
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 非同期のキーの状態を変えた後で拒む
+/// - 順序: 前の状態を読んでから非同期の状態を変え、その後でメッセージを積む
 fn key(win: &mut Windows, env: &mut Env<'_>, vk: Vk, scan: Scan, down: bool, packet: Option<u16>) -> Result<(), End> {
     let (generic, side) = keys::sides(vk, scan);
     let was_down = win.user.desktop.keys.down(side.unwrap_or(generic));
@@ -320,11 +405,21 @@ fn key(win: &mut Windows, env: &mut Env<'_>, vk: Vk, scan: Scan, down: bool, pac
 }
 
 /// 活性化の変化 (Z 順の WINDOWPOS)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: Z 順の変化の WINDOWPOS の段の引数
 fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
     Param::Pos(WindowPos { hwnd, after: 0, rect, flags })
 }
 
 /// `hwnd` を活性にする段 (他のアプリか別のスレッドから戻る。Windows 実機の SetForegroundWindow)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WM_WINDOWPOSCHANGING・活性にする・WM_WINDOWPOSCHANGED・WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE・フォーカス・並べ直しの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(the_gui_scenario_matches_windows)
 pub fn activation_steps(win: &Windows, hwnd: Hwnd, previous_thread: u32) -> Result<Vec<Step>, End> {
     let window = win.user.window(hwnd.0).ok_or(state("活性にするウィンドウが無い"))?;
     let rect = window.window;
@@ -343,6 +438,10 @@ pub fn activation_steps(win: &Windows, hwnd: Hwnd, previous_thread: u32) -> Resu
 }
 
 /// `hwnd` を非活性にする段 (他のアプリか別のスレッド `next_thread` へ移る)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: WM_NCACTIVATE (0 は扱わない)・WM_ACTIVATE・WM_ACTIVATEAPP・フォーカスを外すの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
 #[must_use]
 pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
     vec![
@@ -354,6 +453,14 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
 }
 
 /// ホストのウィンドウのフォーカスが変わった: 他のアプリへ移る・戻る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 列を積む途中の失敗
+/// - 後: 変わらなければ何もしない。前面に戻れば最後に活性だった見えるウィンドウを活性にする段を、離れれば活性のウィンドウを非活性にする段を積む
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 前面の印と活性の印を変えた後で積む途中で止まる
+/// - 順序: 活性の印を変えてから段を積む
 fn host_focus(win: &mut Windows, env: &mut Env<'_>, focused: bool) -> Result<(), End> {
     if win.user.desktop.focused == focused {
         return Ok(());
@@ -374,6 +481,14 @@ fn host_focus(win: &mut Windows, env: &mut Env<'_>, focused: bool) -> Result<(),
 }
 
 /// `hwnd` のスレッドへ、取り出すときに処理する段を積む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反。kome の失敗なら `End`
+/// - 後: 送り先のスレッドの、取り出すときに処理する段の列の終わりへ足し、そのスレッドを起こす @test(the_gui_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 待ち行列を作るか段を積んだ後で起こす途中で止まる @test(the_gui_scenario_matches_windows)
+/// - 順序: 段を積んでからスレッドを起こす @test(the_gui_scenario_matches_windows)
 pub fn deliver(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>) -> Result<(), End> {
     let thread = win.user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?.thread;
     super::msg::ensure_queue(win, env, thread)?;
@@ -385,6 +500,13 @@ pub fn deliver(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step
 }
 
 /// 状態を変える段を処理する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ)、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする @test(the_gui_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(win: &mut Windows, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
     match effect {
         Effect::Show(hwnd) => {
