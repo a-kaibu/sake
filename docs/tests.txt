@@ -55,6 +55,7 @@ sake-node::node node::the_audio_scenario_on_node_matches_windows
 sake-node::node node::the_clock_scenario_on_node_matches_windows
 sake-node::node node::the_compute_scenario_on_node_matches_windows
 sake-node::node node::the_ddraw_scenario_on_node_matches_windows
+sake-node::node node::the_folders_scenario_on_node_matches_windows
 sake-node::node node::the_gdi_scenario_on_node_matches_windows
 sake-node::node node::the_gui_scenario_on_node_matches_windows
 sake-node::node node::the_input_scenario_on_node_matches_windows
@@ -199,6 +200,8 @@ sake::environ environ::the_default_host_matches_windows
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
+sake::folders folders::any_working_host_matches_windows
+sake::folders folders::the_default_host_matches_windows
 sake::frame frame::any_working_host_matches_windows
 sake::frame frame::the_default_host_matches_windows
 sake::gate a_built_program_calls_functions_in_order
@@ -283,6 +286,7 @@ sake::mutex mutex::any_working_host_matches_windows
 sake::mutex mutex::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
+sake::native_host native_host::directory_changes_agree_between_the_native_and_fake_hosts
 sake::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
 sake::native_host native_host::opening_follows_the_create_rules
 sake::nls nls::any_working_host_matches_windows
@@ -342,6 +346,7 @@ sake::tls tls::any_working_host_matches_windows
 sake::tls tls::the_default_host_matches_windows
 sake::trace a_cancelled_read_is_recorded_and_replayed
 sake::trace a_changed_answer_is_found
+sake::trace a_directory_change_is_recorded_and_replayed
 sake::trace a_halting_host_is_recorded_and_replayed
 sake::trace a_minimized_run_keeps_its_end
 sake::trace a_minimized_run_keeps_the_chosen_output
@@ -378,6 +383,7 @@ sake::translated translated::the_ddraw_scenario_translated_matches_windows
 sake::translated translated::the_dll_scenario_translated_matches_windows
 sake::translated translated::the_dynamic_scenario_translated_matches_windows
 sake::translated translated::the_environ_scenario_translated_matches_windows
+sake::translated translated::the_folders_scenario_translated_matches_windows
 sake::translated translated::the_frame_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows

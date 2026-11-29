@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +43,7 @@ pub struct Scripted {
     shape: Shape,
     now: Instant,
     opens: Vec<(HostPath, OpenHow, Result<Opened, StorageError>)>,
+    changes: Vec<(HostPath, Change, Result<(), StorageError>)>,
     writes: Vec<(Stream, Vec<u8>, Result<(), StorageError>)>,
     parts: BTreeMap<IoKey, Vec<Part>>,
     ready: VecDeque<Finished>,
@@ -70,6 +71,7 @@ impl Scripted {
     #[must_use]
     pub fn new(events: &[Event], shape: Shape) -> Scripted {
         let mut opens = Vec::new();
+        let mut changes = Vec::new();
         let mut writes = Vec::new();
         let mut parts: BTreeMap<IoKey, Vec<Part>> = BTreeMap::new();
         let mut inputs = Pending::default();
@@ -85,6 +87,7 @@ impl Scripted {
                 }
                 Event::Ran { steps } => ran = ran.saturating_add(*steps),
                 Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
+                Event::Change { path, change, result } => changes.push((path.clone(), *change, *result)),
                 Event::Write { stream, bytes, result } => writes.push((*stream, bytes.clone(), *result)),
                 Event::Submit { ticket, transfer, .. } => {
                     parts.entry(ticket.io).or_default().push(Part { part: ticket.part, transfer: transfer.clone(), finished: None });
@@ -109,7 +112,7 @@ impl Scripted {
                 Event::Wall { at } => walls.push_back(*at),
             }
         }
-        Scripted { shape, now: Instant::ZERO, opens, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0, walls, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 } }
+        Scripted { shape, now: Instant::ZERO, opens, changes, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0, walls, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 } }
     }
 
     /// 記録に無かった最初の要求。
@@ -202,6 +205,23 @@ impl Storage for Scripted {
             return result;
         }
         self.miss(format!("open {path:?} {how:?}"));
+        Err(StorageError::Failed)
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録に無い変更なら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
+    /// - 後: 同じ道筋と変更の最初の記録を台本から外し、その答えを返す @test(a_directory_change_is_recorded_and_replayed)
+    /// - 変える: self.missing, self.changes
+    /// - 失敗: 変えうる self.missing, self.changes — 記録した失敗の答えなら台本から外す。記録に無ければ食い違いを覚える
+    fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
+        if self.missing.is_none()
+            && let Some(at) = self.changes.iter().position(|(p, c, _)| p == path && *c == change)
+        {
+            let (_, _, result) = self.changes.remove(at);
+            return result;
+        }
+        self.miss(format!("change {path:?} {change:?}"));
         Err(StorageError::Failed)
     }
 

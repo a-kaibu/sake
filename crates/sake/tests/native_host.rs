@@ -2,6 +2,7 @@
 //! 名前は ASCII の大文字と小文字を区別せずに探し、無いディレクトリの下は PathNotFound、
 //! ディレクトリは IsDirectory、作らない指定で無ければ NotFound、新しく作る指定で既にあれば
 //! AlreadyExists。開けばホストに置かれ、切り詰めれば長さは 0。識別は開くたびに違う。
+//! ディレクトリを作る・消す、ファイルを作る・消すの任意の並びで、実ホストと偽のホストの答えが同じ。
 
 #[path = "common/storage.rs"]
 mod storage;
@@ -15,7 +16,8 @@ mod native_host {
     use proptest::prelude::*;
     use super::storage::creates;
     use sake::host::native::{NativeHost, millis};
-    use sake::host::{Clock, Control, Create, HostPath, OpenHow, Storage, StorageError};
+    use sake::host::fake::{Behavior, FakeHost};
+    use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Storage, StorageError};
 
     static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -91,5 +93,55 @@ mod native_host {
         assert!(host.now().nanos() >= before.nanos().saturating_add(1_000_000), "眠った分だけ時刻が進む");
         assert_eq!(millis(3).nanos(), 3_000_000);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// 変更の試験で使う名前 (大文字と小文字だけ違う名前、入れ子、ファイルの下、無いディレクトリの下を含む)。
+    const NAMES: [&str; 9] = ["a", "A", "a/b", "A/b/c", "Data.TXT", "data.txt/x", "sub", "sub/f", "none/x"];
+
+    #[derive(Clone, Copy, Debug)]
+    enum Step {
+        Change(usize, Change),
+        Create(usize),
+    }
+
+    fn step() -> impl Strategy<Value = Step> {
+        let change = prop_oneof![Just(Change::CreateDirectory), Just(Change::RemoveDirectory), Just(Change::RemoveFile)];
+        prop_oneof![3 => (0..NAMES.len(), change).prop_map(|(at, change)| Step::Change(at, change)), 1 => (0..NAMES.len()).prop_map(Step::Create)]
+    }
+
+    fn named(at: usize) -> HostPath {
+        HostPath::new(NAMES.get(at).unwrap().split('/').map(str::to_owned).collect())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(48))]
+        /// ディレクトリを作る・消す、ファイルを作る・消すの任意の並びで、実ホストと偽のホストの答えが同じ。
+        /// 名前の無い道筋はどちらも AccessDenied。
+        #[test]
+        fn directory_changes_agree_between_the_native_and_fake_hosts(steps in prop::collection::vec(step(), 0..24)) {
+            let dir = fresh();
+            let mut native = NativeHost::new(dir.clone());
+            let mut fake = FakeHost::new(Behavior::default());
+            fake.add_file("Data.TXT", b"abcd");
+            prop_assert_eq!(fake.change(&HostPath::new(vec!["sub".to_owned()]), Change::CreateDirectory), Ok(()));
+            let how = OpenHow { read: true, write: true, create: Create::IfMissing, truncate: false };
+            for step in steps {
+                match step {
+                    Step::Change(at, change) => prop_assert_eq!(native.change(&named(at), change), fake.change(&named(at), change), "{:?}", step),
+                    Step::Create(at) => {
+                        let (got, want) = (native.open(&named(at), how), fake.open(&named(at), how));
+                        prop_assert_eq!(got.map(|opened| opened.existed), want.map(|opened| opened.existed), "{:?}", step);
+                        if let (Ok(got), Ok(want)) = (got, want) {
+                            native.close(got.file);
+                            fake.close(want.file);
+                        }
+                    }
+                }
+            }
+            for change in [Change::CreateDirectory, Change::RemoveDirectory, Change::RemoveFile] {
+                prop_assert_eq!(native.change(&HostPath::new(Vec::new()), change), Err(StorageError::AccessDenied));
+                prop_assert_eq!(fake.change(&HostPath::new(Vec::new()), change), Err(StorageError::AccessDenied));
+            }
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 }

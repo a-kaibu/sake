@@ -11,7 +11,7 @@ use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
 use sake::host::StorageError;
 use sake::run::{Options, Outcome};
 use sake::trace::{self, Event, Keep, ReplayError, Trace, text};
-use sake_testkit::{CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+use sake_testkit::{CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FOLDERS, FOLDERS_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 
 fn host(behavior: Behavior) -> FakeHost {
     let mut host = FakeHost::new(behavior);
@@ -213,6 +213,26 @@ fn a_cancelled_read_is_recorded_and_replayed() {
     }
 }
 
+/// ディレクトリを作る・消す、ファイルを消すやり取り (失敗の答えを含む) を記録し、テキストを通して再生する。
+/// 変更の一つを別の変更に書き換えた記録は、その位置で食い違う。
+#[test]
+fn a_directory_change_is_recorded_and_replayed() {
+    let (outcome, trace) = record(FOLDERS, Behavior::default(), Options::default());
+    assert_eq!(outcome.end, End::Exited { code: FOLDERS_EXIT, exception: None });
+    let changes = trace.events.iter().filter(|event| matches!(event, Event::Change { .. })).count();
+    assert!(changes > 20, "{changes}");
+    assert!(trace.events.iter().any(|event| matches!(event, Event::Change { result: Err(StorageError::NotEmpty), .. })));
+    assert_eq!(round_trip(FOLDERS, &trace, Options::default()), Ok(outcome.clone()));
+    let minimized = trace::minimize(&trace, FOLDERS, Options::default(), &Keep::End).unwrap();
+    assert_eq!(round_trip(FOLDERS, &minimized, Options::default()).map(|replayed| replayed.end), Ok(outcome.end));
+    let mut changed = trace;
+    let at = changed.events.iter().position(|event| matches!(event, Event::Change { .. })).unwrap();
+    if let Some(Event::Change { change, .. }) = changed.events.get_mut(at) {
+        *change = sake::host::Change::RemoveFile;
+    }
+    assert!(matches!(trace::replay(&changed, FOLDERS, Options::default()), Err(ReplayError::Diverged(_))));
+}
+
 #[test]
 fn the_text_format_is_refused_line_by_line() {
     let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
@@ -223,6 +243,9 @@ fn the_text_format_is_refused_line_by_line() {
     assert!(matches!(text::event("poll 5 1.1.1 0 done 3 abc", 9), Err(ReplayError::Format { line: 9, .. })));
     assert!(matches!(text::event("ran 1 2", 1), Err(ReplayError::Format { .. })));
     assert!(matches!(text::event("open . r-- never err nope", 1), Err(ReplayError::Format { .. })));
+    assert!(matches!(text::event("change . mkdir maybe", 1), Err(ReplayError::Format { .. })));
+    assert!(matches!(text::event("change . move ok", 1), Err(ReplayError::Format { .. })));
+    assert!(matches!(text::event("change 61 rmdir err not-empty", 1), Ok(Event::Change { result: Err(StorageError::NotEmpty), .. })));
 }
 
 fn sake(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {

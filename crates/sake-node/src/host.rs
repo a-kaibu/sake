@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
-use sake::host::{Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 use crate::imports;
 
@@ -78,6 +78,16 @@ impl Storage for JsHost {
         let joined = path.parts().join("\0");
         let (token, existed, len) = imports::open(joined.as_bytes(), how_bits(how)).map_err(|code| storage_error(i64::from(code)))?;
         Ok(Opened { file: FileToken(token), existed, len })
+    }
+
+    fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
+        let joined = path.parts().join("\0");
+        let number = match change {
+            Change::CreateDirectory => 0,
+            Change::RemoveDirectory => 1,
+            Change::RemoveFile => 2,
+        };
+        imports::change(joined.as_bytes(), number).map_err(|code| storage_error(i64::from(code)))
     }
 
     fn close(&mut self, file: FileToken) {

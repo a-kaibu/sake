@@ -27,8 +27,10 @@ const ACCESS_DENIED = 3;
 const IS_DIRECTORY = 4;
 const ALREADY_EXISTS = 5;
 const FAILED = 6;
+const NOT_EMPTY = 7;
+const NOT_DIRECTORY = 8;
 
-const KNOWN_ERRORS = { ENOENT: NOT_FOUND, EACCES: ACCESS_DENIED, EPERM: ACCESS_DENIED, EEXIST: ALREADY_EXISTS, EISDIR: IS_DIRECTORY, ENOTDIR: PATH_NOT_FOUND };
+const KNOWN_ERRORS = { ENOENT: NOT_FOUND, EACCES: ACCESS_DENIED, EPERM: ACCESS_DENIED, EEXIST: ALREADY_EXISTS, EISDIR: IS_DIRECTORY, ENOTDIR: PATH_NOT_FOUND, ENOTEMPTY: NOT_EMPTY };
 
 function storageError(error) {
   return KNOWN_ERRORS[error?.code] ?? FAILED;
@@ -142,6 +144,7 @@ export class Sake {
   imports() {
     return {
       host_open: (ptr, len, how, out) => this.open(this.text(ptr, len).split("\0"), how, out),
+      host_change: (ptr, len, change) => this.change(this.text(ptr, len).split("\0"), change),
       host_close: (token) => {
         const fd = this.files.get(token);
         if (fd !== undefined) fs.closeSync(fd);
@@ -275,6 +278,38 @@ export class Sake {
       view.setBigUint64(0, token, true);
       view.setUint8(8, existed ? 1 : 0);
       view.setBigUint64(9, BigInt(fs.fstatSync(fd).size), true);
+      return 0;
+    } catch (error) {
+      return storageError(error);
+    }
+  }
+
+  // 変更の番号: 0 ディレクトリを作る、1 ディレクトリを消す、2 ファイルを消す (host.rs の change_number)。
+  change(parts, change) {
+    try {
+      const last = parts.pop();
+      if (last === undefined || last === "") return ACCESS_DENIED;
+      let dir = this.root;
+      for (const part of parts) {
+        const found = find(dir, part);
+        if (found === null || !fs.statSync(found).isDirectory()) return PATH_NOT_FOUND;
+        dir = found;
+      }
+      const found = find(dir, last);
+      if (change === 0) {
+        if (found !== null) return ALREADY_EXISTS;
+        fs.mkdirSync(path.join(dir, last));
+        return 0;
+      }
+      if (found === null) return NOT_FOUND;
+      const directory = fs.statSync(found).isDirectory();
+      if (change === 1) {
+        if (!directory) return NOT_DIRECTORY;
+        fs.rmdirSync(found);
+        return 0;
+      }
+      if (directory) return IS_DIRECTORY;
+      fs.unlinkSync(found);
       return 0;
     } catch (error) {
       return storageError(error);

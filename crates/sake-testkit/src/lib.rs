@@ -445,6 +445,15 @@ pub const TANGENT_GOLDEN: &[u8] = include_bytes!("../../../guest/tangent.golden"
 /// 正接 (msvcrt の tan) のゲストの終了コード。
 pub const TANGENT_EXIT: u32 = 42;
 
+/// ディレクトリを作る・消すとファイルを消す縦断シナリオのゲスト (`guest/folders.c`)。
+pub const FOLDERS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/folders.exe"));
+
+/// ディレクトリを作る・消すとファイルを消す縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const FOLDERS_GOLDEN: &[u8] = include_bytes!("../../../guest/folders.golden");
+
+/// ディレクトリを作る・消すとファイルを消す縦断シナリオのゲストの終了コード。
+pub const FOLDERS_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

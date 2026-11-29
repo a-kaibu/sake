@@ -2,11 +2,11 @@
 //!
 //! 同じ内容と同じ指定からは、同じ順序で同じ結果を返す。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::svc::audio::Ring;
 use crate::guest::{host_len, len64};
 
@@ -76,6 +76,8 @@ pub struct Seen {
     pub now: Instant,
     /// 記憶域の全てのファイルと内容 (書いたファイルを含む)。
     pub files: BTreeMap<HostPath, Vec<u8>>,
+    /// 作ったディレクトリと、消したファイルの上のディレクトリ (ファイルの途中のディレクトリは含めない)。
+    pub directories: BTreeSet<HostPath>,
     /// 開いたままのファイル。
     pub open: Vec<HostPath>,
     /// 終端を通知していない転送の数。
@@ -107,6 +109,8 @@ pub struct FakeHost {
     now: Instant,
     /// 大文字と小文字の違いを除いた道筋から内容へ。
     files: BTreeMap<HostPath, Vec<u8>>,
+    /// ファイルを持たなくてもあるディレクトリ (大文字と小文字の違いを除いた道筋)。
+    directories: BTreeSet<HostPath>,
     open: BTreeMap<FileToken, HostPath>,
     next_token: u64,
     /// 受けた順。
@@ -139,6 +143,7 @@ impl FakeHost {
             behavior,
             now: Instant::ZERO,
             files: BTreeMap::new(),
+            directories: BTreeSet::new(),
             open: BTreeMap::new(),
             next_token: 1,
             waiting: Vec::new(),
@@ -159,13 +164,14 @@ impl FakeHost {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 時刻・ファイル・開いたファイルの道筋・終端を通知していない転送の数・出力・要求と取消の数・音・画面・音の列・届けていない入力・命令の数の写し @test(the_fake_host_follows_the_model)
+    /// - 後: 時刻・ファイル・ディレクトリ・開いたファイルの道筋・終端を通知していない転送の数・出力・要求と取消の数・音・画面・音の列・届けていない入力・命令の数の写し @test(the_fake_host_follows_the_model)
     #[must_use]
     pub fn seen(&self) -> Seen {
-        let FakeHost { behavior: _, now, files, open, next_token: _, waiting, out, err, submitted, cancels, sounds, frames, rings, inputs, runs: _, ran } = self;
+        let FakeHost { behavior: _, now, files, directories, open, next_token: _, waiting, out, err, submitted, cancels, sounds, frames, rings, inputs, runs: _, ran } = self;
         Seen {
             now: *now,
             files: files.clone(),
+            directories: directories.clone(),
             open: open.values().cloned().collect(),
             waiting: waiting.len(),
             stdout: out.clone(),
@@ -261,14 +267,26 @@ impl FakeHost {
         self.cancels
     }
 
-    /// `path` がディレクトリか (根、またはどれかのファイルの途中にある)。
+    /// `path` がディレクトリか (根、作ったディレクトリ、またはどれかのファイルかディレクトリの途中にある)。
     ///
     /// # 契約
-    /// - 前: なし
-    /// - 後: 道筋が根か、どれかのファイルの道筋の途中にあれば真
+    /// - 前: `path` は大文字と小文字の違いを除いた形
+    /// - 後: 道筋が根か、作ったディレクトリか、どれかのファイルかディレクトリの道筋の途中にあれば真 @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn is_directory(&self, path: &HostPath) -> bool {
         let parts = path.parts();
-        self.files.keys().any(|file| file.parts().len() > parts.len() && file.parts().starts_with(parts))
+        let inside = |other: &HostPath| other.parts().len() > parts.len() && other.parts().starts_with(parts);
+        parts.is_empty() || self.directories.contains(path) || self.files.keys().any(inside) || self.directories.iter().any(inside)
+    }
+
+    /// `path` の下に何かあるか。
+    ///
+    /// # 契約
+    /// - 前: `path` は大文字と小文字の違いを除いた形
+    /// - 後: どれかのファイルかディレクトリが `path` の下にあれば真 @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    fn has_children(&self, path: &HostPath) -> bool {
+        let parts = path.parts();
+        let inside = |other: &HostPath| other.parts().len() > parts.len() && other.parts().starts_with(parts);
+        self.files.keys().any(inside) || self.directories.iter().any(inside)
     }
 
     /// # 契約
@@ -350,6 +368,45 @@ impl Storage for FakeHost {
         self.next_token = self.next_token.saturating_add(1);
         self.open.insert(file, path);
         Ok(Opened { file, existed, len })
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 名前の無い道筋は AccessDenied、親がディレクトリでなければ PathNotFound。作るものが既にあれば AlreadyExists。消すものが無ければ NotFound、ファイルを消す先がディレクトリなら IsDirectory、ディレクトリを消す先がファイルなら NotDirectory、空でなければ NotEmpty @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消す。ファイルを消したら、その上のディレクトリは残す @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 変える: self.files, self.directories
+    /// - 失敗: 何も変えない @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
+        let path = path.folded();
+        let Some((_, parent)) = path.parts().split_last() else { return Err(StorageError::AccessDenied) };
+        let parent = HostPath::new(parent.to_vec());
+        if !self.is_directory(&parent) {
+            return Err(StorageError::PathNotFound);
+        }
+        let (file, directory) = (self.files.contains_key(&path), self.is_directory(&path));
+        match change {
+            Change::CreateDirectory if file || directory => Err(StorageError::AlreadyExists),
+            Change::CreateDirectory => {
+                self.directories.insert(path);
+                Ok(())
+            }
+            Change::RemoveFile if directory => Err(StorageError::IsDirectory),
+            Change::RemoveFile if !file => Err(StorageError::NotFound),
+            Change::RemoveFile => {
+                self.files.remove(&path);
+                if !parent.parts().is_empty() {
+                    self.directories.insert(parent);
+                }
+                Ok(())
+            }
+            Change::RemoveDirectory if file => Err(StorageError::NotDirectory),
+            Change::RemoveDirectory if !directory => Err(StorageError::NotFound),
+            Change::RemoveDirectory if self.has_children(&path) => Err(StorageError::NotEmpty),
+            Change::RemoveDirectory => {
+                self.directories.remove(&path);
+                Ok(())
+            }
+        }
     }
 
     /// # 契約

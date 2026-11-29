@@ -110,7 +110,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   を Node で与える。ブロックは V8 が WebAssembly.Instance にし、メモリと演算の import は
   sake_node.wasm へ呼び返す。縦断シナリオは V8 の上の翻訳した実行でも Windows 実機と同じ出力に
   なる (crates/sake-node/tests/node.rs)。起動・実行の時間、翻訳の量、記憶は docs/measurements.md。
-  lint の node-contract が Rust と JavaScript の関数の名前と状態の記憶の位置を照合する。
+  lint の node-contract が Rust と JavaScript の関数の名前、状態の記憶の位置、記憶域の失敗の番号を照合する。
 
 - B5 (済): 性能のゲート。node/bench.mjs が試験のゲストを Node のホストで何度か動かし、数
   (命令・翻訳・捨てたブロック・生成した Wasm・呼び返し・ブロックの呼び出し・ゲストの記憶の最大) は

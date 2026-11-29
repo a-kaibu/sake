@@ -15,6 +15,7 @@ mod crt;
 mod dynamic;
 pub mod ddraw;
 mod environ;
+mod folders;
 mod exception;
 mod library;
 pub mod error;

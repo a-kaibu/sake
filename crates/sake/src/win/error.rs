@@ -31,10 +31,14 @@ impl WinError {
     pub const MOD_NOT_FOUND: WinError = WinError(126);
     /// ERROR_NEGATIVE_SEEK
     pub const NEGATIVE_SEEK: WinError = WinError(131);
+    /// ERROR_DIR_NOT_EMPTY
+    pub const DIR_NOT_EMPTY: WinError = WinError(145);
     /// ERROR_ALREADY_EXISTS
     pub const ALREADY_EXISTS: WinError = WinError(183);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
+    /// ERROR_DIRECTORY
+    pub const DIRECTORY: WinError = WinError(267);
     /// ERROR_NOT_OWNER
     pub const NOT_OWNER: WinError = WinError(288);
     /// ERROR_INVALID_ADDRESS

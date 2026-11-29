@@ -11,7 +11,7 @@ use kome::{
 
 use super::error::{INFINITE, INVALID_HANDLE_VALUE, STILL_ACTIVE, WAIT_FAILED, WinError};
 use super::handles::{Handle, Object};
-use super::path::{MAX_PATH_CHARS, PathError, resolve};
+use super::folders::{Named, read_path};
 use super::{Direction, Env, Outgoing, Pending, Reply, Windows, access_violation, state};
 use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{Va, host_len};
@@ -98,7 +98,7 @@ pub static APIS: [Api; 16] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 35] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS];
+pub static TABLES: [&[Api]; 36] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -331,23 +331,13 @@ fn create_file_a(
     if how == TRUNCATE_EXISTING && !write {
         return Err(unsupported(API, "GENERIC_WRITE の無い TRUNCATE_EXISTING"));
     }
-    if name == 0 {
-        return Err(unsupported(API, "NULL の名前"));
-    }
-    let limit = MAX_PATH_CHARS.saturating_add(1);
-    let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
-        Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(API, "MAX_PATH を超える名前")),
-        // 名前の変換は呼び出し元のスレッドの中で行うので、読めなければ例外になる。
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
-    };
-    let path = match resolve(&text) {
-        Ok(path) => path,
-        Err(PathError::Guest(error)) => return win.fail(env, at.thread, error, INVALID_HANDLE_VALUE),
-        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+    let path = match read_path(win, env, at, API, name)? {
+        Named::Path(path) => path,
+        Named::Fail(error) => return win.fail(env, at.thread, error, INVALID_HANDLE_VALUE),
+        Named::Raise(reply) => return Ok(reply),
     };
     let folded = path.folded();
-    let share = Share { read: share & FILE_SHARE_READ != 0, write: share & FILE_SHARE_WRITE != 0 };
+    let share = Share { read: share & FILE_SHARE_READ != 0, write: share & FILE_SHARE_WRITE != 0, delete: share & FILE_SHARE_DELETE != 0 };
     if win.files.conflicts(&folded, read, write, share) {
         return win.fail(env, at.thread, WinError::SHARING_VIOLATION, INVALID_HANDLE_VALUE);
     }
@@ -359,7 +349,7 @@ fn create_file_a(
                 StorageError::PathNotFound => WinError::PATH_NOT_FOUND,
                 StorageError::AccessDenied | StorageError::IsDirectory => WinError::ACCESS_DENIED,
                 StorageError::AlreadyExists => WinError::FILE_EXISTS,
-                StorageError::Failed => return Err(End::Host(error)),
+                StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed => return Err(End::Host(error)),
             };
             return win.fail(env, at.thread, error, INVALID_HANDLE_VALUE);
         }

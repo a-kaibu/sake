@@ -72,6 +72,44 @@ verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok,
 
 [[api]]
 module = "kernel32"
+name = "CreateDirectoryA"
+args = 2
+contract = "C:\\ を記憶域の根とする ASCII の名前のディレクトリを作って TRUE を返す (成功は最後のエラーを変えない)。既にあれば (ファイルでも、大文字と小文字だけ違っても) ERROR_ALREADY_EXISTS、途中のディレクトリが無いかファイルなら ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で FALSE。名前を読めなければアクセス違反の例外。"
+unsupported = [
+    "セキュリティ属性の指定",
+    "NULL の名前",
+    "MAX_PATH を超える名前",
+    "名前の無い道筋 (根か現在のディレクトリ)",
+]
+verified = ["folders.golden: mkdir.new, mkdir.again, mkdir.other_case, mkdir.inner, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, mkdir.over_file, mkdir.under_file"]
+
+[[api]]
+module = "kernel32"
+name = "RemoveDirectoryA"
+args = 1
+contract = "空のディレクトリを消して TRUE を返す (成功は最後のエラーを変えない)。空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で FALSE。名前は CreateDirectoryA と同じ。"
+unsupported = [
+    "NULL の名前",
+    "MAX_PATH を超える名前",
+    "名前の無い道筋 (根か現在のディレクトリ)",
+]
+verified = ["folders.golden: rmdir.not_empty, rmdir.file, rmdir.missing, rmdir.missing_parent, rmdir.inner, rmdir.other_case, rmdir.again, rmdir.crt"]
+
+[[api]]
+module = "kernel32"
+name = "DeleteFileA"
+args = 1
+contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。名前は CreateDirectoryA と同じ。"
+unsupported = [
+    "NULL の名前",
+    "MAX_PATH を超える名前",
+    "名前の無い道筋 (根か現在のディレクトリ)",
+    "FILE_SHARE_DELETE で開いているファイル",
+]
+verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.again, delete.missing_parent"]
+
+[[api]]
+module = "kernel32"
 name = "CloseHandle"
 args = 1
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"

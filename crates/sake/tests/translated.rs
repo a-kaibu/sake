@@ -499,6 +499,16 @@ mod translated {
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
     }
 
+    /// ディレクトリを作る・消すとファイルを消すシナリオ (folders) を翻訳して実行しても Windows 実機の出力と同じ。
+    #[test]
+    fn the_folders_scenario_translated_matches_windows() {
+        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
+        let (outcome, seen, _) = same(sake_testkit::FOLDERS, Behavior::default(), options, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::FOLDERS_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::FOLDERS_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

@@ -99,6 +99,8 @@ time
 gmtime
 localtime
 tan
+_mkdir
+remove
 _setmbcp
 _getmbcp
 _ismbblead

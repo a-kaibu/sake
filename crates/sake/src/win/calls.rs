@@ -217,6 +217,8 @@ impl Windows {
                     | StorageError::PathNotFound
                     | StorageError::IsDirectory
                     | StorageError::AlreadyExists
+                    | StorageError::NotEmpty
+                    | StorageError::NotDirectory
                     | StorageError::Failed),
                 ) => return Err(End::Host(other)),
                 None => return Err(state("記憶域が出していない失敗の番号")),

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
@@ -25,8 +25,9 @@ pub struct NativeHost {
 
 /// ゲストの結果へ対応づける OS の失敗。`io::ErrorKind` は種類が増えうるので、表に無いものは
 /// 全て [`StorageError::Failed`] (実行を止める) にする。
-const KNOWN_ERRORS: [(io::ErrorKind, StorageError); 5] = [
+const KNOWN_ERRORS: [(io::ErrorKind, StorageError); 6] = [
     (io::ErrorKind::NotFound, StorageError::NotFound),
+    (io::ErrorKind::DirectoryNotEmpty, StorageError::NotEmpty),
     (io::ErrorKind::PermissionDenied, StorageError::AccessDenied),
     (io::ErrorKind::AlreadyExists, StorageError::AlreadyExists),
     (io::ErrorKind::IsADirectory, StorageError::IsDirectory),
@@ -176,6 +177,29 @@ impl Storage for NativeHost {
         self.next_token = self.next_token.saturating_add(1);
         self.open.insert(token, file);
         Ok(Opened { file: token, existed, len })
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 道筋をたどれなければその失敗。作るものが既にあれば `AlreadyExists`、消すものが無ければ `NotFound`、ファイルを消す先がディレクトリなら `IsDirectory`、ディレクトリを消す先がファイルなら `NotDirectory`、空でないディレクトリは `NotEmpty`、ホストの失敗はその失敗 @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消した @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 変える: 外のファイル
+    /// - 失敗: 何も変えない @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
+        let (target, existed) = match self.resolve(path) {
+            Err(StorageError::IsDirectory) => return Err(StorageError::AccessDenied),
+            other => other?,
+        };
+        let result = match (change, existed) {
+            (Change::CreateDirectory, true) => return Err(StorageError::AlreadyExists),
+            (Change::RemoveDirectory | Change::RemoveFile, false) => return Err(StorageError::NotFound),
+            (Change::CreateDirectory, false) => fs::create_dir(&target),
+            (Change::RemoveFile, true) if target.is_dir() => return Err(StorageError::IsDirectory),
+            (Change::RemoveFile, true) => fs::remove_file(&target),
+            (Change::RemoveDirectory, true) if !target.is_dir() => return Err(StorageError::NotDirectory),
+            (Change::RemoveDirectory, true) => fs::remove_dir(&target),
+        };
+        result.map_err(|error| storage_error(&error))
     }
 
     /// # 契約

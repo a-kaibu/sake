@@ -15,6 +15,26 @@ const ABI_RS: &str = "crates/sake-wasm/src/abi.rs";
 const ADAPTER_RS: &str = "crates/sake-wasm/src/adapter.rs";
 /// JavaScript のホスト。
 pub(crate) const SAKE_MJS: &str = "node/sake.mjs";
+/// 記憶域の失敗の番号 (`StorageError::code`)。
+const HOST_RS: &str = "crates/sake/src/host/mod.rs";
+
+/// `StorageError::code` の腕 (`StorageError::名前 => 番号,`) の、JavaScript の定数の名前 (大文字の蛇の形) と番号。
+fn storage_codes(text: &str) -> Vec<(String, u64)> {
+    let mut codes = Vec::new();
+    for line in text.lines() {
+        let Some((name, number)) = line.trim().strip_prefix("StorageError::").and_then(|rest| rest.split_once(" => ")) else { continue };
+        let Ok(number) = number.trim_end_matches(',').parse::<u64>() else { continue };
+        let mut constant = String::new();
+        for (at, c) in name.chars().enumerate() {
+            if c.is_ascii_uppercase() && at > 0 {
+                constant.push('_');
+            }
+            constant.push(c.to_ascii_uppercase());
+        }
+        codes.push((constant, number));
+    }
+    codes
+}
 
 /// `text` の中の `prefix` に続く数。
 fn number_after(text: &str, prefix: &str) -> Option<u64> {
@@ -113,6 +133,16 @@ pub fn node_contract(repo: &Repo, report: &mut Report) {
             report.add(ADAPTER_RS, 1, format!("受け口の import {name} を与えるものが無い ({SAKE_MJS} か {EXPORTS_RS})"));
         }
     }
+    // JavaScript の記憶域の失敗の番号は、Rust の StorageError::code と同じ (違えば失敗を取り違える)。
+    let codes = storage_codes(repo.text(HOST_RS));
+    if codes.len() < 8 {
+        report.add(HOST_RS, 1, "StorageError::code の腕 (`StorageError::名前 => 番号,`) が読めない");
+    }
+    for (constant, number) in codes {
+        if number_after(script, &format!("const {constant} = ")) != Some(number) {
+            report.add(SAKE_MJS, 1, format!("`const {constant} = {number};` が無い (StorageError::code と違う)"));
+        }
+    }
     let abi = repo.text(ABI_RS);
     let pairs = [
         ("const STATE_LEN = ", abi, "pub const STATE_LEN: usize = "),
@@ -202,6 +232,11 @@ pub(crate) fn unpassed_exports(repo: &mut Repo) {
 /// 自己試験: JavaScript が無い関数を呼ぶ。
 pub(crate) fn missing_export(repo: &mut Repo) {
     repo.edit(EXPORTS_RS, |text| text.replace("pub extern \"C\" fn sake_jit_scratch(", "pub extern \"C\" fn sake_scratch("));
+}
+
+/// 自己試験: JavaScript の記憶域の失敗の番号が Rust と食い違う。
+pub(crate) fn storage_code(repo: &mut Repo) {
+    repo.edit(SAKE_MJS, |text| text.replace("const NOT_EMPTY = 7;", "const NOT_EMPTY = 9;"));
 }
 
 /// 自己試験: 状態の記憶の大きさが食い違う。

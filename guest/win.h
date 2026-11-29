@@ -24,6 +24,7 @@ typedef unsigned int SIZE_T;
 #define GENERIC_WRITE 0x40000000u
 #define FILE_SHARE_READ 0x1u
 #define FILE_SHARE_WRITE 0x2u
+#define CREATE_NEW 1u
 #define CREATE_ALWAYS 2u
 #define OPEN_EXISTING 3u
 #define MEM_COMMIT 0x1000u
@@ -41,6 +42,9 @@ IMPORT BOOL WINAPI ReadFile(HANDLE file, void *buffer, DWORD len, DWORD *read, L
 IMPORT HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD share, LPVOID security, DWORD disposition,
                                  DWORD flags, HANDLE template_file);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
+IMPORT BOOL WINAPI CreateDirectoryA(LPCSTR name, LPVOID security);
+IMPORT BOOL WINAPI RemoveDirectoryA(LPCSTR name);
+IMPORT BOOL WINAPI DeleteFileA(LPCSTR name);
 IMPORT LPVOID WINAPI VirtualAlloc(LPVOID address, SIZE_T size, DWORD type, DWORD protect);
 IMPORT BOOL WINAPI VirtualFree(LPVOID address, SIZE_T size, DWORD type);
 IMPORT HANDLE WINAPI CreateEventA(LPVOID security, BOOL manual, BOOL initial, LPCSTR name);

@@ -44,7 +44,7 @@ use core::fmt::Write as _;
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Button, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Scan, StorageError, Stream, Transfer, Vk};
 use crate::run::{CodePage, Speakers};
 
 /// 記録をテキストにする。
@@ -94,7 +94,7 @@ fn io(key: IoKey) -> String {
 
 /// # 契約
 /// - 前: なし
-/// - 後: 失敗ごとに異なる名前 (not-found, path-not-found, access-denied, is-directory, already-exists, failed)
+/// - 後: 失敗ごとに異なる名前 (not-found, path-not-found, access-denied, is-directory, already-exists, not-empty, not-directory, failed)
 fn error(error: StorageError) -> &'static str {
     match error {
         StorageError::NotFound => "not-found",
@@ -102,6 +102,8 @@ fn error(error: StorageError) -> &'static str {
         StorageError::AccessDenied => "access-denied",
         StorageError::IsDirectory => "is-directory",
         StorageError::AlreadyExists => "already-exists",
+        StorageError::NotEmpty => "not-empty",
+        StorageError::NotDirectory => "not-directory",
         StorageError::Failed => "failed",
     }
 }
@@ -114,6 +116,17 @@ fn path(path: &HostPath) -> String {
         return ".".to_owned();
     }
     path.parts().iter().map(|part| hex(part.as_bytes())).collect::<Vec<_>>().join("/")
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 変更ごとに異なる名前 (mkdir, rmdir, rmfile)
+fn change(change: Change) -> &'static str {
+    match change {
+        Change::CreateDirectory => "mkdir",
+        Change::RemoveDirectory => "rmdir",
+        Change::RemoveFile => "rmfile",
+    }
 }
 
 /// # 契約
@@ -190,6 +203,10 @@ pub fn line(event: &Event) -> String {
             format!("open {} {} ok {} {} {}", path(p), how(*h), opened.file.0, u8::from(opened.existed), opened.len)
         }
         Event::Open { path: p, how: h, result: Err(e) } => format!("open {} {} err {}", path(p), how(*h), error(*e)),
+        Event::Change { path: p, change: c, result } => match result {
+            Ok(()) => format!("change {} {} ok", path(p), change(*c)),
+            Err(e) => format!("change {} {} err {}", path(p), change(*c), error(*e)),
+        },
         Event::Close { file } => format!("close {}", file.0),
         Event::Submit { ticket, transfer: Transfer::Read { file, offset, len }, now } => {
             format!("submit {} {} {} read {} {offset} {len}", io(ticket.io), ticket.part, now.nanos(), file.0)
@@ -536,6 +553,21 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                 _ => return Err(words.bad("ok か err")),
             };
             Event::Open { path, how, result }
+        }
+        "change" => {
+            let path = words.path()?;
+            let change = match words.word()? {
+                "mkdir" => Change::CreateDirectory,
+                "rmdir" => Change::RemoveDirectory,
+                "rmfile" => Change::RemoveFile,
+                _ => return Err(words.bad("mkdir か rmdir か rmfile")),
+            };
+            let result = match words.word()? {
+                "ok" => Ok(()),
+                "err" => Err(words.error()?),
+                _ => return Err(words.bad("ok か err")),
+            };
+            Event::Change { path, change, result }
         }
         "begin" => Event::Begin { instance: words.u64()? },
         "halted" => Event::Halted,

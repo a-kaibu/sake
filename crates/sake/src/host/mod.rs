@@ -30,18 +30,24 @@ pub enum StorageError {
     IsDirectory,
     /// 新しく作るはずのファイルが既にある。
     AlreadyExists,
+    /// 消すディレクトリが空でない。
+    NotEmpty,
+    /// ディレクトリとして消す先がファイル。
+    NotDirectory,
     /// それ以外の失敗。互換層はゲストの結果へ対応づけず、実行を止める。
     Failed,
 }
 
 impl StorageError {
     /// 全ての失敗。
-    pub const ALL: [StorageError; 6] = [
+    pub const ALL: [StorageError; 8] = [
         StorageError::NotFound,
         StorageError::PathNotFound,
         StorageError::AccessDenied,
         StorageError::IsDirectory,
         StorageError::AlreadyExists,
+        StorageError::NotEmpty,
+        StorageError::NotDirectory,
         StorageError::Failed,
     ];
 
@@ -49,7 +55,7 @@ impl StorageError {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: kome を通すときの、失敗ごとに違う 1 から 6 の番号 @test(storage_errors_round_trip_their_codes)
+    /// - 後: kome を通すときの、失敗ごとに違う 1 から 8 の番号 @test(storage_errors_round_trip_their_codes)
     #[must_use]
     pub const fn code(self) -> HostError {
         HostError::new(match self {
@@ -59,6 +65,8 @@ impl StorageError {
             StorageError::IsDirectory => 4,
             StorageError::AlreadyExists => 5,
             StorageError::Failed => 6,
+            StorageError::NotEmpty => 7,
+            StorageError::NotDirectory => 8,
         })
     }
 
@@ -83,6 +91,17 @@ pub enum Create {
     IfMissing,
     /// 必ず新しく作る。既にあれば失敗する。
     New,
+}
+
+/// 記憶域の名前の付いたものを作る・消す変更。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// ディレクトリを作る。
+    CreateDirectory,
+    /// ディレクトリを消す (空のときだけ)。
+    RemoveDirectory,
+    /// ファイルを消す。
+    RemoveFile,
 }
 
 /// ファイルの開き方。
@@ -224,6 +243,15 @@ pub trait Storage {
     /// - 変える: self, 外のファイル
     /// - 失敗: 変えうる self, 外のファイル — 記録係や台本は失敗の答えも記録し消費する。実ホストは作るか切り詰めた後で止まりうる
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError>;
+    /// ディレクトリを作るか、ディレクトリかファイルを消す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 名前の無い道筋は `AccessDenied`、途中のディレクトリが無ければ `PathNotFound`。作るものが既にあれば `AlreadyExists`。消すものが無ければ `NotFound`、ファイルを消す先がディレクトリなら `IsDirectory`、ディレクトリを消す先がファイルなら `NotDirectory`、空でなければ `NotEmpty`。ホストのそれ以外の失敗はその失敗
+    /// - 後: 求めた変更をした @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 変える: self, 外のファイル
+    /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
+    fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError>;
     /// ファイルを閉じる。未完了の要求が残っていてもよい。
     ///
     /// # 契約

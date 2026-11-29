@@ -603,6 +603,18 @@ verified = ["tangent.golden: zero, minus_zero, tiny, denormal, quarter_pi, half_
 
 [[function]]
 module = "msvcrt"
+name = "_mkdir"
+contract = "CreateDirectoryA でディレクトリを作り、成功は 0。失敗は -1 で、OS のエラーを msvcrt の表で errno へ写す (既にあれば EEXIST、途中が無ければ ENOENT)。"
+verified = ["folders.golden: crt.mkdir, crt.mkdir_again, crt.mkdir_missing_parent"]
+
+[[function]]
+module = "msvcrt"
+name = "remove"
+contract = "DeleteFileA でファイルを消し、成功は 0。失敗は -1 で、OS のエラーを msvcrt の表で errno へ写す (無いか途中が無ければ ENOENT、ディレクトリなら EACCES)。"
+verified = ["folders.golden: crt.remove_directory, crt.remove, crt.remove_again, crt.remove_missing_parent"]
+
+[[function]]
+module = "msvcrt"
 name = "_setmbcp"
 contract = "多バイトのコードページを変えて 0 を返す。_MB_CP_ANSI は GetACP のコードページ、0 は一バイトだけ。先行バイトは GetCPInfo の LeadByte の範囲で、先行バイトの無いコードページ (MaxCharSize 1) は 0 にする。無いコードページは -1 と EINVAL で変えない。始まりは 0 (読み込んでも GetACP のコードページにしない)。"
 verified = ["mbcs.golden: start.same_as_acp, start.lead.81, set, get, leads, ansi.same_as_acp"]

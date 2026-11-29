@@ -6,6 +6,7 @@
 #[link(wasm_import_module = "sake")]
 unsafe extern "C" {
     fn host_open(path: *const u8, len: usize, how: u32, out: *mut u8) -> i32;
+    fn host_change(path: *const u8, len: usize, change: u32) -> i32;
     fn host_close(token: u64);
     fn host_read(token: u64, offset: u64, len: u32, out: *mut u8) -> i64;
     fn host_write(token: u64, offset: u64, data: *const u8, len: u32) -> i64;
@@ -38,6 +39,20 @@ pub fn open(path: &[u8], how: u32) -> Result<(u64, bool, u64), i32> {
     }
     let [t0, t1, t2, t3, t4, t5, t6, t7, existed, l0, l1, l2, l3, l4, l5, l6, l7] = out;
     Ok((u64::from_le_bytes([t0, t1, t2, t3, t4, t5, t6, t7]), existed != 0, u64::from_le_bytes([l0, l1, l2, l3, l4, l5, l6, l7])))
+}
+
+/// ディレクトリを作るか、ディレクトリかファイルを消す。`path` は名前を 0 で区切った道筋、`change` は
+/// 変更の番号 (0 作る、1 ディレクトリを消す、2 ファイルを消す)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: JavaScript が変えられなければ `Err` (失敗の番号 StorageError::code)
+/// - 後: 名前を 0 で区切った道筋 `path` を変更 `change` で変えた @test(the_folders_scenario_on_node_matches_windows)
+/// - 失敗: 何も変えない @test(the_folders_scenario_on_node_matches_windows)
+pub fn change(path: &[u8], change: u32) -> Result<(), i32> {
+    // SAFETY: JavaScript は `path` の `path.len()` バイトを読むだけである。
+    let status = unsafe { host_change(path.as_ptr(), path.len(), change) };
+    if status == 0 { Ok(()) } else { Err(status) }
 }
 
 /// ファイルを閉じる。

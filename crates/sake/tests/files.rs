@@ -8,7 +8,7 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Ticket, Transfer};
+    use sake::host::{Change, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Ticket, Transfer};
     use sake::svc::files::{FileKey, Files, Share};
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
@@ -17,6 +17,9 @@ mod files {
 
     impl Storage for Closes {
         fn open(&mut self, _: &HostPath, _: OpenHow) -> Result<Opened, StorageError> {
+            Err(StorageError::NotFound)
+        }
+        fn change(&mut self, _: &HostPath, _: Change) -> Result<(), StorageError> {
             Err(StorageError::NotFound)
         }
         fn close(&mut self, file: FileToken) {
@@ -46,7 +49,7 @@ mod files {
 
     #[derive(Clone, Debug)]
     enum Op {
-        Insert { path: usize, read: bool, write: bool, share: (bool, bool), len: u64 },
+        Insert { path: usize, read: bool, write: bool, share: (bool, bool, bool), len: u64 },
         Seek(usize, u64),
         Begin(usize),
         End { at: usize, advance: u64, wrote: bool },
@@ -56,7 +59,7 @@ mod files {
 
     fn op() -> impl Strategy<Value = Op> {
         prop_oneof![
-            4 => (0usize..3, any::<bool>(), any::<bool>(), any::<(bool, bool)>(), 0u64..64)
+            4 => (0usize..3, any::<bool>(), any::<bool>(), any::<(bool, bool, bool)>(), 0u64..64)
                 .prop_map(|(path, read, write, share, len)| Op::Insert { path, read, write, share, len }),
             2 => (0usize..8, 0u64..128).prop_map(|(at, position)| Op::Seek(at, position)),
             3 => (0usize..8).prop_map(Op::Begin),
@@ -103,8 +106,8 @@ mod files {
             let mut token = 0u64;
             for op in ops {
                 match op {
-                    Op::Insert { path: at, read, write, share: (share_read, share_write), len } => {
-                        let share = Share { read: share_read, write: share_write };
+                    Op::Insert { path: at, read, write, share: (share_read, share_write, share_delete), len } => {
+                        let share = Share { read: share_read, write: share_write, delete: share_delete };
                         prop_assert_eq!(files.conflicts(&path(at), read, write, share), conflicts(&model, at, read, write, share));
                         token = token.wrapping_add(1);
                         let key = files.insert(FileToken(token), path(at), read, write, share, len);
@@ -151,6 +154,10 @@ mod files {
                 prop_assert_eq!(&storage.0, &closes);
                 prop_assert_eq!(files.len(), model.len());
                 prop_assert_eq!(files.is_empty(), model.is_empty());
+                for at in 0..3 {
+                    let shares: Vec<Share> = model.values().filter(|file| file.held && file.path == at).map(|file| file.share).collect();
+                    prop_assert_eq!(files.shares(&path(at)), shares);
+                }
                 for &key in &keys {
                     let held = model.get(&key).filter(|file| file.held);
                     let got = files.get(key);
@@ -170,7 +177,7 @@ mod files {
         #[test]
         fn advancing_saturates(start in any::<u64>(), by in any::<u64>()) {
             let mut files = Files::default();
-            let key = files.insert(FileToken(1), path(0), true, false, Share { read: true, write: true }, 0);
+            let key = files.insert(FileToken(1), path(0), true, false, Share { read: true, write: true, delete: false }, 0);
             files.seek(key, start);
             let mut storage = Closes::default();
             files.begin(key);

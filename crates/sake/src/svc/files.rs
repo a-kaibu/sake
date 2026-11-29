@@ -18,6 +18,8 @@ pub struct Share {
     pub read: bool,
     /// 書き込みを許す。
     pub write: bool,
+    /// 消すことを許す (FILE_SHARE_DELETE)。
+    pub delete: bool,
 }
 
 /// 開いているファイル。
@@ -117,6 +119,22 @@ impl Files {
         self.open.values().any(|file| {
             file.held && file.path == *path && ((read && !file.share.read) || (write && !file.share.write) || (file.read && !share.read) || (file.write && !share.write))
         })
+    }
+
+    /// ゲストが閉じていない、`path` を開いたものの共有の条件。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ゲストが閉じていない同じ道筋の開いたもの全ての共有の条件 (無ければ空) @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn shares(&self, path: &HostPath) -> Vec<Share> {
+        let mut shares = Vec::new();
+        for file in self.open.values() {
+            if file.held && file.path == *path {
+                shares.push(file.share);
+            }
+        }
+        shares
     }
 
     /// 開いたファイルを登録する。`len` は開いた後のホストでの長さ。
