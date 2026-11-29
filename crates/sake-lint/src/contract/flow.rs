@@ -252,8 +252,7 @@ impl<'a> Flow<'a> {
             syn::Expr::MethodCall(call) if self.passes_through(call) => self.callee_of(&call.receiver),
             syn::Expr::MethodCall(call) => self.method_callee(call),
             syn::Expr::Call(call) => {
-                let syn::Expr::Path(path) = &*call.func else { return None };
-                let segments: Vec<String> = path.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+                let segments = call_path(call)?;
                 match segments.as_slice() {
                     [name] => self.funcs.free(&self.func.path, name),
                     [.., ty, name] if ty == "Self" => self.func.type_name().and_then(|owner| self.funcs.method(&self.func.path, owner, name)),
@@ -285,7 +284,9 @@ impl<'a> Flow<'a> {
             // 標準の入れ物の `remove` と `take` は、無ければ何も変えずに `None` を返す (`VecDeque::remove` は範囲の外なら)。
             syn::Expr::MethodCall(call) if ["remove", "take"].contains(&call.method.to_string().as_str()) => {
                 let ty = self.expr_type(&call.receiver);
+                // 範囲の中の型の `remove` は、その契約で決める。
                 ty.as_deref().is_some_and(|ty| ["BTreeMap", "BTreeSet", "HashMap", "HashSet", "Option", "VecDeque"].contains(&ty.split('<').next().unwrap_or(ty)))
+                    || self.callee_of(expr).is_some_and(Flow::strong)
             }
             syn::Expr::Paren(inner) => self.strong_call(&inner.expr),
             syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
@@ -344,4 +345,10 @@ impl<'a> Flow<'a> {
         }) && !others
     }
 
+}
+
+/// 呼ぶ関数が道筋 (`a::b::f`) なら、その名前の並び。
+pub(super) fn call_path(call: &syn::ExprCall) -> Option<Vec<String>> {
+    let syn::Expr::Path(path) = &*call.func else { return None };
+    Some(path.path.segments.iter().map(|segment| segment.ident.to_string()).collect())
 }

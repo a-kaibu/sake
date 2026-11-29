@@ -106,8 +106,7 @@ impl<'a> Flow<'a> {
             syn::Expr::Paren(inner) => self.file_kind(&inner.expr),
             syn::Expr::Reference(inner) => self.file_kind(&inner.expr),
             syn::Expr::Call(call) => {
-                let syn::Expr::Path(path) = &*call.func else { return None };
-                let names: Vec<String> = path.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+                let names = call_path(call)?;
                 match names.as_slice() {
                     [.., ty, name] if ty == "OpenOptions" && name == "new" => Some(FileLocal::Opener),
                     [.., ty, name] if ty == "File" && matches!(name.as_str(), "open" | "create" | "create_new") => Some(FileLocal::Handle),
