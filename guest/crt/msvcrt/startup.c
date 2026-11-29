@@ -194,14 +194,21 @@ typedef struct {
     int new_mode;
 } StartupInfo;
 
+/* 実行ファイルのパス (MAX_PATH 文字と 0)。 */
+static char program_path[261];
+
 /* _acmdln を分けて __argc と __argv にし、引数の数・argv・環境を返す。成功は 0、領域が取れなければ
- * -1。 */
+ * -1。Windows の msvcrt と同じく、コマンド行が空なら実行ファイルのパスを分ける。 */
 int __getmainargs(int *argc, char ***argv, char ***env, int wildcard, StartupInfo *info) {
     int count;
     size_t chars;
     char **block;
-    const char *text = _acmdln != NULL ? _acmdln : "";
+    const char *text = _acmdln;
     (void)info;
+    if (text == NULL || *text == 0) {
+        GetModuleFileNameA(NULL, program_path, sizeof(program_path) - 1);
+        text = program_path;
+    }
     if (wildcard != 0 && (strchr(text, '*') != NULL || strchr(text, '?') != NULL)) {
         CrtUnsupported("__getmainargs", "ワイルドカードを含む引数の展開 (dowildcard)");
     }

@@ -292,8 +292,8 @@ verified = ["crtstart.golden: (呼んだ後も出力の全てが同じ)"]
 [[function]]
 module = "msvcrt"
 name = "__getmainargs"
-contract = "_acmdln を Windows の msvcrt と同じ規則で分ける: 実行ファイルの名前は引用の外の空白かタブまでで、\" は引用を切り替えるだけで写さない (\\ を特別に扱わない)。引数は空白とタブで区切り、2n 個の \\ と \" は n 個の \\ と引用の切り替え、2n+1 個の \\ と \" は n 個の \\ と文字の \"、引用の中の \"\" は文字の \" と引用の終わり。マルチバイトの先頭バイトを区別しない。__argc・__argv と引数を返し、環境は _environ。成功は 0、領域が取れなければ -1。dowildcard が 0 でなく引数に * か ? があれば止める。"
-verified = ["crtstart.golden: getmainargs.result, getmainargs.argc, getmainargs.env, getmainargs.argv_end, getmainargs.globals, split.quoted_exe.argc, split.quoted_exe.args, split.inner_quotes.args, split.escaped_quote.args, split.even_slashes.args, split.odd_slashes.args, split.doubled_quote.argc, split.doubled_quote.args, split.trailing_space.argc, split.tab.argc, split.tab.args, split.open_exe.args, split.plain_slashes.args, split.empty_arg.argc, split.empty_arg.args, split.after_exe.argc, split.after_exe.args, split.exe_slashes.args, split.empty.argc, split.open_quote.args"]
+contract = "_acmdln を Windows の msvcrt と同じ規則で分ける: 実行ファイルの名前は引用の外の空白かタブまでで、\" は引用を切り替えるだけで写さない (\\ を特別に扱わない)。引数は空白とタブで区切り、2n 個の \\ と \" は n 個の \\ と引用の切り替え、2n+1 個の \\ と \" は n 個の \\ と文字の \"、引用の中の \"\" は文字の \" と引用の終わり。マルチバイトの先頭バイトを区別しない。_acmdln が空なら実行ファイルのパスを分ける。__argc・__argv と引数を返し、環境は _environ。成功は 0、領域が取れなければ -1。dowildcard が 0 でなく引数に * か ? があれば止める。"
+verified = ["crtstart.golden: getmainargs.result, getmainargs.argc, getmainargs.env, getmainargs.argv_end, getmainargs.globals, split.quoted_exe.argc, split.quoted_exe.args, split.inner_quotes.args, split.escaped_quote.args, split.even_slashes.args, split.odd_slashes.args, split.doubled_quote.argc, split.doubled_quote.args, split.trailing_space.argc, split.tab.argc, split.tab.args, split.open_exe.args, split.plain_slashes.args, split.empty_arg.argc, split.empty_arg.args, split.after_exe.argc, split.after_exe.args, split.exe_slashes.args, split.empty.argc, split.empty.is_path, split.open_quote.args"]
 
 [[function]]
 module = "msvcrt"
