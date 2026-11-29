@@ -504,6 +504,14 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: env\n/// - 失敗: 変えうる env — 書く途中で止まる\npub(super) fn get_hwnd(", "/// - 変える: env, win.ddraw\n/// - 失敗: 変えうる env — 書く途中で止まる\npub(super) fn get_hwnd(", 1)),
     // 貸す関数の結果を束ねた変数を通して書いてから、失敗で抜ける。
     |repo| repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replacen("    let device = device_mut(win, api, this)?;\n    device.children = device.children.checked_add(1)", "    let device = device_mut(win, api, this)?;\n    device.children = 0;\n    device.children = device.children.checked_add(1)", 1)),
+    // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
+    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
+    // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは書かない (「変える」に挙げると古い)。
+    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.kernel\n", 1)),
+    // `&mut` で受け取った引数を返す値の欄へ入れるのは、呼んだ側へ貸すこと (「変える」に要る)。
+    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("    /// - 変える: backings\n    pub fn new(kernel", "    /// - 変える: なし\n    pub fn new(kernel", 1)),
+    // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。
+    |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("self.engine, self.heads, self.stats\n    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 上限で空にした置き場", "self.engine, self.stats\n    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats — 上限で空にした置き場", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

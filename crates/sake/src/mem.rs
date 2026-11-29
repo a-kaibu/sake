@@ -50,6 +50,10 @@ pub struct OutOfHostMemory;
 
 impl Backings {
     /// `region` の先頭から `capacity` バイトまでに実体を置く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `region` の先頭から `capacity` バイトまでに実体を置く、空の表 (数も合計も最大も 0) @test(backings_count_what_they_hold)
     #[must_use]
     pub fn new(region: Box<dyn Region>, capacity: u64) -> Backings {
         let layout = LinearLayout::new(capacity, PAGE);
@@ -57,7 +61,14 @@ impl Backings {
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域に置く。もう置いてあれば失敗する。
-    pub fn insert(&mut self, backing: BackingId, len: u64) -> Result<(), OutOfHostMemory> {
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: もう置いてある実体、置く場所が無い、領域を伸ばせないか 0 で埋められなければ `OutOfHostMemory` @test(backings_count_what_they_hold)
+    /// - 後: `len` バイトの 0 の内容を `backing` のものとして置き、合計と最大を数える @test(backings_count_what_they_hold)
+    /// - 変える: self.layout, self.peak, self.region, self.total
+    /// - 失敗: 変えうる self.region — 置き場所を戻した後も、伸ばした領域と 0 で埋めた途中は残る (置いていない場所なので見えない) @test(backings_count_what_they_hold)
+        pub fn insert(&mut self, backing: BackingId, len: u64) -> Result<(), OutOfHostMemory> {
         let at = self.layout.place(backing, len).map_err(|_| OutOfHostMemory)?.get();
         // 前に置いてあった実体の内容が残っているので消す。
         let placed = match at.checked_add(len) {
@@ -74,6 +85,11 @@ impl Backings {
     }
 
     /// 内容を解放する ([`kome::Effect::BackingReclaimed`] を受けたとき)。置いてあったかを返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実体の翻訳したコードの頁・書き込みの数・見張りを忘れ、置いてあれば外して合計から引き真。無ければ偽 @test(backings_count_what_they_hold)
+    /// - 変える: self.code, self.layout, self.total, self.watched, self.writes
     pub fn remove(&mut self, backing: BackingId) -> bool {
         self.code.forget(backing);
         self.writes.retain(|(owner, _), _| *owner != backing);
@@ -85,27 +101,58 @@ impl Backings {
     }
 
     /// `process` の `range` に `source` を対応づける (速い経路の表へ知らせる)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome の `map` が拒めばそれ (何も変えない) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
+    /// - 後: kome の `map` の後と同じで、速い経路の表へ知らせた @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
+    /// - 変える: kernel, self.tlbs
+    /// - 失敗: 何も変えない @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     pub fn map(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
         kome::map_observed(kernel, &mut self.tlbs, process, range, source, prot)
     }
 
     /// `process` の `range` の対応を外す (速い経路の表へ知らせる)。外したバイト数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome の `unmap` が拒めばそれ (何も変えない) @test(accesses_are_whole_or_change_nothing)
+    /// - 後: kome の `unmap` の後と同じで、外したバイト数を返し、外せば速い経路の表へ知らせた @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: kernel, self.tlbs
+    /// - 失敗: 何も変えない @test(accesses_are_whole_or_change_nothing)
     pub fn unmap(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
         kome::unmap_observed(kernel, &mut self.tlbs, process, range)
     }
 
     /// `process` の `range` の権限を `prot` にする (速い経路の表へ知らせる)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome の `protect` が拒めばそれ (何も変えない) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
+    /// - 後: kome の `protect` の後と同じで、変われば速い経路の表へ知らせた @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
+    /// - 変える: kernel, self.tlbs
+    /// - 失敗: 何も変えない @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     pub fn protect(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange, prot: Prot) -> Result<MapGen, kome::Error> {
         kome::protect_observed(kernel, &mut self.tlbs, process, range, prot)
     }
 
     /// `process` のアドレス空間が無くなった ([`kome::Effect::ProcessExited`]。kome が対応を外した)。
-    pub fn exited(&mut self, process: ProcessId) {
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `process` の速い経路の表を空にしてから捨てる @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: self.tlbs
+        pub fn exited(&mut self, process: ProcessId) {
         self.tlbs.cleared(process);
         self.tlbs.0.remove(&process);
     }
 
     /// `backing` の `offset` から `len` バイトの、領域の中の位置。実体の外へ出るなら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 置いていない実体か、実体の外へ出れば `None`
+    /// - 後: 実体の `offset` の、領域の中の位置
     fn position(&self, backing: BackingId, offset: u64, len: usize) -> Option<u64> {
         let (start, size) = self.layout.locate(backing)?;
         offset.checked_add(len64(len)).filter(|end| *end <= size)?;
@@ -113,11 +160,22 @@ impl Backings {
     }
 
     /// `backing` の `offset` から `out` の長さだけ読む。実体の外へ出るなら `false`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実体の中なら `out` の長さだけ読んで真、外へ出るか領域が読めなければ偽 (`out` は書かない)
+    /// - 変える: out
     fn read(&self, backing: BackingId, offset: u64, out: &mut [u8]) -> bool {
         self.position(backing, offset, out.len()).is_some_and(|at| self.region.read(at, out))
     }
 
     /// `backing` の `offset` から `data` を書いて数える。実体の外へ出るなら `false`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出るか領域へ書けなければ何もせず偽
+    /// - 変える: self.region, self.watched_writes, self.writes
+    /// - 順序: 書いてから数える
     fn write(&mut self, backing: BackingId, offset: u64, data: &[u8]) -> bool {
         let Some(at) = self.position(backing, offset, data.len()) else { return false };
         if !self.region.write(at, data) {
@@ -128,17 +186,31 @@ impl Backings {
     }
 
     /// 同時に確保していたバイト数の最大。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 同時に置いていたバイト数の最大 @test(backings_count_what_they_hold)
     #[must_use]
     pub const fn peak_bytes(&self) -> u64 {
         self.peak
     }
 
     /// `backing` の内容の全体を `contents` にする (長さが違えば `false`)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 置いてある実体で長さが同じなら全体を `contents` にして数え真、そうでなければ何もせず偽 @test(backings_count_what_they_hold)
+    /// - 変える: self.layout, self.region, self.watched_writes, self.writes
     pub fn fill(&mut self, backing: BackingId, contents: &[u8]) -> bool {
         self.layout.locate(backing).is_some_and(|(_, len)| len == len64(contents.len())) && self.write(backing, 0, contents)
     }
 
     /// `backing` の `offset` から `len` バイトを書いたことを数える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 0 バイトなら何もしない。そうでなければ範囲にかかる実体の頁ごとに書き込みの数を一つ増やし、見張っている頁なら見張りの数も増やす
+    /// - 変える: self.watched_writes, self.writes
     fn wrote(&mut self, backing: BackingId, offset: u64, len: u64) {
         if len == 0 {
             return;
@@ -154,24 +226,40 @@ impl Backings {
     }
 
     /// `backing` の `offset` から `len` バイトにかかる頁の書き込みの数の和。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 範囲にかかる実体の頁の書き込みの数の和 (上限で止まる)
     fn written(&self, backing: BackingId, offset: u64, len: u64) -> u64 {
         let last = offset.saturating_add(len.saturating_sub(1)) >> PAGE_BITS;
         self.writes.range((backing, offset >> PAGE_BITS)..=(backing, last)).map(|(_, count)| *count).fold(0, u64::saturating_add)
     }
 
     /// 置いてある実体の数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 置いてある実体の数 @test(backings_count_what_they_hold)
     #[must_use]
     pub fn len(&self) -> usize {
         self.layout.len()
     }
 
     /// 一つも置いていないか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 一つも置いていなければ真 @test(backings_count_what_they_hold)
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.layout.is_empty()
     }
 
     /// 確保してあるバイト数の合計。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 置いてある実体のバイト数の合計 @test(backings_count_what_they_hold)
     #[must_use]
     pub fn total_bytes(&self) -> u64 {
         self.total
@@ -185,28 +273,53 @@ struct Tlbs(BTreeMap<ProcessId, Table>);
 struct Table(SoftTlb<u32>);
 
 impl Tlbs {
-    /// `process` の表。無ければ作る。作れなければ (ホストのメモリが足りない) `None` で、そのプロセスの
+    /// `process` の表を、無ければ作って足す。作れなければ (ホストのメモリが足りない) 偽で、そのプロセスの
     /// ブロックのアクセスは全て遅い経路を通り、翻訳したコードは置かない ([`Memory::protect_code`])。
-    fn table(&mut self, process: ProcessId) -> Option<&mut SoftTlb<u32>> {
-        match self.0.entry(process) {
-            std::collections::btree_map::Entry::Occupied(table) => Some(&mut table.into_mut().0),
-            std::collections::btree_map::Entry::Vacant(room) => {
-                let slots = usize::try_from(sake_wasm::abi::TLB_SLOTS).ok()?;
-                Some(&mut room.insert(Table(SoftTlb::new(process, PAGE, slots).ok()?)).0)
-            }
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 表があるか作って足せば真。無くて、ホストのメモリが足りずに作れなければ何も足さずに偽
+    /// - 変える: self
+    fn make(&mut self, process: ProcessId) -> bool {
+        if self.0.contains_key(&process) {
+            return true;
         }
+        let Some(table) = usize::try_from(sake_wasm::abi::TLB_SLOTS).ok().and_then(|slots| SoftTlb::new(process, PAGE, slots).ok()) else { return false };
+        self.0.insert(process, Table(table));
+        true
+    }
+
+    /// `process` の表を貸す ([`Tlbs::make`] で作ってから)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 表が無ければ `None`
+    /// - 後: `process` の表を書き換えられる形で返す (自らは変えない)
+    /// - 変える: self
+    fn table(&mut self, process: ProcessId) -> Option<&mut SoftTlb<u32>> {
+        self.0.get_mut(&process).map(|table| &mut table.0)
     }
 }
 
 impl sake_wasm::dispatch::FastTable for Table {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 表の項目の数 (32 ビットに収まらなければ 0)
     fn slots(&self) -> u32 {
         u32::try_from(self.0.entries().len()).unwrap_or(0)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 表の項目の並びの、ホストのアドレス
     fn host_addr(&self) -> usize {
         self.0.entries().as_ptr().addr()
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 各項目の読み・書き・足す値の 3 語を小さい端で `out` へ並べ、`out` がちょうどその長さなら真
+    /// - 変える: なし
     fn copy_to(&self, out: &mut [u8]) -> bool {
         let words = self.0.entries().iter().flat_map(|entry| [entry.read(), entry.write(), entry.addend()]);
         let (chunks, rest) = out.as_chunks_mut::<4>();
@@ -262,17 +375,32 @@ enum Transfer<'a> {
 
 impl<'a> Memory<'a> {
     /// `process` のメモリへのアクセスを作る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `process` のメモリへの、障害も失敗も無いアクセス (`backings` を借りたまま返し、それを通して書く) @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: backings
     pub fn new(kernel: &'a Kernel, process: ProcessId, backings: &'a mut Backings) -> Memory<'a> {
         Memory { kernel, process, backings, broken: None, fault: None }
     }
 
     /// 経路そのものの障害が起きていれば、それを返す。起きたアクセスは fault として返っている。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 経路の障害が起きていなければ `None` @test(accesses_are_whole_or_change_nothing)
+    /// - 後: 最初に起きた経路の障害 @test(accesses_are_whole_or_change_nothing)
     #[must_use]
     pub const fn broken(&self) -> Option<MemoryBroken> {
         self.broken
     }
 
     /// 最後に失敗したゲストのアクセスの、kome から見た理由。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ゲストのアクセスが失敗していなければ `None` @test(accesses_are_whole_or_change_nothing)
+    /// - 後: 最後に失敗したアクセスの、kome から見た理由 @test(accesses_are_whole_or_change_nothing)
     #[must_use]
     pub const fn fault(&self) -> Option<kome::MemFault> {
         self.fault
@@ -280,6 +408,12 @@ impl<'a> Memory<'a> {
 
     /// 頁 `page` に見えている実体の部分を (実体、実体の中の位置、バイト数) で順に `each` へ渡す。
     /// kome がこのプロセスを知らなければ失敗する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome がこのプロセスを知らなければそれ
+    /// - 後: 頁に見えている実体の部分を、アドレスの順に (実体、実体の中の位置、バイト数) で `each` へ渡した
+    /// - 失敗: 何も変えない
     fn pieces(&self, page: u32, mut each: impl FnMut(BackingId, u64, u64)) -> Result<(), kome::Error> {
         let first = u64::from(page) << PAGE_BITS;
         let last = first.saturating_add((1 << PAGE_BITS) - 1);
@@ -300,6 +434,11 @@ impl<'a> Memory<'a> {
 
     /// 頁 `page` の全体が一つのマッピングで一つの実体の一続きの区間に見えていれば、その実体・位置・
     /// 権限。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 頁の全体が一つのマッピングの一つの実体の区間でなければ `None`
+    /// - 後: その実体・実体の中の位置・読み書き実行の権限のビット
     fn page_mapping(&self, page: u32) -> Option<MapId> {
         let first = u64::from(page) << PAGE_BITS;
         let last = first.saturating_add((1 << PAGE_BITS) - 1);
@@ -316,12 +455,23 @@ impl<'a> Memory<'a> {
         Some(MapId::Page { backing, offset, prot: bits })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 経路の障害をまだ覚えていなければ覚え、そのアドレスの「無い」の fault を返す
+    /// - 変える: self.broken
     fn fail(&mut self, broken: MemoryBroken, addr: u32, access: exec::Access) -> MemFault {
         self.broken.get_or_insert(broken);
         MemFault { addr, access, cause: Cause::NotPresent }
     }
 
     /// `addr` から `len` バイトを、マッピングの境界ごとに区切ってたどる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 32 ビットを越えるか、kome が見えない・許さないと答えれば、その理由を覚えて fault。kome の失敗か実体の内容が無ければ障害を覚えて fault
+    /// - 後: マッピングの境ごとに区切って、範囲の全てを確かめるか読むか書いた
+    /// - 変える: self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.backings, self.broken, self.fault — 前の部分を読み書きした後で止まる (呼ぶ側は確かめだけを先に回す)
     fn walk(&mut self, addr: u32, len: usize, access: exec::Access, mut transfer: Transfer<'_>) -> Result<(), MemFault> {
         let wanted = match access {
             exec::Access::Read => Access::Read,
@@ -368,23 +518,53 @@ impl<'a> Memory<'a> {
     }
 
     /// `addr` から `len` バイトへ `access` できるかを確かめる。内容は読まない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 範囲のどこかが見えないか `access` を許さなければ fault @test(accesses_are_whole_or_change_nothing)
+    /// - 後: 範囲の全てへ `access` できる (内容は読まない) @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     pub fn probe(&mut self, addr: Va, len: usize, access: exec::Access) -> Result<(), MemFault> {
         self.walk(addr.get(), len, access, Transfer::Probe)
     }
 
     /// `addr` から `out` の長さだけ読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 範囲のどこかが見えないか読めなければ fault (`out` は書かない) @test(accesses_are_whole_or_change_nothing)
+    /// - 後: `out` の長さだけ読んだ (同じ実体の別名の頁も同じ内容) @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: out, self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
+    /// - 順序: 全てを確かめてから読む @test(accesses_are_whole_or_change_nothing)
     pub fn read(&mut self, addr: Va, out: &mut [u8]) -> Result<(), MemFault> {
         self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Probe)?;
         self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Load(out))
     }
 
     /// `addr` から `data` を書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 範囲のどこかが見えないか書けなければ fault (何も書かない) @test(accesses_are_whole_or_change_nothing)
+    /// - 後: `data` を全て書き、頁の書き込みを数えた @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
+    /// - 変える: self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(accesses_are_whole_or_change_nothing)
+    /// - 順序: 全てを確かめてから書く @test(accesses_are_whole_or_change_nothing)
     pub fn write(&mut self, addr: Va, data: &[u8]) -> Result<(), MemFault> {
         self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Probe)?;
         self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Store(data))
     }
 
     /// 32 ビットの値を読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `read` と同じ @test(accesses_are_whole_or_change_nothing)
+    /// - 後: 4 バイトを小さい端から読んだ値 @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     pub fn read_u32(&mut self, addr: Va) -> Result<u32, MemFault> {
         let mut bytes = [0; 4];
         self.read(addr, &mut bytes)?;
@@ -392,11 +572,26 @@ impl<'a> Memory<'a> {
     }
 
     /// 32 ビットの値を書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `write` と同じ @test(accesses_are_whole_or_change_nothing)
+    /// - 後: 値を小さい端から 4 バイト書いた @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(accesses_are_whole_or_change_nothing)
     pub fn write_u32(&mut self, addr: Va, value: u32) -> Result<(), MemFault> {
         self.write(addr, &value.to_le_bytes())
     }
 
     /// 0 で終わるバイト列を、終わりの 0 を含めずに読む。`limit` バイト読んでも終わらなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 終わりの 0 か `limit` バイトまでのどこかが読めなければ fault @test(accesses_are_whole_or_change_nothing)
+    /// - 後: 終わりの 0 を含めないバイト列。`limit` バイト読んでも 0 が無ければ `None` @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
+    /// - 順序: 一バイトずつ前から読む @test(accesses_are_whole_or_change_nothing)
     pub fn read_c_string(&mut self, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, MemFault> {
         let mut text = Vec::new();
         let mut at = addr;
@@ -415,15 +610,34 @@ impl<'a> Memory<'a> {
 }
 
 impl Bus for Memory<'_> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `read` と同じ
+    /// - 後: `read` と同じ
+    /// - 変える: out, self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.broken, self.fault — `read` と同じ
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         self.read(Va::new(addr), out)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 範囲のどこかが見えないか実行を許さなければ fault (`out` は書かない)
+    /// - 後: `out` の長さだけ命令のバイトを読んだ
+    /// - 変える: out, self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない
+    /// - 順序: 全てを確かめてから読む
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         self.walk(addr, out.len(), exec::Access::Execute, Transfer::Probe)?;
         self.walk(addr, out.len(), exec::Access::Execute, Transfer::Load(out))
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `write` と同じ
+    /// - 後: `write` と同じ
+    /// - 変える: self.backings, self.broken, self.fault
+    /// - 失敗: 変えうる self.broken, self.fault — `write` と同じ
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
         self.write(Va::new(addr), data)
     }
@@ -434,6 +648,10 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
     /// でなければ kome のアドレス空間の世代。内容の世代はその頁に見えている実体の頁の書き込みの数の和
     /// (どれかの書き込みで必ず増える)。kome がこのプロセスを知らないなら、どの世代とも違う値を返し、
     /// 次のアクセスが障害として止まる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 対応と保護の世代 (頁の全体が一つの実体の区間ならその実体・位置・権限、でなければアドレス空間の世代) と、頁に見えている実体の頁の書き込みの数の和。kome がこのプロセスを知らなければ、どの世代とも違う値 @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     fn generation(&self, page: u32) -> Generation {
         let unknown = Generation { map: MapId::Space(u64::MAX), contents: u64::MAX };
         let Ok(space) = self.kernel.map_generation(self.process) else { return unknown };
@@ -450,6 +668,11 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
 
     /// 頁 `page` に見えている実体の頁を見張る。kome がこのプロセスを知らないなら何も見張らない
     /// (その頁の世代は [`Self::generation`] がどれとも違う値で返し、ブロックは入口で捨てられる)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 頁に見えている実体の頁を見張る (kome がこのプロセスを知らなければ何もしない) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
+    /// - 変える: self.backings
     fn watch(&mut self, page: u32) {
         let mut seen = Vec::new();
         if self.pieces(page, |backing, offset, len| seen.push((backing, offset, len))).is_err() {
@@ -463,30 +686,54 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 全ての見張りを外す @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
+    /// - 変える: self.backings
     fn unwatch(&mut self) {
         self.backings.watched.clear();
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 見張っている頁への書き込みの数 @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     fn watched_writes(&self) -> u64 {
         self.backings.watched_writes
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: このプロセスの速い経路の表が無ければ `None`
+    /// - 後: 速い経路の表と、領域の先頭
     fn fast(&self) -> Option<sake_wasm::dispatch::Fast<'_>> {
         let table = self.backings.tlbs.0.get(&self.process)?;
         Some(sake_wasm::dispatch::Fast { table, region: self.backings.region.base() })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)
+    /// - 変える: self.backings
     fn missed(&mut self, addr: u32, write: bool) {
         let access = if write { Access::Write } else { Access::Read };
         let Backings { tlbs, layout, code, .. } = &mut *self.backings;
-        if let Some(tlb) = tlbs.table(self.process) {
+        if tlbs.make(self.process) && let Some(tlb) = tlbs.table(self.process) {
             // 載せられない (遅い経路のままの) 頁も、アクセスそのものは遅い経路で済んでいる。
             tlb.fill(self.kernel, layout, code, kome::GuestAddr::new(u64::from(addr)), access).ok();
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 表を作れないか、頁を翻訳したコードの頁として守れなければ偽
+    /// - 後: 頁の実体の頁を翻訳したコードの頁として守り、同じ実体を見せる他のプロセスの表でも書き込みの側を空けて真
+    /// - 変える: self.backings
+    /// - 順序: このプロセスで守ってから、他のプロセスの表の書き込みの側を空ける
     fn protect_code(&mut self, page: u32) -> bool {
         let Backings { tlbs, code, .. } = &mut *self.backings;
+        if !tlbs.make(self.process) {
+            return false;
+        }
         let Some(tlb) = tlbs.table(self.process) else { return false };
         let Ok(protected) = tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS)) else { return false };
         // 同じ実体を見せている他のプロセスの表でも、書き込みの側を空ける。
@@ -498,11 +745,19 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
         true
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 翻訳したコードの頁を全て忘れる
+    /// - 変える: self.backings
     fn release_code(&mut self) {
         self.backings.code = CodePages::new(PAGE);
     }
 
     /// 実行の識別 (ホストが実行ごとに出す) とプロセス。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行の識別と、プロセスの番号と世代を一つにした値
     fn space(&self) -> sake_wasm::dispatch::Space {
         let process = (u64::from(self.process.slot()) << 32) | u64::from(self.process.generation());
         sake_wasm::dispatch::Space(self.process.issuer().get(), process)
