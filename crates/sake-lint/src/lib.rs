@@ -11,6 +11,7 @@ mod arch;
 mod audio;
 mod com;
 mod compat;
+mod contract;
 mod cost;
 mod doc;
 mod dup;
@@ -176,6 +177,12 @@ pub fn check(rule: &Rule, repo: &Repo) -> Vec<Finding> {
     let mut report = Report { rule: rule.id, findings: Vec::new() };
     (rule.check)(repo, &mut report);
     report.findings
+}
+
+/// `path` の関数ごとに、本体から読んだ事実 (書き込みうる場所、失敗で抜ける位置、契約の有無) を一行ずつ返す。
+#[must_use]
+pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
+    contract::facts(&contract::scope(repo), path)
 }
 
 /// すべての規則を適用する。
