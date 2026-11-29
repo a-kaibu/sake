@@ -178,6 +178,7 @@ sake::dynamic dynamic::any_working_host_matches_windows
 sake::dynamic dynamic::the_default_host_matches_windows
 sake::environ environ::any_working_host_matches_windows
 sake::environ environ::the_default_host_matches_windows
+sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
 sake::frame frame::any_working_host_matches_windows

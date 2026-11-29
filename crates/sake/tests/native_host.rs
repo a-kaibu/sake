@@ -3,6 +3,9 @@
 //! ディレクトリは IsDirectory、作らない指定で無ければ NotFound、新しく作る指定で既にあれば
 //! AlreadyExists。開けばホストに置かれ、切り詰めれば長さは 0。識別は開くたびに違う。
 
+#[path = "common/storage.rs"]
+mod storage;
+
 #[cfg(test)]
 mod native_host {
     use std::collections::BTreeSet;
@@ -10,6 +13,7 @@ mod native_host {
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use proptest::prelude::*;
+    use super::storage::creates;
     use sake::host::native::{NativeHost, millis};
     use sake::host::{Clock, Control, Create, HostPath, OpenHow, Storage, StorageError};
 
@@ -35,10 +39,6 @@ mod native_host {
         UnderMissing,
     }
 
-    fn create() -> impl Strategy<Value = Create> {
-        prop_oneof![Just(Create::Never), Just(Create::IfMissing), Just(Create::New)]
-    }
-
     fn target() -> impl Strategy<Value = Target> {
         prop_oneof![Just(Target::Existing), Just(Target::Missing), Just(Target::Directory), Just(Target::UnderMissing)]
     }
@@ -46,7 +46,7 @@ mod native_host {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(64))]
         #[test]
-        fn opening_follows_the_create_rules(target in target(), create in create(), truncate in any::<bool>(), read in any::<bool>(), write in any::<bool>()) {
+        fn opening_follows_the_create_rules(target in target(), create in creates(), truncate in any::<bool>(), read in any::<bool>(), write in any::<bool>()) {
             let dir = fresh();
             let mut host = NativeHost::new(dir.clone());
             let parts: Vec<String> = match target {
