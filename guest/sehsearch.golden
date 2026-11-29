@@ -1,0 +1,6 @@
+handler.order=0x00000001
+handler.code=0xc0000005
+handler.flags=0x00000000
+handler.order=0x00000002
+handler.code=0xc0000027
+handler.flags=0x00000002

@@ -564,6 +564,42 @@ pub const SEHSEARCH_GOLDEN: &[u8] = include_bytes!("../../../guest/sehsearch.gol
 /// 未処理の例外の関数の無い、処理されない構造化例外の縦断シナリオのゲストの終了コード (STATUS_ACCESS_VIOLATION)。
 pub const SEHSEARCH_EXIT: u32 = 0xC000_0005;
 
+/// 続けられない例外を続けようとする縦断シナリオのゲスト (`guest/sehrefuse.c`)。
+pub const SEHREFUSE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehrefuse.exe"));
+
+/// 続けられない例外を続けようとする縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SEHREFUSE_GOLDEN: &[u8] = include_bytes!("../../../guest/sehrefuse.golden");
+
+/// 続けられない例外を続けようとする縦断シナリオのゲストの終了コード。
+pub const SEHREFUSE_EXIT: u32 = 42;
+
+/// ハンドラが不正な答えを返す縦断シナリオのゲスト (`guest/sehdisposition.c`)。
+pub const SEHDISPOSITION: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehdisposition.exe"));
+
+/// ハンドラが不正な答えを返す縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SEHDISPOSITION_GOLDEN: &[u8] = include_bytes!("../../../guest/sehdisposition.golden");
+
+/// ハンドラが不正な答えを返す縦断シナリオのゲストの終了コード。
+pub const SEHDISPOSITION_EXIT: u32 = 42;
+
+/// SafeSEH の表を持つ像の縦断シナリオのゲスト (`guest/sehsafe.c`)。
+pub const SEHSAFE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehsafe.exe"));
+
+/// SafeSEH の表を持つ像の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SEHSAFE_GOLDEN: &[u8] = include_bytes!("../../../guest/sehsafe.golden");
+
+/// SafeSEH の表を持つ像の縦断シナリオのゲストの終了コード(STATUS_ACCESS_VIOLATION)。
+pub const SEHSAFE_EXIT: u32 = 0xC000_0005;
+
+/// NO_SEH の像の縦断シナリオのゲスト (`guest/sehnoseh.c`)。
+pub const SEHNOSEH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehnoseh.exe"));
+
+/// NO_SEH の像の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SEHNOSEH_GOLDEN: &[u8] = include_bytes!("../../../guest/sehnoseh.golden");
+
+/// NO_SEH の像の縦断シナリオのゲストの終了コード(STATUS_ACCESS_VIOLATION)。
+pub const SEHNOSEH_EXIT: u32 = 0xC000_0005;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

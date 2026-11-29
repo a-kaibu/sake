@@ -7,41 +7,25 @@
  *   書き換えて ExceptionContinueExecution を返すと、その状態で続く。
  * - ExceptionContinueSearch を返すと外側のハンドラへ進む。ハンドラを呼ぶ間は、FS:[0] は登録そのもの
  *   ではない (配送が入れ子の例外の登録を積む)。
- * - RaiseException の引数 (15 を超える数、NULL の引数)。続けられない例外を続けようとすると
- *   STATUS_NONCONTINUABLE_EXCEPTION、不正な答えは STATUS_INVALID_DISPOSITION で、元の例外を指す。
+ * - RaiseException の引数 (15 を超える数、NULL の引数)。続けられない例外と不正な答えは
+ *   guest/sehrefuse.c と guest/sehdisposition.c。
  * - ハンドラの中で上げた例外は、入れ子の印 (EXCEPTION_NESTED_CALL) を付けて同じハンドラにも届く。
  * - RtlUnwind: 内側のハンドラを STATUS_UNWIND と EXCEPTION_UNWINDING で呼んで外し、ReturnValue を返す。
  *   渡した記録には、その場で EXCEPTION_UNWINDING を立てる。
  * - 未処理の例外の関数 (SetUnhandledExceptionFilter) が EXCEPTION_CONTINUE_EXECUTION を返すと続く。
  */
-#include "seh.h"
+#include "sehseen.h"
+
+/* 探す順。 */
+static DWORD order;
+/* 例外の前の ESP (asm から書くので static にしない)。 */
+DWORD fault_esp;
 
 #define STATUS_ACCESS_VIOLATION 0xC0000005u
 
 int _fltused = 0;
 
-/* ハンドラが見た値。 */
-static ExceptionRecord seen;
-static Context context;
-static DWORD calls;
-static DWORD order;
-static DWORD head_is_frame;
-/* 例外の前の ESP (asm から書くので static にしない)。 */
-DWORD fault_esp;
-
 extern char raise_ret[], read_at[], read_end[], write_at[], write_end[], break_at[], divide_at[], divide_end[], call_back[];
-
-/* 見た記録と CONTEXT を写し、CONTEXT の EIP を resume にして続ける。 */
-static int keep(ExceptionRecord *record, Registration *frame, Context *ctx, DWORD resume) {
-    seen = *record;
-    context = *ctx;
-    calls++;
-    head_is_frame = head() == frame ? 1u : 0u;
-    if (resume != 0) {
-        ctx->eip = resume;
-    }
-    return CONTINUE_EXECUTION;
-}
 
 static int __cdecl on_read(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
     (void)dispatcher;
@@ -107,22 +91,6 @@ static int __cdecl on_divide(ExceptionRecord *record, Registration *frame, Conte
 
 static __attribute__((noinline)) void do_divide(void) {
     __asm__ volatile("xorl %%ecx, %%ecx\n\tmovl $5, %%eax\n\txorl %%edx, %%edx\n\t_divide_at:\n\tdivl %%ecx\n\t_divide_end:\n\t" : : : "eax", "ecx", "edx", "memory");
-}
-
-static void show_record(const char *what, int with_address) {
-    put(what);
-    put(":\r\n");
-    line("  code", seen.code);
-    line("  flags", seen.flags);
-    line("  record_null", seen.record == NULL ? 1u : 0u);
-    line("  params", seen.params);
-    for (DWORD i = 0; i < seen.params && i < 15; i++) {
-        line("  info", seen.info[i]);
-    }
-    if (with_address) {
-        line("  address", (DWORD)seen.address);
-    }
-    line("  head_is_frame", head_is_frame);
 }
 
 /* CONTEXT の x87 の部分 (FloatSave) と、FXSAVE の形の拡張の部分 (ExtendedRegisters) の頭。 */
@@ -241,33 +209,6 @@ static void raise_null(void) {
     RaiseException(0xE0000003u, 0x10u, 3, NULL);
 }
 
-/* 続けられない例外と不正な答え: 二つ目の例外の記録を見てから抜け出す。 */
-static DWORD answer;
-static DWORD first_code;
-static DWORD inner_code;
-static DWORD unwound_flags;
-static DWORD handled;
-
-static int __cdecl on_refused(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
-    (void)ctx;
-    (void)dispatcher;
-    handled++;
-    if (handled == 1) {
-        first_code = record->code;
-        return (int)answer;
-    }
-    seen = *record;
-    inner_code = record->record != NULL ? record->record->code : 0;
-    RtlUnwind(frame, NULL, record, 0);
-    unwound_flags = record->flags;
-    resume_at(frame);
-}
-
-static void raise_noncontinuable(void) {
-    RaiseException(0xE0000004u, EXCEPTION_NONCONTINUABLE, 0, NULL);
-    line("noncontinuable.returned", 1);
-}
-
 /* 入れ子: ハンドラの中で別の例外を上げる。 */
 static DWORD nested_flags;
 static DWORD nested_calls;
@@ -318,7 +259,7 @@ void entry(void) {
     line("initial.head_is_end", head() == (Registration *)0xFFFFFFFFu ? 1u : 0u);
 
     attempt(&frame, on_read, do_read);
-    show_record("read", 1);
+    show_record("read", 0);
     line("  address_at_fault", seen.address == (void *)read_at ? 1u : 0u);
     show_context();
 
@@ -357,21 +298,6 @@ void entry(void) {
     show_record("raise.many", 0);
     attempt(&frame, on_raise, raise_null);
     show_record("raise.null", 0);
-
-    answer = CONTINUE_EXECUTION;
-    handled = 0;
-    line("noncontinuable.escaped", attempt(&frame, on_refused, raise_noncontinuable));
-    line("noncontinuable.first", first_code);
-    show_record("noncontinuable", 0);
-    line("  inner_code", inner_code);
-    line("  unwound_flags", unwound_flags);
-
-    answer = 7;
-    handled = 0;
-    line("disposition.escaped", attempt(&frame, on_refused, raise_two));
-    line("disposition.first", first_code);
-    show_record("disposition", 0);
-    line("  inner_code", inner_code);
 
     nested_calls = 0;
     attempt(&frame, on_nested, raise_nested);
