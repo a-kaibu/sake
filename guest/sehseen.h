@@ -7,7 +7,7 @@
 
 #include "seh.h"
 
-/* RtlUnwind(target, NULL, record, value) を呼ぶ。Windows 実機の RtlUnwind は呼び出し元へ戻るとき
+/* RtlUnwind を (target, NULL, record, value) で呼ぶ。Windows 実機の RtlUnwind は呼び出し元へ戻るとき
  * EBX・ESI・EDI を保たない (中で捉えた値に戻す) ので、C のランタイムの _global_unwind2 と同じく呼ぶ側で
  * 保つ。戻り値は EAX (ReturnValue)。 */
 DWORD __cdecl unwind_to(Registration *target, ExceptionRecord *record, DWORD value);

@@ -1,0 +1,20 @@
+refused.call=0x00000001
+refused.code=0xe0000007
+refused.flags=0x00000000
+refused.call=0x00000002
+refused.code=0xc0000026
+refused.flags=0x00000001
+refused.unwind=0x00000001
+refused.unwound=0x00000003
+refused.head_is_frame=0x00000001
+disposition:
+  escaped=0x00000001
+  first=0xe0000007
+  second:
+  code=0xc0000026
+  flags=0x00000001
+  record_null=0x00000000
+  params=0x00000000
+  head_is_frame=0x00000000
+  inner_code=0xe0000007
+  unwound_flags=0x00000003

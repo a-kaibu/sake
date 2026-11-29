@@ -14,6 +14,8 @@
  *   呼んで外し、ReturnValue を返す。
  *   渡した記録には、その場で EXCEPTION_UNWINDING を立てる。
  * - 未処理の例外の関数 (SetUnhandledExceptionFilter) が EXCEPTION_CONTINUE_EXECUTION を返すと続く。
+ * - 入れ子の登録のハンドラは、例外に ExceptionNestedException (配送の文脈に呼んでいた登録を書く)、
+ *   巻き戻しに ExceptionContinueSearch を答える。底の登録のハンドラは巻き戻しに ExceptionContinueSearch。
  */
 #include "sehseen.h"
 
@@ -249,6 +251,25 @@ static int __cdecl on_unwind(ExceptionRecord *record, Registration *frame, Conte
     return CONTINUE_SEARCH;
 }
 
+/* 連なりの入れ子の登録と底の登録のハンドラを、ハンドラの中から直に呼ぶ。 */
+static Registration *initial_head;
+static DWORD direct_nested_exception, direct_nested_unwind, direct_dispatcher_is_frame, direct_bottom_unwind;
+
+static int __cdecl on_direct(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
+    Registration *nested = head();
+    Handler nested_handler = (Handler)nested->handler;
+    Handler bottom_handler = (Handler)initial_head->handler;
+    void *written = NULL;
+    ExceptionRecord copy = *record;
+    (void)dispatcher;
+    direct_nested_exception = (DWORD)nested_handler(&copy, nested, ctx, &written);
+    direct_dispatcher_is_frame = written == frame ? 1u : 0u;
+    copy.flags |= 2u;
+    direct_nested_unwind = (DWORD)nested_handler(&copy, nested, ctx, &written);
+    direct_bottom_unwind = (DWORD)bottom_handler(&copy, initial_head, ctx, &written);
+    return keep(record, frame, ctx, (DWORD)write_end);
+}
+
 static long WINAPI on_filter(Pointers *pointers) {
     seen = *pointers->record;
     calls++;
@@ -259,7 +280,8 @@ static long WINAPI on_filter(Pointers *pointers) {
 void entry(void) {
     Registration frame;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    line("initial.head_is_end", head() == (Registration *)0xFFFFFFFFu ? 1u : 0u);
+    initial_head = head();
+    line("initial.head_is_end", initial_head == (Registration *)0xFFFFFFFFu ? 1u : 0u);
 
     attempt(&frame, on_read, do_read);
     show_record("read", 0);
@@ -338,6 +360,14 @@ void entry(void) {
     line("filter.code", seen.code);
     line("filter.info0", seen.info[0]);
     SetUnhandledExceptionFilter(NULL);
+
+    /* 底の登録のハンドラに巻き戻しの記録を渡すのは最後にする (Windows の __except のハンドラは
+     * 巻き戻しで自分の登録の段を外し、その後の例外を処理しなくなる)。 */
+    attempt(&frame, on_direct, do_write);
+    line("direct.nested_exception", direct_nested_exception);
+    line("direct.dispatcher_is_frame", direct_dispatcher_is_frame);
+    line("direct.nested_unwind", direct_nested_unwind);
+    line("direct.bottom_unwind", direct_bottom_unwind);
     line("final.head_is_end", head() == (Registration *)0xFFFFFFFFu ? 1u : 0u);
     ExitProcess(42);
 }
