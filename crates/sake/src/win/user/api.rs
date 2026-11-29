@@ -107,6 +107,13 @@ const SYSTEM_CLASSES: [&[u8]; 9] =
     [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];
 
 /// `addr` からの `N` 個の u32。読めなければその失敗。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `addr` からの `N` 個の小さい端の語。途中で読めなければその失敗
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Result<[u32; N], MemFault>, End> {
     let mut out = [0u32; N];
     let read = env.mem(win.process, |mem| {
@@ -121,6 +128,13 @@ pub(super) fn words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32)
 }
 
 /// ゲストの名前 (C の文字列)。HIWORD が 0 ならアトムとして `Err(atom)`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 256 バイトを超える名前か、kome の失敗なら `End`
+/// - 後: HIWORD が 0 ならアトム、他は NUL の前までの名前。読めなければ access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     if addr >> 16 == 0 {
         return Ok(Ok(Err(u16::try_from(addr).unwrap_or(0))));
@@ -133,6 +147,13 @@ pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
 }
 
 /// `hwnd` のウィンドウ。無ければ ERROR_INVALID_WINDOW_HANDLE で `value` を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: そのウィンドウ。無ければ最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして `value` を返す答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 pub(super) fn window_or_fail<'w>(win: &'w Windows, env: &mut Env<'_>, at: At, hwnd: u32, value: u32) -> Result<Result<&'w Window, Reply>, End> {
     match win.user.window(hwnd) {
         Some(window) => Ok(Ok(window)),
@@ -141,11 +162,24 @@ pub(super) fn window_or_fail<'w>(win: &'w Windows, env: &mut Env<'_>, at: At, hw
 }
 
 /// ウィンドウの手続きを呼ぶ。手続きは呼ぶ時点のもの (作成の途中で取り替えられていてもよい)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反
+/// - 後: 呼ぶ時点のウィンドウの手続きを (hwnd, message, wparam, lparam) で呼び、戻れば `then` へ続ける答え
+/// - 失敗: 何も変えない
 pub(super) fn send(win: &Windows, hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg, then: Then) -> Result<Reply, End> {
     let window = win.user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
     Ok(Reply::Call(Callback { target: window.proc_addr, args: vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam], then }))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS 以外の様式、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、メニューの名前、アトムで指定した名前、256 バイトを超える名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
+/// - 後: 同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env, win.user — WNDCLASSA と名前を読むために借りる。アトムを取った後でクラスを登録する前に止まることは無い
+/// - 順序: 名前を確かめてからアトムを取り、クラスを登録する
 fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "RegisterClassA";
     let fields = match words::<{ WNDCLASSA_LEN / 4 }>(win, env, wc)? {
@@ -179,6 +213,12 @@ fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]
     Ok(Reply::Return(u32::from(atom)))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 256 バイトを超える名前か、kome の失敗なら `End`。読めなければ access violation
+/// - 後: 無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
 fn unregister_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [class_name, instance]: [u32; 2]) -> Result<Reply, End> {
     let found = match name(win, env, at, "UnregisterClassA", class_name)? {
         Ok(Ok(text)) => win.user.find_class(&class_key(&text), instance),
@@ -194,11 +234,22 @@ fn unregister_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [class_name,
 }
 
 /// CREATESTRUCTA の 48 バイト。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: CreateWindowExA の引数を CREATESTRUCTA の欄の順 (lpCreateParams から dwExStyle へ) に並べた 48 バイト
 fn create_struct(args: &[u32; 12]) -> Vec<u8> {
     let [ex_style, class, name, style, x, y, cx, cy, parent, menu, instance, param] = *args;
     [param, instance, menu, parent, cy, cx, y, x, style, name, class, ex_style].iter().flat_map(|word| word.to_le_bytes()).collect()
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 隠れたポップアップ以外の様式、拡張の様式、親・持ち主・メニュー、CW_USEDEFAULT、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、作成の途中のウィンドウを登録して WM_NCCREATE を送る
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env, win.user — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか手続きが無いと分かって止まる
+/// - 順序: クラスの数を足してからウィンドウを登録し、その後で WM_NCCREATE を送る
 fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 12]) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, menu, instance, _param] = args;
@@ -264,6 +315,14 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
 }
 
 /// CreateWindowExA の続き: 戻ってきたメッセージ `step` の結果 `result` を受け、次を送る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: WM_NCCREATE が 0 か WM_CREATE が -1 を返せば `End`。作成の途中のウィンドウか引数が無いか、WM_NCCALCSIZE の長方形が 16 バイトでなければ内部の不変条件の違反
+/// - 後: WM_NCCREATE、WM_NCCALCSIZE、WM_CREATE、WM_SIZE、WM_MOVE を Windows と同じ順で一つずつ送り、WM_NCCALCSIZE の答えをクライアントの長方形にする。WM_MOVE が戻ればウィンドウを生かし、作成の引数を忘れてハンドルを返す
+/// - 変える: win.user
+/// - 失敗: 変えうる win.user — WM_NCCALCSIZE の答えをクライアントにした後で手続きが無いと分かって止まる
+/// - 順序: WM_NCCREATE → WM_NCCALCSIZE → WM_CREATE → WM_SIZE → WM_MOVE
 fn create_step(win: &mut Windows, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
     let args = *win.user.creating.get(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
@@ -304,6 +363,14 @@ fn create_step(win: &mut Windows, hwnd: Hwnd, step: CreateStep, result: u32, con
 }
 
 /// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 作成か破棄の途中のウィンドウなら `End`
+/// - 後: 無ければ ERROR_INVALID_WINDOW_HANDLE、別のスレッドのなら ERROR_ACCESS_DENIED で FALSE。他は破棄の途中にして WM_UAHDESTROYWINDOW を送る
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる。破棄の途中にした後で手続きが無いと分かる (内部の不変条件の違反)
+/// - 順序: 破棄の途中にしてから WM_UAHDESTROYWINDOW を送る
 pub(super) fn begin_destroy(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, done: u32) -> Result<Reply, End> {
     const API: &str = "DestroyWindow";
     let window = match window_or_fail(win, env, at, hwnd, FALSE)? {
@@ -323,6 +390,13 @@ pub(super) fn begin_destroy(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: 
     send(win, Hwnd(hwnd), WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::UahDestroy, done })
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 破棄の途中のウィンドウが無ければ内部の不変条件の違反。隠す段の拒むもの
+/// - 後: WM_UAHDESTROYWINDOW の後、見えれば隠す列を始め、隠れていれば WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れて `done` を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 隠す列を始める途中で止まる
+/// - 順序: 隠す → WM_DESTROY → WM_NCDESTROY → 忘れる
 fn destroy_step(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
     match step {
         DestroyStep::UahDestroy => {
@@ -341,6 +415,13 @@ fn destroy_step(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hw
 }
 
 /// 見えるウィンドウを壊す前に隠す段 (Windows 実機: 隠してから、活性なら非活性にする)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら活性を外して非活性化の段を足す。最後に並べ直しの段
+/// - 変える: win.user
+/// - 失敗: 何も変えない
 fn hide_steps(win: &mut Windows, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, End> {
     use super::seq::{Check, Effect, Param, Send, Step, WindowPos};
     const API: &str = "DestroyWindow";
@@ -369,11 +450,25 @@ fn hide_steps(win: &mut Windows, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, En
 }
 
 /// 隠したウィンドウの破棄を続ける (WM_DESTROY を送る)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え
+/// - 変える: なし
+/// - 失敗: 何も変えない
 pub(super) fn destroy_hidden(win: &mut Windows, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
     send(win, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
 }
 
 /// 手続きが戻った後の続き ([`crate::win::callback`] から)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 続きの各々の拒むもの
+/// - 後: 手続きの戻りを、`then` が名指す続き (値を返す、音・時計の続き、作成・破棄の段、列、取り出し、知らせ) へ渡した答え
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 続きの各々の失敗
 pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then: Then, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     match then {
         Then::Result => Ok(Reply::Return(result)),
@@ -388,14 +483,31 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: `begin_destroy` の拒むもの
+/// - 後: 壊し始め、壊し終えたら TRUE を返す
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — `begin_destroy` の失敗
 fn destroy_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     begin_destroy(win, env, at, hwnd, TRUE)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: ウィンドウがあれば 1、無ければ 0
+/// - 変える: なし
 fn is_window(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(win.user.window(hwnd).is_some())))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、親と番号は 0、0 以上の位置は追加のバイトの語。無いウィンドウか範囲の外なら最後のエラーを付けて 0
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_window_long_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, index]: [u32; 2]) -> Result<Reply, End> {
     let window = match window_or_fail(win, env, at, hwnd, 0)? {
         Ok(window) => window,
@@ -416,12 +528,22 @@ fn get_window_long_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, index]
     Ok(Reply::Return(value))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: `offset` から 4 バイトが追加のバイトの外なら `None`
+/// - 後: その位置の小さい端の語
 fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
     let start = usize::try_from(offset).ok()?;
     let bytes: [u8; 4] = extra.get(start..start.checked_add(4)?)?.try_into().ok()?;
     Some(u32::from_le_bytes(bytes))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 様式・モジュール・親・番号の書き換えなら `End`
+/// - 後: 手続き・利用者の値・追加のバイトの語を `value` に替え、前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる。ウィンドウは変えない
 fn set_window_long_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, index, value]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "SetWindowLongA";
     if let Err(reply) = window_or_fail(win, env, at, hwnd, 0)? {
