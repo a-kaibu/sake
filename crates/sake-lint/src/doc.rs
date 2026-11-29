@@ -85,7 +85,7 @@ mod tests {
     }
 
     fn findings(text: &str) -> Vec<String> {
-        let mut report = Report { rule: "t", findings: Vec::new() };
+        let mut report = Report::new("t");
         let _: Option<Ledger> = parse("x.toml", text, &mut report);
         report.findings.iter().map(|finding| format!("{}: {}", finding.line, finding.message)).collect()
     }
@@ -95,7 +95,7 @@ mod tests {
     fn an_item_points_at_its_own_lines() {
         let mut repo = Repo::default();
         repo.edit("x.toml", |_| "# c\n\n[[item]]\nid = \"a\"\n\n[[item]]\nid = \"b\"\n".to_owned());
-        let mut report = Report { rule: "t", findings: Vec::new() };
+        let mut report = Report::new("t");
         let Some(ledger) = load::<Ledger>(&repo, "x.toml", &mut report) else { panic!("読めない: {:?}", report.findings) };
         let lines: Vec<usize> = ledger.value.item.iter().map(|item| ledger.line(item)).collect();
         assert_eq!(lines, [3, 6]);

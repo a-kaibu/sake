@@ -373,7 +373,7 @@ impl Funcs {
         let mut all = Funcs::default();
         let mut uses: Vec<(String, String, String)> = Vec::new();
         for (path, text) in files {
-            let file = match syn::parse_file(text) {
+            let file = match report.parsed(text) {
                 Ok(file) => file,
                 Err(error) => {
                     report.add(path, 1, format!("構文を読めない: {error}"));

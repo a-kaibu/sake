@@ -138,13 +138,42 @@ pub struct Finding {
 }
 
 /// 一つの規則が違反を書き込む先。
-#[derive(Debug)]
 pub struct Report {
     rule: &'static str,
     findings: Vec<Finding>,
+    trees: Trees,
+}
+
+/// 読んだ構文木。内容のハッシュと長さで引く。
+pub(crate) type Trees = std::collections::HashMap<(u64, usize), std::rc::Rc<syn::File>>;
+
+impl std::fmt::Debug for Report {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.debug_struct("Report").field("rule", &self.rule).field("findings", &self.findings).finish_non_exhaustive()
+    }
 }
 
 impl Report {
+    /// 規則 `rule` の空の報告。
+    pub(crate) fn new(rule: &'static str) -> Report {
+        Report { rule, findings: Vec::new(), trees: Trees::new() }
+    }
+
+    /// `text` を読んだ構文木。同じ報告では同じ内容を読み直さない (lint の自己試験は壊し方ごとに全てのファイルを
+    /// 読み直し、変わるのは一つのファイルだけ)。
+    pub(crate) fn parsed(&mut self, text: &str) -> syn::Result<std::rc::Rc<syn::File>> {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        text.hash(&mut hasher);
+        let key = (hasher.finish(), text.len());
+        if let Some(file) = self.trees.get(&key) {
+            return Ok(std::rc::Rc::clone(file));
+        }
+        let file = std::rc::Rc::new(syn::parse_file(text)?);
+        self.trees.insert(key, std::rc::Rc::clone(&file));
+        Ok(file)
+    }
+
     /// 違反を一つ記録する。
     pub fn add(&mut self, path: &str, line: usize, message: impl Into<String>) {
         self.findings.push(Finding { rule: self.rule, path: path.to_owned(), line, message: message.into() });
@@ -175,8 +204,14 @@ pub struct Rule {
 /// 一つの規則を適用する。
 #[must_use]
 pub fn check(rule: &Rule, repo: &Repo) -> Vec<Finding> {
-    let mut report = Report { rule: rule.id, findings: Vec::new() };
+    check_reusing(rule, repo, &mut Trees::new())
+}
+
+/// 一つの規則を適用する。`trees` の構文木を使い、読んだ構文木を足して返す。
+pub(crate) fn check_reusing(rule: &Rule, repo: &Repo, trees: &mut Trees) -> Vec<Finding> {
+    let mut report = Report { rule: rule.id, findings: Vec::new(), trees: std::mem::take(trees) };
     (rule.check)(repo, &mut report);
+    *trees = report.trees;
     report.findings
 }
 
@@ -189,7 +224,8 @@ pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
 /// すべての規則を適用する。
 #[must_use]
 pub fn run(repo: &Repo) -> Vec<Finding> {
-    RULES.iter().flat_map(|rule| check(rule, repo)).collect()
+    let mut trees = Trees::new();
+    RULES.iter().flat_map(|rule| check_reusing(rule, repo, &mut trees)).collect()
 }
 
 /// 項目ごとに別のスレッドで `f` を呼び、どれかが panic すればその panic を続ける (規則と壊し方の自己試験を
@@ -205,4 +241,14 @@ pub(crate) fn each_in_parallel<T: Sync>(items: &[T], f: impl Fn(usize, &T) + Syn
             }
         }
     });
+}
+
+/// 項目を CPU の数の組に分け、組ごとに別のスレッドで `f` を順に呼ぶ (同じ組の呼び出しは、組の前の状態を
+/// 引き継げる)。どれかが panic すればその panic を続ける。
+#[cfg(test)]
+pub(crate) fn each_in_groups<T: Sync>(items: &[T], f: impl Fn(&[(usize, &T)]) + Sync) {
+    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZeroUsize::get);
+    let groups: Vec<Vec<(usize, &T)>> =
+        (0..threads).map(|group| items.iter().enumerate().skip(group).step_by(threads).collect()).collect();
+    each_in_parallel(&groups, |_, group| f(group));
 }

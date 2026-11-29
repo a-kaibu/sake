@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::{RULES, Repo, check, run};
+use crate::{RULES, Repo, run};
 
 fn repo() -> Repo {
     Repo::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
@@ -25,15 +25,21 @@ fn every_rule_detects_each_of_its_breakages() {
 
 fn breakages_are_detected(rule: &crate::Rule, clean: &Repo) {
     assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則は、検出できるか分からない", rule.id);
-    // 壊し方も別のスレッドで確かめる (contracts は壊し方が 40 を超え、一つの規則の中で順に回すと CI の 30 秒を超える)。
-    crate::each_in_parallel(rule.breaks, |at, breakage| breakage_is_detected(rule, clean, at, *breakage));
+    // 壊し方を CPU の数の組に分け、組ごとに別のスレッドで順に確かめる (contracts は壊し方が 40 を超え、一つの
+    // スレッドで順に回すと CI の 30 秒を超える)。同じ組の壊し方は、変わらないファイルの構文木を読み直さない。
+    crate::each_in_groups(rule.breaks, |group| {
+        let mut trees = crate::Trees::new();
+        for &(at, breakage) in group {
+            breakage_is_detected(rule, clean, at, *breakage, &mut trees);
+        }
+    });
 }
 
-fn breakage_is_detected(rule: &crate::Rule, clean: &Repo, at: usize, breakage: fn(&mut Repo)) {
+fn breakage_is_detected(rule: &crate::Rule, clean: &Repo, at: usize, breakage: fn(&mut Repo), trees: &mut crate::Trees) {
     let mut broken = clean.clone();
     breakage(&mut broken);
     assert_ne!(&broken, clean, "{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id);
-    let findings = check(rule, &broken);
+    let findings = crate::check_reusing(rule, &broken, trees);
     assert!(!findings.is_empty(), "{} が壊し方 {at} を検出しなかった", rule.id);
     // 壊し方が構文を壊しただけなら、規則そのものを確かめたことにならない。
     assert!(

@@ -344,7 +344,7 @@ pub(super) fn minimal(places: BTreeSet<Place>) -> Vec<Place> {
 /// 契約を書くときの下調べに使う。
 #[must_use]
 pub fn facts(files: &[(&str, &str)], only: &str) -> Vec<String> {
-    let mut report = Report { rule: "facts", findings: Vec::new() };
+    let mut report = Report::new("facts");
     let funcs = Funcs::read(files.iter().copied(), &mut report);
     let unique = funcs.unique_methods();
     // 呼んだ関数の「変える」を、契約ではなく本体から推定して、変わらなくなるまで繰り返す。

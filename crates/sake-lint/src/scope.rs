@@ -127,7 +127,15 @@ fn listed_tests(repo: &Repo, report: &mut Report) {
     if lines.is_empty() {
         report.add(TESTS_TXT, 1, "試験の一覧が空");
     }
-    let sources: Vec<&str> = repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")).map(|(_, text)| text).collect();
+    // 試験ごとに全てのソースを探すと遅い (試験の数 × ソースの大きさ)。関数の名前を一度だけ集める。
+    let mut functions: BTreeSet<&str> = BTreeSet::new();
+    for (_, text) in repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")) {
+        for piece in text.split("fn ").skip(1) {
+            if let Some((name, _)) = piece.split_once('(') {
+                functions.insert(name);
+            }
+        }
+    }
     for (at, pair) in lines.windows(2).enumerate() {
         if let [before, after] = pair
             && before >= after
@@ -141,8 +149,7 @@ fn listed_tests(repo: &Repo, report: &mut Report) {
             continue;
         };
         let function = name.rsplit("::").next().unwrap_or(name);
-        let wanted = format!("fn {function}(");
-        if !sources.iter().any(|text| text.contains(&wanted)) {
+        if !functions.contains(function) {
             report.add(TESTS_TXT, at.saturating_add(1), format!("一覧の試験 {function} の関数が無い"));
         }
     }

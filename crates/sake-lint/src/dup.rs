@@ -267,7 +267,7 @@ fn groups(repo: &Repo, report: &mut Report) -> Vec<Group> {
     let mut units = Vec::new();
     for root in ROOTS {
         for (path, text) in repo.under(root, ".rs") {
-            match syn::parse_file(text) {
+            match report.parsed(text) {
                 Ok(file) => {
                     let mut collect = Collect { path, owner: Vec::new(), units: Vec::new() };
                     collect.visit_file(&file);
