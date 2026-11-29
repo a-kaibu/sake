@@ -297,6 +297,15 @@ pub const OWNDC_GOLDEN: &[u8] = include_bytes!("../../../guest/owndc.golden");
 /// ウィンドウの持つ DCのゲストの終了コード。
 pub const OWNDC_EXIT: u32 = 42;
 
+/// キーボードの配列のゲスト (`guest/keyboard.c`)。
+pub const KEYBOARD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/keyboard.exe"));
+
+/// キーボードの配列のゲストが Windows 実機で書く標準出力。
+pub const KEYBOARD_GOLDEN: &[u8] = include_bytes!("../../../guest/keyboard.golden");
+
+/// キーボードの配列のゲストの終了コード。
+pub const KEYBOARD_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

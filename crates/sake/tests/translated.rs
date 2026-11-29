@@ -337,6 +337,15 @@ mod translated {
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
     }
 
+    /// キーボードの配列
+    #[test]
+    fn the_keyboard_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::KEYBOARD, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::KEYBOARD_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::KEYBOARD_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

@@ -35,3 +35,10 @@ UpdateWindow@4
 GetDC@4
 ReleaseDC@8
 LoadImageA@24
+GetKeyboardLayout@4
+GetKeyboardLayoutNameA@4
+LoadKeyboardLayoutA@8
+GetKeyboardState@4
+MapVirtualKeyExA@12
+ToAsciiEx@24
+ToUnicode@24

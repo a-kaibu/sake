@@ -222,6 +222,8 @@ sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
 sake::jump jump::any_working_host_matches_windows
 sake::jump jump::the_default_host_matches_windows
+sake::keyboard keyboard::any_working_host_matches_windows
+sake::keyboard keyboard::the_default_host_matches_windows
 sake::locale locale::any_working_host_matches_windows
 sake::locale locale::the_default_host_matches_windows
 sake::locks locks::any_working_host_matches_windows
@@ -319,6 +321,7 @@ sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_image_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
 sake::translated translated::the_jump_scenario_translated_matches_windows
+sake::translated translated::the_keyboard_scenario_translated_matches_windows
 sake::translated translated::the_locale_scenario_translated_matches_windows
 sake::translated translated::the_locks_scenario_translated_matches_windows
 sake::translated translated::the_mmtimer_scenario_translated_matches_windows

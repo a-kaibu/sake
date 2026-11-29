@@ -106,6 +106,7 @@ static void periods(void) {
     line("end.1.again", timeEndPeriod(1));
     line("end.1.none", timeEndPeriod(1));
     line("end.7.none", timeEndPeriod(7));
+    line("kill.0.first", timeKillEvent(0));
 }
 
 static void refused(void) {

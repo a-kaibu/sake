@@ -77,6 +77,26 @@ impl Default for Keys {
 }
 
 impl Keys {
+    /// 256 バイトの状態 (GetKeyboardState・ToAsciiEx の形) からの状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 仮想キーごとのバイトが `bytes` の状態 @test(the_default_host_matches_windows)
+    #[must_use]
+    pub fn from_bytes(bytes: [u8; 256]) -> Keys {
+        Keys(bytes)
+    }
+
+    /// 256 バイトの状態 (GetKeyboardState の形)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 仮想キーごとのバイト @test(the_default_host_matches_windows)
+    #[must_use]
+    pub fn bytes(&self) -> [u8; 256] {
+        self.0
+    }
+
     /// # 契約
     /// - 前: なし
     /// - 後: 仮想キーの状態のバイト (範囲の外は 0)
