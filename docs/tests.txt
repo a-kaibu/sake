@@ -160,7 +160,10 @@ sake::crt crt::the_default_host_matches_windows
 sake::crtstart crtstart::any_working_host_matches_windows
 sake::crtstart crtstart::the_default_host_matches_windows
 sake::ddraw ddraw::fills_change_only_the_rectangle
+sake::ddraw ddraw::high_bits_are_found_only_in_the_rectangle
 sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes
+sake::ddraw ddraw::planes_address_each_pixel_once
+sake::ddraw ddraw::rectangles_follow_their_corners
 sake::ddraw ddraw::the_ddraw_scenario_matches_windows
 sake::ddraw ddraw::transfers_refuse_what_they_cannot_do
 sake::ddraw ddraw::transfers_repeat_pixels

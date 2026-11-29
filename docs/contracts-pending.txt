@@ -2,7 +2,6 @@
 crates/sake/src/host/fake.rs
 crates/sake/src/mem.rs
 crates/sake/src/win/ddraw/api.rs
-crates/sake/src/win/ddraw/blit.rs
 crates/sake/src/win/ddraw/surface.rs
 crates/sake/src/win/gdi/draw.rs
 crates/sake/src/win/gdi/surface.rs

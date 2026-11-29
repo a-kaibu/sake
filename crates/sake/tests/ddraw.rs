@@ -10,7 +10,7 @@ mod ddraw {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
-    use sake::win::ddraw::blit::{Format, Plane, Rect, Transfer, copy, fill, ratio};
+    use sake::win::ddraw::blit::{Format, Plane, Rect, Transfer, copy, fill, has_high_bits, ratio};
     use sake_testkit::{DDRAW, DDRAW_EXIT, DDRAW_GOLDEN};
 
     #[test]
@@ -119,6 +119,97 @@ mod ddraw {
                     prop_assert_eq!(dst_plane.get(&after, x, y).unwrap(), expected);
                 }
             }
+        }
+
+        /// 矩形は RECT の 4 語の並びで、幅と高さは正の差だけ、共通部分は両方に入る画素だけ、
+        /// 平行移動は四辺を同じだけ動かす。
+        #[test]
+        fn rectangles_follow_their_corners(words in prop::array::uniform4(-40i32..40), other in prop::array::uniform4(-40i32..40), (dx, dy) in (-50i32..50, -50i32..50)) {
+            let mut bytes = [0u8; 16];
+            for (part, word) in bytes.chunks_mut(4).zip(words) {
+                part.copy_from_slice(&word.to_le_bytes());
+            }
+            let rect = Rect::from_bytes(bytes);
+            prop_assert_eq!((rect.left, rect.top, rect.right, rect.bottom), (words[0], words[1], words[2], words[3]));
+            let span = |low: i32, high: i32| u32::try_from(high.wrapping_sub(low)).ok().filter(|size| *size > 0);
+            prop_assert_eq!(rect.width(), span(rect.left, rect.right));
+            prop_assert_eq!(rect.height(), span(rect.top, rect.bottom));
+            let b = Rect { left: other[0], top: other[1], right: other[2], bottom: other[3] };
+            let common = rect.intersect(b);
+            let mut any = false;
+            for y in -45i32..45 {
+                for x in -45i32..45 {
+                    let within = |r: Rect| r.left <= x && x < r.right && r.top <= y && y < r.bottom;
+                    let both = within(rect) && within(b);
+                    any |= both;
+                    prop_assert_eq!(common.is_some_and(within), both);
+                }
+            }
+            prop_assert_eq!(common.is_some(), any);
+            let moved = rect.moved(dx, dy).unwrap();
+            prop_assert_eq!((moved.left, moved.top, moved.right, moved.bottom), (rect.left.wrapping_add(dx), rect.top.wrapping_add(dy), rect.right.wrapping_add(dx), rect.bottom.wrapping_add(dy)));
+            let edge = Rect { left: i32::MAX, top: 0, right: i32::MAX, bottom: 0 };
+            prop_assert!(edge.moved(1, 0).is_none());
+            if let (Ok(left), Ok(top), Some(w), Some(h)) = (u32::try_from(rect.left), u32::try_from(rect.top), rect.width(), rect.height()) {
+                prop_assert_eq!(Rect::at(left, top, w, h), Some(rect));
+            }
+            prop_assert!(Rect::at(u32::MAX, 0, 1, 1).is_none());
+        }
+
+        /// 面の中の画素はそれぞれ別の位置にあり、書いた値 (形式のビットだけ) を読み戻し、面の外は
+        /// 読み書きしない。帯は行の範囲だけの面で、隙間の無い並びの行の幅は一行のバイト数。
+        #[test]
+        fn planes_address_each_pixel_once(width in 1u32..20, height in 1u32..8, format in format(), raw: u32, (top, bottom) in (0u32..10, 0u32..10)) {
+            let plane = Plane::surface(width, height, format).unwrap();
+            prop_assert_eq!(Plane::packed(width, height, format).unwrap().pitch(), width.wrapping_mul(format.bytes()));
+            prop_assert!(Plane::surface(0, height, format).is_none() && Plane::surface(width, 0, format).is_none());
+            prop_assert!(Plane::surface(u32::MAX, 2, format).is_none());
+            prop_assert_eq!((plane.width(), plane.height(), plane.format()), (width, height, format));
+            prop_assert!(plane.contains(plane.bounds()));
+            prop_assert!(!plane.contains(Rect::at(0, 0, width.wrapping_add(1), 1).unwrap()));
+            let mut seen = std::collections::BTreeSet::new();
+            let mut bytes = vec![0u8; usize::try_from(plane.bytes()).unwrap()];
+            for y in 0..height {
+                for x in 0..width {
+                    let at = plane.offset(x, y).unwrap();
+                    prop_assert!(at.wrapping_add(format.bytes()) <= plane.bytes());
+                    prop_assert!(seen.insert(at));
+                    let before = bytes.clone();
+                    plane.put(&mut bytes, x, y, raw).unwrap();
+                    prop_assert_eq!(plane.get(&bytes, x, y), Some(raw & format.mask()));
+                    let changed = before.iter().zip(&bytes).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect::<Vec<_>>();
+                    prop_assert!(changed.iter().all(|i| u32::try_from(*i).unwrap().wrapping_sub(at) < format.bytes()));
+                }
+            }
+            let before = bytes.clone();
+            prop_assert!(plane.put(&mut bytes, width, 0, raw).is_none() && plane.put(&mut bytes, 0, height, raw).is_none());
+            prop_assert_eq!(&before, &bytes);
+            prop_assert!(plane.get(&bytes, width, 0).is_none() && plane.offset(0, height).is_none());
+            match plane.band(top, bottom) {
+                Some((at, band)) => {
+                    prop_assert!(top < bottom && bottom <= height);
+                    prop_assert_eq!(at, top.wrapping_mul(plane.pitch()));
+                    prop_assert_eq!((band.width(), band.height(), band.pitch()), (width, bottom.wrapping_sub(top), plane.pitch()));
+                }
+                None => prop_assert!(top >= bottom || bottom > height),
+            }
+        }
+
+        /// 上の 8 ビットを調べるのは 32 ビットの面だけで、矩形の中のどれかの画素が持てば真。
+        #[test]
+        fn high_bits_are_found_only_in_the_rectangle((plane, rect, bytes) in (1u32..10, 1u32..6, format()).prop_flat_map(|(w, h, f)| {
+            let plane = Plane::surface(w, h, f).unwrap();
+            (Just(plane), rect_in(w, h), contents(plane))
+        })) {
+            let mut expected = false;
+            for y in 0..plane.height() {
+                for x in 0..plane.width() {
+                    expected |= plane.format() == Format::Rgb32 && inside(rect, x, y) && plane.get(&bytes, x, y).unwrap() >> 24 != 0;
+                }
+            }
+            prop_assert_eq!(has_high_bits(&bytes, plane, rect), expected);
+            let negative = Rect { left: -1, top: 0, right: 1, bottom: 1 };
+            prop_assert!(has_high_bits(&bytes, plane, negative));
         }
 
         /// 整数倍でない大きさ、形式の違う面、面の外の矩形は転送しない。
