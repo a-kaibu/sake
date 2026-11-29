@@ -3,6 +3,7 @@
 use sake_cpu::Cpu;
 use sake_cpu::exec::{self, Gate, Ran};
 
+use sake_meter::{Meter, Off};
 use sake_wasm::region::{Region, VecRegion};
 
 use crate::mem::Memory;
@@ -42,7 +43,66 @@ pub trait Executor {
     /// - 後: `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進め、止まった理由と実行した命令の数 @test(every_run_matches_the_reference_from_cold_to_optimized)
     /// - 変える: cpu, memory, self
     /// - 失敗: 変えうる cpu, memory, self — 実行器の障害は命令の途中で起こりうる。実行は止める @test(a_failing_engine_stops_the_run_with_its_error)
-    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str>;
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+        self.run_into(cpu, memory, gate, budget, &mut Off)
+    }
+
+    /// [`Executor::run`] と同じく実行し、段ごとの枠と実行した命令の数を `meter` に伝える。
+    ///
+    /// # Errors
+    ///
+    /// [`Executor::run`] と同じ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: Executor::run と同じ
+    /// - 後: Executor::run と同じ止まり方・命令の数・CPU とメモリ。実行した命令は全て一度ずつ `meter` に伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
+    /// - 変える: cpu, memory, meter, self
+    /// - 失敗: 変えうる cpu, memory, meter, self — Executor::run と同じ
+    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str>;
+
+    /// 実行器が持つ計測器 ([`Metered`])。持たなければ `None`。実行統括は、ここへ自分の枠 (実行・
+    /// サービス・kome の操作など) も伝える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 計測器を持たなければ `None`
+    /// - 後: 実行器が持つ計測器 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
+    /// - 変える: self
+    fn meter(&mut self) -> Option<&mut dyn Meter>;
+}
+
+/// 計測器 `meter` を持つ実行器: 命令は `inner` が実行し、実行統括と実行器の枠を `meter` に伝える。
+#[derive(Debug)]
+pub struct Metered<X, R> {
+    /// 命令を実行するもの。
+    pub inner: X,
+    /// 計測器。
+    pub meter: R,
+}
+
+impl<X: Executor, R: Meter> Executor for Metered<X, R> {
+    type Region = X::Region;
+
+    fn begin(&mut self) {
+        self.inner.begin();
+    }
+
+    fn region(&mut self) -> X::Region {
+        self.inner.region()
+    }
+
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+        self.inner.run_into(cpu, memory, gate, budget, &mut self.meter)
+    }
+
+    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+        self.inner.run_into(cpu, memory, gate, budget, meter)
+    }
+
+    fn meter(&mut self) -> Option<&mut dyn Meter> {
+        Some(&mut self.meter)
+    }
 }
 
 /// 参照実行器 ([`exec::run`])。
@@ -58,8 +118,14 @@ impl Executor for Reference {
         VecRegion::default()
     }
 
-    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
-        Ok(exec::run(cpu, memory, Some(gate), budget))
+    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+        let ran = exec::run(cpu, memory, Some(gate), budget);
+        meter.steps(ran.steps);
+        Ok(ran)
+    }
+
+    fn meter(&mut self) -> Option<&mut dyn Meter> {
+        None
     }
 }
 
@@ -77,15 +143,19 @@ where
         self.engine_mut().region()
     }
 
-    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
         use sake_wasm::dispatch::Broken as Jit;
-        sake_wasm::dispatch::Translator::run(self, cpu, memory, Some(gate), budget).map_err(|broken| match broken {
+        sake_wasm::dispatch::Translator::run_metered(self, cpu, memory, Some(gate), budget, meter).map_err(|broken| match broken {
             Jit::Engine(_) => "Wasm の実行器が失敗した",
             Jit::Code(_) => "生成したコードが知らない理由で返った",
             Jit::Trap(_, _) => "生成したコードが知らないトラップを返した",
             Jit::NoFault => "生成したコードが失敗したアクセス無しに Fault で返った",
             Jit::Overrun => "生成したコードが実行量より多く実行した",
         })
+    }
+
+    fn meter(&mut self) -> Option<&mut dyn Meter> {
+        None
     }
 }
 
@@ -103,5 +173,13 @@ impl<E: Executor + ?Sized> Executor for &mut E {
 
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
         (**self).run(cpu, memory, gate, budget)
+    }
+
+    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+        (**self).run_into(cpu, memory, gate, budget, meter)
+    }
+
+    fn meter(&mut self) -> Option<&mut dyn Meter> {
+        (**self).meter()
     }
 }

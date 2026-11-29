@@ -14,6 +14,7 @@ sake-crt.workspace = true
 sake-cpu.workspace = true
 sha2.workspace = true
 sake-wasm.workspace = true
+sake-meter.workspace = true
 jiff.workspace = true
 
 # ビルドの識別 (build.rs) のハッシュ。

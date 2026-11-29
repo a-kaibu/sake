@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt"]
+members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-prof"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -18,6 +18,7 @@ sake-ssa = { path = "crates/sake-ssa" }
 sake-testkit = { path = "crates/sake-testkit" }
 sake-guestbuild = { path = "crates/sake-guestbuild" }
 sake-crt = { path = "crates/sake-crt" }
+sake-meter = { path = "crates/sake-meter" }
 sake-harness = { path = "crates/sake-harness" }
 sake = { path = "crates/sake" }
 sake-wasm = { path = "crates/sake-wasm" }

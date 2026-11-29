@@ -87,6 +87,51 @@ mod node {
         assert_eq!(number(&translated.metrics, "first_calls"), number(&translated.metrics, "translated"));
     }
 
+    /// node/prof.mjs で計測した V8 の実行は、計測しない実行と同じ出力・終了コード・命令の数になり、
+    /// 書いた記録 ("sake-prof 1") は閉じ忘れが無く、ゲストの命令を全て一度ずつ数え、V8 の読み込みと
+    /// 初回呼び出し・Win32 API・kome の操作・ゲストの関数の枠を持つ。参照実行器でも同じ。
+    #[test]
+    fn a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile() {
+        let dir = guests("profiled");
+        let plain = run(&dir, "headless.exe", false);
+        for (engine, extra) in [("translated", &[][..]), ("reference", &["--reference"][..])] {
+            let out = dir.join(format!("{engine}.sakeprof"));
+            let output = Command::new("node")
+                .arg(repository().join("node/prof.mjs"))
+                .arg(wasm())
+                .arg(dir.join("headless.exe"))
+                .arg(&dir)
+                .args(["-o", out.to_str().unwrap(), "--every", "2000", "--fresh-blocks"])
+                .args(extra)
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.code(), plain.code, "{engine}: {stderr}");
+            assert_eq!(output.stdout, plain.stdout, "{engine}");
+            let steps: u64 = stderr.split("記録を").nth(1).and_then(|rest| rest.split(" (").nth(1)).and_then(|rest| rest.split(" 命令").next()).unwrap().parse().unwrap();
+            assert_eq!(steps, number(&plain.metrics, "steps"), "{engine}");
+            let text = std::fs::read_to_string(&out).unwrap();
+            let mut lines = text.lines();
+            assert_eq!(lines.next(), Some("sake-prof 1"));
+            assert!(lines.next().unwrap().starts_with("meta unbalanced=0 "), "{engine}: {text}");
+            let rows: Vec<(u64, &str)> = lines
+                .map(|line| {
+                    let (numbers, stack) = line.strip_prefix("row ").unwrap().split_once('\t').unwrap();
+                    (numbers.split(' ').nth(2).unwrap().parse().unwrap(), stack)
+                })
+                .collect();
+            assert_eq!(rows.iter().map(|(steps, _)| steps).sum::<u64>(), steps, "{engine}: 記録の命令の数");
+            let has = |name: &str| rows.iter().any(|(_, stack)| stack.split(';').any(|frame| frame == name));
+            for name in ["[段] 起動", "[段] 実行", "[API] kernel32!WriteFile", "[kome] grant"] {
+                assert!(has(name), "{engine}: {name} が無い");
+            }
+            assert!(rows.iter().any(|(_, stack)| stack.contains("[ゲスト] ")), "{engine}: ゲストの関数が無い");
+            if engine == "translated" {
+                assert!(has("[段] 読み込み(instantiate)") && has("[段] 持ち上げ(SSA)"), "{text}");
+            }
+        }
+    }
+
     /// ブロックの module のバイト列を毎回違えても (性能のゲートの測り方、V8 が機械語を使い回さない)、
     /// 出力は Windows 実機と同じで、読み込んだ module はどれも初回呼び出しを済ませ、全て返る。
     #[test]

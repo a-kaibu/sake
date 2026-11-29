@@ -1,0 +1,157 @@
+//! 読み方 (表・畳んだ連なり・比較・フレームグラフ) と引数の試験。
+
+use std::path::PathBuf;
+
+use proptest::prelude::*;
+use sake_meter::profile::{Meta, Profile, Row};
+
+use crate::cli::{Command, DEFAULT_EVERY, Engine, parse};
+use crate::flame::{escape, html, quote, tree_json};
+use crate::report::{OUTSIDE, Weight, diff, flat, folded, leaf, percent, signed, top, total};
+
+fn row(stack: &[&str], self_ns: u64, steps: u64) -> Row {
+    Row { stack: stack.iter().map(|name| (*name).to_owned()).collect(), self_ns, calls: 1, steps, alloc_bytes: 0, allocs: 0 }
+}
+
+fn sample() -> Profile {
+    Profile {
+        meta: Meta { unbalanced: 0, clock_reads: 10, read_cost_ns: 20, sampling: None },
+        rows: vec![
+            row(&[], 100, 0),
+            row(&["[段] 実行"], 300, 40),
+            row(&["[段] 実行", "[ゲスト] f"], 500, 60),
+            // 再帰: 同じ名前が二度現れても含む値は一度。
+            row(&["[段] 実行", "[ゲスト] f", "[ゲスト] f"], 100, 0),
+            row(&["[段] サービス", "[API] kernel32!Sleep"], 1000, 0),
+        ],
+    }
+}
+
+#[test]
+fn weights_are_read_back_by_name() {
+    for weight in Weight::ALL {
+        assert_eq!(Weight::from_name(weight.name()), Some(weight));
+    }
+    assert_eq!(Weight::from_name("cpu"), None);
+    assert_eq!(Weight::Time.show(1_234_567), "1.234ms");
+    assert_eq!(Weight::Bytes.show(1536), "1.5KiB");
+    assert_eq!(Weight::Steps.show(42), "42");
+}
+
+#[test]
+fn top_counts_own_and_cumulative_values_once_per_row() {
+    let profile = sample();
+    let table = flat(&profile, Weight::Time);
+    let find = |name: &str| table.iter().find(|row| row.name == name).unwrap().clone();
+    assert_eq!(table[0].name, "[API] kernel32!Sleep");
+    assert_eq!((find("[ゲスト] f").own, find("[ゲスト] f").cum), (600, 600));
+    assert_eq!((find("[段] 実行").own, find("[段] 実行").cum), (300, 900));
+    assert_eq!((find(OUTSIDE).own, find(OUTSIDE).cum), (100, 100));
+    assert_eq!(leaf(&profile.rows[0]), OUTSIDE);
+    assert_eq!(percent(1, 3), "33.3%");
+    assert_eq!(percent(1, 0), "0.0%");
+    assert_eq!(Weight::Calls.of(&profile.rows[1]), 1);
+    let text = top(&profile, Weight::Time, Some("ゲスト"), 10);
+    assert!(text.contains("[ゲスト] f") && !text.contains("[API]"), "{text}");
+    assert!(text.contains("時計を読んだ回数 10"), "{text}");
+    assert!(!text.contains("警告"));
+    let mut broken = profile.clone();
+    broken.meta.unbalanced = 2;
+    assert!(top(&broken, Weight::Time, None, 1).contains("警告: 閉じ忘れた枠が 2 個"));
+    assert_eq!(top(&profile, Weight::Steps, None, 1).lines().filter(|line| line.contains("[ゲスト] f")).count(), 1);
+}
+
+#[test]
+fn folded_stacks_keep_every_nonzero_row() {
+    let text = folded(&sample(), Weight::Steps);
+    assert_eq!(text, "[段] 実行 40\n[段] 実行;[ゲスト] f 60\n");
+    assert!(folded(&sample(), Weight::Time).starts_with(&format!("{OUTSIDE} 100\n")));
+}
+
+#[test]
+fn diff_shows_what_moved_between_two_profiles() {
+    let base = sample();
+    let mut new = sample();
+    new.rows[4].self_ns = 100;
+    new.rows.push(row(&["[段] 実行", "[段] 持ち上げ(SSA)"], 50, 0));
+    let text = diff(&base, &new, Weight::Time, 3);
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(lines[0].contains("旧 0.002ms → 新 0.001ms (-0.000ms)") || lines[0].contains("-0.000ms"), "{text}");
+    assert!(lines[2].contains("[API] kernel32!Sleep") && lines[2].contains("-0.000ms"), "{text}");
+    assert!(lines[3].contains("[段] 持ち上げ(SSA)") || lines[3].contains("[段] サービス"), "{text}");
+    assert_eq!(signed(Weight::Steps, -5), "-5");
+    assert_eq!(signed(Weight::Steps, 5), "+5");
+}
+
+#[test]
+fn the_flame_graph_holds_every_frame_and_no_raw_markup() {
+    assert_eq!(quote("a\"b<\\>&\n"), "\"a\\u0022b\\u003c\\u005c\\u003e\\u0026\\u000a\"");
+    assert_eq!(escape("<a&b>"), "&lt;a&amp;b&gt;");
+    let json = tree_json(&sample());
+    assert!(json.starts_with("{\"n\":\"全体\",\"v\":[2000,100,0,0,5]"), "{json}");
+    let mut profile = sample();
+    profile.rows.push(row(&["[ゲスト] </script><b>"], 1, 0));
+    let page = html(&profile, "題 <x>");
+    assert!(page.contains("<title>題 &lt;x&gt;</title>"));
+    assert!(!page.contains("</script><b>"), "名前が script を閉じてしまう");
+    for name in ["[段] 実行", "[ゲスト] f", "[API] kernel32!Sleep"] {
+        assert!(page.contains(name), "{name}");
+    }
+    assert!(!page.contains("@TREE@") && !page.contains("@NOTES@") && !page.contains("@WEIGHTS@") && !page.contains("@TITLE@"));
+}
+
+#[test]
+fn the_command_line_is_read_and_refused_with_reasons() {
+    let args = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
+    assert_eq!(
+        parse(args("run game.exe")),
+        Ok(Command::Run { exe: PathBuf::from("game.exe"), out: PathBuf::from("sake.sakeprof"), engine: Engine::Optimizing, every: core::num::NonZeroU64::new(DEFAULT_EVERY), root: None, steps: None })
+    );
+    assert_eq!(
+        parse(args("run game.exe -o a.sakeprof --engine reference --no-guest --root r --steps 9")),
+        Ok(Command::Run { exe: PathBuf::from("game.exe"), out: PathBuf::from("a.sakeprof"), engine: Engine::Reference, every: None, root: Some(PathBuf::from("r")), steps: Some(9) })
+    );
+    assert_eq!(parse(args("top a --by steps --kind API -n 5")), Ok(Command::Top { profile: PathBuf::from("a"), by: Weight::Steps, kind: Some("API".to_owned()), rows: 5 }));
+    assert_eq!(parse(args("flame a.sakeprof")), Ok(Command::Flame { profile: PathBuf::from("a.sakeprof"), out: PathBuf::from("a.html"), title: None }));
+    assert_eq!(parse(args("diff a b")), Ok(Command::Diff { base: PathBuf::from("a"), new: PathBuf::from("b"), by: Weight::Time, rows: 30 }));
+    assert_eq!(parse(args("folded a --by bytes")), Ok(Command::Folded { profile: PathBuf::from("a"), by: Weight::Bytes }));
+    for (bad, why) in [
+        ("", "知らないコマンド: "),
+        ("run", "実行ファイルがありません"),
+        ("run a --every 0", "--every の値 0"),
+        ("run a --every 5 --no-guest", "一緒に使えない"),
+        ("run a --engine v8", "--engine の値 v8"),
+        ("top a --kind cpu", "--kind の値 cpu"),
+        ("top a --by cpu", "--by の値 cpu"),
+        ("top a -o x", "top では -o を使えない"),
+        ("diff a", "新の記録がありません"),
+        ("folded a b", "余分な引数: b"),
+        ("top a --what", "知らない選択肢: --what"),
+        ("top a -n", "-n の値がありません"),
+        ("pprof a", "知らないコマンド: pprof"),
+    ] {
+        let error = parse(args(bad)).unwrap_err();
+        assert!(error.contains(why), "{bad}: {error}");
+    }
+    assert!(parse(Vec::new()).unwrap_err().contains("コマンドがありません"));
+}
+
+proptest! {
+    /// どんな記録でも、自分だけの値の和は全体の値で、含む値は自分だけの値より小さくなく、全体を超えない。
+    #[test]
+    fn any_profile_keeps_its_total_in_the_table(rows in proptest::collection::vec((proptest::collection::vec(0u8..4, 0..4), 0u64..1_000_000), 0..30)) {
+        let names = ["[段] 実行", "[ゲスト] f", "[API] a!b", "[kome] grant"];
+        let rows = rows.into_iter().map(|(stack, ns)| Row { stack: stack.into_iter().map(|at| names[usize::from(at)].to_owned()).collect(), self_ns: ns, calls: 1, steps: 0, alloc_bytes: 0, allocs: 0 }).collect();
+        let profile = Profile { meta: Meta::default(), rows };
+        let whole = total(&profile, Weight::Time);
+        let table = flat(&profile, Weight::Time);
+        prop_assert_eq!(table.iter().map(|row| row.own).sum::<u64>(), whole);
+        for row in &table {
+            prop_assert!(row.own <= row.cum && row.cum <= whole);
+        }
+        // 木の根は全体の値を持つ。
+        let json = tree_json(&profile);
+        let prefix = format!("{{\"n\":\"全体\",\"v\":[{whole},");
+        prop_assert!(json.starts_with(&prefix));
+    }
+}

@@ -15,7 +15,7 @@ use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, End, Exception, Unsupported};
 use crate::host::{Host, InputEvent, Output};
-use crate::mem::{Backings, Memory};
+use crate::mem::Backings;
 use crate::pe;
 use crate::win::error::{
     STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_DIVIDE_BY_ZERO,
@@ -24,13 +24,16 @@ use crate::win::error::{
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Outgoing, Windows};
+use sake_meter::{Frame, KomeOp, Phase};
 
 mod executor;
 mod flight;
 mod io;
+mod metered;
 mod options;
+mod sample;
 
-pub use executor::{Executor, Reference};
+pub use executor::{Executor, Metered, Reference};
 pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, Options, Outcome, Program, Speakers, CodePage};
 use flight::InFlight;
 use crate::session::{Pause, Slice, Wait};
@@ -75,6 +78,8 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     /// 次の出来事を待たずに返した ([`Wait::Return`])。次に回すとき、まず時計を進める
     /// ([`Wait::Sleep`] で待った後と同じ順にする)。
     returned_idle: bool,
+    /// プロファイラーの標本が戻り先を探す、置いたイメージの基底と大きさ (数が変わったら読み直す)。
+    images: Vec<(u32, u32)>,
 }
 
 /// 出力の渡し方。
@@ -237,8 +242,12 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             options,
             delivery,
             returned_idle: false,
+            images: Vec::new(),
         };
-        match runtime.start(image, program) {
+        let open = runtime.enter(Frame::Phase(Phase::Start));
+        let started = runtime.start(image, program);
+        runtime.leave(open);
+        match started {
             Ok(win) => Ok((runtime, win)),
             Err(end) => Err(runtime.abandon(end)),
         }
@@ -254,7 +263,12 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 変える: win.files, win.winmm
     /// - 順序: ホストの資源を返してから取消を求め、出力を渡す
     pub(crate) fn stop(mut self, win: &mut Windows, end: End) -> Stopped<H> {
+        let open = self.enter(Frame::Phase(Phase::Finish));
         win.release_host(&mut self.env());
+        self.leave(open);
+        if let Some(meter) = self.executor.meter() {
+            win.name_images(meter);
+        }
         self.abandon(end)
     }
 
@@ -371,11 +385,14 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 前: なし
     /// - 拒む: kome の失敗なら `End`
     /// - 後: kome の時刻をホストの時刻まで進め、期限が残ったかを覚える
-    /// - 変える: self.behind, self.host, self.kernel
-    /// - 失敗: 変えうる self.host, self.kernel — 時刻を読んだ後で進める途中で止まる
+    /// - 変える: self.behind, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn advance(&mut self) -> Result<(), End> {
         let now = self.host.now();
-        self.behind = self.kernel.advance(now)?.more();
+        let open = self.enter(Frame::Kome(KomeOp::Advance));
+        let advanced = self.kernel.advance(now);
+        self.leave(open);
+        self.behind = advanced?.more();
         Ok(())
     }
 
@@ -410,12 +427,21 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             self.advance()?;
         }
         loop {
-            self.flush();
-            if let Some(end) = self.drain(win)? {
+            self.output();
+            let open = self.enter(Frame::Phase(Phase::Effects));
+            let drained = self.drain(win);
+            self.leave(open);
+            if let Some(end) = drained? {
                 return Ok(Next::Ended(end));
             }
-            self.collect(win)?;
-            self.inputs(win)?;
+            let open = self.enter(Frame::Phase(Phase::Collect));
+            let collected = self.collect(win);
+            self.leave(open);
+            collected?;
+            let open = self.enter(Frame::Phase(Phase::Inputs));
+            let delivered = self.inputs(win);
+            self.leave(open);
+            delivered?;
             if self.kernel.pending_effects() > 0 {
                 continue;
             }
@@ -429,7 +455,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             if self.steps >= self.options.step_limit {
                 return Ok(Next::Ended(End::StepLimit));
             }
-            self.flush();
+            self.output();
             if let Delivery::Hold(limit) = self.delivery
                 && self.held.len() >= limit.get()
             {
@@ -438,9 +464,12 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             if left == 0 {
                 return Ok(Next::Paused(Pause::Budget));
             }
-            match self.kernel.grant(WORKER)? {
+            let open = self.enter(Frame::Kome(KomeOp::Grant));
+            let granted = self.kernel.grant(WORKER);
+            self.leave(open);
+            match granted? {
                 Some(permit) => left = left.saturating_sub(self.slice(win, permit)?),
-                None => match self.idle(slice.wait)? {
+                None => match self.idled(slice.wait)? {
                     Idle::Advanced => {}
                     Idle::Until(until) => {
                         self.returned_idle = true;
@@ -461,7 +490,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 処理の途中で止まる
     fn drain(&mut self, win: &mut Windows) -> Result<Option<End>, End> {
-        while let Some(effect) = self.kernel.poll_effect() {
+        while let Some(effect) = self.poll_effect() {
             match effect {
                 // 実行器は実行権を返してから互換層を呼ぶので、中断を求められる実行は残っていない。
                 Effect::Interrupt { .. } | Effect::ObjectReclaimed { .. } => {}
@@ -526,11 +555,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let thread = permit.thread();
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
-        let (ran, broken, fault) = {
-            let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region);
-            let ran = self.executor.run(&mut cpu, &mut memory, GATE, budget);
-            (ran, memory.broken(), memory.fault())
-        };
+        let (ran, broken, fault) = self.execute(win, thread, &mut cpu, budget);
         let ran = ran.map_err(|broken| End::Broken(Broken::Executor(broken)))?;
         if let Some(broken) = broken {
             return Err(End::Broken(Broken::Memory(broken)));
@@ -548,16 +573,22 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         };
         // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
         // 拒否された実行権は取り戻さない。
-        let fate = self
-            .kernel
-            .relinquish(permit, stop, Budget::new(ran.steps))
-            .map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
+        let open = self.enter(Frame::Kome(KomeOp::Relinquish));
+        let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps));
+        self.leave(open);
+        let fate = fate.map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
         self.advance()?;
         match fate {
             ThreadFate::Ready | ThreadFate::Exited(_) => return Ok(ran.steps),
             ThreadFate::Servicing => {}
         }
         let steps = ran.steps;
+        let frame = match ran.exit {
+            Exit::Gate(addr) => win.gate_frame(addr),
+            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => Frame::Phase(Phase::Exception),
+        };
+        let service = self.enter(Frame::Phase(Phase::Service));
+        let open = self.enter(frame);
         let mut env = self.env();
         let serviced = match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
@@ -571,6 +602,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 Err(End::Unsupported(Unsupported::Instruction { eip: unsupported.eip, bytes }))
             }
         };
+        self.leave(open);
+        self.leave(service);
         serviced.map(|()| steps)
     }
 
@@ -581,8 +614,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 前: なし
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 次の出来事の時刻が無ければ (眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定でまだ来ていなければその時刻を返す。他はその時刻まで眠って時刻を進める
-    /// - 変える: self.behind, self.host, self.kernel
-    /// - 失敗: 変えうる self.host, self.kernel — 眠った後で進める途中で止まる
+    /// - 変える: self.behind, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn idle(&mut self, wait: Wait) -> Result<Idle, End> {
         let queued = self.inputs.front().map(|(at, _)| *at);
         let candidates = [self.kernel.next_deadline(), self.host.next_ready(), self.host.next_input(), queued];
@@ -606,12 +639,12 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 前: なし
     /// - 拒む: 回収の後の知らせ、資源の漏れ、終了コードの無い回収なら内部の不変条件の違反
     /// - 後: 残りの解放の知らせを受け取ってから、kome と実体と要求とハンドルが全て空であることを確かめ、終わり方を返す
-    /// - 変える: self.backings, self.kernel
-    /// - 失敗: 変えうる self.backings, self.kernel — 知らせを受け取った後で漏れが分かる
+    /// - 変える: self.backings, self.executor, self.kernel
+    /// - 失敗: 変えうる self.backings, self.executor, self.kernel — 知らせを受け取った後で漏れが分かる (計測器は知らせの枠を閉じる)
     /// - 順序: 解放の知らせを全て受け取ってから数える
     fn finish(&mut self, win: &Windows) -> Result<End, End> {
         // 解放の知らせを全て受け取ってから数える。
-        while let Some(effect) = self.kernel.poll_effect() {
+        while let Some(effect) = self.poll_effect() {
             match effect {
                 Effect::BackingReclaimed { backing } => {
                     self.backings.remove(backing);

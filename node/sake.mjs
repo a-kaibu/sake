@@ -410,19 +410,27 @@ export class Sake {
 
   // 実行ファイル `exe` を実行する。`translate` なら翻訳したブロックを V8 で動かす。
   // `bench` なら、ゲストの標準出力の BENCH-WAIT の行に答えてクリックする (sake::host::bench)。
-  run(exe, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", bench = false } = {}) {
+  // `record` なら、プロファイラーの記録 ("sake-prof 1" の形の文字列) を結果の `record` に返す。`every` は
+  // ゲストの呼び出しの連なりの標本の間隔 (命令の数。0n なら取らない)。
+  run(exe, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", bench = false, record = false, every = 10_000n } = {}) {
     this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
     this.peakBytes = this.liveBytes;
     this.resetRunMetrics();
     const started = process.hrtime.bigint();
-    const code = this.exports.sake_run(translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0, bench ? 1 : 0);
+    const flags = [translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0, bench ? 1 : 0];
+    const code = record ? this.exports.sake_run_profiled(...flags, every) : this.exports.sake_run(...flags);
     const runNanos = process.hrtime.bigint() - started;
     const report = Object.fromEntries(this.output().trim().split("\n").map((line) => {
       const space = line.indexOf(" ");
       return [line.slice(0, space), line.slice(space + 1)];
     }));
+    let profile;
+    if (record) {
+      this.exports.sake_profile();
+      profile = this.output();
+    }
     return {
-      code: code >>> 0, report,
+      code: code >>> 0, report, record: profile,
       counts: { memory: Number(report.memory_calls ?? 0), helper: Number(report.helper_calls ?? 0), ...this.counts },
       runNanos, engineBytes: this.peakBytes, memoryBytes: this.memory.buffer.byteLength,
       loadNanos: this.loadNanos, loadReadNanos: this.loadReadNanos, loadCompileNanos: this.loadCompileNanos,
