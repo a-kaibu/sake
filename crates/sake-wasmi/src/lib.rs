@@ -115,6 +115,11 @@ struct WasmiRegion {
 
 impl WasmiRegion {
     /// 領域の `at` から `len` バイトの、`env.guest` の中の範囲。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `REGION_AT + at` から `len` バイトが `env.guest` の外へ出る (番地があふれるのも含む) なら `None`
+    /// - 後: `env.guest` の中の `REGION_AT + at` から `len` バイトの範囲
     fn span(shared: &Shared, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
         let start = usize::try_from(REGION_AT.checked_add(at)?).ok()?;
         let end = start.checked_add(len)?;
@@ -170,10 +175,22 @@ impl Region for WasmiRegion {
 }
 
 /// `value` を i32 として読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `value` が i32 でなければ wasmi の誤り
+/// - 後: `value` の i32
+/// - 失敗: 何も変えない
 fn int(value: &Val) -> Result<i32, Error> {
     value.i32().ok_or_else(|| Error::new("i32 でない引数"))
 }
 
+/// # 契約
+/// - 前: `import` は算術の import (Load と Store でない) @caller
+/// - 拒む: 引数が i32 でない、引数か結果が多すぎる、または helpers が受け付けなければ wasmi の誤り
+/// - 後: `results` に helpers の答えを i32 で入れる
+/// - 変える: results
+/// - 失敗: 変えうる results — 引数の数を確かめる前に読んだ分は入れないが、helpers が答えた後の誤りは無い。引数か結果の数で拒めば results は前のまま
 fn arith(import: Import, params: &[Val], results: &mut [Val]) -> Result<(), Error> {
     let mut args = [0i32; helpers::MAX_ARGS];
     for (slot, value) in args.iter_mut().zip(params) {
@@ -189,6 +206,11 @@ fn arith(import: Import, params: &[Val], results: &mut [Val]) -> Result<(), Erro
     Ok(())
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 引数が二つの i32 でない、または長さが負なら wasmi の誤り
+/// - 後: 常に `Err`。引数が正しければ中断の誤り (`Access`: 読みか書きか、番地、長さ) で呼び出しを止める
+/// - 失敗: 何も変えない
 fn suspend(load: bool, params: &[Val]) -> Result<(), Error> {
     let [addr, len] = params else { return Err(Error::new("メモリの import の引数の数")) };
     let len = u32::try_from(int(len)?).map_err(|_| Error::new("負の長さ"))?;
@@ -206,6 +228,12 @@ struct Parts {
 
 /// 新しい Store と、内容が `guest_bytes` (`env.guest` の先頭から) の `env.guest` と、import を全て
 /// 定義した linker。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: wasmi が記憶・表・つなぎの module・import を作れない、または `guest_bytes` の頁の数が u32 に収まらなければ失敗
+/// - 後: 新しい Store、内容が `guest_bytes` の `env.guest` (少なくとも `REGION_AT` バイト)、空のつなぎの表、全ての import を定義した linker
+/// - 失敗: 何も変えない
 fn build(guest_bytes: &[u8]) -> Result<Parts, Failure> {
     let engine = wasmi::Engine::default();
     let mut store = Store::new(&engine, ());
@@ -255,6 +283,12 @@ impl Wasmi {
     /// # Errors
     ///
     /// wasmi が記憶や import を作れない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: wasmi が記憶や import を作れなければ失敗
+    /// - 後: 何も読み込んでいない、つないでいない実行器 @test(baseline_blocks_with_the_fast_path_run_the_same)
+    /// - 失敗: 何も変えない @test(baseline_blocks_with_the_fast_path_run_the_same)
     pub fn new() -> Result<Wasmi, Failure> {
         let Parts { engine, linker, memory, links, shared } = build(&[])?;
         Ok(Wasmi { engine, linker, shared: Rc::new(RefCell::new(shared)), memory, links, linked: Vec::new(), broken: false, live: 0, held: 0 })
@@ -263,6 +297,13 @@ impl Wasmi {
 
     /// Store を作り直す (読み込んだ module を全て解放する)。ゲストのメモリの領域の内容は写して残し、
     /// 領域 ([`Engine::region`]) は新しい Store を見る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: Store を借りられない、または新しい Store を作れなければ失敗
+    /// - 後: 新しい Store の上に作り直し、ゲストのメモリの領域の内容を写して残す。読み込んだ数・持つバイト数・つなぎは 0
+    /// - 変える: self.engine, self.linker, self.memory, self.links, self.linked, self.broken, self.live, self.held, self.shared
+    /// - 失敗: 何も変えない
     fn rebuild(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let bytes = shared.guest.data(&shared.store).to_vec();
@@ -275,20 +316,49 @@ impl Wasmi {
     }
 
     /// 状態の記憶の `at` から `out` の長さだけ読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: Store を借りられない、または状態の記憶の外へ出るなら失敗
+    /// - 後: `out` に状態の記憶の `at` からの `out` の長さを読む
+    /// - 変える: out
+    /// - 失敗: 何も変えない
     fn state_read(&self, at: u32, out: &mut [u8]) -> Result<(), Failure> {
         let shared = self.shared.try_borrow().map_err(|_| Failure::State)?;
         let at = usize::try_from(at).map_err(|_| Failure::State)?;
-        self.memory.read(&shared.store, at, out).map_err(|_| Failure::State)
+        let end = at.checked_add(out.len()).ok_or(Failure::State)?;
+        // 範囲を先に確かめ、失敗では `out` に書かない。
+        let bytes = self.memory.data(&shared.store).get(at..end).ok_or(Failure::State)?;
+        out.copy_from_slice(bytes);
+        Ok(())
     }
 
     /// 状態の記憶の `at` から `data` を書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: Store を借りられない、または状態の記憶の外へ出るなら失敗
+    /// - 後: 状態の記憶の `at` から `data` を書く
+    /// - 変える: self.shared
+    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)
     fn state_write(&self, at: u32, data: &[u8]) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let at = usize::try_from(at).map_err(|_| Failure::State)?;
-        self.memory.write(&mut shared.store, at, data).map_err(|_| Failure::State)
+        let end = at.checked_add(data.len()).ok_or(Failure::State)?;
+        let store = &mut shared.store;
+        // 範囲を先に確かめ、失敗では何も書かない。
+        let Some(bytes) = self.memory.data_mut(store).get_mut(at..end) else { return Err(Failure::State) };
+        bytes.copy_from_slice(data);
+        Ok(())
     }
 
     /// 状態の記憶の `at` からの 4 バイト。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 状態の記憶の `at` から 4 バイトを読めなければ失敗
+    /// - 後: 状態の記憶の `at` からの 4 バイト (リトルエンディアン)
+    /// - 失敗: 何も変えない
     fn word(&self, at: u32) -> Result<u32, Failure> {
         let mut bytes = [0; 4];
         self.state_read(at, &mut bytes)?;
@@ -298,6 +368,13 @@ impl Wasmi {
     /// 速い経路の表の写しを `env.guest` の先頭へ書く。ブロックは呼び出しの間これを引く。表が無い、
     /// 項目の数が違う、または表の領域がこの実行器の領域でなければ、何も載っていない表
     /// ([`abi::NEVER_TABLE`]) にする (全てのアクセスが遅い経路を通る)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: Store を借りられない、または `env.guest` が表の写しより短ければ失敗
+    /// - 後: `env.guest` の先頭に `bus` の速い経路の表の写しを書く。使えない表なら何も載っていない表
+    /// - 変える: self.shared
+    /// - 失敗: 変えうる self.shared — 借りるだけで、表の写しの範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)
     fn copy_table<B: Backing>(&self, bus: &B) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let Shared { store, guest } = &mut *shared;
@@ -312,6 +389,12 @@ impl Wasmi {
     }
 
     /// 受け渡しの領域の長さ `len` の範囲 (領域の外へ出るなら失敗)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `len` が受け渡しの領域より長ければ失敗
+    /// - 後: `len` (usize)
+    /// - 失敗: 何も変えない
     fn scratch_len(len: u32) -> Result<usize, Failure> {
         let len = usize::try_from(len).map_err(|_| Failure::State)?;
         if len > usize::try_from(abi::SCRATCH_BYTES).map_err(|_| Failure::State)? {
@@ -323,6 +406,14 @@ impl Wasmi {
     /// 中断したアクセスにゲストのメモリで答え、`store` の結果を返す。書き込みは、状態の記憶の
     /// [`RUNNING`] が指すブロック (入口のブロック `code` か、`chain` につないだブロック) に照らす。
     /// 見張った頁を書いたら、その場でつなぎを全て外して `unlinked` を立てる。
+    ///
+    /// # 契約
+    /// - 前: 呼び出しが中断したところで、Store を借りていない @caller
+    /// - 拒む: 受け渡しの領域を越える長さ、状態の記憶を読み書きできない、走っているブロックが分からない、表を写せない、またはつなぎを外せなければ失敗
+    /// - 後: 読みなら `bus` から読んだ値を受け渡しの領域に置き、失敗の有無 (0 か 1) を返す。書きなら受け渡しの領域の値を `bus` へ書き、`Stored` の番号を返す。見張った頁を書けばつなぎを全て外して `out.unlinked` を立てる。アクセスの失敗は `out.fault` に入れる
+    /// - 変える: bus, out.fault, out.unlinked, self.linked, self.links, self.shared
+    /// - 失敗: 変えうる bus, out.fault, out.unlinked, self.linked, self.links, self.shared — `bus` へ書いた後に状態の記憶や表で失敗しうる。呼び出しは止まり、上は実行器ごと誤りとして扱う
+    /// - 順序: `bus` への書き込みは、見張った書き込みの数を比べる前に一度だけ
     fn answer<B: Backing>(&mut self, access: Access, bus: &mut B, code: Running, chain: &Chain, out: &mut Out) -> Result<i32, Failure> {
         let mut buffer = vec![0; Wasmi::scratch_len(access.len)?];
         let word = matches!(access.len, 1 | 2 | 4);
@@ -355,12 +446,27 @@ impl Wasmi {
     }
 
     /// 速い経路で外れて遅い経路で答えた 1・2・4 バイトのアクセスの頁を表に載せ、写しを書き直す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 表の写しを書けなければ失敗
+    /// - 後: `addr` の頁を `bus` の速い経路の表に載せ、写しを書き直す
+    /// - 変える: bus, self.shared
+    /// - 失敗: 変えうる bus — 表に載せた後に写しを書けないことがある。表は正しく、写しが古いだけ
+    /// - 順序: 表に載せてから写す
     fn missed<B: Backing>(&self, bus: &mut B, addr: u32, write: bool) -> Result<(), Failure> {
         bus.missed(addr, write);
         self.copy_table(bus)
     }
 
     /// つなぎの表の置いた欄を全て空にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: Store を借りられない、またはつなぎの表の欄を空にできなければ失敗
+    /// - 後: つなぎの表の置いた欄を全て空にし、置いた欄の並びを空にする
+    /// - 変える: self.linked, self.links, self.shared
+    /// - 失敗: 変えうる self.linked, self.links — 並びは先に空にするので、空にしきれなかった欄が表に残りうる。上は以後の呼び出しを全て失敗にする (`broken`)
     fn clear(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         for slot in core::mem::take(&mut self.linked) {

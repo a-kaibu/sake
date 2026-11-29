@@ -1,5 +1,4 @@
 # まだ契約を書き終えていないファイル。sake-lint の contracts が、書き終えたファイルを外すよう求める (減るだけの一覧)。
-crates/sake-wasmi/src/lib.rs
 crates/sake/src/compat.rs
 crates/sake/src/end.rs
 crates/sake/src/guest.rs
