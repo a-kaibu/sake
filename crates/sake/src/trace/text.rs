@@ -7,6 +7,7 @@
 //! step-limit <命令の数の上限>
 //! limits <kome の資源の上限>
 //! speakers <virtual|none>
+//! codepage <932|1252>
 //! <やり取り>...
 //! end <終わり方>
 //! steps <実行した命令の数>
@@ -44,7 +45,7 @@ use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
 use crate::host::{Button, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Scan, StorageError, Stream, Transfer, Vk};
-use crate::run::Speakers;
+use crate::run::{CodePage, Speakers};
 
 /// 記録をテキストにする。
 #[must_use]
@@ -57,6 +58,7 @@ pub fn write(trace: &Trace) -> String {
     let _ = writeln!(out, "step-limit {}", header.step_limit);
     let _ = writeln!(out, "limits {}", header.limits);
     let _ = writeln!(out, "speakers {}", header.speakers.name());
+    let _ = writeln!(out, "codepage {}", header.code_page.name());
     for event in &trace.events {
         out.push_str(&line(event));
         out.push('\n');
@@ -488,6 +490,8 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     let limits = field(&mut lines, "limits")?.1.to_owned();
     let (line, speakers) = field(&mut lines, "speakers")?;
     let speakers = Speakers::from_name(speakers).ok_or(ReplayError::Format { line, reason: "音の出力装置の名前でない" })?;
+    let (line, code_page) = field(&mut lines, "codepage")?;
+    let code_page = CodePage::from_name(code_page).ok_or(ReplayError::Format { line, reason: "コードページの番号でない" })?;
     let mut events = Vec::new();
     let end = loop {
         let (at, text) = lines.next().ok_or(ReplayError::Format { line: 0, reason: "終わり方の行が無い" })?;
@@ -501,5 +505,5 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     if let Some((at, _)) = lines.next() {
         return Err(ReplayError::Format { line: at.saturating_add(1), reason: "命令の数の後に行がある" });
     }
-    Ok(Trace { header: Header { runtime, image, step_limit, limits, speakers }, events, end, steps })
+    Ok(Trace { header: Header { runtime, image, step_limit, limits, speakers, code_page }, events, end, steps })
 }

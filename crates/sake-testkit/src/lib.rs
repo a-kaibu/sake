@@ -306,6 +306,15 @@ pub const KEYBOARD_GOLDEN: &[u8] = include_bytes!("../../../guest/keyboard.golde
 /// キーボードの配列のゲストの終了コード。
 pub const KEYBOARD_EXIT: u32 = 42;
 
+/// 既定の ANSI コードページのゲスト (`guest/acp.c`)。
+pub const ACP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/acp.exe"));
+
+/// 既定の ANSI コードページのゲストが Windows 実機で書く標準出力。
+pub const ACP_GOLDEN: &[u8] = include_bytes!("../../../guest/acp.golden");
+
+/// 既定の ANSI コードページのゲストの終了コード。
+pub const ACP_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

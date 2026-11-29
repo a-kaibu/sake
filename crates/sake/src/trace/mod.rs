@@ -27,7 +27,7 @@ use sha2::{Digest, Sha256};
 
 use crate::end::End;
 use crate::host::{FileToken, Host, HostPath, WallClock, InputEvent, OpenHow, Opened, StorageError, Stream, Transfer};
-use crate::run::{Options, Outcome, Program, Reference, Speakers, run_program};
+use crate::run::{CodePage, Options, Outcome, Program, Reference, Speakers, run_program};
 
 /// 記録の形式の版。
 pub const FORMAT: &str = "sake-trace 2";
@@ -188,6 +188,8 @@ pub struct Header {
     pub limits: String,
     /// 音の出力装置。
     pub speakers: Speakers,
+    /// 既定の ANSI コードページ。
+    pub code_page: CodePage,
 }
 
 impl Header {
@@ -195,10 +197,10 @@ impl Header {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: ランタイムの revision、イメージの値、命令の上限、資源の上限、音の装置の記録の形 @test(any_recorded_run_replays_the_same)
+    /// - 後: ランタイムの revision、イメージの値、命令の上限、資源の上限、音の装置、コードページの記録の形 @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub fn new(program: Program<'_>, options: Options) -> Header {
-        Header { runtime: runtime(), image: image_hash(program), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers }
+        Header { runtime: runtime(), image: image_hash(program), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers, code_page: options.code_page }
     }
 
     /// 記録した設定。kome の資源の上限は既定の値だけを記録から戻せる (それ以外は、再生する側が
@@ -210,7 +212,7 @@ impl Header {
     /// - 後: 記録した設定 (資源の上限は既定の値) @test(any_recorded_run_replays_the_same)
     /// - 失敗: 何も変えない @test(another_image_or_setting_or_runtime_is_refused)
     pub fn options(&self) -> Result<Options, ReplayError> {
-        let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT, speakers: self.speakers };
+        let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT, speakers: self.speakers, code_page: self.code_page };
         if format!("{:?}", options.limits) == self.limits { Ok(options) } else { Err(ReplayError::Options) }
     }
 }

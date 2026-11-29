@@ -1,0 +1,10 @@
+acp: start
+acp=0x000004e4 error=0x000004d2
+acp.max=0x00000001
+cpinfo.acp=0x00000001 error=0x000004d2
+cpinfo.acp.same=0x00000001
+cpinfo.thread_acp=0x00000001 error=0x000004d2
+cpinfo.thread_acp.same=0x00000001
+lead.acp.81=0x00000000 error=0x000004d2
+lead.acp.41=0x00000000 error=0x000004d2
+acp: exit

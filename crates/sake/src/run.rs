@@ -27,7 +27,7 @@ mod io;
 mod options;
 
 pub use executor::{Executor, Reference};
-pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, Options, Outcome, Program, Speakers};
+pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, Options, Outcome, Program, Speakers, CodePage};
 use flight::InFlight;
 use crate::session::{Pause, Slice, Wait};
 
@@ -262,8 +262,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
 
     fn start(&mut self, image: pe::Image, program: Program<'_>) -> Result<Windows, End> {
         self.advance()?;
-        let speakers = self.options.speakers;
-        Windows::start(&mut self.env(), image, program, speakers)
+        let (speakers, code_page) = (self.options.speakers, self.options.code_page);
+        Windows::start(&mut self.env(), image, program, speakers, code_page)
     }
 
     /// 終わるか、`slice` の命令を実行し終えるか、出力が溜まるか、(`slice.wait` が

@@ -3,8 +3,8 @@
 //!
 //! 変換するのはコードページ 932 だけで、表と関数の約束は Windows 実機の出力 (guest/cp932.golden)
 //! から決めた。他のコードページは、実機で有無と `CPINFO` を測ったものだけを `GetCPInfo` が答え、
-//! 無いと測ったものは ERROR_INVALID_PARAMETER にする。既定のコードページの名前 (CP_ACP など) は
-//! 機械の設定で変わり、sake の値をまだ決めていないので扱わない。
+//! 無いと測ったものは ERROR_INVALID_PARAMETER にする。CP_ACP と CP_THREAD_ACP は実行の設定の既定の
+//! ANSI コードページ ([`crate::run::CodePage`]、`GetACP` の値) を指す。CP_OEMCP と CP_MACCP は扱わない。
 //!
 //! 引数の誤りの順 (実機): コードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は
 //! どれも ERROR_INVALID_PARAMETER で、フラグの誤り (ERROR_INVALID_FLAGS) より先に調べる。
@@ -21,7 +21,8 @@ use crate::guest::Va;
 use cp932::{Encoded, Invalid};
 
 /// コードページの関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
+    api!("kernel32", "GetACP", get_acp, 0),
     api!("kernel32", "MultiByteToWideChar", multi_byte_to_wide_char, 6),
     api!("kernel32", "WideCharToMultiByte", wide_char_to_multi_byte, 8),
     api!("kernel32", "IsDBCSLeadByteEx", is_dbcs_lead_byte_ex, 2),
@@ -30,8 +31,10 @@ pub static APIS: [Api; 4] = [
 
 /// 変換するコードページ。
 const CP932: u32 = 932;
-/// 既定のコードページの名前 (CP_ACP・CP_OEMCP・CP_MACCP・CP_THREAD_ACP)。
-const DEFAULT_PAGES: [u32; 4] = [0, 1, 2, 3];
+/// 既定の ANSI コードページの名前 (CP_ACP・CP_THREAD_ACP)。
+const ANSI_PAGES: [u32; 2] = [0, 3];
+/// 扱わない既定のコードページの名前 (CP_OEMCP・CP_MACCP)。
+const OTHER_PAGES: [u32; 2] = [1, 2];
 
 /// `MB_PRECOMPOSED`。
 const MB_PRECOMPOSED: u32 = 0x1;
@@ -65,18 +68,19 @@ pub(crate) struct PageInfo {
 
 include!(concat!(env!("OUT_DIR"), "/pages_table.rs"));
 
-/// `code_page` を引く。既定のコードページの名前と、測っていない番号は扱わない。
+/// `code_page` を引く (CP_ACP と CP_THREAD_ACP は `acp`)。CP_OEMCP・CP_MACCP と、測っていない番号は扱わない。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 既定のコードページの名前 (0..=3) と、実機で測っていない番号は `Unsupported`
+/// - 拒む: CP_OEMCP・CP_MACCP と、実機で測っていない番号は `Unsupported`
 /// - 後: 932、測った他のコードページの CPINFO、無いと測った番号のどれか @test(the_default_host_matches_windows)
-fn page(api: &'static str, code_page: u32) -> Result<Page, End> {
+fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
+    let code_page = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
     if code_page == CP932 {
         return Ok(Page::Cp932);
     }
-    if DEFAULT_PAGES.contains(&code_page) {
-        return Err(unsupported(api, "既定のコードページの名前 (CP_ACP・CP_OEMCP・CP_MACCP・CP_THREAD_ACP)"));
+    if OTHER_PAGES.contains(&code_page) {
+        return Err(unsupported(api, "CP_OEMCP・CP_MACCP"));
     }
     match PAGES.iter().find(|(number, _)| *number == code_page) {
         Some((_, Some(info))) => Ok(Page::Measured(info)),
@@ -91,12 +95,24 @@ fn page(api: &'static str, code_page: u32) -> Result<Page, End> {
 /// - 前: なし
 /// - 拒む: `page` の拒むものと、測った 932 以外のコードページは `Unsupported`
 /// - 後: 932 なら真、実機に無いと測った番号なら偽 @test(the_default_host_matches_windows)
-fn convertible(api: &'static str, code_page: u32) -> Result<bool, End> {
-    match page(api, code_page)? {
+fn convertible(api: &'static str, code_page: u32, acp: u32) -> Result<bool, End> {
+    match page(api, code_page, acp)? {
         Page::Cp932 => Ok(true),
         Page::Missing => Ok(false),
         Page::Measured(_) => Err(unsupported(api, "932 以外のコードページの変換")),
     }
+}
+
+/// 既定の ANSI コードページ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 実行の設定の既定の ANSI コードページ (932 か 1252) @test(the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn get_acp(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(win.code_page.number()))
 }
 
 /// 入力の長さ (`-1` は終わりの 0 まで、終わりの 0 を含む)。
@@ -263,7 +279,7 @@ fn multi_byte_to_wide_char(
     const API: &str = "MultiByteToWideChar";
     let wide_room = wide_len.cast_signed();
     let invalid_parameter = text == 0 || text_len == 0 || wide_room < 0 || (wide == 0 && wide_room > 0);
-    if !convertible(API, code_page)? || invalid_parameter {
+    if !convertible(API, code_page, win.code_page.number())? || invalid_parameter {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     // MB_PRECOMPOSED (0x1) と MB_USEGLYPHCHARS (0x4) は、実機で 932 のどの 1・2 バイトの列も変えなかった。
@@ -318,7 +334,7 @@ fn wide_char_to_multi_byte(
     const API: &str = "WideCharToMultiByte";
     let text_room = text_len.cast_signed();
     let invalid_parameter = wide == 0 || wide_len == 0 || text_room < 0 || (text == 0 && text_room > 0);
-    if !convertible(API, code_page)? || invalid_parameter {
+    if !convertible(API, code_page, win.code_page.number())? || invalid_parameter {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     let best_fit = match flags {
@@ -428,12 +444,15 @@ fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<
 /// - 失敗: 変えうる env — 最後のエラーコードを書いた後の kome の失敗
 fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, byte]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IsDBCSLeadByteEx";
-    if !convertible(API, code_page)? {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
-    }
     // 引数は BYTE で、上位のバイトは呼ぶ側の残りなので読まない。
     let [byte, ..] = byte.to_le_bytes();
-    Ok(Reply::Return(if cp932::is_lead(byte) { TRUE } else { FALSE }))
+    let lead = match page(API, code_page, win.code_page.number())? {
+        Page::Cp932 => cp932::is_lead(byte),
+        // 測った CPINFO の LeadByte の範囲 (0 と 0 の組で終わる)。
+        Page::Measured(info) => info.lead_byte.as_chunks::<2>().0.iter().take_while(|[low, high]| *low != 0 || *high != 0).any(|[low, high]| (*low..=*high).contains(&byte)),
+        Page::Missing => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE),
+    };
+    Ok(Reply::Return(if lead { TRUE } else { FALSE }))
 }
 
 /// # 契約
@@ -444,7 +463,7 @@ fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page
 /// - 失敗: 変えうる env — CPINFO を書けなければ止める
 fn get_cp_info(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, info]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetCPInfo";
-    let found = match page(API, code_page)? {
+    let found = match page(API, code_page, win.code_page.number())? {
         Page::Cp932 => &CP932_INFO,
         Page::Measured(info) => info,
         Page::Missing => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE),

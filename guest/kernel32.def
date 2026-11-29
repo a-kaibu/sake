@@ -54,3 +54,4 @@ FileTimeToSystemTime@8
 LoadLibraryA@4
 FreeLibrary@4
 GetProcAddress@8
+GetACP@0

@@ -13,6 +13,57 @@ pub struct Options {
     pub limits: Limits,
     /// 音の出力装置 (ゲストの waveOutGetNumDevs と waveOutOpen が見る)。
     pub speakers: Speakers,
+    /// 既定の ANSI コードページ (ゲストの GetACP と CP_ACP が見る)。
+    pub code_page: CodePage,
+}
+
+/// ゲストから見える既定の ANSI コードページ (機械の地域の設定)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CodePage {
+    /// 932 (日本語、Shift_JIS)。日本語の作品のため既定にする。
+    #[default]
+    Japanese,
+    /// 1252 (西欧。CI の Windows 実機と同じ)。
+    Western,
+}
+
+impl CodePage {
+    /// コードページの番号。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 932 か 1252 @test(the_default_host_matches_windows)
+    #[must_use]
+    pub const fn number(self) -> u32 {
+        match self {
+            CodePage::Japanese => 932,
+            CodePage::Western => 1252,
+        }
+    }
+
+    /// 記録の形の名前 (番号の十進)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録の形の名前 (`from_name` で戻る) @test(any_recorded_run_replays_the_same)
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            CodePage::Japanese => "932",
+            CodePage::Western => "1252",
+        }
+    }
+
+    /// 記録の形の名前から。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 知らない名前なら `None`
+    /// - 後: その名前のコードページ (`name` の逆) @test(any_recorded_run_replays_the_same)
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<CodePage> {
+        [CodePage::Japanese, CodePage::Western].into_iter().find(|page| page.name() == name)
+    }
 }
 
 /// ゲストから見える音の出力装置。
@@ -53,7 +104,7 @@ impl Speakers {
 
 impl Default for Options {
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual, code_page: CodePage::Japanese }
     }
 }
 

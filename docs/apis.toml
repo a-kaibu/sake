@@ -1433,7 +1433,7 @@ name = "MultiByteToWideChar"
 args = 6
 contract = "コードページ 932 だけを変換する。表 (1 バイト、先頭のバイト 81..9F・E0..FC と続きのバイトの全ての組) と変換できない列の扱いは Windows 実機の出力 guest/cp932.golden から作る: フラグ無しでは変換できない 1 バイト A0・FD・FE・FF は U+F8F0..U+F8F3、変換できない組は U+30FB (続きのバイトが 00 なら先頭のバイトだけを U+30FB にして 00 から読み直す)、先頭のバイトだけで終わる列は U+30FB。MB_ERR_INVALID_CHARS では変換できない列で 0 と ERROR_NO_UNICODE_TRANSLATION (それまでの文字は書いてある)。MB_PRECOMPOSED・MB_USEGLYPHCHARS は 932 の列を変えず、MB_COMPOSITE は実機の表の通りに濁点・半濁点などを分ける (列の最後の文字が入れ物の境目にかかれば入る方だけを書いて成功)。長さ -1 は終わりの 0 まで (0 を含めて数える)。出力の長さ 0 は要る数を返す。足りない入れ物は書ける分を書いて 0 と ERROR_INSUFFICIENT_BUFFER (入れ物が埋まって列が残れば、次の文字が変換できなくても先に足りない)。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。実機で測った誤ったフラグ (0x10・0x20・0x40・0x80・0x100・0x80000000) は 0 と ERROR_INVALID_FLAGS。成功では最後のエラーを変えない。"
 unsupported = [
-    "既定のコードページの名前 (CP_ACP・CP_OEMCP・CP_MACCP・CP_THREAD_ACP)",
+    "CP_OEMCP・CP_MACCP",
     "実機で測っていないコードページ",
     "932 以外のコードページの変換",
     "実機で測っていないフラグ",
@@ -1451,7 +1451,7 @@ name = "WideCharToMultiByte"
 args = 8
 contract = "コードページ 932 だけを変換する。UTF-16 を一単位ずつ (サロゲートの組も一つずつ) 実機の表で変換し、表に無い文字は既定の文字 (lpDefaultChar の最初のバイト、NULL なら '?') にする。フラグ無しと WC_DEFAULTCHAR は似た文字に置き換え (例 U+00E9 → 'e')、WC_NO_BEST_FIT_CHARS は置き換えない。lpUsedDefaultChar には、書いた (大きさを問うなら数えた) 文字に既定の文字があったかを書く (足りずに書かなかった文字は数えない)。長さ -1 は終わりの 0 まで。出力の長さ 0 は要るバイト数を返す。足りない入れ物は入る文字まで書いて (2 バイトの文字を分けない) 0 と ERROR_INSUFFICIENT_BUFFER。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。実機で測った誤ったフラグ (0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
 unsupported = [
-    "既定のコードページの名前 (CP_ACP・CP_OEMCP・CP_MACCP・CP_THREAD_ACP)",
+    "CP_OEMCP・CP_MACCP",
     "実機で測っていないコードページ",
     "932 以外のコードページの変換",
     "実機で測っていないフラグ",
@@ -1467,25 +1467,24 @@ verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc
 module = "kernel32"
 name = "IsDBCSLeadByteEx"
 args = 2
-contract = "コードページ 932 の先頭のバイト (81..9F・E0..FC) なら TRUE、他は FALSE。引数の上位のバイトは読まない。実機に無いと測ったコードページは FALSE と ERROR_INVALID_PARAMETER。"
+contract = "コードページ 932 の先頭のバイト (81..9F・E0..FC) なら TRUE、他は FALSE。測った他のコードページは CPINFO の LeadByte の範囲。CP_ACP・CP_THREAD_ACP は GetACP のコードページ。引数の上位のバイトは読まない。実機に無いと測ったコードページは FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = [
-    "既定のコードページの名前 (CP_ACP・CP_OEMCP・CP_MACCP・CP_THREAD_ACP)",
+    "CP_OEMCP・CP_MACCP",
     "実機で測っていないコードページ",
-    "932 以外のコードページの変換",
 ]
-verified = ["cp932.golden: lead.00, lead.40, lead.80, lead.c0, api.lead.bad_code_page"]
+verified = ["cp932.golden: lead.00, lead.40, lead.80, lead.c0, api.lead.bad_code_page", "acp.golden: lead.acp.81, lead.acp.41"]
 
 [[api]]
 module = "kernel32"
 name = "GetCPInfo"
 args = 2
-contract = "932 と、実機で測った他のコードページ (437・850・936・949・950・1252・20932・65001) は、実機と同じ MaxCharSize・DefaultChar・LeadByte を書いて TRUE (構造の詰め物の 2 バイトは書かない)。実機に無いと測った番号 (42・12345) は FALSE と ERROR_INVALID_PARAMETER。"
+contract = "CP_ACP・CP_THREAD_ACP は GetACP のコードページ。932 と、実機で測った他のコードページ (437・850・936・949・950・1252・20932・65001) は、実機と同じ MaxCharSize・DefaultChar・LeadByte を書いて TRUE (構造の詰め物の 2 バイトは書かない)。実機に無いと測った番号 (42・12345) は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = [
-    "既定のコードページの名前 (CP_ACP・CP_OEMCP・CP_MACCP・CP_THREAD_ACP)",
+    "CP_OEMCP・CP_MACCP",
     "実機で測っていないコードページ",
     "読めない・書けないメモリ",
 ]
-verified = ["cp932.golden: cpinfo, api.page.002a, api.page.01b5, api.page.03a8, api.page.04e4, api.page.3039, api.page.fde9, api.cpinfo.bad_code_page"]
+verified = ["cp932.golden: cpinfo, api.page.002a, api.page.01b5, api.page.03a8, api.page.04e4, api.page.3039, api.page.fde9, api.cpinfo.bad_code_page", "acp.golden: cpinfo.acp, cpinfo.acp.same, cpinfo.thread_acp, cpinfo.thread_acp.same"]
 
 [[api]]
 module = "kernel32"
@@ -1734,3 +1733,11 @@ args = 6
 contract = "ToAsciiEx と同じ文字を UTF-16 の一文字で書いて 1 (後ろは書かない)、ならなければ書かずに 0。"
 unsupported = ["印", "長さ 0 の場所", "256 以上の仮想キー", "読めないキーの状態", "書けない場所"]
 verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5"]
+
+[[api]]
+module = "kernel32"
+name = "GetACP"
+args = 0
+contract = "実行の設定の既定の ANSI コードページ (既定は 932、CI の実機と比べるときは 1252)。最後のエラーは変えない。"
+unsupported = []
+verified = ["acp.golden: acp, acp.max"]

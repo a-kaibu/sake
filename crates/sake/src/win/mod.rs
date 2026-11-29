@@ -341,6 +341,8 @@ pub struct Windows {
     image_base: u32,
     /// 実行ファイルに資源のディレクトリがある。
     image_resources: bool,
+    /// 既定の ANSI コードページ。
+    code_page: crate::run::CodePage,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
@@ -396,7 +398,7 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
-    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
@@ -428,6 +430,7 @@ impl Windows {
             exception: None,
             image_base: 0,
             image_resources: false,
+            code_page,
             tls: None,
             sections: BTreeMap::new(),
             mutexes: mutex::Mutexes::default(),
