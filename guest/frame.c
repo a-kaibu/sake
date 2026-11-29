@@ -29,6 +29,8 @@ IMPORT BOOL WINAPI AdjustWindowRectEx(RECT *rect, DWORD style, BOOL menu, DWORD 
 IMPORT BOOL WINAPI AdjustWindowRect(RECT *rect, DWORD style, BOOL menu);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
+IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
+IMPORT BOOL WINAPI ScreenToClient(HWND hwnd, POINT *point);
 
 #define CW_USEDEFAULT ((int)0x80000000)
 #define WS_CAPTION 0x00C00000u
@@ -153,6 +155,36 @@ static int on_screen(const RECT *rect) {
     return rect->left >= 0 && rect->top >= 0 && rect->left < GetSystemMetrics(0) && rect->top < GetSystemMetrics(1);
 }
 
+/* クライアントの左上と右下の ClientToScreen。置いたウィンドウは画面の座標、他はウィンドウの左上からの差。 */
+static void screen_points(const char *name, HWND window, const RECT *frame, const RECT *client, int placed) {
+    POINT corners[2];
+    DWORD i;
+    corners[0].x = 0;
+    corners[0].y = 0;
+    corners[1].x = client->right;
+    corners[1].y = client->bottom;
+    put(name);
+    for (i = 0; i < 2; i++) {
+        POINT back;
+        put_value(i == 0 ? " screen.ok" : " screen.end.ok", (DWORD)ClientToScreen(window, &corners[i]));
+        back = corners[i];
+        put_value(" client.ok", (DWORD)ScreenToClient(window, &back));
+        put(" ");
+        put_hex((DWORD)back.x);
+        put(",");
+        put_hex((DWORD)back.y);
+        if (!placed) {
+            corners[i].x -= frame->left;
+            corners[i].y -= frame->top;
+        }
+        put(" ");
+        put_hex((DWORD)corners[i].x);
+        put(",");
+        put_hex((DWORD)corners[i].y);
+    }
+    put("\r\n");
+}
+
 static void rects(const char *name, HWND window, int placed) {
     RECT frame;
     RECT client;
@@ -170,6 +202,7 @@ static void rects(const char *name, HWND window, int placed) {
     }
     put_rect(" client", &client);
     put("\r\n");
+    screen_points(name, window, &frame, &client, placed);
     put(name);
     put_value(" style", (DWORD)GetWindowLongA(window, GWL_STYLE));
     put_value(" ex_style", (DWORD)GetWindowLongA(window, GWL_EXSTYLE));
@@ -181,6 +214,7 @@ void entry(void) {
     HINSTANCE instance;
     HWND window;
     RECT rect;
+    POINT point;
 
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("frame: start\r\n");
@@ -195,6 +229,10 @@ void entry(void) {
     metric("metric.cycaption", 4);
     metric("metric.cxfixedframe", 7);
     metric("metric.cyfixedframe", 8);
+    metric("metric.cxicon", 11);
+    metric("metric.cyicon", 12);
+    metric("metric.cxcursor", 13);
+    metric("metric.cycursor", 14);
     metric("metric.cymenu", 15);
     metric("metric.cxmin", 28);
     metric("metric.cymin", 29);
@@ -261,6 +299,17 @@ void entry(void) {
     SetLastError(MARK);
     put_value("rect.gone", (DWORD)GetWindowRect(window, &rect));
     put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    point.x = 7;
+    point.y = 9;
+    put_value("screen.gone", (DWORD)ClientToScreen(window, &point));
+    put_value(" back", (DWORD)ScreenToClient(window, &point));
+    put_value(" error", GetLastError());
+    put(" ");
+    put_hex((DWORD)point.x);
+    put(",");
+    put_hex((DWORD)point.y);
     put("\r\n");
     SetLastError(MARK);
     put_value("client.gone", (DWORD)GetClientRect(window, &rect));

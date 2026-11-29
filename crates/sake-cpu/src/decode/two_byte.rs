@@ -22,6 +22,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
     }
     Ok(match opcode {
         0x0B => Op::Trap(Trap::InvalidOpcode),
+        0xA2 => Op::Cpuid,
         0x1F => {
             let (_, rm) = modrm(cur, seg)?;
             let _ = rm.place(wide);
@@ -105,7 +106,8 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
         | 0x0C..=0x1E
         | 0x20..=0x3F
         | 0x50..=0x7F
-        | 0xA0..=0xA2
+        | 0xA0
+        | 0xA1
         | 0xA6..=0xAA
         | 0xAE
         | 0xB2

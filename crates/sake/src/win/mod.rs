@@ -28,6 +28,9 @@ mod process;
 mod resource;
 mod seek;
 mod slots;
+mod heap;
+mod semaphore;
+mod priority;
 pub mod sync;
 mod threading;
 mod threads;
@@ -397,6 +400,8 @@ pub struct Windows {
     user: user::User,
     /// GDI のオブジェクト。
     gdi: gdi::Gdi,
+    /// プロセスのヒープ。
+    heap: heap::Heap,
     /// 開いた音の出力装置。
     winmm: winmm::Winmm,
     /// COM のオブジェクトの領域。
@@ -492,6 +497,7 @@ impl Windows {
             modules: Vec::new(),
             user: user::User::default(),
             gdi: gdi::Gdi::default(),
+            heap: heap::Heap::default(),
             winmm: winmm::Winmm::new(speakers),
             com: com::Com::default(),
             ddraw: ddraw::Ddraw::default(),

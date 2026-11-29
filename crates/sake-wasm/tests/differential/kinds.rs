@@ -52,10 +52,11 @@ fn kind(op: &Op) -> &'static str {
         Op::Trap(_) => "Trap",
         Op::Into => "Into",
         Op::X87(_) => "X87",
+        Op::Cpuid => "Cpuid",
     }
 }
 
-const KINDS: usize = 41;
+const KINDS: usize = 42;
 
 #[test]
 fn the_generator_reaches_every_kind_of_instruction() {

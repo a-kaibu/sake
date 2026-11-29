@@ -530,6 +530,8 @@ pub enum Op {
     Into,
     /// x87 の命令。
     X87(x87::X87),
+    /// CPUID: EAX の番号の CPU の機能の表を EAX・EBX・ECX・EDX へ書く (sake-cpu の決まった表)。
+    Cpuid,
 }
 
 /// 命令の読み書きが、他の CPU から一つの不可分な操作に見えるか。

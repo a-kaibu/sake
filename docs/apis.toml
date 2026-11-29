@@ -76,7 +76,7 @@ name = "CloseHandle"
 args = 1
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "スレッドが待っている mutex を閉じる"]
-verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close"]
+verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close"]
 
 [[api]]
 module = "kernel32"
@@ -120,9 +120,9 @@ verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex"]
 module = "kernel32"
 name = "WaitForSingleObject"
 args = 2
-contract = "イベントとスレッドと mutex を待つ。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
+contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
 unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ"]
-verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total"]
+verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait"]
 
 [[api]]
 module = "kernel32"
@@ -234,7 +234,7 @@ verified = ["window.golden: iswindow"]
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+contract = "WM_NCCREATE と WM_SETTEXT は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
     "上に挙げていない WM_USER より下のメッセージ",
     "資源の番号の題名",
@@ -250,7 +250,7 @@ unsupported = [
     "測っていない拡張の様式の枠",
     "WS_BORDER か WS_DLGFRAME の片方だけの枠",
 ]
-verified = ["window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)"]
+verified = ["window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext"]
 
 [[api]]
 module = "user32"
@@ -449,17 +449,17 @@ verified = ["input.golden: translate"]
 module = "user32"
 name = "GetDC"
 args = 1
-contract = "呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。CS_OWNDC のクラスのウィンドウは、いつもウィンドウの持つ一つの DC を返す (選んだものと原点は残る)。"
-unsupported = ["画面の DC (hWnd が NULL)", "無いウィンドウ", "別のスレッドのウィンドウ"]
-verified = ["gui.golden: pixels.show, direct.pixel", "owndc.golden: own.dc, own.again.same, own.after_release.same, own.brush.kept, own.origin.x, own.origin.y, own.after_paint.same, plain.dc, plain.distinct"]
+contract = "hWnd が NULL なら画面 (1024x768、32 ビット) の DC を返す (描くことは扱わない)。呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。CS_OWNDC のクラスのウィンドウは、いつもウィンドウの持つ一つの DC を返す (選んだものと原点は残る)。"
+unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ"]
+verified = ["screen.golden: screen, release", "gui.golden: pixels.show, direct.pixel", "owndc.golden: own.dc, own.again.same, own.after_release.same, own.brush.kept, own.origin.x, own.origin.y, own.after_paint.same, plain.dc, plain.distinct"]
 
 [[api]]
 module = "user32"
 name = "ReleaseDC"
 args = 2
-contract = "GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
+contract = "hWnd が NULL の画面の DC は消して 1 を返す。GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
 unsupported = ["BeginPaint の DC", "別のウィンドウの DC", "GetDC で得ていない DC"]
-verified = ["gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second"]
+verified = ["screen.golden: release", "gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second"]
 
 [[api]]
 module = "user32"
@@ -497,10 +497,8 @@ verified = ["gui.golden: update, update.again, apart.update"]
 module = "gdi32"
 name = "CreateCompatibleDC"
 args = 1
-contract = "画面と互換のメモリ DC を作る。選んでいるのは 1×1 の白黒ビットマップ、ブラシは WHITE_BRUSH、原点は 0, 0、clip は無い。"
-unsupported = [
-    "画面以外の DC と互換の DC",
-]
+contract = "画面 (NULL)、画面の DC かウィンドウの DC と互換のメモリ DC を作る (どれも 32 ビットの画面の形式)。選んでいるのは 1×1 の白黒ビットマップ、ブラシは WHITE_BRUSH、原点は 0, 0、clip は無い。"
+unsupported = ["メモリ DC と互換の DC", "DC でないハンドル"]
 verified = ["gdi.golden: dc.ok, select.old, brush.previous"]
 
 [[api]]
@@ -543,6 +541,7 @@ unsupported = [
     "別の DC に選んであるビットマップ",
     "選べないハンドル",
     "ウィンドウの DC へのビットマップ",
+    "画面と同じ形式のビットマップ",
 ]
 verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept"]
 
@@ -562,7 +561,7 @@ verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again
 module = "gdi32"
 name = "GetObjectA"
 args = 3
-contract = "DIB セクションの BITMAP (24 バイト) を書いて 24 を返す。高さは向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ。"
+contract = "DIB セクションの BITMAP (24 バイト) を書いて 24 を返す。CreateCompatibleBitmap の装置のビットマップは 32 ビット、行の幅は幅の 4 倍、bmBits は NULL。高さは向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ。"
 unsupported = [
     "既定の 1 ビットのビットマップ",
     "ビットマップ以外のオブジェクト",
@@ -570,7 +569,7 @@ unsupported = [
     "BITMAP 以外の大きさ (DIBSECTION など)",
     "書けない出力先",
 ]
-verified = ["gdi.golden: dib32, dib24, dib8"]
+verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap"]
 
 [[api]]
 module = "gdi32"
@@ -599,6 +598,7 @@ args = 6
 contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
+    "画面の DC への描画",
     "DC でないハンドル",
     "転送元を使う ROP",
     "負の幅か高さ",
@@ -614,6 +614,7 @@ args = 9
 contract = "転送元の DC の論理の点からの矩形を、三項の ROP で転送先へ描いて TRUE。転送元は先に全て読む (同じ DIB の中で重なっても)。同じ形式 (8 ビットは同じ色表) なら生の画素のまま、違えば色を通し、8 ビットの転送先は最も近い色の番号にする。転送元を使わない ROP は PatBlt と同じ。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
+    "画面の DC への描画",
     "DC でないハンドル",
     "負の幅か高さ",
     "転送元を使う ROP で転送元の DC が NULL",
@@ -631,6 +632,7 @@ args = 4
 contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
+    "画面の DC への描画",
     "DC でないハンドル",
     "PALETTEINDEX・PALETTERGB の色",
     "色表が空の DIB",
@@ -644,6 +646,7 @@ args = 3
 contract = "点の色。32 ビットの上の 8 ビットと 16 ビットの上の 1 ビットは含めず、5 ビットは上の 3 ビットを下へ繰り返して広げる。8 ビットは色表を引く。面か clip の外は CLR_INVALID。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
+    "画面の DC への描画",
     "DC でないハンドル",
     "色表の外の番号の画素",
 ]
@@ -734,6 +737,7 @@ args = 3
 contract = "選んでいないブラシで論理の矩形を PATCOPY で塗って 1。DC のブラシは変わらない。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
+    "画面の DC への描画",
     "DC でないハンドル",
     "システムの色の番号のブラシ",
     "ブラシでないハンドル",
@@ -1771,9 +1775,9 @@ verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzer
 module = "user32"
 name = "GetSystemMetrics"
 args = 1
-contract = "96 DPI の 1024x768 の画面の値: SM_CXSCREEN・SM_CYSCREEN、SM_CXVSCROLL 17、SM_CYCAPTION 23、SM_CXBORDER・SM_CYBORDER 1、SM_CXFIXEDFRAME・SM_CYFIXEDFRAME 3、SM_CYMENU 20、SM_CXMIN・SM_CXMINTRACK 136、SM_CYMIN・SM_CYMINTRACK 39、SM_CXFRAME・SM_CYFRAME 4、SM_CXEDGE・SM_CYEDGE 2、SM_CXMAXTRACK・SM_CYMAXTRACK (画面 + 20)、SM_CXMAXIMIZED 1040・SM_CYMAXIMIZED 736、SM_CXPADDEDBORDER 4。負か 0x2003 より大きい番号は 0 と ERROR_INVALID_PARAMETER。スレッドの最初の呼び出しは最後のエラーを 0 にし、後は変えない。"
+contract = "96 DPI の 1024x768 の画面の値: SM_CXSCREEN・SM_CYSCREEN、SM_CXVSCROLL 17、SM_CYCAPTION 23、SM_CXBORDER・SM_CYBORDER 1、SM_CXFIXEDFRAME・SM_CYFIXEDFRAME 3、SM_CXICON・SM_CYICON・SM_CXCURSOR・SM_CYCURSOR 32、SM_CYMENU 20、SM_CXMIN・SM_CXMINTRACK 136、SM_CYMIN・SM_CYMINTRACK 39、SM_CXFRAME・SM_CYFRAME 4、SM_CXEDGE・SM_CYEDGE 2、SM_CXMAXTRACK・SM_CYMAXTRACK (画面 + 20)、SM_CXMAXIMIZED 1040・SM_CYMAXIMIZED 736、SM_CXPADDEDBORDER 4。負か 0x2003 より大きい番号は 0 と ERROR_INVALID_PARAMETER。スレッドの最初の呼び出しは最後のエラーを 0 にし、後は変えない。"
 unsupported = ["測っていない番号"]
-verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.again, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative"]
+verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.again, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cxicon, metric.cyicon, metric.cxcursor, metric.cycursor, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative"]
 
 [[api]]
 module = "user32"
@@ -1838,3 +1842,210 @@ contract = "見えるウィンドウは TRUE、隠れたウィンドウは FALSE
 unsupported = ["無いウィンドウ"]
 verified = ["sdlwindow.golden: created, shown, foreground"]
 
+[[api]]
+module = "gdi32"
+name = "CreateCompatibleBitmap"
+args = 3
+contract = "画面かウィンドウの DC と互換の、32 ビットの装置のビットマップを作ってハンドルを返す (DeleteObject で消す。GetObjectA と GetDIBits で形を読む)。"
+unsupported = ["メモリ DC と互換のビットマップ", "DC でないハンドル", "正でない大きさ"]
+verified = ["screen.golden: compatible, delete"]
+
+[[api]]
+module = "gdi32"
+name = "GetDIBits"
+args = 7
+contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。"
+unsupported = ["DC でないハンドル", "装置のビットマップ以外", "画素の読み出し", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO"]
+verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second"]
+
+[[api]]
+module = "gdi32"
+name = "GetDeviceGammaRamp"
+args = 2
+contract = "赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書いて TRUE (最後のエラーは変えない)。"
+unsupported = ["DC でないハンドル", "書けない出力先"]
+verified = ["screen.golden: gamma, gamma.error, gamma.identity, gamma.ramp"]
+
+[[api]]
+module = "user32"
+name = "EnumDisplaySettingsA"
+args = 3
+contract = "画面の設定は 1024x768・32 ビット・60 Hz の一つ。ENUM_CURRENT_SETTINGS と番号 0 は DEVMODEA の dmSize (156)・dmDriverExtra (0)・dmFields (0x5C0000) と dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。番号 1 からは何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation。"
+unsupported = ["NULL 以外の装置名"]
+verified = ["screen.golden: current, mode, mode.end"]
+
+[[api]]
+module = "user32"
+name = "CreateCursor"
+args = 7
+contract = "AND と XOR の白黒の面 (行は 2 バイトの境) を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation。"
+unsupported = ["正でない大きさ", "尽きたカーソルのハンドル"]
+verified = ["cursor.golden: big, big.error, small, distinct"]
+
+[[api]]
+module = "user32"
+name = "DestroyCursor"
+args = 1
+contract = "作ったカーソルを消して TRUE (今のカーソルでも消し、GetCursor は NULL になる)。無いカーソルと NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+unsupported = []
+verified = ["cursor.golden: destroy.big, destroy.big.again, destroy.current, get.destroyed, destroy.null"]
+
+[[api]]
+module = "user32"
+name = "GetCursor"
+args = 0
+contract = "呼んだスレッドの今のカーソル。始めは NULL。"
+unsupported = []
+verified = ["cursor.golden: initial, get.big, get.small, get.null"]
+
+[[api]]
+module = "user32"
+name = "SetCursor"
+args = 1
+contract = "呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。"
+unsupported = ["作っていないカーソル"]
+verified = ["cursor.golden: set.big, set.small, set.null, set.small.again, set.null.again"]
+
+[[api]]
+module = "user32"
+name = "PtInRect"
+args = 3
+contract = "点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation。"
+unsupported = []
+verified = ["cursor.golden: pt.inside, pt.left_top, pt.right, pt.bottom, pt.left_out, pt.above, pt.empty, pt.null"]
+
+[[api]]
+module = "user32"
+name = "ClientToScreen"
+args = 2
+contract = "点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
+unsupported = []
+verified = ["frame.golden: sdl, placed, screen.gone"]
+
+[[api]]
+module = "user32"
+name = "ScreenToClient"
+args = 2
+contract = "点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
+unsupported = []
+verified = ["frame.golden: sdl, placed, screen.gone"]
+
+[[api]]
+module = "user32"
+name = "IsZoomed"
+args = 1
+contract = "ウィンドウは最大化できないので FALSE。"
+unsupported = ["無いウィンドウ"]
+verified = ["sdlwindow.golden: zoomed, zoomed.again"]
+
+[[api]]
+module = "user32"
+name = "GetParent"
+args = 1
+contract = "親も持ち主も持つウィンドウは作れないので、あるウィンドウには NULL (最後のエラーは変えない)。無いウィンドウは NULL と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = []
+verified = ["sdlwindow.golden: parent, parent.gone"]
+
+[[api]]
+module = "user32"
+name = "SetWindowTextA"
+args = 2
+contract = "WM_SETTEXT (0、文字列) だけを送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["別のスレッドのウィンドウ"]
+verified = ["sdlwindow.golden: settext"]
+
+[[api]]
+module = "winmm"
+name = "joyGetNumDevs"
+args = 0
+contract = "ドライバの扱える番号の数 16 (ジョイスティックは一つもつながっていない)。"
+unsupported = []
+verified = ["joystick.golden: count"]
+
+[[api]]
+module = "winmm"
+name = "joyGetPosEx"
+args = 2
+contract = "何も書かず、16 より小さい番号は JOYERR_UNPLUGGED (167)、他は JOYERR_PARMS (165)。"
+unsupported = []
+verified = ["joystick.golden: joy00, joy15, outside, small.pos"]
+
+[[api]]
+module = "winmm"
+name = "joyGetDevCapsA"
+args = 3
+contract = "何も書かず JOYERR_PARMS (165)。"
+unsupported = []
+verified = ["joystick.golden: joy00, joy15, outside, small.caps"]
+
+[[api]]
+module = "kernel32"
+name = "GetProcessHeap"
+args = 0
+contract = "プロセスのヒープのハンドル (いつも同じ)。"
+unsupported = []
+verified = ["heap.golden: heap, heap.same"]
+
+[[api]]
+module = "kernel32"
+name = "HeapAlloc"
+args = 3
+contract = "8 バイトの境の、少なくとも要求の大きさのブロックを返す (大きさ 0 も別のブロック。HEAP_ZERO_MEMORY なら中身は 0。最後のエラーは変えない)。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
+unsupported = ["プロセスのヒープ以外", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"]
+verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.zero, empty, empty.distinct, huge, huge.error, many.alloc"]
+
+[[api]]
+module = "kernel32"
+name = "HeapReAlloc"
+args = 4
+contract = "ブロックを伸縮して先頭を返す。縮めればその場、伸ばせば後ろが空いていればその場で、他は新しいブロックへ前の中身を写す。HEAP_ZERO_MEMORY なら伸ばした部分は 0。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY (前のブロックは残る)。"
+unsupported = ["プロセスのヒープ以外", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+verified = ["heap.golden: grown.kept, far, far.kept, far.align, shrunk.same, shrunk.kept, zeroed.grown, many.realloc, many.intact"]
+
+[[api]]
+module = "kernel32"
+name = "HeapFree"
+args = 3
+contract = "ブロックを解放して TRUE。NULL は何もせず TRUE (最後のエラーは変えない)。"
+unsupported = ["プロセスのヒープ以外", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+verified = ["heap.golden: free.null, free.null.error, free, free.error, many.free"]
+
+[[api]]
+module = "kernel32"
+name = "CreateSemaphoreA"
+args = 4
+contract = "最大の数が正で、始めの数が 0 から最大の数までなら、その数のセマフォのハンドルを返す (最後のエラーは 0)。他は NULL と ERROR_INVALID_PARAMETER。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
+unsupported = ["セキュリティ属性の指定", "名前つきのセマフォ"]
+verified = ["semaphore.golden: create, create.error, create.zero_max, create.over, create.negative, create.empty"]
+
+[[api]]
+module = "kernel32"
+name = "ReleaseSemaphore"
+args = 3
+contract = "数を増やして前の数を書き (NULL なら書かず) TRUE。正でない数は ERROR_INVALID_PARAMETER、最大を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでないハンドルは ERROR_INVALID_HANDLE で FALSE (前の数は書かない)。待っているスレッドを起こす。"
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+verified = ["semaphore.golden: release, release.full, release.over, release.zero, release.negative, release.event, release.thread"]
+
+[[api]]
+module = "kernel32"
+name = "GetCurrentThread"
+args = 0
+contract = "呼んだスレッドの疑似ハンドル 0xFFFFFFFE。"
+unsupported = []
+verified = ["semaphore.golden: thread.pseudo"]
+
+[[api]]
+module = "kernel32"
+name = "SetThreadPriority"
+args = 2
+contract = "疑似ハンドルかスレッドのハンドルで、THREAD_PRIORITY_IDLE・LOWEST・BELOW_NORMAL・NORMAL・ABOVE_NORMAL・HIGHEST・TIME_CRITICAL なら TRUE (sake の進め方は変わらない)。他の優先度は FALSE と ERROR_INVALID_PARAMETER、スレッドでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["semaphore.golden: thread.priority, priority.bad, priority.bad.error, priority.event, priority.event.error"]
+
+[[api]]
+module = "kernel32"
+name = "Sleep"
+args = 1
+contract = "0 は直ぐに戻る。INFINITE は戻らない。他は今からその時間の後まで呼んだスレッドを止める。"
+unsupported = []
+verified = ["semaphore.golden: woken.before, release.thread"]

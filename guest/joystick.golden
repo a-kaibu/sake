@@ -1,0 +1,22 @@
+joystick: start
+count=0x00000010
+joy00 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy01 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy02 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy03 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy04 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy05 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy06 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy07 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy08 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy09 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy10 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy11 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy12 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy13 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy14 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+joy15 pos=0x000000a7 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+outside pos=0x000000a5 info.size=0x00000034 info.flags=0x000000ff info.changed=0x00000000 caps=0x000000a5 caps.changed=0x00000000
+small.pos=0x000000a7
+small.caps=0x000000a5
+joystick: exit

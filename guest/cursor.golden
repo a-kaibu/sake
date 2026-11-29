@@ -1,0 +1,28 @@
+cursor: start
+initial=null
+big=0x00000001
+big.error=0x000004d2
+small=0x00000001
+distinct=0x00000001
+set.big=null
+get.big=big
+set.small=big
+get.small=small
+set.null=small
+get.null=null
+destroy.big=0x00000001 error=0x000004d2
+destroy.big.again=0x00000000 error=0x0000057a
+set.small.again=null
+destroy.current=0x00000001 error=0x000004d2
+get.destroyed=null
+set.null.again=null
+destroy.null=0x00000000 error=0x0000057a
+pt.inside=0x00000001
+pt.left_top=0x00000001
+pt.right=0x00000000
+pt.bottom=0x00000000
+pt.left_out=0x00000000
+pt.above=0x00000000
+pt.empty=0x00000000
+pt.null=0x00000000
+cursor: exit

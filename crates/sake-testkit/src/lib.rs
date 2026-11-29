@@ -360,6 +360,51 @@ pub const SDLWINDOW_GOLDEN: &[u8] = include_bytes!("../../../guest/sdlwindow.gol
 /// SDL 1.2 のウィンドウのゲストの終了コード。
 pub const SDLWINDOW_EXIT: u32 = 42;
 
+/// 画面の調べのゲスト (`guest/screen.c`)。
+pub const SCREEN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/screen.exe"));
+
+/// 画面の調べのゲストが Windows 実機で書く標準出力。
+pub const SCREEN_GOLDEN: &[u8] = include_bytes!("../../../guest/screen.golden");
+
+/// 画面の調べのゲストの終了コード。
+pub const SCREEN_EXIT: u32 = 42;
+
+/// カーソルのゲスト (`guest/cursor.c`)。
+pub const CURSOR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/cursor.exe"));
+
+/// カーソルのゲストが Windows 実機で書く標準出力。
+pub const CURSOR_GOLDEN: &[u8] = include_bytes!("../../../guest/cursor.golden");
+
+/// カーソルのゲストの終了コード。
+pub const CURSOR_EXIT: u32 = 42;
+
+/// ジョイスティックのゲスト (`guest/joystick.c`)。
+pub const JOYSTICK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/joystick.exe"));
+
+/// ジョイスティックのゲストが Windows 実機で書く標準出力。
+pub const JOYSTICK_GOLDEN: &[u8] = include_bytes!("../../../guest/joystick.golden");
+
+/// ジョイスティックのゲストの終了コード。
+pub const JOYSTICK_EXIT: u32 = 42;
+
+/// プロセスのヒープのゲスト (`guest/heap.c`)。
+pub const HEAP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/heap.exe"));
+
+/// プロセスのヒープのゲストが Windows 実機で書く標準出力。
+pub const HEAP_GOLDEN: &[u8] = include_bytes!("../../../guest/heap.golden");
+
+/// プロセスのヒープのゲストの終了コード。
+pub const HEAP_EXIT: u32 = 42;
+
+/// セマフォのゲスト (`guest/semaphore.c`)。
+pub const SEMAPHORE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/semaphore.exe"));
+
+/// セマフォのゲストが Windows 実機で書く標準出力。
+pub const SEMAPHORE_GOLDEN: &[u8] = include_bytes!("../../../guest/semaphore.golden");
+
+/// セマフォのゲストの終了コード。
+pub const SEMAPHORE_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

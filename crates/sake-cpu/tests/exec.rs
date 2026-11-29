@@ -203,4 +203,46 @@ fn fetching_past_the_end_of_memory_faults_as_execute() {
     let exit = step(&mut cpu, &mut ram).unwrap_err();
     assert!(matches!(exit, Exit::Fault(MemFault { access: Access::Execute, .. })), "{exit:?}");
 }
+
+/// CPUID は実装した命令だけを機能として名乗る: 名乗る FPU (FLD1) と CMOV (CMOVE) は解読でき、名乗らない
+/// TSC (RDTSC)・CX8 (CMPXCHG8B)・MMX (EMMS)・SSE (MOVAPS) は扱わない命令になる。番号 0 は最大の番号 1 と
+/// 製造者の名前、範囲の外の番号は番号 1 と同じ表。
+#[test]
+fn cpuid_reports_only_the_implemented_features() {
+    let run_cpuid = |leaf: u32| {
+        let mut ram = Ram::new(&[0x0F, 0xA2]);
+        let mut cpu = fresh();
+        cpu.set_reg(Reg::Eax, leaf);
+        cpu.set_reg(Reg::Ecx, 0x1234);
+        step(&mut cpu, &mut ram).unwrap();
+        assert_eq!(cpu.eip, BASE + 2);
+        [Reg::Eax, Reg::Ebx, Reg::Ecx, Reg::Edx].map(|reg| cpu.reg(reg))
+    };
+    let [max, ebx, ecx, edx] = run_cpuid(0);
+    assert_eq!(max, 1);
+    let vendor: Vec<u8> = [ebx, edx, ecx].iter().flat_map(|word| word.to_le_bytes()).collect();
+    assert_eq!(vendor, b"sake-cpu x86");
+    let [signature, _, features_ecx, features] = run_cpuid(1);
+    assert_eq!((signature >> 8 & 0xF, features_ecx), (6, 0));
+    for leaf in [2, 7, 0x8000_0000, 0x8000_0001, u32::MAX] {
+        assert_eq!(run_cpuid(leaf), run_cpuid(1), "番号 {leaf:#x}");
+    }
+    let decodes = |bytes: &[u8]| {
+        let mut ram = Ram::new(bytes);
+        let mut cpu = fresh();
+        !matches!(step(&mut cpu, &mut ram), Err(Exit::Unsupported(_)))
+    };
+    // (ビット, 名乗れば解読できる命令)
+    let checks: [(u32, &[u8]); 6] = [
+        (0, &[0xD9, 0xE8]),
+        (15, &[0x0F, 0x44, 0xC1]),
+        (4, &[0x0F, 0x31]),
+        (8, &[0x0F, 0xC7, 0x0E]),
+        (23, &[0x0F, 0x77]),
+        (25, &[0x0F, 0x28, 0xC1]),
+    ];
+    for (bit, bytes) in checks {
+        assert_eq!(features >> bit & 1 == 1, decodes(bytes), "EDX のビット {bit}");
+    }
+}
 }

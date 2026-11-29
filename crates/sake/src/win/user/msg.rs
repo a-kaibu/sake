@@ -105,6 +105,23 @@ pub(super) fn send_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd
 
 /// # 契約
 /// - 前: なし
+/// - 拒む: 別のスレッドのウィンドウなら `End`
+/// - 後: WM_SETTEXT (0、文字列) を送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+pub(super) fn set_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, text]: [u32; 2]) -> Result<Reply, End> {
+    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    if window.thread != at.thread {
+        return Err(unsupported("SetWindowTextA", "別のスレッドのウィンドウ"));
+    }
+    send(win, Hwnd(hwnd), super::defproc::WM_SETTEXT, Arg::Value(0), Arg::Value(text), Then::Result)
+}
+
+/// # 契約
+/// - 前: なし
 /// - 拒む: HWND_BROADCAST、または投函できないメッセージなら `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ積んで TRUE
 /// - 変える: env, win

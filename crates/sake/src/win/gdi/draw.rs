@@ -63,13 +63,14 @@ struct Target {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、既定の 1 ビットのビットマップを選んだ DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
+/// - 拒む: DC でない、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域
 /// - 失敗: 何も変えない
 fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     let dc = dc_of(win, api, handle)?;
     let pixels = match dc.surface {
         Surface::Bitmap(_) => Pixels::Guest(win.gdi.dib_of(&dc).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
+        Surface::Screen => return Err(unsupported(api, "画面の DC への描画")),
         Surface::Window(hwnd) => Pixels::Window { hwnd, layout: win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))? },
     };
     let mut clip = Region::rect(pixels.layout().bounds());

@@ -406,6 +406,56 @@ mod translated {
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
     }
 
+    /// 画面の縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
+    #[test]
+    fn the_screen_scenario_translated_matches_windows() {
+        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
+        let (outcome, seen, _) = same(sake_testkit::SCREEN, Behavior::default(), options, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::SCREEN_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SCREEN_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
+    /// カーソルの縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
+    #[test]
+    fn the_cursor_scenario_translated_matches_windows() {
+        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
+        let (outcome, seen, _) = same(sake_testkit::CURSOR, Behavior::default(), options, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::CURSOR_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::CURSOR_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
+    /// ジョイスティックの縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
+    #[test]
+    fn the_joystick_scenario_translated_matches_windows() {
+        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
+        let (outcome, seen, _) = same(sake_testkit::JOYSTICK, Behavior::default(), options, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::JOYSTICK_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::JOYSTICK_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
+    /// プロセスのヒープの縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
+    #[test]
+    fn the_heap_scenario_translated_matches_windows() {
+        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
+        let (outcome, seen, _) = same(sake_testkit::HEAP, Behavior::default(), options, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::HEAP_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::HEAP_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
+    /// セマフォの縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
+    #[test]
+    fn the_semaphore_scenario_translated_matches_windows() {
+        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
+        let (outcome, seen, _) = same(sake_testkit::SEMAPHORE, Behavior::default(), options, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::SEMAPHORE_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SEMAPHORE_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

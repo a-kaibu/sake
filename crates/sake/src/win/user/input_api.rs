@@ -11,7 +11,6 @@ use super::msg::{post, read_msg};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Hwnd, Message, Point};
 use crate::end::End;
-use crate::guest::Va;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::{At, FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
@@ -277,11 +276,7 @@ pub(super) fn set_cursor_pos(win: &mut Windows, env: &mut Env<'_>, _: At, [x, y]
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [point]: [u32; 1]) -> Result<Reply, End> {
     let cursor = win.user.desktop.cursor;
-    let bytes: Vec<u8> = [cursor.x, cursor.y].iter().flat_map(|value| value.to_le_bytes()).collect();
-    match env.mem(win.process, |mem| mem.write(Va::new(point), &bytes))? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
-    }
+    super::frame::write_point(win, env, at, point, [cursor.x, cursor.y])
 }
 
 /// # 契約

@@ -1,5 +1,5 @@
 //! 枠つきのウィンドウの大きさ: GetSystemMetrics・AdjustWindowRectEx・AdjustWindowRect・GetWindowRect・
-//! GetClientRect・GetMenu と、枠の幅 ([`insets`])・WM_GETMINMAXINFO の初めの値 ([`min_max`])。
+//! GetClientRect・ClientToScreen・ScreenToClient・GetMenu と、枠の幅 ([`insets`])・WM_GETMINMAXINFO の初めの値 ([`min_max`])。
 //!
 //! 値は 96 DPI の Windows 実機 (guest/frame.golden) から。題名の欄か太い枠のあるウィンドウの枠は
 //! 左右と下が 8 (SM_CXFRAME + SM_CXPADDEDBORDER)、上が 8 + 題名の欄の 23。
@@ -14,12 +14,14 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, access_violation};
 
 /// 枠の大きさの関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 8] = [
     api!("user32", "GetSystemMetrics", get_system_metrics, 1),
     api!("user32", "AdjustWindowRectEx", adjust_window_rect_ex, 4),
     api!("user32", "AdjustWindowRect", adjust_window_rect, 3),
     api!("user32", "GetWindowRect", get_window_rect, 2),
     api!("user32", "GetClientRect", get_client_rect, 2),
+    api!("user32", "ClientToScreen", client_to_screen, 2),
+    api!("user32", "ScreenToClient", screen_to_client, 2),
     api!("user32", "GetMenu", get_menu, 1),
 ];
 
@@ -58,6 +60,8 @@ const PADDED_BORDER: i32 = 4;
 const CAPTION: i32 = 23;
 /// SM_CYMENU。
 const MENU: i32 = 20;
+/// SM_CXICON・SM_CYICON・SM_CXCURSOR・SM_CYCURSOR (96 DPI)。
+const CURSOR: i32 = 32;
 /// SM_CXEDGE・SM_CYEDGE。
 const EDGE: i32 = 2;
 /// SM_CXMINTRACK・SM_CYMINTRACK。
@@ -66,7 +70,7 @@ pub const MIN_TRACK: (i32, i32) = (136, 39);
 const MAX_TRACK: (i32, i32) = (SCREEN.x.saturating_add(20), SCREEN.y.saturating_add(20));
 
 /// 測った GetSystemMetrics の値 (番号, 値)。
-const METRICS: [(u32, i32); 22] = [
+const METRICS: [(u32, i32); 26] = [
     (0, SCREEN.x),
     (1, SCREEN.y),
     (2, 17),
@@ -75,6 +79,10 @@ const METRICS: [(u32, i32); 22] = [
     (6, 1),
     (7, FIXED_FRAME),
     (8, FIXED_FRAME),
+    (11, CURSOR),
+    (12, CURSOR),
+    (13, CURSOR),
+    (14, CURSOR),
     (15, MENU),
     (28, MIN_TRACK.0),
     (29, MIN_TRACK.1),
@@ -311,6 +319,62 @@ fn get_client_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [
         let (width, height) = window.client.size();
         Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() }
     })
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn client_to_screen(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, point]: [u32; 2]) -> Result<Reply, End> {
+    move_point(win, env, at, hwnd, point, 1)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn screen_to_client(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, point]: [u32; 2]) -> Result<Reply, End> {
+    move_point(win, env, at, hwnd, point, -1)
+}
+
+/// 点をクライアントの左上の画面の座標の `sign` 倍だけ動かす (ClientToScreen は 1、ScreenToClient は -1)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 点を動かして TRUE (あふれは飽和)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn move_point(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, point: u32, sign: i32) -> Result<Reply, End> {
+    let origin = match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => (window.client.left.saturating_mul(sign), window.client.top.saturating_mul(sign)),
+        Err(reply) => return Ok(reply),
+    };
+    let [x, y] = match words::<2>(win, env, point)? {
+        Ok(words) => words.map(u32::cast_signed),
+        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+    };
+    write_point(win, env, at, point, [x.saturating_add(origin.0), y.saturating_add(origin.1)])
+}
+
+/// POINT を書いて TRUE。書けなければ access violation。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `addr` へ x と y を書いて TRUE。書けなければ access violation
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn write_point(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, point: [i32; 2]) -> Result<Reply, End> {
+    let bytes: Vec<u8> = point.iter().flat_map(|value| value.to_le_bytes()).collect();
+    match env.mem(win.process, |mem| mem.write(Va::new(addr), &bytes))? {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
+    }
 }
 
 /// # 契約

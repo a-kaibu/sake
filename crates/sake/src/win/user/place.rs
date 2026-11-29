@@ -1,4 +1,4 @@
-//! ウィンドウを置く関数: SetWindowPos・IsWindowVisible と、SetWindowLongA の様式の書き換え。
+//! ウィンドウを置く関数: SetWindowPos・IsWindowVisible・IsZoomed・GetParent と、SetWindowLongA の様式の書き換え。
 //!
 //! Windows 実機の順 (guest/sdlwindow.golden、SDL 1.2 が SDL_SetVideoMode でウィンドウを見せる順):
 //! 隠れた枠つきのウィンドウへの SetWindowPos(HWND_NOTOPMOST、SWP_NOMOVE | SWP_NOCOPYBITS |
@@ -12,13 +12,15 @@ use super::input_api::OTHER_APP_WINDOW;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Hwnd, Rect};
 use crate::end::End;
-use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows};
 
 /// ウィンドウを置く関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 4] = [
     api!("user32", "SetWindowPos", set_window_pos, 7),
     api!("user32", "IsWindowVisible", is_window_visible, 1),
+    api!("user32", "IsZoomed", is_zoomed, 1),
+    api!("user32", "GetParent", get_parent, 1),
 ];
 
 /// HWND_NOTOPMOST。
@@ -103,6 +105,30 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
 fn is_window_visible(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     let window = win.user.window(hwnd).ok_or(unsupported("IsWindowVisible", "無いウィンドウ"))?;
     Ok(Reply::Return(u32::from(window.visible)))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 無いウィンドウなら `End`
+/// - 後: ウィンドウは最大化できない (WS_MAXIMIZE を持たない) ので FALSE
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn is_zoomed(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+    win.user.window(hwnd).ok_or(unsupported("IsZoomed", "無いウィンドウ"))?;
+    Ok(Reply::Return(FALSE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 親も持ち主も持つウィンドウは作れないので、あるウィンドウには NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_parent(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+    match super::api::window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(_) => Ok(Reply::Return(0)),
+        Err(reply) => Ok(reply),
+    }
 }
 
 /// SetWindowLongA の GWL_STYLE: 今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と

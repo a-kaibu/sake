@@ -96,7 +96,7 @@ pub static APIS: [Api; 16] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 26] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS];
+pub static TABLES: [&[Api]; 33] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::semaphore::APIS, &super::priority::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -155,7 +155,7 @@ pub(crate) const TRUE: u32 = 1;
 pub(crate) const FALSE: u32 = 0;
 /// 現在のプロセスと現在のスレッドを表す疑似ハンドル。
 const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
-const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
+pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;
 const STD_OUTPUT_HANDLE: u32 = 0xFFFF_FFF5;
@@ -433,7 +433,7 @@ fn transfer(
         Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
         Object::ConsoleOutput(_) => return Err(unsupported(api, "コンソールの出力からの読み出し")),
         Object::ConsoleInput => return Err(unsupported(api, "コンソールの入力")),
-        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
@@ -504,7 +504,7 @@ fn transfer(
 /// - 前: なし
 /// - 拒む: セキュリティ属性か名前つきのイベントなら `End`。ハンドルが尽きれば (イベントを放してから) `Limit`
 /// - 後: 手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
-/// - 変える: env, win.handles
+/// - 変える: env, win
 /// - 失敗: 変えうる env — イベントを作った後でハンドルが尽きれば放してから止まる。最後のエラーを書く途中で止まる
 fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manual, initial, name]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "CreateEventA";
@@ -516,11 +516,23 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
     }
     let mode = if manual != 0 { SignalMode::Keep } else { SignalMode::Consume };
     let spec = SignalSpec::new(mode, 1).starting_at(u64::from(initial != 0));
+    signal_handle(win, env, at, spec, Object::Event)
+}
+
+/// kome の合図を作り、`wrap` で包んだハンドルを返す (イベントとセマフォ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ハンドルが尽きれば `Limit`
+/// - 後: 合図を作ってハンドルを返し、最後のエラーを 0 にする。合図を作れなければ ERROR_NO_SYSTEM_RESOURCES で NULL
+/// - 変える: env, win
+/// - 失敗: 変えうる env — ハンドルが尽きれば作った合図を放してから止まる
+pub(super) fn signal_handle(win: &mut Windows, env: &mut Env<'_>, at: At, spec: SignalSpec, wrap: fn(kome::ObjectId) -> Object) -> Result<Reply, End> {
     let object = match or_limit(env.kernel.create_object(win.process, spec))? {
         Ok(object) => object,
         Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, 0),
     };
-    let Some(handle) = win.handles.insert(Object::Event(object)) else {
+    let Some(handle) = win.handles.insert(wrap(object)) else {
         env.kernel.release_object(win.process, object)?;
         return Err(End::Limit(Resource::HostMemory));
     };
@@ -541,10 +553,23 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
             env.kernel.signal(object, SignalOp::Set(1))?;
             Ok(Reply::Return(TRUE))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Mutex(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE)
         }
     }
+}
+
+/// 今から `millis` ミリ秒後の期限 (INFINITE なら無し)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: INFINITE か今の時刻に足せなければ `Deadline::Never`、他は今から `millis` ミリ秒後
+pub(super) fn deadline_after(env: &Env<'_>, millis: u32) -> Deadline {
+    if millis == INFINITE {
+        return Deadline::Never;
+    }
+    let span = Duration::from_nanos(u64::from(millis).saturating_mul(1_000_000));
+    env.kernel.now().checked_add(span).map_or(Deadline::Never, Deadline::At)
 }
 
 /// # 契約
@@ -556,14 +581,9 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
 fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, millis]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "WaitForSingleObject";
     pseudo(API, handle)?;
-    let deadline = if millis == INFINITE {
-        Deadline::Never
-    } else {
-        let span = Duration::from_nanos(u64::from(millis).saturating_mul(1_000_000));
-        env.kernel.now().checked_add(span).map_or(Deadline::Never, Deadline::At)
-    };
+    let deadline = deadline_after(env, millis);
     let object = match win.handles.get(Handle(handle)) {
-        Some(Object::Event(object)) => object,
+        Some(Object::Event(object) | Object::Semaphore(object)) => object,
         Some(Object::Thread(id)) => win.records.get(&id).ok_or(state("スレッドのハンドルに記録が無い"))?.exit,
         Some(Object::Mutex(key)) => return super::mutex::wait(win, env, at, key, deadline),
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
@@ -626,7 +646,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
     pseudo(API, handle)?;
     let id = match win.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Mutex(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
         }
     };
@@ -641,7 +661,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
 /// # 契約
 /// - 前: なし
 /// - 拒む: 疑似ハンドルか、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
-/// - 後: ハンドルを消し、ファイルは閉じ、イベントは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
+/// - 後: ハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — ハンドルを消した後で放す途中で止まる
 /// - 順序: ハンドルを消してから指すものを放す
@@ -653,7 +673,7 @@ fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
             match object {
                 Object::ConsoleInput | Object::ConsoleOutput(_) => {}
                 Object::File(key) => win.files.close(key, env.host),
-                Object::Event(object) => env.kernel.release_object(win.process, object)?,
+                Object::Event(object) | Object::Semaphore(object) => env.kernel.release_object(win.process, object)?,
                 Object::Mutex(key) => super::mutex::close(win, env, key)?,
                 Object::Thread(id) => {
                     let record = win.records.get_mut(&id).ok_or(state("スレッドのハンドルに記録が無い"))?;

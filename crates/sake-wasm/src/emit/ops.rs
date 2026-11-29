@@ -235,5 +235,6 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Into => flow::into_overflow(e, next),
         // x87 の状態はブロックの外 (参照実行器) にある。命令の前で抜けて、参照実行器が実行する。
         Op::X87(_) => e.exit(Code::Interpret, eip),
+        Op::Cpuid => e.exit(Code::Interpret, eip),
     }
 }

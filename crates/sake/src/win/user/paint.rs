@@ -103,14 +103,14 @@ fn frame(window: &Window, hwnd: Hwnd, env: &Env<'_>) -> Option<Frame> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 画面の DC、無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: クライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
+/// - 後: hWnd が NULL なら画面の DC を作って返す。他はクライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(the_default_host_matches_windows)
 /// - 変える: win
 /// - 失敗: 変えうる win — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
 pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetDC";
     if hwnd == 0 {
-        return Err(unsupported(API, "画面の DC (hWnd が NULL)"));
+        return Ok(Reply::Return(win.gdi.screen_dc().ok_or(End::Limit(kome::Resource::Objects))?.0));
     }
     let window = win.user.window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
     if window.thread != at.thread {
@@ -128,11 +128,15 @@ pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1
 /// # 契約
 /// - 前: なし
 /// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC なら `End`
-/// - 後: DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(the_default_host_matches_windows)
+/// - 後: 画面の DC (hWnd が NULL) なら消して TRUE。他は DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる win — DC の覚えを消した後で、DC そのものが無いと分かる
 pub(super) fn release_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [hwnd, dc]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "ReleaseDC";
+    if hwnd == 0 && win.gdi.is_screen(Hgdi(dc)) {
+        win.gdi.remove(Hgdi(dc));
+        return Ok(Reply::Return(TRUE));
+    }
     match win.user.dcs.get(&Hgdi(dc)).copied() {
         Some(WindowDc { hwnd: owner, kind: DcKind::Get }) if owner.0 == hwnd => {}
         Some(WindowDc { hwnd: owner, kind: DcKind::Own }) if owner.0 == hwnd => {

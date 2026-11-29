@@ -5,7 +5,7 @@ use kome::{Prot, Resource};
 
 use super::draw::{bit_blt, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb};
-use super::{Bitmap, Brush, Dc, Dib, Hgdi, Object, Surface};
+use super::{Bitmap, Brush, Dc, Dib, Hgdi, Object, Surface, device};
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -35,13 +35,13 @@ pub static APIS: [Api; 19] = [
 ];
 
 /// BITMAPINFOHEADER の大きさ。
-const HEADER_LEN: usize = 40;
+pub(super) const HEADER_LEN: usize = 40;
 /// BITMAP の大きさ。
 const BITMAP_LEN: u32 = 24;
 /// DIB_RGB_COLORS。
-const DIB_RGB_COLORS: u32 = 0;
+pub(super) const DIB_RGB_COLORS: u32 = 0;
 /// BI_RGB。
-const BI_RGB: u32 = 0;
+pub(super) const BI_RGB: u32 = 0;
 /// 8 ビットの色表の最大の数。
 const MAX_COLORS: u32 = 256;
 
@@ -83,13 +83,17 @@ pub(super) fn dc_of(win: &Windows, api: &'static str, handle: u32) -> Result<Dc,
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 画面以外の DC と互換の DC なら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 既定のビットマップと白いブラシを選んだ DC を作り、そのハンドルを返す
+/// - 拒む: メモリ DC と互換の DC か DC でないハンドルなら `End`。DC を作れなければ `Limit(Objects)`
+/// - 後: NULL (画面)、画面かウィンドウの DC と互換の、既定のビットマップと白いブラシを選んだ DC を作り、そのハンドルを返す
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
-    if dc != 0 {
-        return Err(unsupported("CreateCompatibleDC", "画面以外の DC と互換の DC"));
+    // 画面とウィンドウの DC は同じ 32 ビットの形式なので、NULL (画面) と同じ DC を作る。
+    match win.gdi.dc(Hgdi(dc)).map(|state| state.surface) {
+        Some(Surface::Screen | Surface::Window(_)) => {}
+        Some(Surface::Bitmap(_)) => return Err(unsupported("CreateCompatibleDC", "メモリ DC と互換の DC")),
+        None if dc == 0 => {}
+        None => return Err(unsupported("CreateCompatibleDC", "DC でないハンドル")),
     }
     let state = Dc { surface: Surface::Bitmap(win.gdi.default_bitmap()), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None };
     let handle = win.gdi.insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
@@ -115,7 +119,7 @@ fn delete_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Resul
 /// # 契約
 /// - 前: なし
 /// - 後: `at` からの 4 バイトの小さい端の語。見出しを超えれば 0
-fn header_word(header: &[u8], at: usize) -> u32 {
+pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
     header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
 
@@ -187,6 +191,7 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
     let (object, dc) = (Hgdi(object), Hgdi(dc));
     let selects_bitmap = match win.gdi.get(object) {
         Some(Object::Bitmap(Bitmap::Default, _)) => true,
+        Some(Object::Bitmap(Bitmap::Device { .. }, _)) => return Err(unsupported(API, "画面と同じ形式のビットマップ")),
         Some(Object::Bitmap(Bitmap::Dib(_), owner)) => {
             if owner.is_some_and(|owner| owner != dc) {
                 return Err(unsupported(API, "別の DC に選んであるビットマップ"));
@@ -250,8 +255,13 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_object_a(win: &mut Windows, env: &mut Env<'_>, _: At, [object, size, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
-    let dib = match win.gdi.bitmap(Hgdi(object)) {
-        Some(Bitmap::Dib(dib)) => dib.clone(),
+    // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
+    let words = match win.gdi.bitmap(Hgdi(object)) {
+        Some(Bitmap::Dib(dib)) => {
+            let layout = dib.layout;
+            [0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()]
+        }
+        Some(Bitmap::Device { width, height }) => device::object(*width, *height),
         Some(Bitmap::Default) => return Err(unsupported(API, "既定の 1 ビットのビットマップ")),
         None => return Err(unsupported(API, "ビットマップ以外のオブジェクト")),
     };
@@ -261,10 +271,6 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, _: At, [object, size, out]
     if size != BITMAP_LEN {
         return Err(unsupported(API, "BITMAP 以外の大きさ (DIBSECTION など)"));
     }
-    // 高さは向きに関わらず正 (Windows 実機)。行の幅は 4 バイトの境へ揃えた DIB の行の幅。
-    let layout = dib.layout;
-    let planes_bits = u32::from(layout.depth().bits()) << 16 | 1;
-    let words = [0, layout.width(), layout.height(), layout.stride(), planes_bits, dib.bits.get()];
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     if !write_guest(win, env, out, &bytes)? {
         return Err(unsupported(API, "書けない出力先"));
@@ -342,7 +348,7 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, 
     let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
     let palette = match win.gdi.bitmap(bitmap) {
         Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
-        Some(Bitmap::Default) | None => return Err(state("色表が無い")),
+        Some(Bitmap::Default | Bitmap::Device { .. }) | None => return Err(state("色表が無い")),
     };
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
     if !write_guest(win, env, colors, &bytes)? {

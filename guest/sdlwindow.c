@@ -4,10 +4,10 @@
  *
  * - 題名の欄・システムメニュー・最小化のボタンの重なるウィンドウを CW_USEDEFAULT と大きさ 0x0 で作り、
  *   ShowWindow(SW_HIDE) で隠す (隠れたまま)。
- * - GWL_STYLE を読んで同じ値を書き、GetMenu、640x480 のクライアントの AdjustWindowRectEx。
+ * - GWL_STYLE を読み、IsZoomed、同じ値を書き、GetMenu、IsZoomed、640x480 のクライアントの AdjustWindowRectEx。
  * - SetWindowPos(HWND_NOTOPMOST、SWP_NOCOPYBITS | SWP_SHOWWINDOW | SWP_NOMOVE) で大きさを変えて見せ、
- *   SetForegroundWindow で前面にし、届いたメッセージを配る。
- * - 長方形・見えるか・前面か・フォーカス、DestroyWindow。
+ *   GetParent、SetForegroundWindow で前面にし、届いたメッセージを配る。
+ * - 長方形・見えるか・前面か・フォーカス、SetWindowTextA で題名を替え、DestroyWindow。
  *
  * ウィンドウの手続きは受け取った全てのメッセージを書き (環境のメッセージは除く)、既定の処理へ渡す。
  * 位置は Windows 実機が他のプロセスのウィンドウからも決めるので書かず、大きさと枠の幅を書く。
@@ -23,6 +23,9 @@ IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT HMENU WINAPI GetMenu(HWND hwnd);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
+IMPORT BOOL WINAPI IsZoomed(HWND hwnd);
+IMPORT HWND WINAPI GetParent(HWND hwnd);
+IMPORT BOOL WINAPI SetWindowTextA(HWND hwnd, const char *text);
 
 typedef struct {
     RECT rects[3];
@@ -40,6 +43,7 @@ typedef struct {
 #define SWP_SHOWWINDOW 0x0040u
 #define WM_GETMINMAXINFO 0x0024u
 #define WM_GETTEXT 0x000Du
+#define WM_SETTEXT 0x000Cu
 #define WM_STYLECHANGING 0x007Cu
 #define WM_STYLECHANGED 0x007Du
 #define VK_SHIFT 0x10
@@ -153,9 +157,15 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put_value(" new", styles[1]);
         break;
     }
+    case WM_GETTEXT:
+        put_value(" wparam", wparam);
+        break;
+    case WM_SETTEXT:
+        put(" text=");
+        put((const char *)lparam);
+        break;
     case WM_SIZE:
     case WM_SHOWWINDOW:
-    case WM_GETTEXT:
         put_value(" wparam", wparam);
         put_value(" lparam", (DWORD)lparam);
         break;
@@ -252,6 +262,7 @@ void entry(void) {
 
     style = GetWindowLongA(window, GWL_STYLE);
     line("style", (DWORD)style);
+    line("zoomed", (DWORD)IsZoomed(window));
     put("setstyle: begin\r\n");
     line("setstyle", (DWORD)SetWindowLongA(window, GWL_STYLE, style));
     line("style.after", (DWORD)GetWindowLongA(window, GWL_STYLE));
@@ -263,6 +274,7 @@ void entry(void) {
     put_value("menu.gone", (DWORD)GetMenu((HWND)0x1234));
     put_value(" error", GetLastError());
     put("\r\n");
+    line("zoomed.again", (DWORD)IsZoomed(window));
     bounds.left = 0;
     bounds.top = 0;
     bounds.right = 640;
@@ -275,10 +287,21 @@ void entry(void) {
     line("setpos", (DWORD)SetWindowPos(window, HWND_NOTOPMOST, -1, -1, bounds.right - bounds.left, bounds.bottom - bounds.top,
                                        SWP_NOCOPYBITS | SWP_SHOWWINDOW | SWP_NOMOVE));
     rects("shown");
+    SetLastError(MARK);
+    put_value("parent", (DWORD)GetParent(window));
+    put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    put_value("parent.gone", (DWORD)GetParent((HWND)0x1234));
+    put_value(" error", GetLastError());
+    put("\r\n");
     put("foreground: begin\r\n");
     line("foreground", (DWORD)SetForegroundWindow(window));
     pump("after.foreground");
     rects("foreground");
+    put("settext: begin\r\n");
+    line("settext", (DWORD)SetWindowTextA(window, "ONScripter"));
+    pump("after.settext");
 
     put("destroy: begin\r\n");
     line("destroy", (DWORD)DestroyWindow(window));

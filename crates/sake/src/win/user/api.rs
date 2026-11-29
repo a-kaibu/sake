@@ -3,7 +3,7 @@
 use super::defproc::def_window_proc_a;
 use super::input_api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
-use super::msg::{dispatch_message_a, get_message_a, kill_timer, peek_message_a, post_message_a, post_quit_message, send_message_a, set_timer};
+use super::msg::{dispatch_message_a, get_message_a, kill_timer, peek_message_a, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
 use super::{Class, Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
@@ -16,7 +16,7 @@ use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 34] = [
+pub static APIS: [Api; 35] = [
     api!("user32", "RegisterClassA", register_class_a, 1),
     api!("user32", "UnregisterClassA", unregister_class_a, 2),
     api!("user32", "CreateWindowExA", create_window_ex_a, 12),
@@ -26,6 +26,7 @@ pub static APIS: [Api; 34] = [
     api!("user32", "GetWindowLongA", get_window_long_a, 2),
     api!("user32", "SetWindowLongA", set_window_long_a, 3),
     api!("user32", "SendMessageA", send_message_a, 4),
+    api!("user32", "SetWindowTextA", set_window_text_a, 2),
     api!("user32", "PostMessageA", post_message_a, 4),
     api!("user32", "PeekMessageA", peek_message_a, 5),
     api!("user32", "GetMessageA", get_message_a, 4),

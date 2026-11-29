@@ -1,0 +1,29 @@
+//! CPUID の表。
+//!
+//! sake-cpu は実機の CPU を真似ず、実装した命令だけを機能として名乗る決まった表を返す。番号 0 は
+//! 最大の番号 1 と製造者の名前 "sake-cpu x86"、番号 1 は family 6・model 0・stepping 0 と、
+//! 機能の FPU (x87、EDX のビット 0) と CMOV (EDX のビット 15)。他の番号は Intel の CPU と同じく、
+//! 最大の番号 (1) の表を返す。TSC・CX8・MMX・SSE は実装していないので名乗らない
+//! (SDL 1.2 の SDL_GetCPUFeatures は、名乗った機能の命令だけを使う)。
+
+/// 製造者の名前 (EBX・EDX・ECX の順の 12 バイト)。
+const VENDOR: [u8; 12] = *b"sake-cpu x86";
+/// 番号 1 の EAX: family 6、model 0、stepping 0。
+const SIGNATURE: u32 = 0x0000_0600;
+/// 番号 1 の EDX: FPU と CMOV。
+const FEATURES: u32 = 1 | 1 << 15;
+
+/// 番号 `eax` の表 (EAX・EBX・ECX・EDX)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 番号 0 なら [1、製造者の名前の 3 語]、他は [family 6 の印、0、0、FPU と CMOV] @test(cpuid_reports_only_the_implemented_features)
+#[must_use]
+pub(crate) const fn leaf(eax: u32) -> [u32; 4] {
+    if eax == 0 {
+        let [a, b, c, d, e, f, g, h, i, j, k, l] = VENDOR;
+        [1, u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([i, j, k, l]), u32::from_le_bytes([e, f, g, h])]
+    } else {
+        [SIGNATURE, 0, 0, FEATURES]
+    }
+}

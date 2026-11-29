@@ -28,7 +28,7 @@ pub struct Block {
 /// - 後: ブロックの最後に置く命令か: 制御を移す、TF を変えうる (POPFD)、トラップ、参照実行器に任せる (x87)
 pub(crate) const fn ends_block(op: Op) -> bool {
     match op {
-        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popfd | Op::Trap(_) | Op::Into | Op::X87(_) => true,
+        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popfd | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Cpuid => true,
         Op::Alu { .. }
         | Op::Test { .. }
         | Op::Mov { .. }

@@ -21,6 +21,8 @@ mod layout;
 pub mod msg;
 pub mod paint;
 pub(crate) mod place;
+pub(crate) mod display;
+pub(crate) mod cursor;
 pub mod retrieve;
 pub mod seq;
 
@@ -425,6 +427,8 @@ pub struct User {
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
+    /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
+    pub cursors: cursor::Cursors,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,

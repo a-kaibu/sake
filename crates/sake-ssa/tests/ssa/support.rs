@@ -39,6 +39,8 @@ fn example(kind: Unlifted) -> &'static [u8] {
         Unlifted::Trap => &[0xCC],
         // FLD1
         Unlifted::X87 => &[0xD9, 0xE8],
+        // CPUID
+        Unlifted::Cpuid => &[0x0F, 0xA2],
     }
 }
 

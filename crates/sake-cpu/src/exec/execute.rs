@@ -290,6 +290,13 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::Str { op, width, rep, seg } => self.string(op, width, rep, seg)?,
             Op::Nop => Done::NOTHING,
+            Op::Cpuid => {
+                let [eax, ebx, ecx, edx] = super::cpuid::leaf(self.old.reg(Reg::Eax));
+                for (reg, value) in [(Reg::Eax, eax), (Reg::Ebx, ebx), (Reg::Ecx, ecx), (Reg::Edx, edx)] {
+                    self.next.set_reg(reg, value);
+                }
+                Done::NOTHING
+            }
             Op::Trap(trap) => match trap {
                 Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {

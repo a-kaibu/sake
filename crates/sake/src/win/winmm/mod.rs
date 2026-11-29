@@ -8,6 +8,7 @@
 
 pub mod api;
 pub mod device;
+pub mod joystick;
 pub mod timer;
 
 use std::collections::{BTreeMap, VecDeque};

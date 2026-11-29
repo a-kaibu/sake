@@ -1,0 +1,28 @@
+heap: start
+heap=0x00000001
+heap.same=0x00000001
+small=0x00000001
+small.align=0x00000000
+small.error=0x000004d2
+zeroed.align=0x00000000
+zeroed.zero=0x00000001
+empty=0x00000001
+empty.distinct=0x00000001
+grown.kept=0x00000001
+far=0x00000001
+far.kept=0x00000001
+far.align=0x00000000
+shrunk.same=0x00000001
+shrunk.kept=0x00000001
+zeroed.grown=0x00000001
+huge=0x00000000
+huge.error=0x00000008
+free.null=0x00000001
+free.null.error=0x000004d2
+free=0x00000001
+free.error=0x000004d2
+many.alloc=0x00000001
+many.free=0x00000001
+many.realloc=0x00000001
+many.intact=0x00000001
+heap: exit

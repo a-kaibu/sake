@@ -26,6 +26,7 @@ sake-cpu::exec contract::a_faulting_call_does_not_push_the_return_address
 sake-cpu::exec contract::a_faulting_store_changes_nothing
 sake-cpu::exec contract::a_gate_stops_before_running_anything_there
 sake-cpu::exec contract::an_instruction_longer_than_fifteen_bytes_is_refused
+sake-cpu::exec contract::cpuid_reports_only_the_implemented_features
 sake-cpu::exec contract::division_errors_say_why_and_leave_the_state
 sake-cpu::exec contract::fetching_past_the_end_of_memory_faults_as_execute
 sake-cpu::exec contract::pop_into_memory_addressed_by_esp_uses_the_incremented_esp
@@ -160,6 +161,8 @@ sake::crt crt::any_working_host_matches_windows
 sake::crt crt::the_default_host_matches_windows
 sake::crtstart crtstart::any_working_host_matches_windows
 sake::crtstart crtstart::the_default_host_matches_windows
+sake::cursor cursor::any_working_host_matches_windows
+sake::cursor cursor::the_default_host_matches_windows
 sake::ddraw ddraw::fills_change_only_the_rectangle
 sake::ddraw ddraw::high_bits_are_found_only_in_the_rectangle
 sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes
@@ -223,6 +226,8 @@ sake::headless short_transfers_are_continued_until_the_request_is_whole
 sake::headless slow_storage_does_not_change_the_result_and_time_passes
 sake::headless the_default_host_matches_windows
 sake::headless the_same_inputs_give_the_same_run
+sake::heap heap::any_working_host_matches_windows
+sake::heap heap::the_default_host_matches_windows
 sake::host host::a_continuation_starts_where_the_moved_bytes_end
 sake::host host::folding_ignores_only_ascii_case
 sake::host host::runs_never_repeat
@@ -238,6 +243,8 @@ sake::input input::measured_characters
 sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
+sake::joystick joystick::any_working_host_matches_windows
+sake::joystick joystick::the_default_host_matches_windows
 sake::jump jump::any_working_host_matches_windows
 sake::jump jump::the_default_host_matches_windows
 sake::keyboard keyboard::any_working_host_matches_windows
@@ -288,10 +295,14 @@ sake::reclaim a_run_on_a_reused_host_replays_with_the_old_completion_in_its_reco
 sake::reclaim a_step_limit_anywhere_closes_every_sound_stream
 sake::reclaim a_step_limit_anywhere_returns_every_host_file
 sake::reclaim cancelling_anywhere_returns_every_host_file
+sake::screen screen::any_working_host_matches_windows
+sake::screen screen::the_default_host_matches_windows
 sake::sdlwindow sdlwindow::any_working_host_matches_windows
 sake::sdlwindow sdlwindow::the_default_host_matches_windows
 sake::seek seek::any_working_host_matches_windows
 sake::seek seek::the_default_host_matches_windows
+sake::semaphore semaphore::any_working_host_matches_windows
+sake::semaphore semaphore::the_default_host_matches_windows
 sake::session session::a_broken_image_ends_at_start
 sake::session session::a_full_backlog_holds_the_guest_until_drained
 sake::session session::any_slicing_runs_the_same
@@ -342,6 +353,7 @@ sake::translated translated::the_compute_scenario_translated_matches_windows
 sake::translated translated::the_critical_section_scenario_translated_matches_windows
 sake::translated translated::the_crt_scenario_translated_matches_windows
 sake::translated translated::the_crtstart_scenario_translated_matches_windows
+sake::translated translated::the_cursor_scenario_translated_matches_windows
 sake::translated translated::the_ddraw_scenario_translated_matches_windows
 sake::translated translated::the_dll_scenario_translated_matches_windows
 sake::translated translated::the_dynamic_scenario_translated_matches_windows
@@ -350,8 +362,10 @@ sake::translated translated::the_frame_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
+sake::translated translated::the_heap_scenario_translated_matches_windows
 sake::translated translated::the_image_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
+sake::translated translated::the_joystick_scenario_translated_matches_windows
 sake::translated translated::the_jump_scenario_translated_matches_windows
 sake::translated translated::the_keyboard_scenario_translated_matches_windows
 sake::translated translated::the_locale_scenario_translated_matches_windows
@@ -364,8 +378,10 @@ sake::translated translated::the_nls_scenario_translated_matches_windows
 sake::translated translated::the_owndc_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
+sake::translated translated::the_screen_scenario_translated_matches_windows
 sake::translated translated::the_sdlwindow_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows
+sake::translated translated::the_semaphore_scenario_translated_matches_windows
 sake::translated translated::the_signal_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows
 sake::translated translated::the_stdio_scenario_translated_matches_windows

@@ -21,6 +21,8 @@ pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
 const WM_NCPAINT: u32 = 0x0085;
+/// WM_SETTEXT。
+pub(super) const WM_SETTEXT: u32 = 0x000C;
 /// WM_CONTEXTMENU。
 const WM_CONTEXTMENU: u32 = 0x007B;
 /// WM_IME_NOTIFY。
@@ -65,6 +67,30 @@ fn point(lparam: u32) -> Point {
     Point { x: i32::from(i16::from_le_bytes([x0, x1])), y: i32::from(i16::from_le_bytes([y0, y1])) }
 }
 
+/// 題名を `title` の文字列にする (NULL なら空)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 資源の番号の題名、256 バイトを超える題名なら `End`
+/// - 後: ウィンドウの題名を替えて TRUE。読めなければ access violation
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — 文字列を読むために借りる
+fn set_title(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, title: u32) -> Result<Reply, End> {
+    let text = if title == 0 {
+        Vec::new()
+    } else {
+        match name(win, env, at, API, title)? {
+            Ok(Ok(text)) => text,
+            Ok(Err(_)) => return Err(unsupported(API, "資源の番号の題名")),
+            Err(reply) => return Ok(reply),
+        }
+    };
+    if let Some(window) = win.user.windows.get_mut(&handle) {
+        window.text = text;
+    }
+    Ok(Reply::Return(TRUE))
+}
+
 /// # 契約
 /// - 前: `at` は呼んだスレッドと呼び出し元の番地 @caller
 /// - 拒む: 扱わない形のメッセージ (位置の変わる WM_WINDOWPOSCHANGED、クラスのブラシやカーソル、資源の番号の題名、WM_USER より下の挙げていないメッセージなど) なら `Err(End)`
@@ -84,20 +110,9 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
                 Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
             };
             let [_, _, _, _, _, _, _, _, _, title, _, _] = fields;
-            let text = if title == 0 {
-                Vec::new()
-            } else {
-                match name(win, env, at, API, title)? {
-                    Ok(Ok(text)) => text,
-                    Ok(Err(_)) => return Err(unsupported(API, "資源の番号の題名")),
-                    Err(reply) => return Ok(reply),
-                }
-            };
-            if let Some(window) = win.user.windows.get_mut(&handle) {
-                window.text = text;
-            }
-            Ok(Reply::Return(TRUE))
+            set_title(win, env, at, handle, title)
         }
+        WM_SETTEXT => set_title(win, env, at, handle, lparam),
         WM_CLOSE => begin_destroy(win, env, at, hwnd, 0),
         // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。
         WM_WINDOWPOSCHANGED => {

@@ -50,3 +50,14 @@ GetClientRect@8
 GetMenu@4
 SetWindowPos@28
 IsWindowVisible@4
+EnumDisplaySettingsA@12
+CreateCursor@28
+DestroyCursor@4
+GetCursor@0
+SetCursor@4
+PtInRect@12
+IsZoomed@4
+ClientToScreen@8
+GetParent@4
+ScreenToClient@8
+SetWindowTextA@8

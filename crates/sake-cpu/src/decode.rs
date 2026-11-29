@@ -343,7 +343,8 @@ fn lockable(op: &Op) -> bool {
         | Op::Nop
         | Op::Trap(_)
         | Op::Into
-        | Op::X87(_) => false,
+        | Op::X87(_)
+        | Op::Cpuid => false,
     }
 }
 

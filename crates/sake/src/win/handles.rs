@@ -27,6 +27,8 @@ pub enum Object {
     Thread(u32),
     /// mutex。
     Mutex(super::mutex::MutexKey),
+    /// セマフォ (数が残りの数の kome の合図)。
+    Semaphore(ObjectId),
 }
 
 /// ハンドルの表。

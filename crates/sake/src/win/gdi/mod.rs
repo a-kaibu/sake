@@ -5,6 +5,7 @@
 //! DIB セクションへの描画を GdiFlush までに必ず終える)。
 
 pub mod api;
+pub mod device;
 mod draw;
 pub mod surface;
 
@@ -60,6 +61,13 @@ pub enum Bitmap {
     Default,
     /// DIB セクション。
     Dib(Dib),
+    /// 画面と同じ形式 (32 ビット) の装置のビットマップ (CreateCompatibleBitmap)。画素はまだ持たない。
+    Device {
+        /// 幅。
+        width: u32,
+        /// 高さ。
+        height: u32,
+    },
 }
 
 /// DC が描く先。
@@ -69,6 +77,8 @@ pub enum Surface {
     Bitmap(Hgdi),
     /// ウィンドウのクライアント (GetDC・BeginPaint・WM_ERASEBKGND の DC)。
     Window(Hwnd),
+    /// 画面 (GetDC(NULL) の DC)。
+    Screen,
 }
 
 /// DC の状態。
@@ -99,7 +109,7 @@ impl Dc {
     pub const fn bitmap(&self) -> Option<Hgdi> {
         match self.surface {
             Surface::Bitmap(bitmap) => Some(bitmap),
-            Surface::Window(_) => None,
+            Surface::Window(_) | Surface::Screen => None,
         }
     }
 
@@ -210,6 +220,29 @@ impl Gdi {
         self.insert(Object::Dc(dc))
     }
 
+    /// 画面の DC を作る (GetDC(NULL))。原点は 0、ブラシは白。番号が尽きたら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 番号が尽きたら `None` で何も変えない
+    /// - 後: 原点 0、白のブラシの、画面の DC を登録してハンドルを返す @test(the_screen_scenario_translated_matches_windows)
+    /// - 変える: self.next, self.objects
+    /// - 失敗: 何も変えない @test(the_screen_scenario_translated_matches_windows)
+    pub fn screen_dc(&mut self) -> Option<Hgdi> {
+        let dc = Dc { surface: Surface::Screen, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None };
+        self.insert(Object::Dc(dc))
+    }
+
+    /// 画面の DC か。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 画面の DC なら `true`、他の DC か DC でなければ `false` @test(the_screen_scenario_translated_matches_windows)
+    #[must_use]
+    pub fn is_screen(&self, handle: Hgdi) -> bool {
+        self.dc(handle).is_some_and(|dc| dc.surface == Surface::Screen)
+    }
+
     /// ウィンドウの DC の描く先のウィンドウ。メモリ DC か DC でなければ `None`。
     ///
     /// # 契約
@@ -220,7 +253,7 @@ impl Gdi {
     pub fn window_of(&self, handle: Hgdi) -> Option<Hwnd> {
         match self.dc(handle)?.surface {
             Surface::Window(hwnd) => Some(hwnd),
-            Surface::Bitmap(_) => None,
+            Surface::Bitmap(_) | Surface::Screen => None,
         }
     }
 
@@ -349,7 +382,7 @@ impl Gdi {
     pub fn dib_of(&self, dc: &Dc) -> Option<&Dib> {
         match self.bitmap(dc.bitmap()?)? {
             Bitmap::Dib(dib) => Some(dib),
-            Bitmap::Default => None,
+            Bitmap::Default | Bitmap::Device { .. } => None,
         }
     }
 
@@ -363,7 +396,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default, _) | Object::Brush(_) | Object::Dc(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device { .. }, _) | Object::Brush(_) | Object::Dc(_)) | None => None,
         }
     }
 

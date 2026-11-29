@@ -47,11 +47,13 @@ pub enum Unlifted {
     Trap,
     /// x87 の命令 (浮動小数点のスタックと状態語は参照実行器が持つ)。
     X87,
+    /// CPUID (CPU の機能の表は参照実行器が持つ)。
+    Cpuid,
 }
 
 impl Unlifted {
     /// 全ての種類 (台帳の行の順)。
-    pub const ALL: [Unlifted; 13] = [
+    pub const ALL: [Unlifted; 14] = [
         Unlifted::Rotate,
         Unlifted::MulDiv,
         Unlifted::Imul,
@@ -65,6 +67,7 @@ impl Unlifted {
         Unlifted::Str,
         Unlifted::Trap,
         Unlifted::X87,
+        Unlifted::Cpuid,
     ];
 }
 
@@ -113,5 +116,6 @@ pub const fn support(op: Op) -> Support {
         Op::Str { .. } => Support::Stops(Unlifted::Str),
         Op::Trap(_) | Op::Into => Support::Stops(Unlifted::Trap),
         Op::X87(_) => Support::Stops(Unlifted::X87),
+        Op::Cpuid => Support::Stops(Unlifted::Cpuid),
     }
 }

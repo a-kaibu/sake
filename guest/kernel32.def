@@ -57,3 +57,12 @@ GetProcAddress@8
 GetACP@0
 GetLocaleInfoA@16
 GetVersionExA@4
+GetProcessHeap@0
+HeapAlloc@12
+HeapReAlloc@16
+HeapFree@12
+CreateSemaphoreA@16
+ReleaseSemaphore@12
+GetCurrentThread@0
+SetThreadPriority@8
+Sleep@4

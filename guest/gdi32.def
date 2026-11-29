@@ -19,3 +19,6 @@ SelectClipRgn@8
 GdiFlush@0
 SetDIBColorTable@16
 GetDIBColorTable@16
+CreateCompatibleBitmap@12
+GetDIBits@28
+GetDeviceGammaRamp@8

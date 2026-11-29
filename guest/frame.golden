@@ -8,6 +8,10 @@ metric.cxborder=0x00000001 error=0x000004d2
 metric.cycaption=0x00000017 error=0x000004d2
 metric.cxfixedframe=0x00000003 error=0x000004d2
 metric.cyfixedframe=0x00000003 error=0x000004d2
+metric.cxicon=0x00000020 error=0x000004d2
+metric.cyicon=0x00000020 error=0x000004d2
+metric.cxcursor=0x00000020 error=0x000004d2
+metric.cycursor=0x00000020 error=0x000004d2
 metric.cymenu=0x00000014 error=0x000004d2
 metric.cxmin=0x00000088 error=0x000004d2
 metric.cymin=0x00000027 error=0x000004d2
@@ -43,6 +47,7 @@ create.sdl: end
 create.sdl.ok=0x00000001
 sdl window.ok=0x00000001 client.ok=0x00000001
 sdl on_screen=0x00000001 width=0x00000088 height=0x00000027 client=0x00000000,0x00000000,0x00000078,0x00000000
+sdl screen.ok=0x00000001 client.ok=0x00000001 0x00000000,0x00000000 0x00000008,0x0000001f screen.end.ok=0x00000001 client.ok=0x00000001 0x00000078,0x00000000 0x00000080,0x0000001f
 sdl style=0x04ca0000 ex_style=0x00000100
 destroy.sdl: begin
 proc msg=0x00000090
@@ -58,6 +63,7 @@ create.placed: end
 create.placed.ok=0x00000001
 placed window.ok=0x00000001 client.ok=0x00000001
 placed window=0x00000064,0x00000032,0x000002e4,0x00000212 client=0x00000000,0x00000000,0x00000270,0x000001b9
+placed screen.ok=0x00000001 client.ok=0x00000001 0x00000000,0x00000000 0x0000006c,0x00000051 screen.end.ok=0x00000001 client.ok=0x00000001 0x00000270,0x000001b9 0x000002dc,0x0000020a
 placed style=0x04ca0000 ex_style=0x00000100
 destroy.placed: begin
 proc msg=0x00000090
@@ -65,5 +71,6 @@ proc msg=0x00000002
 proc msg=0x00000082
 destroy.placed=0x00000001
 rect.gone=0x00000000 error=0x00000578
+screen.gone=0x00000000 back=0x00000000 error=0x00000578 0x00000007,0x00000009
 client.gone=0x00000000 error=0x00000578
 frame: exit

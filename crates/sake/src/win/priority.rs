@@ -1,0 +1,65 @@
+//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`Sleep`)。
+//!
+//! SDL 1.2 の音のスレッドは、始めに自分の優先度を THREAD_PRIORITY_HIGHEST にする
+//! (guest/semaphore.golden)。sake のスレッドの進め方は優先度で変わらないので、優先度は受け入れるだけ。
+//! `Sleep` は何も待たない期限つきの待機で、期限まで呼んだスレッドを止める (SDL_Delay)。
+
+use super::api::{Api, At, CURRENT_THREAD, FALSE, TRUE, api};
+use super::error::WinError;
+use super::handles::{Handle, Object};
+use kome::{Interruptible, WaitMode, WaitStart};
+
+use super::{Env, Pending, Reply, Windows};
+use crate::end::or_limit;
+use crate::end::End;
+
+/// スレッドの疑似ハンドルと優先度の関数。
+pub static APIS: [Api; 3] = [
+    api!("kernel32", "GetCurrentThread", get_current_thread, 0),
+    api!("kernel32", "SetThreadPriority", set_thread_priority, 2),
+    api!("kernel32", "Sleep", sleep, 1),
+];
+
+/// 受け入れる優先度 (THREAD_PRIORITY_IDLE・LOWEST・BELOW_NORMAL・NORMAL・ABOVE_NORMAL・HIGHEST・TIME_CRITICAL)。
+const PRIORITIES: [i32; 7] = [-15, -2, -1, 0, 1, 2, 15];
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 呼んだスレッドの疑似ハンドル 0xFFFFFFFE
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn get_current_thread(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(CURRENT_THREAD))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 疑似ハンドルかスレッドのハンドルで、決まった優先度なら TRUE (進め方は変えない)。他の優先度は ERROR_INVALID_PARAMETER、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn set_thread_priority(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, priority]: [u32; 2]) -> Result<Reply, End> {
+    let thread = handle == CURRENT_THREAD || matches!(win.handles.get(Handle(handle)), Some(Object::Thread(_)));
+    if !thread {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
+    if !PRIORITIES.contains(&priority.cast_signed()) {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 0 なら直ぐに戻る。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止める (戻る値は無い)。待ちを始められなければ直ぐに戻る
+/// - 変える: env
+/// - 失敗: 変えうる env — 待ちを始める途中で止まる
+fn sleep(_: &mut Windows, env: &mut Env<'_>, at: At, [millis]: [u32; 1]) -> Result<Reply, End> {
+    let deadline = super::api::deadline_after(env, millis);
+    match or_limit(env.kernel.wait(at.thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
+        Ok(WaitStart::Done(_)) | Err(_) => Ok(Reply::Return(0)),
+    }
+}
