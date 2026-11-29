@@ -11,10 +11,14 @@ gm.end_2000=100-11-31 23:59:59 w0 y365 dst0 errno=0
 gm.y2026=126-0-1 0:0:0 w4 y0 dst0 errno=0
 gm.last_day=138-0-18 3:14:7 w1 y17 dst0 errno=0
 gm.last=138-0-19 3:14:7 w2 y18 dst0 errno=0
-gm.minus_one=null errno=0
-gm.minus_day=null errno=0
-gm.most_negative=null errno=0
+gm.minus_one=70-0-1 0:0:-1 w4 y0 dst0 errno=0
+gm.minus_hour_minute_second=70-0-1 -1:-1:-1 w4 y0 dst0 errno=0
+gm.minus_half_day=70-0-1 -12:0:0 w4 y0 dst0 errno=0
+gm.minus_half_day_and_second=null errno=22
+gm.minus_day=null errno=22
+gm.most_negative=null errno=22
 local.minus_one=null errno=0
+local.minus_day=null errno=0
 local.four_days.shifted=1 local.four_days.dst=0 errno=0
 local.leap_2000.shifted=1 local.leap_2000.dst=0 errno=0
 local.y2026.shifted=1 local.y2026.dst=0 errno=0

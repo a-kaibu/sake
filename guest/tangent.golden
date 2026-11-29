@@ -17,8 +17,8 @@ million=bfd7e9768ab734a6 errno=0
 e18=c0209865c30750a2 errno=0
 infinity=fff8000000000000 errno=33
 minus_infinity=fff8000000000000 errno=33
-nan=7ff8000000000000 errno=0
-signaling=7ff8000000000001 errno=0
+nan=7ff8000000000000 errno=33
+signaling=7ff8000000000001 errno=33
 r=40076678a7818653 errno=0
 r=3e4d66510daa96f6 errno=0
 r=bf0c21f13f215a14 errno=0

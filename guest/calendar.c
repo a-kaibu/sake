@@ -2,7 +2,8 @@
  * 暦の縦断シナリオ (msvcrt.dll の gmtime・localtime):
  *
  * - gmtime: 0、日の終わり、閏日 (2000 年 2 月 29 日)、世紀の年、2038 年 1 月 19 日 3 時 14 分 7 秒
- *   (32 ビットの time_t の最後)、負の値の欄と errno。
+ *   (32 ビットの time_t の最後)、負の値の欄と errno (Windows 実機は -43200 秒 (12 時間) までの負の値も
+ *   1970 年 1 月 1 日として欄を負にして返す)。
  * - localtime: 負の値。1970 年の 3 日目より後で 2038 年の 3 日前より前の時刻では、GetTimeZoneInformation の
  *   Bias (分) だけずらした gmtime と全ての欄が同じで、夏時間でない (ホストの時間帯によらない関係を書く)。
  * - 結果の置き場: gmtime と localtime は同じ置き場を返し、次の呼び出しが上書きする。
@@ -71,6 +72,7 @@ void entry(void) {
     long a = 400000;
     long b = 951782400;
     long negative = -1;
+    long minus_day = -86400;
     struct tm *first;
     struct tm *second;
     struct tm *third;
@@ -89,12 +91,17 @@ void entry(void) {
     utc("gm.last_day", 0x7FFFFFFF - 86400);
     utc("gm.last", 0x7FFFFFFF);
     utc("gm.minus_one", -1);
+    utc("gm.minus_hour_minute_second", -3661);
+    utc("gm.minus_half_day", -43200);
+    utc("gm.minus_half_day_and_second", -43201);
     utc("gm.minus_day", -86400);
     utc("gm.most_negative", (long)0x80000000u);
 
     GetTimeZoneInformation(&zone);
     *_errno() = 0;
     fields("local.minus_one", localtime(&negative));
+    *_errno() = 0;
+    fields("local.minus_day", localtime(&minus_day));
     local("local.four_days", 4 * 86400 + 12345, zone.bias);
     local("local.leap_2000", 951782400 + 3600, zone.bias);
     local("local.y2026", 1767225600 + 45296, zone.bias);

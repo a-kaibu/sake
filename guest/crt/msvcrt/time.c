@@ -69,14 +69,29 @@ static void calendar_of(long seconds, int *tm) {
     tm[8] = 0;
 }
 
+/* 時間帯でずらす分の最小 (msvcrt の _MIN_LOCAL_TIME、-12 時間)。 */
+#define LOCAL_MIN (-43200L)
+
 /* msvcrt の gmtime と同じ: 1970 年 1 月 1 日からの秒 (32 ビット) の UTC の欄を、スレッドごとの置き場に書いて
- * 返す。localtime と置き場を分け合い、次の呼び出しが上書きする。負の時刻は NULL。 */
+ * 返す。localtime と置き場を分け合い、次の呼び出しが上書きする。-43200 秒より前は NULL と EINVAL。
+ * -43200 秒から -1 秒は 1970 年 1 月 1 日 (木曜、年の中の 0 日目) のまま、時・分・秒を 0 へ向けて切り捨てた
+ * 割り算で負にする (Windows 実機: -1 秒は 0 時 0 分 -1 秒)。 */
 int *gmtime(const long *timer) {
     int *tm = thread_data()->calendar;
-    if (*timer < 0L) {
+    long value = *timer;
+    if (value < LOCAL_MIN) {
+        set_errno(EINVAL);
         return NULL;
     }
-    calendar_of(*timer, tm);
+    if (value < 0L) {
+        tm[2] = (int)(value / 3600L);
+        tm[1] = (int)(value % 3600L / 60L);
+        tm[0] = (int)(value % 60L);
+        civil_of(0L, tm);
+        tm[8] = 0;
+        return tm;
+    }
+    calendar_of(value, tm);
     return tm;
 }
 
