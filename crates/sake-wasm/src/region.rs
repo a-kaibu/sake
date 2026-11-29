@@ -24,22 +24,56 @@ pub trait Region {
     /// # Errors
     ///
     /// 伸ばせない。長さも中身も変えない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 伸ばせなければ `RegionFull`
+    /// - 後: 長さが `len` 以上。増えた部分は 0 @test(baseline_blocks_with_the_fast_path_run_the_same)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
     fn reserve(&mut self, len: u64) -> Result<(), RegionFull>;
     /// `at` から `out` の長さだけ読む。領域の外へ出るなら何もせず `false`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 領域の中なら `at` から `out` の長さを読んで `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
+    /// - 変える: out
     fn read(&self, at: u64, out: &mut [u8]) -> bool;
     /// `at` から `data` を書く。領域の外へ出るなら何もせず `false`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 領域の中なら `at` から `data` を書いて `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
+    /// - 変える: self
     fn write(&mut self, at: u64, data: &[u8]) -> bool;
     /// `at` から `len` バイトを 0 にする。領域の外へ出るなら何もせず `false`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 領域の中なら `at` から `len` バイトを 0 にして `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
+    /// - 変える: self
     fn zero(&mut self, at: u64, len: u64) -> bool;
     /// 先頭の、ブロックの記憶 `env.guest` の中の番地。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 先頭の、ブロックの記憶 `env.guest` の中の番地 (呼び出しの合間に動きうる) @test(baseline_blocks_with_the_fast_path_run_the_same)
     fn base(&self) -> u32;
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: `len` を u64 で (収まらなければ u64::MAX)
 fn len64(len: usize) -> u64 {
     u64::try_from(len).unwrap_or(u64::MAX)
 }
 
 /// `at` から `len` バイトの範囲 (`usize` に収まり、`limit` を越えないとき)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: usize に収まらないか `limit` を越えるなら `None`
+/// - 後: `at` から `len` バイトの範囲
 fn span(at: u64, len: u64, limit: usize) -> Option<core::ops::Range<usize>> {
     let start = usize::try_from(at).ok()?;
     let end = start.checked_add(usize::try_from(len).ok()?)?;

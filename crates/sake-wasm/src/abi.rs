@@ -73,6 +73,10 @@ const _: () = assert!(LINK_TAGS >= STATE_BYTES && LINK_TAGS + LINK_SLOTS * 4 <= 
 
 /// ブロックの先頭 `eip` を置くつなぎの表の欄 (乗算のハッシュの上の [`LINK_SLOTS`] のビット数だけ)。生成したコードも同じ式で
 /// 引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ブロックの先頭 `eip` を置くつなぎの表の欄 (`eip * LINK_HASH` の上位 log2(LINK_SLOTS) ビット。LINK_SLOTS より小さい) @test(chained_calls_returns_and_jumps_match_at_every_budget)
 #[must_use]
 pub const fn link_slot(eip: u32) -> u32 {
     eip.wrapping_mul(LINK_HASH) >> LINK_SHIFT
@@ -130,6 +134,10 @@ impl Code {
     pub const ALL: [Code; 6] = [Code::Budget, Code::Next, Code::Fault, Code::Trap, Code::Interpret, Code::Short];
 
     /// 番号。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 返る理由の番号 (ALL の並びの位置 0 から 5) @test(every_run_matches_the_reference_from_cold_to_optimized)
     #[must_use]
     pub const fn number(self) -> i32 {
         match self {
@@ -143,6 +151,11 @@ impl Code {
     }
 
     /// 番号から戻す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: どの理由の番号でもなければ `None`
+    /// - 後: 番号 `number` の理由 (number の逆) @test(every_run_matches_the_reference_from_cold_to_optimized)
     #[must_use]
     pub fn from_number(number: i32) -> Option<Code> {
         Code::ALL.into_iter().find(|code| code.number() == number)
@@ -160,6 +173,10 @@ pub struct Span {
 
 impl Span {
     /// `addr` から `len` バイトと重なるか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `addr` から `len` バイトが、命令の占めるバイトと重なるか (アドレスは 32 ビットで回る) @test(a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction)
     #[must_use]
     pub const fn overlaps(self, addr: u32, len: u32) -> bool {
         addr.wrapping_sub(self.start) < self.bytes || (self.bytes > 0 && self.start.wrapping_sub(addr) < len)
@@ -177,6 +194,11 @@ pub struct Watch {
 
 impl Watch {
     /// 頁と世代の列から作る。三頁以上なら `None` (そのブロックは置かない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 頁が無いか三頁以上なら `None`
+    /// - 後: 一頁か二頁の頁と翻訳したときの世代 @test(a_write_through_an_alias_rewrites_the_running_block)
     #[must_use]
     pub fn new(pages: &[(u32, Generation)]) -> Option<Watch> {
         match *pages {
@@ -187,11 +209,19 @@ impl Watch {
     }
 
     /// 占める頁。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 占める頁 (一つ目、あれば二つ目) @test(a_write_through_an_alias_rewrites_the_running_block)
     pub fn pages(&self) -> impl Iterator<Item = u32> {
         core::iter::once(self.first.0).chain(self.second.map(|(page, _)| page))
     }
 
     /// どれかの頁の世代が変わったか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: どれかの頁の `bus` の今の世代が、翻訳したときの世代と違うか @test(a_write_through_an_alias_rewrites_the_running_block)
     #[must_use]
     pub fn changed<B: Backing + ?Sized>(&self, bus: &B) -> bool {
         let moved = |(page, generation): (u32, Generation)| bus.generation(page) != generation;
@@ -225,6 +255,10 @@ impl Stored {
     pub const ALL: [Stored; 3] = [Stored::Done, Stored::Fault, Stored::Code];
 
     /// 番号。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 結果の番号 (Done 0、Fault 1、Code 2) @test(exports_every_import_with_its_type)
     #[must_use]
     pub const fn number(self) -> i32 {
         match self {
@@ -237,6 +271,10 @@ impl Stored {
     /// ホストが `addr` から `len` バイトを `bus` へ書いた結果 `written` を、実行中のブロック
     /// `code` に照らして `store` の結果にする。書いた所がブロックの命令と重なるか、ブロックの頁の
     /// 世代が変わった (同じ実体を別のアドレスから書いた) なら [`Stored::Code`]。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 書き込みの結果 `written` を store の結果にする: 失敗なら Fault、書いた所がブロックの命令と重なるか頁の世代が変わったなら Code、それ以外は Done @test(a_write_through_an_alias_rewrites_the_running_block) @test(a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction)
     #[must_use]
     pub fn of<E, B: Backing + ?Sized>(written: &Result<(), E>, addr: u32, len: u32, code: Running, bus: &B) -> Stored {
         match written {
@@ -310,6 +348,10 @@ impl Import {
     ];
 
     /// import の名前。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: import の名前 (`env` の中の名前。全て違う) @test(exports_every_import_with_its_type)
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -334,6 +376,10 @@ impl Import {
     }
 
     /// 引数の数と結果の数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: (引数の数, 結果の数)。どちらも i32 @test(exports_every_import_with_its_type)
     #[must_use]
     pub const fn arity(self) -> (u8, u8) {
         match self {
@@ -350,6 +396,10 @@ impl Import {
     }
 
     /// 関数の番号 (import は関数の番号の先頭に並ぶ)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 関数の番号 (ALL の並びの位置) @test(exports_every_import_with_its_type)
     #[must_use]
     pub fn index(self) -> u32 {
         let at = Import::ALL.iter().position(|import| *import == self).unwrap_or(0);
@@ -358,6 +408,10 @@ impl Import {
 }
 
 /// 幅の番号 (ビット数)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 幅のビット数 (8・16・32) @test(arith_matches_helpers)
 #[must_use]
 pub const fn width_code(width: Width) -> i32 {
     match width {
@@ -368,6 +422,11 @@ pub const fn width_code(width: Width) -> i32 {
 }
 
 /// 幅の番号から戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 8・16・32 でなければ `None`
+/// - 後: ビット数 `code` の幅 (width_code の逆) @test(arith_matches_helpers)
 #[must_use]
 pub const fn width_from(code: i32) -> Option<Width> {
     match code {
@@ -379,6 +438,10 @@ pub const fn width_from(code: i32) -> Option<Width> {
 }
 
 /// シフトの番号 (命令の中の 3 ビットの番号)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: シフトの命令の中の 3 ビットの番号 (SAR は 7、6 は使わない) @test(arith_matches_helpers)
 #[must_use]
 pub const fn shift_code(shift: Shift) -> i32 {
     match shift {
@@ -393,6 +456,11 @@ pub const fn shift_code(shift: Shift) -> i32 {
 }
 
 /// シフトの番号から戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 0 から 7 でないか 6 なら `None`
+/// - 後: 番号 `code` のシフト (shift_code の逆) @test(arith_matches_helpers)
 #[must_use]
 pub fn shift_from(code: i32) -> Option<Shift> {
     let bits = u8::try_from(code).ok().filter(|bits| *bits < 8 && *bits != 6)?;
@@ -400,6 +468,10 @@ pub fn shift_from(code: i32) -> Option<Shift> {
 }
 
 /// 条件の番号 (命令の中の 4 ビットの番号)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 条件の命令の中の 4 ビットの番号 @test(arith_matches_helpers)
 #[must_use]
 pub const fn cond_code(cond: Cond) -> i32 {
     match cond {
@@ -423,12 +495,21 @@ pub const fn cond_code(cond: Cond) -> i32 {
 }
 
 /// 条件の番号から戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 0 から 15 でなければ `None`
+/// - 後: 番号 `code` の条件 (cond_code の逆) @test(arith_matches_helpers)
 #[must_use]
 pub fn cond_from(code: i32) -> Option<Cond> {
     u8::try_from(code).ok().filter(|bits| *bits < 16).map(Cond::from_bits)
 }
 
 /// 掛け算・割り算の番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 掛け算・割り算の番号 (MUL 0、IMUL 1、DIV 2、IDIV 3) @test(arith_matches_helpers)
 #[must_use]
 pub const fn muldiv_code(op: MulDiv) -> i32 {
     match op {
@@ -440,6 +521,11 @@ pub const fn muldiv_code(op: MulDiv) -> i32 {
 }
 
 /// 掛け算・割り算の番号から戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 0 から 3 でなければ `None`
+/// - 後: 番号 `code` の掛け算・割り算 (muldiv_code の逆) @test(arith_matches_helpers)
 #[must_use]
 pub const fn muldiv_from(code: i32) -> Option<MulDiv> {
     match code {
@@ -452,6 +538,10 @@ pub const fn muldiv_from(code: i32) -> Option<MulDiv> {
 }
 
 /// 割り算の結果の番号 (0 は成功)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 割り算の結果の番号 (成功 0、0 で割った 1、収まらない 2) @test(arith_matches_helpers)
 #[must_use]
 pub const fn divide_code(result: Result<(), DivideError>) -> i32 {
     match result {
@@ -462,6 +552,11 @@ pub const fn divide_code(result: Result<(), DivideError>) -> i32 {
 }
 
 /// 割り算の結果の番号から戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 0 から 2 でなければ `None`
+/// - 後: 番号 `code` の割り算の結果 (divide_code の逆) @test(arith_matches_helpers)
 #[must_use]
 pub const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
     match code {
@@ -476,6 +571,10 @@ pub const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
 pub const DIVIDE_KIND: i32 = 0;
 
 /// トラップの種類と付随の値。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: トラップの (種類, 付随の値)。割り算の誤りは (DIVIDE_KIND, divide_code)、割り込みは (6, 番号) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 #[must_use]
 pub fn trap_code(trap: Trap) -> (i32, i32) {
     match trap {
@@ -491,6 +590,11 @@ pub fn trap_code(trap: Trap) -> (i32, i32) {
 }
 
 /// トラップの種類と付随の値から戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 知らない種類、割り算の成功の値、8 ビットに収まらない割り込みの番号なら `None`
+/// - 後: 種類 `kind` と値 `value` のトラップ (trap_code の逆) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 #[must_use]
 pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
     Some(match kind {
@@ -510,6 +614,10 @@ pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
 }
 
 /// 状態の記憶の初めの内容 (`cpu` と速い経路の番地 `bases` を書き、命令の数とトラップを 0 にする)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 状態の記憶の初めの内容: `cpu` のレジスタ・EIP・EFLAGS・FS と GS の基底と、速い経路の番地 `bases` を書き、命令の数とトラップは 0 @test(every_run_matches_the_reference_from_cold_to_optimized)
 #[must_use]
 pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; STATE_LEN] {
     let mut bytes = [0u8; STATE_LEN];
@@ -541,6 +649,13 @@ pub struct Returned {
 }
 
 /// 状態の記憶から、レジスタ・EIP・フラグを `cpu` へ戻し、命令の数とトラップを返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `bytes` が状態の記憶より短ければ `None`
+/// - 後: 状態の記憶のレジスタ・EIP・EFLAGS を `cpu` へ戻し、(命令の数, トラップの種類と値) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
+/// - 変える: cpu
+/// - 失敗: 変えうる cpu — 読めた語までのレジスタと EIP。STATE_LEN バイトの記憶なら失敗しない @test(every_run_matches_the_reference_from_cold_to_optimized)
 pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
     let word = |offset: u32| -> Option<u32> {
         let start = usize::try_from(offset).ok()?;

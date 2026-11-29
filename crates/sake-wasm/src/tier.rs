@@ -59,6 +59,10 @@ struct Tier<'a> {
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 値 `value` の局所変数 (入口のレジスタ・EFLAGS は周の入口の局所変数、他は FIRST_VALUE + 番号)
 fn local(block: &Block, value: Value) -> u32 {
     match block.nodes.get(value.index()) {
         Some(Node::Input(Input::Reg(reg))) => ENTRY.saturating_add(reg.number()),
@@ -70,6 +74,10 @@ fn local(block: &Block, value: Value) -> u32 {
 }
 
 /// 値が使う値。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 値 `node` が使う値 (二項演算は二つ、選ぶ値は三つ、他は無し)
 fn operands(node: Node) -> [Option<Value>; 3] {
     match node {
         Node::Bin(_, a, b) => [Some(a), Some(b), None],
@@ -81,6 +89,10 @@ fn operands(node: Node) -> [Option<Value>; 3] {
 /// 使う所で式のまま書く値: 定数と周の入口のレジスタ・EFLAGS と、本筋で一度だけ使う演算。作用と
 /// 最後の statepoint が使う値は局所変数に置く (速い経路とつなぎは局所変数の番号を受け取り、最後の
 /// statepoint の値は周の入口の局所変数へ写す)。
+///
+/// # 契約
+/// - 前: `main` の長さは値の数 @caller
+/// - 後: 値ごとに、使う所で式のまま書くか: 作用と最後の statepoint が使わない定数と、本筋で一度だけ使う演算
 fn inlined(block: &Block, main: &[bool]) -> Vec<bool> {
     let mut uses = vec![0u8; block.nodes.len()];
     for (node, _) in block.nodes.iter().zip(main).filter(|(_, main)| **main) {
@@ -114,6 +126,11 @@ fn inlined(block: &Block, main: &[bool]) -> Vec<bool> {
 }
 
 /// `roots` から辿れる値。辿れる値の番号の上限 (根の番号の最大、根が無ければ 0) を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `roots` から辿れる値に `into` で印を付け (付けた印は消さない)、根の番号の最大 (根が無ければ 0) を返す
+/// - 変える: into
 fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -> usize {
     let mut top = 0usize;
     for root in roots {
@@ -136,6 +153,9 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -
     top
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 演算 `op` の Wasm の i32 の命令 (シフトの量は下位 5 ビット、比較は 0 か 1)
 const fn bin(op: Bin) -> Instruction<'static> {
     match op {
         Bin::Add => Instruction::I32Add,
@@ -153,6 +173,9 @@ const fn bin(op: Bin) -> Instruction<'static> {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 入口の状態 `input` の状態の記憶の中の位置
 const fn input_offset(input: Input) -> u32 {
     match input {
         Input::Reg(reg) => abi::REGS.saturating_add(reg.number().saturating_mul(4)),
@@ -176,6 +199,11 @@ const STATE_SLOTS: [(u32, u32); 9] = [
 ];
 
 /// 欄 `index` の入口の値。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 欄 `index` が 0 から 8 でなければ `None`
+/// - 後: 欄 `index` (レジスタ 8 つと EFLAGS) の入口の状態
 fn entry_input(index: u32) -> Option<Input> {
     if index == 8 {
         return Some(Input::Flags);
@@ -185,25 +213,46 @@ fn entry_input(index: u32) -> Option<Input> {
 
 impl Tier<'_> {
     /// 欄 `index` を最後の statepoint が入口の値のまま残すか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 欄 `index` を最後の statepoint が入口の値のまま残すか
     fn kept(&self, index: u32) -> bool {
         usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
     }
 
     /// 値 `value` が欄 `index` の入口の値そのものか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 値 `value` が欄 `index` の入口の値そのものか
     fn entry_value(&self, index: u32, value: Value) -> bool {
         entry_input(index).is_some_and(|input| self.block.nodes.get(value.index()) == Some(&Node::Input(input)))
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令 `instruction` を末尾へ足す
+    /// - 変える: self.code
     fn op(&mut self, instruction: Instruction<'static>) {
         self.code.push(instruction);
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 定数 `value` を積む命令を足す
+    /// - 変える: self.code
     fn konst(&mut self, value: u32) {
         self.op(Instruction::I32Const(value.cast_signed()));
     }
 
     /// 値 `value` をスタックに積む: 局所変数に置く値はその局所変数を読み、式のまま書く値
     /// ([`inlined`]) はその式を書く。
+    ///
+    /// # 契約
+    /// - 前: 値 `value` が式のまま書く値でなければ計算してある @caller
+    /// - 後: 値 `value` を積む命令を足す (局所変数に置く値はその局所変数、式のまま書く値はその式)
+    /// - 変える: self.code, self.inline
     fn value(&mut self, value: Value) {
         if self.inline.get(value.index()).copied().unwrap_or(false) {
             self.expression(value.index());
@@ -213,6 +262,11 @@ impl Tier<'_> {
     }
 
     /// 値 `at` の式をスタックに積む (使う値は計算してある)。読み出しの値は作用が書いた局所変数。
+    ///
+    /// # 契約
+    /// - 前: 値 `at` が使う値は計算してある @caller
+    /// - 後: 値 `at` の式を積む命令を足す (読み出しの値は作用が書いた局所変数)
+    /// - 変える: self.code, self.inline
     fn expression(&mut self, at: usize) {
         let Some(node) = self.block.nodes.get(at).copied() else { return };
         match node {
@@ -242,6 +296,11 @@ impl Tier<'_> {
 
     /// 値 `at` を局所変数へ計算する (使う値は計算してある)。読み出しの値は作用が書き、式のまま書く値は
     /// 局所変数に置かない。
+    ///
+    /// # 契約
+    /// - 前: 値 `at` が使う値は計算してある @caller
+    /// - 後: 値 `at` を局所変数へ計算する命令を足す (読み出しの値と式のまま書く値は置かない)
+    /// - 変える: self.code, self.inline
     fn compute(&mut self, at: usize) {
         let Some(node) = self.block.nodes.get(at).copied() else { return };
         if matches!(node, Node::Load(_) | Node::Input(Input::Reg(_) | Input::Flags)) || self.inline.get(at).copied().unwrap_or(false) {
@@ -253,6 +312,11 @@ impl Tier<'_> {
 
     /// 本筋の値のうち、時 `time` までに決まるものを計算する。
     /// 本筋の値は決まる時の順 ([`Tier::order`]) に一度ずつ見る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 本筋の値のうち、時 `time` までに決まるものを決まる時の順に一度ずつ計算する
+    /// - 変える: self.code, self.done, self.inline, self.next, self.order
     fn advance(&mut self, times: &[u32], time: u32) {
         while let Some(at) = self.order.get(self.next).copied() {
             if times.get(at).is_none_or(|t| *t > time) {
@@ -270,6 +334,11 @@ impl Tier<'_> {
 
     /// 状態 `state` (周の入口なら `None`) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由
     /// `code` で返る。本筋で計算していない値は、ここで計算する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 状態 `state` (周の入口なら None) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由 `code` で返る命令を足す。本筋で計算していない値はここで計算する
+    /// - 変える: self.code, self.done, self.inline, self.need
     fn exit(&mut self, state: Option<State>, steps: u32, code: Code) {
         if state.is_none() {
             for (index, offset) in STATE_SLOTS {
@@ -298,6 +367,11 @@ impl Tier<'_> {
     }
 
     /// 状態 `state` の値を計算して、記憶の状態の欄と EIP へ書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 状態 `state` の値を計算して、記憶の状態の欄と EIP へ書く命令を足す (入口の値のまま残る欄は書かない)
+    /// - 変える: self.code, self.done, self.inline, self.need
     fn store_state(&mut self, state: State) {
         let mut need = core::mem::take(&mut self.need);
         need.clear();
@@ -316,6 +390,11 @@ impl Tier<'_> {
     }
 
     /// EIP の値 `eip` を局所変数に置き、記憶の EIP の欄へ書く。つなぎは EIP の局所変数を読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: EIP の値 `eip` を局所変数に置き、記憶の EIP の欄へ書く命令を足す (つなぎは EIP の局所変数を読む)
+    /// - 変える: self.code, self.inline
     fn store_eip(&mut self, eip: Value) {
         let at = local(self.block, eip);
         if self.inline.get(eip.index()).copied().unwrap_or(false) {
@@ -328,6 +407,11 @@ impl Tier<'_> {
     }
 
     /// 状態の欄 `index` (記憶の `offset`) へ値 `value` を書く。入口の値のまま残るなら書かない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 状態の欄 `index` (記憶の `offset`) へ値 `value` を書く命令を足す。入口の値のまま残るなら何も足さない
+    /// - 変える: self.code, self.inline
     fn store_slot(&mut self, index: u32, offset: u32, value: Value) {
         if !(self.kept(index) && self.entry_value(index, value)) {
             self.konst(0);
@@ -337,6 +421,11 @@ impl Tier<'_> {
     }
 
     /// スタックの上の i32 が 0 でなければ抜ける。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: スタックの上の i32 が 0 でなければ exit で抜ける命令を足す
+    /// - 変える: self.code, self.done, self.inline, self.need
     fn exit_if(&mut self, state: Option<State>, steps: u32, code: Code) {
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
         self.exit(state, steps, code);
@@ -345,12 +434,22 @@ impl Tier<'_> {
 
     /// スタックの上の i32 が 0 でなければ、周の入口へ戻して返る ([`Code::Short`]、関数の一番外の
     /// ブロック `$short` へ移る)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: スタックの上の i32 が 0 でなければ関数の一番外の `$short` へ移る (周の入口で Short で返る) 命令を足す
+    /// - 変える: self.code
     fn short_if(&mut self) {
         self.op(Instruction::BrIf(self.code.depth().saturating_sub(1)));
     }
 
     /// 作用 `effect` (作用 `k`、命令 `step` の中、命令の後の状態は `after`)。失敗したら命令の前の
     /// 状態で抜ける。
+    ///
+    /// # 契約
+    /// - 前: 作用 `k` の値は計算してある @caller
+    /// - 後: 作用 `effect` を速い経路で、外れたら import で行う命令を足す。失敗したら命令の前の状態 `before` で Fault で抜け、書き込みが実行中のブロックの命令を変えたら命令の後の状態 `after` で Next で抜ける
+    /// - 変える: self.code, self.done, self.inline, self.need
     fn effect(&mut self, k: u32, effect: Effect, before: Option<State>, step: u32, after: State) {
         let len = effect.width().bytes();
         match effect {
@@ -394,6 +493,11 @@ impl Tier<'_> {
     /// 受け渡しの領域の `len` バイトを `addr` へ書く。失敗したら命令の前の状態 `before` で抜け、
     /// 実行中のブロックの命令を書き換えたら ([`Stored::Code`]) この命令の後の状態 `after` で抜ける
     /// (続きは書き換えた後のバイトから翻訳し直す)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 受け渡しの領域の `len` バイトを `addr` へ書く命令を足す。失敗したら `before` で、実行中のブロックの命令を書き換えたら `after` で抜ける
+    /// - 変える: self.code, self.done, self.inline, self.need
     fn block_transfer(&mut self, addr: Value, len: u32, before: Option<State>, step: u32, after: State) {
         self.op(Instruction::LocalGet(local(self.block, addr)));
         self.konst(len);
@@ -413,6 +517,11 @@ impl Tier<'_> {
 impl Tier<'_> {
     /// 次の周へ: 最後の statepoint の EIP がブロックの先頭で、実行量が残っていれば、周の入口を最後の
     /// statepoint にして先頭へ戻る (`state` の値は本筋で計算してある)。
+    ///
+    /// # 契約
+    /// - 前: `state` の値は本筋で計算してある @caller
+    /// - 後: 最後の statepoint の EIP がブロックの先頭で実行量が残っていれば、周の入口を最後の statepoint にして先頭へ戻る命令を足す
+    /// - 変える: self.code
     fn again(&mut self, state: State, count: u32) {
         self.op(Instruction::LocalGet(local(self.block, state.eip)));
         self.konst(self.block.start);
@@ -445,15 +554,26 @@ impl Tier<'_> {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: `len` 個の偽
 fn alloc_flags(len: usize) -> Vec<bool> {
     vec![false; len]
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 状態の記憶の `offset` への 4 バイトの揃えの即値
 fn at_state(offset: u32) -> wasm_encoder::MemArg {
     at(offset, 2)
 }
 
 /// ブロック `block` (約束の成り立つもの) の module。命令が一つも無ければ `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 約束の成り立たないブロックか、命令が一つも無いか、数が 32 ビットに収まらなければ `None`
+/// - 後: Guest SSA のブロック `block` の最適化の段の module: baseline と同じ約束 (状態の記憶・import・返る理由) で、参照実行器と同じ結果になる。TF が立っていれば何もせずに Interpret、周の命令の分の実行量が無ければ周の入口で Short、自分の先頭へ戻るなら module の中で次の周を続ける @test(optimized_blocks_run_the_same_as_the_reference) @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call) @test(registers_the_loop_keeps_are_not_written_back)
 #[must_use]
 pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let times = block.times().filter(|_| block.well_formed())?;

@@ -223,7 +223,17 @@ impl<'a> Flow<'a> {
                 } else {
                     self.expr(&call.receiver, wrote, false)
                 };
-                call.args.iter().fold(receiver, |now, arg| self.expr(arg, now, false))
+                // 受け手が貸すもの (`self.bytes.get_mut(at)`) を閉包が受け取るなら、閉包の引数はその別名
+                // (`.is_some_and(|bytes| bytes.fill(0))` は `self.bytes` を変える)。
+                let lent = self.lent_source(&call.receiver);
+                call.args.iter().fold(receiver, |now, arg| {
+                    if let (Some(source), syn::Expr::Closure(closure)) = (&lent, arg)
+                        && let Some(first) = closure.inputs.first()
+                    {
+                        self.alias(first, source);
+                    }
+                    self.expr(arg, now, false)
+                })
             }
             syn::Expr::Call(call) => {
                 let func = self.expr(&call.func, wrote, false);
