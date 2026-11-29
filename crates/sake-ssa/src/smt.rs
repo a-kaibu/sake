@@ -15,6 +15,11 @@ use crate::ir::{Bin, Block, Effect, Input, Node, Value};
 
 mod outcome;
 
+/// 問いの終わり。z3 に先に式を簡単にさせ (simplify)、変数を一つの値に決める等式を解いて消させて
+/// (solve-eqs) から解かせる。前の 2 つは同値な式への書き換えなので答えは変わらず、メモリの模型つきの
+/// 問いでは 前処理の無い解き方の半分ほどの時間で答える。
+const CHECK: &str = "(check-sat-using (then simplify solve-eqs smt))\n";
+
 pub use outcome::outcome;
 
 /// 問いにできない (形の違う) 二つのブロック。
@@ -169,6 +174,7 @@ fn query(out: &mut String, a: &Block, b: &Block) -> core::fmt::Result {
             differ(out, xv, yv, u32::MAX)?;
         }
     }
-    out.push_str("))\n(check-sat)\n");
+    out.push_str("))\n");
+    out.push_str(CHECK);
     Ok(())
 }

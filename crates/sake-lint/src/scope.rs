@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::rules::{CI, CPU_MANIFEST};
-use crate::{Repo, Report, arch, exceptions};
+use crate::{Repo, Report, Rule, arch, exceptions};
 
 /// ワークスペースの外 (checks/) の unsafe は、docs/exceptions.toml の例外がある所だけ。
 pub fn unsafe_outside(repo: &Repo, report: &mut Report) {
@@ -115,4 +115,59 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
     if !repo.text(CI).contains("run: scripts/ci/test.sh") {
         report.add(CI, 1, "CI に scripts/ci/test.sh を走らせるジョブが無い");
     }
+    fast_tests(repo, report);
 }
+
+/// ワークスペースの表。
+pub(crate) const WORKSPACE_TOML: &str = "Cargo.toml";
+/// 試験が何千万回も呼ぶ、突き合わせの相手の crate (試験でも最適化する)。
+const HOT_DEV_DEPS: [&str; 1] = ["iced-x86"];
+/// z3 への問いの終わり (前処理を付けた解き方)。
+const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using (then simplify solve-eqs smt))\\n\";";
+/// z3 を呼ぶ試験の道具。
+pub(crate) const SMT_HARNESS: &str = "crates/sake-ssa/tests/ssa/harness.rs";
+/// 問いを CPU の数に分ける所。
+const SMT_SPLIT: &str = "queries.chunks(size).map(|chunk| scope.spawn(|| z3_one(chunk)))";
+
+/// 試験の時間の予算を守る作り: 突き合わせの相手の crate を試験でも最適化し、z3 の問いは前処理を
+/// 付けて解かせ、CPU の数に分けて並べる (外すと CI の試験が予算を超える)。
+fn fast_tests(repo: &Repo, report: &mut Report) {
+    let workspace = repo.text(WORKSPACE_TOML);
+    for name in HOT_DEV_DEPS {
+        if !workspace.contains(&format!("[profile.test.package.{name}]\nopt-level = 2")) {
+            report.add(WORKSPACE_TOML, 1, format!("{name} を試験で最適化していない ([profile.test.package.{name}] の opt-level = 2)"));
+        }
+    }
+    let smt = repo.text(crate::ssa::SMT_RS);
+    if !smt.contains(SMT_CHECK) {
+        report.add(crate::ssa::SMT_RS, 1, format!("z3 への問いの終わりが前処理付きの解き方でない (`{SMT_CHECK}`)"));
+    }
+    for (path, text) in repo.under(crate::ssa::SSA_SRC, ".rs") {
+        for (at, line) in text.lines().enumerate() {
+            if line.contains("(check-sat)") {
+                report.add(path, at.saturating_add(1), "z3 への問いを (check-sat) で終えている: CHECK (前処理付き) を使う");
+            }
+        }
+    }
+    if !repo.text(SMT_HARNESS).contains(SMT_SPLIT) {
+        report.add(SMT_HARNESS, 1, "z3 への問いを CPU の数に分けて並べて解かせていない");
+    }
+}
+
+/// 規則 test-budget と、それが検出しなければならない壊し方。
+pub(crate) const TEST_BUDGET: Rule = Rule {
+    id: "test-budget",
+    about: "試験は一つずつの上限と全体の予算の下で動き、docs/tests.txt の試験が全て実在する (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate は試験でも最適化し、z3 の問いは前処理を付けて CPU の数に分けて解かせる",
+    check: test_budget,
+    breaks: &[
+        |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
+        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("TOTAL_SECONDS=60", "TOTAL_SECONDS=")),
+        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run --workspace --locked --profile ci", "cargo test --workspace")),
+        |repo| repo.edit(TESTS_TXT, |_| String::new()),
+        |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
+        |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
+        |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("out.push_str(CHECK);", "out.push_str(\"(check-sat)\\n\");")),
+        |repo| repo.edit(SMT_HARNESS, |text| text.replace("queries.chunks(size)", "queries.chunks(queries.len().max(1))")),
+    ],
+};
