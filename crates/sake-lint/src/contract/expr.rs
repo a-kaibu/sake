@@ -328,6 +328,9 @@ impl<'a> Flow<'a> {
                     // 貸す関数の中で `Some(r)` などに包むのは、呼んだ側へ貸すためである。
                     self.lending_now = self.func.lends && constructor(&call.func);
                     self.passed(call.args.iter());
+                    if writes_files(&call.func) {
+                        self.write_interior(Place::whole(OUTSIDE_FILES));
+                    }
                 }
             },
             syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
@@ -376,6 +379,17 @@ impl<'a> Flow<'a> {
                 }
         }
         found
+    }
+}
+
+/// 外のファイルを書き換える標準ライブラリの関数 (`std::fs::write`、`File::create` など) か。
+pub(super) fn writes_files(func: &syn::Expr) -> bool {
+    let syn::Expr::Path(path) = func else { return false };
+    let names: Vec<String> = path.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+    match names.as_slice() {
+        [.., module, name] if module == "fs" => FS_WRITES.contains(&name.as_str()),
+        [.., ty, name] if ty == "File" => name == "create" || name == "create_new",
+        _ => false,
     }
 }
 

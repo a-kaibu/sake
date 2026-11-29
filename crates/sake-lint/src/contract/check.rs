@@ -280,6 +280,9 @@ pub(super) fn check_evidence(func: &Func, contract: &Contract, evidence: &Eviden
 
 pub(super) fn check_places(func: &Func, funcs: &Funcs, places: &[Place], line: usize, report: &mut Report) {
     for place in places {
+        if place.base == OUTSIDE_FILES && place.field.is_none() {
+            continue;
+        }
         let known_base = if place.base == "self" { func.receiver != Receiver::None && func.receiver != Receiver::Value } else { func.params.iter().any(|(name, _, _)| *name == place.base) };
         if !known_base {
             report.add(&func.path, line, format!("{}: 「変える」の {} は self でも引数でもない", func.shown(), place.shown()));
@@ -470,6 +473,8 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake/src/host/input.rs", |text| text.replacen("        self.0.pop_front_if(", "        self.0.make_contiguous();\n        self.0.pop_front_if(", 1)),
     // `&mut` で受け取る引数へ欄 (`Memory::new(env.kernel, process, env.backings)`) を渡すのに、「変える」から外す。
     |repo| repo.edit("crates/sake/src/win/calls.rs", |text| text.replacen("    /// - 変える: env, self\n    /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる", "    /// - 変える: self\n    /// - 失敗: 変えうる self — バッファへ書いた後で止まる", 1)),
+    // ホストのファイルを書く (`std::fs::write`) のに、「変える」から `外のファイル` を外す。
+    |repo| repo.edit("crates/sake/src/main.rs", |text| text.replacen("/// - 変える: 外のファイル\n/// - 失敗: 変えうる 外のファイル — 書く途中で", "/// - 失敗: 何も変えない — 書く途中で", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

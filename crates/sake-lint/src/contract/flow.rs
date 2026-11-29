@@ -170,6 +170,10 @@ impl<'a> Flow<'a> {
     pub(super) fn callee_writes(&mut self, callee: &Func, receiver: Option<Place>, args: &[(String, Option<Place>)]) {
         let Some(places) = self.frame_places_of(callee) else { return };
         for place in places {
+            if place.base == OUTSIDE_FILES {
+                self.write_interior(place);
+                continue;
+            }
             let target = if place.base == "self" { receiver.clone() } else { args.iter().find(|(name, _)| *name == place.base).and_then(|(_, root)| root.clone()) };
             if let Some(mut target) = target {
                 if target.field.is_none() {

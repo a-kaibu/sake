@@ -282,6 +282,12 @@ impl Place {
     }
 }
 
+/// 「変える」に書く、プログラムの外の場所 (ホストのファイル)。引数でも `self` でもない。
+pub(super) const OUTSIDE_FILES: &str = "外のファイル";
+
+/// 外のファイルを書き換える `std::fs` の関数。
+const FS_WRITES: [&str; 10] = ["write", "create_dir", "create_dir_all", "remove_file", "remove_dir", "remove_dir_all", "rename", "copy", "hard_link", "set_permissions"];
+
 /// 「変える」の本文を場所の並びとして読む。
 fn frame_places(clause: &Clause) -> Result<Vec<Place>, String> {
     if clause.is_none() {
