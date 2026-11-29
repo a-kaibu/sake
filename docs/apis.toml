@@ -909,7 +909,7 @@ verified = ["audio.golden: position.bytes, position.samples, position.ms, positi
 module = "winmm"
 name = "waveOutGetErrorTextA"
 args = 3
-contract = "MMSYSERR_* と WAVERR_* の番号の文 (英語の版の Windows と同じ) を、大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR を返す。NULL のバッファは MMSYSERR_INVALPARAM、大きさ 0 は何も書かず MMSYSERR_NOERROR、文の無い番号は何も書かず MMSYSERR_BADERRNUM。書けなければアクセス違反の例外。"
+contract = "MMSYSERR_* と WAVERR_* の番号の文 (英語の版の Windows と同じ) を、大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR を返す。大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号 (MMSYSERR_* の 21 から、WAVERR_* の 36 から) は 0 だけを書いて MMSYSERR_BADERRNUM。書けなければアクセス違反の例外。"
 unsupported = []
 verified = ["wavetext.golden: error, short, one, zero, null, null.zero"]
 
