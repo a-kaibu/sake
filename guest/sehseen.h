@@ -7,6 +7,28 @@
 
 #include "seh.h"
 
+/* RtlUnwind(target, NULL, record, value) を呼ぶ。Windows 実機の RtlUnwind は呼び出し元へ戻るとき
+ * EBX・ESI・EDI を保たない (中で捉えた値に戻す) ので、C のランタイムの _global_unwind2 と同じく呼ぶ側で
+ * 保つ。戻り値は EAX (ReturnValue)。 */
+DWORD __cdecl unwind_to(Registration *target, ExceptionRecord *record, DWORD value);
+__asm__(".text\n"
+        ".globl _unwind_to\n"
+        "_unwind_to:\n\t"
+        "pushl %ebp\n\t"
+        "pushl %ebx\n\t"
+        "pushl %esi\n\t"
+        "pushl %edi\n\t"
+        "pushl 28(%esp)\n\t"
+        "pushl 28(%esp)\n\t"
+        "pushl $0\n\t"
+        "pushl 32(%esp)\n\t"
+        "call *\"__imp__RtlUnwind@16\"\n\t"
+        "popl %edi\n\t"
+        "popl %esi\n\t"
+        "popl %ebx\n\t"
+        "popl %ebp\n\t"
+        "ret\n");
+
 /* ハンドラが見た値。 */
 static ExceptionRecord seen;
 static Context context;
@@ -68,7 +90,7 @@ static inline int __cdecl on_refused(ExceptionRecord *record, Registration *fram
     seen = *record;
     inner_code = record->record != NULL ? record->record->code : 0;
     line("refused.unwind", 1);
-    RtlUnwind(frame, NULL, record, 0);
+    unwind_to(frame, record, 0);
     unwound_flags = record->flags;
     line("refused.unwound", unwound_flags);
     line("refused.head_is_frame", head() == frame ? 1u : 0u);

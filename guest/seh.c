@@ -10,7 +10,8 @@
  * - RaiseException の引数 (15 を超える数、NULL の引数)。続けられない例外と不正な答えは
  *   guest/sehrefuse.c と guest/sehdisposition.c。
  * - ハンドラの中で上げた例外は、入れ子の印 (EXCEPTION_NESTED_CALL) を付けて同じハンドラにも届く。
- * - RtlUnwind: 内側のハンドラを STATUS_UNWIND と EXCEPTION_UNWINDING で呼んで外し、ReturnValue を返す。
+ * - RtlUnwind (guest/sehseen.h の unwind_to): 内側のハンドラを STATUS_UNWIND と EXCEPTION_UNWINDING で
+ *   呼んで外し、ReturnValue を返す。
  *   渡した記録には、その場で EXCEPTION_UNWINDING を立てる。
  * - 未処理の例外の関数 (SetUnhandledExceptionFilter) が EXCEPTION_CONTINUE_EXECUTION を返すと続く。
  */
@@ -42,13 +43,15 @@ static __attribute__((noinline)) void do_read(void) {
         "movl $0x44444444, %%ecx\n\t"
         "movl $0x55555555, %%edx\n\t"
         "movl $0x66, %%eax\n\t"
+        /* EFLAGS を決める (ZF と PF が立ち、CF・SF・OF は消える)。 */
+        "cmpl $0x66, %%eax\n\t"
         "movl %%esp, _fault_esp\n\t"
         "_read_at:\n\t"
         "movl 0x10, %%eax\n\t"
         "_read_end:\n\t"
         : "=a"(value)
         :
-        : "ebx", "ecx", "edx", "esi", "edi", "memory");
+        : "ebx", "ecx", "edx", "esi", "edi", "memory", "cc");
     line("read.resumed_eax", value);
 }
 
@@ -316,7 +319,7 @@ void entry(void) {
         chain[0].next = &chain[1];
         set_head(&chain[0]);
         unwind_seen = 0;
-        value = RtlUnwind(&chain[2], NULL, NULL, 0x777);
+        value = unwind_to(&chain[2], NULL, 0x777);
         line("unwind.value", value);
         line("unwind.calls", unwind_seen);
         line("unwind.code0", unwind_codes[0]);
