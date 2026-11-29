@@ -93,6 +93,31 @@ fn listed_tests(repo: &Repo, report: &mut Report) {
             report.add(TESTS_TXT, at.saturating_add(1), format!("一覧の試験 {function} の関数が無い"));
         }
     }
+    scenario_tests_listed(repo, report, &lines);
+}
+
+/// 縦断シナリオの試験 (crates/sake/tests/<名前>.rs の、common/scenario.rs を使うもの) の `#[test]` の
+/// 関数は、どれも docs/tests.txt にある (足し忘れを CI の試験の照合より先に見つける)。
+fn scenario_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
+    for (path, text) in repo.under("crates/sake/tests/", ".rs") {
+        let Some(file) = path.strip_prefix("crates/sake/tests/").and_then(|rest| rest.strip_suffix(".rs")) else { continue };
+        if file.contains('/') || !text.contains("common/scenario.rs") {
+            continue;
+        }
+        let Some(module) = text.lines().find_map(|line| line.strip_prefix("mod ").and_then(|rest| rest.strip_suffix(" {"))) else { continue };
+        let lines: Vec<&str> = text.lines().collect();
+        for (at, line) in lines.iter().enumerate() {
+            if line.trim() != "#[test]" {
+                continue;
+            }
+            let next = lines.get(at.saturating_add(1)).map_or("", |next| next.trim());
+            let Some(name) = next.strip_prefix("fn ").and_then(|rest| rest.split('(').next()) else { continue };
+            let wanted = format!("sake::{file} {module}::{name}");
+            if !listed.contains(&wanted.as_str()) {
+                report.add(path, at.saturating_add(2), format!("試験 {wanted} が {TESTS_TXT} に無い"));
+            }
+        }
+    }
 }
 
 /// 試験の時間の予算: 一つの試験の上限、全体の予算、走る試験の一覧。
@@ -158,7 +183,7 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
 /// 規則 test-budget と、それが検出しなければならない壊し方。
 pub(crate) const TEST_BUDGET: Rule = Rule {
     id: "test-budget",
-    about: "試験は一つずつの上限と全体の予算の下で動き、docs/tests.txt の試験が全て実在する (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いは前処理を付けて CPU の数に分けて解かせる",
+    about: "試験は一つずつの上限と全体の予算の下で動き、docs/tests.txt の試験が全て実在し、縦断シナリオの試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いは前処理を付けて CPU の数に分けて解かせる",
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
@@ -167,6 +192,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(TESTS_TXT, |_| String::new()),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
         |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
+        |repo| repo.append("crates/sake/tests/frame.rs", "#[test]\nfn not_listed() {}\n"),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),
         |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("out.push_str(CHECK);", "out.push_str(\"(check-sat)\\n\");")),

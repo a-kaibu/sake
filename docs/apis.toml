@@ -1763,7 +1763,7 @@ verified = ["nls.golden: en.ilanguage, en.ilanguage.w, en.oemcp, en.oemcp.w, en.
 module = "kernel32"
 name = "GetVersionExA"
 args = 1
-contract = "dwOSVersionInfoSize が OSVERSIONINFOA (148) なら、互換の宣言の無い実行ファイルに Windows 8 以後が見せる版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion を書いて TRUE (構造の後ろは書かない)。他の大きさは何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。"
+contract = "dwOSVersionInfoSize が OSVERSIONINFOA (148) なら、互換の宣言の無い実行ファイルに Windows 8 以後が見せる版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ。残りは書かない) を書いて TRUE (構造の後ろは書かない)。他の大きさは何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = ["読めない場所", "OSVERSIONINFOEXA", "書けない場所"]
 verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzero, after, size0, size0.major, smaller, larger"]
 
