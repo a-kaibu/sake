@@ -336,7 +336,7 @@ verified = ["window.golden: timer.kill, timer.kill.again, timer.kill.again.error
 module = "user32"
 name = "ShowWindow"
 args = 2
-contract = "隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。"
+contract = "隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。"
 unsupported = [
     "無いウィンドウ",
     "別のスレッドのウィンドウ",
@@ -349,7 +349,7 @@ unsupported = [
     "非活性化を拒む WM_NCACTIVATE",
     "別のウィンドウからのフォーカスの移動",
 ]
-verified = ["input.golden: show, show.again"]
+verified = ["input.golden: show, show.again", "sdlwindow.golden: hide"]
 
 [[api]]
 module = "user32"

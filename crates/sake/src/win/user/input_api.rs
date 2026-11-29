@@ -17,7 +17,8 @@ use crate::win::api::{At, FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, access_violation, state};
 
-/// SW_SHOWNORMAL・SW_SHOW。
+/// SW_HIDE・SW_SHOWNORMAL・SW_SHOW。
+const SW_HIDE: u32 = 0;
 const SW_SHOWNORMAL: u32 = 1;
 const SW_SHOW: u32 = 5;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
@@ -100,13 +101,17 @@ pub(super) fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api:
 /// # 契約
 /// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでない、枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
-/// - 後: 見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
+/// - 後: 隠れたウィンドウへの SW_HIDE は何も送らず FALSE。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 前の活性を外した後で列を始める途中で止まる
 /// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る
 pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, command]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
     let window = own_window(win, at, API, hwnd)?;
+    // 隠れたウィンドウを隠しても何も送らず、前は隠れていたと返す (SDL 1.2 は作った直後に隠す)。
+    if !window.visible && command == SW_HIDE {
+        return Ok(Reply::Return(FALSE));
+    }
     if window.window != window.client {
         return Err(unsupported(API, "枠つきのウィンドウを見せる"));
     }

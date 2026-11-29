@@ -2,7 +2,8 @@
  * SDL 1.2 のウィンドウの縦断シナリオ: SDL 1.2 (DIB の動画) が SDL_SetVideoMode で枠つきのウィンドウに
  * する順と同じに user32 を呼ぶ。
  *
- * - 題名の欄・システムメニュー・最小化のボタンの重なるウィンドウを CW_USEDEFAULT と大きさ 0x0 で作る。
+ * - 題名の欄・システムメニュー・最小化のボタンの重なるウィンドウを CW_USEDEFAULT と大きさ 0x0 で作り、
+ *   ShowWindow(SW_HIDE) で隠す (隠れたまま)。
  * - GWL_STYLE を読んで同じ値を書き、GetMenu、640x480 のクライアントの AdjustWindowRectEx。
  * - SetWindowPos(HWND_NOTOPMOST、SWP_NOCOPYBITS | SWP_SHOWWINDOW | SWP_NOMOVE) で大きさを変えて見せ、
  *   SetForegroundWindow で前面にし、届いたメッセージを配る。
@@ -31,6 +32,7 @@ typedef struct {
 #define CW_USEDEFAULT ((int)0x80000000)
 #define WS_SDL 0x00CA0000u
 #define CS_OWNDC 0x0020u
+#define SW_HIDE 0
 #define GWL_STYLE (-16)
 #define HWND_NOTOPMOST ((HWND)(LONG)-2)
 #define SWP_NOMOVE 0x0002u
@@ -245,6 +247,8 @@ void entry(void) {
     put("create: end\r\n");
     line("window", window != NULL);
     rects("created");
+    put("hide: begin\r\n");
+    line("hide", (DWORD)ShowWindow(window, SW_HIDE));
 
     style = GetWindowLongA(window, GWL_STYLE);
     line("style", (DWORD)style);

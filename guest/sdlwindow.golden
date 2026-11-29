@@ -11,6 +11,8 @@ proc msg=0x00000001 style=0x00ca0000 cx=0x00000000 cy=0x00000000
 create: end
 window=0x00000001
 created window.ok=0x00000001 client.ok=0x00000001 window=0x00000088x0x00000027 client=0x00000078x0x00000000 visible=0x00000000 foreground=other focus=other
+hide: begin
+hide=0x00000000
 style=0x04ca0000
 setstyle: begin
 proc msg=0x0000007c wparam=0xfffffff0 old=0x04ca0000 new=0x04ca0000
