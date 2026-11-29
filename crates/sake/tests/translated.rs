@@ -20,7 +20,7 @@ mod translated {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost, Seen};
     use sake::run::{Library, Options, Outcome, Program, Reference, run_program};
-    use sake_testkit::synth::{Signature, from_bytes, program};
+    use sake_testkit::synth::{from_bytes, program};
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN, DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};

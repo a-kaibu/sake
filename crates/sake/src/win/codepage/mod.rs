@@ -444,8 +444,7 @@ fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<
 /// - 後: 0 と 0 の組より前の、どれかの組の下から上までに `byte` が入れば真
 fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
     // 閉包で選ぶ繰り返し (`take_while`・`any`) と組の型紙は Flux が扱えないので、`for` で位置を読む。
-    for pair in ranges.chunks_exact(2) {
-        let (Some(&low), Some(&high)) = (pair.first(), pair.get(1)) else { return false };
+    for &[low, high] in ranges.as_chunks::<2>().0 {
         if low == 0 && high == 0 {
             return false;
         }

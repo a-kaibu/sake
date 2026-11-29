@@ -484,7 +484,7 @@ impl<E, M> Translator<E, M> {
     /// - 前: なし
     /// - 後: つなぎを全て外す (つないでいれば実行器の表も空にする)
     /// - 変える: self.chain, self.engine
-    fn unlink<B: Backing>(&mut self)
+    fn unlink(&mut self)
     where
         E: Engine<Module = M>,
     {
@@ -528,11 +528,11 @@ impl<E, M> Translator<E, M> {
     /// - 前: なし
     /// - 後: つなぎを外し、先頭 `start` のブロックを置いていれば捨てて module を返し、捨てた数に数える
     /// - 変える: self.blocks, self.bytes, self.chain, self.engine, self.stats
-    fn remove<B: Backing>(&mut self, start: u32)
+    fn remove(&mut self, start: u32)
     where
         E: Engine<Module = M>,
     {
-        self.unlink::<B>();
+        self.unlink();
         if let Some(entry) = self.blocks.remove(&start) {
             self.bytes = self.bytes.saturating_sub(entry.block.wasm.len());
             self.stats.invalidated = self.stats.invalidated.saturating_add(1);
@@ -550,7 +550,7 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<Module = M>,
     {
-        self.unlink::<B>();
+        self.unlink();
         for (_, entry) in core::mem::take(&mut self.blocks) {
             self.engine.release(entry.module);
         }
@@ -616,7 +616,7 @@ impl<E, M> Translator<E, M> {
         };
         self.bytes = self.bytes.saturating_add(block.wasm.len());
         if self.blocks.contains_key(&block.start) {
-            self.unlink::<B>();
+            self.unlink();
         }
         if let Some(old) = self.blocks.insert(block.start, Entry { block, module, watch, gate, tier }) {
             self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
@@ -685,11 +685,11 @@ impl<E, M> Translator<E, M> {
     /// - 前: なし
     /// - 後: つなぎを外し、先頭 `eip` のブロックを作り直すために捨てる (捨てた数には数えない)
     /// - 変える: self.blocks, self.bytes, self.chain, self.engine
-    fn discard<B: Backing>(&mut self, eip: u32)
+    fn discard(&mut self, eip: u32)
     where
         E: Engine<Module = M>,
     {
-        self.unlink::<B>();
+        self.unlink();
         if let Some(old) = self.blocks.remove(&eip) {
             self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
             self.engine.release(old.module);
@@ -731,7 +731,7 @@ impl<E, M> Translator<E, M> {
         if block.wasm.len() > self.limits.bytes {
             return Ok(());
         }
-        self.discard::<B>(eip);
+        self.discard(eip);
         self.stats.optimized = self.stats.optimized.saturating_add(1);
         self.load(bus, block, gate, Tier::Optimized)?;
         Ok(())
@@ -757,7 +757,7 @@ impl<E, M> Translator<E, M> {
         }
         let single = TargetProfile { block_limit: 1, ..self.profile };
         let Some(block) = translate(bus, eip, gate, single, &self.heads.get_or_insert_with(Heads::new).baseline) else { return Ok(()) };
-        self.discard::<B>(eip);
+        self.discard(eip);
         self.stats.translated = self.stats.translated.saturating_add(1);
         self.load(bus, block, gate, Tier::Settled)?;
         Ok(())
@@ -868,7 +868,7 @@ impl<E, M> Translator<E, M> {
         }
         // つなぎは一度の実行の中だけ: 実行の合間にホストが書いた命令、変わった境界・対応は、入口で
         // 確かめ直すまでつながない。
-        self.unlink::<B>();
+        self.unlink();
         bus.unwatch();
         loop {
             if gate.is_some_and(|gate| gate.contains(cpu.eip)) {
@@ -879,7 +879,7 @@ impl<E, M> Translator<E, M> {
             }
             let eip = cpu.eip;
             if !self.current(bus, eip, gate) {
-                self.remove::<B>(eip);
+                self.remove(eip);
                 if self.cold(eip) {
                     if let Some(ran) = interpret_block(cpu, bus, gate, budget, self.profile.block_limit, &mut steps, &mut self.stats) {
                         return Ok(ran);
@@ -917,7 +917,7 @@ impl<E, M> Translator<E, M> {
             if self.current(bus, eip, gate) {
                 self.count(bus, eip, gate)?;
             } else {
-                self.remove::<B>(eip);
+                self.remove(eip);
             }
             match Code::from_number(called.code).ok_or(Broken::Code(called.code))? {
                 Code::Budget | Code::Next => {}
