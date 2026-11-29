@@ -46,21 +46,47 @@ const BI_RGB: u32 = 0;
 const MAX_COLORS: u32 = 256;
 
 /// ゲストのメモリを読む。読めなければ `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 読めれば `addr` からの `len` バイト、読めなければ `None`
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn read_guest(win: &Windows, env: &mut Env<'_>, addr: u32, len: usize) -> Result<Option<Vec<u8>>, End> {
     let mut bytes = vec![0u8; len];
     Ok(env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.ok().map(|()| bytes))
 }
 
 /// ゲストのメモリへ書く。書けなければ `false`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 全て書ければ `true`、書けなければ `false`
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn write_guest(win: &Windows, env: &mut Env<'_>, addr: u32, bytes: &[u8]) -> Result<bool, End> {
     Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.is_ok())
 }
 
 /// DC のハンドル。DC でなければ扱わない使い方。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: そのハンドルの DC の写し
+/// - 失敗: 何も変えない
 pub(super) fn dc_of(win: &Windows, api: &'static str, handle: u32) -> Result<Dc, End> {
     win.gdi.dc(Hgdi(handle)).ok_or(unsupported(api, "DC でないハンドル"))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 画面以外の DC と互換の DC なら `End`。DC を作れなければ `Limit(Objects)`
+/// - 後: 既定のビットマップと白いブラシを選んだ DC を作り、そのハンドルを返す
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
 fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     if dc != 0 {
         return Err(unsupported("CreateCompatibleDC", "画面以外の DC と互換の DC"));
@@ -70,6 +96,12 @@ fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1
     Ok(Reply::Return(handle.0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す) なら `End`
+/// - 後: 選んでいたビットマップを放し、DC を消して TRUE
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
 fn delete_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     let state = dc_of(win, "DeleteDC", dc)?;
     let bitmap = state.bitmap().ok_or(unsupported("DeleteDC", "ウィンドウの DC (ReleaseDC・EndPaint で返す)"))?;
@@ -79,10 +111,21 @@ fn delete_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Resul
 }
 
 /// 見出しの 32 ビットの語。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `at` からの 4 バイトの小さい端の語。見出しを超えれば 0
 fn header_word(header: &[u8], at: usize) -> u32 {
     header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、8・16・24・32 以外のビット数、BI_RGB 以外の圧縮、形の作れない大きさ、256 を超える色、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 後: ページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
+/// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
 fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, usage, bits_out, section, _offset]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
     if usage != DIB_RGB_COLORS {
@@ -131,6 +174,13 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
     Ok(Reply::Return(handle.0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、選べないハンドル、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
+/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシなら DC のブラシを替え、前に選んでいたもののハンドルを返す
+/// - 変える: win.gdi
+/// - 失敗: 変えうる win.gdi — ビットマップの持ち主を替えた後で DC が無いと分かる (内部の不変条件の違反)
+/// - 順序: 前のビットマップを放してから新しいビットマップの持ち主を DC にする
 fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SelectObject";
     let current = dc_of(win, API, dc)?;
@@ -165,6 +215,13 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
     Ok(Reply::Return(old.0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシなら `End`
+/// - 後: 標準のオブジェクトなら消さずに TRUE、無いハンドルなら FALSE。他は消して、DIB ならそのメモリを解放して TRUE
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env, win.gdi — オブジェクトを消した後でメモリの解放が止まる
+/// - 順序: オブジェクトを消してからメモリを解放する
 fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "DeleteObject";
     let object = Hgdi(object);
@@ -185,6 +242,12 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
     Ok(Reply::Return(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: ビットマップ以外か既定の 1 ビットのビットマップ、出力先が NULL、BITMAP 以外の大きさ、書けない出力先なら `End`
+/// - 後: BITMAP (型 0、幅、正の高さ、4 バイトへ揃えた行の幅、planes 1 とビット数、画素の場所) を書いて、その大きさを返す
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 fn get_object_a(win: &mut Windows, env: &mut Env<'_>, _: At, [object, size, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     let dib = match win.gdi.bitmap(Hgdi(object)) {
@@ -209,18 +272,36 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, _: At, [object, size, out]
     Ok(Reply::Return(BITMAP_LEN))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: その色の単色のブラシを作り、ハンドルを返す
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
 fn create_solid_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [color]: [u32; 1]) -> Result<Reply, End> {
     let color = Rgb::from_colorref(color).ok_or(unsupported("CreateSolidBrush", "PALETTEINDEX・PALETTERGB の色"))?;
     let handle = win.gdi.insert(Object::Brush(Brush::Solid(color))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: ブラシ以外の標準のオブジェクトなら `End`
+/// - 後: その番号の標準のブラシのハンドル
+/// - 変える: なし
+/// - 失敗: 何も変えない
 fn get_stock_object(win: &mut Windows, _: &mut Env<'_>, _: At, [index]: [u32; 1]) -> Result<Reply, End> {
     let handle = win.gdi.stock(index).ok_or(unsupported("GetStockObject", "ブラシ以外の標準のオブジェクト"))?;
     Ok(Reply::Return(handle.0))
 }
 
 /// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、8 ビットの DIB を選んでいない、色表を超える範囲なら `End`
+/// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count`
+/// - 失敗: 何も変えない
 fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
     let current = dc_of(win, api, dc)?;
     let dib = win.gdi.dib_of(&current).ok_or(unsupported(api, "色表の無い DIB"))?;
@@ -232,6 +313,13 @@ fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32
     Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 範囲が `table_range` の拒むものか、色を読めなければ `End`
+/// - 後: 色表の範囲を読んだ色で置き換え、`count` を返す
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 色を読むために借りる。色表は変えない
+/// - 順序: 全ての色を読み終えてから色表へ書く
 fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetDIBColorTable";
     let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
@@ -243,6 +331,12 @@ fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, 
     Ok(Reply::Return(count))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 範囲が `table_range` の拒むものか、書けない出力先なら `End`
+/// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetDIBColorTable";
     let (bitmap, first, end) = table_range(win, API, dc, start, count)?;

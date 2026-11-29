@@ -59,6 +59,12 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 ];
 
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
+/// - 後: 呼んだスレッドの、見えるか隠れたそのウィンドウ
+/// - 失敗: 何も変えない
 fn own_window<'w>(win: &'w Windows, at: At, api: &'static str, hwnd: u32) -> Result<&'w super::Window, End> {
     let window = win.user.window(hwnd).ok_or_else(|| unsupported(api, "無いウィンドウ"))?;
     if window.thread != at.thread {
@@ -69,6 +75,14 @@ fn own_window<'w>(win: &'w Windows, at: At, api: &'static str, hwnd: u32) -> Res
 
 /// 活性のウィンドウが別のスレッドのものなら、それを非活性にする (そのスレッドへ積む)。前に活性
 /// だったスレッドの番号 (無ければ他のアプリ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 同じスレッドの別のウィンドウからの活性化なら `End`。スレッドかウィンドウの状態が無ければ内部の不変条件の違反
+/// - 後: 活性のウィンドウが無ければ他のアプリの番号。あれば活性を外し、そのウィンドウへ非活性化の列を積んで、前に活性だったスレッドの番号を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 活性を外した後で列を積む途中で止まる
+/// - 順序: 活性を外してから非活性化の列を積む
 fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let own = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     let Some(active) = win.user.desktop.active else { return Ok(OTHER_APP_THREAD) };
@@ -82,6 +96,13 @@ fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static s
     Ok(previous)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 呼んだスレッドのウィンドウでない、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
+/// - 後: 見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 前の活性を外した後で列を始める途中で止まる
+/// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る
 pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, command]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
     let window = own_window(win, at, API, hwnd)?;
@@ -118,6 +139,13 @@ pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, c
     seq::run(win, env, at.thread, steps, Done::Value(0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 呼んだスレッドのウィンドウでない、隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
+/// - 後: もう活性なら TRUE。他は前の活性を外し、活性化の列を始めて TRUE を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 前の活性を外した後で列を作る途中で止まる
+/// - 順序: 前の活性を外してから活性化の列を送る
 pub(super) fn set_foreground_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "SetForegroundWindow";
     let window = own_window(win, at, API, hwnd)?;
@@ -138,6 +166,12 @@ pub(super) fn set_foreground_window(win: &mut Windows, env: &mut Env<'_>, at: At
     seq::run(win, env, at.thread, steps, Done::Value(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 他のアプリのウィンドウが前面のときなら `End`
+/// - 後: 活性のウィンドウ
+/// - 変える: なし
+/// - 失敗: 何も変えない
 pub(super) fn get_foreground_window(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     match (win.user.desktop.focused, win.user.desktop.active) {
         (true, Some(active)) => Ok(Reply::Return(active.0)),
@@ -145,6 +179,12 @@ pub(super) fn get_foreground_window(win: &mut Windows, _: &mut Env<'_>, _: At, [
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL、呼んだスレッドのウィンドウでない、別のウィンドウからのフォーカスの移動、活性でないウィンドウなら `End`
+/// - 後: もうフォーカスがあればそのハンドル。フォーカスが無く活性なら、フォーカスを移す列を始める
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 呼んだスレッドの待ち行列を作った後で拒む
 pub(super) fn set_focus(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "SetFocus";
     if hwnd == 0 {
@@ -162,11 +202,22 @@ pub(super) fn set_focus(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 呼んだスレッドのフォーカスのウィンドウ。無ければ 0
+/// - 変える: なし
 pub(super) fn get_focus(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
     let focus = win.user.queues.get(&at.thread).and_then(|queue| queue.focus);
     Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: アプリのウィンドウの上で位置の変わらない呼び出しなら `End`
+/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積み、TRUE を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — カーソルを動かす途中で止まる
 pub(super) fn set_cursor_pos(win: &mut Windows, env: &mut Env<'_>, _: At, [x, y]: [u32; 2]) -> Result<Reply, End> {
     let (x, y) = (x.cast_signed(), y.cast_signed());
     if win.user.desktop.cursor == (Point { x, y }) {
@@ -180,6 +231,12 @@ pub(super) fn set_cursor_pos(win: &mut Windows, env: &mut Env<'_>, _: At, [x, y]
     Ok(Reply::Return(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: カーソルの位置を POINT に書いて TRUE。書けなければ access violation
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [point]: [u32; 1]) -> Result<Reply, End> {
     let cursor = win.user.desktop.cursor;
     let bytes: Vec<u8> = [cursor.x, cursor.y].iter().flat_map(|value| value.to_le_bytes()).collect();
@@ -189,12 +246,24 @@ pub(super) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [poin
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 256 以上の仮想キーなら `End`
+/// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
+/// - 変える: なし
+/// - 失敗: 何も変えない
 pub(super) fn get_key_state(win: &mut Windows, _: &mut Env<'_>, at: At, [vk]: [u32; 1]) -> Result<Reply, End> {
     let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", "256 以上の仮想キー"))?;
     let value = win.user.queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk)));
     Ok(Reply::Return(value))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 256 以上の仮想キーなら `End`
+/// - 後: 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す
+/// - 変える: win.user
+/// - 失敗: 何も変えない
 pub(super) fn get_async_key_state(win: &mut Windows, _: &mut Env<'_>, _: At, [vk]: [u32; 1]) -> Result<Reply, End> {
     let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", "256 以上の仮想キー"))?;
     Ok(Reply::Return(win.user.desktop.keys.async_state(Vk(vk))))
@@ -225,6 +294,10 @@ enum RawInput {
 /// INPUT の 7 語 (type と、28 バイトの共用体の大きい方 MOUSEINPUT の 6 語) を名前のある欄へ分ける。
 /// KEYBDINPUT は wVk・wScan・dwFlags・time・dwExtraInfo、MOUSEINPUT は dx・dy・mouseData・
 /// dwFlags・time・dwExtraInfo。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: type で分けた KEYBDINPUT・MOUSEINPUT の欄。他の種類は `Other`
 fn raw_input(words: [u32; 7]) -> RawInput {
     let [kind, first, second, third, fourth, fifth, _sixth] = words;
     match kind {
@@ -238,6 +311,12 @@ fn raw_input(words: [u32; 7]) -> RawInput {
 }
 
 /// INPUT 一つを出来事にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、ボタンかホイールの一つ以外の MOUSEEVENTF、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
+/// - 後: INPUT 一つの出来事 (キー、文字、ボタン、ホイール)
+/// - 失敗: 何も変えない
 fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
     const API: &str = "SendInput";
     match raw_input(words) {
@@ -275,6 +354,13 @@ fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 大きさが INPUT でないか 0 個なら ERROR_INVALID_PARAMETER で 0。1024 個を超えるか、`input_event` の拒むものなら `End`。読めなければ access violation
+/// - 後: 全ての INPUT を出来事にしてから、順に注入して個数を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — INPUT を読むために借りる。注入の途中で止まれば、それまでの出来事が残る
+/// - 順序: 全ての INPUT を読んで確かめ終えてから注入する
 pub(super) fn send_input(win: &mut Windows, env: &mut Env<'_>, at: At, [count, inputs, size]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "SendInput";
     if size != INPUT_LEN || count == 0 {
@@ -298,6 +384,12 @@ pub(super) fn send_input(win: &mut Windows, env: &mut Env<'_>, at: At, [count, i
     Ok(Reply::Return(count))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`。MSG を読めなければ access violation
+/// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — MSG を読むために借り、呼んだスレッドの待ち行列を作った後で拒む
 pub(super) fn translate_message(win: &mut Windows, env: &mut Env<'_>, at: At, [msg]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "TranslateMessage";
     let Message { hwnd, message, wparam, lparam, time, pt } = match read_msg(win, env, at, msg)? {
