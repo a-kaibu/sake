@@ -55,6 +55,10 @@ pub(super) use super::desc::{DESC_LEN, FORMAT_LEN, FX_LEN};
 pub(super) const COLORS: u32 = 256;
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
 const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
     let [b0, b1] = data2.to_le_bytes();
@@ -67,6 +71,13 @@ const IID_IDIRECTDRAW7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F
 const IID_IDIRECTDRAW: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗か、読めない場所なら `End`
+/// - 後: `addr` からの `len` バイト
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn read_in(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
     let mut bytes = vec![0u8; host_len(len)];
     match env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))? {
@@ -76,6 +87,13 @@ pub(super) fn read_in(win: &Windows, env: &mut Env<'_>, api: &'static str, addr:
 }
 
 /// ゲストのメモリへ書く。書けなければ扱わない使い方。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗か、書けない場所なら `End`
+/// - 後: `addr` へ `bytes` を全て書いた
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn write_out(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     match env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))? {
         Ok(()) => Ok(()),
@@ -84,6 +102,13 @@ pub(super) fn write_out(win: &Windows, env: &mut Env<'_>, api: &'static str, add
 }
 
 /// ゲストの 32 ビットの語を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない場所なら `End`
+/// - 後: `addr` の小さい端の 32 ビットの語
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(super) fn read_word(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<u32, End> {
     let bytes = read_in(win, env, api, addr, 4)?;
     let mut four = [0u8; 4];
@@ -92,6 +117,13 @@ pub(super) fn read_word(win: &Windows, env: &mut Env<'_>, api: &'static str, add
 }
 
 /// RECT を読む (NULL なら `None`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない場所なら `End`
+/// - 後: NULL なら `None`、そうでなければ `addr` の RECT
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(super) fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<Option<Rect>, End> {
     if addr == 0 {
         return Ok(None);
@@ -103,6 +135,14 @@ pub(super) fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, add
 }
 
 /// 新しい COM の区画を作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
+/// - 後: `interface` の区画を作り、参照 1 の `kind` のオブジェクトとして覚えて、その番地を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 区画を作る途中で止まる。オブジェクトは覚えない
+/// - 順序: 区画を作ってからオブジェクトを覚える
 fn new_object(win: &mut Windows, env: &mut Env<'_>, interface: &'static Interface, kind: Kind) -> Result<u32, End> {
     let addr = win.com_new(env, interface)?.map_err(End::Limit)?;
     win.ddraw.objects.insert(addr, Object { refs: 1, kind });
@@ -110,45 +150,98 @@ fn new_object(win: &mut Windows, env: &mut Env<'_>, interface: &'static Interfac
 }
 
 /// オブジェクトの状態。DirectDraw のオブジェクトでなければ扱わない使い方。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでなければ `End`
+/// - 後: そのオブジェクトの状態
+/// - 失敗: 何も変えない
 pub(super) fn kind<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a Kind, End> {
     win.ddraw.objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, "DirectDraw のオブジェクトでないポインタ"))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでなければ `End`
+/// - 後: そのオブジェクトの状態を書き換えられる形で返す (自らは変えない)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 pub(super) fn kind_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut Kind, End> {
     win.ddraw.objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, "DirectDraw のオブジェクトでないポインタ"))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw 本体でなければ `End`
+/// - 後: その DirectDraw 本体の状態
+/// - 失敗: 何も変えない
 pub(super) fn device<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a Device, End> {
     let Kind::Device(device) = kind(win, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
     Ok(device)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw 本体でなければ `End`
+/// - 後: その DirectDraw 本体の状態を書き換えられる形で返す (自らは変えない)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 pub(super) fn device_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
     let Kind::Device(device) = kind_mut(win, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
     Ok(device)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでないか、面でなければ `End`
+/// - 後: その面の状態
+/// - 失敗: 何も変えない
 pub(super) fn surface<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a Surface, End> {
     let Kind::Surface(surface) = kind(win, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
     Ok(surface)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでないか、面でなければ `End`
+/// - 後: その面の状態を書き換えられる形で返す (自らは変えない)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 pub(super) fn surface_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut Surface, End> {
     let Kind::Surface(surface) = kind_mut(win, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
     Ok(surface)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでないか、色表でなければ `End`
+/// - 後: その色表の状態を書き換えられる形で返す (自らは変えない)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 pub(super) fn palette_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut Palette, End> {
     let Kind::Palette(palette) = kind_mut(win, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
     Ok(palette)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでないか、クリッパでなければ `End`
+/// - 後: そのクリッパの状態を書き換えられる形で返す (自らは変えない)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 pub(super) fn clipper_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut Clipper, End> {
     let Kind::Clipper(clipper) = kind_mut(win, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
     Ok(clipper)
 }
 
 /// 作った DirectDraw の子の数を一つ増やす。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`。子の数があふれれば `Limit(Objects)`
+/// - 後: DirectDraw 本体の子の数を一つ増やした
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 fn adopt(win: &mut Windows, api: &'static str, this: u32) -> Result<(), End> {
     let device = device_mut(win, api, this)?;
     device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
@@ -156,6 +249,10 @@ fn adopt(win: &mut Windows, api: &'static str, this: u32) -> Result<(), End> {
 }
 
 /// 方法の名前 (扱わない使い方の報告に使う)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: オブジェクトの種類のインターフェイスの AddRef (`add`) か Release の名前
 const fn method_name(kind: &Kind, add: bool) -> &'static str {
     match (kind, add) {
         (Kind::Device(_), true) => "IDirectDraw7::AddRef",
@@ -171,6 +268,12 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
+/// - 後: 参照を一つ増やし、増やした後の数を返す
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 pub(super) fn add_ref(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
     let api = win.ddraw.objects.get(&this).map_or(ANY_ADD_REF, |object| method_name(&object.kind, true));
     Ok(Reply::Return(retain(win, api, this)?))
@@ -181,12 +284,25 @@ const ANY_ADD_REF: &str = "IDirectDraw7::AddRef";
 const ANY_RELEASE: &str = "IDirectDraw7::Release";
 
 /// 参照を一つ増やす。増やした後の数を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
+/// - 後: 参照を一つ増やし、増やした後の数を返す
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 pub(super) fn retain(win: &mut Windows, api: &'static str, this: u32) -> Result<u32, End> {
     let object = win.ddraw.objects.get_mut(&this).ok_or(unsupported(api, "DirectDraw のオブジェクトでないポインタ"))?;
     object.refs = object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
     Ok(object.refs)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでなければ `End`。壊すときは `drop_ref` に従う
+/// - 後: 参照を一つ減らし、残りの数を返す。0 になれば壊す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `drop_ref` に従う
 pub(super) fn release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
     if !win.ddraw.objects.contains_key(&this) {
         return Err(unsupported(ANY_RELEASE, "DirectDraw のオブジェクトでないポインタ"));
@@ -195,6 +311,14 @@ pub(super) fn release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32;
 }
 
 /// 参照を一つ減らし、0 になったら壊す。残りの数を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか参照が 0 なら `End` (内部の不変条件の違反)。子か古いインターフェイスが残る DirectDraw 本体、Lock したままの面を壊すなら `End`
+/// - 後: 参照が残れば数を減らして返す。0 になれば、オブジェクトを外し、古いインターフェイスなら本体の印を外し、面なら付けた色表とクリッパの参照を減らして主面の印を外すか画素のメモリを解放し、面・色表・クリッパなら本体の子の数を減らして、COM の区画を解放し 0 を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — オブジェクトを外した後で、付けたものの解放やメモリの解放が止まる
+/// - 順序: オブジェクトを外してから、付けたものの参照を減らし、メモリを解放し、子の数を減らし、最後に区画を解放する
 fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End> {
     let object = win.ddraw.objects.get_mut(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     let refs = object.refs.checked_sub(1).ok_or(state("参照の数が 0 のオブジェクト"))?;
@@ -231,12 +355,26 @@ fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End>
 }
 
 /// 作った DirectDraw の子の数を一つ減らす。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でないか、子の数が 0 なら `End` (内部の不変条件の違反)
+/// - 後: DirectDraw 本体の子の数を一つ減らした
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 fn orphan(win: &mut Windows, api: &'static str, this: u32) -> Result<(), End> {
     let device = device_mut(win, api, this)?;
     device.children = device.children.checked_sub(1).ok_or(state("DirectDraw の子の数"))?;
     Ok(())
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 既定以外の表示装置、集約、読めない IID、書けない出力先なら `End`。IDirectDraw7 でない IID は E_INVALIDARG
+/// - 後: 新しい DirectDraw 本体を作り、その番地を書いて DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 本体を作った後で書けずに止まる
+/// - 順序: 本体を作ってから番地を書く
 fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [driver, out, iid, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateEx";
     if driver != 0 {
@@ -253,6 +391,13 @@ fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [driver, o
     Ok(Reply::Return(DD_OK))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でない、IDirectDraw7・IDirectDraw 以外、二度目の IDirectDraw、読めない IID か書けない出力先なら `End`
+/// - 後: IDirectDraw7 なら参照を増やして自らを、IDirectDraw なら古いインターフェイスを作って本体に覚え、その番地を書いて DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 参照を増やすか作った後で書けずに止まる
+/// - 順序: 参照を増やすか作ってから番地を書く
 pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::QueryInterface";
     let legacy = device(win, API, this)?.legacy;
@@ -274,6 +419,12 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
     Ok(Reply::Return(DD_OK))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DDSCL_NORMAL 以外、ウィンドウでない hWnd、DirectDraw 本体でなければ `End`
+/// - 後: 本体の協調レベルのウィンドウを覚えて DD_OK
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 pub(super) fn set_cooperative_level(win: &mut Windows, _: &mut Env<'_>, _: At, [this, hwnd, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::SetCooperativeLevel";
     if flags != DDSCL_NORMAL {
@@ -286,12 +437,24 @@ pub(super) fn set_cooperative_level(win: &mut Windows, _: &mut Env<'_>, _: At, [
     Ok(Reply::Return(DD_OK))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 面は失われないので DD_OK
+/// - 変える: なし
+/// - 失敗: 何も変えない
 pub(super) fn restore_all_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
     device(win, "IDirectDraw7::RestoreAllSurfaces", this)?;
     // システムメモリとビデオメモリの面は、表示の形式が変わらない限り失われない。
     Ok(Reply::Return(DD_OK))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でないか、協調レベルを決める前なら `End`
+/// - 後: DD_OK
+/// - 変える: なし
+/// - 失敗: 何も変えない
 pub(super) fn test_cooperative_level(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::TestCooperativeLevel";
     if device(win, API, this)?.level.is_none() {
@@ -300,6 +463,13 @@ pub(super) fn test_cooperative_level(win: &mut Windows, _: &mut Env<'_>, _: At, 
     Ok(Reply::Return(DD_OK))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でない、0 以外のフラグか集約、書けない出力先なら `End`。区画が尽きれば `Limit`
+/// - 後: ウィンドウを決めていないクリッパを作って本体の子に数え、その番地を書いて DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 作った後で書けずに止まる
+/// - 順序: 作ってから子に数え、番地を書く
 pub(super) fn create_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateClipper";
     device(win, API, this)?;
@@ -312,6 +482,13 @@ pub(super) fn create_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     Ok(Reply::Return(DD_OK))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でない、DDPCAPS_8BIT|DDPCAPS_ALLOW256 以外か集約、読めない色、書けない出力先なら `End`。区画が尽きれば `Limit`
+/// - 後: 256 色を読んだ色表を作って本体の子に数え、その番地を書いて DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 色を読むために借りるか、作った後で書けずに止まる
+/// - 順序: 色を読んでから作り、子に数えて番地を書く
 pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, entries, out, outer]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreatePalette";
     device(win, API, this)?;
@@ -333,6 +510,12 @@ enum Wanted {
 }
 
 /// DDSURFACEDESC2 を読んで、作る面を決める。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: caps2・caps3・caps4 がある、主面とオフスクリーン面以外のフラグか性質、32 ビットの RGB と 8 ビットの色表以外の形式、0 か大きすぎる大きさなら `End`
+/// - 後: 主面か、大きさと形式の並びとビデオメモリかのオフスクリーン面 (形式を指定しなければ 32 ビット)
+/// - 失敗: 何も変えない
 fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
     let SurfaceDesc { flags, caps: Caps2 { caps, caps2, caps3, caps4 }, .. } = *desc;
@@ -366,6 +549,13 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     Ok(Wanted::Offscreen { plane, video })
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でない、集約、DDSURFACEDESC2 でない大きさ、`wanted` の拒む記述、協調レベルを決める前のオフスクリーン面、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`。協調レベルを決める前の主面は DDERR_NOCOOPERATIVELEVELSET、二つ目の主面は DDERR_PRIMARYSURFACEALREADYEXISTS
+/// - 後: 主面なら画面の大きさの面、オフスクリーンならページへ揃えた読み書きできるメモリを確保した面を作り、本体の子に数えて (主面なら本体に覚えて)、その番地を書いて DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
+/// - 順序: メモリを確保してから面を作り、子に数えて、主面を覚え、番地を書く
 pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
     let Device { level, primary, legacy: _, children: _ } = *device(win, API, this)?;
