@@ -410,7 +410,18 @@ impl Funcs {
                 all.imported.entry(path).or_default().insert(name);
             }
         }
+        for (at, func) in all.funcs.iter().enumerate() {
+            all.by_name.entry(func.name.clone()).or_default().push(at);
+            if let Some(owner) = func.type_name() {
+                all.owners.insert(owner.to_owned());
+            }
+        }
         all
+    }
+
+    /// 名前が `name` の関数 (読んだ順)。
+    pub(super) fn named<'s>(&'s self, name: &str) -> impl Iterator<Item = &'s Func> + Clone + 's {
+        self.by_name.get(name).into_iter().flatten().filter_map(|at| self.funcs.get(*at))
     }
 
     /// `from` (ファイル) が範囲の外の crate から `use` した名前か。
@@ -424,7 +435,7 @@ impl Funcs {
         if self.imported(from, ty) {
             return None;
         }
-        let mut found = self.funcs.iter().filter(|func| func.type_name() == Some(ty) && func.name == name && !matches!(func.owner, Owner::TraitImpl(..)));
+        let mut found = self.named(name).filter(|func| func.type_name() == Some(ty) && !matches!(func.owner, Owner::TraitImpl(..)));
         let same = found.clone().find(|func| crate_of(&func.path) == crate_of(from));
         same.or_else(|| {
             let first = found.next()?;
@@ -468,7 +479,7 @@ impl Funcs {
     /// `path` (ファイル) から呼んだ関数 `name`。同じファイルのものを先に探し、無ければ同じ crate に一つだけの
     /// もの、それも無ければ全体に一つだけのものを使う。
     pub(super) fn free(&self, path: &str, name: &str) -> Option<&Func> {
-        let named = || self.funcs.iter().filter(move |func| func.owner == Owner::Free && func.name == name);
+        let named = || self.named(name).filter(|func| func.owner == Owner::Free);
         named()
             .find(|func| func.path == path)
             .or_else(|| only(named().filter(|func| crate_of(&func.path) == crate_of(path))))

@@ -92,7 +92,7 @@ pub(super) fn marked_fns(text: &str, mark: &str) -> Vec<String> {
 
 /// 範囲の中の trait の実装 `func` の本体が変えうる場所が、trait `name` の宣言の「変える」の中にあるか。
 fn check_impl_frame(funcs: &Funcs, func: &Func, name: &str, unique: &BTreeSet<String>, report: &mut Report) {
-    let declared = funcs.funcs.iter().find(|decl| matches!(&decl.owner, Owner::TraitDecl(owner) if owner == name) && decl.name == func.name);
+    let declared = funcs.named(&func.name).find(|decl| matches!(&decl.owner, Owner::TraitDecl(owner) if owner == name));
     // 宣言に契約がまだ無ければ、宣言の側で知らせる。
     let Some(declared) = declared.filter(|declared| declared.contract.is_some()) else { return };
     let places = match frame_of(declared).map(frame_places) {

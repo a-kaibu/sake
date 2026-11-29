@@ -425,6 +425,10 @@ pub struct Funcs {
     /// 欄の型の全体の書き方 (型の位置付きの名前と欄の名前から)。入れ物の要素の型 (`BTreeMap<K, V>` の `V`) と、
     /// 開いたファイル (`File`) を持つか (その中身への書き込みはホストのファイルを変える) を読むのに使う。
     pub full_fields: BTreeMap<(String, String), String>,
+    /// 名前ごとの関数の位置 (`funcs` の添字)。同じ名前の関数だけを探す (全ての関数を毎回なめない)。
+    pub by_name: BTreeMap<String, Vec<usize>>,
+    /// メソッドを持つ型の名前 (`Func::type_name`)。
+    pub owners: BTreeSet<String>,
 }
 
 /// 標準ライブラリの、受け手を変えるメソッド。
