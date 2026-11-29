@@ -63,6 +63,10 @@ pub struct Scripted {
 
 impl Scripted {
     /// `events` の応答を台本にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録の開く・書く答え、要求ごとの転送とその最初の終端、入力、壁時計の読みを起きた順に台本にし、最初の止めた答えまでの命令の数を覚える。時刻は 0 から @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub fn new(events: &[Event], shape: Shape) -> Scripted {
         let mut opens = Vec::new();
@@ -109,11 +113,20 @@ impl Scripted {
     }
 
     /// 記録に無かった最初の要求。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 全ての要求が記録にあれば `None`
+    /// - 後: 記録に無かった最初の要求の説明 @test(a_removed_event_is_found)
     #[must_use]
     pub fn missing(&self) -> Option<&str> {
         self.missing.as_deref()
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: まだ無ければ、記録に無かった最初の要求として覚える。二つ目からは覚えない
+    /// - 変える: self.missing
     fn miss(&mut self, request: String) {
         if self.missing.is_none() {
             self.missing = Some(request);
@@ -125,6 +138,11 @@ impl Scripted {
     /// 続きは、それまでに運んだバイト数の後の続き ([`Transfer::after`]) でなければならない
     /// (でなければまとめない)。読んだ内容は読み出しの続きだけが運び、書き込みの終端は内容を
     /// 持たない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録に無い転送、終端していない転送、まとめるときに続きの位置が合わないか書き込みの終端が内容を持てば `None`
+    /// - 後: 記録した終端。まとめるなら、要求の最初の転送に続きの終端を足し合わせた答え (読み出しは読んだ内容を繋ぎ、失敗か取消の最初で止める)
     fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<(IoOutcome, Vec<u8>)> {
         let key = ticket_key(ticket);
         let parts = self.parts.get(&key.io)?;
@@ -170,6 +188,12 @@ impl Scripted {
 }
 
 impl Storage for Scripted {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録に無い開き方なら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
+    /// - 後: 同じ道筋と開き方の最初の記録を台本から外し、その答えを返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.missing, self.opens
+    /// - 失敗: 変えうる self.missing, self.opens — 記録した失敗の答えなら台本から外す。記録に無ければ食い違いを覚える @test(a_removed_event_is_found)
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         if self.missing.is_none()
             && let Some(at) = self.opens.iter().position(|(p, h, _)| p == path && *h == how)
@@ -181,8 +205,15 @@ impl Storage for Scripted {
         Err(StorageError::Failed)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (閉じることは再生の入力に関わらない) @test(any_recorded_run_replays_the_same)
     fn close(&mut self, _file: FileToken) {}
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 食い違いがまだ無く記録に答えがあれば、その終端を取り出す列の終わりへ足す。無ければ食い違いを覚える @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.missing, self.ready
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
         match self.answer(ticket, &transfer).filter(|_| self.missing.is_none()) {
             Some((outcome, data)) => self.ready.push_back(Finished { ticket, outcome, data }),
@@ -190,24 +221,45 @@ impl Storage for Scripted {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (転送は受けた時刻に終端していて、取消より完了が先に決まっている) @test(a_cancelled_read_is_recorded_and_replayed)
     fn cancel(&mut self, _io: IoId, _now: Instant) {
         // 転送は受けた時刻に終端している。取消より完了が先に決まっている。
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 取り出す終端が無ければ `None`
+    /// - 後: 受けた順の最初の終端を取り出す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.ready
+    /// - 失敗: 何も変えない
     fn poll(&mut self, _now: Instant) -> Option<Finished> {
         self.ready.pop_front()
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 取り出す終端が無ければ `None`
+    /// - 後: 今の時刻 (終端は受けた時刻に決まっている) @test(any_recorded_run_replays_the_same)
+    /// - 失敗: 何も変えない
     fn next_ready(&mut self) -> Option<Instant> {
         if self.ready.is_empty() { None } else { Some(self.now) }
     }
 }
 
 impl Clock for Scripted {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 今の時刻 (眠った分だけ進む) @test(any_recorded_run_replays_the_same)
     fn now(&mut self) -> Instant {
         self.now
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録した壁時計の読みを順に返す。尽きれば最後の読み (無ければ 1970 年 1 月 1 日、時差 0) を返し続ける @test(a_run_that_reads_the_wall_clock_is_recorded_and_replayed)
+    /// - 変える: self.wall, self.walls
     fn wall(&mut self) -> WallClock {
         if let Some(at) = self.walls.pop_front() {
             self.wall = at;
@@ -215,10 +267,18 @@ impl Clock for Scripted {
         self.wall
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 時刻を `at` まで進める (戻さない) @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.now
     fn sleep_until(&mut self, at: Instant) {
         self.now = self.now.max(at);
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行した命令の数を足す (u64 の上限で止まる) @test(a_halting_host_is_recorded_and_replayed)
+    /// - 変える: self.ran
     fn ran(&mut self, steps: u64) {
         self.ran = self.ran.saturating_add(steps);
     }
@@ -226,10 +286,21 @@ impl Clock for Scripted {
 
 impl Input for Scripted {
     // 入力は記録で届いた時刻に届ける (台本の時刻は待つときにだけ進むので、届く時刻までは待つ)。
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `now` までに届く入力が無ければ `None`
+    /// - 後: 記録した入力のうち `now` までに届く最初のもの @test(recorded_input_replays_the_same)
+    /// - 変える: self.inputs
+    /// - 失敗: 何も変えない
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
         self.inputs.take(now)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 残りの入力が無ければ `None`
+    /// - 後: 次の入力の届く時刻 @test(recorded_input_replays_the_same)
+    /// - 失敗: 何も変えない
     fn next_input(&mut self) -> Option<Instant> {
         self.inputs.next_due()
     }
@@ -237,15 +308,27 @@ impl Input for Scripted {
 
 impl Screen for Scripted {
     // 画面はゲストへ何も返さないので、縮小の台本では捨てる。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (画面は再生の入力ではない) @test(recorded_input_replays_the_same)
     fn frame(&mut self, _frame: Frame) {}
 }
 
 impl Speaker for Scripted {
     // 音はゲストへ何も返さない出力で、記録にも無い (再生は音を鳴らさない)。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (音は再生の入力ではない) @test(any_recorded_run_replays_the_same)
     fn sound(&mut self, _sound: Sound) {}
 }
 
 impl Console for Scripted {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録に無い書き込みなら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
+    /// - 後: 同じ流れと内容の最初の記録を台本から外し、その答えを返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.missing, self.writes
+    /// - 失敗: 変えうる self.missing, self.writes — 記録した失敗の答えなら台本から外す。記録に無ければ食い違いを覚える @test(a_removed_event_is_found)
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         if self.missing.is_none()
             && let Some(at) = self.writes.iter().position(|(s, b, _)| *s == stream && b == bytes)
@@ -259,11 +342,17 @@ impl Console for Scripted {
 }
 
 impl Control for Scripted {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録した実行の番号 @test(a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record)
     fn begin(&mut self) -> InstanceId {
         InstanceId::new(self.instance)
     }
 
     // 記録でホストが止めたなら、同じ数の命令を実行したところで止める。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 食い違いを見つけたか、記録で止めたときの命令の数まで実行したか @test(a_halting_host_is_recorded_and_replayed)
     fn halted(&mut self) -> bool {
         self.missing.is_some() || self.halt_after.is_some_and(|after| self.ran >= after)
     }

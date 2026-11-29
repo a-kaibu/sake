@@ -14,43 +14,79 @@ pub struct Recorder<H> {
 
 impl<H> Recorder<H> {
     /// `host` を包む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `host` を包み、記録が空の記録係 @test(any_recorded_run_replays_the_same)
     pub const fn new(host: H) -> Recorder<H> {
         Recorder { host, events: Vec::new() }
     }
 
     /// 包んだホストと、記録したやり取りの列。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストと、やり取りを起きた順に並べた記録 @test(any_recorded_run_replays_the_same)
     pub fn into_parts(self) -> (H, Vec<Event>) {
         (self.host, self.events)
     }
 }
 
 /// 転送の識別の記録の形。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 転送の識別の記録の形 (要求の鍵と部分の番号)
 pub(super) const fn ticket_key(ticket: Ticket) -> TicketKey {
     TicketKey { io: IoKey::of(ticket.io), part: ticket.part }
 }
 
 impl<H: Storage> Storage for Recorder<H> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 包んだホストの失敗をそのまま返す
+    /// - 後: 包んだホストで開き、その答え (失敗も) を道筋と開き方と共に記録して返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
+    /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         let result = self.host.open(path, how);
         self.events.push(Event::Open { path: path.clone(), how, result });
         result
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストで閉じてから、`Close` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
     fn close(&mut self, file: FileToken) {
         self.host.close(file);
         self.events.push(Event::Close { file });
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 要求を、包んだホストへ渡す前に `Submit` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
         self.events.push(Event::Submit { ticket: ticket_key(ticket), transfer: transfer.clone(), now });
         self.host.submit(ticket, transfer, now);
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストへ取消を求めてから、`Cancel` を記録の終わりに足す @test(a_cancelled_read_is_recorded_and_replayed)
+    /// - 変える: self.events, self.host
     fn cancel(&mut self, io: IoId, now: Instant) {
         self.host.cancel(io, now);
         self.events.push(Event::Cancel { io: IoKey::of(io), now });
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 包んだホストに終端した要求が無ければ `None` (それも記録する)
+    /// - 後: 包んだホストから取り出し、その答えを `Poll` として記録して返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
+    /// - 失敗: 変えうる self.events, self.host — 無いという答えも記録する
     fn poll(&mut self, now: Instant) -> Option<Finished> {
         let finished = self.host.poll(now);
         let polled = finished.as_ref().map(|finished| Polled {
@@ -62,6 +98,12 @@ impl<H: Storage> Storage for Recorder<H> {
         finished
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 待っている要求が無ければ `None` (それも記録する)
+    /// - 後: 包んだホストの答えを `NextReady` として記録して返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
+    /// - 失敗: 変えうる self.events, self.host — 無いという答えも記録する
     fn next_ready(&mut self) -> Option<Instant> {
         let at = self.host.next_ready();
         self.events.push(Event::NextReady { at });
@@ -70,23 +112,39 @@ impl<H: Storage> Storage for Recorder<H> {
 }
 
 impl<H: Clock> Clock for Recorder<H> {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストの時刻を返し、`Now` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
     fn now(&mut self) -> Instant {
         let at = self.host.now();
         self.events.push(Event::Now { at });
         at
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストの壁時計を返し、`Wall` を記録の終わりに足す @test(a_run_that_reads_the_wall_clock_is_recorded_and_replayed)
+    /// - 変える: self.events, self.host
     fn wall(&mut self) -> WallClock {
         let at = self.host.wall();
         self.events.push(Event::Wall { at });
         at
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストで眠ってから、`Sleep` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
     fn sleep_until(&mut self, at: Instant) {
         self.host.sleep_until(at);
         self.events.push(Event::Sleep { at });
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストへ実行した命令の数を渡してから、`Ran` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
     fn ran(&mut self, steps: u64) {
         self.host.ran(steps);
         self.events.push(Event::Ran { steps });
@@ -94,6 +152,12 @@ impl<H: Clock> Clock for Recorder<H> {
 }
 
 impl<H: Console> Console for Recorder<H> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 包んだホストの失敗をそのまま返す
+    /// - 後: 包んだホストへ書き、その答え (失敗も) を書いたバイトと共に `Write` として記録して返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
+    /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         let result = self.host.write(stream, bytes);
         self.events.push(Event::Write { stream, bytes: bytes.to_vec(), result });
@@ -103,6 +167,10 @@ impl<H: Console> Console for Recorder<H> {
 
 impl<H: Screen> Screen for Recorder<H> {
     // 画面もゲストへ何も返さない出力なので、記録せずに渡すだけ。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストへ渡すだけで記録しない (画面は再生の入力ではない) @test(recorded_input_replays_the_same)
+    /// - 変える: self.host
     fn frame(&mut self, frame: Frame) {
         self.host.frame(frame);
     }
@@ -110,18 +178,34 @@ impl<H: Screen> Screen for Recorder<H> {
 
 impl<H: Speaker> Speaker for Recorder<H> {
     // 音はゲストへ何も返さない出力なので、記録せずに渡すだけ (再生の結果を変えない)。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストへ渡すだけで記録しない (音は再生の入力ではない) @test(the_audio_scenario_matches_windows)
+    /// - 変える: self.host
     fn sound(&mut self, sound: Sound) {
         self.host.sound(sound);
     }
 }
 
 impl<H: Input> Input for Recorder<H> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 包んだホストに入力が無ければ `None` (それも記録する)
+    /// - 後: 包んだホストの答えを `Input` として記録して返す @test(recorded_input_replays_the_same)
+    /// - 変える: self.events, self.host
+    /// - 失敗: 変えうる self.events, self.host — 無いという答えも記録する
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
         let event = self.host.input(now);
         self.events.push(Event::Input { now, event: event.clone() });
         event
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 次の入力が無ければ `None` (それも記録する)
+    /// - 後: 包んだホストの答えを `NextInput` として記録して返す @test(recorded_input_replays_the_same)
+    /// - 変える: self.events, self.host
+    /// - 失敗: 変えうる self.events, self.host — 無いという答えも記録する
     fn next_input(&mut self) -> Option<Instant> {
         let at = self.host.next_input();
         self.events.push(Event::NextInput { at });
@@ -130,6 +214,10 @@ impl<H: Input> Input for Recorder<H> {
 }
 
 impl<H: Control> Control for Recorder<H> {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストの実行の番号を返し、`Begin` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
     fn begin(&mut self) -> InstanceId {
         let instance = self.host.begin();
         self.events.push(Event::Begin { instance: instance.get() });
@@ -138,6 +226,10 @@ impl<H: Control> Control for Recorder<H> {
 
     // 実行を止める答えは実行の結果を変える入力なので記録する。止めない答えは、問われるたびに
     // 同じなので記録しない (再生は、記録の次が止める答えでなければ止めない)。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 包んだホストの答えを返し、止めたなら `Halted` を記録の終わりに足す @test(a_halting_host_is_recorded_and_replayed)
+    /// - 変える: self.events, self.host
     fn halted(&mut self) -> bool {
         let halted = self.host.halted();
         if halted {
