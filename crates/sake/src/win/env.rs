@@ -1,0 +1,164 @@
+//! 互換層が一度の処理で使う、ランタイムの他の部分 (レビュー c874c9f §3.3)。
+//!
+//! 互換層の API は kome・ホスト・出力を直に使う。メモリの実体の表・領域・まだ出していない要求は
+//! private な欄で、互換層はここの操作 (メモリへのアクセス、確保・予約・置く・外す・権限、要求を足す)
+//! だけで触れる。実体の表と領域を別々に書き換えて速い経路の表とずれる誤りは、この module の外では
+//! 書けない。
+
+use std::collections::BTreeMap;
+
+use kome::{BackingId, BackingOffset, GuestRange, IoId, Kernel, MapGen, MapSource, ProcessId, Prot, Resource};
+use sake_wasm::region::Region;
+
+use super::Outgoing;
+use crate::end::{Broken, End, or_limit};
+use crate::guest::Va;
+use crate::mem::{Backings, Memory, OutOfHostMemory};
+
+/// 互換層が一度の処理で使う、ランタイムの他の部分。
+pub struct Env<'a> {
+    /// 共通カーネル。
+    pub kernel: &'a mut Kernel,
+    /// メモリの実体の表。互換層は [`Env::mem`]・[`Env::commit`] などの操作でだけ変える。
+    backings: &'a mut Backings,
+    /// メモリの内容を置く領域 (実行器が作り、実行統括が持つ)。互換層は直に読み書きしない。
+    region: &'a mut dyn Region,
+    /// 記憶域と時計。
+    pub host: &'a mut dyn crate::host::Services,
+    /// まだホストへ出していない要求の中身。互換層は [`Env::send`] で足すだけ。
+    outgoing: &'a mut BTreeMap<IoId, Outgoing>,
+    /// まだホストへ渡していない出力 (音と画面)。
+    pub outputs: &'a mut Vec<crate::host::Output>,
+}
+
+impl<'a> Env<'a> {
+    /// 実行統括が持つ部分を互換層へ貸す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 渡したものを貸す環境 @test(sake::headless the_default_host_matches_windows)
+    /// - 変える: backings, host, kernel, outgoing, outputs, region
+    pub fn new(
+        kernel: &'a mut Kernel,
+        backings: &'a mut Backings,
+        region: &'a mut dyn Region,
+        host: &'a mut dyn crate::host::Services,
+        outgoing: &'a mut BTreeMap<IoId, Outgoing>,
+        outputs: &'a mut Vec<crate::host::Output>,
+    ) -> Env<'a> {
+        Env { kernel, backings, region, host, outgoing, outputs }
+    }
+    /// `process` のメモリへアクセスする。経路そのものの障害は実行を止める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メモリの経路そのものが壊れれば `Broken` @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 後: `access` をそのプロセスのメモリで行った結果 @test(sake::headless the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
+    pub fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
+        let mut memory = Memory::new(self.kernel, process, self.backings, self.region);
+        let result = access(&mut memory);
+        match memory.broken() {
+            Some(broken) => Err(End::Broken(Broken::Memory(broken))),
+            None => Ok(result),
+        }
+    }
+
+    /// 空いている範囲へ、0 で埋めた内容を持つマッピングを置く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源 @test(sake::headless the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel, self.region
+    /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)
+    pub fn commit(&mut self, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
+        let range = base.range(u64::from(len)).ok_or(End::Broken(Broken::State("長さ 0 の確保")))?;
+        let backing = match or_limit(self.kernel.create_backing(process, u64::from(len)))? {
+            Ok(backing) => backing,
+            Err(resource) => return Ok(Err(resource)),
+        };
+        if self.backings.insert(self.region, backing, u64::from(len)).is_err() {
+            self.kernel.release_backing(process, backing)?;
+            return Ok(Err(Resource::HostMemory));
+        }
+        let source = MapSource::Backing { backing, offset: BackingOffset::new(0) };
+        let mapped = or_limit(self.backings.map(self.kernel, process, range, source, prot))?;
+        // 以後はマッピングだけが実体を生かす。外したときに kome が解放を知らせる。
+        self.kernel.release_backing(process, backing)?;
+        Ok(mapped.map(|_| ()))
+    }
+
+    /// 空いている範囲を、内容の無い予約にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 後: 空いている範囲を内容の無い予約にする。できなければその資源 @test(sake::headless the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel
+    /// - 失敗: 変えうる self.backings, self.kernel — 予約の途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
+    pub fn reserve(&mut self, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
+        let range = base.range(len).ok_or(End::Broken(Broken::State("長さ 0 の予約")))?;
+        Ok(or_limit(self.backings.map(self.kernel, process, range, MapSource::Reserved, Prot::NONE))?.map(|_| ()))
+    }
+    /// `process` の `range` へ `source` を置く (速い経路の表へも知らせる)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome の `map` が拒めばそれ (何も変えない) @test(sake::image image::the_default_host_matches_windows)
+    /// - 後: kome の `map` の後と同じで、速い経路の表へ知らせた @test(sake::image image::the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel
+    /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
+    pub fn map(&mut self, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
+        self.backings.map(self.kernel, process, range, source, prot)
+    }
+
+    /// `process` の `range` のマッピングを外す (速い経路の表へも知らせる)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome の `unmap` が拒めばそれ (何も変えない) @test(sake::headless the_default_host_matches_windows)
+    /// - 後: kome の `unmap` の後と同じで、外したバイト数を返す @test(sake::headless the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel
+    /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
+    pub fn unmap(&mut self, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
+        self.backings.unmap(self.kernel, process, range)
+    }
+
+    /// `process` の `range` の権限を `prot` にする (速い経路の表へも知らせる)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome の `protect` が拒めばそれ (何も変えない) @test(sake::headless the_default_host_matches_windows)
+    /// - 後: kome の `protect` の後と同じで、速い経路の表へ知らせた @test(sake::headless the_default_host_matches_windows)
+    /// - 変える: self.backings, self.kernel
+    /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
+    pub fn protect(&mut self, process: ProcessId, range: GuestRange, prot: Prot) -> Result<MapGen, kome::Error> {
+        self.backings.protect(self.kernel, process, range, prot)
+    }
+
+    /// kome が作った実体 `backing` (`len` バイト) を領域に置き、`contents` で埋める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 置けなければ `OutOfHostMemory` (何も変えない)。置いた後で埋められなければ偽
+    /// - 後: 実体を領域に置き、先頭から `contents` を写す @test(sake::image image::the_default_host_matches_windows)
+    /// - 変える: self.backings, self.region
+    /// - 失敗: 変えうる self.backings, self.region — 置いた後で埋められない @test(sake::dll dll::any_damaged_library_keeps_the_runtime_whole)
+    pub fn fill(&mut self, backing: BackingId, len: u64, contents: &[u8]) -> Result<bool, OutOfHostMemory> {
+        self.backings.insert(self.region, backing, len)?;
+        Ok(self.backings.fill(self.region, backing, contents))
+    }
+
+    /// まだホストへ出していない要求 `io` の中身を覚える (実行統括が kome の発行の後にホストへ出す)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `io` の中身を覚える @test(sake::headless the_default_host_matches_windows)
+    /// - 変える: self.outgoing
+    pub fn send(&mut self, io: IoId, outgoing: Outgoing) {
+        self.outgoing.insert(io, outgoing);
+    }
+}

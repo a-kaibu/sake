@@ -158,7 +158,7 @@ fn start_service(win: &mut Windows, env: &mut Env<'_>) -> Result<ObjectId, End> 
     let wake = or_limit(env.kernel.create_object(win.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
     let gate = win.gate_address(GateTarget::TimerService).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
     let id = win.spawn(env, Va::new(gate), 0, SERVICE_STACK, crate::win::TlsReason::ThreadAttach)?.map_err(End::Limit)?;
-    let thread = win.records.get(&id).and_then(|record| record.thread).ok_or(state("時計のスレッドが無い"))?;
+    let thread = win.records.thread(id).ok_or(state("時計のスレッドが無い"))?;
     win.winmm.timers.service = Some((thread, wake));
     Ok(wake)
 }

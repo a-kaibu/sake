@@ -134,3 +134,19 @@ pub(crate) fn no_build_rs(repo: &mut Repo) {
 pub(crate) fn no_crt_sources(repo: &mut Repo) {
     repo.edit(BUILD_RS, |text| text.replace(&["walk(&guest.join(\"cr", "t\"), &mut files)?;"].concat(), ""));
 }
+
+/// 自己試験の道具: ルートのマニフェストの kome の `rev = ".."` を `with` に置き換える。
+pub(crate) fn replace_rev(text: &str, with: &str) -> String {
+    text.lines()
+        .map(|line| {
+            if line.starts_with("kome = ") {
+                match (line.find("rev = \""), line.rfind('"')) {
+                    (Some(start), Some(end)) => format!("{}{with}{}\n", line.get(..start).unwrap_or(""), line.get(end.saturating_add(1)..).unwrap_or("")),
+                    (Some(_) | None, _) => format!("{line}\n"),
+                }
+            } else {
+                format!("{line}\n")
+            }
+        })
+        .collect()
+}

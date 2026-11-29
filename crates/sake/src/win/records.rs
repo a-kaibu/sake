@@ -1,0 +1,288 @@
+//! スレッドの記録: スレッド ID から、動いている kome のスレッド・終了の資源・終了コード・ハンドルの数へ。
+//!
+//! スレッドの作成・終了・ハンドルの開け閉め・作りかけの取りやめで一緒に整合させる表 (記録、次に渡す
+//! ID、取りやめたスレッド) は、この型の private な欄で、ここの操作だけが変える (レビュー c874c9f §3.3)。
+//! 記録は、スレッドが終わっていてハンドルも無くなったときに一度だけ消え、そのとき終了の資源を返す
+//! ([`Records::finish`] と [`Records::close`] のどちらが最後でも同じ)。
+
+use std::collections::{BTreeMap, BTreeSet};
+
+/// 一つのスレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
+#[derive(Debug)]
+struct Record<T, O> {
+    /// 動いている間の kome のスレッド。
+    thread: Option<T>,
+    /// 終了時に数が 1 になる資源。
+    exit: O,
+    /// 終わったときの終了コード。
+    code: Option<u32>,
+    /// 開いているハンドルの数。
+    handles: u32,
+}
+
+impl<T, O: Copy> Record<T, O> {
+    /// 終わっていてハンドルも無い。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: スレッドが終わっていてハンドルも無ければ真
+    const fn finished(&self) -> bool {
+        self.thread.is_none() && self.handles == 0
+    }
+}
+
+/// スレッドの記録と、次に渡すスレッド ID と、作りかけで取りやめたスレッド。
+#[derive(Debug)]
+pub(super) struct Records<T, O> {
+    by_id: BTreeMap<u32, Record<T, O>>,
+    next_id: u32,
+    discarded: BTreeSet<T>,
+}
+
+impl<T: Copy + Ord, O: Copy> Records<T, O> {
+    /// 記録が無く、`first` から ID を渡す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録も取りやめたスレッドも無く、次に渡す ID は `first`
+    pub(super) const fn new(first: u32) -> Records<T, O> {
+        Records { by_id: BTreeMap::new(), next_id: first, discarded: BTreeSet::new() }
+    }
+
+    /// 次のスレッド ID を渡す (4 ずつ増える)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 前に渡した ID の 4 後の ID を返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.next_id
+    pub(super) const fn mint(&mut self) -> u32 {
+        let id = self.next_id;
+        self.next_id = id.wrapping_add(4);
+        id
+    }
+
+    /// 作り終えたスレッドの記録を置く (ハンドルは 0)。
+    ///
+    /// # 契約
+    /// - 前: `id` は [`Records::mint`] が渡した ID @caller
+    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
+    pub(super) fn open(&mut self, id: u32, thread: T, exit: O) {
+        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0 });
+    }
+
+    /// 作りかけで取りやめた (記録を置く前に終わらせた) スレッドを覚える。その終了の知らせは捨てる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `thread` を取りやめたスレッドとして覚える @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
+    /// - 変える: self.discarded
+    pub(super) fn discard(&mut self, thread: T) {
+        self.discarded.insert(thread);
+    }
+
+    /// `thread` が取りやめたスレッドなら忘れて真。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 取りやめたスレッドなら忘れて真、そうでなければ偽 @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
+    /// - 変える: self.discarded
+    pub(super) fn take_discarded(&mut self, thread: T) -> bool {
+        self.discarded.remove(&thread)
+    }
+
+    /// `id` の記録の、動いている kome のスレッド。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 記録があってスレッドが動いていればそのスレッド、そうでなければ `None`
+    pub(super) fn thread(&self, id: u32) -> Option<T> {
+        self.by_id.get(&id).and_then(|record| record.thread)
+    }
+
+    /// `id` の終了の資源 (待つもの)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 記録があれば終了の資源、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    pub(super) fn exit(&self, id: u32) -> Option<O> {
+        self.by_id.get(&id).map(|record| record.exit)
+    }
+
+    /// `id` の終了コード (まだ動いていれば `Some(None)`)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 記録が無ければ `None`、あれば終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    pub(super) fn code(&self, id: u32) -> Option<Option<u32>> {
+        self.by_id.get(&id).map(|record| record.code)
+    }
+
+    /// `id` のハンドルを一つ開く。記録が無ければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: ハンドルの数を 1 増やす @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
+    /// - 失敗: 何も変えない
+    pub(super) fn open_handle(&mut self, id: u32) -> Option<()> {
+        let record = self.by_id.get_mut(&id)?;
+        record.handles = record.handles.saturating_add(1);
+        Some(())
+    }
+
+    /// `id` のハンドルを一つ閉じる。記録が最後なら消し、返す資源を返す。記録もハンドルも無ければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録が無いか、開いたハンドルが無ければ `None`
+    /// - 後: ハンドルの数を 1 減らし、スレッドが終わっていてハンドルが無くなれば記録を消して終了の資源を `Some(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
+    /// - 失敗: 何も変えない
+    pub(super) fn close(&mut self, id: u32) -> Option<Option<O>> {
+        let record = self.by_id.get_mut(&id)?;
+        record.handles = record.handles.checked_sub(1)?;
+        Some(self.sweep(id))
+    }
+
+    /// `id` のスレッドが `code` で終わった。記録が最後なら消し、返す資源を返す。記録が無ければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録が無いか、もう終わっていれば `None`
+    /// - 後: 終了コードを覚え、ハンドルが無ければ記録を消して終了の資源を `Some(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
+    /// - 失敗: 何も変えない
+    pub(super) fn finish(&mut self, id: u32, code: u32) -> Option<Option<O>> {
+        let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some())?;
+        (record.thread, record.code) = (None, Some(code));
+        Some(self.sweep(id))
+    }
+
+    /// 終わっていてハンドルも無い `id` の記録を消し、その終了の資源を返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: まだ動いているかハンドルが残っていれば `None` (記録を残す)
+    /// - 後: 終わっていてハンドルも無ければ記録を消して終了の資源を返す
+    /// - 変える: self.by_id
+    fn sweep(&mut self, id: u32) -> Option<O> {
+        if self.by_id.get(&id).is_some_and(Record::finished) { self.by_id.remove(&id).map(|record| record.exit) } else { None }
+    }
+
+    /// プロセスが終わった。記録を全て忘れる (終了の資源はプロセスと一緒に消える)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録が無い。次に渡す ID と取りやめたスレッドは変えない @test(sake::process process::the_default_host_matches_windows)
+    /// - 変える: self.by_id
+    pub(super) fn clear(&mut self) {
+        self.by_id.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Records;
+    use proptest::prelude::*;
+    use std::collections::BTreeMap;
+
+    /// 記録への操作。
+    #[derive(Clone, Copy, Debug)]
+    enum Op {
+        /// スレッドを作る (ハンドルを開くかどうか)。
+        Spawn(bool),
+        /// `n` 番目に作ったスレッドのハンドルを開く。
+        Open(usize),
+        /// 閉じる。
+        Close(usize),
+        /// 終わる。
+        Finish(usize, u32),
+    }
+
+    /// 模型の一つのスレッド: 動いているか、終了コード、ハンドルの数、記録があるか。
+    #[derive(Clone, Copy, Debug)]
+    struct Model {
+        running: bool,
+        code: Option<u32>,
+        handles: u32,
+        present: bool,
+    }
+
+    fn op() -> impl Strategy<Value = Op> {
+        prop_oneof![any::<bool>().prop_map(Op::Spawn), (0..8usize).prop_map(Op::Open), (0..8usize).prop_map(Op::Close), (0..8usize, any::<u32>()).prop_map(|(at, code)| Op::Finish(at, code)),]
+    }
+
+    proptest! {
+        /// 作る・ハンドルを開け閉めする・終わるを任意の順で混ぜても、記録は模型 (スレッドが終わりハンドルも
+        /// 無くなったときに一度だけ消え、そのとき終了の資源を返す) と同じに答える。
+        #[test]
+        fn the_records_follow_a_model_of_threads_and_handles(ops in prop::collection::vec(op(), 0..64)) {
+            let mut records: Records<u32, u32> = Records::new(8);
+            let mut ids: Vec<u32> = Vec::new();
+            let mut model: BTreeMap<u32, Model> = BTreeMap::new();
+            for op in ops {
+                match op {
+                    Op::Spawn(handle) => {
+                        let id = records.mint();
+                        prop_assert_eq!(id, ids.last().map_or(8, |last| last.wrapping_add(4)));
+                        // 資源は ID と同じ値にして、返した資源がどの記録のものか分かるようにする。
+                        records.open(id, id, id);
+                        ids.push(id);
+                        model.insert(id, Model { running: true, code: None, handles: 0, present: true });
+                        if handle {
+                            prop_assert_eq!(records.open_handle(id), Some(()));
+                            if let Some(entry) = model.get_mut(&id) { entry.handles = 1; }
+                        }
+                    }
+                    Op::Open(at) => {
+                        let Some(&id) = ids.get(at) else { continue };
+                        let Some(entry) = model.get_mut(&id) else { continue };
+                        if entry.present {
+                            entry.handles = entry.handles.saturating_add(1);
+                            prop_assert_eq!(records.open_handle(id), Some(()));
+                        } else {
+                            prop_assert_eq!(records.open_handle(id), None);
+                        }
+                    }
+                    Op::Close(at) => {
+                        let Some(&id) = ids.get(at) else { continue };
+                        let Some(entry) = model.get_mut(&id) else { continue };
+                        let got = records.close(id);
+                        if entry.present && entry.handles > 0 {
+                            entry.handles = entry.handles.saturating_sub(1);
+                            let last = !entry.running && entry.handles == 0;
+                            entry.present = !last;
+                            prop_assert_eq!(got, Some(last.then_some(id)));
+                        } else {
+                            prop_assert_eq!(got, None);
+                        }
+                    }
+                    Op::Finish(at, code) => {
+                        let Some(&id) = ids.get(at) else { continue };
+                        let Some(entry) = model.get_mut(&id) else { continue };
+                        let got = records.finish(id, code);
+                        if entry.present && entry.running {
+                            entry.running = false;
+                            entry.code = Some(code);
+                            let last = entry.handles == 0;
+                            entry.present = !last;
+                            prop_assert_eq!(got, Some(last.then_some(id)));
+                        } else {
+                            prop_assert_eq!(got, None);
+                        }
+                    }
+                }
+                for (&id, entry) in &model {
+                    prop_assert_eq!(records.exit(id), entry.present.then_some(id));
+                    prop_assert_eq!(records.code(id), entry.present.then_some(entry.code));
+                    prop_assert_eq!(records.thread(id), (entry.present && entry.running).then_some(id));
+                }
+            }
+        }
+    }
+}

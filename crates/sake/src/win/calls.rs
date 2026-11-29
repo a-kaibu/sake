@@ -207,29 +207,14 @@ impl Windows {
             && failure.is_none()
         {
             let bytes = data.get(..crate::guest::host_len(done)).ok_or(state("転送量より短い内容"))?;
-            let buffer_written = {
-                let mut memory = Memory::new(env.kernel, process, env.backings, env.region);
-                let written = memory.write(buffer, bytes);
-                if let Some(broken) = memory.broken() {
-                    return Err(End::Broken(Broken::Memory(broken)));
-                }
-                written
-            };
-            if buffer_written.is_err() {
+            if env.mem(process, |memory| memory.write(buffer, bytes))?.is_err() {
                 error = Some(WinError::NOACCESS);
             }
         }
         if error.is_some() {
             done = 0;
         }
-        let count_written = {
-            let mut memory = Memory::new(env.kernel, process, env.backings, env.region);
-            let written = memory.write_u32(count, done);
-            if let Some(broken) = memory.broken() {
-                return Err(End::Broken(Broken::Memory(broken)));
-            }
-            written
-        };
+        let count_written = env.mem(process, |memory| memory.write_u32(count, done))?;
         let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
         // 待ちは写せる値なので、書き換えた全体を置き直す。
         let entry = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -250,7 +235,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 状態を外した後で手放す途中で止まる @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
     /// - 順序: 待ちの資源を片付けてから領域を手放し、最後に記録を書く @test(sake::threadexit threadexit::the_default_host_matches_windows)
     pub fn thread_exited(&mut self, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
-        if self.discarded.remove(&thread) {
+        if self.records.take_discarded(thread) {
             return Ok(());
         }
         let Some(entry) = self.threads.remove(&thread) else { return Err(state("知らないスレッドが終了した")) };
@@ -286,27 +271,24 @@ impl Windows {
             }
             env.kernel.release_object(self.process, entry.io_done)?;
         }
-        let record = self.records.get_mut(&entry.id).ok_or(state("スレッドの記録が無い"))?;
-        record.thread = None;
-        record.code = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
-        self.sweep_record(env, entry.id)
+        let code = u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?;
+        let last = self.records.finish(entry.id, code).ok_or(state("スレッドの記録が無い"))?;
+        self.release_exit(env, last)
     }
 
-    /// 終了していてハンドルも無いスレッドの記録を消す。
+    /// 消えたスレッドの記録の終了の資源 (`last`) を、プロセスが生きていれば手放す。
     ///
     /// # 契約
-    /// - 前: なし
+    /// - 前: `last` は [`records::Records`] が記録を消したときに返した資源 @caller
     /// - 拒む: 終了の資源を手放せなければ `End`
-    /// - 後: 終了していてハンドルも無いスレッドの記録を消し、プロセスが生きていれば終了の資源を手放す
-    /// - 変える: env, self.records
-    /// - 失敗: 変えうる self.records — 記録を消した後で手放せずに止まる
-    pub(super) fn sweep_record(&mut self, env: &mut Env<'_>, id: u32) -> Result<(), End> {
-        let finished = self.records.get(&id).is_some_and(|record| record.thread.is_none() && record.handles == 0);
-        if finished
-            && let Some(record) = self.records.remove(&id)
+    /// - 後: `last` があってプロセスが生きていれば、それを手放す @test(sake::threadexit threadexit::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 手放す途中で止まる
+    pub(super) fn release_exit(&self, env: &mut Env<'_>, last: Option<ObjectId>) -> Result<(), End> {
+        if let Some(exit) = last
             && env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive)
         {
-            env.kernel.release_object(self.process, record.exit)?;
+            env.kernel.release_object(self.process, exit)?;
         }
         Ok(())
     }

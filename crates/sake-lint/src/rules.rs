@@ -67,8 +67,8 @@ pub const RULES: &[Rule] = &[
         about: "kome はワークスペースの一か所で、revision を固定して指定する",
         check: replay::kome_pinned,
         breaks: &[
-            |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "branch = \"main\"")),
-            |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "rev = \"d74ea60\"")),
+            |repo| repo.edit(ROOT_MANIFEST, |text| replay::replace_rev(text, "branch = \"main\"")),
+            |repo| repo.edit(ROOT_MANIFEST, |text| replay::replace_rev(text, "rev = \"d74ea60\"")),
             |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
             |repo| repo.edit(ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
         ],
@@ -157,6 +157,8 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule { id: "rebuild-one-copy", about: crate::rebuild::ABOUT, check: crate::rebuild::one_copy, breaks: &[crate::rebuild::copied_guest, crate::rebuild::loosened_limit, crate::rebuild::fewer_sizes] },
+    Rule { id: "private-records", about: crate::records::ABOUT, check: crate::records::private_records, breaks: &[crate::records::public_field, crate::records::id_in_windows, crate::records::record_outside] },
+    Rule { id: "narrow-env", about: crate::env::ABOUT, check: crate::env::narrow_env, breaks: &[crate::env::public_backings, crate::env::public_outgoing, crate::env::moved_env] },
     Rule { id: "neutral-region", about: crate::blocks::ABOUT, check: crate::blocks::neutral_region, breaks: &[crate::blocks::base_in_region, crate::blocks::plain_is_blocks, crate::blocks::fast_asks_region, crate::blocks::reference_gives_blocks] },
     Rule { id: "tier-steps", about: tier::ABOUT, check: tier::tier_steps, breaks: &[tier::by_first_block, tier::add_assign_steps, tier::optimized_exit_uncounted] },
     Rule {
@@ -469,21 +471,6 @@ pub const RULES: &[Rule] = &[
         ],
     },
 ];
-
-fn replace_rev(text: &str, with: &str) -> String {
-    text.lines()
-        .map(|line| {
-            if line.starts_with("kome = ") {
-                match (line.find("rev = \""), line.rfind('"')) {
-                    (Some(start), Some(end)) => format!("{}{with}{}\n", line.get(..start).unwrap_or(""), line.get(end.saturating_add(1)..).unwrap_or("")),
-                    (Some(_) | None, _) => format!("{line}\n"),
-                }
-            } else {
-                format!("{line}\n")
-            }
-        })
-        .collect()
-}
 
 /// マニフェストの `[section]` の中の項目の名前と、`[section.NAME]` の表の名前。
 pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {

@@ -14,11 +14,13 @@ mod console;
 mod crt;
 mod dynamic;
 pub mod ddraw;
+mod env;
 mod environ;
 mod folders;
 mod exception;
 mod library;
 pub mod error;
+pub use env::Env;
 pub mod gdi;
 pub mod handles;
 mod modules;
@@ -27,6 +29,7 @@ mod nls;
 pub mod path;
 mod process;
 mod profile;
+mod records;
 mod resource;
 mod seek;
 mod slots;
@@ -42,21 +45,20 @@ mod version;
 pub mod vm;
 pub mod winmm;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use kome::{
-    AddrWidth, BackingOffset, ExitCode, IoId, IoOutcome, Kernel, MapSource, ObjectId, PageSize, ProcessId,
+    AddrWidth, ExitCode, IoId, IoOutcome, ObjectId, PageSize, ProcessId,
     ProcessPhase, Prot, Resource, SignalMode, SignalSpec, Start, ThreadId, WaitOutcome,
 };
 use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
-use sake_wasm::region::Region;
 
 use crate::end::{Broken, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::load;
-use crate::mem::{Backings, Memory};
+use crate::mem::Memory;
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};
 use error::{
@@ -144,80 +146,6 @@ pub enum Outgoing {
         /// 内容。
         data: Vec<u8>,
     },
-}
-
-/// 互換層が一度の処理で使う、ランタイムの他の部分。
-pub struct Env<'a> {
-    /// 共通カーネル。
-    pub kernel: &'a mut Kernel,
-    /// メモリの実体の表。
-    pub backings: &'a mut Backings,
-    /// メモリの内容を置く領域 (実行器が作り、実行統括が持つ)。
-    pub region: &'a mut dyn Region,
-    /// 記憶域と時計。
-    pub host: &'a mut dyn crate::host::Services,
-    /// まだホストへ出していない要求の中身。
-    pub outgoing: &'a mut BTreeMap<IoId, Outgoing>,
-    /// まだホストへ渡していない出力 (音と画面)。
-    pub outputs: &'a mut Vec<crate::host::Output>,
-}
-
-impl Env<'_> {
-    /// `process` のメモリへアクセスする。経路そのものの障害は実行を止める。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: メモリの経路そのものが壊れれば `Broken` @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: `access` をそのプロセスのメモリで行った結果 @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
-    pub fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
-        let mut memory = Memory::new(self.kernel, process, self.backings, self.region);
-        let result = access(&mut memory);
-        match memory.broken() {
-            Some(broken) => Err(End::Broken(Broken::Memory(broken))),
-            None => Ok(result),
-        }
-    }
-
-    /// 空いている範囲へ、0 で埋めた内容を持つマッピングを置く。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源 @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel, self.region
-    /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)
-    pub fn commit(&mut self, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
-        let range = base.range(u64::from(len)).ok_or(End::Broken(Broken::State("長さ 0 の確保")))?;
-        let backing = match or_limit(self.kernel.create_backing(process, u64::from(len)))? {
-            Ok(backing) => backing,
-            Err(resource) => return Ok(Err(resource)),
-        };
-        if self.backings.insert(self.region, backing, u64::from(len)).is_err() {
-            self.kernel.release_backing(process, backing)?;
-            return Ok(Err(Resource::HostMemory));
-        }
-        let source = MapSource::Backing { backing, offset: BackingOffset::new(0) };
-        let mapped = or_limit(self.backings.map(self.kernel, process, range, source, prot))?;
-        // 以後はマッピングだけが実体を生かす。外したときに kome が解放を知らせる。
-        self.kernel.release_backing(process, backing)?;
-        Ok(mapped.map(|_| ()))
-    }
-
-    /// 空いている範囲を、内容の無い予約にする。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: 空いている範囲を内容の無い予約にする。できなければその資源 @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel
-    /// - 失敗: 変えうる self.backings, self.kernel — 予約の途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
-    pub fn reserve(&mut self, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
-        let range = base.range(len).ok_or(End::Broken(Broken::State("長さ 0 の予約")))?;
-        Ok(or_limit(self.backings.map(self.kernel, process, range, MapSource::Reserved, Prot::NONE))?.map(|_| ()))
-    }
 }
 
 /// 境界の一つの入口が表すもの。
@@ -338,16 +266,6 @@ struct ThreadState {
     callbacks: Vec<callback::Saved>,
 }
 
-/// スレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
-#[derive(Debug)]
-struct ThreadRecord {
-    thread: Option<ThreadId>,
-    /// 終了時に数が 1 になる資源。
-    exit: ObjectId,
-    code: Option<u32>,
-    handles: u32,
-}
-
 /// 関数の処理の結果。
 #[derive(Debug)]
 pub enum Reply {
@@ -375,12 +293,10 @@ pub struct Windows {
     /// `VirtualAlloc` で確保した領域: 先頭から大きさへ。
     regions: BTreeMap<u32, u32>,
     threads: BTreeMap<ThreadId, ThreadState>,
-    records: BTreeMap<u32, ThreadRecord>,
+    /// スレッドの記録 (スレッド ID から)、次に渡す ID、作りかけで取りやめたスレッド。
+    records: records::Records<ThreadId, ObjectId>,
     /// 進行中の同期の読み書き: 要求から、待っているスレッドへ。
     transfers: BTreeMap<IoId, ThreadId>,
-    /// 作る途中で取りやめたスレッド。終了の知らせを受けたら忘れる。
-    discarded: BTreeSet<ThreadId>,
-    next_thread_id: u32,
     peb: Va,
     default_stack: u32,
     std_handles: [Handle; 3],
@@ -517,10 +433,8 @@ impl Windows {
             files: Files::default(),
             regions: BTreeMap::new(),
             threads: BTreeMap::new(),
-            records: BTreeMap::new(),
+            records: records::Records::new(MAIN_THREAD_ID),
             transfers: BTreeMap::new(),
-            discarded: BTreeSet::new(),
-            next_thread_id: MAIN_THREAD_ID,
             peb: Va::new(0),
             default_stack: if image.stack_reserve == 0 { DEFAULT_STACK } else { image.stack_reserve },
             std_handles: [Handle(0); 3],
@@ -851,7 +765,7 @@ impl Windows {
         if env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive)
             && let Some(range) = base.range(u64::from(len))
         {
-            env.backings.unmap(env.kernel, self.process, range)?;
+            env.unmap(self.process, range)?;
         }
         Ok(())
     }

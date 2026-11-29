@@ -9,6 +9,7 @@ sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_sta
 sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
 sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
+sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::seh::tests::a_context_round_trips_the_thread_state
 sake win::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::seh::tests::each_disposition_leads_where_windows_goes

@@ -55,7 +55,7 @@ impl Windows {
         // まだ一命令も実行していないスレッドを終わらせる。終了の知らせは捨てる。
         let abandon = |win: &mut Windows, env: &mut Env<'_>| -> Result<(), End> {
             env.kernel.terminate_thread(thread, ExitCode::new(0))?;
-            win.discarded.insert(thread);
+            win.records.discard(thread);
             env.kernel.release_object(win.process, io_done)?;
             undo(win, env)
         };
@@ -64,8 +64,7 @@ impl Windows {
             return Ok(Err(resource));
         }
 
-        let id = self.next_thread_id;
-        self.next_thread_id = id.wrapping_add(4);
+        let id = self.records.mint();
         let top = stack_base.wrapping_add(stack_len);
         // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。その上に例外ハンドラの連なりの
         // 底の登録 (次は連なりの終わり、ハンドラは底のハンドラ) を置く (guest/seh.golden の initial)。
@@ -115,7 +114,7 @@ impl Windows {
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
         self.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, stack_len, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
-        self.records.insert(id, ThreadRecord { thread: Some(thread), exit, code: None, handles: 0 });
+        self.records.open(id, thread, exit);
         Ok(Ok(id))
     }
 

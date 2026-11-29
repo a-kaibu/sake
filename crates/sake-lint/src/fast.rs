@@ -38,7 +38,7 @@ pub fn fast_path_observed(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 互換層が kome を直に呼んで対応を外す。
 pub(crate) fn direct_unmap(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/vm.rs", |text| text.replacen("env.backings.unmap(env.kernel, ", &["env.ker", "nel.unmap("].concat(), 1));
+    repo.edit("crates/sake/src/win/vm.rs", |text| text.replacen("env.unmap(self.process, ", &["env.ker", "nel.unmap(self.process, "].concat(), 1));
 }
 
 /// 自己試験: Backings::unmap が表へ知らせない。

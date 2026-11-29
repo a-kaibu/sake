@@ -234,9 +234,9 @@ impl Windows {
             let range = Va::new(run.first).range(u64::from(run.len())).ok_or(state("長さ 0 の並び"))?;
             let outcome = match committed {
                 Some(current) if current == prot => Ok(()),
-                Some(_) => or_limit(env.backings.protect(env.kernel, self.process, range, prot))?.map(|_| ()),
+                Some(_) => or_limit(env.protect(self.process, range, prot))?.map(|_| ()),
                 None => {
-                    env.backings.unmap(env.kernel, self.process, range)?;
+                    env.unmap(self.process, range)?;
                     match env.commit(self.process, Va::new(run.first), run.len(), prot)? {
                         Ok(()) => {
                             done.push(run);
@@ -269,7 +269,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 外した後で予約へ戻せずに止まる
     fn decommit_run(&self, env: &mut Env<'_>, run: Pages) -> Result<(), End> {
         let range = Va::new(run.first).range(u64::from(run.len())).ok_or(state("長さ 0 の並び"))?;
-        env.backings.unmap(env.kernel, self.process, range)?;
+        env.unmap(self.process, range)?;
         // 外した直後の同じ範囲なので、マッピングの数は増えない。
         env.reserve(self.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)
     }

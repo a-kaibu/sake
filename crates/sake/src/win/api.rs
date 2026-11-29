@@ -486,7 +486,7 @@ fn transfer(
             return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, FALSE);
         }
     }
-    env.outgoing.insert(io, outgoing);
+    env.send(io, outgoing);
     env.kernel.issue_io(io)?;
     let file = file_state.map(|(key, _, _)| key);
     if let Some(key) = file {
@@ -580,7 +580,7 @@ fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle,
     let deadline = deadline_after(env, millis);
     let object = match win.handles.get(Handle(handle)) {
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
-        Some(Object::Thread(id)) => win.records.get(&id).ok_or(state("スレッドのハンドルに記録が無い"))?.exit,
+        Some(Object::Thread(id)) => win.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
         Some(Object::Mutex(key)) => return super::mutex::wait(win, env, at, key, deadline),
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
@@ -620,8 +620,7 @@ fn create_thread(
         Err(_) => return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
     };
     let handle = win.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
-    let record = win.records.get_mut(&id).ok_or(state("作ったスレッドの記録が無い"))?;
-    record.handles = record.handles.saturating_add(1);
+    win.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
     if id_out != 0 {
         // ID は作成の後に呼び出し元のスレッドの中で書く。書けなければ、スレッドは動いたまま例外になる。
         if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(id_out), id))? {
@@ -646,7 +645,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
             return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
         }
     };
-    let code = win.records.get(&id).ok_or(state("スレッドのハンドルに記録が無い"))?.code.unwrap_or(STILL_ACTIVE);
+    let code = win.records.code(id).ok_or(state("スレッドのハンドルに記録が無い"))?.unwrap_or(STILL_ACTIVE);
     // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
     if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(code_out), code))? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
@@ -672,9 +671,8 @@ fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
                 Object::Event(object) | Object::Semaphore(object) => env.kernel.release_object(win.process, object)?,
                 Object::Mutex(key) => super::mutex::close(win, env, key)?,
                 Object::Thread(id) => {
-                    let record = win.records.get_mut(&id).ok_or(state("スレッドのハンドルに記録が無い"))?;
-                    record.handles = record.handles.checked_sub(1).ok_or(state("スレッドのハンドルの数"))?;
-                    win.sweep_record(env, id)?;
+                    let last = win.records.close(id).ok_or(state("スレッドのハンドルの数"))?;
+                    win.release_exit(env, last)?;
                 }
             }
             Ok(Reply::Return(TRUE))

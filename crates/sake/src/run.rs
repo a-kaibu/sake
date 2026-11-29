@@ -389,7 +389,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: kome・実体・ホスト・出す要求・出力を互換層へ貸す環境
     /// - 変える: self.backings, self.host, self.kernel, self.outgoing, self.outputs, self.region
     fn env(&mut self) -> Env<'_> {
-        Env { kernel: &mut self.kernel, backings: &mut self.backings, region: &mut self.region, host: &mut self.host, outgoing: &mut self.outgoing, outputs: &mut self.outputs }
+        Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.outputs)
     }
 
     /// kome の時刻をホストの時刻まで進める。期限が残れば、Effect を処理してから続きを進める。
