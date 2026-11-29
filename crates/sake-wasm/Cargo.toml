@@ -11,6 +11,7 @@ description = "baseline コンパイラ: sake-cpu の命令の意味定義から
 [dependencies]
 sake-cpu.workspace = true
 sake-ssa.workspace = true
+sake-meter.workspace = true
 wasm-encoder.workspace = true
 
 [dev-dependencies]

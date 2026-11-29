@@ -8,6 +8,7 @@ use crate::end::{Broken, End};
 use crate::guest::len64;
 use crate::host::{Finished, Host, Ticket};
 use crate::win::{Outgoing, Windows};
+use sake_meter::{Frame, KomeOp};
 
 impl<H: Host, X: Executor> Runtime<H, X> {
     /// 要求の中身をホストへ渡す。コンソールへの出力は、その場で終える。
@@ -97,14 +98,23 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 順序: 結果をゲストへ書いてから公開する
     fn settle(&mut self, win: &mut Windows, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
         let completion = Completion::new(self.instance, CompletionKind::Io { io, outcome });
-        match self.kernel.complete(completion) {
+        let open = self.enter(Frame::Kome(KomeOp::Complete));
+        let completed = self.kernel.complete(completion);
+        self.leave(open);
+        match completed {
             Ok(IoSettled::Held(outcome)) => {
                 if win.waiting_on(io) {
                     win.io_settled(&mut self.env(), io, outcome, data)?;
-                    self.kernel.publish_io(io)?;
+                    let open = self.enter(Frame::Kome(KomeOp::PublishIo));
+                    let published = self.kernel.publish_io(io);
+                    self.leave(open);
+                    published?;
                 } else {
                     // 待っていたスレッドは既に終わった。結果を見る者はいない。
-                    self.kernel.release_io(io)?;
+                    let open = self.enter(Frame::Kome(KomeOp::ReleaseIo));
+                    let released = self.kernel.release_io(io);
+                    self.leave(open);
+                    released?;
                 }
                 Ok(())
             }

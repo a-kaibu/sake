@@ -110,7 +110,7 @@ impl Windows {
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
-        self.threads.insert(thread, ThreadState { cpu, id, teb, stack: stack_base, stack_len, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
+        self.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, stack_len, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
         self.records.insert(id, ThreadRecord { thread: Some(thread), exit, code: None, handles: 0 });
         Ok(Ok(id))
     }

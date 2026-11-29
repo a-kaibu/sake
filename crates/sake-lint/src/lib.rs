@@ -28,6 +28,7 @@ mod reuse;
 mod x87;
 mod cold;
 mod first_call;
+mod meter;
 mod codepage;
 mod names;
 mod crt;

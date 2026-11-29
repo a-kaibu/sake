@@ -31,6 +31,15 @@ pub(super) fn last_name(ty: &syn::Type) -> String {
         syn::Type::Paren(paren) => last_name(&paren.elem),
         syn::Type::Group(group) => last_name(&group.elem),
         syn::Type::Slice(_) => "[]".to_owned(),
+        // trait の object (`dyn Meter`) は、その trait の名前 (メソッドはその trait の宣言で読む)。
+        syn::Type::TraitObject(object) => object
+            .bounds
+            .iter()
+            .find_map(|bound| match bound {
+                syn::TypeParamBound::Trait(bound) => bound.path.segments.last().map(|segment| segment.ident.to_string()),
+                syn::TypeParamBound::Lifetime(_) | syn::TypeParamBound::PreciseCapture(_) | syn::TypeParamBound::Verbatim(_) | _ => None,
+            })
+            .unwrap_or_default(),
         syn::Type::Array(_)
         | syn::Type::BareFn(_)
         | syn::Type::ImplTrait(_)
@@ -38,7 +47,6 @@ pub(super) fn last_name(ty: &syn::Type) -> String {
         | syn::Type::Macro(_)
         | syn::Type::Never(_)
         | syn::Type::Ptr(_)
-        | syn::Type::TraitObject(_)
         | syn::Type::Tuple(_)
         | syn::Type::Verbatim(_) => String::new(),
         _ => String::new(),

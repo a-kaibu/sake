@@ -1,0 +1,235 @@
+//! ゲストの呼び出しの連なりの標本 (プロファイラーのゲストの関数の枠)。
+//!
+//! ゲストの実行ファイルは記号を持たないことが多く、フレームポインタも当てにならない。そこで、
+//! スタックの語のうち「置いたイメージの中を指し、その直前のバイトが `call` 命令として解読できる」
+//! ものを戻り先と見なす。直接の `call rel32` と、絶対番地の間接の `call [addr]` (import の表を
+//! 通す呼び出し) は呼び先が分かる。呼び先が置いたイメージの中なら、その入口が一つ内側の位置
+//! (最初は実行中のアドレス) より前の近くにあるときだけ受け入れる (古い戻り先を捨てる)。呼び先が
+//! 境界の入口 (実装している API) なら、内側に手続きからの戻り先 (呼び返しの境界の入口) を見た
+//! ときだけ、その API がゲストを呼び返している (窓の手続きなど) として API の枠にする。レジスタを通す間接の `call` は呼び先が分からないので、戻り先そのものを枠にする。
+//!
+//! 読むのはスタックの先頭から [`SCAN_BYTES`] バイトまでで、読めない所で止まる。ゲストの状態は
+//! 変えない (読むだけで、実行の結果に関わらない。crates/sake/tests/profile.rs が確かめる)。
+
+use sake_cpu::decode::decode;
+use sake_cpu::exec::Bus;
+use sake_cpu::inst::{MemRef, Op, Place, Seg, Target};
+use sake_cpu::{Cpu, Reg};
+use sake_meter::{Frame, Gate, Guest};
+
+/// スタックを読む長さ (バイト)。
+pub(crate) const SCAN_BYTES: u32 = 4096;
+/// 連なりの段の上限。
+pub(crate) const MAX_FRAMES: usize = 48;
+/// 直接の呼び先から、一つ内側の位置までの距離の上限 (これより大きな関数は無いと見なす)。
+pub(crate) const MAX_FUNCTION: u32 = 1 << 20;
+/// `call` 命令の長さの上限 (前置きの無い `FF /2` と SIB と 32 ビットの変位で 7 バイト)。
+const MAX_CALL: usize = 7;
+
+/// 戻り先 `ret` の直前の命令が `call` なら、その長さと、呼び先が分かればその呼び先 (直接の呼び出し
+/// の行き先、絶対番地の間接の呼び出しならその番地の今の値)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 直前のバイトが読めない、どの長さでも戻り先で終わる `call` に解読できなければ `None`
+/// - 後: 戻り先 `ret` で終わる `call` の長さと、直接の呼び出しなら行き先、絶対番地の間接の呼び出しで番地が読めればその値 @test(a_call_before_a_return_address_is_recognised)
+/// - 変える: bus
+pub(crate) fn call_before<B: Bus>(bus: &mut B, ret: u32) -> Option<(u32, Option<u32>)> {
+    let mut bytes = [0u8; MAX_CALL];
+    let start = ret.checked_sub(7)?;
+    bus.fetch(start, &mut bytes).ok()?;
+    // 短い順に見る (長い方の途中のバイトが短い call に見えることはあるが、どれも戻り先で終わる call)。
+    for len in 2..=MAX_CALL {
+        let Some(code) = bytes.get(MAX_CALL.saturating_sub(len)..) else { continue };
+        let width = u32::try_from(len).ok()?;
+        let at = ret.wrapping_sub(width);
+        let Ok(inst) = decode(code, at) else { continue };
+        if usize::from(inst.len) != len {
+            continue;
+        }
+        if let Op::Call { target } = inst.op {
+            let entry = match target {
+                Target::Direct(entry) => Some(entry),
+                Target::Indirect(Place::Mem(MemRef { seg: Seg::Flat, base: None, index: None, disp })) => {
+                    let mut word = [0u8; 4];
+                    bus.load(disp, &mut word).ok().map(|()| u32::from_le_bytes(word))
+                }
+                Target::Indirect(Place::Mem(_) | Place::Reg(_)) => None,
+            };
+            return Some((width, entry));
+        }
+    }
+    None
+}
+
+/// `addr` が置いたイメージ (`images` の基底と大きさ) のどれかの中か。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `addr` を含む範囲が `images` にあるか @test(a_call_before_a_return_address_is_recognised)
+pub(crate) fn in_images(images: &[(u32, u32)], addr: u32) -> bool {
+    images.iter().any(|(base, size)| addr.wrapping_sub(*base) < *size)
+}
+
+/// ゲストの呼び出しの連なり (外側から内側の順)。見つからなければ、実行中の頁だけ。`gate` は境界の
+/// アドレスを、その入口の枠にする ([`crate::win::Windows::gate_frame`])。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: スタックの先頭から SCAN_BYTES バイトを、読める所かスレッドの開始関数からの戻り先 (境界の入口) まで読み、置いたイメージの中を指して直前が call の語を戻り先として、内側から順に受け入れた関数の枠を外側から並べる。呼び先がイメージの中なら一つ内側の位置より前の MAX_FUNCTION 以内のときだけ受け入れてその関数、境界の API なら内側に呼び返しの戻り先を見たときだけその API の枠、呼び先が分からなければ戻り先の枠。開始関数からの戻り先に届けば、開始関数 `start` を一つ内側の位置より前の MAX_FUNCTION 以内のときだけ一番外の枠にする。一つも無ければ実行中の頁 @test(a_call_before_a_return_address_is_recognised) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
+/// - 変える: bus
+pub(crate) fn stack<B: Bus>(cpu: &Cpu, bus: &mut B, images: &[(u32, u32)], start: Option<u32>, gate: impl Fn(u32) -> Frame) -> Vec<Frame> {
+    let mut frames = Vec::new();
+    let mut inner = cpu.eip;
+    // 内側に呼び返しの戻り先 (手続きから戻る境界の入口) を見た。
+    let mut called_back = false;
+    let esp = cpu.reg(Reg::Esp);
+    let mut offset = 0u32;
+    while offset < SCAN_BYTES && frames.len() < MAX_FRAMES {
+        let mut word = [0u8; 4];
+        if bus.load(esp.wrapping_add(offset), &mut word).is_err() {
+            break;
+        }
+        offset = offset.saturating_add(4);
+        let ret = u32::from_le_bytes(word);
+        if !in_images(images, ret) {
+            match gate(ret) {
+                Frame::Gate(Gate::CallbackReturn) => called_back = true,
+                // スタックの底: 開始関数から戻る所。
+                Frame::Gate(Gate::ThreadReturn) => {
+                    if let Some(start) = start.filter(|start| *start <= inner && inner.wrapping_sub(*start) < MAX_FUNCTION) {
+                        frames.push(Frame::Guest(Guest::Entry(start)));
+                    }
+                    break;
+                }
+                Frame::Api { .. } | Frame::Phase(_) | Frame::Gate(_) | Frame::Kome(_) | Frame::Guest(_) => {}
+            }
+            continue;
+        }
+        let frame = match call_before(bus, ret) {
+            Some((len, Some(entry))) if in_images(images, entry) => {
+                if entry > inner || inner.wrapping_sub(entry) >= MAX_FUNCTION {
+                    continue;
+                }
+                (len, Frame::Guest(Guest::Entry(entry)))
+            }
+            Some((len, Some(entry))) => match gate(entry) {
+                frame @ Frame::Api { .. } if called_back => {
+                    called_back = false;
+                    (len, frame)
+                }
+                Frame::Api { .. } | Frame::Phase(_) | Frame::Gate(_) | Frame::Kome(_) | Frame::Guest(_) => continue,
+            },
+            Some((len, None)) => (len, Frame::Guest(Guest::Called(ret))),
+            None => continue,
+        };
+        frames.push(frame.1);
+        inner = ret.wrapping_sub(frame.0);
+    }
+    if frames.is_empty() {
+        frames.push(Frame::Guest(Guest::Page(cpu.eip & !0xfff)));
+    }
+    frames.reverse();
+    frames
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sake_cpu::exec::{MemFault, Access, Cause};
+
+    /// 0 から始まる平らなメモリ。
+    struct Flat(Vec<u8>);
+
+    impl Bus for Flat {
+        fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+            let start = usize::try_from(addr).unwrap();
+            let src = self.0.get(start..start.saturating_add(out.len())).ok_or(MemFault { addr, access: Access::Read, cause: Cause::NotPresent })?;
+            out.copy_from_slice(src);
+            Ok(())
+        }
+        fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+            self.load(addr, out)
+        }
+        fn store(&mut self, addr: u32, _data: &[u8]) -> Result<(), MemFault> {
+            Err(MemFault { addr, access: Access::Write, cause: Cause::NotPresent })
+        }
+    }
+
+    fn put(memory: &mut Flat, at: usize, bytes: &[u8]) {
+        memory.0[at..at.saturating_add(bytes.len())].copy_from_slice(bytes);
+    }
+
+    #[test]
+    fn a_call_before_a_return_address_is_recognised() {
+        let mut memory = Flat(vec![0x90; 0x3000]);
+        // 0x1000: main が 0x1100 (f) を直接呼ぶ。戻り先 0x1005。
+        put(&mut memory, 0x1000, &[0xE8, 0xFB, 0x00, 0x00, 0x00]);
+        // 0x1100: f が eax の指す関数を間接に呼ぶ。戻り先 0x1102。
+        put(&mut memory, 0x1100, &[0xFF, 0xD0]);
+        // 0x1200: [ebx+8] の間接の呼び出し (3 バイト)。戻り先 0x1203。
+        put(&mut memory, 0x1200, &[0xFF, 0x53, 0x08]);
+        // 0x1300: call [0x00002000] (6 バイト、import の表)。表の値は 0x1400。戻り先 0x1306。
+        put(&mut memory, 0x1300, &[0xFF, 0x15, 0x00, 0x20, 0x00, 0x00]);
+        put(&mut memory, 0x2000, &0x1400u32.to_le_bytes());
+        // 0x1310: call [0x00002004] (表の値は境界の API 0x7FF00010)。戻り先 0x1316。
+        put(&mut memory, 0x1310, &[0xFF, 0x15, 0x04, 0x20, 0x00, 0x00]);
+        put(&mut memory, 0x2004, &0x7FF0_0010u32.to_le_bytes());
+        assert_eq!(call_before(&mut memory, 0x1005), Some((5, Some(0x1100))));
+        assert_eq!(call_before(&mut memory, 0x1102), Some((2, None)));
+        assert_eq!(call_before(&mut memory, 0x1203), Some((3, None)));
+        assert_eq!(call_before(&mut memory, 0x1306), Some((6, Some(0x1400))));
+        assert_eq!(call_before(&mut memory, 0x1316), Some((6, Some(0x7FF0_0010))));
+        assert_eq!(call_before(&mut memory, 0x1004), None);
+        assert_eq!(call_before(&mut memory, 3), None);
+        let images = [(0x1000, 0x1000)];
+        assert!(in_images(&images, 0x1fff) && !in_images(&images, 0x2000) && !in_images(&images, 0xfff));
+        let api = Frame::Api { module: "user32", name: "DispatchMessageA" };
+        let gate = |addr: u32| match addr {
+            0x7FF0_0010 => api,
+            0x7FF0_0020 => Frame::Gate(Gate::CallbackReturn),
+            _ => Frame::Gate(Gate::Unknown),
+        };
+        // スタック (0x2800 から): 間接の戻り先 0x1102、関係のない値、main への戻り先 0x1005。実行中は 0x1500。
+        let mut cpu = Cpu::new(0x1500);
+        cpu.set_reg(Reg::Esp, 0x2800);
+        put(&mut memory, 0x2800, &0x1102u32.to_le_bytes());
+        put(&mut memory, 0x2804, &0x1234_5678u32.to_le_bytes());
+        put(&mut memory, 0x2808, &0x1005u32.to_le_bytes());
+        // 0x1005 の呼び先 0x1100 は、一つ内側の位置 (0x1100 の call) より前: 受け入れる。
+        assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![Frame::Guest(Guest::Entry(0x1100)), Frame::Guest(Guest::Called(0x1102))]);
+        // 呼び先が実行中のアドレスより後なら古い戻り先として捨てる。
+        cpu.set_reg(Reg::Esp, 0x2808);
+        cpu.eip = 0x1050;
+        assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![Frame::Guest(Guest::Page(0x1000))]);
+        cpu.eip = 0x1150;
+        assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![Frame::Guest(Guest::Entry(0x1100))]);
+        // import の表を通した呼び出し: イメージの中の呼び先はその関数。境界の API は、内側に呼び返しの
+        // 戻り先が無ければ (古い戻り先) 捨てる。
+        put(&mut memory, 0x2900, &0x1306u32.to_le_bytes());
+        put(&mut memory, 0x2904, &0x1316u32.to_le_bytes());
+        cpu.set_reg(Reg::Esp, 0x2900);
+        cpu.eip = 0x1420;
+        assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![Frame::Guest(Guest::Entry(0x1400))]);
+        // 呼び返しの戻り先の外側なら、API がゲストを呼び返している。
+        put(&mut memory, 0x2904, &0x7FF0_0020u32.to_le_bytes());
+        put(&mut memory, 0x2908, &0x1316u32.to_le_bytes());
+        assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![api, Frame::Guest(Guest::Entry(0x1400))]);
+        // API でない入口の呼び先は捨てる。
+        assert_eq!(stack(&cpu, &mut memory, &images, None, |addr| if addr == 0x7FF0_0020 { Frame::Gate(Gate::CallbackReturn) } else { Frame::Gate(Gate::Missing) }), vec![Frame::Guest(Guest::Entry(0x1400))]);
+        // スタックの底 (開始関数からの戻り先) に届けば、開始関数を一番外にしてそこで止める。
+        put(&mut memory, 0x2a00, &0x7FF0_0000u32.to_le_bytes());
+        put(&mut memory, 0x2a04, &0x1005u32.to_le_bytes());
+        let bottom = |addr: u32| if addr == 0x7FF0_0000 { Frame::Gate(Gate::ThreadReturn) } else { gate(addr) };
+        cpu.set_reg(Reg::Esp, 0x2a00);
+        cpu.eip = 0x1010;
+        assert_eq!(stack(&cpu, &mut memory, &images, Some(0x1000), bottom), vec![Frame::Guest(Guest::Entry(0x1000))]);
+        // 開始関数が実行中のアドレスより後なら (古い値) 付けない。
+        assert_eq!(stack(&cpu, &mut memory, &images, Some(0x1800), bottom), vec![Frame::Guest(Guest::Page(0x1000))]);
+        // イメージの外の値は見ない。
+        assert_eq!(stack(&cpu, &mut memory, &[], None, gate), vec![Frame::Guest(Guest::Page(0x1000))]);
+        // スタックが読めなければ実行中の頁。
+        cpu.set_reg(Reg::Esp, 0xFFFF_0000);
+        assert_eq!(stack(&cpu, &mut memory, &images, None, gate), vec![Frame::Guest(Guest::Page(0x1000))]);
+    }
+}

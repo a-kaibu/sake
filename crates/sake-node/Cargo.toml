@@ -17,6 +17,7 @@ crate-type = ["cdylib", "rlib"]
 kome.workspace = true
 sake.workspace = true
 sake-cpu.workspace = true
+sake-meter.workspace = true
 sake-wasm.workspace = true
 
 # JavaScript から呼ばれる関数 (no_mangle) と、呼び返しの間だけ貸すメモリの指し先に unsafe を

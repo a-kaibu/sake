@@ -409,6 +409,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-crt",
+ "sake-meter",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
@@ -454,14 +455,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-meter"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "sake-node"
 version = "0.1.0"
 dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-meter",
  "sake-testkit",
  "sake-wasm",
+]
+
+[[package]]
+name = "sake-prof"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "sake",
+ "sake-meter",
+ "sake-testkit",
+ "sake-wasm",
+ "sake-wasmi",
 ]
 
 [[package]]
@@ -488,6 +509,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-harness",
+ "sake-meter",
  "sake-ssa",
  "sake-wasmi",
  "wasm-encoder",

@@ -28,14 +28,15 @@ const SIMPLIFY: &str = "crates/sake-ssa/src/simplify.rs";
 const TIER: &str = "crates/sake-wasm/src/tier.rs";
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
 const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
+const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 /// 守る約束 (行の断片) と、外したときに起きること。
 const MEM: &str = "crates/sake/src/mem.rs";
 const KEEPS: [(&str, &str, &str); 5] = [
     (MEM, "let map = self.page_mapping(page).unwrap_or(MapId::Space(space.get()));", "頁の世代がアドレス空間の世代で、どこかの対応が変わるたびに全てのブロックを訳し直す"),
-    (DISPATCH, "Tiering::Direct => match lift(bus, eip, gate, &heads.optimized) {", "最適化の段のブロックが全ての演算を import する"),
+    (DISPATCH, "Tiering::Direct => match lift(bus, eip, gate, &heads.optimized, meter) {", "最適化の段のブロックが全ての演算を import する"),
     (TIER, "    let inline = inlined(block, &main);\n", "最適化の段が一度だけ使う値も局所変数に置く"),
     (TIER, "    tier.op(Instruction::I64LtU);\n    tier.short_if();\n", "最適化の段が周の初めに実行量を確かめない"),
-    (DISPATCH, "    let lifted = match sake_ssa::dedupe::dedupe_loads_changed(&simple) {\n        Some(deduped) => sake_ssa::simplify::simplify(&deduped),\n        None => simple,\n    };\n", "無変更のブロックを複製するか、読み出しを除かなかったブロックも簡約し直す"),
+    (STAGES, "    let deduped = sake_ssa::dedupe::dedupe_loads_changed(&simple);\n    meter.leave(open);\n    // 除いた読み出しが無ければ、簡約し直さず、無変更のブロックも複製しない。\n    let lifted = match deduped {\n        Some(deduped) => {\n            let open = meter.enter(Frame::Phase(Phase::Simplify));\n            let again = sake_ssa::simplify::simplify(&deduped);\n            meter.leave(open);\n            again\n        }\n        None => simple,\n    };\n", "無変更のブロックを複製するか、読み出しを除かなかったブロックも簡約し直す"),
 ];
 /// ブロックの module を作る所で組み立ててはならない section。
 const SECTIONS: [&str; 4] = ["TypeSection::new", "ImportSection::new", "ExportSection::new", "FunctionSection::new"];
@@ -101,17 +102,17 @@ fn head_per_block(repo: &mut Repo) {
 
 /// 自己試験: 読み出しを除かなくても簡約し直す。
 fn simplify_twice(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replacen("        None => simple,", "        None => sake_ssa::simplify::simplify(&simple),", 1));
+    repo.edit(STAGES, |text| text.replacen("        None => simple,", "        None => sake_ssa::simplify::simplify(&simple),", 1));
 }
 
 /// 自己試験: 無変更のブロックも重複ロードの削減で複製する。
 fn clone_unchanged(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replacen("match sake_ssa::dedupe::dedupe_loads_changed(&simple)", "match Some(sake_ssa::dedupe::dedupe_loads(&simple))", 1));
+    repo.edit(STAGES, |text| text.replacen("let deduped = sake_ssa::dedupe::dedupe_loads_changed(&simple);", "let deduped = Some(sake_ssa::dedupe::dedupe_loads(&simple));", 1));
 }
 
 /// 自己試験: 最適化の段のブロックが全ての import を持つ頭で作られる。
 fn tier_with_all_imports(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replacen("lift(bus, eip, gate, &heads.optimized)", "lift(bus, eip, gate, &heads.baseline)", 1));
+    repo.edit(DISPATCH, |text| text.replacen("lift(bus, eip, gate, &heads.optimized, meter)", "lift(bus, eip, gate, &heads.baseline, meter)", 1));
 }
 
 /// 自己試験: 最適化の段が全ての値を局所変数に置く。

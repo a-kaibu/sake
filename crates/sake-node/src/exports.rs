@@ -5,10 +5,12 @@
 //! Rust の関数を呼んでいない間か、その関数が求めた範囲だけである。
 
 use core::cell::RefCell;
+use core::num::NonZeroU64;
 use core::sync::atomic::{AtomicU64, Ordering};
 
 use sake::end::End;
-use sake::run::{Options, Outcome, Reference, Speakers, run_with};
+use sake::run::{Executor, Metered, Options, Outcome, Reference, Speakers, run_with};
+use sake_meter::recorder::{Clock, NoAllocs, Recorder};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Stats, Translator};
 use sake_wasm::abi::Import;
@@ -34,6 +36,8 @@ thread_local! {
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 直前の演算の結果の二語目 (受け口の `jit_high` が読む。掛け算と割り算を演算し直さない)。
     static HIGH: core::cell::Cell<i64> = const { core::cell::Cell::new(-1) };
+    /// 直前の sake_run_profiled の記録 (sake_profile が出力の領域へ移す)。
+    static PROFILE: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
 /// 入力の領域を `len` バイトにし、その先頭を返す (JavaScript が実行ファイルを書く)。
@@ -241,6 +245,80 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 /// - 後: 入力の領域の実行ファイルを、`translate` が 0 でなければ V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にし、台本の終わり (`BENCH-END`) で止めたら 0 を返す。`speakers` が 0・1 でなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench: u32) -> u32 {
+    execute(translate, step_limit, speakers, bench, Record::Off)
+}
+
+/// [`sake_run`] と同じく実行し、プロファイラーの記録 (sake-meter の "sake-prof 1" の形) を取る。
+/// `every` が 0 でなければ、その命令の数ごとにゲストの呼び出しの連なりの標本を取る。記録は
+/// [`sake_profile`] が出力の領域へ移す。時間は JavaScript の単調な時計 (`host_now`) で計る。確保の数は
+/// 数えない (ネイティブの `sake-prof run` が数える)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: sake_run と同じ実行・報告・終了コード。段・API・kome の操作・ゲストの関数の枠の記録を、次の sake_profile まで持つ @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
+#[unsafe(no_mangle)]
+pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u32, bench: u32, every: u64) -> u32 {
+    execute(translate, step_limit, speakers, bench, Record::On(NonZeroU64::new(every)))
+}
+
+/// 直前の [`sake_run_profiled`] の記録を出力の領域へ移し、そのバイト数を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 直前の sake_run_profiled の記録 (無ければ空) を出力の領域へ書き、持っていた記録を空にして、そのバイト数を返す @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
+#[unsafe(no_mangle)]
+pub extern "C" fn sake_profile() -> usize {
+    let text = PROFILE.with(|profile| core::mem::take(&mut *profile.borrow_mut()));
+    set_output(&text);
+    text.len()
+}
+
+/// 記録を取るか。
+#[derive(Clone, Copy, Debug)]
+enum Record {
+    /// 取らない。
+    Off,
+    /// 取る。標本の間隔 (取らないなら `None`)。
+    On(Option<NonZeroU64>),
+}
+
+/// JavaScript の単調な時計 (ナノ秒)。
+struct JsClock;
+
+impl Clock for JsClock {
+    fn now_ns(&mut self) -> u64 {
+        crate::imports::now()
+    }
+}
+
+/// `executor` で実行し、`record` が取るなら記録を [`PROFILE`] へ置く。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `executor` で `exe` を `options` で実行した結果。`record` が取るなら、その枠の記録を PROFILE へ置く
+/// - 変える: host
+fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Options, record: Record) -> Outcome {
+    match record {
+        Record::Off => {
+            let mut executor = executor;
+            run_with(host, &mut executor, exe, options)
+        }
+        Record::On(every) => {
+            let mut metered = Metered { inner: executor, meter: Recorder::new(JsClock, NoAllocs, every) };
+            let outcome = run_with(host, &mut metered, exe, options);
+            let text = metered.meter.finish().write();
+            PROFILE.with(|profile| *profile.borrow_mut() = text);
+            outcome
+        }
+    }
+}
+
+/// [`sake_run`] と [`sake_run_profiled`] の中身。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: sake_run と同じ実行・報告・終了コード。`record` が取るなら、記録を PROFILE へ置く
+fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, record: Record) -> u32 {
     let exe = INPUT.with(|input| core::mem::take(&mut *input.borrow_mut()));
     MEMORY_CALLS.store(0, Ordering::Relaxed);
     HELPER_CALLS.store(0, Ordering::Relaxed);
@@ -256,10 +334,10 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench
     let options = Options { step_limit, speakers, ..Options::default() };
     let (outcome, stats) = if translate != 0 {
         let mut translator = Translator::new(JsEngine::default(), TargetProfile::OPTIMIZING, Limits::DEFAULT);
-        let outcome = run_with(&mut host, &mut translator, &exe, options);
+        let outcome = measured(&mut host, &mut translator, &exe, options, record);
         (outcome, Some((translator.stats(), translator.blocks(), translator.bytes())))
     } else {
-        (run_with(&mut host, &mut Reference, &exe, options), None)
+        (measured(&mut host, Reference, &exe, options, record), None)
     };
     set_output(&report(&outcome, stats));
     match outcome.end {

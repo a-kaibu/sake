@@ -58,6 +58,15 @@ covered_by = ["checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_match
 
 [[exception]]
 rule = "required-lints"
+location = "crates/sake-prof/Cargo.toml"
+omits = ["unsafe_code"]
+reason = "確保を数える大域のアロケータ (GlobalAlloc の実装) に unsafe が要る。全ての操作をシステムのアロケータへそのまま渡して数を足すだけで、unsafe の各所に SAFETY を書き (undocumented_unsafe_blocks)、unsafe_op_in_unsafe_fn を拒む"
+covered_by = [
+    "crates/sake-prof/tests/command.rs#a_profiled_run_writes_a_profile_that_every_reader_reads",
+]
+
+[[exception]]
+rule = "required-lints"
 location = "crates/sake-node/Cargo.toml"
 omits = ["unsafe_code"]
 reason = "JavaScript から呼ばれる関数 (no_mangle)、JavaScript へ渡す指し先、ブロックの呼び出しの間だけ貸すゲストのメモリの指し先に unsafe が要る。unsafe の各所に SAFETY を書き (undocumented_unsafe_blocks)、unsafe_op_in_unsafe_fn を拒む"

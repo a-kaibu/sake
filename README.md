@@ -5,9 +5,11 @@
 - 構成と責務: [docs/architecture.md](docs/architecture.md)
 - 実装している API と契約: [docs/apis.toml](docs/apis.toml)
 - masu の既存コードの扱い: [docs/masu-inventory.md](docs/masu-inventory.md)
+- プロファイラー: [docs/profiler.md](docs/profiler.md)
 
 ```sh
 cargo run -q -p sake-lint      # 規則
 cargo test --workspace         # 試験 (clang・lld-link・llvm-dlltool が要る)
 cargo run --release -p sake -- run <実行ファイル> [--root <C:\ にするディレクトリ>]
+cargo run --release -p sake-prof -- run <実行ファイル> -o game.sakeprof   # 計測して実行 (docs/profiler.md)
 ```

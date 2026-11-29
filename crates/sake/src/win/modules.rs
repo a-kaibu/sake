@@ -29,12 +29,25 @@ pub(super) struct Module {
     pub(super) path: String,
     /// 置いた基底。
     pub(super) base: u32,
+    /// イメージの大きさ (バイト)。
+    pub(super) size: u32,
     /// 初期化の関数のアドレス。無ければ `None`。
     pub(super) entry: Option<u32>,
     /// export。
     exports: Exports,
     /// 資源のディレクトリがある。
     pub(super) resources: bool,
+}
+
+impl Module {
+    /// export の表。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: この DLL の export の表
+    pub(super) const fn exports(&self) -> &Exports {
+        &self.exports
+    }
 }
 
 /// 読み込める DLL の中身 (名前は小文字、拡張子つき)。
@@ -145,10 +158,10 @@ impl Windows {
         }
         chain.pop();
         let exports = core::mem::take(&mut image.exports);
-        let (entry, resources) = (image.entry, image.resources);
+        let (entry, resources, size) = (image.entry, image.resources, image.size());
         let base = load::place(env, self.process, image, |import| self.bind(import))?;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
-        self.modules.push(Module { name, path, base: base.get(), entry, exports, resources });
+        self.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources });
         Ok(())
     }
 

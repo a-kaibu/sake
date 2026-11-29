@@ -21,8 +21,8 @@ use std::process::ExitCode;
 
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
-use sake::host::native::NativeHost;
-use sake::run::{CodePage, ExeName, Library, Options, Outcome, Program, Reference, Speakers, run_program};
+use sake::host::native::{NativeHost, read_program};
+use sake::run::{CodePage, Options, Outcome, Program, Reference, Speakers, run_program};
 use sake::trace::{self, Keep, ReplayError, text};
 
 /// ゲストの終了以外で終わったときの終了コード。
@@ -194,48 +194,20 @@ fn finish(outcome: &Outcome) -> ExitCode {
     }
 }
 
-/// 実行ファイルと同じディレクトリの DLL (拡張子 .dll、大文字と小文字は区別しない) の名前と中身。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: ディレクトリか DLL を読めなければ理由を標準エラーへ書き、使い方の誤りの終了コード
-/// - 後: 実行ファイルと同じディレクトリの、拡張子が .dll (大文字小文字を区別しない) のファイルの名前と中身を名前の順に
-/// - 失敗: 何も変えない
-fn libraries(exe: &Path) -> Result<Vec<(String, Vec<u8>)>, ExitCode> {
-    let dir = exe.parent().map(PathBuf::from).unwrap_or_default();
-    let dir = if dir.as_os_str().is_empty() { PathBuf::from(".") } else { dir };
-    let entries = std::fs::read_dir(&dir).map_err(|error| {
-        eprintln!("sake: {}: {error}", dir.display());
-        ExitCode::from(USAGE)
-    })?;
-    let mut found = Vec::new();
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.to_ascii_lowercase().ends_with(".dll") && entry.path().is_file() {
-            found.push((name, read(&entry.path())?));
-        }
-    }
-    found.sort();
-    Ok(found)
-}
-
 /// 実行ファイル `exe` と同じディレクトリの DLL を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 読めない、または実行ファイルの名前が使えなければ使い方の誤りの終了コード。`use_it` の失敗はそのまま
+/// - 拒む: 読めない、または実行ファイルの名前が使えなければ理由を標準エラーへ書き、使い方の誤りの終了コード。`use_it` の失敗はそのまま
 /// - 後: 実行ファイルと同じディレクトリの DLL を添えた実行するものを `use_it` へ渡した結果
 /// - 失敗: 何も変えない
 fn with_program<R>(exe: &Path, use_it: impl FnOnce(Program<'_>) -> Result<R, ExitCode>) -> Result<R, ExitCode> {
-    let image = read(exe)?;
-    let found = libraries(exe)?;
-    let shelf: Vec<Library<'_>> = found.iter().map(|(name, bytes)| Library { name, bytes }).collect();
-    let file = exe.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let Some(name) = ExeName::new(&file) else {
-        eprintln!("sake: {}: 実行ファイルの名前は ASCII で、\\ / : * ? \" < > | を含まない", exe.display());
-        return Err(ExitCode::from(USAGE));
+    let usage = |message: String| {
+        eprintln!("sake: {message}");
+        ExitCode::from(USAGE)
     };
-    use_it(Program::exe(&image).with_libraries(&shelf).named(name))
+    let files = read_program(exe).map_err(usage)?;
+    files.with(use_it).map_err(usage)?
 }
 
 /// # 契約

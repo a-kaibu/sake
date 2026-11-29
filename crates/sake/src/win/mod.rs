@@ -26,6 +26,7 @@ mod mutex;
 mod nls;
 pub mod path;
 mod process;
+mod profile;
 mod resource;
 mod seek;
 mod slots;
@@ -310,6 +311,8 @@ pub enum Pending {
 struct ThreadState {
     cpu: Cpu,
     id: u32,
+    /// 開始関数 (プロファイラーがスタックの底の関数に名前を付けるのに使う)。
+    start: u32,
     teb: Va,
     stack: Va,
     stack_len: u32,
@@ -374,6 +377,9 @@ pub struct Windows {
     exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
     image_base: u32,
+    /// 実行ファイルのイメージの大きさ (バイト) と export (プロファイラーが名前を付けるのに使う)。
+    image_size: u32,
+    image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
     image_resources: bool,
     /// 既定の ANSI コードページ。
@@ -455,7 +461,7 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(the_default_host_matches_windows)
-    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, mut image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
@@ -486,6 +492,8 @@ impl Windows {
             exit: None,
             exception: None,
             image_base: 0,
+            image_size: 0,
+            image_exports: crate::pe::Exports::default(),
             image_resources: false,
             code_page,
             tls: None,
@@ -509,6 +517,8 @@ impl Windows {
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
         win.image_resources = image.resources;
+        win.image_size = image.size();
+        win.image_exports = core::mem::take(&mut image.exports);
         let mut needed: Vec<String> = Vec::new();
         for import in &image.imports {
             if win.beside_exe(&import.module) && !needed.contains(&import.module) {

@@ -392,3 +392,140 @@ impl Control for NativeHost {
 pub const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
+
+/// プロファイラー ([`sake_meter::recorder::Recorder`]) の時計: 作った時からの実時間 (ナノ秒)。
+#[derive(Debug)]
+pub struct MeterClock(std::time::Instant);
+
+impl MeterClock {
+    /// 今を起点にした時計。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 今を起点にした時計 @test(the_meter_clock_moves_forward)
+    #[must_use]
+    pub fn new() -> MeterClock {
+        MeterClock(std::time::Instant::now())
+    }
+}
+
+impl Default for MeterClock {
+    fn default() -> MeterClock {
+        MeterClock::new()
+    }
+}
+
+impl sake_meter::recorder::Clock for MeterClock {
+    fn now_ns(&mut self) -> u64 {
+        u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX)
+    }
+}
+
+/// 実行ファイルと、同じディレクトリの DLL ([`read_program`])。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProgramFiles {
+    /// 実行ファイルの中身。
+    pub image: Vec<u8>,
+    /// 同じディレクトリの DLL (拡張子 .dll、大文字と小文字は区別しない) の名前と中身 (名前の順)。
+    pub libraries: Vec<(String, Vec<u8>)>,
+    /// 実行ファイルのファイルの名前。
+    pub file: String,
+}
+
+/// 実行ファイル `exe` と、同じディレクトリの DLL を読む。
+///
+/// # Errors
+///
+/// 実行ファイル、ディレクトリ、DLL のどれかを読めなければ、そのパスと理由。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 実行ファイル、ディレクトリ、DLL のどれかを読めなければ、そのパスと理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
+/// - 後: 実行ファイルの中身とファイルの名前、同じディレクトリの拡張子が .dll (大文字小文字を区別しない) のファイルの名前と中身を名前の順に @test(a_program_is_read_with_the_dlls_beside_it)
+/// - 失敗: 何も変えない @test(a_program_is_read_with_the_dlls_beside_it)
+pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
+    let image = fs::read(exe).map_err(|error| format!("{}: {error}", exe.display()))?;
+    let dir = exe.parent().map(PathBuf::from).unwrap_or_default();
+    let dir = if dir.as_os_str().is_empty() { PathBuf::from(".") } else { dir };
+    let entries = fs::read_dir(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    let mut libraries = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.to_ascii_lowercase().ends_with(".dll") && entry.path().is_file() {
+            let bytes = fs::read(entry.path()).map_err(|error| format!("{}: {error}", entry.path().display()))?;
+            libraries.push((name, bytes));
+        }
+    }
+    libraries.sort();
+    let file = exe.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(ProgramFiles { image, libraries, file })
+}
+
+impl ProgramFiles {
+    /// 実行するもの ([`crate::run::Program`]: 実行ファイル、DLL、名前) として `use_it` へ渡す。
+    ///
+    /// # Errors
+    ///
+    /// 実行ファイルの名前が使えない (ASCII でないか、パスに使えない文字を含む)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 実行ファイルの名前が ASCII でないか \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
+    /// - 後: DLL を添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it)
+    pub fn with<R>(&self, use_it: impl FnOnce(crate::run::Program<'_>) -> R) -> Result<R, String> {
+        let shelf: Vec<crate::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| crate::run::Library { name, bytes }).collect();
+        let name = crate::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は ASCII で、\\ / : * ? \" < > | を含まない", self.file))?;
+        Ok(use_it(crate::run::Program::exe(&self.image).with_libraries(&shelf).named(name)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use sake_meter::recorder::Clock as _;
+
+    use super::{MeterClock, read_program};
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sake-native-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_meter_clock_moves_forward() {
+        let mut clock = MeterClock::new();
+        let first = clock.now_ns();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let second = clock.now_ns();
+        assert!(second >= first.saturating_add(1_000_000), "{first} {second}");
+    }
+
+    #[test]
+    fn a_program_is_read_with_the_dlls_beside_it() {
+        let dir = scratch("program");
+        std::fs::write(dir.join("game.com"), b"MZexe").unwrap();
+        std::fs::write(dir.join("b.DLL"), b"MZb").unwrap();
+        std::fs::write(dir.join("a.dll"), b"MZa").unwrap();
+        std::fs::write(dir.join("readme.txt"), b"text").unwrap();
+        std::fs::create_dir_all(dir.join("c.dll")).unwrap();
+        let files = read_program(&dir.join("game.com")).unwrap();
+        assert_eq!(files.image, b"MZexe");
+        assert_eq!(files.file, "game.com");
+        assert_eq!(files.libraries, vec![("a.dll".to_owned(), b"MZa".to_vec()), ("b.DLL".to_owned(), b"MZb".to_vec())]);
+        // 渡した実行するものは、その名前と DLL を持つ。
+        let seen = files.with(|program| (program.libraries.len(), program.exe.len())).unwrap();
+        assert_eq!(seen, (2, 5));
+        // 読めない実行ファイルはパスを書いて拒む。何も書き換えない。
+        let missing = read_program(&dir.join("none.com")).unwrap_err();
+        assert!(missing.contains("none.com"), "{missing}");
+        assert!(dir.join("a.dll").exists());
+        // 使えない名前は拒む。
+        let mut odd = files.clone();
+        odd.file = "ゲーム.com".to_owned();
+        assert!(odd.with(|_| ()).unwrap_err().contains("ASCII"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
