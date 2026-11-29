@@ -17,11 +17,19 @@ pub enum PathError {
 }
 
 /// 名前として使えない文字。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `byte` が名前に使えない文字 (制御文字、`<>"|?*`) か
 const fn forbidden(byte: u8) -> bool {
     matches!(byte, 0x01..=0x1F | b'<' | b'>' | b'"' | b'|' | b'?' | b'*')
 }
 
 /// 拡張子を除いた名前が、DOS のデバイスの名前か。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 拡張子と後ろの空白を除いた名前が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か
 fn is_device(part: &str) -> bool {
     let stem = part.split('.').next().unwrap_or(part).trim_end_matches(' ');
     const FIXED: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
@@ -38,6 +46,12 @@ fn is_device(part: &str) -> bool {
 pub const MAX_PATH_CHARS: usize = 259;
 
 /// Win32 のファイル名を解釈する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、ASCII でない、UNC、C: 以外のドライブ、ドライブの相対名、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
+/// - 後: `.` と空の部分を除き `..` で一つ戻した、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
+/// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
 pub fn resolve(name: &[u8]) -> Result<HostPath, PathError> {
     if name.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));

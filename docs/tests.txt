@@ -218,6 +218,9 @@ sake::modules modules::any_working_host_matches_windows
 sake::modules modules::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
+sake::path path::any_name_is_plain_parts_or_refused
+sake::path path::names_fold_dots_like_the_model
+sake::path path::refused_forms_are_refused
 sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
 sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
 sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_object

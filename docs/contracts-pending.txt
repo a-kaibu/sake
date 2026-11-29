@@ -1,20 +1,15 @@
 # まだ契約を書き終えていないファイル。sake-lint の contracts が、書き終えたファイルを外すよう求める (減るだけの一覧)。
 crates/sake/src/compat.rs
-crates/sake/src/end.rs
 crates/sake/src/guest.rs
 crates/sake/src/host/fake.rs
 crates/sake/src/host/input.rs
 crates/sake/src/host/mod.rs
 crates/sake/src/host/native.rs
-crates/sake/src/load.rs
 crates/sake/src/main.rs
 crates/sake/src/mem.rs
 crates/sake/src/pe.rs
-crates/sake/src/pe/exports.rs
 crates/sake/src/run.rs
 crates/sake/src/run/executor.rs
-crates/sake/src/run/flight.rs
-crates/sake/src/run/io.rs
 crates/sake/src/run/options.rs
 crates/sake/src/session.rs
 crates/sake/src/svc/audio.rs
@@ -25,13 +20,11 @@ crates/sake/src/trace/replayer.rs
 crates/sake/src/trace/scripted.rs
 crates/sake/src/trace/text.rs
 crates/sake/src/win/api.rs
-crates/sake/src/win/callback.rs
 crates/sake/src/win/calls.rs
 crates/sake/src/win/com.rs
 crates/sake/src/win/ddraw/api.rs
 crates/sake/src/win/ddraw/blit.rs
 crates/sake/src/win/ddraw/desc.rs
-crates/sake/src/win/ddraw/mod.rs
 crates/sake/src/win/ddraw/surface.rs
 crates/sake/src/win/environ.rs
 crates/sake/src/win/gdi/api.rs
@@ -41,13 +34,11 @@ crates/sake/src/win/gdi/surface.rs
 crates/sake/src/win/handles.rs
 crates/sake/src/win/mod.rs
 crates/sake/src/win/modules.rs
-crates/sake/src/win/path.rs
 crates/sake/src/win/process.rs
 crates/sake/src/win/slots.rs
 crates/sake/src/win/sync.rs
 crates/sake/src/win/threads.rs
 crates/sake/src/win/user/api.rs
-crates/sake/src/win/user/defproc.rs
 crates/sake/src/win/user/input.rs
 crates/sake/src/win/user/input_api.rs
 crates/sake/src/win/user/keys.rs
@@ -59,4 +50,3 @@ crates/sake/src/win/user/seq.rs
 crates/sake/src/win/vm.rs
 crates/sake/src/win/winmm/api.rs
 crates/sake/src/win/winmm/device.rs
-crates/sake/src/win/winmm/mod.rs

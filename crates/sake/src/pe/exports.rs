@@ -29,6 +29,11 @@ pub struct Exports {
 
 impl Exports {
     /// 名前で引く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: その名前が無い、または指す項目が空なら `None`
+    /// - 後: 名前 `name` (大文字小文字を区別する) の export @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
     pub fn by_name(&self, name: &str) -> Option<&Export> {
         let (_, index) = self.names.iter().find(|(entry, _)| entry == name)?;
@@ -36,6 +41,11 @@ impl Exports {
     }
 
     /// 序数で引く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 序数が基底より小さい、表の外、または項目が空なら `None`
+    /// - 後: 序数 `ordinal` の export @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
     pub fn by_ordinal(&self, ordinal: u32) -> Option<&Export> {
         let index = ordinal.checked_sub(self.base)?;
@@ -44,6 +54,12 @@ impl Exports {
 }
 
 /// export のディレクトリ (`rva` から `len` バイト) を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 欄や表がイメージの外、数があふれる、名前の数が関数の数より多い、指し先がイメージの外、または名前の序数が表の外なら `Malformed(Export)`
+/// - 後: 基底、関数の表 (0 は空、ディレクトリの中は転送、その他はコード)、名前と表の位置の組
+/// - 失敗: 何も変えない
 pub(super) fn exports(contents: &[u8], rva: u32, len: u32) -> Result<Exports, PeError> {
     let bad = PeError::Malformed(Defect::Export);
     let end = rva.checked_add(len).ok_or(bad)?;
@@ -79,6 +95,12 @@ pub(super) fn exports(contents: &[u8], rva: u32, len: u32) -> Result<Exports, Pe
 }
 
 /// 転送先の名前 (`MODULE.Name`)。点が一つ以上あり、両側が空でない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 名前に点が無い、または点の両側のどちらかが空なら `Malformed(Export)`
+/// - 後: 転送先の名前 `MODULE.Name`
+/// - 失敗: 何も変えない
 fn forward(contents: &[u8], rva: u32) -> Result<String, PeError> {
     let text = name_at(contents, rva)?;
     match text.rsplit_once('.') {
