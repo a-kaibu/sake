@@ -247,6 +247,32 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::ATOF_GOLDEN));
     }
 
+    /// 合図 (signal・raise) も、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_signal_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::SIGNAL, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::SIGNAL_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SIGNAL_GOLDEN));
+    }
+
+    /// 異常な終わり (abort) も、翻訳した実行で Windows 実機と同じ (標準エラーと終了コード 3)。
+    #[test]
+    fn the_abort_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::ABORT, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::ABORT_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::ABORT_GOLDEN));
+        assert_eq!(String::from_utf8_lossy(&seen.stderr), String::from_utf8_lossy(sake_testkit::ABORT_STDERR));
+    }
+
+    /// 実行時のエラーで終わること (_amsg_exit) も、翻訳した実行で Windows 実機と同じ (標準エラーと終了コード 255)。
+    #[test]
+    fn the_amsgexit_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::AMSGEXIT, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::AMSGEXIT_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::AMSGEXIT_GOLDEN));
+        assert_eq!(String::from_utf8_lossy(&seen.stderr), String::from_utf8_lossy(sake_testkit::AMSGEXIT_STDERR));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

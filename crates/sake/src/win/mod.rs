@@ -9,6 +9,7 @@ pub mod callback;
 pub mod codepage;
 mod calls;
 pub mod com;
+mod console;
 mod crt;
 pub mod ddraw;
 mod environ;
@@ -337,6 +338,8 @@ pub struct Windows {
     process_text: process::Process,
     /// 環境変数。
     environment: environ::Environment,
+    /// コンソールの制御の知らせ。
+    console: console::Console,
     /// ウィンドウとメッセージ。
     user: user::User,
     /// GDI のオブジェクト。
@@ -406,6 +409,7 @@ impl Windows {
             slots: slots::Slots::default(),
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
+            console: console::Console::default(),
             libraries,
             modules: Vec::new(),
             user: user::User::default(),

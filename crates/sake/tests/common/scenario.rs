@@ -6,6 +6,11 @@ use sake::run::{Options, Program, Reference, run_program};
 
 /// `program` の終わり方が終了コード `exit`、標準出力が `golden` で、資源と標準エラーが残らない。
 pub fn matches_windows<'p>(program: impl Into<Program<'p>>, golden: &[u8], exit: u32, behavior: Behavior) -> Result<(), String> {
+    matches_windows_with_stderr(program, golden, b"", exit, behavior)
+}
+
+/// `program` の終わり方が終了コード `exit`、標準出力が `golden`、標準エラーが `stderr` で、資源が残らない。
+pub fn matches_windows_with_stderr<'p>(program: impl Into<Program<'p>>, golden: &[u8], stderr: &[u8], exit: u32, behavior: Behavior) -> Result<(), String> {
     let mut host = FakeHost::new(behavior);
     let outcome = run_program(&mut host, &mut Reference, program.into(), Options::default());
     if outcome.end != (End::Exited { code: exit, exception: None }) {
@@ -15,8 +20,11 @@ pub fn matches_windows<'p>(program: impl Into<Program<'p>>, golden: &[u8], exit:
     if got != want {
         return Err(format!("標準出力が違う:\n{got}"));
     }
-    if host.open_files() != 0 || !host.stderr().is_empty() {
-        return Err("資源か標準エラーが残った".to_owned());
+    if host.stderr() != stderr {
+        return Err(format!("標準エラーが違う:\n{}", String::from_utf8_lossy(host.stderr())));
+    }
+    if host.open_files() != 0 {
+        return Err("資源が残った".to_owned());
     }
     Ok(())
 }

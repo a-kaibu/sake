@@ -2,169 +2,184 @@
 
 /* ---- 文字から浮動小数点数 (atof) ------------------------------------------------------------ */
 
-/* Windows の msvcrt の atof と同じ手順: 空白、符号、数字の列 (小数点を含んでよい)、指数 (e・E・d・D の
- * 後に符号と数字) を読む。有効数字は先頭の 21 桁だけを使い、それより先の数字は桁の位置だけを数える
- * (msvcrt の __strgtold12 の MAX_MAN_DIGITS)。21 桁の整数 D と 10 の指数 n から D * 10^n を多倍長の
- * 整数の割り算で正確に求め、double へ最も近い偶数への丸めで丸める。 */
+/* Windows の msvcrt の atof と同じ手順 (__strgtold12・__multtenpow12・__ld12mul・_ld12tod):
+ *
+ * - 空白、符号、小数点を含む数字の列、指数 (e・E・d・D の後に符号と数字) を読む。有効数字は先頭の
+ *   21 桁だけを使い、それより先の整数の桁は位置だけを数える。
+ * - 21 桁の整数を 80 ビットの仮数 (最上位のビットが 1) にし、10 の指数が 0 でなければ仮数の下の
+ *   16 ビットを捨て、指数の 8 進数の桁ごとに 10 の冪の表 (正確な値を 80 ビットで切り捨てたもの) を
+ *   掛ける。掛け算は 16 ビットの語の積のうち上の方だけを足し (下の語の積は捨てる)、上の 96 ビットを
+ *   80 ビットへ最も近い偶数に丸める。
+ * - 80 ビットの値を double の 53 ビットへ丸める: 捨てる最初のビットが 1 で、その先に 1 があるときだけ
+ *   繰り上げる (ちょうど中は切り捨て)。非正規化数は先に右へずらし、96 ビットの外へ出たビットは捨てる。 */
 
 #define MANTISSA_DIGITS 21
 
-/* m (10 億より小さい) を掛ける。 */
-static void big_multiply(Big *big, unsigned int m) {
-    unsigned int carry = 0;
+/* 80 ビットの仮数 (w[0] が下の語、w[4] の最上位のビットが 1) と指数: 値は 仮数 * 2^(e - 80)。 */
+typedef struct {
+    unsigned short w[5];
+    int e;
+} Ld12;
+
+/* 10^(d * 8^g) と 10^-(d * 8^g) (d は 1 から 7、g は 0 から 2)。 */
+static const Ld12 powers_up[3][7] = {
+    {{{0x0000, 0x0000, 0x0000, 0x0000, 0xA000}, 4}, {{0x0000, 0x0000, 0x0000, 0x0000, 0xC800}, 7}, {{0x0000, 0x0000, 0x0000, 0x0000, 0xFA00}, 10}, {{0x0000, 0x0000, 0x0000, 0x0000, 0x9C40}, 14}, {{0x0000, 0x0000, 0x0000, 0x0000, 0xC350}, 17}, {{0x0000, 0x0000, 0x0000, 0x0000, 0xF424}, 20}, {{0x0000, 0x0000, 0x0000, 0x8000, 0x9896}, 24}},
+    {{{0x0000, 0x0000, 0x0000, 0x2000, 0xBEBC}, 27}, {{0x0000, 0x0000, 0x0400, 0xC9BF, 0x8E1B}, 54}, {{0x0000, 0xA100, 0xCCED, 0x1BCE, 0xD3C2}, 80}, {{0xF020, 0xB59D, 0x2B70, 0xADA8, 0x9DC5}, 107}, {{0x5DCF, 0x25FD, 0x1AE5, 0x4F8E, 0xEB19}, 133}, {{0x9670, 0x95D6, 0x0E43, 0x8D05, 0xAF29}, 160}, {{0xBFF8, 0x449F, 0x81ED, 0x8F12, 0x8281}, 187}},
+    {{{0x3CBF, 0xA6D5, 0xFFCF, 0x1F49, 0xC278}, 213}, {{0xC66F, 0x8CDF, 0x80E9, 0x47C9, 0x93BA}, 426}, {{0x85BB, 0x556A, 0x3927, 0xF78D, 0xE070}, 638}, {{0xDDBB, 0xDE8D, 0x9DF9, 0xEBFB, 0xAA7E}, 851}, {{0xE6A1, 0xE375, 0xF2CC, 0x2F29, 0x8184}, 1064}, {{0x1027, 0xAA17, 0xAEF8, 0xE310, 0xC4C5}, 1276}, {{0xA7EA, 0xF3D3, 0xEBF7, 0x4AE1, 0x957A}, 1489}},
+};
+static const Ld12 powers_down[3][7] = {
+    {{{0xCCCC, 0xCCCC, 0xCCCC, 0xCCCC, 0xCCCC}, -3}, {{0x3D70, 0xD70A, 0x70A3, 0x0A3D, 0xA3D7}, -6}, {{0x645A, 0xDF3B, 0x8D4F, 0x6E97, 0x8312}, -9}, {{0xD3C3, 0x652B, 0xE219, 0x1758, 0xD1B7}, -13}, {{0x0FCF, 0x8423, 0x1B47, 0xAC47, 0xA7C5}, -16}, {{0xA63F, 0x69B5, 0xAF6C, 0xBD05, 0x8637}, -19}, {{0x3D32, 0x42BC, 0xE57A, 0x94D5, 0xD6BF}, -23}},
+    {{{0xFDC2, 0xCEFC, 0x8461, 0x7711, 0xABCC}, -26}, {{0x4C2E, 0xE15B, 0xC44D, 0x94BE, 0xE695}, -53}, {{0xC492, 0x3B52, 0x4475, 0x14CD, 0x9ABE}, -79}, {{0x67DE, 0x94BA, 0x4539, 0x1EAD, 0xCFB1}, -106}, {{0x2323, 0xE2C6, 0xBABC, 0x313B, 0x8B61}, -132}, {{0x5560, 0xC159, 0xB17E, 0x7C53, 0xBB12}, -159}, {{0xEED6, 0x8D2E, 0xBE06, 0x8592, 0xFB15}, -186}},
+    {{{0x3F23, 0xE9A5, 0xA539, 0xEA27, 0xA87F}, -212}, {{0xAC7C, 0xE4A0, 0x64BC, 0x467C, 0xDDD0}, -425}, {{0x7B63, 0xCC06, 0x5423, 0x8377, 0x91FF}, -637}, {{0xFA91, 0x1939, 0x637A, 0x4325, 0xC031}, -850}, {{0x8920, 0x38D0, 0x4782, 0xB897, 0xFD00}, -1063}, {{0x88DB, 0x0857, 0xB11B, 0xE3E8, 0xA686}, -1275}, {{0x84C6, 0x4244, 0xB607, 0x7599, 0xDB37}, -1488}},
+};
+
+/* x に y を掛ける (msvcrt の __ld12mul)。 */
+static void ld12_multiply(Ld12 *x, const Ld12 *y) {
+    unsigned short t[7] = {0, 0, 0, 0, 0, 0, 0};
     int i;
-    for (i = 0; i < big->used; i++) {
-        unsigned long long product = (unsigned long long)big->limb[i] * m + carry;
-        big->limb[i] = (unsigned int)product;
-        carry = (unsigned int)(product >> 32);
-    }
-    if (carry != 0 && big->used < LIMBS) {
-        big->limb[big->used++] = carry;
-    }
-}
-
-static void big_add_small(Big *big, unsigned int value) {
-    int i;
-    for (i = 0; i < LIMBS && value != 0; i++) {
-        big->limb[i] += value;
-        value = big->limb[i] < value ? 1u : 0u;
-    }
-    big_trim(big);
-}
-
-static void big_multiply_power_of_ten(Big *big, int power) {
-    while (power >= 9) {
-        big_multiply(big, 1000000000u);
-        power -= 9;
-    }
-    while (power > 0) {
-        big_multiply(big, 10u);
-        power--;
-    }
-}
-
-static int big_bits(const Big *big) {
-    int bits;
-    unsigned int top;
-    if (big->used == 0) {
-        return 0;
-    }
-    top = big->limb[big->used - 1];
-    bits = (big->used - 1) * 32;
-    while (top != 0) {
-        bits++;
-        top >>= 1;
-    }
-    return bits;
-}
-
-static int big_compare(const Big *a, const Big *b) {
-    int i;
-    if (a->used != b->used) {
-        return a->used < b->used ? -1 : 1;
-    }
-    for (i = a->used - 1; i >= 0; i--) {
-        if (a->limb[i] != b->limb[i]) {
-            return a->limb[i] < b->limb[i] ? -1 : 1;
+    int j;
+    int k;
+    int e = x->e + y->e;
+    int round_up;
+    for (i = 0; i < 5; i++) {
+        for (j = 0; j < 5 - i; j++) {
+            unsigned int product = (unsigned int)x->w[i + j] * y->w[4 - j];
+            unsigned int sum = ((unsigned int)t[i] | (unsigned int)t[i + 1] << 16) + product;
+            t[i] = (unsigned short)sum;
+            t[i + 1] = (unsigned short)(sum >> 16);
+            if (sum < product) {
+                t[i + 2]++;
+            }
         }
     }
-    return 0;
-}
-
-/* a から b (a 以下) を引く。 */
-static void big_subtract(Big *a, const Big *b) {
-    unsigned int borrow = 0;
-    int i;
-    for (i = 0; i < a->used; i++) {
-        unsigned long long difference = (unsigned long long)a->limb[i] - b->limb[i] - borrow;
-        a->limb[i] = (unsigned int)difference;
-        borrow = (unsigned int)(difference >> 63);
-    }
-    big_trim(a);
-}
-
-/* num / den (2^56 より小さい) を返し、余りが 0 でないかを rest に書く。num を壊す。 */
-static unsigned long long big_quotient(Big *num, const Big *den, int *rest) {
-    unsigned long long quotient = 0;
-    int bit;
-    Big part = *den;
-    big_shift_left(&part, 56);
-    for (bit = 56; bit >= 0; bit--) {
-        if (big_compare(num, &part) >= 0) {
-            big_subtract(num, &part);
-            quotient |= 1ull << bit;
+    /* 最上位のビットが 1 になるまで左へずらす。 */
+    while ((t[5] & 0x8000u) == 0) {
+        for (k = 5; k > 0; k--) {
+            t[k] = (unsigned short)(t[k] << 1 | t[k - 1] >> 15);
         }
-        big_shift_right(&part, 1);
+        t[0] = (unsigned short)(t[0] << 1);
+        e--;
     }
-    *rest = num->used != 0;
-    return quotient;
+    round_up = t[0] > 0x8000u || (t[0] == 0x8000u && (t[1] & 1u) != 0);
+    for (k = 0; k < 5; k++) {
+        x->w[k] = t[k + 1];
+    }
+    if (round_up) {
+        for (k = 0; k < 5; k++) {
+            if (++x->w[k] != 0) {
+                break;
+            }
+        }
+        if (k == 5) {
+            x->w[4] = 0x8000u;
+            e++;
+        }
+    }
+    x->e = e;
 }
 
-/* digits (0 から 21 桁) * 10^power を double の bits にする (符号を除く)。 */
+/* x に 10^power を掛ける (msvcrt の __multtenpow12)。 */
+static void multiply_power_of_ten(Ld12 *x, int power) {
+    const Ld12(*table)[7] = powers_up;
+    int group = 0;
+    if (power == 0) {
+        return;
+    }
+    if (power < 0) {
+        power = -power;
+        table = powers_down;
+    }
+    x->w[0] = 0;
+    while (power != 0) {
+        int digit = power & 7;
+        power >>= 3;
+        if (digit != 0) {
+            ld12_multiply(x, &table[group][digit - 1]);
+        }
+        group++;
+    }
+}
+
+/* 96 ビット (m[0] が上の語) を n ビット右へずらす (外へ出たビットは捨てる)。 */
+static void shift_right_96(unsigned int *m, int n) {
+    while (n >= 32) {
+        m[2] = m[1];
+        m[1] = m[0];
+        m[0] = 0;
+        n -= 32;
+    }
+    if (n > 0) {
+        m[2] = m[2] >> n | m[1] << (32 - n);
+        m[1] = m[1] >> n | m[0] << (32 - n);
+        m[0] >>= n;
+    }
+}
+
+/* 80 ビットの値を double の bits にする (符号を除く。msvcrt の _ld12tod)。 */
+static unsigned long long ld12_to_double(const Ld12 *x) {
+    unsigned int m[3];
+    unsigned long long keep;
+    int exponent = x->e + 1022;
+    m[0] = (unsigned int)x->w[4] << 16 | x->w[3];
+    m[1] = (unsigned int)x->w[2] << 16 | x->w[1];
+    m[2] = (unsigned int)x->w[0] << 16;
+    if (exponent < 1) {
+        if (1 - exponent >= 96) {
+            return 0;
+        }
+        shift_right_96(m, 1 - exponent);
+    }
+    /* 上の 53 ビットを残し、捨てる最初のビットが 1 でその先に 1 があれば繰り上げる。 */
+    keep = (unsigned long long)m[0] << 21 | m[1] >> 11;
+    if ((m[1] >> 10 & 1u) != 0 && ((m[1] & 0x3FFu) != 0 || m[2] != 0)) {
+        keep++;
+    }
+    if (exponent < 1) {
+        /* 非正規化数 (繰り上がって 2^52 になれば最も小さい正規化数)。 */
+        return keep;
+    }
+    if ((keep >> 53) != 0) {
+        keep >>= 1;
+        exponent++;
+    }
+    if (exponent >= 0x7FF) {
+        return 0x7FF0000000000000ull;
+    }
+    /* keep は隠れた 1 を含むので、指数の欄には exponent - 1 を置く。 */
+    return ((unsigned long long)(exponent - 1) << 52) + keep;
+}
+
+/* digits (1 から 21 桁) * 10^power を double の bits にする (符号を除く)。 */
 static unsigned long long scale_decimal(const char *digits, int count, int power) {
-    Big num;
-    Big den;
-    int shift;
-    int length;
-    int exponent;
-    int drop;
-    int rest;
-    unsigned long long quotient;
-    unsigned long long mantissa;
-    unsigned long long dropped;
-    unsigned long long half;
-    unsigned long long total;
+    Ld12 x;
     int i;
-    big_set(&num, 0, 0);
-    for (i = 0; i < count; i++) {
-        big_multiply(&num, 10u);
-        big_add_small(&num, (unsigned int)(digits[i] - '0'));
-    }
-    if (num.used == 0 || count + power < -330) {
-        return 0;
-    }
+    int k;
     if (count + power > 310) {
         return 0x7FF0000000000000ull;
     }
-    big_set(&den, 0, 1);
-    if (power >= 0) {
-        big_multiply_power_of_ten(&num, power);
-    } else {
-        big_multiply_power_of_ten(&den, -power);
-    }
-    /* 商が 2^54 以上 2^56 より小さくなるように、num か den を 2 の冪でずらす (値は quotient * 2^-shift)。 */
-    shift = 55 - (big_bits(&num) - big_bits(&den));
-    if (shift > 0) {
-        big_shift_left(&num, shift);
-    } else {
-        big_shift_left(&den, -shift);
-    }
-    quotient = big_quotient(&num, &den, &rest);
-    length = 0;
-    for (mantissa = quotient; mantissa != 0; mantissa >>= 1) {
-        length++;
-    }
-    exponent = length - 1 - shift;
-    drop = length - 53;
-    if (exponent < -1022) {
-        drop += -1022 - exponent;
-    }
-    if (drop > 60) {
+    if (count + power < -330) {
         return 0;
     }
-    mantissa = quotient >> drop;
-    dropped = quotient & ((1ull << drop) - 1u);
-    half = 1ull << (drop - 1);
-    if (dropped > half || (dropped == half && (rest || (mantissa & 1u) != 0))) {
-        mantissa++;
+    /* 21 桁の整数 (2^70 より小さい) を 80 ビットの仮数にする (msvcrt の __mtold12)。 */
+    memset(&x, 0, sizeof(x));
+    for (i = 0; i < count; i++) {
+        unsigned int carry = (unsigned int)(digits[i] - '0');
+        for (k = 0; k < 5; k++) {
+            unsigned int part = (unsigned int)x.w[k] * 10u + carry;
+            x.w[k] = (unsigned short)part;
+            carry = part >> 16;
+        }
     }
-    if (exponent < -1022) {
-        /* 非正規化数 (丸めて 2^52 になれば最も小さい正規化数)。 */
-        return mantissa;
+    x.e = 80;
+    while ((x.w[4] & 0x8000u) == 0) {
+        for (k = 4; k > 0; k--) {
+            x.w[k] = (unsigned short)(x.w[k] << 1 | x.w[k - 1] >> 15);
+        }
+        x.w[0] = (unsigned short)(x.w[0] << 1);
+        x.e--;
     }
-    /* mantissa は隠れた 1 を含むので、指数の欄に 1 を足す (丸めて 2^53 になれば更に 1)。 */
-    total = ((unsigned long long)(exponent + 1022) << 52) + mantissa;
-    return total >= 0x7FF0000000000000ull ? 0x7FF0000000000000ull : total;
+    multiply_power_of_ten(&x, power);
+    return ld12_to_double(&x);
 }
 
 double atof(const char *text) {
@@ -222,7 +237,11 @@ double atof(const char *text) {
         }
         power += exponent_negative ? -exponent : exponent;
     }
-    bits = scale_decimal(digits, count, power);
+    if (!seen) {
+        /* 数字の無い列は、符号を付けない 0。 */
+        return 0.0;
+    }
+    bits = count == 0 ? 0 : scale_decimal(digits, count, power);
     if (negative) {
         bits |= 0x8000000000000000ull;
     }

@@ -30,6 +30,7 @@ int _fltused = 0;
 #include "msvcrt/output.c"
 #include "msvcrt/jump.c"
 #include "msvcrt/locale.c"
+#include "msvcrt/signal.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 

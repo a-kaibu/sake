@@ -28,7 +28,7 @@ mod locks {
     proptest! {
         #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
 
-        /// どの振る舞いのホストでも、書式つきの書き出しは同じ。
+        /// どの振る舞いのホストでも、標準出力と終了コードは同じ。
         #[test]
         fn any_working_host_matches_windows(behavior in behaviors()) {
             prop_assert_eq!(matches_windows(behavior), Ok(()));

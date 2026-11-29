@@ -1,0 +1,4 @@
+
+runtime error R6031
+- Attempt to initialize the CRT more than once.
+This indicates a bug in your application.

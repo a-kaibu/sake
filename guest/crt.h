@@ -165,6 +165,23 @@ IMPORT struct lconv *localeconv(void);
 IMPORT char *strerror(int number);
 IMPORT size_t wcslen(const unsigned short *text);
 
+/* 合図と異常な終わり。 */
+typedef void(__cdecl *Handler)(int);
+#define SIGINT 2
+#define SIGILL 4
+#define SIGFPE 8
+#define SIGSEGV 11
+#define SIGTERM 15
+#define SIGBREAK 21
+#define SIGABRT 22
+#define SIG_DFL ((Handler)0)
+#define SIG_IGN ((Handler)1)
+#define SIG_ERR ((Handler)-1)
+IMPORT Handler signal(int number, Handler action);
+IMPORT int raise(int number);
+IMPORT __declspec(noreturn) void abort(void);
+IMPORT __declspec(noreturn) void _amsg_exit(int number);
+
 /* msvcrt の中の錠。 */
 IMPORT void _lock(int number);
 IMPORT void _unlock(int number);

@@ -2,8 +2,8 @@
 
 /* ---- msvcrt の中の錠 (_lock・_unlock) -------------------------------------------------------- */
 
-/* msvcrt の錠の番号 (mtdll.h の並び): 中の関数が同じ番号の錠を取るので、_lock で取った錠は
- * 同じ番号を使う関数を待たせる。どれも同じスレッドから重ねて取れる。 */
+/* msvcrt の錠の番号 (0 から 35。Windows の msvcrt は 36 からの番号で落ちる): 中の関数が同じ番号の
+ * 錠を取るので、_lock で取った錠は同じ番号を使う関数を待たせる。どれも同じスレッドから重ねて取れる。 */
 static CRITICAL_SECTION locks[TOTAL_LOCKS];
 
 static void locks_start(void) {

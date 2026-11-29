@@ -120,6 +120,12 @@ sake-wasm::differential tier::directly_optimized_blocks_that_rewrite_their_code_
 sake-wasm::differential tier::optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::optimized_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential tier::registers_the_loop_keeps_are_not_written_back
+sake::abort abort::any_working_host_matches_windows
+sake::abort abort::the_default_host_matches_windows
+sake::abort abort::the_stderr_is_compared
+sake::amsgexit amsgexit::any_working_host_matches_windows
+sake::amsgexit amsgexit::the_default_host_matches_windows
+sake::amsgexit amsgexit::the_stderr_is_compared
 sake::atof atof::any_working_host_matches_windows
 sake::atof atof::the_default_host_matches_windows
 sake::audio audio::formats_are_checked
@@ -237,6 +243,8 @@ sake::session session::session_inputs_match_host_inputs
 sake::session session::the_gui_scenario_through_a_session_matches_windows
 sake::session session::the_headless_scenario_through_a_session_matches_windows
 sake::session session::the_input_scenario_through_a_session_matches_windows
+sake::signal signal::any_working_host_matches_windows
+sake::signal signal::the_default_host_matches_windows
 sake::slots slots::any_working_host_matches_windows
 sake::slots slots::the_default_host_matches_windows
 sake::stdio stdio::any_working_host_matches_windows
@@ -265,6 +273,8 @@ sake::translated translated::a_small_code_cache_gives_the_same_run
 sake::translated translated::any_calls_give_the_same_run
 sake::translated translated::any_host_and_quantum_give_the_same_run
 sake::translated translated::exiting_during_a_read_translated_gives_the_same_run
+sake::translated translated::the_abort_scenario_translated_matches_windows
+sake::translated translated::the_amsgexit_scenario_translated_matches_windows
 sake::translated translated::the_atof_scenario_translated_matches_windows
 sake::translated translated::the_audio_scenario_translated_matches_windows
 sake::translated translated::the_compute_scenario_translated_matches_windows
@@ -284,6 +294,7 @@ sake::translated translated::the_locks_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows
+sake::translated translated::the_signal_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows
 sake::translated translated::the_stdio_scenario_translated_matches_windows
 sake::translated translated::the_threadexit_scenario_translated_matches_windows

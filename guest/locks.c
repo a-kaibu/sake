@@ -2,8 +2,9 @@
  * msvcrt の中の錠の縦断シナリオ (msvcrt.dll の _lock・_unlock):
  *
  * - _lock は同じスレッドから重ねて取れ、_unlock で同じ回数だけ外す。
- * - 錠の番号 0 から 47 のそれぞれを取ったまま、別のスレッドに msvcrt の関数を呼ばせ、100 ミリ秒の間に
- *   戻らなかった (その番号の錠を待った) 番号を書く。同じ番号の _lock、malloc、_onexit、getenv、
+ * - 錠の番号 0 から 35 (Windows の msvcrt の錠の全て。36 からは落ちる) のそれぞれを取ったまま、別の
+ *   スレッドに msvcrt の関数を呼ばせ、100 ミリ秒の間に戻らなかった (その番号の錠を待った) 番号を書く。
+ *   同じ番号の _lock、malloc、_onexit、getenv、
  *   stderr の fflush、全ての流れの fflush (NULL)、setlocale を調べる。
  *
  * 全て stdout に書き、最後に fflush する。
@@ -12,7 +13,7 @@
 #include "out.h"
 #include "crt.h"
 
-#define TOTAL_LOCKS 48
+#define TOTAL_LOCKS 36
 
 static int held;
 static int operation;

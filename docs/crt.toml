@@ -538,7 +538,7 @@ verified = ["locale.golden: wcslen"]
 [[function]]
 module = "msvcrt"
 name = "_lock"
-contract = "msvcrt の中の錠 (番号 0 から 47) を取る。同じスレッドは重ねて取れる。中の関数と同じ番号の錠を共にする: 11 は getenv、12 は _onexit・atexit、1 は流れを数える関数 (fflush(NULL) など)、28 から 47 は _iob の流れ。malloc と setlocale は錠を取らない。範囲の外の番号は止める。"
+contract = "msvcrt の中の錠 (番号 0 から 35) を取る。同じスレッドは重ねて取れる。中の関数と同じ番号の錠を共にする: 7 は getenv、8 は _onexit・atexit、1 は流れを数える関数 (fflush(NULL) など)、16 から 35 は _iob の流れ。malloc と setlocale は錠を取らない。範囲の外の番号は止める。"
 verified = ["locks.golden: recursive, waits.same, waits.malloc, waits.onexit, waits.getenv, waits.fflush.stderr, waits.fflush.all, waits.setlocale"]
 
 [[function]]
@@ -550,5 +550,29 @@ verified = ["locks.golden: recursive, waits.same"]
 [[function]]
 module = "msvcrt"
 name = "atof"
-contract = "空白 (isspace)、符号、小数点を含む数字の列、指数 (e・E・d・D、符号、数字) を読み、読めない続きは捨てる。数字が無ければ 0 (符号は残す)。16 進数・inf・nan は読まない。有効数字の先頭 21 桁だけを使い (先頭の 0 は数えない)、残りの整数の桁は位置だけを数え、D * 10^n を正確に求めて最も近い偶数へ丸める (非正規化数も)。あふれれば無限大、消えれば 0。errno は変えない。"
-verified = ["atof.golden: f00, f01, f05, f08, f09, f12, f15, f16, f20, f21, f24, f26, f28, f29, f30, f31, f33, f35, f39, f40, f41, f42, f46, f47, f53, f54, r"]
+contract = "空白 (isspace)、符号、小数点を含む数字の列、指数 (e・E・d・D、符号、数字) を読み、読めない続きは捨てる。数字が無ければ符号の無い 0。16 進数・inf・nan は読まない。msvcrt の __strgtold12 と同じく、有効数字の先頭 21 桁を 80 ビットの仮数にし、10 の指数が 0 でなければ下の 16 ビットを捨てて 10 の冪 (80 ビットで切り捨てた表) を 8 進数の桁ごとに掛け (掛け算は下の語の積を捨てて 80 ビットへ最も近い偶数に丸める)、double へは「ちょうど中は切り捨て」で丸める (非正規化数は先にずらし、96 ビットの外へ出たビットは捨てる)。あふれれば無限大、消えれば 0。errno は変えない。"
+verified = ["atof.golden: f00, f01, f05, f08, f09, f12, f15, f16, f20, f21, f24, f26, f28, f29, f30, f31, f33, f35, f39, f40, f41, f42, f46, f47, f53, f54, w, r"]
+
+[[function]]
+module = "msvcrt"
+name = "signal"
+contract = "合図 SIGINT・SIGBREAK・SIGABRT・SIGTERM (プロセスに一つ) と SIGFPE・SIGILL・SIGSEGV (スレッドごと、新しいスレッドは SIG_DFL) に関数を置き、前の関数を返す。知らない合図と SIG_ACK・SIG_SGE は SIG_ERR と EINVAL。SIGINT か SIGBREAK に初めて置くときコンソールの制御の知らせを SetConsoleCtrlHandler で受け、失敗すれば SIG_ERR と EINVAL。"
+verified = ["signal.golden: signal.int.first, signal.int.second, raise.int.reset, thread.fpe_default, thread.int_shared, thread.fpe_kept, raise.ignored, signal.unknown, signal.ack, signal.sge"]
+
+[[function]]
+module = "msvcrt"
+name = "raise"
+contract = "合図の関数を SIG_DFL に戻してから呼び (SIGFPE には二つ目の引数 _FPE_EXPLICITGEN 0x8C)、0 を返す。SIG_IGN なら何もせず 0、知らない合図は -1 (errno は変えない)。SIG_DFL の合図はプロセスを終了コード 3 で終える。"
+verified = ["signal.golden: raise.int, raise.int.reset, raise.fpe, raise.ill, raise.segv, raise.abrt, raise.break, raise.ignored, raise.unknown"]
+
+[[function]]
+module = "msvcrt"
+name = "abort"
+contract = "コンソールのアプリケーション (__set_app_type(1)) は標準エラーへ \"\\r\\nabnormal program termination\\r\\n\" を書いてから raise(SIGABRT) し、戻れば終了コード 3 で終わる。コンソールでないアプリケーションの文の窓は止める。"
+verified = ["abort.golden: handler", "abort.golden: (標準エラーは guest/abort.stderr、終了コード 3)"]
+
+[[function]]
+module = "msvcrt"
+name = "_amsg_exit"
+contract = "コンソールのアプリケーションは標準エラーへ \"\\r\\n\"・\"runtime error \"・番号の文 (31 は CRT を二度初期化した) を書き、終了コード 255 で終わる。測っていない番号と、コンソールでないアプリケーションの文の窓は止める。"
+verified = ["amsgexit.golden: (標準エラーは guest/amsgexit.stderr、終了コード 255)"]

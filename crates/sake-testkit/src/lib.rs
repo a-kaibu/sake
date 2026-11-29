@@ -201,6 +201,39 @@ pub const ATOF_GOLDEN: &[u8] = include_bytes!("../../../guest/atof.golden");
 /// 文字から浮動小数点数のゲストの終了コード。
 pub const ATOF_EXIT: u32 = 42;
 
+/// 合図のゲスト (`guest/signal.c`)。
+pub const SIGNAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/signal.exe"));
+
+/// 合図のゲストが Windows 実機で書く標準出力。
+pub const SIGNAL_GOLDEN: &[u8] = include_bytes!("../../../guest/signal.golden");
+
+/// 合図のゲストの終了コード。
+pub const SIGNAL_EXIT: u32 = 42;
+
+/// 異常な終わりのゲスト (`guest/abort.c`)。
+pub const ABORT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/abort.exe"));
+
+/// 異常な終わりのゲストが Windows 実機で書く標準出力。
+pub const ABORT_GOLDEN: &[u8] = include_bytes!("../../../guest/abort.golden");
+
+/// 異常な終わりのゲストが Windows 実機で書く標準エラー。
+pub const ABORT_STDERR: &[u8] = include_bytes!("../../../guest/abort.stderr");
+
+/// 異常な終わりのゲストの終了コード (abort の 3)。
+pub const ABORT_EXIT: u32 = 3;
+
+/// 実行時のエラーで終わることのゲスト (`guest/amsgexit.c`)。
+pub const AMSGEXIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/amsgexit.exe"));
+
+/// 実行時のエラーで終わることのゲストが Windows 実機で書く標準出力。
+pub const AMSGEXIT_GOLDEN: &[u8] = include_bytes!("../../../guest/amsgexit.golden");
+
+/// 実行時のエラーで終わることのゲストが Windows 実機で書く標準エラー。
+pub const AMSGEXIT_STDERR: &[u8] = include_bytes!("../../../guest/amsgexit.stderr");
+
+/// 実行時のエラーで終わることのゲストの終了コード (_amsg_exit の 255)。
+pub const AMSGEXIT_EXIT: u32 = 255;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

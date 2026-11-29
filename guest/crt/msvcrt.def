@@ -91,3 +91,7 @@ wcslen
 _lock
 _unlock
 atof
+signal
+raise
+abort
+_amsg_exit

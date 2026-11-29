@@ -1,0 +1,68 @@
+//! コンソールの制御の知らせ (kernel32 の `SetConsoleCtrlHandler`)。
+//!
+//! 登録した関数の並びと、Ctrl+C を無視する印をプロセスが持つ。同じ関数を重ねて登録でき、外すときは
+//! 後から登録したものを一つ外す。登録していない関数は外せない (ERROR_INVALID_PARAMETER)。sake は
+//! コンソールの出来事 (Ctrl+C・Ctrl+Break・閉じること) を起こさないので、登録した関数は呼ばれない
+//! (guest/signal.golden)。
+
+use super::api::{Api, At, FALSE, TRUE, api};
+use super::error::WinError;
+use super::{Env, Reply, Windows};
+use crate::end::End;
+use crate::guest::Va;
+
+/// コンソールの制御の関数。
+pub static APIS: [Api; 1] = [
+    api!("kernel32", "SetConsoleCtrlHandler", set_console_ctrl_handler, 2),
+];
+
+/// プロセスのコンソールの制御の知らせの状態。
+#[derive(Debug, Default)]
+pub(super) struct Console {
+    /// 登録した関数 (登録の順)。
+    handlers: Vec<Va>,
+    /// `SetConsoleCtrlHandler(NULL, TRUE)` で立てた、Ctrl+C を無視する印。
+    ignore_ctrl_c: bool,
+}
+
+impl Console {
+    /// 関数を登録するか外す。外せたか (登録はいつも成功)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `add` なら `handler` を並びの最後に足して true。外すなら、並びの最後から探した同じ関数を一つ除いて true、無ければ並びを変えずに false @test(the_default_host_matches_windows)
+    /// - 変える: self
+    fn set(&mut self, handler: Va, add: bool) -> bool {
+        if add {
+            self.handlers.push(handler);
+            return true;
+        }
+        match self.handlers.iter().rposition(|&registered| registered == handler) {
+            Some(index) => {
+                self.handlers.remove(index);
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+/// 関数を登録するか外す。関数が NULL なら、Ctrl+C を無視する印を立てるか下ろす。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最後のエラーを書けなければ失敗
+/// - 後: NULL なら印を `add` にして TRUE。登録は TRUE。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。成功は最後のエラーを変えない @test(the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn set_console_ctrl_handler(win: &mut Windows, env: &mut Env<'_>, at: At, [handler, add]: [u32; 2]) -> Result<Reply, End> {
+    let add = add != 0;
+    if handler == 0 {
+        win.console.ignore_ctrl_c = add;
+        return Ok(Reply::Return(TRUE));
+    }
+    if win.console.set(Va::new(handler), add) {
+        return Ok(Reply::Return(TRUE));
+    }
+    win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE)
+}

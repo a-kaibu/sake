@@ -50,6 +50,7 @@ IMPORT HANDLE WINAPI CreateThread(LPVOID security, SIZE_T stack, THREAD_START st
                                   DWORD *id);
 IMPORT BOOL WINAPI GetExitCodeThread(HANDLE thread, DWORD *code);
 IMPORT void WINAPI ExitThread(DWORD code);
+IMPORT BOOL WINAPI SetConsoleCtrlHandler(LPVOID handler, BOOL add);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 IMPORT void WINAPI ExitProcess(DWORD code);

@@ -22,10 +22,18 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 19] = [
+static CASES: [Case; 21] = [
     Case {
         api: "__getmainargs",
         case: "ワイルドカードを含む引数の展開 (dowildcard)",
+    },
+    Case {
+        api: "_amsg_exit",
+        case: "コンソールでないアプリケーションの実行時のエラーの窓",
+    },
+    Case {
+        api: "_amsg_exit",
+        case: "測っていない実行時のエラーの番号",
     },
     Case {
         api: "_fdopen",

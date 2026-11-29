@@ -1,0 +1,28 @@
+signal: start
+ctrl.add=1 error=1234
+ctrl.add_again=1
+ctrl.add_b=1
+ctrl.remove=1 error=1234
+ctrl.remove_again=1
+ctrl.remove_missing=0 error=87
+ctrl.remove_b=1
+ctrl.ignore=1 error=1234
+ctrl.unignore=1
+signal.int.first=1
+signal.int.second=1
+raise.int=0 number=102 calls=1
+raise.int.reset=1
+raise.fpe=0 old=1 number=8 code=0x8c
+thread.fpe_default=1
+thread.int_shared=1
+thread.fpe_kept=1
+raise.ill=0 number=4
+raise.segv=0 number=111
+raise.abrt=0 number=22
+raise.break=0 number=121
+raise.ignored=0 calls=0 kept=1
+signal.unknown=1 errno=22
+signal.ack=1 errno=22
+signal.sge=1 errno=22
+raise.unknown=-1 errno=0
+signal: done
