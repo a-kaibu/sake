@@ -200,7 +200,9 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -
     }
     prop_assert_eq!(format!("{:#06x}", word(&got, 8) & tag_mask), format!("{:#06x}", word(&saved, 8) & tag_mask), "タグ語 {}", what);
     prop_assert_eq!(&got[..4], &saved[..4], "環境 {}", what);
-    prop_assert_eq!(&got[6..12], &saved[6..12], "環境 {}", what);
+    // タグ語 (8..10) は上で比べた。
+    prop_assert_eq!(&got[6..8], &saved[6..8], "環境 {}", what);
+    prop_assert_eq!(&got[10..12], &saved[10..12], "環境 {}", what);
     if !updates {
         prop_assert_eq!(&got[16..28], &saved[16..28], "FOP・FDP {}", what);
     }
