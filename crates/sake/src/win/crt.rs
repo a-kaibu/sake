@@ -32,6 +32,14 @@ static CASES: [Case; 1] = [
 /// 組の文字の長さの上限。
 const LIMIT: usize = 256;
 
+/// C のランタイムが渡した関数と使い方の組を読み、[`CASES`] の同じ組の文字で止める。
+///
+/// # 契約
+/// - 前: `api` と `case` は、ゲストのメモリの中の、終わりのある文字列の番地 @caller
+/// - 拒む: 組が [`CASES`] にあれば、その組の `Unsupported`。読めないか知らない組なら `state` の失敗。成功は返さない
+/// - 後: 成功しない
+/// - 変える: env
+/// - 失敗: 変えうる env — 文字列を読むために `Env::mem` で書き換えられる形で借りる。読むだけで、ゲストの状態は変えない
 fn crt_unsupported(win: &mut Windows, env: &mut Env<'_>, _: At, [api, case]: [u32; 2]) -> Result<Reply, End> {
     let mut read = |addr: u32| -> Result<Vec<u8>, End> {
         env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), LIMIT))?
