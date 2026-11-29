@@ -50,6 +50,7 @@ sake-node::node node::the_gui_scenario_on_node_matches_windows
 sake-node::node node::the_input_scenario_on_node_matches_windows
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_window_scenario_on_node_matches_windows
+sake-ssa simplify::tests::collisions_keep_their_values_when_the_table_grows
 sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load
 sake-ssa::ssa alias::the_memory_model_finds_a_load_forwarded_across_an_aliased_store
 sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction

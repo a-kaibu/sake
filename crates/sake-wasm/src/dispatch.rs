@@ -585,9 +585,11 @@ enum Lifted {
 /// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で訳す。
 fn lift<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>, head: &Head) -> Lifted {
     let simple = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(bus, eip, gate));
-    let deduped = sake_ssa::dedupe::dedupe_loads(&simple);
-    // 除いた読み出しが無ければ、簡約し直しても変わらない (簡約は二度しても同じ、sake-ssa の試験)。
-    let lifted = if deduped.effects.len() == simple.effects.len() { simple } else { sake_ssa::simplify::simplify(&deduped) };
+    // 除いた読み出しが無ければ、簡約し直さず、無変更のブロックも複製しない。
+    let lifted = match sake_ssa::dedupe::dedupe_loads_changed(&simple) {
+        Some(deduped) => sake_ssa::simplify::simplify(&deduped),
+        None => simple,
+    };
     if lifted.steps.is_empty() {
         return Lifted::Unlifted;
     }

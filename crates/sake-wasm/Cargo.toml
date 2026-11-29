@@ -22,3 +22,7 @@ wasmparser.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "translation"
+harness = false

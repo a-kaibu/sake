@@ -9,6 +9,9 @@ use core::hash::{Hash, Hasher};
 
 use crate::ir::{Bin, Block, Effect, Node, Step, Value};
 
+#[cfg(test)]
+mod tests;
+
 /// 簡約したブロック。約束の成り立たないブロックは、そのまま返す。
 #[must_use]
 pub fn simplify(block: &Block) -> Block {
@@ -16,7 +19,7 @@ pub fn simplify(block: &Block) -> Block {
         return block.clone();
     }
     let folded = fold(block);
-    sweep(&folded)
+    sweep(folded)
 }
 
 /// 新しい値の表を作る途中。
@@ -33,6 +36,12 @@ struct Table {
 struct Seen {
     slots: Vec<u32>,
     len: usize,
+}
+
+/// 一度の探索の結果。空き欄の位置は、表を成長させるまでだけ使える。
+enum Entry {
+    Occupied(Value),
+    Vacant(usize),
 }
 
 /// 値の形の 64 ビットのハッシュ (FxHash と同じ混ぜ方)。
@@ -86,27 +95,35 @@ impl Seen {
         usize::try_from(mix.finish() >> 32).unwrap_or(0) & mask
     }
 
-    /// `nodes` の中で `node` と同じ値。
-    fn get(&self, nodes: &[Node], node: Node) -> Option<Value> {
+    /// `nodes` の中で `node` と同じ値か、新しい値を置く空き欄。未確保の表なら `None`。
+    fn entry(&self, nodes: &[Node], node: Node) -> Option<Entry> {
         let mask = self.slots.len().checked_sub(1)?;
         let mut at = Seen::start(node, mask);
         loop {
             let slot = *self.slots.get(at)?;
-            let index = slot.checked_sub(1)?;
+            let Some(index) = slot.checked_sub(1) else { return Some(Entry::Vacant(at)) };
             let value = Value(index);
             if nodes.get(value.index()) == Some(&node) {
-                return Some(value);
+                return Some(Entry::Occupied(value));
             }
             at = at.wrapping_add(1) & mask;
         }
     }
 
-    /// 値 `value` (`nodes` の中の `node`) を覚える。`get` で無いと分かった後に呼ぶ。
-    fn insert(&mut self, nodes: &[Node], node: Node, value: Value) {
-        if self.len.saturating_mul(2) >= self.slots.len() {
+    /// `entry` で見つけた空き欄へ、新しい値を置く。成長すると欄の位置が変わるので、その場合
+    /// だけ位置を破棄して探し直す。通常は同じハッシュと衝突の探索を二度行わない。
+    fn insert(&mut self, nodes: &[Node], node: Node, value: Value, vacant: Option<usize>) {
+        let vacant = if self.len.saturating_mul(2) >= self.slots.len() {
             self.grow(nodes);
+            None
+        } else {
+            vacant
+        };
+        if let Some(slot) = vacant.and_then(|at| self.slots.get_mut(at)) {
+            *slot = value.0.saturating_add(1);
+        } else {
+            self.place(node, value);
         }
-        self.place(node, value);
         self.len = self.len.saturating_add(1);
     }
 
@@ -150,14 +167,18 @@ impl Table {
 
     /// 値を足す (同じ値が既にあればそれを使う)。読み出しの値は作用ごとに一つなので共有しない。
     fn add(&mut self, node: Node) -> Value {
-        if let Some(found) = self.seen.get(&self.nodes, node) {
-            return found;
-        }
         let value = Value(u32::try_from(self.nodes.len()).unwrap_or(u32::MAX));
-        self.nodes.push(node);
-        if !matches!(node, Node::Load(_)) {
-            self.seen.insert(&self.nodes, node, value);
+        if matches!(node, Node::Load(_)) {
+            self.nodes.push(node);
+            return value;
         }
+        let vacant = match self.seen.entry(&self.nodes, node) {
+            Some(Entry::Occupied(found)) => return found,
+            Some(Entry::Vacant(at)) => Some(at),
+            None => None,
+        };
+        self.nodes.push(node);
+        self.seen.insert(&self.nodes, node, value, vacant);
         value
     }
 
@@ -240,38 +261,42 @@ impl Table {
     }
 }
 
+/// 既に処理した値の新しい番号。
+fn mapped(map: &[Value], value: Value) -> Value {
+    map.get(value.index()).copied().unwrap_or(value)
+}
+
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
 fn fold(block: &Block) -> Block {
     let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()) };
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
-    let get = |map: &Vec<Value>, value: Value| map.get(value.index()).copied().unwrap_or(value);
     for node in &block.nodes {
         let value = match *node {
             Node::Const(_) | Node::Input(_) | Node::Load(_) => table.add(*node),
-            Node::Bin(op, a, b) => table.bin(op, get(&map, a), get(&map, b)),
-            Node::Select(c, a, b) => table.select(get(&map, c), get(&map, a), get(&map, b)),
+            Node::Bin(op, a, b) => table.bin(op, mapped(&map, a), mapped(&map, b)),
+            Node::Select(c, a, b) => table.select(mapped(&map, c), mapped(&map, a), mapped(&map, b)),
         };
         map.push(value);
     }
-    rebuild(block, table.nodes, |value| get(&map, value))
+    rebuild(block, table.nodes, |value| mapped(&map, value))
 }
 
 /// 作用と statepoint の値を `map` で置き換えたブロック。
 fn rebuild(block: &Block, nodes: Vec<Node>, map: impl Fn(Value) -> Value) -> Block {
-    let effects = block
-        .effects
-        .iter()
-        .map(|effect| match *effect {
-            Effect::Load { width, addr } => Effect::Load { width, addr: map(addr) },
-            Effect::Store { width, addr, value } => Effect::Store { width, addr: map(addr), value: map(value) },
-        })
-        .collect();
+    let effects = block.effects.iter().map(|effect| remap_effect(*effect, &map)).collect();
     let steps = block.steps.iter().map(|step| Step { after: step.after.map(&map), ..*step }).collect();
     Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop }
 }
 
+fn remap_effect(effect: Effect, map: impl Fn(Value) -> Value) -> Effect {
+    match effect {
+        Effect::Load { width, addr } => Effect::Load { width, addr: map(addr) },
+        Effect::Store { width, addr, value } => Effect::Store { width, addr: map(addr), value: map(value) },
+    }
+}
+
 /// 作用と statepoint から辿れない値を除く。
-fn sweep(block: &Block) -> Block {
+fn sweep(mut block: Block) -> Block {
     let mut live = alloc::vec![false; block.nodes.len()];
     for root in block.roots() {
         if let Some(slot) = live.get_mut(root.index()) {
@@ -294,17 +319,28 @@ fn sweep(block: &Block) -> Block {
         }
     }
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
-    let mut nodes = Vec::with_capacity(live.iter().filter(|keep| **keep).count());
-    let get = |map: &Vec<Value>, value: Value| map.get(value.index()).copied().unwrap_or(value);
-    for (node, keep) in block.nodes.iter().zip(&live) {
-        map.push(Value(u32::try_from(nodes.len()).unwrap_or(u32::MAX)));
-        if *keep {
-            nodes.push(match *node {
+    let (mut at, mut next) = (0usize, 0u32);
+    // fold が作った領域をそのまま詰める。残す値の番号を先に記録してから、その値の参照を直す。
+    // 番号は前から順なので、参照先の新しい番号は必ず既に表にある。
+    block.nodes.retain_mut(|node| {
+        let keep = live.get(at).copied().unwrap_or(false);
+        at = at.saturating_add(1);
+        map.push(Value(next));
+        if keep {
+            *node = match *node {
                 Node::Const(_) | Node::Input(_) | Node::Load(_) => *node,
-                Node::Bin(op, a, b) => Node::Bin(op, get(&map, a), get(&map, b)),
-                Node::Select(c, a, b) => Node::Select(get(&map, c), get(&map, a), get(&map, b)),
-            });
+                Node::Bin(op, a, b) => Node::Bin(op, mapped(&map, a), mapped(&map, b)),
+                Node::Select(c, a, b) => Node::Select(mapped(&map, c), mapped(&map, a), mapped(&map, b)),
+            };
+            next = next.saturating_add(1);
         }
+        keep
+    });
+    for effect in &mut block.effects {
+        *effect = remap_effect(*effect, |value| mapped(&map, value));
     }
-    rebuild(block, nodes, |value| get(&map, value))
+    for step in &mut block.steps {
+        step.after = step.after.map(|value| mapped(&map, value));
+    }
+    block
 }

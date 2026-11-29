@@ -15,7 +15,7 @@ if (wasm === undefined || exe === undefined || root === undefined) {
   process.exit(2);
 }
 const translate = !rest.includes("--reference");
-const sake = new Sake(root);
+const sake = new Sake(root, { profile: Boolean(process.env.SAKE_METRICS) });
 await sake.load(wasm);
 const speakers = rest.includes("--speakers") ? rest[rest.indexOf("--speakers") + 1] : "virtual";
 const repeat = rest.includes("--repeat") ? Number(rest[rest.indexOf("--repeat") + 1]) : 1;
@@ -31,6 +31,15 @@ if (process.env.SAKE_METRICS) {
     load_ms: milliseconds(result.loadNanos),
     run_ms: milliseconds(result.runNanos),
     instantiate_ms: milliseconds(result.instantiateNanos),
+    block_compile_ms: milliseconds(result.blockCompileNanos),
+    block_instance_ms: milliseconds(result.blockInstanceNanos),
+    link_ms: milliseconds(result.linkNanos),
+    module_count: result.moduleCount,
+    link_writes: result.linkWrites,
+    load_read_ms: milliseconds(result.loadReadNanos),
+    load_compile_ms: milliseconds(result.loadCompileNanos),
+    load_instance_ms: milliseconds(result.loadInstanceNanos),
+    load_adapters_ms: milliseconds(result.loadAdaptersNanos),
     sake_memory_bytes: result.memoryBytes,
     rss_bytes: process.memoryUsage().rss,
     compiled: Number(result.report.compiled ?? 0),
