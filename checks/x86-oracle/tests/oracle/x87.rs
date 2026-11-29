@@ -95,11 +95,28 @@ fn image(fpu: &Fpu) -> [u8; IMAGE_BYTES] {
     out
 }
 
-fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
+/// D9 の、ModRM が E0 から FF の命令 (ST(0) と ST(1) の演算、定数、超越関数、指数と剰余)。全ての x87 の命令から
+/// 選ぶと一つの命令が出る割合は 1/800 ほどで、値の境目を確かめるには少ないので、ここだけを別に選ぶ。
+fn d9_instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
+    loop {
+        let bytes = vec![0xD9, 0xE0 + rng.below(0x20) as u8];
+        match decode(&bytes, CODE) {
+            Ok(inst) => {
+                if let Op::X87(op) = inst.op {
+                    return (bytes, op);
+                }
+            }
+            Err(DecodeError::Unsupported) => {}
+            Err(other) => panic!("{bytes:02x?}: {other:?}"),
+        }
+    }
+}
+
+fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -> Result<(), TestCaseError> {
     // 実 CPU を調べるのは、この場合の scratch を置く前に。
     let updates = updates_last_instruction(native);
     let mut rng = Rng(sake_harness::Rng::new(seed));
-    let (bytes, op) = instruction(&mut rng);
+    let (bytes, op) = pick(&mut rng);
     let scratch_at = native.scratch_addr();
     let ebx = scratch_at + (PAGE as u32) / 2;
     let mut regs = [0u32; 8];
@@ -164,7 +181,7 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     prop_assert_eq!(format!("{:#06x}", word(&got, 0)), format!("{:#06x}", word(&saved, 0)), "制御語 {}", what);
     // 三角関数は実機の値が正しく丸めた値と最後のビットの一つ分ずれることがあり、C1 はその実機の値の
     // 切り上げを示す。そこで三角関数だけ、C1 を比べず、レジスタは最後のビットの一つ分まで許す。
-    let trig = matches!(op, X87::Trig(_));
+    let trig = matches!(op, X87::Trig(_) | X87::Math(_));
     let c1 = if trig { 0x0200 } else { 0 };
     prop_assert_eq!(format!("{:#06x}", word(&got, 4) & !c1), format!("{:#06x}", word(&saved, 4) & !c1), "状態語 {}", what);
     prop_assert_eq!(format!("{:#06x}", word(&got, 8)), format!("{:#06x}", word(&saved, 8)), "タグ語 {}", what);
@@ -252,6 +269,14 @@ proptest! {
         thread_local! {
             static NATIVE: std::cell::RefCell<Native> = std::cell::RefCell::new(Native::new());
         }
-        NATIVE.with(|native| check(seed, &mut native.borrow_mut()))?;
+        NATIVE.with(|native| check(seed, &mut native.borrow_mut(), instruction))?;
+    }
+
+    #[test]
+    fn d9_register_instructions_match_the_real_cpu(seed in any::<u64>()) {
+        thread_local! {
+            static NATIVE: std::cell::RefCell<Native> = std::cell::RefCell::new(Native::new());
+        }
+        NATIVE.with(|native| check(seed, &mut native.borrow_mut(), d9_instruction))?;
     }
 }

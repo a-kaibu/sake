@@ -14,10 +14,16 @@
 use core::cmp::Ordering;
 
 mod convert;
+mod math;
 mod round;
+mod scale;
+#[cfg(test)]
+mod testing;
 mod trig;
 mod wide;
 
+pub use math::Math;
+pub use scale::{Extracted, Remainder};
 pub use trig::{Function, Trig};
 
 use round::{jam, round_pack, shift_round};
