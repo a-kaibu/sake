@@ -95,6 +95,8 @@ pub struct Opened {
     pub file: FileToken,
     /// 開く前から在ったか。
     pub existed: bool,
+    /// 開いた後 (切り詰めた後) の長さ。
+    pub len: u64,
 }
 
 /// 記憶域の根からの道筋。名前の大文字と小文字を区別しない照合は、記憶域の実装が行う。

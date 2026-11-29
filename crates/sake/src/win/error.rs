@@ -29,6 +29,8 @@ impl WinError {
     pub const INVALID_NAME: WinError = WinError(123);
     /// ERROR_MOD_NOT_FOUND
     pub const MOD_NOT_FOUND: WinError = WinError(126);
+    /// ERROR_NEGATIVE_SEEK
+    pub const NEGATIVE_SEEK: WinError = WinError(131);
     /// ERROR_ALREADY_EXISTS
     pub const ALREADY_EXISTS: WinError = WinError(183);
     /// ERROR_ENVVAR_NOT_FOUND

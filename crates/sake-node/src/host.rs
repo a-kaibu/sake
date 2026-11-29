@@ -52,8 +52,8 @@ impl JsHost {
 impl Storage for JsHost {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         let joined = path.parts().join("\0");
-        let (token, existed) = imports::open(joined.as_bytes(), how_bits(how)).map_err(|code| storage_error(i64::from(code)))?;
-        Ok(Opened { file: FileToken(token), existed })
+        let (token, existed, len) = imports::open(joined.as_bytes(), how_bits(how)).map_err(|code| storage_error(i64::from(code)))?;
+        Ok(Opened { file: FileToken(token), existed, len })
     }
 
     fn close(&mut self, file: FileToken) {

@@ -19,17 +19,17 @@ unsafe extern "C" {
     fn jit_unlink();
 }
 
-/// ファイルを開く。`path` は名前を 0 で区切った道筋。成功なら (番号、在ったか)、失敗なら
-/// 失敗の番号 (`StorageError::code`)。
-pub fn open(path: &[u8], how: u32) -> Result<(u64, bool), i32> {
-    let mut out = [0u8; 9];
-    // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の 9 バイトを書くだけである。
+/// ファイルを開く。`path` は名前を 0 で区切った道筋。成功なら (番号、在ったか、開いた後の長さ)、
+/// 失敗なら失敗の番号 (`StorageError::code`)。
+pub fn open(path: &[u8], how: u32) -> Result<(u64, bool, u64), i32> {
+    let mut out = [0u8; 17];
+    // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の 17 バイトを書くだけである。
     let status = unsafe { host_open(path.as_ptr(), path.len(), how, out.as_mut_ptr()) };
     if status != 0 {
         return Err(status);
     }
-    let [t0, t1, t2, t3, t4, t5, t6, t7, existed] = out;
-    Ok((u64::from_le_bytes([t0, t1, t2, t3, t4, t5, t6, t7]), existed != 0))
+    let [t0, t1, t2, t3, t4, t5, t6, t7, existed, l0, l1, l2, l3, l4, l5, l6, l7] = out;
+    Ok((u64::from_le_bytes([t0, t1, t2, t3, t4, t5, t6, t7]), existed != 0, u64::from_le_bytes([l0, l1, l2, l3, l4, l5, l6, l7])))
 }
 
 /// ファイルを閉じる。

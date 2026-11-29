@@ -4,6 +4,8 @@
 
 typedef unsigned int DWORD;
 typedef int BOOL;
+typedef long LONG;
+typedef long long LONGLONG;
 typedef void *HANDLE;
 typedef void *LPVOID;
 typedef const char *LPCSTR;
@@ -21,6 +23,7 @@ typedef unsigned int SIZE_T;
 #define GENERIC_READ 0x80000000u
 #define GENERIC_WRITE 0x40000000u
 #define FILE_SHARE_READ 0x1u
+#define FILE_SHARE_WRITE 0x2u
 #define CREATE_ALWAYS 2u
 #define OPEN_EXISTING 3u
 #define MEM_COMMIT 0x1000u
@@ -55,6 +58,10 @@ IMPORT DWORD WINAPI GetEnvironmentVariableA(LPCSTR name, char *buffer, DWORD siz
 IMPORT BOOL WINAPI SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
 IMPORT char *WINAPI GetEnvironmentStringsA(void);
 IMPORT BOOL WINAPI FreeEnvironmentStringsA(char *block);
+IMPORT DWORD WINAPI SetFilePointer(HANDLE file, LONG low, LONG *high, DWORD method);
+IMPORT DWORD WINAPI GetFileSize(HANDLE file, DWORD *high);
+IMPORT BOOL WINAPI GetFileSizeEx(HANDLE file, LONGLONG *size);
+IMPORT DWORD WINAPI GetFileType(HANDLE file);
 IMPORT DWORD WINAPI TlsAlloc(void);
 IMPORT BOOL WINAPI TlsFree(DWORD index);
 IMPORT LPVOID WINAPI TlsGetValue(DWORD index);

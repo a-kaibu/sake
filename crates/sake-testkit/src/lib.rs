@@ -129,6 +129,15 @@ pub const ENVIRON_GOLDEN: &[u8] = include_bytes!("../../../guest/environ.golden"
 /// 環境変数の縦断シナリオのゲストの終了コード。
 pub const ENVIRON_EXIT: u32 = 42;
 
+/// ファイルの位置と長さの縦断シナリオのゲスト (`guest/seek.c`)。
+pub const SEEK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/seek.exe"));
+
+/// ファイルの位置と長さの縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SEEK_GOLDEN: &[u8] = include_bytes!("../../../guest/seek.golden");
+
+/// ファイルの位置と長さの縦断シナリオのゲストの終了コード。
+pub const SEEK_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

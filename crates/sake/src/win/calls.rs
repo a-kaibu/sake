@@ -210,7 +210,8 @@ impl Windows {
         }
         *settled = true;
         if let Some(key) = *file {
-            self.files.end(key, u64::from(done), env.storage);
+            let wrote = matches!(direction, Direction::Write);
+            self.files.end(key, u64::from(done), wrote, env.storage);
         }
         Ok(())
     }
@@ -227,7 +228,7 @@ impl Windows {
             if let Some(key) = file
                 && !settled
             {
-                self.files.end(key, 0, env.storage);
+                self.files.end(key, 0, false, env.storage);
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {

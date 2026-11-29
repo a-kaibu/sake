@@ -16,7 +16,6 @@ typedef long LPARAM;
 typedef long LRESULT;
 typedef unsigned short ATOM;
 typedef unsigned int UINT_PTR;
-typedef long LONG;
 
 #define CALLBACK __stdcall
 

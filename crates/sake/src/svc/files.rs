@@ -77,6 +77,8 @@ impl OpenFile {
 pub struct Files {
     open: BTreeMap<FileKey, OpenFile>,
     next: u32,
+    /// 開いているファイルの長さ (道筋ごと)。開いたときのホストの長さから始め、書いた分だけ伸ばす。
+    lengths: BTreeMap<HostPath, u64>,
 }
 
 impl Files {
@@ -88,12 +90,26 @@ impl Files {
         })
     }
 
-    /// 開いたファイルを登録する。
-    pub fn insert(&mut self, token: FileToken, path: HostPath, read: bool, write: bool, share: Share) -> FileKey {
+    /// 開いたファイルを登録する。`len` は開いた後のホストでの長さ。
+    pub fn insert(&mut self, token: FileToken, path: HostPath, read: bool, write: bool, share: Share, len: u64) -> FileKey {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
+        self.lengths.insert(path.clone(), len);
         self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0 });
         key
+    }
+
+    /// 開いているファイルの今の長さ。
+    #[must_use]
+    pub fn length(&self, key: FileKey) -> Option<u64> {
+        self.get(key).and_then(|file| self.lengths.get(&file.path).copied())
+    }
+
+    /// 次に読み書きする位置を変える。
+    pub fn seek(&mut self, key: FileKey, position: u64) {
+        if let Some(file) = self.open.get_mut(&key).filter(|file| file.held) {
+            file.position = position;
+        }
     }
 
     /// ゲストがまだ閉じていないファイル。
@@ -109,11 +125,15 @@ impl Files {
         }
     }
 
-    /// 要求が終端した。`advance` だけ位置を進め、閉じられていて他に要求が無ければホストでも閉じる。
-    pub fn end(&mut self, key: FileKey, advance: u64, storage: &mut dyn Storage) {
+    /// 要求が終端した。`advance` だけ位置を進め (書き込みなら長さを位置まで伸ばし)、閉じられていて
+    /// 他に要求が無ければホストでも閉じる。
+    pub fn end(&mut self, key: FileKey, advance: u64, wrote: bool, storage: &mut dyn Storage) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
         file.advance(advance);
+        if wrote && let Some(len) = self.lengths.get_mut(&file.path) {
+            *len = (*len).max(file.position);
+        }
         self.sweep(key, storage);
     }
 
@@ -149,6 +169,9 @@ impl Files {
             && let Some(file) = self.open.remove(&key)
         {
             storage.close(file.token);
+            if !self.open.values().any(|other| other.path == file.path) {
+                self.lengths.remove(&file.path);
+            }
         }
     }
 }

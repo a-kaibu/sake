@@ -116,10 +116,11 @@ impl Storage for NativeHost {
         let alters = how.truncate || !existed;
         options.read(how.read || !how.write).write(how.write || alters).create(!existed).truncate(how.truncate);
         let file = options.open(&target).map_err(|error| storage_error(&error))?;
+        let len = file.metadata().map_err(|error| storage_error(&error))?.len();
         let token = FileToken(self.next_token);
         self.next_token = self.next_token.saturating_add(1);
         self.open.insert(token, file);
-        Ok(Opened { file: token, existed })
+        Ok(Opened { file: token, existed, len })
     }
 
     fn close(&mut self, file: FileToken) {

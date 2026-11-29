@@ -207,6 +207,8 @@ sake::reclaim a_run_on_a_reused_host_replays_with_the_old_completion_in_its_reco
 sake::reclaim a_step_limit_anywhere_closes_every_sound_stream
 sake::reclaim a_step_limit_anywhere_returns_every_host_file
 sake::reclaim cancelling_anywhere_returns_every_host_file
+sake::seek seek::any_working_host_matches_windows
+sake::seek seek::the_default_host_matches_windows
 sake::session session::a_broken_image_ends_at_start
 sake::session session::a_full_backlog_holds_the_guest_until_drained
 sake::session session::any_slicing_runs_the_same
@@ -253,6 +255,7 @@ sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
+sake::translated translated::the_seek_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows
 sake::translated translated::the_window_scenario_translated_matches_windows
