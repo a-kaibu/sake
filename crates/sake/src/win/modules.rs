@@ -132,14 +132,21 @@ impl Windows {
             };
             End::Unsupported(Unsupported::MissingExport { module: name.clone(), symbol })
         };
+        self.find_export(module, symbol)?.ok_or_else(missing)
+    }
+
+    /// 読み込んだ DLL `module` の export `symbol` のアドレス。無ければ `None`。転送なら転送先を引く。
+    pub(super) fn find_export(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
+        let name = file_name(module);
         let loaded = self.modules.iter().find(|loaded| loaded.name == name).ok_or(state("読み込んでいない DLL の export"))?;
         let found = match symbol {
             Symbol::Name(text) => loaded.exports.by_name(text),
             Symbol::Ordinal(ordinal) => loaded.exports.by_ordinal(u32::from(*ordinal)),
         };
-        match found.cloned().ok_or_else(missing)? {
-            Export::Code(rva) => Ok(loaded.base.wrapping_add(rva)),
-            Export::Forward(target) => self.forward(&target),
+        match found.cloned() {
+            None => Ok(None),
+            Some(Export::Code(rva)) => Ok(Some(loaded.base.wrapping_add(rva))),
+            Some(Export::Forward(target)) => self.forward(&target).map(Some),
         }
     }
 

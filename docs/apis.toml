@@ -168,9 +168,9 @@ verified = ["headless.golden: (終了コード 42)", "tls.golden: process.detach
 module = "kernel32"
 name = "GetModuleHandleA"
 args = 1
-contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND。"
-unsupported = ["260 バイトを超える名前", "ASCII でない名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前"]
-verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.exe_upper, module.exe_bare, module.exe_dot, module.missing, module.missing_bare, module.missing_dot"]
+contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL は、import に書かれたか LoadLibraryA で読み込まれたままならそのハンドル (0 で埋めた一ページ)、読み込んだ後に全て放されていれば NULL と ERROR_MOD_NOT_FOUND。"
+unsupported = ["260 バイトを超える名前", "ASCII でない名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"]
+verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.exe_upper, module.exe_bare, module.exe_dot, module.missing, module.missing_bare, module.missing_dot", "dynamic.golden: ddraw.handle, ddraw.handle.once_freed, ddraw.handle.freed, kernel32.handle.after, msvcrt.handle.after"]
 
 [[api]]
 module = "user32"
@@ -1540,7 +1540,7 @@ module = "kernel32"
 name = "GetModuleHandleW"
 args = 1
 contract = "GetModuleHandleA と同じく、名前を UTF-16 で受ける。NULL は実行ファイルの基底。"
-unsupported = ["260 文字を超える名前", "ASCII でない名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前"]
+unsupported = ["260 文字を超える名前", "ASCII でない名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"]
 verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_upper, module.wide_missing"]
 
 [[api]]
@@ -1587,7 +1587,7 @@ verified = ["clock.golden: wall.error, wall.forward, time.between"]
 module = "kernel32"
 name = "GetTimeZoneInformation"
 args = 1
-contract = "Bias へホストの地方時のずれ (UTC - 地方時、分) を書き、名前・日付・StandardBias・DaylightBias は 0、TIME_ZONE_ID_UNKNOWN を返す (夏時間の規則は持たない)。最後のエラーは変えない。"
+contract = "Bias へホストの地方時のずれ (UTC - 地方時、分) を書き、名前・日付・StandardBias・DaylightBias は 0、TIME_ZONE_ID_UNKNOWN を返す (夏時間の規則は持たない)。成功は最後のエラーを 0 にする。"
 unsupported = []
 verified = ["clock.golden: zone.id, zone.daylight_month, zone.standard_month, local.now.back"]
 
@@ -1606,3 +1606,27 @@ args = 2
 contract = "FILETIME をグレゴリオ暦の年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒にして TRUE。0x7FFFFFFFFFFFFFFF より大きければ FALSE と ERROR_INVALID_PARAMETER。最後のエラーは成功では変えない。"
 unsupported = []
 verified = ["clock.golden: civil.zero, civil.tick, civil.millisecond, civil.day_end, civil.year_end_1601, civil.unix, civil.leap_2000, civil.end_2000, civil.end_1700, civil.march_2100, civil.feb28_1900, civil.end_9999, civil.largest, civil.too_large, civil.all_ones"]
+
+[[api]]
+module = "kernel32"
+name = "LoadLibraryA"
+args = 1
+contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ)、どれでもなければ NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
+unsupported = ["NULL の名前", "260 バイトを超える名前", "ASCII でない名前", "パスを含む名前", "実行ファイルと同じ所の DLL を後から読み込む", "2^32 回重ねて読み込む"]
+verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, kernel32.load, msvcrt.load, missing.load"]
+
+[[api]]
+module = "kernel32"
+name = "FreeLibrary"
+args = 1
+contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは読み込んだまま TRUE。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
+unsupported = []
+verified = ["dynamic.golden: ddraw.free.first, ddraw.free.second, kernel32.free, msvcrt.free, missing.free"]
+
+[[api]]
+module = "kernel32"
+name = "GetProcAddress"
+args = 2
+contract = "ゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL は import と同じく表の関数か、呼ばれたら止まる入口 (Windows に無い名前でも NULL にならない)。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
+unsupported = ["260 バイトを超える名前", "ASCII でない名前", "実行ファイルの export", "互換層が作る DLL の序数"]
+verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing"]

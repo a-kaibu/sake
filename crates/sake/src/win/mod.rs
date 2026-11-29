@@ -12,6 +12,7 @@ mod clock;
 pub mod com;
 mod console;
 mod crt;
+mod dynamic;
 pub mod ddraw;
 mod environ;
 mod exception;
@@ -343,6 +344,8 @@ pub struct Windows {
     sections: BTreeMap<u32, sync::Section>,
     /// mutex。
     mutexes: mutex::Mutexes,
+    /// 互換層が関数の表で作る DLL の、読み込みの状態。
+    table_modules: dynamic::TableModules,
     /// `TlsAlloc` の番号。
     slots: slots::Slots,
     /// 実行ファイルのパスとコマンド行。
@@ -420,6 +423,7 @@ impl Windows {
             tls: None,
             sections: BTreeMap::new(),
             mutexes: mutex::Mutexes::default(),
+            table_modules: dynamic::TableModules::new(),
             slots: slots::Slots::default(),
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
@@ -520,6 +524,7 @@ impl Windows {
         if self.beside_exe(&import.module) {
             return self.export(&import.module, &import.symbol);
         }
+        self.imported_table(&import.module);
         self.host_gate(import).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 

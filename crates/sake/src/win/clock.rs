@@ -74,7 +74,7 @@ fn get_system_time_as_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [o
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` の Bias へホストのずれ (UTC - 地方時、分)、名前と日付と他のずれは 0 を書き、TIME_ZONE_ID_UNKNOWN を返す。書けなければアクセス違反 @test(the_default_host_matches_windows)
+/// - 後: `out` の Bias へホストのずれ (UTC - 地方時、分)、名前と日付と他のずれは 0 を書き、TIME_ZONE_ID_UNKNOWN を返し、最後のエラーを 0 にする。書けなければアクセス違反 @test(the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 書く途中で止まる
 fn get_time_zone_information(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
@@ -82,7 +82,12 @@ fn get_time_zone_information(win: &mut Windows, env: &mut Env<'_>, at: At, [out]
     let [b0, b1, b2, b3] = env.host.wall().bias.to_le_bytes();
     let [i0, i1, i2, i3, ..] = &mut info;
     (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
-    Ok(write_guest(win, env, at, out, &info)?.err().unwrap_or(Reply::Return(TIME_ZONE_ID_UNKNOWN)))
+    if let Err(reply) = write_guest(win, env, at, out, &info)? {
+        return Ok(reply);
+    }
+    // 成功は最後のエラーを 0 にする (guest/clock.golden の zone.id)。
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    Ok(Reply::Return(TIME_ZONE_ID_UNKNOWN))
 }
 
 /// UTC の FILETIME を地方時へ変える。

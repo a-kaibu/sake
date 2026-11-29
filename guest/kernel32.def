@@ -51,3 +51,6 @@ GetSystemTimeAsFileTime@4
 GetTimeZoneInformation@4
 FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
+LoadLibraryA@4
+FreeLibrary@4
+GetProcAddress@8

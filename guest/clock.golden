@@ -4,7 +4,7 @@ wall.forward=0x00000001
 time.between=0x00000001
 time.stored=0x00000001
 time.null=0x00000001
-zone.id=0x00000000 error=0x000004d2
+zone.id=0x00000000 error=0x00000000
 zone.daylight_month=0x00000000
 zone.standard_month=0x00000000
 local.now=0x00000001 error=0x000004d2

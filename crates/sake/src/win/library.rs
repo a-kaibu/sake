@@ -26,7 +26,7 @@ const MAX_NAME: usize = 260;
 /// # 契約
 /// - 前: なし
 /// - 後: 終わりが "." ならそれを外した小文字の名前 (拡張子を足さない)、そうでなければ [`file_name`] の名前 @test(the_default_host_matches_windows)
-fn compared(name: &str) -> String {
+pub(super) fn compared(name: &str) -> String {
     match name.strip_suffix('.') {
         Some(bare) => bare.to_ascii_lowercase(),
         None => file_name(name),
@@ -38,9 +38,11 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: パスを含む名前と、互換層が作る DLL の名前は `Unsupported`
-    /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、どちらでもなければ `None` @test(the_default_host_matches_windows)
-    fn module_named(&self, api: &'static str, name: &str) -> Result<Option<u32>, End> {
+    /// - 拒む: パスを含む名前と、一度も読み込んでいない互換層が作る DLL の名前は `Unsupported`
+    /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(the_default_host_matches_windows)
+    /// - 変える: self, env
+    /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
+    fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
         if name.contains(['\\', '/']) {
             return Err(unsupported(api, "パスを含む名前"));
         }
@@ -51,7 +53,15 @@ impl Windows {
         if self.exe_file_name().eq_ignore_ascii_case(&wanted) {
             return Ok(Some(self.image_base));
         }
-        if !self.beside_exe(&wanted) && (self.known_dll(&wanted) || served(module_stem(&wanted))) {
+        let stem = module_stem(&wanted).to_owned();
+        if !self.beside_exe(&wanted) && served(&stem) {
+            // 読み込んだ後に全て放した表の DLL は、読み込んでいない。
+            if self.table_modules.contains_key(&stem) {
+                return self.table_handle(env, &stem);
+            }
+            return Err(unsupported(api, "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"));
+        }
+        if !self.beside_exe(&wanted) && self.known_dll(&wanted) {
             return Err(unsupported(api, "互換層が作る DLL (kernel32 など) の名前"));
         }
         Ok(None)
@@ -78,7 +88,7 @@ impl Windows {
 /// # 契約
 /// - 前: なし
 /// - 後: どれかの表に `module` の関数があれば true @test(the_default_host_matches_windows)
-fn served(module: &str) -> bool {
+pub(super) fn served(module: &str) -> bool {
     super::api::TABLES.iter().flat_map(|apis| apis.iter()).any(|spec| spec.module == module)
 }
 
@@ -87,7 +97,7 @@ fn served(module: &str) -> bool {
 /// # 契約
 /// - 前: なし
 /// - 後: 終わりの ".dll" を外した名前。無ければそのまま @test(the_default_host_matches_windows)
-fn module_stem(name: &str) -> &str {
+pub(super) fn module_stem(name: &str) -> &str {
     name.strip_suffix(".dll").unwrap_or(name)
 }
 
@@ -97,8 +107,8 @@ fn module_stem(name: &str) -> &str {
 /// - 前: なし
 /// - 拒む: 名前が読めなければ例外。260 バイトを超える名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 表の DLL のページを置くか最後のエラーを書く途中で止まる
 fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleA";
     if name == 0 {
@@ -115,7 +125,7 @@ fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
     if !text.is_ascii() {
         return Err(unsupported(API, "ASCII でない名前"));
     }
-    let found = win.module_named(API, &text)?;
+    let found = win.module_named(env, API, &text)?;
     win.module_reply(env, at, found)
 }
 
@@ -125,8 +135,8 @@ fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
 /// - 前: なし
 /// - 拒む: 名前が読めなければ例外。260 文字を超える名前、ASCII でない名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 表の DLL のページを置くか最後のエラーを書く途中で止まる
 fn get_module_handle_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleW";
     if name == 0 {
@@ -152,6 +162,6 @@ fn get_module_handle_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
         }
         addr = addr.wrapping_add(2);
     }
-    let found = win.module_named(API, &text)?;
+    let found = win.module_named(env, API, &text)?;
     win.module_reply(env, at, found)
 }

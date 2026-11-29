@@ -261,6 +261,15 @@ pub const CLOCK_GOLDEN: &[u8] = include_bytes!("../../../guest/clock.golden");
 /// 壁時計と時刻の変換の縦断シナリオのゲストの終了コード。
 pub const CLOCK_EXIT: u32 = 42;
 
+/// 後からの読み込みの縦断シナリオのゲスト (`guest/dynamic.c`)。
+pub const DYNAMIC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dynamic.exe"));
+
+/// 後からの読み込みの縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const DYNAMIC_GOLDEN: &[u8] = include_bytes!("../../../guest/dynamic.golden");
+
+/// 後からの読み込みの縦断シナリオのゲストの終了コード。
+pub const DYNAMIC_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 
