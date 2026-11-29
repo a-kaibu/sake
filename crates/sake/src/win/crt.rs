@@ -53,11 +53,11 @@ static CASES: [Case; 14] = [
     },
     Case {
         api: "fprintf",
-        case: "広い文字の変換 (C・S・lc・ls・w)",
+        case: "512 を超える浮動小数点数の精度",
     },
     Case {
         api: "fprintf",
-        case: "浮動小数点数の変換 (e・f・g)",
+        case: "広い文字の変換 (C・S・lc・ls・w)",
     },
     Case {
         api: "freopen",
@@ -73,11 +73,11 @@ static CASES: [Case; 14] = [
     },
     Case {
         api: "vfprintf",
-        case: "広い文字の変換 (C・S・lc・ls・w)",
+        case: "512 を超える浮動小数点数の精度",
     },
     Case {
         api: "vfprintf",
-        case: "浮動小数点数の変換 (e・f・g)",
+        case: "広い文字の変換 (C・S・lc・ls・w)",
     },
 ];
 

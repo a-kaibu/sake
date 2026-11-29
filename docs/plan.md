@@ -259,8 +259,8 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   (lint x87-state)。
 - msvcrt (進行中、2026-11-28): Windows の msvcrt.dll をゲストの中で動く C の DLL (guest/crt/、sake-crt)
   として作り、関数ごとに docs/crt.toml の台帳と Windows 実機の golden で確かめる (lint crt-ledger)。
-  済: メモリ・文字列・文字の種類・確保・errno・rand・数の読み取り・qsort・起動と終わり・流れ (fopen ほか、
-  ファイルの番号と文字の形、guest/stdio.c)。次: printf・atof・setjmp・スレッド・時刻・ロケール・remove と _mkdir。
+  済: メモリ・文字列・文字の種類・確保・errno・rand・数の読み取り・qsort・起動と終わり・fprintf (浮動小数点数を含む)・流れ (fopen ほか、
+  ファイルの番号と文字の形、guest/stdio.c)。次: atof・setjmp・スレッド・時刻・ロケール・remove と _mkdir。
 - msvcrt のマルチバイト (予定): GetACP・GetCPInfo を互換層に入れ、C のランタイムの先頭バイトの表
   (_ismbblead・__mb_cur_max) をそのコード ページから作り、__getmainargs の分け方も先頭バイトを
   区別する。実機の CI はコード ページ 1252 なので、932 の分け方は先頭バイトの表の golden で確かめる。

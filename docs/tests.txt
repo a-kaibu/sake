@@ -199,6 +199,7 @@ sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
 sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_object
 sake::printf printf::any_working_host_matches_windows
 sake::printf printf::the_default_host_matches_windows
+sake::printf printf::the_random_doubles_have_the_exact_digits
 sake::process process::any_working_host_matches_windows
 sake::process process::names_take_only_plain_file_names
 sake::process process::the_command_line_quotes_the_path_and_appends_the_arguments

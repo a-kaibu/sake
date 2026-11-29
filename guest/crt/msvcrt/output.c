@@ -3,8 +3,8 @@
 /* ---- 書式つきの書き出し (fprintf・vfprintf) --------------------------------------------------- */
 
 /* msvcrt の _output と同じ: 印 (- + 空白 # 0)、幅と精度 (* を含む)、大きさ (h・l・I64・I32・I)、変換
- * (d i u o x X c s p n %)。L は読み飛ばし、ll は l と同じ。知らない変換の文字はその文字を書く。数は精度の桁まで 0 を前に足し、精度が
- * あれば 0 の印を外す。値が 0 なら # の 0x を付けない。浮動小数点数と広い文字は呼ぶ側が止める。 */
+ * (d i u o x X c s p n % e E f g G)。L は読み飛ばし、ll は l と同じ。知らない変換の文字はその文字を書く。数は精度の桁まで 0 を前に足し、精度が
+ * あれば 0 の印を外す。値が 0 なら # の 0x を付けない。浮動小数点数の桁は float.c。広い文字は呼ぶ側が止める。 */
 
 #define FL_SIGN 0x0001
 #define FL_SIGNSP 0x0002
@@ -70,8 +70,13 @@ static unsigned int divide(unsigned long long *value, unsigned int radix) {
 }
 
 #define OUTPUT_OK 0
-#define OUTPUT_FLOAT 1
+#define OUTPUT_PRECISION 1
 #define OUTPUT_WIDE 2
+
+/* 浮動小数点数の精度の上限 (msvcrt の MAXPRECISION) と、f の最も長い文字 (整数の 309 桁、小数点、
+ * 精度、符号) が収まる大きさ。 */
+#define MAX_PRECISION 512
+#define FLOAT_BUFFER 900
 
 /* format を書き出す。書いた文字の数か -1。扱わない変換に出会ったら *stop にその種類を置いて止まる。 */
 static int output(FILE *stream, const char *format, va_list args, int *stop) {
@@ -85,6 +90,7 @@ static int output(FILE *stream, const char *format, va_list args, int *stop) {
         int width = 0;
         int precision = -1;
         char buffer[32];
+        char float_buffer[FLOAT_BUFFER];
         char prefix[2];
         int prefix_len = 0;
         const char *text = buffer;
@@ -214,9 +220,24 @@ static int output(FILE *stream, const char *format, va_list args, int *stop) {
         case 'E':
         case 'f':
         case 'g':
-        case 'G':
-            *stop = OUTPUT_FLOAT;
-            return sink.count;
+        case 'G': {
+            double value = va_arg(args, double);
+            if (precision < 0) {
+                precision = 6;
+            } else if (precision > MAX_PRECISION) {
+                *stop = OUTPUT_PRECISION;
+                return sink.count;
+            }
+            format_float(float_buffer, c, precision, (flags & FL_ALTERNATE) != 0, value);
+            text = float_buffer;
+            flags |= FL_SIGNED;
+            if (*text == '-') {
+                flags |= FL_NEGATIVE;
+                text++;
+            }
+            text_len = (int)strlen(text);
+            break;
+        }
         case 'd':
         case 'i':
         case 'u':
@@ -330,8 +351,8 @@ int vfprintf(FILE *stream, const char *format, va_list args) {
     result = output(stream, format, args, &stop);
     return_buffer(lent, stream);
     unlock_stream(stream);
-    if (stop == OUTPUT_FLOAT) {
-        CrtUnsupported("vfprintf", "浮動小数点数の変換 (e・f・g)");
+    if (stop == OUTPUT_PRECISION) {
+        CrtUnsupported("vfprintf", "512 を超える浮動小数点数の精度");
     } else if (stop == OUTPUT_WIDE) {
         CrtUnsupported("vfprintf", "広い文字の変換 (C・S・lc・ls・w)");
     }
@@ -350,8 +371,8 @@ int fprintf(FILE *stream, const char *format, ...) {
     return_buffer(lent, stream);
     unlock_stream(stream);
     va_end(args);
-    if (stop == OUTPUT_FLOAT) {
-        CrtUnsupported("fprintf", "浮動小数点数の変換 (e・f・g)");
+    if (stop == OUTPUT_PRECISION) {
+        CrtUnsupported("fprintf", "512 を超える浮動小数点数の精度");
     } else if (stop == OUTPUT_WIDE) {
         CrtUnsupported("fprintf", "広い文字の変換 (C・S・lc・ls・w)");
     }

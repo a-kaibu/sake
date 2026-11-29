@@ -24,6 +24,7 @@ int _fltused = 0;
 #include "msvcrt/lowio.c"
 #include "msvcrt/stream.c"
 #include "msvcrt/stdio.c"
+#include "msvcrt/float.c"
 #include "msvcrt/output.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */

@@ -1424,7 +1424,7 @@ module = "sake"
 name = "CrtUnsupported"
 args = 2
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["ワイルドカードを含む引数の展開 (dowildcard)", "開き方の S・R・T・D (CreateFile の印)", "コンソールのアプリケーションの標準の番号の差し替え", "書き出しを OS に確かめる流れ (開き方の c)", "^Z で終わるファイルを読み書きの文字の形で開くこと", "広い文字の変換 (C・S・lc・ls・w)", "浮動小数点数の変換 (e・f・g)"]
+unsupported = ["ワイルドカードを含む引数の展開 (dowildcard)", "開き方の S・R・T・D (CreateFile の印)", "コンソールのアプリケーションの標準の番号の差し替え", "書き出しを OS に確かめる流れ (開き方の c)", "^Z で終わるファイルを読み書きの文字の形で開くこと", "512 を超える浮動小数点数の精度", "広い文字の変換 (C・S・lc・ls・w)"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
 
 [[api]]

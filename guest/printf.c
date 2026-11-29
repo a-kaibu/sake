@@ -4,12 +4,17 @@
  * - 整数 (d i u o x X p) の印 (- + 空白 # 0)、幅と精度 (* と負の値を含む)、大きさ (h l I64 I32 ll L)。
  * - 精度があれば 0 の印を外し、値が 0 の # は 0x を付けない。精度 0 の値 0 は何も書かない。
  * - 文字と文字列 (NULL、精度で切る)、%n、%%、知らない変換の文字、返す文字の数。
+ * - 浮動小数点数 (e E f g G): 丸め (0.5 の扱い、繰り上がり)、17 桁より先、指数の 3 桁、# と 0 の印、
+ *   無限大と NaN (1.#INF・1.#IND・1.#QNAN・1.#SNAN を精度で丸めた形)、L。
  *
  * 全て stdout (文字の形、LF は CR LF になる) に書き、最後に fflush する。
  * sake では sake の msvcrt.dll、Windows 実機では OS の msvcrt.dll を使い、標準出力と終了コードを比べる。
  */
 #include "out.h"
 #include "crt.h"
+
+/* 浮動小数点数を使うオブジェクトが参照する印 (実行ファイルの起動の部品が置くもの)。 */
+int _fltused = 0;
 
 static int forward(const char *format, ...) {
     va_list args;
@@ -18,6 +23,66 @@ static int forward(const char *format, ...) {
     n = vfprintf(stdout, format, args);
     va_end(args);
     return n;
+}
+
+static double from_bits(unsigned int high, unsigned int low) {
+    double value;
+    unsigned int bits[2];
+    bits[0] = low;
+    bits[1] = high;
+    memcpy(&value, bits, sizeof(value));
+    return value;
+}
+
+static void floats(void) {
+    double inf = from_bits(0x7FF00000u, 0);
+    double ind = from_bits(0xFFF80000u, 0);
+    double qnan = from_bits(0x7FF80000u, 0);
+    double snan = from_bits(0x7FF00000u, 1);
+    double tiny = from_bits(0, 1);
+    double big = from_bits(0x7FEFFFFFu, 0xFFFFFFFFu);
+    fprintf(stdout, "f=[%f][%f][%f][%f][%f]\n", 0.0, 1.0, -2.5, 3.14159265358979, 1e10);
+    fprintf(stdout, "f.neg_zero=[%f][%e][%g]\n", from_bits(0x80000000u, 0), from_bits(0x80000000u, 0),
+            from_bits(0x80000000u, 0));
+    fprintf(stdout, "f.prec=[%.0f][%.1f][%.2f][%.3f][%.10f]\n", 2.5, 0.25, 2.675, 1.0005, 1.0 / 3.0);
+    fprintf(stdout, "f.half=[%.0f][%.0f][%.0f][%.0f][%.1f][%.1f]\n", 0.5, 1.5, 2.5, -0.5, 0.05, 0.15);
+    fprintf(stdout, "f.small=[%.2f][%.2f][%.2f][%.2f][%f]\n", 0.0001, 0.005, 0.006, 0.0049999, 1e-7);
+    fprintf(stdout, "f.long=[%.20f][%.30f]\n", 0.1, 1.0 / 3.0);
+    fprintf(stdout, "f.int=[%.1f][%f]\n", 123456789012345678901234567890.0, 9007199254740993.0);
+    fprintf(stdout, "f.carry=[%.1f][%.0f][%.2f]\n", 9.99, 9.5, 99.999);
+    fprintf(stdout, "f.flags=[%8.2f][%-8.2f][%08.2f][%+.1f][% .1f][%#.0f][%+08.1f]\n", 3.14159, 3.14159, -3.14159,
+            2.0, 2.0, 3.0, -1.5);
+    fprintf(stdout, "e=[%e][%E][%e][%e][%.0e][%#.0e]\n", 0.0, 12345.678, -0.000123, 1e100, 5e-5, 5e-5);
+    fprintf(stdout, "e.prec=[%.2e][%.10e][%.1e][%12.3e]\n", 9.996, 1.0 / 7.0, 9.96, 6.02e23);
+    fprintf(stdout, "e.range=[%e][%e][%e][%e]\n", 1e308, 1e-308, big, tiny);
+    fprintf(stdout, "g=[%g][%g][%g][%g][%g][%g][%g]\n", 0.0, 1.0, 100000.0, 1000000.0, 0.0001, 0.00001, 123.456);
+    fprintf(stdout, "g.more=[%g][%G][%g][%g][%g][%g]\n", 1234567.0, 1e-10, 999999.5, 0.5, 1e15, -2.5e-5);
+    fprintf(stdout, "g.prec=[%.0g][%.1g][%.2g][%.10g][%#g][%#.3g][%#.0g]\n", 123.0, 0.15, 0.0125, 1.0 / 3.0, 1.0, 2.0,
+            5.0);
+    fprintf(stdout, "g.width=[%10g][%-10g][%010g][%+g]\n", 1.5, 1.5, -1.5, 1.5);
+    fprintf(stdout, "special=[%f][%f][%f][%f][%f]\n", inf, -inf, ind, qnan, snan);
+    fprintf(stdout, "special.e=[%e][%E][%g][%G][%.2f][%.0f][%.1e][%10.3f]\n", inf, qnan, inf, ind, inf, inf, qnan,
+            ind);
+    fprintf(stdout, "L=[%Lf][%Le]\n", 1.25, 1.25);
+}
+
+/* 擬似乱数のビットの double (指数は全ての範囲、無限大と NaN を除く) を有効数字 17 桁で書く。同じ列を
+ * crates/sake/tests/printf.rs が正確な展開から求めて比べる。 */
+static void random_doubles(void) {
+    unsigned int seed = 12345u;
+    int i;
+    for (i = 0; i < 64; i++) {
+        unsigned int high;
+        unsigned int low;
+        seed = seed * 1103515245u + 12345u;
+        high = seed;
+        seed = seed * 1103515245u + 12345u;
+        low = seed;
+        if (((high >> 20) & 0x7FFu) == 0x7FFu) {
+            high &= ~0x00100000u;
+        }
+        fprintf(stdout, "r=%.16e\n", from_bits(high, low));
+    }
 }
 
 void entry(void) {
@@ -60,6 +125,8 @@ void entry(void) {
     fprintf(stdout, "=%d\n", n);
     n = fprintf(stdout, "lf=[\n]");
     fprintf(stdout, "=%d\n", n);
+    floats();
+    random_doubles();
     fprintf(stdout, "ll=[%lld|%d]\n", 0x100000005LL, 7);
     fprintf(stdout, "printf: done\n");
     fflush(stdout);
