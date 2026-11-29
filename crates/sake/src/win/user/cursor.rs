@@ -63,7 +63,7 @@ pub struct Cursors {
 /// - 前: なし
 /// - 後: 2 バイトへ揃えた行の長さ × 高さ (あふれは飽和) @test(the_cursor_scenario_translated_matches_windows)
 const fn plane_len(width: u32, height: u32) -> u32 {
-    width.saturating_add(15) / 16 * 2 * height
+    width.saturating_add(15).div_euclid(16).saturating_mul(2).saturating_mul(height)
 }
 
 /// # 契約

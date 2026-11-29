@@ -14,7 +14,9 @@ cd "$(dirname "$0")/../.."
 guests=(headless window gdi audio input gui ddraw compute tls critsec dll x87 crt slots process environ crtstart seek cp932 stdio printf threadexit jump locale locks atof signal abort amsgexit modules mutex clock dynamic mmtimer image owndc keyboard acp mbcs nls version frame sdlwindow screen cursor joystick heap semaphore)
 # sake (実ホスト) へ渡すゲストごとの設定。CI の Windows には仮想の音声装置を入れる
 # (scripts/ci/audio-device.ps1) ので、どのゲストも既定の設定 (仮想の装置が一つ) で比べる。
-declare -A options=()
+# CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは
+# 1252 で動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。
+declare -A options=([acp]="--codepage 1252" [mbcs]="--codepage 1252" [nls]="--codepage 1252" [version]="--codepage 1252" [frame]="--codepage 1252" [sdlwindow]="--codepage 1252" [screen]="--codepage 1252" [cursor]="--codepage 1252" [joystick]="--codepage 1252" [heap]="--codepage 1252" [semaphore]="--codepage 1252")
 # 42 以外の終了コードで終わるゲスト (abort は 3、_amsg_exit は 255)。
 declare -A exits=([abort]=3 [amsgexit]=255)
 
