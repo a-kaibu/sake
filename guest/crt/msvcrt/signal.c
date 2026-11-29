@@ -118,7 +118,7 @@ int raise(int number) {
     }
     *slot = SIG_DFL;
     if (number == SIGFPE) {
-        ((void(__cdecl *)(int, int))action)(SIGFPE, FPE_EXPLICITGEN);
+        ((void(__cdecl *)(int, int))(void *)action)(SIGFPE, FPE_EXPLICITGEN);
     } else {
         action(number);
     }

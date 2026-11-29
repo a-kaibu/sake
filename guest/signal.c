@@ -87,7 +87,7 @@ static void signals(void) {
     old = signal(SIGINT, handler);
     fprintf(stdout, "raise.int.reset=%d\n", (int)(old == SIG_DFL));
 
-    old = signal(SIGFPE, (Handler)fpe_handler);
+    old = signal(SIGFPE, (Handler)(void *)fpe_handler);
     result = raise(SIGFPE);
     fprintf(stdout, "raise.fpe=%d old=%d number=%d code=0x%x\n", result, (int)(old == SIG_DFL), last_number, last_code);
     signal(SIGFPE, handler);

@@ -137,7 +137,7 @@ pub(crate) fn crt_ledger(repo: &Repo, report: &mut Report) {
 
 /// export を足して台帳に書かない。
 pub(crate) fn new_export(repo: &mut Repo) {
-    repo.append("guest/crt/msvcrt.def", "abort\n");
+    repo.append("guest/crt/msvcrt.def", "_cwait\n");
 }
 
 /// 台帳から関数を消す (export は残る)。
