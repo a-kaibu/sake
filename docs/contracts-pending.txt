@@ -4,7 +4,6 @@ crates/sake/src/host/mod.rs
 crates/sake/src/host/native.rs
 crates/sake/src/mem.rs
 crates/sake/src/run.rs
-crates/sake/src/trace/recorder.rs
 crates/sake/src/trace/replayer.rs
 crates/sake/src/trace/scripted.rs
 crates/sake/src/trace/text.rs
