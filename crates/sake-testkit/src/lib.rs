@@ -540,6 +540,21 @@ pub const MFINEXACT_GOLDEN: &[u8] = include_bytes!("../../../guest/mfinexact.gol
 /// 待つ x87 の例外 (不正確) の縦断シナリオのゲストの終了コード (処理されなかった例外の番号)。
 pub const MFINEXACT_EXIT: u32 = 0xC000_008F;
 
+/// 構造化例外の配送の縦断シナリオのゲスト (`guest/seh.c`)。
+pub const SEH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/seh.exe"));
+
+/// 構造化例外の配送の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SEH_GOLDEN: &[u8] = include_bytes!("../../../guest/seh.golden");
+
+/// 処理されない構造化例外の縦断シナリオのゲスト (`guest/sehunhandled.c`)。
+pub const SEHUNHANDLED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehunhandled.exe"));
+
+/// 処理されない構造化例外の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SEHUNHANDLED_GOLDEN: &[u8] = include_bytes!("../../../guest/sehunhandled.golden");
+
+/// 処理されない構造化例外の縦断シナリオのゲストの終了コード (STATUS_ACCESS_VIOLATION)。
+pub const SEHUNHANDLED_EXIT: u32 = 0xC000_0005;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

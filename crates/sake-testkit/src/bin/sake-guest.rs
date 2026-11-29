@@ -80,6 +80,8 @@ fn main() -> ExitCode {
         ("mfoverflow.exe", sake_testkit::MFOVERFLOW),
         ("mfunderflow.exe", sake_testkit::MFUNDERFLOW),
         ("mfinexact.exe", sake_testkit::MFINEXACT),
+        ("seh.exe", sake_testkit::SEH),
+        ("sehunhandled.exe", sake_testkit::SEHUNHANDLED),
         ("crtstart.exe", sake_testkit::CRTSTART),
         ("crt.exe", sake_testkit::CRT),
         ("cp932.exe", sake_testkit::CP932),
