@@ -356,7 +356,6 @@ impl Tier<'_> {
             self.store_state(state);
         }
         let used = [Instruction::LocalGet(DONE), Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
-        crate::emit::add_steps(&mut self.code, crate::emit::Counter::All, &used);
         crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, &used);
         if let (Some(state), Code::Next) = (state, code) {
             // つながらなければ chain が Next を返す。

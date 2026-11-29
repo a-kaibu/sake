@@ -12,9 +12,10 @@
 //!   コードは意味を二重に持たない。
 //!
 //! module は関数 `run(budget: i64) -> i32` を export する。`budget` は実行してよい命令の数で、
-//! 返り値は [`Code`] の番号である。返る前に、レジスタ・EIP・フラグを記憶へ書き、実行した命令の数を
-//! 記憶の [`STEPS`] へ足す (ホストは 0 にしてから呼ぶ)。最適化の段のブロックは、自分が実行した命令の数を
-//! [`OPTIMIZED_STEPS`] へも足す (つないだ先で段が変わっても、実行したブロックの段で数える)。ブロックの終わりまで実行して (Next) 実行量が
+//! 返り値は [`Code`] の番号である。返る前に、レジスタ・EIP・フラグを記憶へ書き、自分が実行した命令の数を
+//! 自分の段の欄 (基本の段は [`BASELINE_STEPS`]、最適化の段は [`OPTIMIZED_STEPS`]) へ足す (ホストは 0 に
+//! してから呼ぶ)。つないだ先で段が変わっても、実行したブロックの段で数え、全ての命令の数は二つの欄の和
+//! (出口ごとに一つの欄だけへ足すので、二つへ足すより生成するコードが小さい)。ブロックの終わりまで実行して (Next) 実行量が
 //! 残り、次の EIP の欄につないだブロックがあれば、返らずにそのブロックの `run` を残りの実行量で
 //! 末尾呼び出しする (どこまで進んでも、返るのは最後のブロックの理由と、足した命令の数)。
 
@@ -34,8 +35,8 @@ pub const FLAGS: u32 = 36;
 pub const FS_BASE: u32 = 40;
 /// GS の基底。
 pub const GS_BASE: u32 = 44;
-/// 実行した命令の数 (8 バイト)。
-pub const STEPS: u32 = 48;
+/// 基本の段のブロックが実行した命令の数 (8 バイト)。
+pub const BASELINE_STEPS: u32 = 48;
 /// トラップの種類 ([`trap_code`])。
 pub const TRAP_KIND: u32 = 56;
 /// トラップの付随の値。
@@ -54,7 +55,7 @@ pub const TLB_BASE: u32 = 100;
 /// ゲストのメモリの領域の先頭の、`env.guest` の中の番地。ホストが呼び出しごとに書く ([`Bases`])。
 pub const REGION_BASE: u32 = 104;
 const _: () = assert!(TLB_BASE == RUNNING + 4 && REGION_BASE == TLB_BASE + 4, "RUNNING の後に並べる");
-/// 最適化の段のブロックが実行した命令の数 (8 バイト、[`STEPS`] の内数)。ホストは 0 にしてから呼ぶ。
+/// 最適化の段のブロックが実行した命令の数 (8 バイト)。ホストは 0 にしてから呼ぶ。
 pub const OPTIMIZED_STEPS: u32 = 112;
 const _: () = assert!(OPTIMIZED_STEPS >= REGION_BASE + 4 && OPTIMIZED_STEPS.is_multiple_of(8), "REGION_BASE の後の 8 バイトの境");
 /// 状態の記憶の大きさ。
@@ -660,8 +661,8 @@ pub struct Returned {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: `bytes` が状態の記憶より短ければ `None`
-/// - 後: 状態の記憶のレジスタ・EIP・EFLAGS を `cpu` へ戻し、(命令の数, 最適化の段の命令の数, トラップの種類と値) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
+/// - 拒む: `bytes` が状態の記憶より短いか、二つの段の命令の数の和があふれれば `None`
+/// - 後: 状態の記憶のレジスタ・EIP・EFLAGS を `cpu` へ戻し、(命令の数 (二つの段の欄の和), 最適化の段の命令の数, トラップの種類と値) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
 /// - 変える: cpu
 /// - 失敗: 変えうる cpu — 読めた語までのレジスタと EIP。STATE_LEN バイトの記憶なら失敗しない @test(every_run_matches_the_reference_from_cold_to_optimized)
 pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
@@ -675,6 +676,7 @@ pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
     cpu.eip = word(EIP)?;
     cpu.flags = sake_cpu::Flags::from_bits(word(FLAGS)?);
     let long = |offset: u32| -> Option<u64> { Some(u64::from(word(offset)?) | (u64::from(word(offset.saturating_add(4))?) << 32)) };
-    let (steps, optimized_steps) = (long(STEPS)?, long(OPTIMIZED_STEPS)?);
+    let (baseline_steps, optimized_steps) = (long(BASELINE_STEPS)?, long(OPTIMIZED_STEPS)?);
+    let steps = baseline_steps.checked_add(optimized_steps)?;
     Some(Returned { steps, optimized_steps, trap: (word(TRAP_KIND)?.cast_signed(), word(TRAP_VALUE)?.cast_signed()) })
 }

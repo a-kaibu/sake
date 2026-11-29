@@ -3,8 +3,9 @@
 //! 一回の呼び出しの中で、つないだブロックの段 (基本・最適化) は混ざる。最適化の段の命令の数
 //! (`Stats::optimized_steps`) は、実行器が返す `Called::optimized_steps` (命令を実行したブロックが
 //! 状態の記憶の OPTIMIZED_STEPS へ足した数) だけから数え、呼び出しを始めたブロックの段で `steps` を
-//! まとめて足さない (レビュー c874c9f §1.5)。最適化の段の出口は、全ての命令の欄と最適化の欄の両方へ
-//! 足す。
+//! まとめて足さない (レビュー c874c9f §1.5)。ブロックの出口は自分の段の欄だけへ足す (基本の段は
+//! BASELINE_STEPS、最適化の段は OPTIMIZED_STEPS)。全ての命令の数は二つの和で、二つの欄へ足すと
+//! 二重に数えるうえ、出口ごとのコードが大きくなる (性能のゲートの wasm_bytes)。
 
 use syn::spanned::Spanned;
 use syn::visit::Visit;
@@ -12,11 +13,13 @@ use syn::visit::Visit;
 use crate::{Repo, Report};
 
 /// 規則の説明。
-pub(crate) const ABOUT: &str = "最適化の段の命令の数は、命令を実行したブロックの段で数える (実行器が返す数だけから足し、最適化の段の出口は両方の欄へ足す)";
+pub(crate) const ABOUT: &str = "最適化の段の命令の数は、命令を実行したブロックの段で数える (実行器が返す数だけから足し、ブロックの出口は自分の段の欄だけへ足す)";
 /// 統括。
 pub(crate) const DISPATCH_RS: &str = "crates/sake-wasm/src/dispatch.rs";
 /// 最適化の段のコードを作る所。
 pub(crate) const TIER_RS: &str = "crates/sake-wasm/src/tier.rs";
+/// 基本の段のコードを作る所。
+pub(crate) const EMIT_RS: &str = "crates/sake-wasm/src/emit.rs";
 
 /// 名前 `field` の欄で、持ち主が `self.stats` でない読み出しを探す。
 struct Find<'a> {
@@ -110,16 +113,21 @@ pub fn tier_steps(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    match report.parsed(repo.text(TIER_RS)) {
-        Err(error) => report.add(TIER_RS, 1, format!("構文として読めない: {error}")),
-        Ok(file) => {
-            let mut counters = Counters { found: Vec::new() };
-            counters.visit_file(&file);
-            let all = counters.found.iter().filter(|(_, name)| name == "All").count();
-            let optimized = counters.found.iter().filter(|(_, name)| name == "Optimized").count();
-            if all == 0 || all != optimized {
-                let line = counters.found.first().map_or(1, |(line, _)| *line);
-                report.add(TIER_RS, line, format!("最適化の段の出口は、全ての命令の欄 ({all} か所) と最適化の段の欄 ({optimized} か所) の両方へ足す"));
+    // (ファイル, その段の欄, 他の段の欄)。どの段の出口も自分の欄へ足し、他の段の欄へは足さない。
+    for (path, own, other) in [(TIER_RS, "Optimized", "Baseline"), (EMIT_RS, "Baseline", "Optimized")] {
+        match report.parsed(repo.text(path)) {
+            Err(error) => report.add(path, 1, format!("構文として読めない: {error}")),
+            Ok(file) => {
+                let mut counters = Counters { found: Vec::new() };
+                counters.visit_file(&file);
+                if !counters.found.iter().any(|(_, name)| name == own) {
+                    report.add(path, 1, format!("この段の出口が自分の段の欄 (Counter::{own}) へ足していない"));
+                }
+                for (line, name) in &counters.found {
+                    if name != own {
+                        report.add(path, *line, format!("この段の出口が Counter::{name} へ足している (自分の段の欄 Counter::{own} だけへ足す。{other} へも足すと二重に数える)"));
+                    }
+                }
             }
         }
     }
@@ -148,4 +156,19 @@ pub(crate) fn add_assign_steps(repo: &mut Repo) {
 /// 壊し方: 最適化の段の出口が、最適化の段の欄へ足さない。
 pub(crate) fn optimized_exit_uncounted(repo: &mut Repo) {
     repo.edit(TIER_RS, |text| text.replace(&["crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optim", "ized, &used);"].concat(), ""));
+}
+
+/// 壊し方: 最適化の段の出口が、基本の段の欄へも足す (二重に数える)。
+pub(crate) fn optimized_exit_counted_twice(repo: &mut Repo) {
+    repo.edit(TIER_RS, |text| {
+        text.replace(
+            &["crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optim", "ized, &used);"].concat(),
+            "crate::emit::add_steps(&mut self.code, crate::emit::Counter::Baseline, &used);\n        crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, &used);",
+        )
+    });
+}
+
+/// 壊し方: 基本の段の出口が、最適化の段の欄へ足す。
+pub(crate) fn baseline_exit_in_optimized(repo: &mut Repo) {
+    repo.edit(EMIT_RS, |text| text.replace("    add_steps(&mut body, Counter::Baseline, &used);", "    add_steps(&mut body, Counter::Optimized, &used);"))
 }

@@ -160,7 +160,7 @@ pub const RULES: &[Rule] = &[
     Rule { id: "private-records", about: crate::records::ABOUT, check: crate::records::private_records, breaks: &[crate::records::public_field, crate::records::id_in_windows, crate::records::record_outside] },
     Rule { id: "narrow-env", about: crate::env::ABOUT, check: crate::env::narrow_env, breaks: &[crate::env::public_backings, crate::env::public_outgoing, crate::env::moved_env] },
     Rule { id: "neutral-region", about: crate::blocks::ABOUT, check: crate::blocks::neutral_region, breaks: &[crate::blocks::base_in_region, crate::blocks::plain_is_blocks, crate::blocks::fast_asks_region, crate::blocks::reference_gives_blocks] },
-    Rule { id: "tier-steps", about: tier::ABOUT, check: tier::tier_steps, breaks: &[tier::by_first_block, tier::add_assign_steps, tier::optimized_exit_uncounted] },
+    Rule { id: "tier-steps", about: tier::ABOUT, check: tier::tier_steps, breaks: &[tier::by_first_block, tier::add_assign_steps, tier::optimized_exit_uncounted, tier::optimized_exit_counted_twice, tier::baseline_exit_in_optimized] },
     Rule {
         id: "jit-store",
         about: "訳したコードの書き込みは書き換えの検出を通り、実行器は store の結果を Stored::of で作る",
