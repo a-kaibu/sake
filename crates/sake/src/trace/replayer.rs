@@ -33,12 +33,22 @@ pub struct Replayer {
 
 impl Replayer {
     /// `events` を再生する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `events` の頭から再生する、食い違いの無い再生係。時刻は 0、壁時計は 1970 年 1 月 1 日、時差 0 @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub const fn new(events: Vec<Event>) -> Replayer {
         Replayer { events, at: 0, ios: Vec::new(), now: Instant::ZERO, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 }, instance: None, divergence: None }
     }
 
     /// 再生を終える。食い違いがあった、または記録が残っていれば、その位置。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 食い違いを覚えていればそれ、記録が残っていれば残りの最初の位置 (来なかったやり取り) @test(a_removed_event_is_found)
+    /// - 後: 記録を全て同じ順で使い終えた @test(any_recorded_run_replays_the_same)
+    /// - 失敗: 何も変えない @test(a_removed_event_is_found)
     pub fn finish(self) -> Result<(), Divergence> {
         if let Some(divergence) = self.divergence {
             return Err(divergence);
@@ -50,6 +60,13 @@ impl Replayer {
     }
 
     /// 次のやり取りが `same` なら取り出す。違えば食い違いを覚える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: もう食い違っているか、次の記録が `same` でなければ `None` (後者は食い違いを覚える)
+    /// - 後: 次の記録を取り出し、位置を一つ進める
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.divergence — 最初の食い違いを、期待した記録と来たやり取りと共に覚える
     fn take(&mut self, got: impl FnOnce() -> String, same: impl FnOnce(&Event) -> bool) -> Option<Event> {
         if self.divergence.is_some() {
             return None;
@@ -66,6 +83,10 @@ impl Replayer {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: まだ無ければ、直前の記録の位置での食い違いとして覚える
+    /// - 変える: self.divergence
     fn diverge(&mut self, got: String) {
         if self.divergence.is_none() {
             let index = self.at.saturating_sub(1);
@@ -74,6 +95,13 @@ impl Replayer {
     }
 
     /// 記録の終端を、受けた要求の ID で表す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 受けていない要求の終端なら `None` (食い違いを覚える)
+    /// - 後: 記録の要求の識別を、再生で受けた要求の ID に替えた終端
+    /// - 変える: self.divergence
+    /// - 失敗: 変えうる self.divergence — 食い違いを覚える
     fn finished(&mut self, polled: Polled) -> Option<Finished> {
         let io = self.ios.iter().find(|(key, _)| *key == polled.ticket.io).map(|(_, io)| *io);
         let Some(io) = io else {
@@ -85,16 +113,30 @@ impl Replayer {
 }
 
 impl Storage for Replayer {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 次の記録が同じ道筋と開き方の `Open` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_changed_answer_is_found)
+    /// - 後: 次の記録が同じ道筋と開き方の `Open` なら位置を進め、記録した答えを返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         let event = self.take(|| format!("open {path:?} {how:?}"), |event| matches!(event, Event::Open { path: p, how: h, .. } if p == path && *h == how));
         let Some(Event::Open { result, .. }) = event else { return Err(StorageError::Failed) };
         result
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 次の記録が同じファイルの `Close` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
     fn close(&mut self, file: FileToken) {
         self.take(|| format!("close {file:?}"), |event| matches!(event, Event::Close { file: f } if *f == file));
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 次の記録が同じ要求・転送・時刻の `Submit` なら位置を進め、記録の要求の識別と受けた要求の ID の対応を (初めてなら) 覚える。違えば食い違いを覚えて何も覚えない @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence, self.ios
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
         let key = ticket_key(ticket);
         let same = |event: &Event| matches!(event, Event::Submit { ticket: t, transfer: d, now: n } if *t == key && *d == transfer && *n == now);
@@ -103,11 +145,21 @@ impl Storage for Replayer {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 次の記録が同じ要求と時刻の `Cancel` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(a_cancelled_read_is_recorded_and_replayed)
+    /// - 変える: self.at, self.divergence
     fn cancel(&mut self, io: IoId, now: Instant) {
         let key = IoKey::of(io);
         self.take(|| format!("cancel {key:?} {now:?}"), |event| matches!(event, Event::Cancel { io: i, now: n } if *i == key && *n == now));
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 次の記録が同じ時刻の `Poll` でないか、記録の答えが無いか、受けていない要求の終端なら `None` (無い答えの他は食い違いを覚える)
+    /// - 後: 同じ時刻の `Poll` を進め、前の実行の要求の終端は読み飛ばして、この実行の要求の終端を返す @test(a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
     fn poll(&mut self, now: Instant) -> Option<Finished> {
         loop {
             let event = self.take(|| format!("poll {now:?}"), |event| matches!(event, Event::Poll { now: n, .. } if *n == now));
@@ -119,6 +171,12 @@ impl Storage for Replayer {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 次の記録が`NextReady` でないか、記録の答えが無ければ `None` (前者は食い違いを覚える)
+    /// - 後: 次の記録が`NextReady` なら位置を進め、記録した時刻を返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
     fn next_ready(&mut self) -> Option<Instant> {
         let event = self.take(|| "next_ready".to_owned(), |event| matches!(event, Event::NextReady { .. }));
         let Some(Event::NextReady { at }) = event else { return None };
@@ -127,6 +185,10 @@ impl Storage for Replayer {
 }
 
 impl Clock for Replayer {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 次の記録が`Now` なら位置を進め、記録した時刻を今の時刻にして返す。違えば食い違いを覚えて前の時刻を返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence, self.now
     fn now(&mut self) -> Instant {
         if let Some(Event::Now { at }) = self.take(|| "now".to_owned(), |event| matches!(event, Event::Now { .. })) {
             self.now = at;
@@ -134,6 +196,10 @@ impl Clock for Replayer {
         self.now
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 次の記録が`Wall` なら位置を進め、記録した壁時計を今の読みにして返す。違えば食い違いを覚えて前の読みを返す @test(a_run_that_reads_the_wall_clock_is_recorded_and_replayed)
+    /// - 変える: self.at, self.divergence, self.wall
     fn wall(&mut self) -> WallClock {
         if let Some(Event::Wall { at }) = self.take(|| "wall".to_owned(), |event| matches!(event, Event::Wall { .. })) {
             self.wall = at;
@@ -141,22 +207,42 @@ impl Clock for Replayer {
         self.wall
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 次の記録が同じ時刻の `Sleep` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
     fn sleep_until(&mut self, at: Instant) {
         self.take(|| format!("sleep_until {at:?}"), |event| matches!(event, Event::Sleep { at: a } if *a == at));
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 次の記録が同じ命令の数の `Ran` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
     fn ran(&mut self, steps: u64) {
         self.take(|| format!("ran {steps}"), |event| matches!(event, Event::Ran { steps: s } if *s == steps));
     }
 }
 
 impl Input for Replayer {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 次の記録が同じ時刻の `Input` でないか、記録の答えが無ければ `None` (前者は食い違いを覚える)
+    /// - 後: 次の記録が同じ時刻の `Input` なら位置を進め、記録した入力を返す @test(recorded_input_replays_the_same)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
         let event = self.take(|| format!("input {now:?}"), |event| matches!(event, Event::Input { now: n, .. } if *n == now));
         let Some(Event::Input { event, .. }) = event else { return None };
         event
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 次の記録が`NextInput` でないか、記録の答えが無ければ `None` (前者は食い違いを覚える)
+    /// - 後: 次の記録が`NextInput` なら位置を進め、記録した時刻を返す @test(recorded_input_replays_the_same)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
     fn next_input(&mut self) -> Option<Instant> {
         let event = self.take(|| "next_input".to_owned(), |event| matches!(event, Event::NextInput { .. }));
         let Some(Event::NextInput { at }) = event else { return None };
@@ -166,15 +252,27 @@ impl Input for Replayer {
 
 impl Screen for Replayer {
     // 画面はゲストへ何も返さないので、再生では捨てる。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (画面は再生で比べない) @test(recorded_input_replays_the_same)
     fn frame(&mut self, _frame: Frame) {}
 }
 
 impl Speaker for Replayer {
     // 音はゲストへ何も返さない出力で、記録にも無い (再生は音を鳴らさない)。
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 何もしない (音は再生で比べない) @test(without_a_speaker_only_the_sound_lines_differ)
     fn sound(&mut self, _sound: Sound) {}
 }
 
 impl Console for Replayer {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 次の記録が同じ流れと内容の `Write` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_changed_answer_is_found)
+    /// - 後: 次の記録が同じ流れと内容の `Write` なら位置を進め、記録した答えを返す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         let event = self.take(|| format!("write {stream:?} {} バイト", bytes.len()), |event| matches!(event, Event::Write { stream: s, bytes: b, .. } if *s == stream && b == bytes));
         let Some(Event::Write { result, .. }) = event else { return Err(StorageError::Failed) };
@@ -183,6 +281,10 @@ impl Console for Replayer {
 }
 
 impl Control for Replayer {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 次の記録が`Begin` なら位置を進め、記録した実行の番号を覚えて返す。違えば食い違いを覚えて0 を返す (実行は次の判断で止まる) @test(a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record)
+    /// - 変える: self.at, self.divergence, self.instance
     fn begin(&mut self) -> InstanceId {
         let event = self.take(|| "begin".to_owned(), |event| matches!(event, Event::Begin { .. }));
         // 食い違ったら、どの識別でも実行は次の判断で止まる (halted)。
@@ -191,6 +293,10 @@ impl Control for Replayer {
         InstanceId::new(instance)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 食い違っていれば止める。次の記録が `Halted` なら位置を進めて止める。他は続ける @test(a_halting_host_is_recorded_and_replayed)
+    /// - 変える: self.at
     fn halted(&mut self) -> bool {
         if self.divergence.is_some() {
             return true;
