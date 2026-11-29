@@ -40,6 +40,32 @@ static void split_lines(const char *count_name, const char *hash_name, const cha
     }
 }
 
+/* 空のコマンド行は実行ファイルのパスを分ける。パス (置いた所で変わる) は書かず、argv[0] がパスの
+ * 先頭の、空白か終わりまでの部分であることだけを書く。 */
+static void empty_line(void) {
+    static char path[261];
+    int argc = -1;
+    char **argv = NULL;
+    char **env = NULL;
+    _startupinfo info = {0};
+    char *saved = _acmdln;
+    DWORD i;
+    int same = 1;
+    GetModuleFileNameA(NULL, path, sizeof(path));
+    _acmdln = (char *)"";
+    if (__getmainargs(&argc, &argv, &env, 0, &info) != 0) {
+        put("getmainargs failed\r\n");
+    }
+    _acmdln = saved;
+    line("split.empty.argc", (DWORD)argc);
+    for (i = 0; argv[0][i] != 0; i++) {
+        if (argv[0][i] != path[i]) {
+            same = 0;
+        }
+    }
+    line("split.empty.is_path", (DWORD)(same && i > 0 && (path[i] == 0 || path[i] == ' ')));
+}
+
 static void splitting(void) {
     split_lines("split.quoted_exe.argc", "split.quoted_exe.args", "\"C:\\a b\\x.exe\" one two");
     split_lines("split.inner_quotes.argc", "split.inner_quotes.args", "x.exe a\"b c\"d");
@@ -54,8 +80,8 @@ static void splitting(void) {
     split_lines("split.empty_arg.argc", "split.empty_arg.args", "x.exe \"\" \"\"");
     split_lines("split.after_exe.argc", "split.after_exe.args", "\"C:\\x\"y z");
     split_lines("split.exe_slashes.argc", "split.exe_slashes.args", "\"C:\\dir\\\\\" rest");
-    split_lines("split.empty.argc", "split.empty.args", "");
     split_lines("split.open_quote.argc", "split.open_quote.args", "x.exe \"a b");
+    empty_line();
 }
 
 static DWORD calls;

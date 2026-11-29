@@ -21,6 +21,9 @@ int _fltused = 0;
 #include "msvcrt/number.c"
 #include "msvcrt/sort.c"
 #include "msvcrt/startup.c"
+#include "msvcrt/lowio.c"
+#include "msvcrt/stream.c"
+#include "msvcrt/stdio.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 
@@ -33,11 +36,14 @@ BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         InitializeCriticalSection(&heap_lock);
-        return threads_start() && startup_start() ? TRUE : FALSE;
+        lowio_start();
+        return threads_start() && startup_start() && stdio_start() ? TRUE : FALSE;
     }
     if (reason == DLL_THREAD_DETACH) {
         thread_ends();
     } else if (reason == DLL_PROCESS_DETACH) {
+        /* ExitProcess で終わるときも、流れの書きかけを書き出す。 */
+        flush_all();
         threads_end();
         DeleteCriticalSection(&heap_lock);
     }

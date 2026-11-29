@@ -1,0 +1,440 @@
+#include "internal.h"
+
+/* ---- 流れの関数 (fopen・fread・fwrite・fgetc ほか) ------------------------------------------------ */
+
+/* どの関数も Windows の msvcrt と同じく流れに錠をかけてから扱う。 */
+
+/* 開いた番号を流れに結ぶ。開けなければ NULL、扱わない使い方なら *unsupported に理由の番号。 */
+#define STOP_NONE 0
+#define STOP_MODE 1
+#define STOP_STD 2
+#define STOP_CTRLZ 3
+
+static FILE *open_stream(const char *name, const char *mode, FILE *stream, int *unsupported) {
+    int flags;
+    int stream_flags;
+    int fd;
+    int parsed = parse_mode(mode, &flags, &stream_flags);
+    *unsupported = STOP_NONE;
+    if (parsed != MODE_OK) {
+        *unsupported = parsed == MODE_FLAGS ? STOP_MODE : STOP_NONE;
+        return NULL;
+    }
+    fd = open_fd(name, flags);
+    if (fd < 0) {
+        *unsupported = fd == OPEN_STD_SWAP ? STOP_STD : fd == OPEN_CTRLZ ? STOP_CTRLZ : STOP_NONE;
+        return NULL;
+    }
+    stream->_flag = stream_flags;
+    stream->_cnt = 0;
+    stream->_tmpfname = stream->_base = stream->_ptr = NULL;
+    stream->_file = fd;
+    return stream;
+}
+
+FILE *fopen(const char *name, const char *mode) {
+    FILE *stream = take_stream();
+    FILE *result;
+    int unsupported;
+    if (stream == NULL) {
+        set_errno(EMFILE);
+        return NULL;
+    }
+    result = open_stream(name, mode, stream, &unsupported);
+    unlock_stream(stream);
+    if (unsupported == STOP_MODE) {
+        CrtUnsupported("fopen", "開き方の S・R・T・D (CreateFile の印)");
+    } else if (unsupported == STOP_STD) {
+        CrtUnsupported("fopen", "コンソールのアプリケーションの標準の番号の差し替え");
+    } else if (unsupported == STOP_CTRLZ) {
+        CrtUnsupported("fopen", "^Z で終わるファイルを読み書きの文字の形で開くこと");
+    }
+    return result;
+}
+
+/* 流れを閉じる。番号を閉じられない使い方なら CLOSE_STD_SWAP (何も変えない)。 */
+static int close_stream(FILE *stream) {
+    int result = EOF;
+    if ((stream->_flag & IOSTRG) != 0) {
+        stream->_flag = 0;
+        return EOF;
+    }
+    if (in_use(stream)) {
+        int closed;
+        if (std_handle_changes(stream->_file)) {
+            return CLOSE_STD_SWAP;
+        }
+        result = flush_stream(stream);
+        free_buffer(stream);
+        closed = close_fd(stream->_file);
+        if (closed < 0) {
+            result = EOF;
+        }
+    }
+    stream->_flag = 0;
+    return result;
+}
+
+int fclose(FILE *stream) {
+    int result;
+    lock_stream(stream);
+    result = close_stream(stream);
+    unlock_stream(stream);
+    if (result == CLOSE_STD_SWAP) {
+        CrtUnsupported("fclose", "コンソールのアプリケーションの標準の番号の差し替え");
+    }
+    return result;
+}
+
+FILE *freopen(const char *name, const char *mode, FILE *stream) {
+    FILE *result = NULL;
+    int unsupported = STOP_NONE;
+    lock_stream(stream);
+    if (in_use(stream) && close_stream(stream) == CLOSE_STD_SWAP) {
+        unsupported = STOP_STD;
+    } else {
+        stream->_ptr = stream->_base = NULL;
+        stream->_cnt = stream->_flag = 0;
+        result = open_stream(name, mode, stream, &unsupported);
+    }
+    unlock_stream(stream);
+    if (unsupported == STOP_MODE) {
+        CrtUnsupported("freopen", "開き方の S・R・T・D (CreateFile の印)");
+    } else if (unsupported == STOP_STD) {
+        CrtUnsupported("freopen", "コンソールのアプリケーションの標準の番号の差し替え");
+    } else if (unsupported == STOP_CTRLZ) {
+        CrtUnsupported("freopen", "^Z で終わるファイルを読み書きの文字の形で開くこと");
+    }
+    return result;
+}
+
+FILE *_fdopen(int fd, const char *mode) {
+    int flags;
+    int stream_flags;
+    FILE *stream;
+    if (!fd_valid(fd)) {
+        set_errno(EBADF);
+        return NULL;
+    }
+    switch (parse_mode(mode, &flags, &stream_flags)) {
+    case MODE_OK:
+        break;
+    case MODE_FLAGS:
+        CrtUnsupported("_fdopen", "開き方の S・R・T・D (CreateFile の印)");
+        return NULL;
+    default:
+        return NULL;
+    }
+    stream = take_stream();
+    if (stream == NULL) {
+        set_errno(EMFILE);
+        return NULL;
+    }
+    stream->_flag = stream_flags;
+    stream->_file = fd;
+    unlock_stream(stream);
+    return stream;
+}
+
+int _fileno(FILE *stream) {
+    return stream->_file;
+}
+
+int ferror(FILE *stream) {
+    return stream->_flag & IOERR;
+}
+
+static int get_char(FILE *stream) {
+    return --stream->_cnt >= 0 ? 0xFF & *stream->_ptr++ : _filbuf(stream);
+}
+
+static int put_char(int c, FILE *stream) {
+    return --stream->_cnt >= 0 ? 0xFF & (*stream->_ptr++ = (char)c) : _flsbuf(c, stream);
+}
+
+int fgetc(FILE *stream) {
+    int c;
+    lock_stream(stream);
+    c = get_char(stream);
+    unlock_stream(stream);
+    return c;
+}
+
+int getc(FILE *stream) {
+    return fgetc(stream);
+}
+
+int fputc(int c, FILE *stream) {
+    int result;
+    lock_stream(stream);
+    result = put_char(c, stream);
+    unlock_stream(stream);
+    return result;
+}
+
+int ungetc(int c, FILE *stream) {
+    int result = EOF;
+    if (c == EOF) {
+        return EOF;
+    }
+    lock_stream(stream);
+    if ((stream->_flag & IOREAD) != 0 || ((stream->_flag & IORW) != 0 && (stream->_flag & IOWRT) == 0)) {
+        if (stream->_base == NULL) {
+            get_buffer(stream);
+        }
+        if (stream->_ptr == stream->_base) {
+            if (stream->_cnt != 0) {
+                unlock_stream(stream);
+                return EOF;
+            }
+            stream->_ptr++;
+        }
+        if ((stream->_flag & IOSTRG) != 0) {
+            if (*--stream->_ptr != (char)c) {
+                ++stream->_ptr;
+                unlock_stream(stream);
+                return EOF;
+            }
+        } else {
+            *--stream->_ptr = (char)c;
+        }
+        stream->_cnt++;
+        stream->_flag &= ~IOEOF;
+        stream->_flag |= IOREAD;
+        result = c & 0xFF;
+    }
+    unlock_stream(stream);
+    return result;
+}
+
+char *fgets(char *text, int count, FILE *stream) {
+    char *p = text;
+    char *result = text;
+    if (count <= 0) {
+        return NULL;
+    }
+    lock_stream(stream);
+    while (--count) {
+        int c = get_char(stream);
+        if (c == EOF) {
+            if (p == text) {
+                result = NULL;
+            }
+            break;
+        }
+        if ((*p++ = (char)c) == '\n') {
+            break;
+        }
+    }
+    if (result != NULL) {
+        *p = 0;
+    }
+    unlock_stream(stream);
+    return result;
+}
+
+/* msvcrt の _fread_lk: 緩衝にある分を写し、大きな残りは緩衝を通さずに読む。 */
+static size_t read_locked(void *buffer, size_t size, size_t num, FILE *stream) {
+    char *data = (char *)buffer;
+    unsigned int total = size * num;
+    unsigned int count = total;
+    unsigned int buffer_size = any_buffer(stream) ? (unsigned int)stream->_bufsiz : INTERNAL_BUFSIZ;
+    if (count == 0) {
+        return 0;
+    }
+    while (count != 0) {
+        if (any_buffer(stream) && stream->_cnt != 0) {
+            unsigned int n = count < (unsigned int)stream->_cnt ? count : (unsigned int)stream->_cnt;
+            memcpy(data, stream->_ptr, n);
+            count -= n;
+            stream->_cnt -= (int)n;
+            stream->_ptr += n;
+            data += n;
+        } else if (count >= buffer_size) {
+            unsigned int n = buffer_size != 0 ? count - count % buffer_size : count;
+            int got = read_fd(stream->_file, data, n);
+            if (got == 0) {
+                stream->_flag |= IOEOF;
+                return (total - count) / size;
+            }
+            if (got == -1) {
+                stream->_flag |= IOERR;
+                return (total - count) / size;
+            }
+            count -= (unsigned int)got;
+            data += got;
+        } else {
+            int c = _filbuf(stream);
+            if (c == EOF) {
+                return (total - count) / size;
+            }
+            *data++ = (char)c;
+            --count;
+            buffer_size = (unsigned int)stream->_bufsiz;
+        }
+    }
+    return num;
+}
+
+size_t fread(void *buffer, size_t size, size_t num, FILE *stream) {
+    size_t result;
+    lock_stream(stream);
+    result = read_locked(buffer, size, num, stream);
+    unlock_stream(stream);
+    return result;
+}
+
+/* msvcrt の _fwrite_lk: 緩衝の空きに写し、大きな残りは緩衝を通さずに書く。 */
+static size_t write_locked(const void *buffer, size_t size, size_t num, FILE *stream) {
+    const char *data = (const char *)buffer;
+    unsigned int total = size * num;
+    unsigned int count = total;
+    unsigned int buffer_size = any_buffer(stream) ? (unsigned int)stream->_bufsiz : INTERNAL_BUFSIZ;
+    if (count == 0) {
+        return 0;
+    }
+    while (count != 0) {
+        if (big_buffer(stream) && stream->_cnt != 0) {
+            unsigned int n = count < (unsigned int)stream->_cnt ? count : (unsigned int)stream->_cnt;
+            memcpy(stream->_ptr, data, n);
+            count -= n;
+            stream->_cnt -= (int)n;
+            stream->_ptr += n;
+            data += n;
+        } else if (count >= buffer_size) {
+            unsigned int n;
+            int wrote;
+            if (big_buffer(stream) && flush_stream(stream) != 0) {
+                return (total - count) / size;
+            }
+            n = buffer_size != 0 ? count - count % buffer_size : count;
+            wrote = write_fd(stream->_file, data, n);
+            if (wrote == -1) {
+                stream->_flag |= IOERR;
+                return (total - count) / size;
+            }
+            count -= (unsigned int)wrote > n ? n : (unsigned int)wrote;
+            data += (unsigned int)wrote > n ? n : (unsigned int)wrote;
+            if ((unsigned int)wrote < n) {
+                stream->_flag |= IOERR;
+                return (total - count) / size;
+            }
+        } else {
+            if (_flsbuf((unsigned char)*data, stream) == EOF) {
+                return (total - count) / size;
+            }
+            ++data;
+            --count;
+            buffer_size = stream->_bufsiz > 0 ? (unsigned int)stream->_bufsiz : 1;
+        }
+    }
+    return num;
+}
+
+size_t fwrite(const void *buffer, size_t size, size_t num, FILE *stream) {
+    size_t result;
+    lock_stream(stream);
+    result = write_locked(buffer, size, num, stream);
+    unlock_stream(stream);
+    return result;
+}
+
+int fputs(const char *text, FILE *stream) {
+    size_t length = strlen(text);
+    size_t done;
+    int lent;
+    lock_stream(stream);
+    lent = lend_buffer(stream);
+    done = write_locked(text, 1, length, stream);
+    return_buffer(lent, stream);
+    unlock_stream(stream);
+    return done == length ? 0 : EOF;
+}
+
+int fflush(FILE *stream) {
+    int result;
+    if (stream == NULL) {
+        return flush_streams();
+    }
+    lock_stream(stream);
+    result = flush_stream(stream);
+    if (result == 0 && (stream->_flag & IOCOMMIT) != 0) {
+        CrtUnsupported("fflush", "書き出しを OS に確かめる流れ (開き方の c)");
+    }
+    unlock_stream(stream);
+    return result;
+}
+
+int fseek(FILE *stream, long offset, int origin) {
+    int result;
+    lock_stream(stream);
+    if (!in_use(stream) || origin < 0 || origin > 2) {
+        set_errno(EINVAL);
+        unlock_stream(stream);
+        return -1;
+    }
+    stream->_flag &= ~IOEOF;
+    if (origin == 1) {
+        offset += tell_stream(stream);
+        origin = 0;
+    }
+    flush_stream(stream);
+    if ((stream->_flag & IORW) != 0) {
+        stream->_flag &= ~(IOWRT | IOREAD);
+    } else if ((stream->_flag & IOREAD) != 0 && (stream->_flag & IOMYBUF) != 0 &&
+               (stream->_flag & IOSETVBUF) == 0) {
+        stream->_bufsiz = SMALL_BUFSIZ;
+    }
+    result = lseek_fd(stream->_file, offset, origin) == -1 ? -1 : 0;
+    unlock_stream(stream);
+    return result;
+}
+
+long ftell(FILE *stream) {
+    long result;
+    lock_stream(stream);
+    result = tell_stream(stream);
+    unlock_stream(stream);
+    return result;
+}
+
+#define IOFBF 0x0000
+#define IOLBF 0x0040
+
+int setvbuf(FILE *stream, char *buffer, int type, size_t size) {
+    if (type != IONBF && (size < 2 || size > 0x7FFFFFFFu || (type != IOFBF && type != IOLBF))) {
+        return -1;
+    }
+    size &= ~(size_t)1;
+    lock_stream(stream);
+    flush_stream(stream);
+    free_buffer(stream);
+    stream->_flag &= ~(IOMYBUF | IOYOURBUF | IONBF | IOSETVBUF | IOFLRTN | IOCTRLZ | IOFEOF);
+    if ((type & IONBF) != 0) {
+        stream->_flag |= IONBF;
+        buffer = (char *)&stream->_charbuf;
+        size = 2;
+    } else if (buffer == NULL) {
+        buffer = (char *)malloc(size);
+        if (buffer == NULL) {
+            unlock_stream(stream);
+            return -1;
+        }
+        stream->_flag |= IOMYBUF | IOSETVBUF;
+    } else {
+        stream->_flag |= IOYOURBUF | IOSETVBUF;
+    }
+    stream->_bufsiz = (int)size;
+    stream->_ptr = stream->_base = buffer;
+    stream->_cnt = 0;
+    unlock_stream(stream);
+    return 0;
+}
+
+void setbuf(FILE *stream, char *buffer) {
+    if (buffer == NULL) {
+        setvbuf(stream, NULL, IONBF, 0);
+    } else {
+        setvbuf(stream, buffer, IOFBF, 512);
+    }
+}

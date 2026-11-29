@@ -191,6 +191,14 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SEEK_GOLDEN));
     }
 
+    /// C のランタイムの流れ (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_stdio_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::STDIO, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::STDIO_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::STDIO_GOLDEN));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

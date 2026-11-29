@@ -56,3 +56,24 @@ _exit
 _cexit
 _c_exit
 getenv
+_iob DATA
+fopen
+freopen
+_fdopen
+fclose
+ferror
+fflush
+fgetc
+getc
+fgets
+fputc
+fputs
+fread
+fwrite
+fseek
+ftell
+ungetc
+setbuf
+setvbuf
+_fileno
+_setmode

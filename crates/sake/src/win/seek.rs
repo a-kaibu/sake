@@ -82,9 +82,9 @@ fn split(value: u64) -> (u32, u32) {
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
-/// - 後: 新しい位置が 0 以上で (上の半分の指し先が無ければ 4 GiB 未満で) あれば位置を動かし、最後のエラーを 0 にして下の半分を返す。そうでなければ位置を動かさず INVALID_SET_FILE_POINTER と最後のエラー @test(the_default_host_matches_windows)
+/// - 後: 新しい位置が 0 以上で (上の半分の指し先が無ければ 4 GiB 未満で) あれば位置を動かし、下の半分を返す (最後のエラーは、下の半分が INVALID_SET_FILE_POINTER と同じ値のときだけ 0 にし、他は変えない)。そうでなければ位置を動かさず INVALID_SET_FILE_POINTER と最後のエラー @test(the_default_host_matches_windows)
 /// - 変える: env, win
-/// - 失敗: 変えうる env, win — 位置を動かした後で、上の半分か最後のエラーをゲストのメモリへ書けずに止まる
+/// - 失敗: 変えうる env, win — 位置を動かした後で、上の半分か最後のエラーをゲストのメモリへ書けずに例外か止まる
 fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, high_at, method]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetFilePointer";
     let key = match target(win, API, handle)? {
@@ -125,7 +125,11 @@ fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, 
     {
         return Ok(reply);
     }
-    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    // 成功は最後のエラーを変えない (guest/seek.golden の error の行)。ただし下の半分が
+    // INVALID_SET_FILE_POINTER と同じ値なら、失敗と見分けられるよう 0 にする (high.negative.error)。
+    if new_low == INVALID {
+        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    }
     Ok(Reply::Return(new_low))
 }
 
@@ -147,9 +151,9 @@ fn length(win: &Windows, api: &'static str, handle: u32) -> Result<Result<u64, W
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
-/// - 後: 長さの下の半分を返し、指し先があれば上の半分を書き、最後のエラーを 0 にする。ファイルでなければ INVALID_FILE_SIZE と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
+/// - 後: 長さの下の半分を返し、指し先があれば上の半分を書く (最後のエラーは変えない)。ファイルでなければ INVALID_FILE_SIZE と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
 /// - 変える: env, win
-/// - 失敗: 変えうる env, win — 上の半分を書いた後で、最後のエラーを書けずに止まる
+/// - 失敗: 変えうる env, win — 上の半分を書きかけて止まる
 fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]: [u32; 2]) -> Result<Reply, End> {
     let len = match length(win, "GetFileSize", handle)? {
         Ok(len) => len,
@@ -161,8 +165,7 @@ fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]
     {
         return Ok(reply);
     }
-    // INVALID_FILE_SIZE と同じ値の長さを失敗と見分けるため、成功は最後のエラーを 0 にする。
-    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    // 成功は最後のエラーを変えない (guest/seek.golden の size.error)。
     Ok(Reply::Return(low))
 }
 
@@ -190,17 +193,13 @@ fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリを扱えないこと
-/// - 後: ファイルは FILE_TYPE_DISK、コンソールは FILE_TYPE_CHAR、他のハンドルは FILE_TYPE_UNKNOWN と最後のエラー (無効なハンドルなら ERROR_INVALID_HANDLE、他は 0) @test(the_default_host_matches_windows)
+/// - 後: ファイルは FILE_TYPE_DISK、コンソールは FILE_TYPE_CHAR、他のハンドル (イベント・スレッド・無効なハンドル) は FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーをゲストのメモリへ書けずに止まる
 fn get_file_type(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     match win.handles.get(Handle(handle)) {
         Some(Object::File(_)) => Ok(Reply::Return(FILE_TYPE_DISK)),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_CHAR)),
-        Some(Object::Event(_) | Object::Thread(_)) => {
-            win.set_last_error(env, at.thread, WinError::SUCCESS)?;
-            Ok(Reply::Return(FILE_TYPE_UNKNOWN))
-        }
-        None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
+        Some(Object::Event(_) | Object::Thread(_)) | None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
     }
 }

@@ -191,3 +191,17 @@ pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
 pub fn run(repo: &Repo) -> Vec<Finding> {
     RULES.iter().flat_map(|rule| check(rule, repo)).collect()
 }
+
+/// 規則ごとに別のスレッドで `f` を呼び、どれかが panic すればその panic を続ける (規則の自己試験を
+/// CI の時間に収めるため)。
+#[cfg(test)]
+pub(crate) fn each_rule_in_parallel(f: impl Fn(&Rule) + Sync) {
+    std::thread::scope(|scope| {
+        let runs: Vec<_> = RULES.iter().map(|rule| scope.spawn(|| f(rule))).collect();
+        for run in runs {
+            if let Err(panic) = run.join() {
+                std::panic::resume_unwind(panic);
+            }
+        }
+    });
+}

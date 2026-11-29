@@ -22,10 +22,46 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 1] = [
+static CASES: [Case; 10] = [
     Case {
         api: "__getmainargs",
         case: "ワイルドカードを含む引数の展開 (dowildcard)",
+    },
+    Case {
+        api: "_fdopen",
+        case: "開き方の S・R・T・D (CreateFile の印)",
+    },
+    Case {
+        api: "fclose",
+        case: "コンソールのアプリケーションの標準の番号の差し替え",
+    },
+    Case {
+        api: "fflush",
+        case: "書き出しを OS に確かめる流れ (開き方の c)",
+    },
+    Case {
+        api: "fopen",
+        case: "^Z で終わるファイルを読み書きの文字の形で開くこと",
+    },
+    Case {
+        api: "fopen",
+        case: "コンソールのアプリケーションの標準の番号の差し替え",
+    },
+    Case {
+        api: "fopen",
+        case: "開き方の S・R・T・D (CreateFile の印)",
+    },
+    Case {
+        api: "freopen",
+        case: "^Z で終わるファイルを読み書きの文字の形で開くこと",
+    },
+    Case {
+        api: "freopen",
+        case: "コンソールのアプリケーションの標準の番号の差し替え",
+    },
+    Case {
+        api: "freopen",
+        case: "開き方の S・R・T・D (CreateFile の印)",
     },
 ];
 

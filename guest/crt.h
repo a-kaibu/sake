@@ -68,4 +68,49 @@ IMPORT void _exit(int code);
 IMPORT void _cexit(void);
 IMPORT char *getenv(const char *name);
 
+/* 流れ (FILE の並びは msvcrt の stdio.h と同じ)。 */
+typedef struct {
+    char *_ptr;
+    int _cnt;
+    char *_base;
+    int _flag;
+    int _file;
+    int _charbuf;
+    int _bufsiz;
+    char *_tmpfname;
+} FILE;
+IMPORT extern FILE _iob[];
+#define stdin (&_iob[0])
+#define stdout (&_iob[1])
+#define stderr (&_iob[2])
+#define EOF (-1)
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+#define _IOFBF 0x0000
+#define _IOLBF 0x0040
+#define _IONBF 0x0004
+#define _O_TEXT 0x4000
+#define _O_BINARY 0x8000
+IMPORT FILE *fopen(const char *name, const char *mode);
+IMPORT FILE *freopen(const char *name, const char *mode, FILE *stream);
+IMPORT FILE *_fdopen(int fd, const char *mode);
+IMPORT int fclose(FILE *stream);
+IMPORT int ferror(FILE *stream);
+IMPORT int fflush(FILE *stream);
+IMPORT int fgetc(FILE *stream);
+IMPORT int getc(FILE *stream);
+IMPORT char *fgets(char *text, int count, FILE *stream);
+IMPORT int fputc(int c, FILE *stream);
+IMPORT int fputs(const char *text, FILE *stream);
+IMPORT size_t fread(void *buffer, size_t size, size_t count, FILE *stream);
+IMPORT size_t fwrite(const void *buffer, size_t size, size_t count, FILE *stream);
+IMPORT int fseek(FILE *stream, long offset, int origin);
+IMPORT long ftell(FILE *stream);
+IMPORT int ungetc(int c, FILE *stream);
+IMPORT void setbuf(FILE *stream, char *buffer);
+IMPORT int setvbuf(FILE *stream, char *buffer, int mode, size_t size);
+IMPORT int _fileno(FILE *stream);
+IMPORT int _setmode(int fd, int mode);
+
 #endif
