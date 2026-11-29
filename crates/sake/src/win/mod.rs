@@ -191,6 +191,8 @@ enum GateTarget {
     CallbackReturn,
     /// 音の出力装置の通知のスレッドの入口 ([`winmm::api::service`])。
     WaveService,
+    /// マルチメディアの時計のスレッドの入口 ([`winmm::timer::service`])。
+    TimerService,
     /// DLL の初期化の関数と TLS の関数を呼んでから開始関数へ移る、スレッドの入口。
     Attach,
     /// 実装している関数 ([`api::TABLES`] の表の番号と位置)。
@@ -239,6 +241,8 @@ pub enum Pending {
     },
     /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
     Wave,
+    /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
+    Timer,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
         /// MSG を書く場所。

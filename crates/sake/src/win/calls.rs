@@ -54,6 +54,11 @@ impl Windows {
                 let reply = winmm::api::service(self, env, thread)?;
                 return self.reply(env, thread, frame, reply);
             }
+            GateTarget::TimerService => {
+                let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
+                let reply = winmm::timer::service(self, env, thread)?;
+                return self.reply(env, thread, frame, reply);
+            }
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
@@ -150,6 +155,10 @@ impl Windows {
             }
             Pending::Wave => {
                 let reply = winmm::api::service(self, env, thread)?;
+                self.reply(env, thread, frame, reply)
+            }
+            Pending::Timer => {
+                let reply = winmm::timer::service(self, env, thread)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Message { msg, filter } => {

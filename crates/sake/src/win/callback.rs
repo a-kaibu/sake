@@ -31,6 +31,8 @@ pub enum Then {
     Value(u32),
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
+    /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。
+    Timer,
     /// CreateWindowExA の続き。
     Create {
         /// 作っているウィンドウ。

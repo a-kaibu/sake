@@ -270,6 +270,15 @@ pub const DYNAMIC_GOLDEN: &[u8] = include_bytes!("../../../guest/dynamic.golden"
 /// 後からの読み込みの縦断シナリオのゲストの終了コード。
 pub const DYNAMIC_EXIT: u32 = 42;
 
+/// マルチメディアの時計のゲスト (`guest/mmtimer.c`)。
+pub const MMTIMER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mmtimer.exe"));
+
+/// マルチメディアの時計のゲストが Windows 実機で書く標準出力。
+pub const MMTIMER_GOLDEN: &[u8] = include_bytes!("../../../guest/mmtimer.golden");
+
+/// マルチメディアの時計のゲストの終了コード。
+pub const MMTIMER_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

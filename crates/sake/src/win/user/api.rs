@@ -379,6 +379,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Result => Ok(Reply::Return(result)),
         Then::Value(value) => Ok(Reply::Return(value)),
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
+        Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => create_step(win, hwnd, step, result, contents),
         Then::Destroy { hwnd, step, done } => destroy_step(win, env, thread, hwnd, step, done),
         Then::Sequence => super::seq::returned(win, env, thread, result, contents),

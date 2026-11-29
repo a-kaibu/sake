@@ -10,3 +10,8 @@ waveOutPause@4
 waveOutRestart@4
 waveOutReset@4
 waveOutGetPosition@12
+timeGetTime@0
+timeBeginPeriod@4
+timeEndPeriod@4
+timeSetEvent@20
+timeKillEvent@4

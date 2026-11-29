@@ -1630,3 +1630,43 @@ args = 2
 contract = "ゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL は import と同じく表の関数か、呼ばれたら止まる入口 (Windows に無い名前でも NULL にならない)。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
 unsupported = ["260 バイトを超える名前", "ASCII でない名前", "実行ファイルの export", "互換層が作る DLL の序数"]
 verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing"]
+
+[[api]]
+module = "winmm"
+name = "timeGetTime"
+args = 0
+contract = "実行を始めてからのミリ秒 (32 ビットで回る)。戻らない。"
+unsupported = []
+verified = ["mmtimer.golden: clock.forward, oneshot.elapsed"]
+
+[[api]]
+module = "winmm"
+name = "timeBeginPeriod"
+args = 1
+contract = "1 から 1000000 の分解能は要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO。時計の進み方は変えない。"
+unsupported = ["同じ分解能を 2^32 回要求する"]
+verified = ["mmtimer.golden: begin.1, begin.1.again, begin.0"]
+
+[[api]]
+module = "winmm"
+name = "timeEndPeriod"
+args = 1
+contract = "同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ (範囲の外を含む) TIMERR_NOCANDO。"
+unsupported = []
+verified = ["mmtimer.golden: end.0, end.1, end.1.again, end.1.none, end.7.none"]
+
+[[api]]
+module = "winmm"
+name = "timeSetEvent"
+args = 5
+contract = "期限 1 から 1000000 ミリ秒、分解能 1000000 以下なら 0 でない番号を返し、期限の後にプロセスに一つの時計のスレッドが手続きを (番号, 0, 渡した値, 0, 0) で呼ぶ。範囲の外は 0。周期の時計は前の期限に周期を足した時刻に繰り返す。一度だけの時計は呼んだら消える。手続きの中で作った時計も期限の後に呼ばれる。"
+unsupported = ["TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE・TIME_KILL_SYNCHRONOUS", "2^32 個の時計"]
+verified = ["mmtimer.golden: set.delay0, set.delay_large, set.resolution_large, oneshot.id, oneshot.got_id, oneshot.msg, oneshot.user, oneshot.dw1, oneshot.dw2, oneshot.other_thread, chained.id, chained.got_id, chained.user, chained.same_thread, periodic.id, periodic.same_thread, periodic.timer_thread, periodic.rounds"]
+
+[[api]]
+module = "winmm"
+name = "timeKillEvent"
+args = 1
+contract = "ある時計は消して TIMERR_NOERROR (手続きの中で自分を消せる)、無い時計 (呼ばれた後の一度だけの時計、消した時計を含む) は MMSYSERR_INVALPARAM。"
+unsupported = []
+verified = ["mmtimer.golden: kill.0, kill.bogus, oneshot.kill.after, periodic.self_kill, periodic.self_kill.again, periodic.kill.after"]
