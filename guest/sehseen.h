@@ -61,10 +61,17 @@ static inline int __cdecl on_refused(ExceptionRecord *record, Registration *fram
         first_code = record->code;
         return (int)answer;
     }
+    if (handled > 3) {
+        /* 抜け出せずに例外が続く: 回数を終了コードにして終える。 */
+        ExitProcess(handled);
+    }
     seen = *record;
     inner_code = record->record != NULL ? record->record->code : 0;
+    line("refused.unwind", 1);
     RtlUnwind(frame, NULL, record, 0);
     unwound_flags = record->flags;
+    line("refused.unwound", unwound_flags);
+    line("refused.head_is_frame", head() == frame ? 1u : 0u);
     resume_at(frame);
 }
 
