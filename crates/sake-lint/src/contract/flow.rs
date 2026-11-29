@@ -170,6 +170,10 @@ impl<'a> Flow<'a> {
     pub(super) fn callee_writes(&mut self, callee: &Func, receiver: Option<Place>, args: &[(String, Option<Place>)]) {
         let Some(places) = self.frame_places_of(callee) else { return };
         for place in places {
+            if place.base == OUTSIDE_FILES {
+                self.write_interior(place);
+                continue;
+            }
             let target = if place.base == "self" { receiver.clone() } else { args.iter().find(|(name, _)| *name == place.base).and_then(|(_, root)| root.clone()) };
             if let Some(mut target) = target {
                 if target.field.is_none() {
@@ -259,6 +263,11 @@ impl<'a> Flow<'a> {
         match expr {
             syn::Expr::MethodCall(call) if self.passes_through(call) => self.strong_call(&call.receiver),
             syn::Expr::MethodCall(call) if STD_STRONG.contains(&call.method.to_string().as_str()) && self.method_callee(call).is_none() => true,
+            // 標準の入れ物の `remove` と `take` は、無ければ何も変えずに `None` を返す。
+            syn::Expr::MethodCall(call) if ["remove", "take"].contains(&call.method.to_string().as_str()) => {
+                let ty = self.expr_type(&call.receiver);
+                ty.as_deref().is_some_and(|ty| ["BTreeMap", "BTreeSet", "HashMap", "HashSet", "Option"].contains(&ty.split('<').next().unwrap_or(ty)))
+            }
             syn::Expr::Paren(inner) => self.strong_call(&inner.expr),
             syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
                 | syn::Expr::Block(_) | syn::Expr::Break(_) | syn::Expr::Call(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_)

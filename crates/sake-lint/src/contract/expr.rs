@@ -328,6 +328,9 @@ impl<'a> Flow<'a> {
                     // 貸す関数の中で `Some(r)` などに包むのは、呼んだ側へ貸すためである。
                     self.lending_now = self.func.lends && constructor(&call.func);
                     self.passed(call.args.iter());
+                    if writes_files(&call.func) {
+                        self.write_interior(Place::whole(OUTSIDE_FILES));
+                    }
                 }
             },
             syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
@@ -347,8 +350,18 @@ impl<'a> Flow<'a> {
     /// 呼んだ関数 `callee` の、共有の参照 (`&T`) で受け取る引数に渡したものを除いて、[`Flow::passed`] と
     /// 同じく数える (共有の参照に渡したものは、呼んだ関数の中で変わらない)。
     pub(super) fn passed_to<'e>(&mut self, callee: &Func, args: impl Iterator<Item = &'e syn::Expr>) -> bool {
-        let kept: Vec<&syn::Expr> = callee.params.iter().zip(args).filter(|((name, _, _), _)| !callee.shared_params.contains(name)).map(|(_, arg)| arg).collect();
-        self.passed(kept.into_iter())
+        let pairs: Vec<(bool, &syn::Expr)> = callee.params.iter().zip(args).filter(|((name, _, _), _)| !callee.shared_params.contains(name)).map(|((_, _, unique), arg)| (*unique, arg)).collect();
+        // `&mut` で受け取る引数へ渡した欄 (`env.backings`、`&mut self.a`) は、呼んだ関数が書きうる。
+        let mut found = false;
+        for (unique, arg) in &pairs {
+            if *unique && !matches!(arg, syn::Expr::Path(_))
+                && let Some(place) = self.passed_root(arg)
+                && self.unique_base(&place.base) {
+                    self.write(place);
+                    found = true;
+                }
+        }
+        self.passed(pairs.into_iter().map(|(_, arg)| arg)) || found
     }
 
     /// 引数として渡した `&mut` の引数や `self` を書き込みとして数える。
@@ -366,6 +379,17 @@ impl<'a> Flow<'a> {
                 }
         }
         found
+    }
+}
+
+/// 外のファイルを書き換える標準ライブラリの関数 (`std::fs::write`、`File::create` など) か。
+pub(super) fn writes_files(func: &syn::Expr) -> bool {
+    let syn::Expr::Path(path) = func else { return false };
+    let names: Vec<String> = path.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+    match names.as_slice() {
+        [.., module, name] if module == "fs" => FS_WRITES.contains(&name.as_str()),
+        [.., ty, name] if ty == "File" => name == "create" || name == "create_new",
+        _ => false,
     }
 }
 

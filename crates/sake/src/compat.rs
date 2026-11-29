@@ -32,6 +32,10 @@ pub enum Setting {
 
 impl Setting {
     /// 設定の名前 (`setting` の値)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 設定の名前 (`setting` の値) @test(profiles_survive_writing_and_reading)
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -40,6 +44,10 @@ impl Setting {
     }
 
     /// 設定の値 (`value` の値)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 設定の値 (`value` の値) @test(profiles_survive_writing_and_reading)
     #[must_use]
     pub const fn value(self) -> &'static str {
         match self {
@@ -48,6 +56,11 @@ impl Setting {
     }
 
     /// 名前と値から。知らない名前か値なら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 知らない名前か値なら `None`
+    /// - 後: 名前と値の設定 (`name` と `value` の逆) @test(profiles_survive_writing_and_reading)
     #[must_use]
     pub fn from_names(name: &str, value: &str) -> Option<Setting> {
         match name {
@@ -57,6 +70,11 @@ impl Setting {
     }
 
     /// 実行の設定へ当てる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行の設定のその欄を設定の値にする
+    /// - 変える: options.speakers
     fn apply(self, options: &mut Options) {
         match self {
             Setting::Speakers(speakers) => options.speakers = speakers,
@@ -120,6 +138,11 @@ struct Fields {
 }
 
 /// `"..."` の中身 (`\"` と `\\` だけを戻す)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `"` で囲まれていない、中に裸の `"` がある、または `\"` と `\\` の他の `\` があれば `None`
+/// - 後: `"..."` の中身 (`\"` と `\\` を戻す)
 fn string(text: &str) -> Option<String> {
     let inner = text.strip_prefix('"')?.strip_suffix('"')?;
     let mut out = String::new();
@@ -138,6 +161,10 @@ fn string(text: &str) -> Option<String> {
 }
 
 /// 文字列を形の `"..."` にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `"` と `\` の前に `\` を置いて `"` で囲んだ形 (`string` で戻る)
 fn quote(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
@@ -150,6 +177,10 @@ fn quote(text: &str) -> String {
     out
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 小文字の 16 進の 64 文字でなければ `None`
+/// - 後: 32 バイトの値
 fn hex(text: &str) -> Option<[u8; 32]> {
     let bytes = text.as_bytes();
     if bytes.len() != 64 || !bytes.iter().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b)) {
@@ -163,6 +194,11 @@ fn hex(text: &str) -> Option<[u8; 32]> {
 }
 
 impl Fields {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 欄が足りない、または知らない設定か値なら、その行と理由
+    /// - 後: 回避策
+    /// - 失敗: 何も変えない
     fn finish(self) -> Result<Workaround, CompatError> {
         let missing = CompatError { line: self.line, reason: "回避策に setting・value・reason・condition・verified の全てが要る" };
         let (Some(setting), Some(value), Some(reason), Some(condition), Some(verified)) = (self.setting, self.value, self.reason, self.condition, self.verified) else {
@@ -179,6 +215,12 @@ impl Profile {
     /// # Errors
     ///
     /// 形が違う、欄が足りない・重なる・空、知らない設定、同じ設定の回避策が二つあれば、その行と理由。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 形が違う、欄が足りない・重なる・空、知らない設定、同じ設定の回避策が二つあれば、その行と理由
+    /// - 後: 文書の互換設定 (`render` の逆) @test(profiles_survive_writing_and_reading)
+    /// - 失敗: 何も変えない @test(broken_documents_are_refused_with_the_reason)
     pub fn parse(text: &str) -> Result<Profile, CompatError> {
         let mut section = Section::None;
         let mut title = None;
@@ -246,6 +288,10 @@ impl Profile {
     }
 
     /// 文書の形にする ([`Profile::parse`] で同じ値に戻る)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 文書の形 (`parse` で同じ値に戻る) @test(profiles_survive_writing_and_reading)
     #[must_use]
     pub fn render(&self) -> String {
         let mut out = String::from("[target]\n");
@@ -271,6 +317,12 @@ impl Profile {
     /// # Errors
     ///
     /// `exe` の SHA-256 が対象と違えば [`NotTarget`]。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `exe` の SHA-256 が対象と違えば `NotTarget`
+    /// - 後: 回避策を順に当てた実行の設定 @test(an_applied_profile_runs_like_the_setting_itself)
+    /// - 失敗: 何も変えない @test(other_executables_are_not_targets)
     pub fn apply(&self, exe: &[u8], options: Options) -> Result<Options, NotTarget> {
         if Sha256::digest(exe).as_slice() != self.sha256 {
             return Err(NotTarget);

@@ -90,6 +90,11 @@ pub struct Dc {
 
 impl Dc {
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ウィンドウの DC なら `None`
+    /// - 後: メモリ DC が選んでいるビットマップ @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn bitmap(&self) -> Option<Hgdi> {
         match self.surface {
@@ -99,6 +104,10 @@ impl Dc {
     }
 
     /// 論理の座標を装置の座標にする: 装置 = 論理 - ウィンドウの原点 + ビューポートの原点。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 装置の座標 = 論理 - ウィンドウの原点 + ビューポートの原点 (あふれは飽和) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
         let axis = |value: i32, window: i32, viewport: i32| i64::from(value).saturating_sub(i64::from(window)).saturating_add(i64::from(viewport));
@@ -137,30 +146,51 @@ impl Default for Gdi {
 }
 
 /// 標準のオブジェクトの番号のハンドル。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 標準のオブジェクトの番号 `index` のハンドル
 const fn stock(index: u32) -> Hgdi {
     Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))
 }
 
 impl Gdi {
     /// GetStockObject の番号のハンドル。扱う番号 (ブラシ) でなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 扱う番号 (ブラシ) でなければ `None`
+    /// - 後: GetStockObject の番号のハンドル @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn stock(&self, index: u32) -> Option<Hgdi> {
         (index <= NULL_BRUSH).then_some(stock(index))
     }
 
     /// 標準のオブジェクトか (消せない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 標準のオブジェクトの範囲にあり登録してあるか (消せない) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn is_stock(&self, handle: Hgdi) -> bool {
         (STOCK_BASE..FIRST_HANDLE).contains(&handle.0) && self.objects.contains_key(&handle)
     }
 
     /// DC が作られたときに選ばれているビットマップ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: DC が作られたときに選ばれているビットマップ @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn default_bitmap(&self) -> Hgdi {
         stock(DEFAULT_BITMAP)
     }
 
     /// 白のブラシ (DC が作られたときに選ばれている)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 白のブラシ (DC が作られたときに選ばれている) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn white_brush(&self) -> Hgdi {
         stock(0)
@@ -168,12 +198,24 @@ impl Gdi {
 
     /// ウィンドウのクライアントへ描く DC を作る。原点は 0、ブラシは白、描ける範囲は `system`
     /// (クライアントの座標)。番号が尽きたら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 番号が尽きたら `None` で何も変えない
+    /// - 後: 原点 0、白のブラシ、描ける範囲 `system` の、ウィンドウのクライアントへ描く DC を登録してハンドルを返す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.next, self.objects
+    /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn window_dc(&mut self, hwnd: Hwnd, system: Region) -> Option<Hgdi> {
         let dc = Dc { surface: Surface::Window(hwnd), brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: Some(system) };
         self.insert(Object::Dc(dc))
     }
 
     /// ウィンドウの DC の描く先のウィンドウ。メモリ DC か DC でなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メモリ DC か DC でなければ `None`
+    /// - 後: ウィンドウの DC の描く先のウィンドウ @test(the_gui_scenario_matches_windows)
     #[must_use]
     pub fn window_of(&self, handle: Hgdi) -> Option<Hwnd> {
         match self.dc(handle)?.surface {
@@ -183,11 +225,23 @@ impl Gdi {
     }
 
     /// ウィンドウの DC を全て消す (ウィンドウの破棄)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ウィンドウ `hwnd` の DC を全て消す (他は残す) @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.objects
     pub fn forget_window(&mut self, hwnd: Hwnd) {
         self.objects.retain(|_, object| !matches!(object, Object::Dc(Dc { surface: Surface::Window(owner), .. }) if *owner == hwnd));
     }
 
     /// 登録してハンドルを返す。番号が尽きたら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 番号が尽きたら `None` で何も変えない
+    /// - 後: 次の番号で登録し、そのハンドルを返す (番号は 4 ずつ増える) @test(the_gdi_scenario_matches_windows)
+    /// - 変える: self.next, self.objects
+    /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn insert(&mut self, object: Object) -> Option<Hgdi> {
         let handle = Hgdi(self.next);
         self.next = self.next.checked_add(4)?;
@@ -196,22 +250,45 @@ impl Gdi {
     }
 
     /// オブジェクト。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無ければ `None`
+    /// - 後: オブジェクト @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn get(&self, handle: Hgdi) -> Option<&Object> {
         self.objects.get(&handle)
     }
 
     /// オブジェクトを書き換える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無ければ `None`
+    /// - 後: 書き換えられるオブジェクトを貸す @test(the_gdi_scenario_matches_windows)
+    /// - 変える: self.objects
     pub fn get_mut(&mut self, handle: Hgdi) -> Option<&mut Object> {
         self.objects.get_mut(&handle)
     }
 
     /// 消す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無ければ `None` で何も変えない
+    /// - 後: 消して、そのオブジェクトを返す @test(the_gdi_scenario_matches_windows)
+    /// - 変える: self.objects
+    /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn remove(&mut self, handle: Hgdi) -> Option<Object> {
         self.objects.remove(&handle)
     }
 
     /// DC の状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: DC でなければ `None`
+    /// - 後: DC の状態の写し @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn dc(&self, handle: Hgdi) -> Option<Dc> {
         match self.objects.get(&handle) {
@@ -221,6 +298,12 @@ impl Gdi {
     }
 
     /// DC の状態を書き換える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: DC でなければ `None`
+    /// - 後: 書き換えられる DC の状態を貸す @test(the_gdi_scenario_matches_windows)
+    /// - 変える: self.objects
     pub fn dc_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
@@ -229,6 +312,11 @@ impl Gdi {
     }
 
     /// ブラシ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ブラシでなければ `None`
+    /// - 後: ブラシ @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
         match self.objects.get(&handle) {
@@ -238,6 +326,11 @@ impl Gdi {
     }
 
     /// ビットマップ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ビットマップでなければ `None`
+    /// - 後: ビットマップ @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
@@ -247,6 +340,11 @@ impl Gdi {
     }
 
     /// DC が選んでいる DIB。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: DC が DIB を選んでいなければ `None`
+    /// - 後: DC が選んでいる DIB @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn dib_of(&self, dc: &Dc) -> Option<&Dib> {
         match self.bitmap(dc.bitmap()?)? {
@@ -256,6 +354,12 @@ impl Gdi {
     }
 
     /// DIB の色表を書き換える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: DIB でなければ `None`
+    /// - 後: 書き換えられる DIB の色表を貸す @test(the_gdi_scenario_matches_windows)
+    /// - 変える: self.objects
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
@@ -264,6 +368,11 @@ impl Gdi {
     }
 
     /// ビットマップを選んでいる DC を書き換える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ビットマップなら、選んでいる DC を `owner` にする。ビットマップでなければ何もしない @test(the_gdi_scenario_matches_windows)
+    /// - 変える: self.objects
     pub fn set_owner(&mut self, handle: Hgdi, owner: Option<Hgdi>) {
         if let Some(Object::Bitmap(_, slot)) = self.objects.get_mut(&handle) {
             *slot = owner;
@@ -271,6 +380,11 @@ impl Gdi {
     }
 
     /// ビットマップを選んでいる DC。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ビットマップでないか、選ばれていなければ `None`
+    /// - 後: ビットマップを選んでいる DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
@@ -280,6 +394,10 @@ impl Gdi {
     }
 
     /// ブラシを選んでいる DC があるか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ブラシ `handle` を選んでいる DC があるか @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn brush_in_use(&self, handle: Hgdi) -> bool {
         self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.brush == handle))

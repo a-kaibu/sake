@@ -37,6 +37,11 @@ pub struct WindowDc {
 pub type Dcs = BTreeMap<Hgdi, WindowDc>;
 
 /// 描いたウィンドウの面をホストへ見せる (前に見せてから描いていなければ何もしない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 前に見せてから描いていれば、ウィンドウの面の画面をホストへの出力に足し、描いた印を消す。描いていなければ何もしない @test(the_gui_scenario_matches_windows)
+/// - 変える: env, win
 pub fn present(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd) {
     let Some(window) = win.user.windows.get_mut(&hwnd) else { return };
     if !window.drawn {
@@ -49,6 +54,11 @@ pub fn present(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd) {
 }
 
 /// ウィンドウの面の画面。大きさが無ければ `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面の大きさが無ければ `None`
+/// - 後: クライアントの位置と大きさ、今の時刻、大きさに合わせた画素のウィンドウの画面
 fn frame(window: &Window, hwnd: Hwnd, env: &Env<'_>) -> Option<Frame> {
     let layout = window.layout()?;
     let mut pixels = window.surface.clone();
@@ -56,6 +66,12 @@ fn frame(window: &Window, hwnd: Hwnd, env: &Env<'_>) -> Option<Frame> {
     Some(Frame { window: hwnd.0, left: window.client.left, top: window.client.top, width: layout.width(), height: layout.height(), at: env.kernel.now(), pixels })
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 画面の DC、無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
+/// - 後: クライアントの全体へ描くウィンドウの DC を作って覚え、返す
+/// - 変える: win
+/// - 失敗: 何も変えない
 pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetDC";
     if hwnd == 0 {
@@ -71,6 +87,12 @@ pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1
     Ok(Reply::Return(dc.0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC なら `End`
+/// - 後: DC を消し、描いた面をホストへ見せて TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる win — DC の覚えを消した後で、DC そのものが無いと分かる
 pub(super) fn release_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [hwnd, dc]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "ReleaseDC";
     match win.user.dcs.get(&Hgdi(dc)).copied() {
@@ -104,6 +126,12 @@ pub struct Painting {
 }
 
 /// 呼んだスレッドのウィンドウ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
+/// - 後: 呼んだスレッドのウィンドウである
+/// - 失敗: 何も変えない
 fn own(win: &Windows, at: At, api: &'static str, hwnd: u32) -> Result<(), End> {
     let window = win.user.window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
     if window.thread != at.thread {
@@ -112,6 +140,13 @@ fn own(win: &Windows, at: At, api: &'static str, hwnd: u32) -> Result<(), End> {
     Ok(())
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
+/// - 後: 更新の領域を空にしてその領域だけへ描く DC を作り、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める
+/// - 変える: env, win
+/// - 失敗: 変えうる win — 更新の領域を取り出した後で DC を作れずに止まる
+/// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
 pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "BeginPaint";
     own(win, at, API, hwnd)?;
@@ -136,6 +171,13 @@ pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, o
 }
 
 /// BeginPaint の終わり: PAINTSTRUCT を書いて DC を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: PAINTSTRUCT の先頭 (DC、消していない印、更新の矩形) を書いて DC を返す。書けなければ access violation
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn begin_paint_done(win: &mut Windows, env: &mut Env<'_>, painting: Painting) -> Result<Reply, End> {
     let unerased = win.user.window(painting.hwnd.0).is_some_and(|window| window.unerased);
     let mut bytes = Vec::with_capacity(PAINTSTRUCT_HEAD);
@@ -149,6 +191,12 @@ pub(super) fn begin_paint_done(win: &mut Windows, env: &mut Env<'_>, painting: P
     Ok(Reply::Return(painting.dc.0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 呼んだスレッドのウィンドウでない、または BeginPaint で得たそのウィンドウの DC でなければ `End`
+/// - 後: PAINTSTRUCT の DC を消し、描いた面をホストへ見せて TRUE。読めなければ access violation
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — DC の覚えを消した後で、DC そのものが無いと分かる
 pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, paint]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "EndPaint";
     own(win, at, API, hwnd)?;
@@ -169,6 +217,12 @@ pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, pai
     Ok(Reply::Return(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 全てのウィンドウ、呼んだスレッドのでない、または隠れたウィンドウなら `End`
+/// - 後: 矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
 pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect, erase]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "InvalidateRect";
     if hwnd == 0 {
@@ -197,6 +251,12 @@ pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwn
     Ok(Reply::Return(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 呼んだスレッドのウィンドウでなければ `End`
+/// - 後: 見えていて更新の領域があれば WM_PAINT を直に送ってから TRUE、なければそのまま TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — WM_PAINT を送る列を積んだ後で止まる
 pub(super) fn update_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "UpdateWindow";
     own(win, at, API, hwnd)?;

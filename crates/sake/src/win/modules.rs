@@ -50,11 +50,20 @@ const SYSTEM_DIR: &str = "C:\\Windows\\System32\\";
 
 /// sake の C のランタイムの DLL の中身。KnownDLLs と同じく、実行ファイルと同じ所の同じ名前の
 /// DLL より先に使う。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: sake の C のランタイムに無い名前なら `None`
+/// - 後: その名前の C のランタイムの DLL の中身
 pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
     sake_crt::RUNTIMES.iter().find(|(runtime, _)| *runtime == name).map(|(_, bytes)| *bytes)
 }
 
 /// 読み込める DLL: 実行ファイルと同じ所の DLL と、sake の C のランタイム (同じ名前なら C のランタイム)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 実行ファイルと同じ所の DLL (探す名前で) と、sake の C のランタイム (同じ名前なら C のランタイムが勝つ)
 pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     let mut libraries: Libraries = beside
         .iter()
@@ -67,6 +76,10 @@ pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
 }
 
 /// import に書かれたモジュールの名前を、探すときの名前 (小文字、拡張子が無ければ `.dll`) にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 小文字にし、拡張子が無ければ `.dll` を足した名前
 pub(super) fn file_name(module: &str) -> String {
     let lower = module.to_ascii_lowercase();
     if lower.contains('.') { lower } else { format!("{lower}.dll") }
@@ -75,10 +88,17 @@ pub(super) fn file_name(module: &str) -> String {
 impl Windows {
     /// `module` をゲストの DLL として読むか: sake の C のランタイム ([`sake_crt::RUNTIMES`]) か、
     /// 実行ファイルと同じ所の DLL (KnownDLLs と、同じ所に無い DLL は互換層の関数の表)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: KnownDLLs に挙げた名前で、C のランタイムでないか
     pub(super) fn known_dll(&self, name: &str) -> bool {
         KNOWN_DLLS.contains(&name) && runtime(name).is_none()
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか
     pub(super) fn beside_exe(&self, module: &str) -> bool {
         let name = file_name(module);
         let guest = runtime(&name).is_some() || !KNOWN_DLLS.contains(&name.as_str());
@@ -86,6 +106,14 @@ impl Windows {
     }
 
     /// `module` (実行ファイルと同じ所の DLL) と、その依存を読み込む。`chain` は読み込みの途中の DLL。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 循環する import、中身が無い、読めないイメージ、TLS のある DLL、依存を読めない、または置けなければ `End`
+    /// - 後: 読み込んでいなければ、依存を先に読み込んでから置き、モジュールの並びに足す
+    /// - 変える: chain, env, self
+    /// - 失敗: 変えうる chain, env, self — 依存を読み込んだ後で止まる
+    /// - 順序: 依存を読み込み終えてから自分を置く (初期化の順)
     pub(super) fn load_library(&mut self, env: &mut Env<'_>, module: &str, chain: &mut Vec<String>) -> Result<(), End> {
         let name = file_name(module);
         if self.modules.iter().any(|loaded| loaded.name == name) {
@@ -123,6 +151,13 @@ impl Windows {
     }
 
     /// 読み込んだ DLL `module` の export `symbol` のアドレス。転送なら転送先を引く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 読み込んでいない DLL、無い export、または転送先を引けなければ `End`
+    /// - 後: export のアドレス。転送なら転送先のアドレス
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
     pub(super) fn export(&mut self, module: &str, symbol: &Symbol) -> Result<u32, End> {
         let name = file_name(module);
         let missing = || {
@@ -151,6 +186,13 @@ impl Windows {
     }
 
     /// 転送 (`MODULE.Name` か `MODULE.#序数`) の先のアドレス。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 転送の形でない、読み込んでいないゲストの DLL への転送、無い export、または入口を作れなければ `End`
+    /// - 後: ゲストの DLL への転送ならその export のアドレス、そうでなければ互換層の関数の入口
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 入口を作った後で止まりうる
     fn forward(&mut self, target: &str) -> Result<u32, End> {
         let (module, rest) = target.rsplit_once('.').ok_or(state("転送の形"))?;
         let symbol = match rest.strip_prefix('#').map(str::parse::<u16>) {
@@ -170,6 +212,13 @@ impl Windows {
     /// `reason` で知らせる関数と引数 (関数、イメージの基底、三つ目の引数)。DLL の初期化の関数を
     /// 初期化の順に (終わるときは逆の順に) 並べ、実行ファイルの TLS の関数はどちらでも DLL の後に
     /// 並べる (Windows 実機の順)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: TLS の関数の表を読めなければ `End`
+    /// - 後: DLL の初期化の関数を初期化の順 (終わるときは逆の順) に、その後に実行ファイルの TLS の関数を並べ、イメージの基底と三つ目の引数 (プロセスの初めと終わりは 1) を添える
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
     pub(super) fn notices(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<Vec<(u32, u32, u32)>, End> {
         // 静的に読み込んだ DLL の初めと、プロセスの終わりでは、三つ目の引数は NULL でない。
         let reserved = match reason {
@@ -189,6 +238,11 @@ impl Windows {
     }
 
     /// 知らせる関数の `index` 番目が DLL の初期化の関数なら、その DLL の名前。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: どの DLL の初期化の関数でもなければ `None`
+    /// - 後: 初期化の関数が `entry` の DLL の名前
     pub(super) fn notice_module(&self, entry: u32) -> Option<&str> {
         self.modules.iter().find(|loaded| loaded.entry == Some(entry)).map(|loaded| loaded.name.as_str())
     }
