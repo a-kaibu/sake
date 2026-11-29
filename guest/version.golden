@@ -5,7 +5,7 @@ major=0x00000006
 minor=0x00000002
 build=0x000023f0
 platform=0x00000002
-csd.zero=0x00000001
+csd.nonzero=
 after=0xcccccccc
 size0=0x00000000 error=0x0000007a
 size0.major=0xcccccccc

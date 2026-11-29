@@ -1,8 +1,9 @@
 #include "internal.h"
 
 /* ---- 多バイトの文字の種類 (_setmbcp・_getmbcp・_ismbblead) -------------------------------------
- * 多バイトのコードページはプロセスに一つで、始まりに _setmbcp(_MB_CP_ANSI) で GetACP のコードページに
- * する。先行バイトは GetCPInfo の LeadByte の範囲。 */
+ * 多バイトのコードページはプロセスに一つで、始まりは 0 (一バイトだけ。Windows 実機の msvcrt.dll は
+ * 読み込まれても GetACP のコードページにしない)。先行バイトは GetCPInfo の LeadByte の範囲で、
+ * 先行バイトの無いコードページ (MaxCharSize が 1) にすると _getmbcp は 0 になる。 */
 
 typedef struct {
     DWORD max_char_size;
@@ -18,8 +19,6 @@ IMPORT BOOL WINAPI GetCPInfo(DWORD cp, CPINFO *info);
 #define MB_CP_OEM (-2)
 #define MB_CP_ANSI (-3)
 #define MB_CP_LOCALE (-4)
-/* _mbctype の先行バイトの印 (_M1)。 */
-#define LEAD_BIT 0x04
 
 static int mb_code_page;
 static unsigned char mb_lead[256];
@@ -46,10 +45,10 @@ int _setmbcp(int code_page) {
         for (i = 0; i + 1 < 12 && (info.lead_byte[i] != 0 || info.lead_byte[i + 1] != 0); i += 2) {
             int b;
             for (b = info.lead_byte[i]; b <= info.lead_byte[i + 1]; b++) {
-                mb_lead[b] = LEAD_BIT;
+                mb_lead[b] = 1;
             }
         }
-        mb_code_page = code_page;
+        mb_code_page = info.max_char_size > 1 ? code_page : MB_CP_SBCS;
     }
     unlock_number(MB_CP_LOCK);
     return result;
@@ -61,9 +60,4 @@ int _getmbcp(void) {
 
 int _ismbblead(unsigned int c) {
     return mb_lead[c & 0xFFu];
-}
-
-/* 始まりの多バイトのコードページ (GetACP)。 */
-static void mbctype_start(void) {
-    _setmbcp(MB_CP_ANSI);
 }

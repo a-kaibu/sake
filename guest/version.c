@@ -1,7 +1,7 @@
 /*
  * OS の版の縦断シナリオ (kernel32 の GetVersionExA):
  *
- * - OSVERSIONINFOA の大きさで、版・ビルド番号・プラットフォーム・szCSDVersion (先頭の 16 バイト) と、
+ * - OSVERSIONINFOA の大きさで、版・ビルド番号・プラットフォーム・szCSDVersion の 0 でないバイト と、
  *   構造の後ろを書かないこと。互換の宣言の無い実行ファイルなので、Windows 8 以後の Windows は 6.2.9200。
  * - 大きさ 0 と、OSVERSIONINFOA より 1 小さい・大きい大きさ。
  *
@@ -47,7 +47,6 @@ static void fill(INFO *info, DWORD size) {
 void entry(void) {
     INFO info;
     DWORD i;
-    DWORD csd_zero = 1;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("version: start\r\n");
     fill(&info, OSVERSIONINFOA_LEN);
@@ -58,12 +57,16 @@ void entry(void) {
     line("minor", info.minor);
     line("build", info.build);
     line("platform", info.platform);
+    put("csd.nonzero=");
     for (i = 0; i < 128; i++) {
         if (info.csd[i] != 0) {
-            csd_zero = 0;
+            put_hex(i);
+            put(":");
+            put_hex((unsigned char)info.csd[i]);
+            put(" ");
         }
     }
-    line("csd.zero", csd_zero);
+    put("\r\n");
     line("after", info.after[0]);
     fill(&info, 0);
     SetLastError(MARK);

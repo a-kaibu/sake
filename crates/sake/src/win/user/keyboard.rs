@@ -83,13 +83,32 @@ fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, f
 /// # 契約
 /// - 前: なし
 /// - 拒む: 書けない場所は `Unsupported`
-/// - 後: 呼んだスレッドの同期のキーの状態 (待ち行列が無ければ全て 0) の 256 バイトを書いて TRUE @test(the_default_host_matches_windows)
+/// - 後: 呼んだスレッドの同期のキーの状態 (待ち行列が無ければ [`QUEUELESS`]) の 256 バイトを書いて TRUE @test(the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_keyboard_state(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
-    let bytes = win.user.queues.get(&at.thread).map_or([0; 256], |queue| queue.keys.bytes());
+    let bytes = win.user.queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
     env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.map_err(|_| unsupported("GetKeyboardState", "書けない場所"))?;
     Ok(Reply::Return(TRUE))
+}
+
+/// 待ち行列の無いスレッドの GetKeyboardState の切り替えの印 (Windows 実機: VK_RBUTTON と
+/// 0xF0・0xF3・0xF6・0xFB の切り替えの印が立っている)。
+const QUEUELESS: [u8; 5] = [0x02, 0xF0, 0xF3, 0xF6, 0xFB];
+
+/// 待ち行列の無いスレッドのキーの状態。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: [`QUEUELESS`] の仮想キーだけ切り替えの印 (1)、他は 0 の 256 バイト @test(the_default_host_matches_windows)
+fn queueless() -> [u8; 256] {
+    let mut bytes = [0; 256];
+    for vk in QUEUELESS {
+        if let Some(byte) = bytes.get_mut(usize::from(vk)) {
+            *byte = 1;
+        }
+    }
+    bytes
 }
 
 /// 配列のハンドルを確かめる。

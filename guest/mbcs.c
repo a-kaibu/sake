@@ -1,7 +1,7 @@
 /*
  * 多バイトの文字の種類の縦断シナリオ (msvcrt.dll の _setmbcp・_getmbcp・_ismbblead):
  *
- * - 始まりの多バイトのコードページは GetACP と同じ。
+ * - 始まりの多バイトのコードページは 0 (GetACP と同じでない)。一バイトのコードページにすると _getmbcp は 0。
  * - 932・1252・0 (_MB_CP_SBCS)・_MB_CP_ANSI へ変え、_getmbcp と、0 から 255 の _ismbblead (0 でない
  *   バイトの範囲と、0x81 の値) と、上位のビットのある値を書く。無いコードページは -1 と errno。
  *

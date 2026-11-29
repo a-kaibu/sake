@@ -71,10 +71,11 @@ system.engcountry=0x0000000e error=0x000004d2
 system.engcountry.w=0x0000000e error=0x000004d2 data=556e69746564205374617465
 system.abbrevlang=0x00000004 error=0x000004d2
 system.abbrevlang.w=0x00000004 error=0x000004d2 data=454e5500cccccccccccccccc
-short.ansicp=0x00000000 error=0x0000007a data=cccccccccccccccccccccccc
+short.ansicp=0x00000000 error=0x0000007a data=3132cccccccccccccccccccc
 exact.ansicp=0x00000005 error=0x000004d2 data=3132353200cccccccccccccc
-number.ansicp=0x00000002 error=0x000004d2 data=e4040000cccccccccccccccc
-number.ansicp.len0=0x00000002 error=0x000004d2
-number.ilanguage=0x00000002 error=0x000004d2 data=11040000cccccccccccccccc
+number.ansicp=0x00000004 error=0x000004d2 data=e4040000cccccccccccccccc
+number.ansicp.len0=0x00000004 error=0x000004d2
+number.short=0x00000000 error=0x0000007a data=cccccccccccccccccccccccc
+number.ilanguage=0x00000004 error=0x000004d2 data=11040000cccccccccccccccc
 nooverride.ansicp=0x00000004 error=0x000004d2 data=39333200cccccccccccccccc
 nls: exit

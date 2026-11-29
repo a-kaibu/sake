@@ -44,7 +44,7 @@ const VALUES: [(u32, &str, &str); 9] = [
 /// # 契約
 /// - 前: なし
 /// - 拒む: 英語 (米国)・日本語 (日本)・既定でない地域、測っていない種類、数で返せない種類、書けない場所は `Unsupported`
-/// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 2 @test(the_default_host_matches_windows)
+/// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 4 @test(the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind, out, len]: [u32; 4]) -> Result<Reply, End> {
@@ -70,14 +70,17 @@ fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind
         bytes
     };
     let need = u32::try_from(bytes.len()).map_err(|_| super::state("地域の情報の長さ"))?;
-    // LOCALE_RETURN_NUMBER の長さは WCHAR の数 (DWORD は 2)。
-    let count = if number { 2 } else { need };
     if len == 0 {
-        return Ok(Reply::Return(count));
+        return Ok(Reply::Return(need));
     }
-    if len < count {
+    if len < need {
+        // Windows 実機は文字列なら場所に入るだけ書いてから失敗し、LOCALE_RETURN_NUMBER なら何も書かない。
+        if !number {
+            let part = bytes.get(..usize::try_from(len).map_err(|_| super::state("場所の長さ"))?).ok_or(super::state("場所の長さ"))?;
+            env.mem(win.process, |mem| mem.write(Va::new(out), part))?.map_err(|_| unsupported(API, "書けない場所"))?;
+        }
         return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0);
     }
     env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.map_err(|_| unsupported(API, "書けない場所"))?;
-    Ok(Reply::Return(count))
+    Ok(Reply::Return(need))
 }

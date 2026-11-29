@@ -29,10 +29,12 @@ mod mbcs {
         assert_eq!(matches_windows(Behavior::default()), Ok(()));
     }
 
-    /// 既定の設定では、始まりの多バイトのコードページは 932 で、0x81 は先行バイト。
+    /// 既定の設定 (932) でも始まりの多バイトのコードページは 0 で、_MB_CP_ANSI にすると 932 になり、
+    /// 0x81 が先行バイトになる。
     #[test]
     fn the_default_code_page_is_japanese() {
-        assert_eq!(super::defaults::default_settings_print(MBCS, MBCS_EXIT, &["start.same_as_acp=0x00000001", "start.lead.81=0x00000004", "ansi.same_as_acp=0x00000001"]), Ok(()));
+        let lines = ["start.same_as_acp=0x00000000", "start.lead.81=0x00000000", "get=0x000003a4 errno=0x00000000", "ansi.same_as_acp=0x00000001"];
+        assert_eq!(super::defaults::default_settings_print(MBCS, MBCS_EXIT, &lines), Ok(()));
     }
 
     proptest! {

@@ -85,6 +85,7 @@ void entry(void) {
     query("exact.ansicp", 0x0409, 0x1004, 5);
     query("number.ansicp", 0x0409, 0x1004 | LOCALE_RETURN_NUMBER, 4);
     query("number.ansicp.len0", 0x0409, 0x1004 | LOCALE_RETURN_NUMBER, 0);
+    query("number.short", 0x0409, 0x1004 | LOCALE_RETURN_NUMBER, 2);
     query("number.ilanguage", 0x0411, 0x0001 | LOCALE_RETURN_NUMBER, 4);
     query("nooverride.ansicp", 0x0411, 0x1004 | LOCALE_NOUSEROVERRIDE, 32);
     put("nls: exit\r\n");
