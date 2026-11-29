@@ -181,6 +181,10 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
         if !section.contains("terminate-after") {
             report.add(NEXTEST, 1, format!("{profile} に一つの試験の上限 (slow-timeout の terminate-after) が無い"));
         }
+        // CPU の数より多く並べると、CPU を使う試験が互いを遅くする (CI で 6 つ並べて 56 秒から 99 秒)。
+        if section.contains("test-threads") {
+            report.add(NEXTEST, 1, format!("{profile} が test-threads を変えている (CPU の数のまま並べる)"));
+        }
     }
     let script = repo.text(TEST_SH);
     if !script.contains("cargo nextest run --workspace --locked --profile ci") {
@@ -241,6 +245,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("TOTAL_SECONDS=60", "TOTAL_SECONDS=")),
+        |repo| repo.edit(".config/nextest.toml", |text| text.replacen("[profile.ci]\n", "[profile.ci]\ntest-threads = 8\n", 1)),
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run --workspace --locked --profile ci", "cargo test --workspace")),
         |repo| repo.edit(TESTS_TXT, |_| String::new()),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
