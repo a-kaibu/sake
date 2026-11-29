@@ -197,6 +197,8 @@ sake::native the_command_runs_headless_like_windows
 sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
 sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
 sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_object
+sake::printf printf::any_working_host_matches_windows
+sake::printf printf::the_default_host_matches_windows
 sake::process process::any_working_host_matches_windows
 sake::process process::names_take_only_plain_file_names
 sake::process process::the_command_line_quotes_the_path_and_appends_the_arguments
@@ -256,6 +258,7 @@ sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
+sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows

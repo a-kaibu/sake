@@ -77,3 +77,5 @@ setbuf
 setvbuf
 _fileno
 _setmode
+fprintf
+vfprintf

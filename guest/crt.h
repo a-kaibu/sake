@@ -112,5 +112,10 @@ IMPORT void setbuf(FILE *stream, char *buffer);
 IMPORT int setvbuf(FILE *stream, char *buffer, int mode, size_t size);
 IMPORT int _fileno(FILE *stream);
 IMPORT int _setmode(int fd, int mode);
+typedef __builtin_va_list va_list;
+#define va_start(list, last) __builtin_va_start(list, last)
+#define va_end(list) __builtin_va_end(list)
+IMPORT int fprintf(FILE *stream, const char *format, ...);
+IMPORT int vfprintf(FILE *stream, const char *format, va_list args);
 
 #endif

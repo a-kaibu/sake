@@ -1,0 +1,359 @@
+#include "internal.h"
+
+/* ---- 書式つきの書き出し (fprintf・vfprintf) --------------------------------------------------- */
+
+/* msvcrt の _output と同じ: 印 (- + 空白 # 0)、幅と精度 (* を含む)、大きさ (h・l・I64・I32・I)、変換
+ * (d i u o x X c s p n %)。L は読み飛ばし、ll は l と同じ。知らない変換の文字はその文字を書く。数は精度の桁まで 0 を前に足し、精度が
+ * あれば 0 の印を外す。値が 0 なら # の 0x を付けない。浮動小数点数と広い文字は呼ぶ側が止める。 */
+
+#define FL_SIGN 0x0001
+#define FL_SIGNSP 0x0002
+#define FL_LEFT 0x0004
+#define FL_LEADZERO 0x0008
+#define FL_LONG 0x0010
+#define FL_SHORT 0x0020
+#define FL_SIGNED 0x0040
+#define FL_ALTERNATE 0x0080
+#define FL_NEGATIVE 0x0100
+#define FL_FORCEOCTAL 0x0200
+#define FL_I64 0x8000
+
+typedef __builtin_va_list va_list;
+#define va_start(list, last) __builtin_va_start(list, last)
+#define va_arg(list, type) __builtin_va_arg(list, type)
+#define va_end(list) __builtin_va_end(list)
+
+/* 書き出し先と、書いた文字の数 (失敗したら -1)。 */
+typedef struct {
+    FILE *stream;
+    int count;
+} Sink;
+
+static void put_one(Sink *sink, char c) {
+    if (put_char((unsigned char)c, sink->stream) == EOF) {
+        sink->count = -1;
+    } else if (sink->count >= 0) {
+        sink->count++;
+    }
+}
+
+static void put_many(Sink *sink, char c, int n) {
+    while (n-- > 0 && sink->count >= 0) {
+        put_one(sink, c);
+    }
+}
+
+static void put_text(Sink *sink, const char *text, int n) {
+    while (n-- > 0 && sink->count >= 0) {
+        put_one(sink, *text++);
+    }
+}
+
+/* 64 ビットの値を基数 (8・10・16) で割り、余りを返す (64 ビットの割り算の助けを使わない)。 */
+static unsigned int divide(unsigned long long *value, unsigned int radix) {
+    unsigned int high = (unsigned int)(*value >> 32);
+    unsigned int low = (unsigned int)*value;
+    unsigned int parts[4];
+    unsigned int rest = 0;
+    int i;
+    parts[0] = high >> 16;
+    parts[1] = high & 0xFFFFu;
+    parts[2] = low >> 16;
+    parts[3] = low & 0xFFFFu;
+    for (i = 0; i < 4; i++) {
+        unsigned int now = (rest << 16) | parts[i];
+        parts[i] = now / radix;
+        rest = now % radix;
+    }
+    *value = ((unsigned long long)((parts[0] << 16) | parts[1]) << 32) | ((parts[2] << 16) | parts[3]);
+    return rest;
+}
+
+#define OUTPUT_OK 0
+#define OUTPUT_FLOAT 1
+#define OUTPUT_WIDE 2
+
+/* format を書き出す。書いた文字の数か -1。扱わない変換に出会ったら *stop にその種類を置いて止まる。 */
+static int output(FILE *stream, const char *format, va_list args, int *stop) {
+    Sink sink;
+    char c;
+    sink.stream = stream;
+    sink.count = 0;
+    *stop = OUTPUT_OK;
+    while ((c = *format++) != 0 && sink.count >= 0) {
+        int flags = 0;
+        int width = 0;
+        int precision = -1;
+        char buffer[32];
+        char prefix[2];
+        int prefix_len = 0;
+        const char *text = buffer;
+        int text_len = 0;
+        unsigned int radix = 10;
+        int hex_add = 0;
+        if (c != '%') {
+            put_one(&sink, c);
+            continue;
+        }
+        for (;;) {
+            c = *format;
+            if (c == '-') {
+                flags |= FL_LEFT;
+            } else if (c == '+') {
+                flags |= FL_SIGN;
+            } else if (c == ' ') {
+                flags |= FL_SIGNSP;
+            } else if (c == '#') {
+                flags |= FL_ALTERNATE;
+            } else if (c == '0') {
+                flags |= FL_LEADZERO;
+            } else {
+                break;
+            }
+            format++;
+        }
+        if (*format == '*') {
+            format++;
+            width = va_arg(args, int);
+            if (width < 0) {
+                flags |= FL_LEFT;
+                width = -width;
+            }
+        } else {
+            while (*format >= '0' && *format <= '9') {
+                width = width * 10 + (*format++ - '0');
+            }
+        }
+        if (*format == '.') {
+            format++;
+            precision = 0;
+            if (*format == '*') {
+                format++;
+                precision = va_arg(args, int);
+                if (precision < 0) {
+                    precision = -1;
+                }
+            } else {
+                while (*format >= '0' && *format <= '9') {
+                    precision = precision * 10 + (*format++ - '0');
+                }
+            }
+        }
+        for (;;) {
+            c = *format;
+            if (c == 'l') {
+                flags |= FL_LONG;
+            } else if (c == 'h') {
+                flags |= FL_SHORT;
+            } else if (c == 'L') {
+                /* L は大きさの文字として読み、何も変えない。 */
+            } else if (c == 'I') {
+                if (format[1] == '6' && format[2] == '4') {
+                    flags |= FL_I64;
+                    format += 2;
+                } else if (format[1] == '3' && format[2] == '2') {
+                    flags &= ~FL_I64;
+                    format += 2;
+                } else if (format[1] != 'd' && format[1] != 'i' && format[1] != 'o' && format[1] != 'u' &&
+                           format[1] != 'x' && format[1] != 'X') {
+                    break;
+                }
+            } else if (c == 'w') {
+                *stop = OUTPUT_WIDE;
+                return sink.count;
+            } else {
+                break;
+            }
+            format++;
+        }
+        c = *format;
+        if (c == 0) {
+            break;
+        }
+        format++;
+        switch (c) {
+        case 'c':
+            if ((flags & FL_LONG) != 0) {
+                *stop = OUTPUT_WIDE;
+                return sink.count;
+            }
+            buffer[0] = (char)va_arg(args, int);
+            text_len = 1;
+            break;
+        case 'C':
+        case 'S':
+            *stop = OUTPUT_WIDE;
+            return sink.count;
+        case 's': {
+            const char *p = va_arg(args, const char *);
+            int limit = precision == -1 ? 0x7FFFFFFF : precision;
+            if ((flags & FL_LONG) != 0) {
+                *stop = OUTPUT_WIDE;
+                return sink.count;
+            }
+            if (p == NULL) {
+                p = "(null)";
+            }
+            text = p;
+            while (limit-- > 0 && *p != 0) {
+                p++;
+                text_len++;
+            }
+            break;
+        }
+        case 'n': {
+            void *at = va_arg(args, void *);
+            if ((flags & FL_SHORT) != 0) {
+                *(short *)at = (short)sink.count;
+            } else {
+                *(int *)at = sink.count;
+            }
+            continue;
+        }
+        case 'e':
+        case 'E':
+        case 'f':
+        case 'g':
+        case 'G':
+            *stop = OUTPUT_FLOAT;
+            return sink.count;
+        case 'd':
+        case 'i':
+        case 'u':
+        case 'o':
+        case 'x':
+        case 'X':
+        case 'p': {
+            unsigned long long number;
+            char *end = buffer + sizeof(buffer) - 1;
+            char *at = end;
+            if (c == 'd' || c == 'i') {
+                flags |= FL_SIGNED;
+            } else if (c == 'o') {
+                radix = 8;
+                if ((flags & FL_ALTERNATE) != 0) {
+                    flags |= FL_FORCEOCTAL;
+                }
+            } else if (c != 'u') {
+                radix = 16;
+                hex_add = c == 'x' ? 'a' - '9' - 1 : 'A' - '9' - 1;
+                if (c == 'p') {
+                    precision = 8;
+                }
+                if ((flags & FL_ALTERNATE) != 0) {
+                    prefix[0] = '0';
+                    prefix[1] = c == 'x' ? 'x' : 'X';
+                    prefix_len = 2;
+                }
+            }
+            if ((flags & FL_I64) != 0) {
+                number = va_arg(args, unsigned long long);
+            } else if ((flags & FL_SHORT) != 0) {
+                int value = va_arg(args, int);
+                number = (flags & FL_SIGNED) != 0 ? (unsigned long long)(long long)(short)value
+                                                  : (unsigned long long)(unsigned short)value;
+            } else {
+                int value = va_arg(args, int);
+                number = (flags & FL_SIGNED) != 0 ? (unsigned long long)(long long)value
+                                                  : (unsigned long long)(unsigned int)value;
+            }
+            if ((flags & FL_SIGNED) != 0 && (long long)number < 0) {
+                number = 0 - number;
+                flags |= FL_NEGATIVE;
+            }
+            if (precision < 0) {
+                precision = 1;
+            } else {
+                flags &= ~FL_LEADZERO;
+            }
+            if (number == 0) {
+                prefix_len = 0;
+            }
+            while ((precision-- > 0 || number != 0) && at > buffer) {
+                int digit = (int)divide(&number, radix) + '0';
+                if (digit > '9') {
+                    digit += hex_add;
+                }
+                *at-- = (char)digit;
+            }
+            text_len = (int)(end - at);
+            text = at + 1;
+            if ((flags & FL_FORCEOCTAL) != 0 && (text_len == 0 || *text != '0')) {
+                *at = '0';
+                text = at;
+                text_len++;
+            }
+            break;
+        }
+        default:
+            /* 知らない変換の文字は、その文字を書く。 */
+            buffer[0] = c;
+            text_len = 1;
+            break;
+        }
+        if ((flags & FL_SIGNED) != 0) {
+            if ((flags & FL_NEGATIVE) != 0) {
+                prefix[0] = '-';
+                prefix_len = 1;
+            } else if ((flags & FL_SIGN) != 0) {
+                prefix[0] = '+';
+                prefix_len = 1;
+            } else if ((flags & FL_SIGNSP) != 0) {
+                prefix[0] = ' ';
+                prefix_len = 1;
+            }
+        }
+        {
+            int padding = width - text_len - prefix_len;
+            if ((flags & (FL_LEFT | FL_LEADZERO)) == 0) {
+                put_many(&sink, ' ', padding);
+            }
+            put_text(&sink, prefix, prefix_len);
+            if ((flags & FL_LEADZERO) != 0 && (flags & FL_LEFT) == 0) {
+                put_many(&sink, '0', padding);
+            }
+            put_text(&sink, text, text_len);
+            if ((flags & FL_LEFT) != 0) {
+                put_many(&sink, ' ', padding);
+            }
+        }
+    }
+    return sink.count;
+}
+
+int vfprintf(FILE *stream, const char *format, va_list args) {
+    int result;
+    int lent;
+    int stop;
+    lock_stream(stream);
+    lent = lend_buffer(stream);
+    result = output(stream, format, args, &stop);
+    return_buffer(lent, stream);
+    unlock_stream(stream);
+    if (stop == OUTPUT_FLOAT) {
+        CrtUnsupported("vfprintf", "浮動小数点数の変換 (e・f・g)");
+    } else if (stop == OUTPUT_WIDE) {
+        CrtUnsupported("vfprintf", "広い文字の変換 (C・S・lc・ls・w)");
+    }
+    return result;
+}
+
+int fprintf(FILE *stream, const char *format, ...) {
+    va_list args;
+    int result;
+    int lent;
+    int stop;
+    va_start(args, format);
+    lock_stream(stream);
+    lent = lend_buffer(stream);
+    result = output(stream, format, args, &stop);
+    return_buffer(lent, stream);
+    unlock_stream(stream);
+    va_end(args);
+    if (stop == OUTPUT_FLOAT) {
+        CrtUnsupported("fprintf", "浮動小数点数の変換 (e・f・g)");
+    } else if (stop == OUTPUT_WIDE) {
+        CrtUnsupported("fprintf", "広い文字の変換 (C・S・lc・ls・w)");
+    }
+    return result;
+}

@@ -7,7 +7,7 @@
 use sake_guestbuild::{compile, import_library, link_dll, link_exe};
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 20] = ["headless", "exit_during_read", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87", "crt", "slots", "process", "environ", "crtstart", "seek", "stdio"];
+const GUESTS: [&str; 21] = ["headless", "exit_during_read", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87", "crt", "slots", "process", "environ", "crtstart", "seek", "stdio", "printf"];
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
 const GUEST_DLLS: [&str; 2] = ["dllbase", "dllmod"];
 /// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の

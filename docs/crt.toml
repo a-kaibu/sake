@@ -468,3 +468,15 @@ module = "msvcrt"
 name = "_setmode"
 contract = "番号を文字の形 (_O_TEXT) か二進の形 (_O_BINARY) にして前の形を返す。開いていない番号は -1 と EBADF、他の形は -1 と EINVAL。"
 verified = ["stdio.golden: setmode.binary, setmode.text, setmode.bad, setmode.bad.errno"]
+
+[[function]]
+module = "msvcrt"
+name = "fprintf"
+contract = "msvcrt の _output と同じ規則で書き、書いた文字の数 (LF は一文字) を返す。印 - + 空白 # 0、幅と精度 (* の負の幅は左寄せ、負の精度は無いのと同じ)、大きさ h・l・I64・I32・I (L は読み飛ばし、ll は l と同じ)、変換 d i u o x X p c s n %。精度があれば 0 の印を外し、値 0 の # は前置きを付けない。p は大文字の 8 桁。NULL の s は (null)。知らない変換の文字はその文字を書く。stdout と stderr が端末なら呼び出しの間だけ緩衝を借りる。浮動小数点数 (e f g) と広い文字 (C S lc ls w) は止める。"
+verified = ["printf.golden: d, d.min, u, x, o, width, neg.width, sign, prec, star, hex.zero, short, long, i64, i64.min, i32, L, p, c, s, s.null, percent, unknown, n, hn, count, lf, ll"]
+
+[[function]]
+module = "msvcrt"
+name = "vfprintf"
+contract = "fprintf と同じ規則で、引数を va_list から読む。"
+verified = ["printf.golden: vfprintf"]
