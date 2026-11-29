@@ -214,8 +214,8 @@ impl<'a> Flow<'a> {
         let mut now = wrote;
         if matches!(name.as_str(), "write" | "writeln")
             && let Some(TokenTree::Ident(first)) = tokens.first()
-                && let Some(place) = self.tracked(&first.to_string()) {
-                    self.write(place);
+                && let Some(place) = self.tracked(&first.to_string())
+                    && self.write(place) {
                     now = true;
                 }
         if self.mut_borrows(mac.tokens.clone()) {
@@ -244,8 +244,7 @@ impl<'a> Flow<'a> {
             if let (true, Some(TokenTree::Ident(field)), None) = (dot, trees.get(at.saturating_add(4)), &place.field) {
                 place.field = Some(field.to_string());
             }
-            self.write(place);
-            found = true;
+            found |= self.write(place);
         }
         found
     }

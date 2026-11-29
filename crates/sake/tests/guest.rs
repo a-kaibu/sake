@@ -13,12 +13,12 @@ mod guest {
         fn addresses_follow_wide_arithmetic(value in any::<u32>(), by in any::<u32>()) {
             let va = Va::new(value);
             prop_assert_eq!(va.get(), value);
-            let wide = u64::from(value) + u64::from(by);
-            prop_assert_eq!(u64::from(va.wrapping_add(by).get()), wide % (1 << 32));
+            let wide = u64::from(value).wrapping_add(u64::from(by));
+            prop_assert_eq!(u64::from(va.wrapping_add(by).get()), wide & 0xFFFF_FFFF);
             prop_assert_eq!(va.checked_add(by).map(Va::get), u32::try_from(wide).ok());
             prop_assert_eq!(va.kome().get(), u64::from(value));
             prop_assert_eq!(Va::from_kome(va.kome()), Some(va));
-            prop_assert_eq!(Va::from_kome(GuestAddr::new(u64::from(value) + (1 << 32))), None);
+            prop_assert_eq!(Va::from_kome(GuestAddr::new(u64::from(value) | (1 << 32))), None);
         }
 
         #[test]
@@ -34,11 +34,11 @@ mod guest {
         #[test]
         fn alignment_picks_the_nearest_multiple(value in any::<u32>(), shift in 0u32..32) {
             let align = 1u32 << shift;
-            let wide = u64::from(value).div_ceil(u64::from(align)) * u64::from(align);
-            prop_assert_eq!(align_up(value, align), u32::try_from(wide).ok());
+            let wide = u64::from(value).div_ceil(u64::from(align)).checked_mul(u64::from(align));
+            prop_assert_eq!(align_up(value, align), wide.and_then(|wide| u32::try_from(wide).ok()));
             let down = align_down(value, align);
-            prop_assert_eq!(down % align, 0);
-            prop_assert!(down <= value && value - down < align);
+            prop_assert_eq!(down & align.wrapping_sub(1), 0);
+            prop_assert!(down <= value && value.wrapping_sub(down) < align);
         }
 
         #[test]

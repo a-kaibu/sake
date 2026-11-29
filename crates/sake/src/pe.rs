@@ -168,28 +168,51 @@ pub struct Image {
 
 impl Image {
     /// イメージの大きさ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: イメージの大きさ (内容のバイト数) @test(every_guest_image_reads_the_same_as_object)
     #[must_use]
     pub fn size(&self) -> u32 {
         u32::try_from(self.contents.len()).unwrap_or(u32::MAX)
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: `at` から 2 バイトが外なら `None`
+/// - 後: `at` の 16 ビット (リトルエンディアン)
 fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
     let end = at.checked_add(2)?;
     Some(u16::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: `at` から 4 バイトが外なら `None`
+/// - 後: `at` の 32 ビット (リトルエンディアン)
 fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
     let end = at.checked_add(4)?;
     Some(u32::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
 }
 
 /// イメージの中の位置 (RVA) から 32 ビットを読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: RVA から 4 バイトがイメージの外なら `None`
+/// - 後: イメージの RVA `rva` の 32 ビット
 fn rva_u32(contents: &[u8], rva: u32) -> Option<u32> {
     u32_at(contents, host_len(rva))
 }
 
 /// イメージの中の、0 で終わる表示可能な ASCII の名前。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: イメージの外、上限の長さまでに 0 が無い、空、または表示できない ASCII を含めば `Malformed(Name)`
+/// - 後: RVA `rva` の 0 で終わる名前
+/// - 失敗: 何も変えない
 fn name_at(contents: &[u8], rva: u32) -> Result<String, PeError> {
     let bad = PeError::Malformed(Defect::Name);
     let tail = contents.get(host_len(rva)..).ok_or(bad)?;
@@ -220,6 +243,11 @@ const DIR_RELOC: usize = 5;
 const DIR_TLS: usize = 9;
 const DIR_COM: usize = 14;
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 短ければ `Truncated(OptionalHeader)`、PE32 でなければ `Unsupported`、欄が足りないかディレクトリが 16 を超えれば `Malformed(OptionalHeaderSize)`
+/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステム、スタックの予約、データディレクトリ
+/// - 失敗: 何も変えない
 fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
     let short = PeError::Truncated(Part::OptionalHeader);
     let header = bytes.get(at..at.checked_add(len).ok_or(short)?).ok_or(short)?;
@@ -251,6 +279,10 @@ fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
 }
 
 /// セクションの特性から権限を決める。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: セクションの特性の読み・書き・実行のビットの権限
 fn section_prot(characteristics: u32) -> Prot {
     Prot::NONE
         .with_if(Access::Read, characteristics & 0x4000_0000 != 0)
@@ -259,6 +291,12 @@ fn section_prot(characteristics: u32) -> Prot {
 }
 
 /// `pages` のうち、`rva` から `len` バイトにかかるページへ権限を付ける。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 範囲があふれるかページの表の外なら `None` (途中まで付けることは無い)
+/// - 後: `rva` から `len` バイトにかかるページに権限 `prot` を付ける
+/// - 変える: pages
 fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()> {
     let first = host_len(rva / PAGE);
     let end = host_len(align_up(rva.checked_add(len)?, PAGE)? / PAGE);
@@ -269,16 +307,34 @@ fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()
 }
 
 /// 実行ファイル (DLL でない PE) を解析する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない、壊れた、または扱わない形の PE (DLL を含む) なら、その理由
+/// - 後: 置く前の実行ファイルのイメージ (内容、ページの権限、再配置、import、export、TLS) @test(every_guest_image_reads_the_same_as_object)
+/// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
 pub fn parse(file: &[u8]) -> Result<Image, PeError> {
     parse_image(file, false)
 }
 
 /// DLL を解析する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない、壊れた、または扱わない形の PE (DLL でないものを含む) なら、その理由
+/// - 後: 置く前の DLL のイメージ @test(exports_are_read_by_name_ordinal_and_forward)
+/// - 失敗: 何も変えない @test(any_damaged_library_keeps_the_runtime_whole)
 pub fn parse_dll(file: &[u8]) -> Result<Image, PeError> {
     parse_image(file, true)
 }
 
 /// PE のファイルを解析する。`dll` は DLL を求めるか。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない、壊れた、扱わない形、または `dll` と DLL の印が合わなければ、その理由
+/// - 後: ヘッダとセクションを写した内容、ページの権限、ディレクトリの読み取り
+/// - 失敗: 何も変えない
 fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
     if file.get(..2) != Some(b"MZ") {
         return Err(if file.len() < 2 { PeError::Truncated(Part::DosHeader) } else { PeError::Malformed(Defect::DosMagic) });
@@ -401,6 +457,12 @@ fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
 /// TLS のディレクトリ (`rva` から `len` バイト)。指すアドレス (望む基底 `base` での仮想アドレス) は
 /// イメージの中になければならない。内容はスレッドごとにページの境から置くので、ページまでの
 /// アラインメント (Characteristics の値 13 まで) を満たす。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 短い、欄がイメージの外、または指すアドレスがイメージの外なら `Malformed(Tls)`、ページより大きいアラインメントは `Unsupported`
+/// - 後: TLS のディレクトリ (内容の始まりと終わり、番号の場所、関数の表、0 の埋め草)
+/// - 失敗: 何も変えない
 fn tls(contents: &[u8], base: u32, rva: u32, len: u32) -> Result<Tls, PeError> {
     let bad = PeError::Malformed(Defect::Tls);
     if len < 24 {
@@ -422,6 +484,11 @@ fn tls(contents: &[u8], base: u32, rva: u32, len: u32) -> Result<Tls, PeError> {
     Ok(Tls { start, end, index, callbacks, zero_fill })
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 表がイメージの外、区画の長さが違う、または場所がイメージの外なら `Malformed`、HIGHLOW と詰め物の他の種類は `Unsupported`
+/// - 後: HIGHLOW の再配置の場所 (RVA) の並び
+/// - 失敗: 何も変えない
 fn relocations(contents: &[u8], rva: u32, len: u32) -> Result<Vec<u32>, PeError> {
     let bad = PeError::Malformed(Defect::Relocation);
     let end = rva.checked_add(len).ok_or(bad)?;
@@ -459,6 +526,11 @@ fn relocations(contents: &[u8], rva: u32, len: u32) -> Result<Vec<u32>, PeError>
     Ok(places)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 記述子・名前・表がイメージの外、片方だけ 0 の記述子、または上限を超える数なら `Malformed(Import)`
+/// - 後: 記述子の順、表の順の import (モジュール、名前か序数、アドレスの表の場所)
+/// - 失敗: 何も変えない
 fn imports(contents: &[u8], rva: u32) -> Result<Vec<Import>, PeError> {
     let bad = PeError::Malformed(Defect::Import);
     let field = |at: u32, offset: u32| at.checked_add(offset).and_then(|at| rva_u32(contents, at)).ok_or(bad);

@@ -3,7 +3,6 @@ crates/sake/src/host/fake.rs
 crates/sake/src/host/mod.rs
 crates/sake/src/host/native.rs
 crates/sake/src/mem.rs
-crates/sake/src/pe.rs
 crates/sake/src/run.rs
 crates/sake/src/svc/files.rs
 crates/sake/src/trace/recorder.rs
@@ -22,7 +21,6 @@ crates/sake/src/win/mod.rs
 crates/sake/src/win/user/api.rs
 crates/sake/src/win/user/input.rs
 crates/sake/src/win/user/input_api.rs
-crates/sake/src/win/user/keys.rs
 crates/sake/src/win/user/mod.rs
 crates/sake/src/win/winmm/api.rs
 crates/sake/src/win/winmm/device.rs
