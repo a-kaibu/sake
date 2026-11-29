@@ -555,6 +555,15 @@ pub const SEHUNHANDLED_GOLDEN: &[u8] = include_bytes!("../../../guest/sehunhandl
 /// 処理されない構造化例外の縦断シナリオのゲストの終了コード (STATUS_ACCESS_VIOLATION)。
 pub const SEHUNHANDLED_EXIT: u32 = 0xC000_0005;
 
+/// 未処理の例外の関数の無い、処理されない構造化例外の縦断シナリオのゲスト (`guest/sehsearch.c`)。
+pub const SEHSEARCH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehsearch.exe"));
+
+/// 未処理の例外の関数の無い、処理されない構造化例外の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SEHSEARCH_GOLDEN: &[u8] = include_bytes!("../../../guest/sehsearch.golden");
+
+/// 未処理の例外の関数の無い、処理されない構造化例外の縦断シナリオのゲストの終了コード (STATUS_ACCESS_VIOLATION)。
+pub const SEHSEARCH_EXIT: u32 = 0xC000_0005;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

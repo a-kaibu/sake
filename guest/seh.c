@@ -18,6 +18,8 @@
 
 #define STATUS_ACCESS_VIOLATION 0xC0000005u
 
+int _fltused = 0;
+
 /* ハンドラが見た値。 */
 static ExceptionRecord seen;
 static Context context;
@@ -123,6 +125,23 @@ static void show_record(const char *what, int with_address) {
     line("  head_is_frame", head_is_frame);
 }
 
+/* CONTEXT の x87 の部分 (FloatSave) と、FXSAVE の形の拡張の部分 (ExtendedRegisters) の頭。 */
+static void show_fpu(void) {
+    line("  context.fpu.control", context.fpu.control);
+    line("  context.fpu.status", context.fpu.status);
+    line("  context.fpu.tags", context.fpu.tags);
+    line("  context.fpu.error_selector", context.fpu.error_selector);
+    line("  context.fpu.data_selector", context.fpu.data_selector);
+    line("  context.fpu.cr0_npx", context.fpu.cr0_npx);
+    line("  context.fx.control", *(unsigned short *)(context.extended + 0));
+    line("  context.fx.status", *(unsigned short *)(context.extended + 2));
+    line("  context.fx.tags", context.extended[4]);
+    line("  context.fx.opcode", *(unsigned short *)(context.extended + 6));
+    line("  context.fx.selectors", *(DWORD *)(context.extended + 12));
+    line("  context.mxcsr", *(DWORD *)(context.extended + 24));
+    line("  context.mxcsr_mask", *(DWORD *)(context.extended + 28));
+}
+
 static void show_context(void) {
     line("  context.flags", context.flags);
     line("  context.edi", context.edi);
@@ -140,11 +159,30 @@ static void show_context(void) {
     line("  context.es", context.es);
     line("  context.fs", context.fs);
     line("  context.gs", context.gs);
-    line("  context.fpu.control", context.fpu.control & 0xFFFFu);
-    line("  context.fpu.status", context.fpu.status & 0xFFFFu);
-    line("  context.fpu.tags", context.fpu.tags & 0xFFFFu);
-    line("  context.fpu.cr0_npx", context.fpu.cr0_npx);
-    line("  context.mxcsr", *(DWORD *)(context.extended + 24));
+    show_fpu();
+    for (int i = 0; i < 6; i++) {
+        line("  context.dr", context.dr[i]);
+    }
+}
+
+/* 待つ x87 の例外 (#MF): ハンドラが FloatSave の状態語の例外を消して続けると、状態語はどうなるか。 */
+extern char wait_at[], wait_end[];
+static DWORD wait_eip;
+
+static int __cdecl on_wait(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
+    (void)dispatcher;
+    wait_eip = ctx->eip == (DWORD)wait_at ? 1u : 0u;
+    ctx->fpu.status &= ~0x80BFu;
+    return keep(record, frame, ctx, (DWORD)wait_end);
+}
+
+static __attribute__((noinline)) void do_wait(void) {
+    unsigned short control = 0x037B;
+    float zero = 0.0f;
+    unsigned short status;
+    __asm__ volatile("fninit\n\tfldcw %1\n\tfld1\n\tfdivs %2\n\t_wait_at:\n\tfwait\n\t_wait_end:\n\tfnstsw %0" : "=m"(status) : "m"(control), "m"(zero) : "memory");
+    line("wait.status_after", status);
+    __asm__ volatile("fninit");
 }
 
 /* 内側は探し続け、外側が処理する。 */
@@ -298,6 +336,12 @@ void entry(void) {
     attempt(&frame, on_divide, do_divide);
     show_record("divide", 0);
     line("  address_at_div", seen.address == (void *)divide_at ? 1u : 0u);
+
+    attempt(&frame, on_wait, do_wait);
+    show_record("wait", 0);
+    line("  address_at_wait", seen.address == (void *)wait_at ? 1u : 0u);
+    line("  eip_at_wait", wait_eip);
+    show_fpu();
 
     order = 0;
     attempt(&frame, on_outer, inner_body);

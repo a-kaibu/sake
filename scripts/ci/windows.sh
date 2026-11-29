@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # 実機と比べるゲスト。guest/ の全ての .golden がここにある (sake-lint の golden-on-windows)。
-guests=(headless window gdi audio input gui ddraw compute tls critsec dll x87 crt slots process environ crtstart seek cp932 stdio printf threadexit jump locale locks atof signal abort amsgexit modules mutex clock dynamic mmtimer image owndc keyboard acp mbcs nls version frame sdlwindow screen cursor joystick heap semaphore track capture calendar tangent folders wavetext mfstack mfinvalid mfzero mfdenormal mfoverflow mfunderflow mfinexact seh sehunhandled)
+guests=(headless window gdi audio input gui ddraw compute tls critsec dll x87 crt slots process environ crtstart seek cp932 stdio printf threadexit jump locale locks atof signal abort amsgexit modules mutex clock dynamic mmtimer image owndc keyboard acp mbcs nls version frame sdlwindow screen cursor joystick heap semaphore track capture calendar tangent folders wavetext mfstack mfinvalid mfzero mfdenormal mfoverflow mfunderflow mfinexact seh sehunhandled sehsearch)
 # sake (実ホスト) へ渡すゲストごとの設定。CI の Windows には仮想の音声装置を入れる
 # (scripts/ci/audio-device.ps1) ので、どのゲストも既定の設定 (仮想の装置が一つ) で比べる。
 # CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは
@@ -19,7 +19,7 @@ guests=(headless window gdi audio input gui ddraw compute tls critsec dll x87 cr
 declare -A options=([acp]="--codepage 1252" [mbcs]="--codepage 1252" [nls]="--codepage 1252" [version]="--codepage 1252" [frame]="--codepage 1252" [sdlwindow]="--codepage 1252" [screen]="--codepage 1252" [cursor]="--codepage 1252" [joystick]="--codepage 1252" [heap]="--codepage 1252" [semaphore]="--codepage 1252" [track]="--codepage 1252" [capture]="--codepage 1252" [calendar]="--codepage 1252" [tangent]="--codepage 1252" [folders]="--codepage 1252" [wavetext]="--codepage 1252")
 # 42 以外の終了コードで終わるゲスト (abort は 3、_amsg_exit は 255、mf* は処理されなかった x87 の例外の
 # 番号 STATUS_FLOAT_*)。
-declare -A exits=([abort]=3 [amsgexit]=255 [mfstack]=3221225618 [mfinvalid]=3221225616 [mfzero]=3221225614 [mfdenormal]=3221225616 [mfoverflow]=3221225617 [mfunderflow]=3221225619 [mfinexact]=3221225615 [sehunhandled]=3221225477)
+declare -A exits=([abort]=3 [amsgexit]=255 [mfstack]=3221225618 [mfinvalid]=3221225616 [mfzero]=3221225614 [mfdenormal]=3221225616 [mfoverflow]=3221225617 [mfunderflow]=3221225619 [mfinexact]=3221225615 [sehunhandled]=3221225477 [sehsearch]=3221225477)
 
 out="target/guest"
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
