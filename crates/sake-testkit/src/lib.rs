@@ -228,6 +228,15 @@ pub const CRT_GOLDEN: &[u8] = include_bytes!("../../../guest/crt.golden");
 /// C のランタイムの縦断シナリオのゲストの終了コード。
 pub const CRT_EXIT: u32 = 42;
 
+/// コードページ 932 の縦断シナリオのゲスト (`guest/cp932.c`)。
+pub const CP932: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/cp932.exe"));
+
+/// コードページ 932 の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const CP932_GOLDEN: &[u8] = include_bytes!("../../../guest/cp932.golden");
+
+/// コードページ 932 の縦断シナリオのゲストの終了コード。
+pub const CP932_EXIT: u32 = 42;
+
 /// DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。
 pub const DLL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dll.exe"));
 

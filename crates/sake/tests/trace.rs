@@ -285,7 +285,8 @@ fn sources(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>)
 fn the_build_identity_names_the_sources_it_was_built_from() {
     use sha2::{Digest, Sha256};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
-    let mut files = vec!["Cargo.toml".to_owned(), "Cargo.lock".to_owned()];
+    // コードページの表を作る Windows 実機の出力と、それを読む build script も含める。
+    let mut files = vec!["Cargo.toml".to_owned(), "Cargo.lock".to_owned(), "guest/cp932.golden".to_owned(), "crates/sake/build/cp932.rs".to_owned()];
     for entry in std::fs::read_dir(root.join("crates")).unwrap() {
         let dir = entry.unwrap().path();
         let name = dir.file_name().unwrap().to_str().unwrap().to_owned();

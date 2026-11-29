@@ -335,6 +335,8 @@ pub struct Func {
     pub receiver: Receiver,
     /// 引数 (名前と、型の最後の名前と、`&mut` か)。
     pub params: Vec<(String, String, bool)>,
+    /// 共有の参照 (`&T`) で受け取る引数の名前。そこへ渡したものは、呼んだ関数の中で変わらない。
+    pub shared_params: BTreeSet<String>,
     /// `Result` を返すか。
     pub result: bool,
     /// `Option` を返すか。
@@ -398,17 +400,18 @@ pub struct Funcs {
 }
 
 /// 標準ライブラリの、受け手を変えるメソッド。
-const STD_UNIQUE: [&str; 52] = [
+const STD_UNIQUE: [&str; 53] = [
     "push", "push_back", "push_front", "pop", "pop_back", "pop_front", "insert", "remove", "clear", "extend", "extend_from_slice",
     "truncate", "retain", "retain_mut", "sort", "sort_by", "sort_by_key", "sort_unstable", "sort_unstable_by", "sort_unstable_by_key",
     "dedup", "drain", "append", "split_off", "swap", "swap_remove", "get_mut", "iter_mut", "values_mut", "last_mut", "first_mut",
     "entry", "take", "replace", "copy_from_slice", "clone_from_slice", "fill", "reverse", "rotate_left", "rotate_right", "resize",
     "reserve", "try_reserve", "try_reserve_exact", "reserve_exact", "shrink_to_fit", "as_mut", "as_mut_slice", "chunks_mut",
-    "split_at_mut", "get_or_insert_with", "make_contiguous",
+    "split_at_mut", "get_or_insert", "get_or_insert_with", "make_contiguous",
 ];
 
-/// 標準ライブラリの、書き換えられる参照を貸すだけで、それ自身は書き込まないメソッド。
-const STD_LENDS: [&str; 10] = ["get_mut", "iter_mut", "values_mut", "last_mut", "first_mut", "as_mut", "as_mut_slice", "chunks_mut", "split_at_mut", "borrow_mut"];
+/// 標準ライブラリの、書き換えられる参照を貸すだけのメソッド。`get_or_insert` は空きなら初めの値を
+/// 入れてから貸す (入れることは貸す先を用意することで、貸す関数の中の書き込みとは数えない)。
+const STD_LENDS: [&str; 12] = ["get_or_insert", "get_or_insert_with", "get_mut", "iter_mut", "values_mut", "last_mut", "first_mut", "as_mut", "as_mut_slice", "chunks_mut", "split_at_mut", "borrow_mut"];
 
 /// `&self` のままで中身を変えるメソッド (内側の可変性)。
 const INTERIOR: [&str; 13] = [

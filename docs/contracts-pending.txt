@@ -1,15 +1,4 @@
 # まだ契約を書き終えていないファイル。sake-lint の contracts が、書き終えたファイルを外すよう求める (減るだけの一覧)。
-crates/sake-cpu/src/alu.rs
-crates/sake-cpu/src/decode.rs
-crates/sake-cpu/src/decode/one_byte.rs
-crates/sake-cpu/src/decode/two_byte.rs
-crates/sake-cpu/src/decode/x87.rs
-crates/sake-cpu/src/exec.rs
-crates/sake-cpu/src/exec/execute.rs
-crates/sake-cpu/src/exec/ops.rs
-crates/sake-cpu/src/exec/x87.rs
-crates/sake-cpu/src/inst.rs
-crates/sake-cpu/src/inst/x87.rs
 crates/sake-node/src/engine.rs
 crates/sake-node/src/exports.rs
 crates/sake-node/src/host.rs

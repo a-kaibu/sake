@@ -105,6 +105,22 @@ shown = "試験のゲスト (実行ファイル 12、DLL 2) の全ての項目�
 not_shown = "object が読めない表 (一つのセクションに収まらない import・export) と、object が拒むヘッダ (NumberOfRvaAndSizes が 0 など) は壊した列では比べない。大きさ 0 のデータディレクトリを無いものとする扱いと、配置した後の振る舞いは Windows 実機の出力 (guest/*.golden) が確かめる。"
 
 [[invariant]]
+id = "CP-1"
+statement = "コードページ 932 の変換 (MultiByteToWideChar・WideCharToMultiByte・IsDBCSLeadByteEx・GetCPInfo) は Windows 実機の出力から作った表だけで決まる。フラグ無しの 932 から UTF-16 への変換はどのバイト列でも失敗せず、MB_ERR_INVALID_CHARS で変換できる列はフラグ無しと同じになる。WC_NO_BEST_FIT_CHARS で既定の文字にならない一文字は、フラグ無しの変換で同じ一文字へ戻る。"
+owner = "crates/sake/src/win/codepage/cp932.rs"
+types = "表は build.rs が guest/cp932.golden から作る生成物で、Single・Pair・Loose・Encoded の型が一つのバイト・組・変換できない組の扱い・一文字の結果の形を限る (lint codepage-measured が手書きの表を拒む)。"
+tests = [
+    "crates/sake/tests/cp932.rs::the_default_host_matches_windows",
+    "crates/sake/tests/cp932.rs::any_bytes_decode_and_strict_agrees_when_it_succeeds",
+    "crates/sake/tests/cp932.rs::every_strict_encoding_decodes_back",
+    "crates/sake/tests/cp932.rs::decoding_agrees_with_whatwg_except_for_the_replacement",
+    "crates/sake/tests/cp932.rs::encoding_agrees_with_whatwg_except_for_the_known_points",
+]
+proofs = []
+shown = "実機の出力の全体 (1 バイトの全て、先頭のバイトと続きのバイトの全ての組、UTF-16 の全ての一文字、フラグの効き目、関数の約束) を sake の偽のホストと実ホストが同じに書く。WHATWG の Shift_JIS (encoding_rs) とは、変換できる列の読み方が全て同じで、違いは置き換えの文字と 1887 文字の符号化 (私用領域 1884 と U+00A5・U+203E・U+2212) だけ。"
+not_shown = "932 以外のコードページの変換と既定のコードページの名前 (CP_ACP など) は扱わない。3 バイト以上の列は、測った 12 の列と、一文字ずつ進む実装の形で確かめる。"
+
+[[invariant]]
 id = "IO-1"
 statement = "ゲストから見える I/O の結果は、ホストの遅れ・短い転送・重複した通知・実行の速さに依らない。一つの要求は一度だけ終わる。"
 owner = "crates/sake/src/run.rs"

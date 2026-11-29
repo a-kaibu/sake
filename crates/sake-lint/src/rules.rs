@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, com, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis, arch, codepage, com, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -334,19 +334,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("owner = \"crates/sake/src/run.rs\"", "owner = \"crates/sake/src/gone.rs\"", 1)),
         ],
     },
-    Rule {
-        id: "test-budget",
-        about: "試験は一つずつの上限と全体の予算の下で動き、docs/tests.txt の試験が全て実在する (走った試験の集まりとの照合は scripts/ci/test.sh)",
-        check: scope::test_budget,
-        breaks: &[
-            |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
-            |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("TOTAL_SECONDS=60", "TOTAL_SECONDS=")),
-            |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run --workspace --locked --profile ci", "cargo test --workspace")),
-            |repo| repo.edit(scope::TESTS_TXT, |_| String::new()),
-            |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
-            |repo| repo.edit(scope::TESTS_TXT, |text| format!("zzz last\n{text}")),
-        ],
-    },
+    scope::TEST_BUDGET,
     Rule {
         id: "file-size",
         about: "Rust のファイルのコードは 500 行まで。超えるものは docs/exceptions.toml に理由を書く",
@@ -402,6 +390,7 @@ pub const RULES: &[Rule] = &[
     },
     apis::RULE,
     typed::RULE,
+    codepage::RULE,
     Rule {
         id: "com-vtables",
         about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",

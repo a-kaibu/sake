@@ -15,7 +15,7 @@ use core::fmt::Write;
 
 use sake_cpu::{Reg, Width};
 
-use super::{Shape, expr, input_name};
+use super::{CHECK, Shape, expr, input_name};
 use crate::ir::{Block, Effect, Input, Node};
 
 fn predicate(effect: Effect) -> String {
@@ -167,6 +167,7 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
         out.push_str(&alloc::format!("\n  (and adone{i} (distinct (select am{} probe) (select bm{} probe)))", x.end, y.end));
     }
     out.push_str("\n  (distinct afault bfault)\n  (distinct aaccess baccess)");
-    out.push_str("))\n(check-sat)\n");
+    out.push_str("))\n");
+    out.push_str(CHECK);
     Ok(out)
 }

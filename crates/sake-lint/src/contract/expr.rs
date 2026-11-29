@@ -256,18 +256,18 @@ impl<'a> Flow<'a> {
                 self.lending_now = self.lending_call(expr);
                 let method = call.method.to_string();
                 let on_self = matches!(&*call.receiver, syn::Expr::Path(path) if path.path.is_ident("self"));
-                let receiver = if on_self { self.tracked("self") } else { self.root(&call.receiver) };
+                let receiver = if on_self { self.tracked("self") } else { self.passed_root(&call.receiver) };
                 match self.callee_of(expr) {
                     Some(callee) if self.frame_places_of(callee).is_some() => {
                         let args: Vec<(String, Option<Place>)> =
-                            callee.params.iter().zip(call.args.iter()).map(|((name, _, _), arg)| (name.clone(), self.root(arg))).collect();
+                            callee.params.iter().zip(call.args.iter()).map(|((name, _, _), arg)| (name.clone(), self.passed_root(arg))).collect();
                         self.callee_writes(callee, receiver, &args);
                     }
                     Some(callee) => {
                         if let (Receiver::Unique, Some(place)) = (callee.receiver, receiver) {
                             self.write(place);
                         }
-                        self.passed(call.args.iter());
+                        self.passed_to(callee, call.args.iter());
                     }
                     None => {
                         if let Some(place) = receiver {
@@ -293,13 +293,17 @@ impl<'a> Flow<'a> {
             }
             syn::Expr::Call(call) => match self.callee_of(expr) {
                 Some(callee) if self.frame_places_of(callee).is_some() => {
-                    let roots: Vec<Option<Place>> = call.args.iter().map(|arg| self.root(arg)).collect();
+                    let roots: Vec<Option<Place>> = call.args.iter().map(|arg| self.passed_root(arg)).collect();
                     let (receiver, rest) = match callee.receiver {
                         Receiver::None => (None, roots.as_slice()),
                         Receiver::Shared | Receiver::Unique | Receiver::Value => (roots.first().cloned().flatten(), roots.get(1..).unwrap_or(&[])),
                     };
                     let args: Vec<(String, Option<Place>)> = callee.params.iter().zip(rest.iter()).map(|((name, _, _), root)| (name.clone(), root.clone())).collect();
                     self.callee_writes(callee, receiver, &args);
+                }
+                // 契約はあるが「変える」の無い関数: `&mut` で受け取る引数に渡したものだけが変わりうる。
+                Some(callee) if callee.receiver == Receiver::None => {
+                    self.passed_to(callee, call.args.iter());
                 }
                 Some(_) | None => {
                     // 貸す関数の中で `Some(r)` などに包むのは、呼んだ側へ貸すためである。
@@ -319,6 +323,13 @@ impl<'a> Flow<'a> {
         // 貸すだけの呼び出しは、失敗の経路では書き込みとしない。
         let lent = core::mem::replace(&mut self.lending_now, false);
         !lent && self.writes.len() > before
+    }
+
+    /// 呼んだ関数 `callee` の、共有の参照 (`&T`) で受け取る引数に渡したものを除いて、[`Flow::passed`] と
+    /// 同じく数える (共有の参照に渡したものは、呼んだ関数の中で変わらない)。
+    pub(super) fn passed_to<'e>(&mut self, callee: &Func, args: impl Iterator<Item = &'e syn::Expr>) -> bool {
+        let kept: Vec<&syn::Expr> = callee.params.iter().zip(args).filter(|((name, _, _), _)| !callee.shared_params.contains(name)).map(|(_, arg)| arg).collect();
+        self.passed(kept.into_iter())
     }
 
     /// 引数として渡した `&mut` の引数や `self` を書き込みとして数える。

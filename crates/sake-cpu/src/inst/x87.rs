@@ -48,6 +48,11 @@ pub enum Arith {
 impl Arith {
     /// 命令の中の 3 ビットの番号 (0 足し算、1 掛け算、4 引き算、5 逆の引き算、6 割り算、7 逆の割り算)。
     /// 2・3 (比べる) なら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 番号 `bits & 7` が 2・3 (比べる) なら `None`
+    /// - 後: 番号 `bits & 7` の演算 (0 足し算、1 掛け算、4 引き算、5 逆の引き算、6 割り算、7 逆の割り算) @test(any_bytes_agree_with_iced)
     #[must_use]
     pub const fn from_bits(bits: u8) -> Option<Arith> {
         match bits & 7 {
@@ -62,6 +67,10 @@ impl Arith {
     }
 
     /// 向きを入れ替えた演算 (`ST(i) op ST(0)` の形で、ST(i) を左に置く)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 向きを入れ替えた演算 (足し算・掛け算はそのまま、引き算と割り算は逆の形と入れ替える) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub const fn reversed(self) -> Arith {
         match self {
@@ -242,6 +251,10 @@ pub enum X87 {
 
 impl X87 {
     /// 待つ命令か (始める前に、隠していない例外が待っていれば #MF を起こす)。FN* の制御の命令は待たない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 始める前に隠していない例外の待ちを見る命令か (FN* の制御の命令と 387 以後の何もしない命令は見ない) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub const fn waits(self) -> bool {
         match self {
@@ -270,6 +283,10 @@ impl X87 {
     }
 
     /// 制御の命令か (最後の命令の場所 = FIP を書き換えない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 制御の命令か (FIP を書き換えない: 状態語・制御語・環境の出し入れ、FNINIT・FNCLEX・FWAIT・何もしない旧い命令) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub const fn control(self) -> bool {
         match self {

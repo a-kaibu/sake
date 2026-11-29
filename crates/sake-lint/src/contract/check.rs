@@ -401,6 +401,12 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
         |repo| repo.append("crates/sake-ssa/src/lift.rs", "impl Regs {\n    /// 消す。\n    ///\n    /// # 契約\n    /// - 前: なし\n    /// - 後: 0\n    /// - 変える: self.eax\n    fn wipe(&mut self) { self.regs = [Value(0); 8]; }\n}"),
         // 篩型の仕様 (`flux_rs::spec`) を消したのに @flux を残す。
         |repo| repo.edit("crates/sake-cpu/src/state.rs", |text| text.replacen("    #[flux_rs::spec(fn(Self) -> u32{v: v == 8 || v == 16 || v == 32})]\n", "", 1)),
-        // 文書を消す。
+        // 共有の参照の欄 (`&[u8]`) は書き換えられないのに「変える」に挙げる。
+    |repo| repo.append("crates/sake-cpu/src/alu.rs", "struct Peek<'a> { bytes: &'a [u8], at: usize }\nimpl Peek<'_> {\n    /// 進める。\n    ///\n    /// # 契約\n    /// - 前: なし\n    /// - 後: 一つ進む\n    /// - 変える: self.at, self.bytes\n    fn step(&mut self) -> u8 { let byte = self.bytes.get(self.at).copied().unwrap_or(0); self.at = self.at.wrapping_add(1); byte }\n}"),
+    // `get_or_insert` で入れて貸す関数の「変える」から、貸す先を外す。
+    |repo| repo.edit("crates/sake-cpu/src/exec/x87.rs", |text| text.replacen("    /// - 変える: self.fpu\n", "", 1)),
+    // 貸す呼び出しの結果 (`self.fpu().pop()`) を変える関数の「変える」から、貸す先を外す。
+    |repo| repo.edit("crates/sake-cpu/src/exec/x87.rs", |text| text.replacen("/// - 変える: raised.c1, raised.flags, self.fpu, self.next\n", "/// - 変える: raised.c1, raised.flags, self.next\n", 1)),
+    // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

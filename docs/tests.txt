@@ -133,6 +133,11 @@ sake::compat compat::broken_documents_are_refused_with_the_reason
 sake::compat compat::other_executables_are_not_targets
 sake::compat compat::profiles_survive_writing_and_reading
 sake::compat compat::the_command_applies_profiles_only_to_their_target
+sake::cp932 cp932::any_bytes_decode_and_strict_agrees_when_it_succeeds
+sake::cp932 cp932::decoding_agrees_with_whatwg_except_for_the_replacement
+sake::cp932 cp932::encoding_agrees_with_whatwg_except_for_the_known_points
+sake::cp932 cp932::every_strict_encoding_decodes_back
+sake::cp932 cp932::the_default_host_matches_windows
 sake::critsec critsec::a_single_thread_matches_the_model
 sake::critsec critsec::an_uninitialized_section_is_unsupported
 sake::critsec critsec::any_working_host_matches_windows

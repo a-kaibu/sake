@@ -99,6 +99,20 @@ pub(super) fn compare(block: &Block, case: &Case) -> Result<(), String> {
 
 /// z3 に問いを渡し、答えを行ごとに返す。
 pub(super) fn z3(queries: &[String]) -> Vec<String> {
+    // 問いは互いに独立 (一つずつ `(reset)` する) なので、CPU の数に分けて別々の z3 に並べて解かせ、
+    // 答えを問いの順に繋ぐ。
+    let workers = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
+    let size = queries.len().div_ceil(workers).max(1);
+    let answers: Vec<String> = std::thread::scope(|scope| {
+        let solving: Vec<_> = queries.chunks(size).map(|chunk| scope.spawn(|| z3_one(chunk))).collect();
+        solving.into_iter().flat_map(|solver| solver.join().unwrap()).collect()
+    });
+    assert!(answers.iter().all(|answer| answer == "sat" || answer == "unsat"), "z3 が問いを読めない: {answers:?}");
+    answers
+}
+
+/// 一つの z3 に `queries` を順に解かせた答え。
+fn z3_one(queries: &[String]) -> Vec<String> {
     let mut child = Command::new("z3")
         .arg("-in")
         .stdin(Stdio::piped())
@@ -114,9 +128,7 @@ pub(super) fn z3(queries: &[String]) -> Vec<String> {
     }
     let output = child.wait_with_output().unwrap();
     assert!(output.status.success(), "z3 が失敗した: {}", String::from_utf8_lossy(&output.stdout));
-    let answers: Vec<String> = String::from_utf8(output.stdout).unwrap().lines().map(str::to_owned).collect();
-    assert!(answers.iter().all(|answer| answer == "sat" || answer == "unsat"), "z3 が問いを読めない: {answers:?}");
-    answers
+    String::from_utf8(output.stdout).unwrap().lines().map(str::to_owned).collect()
 }
 
 /// スタックの枠を読み書きする命令の列 (同じ番地の読み出しと、重なる・重ならない書き込みが多い)。

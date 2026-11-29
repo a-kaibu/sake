@@ -3,6 +3,18 @@
 use super::*;
 
 /// 型の名前 (パスの最後の要素。参照と括弧を外す)。
+/// 欄の型の名前。共有の参照 (`&T`) の欄は `&` を頭に付ける: その欄を通しては、内側の可変性でしか
+/// 書き換えられない。
+pub(super) fn field_type(ty: &syn::Type) -> String {
+    match ty {
+        syn::Type::Reference(reference) if reference.mutability.is_none() => format!("&{}", last_name(&reference.elem)),
+        syn::Type::Array(_) | syn::Type::BareFn(_) | syn::Type::Group(_) | syn::Type::ImplTrait(_) | syn::Type::Infer(_)
+        | syn::Type::Macro(_) | syn::Type::Never(_) | syn::Type::Paren(_) | syn::Type::Path(_) | syn::Type::Ptr(_)
+        | syn::Type::Reference(_) | syn::Type::Slice(_) | syn::Type::TraitObject(_) | syn::Type::Tuple(_)
+        | syn::Type::Verbatim(_) | _ => last_name(ty),
+    }
+}
+
 pub(super) fn last_name(ty: &syn::Type) -> String {
     match ty {
         syn::Type::Path(path) => path.path.segments.last().map(|segment| segment.ident.to_string()).unwrap_or_default(),
@@ -104,6 +116,12 @@ pub(super) fn constructor(func: &syn::Expr) -> bool {
 }
 
 /// 篩型の仕様の本文。
+/// 一つだけのもの。無いか二つ以上なら `None`。
+fn only<'a>(mut found: impl Iterator<Item = &'a Func>) -> Option<&'a Func> {
+    let first = found.next()?;
+    found.next().is_none().then_some(first)
+}
+
 /// ファイル `path` の crate の名前 (`crates/<名前>/` の名前。外なら空)。
 pub(super) fn crate_of(path: &str) -> &str {
     path.strip_prefix("crates/").and_then(|rest| rest.split('/').next()).unwrap_or("")
@@ -171,6 +189,7 @@ impl Collect<'_> {
     pub(super) fn push(&mut self, sig: &syn::Signature, attrs: &[syn::Attribute], vis: &syn::Visibility, body: Option<&syn::Block>) {
         let mut receiver = Receiver::None;
         let mut params = Vec::new();
+        let mut shared_params = BTreeSet::new();
         for input in &sig.inputs {
             match input {
                 syn::FnArg::Receiver(taken) => {
@@ -196,6 +215,9 @@ impl Collect<'_> {
                             | syn::Pat::Type(_) | syn::Pat::Verbatim(_) | syn::Pat::Wild(_) | _ => String::new(),
                     };
                     let unique = matches!(&*typed.ty, syn::Type::Reference(reference) if reference.mutability.is_some());
+                    if matches!(&*typed.ty, syn::Type::Reference(reference) if reference.mutability.is_none()) {
+                        shared_params.insert(name.clone());
+                    }
                     params.push((name, last_name(&typed.ty), unique));
                 }
             }
@@ -213,6 +235,7 @@ impl Collect<'_> {
             public,
             receiver,
             params,
+            shared_params,
             result: returns(&sig.output, "Result"),
             option: returns(&sig.output, "Option"),
             lends: lends(&sig.output),
@@ -255,7 +278,7 @@ impl<'ast> Visit<'ast> for Collect<'_> {
         let fields = node
             .fields
             .iter()
-            .filter_map(|field| Some((field.ident.as_ref()?.to_string(), last_name(&field.ty))))
+            .filter_map(|field| Some((field.ident.as_ref()?.to_string(), field_type(&field.ty))))
             .collect();
         self.fields.insert(scoped(self.path, &node.ident.to_string()), fields);
     }
@@ -347,13 +370,14 @@ impl Funcs {
         })
     }
 
+    /// `path` (ファイル) から呼んだ関数 `name`。同じファイルのものを先に探し、無ければ同じ crate に一つだけの
+    /// もの、それも無ければ全体に一つだけのものを使う。
     pub(super) fn free(&self, path: &str, name: &str) -> Option<&Func> {
-        let same_file = self.funcs.iter().find(|func| func.owner == Owner::Free && func.name == name && func.path == path);
-        same_file.or_else(|| {
-            let mut found = self.funcs.iter().filter(|func| func.owner == Owner::Free && func.name == name);
-            let first = found.next()?;
-            found.next().is_none().then_some(first)
-        })
+        let named = || self.funcs.iter().filter(move |func| func.owner == Owner::Free && func.name == name);
+        named()
+            .find(|func| func.path == path)
+            .or_else(|| only(named().filter(|func| crate_of(&func.path) == crate_of(path))))
+            .or_else(|| only(named()))
     }
 
     pub(super) fn unique_methods(&self) -> BTreeSet<String> {

@@ -41,6 +41,10 @@ impl WinError {
     pub const OPERATION_ABORTED: WinError = WinError(995);
     /// ERROR_NOACCESS
     pub const NOACCESS: WinError = WinError(998);
+    /// ERROR_INVALID_FLAGS
+    pub const INVALID_FLAGS: WinError = WinError(1004);
+    /// ERROR_NO_UNICODE_TRANSLATION
+    pub const NO_UNICODE_TRANSLATION: WinError = WinError(1113);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
     /// ERROR_CANNOT_FIND_WND_CLASS

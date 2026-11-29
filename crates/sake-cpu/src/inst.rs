@@ -72,6 +72,10 @@ pub enum Alu {
 
 impl Alu {
     /// 命令の中の 3 ビットの番号から決める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(any_bytes_agree_with_iced)
     #[must_use]
     pub const fn from_bits(bits: u8) -> Alu {
         match bits & 7 {
@@ -209,6 +213,10 @@ pub enum Rep {
 
 impl StrOp {
     /// 回ごとに (ESI, EDI) を進めるか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 回ごとに (ESI, EDI) を進めるか (MOVS・CMPS は両方、STOS・SCAS は EDI だけ、LODS は ESI だけ) @test(the_reference_interpreter_matches_the_real_cpu)
     #[must_use]
     pub const fn pointers(self) -> (bool, bool) {
         match self {
@@ -220,6 +228,11 @@ impl StrOp {
 
     /// 繰り返しを続けるための ZF の値 (ECX が 0 でないことに加えて)。比べる命令の REP なら 1、
     /// REPNE なら 0。それ以外は ZF を見ない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 比べる命令でないか、繰り返さないなら `None` (ZF を見ない)
+    /// - 後: 繰り返しを続けるための ZF の値 (比べる命令の REP なら 1、REPNE なら 0) @test(the_reference_interpreter_matches_the_real_cpu)
     #[must_use]
     pub const fn repeat_while(self, rep: Rep) -> Option<bool> {
         match (self, rep) {
