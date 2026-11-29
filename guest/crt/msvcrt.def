@@ -95,3 +95,4 @@ signal
 raise
 abort
 _amsg_exit
+time

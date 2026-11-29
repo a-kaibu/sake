@@ -36,6 +36,10 @@ impl<T: Clock + ?Sized> Clock for &mut T {
         (**self).now()
     }
 
+    fn wall(&mut self) -> super::WallClock {
+        (**self).wall()
+    }
+
     fn sleep_until(&mut self, at: Instant) {
         (**self).sleep_until(at);
     }

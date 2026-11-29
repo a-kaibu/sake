@@ -250,7 +250,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     fn env(&mut self) -> Env<'_> {
-        Env { kernel: &mut self.kernel, backings: &mut self.backings, storage: &mut self.host, outgoing: &mut self.outgoing, outputs: &mut self.outputs }
+        Env { kernel: &mut self.kernel, backings: &mut self.backings, host: &mut self.host, outgoing: &mut self.outgoing, outputs: &mut self.outputs }
     }
 
     /// kome の時刻をホストの時刻まで進める。期限が残れば、Effect を処理してから続きを進める。

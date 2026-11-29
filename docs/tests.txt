@@ -46,6 +46,7 @@ sake-lint::weekly_report missing_empty_or_failed_results_are_reported
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
 sake-node::node node::the_audio_scenario_on_node_matches_windows
+sake-node::node node::the_clock_scenario_on_node_matches_windows
 sake-node::node node::the_compute_scenario_on_node_matches_windows
 sake-node::node node::the_ddraw_scenario_on_node_matches_windows
 sake-node::node node::the_gdi_scenario_on_node_matches_windows
@@ -135,6 +136,8 @@ sake::audio audio::pulling_does_not_allocate
 sake::audio audio::the_audio_scenario_matches_windows
 sake::audio audio::the_device_follows_the_clock
 sake::audio audio::the_ring_is_a_bounded_queue
+sake::clock clock::any_working_host_matches_windows
+sake::clock clock::the_default_host_matches_windows
 sake::compat compat::an_applied_profile_runs_like_the_setting_itself
 sake::compat compat::broken_documents_are_refused_with_the_reason
 sake::compat compat::other_executables_are_not_targets
@@ -269,6 +272,7 @@ sake::trace a_halting_host_is_recorded_and_replayed
 sake::trace a_minimized_run_keeps_its_end
 sake::trace a_minimized_run_keeps_the_chosen_output
 sake::trace a_removed_event_is_found
+sake::trace a_run_that_reads_the_wall_clock_is_recorded_and_replayed
 sake::trace another_image_or_setting_or_runtime_is_refused
 sake::trace any_recorded_run_replays_the_same
 sake::trace any_text_is_read_or_refused
@@ -285,6 +289,7 @@ sake::translated translated::the_abort_scenario_translated_matches_windows
 sake::translated translated::the_amsgexit_scenario_translated_matches_windows
 sake::translated translated::the_atof_scenario_translated_matches_windows
 sake::translated translated::the_audio_scenario_translated_matches_windows
+sake::translated translated::the_clock_scenario_translated_matches_windows
 sake::translated translated::the_compute_scenario_translated_matches_windows
 sake::translated translated::the_critical_section_scenario_translated_matches_windows
 sake::translated translated::the_crt_scenario_translated_matches_windows

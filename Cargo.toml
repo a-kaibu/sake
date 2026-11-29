@@ -46,6 +46,8 @@ quote = { version = "1", default-features = false }
 # sake-lint が台帳 (docs/*.toml・architecture.toml・compat/*.toml) を型として読む。未知の欄と欠けた欄を拒み、位置は Spanned から取る。
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 serde = { version = "1", default-features = false, features = ["std", "derive"] }
+# OS のホスト (native.rs) が地方時の UTC からのずれを OS の設定 (TZ・/etc/localtime・Windows のレジストリ) から読む。
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

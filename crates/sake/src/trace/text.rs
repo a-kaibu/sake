@@ -26,6 +26,7 @@
 //! | poll | `poll <時刻> none`、`poll <時刻> <要求> <番号> done <量> <内容>`、`… failed <番号> <量> <内容>`、`… cancelled <量> <内容>` |
 //! | next-ready | `next-ready none`、`next-ready <時刻>` |
 //! | now・sleep | `now <時刻>`、`sleep <時刻>` |
+//! | wall | `wall <1601 年からの 100 ナノ秒> <UTC から地方時を引いた分>` |
 //! | ran | `ran <命令の数>` |
 //! | write | `write <out\|err> <内容> ok`、`write … err <失敗>` |
 //! | input | `input <時刻> none`、`input <時刻> <入力>` |
@@ -42,7 +43,7 @@ use core::fmt::Write as _;
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Button, Create, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{Button, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Scan, StorageError, Stream, Transfer, Vk};
 use crate::run::Speakers;
 
 /// 記録をテキストにする。
@@ -172,6 +173,7 @@ pub fn line(event: &Event) -> String {
         Event::NextReady { at: None } => "next-ready none".to_owned(),
         Event::NextReady { at: Some(at) } => format!("next-ready {}", at.nanos()),
         Event::Now { at } => format!("now {}", at.nanos()),
+        Event::Wall { at } => format!("wall {} {}", at.utc, at.bias),
         Event::Sleep { at } => format!("sleep {}", at.nanos()),
         Event::Ran { steps } => format!("ran {steps}"),
         Event::Input { now, event: None } => format!("input {} none", now.nanos()),
@@ -218,6 +220,11 @@ impl<'a> Words<'a> {
     fn u32(&mut self) -> Result<u32, ReplayError> {
         let word = self.word()?;
         word.parse().map_err(|_| self.bad("32 ビットの数でない"))
+    }
+
+    fn i32(&mut self) -> Result<i32, ReplayError> {
+        let word = self.word()?;
+        word.parse().map_err(|_| self.bad("32 ビットの符号つきの数でない"))
     }
 
     fn instant(&mut self) -> Result<Instant, ReplayError> {
@@ -434,6 +441,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             }
         }
         "now" => Event::Now { at: words.instant()? },
+        "wall" => Event::Wall { at: WallClock { utc: words.u64()?, bias: words.i32()? } },
         "sleep" => Event::Sleep { at: words.instant()? },
         "ran" => Event::Ran { steps: words.u64()? },
         "write" => {

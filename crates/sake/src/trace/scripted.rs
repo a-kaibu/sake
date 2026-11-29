@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +55,10 @@ pub struct Scripted {
     halt_after: Option<u64>,
     /// 実行した命令の数。
     ran: u64,
+    /// 記録の壁時計の応答 (記録の順)。尽きたら最後の応答を返す。
+    walls: VecDeque<WallClock>,
+    /// 最後に返した壁時計。
+    wall: WallClock,
 }
 
 impl Scripted {
@@ -68,6 +72,7 @@ impl Scripted {
         let mut instance = 0;
         let mut halt_after = None;
         let mut ran = 0u64;
+        let mut walls = VecDeque::new();
         for event in events {
             match event {
                 Event::Begin { instance: at } => instance = *at,
@@ -97,9 +102,10 @@ impl Scripted {
                 | Event::NextReady { .. }
                 | Event::Now { .. }
                 | Event::Sleep { .. } => {}
+                Event::Wall { at } => walls.push_back(*at),
             }
         }
-        Scripted { shape, now: Instant::ZERO, opens, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0 }
+        Scripted { shape, now: Instant::ZERO, opens, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0, walls, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 } }
     }
 
     /// 記録に無かった最初の要求。
@@ -200,6 +206,13 @@ impl Storage for Scripted {
 impl Clock for Scripted {
     fn now(&mut self) -> Instant {
         self.now
+    }
+
+    fn wall(&mut self) -> WallClock {
+        if let Some(at) = self.walls.pop_front() {
+            self.wall = at;
+        }
+        self.wall
     }
 
     fn sleep_until(&mut self, at: Instant) {

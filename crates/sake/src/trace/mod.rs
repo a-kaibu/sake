@@ -26,7 +26,7 @@ use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::end::End;
-use crate::host::{FileToken, Host, HostPath, InputEvent, OpenHow, Opened, StorageError, Stream, Transfer};
+use crate::host::{FileToken, Host, HostPath, WallClock, InputEvent, OpenHow, Opened, StorageError, Stream, Transfer};
 use crate::run::{Options, Outcome, Program, Reference, Speakers, run_program};
 
 /// 記録の形式の版。
@@ -132,6 +132,11 @@ pub enum Event {
     Now {
         /// 応答。
         at: Instant,
+    },
+    /// [`crate::host::Clock::wall`]。
+    Wall {
+        /// 応答。
+        at: WallClock,
     },
     /// [`crate::host::Clock::sleep_until`]。
     Sleep {

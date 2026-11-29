@@ -54,6 +54,30 @@ IMPORT BOOL WINAPI SetConsoleCtrlHandler(LPVOID handler, BOOL add);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 IMPORT void WINAPI ExitProcess(DWORD code);
+/* 時刻 (FILETIME は 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒)。 */
+typedef struct {
+    unsigned short year;
+    unsigned short month;
+    unsigned short weekday;
+    unsigned short day;
+    unsigned short hour;
+    unsigned short minute;
+    unsigned short second;
+    unsigned short milliseconds;
+} SYSTEMTIME;
+typedef struct {
+    LONG bias;
+    unsigned short standard_name[32];
+    SYSTEMTIME standard_date;
+    LONG standard_bias;
+    unsigned short daylight_name[32];
+    SYSTEMTIME daylight_date;
+    LONG daylight_bias;
+} TIME_ZONE_INFORMATION;
+IMPORT void WINAPI GetSystemTimeAsFileTime(unsigned long long *time);
+IMPORT DWORD WINAPI GetTimeZoneInformation(TIME_ZONE_INFORMATION *zone);
+IMPORT BOOL WINAPI FileTimeToLocalFileTime(const unsigned long long *utc, unsigned long long *local);
+IMPORT BOOL WINAPI FileTimeToSystemTime(const unsigned long long *time, SYSTEMTIME *out);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
 IMPORT LPCSTR WINAPI GetCommandLineA(void);
 IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);

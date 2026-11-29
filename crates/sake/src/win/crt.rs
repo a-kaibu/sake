@@ -22,7 +22,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 21] = [
+static CASES: [Case; 23] = [
     Case {
         api: "__getmainargs",
         case: "ワイルドカードを含む引数の展開 (dowildcard)",
@@ -98,6 +98,14 @@ static CASES: [Case; 21] = [
     Case {
         api: "setlocale",
         case: "C のロケール以外",
+    },
+    Case {
+        api: "time",
+        case: "1970 年より前の時刻",
+    },
+    Case {
+        api: "time",
+        case: "2038 年 1 月 19 日より後の時刻",
     },
     Case {
         api: "vfprintf",

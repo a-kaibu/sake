@@ -3,7 +3,7 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::{Event, IoKey, Polled, TicketKey};
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
 #[derive(Debug)]
@@ -73,6 +73,12 @@ impl<H: Clock> Clock for Recorder<H> {
     fn now(&mut self) -> Instant {
         let at = self.host.now();
         self.events.push(Event::Now { at });
+        at
+    }
+
+    fn wall(&mut self) -> WallClock {
+        let at = self.host.wall();
+        self.events.push(Event::Wall { at });
         at
     }
 

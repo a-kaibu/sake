@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
-use sake::host::{Clock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 use crate::imports;
 
@@ -96,6 +96,11 @@ impl Storage for JsHost {
 impl Clock for JsHost {
     fn now(&mut self) -> Instant {
         Instant::from_nanos(imports::now())
+    }
+
+    fn wall(&mut self) -> WallClock {
+        let (utc, bias) = imports::wall();
+        WallClock { utc, bias }
     }
 
     fn sleep_until(&mut self, at: Instant) {

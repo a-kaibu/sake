@@ -47,3 +47,7 @@ SetUnhandledExceptionFilter@4
 GetStartupInfoA@4
 CreateMutexA@12
 ReleaseMutex@4
+GetSystemTimeAsFileTime@4
+GetTimeZoneInformation@4
+FileTimeToLocalFileTime@8
+FileTimeToSystemTime@8

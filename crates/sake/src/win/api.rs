@@ -96,7 +96,7 @@ pub static APIS: [Api; 16] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 17] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS];
+pub static TABLES: [&[Api]; 18] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS];
 
 /// 表の中の関数を探す。
 #[must_use]
@@ -261,7 +261,7 @@ fn create_file_a(
     if win.files.conflicts(&folded, read, write, share) {
         return win.fail(env, at.thread, WinError::SHARING_VIOLATION, INVALID_HANDLE_VALUE);
     }
-    let opened = match env.storage.open(&path, OpenHow { read, write, create, truncate }) {
+    let opened = match env.host.open(&path, OpenHow { read, write, create, truncate }) {
         Ok(opened) => opened,
         Err(error) => {
             let error = match error {
@@ -276,7 +276,7 @@ fn create_file_a(
     };
     let key = win.files.insert(opened.file, folded, read, write, share, opened.len);
     let Some(handle) = win.handles.insert(Object::File(key)) else {
-        win.files.close(key, env.storage);
+        win.files.close(key, env.host);
         return Err(End::Limit(Resource::HostMemory));
     };
     let reopened = opened.existed && (how == CREATE_ALWAYS || how == OPEN_ALWAYS);
@@ -510,7 +510,7 @@ fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
         Some(object) => {
             match object {
                 Object::ConsoleInput | Object::ConsoleOutput(_) => {}
-                Object::File(key) => win.files.close(key, env.storage),
+                Object::File(key) => win.files.close(key, env.host),
                 Object::Event(object) => env.kernel.release_object(win.process, object)?,
                 Object::Mutex(key) => super::mutex::close(win, env, key)?,
                 Object::Thread(id) => {

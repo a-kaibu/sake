@@ -28,7 +28,7 @@ mutable_globals = false
 
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["kome", "sake-cpu", "sake-crt", "sake-wasm", "sha2"]
+dependencies = ["jiff", "kome", "sake-cpu", "sake-crt", "sake-wasm", "sha2"]
 unsafe = false
 host_io = ["build.rs", "src/host/native.rs", "src/main.rs"]
 real_time = ["src/host/native.rs"]

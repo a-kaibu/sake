@@ -174,6 +174,9 @@ export class Sake {
         }
       },
       host_now: () => process.hrtime.bigint() - this.start,
+      // 壁時計: 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒と、UTC から地方時を引いた分。
+      host_wall_utc: () => BigInt(Date.now()) * 10000n + 116444736000000000n,
+      host_wall_bias: () => new Date().getTimezoneOffset(),
       host_sleep_until: (nanos) => {
         const wait = nanos - (process.hrtime.bigint() - this.start);
         if (wait > 0n) Atomics.wait(this.sleeper, 0, 0, Number(wait / 1_000_000n) + 1);

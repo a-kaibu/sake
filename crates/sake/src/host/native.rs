@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Clock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
@@ -151,6 +151,15 @@ impl Storage for NativeHost {
 impl Clock for NativeHost {
     fn now(&mut self) -> Instant {
         Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX))
+    }
+
+    fn wall(&mut self) -> WallClock {
+        // 1970 年より前の時計と、2^64 * 100 ナノ秒を超える時計は、表せる端に寄せる。
+        let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() / 100);
+        let utc = u64::try_from(since).unwrap_or(u64::MAX).saturating_add(WallClock::EPOCH_1970);
+        // jiff の秒のずれは地方時 - UTC。Bias は UTC - 地方時の分。
+        let offset = jiff::tz::TimeZone::system().to_offset(jiff::Timestamp::now()).seconds();
+        WallClock { utc, bias: offset.saturating_neg() / 60 }
     }
 
     fn sleep_until(&mut self, at: Instant) {

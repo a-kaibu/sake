@@ -11,6 +11,8 @@ unsafe extern "C" {
     fn host_write(token: u64, offset: u64, data: *const u8, len: u32) -> i64;
     fn host_now() -> u64;
     fn host_sleep_until(nanos: u64);
+    fn host_wall_utc() -> u64;
+    fn host_wall_bias() -> i32;
     fn host_console(stream: u32, data: *const u8, len: usize) -> i32;
     fn jit_instantiate(wasm: *const u8, len: usize) -> i32;
     fn jit_call(module: i32, state: *mut u8, budget: u64) -> i32;
@@ -79,6 +81,16 @@ pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
 pub fn now() -> u64 {
     // SAFETY: 指し先を渡さない。
     unsafe { host_now() }
+}
+
+/// 壁時計 (1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒) と、UTC から地方時を引いた分。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: JavaScript の Date が読んだ壁時計と、地方時のずれ (getTimezoneOffset) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+pub fn wall() -> (u64, i32) {
+    // SAFETY: 指し先を渡さない。
+    unsafe { (host_wall_utc(), host_wall_bias()) }
 }
 
 /// 実時間で `nanos` まで待つ。

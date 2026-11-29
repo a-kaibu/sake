@@ -576,3 +576,9 @@ module = "msvcrt"
 name = "_amsg_exit"
 contract = "コンソールのアプリケーションは標準エラーへ \"\\r\\n\"・\"runtime error \"・番号の文 (31 は CRT を二度初期化した) を書き、終了コード 255 で終わる。測っていない番号と、コンソールでないアプリケーションの文の窓は止める。"
 verified = ["amsgexit.golden: (標準エラーは guest/amsgexit.stderr、終了コード 255)"]
+
+[[function]]
+module = "msvcrt"
+name = "time"
+contract = "GetSystemTimeAsFileTime の UTC を 1970 年 1 月 1 日からの秒 (32 ビット) にして返し、timer が NULL でなければ書く。1970 年より前と、2038 年 1 月 19 日 3 時 14 分 7 秒より後は止める。"
+verified = ["clock.golden: time.between, time.stored, time.null"]

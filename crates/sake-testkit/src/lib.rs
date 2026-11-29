@@ -252,6 +252,15 @@ pub const MUTEX_GOLDEN: &[u8] = include_bytes!("../../../guest/mutex.golden");
 /// mutex の縦断シナリオのゲストの終了コード。
 pub const MUTEX_EXIT: u32 = 42;
 
+/// 壁時計と時刻の変換の縦断シナリオのゲスト (`guest/clock.c`)。
+pub const CLOCK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/clock.exe"));
+
+/// 壁時計と時刻の変換の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const CLOCK_GOLDEN: &[u8] = include_bytes!("../../../guest/clock.golden");
+
+/// 壁時計と時刻の変換の縦断シナリオのゲストの終了コード。
+pub const CLOCK_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

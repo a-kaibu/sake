@@ -182,6 +182,9 @@ IMPORT int raise(int number);
 IMPORT __declspec(noreturn) void abort(void);
 IMPORT __declspec(noreturn) void _amsg_exit(int number);
 
+/* 時刻。 */
+IMPORT long time(long *timer);
+
 /* msvcrt の中の錠。 */
 IMPORT void _lock(int number);
 IMPORT void _unlock(int number);

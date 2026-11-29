@@ -1,0 +1,29 @@
+clock: start
+wall.error=0x00000000 error=0x000004d2
+wall.forward=0x00000001
+time.between=0x00000001
+time.stored=0x00000001
+time.null=0x00000001
+zone.id=0x00000000 error=0x000004d2
+zone.daylight_month=0x00000000
+zone.standard_month=0x00000000
+local.now=0x00000001 error=0x000004d2
+local.now.back=0x00000001
+local.fixed=0x00000001 error=0x000004d2
+local.fixed.back=0x00000001
+civil.zero=1 error=1234 1601-1-1 w1 0:0:0.0
+civil.tick=1 error=1234 1601-1-1 w1 0:0:0.0
+civil.millisecond=1 error=1234 1601-1-1 w1 0:0:0.1
+civil.day_end=1 error=1234 1601-1-1 w1 23:59:59.999
+civil.year_end_1601=1 error=1234 1601-12-31 w1 23:59:59.999
+civil.unix=1 error=1234 1970-1-1 w4 0:0:0.0
+civil.leap_2000=1 error=1234 2000-2-29 w2 12:34:56.789
+civil.end_2000=1 error=1234 2000-12-31 w0 23:59:59.999
+civil.end_1700=1 error=1234 1700-12-31 w5 23:59:59.999
+civil.march_2100=1 error=1234 2100-3-1 w1 0:0:0.0
+civil.feb28_1900=1 error=1234 1900-2-28 w3 23:0:0.0
+civil.end_9999=1 error=1234 9999-12-31 w5 23:59:59.999
+civil.largest=1 error=1234 30828-9-14 w4 2:48:5.477
+civil.too_large=0 error=87
+civil.all_ones=0 error=87
+clock: exit

@@ -1424,7 +1424,7 @@ module = "sake"
 name = "CrtUnsupported"
 args = 2
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["ワイルドカードを含む引数の展開 (dowildcard)", "開き方の S・R・T・D (CreateFile の印)", "コンソールのアプリケーションの標準の番号の差し替え", "書き出しを OS に確かめる流れ (開き方の c)", "^Z で終わるファイルを読み書きの文字の形で開くこと", "512 を超える浮動小数点数の精度", "広い文字の変換 (C・S・lc・ls・w)", "SEH の枠をまたぐ longjmp", "後始末の関数を持つ jmp_buf (C++ の巻き戻し)", "C のロケール以外", "範囲の外の錠の番号", "測っていない実行時のエラーの番号", "コンソールでないアプリケーションの実行時のエラーの窓"]
+unsupported = ["ワイルドカードを含む引数の展開 (dowildcard)", "開き方の S・R・T・D (CreateFile の印)", "コンソールのアプリケーションの標準の番号の差し替え", "書き出しを OS に確かめる流れ (開き方の c)", "^Z で終わるファイルを読み書きの文字の形で開くこと", "512 を超える浮動小数点数の精度", "広い文字の変換 (C・S・lc・ls・w)", "SEH の枠をまたぐ longjmp", "後始末の関数を持つ jmp_buf (C++ の巻き戻し)", "C のロケール以外", "範囲の外の錠の番号", "測っていない実行時のエラーの番号", "コンソールでないアプリケーションの実行時のエラーの窓", "1970 年より前の時刻", "2038 年 1 月 19 日より後の時刻"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
 
 [[api]]
@@ -1574,3 +1574,35 @@ args = 1
 contract = "持ち主なら持った数を一つ減らして TRUE (0 になれば他のスレッドが持てる)。最後のエラーは変えない。持ち主でなければ FALSE と ERROR_NOT_OWNER、mutex でないハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
 verified = ["mutex.golden: release.first, release.second, release.unowned, contend.release, contend.release_error, contend.release.main, abandon.release.unowned, wrong.release_event, wrong.release_closed"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemTimeAsFileTime"
+args = 1
+contract = "ホストの壁時計 (1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒) を書く。最後のエラーは変えない。書けなければアクセス違反。"
+unsupported = []
+verified = ["clock.golden: wall.error, wall.forward, time.between"]
+
+[[api]]
+module = "kernel32"
+name = "GetTimeZoneInformation"
+args = 1
+contract = "Bias へホストの地方時のずれ (UTC - 地方時、分) を書き、名前・日付・StandardBias・DaylightBias は 0、TIME_ZONE_ID_UNKNOWN を返す (夏時間の規則は持たない)。最後のエラーは変えない。"
+unsupported = []
+verified = ["clock.golden: zone.id, zone.daylight_month, zone.standard_month, local.now.back"]
+
+[[api]]
+module = "kernel32"
+name = "FileTimeToLocalFileTime"
+args = 2
+contract = "UTC の FILETIME からホストの今のずれ (分) を引いて書き、TRUE。64 ビットで回る。最後のエラーは変えない。"
+unsupported = []
+verified = ["clock.golden: local.now, local.now.back, local.fixed, local.fixed.back"]
+
+[[api]]
+module = "kernel32"
+name = "FileTimeToSystemTime"
+args = 2
+contract = "FILETIME をグレゴリオ暦の年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒にして TRUE。0x7FFFFFFFFFFFFFFF より大きければ FALSE と ERROR_INVALID_PARAMETER。最後のエラーは成功では変えない。"
+unsupported = []
+verified = ["clock.golden: civil.zero, civil.tick, civil.millisecond, civil.day_end, civil.year_end_1601, civil.unix, civil.leap_2000, civil.end_2000, civil.end_1700, civil.march_2100, civil.feb28_1900, civil.end_9999, civil.largest, civil.too_large, civil.all_ones"]

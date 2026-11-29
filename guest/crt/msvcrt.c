@@ -31,6 +31,7 @@ int _fltused = 0;
 #include "msvcrt/jump.c"
 #include "msvcrt/locale.c"
 #include "msvcrt/signal.c"
+#include "msvcrt/time.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 

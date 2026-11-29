@@ -211,7 +211,7 @@ impl Windows {
         *settled = true;
         if let Some(key) = *file {
             let wrote = matches!(direction, Direction::Write);
-            self.files.end(key, u64::from(done), wrote, env.storage);
+            self.files.end(key, u64::from(done), wrote, env.host);
         }
         Ok(())
     }
@@ -228,7 +228,7 @@ impl Windows {
             if let Some(key) = file
                 && !settled
             {
-                self.files.end(key, 0, false, env.storage);
+                self.files.end(key, 0, false, env.host);
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
@@ -275,7 +275,7 @@ impl Windows {
     /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる。終わり方に
     /// 依らず、実行を終えるときに必ず通る ([`crate::run`] の `stop`)。二度目は何もしない。
     pub fn release_host(&mut self, env: &mut Env<'_>) {
-        self.files.close_all(env.storage);
+        self.files.close_all(env.host);
         for (handle, wave) in &mut self.winmm.waves {
             if !wave.closed {
                 wave.closed = true;

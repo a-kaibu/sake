@@ -202,10 +202,26 @@ pub trait Storage {
     fn next_ready(&mut self) -> Option<Instant>;
 }
 
-/// 単調時刻。
+/// 壁時計の読み (ゲストの `GetSystemTimeAsFileTime`・`GetTimeZoneInformation` と C のランタイムの `time` が使う)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WallClock {
+    /// 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒の数 (Windows の FILETIME)。
+    pub utc: u64,
+    /// UTC から地方時を引いた分 (Windows の TIME_ZONE_INFORMATION の Bias と同じ向き。日本の標準時は -540)。
+    pub bias: i32,
+}
+
+impl WallClock {
+    /// 1970 年 1 月 1 日 0 時 (UTC) の FILETIME。
+    pub const EPOCH_1970: u64 = 116_444_736_000_000_000;
+}
+
+/// 単調時刻と壁時計。
 pub trait Clock {
     /// 現在の時刻。
     fn now(&mut self) -> Instant;
+    /// 現在の壁時計。単調時刻と違い、戻ることも飛ぶこともある。
+    fn wall(&mut self) -> WallClock;
     /// `at` まで待つ。
     fn sleep_until(&mut self, at: Instant);
     /// ゲストの命令を `steps` 個実行したことを知らせる。
@@ -344,5 +360,10 @@ pub fn deliver<H: Speaker + Screen + ?Sized>(host: &mut H, output: Output) {
 
 /// 実行に要るホストの機能の組。
 pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Input {}
+
+/// 互換層が一度の処理の中で使うホストの機能: 記憶域と時計 ([`crate::win::Env`] の `host`)。
+pub trait Services: Storage + Clock {}
+
+impl<T: Storage + Clock> Services for T {}
 
 impl<T: Storage + Clock + Console + Control + Speaker + Screen + Input> Host for T {}

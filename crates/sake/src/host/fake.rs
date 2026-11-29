@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Clock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::svc::audio::Ring;
 use crate::guest::{host_len, len64};
 
@@ -36,6 +36,8 @@ pub struct Behavior {
     pub step_cost: Duration,
     /// この数の命令を実行した後は、実行を受け付けない ([`Control::halted`])。
     pub halt_after: Option<u64>,
+    /// 時刻 0 の壁時計。壁時計は時刻と同じだけ進む。
+    pub wall: WallClock,
 }
 
 impl Default for Behavior {
@@ -48,8 +50,14 @@ impl Default for Behavior {
             duplicate: false,
             step_cost: Duration::from_nanos(0),
             halt_after: None,
+            wall: Behavior::WALL,
         }
     }
+}
+
+impl Behavior {
+    /// 既定の時刻 0 の壁時計: 2026 年 1 月 1 日 0 時 (UTC)、日本の標準時。
+    pub const WALL: WallClock = WallClock { utc: WallClock::EPOCH_1970 + 1_767_225_600 * 10_000_000, bias: -540 };
 }
 
 #[derive(Debug)]
@@ -330,6 +338,11 @@ impl Storage for FakeHost {
 impl Clock for FakeHost {
     fn now(&mut self) -> Instant {
         self.now
+    }
+
+    fn wall(&mut self) -> WallClock {
+        let start = self.behavior.wall;
+        WallClock { utc: start.utc.saturating_add(self.now.nanos() / 100), bias: start.bias }
     }
 
     fn sleep_until(&mut self, at: Instant) {

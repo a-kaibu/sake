@@ -11,7 +11,7 @@ use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
 use sake::host::StorageError;
 use sake::run::{Options, Outcome};
 use sake::trace::{self, Event, Keep, ReplayError, Trace, text};
-use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+use sake_testkit::{CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 
 fn host(behavior: Behavior) -> FakeHost {
     let mut host = FakeHost::new(behavior);
@@ -46,6 +46,7 @@ fn behaviors() -> impl Strategy<Value = Behavior> {
             duplicate,
             step_cost: Duration::from_nanos(step_cost),
             halt_after,
+            wall: Behavior::WALL,
         },
     )
 }
@@ -151,6 +152,23 @@ fn a_halting_host_is_recorded_and_replayed() {
         assert_eq!(round_trip(HEADLESS, &trace, Options::default()), Ok(outcome), "{after}");
         let small = trace::minimize(&trace, HEADLESS, Options::default(), &Keep::End).unwrap();
         assert_eq!(trace::replay(&small, HEADLESS, Options::default()).map(|replayed| replayed.end), Ok(End::Halted), "{after}");
+    }
+}
+
+/// 壁時計を読む実行の記録は、記録した壁時計の応答で同じ出力に再生され、縮めた記録 (台本のホスト)
+/// も壁時計の応答を記録の順に返す。どの壁時計とずれで記録しても同じ。
+#[test]
+fn a_run_that_reads_the_wall_clock_is_recorded_and_replayed() {
+    for (seconds, bias) in [(0u64, 0i32), (1_000_000_000, -540), (2_000_000_000, 300)] {
+        let wall = sake::host::WallClock { utc: sake::host::WallClock::EPOCH_1970.saturating_add(seconds.saturating_mul(10_000_000)), bias };
+        let (outcome, trace) = record(CLOCK, Behavior { wall, ..Behavior::default() }, Options::default());
+        assert!(trace.events.iter().any(|event| matches!(event, Event::Wall { at } if at.bias == bias)), "{seconds}: 壁時計が記録に無い");
+        let output: Vec<u8> = trace.events.iter().filter_map(|event| if let Event::Write { bytes, .. } = event { Some(bytes.clone()) } else { None }).flatten().collect();
+        assert_eq!(String::from_utf8_lossy(&output), String::from_utf8_lossy(CLOCK_GOLDEN), "{seconds}");
+        let end = outcome.end.clone();
+        assert_eq!(round_trip(CLOCK, &trace, Options::default()), Ok(outcome), "{seconds}");
+        let small = trace::minimize(&trace, CLOCK, Options::default(), &Keep::End).unwrap();
+        assert_eq!(trace::replay(&small, CLOCK, Options::default()).map(|replayed| replayed.end), Ok(end), "{seconds}");
     }
 }
 

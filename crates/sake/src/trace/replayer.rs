@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, IoKey, Polled};
-use crate::host::{Clock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -24,6 +24,8 @@ pub struct Replayer {
     ios: Vec<(IoKey, IoId)>,
     /// 最後に返した時刻。
     now: Instant,
+    /// 最後に返した壁時計 (記録と食い違った後もこれを返す)。
+    wall: WallClock,
     /// 記録の開始 ([`Event::Begin`]) が返した、この実行の識別。
     instance: Option<u64>,
     divergence: Option<Divergence>,
@@ -33,7 +35,7 @@ impl Replayer {
     /// `events` を再生する。
     #[must_use]
     pub const fn new(events: Vec<Event>) -> Replayer {
-        Replayer { events, at: 0, ios: Vec::new(), now: Instant::ZERO, instance: None, divergence: None }
+        Replayer { events, at: 0, ios: Vec::new(), now: Instant::ZERO, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 }, instance: None, divergence: None }
     }
 
     /// 再生を終える。食い違いがあった、または記録が残っていれば、その位置。
@@ -130,6 +132,13 @@ impl Clock for Replayer {
             self.now = at;
         }
         self.now
+    }
+
+    fn wall(&mut self) -> WallClock {
+        if let Some(Event::Wall { at }) = self.take(|| "wall".to_owned(), |event| matches!(event, Event::Wall { .. })) {
+            self.wall = at;
+        }
+        self.wall
     }
 
     fn sleep_until(&mut self, at: Instant) {

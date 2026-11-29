@@ -8,6 +8,7 @@ pub mod api;
 pub mod callback;
 pub mod codepage;
 mod calls;
+mod clock;
 pub mod com;
 mod console;
 mod crt;
@@ -42,7 +43,7 @@ use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, End, Exception, Unsupported, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
-use crate::host::{Storage, StorageError, Stream, Transfer};
+use crate::host::{StorageError, Stream, Transfer};
 use crate::load;
 use crate::mem::{Backings, Memory};
 use crate::pe::{Image, Import, Symbol};
@@ -136,8 +137,8 @@ pub struct Env<'a> {
     pub kernel: &'a mut Kernel,
     /// メモリの内容。
     pub backings: &'a mut Backings,
-    /// 記憶域。
-    pub storage: &'a mut dyn Storage,
+    /// 記憶域と時計。
+    pub host: &'a mut dyn crate::host::Services,
     /// まだホストへ出していない要求の中身。
     pub outgoing: &'a mut BTreeMap<IoId, Outgoing>,
     /// まだホストへ渡していない出力 (音と画面)。
