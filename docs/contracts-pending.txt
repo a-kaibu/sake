@@ -3,7 +3,6 @@ crates/sake/src/host/fake.rs
 crates/sake/src/mem.rs
 crates/sake/src/run.rs
 crates/sake/src/trace/text.rs
-crates/sake/src/win/api.rs
 crates/sake/src/win/ddraw/api.rs
 crates/sake/src/win/ddraw/blit.rs
 crates/sake/src/win/ddraw/surface.rs

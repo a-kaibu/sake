@@ -99,6 +99,11 @@ pub static APIS: [Api; 16] = [
 pub static TABLES: [&[Api]; 23] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS];
 
 /// 表の中の関数を探す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: どの表にも無ければ `None`
+/// - 後: 表の順で最初に見つかる、その名前の関数の表の番号と位置 @test(every_api_is_found_where_the_tables_put_it)
 #[must_use]
 pub fn find(module: &str, name: &str) -> Option<(usize, usize)> {
     TABLES.iter().enumerate().find_map(|(table, apis)| {
@@ -107,22 +112,41 @@ pub fn find(module: &str, name: &str) -> Option<(usize, usize)> {
 }
 
 /// `module` の関数 (全ての表から、表の順に)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `module` の関数を、全ての表から表の順に @test(every_api_is_found_where_the_tables_put_it)
 pub fn module(module: &'static str) -> impl Iterator<Item = &'static Api> {
     TABLES.iter().flat_map(|apis| apis.iter()).filter(move |spec| spec.module == module)
 }
 
 /// 表の番号と位置の関数。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 表か位置が範囲の外なら `None`
+/// - 後: その表のその位置の関数 @test(every_api_is_found_where_the_tables_put_it)
 #[must_use]
 pub fn get(table: usize, index: usize) -> Option<&'static Api> {
     TABLES.get(table).and_then(|apis| apis.get(index))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: その API の、扱わない使い方 `case` での終わり
 pub(crate) const fn unsupported(api: &'static str, case: &'static str) -> End {
     End::Unsupported(Unsupported::Api { api, case })
 }
 
 /// ゲストのバッファ `addr` へ `bytes` を書く。書けなければ、呼び出し元のスレッドのアクセス違反の
 /// 例外 (`Err` の返事)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 全て書いた。書けなければ呼び出し元のスレッドの access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 pub(crate) fn write_guest(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
     Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
 }
@@ -150,6 +174,12 @@ const OPEN_ALWAYS: u32 = 4;
 const TRUNCATE_EXISTING: u32 = 5;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 現在のプロセスかスレッドの疑似ハンドルなら `End`
+/// - 後: 疑似ハンドルでない
+/// - 失敗: 何も変えない
 pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
     if value == CURRENT_PROCESS || value == CURRENT_THREAD {
         return Err(unsupported(api, "現在のプロセスまたはスレッドの疑似ハンドル"));
@@ -157,11 +187,23 @@ pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
     Ok(())
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: スレッドの状態が無ければ内部の不変条件の違反
+/// - 後: 呼んだスレッドの番号
+/// - 変える: なし
+/// - 失敗: 何も変えない
 fn get_current_thread_id(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
     let id = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     Ok(Reply::Return(id))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 標準の入力・出力・エラーのハンドル。他の番号なら ERROR_INVALID_HANDLE で INVALID_HANDLE_VALUE
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_std_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [which]: [u32; 1]) -> Result<Reply, End> {
     let [input, output, error] = win.std_handles;
     let handle = match which {
@@ -173,19 +215,43 @@ fn get_std_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [which]: [u32; 1
     Ok(Reply::Return(handle.0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: TEB を読めなければ `End`
+/// - 後: 呼んだスレッドの最後のエラー
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる
 fn get_last_error(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
     Ok(Reply::Return(win.last_error(env, at.thread)?))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: TEB へ書けなければ `End`
+/// - 後: 最後のエラーを `code` にして 0
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn set_last_error(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
     win.set_last_error(env, at.thread, WinError(code))?;
     Ok(Reply::Return(0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 終わらせる途中の失敗
+/// - 後: プロセスを `code` で終わらせる答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 終わらせる途中で止まる
 fn exit_process(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
     win.exit_process(env, at.thread, code)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 確保の途中の失敗
+/// - 後: 確保か予約した場所。できなければ最後のエラーを付けて 0
+/// - 変える: env, win.regions
+/// - 失敗: 変えうる env, win.regions — 確保の途中か、最後のエラーを書く途中で止まる
 fn virtual_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind, protect]: [u32; 4]) -> Result<Reply, End> {
     match win.virtual_alloc(env, addr, size, kind, protect)? {
         Ok(base) => Ok(Reply::Return(base)),
@@ -193,6 +259,12 @@ fn virtual_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 解放の途中の失敗
+/// - 後: 解放して TRUE。できなければ最後のエラーを付けて FALSE
+/// - 変える: env, win.regions
+/// - 失敗: 変えうる env, win.regions — 解放の途中か、最後のエラーを書く途中で止まる
 fn virtual_free(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind]: [u32; 3]) -> Result<Reply, End> {
     match win.virtual_free(env, addr, size, kind)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
@@ -201,6 +273,11 @@ fn virtual_free(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind]
 }
 
 /// 開き方の指定 (`dwCreationDisposition`) を記憶域の開き方にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING 以外なら `None` @test(every_disposition_has_one_meaning)
+/// - 後: 記憶域の作り方と切り詰めるか @test(every_disposition_has_one_meaning)
 fn disposition(value: u32) -> Option<(Create, bool)> {
     match value {
         CREATE_NEW => Some((Create::New, false)),
@@ -212,6 +289,13 @@ fn disposition(value: u32) -> Option<(Create, bool)> {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: セキュリティ属性、テンプレート、FILE_ATTRIBUTE_NORMAL 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、NULL の名前、MAX_PATH を超える名前、扱わない道筋なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
+/// - 後: 不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す
+/// - 変える: env, win.files, win.handles
+/// - 失敗: 変えうる env, win.files, win.handles — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
+/// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る
 fn create_file_a(
     win: &mut Windows,
     env: &mut Env<'_>,
@@ -291,15 +375,35 @@ enum Request {
     Write { data: Vec<u8> },
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: `transfer` の拒むもの
+/// - 後: 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
+/// - 変える: env, win.files, win.transfers
+/// - 失敗: 変えうる env, win.files, win.transfers — `transfer` の失敗
 fn read_file(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, buffer, len, count, overlapped]: [u32; 5]) -> Result<Reply, End> {
     transfer(win, env, at, "ReadFile", [handle, buffer, len, count, overlapped], Access::Write)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: `transfer` の拒むもの
+/// - 後: 書き込みの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
+/// - 変える: env, win.files, win.transfers
+/// - 失敗: 変えうる env, win.files, win.transfers — `transfer` の失敗
 fn write_file(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, buffer, len, count, overlapped]: [u32; 5]) -> Result<Reply, End> {
     transfer(win, env, at, "WriteFile", [handle, buffer, len, count, overlapped], Access::Read)
 }
 
 /// `ReadFile` (`buffer_access` が書き込み) と `WriteFile` (読み出し)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: OVERLAPPED、転送量の出力先が無い、疑似ハンドル、コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
+/// - 後: 転送量を 0 にしてから、無いハンドル・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは ERROR_NOACCESS で FALSE。長さ 0 なら TRUE。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる
+/// - 変える: env, win.files, win.transfers
+/// - 失敗: 変えうる env, win.files, win.transfers — 転送量を 0 にした後で拒むか、待機を登録した後で要求を出す途中で止まる
+/// - 順序: 転送量を 0 にしてからハンドルを確かめ、バッファを確かめてから待機を登録し、その後で要求を出す
 fn transfer(
     win: &mut Windows,
     env: &mut Env<'_>,
@@ -396,6 +500,12 @@ fn transfer(
     Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: セキュリティ属性か名前つきのイベントなら `End`。ハンドルが尽きれば (イベントを放してから) `Limit`
+/// - 後: 手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
+/// - 変える: env, win.handles
+/// - 失敗: 変えうる env — イベントを作った後でハンドルが尽きれば放してから止まる。最後のエラーを書く途中で止まる
 fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manual, initial, name]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "CreateEventA";
     if security != 0 {
@@ -418,6 +528,12 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
     Ok(Reply::Return(handle.0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
+/// - 後: イベントなら印を立てて TRUE。他は ERROR_INVALID_HANDLE で FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — 印を立てるか最後のエラーを書く途中で止まる
 fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     pseudo("SetEvent", handle)?;
     match win.handles.get(Handle(handle)) {
@@ -431,6 +547,12 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 疑似ハンドル、ファイルとコンソールのハンドルの待機なら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
+/// - 後: イベントとスレッドは待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 待ちを始める途中か、最後のエラーを書く途中で止まる
 fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, millis]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "WaitForSingleObject";
     pseudo(API, handle)?;
@@ -456,6 +578,13 @@ fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle,
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: セキュリティ属性か作成のフラグなら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
+/// - 後: スレッドを作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。作れなければ ERROR_NOT_ENOUGH_MEMORY で 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
+/// - 順序: スレッドを作ってからハンドルを作り、その後で ID を書く
 fn create_thread(
     win: &mut Windows,
     env: &mut Env<'_>,
@@ -486,6 +615,12 @@ fn create_thread(
     Ok(Reply::Return(handle.0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 疑似ハンドルなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
+/// - 後: 終了コード (まだ動いていれば STILL_ACTIVE) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE で FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, code_out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetExitCodeThread";
     pseudo(API, handle)?;
@@ -503,6 +638,13 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
     Ok(Reply::Return(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 疑似ハンドルか、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
+/// - 後: ハンドルを消し、ファイルは閉じ、イベントは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — ハンドルを消した後で放す途中で止まる
+/// - 順序: ハンドルを消してから指すものを放す
 fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     pseudo("CloseHandle", handle)?;
     match win.handles.remove(Handle(handle)) {
@@ -535,6 +677,21 @@ mod tests {
             assert!(later.clone().all(|other| other.module != api.module || other.name != api.name), "{}", api.name);
             assert!(usize::from(api.args) <= MAX_ARGS, "{}", api.name);
         }
+    }
+
+    #[test]
+    fn every_api_is_found_where_the_tables_put_it() {
+        let all: Vec<(usize, usize, &Api)> = TABLES.iter().enumerate().flat_map(|(table, apis)| apis.iter().enumerate().map(move |(index, api)| (table, index, api))).collect();
+        for &(table, index, api) in &all {
+            assert!(get(table, index).is_some_and(|got| core::ptr::eq(got, api)), "{}", api.name);
+            let first = all.iter().find(|(_, _, other)| other.module == api.module && other.name == api.name).map(|(table, index, _)| (*table, *index));
+            assert_eq!(find(api.module, api.name), first, "{}", api.name);
+            let listed: Vec<*const Api> = module(api.module).map(core::ptr::from_ref).collect();
+            let expected: Vec<*const Api> = all.iter().filter(|(_, _, other)| other.module == api.module).map(|(_, _, other)| core::ptr::from_ref(*other)).collect();
+            assert_eq!(listed, expected, "{}", api.module);
+        }
+        assert!(get(TABLES.len(), 0).is_none());
+        assert!(find("kernel32", "NoSuchFunction").is_none());
     }
 
     #[test]
