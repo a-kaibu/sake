@@ -232,6 +232,7 @@ impl<'a> Flow<'a> {
             syn::Expr::Path(path) => path.path.get_ident().and_then(|ident| self.tracked(&ident.to_string())),
             syn::Expr::Reference(reference) if reference.mutability.is_some() => self.root(&reference.expr),
             syn::Expr::MethodCall(_) => self.lent_by(init),
+            syn::Expr::Call(_) => self.lent_by_call(init),
             syn::Expr::Try(inner) => self.lent_source(&inner.expr),
             syn::Expr::Paren(inner) => self.lent_source(&inner.expr),
             syn::Expr::Tuple(tuple) => tuple.elems.iter().find_map(|elem| self.lent_source(elem)),
@@ -248,7 +249,7 @@ impl<'a> Flow<'a> {
                 syn::Stmt::Expr(_, Some(_)) | syn::Stmt::Local(_) | syn::Stmt::Item(_) | syn::Stmt::Macro(_) => None,
             }),
             syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
-                | syn::Expr::Break(_) | syn::Expr::Call(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_) | syn::Expr::Const(_)
+                | syn::Expr::Break(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_) | syn::Expr::Const(_)
                 | syn::Expr::Continue(_) | syn::Expr::Field(_) | syn::Expr::ForLoop(_) | syn::Expr::Group(_)
                 | syn::Expr::Index(_) | syn::Expr::Infer(_) | syn::Expr::Let(_) | syn::Expr::Lit(_) | syn::Expr::Loop(_)
                 | syn::Expr::Macro(_) | syn::Expr::Range(_) | syn::Expr::RawAddr(_) | syn::Expr::Reference(_)

@@ -336,8 +336,12 @@ impl<'a> Flow<'a> {
                     }
                 }
             }
+            // 貸すだけの関数の呼び出しは、それ自身では書かない (貸す関数は自ら書かないと確かめてある)。
+            // 書き込みは、貸した参照を通した代入などで根へ数える。
+            syn::Expr::Call(_) if self.lending_call(expr) && !self.func.lends => return false,
             syn::Expr::Call(call) => match self.callee_of(expr) {
                 Some(callee) if self.frame_places_of(callee).is_some() => {
+                    self.lending_now = callee.lends;
                     let roots: Vec<Option<Place>> = call.args.iter().map(|arg| self.passed_root(arg)).collect();
                     let (receiver, rest) = match callee.receiver {
                         Receiver::None => (None, roots.as_slice()),

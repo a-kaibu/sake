@@ -52,9 +52,10 @@ impl<'a> Flow<'a> {
             // 貸すメソッド (`get_mut`、`borrow_mut` など) の結果だけが受け手の中を指す。`iter()` などは新しい値を返す。
             syn::Expr::MethodCall(call) if self.lends(&call.method.to_string()) || self.passes_through(call) => self.root(&call.receiver),
             syn::Expr::MethodCall(_) => None,
+            syn::Expr::Call(_) => self.lent_by_call(expr),
             syn::Expr::Reference(reference) => self.root(&reference.expr),
             syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
-                | syn::Expr::Block(_) | syn::Expr::Break(_) | syn::Expr::Call(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_)
+                | syn::Expr::Block(_) | syn::Expr::Break(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_)
                 | syn::Expr::Const(_) | syn::Expr::Continue(_) | syn::Expr::ForLoop(_) | syn::Expr::If(_) | syn::Expr::Infer(_)
                 | syn::Expr::Let(_) | syn::Expr::Lit(_) | syn::Expr::Loop(_) | syn::Expr::Macro(_) | syn::Expr::Match(_)
                 | syn::Expr::Range(_) | syn::Expr::RawAddr(_) | syn::Expr::Repeat(_) | syn::Expr::Return(_)
@@ -94,11 +95,44 @@ impl<'a> Flow<'a> {
 
     /// 呼び出しが書き換えられる参照を貸すだけか。貸した先への書き込みは、別名か場所の根として数える。
     pub(super) fn lending_call(&self, expr: &syn::Expr) -> bool {
-        let syn::Expr::MethodCall(call) = expr else { return false };
-        match self.callee_of(expr) {
-            Some(callee) => callee.lends,
-            None => STD_LENDS.contains(&call.method.to_string().as_str()),
+        match expr {
+            syn::Expr::MethodCall(call) => match self.callee_of(expr) {
+                Some(callee) => callee.lends,
+                None => STD_LENDS.contains(&call.method.to_string().as_str()),
+            },
+            syn::Expr::Call(_) => self.callee_of(expr).is_some_and(|callee| callee.lends),
+            syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
+                | syn::Expr::Block(_) | syn::Expr::Break(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_) | syn::Expr::Const(_)
+                | syn::Expr::Continue(_) | syn::Expr::Field(_) | syn::Expr::ForLoop(_) | syn::Expr::Group(_) | syn::Expr::If(_)
+                | syn::Expr::Index(_) | syn::Expr::Infer(_) | syn::Expr::Let(_) | syn::Expr::Lit(_) | syn::Expr::Loop(_)
+                | syn::Expr::Macro(_) | syn::Expr::Match(_) | syn::Expr::Paren(_) | syn::Expr::Path(_) | syn::Expr::Range(_)
+                | syn::Expr::RawAddr(_) | syn::Expr::Reference(_) | syn::Expr::Repeat(_) | syn::Expr::Return(_)
+                | syn::Expr::Struct(_) | syn::Expr::Try(_) | syn::Expr::TryBlock(_) | syn::Expr::Tuple(_) | syn::Expr::Unary(_)
+                | syn::Expr::Unsafe(_) | syn::Expr::Verbatim(_) | syn::Expr::While(_) | syn::Expr::Yield(_) | _ => false,
         }
+    }
+
+    /// 書き換えられる参照を返す関数の呼び出し (`surface_mut(win, ..)`) が貸す場所: `&mut` で受け取る
+    /// 最初の引数 (`&mut self` で受け取るなら受け手) に渡したものの根。
+    pub(super) fn lent_by_call(&self, expr: &syn::Expr) -> Option<Place> {
+        let syn::Expr::Call(call) = expr else { return None };
+        let callee = self.callee_of(expr).filter(|callee| callee.lends)?;
+        let at = match callee.receiver {
+            Receiver::Unique => 0,
+            Receiver::None => callee.params.iter().position(|(_, _, unique)| *unique)?,
+            Receiver::Shared | Receiver::Value => callee.params.iter().position(|(_, _, unique)| *unique)?.checked_add(1)?,
+        };
+        let mut place = self.root(call.args.iter().nth(at)?)?;
+        // 貸す関数の「変える」がその引数の一つの欄だけなら、貸すのはその欄 (`win.ddraw`)。
+        let name = match callee.receiver {
+            Receiver::Unique => "self",
+            Receiver::None | Receiver::Shared | Receiver::Value => callee.params.iter().find(|(_, _, unique)| *unique).map(|(name, _, _)| name.as_str())?,
+        };
+        let fields: Vec<Option<String>> = self.frame_places_of(callee).unwrap_or_default().into_iter().filter(|lent| lent.base == name).map(|lent| lent.field).collect();
+        if place.field.is_none() && let [Some(field)] = fields.as_slice() {
+            place.field = Some(field.clone());
+        }
+        Some(place)
     }
 
     /// 型 `ty` の値の上で `method` を呼ぶと、受け手を変えるか。分からなければ名前で決める。

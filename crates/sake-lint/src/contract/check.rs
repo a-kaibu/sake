@@ -498,6 +498,12 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake/src/win/user/mod.rs", |text| text.replacen("                return queue.posted.remove(at);\n", "                queue.posted.make_contiguous();\n                return queue.posted.remove(at);\n", 1)),
     // 書いてから `a.or_else(|| b)` の失敗で抜ける。
     |repo| repo.edit("crates/sake/src/win/user/mod.rs", |text| text.replacen("        self.take_posted(thread, filter, remove, now).or_else(", "        self.timers.shrink_to_fit();\n        self.take_posted(thread, filter, remove, now).or_else(", 1)),
+    // 書き換えられる参照を返す関数 (`clipper_mut(win, ..)`) を通した代入は、その関数の「変える」の欄 (`win.ddraw`) を書く。
+    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: win.ddraw\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", "/// - 変える: win.user\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", 1)),
+    // 貸すだけの関数の呼び出しは、それ自身では書かない (読むだけなら「変える」に書くと古い)。
+    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: env\n/// - 失敗: 変えうる env — 書く途中で止まる\npub(super) fn get_hwnd(", "/// - 変える: env, win.ddraw\n/// - 失敗: 変えうる env — 書く途中で止まる\npub(super) fn get_hwnd(", 1)),
+    // 貸す関数の結果を束ねた変数を通して書いてから、失敗で抜ける。
+    |repo| repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replacen("    let device = device_mut(win, api, this)?;\n    device.children = device.children.checked_add(1)", "    let device = device_mut(win, api, this)?;\n    device.children = 0;\n    device.children = device.children.checked_add(1)", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

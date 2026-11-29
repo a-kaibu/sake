@@ -107,7 +107,7 @@ fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
 /// - 前: なし
 /// - 拒む: 面でない、主面、WAIT・READONLY・WRITEONLY 以外のフラグか hEvent、DDSURFACEDESC2 でない大きさ、空か面の外へ出る矩形、読み書きできない引数なら `End`。もう Lock していれば DDERR_SURFACEBUSY
 /// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ記述を書き、面を Lock した印を付けて DD_OK
-/// - 変える: env, win
+/// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — 書く途中で止まる。Lock の印は付けない
 /// - 順序: 記述を書いてから Lock の印を付ける
 pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
@@ -144,7 +144,7 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, des
 /// - 前: なし
 /// - 拒む: 面でないか、Lock と違う矩形か、読めない矩形なら `End`。Lock していなければ DDERR_NOTLOCKED
 /// - 後: Lock の印を外して DD_OK
-/// - 変える: env, win
+/// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — 矩形を読むために借りる。Lock の印は外さない
 pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Unlock";
@@ -162,7 +162,7 @@ pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect]: 
 /// - 前: なし
 /// - 拒む: 面でない、主面、DDCKEY_SRCBLT 以外か NULL のキー、範囲のキー、色に使わないビット (32 ビットなら上の 8 ビット) のあるキー、読めないキーなら `End`
 /// - 後: 面の転送元の色のキーをその値にして DD_OK
-/// - 変える: env, win
+/// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — キーを読むために借りる。面は変えない
 pub(super) fn set_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, key]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetColorKey";
@@ -200,8 +200,8 @@ pub(super) fn get_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
 /// - 前: なし
 /// - 拒む: 面でない、8 ビットでない、もう色表を付けた面、NULL か色表でないハンドルなら `End`
 /// - 後: 色表の参照を一つ増やして面に付け、DD_OK
-/// - 変える: win
-/// - 失敗: 変えうる win — 参照を増やした後で面が無いと分かる (内部の不変条件の違反)
+/// - 変える: win.ddraw
+/// - 失敗: 変えうる win.ddraw — 参照を増やした後で面が無いと分かる (内部の不変条件の違反)
 /// - 順序: 参照を増やしてから面に付ける
 pub(super) fn set_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [this, palette]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetPalette";
@@ -219,8 +219,8 @@ pub(super) fn set_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [this, pale
 /// - 前: なし
 /// - 拒む: 面でない、8 ビットでない面、書けない出力先なら `End`。色表が無ければ DDERR_NOPALETTEATTACHED
 /// - 後: 色表の参照を一つ増やしてそのハンドルを書き、DD_OK
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 参照を増やした後で書けずに止まる
+/// - 変える: env, win.ddraw
+/// - 失敗: 変えうる env, win.ddraw — 参照を増やした後で書けずに止まる
 /// - 順序: 参照を増やしてからハンドルを書く
 pub(super) fn get_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetPalette";
@@ -239,8 +239,8 @@ pub(super) fn get_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ou
 /// - 前: なし
 /// - 拒む: 面でない、主面でない、もうクリッパを付けた面、NULL かクリッパでないハンドルなら `End`
 /// - 後: クリッパの参照を一つ増やして主面に付け、DD_OK
-/// - 変える: win
-/// - 失敗: 変えうる win — 参照を増やした後で面が無いと分かる (内部の不変条件の違反)
+/// - 変える: win.ddraw
+/// - 失敗: 変えうる win.ddraw — 参照を増やした後で面が無いと分かる (内部の不変条件の違反)
 /// - 順序: 参照を増やしてから面に付ける
 pub(super) fn set_clipper(win: &mut Windows, _: &mut Env<'_>, _: At, [this, clipper]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetClipper";
@@ -319,7 +319,7 @@ fn pair<'a>(win: &'a Windows, api: &'static str, this: u32, source: u32) -> Resu
 /// - 拒む: WAIT・COLORFILL 以外のフラグ、DDBLTFX を伴う転送、同じ面か Lock した面、32 ビットから 8 ビット、空か面の外の矩形、整数倍でない拡大か縮小、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL。塗りつぶしは `color_fill` に従う
 /// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を整数倍で写して DD_OK
 /// - 変える: env, win
-/// - 失敗: 変えうる env, win.user — 引数を読むために借りるか、書く途中で止まる
+/// - 失敗: 変えうる env, win — 引数を読むために借りるか、書く途中で止まる
 pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, source, from, flags, fx]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     if flags & !(DDBLT_WAIT | DDBLT_COLORFILL) != 0 {
@@ -522,7 +522,7 @@ fn entry_range(api: &'static str, flags: u32, first: u32, count: u32) -> Result<
 /// - 前: なし
 /// - 拒む: 色表でないか、`entry_range` の拒む範囲か、書けない出力先なら `End`
 /// - 後: 範囲の PALETTEENTRY を書いて DD_OK
-/// - 変える: env, win
+/// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, base, count, entries]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::GetEntries";
@@ -536,7 +536,7 @@ pub(super) fn get_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, fl
 /// - 前: なし
 /// - 拒む: 色表でないか、`entry_range` の拒む範囲か、読めない入力なら `End`
 /// - 後: 範囲の PALETTEENTRY を入力の値にして DD_OK
-/// - 変える: env, win
+/// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — 入力を読むために借りる。色表は変えない
 pub(super) fn set_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, start, count, entries]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::SetEntries";
@@ -552,7 +552,7 @@ pub(super) fn set_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, fl
 /// - 前: なし
 /// - 拒む: クリッパでないか、書けない出力先なら `End`
 /// - 後: クリッパのウィンドウ (決めていなければ NULL) を書いて DD_OK
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_hwnd(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::GetHWnd";
@@ -566,8 +566,8 @@ pub(super) fn get_hwnd(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]:
 /// - 前: なし
 /// - 拒む: 0 以外のフラグ、ウィンドウでない hWnd、クリッパでないハンドルなら `End`
 /// - 後: クリッパのウィンドウをそれにして DD_OK
-/// - 変える: win
-/// - 失敗: 変えうる win — クリッパを書き換えられる形で借りてから、クリッパでないと分かる。値は変えない
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
 pub(super) fn set_hwnd(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, hwnd]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::SetHWnd";
     if flags != 0 || win.user.window(hwnd).is_none() {
