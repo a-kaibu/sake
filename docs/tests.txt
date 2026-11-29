@@ -168,6 +168,7 @@ sake-wasm::differential tier::directly_optimized_blocks_that_rewrite_their_code_
 sake-wasm::differential tier::optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::optimized_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential tier::registers_the_loop_keeps_are_not_written_back
+sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more
 sake::abort abort::any_working_host_matches_windows
 sake::abort abort::the_default_host_matches_windows
 sake::abort abort::the_stderr_is_compared
@@ -315,6 +316,7 @@ sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protect
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::memory memory::accesses_are_whole_or_change_nothing
 sake::memory memory::backings_count_what_they_hold
+sake::memory memory::the_fast_path_opens_only_with_the_base_the_executor_gives
 sake::messages messages::taking_follows_the_windows_order
 sake::mf mf::any_working_host_matches_windows
 sake::mf mf::the_default_host_matches_windows

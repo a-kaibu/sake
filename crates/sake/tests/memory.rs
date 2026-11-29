@@ -383,4 +383,31 @@ mod memory {
             }
         }
     }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
+
+        /// 速い経路の領域の先頭は、実行器が渡したもの (`with_blocks`) だけ。渡さなければ (参照実行器) 速い経路は
+        /// 開かず、表があっても全てのアクセスが遅い経路を通る。領域 (wasmi の Store の中でも) に番地を尋ねない。
+        #[test]
+        fn the_fast_path_opens_only_with_the_base_the_executor_gives(
+            base in prop::option::of(any::<u32>()),
+            index in 0usize..4,
+            in_wasmi in any::<bool>(),
+        ) {
+            let region: Box<dyn Region> = if in_wasmi {
+                Box::new(sake_wasmi::Wasmi::new().unwrap().region())
+            } else {
+                Box::new(VecRegion::default())
+            };
+            let mut layout = layout(region);
+            let (page, _) = layout.pages[index];
+            let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region).with_blocks(base);
+            memory.missed(page << 12, false);
+            prop_assert_eq!(memory.fast().map(|fast| fast.region), base);
+            // 同じ表のまま、番地を渡さずに作り直したアクセスは速い経路を開かない。
+            let plain = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+            prop_assert!(plain.fast().is_none());
+        }
+    }
 }

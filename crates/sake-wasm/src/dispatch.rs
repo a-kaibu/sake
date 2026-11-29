@@ -169,7 +169,7 @@ pub trait FastTable {
     fn copy_to(&self, out: &mut [u8]) -> bool;
 }
 
-/// 速い経路: 表と、領域の先頭の `env.guest` の中の番地 ([`crate::region::Region::base`])。
+/// 速い経路: 表と、領域の先頭の `env.guest` の中の番地 ([`crate::region::BlockRegion::base`])。
 #[derive(Clone, Copy)]
 pub struct Fast<'a> {
     /// 表。

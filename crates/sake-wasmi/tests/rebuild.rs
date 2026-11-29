@@ -1,0 +1,82 @@
+//! wasmi の Store の作り直し (読み込んだ module を全て返したときのコードの解放) が使うホストの記憶。
+//!
+//! 作り直しの間は、前の Store のゲストのメモリと新しい Store のゲストのメモリが並ぶ。それより多く
+//! (前の内容を一度別の `Vec` へ写すなど) 持たないことを測る (レビュー c874c9f の
+//! Wasmi のコードキャッシュの解放)。
+//! 測るのはプロセスの常駐する記憶の最大 (Linux の VmHWM、`/proc/self/clear_refs` で戻す) で、ゲストの
+//! メモリは全て書いて常駐させてから作り直す。内容は作り直しの後も同じ。
+
+use sake_wasm::dispatch::Engine;
+use sake_wasm::region::{Region, RegionSource};
+
+/// 試験の失敗 (何が起きたか)。
+type Outcome<T> = Result<T, String>;
+
+/// `/proc/self/status` の `field` (KiB) をバイトで。
+fn status(field: &str) -> Outcome<u64> {
+    let text = std::fs::read_to_string("/proc/self/status").map_err(|error| error.to_string())?;
+    let line = text.lines().find(|line| line.starts_with(field)).ok_or_else(|| format!("{field} が無い"))?;
+    let kib: u64 = line.trim_start_matches(field).trim().trim_end_matches("kB").trim().parse().map_err(|_| format!("{line} を読めない"))?;
+    kib.checked_mul(1024).ok_or_else(|| format!("{line} が大きすぎる"))
+}
+
+/// 常駐する記憶の最大 (VmHWM) を今の常駐 (VmRSS) に戻す。
+fn reset_peak() -> Outcome<()> {
+    std::fs::write("/proc/self/clear_refs", "5").map_err(|error| error.to_string())
+}
+
+/// 中身の無い module (読み込んで返すと、作り直しが起きる)。
+const EMPTY: [u8; 8] = [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00];
+/// ゲストのメモリへ繰り返し書く模様の長さ。
+const PATTERN: usize = 4096;
+
+/// ゲストのメモリを `guest` バイトにして作り直したときの、作り直しの前より多く持った最大のバイト数。
+fn rebuild_peak(guest: u64) -> Outcome<u64> {
+    let mut wasmi = sake_wasmi::Wasmi::new().map_err(|error| format!("{error:?}"))?;
+    let mut region = wasmi.region();
+    region.reserve(guest).map_err(|error| format!("{error:?}"))?;
+    let pattern: Vec<u8> = (0..PATTERN).map(|at| at.wrapping_mul(31).to_le_bytes()[0] ^ at.to_le_bytes()[1]).collect();
+    let offsets = || (0..guest).step_by(PATTERN);
+    for at in offsets() {
+        if !region.write(at, &pattern) {
+            return Err(format!("{at:#x} へ書けない"));
+        }
+    }
+    let module = wasmi.instantiate(&EMPTY).map_err(|error| format!("{error:?}"))?;
+    if wasmi.held() == 0 {
+        return Err("読み込んだ module を持っていない".to_owned());
+    }
+    reset_peak()?;
+    let before = status("VmRSS:")?;
+    wasmi.release(module);
+    let peak = status("VmHWM:")?.saturating_sub(before);
+    if wasmi.held() != 0 {
+        return Err("作り直していない".to_owned());
+    }
+    // 領域は新しい Store を見て、内容は同じ。
+    let mut read = vec![0u8; pattern.len()];
+    for at in offsets() {
+        if !region.read(at, &mut read) || read != pattern {
+            return Err(format!("{at:#x} の内容が作り直しで変わった"));
+        }
+    }
+    Ok(peak)
+}
+
+/// 前の Store のゲストのメモリ (既に持っている) の他に持つのは、新しい Store のゲストのメモリと、
+/// 大きさに依らない分だけ。ゲストのメモリの大きさごとに測り、増えた分が大きさの 1.25 倍を超えない
+/// (前の内容を別の `Vec` へ写していたときは 2.0 倍だった)。
+#[test]
+fn a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more() -> Outcome<()> {
+    for mib in [4u64, 16, 64] {
+        let guest = mib << 20;
+        let peak = rebuild_peak(guest)?;
+        let percent = peak.saturating_mul(100) / guest;
+        println!("ゲストのメモリ {mib} MiB: 作り直しの間に増えた最大 {} KiB (ゲストのメモリの {percent}%)", peak >> 10);
+        let limit = guest / 4 * 5;
+        if peak > limit {
+            return Err(format!("{mib} MiB のゲストのメモリの作り直しで {peak} バイト増えた (上限 {limit})"));
+        }
+    }
+    Ok(())
+}

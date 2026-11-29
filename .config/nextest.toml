@@ -1,8 +1,8 @@
 # 試験の時間の予算。scripts/ci/test.sh が使い、sake-lint の test-budget が中身を照合する。
 #
-# 一つの試験は 10 秒ごとに遅いと報告し、30 秒 (3 回目) で止めて失敗にする。全体の予算は
-# scripts/ci/test.sh の TOTAL_SECONDS。予算を超えたら、試験を外したり範囲を狭めたりせず、
-# 遅い所を分ける・並べる・速くする。
+# 一つの試験は 10 秒ごとに遅いと報告し、30 秒 (3 回目) で止めて失敗にする (止まった試験を見つける)。
+# 正しさの試験を全体の時間では落とさない (scripts/ci/test.sh)。速さの退行は scripts/ci/bench.sh が
+# 比べる条件を揃えて測る。遅い試験は、外したり範囲を狭めたりせず、分ける・並べる・速くする。
 
 [profile.default]
 slow-timeout = { period = "10s", terminate-after = 3 }

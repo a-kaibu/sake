@@ -135,7 +135,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 実行器で `budget` だけ (境界か予算か失敗で止まるまで) 実行した結果と、経路の障害と、最後に失敗したアクセスの理由 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: cpu, self.backings, self.executor, self.region
     fn run_once(&mut self, win: &Windows, cpu: &mut Cpu, budget: u64) -> Executed {
-        let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region);
+        let blocks = X::blocks(&self.region);
+        let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).with_blocks(blocks);
         let ran = self.executor.run(cpu, &mut memory, GATE, budget);
         let broken = memory.broken();
         let fault = memory.fault();

@@ -121,7 +121,12 @@ impl Pending {
     /// - 変える: self
     /// - 失敗: 何も変えない @test(a_host_without_input_gives_the_golden_run)
     pub fn take(&mut self, now: Instant) -> Option<InputEvent> {
-        self.0.pop_front_if(|(due, _)| *due <= now).map(|(_, event)| event)
+        // 先頭を読むだけで決めてから取り出す (`pop_front_if` の述語は要素を書き換えられる)。
+        let (due, _) = self.0.front()?;
+        if *due > now {
+            return None;
+        }
+        self.0.pop_front().map(|(_, event)| event)
     }
 
     /// 次の入力が届く時刻。

@@ -368,6 +368,8 @@ pub struct Memory<'a> {
     process: ProcessId,
     backings: &'a mut Backings,
     region: &'a mut dyn Region,
+    /// 領域の先頭の、翻訳したブロックの記憶の中の番地 (ブロックを動かす実行器のときだけ。速い経路が使う)。
+    blocks: Option<u32>,
     broken: Option<MemoryBroken>,
     /// 最後に失敗したゲストのアクセスの、kome から見た理由 (実行器の止まった理由として返す)。
     fault: Option<kome::MemFault>,
@@ -389,7 +391,21 @@ impl<'a> Memory<'a> {
     /// - 後: `process` のメモリへの、障害も失敗も無いアクセス (`backings` と `region` を借りたまま返し、それらを通して書く) @test(accesses_are_whole_or_change_nothing)
     /// - 変える: backings, region
     pub fn new(kernel: &'a Kernel, process: ProcessId, backings: &'a mut Backings, region: &'a mut dyn Region) -> Memory<'a> {
-        Memory { kernel, process, backings, region, broken: None, fault: None }
+        Memory { kernel, process, backings, region, blocks: None, fault: None, broken: None }
+    }
+
+    /// 翻訳したブロックに速い経路を開く: 領域の先頭の、ブロックの記憶の中の番地 `base` を覚える
+    /// (`None` なら開かない)。領域はこのアクセスの間は伸びない (伸ばすのは互換層の実体の置き場で、
+    /// 実行器の実行の外)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 速い経路の領域の先頭を `base` にしたアクセス @test(the_fast_path_opens_only_with_the_base_the_executor_gives)
+    /// - 変える: なし
+    #[must_use]
+    pub fn with_blocks(mut self, base: Option<u32>) -> Memory<'a> {
+        self.blocks = base;
+        self
     }
 
     /// 経路そのものの障害が起きていれば、それを返す。起きたアクセスは fault として返っている。
@@ -716,11 +732,12 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
 
     /// # 契約
     /// - 前: なし
-    /// - 拒む: このプロセスの速い経路の表が無ければ `None`
+    /// - 拒む: ブロックに速い経路を開いていないか、このプロセスの速い経路の表が無ければ `None`
     /// - 後: 速い経路の表と、領域の先頭
     fn fast(&self) -> Option<sake_wasm::dispatch::Fast<'_>> {
+        let region = self.blocks?;
         let table = self.backings.tlbs.0.get(&self.process)?;
-        Some(sake_wasm::dispatch::Fast { table, region: self.region.base() })
+        Some(sake_wasm::dispatch::Fast { table, region })
     }
 
     /// # 契約

@@ -8,12 +8,13 @@
 # - 走った試験の名前 (binary と試験の名前) の集まりは docs/tests.txt と同じでなければならない。
 #   消えた試験があれば失敗し (試験を減らして速くしない。一つ消して別の一つを足しても見つける)、
 #   増えた試験は docs/tests.txt に足す。
-# - 全体の時間 (ビルドを除く) が TOTAL_SECONDS を超えたら、遅い試験を名前つきで出して失敗する。
+# - 時間で落とすのは、一つの試験の上限 (.config/nextest.toml の terminate-after、止まった試験を見つける)
+#   だけ。全体の時間は遅い試験と一緒に出すが、正しさの試験を全体の時間で落とさない: 走る機械の混み具合で
+#   変わる時間で正しさの判定が揺れ、試験を足せなくなる (レビュー c874c9f §4)。速さの退行は、比べる条件を
+#   揃えた測り方 (scripts/ci/bench.sh の、呼び返しの数と同じ機械での実行時間の比) で判定する。
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-
-TOTAL_SECONDS=60
 
 # Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
 cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
@@ -36,7 +37,7 @@ for case in cases:
 print(total, skipped)
 PY
 )
-echo "試験 $tests 件、飛ばした試験 $skipped 件、${elapsed} 秒 (予算 ${TOTAL_SECONDS} 秒)"
+echo "試験 $tests 件、飛ばした試験 $skipped 件、${elapsed} 秒 (ビルドを除く)"
 python3 -I - "$junit" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
@@ -64,7 +65,3 @@ for name in new:
     print(f"docs/tests.txt に無い試験が走った (足す): {name}", file=sys.stderr)
 sys.exit(1 if gone or new else 0)
 PY
-if [ "$elapsed" -gt "$TOTAL_SECONDS" ]; then
-    echo "試験の時間が予算を超えた: ${elapsed} 秒 > ${TOTAL_SECONDS} 秒" >&2
-    exit 1
-fi

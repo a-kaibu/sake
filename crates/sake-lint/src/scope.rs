@@ -209,8 +209,15 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
     if !script.contains("cargo nextest run --workspace --locked --profile ci") {
         report.add(TEST_SH, 1, "試験は cargo nextest の ci の表で動かす");
     }
-    if !script.lines().any(|line| line.strip_prefix("TOTAL_SECONDS=").is_some_and(|value| value.parse::<u32>().is_ok_and(|seconds| seconds > 0))) {
-        report.add(TEST_SH, 1, "全体の時間の予算 TOTAL_SECONDS が無い");
+    // 正しさの試験は全体の時間で落とさない (時間で落とすのは一つの試験の上限だけ)。速さは性能のゲートが測る。
+    for (at, line) in script.lines().enumerate() {
+        let compares = [" -gt ", " -ge ", " -lt ", " -le ", " > ", " < "].iter().any(|op| line.contains(op));
+        if compares && (line.contains("elapsed") || line.contains("SECONDS")) {
+            report.add(TEST_SH, at.saturating_add(1), "正しさの試験を全体の時間で落としている (速さは scripts/ci/bench.sh が比べる条件を揃えて測る)");
+        }
+    }
+    if !repo.text(CI).contains("run: scripts/ci/bench.sh") {
+        report.add(CI, 1, "CI に性能のゲート (scripts/ci/bench.sh) が無い: 速さの退行を判定する所が無い");
     }
     listed_tests(repo, report);
     if !repo.text(CI).contains("run: scripts/ci/test.sh") {
@@ -259,11 +266,13 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
 /// 規則 test-budget と、それが検出しなければならない壊し方。
 pub(crate) const TEST_BUDGET: Rule = Rule {
     id: "test-budget",
-    about: "試験は一つずつの上限と全体の予算の下で動き、docs/tests.txt の試験が全て実在し、縦断シナリオの試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いは前処理を付けて CPU の数に分けて解かせる",
+    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し、縦断シナリオの試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いは前処理を付けて CPU の数に分けて解かせる",
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
-        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("TOTAL_SECONDS=60", "TOTAL_SECONDS=")),
+        |repo| repo.append("scripts/ci/test.sh", "if [ \"$elapsed\" -gt 60 ]; then\n    exit 1\nfi\n"),
+        |repo| repo.append("scripts/ci/test.sh", "(( SECONDS > 90 )) && exit 1\n"),
+        |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/bench.sh", "run: echo bench")),
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("[profile.ci]\n", "[profile.ci]\ntest-threads = 8\n", 1)),
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run --workspace --locked --profile ci", "cargo test --workspace")),
         |repo| repo.edit(TESTS_TXT, |_| String::new()),

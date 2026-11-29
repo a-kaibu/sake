@@ -76,9 +76,16 @@ pub fn kome_pinned(repo: &Repo, report: &mut Report) {
             }
         }
     }
+    // 契約の解析 (kome-contract) は kome と同じ revision。
+    let rev_of = |prefix: &str| repo.text(ROOT_MANIFEST).lines().enumerate().find(|(_, line)| line.starts_with(prefix)).map(|(at, line)| (at, line.split("rev = \"").nth(1).and_then(|rest| rest.split('"').next()).unwrap_or("").to_owned()));
+    if let Some((at, contract)) = rev_of("kome-contract = ")
+        && rev_of("kome = ").is_none_or(|(_, kome)| kome != contract)
+    {
+        report.add(ROOT_MANIFEST, at.saturating_add(1), "kome-contract は kome と同じ revision で固定する");
+    }
     for (path, text) in repo.under("crates/", "Cargo.toml") {
         for (at, line) in text.lines().enumerate() {
-            if line.trim_start().starts_with("kome") && !line.contains("kome.workspace = true") {
+            if line.trim_start().starts_with("kome") && !line.contains("kome.workspace = true") && !line.contains("kome-contract.workspace = true") {
                 report.add(path, at.saturating_add(1), "kome はワークスペースの指定 (`kome.workspace = true`) だけを使う");
             }
         }

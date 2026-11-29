@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 
 use sake_wasm::abi::{self, Running, Stored};
 use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
-use sake_wasm::region::{RegionSource, VecRegion};
+use sake_wasm::region::{LinearRegion, RegionSource};
 
 use crate::imports;
 
@@ -209,11 +209,11 @@ impl Drop for JsEngine {
 }
 
 impl RegionSource for JsEngine {
-    type Region = VecRegion;
+    type Region = LinearRegion;
 
     /// sake_node.wasm の線形メモリの中 (ブロックは同じ線形メモリを `env.guest` として import する)。
-    fn region(&mut self) -> VecRegion {
-        VecRegion::default()
+    fn region(&mut self) -> LinearRegion {
+        LinearRegion::default()
     }
 }
 

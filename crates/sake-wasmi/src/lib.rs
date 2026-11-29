@@ -20,7 +20,7 @@ use sake_cpu::exec::MemFault;
 use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, STATE_LEN, Stored};
 use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
 use sake_wasm::helpers::{self, BadCall};
-use sake_wasm::region::{Region, RegionFull, RegionSource};
+use sake_wasm::region::{BlockRegion, Region, RegionFull, RegionSource};
 pub use wasmi::Instance;
 use wasmi::{Caller, Error, FuncType, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedResumableCall, Val, ValType};
 
@@ -168,7 +168,9 @@ impl Region for WasmiRegion {
             true
         })
     }
+}
 
+impl BlockRegion for WasmiRegion {
     fn base(&self) -> u32 {
         u32::try_from(REGION_AT).unwrap_or(0)
     }
@@ -301,13 +303,13 @@ impl Wasmi {
     /// # 契約
     /// - 前: なし
     /// - 拒む: Store を借りられない、または新しい Store を作れなければ失敗
-    /// - 後: 新しい Store の上に作り直し、ゲストのメモリの領域の内容を写して残す。読み込んだ数・持つバイト数・つなぎは 0
+    /// - 後: 新しい Store の上に作り直し、ゲストのメモリの領域の内容を写して残す。読み込んだ数・持つバイト数・つなぎは 0。間に並ぶのは前と新しいゲストのメモリだけ @test(sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more)
     /// - 変える: self.engine, self.linker, self.memory, self.links, self.linked, self.broken, self.live, self.held, self.shared
     /// - 失敗: 何も変えない
     fn rebuild(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
-        let bytes = shared.guest.data(&shared.store).to_vec();
-        let Parts { engine, linker, memory, links, shared: fresh } = build(&bytes)?;
+        // 前の Store のゲストのメモリから直に写す (別の Vec へ一度写すと、作り直しの間にゲストのメモリが三つ並ぶ)。
+        let Parts { engine, linker, memory, links, shared: fresh } = build(shared.guest.data(&shared.store))?;
         *shared = fresh;
         drop(shared);
         (self.engine, self.linker, self.memory, self.links) = (engine, linker, memory, links);

@@ -37,6 +37,8 @@ mod testfloat;
 mod tls;
 mod lints;
 mod syntax;
+mod blocks;
+mod rebuild;
 mod node;
 mod replay;
 mod rules;
@@ -159,7 +161,8 @@ impl std::fmt::Debug for Report {
 }
 
 impl Report {
-    /// 規則 `rule` の空の報告。
+    /// 規則 `rule` の空の報告 (台帳を読む所の試験が使う)。
+    #[cfg(test)]
     pub(crate) fn new(rule: &'static str) -> Report {
         Report { rule, findings: Vec::new(), trees: Trees::new() }
     }
@@ -204,6 +207,26 @@ pub struct Rule {
     pub check: fn(&Repo, &mut Report),
     /// 規則が検出しなければならない壊し方。一つ以上。
     pub breaks: &'static [fn(&mut Repo)],
+}
+
+impl kome_contract::Source for Repo {
+    fn files(&self) -> Vec<(&str, &str)> {
+        self.under("", "").collect()
+    }
+
+    fn text(&self, path: &str) -> &str {
+        Repo::text(self, path)
+    }
+}
+
+impl kome_contract::Sink for Report {
+    fn finding(&mut self, path: &str, line: usize, message: String) {
+        self.add(path, line, message);
+    }
+
+    fn parsed(&mut self, text: &str) -> syn::Result<std::rc::Rc<syn::File>> {
+        Report::parsed(self, text)
+    }
 }
 
 /// 一つの規則を適用する。

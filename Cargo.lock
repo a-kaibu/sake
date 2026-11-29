@@ -243,7 +243,17 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=cfdfa0a7f0dd65b46dd77f8b39b467403b0b2a4c#cfdfa0a7f0dd65b46dd77f8b39b467403b0b2a4c"
+source = "git+https://github.com/komodaru/kome?rev=4c6bd0b045f4388a098835d3c0834775ae793a2c#4c6bd0b045f4388a098835d3c0834775ae793a2c"
+
+[[package]]
+name = "kome-contract"
+version = "0.1.0"
+source = "git+https://github.com/komodaru/kome?rev=4c6bd0b045f4388a098835d3c0834775ae793a2c#4c6bd0b045f4388a098835d3c0834775ae793a2c"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "lazy_static"
@@ -447,6 +457,7 @@ dependencies = [
 name = "sake-lint"
 version = "0.1.0"
 dependencies = [
+ "kome-contract",
  "proc-macro2",
  "quote",
  "serde",

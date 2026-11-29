@@ -70,6 +70,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "branch = \"main\"")),
             |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "rev = \"d74ea60\"")),
             |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
+            |repo| repo.edit(ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
         ],
     },
     Rule {
@@ -155,6 +156,8 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(node::BENCH, |text| text.replace(&["\"speed", "ups\": ["].concat(), "\"ratios\": [")),
         ],
     },
+    Rule { id: "rebuild-one-copy", about: crate::rebuild::ABOUT, check: crate::rebuild::one_copy, breaks: &[crate::rebuild::copied_guest, crate::rebuild::loosened_limit, crate::rebuild::fewer_sizes] },
+    Rule { id: "neutral-region", about: crate::blocks::ABOUT, check: crate::blocks::neutral_region, breaks: &[crate::blocks::base_in_region, crate::blocks::plain_is_blocks, crate::blocks::fast_asks_region, crate::blocks::reference_gives_blocks] },
     Rule { id: "tier-steps", about: tier::ABOUT, check: tier::tier_steps, breaks: &[tier::by_first_block, tier::add_assign_steps, tier::optimized_exit_uncounted] },
     Rule {
         id: "jit-store",

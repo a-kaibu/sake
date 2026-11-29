@@ -31,6 +31,15 @@ pub trait Executor {
     /// - 変える: self
     fn region(&mut self) -> Self::Region;
 
+    /// 領域 `region` の先頭の、翻訳したブロックの記憶の中の番地。ブロックを持たない実行器 (参照実行器)
+    /// は `None` (領域にブロックの記憶の中の番地を求めない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ブロックを持たない実行器 (参照実行器) なら `None`
+    /// - 後: ブロックを動かす実行器なら、領域の先頭の、ブロックの記憶の中の番地 @test(the_fast_path_opens_only_with_the_base_the_executor_gives)
+    fn blocks(region: &Self::Region) -> Option<u32>;
+
     /// `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進める。
     ///
     /// # Errors
@@ -92,6 +101,10 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
         self.inner.region()
     }
 
+    fn blocks(region: &X::Region) -> Option<u32> {
+        X::blocks(region)
+    }
+
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
         self.inner.run_into(cpu, memory, gate, budget, &mut self.meter)
     }
@@ -118,6 +131,10 @@ impl Executor for Reference {
         VecRegion::default()
     }
 
+    fn blocks(_: &VecRegion) -> Option<u32> {
+        None
+    }
+
     fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
         let ran = exec::run(cpu, memory, Some(gate), budget);
         meter.steps(ran.steps);
@@ -141,6 +158,10 @@ where
 
     fn region(&mut self) -> E::Region {
         self.engine_mut().region()
+    }
+
+    fn blocks(region: &E::Region) -> Option<u32> {
+        Some(sake_wasm::region::BlockRegion::base(region))
     }
 
     fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
@@ -169,6 +190,10 @@ impl<E: Executor + ?Sized> Executor for &mut E {
 
     fn region(&mut self) -> E::Region {
         (**self).region()
+    }
+
+    fn blocks(region: &E::Region) -> Option<u32> {
+        E::blocks(region)
     }
 
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {

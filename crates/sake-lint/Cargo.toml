@@ -8,8 +8,10 @@ repository.workspace = true
 description = "sake の設計上の規則を機械で確かめる"
 publish = false
 
-# 依存は architecture.toml の表 (重複の検出が構文木を読む syn・proc-macro2・quote、台帳を型として読む toml・serde) だけ。
+# 依存は architecture.toml の表 (重複の検出が構文木を読む syn・proc-macro2・quote、台帳を型として読む toml・serde、
+# kome と共有する契約の解析 kome-contract) だけ。
 [dependencies]
+kome-contract.workspace = true
 serde.workspace = true
 toml.workspace = true
 syn.workspace = true
