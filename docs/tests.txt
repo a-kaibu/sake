@@ -250,6 +250,8 @@ sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
 sake::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
 sake::native_host native_host::opening_follows_the_create_rules
+sake::nls nls::any_working_host_matches_windows
+sake::nls nls::the_default_host_matches_windows
 sake::owndc owndc::any_working_host_matches_windows
 sake::owndc owndc::the_default_host_matches_windows
 sake::path path::any_name_is_plain_parts_or_refused
@@ -340,6 +342,7 @@ sake::translated translated::the_mbcs_scenario_translated_matches_windows
 sake::translated translated::the_mmtimer_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
 sake::translated translated::the_mutex_scenario_translated_matches_windows
+sake::translated translated::the_nls_scenario_translated_matches_windows
 sake::translated translated::the_owndc_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows

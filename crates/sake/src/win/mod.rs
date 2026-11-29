@@ -22,6 +22,7 @@ pub mod gdi;
 pub mod handles;
 mod modules;
 mod mutex;
+mod nls;
 pub mod path;
 mod process;
 mod resource;

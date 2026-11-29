@@ -324,6 +324,15 @@ pub const MBCS_GOLDEN: &[u8] = include_bytes!("../../../guest/mbcs.golden");
 /// 多バイトの文字の種類のゲストの終了コード。
 pub const MBCS_EXIT: u32 = 42;
 
+/// 地域の情報のゲスト (`guest/nls.c`)。
+pub const NLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/nls.exe"));
+
+/// 地域の情報のゲストが Windows 実機で書く標準出力。
+pub const NLS_GOLDEN: &[u8] = include_bytes!("../../../guest/nls.golden");
+
+/// 地域の情報のゲストの終了コード。
+pub const NLS_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

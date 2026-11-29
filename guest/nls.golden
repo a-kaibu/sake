@@ -1,0 +1,80 @@
+nls: start
+en.ilanguage=0x00000005 error=0x000004d2
+en.ilanguage.w=0x00000005 error=0x000004d2 data=3034303900cccccccccccccc
+en.oemcp=0x00000004 error=0x000004d2
+en.oemcp.w=0x00000004 error=0x000004d2 data=34333700cccccccccccccccc
+en.ansicp=0x00000005 error=0x000004d2
+en.ansicp.w=0x00000005 error=0x000004d2 data=3132353200cccccccccccccc
+en.maccp=0x00000006 error=0x000004d2
+en.maccp.w=0x00000006 error=0x000004d2 data=313030303000cccccccccccc
+en.iso639=0x00000003 error=0x000004d2
+en.iso639.w=0x00000003 error=0x000004d2 data=656e00cccccccccccccccccc
+en.iso3166=0x00000003 error=0x000004d2
+en.iso3166.w=0x00000003 error=0x000004d2 data=555300cccccccccccccccccc
+en.englanguage=0x00000008 error=0x000004d2
+en.englanguage.w=0x00000008 error=0x000004d2 data=456e676c69736800cccccccc
+en.engcountry=0x0000000e error=0x000004d2
+en.engcountry.w=0x0000000e error=0x000004d2 data=556e69746564205374617465
+en.abbrevlang=0x00000004 error=0x000004d2
+en.abbrevlang.w=0x00000004 error=0x000004d2 data=454e5500cccccccccccccccc
+ja.ilanguage=0x00000005 error=0x000004d2
+ja.ilanguage.w=0x00000005 error=0x000004d2 data=3034313100cccccccccccccc
+ja.oemcp=0x00000004 error=0x000004d2
+ja.oemcp.w=0x00000004 error=0x000004d2 data=39333200cccccccccccccccc
+ja.ansicp=0x00000004 error=0x000004d2
+ja.ansicp.w=0x00000004 error=0x000004d2 data=39333200cccccccccccccccc
+ja.maccp=0x00000006 error=0x000004d2
+ja.maccp.w=0x00000006 error=0x000004d2 data=313030303100cccccccccccc
+ja.iso639=0x00000003 error=0x000004d2
+ja.iso639.w=0x00000003 error=0x000004d2 data=6a6100cccccccccccccccccc
+ja.iso3166=0x00000003 error=0x000004d2
+ja.iso3166.w=0x00000003 error=0x000004d2 data=4a5000cccccccccccccccccc
+ja.englanguage=0x00000009 error=0x000004d2
+ja.englanguage.w=0x00000009 error=0x000004d2 data=4a6170616e65736500cccccc
+ja.engcountry=0x00000006 error=0x000004d2
+ja.engcountry.w=0x00000006 error=0x000004d2 data=4a6170616e00cccccccccccc
+ja.abbrevlang=0x00000004 error=0x000004d2
+ja.abbrevlang.w=0x00000004 error=0x000004d2 data=4a504e00cccccccccccccccc
+user.ilanguage=0x00000005 error=0x000004d2
+user.ilanguage.w=0x00000005 error=0x000004d2 data=3034303900cccccccccccccc
+user.oemcp=0x00000004 error=0x000004d2
+user.oemcp.w=0x00000004 error=0x000004d2 data=34333700cccccccccccccccc
+user.ansicp=0x00000005 error=0x000004d2
+user.ansicp.w=0x00000005 error=0x000004d2 data=3132353200cccccccccccccc
+user.maccp=0x00000006 error=0x000004d2
+user.maccp.w=0x00000006 error=0x000004d2 data=313030303000cccccccccccc
+user.iso639=0x00000003 error=0x000004d2
+user.iso639.w=0x00000003 error=0x000004d2 data=656e00cccccccccccccccccc
+user.iso3166=0x00000003 error=0x000004d2
+user.iso3166.w=0x00000003 error=0x000004d2 data=555300cccccccccccccccccc
+user.englanguage=0x00000008 error=0x000004d2
+user.englanguage.w=0x00000008 error=0x000004d2 data=456e676c69736800cccccccc
+user.engcountry=0x0000000e error=0x000004d2
+user.engcountry.w=0x0000000e error=0x000004d2 data=556e69746564205374617465
+user.abbrevlang=0x00000004 error=0x000004d2
+user.abbrevlang.w=0x00000004 error=0x000004d2 data=454e5500cccccccccccccccc
+system.ilanguage=0x00000005 error=0x000004d2
+system.ilanguage.w=0x00000005 error=0x000004d2 data=3034303900cccccccccccccc
+system.oemcp=0x00000004 error=0x000004d2
+system.oemcp.w=0x00000004 error=0x000004d2 data=34333700cccccccccccccccc
+system.ansicp=0x00000005 error=0x000004d2
+system.ansicp.w=0x00000005 error=0x000004d2 data=3132353200cccccccccccccc
+system.maccp=0x00000006 error=0x000004d2
+system.maccp.w=0x00000006 error=0x000004d2 data=313030303000cccccccccccc
+system.iso639=0x00000003 error=0x000004d2
+system.iso639.w=0x00000003 error=0x000004d2 data=656e00cccccccccccccccccc
+system.iso3166=0x00000003 error=0x000004d2
+system.iso3166.w=0x00000003 error=0x000004d2 data=555300cccccccccccccccccc
+system.englanguage=0x00000008 error=0x000004d2
+system.englanguage.w=0x00000008 error=0x000004d2 data=456e676c69736800cccccccc
+system.engcountry=0x0000000e error=0x000004d2
+system.engcountry.w=0x0000000e error=0x000004d2 data=556e69746564205374617465
+system.abbrevlang=0x00000004 error=0x000004d2
+system.abbrevlang.w=0x00000004 error=0x000004d2 data=454e5500cccccccccccccccc
+short.ansicp=0x00000000 error=0x0000007a data=cccccccccccccccccccccccc
+exact.ansicp=0x00000005 error=0x000004d2 data=3132353200cccccccccccccc
+number.ansicp=0x00000002 error=0x000004d2 data=e4040000cccccccccccccccc
+number.ansicp.len0=0x00000002 error=0x000004d2
+number.ilanguage=0x00000002 error=0x000004d2 data=11040000cccccccccccccccc
+nooverride.ansicp=0x00000004 error=0x000004d2 data=39333200cccccccccccccccc
+nls: exit
