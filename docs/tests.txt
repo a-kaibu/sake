@@ -210,6 +210,11 @@ sake::headless short_transfers_are_continued_until_the_request_is_whole
 sake::headless slow_storage_does_not_change_the_result_and_time_passes
 sake::headless the_default_host_matches_windows
 sake::headless the_same_inputs_give_the_same_run
+sake::host host::a_continuation_starts_where_the_moved_bytes_end
+sake::host host::folding_ignores_only_ascii_case
+sake::host host::runs_never_repeat
+sake::host host::storage_errors_round_trip_their_codes
+sake::host host::unknown_codes_do_not_come_back
 sake::image image::any_working_host_matches_windows
 sake::image image::the_default_host_matches_windows
 sake::input input::a_host_without_input_gives_the_golden_run
