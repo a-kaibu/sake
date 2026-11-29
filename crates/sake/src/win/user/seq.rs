@@ -49,6 +49,10 @@ pub struct WindowPos {
 
 impl WindowPos {
     /// 28 バイトの形。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: WINDOWPOS の 28 バイトの形 (hwnd、後ろの窓、x、y、cx、cy、flags) @test(the_window_scenario_translated_matches_windows)
     #[must_use]
     pub fn bytes(self) -> Vec<u8> {
         let [x, y, cx, cy] = self.rect.map(i32::cast_unsigned);
@@ -96,6 +100,10 @@ pub struct Send {
 
 impl Send {
     /// 値の引数で、結果を使わない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 値の引数で、結果を確かめない送る段 @test(the_window_scenario_translated_matches_windows)
     #[must_use]
     pub const fn values(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Send {
         Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
@@ -172,12 +180,27 @@ pub struct Sequence {
 const API: &str = "メッセージの列";
 
 /// 列を始める。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 段を処理できなければ `End`
+/// - 後: スレッドの列の積み重ねに新しい列を積み、送る段で止まるか尽きるまで処理する @test(the_gui_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 列を積んで段を処理する途中で止まる @test(an_unmappable_host_failure_stops_the_run)
+/// - 順序: 段を積んだ順に処理し、尽きたら続きへ進む @test(the_window_scenario_translated_matches_windows)
 pub fn run(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, steps: Vec<Step>, done: Done) -> Result<Reply, End> {
     win.user.sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None });
     next(win, env, thread)
 }
 
 /// 送ったメッセージの手続きが戻った。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 送っている列か送った記録が無い、確かめる値が 0、または手続きが WINDOWPOS を書き換えれば `End`
+/// - 後: 送った DC を消し、結果を確かめて (消去の印を書き) 次の段を処理する @test(the_gui_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 送った記録を取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
 pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let sequence = win.user.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     let sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
@@ -207,6 +230,14 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
 }
 
 /// 次の段を処理する。送る段で止まり、尽きたら続きへ進む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 送っている列が無い、または段を処理できなければ `End`
+/// - 後: 送る段で手続きを呼ぶ答えを返す。尽きたら列を降ろして続きへ進む。焦点や効果の段はその場で処理し、生まれた段を先頭へ戻す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 段を取り出した後で止まる
+/// - 順序: 生まれた段は残りの段の前に、生まれた順に置く
 fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
     loop {
         let sequence = win.user.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
@@ -242,12 +273,25 @@ fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply,
 }
 
 /// ウィンドウのクライアントの全体 (クライアントの座標)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ウィンドウが無ければ `End`
+/// - 後: クライアントの全体 (クライアントの座標)
+/// - 失敗: 何も変えない
 pub(super) fn window_bounds(win: &Windows, hwnd: Hwnd) -> Result<Area, End> {
     let (width, height) = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
     Ok(Area::at(0, 0, i64::from(width), i64::from(height)))
 }
 
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC を作れない、または送っている列が無ければ `End`
+/// - 後: 宛先が無ければ `None`。あれば引数 (DC と WINDOWPOS は用意して) を作り、送った記録を残して手続きを呼ぶ答え
+/// - 変える: win
+/// - 失敗: 変えうる win — DC を作った後で止まる
 fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Reply>, End> {
     let Some(window) = win.user.window(send.hwnd.0) else { return Ok(None) };
     let target = window.proc_addr;
@@ -278,6 +322,13 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
 }
 
 /// フォーカスを `hwnd` へ移す段。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 別のウィンドウからの移動、またはキューを作れなければ `End`
+/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — キューを作った後で止まる
 fn focus(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let queue = super::msg::queue(win, env, thread)?;
     match queue.focus {
@@ -291,12 +342,24 @@ fn focus(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd) -> 
 }
 
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 焦点があれば外し、WM_KILLFOCUS と WM_IME_SETCONTEXT を送る段。無ければ何もしない
+/// - 変える: win
 fn unfocus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
     let Some(hwnd) = win.user.queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
     vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, 0, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
 }
 
 /// 列を送り終えた。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 続きを処理できなければ `End`
+/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く) の答え
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 続きの途中で止まる
 fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, done: Done) -> Result<Reply, End> {
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),

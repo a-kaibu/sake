@@ -475,6 +475,8 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake/src/win/calls.rs", |text| text.replacen("    /// - 変える: env, self\n    /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる", "    /// - 変える: self\n    /// - 失敗: 変えうる self — バッファへ書いた後で止まる", 1)),
     // ホストのファイルを書く (`std::fs::write`) のに、「変える」から `外のファイル` を外す。
     |repo| repo.edit("crates/sake/src/main.rs", |text| text.replacen("/// - 変える: 外のファイル\n/// - 失敗: 変えうる 外のファイル — 書く途中で", "/// - 失敗: 何も変えない — 書く途中で", 1)),
+    // 標準の入れ物の `remove` の前に書いてから、何も消さずに `None` で抜ける。
+    |repo| repo.edit("crates/sake/src/win/gdi/mod.rs", |text| text.replacen("        self.objects.remove(&handle)\n", "        self.objects.retain(|_, _| true);\n        self.objects.remove(&handle)\n", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];
