@@ -3,7 +3,7 @@
  *
  * - 整数 (d i u o x X p) の印 (- + 空白 # 0)、幅と精度 (* と負の値を含む)、大きさ (h l I64 I32 ll L)。
  * - 精度があれば 0 の印を外し、値が 0 の # は 0x を付けない。精度 0 の値 0 は何も書かない。
- * - 文字と文字列 (NULL、精度で切る)、%n、%%、知らない変換の文字、返す文字の数。
+ * - 文字と文字列 (NULL、精度で切る)、%n (受け付けない)、%%、知らない変換の文字、返す文字の数。
  * - 浮動小数点数 (e E f g G): 丸め (0.5 の扱い、繰り上がり)、17 桁より先、指数の 3 桁、# と 0 の印、
  *   無限大と NaN (1.#INF・1.#IND・1.#QNAN・1.#SNAN を精度で丸めた形)、L。
  *
@@ -115,8 +115,9 @@ void entry(void) {
     fprintf(stdout, "s.null=[%s][%.3s]\n", (char *)NULL, (char *)NULL);
     fprintf(stdout, "percent=[%%][%5%][%-5%]\n");
     fprintf(stdout, "unknown=[%y][%5y][%k]\n");
-    fprintf(stdout, "n=[ab%ncd]", &count);
-    fprintf(stdout, "=%d\n", count);
+    *_errno() = 0;
+    n = fprintf(stdout, "n=[ab%ncd]", &count);
+    fprintf(stdout, "=%d|%d|%d\n", count, n, *_errno());
     fprintf(stdout, "hn=[abc%hn]", &small);
     fprintf(stdout, "=%d\n", (int)small);
     n = fprintf(stdout, "count=[%s%d]", "abc", 12345);

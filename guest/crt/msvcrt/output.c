@@ -3,7 +3,8 @@
 /* ---- 書式つきの書き出し (fprintf・vfprintf) --------------------------------------------------- */
 
 /* msvcrt の _output と同じ: 印 (- + 空白 # 0)、幅と精度 (* を含む)、大きさ (h・l・I64・I32・I)、変換
- * (d i u o x X c s p n % e E f g G)。L は読み飛ばし、ll は l と同じ。知らない変換の文字はその文字を書く。数は精度の桁まで 0 を前に足し、精度が
+ * (d i u o x X c s p % e E f g G)。L は読み飛ばし、ll は I64 と同じ。% と知らない変換の文字は幅を使わずに
+ * その文字を書く。%n は書き込まずに -1 を返す。数は精度の桁まで 0 を前に足し、精度が
  * あれば 0 の印を外す。値が 0 なら # の 0x を付けない。浮動小数点数の桁は float.c。広い文字は呼ぶ側が止める。 */
 
 #define FL_SIGN 0x0001
@@ -147,7 +148,10 @@ static int output(FILE *stream, const char *format, va_list args, int *stop) {
         }
         for (;;) {
             c = *format;
-            if (c == 'l') {
+            if (c == 'l' && format[1] == 'l') {
+                flags |= FL_I64;
+                format++;
+            } else if (c == 'l') {
                 flags |= FL_LONG;
             } else if (c == 'h') {
                 flags |= FL_SHORT;
@@ -207,15 +211,10 @@ static int output(FILE *stream, const char *format, va_list args, int *stop) {
             }
             break;
         }
-        case 'n': {
-            void *at = va_arg(args, void *);
-            if ((flags & FL_SHORT) != 0) {
-                *(short *)at = (short)sink.count;
-            } else {
-                *(int *)at = sink.count;
-            }
-            continue;
-        }
+        case 'n':
+            /* Windows の msvcrt は %n を受け付けない: 何も書き込まず、そこで書き出しをやめて -1 を返す。 */
+            set_errno(EINVAL);
+            return -1;
         case 'e':
         case 'E':
         case 'f':
@@ -307,10 +306,9 @@ static int output(FILE *stream, const char *format, va_list args, int *stop) {
             break;
         }
         default:
-            /* 知らない変換の文字は、その文字を書く。 */
-            buffer[0] = c;
-            text_len = 1;
-            break;
+            /* % と知らない変換の文字は、幅と印を使わずにその文字だけを書く。 */
+            put_one(&sink, c);
+            continue;
         }
         if ((flags & FL_SIGNED) != 0) {
             if ((flags & FL_NEGATIVE) != 0) {

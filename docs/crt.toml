@@ -472,7 +472,7 @@ verified = ["stdio.golden: setmode.binary, setmode.text, setmode.bad, setmode.ba
 [[function]]
 module = "msvcrt"
 name = "fprintf"
-contract = "msvcrt の _output と同じ規則で書き、書いた文字の数 (LF は一文字) を返す。印 - + 空白 # 0、幅と精度 (* の負の幅は左寄せ、負の精度は無いのと同じ)、大きさ h・l・I64・I32・I (L は読み飛ばし、ll は l と同じ)、変換 d i u o x X p c s n % e E f g G。精度があれば 0 の印を外し、値 0 の # は前置きを付けない。p は大文字の 8 桁。NULL の s は (null)。知らない変換の文字はその文字を書く。浮動小数点数は有効数字 17 桁の列 (正確な展開を 18 桁目で四捨五入) を求める桁で四捨五入し (0.5 は 0 から遠い方へ、17 桁より先は 0)、指数は 3 桁、無限大と NaN は 1#INF・1#IND・1#QNAN・1#SNAN の列を同じく丸める (%.2f の無限大は 1.#J)。g は丸めた後の指数で f と e を選び、# が無ければ後ろの 0 を除く。stdout と stderr が端末なら呼び出しの間だけ緩衝を借りる。精度 512 を超える浮動小数点数と広い文字 (C S lc ls w) は止める。"
+contract = "msvcrt の _output と同じ規則で書き、書いた文字の数 (LF は一文字) を返す。印 - + 空白 # 0、幅と精度 (* の負の幅は左寄せ、負の精度は無いのと同じ)、大きさ h・l・ll・I64・I32・I (L は読み飛ばし、ll は I64 と同じ)、変換 d i u o x X p c s % e E f g G。% と知らない変換の文字は幅を使わずにその文字だけを書く。%n は何も書き込まず、そこで書き出しをやめて -1 と EINVAL。精度があれば 0 の印を外し、値 0 の # は前置きを付けない。p は大文字の 8 桁。NULL の s は (null)。浮動小数点数は有効数字 17 桁の列 (正確な展開を 18 桁目で四捨五入) を求める桁で四捨五入し (0.5 は 0 から遠い方へ、17 桁より先は 0)、指数は 3 桁、無限大と NaN は 1#INF・1#IND・1#QNAN・1#SNAN の列を同じく丸める (%.2f の無限大は 1.#J)。g は丸めた後の指数で f と e を選び、# が無ければ後ろの 0 を除く。stdout と stderr が端末なら呼び出しの間だけ緩衝を借りる。精度 512 を超える浮動小数点数と広い文字 (C S lc ls w) は止める。"
 verified = ["printf.golden: d, d.min, u, x, o, width, neg.width, sign, prec, star, hex.zero, short, long, i64, i64.min, i32, L, p, c, s, s.null, percent, unknown, n, hn, count, lf, ll, f, f.neg_zero, f.prec, f.half, f.small, f.long, f.int, f.carry, f.flags, e, e.prec, e.range, g, g.more, g.prec, g.width, special, special.e"]
 
 [[function]]
