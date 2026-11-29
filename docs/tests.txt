@@ -14,6 +14,8 @@ sake-cpu f80::tests::exception_bits_and_fields_read_back_what_was_written
 sake-cpu f80::tests::f64_round_trips
 sake-cpu f80::tests::invalid_operations_give_the_negative_indefinite
 sake-cpu f80::tests::isqrt_is_the_floor_root
+sake-cpu fpu::tests::fpu_registers_follow_the_stack_top
+sake-cpu state::tests::registers_parts_and_flags_read_back_what_was_written
 sake-cpu::decode total::any_bytes_decode_without_panicking
 sake-cpu::decode total::every_three_byte_start_decodes_without_panicking
 sake-cpu::divide property::the_largest_quotient_is_not_an_overflow
@@ -192,6 +194,10 @@ sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
 sake::jump jump::any_working_host_matches_windows
 sake::jump jump::the_default_host_matches_windows
+sake::locale locale::any_working_host_matches_windows
+sake::locale locale::the_default_host_matches_windows
+sake::locks locks::any_working_host_matches_windows
+sake::locks locks::the_default_host_matches_windows
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::messages messages::taking_follows_the_windows_order
@@ -265,6 +271,8 @@ sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
 sake::translated translated::the_jump_scenario_translated_matches_windows
+sake::translated translated::the_locale_scenario_translated_matches_windows
+sake::translated translated::the_locks_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows

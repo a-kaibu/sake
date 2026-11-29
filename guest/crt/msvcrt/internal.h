@@ -43,6 +43,15 @@ int toupper(int c);
 /* sake だけが持つ関数: 扱わない使い方で実行を止める (crates/sake/src/win/crt.rs の CASES の組)。 */
 IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 
+/* msvcrt の中の錠の番号 (lock.c)。 */
+#define IOB_SCAN_LOCK 1
+#define ENV_LOCK 11
+#define EXIT_LOCK1 12
+#define STREAM_LOCKS 28
+#define TOTAL_LOCKS 48
+void lock_number(int number);
+void unlock_number(int number);
+
 /* 文字列 (string.c)。 */
 char *strchr(const char *s, int c);
 
@@ -54,6 +63,8 @@ typedef struct {
     /* _beginthreadex で作ったスレッドの開始関数と引数。 */
     unsigned int(WINAPI *start)(void *);
     void *argument;
+    /* strerror が書く文 (msvcrt の _errmsg と同じ 134 バイト)。 */
+    char message[134];
 } ThreadData;
 ThreadData *thread_data(void);
 void set_errno(int value);

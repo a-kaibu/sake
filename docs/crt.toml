@@ -510,3 +510,39 @@ module = "msvcrt"
 name = "__mb_cur_max"
 contract = "変数: 今のロケールの多バイト文字の最も長いバイト数。起動したときの \"C\" のロケールで 1。"
 verified = ["crtstart.golden: mb_cur_max"]
+
+[[function]]
+module = "msvcrt"
+name = "setlocale"
+contract = "分類 LC_ALL (0) から LC_TIME (5) の locale が NULL (問い合わせ) か \"C\" なら \"C\" を返す (どの分類も \"C\" のまま)。範囲の外の分類は NULL を返し、errno を変えない。C のロケール以外は止める。"
+verified = ["locale.golden: setlocale.query.-1, setlocale.query.0, setlocale.query.5, setlocale.query.6, setlocale.c.0, setlocale.c.5, setlocale.after"]
+
+[[function]]
+module = "msvcrt"
+name = "localeconv"
+contract = "\"C\" のロケールの数の書き方を返す: decimal_point は \".\"、他の列は空、数の欄は CHAR_MAX (127)。いつも同じ番地。"
+verified = ["locale.golden: lconv.same, lconv.text, lconv.numbers"]
+
+[[function]]
+module = "msvcrt"
+name = "strerror"
+contract = "番号 0 から 42 の文 (msvcrt の _sys_errlist) を、負と 43 以上は \"Unknown error\" を、スレッドごとの一つの緩衝に写して返す (次の呼び出しが同じ緩衝に書く)。"
+verified = ["locale.golden: strerror.-2, strerror.0, strerror.42, strerror.43, strerror.big, strerror.same_buffer, strerror.overwritten, strerror.thread_buffer"]
+
+[[function]]
+module = "msvcrt"
+name = "wcslen"
+contract = "広い文字 (16 ビット) の列の、終わりの 0 の前までの文字の数を返す。"
+verified = ["locale.golden: wcslen"]
+
+[[function]]
+module = "msvcrt"
+name = "_lock"
+contract = "msvcrt の中の錠 (番号 0 から 47) を取る。同じスレッドは重ねて取れる。中の関数と同じ番号の錠を共にする: 11 は getenv、12 は _onexit・atexit、1 は流れを数える関数 (fflush(NULL) など)、28 から 47 は _iob の流れ。malloc と setlocale は錠を取らない。範囲の外の番号は止める。"
+verified = ["locks.golden: recursive, waits.same, waits.malloc, waits.onexit, waits.getenv, waits.fflush.stderr, waits.fflush.all, waits.setlocale"]
+
+[[function]]
+module = "msvcrt"
+name = "_unlock"
+contract = "_lock で取った錠を一度外す。範囲の外の番号は止める。"
+verified = ["locks.golden: recursive, waits.same"]

@@ -84,3 +84,9 @@ _beginthreadex
 _endthreadex
 _setjmp3
 longjmp
+setlocale
+localeconv
+strerror
+wcslen
+_lock
+_unlock

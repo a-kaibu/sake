@@ -14,6 +14,7 @@
 /* 浮動小数点数を使うオブジェクトが参照する印 (C のランタイムが置くもの)。 */
 int _fltused = 0;
 
+#include "msvcrt/lock.c"
 #include "msvcrt/heap.c"
 #include "msvcrt/string.c"
 #include "msvcrt/ctype.c"
@@ -27,6 +28,7 @@ int _fltused = 0;
 #include "msvcrt/float.c"
 #include "msvcrt/output.c"
 #include "msvcrt/jump.c"
+#include "msvcrt/locale.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 
@@ -39,6 +41,7 @@ BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         InitializeCriticalSection(&heap_lock);
+        locks_start();
         lowio_start();
         return threads_start() && startup_start() && stdio_start() ? TRUE : FALSE;
     }
@@ -48,6 +51,7 @@ BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
         /* ExitProcess で終わるときも、流れの書きかけを書き出す。 */
         flush_all();
         threads_end();
+        locks_end();
         DeleteCriticalSection(&heap_lock);
     }
     return TRUE;

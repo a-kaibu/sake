@@ -31,6 +31,7 @@ typedef unsigned int SIZE_T;
 #define MEM_RELEASE 0x8000u
 #define PAGE_READWRITE 0x04u
 #define INFINITE 0xFFFFFFFFu
+#define WAIT_OBJECT_0 0
 
 typedef DWORD(WINAPI *THREAD_START)(LPVOID);
 
