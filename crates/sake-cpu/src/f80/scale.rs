@@ -50,19 +50,27 @@ impl F80 {
             return special;
         }
         let denormal = denormal_operands(self, by);
-        match (self.class(), by.class()) {
-            (Class::Zero, Class::Infinity) if !by.negative() => Rounded::invalid().also(denormal),
-            (Class::Infinity, Class::Infinity) if by.negative() => Rounded::invalid().also(denormal),
-            (Class::Zero | Class::Infinity, _) => Rounded::exact(self).also(denormal),
-            (_, Class::Infinity) if by.negative() => Rounded::exact(F80::zero(self.negative())).also(denormal),
-            (_, Class::Infinity) => Rounded::exact(F80::infinity(self.negative())).also(denormal),
-            _ => {
-                let (exponent, significand) = self.unpack();
-                let amount = by.truncated().clamp(-SCALE_LIMIT, SCALE_LIMIT);
-                let exponent = exponent.saturating_add(i32::try_from(amount).unwrap_or(0));
-                round_pack(self.negative(), exponent, significand, 0, Precision::Extended, rounding).also(denormal)
-            }
+        let (zero, infinite) = (self.class() == Class::Zero, self.class() == Class::Infinity);
+        if by.class() == Class::Infinity {
+            // 0 × 2^+∞ と ∞ × 2^-∞ は無効な演算、他の 0 と ∞ はそのまま、有限の値は 0 か ∞。
+            let result = if (zero && !by.negative()) || (infinite && by.negative()) {
+                Rounded::invalid()
+            } else if zero || infinite {
+                Rounded::exact(self)
+            } else if by.negative() {
+                Rounded::exact(F80::zero(self.negative()))
+            } else {
+                Rounded::exact(F80::infinity(self.negative()))
+            };
+            return result.also(denormal);
         }
+        if zero || infinite {
+            return Rounded::exact(self).also(denormal);
+        }
+        let (exponent, significand) = self.unpack();
+        let amount = by.truncated().clamp(-SCALE_LIMIT, SCALE_LIMIT);
+        let exponent = exponent.saturating_add(i32::try_from(amount).unwrap_or(0));
+        round_pack(self.negative(), exponent, significand, 0, Precision::Extended, rounding).also(denormal)
     }
 
     /// 0 でない有限の値を 0 へ向けて丸めた整数 (`SCALE_LIMIT` を超える大きさは `SCALE_LIMIT` に、0 か NaN か無限大は 0)。
@@ -143,7 +151,7 @@ impl F80 {
         if difference >= 64 {
             let n = 32 + (difference & 31);
             let dividend = u128::from(ma) << n;
-            let rest = dividend % u128::from(mb);
+            let rest = dividend.checked_rem(u128::from(mb)).unwrap_or(0);
             let value = pack(negative, ea - n, u64::try_from(rest).unwrap_or(0)).also(denormal);
             return Remainder { value, quotient: Some(0), partial: true };
         }
@@ -155,18 +163,19 @@ impl F80 {
                 return Remainder { value: pack(negative, ea, ma).also(denormal), quotient: Some(0), partial: false };
             }
             // |by| - |self| は by の指数で表せる。
-            let rest = u128::from(mb) * 2 - u128::from(ma);
+            let rest = (u128::from(mb) << 1).saturating_sub(u128::from(ma));
             let value = pack(!negative, eb - 1, u64::try_from(rest).unwrap_or(0)).also(denormal);
             return Remainder { value, quotient: Some(1), partial: false };
         }
         let shift = u32::try_from(difference).unwrap_or(0);
         let dividend = u128::from(ma) << shift;
         let divisor = u128::from(mb);
-        let (mut quotient, mut rest) = (dividend / divisor, dividend % divisor);
+        let (mut quotient, mut rest) = (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0));
         let mut sign = negative;
-        if nearest && (rest * 2 > divisor || (rest * 2 == divisor && quotient & 1 != 0)) {
-            quotient += 1;
-            rest = divisor - rest;
+        // 余りは除数 (2^64 未満) より小さいので、2 倍しても桁あふれしない。
+        if nearest && (rest << 1 > divisor || (rest << 1 == divisor && quotient & 1 != 0)) {
+            quotient = quotient.wrapping_add(1);
+            rest = divisor.saturating_sub(rest);
             sign = !sign;
         }
         let value = pack(sign, eb, u64::try_from(rest).unwrap_or(0)).also(denormal);

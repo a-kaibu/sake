@@ -1,13 +1,12 @@
 //! x87 の命令 (D8 から DF) の解読。
 //!
-//! FNSAVE・FRSTOR、BCD (FBLD・FBSTP)、16 ビットの形の FNSTENV・FLDENV は、この実行器の対応範囲に
-//! 無い ([`DecodeError::Unsupported`])。Intel SDM が定めない番号 (予約) も、実機の振る舞いを確かめて
-//! いないので同じく対応範囲の外とする。広く知られた別名 (DC D0+i = FCOM、DF D0+i = FSTP など) は
+//! Intel SDM が定めない番号 (予約) は、実機の振る舞いを確かめていないので対応範囲の外とする
+//! ([`DecodeError::Unsupported`])。広く知られた別名 (DC D0+i = FCOM、DF D0+i = FSTP など) は
 //! 本来の命令として読む。
 
 use crate::f80::{Function, Integer, Math};
 use crate::inst::Op;
-use crate::inst::x87::{Arith, Constant, MoveIf, Operand, Real, StatusTo, Unary, X87};
+use crate::inst::x87::{Arith, Constant, Layout, MoveIf, Operand, Real, StatusTo, Unary, X87};
 
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
@@ -42,13 +41,13 @@ fn arith_or_compare(reg: u8, src: Operand) -> X87 {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 扱わない形と予約の番号は `Unsupported` (0x66 つきの FNSTENV・FLDENV を含む)
+/// - 拒む: 予約の番号は `Unsupported`
 /// - 後: 番号 `opcode` と reg の欄 `reg` のメモリ `mem` を相手とする x87 の命令
 fn memory(opcode: u8, reg: u8, mem: crate::inst::MemRef, prefixes: &Prefixes) -> Result<X87, DecodeError> {
     let real = |real| Operand::Real(mem, real);
     let int = |integer| Operand::Int(mem, integer);
     let store = |dst, pop, truncate| X87::Store { dst, pop, truncate };
-    let environment = |op: X87| if prefixes.narrow { Err(DecodeError::Unsupported) } else { Ok(op) };
+    let layout = if prefixes.narrow { Layout::Bits16 } else { Layout::Bits32 };
     Ok(match (opcode, reg) {
         (0xD8, _) => arith_or_compare(reg, real(Real::F32)),
         (0xDA, _) => arith_or_compare(reg, int(Integer::I32)),
@@ -57,9 +56,9 @@ fn memory(opcode: u8, reg: u8, mem: crate::inst::MemRef, prefixes: &Prefixes) ->
         (0xD9, 0) => X87::Load(real(Real::F32)),
         (0xD9, 2) => store(real(Real::F32), false, false),
         (0xD9, 3) => store(real(Real::F32), true, false),
-        (0xD9, 4) => environment(X87::LoadEnv(mem))?,
+        (0xD9, 4) => X87::LoadEnv(mem, layout),
         (0xD9, 5) => X87::LoadControl(mem),
-        (0xD9, 6) => environment(X87::StoreEnv(mem))?,
+        (0xD9, 6) => X87::StoreEnv(mem, layout),
         (0xD9, 7) => X87::StoreControl(mem),
         (0xDB, 0) => X87::Load(int(Integer::I32)),
         (0xDB, 1) => store(int(Integer::I32), true, true),
@@ -71,14 +70,18 @@ fn memory(opcode: u8, reg: u8, mem: crate::inst::MemRef, prefixes: &Prefixes) ->
         (0xDD, 1) => store(int(Integer::I64), true, true),
         (0xDD, 2) => store(real(Real::F64), false, false),
         (0xDD, 3) => store(real(Real::F64), true, false),
+        (0xDD, 4) => X87::Restore(mem, layout),
+        (0xDD, 6) => X87::Save(mem, layout),
         (0xDD, 7) => X87::StoreStatus(StatusTo::Mem(mem)),
         (0xDF, 0) => X87::Load(int(Integer::I16)),
         (0xDF, 1) => store(int(Integer::I16), true, true),
         (0xDF, 2) => store(int(Integer::I16), false, false),
         (0xDF, 3) => store(int(Integer::I16), true, false),
+        (0xDF, 4) => X87::Load(Operand::Bcd(mem)),
         (0xDF, 5) => X87::Load(int(Integer::I64)),
+        (0xDF, 6) => store(Operand::Bcd(mem), true, false),
         (0xDF, 7) => store(int(Integer::I64), true, false),
-        // 予約 (D9 /1、DB /4・/6、DD /5)、FRSTOR・FNSAVE (DD /4・/6)、FBLD・FBSTP (DF /4・/6)。
+        // 予約 (D9 /1、DB /4・/6、DD /5)。
         _ => return Err(DecodeError::Unsupported),
     })
 }

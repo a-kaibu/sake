@@ -18,7 +18,7 @@ use sake_cpu::exec::step;
 use sake_cpu::f80::F80;
 use sake_cpu::fpu::Fpu;
 use sake_cpu::inst::Op;
-use sake_cpu::inst::x87::X87;
+use sake_cpu::inst::x87::{Layout, X87};
 use sake_cpu::{Flags, Reg};
 use x86_oracle::{Native, PAGE, State};
 
@@ -59,6 +59,10 @@ fn instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
         let reg = rng.below(8) as u8;
         let mut bytes = vec![opcode];
         if rng.below(3) == 0 {
+            // 環境と状態の出し入れ (D9 /4・/6、DD /4・/6) は 0x66 つきの 16 ビットの形も選ぶ。
+            if matches!((opcode, reg), (0xD9 | 0xDD, 4 | 6)) && rng.chance() {
+                bytes.insert(0, 0x66);
+            }
             bytes.push(0x43 | (reg << 3));
             bytes.push((rng.below(96) as i32 - 48) as u8);
         } else {
@@ -184,7 +188,17 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -
     let trig = matches!(op, X87::Trig(_) | X87::Math(_));
     let c1 = if trig { 0x0200 } else { 0 };
     prop_assert_eq!(format!("{:#06x}", word(&got, 4) & !c1), format!("{:#06x}", word(&saved, 4) & !c1), "状態語 {}", what);
-    prop_assert_eq!(format!("{:#06x}", word(&got, 8)), format!("{:#06x}", word(&saved, 8)), "タグ語 {}", what);
+    // 値が一つ分ずれたレジスタ (超越関数だけ) は、タグも違いうる (非正規化数の最小の値が 0 になるなど)。
+    // そのレジスタの 2 ビットは比べない。タグ語は物理的なレジスタの順、像は ST(i) の順。
+    let top = (word(&saved, 4) >> 11) & 7;
+    let mut tag_mask = 0xFFFFu16;
+    for i in 0..8u16 {
+        let at = 28 + usize::from(i) * 10;
+        if got[at..at + 10] != saved[at..at + 10] {
+            tag_mask &= !(3 << (((top + i) & 7) * 2));
+        }
+    }
+    prop_assert_eq!(format!("{:#06x}", word(&got, 8) & tag_mask), format!("{:#06x}", word(&saved, 8) & tag_mask), "タグ語 {}", what);
     prop_assert_eq!(&got[..4], &saved[..4], "環境 {}", what);
     prop_assert_eq!(&got[6..12], &saved[6..12], "環境 {}", what);
     if !updates {
@@ -206,10 +220,17 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -
     // 環境を書く命令の FIP は比べない (実 CPU の命令のアドレス)。
     let mut expected_memory = native.scratch().to_vec();
     expected_memory[image_at..image_at + IMAGE_BYTES].copy_from_slice(&memory[image_at..image_at + IMAGE_BYTES]);
-    if let X87::StoreEnv(_) = op {
+    // FIP の場所 (32 ビットの形は 12 から、16 ビットの形は 6 から) と、FOP・FDP を命令のたびに書く CPU では
+    // その後の FCS から FDS まで。
+    let fields = match op {
+        X87::StoreEnv(_, Layout::Bits32) | X87::Save(_, Layout::Bits32) => Some((12, 16, 28)),
+        X87::StoreEnv(_, Layout::Bits16) | X87::Save(_, Layout::Bits16) => Some((6, 8, 14)),
+        _ => None,
+    };
+    if let Some((ip, ip_end, env_end)) = fields {
         let at = (PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1] as i8));
-        let end = if updates { at + 28 } else { at + 16 };
-        expected_memory[at + 12..end].copy_from_slice(&model.scratch[at + 12..end]);
+        let end = if updates { at + env_end } else { at + ip_end };
+        expected_memory[at + ip..end].copy_from_slice(&model.scratch[at + ip..end]);
     }
     prop_assert!(model.scratch == expected_memory, "メモリ {}", what);
     Ok(())

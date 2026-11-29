@@ -26,6 +26,17 @@ pub enum Operand {
     Real(MemRef, Real),
     /// メモリの符号つき整数。
     Int(MemRef, Integer),
+    /// メモリの 18 桁の詰めた 10 進数 (10 バイト、FBLD・FBSTP)。
+    Bcd(MemRef),
+}
+
+/// FNSTENV・FLDENV・FNSAVE・FRSTOR の環境の形 (保護モード)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// 32 ビットの形 (環境 28 バイト、FNSAVE は 108 バイト)。
+    Bits32,
+    /// 16 ビットの形 (0x66 つき。環境 14 バイト、FNSAVE は 94 バイト)。
+    Bits16,
 }
 
 /// 四則。`SubR`・`DivR` は相手から引く・相手を割る。
@@ -248,10 +259,14 @@ pub enum X87 {
     StoreControl(MemRef),
     /// FLDCW。
     LoadControl(MemRef),
-    /// FNSTENV (32 ビットの形、28 バイト)。書いた後、全ての例外を隠す。
-    StoreEnv(MemRef),
-    /// FLDENV (32 ビットの形)。
-    LoadEnv(MemRef),
+    /// FNSTENV。書いた後、全ての例外を隠す。
+    StoreEnv(MemRef, Layout),
+    /// FLDENV。
+    LoadEnv(MemRef, Layout),
+    /// FNSAVE: 環境と 8 つのレジスタ (ST(0) から) を書き、FNINIT する。
+    Save(MemRef, Layout),
+    /// FRSTOR: 環境と 8 つのレジスタを読む。
+    Restore(MemRef, Layout),
     /// FNINIT。
     Init,
     /// FNCLEX。
@@ -273,7 +288,7 @@ impl X87 {
     #[must_use]
     pub const fn waits(self) -> bool {
         match self {
-            X87::StoreStatus(_) | X87::StoreControl(_) | X87::StoreEnv(_) | X87::Init | X87::ClearExceptions | X87::Legacy => false,
+            X87::StoreStatus(_) | X87::StoreControl(_) | X87::StoreEnv(..) | X87::Save(..) | X87::Init | X87::ClearExceptions | X87::Legacy => false,
             X87::Load(_)
             | X87::Constant(_)
             | X87::Store { .. }
@@ -296,7 +311,8 @@ impl X87 {
             | X87::DecrementTop
             | X87::MoveIf { .. }
             | X87::LoadControl(_)
-            | X87::LoadEnv(_)
+            | X87::LoadEnv(..)
+            | X87::Restore(..)
             | X87::Wait
             | X87::Nop => true,
         }
@@ -306,15 +322,17 @@ impl X87 {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 制御の命令か (FIP を書き換えない: 状態語・制御語・環境の出し入れ、FNINIT・FNCLEX・FWAIT・何もしない旧い命令) @test(x87_instructions_match_the_real_cpu)
+    /// - 後: 制御の命令か (FIP を書き換えない: 状態語・制御語・環境と状態の出し入れ、FNINIT・FNCLEX・FWAIT・何もしない旧い命令) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub const fn control(self) -> bool {
         match self {
             X87::StoreStatus(_)
             | X87::StoreControl(_)
             | X87::LoadControl(_)
-            | X87::StoreEnv(_)
-            | X87::LoadEnv(_)
+            | X87::StoreEnv(..)
+            | X87::LoadEnv(..)
+            | X87::Save(..)
+            | X87::Restore(..)
             | X87::Init
             | X87::ClearExceptions
             | X87::Wait

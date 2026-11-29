@@ -260,15 +260,22 @@ impl F80 {
         let constant = |value: Wide| round(signed(value), true, rounding).also(denormals);
         let half_pi = Wide { exponent: 0, ..PI };
         let quarter_pi = Wide { exponent: -1, ..PI };
-        match (y.class(), x.class()) {
-            (Class::Zero, _) if x.negative() => return constant(PI),
-            (Class::Zero, _) => return Rounded::exact(y).also(denormals),
-            (Class::Infinity, Class::Infinity) if x.negative() => return constant(PI.add(quarter_pi.neg())),
-            (Class::Infinity, Class::Infinity) => return constant(quarter_pi),
-            (Class::Infinity, _) | (_, Class::Zero) => return constant(half_pi),
-            (_, Class::Infinity) if x.negative() => return constant(PI),
-            (_, Class::Infinity) => return Rounded::exact(F80::zero(y.negative())).also(denormals),
-            _ => {}
+        let (y_class, x_class) = (y.class(), x.class());
+        if y_class == Class::Zero {
+            return if x.negative() { constant(PI) } else { Rounded::exact(y).also(denormals) };
+        }
+        if y_class == Class::Infinity {
+            return match x_class {
+                Class::Infinity if x.negative() => constant(PI.add(quarter_pi.neg())),
+                Class::Infinity => constant(quarter_pi),
+                Class::Zero | Class::Denormal | Class::Normal | Class::Quiet | Class::Signaling | Class::Unsupported => constant(half_pi),
+            };
+        }
+        if x_class == Class::Zero {
+            return constant(half_pi);
+        }
+        if x_class == Class::Infinity {
+            return if x.negative() { constant(PI) } else { Rounded::exact(F80::zero(y.negative())).also(denormals) };
         }
         let (a, b) = (Wide::from_f80(y.abs()), Wide::from_f80(x.abs()));
         let angle = if (a.exponent, a.mantissa) <= (b.exponent, b.mantissa) {

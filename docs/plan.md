@@ -252,7 +252,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   表の import で約 3 倍重く、表を import した Instance の数でさらに重くなるため)。製品の形は baseline を
   経ずに、冷たい回数 (8 回) を超えた入口を初めから最適化の段で訳す (`Tiering::Direct`)。どちらも lint
   jit-link・cold-entries。数と時間は docs/measurements.md。
-- x87 (済、2026-11-28): D8〜DF と FWAIT を参照実行器で実行する (超越関数・FPREM・FSCALE は対応範囲の外)。
+- x87 (済、2026-11-28、2026-11-29 に全ての命令): D8〜DF と FWAIT を参照実行器で実行する。超越関数・FPREM・FSCALE・FXTRACT・FNSAVE・FRSTOR・FBLD・FBSTP・16 ビットの形の環境も実機 (checks/x86-oracle) に合わせる。予約の番号と #MF は対応範囲の外。
   隠した例外は計算し、隠していない例外は #MF の代わりに対応範囲の外で止める。規則は実 CPU との照合
   (checks/x86-oracle の x87) で決め、スレッドの初めの制御語 0x027F と double の計算は guest/x87.c で
   Windows 実機と比べる。翻訳は x87 の命令の前で抜ける。参照実行器は命令ごとに整数の部分だけを写す

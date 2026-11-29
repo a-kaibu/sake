@@ -300,12 +300,12 @@ impl<B: Bus> Ctx<'_, B> {
             Op::Trap(trap) => match trap {
                 Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {
-                    Done { store: None, after: Some(trap) }
+                    Done { store: None, saved: None, after: Some(trap) }
                 }
             },
             Op::Into => {
                 let after = if self.old.flags.any(Flags::OF) { Some(Trap::Overflow) } else { None };
-                Done { store: None, after }
+                Done { store: None, saved: None, after }
             }
             Op::X87(op) => self.x87(op)?,
         })

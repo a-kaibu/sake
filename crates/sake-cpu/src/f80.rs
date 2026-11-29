@@ -13,6 +13,7 @@
 
 use core::cmp::Ordering;
 
+mod bcd;
 mod convert;
 mod math;
 mod round;

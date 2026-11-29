@@ -7,7 +7,10 @@
 
 use core::cmp::Ordering;
 
+mod env;
 mod scale;
+
+pub(super) use env::image;
 
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
 use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};
@@ -23,8 +26,6 @@ const STACK: u16 = 0x01 | STACK_FAULT;
 /// 静かな NaN の印 (仮数のビット 62)。
 const QUIET: u64 = 1 << 62;
 
-/// FNSTENV・FLDENV の 32 ビットの形のバイト数。
-const ENV_BYTES: usize = 28;
 
 /// 一つの命令の計算: 起きた例外 (状態語の並び、SF を含む) と、C1 の値。
 #[derive(Clone, Copy)]
@@ -272,6 +273,7 @@ impl<B: Bus> Ctx<'_, B> {
                 };
                 (Some(F80::from_i64(value)), Exceptions::NONE)
             }
+            Operand::Bcd(mem) => (Some(F80::from_bcd(self.load_array(address_of(self.old, mem))?)), Exceptions::NONE),
         })
     }
 
@@ -397,16 +399,10 @@ impl<B: Bus> Ctx<'_, B> {
                 self.fpu().set_control(value);
                 Done::NOTHING
             }
-            X87::StoreEnv(mem) => {
-                let env = environment(&self.old.fpu);
-                self.fpu().set_control(control | EXCEPTIONS);
-                Done::store(Some(Store::bytes(address_of(self.old, mem), &env)))
-            }
-            X87::LoadEnv(mem) => {
-                let env: [u8; ENV_BYTES] = self.load_array(address_of(self.old, mem))?;
-                load_environment(self.fpu(), env);
-                Done::NOTHING
-            }
+            X87::StoreEnv(mem, layout) => self.store_env(mem, layout),
+            X87::LoadEnv(mem, layout) => self.load_env(mem, layout)?,
+            X87::Save(mem, layout) => self.save(mem, layout),
+            X87::Restore(mem, layout) => self.restore(mem, layout)?,
             X87::Init => {
                 self.fpu().init();
                 Done::NOTHING
@@ -632,6 +628,12 @@ impl<B: Bus> Ctx<'_, B> {
                 raised.c1.get_or_insert(false);
                 Some(Store::bytes(at(mem), &value.to_bytes()))
             }
+            Operand::Bcd(mem) => {
+                let (bytes, exceptions, up) = value.to_bcd(rounding);
+                raised.add(without_denormal(exceptions));
+                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                Some(Store::bytes(at(mem), &bytes))
+            }
             Operand::Int(mem, integer) => {
                 let (int, exceptions, up) = value.to_int(integer, rounding);
                 raised.add(without_denormal(exceptions));
@@ -641,49 +643,4 @@ impl<B: Bus> Ctx<'_, B> {
             }
         }
     }
-}
-
-/// FNSTENV の 32 ビットの形 (制御語、状態語、タグ語、FIP、FCS と FOP、FDP、FDS)。予約の上位 16 ビットは
-/// 1、セレクタ (FCS・FDS) は 0 を書く (今の Intel の実機と同じ。checks/x86-oracle)。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: FNSTENV の 32 ビットの形 (予約の上位 16 ビットは 1、セレクタは 0) @test(x87_instructions_match_the_real_cpu)
-fn environment(fpu: &Fpu) -> [u8; ENV_BYTES] {
-    let reserved = 0xFFFF_0000u32;
-    let words = [
-        reserved | u32::from(fpu.control()),
-        reserved | u32::from(fpu.status()),
-        reserved | u32::from(fpu.tags()),
-        fpu.last_ip,
-        u32::from(fpu.last_opcode & 0x7FF) << 16,
-        fpu.last_data,
-        reserved,
-    ];
-    let mut env = [0u8; ENV_BYTES];
-    for (chunk, word) in env.as_chunks_mut::<4>().0.iter_mut().zip(words) {
-        *chunk = word.to_le_bytes();
-    }
-    env
-}
-
-/// FLDENV の 32 ビットの形を読む。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: FLDENV の 32 ビットの形 `env` から制御語・状態語・タグ語・FIP・FOP・FDP を読み込む @test(x87_instructions_match_the_real_cpu)
-/// - 変える: fpu.control, fpu.empty, fpu.last_data, fpu.last_ip, fpu.last_opcode, fpu.status, fpu.top
-fn load_environment(fpu: &mut Fpu, env: [u8; ENV_BYTES]) {
-    let mut words = [0u32; 7];
-    for (word, chunk) in words.iter_mut().zip(env.as_chunks::<4>().0) {
-        *word = u32::from_le_bytes(*chunk);
-    }
-    let [control, status, tags, ip, opcode, data, _] = words;
-    let low = |word: u32| u16::try_from(word & 0xFFFF).unwrap_or(0);
-    fpu.set_control(low(control));
-    fpu.set_status(low(status));
-    fpu.set_tags(low(tags));
-    fpu.last_ip = ip;
-    fpu.last_opcode = low(opcode >> 16) & 0x7FF;
-    fpu.last_data = data;
 }

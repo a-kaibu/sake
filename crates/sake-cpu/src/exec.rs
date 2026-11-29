@@ -188,20 +188,35 @@ impl Store {
     }
 }
 
+/// FNSAVE の像の書き込み。像は 108 バイトまでで [`Store`] に入らないので、書くときに命令の前の x87 の状態から作る。
+#[derive(Clone, Copy, Debug)]
+struct Saved {
+    addr: u32,
+    layout: crate::inst::x87::Layout,
+}
+
 /// 命令の後に起こすトラップと、書き込み。
 struct Done {
     store: Option<Store>,
+    saved: Option<Saved>,
     after: Option<Trap>,
 }
 
 impl Done {
-    const NOTHING: Done = Done { store: None, after: None };
+    const NOTHING: Done = Done { store: None, saved: None, after: None };
 
     /// # 契約
     /// - 前: なし
     /// - 後: 書き込み `store` だけをして、後のトラップの無い完了
     const fn store(store: Option<Store>) -> Done {
-        Done { store, after: None }
+        Done { store, saved: None, after: None }
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: FNSAVE の像の書き込み `saved` だけをして、後のトラップの無い完了
+    const fn saved(saved: Saved) -> Done {
+        Done { store: None, saved: Some(saved), after: None }
     }
 }
 
@@ -468,6 +483,10 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     if let Some(store) = done.store {
         let data = store.bytes.get(..usize::from(store.len)).unwrap_or(&store.bytes);
         bus.store(store.addr, data).map_err(Exit::Fault)?;
+    }
+    if let Some(saved) = done.saved {
+        let (image, len) = x87::image(&cpu.fpu, saved.layout);
+        bus.store(saved.addr, image.get(..len).unwrap_or(&image)).map_err(Exit::Fault)?;
     }
     cpu.regs = next;
     if let Some(fpu) = fpu {
