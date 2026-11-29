@@ -23,7 +23,7 @@ const KEEPS: [(&str, &str, &str); 8] = [
     (NODE_ENGINE, "if bus.watched_writes() != watched {", "V8 の実行器が、つないだブロックの頁への書き込みでつなぎを外さない"),
     (ADAPTER, "body.instruction(&Instruction::I32Load(crate::emit::at(RUNNING, 2)));", "受け口が書き込みに RUNNING を渡さない"),
     (crate::node::SAKE_MJS, "exports.sake_jit_memory(load ? 1 : 0, addr, len, running)", "JavaScript が長い書き込みに RUNNING を渡さない"),
-    (DISPATCH, "        self.unlink::<B>();\n        bus.unwatch();\n", "実行の始まりでつなぎと見張りを外さない (実行の合間のホストの書き込み・変わった境界を見ない)"),
+    (DISPATCH, "        self.unlink();\n        bus.unwatch();\n", "実行の始まりでつなぎと見張りを外さない (実行の合間のホストの書き込み・変わった境界を見ない)"),
     (DISPATCH, "if matches!(entry.tier, Tier::Baseline(_)) {", "走った回数を数えている baseline のブロックをつなぐ (つないで移ると数えない)"),
 ];
 
@@ -40,11 +40,11 @@ pub fn jit_link(repo: &Repo, report: &mut Report) {
         let Some(body) = lines.get(*start..end) else { continue };
         // 置き場に置く前の module (`module`) は表に無いので、外さずに返してよい。
         let releases = body.iter().position(|line| line.contains("self.engine.release(") && !line.contains("self.engine.release(module);"));
-        let unlinks = body.iter().position(|line| line.contains("self.unlink::<B>();"));
+        let unlinks = body.iter().position(|line| line.contains("self.unlink();"));
         if let Some(release) = releases
             && !unlinks.is_some_and(|unlink| unlink < release)
         {
-            report.add(DISPATCH, start.saturating_add(release).saturating_add(1), "module を実行器へ返す前に self.unlink::<B>() でつなぎを外していない");
+            report.add(DISPATCH, start.saturating_add(release).saturating_add(1), "module を実行器へ返す前に self.unlink() でつなぎを外していない");
         }
     }
 }
@@ -66,12 +66,12 @@ pub(crate) fn no_running(repo: &mut Repo) {
 
 /// 自己試験: 実行の始まりでつなぎを外さない。
 pub(crate) fn linked_across_runs(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replace(&["        self.unlink::<B>();\n        bus.unw", "atch();\n"].concat(), "        bus.unwatch();\n"));
+    repo.edit(DISPATCH, |text| text.replace(&["        self.unlink();\n        bus.unw", "atch();\n"].concat(), "        bus.unwatch();\n"));
 }
 
 /// 自己試験: 置き場から外した module を、つないだまま返す。
 pub(crate) fn release_linked(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replacen(&["        self.unlink::<B>", "();\n        if let Some(entry) = self.blocks.remove(&start) {"].concat(), "        if let Some(entry) = self.blocks.remove(&start) {", 1));
+    repo.edit(DISPATCH, |text| text.replacen(&["        self.unlink", "();\n        if let Some(entry) = self.blocks.remove(&start) {"].concat(), "        if let Some(entry) = self.blocks.remove(&start) {", 1));
 }
 
 /// つなぎの module。
