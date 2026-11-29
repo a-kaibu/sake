@@ -47,6 +47,10 @@ const FIRST_THREAD_TIMER: u32 = 0x7FFF;
 pub struct Hwnd(pub u32);
 
 /// 時刻をミリ秒 (32 ビットで回る) にする。MSG の time と TIMERPROC の引数。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 時刻のミリ秒 (切り捨て) の下位 32 ビット @test(milliseconds_wrap_at_32_bits)
 #[must_use]
 pub fn millis(now: Instant) -> u32 {
     let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
@@ -84,6 +88,10 @@ impl Message {
     pub const LEN: usize = 28;
 
     /// ゲストの MSG の形 (hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語を小さい端で並べた 28 バイト @test(messages_round_trip_their_bytes)
     #[must_use]
     pub fn to_bytes(self) -> [u8; Message::LEN] {
         let mut out = [0u8; Message::LEN];
@@ -95,6 +103,10 @@ impl Message {
     }
 
     /// ゲストの MSG を読む ([`Message::to_bytes`] の逆)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: [`Message::to_bytes`] の逆 @test(messages_round_trip_their_bytes)
     #[must_use]
     pub fn from_bytes(bytes: &[u8; Message::LEN]) -> Message {
         let mut words = [0u32; 7];
@@ -128,12 +140,20 @@ pub enum Target {
 
 impl Filter {
     /// `first`・`last` から作る。両方 0 なら全ての番号。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `first` と `last` が両方 0 なら全ての番号、他は `first..=last` を選ぶ選び方 @test(taking_follows_the_windows_order)
     #[must_use]
     pub const fn new(target: Target, first: u32, last: u32) -> Filter {
         Filter { target, range: if first == 0 && last == 0 { None } else { Some((first, last)) } }
     }
 
     /// `hwnd` 宛ての `message` を選ぶか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 宛先 (全て、スレッド宛て、そのウィンドウ) と番号の範囲の両方に合うか @test(taking_follows_the_windows_order)
     #[must_use]
     pub const fn accepts(&self, hwnd: u32, message: u32) -> bool {
         let target = match self.target {
@@ -198,6 +218,10 @@ pub struct Rect {
 
 impl Rect {
     /// RECT の 16 バイト。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: left・top・right・bottom を小さい端で並べた 16 バイト @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
     pub fn bytes(self) -> [u8; 16] {
         let mut out = [0u8; 16];
@@ -208,6 +232,10 @@ impl Rect {
     }
 
     /// RECT の 16 バイトから。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: [`Rect::bytes`] の逆 @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
     pub fn from_bytes(bytes: [u8; 16]) -> Rect {
         let word = |at: usize| -> i32 {
@@ -221,6 +249,10 @@ impl Rect {
     }
 
     /// 幅と高さ (負なら 0)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅と高さ (負なら 0、u32 に収まらなければ 0) @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
     pub fn size(self) -> (u32, u32) {
         let span = |from: i32, to: i32| u32::try_from(i64::from(to).saturating_sub(i64::from(from))).unwrap_or(0);
@@ -271,6 +303,11 @@ pub struct Window {
 
 impl Window {
     /// クライアントの面の並び (32 ビット、上から下への行)。大きさが 0 なら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: クライアントの大きさが 0 か大きすぎれば `None`
+    /// - 後: クライアントの大きさの、上から下への行の 32 ビットの面の並び @test(the_gui_scenario_matches_windows)
     #[must_use]
     pub fn layout(&self) -> Option<crate::win::gdi::surface::Layout> {
         let (width, height) = self.client.size();
@@ -301,6 +338,11 @@ pub struct Timer {
 
 impl Timer {
     /// 期限を、`now` より後になるまで周期の倍数だけ進める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 期限を周期の倍数だけ進め、`now` より後の最も近い期限にする (何周期過ぎても一つだけ) @test(taking_follows_the_windows_order)
+    /// - 変える: self.due
     pub fn restart(&mut self, now: Instant) {
         let late = now.nanos().saturating_sub(self.due.nanos());
         let periods = (late / self.period).saturating_add(1);
@@ -333,6 +375,10 @@ pub struct Queue {
 
 impl Queue {
     /// 空の列。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 投函も入力も段もフォーカスも無い、`wake` で起こす列 @test(taking_follows_the_windows_order)
     #[must_use]
     pub fn new(wake: ObjectId) -> Queue {
         Queue {
@@ -375,6 +421,10 @@ pub struct User {
 }
 
 /// クラスの名前を比べるための形 (ASCII の大文字)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ASCII の大文字にした名前 (冪等) @test(class_names_compare_in_ascii_upper_case)
 #[must_use]
 pub fn class_key(name: &[u8]) -> Vec<u8> {
     name.to_ascii_uppercase()
@@ -382,12 +432,24 @@ pub fn class_key(name: &[u8]) -> Vec<u8> {
 
 impl User {
     /// 名前とモジュールでクラスを探す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: その名前とモジュールのクラスが無ければ `None`
+    /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
     #[must_use]
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
         self.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
     }
 
     /// 次のアトム。尽きたら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 0xFFFE の次は尽きて `None` (0xFFFF は返さない) @test(atoms_and_handles_are_fresh_until_they_run_out)
+    /// - 後: 0xC000 から順の、前に返していないアトム @test(atoms_and_handles_are_fresh_until_they_run_out)
+    /// - 変える: self.next_atom
+    /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
     pub fn take_atom(&mut self) -> Option<u16> {
         let atom = if self.next_atom == 0 { FIRST_ATOM } else { self.next_atom };
         self.next_atom = atom.checked_add(1)?;
@@ -395,6 +457,13 @@ impl User {
     }
 
     /// 次のウィンドウのハンドル。尽きたら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 32 ビットを超えれば尽きて `None`
+    /// - 後: 0x0001_0002 から 2 ずつの、前に返していないハンドル @test(atoms_and_handles_are_fresh_until_they_run_out)
+    /// - 変える: self.next_hwnd
+    /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
     pub fn take_hwnd(&mut self) -> Option<Hwnd> {
         let hwnd = if self.next_hwnd == 0 { FIRST_HWND } else { self.next_hwnd };
         self.next_hwnd = hwnd.checked_add(2)?;
@@ -402,6 +471,11 @@ impl User {
     }
 
     /// 生きている (作成と破棄の途中も含む) ウィンドウ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無いウィンドウなら `None`
+    /// - 後: 生きている (作成と破棄の途中も含む) ウィンドウ @test(the_gui_scenario_matches_windows)
     #[must_use]
     pub fn window(&self, hwnd: u32) -> Option<&Window> {
         self.windows.get(&Hwnd(hwnd))
@@ -409,6 +483,13 @@ impl User {
 
     /// タイマを置く。同じ持ち主・ウィンドウ・番号のタイマがあれば置き換える。スレッドのタイマで
     /// 番号が既存のどれでもなければ、新しい番号を作る。置いた番号を返す。尽きたら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドのタイマの番号が尽きれば `None`
+    /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは置き換え、他は新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(taking_follows_the_windows_order)
+    /// - 変える: self.next_order, self.next_thread_timer, self.timers
+    /// - 失敗: 変えうる self.next_order — 作った順の番号を取った後で尽きる @test(taking_follows_the_windows_order)
     pub fn set_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32, millis: u32, proc_addr: u32, now: Instant) -> Option<u32> {
         let millis = millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM);
         let period = NonZeroU64::new(u64::from(millis).saturating_mul(1_000_000))?;
@@ -432,6 +513,11 @@ impl User {
     }
 
     /// タイマを外す。あったか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: その持ち主・ウィンドウ・番号のタイマを外し、あったかを返す @test(taking_follows_the_windows_order)
+    /// - 変える: self.timers
     pub fn kill_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32) -> bool {
         let before = self.timers.len();
         self.timers.retain(|timer| !(timer.thread == thread && timer.hwnd == hwnd && timer.id == id));
@@ -439,17 +525,31 @@ impl User {
     }
 
     /// `thread` のタイマのうち `filter` が選ぶもので最も近い期限。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 選び方に合うタイマが無ければ `None`
+    /// - 後: そのスレッドの選び方に合うタイマの最も近い期限 @test(taking_follows_the_windows_order)
     #[must_use]
     pub fn next_due(&self, thread: ThreadId, filter: Filter) -> Option<Instant> {
         self.timers.iter().filter(|timer| timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER)).map(|timer| timer.due).min()
     }
 
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 列が無いか、合う投函も WM_QUIT も無ければ `None` で何も変えない
+    /// - 後: 選び方に合う最も古い投函、無ければ WM_QUIT (選び方に関わらない)。`remove` なら取り出す @test(taking_follows_the_windows_order)
+    /// - 変える: self.queues
     pub fn take_posted(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
         let queue = self.queues.get_mut(&thread)?;
         if let Some(at) = queue.posted.iter().position(|message| filter.accepts(message.hwnd, message.message)) {
-            return if remove { queue.posted.remove(at) } else { queue.posted.get(at).copied() };
+            if remove {
+                return queue.posted.remove(at);
+            }
+            return queue.posted.get(at).copied();
         }
         let code = queue.quit?;
         if remove {
@@ -460,6 +560,12 @@ impl User {
 
     /// `thread` の期限を過ぎたタイマのうち、最も早く (同じなら先に作った) `filter` に合うものの
     /// WM_TIMER。`remove` なら次の期限へ進める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
+    /// - 後: 期限を過ぎた合うタイマのうち最も早い (同じなら先に作った) ものの WM_TIMER。`remove` なら期限を進める @test(taking_follows_the_windows_order)
+    /// - 変える: self.timers
     pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
         let due = self
@@ -475,11 +581,24 @@ impl User {
     }
 
     /// 入力と描き直しの無い列の取り出し: 投函したメッセージ、WM_QUIT、タイマの順。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 何も無ければ `None` で何も変えない
+    /// - 後: 投函、WM_QUIT、タイマの順に一つ選ぶ。`remove` なら取り出すか期限を進める @test(taking_follows_the_windows_order)
+    /// - 変える: self.queues, self.timers
+    /// - 順序: 投函と WM_QUIT を見てからタイマを見る @test(taking_follows_the_windows_order)
     pub fn take(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         self.take_posted(thread, filter, remove, now).or_else(|| self.take_timer(thread, filter, remove, now))
     }
 
     /// ウィンドウを忘れる。そのタイマと、列に残ったそのウィンドウ宛てのメッセージも消す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無いウィンドウなら `None` で何も変えない
+    /// - 後: ウィンドウを外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印を消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.classes, self.dcs, self.desktop, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
@@ -503,6 +622,13 @@ impl User {
 
     /// スレッドが終わった。そのウィンドウ (メッセージは送らない) とタイマを消し、列を返す
     /// (資源は呼び出し側が手放す)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
+    /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列を外して返す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.classes, self.creating, self.dcs, self.desktop, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.classes, self.creating, self.dcs, self.desktop, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> Option<Queue> {
         let owned: Vec<Hwnd> = self.windows.iter().filter(|(_, window)| window.thread == thread).map(|(hwnd, _)| *hwnd).collect();
         for hwnd in owned {

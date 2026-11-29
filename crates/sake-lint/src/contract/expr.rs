@@ -37,7 +37,9 @@ impl<'a> Flow<'a> {
                 let changed = self.call_effects(expr);
                 let after = before || changed;
                 if tail {
-                    self.tail_exit(expr, before, after);
+                    // `a.or_else(|| b)` が何も変えずに失敗するなら、失敗の経路は `a` の書き込みより前から続く。
+                    let chained = matches!(expr, syn::Expr::MethodCall(call) if call.method == "or_else") && self.strong_call(expr);
+                    self.tail_exit(expr, if chained { wrote } else { before }, after);
                 }
                 after
             }
@@ -92,7 +94,13 @@ impl<'a> Flow<'a> {
             Some((_, branch)) => self.expr(branch, after_cond, tail),
             None => after_cond,
         };
-        then || other
+        // 必ず `return` で抜ける枝の書き込みは、`if` の後へ続かない (その枝の中の抜け方は枝の中で数えた)。
+        match (returns(&node.then_branch), node.else_branch.as_ref().is_some_and(|(_, branch)| returns_expr(branch))) {
+            (true, true) => after_cond,
+            (true, false) => other,
+            (false, true) => then,
+            (false, false) => then || other,
+        }
     }
 
     /// `match` の値と、腕ごとの束縛と本体。
@@ -106,7 +114,10 @@ impl<'a> Flow<'a> {
             if let Some((_, guard)) = &arm.guard {
                 arm_state = self.expr(guard, arm_state, false);
             }
-            out |= self.expr(&arm.body, arm_state, tail);
+            let body = self.expr(&arm.body, arm_state, tail);
+            if !returns_expr(&arm.body) {
+                out |= body;
+            }
         }
         out
     }
@@ -154,6 +165,8 @@ impl<'a> Flow<'a> {
                 Some(None) => {
                     let before = node.expr.as_deref().map_or(wrote, |value| match self.callee_of(value) {
                         Some(callee) if Flow::strong(callee) => wrote,
+                        // 標準の、失敗しても何も変えないメソッド (`pop`、入れ物の `remove`) の結果をそのまま返す。
+                        Some(_) | None if self.strong_call(value) => wrote,
                         Some(_) | None => after,
                     });
                     self.exit(expr, before);
@@ -294,7 +307,17 @@ impl<'a> Flow<'a> {
                     None => {
                         if let Some(place) = receiver {
                             let shared = !self.unique_base(&place.base);
-                            let ty = self.expr_type(&call.receiver).or_else(|| self.type_of(&place));
+                            // 別名 (`let due = self.timers.iter_mut().min_by_key(..)?`) は場所の中の要素を指しうるので、
+                            // 場所の型ではなく、分かっていれば別名の型で読む。
+                            let alias = if let syn::Expr::Path(path) = &*call.receiver {
+                                path.path.get_ident().map(ToString::to_string).filter(|name| self.aliases.contains_key(name))
+                            } else {
+                                None
+                            };
+                            let ty = match &alias {
+                                Some(name) => self.alias_types.get(name).cloned(),
+                                None => self.expr_type(&call.receiver).or_else(|| self.type_of(&place)),
+                            };
                             if self.changes_receiver(ty.as_deref(), &method, shared) {
                                 if shared { self.write_interior(place) } else { self.write(place); }
                             }
@@ -380,6 +403,34 @@ impl<'a> Flow<'a> {
                 }
         }
         found
+    }
+}
+
+/// ブロックが必ず `return` (か `panic!`・`unreachable!`) で関数から抜けるか。`break`・`continue` は
+/// 繰り返しの中で書き込みを持ち越すので、抜けるとは見なさない。
+pub(super) fn returns(block: &syn::Block) -> bool {
+    match block.stmts.last() {
+        Some(syn::Stmt::Expr(expr, _)) => returns_expr(expr),
+        Some(syn::Stmt::Macro(mac)) => mac.mac.path.segments.last().is_some_and(|last| matches!(last.ident.to_string().as_str(), "panic" | "unreachable")),
+        Some(syn::Stmt::Local(_) | syn::Stmt::Item(_)) | None => false,
+    }
+}
+
+/// 式が必ず `return` で関数から抜けるか ([`returns`] と同じ見方)。
+pub(super) fn returns_expr(expr: &syn::Expr) -> bool {
+    match expr {
+        syn::Expr::Return(_) => true,
+        syn::Expr::Block(block) => returns(&block.block),
+        syn::Expr::Paren(inner) => returns_expr(&inner.expr),
+        syn::Expr::Macro(mac) => mac.mac.path.segments.last().is_some_and(|last| matches!(last.ident.to_string().as_str(), "panic" | "unreachable")),
+        syn::Expr::If(node) => returns(&node.then_branch) && node.else_branch.as_ref().is_some_and(|(_, other)| returns_expr(other)),
+        syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
+            | syn::Expr::Break(_) | syn::Expr::Call(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_) | syn::Expr::Const(_)
+            | syn::Expr::Continue(_) | syn::Expr::Field(_) | syn::Expr::ForLoop(_) | syn::Expr::Group(_) | syn::Expr::Index(_)
+            | syn::Expr::Infer(_) | syn::Expr::Let(_) | syn::Expr::Lit(_) | syn::Expr::Loop(_) | syn::Expr::Match(_)
+            | syn::Expr::MethodCall(_) | syn::Expr::Path(_) | syn::Expr::Range(_) | syn::Expr::RawAddr(_) | syn::Expr::Reference(_)
+            | syn::Expr::Repeat(_) | syn::Expr::Struct(_) | syn::Expr::Try(_) | syn::Expr::TryBlock(_) | syn::Expr::Tuple(_)
+            | syn::Expr::Unary(_) | syn::Expr::Unsafe(_) | syn::Expr::Verbatim(_) | syn::Expr::While(_) | syn::Expr::Yield(_) | _ => false,
     }
 }
 

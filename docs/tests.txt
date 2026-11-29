@@ -354,6 +354,11 @@ sake::translated translated::the_threadexit_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows
 sake::translated translated::the_window_scenario_translated_matches_windows
 sake::translated translated::the_x87_scenario_translated_matches_windows
+sake::user_values user_values::atoms_and_handles_are_fresh_until_they_run_out
+sake::user_values user_values::class_names_compare_in_ascii_upper_case
+sake::user_values user_values::messages_round_trip_their_bytes
+sake::user_values user_values::milliseconds_wrap_at_32_bits
+sake::user_values user_values::rectangles_round_trip_and_never_have_a_negative_size
 sake::window window::any_speed_gives_the_windows_output
 sake::window window::the_default_host_matches_windows
 sake::window window::the_same_inputs_give_the_same_run

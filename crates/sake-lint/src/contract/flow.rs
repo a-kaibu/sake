@@ -130,30 +130,7 @@ impl<'a> Flow<'a> {
 
     /// 欄をたどる式 (`self.a.b`、`x.a`) の型の名前 (分かる範囲で)。場所の根より深い欄の型を知るのに使う。
     pub(super) fn expr_type(&self, expr: &syn::Expr) -> Option<String> {
-        match expr {
-            syn::Expr::Path(path) => {
-                let name = path.path.get_ident()?.to_string();
-                if name == "self" {
-                    return self.func.type_name().map(str::to_owned);
-                }
-                self.func.params.iter().find(|(param, _, _)| *param == name).map(|(_, ty, _)| ty.trim_start_matches('&').trim_start_matches("mut ").to_owned())
-            }
-            syn::Expr::Field(field) => {
-                let base = self.expr_type(&field.base)?;
-                let syn::Member::Named(name) = &field.member else { return None };
-                let head = base.split(['<', ' ']).next().unwrap_or(&base);
-                self.funcs.fields_of(&self.func.path, head)?.iter().find(|(field, _)| field == &name.to_string()).map(|(_, ty)| ty.clone())
-            }
-            syn::Expr::Paren(inner) => self.expr_type(&inner.expr),
-            syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
-                | syn::Expr::Block(_) | syn::Expr::Break(_) | syn::Expr::Call(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_)
-                | syn::Expr::Const(_) | syn::Expr::Continue(_) | syn::Expr::ForLoop(_) | syn::Expr::Group(_) | syn::Expr::If(_)
-                | syn::Expr::Index(_) | syn::Expr::Infer(_) | syn::Expr::Let(_) | syn::Expr::Lit(_) | syn::Expr::Loop(_)
-                | syn::Expr::Macro(_) | syn::Expr::Match(_) | syn::Expr::MethodCall(_) | syn::Expr::Range(_) | syn::Expr::RawAddr(_)
-                | syn::Expr::Reference(_) | syn::Expr::Repeat(_) | syn::Expr::Return(_) | syn::Expr::Struct(_) | syn::Expr::Try(_)
-                | syn::Expr::TryBlock(_) | syn::Expr::Tuple(_) | syn::Expr::Unary(_) | syn::Expr::Unsafe(_) | syn::Expr::Verbatim(_)
-                | syn::Expr::While(_) | syn::Expr::Yield(_) | _ => None,
-        }
+        self.type_of_expr(expr).map(|ty| ty.trim_start_matches('&').trim_start_matches("mut ").to_owned())
     }
 
     /// 場所の型の名前 (分かる範囲で)。
@@ -266,11 +243,15 @@ impl<'a> Flow<'a> {
     pub(super) fn strong_call(&self, expr: &syn::Expr) -> bool {
         match expr {
             syn::Expr::MethodCall(call) if self.passes_through(call) => self.strong_call(&call.receiver),
+            // `a.or_else(|| b)`: `a` が何も変えずに失敗したときだけ `b` を試すので、両方が何も変えずに失敗するなら同じ。
+            syn::Expr::MethodCall(call) if call.method == "or_else" && self.method_callee(call).is_none() => {
+                self.strong_call(&call.receiver) && call.args.first().is_some_and(|arg| matches!(arg, syn::Expr::Closure(closure) if self.strong_call(&closure.body)))
+            }
             syn::Expr::MethodCall(call) if STD_STRONG.contains(&call.method.to_string().as_str()) && self.method_callee(call).is_none() => true,
-            // 標準の入れ物の `remove` と `take` は、無ければ何も変えずに `None` を返す。
+            // 標準の入れ物の `remove` と `take` は、無ければ何も変えずに `None` を返す (`VecDeque::remove` は範囲の外なら)。
             syn::Expr::MethodCall(call) if ["remove", "take"].contains(&call.method.to_string().as_str()) => {
                 let ty = self.expr_type(&call.receiver);
-                ty.as_deref().is_some_and(|ty| ["BTreeMap", "BTreeSet", "HashMap", "HashSet", "Option"].contains(&ty.split('<').next().unwrap_or(ty)))
+                ty.as_deref().is_some_and(|ty| ["BTreeMap", "BTreeSet", "HashMap", "HashSet", "Option", "VecDeque"].contains(&ty.split('<').next().unwrap_or(ty)))
             }
             syn::Expr::Paren(inner) => self.strong_call(&inner.expr),
             syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)

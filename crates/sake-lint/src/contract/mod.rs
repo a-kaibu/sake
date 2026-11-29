@@ -388,6 +388,9 @@ impl Func {
 }
 
 /// 受け手の要素をそのまま渡す、繰り返しの組み替え。`a.iter_mut().zip(b)` の要素は `a` の中を指す。
+/// 貸す繰り返し (`iter_mut()` など) から要素を一つ取り出すメソッド。取り出した要素は受け手の中を指す。
+pub(super) const ELEMENT_TAKERS: [&str; 9] = ["next", "next_back", "last", "nth", "find", "min_by_key", "max_by_key", "min_by", "max_by"];
+
 pub(super) const ADAPTERS: [&str; 16] = [
     "zip", "enumerate", "rev", "skip", "step_by", "chain", "filter", "filter_map", "map", "take_while", "skip_while", "peekable",
     "flat_map", "flatten", "into_iter", "by_ref",
@@ -418,8 +421,9 @@ pub struct Funcs {
     /// ファイルごとの、範囲の外の crate から `use` した名前 (`wasmi::Memory` の `Memory` など)。同じ名前の
     /// 範囲の中の型と取り違えないために使う。
     pub imported: BTreeMap<String, BTreeSet<String>>,
-    /// 型が開いたファイル (`File`) を持つ欄 (型の位置付きの名前と欄の名前)。その中身への書き込みはホストのファイルを変える。
-    pub file_fields: BTreeSet<(String, String)>,
+    /// 欄の型の全体の書き方 (型の位置付きの名前と欄の名前から)。入れ物の要素の型 (`BTreeMap<K, V>` の `V`) と、
+    /// 開いたファイル (`File`) を持つか (その中身への書き込みはホストのファイルを変える) を読むのに使う。
+    pub full_fields: BTreeMap<(String, String), String>,
 }
 
 /// 標準ライブラリの、受け手を変えるメソッド。
@@ -435,13 +439,13 @@ const STD_UNIQUE: [&str; 59] = [
 
 /// 標準ライブラリの、書き換えられる参照を貸すだけのメソッド。`get_or_insert` は空きなら初めの値を
 /// 入れてから貸す (入れることは貸す先を用意することで、貸す関数の中の書き込みとは数えない)。
-const STD_LENDS: [&str; 13] = [
+pub(super) const STD_LENDS: [&str; 13] = [
     "get_or_insert", "get_or_insert_with", "get_mut", "iter_mut", "values_mut", "last_mut", "first_mut", "as_mut", "as_mut_slice", "chunks_mut",
     "split_at_mut", "borrow_mut", "try_borrow_mut",
 ];
 
 /// 標準ライブラリと基本の型 (メソッドが受け手を変えるかは STD_UNIQUE で決める)。
-const STD_TYPES: [&str; 41] = [
+pub(super) const STD_TYPES: [&str; 41] = [
     "Vec", "VecDeque", "String", "str", "BTreeMap", "BTreeSet", "HashMap", "HashSet", "BinaryHeap", "Option", "Result", "Box", "Rc",
     "Arc", "Cell", "RefCell", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "bool", "char",
     "NonZero", "NonZeroU8", "NonZeroU16", "NonZeroU32", "NonZeroU64", "NonZeroUsize", "Duration", "Ordering", "Instant", "SystemTime", "PathBuf",

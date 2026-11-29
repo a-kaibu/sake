@@ -10,5 +10,3 @@ crates/sake/src/win/ddraw/surface.rs
 crates/sake/src/win/gdi/draw.rs
 crates/sake/src/win/gdi/surface.rs
 crates/sake/src/win/mod.rs
-crates/sake/src/win/user/mod.rs
-crates/sake/src/win/winmm/api.rs
