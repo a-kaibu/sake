@@ -16,24 +16,27 @@ fn the_repository_is_clean() {
     assert!(findings.is_empty(), "違反がある:\n{}", shown.join("\n"));
 }
 
+/// 規則ごとに別のスレッドで壊して確かめる (全ての壊し方を一つずつ順に回すと CI の 30 秒を超える)。
 #[test]
 fn every_rule_detects_each_of_its_breakages() {
     let clean = repo();
-    for rule in RULES {
-        assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則は、検出できるか分からない", rule.id);
-        for (at, breakage) in rule.breaks.iter().enumerate() {
-            let mut broken = clean.clone();
-            breakage(&mut broken);
-            assert_ne!(broken, clean, "{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id);
-            let findings = check(rule, &broken);
-            assert!(!findings.is_empty(), "{} が壊し方 {at} を検出しなかった", rule.id);
-            // 壊し方が構文を壊しただけなら、規則そのものを確かめたことにならない。
-            assert!(
-                findings.iter().all(|finding| !finding.message.contains("読めない")),
-                "{} の壊し方 {at} は読めないファイルを作っただけ: {findings:?}",
-                rule.id
-            );
-        }
+    crate::each_rule_in_parallel(|rule| breakages_are_detected(rule, &clean));
+}
+
+fn breakages_are_detected(rule: &crate::Rule, clean: &Repo) {
+    assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則は、検出できるか分からない", rule.id);
+    for (at, breakage) in rule.breaks.iter().enumerate() {
+        let mut broken = clean.clone();
+        breakage(&mut broken);
+        assert_ne!(&broken, clean, "{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id);
+        let findings = check(rule, &broken);
+        assert!(!findings.is_empty(), "{} が壊し方 {at} を検出しなかった", rule.id);
+        // 壊し方が構文を壊しただけなら、規則そのものを確かめたことにならない。
+        assert!(
+            findings.iter().all(|finding| !finding.message.contains("読めない")),
+            "{} の壊し方 {at} は読めないファイルを作っただけ: {findings:?}",
+            rule.id
+        );
     }
 }
 

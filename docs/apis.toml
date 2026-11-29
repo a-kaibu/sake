@@ -1431,7 +1431,7 @@ verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い�
 module = "kernel32"
 name = "SetFilePointer"
 args = 4
-contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返して最後のエラーを 0 にする。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
+contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
 unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
 verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek"]
 
@@ -1439,7 +1439,7 @@ verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negat
 module = "kernel32"
 name = "GetFileSize"
 args = 2
-contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書いて、最後のエラーを 0 にする。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。ファイルでないハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
+contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。ファイルでないハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
 unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
 verified = ["seek.golden: size.low, size.high, size.error, size.null_high"]
 
@@ -1455,6 +1455,6 @@ verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, 
 module = "kernel32"
 name = "GetFileType"
 args = 1
-contract = "ファイルは FILE_TYPE_DISK、コンソールは FILE_TYPE_CHAR を返す。イベントやスレッドのハンドルは FILE_TYPE_UNKNOWN と最後のエラー 0、無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
+contract = "ファイルは FILE_TYPE_DISK、コンソールは FILE_TYPE_CHAR を返す。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
 unsupported = []
 verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]

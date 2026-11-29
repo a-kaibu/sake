@@ -2,12 +2,13 @@
  * ファイルの位置と長さの縦断シナリオ (kernel32 の SetFilePointer・GetFileSize・GetFileSizeEx・GetFileType):
  *
  * - SetFilePointer は始め・今の位置・終わりから動かし、新しい位置の下の半分を返す。成功は最後の
- *   エラーを 0 にする。上の半分の指し先が NULL なら距離は符号つきの 32 ビット。
+ *   エラーを変えない (下の半分が 0xFFFFFFFF なら 0 にする)。上の半分の指し先が NULL なら距離は符号つきの 32 ビット。
  * - 負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、位置は動かない。
  * - 終わりより先へ動かしてもよい。読めば 0 バイト、書けば間を 0 で埋めて長さが伸びる。
  * - 上の半分の指し先が NULL のまま 4 GiB 以上へ動かすと失敗する。
  * - 長さは同じファイルを開いた全てのハンドルで共有し、位置はハンドルごと。
- * - GetFileType はファイルに FILE_TYPE_DISK、ファイルでないハンドルに FILE_TYPE_UNKNOWN。
+ * - GetFileType はファイルに FILE_TYPE_DISK、ファイルでないハンドルに FILE_TYPE_UNKNOWN と
+ *   ERROR_INVALID_HANDLE。
  */
 #include "out.h"
 
