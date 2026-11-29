@@ -24,6 +24,12 @@ pub(super) struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 残りが 4 バイトに満たなければ内部の不変条件の違反
+    /// - 後: 今の位置の小さい端の語を返し、位置を 4 進める
+    /// - 変える: self.at
+    /// - 失敗: 何も変えない
     fn word(&mut self) -> Result<u32, End> {
         let end = self.at.checked_add(4).ok_or(state("記述の位置"))?;
         let mut four = [0u8; 4];
@@ -32,6 +38,12 @@ impl Reader<'_> {
         Ok(u32::from_le_bytes(four))
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 残りが `N` 語に満たなければ内部の不変条件の違反
+    /// - 後: 今の位置から `N` 語を順に読み、位置を `4 * N` 進める
+    /// - 変える: self.at
+    /// - 失敗: 変えうる self.at — 読めた語の分だけ位置が進む
     fn words<const N: usize>(&mut self) -> Result<[u32; N], End> {
         let mut out = [0u32; N];
         for word in &mut out {
@@ -48,10 +60,18 @@ pub(super) struct Writer {
 }
 
 impl Writer {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 語を小さい端の 4 バイトで足す
+    /// - 変える: self.bytes
     fn word(&mut self, value: u32) {
         self.bytes.extend_from_slice(&value.to_le_bytes());
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 語を順に小さい端の 4 バイトずつ足す
+    /// - 変える: self.bytes
     fn words(&mut self, values: &[u32]) {
         for value in values {
             self.word(*value);
@@ -64,11 +84,29 @@ pub(super) trait Layout: Sized {
     /// 大きさ (sizeof)。
     const LEN: u32;
     /// 欄を順に読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 足りなければ内部の不変条件の違反
+    /// - 後: 構造体の欄を Windows の並びの順に読み、位置をその分進める
+    /// - 変える: from
+    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
     fn take(from: &mut Reader<'_>) -> Result<Self, End>;
     /// 欄を順に書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 構造体の欄を Windows の並びの順に足す。`take` の逆
+    /// - 変える: to
     fn put(&self, to: &mut Writer);
 
     /// ちょうど [`Layout::LEN`] バイトの `bytes` を読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 長さが [`Layout::LEN`] でないか読み残しがあれば内部の不変条件の違反
+    /// - 後: `bytes` を読んだ構造体
+    /// - 失敗: 何も変えない
     fn read(bytes: &[u8]) -> Result<Self, End> {
         let mut from = Reader { bytes, at: 0 };
         let value = Self::take(&mut from)?;
@@ -79,6 +117,10 @@ pub(super) trait Layout: Sized {
     }
 
     /// ゲストへ書くバイト列 ([`Layout::LEN`] バイト)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `put` が書く [`Layout::LEN`] バイト
     fn bytes(&self) -> Vec<u8> {
         let mut to = Writer::default();
         self.put(&mut to);
@@ -96,10 +138,20 @@ pub(super) struct ColorKey {
 impl Layout for ColorKey {
     const LEN: u32 = 8;
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 足りなければ内部の不変条件の違反
+    /// - 後: low, high を順に読んだ値
+    /// - 変える: from
+    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
     fn take(from: &mut Reader<'_>) -> Result<ColorKey, End> {
         Ok(ColorKey { low: from.word()?, high: from.word()? })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: low, high を順に足す
+    /// - 変える: to
     fn put(&self, to: &mut Writer) {
         to.words(&[self.low, self.high]);
     }
@@ -119,11 +171,21 @@ pub(super) struct PixelFormat {
 impl Layout for PixelFormat {
     const LEN: u32 = 32;
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 足りなければ内部の不変条件の違反
+    /// - 後: size, flags, four_cc, bits, masks を順に読んだ値
+    /// - 変える: from
+    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
     fn take(from: &mut Reader<'_>) -> Result<PixelFormat, End> {
         let [size, flags, four_cc, bits] = from.words()?;
         Ok(PixelFormat { size, flags, four_cc, bits, masks: from.words()? })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: size, flags, four_cc, bits, masks を順に足す
+    /// - 変える: to
     fn put(&self, to: &mut Writer) {
         to.words(&[self.size, self.flags, self.four_cc, self.bits]);
         to.words(&self.masks);
@@ -142,11 +204,21 @@ pub(super) struct Caps2 {
 impl Layout for Caps2 {
     const LEN: u32 = 16;
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 足りなければ内部の不変条件の違反
+    /// - 後: caps 4 語 を順に読んだ値
+    /// - 変える: from
+    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
     fn take(from: &mut Reader<'_>) -> Result<Caps2, End> {
         let [caps, caps2, caps3, caps4] = from.words()?;
         Ok(Caps2 { caps, caps2, caps3, caps4 })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: caps 4 語 を順に足す
+    /// - 変える: to
     fn put(&self, to: &mut Writer) {
         to.words(&[self.caps, self.caps2, self.caps3, self.caps4]);
     }
@@ -178,6 +250,12 @@ pub(super) struct SurfaceDesc {
 impl Layout for SurfaceDesc {
     const LEN: u32 = 10 * 4 + 4 * ColorKey::LEN + PixelFormat::LEN + Caps2::LEN + 4;
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 足りなければ内部の不変条件の違反
+    /// - 後: DDSURFACEDESC2 の全ての欄 を順に読んだ値
+    /// - 変える: from
+    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
     fn take(from: &mut Reader<'_>) -> Result<SurfaceDesc, End> {
         let [size, flags, height, width, pitch, back_buffers, mipmaps, alpha_bits, reserved, surface] = from.words()?;
         let [dest_overlay, dest_blt, src_overlay, src_blt] = [ColorKey::take(from)?, ColorKey::take(from)?, ColorKey::take(from)?, ColorKey::take(from)?];
@@ -185,6 +263,10 @@ impl Layout for SurfaceDesc {
         Ok(SurfaceDesc { size, flags, height, width, pitch, back_buffers, mipmaps, alpha_bits, reserved, surface, dest_overlay, dest_blt, src_overlay, src_blt, format, caps, texture_stage })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: DDSURFACEDESC2 の全ての欄 を順に足す
+    /// - 変える: to
     fn put(&self, to: &mut Writer) {
         to.words(&[self.size, self.flags, self.height, self.width, self.pitch, self.back_buffers, self.mipmaps, self.alpha_bits, self.reserved, self.surface]);
         for key in [self.dest_overlay, self.dest_blt, self.src_overlay, self.src_blt] {
@@ -212,6 +294,12 @@ pub(super) struct BltFx {
 impl Layout for BltFx {
     const LEN: u32 = 21 * 4 + 2 * ColorKey::LEN;
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 足りなければ内部の不変条件の違反
+    /// - 後: DDBLTFX の欄 を順に読んだ値
+    /// - 変える: from
+    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
     fn take(from: &mut Reader<'_>) -> Result<BltFx, End> {
         let size = from.word()?;
         let effects = from.words()?;
@@ -219,6 +307,10 @@ impl Layout for BltFx {
         Ok(BltFx { size, effects, fill_color, dest_key: ColorKey::take(from)?, src_key: ColorKey::take(from)? })
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: DDBLTFX の欄 を順に足す
+    /// - 変える: to
     fn put(&self, to: &mut Writer) {
         to.word(self.size);
         to.words(&self.effects);

@@ -11,7 +11,6 @@ crates/sake/src/trace/text.rs
 crates/sake/src/win/api.rs
 crates/sake/src/win/ddraw/api.rs
 crates/sake/src/win/ddraw/blit.rs
-crates/sake/src/win/ddraw/desc.rs
 crates/sake/src/win/ddraw/surface.rs
 crates/sake/src/win/gdi/draw.rs
 crates/sake/src/win/gdi/surface.rs
