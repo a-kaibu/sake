@@ -45,6 +45,10 @@ impl StorageError {
     ];
 
     /// kome を通すときの番号。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: kome を通すときの、失敗ごとに違う 1 から 6 の番号 @test(storage_errors_round_trip_their_codes)
     #[must_use]
     pub const fn code(self) -> HostError {
         HostError::new(match self {
@@ -58,6 +62,11 @@ impl StorageError {
     }
 
     /// 番号から戻す。この境界が出していない番号なら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: この境界が出していない番号なら `None` @test(unknown_codes_do_not_come_back)
+    /// - 後: `code` がその番号を返す失敗 @test(storage_errors_round_trip_their_codes)
     #[must_use]
     pub fn from_code(code: HostError) -> Option<StorageError> {
         StorageError::ALL.into_iter().find(|error| error.code() == code)
@@ -105,18 +114,30 @@ pub struct HostPath(Vec<String>);
 
 impl HostPath {
     /// 区切った名前の列から作る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 区切った名前の列そのままの道筋 @test(folding_ignores_only_ascii_case)
     #[must_use]
     pub const fn new(parts: Vec<String>) -> HostPath {
         HostPath(parts)
     }
 
     /// 名前の列。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 作ったときの名前の列 @test(folding_ignores_only_ascii_case)
     #[must_use]
     pub fn parts(&self) -> &[String] {
         &self.0
     }
 
     /// 大文字と小文字の違いを除いた形 (同じファイルかどうかの照合に使う)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 各々の名前の ASCII の大文字を小文字にした道筋 (ASCII でない文字は変えない、冪等) @test(folding_ignores_only_ascii_case)
     #[must_use]
     pub fn folded(&self) -> HostPath {
         HostPath(self.0.iter().map(|part| part.to_ascii_lowercase()).collect())
@@ -148,6 +169,11 @@ pub enum Transfer {
 
 impl Transfer {
     /// 先頭の `done` バイトを転送し終えた後の続き (短い転送の続きとしてランタイムが出す形)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `done` が長さを超えるか、位置が u64 を超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
+    /// - 後: 位置を `done` 進め、長さ (書き込みなら内容の先頭) を `done` 減らした続き。`after(a)` の `after(b)` は `after(a + b)` @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
     pub fn after(&self, done: u64) -> Option<Transfer> {
         match self {
@@ -189,16 +215,52 @@ pub struct Finished {
 /// 記憶域。
 pub trait Storage {
     /// ファイルを開く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無い、道筋が無い、許されない、ディレクトリ、既にある、他の失敗を `StorageError` で返す
+    /// - 後: 開いたファイルの識別と長さ
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError>;
     /// ファイルを閉じる。未完了の要求が残っていてもよい。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ファイルを閉じる。未完了の要求が残っていてもよく、その終端は後で [`Storage::poll`] が返す
+    /// - 変える: self
     fn close(&mut self, file: FileToken);
     /// 要求を始める。結果は [`Storage::poll`] で返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 要求を始める。終端は後で [`Storage::poll`] が一度だけ返す
+    /// - 変える: self
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant);
     /// 取消を求める。取消の完了ではない。結果は [`Storage::poll`] で返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 取消を求める。取消の完了ではなく、終端は後で [`Storage::poll`] が返す
+    /// - 変える: self
     fn cancel(&mut self, io: IoId, now: Instant);
     /// `now` までに終端した要求を一つ取り出す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `now` までに終端した要求が無ければ `None`
+    /// - 後: `now` までに終端した要求を一つ取り出す
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 記録係や再生係は無いという答えも記録し消費する
     fn poll(&mut self, now: Instant) -> Option<Finished>;
     /// 次に要求が終端する時刻。待っている要求が無ければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 待っている要求が無ければ `None`
+    /// - 後: 次に要求が終端する時刻
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 記録係や再生係は無いという答えも記録し消費する
     fn next_ready(&mut self) -> Option<Instant>;
 }
 
@@ -219,12 +281,32 @@ impl WallClock {
 /// 単調時刻と壁時計。
 pub trait Clock {
     /// 現在の時刻。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 今の単調時刻 (前に返した時刻より前にならない)
+    /// - 変える: self
     fn now(&mut self) -> Instant;
     /// 現在の壁時計。単調時刻と違い、戻ることも飛ぶこともある。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 今の壁時計 (戻ることも飛ぶこともある)
+    /// - 変える: self
     fn wall(&mut self) -> WallClock;
     /// `at` まで待つ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `at` まで待つ (既に過ぎていればすぐ戻る)
+    /// - 変える: self
     fn sleep_until(&mut self, at: Instant);
     /// ゲストの命令を `steps` 個実行したことを知らせる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ゲストの命令を `steps` 個実行したことを受け取る
+    /// - 変える: self
     fn ran(&mut self, steps: u64);
 }
 
@@ -240,6 +322,13 @@ pub enum Stream {
 /// コンソール。
 pub trait Console {
     /// `bytes` を全部書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 書けなければ `StorageError`
+    /// - 後: `bytes` を全て流れへ書いた
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 途中まで書いたか、記録係や台本が失敗の答えを記録し消費する
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError>;
 }
 
@@ -248,9 +337,19 @@ pub trait Control {
     /// 新しく始める実行の識別。同じホストが前に返した識別とは違う値を返す。実行統括は、この
     /// 識別で kome の資源と I/O 要求を発行するので、前の実行が出した要求の (取消の後に遅れて
     /// 届いた) 終端を、新しい実行の要求と取り違えない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 同じホストが前に返したものとは違う、新しい実行の識別
+    /// - 変える: self
     fn begin(&mut self) -> InstanceId;
     /// ホストがこれ以上の実行を受け付けない (再生が記録と食い違った、など)。実行統括は
     /// 次の判断の前に確かめ、[`crate::end::End::Halted`] で止める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ホストがこれ以上の実行を受け付けないか
+    /// - 変える: self
     fn halted(&mut self) -> bool;
 }
 
@@ -262,6 +361,11 @@ pub struct Runs {
 
 impl Runs {
     /// 次の識別。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 前より一つ大きい識別 (1 から順、u64 の上限で止まる) @test(runs_never_repeat)
+    /// - 変える: self.last
     pub const fn next(&mut self) -> InstanceId {
         self.last = self.last.saturating_add(1);
         InstanceId::new(self.last)
@@ -313,6 +417,11 @@ pub enum Sound {
 /// (callback は確保せず、積まれたサンプルを取り出すだけ)。
 pub trait Speaker {
     /// 鳴らした音を受け取る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 鳴らした音を受け取る
+    /// - 変える: self
     fn sound(&mut self, sound: Sound);
 }
 
@@ -338,6 +447,11 @@ pub struct Frame {
 /// 画面の出力先。
 pub trait Screen {
     /// 見せた画面を受け取る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 見せた画面を受け取る
+    /// - 変える: self
     fn frame(&mut self, frame: Frame);
 }
 
@@ -351,6 +465,11 @@ pub enum Output {
 }
 
 /// 出力をホストへ渡す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 音なら [`Speaker::sound`]、画面なら [`Screen::frame`] へ渡す @test(the_audio_scenario_matches_windows)
+/// - 変える: host
 pub fn deliver<H: Speaker + Screen + ?Sized>(host: &mut H, output: Output) {
     match output {
         Output::Sound(sound) => host.sound(sound),
