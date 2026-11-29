@@ -178,6 +178,7 @@ sake::dynamic dynamic::any_working_host_matches_windows
 sake::dynamic dynamic::the_default_host_matches_windows
 sake::environ environ::any_working_host_matches_windows
 sake::environ environ::the_default_host_matches_windows
+sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
 sake::frame frame::any_working_host_matches_windows
@@ -191,7 +192,10 @@ sake::gate handle_lifecycles_keep_the_runtime_whole
 sake::gdi gdi::a_span_holds_only_its_columns
 sake::gdi gdi::bands_follow_the_row_order
 sake::gdi gdi::colors_round_trip
+sake::gdi gdi::depths_name_their_bits
 sake::gdi gdi::intersection_is_the_common_points
+sake::gdi gdi::layouts_refuse_what_they_cannot_hold
+sake::gdi gdi::regions_hold_exactly_their_points
 sake::gdi gdi::rop3_matches_the_named_operations
 sake::gdi gdi::the_gdi_scenario_matches_windows
 sake::gdi gdi::the_nearest_color_is_nearest
