@@ -81,3 +81,5 @@ fprintf
 vfprintf
 _beginthreadex
 _endthreadex
+_setjmp3
+longjmp

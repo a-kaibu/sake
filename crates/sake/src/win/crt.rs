@@ -22,7 +22,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 14] = [
+static CASES: [Case; 16] = [
     Case {
         api: "__getmainargs",
         case: "ワイルドカードを含む引数の展開 (dowildcard)",
@@ -70,6 +70,14 @@ static CASES: [Case; 14] = [
     Case {
         api: "freopen",
         case: "開き方の S・R・T・D (CreateFile の印)",
+    },
+    Case {
+        api: "longjmp",
+        case: "SEH の枠をまたぐ longjmp",
+    },
+    Case {
+        api: "longjmp",
+        case: "後始末の関数を持つ jmp_buf (C++ の巻き戻し)",
     },
     Case {
         api: "vfprintf",

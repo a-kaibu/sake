@@ -492,3 +492,15 @@ module = "msvcrt"
 name = "_endthreadex"
 contract = "呼んだスレッドのデータを解放し、ExitThread(code) で終わる。"
 verified = ["threadexit.golden: end, end.code, end.after"]
+
+[[function]]
+module = "msvcrt"
+name = "_setjmp3"
+contract = "呼び出し元の EBP・EBX・EDI・ESI・ESP・戻り先と FS:[0] の SEH の登録を jmp_buf (msvcrt の _JUMP_BUFFER の並び) に保存し、0 を返す。印は VC20 (0x56433230)。count が 1 以上なら後始末の関数、2 以上なら try の段を引数から写し、無ければ 0 と -1。"
+verified = ["jump.golden: first, cookie, unwind, registration"]
+
+[[function]]
+module = "msvcrt"
+name = "longjmp"
+contract = "jmp_buf のレジスタを戻し、_setjmp3 から value (0 なら 1) を返したように戻る。深い呼び出しの中からも、何度でも戻れる。保存した SEH の登録が今の FS:[0] と違う (SEH の枠をまたぐ) か、後始末の関数がある (C++ の巻き戻し) なら止める。"
+verified = ["jump.golden: returned, counter, depth, nested"]

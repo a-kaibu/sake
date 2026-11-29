@@ -124,4 +124,11 @@ IMPORT HANDLE _beginthreadex(void *security, unsigned int stack, unsigned int(WI
                              unsigned int flags, unsigned int *id);
 IMPORT void _endthreadex(unsigned int code);
 
+
+/* 非局所の飛び越し (jmp_buf は msvcrt の _JBLEN の 16 語)。 */
+typedef int jmp_buf[16];
+IMPORT int _setjmp3(jmp_buf buffer, int count, ...);
+IMPORT __declspec(noreturn) void longjmp(jmp_buf buffer, int value);
+#define setjmp(buffer) _setjmp3((buffer), 0)
+
 #endif

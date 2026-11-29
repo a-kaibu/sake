@@ -26,6 +26,7 @@ int _fltused = 0;
 #include "msvcrt/stdio.c"
 #include "msvcrt/float.c"
 #include "msvcrt/output.c"
+#include "msvcrt/jump.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 

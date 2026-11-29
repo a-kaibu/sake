@@ -165,6 +165,15 @@ pub const THREADEXIT_GOLDEN: &[u8] = include_bytes!("../../../guest/threadexit.g
 /// スレッドを終えることの縦断シナリオのゲストの終了コード。
 pub const THREADEXIT_EXIT: u32 = 42;
 
+/// 非局所の飛び越しの縦断シナリオのゲスト (`guest/jump.c`)。
+pub const JUMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/jump.exe"));
+
+/// 非局所の飛び越しの縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const JUMP_GOLDEN: &[u8] = include_bytes!("../../../guest/jump.golden");
+
+/// 非局所の飛び越しの縦断シナリオのゲストの終了コード。
+pub const JUMP_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

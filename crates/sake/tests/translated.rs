@@ -215,6 +215,14 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::THREADEXIT_GOLDEN));
     }
 
+    /// 非局所の飛び越し (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_jump_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::JUMP, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::JUMP_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::JUMP_GOLDEN));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {
