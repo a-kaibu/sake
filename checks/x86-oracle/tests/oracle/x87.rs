@@ -188,16 +188,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -
     let trig = matches!(op, X87::Trig(_) | X87::Math(_));
     let c1 = if trig { 0x0200 } else { 0 };
     prop_assert_eq!(format!("{:#06x}", word(&got, 4) & !c1), format!("{:#06x}", word(&saved, 4) & !c1), "状態語 {}", what);
-    // 値が一つ分ずれたレジスタ (超越関数だけ) は、タグも違いうる (非正規化数の最小の値が 0 になるなど)。
-    // そのレジスタの 2 ビットは比べない。タグ語は物理的なレジスタの順、像は ST(i) の順。
-    let top = (word(&saved, 4) >> 11) & 7;
-    let mut tag_mask = 0xFFFFu16;
-    for i in 0..8u16 {
-        let at = 28 + usize::from(i) * 10;
-        if got[at..at + 10] != saved[at..at + 10] {
-            tag_mask &= !(3 << (((top + i) & 7) * 2));
-        }
-    }
+    let tag_mask = same_registers(&got, &saved);
     prop_assert_eq!(format!("{:#06x}", word(&got, 8) & tag_mask), format!("{:#06x}", word(&saved, 8) & tag_mask), "タグ語 {}", what);
     prop_assert_eq!(&got[..4], &saved[..4], "環境 {}", what);
     // タグ語 (8..10) は上で比べた。
@@ -236,6 +227,20 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -
     }
     prop_assert!(model.scratch == expected_memory, "メモリ {}", what);
     Ok(())
+}
+
+/// 二つの像でタグ語を比べるビット。値が一つ分ずれたレジスタ (超越関数だけ) は、タグも違いうる (非正規化数の
+/// 最小の値が 0 になるなど) ので、そのレジスタの 2 ビットは比べない。タグ語は物理的なレジスタの順、像は ST(i) の順。
+fn same_registers(got: &[u8], saved: &[u8]) -> u16 {
+    let top = u16::from_le_bytes([saved[4], saved[5]]) >> 11 & 7;
+    let mut mask = 0xFFFFu16;
+    for i in 0..8u16 {
+        let at = 28 + usize::from(i) * 10;
+        if got[at..at + 10] != saved[at..at + 10] {
+            mask &= !(3 << (((top + i) & 7) * 2));
+        }
+    }
+    mask
 }
 
 /// 二つの 80 ビットの値 (10 バイト) が等しいか、同じ符号で隣り合う (正規化した数か非正規化数で最後のビットの一つ分)。
