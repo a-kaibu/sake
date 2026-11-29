@@ -29,6 +29,10 @@ const WM_CAPTURECHANGED: u32 = 0x0215;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// WM_NCUAHDRAWCAPTION (見えるウィンドウの題名を替えた DefWindowProcA が送る)。
 const WM_NCUAHDRAWCAPTION: u32 = 0x00AE;
+/// DrawCaption の旗 DC_ACTIVE。
+const DC_ACTIVE: u32 = 0x0001;
+/// DrawCaption の旗 DC_TEXT。
+const DC_TEXT: u32 = 0x0008;
 /// WM_CONTEXTMENU。
 const WM_CONTEXTMENU: u32 = 0x007B;
 /// WM_IME_NOTIFY。
@@ -122,8 +126,11 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         WM_SETTEXT => {
             let reply = set_title(win, env, at, handle, lparam)?;
             let shown = win.user.window(hwnd).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
+            // wparam は DrawCaption の旗: 題名の文字 (DC_TEXT) と、活性なら DC_ACTIVE (Windows 実機で 9)。
+            let active = win.user.desktop.active == Some(handle) && !win.user.desktop.behind;
+            let flags = DC_TEXT | if active { DC_ACTIVE } else { 0 };
             match reply {
-                Reply::Return(TRUE) if shown => seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, 1, 0))], Done::Value(TRUE)),
+                Reply::Return(TRUE) if shown => seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
                 Reply::Return(value) => Ok(Reply::Return(value)),
                 reply @ (Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_)) => Ok(reply),
             }

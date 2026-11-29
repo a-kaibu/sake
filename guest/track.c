@@ -100,8 +100,10 @@ void entry(void) {
     window = CreateWindowExA(0, "SakeTrack", "track", WS_POPUP, 100, 100, 200, 150, NULL, NULL, wc.instance, NULL);
     line("window", window != NULL);
     line("show", (DWORD)ShowWindow(window, SW_SHOWNORMAL));
-    line("foreground", (DWORD)SetForegroundWindow(window));
     pump("after.show");
+    /* 見せたメッセージを流してからでないと、Windows 実機は前面にせず (0)、ポインタも別のウィンドウへ行く。 */
+    line("foreground", (DWORD)SetForegroundWindow(window));
+    pump("after.foreground");
 
     query("query.idle");
     track("track.outside", sizeof(TRACKMOUSEEVENT), TME_LEAVE);

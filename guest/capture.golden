@@ -2,8 +2,9 @@ capture: start
 cursor.outside=0x00000001
 class=0x00000001
 windows=0x00000001
-foreground=0x00000001
 after.show
+foreground=0x00000001
+after.foreground
 initial=0
 set.first=0 error=0x000004d2 get=first
 after.set.first

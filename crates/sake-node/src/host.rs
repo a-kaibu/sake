@@ -151,7 +151,9 @@ impl Input for JsHost {
 
 impl Console for JsHost {
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
-        if let (Stream::Out, Some(bench)) = (stream, &mut self.bench) {
+        if matches!(stream, Stream::Out)
+            && let Some(bench) = self.bench.as_mut()
+        {
             bench.write(Instant::from_nanos(imports::now()), bytes);
         }
         let number = match stream {

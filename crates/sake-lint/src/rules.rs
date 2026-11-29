@@ -308,7 +308,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "flux-scope",
-        about: "篩型の検査を CI で走らせ、製品の crate の全てで有効にし、Flux が確かめられない trait object の持ち主 (`Box<dyn ..>`) と組の欄の導いた `Clone` を持たず、検査を外す属性は docs/exceptions.toml の例外だけ",
+        about: "篩型の検査を CI で走らせ、製品の crate の全てで有効にし、Flux が確かめられない trait object の持ち主 (`Box<dyn ..>`) と組の欄の導いた `Clone` と可変の借りを含む組の型紙を持たず、検査を外す属性は docs/exceptions.toml の例外だけ",
         check: scope::flux_scope,
         breaks: &[
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/flux.sh", "run: echo flux")),
@@ -320,6 +320,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.append("crates/sake/src/mem.rs", &["pub struct Held(Box<d", "yn sake_wasm::region::Region>);"].concat()),
             |repo| repo.append("crates/sake-wasm/src/region.rs", &["pub fn shared(r: VecRegion) -> std::rc::Rc<d", "yn Region> { std::rc::Rc::new(r) }"].concat()),
             |repo| repo.edit("crates/sake/src/win/user/cursor.rs", |text| text.replacen("#[derive(Debug, PartialEq, Eq)]\npub struct Cursor {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Cursor {", 1)),
+            |repo| repo.edit("crates/sake-node/src/host.rs", |text| text.replace("if matches!(stream, Stream::Out)\n            && let Some(bench) = self.bench.as_mut()\n", &["if let (Stream::Out, Some(bench)) = (stream, &mu", "t self.bench)\n"].concat())),
         ],
     },
     Rule {
@@ -456,7 +457,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "golden-on-windows",
-        about: "guest/ の .golden はどれも、CI の Windows 実機のジョブが実機の出力と比べる",
+        about: "guest/ の .golden はどれも、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは見せた後に流してから SetForegroundWindow を呼ぶ",
         check: evidence::golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
@@ -464,6 +465,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("[nls]=\"--codepage 1252\" ", "")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
             |repo| repo.edit(evidence::GUEST_BIN, |text| text.replace("(\"tls.exe\", sake_testkit::TLS)", "(\"tls.dat\", sake_testkit::TLS)")),
+            |repo| repo.edit("guest/track.c", |text| text.replace("    pump(\"after.show\");\n    /*", "    /*")),
         ],
     },
 ];

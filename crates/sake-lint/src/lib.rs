@@ -192,12 +192,13 @@ pub fn run(repo: &Repo) -> Vec<Finding> {
     RULES.iter().flat_map(|rule| check(rule, repo)).collect()
 }
 
-/// 規則ごとに別のスレッドで `f` を呼び、どれかが panic すればその panic を続ける (規則の自己試験を
+/// 項目ごとに別のスレッドで `f` を呼び、どれかが panic すればその panic を続ける (規則と壊し方の自己試験を
 /// CI の時間に収めるため)。
 #[cfg(test)]
-pub(crate) fn each_rule_in_parallel(f: impl Fn(&Rule) + Sync) {
+pub(crate) fn each_in_parallel<T: Sync>(items: &[T], f: impl Fn(usize, &T) + Sync) {
     std::thread::scope(|scope| {
-        let runs: Vec<_> = RULES.iter().map(|rule| scope.spawn(|| f(rule))).collect();
+        let f = &f;
+        let runs: Vec<_> = items.iter().enumerate().map(|(at, item)| scope.spawn(move || f(at, item))).collect();
         for run in runs {
             if let Err(panic) = run.join() {
                 std::panic::resume_unwind(panic);

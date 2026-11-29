@@ -3,8 +3,9 @@ cursor.outside=0x00000001
 class=0x00000001
 window=0x00000001
 show=0x00000000
-foreground=0x00000001
 after.show
+foreground=0x00000001
+after.foreground
 query.idle=0x00000001 error=0x000004d2 size=0x00000010 flags=0x00000000 hwnd=0 hover=0x00000000
 track.outside=0x00000001 error=0x000004d2
 after.track.outside

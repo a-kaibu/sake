@@ -62,6 +62,21 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
             report.add(WINDOWS_SH, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) の options に --codepage 1252 が無い"));
         }
     }
+    // Windows 実機は、見せたウィンドウのメッセージを流す前の SetForegroundWindow を拒み (0)、ポインタも
+    // そのウィンドウへ行かない。前面を確かめるゲストは ShowWindow と SetForegroundWindow の間で流す。
+    for (path, text) in repo.under("guest/", ".c") {
+        let mut previous = "";
+        for (at, line) in text.lines().enumerate() {
+            let code = line.trim();
+            if code.is_empty() || code.starts_with("/*") || code.starts_with("//") {
+                continue;
+            }
+            if code.contains("SetForegroundWindow(") && previous.contains("ShowWindow(") && code.starts_with("line(") {
+                report.add(path, at.saturating_add(1), "ShowWindow の直後の SetForegroundWindow は Windows 実機で 0 になる: 間で pump してメッセージを流す");
+            }
+            previous = code;
+        }
+    }
     let written = repo.text(GUEST_BIN);
     for name in listed {
         if !written.contains(&format!("(\"{name}.exe\", sake_testkit::")) {

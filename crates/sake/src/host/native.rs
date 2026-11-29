@@ -320,8 +320,10 @@ impl Console for NativeHost {
     /// - 変える: self.bench
     /// - 失敗: 何も変えない @test(the_command_records_replays_and_minimizes_a_native_run)
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
-        if let (Stream::Out, Some(bench)) = (stream, &mut self.bench) {
-            let now = Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX));
+        let now = Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX));
+        if matches!(stream, Stream::Out)
+            && let Some(bench) = self.bench.as_mut()
+        {
             bench.write(now, bytes);
         }
         let result = match stream {

@@ -22,6 +22,7 @@ sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、�
 | 切れ端の型紙 (`[first, tail @ ..]`、`Some([unit])`) | `split_first`、`first`・`get` で位置を読む |
 | `windows(n)` の幅を `!v.is_empty()` で確かめる | 幅を変数にして `width > 0` で比べる |
 | 組の欄 (`(i32, i32)`) を持つ型の導いた `Clone` | 写せる欄は写して作る `Clone` の実装 |
+| 可変の借りを含む組の型紙 (`if let (Stream::Out, Some(b)) = (stream, &mut self.bench)`) | 条件を分けて `matches!(..) && let Some(b) = self.bench.as_mut()` |
 | 借りた欄を `match` で読みながら、同じ欄へ書く | 先に `let owner = section.owner;` で写す |
 | 写せる値の待ちを `&mut` で型紙に分けて、枝を進めた後で書く | 写して書き換えた全体を置き直す |
 | `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let stack = win.default_stack;` |

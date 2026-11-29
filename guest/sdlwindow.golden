@@ -57,7 +57,7 @@ proc msg=0x0000000f
 foreground window.ok=0x00000001 client.ok=0x00000001 window=0x00000290x0x00000207 client=0x00000280x0x000001e0 visible=0x00000001 foreground=self focus=self
 settext: begin
 proc msg=0x0000000c text=ONScripter
-proc msg=0x000000ae wparam=0x00000001 lparam=0x00000000
+proc msg=0x000000ae wparam=0x00000009 lparam=0x00000000
 settext=0x00000001
 after.settext
 destroy: begin

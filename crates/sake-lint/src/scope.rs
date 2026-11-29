@@ -57,6 +57,15 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
             }
         }
     }
+    // 可変の借りを含む組への型紙 (`if let (A, Some(b)) = (x, &mut self.f)`) は、その関数の検査が内部の誤りで止まる。
+    for (path, text) in contract::scope(repo) {
+        for (line, code) in arch::code_lines(text) {
+            let pattern = code.contains("if let (") || code.contains("match (");
+            if pattern && code.contains(", &mut ") {
+                report.add(path, line, "可変の借りを含む組の型紙は Flux が止まる: 条件を分けて `matches!(..) && let Some(..) = x.as_mut()` にする");
+            }
+        }
+    }
     for (path, text) in contract::scope(repo) {
         for line in tuple_clones(text) {
             report.add(path, line, "組の欄を持つ構造体の導いた `Clone` (Copy でない) は Flux が止まる: 写せる欄は写して作る `Clone` を書く");

@@ -125,11 +125,11 @@ impl Wide {
             let s = small.mantissa.checked_shr(shift.saturating_add(1)).unwrap_or(0);
             Wide::new(big.negative, big.exponent + 1, (big.mantissa >> 1) + s)
         } else {
-            // 差は大きい方より小さいので、ずらさずに引ける。引く数の外へ出たビットは切り上げる。そうしないと
+            // 差は大きい方より小さいので、ずらさずに引ける (負にならないので飽和はしない)。引く数の外へ出たビットは切り上げる。そうしないと
             // 差が真の値より大きくなり、0 へ向けた切り捨てにならない (指数が同じなら外へ出るビットは無い)。
             let s = small.mantissa.checked_shr(shift).unwrap_or(0);
             let lost = s.checked_shl(shift).unwrap_or(0) != small.mantissa;
-            Wide::new(big.negative, big.exponent, big.mantissa - s - u128::from(lost))
+            Wide::new(big.negative, big.exponent, big.mantissa.saturating_sub(s).saturating_sub(u128::from(lost)))
         }
     }
 
@@ -178,7 +178,7 @@ impl Wide {
         let zeros = high.leading_zeros();
         let mantissa = match zeros {
             0 => high,
-            _ => (high << zeros) | more.checked_shr(64 - zeros).unwrap_or(0),
+            _ => (high << zeros) | more.checked_shr(64u32.saturating_sub(zeros)).unwrap_or(0),
         };
         Wide { negative: self.negative, exponent: self.exponent - i32::try_from(zeros).unwrap_or(0), mantissa }
     }
