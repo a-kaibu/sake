@@ -243,6 +243,15 @@ pub const MODULES_GOLDEN: &[u8] = include_bytes!("../../../guest/modules.golden"
 /// モジュールと起動の情報のゲストの終了コード。
 pub const MODULES_EXIT: u32 = 42;
 
+/// mutex の縦断シナリオのゲスト (`guest/mutex.c`)。
+pub const MUTEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mutex.exe"));
+
+/// mutex の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const MUTEX_GOLDEN: &[u8] = include_bytes!("../../../guest/mutex.golden");
+
+/// mutex の縦断シナリオのゲストの終了コード。
+pub const MUTEX_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

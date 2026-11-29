@@ -43,7 +43,7 @@ enum Target {
 /// # 契約
 /// - 前: なし
 /// - 拒む: ファイルを指すハンドルの登録が無ければ `state` の失敗。コンソールのハンドルと、読み書きの途中のファイルは `Unsupported`
-/// - 後: ファイルなら `Target::File`、イベント・スレッド・無効なハンドルなら `Target::Fail(ERROR_INVALID_HANDLE)` @test(the_default_host_matches_windows)
+/// - 後: ファイルなら `Target::File`、イベント・スレッド・mutex・無効なハンドルなら `Target::Fail(ERROR_INVALID_HANDLE)` @test(the_default_host_matches_windows)
 fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     match win.handles.get(Handle(handle)) {
         Some(Object::File(key)) => {
@@ -54,7 +54,7 @@ fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> 
             Ok(Target::File(key))
         }
         Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, "コンソールのハンドル")),
-        Some(Object::Event(_) | Object::Thread(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Mutex(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
     }
 }
 
@@ -204,6 +204,6 @@ fn get_file_type(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1
         // 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスか
         // ファイルへ渡したときと同じく、C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
         Some(Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_PIPE)),
-        Some(Object::Event(_) | Object::Thread(_)) | None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Mutex(_)) | None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
     }
 }

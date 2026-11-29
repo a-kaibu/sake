@@ -45,3 +45,5 @@ SetConsoleCtrlHandler@8
 GetModuleHandleW@4
 SetUnhandledExceptionFilter@4
 GetStartupInfoA@4
+CreateMutexA@12
+ReleaseMutex@4

@@ -283,6 +283,15 @@ mod translated {
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
     }
 
+    /// mutex (CreateMutexA・ReleaseMutex・mutex の待機・捨てられた mutex) も、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_mutex_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::MUTEX, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::MUTEX_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::MUTEX_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

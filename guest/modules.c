@@ -129,12 +129,11 @@ static void startup(void) {
     SetLastError(1234);
     GetStartupInfoA(&info);
     line("startup.error", GetLastError());
+    /* lpReserved と cbReserved2・lpReserved2 は起動したプロセスが決める (CI の bash は C のランタイムの
+     * ファイルの表を渡す) ので書かない。sake は何も渡さない起動と同じく NULL と 0 を置く。 */
     line("startup.cb", info.cb);
-    line("startup.reserved", (DWORD)(info.reserved == NULL));
     line("startup.desktop", (DWORD)(info.desktop != NULL));
     line("startup.title", (DWORD)(info.title != NULL));
-    line("startup.reserved2", (DWORD)info.reserved2_size);
-    line("startup.reserved2_null", (DWORD)(info.reserved2 == NULL));
     line("startup.std_handles", info.flags & 0x100u);
     line("startup.output", (DWORD)(info.output == GetStdHandle(STD_OUTPUT_HANDLE)));
 }

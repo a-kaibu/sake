@@ -110,6 +110,10 @@ impl Windows {
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         match pending {
             Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
+            Pending::Mutex { key } => {
+                let value = super::mutex::woken(self, thread, key, outcome)?;
+                self.resume(env, thread, frame, value)
+            }
             Pending::Section { cs } => {
                 let at = api::At { thread, eip: frame.ret };
                 let reply = super::sync::woken(self, env, at, cs, outcome)?;
@@ -230,7 +234,11 @@ impl Windows {
         if let Some((Pending::Section { cs }, _)) = entry.pending {
             super::sync::abandon(self, cs)?;
         }
+        if let Some((Pending::Mutex { key }, _)) = entry.pending {
+            super::mutex::left_waiting(self, key)?;
+        }
         let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
+        super::mutex::thread_exited(self, env, entry.id, alive)?;
         let queue = self.user.thread_exited(thread);
         if alive {
             if let Some(queue) = queue {

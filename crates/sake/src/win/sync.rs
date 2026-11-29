@@ -72,7 +72,7 @@ impl Section {
 }
 
 /// 呼んだスレッドの Windows のスレッド ID。
-fn caller(win: &Windows, thread: ThreadId) -> Result<u32, End> {
+pub(super) fn caller(win: &Windows, thread: ThreadId) -> Result<u32, End> {
     win.threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
 

@@ -75,8 +75,8 @@ module = "kernel32"
 name = "CloseHandle"
 args = 1
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
-verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "スレッドが待っている mutex を閉じる"]
+verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close"]
 
 [[api]]
 module = "kernel32"
@@ -114,15 +114,15 @@ name = "SetEvent"
 args = 1
 contract = "イベントを通知状態にして TRUE。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
-verified = ["headless.golden: worker.set"]
+verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex"]
 
 [[api]]
 module = "kernel32"
 name = "WaitForSingleObject"
 args = 2
-contract = "イベントとスレッドを待つ。満たされれば WAIT_OBJECT_0、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機"]
-verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again"]
+contract = "イベントとスレッドと mutex を待つ。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ"]
+verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total"]
 
 [[api]]
 module = "kernel32"
@@ -1557,4 +1557,20 @@ name = "GetStartupInfoA"
 args = 1
 contract = "親が標準のハンドルを渡して作ったプロセスの起動の情報を書く: cb は 68、lpReserved と lpReserved2 は NULL、cbReserved2 は 0、lpDesktop と lpTitle は文字列、dwFlags は STARTF_USESTDHANDLES、hStdOutput などは GetStdHandle と同じ。最後のエラーは変えない。"
 unsupported = []
-verified = ["modules.golden: startup.error, startup.cb, startup.reserved, startup.desktop, startup.title, startup.reserved2, startup.reserved2_null, startup.std_handles, startup.output"]
+verified = ["modules.golden: startup.error, startup.cb, startup.desktop, startup.title, startup.std_handles, startup.output"]
+
+[[api]]
+module = "kernel32"
+name = "CreateMutexA"
+args = 3
+contract = "名前の無い mutex。owned なら呼び出したスレッドが一度持つ。成功したら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
+unsupported = ["セキュリティ属性の指定", "名前つきの mutex"]
+verified = ["mutex.golden: create.made, create.owned, contend.blocked"]
+
+[[api]]
+module = "kernel32"
+name = "ReleaseMutex"
+args = 1
+contract = "持ち主なら持った数を一つ減らして TRUE (0 になれば他のスレッドが持てる)。最後のエラーは変えない。持ち主でなければ FALSE と ERROR_NOT_OWNER、mutex でないハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+verified = ["mutex.golden: release.first, release.second, release.unowned, contend.release, contend.release_error, contend.release.main, abandon.release.unowned, wrong.release_event, wrong.release_closed"]

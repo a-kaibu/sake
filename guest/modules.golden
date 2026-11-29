@@ -16,11 +16,8 @@ filter.cleared=0x00000001
 filter.empty=0x00000001
 startup.error=0x000004d2
 startup.cb=0x00000044
-startup.reserved=0x00000001
 startup.desktop=0x00000001
 startup.title=0x00000001
-startup.reserved2=0x00000000
-startup.reserved2_null=0x00000001
 startup.std_handles=0x00000100
 startup.output=0x00000001
 modules: done

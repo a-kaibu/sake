@@ -80,6 +80,7 @@ sake-wasm::adapter adapter::each_arith_call_through_the_adapter_computes_once
 sake-wasm::adapter adapter::every_result_fits_its_field
 sake-wasm::adapter adapter::exports_every_import_with_its_type
 sake-wasm::adapter adapter::memory_matches_ram
+sake-wasm::differential cache::a_failing_engine_stops_the_run_with_its_error
 sake-wasm::differential cache::a_new_gate_inside_a_translated_block_is_respected
 sake-wasm::differential cache::a_write_through_an_alias_rewrites_the_running_block
 sake-wasm::differential cache::another_memory_with_the_same_generations_is_translated_again
@@ -216,6 +217,8 @@ sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_pa
 sake::messages messages::taking_follows_the_windows_order
 sake::modules modules::any_working_host_matches_windows
 sake::modules modules::the_default_host_matches_windows
+sake::mutex mutex::any_working_host_matches_windows
+sake::mutex mutex::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
 sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
@@ -294,6 +297,7 @@ sake::translated translated::the_jump_scenario_translated_matches_windows
 sake::translated translated::the_locale_scenario_translated_matches_windows
 sake::translated translated::the_locks_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
+sake::translated translated::the_mutex_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows

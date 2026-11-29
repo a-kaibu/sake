@@ -19,6 +19,7 @@ pub mod error;
 pub mod gdi;
 pub mod handles;
 mod modules;
+mod mutex;
 pub mod path;
 mod process;
 mod seek;
@@ -224,6 +225,11 @@ pub enum Direction {
 pub enum Pending {
     /// `WaitForSingleObject` の待機。
     Wait,
+    /// mutex の待機。合図を取れば持ち主になる。
+    Mutex {
+        /// 待っている mutex。
+        key: mutex::MutexKey,
+    },
     /// クリティカルセクションの待機。起こされたら入り直す。
     Section {
         /// 待っているクリティカルセクション。
@@ -334,6 +340,8 @@ pub struct Windows {
     modules: Vec<modules::Module>,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
     sections: BTreeMap<u32, sync::Section>,
+    /// mutex。
+    mutexes: mutex::Mutexes,
     /// `TlsAlloc` の番号。
     slots: slots::Slots,
     /// 実行ファイルのパスとコマンド行。
@@ -410,6 +418,7 @@ impl Windows {
             image_base: 0,
             tls: None,
             sections: BTreeMap::new(),
+            mutexes: mutex::Mutexes::default(),
             slots: slots::Slots::default(),
             process_text: process::Process::default(),
             environment: environ::Environment::default(),

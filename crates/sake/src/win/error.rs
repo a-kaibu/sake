@@ -35,6 +35,8 @@ impl WinError {
     pub const ALREADY_EXISTS: WinError = WinError(183);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
+    /// ERROR_NOT_OWNER
+    pub const NOT_OWNER: WinError = WinError(288);
     /// ERROR_INVALID_ADDRESS
     pub const INVALID_ADDRESS: WinError = WinError(487);
     /// ERROR_OPERATION_ABORTED
@@ -78,6 +80,8 @@ pub const STATUS_SINGLE_STEP: u32 = 0x8000_0004;
 
 /// WAIT_OBJECT_0
 pub const WAIT_OBJECT_0: u32 = 0;
+/// WAIT_ABANDONED
+pub const WAIT_ABANDONED: u32 = 0x80;
 /// WAIT_TIMEOUT
 pub const WAIT_TIMEOUT: u32 = 0x102;
 /// WAIT_FAILED

@@ -1,0 +1,36 @@
+mutex: start
+create.made=0x00000001 error=0x00000000
+wait.free=0x00000000 error=0x000004d2
+wait.again=0x00000000 error=0x000004d2
+release.first=0x00000001 error=0x000004d2
+release.second=0x00000001 error=0x000004d2
+release.unowned=0x00000000 error=0x00000120
+close=0x00000001 error=0x000004d2
+create.owned=0x00000001 error=0x00000000
+contend.blocked=0x00000102
+contend.try=0x00000102
+contend.release=0x00000000
+contend.release_error=0x00000120
+contend.release.main=0x00000001 error=0x000004d2
+contend.thread=0x00000000
+contend.code=0x00000007
+contend.got=0x00000000
+contend.release_after=0x00000001
+contend.wait.free=0x00000000 error=0x000004d2
+abandon.thread=0x00000000
+abandon.wait=0x00000080 error=0x000004d2
+abandon.wait.again=0x00000000 error=0x000004d2
+abandon.release.first=0x00000001 error=0x000004d2
+abandon.release.second=0x00000001 error=0x000004d2
+abandon.release.unowned=0x00000000 error=0x00000120
+abandon.waited=0x00000080 error=0x000004d2
+abandon.late.thread=0x00000000
+abandon.waited.release=0x00000001 error=0x000004d2
+count.thread0=0x00000000
+count.thread1=0x00000000
+count.total=0x000003e8
+count.wait.free=0x00000000 error=0x000004d2
+wrong.release_event=0x00000000 error=0x00000006
+wrong.set_mutex=0x00000000 error=0x00000006
+wrong.release_closed=0x00000000 error=0x00000006
+mutex: exit

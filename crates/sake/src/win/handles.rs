@@ -25,6 +25,8 @@ pub enum Object {
     Event(ObjectId),
     /// スレッド (スレッド ID で引く)。
     Thread(u32),
+    /// mutex。
+    Mutex(super::mutex::MutexKey),
 }
 
 /// ハンドルの表。

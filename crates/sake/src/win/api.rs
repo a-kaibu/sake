@@ -96,7 +96,7 @@ pub static APIS: [Api; 16] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 16] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS];
+pub static TABLES: [&[Api]; 17] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS];
 
 /// 表の中の関数を探す。
 #[must_use]
@@ -150,7 +150,7 @@ const OPEN_ALWAYS: u32 = 4;
 const TRUNCATE_EXISTING: u32 = 5;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
-fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
+pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
     if value == CURRENT_PROCESS || value == CURRENT_THREAD {
         return Err(unsupported(api, "現在のプロセスまたはスレッドの疑似ハンドル"));
     }
@@ -329,7 +329,7 @@ fn transfer(
         Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
         Object::ConsoleOutput(_) => return Err(unsupported(api, "コンソールの出力からの読み出し")),
         Object::ConsoleInput => return Err(unsupported(api, "コンソールの入力")),
-        Object::Event(_) | Object::Thread(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
@@ -425,7 +425,7 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
             env.kernel.signal(object, SignalOp::Set(1))?;
             Ok(Reply::Return(TRUE))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Mutex(_)) | None => {
             win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE)
         }
     }
@@ -434,19 +434,20 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
 fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, millis]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "WaitForSingleObject";
     pseudo(API, handle)?;
-    let object = match win.handles.get(Handle(handle)) {
-        Some(Object::Event(object)) => object,
-        Some(Object::Thread(id)) => win.records.get(&id).ok_or(state("スレッドのハンドルに記録が無い"))?.exit,
-        Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
-            return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
-        }
-        None => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
-    };
     let deadline = if millis == INFINITE {
         Deadline::Never
     } else {
         let span = Duration::from_nanos(u64::from(millis).saturating_mul(1_000_000));
         env.kernel.now().checked_add(span).map_or(Deadline::Never, Deadline::At)
+    };
+    let object = match win.handles.get(Handle(handle)) {
+        Some(Object::Event(object)) => object,
+        Some(Object::Thread(id)) => win.records.get(&id).ok_or(state("スレッドのハンドルに記録が無い"))?.exit,
+        Some(Object::Mutex(key)) => return super::mutex::wait(win, env, at, key, deadline),
+        Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
+            return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
+        }
+        None => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
     };
     match or_limit(env.kernel.wait(at.thread, &[object], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(super::wait_value(outcome)?)),
@@ -490,7 +491,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
     pseudo(API, handle)?;
     let id = match win.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Mutex(_)) | None => {
             return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
         }
     };
@@ -511,6 +512,7 @@ fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
                 Object::ConsoleInput | Object::ConsoleOutput(_) => {}
                 Object::File(key) => win.files.close(key, env.storage),
                 Object::Event(object) => env.kernel.release_object(win.process, object)?,
+                Object::Mutex(key) => super::mutex::close(win, env, key)?,
                 Object::Thread(id) => {
                     let record = win.records.get_mut(&id).ok_or(state("スレッドのハンドルに記録が無い"))?;
                     record.handles = record.handles.checked_sub(1).ok_or(state("スレッドのハンドルの数"))?;
