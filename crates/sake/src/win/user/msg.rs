@@ -21,19 +21,47 @@ const THREAD_ONLY: u32 = 0xFFFF_FFFF;
 const PM_REMOVE: u32 = 0x0001;
 const PM_NOYIELD: u32 = 0x0002;
 
-/// `thread` の列。無ければ作る。
-pub(crate) fn queue<'w>(win: &'w mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<&'w mut Queue, End> {
+/// `thread` の列を、無ければ作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 起こす合図を作れなければ `End` で何も変えない
+/// - 後: `thread` のメッセージの列がある (無ければ起こす合図とともに作る)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 借りるだけで、kome の `create_object` は失敗では何も作らない (kome の契約)
+pub(crate) fn ensure_queue(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
     if !win.user.queues.contains_key(&thread) {
         let spec = SignalSpec::new(SignalMode::Consume, 1);
         let wake = or_limit(env.kernel.create_object(win.process, spec))?.map_err(End::Limit)?;
         win.user.queues.insert(thread, Queue::new(wake));
     }
+    Ok(())
+}
+
+/// `thread` の列を貸す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 列が無ければ `End` (先に [`ensure_queue`] で作る)
+/// - 後: `thread` のメッセージの列を貸す
+/// - 変える: win
+/// - 失敗: 何も変えない
+pub(crate) fn queue(win: &mut Windows, thread: ThreadId) -> Result<&mut Queue, End> {
     win.user.queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))
 }
 
 /// `thread` の列へ積み、待っている GetMessageA へ知らせる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 列を作れない、または合図を送れなければ `End`
+/// - 後: `thread` の列の投函へ積み、待っている GetMessageA へ合図を送る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 積んだ後で合図を送れずに止まる
+/// - 順序: 積んでから合図を送る
 pub(crate) fn post(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, message: Message) -> Result<(), End> {
-    let entry = queue(win, env, thread)?;
+    ensure_queue(win, env, thread)?;
+    let entry = queue(win, thread)?;
     entry.posted.push_back(message);
     let wake = entry.wake;
     env.kernel.signal(wake, SignalOp::Set(1))?;
@@ -41,6 +69,11 @@ pub(crate) fn post(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, messa
 }
 
 /// GetMessageA・PeekMessageA の hwnd を選び方にする。無効なウィンドウなら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 無効なウィンドウなら `None`
+/// - 後: GetMessageA・PeekMessageA の hwnd の選び方 (0 は全て、-1 はスレッドだけ、他はそのウィンドウ)
 fn target(win: &Windows, hwnd: u32) -> Option<Target> {
     match hwnd {
         0 => Some(Target::Any),
@@ -49,6 +82,12 @@ fn target(win: &Windows, hwnd: u32) -> Option<Target> {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: HWND_BROADCAST、または別のスレッドのウィンドウなら `End`
+/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 pub(super) fn send_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, message, wparam, lparam]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SendMessageA";
     if hwnd == HWND_BROADCAST {
@@ -64,6 +103,12 @@ pub(super) fn send_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd
     send(win, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: HWND_BROADCAST、または投函できないメッセージなら `End`
+/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ積んで TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 積んだ後で合図を送れずに止まる
 pub(super) fn post_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, message, wparam, lparam]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "PostMessageA";
     if hwnd == HWND_BROADCAST {
@@ -87,14 +132,27 @@ pub(super) fn post_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd
     Ok(Reply::Return(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 列を作れない、または合図を送れなければ `End`
+/// - 後: 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 印を立てた後で合図を送れずに止まる
 pub(super) fn post_quit_message(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
-    let entry = queue(win, env, at.thread)?;
+    ensure_queue(win, env, at.thread)?;
+    let entry = queue(win, at.thread)?;
     entry.quit = Some(code);
     let wake = entry.wake;
     env.kernel.signal(wake, SignalOp::Set(1))?;
     Ok(Reply::Return(0))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: PM_QS_* の指定、または取り出せなければ `End`
+/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 取り出す途中で止まる
 pub(super) fn peek_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [msg, hwnd, first, last, flags]: [u32; 5]) -> Result<Reply, End> {
     if flags & !(PM_REMOVE | PM_NOYIELD) != 0 {
         return Err(unsupported("PeekMessageA", "PM_QS_* の指定"));
@@ -104,17 +162,37 @@ pub(super) fn peek_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [msg,
     retrieve_with(win, env, at.thread, Retrieve::new(Va::new(msg), Filter::new(target, first, last), how))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 取り出せなければ `End`
+/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で -1。そうでなければ取り出す (無ければ待つ)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 取り出す途中で止まる
 pub(super) fn get_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [msg, hwnd, first, last]: [u32; 4]) -> Result<Reply, End> {
     let Some(target) = target(win, hwnd) else { return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, u32::MAX) };
     retrieve(win, env, at.thread, Va::new(msg), Filter::new(target, first, last))
 }
 
 /// GetMessageA の取り出し (待ちが解けた後も)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 取り出せなければ `End`
+/// - 後: GetMessageA の取り出し (待ちが解けた後も)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 取り出す途中で止まる
 pub(crate) fn retrieve(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, msg: Va, filter: Filter) -> Result<Reply, End> {
     retrieve_with(win, env, thread, Retrieve::new(msg, filter, How::Get))
 }
 
 /// ゲストの番地 `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: ゲストの番地 `msg` の MSG。読めなければ access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn read_msg(win: &Windows, env: &mut Env<'_>, at: At, msg: u32) -> Result<Result<Message, Reply>, End> {
     let mut bytes = [0u8; Message::LEN];
     Ok(match env.mem(win.process, |mem| mem.read(Va::new(msg), &mut bytes))? {
@@ -123,6 +201,12 @@ pub(super) fn read_msg(win: &Windows, env: &mut Env<'_>, at: At, msg: u32) -> Re
     })
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 登録していない TIMERPROC の WM_TIMER、または別のスレッドのウィンドウなら `End`
+/// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す。MSG を読めなければ access violation
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 pub(super) fn dispatch_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [msg]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "DispatchMessageA";
     let Message { hwnd, message, wparam, lparam, time: _, pt: _ } = match read_msg(win, env, at, msg)? {
@@ -152,6 +236,12 @@ pub(super) fn dispatch_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [
     send(win, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 別のスレッドのウィンドウ、ウィンドウのタイマの番号 0、またはタイマを覚えられなければ `End`
+/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければタイマを置いて (同じ番号は置き直して) その番号
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 pub(super) fn set_timer(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, id, elapse, proc_addr]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetTimer";
     if hwnd != 0 {
@@ -171,6 +261,12 @@ pub(super) fn set_timer(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, id,
     Ok(Reply::Return(id))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。タイマがあれば消して TRUE、無ければ最後のエラーを変えずに FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 pub(super) fn kill_timer(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, id]: [u32; 2]) -> Result<Reply, End> {
     if hwnd != 0
         && let Err(reply) = window_or_fail(win, env, at, hwnd, FALSE)?

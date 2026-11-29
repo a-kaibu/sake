@@ -154,7 +154,8 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
     let fresh = retrieve.at(Stage::Fresh);
     for _ in 0..RETRIES {
         let now = env.kernel.now();
-        let queue = super::msg::queue(win, env, thread)?;
+        super::msg::ensure_queue(win, env, thread)?;
+        let queue = super::msg::queue(win, thread)?;
         if let Some(step) = queue.incoming.pop_front() {
             return seq::run(win, env, thread, vec![step], Done::Retrieve(fresh));
         }
@@ -174,7 +175,8 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
         if let How::Peek { .. } = retrieve.how {
             return Ok(Reply::Return(0));
         }
-        let wake = super::msg::queue(win, env, thread)?.wake;
+        super::msg::ensure_queue(win, env, thread)?;
+        let wake = super::msg::queue(win, thread)?.wake;
         let deadline = win.user.next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
         match or_limit(env.kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
             Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { msg: fresh.msg, filter: fresh.filter })),
