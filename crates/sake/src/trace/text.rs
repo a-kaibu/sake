@@ -149,7 +149,7 @@ pub fn line(event: &Event) -> String {
         Event::Begin { instance } => format!("begin {instance}"),
         Event::Halted => "halted".to_owned(),
         Event::Open { path: p, how: h, result: Ok(opened) } => {
-            format!("open {} {} ok {} {}", path(p), how(*h), opened.file.0, u8::from(opened.existed))
+            format!("open {} {} ok {} {} {}", path(p), how(*h), opened.file.0, u8::from(opened.existed), opened.len)
         }
         Event::Open { path: p, how: h, result: Err(e) } => format!("open {} {} err {}", path(p), how(*h), error(*e)),
         Event::Close { file } => format!("close {}", file.0),
@@ -378,7 +378,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                         "1" => true,
                         _ => return Err(words.bad("在ったかは 0 か 1")),
                     };
-                    Ok(Opened { file, existed })
+                    Ok(Opened { file, existed, len: words.u64()? })
                 }
                 "err" => Err(words.error()?),
                 _ => return Err(words.bad("ok か err")),

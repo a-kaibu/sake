@@ -18,6 +18,7 @@ pub mod handles;
 mod modules;
 pub mod path;
 mod process;
+mod seek;
 mod slots;
 pub mod sync;
 mod threads;

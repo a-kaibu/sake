@@ -282,10 +282,11 @@ impl Storage for FakeHost {
         {
             contents.clear();
         }
+        let len = self.files.get(&path).map_or(0, |contents| u64::try_from(contents.len()).unwrap_or(u64::MAX));
         let file = FileToken(self.next_token);
         self.next_token = self.next_token.saturating_add(1);
         self.open.insert(file, path);
-        Ok(Opened { file, existed })
+        Ok(Opened { file, existed, len })
     }
 
     fn close(&mut self, file: FileToken) {

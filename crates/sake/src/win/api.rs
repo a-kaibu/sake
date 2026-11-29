@@ -97,7 +97,7 @@ pub static APIS: [Api; 17] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 11] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::codepage::APIS];
+pub static TABLES: [&[Api]; 12] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::codepage::APIS];
 
 /// 表の中の関数を探す。
 #[must_use]
@@ -282,7 +282,7 @@ fn create_file_a(
             return win.fail(env, at.thread, error, INVALID_HANDLE_VALUE);
         }
     };
-    let key = win.files.insert(opened.file, folded, read, write, share);
+    let key = win.files.insert(opened.file, folded, read, write, share, opened.len);
     let Some(handle) = win.handles.insert(Object::File(key)) else {
         win.files.close(key, env.storage);
         return Err(End::Limit(Resource::HostMemory));

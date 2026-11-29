@@ -1,0 +1,206 @@
+//! ファイルの位置と長さ (kernel32 の `SetFilePointer`・`GetFileSize`・`GetFileSizeEx`・`GetFileType`)。
+//!
+//! 位置は開いたファイルごと、長さは同じファイルを開いた全てのハンドルで共有する
+//! ([`crate::svc::files::Files`])。終わりより先へ動かしてもよく、書けばそこまで長さが伸びる
+//! (guest/seek.golden)。
+
+use super::api::{Api, At, FALSE, TRUE, api, unsupported, write_guest};
+use super::error::WinError;
+use super::handles::{Handle, Object};
+use super::{Env, Reply, Windows, state};
+use crate::end::End;
+use crate::guest::Va;
+use crate::svc::files::FileKey;
+
+/// ファイルの位置と長さの関数。
+pub static APIS: [Api; 4] = [
+    api!("kernel32", "SetFilePointer", set_file_pointer, 4),
+    api!("kernel32", "GetFileSize", get_file_size, 2),
+    api!("kernel32", "GetFileSizeEx", get_file_size_ex, 2),
+    api!("kernel32", "GetFileType", get_file_type, 1),
+];
+
+/// `SetFilePointer` と `GetFileSize` の失敗の値 (INVALID_SET_FILE_POINTER・INVALID_FILE_SIZE)。
+const INVALID: u32 = 0xFFFF_FFFF;
+/// 動かし方。
+const FILE_BEGIN: u32 = 0;
+const FILE_CURRENT: u32 = 1;
+const FILE_END: u32 = 2;
+/// `GetFileType` の値。
+const FILE_TYPE_UNKNOWN: u32 = 0;
+const FILE_TYPE_DISK: u32 = 1;
+const FILE_TYPE_CHAR: u32 = 2;
+
+/// 位置と長さを扱えるハンドルの指すファイル。扱えなければ、ゲストへ返す失敗か止める理由。
+enum Target {
+    File(FileKey),
+    Fail(WinError),
+}
+
+/// ハンドルの指すファイル。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ファイルを指すハンドルの登録が無ければ `state` の失敗。コンソールのハンドルと、読み書きの途中のファイルは `Unsupported`
+/// - 後: ファイルなら `Target::File`、イベント・スレッド・無効なハンドルなら `Target::Fail(ERROR_INVALID_HANDLE)` @test(the_default_host_matches_windows)
+fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
+    match win.handles.get(Handle(handle)) {
+        Some(Object::File(key)) => {
+            let open = win.files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
+            if open.busy() {
+                return Err(unsupported(api, "同じファイルへの同時の同期読み書き"));
+            }
+            Ok(Target::File(key))
+        }
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, "コンソールのハンドル")),
+        Some(Object::Event(_) | Object::Thread(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
+    }
+}
+
+/// 32 ビットの二つの半分を 64 ビットにする。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `high` を上の 32 ビット、`low` を下の 32 ビットにした値 @test(the_default_host_matches_windows)
+fn join(low: u32, high: u32) -> u64 {
+    u64::from(high) << 32 | u64::from(low)
+}
+
+/// 64 ビットを下と上の 32 ビットに分ける。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 下と上の 32 ビット。`join(split(v)) == v` @test(the_default_host_matches_windows)
+fn split(value: u64) -> (u32, u32) {
+    let low = u32::try_from(value & 0xFFFF_FFFF).unwrap_or(u32::MAX);
+    let high = u32::try_from(value >> 32).unwrap_or(u32::MAX);
+    (low, high)
+}
+
+/// 位置を動かし、新しい位置の下の半分を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
+/// - 後: 新しい位置が 0 以上で (上の半分の指し先が無ければ 4 GiB 未満で) あれば位置を動かし、最後のエラーを 0 にして下の半分を返す。そうでなければ位置を動かさず INVALID_SET_FILE_POINTER と最後のエラー @test(the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 位置を動かした後で、上の半分か最後のエラーをゲストのメモリへ書けずに止まる
+fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, high_at, method]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "SetFilePointer";
+    let key = match target(win, API, handle)? {
+        Target::File(key) => key,
+        Target::Fail(error) => return win.fail(env, at.thread, error, INVALID),
+    };
+    // 上の半分の指し先が無ければ、下の半分を符号つきの 32 ビットとして読む。
+    let distance = if high_at == 0 {
+        i64::from(i32::from_ne_bytes(low.to_ne_bytes()))
+    } else {
+        match env.mem(win.process, |mem| mem.read_u32(Va::new(high_at)))? {
+            Ok(high) => i64::from_ne_bytes(join(low, high).to_ne_bytes()),
+            Err(fault) => return Ok(Reply::Raise(super::access_violation(at.eip, fault))),
+        }
+    };
+    let open = win.files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
+    let origin = match method {
+        FILE_BEGIN => 0,
+        FILE_CURRENT => open.position(),
+        FILE_END => win.files.length(key).ok_or(state("ファイルの長さが無い"))?,
+        _ => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, INVALID),
+    };
+    let target = i128::from(origin).saturating_add(i128::from(distance));
+    let Ok(position) = u64::try_from(target) else {
+        return win.fail(env, at.thread, WinError::NEGATIVE_SEEK, INVALID);
+    };
+    let Ok(position) = i64::try_from(position).and_then(u64::try_from) else {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, INVALID);
+    };
+    let (new_low, new_high) = split(position);
+    if high_at == 0 && new_high != 0 {
+        // 上の半分を返せないので失敗にし、位置を動かさない。
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, INVALID);
+    }
+    win.files.seek(key, position);
+    if high_at != 0
+        && let Err(reply) = write_guest(win, env, at, high_at, &new_high.to_le_bytes())?
+    {
+        return Ok(reply);
+    }
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    Ok(Reply::Return(new_low))
+}
+
+/// ファイルの長さ。扱えないハンドルならゲストへの失敗。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`target`] の拒むもの
+/// - 後: ファイルの、全てのハンドルで共有する長さ。ファイルでないハンドルは `Err(ERROR_INVALID_HANDLE)` @test(the_default_host_matches_windows)
+fn length(win: &Windows, api: &'static str, handle: u32) -> Result<Result<u64, WinError>, End> {
+    match target(win, api, handle)? {
+        Target::File(key) => Ok(Ok(win.files.length(key).ok_or(state("ファイルの長さが無い"))?)),
+        Target::Fail(error) => Ok(Err(error)),
+    }
+}
+
+/// 長さの下の半分を返し、上の半分を書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
+/// - 後: 長さの下の半分を返し、指し先があれば上の半分を書き、最後のエラーを 0 にする。ファイルでなければ INVALID_FILE_SIZE と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 上の半分を書いた後で、最後のエラーを書けずに止まる
+fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]: [u32; 2]) -> Result<Reply, End> {
+    let len = match length(win, "GetFileSize", handle)? {
+        Ok(len) => len,
+        Err(error) => return win.fail(env, at.thread, error, INVALID),
+    };
+    let (low, high) = split(len);
+    if high_at != 0
+        && let Err(reply) = write_guest(win, env, at, high_at, &high.to_le_bytes())?
+    {
+        return Ok(reply);
+    }
+    // INVALID_FILE_SIZE と同じ値の長さを失敗と見分けるため、成功は最後のエラーを 0 にする。
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    Ok(Reply::Return(low))
+}
+
+/// 長さを 64 ビットで書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
+/// - 後: 長さを書いて TRUE を返す (最後のエラーは変えない)。ファイルでなければ FALSE と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 長さを書きかけて止まる
+fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_at]: [u32; 2]) -> Result<Reply, End> {
+    let len = match length(win, "GetFileSizeEx", handle)? {
+        Ok(len) => len,
+        Err(error) => return win.fail(env, at.thread, error, FALSE),
+    };
+    if let Err(reply) = write_guest(win, env, at, size_at, &len.to_le_bytes())? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// ハンドルの種類。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリを扱えないこと
+/// - 後: ファイルは FILE_TYPE_DISK、コンソールは FILE_TYPE_CHAR、他のハンドルは FILE_TYPE_UNKNOWN と最後のエラー (無効なハンドルなら ERROR_INVALID_HANDLE、他は 0) @test(the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーをゲストのメモリへ書けずに止まる
+fn get_file_type(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    match win.handles.get(Handle(handle)) {
+        Some(Object::File(_)) => Ok(Reply::Return(FILE_TYPE_DISK)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_CHAR)),
+        Some(Object::Event(_) | Object::Thread(_)) => {
+            win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+            Ok(Reply::Return(FILE_TYPE_UNKNOWN))
+        }
+        None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
+    }
+}
