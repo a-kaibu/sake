@@ -35,6 +35,9 @@ pub enum Shape {
     Malformed,
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 入口の状態 `input` の問いの中の変数の名前 (レジスタの小文字の名前、flags、fs、gs)
 fn input_name(input: Input) -> &'static str {
     match input {
         Input::Reg(reg) => match reg {
@@ -53,6 +56,9 @@ fn input_name(input: Input) -> &'static str {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 演算 `op` の SMT-LIB2 の関数の名前
 fn bin_name(op: Bin) -> &'static str {
     match op {
         Bin::Add => "bvadd",
@@ -69,11 +75,18 @@ fn bin_name(op: Bin) -> &'static str {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 幅 `width` のビット数
 const fn bits(width: Width) -> u32 {
     width.bits()
 }
 
 /// 値 `node` の式。値の名前は `prefix` + 番号、読み出しの値は `load` の式。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 値 `node` の 32 ビットの式 (値の名前は `prefix` + 番号、読み出しの値は `load` の式。シフトの量は下位 5 ビット、比較は 0 か 1) @test(smt_operations_mean_what_eval_computes)
 fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
     match node {
         Node::Const(k) => alloc::format!("#x{k:08x}"),
@@ -90,6 +103,10 @@ fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
 }
 
 /// ブロック `block` の `k` 番目の読み込みの値を、32 ビットに広げた式。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ブロック `block` の `k` 番目の作用の読み出しの値 `lk` を 32 ビットに 0 で広げた式 (作用が無ければ 32 ビットとして)
 fn load_name(block: &Block, k: u32) -> String {
     let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).map_or(Width::W32, |effect| effect.width());
     match width {
@@ -99,6 +116,13 @@ fn load_name(block: &Block, k: u32) -> String {
 }
 
 /// ブロック `block` の値を、名前 `prefix` + 番号の定義として書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `out` へ書けなければ `Err` (String への書き込みは失敗しない)
+/// - 後: ブロック `block` の各値を、名前 `prefix` + 番号の定義として `out` の末尾へ書く
+/// - 変える: out
+/// - 失敗: 変えうる out — 途中まで書いた問い。equivalence と outcome は失敗のとき問いを捨てる
 fn define(out: &mut String, prefix: char, block: &Block) -> core::fmt::Result {
     for (at, node) in block.nodes.iter().enumerate() {
         writeln!(out, "(define-fun {prefix}{at} () (_ BitVec 32) {})", expr(prefix, *node, |k| load_name(block, k)))?;
@@ -107,6 +131,11 @@ fn define(out: &mut String, prefix: char, block: &Block) -> core::fmt::Result {
 }
 
 /// 二つのブロックを比べられるか: どちらも値の番号の約束を守り、同じ入口・止まる所と同じ数の命令。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: どちらかの約束が成り立たなければ `Malformed`、入口か止まる理由が違えば `Entry`、命令の数が違えば `Steps`
+/// - 後: 二つのブロックを問いにできる
 fn comparable(a: &Block, b: &Block) -> Result<(), Shape> {
     if !a.well_formed() || !b.well_formed() {
         return Err(Shape::Malformed);
@@ -125,6 +154,12 @@ fn comparable(a: &Block, b: &Block) -> Result<(), Shape> {
 /// # Errors
 ///
 /// 形が違えば [`Shape`]。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 形が違えば `Shape` (comparable の誤りに加え、命令の作用の範囲か不可分さが違えば `Steps`、作用の種類か幅が違えば `Effects`)
+/// - 後: 同じ入口の状態と同じ読み出しの値から、どこかの作用の番地・書く値・statepoint の値が違う場合があるかの問い。ソルバが unsat と答えれば同値 @test(smt_finds_a_wrong_transformation) @test(simplify_is_equivalent_on_random_blocks)
+/// - 失敗: 何も変えない @test(smt_finds_a_wrong_transformation)
 pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
     comparable(a, b)?;
     if a.steps.iter().zip(&b.steps).any(|(x, y)| (x.first, x.end, x.atomicity) != (y.first, y.end, y.atomicity)) {
@@ -141,6 +176,12 @@ pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
     Ok(out)
 }
 
+/// # 契約
+/// - 前: `a` と `b` は comparable で、作用の種類と幅が一つずつ同じ @caller
+/// - 拒む: `out` へ書けなければ `Err` (String への書き込みは失敗しない)
+/// - 後: 変数の宣言、二つのブロックの値の定義、違う場合の主張と解く命令を `out` の末尾へ書く
+/// - 変える: out
+/// - 失敗: 変えうる out — 途中まで書いた問い。equivalence は失敗のとき問いを捨てる
 fn query(out: &mut String, a: &Block, b: &Block) -> core::fmt::Result {
     let inputs = Reg::ALL.map(Input::Reg).into_iter().chain([Input::Flags, Input::FsBase, Input::GsBase]);
     for input in inputs {

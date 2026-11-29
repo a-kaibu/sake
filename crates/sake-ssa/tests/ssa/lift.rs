@@ -21,7 +21,7 @@ fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
 
 /// 無作為な命令の列を持ち上げたブロックと、それを簡約したブロックは、参照実行器と同じに動く。
 #[test]
-fn lifted_and_simplified_blocks_match_the_reference() {
+fn lifted_blocks_and_their_rewrites_match_the_reference() {
     let mut instructions = 0usize;
     let mut stops = [0usize; 5];
     let (mut lifted, mut kept) = (0usize, 0usize);

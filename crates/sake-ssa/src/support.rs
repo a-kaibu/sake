@@ -69,6 +69,10 @@ impl Unlifted {
 }
 
 /// 命令 `op` の扱い。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 命令 `op` の扱い: 持ち上げる分岐でない命令は Body、分岐・呼び出し・復帰は Branch、それ以外はブロックを止める理由 (回転・掛け算と割り算・ビットの命令・文字列・割り込み・x87 など) @test(support_matches_what_the_lifter_does) @test(every_unlifted_kind_ends_the_block_before_it)
 #[must_use]
 pub const fn support(op: Op) -> Support {
     match op {

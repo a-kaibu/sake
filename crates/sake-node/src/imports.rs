@@ -21,6 +21,12 @@ unsafe extern "C" {
 
 /// ファイルを開く。`path` は名前を 0 で区切った道筋。成功なら (番号、在ったか、開いた後の長さ)、
 /// 失敗なら失敗の番号 (`StorageError::code`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: JavaScript が開けなければ `Err` (失敗の番号 StorageError::code)
+/// - 後: 名前を 0 で区切った道筋 `path` を開き方 `how` で開いた (番号、在ったか、開いた後の長さ) @test(exiting_during_a_read_on_node_gives_the_same_run)
+/// - 失敗: 何も変えない @test(exiting_during_a_read_on_node_gives_the_same_run)
 pub fn open(path: &[u8], how: u32) -> Result<(u64, bool, u64), i32> {
     let mut out = [0u8; 17];
     // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の 17 バイトを書くだけである。
@@ -33,12 +39,21 @@ pub fn open(path: &[u8], how: u32) -> Result<(u64, bool, u64), i32> {
 }
 
 /// ファイルを閉じる。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 番号 `token` のファイルを閉じる @test(exiting_during_a_read_on_node_gives_the_same_run)
 pub fn close(token: u64) {
     // SAFETY: 指し先を渡さない。
     unsafe { host_close(token) }
 }
 
 /// `offset` から `out` へ読む。読んだバイト数、または負の失敗の番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `offset` から `out` へ読んだバイト数 (`out.len()` 以下)、または負の失敗の番号 @test(exiting_during_a_read_on_node_gives_the_same_run)
+/// - 変える: out
 pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
     let len = u32::try_from(out.len()).unwrap_or(u32::MAX);
     // SAFETY: JavaScript は `out` の高々 `len` バイトを書くだけである (`len` は `out.len()` 以下)。
@@ -46,6 +61,10 @@ pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
 }
 
 /// `offset` へ `data` を書く。書いたバイト数、または負の失敗の番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `offset` へ `data` を書いたバイト数、または負の失敗の番号 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
     let len = u32::try_from(data.len()).unwrap_or(u32::MAX);
     // SAFETY: JavaScript は `data` の高々 `len` バイトを読むだけである。
@@ -53,24 +72,40 @@ pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
 }
 
 /// 始まってからの実時間 (ナノ秒)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 始まってからの実時間 (ナノ秒) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn now() -> u64 {
     // SAFETY: 指し先を渡さない。
     unsafe { host_now() }
 }
 
 /// 実時間で `nanos` まで待つ。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 実時間で `nanos` まで待つ @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn sleep_until(nanos: u64) {
     // SAFETY: 指し先を渡さない。
     unsafe { host_sleep_until(nanos) }
 }
 
 /// 標準出力 (0) か標準エラー出力 (1) へ書く。0 で成功。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 標準出力 (0) か標準エラー出力 (1) へ `data` を書き、0 で成功 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn console(stream: u32, data: &[u8]) -> i32 {
     // SAFETY: JavaScript は `data` の `data.len()` バイトを読むだけである。
     unsafe { host_console(stream, data.as_ptr(), data.len()) }
 }
 
 /// ブロックの module を読み込む。番号 (0 以上)、または読み込めなければ負。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ブロックの module `wasm` を読み込んだ番号 (0 以上)、読み込めなければ負 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn instantiate(wasm: &[u8]) -> i32 {
     // SAFETY: JavaScript は `wasm` の `wasm.len()` バイトを読むだけである。
     unsafe { jit_instantiate(wasm.as_ptr(), wasm.len()) }
@@ -78,6 +113,10 @@ pub fn instantiate(wasm: &[u8]) -> i32 {
 
 /// ブロックの module を返す。JavaScript は `WebAssembly.Instance` への参照を消し、番号を次の
 /// module に使い直す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 番号 `module` の module を JavaScript へ返す (番号は次の module に使い直される) @test(repeated_translated_runs_return_every_module_to_javascript)
 pub fn release(module: i32) {
     // SAFETY: 指し先を渡さない。
     unsafe { jit_release(module) }
@@ -89,6 +128,11 @@ pub struct State(pub [u8; sake_wasm::abi::STATE_LEN]);
 
 /// ブロック `module` の `run(budget)` を呼ぶ。`state` は状態の記憶 (呼ぶ前に読まれ、返った後に
 /// 書かれる)。返る理由の番号、または JavaScript の失敗なら負。
+///
+/// # 契約
+/// - 前: `module` は instantiate が返して、まだ返していない番号 @caller
+/// - 後: ブロック `module` の run(`budget`) を呼んだ、返る理由の番号 (JavaScript の失敗なら負)。`state` は呼ぶ前に読まれ、返った後に書かれる @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+/// - 変える: state
 pub fn call(module: i32, state: &mut State, budget: u64) -> i32 {
     // SAFETY: JavaScript は `state` の STATE_LEN バイトを読み書きするだけである。呼び出しの間の
     // 呼び返しは `state` に触れない。
@@ -97,12 +141,20 @@ pub fn call(module: i32, state: &mut State, budget: u64) -> i32 {
 
 /// ブロック `module` の `run` を、つなぎの表の欄 `slot` に置き、欄の印を `start` にする。0 で成功、
 /// 番号の module が無い・欄が表の外なら負。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ブロック `module` の run をつなぎの表の欄 `slot` に置き、印を `start` にして 0。module が無いか欄が表の外なら負 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn link(module: i32, slot: u32, start: u32) -> i32 {
     // SAFETY: 指し先を渡さない。
     unsafe { jit_link(module, slot, start) }
 }
 
 /// つなぎの表の置いた欄を全て空にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: つなぎの表の置いた欄を全て空にする @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn unlink() {
     // SAFETY: 指し先を渡さない。
     unsafe { jit_unlink() }

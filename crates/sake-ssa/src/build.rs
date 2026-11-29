@@ -18,57 +18,107 @@ pub(crate) struct Builder {
 }
 
 /// フラグのビットの位置。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: フラグの一つのビット `flag` の位置 (最下位から数えた番号)
 const fn position(flag: u32) -> u32 {
     flag.trailing_zeros()
 }
 
 impl Builder {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `node` を末尾に足し、その値の番号を返す
+    /// - 変える: self.nodes
     pub(crate) fn push(&mut self, node: Node) -> Value {
         let value = Value(u32::try_from(self.nodes.len()).unwrap_or(u32::MAX));
         self.nodes.push(node);
         value
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 定数 `value` の値
+    /// - 変える: self.nodes
     pub(crate) fn c(&mut self, value: u32) -> Value {
         self.push(Node::Const(value))
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `a op b` の値
+    /// - 変える: self.nodes
     pub(crate) fn bin(&mut self, op: Bin, a: Value, b: Value) -> Value {
         self.push(Node::Bin(op, a, b))
     }
 
     /// 定数との演算。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `a op b` (b は定数) の値
+    /// - 変える: self.nodes
     pub(crate) fn bin_c(&mut self, op: Bin, a: Value, b: u32) -> Value {
         let b = self.c(b);
         self.bin(op, a, b)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `condition` が 0 でなければ `then`、0 なら `otherwise` の値
+    /// - 変える: self.nodes
     pub(crate) fn select(&mut self, condition: Value, then: Value, otherwise: Value) -> Value {
         self.push(Node::Select(condition, then, otherwise))
     }
 
     /// 0 か 1 の値の否定。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 0 か 1 の値 `a` の否定 (`a ^ 1`)
+    /// - 変える: self.nodes
     pub(crate) fn not1(&mut self, a: Value) -> Value {
         self.bin_c(Bin::Xor, a, 1)
     }
 
     /// ビット `at` (0 か 1)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `a` のビット `at` (0 か 1)
+    /// - 変える: self.nodes
     pub(crate) fn bit(&mut self, a: Value, at: u32) -> Value {
         let shifted = self.bin_c(Bin::Shr, a, at);
         self.bin_c(Bin::And, shifted, 1)
     }
 
     /// EFLAGS のビット `flag` (0 か 1)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: EFLAGS の値 `flags` のビット `flag` (0 か 1)
+    /// - 変える: self.nodes
     pub(crate) fn flag(&mut self, flags: Value, flag: u32) -> Value {
         self.bit(flags, position(flag))
     }
 
     /// 幅の最上位ビット (0 か 1)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `a` の幅 `width` の最上位ビット (0 か 1)
+    /// - 変える: self.nodes
     pub(crate) fn msb(&mut self, width: Width, a: Value) -> Value {
         self.bit(a, width.bits().saturating_sub(1))
     }
 
     /// 幅 `width` の値を 32 ビットへ符号拡張する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅 `width` の `a` を 32 ビットへ符号拡張した値
+    /// - 変える: self.nodes
     pub(crate) fn sign_extend(&mut self, width: Width, a: Value) -> Value {
         let by = 32u32.saturating_sub(width.bits());
         let up = self.bin_c(Bin::Shl, a, by);
@@ -76,6 +126,11 @@ impl Builder {
     }
 
     /// `(old & !mask) | (value & mask)`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `(old & !mask) | (value & mask)` の値
+    /// - 変える: self.nodes
     pub(crate) fn with(&mut self, old: Value, mask: u32, value: Value) -> Value {
         let kept = self.bin_c(Bin::And, old, !mask);
         let new = self.bin_c(Bin::And, value, mask);
@@ -83,6 +138,11 @@ impl Builder {
     }
 
     /// レジスタの一部 (上位は 0)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: レジスタの値 `reg` の部分 `part` (上位は 0)
+    /// - 変える: self.nodes
     pub(crate) fn extract(&mut self, reg: Value, part: Part) -> Value {
         match part {
             Part::Low8 => self.bin_c(Bin::And, reg, 0xFF),
@@ -92,12 +152,21 @@ impl Builder {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `(a >> at) & mask` の値
+    /// - 変える: self.nodes
     fn bit_field(&mut self, a: Value, at: u32, mask: u32) -> Value {
         let shifted = self.bin_c(Bin::Shr, a, at);
         self.bin_c(Bin::And, shifted, mask)
     }
 
     /// レジスタの一部を書いた値。他の部分は変えない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: レジスタの値 `reg` の部分 `part` を `value` にした値 (他の部分はそのまま)
+    /// - 変える: self.nodes
     pub(crate) fn insert(&mut self, reg: Value, part: Part, value: Value) -> Value {
         match part {
             Part::Low8 => self.with(reg, 0xFF, value),
@@ -112,6 +181,11 @@ impl Builder {
     }
 
     /// 読み出しの作用と、その値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅 `width`・番地 `addr` の読み出しの作用を末尾に足し、読んだ値を返す
+    /// - 変える: self.effects, self.nodes
     pub(crate) fn load(&mut self, width: Width, addr: Value) -> Value {
         let effect = u32::try_from(self.effects.len()).unwrap_or(u32::MAX);
         self.effects.push(Effect::Load { width, addr });
@@ -119,11 +193,21 @@ impl Builder {
     }
 
     /// 0 か 1 の値をビット `flag` へ置いた値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 0 か 1 の値 `one` をビット `flag` へ置いた値
+    /// - 変える: self.nodes
     fn place(&mut self, one: Value, flag: u32) -> Value {
         self.bin_c(Bin::Shl, one, position(flag))
     }
 
     /// 0 か 1 の値の組から、フラグのビットの値を作る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 0 か 1 の値とビットの組 `bits` を、それぞれのビットへ置いて合わせた値
+    /// - 変える: self.nodes
     fn compose(&mut self, bits: &[(Value, u32)]) -> Value {
         let mut out = self.c(0);
         for (one, flag) in bits {
@@ -134,6 +218,11 @@ impl Builder {
     }
 
     /// 結果 (幅の中) から決まる SF・ZF・PF。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅 `width` の結果 `result` の SF・ZF・PF (0 か 1 の値と、そのビット)
+    /// - 変える: self.nodes
     fn szp(&mut self, width: Width, result: Value) -> [(Value, u32); 3] {
         let sf = self.msb(width, result);
         let zero = self.c(0);
@@ -149,6 +238,11 @@ impl Builder {
     }
 
     /// `alu::add`: 結果と STATUS のフラグの値。`carry` は 0 か 1。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: sake-cpu の alu::add と同じ式の (幅 `width` の結果, STATUS のフラグの値)。`carry` は 0 か 1 @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.nodes
     pub(crate) fn add(&mut self, width: Width, a: Value, b: Value, carry: Value) -> (Value, Value) {
         let (a, b, r) = self.carried(Bin::Add, width, a, b, carry);
         // 繰り上がりは、結果が a より小さいか、a と等しくて carry が 1 のとき。
@@ -161,6 +255,11 @@ impl Builder {
     }
 
     /// `alu::sub`: 結果と STATUS のフラグの値。`borrow` は 0 か 1。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: sake-cpu の alu::sub と同じ式の (幅 `width` の結果, STATUS のフラグの値)。`borrow` は 0 か 1 @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.nodes
     pub(crate) fn sub(&mut self, width: Width, a: Value, b: Value, borrow: Value) -> (Value, Value) {
         let (a, b, r) = self.carried(Bin::Sub, width, a, b, borrow);
         // 借りは a < b + borrow、すなわち a < b か、a = b で borrow が 1 のとき。
@@ -172,6 +271,11 @@ impl Builder {
     }
 
     /// `width` に切った `a`・`b` と、`(a op b) op carry` を `width` に切った結果。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅 `width` に切った (`a`, `b`, `(a op b) op carry`)
+    /// - 変える: self.nodes
     fn carried(&mut self, op: Bin, width: Width, a: Value, b: Value, carry: Value) -> (Value, Value, Value) {
         let a = self.bin_c(Bin::And, a, width.mask());
         let b = self.bin_c(Bin::And, b, width.mask());
@@ -181,6 +285,11 @@ impl Builder {
     }
 
     /// `x < y`、または `x = y` で `carry` が 1 (足し算の繰り上がりと引き算の借り)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `x < y`、または `x = y` で `carry` が 1 (0 か 1)
+    /// - 変える: self.nodes
     fn below_or_same(&mut self, x: Value, y: Value, carry: Value) -> Value {
         let below = self.bin(Bin::Ult, x, y);
         let same = self.bin(Bin::Eq, x, y);
@@ -189,6 +298,11 @@ impl Builder {
     }
 
     /// 足し算・引き算のフラグ: AF は `ab ^ r` の 4 ビット目、OF は `both` の最上位のビット。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: (`r`, 足し算・引き算の STATUS のフラグの値: CF は `cf`、AF は `ab ^ r` のビット 4、OF は `both` の最上位、SF・ZF・PF は `r` から)
+    /// - 変える: self.nodes
     fn arith_flags(&mut self, width: Width, r: Value, cf: Value, ab: Value, both: Value) -> (Value, Value) {
         let abr = self.bin(Bin::Xor, ab, r);
         let af = self.bit(abr, 4);
@@ -199,6 +313,11 @@ impl Builder {
     }
 
     /// `alu::logic`: 結果と STATUS のフラグの値 (CF・OF・AF は 0)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: sake-cpu の alu::logic と同じ (幅に切った結果, フラグの値。CF・OF・AF は 0) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.nodes
     pub(crate) fn logic(&mut self, width: Width, result: Value) -> (Value, Value) {
         let r = self.bin_c(Bin::And, result, width.mask());
         let [sf, zf, pf] = self.szp(width, r);
@@ -208,6 +327,11 @@ impl Builder {
 
     /// `alu::shift` の SHL・SHR・SAR (回数 `count` は 1 から 31。0 の場合は呼び出し側が選ぶ)。
     /// 結果と STATUS のフラグの値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: sake-cpu の alu::shift の SHL・SHR・SAR と同じ式の (結果, STATUS のフラグの値)。`count` が 1 から 31 のときに正しい @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.nodes
     pub(crate) fn shift(&mut self, op: Shift3, width: Width, a: Value, count: Value) -> (Value, Value) {
         let bits = self.c(width.bits());
         let less = self.bin_c(Bin::Sub, count, 1);
@@ -249,6 +373,11 @@ impl Builder {
     }
 
     /// 条件 (0 か 1)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 条件 `cond` が EFLAGS の値 `flags` で成り立つか (0 か 1) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.nodes
     pub(crate) fn cond(&mut self, cond: Cond, flags: Value) -> Value {
         match cond {
             Cond::O => self.flag(flags, Flags::OF),
@@ -279,12 +408,21 @@ impl Builder {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: EFLAGS の値 `flags` のビット `flag` が 0 か (0 か 1)
+    /// - 変える: self.nodes
     fn flag_clear(&mut self, flags: Value, flag: u32) -> Value {
         let one = self.flag(flags, flag);
         self.not1(one)
     }
 
     /// CF = 1 または ZF = 1。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: CF = 1 または ZF = 1 (0 か 1)
+    /// - 変える: self.nodes
     fn below_or_equal(&mut self, flags: Value) -> Value {
         let cf = self.flag(flags, Flags::CF);
         let zf = self.flag(flags, Flags::ZF);
@@ -292,6 +430,11 @@ impl Builder {
     }
 
     /// SF ≠ OF。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: SF ≠ OF (0 か 1)
+    /// - 変える: self.nodes
     fn less(&mut self, flags: Value) -> Value {
         let sf = self.flag(flags, Flags::SF);
         let of = self.flag(flags, Flags::OF);
@@ -299,6 +442,11 @@ impl Builder {
     }
 
     /// ZF = 1 または SF ≠ OF。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ZF = 1 または SF ≠ OF (0 か 1)
+    /// - 変える: self.nodes
     fn less_or_equal(&mut self, flags: Value) -> Value {
         let zf = self.flag(flags, Flags::ZF);
         let less = self.less(flags);

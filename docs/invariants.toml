@@ -414,7 +414,7 @@ statement = "持ち上げたブロック (crates/sake-ssa) を実行すると、
 owner = "crates/sake-ssa/src/ir.rs"
 types = "値は番号の newtype で前の値だけを使い、読み出しの値は作用ごとに一つで作用の後に決まる (Block::times と well_formed)。命令の扱いは Op の網羅した match で、持ち上げない命令はブロックを終える (Stop)。ブロックを変換する関数に z3 の試験があることは lint ssa-validated が守る。"
 tests = [
-    "crates/sake-ssa/tests/ssa/lift.rs::lifted_and_simplified_blocks_match_the_reference",
+    "crates/sake-ssa/tests/ssa/lift.rs::lifted_blocks_and_their_rewrites_match_the_reference",
     "crates/sake-ssa/tests/ssa/lift.rs::malformed_blocks_are_refused",
     "crates/sake-ssa/tests/ssa/smt.rs::simplify_is_equivalent_on_random_blocks",
     "crates/sake-ssa/tests/ssa/smt.rs::simplify_is_equivalent_on_guest_code",

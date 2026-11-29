@@ -407,6 +407,8 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake-cpu/src/exec/x87.rs", |text| text.replacen("    /// - 変える: self.fpu\n", "", 1)),
     // 貸す呼び出しの結果 (`self.fpu().pop()`) を変える関数の「変える」から、貸す先を外す。
     |repo| repo.edit("crates/sake-cpu/src/exec/x87.rs", |text| text.replacen("/// - 変える: raised.c1, raised.flags, self.fpu, self.next\n", "/// - 変える: raised.c1, raised.flags, self.next\n", 1)),
+    // 書き換えられる指し先 (`out.as_mut_ptr()`) を外の関数へ渡すのに、「変える」から外す。
+    |repo| repo.edit("crates/sake-node/src/imports.rs", |text| text.replacen("/// - 変える: out\n", "", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

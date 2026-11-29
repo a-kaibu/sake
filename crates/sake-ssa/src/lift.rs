@@ -21,11 +21,19 @@ mod control;
 pub const LIMIT: usize = 64;
 
 /// 分岐・呼び出し・復帰か (持ち上げたら、ブロックはこの命令で終わる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 命令 `op` が分岐・呼び出し・復帰か (持ち上げたらブロックはこの命令で終わる) @test(support_matches_what_the_lifter_does)
 #[must_use]
 pub const fn branches(op: Op) -> bool {
     matches!(support(op), Support::Branch)
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 回転 (ROL・ROR・RCL・RCR) なら `None`
+/// - 後: SHL・SHR・SAR の持ち上げるシフト
 const fn shift3(op: Shift) -> Option<Shift3> {
     match op {
         Shift::Shl => Some(Shift3::Shl),
@@ -37,6 +45,12 @@ const fn shift3(op: Shift) -> Option<Shift3> {
 
 /// `start` からのブロックを作る。命令は `bus` から読む (読めない命令の前で終わる)。`gate` の範囲に
 /// ある命令 (最初の命令を除く) の前でも終わる。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `start` からの命令を、上限 LIMIT 個まで、読めないか持ち上げない命令の前、`gate` の範囲の命令 (最初を除く) の前、または分岐の後まで写したブロック。約束 (Block::well_formed) が成り立つ @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(every_unlifted_kind_ends_the_block_before_it) @test(a_block_stops_before_an_unreadable_instruction)
+/// - 変える: bus
+/// - 順序: 命令のバイトを start から順に読む @test(lifted_blocks_and_their_rewrites_match_the_reference)
 pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
     let mut b = Builder::default();
     let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
@@ -73,6 +87,10 @@ struct Regs {
 }
 
 impl Regs {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: レジスタ `reg` の値の置き場
+    /// - 変える: self.regs
     fn slot(&mut self, reg: Reg) -> &mut Value {
         let [eax, ecx, edx, ebx, esp, ebp, esi, edi] = &mut self.regs;
         match reg {
@@ -87,6 +105,9 @@ impl Regs {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: レジスタ `reg` の値
     fn get(mut self, reg: Reg) -> Value {
         *self.slot(reg)
     }
@@ -102,6 +123,11 @@ struct Lifter {
 
 impl Lifter {
     /// 一つの命令を足す。持ち上げない命令なら、何も足さずに `false`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令 `op` を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令なら作った値と作用を全て戻して `false`
+    /// - 変える: self.b, self.now, self.steps
     fn instruction(&mut self, op: Op, atomicity: Atomicity, next: u32) -> bool {
         let (nodes, effects) = (self.b.nodes.len(), self.b.effects.len());
         let first = u32::try_from(effects).unwrap_or(u32::MAX);
@@ -140,22 +166,39 @@ struct Exec<'a> {
 
 
 impl Exec<'_> {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の前のレジスタの部分 `at` の値 (上位は 0)
+    /// - 変える: self.b
     fn old_part(&mut self, at: RegRef) -> Value {
         let reg = self.old.get(at.reg);
         self.b.extract(reg, at.part)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の後のレジスタの部分 `at` を `value` にする (他の部分はそのまま)
+    /// - 変える: self.b, self.next
     fn set_part(&mut self, at: RegRef, value: Value) {
         let reg = self.next.get(at.reg);
         let new = self.b.insert(reg, at.part, value);
         *self.next.slot(at.reg) = new;
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の後のレジスタ `reg` を `value` にする
+    /// - 変える: self.next
     fn set_reg(&mut self, reg: Reg, value: Value) {
         *self.next.slot(reg) = value;
     }
 
     /// セグメントの基底を足す前の実効アドレス (`regs` の値で)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: レジスタ `regs` の値での `mem` の実効アドレス (セグメントの基底を足す前)
+    /// - 変える: self.b
     fn offset(&mut self, regs: Regs, mem: MemRef) -> Value {
         let mut sum = self.b.c(mem.disp);
         if let Some(base) = mem.base {
@@ -168,6 +211,10 @@ impl Exec<'_> {
         sum
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: セグメント `seg` の基底 (平らなら 0)
+    /// - 変える: self.b
     fn segment(&mut self, seg: Seg) -> Value {
         match seg {
             Seg::Flat => self.b.c(0),
@@ -176,12 +223,20 @@ impl Exec<'_> {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: レジスタ `regs` の値での `mem` の番地 (セグメントの基底を足した後)
+    /// - 変える: self.b
     fn address(&mut self, regs: Regs, mem: MemRef) -> Value {
         let offset = self.offset(regs, mem);
         let base = self.segment(mem.seg);
         self.b.bin(Bin::Add, base, offset)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の前の状態から読んだ `place` の幅 `width` の値 (メモリなら読み出しの作用を足す)
+    /// - 変える: self.b
     fn read(&mut self, width: Width, place: Place) -> Value {
         match place {
             Place::Reg(reg) => self.old_part(reg),
@@ -192,6 +247,10 @@ impl Exec<'_> {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 相手 `operand` の値 (即値は定数)
+    /// - 変える: self.b
     fn operand(&mut self, width: Width, operand: Operand) -> Value {
         match operand {
             Operand::Place(place) => self.read(width, place),
@@ -199,6 +258,10 @@ impl Exec<'_> {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `place` へ `value` を書く (レジスタなら命令の後の状態、メモリなら命令の書き込みを控える)
+    /// - 変える: self.b, self.next, self.store
     fn write(&mut self, width: Width, place: Place, value: Value) {
         match place {
             Place::Reg(reg) => self.set_part(reg, value),
@@ -210,25 +273,47 @@ impl Exec<'_> {
     }
 
     /// 命令の書き込みを一つ控える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の書き込み (幅 `width`、番地 `addr`、値 `value`) を控える (前の控えは置き換える)
+    /// - 変える: self.store
     fn stage(&mut self, width: Width, addr: Value, value: Value) {
         self.store = Some((width, addr, value));
     }
 
     /// STATUS のフラグを `value` にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の後の EFLAGS の `mask` のビットを `value` にする
+    /// - 変える: self.b, self.next
     fn status(&mut self, mask: u32, value: Value) {
         self.next.flags = self.b.with(self.next.flags, mask, value);
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の前の CF (0 か 1)
+    /// - 変える: self.b
     fn carry(&mut self) -> Value {
         self.b.flag(self.old.flags, Flags::CF)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ESP を 4 減らし、新しい ESP への `value` の書き込みを控える
+    /// - 変える: self.b, self.next, self.store
     fn push(&mut self, value: Value) {
         let esp = self.b.bin_c(Bin::Sub, self.next.get(Reg::Esp), 4);
         self.set_reg(Reg::Esp, esp);
         self.store = Some((Width::W32, esp, value));
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の後の ESP から読んだ値。ESP を 4 進める
+    /// - 変える: self.b, self.next
     fn pop(&mut self) -> Value {
         let esp = self.next.get(Reg::Esp);
         let value = self.b.load(Width::W32, esp);
@@ -237,10 +322,18 @@ impl Exec<'_> {
         value
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 条件 `cond` が命令の前の EFLAGS で成り立つか (0 か 1)
+    /// - 変える: self.b
     fn cond(&mut self, cond: sake_cpu::alu::Cond) -> Value {
         self.b.cond(cond, self.old.flags)
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 参照実行器と同じ二項演算 `op`: STATUS のフラグを入れ、CMP 以外は結果を `dst` へ書く @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next, self.store
     fn alu(&mut self, op: Alu, width: Width, dst: Place, src: Operand) {
         let a = self.read(width, dst);
         let b = self.operand(width, src);
@@ -273,6 +366,10 @@ impl Exec<'_> {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 参照実行器と同じ単項演算 `op` (INC・DEC は CF を変えない、NOT はフラグを変えない) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next, self.store
     fn unary(&mut self, op: Unary, width: Width, dst: Place) {
         let a = self.read(width, dst);
         let zero = self.b.c(0);
@@ -299,6 +396,10 @@ impl Exec<'_> {
         self.write(width, dst, result);
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 参照実行器と同じ SHL・SHR・SAR。回数は 32 で割った余りで、0 ならフラグを変えない @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next, self.store
     fn shift(&mut self, op: Shift3, width: Width, dst: Place, count: Count) {
         let a = self.read(width, dst);
         let a = self.b.bin_c(Bin::And, a, width.mask());
@@ -330,6 +431,11 @@ impl Exec<'_> {
     }
 
     /// 分岐でない命令。持ち上げない命令なら `false`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 分岐でない命令 `op` を写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next, self.store
     fn body(&mut self, op: Op) -> bool {
         match op {
             Op::Alu { op, width, dst, src } => self.alu(op, width, dst, src),

@@ -18,6 +18,9 @@ use sake_cpu::{Reg, Width};
 use super::{CHECK, Shape, expr, input_name};
 use crate::ir::{Block, Effect, Input, Node};
 
+/// # 契約
+/// - 前: なし
+/// - 後: 作用 `effect` の種類と幅の成否の述語の名前 (`okr8` から `okw32`)
 fn predicate(effect: Effect) -> String {
     let kind = match effect {
         Effect::Load { .. } => 'r',
@@ -27,6 +30,10 @@ fn predicate(effect: Effect) -> String {
 }
 
 /// 失敗したアクセスの種類と幅の番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す)
 fn access_code(effect: Effect) -> u32 {
     let kind = match effect {
         Effect::Load { .. } => 0,
@@ -41,6 +48,10 @@ fn access_code(effect: Effect) -> u32 {
 }
 
 /// `m` の `addr` から幅 `width` を読む式 (0 拡張した 32 ビット)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 配列 `m` の実体の番地 phys(`addr` + i) からリトルエンディアンで幅 `width` を読み、32 ビットに 0 で広げた式
 fn read(m: &str, addr: &str, width: Width) -> String {
     let bytes = width.bytes();
     let mut parts = Vec::new();
@@ -55,6 +66,10 @@ fn read(m: &str, addr: &str, width: Width) -> String {
 }
 
 /// `m` の `addr` へ値 `value` の下位 `width` を書いた配列の式。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 配列 `m` の実体の番地 phys(`addr` + i) へ `value` の下位 `width` をリトルエンディアンで書いた配列の式
 fn write(m: &str, addr: &str, value: &str, width: Width) -> String {
     let mut out = String::from(m);
     for at in 0..width.bytes() {
@@ -74,6 +89,13 @@ struct Pending<'a> {
 
 impl Pending<'_> {
     /// 時刻 `time` までに使える値の定義を、予定の順に `cursor` から書き、`cursor` を進める。
+    ///
+    /// # 契約
+    /// - 前: `*cursor` は予定の順のうち書き終えた数 @caller
+    /// - 拒む: `out` へ書けなければ `Err` (String への書き込みは失敗しない)
+    /// - 後: 時刻 `time` までに使える値の定義を予定の順に `cursor` から `out` へ書き、`cursor` を書いた数だけ進める
+    /// - 変える: cursor, out
+    /// - 失敗: 変えうる cursor, out — 途中まで書いた問い。outcome は失敗のとき問いを捨てる
     fn emit_until(&self, out: &mut String, time: u32, cursor: &mut usize) -> core::fmt::Result {
         let p = self.p;
         for &at in self.order.get(*cursor..).unwrap_or(&[]) {
@@ -89,6 +111,13 @@ impl Pending<'_> {
 }
 
 /// ブロック `block` の値・作用・完了・失敗の定義を、名前の頭 `p` で書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 約束が成り立たないか `out` へ書けなければ `Malformed`
+/// - 後: ブロック `block` の値・作用の成否と読んだ値・各作用の後の配列・命令の完了・最初に失敗したアクセスの定義を、名前の頭 `p` で `out` の末尾へ書く
+/// - 変える: out
+/// - 失敗: 変えうる out — 途中まで書いた問い。outcome は失敗のとき問いを捨てる
 fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     let (order, times) = block.schedule().ok_or(Shape::Malformed)?;
     let mut cursor = 0usize;
@@ -138,6 +167,12 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
 /// # Errors
 ///
 /// 最初のアドレス・終わった理由・命令の数が違うか、約束が成り立たなければ [`Shape`]。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最初のアドレス・終わった理由・命令の数が違うか、約束が成り立たなければ `Shape`
+/// - 後: 同じ入口の状態・メモリ・頁の対応 (別名を許す)・アクセスの成否から、どれかの命令の完了、完了した命令の statepoint とメモリ、最初に失敗したアクセスが違う場合があるかの問い。ソルバが unsat と答えれば同じ結果 @test(outcome_finds_a_wrong_transformation) @test(the_memory_model_finds_a_load_forwarded_across_an_aliased_store) @test(dedupe_loads_is_equivalent_on_stack_blocks)
+/// - 失敗: 何も変えない @test(outcome_finds_a_wrong_transformation)
 pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     super::comparable(a, b)?;
     let mut out = String::from("(set-logic QF_AUFBV)\n");

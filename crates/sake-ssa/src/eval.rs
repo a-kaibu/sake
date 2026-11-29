@@ -51,11 +51,22 @@ struct Machine<'a> {
 }
 
 impl Machine<'_> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 値の番号がブロックの外なら `Malformed`
+    /// - 後: 値 `value` の計算した値 (まだ計算していなければ 0)
     fn value(&self, value: Value) -> Result<u32, Refused> {
         self.values.get(value.index()).copied().ok_or(Refused::Malformed)
     }
 
     /// 時 `time` までに決まる値を計算する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 値の番号か作用の番号がブロックの外なら `Malformed`
+    /// - 後: 決まる時が `time` 以下の値を、並べた順に計算する
+    /// - 変える: self.cursor, self.loaded, self.order, self.times, self.values
+    /// - 失敗: 変えうる self.cursor, self.values — 途中まで計算した値。eval_watched は Malformed を返すとき機械を捨てる
     fn compute(&mut self, time: u32) -> Result<(), Refused> {
         while let Some(&at) = self.order.get(self.cursor) {
             if self.times.get(at).is_none_or(|t| *t > time) {
@@ -89,6 +100,10 @@ impl Machine<'_> {
         Ok(())
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 値の番号がブロックの外なら `Malformed`
+    /// - 後: 入口の状態のレジスタ・EFLAGS・EIP を `state` の値にした状態
     fn state(&self, state: State) -> Result<Cpu, Refused> {
         let mut cpu = self.entry;
         for (reg, value) in Reg::ALL.into_iter().zip(state.regs) {
@@ -100,6 +115,9 @@ impl Machine<'_> {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 幅 `width` のバイト数
 fn bytes(width: Width) -> usize {
     match width {
         Width::W8 => 1,
@@ -109,6 +127,10 @@ fn bytes(width: Width) -> usize {
 }
 
 /// 書き込み `addr`・`len` がブロックの命令の範囲 `start..end` に重なるか。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `addr` から `len` バイトの書き込みがブロックの命令の範囲に重なるか
 fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
     let (start, end) = (u64::from(block.start), u64::from(block.end));
     let first = u64::from(addr);
@@ -117,6 +139,13 @@ fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
 }
 
 /// 作用を行う。読み出しなら読んだ値。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 番地か値の番号がブロックの外なら `Malformed`
+/// - 後: 作用 `effect` を `bus` で行った結果 (読み出しなら読んだ値、書き込みなら 0、Bus の失敗)
+/// - 変える: bus
+/// - 失敗: 何も変えない
 fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result<Result<u32, MemFault>, Refused> {
     let mut four = [0u8; 4];
     let len = bytes(effect.width());
@@ -139,6 +168,13 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result
 /// # Errors
 ///
 /// 約束の成り立たないブロック、EIP が違う、TF が立っているなら [`Refused`] (何も変えない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 約束の成り立たないブロックは `Malformed`、EIP がブロックの先頭でなければ `Elsewhere`、TF が立っていれば `SingleStep`
+/// - 後: 参照実行器をブロックの命令の数だけ動かしたのと同じ止まり方 (作用の失敗ではその命令の前、ブロックの命令の範囲への書き込みではその命令の後) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+/// - 変える: bus
+/// - 失敗: 何も変えない @test(malformed_blocks_are_refused)
 pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refused> {
     eval_watched(block, cpu, bus, |_| false)
 }
@@ -149,6 +185,13 @@ pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refuse
 /// # Errors
 ///
 /// [`eval`] と同じ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: eval と同じ
+/// - 後: eval と同じ。加えて書き込みのたびに `rewritten(bus)` が真なら、その命令の後で止まり rewritten を立てる @test(a_write_through_an_alias_is_seen_by_the_watch) @test(a_block_that_rewrites_its_own_code_stops_after_the_write)
+/// - 変える: bus
+/// - 失敗: 何も変えない @test(malformed_blocks_are_refused)
 pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: impl Fn(&B) -> bool) -> Result<Ran, Refused> {
     if !block.well_formed() {
         return Err(Refused::Malformed);

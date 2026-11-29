@@ -1,18 +1,4 @@
 # まだ契約を書き終えていないファイル。sake-lint の contracts が、書き終えたファイルを外すよう求める (減るだけの一覧)。
-crates/sake-node/src/engine.rs
-crates/sake-node/src/exports.rs
-crates/sake-node/src/host.rs
-crates/sake-node/src/imports.rs
-crates/sake-ssa/src/build.rs
-crates/sake-ssa/src/dedupe.rs
-crates/sake-ssa/src/eval.rs
-crates/sake-ssa/src/ir.rs
-crates/sake-ssa/src/lift.rs
-crates/sake-ssa/src/lift/control.rs
-crates/sake-ssa/src/simplify.rs
-crates/sake-ssa/src/smt.rs
-crates/sake-ssa/src/smt/outcome.rs
-crates/sake-ssa/src/support.rs
 crates/sake-wasm/src/abi.rs
 crates/sake-wasm/src/adapter.rs
 crates/sake-wasm/src/body.rs
