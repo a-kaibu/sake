@@ -351,6 +351,15 @@ pub const FRAME_GOLDEN: &[u8] = include_bytes!("../../../guest/frame.golden");
 /// 枠つきのウィンドウのゲストの終了コード。
 pub const FRAME_EXIT: u32 = 42;
 
+/// SDL 1.2 のウィンドウのゲスト (`guest/sdlwindow.c`)。
+pub const SDLWINDOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sdlwindow.exe"));
+
+/// SDL 1.2 のウィンドウのゲストが Windows 実機で書く標準出力。
+pub const SDLWINDOW_GOLDEN: &[u8] = include_bytes!("../../../guest/sdlwindow.golden");
+
+/// SDL 1.2 のウィンドウのゲストの終了コード。
+pub const SDLWINDOW_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

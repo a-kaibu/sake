@@ -47,3 +47,6 @@ AdjustWindowRectEx@16
 AdjustWindowRect@12
 GetWindowRect@8
 GetClientRect@8
+GetMenu@4
+SetWindowPos@28
+IsWindowVisible@4
