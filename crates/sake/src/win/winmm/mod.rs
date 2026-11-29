@@ -69,12 +69,23 @@ const FIRST_WAVE: u32 = 0x0000_C001;
 
 impl Winmm {
     /// 開いた装置の無い状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
         Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), next: 0 }
     }
 
     /// 新しい HWAVEOUT の値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 値を使い切った (次の値があふれる) なら `None` で何も変えない
+    /// - 後: 新しい HWAVEOUT の値 (初めは FIRST_WAVE、以後 2 ずつ増える) @test(the_audio_scenario_matches_windows)
+    /// - 変える: self.next
+    /// - 失敗: 何も変えない @test(the_audio_scenario_matches_windows)
     pub fn take_handle(&mut self) -> Option<u32> {
         let handle = if self.next == 0 { FIRST_WAVE } else { self.next };
         self.next = handle.checked_add(2)?;

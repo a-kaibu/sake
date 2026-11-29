@@ -103,6 +103,10 @@ pub(crate) struct Surface {
 
 impl Surface {
     /// DDSCAPS の値 (実機: 主面 0x1000C200、システムメモリ 0x840、ビデオメモリ 0x10004040)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 面の役割の DDSCAPS (主面・システムメモリ・ビデオメモリの実機の値)
     pub(crate) const fn caps(&self) -> u32 {
         match self.role {
             Role::Primary => DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY | DDSCAPS_PRIMARYSURFACE,
@@ -112,6 +116,10 @@ impl Surface {
     }
 
     /// 画素の形式。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 面の画素の形式
     pub(crate) const fn format(&self) -> Format {
         self.plane.format()
     }

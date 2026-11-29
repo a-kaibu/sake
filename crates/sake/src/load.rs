@@ -10,12 +10,21 @@ use crate::guest::{GRANULE, PAGE, Va, host_len};
 use crate::pe::{Image, Import};
 use crate::win::{Env, USER_FIRST, USER_LAST};
 
+/// # 契約
+/// - 前: なし
+/// - 後: 内部の状態の誤り `what` で実行を止める `End`
 fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 
 /// イメージを置く基底を選ぶ。望む基底が空いていればそこへ、空いていなければ再配置できる
 /// ときに限り、利用者の領域で最も低い空きへ置く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 望む基底が使えず再配置もできなければ `Unsupported::FixedBase`、空きが無ければ `Limit(Mappings)`、kome の失敗はそのまま
+/// - 後: 望む基底が利用者の領域の粒度の境で空いていればそれ、そうでなければ利用者の領域で最も低い空き
+/// - 失敗: 何も変えない
 fn choose_base(env: &Env<'_>, process: ProcessId, image: &Image) -> Result<u32, End> {
     let size = image.size();
     let preferred = image.preferred_base;
@@ -39,6 +48,13 @@ fn choose_base(env: &Env<'_>, process: ProcessId, image: &Image) -> Result<u32, 
 }
 
 /// 内容の `at` にある 32 ビットへ `f` を施す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `at` から 4 バイトが内容の外なら内部の状態の誤り
+/// - 後: 内容の `at` の 32 ビット (リトルエンディアン) を `f` の値にする
+/// - 変える: contents
+/// - 失敗: 何も変えない
 fn patch(contents: &mut [u8], at: u32, f: impl FnOnce(u32) -> u32) -> Result<(), End> {
     let start = host_len(at);
     let word = contents.get_mut(start..start.saturating_add(4)).ok_or(state("イメージの外の場所"))?;
@@ -49,6 +65,14 @@ fn patch(contents: &mut [u8], at: u32, f: impl FnOnce(u32) -> u32) -> Result<(),
 
 /// イメージを `process` へ置き、基底を返す。`bind` は import ごとに境界の入口のアドレスを返す。
 /// イメージを受け取り、内容をその場で書き換えて実体へ写す (内容を複製しない)。
+///
+/// # 契約
+/// - 前: `image` は読んだ PE のイメージ @caller
+/// - 拒む: 置けない (基底を選べない、`bind` が失敗する、場所がイメージの外、実体を作れない・覚えられない、写せない) なら `End`
+/// - 後: 選んだ基底へ再配置と import の束ねを施した内容を、ページの権限の並びごとに写して置き、基底を返す。以後は写したマッピングだけが実体を生かす @test(the_default_host_matches_windows)
+/// - 変える: env.backings, env.kernel
+/// - 失敗: 変えうる env.backings, env.kernel — 実体を作ってから一部のページを写した後で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
+/// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(the_default_host_matches_windows)
 pub fn place(
     env: &mut Env<'_>,
     process: ProcessId,

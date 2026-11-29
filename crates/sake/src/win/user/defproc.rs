@@ -48,11 +48,21 @@ const WINDOWPOS_WORDS: usize = 7;
 const API: &str = "DefWindowProcA";
 
 /// lParam の点 (符号つき 16 ビットの組)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: lParam の下の 16 ビットを x、上の 16 ビットを y にした符号つきの点
 fn point(lparam: u32) -> Point {
     let [x0, x1, y0, y1] = lparam.to_le_bytes();
     Point { x: i32::from(i16::from_le_bytes([x0, x1])), y: i32::from(i16::from_le_bytes([y0, y1])) }
 }
 
+/// # 契約
+/// - 前: `at` は呼んだスレッドと呼び出し元の番地 @caller
+/// - 拒む: 扱わない形のメッセージ (位置の変わる WM_WINDOWPOSCHANGED、クラスのブラシやカーソル、資源の番号の題名、WM_USER より下の挙げていないメッセージなど) なら `Err(End)`
+/// - 後: 無いウィンドウには 0。あればメッセージごとに DefWindowProcA の既定の処理 (題名を覚える、壊し始める、焦点を移す、消去と検証、当たり判定、WM_CONTEXTMENU を送る) をし、その答え。ゲストのメモリを読めなければ access violation を上げる
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 題名を読むためにゲストのメモリを借りた後や、手順を積む途中で止まる
 pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, message, wparam, lparam]: [u32; 4]) -> Result<Reply, End> {
     // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
     let Some((atom, erase, frame, client_rect)) = win.user.window(hwnd).map(|window| (window.atom, window.erase, window.window, window.client)) else {

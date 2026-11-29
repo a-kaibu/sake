@@ -132,6 +132,12 @@ impl From<kome::Error> for End {
 }
 
 /// kome の結果を、資源の上限 (ゲストへ返せる) と、それ以外の失敗 (実行を止める) に分ける。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 資源の上限でない kome の失敗なら `Err(End)` (実行を止める)
+/// - 後: 成功なら `Ok(Ok(値))`、資源の上限なら `Ok(Err(資源))` (ゲストへ返せる) @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
+/// - 失敗: 何も変えない @test(an_unmappable_host_failure_stops_the_run)
 pub fn or_limit<T>(result: Result<T, kome::Error>) -> Result<Result<T, Resource>, End> {
     match result {
         Ok(value) => Ok(Ok(value)),

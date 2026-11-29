@@ -113,7 +113,8 @@ impl<'a> Flow<'a> {
     pub(super) fn external(&self, ty: &str) -> bool {
         let head = ty.split(['<', ' ']).next().unwrap_or(ty);
         let generic = head.len() <= 1 || ty.starts_with("impl ") || ty.starts_with("dyn ") || ty.starts_with('[') || ty.starts_with('(');
-        !generic && !STD_TYPES.contains(&head) && self.funcs.fields_of(&self.func.path, head).is_none() && !self.funcs.funcs.iter().any(|func| func.type_name() == Some(head))
+        let imported = self.funcs.imported(&self.func.path, head);
+        imported || !generic && !STD_TYPES.contains(&head) && self.funcs.fields_of(&self.func.path, head).is_none() && !self.funcs.funcs.iter().any(|func| func.type_name() == Some(head))
     }
 
     /// 場所の型の名前 (分かる範囲で)。

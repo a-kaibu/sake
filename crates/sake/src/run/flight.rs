@@ -20,6 +20,9 @@ pub(super) struct InFlight {
 }
 
 impl InFlight {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 転送全体のバイト数 (読みは求めた長さ、書きはデータの長さ)
     pub(super) fn total(&self) -> u64 {
         match &self.transfer {
             Transfer::Read { len, .. } => u64::from(*len),
@@ -28,6 +31,11 @@ impl InFlight {
     }
 
     /// 転送し終えた部分の後の続き。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 転送し終えていれば `None`
+    /// - 後: 転送し終えた部分 (`done` バイト) の後の続き
     pub(super) fn rest(&self) -> Option<Transfer> {
         self.transfer.after(self.done)
     }

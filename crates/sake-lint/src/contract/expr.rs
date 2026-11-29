@@ -167,6 +167,15 @@ impl<'a> Flow<'a> {
     pub(super) fn assign_expr(&mut self, node: &syn::ExprAssign, wrote: bool) -> bool {
         let value = self.expr(&node.right, wrote, false);
         let place = self.expr(&node.left, value, false);
+        // `(self.a, self.b) = (..)` は組の各々の根への書き込み。
+        if let syn::Expr::Tuple(tuple) = &*node.left {
+            let roots: Vec<Place> = tuple.elems.iter().filter_map(|elem| self.root(elem)).collect();
+            let any = !roots.is_empty();
+            for root in roots {
+                self.write(root);
+            }
+            return any || place;
+        }
         if let Some(root) = self.root(&node.left) {
             self.write(root);
             return true;

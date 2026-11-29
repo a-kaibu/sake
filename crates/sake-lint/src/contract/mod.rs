@@ -397,6 +397,9 @@ pub struct Funcs {
     pub fields: Fields,
     /// 範囲の中で宣言した trait。
     pub traits: BTreeSet<String>,
+    /// ファイルごとの、範囲の外の crate から `use` した名前 (`wasmi::Memory` の `Memory` など)。同じ名前の
+    /// 範囲の中の型と取り違えないために使う。
+    pub imported: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// 標準ライブラリの、受け手を変えるメソッド。
@@ -411,7 +414,10 @@ const STD_UNIQUE: [&str; 54] = [
 
 /// 標準ライブラリの、書き換えられる参照を貸すだけのメソッド。`get_or_insert` は空きなら初めの値を
 /// 入れてから貸す (入れることは貸す先を用意することで、貸す関数の中の書き込みとは数えない)。
-const STD_LENDS: [&str; 12] = ["get_or_insert", "get_or_insert_with", "get_mut", "iter_mut", "values_mut", "last_mut", "first_mut", "as_mut", "as_mut_slice", "chunks_mut", "split_at_mut", "borrow_mut"];
+const STD_LENDS: [&str; 13] = [
+    "get_or_insert", "get_or_insert_with", "get_mut", "iter_mut", "values_mut", "last_mut", "first_mut", "as_mut", "as_mut_slice", "chunks_mut",
+    "split_at_mut", "borrow_mut", "try_borrow_mut",
+];
 
 /// 標準ライブラリと基本の型 (メソッドが受け手を変えるかは STD_UNIQUE で決める)。
 const STD_TYPES: [&str; 30] = [
@@ -420,8 +426,8 @@ const STD_TYPES: [&str; 30] = [
 ];
 
 /// `&self` のままで中身を変えるメソッド (内側の可変性)。
-const INTERIOR: [&str; 13] = [
-    "set", "replace", "take", "borrow_mut", "swap", "fetch_add", "fetch_sub", "fetch_max", "fetch_min", "fetch_or", "fetch_and", "store", "compare_exchange",
+const INTERIOR: [&str; 14] = [
+    "set", "replace", "take", "borrow_mut", "try_borrow_mut", "swap", "fetch_add", "fetch_sub", "fetch_max", "fetch_min", "fetch_or", "fetch_and", "store", "compare_exchange",
 ];
 
 /// `Broken` の他の失敗を表す語 (`Lineage::missing` は `Stale` か `Foreign` を作る)。

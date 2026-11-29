@@ -324,10 +324,38 @@ impl<'ast> Visit<'ast> for Collect<'_> {
     }
 }
 
+/// `use` の木 `tree` の葉 (使える名前) を、最初の段の名前 `root` と組にして `found` に渡す。`self` の葉は
+/// その上の段の名前になる。
+fn use_leaves(tree: &syn::UseTree, root: Option<&str>, found: &mut impl FnMut(String, String)) {
+    match tree {
+        syn::UseTree::Path(path) => {
+            let ident = path.ident.to_string();
+            use_leaves(&path.tree, Some(root.unwrap_or(&ident)), found);
+        }
+        syn::UseTree::Name(name) => {
+            let ident = name.ident.to_string();
+            if ident != "self" {
+                found(root.unwrap_or(&ident).to_owned(), ident);
+            }
+        }
+        syn::UseTree::Rename(rename) => {
+            let ident = rename.ident.to_string();
+            found(root.unwrap_or(&ident).to_owned(), rename.rename.to_string());
+        }
+        syn::UseTree::Glob(_) => {}
+        syn::UseTree::Group(group) => {
+            for tree in &group.items {
+                use_leaves(tree, root, found);
+            }
+        }
+    }
+}
+
 impl Funcs {
     /// `files` を読む。読めないファイルは `report` に書く。
     pub fn read<'a>(files: impl Iterator<Item = (&'a str, &'a str)>, report: &mut Report) -> Funcs {
         let mut all = Funcs::default();
+        let mut uses: Vec<(String, String, String)> = Vec::new();
         for (path, text) in files {
             let file = match syn::parse_file(text) {
                 Ok(file) => file,
@@ -344,13 +372,33 @@ impl Funcs {
             all.funcs.extend(collect.funcs);
             all.fields.extend(collect.fields);
             all.traits.extend(collect.traits);
+            for item in &file.items {
+                if let syn::Item::Use(item) = item {
+                    use_leaves(&item.tree, None, &mut |root, name| uses.push((path.to_owned(), root, name)));
+                }
+            }
+        }
+        let scope: BTreeSet<String> = all.funcs.iter().map(|func| crate_of(&func.path).replace('-', "_")).collect();
+        for (path, root, name) in uses {
+            let inside = scope.contains(&root) || ["crate", "self", "super", "std", "core", "alloc"].contains(&root.as_str());
+            if !inside {
+                all.imported.entry(path).or_default().insert(name);
+            }
         }
         all
+    }
+
+    /// `from` (ファイル) が範囲の外の crate から `use` した名前か。
+    pub(super) fn imported(&self, from: &str, ty: &str) -> bool {
+        self.imported.get(from).is_some_and(|names| names.contains(ty))
     }
 
     /// `from` (ファイル) から見た型 `ty` のメソッド `name`。同じ crate の型を先に探し、無ければ他の crate の
     /// 同じ名前の型 (依存する crate の型) から一つだけのものを使う。
     pub(super) fn method(&self, from: &str, ty: &str, name: &str) -> Option<&Func> {
+        if self.imported(from, ty) {
+            return None;
+        }
         let mut found = self.funcs.iter().filter(|func| func.type_name() == Some(ty) && func.name == name && !matches!(func.owner, Owner::TraitImpl(..)));
         let same = found.clone().find(|func| crate_of(&func.path) == crate_of(from));
         same.or_else(|| {
@@ -362,6 +410,9 @@ impl Funcs {
     /// `from` (ファイル) から見た型 `ty` の欄。同じ crate の型を先に探し、無ければ他の crate の同じ名前の
     /// 型から一つだけのものを使う (同じ名前の型が crate ごとにある: sake-cpu と sake-ssa の `Regs` など)。
     pub(super) fn fields_of(&self, from: &str, ty: &str) -> Option<&Vec<(String, String)>> {
+        if self.imported(from, ty) {
+            return None;
+        }
         self.fields.get(&scoped(from, ty)).or_else(|| {
             let suffix = format!("::{ty}");
             let mut found = self.fields.iter().filter(|(key, _)| key.ends_with(&suffix)).map(|(_, fields)| fields);
