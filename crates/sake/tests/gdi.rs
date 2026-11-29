@@ -10,7 +10,7 @@ mod gdi {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
-    use sake::win::gdi::surface::{Area, Depth, Layout, Quad, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
+    use sake::win::gdi::surface::{Area, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
 
     #[test]
@@ -134,6 +134,79 @@ mod gdi {
             let all = [0u32, u32::MAX];
             prop_assert_eq!(uses_source(code), all.iter().any(|&a| all.iter().any(|&b| rop3(code, a, 0, b) != rop3(code, a, u32::MAX, b))));
             prop_assert_eq!(uses_pattern(code), all.iter().any(|&a| all.iter().any(|&b| rop3(code, 0, a, b) != rop3(code, u32::MAX, a, b))));
+        }
+
+        /// 扱う biBitCount は 8・16・24・32 だけで、名前のビット数とバイト数が合う。4 バイトの色は
+        /// 並びのまま戻り、生の値の色は形式の幅の外のビット (32 ビットの上の 8、16 ビットの上の 1) を見ない。
+        #[test]
+        fn depths_name_their_bits(bits: u16, quad: [u8; 4], raw: u32, high: u32) {
+            let known = [8u16, 16, 24, 32];
+            prop_assert_eq!(Depth::from_bits(bits).map(Depth::bits), known.contains(&bits).then_some(bits));
+            for depth in [Depth::Indexed8, Depth::Rgb555, Depth::Rgb24, Depth::Rgb32] {
+                prop_assert_eq!(Depth::from_bits(depth.bits()), Some(depth));
+                prop_assert_eq!(usize::from(depth.bits()), depth.bytes().wrapping_mul(8));
+            }
+            prop_assert_eq!(Quad::from_bytes(quad).bytes(), quad);
+            prop_assert_eq!(from_raw(raw, Depth::Rgb32, &[]), from_raw((raw & 0x00FF_FFFF) | (high << 24), Depth::Rgb32, &[]));
+            prop_assert_eq!(from_raw(raw & 0x7FFF, Depth::Rgb555, &[]), from_raw((raw & 0x7FFF) | 0x8000, Depth::Rgb555, &[]));
+            prop_assert!(Rgb::from_colorref(raw | 0x0100_0000).is_none());
+        }
+
+        /// 領域は足した矩形の点の和で、矩形は互いに重ならない。重なり・囲む矩形・平行移動・引き算も
+        /// 点の集合のとおり。
+        #[test]
+        fn regions_hold_exactly_their_points(parts in prop::collection::vec(any::<[i8; 4]>(), 0..5), cut: [i8; 4], (dx, dy) in (-20i64..20, -20i64..20)) {
+            let area = |[l, t, w, h]: [i8; 4]| Area::at(i64::from(l / 4), i64::from(t / 4), i64::from(w.unsigned_abs() / 8), i64::from(h.unsigned_abs() / 8));
+            let areas: Vec<Area> = parts.iter().map(|part| area(*part)).collect();
+            let cut = area(cut);
+            let mut region = Region::rect(Area::at(0, 0, 0, 0));
+            prop_assert!(region.is_empty() && region.bounds().is_none());
+            for each in &areas {
+                region.add(*each);
+            }
+            let other = Region::rect(cut);
+            let pieces = cut.subtract(areas.first().copied().unwrap_or(cut));
+            prop_assert!(pieces.len() <= 4);
+            let mut any = false;
+            let (mut low_x, mut low_y, mut high_x, mut high_y) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
+            for y in -40i64..60 {
+                for x in -40i64..60 {
+                    let inside = areas.iter().any(|each| each.contains(x, y));
+                    prop_assert_eq!(region.contains(x, y), inside);
+                    prop_assert!(region.areas().iter().filter(|each| each.contains(x, y)).count() <= 1);
+                    prop_assert_eq!(region.intersect(cut).contains(x, y), inside && cut.contains(x, y));
+                    prop_assert_eq!(region.intersect_region(&other).contains(x, y), inside && cut.contains(x, y));
+                    prop_assert_eq!(cut.shift(dx, dy).contains(x.wrapping_add(dx), y.wrapping_add(dy)), cut.contains(x, y));
+                    let first = areas.first().copied().unwrap_or(cut);
+                    prop_assert_eq!(pieces.iter().filter(|piece| piece.contains(x, y)).count(), usize::from(cut.contains(x, y) && !first.contains(x, y)));
+                    if inside {
+                        any = true;
+                        (low_x, low_y, high_x, high_y) = (low_x.min(x), low_y.min(y), high_x.max(x), high_y.max(y));
+                    }
+                }
+            }
+            prop_assert_eq!(region.is_empty(), !any);
+            let bounds = region.bounds();
+            prop_assert_eq!(bounds.map(|b| (b.left, b.top, b.right, b.bottom)), any.then(|| (low_x, low_y, high_x.wrapping_add(1), high_y.wrapping_add(1))));
+            prop_assert_eq!(Region::rect(cut).is_empty(), cut.is_empty());
+        }
+
+        /// BITMAPINFOHEADER の大きさ: 幅は正、高さは 0 でなく (負なら上から下)、全体が 32 ビットに収まる。
+        #[test]
+        fn layouts_refuse_what_they_cannot_hold(width in -4i32..40, height in -40i32..40, depth in depth()) {
+            match Layout::new(width, height, depth) {
+                Some(layout) => {
+                    prop_assert!(width > 0 && height != 0);
+                    prop_assert_eq!((layout.width(), layout.height(), layout.depth()), (width.unsigned_abs(), height.unsigned_abs(), depth));
+                    prop_assert_eq!(layout.bytes(), layout.stride().wrapping_mul(layout.height()));
+                    let bounds = layout.bounds();
+                    prop_assert_eq!((bounds.left, bounds.top, bounds.right, bounds.bottom), (0, 0, i64::from(width), i64::from(height.unsigned_abs())));
+                    let first = layout.band(0, 1).unwrap();
+                    prop_assert_eq!(first.offset, if height < 0 { 0 } else { layout.stride().wrapping_mul(layout.height().wrapping_sub(1)) });
+                }
+                None => prop_assert!(width <= 0 || height == 0),
+            }
+            prop_assert!(Layout::new(i32::MAX, i32::MAX, depth).is_none());
         }
 
         /// 矩形の重なりは、両方に含まれる点の集合と同じ。

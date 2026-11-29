@@ -1,4 +1,3 @@
 # まだ契約を書き終えていないファイル。sake-lint の contracts が、書き終えたファイルを外すよう求める (減るだけの一覧)。
 crates/sake/src/host/fake.rs
 crates/sake/src/mem.rs
-crates/sake/src/win/gdi/surface.rs
