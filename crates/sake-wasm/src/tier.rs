@@ -316,7 +316,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 本筋の値のうち、時 `time` までに決まるものを決まる時の順に一度ずつ計算する
-    /// - 変える: self.code, self.done, self.inline, self.next, self.order
+    /// - 変える: self.code, self.done, self.inline, self.next
     fn advance(&mut self, times: &[u32], time: u32) {
         while let Some(at) = self.order.get(self.next).copied() {
             if times.get(at).is_none_or(|t| *t > time) {
@@ -338,7 +338,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 状態 `state` (周の入口なら None) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由 `code` で返る命令を足す。本筋で計算していない値はここで計算する
-    /// - 変える: self.code, self.done, self.inline, self.need
+    /// - 変える: self.code, self.inline, self.need
     fn exit(&mut self, state: Option<State>, steps: u32, code: Code) {
         if state.is_none() {
             for (index, offset) in STATE_SLOTS {
@@ -371,7 +371,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 状態 `state` の値を計算して、記憶の状態の欄と EIP へ書く命令を足す (入口の値のまま残る欄は書かない)
-    /// - 変える: self.code, self.done, self.inline, self.need
+    /// - 変える: self.code, self.inline, self.need
     fn store_state(&mut self, state: State) {
         let mut need = core::mem::take(&mut self.need);
         need.clear();
@@ -425,7 +425,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: スタックの上の i32 が 0 でなければ exit で抜ける命令を足す
-    /// - 変える: self.code, self.done, self.inline, self.need
+    /// - 変える: self.code, self.inline, self.need
     fn exit_if(&mut self, state: Option<State>, steps: u32, code: Code) {
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
         self.exit(state, steps, code);
@@ -497,7 +497,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 受け渡しの領域の `len` バイトを `addr` へ書く命令を足す。失敗したら `before` で、実行中のブロックの命令を書き換えたら `after` で抜ける
-    /// - 変える: self.code, self.done, self.inline, self.need
+    /// - 変える: self.code, self.inline, self.need
     fn block_transfer(&mut self, addr: Value, len: u32, before: Option<State>, step: u32, after: State) {
         self.op(Instruction::LocalGet(local(self.block, addr)));
         self.konst(len);

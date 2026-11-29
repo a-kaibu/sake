@@ -44,6 +44,13 @@ pub(super) struct Process {
 
 impl Windows {
     /// 実行ファイルのパスとコマンド行を置く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 長さや位置があふれる、またはシステムの区画を書けなければ `End`。区画を確保できなければ `Ok(Err(資源))` で何も覚えない
+    /// - 後: コマンド行、デスクトップの名前、実行ファイルのパス (`C:\名前`) を 0 で終えて一つの区画に置き、その番地を覚える
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 区画を確保して書いた後で、位置を求められずに止まる
     pub(super) fn place_process_text(&mut self, env: &mut Env<'_>, program: crate::run::Program<'_>) -> Result<Result<(), Resource>, End> {
         let exe_path = format!("C:\\{}", program.name.get());
         let mut text = program.command_line().into_bytes();
@@ -66,11 +73,20 @@ impl Windows {
     }
 
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行ファイルのパスの最後の部分
     pub(super) fn exe_file_name(&self) -> &str {
         self.process_text.exe_path.rsplit('\\').next().unwrap_or(&self.process_text.exe_path)
     }
 
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 基底が `module` の読み込んだモジュールが無ければ `None`
+    /// - 後: 0 か実行ファイルの基底なら実行ファイルのパス、そうでなければそのモジュールのパス
     fn module_path(&self, module: u32) -> Option<&str> {
         if module == 0 || module == self.image_base {
             return Some(&self.process_text.exe_path);
@@ -79,12 +95,24 @@ impl Windows {
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 置いたコマンド行の番地を返す
+/// - 変える: なし
 fn get_command_line_a(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     Ok(Reply::Return(win.process_text.command_line))
 }
 
 /// Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を
 /// 書き、`size` と ERROR_INSUFFICIENT_BUFFER を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: パスやバッファの大きさを表せなければ `End`
+/// - 後: 無いモジュールは MOD_NOT_FOUND で 0。収まれば 0 で終えて書き、長さを返して最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と INSUFFICIENT_BUFFER。書けなければ例外
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — バッファへ書いた後、最後のエラーを書く途中で止まる
 fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, buffer, size]: [u32; 3]) -> Result<Reply, End> {
     let Some(path) = win.module_path(module) else {
         return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);

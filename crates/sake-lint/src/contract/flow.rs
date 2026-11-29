@@ -105,6 +105,13 @@ impl<'a> Flow<'a> {
         if let Some(found) = ty.and_then(|ty| self.funcs.method(&self.func.path, ty, method)) {
             return found.receiver == Receiver::Unique;
         }
+        // 標準ライブラリの型 (`Vec` など) のメソッドは、範囲の中に同じ名前の `&mut self` のメソッドがあっても
+        // それではない (範囲の中の trait をその型に実装していればそれを見る)。
+        let head = ty.map(|ty| ty.split(['<', ' ']).next().unwrap_or(ty));
+        if let Some(head) = head.filter(|head| STD_TYPES.contains(head)) {
+            let extended = self.funcs.funcs.iter().find(|func| func.type_name() == Some(head) && func.name == method);
+            return extended.map_or(STD_UNIQUE.contains(&method), |func| func.receiver == Receiver::Unique);
+        }
         STD_UNIQUE.contains(&method) || self.unique_methods.contains(method) || ty.is_some_and(|ty| self.external(ty))
     }
 

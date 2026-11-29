@@ -508,7 +508,7 @@ impl<E, M> Translator<E, M> {
     /// - 前: 先頭 `start` のブロックの境界と世代は確かめてある @caller
     /// - 拒む: 実行器が置けなければ `Engine`
     /// - 後: 置いた baseline でないブロック `start` を、まだ欄に無ければつなぎ、その頁を見張り、つないだブロックの命令を覚える
-    /// - 変える: bus, self.blocks, self.chain, self.engine
+    /// - 変える: bus, self.chain, self.engine
     /// - 失敗: 変えうる self.engine — 実行器の失敗の理由。chain と見張りは変えない
     fn link<B: Backing>(&mut self, bus: &mut B, start: u32) -> Result<(), Broken<E::Error>>
     where

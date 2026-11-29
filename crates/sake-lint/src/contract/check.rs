@@ -456,6 +456,9 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 範囲の外の crate から `use` した型 (`wasmi::Memory`) を、範囲の中の同じ名前の型 (`sake::Memory`) と
     // 取り違えると、そのメソッドを呼んでも変えると数えない。
     |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("        for slot in core::mem::take(&mut self.linked) {\n", "        let _ = self.memory.ty(&shared.store);\n        for slot in core::mem::take(&mut self.linked) {\n", 1)),
+    // 標準ライブラリの型のメソッド (`Vec::get`) を、範囲の中の同じ名前の `&mut self` のメソッドと取り違えて
+    // 書き込みと数えると、読むだけの欄を「変える」に書いても古いと言えない。
+    |repo| repo.edit("crates/sake-ssa/src/eval.rs", |text| text.replacen("/// - 変える: self.cursor, self.values\n", "/// - 変える: self.cursor, self.loaded, self.values\n", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];
