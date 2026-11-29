@@ -4,7 +4,6 @@ crates/sake/src/host/mod.rs
 crates/sake/src/host/native.rs
 crates/sake/src/mem.rs
 crates/sake/src/run.rs
-crates/sake/src/svc/files.rs
 crates/sake/src/trace/recorder.rs
 crates/sake/src/trace/replayer.rs
 crates/sake/src/trace/scripted.rs
@@ -14,13 +13,11 @@ crates/sake/src/win/ddraw/api.rs
 crates/sake/src/win/ddraw/blit.rs
 crates/sake/src/win/ddraw/desc.rs
 crates/sake/src/win/ddraw/surface.rs
-crates/sake/src/win/gdi/api.rs
 crates/sake/src/win/gdi/draw.rs
 crates/sake/src/win/gdi/surface.rs
 crates/sake/src/win/mod.rs
 crates/sake/src/win/user/api.rs
 crates/sake/src/win/user/input.rs
-crates/sake/src/win/user/input_api.rs
 crates/sake/src/win/user/mod.rs
 crates/sake/src/win/winmm/api.rs
 crates/sake/src/win/winmm/device.rs

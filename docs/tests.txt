@@ -172,6 +172,8 @@ sake::dynamic dynamic::any_working_host_matches_windows
 sake::dynamic dynamic::the_default_host_matches_windows
 sake::environ environ::any_working_host_matches_windows
 sake::environ environ::the_default_host_matches_windows
+sake::files files::advancing_saturates
+sake::files files::open_files_follow_the_model
 sake::gate a_built_program_calls_functions_in_order
 sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next
 sake::gate a_built_program_passes_addresses_in_its_data
