@@ -6,3 +6,4 @@
 # everyone who runs the test benefits from these saved cases.
 cc 4a6378c2907d7c64787f36cabb0c5dd93dbc6cfd5bf36807763a918acd24dcb7 # shrinks to bytes = [228, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eip = 0
 cc 4ed7beaa9d419fff5b2c605eef7a7e5fd7d862dbae58d0b1edb40dc89e4fd8db # shrinks to bytes = [198, 72, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eip = 0
+cc 98ac8b89a8fb37310cd7e639aa6a6485f5da6723738ff42528687c7e333114d8 # shrinks to bytes = [222, 220, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eip = 0

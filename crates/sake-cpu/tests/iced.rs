@@ -27,7 +27,14 @@ fn mismatch(bytes: &[u8], eip: u32) -> Option<String> {
     let error = decoder.last_error();
     let agrees = match ours {
         Ok(inst) => error == DecoderError::None && usize::from(inst.len) == theirs.len(),
-        Err(DecodeError::Invalid | DecodeError::TooLong) => error == DecoderError::InvalidInstruction,
+        Err(DecodeError::TooLong) => error == DecoderError::InvalidInstruction,
+        // iced-x86 は x87 の予約の番号 (D9 D7 など) で ModRM の後の続きを読もうとし、列が ModRM で終われば
+        // NoMoreBytes を返す (続きを足せば InvalidInstruction)。sake-cpu は ModRM で定義されていないと分かる。
+        Err(DecodeError::Invalid) => {
+            let opcode = bytes.iter().find(|byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64 | 0x65 | 0x66 | 0x67 | 0xF0 | 0xF2 | 0xF3));
+            let x87 = opcode.is_some_and(|byte| (0xD8..=0xDF).contains(byte));
+            error == DecoderError::InvalidInstruction || (x87 && error == DecoderError::NoMoreBytes)
+        }
         // 続きを求める答えは途中の答えで、続きを足した列の答えを他の場合が確かめる。ここでは、
         // iced-x86 がその列から一つの命令を読み切らないことだけを確かめる (定義されていないと
         // 先に分かる列を、sake-cpu は変位や即値を読み終えるまで続きを求めることがある)。

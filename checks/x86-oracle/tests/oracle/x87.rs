@@ -74,7 +74,7 @@ fn instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
                     return (bytes, op);
                 }
             }
-            Ok(_) | Err(DecodeError::Unsupported) => {}
+            Ok(_) | Err(DecodeError::Unsupported | DecodeError::Invalid) => {}
             Err(other) => panic!("{bytes:02x?}: {other:?}"),
         }
     }
@@ -110,7 +110,7 @@ fn d9_instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
                     return (bytes, op);
                 }
             }
-            Err(DecodeError::Unsupported) => {}
+            Err(DecodeError::Unsupported | DecodeError::Invalid) => {}
             Err(other) => panic!("{bytes:02x?}: {other:?}"),
         }
     }
@@ -188,19 +188,12 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -
     let trig = matches!(op, X87::Trig(_) | X87::Math(_));
     let c1 = if trig { 0x0200 } else { 0 };
     prop_assert_eq!(format!("{:#06x}", word(&got, 4) & !c1), format!("{:#06x}", word(&saved, 4) & !c1), "状態語 {}", what);
-    // 値が一つ分ずれたレジスタ (超越関数だけ) は、タグも違いうる (非正規化数の最小の値が 0 になるなど)。
-    // そのレジスタの 2 ビットは比べない。タグ語は物理的なレジスタの順、像は ST(i) の順。
-    let top = (word(&saved, 4) >> 11) & 7;
-    let mut tag_mask = 0xFFFFu16;
-    for i in 0..8u16 {
-        let at = 28 + usize::from(i) * 10;
-        if got[at..at + 10] != saved[at..at + 10] {
-            tag_mask &= !(3 << (((top + i) & 7) * 2));
-        }
-    }
+    let tag_mask = same_registers(&got, &saved);
     prop_assert_eq!(format!("{:#06x}", word(&got, 8) & tag_mask), format!("{:#06x}", word(&saved, 8) & tag_mask), "タグ語 {}", what);
     prop_assert_eq!(&got[..4], &saved[..4], "環境 {}", what);
-    prop_assert_eq!(&got[6..12], &saved[6..12], "環境 {}", what);
+    // タグ語 (8..10) は上で比べた。
+    prop_assert_eq!(&got[6..8], &saved[6..8], "環境 {}", what);
+    prop_assert_eq!(&got[10..12], &saved[10..12], "環境 {}", what);
     if !updates {
         prop_assert_eq!(&got[16..28], &saved[16..28], "FOP・FDP {}", what);
     }
@@ -234,6 +227,20 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87)) -
     }
     prop_assert!(model.scratch == expected_memory, "メモリ {}", what);
     Ok(())
+}
+
+/// 二つの像でタグ語を比べるビット。値が一つ分ずれたレジスタ (超越関数だけ) は、タグも違いうる (非正規化数の
+/// 最小の値が 0 になるなど) ので、そのレジスタの 2 ビットは比べない。タグ語は物理的なレジスタの順、像は ST(i) の順。
+fn same_registers(got: &[u8], saved: &[u8]) -> u16 {
+    let top = u16::from_le_bytes([saved[4], saved[5]]) >> 11 & 7;
+    let mut mask = 0xFFFFu16;
+    for i in 0..8u16 {
+        let at = 28 + usize::from(i) * 10;
+        if got[at..at + 10] != saved[at..at + 10] {
+            mask &= !(3 << (((top + i) & 7) * 2));
+        }
+    }
+    mask
 }
 
 /// 二つの 80 ビットの値 (10 バイト) が等しいか、同じ符号で隣り合う (正規化した数か非正規化数で最後のビットの一つ分)。
@@ -299,5 +306,53 @@ proptest! {
             static NATIVE: std::cell::RefCell<Native> = std::cell::RefCell::new(Native::new());
         }
         NATIVE.with(|native| check(seed, &mut native.borrow_mut(), d9_instruction))?;
+    }
+}
+
+/// 予約の番号 (Intel SDM が定めない D8 から DF の形) は、実機でも定義されていない命令 (#UD、SIGILL) になる。
+/// 全てのレジスタの形と、reg の欄ごとのメモリの形 (`[ebx + disp8]`) を、0x66 の有る無しで一つずつ別のプロセスで
+/// 実行し、参照実行器の解読が Invalid になることと実機が SIGILL で止まることが一致するか確かめる。
+#[test]
+fn reserved_x87_encodings_raise_invalid_opcode_on_the_real_cpu() {
+    let mut native = Native::new();
+    let ebx = native.scratch_addr() + (PAGE as u32) / 2;
+    let mut mismatches = Vec::new();
+    for prefixed in [false, true] {
+        for opcode in 0xD8u8..=0xDF {
+            for modrm in (0u8..=0xFF).filter(|modrm| *modrm >= 0xC0 || *modrm & 0xC7 == 0x43) {
+                let mut bytes = if prefixed { vec![0x66] } else { Vec::new() };
+                bytes.extend_from_slice(&[opcode, modrm]);
+                if modrm < 0xC0 {
+                    bytes.push(0);
+                }
+                let invalid = matches!(decode(&bytes, CODE), Err(DecodeError::Invalid));
+                let illegal = raises_sigill(&mut native, &bytes, ebx);
+                if invalid != illegal {
+                    mismatches.push(format!("{bytes:02x?}: 参照 {invalid}、実 CPU {illegal}"));
+                }
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "#UD が実機と違う: {mismatches:?}");
+}
+
+/// 命令 `bytes` を別のプロセスで実行し、SIGILL で止まったか。
+fn raises_sigill(native: &mut Native, bytes: &[u8], ebx: u32) -> bool {
+    // 例外は全て隠した初めの状態 (FNINIT) で、メモリのオペランドは scratch の中。
+    let mut program = vec![0xDB, 0xE3];
+    program.extend_from_slice(bytes);
+    // SAFETY: 子のプロセスは命令を一つ実行して終わるだけで、親の状態に触れない。
+    unsafe {
+        let child = libc::fork();
+        assert!(child >= 0, "fork できない");
+        if child == 0 {
+            let mut regs = [0u32; 8];
+            regs[3] = ebx;
+            native.run(&program, &mut State { regs, flags: 2 });
+            libc::_exit(0);
+        }
+        let mut status = 0;
+        libc::waitpid(child, &mut status, 0);
+        libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGILL
     }
 }
