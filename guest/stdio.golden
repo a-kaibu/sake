@@ -87,8 +87,8 @@ freopen.same=0x00000001
 freopen.fputs=0x00000000
 freopen.bytes=0x00000004
 freopen.bytes=re<C><L>
-stdout=via stdio
 stdout.fputs=0x00000000
+stdout=via stdio
 stdout.fflush=0x00000000
 stdio: done
 stdio: buffered at exit

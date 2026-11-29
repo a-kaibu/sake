@@ -1455,6 +1455,6 @@ verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, 
 module = "kernel32"
 name = "GetFileType"
 args = 1
-contract = "ファイルは FILE_TYPE_DISK、コンソールは FILE_TYPE_CHAR を返す。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
+contract = "ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
 unsupported = []
 verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]
