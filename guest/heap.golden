@@ -25,4 +25,13 @@ many.alloc=0x00000001
 many.free=0x00000001
 many.realloc=0x00000001
 many.intact=0x00000001
+regrow.shrunk.size=0x00000001
+regrow.size=0x00000007
+regrow.first=0x00000001
+regrow.zero=0x00000001
+regrow.byte1=0x00000000
+regrow.far.size=0x00000bb8
+regrow.far.first=0x00000001
+regrow.far.zero=0x00000001
+wander.mismatch=0x00000000
 heap: exit

@@ -64,6 +64,7 @@ GetProcessHeap@0
 HeapAlloc@12
 HeapReAlloc@16
 HeapFree@12
+HeapSize@12
 CreateSemaphoreA@16
 ReleaseSemaphore@12
 GetCurrentThread@0

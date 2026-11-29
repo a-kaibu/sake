@@ -6,6 +6,10 @@
  * - 伸ばした (その場と、離れた先への) HeapReAlloc が前の中身を保つか、縮めた HeapReAlloc の先頭。
  * - 確保できない大きさ、NULL の HeapFree。
  * - 大きさの違う 200 個のブロックを確保・解放・伸縮して、中身が混ざらないか。
+ * - 同じ容量の中で縮めてから HEAP_ZERO_MEMORY で伸ばすと、前に頼んだ大きさから先が 0 になるか
+ *   (容量でなく頼んだ大きさを覚えているか)。HeapSize が頼んだ大きさを返すか。
+ * - 乱数で確保・伸縮 (HEAP_ZERO_MEMORY あり・なし)・解放を繰り返し、ゲストの中の写し (頼んだ大きさと
+ *   中身) と毎回比べる。小さな大きさを多く選び、同じ容量の中の縮小と再伸長を何度も通る。
  *
  * アドレスの数値は書かない。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -17,6 +21,7 @@ IMPORT HANDLE WINAPI GetProcessHeap(void);
 IMPORT LPVOID WINAPI HeapAlloc(HANDLE heap, DWORD flags, SIZE_T size);
 IMPORT LPVOID WINAPI HeapReAlloc(HANDLE heap, DWORD flags, LPVOID block, SIZE_T size);
 IMPORT BOOL WINAPI HeapFree(HANDLE heap, DWORD flags, LPVOID block);
+IMPORT SIZE_T WINAPI HeapSize(HANDLE heap, DWORD flags, const void *block);
 
 #define HEAP_ZERO_MEMORY 0x08u
 #define MARK 1234u
@@ -93,6 +98,107 @@ static void many(HANDLE heap) {
     }
 }
 
+/* 縮めてから同じ容量の中で HEAP_ZERO_MEMORY で伸ばす (指摘の再現)。 */
+static void regrow(HANDLE heap) {
+    BYTE *p = (BYTE *)HeapAlloc(heap, 0, 16);
+    BYTE *q;
+    DWORD i;
+    DWORD zeroed = 1;
+    for (i = 0; i < 16; i++) {
+        p[i] = 0xA5u;
+    }
+    q = (BYTE *)HeapReAlloc(heap, 0, p, 1);
+    line("regrow.shrunk.size", (DWORD)HeapSize(heap, 0, q));
+    q = (BYTE *)HeapReAlloc(heap, HEAP_ZERO_MEMORY, q, 7);
+    line("regrow.size", (DWORD)HeapSize(heap, 0, q));
+    line("regrow.first", q[0] == 0xA5u);
+    for (i = 1; i < 7; i++) {
+        zeroed &= q[i] == 0;
+    }
+    line("regrow.zero", zeroed);
+    line("regrow.byte1", q[1]);
+    q = (BYTE *)HeapReAlloc(heap, HEAP_ZERO_MEMORY, q, 3000);
+    line("regrow.far.size", (DWORD)HeapSize(heap, 0, q));
+    line("regrow.far.first", q[0] == 0xA5u);
+    line("regrow.far.zero", (DWORD)zero(q + 1, 2999));
+    HeapFree(heap, 0, q);
+}
+
+#define SLOTS 24u
+#define LIMIT 64u
+
+static BYTE *slot[SLOTS];
+static DWORD slot_size[SLOTS];
+static BYTE shadow[SLOTS][LIMIT];
+
+/* 乱数の操作列をゲストの中の写しと比べる。最初に食い違った手順の番号 (無ければ 0) を返す。 */
+static DWORD wander(HANDLE heap) {
+    DWORD seed = 2463534242u;
+    DWORD step;
+    DWORD i;
+    for (step = 1; step <= 4000; step++) {
+        DWORD k;
+        DWORD op;
+        DWORD size;
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        k = seed % SLOTS;
+        op = (seed >> 8) % 4u;
+        size = (seed >> 12) % 3u == 0 ? (seed >> 16) % LIMIT : (seed >> 16) % 17u;
+        if (slot[k] == NULL) {
+            DWORD flags = op & 1u ? HEAP_ZERO_MEMORY : 0;
+            slot[k] = (BYTE *)HeapAlloc(heap, flags, size);
+            if (slot[k] == NULL) {
+                return step;
+            }
+            slot_size[k] = size;
+            for (i = 0; i < size; i++) {
+                if (flags != 0 && slot[k][i] != 0) {
+                    return step;
+                }
+                slot[k][i] = (BYTE)(seed + i);
+                shadow[k][i] = (BYTE)(seed + i);
+            }
+        } else if (op == 0) {
+            if (!HeapFree(heap, 0, slot[k])) {
+                return step;
+            }
+            slot[k] = NULL;
+        } else {
+            DWORD flags = op == 1 ? 0 : HEAP_ZERO_MEMORY;
+            DWORD kept = size < slot_size[k] ? size : slot_size[k];
+            BYTE *moved = (BYTE *)HeapReAlloc(heap, flags, slot[k], size);
+            if (moved == NULL) {
+                return step;
+            }
+            slot[k] = moved;
+            for (i = 0; i < kept; i++) {
+                if (moved[i] != shadow[k][i]) {
+                    return step;
+                }
+            }
+            for (i = kept; i < size; i++) {
+                if (flags != 0 && moved[i] != 0) {
+                    return step;
+                }
+                moved[i] = (BYTE)(seed ^ i);
+                shadow[k][i] = (BYTE)(seed ^ i);
+            }
+            slot_size[k] = size;
+        }
+        if (slot[k] != NULL && (DWORD)HeapSize(heap, 0, slot[k]) != slot_size[k]) {
+            return step;
+        }
+    }
+    for (i = 0; i < SLOTS; i++) {
+        if (slot[i] != NULL) {
+            HeapFree(heap, 0, slot[i]);
+        }
+    }
+    return 0;
+}
+
 void entry(void) {
     HANDLE heap;
     BYTE *small;
@@ -150,6 +256,8 @@ void entry(void) {
     HeapFree(heap, 0, blocker);
     HeapFree(heap, 0, shrunk);
     many(heap);
+    regrow(heap);
+    line("wander.mismatch", wander(heap));
     put("heap: exit\r\n");
     ExitProcess(42);
 }

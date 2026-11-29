@@ -2091,9 +2091,17 @@ verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.
 module = "kernel32"
 name = "HeapReAlloc"
 args = 4
-contract = "ブロックを伸縮して先頭を返す。縮めればその場、伸ばせば後ろが空いていればその場で、他は新しいブロックへ前の中身を写す。HEAP_ZERO_MEMORY なら伸ばした部分は 0。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY (前のブロックは残る)。"
+contract = "ブロックを伸縮して先頭を返す。縮めればその場、伸ばせば後ろが空いていればその場で、他は新しいブロックへ前の中身を写す。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら前に頼まれた大きさから新しい大きさまでを 0 にする (内部の容量が変わらなくても)。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY (前のブロックは残る)。"
 unsupported = ["プロセスのヒープ以外", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
-verified = ["heap.golden: grown.kept, far, far.kept, far.align, shrunk.same, shrunk.kept, zeroed.grown, many.realloc, many.intact"]
+verified = ["heap.golden: grown.kept, far, far.kept, far.align, shrunk.same, shrunk.kept, zeroed.grown, many.realloc, many.intact, regrow.first, regrow.zero, regrow.byte1, regrow.far.first, regrow.far.zero, wander.mismatch"]
+
+[[api]]
+module = "kernel32"
+name = "HeapSize"
+args = 3
+contract = "ブロックに最後に頼まれた大きさを返す (8 バイトに揃えた内部の容量ではない)。"
+unsupported = ["プロセスのヒープ以外", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wander.mismatch"]
 
 [[api]]
 module = "kernel32"
