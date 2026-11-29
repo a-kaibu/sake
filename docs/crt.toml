@@ -585,6 +585,24 @@ verified = ["clock.golden: time.between, time.stored, time.null"]
 
 [[function]]
 module = "msvcrt"
+name = "gmtime"
+contract = "1970 年 1 月 1 日からの秒 (32 ビット) の UTC の年 (1900 年から)・月 (0 から)・日・時・分・秒・曜日 (日曜が 0)・年の中の日 (0 から) を、スレッドごとの置き場に書いて返す。夏時間の欄は 0。localtime と置き場を分け合い、次の呼び出しが上書きする。負の時刻は NULL で errno は変えない。"
+verified = ["calendar.golden: gm.zero, gm.day_end, gm.leap_1972, gm.leap_2000, gm.march_2000, gm.end_2000, gm.last, gm.minus_one, gm.most_negative, buffer.gmtime_again"]
+
+[[function]]
+module = "msvcrt"
+name = "localtime"
+contract = "GetTimeZoneInformation の Bias と StandardBias (分) だけずらした gmtime の欄を、gmtime と同じ置き場に書いて返す。夏時間の欄は 0。負の時刻は NULL で errno は変えない。環境変数 TZ の時間帯、夏時間の規則のある時間帯、1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻は止める (Windows で測っていない)。"
+verified = ["calendar.golden: local.minus_one, local.four_days.shifted, local.leap_2000.shifted, local.y2026.shifted, local.late.shifted, buffer.localtime_shared"]
+
+[[function]]
+module = "msvcrt"
+name = "tan"
+contract = "double の tan を x87 の FPTAN で求めて double へ丸める。0 と -0 はそのまま。無限大は負の静かな NaN (不定値) と errno EDOM、NaN は静かにして返す。絶対値が 2^63 以上は止める (Windows で測っていない)。"
+verified = ["tangent.golden: zero, minus_zero, tiny, denormal, quarter_pi, half_pi, pi, million, infinity, nan, signaling, r"]
+
+[[function]]
+module = "msvcrt"
 name = "_setmbcp"
 contract = "多バイトのコードページを変えて 0 を返す。_MB_CP_ANSI は GetACP のコードページ、0 は一バイトだけ。先行バイトは GetCPInfo の LeadByte の範囲で、先行バイトの無いコードページ (MaxCharSize 1) は 0 にする。無いコードページは -1 と EINVAL で変えない。始まりは 0 (読み込んでも GetACP のコードページにしない)。"
 verified = ["mbcs.golden: start.same_as_acp, start.lead.81, set, get, leads, ansi.same_as_acp"]

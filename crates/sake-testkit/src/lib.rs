@@ -427,6 +427,24 @@ pub const CAPTURE_GOLDEN: &[u8] = include_bytes!("../../../guest/capture.golden"
 /// マウスの捕まえのゲストの終了コード。
 pub const CAPTURE_EXIT: u32 = 42;
 
+/// 暦 (msvcrt の gmtime・localtime) のゲスト (`guest/calendar.c`)。
+pub const CALENDAR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/calendar.exe"));
+
+/// 暦 (msvcrt の gmtime・localtime) のゲストが Windows 実機で書く標準出力。
+pub const CALENDAR_GOLDEN: &[u8] = include_bytes!("../../../guest/calendar.golden");
+
+/// 暦 (msvcrt の gmtime・localtime) のゲストの終了コード。
+pub const CALENDAR_EXIT: u32 = 42;
+
+/// 正接 (msvcrt の tan) のゲスト (`guest/tangent.c`)。
+pub const TANGENT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tangent.exe"));
+
+/// 正接 (msvcrt の tan) のゲストが Windows 実機で書く標準出力。
+pub const TANGENT_GOLDEN: &[u8] = include_bytes!("../../../guest/tangent.golden");
+
+/// 正接 (msvcrt の tan) のゲストの終了コード。
+pub const TANGENT_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

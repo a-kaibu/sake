@@ -1,0 +1,24 @@
+calendar: start
+gm.zero=70-0-1 0:0:0 w4 y0 dst0 errno=0
+gm.second=70-0-1 0:0:1 w4 y0 dst0 errno=0
+gm.day_end=70-0-1 23:59:59 w4 y0 dst0 errno=0
+gm.day=70-0-2 0:0:0 w5 y1 dst0 errno=0
+gm.year_1971=71-0-1 0:0:0 w5 y0 dst0 errno=0
+gm.leap_1972=72-1-29 0:0:0 w2 y59 dst0 errno=0
+gm.leap_2000=100-1-29 0:0:0 w2 y59 dst0 errno=0
+gm.march_2000=100-2-1 0:0:0 w3 y60 dst0 errno=0
+gm.end_2000=100-11-31 23:59:59 w0 y365 dst0 errno=0
+gm.y2026=126-0-1 0:0:0 w4 y0 dst0 errno=0
+gm.last_day=138-0-18 3:14:7 w1 y17 dst0 errno=0
+gm.last=138-0-19 3:14:7 w2 y18 dst0 errno=0
+gm.minus_one=null errno=0
+gm.minus_day=null errno=0
+gm.most_negative=null errno=0
+local.minus_one=null errno=0
+local.four_days.shifted=1 local.four_days.dst=0 errno=0
+local.leap_2000.shifted=1 local.leap_2000.dst=0 errno=0
+local.y2026.shifted=1 local.y2026.dst=0 errno=0
+local.late.shifted=1 local.late.dst=0 errno=0
+buffer.gmtime_again=1 buffer.overwritten=1
+buffer.localtime_shared=1
+calendar: done

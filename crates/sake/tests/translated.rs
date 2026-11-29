@@ -479,6 +479,26 @@ mod translated {
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
     }
 
+    /// 暦 (msvcrt の gmtime・localtime)
+    #[test]
+    fn the_calendar_scenario_translated_matches_windows() {
+        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
+        let (outcome, seen, _) = same(sake_testkit::CALENDAR, Behavior::default(), options, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::CALENDAR_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::CALENDAR_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
+    /// 正接 (msvcrt の tan)
+    #[test]
+    fn the_tangent_scenario_translated_matches_windows() {
+        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
+        let (outcome, seen, _) = same(sake_testkit::TANGENT, Behavior::default(), options, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::TANGENT_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::TANGENT_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

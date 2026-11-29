@@ -22,7 +22,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 24] = [
+static CASES: [Case; 28] = [
     Case {
         api: "__getmainargs",
         case: "ワイルドカードを含む引数の展開 (dowildcard)",
@@ -92,6 +92,18 @@ static CASES: [Case; 24] = [
         case: "開き方の S・R・T・D (CreateFile の印)",
     },
     Case {
+        api: "localtime",
+        case: "1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻",
+    },
+    Case {
+        api: "localtime",
+        case: "夏時間の規則のある時間帯",
+    },
+    Case {
+        api: "localtime",
+        case: "環境変数 TZ の時間帯",
+    },
+    Case {
         api: "longjmp",
         case: "SEH の枠をまたぐ longjmp",
     },
@@ -102,6 +114,10 @@ static CASES: [Case; 24] = [
     Case {
         api: "setlocale",
         case: "C のロケール以外",
+    },
+    Case {
+        api: "tan",
+        case: "絶対値が 2^63 以上の引数",
     },
     Case {
         api: "time",

@@ -32,6 +32,7 @@ int _fltused = 0;
 #include "msvcrt/locale.c"
 #include "msvcrt/signal.c"
 #include "msvcrt/time.c"
+#include "msvcrt/math.c"
 #include "msvcrt/mbctype.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
