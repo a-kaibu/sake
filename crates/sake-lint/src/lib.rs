@@ -27,6 +27,7 @@ mod alias;
 mod reuse;
 mod x87;
 mod cold;
+mod codepage;
 mod crt;
 mod sections;
 mod testfloat;

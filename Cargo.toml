@@ -35,6 +35,8 @@ proptest = { version = "1.5", default-features = false, features = ["std"] }
 iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "instr_info"] }
 # sake の PE の解析と独立した解析 (試験だけ): ヘッダ・セクション・import・export・再配置を突き合わせる。
 object = { version = "0.37", default-features = false, features = ["std", "read_core", "pe"] }
+# CP932 の表と WHATWG の Shift_JIS の違いを記録する試験だけが使う (製品の変換は Windows 実機の表)。
+encoding_rs = { version = "0.8", default-features = false, features = ["alloc"] }
 # 試験で確保の回数を数える (音声の callback の側が確保しないことの検査)。
 allocation-counter = "0.8"
 # sake-lint の重複の検出 (dup) が Rust のコードを構文木として読む。行番号のために span-locations。

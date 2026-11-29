@@ -6,6 +6,7 @@
 
 pub mod api;
 pub mod callback;
+pub mod codepage;
 mod calls;
 pub mod com;
 mod crt;
