@@ -238,7 +238,7 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 入力の領域の実行ファイルを、`translate` が 0 でなければ V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にする。`speakers` が 0・1 でなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+/// - 後: 入力の領域の実行ファイルを、`translate` が 0 でなければ V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にし、台本の終わり (`BENCH-END`) で止めたら 0 を返す。`speakers` が 0・1 でなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench: u32) -> u32 {
     let exe = INPUT.with(|input| core::mem::take(&mut *input.borrow_mut()));
@@ -264,6 +264,8 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench
     set_output(&report(&outcome, stats));
     match outcome.end {
         End::Exited { code, .. } => code,
+        // ベンチは台本の終わり (`BENCH-END`) でホストが止める。それは成功。
+        End::Halted if bench != 0 => 0,
         End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Broken(_) | End::Limit(_) | End::Host(_) => u32::MAX,
     }
 }

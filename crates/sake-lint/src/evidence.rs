@@ -149,6 +149,7 @@ pub(crate) fn bench_hosts(repo: &Repo, report: &mut Report) {
             ("bench.write(", "標準出力を駆動へ読ませていない"),
             ("bench.input(now)", "駆動のクリックを入力として返していない"),
             ("bench::Driver::next_input", "駆動の次のクリックの時刻を返していない"),
+            ("bench::Driver::ended)", "台本の終わり (BENCH-END) で実行を止めていない (halted)"),
         ] {
             if !text.contains(needle) {
                 report.add(path, 1, format!("ベンチの台本の駆動: {why}"));

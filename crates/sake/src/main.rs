@@ -274,6 +274,11 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                     outcome
                 }
             };
+            // ベンチは台本の終わり (`BENCH-END`) でホストが止める。それは成功。
+            if bench && outcome.end == End::Halted {
+                eprintln!("sake: ベンチの台本が終わった ({} 命令)", outcome.steps);
+                return Ok(ExitCode::SUCCESS);
+            }
             Ok(finish(&outcome))
         }),
         Command::Replay { exe, trace: path } => with_program(&exe, |program| {

@@ -51,6 +51,11 @@ if (process.env.SAKE_METRICS) {
   };
   fs.writeFileSync(process.env.SAKE_METRICS, `${JSON.stringify(metrics, null, 2)}\n`);
 }
+// ベンチは台本の終わり (BENCH-END) でホストが止める (Halted)。それは成功。
+if (bench && result.report.end === "Halted") {
+  process.stderr.write(`sake: ベンチの台本が終わった (${result.report.steps} 命令)\n`);
+  process.exit(0);
+}
 if (!result.report.end.startsWith("Exited")) {
   process.stderr.write(`sake: ${result.report.end}\n`);
   process.exit(1);

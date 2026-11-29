@@ -1,12 +1,15 @@
 /*
  * ベンチの台本の駆動のゲスト: ポップアップを作って見せ、標準出力へ `BENCH-WAIT 1 click` と書いて
- * クリックを待つ。左のボタンの押しと離しのクライアントの座標を書き、離せば終わる。
+ * クリックを待つ。左のボタンの押しと離しのクライアントの座標を書き、離せば `BENCH-END` と書いて
+ * 眠り続ける (ONScripter と同じく、台本の終わりの後もプロセスは終わらない。駆動が実行を止める)。
  *
  * Windows 実機ではクリックする者がいないので golden を持たない。`sake run --bench` と Node の
  * `--bench` (sake::host::bench) が、masu のベンチと同じ位置 (640, 600) をクリックすることを確かめる。
  */
 #include "out.h"
 #include "input.h"
+
+IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 static void put_point(const char *name, LPARAM lparam) {
     put(name);
@@ -54,5 +57,8 @@ void entry(void) {
         DispatchMessageA(&msg);
     }
     put("benchclick: done\r\n");
-    ExitProcess(42);
+    put("BENCH-END\n");
+    for (;;) {
+        Sleep(1000);
+    }
 }

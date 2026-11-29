@@ -150,6 +150,7 @@ sake::bench bench::a_wait_line_clicks_after_its_delay_at_the_client_point
 sake::bench bench::any_split_of_the_output_gives_the_same_clicks
 sake::bench bench::the_bench_driver_clicks_through_a_wait_on_the_native_host
 sake::bench bench::the_command_clicks_a_waiting_guest_with_bench
+sake::bench bench::the_command_ends_a_bench_run_at_its_end_line
 sake::capture capture::any_working_host_matches_windows
 sake::capture capture::the_default_host_matches_windows
 sake::clock clock::any_working_host_matches_windows

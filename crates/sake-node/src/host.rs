@@ -170,6 +170,6 @@ impl Control for JsHost {
     }
 
     fn halted(&mut self) -> bool {
-        false
+        self.bench.as_ref().is_some_and(sake::host::bench::Driver::ended)
     }
 }

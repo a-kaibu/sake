@@ -3,7 +3,9 @@
 //! masu のベンチ (tests/bench/scenario.mjs) と同じ手順: クリックを待ち始めた行から 100 ms
 //! (`idle` なら 3 秒) の後に、ポインタをクライアントの (640, 600) (選択肢 `choice` なら (640, 430)) へ
 //! 動かして左のボタンを押し、50 ms の後に離す。クライアントの位置は最後に見せた画面の左上。
-//! 行はどの区切りで届いても同じに読む。ネイティブのホストと Node のホストが同じ駆動を持つ。
+//! `BENCH-END` の行で台本が終わり、ホストは実行を止める ([`crate::host::Control::halted`]。masu の
+//! ベンチも `BENCH-END` で測り終える)。行はどの区切りで届いても同じに読む。ネイティブのホストと Node の
+//! ホストが同じ駆動を持つ。
 
 use kome::{Duration, Instant};
 
@@ -11,6 +13,8 @@ use super::{Button, Frame, InputEvent, Pending};
 
 /// クリックを待ち始めた行の頭。
 const WAIT: &[u8] = b"BENCH-WAIT ";
+/// 台本の終わりの行。
+const END: &[u8] = b"BENCH-END";
 /// クリックの位置 (クライアントの座標)。選択肢はその縦の位置。
 const CLICK: (i32, i32) = (640, 600);
 const CHOICE_Y: i32 = 430;
@@ -33,6 +37,8 @@ pub struct Driver {
     top: i32,
     /// まだ届けていないクリック。
     pending: Pending,
+    /// `BENCH-END` の行を読んだか。
+    ended: bool,
 }
 
 /// ミリ秒の長さ。
@@ -61,7 +67,7 @@ impl Driver {
     /// # 契約
     /// - 前: なし
     /// - 後: 改行で終わった `BENCH-WAIT <番号> [何]` の行ごとに、時刻 `now` から 100 ms (`idle` は 3 秒) の後の移動と押し、その 50 ms の後の離しを積む。他の行と、4096 バイトを超える行は読み捨てる @test(any_split_of_the_output_gives_the_same_clicks)
-    /// - 変える: self.line, self.skipping, self.pending
+    /// - 変える: self.line, self.skipping, self.pending, self.ended
     pub fn write(&mut self, now: Instant, bytes: &[u8]) {
         for &byte in bytes {
             if byte == b'\n' {
@@ -84,10 +90,14 @@ impl Driver {
     ///
     /// # 契約
     /// - 前: `line` は改行を含まない
-    /// - 後: `BENCH-WAIT <番号> [何]` (末尾の CR は除く) ならクリックを積む。他は何もしない @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
-    /// - 変える: self.pending
+    /// - 後: `BENCH-WAIT <番号> [何]` (末尾の CR は除く) ならクリックを積み、`BENCH-END` なら終わったことにする。他は何もしない @test(a_wait_line_clicks_after_its_delay_at_the_client_point) @test(the_command_ends_a_bench_run_at_its_end_line)
+    /// - 変える: self.pending, self.ended
     fn wait_line(&mut self, now: Instant, line: &[u8]) {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
+        if line == END {
+            self.ended = true;
+            return;
+        }
         let Some(rest) = line.strip_prefix(WAIT) else { return };
         let mut words = rest.split(|byte| *byte == b' ');
         let number = words.next().unwrap_or_default();
@@ -125,6 +135,16 @@ impl Driver {
     #[must_use]
     pub fn next_input(&self) -> Option<Instant> {
         self.pending.next_due()
+    }
+
+    /// `BENCH-END` の行を読んだか (台本が終わった)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 改行で終わった `BENCH-END` の行を読んだなら真 @test(the_command_ends_a_bench_run_at_its_end_line)
+    #[must_use]
+    pub const fn ended(&self) -> bool {
+        self.ended
     }
 
     /// 積んだクリックの出来事 (届く順)。

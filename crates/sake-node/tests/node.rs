@@ -53,7 +53,10 @@ mod node {
         }
         command.args(args);
         let output = command.output().unwrap();
-        assert!(output.stderr.is_empty(), "{exe}: {}", String::from_utf8_lossy(&output.stderr));
+        // ベンチは台本の終わりを標準エラーへ一行書く。他は何も書かない。
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let ended = args.contains(&"--bench") && stderr.starts_with("sake: ベンチの台本が終わった (") && stderr.lines().count() == 1;
+        assert!(output.stderr.is_empty() || ended, "{exe}: {stderr}");
         Ran { code: output.status.code(), stdout: output.stdout, metrics: std::fs::read_to_string(metrics).unwrap() }
     }
 
@@ -204,8 +207,8 @@ mod node {
         assert_eq!(number(&translated.metrics, "steps"), number(&reference.metrics, "steps"));
     }
 
-    /// `--bench` は標準出力の `BENCH-WAIT` の行に答えて (640, 600) をクリックし、クリックを待つゲストが終わる
-    /// (翻訳したブロックと参照実行器で同じ)。
+    /// `--bench` は標準出力の `BENCH-WAIT` の行に答えて (640, 600) をクリックし、クリックを待つゲストが進み、
+    /// `BENCH-END` の行の後で駆動が止めて成功で終わる (翻訳したブロックと参照実行器で同じ)。
     #[test]
     fn the_node_bench_driver_clicks_through_a_wait() {
         let dir = guests("benchclick");
@@ -213,9 +216,9 @@ mod node {
             let ran = run_args(&dir, "benchclick.exe", reference, &["--bench"]);
             assert_eq!(
                 String::from_utf8_lossy(&ran.stdout),
-                "window=0x00000001\r\nBENCH-WAIT 1 click\ndown x=0x00000280 y=0x00000258\r\nup x=0x00000280 y=0x00000258\r\nbenchclick: done\r\n"
+                "window=0x00000001\r\nBENCH-WAIT 1 click\ndown x=0x00000280 y=0x00000258\r\nup x=0x00000280 y=0x00000258\r\nbenchclick: done\r\nBENCH-END\n"
             );
-            assert_eq!(ran.code, Some(42));
+            assert_eq!(ran.code, Some(0));
         }
     }
 }

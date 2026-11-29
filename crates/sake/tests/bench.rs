@@ -8,7 +8,7 @@ mod bench {
     use proptest::prelude::*;
     use sake::host::bench::Driver;
     use sake::host::native::{NativeHost, millis};
-    use sake::host::{Button, Clock, Console, Frame, Input, InputEvent, Screen, Stream};
+    use sake::host::{Button, Clock, Console, Control, Frame, Input, InputEvent, Screen, Stream};
 
     fn frame(left: i32, top: i32) -> Frame {
         Frame { window: 1, left, top, width: 1280, height: 720, at: Instant::from_nanos(0), pixels: Vec::new() }
@@ -83,6 +83,21 @@ mod bench {
         assert_eq!(host.input(now), None);
     }
 
+    /// 駆動の無い `sake run` では待ち続けるゲストが、`--bench` ではクリックを受けて進み、`BENCH-END` の
+    /// 行の後に眠り続けるのを駆動が止めて成功で終わる。
+    #[test]
+    fn the_command_ends_a_bench_run_at_its_end_line() {
+        let mut driver = Driver::default();
+        driver.write(at(1), b"BENCH-ENDING\nBENCH-END");
+        assert!(!driver.ended());
+        driver.write(at(2), b"\r\n");
+        assert!(driver.ended());
+        let mut host = NativeHost::new(std::env::temp_dir()).with_bench();
+        assert!(!host.halted());
+        host.write(Stream::Out, b"BENCH-END\n").unwrap();
+        assert!(host.halted());
+    }
+
     /// 駆動の無い `sake run` では待ち続けるゲストが、`--bench` ではクリックを受けて終わる。
     #[test]
     fn the_command_clicks_a_waiting_guest_with_bench() {
@@ -93,9 +108,9 @@ mod bench {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(
             String::from_utf8_lossy(&output.stdout),
-            "window=0x00000001\r\nBENCH-WAIT 1 click\ndown x=0x00000280 y=0x00000258\r\nup x=0x00000280 y=0x00000258\r\nbenchclick: done\r\n"
+            "window=0x00000001\r\nBENCH-WAIT 1 click\ndown x=0x00000280 y=0x00000258\r\nup x=0x00000280 y=0x00000258\r\nbenchclick: done\r\nBENCH-END\n"
         );
-        assert!(output.stderr.is_empty(), "{}", String::from_utf8_lossy(&output.stderr));
-        assert_eq!(output.status.code(), Some(42));
+        assert!(String::from_utf8_lossy(&output.stderr).starts_with("sake: ベンチの台本が終わった"), "{}", String::from_utf8_lossy(&output.stderr));
+        assert_eq!(output.status.code(), Some(0));
     }
 }

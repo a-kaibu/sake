@@ -351,10 +351,10 @@ impl Control for NativeHost {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: 止めない (常に `false`) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
+    /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
     /// - 変える: なし
     fn halted(&mut self) -> bool {
-        false
+        self.bench.as_ref().is_some_and(super::bench::Driver::ended)
     }
 }
 
