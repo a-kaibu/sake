@@ -313,7 +313,7 @@ impl Input for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 拒む: `now` までに届く入力が無ければ `None`
-    /// - 後: 記録した入力のうち `now` までに届く最初のもの @test(recorded_input_replays_the_same)
+    /// - 後: 記録した入力のうち `now` までに届く最初のもの @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self.inputs
     /// - 失敗: 何も変えない
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
@@ -323,7 +323,7 @@ impl Input for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 残りの入力が無ければ `None`
-    /// - 後: 次の入力の届く時刻 @test(recorded_input_replays_the_same)
+    /// - 後: 次の入力の届く時刻 @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: なし
     /// - 失敗: 何も変えない
     fn next_input(&mut self) -> Option<Instant> {
@@ -335,7 +335,7 @@ impl Screen for Scripted {
     // 画面はゲストへ何も返さないので、縮小の台本では捨てる。
     /// # 契約
     /// - 前: なし
-    /// - 後: 何もしない (画面は再生の入力ではない) @test(recorded_input_replays_the_same)
+    /// - 後: 何もしない (画面は再生の入力ではない) @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: なし
     fn frame(&mut self, _frame: Frame) {}
 }

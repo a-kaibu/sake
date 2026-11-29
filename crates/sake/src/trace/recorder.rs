@@ -181,7 +181,7 @@ impl<H: Screen> Screen for Recorder<H> {
     // 画面もゲストへ何も返さない出力なので、記録せずに渡すだけ。
     /// # 契約
     /// - 前: なし
-    /// - 後: 包んだホストへ渡すだけで記録しない (画面は再生の入力ではない) @test(recorded_input_replays_the_same)
+    /// - 後: 包んだホストへ渡すだけで記録しない (画面は再生の入力ではない) @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self.host
     fn frame(&mut self, frame: Frame) {
         self.host.frame(frame);
@@ -203,7 +203,7 @@ impl<H: Input> Input for Recorder<H> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 包んだホストに入力が無ければ `None` (それも記録する)
-    /// - 後: 包んだホストの答えを `Input` として記録して返す @test(recorded_input_replays_the_same)
+    /// - 後: 包んだホストの答えを `Input` として記録して返す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self.events, self.host
     /// - 失敗: 変えうる self.events, self.host — 無いという答えも記録する
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
@@ -215,7 +215,7 @@ impl<H: Input> Input for Recorder<H> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 次の入力が無ければ `None` (それも記録する)
-    /// - 後: 包んだホストの答えを `NextInput` として記録して返す @test(recorded_input_replays_the_same)
+    /// - 後: 包んだホストの答えを `NextInput` として記録して返す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self.events, self.host
     /// - 失敗: 変えうる self.events, self.host — 無いという答えも記録する
     fn next_input(&mut self) -> Option<Instant> {

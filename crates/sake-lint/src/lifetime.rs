@@ -6,7 +6,7 @@
 //! - 実行統括の `stop` は互換層を受け取り、ホストの資源を返す (`release_host`)。プロセスの終了
 //!   (`process_exited`) も同じ所を通る。
 
-use crate::{Repo, Report};
+use crate::{Repo, Report, syntax};
 
 /// 識別を作ってよいファイル。
 const MINTS: [&str; 3] = ["crates/sake/src/host/mod.rs", "crates/sake/src/trace/replayer.rs", "crates/sake/src/trace/scripted.rs"];
@@ -17,38 +17,36 @@ const RUN_RS: &str = "crates/sake/src/run.rs";
 /// プロセスの終了。
 const CALLS_RS: &str = "crates/sake/src/win/calls.rs";
 
-/// 関数 `name` の本体 (次の `fn ` の手前まで)。
-fn body<'a>(text: &'a str, name: &str) -> Option<&'a str> {
-    let start = text.find(name)?;
-    let rest = text.get(start..)?;
-    let end = rest.get(1..).and_then(|tail| tail.find("    fn ").or_else(|| tail.find("    pub fn ")).or_else(|| tail.find("    pub(crate) fn "))).map_or(rest.len(), |end| end.saturating_add(1));
-    rest.get(..end)
+/// 実行統括の `stop` が互換層 (`&mut Windows`) を受け取り、本体で `release_host` を呼ぶか。
+fn stop_releases(repo: &Repo, report: &mut Report) -> bool {
+    syntax::functions(RUN_RS, repo.text(RUN_RS), "stop", report).iter().any(|stop| stop.inputs.iter().any(|input| input == "& mut Windows") && stop.calls.contains("release_host"))
 }
 
-/// 識別は決まった所だけが作り、終わり方に依らずホストの資源を返す。
+/// 識別は決まった所だけが作り、終わり方に依らずホストの資源を返す。構文木で見る (コメントの中の
+/// 語を呼び出しと数えない。`use kome::InstanceId as Run` の別名も解く)。
 pub fn run_lifetime(repo: &Repo, report: &mut Report) {
     for prefix in PRODUCT {
         for (path, text) in repo.under(prefix, ".rs") {
             if MINTS.contains(&path) {
                 continue;
             }
-            for (at, line) in text.lines().enumerate() {
-                if line.contains("InstanceId::new(") {
-                    report.add(path, at.saturating_add(1), "実行の識別を固定の値で作っている (ホストの Control::begin を使う)");
-                }
+            let Some(facts) = syntax::facts(path, text, report) else { continue };
+            let mut lines: Vec<usize> = facts.paths.iter().filter(|(_, used)| used == "InstanceId::new" || used.ends_with("::InstanceId::new")).map(|(line, _)| *line).collect();
+            lines.dedup();
+            for line in lines {
+                report.add(path, line, "実行の識別を固定の値で作っている (ホストの Control::begin を使う)");
             }
         }
     }
-    if !repo.text(MINTS[0]).contains("fn begin(&mut self) -> InstanceId;") {
+    let begins = syntax::functions(MINTS[0], repo.text(MINTS[0]), "begin", report);
+    if !begins.iter().any(|begin| begin.inputs.is_empty() && begin.output == "InstanceId") {
         report.add(MINTS[0], 1, "ホストの Control に実行の識別を返す begin が無い");
     }
-    match body(repo.text(RUN_RS), "pub(crate) fn stop(") {
-        Some(stop) if stop.contains("win: &mut Windows") && stop.contains("release_host(") => {}
-        Some(_) | None => report.add(RUN_RS, 1, "実行統括の stop が互換層を受け取ってホストの資源を返していない (release_host)"),
+    if !stop_releases(repo, report) {
+        report.add(RUN_RS, 1, "実行統括の stop が互換層を受け取ってホストの資源を返していない (release_host)");
     }
-    match body(repo.text(CALLS_RS), "pub fn process_exited(") {
-        Some(exited) if exited.contains("release_host(") => {}
-        Some(_) | None => report.add(CALLS_RS, 1, "プロセスの終了がホストの資源を返していない (release_host)"),
+    if !syntax::functions(CALLS_RS, repo.text(CALLS_RS), "process_exited", report).iter().any(|exited| exited.calls.contains("release_host")) {
+        report.add(CALLS_RS, 1, "プロセスの終了がホストの資源を返していない (release_host)");
     }
 }
 
@@ -65,4 +63,19 @@ pub(crate) fn stop_without_release(repo: &mut Repo) {
 /// 自己試験: プロセスの終了が資源を返さない。
 pub(crate) fn exit_without_release(repo: &mut Repo) {
     repo.edit(CALLS_RS, |text| text.replace("        self.release_host(env);\n", "        self.files.close_all(env.storage);\n"));
+}
+
+/// 自己試験: stop の資源を返す呼び出しをコメントにする (語はコメントに残る)。
+pub(crate) fn release_in_comment(repo: &mut Repo) {
+    repo.edit(RUN_RS, |text| text.replace("        win.release_host(&mut self.env());\n", "        // win.release_host(&mut self.env());\n"));
+}
+
+/// 自己試験: 識別の型を別名で use して固定の識別を作る。
+pub(crate) fn aliased_instance(repo: &mut Repo) {
+    repo.append(RUN_RS, "use kome::InstanceId as Run;\nconst INSTANCE: Run = Run::new(1);\n");
+}
+
+/// 自己試験: プロセスの終了の資源を返す呼び出しを文字列にする。
+pub(crate) fn release_in_string(repo: &mut Repo) {
+    repo.edit(CALLS_RS, |text| text.replace("        self.release_host(env);\n", "        let _ = \"self.release_host(env)\";\n"));
 }

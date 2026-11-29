@@ -24,7 +24,7 @@ const LR_LOADFROMFILE: u32 = 0x0010;
 /// # 契約
 /// - 前: なし
 /// - 拒む: hinst が NULL (系の像)、LR_LOADFROMFILE、IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類、資源のディレクトリのあるモジュール、どのモジュールでもないハンドルは `Unsupported`
-/// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND @test(the_default_host_matches_windows)
+/// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND @test(sake::image image::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn load_image_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, _name, kind, _cx, _cy, flags]: [u32; 6]) -> Result<Reply, End> {

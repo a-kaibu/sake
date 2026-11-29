@@ -240,7 +240,7 @@ impl Input for Replayer {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 次の記録が同じ時刻の `Input` でないか、記録の答えが無ければ `None` (前者は食い違いを覚える)
-    /// - 後: 次の記録が同じ時刻の `Input` なら位置を進め、記録した入力を返す @test(recorded_input_replays_the_same)
+    /// - 後: 次の記録が同じ時刻の `Input` なら位置を進め、記録した入力を返す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self.at, self.divergence
     /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
@@ -252,7 +252,7 @@ impl Input for Replayer {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 次の記録が`NextInput` でないか、記録の答えが無ければ `None` (前者は食い違いを覚える)
-    /// - 後: 次の記録が`NextInput` なら位置を進め、記録した時刻を返す @test(recorded_input_replays_the_same)
+    /// - 後: 次の記録が`NextInput` なら位置を進め、記録した時刻を返す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self.at, self.divergence
     /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
     fn next_input(&mut self) -> Option<Instant> {
@@ -266,7 +266,7 @@ impl Screen for Replayer {
     // 画面はゲストへ何も返さないので、再生では捨てる。
     /// # 契約
     /// - 前: なし
-    /// - 後: 何もしない (画面は再生で比べない) @test(recorded_input_replays_the_same)
+    /// - 後: 何もしない (画面は再生で比べない) @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: なし
     fn frame(&mut self, _frame: Frame) {}
 }

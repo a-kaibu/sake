@@ -38,7 +38,7 @@ const UNICODE_LIMIT: u32 = 256;
 /// # 契約
 /// - 前: なし
 /// - 拒む: 呼んだスレッドでないスレッドの番号は `Unsupported`
-/// - 後: 0 か呼んだスレッドの番号なら米国の配列の HKL @test(the_default_host_matches_windows)
+/// - 後: 0 か呼んだスレッドの番号なら米国の配列の HKL @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_keyboard_layout(win: &mut Windows, _: &mut Env<'_>, at: At, [thread]: [u32; 1]) -> Result<Reply, End> {
@@ -52,7 +52,7 @@ fn get_keyboard_layout(win: &mut Windows, _: &mut Env<'_>, at: At, [thread]: [u3
 /// # 契約
 /// - 前: なし
 /// - 拒む: 書けない場所は `Unsupported`
-/// - 後: 米国の配列の名前 "00000409" を書いて TRUE @test(the_default_host_matches_windows)
+/// - 後: 米国の配列の名前 "00000409" を書いて TRUE @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_keyboard_layout_name_a(win: &mut Windows, env: &mut Env<'_>, _: At, [out]: [u32; 1]) -> Result<Reply, End> {
@@ -63,7 +63,7 @@ fn get_keyboard_layout_name_a(win: &mut Windows, env: &mut Env<'_>, _: At, [out]
 /// # 契約
 /// - 前: なし
 /// - 拒む: 米国の配列でない名前、読めない名前、KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印は `Unsupported`
-/// - 後: 米国の配列の HKL。最後のエラーを 0 にする @test(the_default_host_matches_windows)
+/// - 後: 米国の配列の HKL。最後のエラーを 0 にする @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
 fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, flags]: [u32; 2]) -> Result<Reply, End> {
@@ -83,7 +83,7 @@ fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, f
 /// # 契約
 /// - 前: なし
 /// - 拒む: 書けない場所は `Unsupported`
-/// - 後: 呼んだスレッドの同期のキーの状態 (待ち行列が無ければ [`QUEUELESS`]) の 256 バイトを書いて TRUE @test(the_default_host_matches_windows)
+/// - 後: 呼んだスレッドの同期のキーの状態 (待ち行列が無ければ [`QUEUELESS`]) の 256 バイトを書いて TRUE @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_keyboard_state(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
@@ -100,7 +100,7 @@ const QUEUELESS: [u8; 5] = [0x02, 0xF0, 0xF3, 0xF6, 0xFB];
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: [`QUEUELESS`] の仮想キーだけ切り替えの印 (1)、他は 0 の 256 バイト @test(the_default_host_matches_windows)
+/// - 後: [`QUEUELESS`] の仮想キーだけ切り替えの印 (1)、他は 0 の 256 バイト @test(sake::keyboard keyboard::the_default_host_matches_windows)
 fn queueless() -> [u8; 256] {
     let mut bytes = [0; 256];
     for vk in QUEUELESS {
@@ -128,7 +128,7 @@ fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 0 から 3 でない種類、米国の配列でない HKL は `Unsupported`
-/// - 後: 米国の配列の対応 (無ければ 0) @test(the_default_host_matches_windows)
+/// - 後: 米国の配列の対応 (無ければ 0) @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn map_virtual_key_ex_a(_: &mut Windows, _: &mut Env<'_>, _: At, [code, kind, hkl]: [u32; 3]) -> Result<Reply, End> {
@@ -171,7 +171,7 @@ fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, bytes: &[u
 /// # 契約
 /// - 前: なし
 /// - 拒む: メニューの印、256 以上の仮想キー、読めない状態、書けない場所、米国の配列でない HKL は `Unsupported`
-/// - 後: 押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキーか文字にならなければ何も書かずに 0 @test(the_default_host_matches_windows)
+/// - 後: 押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキーか文字にならなければ何も書かずに 0 @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 状態を読むか書く途中で止まる
 fn to_ascii_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [vk, scan, state, out, flags, hkl]: [u32; 6]) -> Result<Reply, End> {
@@ -188,7 +188,7 @@ fn to_ascii_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [vk, scan, state, ou
 /// # 契約
 /// - 前: なし
 /// - 拒む: 印、長さが 0 か 256 を超える場所、256 以上の仮想キー、読めない状態、書けない場所は `Unsupported`
-/// - 後: 場所の全てを 0 にし、押したキーが文字になれば UTF-16 の一文字を先頭に書いて 1、離したキーか文字にならなければ 0 @test(the_default_host_matches_windows)
+/// - 後: 場所の全てを 0 にし、押したキーが文字になれば UTF-16 の一文字を先頭に書いて 1、離したキーか文字にならなければ 0 @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 状態を読むか書く途中で止まる
 fn to_unicode(win: &mut Windows, env: &mut Env<'_>, _: At, [vk, scan, state, out, len, flags]: [u32; 6]) -> Result<Reply, End> {

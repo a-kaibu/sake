@@ -168,7 +168,7 @@ impl Env<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メモリの経路そのものが壊れれば `Broken` @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: `access` をそのプロセスのメモリで行った結果 @test(the_default_host_matches_windows)
+    /// - 後: `access` をそのプロセスのメモリで行った結果 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
     pub fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
@@ -185,7 +185,7 @@ impl Env<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源 @test(the_default_host_matches_windows)
+    /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel, self.region
     /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)
@@ -211,7 +211,7 @@ impl Env<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: 空いている範囲を内容の無い予約にする。できなければその資源 @test(the_default_host_matches_windows)
+    /// - 後: 空いている範囲を内容の無い予約にする。できなければその資源 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 変えうる self.backings, self.kernel — 予約の途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
     pub fn reserve(&mut self, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
@@ -491,11 +491,11 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 入口の無いイメージ、読めない DLL、扱わない import、資源が尽きるか kome の失敗なら `End` @test(the_default_host_matches_windows)
+    /// - 拒む: 入口の無いイメージ、読めない DLL、扱わない import、資源が尽きるか kome の失敗なら `End` @test(sake::image image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     /// - 後: 32 ビットのプロセスを作り、利用者の使えない範囲を予約で塞ぎ、イメージと DLL を置いて import を結び、プロセスの環境を整えて、最初のスレッドを (TLS と DllMain の知らせを先に) 実行待ちにした Windows @test(the_command_runs_headless_like_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(the_default_host_matches_windows)
+    /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::image image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     pub fn start(env: &mut Env<'_>, mut image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
@@ -600,7 +600,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: このプロセス @test(the_default_host_matches_windows)
+    /// - 後: このプロセス @test(sake::process process::the_default_host_matches_windows)
     #[must_use]
     pub const fn process(&self) -> ProcessId {
         self.process
@@ -611,7 +611,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 終了していなければ `None`
-    /// - 後: プロセスの終了コード @test(the_default_host_matches_windows)
+    /// - 後: プロセスの終了コード @test(sake::process process::the_default_host_matches_windows)
     #[must_use]
     pub const fn exit_code(&self) -> Option<u32> {
         self.exit
@@ -622,7 +622,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 例外で終わっていなければ `None`
-    /// - 後: プロセスを終わらせた、処理されなかった例外 @test(the_default_host_matches_windows)
+    /// - 後: プロセスを終わらせた、処理されなかった例外 @test(sake::seh seh::the_unhandled_seh_scenarios_match_windows)
     #[must_use]
     pub const fn exception(&self) -> Option<Exception> {
         self.exception
@@ -653,7 +653,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 無いスレッドなら `None`
-    /// - 後: スレッドの CPU の状態 @test(the_default_host_matches_windows)
+    /// - 後: スレッドの CPU の状態 @test(sake::frame frame::the_default_host_matches_windows)
     #[must_use]
     pub fn cpu(&self, thread: ThreadId) -> Option<Cpu> {
         self.threads.get(&thread).map(|state| state.cpu)
@@ -663,10 +663,10 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 無いスレッドなら内部の不変条件の違反 @test(the_default_host_matches_windows)
-    /// - 後: スレッドの CPU の状態を `cpu` にする @test(the_default_host_matches_windows)
+    /// - 拒む: 無いスレッドなら内部の不変条件の違反 @test(sake::frame frame::the_default_host_matches_windows)
+    /// - 後: スレッドの CPU の状態を `cpu` にする @test(sake::frame frame::the_default_host_matches_windows)
     /// - 変える: self.threads
-    /// - 失敗: 何も変えない @test(the_default_host_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::frame frame::the_default_host_matches_windows)
     pub fn set_cpu(&mut self, thread: ThreadId, cpu: Cpu) -> Result<(), End> {
         self.threads.get_mut(&thread).ok_or(state("実行したスレッドの状態が無い"))?.cpu = cpu;
         Ok(())

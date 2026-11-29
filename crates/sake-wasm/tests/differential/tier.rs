@@ -215,3 +215,29 @@ fn a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks() {
     assert_eq!((after.reg(Reg::Eax), after.reg(Reg::Edx)), (118, 119));
     assert!(translator.stats().optimized_steps > 50, "最適化の段が実行した命令が {} 個", translator.stats().optimized_steps);
 }
+
+/// `imul eax, ecx; inc eax; dec ecx; jnz 先頭; hlt` を 10 回: IMUL だけの基本の段のブロックと、続く
+/// `inc`・`dec`・`jnz` の最適化の段のブロックが、一回の呼び出しの中でつながって交互に走る。最適化の段の
+/// 命令の数は、実行したブロックの段で数えて 1 周 3 個、10 周で 30 個 (呼び出しを始めたブロックの段で
+/// まとめて数えない。レビュー c874c9f §1.5)。
+#[test]
+fn a_loop_mixing_tiers_counts_each_block_in_its_own_tier() {
+    let (ram, mut cpu) = program(&[0x0F, 0xAF, 0xC1, 0x40, 0x49, 0x75, 0xF9, 0xF4]);
+    cpu.set_reg(Reg::Ecx, 10);
+    cpu.set_reg(Reg::Eax, 3);
+    let mut translator = eager();
+    // 一度目で段が上がる。二度目は全てのブロックが置かれた後の一回の実行。
+    for round in 0..2 {
+        let before = translator.stats();
+        let (got, _) = same_for(&mut translator, &ram, cpu, None, 1000);
+        let after = translator.stats();
+        let optimized = after.optimized_steps - before.optimized_steps;
+        let compiled = after.compiled - before.compiled;
+        let interpreted = after.interpreted - before.interpreted;
+        assert_eq!(compiled + interpreted, got.steps, "{round}: {after:?}");
+        assert!(optimized <= compiled, "{round}: {after:?}");
+        if round == 1 {
+            assert_eq!((compiled, interpreted, optimized), (40, 0, 30), "{after:?}");
+        }
+    }
+}

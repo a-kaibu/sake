@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis, arch, tier, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -31,6 +31,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.append(VM_RS, &["use std::{f", "s, io};"].concat()),
             |repo| repo.append("crates/sake-cpu/src/exec.rs", &["fn out() { let _ = std::io::std", "out(); }"].concat()),
             |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/host/native.rs\", \"src/main.rs\"]", "host_io = [\"build.rs\", \"src/main.rs\"]")),
+            arch::printing, arch::aliased_std, arch::extern_std, arch::inside_macro, arch::glob_io,
         ],
     },
     Rule {
@@ -42,17 +43,14 @@ pub const RULES: &[Rule] = &[
             |repo| repo.append("crates/sake/src/run.rs", &["use std::{ti", "me::Instant};"].concat()),
             |repo| repo.append("crates/sake/src/run.rs", &["use std::{\n    collections::BTreeMap,\n    ti", "me::{Duration as D, Instant},\n};"].concat()),
             |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("real_time = [\"src/host/native.rs\"]", "real_time = [\"src/host/gone.rs\"]")),
+            arch::aliased_time,
         ],
     },
     Rule {
         id: "ARCH004-mutable-globals",
         about: "可変な大域の状態 (static mut、内部可変の static、thread_local) を持たない",
         check: arch::mutable_globals,
-        breaks: &[
-            |repo| repo.append("crates/sake/src/run.rs", &["static mut ", "COUNT: u32 = 0;"].concat()),
-            |repo| repo.append("crates/sake-cpu/src/exec.rs", &["static SEEN: core::sync::atomic::Ato", "micU32 = core::sync::atomic::AtomicU32::new(0);"].concat()),
-            |repo| repo.append("crates/sake/src/win/mod.rs", &["thread_", "local! { static X: u32 = 0; }"].concat()),
-        ],
+        breaks: &arch::GLOBAL_BREAKS,
     },
     Rule {
         id: "ARCH005-unsafe",
@@ -81,6 +79,7 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace("pub const KOME_REVISION: &str = \"", "pub const KOME_REVISION: &str = \"0")),
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace(&[" build {BU", "ILD}"].concat(), "")),
+            replay::no_crt_bytes, replay::no_build_dir, replay::no_build_rs, replay::no_crt_sources,
             |repo| repo.edit(replay::BUILD_RS, |text| text.replace(&["rerun-if-changed={}\", cra", "tes.display()"].concat(), "rerun-if-changed={}\", manifest.display()")),
             |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, steps: u64);", "    fn ran(&mut self, steps: u64) {\n        let _ = steps;\n    }")),
         ],
@@ -107,7 +106,7 @@ pub const RULES: &[Rule] = &[
         id: "run-lifetime",
         about: "実行の識別はホストが実行ごとに出し (固定の InstanceId を作らない)、どの終わり方でもホストの資源を返す",
         check: crate::lifetime::run_lifetime,
-        breaks: &[crate::lifetime::fixed_instance, crate::lifetime::stop_without_release, crate::lifetime::exit_without_release],
+        breaks: &[crate::lifetime::fixed_instance, crate::lifetime::stop_without_release, crate::lifetime::exit_without_release, crate::lifetime::release_in_comment, crate::lifetime::aliased_instance, crate::lifetime::release_in_string],
     },
     Rule {
         id: "user-default",
@@ -156,6 +155,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(node::BENCH, |text| text.replace(&["\"speed", "ups\": ["].concat(), "\"ratios\": [")),
         ],
     },
+    Rule { id: "tier-steps", about: tier::ABOUT, check: tier::tier_steps, breaks: &[tier::by_first_block, tier::add_assign_steps, tier::optimized_exit_uncounted] },
     Rule {
         id: "jit-store",
         about: "訳したコードの書き込みは書き換えの検出を通り、実行器は store の結果を Stored::of で作る",
@@ -365,11 +365,12 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "no-local-allow",
-        about: "その場で lint を黙らせない (allow / expect 属性を書かない)",
+        about: "その場で lint を黙らせない (allow / expect 属性を、cfg_attr の中にもマクロの中にも書かない)",
         check: lints::no_local_allow,
         breaks: &[
             |repo| repo.append(API_RS, &format!("{}(dead_code)]\nfn unused() {{}}", ["#[al", "low"].concat())),
             |repo| repo.append("crates/sake-cpu/src/lib.rs", &format!("{}(clippy::all)]", ["#![ex", "pect"].concat())),
+            lints::conditional_allow, lints::allow_in_macro,
         ],
     },
     Rule {

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use crate::doc::{self, Spanned};
-use crate::{Repo, Report};
+use crate::{Repo, Report, syntax};
 
 pub const ARCHITECTURE: &str = "architecture.toml";
 
@@ -71,69 +71,6 @@ pub fn code_lines(text: &str) -> impl Iterator<Item = (usize, String)> + '_ {
     text.lines().enumerate().map(|(at, line)| (at.saturating_add(1), strip(line)))
 }
 
-/// `use` の木を広げた道筋 (行番号は `use` の始まりの行)。`use std::{fs, time::Instant};` は
-/// `std::fs` と `std::time::Instant` になる (道筋の中の空白と改行は除く)。
-pub fn used_paths(text: &str) -> Vec<(usize, String)> {
-    let mut found = Vec::new();
-    let mut pending: Option<(usize, String)> = None;
-    for (line, code) in code_lines(text) {
-        let trimmed = code.trim_start();
-        // 空白を除く前に ` as ` を印に変える (`Hasher` の中の as と区別する)。
-        let squeeze = |part: &str| part.replace(" as ", "@").split_whitespace().collect::<String>();
-        let (at, tree) = match pending.take() {
-            Some((at, mut tree)) => {
-                tree.push_str(&squeeze(trimmed));
-                (at, tree)
-            }
-            None => match ["use ", "pub use ", "pub(crate) use ", "pub(super) use "].iter().find_map(|prefix| trimmed.strip_prefix(prefix)) {
-                Some(rest) => (line, squeeze(rest)),
-                None => continue,
-            },
-        };
-        match tree.split_once(';') {
-            Some((whole, _)) => expand("", whole, &mut |path| found.push((at, path))),
-            None => pending = Some((at, tree)),
-        }
-    }
-    found
-}
-
-/// `prefix` の後の `tree` (`a::b`、`a::{b, c::d}`、`a@b` (`a as b`)) を広げる。
-fn expand(prefix: &str, tree: &str, out: &mut dyn FnMut(String)) {
-    let tree = tree.trim_start_matches("::");
-    match tree.find('{') {
-        Some(open) if tree.ends_with('}') => {
-            let head = format!("{prefix}{}", tree.get(..open).unwrap_or(""));
-            let inner = tree.get(open.saturating_add(1)..tree.len().saturating_sub(1)).unwrap_or("");
-            let mut depth = 0usize;
-            let mut from = 0usize;
-            for (at, c) in inner.char_indices() {
-                match c {
-                    '{' => depth = depth.saturating_add(1),
-                    '}' => depth = depth.saturating_sub(1),
-                    ',' if depth == 0 => {
-                        expand(&head, inner.get(from..at).unwrap_or(""), out);
-                        from = at.saturating_add(1);
-                    }
-                    _ => {}
-                }
-            }
-            expand(&head, inner.get(from..).unwrap_or(""), out);
-        }
-        Some(_) | None if tree.is_empty() => {}
-        Some(_) | None => {
-            let path = tree.split('@').next().unwrap_or(tree);
-            let path = if path == "self" { prefix.trim_end_matches("::").to_owned() } else { format!("{prefix}{path}") };
-            out(path);
-        }
-    }
-}
-
-/// 行と、use の木を広げた道筋。ホストの I/O と実時間の書き方は、どちらにも探す。
-fn facts(text: &str) -> impl Iterator<Item = (usize, String)> + '_ {
-    code_lines(text).chain(used_paths(text))
-}
-
 /// `//` から後と、`"..."` の中身を落とす。
 fn strip(line: &str) -> String {
     let mut out = String::new();
@@ -166,23 +103,24 @@ fn strip(line: &str) -> String {
 /// この規則のファイル (重複の検出の自己試験が表を写す)。
 pub(crate) const ARCH_RS: &str = "crates/sake-lint/src/arch.rs";
 
-/// ホストの I/O に触れる書き方。
-pub const HOST_IO: [&str; 9] =
-    ["std::fs", "std::net", "std::process", "std::env", "std::thread", "io::stdout", "io::stderr", "io::stdin", "File::"];
+/// ホストの I/O に触れる道筋 (別名を解いた道筋の、区切りごとの前置き)。
+pub const HOST_IO: [&str; 11] =
+    ["std::fs", "std::net", "std::process", "std::env", "std::thread", "std::io::stdout", "std::io::stderr", "std::io::stdin", "std::io::Stdout", "std::io::Stderr", "std::io::Stdin"];
 
-/// 実時間を読む書き方。
-pub const REAL_TIME: [&str; 4] = ["std::time", "SystemTime", "thread::sleep", "UNIX_EPOCH"];
+/// 標準出力・標準エラーへ書くマクロ。
+pub const HOST_IO_MACROS: [&str; 5] = ["print", "println", "eprint", "eprintln", "dbg"];
 
-/// 可変な大域の状態を作る書き方。
-pub fn mutable_global(code: &str) -> bool {
-    let trimmed = code.trim_start().trim_start_matches("pub ").trim_start_matches("pub(crate) ");
-    if trimmed.starts_with("static mut ") || code.contains("thread_local!") {
-        return true;
-    }
-    trimmed.starts_with("static ")
-        && ["Mutex", "RwLock", "Cell<", "RefCell", "Atomic", "OnceLock", "LazyLock", "OnceCell"]
-            .iter()
-            .any(|kind| code.contains(kind))
+/// 実時間を読む道筋。
+pub const REAL_TIME: [&str; 2] = ["std::time", "std::thread::sleep"];
+
+/// 道筋 `patterns` (と、マクロ `macros`) に触れる所。行と、触れた道筋。
+fn touches(path: &str, text: &str, patterns: &[&str], macros: &[&str], report: &mut Report) -> Vec<(usize, String)> {
+    let Some(facts) = syntax::facts(path, text, report) else { return Vec::new() };
+    let mut found: Vec<(usize, String)> = facts.paths.into_iter().filter(|(_, used)| patterns.iter().any(|pattern| syntax::reaches(used, pattern))).collect();
+    found.extend(facts.macros.into_iter().filter(|(_, name)| name.rsplit("::").next().is_some_and(|last| macros.contains(&last))).map(|(line, name)| (line, format!("{name}!"))));
+    found.sort();
+    found.dedup_by_key(|(line, _)| *line);
+    found
 }
 
 /// ARCH001: 依存は表に書いたものだけ。どの crate も表にあり、表の component は全て実在する。
@@ -241,10 +179,8 @@ pub fn host_io(repo: &Repo, report: &mut Report) {
             if component.host_io.contains(&relative) {
                 continue;
             }
-            for (line, code) in facts(text) {
-                if let Some(found) = HOST_IO.iter().find(|pattern| code.contains(*pattern)) {
-                    report.add(path, line, format!("`{found}`: {} でホストの I/O に触れてよいのは {:?} だけ", component.name, component.host_io));
-                }
+            for (line, found) in touches(path, text, &HOST_IO, &HOST_IO_MACROS, report) {
+                report.add(path, line, format!("`{found}`: {} でホストの I/O に触れてよいのは {:?} だけ", component.name, component.host_io));
             }
         }
     }
@@ -258,10 +194,8 @@ pub fn real_time(repo: &Repo, report: &mut Report) {
             if component.real_time.contains(&relative) {
                 continue;
             }
-            for (line, code) in facts(text) {
-                if let Some(found) = REAL_TIME.iter().find(|pattern| code.contains(*pattern)) {
-                    report.add(path, line, format!("`{found}`: {} で実時間を読んでよいのは {:?} だけ", component.name, component.real_time));
-                }
+            for (line, found) in touches(path, text, &REAL_TIME, &[], report) {
+                report.add(path, line, format!("`{found}`: {} で実時間を読んでよいのは {:?} だけ", component.name, component.real_time));
             }
         }
     }
@@ -274,10 +208,8 @@ pub fn mutable_globals(repo: &Repo, report: &mut Report) {
             continue;
         }
         for (_, path, text) in sources(repo, &component) {
-            for (line, code) in code_lines(text) {
-                if mutable_global(&code) {
-                    report.add(path, line, format!("可変な大域の状態: {} は mutable_globals = false", component.name));
-                }
+            for line in syntax::facts(path, text, report).map(|facts| facts.globals).unwrap_or_default() {
+                report.add(path, line, format!("可変な大域の状態: {} は mutable_globals = false", component.name));
             }
         }
     }
@@ -298,13 +230,22 @@ pub fn unsafe_code(repo: &Repo, report: &mut Report) {
             report.add(&manifest_path, 1, format!("{}: unsafe = false なのに unsafe_code = \"forbid\" の表を使っていない", component.name));
         }
         for (_, path, text) in sources(repo, &component) {
-            for (line, code) in code_lines(text) {
-                if code.split(|c: char| !c.is_alphanumeric() && c != '_').any(|word| word == "unsafe") {
-                    report.add(path, line, format!("unsafe: {} は unsafe = false", component.name));
-                }
+            for line in unsafe_lines(path, text, report) {
+                report.add(path, line, format!("unsafe: {} は unsafe = false", component.name));
             }
         }
     }
+}
+
+/// `unsafe` の語の行 (コメントと文字列の中は数えない。マクロの中は数える)。
+pub fn unsafe_lines(path: &str, text: &str, report: &mut Report) -> Vec<usize> {
+    let mut words = Vec::new();
+    if let Some(stream) = syntax::tokens(path, text, report) {
+        syntax::words(stream, &mut words);
+    }
+    let mut lines: Vec<usize> = words.into_iter().filter(|(_, word)| word == "unsafe").map(|(line, _)| line).collect();
+    lines.dedup();
+    lines
 }
 
 /// 自己試験: 特定の環境だけの依存に、表に無い crate を足す。
@@ -323,4 +264,65 @@ pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 9] = [
     |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
     |repo| repo.append(ARCHITECTURE, "[component.ghost]\nabout = \"crate の無い component\"\ndependencies = []\nunsafe = false\nhost_io = []\nreal_time = []\nmutable_globals = false"),
     target_dependency,
+];
+
+/// 自己試験: 標準出力へ書くマクロ (`println!`)。
+pub(crate) fn printing(repo: &mut Repo) {
+    repo.append(crate::rules::VM_RS, "fn say() { println!(\"x\"); }\n");
+}
+
+/// 自己試験: std を別名で use してからファイルを読む。
+pub(crate) fn aliased_std(repo: &mut Repo) {
+    repo.append(crate::rules::VM_RS, "use std as platform;\nfn leak() { let _ = platform::fs::read(\"x\"); }\n");
+}
+
+/// 自己試験: extern crate の別名で環境変数を読む。
+pub(crate) fn extern_std(repo: &mut Repo) {
+    repo.append(crate::rules::VM_RS, "extern crate std as base;\nfn leak() { let _ = base::env::args(); }\n");
+}
+
+/// 自己試験: マクロの引数の中でファイルを読む。
+pub(crate) fn inside_macro(repo: &mut Repo) {
+    repo.append(crate::rules::VM_RS, "fn leak() { let _ = vec![std::fs::read(\"x\")]; }\n");
+}
+
+/// 自己試験: glob で std::io の全てを持ち込む。
+pub(crate) fn glob_io(repo: &mut Repo) {
+    repo.append(crate::rules::VM_RS, "use std::io::*;\n");
+}
+
+/// 自己試験: std を別名で use してから実時間を読む。
+pub(crate) fn aliased_time(repo: &mut Repo) {
+    repo.append("crates/sake/src/run.rs", "use std as platform;\nfn now() { let _ = platform::time::Instant::now(); }\n");
+}
+
+/// 自己試験: 型を次の行に書いた static。
+pub(crate) fn static_type_next_line(repo: &mut Repo) {
+    repo.append("crates/sake-cpu/src/exec.rs", "static SEEN:\n    core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);\n");
+}
+
+/// 自己試験: 内部可変の型を別名で use した static。
+pub(crate) fn aliased_atomic(repo: &mut Repo) {
+    repo.append("crates/sake-cpu/src/exec.rs", "use core::sync::atomic::AtomicU32 as Counter;\nstatic SEEN: Counter = Counter::new(0);\n");
+}
+
+/// 自己試験: 内部可変の型を型の別名に包んだ static。
+pub(crate) fn type_alias_cell(repo: &mut Repo) {
+    repo.append("crates/sake-cpu/src/exec.rs", "type Slot = core::sync::atomic::AtomicU32;\ntype Slots = [Slot; 2];\nstatic SEEN: Slots = [Slot::new(0), Slot::new(0)];\n");
+}
+
+/// 自己試験: 関数の中の static mut。
+pub(crate) fn nested_static(repo: &mut Repo) {
+    repo.append("crates/sake/src/run.rs", "fn count() -> u32 { static mut COUNT: u32 = 0; 0 }\n");
+}
+
+/// ARCH004 の壊し方。
+pub(crate) const GLOBAL_BREAKS: [fn(&mut Repo); 7] = [
+    |repo| repo.append("crates/sake/src/run.rs", "static mut COUNT: u32 = 0;"),
+    |repo| repo.append("crates/sake-cpu/src/exec.rs", "static SEEN: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);"),
+    |repo| repo.append("crates/sake/src/win/mod.rs", "thread_local! { static X: u32 = 0; }"),
+    static_type_next_line,
+    aliased_atomic,
+    type_alias_cell,
+    nested_static,
 ];

@@ -105,7 +105,7 @@ impl Pending {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 時刻 `at` の入力を、同じ時刻のものの後ろ (足した順) に足す @test(recorded_input_replays_the_same)
+    /// - 後: 時刻 `at` の入力を、同じ時刻のものの後ろ (足した順) に足す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self
     pub fn add(&mut self, at: Instant, event: InputEvent) {
         let index = self.0.partition_point(|(due, _)| *due <= at);
@@ -117,7 +117,7 @@ impl Pending {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 時刻 `now` までに届いた入力が無ければ `None` で何も変えない
-    /// - 後: 時刻 `now` までに届いた一番早い入力を取り出す @test(recorded_input_replays_the_same)
+    /// - 後: 時刻 `now` までに届いた一番早い入力を取り出す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self
     /// - 失敗: 何も変えない @test(a_host_without_input_gives_the_golden_run)
     pub fn take(&mut self, now: Instant) -> Option<InputEvent> {
@@ -129,7 +129,7 @@ impl Pending {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 入力が無ければ `None`
-    /// - 後: 次の入力が届く時刻 @test(recorded_input_replays_the_same)
+    /// - 後: 次の入力が届く時刻 @test(sake::input input::recorded_input_replays_the_same)
     #[must_use]
     pub fn next_due(&self) -> Option<Instant> {
         self.0.front().map(|(due, _)| *due)
@@ -139,7 +139,7 @@ impl Pending {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: まだ届けていない入力の数 @test(recorded_input_replays_the_same)
+    /// - 後: まだ届けていない入力の数 @test(sake::input input::recorded_input_replays_the_same)
     #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
@@ -149,7 +149,7 @@ impl Pending {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: まだ届けていない入力が無いか @test(recorded_input_replays_the_same)
+    /// - 後: まだ届けていない入力が無いか @test(sake::input input::recorded_input_replays_the_same)
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -159,7 +159,7 @@ impl Pending {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 届く順 (時刻の順、同じ時刻は足した順) の入力 @test(recorded_input_replays_the_same)
+    /// - 後: 届く順 (時刻の順、同じ時刻は足した順) の入力 @test(sake::input input::recorded_input_replays_the_same)
     pub fn iter(&self) -> impl Iterator<Item = &(Instant, InputEvent)> {
         self.0.iter()
     }

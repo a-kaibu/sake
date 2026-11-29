@@ -106,7 +106,7 @@ pub(crate) enum Next {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 参照の実行器で、終わるまで実行した結果 (終わり方・命令の数・時刻・ゲストの最大の量) @test(the_default_host_matches_windows)
+/// - 後: 参照の実行器で、終わるまで実行した結果 (終わり方・命令の数・時刻・ゲストの最大の量) @test(sake::headless the_default_host_matches_windows)
 /// - 変える: host
 pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
     run_with(host, &mut Reference, exe, options)
@@ -116,7 +116,7 @@ pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 起動し、終わるまで区切らずに回し、終わり方に依らずホストの資源を返してから結果を返す @test(the_default_host_matches_windows)
+/// - 後: 起動し、終わるまで区切らずに回し、終わり方に依らずホストの資源を返してから結果を返す @test(sake::headless the_default_host_matches_windows)
 /// - 変える: executor, host
 /// - 順序: 終えてからホストの資源を返し、出力を渡してから結果を返す @test(a_host_failure_and_a_hang_return_every_host_file)
 pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
@@ -137,7 +137,7 @@ pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `executor` で、終わるまで実行した結果 @test(the_default_host_matches_windows)
+/// - 後: `executor` で、終わるまで実行した結果 @test(sake::headless the_default_host_matches_windows)
 /// - 変える: executor, host
 pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8], options: Options) -> Outcome {
     run_program(host, executor, Program::exe(exe), options)
@@ -165,7 +165,7 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK、非正規化数の相手は STATUS_FLOAT_INVALID_OPERATION)。待つ例外が無ければ不正確と同じ @test(the_default_host_matches_windows)
+/// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK、非正規化数の相手は STATUS_FLOAT_INVALID_OPERATION)。待つ例外が無ければ不正確と同じ @test(sake::x87 x87::the_default_host_matches_windows)
 fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
     if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {

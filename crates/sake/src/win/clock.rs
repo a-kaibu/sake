@@ -45,7 +45,7 @@ const MONTH_DAYS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めなければアクセス違反の返事
-/// - 後: `addr` の 8 バイト (リトルエンディアン) @test(the_default_host_matches_windows)
+/// - 後: `addr` の 8 バイト (リトルエンディアン) @test(sake::clock clock::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読む途中で止まる
 fn read_file_time(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<u64, Reply>, End> {
@@ -61,7 +61,7 @@ fn read_file_time(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` へホストの壁時計 (1601 年からの 100 ナノ秒、UTC) を書く。書けなければアクセス違反。最後のエラーは変えない @test(the_default_host_matches_windows)
+/// - 後: `out` へホストの壁時計 (1601 年からの 100 ナノ秒、UTC) を書く。書けなければアクセス違反。最後のエラーは変えない @test(sake::clock clock::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 書く途中で止まる
 fn get_system_time_as_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
@@ -74,7 +74,7 @@ fn get_system_time_as_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [o
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` の Bias へホストのずれ (UTC - 地方時、分)、名前と日付と他のずれは 0 を書き、TIME_ZONE_ID_UNKNOWN を返し、最後のエラーを 0 にする。書けなければアクセス違反 @test(the_default_host_matches_windows)
+/// - 後: `out` の Bias へホストのずれ (UTC - 地方時、分)、名前と日付と他のずれは 0 を書き、TIME_ZONE_ID_UNKNOWN を返し、最後のエラーを 0 にする。書けなければアクセス違反 @test(sake::clock clock::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 書く途中で止まる
 fn get_time_zone_information(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
@@ -95,7 +95,7 @@ fn get_time_zone_information(win: &mut Windows, env: &mut Env<'_>, at: At, [out]
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` へ `input` からホストの今のずれ (分) を引いた値を書いて TRUE (64 ビットで回る)。読めないか書けなければアクセス違反。最後のエラーは変えない @test(the_default_host_matches_windows)
+/// - 後: `out` へ `input` からホストの今のずれ (分) を引いた値を書いて TRUE (64 ビットで回る)。読めないか書けなければアクセス違反。最後のエラーは変えない @test(sake::clock clock::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 書く途中で止まる
 fn file_time_to_local_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input, out]: [u32; 2]) -> Result<Reply, End> {
@@ -112,7 +112,7 @@ fn file_time_to_local_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [i
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: グレゴリオ暦の (年、月、日) @test(the_default_host_matches_windows)
+/// - 後: グレゴリオ暦の (年、月、日) @test(sake::clock clock::the_default_host_matches_windows)
 fn civil(days: u64) -> (u64, u64, u64) {
     let (cycles, rest) = (days / DAYS_400, days % DAYS_400);
     // 400 年の最後の日 (閏年の 12 月 31 日) は 4 つ目の 100 年に入る。
@@ -143,7 +143,7 @@ fn civil(days: u64) -> (u64, u64, u64) {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `value` (16 ビットを超えれば 0xFFFF) のリトルエンディアンの 2 バイト @test(the_default_host_matches_windows)
+/// - 後: `value` (16 ビットを超えれば 0xFFFF) のリトルエンディアンの 2 バイト @test(sake::clock clock::the_default_host_matches_windows)
 fn field(value: u64) -> [u8; 2] {
     u16::try_from(value).unwrap_or(u16::MAX).to_le_bytes()
 }
@@ -153,7 +153,7 @@ fn field(value: u64) -> [u8; 2] {
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
-/// - 後: `input` が 0x7FFF_FFFF_FFFF_FFFF 以下なら `out` へ年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒を書いて TRUE、より大きければ FALSE と ERROR_INVALID_PARAMETER。読めないか書けなければアクセス違反 @test(the_default_host_matches_windows)
+/// - 後: `input` が 0x7FFF_FFFF_FFFF_FFFF 以下なら `out` へ年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒を書いて TRUE、より大きければ FALSE と ERROR_INVALID_PARAMETER。読めないか書けなければアクセス違反 @test(sake::clock clock::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 書く途中で止まる
 fn file_time_to_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input, out]: [u32; 2]) -> Result<Reply, End> {

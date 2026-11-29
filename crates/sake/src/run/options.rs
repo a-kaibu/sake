@@ -32,7 +32,7 @@ impl CodePage {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 932 か 1252 @test(the_default_host_matches_windows)
+    /// - 後: 932 か 1252 @test(sake::acp acp::the_default_host_matches_windows)
     #[must_use]
     pub const fn number(self) -> u32 {
         match self {

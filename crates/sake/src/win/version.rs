@@ -24,7 +24,7 @@ const VERSION: [u32; 4] = [6, 2, 9200, 2];
 /// # 契約
 /// - 前: なし
 /// - 拒む: OSVERSIONINFOEXA、読めないか書けない場所は `Unsupported`
-/// - 後: 大きさが OSVERSIONINFOA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ) を書いて TRUE、他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(the_default_host_matches_windows)
+/// - 後: 大きさが OSVERSIONINFOA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ) を書いて TRUE、他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::version version::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {

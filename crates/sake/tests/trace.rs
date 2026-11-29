@@ -322,21 +322,36 @@ fn sources(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>)
     Ok(())
 }
 
+/// ビルドの識別は、実行結果に効く全てのファイル (各 crate の src・build script・Cargo.toml、
+/// C のランタイムのソース、固定した依存、コードページの表の元) を含み、その内容のハッシュである。
+/// 含めるべきファイルは、build.rs の選び方を写さずに、ディレクトリを見て数える (レビュー c874c9f §1.4)。
 #[test]
 fn the_build_identity_names_the_sources_it_was_built_from() {
     use sha2::{Digest, Sha256};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
-    // コードページの表を作る Windows 実機の出力と、それを読む build script も含める。
-    let mut files = vec!["Cargo.toml".to_owned(), "Cargo.lock".to_owned(), "guest/cp932.golden".to_owned(), "crates/sake/build/cp932.rs".to_owned()];
+    let listed: std::collections::BTreeSet<&str> = trace::BUILD_FILES.lines().collect();
+    let mut wanted = vec!["Cargo.toml".to_owned(), "Cargo.lock".to_owned(), "guest/cp932.golden".to_owned()];
+    sources(&root, &root.join("guest/crt"), &mut wanted).unwrap();
     for entry in std::fs::read_dir(root.join("crates")).unwrap() {
         let dir = entry.unwrap().path();
-        let name = dir.file_name().unwrap().to_str().unwrap().to_owned();
-        files.push(format!("crates/{name}/Cargo.toml"));
-        sources(&root, &dir.join("src"), &mut files).unwrap();
+        for file in ["Cargo.toml", "build.rs"] {
+            if dir.join(file).is_file() {
+                wanted.push(dir.join(file).strip_prefix(&root).unwrap().to_str().unwrap().replace('\\', "/"));
+            }
+        }
+        sources(&root, &dir.join("src"), &mut wanted).unwrap();
+        sources(&root, &dir.join("build"), &mut wanted).unwrap();
     }
-    files.sort();
+    // guest/crt の C が import する関数の表も、DLL の中身を決める。
+    for def in ["guest/kernel32.def", "guest/sake.def"] {
+        wanted.push(def.to_owned());
+    }
+    let missing: Vec<_> = wanted.iter().filter(|file| !listed.contains(file.as_str())).collect();
+    assert!(missing.is_empty(), "ビルドの識別に入っていない: {missing:?}");
+    assert!(listed.iter().any(|file| file.ends_with("/build.rs")) && listed.contains("guest/crt/msvcrt.c"));
+    // 識別は、一覧のファイルの内容のハッシュ。
     let mut hash = Sha256::new();
-    for file in &files {
+    for file in &listed {
         let bytes = std::fs::read(root.join(file)).unwrap();
         hash.update(file.as_bytes());
         hash.update([0]);
@@ -350,5 +365,40 @@ fn the_build_identity_names_the_sources_it_was_built_from() {
     let (_, recorded) = record(HEADLESS, Behavior::default(), Options::default());
     let mut other = recorded;
     other.header.runtime = trace::runtime().replace(trace::BUILD, &"0".repeat(64));
+    assert!(matches!(trace::replay(&other, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+    /// 組み込んだ C のランタイムの DLL のどのバイトが変わっても、ランタイムの識別が変わる (ソースのハッシュが同じでも、組み込みの DLL だけが違うランタイムを見分ける。レビュー c874c9f §1.4)。
+    #[test]
+    fn the_runtime_identity_changes_with_any_byte_of_the_embedded_crt(at in any::<prop::sample::Index>(), flip in 1u8..=255) {
+        let ours = trace::embedded(&sake_crt::RUNTIMES);
+        let named = format!(" crt {ours} ");
+        prop_assert!(trace::runtime().contains(&named));
+        let (name, bytes) = sake_crt::RUNTIMES[0];
+        let mut changed = bytes.to_vec();
+        let position = at.index(changed.len());
+        changed[position] ^= flip;
+        let theirs = trace::embedded(&[(name, &changed)]);
+        prop_assert_ne!(&theirs, &ours);
+        // 名前だけが違っても違う。
+        prop_assert_ne!(trace::embedded(&[("msvcr71.dll", bytes)]), ours);
+    }
+}
+
+/// 組み込んだ C のランタイムの DLL だけが違うランタイムの記録は、再生を断る。
+#[test]
+fn a_trace_of_another_embedded_crt_is_refused() {
+    let ours = trace::embedded(&sake_crt::RUNTIMES);
+    let (name, bytes) = sake_crt::RUNTIMES[0];
+    let mut changed = bytes.to_vec();
+    changed[0] ^= 1;
+    let theirs = trace::embedded(&[(name, &changed)]);
+    let (_, recorded) = record(HEADLESS, Behavior::default(), Options::default());
+    let mut other = recorded;
+    other.header.runtime = trace::runtime().replace(&ours, &theirs);
+    assert_ne!(other.header.runtime, trace::runtime());
     assert!(matches!(trace::replay(&other, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
 }

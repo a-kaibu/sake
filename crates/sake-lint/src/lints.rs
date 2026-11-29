@@ -60,12 +60,13 @@ pub(crate) fn rust_files(repo: &Repo) -> impl Iterator<Item = (&str, &str)> {
 }
 
 pub fn no_local_allow(repo: &Repo, report: &mut Report) {
-    let words = [["#[al", "low("].concat(), ["#![al", "low("].concat(), ["#[ex", "pect("].concat(), ["#![ex", "pect("].concat()];
     for (path, text) in rust_files(repo) {
-        for (at, line) in text.lines().enumerate() {
-            if words.iter().any(|word| line.contains(word.as_str())) {
-                report.add(path, at.saturating_add(1), "lint をその場で黙らせない。コードを直す");
-            }
+        let mut lines = Vec::new();
+        if let Some(stream) = crate::syntax::tokens(path, text, report) {
+            crate::syntax::silencing_attributes(stream, &mut lines);
+        }
+        for line in lines {
+            report.add(path, line, "lint をその場で黙らせない (cfg_attr の中も)。コードを直す");
         }
     }
 }
@@ -96,4 +97,14 @@ pub fn unsafe_entry(repo: &Repo, report: &mut Report) {
     if !text.contains("transmute(") {
         report.add(ORACLE_RS, 1, "oracle が機械語を呼ぶ所 (transmute) が無い");
     }
+}
+
+/// 自己試験: 条件付きの属性の中の allow。
+pub(crate) fn conditional_allow(repo: &mut Repo) {
+    repo.append(crate::apis::API_RS, "#[cfg_attr(test, derive(Debug), allow(dead_code))]\nstruct Unused;\n");
+}
+
+/// 自己試験: マクロの中の、条件付きの属性の中の expect。
+pub(crate) fn allow_in_macro(repo: &mut Repo) {
+    repo.append("crates/sake-cpu/src/lib.rs", "macro_rules! quiet { () => { #[cfg_attr(all(test, unix), expect(dead_code))] fn quiet() {} }; }\n");
 }

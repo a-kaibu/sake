@@ -47,7 +47,7 @@ impl Mutex {
     /// # 契約
     /// - 前: 合図を取った @caller
     /// - 拒む: なし
-    /// - 後: 持ち主は `me`、数は 1、捨てられた印は消え、印が立っていれば WAIT_ABANDONED、でなければ WAIT_OBJECT_0 @test(the_default_host_matches_windows)
+    /// - 後: 持ち主は `me`、数は 1、捨てられた印は消え、印が立っていれば WAIT_ABANDONED、でなければ WAIT_OBJECT_0 @test(sake::mutex mutex::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     fn take(&mut self, me: u32) -> u32 {
@@ -69,7 +69,7 @@ pub(super) struct Mutexes {
 /// # 契約
 /// - 前: なし
 /// - 拒む: セキュリティ属性と名前の指定は止める
-/// - 後: 持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドル。最後のエラーは 0 @test(the_default_host_matches_windows)
+/// - 後: 持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドル。最後のエラーは 0 @test(sake::mutex mutex::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図を作れなければ ERROR_NO_SYSTEM_RESOURCES と 0
 fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned, name]: [u32; 3]) -> Result<Reply, End> {
@@ -107,7 +107,7 @@ fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned
 /// # 契約
 /// - 前: なし
 /// - 拒む: 現在のプロセスとスレッドの疑似ハンドルは止める
-/// - 後: 持ち主なら数を一つ減らして TRUE (0 になれば持ち主を外して合図を 1 にする)。持ち主でなければ ERROR_NOT_OWNER、mutex でないハンドルは ERROR_INVALID_HANDLE で FALSE @test(the_default_host_matches_windows)
+/// - 後: 持ち主なら数を一つ減らして TRUE (0 になれば持ち主を外して合図を 1 にする)。持ち主でなければ ERROR_NOT_OWNER、mutex でないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::mutex mutex::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図を変えられなければ止まる
 fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
@@ -134,7 +134,7 @@ fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1
 /// # 契約
 /// - 前: `key` は開いているハンドルの mutex @caller
 /// - 拒む: mutex の状態が無ければ `state` の失敗、2^32 回重ねて持つことは止める
-/// - 後: 持ち主なら数を重ねて WAIT_OBJECT_0。合図を取れれば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED。取れなければ期限まで待つ。最後のエラーは変えない @test(the_default_host_matches_windows)
+/// - 後: 持ち主なら数を重ねて WAIT_OBJECT_0。合図を取れれば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED。取れなければ期限まで待つ。最後のエラーは変えない @test(sake::mutex mutex::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 待機を登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
 pub(super) fn wait(win: &mut Windows, env: &mut Env<'_>, at: At, key: MutexKey, deadline: Deadline) -> Result<Reply, End> {
@@ -165,7 +165,7 @@ pub(super) fn wait(win: &mut Windows, env: &mut Env<'_>, at: At, key: MutexKey, 
 /// # 契約
 /// - 前: `thread` は `key` の mutex を待っていた @caller
 /// - 拒む: 中断は状態の誤り
-/// - 後: 合図を取れば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED、時間切れなら WAIT_TIMEOUT @test(the_default_host_matches_windows)
+/// - 後: 合図を取れば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED、時間切れなら WAIT_TIMEOUT @test(sake::mutex mutex::the_default_host_matches_windows)
 /// - 変える: win
 /// - 失敗: 何も変えない
 pub(super) fn woken(win: &mut Windows, thread: ThreadId, key: MutexKey, outcome: WaitOutcome) -> Result<u32, End> {
@@ -186,7 +186,7 @@ pub(super) fn woken(win: &mut Windows, thread: ThreadId, key: MutexKey, outcome:
 /// # 契約
 /// - 前: なし
 /// - 拒む: 待つスレッドの数が 0 なら `state` の失敗
-/// - 後: `key` の mutex を待つスレッドの数が一つ減る @test(the_default_host_matches_windows)
+/// - 後: `key` の mutex を待つスレッドの数が一つ減る @test(sake::mutex mutex::the_default_host_matches_windows)
 /// - 変える: win
 /// - 失敗: 何も変えない
 pub(super) fn left_waiting(win: &mut Windows, key: MutexKey) -> Result<(), End> {
@@ -201,7 +201,7 @@ pub(super) fn left_waiting(win: &mut Windows, key: MutexKey) -> Result<(), End> 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 合図を変えられなければ止まる
-/// - 後: スレッド `id` が持っていた mutex は持ち主が無くなり、捨てられた印が立ち、`alive` なら合図が 1 になる @test(the_default_host_matches_windows)
+/// - 後: スレッド `id` が持っていた mutex は持ち主が無くなり、捨てられた印が立ち、`alive` なら合図が 1 になる @test(sake::mutex mutex::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図を変えられなければ途中で止まる
 pub(super) fn thread_exited(win: &mut Windows, env: &mut Env<'_>, id: u32, alive: bool) -> Result<(), End> {
@@ -221,7 +221,7 @@ pub(super) fn thread_exited(win: &mut Windows, env: &mut Env<'_>, id: u32, alive
 /// # 契約
 /// - 前: `key` のハンドルは表から外した @caller
 /// - 拒む: 待っているスレッドのある mutex を閉じることは止める
-/// - 後: mutex の状態と合図が無くなる @test(the_default_host_matches_windows)
+/// - 後: mutex の状態と合図が無くなる @test(sake::mutex mutex::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図を手放せなければ止まる
 pub(super) fn close(win: &mut Windows, env: &mut Env<'_>, key: MutexKey) -> Result<(), End> {

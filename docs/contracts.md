@@ -38,7 +38,7 @@ pub fn poll_effect(&mut self) -> Option<Effect> {
 
 | 印 | 指すもの |
 | --- | --- |
-| `@test(名前)` | 試験の関数 (property test と決定的シミュレーションを含む) |
+| `@test(名前)` | 試験の関数 (property test と決定的シミュレーションを含む)。同じ名前の試験が複数あれば (ゴールデンの `the_default_host_matches_windows` など)、名前だけでは指せず、走った試験の一覧 (docs/tests.txt) の行で一つを指す: `@test(sake::mutex mutex::the_default_host_matches_windows)` |
 | `@kani(名前)` | Kani の証明 |
 | `@lean(名前)` | Lean の定理 |
 | `@tla(モジュール:性質)` | TLA+ の定義 |

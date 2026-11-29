@@ -36,7 +36,7 @@ const INVALID_FILE_ATTRIBUTES: u32 = 0xFFFF_FFFF;
 /// # 契約
 /// - 前: なし
 /// - 拒む: その変更では起きない失敗と `Failed` は `None` (実行を止める)
-/// - 後: CreateDirectoryA は既にあれば ERROR_ALREADY_EXISTS。RemoveDirectoryA は空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY。DeleteFileA はディレクトリなら ERROR_ACCESS_DENIED。どれも、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、拒まれれば ERROR_ACCESS_DENIED @test(the_default_host_matches_windows)
+/// - 後: CreateDirectoryA は既にあれば ERROR_ALREADY_EXISTS。RemoveDirectoryA は空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY。DeleteFileA はディレクトリなら ERROR_ACCESS_DENIED。どれも、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、拒まれれば ERROR_ACCESS_DENIED @test(sake::folders folders::the_default_host_matches_windows)
 const fn guest_error(change: Change, error: StorageError) -> Option<WinError> {
     match (change, error) {
         (_, StorageError::NotFound) => Some(WinError::FILE_NOT_FOUND),
@@ -67,7 +67,7 @@ pub(crate) enum Named {
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(the_default_host_matches_windows)
+/// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Named, End> {
@@ -87,7 +87,7 @@ pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 名前のバイト。読めなければ呼び出し元のスレッドの access violation の答え @test(the_default_host_matches_windows)
+/// - 後: 名前のバイト。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — kome の失敗
 fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
@@ -108,7 +108,7 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: 
 /// # 契約
 /// - 前: なし
 /// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や `.`)、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
-/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(the_default_host_matches_windows)
+/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、開いているファイルを確かめてから記憶域で変える
@@ -142,7 +142,7 @@ fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name:
 /// # 契約
 /// - 前: なし
 /// - 拒む: セキュリティ属性の指定と、`change` の拒むもの
-/// - 後: `change` の CreateDirectory の答え @test(the_default_host_matches_windows)
+/// - 後: `change` の CreateDirectory の答え @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — `change` の失敗
 fn create_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, security]: [u32; 2]) -> Result<Reply, End> {
@@ -156,7 +156,7 @@ fn create_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, secur
 /// # 契約
 /// - 前: なし
 /// - 拒む: `change` の拒むもの
-/// - 後: `change` の RemoveDirectory の答え @test(the_default_host_matches_windows)
+/// - 後: `change` の RemoveDirectory の答え @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — `change` の失敗
 fn remove_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
@@ -166,7 +166,7 @@ fn remove_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: `change` の拒むもの
-/// - 後: `change` の RemoveFile の答え @test(the_default_host_matches_windows)
+/// - 後: `change` の RemoveFile の答え @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — `change` の失敗
 fn delete_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {

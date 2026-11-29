@@ -251,7 +251,7 @@ impl FakeHost {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 受けた転送の要求の数 @test(the_same_inputs_give_the_same_run)
+    /// - 後: 受けた転送の要求の数 @test(sake::headless the_same_inputs_give_the_same_run)
     #[must_use]
     pub const fn submitted(&self) -> u64 {
         self.submitted

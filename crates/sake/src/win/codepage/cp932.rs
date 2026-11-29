@@ -113,7 +113,7 @@ pub fn decode_one(first: u8, tail: &[u8], invalid: Invalid) -> Result<(u16, &[u8
 /// # 契約
 /// - 前: なし
 /// - 拒む: MB_COMPOSITE が分けない文字なら `None`
-/// - 後: 実機の MB_COMPOSITE が作る二つの文字 @test(the_default_host_matches_windows)
+/// - 後: 実機の MB_COMPOSITE が作る二つの文字 @test(sake::cp932 cp932::the_default_host_matches_windows)
 #[must_use]
 pub fn decompose(unit: u16) -> Option<[u16; 2]> {
     COMPOSITE.binary_search_by_key(&unit, |(key, _)| *key).ok().and_then(|at| COMPOSITE.get(at)).map(|(_, parts)| *parts)
@@ -123,7 +123,7 @@ pub fn decompose(unit: u16) -> Option<[u16; 2]> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 実機の IsDBCSLeadByteEx(932, byte) と同じ @test(the_default_host_matches_windows)
+/// - 後: 実機の IsDBCSLeadByteEx(932, byte) と同じ @test(sake::cp932 cp932::the_default_host_matches_windows)
 #[must_use]
 pub fn is_lead(byte: u8) -> bool {
     matches!(at(&SINGLE, byte), Single::Lead(_))

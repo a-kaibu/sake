@@ -241,5 +241,5 @@ pub(crate) fn storage_code(repo: &mut Repo) {
 
 /// 自己試験: 状態の記憶の大きさが食い違う。
 pub(crate) fn state_size(repo: &mut Repo) {
-    repo.edit(SAKE_MJS, |text| text.replace("const STATE_LEN = 108;", "const STATE_LEN = 100;"));
+    repo.edit(SAKE_MJS, |text| text.replace("const STATE_LEN = 120;", "const STATE_LEN = 108;"));
 }

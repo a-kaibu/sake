@@ -226,17 +226,49 @@ impl Header {
     }
 }
 
-/// このビルドの識別: ワークスペースのソースと固定した依存の SHA-256 (build.rs)。
+/// このビルドの識別: ワークスペースのソース、build script、C のランタイムのソースと固定した依存の SHA-256 (build.rs)。
 pub const BUILD: &str = env!("SAKE_BUILD");
 
-/// このランタイムの revision: 版、ビルドの識別、kome の revision。
+/// [`BUILD`] に含めたファイル (ワークスペースからの相対パス、一行に一つ、パスの順)。
+pub const BUILD_FILES: &str = include_str!(concat!(env!("OUT_DIR"), "/build-files.txt"));
+
+/// このランタイムの revision: 版、ビルドの識別、組み込んだ C のランタイムの DLL の識別、kome の revision。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: このランタイムの revision (版、ビルドの識別、kome の revision) @test(another_image_or_setting_or_runtime_is_refused)
+/// - 後: このランタイムの revision (版、ビルドの識別、組み込んだ C のランタイムの DLL のバイト列の識別 ([`embedded`])、kome の revision) @test(another_image_or_setting_or_runtime_is_refused) @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(a_trace_of_another_embedded_crt_is_refused)
 #[must_use]
 pub fn runtime() -> String {
-    format!("sake {} build {BUILD} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"))
+    format!("sake {} build {BUILD} crt {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"), embedded(&sake_crt::RUNTIMES))
+}
+
+/// 組み込む DLL (名前と中身) の識別: 名前の順に、名前、0、長さ (u64 の little endian)、中身の SHA-256。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 名前の順に並べた DLL の名前・長さ・中身の SHA-256 (16 進)。どれか一つのバイトか名前が違えば違う値 @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt)
+#[must_use]
+pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
+    let mut sorted = runtimes.to_vec();
+    sorted.sort();
+    let mut hasher = Sha256::new();
+    for (name, bytes) in sorted {
+        named_bytes(&mut hasher, name, bytes);
+    }
+    hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// 名前つきのバイト列を、名前、0、長さ (u64 の little endian)、中身の順にハッシュへ足す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `hasher` に名前・0・長さ・中身を足した @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(another_image_or_setting_or_runtime_is_refused)
+/// - 変える: hasher
+fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
+    hasher.update(name.as_bytes());
+    hasher.update([0u8]);
+    hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());
+    hasher.update(bytes);
 }
 
 /// 実行ファイルの SHA-256。
@@ -252,10 +284,7 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut libraries: Vec<_> = program.libraries.iter().map(|library| (library.name.to_ascii_lowercase(), library.bytes)).collect();
     libraries.sort();
     for (name, bytes) in libraries {
-        hasher.update(name.as_bytes());
-        hasher.update([0u8]);
-        hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());
-        hasher.update(bytes);
+        named_bytes(&mut hasher, &name, bytes);
     }
     // 既定の名前で引数の無い実行の値は、名前と引数を足さない値と同じ。
     if program.name != crate::run::DEFAULT_NAME || !program.arguments.get().is_empty() {

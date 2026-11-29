@@ -52,7 +52,7 @@ const TEXTS: [(u32, &str); 25] = [
 /// # 契約
 /// - 前: なし
 /// - 拒む: 文の無い番号なら `None`
-/// - 後: 番号の文 @test(the_default_host_matches_windows)
+/// - 後: 番号の文 @test(sake::wavetext wavetext::the_default_host_matches_windows)
 fn text_of(error: u32) -> Option<&'static str> {
     TEXTS.iter().find(|(code, _)| *code == error).map(|(_, text)| *text)
 }
@@ -60,7 +60,7 @@ fn text_of(error: u32) -> Option<&'static str> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR。書けなければ access violation @test(the_default_host_matches_windows)
+/// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR。書けなければ access violation @test(sake::wavetext wavetext::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn wave_out_get_error_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [error, text, size]: [u32; 3]) -> Result<Reply, End> {

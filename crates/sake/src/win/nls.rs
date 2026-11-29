@@ -44,7 +44,7 @@ const VALUES: [(u32, &str, &str); 9] = [
 /// # 契約
 /// - 前: なし
 /// - 拒む: 英語 (米国)・日本語 (日本)・既定でない地域、測っていない種類、数で返せない種類、書けない場所は `Unsupported`
-/// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 4 @test(the_default_host_matches_windows)
+/// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 4 @test(sake::nls nls::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind, out, len]: [u32; 4]) -> Result<Reply, End> {

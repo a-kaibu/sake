@@ -11,7 +11,7 @@ pub fn unsafe_outside(repo: &Repo, report: &mut Report) {
     let mut seen: BTreeSet<String> = BTreeSet::new();
     for (path, text) in repo.under("checks/", ".rs") {
         let Some(dir) = path.splitn(3, '/').take(2).reduce(|_, name| name).map(|name| format!("checks/{name}")) else { continue };
-        let uses = arch::code_lines(text).any(|(_, code)| code.split(|c: char| !c.is_alphanumeric() && c != '_').any(|word| word == "unsafe"));
+        let uses = !arch::unsafe_lines(path, text, report).is_empty();
         if !uses {
             continue;
         }

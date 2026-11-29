@@ -5,11 +5,15 @@ use super::*;
 impl Evidence {
     /// リポジトリから集める。`ledger` は不変条件の台帳、`verus` は Verus の一覧。
     #[must_use]
-    pub fn gather(repo: &Repo, ledger: &str, verus: &str) -> Evidence {
-        let mut found = Evidence::default();
+    pub fn gather(repo: &Repo, ledger: &str, verus: &str, tests: &str) -> Evidence {
+        let registry = repo.text(tests).lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_owned).collect();
+        let mut found = Evidence { registry, ..Evidence::default() };
         for (path, text) in repo.under("", "") {
             if path.ends_with(".rs") {
-                found.tests.extend(marked_fns(text, "#[test]"));
+                for name in marked_fns(text, "#[test]") {
+                    let count = found.tests.entry(name).or_insert(0);
+                    *count = count.saturating_add(1);
+                }
                 found.proofs.extend(marked_fns(text, "#[kani::proof]"));
             } else if path.ends_with(".lean") {
                 for word in ["theorem ", "lemma "] {
@@ -48,7 +52,7 @@ impl Evidence {
     pub(super) fn check(&self, kind: &str, arg: &str, key: Key, func: &Func, frames: &BTreeSet<String>) -> Result<(), String> {
         let known = |set: &BTreeSet<String>, what: &str| if set.contains(arg) { Ok(()) } else { Err(format!("{what} `{arg}` が無い")) };
         match kind {
-            "test" => known(&self.tests, "試験"),
+            "test" => self.test(arg),
             "kani" => known(&self.proofs, "Kani の証明"),
             "verus" => known(&self.verus, "Verus の一覧の関数"),
             "lean" => known(&self.lean, "Lean の定理"),
@@ -62,6 +66,24 @@ impl Evidence {
             "type" => Err("@type は「前」(型が守る呼ぶ側の責任) にだけ使う".to_owned()),
             "caller" => Err("@caller は「前」(確かめずに呼ぶ側に任せること) にだけ使う".to_owned()),
             other => Err(format!("知らない証拠の種類 @{other}")),
+        }
+    }
+}
+
+impl Evidence {
+    /// `@test(arg)` が一つの試験を指すか。`arg` は試験の関数の名前か、走った試験の一覧の行
+    /// (`crate::binary module::name`)。同じ名前の試験が複数あれば、名前だけでは指さない。
+    fn test(&self, arg: &str) -> Result<(), String> {
+        if arg.contains(' ') {
+            return if self.registry.contains(arg) { Ok(()) } else { Err(format!("走った試験の一覧に `{arg}` が無い")) };
+        }
+        match self.tests.get(arg).copied().unwrap_or(0) {
+            0 => Err(format!("試験 `{arg}` が無い")),
+            1 => Ok(()),
+            many => {
+                let named: Vec<&str> = self.registry.iter().filter(|line| line.ends_with(&format!("::{arg}")) || line.ends_with(&format!(" {arg}"))).take(3).map(String::as_str).collect();
+                Err(format!("試験 `{arg}` は {many} 個ある。走った試験の一覧の行 (crate・binary・module を含む) で一つを指す (例: {named:?})"))
+            }
         }
     }
 }
@@ -307,7 +329,7 @@ pub(super) fn check_places(func: &Func, funcs: &Funcs, places: &[Place], line: u
 pub fn check_all(repo: &Repo, files: &[(&str, &str)], setting: &Setting<'_>, report: &mut Report) {
     let pending = setting.pending;
     let funcs = Funcs::read(files.iter().copied(), report);
-    let evidence = Evidence::gather(repo, setting.ledger, setting.verus);
+    let evidence = Evidence::gather(repo, setting.ledger, setting.verus, setting.tests);
     let unique = funcs.unique_methods();
     let waiting: BTreeSet<&str> = repo.text(pending).lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#')).collect();
     for path in &waiting {
@@ -422,12 +444,16 @@ pub(crate) fn contracts(repo: &Repo, report: &mut Report) {
     }
     let demands = Demands { invariant_owners: &[], ordered_owners: &[] };
     let frames = BTreeSet::new();
-    let setting = Setting { ledger: LEDGER, verus: "", pending: CONTRACTS_PENDING, demands, frames: &frames };
+    let setting = Setting { ledger: LEDGER, verus: "", pending: CONTRACTS_PENDING, tests: crate::scope::TESTS_TXT, demands, frames: &frames };
     check_all(repo, &scope(repo), &setting, report);
 }
 
 /// 規則 contracts が検出しなければならない壊し方。
 pub const BREAKS: &[fn(&mut Repo)] = &[
+        // 49 個ある名前の試験を、名前だけで指す (どの試験が確かめるか決まらない)。
+        |repo| repo.edit("crates/sake/src/win/mutex.rs", |text| text.replacen("@test(sake::mutex mutex::the_default_host_matches_windows)", "@test(the_default_host_matches_windows)", 1)),
+        // 走った試験の一覧に無い行で指す (crate・binary・module のどれかが違う)。
+        |repo| repo.edit("crates/sake/src/win/mutex.rs", |text| text.replacen("@test(sake::mutex mutex::the_default_host_matches_windows)", "@test(sake::heap mutex::the_default_host_matches_windows)", 1)),
         // 一覧に無いファイルに、契約の無い関数を足す。
         |repo| repo.append("crates/sake-cpu/src/fresh.rs", "/// 足す。\nfn plus(a: u32) -> u32 { a }"),
         // 一覧に無いファイルを、まだ書き終えていないことにする。

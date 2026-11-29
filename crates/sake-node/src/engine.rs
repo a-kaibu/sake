@@ -264,6 +264,6 @@ impl Engine for JsEngine {
             return Err("V8 でブロックの実行が失敗した");
         }
         let returned = abi::decode(&state.0, cpu).ok_or("ブロックの状態の記憶が読めない")?;
-        Ok(Called { code: number, steps: returned.steps, trap: returned.trap, fault: FAULT.with(Cell::get), unlinked: UNLINKED.with(Cell::get) })
+        Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: FAULT.with(Cell::get), unlinked: UNLINKED.with(Cell::get) })
     }
 }

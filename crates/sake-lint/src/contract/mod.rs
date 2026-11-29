@@ -509,7 +509,10 @@ type Inferred = BTreeMap<(String, usize), Vec<Place>>;
 /// 証拠の印が指すものの一覧。
 #[derive(Debug, Default)]
 pub struct Evidence {
-    tests: BTreeSet<String>,
+    /// `#[test]` の関数の名前と、その名前の関数の数 (crate・試験の binary・module が違っても同じ名前なら数える)。
+    tests: BTreeMap<String, usize>,
+    /// 走った試験の名前の一覧 (`crate::binary module::name`、docs/tests.txt)。
+    registry: BTreeSet<String>,
     proofs: BTreeSet<String>,
     verus: BTreeSet<String>,
     lean: BTreeSet<String>,
@@ -535,6 +538,9 @@ pub struct Setting<'a> {
     pub verus: &'a str,
     /// まだ契約を書き終えていないファイルの一覧。
     pub pending: &'a str,
+    /// 走った試験の名前の一覧 (`crate::binary module::name` の行)。同じ名前の試験が複数あれば、
+    /// `@test(..)` はこの一覧の行で一つを指す。
+    pub tests: &'a str,
     /// どの条項を求めるか。
     pub demands: Demands<'a>,
     /// 操作ごとの変える範囲の検査が見る `Kernel` のメソッド。

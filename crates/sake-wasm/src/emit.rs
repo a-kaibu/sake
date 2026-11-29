@@ -727,7 +727,7 @@ pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
         body.push(Instruction::I32Store(at(offset, 2)));
     }
     let used = [Instruction::LocalGet(STEPS)];
-    add_steps(&mut body, &used);
+    add_steps(&mut body, Counter::All, &used);
     body.push(Instruction::LocalGet(CODE));
     body.push(Instruction::I32Const(Code::Next.number()));
     body.push(Instruction::I32Eq);
@@ -751,19 +751,33 @@ pub(crate) fn enter(body: &mut Body, start: u32) {
     body.push(Instruction::I32Store(at(abi::RUNNING, 2)));
 }
 
-/// 状態の記憶の [`abi::STEPS`] に、このブロックが実行した命令の数 (`used` が積む i64) を足す。
+/// 状態の記憶の、命令の数を数える欄。どのブロックも [`Counter::All`] へ足し、最適化の段のブロックは
+/// [`Counter::Optimized`] へも足す。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Counter {
+    /// 実行した全ての命令 ([`abi::STEPS`])。
+    All,
+    /// 最適化の段のブロックが実行した命令 ([`abi::OPTIMIZED_STEPS`])。
+    Optimized,
+}
+
+/// 状態の記憶の `counter` の欄に、このブロックが実行した命令の数 (`used` が積む i64) を足す。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 状態の記憶の STEPS に、`used` が積む命令の数を足す命令を足す
+/// - 後: 状態の記憶の `counter` の欄 (STEPS か OPTIMIZED_STEPS) に、`used` が積む命令の数を足す命令を足す @test(a_loop_mixing_tiers_counts_each_block_in_its_own_tier)
 /// - 変える: body.bytes, body.depth
-pub(crate) fn add_steps(body: &mut Body, used: &[Instruction<'static>]) {
+pub(crate) fn add_steps(body: &mut Body, counter: Counter, used: &[Instruction<'static>]) {
+    let offset = match counter {
+        Counter::All => abi::STEPS,
+        Counter::Optimized => abi::OPTIMIZED_STEPS,
+    };
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Const(0));
-    body.push(Instruction::I64Load(at(abi::STEPS, 3)));
+    body.push(Instruction::I64Load(at(offset, 3)));
     body.extend(used.iter().cloned());
     body.push(Instruction::I64Add);
-    body.push(Instruction::I64Store(at(abi::STEPS, 3)));
+    body.push(Instruction::I64Store(at(offset, 3)));
 }
 
 /// ブロックの終わりまで実行して抜けるところ (状態は記憶へ書いた後): 残りの実行量と次の EIP (局所変数

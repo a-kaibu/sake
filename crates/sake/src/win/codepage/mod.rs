@@ -73,7 +73,7 @@ include!(concat!(env!("OUT_DIR"), "/pages_table.rs"));
 /// # 契約
 /// - 前: なし
 /// - 拒む: CP_OEMCP・CP_MACCP と、実機で測っていない番号は `Unsupported`
-/// - 後: 932、測った他のコードページの CPINFO、無いと測った番号のどれか @test(the_default_host_matches_windows)
+/// - 後: 932、測った他のコードページの CPINFO、無いと測った番号のどれか @test(sake::cp932 cp932::the_default_host_matches_windows)
 fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
     let code_page = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
     if code_page == CP932 {
@@ -94,7 +94,7 @@ fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: `page` の拒むものと、測った 932 以外のコードページは `Unsupported`
-/// - 後: 932 なら真、実機に無いと測った番号なら偽 @test(the_default_host_matches_windows)
+/// - 後: 932 なら真、実機に無いと測った番号なら偽 @test(sake::cp932 cp932::the_default_host_matches_windows)
 fn convertible(api: &'static str, code_page: u32, acp: u32) -> Result<bool, End> {
     match page(api, code_page, acp)? {
         Page::Cp932 => Ok(true),
@@ -108,7 +108,7 @@ fn convertible(api: &'static str, code_page: u32, acp: u32) -> Result<bool, End>
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 実行の設定の既定の ANSI コードページ (932 か 1252) @test(the_default_host_matches_windows)
+/// - 後: 実行の設定の既定の ANSI コードページ (932 か 1252) @test(sake::acp acp::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_acp(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
@@ -127,7 +127,7 @@ enum Length {
 /// # 契約
 /// - 前: `value` は 0 でない @caller
 /// - 拒む: -1 より小さい長さは `Unsupported`
-/// - 後: -1 は終わりの 0 まで、正の数はその数 @test(the_default_host_matches_windows)
+/// - 後: -1 は終わりの 0 まで、正の数はその数 @test(sake::cp932 cp932::the_default_host_matches_windows)
 fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -1 => Ok(Length::Terminated),
@@ -165,7 +165,7 @@ pub(crate) struct Decoding {
 /// # 契約
 /// - 前: なし
 /// - 拒む: MB_COMPOSITE で分けた文字が、列の途中で入れ物の境目にかかるなら `None`
-/// - 後: 実機と同じ順 (入れ物が埋まって列が残れば次の文字を読む前に足りない、変換できない列で止まる) で書いた文字と止まった理由 @test(the_default_host_matches_windows)
+/// - 後: 実機と同じ順 (入れ物が埋まって列が残れば次の文字を読む前に足りない、変換できない列で止まる) で書いた文字と止まった理由 @test(sake::cp932 cp932::the_default_host_matches_windows)
 pub(crate) fn decode_into(bytes: &[u8], how: Decoding, capacity: Option<usize>) -> Option<Written> {
     let mut out = Vec::new();
     let mut rest = bytes;
@@ -199,7 +199,7 @@ pub(crate) fn decode_into(bytes: &[u8], how: Decoding, capacity: Option<usize>) 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない番地と、先頭のバイトで始まる既定の文字は `Unsupported`
-/// - 後: `at` が 0 なら CPINFO の既定の文字、それ以外なら `at` の最初のバイト @test(the_default_host_matches_windows)
+/// - 後: `at` が 0 なら CPINFO の既定の文字、それ以外なら `at` の最初のバイト @test(sake::cp932 cp932::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn default_byte(api: &'static str, win: &Windows, env: &mut Env<'_>, at: u32) -> Result<u8, End> {
@@ -224,7 +224,7 @@ fn default_byte(api: &'static str, win: &Windows, env: &mut Env<'_>, at: u32) ->
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 書いた (大きさを問うなら数えた) バイト、足りずに止まったか、書いた文字に既定の文字があったか @test(the_default_host_matches_windows)
+/// - 後: 書いた (大きさを問うなら数えた) バイト、足りずに止まったか、書いた文字に既定の文字があったか @test(sake::cp932 cp932::the_default_host_matches_windows)
 pub(crate) fn encode_into(units: &[u16], best_fit: bool, default: u8, capacity: Option<usize>) -> Filled {
     let mut filled = Filled { bytes: Vec::new(), short: false, used: false };
     for unit in units {
@@ -260,7 +260,7 @@ pub(crate) struct Filled {
 /// # 契約
 /// - 前: なし
 /// - 拒む: u32 に入らない数は `Unsupported`
-/// - 後: `written` を u32 にした値 @test(the_default_host_matches_windows)
+/// - 後: `written` を u32 にした値 @test(sake::cp932 cp932::the_default_host_matches_windows)
 fn count(api: &'static str, written: usize) -> Result<u32, End> {
     u32::try_from(written).map_err(|_| unsupported(api, "4 GiB を超える変換"))
 }
@@ -268,7 +268,7 @@ fn count(api: &'static str, written: usize) -> Result<u32, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の MultiByteToWideChar(932) と同じ値・最後のエラーコード・出力先の内容 @test(the_default_host_matches_windows)
+/// - 後: 実機の MultiByteToWideChar(932) と同じ値・最後のエラーコード・出力先の内容 @test(sake::cp932 cp932::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 出力先へ書いた後に書けないメモリに出会えば、書いた分を残して止める
 fn multi_byte_to_wide_char(
@@ -323,7 +323,7 @@ fn multi_byte_to_wide_char(
 /// # 契約
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の WideCharToMultiByte(932) と同じ値・最後のエラーコード・出力先と used の内容 @test(the_default_host_matches_windows)
+/// - 後: 実機の WideCharToMultiByte(932) と同じ値・最後のエラーコード・出力先と used の内容 @test(sake::cp932 cp932::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 出力先へ書いた後に used を書けなければ、書いた分を残して止める
 fn wide_char_to_multi_byte(
@@ -375,7 +375,7 @@ fn wide_char_to_multi_byte(
 /// # 契約
 /// - 前: なし
 /// - 拒む: 二つの範囲が重なれば `Unsupported`
-/// - 後: 重ならない @test(the_default_host_matches_windows)
+/// - 後: 重ならない @test(sake::cp932 cp932::the_default_host_matches_windows)
 fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_len: usize) -> Result<(), End> {
     let span = |start: u32, len: usize| (u64::from(start), u64::from(start).saturating_add(u64::try_from(len).unwrap_or(u64::MAX)));
     let ((a, b), (c, d)) = (span(input, input_len), span(output, output_len));
@@ -390,7 +390,7 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めなければ `Ok(None)`。kome の失敗は `End`
-/// - 後: `len` のバイト (-1 なら終わりの 0 を含む) @test(the_default_host_matches_windows)
+/// - 後: `len` のバイト (-1 なら終わりの 0 を含む) @test(sake::cp932 cp932::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
@@ -412,7 +412,7 @@ fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めなければ `Ok(None)`。kome の失敗は `End`
-/// - 後: `len` の UTF-16 (-1 なら終わりの 0 を含む) @test(the_default_host_matches_windows)
+/// - 後: `len` の UTF-16 (-1 なら終わりの 0 を含む) @test(sake::cp932 cp932::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
@@ -458,7 +458,7 @@ fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の IsDBCSLeadByteEx と同じ値と最後のエラーコード @test(the_default_host_matches_windows)
+/// - 後: 実機の IsDBCSLeadByteEx と同じ値と最後のエラーコード @test(sake::cp932 cp932::the_default_host_matches_windows) @test(sake::acp acp::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーコードを書いた後の kome の失敗
 fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, byte]: [u32; 2]) -> Result<Reply, End> {
@@ -477,7 +477,7 @@ fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page
 /// # 契約
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の GetCPInfo と同じ値・最後のエラーコード・CPINFO @test(the_default_host_matches_windows)
+/// - 後: 実機の GetCPInfo と同じ値・最後のエラーコード・CPINFO @test(sake::cp932 cp932::the_default_host_matches_windows) @test(sake::acp acp::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — CPINFO を書けなければ止める
 fn get_cp_info(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, info]: [u32; 2]) -> Result<Reply, End> {

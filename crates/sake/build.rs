@@ -1,6 +1,11 @@
-//! このビルドの識別 (`SAKE_BUILD`): ワークスペースの全ての crate のソース (`crates/*/src/` 以下と
-//! `crates/*/Cargo.toml`) と、ワークスペースの Cargo.toml・Cargo.lock (固定した依存) の SHA-256。
-//! 記録は自分を録ったビルドを名乗り、別のビルドでの再生を断る。
+//! このビルドの識別 (`SAKE_BUILD`): ワークスペースの全ての crate のソース (`crates/*/src/` 以下、
+//! `crates/*/Cargo.toml`、build script の `crates/*/build.rs` と `crates/*/build/` 以下) と、ゲストの
+//! C のランタイムのソース (`guest/crt/` 以下と、それが使う `guest/kernel32.def`・`guest/sake.def`)、
+//! ワークスペースの Cargo.toml・Cargo.lock (固定した依存) の SHA-256。記録は自分を録ったビルドを名乗り、
+//! 別のビルドでの再生を断る。組み込んだ C のランタイムの DLL のバイト列そのものは、ランタイムの識別
+//! (`trace::runtime`) が別に名乗る (ソースが同じでも道具が違えば DLL は違いうる)。
+//!
+//! 含めたファイルの一覧は `OUT_DIR/build-files.txt` に書く (試験が、取りこぼしが無いことを確かめる)。
 //!
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) も、Windows 実機の出力 guest/cp932.golden から作る
 //! (build/cp932.rs)。golden も識別のハッシュに含める。
@@ -29,14 +34,20 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::write(out.join("cp932_table.rs"), table)?;
     let pages = cp932::pages(&measured).map_err(|error| format!("{}: {error}", golden.display()))?;
     fs::write(out.join("pages_table.rs"), pages)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), manifest.join("build/cp932.rs")];
+    let guest = root.join("guest");
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();
         if !dir.is_dir() {
             continue;
         }
         files.push(dir.join("Cargo.toml"));
+        if dir.join("build.rs").is_file() {
+            files.push(dir.join("build.rs"));
+        }
         walk(&dir.join("src"), &mut files)?;
+        walk(&dir.join("build"), &mut files)?;
     }
     let mut named = Vec::with_capacity(files.len());
     for path in files {
@@ -54,11 +65,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let hex: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
     println!("cargo:rustc-env=SAKE_BUILD={hex}");
+    let listed: String = named.iter().map(|(relative, _)| format!("{relative}\n")).collect();
+    fs::write(out.join("build-files.txt"), listed)?;
     println!("cargo:rerun-if-changed={}", crates.display());
     println!("cargo:rerun-if-changed={}", root.join("Cargo.toml").display());
     println!("cargo:rerun-if-changed={}", root.join("Cargo.lock").display());
     println!("cargo:rerun-if-changed={}", golden.display());
     println!("cargo:rerun-if-changed={}", manifest.join("build").display());
+    println!("cargo:rerun-if-changed={}", guest.join("crt").display());
+    println!("cargo:rerun-if-changed={}", guest.join("kernel32.def").display());
+    println!("cargo:rerun-if-changed={}", guest.join("sake.def").display());
     Ok(())
 }
 

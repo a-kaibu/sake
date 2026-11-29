@@ -141,7 +141,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: プロセスを終えられなければ `End`
-    /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(the_default_host_matches_windows)
+    /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(sake::seh seh::the_unhandled_seh_scenarios_match_windows)
     /// - 変える: env, self.exception
     /// - 失敗: 変えうる self.exception — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
     pub(super) fn terminate(&mut self, env: &mut Env<'_>, record: Record) -> Result<(), End> {

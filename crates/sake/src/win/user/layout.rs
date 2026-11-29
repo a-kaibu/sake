@@ -56,7 +56,7 @@ impl Mapping {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 0 から 3 でなければ `None`
-    /// - 後: 種類 @test(the_default_host_matches_windows)
+    /// - 後: 種類 @test(sake::keyboard keyboard::the_default_host_matches_windows)
     #[must_use]
     pub fn from_code(code: u32) -> Option<Mapping> {
         match code {
@@ -76,7 +76,7 @@ const VK_CANCEL: u8 = 0x03;
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 仮想キーの走査コード、走査コードの仮想キー (左右を区別するか)、仮想キーの Shift の無い文字 (英字は大文字)。対応が無ければ 0 @test(the_default_host_matches_windows)
+/// - 後: 仮想キーの走査コード、走査コードの仮想キー (左右を区別するか)、仮想キーの Shift の無い文字 (英字は大文字)。対応が無ければ 0 @test(sake::keyboard keyboard::the_default_host_matches_windows)
 #[must_use]
 pub fn map(code: u32, mapping: Mapping) -> u32 {
     let Ok(code) = u8::try_from(code) else { return 0 };

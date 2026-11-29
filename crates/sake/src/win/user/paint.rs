@@ -36,7 +36,7 @@ pub const CS_OWNDC: u32 = 0x0020;
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC を作れなければ `Limit(Objects)`
-/// - 後: CS_OWNDC のクラスのウィンドウなら、描ける範囲を `system` にしたそのウィンドウの DC (選んだものと原点は前のまま)。他は `None` @test(the_default_host_matches_windows)
+/// - 後: CS_OWNDC のクラスのウィンドウなら、描ける範囲を `system` にしたそのウィンドウの DC (選んだものと原点は前のまま)。他は `None` @test(sake::owndc owndc::the_default_host_matches_windows)
 /// - 変える: win
 /// - 失敗: 変えうる win — DC を作った後で、その状態が無いと分かる
 fn own_dc(win: &mut Windows, hwnd: Hwnd, system: Region) -> Result<Option<Hgdi>, End> {
@@ -104,7 +104,7 @@ fn frame(window: &Window, hwnd: Hwnd, env: &Env<'_>) -> Option<Frame> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: hWnd が NULL なら画面の DC を作って返す。他はクライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(the_default_host_matches_windows)
+/// - 後: hWnd が NULL なら画面の DC を作って返す。他はクライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(sake::screen screen::the_default_host_matches_windows) @test(sake::owndc owndc::the_default_host_matches_windows)
 /// - 変える: win
 /// - 失敗: 変えうる win — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
 pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
@@ -128,7 +128,7 @@ pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1
 /// # 契約
 /// - 前: なし
 /// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC なら `End`
-/// - 後: 画面の DC (hWnd が NULL) なら消して TRUE。他は DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(the_default_host_matches_windows)
+/// - 後: 画面の DC (hWnd が NULL) なら消して TRUE。他は DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(sake::screen screen::the_default_host_matches_windows) @test(sake::owndc owndc::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる win — DC の覚えを消した後で、DC そのものが無いと分かる
 pub(super) fn release_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [hwnd, dc]: [u32; 2]) -> Result<Reply, End> {
@@ -246,7 +246,7 @@ pub(super) fn begin_paint_done(win: &mut Windows, env: &mut Env<'_>, painting: P
 /// # 契約
 /// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでない、または BeginPaint で得たそのウィンドウの DC でなければ `End`
-/// - 後: PAINTSTRUCT の DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さずに描ける範囲をクライアントの全体へ戻す。読めなければ access violation @test(the_default_host_matches_windows)
+/// - 後: PAINTSTRUCT の DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さずに描ける範囲をクライアントの全体へ戻す。読めなければ access violation @test(sake::owndc owndc::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — DC の覚えを消した後で、DC そのものが無いと分かる
 pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, paint]: [u32; 2]) -> Result<Reply, End> {

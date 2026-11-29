@@ -36,6 +36,7 @@ mod sections;
 mod testfloat;
 mod tls;
 mod lints;
+mod syntax;
 mod node;
 mod replay;
 mod rules;
@@ -46,6 +47,7 @@ mod ssa;
 mod ssa_ops;
 #[cfg(test)]
 mod tests;
+mod tier;
 mod typed;
 mod user;
 mod verified;

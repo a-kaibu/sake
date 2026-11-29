@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const STATE_LEN = 108;
+const STATE_LEN = 120;
 const SCRATCH = 64;
 const RUNNING = 96;
 const LINK_SLOTS = 256;

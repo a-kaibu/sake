@@ -49,7 +49,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 表に関数のある DLL `module` は読み込んだものになる @test(the_default_host_matches_windows)
+    /// - 後: 表に関数のある DLL `module` は読み込んだものになる @test(sake::dynamic dynamic::the_default_host_matches_windows)
     /// - 変える: self
     pub(super) fn imported_table(&mut self, module: &str) {
         let stem = module_stem(&compared(module)).to_owned();
@@ -63,7 +63,7 @@ impl Windows {
     /// # 契約
     /// - 前: `stem` は表に関数のある DLL の名前 @caller
     /// - 拒む: ページを置けなければ `Resource` の失敗
-    /// - 後: import に書かれたか読み込まれたままなら、その DLL のハンドル @test(the_default_host_matches_windows)
+    /// - 後: import に書かれたか読み込まれたままなら、その DLL のハンドル @test(sake::dynamic dynamic::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる env — ページを置く途中で止まる
     pub(super) fn table_handle(&mut self, env: &mut Env<'_>, stem: &str) -> Result<Option<u32>, End> {
@@ -85,7 +85,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: なし
-    /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(the_default_host_matches_windows)
+    /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::dynamic dynamic::the_default_host_matches_windows)
     fn table_named(&self, base: u32) -> Option<String> {
         self.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
     }
@@ -96,7 +96,7 @@ impl Windows {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 260 バイトを超える名前と ASCII でない名前は `Unsupported`
-/// - 後: 名前の文字列、読めなければアクセス違反の返事 @test(the_default_host_matches_windows)
+/// - 後: 名前の文字列、読めなければアクセス違反の返事 @test(sake::dynamic dynamic::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読む途中で止まる
 fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<String, Reply>, End> {
@@ -116,7 +116,7 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: 
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(the_default_host_matches_windows)
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::dynamic dynamic::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — ページを置くか最後のエラーを書く途中で止まる
 fn load_library_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
@@ -161,7 +161,7 @@ fn load_library_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]
 /// # 契約
 /// - 前: なし
 /// - 拒む: 表の DLL の状態が無ければ `state` の失敗
-/// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(the_default_host_matches_windows)
+/// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::dynamic dynamic::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
 fn free_library(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
@@ -184,7 +184,7 @@ fn free_library(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
 /// # 契約
 /// - 前: なし
 /// - 拒む: 実行ファイルの export と、表の DLL の序数は `Unsupported`
-/// - 後: ゲストの DLL は export の表の関数 (無ければ NULL と ERROR_PROC_NOT_FOUND)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(the_default_host_matches_windows)
+/// - 後: ゲストの DLL は export の表の関数 (無ければ NULL と ERROR_PROC_NOT_FOUND)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::dynamic dynamic::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
 fn get_proc_address(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, name]: [u32; 2]) -> Result<Reply, End> {

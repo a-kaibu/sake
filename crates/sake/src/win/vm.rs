@@ -58,7 +58,7 @@ impl PageProtect {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: kome の権限 @test(the_default_host_matches_windows)
+    /// - 後: kome の権限 @test(sake::headless the_default_host_matches_windows)
     #[must_use]
     pub const fn prot(self) -> Prot {
         match self {
@@ -279,7 +279,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 扱わない種類か権限か範囲なら `End`
-    /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(the_default_host_matches_windows)
+    /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
     /// - 変える: env, self.regions
     /// - 失敗: 変えうる env, self.regions — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     pub fn virtual_alloc(
@@ -373,7 +373,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 領域の途中からの長さ 0 の MEM_DECOMMIT、または外せなければ `End`
-    /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(the_default_host_matches_windows)
+    /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
     /// - 変える: env, self.regions
     /// - 失敗: 変えうる env, self.regions — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: u32, size: u32, kind: u32) -> Result<Result<(), WinError>, End> {

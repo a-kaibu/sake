@@ -339,6 +339,8 @@ pub struct Called {
     pub code: i32,
     /// 実行した命令の数。
     pub steps: u64,
+    /// そのうち、最適化の段のブロックが実行した命令の数 (つないだ先の段で数える)。
+    pub optimized_steps: u64,
     /// トラップの種類と値。
     pub trap: (i32, i32),
     /// 最後に失敗したメモリのアクセス。
@@ -377,7 +379,8 @@ pub struct Stats {
     pub flushes: u64,
     /// 最適化の段で作り直したブロックの数。
     pub optimized: u64,
-    /// 最適化の段のブロックが実行した命令の数 (`compiled` の内数)。
+    /// 最適化の段のブロックが実行した命令の数 (`compiled` の内数)。一回の呼び出しの中でつないだ
+    /// ブロックの段が混ざっても、命令を実行したブロックの段で数える。
     pub optimized_steps: u64,
     /// ブロックを呼んだ回数。
     pub calls: u64,
@@ -843,7 +846,6 @@ impl<E, M> Translator<E, M> {
             let Some(entry) = self.blocks.get_mut(&eip) else { continue };
             let first = !core::mem::replace(&mut entry.called, true);
             let module = &entry.module;
-            let optimized = entry.tier == Tier::Optimized;
             let code = Running { span: Span { start: entry.block.start, bytes: entry.block.bytes }, watch: entry.watch };
             let left = budget.saturating_sub(steps);
             // 初めての呼び出しだけ枠に入る (よく走るブロックの呼び出しごとに時計を読まない)。
@@ -859,14 +861,12 @@ impl<E, M> Translator<E, M> {
                 self.chain.clear();
                 bus.unwatch();
             }
-            if called.steps > left {
+            if called.steps > left || called.optimized_steps > called.steps {
                 return Err(Broken::Overrun);
             }
             steps = steps.saturating_add(called.steps);
             self.stats.compiled = self.stats.compiled.saturating_add(called.steps);
-            if optimized {
-                self.stats.optimized_steps = self.stats.optimized_steps.saturating_add(called.steps);
-            }
+            self.stats.optimized_steps = self.stats.optimized_steps.saturating_add(called.optimized_steps);
             // 走らせている間に自分の頁が書かれたブロックは、すぐ捨てる。
             if self.current(bus, eip, gate) {
                 self.count(bus, eip, gate, meter)?;

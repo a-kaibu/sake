@@ -30,7 +30,7 @@ impl Console {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `add` なら `handler` を並びの最後に足して true。外すなら、並びの最後から探した同じ関数を一つ除いて true、無ければ並びを変えずに false @test(the_default_host_matches_windows)
+    /// - 後: `add` なら `handler` を並びの最後に足して true。外すなら、並びの最後から探した同じ関数を一つ除いて true、無ければ並びを変えずに false @test(sake::signal signal::the_default_host_matches_windows)
     /// - 変える: self
     fn set(&mut self, handler: Va, add: bool) -> bool {
         if add {
@@ -52,7 +52,7 @@ impl Console {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 最後のエラーを書けなければ失敗
-/// - 後: NULL なら印を `add` にして TRUE。登録は TRUE。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。成功は最後のエラーを変えない @test(the_default_host_matches_windows)
+/// - 後: NULL なら印を `add` にして TRUE。登録は TRUE。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。成功は最後のエラーを変えない @test(sake::signal signal::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn set_console_ctrl_handler(win: &mut Windows, env: &mut Env<'_>, at: At, [handler, add]: [u32; 2]) -> Result<Reply, End> {

@@ -43,7 +43,7 @@ enum Target {
 /// # 契約
 /// - 前: なし
 /// - 拒む: ファイルを指すハンドルの登録が無ければ `state` の失敗。コンソールのハンドルと、読み書きの途中のファイルは `Unsupported`
-/// - 後: ファイルなら `Target::File`、イベント・スレッド・mutex・無効なハンドルなら `Target::Fail(ERROR_INVALID_HANDLE)` @test(the_default_host_matches_windows)
+/// - 後: ファイルなら `Target::File`、イベント・スレッド・mutex・無効なハンドルなら `Target::Fail(ERROR_INVALID_HANDLE)` @test(sake::seek seek::the_default_host_matches_windows)
 fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     match win.handles.get(Handle(handle)) {
         Some(Object::File(key)) => {
@@ -62,7 +62,7 @@ fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> 
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `high` を上の 32 ビット、`low` を下の 32 ビットにした値 @test(the_default_host_matches_windows)
+/// - 後: `high` を上の 32 ビット、`low` を下の 32 ビットにした値 @test(sake::seek seek::the_default_host_matches_windows)
 fn join(low: u32, high: u32) -> u64 {
     u64::from(high) << 32 | u64::from(low)
 }
@@ -71,7 +71,7 @@ fn join(low: u32, high: u32) -> u64 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 下と上の 32 ビット。`join(split(v)) == v` @test(the_default_host_matches_windows)
+/// - 後: 下と上の 32 ビット。`join(split(v)) == v` @test(sake::seek seek::the_default_host_matches_windows)
 fn split(value: u64) -> (u32, u32) {
     let low = u32::try_from(value & 0xFFFF_FFFF).unwrap_or(u32::MAX);
     let high = u32::try_from(value >> 32).unwrap_or(u32::MAX);
@@ -83,7 +83,7 @@ fn split(value: u64) -> (u32, u32) {
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
-/// - 後: 新しい位置が 0 以上で (上の半分の指し先が無ければ 4 GiB 未満で) あれば位置を動かし、下の半分を返す (最後のエラーは、下の半分が INVALID_SET_FILE_POINTER と同じ値のときだけ 0 にし、他は変えない)。そうでなければ位置を動かさず INVALID_SET_FILE_POINTER と最後のエラー @test(the_default_host_matches_windows)
+/// - 後: 新しい位置が 0 以上で (上の半分の指し先が無ければ 4 GiB 未満で) あれば位置を動かし、下の半分を返す (最後のエラーは、下の半分が INVALID_SET_FILE_POINTER と同じ値のときだけ 0 にし、他は変えない)。そうでなければ位置を動かさず INVALID_SET_FILE_POINTER と最後のエラー @test(sake::seek seek::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 位置を動かした後で、上の半分か最後のエラーをゲストのメモリへ書けずに例外か止まる
 fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, high_at, method]: [u32; 4]) -> Result<Reply, End> {
@@ -139,7 +139,7 @@ fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`target`] の拒むもの
-/// - 後: ファイルの、全てのハンドルで共有する長さ。ファイルでないハンドルは `Err(ERROR_INVALID_HANDLE)` @test(the_default_host_matches_windows)
+/// - 後: ファイルの、全てのハンドルで共有する長さ。ファイルでないハンドルは `Err(ERROR_INVALID_HANDLE)` @test(sake::seek seek::the_default_host_matches_windows)
 fn length(win: &Windows, api: &'static str, handle: u32) -> Result<Result<u64, WinError>, End> {
     match target(win, api, handle)? {
         Target::File(key) => Ok(Ok(win.files.length(key).ok_or(state("ファイルの長さが無い"))?)),
@@ -152,7 +152,7 @@ fn length(win: &Windows, api: &'static str, handle: u32) -> Result<Result<u64, W
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
-/// - 後: 長さの下の半分を返し、指し先があれば上の半分を書く (最後のエラーは変えない)。ファイルでなければ INVALID_FILE_SIZE と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
+/// - 後: 長さの下の半分を返し、指し先があれば上の半分を書く (最後のエラーは変えない)。ファイルでなければ INVALID_FILE_SIZE と ERROR_INVALID_HANDLE @test(sake::seek seek::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 上の半分を書きかけて止まる
 fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]: [u32; 2]) -> Result<Reply, End> {
@@ -175,7 +175,7 @@ fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
-/// - 後: 長さを書いて TRUE を返す (最後のエラーは変えない)。ファイルでなければ FALSE と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
+/// - 後: 長さを書いて TRUE を返す (最後のエラーは変えない)。ファイルでなければ FALSE と ERROR_INVALID_HANDLE @test(sake::seek seek::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 長さを書きかけて止まる
 fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_at]: [u32; 2]) -> Result<Reply, End> {
@@ -194,7 +194,7 @@ fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリを扱えないこと
-/// - 後: ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE、他のハンドル (イベント・スレッド・無効なハンドル) は FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
+/// - 後: ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE、他のハンドル (イベント・スレッド・無効なハンドル) は FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE @test(sake::seek seek::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーをゲストのメモリへ書けずに止まる
 fn get_file_type(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {

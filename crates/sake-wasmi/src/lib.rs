@@ -566,6 +566,6 @@ impl Engine for Wasmi {
         let mut state = [0; STATE_LEN];
         self.state_read(0, &mut state)?;
         let returned = abi::decode(&state, cpu).ok_or(Failure::State)?;
-        Ok(Called { code: number, steps: returned.steps, trap: returned.trap, fault: out.fault, unlinked: out.unlinked })
+        Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: out.fault, unlinked: out.unlinked })
     }
 }
