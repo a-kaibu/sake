@@ -81,11 +81,18 @@ pub struct Retrieve {
 
 impl Retrieve {
     /// 初めから選ぶ取り出し。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 初めから選ぶ取り出し @test(the_input_scenario_matches_windows)
     #[must_use]
     pub const fn new(msg: Va, filter: Filter, how: How) -> Retrieve {
         Retrieve { msg, filter, how, stage: Stage::Fresh }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 取り除く取り出し (GetMessage か、PM_REMOVE の PeekMessage) か
     const fn removes(self) -> bool {
         match self.how {
             How::Get => true,
@@ -93,12 +100,22 @@ impl Retrieve {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 段階を `stage` にした取り出し
     const fn at(self, stage: Stage) -> Retrieve {
         Retrieve { stage, ..self }
     }
 }
 
 /// 取り出したメッセージを書いて返す。書けなければ例外。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: メッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 fn deliver(win: &Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retrieve, message: Message) -> Result<Reply, End> {
     let eip = win.cpu(thread).map_or(0, |cpu| cpu.eip);
     let value = match retrieve.how {
@@ -112,6 +129,12 @@ fn deliver(win: &Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retriev
 }
 
 /// 手続きを呼ぶ (取り出しの続きとして)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 送り先のウィンドウが無ければ `End`
+/// - 後: ウィンドウの手続きを、取り出しの続きとして呼ぶ答え
+/// - 失敗: 何も変えない
 fn call(win: &Windows, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Retrieve) -> Result<Reply, End> {
     let window = win.user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
     let args = [hwnd.0, message, wparam, lparam].map(Arg::Value).to_vec();
@@ -119,6 +142,14 @@ fn call(win: &Windows, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then:
 }
 
 /// 取り出す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: キューを作れない、資源が足りない、待ちが何も無いのに解け続ける、または続きを扱えなければ `End`
+/// - 後: 送られた段、投函、入力、描き直し、タイマーの順に一つ取り出す。無ければ PeekMessage は 0、GetMessage は待つ @test(the_input_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — キューを作った後や待ちを始めた後で止まる @test(an_unmappable_host_failure_stops_the_run)
+/// - 順序: 送られた段、投函、入力、WM_PAINT、WM_TIMER の順 (Windows 実機の順) @test(the_input_scenario_matches_windows)
 pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retrieve) -> Result<Reply, End> {
     let fresh = retrieve.at(Stage::Fresh);
     for _ in 0..RETRIES {
@@ -155,12 +186,24 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
 }
 
 /// 描き直しの要る、見えるウィンドウの WM_PAINT (取り除かない。描き直すまで作り続ける)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 描き直しの要る見えるウィンドウが無ければ `None`
+/// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない)
 fn paint(win: &Windows, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
     let (hwnd, _) = win.user.windows.iter().find(|(hwnd, window)| window.thread == thread && window.visible && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: millis(now), pt: win.user.desktop.cursor })
 }
 
 /// 入力のメッセージ。マウスとホイールは当たりを確かめてから。
+///
+/// # 契約
+/// - 前: `entry` はスレッドの入力の列にある @caller
+/// - 拒む: 入力を扱えなければ `End`
+/// - 後: キーはその場で取り出す。マウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 取り出す途中で止まる
 fn input(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retrieve, entry: Queued) -> Result<Reply, End> {
     match entry.kind {
         Kind::Key { .. } => finish(win, env, thread, retrieve, entry.serial),
@@ -170,6 +213,13 @@ fn input(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retri
 }
 
 /// 取り出しの途中で呼んだ手続きが戻った。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 取り出しの途中でない、クライアントの外の当たり、または続きを扱えなければ `End`
+/// - 後: 入力が既に無ければ選び直す。当たりを確かめたら、取り除かないなら二度押しを見て返し、取り除くならホイールはそのまま、他は WM_SETCURSOR を送る。カーソルを決めたら取り出す @test(the_input_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 取り出す途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retrieve, result: u32) -> Result<Reply, End> {
     let serial = match retrieve.stage {
         Stage::Fresh => return Err(state("取り出しの途中でない手続きの戻り")),
@@ -202,6 +252,11 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve
 }
 
 /// 押したボタンが二度押しなら、二度押しのメッセージ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 押したボタンでない、ウィンドウかキューか前の押しが無い、またはクラスが二度押しを受けないか、時間か位置かボタンかウィンドウが違えば `None`
+/// - 後: 二度押しのメッセージ (押しのメッセージの番号 + 2)
 fn double_click(win: &Windows, thread: ThreadId, entry: &Queued) -> Option<Message> {
     let Kind::Mouse { button: Some((button, true)) } = entry.kind else { return None };
     let window = win.user.window(entry.message.hwnd)?;
@@ -214,6 +269,13 @@ fn double_click(win: &Windows, thread: ThreadId, entry: &Queued) -> Option<Messa
 }
 
 /// 入力のメッセージを取り除いて返す。同期のキーの状態と二度押しの記録を変える。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: キューか入力のメッセージが無い、または書けなければ `End`
+/// - 後: 取り除くなら入力の列から外し、同期のキーの状態と二度押しの記録を変える。その後でメッセージを書いて返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 列から外した後で書けずに止まる
 fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retrieve, serial: u64) -> Result<Reply, End> {
     let queue = win.user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
     let entry = queue.input.iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;

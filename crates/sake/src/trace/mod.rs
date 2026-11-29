@@ -50,6 +50,10 @@ pub struct IoKey {
 
 impl IoKey {
     /// `io` の記録の形。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 要求 `io` の記録の形 (欄、世代、出した者) @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub const fn of(io: IoId) -> IoKey {
         IoKey { slot: io.slot(), generation: io.generation(), issuer: io.issuer().get() }
@@ -188,6 +192,10 @@ pub struct Header {
 
 impl Header {
     /// `program` を `options` で実行する記録の形。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ランタイムの revision、イメージの値、命令の上限、資源の上限、音の装置の記録の形 @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub fn new(program: Program<'_>, options: Options) -> Header {
         Header { runtime: runtime(), image: image_hash(program), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers }
@@ -195,6 +203,12 @@ impl Header {
 
     /// 記録した設定。kome の資源の上限は既定の値だけを記録から戻せる (それ以外は、再生する側が
     /// 同じ設定を渡し、[`check`] が照合する)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録した資源の上限が既定の値でなければ `ReplayError::Options`
+    /// - 後: 記録した設定 (資源の上限は既定の値) @test(any_recorded_run_replays_the_same)
+    /// - 失敗: 何も変えない @test(another_image_or_setting_or_runtime_is_refused)
     pub fn options(&self) -> Result<Options, ReplayError> {
         let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT, speakers: self.speakers };
         if format!("{:?}", options.limits) == self.limits { Ok(options) } else { Err(ReplayError::Options) }
@@ -205,12 +219,20 @@ impl Header {
 pub const BUILD: &str = env!("SAKE_BUILD");
 
 /// このランタイムの revision: 版、ビルドの識別、kome の revision。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: このランタイムの revision (版、ビルドの識別、kome の revision) @test(another_image_or_setting_or_runtime_is_refused)
 #[must_use]
 pub fn runtime() -> String {
     format!("sake {} build {BUILD} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"))
 }
 
 /// 実行ファイルの SHA-256。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 実行ファイル、名前の順の DLL (名前・長さ・中身)、既定でない名前と引数の SHA-256。DLL も名前も引数も無ければ実行ファイルだけの値 @test(another_image_or_setting_or_runtime_is_refused)
 #[must_use]
 pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut hasher = Sha256::new();
@@ -235,6 +257,10 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
 }
 
 /// 終わり方の記録の形。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 終わり方の記録の形 @test(any_recorded_run_replays_the_same)
 #[must_use]
 pub fn end_text(end: &End) -> String {
     format!("{end:?}")
@@ -303,6 +329,10 @@ pub enum ReplayError {
 }
 
 /// `program` を `host` の上で `options` で実行し、やり取りを記録する。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `program` を `host` の上で `options` で実行した結果と、そのやり取りの記録と、ホスト @test(any_recorded_run_replays_the_same)
 pub fn record<'p, H: Host>(host: H, program: impl Into<Program<'p>>, options: Options) -> (Outcome, Trace, H) {
     let program = program.into();
     let mut recorder = Recorder::new(host);
@@ -313,6 +343,12 @@ pub fn record<'p, H: Host>(host: H, program: impl Into<Program<'p>>, options: Op
 }
 
 /// 記録した実行の形が、`program` を `options` で実行するいまの実行と同じか確かめる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ランタイム、イメージ、設定のどれかが記録と違えば、その違い
+/// - 後: 記録した実行の形が、いまの実行と同じ @test(another_image_or_setting_or_runtime_is_refused)
+/// - 失敗: 何も変えない @test(another_image_or_setting_or_runtime_is_refused)
 pub fn check<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options) -> Result<(), ReplayError> {
     let now = Header::new(program.into(), options);
     if trace.header.runtime != now.runtime {
@@ -328,6 +364,12 @@ pub fn check<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Option
 }
 
 /// 記録を `options` で再生する。記録と同じ要求・同じ終わり方・同じ命令の数なら、その結果を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 形が違う、要求が記録から外れる、終わり方か命令の数が違えば、その違い
+/// - 後: 記録を再生した結果 (記録と同じ要求・終わり方・命令の数) @test(any_recorded_run_replays_the_same)
+/// - 失敗: 何も変えない @test(a_changed_answer_is_found)
 pub fn replay<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
     let program = program.into();
     check(trace, program, options)?;
@@ -355,6 +397,10 @@ pub enum Keep {
 
 impl Keep {
     /// `candidate` (その実行の結果は `outcome`) が、元の記録 `original` の条件を保つか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 終わり方を保つなら同じ終わり方か。出力を保つなら、出力先ごとに続けた成功した書き込みに、空でない `wanted` が現れるか @test(a_minimized_run_keeps_the_chosen_output)
     #[must_use]
     pub fn holds(&self, original: &Trace, outcome: &Outcome, candidate: &Trace) -> bool {
         match self {
@@ -380,6 +426,13 @@ impl Keep {
 /// 記録を縮める。記録が再生でき、記録が `keep` を満たすことを確かめてから、
 /// [`scripted::Shape`] の順に台本のホストで実行し直し、`keep` を保つ最初の短い記録を返す。
 /// どれも保たなければ、元の記録を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 再生できない、または記録が `keep` を満たさなければ、その理由
+/// - 後: 台本のホストの形を順に試し、台本を使い切って `keep` を保つ最初の短い記録。無ければ元の記録 @test(a_minimized_run_keeps_its_end)
+/// - 失敗: 何も変えない @test(a_removed_event_is_found)
+/// - 順序: `scripted::Shape::ALL` の順に試す @test(a_minimized_run_keeps_its_end)
 pub fn minimize<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options, keep: &Keep) -> Result<Trace, ReplayError> {
     let program = program.into();
     let outcome = replay(trace, program, options)?;

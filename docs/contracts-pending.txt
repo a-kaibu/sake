@@ -7,9 +7,7 @@ crates/sake/src/mem.rs
 crates/sake/src/pe.rs
 crates/sake/src/run.rs
 crates/sake/src/run/executor.rs
-crates/sake/src/run/options.rs
 crates/sake/src/svc/files.rs
-crates/sake/src/trace/mod.rs
 crates/sake/src/trace/recorder.rs
 crates/sake/src/trace/replayer.rs
 crates/sake/src/trace/scripted.rs
@@ -30,7 +28,6 @@ crates/sake/src/win/user/input_api.rs
 crates/sake/src/win/user/keys.rs
 crates/sake/src/win/user/mod.rs
 crates/sake/src/win/user/msg.rs
-crates/sake/src/win/user/retrieve.rs
 crates/sake/src/win/vm.rs
 crates/sake/src/win/winmm/api.rs
 crates/sake/src/win/winmm/device.rs
