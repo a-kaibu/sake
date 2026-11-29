@@ -27,6 +27,10 @@ pub enum Speakers {
 
 impl Speakers {
     /// 記録の形の名前。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録の形の名前 (`from_name` で戻る) @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -36,6 +40,11 @@ impl Speakers {
     }
 
     /// 記録の形の名前から。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 知らない名前なら `None`
+    /// - 後: その名前の音の装置 (`name` の逆) @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub fn from_name(name: &str) -> Option<Speakers> {
         [Speakers::Virtual, Speakers::None].into_iter().find(|speakers| speakers.name() == name)
@@ -77,6 +86,11 @@ pub struct ExeName<'a>(&'a str);
 
 impl<'a> ExeName<'a> {
     /// 名前として使えなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 空、または印字できる ASCII でない文字か `\ / : * ? " < > |` を含めば `None`
+    /// - 後: 実行ファイルの名前 @test(names_take_only_plain_file_names)
     #[must_use]
     pub fn new(name: &'a str) -> Option<ExeName<'a>> {
         let usable = |byte: u8| (0x20..=0x7E).contains(&byte) && !b"\\/:*?\"<>|".contains(&byte);
@@ -84,6 +98,10 @@ impl<'a> ExeName<'a> {
     }
 
     /// 名前の文字。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 名前の文字 @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn get(self) -> &'a str {
         self.0
@@ -103,12 +121,21 @@ impl<'a> Arguments<'a> {
     pub const NONE: Arguments<'static> = Arguments("");
 
     /// 引数として使えなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: タブと印字できる ASCII の他の文字を含めば `None`
+    /// - 後: コマンド行の引数 @test(names_take_only_plain_file_names)
     #[must_use]
     pub fn new(text: &'a str) -> Option<Arguments<'a>> {
         text.bytes().all(|byte| byte == b'\t' || (0x20..=0x7E).contains(&byte)).then_some(Arguments(text))
     }
 
     /// 引数の文字。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 引数の文字 @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn get(self) -> &'a str {
         self.0
@@ -142,30 +169,50 @@ impl<'a> From<&'a Vec<u8>> for Program<'a> {
 
 impl<'a> Program<'a> {
     /// DLL を伴わない実行ファイル。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: DLL を伴わず、既定の名前で引数の無い実行ファイル @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
         Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE }
     }
 
     /// 同じ所の DLL を伴う。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 同じ所の DLL を `libraries` にした実行するもの @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
     pub const fn with_libraries(self, libraries: &'a [Library<'a>]) -> Program<'a> {
         Program { libraries, ..self }
     }
 
     /// 実行ファイルの名前を変える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行ファイルの名前を `name` にした実行するもの @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn named(self, name: ExeName<'a>) -> Program<'a> {
         Program { name, ..self }
     }
 
     /// コマンド行の引数を与える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: コマンド行の引数を `arguments` にした実行するもの @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn with_arguments(self, arguments: Arguments<'a>) -> Program<'a> {
         Program { arguments, ..self }
     }
 
     /// ゲストが見るコマンド行 (ANSI)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `"C:\名前"`、引数があれば空白と引数を続けたコマンド行 @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub fn command_line(&self) -> String {
         let quoted = format!("\"C:\\{}\"", self.name.get());
