@@ -223,6 +223,22 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::JUMP_GOLDEN));
     }
 
+    /// "C" のロケールとエラーの文
+    #[test]
+    fn the_locale_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::LOCALE, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::LOCALE_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::LOCALE_GOLDEN));
+    }
+
+    /// msvcrt の中の錠
+    #[test]
+    fn the_locks_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::LOCKS, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::LOCKS_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::LOCKS_GOLDEN));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

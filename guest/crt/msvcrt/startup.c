@@ -21,7 +21,6 @@ typedef void(__cdecl *Exit)(void);
 static Exit *exits;
 static size_t exit_count;
 static size_t exit_room;
-static CRITICAL_SECTION exit_lock;
 
 static int same_name(const char *entry, const char *name, size_t n) {
     size_t i;
@@ -70,7 +69,6 @@ static int build_environ(void) {
 }
 
 static int startup_start(void) {
-    InitializeCriticalSection(&exit_lock);
     _acmdln = (char *)GetCommandLineA();
     if (!build_environ()) {
         return 0;
@@ -243,7 +241,7 @@ typedef int(__cdecl *OnExit)(void);
 /* 関数を登録する。領域が取れなければ NULL。 */
 OnExit _onexit(OnExit function) {
     OnExit result = function;
-    EnterCriticalSection(&exit_lock);
+    lock_number(EXIT_LOCK1);
     if (exit_count == exit_room) {
         size_t room = exit_room == 0 ? 32 : exit_room * 2;
         Exit *grown = (Exit *)allocate(room * sizeof(Exit));
@@ -261,7 +259,7 @@ OnExit _onexit(OnExit function) {
     if (result != NULL) {
         exits[exit_count++] = (Exit)function;
     }
-    LeaveCriticalSection(&exit_lock);
+    unlock_number(EXIT_LOCK1);
     return result;
 }
 
@@ -273,13 +271,13 @@ int atexit(Exit function) {
 static void run_exits(void) {
     for (;;) {
         Exit function;
-        EnterCriticalSection(&exit_lock);
+        lock_number(EXIT_LOCK1);
         if (exit_count == 0) {
-            LeaveCriticalSection(&exit_lock);
+            unlock_number(EXIT_LOCK1);
             return;
         }
         function = exits[--exit_count];
-        LeaveCriticalSection(&exit_lock);
+        unlock_number(EXIT_LOCK1);
         function();
     }
 }
@@ -303,7 +301,7 @@ void _exit(int code) {
 }
 
 /* 初めの環境 (_environ) から、名前を大文字と小文字を区別せずに探す。 */
-char *getenv(const char *name) {
+static char *find_environ(const char *name) {
     size_t n;
     char **entry;
     if (name == NULL || _environ == NULL) {
@@ -316,4 +314,13 @@ char *getenv(const char *name) {
         }
     }
     return NULL;
+}
+
+/* 環境の錠 (ENV_LOCK) を取って探す。 */
+char *getenv(const char *name) {
+    char *value;
+    lock_number(ENV_LOCK);
+    value = find_environ(name);
+    unlock_number(ENV_LOCK);
+    return value;
 }

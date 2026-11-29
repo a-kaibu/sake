@@ -1,0 +1,73 @@
+locale: start
+setlocale.query.-1=[(NULL)] errno=0
+setlocale.query.0=[C] errno=0
+setlocale.query.1=[C] errno=0
+setlocale.query.2=[C] errno=0
+setlocale.query.3=[C] errno=0
+setlocale.query.4=[C] errno=0
+setlocale.query.5=[C] errno=0
+setlocale.query.6=[(NULL)] errno=0
+setlocale.c.0=[C]
+setlocale.c.1=[C]
+setlocale.c.2=[C]
+setlocale.c.3=[C]
+setlocale.c.4=[C]
+setlocale.c.5=[C]
+setlocale.after=[C]
+lconv.same=1
+lconv.text=[.][][][][][][][][][]
+lconv.numbers=[127][127][127][127][127][127][127][127]
+strerror.-2=[Unknown error]
+strerror.-1=[Unknown error]
+strerror.0=[No error]
+strerror.1=[Operation not permitted]
+strerror.2=[No such file or directory]
+strerror.3=[No such process]
+strerror.4=[Interrupted function call]
+strerror.5=[Input/output error]
+strerror.6=[No such device or address]
+strerror.7=[Arg list too long]
+strerror.8=[Exec format error]
+strerror.9=[Bad file descriptor]
+strerror.10=[No child processes]
+strerror.11=[Resource temporarily unavailable]
+strerror.12=[Not enough space]
+strerror.13=[Permission denied]
+strerror.14=[Bad address]
+strerror.15=[Unknown error]
+strerror.16=[Resource device]
+strerror.17=[File exists]
+strerror.18=[Improper link]
+strerror.19=[No such device]
+strerror.20=[Not a directory]
+strerror.21=[Is a directory]
+strerror.22=[Invalid argument]
+strerror.23=[Too many open files in system]
+strerror.24=[Too many open files]
+strerror.25=[Inappropriate I/O control operation]
+strerror.26=[Unknown error]
+strerror.27=[File too large]
+strerror.28=[No space left on device]
+strerror.29=[Invalid seek]
+strerror.30=[Read-only file system]
+strerror.31=[Too many links]
+strerror.32=[Broken pipe]
+strerror.33=[Domain error]
+strerror.34=[Result too large]
+strerror.35=[Unknown error]
+strerror.36=[Resource deadlock avoided]
+strerror.37=[Unknown error]
+strerror.38=[Filename too long]
+strerror.39=[No locks available]
+strerror.40=[Function not implemented]
+strerror.41=[Directory not empty]
+strerror.42=[Illegal byte sequence]
+strerror.43=[Unknown error]
+strerror.44=[Unknown error]
+strerror.45=[Unknown error]
+strerror.big=[Unknown error]
+strerror.same_buffer=1
+strerror.overwritten=[No such file or directory]
+strerror.thread_buffer=1
+wcslen=[0][5]
+locale: done

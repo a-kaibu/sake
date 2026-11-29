@@ -29,17 +29,13 @@ typedef struct {
     CRITICAL_SECTION lock;
 } FileWithLock;
 
-static CRITICAL_SECTION iob_locks[IOB_ENTRIES];
 static FILE *streams[STREAM_LIMIT];
-static CRITICAL_SECTION scan_lock;
 /* stdout と stderr が端末のとき、一つの呼び出しの間だけ使う緩衝。 */
 static char *std_buffers[2];
 
 static int stdio_start(void) {
     int i;
-    InitializeCriticalSection(&scan_lock);
     for (i = 0; i < IOB_ENTRIES; i++) {
-        InitializeCriticalSection(&iob_locks[i]);
         streams[i] = &_iob[i];
     }
     return 1;
@@ -47,7 +43,8 @@ static int stdio_start(void) {
 
 static CRITICAL_SECTION *lock_of(FILE *stream) {
     if (stream >= _iob && stream < _iob + IOB_ENTRIES) {
-        return &iob_locks[stream - _iob];
+        /* _iob の流れの錠は msvcrt の錠の表の STREAM_LOCKS から (_lock の番号と同じ)。 */
+        return &locks[STREAM_LOCKS + (stream - _iob)];
     }
     return &((FileWithLock *)stream)->lock;
 }
@@ -76,7 +73,7 @@ static int big_buffer(const FILE *stream) {
 FILE *take_stream(void) {
     FILE *found = NULL;
     int i;
-    EnterCriticalSection(&scan_lock);
+    lock_number(IOB_SCAN_LOCK);
     for (i = 0; i < STREAM_LIMIT; i++) {
         if (streams[i] == NULL) {
             FileWithLock *made = (FileWithLock *)allocate(sizeof(FileWithLock));
@@ -104,7 +101,7 @@ FILE *take_stream(void) {
         found->_tmpfname = found->_ptr = found->_base = NULL;
         found->_file = -1;
     }
-    LeaveCriticalSection(&scan_lock);
+    unlock_number(IOB_SCAN_LOCK);
     return found;
 }
 
@@ -332,7 +329,7 @@ int parse_mode(const char *mode, int *flags, int *stream_flags) {
 int flush_streams(void) {
     int result = 0;
     int i;
-    EnterCriticalSection(&scan_lock);
+    lock_number(IOB_SCAN_LOCK);
     for (i = 0; i < STREAM_LIMIT && streams[i] != NULL; i++) {
         FILE *stream = streams[i];
         if (in_use(stream)) {
@@ -343,7 +340,7 @@ int flush_streams(void) {
             unlock_stream(stream);
         }
     }
-    LeaveCriticalSection(&scan_lock);
+    unlock_number(IOB_SCAN_LOCK);
     return result;
 }
 

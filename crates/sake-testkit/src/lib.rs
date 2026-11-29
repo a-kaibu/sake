@@ -174,6 +174,24 @@ pub const JUMP_GOLDEN: &[u8] = include_bytes!("../../../guest/jump.golden");
 /// 非局所の飛び越しの縦断シナリオのゲストの終了コード。
 pub const JUMP_EXIT: u32 = 42;
 
+/// "C" のロケールとエラーの文のゲスト (`guest/locale.c`)。
+pub const LOCALE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/locale.exe"));
+
+/// "C" のロケールとエラーの文のゲストが Windows 実機で書く標準出力。
+pub const LOCALE_GOLDEN: &[u8] = include_bytes!("../../../guest/locale.golden");
+
+/// "C" のロケールとエラーの文のゲストの終了コード。
+pub const LOCALE_EXIT: u32 = 42;
+
+/// msvcrt の中の錠のゲスト (`guest/locks.c`)。
+pub const LOCKS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/locks.exe"));
+
+/// msvcrt の中の錠のゲストが Windows 実機で書く標準出力。
+pub const LOCKS_GOLDEN: &[u8] = include_bytes!("../../../guest/locks.golden");
+
+/// msvcrt の中の錠のゲストの終了コード。
+pub const LOCKS_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 
