@@ -64,6 +64,13 @@ impl<'a> Flow<'a> {
             syn::Expr::Repeat(node) => self.expr(&node.expr, wrote, false),
             syn::Expr::Struct(node) => {
                 let fields = node.fields.iter().fold(wrote, |now, field| self.expr(&field.expr, now, false));
+                // 返す値の欄へ `&mut` で受け取った引数を入れる (`Memory { backings, .. }`) のは、呼んだ側へ
+                // 貸すことである: 返した値を通して書きうるので「変える」に要る (それ自身は書かない)。
+                if tail {
+                    self.lending_now = true;
+                    self.passed(node.fields.iter().map(|field| &field.expr));
+                    self.lending_now = false;
+                }
                 node.rest.as_ref().map_or(fields, |rest| self.expr(rest, fields, false))
             }
             syn::Expr::Range(node) => {
@@ -279,12 +286,13 @@ impl<'a> Flow<'a> {
                 return inner || self.passed(call.args.iter());
             }
             // 貸すだけの呼び出しは、貸す関数の中でだけ書き込みとして数える (呼んだ側へ貸し続ける)。
-            syn::Expr::MethodCall(call) if self.lending_call(expr) && !self.func.lends => {
+            syn::Expr::MethodCall(call) if self.lending_call(expr) && !self.func.lends && !STD_FILLS.contains(&call.method.to_string().as_str()) => {
                 return self.passed(call.args.iter());
             }
             syn::Expr::MethodCall(call) => {
-                self.lending_now = self.lending_call(expr);
                 let method = call.method.to_string();
+                // 空きなら入れる (`get_or_insert`) のは、貸す関数の外では書き込みである。
+                self.lending_now = self.lending_call(expr) && (self.func.lends || !STD_FILLS.contains(&method.as_str()));
                 // 開いたファイルへの書き込みと、開き方の `open` (作る・切り詰める) は、ホストのファイルを変える。
                 let kind = self.file_kind(&call.receiver);
                 if (kind == Some(FileLocal::Handle) && FILE_WRITES.contains(&method.as_str())) || (kind == Some(FileLocal::Opener) && method == "open") {
@@ -318,6 +326,8 @@ impl<'a> Flow<'a> {
                                 Some(name) => self.alias_types.get(name).cloned(),
                                 None => self.expr_type(&call.receiver).or_else(|| self.type_of(&place)),
                             };
+                            // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは、内側の可変性でしか変えない。
+                            let shared = shared || (alias.is_none() && self.type_of_expr(&call.receiver).is_some_and(|ty| shared_reference(&ty)));
                             if self.changes_receiver(ty.as_deref(), &method, shared) {
                                 if shared { self.write_interior(place) } else { self.write(place); }
                             }
@@ -481,4 +491,15 @@ pub(super) fn is_base(expr: &syn::Expr) -> bool {
             | syn::Expr::Struct(_) | syn::Expr::Try(_) | syn::Expr::TryBlock(_) | syn::Expr::Tuple(_) | syn::Expr::Unary(_)
             | syn::Expr::Unsafe(_) | syn::Expr::Verbatim(_) | syn::Expr::While(_) | syn::Expr::Yield(_) | _ => false,
     }
+}
+
+/// 型が共有の参照 (`&T`、`&'a T`) か (`&mut T` でない)。
+pub(super) fn shared_reference(ty: &str) -> bool {
+    let Some(rest) = ty.strip_prefix('&') else { return false };
+    let rest = rest.trim_start();
+    let rest = match rest.strip_prefix('\'') {
+        Some(lifetime) => lifetime.split_once(' ').map_or("", |(_, after)| after),
+        None => rest,
+    };
+    !rest.trim_start().starts_with("mut ")
 }

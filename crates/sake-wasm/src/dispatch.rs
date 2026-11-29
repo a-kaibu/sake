@@ -638,8 +638,8 @@ impl<E, M> Translator<E, M> {
     /// - 前: なし
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: `eip` から段の選び方で翻訳して置き `true`。翻訳できない、上限より大きい、置けないなら `false`
-    /// - 変える: bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats
-    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats — 上限で空にした置き場、翻訳した数、実行器の失敗の理由
+    /// - 変える: bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats
+    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 上限で空にした置き場、翻訳した数、実行器の失敗の理由、初めて使う翻訳の頭
     fn place<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<bool, Broken<E::Error>>
     where
         E: Engine<B, Module = M>,
@@ -710,8 +710,8 @@ impl<E, M> Translator<E, M> {
     /// - 前: 先頭 `eip` のブロックの境界と世代は確かめてある @caller
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: baseline のブロックの走った回数を数え、tier_up に届いたら最適化の段で作り直す。最初の命令を持ち上げなければ一命令のブロックに分ける
-    /// - 変える: bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats
-    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由
+    /// - 変える: bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats
+    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
     fn count<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<(), Broken<E::Error>>
     where
         E: Engine<B, Module = M>,
@@ -753,8 +753,8 @@ impl<E, M> Translator<E, M> {
     /// - 前: なし
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: 先頭 `eip` の二命令以上の baseline のブロックを、最初の命令だけのブロックに作り直す (以後は数えない) @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up)
-    /// - 変える: bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats
-    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由
+    /// - 変える: bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats
+    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
     fn split_unlifted<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<(), Broken<E::Error>>
     where
         E: Engine<B, Module = M>,
@@ -861,8 +861,8 @@ impl<E, M> Translator<E, M> {
     /// - 前: なし
     /// - 拒む: 実行器が失敗するか、生成したコードが約束に合わない (知らない理由・トラップ、失敗したアクセスの無い Fault、実行量を越えた実行) なら `Broken`
     /// - 後: sake_cpu::exec::run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する。別のメモリなら置き場を空にし、つなぎはこの実行の中だけ @test(every_run_matches_the_reference_from_cold_to_optimized) @test(any_cache_limits_run_the_same_as_the_reference) @test(random_programs_run_the_same_as_the_reference)
-    /// - 変える: bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.space, self.stats
-    /// - 失敗: 変えうる bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.space, self.stats — 失敗の前に実行した命令の分と置き場。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
+    /// - 変える: bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.space, self.stats
+    /// - 失敗: 変えうる bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.space, self.stats — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
     pub fn run<B: Backing>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Result<Ran, Broken<E::Error>>
     where
         E: Engine<B, Module = M>,

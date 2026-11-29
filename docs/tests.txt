@@ -251,6 +251,8 @@ sake::mbcs mbcs::the_default_code_page_is_japanese
 sake::mbcs mbcs::the_default_host_matches_windows
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
+sake::memory memory::accesses_are_whole_or_change_nothing
+sake::memory memory::backings_count_what_they_hold
 sake::messages messages::taking_follows_the_windows_order
 sake::mmtimer mmtimer::any_working_host_matches_windows
 sake::mmtimer mmtimer::the_default_host_matches_windows
