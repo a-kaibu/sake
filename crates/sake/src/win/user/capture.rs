@@ -2,8 +2,10 @@
 //!
 //! SDL 1.2 はボタンを押すと SetCapture し、全て離すと ReleaseCapture する (guest/capture.golden)。
 //! 捕まえたウィンドウはポインタがどこにあってもマウスのメッセージを受け、当たりもカーソルも
-//! 確かめない ([`super::input::Kind::Mouse`] の `captured`)。捕まえを失うウィンドウには
-//! WM_CAPTURECHANGED (0、新しく捕まえたウィンドウ) を送る。
+//! 確かめない ([`super::input::Kind::Mouse`] の `captured`)。ただしボタンを押していなければ、このアプリの
+//! どのウィンドウの上でもない所の動きは届かない。捕まえていたウィンドウには、同じウィンドウを捕まえ直しても
+//! WM_CAPTURECHANGED (0、新しく捕まえたウィンドウ) を送る。捕まえが替わると、カーソルの位置の WM_MOUSEMOVE を
+//! 新しい宛先へ積む (Windows 実機: ReleaseCapture の後でカーソルの下のウィンドウが受ける)。
 
 use super::Hwnd;
 use super::seq::{self, Done, Send, Step};
@@ -21,30 +23,32 @@ pub static APIS: [Api; 3] = [
 /// WM_CAPTURECHANGED。
 const WM_CAPTURECHANGED: u32 = 0x0215;
 
-/// 捕まえを `next` に替え、失うウィンドウがあれば WM_CAPTURECHANGED を送ってから `value` を返す。
+/// 捕まえを `next` に替え、カーソルの位置の WM_MOUSEMOVE を積み、捕まえていたウィンドウがあれば WM_CAPTURECHANGED を
+/// 送ってから `value` を返す。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 手順を積めなければ `End`
-/// - 後: 捕まえを `next` にし、前に捕まえていた `next` と違うウィンドウへ WM_CAPTURECHANGED (0、`next`) を送ってから `value` を返す @test(the_capture_scenario_translated_matches_windows)
+/// - 後: 捕まえを `next` にし、カーソルの位置の WM_MOUSEMOVE を宛先があれば積み ([`super::input::mouse_move`])、前に捕まえていたウィンドウ (`next` と同じでも) へ WM_CAPTURECHANGED (0、`next`) を送ってから `value` を返す @test(the_capture_scenario_translated_matches_windows)
 /// - 変える: env, win
-/// - 失敗: 変えうる env, win — 捕まえを替えた後で手順を積む途中で止まる
-/// - 順序: 捕まえを替えてから WM_CAPTURECHANGED を送る
+/// - 失敗: 変えうる env, win — 捕まえを替えた後で積むか手順を積む途中で止まる
+/// - 順序: 捕まえを替えてから WM_MOUSEMOVE を積み、WM_CAPTURECHANGED を送る
 fn change(win: &mut Windows, env: &mut Env<'_>, at: At, next: Option<Hwnd>, value: u32) -> Result<Reply, End> {
     let previous = std::mem::replace(&mut win.user.desktop.capture, next);
+    super::input::mouse_move(win, env)?;
     match previous {
-        Some(lost) if previous != next => {
+        Some(lost) => {
             let send = Send::values(lost, WM_CAPTURECHANGED, 0, next.map_or(0, |hwnd| hwnd.0));
             seq::run(win, env, at.thread, vec![Step::Send(send)], Done::Value(value))
         }
-        Some(_) | None => Ok(Reply::Return(value)),
+        None => Ok(Reply::Return(value)),
     }
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 無いか別のスレッドのウィンドウ、NULL、kome の失敗なら `End`
-/// - 後: マウスをウィンドウに捕まえ、前に捕まえていたウィンドウ (無ければ NULL) を返す。前のウィンドウが別なら、それに WM_CAPTURECHANGED を送る
+/// - 後: マウスをウィンドウに捕まえ、前に捕まえていたウィンドウ (無ければ NULL) を返す。前のウィンドウがあれば (同じウィンドウでも)、それに WM_CAPTURECHANGED を送る
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — [`change`] の失敗
 fn set_capture(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {

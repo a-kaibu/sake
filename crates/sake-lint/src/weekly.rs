@@ -115,3 +115,11 @@ pub(crate) const BREAKS: [fn(&mut Repo); 7] = [
     |repo| repo.edit(WEEKLY, |text| text.replace(&["weekly-report.sh rep", "orts 16"].concat(), "weekly-report.sh reports 15")),
     |repo| repo.edit("scripts/ci/weekly-report.sh", |text| text.replace(&["[ -z \"$miss", "ing\" ] && "].concat(), "")),
 ];
+
+/// 規則。
+pub(crate) const RULE: crate::Rule = crate::Rule {
+    id: "weekly-checks",
+    about: "週次のジョブが fuzz の全ての対象と製品のコードの変異試験を走らせ、結果を Issue にする",
+    check: weekly_checks,
+    breaks: &BREAKS,
+};

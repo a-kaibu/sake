@@ -11,10 +11,9 @@ set.first=0 error=0x000004d2 get=first
 after.set.first
 cursor.right=0x00000001
 after.move.right
-proc hwnd=first msg=0x00000200 lparam=0x0032015e
 cursor.away=0x00000001
 after.move.away
-proc hwnd=first msg=0x00000200 lparam=0x01900258
+proc hwnd=first msg=0x00000215 wparam=0x00000000 lparam=first
 set.first.again=first error=0x000004d2 get=first
 after.set.first.again
 proc hwnd=first msg=0x00000215 wparam=0x00000000 lparam=second
@@ -26,6 +25,7 @@ proc hwnd=second msg=0x00000200 lparam=0x0046ff10
 proc hwnd=second msg=0x00000215 wparam=0x00000000 lparam=0
 release=0x00000001 error=0x000004d2 get=0
 after.release
+proc hwnd=first msg=0x00000200 lparam=0x0046003c
 release.again=0x00000001 error=0x000004d2 get=0
 cursor.first=0x00000001
 after.move.first

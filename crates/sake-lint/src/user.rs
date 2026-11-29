@@ -2,7 +2,7 @@
 //! 活性化・フォーカス・入力の取り出しの順序) は、どれも sake の DefWindowProcA が扱う。扱わなければ、
 //! ゲストが既定の処理へ渡したところで「扱わない使い方」として止まってしまう。
 
-use crate::{Repo, Report};
+use crate::{Repo, Report, Rule};
 
 /// DefWindowProcA。
 const DEFPROC_RS: &str = "crates/sake/src/win/user/defproc.rs";
@@ -145,3 +145,43 @@ pub fn no_bulk_copies(repo: &Repo, report: &mut Report) {
         report.add(DRAW_RS, 1, "一行の矩形でも行の全体を読み書きしている (Layout::span を使う)");
     }
 }
+
+/// マウスの入力の届け方。
+const INPUT_RS: &str = "crates/sake/src/win/user/input.rs";
+/// マウスの捕まえ。
+const CAPTURE_RS: &str = "crates/sake/src/win/user/capture.rs";
+
+/// Windows 実機で測ったマウスの届き方 (guest/track.golden・guest/capture.golden) を作る行と、外したときに起きる誤り。
+const MOUSE_ROUTES: [(&str, &str, &str); 4] = [
+    (INPUT_RS, "Some(hwnd) if under.is_some() || button || win.user.desktop.mk() & BUTTONS != 0 => Some((hwnd, true)),", "ボタンを押していないのに、他のアプリの上の動きが捕まえたウィンドウへ届く"),
+    (INPUT_RS, "    deliver_leaving(win, env)?;\n    let lparam = client_lparam(win, hwnd, pt)?;\n    let mk = win.user.desktop.mk();\n    queue_input(win, env, hwnd, WM_MOUSEMOVE,", "ウィンドウの外へ出たときの WM_MOUSELEAVE が、次の WM_MOUSEMOVE より先に届かない"),
+    (CAPTURE_RS, "    super::input::mouse_move(win, env)?;", "捕まえが替わっても、カーソルの位置の WM_MOUSEMOVE を積まない"),
+    (CAPTURE_RS, "        Some(lost) => {", "同じウィンドウを捕まえ直したとき、WM_CAPTURECHANGED を送らない"),
+];
+
+/// マウスの捕まえと離れの届き方が Windows 実機と同じ形を保つ。
+pub fn mouse_routes(repo: &Repo, report: &mut Report) {
+    for (path, keep, why) in MOUSE_ROUTES {
+        if !repo.text(path).contains(keep) {
+            report.add(path, 1, format!("`{keep}` が無い: {why}"));
+        }
+    }
+}
+
+/// 自己試験: 捕まえたウィンドウが、ボタンを押していなくても全ての動きを受ける。
+pub(crate) fn capture_everywhere(repo: &mut Repo) {
+    repo.edit(INPUT_RS, |text| text.replace("Some(hwnd) if under.is_some() || button || win.user.desktop.mk() & BUTTONS != 0 => Some((hwnd, true)),", "Some(hwnd) => Some((hwnd, true)),"));
+}
+
+/// 自己試験: 同じウィンドウを捕まえ直しても WM_CAPTURECHANGED を送らない。
+pub(crate) fn silent_recapture(repo: &mut Repo) {
+    repo.edit(CAPTURE_RS, |text| text.replace("        Some(lost) => {", "        Some(lost) if previous != next => {"))
+}
+
+/// 規則。
+pub(crate) const MOUSE_RULE: Rule = Rule {
+    id: "mouse-routes",
+    about: "マウスの捕まえと離れの届き方 (ボタンを押していない捕まえ、外へ出た離れ、捕まえ直し) が Windows 実機と同じ形を保つ",
+    check: mouse_routes,
+    breaks: &[capture_everywhere, silent_recapture],
+};

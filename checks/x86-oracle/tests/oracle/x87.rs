@@ -198,15 +198,19 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     Ok(())
 }
 
-/// 二つの 80 ビットの値 (10 バイト) が等しいか、同じ符号で隣り合う (正規化した数で最後のビットの一つ分)。
+/// 二つの 80 ビットの値 (10 バイト) が等しいか、同じ符号で隣り合う (正規化した数か非正規化数で最後のビットの一つ分)。
+/// 非正規化数の三角関数は CPU で違う: Xeon (Intel) は丸めの方向によらず x と 1 を返し、CI の機械は丸めの方向に
+/// 従って最後のビットを一つ動かす (sin は 0 の側、cos は 1 の下)。sake は前者に合わせる。
 fn within_an_ulp(a: &[u8], b: &[u8]) -> bool {
     let key = |bytes: &[u8]| {
         let significand = u64::from_le_bytes(bytes[..8].try_into().unwrap());
         let sign_exponent = u16::from_le_bytes([bytes[8], bytes[9]]);
-        (sign_exponent >> 15, (i128::from(sign_exponent & 0x7FFF) << 63) + i128::from(significand & !(1 << 63)), significand >> 63)
+        // 正規化した数 (整数のビットが立つ) と非正規化数 (指数 0) は、指数と仮数の小数部をつないだ値で並ぶ。
+        let ordered = significand >> 63 == 1 || sign_exponent & 0x7FFF == 0;
+        (sign_exponent >> 15, (i128::from(sign_exponent & 0x7FFF) << 63) + i128::from(significand & !(1 << 63)), ordered)
     };
-    let ((sign_a, order_a, top_a), (sign_b, order_b, top_b)) = (key(a), key(b));
-    a == b || (sign_a == sign_b && top_a == 1 && top_b == 1 && (order_a - order_b).abs() == 1)
+    let ((sign_a, order_a, ordered_a), (sign_b, order_b, ordered_b)) = (key(a), key(b));
+    a == b || (sign_a == sign_b && ordered_a && ordered_b && (order_a - order_b).abs() == 1)
 }
 
 /// 実 CPU が FOP を x87 の命令のたびに書くか (一度だけ調べる)。

@@ -131,6 +131,8 @@ impl F80 {
             // 実機は |x| < 2^-68 で級数を使わず、丸めの方向によらず sin x = tan x = x、cos x = 1 を返し、
             // 不正確だけを立てる (C1 = 0。非正規化数の x は DE と、結果が非正規化数なので UE も)。
             // 擬似非正規化数 (指数 0 で整数のビットが立つ) は、同じ値の正規化した形 (指数 1) にして UE は無し。
+            // Xeon (Intel) で測った。CI の機械の CPU は非正規化数の x で丸めの方向に従って最後のビットを一つ動かし、
+            // checks/x86-oracle はその一つ分の差を許す。
             let pseudo = denormal != Exceptions::NONE && self.significand >> 63 != 0;
             let tiny = if denormal == Exceptions::NONE || pseudo { Exceptions::NONE } else { Exceptions::UNDERFLOW };
             let x = if pseudo { F80 { significand: self.significand, sign_exponent: self.sign_exponent | 1 } } else { self };

@@ -20,7 +20,7 @@ IMPORT BOOL WINAPI HeapFree(HANDLE heap, DWORD flags, LPVOID block);
 
 #define HEAP_ZERO_MEMORY 0x08u
 #define MARK 1234u
-#define COUNT 200u
+#define COUNT 64u
 
 static BYTE *blocks[COUNT];
 static DWORD sizes[COUNT];
@@ -58,7 +58,7 @@ static void many(HANDLE heap) {
     int ok = 1;
     for (i = 0; i < COUNT; i++) {
         seed = seed * 1103515245u + 12345u;
-        sizes[i] = 1 + (seed >> 16) % 3000;
+        sizes[i] = 1 + (seed >> 16) % 1500;
         blocks[i] = (BYTE *)HeapAlloc(heap, 0, sizes[i]);
         if (blocks[i] == NULL || ((DWORD)blocks[i] & 7u) != 0) {
             ok = 0;

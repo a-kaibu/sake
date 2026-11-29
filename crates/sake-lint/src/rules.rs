@@ -274,16 +274,12 @@ pub const RULES: &[Rule] = &[
     crate::alias::RULE,
     crate::reuse::RULE,
     crate::x87::RULE,
+    crate::user::MOUSE_RULE,
     crate::crt::RULE,
     crate::cold::RULE,
     crate::cost::RULE,
     crate::testfloat::RULE,
-    Rule {
-        id: "weekly-checks",
-        about: "週次のジョブが fuzz の全ての対象と製品のコードの変異試験を走らせ、結果を Issue にする",
-        check: weekly::weekly_checks,
-        breaks: &weekly::BREAKS,
-    },
+    weekly::RULE,
     Rule {
         id: "required-lints",
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",
