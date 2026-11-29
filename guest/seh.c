@@ -27,7 +27,7 @@ static DWORD head_is_frame;
 /* 例外の前の ESP (asm から書くので static にしない)。 */
 DWORD fault_esp;
 
-extern char read_at[], read_end[], write_at[], write_end[], break_at[], divide_at[], divide_end[], call_back[];
+extern char raise_ret[], read_at[], read_end[], write_at[], write_end[], break_at[], divide_at[], divide_end[], call_back[];
 
 /* 見た記録と CONTEXT を写し、CONTEXT の EIP を resume にして続ける。 */
 static int keep(ExceptionRecord *record, Registration *frame, Context *ctx, DWORD resume) {
@@ -175,9 +175,19 @@ static int __cdecl on_raise(ExceptionRecord *record, Registration *frame, Contex
     return keep(record, frame, ctx, 0);
 }
 
-static void raise_two(void) {
+static __attribute__((noinline)) void raise_two(void) {
     DWORD arguments[2] = {7, 9};
-    RaiseException(0xE0000001u, 0, 2, arguments);
+    /* 戻り先 (_raise_ret) を例外のアドレスと比べるため、asm で呼ぶ。 */
+    __asm__ volatile(
+        "pushl %0\n\t"
+        "pushl $2\n\t"
+        "pushl $0\n\t"
+        "pushl $0xE0000001\n\t"
+        "call *\"__imp__RaiseException@16\"\n\t"
+        "_raise_ret:\n\t"
+        :
+        : "r"(arguments)
+        : "eax", "ecx", "edx", "memory");
     line("raise.returned", 1);
 }
 
@@ -297,6 +307,8 @@ void entry(void) {
 
     attempt(&frame, on_raise, raise_two);
     show_record("raise", 0);
+    line("  address_is_return", seen.address == (void *)raise_ret ? 1u : 0u);
+    line("  address_is_function", seen.address == (void *)RaiseException ? 1u : 0u);
     attempt(&frame, on_raise, raise_many);
     show_record("raise.many", 0);
     attempt(&frame, on_raise, raise_null);
