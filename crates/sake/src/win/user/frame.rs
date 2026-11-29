@@ -1,5 +1,5 @@
 //! 枠つきのウィンドウの大きさ: GetSystemMetrics・AdjustWindowRectEx・AdjustWindowRect・GetWindowRect・
-//! GetClientRect と、枠の幅 ([`insets`])・WM_GETMINMAXINFO の初めの値 ([`min_max`])。
+//! GetClientRect・GetMenu と、枠の幅 ([`insets`])・WM_GETMINMAXINFO の初めの値 ([`min_max`])。
 //!
 //! 値は 96 DPI の Windows 実機 (guest/frame.golden) から。題名の欄か太い枠のあるウィンドウの枠は
 //! 左右と下が 8 (SM_CXFRAME + SM_CXPADDEDBORDER)、上が 8 + 題名の欄の 23。
@@ -14,12 +14,13 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, access_violation};
 
 /// 枠の大きさの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!("user32", "GetSystemMetrics", get_system_metrics, 1),
     api!("user32", "AdjustWindowRectEx", adjust_window_rect_ex, 4),
     api!("user32", "AdjustWindowRect", adjust_window_rect, 3),
     api!("user32", "GetWindowRect", get_window_rect, 2),
     api!("user32", "GetClientRect", get_client_rect, 2),
+    api!("user32", "GetMenu", get_menu, 1),
 ];
 
 /// WS_POPUP。
@@ -310,6 +311,19 @@ fn get_client_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [
         let (width, height) = window.client.size();
         Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() }
     })
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: メニューを持つウィンドウは作れないので、あるウィンドウには 0 (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+    match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(_) => Ok(Reply::Return(0)),
+        Err(reply) => Ok(reply),
+    }
 }
 
 /// CW_USEDEFAULT。

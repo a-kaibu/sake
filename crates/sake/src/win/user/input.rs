@@ -118,6 +118,9 @@ pub struct Desktop {
     pub focused: bool,
     /// 活性のウィンドウ (このプロセスの)。
     pub active: Option<Hwnd>,
+    /// 活性のウィンドウが前面でない (他のアプリが前面のまま。Windows 実機: SetWindowPos で見せた
+    /// ウィンドウは、SetForegroundWindow まで前面にならない)。
+    pub behind: bool,
     /// 他のアプリへ移る前に活性だったウィンドウ。
     pub last_active: Option<Hwnd>,
     /// 見えるウィンドウの Z 順 (前から)。
@@ -132,6 +135,7 @@ impl Default for Desktop {
             keys: Keys::default(),
             focused: true,
             active: None,
+            behind: false,
             last_active: None,
             zorder: Vec::new(),
             serial: 0,
@@ -145,11 +149,12 @@ impl Desktop {
     /// # 契約
     /// - 前: なし
     /// - 後: Z 順から外し、活性か最後に活性だった印がそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.active, self.last_active, self.zorder
+    /// - 変える: self.active, self.behind, self.last_active, self.zorder
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
         if self.active == Some(hwnd) {
             self.active = None;
+            self.behind = false;
         }
         if self.last_active == Some(hwnd) {
             self.last_active = None;
@@ -475,6 +480,7 @@ fn host_focus(win: &mut Windows, env: &mut Env<'_>, focused: bool) -> Result<(),
         deliver(win, env, hwnd, steps)
     } else {
         let Some(hwnd) = win.user.desktop.active.take() else { return Ok(()) };
+        win.user.desktop.behind = false;
         win.user.desktop.last_active = Some(hwnd);
         deliver(win, env, hwnd, deactivation_steps(hwnd, OTHER_APP_THREAD))
     }
@@ -504,7 +510,7 @@ pub fn deliver(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step
 /// # 契約
 /// - 前: なし
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ)、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする @test(the_gui_scenario_matches_windows)
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする @test(the_gui_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(win: &mut Windows, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
@@ -528,9 +534,19 @@ pub fn apply(win: &mut Windows, env: &mut Env<'_>, effect: Effect) -> Result<(),
         }
         Effect::Activate(hwnd) => {
             win.user.desktop.active = Some(hwnd);
+            win.user.desktop.behind = false;
             win.user.desktop.raise(hwnd);
         }
-        Effect::Deactivate => win.user.desktop.active = None,
+        Effect::ActivateBehind(hwnd) => {
+            win.user.desktop.active = Some(hwnd);
+            win.user.desktop.behind = true;
+            win.user.desktop.raise(hwnd);
+        }
+        Effect::Foreground => win.user.desktop.behind = false,
+        Effect::Deactivate => {
+            win.user.desktop.active = None;
+            win.user.desktop.behind = false;
+        }
         Effect::Arranged => mouse_move(win, env)?,
         Effect::Validate(hwnd) => {
             if let Some(window) = win.user.windows.get_mut(&hwnd) {

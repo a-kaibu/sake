@@ -40,8 +40,16 @@ const WM_MOUSEWHEEL: u32 = 0x020A;
 const MM_WOM: core::ops::RangeInclusive<u32> = 0x03BB..=0x03BD;
 /// HTNOWHERE。
 const HTNOWHERE: u32 = 0;
-/// SWP_NOSIZE・SWP_NOMOVE。
-const SWP_NOSIZE_NOMOVE: u32 = 0x0003;
+/// SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (WINDOWPOS の flags の、クライアントの大きさと位置が変わらない印)。
+const SWP_NOCLIENTSIZE: u32 = 0x0800;
+const SWP_NOCLIENTMOVE: u32 = 0x1000;
+/// SIZE_RESTORED。
+const SIZE_RESTORED: u32 = 0;
+/// WM_STYLECHANGING・WM_STYLECHANGED。
+const WM_STYLECHANGING: u32 = 0x007C;
+const WM_STYLECHANGED: u32 = 0x007D;
+/// WM_DWMNCRENDERINGCHANGED (枠つきのウィンドウを見せた後に届く)。
+const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
 /// WINDOWPOS の flags の位置 (7 番目の語)。
 const WINDOWPOS_WORDS: usize = 7;
 
@@ -91,16 +99,22 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             Ok(Reply::Return(TRUE))
         }
         WM_CLOSE => begin_destroy(win, env, at, hwnd, 0),
+        // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。
         WM_WINDOWPOSCHANGED => {
             let fields = match words::<WINDOWPOS_WORDS>(win, env, lparam)? {
                 Ok(fields) => fields,
                 Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
             };
             let [_, _, _, _, _, _, flags] = fields;
-            if flags & SWP_NOSIZE_NOMOVE != SWP_NOSIZE_NOMOVE {
-                return Err(unsupported(API, "位置か大きさの変わった WM_WINDOWPOSCHANGED"));
+            if flags & SWP_NOCLIENTMOVE == 0 {
+                return Err(unsupported(API, "クライアントの位置の変わった WM_WINDOWPOSCHANGED"));
             }
-            Ok(Reply::Return(0))
+            if flags & SWP_NOCLIENTSIZE != 0 {
+                return Ok(Reply::Return(0));
+            }
+            let (width, height) = client_rect.size();
+            let size = (height & 0xFFFF) << 16 | (width & 0xFFFF);
+            seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, size))], Done::Value(0))
         }
         WM_NCACTIVATE => Ok(Reply::Return(TRUE)),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
@@ -157,24 +171,25 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。
         WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_WINDOWPOSCHANGING | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
-        | WM_MOUSEWHEEL => Ok(Reply::Return(0)),
+        | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_STYLECHANGED | WM_DWMNCRENDERINGCHANGED => Ok(Reply::Return(0)),
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, "上に挙げていない WM_USER より下のメッセージ")),
     }
 }
 
-/// WM_NCCALCSIZE の既定の処理: `lparam` の長方形 (ウィンドウの長方形) をクライアントの長方形に縮める。
+/// WM_NCCALCSIZE の既定の処理: `lparam` の (wParam が 1 なら NCCALCSIZE_PARAMS の最初の) 長方形
+/// (ウィンドウの長方形) をクライアントの長方形に縮める。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: wParam が 0 でない (NCCALCSIZE_PARAMS) か、ウィンドウの様式の枠を測っていなければ `End`
+/// - 拒む: wParam が 0 と 1 でないか、ウィンドウの様式の枠を測っていなければ `End`
 /// - 後: 無いウィンドウには 0。枠の無いウィンドウは長方形を変えずに 0。枠があれば長方形を枠の幅だけ縮めて書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    if wparam != 0 {
-        return Err(unsupported(API, "NCCALCSIZE_PARAMS の WM_NCCALCSIZE"));
+    if wparam > 1 {
+        return Err(unsupported(API, "wParam が 0 と 1 でない WM_NCCALCSIZE"));
     }
     let Some(window) = win.user.window(hwnd.0) else { return Ok(Reply::Return(0)) };
     let insets = super::frame::window_insets(API, window)?;

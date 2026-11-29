@@ -20,6 +20,16 @@ pub enum Arg {
     Value(u32),
     /// スタックに置く中身。引数はそのアドレス。
     Block(Vec<u8>),
+    /// スタックに置く中身で、`pointer` バイト目の語に中身の `target` バイト目のアドレスを入れる
+    /// (NCCALCSIZE_PARAMS の lppos のように、中身の中の別の構造を指す)。引数はそのアドレス。
+    Linked {
+        /// 中身。
+        bytes: Vec<u8>,
+        /// アドレスを入れる語の位置。
+        pointer: usize,
+        /// 指す先の位置。
+        target: usize,
+    },
 }
 
 /// 手続きが戻った後の続き。
@@ -174,24 +184,35 @@ impl Windows {
         for arg in &callback.args {
             match arg {
                 Arg::Value(value) => values.push(*value),
-                Arg::Block(bytes) => {
+                Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
                     top = top.wrapping_add(padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))?.wrapping_neg());
                     blocks.push((top, bytes.len()));
                     values.push(top.get());
                 }
             }
         }
+        let mut placed = Vec::new();
+        let mut block_at = blocks.iter();
+        for arg in &callback.args {
+            let (bytes, link) = match arg {
+                Arg::Value(_) => continue,
+                Arg::Block(bytes) => (bytes.clone(), None),
+                Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
+            };
+            let (at, _) = *block_at.next().ok_or(state("引数の中身の置き場所"))?;
+            let mut bytes = bytes;
+            if let Some((pointer, target)) = link {
+                let offset = u32::try_from(target).map_err(|_| state("引数の中身の中の位置"))?;
+                bytes.get_mut(pointer..pointer.saturating_add(4)).ok_or(state("引数の中身の中の位置"))?.copy_from_slice(&at.wrapping_add(offset).get().to_le_bytes());
+            }
+            placed.push((at, bytes));
+        }
         let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::try_from(CALLBACK_RETURN).unwrap_or(0)));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
         let entry = top.wrapping_add(count.wrapping_add(1).wrapping_mul(4).wrapping_neg());
         let written = env.mem(self.process, |mem| {
-            let mut block_at = blocks.iter();
-            for arg in &callback.args {
-                if let Arg::Block(bytes) = arg
-                    && let Some((at, _)) = block_at.next()
-                {
-                    mem.write(*at, bytes)?;
-                }
+            for (at, bytes) in &placed {
+                mem.write(*at, bytes)?;
             }
             mem.write_u32(entry, return_gate)?;
             let mut at = entry;

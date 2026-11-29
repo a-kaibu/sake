@@ -234,18 +234,18 @@ verified = ["window.golden: iswindow"]
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE (wParam 0) は長方形を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED は位置と大きさが変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+contract = "WM_NCCREATE は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
     "上に挙げていない WM_USER より下のメッセージ",
     "資源の番号の題名",
     "256 バイトを超える名前",
     "作成か破棄の途中のウィンドウの破棄",
-    "位置か大きさの変わった WM_WINDOWPOSCHANGED",
+    "クライアントの位置の変わった WM_WINDOWPOSCHANGED",
     "活性でないウィンドウの活性化の WM_ACTIVATE",
     "クラスのブラシで背景を消す WM_ERASEBKGND",
     "クラスのカーソルを使う WM_SETCURSOR",
     "枠の上の WM_NCHITTEST",
-    "NCCALCSIZE_PARAMS の WM_NCCALCSIZE",
+    "wParam が 0 と 1 でない WM_NCCALCSIZE",
     "測っていない様式の枠",
     "測っていない拡張の様式の枠",
     "WS_BORDER か WS_DLGFRAME の片方だけの枠",
@@ -264,9 +264,9 @@ verified = ["window.golden: userdata, userdata.new"]
 module = "user32"
 name = "SetWindowLongA"
 args = 3
-contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["様式・モジュール・親・番号の書き換え"]
-verified = ["window.golden: userdata.old"]
+contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。GWL_STYLE は今と同じ様式だけ: WM_STYLECHANGING と WM_STYLECHANGED (wParam GWL_STYLE、STYLESTRUCT は前と後の様式) を送り、前の様式を返す。"
+unsupported = ["様式・モジュール・親・番号の書き換え", "今と違う様式の書き換え", "手続きが書き換えた STYLESTRUCT"]
+verified = ["window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after"]
 
 [[api]]
 module = "user32"
@@ -355,17 +355,17 @@ verified = ["input.golden: show, show.again"]
 module = "user32"
 name = "SetForegroundWindow"
 args = 1
-contract = "既に活性なら何も送らず TRUE。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化 (WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT) を積み、Z 順の WM_WINDOWPOSCHANGING (3)・WM_WINDOWPOSCHANGED (0x1803)、WM_ACTIVATEAPP、WM_NCACTIVATE、WM_ACTIVATE を送り、手続きがフォーカスを移さなければ移して TRUE。"
+contract = "既に活性で前面なら何も送らず TRUE。活性で前面でなければ (SetWindowPos で見せた後) WM_NCACTIVATE (1)、Z 順の WM_WINDOWPOSCHANGING (3)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1803) を送って前面にし TRUE。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化 (WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT) を積み、Z 順の WM_WINDOWPOSCHANGING (3)・WM_WINDOWPOSCHANGED (0x1803)、WM_ACTIVATEAPP、WM_NCACTIVATE、WM_ACTIVATE を送り、手続きがフォーカスを移さなければ移して TRUE。"
 unsupported = ["隠れたウィンドウ", "他のアプリが前面のとき", "活性のウィンドウが無いとき"]
-verified = ["input.golden: foreground, peer.foreground, back.foreground, back.focus"]
+verified = ["input.golden: foreground, peer.foreground, back.foreground, back.focus", "sdlwindow.golden: (foreground: begin から foreground=0x00000001 まで)", "sdlwindow.golden: foreground"]
 
 [[api]]
 module = "user32"
 name = "GetForegroundWindow"
 args = 0
-contract = "このアプリが前面なら活性のウィンドウ (別のスレッドのものも)。"
+contract = "このアプリが前面なら活性のウィンドウ (別のスレッドのものも)。活性のウィンドウが無いか前面でなければ、他のアプリのウィンドウ (sake のウィンドウと重ならない奇数のハンドル)。"
 unsupported = ["他のアプリのウィンドウが前面のとき"]
-verified = ["input.golden: foreground.window, peer.foreground.window"]
+verified = ["input.golden: foreground.window, peer.foreground.window", "sdlwindow.golden: created, shown, foreground"]
 
 [[api]]
 module = "user32"
@@ -1806,3 +1806,35 @@ args = 2
 contract = "左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["書けない場所"]
 verified = ["frame.golden: sdl, placed, client.gone"]
+
+[[api]]
+module = "user32"
+name = "GetMenu"
+args = 1
+contract = "メニューを持つウィンドウは作れないので、あるウィンドウには 0 (最後のエラーは変えない)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = []
+verified = ["sdlwindow.golden: menu, menu.gone"]
+
+[[api]]
+module = "user32"
+name = "SetWindowPos"
+args = 7
+contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値)、WM_GETMINMAXINFO (答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。見せた後で WM_DWMNCRENDERINGCHANGED が届く。前面は SetForegroundWindow まで他のアプリのまま。"
+unsupported = [
+    "無いウィンドウ",
+    "別のスレッドのウィンドウ",
+    "HWND_NOTOPMOST 以外の Z 順",
+    "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組",
+    "見えるか枠の無いウィンドウ",
+    "他のアプリが前面か活性のウィンドウがあるとき",
+]
+verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown"]
+
+[[api]]
+module = "user32"
+name = "IsWindowVisible"
+args = 1
+contract = "見えるウィンドウは TRUE、隠れたウィンドウは FALSE。"
+unsupported = ["無いウィンドウ"]
+verified = ["sdlwindow.golden: created, shown, foreground"]
+

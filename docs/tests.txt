@@ -288,6 +288,8 @@ sake::reclaim a_run_on_a_reused_host_replays_with_the_old_completion_in_its_reco
 sake::reclaim a_step_limit_anywhere_closes_every_sound_stream
 sake::reclaim a_step_limit_anywhere_returns_every_host_file
 sake::reclaim cancelling_anywhere_returns_every_host_file
+sake::sdlwindow sdlwindow::any_working_host_matches_windows
+sake::sdlwindow sdlwindow::the_default_host_matches_windows
 sake::seek seek::any_working_host_matches_windows
 sake::seek seek::the_default_host_matches_windows
 sake::session session::a_broken_image_ends_at_start
@@ -362,6 +364,7 @@ sake::translated translated::the_nls_scenario_translated_matches_windows
 sake::translated translated::the_owndc_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
+sake::translated translated::the_sdlwindow_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows
 sake::translated translated::the_signal_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows

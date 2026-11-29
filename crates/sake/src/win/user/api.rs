@@ -463,6 +463,7 @@ fn hide_steps(win: &mut Windows, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, En
             return Err(unsupported(API, "他に見えるウィンドウがあるときの活性のウィンドウの破棄"));
         }
         win.user.desktop.active = None;
+        win.user.desktop.behind = false;
         steps.extend(super::input::deactivation_steps(hwnd, super::input::OTHER_APP_THREAD));
     }
     steps.push(Step::Effect(Effect::Arranged));
@@ -560,10 +561,10 @@ fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 様式・モジュール・親・番号の書き換えなら `End`
-/// - 後: 手続き・利用者の値・追加のバイトの語を `value` に替え、前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
-/// - 変える: env, win.user
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる。ウィンドウは変えない
+/// - 拒む: 今と違う様式、拡張の様式・モジュール・親・番号の書き換えなら `End`
+/// - 後: 手続き・利用者の値・追加のバイトの語を `value` に替え、前の値を返す。今と同じ様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 最後のエラーを書くか様式の列を始める途中で止まる
 fn set_window_long_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, index, value]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "SetWindowLongA";
     if let Err(reply) = window_or_fail(win, env, at, hwnd, 0)? {
@@ -573,7 +574,8 @@ fn set_window_long_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, index,
     let old = match index {
         GWL_WNDPROC => core::mem::replace(&mut window.proc_addr, value),
         GWL_USERDATA => core::mem::replace(&mut window.user_data, value),
-        GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_STYLE | GWL_EXSTYLE => {
+        GWL_STYLE => return super::place::set_style(win, env, at, Hwnd(hwnd), value),
+        GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_EXSTYLE => {
             return Err(unsupported(API, "様式・モジュール・親・番号の書き換え"));
         }
         offset => {

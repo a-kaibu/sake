@@ -83,7 +83,7 @@ fn own_window<'w>(win: &'w Windows, at: At, api: &'static str, hwnd: u32) -> Res
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 活性を外した後で列を積む途中で止まる
 /// - 順序: 活性を外してから非活性化の列を積む
-fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
+pub(super) fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let own = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     let Some(active) = win.user.desktop.active else { return Ok(OTHER_APP_THREAD) };
     let thread = win.user.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
@@ -92,6 +92,7 @@ fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static s
     }
     let previous = win.threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     win.user.desktop.active = None;
+    win.user.desktop.behind = false;
     deliver(win, env, active, deactivation_steps(active, own))?;
     Ok(previous)
 }
@@ -160,6 +161,9 @@ pub(super) fn set_foreground_window(win: &mut Windows, env: &mut Env<'_>, at: At
     }
     let handle = Hwnd(hwnd);
     match win.user.desktop.active {
+        Some(active) if active == handle && win.user.desktop.behind => {
+            return seq::run(win, env, at.thread, foreground_steps(handle), Done::Value(TRUE));
+        }
         Some(active) if active == handle => return Ok(Reply::Return(TRUE)),
         Some(_) => {}
         None => return Err(unsupported(API, "活性のウィンドウが無いとき")),
@@ -169,16 +173,42 @@ pub(super) fn set_foreground_window(win: &mut Windows, env: &mut Env<'_>, at: At
     seq::run(win, env, at.thread, steps, Done::Value(TRUE))
 }
 
+/// 前面でない活性のウィンドウ `hwnd` を前面にする段 (Windows 実機 guest/sdlwindow.golden:
+/// WM_NCACTIVATE (1)、Z 順の WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED)。
+///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 他のアプリのウィンドウが前面のときなら `End`
-/// - 後: 活性のウィンドウ
+/// - 後: 前面にする効果と、Windows と同じ順に送る段 @test(the_sdlwindow_scenario_translated_matches_windows)
+fn foreground_steps(hwnd: Hwnd) -> Vec<Step> {
+    let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
+    vec![
+        Step::Effect(Effect::Foreground),
+        send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
+        send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
+        Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: input::SWP_ZORDER_CHANGED }),
+        Step::Effect(Effect::Arranged),
+    ]
+}
+
+/// 他のアプリのウィンドウのハンドル (前面でない活性のウィンドウがあるときの前面のウィンドウと、
+/// Z 順でその前にあるウィンドウ。sake のウィンドウの番号は偶数なので、奇数のこの値と重ならない)。
+pub(super) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: ホストのウィンドウがフォーカスを持たないなら `End`
+/// - 後: 活性のウィンドウ。それが無いか前面でなければ他のアプリのウィンドウ
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn get_foreground_window(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     match (win.user.desktop.focused, win.user.desktop.active) {
+        (true, Some(_)) if win.user.desktop.behind => Ok(Reply::Return(OTHER_APP_WINDOW)),
         (true, Some(active)) => Ok(Reply::Return(active.0)),
-        (true, None) | (false, _) => Err(unsupported("GetForegroundWindow", "他のアプリのウィンドウが前面のとき")),
+        // まだ活性のウィンドウが無い: 前面は他のアプリのウィンドウ (Windows 実機 guest/sdlwindow.golden)。
+        (true, None) => Ok(Reply::Return(OTHER_APP_WINDOW)),
+        (false, _) => Err(unsupported("GetForegroundWindow", "他のアプリのウィンドウが前面のとき")),
     }
 }
 

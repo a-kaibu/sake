@@ -69,6 +69,30 @@ pub enum Param {
     Pos(WindowPos),
     /// 送る間だけのウィンドウの DC (描ける範囲は更新の領域、無ければクライアントの全体)。
     Dc,
+    /// WM_GETMINMAXINFO の MINMAXINFO (送るときのウィンドウの枠から)。
+    MinMax(Hwnd),
+    /// WM_NCCALCSIZE (wParam 1) の NCCALCSIZE_PARAMS: 移す先の長方形 ([`super::User::placing`])、
+    /// 今のウィンドウとクライアントの長方形、WINDOWPOS (後ろの窓 `after`、`flags`)。
+    CalcSize {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// Z 順で前に置くウィンドウ。
+        after: u32,
+        /// SWP_* の組。
+        flags: u32,
+    },
+    /// 送るときのウィンドウの位置と大きさの WINDOWPOS (後ろの窓 `after`、`flags`)。手続きが中身を
+    /// 変えたら扱わない。
+    Placed {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// Z 順で前に置くウィンドウ。
+        after: u32,
+        /// SWP_* の組。
+        flags: u32,
+    },
+    /// WM_STYLECHANGING・WM_STYLECHANGED の STYLESTRUCT (前と後の様式)。手続きが中身を変えたら扱わない。
+    Style([u32; 2]),
 }
 
 /// 結果の確かめ方。
@@ -81,6 +105,10 @@ pub enum Check {
     Erase(Hwnd),
     /// 0 なら扱わない (変化を拒む結果)。
     ZeroUnsupported(&'static str),
+    /// WM_GETMINMAXINFO の答えの追う大きさの範囲に、移す先の長方形を収める。
+    Track(Hwnd),
+    /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。
+    CalcSize(Hwnd),
 }
 
 /// 送るメッセージ一つ。
@@ -119,6 +147,10 @@ pub enum Effect {
     Hide(Hwnd),
     /// 活性のウィンドウにし、Z 順の先頭に置く。
     Activate(Hwnd),
+    /// 活性のウィンドウにし、Z 順の先頭に置くが、前面にはしない (他のアプリが前面のまま)。
+    ActivateBehind(Hwnd),
+    /// 前面でなかった活性のウィンドウを前面にする。
+    Foreground,
     /// 活性のウィンドウを無くす (他のアプリへ移った)。
     Deactivate,
     /// ウィンドウの並びが変わった: カーソルの下のウィンドウへ WM_MOUSEMOVE を作る。
@@ -162,11 +194,21 @@ pub enum Done {
 }
 
 /// 送ったメッセージの、戻りで確かめること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Sent {
     check: Check,
-    pos: Option<WindowPos>,
+    /// 手続きが変えてはいけない中身と、その種類。
+    fixed: Option<(Vec<u8>, Fixed)>,
     dc: Option<Hgdi>,
+}
+
+/// 手続きが変えてはいけない中身の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fixed {
+    /// WINDOWPOS。
+    Pos,
+    /// STYLESTRUCT。
+    Style,
 }
 
 /// 送っている途中の列。
@@ -207,8 +249,22 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
     if let Some(dc) = sent.dc {
         win.gdi.remove(dc);
     }
+    let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing => {}
+        Check::Track(hwnd) => {
+            let rect = win.user.placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
+            let tracked = first.and_then(|info| super::frame::track(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
+            win.user.placing.insert(hwnd, tracked);
+        }
+        Check::CalcSize(hwnd) => {
+            let rect = win.user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
+            let client: [u8; 16] = first.and_then(|bytes| bytes.get(..16)).and_then(|bytes| bytes.try_into().ok()).ok_or(state("NCCALCSIZE_PARAMS"))?;
+            let window = win.user.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
+            window.window = rect;
+            window.client = super::Rect::from_bytes(client);
+            window.size_pending = false;
+        }
         Check::ZeroUnsupported(case) => {
             if result == 0 {
                 return Err(unsupported(API, case));
@@ -221,10 +277,13 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
             }
         }
     }
-    if let Some(pos) = sent.pos
-        && contents.first().is_none_or(|bytes| *bytes != pos.bytes())
+    if let Some((bytes, fixed)) = sent.fixed
+        && first.is_none_or(|got| got != bytes.as_slice())
     {
-        return Err(unsupported(API, "手続きが書き換えた WINDOWPOS"));
+        return Err(match fixed {
+            Fixed::Pos => unsupported(API, "手続きが書き換えた WINDOWPOS"),
+            Fixed::Style => unsupported(API, "手続きが書き換えた STYLESTRUCT"),
+        });
     }
     next(win, env, thread)
 }
@@ -296,13 +355,36 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
     let Some(window) = win.user.window(send.hwnd.0) else { return Ok(None) };
     let target = window.proc_addr;
     let mut dc = None;
-    let mut pos = None;
+    let mut fixed = None;
     let mut arg = |param: Param, win: &mut Windows| -> Result<Arg, End> {
         Ok(match param {
             Param::Value(value) => Arg::Value(value),
             Param::Pos(value) => {
-                pos = Some(value);
+                fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
+            }
+            Param::Placed { hwnd, after, flags } => {
+                let rect = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.window;
+                let value = WindowPos { hwnd, after, rect: position(rect), flags };
+                fixed = Some((value.bytes(), Fixed::Pos));
+                Arg::Block(value.bytes())
+            }
+            Param::Style(styles) => {
+                let bytes: Vec<u8> = styles.iter().flat_map(|style| style.to_le_bytes()).collect();
+                fixed = Some((bytes.clone(), Fixed::Style));
+                Arg::Block(bytes)
+            }
+            Param::MinMax(hwnd) => {
+                let window = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                Arg::Block(super::frame::min_max(super::frame::window_insets(API, window)?))
+            }
+            Param::CalcSize { hwnd, after, flags } => {
+                let window = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                let rect = win.user.placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
+                let mut bytes: Vec<u8> = [rect, window.window, window.client].iter().flat_map(|rect| rect.bytes()).collect();
+                bytes.extend_from_slice(&0u32.to_le_bytes());
+                bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
+                Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
             }
             Param::Dc => {
                 let update = win.user.window(send.hwnd.0).map(|window| window.update.clone()).unwrap_or_default();
@@ -316,9 +398,22 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
     let wparam = arg(send.wparam, win)?;
     let lparam = arg(send.lparam, win)?;
     let sequence = win.user.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
-    sequence.sent = Some(Sent { check: send.check, pos, dc });
+    sequence.sent = Some(Sent { check: send.check, fixed, dc });
     let args = vec![Arg::Value(send.hwnd.0), Arg::Value(send.message), wparam, lparam];
     Ok(Some(Reply::Call(Callback { target, args, then: Then::Sequence })))
+}
+
+/// NCCALCSIZE_PARAMS の lppos の位置 (三つの RECT の後)。
+const CALC_POS: usize = 48;
+
+/// 長方形の WINDOWPOS の位置と大きさ (x、y、cx、cy)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 左上と幅と高さ (飽和する) @test(the_sdlwindow_scenario_translated_matches_windows)
+#[must_use]
+pub fn position(rect: super::Rect) -> [i32; 4] {
+    [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
 }
 
 /// フォーカスを `hwnd` へ移す段。

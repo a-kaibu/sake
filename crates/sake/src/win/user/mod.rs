@@ -20,6 +20,7 @@ pub mod keys;
 mod layout;
 pub mod msg;
 pub mod paint;
+pub(crate) mod place;
 pub mod retrieve;
 pub mod seq;
 
@@ -421,6 +422,9 @@ pub struct User {
     /// GetSystemMetrics を呼んだスレッド (Windows 実機: スレッドの最初の GetSystemMetrics は
     /// 最後のエラーを 0 にする)。
     pub metrics_threads: BTreeSet<ThreadId>,
+    /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
+    /// WM_NCCALCSIZE の答えで移す)。
+    pub placing: BTreeMap<Hwnd, Rect>,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,
