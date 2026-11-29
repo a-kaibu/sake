@@ -94,3 +94,6 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.wasm-encoder]
 opt-level = 2
+# 突き合わせの相手 (sake-cpu の解読器を何千万回も比べる)。
+[profile.test.package.iced-x86]
+opt-level = 2
