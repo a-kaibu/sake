@@ -1,3 +1,4 @@
+sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_disposition_has_one_meaning
 sake win::api::tests::names_are_unique_within_a_module
 sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_stage_is_ignored
