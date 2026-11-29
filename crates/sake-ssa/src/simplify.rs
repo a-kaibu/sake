@@ -10,6 +10,10 @@ use core::hash::{Hash, Hasher};
 use crate::ir::{Bin, Block, Effect, Node, Step, Value};
 
 /// 簡約したブロック。約束の成り立たないブロックは、そのまま返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 定数の畳み込み・恒等式・共通部分式の共有・使われない値の除去をしたブロック。作用 (数・順・種類・幅) と statepoint の数は変えず、約束 (Block::well_formed) を保ち、どの入口の状態とメモリでも元と同じ値になる。約束の成り立たないブロックはそのまま @test(simplify_is_equivalent_on_random_blocks) @test(simplify_is_equivalent_on_guest_code) @test(lifted_blocks_and_their_rewrites_match_the_reference)
 #[must_use]
 pub fn simplify(block: &Block) -> Block {
     if !block.well_formed() {
@@ -73,12 +77,20 @@ impl Hasher for Mix {
 
 impl Seen {
     /// `count` 個の値を、欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍以上)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `count` 個の値を欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍より多く、64 以上)
     fn with_room(count: usize) -> Seen {
         let size = count.saturating_mul(2).saturating_add(1).checked_next_power_of_two().unwrap_or(64).max(64);
         Seen { slots: alloc::vec![0; size], len: 0 }
     }
 
     /// `node` の欄の番号の始まり (欄の数 `mask + 1` は 2 の冪)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `node` のハッシュの上位 32 ビットを `mask` で切った欄の番号
     fn start(node: Node, mask: usize) -> usize {
         let mut mix = Mix::default();
         node.hash(&mut mix);
@@ -87,6 +99,11 @@ impl Seen {
     }
 
     /// `nodes` の中で `node` と同じ値。
+    ///
+    /// # 契約
+    /// - 前: 欄の数は 2 の冪で、空きの欄がある (insert が半分を越える前に増やす) @caller
+    /// - 拒む: 覚えた値に `node` と同じ値が無ければ `None`
+    /// - 後: `nodes` の中で `node` と同じ値の番号
     fn get(&self, nodes: &[Node], node: Node) -> Option<Value> {
         let mask = self.slots.len().checked_sub(1)?;
         let mut at = Seen::start(node, mask);
@@ -102,6 +119,11 @@ impl Seen {
     }
 
     /// 値 `value` (`nodes` の中の `node`) を覚える。`get` で無いと分かった後に呼ぶ。
+    ///
+    /// # 契約
+    /// - 前: `node` は get で無いと分かった値で、`value` は `nodes` の中の `node` の番号 @caller
+    /// - 後: 値 `value` を覚える。欄が半分以上埋まっていたら先に倍にする
+    /// - 変える: self.len, self.slots
     fn insert(&mut self, nodes: &[Node], node: Node, value: Value) {
         if self.len.saturating_mul(2) >= self.slots.len() {
             self.grow(nodes);
@@ -110,6 +132,10 @@ impl Seen {
         self.len = self.len.saturating_add(1);
     }
 
+    /// # 契約
+    /// - 前: 空きの欄がある @caller
+    /// - 後: `node` の始まりの欄から順に見た最初の空きの欄に `value` の番号 + 1 を入れる。欄が無ければ何もしない
+    /// - 変える: self.slots
     fn place(&mut self, node: Node, value: Value) {
         let Some(mask) = self.slots.len().checked_sub(1) else { return };
         let mut at = Seen::start(node, mask);
@@ -123,6 +149,11 @@ impl Seen {
     }
 
     /// 欄を倍にして入れ直す (64 欄から)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 欄の数を倍 (64 以上) にし、覚えた値を全て入れ直す
+    /// - 変える: self.slots
     fn grow(&mut self, nodes: &[Node]) {
         let size = self.slots.len().saturating_mul(2).max(64);
         let old = core::mem::replace(&mut self.slots, alloc::vec![0; size]);
@@ -137,10 +168,18 @@ impl Seen {
 }
 
 impl Table {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 値の番号が表の外なら `None`
+    /// - 後: 新しい表の値 `value` の定義
     fn node(&self, value: Value) -> Option<Node> {
         self.nodes.get(value.index()).copied()
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 値が定数でないか表の外なら `None`
+    /// - 後: 定数の値
     fn constant(&self, value: Value) -> Option<u32> {
         match self.node(value)? {
             Node::Const(k) => Some(k),
@@ -149,6 +188,11 @@ impl Table {
     }
 
     /// 値を足す (同じ値が既にあればそれを使う)。読み出しの値は作用ごとに一つなので共有しない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `node` の値の番号。読み出しでない同じ値が既にあればそれを使い、無ければ末尾に足して覚える
+    /// - 変える: self.nodes, self.seen
     fn add(&mut self, node: Node) -> Value {
         if let Some(found) = self.seen.get(&self.nodes, node) {
             return found;
@@ -162,6 +206,11 @@ impl Table {
     }
 
     /// 二項演算を簡約して足す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `a op b` と同じ値の番号。両方が定数なら畳み、恒等式と同じ相手の式で簡約し、可換なら定数を右へ寄せる
+    /// - 変える: self.nodes, self.seen
     fn bin(&mut self, op: Bin, a: Value, b: Value) -> Value {
         // 定数を右へ寄せる (共有と恒等式のため)。
         let (a, b) = if op.commutes() && self.constant(a).is_some() && self.constant(b).is_none() { (b, a) } else { (a, b) };
@@ -186,6 +235,12 @@ impl Table {
     }
 
     /// `a op k` (k は定数) が既にある値になるなら、その値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 恒等式の当てはまらない形なら `None`
+    /// - 後: `a op k` (k は定数) と同じ値になる、既にあるか定数の値
+    /// - 変える: self.nodes, self.seen
     fn identity(&mut self, op: Bin, a: Value, k: u32) -> Option<Value> {
         match (op, k) {
             (Bin::Add | Bin::Sub | Bin::Or | Bin::Xor, 0) => Some(a),
@@ -200,6 +255,12 @@ impl Table {
     }
 
     /// `a & k`: `a` が `x & j` なら `x & (j & k)`、`a` の値が既に `k` の中なら `a`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `a` の立てうるビットが分からず、`a` が定数とのビットごとの積でもなければ `None`
+    /// - 後: `a & k` と同じ値: `a` の値が既に `k` の中なら `a`、`a` が `x & j` なら `x & (j & k)` を簡約した値
+    /// - 変える: self.nodes, self.seen
     fn mask(&mut self, a: Value, k: u32) -> Option<Value> {
         let reach = self.reach(a)?;
         if reach & !k == 0 {
@@ -217,6 +278,11 @@ impl Table {
     }
 
     /// 値が立てうるビット (分からなければ `None`)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 分からなければ `None`
+    /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較は 1)
     fn reach(&self, a: Value) -> Option<u32> {
         match self.node(a)? {
             Node::Const(k) => Some(k),
@@ -229,6 +295,10 @@ impl Table {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `c` で選ぶ値と同じ値の番号。`c` が定数か両方が同じならその値
+    /// - 変える: self.nodes, self.seen
     fn select(&mut self, c: Value, a: Value, b: Value) -> Value {
         if let Some(k) = self.constant(c) {
             return if k != 0 { a } else { b };
@@ -241,6 +311,10 @@ impl Table {
 }
 
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
+///
+/// # 契約
+/// - 前: `block` の約束が成り立つ @caller
+/// - 後: 前から一度だけ見て、畳み込み・恒等式・共有をしたブロック (値の順は保つ)
 fn fold(block: &Block) -> Block {
     let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()) };
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
@@ -257,6 +331,10 @@ fn fold(block: &Block) -> Block {
 }
 
 /// 作用と statepoint の値を `map` で置き換えたブロック。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 値を `nodes` にし、作用と statepoint の値を `map` で置き換えたブロック
 fn rebuild(block: &Block, nodes: Vec<Node>, map: impl Fn(Value) -> Value) -> Block {
     let effects = block
         .effects
@@ -271,6 +349,10 @@ fn rebuild(block: &Block, nodes: Vec<Node>, map: impl Fn(Value) -> Value) -> Blo
 }
 
 /// 作用と statepoint から辿れない値を除く。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 作用と statepoint から辿れない値を除き、番号を詰めたブロック
 fn sweep(block: &Block) -> Block {
     let mut live = alloc::vec![false; block.nodes.len()];
     for root in block.roots() {

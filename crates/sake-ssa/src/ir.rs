@@ -14,6 +14,10 @@ pub struct Value(pub u32);
 
 impl Value {
     /// 値の表の位置。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 値の表の位置 (番号をそのまま。収まらなければ usize::MAX で、どの表の外にもなる) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
     pub fn index(self) -> usize {
         usize::try_from(self.0).unwrap_or(usize::MAX)
@@ -65,6 +69,10 @@ impl Bin {
     pub const ALL: [Bin; 11] = [Bin::Add, Bin::Sub, Bin::And, Bin::Or, Bin::Xor, Bin::Shl, Bin::Shr, Bin::Sar, Bin::Eq, Bin::Ult, Bin::Slt];
 
     /// 値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 32 ビットの演算の値 (和・差は 2^32 を法とし、シフトの量は下位 5 ビット、比較は 0 か 1) @test(smt_operations_mean_what_eval_computes)
     #[must_use]
     pub const fn apply(self, a: u32, b: u32) -> u32 {
         match self {
@@ -83,6 +91,10 @@ impl Bin {
     }
 
     /// 二つの引数を入れ替えても値が変わらないか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 二つの引数を入れ替えても値が変わらないか (和・積・和・排他的和・等しい) @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub const fn commutes(self) -> bool {
         match self {
@@ -93,6 +105,10 @@ impl Bin {
 }
 
 /// 真なら 1。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `condition` が真なら 1、偽なら 0
 const fn bit(condition: bool) -> u32 {
     if condition { 1 } else { 0 }
 }
@@ -191,12 +207,21 @@ pub struct Block {
 
 impl Block {
     /// 値の定義。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 値の番号が表の外なら `None`
+    /// - 後: 値 `value` の定義 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub fn node(&self, value: Value) -> Option<Node> {
         self.nodes.get(value.index()).copied()
     }
 
     /// 作用と statepoint が使う値 (ブロックの外から見える値)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 作用の番地と書く値、各 statepoint の値 (ブロックの外から見える値) を、作用の順、次に命令の順で @test(simplify_is_equivalent_on_random_blocks)
     pub fn roots(&self) -> impl Iterator<Item = Value> + '_ {
         let effects = self.effects.iter().flat_map(|effect| effect.operands());
         let states = self.steps.iter().flat_map(|step| step.after.values());
@@ -205,6 +230,11 @@ impl Block {
 
     /// 各値が決まる時: 0 はブロックの入口、k + 1 は作用 k の後 (読み出しの値は、その作用の後で
     /// 決まる)。値の番号の約束が成り立たなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 値が前の値でない値を使うか、読み出しの値の作用が読み出しでないか、同じ作用の値が二つあれば `None`
+    /// - 後: 各値が決まる時 (0 は入口、k + 1 は作用 k の後) @test(malformed_blocks_are_refused)
     #[must_use]
     pub fn times(&self) -> Option<Vec<u32>> {
         let mut times: Vec<u32> = Vec::with_capacity(self.nodes.len());
@@ -232,6 +262,11 @@ impl Block {
 
     /// 値の番号を、決まる時 ([`Block::times`]) の順に並べたもの (同じ時なら番号の順) と、その時。
     /// 値の番号の約束が成り立たなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: times と同じ
+    /// - 後: 値の番号を決まる時の順 (同じ時なら番号の順) に並べたものと、その時 @test(malformed_blocks_are_refused)
     #[must_use]
     pub fn schedule(&self) -> Option<(Vec<usize>, Vec<u32>)> {
         let times = self.times()?;
@@ -243,6 +278,10 @@ impl Block {
     /// 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は作用 k より前に決まる値
     /// だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の書き込みは範囲の最後に
     /// 一つまでで、statepoint はその命令までに決まる値だけを使う。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は時 k までに決まる値だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の書き込みは範囲の最後に一つまでで、statepoint はその命令の範囲の終わりまでに決まる値だけを使う @test(malformed_blocks_are_refused)
     #[must_use]
     pub fn well_formed(&self) -> bool {
         let Some(times) = self.times() else { return false };
@@ -274,6 +313,10 @@ impl Block {
 
 impl Effect {
     /// 使う値 (番地と、書き込みなら書く値)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 番地と、書き込みなら書く値 @test(simplify_is_equivalent_on_random_blocks)
     pub fn operands(self) -> impl Iterator<Item = Value> {
         let (addr, value) = match self {
             Effect::Load { addr, width: _ } => (addr, None),
@@ -283,6 +326,10 @@ impl Effect {
     }
 
     /// 幅。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 作用の幅 @test(lifted_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
     pub const fn width(self) -> Width {
         match self {
@@ -293,11 +340,19 @@ impl Effect {
 
 impl State {
     /// 使う値 (レジスタ、EFLAGS、EIP の順)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: レジスタ (Reg::ALL の順)、EFLAGS、EIP の値 @test(simplify_is_equivalent_on_random_blocks)
     pub fn values(self) -> impl Iterator<Item = Value> {
         self.regs.into_iter().chain([self.flags, self.eip])
     }
 
     /// 値を `map` で置き換えたもの。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 全ての値を `map` で (values と同じ順に) 置き換えた状態 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub fn map(self, mut map: impl FnMut(Value) -> Value) -> State {
         State { regs: self.regs.map(&mut map), flags: map(self.flags), eip: map(self.eip) }

@@ -52,6 +52,11 @@ thread_local! {
 }
 
 /// 貸した `bus` (型 `B`) でアクセスする。結果と、`store` の結果の番号 (読み出しなら 0 か 1)。
+///
+/// # 契約
+/// - 前: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しの間だけ使う @caller
+/// - 後: `load` なら `addr` から `data` へ読み、でなければ `data` を書く。1・2・4 バイトで答えられたら頁を速い経路の表に載せる。見張った頁を書いたらつなぎを全て外し、外したことを覚える。(結果, 読み出しなら失敗で 1・成功で 0、書き込みなら Stored の番号)
+/// - 変える: bus, data
 fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code: Running) -> Accessed {
     // SAFETY: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しが返る前に
     // LENT から外す。呼び出しの間、`&mut B` そのものは使わない (ブロックを呼んでいるだけ)。
@@ -86,6 +91,11 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
 
 /// 書いたブロックの先頭 `running` の命令: 入口のブロックか、つないだブロック。どちらでもなければ
 /// `None` (生成したコードか受け口の誤り)。
+///
+/// # 契約
+/// - 前: `lent.chain` は JsEngine::call が受け取った `&Chain` から作り、その呼び出しの間だけ使う @caller
+/// - 拒む: `running` が入口のブロックの先頭でも、つないだブロックの先頭でもなければ `None`
+/// - 後: 先頭が `running` のブロックの命令 (入口のブロックか、つないだブロック)
 fn running(lent: Lent, running: u32) -> Option<Running> {
     if running == lent.code.span.start {
         return Some(lent.code);
@@ -99,6 +109,10 @@ fn running(lent: Lent, running: u32) -> Option<Running> {
 /// ブロックのメモリの import (`load` なら読み、でなければ書く)。結果は `load` なら 0 か 1、
 /// `store` なら [`Stored`] の番号。書き込みは、書いたブロックの先頭 `running` の命令に照らす。
 /// 貸したメモリが無い (ブロックの呼び出しの外)、または `running` がどのブロックでもないなら -1。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ブロックのメモリの import: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。失敗は FAULT に残す。貸したメモリが無い、`running_at` がどのブロックでもない、`len` が領域を越える、領域を借りられないなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
     let Some(lent) = LENT.with(Cell::get) else { return -1 };
     let Some(code) = (if load { Some(lent.code) } else { running(lent, running_at) }) else { return -1 };
@@ -116,6 +130,10 @@ pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
 
 /// 受け口の `jit_load`: `len` (1・2・4) バイトを読んだ値、失敗なら 1 << 32、約束に合わない
 /// 呼び出しなら -1。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `len` (1・2・4) バイトを読んだ値 (上位は 0)、失敗なら 1 << 32、`len` が他か貸したメモリが無ければ -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn load_word(addr: u32, len: u32) -> i64 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
@@ -135,6 +153,10 @@ pub fn load_word(addr: u32, len: u32) -> i64 {
 
 /// 受け口の `jit_store`: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの
 /// 書き込みとして書く。[`Stored`] の番号、約束に合わない呼び出しなら -1。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの書き込みとして書いた Stored の番号。`len` が他か、領域を借りられないか、memory が断るなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
@@ -154,6 +176,11 @@ static NEVER_TABLE: [u32; abi::TLB_WORDS] = abi::NEVER_TABLE;
 /// 状態の記憶に書く速い経路の番地。ブロックは sake_node.wasm の記憶を `env.guest` として import
 /// するので、表も領域もこの Wasm の記憶の中の番地のまま渡す。表が無いか項目の数が違えば、何も
 /// 載っていない表。番地が 32 ビットに収まらない (Wasm の記憶の中でない) なら失敗。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 表か領域の番地が 32 ビットに収まらない (sake_node.wasm の記憶の中でない) なら `Err`
+/// - 後: 状態の記憶に書く速い経路の表と領域の番地。表が無いか項目の数が違えば、何も載っていない表と領域 0
 fn bases<B: Backing>(bus: &B) -> Result<abi::Bases, &'static str> {
     const FAR: &str = "速い経路の表が sake_node.wasm の記憶の中に無い";
     match bus.fast().filter(|fast| fast.table.slots() == abi::TLB_SLOTS) {

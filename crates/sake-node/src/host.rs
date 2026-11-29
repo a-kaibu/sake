@@ -16,6 +16,10 @@ pub struct JsHost {
 }
 
 /// 開き方を JavaScript へ渡す番号: 1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 開き方 `how` の JavaScript の番号 (1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る)
 const fn how_bits(how: OpenHow) -> u32 {
     let create = match how.create {
         Create::Never => 0,
@@ -26,11 +30,19 @@ const fn how_bits(how: OpenHow) -> u32 {
 }
 
 /// JavaScript の失敗の番号を戻す。知らない番号は止める失敗にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: JavaScript の失敗の番号 `code` の StorageError。知らない番号は Failed
 fn storage_error(code: i64) -> StorageError {
     u32::try_from(code).ok().and_then(|code| StorageError::from_code(HostError::new(code))).unwrap_or(StorageError::Failed)
 }
 
 impl JsHost {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: JavaScript が失敗の番号を返すか、長さが usize に収まらなければ `Err`
+    /// - 後: 読み出しなら (読んだバイト数, 読んだバイト)、書き込みなら (書いたバイト数, 空)
     fn transfer(transfer: &Transfer) -> Result<(u64, Vec<u8>), StorageError> {
         match transfer {
             Transfer::Read { file, offset, len } => {

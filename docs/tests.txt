@@ -61,7 +61,7 @@ sake-ssa::ssa atomic::lock_makes_an_instruction_atomic
 sake-ssa::ssa lift::a_block_stops_before_an_unreadable_instruction
 sake-ssa::ssa lift::a_long_run_stops_at_the_limit
 sake-ssa::ssa lift::deduplicated_loads_match_the_reference
-sake-ssa::ssa lift::lifted_and_simplified_blocks_match_the_reference
+sake-ssa::ssa lift::lifted_blocks_and_their_rewrites_match_the_reference
 sake-ssa::ssa lift::malformed_blocks_are_refused
 sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write
 sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch

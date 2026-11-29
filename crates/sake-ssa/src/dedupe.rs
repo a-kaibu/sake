@@ -18,6 +18,10 @@ use sake_cpu::inst::Atomicity;
 use crate::ir::{Bin, Block, Effect, Node, Step, Value};
 
 /// 重複した読み出しを除いたブロック。約束の成り立たないブロックは、そのまま返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 前の読み出しと同じ番地・同じ幅の読み出しで、間に書き込みも不可分な命令も無いものを前の値で置き換え、その作用を除いたブロック (値の番号は変えない)。約束の成り立たないブロックはそのまま @test(deduplicated_loads_match_the_reference) @test(dedupe_loads_is_equivalent_on_stack_blocks) @test(deduplication_does_not_reuse_a_load_across_a_locked_instruction)
 #[must_use]
 pub fn dedupe_loads(block: &Block) -> Block {
     if !block.well_formed() {
