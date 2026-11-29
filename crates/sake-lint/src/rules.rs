@@ -278,6 +278,7 @@ pub const RULES: &[Rule] = &[
     crate::user::MOUSE_RULE,
     crate::crt::RULE,
     crate::cold::RULE,
+    crate::first_call::RULE,
     crate::cost::RULE,
     crate::testfloat::RULE,
     weekly::RULE,

@@ -83,6 +83,21 @@ mod node {
         assert_eq!(compiled + interpreted, steps);
         assert!(interpreted > 0 && interpreted * 100 < steps, "参照実行器が {interpreted} / {steps} 命令");
         assert!(number(&translated.metrics, "translated") > 0);
+        // 読み込んだ module はどれも、読み込みの中で一度 (TF を立てて) 呼び、V8 の遅延コンパイルを済ませた。
+        assert_eq!(number(&translated.metrics, "first_calls"), number(&translated.metrics, "translated"));
+    }
+
+    /// ブロックの module のバイト列を毎回違えても (性能のゲートの測り方、V8 が機械語を使い回さない)、
+    /// 出力は Windows 実機と同じで、読み込んだ module はどれも初回呼び出しを済ませ、全て返る。
+    #[test]
+    fn fresh_block_bytes_run_the_same_as_windows() {
+        let dir = guests("fresh");
+        let fresh = run_args(&dir, "headless.exe", false, &["--fresh-blocks", "--repeat", "2"]);
+        let exit = i32::try_from(HEADLESS_EXIT).unwrap();
+        assert_eq!(fresh.code, Some(exit));
+        assert_eq!(String::from_utf8_lossy(&fresh.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN).repeat(2));
+        assert_eq!(number(&fresh.metrics, "first_calls"), number(&fresh.metrics, "translated"));
+        assert_eq!(number(&fresh.metrics, "live_blocks"), 0);
     }
 
     /// 同じ Sake で翻訳した実行を繰り返しても、実行が終わるたびに module は全て JavaScript に

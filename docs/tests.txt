@@ -50,6 +50,7 @@ sake-lint tests::the_repository_is_clean
 sake-lint::weekly_report a_complete_clean_week_reports_nothing
 sake-lint::weekly_report missing_empty_or_failed_results_are_reported
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
+sake-node::node node::fresh_block_bytes_run_the_same_as_windows
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
 sake-node::node node::the_audio_scenario_on_node_matches_windows
 sake-node::node node::the_clock_scenario_on_node_matches_windows

@@ -19,6 +19,11 @@ const LINK_SLOTS = 256;
 const LINK_TAGS = 1024;
 const SCRATCH_LEN = 32;
 const STATE_WORDS = STATE_LEN / 4;
+// 状態の記憶の EFLAGS の位置 (abi.rs の FLAGS)、その TF (sake_cpu::Flags::TF)、ブロックが返す Interpret の番号
+// (abi.rs の Code::Interpret.number())。
+const FLAGS = 36;
+const TF = 1 << 8;
+const INTERPRET = 4;
 
 // StorageError::code と同じ番号。
 const NOT_FOUND = 1;
@@ -61,13 +66,25 @@ function foldName(name) {
   }).join("");
 }
 
+// freshBlocks の通し番号。プロセスの全ての Sake で一つ (Sake ごとに数え直すと、作り直した Sake が前の
+// Sake と同じバイト列を読み込み、V8 が機械語を使い回す)。
+let freshSerial = 0;
+
 export class Sake {
   // `quiet` なら出力を捨てる。`profile` ならブロックの compile・Instance・リンクも別々に測る。
   // 頻繁なリンクへの時計の追加は、計測を頼まれたときだけにする。
-  constructor(root, { quiet = false, profile = false } = {}) {
+  // `freshBlocks` なら、ブロックの module の末尾に通し番号の custom section を足して、バイト列を毎回違える。
+  // V8 は同じプロセスの中で同じバイト列の module の機械語を使い回す (二度目からは Module の Liftoff の
+  // コンパイルも初回呼び出しの遅延コンパイルも起きず、背景で最適化した機械語がすぐ走る)。同じゲストを
+  // 繰り返し測ると、新しいゲームで初めて訳したブロックより軽く見えるので、性能のゲートはこれで測る
+  // (docs/measurements.md「V8 の初回呼び出しと同じバイト列の使い回し」)。
+  constructor(root, { quiet = false, profile = false, freshBlocks = false } = {}) {
     this.root = root;
     this.quiet = quiet;
     this.profile = profile;
+    this.freshBlocks = freshBlocks;
+    // 初回呼び出しの前の状態の記憶 (呼んだ後に書き戻す)。
+    this.savedState = new Int32Array(STATE_WORDS);
     this.start = process.hrtime.bigint();
     this.files = new Map();
     this.nextToken = 1n;
@@ -96,8 +113,23 @@ export class Sake {
     this.linkNanos = 0n;
     this.moduleCount = 0;
     this.linkWrites = 0;
+    // instantiateNanos のうち、初回呼び出し (V8 の遅延コンパイル) の時間と回数。
+    this.firstCallNanos = 0n;
+    this.firstCalls = 0;
     // ブロックの呼び出しの数 (メモリと演算の呼び出しは sake_node.wasm が数えて報告に書く)。
     this.counts = { call: 0 };
+  }
+
+  // freshBlocks のときの、通し番号の custom section (名前 `sake.fresh.<番号>`、中身なし) を足した module の写し。
+  // 名前は 11 文字と 16 桁以下の番号なので、節の長さ (名前の長さの 1 バイトと名前) は LEB128 の 1 バイトに収まる。
+  fresh(bytes) {
+    const name = new TextEncoder().encode(`sake.fresh.${freshSerial++}`);
+    const section = [0, name.length + 1, name.length];
+    const out = new Uint8Array(bytes.length + section.length + name.length);
+    out.set(bytes);
+    out.set(section, bytes.length);
+    out.set(name, bytes.length + section.length);
+    return out;
   }
 
   bytes(ptr, len) {
@@ -226,13 +258,27 @@ export class Sake {
       jit_instantiate: (ptr, len) => {
         const started = process.hrtime.bigint();
         try {
-          // Module は同期でバイト列を取り込む。戻るまで Rust は進まないので、手前での複製は不要。
-          const module = new WebAssembly.Module(this.bytes(ptr, len));
+          // Module は同期でバイト列を取り込む。戻るまで Rust は進まないので、手前での複製は不要
+          // (freshBlocks なら custom section を足した写しを渡す)。
+          const bytes = this.bytes(ptr, len);
+          const module = new WebAssembly.Module(this.freshBlocks ? this.fresh(bytes) : bytes);
           const compiled = this.profile ? process.hrtime.bigint() : started;
           if (this.profile) this.blockCompileNanos += compiled - started;
           const instance = new WebAssembly.Instance(module, this.blockImports);
-          if (this.profile) this.blockInstanceNanos += process.hrtime.bigint() - compiled;
+          const instanced = process.hrtime.bigint();
+          if (this.profile) this.blockInstanceNanos += instanced - compiled;
           this.moduleCount++;
+          // 初回呼び出し: V8 は関数を初めて呼ぶときにコンパイルする (Module・Instance の時間には出ない)。
+          // TF を立てた状態で一度呼ぶと、ブロックは入口で何もせずに Interpret で返る (emit.rs と tier.rs の
+          // 入口)。その遅延コンパイルをここで起こして読み込みの時間に数え、最初の jit_call やつなぎの
+          // 呼び出しの中に紛れさせない。状態の記憶は呼ぶ前のものに書き戻す。
+          this.savedState.set(this.stateWords);
+          this.stateWords[FLAGS / 4] |= TF;
+          const code = instance.exports.run(1n);
+          this.stateWords.set(this.savedState);
+          this.firstCallNanos += process.hrtime.bigint() - instanced;
+          this.firstCalls++;
+          if (code !== INTERPRET) return -1;
           // 返された番号を使い直す (返された Instance への参照は jit_release が消してある)。
           const index = this.freeBlocks.length > 0 ? this.freeBlocks.pop() : this.blocks.length;
           this.blocks[index] = instance;
@@ -381,7 +427,7 @@ export class Sake {
       runNanos, engineBytes: this.peakBytes, memoryBytes: this.memory.buffer.byteLength,
       loadNanos: this.loadNanos, loadReadNanos: this.loadReadNanos, loadCompileNanos: this.loadCompileNanos,
       loadInstanceNanos: this.loadInstanceNanos, loadAdaptersNanos: this.loadAdaptersNanos,
-      instantiateNanos: this.instantiateNanos, blockCompileNanos: this.blockCompileNanos, blockInstanceNanos: this.blockInstanceNanos,
+      instantiateNanos: this.instantiateNanos, firstCallNanos: this.firstCallNanos, firstCalls: this.firstCalls, blockCompileNanos: this.blockCompileNanos, blockInstanceNanos: this.blockInstanceNanos,
       linkNanos: this.linkNanos, moduleCount: this.moduleCount, linkWrites: this.linkWrites, detailedProfile: this.profile,
     };
   }

@@ -29,18 +29,19 @@ const bench = JSON.parse(fs.readFileSync(benchPath, "utf8"));
 const budget = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
 
 const COUNTS = ["steps", "translated", "invalidated", "blocks", "wasm_bytes", "engine_bytes", "peak_guest_bytes", "memory_calls", "helper_calls", "block_calls"];
-const TIMES = ["load_ms", "run_ms", "instantiate_ms"];
+const TIMES = ["load_ms", "run_ms", "instantiate_ms", "first_call_ms"];
 
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
 };
 
-// 読み込みを含めて測るので、Sake は毎回作り直す。順に一つずつ動かす。
+// 読み込みを含めて測るので、Sake は毎回作り直す。順に一つずつ動かす。ブロックは毎回違うバイト列にして
+// (freshBlocks)、V8 が前の回の機械語を使い回さない、新しいゲームで初めて訳したときの条件で測る。
 async function measure(exe, translate) {
   const results = [];
   for (let at = 0; at < bench.repeat; at++) {
-    const sake = new Sake(dir, { quiet: true });
+    const sake = new Sake(dir, { quiet: true, freshBlocks: true });
     await sake.load(wasm);
     results.push(sake.run(fs.readFileSync(path.join(dir, exe)), { translate }));
   }
@@ -70,6 +71,7 @@ for (const [name, scenario] of Object.entries(bench.scenarios)) {
     load_ms: median(results.map((result) => ms(result.loadNanos))),
     run_ms: median(results.map((result) => ms(result.runNanos))),
     instantiate_ms: median(results.map((result) => ms(result.instantiateNanos))),
+    first_call_ms: median(results.map((result) => ms(result.firstCallNanos))),
   };
 }
 

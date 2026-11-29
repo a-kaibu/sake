@@ -1,4 +1,4 @@
-// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench]
+// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks]
 //
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
@@ -11,11 +11,12 @@ import { Sake } from "./sake.mjs";
 
 const [wasm, exe, root, ...rest] = process.argv.slice(2);
 if (wasm === undefined || exe === undefined || root === undefined) {
-  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench]\n");
+  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks]\n");
   process.exit(2);
 }
 const translate = !rest.includes("--reference");
-const sake = new Sake(root, { profile: Boolean(process.env.SAKE_METRICS) });
+// --fresh-blocks はブロックの module のバイト列を毎回違える (sake.mjs の freshBlocks)。
+const sake = new Sake(root, { profile: Boolean(process.env.SAKE_METRICS), freshBlocks: rest.includes("--fresh-blocks") });
 await sake.load(wasm);
 const speakers = rest.includes("--speakers") ? rest[rest.indexOf("--speakers") + 1] : "virtual";
 const repeat = rest.includes("--repeat") ? Number(rest[rest.indexOf("--repeat") + 1]) : 1;
@@ -43,6 +44,8 @@ if (process.env.SAKE_METRICS) {
     load_compile_ms: milliseconds(result.loadCompileNanos),
     load_instance_ms: milliseconds(result.loadInstanceNanos),
     load_adapters_ms: milliseconds(result.loadAdaptersNanos),
+    first_call_ms: milliseconds(result.firstCallNanos),
+    first_calls: result.firstCalls,
     sake_memory_bytes: result.memoryBytes,
     rss_bytes: process.memoryUsage().rss,
     compiled: Number(result.report.compiled ?? 0),
