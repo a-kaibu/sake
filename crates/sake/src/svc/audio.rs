@@ -24,42 +24,71 @@ pub struct Ring {
 
 impl Ring {
     /// 容量 `capacity` バイト、無音のバイト `silence` の列。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 容量 `capacity` バイト、無音のバイト `silence` の空の列 (数えた量は 0) @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub fn new(capacity: usize, silence: u8) -> Ring {
         Ring { bytes: vec![0; capacity].into_boxed_slice(), read: 0, len: 0, silence, underrun: 0, dropped: 0 }
     }
 
     /// 容量。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 容量 @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub fn capacity(&self) -> usize {
         self.bytes.len()
     }
 
     /// 入っているバイト数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 入っているバイト数 (容量以下) @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub const fn len(&self) -> usize {
         self.len
     }
 
     /// 空か。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 空か @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.len == 0
     }
 
     /// 無音で埋めたバイト数の合計。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 無音で埋めたバイト数の合計 @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub const fn underrun(&self) -> u64 {
         self.underrun
     }
 
     /// 溢れて捨てたバイト数の合計。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 溢れて捨てたバイト数の合計 @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub const fn dropped(&self) -> u64 {
         self.dropped
     }
 
     /// 末尾へ積む。入らない分は捨てて数え、積んだバイト数を返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 空きに収まる分だけ末尾へ積み、残りは捨てて数え、積んだバイト数を返す @test(the_ring_is_a_bounded_queue)
+    /// - 変える: self.bytes, self.dropped, self.len
     pub fn push(&mut self, data: &[u8]) -> usize {
         let room = self.capacity().saturating_sub(self.len);
         let taken = data.len().min(room);
@@ -76,6 +105,11 @@ impl Ring {
     }
 
     /// 先頭から `out` を埋める (callback の側)。足りない分は無音にして数える。確保しない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 先頭から `out` を埋め、足りない分は無音にして数える。確保しない @test(pulling_does_not_allocate)
+    /// - 変える: out, self.len, self.read, self.underrun
     pub fn pull(&mut self, out: &mut [u8]) {
         let capacity = self.capacity();
         let mut missing = 0usize;

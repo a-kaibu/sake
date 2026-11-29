@@ -108,7 +108,7 @@ impl<'a> Flow<'a> {
         // 標準ライブラリの型 (`Vec` など) のメソッドは、範囲の中に同じ名前の `&mut self` のメソッドがあっても
         // それではない (範囲の中の trait をその型に実装していればそれを見る)。
         let head = ty.map(|ty| ty.split(['<', ' ']).next().unwrap_or(ty));
-        if let Some(head) = head.filter(|head| STD_TYPES.contains(head)) {
+        if let Some(head) = head.filter(|head| STD_TYPES.contains(head) || head.starts_with('[')) {
             let extended = self.funcs.funcs.iter().find(|func| func.type_name() == Some(head) && func.name == method);
             return extended.map_or(STD_UNIQUE.contains(&method), |func| func.receiver == Receiver::Unique);
         }
@@ -122,6 +122,34 @@ impl<'a> Flow<'a> {
         let generic = head.len() <= 1 || ty.starts_with("impl ") || ty.starts_with("dyn ") || ty.starts_with('[') || ty.starts_with('(');
         let imported = self.funcs.imported(&self.func.path, head);
         imported || !generic && !STD_TYPES.contains(&head) && self.funcs.fields_of(&self.func.path, head).is_none() && !self.funcs.funcs.iter().any(|func| func.type_name() == Some(head))
+    }
+
+    /// 欄をたどる式 (`self.a.b`、`x.a`) の型の名前 (分かる範囲で)。場所の根より深い欄の型を知るのに使う。
+    pub(super) fn expr_type(&self, expr: &syn::Expr) -> Option<String> {
+        match expr {
+            syn::Expr::Path(path) => {
+                let name = path.path.get_ident()?.to_string();
+                if name == "self" {
+                    return self.func.type_name().map(str::to_owned);
+                }
+                self.func.params.iter().find(|(param, _, _)| *param == name).map(|(_, ty, _)| ty.trim_start_matches('&').trim_start_matches("mut ").to_owned())
+            }
+            syn::Expr::Field(field) => {
+                let base = self.expr_type(&field.base)?;
+                let syn::Member::Named(name) = &field.member else { return None };
+                let head = base.split(['<', ' ']).next().unwrap_or(&base);
+                self.funcs.fields_of(&self.func.path, head)?.iter().find(|(field, _)| field == &name.to_string()).map(|(_, ty)| ty.clone())
+            }
+            syn::Expr::Paren(inner) => self.expr_type(&inner.expr),
+            syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
+                | syn::Expr::Block(_) | syn::Expr::Break(_) | syn::Expr::Call(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_)
+                | syn::Expr::Const(_) | syn::Expr::Continue(_) | syn::Expr::ForLoop(_) | syn::Expr::Group(_) | syn::Expr::If(_)
+                | syn::Expr::Index(_) | syn::Expr::Infer(_) | syn::Expr::Let(_) | syn::Expr::Lit(_) | syn::Expr::Loop(_)
+                | syn::Expr::Macro(_) | syn::Expr::Match(_) | syn::Expr::MethodCall(_) | syn::Expr::Range(_) | syn::Expr::RawAddr(_)
+                | syn::Expr::Reference(_) | syn::Expr::Repeat(_) | syn::Expr::Return(_) | syn::Expr::Struct(_) | syn::Expr::Try(_)
+                | syn::Expr::TryBlock(_) | syn::Expr::Tuple(_) | syn::Expr::Unary(_) | syn::Expr::Unsafe(_) | syn::Expr::Verbatim(_)
+                | syn::Expr::While(_) | syn::Expr::Yield(_) | _ => None,
+        }
     }
 
     /// 場所の型の名前 (分かる範囲で)。
@@ -230,7 +258,7 @@ impl<'a> Flow<'a> {
     pub(super) fn strong_call(&self, expr: &syn::Expr) -> bool {
         match expr {
             syn::Expr::MethodCall(call) if self.passes_through(call) => self.strong_call(&call.receiver),
-            syn::Expr::MethodCall(call) if STD_STRONG.contains(&call.method.to_string().as_str()) => true,
+            syn::Expr::MethodCall(call) if STD_STRONG.contains(&call.method.to_string().as_str()) && self.method_callee(call).is_none() => true,
             syn::Expr::Paren(inner) => self.strong_call(&inner.expr),
             syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)
                 | syn::Expr::Block(_) | syn::Expr::Break(_) | syn::Expr::Call(_) | syn::Expr::Cast(_) | syn::Expr::Closure(_)

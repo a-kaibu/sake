@@ -2,7 +2,6 @@
 crates/sake/src/compat.rs
 crates/sake/src/guest.rs
 crates/sake/src/host/fake.rs
-crates/sake/src/host/input.rs
 crates/sake/src/host/mod.rs
 crates/sake/src/host/native.rs
 crates/sake/src/main.rs
@@ -11,8 +10,6 @@ crates/sake/src/pe.rs
 crates/sake/src/run.rs
 crates/sake/src/run/executor.rs
 crates/sake/src/run/options.rs
-crates/sake/src/session.rs
-crates/sake/src/svc/audio.rs
 crates/sake/src/svc/files.rs
 crates/sake/src/trace/mod.rs
 crates/sake/src/trace/recorder.rs

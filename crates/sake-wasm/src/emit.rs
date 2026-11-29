@@ -238,7 +238,7 @@ impl Emit {
     /// # 契約
     /// - 前: なし
     /// - 後: 命令の後のレジスタ `reg` 全体 (この命令で書いていれば影) を積む命令を足す
-    /// - 変える: self.code, self.shadow
+    /// - 変える: self.code
     fn next_reg(&mut self, reg: Reg) {
         match self.shadow.regs.get(&reg.number()).copied() {
             Some(local) => self.get(local),
@@ -445,7 +445,7 @@ impl Emit {
     /// # 契約
     /// - 前: なし
     /// - 後: `mem` の実効アドレス (セグメントの基底を足す前。`next` なら命令の後のレジスタで) を積む命令を足す
-    /// - 変える: self.code, self.shadow
+    /// - 変える: self.code
     fn offset(&mut self, mem: MemRef, next: bool) {
         self.konst(mem.disp);
         if let Some(base) = mem.base {
@@ -483,7 +483,7 @@ impl Emit {
     /// # 契約
     /// - 前: なし
     /// - 後: `mem` の番地 (セグメントの基底を足した後) を計算して局所変数に置き、その局所変数を返す
-    /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
+    /// - 変える: self.code, self.max_temp, self.next_temp
     fn address(&mut self, mem: MemRef, next: bool) -> Local {
         self.segment(mem.seg);
         self.offset(mem, next);
