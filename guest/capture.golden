@@ -2,6 +2,7 @@ capture: start
 cursor.outside=0x00000001
 class=0x00000001
 windows=0x00000001
+last_input=0x00000002
 after.show
 foreground=0x00000001
 after.foreground

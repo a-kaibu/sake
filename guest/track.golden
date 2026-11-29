@@ -2,6 +2,7 @@ track: start
 cursor.outside=0x00000001
 class=0x00000001
 window=0x00000001
+last_input=0x00000002
 show=0x00000000
 after.show
 foreground=0x00000001

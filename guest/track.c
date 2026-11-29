@@ -99,9 +99,9 @@ void entry(void) {
     line("class", RegisterClassA(&wc) != 0);
     window = CreateWindowExA(0, "SakeTrack", "track", WS_POPUP, 100, 100, 200, 150, NULL, NULL, wc.instance, NULL);
     line("window", window != NULL);
+    line("last_input", take_last_input());
     line("show", (DWORD)ShowWindow(window, SW_SHOWNORMAL));
     pump("after.show");
-    /* 見せたメッセージを流してからでないと、Windows 実機は前面にせず (0)、ポインタも別のウィンドウへ行く。 */
     line("foreground", (DWORD)SetForegroundWindow(window));
     pump("after.foreground");
 

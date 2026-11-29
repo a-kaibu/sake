@@ -91,9 +91,9 @@ void entry(void) {
     first = CreateWindowExA(0, "SakeCapture", "first", WS_POPUP, 100, 100, 200, 150, NULL, NULL, wc.instance, NULL);
     second = CreateWindowExA(0, "SakeCapture", "second", WS_POPUP, 400, 100, 100, 100, NULL, NULL, wc.instance, NULL);
     line("windows", first != NULL && second != NULL);
+    line("last_input", take_last_input());
     ShowWindow(first, SW_SHOWNORMAL);
     pump("after.show");
-    /* 見せたメッセージを流してからでないと、Windows 実機は前面にせず (0)、ポインタも別のウィンドウへ行く。 */
     line("foreground", (DWORD)SetForegroundWindow(first));
     pump("after.foreground");
 

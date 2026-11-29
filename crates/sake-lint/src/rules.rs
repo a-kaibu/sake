@@ -458,7 +458,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "golden-on-windows",
-        about: "guest/ の .golden はどれも、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは見せた後に流してから SetForegroundWindow を呼ぶ",
+        about: "guest/ の .golden はどれも、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから SetForegroundWindow を呼ぶ",
         check: evidence::golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
@@ -466,7 +466,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("[nls]=\"--codepage 1252\" ", "")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
             |repo| repo.edit(evidence::GUEST_BIN, |text| text.replace("(\"tls.exe\", sake_testkit::TLS)", "(\"tls.dat\", sake_testkit::TLS)")),
-            |repo| repo.edit("guest/track.c", |text| text.replace("    pump(\"after.show\");\n    /*", "    /*")),
+            |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
         ],
     },
 ];

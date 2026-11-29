@@ -62,20 +62,21 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
             report.add(WINDOWS_SH, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) の options に --codepage 1252 が無い"));
         }
     }
-    // Windows 実機は、見せたウィンドウのメッセージを流す前の SetForegroundWindow を拒み (0)、ポインタも
-    // そのウィンドウへ行かない。前面を確かめるゲストは ShowWindow と SetForegroundWindow の間で流す。
-    for (path, text) in repo.under("guest/", ".c") {
-        let mut previous = "";
+    // Windows 実機 (CI) は、前の実行のプロセスが最後の入力を受けていると SetForegroundWindow を拒む (0)。
+    // CI の順で前に入力を送るゲストがあれば、前面を確かめるゲストは先に入力を送ってこのプロセスが最後の入力を
+    // 受けたことにする。
+    let mut earlier_input = false;
+    for name in &listed {
+        let path = format!("guest/{name}.c");
+        let text = repo.text(&path);
+        let mut sent = false;
         for (at, line) in text.lines().enumerate() {
-            let code = line.trim();
-            if code.is_empty() || code.starts_with("/*") || code.starts_with("//") {
-                continue;
+            sent |= line.contains("take_last_input()") || line.contains("key(VK_SHIFT)");
+            if earlier_input && !sent && line.contains("SetForegroundWindow(") && line.trim_start().starts_with("line(") {
+                report.add(&path, at.saturating_add(1), "CI の順で前のゲストが入力を送るのに、前面を確かめる前に入力を送っていない (take_last_input)。Windows 実機は 0 を返す");
             }
-            if code.contains("SetForegroundWindow(") && previous.contains("ShowWindow(") && code.starts_with("line(") {
-                report.add(path, at.saturating_add(1), "ShowWindow の直後の SetForegroundWindow は Windows 実機で 0 になる: 間で pump してメッセージを流す");
-            }
-            previous = code;
         }
+        earlier_input |= text.contains("SendInput(") || text.contains("take_last_input()");
     }
     let written = repo.text(GUEST_BIN);
     for name in listed {

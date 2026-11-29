@@ -105,4 +105,21 @@ IMPORT SHORT WINAPI GetKeyState(int vk);
 IMPORT SHORT WINAPI GetAsyncKeyState(int vk);
 IMPORT BOOL WINAPI TranslateMessage(const MSG *msg);
 
+/* このプロセスが最後の入力を受けたことにする (どのウィンドウにも意味の無い Shift の押しと離し)。Windows 実機
+ * (CI) は、前の実行のプロセスが最後の入力を受けていると SetForegroundWindow を拒み (0)、見せたウィンドウも
+ * 前面にならずにポインタが届かない。送った入力の数を返す。 */
+static inline UINT take_last_input(void) {
+    static INPUT inputs[2];
+    UINT i;
+    for (i = 0; i < 2; i++) {
+        inputs[i].type = INPUT_KEYBOARD;
+        inputs[i].u.ki.vk = 0x10;
+        inputs[i].u.ki.scan = 0;
+        inputs[i].u.ki.flags = i == 0 ? 0 : KEYEVENTF_KEYUP;
+        inputs[i].u.ki.time = 0;
+        inputs[i].u.ki.extra = 0;
+    }
+    return SendInput(2, inputs, sizeof(INPUT));
+}
+
 #endif

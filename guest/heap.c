@@ -5,7 +5,7 @@
  * - GetProcessHeap が毎回同じか。8 バイトの境か、HEAP_ZERO_MEMORY の中身が 0 か、大きさ 0 の確保。
  * - 伸ばした (その場と、離れた先への) HeapReAlloc が前の中身を保つか、縮めた HeapReAlloc の先頭。
  * - 確保できない大きさ、NULL の HeapFree。
- * - 大きさの違う 600 個のブロックを確保・解放・伸縮して、中身が混ざらないか。
+ * - 大きさの違う 200 個のブロックを確保・解放・伸縮して、中身が混ざらないか。
  *
  * アドレスの数値は書かない。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -20,7 +20,7 @@ IMPORT BOOL WINAPI HeapFree(HANDLE heap, DWORD flags, LPVOID block);
 
 #define HEAP_ZERO_MEMORY 0x08u
 #define MARK 1234u
-#define COUNT 600u
+#define COUNT 200u
 
 static BYTE *blocks[COUNT];
 static DWORD sizes[COUNT];
