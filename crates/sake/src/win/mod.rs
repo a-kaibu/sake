@@ -32,6 +32,7 @@ pub mod sync;
 mod threading;
 mod threads;
 pub mod user;
+mod version;
 pub mod vm;
 pub mod winmm;
 

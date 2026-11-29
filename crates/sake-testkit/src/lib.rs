@@ -333,6 +333,15 @@ pub const NLS_GOLDEN: &[u8] = include_bytes!("../../../guest/nls.golden");
 /// 地域の情報のゲストの終了コード。
 pub const NLS_EXIT: u32 = 42;
 
+/// OS の版のゲスト (`guest/version.c`)。
+pub const VERSION: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/version.exe"));
+
+/// OS の版のゲストが Windows 実機で書く標準出力。
+pub const VERSION_GOLDEN: &[u8] = include_bytes!("../../../guest/version.golden");
+
+/// OS の版のゲストの終了コード。
+pub const VERSION_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

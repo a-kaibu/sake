@@ -1,0 +1,14 @@
+version: start
+ok=0x00000001 error=0x000004d2
+size=0x00000094
+major=0x00000006
+minor=0x00000002
+build=0x000023f0
+platform=0x00000002
+csd.zero=0x00000001
+after=0xcccccccc
+size0=0x00000000 error=0x0000007a
+size0.major=0xcccccccc
+smaller=0x00000000 error=0x0000007a
+larger=0x00000000 error=0x0000007a
+version: exit

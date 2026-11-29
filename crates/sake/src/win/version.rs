@@ -1,0 +1,43 @@
+//! OS の版 (kernel32 の `GetVersionExA`)。
+//!
+//! 互換の宣言 (manifest の supportedOS) の無い実行ファイルに Windows 8 以後の Windows が見せる版
+//! 6.2.9200 (Windows 8) を返す (sake は実行ファイルの manifest を読まない。guest/version.golden)。
+
+use super::api::{Api, At, TRUE, api, unsupported};
+use super::error::WinError;
+use super::{Env, Reply, Windows};
+use crate::end::End;
+use crate::guest::Va;
+
+/// OS の版の関数。
+pub static APIS: [Api; 1] = [
+    api!("kernel32", "GetVersionExA", get_version_ex_a, 1),
+];
+
+/// OSVERSIONINFOA の大きさ。
+const OSVERSIONINFOA_LEN: u32 = 148;
+/// OSVERSIONINFOEXA の大きさ。
+const OSVERSIONINFOEXA_LEN: u32 = 156;
+/// 版 (major・minor・build) と VER_PLATFORM_WIN32_NT。
+const VERSION: [u32; 4] = [6, 2, 9200, 2];
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: OSVERSIONINFOEXA、読めないか書けない場所は `Unsupported`
+/// - 後: 大きさが OSVERSIONINFOA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (128 バイトの 0) を書いて TRUE、他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
+fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "GetVersionExA";
+    let size = env.mem(win.process, |mem| mem.read_u32(Va::new(info)))?.map_err(|_| unsupported(API, "読めない場所"))?;
+    if size == OSVERSIONINFOEXA_LEN {
+        return Err(unsupported(API, "OSVERSIONINFOEXA"));
+    }
+    if size != OSVERSIONINFOA_LEN {
+        return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0);
+    }
+    let mut bytes: Vec<u8> = VERSION.iter().flat_map(|word| word.to_le_bytes()).collect();
+    bytes.extend_from_slice(&[0; 128]);
+    env.mem(win.process, |mem| mem.write(Va::new(info).wrapping_add(4), &bytes))?.map_err(|_| unsupported(API, "書けない場所"))?;
+    Ok(Reply::Return(TRUE))
+}
