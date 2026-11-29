@@ -10,6 +10,7 @@ sake win::vm::tests::pages_cover_partial_pages_on_both_ends
 sake-cpu f80::tests::a_third_at_each_precision
 sake-cpu f80::tests::add_is_commutative
 sake-cpu f80::tests::double_precision_matches_the_host
+sake-cpu f80::tests::exception_bits_and_fields_read_back_what_was_written
 sake-cpu f80::tests::f64_round_trips
 sake-cpu f80::tests::invalid_operations_give_the_negative_indefinite
 sake-cpu f80::tests::isqrt_is_the_floor_root

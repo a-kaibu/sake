@@ -382,6 +382,7 @@ static void force_point(char *buffer) {
 void format_float(char *buffer, char kind, int precision, int alternate, double value) {
     Decimal decimal;
     int caps = kind == 'E' || kind == 'G';
+    int asked = precision;
     decompose(value, &decimal);
     buffer[0] = 0;
     if (kind == 'e' || kind == 'E') {
@@ -405,7 +406,8 @@ void format_float(char *buffer, char kind, int precision, int alternate, double 
             crop_zeros(buffer);
         }
     }
-    if (alternate && precision == 0) {
+    /* 小数点を足すのは書式に書いた精度が 0 のとき (g の精度 0 を 1 と読んだ後でも)。 */
+    if (alternate && asked == 0) {
         force_point(buffer);
     }
 }
