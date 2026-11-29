@@ -8,13 +8,8 @@ crates/sake-cpu/src/exec.rs
 crates/sake-cpu/src/exec/execute.rs
 crates/sake-cpu/src/exec/ops.rs
 crates/sake-cpu/src/exec/x87.rs
-crates/sake-cpu/src/f80.rs
-crates/sake-cpu/src/f80/convert.rs
-crates/sake-cpu/src/f80/round.rs
-crates/sake-cpu/src/fpu.rs
 crates/sake-cpu/src/inst.rs
 crates/sake-cpu/src/inst/x87.rs
-crates/sake-cpu/src/state.rs
 crates/sake-node/src/engine.rs
 crates/sake-node/src/exports.rs
 crates/sake-node/src/host.rs

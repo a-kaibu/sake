@@ -6,6 +6,10 @@ use super::{BIAS, Class, Exceptions, F80, INTEGER, Integer, Rounded, Rounding, d
 
 impl F80 {
     /// 整数への丸め (FRNDINT)。結果は 80 ビットの値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 方向 `rounding` で整数へ丸めた 80 ビットの値 (FRNDINT)、起きた例外、切り上げたか。NaN・無限大・0 はそのまま (SNaN は静かにして無効な演算) @test(conversions) @kani(f80_conversions_never_panic)
     #[must_use]
     pub fn round_int(self, rounding: Rounding) -> Rounded {
         match self.class() {
@@ -34,6 +38,10 @@ impl F80 {
     /// 比べる。順序の無いとき (NaN か受け付けない形) は `None`。0 の符号は区別しない。起きた例外も
     /// 返す: 受け付けない形と SNaN は無効な演算、`quiet_invalid` なら静かな NaN も無効な演算
     /// (FCOM。FUCOM は静かな NaN を許す)、非正規化数は DE。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 順序 (NaN か受け付けない形があれば `None`、0 の符号は区別しない) と起きた例外: 受け付けない形と SNaN は無効な演算、`quiet_invalid` なら静かな NaN も無効な演算、非正規化数は DE @test(compares)
     #[must_use]
     pub fn compare(self, other: F80, quiet_invalid: bool) -> (Option<Ordering>, Exceptions) {
         let (a, b) = (self.class(), other.class());
@@ -63,18 +71,30 @@ impl F80 {
     }
 
     /// IEEE の単精度 (FLD m32)。SNaN は静かにして無効な演算、非正規化数は DE。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: IEEE の単精度 `bits` と等しい 80 ビットの値 (常に正確)。SNaN は静かにして無効な演算、非正規化数は DE @test(conversions) @kani(f80_conversions_never_panic)
     #[must_use]
     pub fn from_f32_bits(bits: u32) -> Rounded {
         from_ieee(u64::from(bits), &SINGLE)
     }
 
     /// IEEE の倍精度 (FLD m64)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: IEEE の倍精度 `bits` と等しい 80 ビットの値 (常に正確)。SNaN は静かにして無効な演算、非正規化数は DE @test(conversions) @test(f64_round_trips)
     #[must_use]
     pub fn from_f64_bits(bits: u64) -> Rounded {
         from_ieee(bits, &DOUBLE)
     }
 
     /// IEEE の単精度へ丸める (FST m32)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 方向 `rounding` で IEEE の単精度へ正しく丸めたビット、起きた例外、切り上げたか @test(conversions) @kani(f80_conversions_never_panic)
     #[must_use]
     pub fn to_f32_bits(self, rounding: Rounding) -> (u32, Exceptions, bool) {
         let (bits, raised, up) = to_ieee(self, &SINGLE, rounding);
@@ -82,12 +102,20 @@ impl F80 {
     }
 
     /// IEEE の倍精度へ丸める (FST m64)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 方向 `rounding` で IEEE の倍精度へ正しく丸めたビット、起きた例外、切り上げたか @test(conversions) @test(f64_round_trips)
     #[must_use]
     pub fn to_f64_bits(self, rounding: Rounding) -> (u64, Exceptions, bool) {
         to_ieee(self, &DOUBLE, rounding)
     }
 
     /// 符号つき整数から (FILD)。常に正確。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `value` と等しい 80 ビットの値 (常に正確。0 は +0) @test(conversions) @kani(f80_conversions_never_panic)
     #[must_use]
     pub fn from_i64(value: i64) -> F80 {
         if value == 0 {
@@ -101,6 +129,10 @@ impl F80 {
 
     /// 符号つき整数 `integer` へ丸める (FIST)。表せない値・NaN・無限大は無効な演算で、整数の
     /// 不定値 (最小の値)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 方向 `rounding` で幅 `integer` の符号つき整数へ丸めた値、起きた例外、切り上げたか。表せない値・NaN・無限大・受け付けない形は無効な演算で、整数の不定値 (幅の最小の値) @test(conversions) @kani(f80_conversions_never_panic)
     #[must_use]
     pub fn to_int(self, integer: Integer, rounding: Rounding) -> (i64, Exceptions, bool) {
         let (indefinite, limit) = integer.range();
@@ -191,6 +223,10 @@ const DOUBLE: Format = Format {
 
 /// 形の定数が、仮数と指数 (`width` ビット) のビット数から決まる値と合う (コンパイルのときにだけ
 /// 評価する。桁あふれは比べる値を変え、比べ方が失敗する)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 形 `format` の定数が、仮数と指数 (`width` ビット) のビット数から決まる値と全て合うとき `true`
 const fn consistent(format: &Format, width: u32) -> bool {
     format.sign == format.fraction.wrapping_add(width)
         && format.top == (1u64 << width).wrapping_sub(1)
@@ -209,6 +245,10 @@ const fn consistent(format: &Format, width: u32) -> bool {
 const _: () = assert!(consistent(&SINGLE, 8) && consistent(&DOUBLE, 11));
 
 /// IEEE の形式 `format` の値を 80 ビットへ (常に正確)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 形 `format` の IEEE の値 `bits` と等しい 80 ビットの値 (常に正確)。SNaN は静かにして無効な演算、非正規化数は DE
 fn from_ieee(bits: u64, format: &Format) -> Rounded {
     let negative = (bits >> format.sign) & 1 != 0;
     let field = (bits >> format.fraction) & format.top;
@@ -237,6 +277,10 @@ fn from_ieee(bits: u64, format: &Format) -> Rounded {
 
 /// 80 ビットの値を IEEE の形式 `format` へ丸める (SoftFloat の roundPackToF32・F64 と同じ規則、小ささは
 /// 丸めた後で判定)。(ビット、例外、切り上げたか)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value` を形 `format` へ方向 `rounding` で正しく丸めたビット、起きた例外、切り上げたか (小ささは丸めた後で判定)。NaN の内容は上位のビットを残す
 fn to_ieee(value: F80, format: &Format, rounding: Rounding) -> (u64, Exceptions, bool) {
     let negative = value.negative();
     let sign = u64::from(negative) << format.sign;

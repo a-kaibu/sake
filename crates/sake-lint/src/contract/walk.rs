@@ -86,7 +86,7 @@ impl<'a> Flow<'a> {
             syn::Expr::Field(field) => {
                 let base = self.type_of_expr(&field.base)?;
                 let syn::Member::Named(name) = &field.member else { return None };
-                self.funcs.fields.get(&base)?.iter().find(|(field, _)| name == field).map(|(_, ty)| ty.clone())
+                self.funcs.fields_of(&self.func.path, &base)?.iter().find(|(field, _)| name == field).map(|(_, ty)| ty.clone())
             }
             syn::Expr::Paren(inner) => self.type_of_expr(&inner.expr),
             syn::Expr::Array(_) | syn::Expr::Assign(_) | syn::Expr::Async(_) | syn::Expr::Await(_) | syn::Expr::Binary(_)

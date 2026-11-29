@@ -60,10 +60,17 @@ pub struct Fpu {
 }
 
 /// ST(i) から物理的な番号へ。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: TOP が `top` のときの ST(`i`) の物理的な番号 (`top + i` の下位 3 ビット)
 const fn physical(top: u8, i: u8) -> u8 {
     top.wrapping_add(i) & 7
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 物理的な番号 `physical` (下位 3 ビット) の空きの印のビット
 fn bit(physical: u8) -> u8 {
     1u8.wrapping_shl(u32::from(physical & 7))
 }
@@ -73,34 +80,60 @@ impl Fpu {
     pub const INIT: Fpu = Fpu { regs: [F80::ZERO; 8], empty: 0xFF, top: 0, status: 0, control: CONTROL_INIT, last_ip: 0, last_opcode: 0, last_data: 0 };
 
     /// 制御語 `control` で FNINIT した状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 全てのレジスタが空きで TOP が 0、制御語が `control` の書けるビットと常に 1 のビット 6 の状態 @kani(fpu_words_round_trip) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub const fn with_control(control: u16) -> Fpu {
         Fpu { control: (control & CONTROL) | CONTROL_FIXED, ..Fpu::INIT }
     }
 
     /// FNINIT: レジスタの中身は残し、他は [`Fpu::INIT`] にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: レジスタの中身は残し、他は FNINIT の後の値 ([`Fpu::INIT`]) @test(fpu_registers_follow_the_stack_top)
+    /// - 変える: self
     pub const fn init(&mut self) {
         *self = Fpu { regs: self.regs, ..Fpu::INIT };
     }
 
     /// 制御語。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 制御語 @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub const fn control(&self) -> u16 {
         self.control
     }
 
     /// 制御語を書く (FLDCW)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 制御語が `control` の書けるビットと常に 1 のビット 6 @test(fpu_registers_follow_the_stack_top)
+    /// - 変える: self.control
     pub const fn set_control(&mut self, control: u16) {
         self.control = (control & CONTROL) | CONTROL_FIXED;
     }
 
     /// 隠していない例外のフラグが立っているか (ES)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 制御語で隠していない例外のフラグが立っていれば `true` (状態語の ES) @kani(fpu_words_round_trip) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub const fn pending(&self) -> bool {
         self.status & !self.control & EXCEPTIONS != 0
     }
 
     /// 状態語 (TOP、ES、B を含む)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 持つビット (例外、SF、条件の符号) と TOP、隠していない例外があれば ES と B を立てた状態語 @kani(fpu_words_round_trip)
     #[must_use]
     pub fn status(&self) -> u16 {
         let summary = if self.pending() { SUMMARY | BUSY } else { 0 };
@@ -108,29 +141,53 @@ impl Fpu {
     }
 
     /// 状態語を書く (FLDENV)。TOP も変わる。ES と B は書いた値によらず決まる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 持つビットと TOP が `status` のもの。ES と B は書いた値によらず、隠していない例外から決まる @kani(fpu_words_round_trip)
+    /// - 変える: self.status, self.top
     pub fn set_status(&mut self, status: u16) {
         self.status = status & KEPT;
         self.top = u8::try_from((status >> TOP_SHIFT) & 7).unwrap_or(0);
     }
 
     /// 状態語の `mask` のビットを `value` のものにする ([`KEPT`] の中だけ)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 持つビットのうち `mask` のビットが `value` のもの、他は前のまま @test(fpu_registers_follow_the_stack_top)
+    /// - 変える: self.status
     pub const fn set_status_bits(&mut self, mask: u16, value: u16) {
         let mask = mask & KEPT;
         self.status = (self.status & !mask) | (value & mask);
     }
 
     /// スタックの先頭の物理的な番号。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: スタックの先頭の物理的な番号 (0 から 7) @kani(fpu_words_round_trip)
     #[must_use]
     pub const fn top(&self) -> u8 {
         self.top
     }
 
     /// TOP を `delta` だけ動かす (7 で -1)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: TOP が `top + delta` の下位 3 ビット (7 で一つ下げる) @test(fpu_registers_follow_the_stack_top)
+    /// - 変える: self.top
     pub const fn rotate(&mut self, delta: u8) {
         self.top = physical(self.top, delta);
     }
 
     /// ST(i)。空きなら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ST(`i`) が空きなら `None`
+    /// - 後: ST(`i`) の値 @kani(fpu_words_round_trip) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub fn st(&self, i: u8) -> Option<F80> {
         let at = physical(self.top, i);
@@ -138,12 +195,21 @@ impl Fpu {
     }
 
     /// ST(i) のレジスタの中身 (空きでも、前に置いた値)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ST(`i`) のレジスタの中身 (空きでも、前に置いた値) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub fn raw(&self, i: u8) -> F80 {
         self.regs.get(usize::from(physical(self.top, i))).copied().unwrap_or_default()
     }
 
     /// ST(i) を書き、空きでなくする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ST(`i`) が `value` で空きでない @test(fpu_registers_follow_the_stack_top)
+    /// - 変える: self.regs, self.empty
     pub fn set_st(&mut self, i: u8, value: F80) {
         let at = physical(self.top, i);
         if let Some(slot) = self.regs.get_mut(usize::from(at)) {
@@ -153,29 +219,52 @@ impl Fpu {
     }
 
     /// ST(i) を空きにする (FFREE)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ST(`i`) が空き (中身は残る) @test(fpu_registers_follow_the_stack_top)
+    /// - 変える: self.empty
     pub fn free(&mut self, i: u8) {
         self.empty |= bit(physical(self.top, i));
     }
 
     /// 積む先 (ST(7)) が空きか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 積む先 ST(7) が空きなら `true` @kani(fpu_words_round_trip)
     #[must_use]
     pub fn room(&self) -> bool {
         self.empty & bit(physical(self.top, 7)) != 0
     }
 
     /// TOP を一つ下げて `value` を ST(0) に置く (積む先が空きかは呼び出し側が確かめる)。
+    ///
+    /// # 契約
+    /// - 前: 積む先 (ST(7)) は空き @caller
+    /// - 後: TOP を一つ下げ、ST(0) が `value` で空きでない @kani(fpu_words_round_trip)
+    /// - 変える: self.top, self.regs, self.empty
     pub fn push(&mut self, value: F80) {
         self.rotate(7);
         self.set_st(0, value);
     }
 
     /// ST(0) を空きにして TOP を一つ上げる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 前の ST(0) が空きで、TOP を一つ上げた @kani(fpu_words_round_trip)
+    /// - 変える: self.empty, self.top
     pub fn pop(&mut self) {
         self.free(0);
         self.rotate(1);
     }
 
     /// タグ語 (物理的なレジスタごとに 2 ビット: 0 有効、1 ゼロ、2 特別、3 空き)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 物理的なレジスタごとの 2 ビット (空きは 3、空きでなければ 0 は 1、正規化数は 0、他は 2) @kani(fpu_words_round_trip)
     #[must_use]
     pub fn tags(&self) -> u16 {
         let mut word = 0u16;
@@ -195,6 +284,11 @@ impl Fpu {
     }
 
     /// タグ語を読む (FLDENV)。3 の物理的なレジスタは空き、それ以外は空きでない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: タグが 3 の物理的なレジスタだけが空き @kani(fpu_words_round_trip)
+    /// - 変える: self.empty
     pub fn set_tags(&mut self, tags: u16) {
         let mut empty = 0u8;
         for at in 0u8..8 {
@@ -209,5 +303,38 @@ impl Fpu {
 impl Default for Fpu {
     fn default() -> Fpu {
         Fpu::INIT
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fpu_registers_follow_the_stack_top() {
+        let mut fpu = Fpu::with_control(0xFFFF);
+        assert_eq!(fpu.control(), CONTROL | CONTROL_FIXED);
+        fpu.set_control(0);
+        assert_eq!(fpu.control(), CONTROL_FIXED);
+        // 隠していない例外のフラグが立てば ES。
+        fpu.set_status_bits(0xFFFF, 0x01);
+        assert!(fpu.pending());
+        fpu.set_status_bits(EXCEPTIONS, 0);
+        assert!(!fpu.pending());
+        fpu.set_status_bits(C0 | C3, C3);
+        assert_eq!(fpu.status() & CONDITIONS, C3);
+        // ST(i) は TOP からの相対。空きの印は物理的なレジスタごと。
+        fpu.set_st(1, F80::ONE);
+        assert_eq!((fpu.st(1), fpu.st(0)), (Some(F80::ONE), None));
+        fpu.rotate(1);
+        assert_eq!((fpu.top(), fpu.st(0)), (1, Some(F80::ONE)));
+        fpu.free(0);
+        assert_eq!((fpu.st(0), fpu.raw(0)), (None, F80::ONE));
+        fpu.rotate(7);
+        assert_eq!(fpu.top(), 0);
+        // FNINIT はレジスタの中身を残す。
+        fpu.set_st(1, F80::ONE);
+        fpu.init();
+        assert_eq!((fpu.top(), fpu.st(1), fpu.raw(1), fpu.control()), (0, None, F80::ONE, CONTROL_INIT));
     }
 }

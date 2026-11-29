@@ -43,8 +43,8 @@ mod flow;
 mod read;
 mod walk;
 
-pub use check::facts;
-pub(crate) use check::{CONTRACTS_MD, CONTRACTS_PENDING, contracts, scope};
+pub use check::{BREAKS, facts};
+pub(crate) use check::{contracts, scope};
 use expr::*;
 use read::*;
 

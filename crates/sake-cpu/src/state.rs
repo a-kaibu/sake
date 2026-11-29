@@ -13,6 +13,10 @@ pub enum Width {
 
 impl Width {
     /// ビット数 (8・16・32 のどれか。篩型で述べる)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅のビット数 (8・16・32) @flux @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u32{v: v == 8 || v == 16 || v == 32})]
     pub const fn bits(self) -> u32 {
@@ -24,6 +28,10 @@ impl Width {
     }
 
     /// バイト数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅のバイト数 (1・2・4) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn bytes(self) -> u32 {
         match self {
@@ -34,6 +42,10 @@ impl Width {
     }
 
     /// 値の入るビットが 1 のマスク。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅の下位のビットが全て 1 のマスク @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn mask(self) -> u32 {
         match self {
@@ -44,6 +56,10 @@ impl Width {
     }
 
     /// 符号ビットだけが 1 のマスク。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅の最上位のビットだけが 1 のマスク @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn sign(self) -> u32 {
         match self {
@@ -54,6 +70,10 @@ impl Width {
     }
 
     /// `value` の下位をこの幅の符号つき整数として 32 ビットへ広げる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `value` の下位をこの幅の符号つき整数として 32 ビットへ広げた値 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn sign_extend(self, value: u32) -> u32 {
         let value = value & self.mask();
@@ -87,6 +107,10 @@ impl Reg {
     pub const ALL: [Reg; 8] = [Reg::Eax, Reg::Ecx, Reg::Edx, Reg::Ebx, Reg::Esp, Reg::Ebp, Reg::Esi, Reg::Edi];
 
     /// 命令の中の番号の下位 3 ビットから決める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 番号の下位 3 ビットのレジスタ ([`Reg::ALL`] の中の位置) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn from_bits(bits: u8) -> Reg {
         match bits & 7 {
@@ -102,6 +126,10 @@ impl Reg {
     }
 
     /// 命令の中の番号 ([`Reg::ALL`] の中の位置。`from_bits` の逆)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: [`Reg::ALL`] の中の位置。`from_bits` の逆 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn number(self) -> u32 {
         match self {
@@ -144,6 +172,10 @@ impl RegRef {
     pub const AH: RegRef = RegRef { reg: Reg::Eax, part: Part::High8 };
 
     /// 幅と、命令の中の 3 ビットの番号から決める。8 ビットでは 4 から 7 が AH・CH・DH・BH になる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅 `width` と番号 `bits` のオペランド。8 ビットでは 0 から 3 が下位 8 ビット、4 から 7 が EAX から EBX のビット 8 から 15 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn from_bits(width: Width, bits: u8) -> RegRef {
         match width {
@@ -155,12 +187,20 @@ impl RegRef {
     }
 
     /// レジスタ全体。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `reg` の全体 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn full(reg: Reg) -> RegRef {
         RegRef { reg, part: Part::Full }
     }
 
     /// `reg` の下位を幅 `width` で使う (AL・AX・EAX など)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `reg` の下位の `width` の部分 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn low(width: Width, reg: Reg) -> RegRef {
         let part = match width {
@@ -172,12 +212,20 @@ impl RegRef {
     }
 
     /// 累算器 (AL・AX・EAX)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅 `width` の累算器 (AL・AX・EAX) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn accumulator(width: Width) -> RegRef {
         RegRef::low(width, Reg::Eax)
     }
 
     /// 掛け算・割り算の上位の半分が入る場所 (AH・DX・EDX)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 幅 `width` の掛け算・割り算の上位の半分 (AH・DX・EDX) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn accumulator_high(width: Width) -> RegRef {
         match width {
@@ -225,36 +273,60 @@ impl Flags {
     pub const INITIAL: Flags = Flags(Flags::FIXED | Flags::IF);
 
     /// 数値から作る。常に 1 のビットは立てる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `bits` に常に 1 のビット 1 を立てたフラグ @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn from_bits(bits: u32) -> Flags {
         Flags(bits | Flags::FIXED)
     }
 
     /// 数値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: フラグの数値 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn bits(self) -> u32 {
         self.0
     }
 
     /// `mask` のビットがどれか立っているか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `mask` のビットのどれかが立っていれば `true` @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn any(self, mask: u32) -> bool {
         self.0 & mask != 0
     }
 
     /// `mask` のビットを `value` の同じビットで置き換えたもの。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `mask` のビットを `value` の同じビットで置き換え、他は同じフラグ @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn with(self, mask: u32, value: u32) -> Flags {
         Flags((self.0 & !mask) | (value & mask))
     }
 
     /// `POPFD` が読んだ値を反映したもの。利用者のコードから変えられないビットは保つ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: POPFD が変えられるビット (状態、TF、DF、AC、ID) を `value` のものにし、他は保ったフラグ @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn popped(self, value: u32) -> Flags {
         self.with(Flags::POPF, value)
     }
 
     /// `PUSHFD` が積む値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: PUSHFD が積む値 (RF と VM を落とした数値) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn pushed(self) -> u32 {
         self.0 & !Flags::HIDDEN
@@ -275,6 +347,10 @@ pub struct Cpu {
 
 impl Cpu {
     /// 全てのレジスタが 0 で、`eip` から始まる状態 (x87 は FNINIT の後の状態)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn new(eip: u32) -> Cpu {
         Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT }
@@ -318,6 +394,10 @@ pub struct Regs {
 
 impl Regs {
     /// 全てのレジスタが 0 で、`eip` から始まる状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 汎用レジスタとセグメントの基底が 0、EIP が `eip`、フラグが初期値 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn new(eip: u32) -> Regs {
         Regs {
@@ -337,6 +417,10 @@ impl Regs {
     }
 
     /// レジスタ全体の値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `reg` の全体の値 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn reg(&self, reg: Reg) -> u32 {
         match reg {
@@ -352,6 +436,11 @@ impl Regs {
     }
 
     /// レジスタ全体を書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `reg` の全体が `value` で、他のレジスタは同じ @test(registers_parts_and_flags_read_back_what_was_written)
+    /// - 変える: self.eax, self.ecx, self.edx, self.ebx, self.esp, self.ebp, self.esi, self.edi
     pub const fn set_reg(&mut self, reg: Reg, value: u32) {
         match reg {
             Reg::Eax => self.eax = value,
@@ -366,6 +455,10 @@ impl Regs {
     }
 
     /// レジスタの一部の値 (上位は 0)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `at` の部分の値 (上位は 0) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn part(&self, at: RegRef) -> u32 {
         let value = self.reg(at.reg);
@@ -378,6 +471,11 @@ impl Regs {
     }
 
     /// レジスタの一部を書く。他の部分は変えない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `at` の部分が `value` の下位で、同じレジスタの他の部分と他のレジスタは同じ @test(registers_parts_and_flags_read_back_what_was_written)
+    /// - 変える: self
     pub const fn set_part(&mut self, at: RegRef, value: u32) {
         let old = self.reg(at.reg);
         let new = match at.part {
@@ -387,5 +485,55 @@ impl Regs {
             Part::Full => value,
         };
         self.set_reg(at.reg, new);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registers_parts_and_flags_read_back_what_was_written() {
+        let widths = [Width::W8, Width::W16, Width::W32];
+        assert_eq!(widths.map(Width::bits), [8, 16, 32]);
+        assert_eq!(widths.map(Width::bytes), [1, 2, 4]);
+        assert_eq!(widths.map(Width::mask), [0xFF, 0xFFFF, 0xFFFF_FFFF]);
+        assert_eq!(widths.map(Width::sign), [0x80, 0x8000, 0x8000_0000]);
+        assert_eq!(widths.map(|width| width.sign_extend(0x1234_5680)), [0xFFFF_FF80, 0x5680, 0x1234_5680]);
+        for (at, reg) in Reg::ALL.into_iter().enumerate() {
+            assert_eq!(Reg::from_bits(u8::try_from(at).unwrap() | 8), reg);
+            assert_eq!(usize::try_from(reg.number()).unwrap(), at);
+        }
+        assert_eq!(RegRef::from_bits(Width::W8, 4), RegRef::AH);
+        assert_eq!(RegRef::from_bits(Width::W8, 1), RegRef::low(Width::W8, Reg::Ecx));
+        assert_eq!(RegRef::from_bits(Width::W16, 2), RegRef::low(Width::W16, Reg::Edx));
+        assert_eq!(RegRef::from_bits(Width::W32, 7), RegRef::full(Reg::Edi));
+        assert_eq!(widths.map(RegRef::accumulator), [RegRef::low(Width::W8, Reg::Eax), RegRef::low(Width::W16, Reg::Eax), RegRef::full(Reg::Eax)]);
+        assert_eq!(widths.map(RegRef::accumulator_high), [RegRef::AH, RegRef::low(Width::W16, Reg::Edx), RegRef::full(Reg::Edx)]);
+
+        let mut cpu = Cpu::new(0x40_1000);
+        assert_eq!((cpu.eip, cpu.flags, cpu.fpu, cpu.reg(Reg::Eax)), (0x40_1000, Flags::INITIAL, crate::fpu::Fpu::INIT, 0));
+        assert_eq!(Regs::new(7), Regs { eip: 7, ..cpu.regs });
+        for reg in Reg::ALL {
+            cpu.set_reg(reg, 0x1122_3344 ^ reg.number());
+        }
+        for reg in Reg::ALL {
+            assert_eq!(cpu.reg(reg), 0x1122_3344 ^ reg.number());
+        }
+        cpu.set_part(RegRef::AH, 0xAB);
+        cpu.set_part(RegRef::low(Width::W8, Reg::Eax), 0xCD);
+        assert_eq!((cpu.reg(Reg::Eax), cpu.part(RegRef::AH), cpu.part(RegRef::low(Width::W16, Reg::Eax))), (0x1122_ABCD, 0xAB, 0xABCD));
+        cpu.set_part(RegRef::low(Width::W16, Reg::Ecx), 0xFFFF_0001);
+        assert_eq!(cpu.reg(Reg::Ecx), 0x1122_0001);
+        cpu.set_part(RegRef::full(Reg::Edx), 5);
+        assert_eq!((cpu.part(RegRef::full(Reg::Edx)), cpu.reg(Reg::Ebx)), (5, 0x1122_3344 ^ 3));
+
+        let flags = Flags::from_bits(Flags::CF | (1 << 16) | Flags::IF);
+        assert_eq!(flags.bits(), Flags::CF | (1 << 1) | (1 << 16) | Flags::IF);
+        assert!(flags.any(Flags::CF | Flags::ZF) && !flags.any(Flags::ZF));
+        assert_eq!(flags.with(Flags::CF | Flags::ZF, Flags::ZF).bits(), Flags::ZF | (1 << 1) | (1 << 16) | Flags::IF);
+        assert_eq!(flags.pushed(), Flags::CF | (1 << 1) | Flags::IF);
+        // POPFD は IF を変えない。
+        assert_eq!(flags.popped(Flags::DF).bits(), Flags::DF | (1 << 1) | (1 << 16) | Flags::IF);
     }
 }
