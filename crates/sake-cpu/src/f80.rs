@@ -15,6 +15,10 @@ use core::cmp::Ordering;
 
 mod convert;
 mod round;
+mod trig;
+mod wide;
+
+pub use trig::{Function, Trig};
 
 use round::{jam, round_pack, shift_round};
 

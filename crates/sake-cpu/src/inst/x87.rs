@@ -3,7 +3,7 @@
 //! レジスタの番号 `i` は、スタックの先頭 ST(0) からの相対 (ST(i))。物理的なレジスタは
 //! [`crate::fpu::Fpu`] がスタックの先頭 (TOP) から引く。
 
-use crate::f80::Integer;
+use crate::f80::{Function, Integer};
 use crate::inst::MemRef;
 
 /// メモリの浮動小数点数の形。
@@ -207,6 +207,9 @@ pub enum X87 {
     Examine,
     /// ST(0) だけの演算。
     Unary(Unary),
+    /// FSIN・FCOS・FSINCOS・FPTAN: |ST(0)| < 2^63 なら ST(0) を結果にし (FSINCOS は cos、FPTAN は 1 を積む)、
+    /// 範囲の外なら C2 = 1 で何も変えない。
+    Trig(Function),
     /// FXCH ST(i)。
     Exchange(u8),
     /// FFREE ST(i) (`pop` なら FFREEP: その後 ST(0) も空きにして下ろす。実機で確かめた)。
@@ -270,6 +273,7 @@ impl X87 {
             | X87::Test
             | X87::Examine
             | X87::Unary(_)
+            | X87::Trig(_)
             | X87::Exchange(_)
             | X87::Free { .. }
             | X87::IncrementTop
@@ -310,6 +314,7 @@ impl X87 {
             | X87::Test
             | X87::Examine
             | X87::Unary(_)
+            | X87::Trig(_)
             | X87::Exchange(_)
             | X87::Free { .. }
             | X87::IncrementTop

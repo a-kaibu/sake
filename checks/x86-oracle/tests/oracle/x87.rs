@@ -162,13 +162,24 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     let what = format!("{bytes:02x?} {op:?} (オペランド {operand:02x?} 入力 {:02x?}、実 CPU {saved:02x?}、参照 {got:02x?})", image(&fpu));
     let word = |image: &[u8], at: usize| u16::from_le_bytes([image[at], image[at + 1]]);
     prop_assert_eq!(format!("{:#06x}", word(&got, 0)), format!("{:#06x}", word(&saved, 0)), "制御語 {}", what);
-    prop_assert_eq!(format!("{:#06x}", word(&got, 4)), format!("{:#06x}", word(&saved, 4)), "状態語 {}", what);
+    // 三角関数は実機の値が正しく丸めた値と最後のビットの一つ分ずれることがあり、C1 はその実機の値の
+    // 切り上げを示す。そこで三角関数だけ、C1 を比べず、レジスタは最後のビットの一つ分まで許す。
+    let trig = matches!(op, X87::Trig(_));
+    let c1 = if trig { 0x0200 } else { 0 };
+    prop_assert_eq!(format!("{:#06x}", word(&got, 4) & !c1), format!("{:#06x}", word(&saved, 4) & !c1), "状態語 {}", what);
     prop_assert_eq!(format!("{:#06x}", word(&got, 8)), format!("{:#06x}", word(&saved, 8)), "タグ語 {}", what);
-    prop_assert_eq!(&got[..12], &saved[..12], "環境 {}", what);
+    prop_assert_eq!(&got[..4], &saved[..4], "環境 {}", what);
+    prop_assert_eq!(&got[6..12], &saved[6..12], "環境 {}", what);
     if !updates {
         prop_assert_eq!(&got[16..28], &saved[16..28], "FOP・FDP {}", what);
     }
-    prop_assert_eq!(&got[28..], &saved[28..], "レジスタ {}", what);
+    if trig {
+        for (ours, theirs) in got[28..].chunks(10).zip(saved[28..].chunks(10)) {
+            prop_assert!(within_an_ulp(ours, theirs), "レジスタ {}", what);
+        }
+    } else {
+        prop_assert_eq!(&got[28..], &saved[28..], "レジスタ {}", what);
+    }
     for (reg, expected) in Reg::ALL.into_iter().zip(state.regs) {
         if reg != Reg::Esp {
             prop_assert_eq!(cpu.reg(reg), expected, "{:?} {}", reg, what);
@@ -185,6 +196,17 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
     }
     prop_assert!(model.scratch == expected_memory, "メモリ {}", what);
     Ok(())
+}
+
+/// 二つの 80 ビットの値 (10 バイト) が等しいか、同じ符号で隣り合う (正規化した数で最後のビットの一つ分)。
+fn within_an_ulp(a: &[u8], b: &[u8]) -> bool {
+    let key = |bytes: &[u8]| {
+        let significand = u64::from_le_bytes(bytes[..8].try_into().unwrap());
+        let sign_exponent = u16::from_le_bytes([bytes[8], bytes[9]]);
+        (sign_exponent >> 15, (i128::from(sign_exponent & 0x7FFF) << 63) + i128::from(significand & !(1 << 63)), significand >> 63)
+    };
+    let ((sign_a, order_a, top_a), (sign_b, order_b, top_b)) = (key(a), key(b));
+    a == b || (sign_a == sign_b && top_a == 1 && top_b == 1 && (order_a - order_b).abs() == 1)
 }
 
 /// 実 CPU が FOP を x87 の命令のたびに書くか (一度だけ調べる)。

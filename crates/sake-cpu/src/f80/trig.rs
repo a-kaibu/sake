@@ -1,0 +1,233 @@
+//! 三角関数 (FSIN・FCOS・FSINCOS・FPTAN)。
+//!
+//! 引数は |x| < 2^63 だけを受け、それ以上は範囲の外 (C2 = 1、ST(0) は変えない)。π/2 の倍数を引く簡約は、
+//! 実機と同じく 66 ビットの π の近似 (0xC90FDAA22168C234C の上位 66 ビット) で厳密に行い、残りの
+//! |r| ≤ π/4 の sin と cos を 128 ビットの仮数 ([`Wide`]) のテイラー級数で求めてから丸める。
+//! 結果は簡約した引数について正しく丸めた値で、実機の x87 との差は最後のビットの一つ分まで
+//! (checks/x86-oracle が確かめる)。実機の値はそれ自体が 1 ulp ずれることがあり、C1 はその実機の値の
+//! 切り上げなので、値がずれたときは C1 も合わないことがある。精度の制御は効かない (実機も効かない)。
+
+use super::wide::Wide;
+use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding};
+
+/// 実機の簡約に使う π × 2^64 の 66 ビットの近似。
+const PI_66: u128 = (0xC90F_DAA2_2168_C234u128 << 2) | 3;
+/// 級数を打ち切る項の大きさ (指数)。これより小さい項は 128 ビットの仮数の外。
+const NEGLIGIBLE: i32 = -140;
+/// 実機がこの指数より小さい引数で級数を使わない境目 (checks/x86-oracle で測った)。
+const TINY: i32 = -68;
+
+/// 三角関数の結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trig {
+    /// 範囲の外 (|x| ≥ 2^63): C2 = 1 で ST(0) を変えない。
+    OutOfRange,
+    /// 値 (FSINCOS・FPTAN は二つ)。
+    Values(Rounded, Rounded),
+}
+
+/// 簡約した引数: x = q × π/2 + r (π は 66 ビットの近似)、|r| ≤ π/4。
+///
+/// # 契約
+/// - 前: `x` は 0 でない有限の値で |x| < 2^63 @caller
+/// - 後: (q を 4 で割った余り、r)。r は厳密 (π の近似について) @test(reduced_arguments_drift_like_the_66_bit_pi)
+fn reduce(x: F80) -> (u8, Wide) {
+    let (exponent, significand) = x.unpack();
+    let unbiased = exponent - BIAS;
+    if unbiased <= -2 {
+        return (0, Wide::from_f80(x.abs()));
+    }
+    // |x| × 2^64 = significand × 2^(unbiased + 1) は 2^127 より小さい整数。
+    let scaled = u128::from(significand) << u32::try_from(unbiased + 1).unwrap_or(0);
+    let k = scaled / PI_66;
+    let r = scaled % PI_66;
+    // r ÷ 2^64 は [0, π)。2r ÷ 2^65 で π/2 を PI_66 ÷ 2^65 として比べる。
+    let mut t = i128::try_from(r << 1).unwrap_or(0);
+    let half = i128::try_from(PI_66).unwrap_or(0);
+    let mut q = k.wrapping_mul(2);
+    if t >= half {
+        t -= half;
+        q = q.wrapping_add(1);
+    }
+    if t.saturating_mul(2) > half {
+        t -= half;
+        q = q.wrapping_add(1);
+    }
+    let quadrant = u8::try_from(q & 3).unwrap_or(0);
+    (quadrant, Wide::from_fixed(t, 65))
+}
+
+/// |r| ≤ π/4 の (sin r、cos r)。
+///
+/// # 契約
+/// - 前: |r| ≤ π/4 @caller
+/// - 後: テイラー級数を項が 2^-140 より小さくなるまで足した (sin r、cos r) @test(trig_matches_the_host_libm_within_an_ulp)
+fn sin_cos(r: Wide) -> (Wide, Wide) {
+    if r.is_zero() {
+        return (Wide::ZERO, Wide::ONE);
+    }
+    let square = r.mul(r);
+    let (mut sin, mut cos) = (r, Wide::ONE);
+    let (mut sin_term, mut cos_term) = (r, Wide::ONE);
+    let mut n: u64 = 1;
+    loop {
+        // sin の項 r^(2k+1)/(2k+1)!、cos の項 r^(2k)/(2k)! を、符号を替えながら次へ進める。
+        cos_term = cos_term.mul(square).div_small(n * (n + 1)).neg();
+        sin_term = sin_term.mul(square).div_small((n + 1) * (n + 2)).neg();
+        cos = cos.add(cos_term);
+        sin = sin.add(sin_term);
+        n += 2;
+        let sin_small = sin_term.is_zero() || sin_term.exponent < NEGLIGIBLE + r.exponent;
+        let cos_small = cos_term.is_zero() || cos_term.exponent < NEGLIGIBLE;
+        if (sin_small && cos_small) || n > 80 {
+            return (sin, cos);
+        }
+    }
+}
+
+/// FSIN・FCOS・FSINCOS・FPTAN の命令。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Function {
+    /// sin。
+    Sin,
+    /// cos。
+    Cos,
+    /// (sin、cos)。
+    SinCos,
+    /// (tan、1)。
+    Tan,
+}
+
+impl F80 {
+    /// 三角関数。NaN・受け付けない形・無限大は全ての結果を同じ値 (静かな NaN か不定値) にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: |x| ≥ 2^63 の有限の値は範囲の外。無限大と受け付けない形は無効な演算と不定値、SNaN は無効な演算と静かにした NaN、静かな NaN はそのまま。0 は sin・tan が同じ符号の 0、cos が 1 (どれも厳密)。|x| < 2^-68 は丸めの方向によらず sin・tan が x、cos が 1 で不正確 (非正規化数の x は DE と UE、擬似非正規化数は正規化した形で DE、cos は DE)。他は簡約した引数について正しく丸めた値 (精度の制御は効かず常に 64 ビットの仮数。実機と同じ。不正確、非正規化数のオペランドは DE)。二つ目の値は FSINCOS の cos と FPTAN の 1 (一つの値の関数では一つ目と同じ) @test(trig_matches_the_host_libm_within_an_ulp) @test(small_zero_and_huge_arguments_follow_the_measured_rules)
+    #[must_use]
+    pub fn trig(self, function: Function, rounding: Rounding) -> Trig {
+        let one = Rounded::exact(F80::ONE);
+        let both = |value: Rounded| Trig::Values(value, value);
+        match self.class() {
+            Class::Unsupported | Class::Infinity => return both(Rounded::invalid()),
+            Class::Signaling => return both(Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false }),
+            Class::Quiet => return both(Rounded::exact(self)),
+            Class::Zero => {
+                let zero = Rounded::exact(self);
+                return match function {
+                    Function::Sin => Trig::Values(zero, zero),
+                    Function::Cos => Trig::Values(one, one),
+                    Function::SinCos => Trig::Values(zero, one),
+                    Function::Tan => Trig::Values(zero, one),
+                };
+            }
+            Class::Normal | Class::Denormal => {}
+        }
+        if i32::from(self.exponent()) - BIAS >= 63 {
+            return Trig::OutOfRange;
+        }
+        let denormal = if self.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE };
+        if i32::from(self.exponent()) - BIAS < TINY {
+            // 実機は |x| < 2^-68 で級数を使わず、丸めの方向によらず sin x = tan x = x、cos x = 1 を返し、
+            // 不正確だけを立てる (C1 = 0。非正規化数の x は DE と、結果が非正規化数なので UE も)。
+            // 擬似非正規化数 (指数 0 で整数のビットが立つ) は、同じ値の正規化した形 (指数 1) にして UE は無し。
+            let pseudo = denormal != Exceptions::NONE && self.significand >> 63 != 0;
+            let tiny = if denormal == Exceptions::NONE || pseudo { Exceptions::NONE } else { Exceptions::UNDERFLOW };
+            let x = if pseudo { F80 { significand: self.significand, sign_exponent: self.sign_exponent | 1 } } else { self };
+            let value = Rounded { value: x, raised: Exceptions::PRECISION.with(denormal).with(tiny), up: false };
+            let unit = Rounded { value: F80::ONE, raised: Exceptions::PRECISION.with(denormal), up: false };
+            return match function {
+                Function::Sin => Trig::Values(value, value),
+                Function::Cos => Trig::Values(unit, unit),
+                Function::SinCos => Trig::Values(value, unit),
+                Function::Tan => Trig::Values(value, one),
+            };
+        }
+        let (quadrant, r) = reduce(self);
+        let (s, c) = sin_cos(r);
+        // x = q × π/2 + r: sin x = sin r、cos r、-sin r、-cos r (q の 4 で割った余りの順)。
+        let (sin, cos) = match quadrant {
+            0 => (s, c),
+            1 => (c, s.neg()),
+            2 => (s.neg(), c.neg()),
+            _ => (c.neg(), s),
+        };
+        let sin = if self.negative() { sin.neg() } else { sin };
+        let round = |value: Wide| value.round(true, Precision::Extended, rounding).also(denormal);
+        match function {
+            Function::Sin => Trig::Values(round(sin), round(sin)),
+            Function::Cos => Trig::Values(round(cos), round(cos)),
+            Function::SinCos => Trig::Values(round(sin), round(cos)),
+            Function::Tan => Trig::Values(round(sin.div(cos)), one),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn of(value: f64) -> F80 {
+        F80::from_f64_bits(value.to_bits()).value
+    }
+
+    /// f64 の順序で何個離れているか (同じ符号の有限の値)。
+    fn apart(a: f64, b: f64) -> u64 {
+        if a.is_sign_negative() != b.is_sign_negative() {
+            return if a == b { 0 } else { u64::MAX };
+        }
+        a.to_bits().abs_diff(b.to_bits())
+    }
+
+    fn values(x: f64) -> (Rounded, Rounded) {
+        match of(x).trig(Function::SinCos, Rounding::Nearest) {
+            Trig::Values(sin, cos) => (sin, cos),
+            Trig::OutOfRange => (Rounded::invalid(), Rounded::invalid()),
+        }
+    }
+
+    #[test]
+    fn small_zero_and_huge_arguments_follow_the_measured_rules() {
+        // 2^-70 は級数を使わず x と 1 (不正確、C1 = 0)。
+        let tiny = of(f64::from_bits(0x3B90_0000_0000_0001));
+        for rounding in [Rounding::Nearest, Rounding::Down, Rounding::Up, Rounding::Zero] {
+            let Trig::Values(sin, cos) = tiny.trig(Function::SinCos, rounding) else { panic!("範囲の外") };
+            assert_eq!((sin.value, sin.raised, sin.up), (tiny, Exceptions::PRECISION, false));
+            assert_eq!((cos.value, cos.raised, cos.up), (F80::ONE, Exceptions::PRECISION, false));
+        }
+        let Trig::Values(tan, one) = F80::zero(true).trig(Function::Tan, Rounding::Nearest) else { panic!("範囲の外") };
+        assert_eq!((tan, one), (Rounded::exact(F80::zero(true)), Rounded::exact(F80::ONE)));
+        assert_eq!(of(9.3e18).trig(Function::Sin, Rounding::Nearest), Trig::OutOfRange);
+        let Trig::Values(nan, _) = F80::INDEFINITE.trig(Function::Cos, Rounding::Nearest) else { panic!("範囲の外") };
+        assert_eq!(nan, Rounded::exact(F80::INDEFINITE));
+    }
+
+    proptest! {
+        /// |x| ≤ π/4 (簡約しない) では、64 ビットの仮数の結果を f64 へ丸めたものはホストの libm の sin・cos・tan と
+        /// f64 の最後のビットの一つ分まで同じ。
+        #[test]
+        fn trig_matches_the_host_libm_within_an_ulp(x in -0.78f64..0.78) {
+            prop_assume!(x.abs() > 1.0e-300);
+            let (sin, cos) = values(x);
+            let f64_of = |value: Rounded| f64::from_bits(value.value.to_f64_bits(Rounding::Nearest).0);
+            prop_assert!(apart(f64_of(sin), x.sin()) <= 1, "sin {} {} {}", x, f64_of(sin), x.sin());
+            prop_assert!(apart(f64_of(cos), x.cos()) <= 1, "cos {} {} {}", x, f64_of(cos), x.cos());
+            let Trig::Values(tan, one) = of(x).trig(Function::Tan, Rounding::Nearest) else { panic!("範囲の外") };
+            prop_assert!(apart(f64_of(tan), x.tan()) <= 1, "tan {} {} {}", x, f64_of(tan), x.tan());
+            prop_assert_eq!(one, Rounded::exact(F80::ONE));
+            prop_assert!(sin.raised.contains(Exceptions::PRECISION) && cos.raised.contains(Exceptions::PRECISION));
+        }
+
+        /// 簡約する引数では、66 ビットの π の誤差 (2^-66 ほど) が |x| に比例して効く。libm (厳密な π で簡約する) との差は
+        /// |x| × 2^-62 と f64 の丸めの分より小さい。
+        #[test]
+        fn reduced_arguments_drift_like_the_66_bit_pi(x in -1.0e6f64..1.0e6) {
+            let (sin, cos) = values(x);
+            let f64_of = |value: Rounded| f64::from_bits(value.value.to_f64_bits(Rounding::Nearest).0);
+            let bound = x.abs() * 2f64.powi(-62) + 2f64.powi(-52);
+            prop_assert!((f64_of(sin) - x.sin()).abs() <= bound, "sin {} {} {}", x, f64_of(sin), x.sin());
+            prop_assert!((f64_of(cos) - x.cos()).abs() <= bound, "cos {} {} {}", x, f64_of(cos), x.cos());
+        }
+    }
+}

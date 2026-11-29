@@ -15,6 +15,10 @@ sake-cpu f80::tests::exception_bits_and_fields_read_back_what_was_written
 sake-cpu f80::tests::f64_round_trips
 sake-cpu f80::tests::invalid_operations_give_the_negative_indefinite
 sake-cpu f80::tests::isqrt_is_the_floor_root
+sake-cpu f80::trig::tests::reduced_arguments_drift_like_the_66_bit_pi
+sake-cpu f80::trig::tests::small_zero_and_huge_arguments_follow_the_measured_rules
+sake-cpu f80::trig::tests::trig_matches_the_host_libm_within_an_ulp
+sake-cpu f80::wide::tests::wide_arithmetic_matches_exact_fractions
 sake-cpu fpu::tests::fpu_registers_follow_the_stack_top
 sake-cpu state::tests::registers_parts_and_flags_read_back_what_was_written
 sake-cpu::decode total::any_bytes_decode_without_panicking

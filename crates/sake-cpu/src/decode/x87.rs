@@ -6,7 +6,7 @@
 //! いないので同じく対応範囲の外とする。広く知られた別名 (DC D0+i = FCOM、DF D0+i = FSTP など) は
 //! 本来の命令として読む。
 
-use crate::f80::Integer;
+use crate::f80::{Function, Integer};
 use crate::inst::Op;
 use crate::inst::x87::{Arith, Constant, MoveIf, Operand, Real, StatusTo, Unary, X87};
 
@@ -146,7 +146,7 @@ fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 予約と、超越関数・FXTRACT・FPREM・FPREM1・FSCALE は `Unsupported`
+/// - 拒む: 予約と、三角関数でない超越関数・FXTRACT・FPREM・FPREM1・FSCALE は `Unsupported`
 /// - 後: D9 のレジスタの形のうち reg の欄が 2 と 4 から 7 の命令 (ModRM の下位 3 ビット `i` が決める)
 fn d9(reg: u8, i: u8) -> Result<X87, DecodeError> {
     Ok(match (reg, i) {
@@ -164,9 +164,13 @@ fn d9(reg: u8, i: u8) -> Result<X87, DecodeError> {
         (5, 6) => X87::Constant(Constant::Zero),
         (6, 6) => X87::DecrementTop,
         (6, 7) => X87::IncrementTop,
+        (6, 2) => X87::Trig(Function::Tan),
         (7, 2) => X87::Unary(Unary::Sqrt),
+        (7, 3) => X87::Trig(Function::SinCos),
         (7, 4) => X87::Unary(Unary::Round),
-        // 予約と、超越関数・FXTRACT・FPREM・FPREM1・FSCALE。
+        (7, 6) => X87::Trig(Function::Sin),
+        (7, 7) => X87::Trig(Function::Cos),
+        // 予約と、三角関数でない超越関数・FXTRACT・FPREM・FPREM1・FSCALE。
         _ => return Err(DecodeError::Unsupported),
     })
 }

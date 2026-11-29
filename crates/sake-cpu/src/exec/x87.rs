@@ -7,7 +7,7 @@
 
 use core::cmp::Ordering;
 
-use crate::f80::{Class, Exceptions, F80, Integer, Precision, Rounded, Rounding};
+use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
 use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};
 use crate::inst::MemRef;
 use crate::inst::x87::{Arith, Constant, MoveIf, Operand, Real, StatusTo, Unary, X87};
@@ -357,6 +357,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             X87::Unary(unary) => self.unary(unary, precision, rounding, raised),
+            X87::Trig(function) => self.trig(function, rounding, raised),
             X87::Exchange(i) => {
                 let fpu = &self.old.fpu;
                 let (a, b) = (raised.st(fpu, 0).unwrap_or(F80::INDEFINITE), raised.st(fpu, i).unwrap_or(F80::INDEFINITE));
@@ -527,6 +528,56 @@ impl<B: Bus> Ctx<'_, B> {
             },
         };
         self.fpu().set_st(0, value);
+        Done::NOTHING
+    }
+
+    /// 三角関数。ST(0) が空きなら下位桁あふれで不定値 (FSINCOS・FPTAN はさらに不定値を積む)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: |ST(0)| ≥ 2^63 なら C2 = 1 で何も変えない。他は C2 = 0 で、FSIN・FCOS は ST(0) を結果にし、FSINCOS は ST(0) を sin にして cos を、FPTAN は ST(0) を tan にして 1 を積む。FSINCOS・FPTAN で積む先が空きでなければ、計算せずに上位桁あふれで ST(0) と積む値を不定値にする (C2 = 0)。ST(0) が空きなら下位桁あふれで不定値 (C2 = 0) @test(x87_instructions_match_the_real_cpu)
+    /// - 変える: raised.c1, raised.flags, self.fpu
+    fn trig(&mut self, function: Function, rounding: Rounding, raised: &mut Raised) -> Done {
+        let pushes = matches!(function, Function::SinCos | Function::Tan);
+        let Some(value) = raised.st(&self.old.fpu, 0) else {
+            self.fpu().set_status_bits(C2, 0);
+            self.fpu().set_st(0, F80::INDEFINITE);
+            if pushes {
+                self.push_value(None, raised);
+            }
+            return Done::NOTHING;
+        };
+        if pushes && !self.old.fpu.room() {
+            // 積む先が空きでなければ計算せず、ST(0) も積む値も不定値 (実機で確かめた)。
+            self.fpu().set_status_bits(C2, 0);
+            self.fpu().set_st(0, F80::INDEFINITE);
+            self.push_value(Some(F80::INDEFINITE), raised);
+            return Done::NOTHING;
+        }
+        match value.trig(function, rounding) {
+            Trig::OutOfRange => {
+                raised.c1 = Some(false);
+                self.fpu().set_status_bits(C2, C2);
+            }
+            Trig::Values(first, second) => {
+                self.fpu().set_status_bits(C2, 0);
+                // C1 は FPTAN なら tan の切り上げ、FSINCOS なら積む cos の切り上げ (checks/x86-oracle で測った)。
+                let up = if function == Function::Tan { first.up } else { second.up };
+                let first = raised.rounded(first);
+                if pushes {
+                    let second_value = second.value;
+                    raised.add(second.raised);
+                    self.fpu().set_st(0, first);
+                    self.push_value(Some(second_value), raised);
+                    // 積めたなら上の `up` が C1 になる (積めなければ上位桁あふれの C1 = 1)。
+                    if raised.c1 == Some(false) {
+                        raised.c1 = Some(up);
+                    }
+                } else {
+                    self.fpu().set_st(0, first);
+                }
+            }
+        }
         Done::NOTHING
     }
 
