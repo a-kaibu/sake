@@ -16,7 +16,7 @@ const ENV_BYTES: usize = 28;
 /// 16 ビットの形の環境のバイト数。
 const SHORT_ENV_BYTES: usize = 14;
 /// 32 ビットの形の状態 (FNSAVE) のバイト数。
-pub(in crate::exec) const IMAGE_BYTES: usize = ENV_BYTES + 80;
+pub(crate) const IMAGE_BYTES: usize = ENV_BYTES + 80;
 
 /// 形の環境のバイト数。
 ///
@@ -81,7 +81,7 @@ fn environment(fpu: &Fpu, layout: Layout) -> [u8; IMAGE_BYTES] {
 /// # 契約
 /// - 前: なし
 /// - 後: 形 `layout` の環境の後に ST(0) から ST(7) のレジスタの中身 (空きでも) を並べた像と、そのバイト数 (108 か 94) @test(x87_instructions_match_the_real_cpu)
-pub(in crate::exec) fn image(fpu: &Fpu, layout: Layout) -> ([u8; IMAGE_BYTES], usize) {
+pub(crate) fn image(fpu: &Fpu, layout: Layout) -> ([u8; IMAGE_BYTES], usize) {
     let mut out = environment(fpu, layout);
     let start = env_bytes(layout);
     for i in 0..8u8 {
@@ -117,6 +117,26 @@ fn load_environment(fpu: &mut Fpu, bytes: &[u8], layout: Layout) {
         Layout::Bits16 => 0,
     };
     fpu.last_data = word(5);
+}
+
+/// FRSTOR の像 (形 `layout` の環境と ST(0) から ST(7) の値) を読み込む。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 環境と ST(0) から ST(7) の値を読み込む (タグ語の空きは環境のまま) @test(x87_instructions_match_the_real_cpu)
+/// - 変える: fpu
+pub(crate) fn load_image(fpu: &mut Fpu, bytes: &[u8; IMAGE_BYTES], layout: Layout) {
+    let start = env_bytes(layout);
+    load_environment(fpu, bytes, layout);
+    let tags = fpu.tags();
+    for i in 0..8u8 {
+        let at = start + usize::from(i) * 10;
+        if let Some(Ok(value)) = bytes.get(at..at + 10).map(<[u8; 10]>::try_from) {
+            fpu.set_st(i, crate::f80::F80::from_bytes(value));
+        }
+    }
+    // 値を書くと空きでなくなるので、環境のタグ語の空きを戻す。
+    fpu.set_tags(tags);
 }
 
 impl<B: Bus> Ctx<'_, B> {
@@ -183,18 +203,7 @@ impl<B: Bus> Ctx<'_, B> {
                 bytes
             }
         };
-        let start = env_bytes(layout);
-        let fpu = self.fpu();
-        load_environment(fpu, &bytes, layout);
-        let tags = fpu.tags();
-        for i in 0..8u8 {
-            let at = start + usize::from(i) * 10;
-            if let Some(Ok(value)) = bytes.get(at..at + 10).map(<[u8; 10]>::try_from) {
-                fpu.set_st(i, crate::f80::F80::from_bytes(value));
-            }
-        }
-        // 値を書くと空きでなくなるので、環境のタグ語の空きを戻す。
-        fpu.set_tags(tags);
+        load_image(self.fpu(), &bytes, layout);
         Ok(Done::NOTHING)
     }
 }

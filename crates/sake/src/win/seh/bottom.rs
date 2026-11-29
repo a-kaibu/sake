@@ -1,0 +1,152 @@
+//! 連なりの底の登録 (Windows の RtlUserThreadStart の __except と UnhandledExceptionFilter): 配送が
+//! 底に着くと未処理の例外の関数 (SetUnhandledExceptionFilter) を `(EXCEPTION_POINTERS)` で呼び
+//! (stdcall)、負の答え (EXCEPTION_CONTINUE_EXECUTION) なら続け、他の答えか関数が無ければ底まで
+//! 巻き戻して (RtlUnwind(底, NULL, NULL, 0)、内側のハンドラが STATUS_UNWIND と EXCEPTION_UNWINDING
+//! で呼ばれる) プロセスを例外の番号で終える (guest/sehunhandled.golden、guest/sehsearch.golden)。
+
+use super::dispatch::write_all;
+use super::*;
+
+/// 未処理の例外の関数の答えの後。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Verdict {
+    /// CONTEXT で続ける (EXCEPTION_CONTINUE_EXECUTION などの負の値)。
+    Continue,
+    /// 底まで巻き戻して終える (EXCEPTION_EXECUTE_HANDLER。EXCEPTION_CONTINUE_SEARCH も既定の扱いの後で同じ)。
+    Final,
+}
+
+/// 未処理の例外の関数の答え `value` の後 (__except の式の値の扱い)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 負 (最上位のビットが 1) なら続け、他は底まで巻き戻して終える @test(each_disposition_leads_where_windows_goes)
+pub(super) const fn verdict(value: u32) -> Verdict {
+    if value & 0x8000_0000 != 0 { Verdict::Continue } else { Verdict::Final }
+}
+
+impl Windows {
+    /// 配送が底の登録 `block.current` に着いた: 未処理の例外の関数があれば入れ子の登録を積んで呼び、
+    /// 無ければ底まで巻き戻す。
+    ///
+    /// # 契約
+    /// - 前: `at` は `block` を置いた所 @caller
+    /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: 関数があれば入れ子の登録を積み、戻り先と EXCEPTION_POINTERS を置いて関数へ移る。無ければ底まで巻き戻す @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 変える: env, self.exception, self.threads
+    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    pub(super) fn bottom(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
+        if self.top_filter == 0 {
+            return self.final_unwind(env, thread, at, block);
+        }
+        let mut block = block;
+        block.stage = Stage::Filter;
+        let establisher = block.current;
+        self.push_nested(env, thread, at, &mut block, Nested::Exception, establisher)?;
+        let args = [self.exception_return_gate(), at.wrapping_add(BLOCK_POINTERS)];
+        let filter = self.top_filter;
+        self.enter_guest(env, thread, at, &block, filter, &args)
+    }
+
+    /// 未処理の例外の関数が `value` を答えた。
+    ///
+    /// # 契約
+    /// - 前: `at` は `block` を置いた所 @caller
+    /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: 続けるなら、配送からは CONTEXT で続け (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION を上げ)、ゲストが底のハンドラを呼んだのなら ExceptionContinueExecution で呼び出し元へ戻る。他は底まで巻き戻す @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 変える: env, self.exception, self.threads
+    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    pub(super) fn filter_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: Record, value: u32) -> Result<(), End> {
+        match (verdict(value), block.kind) {
+            (Verdict::Continue, Kind::Called) => self.resume(env, thread, Frame { ret: block.target, esp: block.origin }, 0),
+            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final) if record.flags & EXCEPTION_NONCONTINUABLE != 0 => {
+                self.raise_nested(env, thread, at, &block, &record, STATUS_NONCONTINUABLE_EXCEPTION)
+            }
+            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final) => self.continue_from(env, thread, block.context),
+            (Verdict::Final, _) => self.final_unwind(env, thread, at, block),
+        }
+    }
+
+    /// 底の登録 `block.current` まで巻き戻す (STATUS_UNWIND の記録を作る)。着いたら元の例外の番号で終える。
+    ///
+    /// # 契約
+    /// - 前: `at` は `block` を置いた所 @caller
+    /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: 配送の状態の下に巻き戻しの記録 (STATUS_UNWIND、EXCEPTION_UNWINDING) と状態を置き、連なりの先頭から底まで巻き戻す。置けなければ元の例外の番号で終える @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 変える: env, self.exception, self.threads
+    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    fn final_unwind(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
+        let local = at.wrapping_sub(RECORD_BYTES);
+        let below = local.wrapping_sub(BLOCK_BYTES);
+        let record = Record::plain(STATUS_UNWIND, EXCEPTION_UNWINDING, 0, self.bottom_gate());
+        let mut unwind = Block::new(Kind::Final, local, block.context, block.current);
+        unwind.origin = block.record;
+        let pieces: [(u32, &[u8]); 2] = [(local, &record.bytes()), (below, &unwind.bytes(below))];
+        if env.mem(self.process, |mem| write_all(mem, &pieces))?.is_err() {
+            return self.final_arrived(env, unwind);
+        }
+        let head = self.exception_list(env, thread)?;
+        self.unwind_from(env, thread, below, unwind, record, head)
+    }
+
+    /// 底まで巻き戻した: 元の例外を覚えて、その番号でプロセスを終える。
+    ///
+    /// # 契約
+    /// - 前: `block` は底の巻き戻し @caller
+    /// - 拒む: 元の記録を読めない、またはプロセスを終えられなければ `End`
+    /// - 後: 元の記録の例外を覚え、プロセスをその番号で終える @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 変える: env, self.exception
+    /// - 失敗: 変えうる self.exception — 例外を覚えた後でプロセスを終えられずに止まる
+    pub(super) fn final_arrived(&mut self, env: &mut Env<'_>, block: Block) -> Result<(), End> {
+        let mut bytes = [0u8; 80];
+        env.mem(self.process, |mem| mem.read(Va::new(block.origin), &mut bytes))?.map_err(|_| state("元の例外の記録を読めない"))?;
+        self.terminate(env, Record::from_bytes(&bytes))
+    }
+
+    /// ゲストが底のハンドラを直接呼んだ (cdecl の `(記録, 登録, CONTEXT, 配送の文脈)`): 巻き戻しなら
+    /// ExceptionContinueSearch で戻り、例外なら配送が底に着いたのと同じく扱う。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: 引数を読めなければアクセス違反を上げる。巻き戻しの記録なら 1 を返して戻る。他は ESP の下に配送の状態を置き、底に着いた扱い (関数が続けると答えれば 0 を返して戻る) @test(the_seh_scenario_matches_windows)
+    /// - 変える: env, self.exception, self.threads
+    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    pub(in crate::win) fn bottom_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32) -> Result<(), End> {
+        let esp = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
+        let mut bytes = [0u8; 20];
+        if env.mem(self.process, |mem| mem.read(Va::new(esp), &mut bytes))?.is_err() {
+            return self.raise(env, thread, violation(gate, esp, Touch::Read));
+        }
+        let [ret, record, frame, context, _]: [u32; 5] = bytes_words(&bytes);
+        let Ok(flags) = env.mem(self.process, |mem| mem.read_u32(Va::new(record).wrapping_add(4)))? else {
+            return self.raise(env, thread, violation(gate, record, Touch::Read));
+        };
+        let after = esp.wrapping_add(4);
+        if flags & EXCEPTION_UNWIND != 0 {
+            return self.resume(env, thread, Frame { ret, esp: after }, 1);
+        }
+        let at = esp.wrapping_sub(BLOCK_BYTES);
+        let mut block = Block::new(Kind::Called, record, context, ret);
+        block.current = frame;
+        block.origin = after;
+        if env.mem(self.process, |mem| mem.write(Va::new(at), &block.bytes(at)))?.is_err() {
+            return self.raise(env, thread, violation(gate, at, Touch::Write));
+        }
+        self.bottom(env, thread, at, block)
+    }
+
+    /// 例外を覚えて、プロセスを例外の番号で終える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: プロセスを終えられなければ `End`
+    /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(the_default_host_matches_windows)
+    /// - 変える: env, self.exception
+    /// - 失敗: 変えうる self.exception — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
+    pub(super) fn terminate(&mut self, env: &mut Env<'_>, record: Record) -> Result<(), End> {
+        self.exception = Some(record.exception());
+        env.kernel.exit_process(self.process, ExitCode::new(u64::from(record.code)))?;
+        Ok(())
+    }
+}

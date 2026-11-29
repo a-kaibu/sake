@@ -32,6 +32,7 @@ mod seek;
 mod slots;
 mod heap;
 mod semaphore;
+mod seh;
 mod priority;
 pub mod sync;
 mod threading;
@@ -51,7 +52,7 @@ use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 use sake_wasm::region::Region;
 
-use crate::end::{Broken, End, Exception, Unsupported, or_limit};
+use crate::end::{Broken, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::load;
@@ -238,6 +239,14 @@ enum GateTarget {
     Method(usize, usize),
     /// 実装していない関数。
     Missing { module: String, symbol: String },
+    /// 例外ハンドラか未処理の例外の関数からの復帰 ([`seh`])。
+    ExceptionReturn,
+    /// 例外のハンドラを呼ぶ間に積む入れ子の登録のハンドラ。
+    NestedException,
+    /// 巻き戻しのハンドラを呼ぶ間に積む入れ子の登録のハンドラ。
+    NestedUnwind,
+    /// スレッドの連なりの底の登録のハンドラ。
+    BottomHandler,
 }
 
 /// 関数から戻るときに使う、呼び出しの枠。
@@ -352,6 +361,8 @@ pub enum Reply {
     Raise(Exception),
     /// ゲストの関数を呼び、戻ったら続きを処理する。
     Call(callback::Callback),
+    /// 例外を配るか巻き戻す (RaiseException・RtlUnwind)。
+    Seh(seh::Request),
 }
 
 /// 一つの Windows プロセス。
@@ -382,6 +393,8 @@ pub struct Windows {
     image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
     image_resources: bool,
+    /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
+    image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
     code_page: crate::run::CodePage,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
@@ -448,7 +461,29 @@ fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
 /// - 前: なし
 /// - 後: `eip` で `fault` のアドレスに触れた STATUS_ACCESS_VIOLATION の例外
 fn access_violation(eip: u32, fault: MemFault) -> Exception {
-    Exception { code: STATUS_ACCESS_VIOLATION, eip, address: Some(fault.addr) }
+    violation(eip, fault.addr, touch(fault.access))
+}
+
+/// `addr` への `access` のアクセス違反 (`eip` で起きた)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: STATUS_ACCESS_VIOLATION で、触れたアドレスと触れ方を持つ例外
+fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
+    Exception { code: STATUS_ACCESS_VIOLATION, eip, violation: Some(Violation { addr, access }) }
+}
+
+/// 実行器の触れ方を、例外の記録の触れ方にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 読みは読み、書きは書き、命令の読みは実行
+pub(crate) const fn touch(access: sake_cpu::exec::Access) -> Touch {
+    match access {
+        sake_cpu::exec::Access::Read => Touch::Read,
+        sake_cpu::exec::Access::Write => Touch::Write,
+        sake_cpu::exec::Access::Execute => Touch::Execute,
+    }
 }
 
 impl Windows {
@@ -477,7 +512,7 @@ impl Windows {
 
         let mut win = Windows {
             process,
-            gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach],
+            gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
             handles: Handles::default(),
             files: Files::default(),
             regions: BTreeMap::new(),
@@ -495,6 +530,7 @@ impl Windows {
             image_size: 0,
             image_exports: crate::pe::Exports::default(),
             image_resources: false,
+            image_handlers: crate::pe::Handlers::Any,
             code_page,
             tls: None,
             sections: BTreeMap::new(),
@@ -517,6 +553,7 @@ impl Windows {
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
         win.image_resources = image.resources;
+        win.image_handlers = core::mem::take(&mut image.handlers);
         win.image_size = image.size();
         win.image_exports = core::mem::take(&mut image.exports);
         let mut needed: Vec<String> = Vec::new();
@@ -736,6 +773,47 @@ impl Windows {
     /// - 後: 通知のスレッドの入口 (境界の入口 2) のアドレス
     fn wave_service_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
+    }
+
+    /// 例外ハンドラからの復帰の入口のアドレス (境界の入口 4)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 境界の入口 4 のアドレス
+    fn exception_return_gate(&self) -> u32 {
+        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
+    }
+
+    /// 入れ子の登録のハンドラの入口のアドレス (例外は境界の入口 5、巻き戻しは 6)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 例外の入れ子なら入口 5、巻き戻しの入れ子なら入口 6 のアドレス
+    fn nested_gate(&self, nested: seh::Nested) -> u32 {
+        let index = match nested {
+            seh::Nested::Exception => 5,
+            seh::Nested::Unwind => 6,
+        };
+        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(index))
+    }
+
+    /// スレッドの連なりの底の登録のハンドラの入口のアドレス (境界の入口 7)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 境界の入口 7 のアドレス
+    fn bottom_gate(&self) -> u32 {
+        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
+    }
+
+    /// `addr` が入れ子の登録のハンドラの入口なら、その種類。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 入口 5 なら例外、入口 6 なら巻き戻しの入れ子。他は `None`
+    fn nested_of(&self, addr: u32) -> Option<seh::Nested> {
+        [seh::Nested::Exception, seh::Nested::Unwind].into_iter().find(|nested| self.nested_gate(*nested) == addr)
     }
 
     /// 知らせの入口のアドレス (境界の入口 3)。

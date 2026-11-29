@@ -14,8 +14,28 @@ pub struct Exception {
     pub code: u32,
     /// 例外が起きた命令のアドレス。
     pub eip: u32,
-    /// アクセス違反なら、触れようとしたアドレス。
-    pub address: Option<u32>,
+    /// アクセス違反なら、触れようとしたアドレスと触れ方。
+    pub violation: Option<Violation>,
+}
+
+/// アクセス違反の中身 (例外の記録の引数の二つ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Violation {
+    /// 触れようとしたアドレス。
+    pub addr: u32,
+    /// 触れ方。
+    pub access: Touch,
+}
+
+/// アクセス違反の触れ方 (例外の記録の最初の引数)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Touch {
+    /// 読み。
+    Read,
+    /// 書き。
+    Write,
+    /// 命令の読み (実行)。
+    Execute,
 }
 
 /// このランタイムの対応範囲に無いもの。ゲストの誤りではない。
@@ -50,8 +70,6 @@ pub enum Unsupported {
     FixedBase(u32),
     /// 境界の入口の数を超える import。
     TooManyImports,
-    /// 例外ハンドラを登録したスレッドで例外が起きた (ハンドラの呼び出しは対応範囲に無い)。
-    ExceptionHandler(Exception),
     /// カーネルと共有する読み出し専用の領域へのアクセス。
     SharedUserData(Exception),
     /// ソフトウェア割り込み。

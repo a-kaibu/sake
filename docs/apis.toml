@@ -1636,9 +1636,25 @@ verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_uppe
 module = "kernel32"
 name = "SetUnhandledExceptionFilter"
 args = 1
-contract = "置いた関数を覚え、前に置いた関数 (初めは NULL) を返す。関数を置いた後にどのハンドラにも処理されない例外が起きれば、その関数の呼び出しは対応範囲に無いので止める。"
+contract = "置いた関数を覚え、前に置いた関数 (初めは NULL) を返す。例外の配送がスレッドの連なりの底の登録に着けば、その関数を EXCEPTION_POINTERS を渡して呼び、負の答え (EXCEPTION_CONTINUE_EXECUTION) なら CONTEXT で続け、他の答えか関数が無ければ底まで巻き戻して (内側のハンドラを STATUS_UNWIND で呼んで) プロセスを例外の番号で終える。底に届く前に連なりが終わるか壊れていれば (呼べないハンドラ、NO_SEH の像、SafeSEH の表に無いハンドラ)、関数を呼ばずにプロセスを例外の番号で終える。"
 unsupported = []
-verified = ["modules.golden: filter.first, filter.second, filter.cleared, filter.empty"]
+verified = ["modules.golden: filter.first, filter.second, filter.cleared, filter.empty", "seh.golden: filter.calls, filter.code, filter.info0", "sehbottom.golden: bottom.unwind", "sehunhandled.golden: filter.order, filter.code, filter.flags, handler.order", "sehsearch.golden: handler.order, handler.code, handler.flags", "sehsafe.golden: listed.code, listed.calls", "sehnoseh.golden: before"]
+
+[[api]]
+module = "kernel32"
+name = "RaiseException"
+args = 4
+contract = "番号、続けられない印だけを残したフラグ、15 までの引数 (配列が NULL なら 0 個) の記録を作り、呼び出し元へ戻る所の CONTEXT で例外ハンドラの連なりへ配る。続けられない例外を続けようとすると STATUS_NONCONTINUABLE_EXCEPTION、不正な答えは STATUS_INVALID_DISPOSITION を元の記録を指して上げる。"
+unsupported = []
+verified = ["seh.golden: raise.returned, raise:, raise.many:, raise.null:, nested.calls, nested.flags, direct.nested_exception, direct.dispatcher_is_frame, direct.nested_unwind", "sehrefuse.golden: refused.code, refused.flags, noncontinuable:", "sehdisposition.golden: refused.code, refused.flags, disposition:"]
+
+[[api]]
+module = "kernel32"
+name = "RtlUnwind"
+args = 4
+contract = "行き先の登録より内側のハンドラを、巻き戻しの印 (行き先が NULL なら EXCEPTION_EXIT_UNWIND も) を立てた記録 (渡されなければ STATUS_UNWIND の記録) で呼んで連なりから外し、行き先で EAX を ReturnValue にして呼び出し元へ戻る。行き先より外の登録は STATUS_INVALID_UNWIND_TARGET、スタックの外の登録は STATUS_BAD_STACK を上げる。Windows 実機は戻るとき EBX・ESI・EDI を保たない (中で捉えた値に戻すので、呼ぶ側が保つ。C のランタイムの _global_unwind2 と同じ) が、sake は呼んだときの値に戻す。"
+unsupported = []
+verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0, unwind.params0, unwind.code1, unwind.flags1, unwind.head_is_target", "sehrefuse.golden: refused.unwound, refused.head_is_frame", "sehdisposition.golden: refused.unwound, refused.head_is_frame"]
 
 [[api]]
 module = "kernel32"

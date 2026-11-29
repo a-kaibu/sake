@@ -15,6 +15,7 @@
 #![no_std]
 
 pub mod alu;
+pub mod context;
 pub mod decode;
 pub mod exec;
 pub mod f80;

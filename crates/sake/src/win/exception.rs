@@ -1,8 +1,8 @@
 //! 未処理の例外の関数 (kernel32 の `SetUnhandledExceptionFilter`)。
 //!
 //! 置いた関数を覚え、前の関数を返す (初めは NULL)。関数が置いてあるときに例外がどのハンドラにも
-//! 処理されなければ、Windows はその関数を呼んで続きを決めるが、その呼び出しは対応範囲に無いので
-//! 実行を止める ([`super::Windows::raise`]、guest/modules.golden)。
+//! 処理されなければ、配送がその関数を呼んで続きを決める ([`super::seh`]、guest/modules.golden・
+//! guest/seh.golden・guest/sehunhandled.golden)。
 
 use super::api::{Api, At, api};
 use super::{Env, Reply, Windows};

@@ -1,5 +1,6 @@
 sake host::native::tests::a_program_is_read_with_the_dlls_beside_it
 sake host::native::tests::the_meter_clock_moves_forward
+sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
 sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_disposition_has_one_meaning
@@ -8,9 +9,13 @@ sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_sta
 sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
 sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
+sake win::seh::tests::a_context_round_trips_the_thread_state
+sake win::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
+sake win::seh::tests::each_disposition_leads_where_windows_goes
 sake win::vm::tests::alloc_kinds_accept_only_reserve_and_commit
 sake win::vm::tests::every_protect_value_has_one_meaning
 sake win::vm::tests::pages_cover_partial_pages_on_both_ends
+sake-cpu context::tests::a_saved_context_restores_the_same_fpu
 sake-cpu f80::bcd::tests::bcd_round_trips_and_follows_the_measured_rules
 sake-cpu f80::bcd::tests::bcd_values_round_trip
 sake-cpu f80::math::tests::constants_are_the_rounded_values
@@ -357,6 +362,9 @@ sake::sdlwindow sdlwindow::any_working_host_matches_windows
 sake::sdlwindow sdlwindow::the_default_host_matches_windows
 sake::seek seek::any_working_host_matches_windows
 sake::seek seek::the_default_host_matches_windows
+sake::seh seh::any_working_host_runs_the_seh_scenarios_like_windows
+sake::seh seh::the_seh_scenario_matches_windows
+sake::seh seh::the_unhandled_seh_scenarios_match_windows
 sake::semaphore semaphore::any_working_host_matches_windows
 sake::semaphore semaphore::the_default_host_matches_windows
 sake::session session::a_broken_image_ends_at_start

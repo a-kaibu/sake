@@ -1,6 +1,7 @@
 //! 縦断シナリオのゲスト (guest/*.c) の約束: 入口は何かを書く前に標準出力のハンドルを取る。
 //! 取らなければ、書いたものは全て黙って消え (WriteFile が NULL のハンドルで失敗する)、実機の
-//! 出力が空になる。
+//! 出力が空になる。SEH のハンドラを積むゲストは NO_SEH の像にならないように作り、RtlUnwind は
+//! レジスタを保って呼ぶ (どちらも、取り違えると Windows 実機でハンドラが呼ばれないか壊れる)。
 
 use crate::{Repo, Report};
 
@@ -31,4 +32,82 @@ pub fn stdout_first(repo: &Repo, report: &mut Report) {
 /// 自己試験: GUI のゲストが標準出力のハンドルを取らない。
 pub(crate) fn missing_stdout(repo: &mut Repo) {
     repo.edit("guest/gui.c", |text| text.replace(&format!("    {STDOUT}\n"), ""));
+}
+
+/// SEH のゲストの約束 ([`seh_images`] と [`unwind_saves`])。
+pub fn seh(repo: &Repo, report: &mut Report) {
+    seh_images(repo, report);
+    unwind_saves(repo, report);
+}
+
+/// ゲストをビルドする所。
+const GUEST_BUILD: &str = "crates/sake-testkit/build.rs";
+/// SEH のハンドラを置くゲストを /SAFESEH:NO で作る表の始まり。
+const NO_SAFESEH: &str = "const NO_SAFESEH: [&str; ";
+/// SEH のハンドラを積む呼び出し (guest/seh.h)。
+const ATTEMPT: &str = "attempt(&";
+/// 自分で SafeSEH の表を作る印と、NO_SEH の像を確かめる印。
+const OWN_TABLE: &str = ".safeseh ";
+const NO_SEH_IMAGE: &str = "IMAGE_DLLCHARACTERISTICS_NO_SEH";
+
+/// build.rs の NO_SAFESEH の表のゲストの名前。
+fn no_safeseh(repo: &Repo) -> Vec<String> {
+    let text = repo.text(GUEST_BUILD);
+    let Some(line) = text.lines().find(|line| line.starts_with(NO_SAFESEH)) else { return Vec::new() };
+    let list = line.split_once("= [").map_or("", |(_, rest)| rest);
+    list.split('"').skip(1).step_by(2).map(str::to_owned).collect()
+}
+
+/// SEH のハンドラを積むゲストは、lld-link の既定の /SAFESEH が立てる NO_SEH (Windows がハンドラを全て拒む)
+/// を避けて /SAFESEH:NO で作るか、自分で SafeSEH の表を作るか、NO_SEH の像を確かめるゲストである。
+/// 表に載る名前はどれもゲストの源がある。
+fn seh_images(repo: &Repo, report: &mut Report) {
+    let listed = no_safeseh(repo);
+    if listed.is_empty() {
+        report.add(GUEST_BUILD, 1, format!("{NO_SAFESEH} の表が無い"));
+    }
+    for (path, text) in repo.under(GUEST_DIR, ".c") {
+        if !text.contains(ATTEMPT) {
+            continue;
+        }
+        let name = path.trim_start_matches(GUEST_DIR).trim_end_matches(".c");
+        let marked = text.contains(OWN_TABLE) || text.contains(NO_SEH_IMAGE);
+        match (listed.iter().any(|entry| entry == name), marked) {
+            (true, false) | (false, true) => {}
+            (false, false) => report.add(path, 1, "SEH のハンドラを積むが /SAFESEH:NO で作らない (NO_SEH の像になり Windows がハンドラを拒む)"),
+            (true, true) => report.add(path, 1, "SafeSEH の表か NO_SEH の像を確かめるゲストを /SAFESEH:NO で作る"),
+        }
+    }
+    for name in listed {
+        if !repo.has(&format!("{GUEST_DIR}{name}.c")) {
+            report.add(GUEST_BUILD, 1, format!("NO_SAFESEH の {name} のゲストの源が無い"));
+        }
+    }
+}
+
+/// 自己試験: 続けられない例外のゲストを既定の /SAFESEH で作る。
+pub(crate) fn default_safeseh(repo: &mut Repo) {
+    repo.edit(GUEST_BUILD, |text| text.replace("\"sehrefuse\", ", ""));
+}
+
+/// RtlUnwind の宣言 (guest/seh.h)。
+const UNWIND_DECLARATION: &str = "IMPORT DWORD WINAPI RtlUnwind(";
+
+/// ゲストは RtlUnwind を C から直に呼ばない: Windows 実機の RtlUnwind は呼び出し元へ戻るとき EBX・ESI・EDI
+/// を保たないので、保って呼ぶ unwind_to (guest/sehseen.h) を使う。
+fn unwind_saves(repo: &Repo, report: &mut Report) {
+    for suffix in [".c", ".h"] {
+        for (path, text) in repo.under(GUEST_DIR, suffix) {
+            for (at, line) in text.lines().enumerate() {
+                if line.contains("RtlUnwind(") && !line.starts_with(UNWIND_DECLARATION) {
+                    report.add(path, at.saturating_add(1), "RtlUnwind を直に呼ぶ (EBX・ESI・EDI が壊れる): unwind_to を使う");
+                }
+            }
+        }
+    }
+}
+
+/// 自己試験: 巻き戻しのシナリオが RtlUnwind を直に呼ぶ。
+pub(crate) fn direct_unwind(repo: &mut Repo) {
+    repo.edit("guest/seh.c", |text| text.replace("value = unwind_to(&chain[2], NULL, 0x777);", "value = RtlUnwind(&chain[2], NULL, NULL, 0x777);"));
 }

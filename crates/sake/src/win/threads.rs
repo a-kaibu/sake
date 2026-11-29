@@ -67,10 +67,12 @@ impl Windows {
         let id = self.next_thread_id;
         self.next_thread_id = id.wrapping_add(4);
         let top = stack_base.wrapping_add(stack_len);
-        // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。
+        // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。その上に例外ハンドラの連なりの
+        // 底の登録 (次は連なりの終わり、ハンドラは底のハンドラ) を置く (guest/seh.golden の initial)。
         let esp = top.wrapping_add(16u32.wrapping_neg());
+        let bottom = esp.wrapping_add(8);
         let fields = [
-            (TEB_EXCEPTION_LIST, NO_HANDLER),
+            (TEB_EXCEPTION_LIST, bottom.get()),
             (TEB_STACK_BASE, top.get()),
             (TEB_STACK_LIMIT, stack_base.get()),
             (TEB_SELF, teb.get()),
@@ -84,7 +86,9 @@ impl Windows {
                 mem.write_u32(teb.wrapping_add(offset), value)?;
             }
             mem.write_u32(esp, GATE_FIRST)?;
-            mem.write_u32(esp.wrapping_add(4), parameter)
+            mem.write_u32(esp.wrapping_add(4), parameter)?;
+            mem.write_u32(bottom, NO_HANDLER)?;
+            mem.write_u32(bottom.wrapping_add(4), self.bottom_gate())
         })?
         .map_err(|_| state("新しいスレッドの領域へ書けない"))?;
 

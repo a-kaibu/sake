@@ -132,7 +132,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             match reply {
                 Reply::Return(TRUE) if shown => seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
                 Reply::Return(value) => Ok(Reply::Return(value)),
-                reply @ (Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_)) => Ok(reply),
+                reply @ (Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => Ok(reply),
             }
         }
         WM_CLOSE => begin_destroy(win, env, at, hwnd, 0),

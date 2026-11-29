@@ -1,0 +1,134 @@
+//! 配送の部品の試験: 記録と配送の状態のバイトの形、ハンドラと未処理の例外の関数の答えの扱い、登録の
+//! 範囲、CONTEXT の読み書き。Windows の RtlDispatchException・RtlUnwind・RtlpExceptionHandler・
+//! RtlpUnwindHandler の扱いを、実装とは別に表に書いて比べる。
+
+use super::bottom::{Verdict, verdict};
+use super::context::{decode, encode};
+use super::dispatch::{Next, after_exception, on_stack};
+use super::unwind::after_unwind;
+use super::*;
+use proptest::prelude::*;
+use sake_cpu::{Cpu, Flags, Reg};
+
+/// 全ての答え。
+const DISPOSITIONS: [Disposition; 5] = [Disposition::ContinueExecution, Disposition::ContinueSearch, Disposition::Nested, Disposition::Collided, Disposition::Invalid];
+/// 全ての種類と段。
+const KINDS: [Kind; 4] = [Kind::Exception, Kind::Unwind, Kind::Final, Kind::Called];
+const STAGES: [Stage; 2] = [Stage::Handler, Stage::Filter];
+
+prop_compose! {
+    fn any_record()(code: u32, flags: u32, record: u32, address: u32, params: u32, info: [u32; 15]) -> Record {
+        Record { code, flags, record, address, params, info }
+    }
+}
+
+prop_compose! {
+    fn any_block()(kind in 0usize..4, stage in 0usize..2, words: [u32; 12]) -> Block {
+        let [record, context, current, nested, dispatcher, target, first, second, next, handler, establisher, origin] = words;
+        Block {
+            kind: KINDS.get(kind).copied().unwrap_or(Kind::Exception),
+            stage: STAGES.get(stage).copied().unwrap_or(Stage::Handler),
+            record, context, current, nested, dispatcher, target,
+            pointers: [first, second],
+            frame: [next, handler, establisher],
+            origin,
+        }
+    }
+}
+
+proptest! {
+    /// 記録と配送の状態は、バイトの形から元に戻る。配送の状態は置いた所の印を持ち、別の所では読めない。
+    #[test]
+    fn a_record_and_a_block_round_trip_through_their_bytes(record in any_record(), block in any_block(), at: u32, other: u32) {
+        prop_assert_eq!(Record::from_bytes(&record.bytes()), record);
+        prop_assert_eq!(Block::from_bytes(&block.bytes(at), at), Some(block));
+        prop_assume!(other != at);
+        prop_assert_eq!(Block::from_bytes(&block.bytes(at), other), None);
+    }
+
+    /// 登録はスタックの中の 4 バイトの境にあり、二つの語が収まる。未処理の例外の関数の答えは、負なら続け、
+    /// 他は底まで巻き戻す。
+    #[test]
+    fn each_disposition_leads_where_windows_goes(reg: u32, limit: u32, base: u32, value: u32) {
+        let inside = reg >= limit && reg % 4 == 0 && u64::from(reg).wrapping_add(8) <= u64::from(base);
+        prop_assert_eq!(on_stack(reg, limit, base), inside);
+        let continues = i32::from_le_bytes(value.to_le_bytes()) < 0;
+        prop_assert_eq!(verdict(value), if continues { Verdict::Continue } else { Verdict::Final });
+        for disposition in DISPOSITIONS {
+            for flags in [0, EXCEPTION_NONCONTINUABLE, EXCEPTION_STACK_INVALID, EXCEPTION_NESTED_CALL, EXCEPTION_NONCONTINUABLE | EXCEPTION_STACK_INVALID] {
+                for (nested, dispatcher) in [(0, 0), (reg, 0), (0, base), (reg, base)] {
+                    check_exception(disposition, flags, nested, dispatcher, reg, base)?;
+                }
+            }
+            let unwound = match disposition {
+                Disposition::ContinueSearch => Ok(reg),
+                Disposition::Collided => Ok(base),
+                Disposition::ContinueExecution | Disposition::Nested | Disposition::Invalid => Err(STATUS_INVALID_DISPOSITION),
+            };
+            prop_assert_eq!(after_unwind(disposition, reg, base), unwound);
+        }
+        for flags in [0, EXCEPTION_UNWINDING, EXCEPTION_EXIT_UNWIND, EXCEPTION_UNWIND] {
+            let unwinding = flags != 0;
+            let exception = if unwinding { (Disposition::ContinueSearch, None) } else { (Disposition::Nested, Some(reg)) };
+            let unwind = if unwinding { (Disposition::Collided, Some(reg)) } else { (Disposition::ContinueSearch, None) };
+            prop_assert_eq!(Nested::Exception.answer(flags, reg), exception);
+            prop_assert_eq!(Nested::Unwind.answer(flags, reg), unwind);
+        }
+    }
+
+    /// CONTEXT は汎用レジスタ・EIP・EFLAGS (ゲストが書けるビットに割り込みの許しを立てて) を読み戻し、
+    /// FloatSave の語の欄の上位 16 ビットは 0。拡張の部分があれば FloatSave は読まない。
+    #[test]
+    fn a_context_round_trips_the_thread_state(regs: [u32; 8], eip: u32, flags: u32, status: u16) {
+        let mut cpu = Cpu::new(0);
+        for (at, value) in (0u8..8).zip(regs) {
+            cpu.set_reg(Reg::from_bits(at), value);
+        }
+        cpu.flags = Flags::from_bits(flags);
+        let mut bytes = encode(&cpu, eip);
+        for at in [0x1Cusize, 0x20, 0x24, 0x34] {
+            prop_assert_eq!(bytes.get(at.wrapping_add(2)..at.wrapping_add(4)), Some([0u8, 0].as_slice()));
+        }
+        if let Some(slot) = bytes.get_mut(0x20..0x22) {
+            slot.copy_from_slice(&status.to_le_bytes());
+        }
+        let mut back = Cpu::new(0);
+        decode(&mut back, &bytes);
+        for at in 0u8..8 {
+            prop_assert_eq!(back.reg(Reg::from_bits(at)), cpu.reg(Reg::from_bits(at)));
+        }
+        prop_assert_eq!(back.eip, eip);
+        prop_assert_eq!(back.flags, Flags::from_bits(flags & 0x003F_4DD7 | 0x200));
+        prop_assert_eq!(back.fpu, cpu.fpu);
+    }
+}
+
+/// 例外のハンドラの答えの扱いを、Windows の RtlDispatchException の表と比べる。
+fn check_exception(disposition: Disposition, flags: u32, nested: u32, dispatcher: u32, current: u32, next: u32) -> Result<(), TestCaseError> {
+    let mut block = Block::new(Kind::Exception, 0, 0, 0);
+    (block.current, block.nested, block.dispatcher) = (current, nested, dispatcher);
+    let mut record = Record::plain(1, flags, 0, 0);
+    let got = after_exception(&mut block, &mut record, disposition, next);
+    // 答えた登録が入れ子の一番外なら、入れ子の印と一番外の登録を消してから扱う。
+    let (mut flags, mut nested) = (flags, nested);
+    if nested == current {
+        flags &= !EXCEPTION_NESTED_CALL;
+        nested = 0;
+    }
+    let want = match disposition {
+        Disposition::ContinueExecution if flags & EXCEPTION_NONCONTINUABLE != 0 => Next::Raise(STATUS_NONCONTINUABLE_EXCEPTION),
+        Disposition::ContinueExecution => Next::Continue,
+        Disposition::ContinueSearch if flags & EXCEPTION_STACK_INVALID != 0 => Next::Unhandled,
+        Disposition::ContinueSearch => Next::Search(next),
+        Disposition::Nested => {
+            flags |= EXCEPTION_NESTED_CALL;
+            nested = nested.max(dispatcher);
+            Next::Search(next)
+        }
+        Disposition::Collided | Disposition::Invalid => Next::Raise(STATUS_INVALID_DISPOSITION),
+    };
+    prop_assert_eq!(got, want);
+    prop_assert_eq!(record.flags, flags);
+    prop_assert_eq!(block.nested, nested);
+    Ok(())
+}

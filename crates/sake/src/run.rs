@@ -13,7 +13,7 @@ use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::Trap;
 
-use crate::end::{Broken, End, Exception, Unsupported};
+use crate::end::{Broken, End, Exception, Unsupported, Violation};
 use crate::host::{Host, InputEvent, Output};
 use crate::mem::Backings;
 use crate::pe;
@@ -194,8 +194,11 @@ fn float_status(pending: FloatPending) -> u32 {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 割り込みと長すぎる命令は `Unsupported`
-/// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外)
+/// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外)。ブレークポイントのアドレスは命令の後から 1 を引いた所 (Windows の KiTrap03、guest/seh.golden の break) @test(the_seh_scenario_matches_windows)
 fn exception(eip: u32, trap: Trap) -> Result<Exception, End> {
+    if trap == Trap::Breakpoint {
+        return Ok(Exception { code: STATUS_BREAKPOINT, eip: eip.wrapping_sub(1), violation: None });
+    }
     let code = match trap {
         Trap::DivideError(sake_cpu::alu::DivideError::ByZero) => STATUS_INTEGER_DIVIDE_BY_ZERO,
         Trap::DivideError(sake_cpu::alu::DivideError::Overflow) | Trap::Overflow => STATUS_INTEGER_OVERFLOW,
@@ -207,7 +210,7 @@ fn exception(eip: u32, trap: Trap) -> Result<Exception, End> {
         Trap::Interrupt(vector) => return Err(End::Unsupported(Unsupported::Interrupt(vector))),
         Trap::TooLong => return Err(End::Unsupported(Unsupported::Instruction { eip, bytes: Vec::new() })),
     };
-    Ok(Exception { code, eip, address: None })
+    Ok(Exception { code, eip, violation: None })
 }
 
 impl<H: Host, X: Executor> Runtime<H, X> {
@@ -605,8 +608,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let serviced = match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
             Exit::Gate(addr) => win.gate(&mut env, thread, addr),
-            Exit::Fault(MemFault { addr, access: _, cause: _ }) => {
-                win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, address: Some(addr) })
+            Exit::Fault(MemFault { addr, access, cause: _ }) => {
+                let violation = Violation { addr, access: crate::win::touch(access) };
+                win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, violation: Some(violation) })
             }
             Exit::Trap(trap) => win.raise(&mut env, thread, exception(cpu.eip, trap)?),
             Exit::Unsupported(unsupported) => {

@@ -36,9 +36,9 @@ pub fn matches_windows_with_stderr<'p>(program: impl Into<Program<'p>>, golden: 
     let (golden, code_page) = golden.measured();
     let mut host = FakeHost::new(behavior);
     let outcome = run_program(&mut host, &mut Reference, program.into(), Options { code_page, ..Options::default() });
-    // 処理されなかった例外で終わるゲストは、終了コードがその例外の番号 (アクセス違反のアドレスは無い)。
+    // 処理されなかった例外で終わるゲストは、終了コードがその例外の番号 (アクセス違反だけが触れた所を持つ)。
     let ended = if let End::Exited { code, exception } = outcome.end {
-        code == exit && exception.is_none_or(|exception| exception.code == exit && exception.address.is_none())
+        code == exit && exception.is_none_or(|exception| exception.code == exit && (exception.violation.is_none() == (exit != 0xC000_0005)))
     } else {
         false
     };

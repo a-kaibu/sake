@@ -23,7 +23,7 @@ impl Windows {
         let cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let Some(target) = target else {
             // どの入口でもないアドレスへ飛んだ。そこに命令は無い。
-            return self.raise(env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: addr, address: Some(addr) });
+            return self.raise(env, thread, violation(addr, addr, Touch::Execute));
         };
         let spec = match target {
             GateTarget::ThreadReturn => {
@@ -48,6 +48,10 @@ impl Windows {
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::CallbackReturn => return self.callback_returned(env, thread),
+            GateTarget::ExceptionReturn => return self.exception_returned(env, thread, addr),
+            GateTarget::NestedException => return self.nested_called(env, thread, addr, seh::Nested::Exception),
+            GateTarget::NestedUnwind => return self.nested_called(env, thread, addr, seh::Nested::Unwind),
+            GateTarget::BottomHandler => return self.bottom_called(env, thread, addr),
             GateTarget::WaveService => {
                 // 戻る所の無いスレッド。待ちが解けたらまた入口から処理する。
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
@@ -101,33 +105,6 @@ impl Windows {
         cpu.set_reg(Reg::Esp, frame.esp);
         cpu.eip = frame.ret;
         env.kernel.continue_thread(thread)?;
-        Ok(())
-    }
-
-    /// ゲストの中で例外が起きた。
-    ///
-    /// 例外ハンドラが一つも登録されておらず、未処理の例外の関数も置いていなければ、Windows と同じく、
-    /// プロセスを例外の番号で終了させる。どちらかがあれば、その呼び出しは対応範囲に無いので実行を止める。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: 共有の利用者データの例外、例外ハンドラか未処理の例外の関数がある、スレッドの状態が無い、スレッド環境を読めない、またはプロセスを終えられなければ `End`
-    /// - 後: 例外を覚え、プロセスを例外の番号で終える @test(the_default_host_matches_windows)
-    /// - 変える: env, self.exception
-    /// - 失敗: 変えうる self.exception — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
-    pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
-        if exception.address.is_some_and(|addr| (SHARED_FIRST..=SHARED_LAST).contains(&addr)) {
-            return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
-        }
-        let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        let handlers = env
-            .mem(self.process, |mem| mem.read_u32(teb.wrapping_add(TEB_EXCEPTION_LIST)))?
-            .map_err(|_| state("スレッド環境を読めない"))?;
-        if handlers != NO_HANDLER || self.top_filter != 0 {
-            return Err(End::Unsupported(Unsupported::ExceptionHandler(exception)));
-        }
-        self.exception = Some(exception);
-        env.kernel.exit_process(self.process, ExitCode::new(u64::from(exception.code)))?;
         Ok(())
     }
 

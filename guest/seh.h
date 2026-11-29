@@ -81,7 +81,7 @@ static inline void set_head(Registration *frame) {
 
 /* 連なりへ frame を積んで body を呼ぶ。ふつうに戻れば 0、ハンドラが resume_at で抜け出せば 1。
  * どちらでも frame を連なりから外してから返す。 */
-static __attribute__((noinline)) DWORD attempt(Registration *frame, Handler handler, void (*body)(void)) {
+static inline __attribute__((noinline)) DWORD attempt(Registration *frame, Handler handler, void (*body)(void)) {
     DWORD escaped;
     Registration *volatile kept = frame;
     frame->handler = (void *)handler;

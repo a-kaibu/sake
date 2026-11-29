@@ -1,0 +1,247 @@
+//! kernel32 の `RaiseException` と `RtlUnwind` (ntdll へ転送される関数) と、巻き戻し (RtlUnwind) の進め方。
+//!
+//! RaiseException は呼び出し元へ戻る所 (戻り先と引数を捨てた ESP) を CONTEXT にして例外を配る。例外の
+//! アドレスは関数の本体の中。
+//! RtlUnwind は行き先の登録より内側のハンドラを、巻き戻しの印 (EXCEPTION_UNWINDING、行き先が無ければ
+//! EXCEPTION_EXIT_UNWIND も) を立てた記録で順に呼んで連なりから外し、行き先に着いたら EAX を ReturnValue
+//! にして呼び出し元へ戻る。記録を渡されなければ STATUS_UNWIND の記録を作る。
+
+use super::context::{CONTEXT_BYTES, encode};
+use super::dispatch::on_stack;
+use super::*;
+use crate::win::api::{Api, At, api};
+
+/// 例外の関数。
+pub static APIS: [Api; 2] = [
+    api!("kernel32", "RaiseException", raise_exception, 4),
+    api!("kernel32", "RtlUnwind", rtl_unwind, 4),
+];
+
+/// RaiseException の例外のアドレスの、関数の入口からの位置。Windows では関数の本体の中 (RtlRaiseException
+/// から戻る所) で、入口でも呼び出し元へ戻る所でもない (guest/seh.golden の raise)。入口の枠の中に置く。
+const RAISE_SITE: u32 = 8;
+const _: () = assert!(RAISE_SITE < GATE_SLOT);
+
+/// 関数が求める配送。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Request {
+    /// 呼び出し元へ戻る所で、この記録の例外を配る。
+    Raise(RaisedRecord),
+    /// 巻き戻す。
+    Unwind {
+        /// 行き先の登録 (0 は連なりの全て)。
+        target: u32,
+        /// 渡された記録 (0 なら作る)。
+        record: u32,
+        /// 行き先に着いたときの EAX。
+        value: u32,
+    },
+}
+
+/// 関数が上げる例外の記録 (外から見えない形)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RaisedRecord(Record);
+
+/// `arguments` から `count` 個の語。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めなければ、その fault
+/// - 後: `arguments` から順に `count` 個 (15 まで) の語
+/// - 変える: mem
+/// - 失敗: 変えうる mem — 読めない理由を覚える
+fn read_arguments(mem: &mut Memory<'_>, arguments: u32, count: u32) -> Result<[u32; 15], MemFault> {
+    let mut out = [0u32; 15];
+    for (at, slot) in (0..count).zip(out.iter_mut()) {
+        *slot = mem.read_u32(Va::new(arguments).wrapping_add(at.wrapping_mul(4)))?;
+    }
+    Ok(out)
+}
+
+/// `at` の例外の記録。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めなければ、その fault
+/// - 後: `at` からの 80 バイトの記録
+/// - 変える: mem
+/// - 失敗: 変えうる mem — 読めない理由を覚える
+fn read_record(mem: &mut Memory<'_>, at: u32) -> Result<Record, MemFault> {
+    let mut bytes = [0u8; 80];
+    mem.read(Va::new(at), &mut bytes)?;
+    Ok(Record::from_bytes(&bytes))
+}
+
+/// 例外を上げる。フラグは続けられない印だけを残し、引数は 15 までにする (引数の配列が NULL なら 0 個)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: メモリを扱えなければ `End`
+/// - 後: 番号 `code`、フラグ `flags` の続けられない印、アドレスがこの関数の本体の中 (入口から RAISE_SITE)、引数が `arguments` の先頭の `count` 個 (15 まで、NULL なら無し) の記録を配る。引数を読めなければアクセス違反 @test(the_seh_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 何も変えない
+fn raise_exception(win: &mut Windows, env: &mut Env<'_>, at: At, [code, flags, count, arguments]: [u32; 4]) -> Result<Reply, End> {
+    let params = if arguments == 0 { 0 } else { count.min(MAX_PARAMS) };
+    let process = win.process;
+    let read = env.mem(process, |mem| read_arguments(mem, arguments, params))?;
+    let info = match read {
+        Ok(info) => info,
+        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+    };
+    let record = Record { code, flags: flags & EXCEPTION_NONCONTINUABLE, record: 0, address: at.eip.wrapping_add(RAISE_SITE), params, info };
+    Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
+}
+
+/// 行き先の登録 `target` まで巻き戻し、`value` を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 巻き戻しを求める (行き先・記録・戻す値) @test(the_seh_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn rtl_unwind(_: &mut Windows, _: &mut Env<'_>, _: At, [target, _, record, value]: [u32; 4]) -> Result<Reply, End> {
+    Ok(Reply::Seh(Request::Unwind { target, record, value }))
+}
+
+/// 巻き戻しのハンドラの答えの後に、連なりから外す登録 (衝突なら、衝突した巻き戻しが答えた登録)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 探し続ける・衝突以外の答えなら STATUS_INVALID_DISPOSITION
+/// - 後: 探し続けるなら `current`、衝突なら `dispatcher` @test(each_disposition_leads_where_windows_goes)
+pub(super) const fn after_unwind(disposition: Disposition, current: u32, dispatcher: u32) -> Result<u32, u32> {
+    match disposition {
+        Disposition::ContinueSearch => Ok(current),
+        Disposition::Collided => Ok(dispatcher),
+        Disposition::ContinueExecution | Disposition::Nested | Disposition::Invalid => Err(STATUS_INVALID_DISPOSITION),
+    }
+}
+
+impl Windows {
+    /// 関数が求めた配送を始める。`frame` は関数から呼び出し元へ戻る所。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配る。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す @test(the_seh_scenario_matches_windows)
+    /// - 変える: env, self.exception, self.threads
+    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    pub(in crate::win) fn seh(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, request: Request) -> Result<(), End> {
+        let mut cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let sp = cpu.reg(Reg::Esp);
+        cpu.set_reg(Reg::Esp, frame.esp);
+        match request {
+            Request::Raise(RaisedRecord(record)) => self.dispatch(env, thread, sp, record, &encode(&cpu, frame.ret)),
+            Request::Unwind { target, record, value } => {
+                cpu.set_reg(Reg::Eax, value);
+                let ctx = sp.wrapping_sub(CONTEXT_BYTES) & !3;
+                let local = ctx.wrapping_sub(RECORD_BYTES);
+                let at = local.wrapping_sub(BLOCK_BYTES);
+                let rec = if record == 0 { local } else { record };
+                let mut found = Record::plain(STATUS_UNWIND, 0, 0, frame.ret);
+                if record != 0 {
+                    match env.mem(self.process, |mem| read_record(mem, rec))? {
+                        Ok(given) => found = given,
+                        Err(fault) => return self.raise(env, thread, access_violation(frame.ret, fault)),
+                    }
+                }
+                found.flags |= EXCEPTION_UNWINDING;
+                if target == 0 {
+                    found.flags |= EXCEPTION_EXIT_UNWIND;
+                }
+                let block = Block::new(Kind::Unwind, rec, ctx, target);
+                let context = encode(&cpu, frame.ret);
+                let written = env.mem(self.process, |mem| mem.write(Va::new(ctx), &context))?;
+                if written.is_err() {
+                    return self.terminate(env, found);
+                }
+                self.save_block(env, at, &block, &found)?;
+                let head = self.exception_list(env, thread)?;
+                self.unwind_from(env, thread, at, block, found, head)
+            }
+        }
+    }
+
+    /// 登録 `reg` から巻き戻す: 行き先に着けば CONTEXT で続け、他の登録はハンドラを呼んで連なりから外す。
+    ///
+    /// # 契約
+    /// - 前: `at` は `block` を置いた所 @caller
+    /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: 行き先 (行き先が無い巻き戻しは連なりの終わり) に着けば CONTEXT で続ける (底の巻き戻しは元の例外の番号で終える)。行き先がある巻き戻しで連なりが終われば記録の番号でプロセスを終える。行き先より外の登録なら STATUS_INVALID_UNWIND_TARGET、スタックの外の登録なら STATUS_BAD_STACK を上げる。入れ子の登録と底の登録はその場で答えて外し、他はハンドラを呼ぶ @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 変える: env, self.exception, self.threads
+    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    pub(super) fn unwind_from(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: Record, start: u32) -> Result<(), End> {
+        let mut block = block;
+        let limits = self.stack_limits(env, thread)?;
+        let mut reg = start;
+        loop {
+            if reg == block.target || (reg == NO_HANDLER && block.target == NO_HANDLER) {
+                return match block.kind {
+                    Kind::Final => self.final_arrived(env, block),
+                    Kind::Unwind | Kind::Exception | Kind::Called => self.continue_from(env, thread, block.context),
+                };
+            }
+            if reg == NO_HANDLER {
+                return self.terminate(env, record);
+            }
+            if block.target != 0 && block.target < reg {
+                return self.raise_nested(env, thread, at, &block, &record, STATUS_INVALID_UNWIND_TARGET);
+            }
+            let (limit, base) = limits;
+            let found = if on_stack(reg, limit, base) { self.registration(env, reg, limits)? } else { None };
+            let Some([_, handler, establisher]) = found else {
+                return self.raise_nested(env, thread, at, &block, &record, STATUS_BAD_STACK);
+            };
+            block.current = reg;
+            if handler == self.bottom_gate() {
+                // 底のハンドラ (__except の関数) は巻き戻しに探し続けると答える。
+                reg = self.unlink(env, thread, reg, limits)?;
+                continue;
+            }
+            let Some(nested) = self.nested_of(handler) else {
+                self.save_block(env, at, &block, &record)?;
+                return self.call_handler(env, thread, at, block, handler, Nested::Unwind);
+            };
+            let (disposition, written) = nested.answer(record.flags, establisher);
+            block.dispatcher = written.unwrap_or(block.dispatcher);
+            reg = match after_unwind(disposition, reg, block.dispatcher) {
+                Ok(done) => self.unlink(env, thread, done, limits)?,
+                Err(code) => return self.raise_nested(env, thread, at, &block, &record, code),
+            };
+        }
+    }
+
+    /// 登録 `done` を連なりから外し (先頭をその次にし)、その次を返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッド環境へ書けなければ `End`
+    /// - 後: 連なりの先頭が `done` の次の登録 (読めなければ連なりの終わり) で、それを返す
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 書いた後で止まる
+    fn unlink(&mut self, env: &mut Env<'_>, thread: ThreadId, done: u32, limits: (u32, u32)) -> Result<u32, End> {
+        let next = self.registration(env, done, limits)?.map_or(NO_HANDLER, |[next, _, _]| next);
+        self.set_exception_list(env, thread, next)?;
+        Ok(next)
+    }
+
+    /// 巻き戻しのハンドラが答えた: 外す登録を決めて外し、次の登録から巻き戻し続ける。
+    ///
+    /// # 契約
+    /// - 前: `at` は `block` を置いた所 @caller
+    /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: 探し続けるなら呼んだ登録、衝突なら配送の文脈の登録を外して次から巻き戻す。他の答えは STATUS_INVALID_DISPOSITION を上げる @test(the_seh_scenario_matches_windows)
+    /// - 変える: env, self.exception, self.threads
+    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    pub(super) fn unwind_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: Record, disposition: Disposition) -> Result<(), End> {
+        match after_unwind(disposition, block.current, block.dispatcher) {
+            Ok(done) => {
+                let limits = self.stack_limits(env, thread)?;
+                let next = self.unlink(env, thread, done, limits)?;
+                self.unwind_from(env, thread, at, block, record, next)
+            }
+            Err(code) => self.raise_nested(env, thread, at, &block, &record, code),
+        }
+    }
+}

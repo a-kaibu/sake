@@ -600,6 +600,15 @@ pub const SEHNOSEH_GOLDEN: &[u8] = include_bytes!("../../../guest/sehnoseh.golde
 /// NO_SEH の像の縦断シナリオのゲストの終了コード(STATUS_ACCESS_VIOLATION)。
 pub const SEHNOSEH_EXIT: u32 = 0xC000_0005;
 
+/// 底の登録のハンドラを直に呼ぶ縦断シナリオのゲスト (`guest/sehbottom.c`)。
+pub const SEHBOTTOM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehbottom.exe"));
+
+/// 底の登録のハンドラを直に呼ぶ縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const SEHBOTTOM_GOLDEN: &[u8] = include_bytes!("../../../guest/sehbottom.golden");
+
+/// 底の登録のハンドラを直に呼ぶ縦断シナリオのゲストの終了コード。
+pub const SEHBOTTOM_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

@@ -1,0 +1,336 @@
+//! 構造化例外 (SEH) の配送: FS:[0] に積んだ例外ハンドラの連なりを、Windows の x86 の
+//! KiUserExceptionDispatcher・RtlDispatchException・RtlUnwind と同じ順と引数で呼ぶ。
+//!
+//! 例外が起きると、スレッドのスタックの下へ CONTEXT ([`context`])、例外の記録 ([`Record`])、配送の
+//! 状態 ([`Block`]) を置き、連なりの登録を内側から順に確かめて、ハンドラを
+//! `handler(記録, 登録, CONTEXT, 配送の文脈)` (cdecl) で呼ぶ。呼ぶ間は、入れ子の例外のための登録を
+//! 連なりの先頭に積む (Windows の RtlpExecuteHandler2 と同じ)。ハンドラは境界の入口
+//! ([`EXCEPTION_RETURN`]) へ戻り、その答え (EAX) で次を決める。配送の状態はゲストのスタックに
+//! 置くので、ハンドラが RtlUnwind で抜け出せば (Windows と同じく) 捨てられる。
+//!
+//! スレッドは連なりの底に登録を一つ持って始まる (Windows の RtlUserThreadStart の __except)。底の
+//! ハンドラ ([`bottom`]) は未処理の例外の関数 (SetUnhandledExceptionFilter) を呼び、続けるのでなければ
+//! 底まで巻き戻してプロセスを例外の番号で終える。底に届く前に連なりが終わるか壊れていれば (呼べない
+//! ハンドラ、NO_SEH の像、SafeSEH の表に無いハンドラ)、関数も巻き戻しも無しに例外の番号で終える。
+//! 番号・フラグ・引数・CONTEXT の欄は Windows 実機の値 (guest/seh*.golden)。
+
+mod bottom;
+mod context;
+mod dispatch;
+#[cfg(test)]
+mod tests;
+mod unwind;
+
+pub use unwind::{APIS, Request};
+
+use super::*;
+use crate::win::error::{STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_UNDERFLOW};
+
+/// 例外の記録 (EXCEPTION_RECORD) のバイト数。
+const RECORD_BYTES: u32 = 80;
+/// 例外の記録の引数の数の上限 (EXCEPTION_MAXIMUM_PARAMETERS)。
+const MAX_PARAMS: u32 = 15;
+/// 配送の状態のバイト数。
+const BLOCK_BYTES: u32 = 60;
+/// 配送の状態の印 (置いたアドレスと排他的論理和を取って書く)。
+const BLOCK_MAGIC: u32 = 0x4845_5344;
+
+/// 例外の記録のフラグ。
+const EXCEPTION_NONCONTINUABLE: u32 = 0x01;
+const EXCEPTION_UNWINDING: u32 = 0x02;
+const EXCEPTION_EXIT_UNWIND: u32 = 0x04;
+const EXCEPTION_STACK_INVALID: u32 = 0x08;
+const EXCEPTION_NESTED_CALL: u32 = 0x10;
+/// 巻き戻しのどちらかのフラグ。
+const EXCEPTION_UNWIND: u32 = EXCEPTION_UNWINDING | EXCEPTION_EXIT_UNWIND;
+
+/// 配送が上げる例外の番号。
+const STATUS_NONCONTINUABLE_EXCEPTION: u32 = 0xC000_0025;
+const STATUS_INVALID_DISPOSITION: u32 = 0xC000_0026;
+const STATUS_UNWIND: u32 = 0xC000_0027;
+const STATUS_BAD_STACK: u32 = 0xC000_0028;
+const STATUS_INVALID_UNWIND_TARGET: u32 = 0xC000_0029;
+
+/// ハンドラの答え (EXCEPTION_DISPOSITION)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Disposition {
+    /// ExceptionContinueExecution (0)。
+    ContinueExecution,
+    /// ExceptionContinueSearch (1)。
+    ContinueSearch,
+    /// ExceptionNestedException (2)。
+    Nested,
+    /// ExceptionCollidedUnwind (3)。
+    Collided,
+    /// それ以外の値。
+    Invalid,
+}
+
+impl Disposition {
+    /// EAX の値の答え。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 0 から 3 はその答え、他は Invalid
+    const fn of(value: u32) -> Disposition {
+        match value {
+            0 => Disposition::ContinueExecution,
+            1 => Disposition::ContinueSearch,
+            2 => Disposition::Nested,
+            3 => Disposition::Collided,
+            _ => Disposition::Invalid,
+        }
+    }
+}
+
+/// 例外の記録 (EXCEPTION_RECORD)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Record {
+    code: u32,
+    flags: u32,
+    /// 前の例外の記録のアドレス (無ければ 0)。
+    record: u32,
+    address: u32,
+    params: u32,
+    info: [u32; 15],
+}
+
+impl Record {
+    /// 引数の無い記録。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 番号 `code`、フラグ `flags`、前の記録 `record`、アドレス `address` で、引数の無い記録
+    const fn plain(code: u32, flags: u32, record: u32, address: u32) -> Record {
+        Record { code, flags, record, address, params: 0, info: [0; 15] }
+    }
+
+    /// CPU が起こした例外の記録。アクセス違反は触れ方 (読み 0、書き 1、実行 8) とアドレスの二つの引数を
+    /// 持つ。ブレークポイントと x87 の例外は 0 の引数を一つ持つ (guest/seh.golden の break と wait)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 例外の番号とアドレス、アクセス違反なら二つの引数、ブレークポイントと x87 の例外なら 0 の引数一つ、他は引数なし @test(the_seh_scenario_matches_windows)
+    fn of(exception: Exception) -> Record {
+        let mut record = Record::plain(exception.code, 0, 0, exception.eip);
+        if exception.code == STATUS_BREAKPOINT || (STATUS_FLOAT_DENORMAL_OPERAND..=STATUS_FLOAT_UNDERFLOW).contains(&exception.code) {
+            record.params = 1;
+        }
+        if let Some(violation) = exception.violation {
+            let access = match violation.access {
+                Touch::Read => 0,
+                Touch::Write => 1,
+                Touch::Execute => 8,
+            };
+            record.params = 2;
+            record.info = [access, violation.addr, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        }
+        record
+    }
+
+    /// 実行の終わり方に残す例外 (アクセス違反なら、引数の触れ方とアドレス)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 番号とアドレス。アクセス違反で引数が二つ以上なら、その触れ方 (1 は書き、8 は実行、他は読み) とアドレス
+    fn exception(&self) -> Exception {
+        let [access, addr, ..] = self.info;
+        let violation = (self.code == STATUS_ACCESS_VIOLATION && self.params >= 2).then_some(Violation {
+            addr,
+            access: match access {
+                1 => Touch::Write,
+                8 => Touch::Execute,
+                _ => Touch::Read,
+            },
+        });
+        Exception { code: self.code, eip: self.address, violation }
+    }
+
+    /// ゲストのメモリの形。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 番号、フラグ、前の記録、アドレス、引数の数、15 の引数の順の 80 バイト @test(a_record_and_a_block_round_trip_through_their_bytes)
+    fn bytes(&self) -> [u8; 80] {
+        let head = [self.code, self.flags, self.record, self.address, self.params];
+        words_bytes(head.iter().chain(self.info.iter()))
+    }
+
+    /// ゲストのメモリの形から読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: [`Record::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
+    fn from_bytes(bytes: &[u8; 80]) -> Record {
+        // 残りの切れ端の型紙 (`[.., info @ ..]`) は Flux が扱えないので、引数は 5 語目から読む。
+        let [code, flags, record, address, params]: [u32; 5] = bytes_words(bytes);
+        let mut info = [0u32; 15];
+        for (word, chunk) in info.iter_mut().zip(bytes.as_chunks::<4>().0.iter().skip(5)) {
+            *word = u32::from_le_bytes(*chunk);
+        }
+        Record { code, flags, record, address, params, info }
+    }
+}
+
+/// 配送の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    /// 例外の配送 (RtlDispatchException)。
+    Exception,
+    /// 巻き戻し (RtlUnwind)。
+    Unwind,
+    /// 底のハンドラの巻き戻し: 行き先 (底の登録) に着いたら、元の例外の番号でプロセスを終える。
+    Final,
+    /// ゲストが底のハンドラを直接呼んだ: 行き先 (`target`) は呼び出し元へ戻る所、`origin` は戻った ESP。
+    Called,
+}
+
+/// 配送の今の呼び出し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stage {
+    /// 登録のハンドラ。
+    Handler,
+    /// 未処理の例外の関数。
+    Filter,
+}
+
+/// 配送の状態 (ゲストのスタックに置く)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Block {
+    kind: Kind,
+    stage: Stage,
+    /// 例外の記録のアドレス。
+    record: u32,
+    /// CONTEXT のアドレス。
+    context: u32,
+    /// 呼んでいる登録。
+    current: u32,
+    /// 入れ子の例外が届いた一番外の登録 (RtlDispatchException の NestedFrame、無ければ 0)。
+    nested: u32,
+    /// ハンドラに渡す配送の文脈 (入れ子の登録のハンドラが登録を書く)。
+    dispatcher: u32,
+    /// 巻き戻しの行き先の登録 (0 は連なりの全て)。
+    target: u32,
+    /// 未処理の例外の関数に渡す EXCEPTION_POINTERS (記録と CONTEXT)。
+    pointers: [u32; 2],
+    /// ハンドラを呼ぶ間に連なりへ積む入れ子の登録 (次、ハンドラ、呼んでいる登録)。
+    frame: [u32; 3],
+    /// 底のハンドラの巻き戻しの元の例外の記録のアドレス、底のハンドラを呼んだ呼び出し元の ESP (他は 0)。
+    origin: u32,
+}
+
+/// 配送の状態の欄の位置。
+const BLOCK_DISPATCHER: u32 = 28;
+const BLOCK_POINTERS: u32 = 36;
+const BLOCK_FRAME: u32 = 44;
+
+impl Block {
+    /// 種類 `kind` の、記録 `record` と CONTEXT `context` の配送の始め。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ハンドラを呼ぶ段で、呼んでいる登録も入れ子も無く、巻き戻しの行き先が `target` の状態
+    const fn new(kind: Kind, record: u32, context: u32, target: u32) -> Block {
+        Block { kind, stage: Stage::Handler, record, context, current: NO_HANDLER, nested: 0, dispatcher: 0, target, pointers: [record, context], frame: [0; 3], origin: 0 }
+    }
+
+    /// `at` に置くときのゲストのメモリの形。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 印 (BLOCK_MAGIC と `at` の排他的論理和)、種類、段、各欄の順の 60 バイト @test(a_record_and_a_block_round_trip_through_their_bytes)
+    fn bytes(&self, at: u32) -> [u8; 60] {
+        let kind = match self.kind {
+            Kind::Exception => 1,
+            Kind::Unwind => 2,
+            Kind::Final => 3,
+            Kind::Called => 4,
+        };
+        let stage = match self.stage {
+            Stage::Handler => 1,
+            Stage::Filter => 2,
+        };
+        let [first, second] = self.pointers;
+        let [next, handler, establisher] = self.frame;
+        let words = [BLOCK_MAGIC ^ at, kind, stage, self.record, self.context, self.current, self.nested, self.dispatcher, self.target, first, second, next, handler, establisher, self.origin];
+        words_bytes(words.iter())
+    }
+
+    /// `at` に置いた形から読む。印が合わないか種類・段が無い値なら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 印が `at` の印でない、または種類か段の値が無いものなら `None`
+    /// - 後: [`Block::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
+    fn from_bytes(bytes: &[u8; 60], at: u32) -> Option<Block> {
+        let words: [u32; 15] = bytes_words(bytes);
+        let [magic, kind, stage, record, context, current, nested, dispatcher, target, first, second, next, handler, establisher, origin] = words;
+        if magic != BLOCK_MAGIC ^ at {
+            return None;
+        }
+        let kind = match kind {
+            1 => Kind::Exception,
+            2 => Kind::Unwind,
+            3 => Kind::Final,
+            4 => Kind::Called,
+            _ => return None,
+        };
+        let stage = match stage {
+            1 => Stage::Handler,
+            2 => Stage::Filter,
+            _ => return None,
+        };
+        Some(Block { kind, stage, record, context, current, nested, dispatcher, target, pointers: [first, second], frame: [next, handler, establisher], origin })
+    }
+}
+
+/// 32 ビットの語を順に並べたバイト列。
+///
+/// # 契約
+/// - 前: 語の数は `N / 4` @caller
+/// - 後: 語を小さい方から 4 バイトずつ並べた `N` バイト (語が足りなければ残りは 0)
+fn words_bytes<'a, const N: usize>(words: impl Iterator<Item = &'a u32>) -> [u8; N] {
+    let mut out = [0u8; N];
+    for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
+        *chunk = word.to_le_bytes();
+    }
+    out
+}
+
+/// バイト列を 32 ビットの語に読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 4 バイトずつ小さい方から読んだ `M` 個の語 (バイトが足りなければ残りは 0)
+fn bytes_words<const N: usize, const M: usize>(bytes: &[u8; N]) -> [u32; M] {
+    let mut out = [0u32; M];
+    for (word, chunk) in out.iter_mut().zip(bytes.as_chunks::<4>().0) {
+        *word = u32::from_le_bytes(*chunk);
+    }
+    out
+}
+
+/// 入れ子の登録のハンドラ (Windows の RtlpExceptionHandler と RtlpUnwindHandler)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Nested {
+    /// 例外のハンドラを呼ぶ間に積む登録: 例外の配送には入れ子の答え、巻き戻しには探し続ける。
+    Exception,
+    /// 巻き戻しのハンドラを呼ぶ間に積む登録: 巻き戻しには衝突の答え、例外の配送には探し続ける。
+    Unwind,
+}
+
+impl Nested {
+    /// フラグ `flags` の記録への答えと、配送の文脈に書く登録 (呼んでいた登録 `establisher`)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 例外の登録は、巻き戻しなら探し続け、他は入れ子で `establisher`。巻き戻しの登録は、巻き戻しなら衝突で `establisher`、他は探し続ける @test(the_seh_scenario_matches_windows)
+    const fn answer(self, flags: u32, establisher: u32) -> (Disposition, Option<u32>) {
+        let unwinding = flags & EXCEPTION_UNWIND != 0;
+        match (self, unwinding) {
+            (Nested::Exception, false) => (Disposition::Nested, Some(establisher)),
+            (Nested::Unwind, true) => (Disposition::Collided, Some(establisher)),
+            (Nested::Exception, true) | (Nested::Unwind, false) => (Disposition::ContinueSearch, None),
+        }
+    }
+}

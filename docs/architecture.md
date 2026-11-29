@@ -61,8 +61,10 @@ sake (ローダ・Windows Personality・サービス・ホスト・実行統括)
 
 - 扱わない使い方は、推測した値をゲストへ返さず `Unsupported::Api` で止める。全ての場合を
   `docs/apis.toml` に載せる。検査: lint `api-ledger`。
-- 例外ハンドラが登録されていないスレッドの例外は、Windows と同じく例外の番号でプロセスを
-  終わらせる。登録されていれば、ハンドラの呼び出しは対応範囲に無いので `Unsupported` にする。
+- ゲストの中の例外は、Windows の x86 と同じく FS:[0] の例外ハンドラの連なりへ配る
+  (`win/seh/`: RtlDispatchException・RtlUnwind・スレッドの底の登録と未処理の例外の関数、
+  SafeSEH の表と NO_SEH の像)。どのハンドラも処理しなければ例外の番号でプロセスを終わらせる。
+  検査: `guest/seh*.golden` と lint `guest-seh`。
 
 ## 確かめ方
 

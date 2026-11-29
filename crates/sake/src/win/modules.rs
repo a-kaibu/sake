@@ -37,6 +37,8 @@ pub(super) struct Module {
     exports: Exports,
     /// 資源のディレクトリがある。
     pub(super) resources: bool,
+    /// 例外のハンドラとして呼んでよい関数 (SafeSEH)。
+    pub(super) handlers: crate::pe::Handlers,
 }
 
 impl Module {
@@ -158,11 +160,26 @@ impl Windows {
         }
         chain.pop();
         let exports = core::mem::take(&mut image.exports);
+        let handlers = core::mem::take(&mut image.handlers);
         let (entry, resources, size) = (image.entry, image.resources, image.size());
         let base = load::place(env, self.process, image, |import| self.bind(import))?;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
-        self.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources });
+        self.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers });
         Ok(())
+    }
+
+    /// アドレス `at` を含むイメージ (実行ファイルか読み込んだ DLL) の印が、そこを例外のハンドラとして
+    /// 呼ぶのを許すか。どのイメージにも無ければ許す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 含むイメージがあればその印 ([`crate::pe::Handlers::allow`]) の答え、無ければ真 @test(the_unhandled_seh_scenarios_match_windows)
+    pub(super) fn image_allows(&self, at: u32) -> bool {
+        let inside = |base: u32, size: u32| at.checked_sub(base).filter(|rva| *rva < size);
+        if let Some(rva) = inside(self.image_base, self.image_size) {
+            return self.image_handlers.allow(rva);
+        }
+        self.modules.iter().find_map(|loaded| inside(loaded.base, loaded.size).map(|rva| loaded.handlers.allow(rva))).unwrap_or(true)
     }
 
     /// 読み込んだ DLL `module` の export `symbol` のアドレス。転送なら転送先を引く。

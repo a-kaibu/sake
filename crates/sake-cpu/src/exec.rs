@@ -15,7 +15,7 @@ use crate::state::{Cpu, Flags, Reg, Regs, Width};
 
 mod execute;
 mod ops;
-mod x87;
+pub(crate) mod x87;
 mod cpuid;
 
 /// メモリへのアクセスの種類。

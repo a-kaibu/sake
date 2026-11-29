@@ -6,7 +6,7 @@
 
 use core::cmp::Ordering;
 
-mod env;
+pub(crate) mod env;
 mod scale;
 mod unmasked;
 

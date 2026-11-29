@@ -122,6 +122,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::guest::missing_stdout],
     },
     Rule {
+        id: "guest-seh",
+        about: "SEH のハンドラを積むゲストは /SAFESEH:NO で作るか SafeSEH の表か NO_SEH の像を確かめるゲストで、RtlUnwind は EBX・ESI・EDI を保つ unwind_to で呼ぶ",
+        check: crate::guest::seh,
+        breaks: &[crate::guest::default_safeseh, crate::guest::direct_unwind],
+    },
+    Rule {
         id: "user-queue-writes",
         about: "スレッドのメッセージの列への書き込みは msg::queue を通し、列が無いときに黙って捨てない",
         check: crate::user::queue_writes,

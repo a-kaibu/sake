@@ -98,6 +98,8 @@ pub enum Gate {
     TimerService,
     /// DLL の初期化と TLS の関数を呼んでから開始関数へ移る入口。
     Attach,
+    /// 例外ハンドラからの復帰と、入れ子の登録のハンドラ。
+    Exception,
     /// 実装していない関数。
     Missing,
     /// どの入口でもない境界のアドレス。
@@ -195,7 +197,7 @@ impl Phase {
 
 impl Gate {
     /// 全ての入口。
-    pub const ALL: [Gate; 7] = [Gate::ThreadReturn, Gate::CallbackReturn, Gate::WaveService, Gate::TimerService, Gate::Attach, Gate::Missing, Gate::Unknown];
+    pub const ALL: [Gate; 8] = [Gate::ThreadReturn, Gate::CallbackReturn, Gate::WaveService, Gate::TimerService, Gate::Attach, Gate::Exception, Gate::Missing, Gate::Unknown];
 
     /// 書き出しに使う名前。
     ///
@@ -210,6 +212,7 @@ impl Gate {
             Gate::WaveService => "音の通知",
             Gate::TimerService => "マルチメディアの時計",
             Gate::Attach => "DLLの初期化",
+            Gate::Exception => "例外の配送",
             Gate::Missing => "実装していない関数",
             Gate::Unknown => "知らない入口",
         }

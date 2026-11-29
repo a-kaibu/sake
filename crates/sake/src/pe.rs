@@ -9,6 +9,9 @@ use kome::{Access, Prot};
 use crate::guest::{GRANULE, PAGE, align_up, host_len};
 
 mod exports;
+mod seh;
+
+pub use seh::Handlers;
 pub use exports::{Export, Exports};
 
 /// 受け付けるイメージの大きさの上限。
@@ -66,6 +69,8 @@ pub enum Defect {
     Tls,
     /// export の表が壊れている、またはイメージの外を指す。
     Export,
+    /// 読み込みの設定のディレクトリが短い、または SafeSEH の表がイメージの外にある。
+    LoadConfig,
 }
 
 /// 正しいファイルだが、このローダが扱わないもの。
@@ -166,6 +171,8 @@ pub struct Image {
     pub exports: Exports,
     /// 資源のディレクトリ (.rsrc) がある。
     pub resources: bool,
+    /// 例外のハンドラとして呼んでよい関数 (SafeSEH)。
+    pub handlers: Handlers,
 }
 
 impl Image {
@@ -234,6 +241,7 @@ struct Optional {
     size: u32,
     headers: u32,
     subsystem: u16,
+    dll_characteristics: u16,
     stack_reserve: u32,
     directories: Vec<(u32, u32)>,
 }
@@ -244,12 +252,13 @@ const DIR_IMPORT: usize = 1;
 const DIR_RESOURCE: usize = 2;
 const DIR_RELOC: usize = 5;
 const DIR_TLS: usize = 9;
+const DIR_LOAD_CONFIG: usize = 10;
 const DIR_COM: usize = 14;
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 短ければ `Truncated(OptionalHeader)`、PE32 でなければ `Unsupported`、欄が足りないかディレクトリが 16 を超えれば `Malformed(OptionalHeaderSize)`
-/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステム、スタックの予約、データディレクトリ
+/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステム、DllCharacteristics、スタックの予約、データディレクトリ
 /// - 失敗: 何も変えない
 fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
     let short = PeError::Truncated(Part::OptionalHeader);
@@ -276,6 +285,7 @@ fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
         size: field(56)?,
         headers: field(60)?,
         subsystem: u16_at(header, 68).ok_or(small)?,
+        dll_characteristics: u16_at(header, 70).ok_or(small)?,
         stack_reserve: field(72)?,
         directories,
     })
@@ -447,6 +457,7 @@ fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
         stack_reserve: opt.stack_reserve,
         subsystem: opt.subsystem,
         relocatable: characteristics & 1 == 0 && directory(DIR_RELOC).is_some(),
+        handlers: seh::handlers(&contents, opt.base, opt.dll_characteristics, directory(DIR_LOAD_CONFIG))?,
         contents,
         pages,
         relocations,
