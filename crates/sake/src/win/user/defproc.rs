@@ -23,6 +23,8 @@ const WM_SHOWWINDOW: u32 = 0x0018;
 const WM_NCPAINT: u32 = 0x0085;
 /// WM_SETTEXT。
 pub(super) const WM_SETTEXT: u32 = 0x000C;
+/// WM_NCUAHDRAWCAPTION (見えるウィンドウの題名を替えた DefWindowProcA が送る)。
+const WM_NCUAHDRAWCAPTION: u32 = 0x00AE;
 /// WM_CONTEXTMENU。
 const WM_CONTEXTMENU: u32 = 0x007B;
 /// WM_IME_NOTIFY。
@@ -112,7 +114,16 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             let [_, _, _, _, _, _, _, _, _, title, _, _] = fields;
             set_title(win, env, at, handle, title)
         }
-        WM_SETTEXT => set_title(win, env, at, handle, lparam),
+        // 題名の見える (見えて題名の枠を持つ) ウィンドウには WM_NCUAHDRAWCAPTION を送る (Windows 実機 guest/sdlwindow.golden)。
+        WM_SETTEXT => {
+            let reply = set_title(win, env, at, handle, lparam)?;
+            let shown = win.user.window(hwnd).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
+            match reply {
+                Reply::Return(TRUE) if shown => seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, 1, 0))], Done::Value(TRUE)),
+                Reply::Return(value) => Ok(Reply::Return(value)),
+                reply @ (Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_)) => Ok(reply),
+            }
+        }
         WM_CLOSE => begin_destroy(win, env, at, hwnd, 0),
         // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。
         WM_WINDOWPOSCHANGED => {
@@ -186,7 +197,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。
         WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_WINDOWPOSCHANGING | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
-        | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_STYLECHANGED | WM_DWMNCRENDERINGCHANGED => Ok(Reply::Return(0)),
+        | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_STYLECHANGED | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION => Ok(Reply::Return(0)),
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, "上に挙げていない WM_USER より下のメッセージ")),

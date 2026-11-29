@@ -21,6 +21,10 @@ pub const HEADLESS_EXIT: u32 = 42;
 /// 偽のホストでだけ使う。
 pub const EXIT_DURING_READ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/exit_during_read.exe"));
 
+/// ベンチの台本の駆動のゲスト (`guest/benchclick.c`): `BENCH-WAIT 1 click` と書いてクリックを待つ。
+/// Windows 実機ではクリックする者がいないので golden を持たない。
+pub const BENCHCLICK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/benchclick.exe"));
+
 /// ウィンドウとメッセージの縦断シナリオのゲスト (`guest/window.c`)。
 pub const WINDOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/window.exe"));
 

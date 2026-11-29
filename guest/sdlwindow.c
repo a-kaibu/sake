@@ -43,6 +43,7 @@ typedef struct {
 #define SWP_SHOWWINDOW 0x0040u
 #define WM_GETMINMAXINFO 0x0024u
 #define WM_GETTEXT 0x000Du
+#define WM_NCUAHDRAWCAPTION 0x00AEu
 #define WM_SETTEXT 0x000Cu
 #define WM_STYLECHANGING 0x007Cu
 #define WM_STYLECHANGED 0x007Du
@@ -159,6 +160,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     }
     case WM_GETTEXT:
         put_value(" wparam", wparam);
+        break;
+    case WM_NCUAHDRAWCAPTION:
+        put_value(" wparam", wparam);
+        put_value(" lparam", (DWORD)lparam);
         break;
     case WM_SETTEXT:
         put(" text=");

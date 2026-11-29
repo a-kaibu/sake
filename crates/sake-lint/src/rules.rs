@@ -445,6 +445,16 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
+        id: "bench-hosts",
+        about: "ネイティブと Node のホストが同じベンチの台本の駆動を入力の機器にし、両方で試す",
+        check: evidence::bench_hosts,
+        breaks: &[
+            |repo| repo.edit(evidence::BENCH_HOSTS[1], |text| text.replace("bench.input(now)", "None::<InputEvent>.or(None)")),
+            |repo| repo.edit(evidence::BENCH_HOSTS[0], |text| text.replace("bench.frame(&frame);", "")),
+            |repo| repo.edit("crates/sake-node/tests/node.rs", |text| text.replace("fn the_node_bench_driver_clicks_through_a_wait()", "fn other()")),
+        ],
+    },
+    Rule {
         id: "golden-on-windows",
         about: "guest/ の .golden はどれも、CI の Windows 実機のジョブが実機の出力と比べる",
         check: evidence::golden_on_windows,

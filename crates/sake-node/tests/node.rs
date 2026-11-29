@@ -27,7 +27,7 @@ mod node {
     fn guests(name: &str) -> PathBuf {
         let dir = repository().join("target/node-test").join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("data.txt", HEADLESS_DATA)] {
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("data.txt", HEADLESS_DATA)] {
             std::fs::write(dir.join(file), bytes).unwrap();
         }
         dir
@@ -202,5 +202,20 @@ mod node {
         assert_eq!(translated.code, reference.code);
         assert_eq!(translated.stdout, reference.stdout);
         assert_eq!(number(&translated.metrics, "steps"), number(&reference.metrics, "steps"));
+    }
+
+    /// `--bench` は標準出力の `BENCH-WAIT` の行に答えて (640, 600) をクリックし、クリックを待つゲストが終わる
+    /// (翻訳したブロックと参照実行器で同じ)。
+    #[test]
+    fn the_node_bench_driver_clicks_through_a_wait() {
+        let dir = guests("benchclick");
+        for reference in [false, true] {
+            let ran = run_args(&dir, "benchclick.exe", reference, &["--bench"]);
+            assert_eq!(
+                String::from_utf8_lossy(&ran.stdout),
+                "window=0x00000001\r\nBENCH-WAIT 1 click\ndown x=0x00000280 y=0x00000258\r\nup x=0x00000280 y=0x00000258\r\nbenchclick: done\r\n"
+            );
+            assert_eq!(ran.code, Some(42));
+        }
     }
 }

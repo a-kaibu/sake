@@ -6,7 +6,8 @@
 //!   ゲストの終了以外の終わり方は標準エラーに書き、終了コード 125 で終わる。
 //!   `--compat <互換設定>` は作品の互換設定 ([`sake::compat`]) を当てる。設定の対象 (SHA-256) と違う
 //!   実行ファイルには当てずに止める。`--speakers` と一緒には使えない。`--codepage <932|1252>` は
-//!   ゲストの既定の ANSI コードページ (既定は 932)。
+//!   ゲストの既定の ANSI コードページ (既定は 932)。`--bench` はゲストが標準出力へ書く `BENCH-WAIT` の行に
+//!   答えてクリックする ([`sake::host::bench`]、masu のベンチの台本と同じ手順)。
 //! - `sake record <実行ファイル> <記録> [--root …] [--steps …] [--speakers …] [--compat …]`: `run` と同じく
 //!   実行し、ホストとのやり取りを `<記録>` へ書く。
 //! - `sake replay <実行ファイル> <記録>`: 記録を再生し、記録と同じ実行になったかを確かめる。
@@ -32,13 +33,13 @@ const USAGE: u8 = 2;
 const MISMATCH: u8 = 1;
 
 const HELP: &str = "使い方:
-  sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--compat <互換設定>]
-  sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--compat <互換設定>]
+  sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--compat <互換設定>] [--bench]
+  sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--compat <互換設定>] [--bench]
   sake replay <実行ファイル> <記録>
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]";
 
 enum Command {
-    Run { exe: PathBuf, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, compat: Option<PathBuf>, record: Option<PathBuf> },
+    Run { exe: PathBuf, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
     Replay { exe: PathBuf, trace: PathBuf },
     Minimize { exe: PathBuf, trace: PathBuf, out: PathBuf, keep: Keep },
 }
@@ -57,6 +58,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut code_page = None;
     let mut compat = None;
     let mut keep_output = None;
+    let mut bench = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = Some(PathBuf::from(args.next().ok_or("--root の値がありません")?)),
@@ -73,6 +75,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
                 code_page = Some(CodePage::from_name(&value).ok_or(format!("--codepage の値 {value}: 932 か 1252"))?);
             }
             "--keep-output" => keep_output = Some(args.next().ok_or("--keep-output の値がありません")?.into_bytes()),
+            "--bench" => bench = true,
             "--compat" => compat = Some(PathBuf::from(args.next().ok_or("--compat の値がありません")?)),
             _ => positional.push(PathBuf::from(arg)),
         }
@@ -80,14 +83,14 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     if compat.is_some() && speakers.is_some() {
         return Err("--compat と --speakers は一緒に使えない (互換設定が音の装置を決める)".to_owned());
     }
-    let options = root.is_some() || steps.is_some() || speakers.is_some() || code_page.is_some() || compat.is_some();
+    let options = root.is_some() || steps.is_some() || speakers.is_some() || code_page.is_some() || compat.is_some() || bench;
     let mut positional = positional.into_iter();
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
     let parsed = match command.as_str() {
         "run" | "record" | "replay" if keep_output.is_some() => return Err("--keep-output は minimize だけで使う".to_owned()),
-        "run" => Command::Run { exe: next("実行ファイル")?, root, steps, speakers, code_page, compat, record: None },
-        "record" => Command::Run { exe: next("実行ファイル")?, record: Some(next("記録")?), root, steps, speakers, code_page, compat },
-        "replay" | "minimize" if options => return Err(format!("{command} は記録の設定で実行する (--root・--steps・--speakers・--codepage・--compat は使えない)")),
+        "run" => Command::Run { exe: next("実行ファイル")?, root, steps, speakers, code_page, compat, record: None, bench },
+        "record" => Command::Run { exe: next("実行ファイル")?, record: Some(next("記録")?), root, steps, speakers, code_page, compat, bench },
+        "replay" | "minimize" if options => return Err(format!("{command} は記録の設定で実行する (--root・--steps・--speakers・--codepage・--compat・--bench は使えない)")),
         "replay" => Command::Replay { exe: next("実行ファイル")?, trace: next("記録")? },
         "minimize" => {
             let keep = match keep_output {
@@ -244,9 +247,9 @@ fn with_program<R>(exe: &Path, use_it: impl FnOnce(Program<'_>) -> Result<R, Exi
 /// - 順序: 記録は実行し終えてから書く
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
-        Command::Run { exe, root, steps, speakers, code_page, compat, record } => with_program(&exe, |program| {
+        Command::Run { exe, root, steps, speakers, code_page, compat, record, bench } => with_program(&exe, |program| {
             let root = root.unwrap_or_else(|| exe.parent().map(PathBuf::from).unwrap_or_default());
-            let host = NativeHost::new(root);
+            let host = if bench { NativeHost::new(root).with_bench() } else { NativeHost::new(root) };
             let mut options = Options::default();
             if let Some(steps) = steps {
                 options.step_limit = steps;

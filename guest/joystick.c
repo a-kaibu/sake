@@ -93,6 +93,7 @@ void entry(void) {
     info[0] = 20;
     line("small.pos", joyGetPosEx(0, info));
     line("small.caps", joyGetDevCapsA(0, caps, 20));
+    line("small.caps.changed", changed(caps, JOYCAPS_SIZE / 4, 0));
     put("joystick: exit\r\n");
     ExitProcess(42);
 }

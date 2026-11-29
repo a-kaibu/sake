@@ -1,9 +1,10 @@
 //! カーソル: CreateCursor・DestroyCursor・GetCursor・SetCursor と、ポインタの位置を比べる PtInRect。
 //!
-//! 今のカーソルはスレッドごとに持つ (guest/cursor.golden の Windows 実機: 始めの GetCursor は NULL)。
-//! カーソルの形は覚えるが、ホストの画面のポインタには映さない。
+//! 今のカーソルはスレッドごとに持つ (guest/cursor.golden の Windows 実機: 始めの GetCursor は NULL で
+//! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
+//! 消え、それを外す SetCursor は NULL を返す)。カーソルの形は覚えるが、ホストの画面のポインタには映さない。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
 
@@ -25,6 +26,9 @@ pub static APIS: [Api; 5] = [
 /// カーソルのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Hcursor(pub u32);
+
+/// 始めの今のカーソル (システムの矢印)。
+pub const ARROW: Hcursor = Hcursor(0x0001_0003);
 
 /// 最初のカーソルのハンドル (奇数で、ウィンドウのハンドルと重ならない範囲)。
 const FIRST_CURSOR: u32 = 0x0003_0001;
@@ -52,9 +56,33 @@ impl Clone for Cursor {
 pub struct Cursors {
     /// 作ったカーソル。
     pub cursors: BTreeMap<Hcursor, Cursor>,
-    /// スレッドごとの今のカーソル (無ければ NULL)。
-    pub current: BTreeMap<ThreadId, Hcursor>,
+    /// スレッドごとの今のカーソル (`None` は NULL。表に無いスレッドは [`ARROW`])。
+    pub current: BTreeMap<ThreadId, Option<Hcursor>>,
+    /// 今のカーソルのうちに DestroyCursor したカーソル (選ばれなくなったときに消える)。
+    pub doomed: BTreeSet<Hcursor>,
     next: u32,
+}
+
+impl Cursors {
+    /// スレッドの今のカーソル。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 表にあればその値、無ければ [`ARROW`] @test(the_cursor_scenario_translated_matches_windows)
+    fn of(&self, thread: ThreadId) -> Option<Hcursor> {
+        self.current.get(&thread).copied().unwrap_or(Some(ARROW))
+    }
+
+    /// どれかのスレッドの今のカーソルか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 表のどれかのスレッドの今のカーソルが `cursor` なら真 @test(the_cursor_scenario_translated_matches_windows)
+    fn is_current(&self, cursor: Hcursor) -> bool {
+        self.current.values().any(|current| *current == Some(cursor))
+    }
 }
 
 /// 白黒の面の長さ (行は 2 バイトの境へ揃える)。
@@ -96,16 +124,24 @@ fn create_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [_instance, x, y,
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 作ったカーソルなら消して TRUE (今のカーソルでも消し、そのスレッドの今のカーソルを NULL にする)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
+/// - 拒む: システムのカーソル、kome の失敗なら `End`
+/// - 後: どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn destroy_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [cursor]: [u32; 1]) -> Result<Reply, End> {
     let handle = Hcursor(cursor);
-    if win.user.cursors.cursors.remove(&handle).is_none() {
+    if handle == ARROW {
+        return Err(unsupported("DestroyCursor", "システムのカーソル"));
+    }
+    let cursors = &mut win.user.cursors;
+    if !cursors.cursors.contains_key(&handle) {
         return win.fail(env, at.thread, WinError::INVALID_CURSOR_HANDLE, FALSE);
     }
-    win.user.cursors.current.retain(|_, current| *current != handle);
+    if cursors.is_current(handle) {
+        cursors.doomed.insert(handle);
+        return Ok(Reply::Return(FALSE));
+    }
+    cursors.cursors.remove(&handle);
     Ok(Reply::Return(TRUE))
 }
 
@@ -116,22 +152,34 @@ fn destroy_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [cursor]: [u32; 
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_cursor(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(win.user.cursors.current.get(&at.thread).map_or(0, |cursor| cursor.0)))
+    Ok(Reply::Return(win.user.cursors.of(at.thread).map_or(0, |cursor| cursor.0)))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 作っていないカーソルなら `End`
-/// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す
+/// - 拒む: 作っていないか消える印のついたカーソルなら `End`
+/// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して NULL を返す
 /// - 変える: win.user
 /// - 失敗: 何も変えない
 fn set_cursor(win: &mut Windows, _: &mut Env<'_>, at: At, [cursor]: [u32; 1]) -> Result<Reply, End> {
-    if cursor != 0 && !win.user.cursors.cursors.contains_key(&Hcursor(cursor)) {
-        return Err(unsupported("SetCursor", "作っていないカーソル"));
+    let next = (cursor != 0).then_some(Hcursor(cursor));
+    if let Some(next) = next
+        && next != ARROW
+        && (!win.user.cursors.cursors.contains_key(&next) || win.user.cursors.doomed.contains(&next))
+    {
+        return Err(unsupported("SetCursor", "作っていないか消える印のついたカーソル"));
     }
     let cursors = &mut win.user.cursors;
-    let previous = if cursor == 0 { cursors.current.remove(&at.thread) } else { cursors.current.insert(at.thread, Hcursor(cursor)) };
-    Ok(Reply::Return(previous.map_or(0, |cursor| cursor.0)))
+    let previous = cursors.of(at.thread);
+    cursors.current.insert(at.thread, next);
+    match previous {
+        Some(previous) if cursors.doomed.contains(&previous) && !cursors.is_current(previous) => {
+            cursors.doomed.remove(&previous);
+            cursors.cursors.remove(&previous);
+            Ok(Reply::Return(0))
+        }
+        _ => Ok(Reply::Return(previous.map_or(0, |cursor| cursor.0))),
+    }
 }
 
 /// # 契約

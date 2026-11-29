@@ -1,4 +1,4 @@
-// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N]
+// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench]
 //
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
@@ -11,7 +11,7 @@ import { Sake } from "./sake.mjs";
 
 const [wasm, exe, root, ...rest] = process.argv.slice(2);
 if (wasm === undefined || exe === undefined || root === undefined) {
-  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N]\n");
+  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench]\n");
   process.exit(2);
 }
 const translate = !rest.includes("--reference");
@@ -19,9 +19,12 @@ const sake = new Sake(root);
 await sake.load(wasm);
 const speakers = rest.includes("--speakers") ? rest[rest.indexOf("--speakers") + 1] : "virtual";
 const repeat = rest.includes("--repeat") ? Number(rest[rest.indexOf("--repeat") + 1]) : 1;
+// --steps N は命令の数の上限 (既定は sake.mjs の 10 億)、--bench は BENCH-WAIT の行に答えてクリックする。
+const stepLimit = rest.includes("--steps") ? BigInt(rest[rest.indexOf("--steps") + 1]) : undefined;
+const bench = rest.includes("--bench");
 const image = fs.readFileSync(exe);
-let result = sake.run(image, { translate, speakers });
-for (let more = 1; more < repeat; more += 1) result = sake.run(image, { translate, speakers });
+let result = sake.run(image, { translate, speakers, stepLimit, bench });
+for (let more = 1; more < repeat; more += 1) result = sake.run(image, { translate, speakers, stepLimit, bench });
 if (process.env.SAKE_METRICS) {
   const milliseconds = (nanos) => Number(nanos) / 1e6;
   const metrics = {

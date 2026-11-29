@@ -234,7 +234,7 @@ verified = ["window.golden: iswindow"]
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_NCCREATE と WM_SETTEXT は題名を覚えて TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+contract = "WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
     "上に挙げていない WM_USER より下のメッセージ",
     "資源の番号の題名",
@@ -1862,7 +1862,7 @@ verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits
 module = "gdi32"
 name = "GetDeviceGammaRamp"
 args = 2
-contract = "赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書いて TRUE (最後のエラーは変えない)。"
+contract = "赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書き、最後のエラーを 0 にして TRUE。"
 unsupported = ["DC でないハンドル", "書けない出力先"]
 verified = ["screen.golden: gamma, gamma.error, gamma.identity, gamma.ramp"]
 
@@ -1870,7 +1870,7 @@ verified = ["screen.golden: gamma, gamma.error, gamma.identity, gamma.ramp"]
 module = "user32"
 name = "EnumDisplaySettingsA"
 args = 3
-contract = "画面の設定は 1024x768・32 ビット・60 Hz の一つ。ENUM_CURRENT_SETTINGS と番号 0 は DEVMODEA の dmSize (156)・dmDriverExtra (0)・dmFields (0x5C0000) と dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。番号 1 からは何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation。"
+contract = "今の設定は 1024x768・32 ビット・64 Hz、番号の順の設定は 13 の大きさ (640x480 から 1920x1080) を 32・16・8 ビットの順に並べた 39 個。今の設定は DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields (0x207C00A0) と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。番号の順の設定は dmFields 0x7C0080 で同じ欄を書いて TRUE。番号 39 からは何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation。"
 unsupported = ["NULL 以外の装置名"]
 verified = ["screen.golden: current, mode, mode.end"]
 
@@ -1886,15 +1886,15 @@ verified = ["cursor.golden: big, big.error, small, distinct"]
 module = "user32"
 name = "DestroyCursor"
 args = 1
-contract = "作ったカーソルを消して TRUE (今のカーソルでも消し、GetCursor は NULL になる)。無いカーソルと NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
-unsupported = []
-verified = ["cursor.golden: destroy.big, destroy.big.again, destroy.current, get.destroyed, destroy.null"]
+contract = "どのスレッドも選んでいない作ったカーソルを消して TRUE。今のカーソルは消さずに FALSE (最後のエラーは変えない) で、選ばれなくなったときに消える。無いカーソルと NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+unsupported = ["システムのカーソル"]
+verified = ["cursor.golden: destroy.big, destroy.big.again, destroy.current, get.destroyed, destroy.after, destroy.null"]
 
 [[api]]
 module = "user32"
 name = "GetCursor"
 args = 0
-contract = "呼んだスレッドの今のカーソル。始めは NULL。"
+contract = "呼んだスレッドの今のカーソル。始めはシステムの矢印 (作ったカーソルとは違う、NULL でないカーソル)。"
 unsupported = []
 verified = ["cursor.golden: initial, get.big, get.small, get.null"]
 
@@ -1902,9 +1902,9 @@ verified = ["cursor.golden: initial, get.big, get.small, get.null"]
 module = "user32"
 name = "SetCursor"
 args = 1
-contract = "呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。"
-unsupported = ["作っていないカーソル"]
-verified = ["cursor.golden: set.big, set.small, set.null, set.small.again, set.null.again"]
+contract = "呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルが DestroyCursor された今のカーソルなら、それを消して NULL を返す。"
+unsupported = ["作っていないか消える印のついたカーソル"]
+verified = ["cursor.golden: initial, set.big, set.small, set.null, set.small.again, set.null.again, destroy.after"]
 
 [[api]]
 module = "user32"
@@ -1966,7 +1966,7 @@ verified = ["joystick.golden: count"]
 module = "winmm"
 name = "joyGetPosEx"
 args = 2
-contract = "何も書かず、16 より小さい番号は JOYERR_UNPLUGGED (167)、他は JOYERR_PARMS (165)。"
+contract = "何も書かず JOYERR_PARMS (165)。"
 unsupported = []
 verified = ["joystick.golden: joy00, joy15, outside, small.pos"]
 
@@ -1974,9 +1974,9 @@ verified = ["joystick.golden: joy00, joy15, outside, small.pos"]
 module = "winmm"
 name = "joyGetDevCapsA"
 args = 3
-contract = "何も書かず JOYERR_PARMS (165)。"
+contract = "16 より小さい番号は、大きさが JOYCAPSA (404) なら JOYCAPSA を 0 で埋め、JOYERR_PARMS (165)。他の番号は何も書かず MMSYSERR_NODRIVER (6)。埋められなければ access violation。"
 unsupported = []
-verified = ["joystick.golden: joy00, joy15, outside, small.caps"]
+verified = ["joystick.golden: joy00, joy15, outside, small.caps, small.caps.changed"]
 
 [[api]]
 module = "kernel32"

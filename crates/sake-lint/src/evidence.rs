@@ -120,3 +120,29 @@ pub(crate) const SYNTH_BREAKS: [fn(&mut Repo); 2] = [
     |repo| repo.edit(SYNTH_RS, |text| text.replace(&["        code.push(0x", "A3);\n"].concat(), "")),
     |repo| repo.edit(SYNTH_RS, |text| text.replace(&["6 | 7 if earlier > 0 => Arg::Res", "ult(earlier.saturating_sub(1)),"].concat(), "")),
 ];
+
+/// ベンチの台本の駆動を入力の機器にするホスト (ネイティブと Node)。
+pub(crate) const BENCH_HOSTS: [&str; 2] = ["crates/sake/src/host/native.rs", "crates/sake-node/src/host.rs"];
+
+/// どちらのホストも同じ駆動 (sake::host::bench::Driver) に画面の位置・標準出力・入力を渡し、
+/// 駆動の試験が両方のホストで走る (片方だけ別の手順でクリックしない)。
+pub(crate) fn bench_hosts(repo: &Repo, report: &mut Report) {
+    for path in BENCH_HOSTS {
+        let text = repo.text(path);
+        for (needle, why) in [
+            ("bench.frame(&frame);", "見せた画面の位置を駆動へ渡していない"),
+            ("bench.write(", "標準出力を駆動へ読ませていない"),
+            ("bench.input(now)", "駆動のクリックを入力として返していない"),
+            ("bench::Driver::next_input", "駆動の次のクリックの時刻を返していない"),
+        ] {
+            if !text.contains(needle) {
+                report.add(path, 1, format!("ベンチの台本の駆動: {why}"));
+            }
+        }
+    }
+    for (path, test) in [("crates/sake/tests/bench.rs", "fn the_command_clicks_a_waiting_guest_with_bench()"), ("crates/sake-node/tests/node.rs", "fn the_node_bench_driver_clicks_through_a_wait()")] {
+        if !repo.text(path).contains(test) {
+            report.add(path, 1, "ベンチの台本の駆動でクリックを待つゲストを進める試験が無い");
+        }
+    }
+}

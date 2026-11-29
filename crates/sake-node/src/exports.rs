@@ -232,18 +232,19 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 
 /// 入力の領域の実行ファイルを、`translate` が 0 でなければ翻訳したブロックを V8 で動かして、
 /// 0 なら参照実行器で、最大 `step_limit` 個の命令まで実行する。`speakers` が 1 ならゲストから音の
-/// 装置を無くす (0 なら仮想の装置が一つ)。報告を出力の領域へ書き、
+/// 装置を無くす (0 なら仮想の装置が一つ)。`bench` が 0 でなければ、ゲストの標準出力の `BENCH-WAIT` の行に
+/// 答えてクリックする ([`sake::host::bench`])。報告を出力の領域へ書き、
 /// 終了コードを返す (終了しなかったら u32::MAX)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 入力の領域の実行ファイルを、`translate` が 0 でなければ V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`speakers` が 0・1 でなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+/// - 後: 入力の領域の実行ファイルを、`translate` が 0 でなければ V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にする。`speakers` が 0・1 でなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32) -> u32 {
+pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench: u32) -> u32 {
     let exe = INPUT.with(|input| core::mem::take(&mut *input.borrow_mut()));
     MEMORY_CALLS.store(0, Ordering::Relaxed);
     HELPER_CALLS.store(0, Ordering::Relaxed);
-    let mut host = JsHost::default();
+    let mut host = if bench != 0 { JsHost::with_bench() } else { JsHost::default() };
     let speakers = match speakers {
         0 => Speakers::Virtual,
         1 => Speakers::None,

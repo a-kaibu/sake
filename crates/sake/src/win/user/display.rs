@@ -1,7 +1,8 @@
 //! 画面の設定: EnumDisplaySettingsA。
 //!
-//! 画面は 1024x768 の 32 ビットの一つの設定だけを持つ (guest/screen.golden の Windows 実機)。SDL 1.2 の
-//! DIB_VideoInit は今の設定と、番号の順の全ての設定を読む。
+//! 今の設定は 1024x768 の 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
+//! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
+//! 全ての設定を読む。
 
 use super::input::SCREEN;
 use crate::end::End;
@@ -16,38 +17,80 @@ pub static APIS: [Api; 1] = [
 
 /// ENUM_CURRENT_SETTINGS。
 const ENUM_CURRENT_SETTINGS: u32 = 0xFFFF_FFFF;
-/// DEVMODEA の大きさ。
-const DEVMODE_SIZE: u32 = 156;
-/// DEVMODEA の dmSize と dmBitsPerPel の位置。
+/// Windows が書く dmSize (DEVMODEA の dmICMMethod より前の大きさ)。
+const DEVMODE_SIZE: u32 = 124;
+/// DEVMODEA の dmSize・dmPosition・dmBitsPerPel の位置。
 const DM_SIZE: u32 = 36;
+const DM_POSITION: u32 = 44;
 const DM_BITS: u32 = 104;
-/// dmFields: DM_BITSPERPEL・DM_PELSWIDTH・DM_PELSHEIGHT・DM_DISPLAYFLAGS・DM_DISPLAYFREQUENCY。
-const FIELDS: u32 = 0x005C_0000;
+/// 今の設定の dmFields: DM_POSITION・DM_BITSPERPEL・DM_PELSWIDTH・DM_PELSHEIGHT・DM_DISPLAYFLAGS・
+/// DM_DISPLAYFREQUENCY・DM_DISPLAYORIENTATION・DM_DISPLAYFIXEDOUTPUT。
+const CURRENT_FIELDS: u32 = 0x207C_00A0;
+/// 番号の順の設定の dmFields: DM_DISPLAYORIENTATION・DM_BITSPERPEL・DM_PELSWIDTH・DM_PELSHEIGHT・
+/// DM_DISPLAYFLAGS・DM_DISPLAYFREQUENCY。
+const MODE_FIELDS: u32 = 0x007C_0080;
 /// 画面のビット数と書き換えの周波数。
 const BITS: u32 = 32;
-const FREQUENCY: u32 = 60;
+const FREQUENCY: u32 = 64;
+/// 番号の順の設定の大きさ (ビット数ごとに同じ並び)。
+const SIZES: [(u32, u32); 13] = [
+    (640, 480),
+    (800, 600),
+    (1024, 768),
+    (1152, 864),
+    (1280, 720),
+    (1280, 800),
+    (1280, 1024),
+    (1366, 768),
+    (1440, 900),
+    (1600, 900),
+    (1600, 1200),
+    (1680, 1050),
+    (1920, 1080),
+];
+/// 番号の順の設定のビット数の並び。
+const DEPTHS: [u32; 3] = [32, 16, 8];
+
+/// 番号の順の設定のビット数と大きさ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 39 個より後の番号なら `None`
+/// - 後: 番号を大きさの数で割った商のビット数と、余りの大きさ @test(the_screen_scenario_translated_matches_windows)
+fn mode(index: u32) -> Option<(u32, (u32, u32))> {
+    let count = u32::try_from(SIZES.len()).ok()?;
+    let depth = DEPTHS.get(usize::try_from(index.checked_div(count)?).ok()?)?;
+    let size = SIZES.get(usize::try_from(index.checked_rem(count)?).ok()?)?;
+    Some((*depth, *size))
+}
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL 以外の装置名なら `End`
-/// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) か番号 0 なら、DEVMODEA の dmSize・dmDriverExtra・dmFields と dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、60 Hz) を書いて TRUE。1 からの番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
+/// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn enum_display_settings_a(win: &mut Windows, env: &mut Env<'_>, at: At, [device, mode, devmode]: [u32; 3]) -> Result<Reply, End> {
+fn enum_display_settings_a(win: &mut Windows, env: &mut Env<'_>, at: At, [device, index, devmode]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "EnumDisplaySettingsA";
     if device != 0 {
         return Err(unsupported(API, "NULL 以外の装置名"));
     }
-    if mode != ENUM_CURRENT_SETTINGS && mode != 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let head = [DEVMODE_SIZE, FIELDS];
-    let tail = [BITS, SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned(), 0, FREQUENCY];
+    let (fields, bits, (width, height)) = if index == ENUM_CURRENT_SETTINGS {
+        (CURRENT_FIELDS, BITS, (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned()))
+    } else {
+        match mode(index) {
+            Some((bits, size)) => (MODE_FIELDS, bits, size),
+            None => return Ok(Reply::Return(FALSE)),
+        }
+    };
+    let bytes = |words: &[u32]| -> Vec<u8> { words.iter().flat_map(|word| word.to_le_bytes()).collect() };
+    let head = bytes(&[DEVMODE_SIZE, fields]);
+    let union = bytes(&[0, 0, 0, 0]);
+    let tail = bytes(&[bits, width, height, 0, FREQUENCY]);
     let base = Va::new(devmode);
     let written = env.mem(win.process, |mem| {
-        let head: Vec<u8> = head.iter().flat_map(|word| word.to_le_bytes()).collect();
-        let tail: Vec<u8> = tail.iter().flat_map(|word| word.to_le_bytes()).collect();
         mem.write(base.wrapping_add(DM_SIZE), &head)?;
+        mem.write(base.wrapping_add(DM_POSITION), &union)?;
         mem.write(base.wrapping_add(DM_BITS), &tail)
     })?;
     match written {

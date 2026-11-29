@@ -28,6 +28,10 @@ IMPORT BOOL WINAPI EnumDisplaySettingsA(const char *device, DWORD mode, void *de
 #define DM_SIZE 36u
 #define DM_DRIVER_EXTRA 38u
 #define DM_FIELDS 40u
+#define DM_POSITION_X 44u
+#define DM_POSITION_Y 48u
+#define DM_ORIENTATION 52u
+#define DM_FIXED_OUTPUT 56u
 #define DM_BITS 104u
 #define DM_WIDTH 108u
 #define DM_HEIGHT 112u
@@ -79,6 +83,10 @@ static void put_mode(void) {
     put_value(" size", word_at(devmode, DM_SIZE));
     put_value(" extra", word_at(devmode, DM_DRIVER_EXTRA));
     put_value(" fields", dword_at(devmode, DM_FIELDS));
+    put_value(" x", dword_at(devmode, DM_POSITION_X));
+    put_value(" y", dword_at(devmode, DM_POSITION_Y));
+    put_value(" orientation", dword_at(devmode, DM_ORIENTATION));
+    put_value(" fixed", dword_at(devmode, DM_FIXED_OUTPUT));
     put_value(" bits", dword_at(devmode, DM_BITS));
     put_value(" width", dword_at(devmode, DM_WIDTH));
     put_value(" height", dword_at(devmode, DM_HEIGHT));

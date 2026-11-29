@@ -19,6 +19,8 @@ pub struct NativeHost {
     next_token: u64,
     finished: VecDeque<Finished>,
     runs: Runs,
+    /// ベンチの台本の駆動 (`sake run --bench`)。無ければ入力の機器が無い。
+    bench: Option<super::bench::Driver>,
 }
 
 /// ゲストの結果へ対応づける OS の失敗。`io::ErrorKind` は種類が増えうるので、表に無いものは
@@ -85,7 +87,20 @@ impl NativeHost {
             next_token: 1,
             finished: VecDeque::new(),
             runs: Runs::default(),
+            bench: None,
         }
+    }
+
+    /// ベンチの台本の駆動 ([`super::bench::Driver`]) を入力の機器にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ゲストの書く `BENCH-WAIT` の行に答えてクリックを入力として返すホスト @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
+    /// - 変える: なし
+    #[must_use]
+    pub fn with_bench(mut self) -> NativeHost {
+        self.bench = Some(super::bench::Driver::default());
+        self
     }
 
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
@@ -257,9 +272,13 @@ impl Screen for NativeHost {
     // 振る舞いは変わらない (画面を受け取るのは公開の接続 crate::session::Session の出力)。
     /// # 契約
     /// - 前: なし
-    /// - 後: 何もしない (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
-    fn frame(&mut self, _frame: Frame) {}
+    /// - 後: ベンチの駆動があればクライアントの左上を伝え、画素は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: self.bench
+    fn frame(&mut self, frame: Frame) {
+        if let Some(bench) = &mut self.bench {
+            bench.frame(&frame);
+        }
+    }
 }
 
 impl Speaker for NativeHost {
@@ -273,23 +292,23 @@ impl Speaker for NativeHost {
 }
 
 impl Input for NativeHost {
-    // コマンドの実ホストは入力の機器を持たない (入力は公開の接続 crate::session::Session::input で渡す)。
+    // コマンドの実ホストの入力の機器はベンチの駆動だけ (他の入力は公開の接続 crate::session::Session::input で渡す)。
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 入力の機器が無いので常に `None` @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 後: 返すものは無い @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
-    fn input(&mut self, _now: Instant) -> Option<InputEvent> {
-        None
+    /// - 拒む: ベンチの駆動が無いか、時刻 `now` までに届くクリックが無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: ベンチの駆動の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
+    /// - 変える: self.bench
+    fn input(&mut self, now: Instant) -> Option<InputEvent> {
+        self.bench.as_mut().and_then(|bench| bench.input(now))
     }
 
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 入力の機器が無いので常に `None` @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 後: 返すものは無い @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 拒む: ベンチの駆動が無いか、積んだクリックが無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: ベンチの駆動の次の出来事の時刻 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
     /// - 変える: なし
     fn next_input(&mut self) -> Option<Instant> {
-        None
+        self.bench.as_ref().and_then(super::bench::Driver::next_input)
     }
 }
 
@@ -297,10 +316,14 @@ impl Console for NativeHost {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 標準出力か標準エラーへ書けなければその失敗 @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 後: 全て書いて流し出した @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
+    /// - 後: 全て書いて流し出し、ベンチの駆動があれば標準出力の文字を読ませた @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: self.bench
     /// - 失敗: 何も変えない @test(the_command_records_replays_and_minimizes_a_native_run)
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+        if let (Stream::Out, Some(bench)) = (stream, &mut self.bench) {
+            let now = Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX));
+            bench.write(now, bytes);
+        }
         let result = match stream {
             Stream::Out => {
                 let mut out = io::stdout().lock();

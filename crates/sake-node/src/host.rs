@@ -13,6 +13,8 @@ use crate::imports;
 pub struct JsHost {
     finished: VecDeque<Finished>,
     runs: Runs,
+    /// ベンチの台本の駆動 (node/run.mjs の --bench)。無ければ入力の機器が無い。
+    bench: Option<sake::host::bench::Driver>,
 }
 
 /// 開き方を JavaScript へ渡す番号: 1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る。
@@ -39,6 +41,16 @@ fn storage_error(code: i64) -> StorageError {
 }
 
 impl JsHost {
+    /// ベンチの台本の駆動 ([`sake::host::bench::Driver`]) を入力の機器にしたホスト。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ゲストの書く `BENCH-WAIT` の行に答えてクリックを入力として返すホスト @test(the_node_bench_driver_clicks_through_a_wait)
+    #[must_use]
+    pub fn with_bench() -> JsHost {
+        JsHost { bench: Some(sake::host::bench::Driver::default()), ..JsHost::default() }
+    }
+
     /// # 契約
     /// - 前: なし
     /// - 拒む: JavaScript が失敗の番号を返すか、長さが usize に収まらなければ `Err`
@@ -112,8 +124,12 @@ impl Clock for JsHost {
 
 impl Screen for JsHost {
     // Node の実行は画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの振る舞いは
-    // 変わらない。
-    fn frame(&mut self, _frame: Frame) {}
+    // 変わらない。ベンチの駆動にはクライアントの左上を伝える。
+    fn frame(&mut self, frame: Frame) {
+        if let Some(bench) = &mut self.bench {
+            bench.frame(&frame);
+        }
+    }
 }
 
 impl Speaker for JsHost {
@@ -123,18 +139,21 @@ impl Speaker for JsHost {
 }
 
 impl Input for JsHost {
-    // Node の試験のホストは入力の機器を持たない (ブラウザの入力は公開 API の接続で作る、段階 D1)。
-    fn input(&mut self, _now: Instant) -> Option<InputEvent> {
-        None
+    // Node の試験のホストの入力の機器はベンチの駆動だけ (ブラウザの入力は公開 API の接続で作る、段階 D1)。
+    fn input(&mut self, now: Instant) -> Option<InputEvent> {
+        self.bench.as_mut().and_then(|bench| bench.input(now))
     }
 
     fn next_input(&mut self) -> Option<Instant> {
-        None
+        self.bench.as_ref().and_then(sake::host::bench::Driver::next_input)
     }
 }
 
 impl Console for JsHost {
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+        if let (Stream::Out, Some(bench)) = (stream, &mut self.bench) {
+            bench.write(Instant::from_nanos(imports::now()), bytes);
+        }
         let number = match stream {
             Stream::Out => 0,
             Stream::Err => 1,

@@ -4,8 +4,9 @@
 //! SDL 1.2 の SDL_SYS_JoystickInit は番号ごとに joyGetPosEx を呼び、成功した番号だけ数える。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::api::{Api, At, api};
-use crate::win::{Env, Reply, Windows};
+use crate::win::{Env, Reply, Windows, access_violation};
 
 /// ジョイスティックの関数。
 pub static APIS: [Api; 3] = [
@@ -16,9 +17,11 @@ pub static APIS: [Api; 3] = [
 
 /// ドライバの扱える番号の数。
 const DEVICES: u32 = 16;
-/// JOYERR_PARMS・JOYERR_UNPLUGGED。
+/// JOYERR_PARMS・MMSYSERR_NODRIVER。
 const JOYERR_PARMS: u32 = 165;
-const JOYERR_UNPLUGGED: u32 = 167;
+const MMSYSERR_NODRIVER: u32 = 6;
+/// JOYCAPSA の大きさ。
+const JOYCAPS_SIZE: u32 = 404;
 
 /// # 契約
 /// - 前: なし
@@ -33,19 +36,28 @@ fn joy_get_num_devs(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 何も書かず、16 より小さい番号は JOYERR_UNPLUGGED、他は JOYERR_PARMS
+/// - 後: 何も書かず JOYERR_PARMS
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn joy_get_pos_ex(_: &mut Windows, _: &mut Env<'_>, _: At, [id, _info]: [u32; 2]) -> Result<Reply, End> {
-    Ok(Reply::Return(if id < DEVICES { JOYERR_UNPLUGGED } else { JOYERR_PARMS }))
+fn joy_get_pos_ex(_: &mut Windows, _: &mut Env<'_>, _: At, [_id, _info]: [u32; 2]) -> Result<Reply, End> {
+    Ok(Reply::Return(JOYERR_PARMS))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: なし
-/// - 後: 何も書かず JOYERR_PARMS
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn joy_get_dev_caps_a(_: &mut Windows, _: &mut Env<'_>, _: At, [_id, _caps, _size]: [u32; 3]) -> Result<Reply, End> {
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 16 より小さい番号は、大きさが JOYCAPSA (404) なら JOYCAPSA を 0 で埋め、JOYERR_PARMS。他の番号は何も書かず MMSYSERR_NODRIVER。埋められなければ access violation
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn joy_get_dev_caps_a(win: &mut Windows, env: &mut Env<'_>, at: At, [id, caps, size]: [u32; 3]) -> Result<Reply, End> {
+    if id >= DEVICES {
+        return Ok(Reply::Return(MMSYSERR_NODRIVER));
+    }
+    if size == JOYCAPS_SIZE {
+        let zeros = vec![0u8; crate::guest::host_len(JOYCAPS_SIZE)];
+        if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(caps), &zeros))? {
+            return Ok(Reply::Raise(access_violation(at.eip, fault)));
+        }
+    }
     Ok(Reply::Return(JOYERR_PARMS))
 }

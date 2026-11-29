@@ -54,6 +54,7 @@ sake-node::node node::the_ddraw_scenario_on_node_matches_windows
 sake-node::node node::the_gdi_scenario_on_node_matches_windows
 sake-node::node node::the_gui_scenario_on_node_matches_windows
 sake-node::node node::the_input_scenario_on_node_matches_windows
+sake-node::node node::the_node_bench_driver_clicks_through_a_wait
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_window_scenario_on_node_matches_windows
 sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load
@@ -141,6 +142,10 @@ sake::audio audio::pulling_does_not_allocate
 sake::audio audio::the_audio_scenario_matches_windows
 sake::audio audio::the_device_follows_the_clock
 sake::audio audio::the_ring_is_a_bounded_queue
+sake::bench bench::a_wait_line_clicks_after_its_delay_at_the_client_point
+sake::bench bench::any_split_of_the_output_gives_the_same_clicks
+sake::bench bench::the_bench_driver_clicks_through_a_wait_on_the_native_host
+sake::bench bench::the_command_clicks_a_waiting_guest_with_bench
 sake::clock clock::any_working_host_matches_windows
 sake::clock clock::the_default_host_matches_windows
 sake::compat compat::an_applied_profile_runs_like_the_setting_itself

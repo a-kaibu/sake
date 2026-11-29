@@ -287,11 +287,12 @@ export class Sake {
   }
 
   // 実行ファイル `exe` を実行する。`translate` なら翻訳したブロックを V8 で動かす。
-  run(exe, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual" } = {}) {
+  // `bench` なら、ゲストの標準出力の BENCH-WAIT の行に答えてクリックする (sake::host::bench)。
+  run(exe, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", bench = false } = {}) {
     this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
     this.peakBytes = this.liveBytes;
     const started = process.hrtime.bigint();
-    const code = this.exports.sake_run(translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0);
+    const code = this.exports.sake_run(translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0, bench ? 1 : 0);
     const runNanos = process.hrtime.bigint() - started;
     const report = Object.fromEntries(this.output().trim().split("\n").map((line) => {
       const space = line.indexOf(" ");

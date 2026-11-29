@@ -103,6 +103,7 @@ void entry(void) {
     destroy("destroy.current", small);
     put_cursor("get.destroyed", GetCursor());
     put_cursor("set.null.again", SetCursor(NULL));
+    destroy("destroy.after", small);
     destroy("destroy.null", NULL);
     points();
     put("cursor: exit\r\n");
