@@ -38,6 +38,10 @@ const IN_PAGE: u32 = PAGE - 1;
 const SLOT_MASK: u32 = abi::TLB_SLOTS - 1;
 
 /// `env.guest` (記憶 1) の読み書きの即値。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ゲストの記憶 `env.guest` (記憶 1) の `offset` への、揃え `align` の読み書きの即値
 fn guest(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: MemArgTarget::Memory(1), ordering: None }
 }
@@ -52,6 +56,9 @@ pub(crate) enum Access {
 }
 
 impl Access {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: アクセスの幅
     const fn width(self) -> Width {
         match self {
             Access::Load(width) | Access::Store(width, _) => width,
@@ -59,6 +66,10 @@ impl Access {
     }
 
     /// 項目の中の印の位置 (読み出しの頁か書き込みの頁)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 項目の中の印の位置 (読み出しは 0、書き込みは 4)
     const fn tag(self) -> u32 {
         match self {
             Access::Load(_) => 0,
@@ -72,6 +83,11 @@ const ADDEND: u32 = 8;
 
 /// 速い経路を書き、遅い経路の前 (`$done` の中、`$slow` の後) で止める。呼び手は遅い経路を書いてから
 /// [`close`] を呼ぶ。遅い経路の中の分岐から見ると、外のブロックが一つ増えている。
+///
+/// # 契約
+/// - 前: `addr` と `entry` は i32 の局所変数の番号で、`Store` の値も i32 の局所変数 @caller
+/// - 後: 速い経路を書く: 頁の番号の下位で表の項目を選び、印が頁に合い頁をまたがなければ領域の中を直に読み書きして `$done` へ抜ける。合わなければ遅い経路の前 (`$done` の中、`$slow` の後) で止まる。呼び手は遅い経路を書いてから close を呼ぶ @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
+/// - 変える: code.bytes, code.depth
 pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
@@ -129,6 +145,11 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32) {
 }
 
 /// 遅い経路の後: `$done` を閉じる。
+///
+/// # 契約
+/// - 前: open の後に遅い経路を書いた @caller
+/// - 後: 遅い経路の後で `$done` を閉じる
+/// - 変える: code.bytes, code.depth
 pub(crate) fn close(code: &mut Body) {
     code.push(Instruction::End);
 }

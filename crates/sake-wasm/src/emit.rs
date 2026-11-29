@@ -46,6 +46,10 @@ const WROTE: u32 = 13;
 const FIRST_TEMP: u32 = 14;
 
 /// 状態の記憶への読み書きの即値。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 状態の記憶 (記憶 0) の `offset` への、揃え `align` の順序の指定の無い読み書きの即値
 pub(crate) fn at(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None }
 }
@@ -72,14 +76,25 @@ pub(crate) struct Emit {
 }
 
 impl Emit {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 空の命令の列 (入れ子 0、局所変数は FIRST_TEMP から、影なし)
     fn new() -> Emit {
         Emit { code: Body::default(), depth: 0, next_temp: FIRST_TEMP, max_temp: FIRST_TEMP, shadow: Shadow::default() }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令 `instruction` を末尾へ足す
+    /// - 変える: self.code
     fn op(&mut self, instruction: Instruction<'static>) {
         self.code.push(instruction);
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: この命令の中でまだ使っていない局所変数 (使った数の最大を覚える)
+    /// - 変える: self.max_temp, self.next_temp
     fn temp(&mut self) -> Local {
         let local = Local(self.next_temp);
         self.next_temp = self.next_temp.saturating_add(1);
@@ -87,41 +102,76 @@ impl Emit {
         local
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 局所変数 `local` を積む命令を足す
+    /// - 変える: self.code
     fn get(&mut self, local: Local) {
         self.op(Instruction::LocalGet(local.0));
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: スタックの上を局所変数 `local` へ移す命令を足す
+    /// - 変える: self.code
     fn set(&mut self, local: Local) {
         self.op(Instruction::LocalSet(local.0));
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 定数 `value` を積む命令を足す
+    /// - 変える: self.code
     fn konst(&mut self, value: u32) {
         self.op(Instruction::I32Const(value.cast_signed()));
     }
 
     /// スタックの上の値を新しい局所変数へ移す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: スタックの上の値を新しい局所変数へ移し、その局所変数を返す
+    /// - 変える: self.code, self.max_temp, self.next_temp
     fn keep(&mut self) -> Local {
         let local = self.temp();
         self.set(local);
         local
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: import `import` を呼ぶ命令を足す
+    /// - 変える: self.code
     fn call(&mut self, import: Import) {
         self.op(Instruction::Call(import.index()));
     }
 
     /// 条件のブロックを開く (スタックの上の i32 が 0 でなければ中を実行する)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: スタックの上の i32 が 0 でなければ中を実行する if を開き、入れ子を一つ深くする
+    /// - 変える: self.code, self.depth
     fn open_if(&mut self) {
         self.op(Instruction::If(BlockType::Empty));
         self.depth = self.depth.saturating_add(1);
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 開いた構造を閉じ、入れ子を一つ浅くする
+    /// - 変える: self.code, self.depth
     fn close(&mut self) {
         self.op(Instruction::End);
         self.depth = self.depth.saturating_sub(1);
     }
 
     /// `code` で抜ける。EIP は `eip` の局所変数の値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 理由 `code` と局所変数 `eip` の EIP を置いて `$exit` へ抜ける命令を足す
+    /// - 変える: self.code
     fn exit_at(&mut self, code: Code, eip: Local) {
         self.op(Instruction::I32Const(code.number()));
         self.set(Local(CODE));
@@ -131,6 +181,11 @@ impl Emit {
     }
 
     /// `code` で抜ける。EIP は定数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 理由 `code` と定数の EIP `eip` で `$exit` へ抜ける命令を足す
+    /// - 変える: self.code, self.max_temp, self.next_temp
     fn exit(&mut self, code: Code, eip: u32) {
         let local = self.temp();
         self.konst(eip);
@@ -139,6 +194,11 @@ impl Emit {
     }
 
     /// スタックの上の i32 が 0 でなければ `code` で抜ける。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: スタックの上の i32 が 0 でなければ `code` と `eip` で抜ける命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn exit_if(&mut self, code: Code, eip: u32) {
         self.open_if();
         self.exit(code, eip);
@@ -146,6 +206,11 @@ impl Emit {
     }
 
     /// トラップの種類と値を書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: トラップ `trap` の種類と値を状態の記憶へ書く命令を足す
+    /// - 変える: self.code
     fn trap(&mut self, trap: sake_cpu::inst::Trap) {
         let (kind, value) = abi::trap_code(trap);
         self.konst(0);
@@ -159,11 +224,21 @@ impl Emit {
     // --- レジスタ ---
 
     /// 命令の前のレジスタ全体。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の前のレジスタ `reg` 全体を積む命令を足す
+    /// - 変える: self.code
     fn old_reg(&mut self, reg: Reg) {
         self.op(Instruction::LocalGet(FIRST_REG.saturating_add(reg.number())));
     }
 
     /// 命令の後のレジスタ全体 (この命令で書いていれば影)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の後のレジスタ `reg` 全体 (この命令で書いていれば影) を積む命令を足す
+    /// - 変える: self.code, self.shadow
     fn next_reg(&mut self, reg: Reg) {
         match self.shadow.regs.get(&reg.number()).copied() {
             Some(local) => self.get(local),
@@ -172,6 +247,11 @@ impl Emit {
     }
 
     /// 全体の値から `part` を取り出す (スタックの上の値に施す)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: スタックの上の全体の値から部分 `part` を取り出す (上位は 0) 命令を足す
+    /// - 変える: self.code
     fn extract(&mut self, part: Part) {
         match part {
             Part::Low8 => {
@@ -193,12 +273,22 @@ impl Emit {
     }
 
     /// 命令の前のレジスタの一部。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の前のレジスタの部分 `at` を積む命令を足す
+    /// - 変える: self.code
     fn old_part(&mut self, at: RegRef) {
         self.old_reg(at.reg);
         self.extract(at.part);
     }
 
     /// レジスタの影 (無ければ命令の前の値で作る)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: レジスタ `reg` の影の局所変数 (無ければ命令の前の値で作る)
+    /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
     fn shadow_reg(&mut self, reg: Reg) -> Local {
         if let Some(local) = self.shadow.regs.get(&reg.number()).copied() {
             return local;
@@ -210,6 +300,11 @@ impl Emit {
     }
 
     /// `value` をレジスタの一部へ書く (影へ。他の部分は変えない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 局所変数 `value` をレジスタの部分 `at` の影へ書く命令を足す (他の部分は変えない)
+    /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
     fn set_part(&mut self, at: RegRef, value: Local) {
         let shadow = self.shadow_reg(at.reg);
         let (keep, shift, mask) = match at.part {
@@ -234,6 +329,11 @@ impl Emit {
 
     /// `when` が 0 でなければ `value` をレジスタの一部へ書く。影は条件の外で作る (条件が
     /// 成り立たなかったときも、影が命令の前の値を持つように)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `when` が 0 でなければ `value` をレジスタの部分 `at` へ書く命令を足す。影は条件の外で作る
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
     fn set_part_when(&mut self, when: Local, at: RegRef, value: Local) {
         self.shadow_reg(at.reg);
         self.get(when);
@@ -243,16 +343,29 @@ impl Emit {
     }
 
     /// `value` をレジスタ全体へ書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 局所変数 `value` をレジスタ `reg` 全体の影へ書く命令を足す
+    /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
     fn set_reg(&mut self, reg: Reg, value: Local) {
         self.set_part(RegRef { reg, part: Part::Full }, value);
     }
 
     // --- フラグ ---
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の前の EFLAGS を積む命令を足す
+    /// - 変える: self.code
     fn old_flags(&mut self) {
         self.op(Instruction::LocalGet(FLAGS));
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: EFLAGS の影の局所変数 (無ければ命令の前の値で作る)
+    /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
     fn shadow_flags(&mut self) -> Local {
         if let Some(local) = self.shadow.flags {
             return local;
@@ -264,6 +377,11 @@ impl Emit {
     }
 
     /// 命令の後のフラグ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の後の EFLAGS (書いていれば影) を積む命令を足す
+    /// - 変える: self.code
     fn next_flags(&mut self) {
         match self.shadow.flags {
             Some(local) => self.get(local),
@@ -272,6 +390,11 @@ impl Emit {
     }
 
     /// フラグの `mask` を `value` の同じビットにする (影へ)。`Update::apply` と同じ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: EFLAGS の影の `mask` のビットを `value` の同じビットにする命令を足す (Update::apply と同じ)
+    /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
     fn apply(&mut self, mask: Local, value: Local) {
         let flags = self.shadow_flags();
         self.get(flags);
@@ -287,6 +410,11 @@ impl Emit {
     }
 
     /// 定数の `mask` と `value` でフラグを書く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 定数の `mask` と `value` で EFLAGS の影を書く命令を足す
+    /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
     fn apply_const(&mut self, mask: u32, value: u32) {
         let (m, v) = (self.temp(), self.temp());
         self.konst(mask);
@@ -297,6 +425,11 @@ impl Emit {
     }
 
     /// 命令の前のフラグの `bit` が立っているか (スタックへ 0 か 1)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の前の EFLAGS の `bit` が立っているか (0 か 1) を積む命令を足す
+    /// - 変える: self.code
     fn old_flag(&mut self, bit: u32) {
         self.old_flags();
         self.konst(bit);
@@ -308,6 +441,11 @@ impl Emit {
     // --- メモリ ---
 
     /// 実効アドレス (セグメントの基底を足す前、命令の前のレジスタで)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `mem` の実効アドレス (セグメントの基底を足す前。`next` なら命令の後のレジスタで) を積む命令を足す
+    /// - 変える: self.code, self.shadow
     fn offset(&mut self, mem: MemRef, next: bool) {
         self.konst(mem.disp);
         if let Some(base) = mem.base {
@@ -322,6 +460,10 @@ impl Emit {
         }
     }
 
+    /// # 契約
+    /// - 前: なし
+    /// - 後: セグメント `seg` の基底 (平らなら 0、FS・GS は状態の記憶から) を積む命令を足す
+    /// - 変える: self.code
     fn segment(&mut self, seg: Seg) {
         match seg {
             Seg::Flat => self.konst(0),
@@ -337,6 +479,11 @@ impl Emit {
     }
 
     /// アドレス (局所変数)。`next` なら命令の後のレジスタで計算する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `mem` の番地 (セグメントの基底を足した後) を計算して局所変数に置き、その局所変数を返す
+    /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
     fn address(&mut self, mem: MemRef, next: bool) -> Local {
         self.segment(mem.seg);
         self.offset(mem, next);
@@ -345,6 +492,11 @@ impl Emit {
     }
 
     /// `addr` から `width` を読む。失敗したら Fault で抜ける。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 速い経路で、外れたら import で `addr` から幅 `width` を読む命令を足し、値の局所変数を返す。失敗したら Fault と `eip` で抜ける
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn load(&mut self, width: Width, addr: Local, eip: u32) -> Local {
         self.fast(fast::Access::Load(width), addr);
         self.get(addr);
@@ -362,6 +514,11 @@ impl Emit {
     }
 
     /// 速い経路 ([`fast`]) を書き、遅い経路の前で止める。遅い経路の後で [`Emit::close`] で閉じる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: アクセス `access` の速い経路を書き、遅い経路の前で止める (遅い経路の後で close が閉じる)
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn fast(&mut self, access: fast::Access, addr: Local) {
         let entry = self.temp();
         fast::open(&mut self.code, access, addr.0, entry.0);
@@ -369,6 +526,11 @@ impl Emit {
     }
 
     /// `value` を `addr` へ書く。失敗したら Fault で抜ける。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 速い経路で、外れたら block_transfer で `value` の下位 `width` を `addr` へ書く命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn store(&mut self, width: Width, addr: Local, value: Local, eip: u32) {
         self.fast(fast::Access::Store(width, value.0), addr);
         self.konst(0);
@@ -385,6 +547,11 @@ impl Emit {
     /// `len` バイトを受け渡しの領域と `addr` の間で読み書きする。失敗したら Fault で抜ける。
     /// 書き込みが実行中のブロックの命令を変えたら ([`Stored::Code`])、それを覚えておき、次の
     /// 命令の初めで抜ける ([`Emit::begin`])。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `len` バイトを受け渡しの領域と `addr` の間で import `import` で読み書きする命令を足す。失敗したら Fault で抜け、書き込みが実行中のブロックの命令を変えたら覚える (次の命令の初めで抜ける)
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn block_transfer(&mut self, import: Import, addr: Local, len: u32, eip: u32) {
         self.get(addr);
         self.konst(len);
@@ -423,6 +590,11 @@ impl Emit {
     }
 
     /// 前の命令が実行中のブロックの命令を書き換えていたら、`eip` (次に実行する命令) で抜ける。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 前の命令が実行中のブロックの命令を書き換えていたら Next と `eip` で抜ける命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn rewritten(&mut self, eip: u32) {
         self.op(Instruction::LocalGet(WROTE));
         self.exit_if(Code::Next, eip);
@@ -431,6 +603,11 @@ impl Emit {
     // --- 命令の区切り ---
 
     /// 命令の初め: 前の命令がブロックを書き換えていれば Next で、実行量が尽きていれば Budget で抜ける。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 命令の初め: 影と局所変数を空にし、前の命令がブロックを書き換えていれば Next で、実行量が尽きていれば Budget で抜ける命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
     fn begin(&mut self, eip: u32) {
         self.shadow = Shadow::default();
         self.next_temp = FIRST_TEMP;
@@ -442,6 +619,11 @@ impl Emit {
     }
 
     /// 影を本物へ写し、命令の数を 1 増やす。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 影をレジスタと EFLAGS へ写し、命令の数を一つ増やす命令を足す
+    /// - 変える: self.code, self.shadow
     fn commit(&mut self) {
         let shadow = core::mem::take(&mut self.shadow);
         for (index, local) in shadow.regs {
@@ -504,6 +686,10 @@ impl TargetProfile {
 }
 
 /// 翻訳した命令の列 (`eip`、命令) から module を作る。`end` はブロックの後の EIP。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 命令の列 `insts` の baseline の module: TF が立っていれば何もせず Interpret、命令ごとに参照実行器と同じ意味、終わりで Next とつなぎ。状態の記憶とレジスタ・EFLAGS を読み書きし、実行した命令の数を足す @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     let mut emit = Emit::new();
     let start = insts.first().map_or(end, |(eip, _)| *eip);
@@ -554,6 +740,11 @@ pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
 }
 
 /// 入口: 状態の記憶の [`abi::RUNNING`] に、このブロックの先頭 `start` を書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 状態の記憶の RUNNING にブロックの先頭 `start` を書く命令を足す
+/// - 変える: body.bytes, body.depth
 pub(crate) fn enter(body: &mut Body, start: u32) {
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Const(start.cast_signed()));
@@ -561,6 +752,11 @@ pub(crate) fn enter(body: &mut Body, start: u32) {
 }
 
 /// 状態の記憶の [`abi::STEPS`] に、このブロックが実行した命令の数 (`used` が積む i64) を足す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 状態の記憶の STEPS に、`used` が積む命令の数を足す命令を足す
+/// - 変える: body.bytes, body.depth
 pub(crate) fn add_steps(body: &mut Body, used: &[Instruction<'static>]) {
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Const(0));
@@ -574,6 +770,11 @@ pub(crate) fn add_steps(body: &mut Body, used: &[Instruction<'static>]) {
 /// `eip`) で、つなぎの module の `env.chain` ([`crate::chain`]) を末尾呼び出しする。`chain` は欄の印が
 /// 同じ EIP で欄に関数があればその関数へ移り、でなければ Next を返す。`used` はこのブロックが実行した
 /// 命令の数 (i64) を積む。`function` は `env.chain` の関数の番号 ([`Head::chain`])。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 残りの実行量と局所変数 `eip` の次の EIP で、`env.chain` の関数 `function` を末尾呼び出しする命令を足す
+/// - 変える: body.bytes, body.depth
 pub(crate) fn chain(body: &mut Body, eip: u32, used: &[Instruction<'static>], function: u32) {
     body.push(Instruction::LocalGet(0));
     body.extend(used.iter().cloned());
@@ -583,6 +784,11 @@ pub(crate) fn chain(body: &mut Body, eip: u32, used: &[Instruction<'static>], fu
 }
 
 /// ブロックの import `import` の関数の型 (i32 の引数と結果) を `types` に足す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: import `import` の関数の型 (i32 の引数と結果) を `types` に足す
+/// - 変える: types
 pub(crate) fn import_type(types: &mut TypeSection, import: Import) {
     let (params, results) = import.arity();
     types.ty().function(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
@@ -590,6 +796,10 @@ pub(crate) fn import_type(types: &mut TypeSection, import: Import) {
 
 /// 関数 `run` の本体 `body` (局所変数は引数 0 の後に i64 を一つ、i32 を `i32_locals` 個) を頭 `head`
 /// の後に足して module を作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 頭 `head` の後に、関数 `run` (局所変数は i64 を一つと i32 を `i32_locals` 個、本体 `body`) の code section を足した module @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
 pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
     let code = body.bytes();
     let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);

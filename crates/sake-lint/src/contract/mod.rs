@@ -413,6 +413,12 @@ const STD_UNIQUE: [&str; 54] = [
 /// 入れてから貸す (入れることは貸す先を用意することで、貸す関数の中の書き込みとは数えない)。
 const STD_LENDS: [&str; 12] = ["get_or_insert", "get_or_insert_with", "get_mut", "iter_mut", "values_mut", "last_mut", "first_mut", "as_mut", "as_mut_slice", "chunks_mut", "split_at_mut", "borrow_mut"];
 
+/// 標準ライブラリと基本の型 (メソッドが受け手を変えるかは STD_UNIQUE で決める)。
+const STD_TYPES: [&str; 30] = [
+    "Vec", "VecDeque", "String", "str", "BTreeMap", "BTreeSet", "HashMap", "HashSet", "BinaryHeap", "Option", "Result", "Box", "Rc",
+    "Arc", "Cell", "RefCell", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "bool", "char",
+];
+
 /// `&self` のままで中身を変えるメソッド (内側の可変性)。
 const INTERIOR: [&str; 13] = [
     "set", "replace", "take", "borrow_mut", "swap", "fetch_add", "fetch_sub", "fetch_max", "fetch_min", "fetch_or", "fetch_and", "store", "compare_exchange",

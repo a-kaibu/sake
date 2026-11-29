@@ -22,6 +22,10 @@ pub struct Block {
 }
 
 /// 制御を移す、フラグの TF を変えうる、または参照実行器に任せる (x87) 命令。ブロックの最後に置く。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ブロックの最後に置く命令か: 制御を移す、TF を変えうる (POPFD)、トラップ、参照実行器に任せる (x87)
 pub(crate) const fn ends_block(op: Op) -> bool {
     match op {
         Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popfd | Op::Trap(_) | Op::Into | Op::X87(_) => true,
@@ -62,6 +66,13 @@ pub(crate) const fn ends_block(op: Op) -> bool {
 
 /// `eip` から始まるブロックを翻訳する。最初の命令を読めない・解読できないなら `None`
 /// (その命令は参照実行器が実行し、止まる理由を出す)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最初の命令を読めないか解読できなければ `None` (その命令は参照実行器が実行し、止まる理由を出す)
+/// - 後: `eip` からの、読めない命令・境界 `gate` (最初を除く) の前、ends_block の命令の後、または block_limit 個までのブロックと、その baseline の module @test(every_kind_of_instruction_runs_the_same_as_the_reference) @test(a_gate_stops_chained_blocks)
+/// - 変える: bus
+/// - 順序: 命令のバイトを `eip` から順に読む @test(every_run_matches_the_reference_from_cold_to_optimized)
 pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile, head: &Head) -> Option<Block> {
     let mut insts: Vec<(u32, Inst)> = Vec::new();
     let mut at = eip;

@@ -90,6 +90,37 @@ pub(super) fn marked_fns(text: &str, mark: &str) -> Vec<String> {
     names
 }
 
+/// 範囲の中の trait の実装 `func` の本体が変えうる場所が、trait `name` の宣言の「変える」の中にあるか。
+fn check_impl_frame(funcs: &Funcs, func: &Func, name: &str, unique: &BTreeSet<String>, report: &mut Report) {
+    let declared = funcs.funcs.iter().find(|decl| matches!(&decl.owner, Owner::TraitDecl(owner) if owner == name) && decl.name == func.name);
+    // 宣言に契約がまだ無ければ、宣言の側で知らせる。
+    let Some(declared) = declared.filter(|declared| declared.contract.is_some()) else { return };
+    let places = match frame_of(declared).map(frame_places) {
+        Some(Ok(places)) => places,
+        // 宣言の書き方の誤りは宣言の側で知らせる。「変える」が無ければ、何も変えない約束。
+        Some(Err(_)) => return,
+        None => Vec::new(),
+    };
+    // 宣言の引数の名前を、実装の引数の名前に移す。
+    let renamed: Vec<Place> = places
+        .iter()
+        .map(|place| {
+            let at = declared.params.iter().position(|(param, _, _)| *param == place.base);
+            let base = at.and_then(|at| func.params.get(at)).map_or_else(|| place.base.clone(), |(param, _, _)| param.clone());
+            Place { base, field: place.field.clone() }
+        })
+        .collect();
+    let mut flow = Flow::new(funcs, func, unique);
+    if let Some(body) = &func.body {
+        let _ = flow.block(body, false, true);
+    }
+    for write in &flow.writes {
+        if !renamed.iter().any(|place| place.covers(write)) {
+            report.add(&func.path, func.line, format!("{}: 本体が {} を変えうるのに、trait の宣言 {name}::{} の「変える」に無い", func.shown(), write.shown(), func.name));
+        }
+    }
+}
+
 /// 関数の契約を一つ確かめる。
 pub(super) fn check_func(funcs: &Funcs, func: &Func, evidence: &Evidence, setting: &Setting<'_>, unique: &BTreeSet<String>, report: &mut Report) {
     let (demands, frames) = (setting.demands, setting.frames);
@@ -98,7 +129,9 @@ pub(super) fn check_func(funcs: &Funcs, func: &Func, evidence: &Evidence, settin
         if !funcs.traits.contains(name) {
             return;
         }
-        // 範囲の中の trait の実装は、宣言の契約に従う。
+        // 範囲の中の trait の実装は、宣言の契約に従う。本体が変えうる場所は、宣言の「変える」の中に
+        // なければならない (引数は位置で対応させる)。
+        check_impl_frame(funcs, func, name, unique, report);
         return;
     }
     let Some(contract) = &func.contract else {
@@ -322,12 +355,14 @@ pub fn facts(files: &[(&str, &str)], only: &str) -> Vec<String> {
         inferred = next;
     }
     let mut out = Vec::new();
-    for func in funcs.funcs.iter().filter(|func| func.path == only) {
+    // `only` が `/` で終われば、その下の全てのファイル。
+    for func in funcs.funcs.iter().filter(|func| func.path == only || (only.ends_with('/') && func.path.starts_with(only))) {
         let flow = traced(&funcs, func, &unique, &inferred);
         let writes: Vec<String> = minimal(flow.writes.clone()).iter().map(Place::shown).collect();
         let late: Vec<String> = flow.late_exits.iter().map(usize::to_string).collect();
         let kind = match (&func.owner, func.public) {
             (Owner::TraitImpl(name, _), _) if !funcs.traits.contains(name) => "外のtrait",
+            (Owner::TraitImpl(..), _) => "範囲のtrait",
             (_, true) => "公開",
             (_, false) => "非公開",
         };
@@ -409,6 +444,11 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake-cpu/src/exec/x87.rs", |text| text.replacen("/// - 変える: raised.c1, raised.flags, self.fpu, self.next\n", "/// - 変える: raised.c1, raised.flags, self.next\n", 1)),
     // 書き換えられる指し先 (`out.as_mut_ptr()`) を外の関数へ渡すのに、「変える」から外す。
     |repo| repo.edit("crates/sake-node/src/imports.rs", |text| text.replacen("/// - 変える: out\n", "", 1)),
+    // 範囲の外の crate の型 (`&mut TypeSection`) のメソッドを呼ぶのに、「変える」から外す。
+    |repo| repo.edit("crates/sake-wasm/src/emit.rs", |text| text.replacen("/// - 変える: types\n", "", 1)),
+    // 範囲の中の trait の実装が、閉包の引数 (`get_mut(..).is_some_and(|bytes| ..)`) を通して、宣言の
+    // 「変える」に無い場所を書く。
+    |repo| repo.edit("crates/sake-wasm/src/region.rs", |text| text.replacen("    fn read(&self, at: u64, out: &mut [u8]) -> bool {\n", "    fn read(&mut self, at: u64, out: &mut [u8]) -> bool {\n        let _ = self.bytes.get_mut(0..0).is_some_and(|bytes| { bytes.fill(0); true });\n", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

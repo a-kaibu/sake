@@ -41,6 +41,10 @@ pub const PARAMS: [ValType; 2] = [ValType::I64, ValType::I32];
 pub const RESULTS: [ValType; 1] = [ValType::I32];
 
 /// つなぎの表の型 (実行器が作る表と、この module の import が同じ型であること)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: つなぎの表の型 (funcref、LINK_SLOTS 欄で大きさは固定) @test(only_the_chain_module_imports_the_link_table)
 #[must_use]
 pub fn table_type() -> TableType {
     let slots = u64::from(LINK_SLOTS);
@@ -48,12 +52,21 @@ pub fn table_type() -> TableType {
 }
 
 /// つながらないときに返す: Next。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: Next の番号を返す命令を書く
+/// - 変える: body
 fn give_up(body: &mut Function) {
     body.instruction(&Instruction::I32Const(Code::Next.number()));
     body.instruction(&Instruction::Return);
 }
 
 /// つなぎの module。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) の印が同じ EIP で、欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(chained_calls_returns_and_jumps_match_at_every_budget)
 #[must_use]
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();

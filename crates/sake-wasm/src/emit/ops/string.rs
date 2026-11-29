@@ -8,6 +8,11 @@ use crate::abi::{Code, Import};
 use crate::emit::Emit;
 
 /// 文字列命令。繰り返しの一回が命令一つで、回ごとに実行量を確かめる。
+///
+/// # 契約
+/// - 前: `next` は文字列命令の次の命令のアドレス @caller
+/// - 後: 文字列命令 `op` の作用を書く。繰り返しの一回が命令一つで、回ごとに実行量と書き換えを確かめ、REP で ECX が 0 なら何もしない @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
 pub(super) fn string(e: &mut Emit, eip: u32, next: u32, op: StrOp, width: Width, rep: Rep, seg: Seg) {
     let repeated = rep != Rep::None;
     let acc = RegRef::accumulator(width);

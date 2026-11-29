@@ -70,3 +70,54 @@ proptest! {
         }
     }
 }
+
+/// module を読み込めない実行器。他は wasmi のまま。
+struct Refusing(Wasmi);
+
+impl Engine<Ram> for Refusing {
+    type Module = sake_wasmi::Instance;
+    type Error = sake_wasmi::Failure;
+
+    fn instantiate(&mut self, _wasm: &[u8]) -> Result<Self::Module, Self::Error> {
+        Err(sake_wasmi::Failure::State)
+    }
+
+    fn call(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut Ram, budget: u64, code: sake_wasm::abi::Running, chain: &sake_wasm::dispatch::Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
+        self.0.call(module, cpu, bus, budget, code, chain)
+    }
+
+    fn link(&mut self, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
+        <Wasmi as Engine<Ram>>::link(&mut self.0, start, module)
+    }
+
+    fn unlink(&mut self) {
+        <Wasmi as Engine<Ram>>::unlink(&mut self.0);
+    }
+
+    fn region(&mut self) -> Box<dyn sake_wasm::region::Region> {
+        <Wasmi as Engine<Ram>>::region(&mut self.0)
+    }
+
+    fn release(&mut self, module: Self::Module) {
+        <Wasmi as Engine<Ram>>::release(&mut self.0, module);
+    }
+
+    fn held(&self) -> usize {
+        <Wasmi as Engine<Ram>>::held(&self.0)
+    }
+}
+
+/// 実行器が失敗したら、統括はその失敗を返して止まる。最初のブロックを読み込めないなら、CPU も
+/// メモリも一命令も進まない。
+#[test]
+fn a_failing_engine_stops_the_run_with_its_error() {
+    let profile = sake_wasm::TargetProfile { translate_after: 0, ..sake_wasm::TargetProfile::BASELINE };
+    let mut translator = sake_wasm::dispatch::Translator::new(Refusing(Wasmi::new().unwrap()), profile, Limits::DEFAULT);
+    let (ram, cpu) = program(&[0x40, 0xF4]);
+    let (mut got_cpu, mut got_ram) = (cpu, ram.clone());
+    let got = translator.run(&mut got_cpu, &mut got_ram, None, 100);
+    assert!(matches!(got, Err(sake_wasm::dispatch::Broken::Engine(sake_wasmi::Failure::State))), "{got:?}");
+    assert_eq!(got_cpu, cpu);
+    assert!(got_ram == ram);
+    assert_eq!(translator.blocks(), 0);
+}

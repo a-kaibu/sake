@@ -20,10 +20,16 @@ pub enum BadCall {
     Code(Import),
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: `value` のビットをそのまま u32 として
 const fn u(value: i32) -> u32 {
     value.cast_unsigned()
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: `value` のビットをそのまま i32 として
 const fn i(value: u32) -> i32 {
     value.cast_signed()
 }
@@ -50,6 +56,9 @@ struct Out {
     len: usize,
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 結果 `values` を先頭に置いた N 個の結果
 fn out<const N: usize>(values: [i32; N]) -> Out {
     const { assert!(N <= MAX_RESULTS) };
     let mut all = [0; MAX_RESULTS];
@@ -59,11 +68,21 @@ fn out<const N: usize>(values: [i32; N]) -> Out {
     Out { values: all, len: N }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: (結果, 変えるフラグ, フラグの値) の三つの結果
 fn update(result: u32, update: Update) -> Out {
     out([i(result), i(update.mask()), i(update.value())])
 }
 
 /// 演算の import `import` を引数 `args` で呼び、結果を `results` へ書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: メモリのアクセスの import なら `Memory`、引数か結果の数が import の型と違えば `Arity`、幅・シフト・条件・掛け算と割り算の番号が知らない値なら `Code`
+/// - 後: 演算の import `import` を sake-cpu の alu と同じ意味で引数 `args` で計算し、結果を `results` へ書く @test(arith_matches_helpers) @test(answer_refuses_other_arities)
+/// - 変える: results
+/// - 失敗: 何も変えない @test(answer_refuses_other_arities)
 pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), BadCall> {
     let (params, outputs) = import.arity();
     if args.len() != usize::from(params) || results.len() != usize::from(outputs) {

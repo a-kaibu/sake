@@ -68,12 +68,21 @@ pub const ARITH: [Import; 15] = [
 ];
 
 /// 演算 `import` の口の名前 (`jit_` と演算の import の名前)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 演算 `import` の口の名前 (`jit_` と import の名前) @test(exports_every_import_with_its_type)
 #[must_use]
 pub fn host_name(import: Import) -> String {
     ["jit_", import.name()].concat()
 }
 
 /// 演算 `import` の口の、受け口の中の関数の番号。演算でなければ `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 演算でない (メモリのアクセスの) import なら `None`
+/// - 後: 演算 `import` の口の、受け口の中の関数の番号 (演算でない口の後に ARITH の順)
 fn arith_function(import: Import) -> Option<u32> {
     let at = ARITH.iter().position(|arith| *arith == import)?;
     u32::try_from(HOST_IMPORTS.len().checked_add(at)?).ok()
@@ -90,6 +99,9 @@ pub struct Field {
     pub bits: u32,
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 語 `word` の `shift` ビット目からの `bits` ビットの置き場
 const fn f(word: u32, shift: u32, bits: u32) -> Field {
     Field { word, shift, bits }
 }
@@ -106,6 +118,10 @@ const MUL_DIV: [Field; 5] = [f(1, 32, 2), f(0, 0, 32), f(1, 0, 32), f(0, 32, 12)
 const SINGLE: [Field; 1] = [f(0, 0, 32)];
 
 /// 演算の import の結果の置き方 (結果の順)。メモリのアクセスは空。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 演算 `import` の結果の置き場 (結果の順)。メモリのアクセスは空。どの置き場も語の 63 ビット目を使わない @test(every_result_fits_its_field)
 #[must_use]
 pub const fn fields(import: Import) -> &'static [Field] {
     match import {
@@ -127,11 +143,20 @@ pub const fn fields(import: Import) -> &'static [Field] {
 }
 
 /// 語の数。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 演算 `import` の結果が使う語の数 (メモリのアクセスは 0)
 fn words(import: Import) -> u32 {
     fields(import).iter().map(|field| field.word.saturating_add(1)).max().unwrap_or(0)
 }
 
 /// 結果 `results` (`fields` の順) の語 `word`。どれかの結果が幅に収まらないなら None。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 結果の数が置き場の数と違うか、どれかの結果が幅に収まらないか、詰めた語が負なら `None`
+/// - 後: 結果 `results` のうち語 `word` に置くものを詰めた語 (0 以上) @test(every_result_fits_its_field) @test(arith_matches_helpers)
 #[must_use]
 pub fn pack(import: Import, results: &[i32], word: u32) -> Option<i64> {
     let layout = fields(import);
@@ -158,6 +183,10 @@ pub const MAX_WORDS: usize = 2;
 
 /// 演算 `import` を引数 `args` (`import` の引数の数) で一度呼び、全ての語。約束に合わない呼び出し
 /// (演算でない、引数の数が違う、結果が欄に収まらない) なら全て -1。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 演算 `import` を引数 `args` で一度だけ計算した全ての語。演算でない、引数の数が違う、計算が失敗する、結果が置き場に収まらないなら全て -1 @test(arith_matches_helpers) @test(answer_refuses_other_arities) @test(each_arith_call_through_the_adapter_computes_once)
 #[must_use]
 pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     let failed = [-1; MAX_WORDS];
@@ -178,11 +207,19 @@ pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     packed
 }
 
+/// # 契約
+/// - 前: なし
+/// - 後: 受け渡しの領域の先頭への、揃え `align` の記憶の番地
 fn scratch(align: u32) -> MemArg {
     crate::emit::at(SCRATCH, align)
 }
 
 /// スタックの上の値が負なら trap する (値は残す)。`local` は同じ型の局所変数。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: スタックの上の値 (`wide` なら i64) を局所変数 `local` に置き、負なら trap し、値を積み直す命令を書く
+/// - 変える: body
 fn trap_if_negative(body: &mut Function, local: u32, wide: bool) {
     body.instruction(&Instruction::LocalTee(local));
     if wide {
@@ -199,6 +236,11 @@ fn trap_if_negative(body: &mut Function, local: u32, wide: bool) {
 }
 
 /// 引数 1 (`len`) が `len` と等しいか。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 引数 1 (`len`) が `len` と等しいか (i32 の 0 か 1) を積む命令を書く
+/// - 変える: body
 fn len_is(body: &mut Function, len: i32) {
     body.instruction(&Instruction::LocalGet(1));
     body.instruction(&Instruction::I32Const(len));
@@ -206,6 +248,11 @@ fn len_is(body: &mut Function, len: i32) {
 }
 
 /// `len` が 1・2・4 か。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `len` が 1・2・4 か (i32 の 0 か 1) を積む命令を書く
+/// - 変える: body
 fn word_sized(body: &mut Function) {
     len_is(body, 1);
     len_is(body, 2);
@@ -215,6 +262,11 @@ fn word_sized(body: &mut Function) {
 }
 
 /// `len` が 1・2・4 なら入る `if` を開き、`addr`・`len` を積む ([`otherwise_block`] が閉じる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `len` が 1・2・4 なら入る i32 の `if` を開き、`addr`・`len` を積む命令を書く (otherwise_block が閉じる)
+/// - 変える: body
 fn word_path(body: &mut Function) {
     word_sized(body);
     body.instruction(&Instruction::If(BlockType::Result(ValType::I32)));
@@ -224,6 +276,11 @@ fn word_path(body: &mut Function) {
 
 /// 1・2・4 バイトでない長さの道: `call(addr, len)` の答えを局所変数 `local` に置き、負なら止める。
 /// 1・2・4 バイトの道の `if` を閉じる。
+///
+/// # 契約
+/// - 前: word_path が開いた `if` の中 @caller
+/// - 後: 1・2・4 バイトでない道で `call(addr, len)` を呼んで `if` を閉じ、答えを局所変数 `local` に置いて負なら trap する命令を書く
+/// - 変える: body
 fn otherwise_block(body: &mut Function, call: u32, local: u32) {
     body.instruction(&Instruction::Else);
     body.instruction(&Instruction::LocalGet(0));
@@ -234,6 +291,11 @@ fn otherwise_block(body: &mut Function, call: u32, local: u32) {
 }
 
 /// `load(addr, len) -> status`。局所変数 2 は jit_load の答え (i64)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `load(addr, len) -> status` の本体: 1・2・4 バイトは jit_load の答えを受け渡しの領域へ置き、他の長さは load_block を呼ぶ。約束に合わない答えは trap @test(memory_matches_ram)
+/// - 変える: body
 fn load(body: &mut Function) {
     word_path(body);
     body.instruction(&Instruction::Call(LOAD));
@@ -265,6 +327,11 @@ fn load(body: &mut Function) {
 }
 
 /// `store(addr, len) -> status`。局所変数 2 は jit_store の答え (i32)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `store(addr, len) -> status` の本体: 1・2・4 バイトは受け渡しの領域の値と RUNNING で jit_store を呼び、他の長さは store_block を呼ぶ。約束に合わない答えは trap @test(memory_matches_ram)
+/// - 変える: body
 fn store(body: &mut Function) {
     word_path(body);
     for (len, load) in [(1, Instruction::I32Load8U(scratch(0))), (2, Instruction::I32Load16U(scratch(1)))] {
@@ -286,6 +353,11 @@ fn store(body: &mut Function) {
 
 /// 演算の import: 演算の口を引数のまま呼び、二語の演算なら二語目も受ける。引数の後の局所変数は
 /// 語 (i64) が二つ。
+///
+/// # 契約
+/// - 前: `import` は演算の import @caller
+/// - 後: 演算の口を引数のまま呼び、二語の演算なら jit_high も受け、負なら trap し、置き場ごとに結果を取り出して積む命令を書く @test(arith_matches_helpers)
+/// - 変える: body
 fn arith(body: &mut Function, import: Import) {
     let (params, _) = import.arity();
     let params = u32::from(params);
@@ -315,6 +387,10 @@ fn arith(body: &mut Function, import: Import) {
 }
 
 /// 受け口の module。ブロックの import と同じ名前・型の関数を、[`Import::ALL`] の順に export する。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 受け口の module: ブロックの import と同じ名前・型の関数を Import::ALL の順に export し、ホストの口 (HOST_IMPORTS と演算の口) を import する @test(exports_every_import_with_its_type) @test(arith_lists_every_operation_in_order)
 #[must_use]
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();

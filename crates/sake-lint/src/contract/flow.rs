@@ -105,7 +105,15 @@ impl<'a> Flow<'a> {
         if let Some(found) = ty.and_then(|ty| self.funcs.method(&self.func.path, ty, method)) {
             return found.receiver == Receiver::Unique;
         }
-        STD_UNIQUE.contains(&method) || self.unique_methods.contains(method)
+        STD_UNIQUE.contains(&method) || self.unique_methods.contains(method) || ty.is_some_and(|ty| self.external(ty))
+    }
+
+    /// 範囲の外の crate の型か (標準ライブラリでも、範囲の中の型でも、型の引数でもない)。そのメソッドが
+    /// 受け手を変えるかは読めないので、書き換えられる場所の上で呼べば変えうると数える。
+    pub(super) fn external(&self, ty: &str) -> bool {
+        let head = ty.split(['<', ' ']).next().unwrap_or(ty);
+        let generic = head.len() <= 1 || ty.starts_with("impl ") || ty.starts_with("dyn ") || ty.starts_with('[') || ty.starts_with('(');
+        !generic && !STD_TYPES.contains(&head) && self.funcs.fields_of(&self.func.path, head).is_none() && !self.funcs.funcs.iter().any(|func| func.type_name() == Some(head))
     }
 
     /// 場所の型の名前 (分かる範囲で)。

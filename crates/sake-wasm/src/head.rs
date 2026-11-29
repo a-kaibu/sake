@@ -33,6 +33,10 @@ const _: () = assert!(
 
 impl Imports {
     /// import する関数 (関数の番号の順)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: import する関数 (関数の番号の順)。Memory は Import::ALL の先頭の読み書きの二つ @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
     #[must_use]
     pub const fn functions(self) -> &'static [Import] {
         match self {
@@ -52,6 +56,10 @@ pub struct Head {
 
 impl Head {
     /// `imports` の関数を import する頭を作る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 状態の記憶とゲストの記憶、`imports` の関数、`env.chain` を import し、`run(i64) -> i32` を export する module の、code section の前までのバイト列 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
     #[must_use]
     pub fn new(imports: Imports) -> Head {
         let mut types = TypeSection::new();
@@ -78,12 +86,20 @@ impl Head {
     }
 
     /// バイト列。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 頭のバイト列 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
 
     /// `env.chain` の関数の番号。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `env.chain` の関数の番号 (import した演算とメモリの関数の後) @test(chained_calls_returns_and_jumps_match_at_every_budget)
     #[must_use]
     pub const fn chain(&self) -> u32 {
         self.chain
