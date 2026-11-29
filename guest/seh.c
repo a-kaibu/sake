@@ -255,14 +255,13 @@ static DWORD direct_nested_exception, direct_nested_unwind, direct_dispatcher_is
 
 static int __cdecl on_direct(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
     Registration *nested = head();
-    Handler nested_handler = (Handler)nested->handler;
     void *written = NULL;
     ExceptionRecord copy = *record;
     (void)dispatcher;
-    direct_nested_exception = (DWORD)nested_handler(&copy, nested, ctx, &written);
+    direct_nested_exception = (DWORD)call_handler(nested->handler, &copy, nested, ctx, &written);
     direct_dispatcher_is_frame = written == frame ? 1u : 0u;
     copy.flags |= 2u;
-    direct_nested_unwind = (DWORD)nested_handler(&copy, nested, ctx, &written);
+    direct_nested_unwind = (DWORD)call_handler(nested->handler, &copy, nested, ctx, &written);
     return keep(record, frame, ctx, (DWORD)write_end);
 }
 

@@ -14,6 +14,6 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     bottom = head();
     line("before", 1);
-    line("bottom.unwind", (DWORD)((Handler)bottom->handler)(&record, bottom, &context, &written));
+    line("bottom.unwind", (DWORD)call_handler(bottom->handler, &record, bottom, &context, &written));
     ExitProcess(42);
 }

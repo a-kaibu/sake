@@ -102,9 +102,17 @@ fn unwind_saves(repo: &Repo, report: &mut Report) {
                 if line.contains("RtlUnwind(") && !line.starts_with(UNWIND_DECLARATION) {
                     report.add(path, at.saturating_add(1), "RtlUnwind を直に呼ぶ (EBX・ESI・EDI が壊れる): unwind_to を使う");
                 }
+                if line.contains("->handler)(") {
+                    report.add(path, at.saturating_add(1), "登録のハンドラを直に呼ぶ (ntdll のハンドラは引数を片付けることがある): call_handler を使う");
+                }
             }
         }
     }
+}
+
+/// 自己試験: 底の登録のシナリオがハンドラを直に呼ぶ。
+pub(crate) fn direct_handler(repo: &mut Repo) {
+    repo.edit("guest/sehbottom.c", |text| text.replace("call_handler(bottom->handler, &record,", "((Handler)bottom->handler)(&record,"));
 }
 
 /// 自己試験: 巻き戻しのシナリオが RtlUnwind を直に呼ぶ。

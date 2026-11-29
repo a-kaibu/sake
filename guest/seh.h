@@ -58,6 +58,31 @@ typedef struct Registration {
 typedef int(__cdecl *Handler)(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher);
 typedef long(WINAPI *Filter)(Pointers *pointers);
 
+/*
+ * 登録のハンドラを直に呼ぶ: Windows の ntdll の中のハンドラ (入れ子の登録や底の登録) は呼ぶ側で引数を
+ * 片付けるとは限らないので、ESP を EBP に取っておいて戻す (RtlpExecuteHandler2 と同じ)。EBX・ESI・EDI も保つ。
+ */
+int __cdecl call_handler(void *handler, ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher);
+__asm__(".text\n"
+        ".globl _call_handler\n"
+        "_call_handler:\n\t"
+        "pushl %ebp\n\t"
+        "movl %esp, %ebp\n\t"
+        "pushl %ebx\n\t"
+        "pushl %esi\n\t"
+        "pushl %edi\n\t"
+        "pushl 24(%ebp)\n\t"
+        "pushl 20(%ebp)\n\t"
+        "pushl 16(%ebp)\n\t"
+        "pushl 12(%ebp)\n\t"
+        "call *8(%ebp)\n\t"
+        "leal -12(%ebp), %esp\n\t"
+        "popl %edi\n\t"
+        "popl %esi\n\t"
+        "popl %ebx\n\t"
+        "popl %ebp\n\t"
+        "ret\n");
+
 #define CONTINUE_EXECUTION 0
 #define CONTINUE_SEARCH 1
 #define EXCEPTION_NONCONTINUABLE 1u
