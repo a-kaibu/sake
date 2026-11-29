@@ -46,6 +46,7 @@ mod walk;
 pub use check::{BREAKS, facts};
 pub(crate) use check::{contracts, scope};
 use expr::*;
+use flow::call_path;
 use read::*;
 
 /// 条項の種類。
@@ -437,11 +438,11 @@ const STD_UNIQUE: [&str; 59] = [
     "pop_first", "pop_last",
 ];
 
-/// 標準ライブラリの、書き換えられる参照を貸すだけのメソッド。`get_or_insert` は空きなら初めの値を
-/// 入れてから貸す (入れることは貸す先を用意することで、貸す関数の中の書き込みとは数えない)。
 /// 貸すメソッドのうち、空きなら初めの値を入れるもの (貸す関数の外では書き込みと数える)。
 pub(super) const STD_FILLS: [&str; 2] = ["get_or_insert", "get_or_insert_with"];
 
+/// 標準ライブラリの、書き換えられる参照を貸すだけのメソッド。`get_or_insert` は空きなら初めの値を
+/// 入れてから貸す (入れることは貸す先を用意することで、貸す関数の中の書き込みとは数えない)。
 pub(super) const STD_LENDS: [&str; 13] = [
     "get_or_insert", "get_or_insert_with", "get_mut", "iter_mut", "values_mut", "last_mut", "first_mut", "as_mut", "as_mut_slice", "chunks_mut",
     "split_at_mut", "borrow_mut", "try_borrow_mut",
