@@ -109,3 +109,6 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.proc-macro2]
 opt-level = 2
+# 契約の解析 (kome の kome-contract に移した) も壊し方ごとに全ての関数を読み直す。
+[profile.test.package.kome-contract]
+opt-level = 2
