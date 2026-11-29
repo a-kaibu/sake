@@ -38,51 +38,94 @@ pub struct Handles {
 }
 
 impl Handles {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 0 から 3 (下位 2 ビットを除いて 0) なら `None`
+    /// - 後: 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字
     fn index(handle: Handle) -> Option<usize> {
         usize::try_from(handle.0 >> 2).ok()?.checked_sub(1)
     }
 
     /// 登録して、ハンドルの数値を返す。数値を表せなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 数値を表せなければ `None` で何も変えない
+    /// - 後: 後から空いた添字を先に使って `object` を登録し、その 4 の倍数の数値を返す @test(handles_follow_the_map_model)
+    /// - 変える: self.free, self.slots
+    /// - 失敗: 何も変えない @test(handles_follow_the_map_model)
     pub fn insert(&mut self, object: Object) -> Option<Handle> {
-        let index = match self.free.pop() {
-            Some(index) => index,
-            None => {
-                self.slots.push(None);
-                self.slots.len().checked_sub(1)?
-            }
-        };
+        // 数値と置く欄を先に確かめ、表せなければ何も変えない。
+        let reused = self.free.last().copied();
+        let index = reused.unwrap_or(self.slots.len());
         let value = u32::try_from(index).ok()?.checked_add(1)?.checked_mul(4)?;
-        *self.slots.get_mut(index)? = Some(object);
+        match reused {
+            Some(index) => {
+                let slot = self.slots.get_mut(index)?;
+                *slot = Some(object);
+                self.free.pop();
+            }
+            None => self.slots.push(Some(object)),
+        }
         Some(Handle(value))
     }
 
     /// ハンドルが指すもの。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 開いていない数値なら `None`
+    /// - 後: 数値 (下位 2 ビットは無視) が指すもの @test(handles_follow_the_map_model)
     #[must_use]
     pub fn get(&self, handle: Handle) -> Option<Object> {
         self.slots.get(Handles::index(handle)?).copied().flatten()
     }
 
     /// ハンドルを閉じて、指していたものを返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 開いていない数値なら `None` で何も変えない
+    /// - 後: ハンドルを閉じ、その添字を空きに足して、指していたものを返す @test(handles_follow_the_map_model)
+    /// - 変える: self.free, self.slots
+    /// - 失敗: 何も変えない @test(handles_follow_the_map_model)
     pub fn remove(&mut self, handle: Handle) -> Option<Object> {
         let index = Handles::index(handle)?;
-        let object = self.slots.get_mut(index)?.take()?;
-        self.free.push(index);
+        // 開いていることを先に確かめ、閉じた数値なら何も変えない。
+        let object = self.slots.get(index).copied().flatten()?;
+        if let Some(slot) = self.slots.get_mut(index) {
+            *slot = None;
+            self.free.push(index);
+        }
         Some(object)
     }
 
     /// 全てのハンドルを閉じる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 全てのハンドルを閉じ、空きも忘れる (次の数値は 4 から) @test(handles_follow_the_map_model)
+    /// - 変える: self.free, self.slots
     pub fn clear(&mut self) {
         self.slots.clear();
         self.free.clear();
     }
 
     /// 開いているハンドルの数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 開いているハンドルの数 @test(handles_follow_the_map_model)
     #[must_use]
     pub fn len(&self) -> usize {
         self.slots.iter().flatten().count()
     }
 
     /// 一つも開いていないか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 一つも開いていないか @test(handles_follow_the_map_model)
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.len() == 0

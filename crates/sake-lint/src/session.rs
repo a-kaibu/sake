@@ -40,7 +40,7 @@ pub fn session_surface(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 接続が互換層の表を見せる。
 pub(crate) fn exposed_windows(repo: &mut Repo) {
-    repo.edit(SESSION_RS, |text| text.replace("    /// 実行の状態。\n    #[must_use]\n    pub fn status(", "    /// 互換層。\n    pub fn windows(&self) -> &Windows {\n        &self.win\n    }\n\n    /// 実行の状態。\n    #[must_use]\n    pub fn status("));
+    repo.edit(SESSION_RS, |text| text.replace("    #[must_use]\n    pub fn status(", "    /// 互換層。\n    pub fn windows(&self) -> &Windows {\n        &self.win\n    }\n\n    #[must_use]\n    pub fn status("));
 }
 
 /// 自己試験: 実行統括が crate の外へ出る。

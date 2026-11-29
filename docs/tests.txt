@@ -188,6 +188,7 @@ sake::gui gui::regions_are_pixel_sets
 sake::gui gui::the_gui_scenario_matches_windows
 sake::gui gui::the_host_sees_what_the_guest_reads
 sake::gui gui::without_a_speaker_only_the_sound_lines_differ
+sake::handles handles::handles_follow_the_map_model
 sake::headless a_denied_read_fails_inside_the_guest
 sake::headless a_memory_limit_ends_the_guest_with_an_access_violation
 sake::headless a_process_exit_cancels_a_pending_read

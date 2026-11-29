@@ -17,7 +17,16 @@ pub(super) fn field_type(ty: &syn::Type) -> String {
 
 pub(super) fn last_name(ty: &syn::Type) -> String {
     match ty {
-        syn::Type::Path(path) => path.path.segments.last().map(|segment| segment.ident.to_string()).unwrap_or_default(),
+        syn::Type::Path(path) => {
+            let Some(segment) = path.path.segments.last() else { return String::new() };
+            // `Box<T>` などの指すだけの入れ物は、メソッドの呼び出しが中の `T` へ届く。
+            let pointer = ["Box", "Rc", "Arc"].contains(&segment.ident.to_string().as_str());
+            if let (true, syn::PathArguments::AngleBracketed(args)) = (pointer, &segment.arguments)
+                && let Some(syn::GenericArgument::Type(inner)) = args.args.first() {
+                    return last_name(inner);
+                }
+            segment.ident.to_string()
+        }
         syn::Type::Reference(reference) => last_name(&reference.elem),
         syn::Type::Paren(paren) => last_name(&paren.elem),
         syn::Type::Group(group) => last_name(&group.elem),

@@ -300,7 +300,7 @@ pub(super) fn into_overflow(e: &mut Emit, next: u32) {
 /// # 契約
 /// - 前: なし
 /// - 後: 分岐の行き先 `target` の局所変数 (間接なら命令の前の状態から読む) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+/// - 変える: e.code, e.depth, e.max_temp, e.next_temp
 fn target_of(e: &mut Emit, target: Target, eip: u32) -> Local {
     match target {
         Target::Direct(addr) => {

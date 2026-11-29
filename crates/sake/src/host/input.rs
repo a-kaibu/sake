@@ -102,35 +102,64 @@ pub struct Pending(VecDeque<(Instant, InputEvent)>);
 
 impl Pending {
     /// 時刻 `at` に届く入力を足す (同じ時刻のものは足した順)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 時刻 `at` の入力を、同じ時刻のものの後ろ (足した順) に足す @test(recorded_input_replays_the_same)
+    /// - 変える: self
     pub fn add(&mut self, at: Instant, event: InputEvent) {
         let index = self.0.partition_point(|(due, _)| *due <= at);
         self.0.insert(index, (at, event));
     }
 
     /// 時刻 `now` までに届いた一番早い入力を取り出す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 時刻 `now` までに届いた入力が無ければ `None` で何も変えない
+    /// - 後: 時刻 `now` までに届いた一番早い入力を取り出す @test(recorded_input_replays_the_same)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(a_host_without_input_gives_the_golden_run)
     pub fn take(&mut self, now: Instant) -> Option<InputEvent> {
-        if self.0.front().is_some_and(|(due, _)| *due <= now) { self.0.pop_front().map(|(_, event)| event) } else { None }
+        self.0.pop_front_if(|(due, _)| *due <= now).map(|(_, event)| event)
     }
 
     /// 次の入力が届く時刻。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 入力が無ければ `None`
+    /// - 後: 次の入力が届く時刻 @test(recorded_input_replays_the_same)
     #[must_use]
     pub fn next_due(&self) -> Option<Instant> {
         self.0.front().map(|(due, _)| *due)
     }
 
     /// まだ届けていない入力の数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: まだ届けていない入力の数 @test(recorded_input_replays_the_same)
     #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
     /// まだ届けていない入力が無いか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: まだ届けていない入力が無いか @test(recorded_input_replays_the_same)
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// 届く順の入力。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 届く順 (時刻の順、同じ時刻は足した順) の入力 @test(recorded_input_replays_the_same)
     pub fn iter(&self) -> impl Iterator<Item = &(Instant, InputEvent)> {
         self.0.iter()
     }
@@ -139,7 +168,19 @@ impl Pending {
 /// 入力の機器。
 pub trait Input {
     /// 時刻 `now` までに届いた出来事を、届いた順に一つ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 時刻 `now` までに届いた出来事が無ければ `None`
+    /// - 後: 時刻 `now` までに届いた出来事を、届いた順に一つ取り出す @test(the_input_scenario_matches_windows)
+    /// - 変える: self
     fn input(&mut self, now: Instant) -> Option<InputEvent>;
     /// 次の出来事が届く時刻が分かっていれば、その時刻。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 次の出来事が届く時刻が分からなければ `None`
+    /// - 後: 次の出来事が届く時刻 @test(the_input_scenario_matches_windows)
+    /// - 変える: self
     fn next_input(&mut self) -> Option<Instant>;
 }

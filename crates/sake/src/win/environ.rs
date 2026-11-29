@@ -35,11 +35,22 @@ pub(super) struct Environment {
 }
 
 /// 比べるための名前 (ASCII の英字を大文字に)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ASCII の英字を大文字にした名前
 fn key(name: &[u8]) -> Vec<u8> {
     name.to_ascii_uppercase()
 }
 
 /// `addr` の 0 で終わる文字。読めなければ例外、長すぎれば `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `addr` の 0 で終わる文字。長すぎれば `None`、読めなければ access violation を上げる答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn read_text(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<Option<Vec<u8>>, Reply>, End> {
     match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), MAX_TEXT.saturating_add(1)))? {
         Ok(text) => Ok(Ok(text)),
@@ -47,6 +58,12 @@ fn read_text(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Resu
     }
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 名前が長すぎる、または値の長さを表せなければ `End`
+/// - 後: 無い変数は ENVVAR_NOT_FOUND で 0。収まらなければ何も書かず 0 を含めた要る大きさ。収まれば 0 で終えて書き長さを返す。読み書きできなければ例外
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
 fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, buffer, size]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetEnvironmentVariableA";
     let name = match read_text(win, env, at, name)? {
@@ -70,6 +87,12 @@ fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
     Ok(Reply::Return(length))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 名前か値が長すぎれば `End`
+/// - 後: 空の名前か先頭の後に = のある名前は INVALID_PARAMETER。値の指し先が 0 なら消す。そうでなければ値を入れる (既にある変数は元の綴りを保つ)。読めなければ例外
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
 fn set_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, value]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SetEnvironmentVariableA";
     let name = match read_text(win, env, at, name)? {
@@ -97,6 +120,12 @@ fn set_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
     Ok(Reply::Return(TRUE))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: 長さを表せない、または写しを書けなければ `End`
+/// - 後: 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 区画を確定した後で書けずに止まる
 fn get_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
     let mut block = Vec::new();
     for (name, value) in win.environment.vars.values() {
@@ -121,6 +150,12 @@ fn get_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, at: At, []: [
     Ok(Reply::Return(base.get()))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: GetEnvironmentStringsA の返していない指し先、または外せなければ `End`
+/// - 後: 写しの区画を外して TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
 fn free_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, _: At, [block]: [u32; 1]) -> Result<Reply, End> {
     let Some(len) = win.environment.blocks.remove(&block) else {
         return Err(unsupported("FreeEnvironmentStringsA", "GetEnvironmentStringsA の返していない指し先"));

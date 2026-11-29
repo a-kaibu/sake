@@ -44,11 +44,21 @@ pub static INTERFACES: [&Interface; 5] = [
 ];
 
 /// インターフェイスの番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 表に無いインターフェイスなら `None`
+/// - 後: インターフェイスの表の中の番号 (同じ静的な値かで比べる) @test(the_ddraw_scenario_matches_windows)
 pub fn index_of(interface: &'static Interface) -> Option<usize> {
     INTERFACES.iter().position(|known| core::ptr::eq(*known, interface))
 }
 
 /// 実装した方法。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 番号か欄が表の外、または実装していない欄なら `None`
+/// - 後: インターフェイス `interface` の欄 `slot` の実装 @test(the_ddraw_scenario_matches_windows)
 pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
     match INTERFACES.get(interface)?.slots.get(slot)? {
         Slot::Api(api) => Some(api),
@@ -72,6 +82,13 @@ pub struct Com {
 
 impl Windows {
     /// COM の領域から `len` バイト (16 の倍数に切り上げる) を確保する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 大きさがあふれる、確保の粒度より大きい、または区画の終わりを表せなければ `End`。空きが無い・確定できなければ `Ok(Err(資源))`
+    /// - 後: 今の領域に収まればそこから、収まらなければ新しい粒度の領域を確定してその先頭から、16 の倍数に切り上げた `len` バイトの番地
+    /// - 変える: env, self.com
+    /// - 失敗: 変えうる env — 新しい領域を確定した後で止まる (領域は使われずに残る)
     fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
         let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
         if let Some((next, end)) = self.com.cursor
@@ -93,6 +110,13 @@ impl Windows {
     }
 
     /// インターフェイスの仮想関数の表を (無ければ置いて) 返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無いインターフェイス、境界の入口を作れない、大きさを表せない、または表を書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
+    /// - 後: インターフェイスの仮想関数の表の番地。無ければ各欄の入口 (実装か、無いことを知らせる入口) を並べて置き、覚える
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 入口や区画を作った後で止まる
     fn vtable(&mut self, env: &mut Env<'_>, interface: usize) -> Result<Result<u32, Resource>, End> {
         if let Some(addr) = self.com.vtables.get(&interface) {
             return Ok(Ok(*addr));
@@ -120,6 +144,13 @@ impl Windows {
     }
 
     /// `interface` のオブジェクトの区画を作り、その番地 (ゲストに渡すポインタ) を返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 表に無いインターフェイス、表を作れない、またはオブジェクトを書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
+    /// - 後: 空いた区画 (無ければ新しい区画) の先頭に仮想関数の表の番地を書き、残りを 0 にしてその番地を返す
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 区画を取り出した後で書けずに止まる
     pub(crate) fn com_new(&mut self, env: &mut Env<'_>, interface: &'static Interface) -> Result<Result<u32, Resource>, End> {
         let index = index_of(interface).ok_or(state("表に無いインターフェイス"))?;
         let vtable = match self.vtable(env, index)? {
@@ -142,6 +173,13 @@ impl Windows {
     }
 
     /// オブジェクトの区画を空ける (先頭の語を 0 にして、古いポインタからの呼び出しを捕まえる)。
+    ///
+    /// # 契約
+    /// - 前: `addr` は `com_new` が返して空けていない区画 @caller
+    /// - 拒む: 区画を 0 にできなければ `End` で何も覚えない
+    /// - 後: 区画の 16 バイトを 0 にして空きに足す
+    /// - 変える: env, self.com
+    /// - 失敗: 変えうる env — 書く途中で止まる
     pub(crate) fn com_free(&mut self, env: &mut Env<'_>, addr: u32) -> Result<(), End> {
         if env.mem(self.process, |mem| mem.write(Va::new(addr), &[0u8; 16]))?.is_err() {
             return Err(state("COM のオブジェクトを消せない"));

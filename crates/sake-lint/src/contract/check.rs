@@ -456,6 +456,18 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 範囲の外の crate から `use` した型 (`wasmi::Memory`) を、範囲の中の同じ名前の型 (`sake::Memory`) と
     // 取り違えると、そのメソッドを呼んでも変えると数えない。
     |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("        for slot in core::mem::take(&mut self.linked) {\n", "        let _ = self.memory.ty(&shared.store);\n        for slot in core::mem::take(&mut self.linked) {\n", 1)),
+    // 標準ライブラリの型のメソッド (`Vec::get`) を、範囲の中の同じ名前の `&mut self` のメソッドと取り違えて
+    // 書き込みと数えると、読むだけの欄を「変える」に書いても古いと言えない。
+    |repo| repo.edit("crates/sake-ssa/src/eval.rs", |text| text.replacen("/// - 変える: self.cursor, self.values\n", "/// - 変える: self.cursor, self.loaded, self.values\n", 1)),
+    // `Box<Inner>` の欄のメソッドは中の型 (`Inner`) のメソッドである。それを読まずに「変える」から外す。
+    |repo| repo.edit("crates/sake/src/session.rs", |text| text.replacen("    /// - 変える: self.inner\n    /// - 失敗: 何も変えない @test(inputs_are_refused_when_full_or_backwards)\n", "    /// - 失敗: 何も変えない @test(inputs_are_refused_when_full_or_backwards)\n", 1)),
+    // 欄の欄 (`self.shadow.regs.get(..)`) の型を見ずに、名前の同じ `&mut self` のメソッドと取り違えると、読むだけの
+    // 欄を「変える」に書いても古いと言えない。
+    |repo| repo.edit("crates/sake-wasm/src/emit.rs", |text| text.replacen("    /// - 変える: self.code\n    fn next_reg(", "    /// - 変える: self.code, self.shadow\n    fn next_reg(", 1)),
+    // `Box<[u8]>` の `get` (切れ端のメソッド) は読むだけである。
+    |repo| repo.edit("crates/sake/src/svc/audio.rs", |text| text.replacen("/// - 変える: out, self.len, self.read, self.underrun\n", "/// - 変える: out, self.bytes, self.len, self.read, self.underrun\n", 1)),
+    // 取り出す前に書いてから、何も取り出さずに `None` で抜ける。
+    |repo| repo.edit("crates/sake/src/host/input.rs", |text| text.replacen("        self.0.pop_front_if(", "        self.0.make_contiguous();\n        self.0.pop_front_if(", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

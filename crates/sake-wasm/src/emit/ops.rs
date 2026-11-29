@@ -48,7 +48,7 @@ impl Emit {
     /// # 契約
     /// - 前: なし
     /// - 後: 命令の前の状態から `place` の幅 `width` の値を読む命令を足し、値の局所変数を返す。メモリの読み出しが失敗したら Fault と `eip` で抜ける
-    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn read(&mut self, width: Width, place: Place, eip: u32) -> Local {
         match place {
             Place::Reg(reg) => {
@@ -65,7 +65,7 @@ impl Emit {
     /// # 契約
     /// - 前: なし
     /// - 後: 相手 `value` の値 (即値は定数) の局所変数を返す
-    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn value(&mut self, width: Width, value: Value, eip: u32) -> Local {
         match value {
             Value::Place(place) => self.read(width, place, eip),

@@ -65,7 +65,7 @@ impl Machine<'_> {
     /// - 前: なし
     /// - 拒む: 値の番号か作用の番号がブロックの外なら `Malformed`
     /// - 後: 決まる時が `time` 以下の値を、並べた順に計算する
-    /// - 変える: self.cursor, self.loaded, self.order, self.times, self.values
+    /// - 変える: self.cursor, self.values
     /// - 失敗: 変えうる self.cursor, self.values — 途中まで計算した値。eval_watched は Malformed を返すとき機械を捨てる
     fn compute(&mut self, time: u32) -> Result<(), Refused> {
         while let Some(&at) = self.order.get(self.cursor) {

@@ -403,13 +403,14 @@ pub struct Funcs {
 }
 
 /// 標準ライブラリの、受け手を変えるメソッド。
-const STD_UNIQUE: [&str; 54] = [
+const STD_UNIQUE: [&str; 59] = [
     "push", "push_back", "push_front", "pop", "pop_back", "pop_front", "insert", "remove", "clear", "extend", "extend_from_slice",
     "truncate", "retain", "retain_mut", "sort", "sort_by", "sort_by_key", "sort_unstable", "sort_unstable_by", "sort_unstable_by_key",
     "dedup", "drain", "append", "split_off", "swap", "swap_remove", "get_mut", "iter_mut", "values_mut", "last_mut", "first_mut",
     "entry", "take", "replace", "copy_from_slice", "clone_from_slice", "fill", "reverse", "rotate_left", "rotate_right", "resize",
     "reserve", "try_reserve", "try_reserve_exact", "reserve_exact", "shrink_to_fit", "as_mut", "as_mut_slice", "chunks_mut",
-    "split_at_mut", "as_mut_ptr", "get_or_insert", "get_or_insert_with", "make_contiguous",
+    "split_at_mut", "as_mut_ptr", "get_or_insert", "get_or_insert_with", "make_contiguous", "pop_if", "pop_front_if", "pop_back_if",
+    "pop_first", "pop_last",
 ];
 
 /// 標準ライブラリの、書き換えられる参照を貸すだけのメソッド。`get_or_insert` は空きなら初めの値を
@@ -420,9 +421,10 @@ const STD_LENDS: [&str; 13] = [
 ];
 
 /// 標準ライブラリと基本の型 (メソッドが受け手を変えるかは STD_UNIQUE で決める)。
-const STD_TYPES: [&str; 30] = [
+const STD_TYPES: [&str; 38] = [
     "Vec", "VecDeque", "String", "str", "BTreeMap", "BTreeSet", "HashMap", "HashSet", "BinaryHeap", "Option", "Result", "Box", "Rc",
     "Arc", "Cell", "RefCell", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "bool", "char",
+    "NonZero", "NonZeroU8", "NonZeroU16", "NonZeroU32", "NonZeroU64", "NonZeroUsize", "Duration", "Ordering",
 ];
 
 /// `&self` のままで中身を変えるメソッド (内側の可変性)。
@@ -437,7 +439,10 @@ const OTHER_FAILURES: [&str; 6] = ["Exhausted", "Refused", "Stale", "Foreign", "
 const PASS_THROUGH: [&str; 7] = ["map_err", "map", "ok_or", "ok_or_else", "inspect_err", "inspect", "or"];
 
 /// 標準ライブラリの、失敗したときは受け手を変えないと文書が約束するメソッド。
-const STD_STRONG: [&str; 3] = ["try_reserve", "try_reserve_exact", "try_insert"];
+/// 取り出すメソッド (`pop` など) は、`None` を返すとき何も取り出していない。
+const STD_STRONG: [&str; 11] = [
+    "try_reserve", "try_reserve_exact", "try_insert", "pop", "pop_front", "pop_back", "pop_if", "pop_front_if", "pop_back_if", "pop_first", "pop_last",
+];
 
 /// 本体の書き込みと、失敗の経路を調べる。
 struct Flow<'a> {

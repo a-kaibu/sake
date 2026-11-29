@@ -291,7 +291,7 @@ impl<'a> Flow<'a> {
                     None => {
                         if let Some(place) = receiver {
                             let shared = !self.unique_base(&place.base);
-                            let ty = self.type_of(&place);
+                            let ty = self.expr_type(&call.receiver).or_else(|| self.type_of(&place));
                             if self.changes_receiver(ty.as_deref(), &method, shared) {
                                 if shared { self.write_interior(place) } else { self.write(place) }
                             }

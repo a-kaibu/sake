@@ -180,6 +180,10 @@ impl<H: Host + 'static, X: Executor> core::fmt::Debug for Session<H, X> {
 
 impl<H: Host + 'static, X: Executor> Session<H, X> {
     /// 実行ファイル `exe` を `host` の上で起動する。命令は `executor` で実行する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 起動できれば動いている対話。起動で止まれば、その終わり方とホスト @test(the_headless_scenario_through_a_session_matches_windows)
     pub fn start(host: H, executor: X, exe: &[u8], options: Options, flow: Flow) -> Started<H, X> {
         match Runtime::launch(host, executor, crate::run::Program::exe(exe), options, Delivery::Hold(flow.outputs)) {
             Ok((runtime, win)) => Started::Running(Session { inner: Box::new(Inner { runtime, win }), flow }),
@@ -188,6 +192,11 @@ impl<H: Host + 'static, X: Executor> Session<H, X> {
     }
 
     /// `slice` の区切りまで実行を進める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `slice` の区切りまで進め、区切りで止まれば対話を返し、終われば止めて (出している要求を取り消して) その終わり方 @test(any_slicing_runs_the_same)
+    /// - 順序: 終わったときは、止める処理 (取消と回収) をしてから終わり方を返す @test(a_step_limit_anywhere_returns_every_host_file)
     pub fn advance(mut self, slice: Slice) -> Advanced<H, X> {
         let Inner { runtime, win } = &mut *self.inner;
         match runtime.pump(win, slice) {
@@ -200,6 +209,11 @@ impl<H: Host + 'static, X: Executor> Session<H, X> {
     }
 
     /// 実行を止める ([`End::Cancelled`])。ホストへ出している要求には取消を求める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `End::Cancelled` で止め、ホストへ出している要求に取消を求め、その時点までの状態を返す @test(cancelling_ends_with_the_state_so_far)
+    /// - 順序: 取消を求めてから回収する @test(cancelling_anywhere_returns_every_host_file)
     #[must_use]
     pub fn cancel(self) -> Ended<H> {
         let Inner { runtime, mut win } = *self.inner;
@@ -211,6 +225,13 @@ impl<H: Host + 'static, X: Executor> Session<H, X> {
     /// # Errors
     ///
     /// 積んだ入力が上限に達しているか、前に渡した入力より早い時刻。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 積んだ入力が上限に達していれば `Full`、前に渡した入力より早ければ `Backwards` で、どちらも何も変えない
+    /// - 後: 入力を時刻 `at` とともに積む (過ぎた時刻なら次に進めたときに渡す) @test(session_inputs_match_host_inputs)
+    /// - 変える: self.inner
+    /// - 失敗: 何も変えない @test(inputs_are_refused_when_full_or_backwards)
     pub fn input(&mut self, at: Instant, event: InputEvent) -> Result<(), Refused> {
         let (queued, last) = self.inner.runtime.queued_inputs();
         if queued >= self.flow.inputs.get() {
@@ -226,11 +247,21 @@ impl<H: Host + 'static, X: Executor> Session<H, X> {
     }
 
     /// 出力を出た順に一つ取り出す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 出力が無ければ `None`
+    /// - 後: 出力を出た順に一つ取り出す @test(the_headless_scenario_through_a_session_matches_windows)
+    /// - 変える: self.inner
     pub fn output(&mut self) -> Option<Output> {
         self.inner.runtime.take_output()
     }
 
     /// 実行の状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行した命令の数、仮想の時刻、積んだ入力と出力の数、出している要求の数 @test(a_full_backlog_holds_the_guest_until_drained)
     #[must_use]
     pub fn status(&self) -> Status {
         let (steps, time, requests) = self.inner.runtime.progress();
@@ -239,12 +270,21 @@ impl<H: Host + 'static, X: Executor> Session<H, X> {
     }
 
     /// ホスト (記憶域・時計・コンソール)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ホスト @test(the_headless_scenario_through_a_session_matches_windows)
     #[must_use]
     pub fn host(&self) -> &H {
         self.inner.runtime.host()
     }
 
     /// ホスト。[`Wait::Return`] で返った後に、仮想の時計を進めるときなどに使う。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 書き換えられるホスト @test(the_headless_scenario_through_a_session_matches_windows)
+    /// - 変える: self.inner
     pub fn host_mut(&mut self) -> &mut H {
         self.inner.runtime.host_mut()
     }
