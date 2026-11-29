@@ -226,9 +226,14 @@ pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
 #[must_use]
 pub fn rop3(code: u8, p: u32, s: u32, d: u32) -> u32 {
     let pick = |set: bool, value: u32| if set { value } else { !value };
-    (0u8..8)
-        .filter(|index| (code >> index) & 1 != 0)
-        .fold(0, |result, index| result | (pick(index & 4 != 0, p) & pick(index & 2 != 0, s) & pick(index & 1 != 0, d)))
+    // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
+    let mut result = 0;
+    for index in 0u8..8 {
+        if (code >> index) & 1 != 0 {
+            result |= pick(index & 4 != 0, p) & pick(index & 2 != 0, s) & pick(index & 1 != 0, d);
+        }
+    }
+    result
 }
 
 /// ROP の番号が転送元を使うか。

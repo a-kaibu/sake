@@ -83,7 +83,7 @@ impl Windows {
         };
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: args.get(..count).ok_or(state("引数の数"))? };
-        let reply = (spec.call)(self, env, &call)?;
+        let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)
     }
 
@@ -201,9 +201,10 @@ impl Windows {
     pub fn io_settled(&mut self, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
         let thread = *self.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
         let process = self.process;
-        let entry = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        let eip = entry.cpu.eip;
-        let Some((Pending::Transfer { direction, file, count, error, fault, settled, io: _ }, _)) = &mut entry.pending else {
+        // 待ちの欄を借りたまま枝を進めると Flux が止まるので、待ちを写してから書き、最後に一度だけ借りて置き直す。
+        let entry = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
+        let (eip, pending) = (entry.cpu.eip, entry.pending);
+        let Some((Pending::Transfer { io: waited, direction, file, count, error: _, fault: kept, settled: _ }, frame)) = pending else {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
         };
         let (transferred, failure) = match outcome {
@@ -222,13 +223,13 @@ impl Windows {
             },
         };
         let mut done = u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?;
-        *error = failure;
-        if let Direction::Read { buffer } = *direction
+        let mut error = failure;
+        if let Direction::Read { buffer } = direction
             && failure.is_none()
         {
             let bytes = data.get(..crate::guest::host_len(done)).ok_or(state("転送量より短い内容"))?;
             let buffer_written = {
-                let mut memory = Memory::new(env.kernel, process, env.backings);
+                let mut memory = Memory::new(env.kernel, process, env.backings, env.region);
                 let written = memory.write(buffer, bytes);
                 if let Some(broken) = memory.broken() {
                     return Err(End::Broken(Broken::Memory(broken)));
@@ -236,28 +237,26 @@ impl Windows {
                 written
             };
             if buffer_written.is_err() {
-                *error = Some(WinError::NOACCESS);
-                done = 0;
+                error = Some(WinError::NOACCESS);
             }
         }
         if error.is_some() {
             done = 0;
         }
         let count_written = {
-            let mut memory = Memory::new(env.kernel, process, env.backings);
-            let written = memory.write_u32(*count, done);
+            let mut memory = Memory::new(env.kernel, process, env.backings, env.region);
+            let written = memory.write_u32(count, done);
             if let Some(broken) = memory.broken() {
                 return Err(End::Broken(Broken::Memory(broken)));
             }
             written
         };
-        if let Err(memory_fault) = count_written {
-            *fault = Some(access_violation(eip, memory_fault));
-        }
-        *settled = true;
-        if let Some(key) = *file {
-            let wrote = matches!(direction, Direction::Write);
-            self.files.end(key, u64::from(done), wrote, env.host);
+        let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
+        // 待ちは写せる値なので、書き換えた全体を置き直す。
+        let entry = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+        entry.pending = Some((Pending::Transfer { io: waited, direction, file, count, error, fault: fault.or(kept), settled: true }, frame));
+        if let Some(key) = file {
+            self.files.end(key, u64::from(done), matches!(direction, Direction::Write), env.host);
         }
         Ok(())
     }

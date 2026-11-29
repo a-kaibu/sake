@@ -15,10 +15,10 @@ use proptest::prelude::*;
 use sake_cpu::exec::{Bus, MemFault, run};
 use sake_cpu::Cpu;
 use sake_wasm::abi::{TLB_NEVER, TLB_SLOTS};
-use sake_wasm::dispatch::{Backing, Engine, Fast, FastTable, Generation, Limits, PAGE_BITS, Space};
-use sake_wasm::region::Region;
+use sake_wasm::dispatch::{Backing, Fast, FastTable, Generation, Limits, PAGE_BITS, Space};
+use sake_wasm::region::{Region, RegionSource};
 
-use super::harness::{CODE, Case, DATA, Jit, Ram, Wasmi, case, eager};
+use super::harness::{CODE, Case, DATA, Jit, Ram, case, eager};
 
 /// 試験のメモリの終わり。
 const END: u32 = sake_harness::END;
@@ -49,7 +49,7 @@ impl FastTable for Table {
 /// 領域から写して使う (書き込みなら写し戻す)。
 struct FastRam {
     ram: Ram,
-    region: Box<dyn Region>,
+    region: sake_wasmi::WasmiRegion,
     kept: Kept,
     /// 遅い経路へ来た 1・2・4 バイトの読み書きの数と、そのうちの書き込みの数。
     words: u64,
@@ -77,7 +77,7 @@ fn pages(addr: u32, len: usize) -> impl Iterator<Item = u32> {
 }
 
 impl FastRam {
-    fn new(ram: Ram, mut region: Box<dyn Region>, kept: Kept) -> FastRam {
+    fn new(ram: Ram, mut region: sake_wasmi::WasmiRegion, kept: Kept) -> FastRam {
         region.reserve(u64::try_from(ram.bytes.len()).unwrap()).unwrap();
         assert!(region.write(0, &ram.bytes));
         FastRam { ram, region, kept, words: 0, stores: 0 }
@@ -241,7 +241,7 @@ fn compare_counts(seed: u64, mut case: Case, space: u64, translator: &mut Jit, k
         },
     };
     let expected = run(&mut cpu, &mut counted, case.gate, case.budget);
-    let region = <Wasmi as Engine<FastRam>>::region(translator.engine_mut());
+    let region = translator.engine_mut().region();
     let mut fast = FastRam::new(case.ram, region, kept.take().unwrap_or_else(Kept::new));
     let mut got_cpu: Cpu = case.cpu;
     let got = translator.run(&mut got_cpu, &mut fast, case.gate, case.budget).map_err(|error| format!("種 {seed}: {error:?}"))?;

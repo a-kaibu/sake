@@ -18,6 +18,9 @@ pub trait Executor {
     /// - 変える: self
     fn begin(&mut self);
 
+    /// 実行器が作るゲストのメモリの内容の領域 (翻訳したブロックが直に読み書きできる記憶の中)。
+    type Region: Region;
+
     /// 新しい実行のゲストのメモリの内容を置く領域 ([`Region`])。翻訳したブロックが直に読み書きできる
     /// 所に置く。`begin` の後に一度呼ぶ。
     ///
@@ -25,7 +28,7 @@ pub trait Executor {
     /// - 前: `begin` の後に一度呼ぶ @caller
     /// - 後: 新しい実行のゲストのメモリの内容を置く、翻訳したブロックが直に読み書きできる領域 @test(the_headless_scenario_translated_matches_windows)
     /// - 変える: self
-    fn region(&mut self) -> Box<dyn Region>;
+    fn region(&mut self) -> Self::Region;
 
     /// `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進める。
     ///
@@ -47,10 +50,12 @@ pub trait Executor {
 pub struct Reference;
 
 impl Executor for Reference {
+    type Region = VecRegion;
+
     fn begin(&mut self) {}
 
-    fn region(&mut self) -> Box<dyn Region> {
-        Box::new(VecRegion::default())
+    fn region(&mut self) -> VecRegion {
+        VecRegion::default()
     }
 
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
@@ -60,14 +65,16 @@ impl Executor for Reference {
 
 impl<E, M> Executor for sake_wasm::dispatch::Translator<E, M>
 where
-    E: for<'a> sake_wasm::dispatch::Engine<Memory<'a>, Module = M>,
+    E: sake_wasm::dispatch::Engine<Module = M>,
 {
+    type Region = E::Region;
+
     fn begin(&mut self) {
         self.forget::<Memory<'_>>();
     }
 
-    fn region(&mut self) -> Box<dyn Region> {
-        <E as sake_wasm::dispatch::Engine<Memory<'_>>>::region(self.engine_mut())
+    fn region(&mut self) -> E::Region {
+        self.engine_mut().region()
     }
 
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
@@ -84,11 +91,13 @@ where
 
 /// 借りた実行器も実行器である ([`super::run_with`] は呼び出し側の実行器を借りる)。
 impl<E: Executor + ?Sized> Executor for &mut E {
+    type Region = E::Region;
+
     fn begin(&mut self) {
         (**self).begin();
     }
 
-    fn region(&mut self) -> Box<dyn Region> {
+    fn region(&mut self) -> E::Region {
         (**self).region()
     }
 

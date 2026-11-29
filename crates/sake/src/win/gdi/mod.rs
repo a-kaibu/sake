@@ -82,7 +82,7 @@ pub enum Surface {
 }
 
 /// DC の状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Dc {
     /// 描く先。
     pub surface: Surface,
@@ -96,6 +96,13 @@ pub struct Dc {
     pub clip: Option<Region>,
     /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
     pub system: Option<Region>,
+}
+
+/// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
+impl Clone for Dc {
+    fn clone(&self) -> Dc {
+        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone() }
+    }
 }
 
 impl Dc {

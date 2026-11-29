@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 
 use sake_wasm::abi::{self, Running, Stored};
 use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
-use sake_wasm::region::{Region, VecRegion};
+use sake_wasm::region::{RegionSource, VecRegion};
 
 use crate::imports;
 
@@ -208,7 +208,16 @@ impl Drop for JsEngine {
     }
 }
 
-impl<B: Backing> Engine<B> for JsEngine {
+impl RegionSource for JsEngine {
+    type Region = VecRegion;
+
+    /// sake_node.wasm の線形メモリの中 (ブロックは同じ線形メモリを `env.guest` として import する)。
+    fn region(&mut self) -> VecRegion {
+        VecRegion::default()
+    }
+}
+
+impl Engine for JsEngine {
     type Module = i32;
     type Error = &'static str;
 
@@ -232,11 +241,6 @@ impl<B: Backing> Engine<B> for JsEngine {
         self.held
     }
 
-    /// sake_node.wasm の線形メモリの中 (ブロックは同じ線形メモリを `env.guest` として import する)。
-    fn region(&mut self) -> Box<dyn Region> {
-        Box::new(VecRegion::default())
-    }
-
     fn link(&mut self, start: u32, module: &i32) -> Result<(), &'static str> {
         if imports::link(*module, abi::link_slot(start), start) < 0 {
             return Err("V8 がブロックをつなぎの表に置けなかった");
@@ -248,7 +252,7 @@ impl<B: Backing> Engine<B> for JsEngine {
         imports::unlink();
     }
 
-    fn call(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, &'static str> {
+    fn call<B: Backing>(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, &'static str> {
         let mut state = imports::State(abi::encode(cpu, bases(bus)?));
         FAULT.with(|cell| cell.set(None));
         UNLINKED.with(|cell| cell.set(false));

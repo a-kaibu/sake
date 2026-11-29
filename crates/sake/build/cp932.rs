@@ -152,13 +152,11 @@ fn read(golden: &str) -> Result<Table, String> {
         if strict != NO_UNICODE_TRANSLATION {
             return Err(format!("alone.{lead:02x}: フラグ付きが {strict}"));
         }
-        match units(loose)?.as_deref() {
-            Some([unit]) => {
-                alone_loose.push(*unit);
-                alone_by_lead.insert(lead, *unit);
-            }
-            _ => return Err(format!("alone.{lead:02x}: フラグ無しが一文字でない")),
-        }
+        // 切れ端の型紙 (`Some([unit])`) と配列への `try_from` は Flux が扱えないので、長さと要素を別に見る。
+        let list = units(loose)?.unwrap_or_default();
+        let (1, Some(&unit)) = (list.len(), list.first()) else { return Err(format!("alone.{lead:02x}: フラグ無しが一文字でない")) };
+        alone_loose.push(unit);
+        alone_by_lead.insert(lead, unit);
     }
     // 続きのバイトを 1 バイトの列として読み直した結果 (組の 2 バイト目なので、先頭のバイトなら一つで終わる列)。
     let loose_one = |byte: u8| -> Result<u16, String> {
@@ -276,10 +274,9 @@ fn read_composite(golden: &str, single: &[Single; 256], pairs: &[(u8, [Pair; 256
         if flag != "02" && flag != "0a" {
             return Err(format!("MB_COMPOSITE でないフラグが変換を変えた: {line}"));
         }
-        let parts = match units(result)?.as_deref() {
-            Some([first, second]) => [*first, *second],
-            _ => return Err(format!("二つの文字に分かれていない: {line}")),
-        };
+        let list = units(result)?.unwrap_or_default();
+        let (2, Some(&first), Some(&second)) = (list.len(), list.first(), list.get(1)) else { return Err(format!("二つの文字に分かれていない: {line}")) };
+        let parts = [first, second];
         by_flag.entry(flag).or_default().insert(decoded(code)?, parts);
     }
     let plain = by_flag.get("02").cloned().unwrap_or_default();

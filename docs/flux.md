@@ -1,0 +1,31 @@
+# 篩型 (Flux)
+
+製品の crate (sake、sake-cpu、sake-crt、sake-node、sake-ssa、sake-wasm、sake-wasmi) は全て
+`[package.metadata.flux] enabled = true` を持ち、`scripts/ci/flux.sh` が CI で `cargo flux` を走らせる。
+sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、検査を外す属性が
+`docs/exceptions.toml` の例外だけなこと、Flux が確かめられない trait object の持ち主
+(`Box<dyn ..>`、`Rc<dyn ..>`、`Arc<dyn ..>`) と、組の欄を持つ構造体の導いた `Clone` (Copy でない) を
+持たないことを照合する。
+
+## Flux が扱えない書き方
+
+固定した版の Flux は、次の書き方で内部の誤り (ICE) を出すか、正しいのに拒む。同じ意味の別の書き方に
+してある。CI の `cargo flux` が落ちるので、同じ書き方を戻せば見つかる。
+
+| 書き方 | 代わり |
+| --- | --- |
+| `Box<T>` から `Box<dyn Trait>` への変換 | 持ち主は具体的な型 (実行器の関連型 `Executor::Region`)、渡すときは借り (`&mut dyn Region`) |
+| trait object の呼び出しの結果へ `Result::is_err` | `match` で `Ok`・`Err` を見る |
+| 引数に生の関数の型 (`for<'a> fn(..)`) を持つ欄のある構造体の、他の欄を読む | 関数を名前のある型 (`Handler`) に包む |
+| 総称の trait の上の、全ての寿命についての境界 (`for<'a> Engine<Memory<'a>>`) を通した関連型 | 寿命を持つ型をメソッドの総称へ移す (`fn call<B: Backing>`) |
+| 閉包で選ぶ繰り返し (`filter`、`min_by_key`、`take_while`) を続けたもの | `for` で数える・集める、集めてから `retain` で残す。条件を一つの閉包にまとめた `any` は通る |
+| 切れ端の型紙 (`[first, tail @ ..]`、`Some([unit])`) | `split_first`、`first`・`get` で位置を読む |
+| `windows(n)` の幅を `!v.is_empty()` で確かめる | 幅を変数にして `width > 0` で比べる |
+| 組の欄 (`(i32, i32)`) を持つ型の導いた `Clone` | 写せる欄は写して作る `Clone` の実装 |
+| 借りた欄を `match` で読みながら、同じ欄へ書く | 先に `let owner = section.owner;` で写す |
+| 写せる値の待ちを `&mut` で型紙に分けて、枝を進めた後で書く | 写して書き換えた全体を置き直す |
+| `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let stack = win.default_stack;` |
+| 箱の中身を `*self.inner` で分ける | `let Session { inner, .. } = self;` で取り出してから分ける |
+| `(1 << BITS) - 1` を式の中で | 名前のある定数 (`PAGE_LAST`) |
+| 閉包の中で `?` を続ける (`env.mem(.., \|mem\| { ..?; ..? })`) | 名前のある関数 (`push_frame`) を閉包から呼ぶ |
+| 借りたオブジェクトの型紙の枝の中から `return` で抜ける | 枝で止める理由 (`Option<End>`) を決め、`match` の後で抜ける |

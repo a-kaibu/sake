@@ -20,7 +20,7 @@ use sake_cpu::exec::MemFault;
 use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, STATE_LEN, Stored};
 use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
 use sake_wasm::helpers::{self, BadCall};
-use sake_wasm::region::{Region, RegionFull};
+use sake_wasm::region::{Region, RegionFull, RegionSource};
 pub use wasmi::Instance;
 use wasmi::{Caller, Error, FuncType, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedResumableCall, Val, ValType};
 
@@ -108,8 +108,8 @@ const WASM_PAGE: u64 = 1 << 16;
 const TABLE_BYTES: usize = abi::TLB_WORDS * 4;
 const _: () = assert!(TABLE_BYTES <= 1 << 16, "表の写しは領域の前に収める (REGION_AT)");
 
-/// [`Shared`] の中の領域 ([`Region`])。
-struct WasmiRegion {
+/// wasmi の実行器の Store の中の領域 ([`Region`])。
+pub struct WasmiRegion {
     shared: Rc<RefCell<Shared>>,
 }
 
@@ -483,7 +483,15 @@ struct Out {
     unlinked: bool,
 }
 
-impl<B: Backing> Engine<B> for Wasmi {
+impl RegionSource for Wasmi {
+    type Region = WasmiRegion;
+
+    fn region(&mut self) -> WasmiRegion {
+        WasmiRegion { shared: Rc::clone(&self.shared) }
+    }
+}
+
+impl Engine for Wasmi {
     type Module = Instance;
     type Error = Failure;
 
@@ -510,10 +518,6 @@ impl<B: Backing> Engine<B> for Wasmi {
         self.held
     }
 
-    fn region(&mut self) -> Box<dyn Region> {
-        Box::new(WasmiRegion { shared: Rc::clone(&self.shared) })
-    }
-
     fn link(&mut self, start: u32, module: &Instance) -> Result<(), Failure> {
         let slot = abi::link_slot(start);
         self.state_write(LINK_TAGS.saturating_add(slot.saturating_mul(4)), &start.to_le_bytes())?;
@@ -533,7 +537,7 @@ impl<B: Backing> Engine<B> for Wasmi {
         }
     }
 
-    fn call(&mut self, module: &Instance, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, Failure> {
+    fn call<B: Backing>(&mut self, module: &Instance, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, Failure> {
         if self.broken {
             return Err(Failure::Unlink);
         }

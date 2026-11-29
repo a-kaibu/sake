@@ -427,7 +427,9 @@ pub fn position(rect: super::Rect) -> [i32; 4] {
 fn focus(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     super::msg::ensure_queue(win, env, thread)?;
     let queue = super::msg::queue(win, thread)?;
-    match queue.focus {
+    // 借りた欄を読みながら同じ欄へ書くと Flux が止まるので、先に写す。
+    let focused = queue.focus;
+    match focused {
         Some(current) if current == hwnd => Ok(Vec::new()),
         Some(_) => Err(unsupported(API, "別のウィンドウからのフォーカスの移動")),
         None => {

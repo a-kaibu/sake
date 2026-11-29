@@ -114,8 +114,8 @@ impl Files {
     /// - 後: ゲストが閉じていない同じ道筋のどれかについて、求めるアクセスをそれが許さないか、それのアクセスを `share` が許さないか @test(open_files_follow_the_model)
     #[must_use]
     pub fn conflicts(&self, path: &HostPath, read: bool, write: bool, share: Share) -> bool {
-        self.open.values().filter(|file| file.held && file.path == *path).any(|file| {
-            (read && !file.share.read) || (write && !file.share.write) || (file.read && !share.read) || (file.write && !share.write)
+        self.open.values().any(|file| {
+            file.held && file.path == *path && ((read && !file.share.read) || (write && !file.share.write) || (file.read && !share.read) || (file.write && !share.write))
         })
     }
 

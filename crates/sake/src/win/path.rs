@@ -67,12 +67,14 @@ pub fn resolve(name: &[u8]) -> Result<HostPath, PathError> {
     if text.starts_with(separator) && text.chars().nth(1).is_some_and(separator) {
         return Err(PathError::Unsupported("UNC とデバイスの名前空間"));
     }
-    let rest = match text.as_bytes() {
-        [drive, b':', tail @ ..] if drive.is_ascii_alphabetic() => {
+    // 残りの切れ端の型紙 (`[drive, b':', tail @ ..]`) は Flux が扱えないので、位置で読む。
+    let bytes = text.as_bytes();
+    let rest = match (bytes.first(), bytes.get(1)) {
+        (Some(drive), Some(b':')) if drive.is_ascii_alphabetic() => {
             if !drive.eq_ignore_ascii_case(&b'C') {
                 return Err(PathError::Unsupported("C: 以外のドライブ"));
             }
-            if !matches!(tail.first(), Some(b'\\' | b'/')) {
+            if !matches!(bytes.get(2), Some(b'\\' | b'/')) {
                 return Err(PathError::Unsupported("ドライブごとの現在のディレクトリからの相対名"));
             }
             text.get(2..).unwrap_or_default()

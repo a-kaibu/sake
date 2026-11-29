@@ -70,8 +70,8 @@ fn patch(contents: &mut [u8], at: u32, f: impl FnOnce(u32) -> u32) -> Result<(),
 /// - 前: `image` は読んだ PE のイメージ @caller
 /// - 拒む: 置けない (基底を選べない、`bind` が失敗する、場所がイメージの外、実体を作れない・覚えられない、写せない) なら `End`
 /// - 後: 選んだ基底へ再配置と import の束ねを施した内容を、ページの権限の並びごとに写して置き、基底を返す。以後は写したマッピングだけが実体を生かす @test(the_default_host_matches_windows)
-/// - 変える: env.backings, env.kernel
-/// - 失敗: 変えうる env.backings, env.kernel — 実体を作ってから一部のページを写した後で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
+/// - 変える: env.backings, env.kernel, env.region
+/// - 失敗: 変えうる env.backings, env.kernel, env.region — 実体を作ってから一部のページを写した後で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
 /// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(the_default_host_matches_windows)
 pub fn place(
     env: &mut Env<'_>,
@@ -94,11 +94,11 @@ pub fn place(
     }
 
     let backing = env.kernel.create_backing(process, u64::from(size))?;
-    if env.backings.insert(backing, u64::from(size)).is_err() {
+    if env.backings.insert(env.region, backing, u64::from(size)).is_err() {
         env.kernel.release_backing(process, backing)?;
         return Err(End::Limit(kome::Resource::HostMemory));
     }
-    if !env.backings.fill(backing, &contents) {
+    if !env.backings.fill(env.region, backing, &contents) {
         return Err(state("作った実体が無い"));
     }
 

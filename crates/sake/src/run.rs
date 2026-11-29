@@ -51,6 +51,8 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     /// この実行の識別 ([`crate::host::Control::begin`])。kome の資源と I/O 要求の発行元。
     instance: InstanceId,
     backings: Backings,
+    /// メモリの内容を置く領域 (実行器が作る。実体の位置は `backings` が決める)。
+    region: X::Region,
     host: H,
     executor: X,
     outgoing: BTreeMap<IoId, Outgoing>,
@@ -106,7 +108,7 @@ pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
 /// - 後: 起動し、終わるまで区切らずに回し、終わり方に依らずホストの資源を返してから結果を返す @test(the_default_host_matches_windows)
 /// - 変える: executor, host
 /// - 順序: 終えてからホストの資源を返し、出力を渡してから結果を返す @test(a_host_failure_and_a_hang_return_every_host_file)
-pub fn run_program<H: Host>(host: &mut H, executor: &mut dyn Executor, program: Program<'_>, options: Options) -> Outcome {
+pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
     let whole = Slice { steps: u64::MAX, wait: Wait::Sleep };
     let stopped = match Runtime::launch(host, executor, program, options, Delivery::Host) {
         Ok((mut runtime, mut win)) => loop {
@@ -126,7 +128,7 @@ pub fn run_program<H: Host>(host: &mut H, executor: &mut dyn Executor, program: 
 /// - 前: なし
 /// - 後: `executor` で、終わるまで実行した結果 @test(the_default_host_matches_windows)
 /// - 変える: executor, host
-pub fn run_with<H: Host>(host: &mut H, executor: &mut dyn Executor, exe: &[u8], options: Options) -> Outcome {
+pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8], options: Options) -> Outcome {
     run_program(host, executor, Program::exe(exe), options)
 }
 
@@ -192,7 +194,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let mut runtime = Runtime {
             kernel,
             instance,
-            backings: Backings::new(region, options.limits.backing_bytes()),
+            backings: Backings::new(options.limits.backing_bytes()),
+            region,
             host,
             executor,
             outgoing: BTreeMap::new(),
@@ -328,9 +331,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 前: なし
     /// - 後: kome・実体・ホスト・出す要求・出力を互換層へ貸す環境
-    /// - 変える: self.backings, self.host, self.kernel, self.outgoing, self.outputs
+    /// - 変える: self.backings, self.host, self.kernel, self.outgoing, self.outputs, self.region
     fn env(&mut self) -> Env<'_> {
-        Env { kernel: &mut self.kernel, backings: &mut self.backings, host: &mut self.host, outgoing: &mut self.outgoing, outputs: &mut self.outputs }
+        Env { kernel: &mut self.kernel, backings: &mut self.backings, region: &mut self.region, host: &mut self.host, outgoing: &mut self.outgoing, outputs: &mut self.outputs }
     }
 
     /// kome の時刻をホストの時刻まで進める。期限が残れば、Effect を処理してから続きを進める。
@@ -495,7 +498,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
         let (ran, broken, fault) = {
-            let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings);
+            let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region);
             let ran = self.executor.run(&mut cpu, &mut memory, GATE, budget);
             (ran, memory.broken(), memory.fault())
         };

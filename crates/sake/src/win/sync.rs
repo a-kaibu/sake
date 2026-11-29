@@ -180,7 +180,9 @@ fn delete_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [
 /// - 失敗: 何も変えない
 fn acquire(win: &mut Windows, cs: u32, me: u32) -> Result<bool, End> {
     let section = win.sections.get_mut(&cs).ok_or(state("クリティカルセクションの状態が無い"))?;
-    match section.owner {
+    // 借りた欄を読みながら同じ欄へ書くと Flux が止まるので、先に写す。
+    let owner = section.owner;
+    match owner {
         None => {
             section.owner = Some(me);
             section.recursion = 1;

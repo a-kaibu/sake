@@ -396,7 +396,7 @@ pub(crate) const CONTRACTS_PENDING: &str = "docs/contracts-pending.txt";
 const LEDGER: &str = "docs/invariants.toml";
 
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
-const SCOPE: [&str; 7] = [
+pub(crate) const SCOPE: [&str; 7] = [
     "crates/sake/src/",
     "crates/sake-cpu/src/",
     "crates/sake-crt/src/",
@@ -507,9 +507,11 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
     // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは書かない (「変える」に挙げると古い)。
-    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.kernel\n", 1)),
+    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.kernel, self.region\n", 1)),
+    // 借りた trait object の欄 (`region: &'a mut dyn Region`) の `&mut self` のメソッドは、その欄を書く。
+    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault\n", 1)),
     // `&mut` で受け取った引数を返す値の欄へ入れるのは、呼んだ側へ貸すこと (「変える」に要る)。
-    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("    /// - 変える: backings\n    pub fn new(kernel", "    /// - 変える: なし\n    pub fn new(kernel", 1)),
+    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("    /// - 変える: backings, region\n    pub fn new(kernel", "    /// - 変える: region\n    pub fn new(kernel", 1)),
     // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。
     |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("self.engine, self.heads, self.stats\n    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 上限で空にした置き場", "self.engine, self.stats\n    /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats — 上限で空にした置き場", 1)),
     // 文書を消す。

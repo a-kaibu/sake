@@ -30,7 +30,7 @@ pub struct Hcursor(pub u32);
 const FIRST_CURSOR: u32 = 0x0003_0001;
 
 /// CreateCursor のカーソル。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Cursor {
     /// ホットスポット。
     pub hot: (i32, i32),
@@ -38,6 +38,13 @@ pub struct Cursor {
     pub size: (u32, u32),
     /// AND の面と XOR の面 (行は 2 バイトの境へ揃える)。
     pub planes: [Vec<u8>; 2],
+}
+
+/// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
+impl Clone for Cursor {
+    fn clone(&self) -> Cursor {
+        Cursor { hot: self.hot, size: self.size, planes: self.planes.clone() }
+    }
 }
 
 /// カーソルの表。

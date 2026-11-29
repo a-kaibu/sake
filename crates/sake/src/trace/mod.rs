@@ -418,7 +418,9 @@ impl Keep {
                             output.extend_from_slice(bytes);
                         }
                     }
-                    !wanted.is_empty() && output.windows(wanted.len()).any(|window| window == wanted.as_slice())
+                    // `windows` は 0 より大きい幅を求める (Flux は `is_empty` と長さを結ばないので長さで比べる)。
+                    let width = wanted.len();
+                    width > 0 && output.windows(width).any(|window| window == wanted.as_slice())
                 })
             }
         }

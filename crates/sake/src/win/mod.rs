@@ -47,6 +47,7 @@ use kome::{
 };
 use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
+use sake_wasm::region::Region;
 
 use crate::end::{Broken, End, Exception, Unsupported, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
@@ -146,8 +147,10 @@ pub enum Outgoing {
 pub struct Env<'a> {
     /// 共通カーネル。
     pub kernel: &'a mut Kernel,
-    /// メモリの内容。
+    /// メモリの実体の表。
     pub backings: &'a mut Backings,
+    /// メモリの内容を置く領域 (実行器が作り、実行統括が持つ)。
+    pub region: &'a mut dyn Region,
     /// 記憶域と時計。
     pub host: &'a mut dyn crate::host::Services,
     /// まだホストへ出していない要求の中身。
@@ -166,7 +169,7 @@ impl Env<'_> {
     /// - 変える: self
     /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
     pub fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
-        let mut memory = Memory::new(self.kernel, process, self.backings);
+        let mut memory = Memory::new(self.kernel, process, self.backings, self.region);
         let result = access(&mut memory);
         match memory.broken() {
             Some(broken) => Err(End::Broken(Broken::Memory(broken))),
@@ -180,8 +183,8 @@ impl Env<'_> {
     /// - 前: なし
     /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源 @test(the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel
-    /// - 失敗: 変えうる self.backings, self.kernel — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 変える: self.backings, self.kernel, self.region
+    /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)
     pub fn commit(&mut self, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
         let range = base.range(u64::from(len)).ok_or(End::Broken(Broken::State("長さ 0 の確保")))?;
@@ -189,7 +192,7 @@ impl Env<'_> {
             Ok(backing) => backing,
             Err(resource) => return Ok(Err(resource)),
         };
-        if self.backings.insert(backing, u64::from(len)).is_err() {
+        if self.backings.insert(self.region, backing, u64::from(len)).is_err() {
             self.kernel.release_backing(process, backing)?;
             return Ok(Err(Resource::HostMemory));
         }
@@ -539,7 +542,9 @@ impl Windows {
         }
 
         let start = base.wrapping_add(entry);
-        win.spawn(env, start, peb.get(), win.default_stack, TlsReason::ProcessAttach)?.map_err(End::Limit)?;
+        // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
+        let stack = win.default_stack;
+        win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach)?.map_err(End::Limit)?;
         Ok(win)
     }
 

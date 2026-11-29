@@ -33,8 +33,10 @@ pub struct Call<'a> {
     pub args: &'a [u32],
 }
 
-/// 処理の関数の型。
-pub type Handler = fn(&mut Windows, &mut Env<'_>, &Call<'_>) -> Result<Reply, End>;
+/// 処理の関数。生の関数の型 (`for<'a> fn(..)`) を欄に持つと、表の一行の名前を読むだけで Flux が
+/// 止まるので、名前のある型に包む。
+#[derive(Clone, Copy, Debug)]
+pub struct Handler(pub fn(&mut Windows, &mut Env<'_>, &Call<'_>) -> Result<Reply, End>);
 
 /// 表の一行。
 #[derive(Clone, Copy, Debug)]
@@ -65,11 +67,11 @@ macro_rules! api {
             module: $module,
             name: $name,
             args: $count,
-            call: |win, env, call| {
+            call: $crate::win::api::Handler(|win, env, call| {
                 let args: [u32; $count] =
                     call.args.try_into().map_err(|_| $crate::end::End::Broken($crate::end::Broken::State("引数の数が表と違う")))?;
                 $handler(win, env, $crate::win::api::At { thread: call.thread, eip: call.eip }, args)
-            },
+            }),
         }
     };
 }
@@ -116,8 +118,12 @@ pub fn find(module: &str, name: &str) -> Option<(usize, usize)> {
 /// # 契約
 /// - 前: なし
 /// - 後: `module` の関数を、全ての表から表の順に @test(every_api_is_found_where_the_tables_put_it)
-pub fn module(module: &'static str) -> impl Iterator<Item = &'static Api> {
-    TABLES.iter().flat_map(|apis| apis.iter()).filter(move |spec| spec.module == module)
+#[must_use]
+pub fn module(module: &'static str) -> Vec<&'static Api> {
+    // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、集めてから `retain` で残す。
+    let mut found: Vec<&'static Api> = TABLES.into_iter().flatten().collect();
+    found.retain(|spec| spec.module == module);
+    found
 }
 
 /// 表の番号と位置の関数。
@@ -706,7 +712,7 @@ mod tests {
             assert!(get(table, index).is_some_and(|got| core::ptr::eq(got, api)), "{}", api.name);
             let first = all.iter().find(|(_, _, other)| other.module == api.module && other.name == api.name).map(|(table, index, _)| (*table, *index));
             assert_eq!(find(api.module, api.name), first, "{}", api.name);
-            let listed: Vec<*const Api> = module(api.module).map(core::ptr::from_ref).collect();
+            let listed: Vec<*const Api> = module(api.module).into_iter().map(core::ptr::from_ref).collect();
             let expected: Vec<*const Api> = all.iter().filter(|(_, _, other)| other.module == api.module).map(|(_, _, other)| core::ptr::from_ref(*other)).collect();
             assert_eq!(listed, expected, "{}", api.module);
         }

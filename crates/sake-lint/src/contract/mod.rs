@@ -44,7 +44,7 @@ mod read;
 mod walk;
 
 pub use check::{BREAKS, facts};
-pub(crate) use check::{contracts, scope};
+pub(crate) use check::{SCOPE, contracts, scope};
 use expr::*;
 use flow::call_path;
 use read::*;

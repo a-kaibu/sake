@@ -27,7 +27,7 @@ const KEEPS: [(&str, &str, &str); 14] = [
     (THREADING, "return win.exit_process(env, at.thread, code);", "最後のスレッドの ExitThread がプロセスを DLL_PROCESS_DETACH で知らせて終えない"),
     (CALLS, "if self.threads.get(&thread).is_some_and(|entry| entry.id == MAIN_THREAD_ID) {", "入口から戻った最初のスレッドを、ExitProcess と同じに終わらせない"),
     (API, "win.exit_process(env, at.thread, code)", "ExitProcess が DLL_PROCESS_DETACH で知らせずに終わる"),
-    (MOD, "win.spawn(env, start, peb.get(), win.default_stack, TlsReason::ProcessAttach)?", "最初のスレッドを DLL_PROCESS_ATTACH で知らせない"),
+    (MOD, "win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach)?", "最初のスレッドを DLL_PROCESS_ATTACH で知らせない"),
     (MODULES, "TlsReason::ProcessAttach | TlsReason::ThreadAttach => dlls.into_iter().chain(tls).collect(),", "初めの知らせが DLL の初期化の順でない"),
     (MODULES, "TlsReason::ProcessDetach | TlsReason::ThreadDetach => dlls.into_iter().rev().chain(tls).collect(),", "終わりの知らせが、DLL の逆の順の後に TLS の関数の順 (Windows 実機) でない"),
     (THREADS, "return Err(End::Unsupported(Unsupported::DllInit(name.to_owned())));", "プロセスの初めに FALSE を返した DLL を見過ごす"),

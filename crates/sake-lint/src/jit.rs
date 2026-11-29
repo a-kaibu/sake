@@ -70,7 +70,7 @@ pub fn jit_store(repo: &Repo, report: &mut Report) {
         }
     }
     for (path, text) in repo.under("crates/", ".rs") {
-        let implements = text.lines().any(|line| line.trim_start().starts_with("impl") && line.contains(" Engine<"));
+        let implements = text.lines().any(|line| line.trim_start().starts_with("impl") && line.contains(" Engine for "));
         // 別の実行器の `call` へそのまま渡す包み (試験の、失敗する実行器) は、その実行器の結果を使う。
         let delegates = text.contains("self.0.call(module, cpu, bus, budget, code, chain)");
         if implements && !text.contains("Stored::of(") && !delegates {

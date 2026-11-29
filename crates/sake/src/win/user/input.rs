@@ -179,10 +179,14 @@ impl Desktop {
     /// - 後: 押している左・右・中のボタンと Shift・Ctrl の MK_* の組 (非同期の状態) @test(the_input_scenario_matches_windows)
     #[must_use]
     pub fn mk(&self) -> u32 {
-        [(VK_LBUTTON, MK_LBUTTON), (VK_RBUTTON, MK_RBUTTON), (VK_SHIFT, MK_SHIFT), (VK_CONTROL, MK_CONTROL), (VK_MBUTTON, MK_MBUTTON)]
-            .into_iter()
-            .filter(|(vk, _)| self.keys.down(*vk))
-            .fold(0, |mk, (_, flag)| mk | flag)
+        // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
+        let mut mk = 0;
+        for (vk, flag) in [(VK_LBUTTON, MK_LBUTTON), (VK_RBUTTON, MK_RBUTTON), (VK_SHIFT, MK_SHIFT), (VK_CONTROL, MK_CONTROL), (VK_MBUTTON, MK_MBUTTON)] {
+            if self.keys.down(vk) {
+                mk |= flag;
+            }
+        }
+        mk
     }
 
     /// # 契約

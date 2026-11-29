@@ -169,7 +169,8 @@ pub(crate) struct Decoding {
 pub(crate) fn decode_into(bytes: &[u8], how: Decoding, capacity: Option<usize>) -> Option<Written> {
     let mut out = Vec::new();
     let mut rest = bytes;
-    while let [first, tail @ ..] = rest {
+    // 残りの切れ端の型紙 (`[first, tail @ ..]`) は Flux が扱えないので、`split_first` で分ける。
+    while let Some((first, tail)) = rest.split_first() {
         let room = capacity.map(|room| room.saturating_sub(out.len()));
         if room == Some(0) {
             return Some(Written::Short(out));
@@ -436,6 +437,25 @@ fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<
     })
 }
 
+/// 測った CPINFO の LeadByte の範囲 (下と上の組の並び。0 と 0 の組で終わる) に `byte` が入るか。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 0 と 0 の組より前の、どれかの組の下から上までに `byte` が入れば真
+fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
+    // 閉包で選ぶ繰り返し (`take_while`・`any`) と組の型紙は Flux が扱えないので、`for` で位置を読む。
+    for pair in ranges.chunks_exact(2) {
+        let (Some(&low), Some(&high)) = (pair.first(), pair.get(1)) else { return false };
+        if low == 0 && high == 0 {
+            return false;
+        }
+        if low <= byte && byte <= high {
+            return true;
+        }
+    }
+    false
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
@@ -449,7 +469,7 @@ fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page
     let lead = match page(API, code_page, win.code_page.number())? {
         Page::Cp932 => cp932::is_lead(byte),
         // 測った CPINFO の LeadByte の範囲 (0 と 0 の組で終わる)。
-        Page::Measured(info) => info.lead_byte.as_chunks::<2>().0.iter().take_while(|[low, high]| *low != 0 || *high != 0).any(|[low, high]| (*low..=*high).contains(&byte)),
+        Page::Measured(info) => in_lead_ranges(&info.lead_byte, byte),
         Page::Missing => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE),
     };
     Ok(Reply::Return(if lead { TRUE } else { FALSE }))

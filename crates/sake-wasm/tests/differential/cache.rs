@@ -7,7 +7,7 @@ use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Exit, Gate};
 use sake_wasm::dispatch::{Engine, Limits};
 
-use super::harness::{ALIAS, CODE, Ram, Wasmi, jit, program, same};
+use super::harness::{ALIAS, CODE, Wasmi, jit, program, same};
 
 /// 同じアドレス・同じ世代の二つのメモリに同じ統括を使っても、二つ目のメモリの命令を実行する。
 #[test]
@@ -66,7 +66,7 @@ proptest! {
             let mut got = cpu;
             let ran = translator.run(&mut got, &mut ram, None, 10).unwrap();
             prop_assert!(matches!(ran.exit, Exit::Trap(_)), "{ran:?}");
-            prop_assert!(<Wasmi as Engine<Ram>>::held(translator.engine()) <= bytes, "{} > {bytes}", <Wasmi as Engine<Ram>>::held(translator.engine()));
+            prop_assert!(<Wasmi as Engine>::held(translator.engine()) <= bytes, "{} > {bytes}", <Wasmi as Engine>::held(translator.engine()));
         }
     }
 }
@@ -74,7 +74,15 @@ proptest! {
 /// module を読み込めない実行器。他は wasmi のまま。
 struct Refusing(Wasmi);
 
-impl Engine<Ram> for Refusing {
+impl sake_wasm::region::RegionSource for Refusing {
+    type Region = sake_wasmi::WasmiRegion;
+
+    fn region(&mut self) -> sake_wasmi::WasmiRegion {
+        self.0.region()
+    }
+}
+
+impl Engine for Refusing {
     type Module = sake_wasmi::Instance;
     type Error = sake_wasmi::Failure;
 
@@ -82,28 +90,25 @@ impl Engine<Ram> for Refusing {
         Err(sake_wasmi::Failure::State)
     }
 
-    fn call(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut Ram, budget: u64, code: sake_wasm::abi::Running, chain: &sake_wasm::dispatch::Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
+    fn call<B: sake_wasm::dispatch::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, budget: u64, code: sake_wasm::abi::Running, chain: &sake_wasm::dispatch::Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
         self.0.call(module, cpu, bus, budget, code, chain)
     }
 
     fn link(&mut self, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
-        <Wasmi as Engine<Ram>>::link(&mut self.0, start, module)
+        <Wasmi as Engine>::link(&mut self.0, start, module)
     }
 
     fn unlink(&mut self) {
-        <Wasmi as Engine<Ram>>::unlink(&mut self.0);
+        <Wasmi as Engine>::unlink(&mut self.0);
     }
 
-    fn region(&mut self) -> Box<dyn sake_wasm::region::Region> {
-        <Wasmi as Engine<Ram>>::region(&mut self.0)
-    }
 
     fn release(&mut self, module: Self::Module) {
-        <Wasmi as Engine<Ram>>::release(&mut self.0, module);
+        <Wasmi as Engine>::release(&mut self.0, module);
     }
 
     fn held(&self) -> usize {
-        <Wasmi as Engine<Ram>>::held(&self.0)
+        <Wasmi as Engine>::held(&self.0)
     }
 }
 

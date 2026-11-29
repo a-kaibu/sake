@@ -14,8 +14,8 @@ mod memory {
     use proptest::prelude::*;
     use sake::guest::Va;
     use sake::mem::{Backings, Memory};
-    use sake_wasm::dispatch::{Backing, Engine};
-    use sake_wasm::region::{Region, VecRegion};
+    use sake_wasm::dispatch::Backing;
+    use sake_wasm::region::{Region, RegionSource, VecRegion};
 
     const PAGE: u64 = 0x1000;
 
@@ -25,23 +25,24 @@ mod memory {
         kernel: Kernel,
         process: ProcessId,
         backings: Backings,
+        region: Box<dyn Region>,
         pages: [(u32, (BackingId, u64)); 4],
     }
 
-    fn layout(region: Box<dyn Region>) -> Layout {
+    fn layout(mut region: Box<dyn Region>) -> Layout {
         let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
         let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(PAGE).unwrap()).unwrap();
-        let mut backings = Backings::new(region, 1 << 32);
+        let mut backings = Backings::new(1 << 32);
         let b = kernel.create_backing(process, 2 * PAGE).unwrap();
         let c = kernel.create_backing(process, PAGE).unwrap();
-        backings.insert(b, 2 * PAGE).unwrap();
-        backings.insert(c, PAGE).unwrap();
+        backings.insert(&mut *region, b, 2 * PAGE).unwrap();
+        backings.insert(&mut *region, c, PAGE).unwrap();
         for (at, len, backing, offset) in [(0x10000, 2 * PAGE, b, 0), (0x20000, PAGE, b, PAGE), (0x30000, PAGE, c, 0)] {
             let range = GuestRange::new(GuestAddr::new(at), len).unwrap();
             let source = MapSource::Backing { backing, offset: BackingOffset::new(offset) };
             kernel.map(process, range, source, Prot::READ_WRITE).unwrap();
         }
-        Layout { kernel, process, backings, pages: [(0x10, (b, 0)), (0x11, (b, 1)), (0x20, (b, 1)), (0x30, (c, 0))] }
+        Layout { kernel, process, backings, region, pages: [(0x10, (b, 0)), (0x11, (b, 1)), (0x20, (b, 1)), (0x30, (c, 0))] }
     }
 
     /// 一つの書き込み: どのゲストの頁の、どこから、何バイト (頁 0x10 から 0x11 へ跨ぐこともある)。
@@ -61,13 +62,13 @@ mod memory {
             in_wasmi in any::<bool>(),
         ) {
             let region: Box<dyn Region> = if in_wasmi {
-                <sake_wasmi::Wasmi as Engine<Memory<'_>>>::region(&mut sake_wasmi::Wasmi::new().unwrap())
+                Box::new(sake_wasmi::Wasmi::new().unwrap().region())
             } else {
                 Box::new(VecRegion::default())
             };
             let mut layout = layout(region);
             let pages = layout.pages;
-            let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
+            let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
             let mut model: BTreeSet<(BackingId, u64)> = BTreeSet::new();
             for index in &watched {
                 let (page, seen) = pages[*index];
@@ -137,7 +138,7 @@ mod memory {
                 seen[index].map(|(backing, at, prot)| (backing, at, prot, writes.get(&(backing, at)).copied().unwrap_or(0)))
             };
             let generations = |layout: &mut Layout| -> Vec<sake_wasm::dispatch::Generation> {
-                let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
+                let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                 SEEN.iter().map(|page| memory.generation(*page)).collect()
             };
             for op in ops {
@@ -163,7 +164,7 @@ mod memory {
                         }
                     }
                     Op::Write(index, offset) => {
-                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
+                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                         let written = memory.write(Va::new((SEEN[index] << 12) | offset), &[0x5A; 4]);
                         let writable = seen[index].is_some_and(|(_, _, prot)| prot % 2 == 1);
                         prop_assert_eq!(written.is_ok(), writable, "{:?}", op);
@@ -276,7 +277,7 @@ mod memory {
                     Access::Write(page, offset, data) => {
                         let at = addr(page, offset);
                         let allowed = bytes.reaches(at, data.len(), writable);
-                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
+                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                         prop_assert_eq!(memory.write(Va::new(u32::try_from(at).unwrap()), &data).is_ok(), allowed);
                         prop_assert_eq!(memory.fault().is_some(), !allowed);
                         prop_assert!(memory.broken().is_none());
@@ -290,7 +291,7 @@ mod memory {
                     Access::WriteWord(page, offset, value) => {
                         let at = addr(page, offset);
                         let allowed = bytes.reaches(at, 4, writable);
-                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
+                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                         prop_assert_eq!(memory.write_u32(Va::new(u32::try_from(at).unwrap()), value).is_ok(), allowed);
                         if allowed {
                             for (step, value) in value.to_le_bytes().iter().enumerate() {
@@ -302,7 +303,7 @@ mod memory {
                     Access::Read(page, offset, len) => {
                         let at = addr(page, offset);
                         let mut out = vec![0xEEu8; len];
-                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
+                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                         let read = memory.read(Va::new(u32::try_from(at).unwrap()), &mut out);
                         let allowed = bytes.reaches(at, len, |_| true);
                         prop_assert_eq!(read.is_ok(), allowed);
@@ -311,13 +312,13 @@ mod memory {
                     }
                     Access::ReadWord(page, offset) => {
                         let at = addr(page, offset);
-                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
+                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                         let expected = bytes.reaches(at, 4, |_| true).then(|| u32::from_le_bytes([0u64, 1, 2, 3].map(|step| bytes.byte(at.wrapping_add(step)))));
                         prop_assert_eq!(memory.read_u32(Va::new(u32::try_from(at).unwrap())).ok(), expected);
                     }
                     Access::Text(page, offset, limit) => {
                         let at = addr(page, offset);
-                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
+                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                         let mut expected = Ok(None);
                         let mut text = Vec::new();
                         for step in 0..limit {
@@ -342,7 +343,7 @@ mod memory {
                             1 => (sake_cpu::exec::Access::Write, |prot| prot % 2 == 1),
                             _ => (sake_cpu::exec::Access::Execute, |prot| prot >= 2),
                         };
-                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings);
+                        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                         prop_assert_eq!(memory.probe(Va::new(u32::try_from(at).unwrap()), len, wanted).is_ok(), bytes.reaches(at, len, allowed));
                     }
                 }
@@ -356,20 +357,21 @@ mod memory {
         fn backings_count_what_they_hold(sizes in prop::collection::vec(1u64..4, 1..6), removes in prop::collection::vec(0usize..6, 0..6), fill_len in 0usize..0x5000) {
             let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
             let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(PAGE).unwrap()).unwrap();
-            let mut backings = Backings::new(Box::new(VecRegion::default()), 1 << 32);
+            let mut backings = Backings::new(1 << 32);
+            let mut region = VecRegion::default();
             prop_assert!(backings.is_empty());
             let (mut held, mut total, mut peak) = (Vec::new(), 0u64, 0u64);
             for size in sizes {
                 let backing = kernel.create_backing(process, size.wrapping_mul(PAGE)).unwrap();
-                prop_assert!(backings.insert(backing, size.wrapping_mul(PAGE)).is_ok());
-                prop_assert!(backings.insert(backing, PAGE).is_err(), "同じ実体を二度は置かない");
+                prop_assert!(backings.insert(&mut region, backing, size.wrapping_mul(PAGE)).is_ok());
+                prop_assert!(backings.insert(&mut region, backing, PAGE).is_err(), "同じ実体を二度は置かない");
                 held.push((backing, size.wrapping_mul(PAGE)));
                 total = total.wrapping_add(size.wrapping_mul(PAGE));
                 peak = peak.max(total);
                 prop_assert_eq!((backings.len(), backings.total_bytes(), backings.peak_bytes()), (held.len(), total, peak));
             }
             let fills = held.first().map_or(0, |(_, len)| usize::try_from(*len).unwrap()) == fill_len;
-            prop_assert_eq!(held.first().is_some_and(|(backing, _)| backings.fill(*backing, &vec![7; fill_len])), fills);
+            prop_assert_eq!(held.first().is_some_and(|(backing, _)| backings.fill(&mut region, *backing, &vec![7; fill_len])), fills);
             for at in removes {
                 if at < held.len() {
                     let (backing, len) = held.remove(at);

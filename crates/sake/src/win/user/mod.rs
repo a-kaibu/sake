@@ -547,7 +547,14 @@ impl User {
     /// - 後: そのスレッドの選び方に合うタイマの最も近い期限 @test(taking_follows_the_windows_order)
     #[must_use]
     pub fn next_due(&self, thread: ThreadId, filter: Filter) -> Option<Instant> {
-        self.timers.iter().filter(|timer| timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER)).map(|timer| timer.due).min()
+        // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で比べる。
+        let mut next: Option<Instant> = None;
+        for timer in &self.timers {
+            if timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER) && next.is_none_or(|next| timer.due < next) {
+                next = Some(timer.due);
+            }
+        }
+        next
     }
 
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
@@ -583,11 +590,15 @@ impl User {
     /// - 変える: self.timers
     pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
-        let due = self
-            .timers
-            .iter_mut()
-            .filter(|timer| timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER))
-            .min_by_key(|timer| (timer.due, timer.order))?;
+        // 閉包で選ぶ繰り返し (`filter`・`min_by_key`) は Flux が扱えないので、`for` で最も早いものの位置を探す。
+        let mut earliest: Option<(usize, (Instant, u64))> = None;
+        for (at, timer) in self.timers.iter().enumerate() {
+            let key = (timer.due, timer.order);
+            if timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER) && earliest.is_none_or(|(_, best)| key < best) {
+                earliest = Some((at, key));
+            }
+        }
+        let due = self.timers.get_mut(earliest?.0)?;
         let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: millis(now), pt };
         if remove {
             due.restart(now);
@@ -645,7 +656,13 @@ impl User {
     /// - 変える: self.classes, self.creating, self.dcs, self.desktop, self.queues, self.timers, self.windows
     /// - 失敗: 変えうる self.classes, self.creating, self.dcs, self.desktop, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> Option<Queue> {
-        let owned: Vec<Hwnd> = self.windows.iter().filter(|(_, window)| window.thread == thread).map(|(hwnd, _)| *hwnd).collect();
+        // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
+        let mut owned: Vec<Hwnd> = Vec::new();
+        for (hwnd, window) in &self.windows {
+            if window.thread == thread {
+                owned.push(*hwnd);
+            }
+        }
         for hwnd in owned {
             self.creating.remove(&hwnd);
             self.forget(hwnd);

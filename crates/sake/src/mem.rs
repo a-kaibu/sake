@@ -12,7 +12,7 @@ use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapCh
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
 
 use sake_wasm::dispatch::{Generation, MapId};
-use sake_wasm::region::Region;
+use sake_wasm::region::{Region, RegionFull};
 
 use crate::guest::{Va, len64};
 
@@ -20,8 +20,6 @@ use crate::guest::{Va, len64};
 pub struct Backings {
     /// 実体の領域の中の位置。
     layout: LinearLayout,
-    /// 実体の内容を置く領域。
-    region: Box<dyn Region>,
     /// プロセスごとの速い経路の表 (翻訳したブロックが直に引く)。作れなかったプロセスには無い。
     tlbs: Tlbs,
     /// 翻訳したコードの元になった実体の頁 (速い経路で書かせない)。
@@ -38,6 +36,8 @@ pub struct Backings {
 
 /// 頁の大きさのビット数 (翻訳したブロックの頁と同じ)。
 const PAGE_BITS: u32 = sake_wasm::dispatch::PAGE_BITS;
+/// 頁の中の最後のバイトの位置 (頁の先頭からの差)。
+const PAGE_LAST: u64 = (1 << PAGE_BITS) - 1;
 /// 実体を置く位置と長さの粒度 (頁)。
 const PAGE: PageSize = match PageSize::new(1 << PAGE_BITS) {
     Some(page) => page,
@@ -49,31 +49,38 @@ const PAGE: PageSize = match PageSize::new(1 << PAGE_BITS) {
 pub struct OutOfHostMemory;
 
 impl Backings {
-    /// `region` の先頭から `capacity` バイトまでに実体を置く。
+    /// 領域の先頭から `capacity` バイトまでに実体を置く。内容を置く領域 ([`Region`]) は実行器が作り、
+    /// 実行統括が持つ (領域の型は実行器ごとに決まる)。内容を読み書きするメソッドはそれを借りる。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `region` の先頭から `capacity` バイトまでに実体を置く、空の表 (数も合計も最大も 0) @test(backings_count_what_they_hold)
+    /// - 後: 領域の先頭から `capacity` バイトまでに実体を置く、空の表 (数も合計も最大も 0) @test(backings_count_what_they_hold)
     #[must_use]
-    pub fn new(region: Box<dyn Region>, capacity: u64) -> Backings {
+    pub fn new(capacity: u64) -> Backings {
         let layout = LinearLayout::new(capacity, PAGE);
-        Backings { layout, region, tlbs: Tlbs(BTreeMap::new()), code: CodePages::new(PAGE), writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
+        Backings { layout, tlbs: Tlbs(BTreeMap::new()), code: CodePages::new(PAGE), writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
     }
 
-    /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域に置く。もう置いてあれば失敗する。
+    /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。もう置いてあれば失敗する。
     ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: もう置いてある実体、置く場所が無い、領域を伸ばせないか 0 で埋められなければ `OutOfHostMemory` @test(backings_count_what_they_hold)
     /// - 後: `len` バイトの 0 の内容を `backing` のものとして置き、合計と最大を数える @test(backings_count_what_they_hold)
-    /// - 変える: self.layout, self.peak, self.region, self.total
-    /// - 失敗: 変えうる self.region — 置き場所を戻した後も、伸ばした領域と 0 で埋めた途中は残る (置いていない場所なので見えない) @test(backings_count_what_they_hold)
-        pub fn insert(&mut self, backing: BackingId, len: u64) -> Result<(), OutOfHostMemory> {
-        let at = self.layout.place(backing, len).map_err(|_| OutOfHostMemory)?.get();
+    /// - 変える: region, self.layout, self.peak, self.total
+    /// - 失敗: 変えうる region — 置き場所を戻した後も、伸ばした領域と 0 で埋めた途中は残る (置いていない場所なので見えない) @test(backings_count_what_they_hold)
+    pub fn insert(&mut self, region: &mut dyn Region, backing: BackingId, len: u64) -> Result<(), OutOfHostMemory> {
+        let Ok(at) = self.layout.place(backing, len) else { return Err(OutOfHostMemory) };
+        let at = at.get();
+        let Some(end) = at.checked_add(len) else {
+            self.layout.release(backing);
+            return Err(OutOfHostMemory);
+        };
         // 前に置いてあった実体の内容が残っているので消す。
-        let placed = match at.checked_add(len) {
-            Some(end) => self.region.reserve(end).is_ok() && self.region.zero(at, len),
-            None => false,
+        // `Result::is_err` を trait object の呼び出しの結果に使うと Flux が止まるので、`match` で見る。
+        let placed = match region.reserve(end) {
+            Ok(()) => region.zero(at, len),
+            Err(RegionFull) => false,
         };
         if !placed {
             self.layout.release(backing);
@@ -159,26 +166,26 @@ impl Backings {
         start.get().checked_add(offset)
     }
 
-    /// `backing` の `offset` から `out` の長さだけ読む。実体の外へ出るなら `false`。
+    /// `backing` の `offset` から `out` の長さだけ領域 `region` から読む。実体の外へ出るなら `false`。
     ///
     /// # 契約
     /// - 前: なし
     /// - 後: 実体の中なら `out` の長さだけ読んで真、外へ出るか領域が読めなければ偽 (`out` は書かない)
     /// - 変える: out
-    fn read(&self, backing: BackingId, offset: u64, out: &mut [u8]) -> bool {
-        self.position(backing, offset, out.len()).is_some_and(|at| self.region.read(at, out))
+    fn read(&self, region: &dyn Region, backing: BackingId, offset: u64, out: &mut [u8]) -> bool {
+        self.position(backing, offset, out.len()).is_some_and(|at| region.read(at, out))
     }
 
-    /// `backing` の `offset` から `data` を書いて数える。実体の外へ出るなら `false`。
+    /// `backing` の `offset` から `data` を領域 `region` へ書いて数える。実体の外へ出るなら `false`。
     ///
     /// # 契約
     /// - 前: なし
     /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出るか領域へ書けなければ何もせず偽
-    /// - 変える: self.region, self.watched_writes, self.writes
+    /// - 変える: region, self.watched_writes, self.writes
     /// - 順序: 書いてから数える
-    fn write(&mut self, backing: BackingId, offset: u64, data: &[u8]) -> bool {
+    fn write(&mut self, region: &mut dyn Region, backing: BackingId, offset: u64, data: &[u8]) -> bool {
         let Some(at) = self.position(backing, offset, data.len()) else { return false };
-        if !self.region.write(at, data) {
+        if !region.write(at, data) {
             return false;
         }
         self.wrote(backing, offset, len64(data.len()));
@@ -195,14 +202,14 @@ impl Backings {
         self.peak
     }
 
-    /// `backing` の内容の全体を `contents` にする (長さが違えば `false`)。
+    /// 領域 `region` の中の `backing` の内容の全体を `contents` にする (長さが違えば `false`)。
     ///
     /// # 契約
     /// - 前: なし
     /// - 後: 置いてある実体で長さが同じなら全体を `contents` にして数え真、そうでなければ何もせず偽 @test(backings_count_what_they_hold)
-    /// - 変える: self.layout, self.region, self.watched_writes, self.writes
-    pub fn fill(&mut self, backing: BackingId, contents: &[u8]) -> bool {
-        self.layout.locate(backing).is_some_and(|(_, len)| len == len64(contents.len())) && self.write(backing, 0, contents)
+    /// - 変える: region, self.layout, self.watched_writes, self.writes
+    pub fn fill(&mut self, region: &mut dyn Region, backing: BackingId, contents: &[u8]) -> bool {
+        self.layout.locate(backing).is_some_and(|(_, len)| len == len64(contents.len())) && self.write(region, backing, 0, contents)
     }
 
     /// `backing` の `offset` から `len` バイトを書いたことを数える。
@@ -360,6 +367,7 @@ pub struct Memory<'a> {
     kernel: &'a Kernel,
     process: ProcessId,
     backings: &'a mut Backings,
+    region: &'a mut dyn Region,
     broken: Option<MemoryBroken>,
     /// 最後に失敗したゲストのアクセスの、kome から見た理由 (実行器の止まった理由として返す)。
     fault: Option<kome::MemFault>,
@@ -374,14 +382,14 @@ enum Transfer<'a> {
 }
 
 impl<'a> Memory<'a> {
-    /// `process` のメモリへのアクセスを作る。
+    /// `process` のメモリへの、実体の表 `backings` と内容の領域 `region` を通したアクセスを作る。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `process` のメモリへの、障害も失敗も無いアクセス (`backings` を借りたまま返し、それを通して書く) @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: backings
-    pub fn new(kernel: &'a Kernel, process: ProcessId, backings: &'a mut Backings) -> Memory<'a> {
-        Memory { kernel, process, backings, broken: None, fault: None }
+    /// - 後: `process` のメモリへの、障害も失敗も無いアクセス (`backings` と `region` を借りたまま返し、それらを通して書く) @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: backings, region
+    pub fn new(kernel: &'a Kernel, process: ProcessId, backings: &'a mut Backings, region: &'a mut dyn Region) -> Memory<'a> {
+        Memory { kernel, process, backings, region, broken: None, fault: None }
     }
 
     /// 経路そのものの障害が起きていれば、それを返す。起きたアクセスは fault として返っている。
@@ -416,7 +424,7 @@ impl<'a> Memory<'a> {
     /// - 失敗: 何も変えない
     fn pieces(&self, page: u32, mut each: impl FnMut(BackingId, u64, u64)) -> Result<(), kome::Error> {
         let first = u64::from(page) << PAGE_BITS;
-        let last = first.saturating_add((1 << PAGE_BITS) - 1);
+        let last = first.saturating_add(PAGE_LAST);
         let mut at = first;
         while at <= last {
             let next = self.kernel.next_mapping(self.process, kome::GuestAddr::new(at))?;
@@ -441,7 +449,7 @@ impl<'a> Memory<'a> {
     /// - 後: その実体・実体の中の位置・読み書き実行の権限のビット
     fn page_mapping(&self, page: u32) -> Option<MapId> {
         let first = u64::from(page) << PAGE_BITS;
-        let last = first.saturating_add((1 << PAGE_BITS) - 1);
+        let last = first.saturating_add(PAGE_LAST);
         let mapping = self.kernel.mapping_at(self.process, kome::GuestAddr::new(first)).ok().flatten()?;
         let range = mapping.range();
         if range.last().get() < last {
@@ -451,7 +459,12 @@ impl<'a> Memory<'a> {
         let offset = offset.get().checked_add(first.checked_sub(range.start().get())?)?;
         let backing = (u64::from(backing.slot()) << 32) | u64::from(backing.generation());
         let prot = mapping.prot();
-        let bits = [(Access::Read, 1u8), (Access::Write, 2), (Access::Execute, 4)].into_iter().filter(|(access, _)| prot.allows(*access)).fold(0u8, |all, (_, bit)| all | bit);
+        let mut bits = 0u8;
+        for (access, bit) in [(Access::Read, 1u8), (Access::Write, 2), (Access::Execute, 4)] {
+            if prot.allows(access) {
+                bits |= bit;
+            }
+        }
         Some(MapId::Page { backing, offset, prot: bits })
     }
 
@@ -470,8 +483,8 @@ impl<'a> Memory<'a> {
     /// - 前: なし
     /// - 拒む: 32 ビットを越えるか、kome が見えない・許さないと答えれば、その理由を覚えて fault。kome の失敗か実体の内容が無ければ障害を覚えて fault
     /// - 後: マッピングの境ごとに区切って、範囲の全てを確かめるか読むか書いた
-    /// - 変える: self.backings, self.broken, self.fault
-    /// - 失敗: 変えうる self.backings, self.broken, self.fault — 前の部分を読み書きした後で止まる (呼ぶ側は確かめだけを先に回す)
+    /// - 変える: self.backings, self.broken, self.fault, self.region
+    /// - 失敗: 変えうる self.backings, self.broken, self.fault, self.region — 前の部分を読み書きした後で止まる (呼ぶ側は確かめだけを先に回す)
     fn walk(&mut self, addr: u32, len: usize, access: exec::Access, mut transfer: Transfer<'_>) -> Result<(), MemFault> {
         let wanted = match access {
             exec::Access::Read => Access::Read,
@@ -506,8 +519,8 @@ impl<'a> Memory<'a> {
             let until = done.saturating_add(piece);
             let moved = match &mut transfer {
                 Transfer::Probe => self.backings.position(backing, offset, piece).is_some(),
-                Transfer::Load(out) => out.get_mut(done..until).is_some_and(|target| self.backings.read(backing, offset, target)),
-                Transfer::Store(data) => data.get(done..until).is_some_and(|source| self.backings.write(backing, offset, source)),
+                Transfer::Load(out) => out.get_mut(done..until).is_some_and(|target| self.backings.read(&*self.region, backing, offset, target)),
+                Transfer::Store(data) => data.get(done..until).is_some_and(|source| self.backings.write(&mut *self.region, backing, offset, source)),
             };
             if !moved {
                 return Err(self.fail(missing, fault_addr, access));
@@ -523,7 +536,7 @@ impl<'a> Memory<'a> {
     /// - 前: なし
     /// - 拒む: 範囲のどこかが見えないか `access` を許さなければ fault @test(accesses_are_whole_or_change_nothing)
     /// - 後: 範囲の全てへ `access` できる (内容は読まない) @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault
+    /// - 変える: self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     pub fn probe(&mut self, addr: Va, len: usize, access: exec::Access) -> Result<(), MemFault> {
         self.walk(addr.get(), len, access, Transfer::Probe)
@@ -535,7 +548,7 @@ impl<'a> Memory<'a> {
     /// - 前: なし
     /// - 拒む: 範囲のどこかが見えないか読めなければ fault (`out` は書かない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: `out` の長さだけ読んだ (同じ実体の別名の頁も同じ内容) @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: out, self.backings, self.broken, self.fault
+    /// - 変える: out, self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから読む @test(accesses_are_whole_or_change_nothing)
     pub fn read(&mut self, addr: Va, out: &mut [u8]) -> Result<(), MemFault> {
@@ -549,7 +562,7 @@ impl<'a> Memory<'a> {
     /// - 前: なし
     /// - 拒む: 範囲のどこかが見えないか書けなければ fault (何も書かない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: `data` を全て書き、頁の書き込みを数えた @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    /// - 変える: self.backings, self.broken, self.fault
+    /// - 変える: self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから書く @test(accesses_are_whole_or_change_nothing)
     pub fn write(&mut self, addr: Va, data: &[u8]) -> Result<(), MemFault> {
@@ -563,7 +576,7 @@ impl<'a> Memory<'a> {
     /// - 前: なし
     /// - 拒む: `read` と同じ @test(accesses_are_whole_or_change_nothing)
     /// - 後: 4 バイトを小さい端から読んだ値 @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault
+    /// - 変える: self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     pub fn read_u32(&mut self, addr: Va) -> Result<u32, MemFault> {
         let mut bytes = [0; 4];
@@ -577,7 +590,7 @@ impl<'a> Memory<'a> {
     /// - 前: なし
     /// - 拒む: `write` と同じ @test(accesses_are_whole_or_change_nothing)
     /// - 後: 値を小さい端から 4 バイト書いた @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault
+    /// - 変える: self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(accesses_are_whole_or_change_nothing)
     pub fn write_u32(&mut self, addr: Va, value: u32) -> Result<(), MemFault> {
         self.write(addr, &value.to_le_bytes())
@@ -589,7 +602,7 @@ impl<'a> Memory<'a> {
     /// - 前: なし
     /// - 拒む: 終わりの 0 か `limit` バイトまでのどこかが読めなければ fault @test(accesses_are_whole_or_change_nothing)
     /// - 後: 終わりの 0 を含めないバイト列。`limit` バイト読んでも 0 が無ければ `None` @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault
+    /// - 変える: self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 一バイトずつ前から読む @test(accesses_are_whole_or_change_nothing)
     pub fn read_c_string(&mut self, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, MemFault> {
@@ -614,7 +627,7 @@ impl Bus for Memory<'_> {
     /// - 前: なし
     /// - 拒む: `read` と同じ
     /// - 後: `read` と同じ
-    /// - 変える: out, self.backings, self.broken, self.fault
+    /// - 変える: out, self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — `read` と同じ
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         self.read(Va::new(addr), out)
@@ -624,7 +637,7 @@ impl Bus for Memory<'_> {
     /// - 前: なし
     /// - 拒む: 範囲のどこかが見えないか実行を許さなければ fault (`out` は書かない)
     /// - 後: `out` の長さだけ命令のバイトを読んだ
-    /// - 変える: out, self.backings, self.broken, self.fault
+    /// - 変える: out, self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない
     /// - 順序: 全てを確かめてから読む
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
@@ -636,7 +649,7 @@ impl Bus for Memory<'_> {
     /// - 前: なし
     /// - 拒む: `write` と同じ
     /// - 後: `write` と同じ
-    /// - 変える: self.backings, self.broken, self.fault
+    /// - 変える: self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — `write` と同じ
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
         self.write(Va::new(addr), data)
@@ -707,7 +720,7 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
     /// - 後: 速い経路の表と、領域の先頭
     fn fast(&self) -> Option<sake_wasm::dispatch::Fast<'_>> {
         let table = self.backings.tlbs.0.get(&self.process)?;
-        Some(sake_wasm::dispatch::Fast { table, region: self.backings.region.base() })
+        Some(sake_wasm::dispatch::Fast { table, region: self.region.base() })
     }
 
     /// # 契約

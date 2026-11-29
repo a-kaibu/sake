@@ -7,13 +7,12 @@ use proptest::prelude::*;
 use sake::end::End;
 use sake::host::fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome, run};
-use sake::win::api::module;
 use sake_testkit::synth::{Arg, Call, Name, Signature, from_bytes, program};
+use sake::win::api::module;
 use sake_testkit::HEADLESS_DATA;
 
-fn signatures() -> Vec<Signature> {
-    module("kernel32").map(|api| (api.name, api.args)).collect()
-}
+#[path = "common/signatures.rs"]
+mod signatures;
 
 fn execute(exe: &[u8]) -> Outcome {
     let mut host = FakeHost::new(Behavior::default());
@@ -118,7 +117,7 @@ proptest! {
     /// 任意の呼び出しの列でも、ランタイムは壊れず、資源を残さない。
     #[test]
     fn any_calls_keep_the_runtime_whole(bytes in proptest::collection::vec(any::<u8>(), 0..400)) {
-        let (calls, data) = from_bytes(&bytes, &signatures());
+        let (calls, data) = from_bytes(&bytes, &signatures::kernel32());
         let outcome = execute(&program(&calls, &data));
         prop_assert!(!matches!(outcome.end, End::Broken(_)), "{calls:?}: {:?}", outcome.end);
         prop_assert!(!matches!(outcome.end, End::BadImage(_)), "{calls:?}: {:?}", outcome.end);

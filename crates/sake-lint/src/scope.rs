@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::rules::{CI, CPU_MANIFEST};
-use crate::{Repo, Report, Rule, arch, exceptions};
+use crate::rules::CI;
+use crate::{Repo, Report, Rule, arch, contract, exceptions};
 
 /// ワークスペースの外 (checks/) の unsafe は、docs/exceptions.toml の例外がある所だけ。
 pub fn unsafe_outside(repo: &Repo, report: &mut Report) {
@@ -31,7 +31,9 @@ pub fn unsafe_outside(repo: &Repo, report: &mut Report) {
 pub(crate) const FLUX_SH: &str = "scripts/ci/flux.sh";
 /// 検査器の効き目を確かめるために壊す所。
 const ALU_RS: &str = "crates/sake-cpu/src/alu.rs";
-/// その壊し方。
+/// Flux が確かめられない、trait object を持つ型。
+const UNSIZED_OWNERS: [&str; 3] = ["Box<dyn", "Rc<dyn", "Arc<dyn"];
+/// その壊し方: 実際に桁あふれする変更。
 const FLUX_BREAK: &str = "s/^    if count == 0 {$/    if count == 32 {/";
 
 /// 篩型の検査の範囲。
@@ -39,8 +41,26 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     if !repo.text(CI).contains("run: scripts/ci/flux.sh") {
         report.add(CI, 1, "CI に scripts/ci/flux.sh を走らせるジョブが無い");
     }
-    if !repo.text(CPU_MANIFEST).contains("[package.metadata.flux]\nenabled = true") {
-        report.add(CPU_MANIFEST, 1, "sake-cpu で Flux の検査を有効にする ([package.metadata.flux] enabled = true)");
+    // 製品の crate (契約を求める範囲と同じ) は全て Flux で確かめる。
+    for prefix in contract::SCOPE {
+        let manifest = prefix.replace("src/", "Cargo.toml");
+        if !repo.text(&manifest).contains("[package.metadata.flux]\nenabled = true") {
+            report.add(&manifest, 1, "製品の crate で Flux の検査を有効にする ([package.metadata.flux] enabled = true)");
+        }
+    }
+    // 固定した版の Flux は `Box<T>` から `Box<dyn ..>` への変換を扱えず、その関数の検査が内部の誤りで
+    // 止まる。trait object を持つなら借り (`&mut dyn ..`) にし、持ち主は具体的な型 (関連型) で持つ。
+    for (path, text) in contract::scope(repo) {
+        for (line, code) in arch::code_lines(text) {
+            if let Some(owner) = UNSIZED_OWNERS.iter().find(|owner| code.contains(*owner)) {
+                report.add(path, line, format!("`{owner} ..>` は Flux が確かめられない: 借り (`&mut dyn ..`) か具体的な型にする"));
+            }
+        }
+    }
+    for (path, text) in contract::scope(repo) {
+        for line in tuple_clones(text) {
+            report.add(path, line, "組の欄を持つ構造体の導いた `Clone` (Copy でない) は Flux が止まる: 写せる欄は写して作る `Clone` を書く");
+        }
     }
     // 検査器の効き目は、同じ意味の書き換え (`% 32` と `& 31`) ではなく、実際に桁あふれする変更
     // (shift の回数 0 の早期の return を起こらない条件にする) で確かめる。
@@ -60,6 +80,30 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
             }
         }
     }
+}
+
+/// `Copy` を伴わずに `Clone` を導いた、名前のある欄の構造体のうち、組の型 (`(i32, i32)`) の欄を持つものの、
+/// その欄の行 (1 から)。固定した版の Flux は導いた `clone` の中の組の `clone` で内部の誤りを出す。
+fn tuple_clones(text: &str) -> Vec<usize> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut found = Vec::new();
+    let mut cloned = false;
+    let mut inside = false;
+    for (at, line) in lines.iter().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("#[derive(") {
+            cloned = trimmed.contains("Clone") && !trimmed.contains("Copy");
+        } else if cloned && trimmed.contains("struct ") && trimmed.ends_with('{') {
+            inside = true;
+        } else if inside && trimmed == "}" {
+            (inside, cloned) = (false, false);
+        } else if inside && !trimmed.starts_with("//") && trimmed.split_once(": ").is_some_and(|(_, ty)| ty.starts_with('(')) {
+            found.push(at.saturating_add(1));
+        } else if !trimmed.starts_with("#[") && !trimmed.starts_with("///") && !inside {
+            cloned = false;
+        }
+    }
+    found
 }
 
 const NEXTEST: &str = ".config/nextest.toml";

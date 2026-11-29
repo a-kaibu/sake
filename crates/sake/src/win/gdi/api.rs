@@ -89,11 +89,14 @@ pub(super) fn dc_of(win: &Windows, api: &'static str, handle: u32) -> Result<Dc,
 /// - 失敗: 何も変えない
 fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     // 画面とウィンドウの DC は同じ 32 ビットの形式なので、NULL (画面) と同じ DC を作る。
-    match win.gdi.dc(Hgdi(dc)).map(|state| state.surface) {
-        Some(Surface::Screen | Surface::Window(_)) => {}
-        Some(Surface::Bitmap(_)) => return Err(unsupported("CreateCompatibleDC", "メモリ DC と互換の DC")),
-        None if dc == 0 => {}
-        None => return Err(unsupported("CreateCompatibleDC", "DC でないハンドル")),
+    // 型紙の枝の中から抜けると Flux が止まるので、止める理由を決めてから抜ける。
+    let refusal = match win.gdi.dc(Hgdi(dc)).map(|state| state.surface) {
+        Some(Surface::Screen | Surface::Window(_)) => None,
+        Some(Surface::Bitmap(_)) => Some(unsupported("CreateCompatibleDC", "メモリ DC と互換の DC")),
+        None => (dc != 0).then(|| unsupported("CreateCompatibleDC", "DC でないハンドル")),
+    };
+    if let Some(end) = refusal {
+        return Err(end);
     }
     let state = Dc { surface: Surface::Bitmap(win.gdi.default_bitmap()), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None };
     let handle = win.gdi.insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
@@ -234,12 +237,15 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
         // 標準のオブジェクトは消えず、TRUE を返す (Windows 実機)。
         return Ok(Reply::Return(TRUE));
     }
-    match win.gdi.get(object) {
+    // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、止める理由を決めてから抜ける。
+    let refusal = match win.gdi.get(object) {
         None => return Ok(Reply::Return(FALSE)),
-        Some(Object::Dc(_)) => return Err(unsupported(API, "DC のハンドル")),
-        Some(Object::Bitmap(_, Some(_))) => return Err(unsupported(API, "DC に選んであるビットマップ")),
-        Some(Object::Brush(_)) if win.gdi.brush_in_use(object) => return Err(unsupported(API, "DC に選んであるブラシ")),
-        Some(Object::Bitmap(_, None) | Object::Brush(_)) => {}
+        Some(Object::Dc(_)) => Some(unsupported(API, "DC のハンドル")),
+        Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, "DC に選んであるビットマップ")),
+        Some(Object::Brush(_)) => win.gdi.brush_in_use(object).then(|| unsupported(API, "DC に選んであるブラシ")),
+    };
+    if let Some(end) = refusal {
+        return Err(end);
     }
     if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = win.gdi.remove(object) {
         win.unmap(env, dib.bits, dib.mapped)?;

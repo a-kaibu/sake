@@ -216,7 +216,8 @@ impl<H: Host + 'static, X: Executor> Session<H, X> {
     /// - 順序: 取消を求めてから回収する @test(cancelling_anywhere_returns_every_host_file)
     #[must_use]
     pub fn cancel(self) -> Ended<H> {
-        let Inner { runtime, mut win } = *self.inner;
+        let Session { inner, flow: _ } = self;
+        let Inner { runtime, mut win } = *inner;
         runtime.stop(&mut win, End::Cancelled).into()
     }
 

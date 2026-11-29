@@ -3,7 +3,7 @@
 //! ゲストの全ての実体は、一つの領域の中の重ならない位置に置く (位置は kome の `LinearLayout` が
 //! 決める)。翻訳したブロックの速い経路は、ゲストの番地をこの領域の中の位置へ写して直に読み書き
 //! する。そのため領域は、ブロックが読み書きできる記憶の中に置かなければならない。どこに置くかは
-//! 実行器が決める ([`crate::dispatch::Engine::region`]):
+//! 実行器が決める ([`RegionSource::region`]):
 //!
 //! - 参照実行器と V8 の実行器は [`VecRegion`] (sake 自身のメモリの中。V8 のブロックは sake_node.wasm
 //!   の線形メモリを import するので、そのまま読み書きできる)。
@@ -59,6 +59,20 @@ pub trait Region {
     /// - 前: なし
     /// - 後: 先頭の、ブロックの記憶 `env.guest` の中の番地 (呼び出しの合間に動きうる) @test(baseline_blocks_with_the_fast_path_run_the_same)
     fn base(&self) -> u32;
+}
+
+/// 領域を作るもの (実行器)。領域の型は実行器ごとに決まる (trait object にしない: Flux は `Box<dyn ..>`
+/// への変換を扱えず、実行器の組は試験と製品で決まっている)。
+pub trait RegionSource {
+    /// 作る領域。
+    type Region: Region;
+    /// ゲストのメモリの内容を置く領域。ブロックの記憶 `env.guest` の中に置く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ゲストのメモリの内容を置く、ブロックの記憶 `env.guest` の中の領域 @test(baseline_blocks_with_the_fast_path_run_the_same)
+    /// - 変える: self
+    fn region(&mut self) -> Self::Region;
 }
 
 /// # 契約

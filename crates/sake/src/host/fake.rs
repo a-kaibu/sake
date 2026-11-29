@@ -187,8 +187,7 @@ impl FakeHost {
     /// - 後: `/` で区切った道筋の、大文字と小文字の違いを除いた形のファイルの内容を `contents` にする (あれば置き換える) @test(the_fake_host_follows_the_model)
     /// - 変える: self.files
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
-        let parts = path.split('/').filter(|part| !part.is_empty()).map(String::from).collect();
-        self.files.insert(HostPath::new(parts).folded(), contents.to_vec());
+        self.files.insert(slashed(path), contents.to_vec());
     }
 
     /// ファイルの内容。
@@ -199,8 +198,7 @@ impl FakeHost {
     /// - 後: 大文字と小文字を区別せずに探したファイルの内容 @test(the_fake_host_follows_the_model)
     #[must_use]
     pub fn file(&self, path: &str) -> Option<&[u8]> {
-        let parts = path.split('/').filter(|part| !part.is_empty()).map(String::from).collect();
-        self.files.get(&HostPath::new(parts).folded()).map(Vec::as_slice)
+        self.files.get(&slashed(path)).map(Vec::as_slice)
     }
 
     /// 振る舞いを変える。受け付け済みの要求には及ばない。
@@ -498,6 +496,22 @@ impl FakeHost {
     pub fn ring(&self, stream: SoundStream) -> Option<&Ring> {
         self.rings.get(&stream)
     }
+}
+
+/// `/` で区切った道筋の、大文字と小文字の違いを除いた形 (空の部分は飛ばす)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `/` で区切った空でない部分を順に並べ、大文字と小文字の違いを除いた道筋
+fn slashed(path: &str) -> HostPath {
+    // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
+    let mut parts = Vec::new();
+    for part in path.split('/') {
+        if !part.is_empty() {
+            parts.push(String::from(part));
+        }
+    }
+    HostPath::new(parts).folded()
 }
 
 /// 一つの流れの列の容量 (秒)。

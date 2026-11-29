@@ -308,13 +308,18 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "flux-scope",
-        about: "篩型の検査を CI で走らせ、sake-cpu で有効にし、検査を外す属性は docs/exceptions.toml の例外だけ",
+        about: "篩型の検査を CI で走らせ、製品の crate の全てで有効にし、Flux が確かめられない trait object の持ち主 (`Box<dyn ..>`) と組の欄の導いた `Clone` を持たず、検査を外す属性は docs/exceptions.toml の例外だけ",
         check: scope::flux_scope,
         breaks: &[
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/flux.sh", "run: echo flux")),
             |repo| repo.edit(scope::FLUX_SH, |text| text.replace(&["s/^    if count == 0 {$/    if count == 3", "2 {/"].concat(), "s/    let count = count % 32;/    let count = count \\& 31;/")),
             |repo| repo.edit(CPU_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
+            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
+            |repo| repo.edit("crates/sake-wasmi/Cargo.toml", |text| text.replace("\n[package.metadata.flux]\nenabled = true\n", "\n")),
             |repo| repo.append(VM_RS, &["#[flux_rs::tru", "sted]\nfn unchecked() {}"].concat()),
+            |repo| repo.append("crates/sake/src/mem.rs", &["pub struct Held(Box<d", "yn sake_wasm::region::Region>);"].concat()),
+            |repo| repo.append("crates/sake-wasm/src/region.rs", &["pub fn shared(r: VecRegion) -> std::rc::Rc<d", "yn Region> { std::rc::Rc::new(r) }"].concat()),
+            |repo| repo.edit("crates/sake/src/win/user/cursor.rs", |text| text.replacen("#[derive(Debug, PartialEq, Eq)]\npub struct Cursor {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Cursor {", 1)),
         ],
     },
     Rule {

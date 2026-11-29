@@ -77,7 +77,8 @@ pub struct Untranslatable;
 pub fn decode(bytes: &[u8], invalid: Invalid) -> Result<Vec<u16>, Untranslatable> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut rest = bytes;
-    while let [first, tail @ ..] = rest {
+    // 残りの切れ端の型紙 (`[first, tail @ ..]`) は Flux が扱えないので、`split_first` で分ける。
+    while let Some((first, tail)) = rest.split_first() {
         let (unit, next) = decode_one(*first, tail, invalid)?;
         out.push(unit);
         rest = next;
@@ -96,9 +97,9 @@ pub fn decode_one(first: u8, tail: &[u8], invalid: Invalid) -> Result<(u16, &[u8
     Ok(match at(&SINGLE, first) {
         Single::Char(unit) => (unit, tail),
         Single::Invalid(unit) => (replace(unit)?, tail),
-        Single::Lead(lead) => match tail {
-            [] => (replace(lead.alone)?, tail),
-            [trail, after @ ..] => match at(&lead.pairs, *trail) {
+        Single::Lead(lead) => match tail.split_first() {
+            None => (replace(lead.alone)?, tail),
+            Some((trail, after)) => match at(&lead.pairs, *trail) {
                 Pair::Char(unit) => (unit, after),
                 Pair::Invalid(Loose::Both(unit)) => (replace(unit)?, after),
                 Pair::Invalid(Loose::LeadOnly(unit)) => (replace(unit)?, tail),

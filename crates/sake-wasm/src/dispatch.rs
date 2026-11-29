@@ -266,7 +266,7 @@ fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(u32, Generation)> {
 }
 
 /// Wasm の実行器 (試験では Wasm の解釈器、製品ではホストの JavaScript の実行環境)。
-pub trait Engine<B: Backing> {
+pub trait Engine: crate::region::RegionSource {
     /// 読み込んだ module。
     type Module;
     /// 実行器の失敗。
@@ -293,7 +293,7 @@ pub trait Engine<B: Backing> {
     /// - 後: `run(budget)` を呼んだ結果。状態の記憶は abi::encode で作り、返った後に abi::decode で `cpu` へ戻す。メモリの import は `bus` で答え、store の結果は実行中のブロックの命令に照らす。見張った頁を書いたらその場で全てのつなぎを外し unlinked を立てる @test(every_run_matches_the_reference_from_cold_to_optimized) @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
     /// - 変える: self, cpu, bus
     /// - 失敗: 変えうる self, cpu, bus — 実行器の失敗の前に実行した命令の分。統括は Broken を返して実行を止める
-    fn call(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, Self::Error>;
+    fn call<B: Backing>(&mut self, module: &Self::Module, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, Self::Error>;
     /// 先頭が `start` のブロック `module` を、つなぎの表の欄 [`crate::abi::link_slot`] に置き、
     /// 欄の印を `start` にする (その欄にあった別のブロックは外れる)。
     ///
@@ -311,13 +311,6 @@ pub trait Engine<B: Backing> {
     /// - 後: つなぎの表の欄を全て空にする @test(chained_calls_returns_and_jumps_match_at_every_budget)
     /// - 変える: self
     fn unlink(&mut self);
-    /// ゲストのメモリの内容を置く領域。ブロックの記憶 `env.guest` の中に置く ([`crate::region`])。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: ゲストのメモリの内容を置く、ブロックの記憶 `env.guest` の中の領域 @test(baseline_blocks_with_the_fast_path_run_the_same)
-    /// - 変える: self
-    fn region(&mut self) -> Box<dyn crate::region::Region>;
     /// 置き場から外した module を返す。返した module は二度と呼ばない。
     ///
     /// # 契約
@@ -493,7 +486,7 @@ impl<E, M> Translator<E, M> {
     /// - 変える: self.chain, self.engine
     fn unlink<B: Backing>(&mut self)
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         if !self.chain.slots.is_empty() {
             self.engine.unlink();
@@ -512,7 +505,7 @@ impl<E, M> Translator<E, M> {
     /// - 失敗: 変えうる self.engine — 実行器の失敗の理由。chain と見張りは変えない
     fn link<B: Backing>(&mut self, bus: &mut B, start: u32) -> Result<(), Broken<E::Error>>
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         let slot = crate::abi::link_slot(start);
         if self.chain.slots.get(&slot) == Some(&start) {
@@ -537,7 +530,7 @@ impl<E, M> Translator<E, M> {
     /// - 変える: self.blocks, self.bytes, self.chain, self.engine, self.stats
     fn remove<B: Backing>(&mut self, start: u32)
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         self.unlink::<B>();
         if let Some(entry) = self.blocks.remove(&start) {
@@ -555,7 +548,7 @@ impl<E, M> Translator<E, M> {
     /// - 変える: self.blocks, self.bytes, self.chain, self.cold, self.engine
     pub fn forget<B: Backing>(&mut self)
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         self.unlink::<B>();
         for (_, entry) in core::mem::take(&mut self.blocks) {
@@ -594,7 +587,7 @@ impl<E, M> Translator<E, M> {
     /// - 変える: bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats
     fn make_room<B: Backing>(&mut self, bus: &mut B, size: usize)
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         if self.blocks.len() >= self.limits.blocks || self.engine.held().saturating_add(size) > self.limits.bytes {
             self.forget::<B>();
@@ -611,7 +604,7 @@ impl<E, M> Translator<E, M> {
     /// - 変える: bus, self.blocks, self.bytes, self.chain, self.engine
     fn insert<B: Backing>(&mut self, bus: &mut B, block: Block, module: M, gate: Option<Gate>, tier: Tier) -> bool
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         // 速い経路で書かせない頁にする (以後の書き込みは全て遅い経路を通り、世代を進める)。保護は世代を
         // 変えない。
@@ -642,7 +635,7 @@ impl<E, M> Translator<E, M> {
     /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 上限で空にした置き場、翻訳した数、実行器の失敗の理由、初めて使う翻訳の頭
     fn place<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<bool, Broken<E::Error>>
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         if self.limits.blocks == 0 {
             return Ok(false);
@@ -679,7 +672,7 @@ impl<E, M> Translator<E, M> {
     /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats — 上限で空にした置き場と実行器の失敗の理由
     fn load<B: Backing>(&mut self, bus: &mut B, block: Block, gate: Option<Gate>, tier: Tier) -> Result<bool, Broken<E::Error>>
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         self.make_room(bus, block.wasm.len());
         let module = self.engine.instantiate(&block.wasm).map_err(Broken::Engine)?;
@@ -694,7 +687,7 @@ impl<E, M> Translator<E, M> {
     /// - 変える: self.blocks, self.bytes, self.chain, self.engine
     fn discard<B: Backing>(&mut self, eip: u32)
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         self.unlink::<B>();
         if let Some(old) = self.blocks.remove(&eip) {
@@ -714,7 +707,7 @@ impl<E, M> Translator<E, M> {
     /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
     fn count<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<(), Broken<E::Error>>
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         let threshold = match self.profile.tiering {
             Tiering::After(threshold) => threshold,
@@ -757,7 +750,7 @@ impl<E, M> Translator<E, M> {
     /// - 失敗: 変えうる bus, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
     fn split_unlifted<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>) -> Result<(), Broken<E::Error>>
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         if self.blocks.get(&eip).is_none_or(|entry| entry.block.insts <= 1) {
             return Ok(());
@@ -865,7 +858,7 @@ impl<E, M> Translator<E, M> {
     /// - 失敗: 変えうる bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.space, self.stats — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
     pub fn run<B: Backing>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Result<Ran, Broken<E::Error>>
     where
-        E: Engine<B, Module = M>,
+        E: Engine<Module = M>,
     {
         let mut steps = 0u64;
         if self.space != Some(bus.space()) {

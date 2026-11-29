@@ -9,6 +9,10 @@
 mod behaviors;
 
 #[cfg(test)]
+#[path = "common/signatures.rs"]
+mod signatures;
+
+#[cfg(test)]
 mod translated {
     use kome::{Budget, Duration, Limits};
     use proptest::prelude::*;
@@ -16,7 +20,6 @@ mod translated {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost, Seen};
     use sake::run::{Library, Options, Outcome, Program, Reference, run_program};
-    use sake::win::api::module;
     use sake_testkit::synth::{Signature, from_bytes, program};
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN, DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};
     use sake_wasm::TargetProfile;
@@ -30,7 +33,7 @@ mod translated {
     }
 
     /// 実行の結果と、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル・要求の数)。
-    fn execute(program: Program<'_>, behavior: Behavior, options: Options, executor: &mut dyn sake::run::Executor) -> (Outcome, Seen) {
+    fn execute<X: sake::run::Executor>(program: Program<'_>, behavior: Behavior, options: Options, executor: &mut X) -> (Outcome, Seen) {
         let mut host = FakeHost::new(behavior);
         host.add_file("data.txt", HEADLESS_DATA);
         let outcome = run_program(&mut host, executor, program, options);
@@ -503,10 +506,6 @@ mod translated {
         same(EXIT_DURING_READ, behavior, Options::default(), CacheLimits::DEFAULT);
     }
 
-    fn signatures() -> Vec<Signature> {
-        module("kernel32").map(|api| (api.name, api.args)).collect()
-    }
-
     proptest! {
         #![proptest_config(ProptestConfig { cases: 6, ..ProptestConfig::default() })]
 
@@ -520,7 +519,7 @@ mod translated {
         /// 互換層の関数を任意の引数で呼ぶ実行ファイルでも、翻訳した実行は参照実行器と等しい。
         #[test]
         fn any_calls_give_the_same_run(bytes in proptest::collection::vec(any::<u8>(), 0..400)) {
-            let (calls, data) = from_bytes(&bytes, &signatures());
+            let (calls, data) = from_bytes(&bytes, &super::signatures::kernel32());
             let options = Options { step_limit: 200_000, ..Options::default() };
             same(&program(&calls, &data), Behavior::default(), options, CacheLimits::DEFAULT);
         }
