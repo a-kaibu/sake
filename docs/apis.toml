@@ -168,9 +168,9 @@ verified = ["headless.golden: (終了コード 42)", "tls.golden: process.detach
 module = "kernel32"
 name = "GetModuleHandleA"
 args = 1
-contract = "NULL は実行ファイルを置いた基底を返す。"
-unsupported = ["名前を指定したモジュール"]
-verified = ["window.golden: instance.ok"]
+contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND。"
+unsupported = ["260 バイトを超える名前", "ASCII でない名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前"]
+verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.exe_upper, module.exe_bare, module.exe_dot, module.missing, module.missing_bare, module.missing_dot"]
 
 [[api]]
 module = "user32"
@@ -1534,3 +1534,27 @@ args = 2
 contract = "関数を TRUE で登録し (重ねてよい)、FALSE で後から登録したものを一つ外す。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。NULL は Ctrl+C を無視する印を立てるか下ろして TRUE。成功は最後のエラーを変えない。sake はコンソールの出来事を起こさないので、登録した関数は呼ばれない。"
 unsupported = []
 verified = ["signal.golden: ctrl.add, ctrl.add_again, ctrl.add_b, ctrl.remove, ctrl.remove_again, ctrl.remove_missing, ctrl.remove_b, ctrl.ignore, ctrl.unignore"]
+
+[[api]]
+module = "kernel32"
+name = "GetModuleHandleW"
+args = 1
+contract = "GetModuleHandleA と同じく、名前を UTF-16 で受ける。NULL は実行ファイルの基底。"
+unsupported = ["260 文字を超える名前", "ASCII でない名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前"]
+verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_upper, module.wide_missing"]
+
+[[api]]
+module = "kernel32"
+name = "SetUnhandledExceptionFilter"
+args = 1
+contract = "置いた関数を覚え、前に置いた関数 (初めは NULL) を返す。関数を置いた後にどのハンドラにも処理されない例外が起きれば、その関数の呼び出しは対応範囲に無いので止める。"
+unsupported = []
+verified = ["modules.golden: filter.first, filter.second, filter.cleared, filter.empty"]
+
+[[api]]
+module = "kernel32"
+name = "GetStartupInfoA"
+args = 1
+contract = "親が標準のハンドルを渡して作ったプロセスの起動の情報を書く: cb は 68、lpReserved と lpReserved2 は NULL、cbReserved2 は 0、lpDesktop と lpTitle は文字列、dwFlags は STARTF_USESTDHANDLES、hStdOutput などは GetStdHandle と同じ。最後のエラーは変えない。"
+unsupported = []
+verified = ["modules.golden: startup.error, startup.cb, startup.reserved, startup.desktop, startup.title, startup.reserved2, startup.reserved2_null, startup.std_handles, startup.output"]

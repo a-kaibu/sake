@@ -120,8 +120,9 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
 
 /// ワークスペースの表。
 pub(crate) const WORKSPACE_TOML: &str = "Cargo.toml";
-/// 試験が何千万回も呼ぶ、突き合わせの相手の crate (試験でも最適化する)。
-const HOT_DEV_DEPS: [&str; 1] = ["iced-x86"];
+/// 試験が何千万回も呼ぶ、突き合わせの相手の crate と、壊し方ごとにリポジトリ全体を解き直すリンター
+/// (試験でも最適化する。リンターを外すと壊し方の試験が CI で 30 秒を超える)。
+const HOT_DEV_DEPS: [&str; 4] = ["iced-x86", "sake-lint", "syn", "proc-macro2"];
 /// z3 への問いの終わり (前処理を付けた解き方)。
 const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using (then simplify solve-eqs smt))\\n\";";
 /// z3 を呼ぶ試験の道具。
@@ -157,7 +158,7 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
 /// 規則 test-budget と、それが検出しなければならない壊し方。
 pub(crate) const TEST_BUDGET: Rule = Rule {
     id: "test-budget",
-    about: "試験は一つずつの上限と全体の予算の下で動き、docs/tests.txt の試験が全て実在する (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate は試験でも最適化し、z3 の問いは前処理を付けて CPU の数に分けて解かせる",
+    about: "試験は一つずつの上限と全体の予算の下で動き、docs/tests.txt の試験が全て実在する (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いは前処理を付けて CPU の数に分けて解かせる",
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
@@ -167,6 +168,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
         |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),
         |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("out.push_str(CHECK);", "out.push_str(\"(check-sat)\\n\");")),
         |repo| repo.edit(SMT_HARNESS, |text| text.replace("queries.chunks(size)", "queries.chunks(queries.len().max(1))")),
     ],

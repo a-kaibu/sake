@@ -76,7 +76,7 @@ macro_rules! api {
 pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 16] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
@@ -92,12 +92,11 @@ pub static APIS: [Api; 17] = [
     api!("kernel32", "GetLastError", get_last_error, 0),
     api!("kernel32", "SetLastError", set_last_error, 1),
     api!("kernel32", "ExitProcess", exit_process, 1),
-    api!("kernel32", "GetModuleHandleA", get_module_handle_a, 1),
     api!("kernel32", "GetCurrentThreadId", get_current_thread_id, 0),
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 14] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS];
+pub static TABLES: [&[Api]; 16] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS];
 
 /// 表の中の関数を探す。
 #[must_use]
@@ -156,13 +155,6 @@ fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
         return Err(unsupported(api, "現在のプロセスまたはスレッドの疑似ハンドル"));
     }
     Ok(())
-}
-
-fn get_module_handle_a(win: &mut Windows, _: &mut Env<'_>, _: At, [name]: [u32; 1]) -> Result<Reply, End> {
-    if name != 0 {
-        return Err(unsupported("GetModuleHandleA", "名前を指定したモジュール"));
-    }
-    Ok(Reply::Return(win.image_base))
 }
 
 fn get_current_thread_id(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {

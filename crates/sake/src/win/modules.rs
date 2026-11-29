@@ -75,6 +75,10 @@ pub(super) fn file_name(module: &str) -> String {
 impl Windows {
     /// `module` をゲストの DLL として読むか: sake の C のランタイム ([`sake_crt::RUNTIMES`]) か、
     /// 実行ファイルと同じ所の DLL (KnownDLLs と、同じ所に無い DLL は互換層の関数の表)。
+    pub(super) fn known_dll(&self, name: &str) -> bool {
+        KNOWN_DLLS.contains(&name) && runtime(name).is_none()
+    }
+
     pub(super) fn beside_exe(&self, module: &str) -> bool {
         let name = file_name(module);
         let guest = runtime(&name).is_some() || !KNOWN_DLLS.contains(&name.as_str());

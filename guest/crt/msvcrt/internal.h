@@ -47,6 +47,8 @@ IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 #define IOB_SCAN_LOCK 1
 #define ENV_LOCK 7
 #define EXIT_LOCK1 8
+#define SETLOCALE_LOCK 12
+#define MB_CP_LOCK 13
 #define STREAM_LOCKS 16
 #define TOTAL_LOCKS 36
 void lock_number(int number);

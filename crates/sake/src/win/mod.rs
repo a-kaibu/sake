@@ -13,6 +13,8 @@ mod console;
 mod crt;
 pub mod ddraw;
 mod environ;
+mod exception;
+mod library;
 pub mod error;
 pub mod gdi;
 pub mod handles;
@@ -340,6 +342,8 @@ pub struct Windows {
     environment: environ::Environment,
     /// コンソールの制御の知らせ。
     console: console::Console,
+    /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
+    top_filter: u32,
     /// ウィンドウとメッセージ。
     user: user::User,
     /// GDI のオブジェクト。
@@ -410,6 +414,7 @@ impl Windows {
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
             console: console::Console::default(),
+            top_filter: 0,
             libraries,
             modules: Vec::new(),
             user: user::User::default(),

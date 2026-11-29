@@ -5,15 +5,15 @@
 /* Windows の msvcrt の atof と同じ手順 (__strgtold12・__multtenpow12・__ld12mul・_ld12tod):
  *
  * - 空白、符号、小数点を含む数字の列、指数 (e・E・d・D の後に符号と数字) を読む。有効数字は先頭の
- *   21 桁だけを使い、それより先の整数の桁は位置だけを数える。
- * - 21 桁の整数を 80 ビットの仮数 (最上位のビットが 1) にし、10 の指数が 0 でなければ仮数の下の
+ *   24 桁だけを使い (guest/atof.golden の w の行、24 桁の整数は 80 ビットに収まる)、それより先の整数の桁は位置だけを数える。
+ * - 24 桁の整数を 80 ビットの仮数 (最上位のビットが 1) にし、10 の指数が 0 でなければ仮数の下の
  *   16 ビットを捨て、指数の 8 進数の桁ごとに 10 の冪の表 (正確な値を 80 ビットで切り捨てたもの) を
  *   掛ける。掛け算は 16 ビットの語の積のうち上の方だけを足し (下の語の積は捨てる)、上の 96 ビットを
  *   80 ビットへ最も近い偶数に丸める。
  * - 80 ビットの値を double の 53 ビットへ丸める: 捨てる最初のビットが 1 で、その先に 1 があるときだけ
  *   繰り上げる (ちょうど中は切り捨て)。非正規化数は先に右へずらし、96 ビットの外へ出たビットは捨てる。 */
 
-#define MANTISSA_DIGITS 21
+#define MANTISSA_DIGITS 24
 
 /* 80 ビットの仮数 (w[0] が下の語、w[4] の最上位のビットが 1) と指数: 値は 仮数 * 2^(e - 80)。 */
 typedef struct {
@@ -149,7 +149,7 @@ static unsigned long long ld12_to_double(const Ld12 *x) {
     return ((unsigned long long)(exponent - 1) << 52) + keep;
 }
 
-/* digits (1 から 21 桁) * 10^power を double の bits にする (符号を除く)。 */
+/* digits (1 から 24 桁) * 10^power を double の bits にする (符号を除く)。 */
 static unsigned long long scale_decimal(const char *digits, int count, int power) {
     Ld12 x;
     int i;
@@ -160,7 +160,7 @@ static unsigned long long scale_decimal(const char *digits, int count, int power
     if (count + power < -330) {
         return 0;
     }
-    /* 21 桁の整数 (2^70 より小さい) を 80 ビットの仮数にする (msvcrt の __mtold12)。 */
+    /* 24 桁の整数 (2^80 より小さい) を 80 ビットの仮数にする (msvcrt の __mtold12)。 */
     memset(&x, 0, sizeof(x));
     for (i = 0; i < count; i++) {
         unsigned int carry = (unsigned int)(digits[i] - '0');

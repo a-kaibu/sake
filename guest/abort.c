@@ -1,6 +1,6 @@
 /*
  * 異常な終わりの縦断シナリオ (msvcrt.dll の abort): コンソールのアプリケーションの abort は、標準エラーへ
- * "abnormal program termination" を書いてから SIGABRT の関数を呼び、終了コード 3 で終わる。
+ * 何も書かずに SIGABRT の関数を呼び、終了コード 3 で終わる。
  *
  * sake では sake の msvcrt.dll、Windows 実機では OS の msvcrt.dll を使い、標準出力・標準エラー・
  * 終了コードを比べる。

@@ -97,3 +97,10 @@ opt-level = 2
 # 突き合わせの相手 (sake-cpu の解読器を何千万回も比べる)。
 [profile.test.package.iced-x86]
 opt-level = 2
+# リンターの試験は規則ごとの壊し方の数だけリポジトリ全体を読み直す (syn で全ての .rs を解く)。
+[profile.test.package.sake-lint]
+opt-level = 2
+[profile.test.package.syn]
+opt-level = 2
+[profile.test.package.proc-macro2]
+opt-level = 2

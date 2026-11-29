@@ -86,8 +86,8 @@ impl Windows {
 
     /// ゲストの中で例外が起きた。
     ///
-    /// 例外ハンドラが一つも登録されていなければ、Windows と同じく、プロセスを例外の番号で
-    /// 終了させる。登録されていれば、ハンドラの呼び出しは対応範囲に無いので実行を止める。
+    /// 例外ハンドラが一つも登録されておらず、未処理の例外の関数も置いていなければ、Windows と同じく、
+    /// プロセスを例外の番号で終了させる。どちらかがあれば、その呼び出しは対応範囲に無いので実行を止める。
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
         if exception.address.is_some_and(|addr| (SHARED_FIRST..=SHARED_LAST).contains(&addr)) {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
@@ -96,7 +96,7 @@ impl Windows {
         let handlers = env
             .mem(self.process, |mem| mem.read_u32(teb.wrapping_add(TEB_EXCEPTION_LIST)))?
             .map_err(|_| state("スレッド環境を読めない"))?;
-        if handlers != NO_HANDLER {
+        if handlers != NO_HANDLER || self.top_filter != 0 {
             return Err(End::Unsupported(Unsupported::ExceptionHandler(exception)));
         }
         self.exception = Some(exception);

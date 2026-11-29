@@ -273,6 +273,16 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stderr), String::from_utf8_lossy(sake_testkit::AMSGEXIT_STDERR));
     }
 
+    /// モジュールと起動の情報 (GetModuleHandleA/W・SetUnhandledExceptionFilter・GetStartupInfoA) も、翻訳した実行で Windows 実機と同じ。
+    #[test]
+    fn the_modules_scenario_translated_matches_windows() {
+        let name = sake::run::ExeName::new("modules.exe").expect("名前");
+        let (outcome, seen, _) = same(Program::exe(sake_testkit::MODULES).named(name), Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::MODULES_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::MODULES_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crtstart_scenario_translated_matches_windows() {

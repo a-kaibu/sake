@@ -23,7 +23,6 @@
 #define FPE_EXPLICITGEN 0x8C
 
 /* 実行時のエラーの文の番号 (msvcrt の _RT_*)。 */
-#define RT_ABORT 10
 #define RT_CRNL 252
 #define RT_BANNER 255
 
@@ -81,13 +80,12 @@ static Handler *action_of(int number) {
 Handler signal(int number, Handler action) {
     Handler *slot;
     Handler old;
+    /* Windows の msvcrt は、扱わない番号と動作で SIG_ERR を返すが errno を変えない (guest/signal.golden)。 */
     if (action == SIG_ACK || action == SIG_SGE) {
-        set_errno(EINVAL);
         return SIG_ERR;
     }
     slot = action_of(number);
     if (slot == NULL) {
-        set_errno(EINVAL);
         return SIG_ERR;
     }
     if ((number == SIGINT || number == SIGBREAK) && !console_handler_set) {
@@ -107,6 +105,7 @@ int raise(int number) {
     Handler *slot = action_of(number);
     Handler action;
     if (slot == NULL) {
+        set_errno(EINVAL);
         return -1;
     }
     action = *slot;
@@ -130,9 +129,6 @@ static void write_message(int number) {
     const char *text;
     DWORD written = 0;
     switch (number) {
-    case RT_ABORT:
-        text = "\r\nabnormal program termination\r\n";
-        break;
     case 31:
         text = "R6031\r\n- Attempt to initialize the CRT more than once.\nThis indicates a bug in your application.\r\n";
         break;
@@ -153,8 +149,8 @@ static void write_message(int number) {
     WriteFile(GetStdHandle(STD_ERROR_HANDLE), text, strlen(text), &written, NULL);
 }
 
+/* Windows の msvcrt の abort は文を書かない (guest/abort.stderr は空)。 */
 void abort(void) {
-    write_message(RT_ABORT);
     raise(SIGABRT);
     ExitProcess(3);
 }

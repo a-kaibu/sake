@@ -21,8 +21,8 @@ raise.segv=0 number=111
 raise.abrt=0 number=22
 raise.break=0 number=121
 raise.ignored=0 calls=0 kept=1
-signal.unknown=1 errno=22
-signal.ack=1 errno=22
-signal.sge=1 errno=22
-raise.unknown=-1 errno=0
+signal.unknown=1 errno=0
+signal.ack=1 errno=0
+signal.sge=1 errno=0
+raise.unknown=-1 errno=22
 signal: done

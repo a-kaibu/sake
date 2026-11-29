@@ -17,14 +17,16 @@ mod abort {
     use sake_testkit::{ABORT, ABORT_EXIT, ABORT_GOLDEN, ABORT_STDERR};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        super::scenario::matches_windows_with_stderr(ABORT, ABORT_GOLDEN, ABORT_STDERR, ABORT_EXIT, behavior)
+        // Windows の標準エラーは空 (guest/abort.stderr)。空の標準エラーと比べる。
+        super::scenario::matches_windows(ABORT, ABORT_GOLDEN, ABORT_EXIT, behavior)
     }
 
-    /// 標準エラーを空と見なす比べ方では一致しない (標準エラーの比べ方が効いている)。
+    /// 標準エラーに文を書く msvcrt (VC の abort の _RT_ABORT) とは一致しない (Windows の msvcrt は書かない)。
     #[test]
     fn the_stderr_is_compared() {
-        let empty = super::scenario::matches_windows(ABORT, ABORT_GOLDEN, ABORT_EXIT, Behavior::default());
-        assert!(empty.is_err_and(|why| why.starts_with("標準エラーが違う")));
+        assert!(ABORT_STDERR.is_empty());
+        let written = super::scenario::matches_windows_with_stderr(ABORT, ABORT_GOLDEN, b"\r\nabnormal program termination\r\n", ABORT_EXIT, Behavior::default());
+        assert!(written.is_err_and(|why| why.starts_with("標準エラーが違う")));
     }
 
     #[test]

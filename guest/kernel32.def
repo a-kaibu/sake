@@ -42,3 +42,6 @@ WideCharToMultiByte@32
 IsDBCSLeadByteEx@8
 GetCPInfo@8
 SetConsoleCtrlHandler@8
+GetModuleHandleW@4
+SetUnhandledExceptionFilter@4
+GetStartupInfoA@4

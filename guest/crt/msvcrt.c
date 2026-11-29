@@ -36,6 +36,7 @@ int _fltused = 0;
 
 #define DLL_PROCESS_ATTACH 1
 #define DLL_PROCESS_DETACH 0
+#define DLL_THREAD_ATTACH 2
 #define DLL_THREAD_DETACH 3
 
 BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
@@ -47,7 +48,10 @@ BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
         lowio_start();
         return threads_start() && startup_start() && stdio_start() ? TRUE : FALSE;
     }
-    if (reason == DLL_THREAD_DETACH) {
+    if (reason == DLL_THREAD_ATTACH) {
+        /* Windows の msvcrt と同じく、スレッドのデータを始まるときに作る。 */
+        thread_data();
+    } else if (reason == DLL_THREAD_DETACH) {
         thread_ends();
     } else if (reason == DLL_PROCESS_DETACH) {
         /* ExitProcess で終わるときも、流れの書きかけを書き出す。 */

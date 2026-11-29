@@ -234,6 +234,15 @@ pub const AMSGEXIT_STDERR: &[u8] = include_bytes!("../../../guest/amsgexit.stder
 /// 実行時のエラーで終わることのゲストの終了コード (_amsg_exit の 255)。
 pub const AMSGEXIT_EXIT: u32 = 255;
 
+/// モジュールと起動の情報のゲスト (`guest/modules.c`)。
+pub const MODULES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/modules.exe"));
+
+/// モジュールと起動の情報のゲストが Windows 実機で書く標準出力。
+pub const MODULES_GOLDEN: &[u8] = include_bytes!("../../../guest/modules.golden");
+
+/// モジュールと起動の情報のゲストの終了コード。
+pub const MODULES_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 

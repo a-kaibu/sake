@@ -17,16 +17,31 @@ static void runtime_error(const char *message) {
     ExitProcess(255);
 }
 
+/* 新しいスレッドのデータ (msvcrt の _initptd)。Windows の msvcrt は、マルチバイトの表とロケールの参照を
+ * 数えるため MB_CP_LOCK と SETLOCALE_LOCK を順に取って外す (guest/locks.golden: 新しいスレッドは
+ * 12 と 13 の錠を待つ)。確保できなければ NULL。 */
+static ThreadData *new_data(void) {
+    ThreadData *data = (ThreadData *)allocate(sizeof(ThreadData));
+    if (data == NULL) {
+        return NULL;
+    }
+    memset(data, 0, sizeof(ThreadData));
+    data->seed = 1;
+    lock_number(MB_CP_LOCK);
+    unlock_number(MB_CP_LOCK);
+    lock_number(SETLOCALE_LOCK);
+    unlock_number(SETLOCALE_LOCK);
+    return data;
+}
+
 ThreadData *thread_data(void) {
     DWORD saved = GetLastError();
     ThreadData *data = (ThreadData *)TlsGetValue(data_index);
     if (data == NULL) {
-        data = (ThreadData *)allocate(sizeof(ThreadData));
+        data = new_data();
         if (data == NULL || !TlsSetValue(data_index, data)) {
             runtime_error("\r\nruntime error R6016\r\n- not enough space for thread data\r\n");
         }
-        memset(data, 0, sizeof(ThreadData));
-        data->seed = 1;
     }
     SetLastError(saved);
     return data;
@@ -79,8 +94,17 @@ void _endthreadex(unsigned int code) {
 
 /* msvcrt の _threadstartex: 作る前に確保したスレッドのデータを結び、開始関数の値で _endthreadex する。 */
 static DWORD WINAPI thread_start(LPVOID parameter) {
-    ThreadData *data = (ThreadData *)parameter;
-    TlsSetValue(data_index, data);
+    ThreadData *given = (ThreadData *)parameter;
+    ThreadData *data = (ThreadData *)TlsGetValue(data_index);
+    /* DLL_THREAD_ATTACH が先にデータを作っていれば、そちらへ開始関数を移す (msvcrt の _threadstartex)。 */
+    if (data == NULL) {
+        data = given;
+        TlsSetValue(data_index, data);
+    } else {
+        data->start = given->start;
+        data->argument = given->argument;
+        free(given);
+    }
     _endthreadex(data->start(data->argument));
     return 0;
 }
@@ -88,14 +112,12 @@ static DWORD WINAPI thread_start(LPVOID parameter) {
 /* スレッドのデータを先に確保し、CreateThread で作ったスレッドのハンドルを返す。失敗は 0 と errno。 */
 HANDLE _beginthreadex(void *security, unsigned int stack, unsigned int(WINAPI *start)(void *), void *argument,
                       unsigned int flags, unsigned int *id) {
-    ThreadData *data = (ThreadData *)allocate(sizeof(ThreadData));
+    ThreadData *data = new_data();
     HANDLE thread;
     if (data == NULL) {
         set_errno(ENOMEM);
         return NULL;
     }
-    memset(data, 0, sizeof(ThreadData));
-    data->seed = 1;
     data->start = start;
     data->argument = argument;
     thread = CreateThread(security, stack, thread_start, data, flags, (DWORD *)id);

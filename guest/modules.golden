@@ -1,0 +1,26 @@
+modules: start
+module.null_wide=0x00000001
+module.exe=same error=0x000004d2
+module.exe_upper=same error=0x000004d2
+module.exe_bare=null error=0x0000007e
+module.exe_dot=null error=0x0000007e
+module.missing=null error=0x0000007e
+module.missing_bare=null error=0x0000007e
+module.missing_dot=null error=0x0000007e
+module.wide_exe=same error=0x000004d2
+module.wide_upper=same error=0x000004d2
+module.wide_missing=null error=0x0000007e
+filter.first=0x00000001
+filter.second=0x00000001
+filter.cleared=0x00000001
+filter.empty=0x00000001
+startup.error=0x000004d2
+startup.cb=0x00000044
+startup.reserved=0x00000001
+startup.desktop=0x00000001
+startup.title=0x00000001
+startup.reserved2=0x00000000
+startup.reserved2_null=0x00000001
+startup.std_handles=0x00000100
+startup.output=0x00000001
+modules: done

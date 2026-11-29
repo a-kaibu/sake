@@ -1,8 +1,13 @@
-//! プロセスの名前とコマンド行 (kernel32 の `GetCommandLineA`・`GetModuleFileNameA`)。
+//! プロセスの名前とコマンド行と起動の情報 (kernel32 の `GetCommandLineA`・`GetModuleFileNameA`・
+//! `GetStartupInfoA`)。
 //!
 //! 実行ファイルは記憶域の根に置いたことにする: パスは `C:\<名前>`、コマンド行は `"C:\<名前>"` に
 //! 空白一つと引数を続けたもの ([`crate::run::Program::command_line`])。コマンド行はプロセスを作るときに
 //! システムの範囲へ一度だけ置き、`GetCommandLineA` はいつも同じ指し先を返す (guest/process.golden)。
+//!
+//! 起動の情報は、親が標準のハンドルを渡して (STARTF_USESTDHANDLES) 作ったプロセスのもの: デスクトップは
+//! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
+//! (guest/modules.golden)。
 
 use super::api::{Api, At, api, write_guest};
 use super::error::WinError;
@@ -12,10 +17,18 @@ use crate::guest::align_up;
 use kome::Resource;
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!("kernel32", "GetCommandLineA", get_command_line_a, 0),
     api!("kernel32", "GetModuleFileNameA", get_module_file_name_a, 3),
+    api!("kernel32", "GetStartupInfoA", get_startup_info_a, 1),
 ];
+
+/// `STARTUPINFOA` の大きさ。
+const STARTUP_INFO_LEN: u32 = 68;
+/// 親が標準のハンドルを渡した印。
+const STARTF_USESTDHANDLES: u32 = 0x100;
+/// 起動の情報のデスクトップの名前。
+const DESKTOP: &[u8] = b"WinSta0\\Default";
 
 /// プロセスの名前とコマンド行。
 #[derive(Debug, Default)]
@@ -24,12 +37,22 @@ pub(super) struct Process {
     exe_path: String,
     /// ゲストのメモリに置いたコマンド行 (0 で終わる)。
     command_line: u32,
+    /// ゲストのメモリに置いたデスクトップの名前と題 (どちらも 0 で終わる)。
+    desktop: u32,
+    title: u32,
 }
 
 impl Windows {
     /// 実行ファイルのパスとコマンド行を置く。
     pub(super) fn place_process_text(&mut self, env: &mut Env<'_>, program: crate::run::Program<'_>) -> Result<Result<(), Resource>, End> {
+        let exe_path = format!("C:\\{}", program.name.get());
         let mut text = program.command_line().into_bytes();
+        text.push(0);
+        let desktop_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
+        text.extend_from_slice(DESKTOP);
+        text.push(0);
+        let title_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
+        text.extend_from_slice(exe_path.as_bytes());
         text.push(0);
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
@@ -37,8 +60,14 @@ impl Windows {
             Err(resource) => return Ok(Err(resource)),
         };
         env.mem(self.process, |mem| mem.write(block, &text))?.map_err(|_| state("コマンド行を書けない"))?;
-        self.process_text = Process { exe_path: format!("C:\\{}", program.name.get()), command_line: block.get() };
+        let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
+        self.process_text = Process { exe_path, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)? };
         Ok(Ok(()))
+    }
+
+    /// 実行ファイルのファイルの名前 (パスの最後の部分)。
+    pub(super) fn exe_file_name(&self) -> &str {
+        self.process_text.exe_path.rsplit('\\').next().unwrap_or(&self.process_text.exe_path)
     }
 
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
@@ -78,4 +107,41 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
         return Ok(Reply::Return(length));
     }
     win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, size)
+}
+
+/// 起動の情報を書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けなければ例外
+/// - 後: cb は 68、lpDesktop と lpTitle は置いた名前とパス、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0 @test(the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 書く途中で止まる
+fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
+    let [input, output, error] = win.std_handles;
+    let words: [u32; 17] = [
+        STARTUP_INFO_LEN,
+        0,
+        win.process_text.desktop,
+        win.process_text.title,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        STARTF_USESTDHANDLES,
+        // wShowWindow と cbReserved2 (どちらも 0)、lpReserved2。
+        0,
+        0,
+        input.0,
+        output.0,
+        error.0,
+    ];
+    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    if let Err(reply) = write_guest(win, env, at, info, &bytes)? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(0))
 }
