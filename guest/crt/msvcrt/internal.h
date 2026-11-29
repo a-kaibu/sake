@@ -47,8 +47,93 @@ IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 char *strchr(const char *s, int c);
 
 /* スレッドごとのデータ (thread.c)。 */
-#define EINVAL 22
-#define ERANGE 34
+typedef struct {
+    int error;
+    DWORD os_error;
+    unsigned int seed;
+} ThreadData;
+ThreadData *thread_data(void);
 void set_errno(int value);
+
+/* errno の値 (msvcrt の errno.h)。 */
+#define ENOENT 2
+#define E2BIG 7
+#define ENOEXEC 8
+#define EBADF 9
+#define ECHILD 10
+#define EAGAIN 11
+#define ENOMEM 12
+#define EACCES 13
+#define EEXIST 17
+#define EXDEV 18
+#define EINVAL 22
+#define EMFILE 24
+#define ENOSPC 28
+#define EPIPE 32
+#define ERANGE 34
+#define ENOTEMPTY 41
+
+/* ファイルの番号 (lowio.c)。開き方は msvcrt の fcntl.h の値。 */
+#define O_RDONLY 0x0000
+#define O_WRONLY 0x0001
+#define O_RDWR 0x0002
+#define O_APPEND 0x0008
+#define O_CREAT 0x0100
+#define O_TRUNC 0x0200
+#define O_EXCL 0x0400
+#define O_TEXT 0x4000
+#define O_BINARY 0x8000
+/* 番号の印 (msvcrt の _osfile)。 */
+#define FOPEN 0x01
+#define FEOFLAG 0x02
+#define FCRLF 0x04
+#define FPIPE 0x08
+#define FAPPEND 0x20
+#define FDEV 0x40
+#define FTEXT 0x80
+extern int _fmode;
+extern int _commode;
+void map_os_error(DWORD os);
+int fd_valid(int fd);
+int fd_is_text(int fd);
+int fd_is_device(int fd);
+int fd_flags(int fd);
+long lseek_fd(int fd, long offset, int origin);
+int read_fd(int fd, void *buffer, unsigned int count);
+int write_fd(int fd, const void *buffer, unsigned int count);
+#define OPEN_STD_SWAP (-2)
+#define OPEN_CTRLZ (-3)
+#define CLOSE_STD_SWAP (-2)
+int open_fd(const char *name, int flags);
+int close_fd(int fd);
+int std_handle_changes(int fd);
+
+/* 流れ (stream.c・stdio.c)。FILE の並びと印は msvcrt の stdio.h と同じ。 */
+typedef struct {
+    char *_ptr;
+    int _cnt;
+    char *_base;
+    int _flag;
+    int _file;
+    int _charbuf;
+    int _bufsiz;
+    char *_tmpfname;
+} FILE;
+#define EOF (-1)
+#define IOREAD 0x0001
+#define IOWRT 0x0002
+#define IONBF 0x0004
+#define IOMYBUF 0x0008
+#define IOEOF 0x0010
+#define IOERR 0x0020
+#define IOSTRG 0x0040
+#define IORW 0x0080
+#define IOYOURBUF 0x0100
+#define IOSETVBUF 0x0400
+#define IOFEOF 0x0800
+#define IOFLRTN 0x1000
+#define IOCTRLZ 0x2000
+#define IOCOMMIT 0x4000
+void flush_all(void);
 
 #endif

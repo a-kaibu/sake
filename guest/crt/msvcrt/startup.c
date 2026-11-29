@@ -284,6 +284,7 @@ static void run_exits(void) {
 
 void _cexit(void) {
     run_exits();
+    flush_all();
 }
 
 void _c_exit(void) {
@@ -291,6 +292,7 @@ void _c_exit(void) {
 
 void exit(int code) {
     run_exits();
+    flush_all();
     ExitProcess((DWORD)code);
 }
 

@@ -316,7 +316,7 @@ verified = ["crtstart.golden: atexit.first, atexit.second, exit.first, exit.seco
 [[function]]
 module = "msvcrt"
 name = "exit"
-contract = "登録した関数を登録の逆の順に呼び、ExitProcess で終わる。"
+contract = "登録した関数を登録の逆の順に呼び、全ての流れの書きかけを書き出して、ExitProcess で終わる。"
 verified = ["crtstart.golden: exit.second, exit.onexit, exit.first", "crtstart.golden: (終了コード 42)"]
 
 [[function]]
@@ -328,7 +328,7 @@ verified = ["crt.golden: (exit と同じ ExitProcess の道)"]
 [[function]]
 module = "msvcrt"
 name = "_cexit"
-contract = "登録した関数を逆の順に呼び、終わらずに戻る。"
+contract = "登録した関数を逆の順に呼び、全ての流れの書きかけを書き出して、終わらずに戻る。"
 verified = ["crtstart.golden: (exit と同じ表の呼び出し)"]
 
 [[function]]
@@ -342,3 +342,129 @@ module = "msvcrt"
 name = "getenv"
 contract = "_environ から名前を大文字と小文字を区別せずに探し、= の後の値の指し先を返す。無ければ NULL。"
 verified = ["crtstart.golden: getenv.later, getenv.missing"]
+
+[[function]]
+module = "msvcrt"
+name = "_iob"
+contract = "変数: 20 個の FILE (32 バイトの並び、印は msvcrt の stdio.h の値)。0 は stdin (番号 0、読む印と DLL の緩衝)、1 は stdout、2 は stderr (番号 1・2、書く印、緩衝はまだ無い)。残りは fopen が初めに使う。"
+verified = ["stdio.golden: iob.stdin.file, iob.stdout.file, iob.stderr.file, iob.stdout.flag"]
+
+[[function]]
+module = "msvcrt"
+name = "fopen"
+contract = "開き方 r・w・a に +・b・t・c・n を続けて読み、共有を許してファイルを開く。b も t も無ければ _fmode の形。流れは使っていない _iob から、無ければ確保する (512 まで、越えれば EMFILE)。開けなければ NULL と OS のエラーから移した errno、知らない開き方の初めの文字は NULL と EINVAL。S・R・T・D と、^Z で終わるファイルを文字の形の読み書きで開くことと、コンソールのアプリケーションの標準の番号の差し替えは止める。"
+verified = ["stdio.golden: write.open, missing.null, missing.errno, mode.null, mode.errno"]
+
+[[function]]
+module = "msvcrt"
+name = "freopen"
+contract = "流れを閉じ (書きかけを書き出す)、同じ FILE で開き直して返す。開き方と失敗は fopen と同じ。"
+verified = ["stdio.golden: freopen.same, freopen.fputs, freopen.bytes"]
+
+[[function]]
+module = "msvcrt"
+name = "_fdopen"
+contract = "開いている番号に新しい流れを結ぶ (番号の形は変えない)。開いていない番号は NULL と EBADF。"
+verified = ["stdio.golden: fdopen.ok, fdopen.same_fd, fdopen.next"]
+
+[[function]]
+module = "msvcrt"
+name = "fclose"
+contract = "書きかけを書き出し、確保した緩衝を返し、番号を閉じる。書き出しか閉じることに失敗すれば EOF、他は 0。"
+verified = ["stdio.golden: write.close, read.close"]
+
+[[function]]
+module = "msvcrt"
+name = "ferror"
+contract = "流れのエラーの印 (0x20) を返す。"
+verified = ["stdio.golden: readonly.ferror"]
+
+[[function]]
+module = "msvcrt"
+name = "fflush"
+contract = "書きかけを書き出して 0、書けなければエラーの印を立てて EOF。NULL は全ての流れ。読み書きの流れは書いた後の印を下ろす。"
+verified = ["stdio.golden: update.flush, stdout.fflush"]
+
+[[function]]
+module = "msvcrt"
+name = "fgetc"
+contract = "緩衝の次の一文字 (0〜255)。緩衝が空なら番号から緩衝の大きさだけ読む (初めに 4096 バイトの緩衝を確保する)。終わりは EOF と終わりの印、書いている流れは EOF とエラーの印。"
+verified = ["stdio.golden: read.getc_at_end, z.getc, big.lf, unget.first"]
+
+[[function]]
+module = "msvcrt"
+name = "getc"
+contract = "fgetc と同じ。"
+verified = ["stdio.golden: big.rest"]
+
+[[function]]
+module = "msvcrt"
+name = "fgets"
+contract = "count - 1 文字まで、LF を含めて読み、0 で終える。一文字も読めなければ NULL。"
+verified = ["stdio.golden: read.line, seek.set.line, seek.cur.line"]
+
+[[function]]
+module = "msvcrt"
+name = "fputc"
+contract = "緩衝に一文字を書き、書いた文字を返す。緩衝が一杯なら書き出す。読むだけの流れは EOF とエラーの印。"
+verified = ["stdio.golden: write.fputc, readonly.fputc"]
+
+[[function]]
+module = "msvcrt"
+name = "fputs"
+contract = "文字列を書き、0 を返す。全てを書けなければ EOF。stdout と stderr が端末なら、呼び出しの間だけ緩衝を借りて最後に書き出す。"
+verified = ["stdio.golden: write.fputs, append.fputs, stdout.fputs"]
+
+[[function]]
+module = "msvcrt"
+name = "fread"
+contract = "緩衝にある分を写し、緩衝の大きさ以上の残りは緩衝の大きさの倍数だけ直に読む。読めた要素の数を返し、終わりなら終わりの印。"
+verified = ["stdio.golden: write.bytes, z.count, z.text, update.read, update.reread"]
+
+[[function]]
+module = "msvcrt"
+name = "fwrite"
+contract = "緩衝の空きに写し、緩衝の大きさ以上の残りは書き出してから倍数だけ直に書く。書けた要素の数を返す。"
+verified = ["stdio.golden: write.fwrite, update.write"]
+
+[[function]]
+module = "msvcrt"
+name = "fseek"
+contract = "今の位置からは ftell の位置に足し、書きかけを書き出して番号の位置を動かす。終わりの印を下ろし、読み書きの流れは読む・書く印も下ろす。負の位置と知らない動かし方は -1 と EINVAL。"
+verified = ["stdio.golden: seek.set, seek.cur, seek.end, seek.negative, seek.negative.errno, seek.method, seek.method.errno, update.seek"]
+
+[[function]]
+module = "msvcrt"
+name = "ftell"
+contract = "番号の位置から緩衝に残った分を引いた位置。文字の形では緩衝の LF を CR LF と数え、読んだ緩衝が CR LF の境で切れたときも元のファイルの位置を返す。"
+verified = ["stdio.golden: write.tell_lines, write.tell, read.tell, z.tell, big.tell_before_lf, big.tell_after_lf, big.tell_end, unget.tell, seek.end.tell, append.tell"]
+
+[[function]]
+module = "msvcrt"
+name = "ungetc"
+contract = "読む流れの緩衝に一文字を戻し、その文字を返す。EOF と、緩衝の先頭に戻せないときは EOF。終わりの印を下ろす。"
+verified = ["stdio.golden: unget.push, unget.again, unget.eof"]
+
+[[function]]
+module = "msvcrt"
+name = "setbuf"
+contract = "NULL なら緩衝なし、他は 512 バイトのその緩衝 (setvbuf と同じく今の緩衝の中身は捨てる)。"
+verified = ["stdio.golden: setbuf.next"]
+
+[[function]]
+module = "msvcrt"
+name = "setvbuf"
+contract = "今の緩衝を書き出して返し、緩衝なし (_charbuf の 2 バイト)、渡した緩衝、確保した緩衝のどれかにする。大きさは偶数に切り下げ、2 未満や知らない形は -1。"
+verified = ["stdio.golden: setvbuf.small, setvbuf.mine, setvbuf.first, setvbuf.bufsiz, setvbuf.cnt, setvbuf.base_is_mine, setvbuf.none, setvbuf.none.bufsiz, setvbuf.none.next"]
+
+[[function]]
+module = "msvcrt"
+name = "_fileno"
+contract = "流れの番号。"
+verified = ["stdio.golden: fileno.stdout"]
+
+[[function]]
+module = "msvcrt"
+name = "_setmode"
+contract = "番号を文字の形 (_O_TEXT) か二進の形 (_O_BINARY) にして前の形を返す。開いていない番号は -1 と EBADF、他の形は -1 と EINVAL。"
+verified = ["stdio.golden: setmode.binary, setmode.text, setmode.bad, setmode.bad.errno"]

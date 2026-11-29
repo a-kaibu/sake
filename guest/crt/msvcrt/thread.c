@@ -5,11 +5,6 @@
 /* Windows の msvcrt と同じく、スレッドごとのデータは初めて要るときに確保し、TlsAlloc の番号から
  * 指す。データを読むことは最後のエラーを変えない。 */
 
-typedef struct {
-    int error;
-    unsigned int seed;
-} ThreadData;
-
 #define TLS_OUT_OF_INDEXES 0xFFFFFFFFu
 
 static DWORD data_index = TLS_OUT_OF_INDEXES;
@@ -31,6 +26,7 @@ ThreadData *thread_data(void) {
             runtime_error("\r\nruntime error R6016\r\n- not enough space for thread data\r\n");
         }
         data->error = 0;
+        data->os_error = 0;
         data->seed = 1;
     }
     SetLastError(saved);

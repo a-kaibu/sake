@@ -138,6 +138,15 @@ pub const SEEK_GOLDEN: &[u8] = include_bytes!("../../../guest/seek.golden");
 /// ファイルの位置と長さの縦断シナリオのゲストの終了コード。
 pub const SEEK_EXIT: u32 = 42;
 
+/// C のランタイムの流れの縦断シナリオのゲスト (`guest/stdio.c`)。
+pub const STDIO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/stdio.exe"));
+
+/// C のランタイムの流れの縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const STDIO_GOLDEN: &[u8] = include_bytes!("../../../guest/stdio.golden");
+
+/// C のランタイムの流れの縦断シナリオのゲストの終了コード。
+pub const STDIO_EXIT: u32 = 42;
+
 /// C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。
 pub const CRTSTART: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/crtstart.exe"));
 
