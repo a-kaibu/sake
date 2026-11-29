@@ -89,17 +89,19 @@ fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
     }
 }
 
+/// ブロック `block` の `k` 番目の読み込みの値を、32 ビットに広げた式。
+fn load_name(block: &Block, k: u32) -> String {
+    let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).map_or(Width::W32, |effect| effect.width());
+    match width {
+        Width::W32 => alloc::format!("l{k}"),
+        Width::W8 | Width::W16 => alloc::format!("((_ zero_extend {}) l{k})", 32u32.saturating_sub(bits(width))),
+    }
+}
+
 /// ブロック `block` の値を、名前 `prefix` + 番号の定義として書く。
 fn define(out: &mut String, prefix: char, block: &Block) -> core::fmt::Result {
     for (at, node) in block.nodes.iter().enumerate() {
-        let load = |k: u32| {
-            let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).map_or(Width::W32, |effect| effect.width());
-            match width {
-                Width::W32 => alloc::format!("l{k}"),
-                Width::W8 | Width::W16 => alloc::format!("((_ zero_extend {}) l{k})", 32u32.saturating_sub(bits(width))),
-            }
-        };
-        writeln!(out, "(define-fun {prefix}{at} () (_ BitVec 32) {})", expr(prefix, *node, load))?;
+        writeln!(out, "(define-fun {prefix}{at} () (_ BitVec 32) {})", expr(prefix, *node, |k| load_name(block, k)))?;
     }
     Ok(())
 }

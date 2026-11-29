@@ -60,8 +60,11 @@ impl Backings {
     pub fn insert(&mut self, backing: BackingId, len: u64) -> Result<(), OutOfHostMemory> {
         let at = self.layout.place(backing, len).map_err(|_| OutOfHostMemory)?.get();
         // 前に置いてあった実体の内容が残っているので消す。
-        let placed = at.checked_add(len).ok_or(OutOfHostMemory).and_then(|end| self.region.reserve(end).map_err(|_| OutOfHostMemory));
-        if placed.is_err() || !self.region.zero(at, len) {
+        let placed = match at.checked_add(len) {
+            Some(end) => self.region.reserve(end).is_ok() && self.region.zero(at, len),
+            None => false,
+        };
+        if !placed {
             self.layout.release(backing);
             return Err(OutOfHostMemory);
         }

@@ -6,6 +6,7 @@ fmode.initial=0x00000000
 fmode.pointer=0x00000001
 commode.pointer=0x00000001
 commode.initial=0x00000000
+mb_cur_max=0x00000001
 getmainargs.result=0x00000000
 getmainargs.argc=0x00000001
 getmainargs.env=0x00000001

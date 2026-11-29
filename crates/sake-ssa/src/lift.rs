@@ -204,9 +204,14 @@ impl Exec<'_> {
             Place::Reg(reg) => self.set_part(reg, value),
             Place::Mem(mem) => {
                 let addr = self.address(self.old, mem);
-                self.store = Some((width, addr, value));
+                self.stage(width, addr, value);
             }
         }
+    }
+
+    /// 命令の書き込みを一つ控える。
+    fn stage(&mut self, width: Width, addr: Value, value: Value) {
+        self.store = Some((width, addr, value));
     }
 
     /// STATUS のフラグを `value` にする。
@@ -382,7 +387,7 @@ impl Exec<'_> {
                     // メモリの宛先のアドレスは、ESP を進めた後の値で計算する。
                     Place::Mem(mem) => {
                         let addr = self.address(self.next, mem);
-                        self.store = Some((Width::W32, addr, value));
+                        self.stage(Width::W32, addr, value);
                     }
                 }
             }

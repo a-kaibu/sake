@@ -25,8 +25,7 @@ ThreadData *thread_data(void) {
         if (data == NULL || !TlsSetValue(data_index, data)) {
             runtime_error("\r\nruntime error R6016\r\n- not enough space for thread data\r\n");
         }
-        data->error = 0;
-        data->os_error = 0;
+        memset(data, 0, sizeof(ThreadData));
         data->seed = 1;
     }
     SetLastError(saved);
@@ -69,4 +68,44 @@ static void thread_ends(void) {
 static void threads_end(void) {
     thread_ends();
     TlsFree(data_index);
+}
+
+/* ---- スレッドの作成 (_beginthreadex・_endthreadex) ------------------------------------------- */
+
+void _endthreadex(unsigned int code) {
+    thread_ends();
+    ExitThread(code);
+}
+
+/* msvcrt の _threadstartex: 作る前に確保したスレッドのデータを結び、開始関数の値で _endthreadex する。 */
+static DWORD WINAPI thread_start(LPVOID parameter) {
+    ThreadData *data = (ThreadData *)parameter;
+    TlsSetValue(data_index, data);
+    _endthreadex(data->start(data->argument));
+    return 0;
+}
+
+/* スレッドのデータを先に確保し、CreateThread で作ったスレッドのハンドルを返す。失敗は 0 と errno。 */
+HANDLE _beginthreadex(void *security, unsigned int stack, unsigned int(WINAPI *start)(void *), void *argument,
+                      unsigned int flags, unsigned int *id) {
+    ThreadData *data = (ThreadData *)allocate(sizeof(ThreadData));
+    HANDLE thread;
+    if (data == NULL) {
+        set_errno(ENOMEM);
+        return NULL;
+    }
+    memset(data, 0, sizeof(ThreadData));
+    data->seed = 1;
+    data->start = start;
+    data->argument = argument;
+    thread = CreateThread(security, stack, thread_start, data, flags, (DWORD *)id);
+    if (thread == NULL) {
+        DWORD os = GetLastError();
+        free(data);
+        if (os != 0) {
+            map_os_error(os);
+        }
+        return NULL;
+    }
+    return thread;
 }

@@ -10,6 +10,7 @@ sake win::vm::tests::pages_cover_partial_pages_on_both_ends
 sake-cpu f80::tests::a_third_at_each_precision
 sake-cpu f80::tests::add_is_commutative
 sake-cpu f80::tests::double_precision_matches_the_host
+sake-cpu f80::tests::exception_bits_and_fields_read_back_what_was_written
 sake-cpu f80::tests::f64_round_trips
 sake-cpu f80::tests::invalid_operations_give_the_negative_indefinite
 sake-cpu f80::tests::isqrt_is_the_floor_root
@@ -194,6 +195,8 @@ sake::input input::measured_characters
 sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
+sake::jump jump::any_working_host_matches_windows
+sake::jump jump::the_default_host_matches_windows
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::messages messages::taking_follows_the_windows_order
@@ -202,6 +205,9 @@ sake::native the_command_runs_headless_like_windows
 sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
 sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
 sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_object
+sake::printf printf::any_working_host_matches_windows
+sake::printf printf::the_default_host_matches_windows
+sake::printf printf::the_random_doubles_have_the_exact_digits
 sake::process process::any_working_host_matches_windows
 sake::process process::names_take_only_plain_file_names
 sake::process process::the_command_line_quotes_the_path_and_appends_the_arguments
@@ -227,6 +233,8 @@ sake::slots slots::any_working_host_matches_windows
 sake::slots slots::the_default_host_matches_windows
 sake::stdio stdio::any_working_host_matches_windows
 sake::stdio stdio::the_default_host_matches_windows
+sake::threadexit threadexit::any_working_host_matches_windows
+sake::threadexit threadexit::the_default_host_matches_windows
 sake::tls tls::a_short_tls_directory_is_malformed
 sake::tls tls::any_tls_directory_is_checked
 sake::tls tls::any_working_host_matches_windows
@@ -261,10 +269,13 @@ sake::translated translated::the_gdi_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
+sake::translated translated::the_jump_scenario_translated_matches_windows
+sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows
 sake::translated translated::the_stdio_scenario_translated_matches_windows
+sake::translated translated::the_threadexit_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows
 sake::translated translated::the_window_scenario_translated_matches_windows
 sake::translated translated::the_x87_scenario_translated_matches_windows

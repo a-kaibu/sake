@@ -284,31 +284,7 @@ impl Tier<'_> {
             self.op(Instruction::I32Store(at_state(abi::EIP)));
         }
         if let Some(state) = state {
-            let mut need = core::mem::take(&mut self.need);
-            need.clear();
-            need.resize(self.block.nodes.len(), false);
-            let top = reach(self.block, state.values(), &mut need);
-            for at in 0..=top {
-                if need.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
-                    self.compute(at);
-                }
-            }
-            self.need = need;
-            for ((index, offset), value) in STATE_SLOTS.into_iter().zip(state.regs.into_iter().chain([state.flags])) {
-                if !(self.kept(index) && self.entry_value(index, value)) {
-                    self.konst(0);
-                    self.value(value);
-                    self.op(Instruction::I32Store(at_state(offset)));
-                }
-            }
-            // つなぎは EIP の局所変数を読む。
-            if self.inline.get(state.eip.index()).copied().unwrap_or(false) {
-                self.expression(state.eip.index());
-                self.op(Instruction::LocalSet(local(self.block, state.eip)));
-            }
-            self.konst(0);
-            self.op(Instruction::LocalGet(local(self.block, state.eip)));
-            self.op(Instruction::I32Store(at_state(abi::EIP)));
+            self.store_state(state);
         }
         let used = [Instruction::LocalGet(DONE), Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
         crate::emit::add_steps(&mut self.code, &used);
@@ -318,6 +294,45 @@ impl Tier<'_> {
         } else {
             self.op(Instruction::I32Const(code.number()));
             self.op(Instruction::Return);
+        }
+    }
+
+    /// 状態 `state` の値を計算して、記憶の状態の欄と EIP へ書く。
+    fn store_state(&mut self, state: State) {
+        let mut need = core::mem::take(&mut self.need);
+        need.clear();
+        need.resize(self.block.nodes.len(), false);
+        let top = reach(self.block, state.values(), &mut need);
+        for at in 0..=top {
+            if need.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
+                self.compute(at);
+            }
+        }
+        self.need = need;
+        for ((index, offset), value) in STATE_SLOTS.into_iter().zip(state.regs.into_iter().chain([state.flags])) {
+            self.store_slot(index, offset, value);
+        }
+        self.store_eip(state.eip);
+    }
+
+    /// EIP の値 `eip` を局所変数に置き、記憶の EIP の欄へ書く。つなぎは EIP の局所変数を読む。
+    fn store_eip(&mut self, eip: Value) {
+        let at = local(self.block, eip);
+        if self.inline.get(eip.index()).copied().unwrap_or(false) {
+            self.expression(eip.index());
+            self.op(Instruction::LocalSet(at));
+        }
+        self.konst(0);
+        self.op(Instruction::LocalGet(at));
+        self.op(Instruction::I32Store(at_state(abi::EIP)));
+    }
+
+    /// 状態の欄 `index` (記憶の `offset`) へ値 `value` を書く。入口の値のまま残るなら書かない。
+    fn store_slot(&mut self, index: u32, offset: u32, value: Value) {
+        if !(self.kept(index) && self.entry_value(index, value)) {
+            self.konst(0);
+            self.value(value);
+            self.op(Instruction::I32Store(at_state(offset)));
         }
     }
 

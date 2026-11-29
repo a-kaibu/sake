@@ -166,14 +166,14 @@ impl FakeHost {
 
     /// ファイルを置く。道筋は `/` で区切る。
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
-        let parts = path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect();
+        let parts = path.split('/').filter(|part| !part.is_empty()).map(String::from).collect();
         self.files.insert(HostPath::new(parts).folded(), contents.to_vec());
     }
 
     /// ファイルの内容。
     #[must_use]
     pub fn file(&self, path: &str) -> Option<&[u8]> {
-        let parts = path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect();
+        let parts = path.split('/').filter(|part| !part.is_empty()).map(String::from).collect();
         self.files.get(&HostPath::new(parts).folded()).map(Vec::as_slice)
     }
 

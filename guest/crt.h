@@ -49,6 +49,7 @@ IMPORT extern int __argc;
 IMPORT extern char **__argv;
 IMPORT extern int _fmode;
 IMPORT extern int _commode;
+IMPORT extern int __mb_cur_max;
 IMPORT char **__p__acmdln(void);
 IMPORT int *__p__fmode(void);
 IMPORT int *__p__commode(void);
@@ -112,5 +113,23 @@ IMPORT void setbuf(FILE *stream, char *buffer);
 IMPORT int setvbuf(FILE *stream, char *buffer, int mode, size_t size);
 IMPORT int _fileno(FILE *stream);
 IMPORT int _setmode(int fd, int mode);
+typedef __builtin_va_list va_list;
+#define va_start(list, last) __builtin_va_start(list, last)
+#define va_end(list) __builtin_va_end(list)
+IMPORT int fprintf(FILE *stream, const char *format, ...);
+IMPORT int vfprintf(FILE *stream, const char *format, va_list args);
+
+
+/* スレッド。 */
+IMPORT HANDLE _beginthreadex(void *security, unsigned int stack, unsigned int(WINAPI *start)(void *), void *argument,
+                             unsigned int flags, unsigned int *id);
+IMPORT void _endthreadex(unsigned int code);
+
+
+/* 非局所の飛び越し (jmp_buf は msvcrt の _JBLEN の 16 語)。 */
+typedef int jmp_buf[16];
+IMPORT int _setjmp3(jmp_buf buffer, int count, ...);
+IMPORT __declspec(noreturn) void longjmp(jmp_buf buffer, int value);
+#define setjmp(buffer) _setjmp3((buffer), 0)
 
 #endif

@@ -123,6 +123,7 @@ void entry(void) {
     line("fmode.pointer", (DWORD)(__p__fmode() == &_fmode));
     line("commode.pointer", (DWORD)(__p__commode() == &_commode));
     line("commode.initial", (DWORD)*__p__commode());
+    line("mb_cur_max", (DWORD)__mb_cur_max);
     __set_app_type(1);
     __setusermatherr(NULL);
 

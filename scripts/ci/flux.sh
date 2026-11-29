@@ -33,8 +33,10 @@ if [ "${#crates[@]}" -eq 0 ]; then
     echo "Flux で検査する crate が一つも無い" >&2
     exit 1
 fi
+# kome は `cfg(flux)` のときだけ Flux の標準ライブラリの篩型 (flux_core) を読む。その置き場を渡す。
+lib="${FLUX_HOME:-$HOME/.flux}/sysroot/lib"
 for name in "${crates[@]}"; do
-    cargo flux -p "$name"
+    RUSTFLAGS="-L $lib" cargo flux -p "$name"
     echo "ok        cargo flux -p $name"
 done
 
@@ -50,7 +52,7 @@ if [ "$(sed -n '/^pub const fn shift(/,/^}/p' "$alu" | grep -c '^    if count ==
     echo "壊す変更を入れられない (alu.rs の shift の回数 0 の扱いが変わった)" >&2
     exit 1
 fi
-if (cd "$copy" && CARGO_TARGET_DIR="$PWD/target/flux-break" cargo flux -p sake-cpu > flux.log 2>&1); then
+if (cd "$copy" && CARGO_TARGET_DIR="$PWD/target/flux-break" RUSTFLAGS="-L $lib" cargo flux -p sake-cpu > flux.log 2>&1); then
     echo "壊した写しを cargo flux が通した (検査が効いていない)" >&2
     exit 1
 fi

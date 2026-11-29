@@ -51,6 +51,9 @@ typedef struct {
     int error;
     DWORD os_error;
     unsigned int seed;
+    /* _beginthreadex で作ったスレッドの開始関数と引数。 */
+    unsigned int(WINAPI *start)(void *);
+    void *argument;
 } ThreadData;
 ThreadData *thread_data(void);
 void set_errno(int value);

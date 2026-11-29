@@ -104,10 +104,20 @@ pub(super) fn constructor(func: &syn::Expr) -> bool {
 }
 
 /// 篩型の仕様の本文。
+/// ファイル `path` の crate の名前 (`crates/<名前>/` の名前。外なら空)。
+pub(super) fn crate_of(path: &str) -> &str {
+    path.strip_prefix("crates/").and_then(|rest| rest.split('/').next()).unwrap_or("")
+}
+
+/// ファイル `path` の crate の中の型 `ty` の、欄の表の鍵。
+pub(super) fn scoped(path: &str, ty: &str) -> String {
+    format!("{}::{ty}", crate_of(path))
+}
+
 pub(super) fn flux_of(attrs: &[syn::Attribute]) -> Option<String> {
     attrs.iter().find_map(|attr| {
         let text = attr.meta.to_token_stream_string();
-        let at = text.find("flux :: spec").or_else(|| text.find("flux :: sig"))?;
+        let at = ["flux :: spec", "flux :: sig", "flux_rs :: spec", "flux_rs :: sig"].iter().find_map(|needle| text.find(needle))?;
         Some(text.get(at..).unwrap_or("").to_owned())
     })
 }
@@ -247,7 +257,7 @@ impl<'ast> Visit<'ast> for Collect<'_> {
             .iter()
             .filter_map(|field| Some((field.ident.as_ref()?.to_string(), last_name(&field.ty))))
             .collect();
-        self.fields.insert(node.ident.to_string(), fields);
+        self.fields.insert(scoped(self.path, &node.ident.to_string()), fields);
     }
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
@@ -315,8 +325,26 @@ impl Funcs {
         all
     }
 
-    pub(super) fn method(&self, ty: &str, name: &str) -> Option<&Func> {
-        self.funcs.iter().find(|func| func.type_name() == Some(ty) && func.name == name && !matches!(func.owner, Owner::TraitImpl(..)))
+    /// `from` (ファイル) から見た型 `ty` のメソッド `name`。同じ crate の型を先に探し、無ければ他の crate の
+    /// 同じ名前の型 (依存する crate の型) から一つだけのものを使う。
+    pub(super) fn method(&self, from: &str, ty: &str, name: &str) -> Option<&Func> {
+        let mut found = self.funcs.iter().filter(|func| func.type_name() == Some(ty) && func.name == name && !matches!(func.owner, Owner::TraitImpl(..)));
+        let same = found.clone().find(|func| crate_of(&func.path) == crate_of(from));
+        same.or_else(|| {
+            let first = found.next()?;
+            found.next().is_none().then_some(first)
+        })
+    }
+
+    /// `from` (ファイル) から見た型 `ty` の欄。同じ crate の型を先に探し、無ければ他の crate の同じ名前の
+    /// 型から一つだけのものを使う (同じ名前の型が crate ごとにある: sake-cpu と sake-ssa の `Regs` など)。
+    pub(super) fn fields_of(&self, from: &str, ty: &str) -> Option<&Vec<(String, String)>> {
+        self.fields.get(&scoped(from, ty)).or_else(|| {
+            let suffix = format!("::{ty}");
+            let mut found = self.fields.iter().filter(|(key, _)| key.ends_with(&suffix)).map(|(_, fields)| fields);
+            let first = found.next()?;
+            found.next().is_none().then_some(first)
+        })
     }
 
     pub(super) fn free(&self, path: &str, name: &str) -> Option<&Func> {

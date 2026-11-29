@@ -207,7 +207,7 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=4846bd8b6dd71e64ecccd659ff3f5f3076f4d851#4846bd8b6dd71e64ecccd659ff3f5f3076f4d851"
+source = "git+https://github.com/komodaru/kome?rev=77147e072ae234f312aa34f65246c5f2ea09fb5d#77147e072ae234f312aa34f65246c5f2ea09fb5d"
 
 [[package]]
 name = "lazy_static"

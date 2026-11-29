@@ -30,6 +30,7 @@ const FILE_END: u32 = 2;
 const FILE_TYPE_UNKNOWN: u32 = 0;
 const FILE_TYPE_DISK: u32 = 1;
 const FILE_TYPE_CHAR: u32 = 2;
+const FILE_TYPE_PIPE: u32 = 3;
 
 /// 位置と長さを扱えるハンドルの指すファイル。扱えなければ、ゲストへ返す失敗か止める理由。
 enum Target {
@@ -193,13 +194,16 @@ fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリを扱えないこと
-/// - 後: ファイルは FILE_TYPE_DISK、コンソールは FILE_TYPE_CHAR、他のハンドル (イベント・スレッド・無効なハンドル) は FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
+/// - 後: ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE、他のハンドル (イベント・スレッド・無効なハンドル) は FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE @test(the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーをゲストのメモリへ書けずに止まる
 fn get_file_type(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     match win.handles.get(Handle(handle)) {
         Some(Object::File(_)) => Ok(Reply::Return(FILE_TYPE_DISK)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_CHAR)),
+        Some(Object::ConsoleInput) => Ok(Reply::Return(FILE_TYPE_CHAR)),
+        // 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスか
+        // ファイルへ渡したときと同じく、C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
+        Some(Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_PIPE)),
         Some(Object::Event(_) | Object::Thread(_)) | None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
     }
 }

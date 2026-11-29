@@ -64,26 +64,40 @@ fn write(m: &str, addr: &str, value: &str, width: Width) -> String {
     out
 }
 
-/// ブロック `block` の値・作用・完了・失敗の定義を、名前の頭 `p` で書く。
-fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
-    let (order, times) = block.schedule().ok_or(Shape::Malformed)?;
-    let mut cursor = 0usize;
-    let emit_until = |out: &mut String, time: u32, cursor: &mut usize| -> core::fmt::Result {
-        while let Some(&at) = order.get(*cursor) {
-            if times.get(at).is_none_or(|t| *t > time) {
+/// まだ書いていない値の定義: 予定の順 `order` と、各値が使える時刻 `times`。
+struct Pending<'a> {
+    p: char,
+    block: &'a Block,
+    order: &'a [usize],
+    times: &'a [u32],
+}
+
+impl Pending<'_> {
+    /// 時刻 `time` までに使える値の定義を、予定の順に `cursor` から書き、`cursor` を進める。
+    fn emit_until(&self, out: &mut String, time: u32, cursor: &mut usize) -> core::fmt::Result {
+        let p = self.p;
+        for &at in self.order.get(*cursor..).unwrap_or(&[]) {
+            if self.times.get(at).is_none_or(|t| *t > time) {
                 break;
             }
-            let node = block.nodes.get(at).copied().unwrap_or(Node::Const(0));
+            let node = self.block.nodes.get(at).copied().unwrap_or(Node::Const(0));
             writeln!(out, "(define-fun {p}{at} () (_ BitVec 32) {})", expr(p, node, |k| alloc::format!("{p}l{k}")))?;
             *cursor = cursor.saturating_add(1);
         }
         Ok(())
-    };
+    }
+}
+
+/// ブロック `block` の値・作用・完了・失敗の定義を、名前の頭 `p` で書く。
+fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
+    let (order, times) = block.schedule().ok_or(Shape::Malformed)?;
+    let mut cursor = 0usize;
+    let pending = Pending { p, block, order: &order, times: &times };
     let fmt = |_| Shape::Malformed;
     writeln!(out, "(define-fun {p}m0 () (Array (_ BitVec 32) (_ BitVec 8)) mem)").map_err(fmt)?;
     for (k, effect) in block.effects.iter().enumerate() {
         let time = u32::try_from(k).map_err(|_| Shape::Malformed)?;
-        emit_until(out, time, &mut cursor).map_err(fmt)?;
+        pending.emit_until(out, time, &mut cursor).map_err(fmt)?;
         let next = k.saturating_add(1);
         let (addr, width) = match *effect {
             Effect::Load { width, addr } | Effect::Store { width, addr, value: _ } => (alloc::format!("{p}{}", addr.0), width),
@@ -100,7 +114,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
             }
         }
     }
-    emit_until(out, u32::MAX, &mut cursor).map_err(fmt)?;
+    pending.emit_until(out, u32::MAX, &mut cursor).map_err(fmt)?;
     for (i, step) in block.steps.iter().enumerate() {
         let oks: String = (0..step.end).map(|k| alloc::format!(" {p}ok{k}")).collect();
         writeln!(out, "(define-fun {p}done{i} () Bool (and true{oks}))").map_err(fmt)?;

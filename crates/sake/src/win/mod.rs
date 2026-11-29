@@ -21,6 +21,7 @@ mod process;
 mod seek;
 mod slots;
 pub mod sync;
+mod threading;
 mod threads;
 pub mod user;
 pub mod vm;
