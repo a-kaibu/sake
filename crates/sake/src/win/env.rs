@@ -70,7 +70,7 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源 @test(sake::headless the_default_host_matches_windows)
+    /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源。内容を置けなければ、台帳に置けなかった実体として残して参照を放し `HostMemory` (kome の回収で台帳から消える) @test(sake::headless the_default_host_matches_windows) @test(sake::vmfail vmfail::a_refused_allocation_reaches_the_guest)
     /// - 変える: self.backings, self.kernel, self.region
     /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)

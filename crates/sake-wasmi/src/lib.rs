@@ -347,9 +347,8 @@ impl Wasmi {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let at = usize::try_from(at).map_err(|_| Failure::State)?;
         let end = at.checked_add(data.len()).ok_or(Failure::State)?;
-        let store = &mut shared.store;
         // 範囲を先に確かめ、失敗では何も書かない。
-        let Some(bytes) = self.memory.data_mut(store).get_mut(at..end) else { return Err(Failure::State) };
+        let Some(bytes) = self.memory.data_mut(&mut shared.store).get_mut(at..end) else { return Err(Failure::State) };
         bytes.copy_from_slice(data);
         Ok(())
     }
@@ -380,7 +379,7 @@ impl Wasmi {
     fn copy_table<B: Backing>(&self, bus: &B) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let Shared { store, guest } = &mut *shared;
-        let out = guest.data_mut(store).get_mut(..TABLE_BYTES).ok_or(Failure::State)?;
+        let out = guest.data_mut(&mut *store).get_mut(..TABLE_BYTES).ok_or(Failure::State)?;
         let ours = bus.fast().filter(|fast| fast.table.slots() == abi::TLB_SLOTS && u64::from(fast.region) == REGION_AT);
         if !ours.is_some_and(|fast| fast.table.copy_to(out)) {
             for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(abi::NEVER_TABLE) {

@@ -659,3 +659,12 @@ pub const DLL_GOLDEN: &[u8] = include_bytes!("../../../guest/dll.golden");
 
 /// DLL の縦断シナリオのゲストの終了コード。
 pub const DLL_EXIT: u32 = 42;
+
+/// 確保の失敗を受け取るゲスト (`guest/vmfail.c`)。
+pub const VMFAIL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vmfail.exe"));
+
+/// 確保の失敗を受け取るゲストが Windows 実機で書く標準出力 (実機では全ての確保が成功する)。
+pub const VMFAIL_GOLDEN: &[u8] = include_bytes!("../../../guest/vmfail.golden");
+
+/// 確保の失敗を受け取るゲストの終了コード。
+pub const VMFAIL_EXIT: u32 = 42;

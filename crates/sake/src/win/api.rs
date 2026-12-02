@@ -546,7 +546,7 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
     pseudo("SetEvent", handle)?;
     match win.handles.get(Handle(handle)) {
         Some(Object::Event(object)) => {
-            env.kernel.signal(object, SignalOp::Set(1))?;
+            env.kernel.signal(win.process, object, SignalOp::Set(1))?;
             Ok(Reply::Return(TRUE))
         }
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {

@@ -124,7 +124,7 @@ fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1
     if mutex.recursion == 0 {
         mutex.owner = None;
         let signal = mutex.signal;
-        env.kernel.signal(signal, SignalOp::Add(1))?;
+        env.kernel.signal(win.process, signal, SignalOp::Add(1))?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -210,7 +210,7 @@ pub(super) fn thread_exited(win: &mut Windows, env: &mut Env<'_>, id: u32, alive
         mutex.recursion = 0;
         mutex.abandoned = true;
         if alive {
-            env.kernel.signal(mutex.signal, SignalOp::Add(1))?;
+            env.kernel.signal(win.process, mutex.signal, SignalOp::Add(1))?;
         }
     }
     Ok(())

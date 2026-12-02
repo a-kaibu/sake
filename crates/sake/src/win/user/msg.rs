@@ -64,7 +64,7 @@ pub(crate) fn post(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, messa
     let entry = queue(win, thread)?;
     entry.posted.push_back(message);
     let wake = entry.wake;
-    env.kernel.signal(wake, SignalOp::Set(1))?;
+    env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
     Ok(())
 }
 
@@ -160,7 +160,7 @@ pub(super) fn post_quit_message(win: &mut Windows, env: &mut Env<'_>, at: At, [c
     let entry = queue(win, at.thread)?;
     entry.quit = Some(code);
     let wake = entry.wake;
-    env.kernel.signal(wake, SignalOp::Set(1))?;
+    env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
     Ok(Reply::Return(0))
 }
 

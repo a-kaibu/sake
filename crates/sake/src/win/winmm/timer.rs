@@ -73,8 +73,7 @@ pub struct Timers {
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: kome の時刻のミリ秒 (32 ビットで回る) @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 何も変えない
+/// - 変える: なし
 fn time_get_time(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     Ok(Reply::Return(millis(env.kernel.now())))
 }
@@ -142,7 +141,7 @@ fn time_set_event(win: &mut Windows, env: &mut Env<'_>, _: At, [delay, _resoluti
     };
     win.winmm.timers.last = id;
     win.winmm.timers.events.insert(id, Event { due, period, callback, user });
-    env.kernel.signal(wake, SignalOp::Set(1))?;
+    env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
     Ok(Reply::Return(id))
 }
 

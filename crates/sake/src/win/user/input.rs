@@ -315,7 +315,7 @@ fn queue_input(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, message: u32, w
         Some(_) | None => queue.input.push_back(entry),
     }
     let wake = queue.wake;
-    env.kernel.signal(wake, kome::SignalOp::Set(1))?;
+    env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
     Ok(())
 }
 
@@ -614,7 +614,7 @@ pub fn deliver(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step
     let queue = super::msg::queue(win, thread)?;
     queue.incoming.extend(steps);
     let wake = queue.wake;
-    env.kernel.signal(wake, kome::SignalOp::Set(1))?;
+    env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
     Ok(())
 }
 

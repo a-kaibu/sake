@@ -56,7 +56,7 @@ fn release_semaphore(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, coun
     if count.cast_signed() <= 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     }
-    let before = match env.kernel.signal(object, SignalOp::Add(u64::from(count))) {
+    let before = match env.kernel.signal(win.process, object, SignalOp::Add(u64::from(count))) {
         Ok(before) => before,
         Err(kome::Error::Refused(kome::Refusal::SignalOverflow)) => return win.fail(env, at.thread, WinError::TOO_MANY_POSTS, FALSE),
         Err(error) => return Err(End::from(error)),

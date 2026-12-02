@@ -18,7 +18,10 @@ use crate::guest::{Va, len64};
 
 /// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
 pub struct Backings {
-    /// 実体の領域の中の位置。
+    /// 内容の台帳: kome が作った実体のうち、内容を置こうとしたもの全てと、その状態。kome の
+    /// [`kome::Effect::BackingReclaimed`] を受けたときにここから引く。台帳に無い実体の回収は内部の不整合。
+    ledger: BTreeMap<BackingId, Content>,
+    /// 実体の領域の中の位置 (台帳で [`Content::Placed`] の実体だけ)。
     layout: LinearLayout,
     /// プロセスごとの速い経路の表 (翻訳したブロックが直に引く)。作れなかったプロセスには無い。
     tlbs: Tlbs,
@@ -48,6 +51,28 @@ const PAGE: PageSize = match PageSize::new(1 << PAGE_BITS) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OutOfHostMemory;
 
+/// 内容の台帳の一項目の状態。台帳に無い実体は、内容を置こうとしたことが無いか、もう回収した。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Content {
+    /// 内容を置いてある (領域の中の位置は `layout` が持つ)。
+    Placed,
+    /// 内容を置けなかった。kome の論理的な実体はあるので、その回収を待つ (回収で項目を消す)。
+    Unplaced,
+}
+
+/// kome の回収の知らせを台帳に照らした結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reclaimed {
+    /// 置いてあった内容を解放した。
+    Freed,
+    /// 内容を置けなかった実体の項目を消した (解放する内容は無い)。
+    Unplaced,
+}
+
+/// 台帳に無い実体の回収の知らせ (内容を置こうとしたことが無いか、二度目の回収)。内部の不整合。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnknownBacking;
+
 impl Backings {
     /// 領域の先頭から `capacity` バイトまでに実体を置く。内容を置く領域 ([`Region`]) は実行器が作り、
     /// 実行統括が持つ (領域の型は実行器ごとに決まる)。内容を読み書きするメソッドはそれを借りる。
@@ -58,53 +83,88 @@ impl Backings {
     #[must_use]
     pub fn new(capacity: u64) -> Backings {
         let layout = LinearLayout::new(capacity, PAGE);
-        Backings { layout, tlbs: Tlbs(BTreeMap::new()), code: CodePages::new(PAGE), writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
+        Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code: CodePages::new(PAGE), writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
     }
 
-    /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。もう置いてあれば失敗する。
+    /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
+    /// (置いたことがあるか、置けずに回収を待っている) 失敗する。
+    ///
+    /// 置く前に台帳の項目を「置けなかった」で作り、置けたら「置いてある」に切り替える。置けなかったときの
+    /// 後始末は新しい確保をせず、その項目が kome の回収を待つ ([`Backings::remove`])。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: もう置いてある実体、置く場所が無い、領域を伸ばせないか 0 で埋められなければ `OutOfHostMemory` @test(backings_count_what_they_hold)
-    /// - 後: `len` バイトの 0 の内容を `backing` のものとして置き、合計と最大を数える @test(backings_count_what_they_hold)
-    /// - 変える: region, self.layout, self.peak, self.total
-    /// - 失敗: 変えうる region — 置き場所を戻した後も、伸ばした領域と 0 で埋めた途中は残る (置いていない場所なので見えない) @test(backings_count_what_they_hold)
+    /// - 拒む: 台帳にある実体なら `OutOfHostMemory` (何も変えない)。置く場所が無い、領域を伸ばせないか 0 で埋められなければ `OutOfHostMemory` (台帳の項目は置けなかったものとして残る) @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
+    /// - 後: `len` バイトの 0 の内容を `backing` のものとして置き、台帳で置いてあるものにし、合計と最大を数える @test(backings_count_what_they_hold)
+    /// - 変える: region, self.layout, self.ledger, self.peak, self.total
+    /// - 失敗: 変えうる region, self.ledger — 台帳には置けなかった項目が残り、回収を待つ。置き場所を戻した後も、伸ばした領域と 0 で埋めた途中は残る (置いていない場所なので見えない) @test(an_unplaced_backing_waits_for_its_reclaim)
+    /// - 順序: 台帳の項目を作ってから置き、置けたら切り替える (置けなかった後始末は確保しない) @test(an_unplaced_backing_waits_for_its_reclaim)
     pub fn insert(&mut self, region: &mut dyn Region, backing: BackingId, len: u64) -> Result<(), OutOfHostMemory> {
-        let Ok(at) = self.layout.place(backing, len) else { return Err(OutOfHostMemory) };
-        let at = at.get();
-        let Some(end) = at.checked_add(len) else {
-            self.layout.release(backing);
+        if self.ledger.contains_key(&backing) {
             return Err(OutOfHostMemory);
-        };
-        // 前に置いてあった実体の内容が残っているので消す。
-        // `Result::is_err` を trait object の呼び出しの結果に使うと Flux が止まるので、`match` で見る。
-        let placed = match region.reserve(end) {
-            Ok(()) => region.zero(at, len),
-            Err(RegionFull) => false,
-        };
-        if !placed {
-            self.layout.release(backing);
+        }
+        self.ledger.insert(backing, Content::Unplaced);
+        if !self.place(region, backing, len) {
             return Err(OutOfHostMemory);
+        }
+        if let Some(content) = self.ledger.get_mut(&backing) {
+            *content = Content::Placed;
         }
         self.total = self.total.saturating_add(len);
         self.peak = self.peak.max(self.total);
         Ok(())
     }
 
-    /// 内容を解放する ([`kome::Effect::BackingReclaimed`] を受けたとき)。置いてあったかを返す。
+    /// `backing` の `len` バイトの位置を決め、領域を伸ばして 0 で埋める。置けたかを返す。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 実体の翻訳したコードの頁・書き込みの数・見張りを忘れ、置いてあれば外して合計から引き真。無ければ偽 @test(backings_count_what_they_hold)
-    /// - 変える: self.code, self.layout, self.total, self.watched, self.writes
-    pub fn remove(&mut self, backing: BackingId) -> bool {
-        self.code.forget(backing);
-        self.writes.retain(|(owner, _), _| *owner != backing);
-        self.watched.retain(|(owner, _)| *owner != backing);
-        let Some((_, len)) = self.layout.locate(backing) else { return false };
-        self.layout.release(backing);
-        self.total = self.total.saturating_sub(len);
-        true
+    /// - 後: 置く場所があり、領域を伸ばして 0 で埋められれば位置を決めて真。どれかができなければ位置を戻して偽 @test(an_unplaced_backing_waits_for_its_reclaim)
+    /// - 変える: region, self.layout
+    fn place(&mut self, region: &mut dyn Region, backing: BackingId, len: u64) -> bool {
+        let Ok(at) = self.layout.place(backing, len) else { return false };
+        let at = at.get();
+        // 前に置いてあった実体の内容が残っているので消す。
+        // `Result::is_err` を trait object の呼び出しの結果に使うと Flux が止まるので、`match` で見る。
+        let placed = match at.checked_add(len).map(|end| region.reserve(end)) {
+            Some(Ok(())) => region.zero(at, len),
+            Some(Err(RegionFull)) | None => false,
+        };
+        if !placed {
+            self.layout.release(backing);
+        }
+        placed
+    }
+
+    /// kome が実体を回収した ([`kome::Effect::BackingReclaimed`] を受けたとき)。台帳に照らし、置いてあれば
+    /// 内容を解放し、置けなかったものなら項目を消す。
+    ///
+    /// # Errors
+    ///
+    /// 台帳に無い実体 (内容を置こうとしたことが無いか、もう回収した)。何も変えない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 台帳に無い実体なら `UnknownBacking` (何も変えない) @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
+    /// - 後: 台帳から項目を消す。置いてあった実体なら翻訳したコードの頁・書き込みの数・見張りを忘れ、位置を外して合計から引き `Freed`。置けなかった実体なら `Unplaced` @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
+    /// - 変える: self.code, self.layout, self.ledger, self.total, self.watched, self.writes
+    /// - 失敗: 何も変えない @test(an_unplaced_backing_waits_for_its_reclaim)
+    pub fn remove(&mut self, backing: BackingId) -> Result<Reclaimed, UnknownBacking> {
+        let Some(content) = self.ledger.get(&backing).copied() else { return Err(UnknownBacking) };
+        self.ledger.remove(&backing);
+        match content {
+            Content::Unplaced => Ok(Reclaimed::Unplaced),
+            Content::Placed => {
+                self.code.forget(backing);
+                self.writes.retain(|(owner, _), _| *owner != backing);
+                self.watched.retain(|(owner, _)| *owner != backing);
+                if let Some((_, len)) = self.layout.locate(backing) {
+                    self.layout.release(backing);
+                    self.total = self.total.saturating_sub(len);
+                }
+                Ok(Reclaimed::Freed)
+            }
+        }
     }
 
     /// `process` の `range` に `source` を対応づける (速い経路の表へ知らせる)。
@@ -207,7 +267,7 @@ impl Backings {
     /// # 契約
     /// - 前: なし
     /// - 後: 置いてある実体で長さが同じなら全体を `contents` にして数え真、そうでなければ何もせず偽 @test(backings_count_what_they_hold)
-    /// - 変える: region, self.layout, self.watched_writes, self.writes
+    /// - 変える: region, self.watched_writes, self.writes
     pub fn fill(&mut self, region: &mut dyn Region, backing: BackingId, contents: &[u8]) -> bool {
         self.layout.locate(backing).is_some_and(|(_, len)| len == len64(contents.len())) && self.write(region, backing, 0, contents)
     }
@@ -252,14 +312,24 @@ impl Backings {
         self.layout.len()
     }
 
-    /// 一つも置いていないか。
+    /// 置けずに kome の回収を待っている実体の数。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 一つも置いていなければ真 @test(backings_count_what_they_hold)
+    /// - 後: 台帳で置けなかったものの数 @test(an_unplaced_backing_waits_for_its_reclaim)
+    #[must_use]
+    pub fn unplaced(&self) -> usize {
+        self.ledger.values().filter(|content| **content == Content::Unplaced).count()
+    }
+
+    /// 台帳が空か (置いてある実体も、回収を待つ置けなかった実体も無い)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 台帳に項目が一つも無ければ真 @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.layout.is_empty()
+        self.ledger.is_empty()
     }
 
     /// 確保してあるバイト数の合計。

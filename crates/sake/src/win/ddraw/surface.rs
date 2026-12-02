@@ -522,7 +522,7 @@ fn entry_range(api: &'static str, flags: u32, first: u32, count: u32) -> Result<
 /// - 前: なし
 /// - 拒む: 色表でないか、`entry_range` の拒む範囲か、書けない出力先なら `End`
 /// - 後: 範囲の PALETTEENTRY を書いて DD_OK
-/// - 変える: env, win.ddraw
+/// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, base, count, entries]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::GetEntries";

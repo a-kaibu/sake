@@ -244,7 +244,7 @@ fn deliver(win: &mut Windows, env: &mut Env<'_>, handle: u32, notify: Notify, me
     match notify {
         Notify::Nothing | Notify::Function { .. } => Ok(()),
         Notify::Event(object) => {
-            env.kernel.signal(object, SignalOp::Set(1))?;
+            env.kernel.signal(win.process, object, SignalOp::Set(1))?;
             Ok(())
         }
         Notify::Window(hwnd) => {
@@ -282,7 +282,7 @@ fn settle(win: &mut Windows, env: &mut Env<'_>, handle: u32) -> Result<Settled, 
         mark_done(win, env, header)?;
         if let Notify::Function { .. } = notify {
             win.winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?.calls.push_back((WOM_DONE, header));
-            env.kernel.signal(wake, SignalOp::Set(1))?;
+            env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
         } else {
             deliver(win, env, handle, notify, WOM_DONE, header)?;
         }
@@ -332,7 +332,7 @@ fn wave_of(win: &Windows, handle: u32) -> Result<(), Reply> {
 /// - 失敗: 変えうる env — 印を立てる途中で止まる
 fn wake(win: &Windows, env: &mut Env<'_>, handle: u32) -> Result<(), End> {
     let wake = win.winmm.waves.get(&handle).map(|wave| wave.wake).ok_or(state("装置が無い"))?;
-    env.kernel.signal(wake, SignalOp::Set(1))?;
+    env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
     Ok(())
 }
 

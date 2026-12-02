@@ -11,7 +11,7 @@ const CALLS: &str = "crates/sake/src/win/calls.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
 const KEEPS: [(&str, &str, &str); 5] = [
-    (SYNC, "env.kernel.signal(wake, SignalOp::Set(1))?;", "抜けたスレッドが、待つスレッドを起こさない"),
+    (SYNC, "env.kernel.signal(win.process, wake, SignalOp::Set(1))?;", "抜けたスレッドが、待つスレッドを起こさない"),
     (SYNC, "WaitOutcome::Signaled { .. } => enter(win, env, at, cs, true),", "起こされたスレッドが入り直さない"),
     (CALLS, "let reply = super::sync::woken(self, env, at, cs, outcome)?;", "セクションの待ちが解けても、入り直しを経ずに戻る"),
     (CALLS, "super::sync::abandon(self, cs)?;", "待ったまま終わったスレッドを、待つスレッドに数え続ける"),
@@ -32,7 +32,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 3] = [no_signal, no_retry, no_abandon];
 
 /// 自己試験: 抜けても起こさない。
 fn no_signal(repo: &mut Repo) {
-    repo.edit(SYNC, |text| text.replace(&["env.kernel.signal(wake, SignalOp::", "Set(1))?;"].concat(), "let _ = wake;"));
+    repo.edit(SYNC, |text| text.replace(&["env.kernel.signal(win.process, wake, SignalOp::", "Set(1))?;"].concat(), "let _ = wake;"));
 }
 
 /// 自己試験: 起こされたら入り直さずに戻る。

@@ -26,6 +26,7 @@ mod lifetime;
 mod link;
 mod alias;
 mod reuse;
+mod reclaim;
 mod x87;
 mod cold;
 mod first_call;

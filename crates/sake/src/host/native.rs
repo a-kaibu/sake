@@ -185,7 +185,7 @@ impl Storage for NativeHost {
     /// - 拒む: 道筋をたどれなければその失敗。作るものが既にあれば `AlreadyExists`、消すものが無ければ `NotFound`、ファイルを消す先がディレクトリなら `IsDirectory`、ディレクトリを消す先がファイルなら `NotDirectory`、空でないディレクトリは `NotEmpty`、ホストの失敗はその失敗 @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消した @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 変える: 外のファイル
-    /// - 失敗: 何も変えない @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (create_dir・remove_file・remove_dir) が返すもので、その操作の後に sake の失敗の経路は無い。OS の操作が失敗したときに何を残すかは OS の約束に依る @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         let (target, existed) = match self.resolve(path) {
             Err(StorageError::IsDirectory) => return Err(StorageError::AccessDenied),
@@ -343,7 +343,7 @@ impl Console for NativeHost {
     /// - 拒む: 標準出力か標準エラーへ書けなければその失敗 @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 全て書いて流し出し、ベンチの駆動があれば標準出力の文字を読ませた @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.bench
-    /// - 失敗: 何も変えない @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 失敗: 変えうる self.bench — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         let now = Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX));
         if matches!(stream, Stream::Out)

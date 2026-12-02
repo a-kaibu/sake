@@ -38,7 +38,13 @@ pub enum Refused {
     Elsewhere,
     /// TF が立っている (一命令ごとに止まる。ブロックは TF = 0 のときだけ使う)。
     SingleStep,
+    /// 約束 ([`Block::well_formed`]) を確かめた後で、値・作用の番号がブロックの外を指した (内部の不変条件の
+    /// 違反。作用を行った後に起こりうるので、ブロックの実行は止めて誤りとして扱う)。
+    Broken,
 }
+
+/// 約束を確かめた後の、内部の不変条件の違反 ([`Refused::Broken`])。
+const BROKEN: Refused = Refused::Broken;
 
 struct Machine<'a> {
     block: &'a Block,
@@ -53,26 +59,26 @@ struct Machine<'a> {
 impl Machine<'_> {
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 値の番号がブロックの外なら `Malformed`
+    /// - 拒む: 値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
     /// - 後: 値 `value` の計算した値 (まだ計算していなければ 0)
     fn value(&self, value: Value) -> Result<u32, Refused> {
-        self.values.get(value.index()).copied().ok_or(Refused::Malformed)
+        self.values.get(value.index()).copied().ok_or(BROKEN)
     }
 
     /// 時 `time` までに決まる値を計算する。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 値の番号か作用の番号がブロックの外なら `Malformed`
+    /// - 拒む: 値の番号か作用の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
     /// - 後: 決まる時が `time` 以下の値を、並べた順に計算する
     /// - 変える: self.cursor, self.values
-    /// - 失敗: 変えうる self.cursor, self.values — 途中まで計算した値。eval_watched は Malformed を返すとき機械を捨てる
+    /// - 失敗: 変えうる self.cursor, self.values — 途中まで計算した値。eval_watched は Broken を返すとき機械を捨てる
     fn compute(&mut self, time: u32) -> Result<(), Refused> {
         while let Some(&at) = self.order.get(self.cursor) {
             if self.times.get(at).is_none_or(|t| *t > time) {
                 break;
             }
-            let node = self.block.nodes.get(at).copied().ok_or(Refused::Malformed)?;
+            let node = self.block.nodes.get(at).copied().ok_or(BROKEN)?;
             let value = match node {
                 Node::Const(value) => value,
                 Node::Input(input) => match input {
@@ -82,8 +88,8 @@ impl Machine<'_> {
                     Input::GsBase => self.entry.gs_base,
                 },
                 Node::Load(effect) => {
-                    let k = usize::try_from(effect).map_err(|_| Refused::Malformed)?;
-                    self.loaded.get(k).copied().ok_or(Refused::Malformed)?
+                    let k = usize::try_from(effect).map_err(|_| BROKEN)?;
+                    self.loaded.get(k).copied().ok_or(BROKEN)?
                 }
                 Node::Bin(op, a, b) => op.apply(self.value(a)?, self.value(b)?),
                 Node::Select(c, a, b) => {
@@ -94,7 +100,7 @@ impl Machine<'_> {
                     }
                 }
             };
-            *self.values.get_mut(at).ok_or(Refused::Malformed)? = value;
+            *self.values.get_mut(at).ok_or(BROKEN)? = value;
             self.cursor = self.cursor.saturating_add(1);
         }
         Ok(())
@@ -102,7 +108,7 @@ impl Machine<'_> {
 
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 値の番号がブロックの外なら `Malformed`
+    /// - 拒む: 値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
     /// - 後: 入口の状態のレジスタ・EFLAGS・EIP を `state` の値にした状態
     fn state(&self, state: State) -> Result<Cpu, Refused> {
         let mut cpu = self.entry;
@@ -142,7 +148,7 @@ fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 番地か値の番号がブロックの外なら `Malformed`
+/// - 拒む: 番地か値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
 /// - 後: 作用 `effect` を `bus` で行った結果 (読み出しなら読んだ値、書き込みなら 0、Bus の失敗)
 /// - 変える: bus
 /// - 失敗: 何も変えない
@@ -151,12 +157,12 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result
     let len = bytes(effect.width());
     Ok(match effect {
         Effect::Load { width: _, addr } => {
-            let out = four.get_mut(..len).ok_or(Refused::Malformed)?;
+            let out = four.get_mut(..len).ok_or(BROKEN)?;
             bus.load(machine.value(addr)?, out).map(|()| u32::from_le_bytes(four))
         }
         Effect::Store { width: _, addr, value } => {
             four = machine.value(value)?.to_le_bytes();
-            let data = four.get(..len).ok_or(Refused::Malformed)?;
+            let data = four.get(..len).ok_or(BROKEN)?;
             bus.store(machine.value(addr)?, data).map(|()| 0)
         }
     })
@@ -171,7 +177,7 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 約束の成り立たないブロックは `Malformed`、EIP がブロックの先頭でなければ `Elsewhere`、TF が立っていれば `SingleStep`
+/// - 拒む: 約束の成り立たないブロックは `Malformed`、EIP がブロックの先頭でなければ `Elsewhere`、TF が立っていれば `SingleStep`。確かめた約束の後で番号が外れれば `Broken` (内部の不変条件の違反)
 /// - 後: 参照実行器をブロックの命令の数だけ動かしたのと同じ止まり方 (作用の失敗ではその命令の前、ブロックの命令の範囲への書き込みではその命令の後) @test(lifted_blocks_and_their_rewrites_match_the_reference)
 /// - 変える: bus
 /// - 失敗: 何も変えない @test(malformed_blocks_are_refused)
@@ -203,7 +209,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
         return Err(Refused::SingleStep);
     }
     let (order, times) = block.schedule().ok_or(Refused::Malformed)?;
-    let mut machine = Machine {
+    let mut machine: Machine<'_> = Machine {
         block,
         entry: *cpu,
         values: alloc::vec![0; block.nodes.len()],
@@ -217,10 +223,10 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
         let mut changed = false;
         for k in step.first..step.end {
             machine.compute(k)?;
-            let at = usize::try_from(k).map_err(|_| Refused::Malformed)?;
-            let effect = block.effects.get(at).copied().ok_or(Refused::Malformed)?;
+            let at = usize::try_from(k).map_err(|_| BROKEN)?;
+            let effect = block.effects.get(at).copied().ok_or(BROKEN)?;
             match perform(&machine, bus, effect)? {
-                Ok(value) => *machine.loaded.get_mut(at).ok_or(Refused::Malformed)? = value,
+                Ok(value) => *machine.loaded.get_mut(at).ok_or(BROKEN)? = value,
                 Err(fault) => return Ok(Ran { steps: done, cpu: now, fault: Some(fault), rewritten: false }),
             }
             if let Effect::Store { width, addr, value: _ } = effect {

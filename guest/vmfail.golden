@@ -1,0 +1,18 @@
+vmfail: start
+first.refused.error=0x00000001
+first.any=0x00000001
+first.kept=0x00000001
+halves.freed=0x00000001
+two.refused.error=0x00000001
+two.zero=0x00000001
+two.freed=0x00000001
+reserve=0x00000001
+commit.refused.error=0x00000001
+commit.zero=0x00000001
+reserve.freed=0x00000001
+rest.freed=0x00000001
+again=0x00000001
+again.error=0x000004d2
+again.zero=0x00000001
+again.freed=0x00000001
+vmfail: exit

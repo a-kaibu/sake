@@ -315,7 +315,7 @@ fn leave_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u
         if section.waiters != 0 && !section.woken {
             section.woken = true;
             let wake = section.wake;
-            env.kernel.signal(wake, SignalOp::Set(1))?;
+            env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
         }
     }
     Ok(mirror(win, env, Va::new(cs), at.eip)?.unwrap_or(Reply::Return(0)))

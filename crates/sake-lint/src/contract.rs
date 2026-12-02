@@ -43,7 +43,7 @@ pub(crate) fn contracts(repo: &Repo, report: &mut Report) {
     }
     let demands = Demands { invariant_owners: &[], ordered_owners: &[] };
     let frames = BTreeSet::new();
-    let setting = Setting { ledger: LEDGER, verus: "", demands, frames: Frames { owner: "", methods: &frames } };
+    let setting = Setting { ledger: LEDGER, verus: "", demands, frames: Frames { owner: "", methods: &frames }, library: kome_contract::KOME_LIBRARY };
     check_all(repo, &scope(repo), &setting, report);
 }
 
@@ -74,6 +74,11 @@ fn shared(repo: &Repo, report: &mut Report) {
     if !calls {
         report.add(CONTRACT_RS, 1, "契約の規則が kome-contract の check_all を呼ばない");
     }
+    // sake の関数が kome の操作を呼ぶ所は、kome の契約 (拒む・失敗・変える) から読む。渡さなければ kome の
+    // 操作の失敗を全て「書いた後の失敗」と見て、契約が本体と食い違う所を見落とすか咎め違える。
+    if !repo.text(CONTRACT_RS).contains(&["library: kome_contract::", "KOME_LIBRARY"].concat()) {
+        report.add(CONTRACT_RS, 1, "契約の解析に kome の契約 (kome_contract::KOME_LIBRARY) を呼び先として渡していない");
+    }
 }
 
 /// 自己試験: 解析の写しを sake-lint に戻す。
@@ -86,9 +91,15 @@ fn own_check(repo: &mut Repo) {
     repo.edit(CONTRACT_RS, |text| text.replacen("    check_all(repo, &scope(repo), &setting, report);", "    let _ = (repo, setting, report);", 1));
 }
 
+/// 自己試験: kome の契約を呼び先として渡さない。
+fn no_library(repo: &mut Repo) {
+    repo.edit(CONTRACT_RS, |text| text.replacen(&["library: kome_contract::", "KOME_LIBRARY"].concat(), "library: &[]", 1));
+}
+
 /// 規則 contracts が検出しなければならない壊し方。
 pub const BREAKS: &[fn(&mut Repo)] = &[
         copied_analysis,
+        no_library,
         own_check,
         // 49 個ある名前の試験を、名前だけで指す (どの試験が確かめるか決まらない)。
         |repo| repo.edit("crates/sake/src/win/mutex.rs", |text| text.replacen("@test(sake::mutex mutex::the_default_host_matches_windows)", "@test(the_default_host_matches_windows)", 1)),

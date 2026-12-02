@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroUsize;
 
-use kome::{Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, WorkerId};
+use kome::{BackingId, Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, WorkerId};
 use sake_cpu::exec::{Exit, Gate, MemFault};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
@@ -15,7 +15,7 @@ use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, End, Exception, Unsupported, Violation};
 use crate::host::{Host, InputEvent, Output};
-use crate::mem::Backings;
+use crate::mem::{Backings, Reclaimed, UnknownBacking};
 use crate::pe;
 use crate::win::error::{
     STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DIVIDE_BY_ZERO,
@@ -494,11 +494,27 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         }
     }
 
+    /// kome が実体を回収した。内容の台帳に照らし、置いてあった内容を解放するか、置けなかった実体の
+    /// 項目を消す (ゲストへ確保の失敗を返した後の、正当な回収)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 台帳に無い実体 (知らない実体か二度目の回収) なら内部の不変条件の違反 (何も変えない) @test(sake::memory memory::an_unplaced_backing_waits_for_its_reclaim)
+    /// - 後: 台帳から実体の項目を消し、置いてあった内容を解放する @test(sake::vmfail vmfail::a_refused_allocation_reaches_the_guest)
+    /// - 変える: self.backings
+    /// - 失敗: 何も変えない @test(sake::memory memory::an_unplaced_backing_waits_for_its_reclaim)
+    fn reclaimed(&mut self, backing: BackingId) -> Result<(), End> {
+        match self.backings.remove(backing) {
+            Ok(Reclaimed::Freed | Reclaimed::Unplaced) => Ok(()),
+            Err(UnknownBacking) => Err(End::Broken(Broken::State("台帳に無い実体が回収された"))),
+        }
+    }
+
     /// kome の Effect を全て処理する。プロセスが回収されたら終わり方を返す。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 互換層の失敗か、内容の無い実体が解放されれば `End`
+    /// - 拒む: 互換層の失敗か、台帳に無い実体が回収されれば `End`
     /// - 後: kome の Effect を全て処理する。プロセスが回収されれば終わり方を返し、他は `None`
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 処理の途中で止まる
@@ -515,11 +531,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                     win.process_exited(&mut self.env(), code)?;
                 }
                 Effect::ProcessReclaimed { process: _ } => return self.finish(win).map(Some),
-                Effect::BackingReclaimed { backing } => {
-                    if !self.backings.remove(backing) {
-                        return Err(End::Broken(Broken::State("内容の無い実体が解放された")));
-                    }
-                }
+                Effect::BackingReclaimed { backing } => self.reclaimed(backing)?,
                 Effect::IoSubmit { io } => self.submit(win, io)?,
                 Effect::IoCancel { io } => {
                     // コンソールへの出力は受け付けた時点で終えているので、取り消すものが無い。
@@ -662,9 +674,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         // 解放の知らせを全て受け取ってから数える。
         while let Some(effect) = self.poll_effect() {
             match effect {
-                Effect::BackingReclaimed { backing } => {
-                    self.backings.remove(backing);
-                }
+                Effect::BackingReclaimed { backing } => self.reclaimed(backing)?,
                 Effect::ObjectReclaimed { .. } => {}
                 Effect::Interrupt { .. }
                 | Effect::WaitDone { .. }

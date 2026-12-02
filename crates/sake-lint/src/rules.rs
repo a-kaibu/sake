@@ -110,6 +110,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::lifetime::fixed_instance, crate::lifetime::stop_without_release, crate::lifetime::exit_without_release, crate::lifetime::release_in_comment, crate::lifetime::aliased_instance, crate::lifetime::release_in_string],
     },
     Rule {
+        id: "backing-reclaims",
+        about: "kome の実体の回収の知らせは reclaimed が内容の台帳に照らして一か所で処理し (置けなかった実体の回収を不整合にせず、台帳に無い実体の回収を検出する)、Backings::insert は内容を置く前に台帳の項目を作る",
+        check: crate::reclaim::backing_reclaims,
+        breaks: &[crate::reclaim::dropped_result, crate::reclaim::ignored_reclaim, crate::reclaim::ledger_after_place],
+    },
+    Rule {
         id: "user-default",
         about: "sake が手続きへ送るメッセージは、どれも sake の DefWindowProcA が扱う",
         check: crate::user::default_handles_sent,

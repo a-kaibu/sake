@@ -316,6 +316,8 @@ sake::mbcs mbcs::the_default_host_matches_windows
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::memory memory::accesses_are_whole_or_change_nothing
+sake::memory memory::an_unplaced_backing_waits_for_its_reclaim
+sake::memory memory::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region
 sake::memory memory::backings_count_what_they_hold
 sake::memory memory::the_fast_path_opens_only_with_the_base_the_executor_gives
 sake::messages messages::taking_follows_the_windows_order
@@ -482,6 +484,9 @@ sake::user_values user_values::milliseconds_wrap_at_32_bits
 sake::user_values user_values::rectangles_round_trip_and_never_have_a_negative_size
 sake::version version::any_working_host_matches_windows
 sake::version version::the_default_host_matches_windows
+sake::vmfail vmfail::a_fragmented_layout_refuses_and_the_guest_continues
+sake::vmfail vmfail::a_refused_allocation_reaches_the_guest
+sake::vmfail vmfail::the_default_host_matches_windows
 sake::wavetext wavetext::any_working_host_matches_windows
 sake::wavetext wavetext::the_default_host_matches_windows
 sake::window window::any_speed_gives_the_windows_output

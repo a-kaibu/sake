@@ -92,16 +92,15 @@ impl Regs {
     /// - 後: レジスタ `reg` の値の置き場
     /// - 変える: self.regs
     fn slot(&mut self, reg: Reg) -> &mut Value {
-        let [eax, ecx, edx, ebx, esp, ebp, esi, edi] = &mut self.regs;
         match reg {
-            Reg::Eax => eax,
-            Reg::Ecx => ecx,
-            Reg::Edx => edx,
-            Reg::Ebx => ebx,
-            Reg::Esp => esp,
-            Reg::Ebp => ebp,
-            Reg::Esi => esi,
-            Reg::Edi => edi,
+            Reg::Eax => &mut self.regs[0],
+            Reg::Ecx => &mut self.regs[1],
+            Reg::Edx => &mut self.regs[2],
+            Reg::Ebx => &mut self.regs[3],
+            Reg::Esp => &mut self.regs[4],
+            Reg::Ebp => &mut self.regs[5],
+            Reg::Esi => &mut self.regs[6],
+            Reg::Edi => &mut self.regs[7],
         }
     }
 
