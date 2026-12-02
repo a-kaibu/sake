@@ -126,9 +126,14 @@ impl Backings {
         let at = at.get();
         // 前に置いてあった実体の内容が残っているので消す。
         // `Result::is_err` を trait object の呼び出しの結果に使うと Flux が止まるので、`match` で見る。
-        let placed = match at.checked_add(len).map(|end| region.reserve(end)) {
-            Some(Ok(())) => region.zero(at, len),
-            Some(Err(RegionFull)) | None => false,
+        // trait object のメソッドを閉包の中で呼ぶ (`.map(|end| region.reserve(end))`) と Flux が止まるので、先に取り出す。
+        let Some(end) = at.checked_add(len) else {
+            self.layout.release(backing);
+            return false;
+        };
+        let placed = match region.reserve(end) {
+            Ok(()) => region.zero(at, len),
+            Err(RegionFull) => false,
         };
         if !placed {
             self.layout.release(backing);

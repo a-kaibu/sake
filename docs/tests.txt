@@ -60,6 +60,8 @@ sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
 sake-lint tests::a_one_line_function_ends_on_its_own_line
 sake-lint tests::every_rule_detects_each_of_its_breakages
 sake-lint tests::rule_names_are_unique
+sake-lint tests::the_contracts_rule_detects_the_first_half_of_its_breakages
+sake-lint tests::the_contracts_rule_detects_the_second_half_of_its_breakages
 sake-lint tests::the_repository_is_clean
 sake-lint::weekly_report a_complete_clean_week_reports_nothing
 sake-lint::weekly_report missing_empty_or_failed_results_are_reported

@@ -73,8 +73,12 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
         for (line, code) in arch::code_lines(text) {
             let read = [".fetch(", ".load("].iter().any(|call| code.contains(call)) && [").ok()", ").is_err()", ").is_ok()"].iter().any(|then| code.contains(then));
             let lent = [".meter().and_then(", ".meter().map("].iter().any(|then| code.contains(then));
-            if read || lent {
-                report.add(path, line, "他の crate の Bus の読みや計測器の借りの結果を `.ok()`・`.is_err()`・閉包で読むと Flux が止まる: `match` で `Ok`・`Err` (`Some`・`None`) を見る");
+            // 内容を置く領域の借り (`region: &mut dyn Region`) のメソッドを閉包の中で呼ぶのも同じ (2026-12-02、
+            // `at.checked_add(len).map(|end| region.reserve(end))`)。
+            // (`is_some_and(|at| region.read(..))` の真偽で読む形は通る。値を `map` で包む形が止まる)。
+            let region = code.split(".map(|").nth(1).and_then(|rest| rest.split('|').nth(1)).is_some_and(|body| body.trim_start().starts_with("region."));
+            if read || lent || region {
+                report.add(path, line, "他の crate の Bus の読みや計測器・領域の借りの結果を `.ok()`・`.is_err()`・閉包で読むと Flux が止まる: `match` か `let .. else` で `Ok`・`Err` (`Some`・`None`) を見る");
             }
         }
     }
@@ -299,5 +303,6 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
         |repo| repo.edit("crates/sake/src/win/user/cursor.rs", |text| text.replacen("#[derive(Debug, PartialEq, Eq)]\npub struct Cursor {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Cursor {", 1)),
         |repo| repo.edit("crates/sake-node/src/host.rs", |text| text.replace("if matches!(stream, Stream::Out)\n            && let Some(bench) = self.bench.as_mut()\n", &["if let (Stream::Out, Some(bench)) = (stream, &mu", "t self.bench)\n"].concat())),
         |repo| repo.edit("crates/sake/src/run/sample.rs", |text| text.replacen("    match bus.load(addr, &mut word) {\n        Ok(()) => Some(u32::from_le_bytes(word)),\n        Err(_) => None,\n    }", &["    bus.load(addr, &mut word)", ".ok()?;\n    Some(u32::from_le_bytes(word))"].concat(), 1)),
+        |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("        let placed = match region.reserve(end) {", &["        let placed = match at.checked_add(len).map(|end| reg", "ion.reserve(end)).unwrap_or(Err(RegionFull)) {"].concat(), 1)),
         |repo| repo.edit("crates/sake/src/run/metered.rs", |text| text.replacen("        match self.executor.meter() {\n            Some(meter) => meter.sampling(),\n            None => None,\n        }", &["        self.executor.meter()", ".and_then(|meter| meter.sampling())"].concat(), 1)),
 ];

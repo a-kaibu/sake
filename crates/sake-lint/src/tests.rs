@@ -17,11 +17,55 @@ fn the_repository_is_clean() {
 }
 
 /// 規則ごとに別のスレッドで壊して確かめる (全ての壊し方を一つずつ順に回すと CI の 30 秒を超える)。
+/// 壊し方の多い contracts は別の試験にする (一つの試験にまとめると CI で 30 秒を超えた、2026-12-02)。
 #[test]
 fn every_rule_detects_each_of_its_breakages() {
     let clean = repo();
-    crate::each_in_parallel(RULES, |_, rule| breakages_are_detected(rule, &clean));
+    let rules: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id != CONTRACTS).collect();
+    crate::each_in_parallel(&rules, |_, rule| breakages_are_detected(rule, &clean));
 }
+
+/// 規則 contracts の壊し方の前半 ([`every_rule_detects_each_of_its_breakages`] から分けたもの)。
+#[test]
+fn the_contracts_rule_detects_the_first_half_of_its_breakages() {
+    contract_breakages_are_detected(Half::First);
+}
+
+/// 規則 contracts の壊し方の後半。
+#[test]
+fn the_contracts_rule_detects_the_second_half_of_its_breakages() {
+    contract_breakages_are_detected(Half::Second);
+}
+
+/// 壊し方の一覧の前半か後半。
+#[derive(Clone, Copy)]
+enum Half {
+    First,
+    Second,
+}
+
+fn contract_breakages_are_detected(half: Half) {
+    let clean = repo();
+    let found: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id == CONTRACTS).collect();
+    assert_eq!(found.len(), 1, "規則 {CONTRACTS} が一つだけ無い");
+    for rule in found {
+        let middle = rule.breaks.len() / 2;
+        let (first, second) = rule.breaks.split_at(middle);
+        let (breaks, offset) = match half {
+            Half::First => (first, 0),
+            Half::Second => (second, middle),
+        };
+        crate::each_in_groups(breaks, |group| {
+            let mut trees = crate::Trees::new();
+            for &(at, breakage) in group {
+                breakage_is_detected(rule, &clean, offset.saturating_add(at), *breakage, &mut trees);
+            }
+        });
+    }
+}
+
+/// 別の試験で確かめる、壊し方の多い規則。
+const CONTRACTS: &str = "contracts";
 
 fn breakages_are_detected(rule: &crate::Rule, clean: &Repo) {
     assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則は、検出できるか分からない", rule.id);

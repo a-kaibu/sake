@@ -18,6 +18,7 @@ sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、�
 | trait object の呼び出しの結果へ `Result::is_err` | `match` で `Ok`・`Err` を見る |
 | 他の crate の `Bus` のメモリの読み (`bus.fetch(..)`・`bus.load(..)`) の結果へ `.ok()?`・`.is_err()` | `match` で `Ok`・`Err` を見る (名前のある関数 `word_at`) |
 | 計測器の借り (`self.executor.meter()` の `Option<&mut dyn Meter>`) を閉包 (`and_then`) で読む | `match` で `Some`・`None` を見る |
+| 内容を置く領域の借り (`region: &mut dyn Region`) のメソッドを閉包の中で呼ぶ (`.map(|end| region.reserve(end))`) | `let .. else` で値を先に取り出してから呼ぶ |
 | 引数に生の関数の型 (`for<'a> fn(..)`) を持つ欄のある構造体の、他の欄を読む | 関数を名前のある型 (`Handler`) に包む |
 | 総称の trait の上の、全ての寿命についての境界 (`for<'a> Engine<Memory<'a>>`) を通した関連型 | 寿命を持つ型をメソッドの総称へ移す (`fn call<B: Backing>`) |
 | 閉包で選ぶ繰り返し (`filter`、`min_by_key`、`take_while`) を続けたもの | `for` で数える・集める、集めてから `retain` で残す。条件を一つの閉包にまとめた `any` は通る |
