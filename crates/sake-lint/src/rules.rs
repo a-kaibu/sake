@@ -286,6 +286,7 @@ pub const RULES: &[Rule] = &[
         check: crate::fast::fast_path_emitted,
         breaks: &crate::fast::EMITTED_BREAKS,
     },
+    crate::fast::CODE_SET_RULE,
     crate::tls::RULE,
     crate::sections::RULE,
     crate::alias::RULE,

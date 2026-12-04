@@ -79,11 +79,14 @@ impl Backings {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 領域の先頭から `capacity` バイトまでに実体を置く、空の表 (数も合計も最大も 0) @test(backings_count_what_they_hold)
-    #[must_use]
-    pub fn new(capacity: u64) -> Backings {
+    /// - 拒む: `kernel` がコードの頁の集まりを発行できなければ (発行した数が溢れる) その誤り
+    /// - 後: 領域の先頭から `capacity` バイトまでに実体を置く、空の表 (数も合計も最大も 0)。翻訳したコードの頁の集まりは `kernel` が発行したもので、実行の間は作り直さない @test(backings_count_what_they_hold)
+    /// - 変える: kernel
+    /// - 失敗: 何も変えない @test(a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard)
+    pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
-        Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code: CodePages::new(PAGE), writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 }
+        let code = kernel.code_pages(PAGE)?;
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -463,9 +466,13 @@ impl<'a> Memory<'a> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `process` のメモリへの、障害も失敗も無いアクセス (`backings` と `region` を借りたまま返し、それらを通して書く) @test(accesses_are_whole_or_change_nothing)
+    /// - 後: `process` のメモリへの、障害も失敗も無いアクセス (`backings` と `region` を借りたまま返し、それらを通して書く) @test(accesses_are_whole_or_change_nothing)。`process` の速い経路の表は、`kernel` の今のアドレス空間と翻訳したコードの頁の集まりに合わせてある (アクセスの間は `kernel` を借りているので変わらない) @test(a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard)
     /// - 変える: backings, region
     pub fn new(kernel: &'a Kernel, process: ProcessId, backings: &'a mut Backings, region: &'a mut dyn Region) -> Memory<'a> {
+        let Backings { tlbs, code, .. } = &mut *backings;
+        if let Some(tlb) = tlbs.table(process) {
+            tlb.sync(kernel, code);
+        }
         Memory { kernel, process, backings, region, blocks: None, fault: None, broken: None }
     }
 
@@ -852,10 +859,10 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: 翻訳したコードの頁を全て忘れる
+    /// - 後: 翻訳したコードの頁を全て忘れる。集まりは作り直さずに空にする (識別と変更の番号は続く) @test(a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard)
     /// - 変える: self.backings
     fn release_code(&mut self) {
-        self.backings.code = CodePages::new(PAGE);
+        self.backings.code.clear();
     }
 
     /// 実行の識別 (ホストが実行ごとに出す) とプロセス。

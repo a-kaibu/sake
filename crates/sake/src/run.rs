@@ -233,14 +233,18 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let region = executor.region();
         let metering = executor.meter().is_some();
         let instance = host.begin();
-        let kernel = match Kernel::new(instance, options.limits) {
+        let mut kernel = match Kernel::new(instance, options.limits) {
             Ok(kernel) => kernel,
+            Err(error) => return Err(early(host, End::from(error))),
+        };
+        let backings = match Backings::new(&mut kernel, options.limits.backing_bytes()) {
+            Ok(backings) => backings,
             Err(error) => return Err(early(host, End::from(error))),
         };
         let mut runtime = Runtime {
             kernel,
             instance,
-            backings: Backings::new(options.limits.backing_bytes()),
+            backings,
             region,
             host,
             executor,

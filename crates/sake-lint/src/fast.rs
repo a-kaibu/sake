@@ -104,3 +104,54 @@ fn unprotected_code(repo: &mut Repo) {
 fn slow_baseline_loads(repo: &mut Repo) {
     repo.edit(EMIT, |text| text.replace(&["self.fast(fast::Access::Load(width), ", "addr);"].concat(), ""));
 }
+
+/// 表を使う前に、今のアドレス空間と翻訳したコードの頁の集まりに合わせる口 (Memory::new の中)。
+const SYNC_BEFORE_USE: &str = "        if let Some(tlb) = tlbs.table(process) {\n            tlb.sync(kernel, code);\n        }\n        Memory { kernel, process, backings, region,";
+/// 全てのコードを捨てるときは、集まりを作り直さずに空にする。
+const CLEAR_CODE: &str = "    fn release_code(&mut self) {\n        self.backings.code.clear();\n    }";
+/// 集まりを発行する唯一の所 (Backings::new)。
+const ISSUE_CODE: &str = "        let code = kernel.code_pages(PAGE)?;";
+
+/// 翻訳したコードの頁の集まりは実行の間に一つだけ発行し (Backings::new)、全てのコードを捨てるときは空にし、
+/// プロセスのメモリへのアクセスを作るたびにその表を合わせる (レビュー kome 3d324ba §2)。
+pub(crate) fn code_set_kept(repo: &Repo, report: &mut Report) {
+    let mem = repo.text(MEM_RS);
+    for (needle, why) in [
+        (SYNC_BEFORE_USE, "Memory::new がプロセスの表を合わせていない (知らせ忘れた変更や差し替えた集まりの頁へ、ブロックが速い経路で書ける)"),
+        (CLEAR_CODE, "release_code が翻訳したコードの頁の集まりを空にしていない (作り直すと、表が覚えた番号と識別が意味を失う)"),
+        (ISSUE_CODE, "Backings::new が翻訳したコードの頁の集まりを kome から発行していない"),
+    ] {
+        if !mem.contains(needle) {
+            report.add(MEM_RS, 1, why);
+        }
+    }
+    for (path, text) in repo.under(SAKE_SRC, ".rs") {
+        let issued = text.lines().filter(|line| !line.trim_start().starts_with("//") && line.contains(".code_pages(")).count();
+        let allowed = usize::from(path == MEM_RS);
+        if issued > allowed {
+            report.add(path, 1, "翻訳したコードの頁の集まりを Backings::new の外で発行している (実行の間は一つの集まりを空にして使い続ける)");
+        }
+    }
+}
+
+/// 自己試験: アクセスを作るときに表を合わせない。
+fn unsynced(repo: &mut Repo) {
+    repo.edit(MEM_RS, |text| text.replace(SYNC_BEFORE_USE, "        Memory { kernel, process, backings, region,"));
+}
+
+/// 自己試験: 全てのコードを捨てるときに集まりを発行し直す。
+fn reissued(repo: &mut Repo) {
+    repo.edit(MEM_RS, |text| text.replace(CLEAR_CODE, "    fn release_code(&mut self) {\n        self.backings.code = self.kernel.code_pages(PAGE).unwrap_or_default();\n    }"));
+}
+
+/// 自己試験: 別の所で集まりを発行する。
+fn issued_elsewhere(repo: &mut Repo) {
+    repo.edit("crates/sake/src/run.rs", |text| text.replacen("        let backings = match Backings::new(", "        let _ = kernel.code_pages(kome::PageSize::MIN);\n        let backings = match Backings::new(", 1));
+}
+
+pub(crate) const CODE_SET_RULE: crate::Rule = crate::Rule {
+    id: "fast-path-code-set",
+    about: "翻訳したコードの頁の集まりは実行の間に一つだけ kome から発行し、全てのコードを捨てるときは空にし、プロセスのメモリへのアクセスを作るたびに表を合わせる",
+    check: code_set_kept,
+    breaks: &[unsynced, reissued, issued_elsewhere],
+};

@@ -1,0 +1,66 @@
+//! 縦断 (レビュー kome 3d324ba §2): 複数のプロセスの速い経路の表と、翻訳したコードの全ての破棄。
+//! 実際の kome の Kernel と SoftTlb、sake の Backings と Memory を通し、翻訳したブロックが行うのと同じ照合で
+//! 表を読む。
+
+#[cfg(test)]
+mod codeset {
+    use kome::{AddrWidth, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, Prot};
+    use sake::mem::{Backings, Memory};
+    use sake_wasm::dispatch::Backing;
+    use sake_wasm::region::VecRegion;
+
+    const PAGE: u64 = 0x1000;
+
+    /// 速い経路の表で `addr` への書き込みが当たるか。翻訳したブロックが行う照合と同じ: 項目は
+    /// `(addr >> 12) mod 項目数` で、項目の二語めが頁の先頭と等しければ当たる。
+    fn writes_fast(memory: &Memory<'_>, addr: u32) -> bool {
+        let Some(fast) = memory.fast() else { return false };
+        let slots = fast.table.slots();
+        let mut words = vec![0u8; usize::try_from(slots).unwrap().checked_mul(12).unwrap()];
+        assert!(fast.table.copy_to(&mut words));
+        let at = usize::try_from((addr >> 12) & slots.wrapping_sub(1)).unwrap().checked_mul(12).and_then(|at| at.checked_add(4)).unwrap();
+        u32::from_le_bytes(words[at..].first_chunk::<4>().copied().unwrap()) == addr & !0xFFF
+    }
+
+    /// 縦断 (レビュー kome 3d324ba §2): 二つのプロセスが同じ実体を見せ、一方 (runner) がコードを翻訳し、
+    /// 全てのコードを捨ててから別の頁を翻訳し直す、を繰り返す。もう一方 (writer) の表は、捨てる前に書ける
+    /// ようにした頁が新しくコードになれば、次のアクセスからその頁へ速い経路で書けず、コードでなくなった頁は
+    /// 載せ直せば速い経路で書ける。集まりは作り直さずに空にし (識別と番号は続く)、アクセスを作るたびに
+    /// 表を合わせる。
+    #[test]
+    fn a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard() {
+        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
+        let page = PageSize::new(PAGE).unwrap();
+        let (writer, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
+        let (runner, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
+        let b = kernel.create_backing(writer, 2 * PAGE).unwrap();
+        kernel.retain_backing(runner, b).unwrap();
+        let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
+        let mut region = VecRegion::default();
+        backings.insert(&mut region, b, 2 * PAGE).unwrap();
+        let source = MapSource::Backing { backing: b, offset: BackingOffset::new(0) };
+        backings.map(&mut kernel, writer, GuestRange::new(GuestAddr::new(0x10000), 2 * PAGE).unwrap(), source, Prot::READ_WRITE).unwrap();
+        backings.map(&mut kernel, runner, GuestRange::new(GuestAddr::new(0x40000), 2 * PAGE).unwrap(), source, Prot::READ_EXECUTE).unwrap();
+        // writer から見た実体の頁 0 と 1、runner から見た同じ二頁。
+        let written = [0x10000u32, 0x11000];
+        let run = [0x40u32, 0x41];
+        let base = Some(0);
+        for round in 0..6usize {
+            let (code, other) = (round % 2, 1 - round % 2);
+            // 全てのコードを捨て、頁 `code` を翻訳し直す。
+            let mut running = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(base);
+            running.release_code();
+            assert!(running.protect_code(run[code]), "{round}");
+            let mut writing = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(base);
+            assert!(!writes_fast(&writing, written[code]), "{round}: 翻訳し直したコードの頁へ速い経路で書ける");
+            writing.missed(written[code], true);
+            assert!(!writes_fast(&writing, written[code]), "{round}: コードの頁を書き込みで載せた");
+            // コードでなくなった頁は、載せ直せば書ける。
+            writing.missed(written[other], true);
+            assert!(writes_fast(&writing, written[other]), "{round}: コードでない頁が速い経路に載らない");
+            // 次のアクセスでも、合わせても書ける項目は残り、コードの頁は書けないまま。
+            let writing = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(base);
+            assert_eq!((writes_fast(&writing, written[code]), writes_fast(&writing, written[other])), (false, true), "{round}");
+        }
+    }
+}

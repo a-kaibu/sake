@@ -38,7 +38,7 @@ mod memory {
 
     fn layout(mut region: Box<dyn Region>) -> Layout {
         let (mut kernel, process) = kernel();
-        let mut backings = Backings::new(1 << 32);
+        let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
         let b = kernel.create_backing(process, 2 * PAGE).unwrap();
         let c = kernel.create_backing(process, PAGE).unwrap();
         backings.insert(&mut *region, b, 2 * PAGE).unwrap();
@@ -362,7 +362,7 @@ mod memory {
         #[test]
         fn backings_count_what_they_hold(sizes in prop::collection::vec(1u64..4, 1..6), removes in prop::collection::vec(0usize..6, 0..6), fill_len in 0usize..0x5000) {
             let (mut kernel, process) = kernel();
-            let mut backings = Backings::new(1 << 32);
+            let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
             let mut region = VecRegion::default();
             prop_assert!(backings.is_empty());
             let (mut held, mut total, mut peak) = (Vec::new(), 0u64, 0u64);
@@ -455,7 +455,7 @@ mod memory {
     fn an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region() {
         let (mut kernel, process) = kernel();
         // 断片化: 4 頁の置き場所に 1 頁ずつ 4 つ置き、二つ目と四つ目を回収すると 2 頁空くが続いていない。
-        let mut backings = Backings::new(4 * PAGE);
+        let mut backings = Backings::new(&mut kernel, 4 * PAGE).unwrap();
         let mut region = VecRegion::default();
         let ones: Vec<BackingId> = (0..4).map(|_| kernel.create_backing(process, PAGE).unwrap()).collect();
         for backing in &ones {
@@ -482,7 +482,7 @@ mod memory {
         assert!(backings.is_empty());
 
         // 領域を伸ばせない: 置き場所はあるが、領域は 2 頁までしか伸びない。
-        let mut backings = Backings::new(1 << 32);
+        let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
         let mut region = Capped { cap: 2 * PAGE, ..Capped::default() };
         let first = kernel.create_backing(process, 2 * PAGE).unwrap();
         let refused = kernel.create_backing(process, PAGE).unwrap();
@@ -506,7 +506,7 @@ mod memory {
             cap in 2u64..8,
         ) {
             let (mut kernel, process) = kernel();
-            let mut backings = Backings::new(6 * PAGE);
+            let mut backings = Backings::new(&mut kernel, 6 * PAGE).unwrap();
             let mut region = Capped { cap: cap.wrapping_mul(PAGE), ..Capped::default() };
             let mut model: Vec<(BackingId, Model)> = Vec::new();
             let mut gone: Vec<BackingId> = Vec::new();
