@@ -448,6 +448,8 @@ pub struct Memory<'a> {
     region: &'a mut dyn Region,
     /// 領域の先頭の、翻訳したブロックの記憶の中の番地 (ブロックを動かす実行器のときだけ。速い経路が使う)。
     blocks: Option<u32>,
+    /// コードの頁を守る者: 実行器の実行の中なら、その実行の実行権 (kome は、他の実行があれば守らない)。
+    by: kome::Translator<'a>,
     broken: Option<MemoryBroken>,
     /// 最後に失敗したゲストのアクセスの、kome から見た理由 (実行器の止まった理由として返す)。
     fault: Option<kome::MemFault>,
@@ -473,7 +475,7 @@ impl<'a> Memory<'a> {
         if let Some(tlb) = tlbs.table(process) {
             tlb.sync(kernel, code);
         }
-        Memory { kernel, process, backings, region, blocks: None, fault: None, broken: None }
+        Memory { kernel, process, backings, region, blocks: None, by: kome::Translator::Idle, fault: None, broken: None }
     }
 
     /// 翻訳したブロックに速い経路を開く: 領域の先頭の、ブロックの記憶の中の番地 `base` を覚える
@@ -487,6 +489,19 @@ impl<'a> Memory<'a> {
     #[must_use]
     pub fn with_blocks(mut self, base: Option<u32>) -> Memory<'a> {
         self.blocks = base;
+        self
+    }
+
+    /// このアクセスを、実行権 `permit` の実行の中のものにする。翻訳したコードの頁を守るとき、kome はその実行の
+    /// 他に実行があれば拒む (実行の外のアクセスは、実行が一つでもあれば守れない)。
+    ///
+    /// # 契約
+    /// - 前: `permit` は `process` のスレッドの、今貸し出されている実行権 @caller
+    /// - 後: コードの頁を `permit` の実行の中から守るアクセス @test(code_is_protected_from_inside_the_run_that_translates_it)
+    /// - 変える: なし
+    #[must_use]
+    pub fn in_run(mut self, permit: &'a kome::RunPermit) -> Memory<'a> {
+        self.by = kome::Translator::Run(permit);
         self
     }
 
@@ -847,7 +862,7 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
             return false;
         }
         let Some(tlb) = tlbs.table(self.process) else { return false };
-        let Ok(protected) = tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS)) else { return false };
+        let Ok(protected) = tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS), self.by) else { return false };
         // 同じ実体を見せている他のプロセスの表でも、書き込みの側を空ける。
         for (process, other) in &mut tlbs.0 {
             if *process != self.process {

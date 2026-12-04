@@ -73,6 +73,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
         ],
     },
+    replay::KOME_OBSERVE_RULE,
     Rule {
         id: "replay-complete",
         about: "記録が名乗る kome の revision はワークスペースと同じで、ビルドの識別を含む。ホストの契約に既定の実装を書かない",
@@ -287,6 +288,7 @@ pub const RULES: &[Rule] = &[
         breaks: &crate::fast::EMITTED_BREAKS,
     },
     crate::fast::CODE_SET_RULE,
+    crate::fast::CODE_IN_RUN_RULE,
     crate::tls::RULE,
     crate::sections::RULE,
     crate::alias::RULE,

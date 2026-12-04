@@ -34,7 +34,7 @@ pub const FORMAT: &str = "sake-trace 2";
 
 /// 依存している kome の revision。sake-lint の kome-pinned が、ワークスペースの指定と同じで
 /// あることを確かめる。
-pub const KOME_REVISION: &str = "5bf703d63564d258c7c24151794d5ebbb90c2b92";
+pub const KOME_REVISION: &str = "a22dbf77d10d6f43da4224781e0e4eb49c3bbda6";
 
 /// I/O 要求の ID の記録の形。kome の ID はここから作れないので、再生は要求を受けたときに
 /// 実際の ID と対応づける。

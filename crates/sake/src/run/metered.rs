@@ -5,7 +5,7 @@
 //! から、続けて実行したのと同じ結果になる。crates/sake/tests/profile.rs が、計測した実行と
 //! 計測しない実行の終わり方・命令の数・出力が同じことを確かめる。
 
-use kome::{Effect, ThreadId};
+use kome::{Effect, RunPermit};
 use sake_cpu::Cpu;
 use sake_cpu::exec::{Exit, Ran};
 use sake_meter::{Frame, KomeOp, Open, Phase};
@@ -101,11 +101,11 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 前: なし
     /// - 後: 実行器で `budget` だけ (境界か予算か失敗で止まるまで) 実行した結果と、経路の障害と、最後に失敗したアクセスの理由。分けて実行しても、続けて実行したのと同じ止まり方と命令の数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: cpu, self.backings, self.executor, self.images, self.region
-    pub(super) fn execute(&mut self, win: &Windows, thread: ThreadId, cpu: &mut Cpu, budget: u64) -> Executed {
+    pub(super) fn execute(&mut self, win: &Windows, permit: &RunPermit, cpu: &mut Cpu, budget: u64) -> Executed {
         let open = self.enter(Frame::Phase(Phase::Execute));
         let executed = match self.sampling() {
-            Some(interval) => self.sampled(win, win.thread_start(thread), cpu, budget, interval.get()),
-            None => self.run_once(win, cpu, budget),
+            Some(interval) => self.sampled(win, win.thread_start(permit.thread()), permit, cpu, budget, interval.get()),
+            None => self.run_once(win, permit, cpu, budget),
         };
         self.leave(open);
         executed
@@ -134,9 +134,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 前: なし
     /// - 後: 実行器で `budget` だけ (境界か予算か失敗で止まるまで) 実行した結果と、経路の障害と、最後に失敗したアクセスの理由 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: cpu, self.backings, self.executor, self.region
-    fn run_once(&mut self, win: &Windows, cpu: &mut Cpu, budget: u64) -> Executed {
+    fn run_once(&mut self, win: &Windows, permit: &RunPermit, cpu: &mut Cpu, budget: u64) -> Executed {
         let blocks = X::blocks(&self.region);
-        let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).with_blocks(blocks);
+        let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).with_blocks(blocks).in_run(permit);
         let ran = self.executor.run(cpu, &mut memory, GATE, budget);
         let broken = memory.broken();
         let fault = memory.fault();
@@ -150,7 +150,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 前: `interval` は 0 でない @caller
     /// - 後: 予算を使い切るか、予算以外で止まるか、経路の障害か実行器の失敗まで、`interval` ずつ実行した結果 (命令の数は合計)。分けるたびにゲストの呼び出しの連なりを標本の枠で読み、その関数の枠の中で実行する
     /// - 変える: cpu, self.backings, self.executor, self.images, self.region
-    fn sampled(&mut self, win: &Windows, start: Option<u32>, cpu: &mut Cpu, budget: u64, interval: u64) -> Executed {
+    fn sampled(&mut self, win: &Windows, start: Option<u32>, permit: &RunPermit, cpu: &mut Cpu, budget: u64, interval: u64) -> Executed {
         if self.images.len() != win.image_count() {
             self.images = win.image_ranges();
         }
@@ -167,7 +167,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             for frame in frames {
                 opened.push(self.enter(frame));
             }
-            let (ran, broken, fault) = self.run_once(win, cpu, chunk);
+            let (ran, broken, fault) = self.run_once(win, permit, cpu, chunk);
             while let Some(open) = opened.pop() {
                 self.leave(open);
             }

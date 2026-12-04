@@ -584,7 +584,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let thread = permit.thread();
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
-        let (ran, broken, fault) = self.execute(win, thread, &mut cpu, budget);
+        let (ran, broken, fault) = self.execute(win, &permit, &mut cpu, budget);
         let ran = ran.map_err(|broken| End::Broken(Broken::Executor(broken)))?;
         if let Some(broken) = broken {
             return Err(End::Broken(Broken::Memory(broken)));

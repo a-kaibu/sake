@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod codeset {
-    use kome::{AddrWidth, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, Prot};
+    use kome::{AddrWidth, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, Prot, Start, WorkerId};
     use sake::mem::{Backings, Memory};
     use sake_wasm::dispatch::Backing;
     use sake_wasm::region::VecRegion;
@@ -62,5 +62,37 @@ mod codeset {
             let writing = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(base);
             assert_eq!((writes_fast(&writing, written[code]), writes_fast(&writing, written[other])), (false, true), "{round}");
         }
+    }
+
+    /// 縦断 (自前レビュー kome 282563c §N1): コードの頁は、それを翻訳する実行の中からだけ守れる。実行が一つでも
+    /// あれば、実行の外のアクセス (互換層のサービス) からは守らない。自分の実行の中からなら守れ、別のプロセスの
+    /// 実行も動いていれば守らない (他の実行が古い表で書き込みうる)。
+    #[test]
+    fn code_is_protected_from_inside_the_run_that_translates_it() {
+        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT.with_workers(2)).unwrap();
+        let page = PageSize::new(PAGE).unwrap();
+        let (runner, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
+        let (other, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
+        let b = kernel.create_backing(runner, PAGE).unwrap();
+        let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
+        let mut region = VecRegion::default();
+        backings.insert(&mut region, b, PAGE).unwrap();
+        let source = MapSource::Backing { backing: b, offset: BackingOffset::new(0) };
+        backings.map(&mut kernel, runner, GuestRange::new(GuestAddr::new(0x40000), PAGE).unwrap(), source, Prot::READ_EXECUTE).unwrap();
+        kernel.create_thread(runner, Start::Ready).unwrap();
+        let permit = kernel.grant(WorkerId::new(0)).unwrap().unwrap();
+        assert_eq!(permit.process(), runner);
+        // 実行の外からは守らない。
+        let mut outside = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0));
+        assert!(!outside.protect_code(0x40), "実行がある間に、実行の外から守った");
+        // 自分の実行の中からなら守る。
+        let mut inside = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0)).in_run(&permit);
+        assert!(inside.protect_code(0x40), "自分の実行の中から守れない");
+        // 別のプロセスの実行も動いていれば守らない。
+        kernel.create_thread(other, Start::Ready).unwrap();
+        let second = kernel.grant(WorkerId::new(1)).unwrap().unwrap();
+        assert_eq!(second.process(), other);
+        let mut crowded = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0)).in_run(&permit);
+        assert!(!crowded.protect_code(0x40), "別の実行が動いている間に守った");
     }
 }

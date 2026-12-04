@@ -155,3 +155,39 @@ pub(crate) const CODE_SET_RULE: crate::Rule = crate::Rule {
     check: code_set_kept,
     breaks: &[unsynced, reissued, issued_elsewhere],
 };
+
+/// 実行器がゲストを動かすアクセスを、その実行の実行権の中のものにする口 (metered.rs の run_once)。
+const RUN_ONCE: &str = "crates/sake/src/run/metered.rs";
+const IN_RUN: &str = "let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).with_blocks(blocks).in_run(permit);";
+/// Memory が守るときに、覚えた実行権を kome へ渡す口。
+const PROTECT_BY: &str = "tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS), self.by)";
+
+/// 翻訳したコードの頁は、それを翻訳する実行の中から守る (自前レビュー kome 282563c §N1)。kome は実行が一つでも
+/// あれば実行の外からの保護を拒み、実行の中からでも他の実行があれば拒む。実行器のアクセスに実行権を渡し忘れると、
+/// 翻訳したブロックを置けず、いつも遅い経路になる。
+pub(crate) const CODE_IN_RUN_RULE: crate::Rule = crate::Rule {
+    id: "fast-path-code-in-run",
+    about: "実行器がゲストを動かすメモリへのアクセスは、その実行の実行権を持ち、コードの頁を守るときに kome へ渡す",
+    check: code_in_run,
+    breaks: &[outside_run, protected_idle],
+};
+
+/// 実行器のアクセスが実行権を持ち、守るときにそれを渡すこと。
+pub(crate) fn code_in_run(repo: &Repo, report: &mut Report) {
+    if !repo.text(RUN_ONCE).contains(IN_RUN) {
+        report.add(RUN_ONCE, 1, "実行器がゲストを動かすアクセスに実行権を渡していない (コードの頁を守れず、翻訳したブロックを置けない)");
+    }
+    if !repo.text(MEM_RS).contains(PROTECT_BY) {
+        report.add(MEM_RS, 1, "コードの頁を守るときに、アクセスの覚えた実行権を kome へ渡していない");
+    }
+}
+
+/// 自己試験: 実行器のアクセスに実行権を渡さない。
+fn outside_run(repo: &mut Repo) {
+    repo.edit(RUN_ONCE, |text| text.replace(IN_RUN, "let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).with_blocks(blocks);"));
+}
+
+/// 自己試験: いつも実行の外として守る。
+fn protected_idle(repo: &mut Repo) {
+    repo.edit(MEM_RS, |text| text.replace(PROTECT_BY, "tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS), kome::Translator::Idle)"));
+}
