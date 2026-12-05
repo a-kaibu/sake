@@ -183,8 +183,8 @@ fn free_library(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 実行ファイルの export と、表の DLL の序数は `Unsupported`
-/// - 後: ゲストの DLL は export の表の関数 (無ければ NULL と ERROR_PROC_NOT_FOUND)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 拒む: 表の DLL の序数は `Unsupported`
+/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と ERROR_PROC_NOT_FOUND)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::dynamic dynamic::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
 fn get_proc_address(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, name]: [u32; 2]) -> Result<Reply, End> {
@@ -198,8 +198,12 @@ fn get_proc_address(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, name]
             Err(reply) => return Ok(reply),
         }
     };
+    // NULL のハンドルも実行ファイルとして引く (guest/dynamic.golden の exe.null)。
     if handle == 0 || handle == win.image_base {
-        return Err(unsupported(API, "実行ファイルの export"));
+        return match win.find_image_export(&symbol)? {
+            Some(addr) => Ok(Reply::Return(addr)),
+            None => win.fail(env, at.thread, PROC_NOT_FOUND, 0),
+        };
     }
     if let Some(loaded) = win.modules.iter().find(|loaded| loaded.base == handle) {
         let module = loaded.name.clone();

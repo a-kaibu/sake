@@ -224,6 +224,26 @@ impl Windows {
         }
     }
 
+    /// 実行ファイル自身の export `symbol` のアドレス。無ければ `None`。転送なら転送先を引く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 転送先を引けなければ `End`
+    /// - 後: 実行ファイルの export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::dynamic dynamic::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
+    pub(super) fn find_image_export(&mut self, symbol: &Symbol) -> Result<Option<u32>, End> {
+        let found = match symbol {
+            Symbol::Name(text) => self.image_exports.by_name(text),
+            Symbol::Ordinal(ordinal) => self.image_exports.by_ordinal(u32::from(*ordinal)),
+        };
+        match found.cloned() {
+            None => Ok(None),
+            Some(Export::Code(rva)) => Ok(Some(self.image_base.wrapping_add(rva))),
+            Some(Export::Forward(target)) => self.forward(&target).map(Some),
+        }
+    }
+
     /// 転送 (`MODULE.Name` か `MODULE.#序数`) の先のアドレス。
     ///
     /// # 契約

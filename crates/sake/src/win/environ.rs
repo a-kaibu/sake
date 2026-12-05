@@ -1,4 +1,5 @@
 //! 環境変数 (kernel32 の `GetEnvironmentVariableA`・`SetEnvironmentVariableA`・`GetEnvironmentStringsA`・
+//! `GetEnvironmentStrings`・
 //! `FreeEnvironmentStringsA`)。
 //!
 //! 環境はプロセスが持つ「名前=値」の並びで、初めは空。名前は大文字と小文字を区別せずに比べ、並びは
@@ -15,10 +16,12 @@ use crate::end::End;
 use crate::guest::{Va, align_up};
 
 /// 環境変数の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!("kernel32", "GetEnvironmentVariableA", get_environment_variable_a, 3),
     api!("kernel32", "SetEnvironmentVariableA", set_environment_variable_a, 2),
     api!("kernel32", "GetEnvironmentStringsA", get_environment_strings_a, 0),
+    // kernel32 は接尾辞の無い名前も ANSI の写しとして出す (guest/environ.golden の plain.*)。
+    api!("kernel32", "GetEnvironmentStrings", get_environment_strings_a, 0),
     api!("kernel32", "FreeEnvironmentStringsA", free_environment_strings_a, 1),
 ];
 

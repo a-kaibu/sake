@@ -11,6 +11,8 @@
  * - 文字列命令は SI・DI・CX を使い、上位の 16 ビットは変えずに残す (DF の向き、REP の CX が 0)。
  * - LOOP は CX を数え、JCXZ は CX を見る。XLAT は BX + AL を 2^16 で回す。
  * - BT のレジスタのビット番号が指す語の番地。
+ * - 読み出しの失敗の報せ方: 読んで書き戻す命令 (ADD・INC・NOT・SHL・SHLD・XCHG・XADD・CMPXCHG・BTS) は
+ *   書き込みの失敗、比べるだけの命令 (CMP・TEST・BT) は読み出しの失敗。CMPS は ES:[DI] を先に読む。
  *
  * 各行は、例外 (無ければ 0)、読み書きの別、番地、EAX・ECX・ESI・EDI。TEB を読む行の EAX は TEB の番地
  * (または最下位のバイト) を引いた値で、実行ごとに変わる値を出さない。
@@ -93,6 +95,19 @@ static const Case cases[] = {
     {"bt.wrap", BITS_WRAP, PLAIN, 4, {0x67, 0x0F, 0xA3, 0x00}},
     {"bt.back", BITS_BACK, PLAIN, 4, {0x67, 0x0F, 0xA3, 0x00}},
     {"bts.far", BITS_FAR, PLAIN, 4, {0x67, 0x0F, 0xAB, 0x00}},
+    {"rmw.add", FORMS, PLAIN, 3, {0x67, 0x01, 0x00}},
+    {"read.cmp", FORMS, PLAIN, 3, {0x67, 0x39, 0x00}},
+    {"read.test", FORMS, PLAIN, 3, {0x67, 0x85, 0x00}},
+    {"read.bt", FORMS, PLAIN, 4, {0x67, 0x0F, 0xA3, 0x00}},
+    {"rmw.inc", FORMS, PLAIN, 3, {0x67, 0xFF, 0x00}},
+    {"rmw.not", FORMS, PLAIN, 3, {0x67, 0xF7, 0x10}},
+    {"rmw.shl", FORMS, PLAIN, 3, {0x67, 0xD1, 0x20}},
+    {"rmw.shld", FORMS, PLAIN, 5, {0x67, 0x0F, 0xA4, 0x00, 0x01}},
+    {"rmw.xchg", FORMS, PLAIN, 3, {0x67, 0x87, 0x00}},
+    {"rmw.xadd", FORMS, PLAIN, 4, {0x67, 0x0F, 0xC1, 0x00}},
+    {"rmw.cmpxchg", FORMS, PLAIN, 4, {0x67, 0x0F, 0xB1, 0x00}},
+    {"write.mov", FORMS, PLAIN, 3, {0x67, 0x89, 0x00}},
+    {"write.setz", FORMS, PLAIN, 4, {0x67, 0x0F, 0x94, 0x00}},
 };
 
 /* run_code が呼ぶ命令の場所。 */

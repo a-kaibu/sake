@@ -25,6 +25,7 @@ GetModuleFileNameA@12
 GetEnvironmentVariableA@12
 SetEnvironmentVariableA@8
 GetEnvironmentStringsA@0
+GetEnvironmentStrings@0
 FreeEnvironmentStringsA@4
 GetCurrentThreadId@0
 SetFilePointer@16

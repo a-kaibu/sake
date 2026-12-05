@@ -283,6 +283,65 @@ impl StrOp {
     }
 }
 
+impl Op {
+    /// メモリのオペランドを読んで同じ場所へ書き戻す命令 (読み・変え・書く) か。実機はこの命令の読み出しの
+    /// 失敗も書き込みの失敗として報せる (guest/addr16.golden の bts.far)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 演算の宛先 (CMP を除く)・単項・シフト・二重シフト・BTS・BTR・BTC・XCHG・XADD・CMPXCHG がメモリなら `true` @test(sake::addr16 addr16::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn writes_back_memory(self) -> bool {
+        let place = match self {
+            Op::Alu { op, dst, .. } => match op {
+                Alu::Cmp => return false,
+                Alu::Add | Alu::Or | Alu::Adc | Alu::Sbb | Alu::And | Alu::Sub | Alu::Xor => dst,
+            },
+            Op::Unary { dst, .. } | Op::Shift { dst, .. } | Op::DoubleShift { dst, .. } | Op::Xadd { dst, .. } | Op::Cmpxchg { dst, .. } => dst,
+            Op::Xchg { a, .. } => a,
+            Op::Bit { op, base, .. } => match op {
+                BitOp::Test => return false,
+                BitOp::Set | BitOp::Reset | BitOp::Complement => base,
+            },
+            Op::Test { .. }
+            | Op::Mov { .. }
+            | Op::MovExtend { .. }
+            | Op::Lea { .. }
+            | Op::MulDiv { .. }
+            | Op::Imul { .. }
+            | Op::BitScan { .. }
+            | Op::Bswap { .. }
+            | Op::Setcc { .. }
+            | Op::Cmov { .. }
+            | Op::Push { .. }
+            | Op::Pop { .. }
+            | Op::Pushad
+            | Op::Popad
+            | Op::Pushfd
+            | Op::Popfd
+            | Op::Lahf
+            | Op::Sahf
+            | Op::Flag(_)
+            | Op::Extend { .. }
+            | Op::SignSplit { .. }
+            | Op::Xlat { .. }
+            | Op::Call { .. }
+            | Op::Jmp { .. }
+            | Op::Jcc { .. }
+            | Op::Loop { .. }
+            | Op::Ret { .. }
+            | Op::Leave
+            | Op::Str { .. }
+            | Op::Nop
+            | Op::Trap(_)
+            | Op::Into
+            | Op::X87(_)
+            | Op::Cpuid => return false,
+        };
+        matches!(place, Place::Mem(_))
+    }
+}
+
 /// CPU の例外と、ソフトウェア割り込み。ゲストへどう渡すかは Personality が決める。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trap {

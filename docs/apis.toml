@@ -1503,6 +1503,14 @@ verified = ["environ.golden: block.sake_count, block.order, block.spelling"]
 
 [[api]]
 module = "kernel32"
+name = "GetEnvironmentStrings"
+args = 0
+contract = "GetEnvironmentStringsA と同じ: 呼ぶたびに今の環境の写しを新しい領域に置いて返す (中身は GetEnvironmentStringsA の写しと同じバイト列)。FreeEnvironmentStringsA で返せる。"
+unsupported = []
+verified = ["environ.golden: plain.same, plain.distinct, plain.free, plain.free.ansi"]
+
+[[api]]
+module = "kernel32"
 name = "FreeEnvironmentStringsA"
 args = 1
 contract = "GetEnvironmentStringsA の返した写しを返し、TRUE。"
@@ -1732,9 +1740,9 @@ verified = ["dynamic.golden: ddraw.free.first, ddraw.free.second, ddraw.free.aga
 module = "kernel32"
 name = "GetProcAddress"
 args = 2
-contract = "ゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL は import と同じく表の関数か、呼ばれたら止まる入口 (Windows に無い名前でも NULL にならない)。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
-unsupported = ["260 バイトを超える名前", "ASCII でない名前", "実行ファイルの export", "互換層が作る DLL の序数"]
-verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing"]
+contract = "実行ファイル (NULL のハンドルも) とゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL は import と同じく表の関数か、呼ばれたら止まる入口 (Windows に無い名前でも NULL にならない)。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
+unsupported = ["260 バイトを超える名前", "ASCII でない名前", "互換層が作る DLL の序数"]
+verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing, exe.function, exe.data, exe.forward, exe.missing, exe.ordinal.outside, exe.null, exe.null.missing"]
 
 [[api]]
 module = "winmm"

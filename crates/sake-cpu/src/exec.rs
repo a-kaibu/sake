@@ -49,6 +49,22 @@ pub struct MemFault {
     pub cause: Cause,
 }
 
+impl MemFault {
+    /// 命令 `op` の実行で起きた失敗として報せる形。読んで書き戻す命令の読み出しの失敗は、実機と同じく
+    /// 書き込みの失敗にする (参照実行器と翻訳した実行の両方がこれを通す)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `op` が読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::addr16 addr16::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn reported_for(self, op: crate::inst::Op) -> MemFault {
+        match self.access {
+            Access::Read if op.writes_back_memory() => MemFault { access: Access::Write, ..self },
+            Access::Read | Access::Write | Access::Execute => self,
+        }
+    }
+}
+
 /// ゲストのメモリへの明示的なアクセス。
 ///
 /// どの操作も、範囲の全部が成功するか、何も変えずに失敗するかのどちらかでなければならない。
@@ -466,7 +482,10 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let mut next = cpu.regs;
     next.eip = eip.wrapping_add(u32::from(inst.len));
     let mut ctx = Ctx { old: cpu, next, fpu: None, bus, undefined: 0 };
-    let done = ctx.execute(inst.op)?;
+    let done = ctx.execute(inst.op).map_err(|exit| match exit {
+        Exit::Fault(fault) => Exit::Fault(fault.reported_for(inst.op)),
+        Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) => exit,
+    })?;
     let (next, fpu, undefined) = (ctx.next, ctx.fpu, ctx.undefined);
     if let Some(store) = done.store {
         let data = store.bytes.get(..usize::from(store.len)).unwrap_or(&store.bytes);

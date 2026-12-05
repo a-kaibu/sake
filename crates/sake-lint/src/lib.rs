@@ -29,6 +29,7 @@ mod reuse;
 mod reclaim;
 mod x87;
 mod addr16;
+mod faults;
 mod cold;
 mod first_call;
 mod meter;

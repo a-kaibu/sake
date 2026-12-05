@@ -75,8 +75,9 @@ pub(super) fn string(e: &mut Emit, eip: u32, next: u32, inst: Str) {
         }
         StrOp::Cmps | StrOp::Scas => {
             let (a, b) = if op == StrOp::Cmps {
-                let a = e.load(width, source, eip);
-                (a, e.load(width, edi, eip))
+                // 実機と同じく ES:[EDI] を先に読む。
+                let b = e.load(width, edi, eip);
+                (e.load(width, source, eip), b)
             } else {
                 e.old_part(acc);
                 let a = e.keep();
