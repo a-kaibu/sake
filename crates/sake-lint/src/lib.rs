@@ -28,6 +28,7 @@ mod alias;
 mod reuse;
 mod reclaim;
 mod x87;
+mod addr16;
 mod cold;
 mod first_call;
 mod meter;

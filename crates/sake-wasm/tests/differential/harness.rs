@@ -123,7 +123,7 @@ impl Bus for Ram {
 /// 解読できる命令一つ (接頭辞・2 バイトの命令・ModRM を偏らせる)。
 pub(super) fn instruction(rng: &mut Rng) -> (Vec<u8>, Op) {
     loop {
-        let mut bytes = instruction_bytes(rng, &[0x66, 0xF3, 0xF2, 0x64, 0x65, 0x2E, 0x3E], 4);
+        let mut bytes = instruction_bytes(rng, &[0x66, 0x67, 0xF3, 0xF2, 0x64, 0x65, 0x2E, 0x3E], 4);
         if let Ok(inst) = decode(&bytes, CODE) {
             bytes.truncate(usize::from(inst.len));
             return (bytes, inst.op);

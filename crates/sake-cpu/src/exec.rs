@@ -234,11 +234,11 @@ struct Ctx<'a, B> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 基底 + 添字 × 2^scale + 変位 (2^32 で回る)
+/// - 後: 基底 + 添字 × 2^scale + 変位 (32 ビットの番地なら 2^32、16 ビットなら 2^16 で回る)
 fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
     let base = mem.base.map_or(0, |reg| cpu.reg(reg));
     let index = mem.index.map_or(0, |(reg, scale)| cpu.reg(reg) << (scale & 3));
-    base.wrapping_add(index).wrapping_add(mem.disp)
+    base.wrapping_add(index).wrapping_add(mem.disp) & mem.addr.mask()
 }
 
 /// # 契約

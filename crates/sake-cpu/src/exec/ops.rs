@@ -1,7 +1,7 @@
 //! ビット検査と文字列の命令。
 
 use crate::alu;
-use crate::inst::{BitIndex, BitOp, MemRef, Place, Rep, Seg, StrOp};
+use crate::inst::{AddrSize, BitIndex, BitOp, MemRef, Place, Rep, Seg, StrOp};
 use crate::state::{Flags, Reg, RegRef, Width};
 
 use super::{Bus, Ctx, Done, Exit, Store, segment_base};
@@ -43,16 +43,17 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
-    /// - 後: 文字列命令の一回ぶん: 値を移す・比べる・積み、ESI・EDI を DF の向きへ進め、繰り返しなら ECX を減らし、続けるなら EIP を命令の先頭へ戻す。REP で ECX が 0 なら何もしない
+    /// - 後: 文字列命令の一回ぶん: 値を移す・比べる・積み、ESI・EDI (16 ビットの番地なら SI・DI) を DF の向きへ進め、繰り返しなら ECX (CX) を減らし、続けるなら EIP を命令の先頭へ戻す。REP で ECX (CX) が 0 なら何もしない
     /// - 変える: self.next, self.undefined, self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (写しは全ての読み出しの後に変える)
-    pub(super) fn string(&mut self, op: StrOp, width: Width, rep: Rep, seg: Seg) -> Result<Done, Exit> {
+    pub(super) fn string(&mut self, op: StrOp, width: Width, rep: Rep, seg: Seg, addr: AddrSize) -> Result<Done, Exit> {
         let repeated = rep != Rep::None;
-        if repeated && self.old.reg(Reg::Ecx) == 0 {
+        let (si, di, cx) = (addr.reg(Reg::Esi), addr.reg(Reg::Edi), addr.reg(Reg::Ecx));
+        if repeated && self.old.part(cx) == 0 {
             return Ok(Done::NOTHING);
         }
         let step = if self.old.flags.any(Flags::DF) { width.bytes().wrapping_neg() } else { width.bytes() };
-        let (esi, edi) = (self.old.reg(Reg::Esi), self.old.reg(Reg::Edi));
+        let (esi, edi) = (self.old.part(si), self.old.part(di));
         let source = segment_base(self.old, seg).wrapping_add(esi);
         let acc = RegRef::accumulator(width);
         let (uses_esi, uses_edi) = op.pointers();
@@ -76,18 +77,19 @@ impl<B: Bus> Ctx<'_, B> {
                 None
             }
         };
+        // set_part は部分の幅へ切り詰めるので、16 ビットの番地の SI・DI・CX は 2^16 で回り、上位の 16 ビットは残る。
         if uses_esi {
-            self.next.set_reg(Reg::Esi, esi.wrapping_add(step));
+            self.next.set_part(si, esi.wrapping_add(step));
         }
         if uses_edi {
-            self.next.set_reg(Reg::Edi, edi.wrapping_add(step));
+            self.next.set_part(di, edi.wrapping_add(step));
         }
         if repeated {
-            let ecx = self.old.reg(Reg::Ecx).wrapping_sub(1);
-            self.next.set_reg(Reg::Ecx, ecx);
+            let count = self.old.part(cx).wrapping_sub(1) & addr.mask();
+            self.next.set_part(cx, count);
             let zero = self.next.flags.any(Flags::ZF);
             let matches = op.repeat_while(rep).is_none_or(|want| zero == want);
-            if ecx != 0 && matches {
+            if count != 0 && matches {
                 self.next.eip = self.old.eip;
             }
         }

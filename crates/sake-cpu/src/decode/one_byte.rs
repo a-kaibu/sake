@@ -2,7 +2,7 @@
 
 use crate::alu::{Cond, Shift};
 use crate::inst::x87::X87;
-use crate::inst::{Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
+use crate::inst::{AddrSize, Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
 use crate::state::{Reg, RegRef, Width};
 
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm, relative};
@@ -29,12 +29,12 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             let width = prefixes.width(opcode);
             match opcode & 7 {
                 0 | 1 => {
-                    let (reg, rm) = modrm(cur, seg)?;
+                    let (reg, rm) = modrm(cur, prefixes)?;
                     let src = Value::Place(Place::Reg(RegRef::from_bits(width, reg)));
                     Op::Alu { op, width, dst: rm.place(width), src }
                 }
                 2 | 3 => {
-                    let (reg, rm) = modrm(cur, seg)?;
+                    let (reg, rm) = modrm(cur, prefixes)?;
                     let dst = Place::Reg(RegRef::from_bits(width, reg));
                     Op::Alu { op, width, dst, src: Value::Place(rm.place(width)) }
                 }
@@ -68,7 +68,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             Op::Push { src: Value::Imm(cur.i8()?) }
         }
         0x69 | 0x6B => {
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             let b = if opcode == 0x69 { cur.imm(wide)? } else { cur.imm8_as(wide)? };
             Op::Imul { width: wide, dst: RegRef::from_bits(wide, reg), a: rm.place(wide), b: Some(b) }
         }
@@ -78,32 +78,32 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         }
         0x80..=0x83 => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             let imm = if opcode == 0x81 { cur.imm(width)? } else { cur.imm8_as(width)? };
             Op::Alu { op: Alu::from_bits(reg), width, dst: rm.place(width), src: Value::Imm(imm) }
         }
         0x84 | 0x85 => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Test { width, a: rm.place(width), b: Value::Place(Place::Reg(RegRef::from_bits(width, reg))) }
         }
         0x86 | 0x87 => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Xchg { width, a: rm.place(width), b: RegRef::from_bits(width, reg) }
         }
         0x88 | 0x89 => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Mov { width, dst: rm.place(width), src: Value::Place(Place::Reg(RegRef::from_bits(width, reg))) }
         }
         0x8A | 0x8B => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Mov { width, dst: Place::Reg(RegRef::from_bits(width, reg)), src: Value::Place(rm.place(width)) }
         }
         0x8D => {
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Lea { dst: RegRef::from_bits(wide, reg), mem: rm.memory()? }
         }
         0x8F => {
@@ -114,7 +114,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             if cur.peek()? & 0x1F >= 8 {
                 return Err(DecodeError::Unsupported);
             }
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             if reg != 0 {
                 return Err(DecodeError::Invalid);
             }
@@ -136,7 +136,12 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0x9F => Op::Lahf,
         0xA0..=0xA3 => {
             let width = prefixes.width(opcode);
-            let mem = Place::Mem(MemRef { seg, base: None, index: None, disp: cur.u32()? });
+            // 番地の幅が 16 ビットなら変位も 16 ビット。
+            let disp = match prefixes.addr {
+                AddrSize::A32 => cur.u32()?,
+                AddrSize::A16 => u32::from(cur.u16()?),
+            };
+            let mem = Place::Mem(MemRef { seg, base: None, index: None, disp, addr: prefixes.addr });
             let acc = Place::Reg(RegRef::accumulator(width));
             if opcode < 0xA2 {
                 Op::Mov { width, dst: acc, src: Value::Place(mem) }
@@ -152,7 +157,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
                 0xAC | 0xAD => StrOp::Lods,
                 _ => StrOp::Scas,
             };
-            Op::Str { op, width: prefixes.width(opcode), rep: prefixes.rep, seg }
+            Op::Str { op, width: prefixes.width(opcode), rep: prefixes.rep, seg, addr: prefixes.addr }
         }
         0xA8 | 0xA9 => {
             let width = prefixes.width(opcode);
@@ -167,7 +172,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         }
         0xC0 | 0xC1 | 0xD0..=0xD3 => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             let count = match opcode {
                 0xC0 | 0xC1 => Count::Imm(cur.u8()?),
                 0xD0 | 0xD1 => Count::Imm(1),
@@ -185,7 +190,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         }
         0xC6 | 0xC7 => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             // C6 F8 (XABORT) と C7 F8 (XBEGIN) は RTM の命令で、#UD になるかは CPU の機能で
             // 決まる。CPU の機能の表 (CPUID) を持たないので、扱わない命令とする。
             if reg == 7 && matches!(rm, Rm::Reg(0)) {
@@ -203,7 +208,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0xCC => Op::Trap(Trap::Breakpoint),
         0xCD => Op::Trap(Trap::Interrupt(cur.u8()?)),
         0xCE => Op::Into,
-        0xD7 => Op::Xlat { seg },
+        0xD7 => Op::Xlat { seg, addr: prefixes.addr },
         0xE0..=0xE3 => {
             prefixes.only_wide()?;
             let kind = match opcode {
@@ -213,7 +218,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
                 _ => LoopKind::Jecxz,
             };
             let offset = cur.i8()?;
-            Op::Loop { kind, target: relative(cur, eip, offset) }
+            Op::Loop { kind, target: relative(cur, eip, offset), addr: prefixes.addr }
         }
         0xE8 => {
             prefixes.only_wide()?;
@@ -239,7 +244,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0xF5 => Op::Flag(FlagOp::Cmc),
         0xF6 | 0xF7 => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             let place = rm.place(width);
             match reg {
                 0 | 1 => Op::Test { width, a: place, b: Value::Imm(cur.imm(width)?) },
@@ -257,7 +262,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0xFD => Op::Flag(FlagOp::Std),
         0xFE | 0xFF => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             match (opcode, reg) {
                 (_, 0) => Op::Unary { op: Unary::Inc, width, dst: rm.place(width) },
                 (_, 1) => Op::Unary { op: Unary::Dec, width, dst: rm.place(width) },

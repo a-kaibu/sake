@@ -1,5 +1,5 @@
 //! キーボードの配列の関数 (GetKeyboardLayout・GetKeyboardLayoutNameA・LoadKeyboardLayoutA・
-//! GetKeyboardState・MapVirtualKeyExA・ToAsciiEx・ToUnicode)。
+//! GetKeyboardState・MapVirtualKeyExA・ToAsciiEx・ToUnicode・GetKeyboardType)。
 //!
 //! 配列は米国の配列 (kbdus、HKL 0x04090409、名前 "00000409") の一つだけで、全てのスレッドが使う。
 //! 文字は [`super::keys::us_char`]、走査コードは [`super::layout`] (guest/keyboard.golden)。
@@ -14,7 +14,7 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// キーボードの配列の関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 8] = [
     api!("user32", "GetKeyboardLayout", get_keyboard_layout, 1),
     api!("user32", "GetKeyboardLayoutNameA", get_keyboard_layout_name_a, 1),
     api!("user32", "LoadKeyboardLayoutA", load_keyboard_layout_a, 2),
@@ -22,6 +22,7 @@ pub static APIS: [Api; 7] = [
     api!("user32", "MapVirtualKeyExA", map_virtual_key_ex_a, 3),
     api!("user32", "ToAsciiEx", to_ascii_ex, 6),
     api!("user32", "ToUnicode", to_unicode, 6),
+    api!("user32", "GetKeyboardType", get_keyboard_type, 1),
 ];
 
 /// 米国の配列の HKL。
@@ -207,4 +208,19 @@ fn to_unicode(win: &mut Windows, env: &mut Env<'_>, _: At, [vk, scan, state, out
     }
     put(win, env, API, out, &bytes)?;
     Ok(Reply::Return(u32::from(char.is_some())))
+}
+
+/// GetKeyboardType の答え (種類 0・1・2 の順): 101・102 キーの機器 (4)、副種類 0、ファンクション
+/// キー 12 個 (米国の配列の Windows 実機)。
+const KEYBOARD_TYPE: [u32; 3] = [4, 0, 12];
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 種類 0・1・2 は [`KEYBOARD_TYPE`] のその値、他の種類は 0。最後のエラーは変えない @test(sake::keyboard keyboard::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn get_keyboard_type(_: &mut Windows, _: &mut Env<'_>, _: At, [kind]: [u32; 1]) -> Result<Reply, End> {
+    let value = usize::try_from(kind).ok().and_then(|at| KEYBOARD_TYPE.get(at)).copied().unwrap_or(0);
+    Ok(Reply::Return(value))
 }

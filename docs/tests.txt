@@ -178,6 +178,8 @@ sake::abort abort::the_stderr_is_compared
 sake::acp acp::any_working_host_matches_windows
 sake::acp acp::the_default_code_page_is_japanese
 sake::acp acp::the_default_host_matches_windows
+sake::addr16 addr16::any_working_host_matches_windows
+sake::addr16 addr16::the_default_host_matches_windows
 sake::amsgexit amsgexit::any_working_host_matches_windows
 sake::amsgexit amsgexit::the_default_host_matches_windows
 sake::amsgexit amsgexit::the_stderr_is_compared
@@ -430,6 +432,7 @@ sake::translated translated::any_host_and_quantum_give_the_same_run
 sake::translated translated::exiting_during_a_read_translated_gives_the_same_run
 sake::translated translated::the_abort_scenario_translated_matches_windows
 sake::translated translated::the_acp_scenario_translated_matches_windows
+sake::translated translated::the_addr16_scenario_translated_matches_windows
 sake::translated translated::the_amsgexit_scenario_translated_matches_windows
 sake::translated translated::the_atof_scenario_translated_matches_windows
 sake::translated translated::the_audio_scenario_translated_matches_windows

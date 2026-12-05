@@ -1,7 +1,7 @@
 //! 命令ごとの Wasm。参照実行器 (sake-cpu の exec) の作用を、同じ順序で書く: 読み出し、演算
 //! (import の意味定義)、ただ一度のメモリへの書き込み、レジスタとフラグの影の書き込み。
 
-use sake_cpu::inst::{Count, Op, Place, Value};
+use sake_cpu::inst::{AddrSize, Count, Op, Place, Value};
 use sake_cpu::{Reg, Width};
 use wasm_encoder::Instruction;
 
@@ -152,18 +152,20 @@ impl Emit {
         value
     }
 
-    /// ECX を一つ減らし (影へ)、減らした ECX が 0 でないかをスタックに積む (LOOP と REP の回数)。
+    /// ECX (16 ビットの番地なら CX) を一つ減らし (影へ)、減らした数が 0 でないかをスタックに積む (LOOP と
+    /// REP の回数)。CX の 0 から 1 を引いた値は 2^16 で回すと 0xFFFF で、回す前も 0 でないので、比べる前に回さない。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: ECX を一つ減らして影へ書き、減らした ECX が 0 でないかを積む命令を足す
+    /// - 後: ECX (CX) を一つ減らして影へ書き、減らした数が 0 でないかを積む命令を足す
     /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
-    fn count_down(&mut self) {
-        self.old_reg(Reg::Ecx);
+    fn count_down(&mut self, addr: AddrSize) {
+        let counter = addr.reg(Reg::Ecx);
+        self.old_part(counter);
         self.konst(1);
         self.op(Instruction::I32Sub);
         let ecx = self.keep();
-        self.set_reg(Reg::Ecx, ecx);
+        self.set_part(counter, ecx);
         self.get(ecx);
         self.konst(0);
         self.op(Instruction::I32Ne);
@@ -222,14 +224,14 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Flag(op) => flow::flag(e, op),
         Op::Extend { narrow } => flow::extend(e, narrow),
         Op::SignSplit { narrow } => flow::sign_split(e, narrow),
-        Op::Xlat { seg } => flow::xlat(e, eip, seg),
+        Op::Xlat { seg, addr } => flow::xlat(e, eip, seg, addr),
         Op::Call { target } => flow::call(e, eip, next, target),
         Op::Jmp { target } => flow::jmp(e, eip, target),
         Op::Jcc { cond, target } => flow::jcc(e, next, cond, target),
-        Op::Loop { kind, target } => flow::looping(e, next, kind, target),
+        Op::Loop { kind, target, addr } => flow::looping(e, next, kind, target, addr),
         Op::Ret { pop } => flow::ret(e, eip, pop),
         Op::Leave => flow::leave(e, eip),
-        Op::Str { op, width, rep, seg } => string::string(e, eip, next, op, width, rep, seg),
+        Op::Str { op, width, rep, seg, addr } => string::string(e, eip, next, string::Str { op, width, rep, seg, addr }),
         Op::Nop => e.commit(),
         Op::Trap(trap) => flow::trap(e, eip, next, trap),
         Op::Into => flow::into_overflow(e, next),

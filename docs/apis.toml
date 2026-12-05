@@ -1841,6 +1841,14 @@ unsupported = ["印", "長さが 0 か 256 を超える場所", "256 以上の�
 verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
 
 [[api]]
+module = "user32"
+name = "GetKeyboardType"
+args = 1
+contract = "種類 0 は 101・102 キーの機器の 4、種類 1 は副種類 0、種類 2 はファンクションキーの数 12、他の種類は 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["keyboard.golden: type.0, type.1, type.2, type.3, type.minus, type.big"]
+
+[[api]]
 module = "kernel32"
 name = "GetACP"
 args = 0

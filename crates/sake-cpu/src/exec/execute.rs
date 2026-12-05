@@ -231,9 +231,9 @@ impl<B: Bus> Ctx<'_, B> {
                 self.next.set_part(RegRef::accumulator_high(width), if negative { width.mask() } else { 0 });
                 Done::NOTHING
             }
-            Op::Xlat { seg } => {
+            Op::Xlat { seg, addr } => {
                 let al = RegRef::accumulator(Width::W8);
-                let offset = self.old.reg(Reg::Ebx).wrapping_add(self.old.part(al));
+                let offset = self.old.reg(Reg::Ebx).wrapping_add(self.old.part(al)) & addr.mask();
                 let address = segment_base(self.old, seg).wrapping_add(offset);
                 let value = self.load(Width::W8, address)?;
                 self.next.set_part(al, value);
@@ -256,13 +256,14 @@ impl<B: Bus> Ctx<'_, B> {
                 }
                 Done::NOTHING
             }
-            Op::Loop { kind, target } => {
+            Op::Loop { kind, target, addr } => {
                 let zero = self.old.flags.any(Flags::ZF);
+                let counter = addr.reg(Reg::Ecx);
                 let taken = match kind {
-                    LoopKind::Jecxz => self.old.reg(Reg::Ecx) == 0,
+                    LoopKind::Jecxz => self.old.part(counter) == 0,
                     LoopKind::Loop | LoopKind::Loope | LoopKind::Loopne => {
-                        let ecx = self.old.reg(Reg::Ecx).wrapping_sub(1);
-                        self.next.set_reg(Reg::Ecx, ecx);
+                        let ecx = self.old.part(counter).wrapping_sub(1) & addr.mask();
+                        self.next.set_part(counter, ecx);
                         ecx != 0
                             && match kind {
                                 LoopKind::Loope => zero,
@@ -288,7 +289,7 @@ impl<B: Bus> Ctx<'_, B> {
                 self.next.set_reg(Reg::Ebp, ebp);
                 Done::NOTHING
             }
-            Op::Str { op, width, rep, seg } => self.string(op, width, rep, seg)?,
+            Op::Str { op, width, rep, seg, addr } => self.string(op, width, rep, seg, addr)?,
             Op::Nop => Done::NOTHING,
             Op::Cpuid => {
                 let [eax, ebx, ecx, edx] = super::cpuid::leaf(self.old.reg(Reg::Eax));

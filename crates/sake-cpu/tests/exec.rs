@@ -175,11 +175,11 @@ fn unsupported_and_undefined_instructions_are_different() {
     let mut ram = Ram::new(&[0x0F, 0x0B]);
     let mut cpu = fresh();
     assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::InvalidOpcode)));
-    // アドレスの大きさの接頭辞 (0x67) は、この実行器の対応範囲に無い。
-    let mut ram = Ram::new(&[0x67, 0x8B, 0x07]);
+    // SSE の命令 (movups) は、この実行器の対応範囲に無い。
+    let mut ram = Ram::new(&[0x0F, 0x10, 0x07]);
     let mut cpu = fresh();
     let Err(Exit::Unsupported(unsupported)) = step(&mut cpu, &mut ram) else { panic!() };
-    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x67, 0x8B, 0x07][..]));
+    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x0F, 0x10, 0x07][..]));
     // hlt は利用者のコードには許されない。
     let mut ram = Ram::new(&[0xF4]);
     let mut cpu = fresh();

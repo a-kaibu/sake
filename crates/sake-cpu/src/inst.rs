@@ -18,7 +18,45 @@ pub enum Seg {
     Gs,
 }
 
-/// メモリのオペランド: `seg:[base + index * scale + disp]`。
+/// 番地の幅 (0x67 の接頭辞で 16 ビット)。メモリのオペランドの実効アドレスと、文字列命令・LOOP・JCXZ・
+/// XLAT の使う ESI・EDI・ECX・EBX の幅を決める。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AddrSize {
+    /// 32 ビット (接頭辞なし)。
+    A32,
+    /// 16 ビット (0x67)。実効アドレスは 2^16 で回り、文字列命令は SI・DI・CX を使う。
+    A16,
+}
+
+impl AddrSize {
+    /// 実効アドレスに掛けるマスク。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 32 ビットなら 0xFFFF_FFFF、16 ビットなら 0xFFFF @test(sake::addr16 addr16::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn mask(self) -> u32 {
+        match self {
+            AddrSize::A32 => 0xFFFF_FFFF,
+            AddrSize::A16 => 0xFFFF,
+        }
+    }
+
+    /// 番地を数えるレジスタ (ESI・EDI・ECX・EBX) のこの幅の部分。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 32 ビットなら `reg` の全体、16 ビットなら下位 16 ビット @test(sake::addr16 addr16::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn reg(self, reg: Reg) -> RegRef {
+        match self {
+            AddrSize::A32 => RegRef::full(reg),
+            AddrSize::A16 => RegRef::low(Width::W16, reg),
+        }
+    }
+}
+
+/// メモリのオペランド: `seg:[(base + index * scale + disp) & addr.mask()]`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MemRef {
     /// セグメント。
@@ -29,6 +67,8 @@ pub struct MemRef {
     pub index: Option<(Reg, u8)>,
     /// 変位。
     pub disp: u32,
+    /// 番地の幅。16 ビットなら基底・指標・変位の和を 2^16 で回す。
+    pub addr: AddrSize,
 }
 
 /// 読み書きできる場所。
@@ -482,6 +522,8 @@ pub enum Op {
     Xlat {
         /// セグメント。
         seg: Seg,
+        /// 番地の幅 (16 ビットなら BX + AL を 2^16 で回す)。
+        addr: AddrSize,
     },
     /// 呼び出し。
     Call {
@@ -506,6 +548,8 @@ pub enum Op {
         kind: LoopKind,
         /// 分岐先。
         target: u32,
+        /// 番地の幅 (16 ビットなら ECX でなく CX を数える)。
+        addr: AddrSize,
     },
     /// 復帰。その後 `pop` バイトの引数を捨てる。
     Ret {
@@ -524,6 +568,8 @@ pub enum Op {
         rep: Rep,
         /// 読む側 (`[ESI]`) のセグメント。
         seg: Seg,
+        /// 番地の幅 (16 ビットなら ESI・EDI・ECX でなく SI・DI・CX を使う)。
+        addr: AddrSize,
     },
     /// 何もしない。
     Nop,

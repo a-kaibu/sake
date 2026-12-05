@@ -1,6 +1,6 @@
 //! 分岐と、フラグ・累算器・バイトの並びの命令の持ち上げ。
 
-use sake_cpu::inst::{FlagOp, LoopKind, Op, Target};
+use sake_cpu::inst::{AddrSize, FlagOp, LoopKind, Op, Target};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use super::Exec;
@@ -49,9 +49,10 @@ impl Exec<'_> {
                 let fill = self.b.bin_c(Bin::And, fill, width.mask());
                 self.set_part(RegRef::low(width, Reg::Edx), fill);
             }
-            Op::Xlat { seg } => {
+            Op::Xlat { seg, addr } => {
                 let al = self.old_part(RegRef::accumulator(Width::W8));
                 let offset = self.b.bin(Bin::Add, self.old.get(Reg::Ebx), al);
+                let offset = self.wrap(offset, addr);
                 let base = self.segment(seg);
                 let addr = self.b.bin(Bin::Add, base, offset);
                 let value = self.b.load(Width::W8, addr);
@@ -151,8 +152,8 @@ impl Exec<'_> {
                 self.set_reg(Reg::Esp, esp);
                 eip
             }
-            Op::Loop { kind, target } => {
-                let taken = self.loop_taken(kind);
+            Op::Loop { kind, target, addr } => {
+                let taken = self.loop_taken(kind, addr);
                 let to = self.b.c(target);
                 let fall = self.b.c(next);
                 self.b.select(taken, to, fall)
@@ -199,16 +200,18 @@ impl Exec<'_> {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: LOOP の形 `kind` の分岐が成り立つか (0 か 1)。JECXZ 以外は ECX を一つ減らす
+    /// - 後: LOOP の形 `kind` の分岐が成り立つか (0 か 1)。JECXZ 以外は ECX (16 ビットの番地なら CX) を一つ減らす
     /// - 変える: self.b, self.next
-    fn loop_taken(&mut self, kind: LoopKind) -> Value {
-        let ecx = self.old.get(Reg::Ecx);
+    fn loop_taken(&mut self, kind: LoopKind, addr: AddrSize) -> Value {
+        let counter = addr.reg(Reg::Ecx);
+        let ecx = self.old_part(counter);
         let zero = self.b.c(0);
         if kind == LoopKind::Jecxz {
             return self.b.bin(Bin::Eq, ecx, zero);
         }
         let ecx = self.b.bin_c(Bin::Sub, ecx, 1);
-        self.set_reg(Reg::Ecx, ecx);
+        let ecx = self.wrap(ecx, addr);
+        self.set_part(counter, ecx);
         let ended = self.b.bin(Bin::Eq, ecx, zero);
         let more = self.b.not1(ended);
         let zf = self.b.flag(self.old.flags, Flags::ZF);

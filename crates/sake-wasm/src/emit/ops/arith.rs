@@ -1,7 +1,7 @@
 //! 演算・代入・ビットの命令。
 
 use sake_cpu::alu::{Cond, Shift};
-use sake_cpu::inst::{Alu, BitIndex, BitOp, Count, MemRef, MulDiv, Place, Unary, Value};
+use sake_cpu::inst::{AddrSize, Alu, BitIndex, BitOp, Count, MemRef, MulDiv, Place, Unary, Value};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 use wasm_encoder::Instruction;
 
@@ -378,6 +378,14 @@ pub(super) fn bit(e: &mut Emit, eip: u32, op: BitOp, width: Width, base: Place, 
             e.konst(width.bytes());
             e.op(Instruction::I32Mul);
             e.op(Instruction::I32Add);
+            // 16 ビットの番地なら、進んだ先の実効アドレスも 2^16 で回す (参照実行器と同じく、変位に足してから回す)。
+            if mem.addr == AddrSize::A16 {
+                e.segment(mem.seg);
+                e.op(Instruction::I32Sub);
+                e.wrap(mem.addr);
+                e.segment(mem.seg);
+                e.op(Instruction::I32Add);
+            }
             e.set(addr);
             e.get(index);
             e.konst(bits.wrapping_sub(1));

@@ -13,7 +13,6 @@ use super::{Cursor, DecodeError, Prefixes, modrm, relative};
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> Result<Op, DecodeError> {
-    let seg = prefixes.seg;
     let wide = prefixes.wide();
     let opcode = cur.u8()?;
     // F2・F3 つきの 2 バイト命令は別の命令 (POPCNT、TZCNT、LZCNT、SSE) を表す。
@@ -24,12 +23,12 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
         0x0B => Op::Trap(Trap::InvalidOpcode),
         0xA2 => Op::Cpuid,
         0x1F => {
-            let (_, rm) = modrm(cur, seg)?;
+            let (_, rm) = modrm(cur, prefixes)?;
             let _ = rm.place(wide);
             Op::Nop
         }
         0x40..=0x4F => {
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Cmov { cond: Cond::from_bits(opcode), width: wide, dst: RegRef::from_bits(wide, reg), src: rm.place(wide) }
         }
         0x80..=0x8F => {
@@ -38,7 +37,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
             Op::Jcc { cond: Cond::from_bits(opcode), target: relative(cur, eip, offset) }
         }
         0x90..=0x9F => {
-            let (_, rm) = modrm(cur, seg)?;
+            let (_, rm) = modrm(cur, prefixes)?;
             Op::Setcc { cond: Cond::from_bits(opcode), dst: rm.place(Width::W8) }
         }
         0xA3 | 0xAB | 0xB3 | 0xBB => {
@@ -48,11 +47,11 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
                 0xB3 => BitOp::Reset,
                 _ => BitOp::Complement,
             };
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Bit { op, width: wide, base: rm.place(wide), index: BitIndex::Reg(RegRef::from_bits(wide, reg)) }
         }
         0xBA => {
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             let op = match reg {
                 4 => BitOp::Test,
                 5 => BitOp::Set,
@@ -63,24 +62,24 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
             Op::Bit { op, width: wide, base: rm.place(wide), index: BitIndex::Imm(cur.u8()?) }
         }
         0xA4 | 0xA5 | 0xAC | 0xAD => {
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             let count = if opcode & 1 == 0 { Count::Imm(cur.u8()?) } else { Count::Cl };
             let src = RegRef::from_bits(wide, reg);
             Op::DoubleShift { left: opcode < 0xA8, width: wide, dst: rm.place(wide), src, count }
         }
         0xAF => {
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Imul { width: wide, dst: RegRef::from_bits(wide, reg), a: rm.place(wide), b: None }
         }
         0xB0 | 0xB1 => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Cmpxchg { width, dst: rm.place(width), src: RegRef::from_bits(width, reg) }
         }
         0xB6 | 0xB7 | 0xBE | 0xBF => {
             let from = prefixes.width(opcode);
             let from = if from == Width::W8 { Width::W8 } else { Width::W16 };
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::MovExtend {
                 signed: opcode >= 0xBE,
                 width: wide,
@@ -90,12 +89,12 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
             }
         }
         0xBC | 0xBD => {
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::BitScan { reverse: opcode == 0xBD, width: wide, dst: RegRef::from_bits(wide, reg), src: rm.place(wide) }
         }
         0xC0 | 0xC1 => {
             let width = prefixes.width(opcode);
-            let (reg, rm) = modrm(cur, seg)?;
+            let (reg, rm) = modrm(cur, prefixes)?;
             Op::Xadd { width, dst: rm.place(width), src: RegRef::from_bits(width, reg) }
         }
         0xC8..=0xCF => {

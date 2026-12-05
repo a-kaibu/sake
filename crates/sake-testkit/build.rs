@@ -7,7 +7,7 @@
 use sake_guestbuild::{compile, import_library, link_dll, link_exe};
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 73] = ["headless", "exit_during_read", "benchclick", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87", "crt", "slots", "process", "environ", "crtstart", "seek", "cp932", "stdio", "printf", "threadexit", "jump", "locale", "locks", "atof", "signal", "abort", "amsgexit", "modules", "mutex", "clock", "dynamic", "mmtimer", "image", "owndc", "keyboard", "acp", "mbcs", "nls", "version", "frame", "sdlwindow", "screen", "cursor", "joystick", "heap", "semaphore", "track", "capture", "calendar", "tangent", "folders", "wavetext", "sjispath", "mfstack", "mfinvalid", "mfzero", "mfdenormal", "mfoverflow", "mfunderflow", "mfinexact", "seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "sehsafe", "sehnoseh", "sehbottom", "vmfail"];
+const GUESTS: [&str; 74] = ["headless", "exit_during_read", "benchclick", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87", "crt", "slots", "process", "environ", "crtstart", "seek", "cp932", "stdio", "printf", "threadexit", "jump", "locale", "locks", "atof", "signal", "abort", "amsgexit", "modules", "mutex", "clock", "dynamic", "mmtimer", "image", "owndc", "keyboard", "acp", "mbcs", "nls", "version", "frame", "sdlwindow", "screen", "cursor", "joystick", "heap", "semaphore", "track", "capture", "calendar", "tangent", "folders", "wavetext", "sjispath", "mfstack", "mfinvalid", "mfzero", "mfdenormal", "mfoverflow", "mfunderflow", "mfinexact", "seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "sehsafe", "sehnoseh", "sehbottom", "vmfail", "addr16"];
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
 const GUEST_DLLS: [&str; 2] = ["dllbase", "dllmod"];
 /// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の
@@ -19,7 +19,7 @@ const FORWARDS: [(&str, &str); 2] = [
 /// SEH のハンドラを置くゲスト。lld-link は既定で /SAFESEH を付け、登録したハンドラの表が空なら像に
 /// IMAGE_DLLCHARACTERISTICS_NO_SEH を立てる。Windows はその像のハンドラを全て拒むので、表を持たない
 /// 像として作る (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
-const NO_SAFESEH: [&str; 5] = ["seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition"];
+const NO_SAFESEH: [&str; 6] = ["seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "addr16"];
 /// DLL のゲストが望む基底 (どれも同じなので、一つを除いて再配置される)。
 const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。

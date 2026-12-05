@@ -340,6 +340,15 @@ mod translated {
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
     }
 
+    /// 16 ビットの番地 (接頭辞 0x67): 翻訳したブロックも実効アドレスを 2^16 で回す
+    #[test]
+    fn the_addr16_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::ADDR16, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::ADDR16_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::ADDR16_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// キーボードの配列
     #[test]
     fn the_keyboard_scenario_translated_matches_windows() {

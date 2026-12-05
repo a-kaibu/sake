@@ -668,3 +668,12 @@ pub const VMFAIL_GOLDEN: &[u8] = include_bytes!("../../../guest/vmfail.golden");
 
 /// 確保の失敗を受け取るゲストの終了コード。
 pub const VMFAIL_EXIT: u32 = 42;
+
+/// 16 ビットの番地 (接頭辞 0x67) の縦断シナリオのゲスト (`guest/addr16.c`)。
+pub const ADDR16: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/addr16.exe"));
+
+/// 16 ビットの番地の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const ADDR16_GOLDEN: &[u8] = include_bytes!("../../../guest/addr16.golden");
+
+/// 16 ビットの番地の縦断シナリオのゲストの終了コード。
+pub const ADDR16_EXIT: u32 = 42;
