@@ -13,3 +13,7 @@ cargo test --workspace         # 試験 (clang・lld-link・llvm-dlltool が要�
 cargo run --release -p sake -- run <実行ファイル> [--root <C:\ にするディレクトリ>]
 cargo run --release -p sake-prof -- run <実行ファイル> -o game.sakeprof   # 計測して実行 (docs/profiler.md)
 ```
+
+## ライセンス
+
+[PolyForm Noncommercial License 1.0.0](LICENSE)。非営利の目的に限って使える。営利の目的で使うには、著作権者の別の許諾が要る。

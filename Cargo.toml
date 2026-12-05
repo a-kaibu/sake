@@ -5,7 +5,7 @@ exclude = ["checks", "fuzz"]
 
 [workspace.package]
 edition = "2024"
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
 rust-version = "1.100"
 repository = "https://github.com/a-kaibu/sake"
 

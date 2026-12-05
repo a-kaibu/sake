@@ -37,6 +37,7 @@ mod crt;
 mod sections;
 mod testfloat;
 mod tls;
+mod license;
 mod lints;
 mod syntax;
 mod blocks;
