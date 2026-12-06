@@ -891,3 +891,10 @@ pub const CURDIR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/curdir.exe")
 pub const CURDIR_GOLDEN: &[u8] = include_bytes!("../../../guest/curdir.golden");
 /// `guest/curdir.c` の終了コード。
 pub const CURDIR_EXIT: u32 = 42;
+
+/// 吉里吉里2 と同じ順の user32 の関数の後の SystemParametersInfoA のゲスト (`guest/spikrkr.c`)。
+pub const SPIKRKR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/spikrkr.exe"));
+/// `guest/spikrkr.c` を Windows 実機で動かしたときの標準出力。
+pub const SPIKRKR_GOLDEN: &[u8] = include_bytes!("../../../guest/spikrkr.golden");
+/// `guest/spikrkr.c` の終了コード。
+pub const SPIKRKR_EXIT: u32 = 42;
