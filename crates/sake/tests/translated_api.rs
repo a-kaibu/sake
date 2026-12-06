@@ -390,4 +390,10 @@ mod translated_api {
     fn the_affinity_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::AFFINITY, sake_testkit::AFFINITY_EXIT, sake_testkit::AFFINITY_GOLDEN, CodePage::Western);
     }
+
+    /// 吉里吉里2 の起動の初めの kernel32 の小さな関数 (1252 の設定)
+    #[test]
+    fn the_krkrboot_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::KRKRBOOT, sake_testkit::KRKRBOOT_EXIT, sake_testkit::KRKRBOOT_GOLDEN, CodePage::Western);
+    }
 }

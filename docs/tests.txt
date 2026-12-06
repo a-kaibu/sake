@@ -424,6 +424,8 @@ sake::jump jump::any_working_host_matches_windows
 sake::jump jump::the_default_host_matches_windows
 sake::keyboard keyboard::any_working_host_matches_windows
 sake::keyboard keyboard::the_default_host_matches_windows
+sake::krkrboot krkrboot::any_working_host_matches_windows
+sake::krkrboot krkrboot::the_default_host_matches_windows
 sake::lcdump lcdump::any_working_host_matches_windows
 sake::lcdump lcdump::the_default_host_matches_windows
 sake::loadex loadex::any_working_host_matches_windows
@@ -651,6 +653,7 @@ sake::translated_api translated_api::the_image_scenario_translated_matches_windo
 sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows
 sake::translated_api translated_api::the_joystick_scenario_translated_matches_windows
 sake::translated_api translated_api::the_keyboard_scenario_translated_matches_windows
+sake::translated_api translated_api::the_krkrboot_scenario_translated_matches_windows
 sake::translated_api translated_api::the_lcdump_scenario_translated_matches_windows
 sake::translated_api translated_api::the_loadex_scenario_translated_matches_windows
 sake::translated_api translated_api::the_loadstr_scenario_translated_matches_windows

@@ -936,3 +936,9 @@ pub const AFFINITY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/affinity.e
 pub const AFFINITY_GOLDEN: &[u8] = include_bytes!("../../../guest/affinity.golden");
 /// `guest/affinity.c` の終了コード。
 pub const AFFINITY_EXIT: u32 = 42;
+/// 吉里吉里2 の起動の初めの kernel32 の小さな関数のゲスト (`guest/krkrboot.c`)。
+pub const KRKRBOOT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrboot.exe"));
+/// `guest/krkrboot.c` を Windows 実機で動かしたときの標準出力。
+pub const KRKRBOOT_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrboot.golden");
+/// `guest/krkrboot.c` の終了コード。
+pub const KRKRBOOT_EXIT: u32 = 42;

@@ -122,3 +122,11 @@ OpenProcess@12
 GetProcessAffinityMask@12
 SetThreadAffinityMask@8
 GetTickCount@0
+GlobalMemoryStatus@4
+InterlockedIncrement@4
+InterlockedDecrement@4
+InterlockedExchange@8
+IsDBCSLeadByte@4
+GetLocalTime@4
+GetSystemTime@4
+CompareStringA@24
