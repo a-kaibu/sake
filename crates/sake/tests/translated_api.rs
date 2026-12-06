@@ -378,4 +378,10 @@ mod translated_api {
     fn the_delphiapp_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::DELPHIAPP, sake_testkit::DELPHIAPP_EXIT, sake_testkit::DELPHIAPP_GOLDEN, CodePage::Western);
     }
+
+    /// 止めて作るスレッド (1252 の設定)
+    #[test]
+    fn the_suspended_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::SUSPENDED, sake_testkit::SUSPENDED_EXIT, sake_testkit::SUSPENDED_GOLDEN, CodePage::Western);
+    }
 }

@@ -531,7 +531,7 @@ impl Windows {
         let start = base.wrapping_add(entry);
         // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
         let stack = win.default_stack;
-        win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach)?.map_err(End::Limit)?;
+        win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
         Ok(win)
     }
 

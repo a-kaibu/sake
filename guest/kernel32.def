@@ -117,3 +117,4 @@ GlobalGetAtomNameA@12
 GlobalDeleteAtom@4
 GetCurrentDirectoryA@8
 SetCurrentDirectoryA@4
+ResumeThread@4

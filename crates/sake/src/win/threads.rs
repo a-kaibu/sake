@@ -14,11 +14,11 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 資源の上限でない kome の失敗、作りかけを戻せない、またはスタックやスレッド環境を書けなければ `End`。資源が足りなければ `Ok(Err(資源))` で、作りかけを戻す
-    /// - 後: スタック、スレッド環境 (と TLS) を置き、`start(parameter)` から (知らせる関数があれば知らせの入口から) 実行できるスレッドを作って、その ID を返す
+    /// - 後: スタック、スレッド環境 (と TLS) を置き、`start(parameter)` から (知らせる関数があれば知らせの入口から) 実行できるスレッドを作って、その ID を返す。`begin` が `Start::Suspended` なら停止要求を一つ持って始まる
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 作りかけを戻す途中か、スタックを書いた後で止まる
     /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
-    pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason) -> Result<Result<u32, Resource>, End> {
+    pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
         let Some(stack_len) = align_up(stack.max(PAGE), GRANULE) else { return Ok(Err(Resource::BackingBytes)) };
         let stack_base = match self.allocate(env, stack_len, super::vm::Origin::Stack)? {
             Ok(base) => base,
@@ -43,7 +43,7 @@ impl Windows {
                 return Ok(Err(resource));
             }
         };
-        let (thread, exit) = match or_limit(env.kernel.create_thread(self.process, Start::Ready))? {
+        let (thread, exit) = match or_limit(env.kernel.create_thread(self.process, begin))? {
             Ok(created) => created,
             Err(resource) => {
                 env.kernel.release_object(self.process, io_done)?;

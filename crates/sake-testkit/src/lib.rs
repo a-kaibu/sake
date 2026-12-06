@@ -924,3 +924,9 @@ pub const DELPHIAPP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/delphiapp
 pub const DELPHIAPP_GOLDEN: &[u8] = include_bytes!("../../../guest/delphiapp.golden");
 /// `guest/delphiapp.c` の終了コード。
 pub const DELPHIAPP_EXIT: u32 = 42;
+/// 止めて作るスレッドのゲスト (`guest/suspended.c`)。
+pub const SUSPENDED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/suspended.exe"));
+/// `guest/suspended.c` を Windows 実機で動かしたときの標準出力。
+pub const SUSPENDED_GOLDEN: &[u8] = include_bytes!("../../../guest/suspended.golden");
+/// `guest/suspended.c` の終了コード。
+pub const SUSPENDED_EXIT: u32 = 42;

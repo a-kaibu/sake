@@ -555,6 +555,8 @@ sake::stdio stdio::any_working_host_matches_windows
 sake::stdio stdio::the_default_host_matches_windows
 sake::stock stock::any_working_host_matches_windows
 sake::stock stock::the_default_host_matches_windows
+sake::suspended suspended::any_working_host_matches_windows
+sake::suspended suspended::the_default_host_matches_windows
 sake::tangent tangent::any_working_host_matches_windows
 sake::tangent tangent::the_default_host_matches_windows
 sake::threadexit threadexit::any_working_host_matches_windows
@@ -673,6 +675,7 @@ sake::translated_api translated_api::the_spi_scenario_translated_matches_windows
 sake::translated_api translated_api::the_spifirst_scenario_translated_matches_windows
 sake::translated_api translated_api::the_spikrkr_scenario_translated_matches_windows
 sake::translated_api translated_api::the_stock_scenario_translated_matches_windows
+sake::translated_api translated_api::the_suspended_scenario_translated_matches_windows
 sake::translated_api translated_api::the_tangent_scenario_translated_matches_windows
 sake::translated_api translated_api::the_track_scenario_translated_matches_windows
 sake::translated_api translated_api::the_version_scenario_translated_matches_windows
