@@ -1002,3 +1002,10 @@ pub const TICKCOUNT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tickcount
 pub const TICKCOUNT_GOLDEN: &[u8] = include_bytes!("../../../guest/tickcount.golden");
 /// `guest/tickcount.c` の終了コード。
 pub const TICKCOUNT_EXIT: u32 = 42;
+
+/// MCI の文字列の命令 (mciSendStringA)を確かめるゲスト (`guest/mcistring.c`)。
+pub const MCISTRING: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mcistring.exe"));
+/// `guest/mcistring.c` を Windows 実機で動かしたときの標準出力。
+pub const MCISTRING_GOLDEN: &[u8] = include_bytes!("../../../guest/mcistring.golden");
+/// `guest/mcistring.c` の終了コード。
+pub const MCISTRING_EXIT: u32 = 42;

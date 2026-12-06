@@ -438,4 +438,10 @@ mod translated_api {
     fn the_tickcount_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::TICKCOUNT, sake_testkit::TICKCOUNT_EXIT, sake_testkit::TICKCOUNT_GOLDEN, CodePage::Western);
     }
+
+    /// MCI の文字列の命令 (mciSendStringA) (1252 の設定)
+    #[test]
+    fn the_mcistring_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::MCISTRING, sake_testkit::MCISTRING_EXIT, sake_testkit::MCISTRING_GOLDEN, CodePage::Western);
+    }
 }

@@ -447,6 +447,8 @@ sake::lstr lstr::the_default_host_matches_windows
 sake::mbcs mbcs::any_working_host_matches_windows
 sake::mbcs mbcs::the_default_code_page_is_japanese
 sake::mbcs mbcs::the_default_host_matches_windows
+sake::mcistring mcistring::any_working_host_matches_windows
+sake::mcistring mcistring::the_default_host_matches_windows
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::memory memory::accesses_are_whole_or_change_nothing
@@ -680,6 +682,7 @@ sake::translated_api translated_api::the_loadex_scenario_translated_matches_wind
 sake::translated_api translated_api::the_loadstr_scenario_translated_matches_windows
 sake::translated_api translated_api::the_lstr_scenario_translated_matches_windows
 sake::translated_api translated_api::the_mbcs_scenario_translated_matches_windows
+sake::translated_api translated_api::the_mcistring_scenario_translated_matches_windows
 sake::translated_api translated_api::the_menu_scenario_translated_matches_windows
 sake::translated_api translated_api::the_metricfirst_scenario_translated_matches_windows
 sake::translated_api translated_api::the_metrics_scenario_translated_matches_windows

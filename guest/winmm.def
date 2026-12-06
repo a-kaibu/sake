@@ -28,3 +28,4 @@ mixerClose@4
 mixerGetLineControlsA@12
 mixerGetControlDetailsA@12
 mixerSetControlDetails@12
+mciSendStringA@16
