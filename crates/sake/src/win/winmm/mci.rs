@@ -49,7 +49,8 @@ fn mci_send_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [command, ans
     };
     let text = String::from_utf8(text).map_err(|_| unsupported(API, "ASCII でない命令"))?;
     let words: Vec<&str> = text.split(' ').collect();
-    let [verb, name, rest @ ..] = words.as_slice() else { return Err(unsupported(API, "装置の名前の無い命令")) };
+    let (Some(verb), Some(name)) = (words.first(), words.get(1)) else { return Err(unsupported(API, "装置の名前の無い命令")) };
+    let rest = words.get(2..).unwrap_or(&[]);
     let Some((_, tails)) = COMMANDS.iter().find(|(known, _)| known == verb) else { return Err(unsupported(API, "測っていない MCI の命令")) };
     if !tails.contains(&rest) {
         return Err(unsupported(API, "測っていない MCI の命令の語"));

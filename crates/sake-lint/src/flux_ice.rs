@@ -31,6 +31,9 @@
 //!   同じ match の別の腕の繰り返しと合わせて flux-infer の infer.rs が「impossible case reached」で
 //!   止まった (PACKSSWB/PACKSSDW の詰め直し、exec/sse/lanes.rs)。関数の本体に直に書いたもの
 //!   (registry.rs、icons.rs) は止まらない。内側の繰り返しを関数に分けて二度呼ぶ。
+//! - スライスの形で残りを名前に束ねる (`let [verb, name, rest @ ..] = words.as_slice() else { .. }`): Flux が
+//!   「unsupported statement」(unsupported place `(*_53)[2:]`) で止まった (MCI の文字列の命令、winmm/mci.rs)。
+//!   `first()`・`get(1)`・`get(2..)` で読む。
 
 use crate::{Repo, Report, Rule};
 
@@ -128,6 +131,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if sliced_array(line) {
                 report.add(path, at.saturating_add(1), "借りたスライスを配列の形で分けると Flux が ICE で止まる (get(i) で読む)");
             }
+            if line.trim_start().starts_with("let [") && line.contains(" @ ..] = ") {
+                report.add(path, at.saturating_add(1), "スライスの形で残りを名前に束ねる (`rest @ ..`) と Flux が止まる (unsupported statement。first・get(i)・get(i..) で読む)");
+            }
             if line.contains(".get(..=") {
                 report.add(path, at.saturating_add(1), "スライスの get に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) で渡す)");
             }
@@ -206,7 +212,12 @@ fn nested_tuples(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 10] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, sliced, nested_tuples, restore_read];
+pub(crate) const BREAKS: [fn(&mut Repo); 11] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, sliced, nested_tuples, restore_read, rest_binding];
+
+/// 自己試験: MCI の文字列の命令の語を、残りを束ねるスライスの形で分ける。
+fn rest_binding(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/winmm/mci.rs", |text| format!("{text}\nfn broken(words: &[&str]) -> usize {{\n    let [_, {}] = words else {{ return 0 }};\n    rest.len()\n}}\n", "rest @ .."));
+}
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
