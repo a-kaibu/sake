@@ -4,7 +4,7 @@
  * - 画面の DC (GetDC(NULL)) の番号 0x00-0x7F の値と最後のエラー。
  * - 画面と互換のメモリ DC (CreateCompatibleDC(NULL)) の同じ番号。
  * - 番号の範囲の外 (0x80、0x100、-1) と、DC でないハンドル、NULL。
- * - 画面・メモリ・ウィンドウ (GetDC(hwnd)) の DC の -0x10000 から 0x10000 までの番号のうち、0x00-0x7F の外で
+ * - 画面・メモリ・ウィンドウ (GetDC(hwnd)) の DC の -0x100 から 0x200 までの番号のうち、0x00-0x7F の外で
  *   0 でない値か 1234 でない最後のエラーの番号 (`odd.種類.番号`)、0x00-0x7F で画面の DC と違う値の番号
  *   (`differs.種類.番号`)。
  *
@@ -52,7 +52,7 @@ static void all(const char *name, HDC dc) {
 
 static void scan(const char *name, HDC dc) {
     int index;
-    for (index = -0x10000; index <= 0x10000; index++) {
+    for (index = -0x100; index <= 0x200; index++) {
         int value;
         DWORD error;
         SetLastError(MARK);

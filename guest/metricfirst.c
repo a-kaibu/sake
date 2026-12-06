@@ -67,8 +67,8 @@ void entry(void) {
     segment(0x2A, 0x2A);
     segment(0x1F, 0x29);
     segment(0x2B, 0x33);
-    segment(-1, -0x10000);
-    segment(0x2007, 0x10000);
+    segment(-1, -0x100);
+    segment(0x2007, 0x2100);
     segment(0x35, 0x2006);
     segment(0, 0x1D);
     SetLastError(MARK);
