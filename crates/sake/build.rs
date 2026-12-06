@@ -9,7 +9,7 @@
 //!
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) も、Windows 実機の出力 guest/cp932.golden から作る
 //! (build/cp932.rs)。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
-//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden・guest/palette.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden から作る (build/spi.rs)。
+//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden (と guest/dibcaps.golden)・guest/palette.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden から作る (build/spi.rs)。
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
@@ -58,7 +58,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = indexed::metrics(&fs::read_to_string(&metrics)?, &fs::read_to_string(&first)?).map_err(|error| format!("{}: {error}", metrics.display()))?;
     fs::write(out.join("metrics_table.rs"), table)?;
     let devcaps = guest.join("devcaps.golden");
-    let table = indexed::device_caps(&fs::read_to_string(&devcaps)?).map_err(|error| format!("{}: {error}", devcaps.display()))?;
+    let dibcaps = guest.join("dibcaps.golden");
+    let table = indexed::device_caps(&fs::read_to_string(&devcaps)?, &fs::read_to_string(&dibcaps)?).map_err(|error| format!("{}: {error}", devcaps.display()))?;
     fs::write(out.join("devcaps_table.rs"), table)?;
     let palette = guest.join("palette.golden");
     let table = indexed::default_palette(&fs::read_to_string(&palette)?).map_err(|error| format!("{}: {error}", palette.display()))?;
@@ -90,7 +91,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mixer_golden = guest.join("mixer.golden");
     let table = mixer::generate(&fs::read_to_string(&mixer_golden)?).map_err(|error| format!("{}: {error}", mixer_golden.display()))?;
     fs::write(out.join("mixer_table.rs"), table)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), mixer_golden.clone(), dcstate.clone(), parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps.clone(), palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), mixer_golden.clone(), dcstate.clone(), parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();

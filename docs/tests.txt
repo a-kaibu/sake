@@ -364,6 +364,8 @@ sake::devbitmap devbitmap::any_working_host_matches_windows
 sake::devbitmap devbitmap::the_default_host_matches_windows
 sake::devcaps devcaps::any_working_host_matches_windows
 sake::devcaps devcaps::the_default_host_matches_windows
+sake::dibcaps dibcaps::any_working_host_matches_windows
+sake::dibcaps dibcaps::the_default_host_matches_windows
 sake::dll dll::a_library_without_its_dependency_stops_at_the_dependency
 sake::dll dll::a_missing_library_is_looked_up_in_the_system
 sake::dll dll::any_damaged_library_keeps_the_runtime_whole
@@ -755,6 +757,7 @@ sake::translated_api translated_api::the_dcstate_scenario_translated_matches_win
 sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devbitmap_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devcaps_scenario_translated_matches_windows
+sake::translated_api translated_api::the_dibcaps_scenario_translated_matches_windows
 sake::translated_api translated_api::the_dostime_scenario_translated_matches_windows
 sake::translated_api translated_api::the_dynamic_scenario_translated_matches_windows
 sake::translated_api translated_api::the_envw_scenario_translated_matches_windows

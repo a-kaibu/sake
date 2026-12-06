@@ -204,20 +204,15 @@ fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない GDI のオブジェクト、既定でないビットマップを選んだメモリ DC、測った範囲の外の番号は `End`
-/// - 後: 画面・ウィンドウ・既定のビットマップのメモリ DC は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(the_devcaps_scenario_translated_matches_windows)
+/// - 拒む: DC でない GDI のオブジェクト、測った範囲の外の番号は `End`
+/// - 後: 画面・ウィンドウ・メモリ DC (選んだビットマップによらない) は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(the_devcaps_scenario_translated_matches_windows) @test(sake::dibcaps dibcaps::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, index]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetDeviceCaps";
     // 借りた DC の型紙の枝の中から抜けると Flux が止まるので (docs/flux.md)、先に写してから比べる。
+    // 選んだビットマップは値を変えない (guest/dibcaps.golden)。
     let surface = win.gdi.dc(Hgdi(dc)).map(|dc| dc.surface);
-    let default = win.gdi.default_bitmap();
-    if let Some(Surface::Bitmap(bitmap)) = surface
-        && bitmap != default
-    {
-        return Err(unsupported(API, "既定でないビットマップを選んだメモリ DC"));
-    }
     if surface.is_none() && (win.gdi.get(Hgdi(dc)).is_some() || win.gdi.is_stock(Hgdi(dc))) {
         return Err(unsupported(API, "DC でない GDI のオブジェクト"));
     }

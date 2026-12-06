@@ -1239,3 +1239,10 @@ pub const OLEPICTURE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/olepictu
 pub const OLEPICTURE_GOLDEN: &[u8] = include_bytes!("../../../guest/olepicture.golden");
 /// `guest/olepicture.c` の終了コード。
 pub const OLEPICTURE_EXIT: u32 = 42;
+
+/// ビットマップを選んだメモリ DC の GetDeviceCapsを確かめるゲスト (`guest/dibcaps.c`)。
+pub const DIBCAPS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dibcaps.exe"));
+/// `guest/dibcaps.c` を Windows 実機で動かしたときの標準出力。
+pub const DIBCAPS_GOLDEN: &[u8] = include_bytes!("../../../guest/dibcaps.golden");
+/// `guest/dibcaps.c` の終了コード。
+pub const DIBCAPS_EXIT: u32 = 42;

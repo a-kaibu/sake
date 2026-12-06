@@ -2341,9 +2341,9 @@ verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits
 module = "gdi32"
 name = "GetDeviceCaps"
 args = 2
-contract = "画面・ウィンドウ・既定のビットマップのメモリ DC は同じ値 (Windows 実機の CI の画面): 番号 0x00-0x7F は測った表 (DRIVERVERSION 0x4000、TECHNOLOGY 1、HORZSIZE 271、VERTSIZE 203、HORZRES 1024、VERTRES 768、BITSPIXEL 32、PLANES 1、NUMBRUSHES・NUMPENS・NUMCOLORS -1、RASTERCAPS 0x7E99、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など。奇数の番号は 0)、-0x100 から 0x200 の他の番号は 0。最後のエラーは変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE。表は guest/devcaps.golden から build.rs が作る。"
-unsupported = ["DC でない GDI のオブジェクト", "既定でないビットマップを選んだメモリ DC", "測った範囲の外の番号"]
-verified = ["devcaps.golden: screen.0x00000008, screen.0x0000000c, screen.0x00000058, memory.0x00000008, nodc.0x0000000c, null.0x0000000c"]
+contract = "画面・ウィンドウ・メモリ DC (選んだビットマップによらない。8・16・24・32 ビットの DIB、上から下の DIB、互換のビットマップを guest/dibcaps.golden で比べた) は同じ値 (Windows 実機の CI の画面): 番号 0x00-0x7F は測った表 (DRIVERVERSION 0x4000、TECHNOLOGY 1、HORZSIZE 271、VERTSIZE 203、HORZRES 1024、VERTRES 768、BITSPIXEL 32、PLANES 1、NUMBRUSHES・NUMPENS・NUMCOLORS -1、RASTERCAPS 0x7E99、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など。奇数の番号は 0)、-0x100 から 0x200 の他の番号は 0。最後のエラーは変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE。表は guest/devcaps.golden から build.rs が作る。"
+unsupported = ["DC でない GDI のオブジェクト", "測った範囲の外の番号"]
+verified = ["devcaps.golden: screen.0x00000008, screen.0x0000000c, screen.0x00000058, memory.0x00000008, nodc.0x0000000c, null.0x0000000c", "dibcaps.golden: dib24:, compatible:, restored:"]
 
 [[api]]
 module = "gdi32"

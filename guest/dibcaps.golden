@@ -1,0 +1,14 @@
+selected.ok=0x00000001
+dib8: scanned
+selected.ok=0x00000001
+dib16: scanned
+selected.ok=0x00000001
+dib24: scanned
+selected.ok=0x00000001
+dib32: scanned
+selected.ok=0x00000001
+dib24.topdown: scanned
+selected.ok=0x00000001
+compatible: scanned
+restored: scanned
+dibcaps: exit

@@ -652,4 +652,10 @@ mod translated_api {
     fn the_olepicture_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::OLEPICTURE, sake_testkit::OLEPICTURE_EXIT, sake_testkit::OLEPICTURE_GOLDEN, CodePage::Western);
     }
+
+    /// ビットマップを選んだメモリ DC の GetDeviceCaps (1252 の設定)
+    #[test]
+    fn the_dibcaps_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DIBCAPS, sake_testkit::DIBCAPS_EXIT, sake_testkit::DIBCAPS_GOLDEN, CodePage::Western);
+    }
 }

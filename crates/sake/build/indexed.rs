@@ -305,9 +305,29 @@ const NAMED: [(&str, i32); 9] = [
     ("SM_CXPADDEDBORDER", 92),
 ];
 
+/// guest/dibcaps.golden で比べた、メモリ DC に選ぶビットマップの種類。
+const SELECTED_KINDS: [&str; 7] = ["dib8", "dib16", "dib24", "dib32", "dib24.topdown", "compatible", "restored"];
+
+/// guest/dibcaps.golden の、ビットマップを選んだメモリ DC の値が全ての種類と番号で画面の DC と同じ (違う番号の行が無い)
+/// ことを確かめる (表を一つにできる根拠)。
+fn selected_caps_match_screen(golden: &str) -> Result<(), String> {
+    for line in golden.lines() {
+        if line.starts_with("differs.") || line.starts_with("odd.") {
+            return Err(format!("ビットマップを選んだメモリ DC が画面の DC と違う番号: {line}"));
+        }
+    }
+    for kind in SELECTED_KINDS {
+        if !golden.lines().any(|line| line == format!("{kind}: scanned")) {
+            return Err(format!("{kind} を比べた行が無い"));
+        }
+    }
+    Ok(())
+}
+
 /// guest/devcaps.golden から `DEVICE_CAPS` (番号 0x00-0x7F の値) と、測った番号の範囲、DC でないハンドルの
-/// 最後のエラーを作る。
-pub fn device_caps(golden: &str) -> Result<String, String> {
+/// 最後のエラーを作る。guest/dibcaps.golden で、ビットマップを選んだメモリ DC も同じ表であることを確かめる。
+pub fn device_caps(golden: &str, selected: &str) -> Result<String, String> {
+    selected_caps_match_screen(selected)?;
     let mut kinds: BTreeMap<&str, BTreeMap<i32, (i32, u32)>> = BTreeMap::new();
     for line in golden.lines() {
         if line.starts_with("differs.") || line.starts_with("odd.") {
@@ -357,7 +377,7 @@ pub fn device_caps(golden: &str) -> Result<String, String> {
     let error = invalid.first().ok_or("DC でないハンドルの行が無い")?;
     let mut out = String::new();
     writeln!(out, "/// Windows 実機で測った GetDeviceCaps の番号 0x00-0x7F の値 (guest/devcaps.golden から build.rs が作る。画面とメモリと").map_err(|error| error.to_string())?;
-    writeln!(out, "/// ウィンドウの DC で同じ)。").map_err(|error| error.to_string())?;
+    writeln!(out, "/// ウィンドウの DC で同じ。guest/dibcaps.golden: どのビットマップを選んだメモリ DC も同じ)。").map_err(|error| error.to_string())?;
     writeln!(out, "const DEVICE_CAPS: [i32; {CAPS}] = {caps:?};").map_err(|error| error.to_string())?;
     writeln!(out, "/// 測った番号の範囲 (両端を含む)。表の外の番号は 0 を返し、最後のエラーを変えない。").map_err(|error| error.to_string())?;
     writeln!(out, "const MEASURED_CAPS: (i32, i32) = ({}, {});", SCANNED_CAPS.0, SCANNED_CAPS.1).map_err(|error| error.to_string())?;
