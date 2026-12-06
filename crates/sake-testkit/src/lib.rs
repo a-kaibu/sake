@@ -905,3 +905,10 @@ pub const RESICON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/resicon.exe
 pub const RESICON_GOLDEN: &[u8] = include_bytes!("../../../guest/resicon.golden");
 /// `guest/resicon.c` の終了コード。
 pub const RESICON_EXIT: u32 = 42;
+
+/// OEM の文字と ANSI の文字の変換のゲスト (`guest/oemchar.c`)。
+pub const OEMCHAR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oemchar.exe"));
+/// `guest/oemchar.c` を Windows 実機で動かしたときの標準出力。
+pub const OEMCHAR_GOLDEN: &[u8] = include_bytes!("../../../guest/oemchar.golden");
+/// `guest/oemchar.c` の終了コード。
+pub const OEMCHAR_EXIT: u32 = 42;

@@ -81,3 +81,7 @@ MonitorFromPoint@12
 MonitorFromRect@8
 MonitorFromWindow@8
 GetIconInfo@8
+OemToCharA@8
+CharToOemA@8
+OemToCharBuffA@12
+CharToOemBuffA@12
