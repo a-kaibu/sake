@@ -1,0 +1,42 @@
+# 熱い経路の台帳。sake-lint の hot-path が、ここに並ぶ関数 (functions を省けばファイルの全ての関数) の
+# 本体と型に、確保・複製 (vec!・format!・to_vec・clone・collect・Box::new …)、動的な呼び出し (dyn)、
+# ロック、待ち、書き出しが無いことを確かめる。書いた形で分からない確保は数のゲート (sake-bench) が見る。
+# 熱い経路に関数を足したら、ここにも足す。
+
+[[path]]
+file = "crates/sake-wasm/src/helpers.rs"
+why = "翻訳したブロックの演算の import の答え: baseline のブロックの演算ごとに呼ばれる"
+
+[[path]]
+file = "crates/sake-wasm/src/dispatch.rs"
+functions = ["run_metered", "current", "cold", "count", "link"]
+why = "翻訳の統括の実行の繰り返し: ブロックの呼び出しごとに走る"
+
+[[path]]
+file = "crates/sake-wasm/src/dispatch/stages.rs"
+functions = ["interpret", "interpret_one", "interpret_block"]
+why = "参照実行器へ落ちたときの命令ごとの実行"
+
+[[path]]
+file = "crates/sake-wasmi/src/lib.rs"
+functions = ["answer", "suspend", "define", "call", "copy_table", "missed", "state_read", "state_write", "word", "scratch_len", "clear"]
+why = "wasmi の実行器: ブロックの呼び出しと、メモリと演算の import の呼び出しごとに走る"
+
+[[path]]
+file = "crates/sake/src/mem/table.rs"
+why = "速い経路の表: ブロックの呼び出しと外れたアクセスごとに引き、写す"
+
+[[path]]
+file = "crates/sake/src/svc/audio.rs"
+functions = ["pull"]
+why = "音声の callback の側: 実時間で呼ばれ、遅れると音が途切れる"
+
+[[path]]
+file = "crates/sake-node/src/exports.rs"
+functions = ["answer", "sake_jit_high", "sake_jit_load", "sake_jit_store", "sake_jit_memory", "sake_jit_scratch"]
+why = "V8 の受け口: 翻訳したブロックの演算とメモリのアクセスごとに JavaScript を経ずに呼ばれる (製品の経路)"
+
+[[path]]
+file = "crates/sake-node/src/engine.rs"
+functions = ["memory", "load_word", "store_word"]
+why = "V8 の受け口のメモリのアクセス: 速い経路で外れたアクセスごとに呼ばれる (製品の経路)"

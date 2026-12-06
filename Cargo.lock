@@ -428,6 +428,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-bench"
+version = "0.1.0"
+dependencies = [
+ "kome",
+ "proptest",
+ "sake",
+ "sake-harness",
+ "sake-meter",
+ "sake-prof",
+ "sake-testkit",
+ "sake-wasm",
+ "sake-wasmi",
+]
+
+[[package]]
 name = "sake-cpu"
 version = "0.1.0"
 dependencies = [
@@ -538,7 +553,6 @@ dependencies = [
  "sake-cpu",
  "sake-wasm",
  "wasmi",
- "wasmparser 0.263.0",
 ]
 
 [[package]]

@@ -144,7 +144,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   スレッド (ゲストから見える一つのスレッド。CALLBACK_FUNCTION の手続きはここで呼ぶ) を持つ。
   仮想の装置 (winmm/device.rs) は仮想の時計で消費し、鳴らした PCM はホストの境界 Speaker へ渡す。
   実時間の音声の callback は svc/audio.rs の Ring から取り出すだけで確保しない (試験で確保を数え、
-  lint audio-pull が形を守る)。台帳に AUDIO-1。CI の Windows には音声の装置が無いので、使用者の
+  lint hot-path (docs/hot-paths.toml) が形を守る)。台帳に AUDIO-1。CI の Windows には音声の装置が無いので、使用者の
   判断で仮想の音声装置 Scream 3.6 を版と SHA-256 を固定して入れ (scripts/ci/audio-device.ps1。
   4.0 は windows-2025 で devcon が止まった)、guest/audio.golden を実機で取った。出力は実機・実ホスト・
   偽ホスト・翻訳した実行・Node で一致する。実機で分かったこと: TIME_MS の waveOutGetPosition は

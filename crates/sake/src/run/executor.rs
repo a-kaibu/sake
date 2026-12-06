@@ -68,7 +68,7 @@ pub trait Executor {
     /// - 後: Executor::run と同じ止まり方・命令の数・CPU とメモリ。実行した命令は全て一度ずつ `meter` に伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: cpu, memory, meter, self
     /// - 失敗: 変えうる cpu, memory, meter, self — Executor::run と同じ
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str>;
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str>;
 
     /// 実行器が持つ計測器 ([`Metered`])。持たなければ `None`。実行統括は、ここへ自分の枠 (実行・
     /// サービス・kome の操作など) も伝える。
@@ -109,7 +109,7 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
         self.inner.run_into(cpu, memory, gate, budget, &mut self.meter)
     }
 
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+    fn run_into<N: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut N) -> Result<Ran, &'static str> {
         self.inner.run_into(cpu, memory, gate, budget, meter)
     }
 
@@ -135,7 +135,7 @@ impl Executor for Reference {
         None
     }
 
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         let ran = exec::run(cpu, memory, Some(gate), budget);
         meter.steps(ran.steps);
         Ok(ran)
@@ -164,7 +164,7 @@ where
         Some(sake_wasm::region::BlockRegion::base(region))
     }
 
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         use sake_wasm::dispatch::Broken as Jit;
         sake_wasm::dispatch::Translator::run_metered(self, cpu, memory, Some(gate), budget, meter).map_err(|broken| match broken {
             Jit::Engine(_) => "Wasm の実行器が失敗した",
@@ -200,7 +200,7 @@ impl<E: Executor + ?Sized> Executor for &mut E {
         (**self).run(cpu, memory, gate, budget)
     }
 
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         (**self).run_into(cpu, memory, gate, budget, meter)
     }
 

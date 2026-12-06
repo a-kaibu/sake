@@ -1,0 +1,172 @@
+//! sake-bench のコマンド。
+//!
+//! ```text
+//! sake-bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions]
+//! sake-bench --run-one <シナリオ>
+//! ```
+//!
+//! - 既定: 全てのシナリオの数を測り、表 (既定 docs/perf-counts.tsv) と照らす。違えば理由を書いて 1 で終わる。
+//! - `--update`: 測った数で表を書き直す (`--only` なら、そのシナリオの行だけ)。
+//! - ホストの CPU の命令の数は、自分を `valgrind --tool=cachegrind` の下で `--run-one` で動かして数える。
+//!   `--no-instructions` なら数えない (表の命令の数の行とは照らさない)。
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+use sake_bench::scenarios::{SCENARIOS, Scenario, find, measure, plain_run};
+use sake_bench::table::{INSTRUCTIONS, Table, compare, read, write};
+use sake_harness::Scratch;
+use sake_prof::alloc::Counting;
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+/// 既定の表。
+const TABLE: &str = "docs/perf-counts.tsv";
+/// 落ちたとき・引数の誤りの終了コード。
+const FAILED: u8 = 1;
+const USAGE: u8 = 2;
+
+/// 引数。
+#[derive(Debug, Default)]
+struct Args {
+    update: bool,
+    table: Option<PathBuf>,
+    only: Option<String>,
+    instructions: bool,
+    run_one: Option<String>,
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 知らない選択肢、値の無い選択肢なら、その理由
+/// - 後: 読んだ引数 (命令の数は既定で数える)
+fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
+    let mut parsed = Args { instructions: true, ..Args::default() };
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        let mut value = |name: &str| args.next().ok_or(format!("{name} の値がありません"));
+        match arg.as_str() {
+            "--update" => parsed.update = true,
+            "--no-instructions" => parsed.instructions = false,
+            "--table" => parsed.table = Some(PathBuf::from(value("--table")?)),
+            "--only" => parsed.only = Some(value("--only")?),
+            "--run-one" => parsed.run_one = Some(value("--run-one")?),
+            other => return Err(format!("知らない引数: {other}")),
+        }
+    }
+    Ok(parsed)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 引数のとおりに測って照らした終了コード (通れば 0、落ちれば FAILED、誤りは USAGE)
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
+fn main() -> ExitCode {
+    let args = match parse(std::env::args().skip(1)) {
+        Ok(args) => args,
+        Err(message) => {
+            eprintln!("sake-bench: {message}");
+            return ExitCode::from(USAGE);
+        }
+    };
+    match execute(&args) {
+        Ok(code) => ExitCode::from(code),
+        Err(message) => {
+            eprintln!("sake-bench: {message}");
+            ExitCode::from(USAGE)
+        }
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: シナリオが無い、測れない、表を読み書きできなければ、その理由
+/// - 後: 測って照らした (または書き直した) 終了コード
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
+fn execute(args: &Args) -> Result<u8, String> {
+    if let Some(name) = &args.run_one {
+        // Cachegrind の下で一つだけ動かす (数えるのは計測器なしの実行だけ)。
+        let scenario = find(name).ok_or(format!("知らないシナリオ: {name}"))?;
+        plain_run(scenario)?;
+        return Ok(0);
+    }
+    let scenarios: Vec<Scenario> = match &args.only {
+        Some(name) => vec![find(name).ok_or(format!("知らないシナリオ: {name}"))?],
+        None => SCENARIOS.to_vec(),
+    };
+    let mut measured = Table::new();
+    for scenario in &scenarios {
+        measure(&mut measured, *scenario)?;
+        if args.instructions {
+            let count = instructions(scenario.name)?;
+            measured.insert((scenario.name.to_owned(), INSTRUCTIONS.to_owned()), count);
+        }
+        eprintln!("sake-bench: {} を測った", scenario.name);
+    }
+    let path = args.table.clone().unwrap_or_else(|| PathBuf::from(TABLE));
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut recorded = read(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+    if !args.instructions {
+        recorded.retain(|(_, name), _| name != INSTRUCTIONS);
+    }
+    if args.update {
+        let mut updated = read(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+        updated.retain(|(scenario, name), _| !scenarios.iter().any(|wanted| wanted.name == scenario) || (!args.instructions && name == INSTRUCTIONS));
+        updated.extend(measured);
+        std::fs::write(&path, write(&updated)).map_err(|error| format!("{}: {error}", path.display()))?;
+        eprintln!("sake-bench: {} を書き直した", path.display());
+        return Ok(0);
+    }
+    let failures = compare(&recorded, &measured, args.only.as_deref());
+    if failures.is_empty() {
+        println!("sake-bench: {} のシナリオの数が記録と合う", scenarios.len());
+        Ok(0)
+    } else {
+        eprintln!("sake-bench: 性能の数のゲートに落ちた:");
+        for failure in &failures {
+            eprintln!("  {failure}");
+        }
+        Ok(FAILED)
+    }
+}
+
+/// シナリオ `name` を Cachegrind の下で動かした、ホストの CPU の命令の数。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: valgrind を動かせない、失敗した、数を読めなければ、その理由
+/// - 後: 自分を `--run-one name` で Cachegrind の下で動かした命令の数 (Ir)
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — 一時のディレクトリは消す
+fn instructions(name: &str) -> Result<u64, String> {
+    let me = std::env::current_exe().map_err(|error| format!("自分の実行ファイル: {error}"))?;
+    let scratch = Scratch::new("bench").map_err(|error| format!("一時ディレクトリ: {error}"))?;
+    let out = scratch.join(format!("{name}.cachegrind"));
+    let status = Command::new("valgrind")
+        .args(["--tool=cachegrind", "--cache-sim=no", "--branch-sim=no", "--quiet"])
+        .arg(format!("--cachegrind-out-file={}", out.display()))
+        .arg(&me)
+        .args(["--run-one", name])
+        .status()
+        .map_err(|error| format!("valgrind を動かせない ({error})。--no-instructions で命令の数を数えずに測れる"))?;
+    if !status.success() {
+        return Err(format!("{name}: Cachegrind の下の実行が失敗した ({status})"));
+    }
+    summary(&out)
+}
+
+/// Cachegrind の出力ファイルの `summary:` の行の数。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない、summary の行が無いか整数でなければ、その理由
+/// - 後: summary の行の最初の数 (Ir)
+fn summary(path: &Path) -> Result<u64, String> {
+    let text = std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let line = text.lines().find_map(|line| line.strip_prefix("summary:")).ok_or(format!("{}: summary の行が無い", path.display()))?;
+    let first = line.split_whitespace().next().unwrap_or_default();
+    first.parse::<u64>().map_err(|error| format!("{}: summary {first}: {error}", path.display()))
+}

@@ -8,7 +8,7 @@
 
 mod apis;
 mod arch;
-mod audio;
+mod hot;
 mod com;
 mod compat;
 mod contract;

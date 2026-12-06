@@ -1,0 +1,287 @@
+//! 計数のシナリオと、その測り方。
+//!
+//! どのシナリオも偽のホスト (仮想の時計、決まった応答) で動かすので、同じビルドからは同じ数になる。
+//! 一つのシナリオを二度動かす: 計測器なし ([`sake_meter::Off`]) で実行の数・翻訳の数・確保・ホストの
+//! 境界を数え、記録器で段・kome の操作・API・入口ごとの回数と確保を数える (記録器の時計は読んだ回数を
+//! 返すだけで、実時間を読まない)。
+
+use sake::end::End;
+use sake::host::fake::{Behavior, FakeHost};
+use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
+use sake_meter::profile::Profile;
+use sake_meter::recorder::{Allocs, Clock, Recorder};
+use sake_prof::alloc::Counting;
+use sake_prof::cli::Engine;
+use sake_wasm::TargetProfile;
+use sake_wasm::dispatch::{Limits, Stats, Translator};
+use sake_wasmi::{Instance, Wasmi};
+
+use crate::table::Table;
+use crate::tally::{Crossings, Tally};
+
+/// 一つのシナリオ。
+#[derive(Clone, Copy, Debug)]
+pub struct Scenario {
+    /// 表のシナリオの名前 (`ゲスト.実行器[.変種]`)。
+    pub name: &'static str,
+    /// 実行ファイル。
+    pub exe: &'static [u8],
+    /// 偽のホストに置くファイル (C:\ の名前と内容)。
+    pub files: &'static [(&'static str, &'static [u8])],
+    /// 命令を実行するもの。
+    pub engine: Engine,
+    /// 一度の転送で運ぶ最大のバイト数 (`None` なら全てを一度に)。
+    pub chunk: Option<u32>,
+}
+
+/// 縦断シナリオのゲストが読むファイル。
+const HEADLESS_FILES: &[(&str, &[u8])] = &[("data.txt", sake_testkit::HEADLESS_DATA)];
+
+/// シナリオ `name` の、ファイルを置かず全てを一度に運ぶ形。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 名前 `name`、実行ファイル `exe`、実行器 `engine` の、ファイルも転送の区切りも無いシナリオ @test(every_scenario_has_a_distinct_name_and_exits)
+const fn plain(name: &'static str, exe: &'static [u8], engine: Engine) -> Scenario {
+    Scenario { name, exe, files: &[], engine, chunk: None }
+}
+
+/// 全てのシナリオ。名前は重ならない。
+pub const SCENARIOS: [Scenario; 16] = [
+    Scenario { name: "headless.reference", exe: sake_testkit::HEADLESS, files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
+    Scenario { name: "headless.baseline", exe: sake_testkit::HEADLESS, files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
+    Scenario { name: "headless.optimizing", exe: sake_testkit::HEADLESS, files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
+    // 部分的な転送: 16 バイトずつ運ぶホストで、続きの要求が運ぶ量と確保を数える。
+    Scenario { name: "headless.optimizing.chunk16", exe: sake_testkit::HEADLESS, files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: Some(16) },
+    plain("compute.reference", sake_testkit::COMPUTE, Engine::Reference),
+    plain("compute.baseline", sake_testkit::COMPUTE, Engine::Baseline),
+    plain("compute.optimizing", sake_testkit::COMPUTE, Engine::Optimizing),
+    plain("window.optimizing", sake_testkit::WINDOW, Engine::Optimizing),
+    plain("gdi.optimizing", sake_testkit::GDI, Engine::Optimizing),
+    plain("gui.optimizing", sake_testkit::GUI, Engine::Optimizing),
+    plain("frame.optimizing", sake_testkit::FRAME, Engine::Optimizing),
+    plain("audio.optimizing", sake_testkit::AUDIO, Engine::Optimizing),
+    plain("input.optimizing", sake_testkit::INPUT, Engine::Optimizing),
+    plain("ddraw.optimizing", sake_testkit::DDRAW, Engine::Optimizing),
+    plain("crt.optimizing", sake_testkit::CRT, Engine::Optimizing),
+    plain("heap.optimizing", sake_testkit::HEAP, Engine::Optimizing),
+];
+
+/// 名前 `name` のシナリオ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: その名前のシナリオが無ければ `None` @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: 名前が `name` のシナリオ @test(every_scenario_has_a_distinct_name_and_exits)
+#[must_use]
+pub fn find(name: &str) -> Option<Scenario> {
+    SCENARIOS.into_iter().find(|scenario| scenario.name == name)
+}
+
+/// 読んだ回数を返す時計 (記録器の時間を、実時間を読まずに決まった値にする)。
+#[derive(Clone, Copy, Debug, Default)]
+struct Ticks(u64);
+
+impl Clock for Ticks {
+    fn now_ns(&mut self) -> u64 {
+        self.0 = self.0.saturating_add(1);
+        self.0
+    }
+}
+
+/// 計測器なしで動かした結果。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Plain {
+    /// 実行の結果。
+    pub outcome: Outcome,
+    /// 翻訳の内訳 (参照実行器なら `None`)。
+    pub stats: Option<Stats>,
+    /// 翻訳して置いたブロックの Wasm のバイト数 (終わったとき)。
+    pub wasm_bytes: u64,
+    /// ホストの境界。
+    pub crossings: Crossings,
+    /// 実行の間の確保の回数。
+    pub allocs: u64,
+    /// 実行の間の確保のバイト数。
+    pub alloc_bytes: u64,
+}
+
+/// `scenario` の偽のホスト (数えるホストで包んだもの)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 転送の区切りが scenario.chunk で、scenario.files を置いた、何も数えていない偽のホスト @test(every_scenario_has_a_distinct_name_and_exits)
+fn host(scenario: Scenario) -> Tally<FakeHost> {
+    let mut fake = FakeHost::new(Behavior { chunk: scenario.chunk, ..Behavior::default() });
+    for (name, contents) in scenario.files {
+        fake.add_file(name, contents);
+    }
+    Tally::new(fake)
+}
+
+/// wasmi で動かす翻訳の統括。
+type Jit = Translator<Wasmi, Instance>;
+
+/// `scenario` の実行器の段の選び方。参照実行器なら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 参照実行器なら None、baseline なら TargetProfile::BASELINE、最適化なら TargetProfile::OPTIMIZING @test(every_scenario_has_a_distinct_name_and_exits)
+const fn tiers(engine: Engine) -> Option<TargetProfile> {
+    match engine {
+        Engine::Reference => None,
+        Engine::Baseline => Some(TargetProfile::BASELINE),
+        Engine::Optimizing => Some(TargetProfile::OPTIMIZING),
+    }
+}
+
+/// `scenario` を `executor` で、ホストを数えながら動かす。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: scenario を偽のホストで終わるまで動かした結果と、ホストの境界の数 @test(every_scenario_has_a_distinct_name_and_exits)
+fn execute<X: Executor>(scenario: Scenario, executor: &mut X) -> (Outcome, Crossings) {
+    let mut host = host(scenario);
+    let outcome = run_program(&mut host, executor, Program::from(scenario.exe), Options::default());
+    (outcome, host.crossings)
+}
+
+/// `scenario` を計測器なしで動かす。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: wasmi を作れなければ、その理由
+/// - 後: scenario を計測器なしで動かした結果・翻訳の内訳・ホストの境界と、その間の確保 (大域のアロケータが Counting のときだけ数える) @test(every_scenario_has_a_distinct_name_and_exits)
+pub fn plain_run(scenario: Scenario) -> Result<Plain, String> {
+    let before = Counting.totals();
+    let (outcome, stats, wasm_bytes, crossings) = match tiers(scenario.engine) {
+        None => {
+            let (outcome, crossings) = execute(scenario, &mut Reference);
+            (outcome, None, 0, crossings)
+        }
+        Some(profile) => {
+            let mut jit: Jit = Translator::new(Wasmi::new().map_err(|error| format!("wasmi を作れない: {error:?}"))?, profile, Limits::DEFAULT);
+            let (outcome, crossings) = execute(scenario, &mut jit);
+            (outcome, Some(jit.stats()), u64::try_from(jit.bytes()).unwrap_or(u64::MAX), crossings)
+        }
+    };
+    let used = Counting.totals().since(before);
+    Ok(Plain { outcome, stats, wasm_bytes, crossings, allocs: used.count, alloc_bytes: used.bytes })
+}
+
+/// `scenario` を記録器で動かした記録。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: wasmi を作れなければ、その理由
+/// - 後: scenario を、読んだ回数を時刻にする記録器 (標本なし) で動かした記録 @test(every_scenario_has_a_distinct_name_and_exits)
+pub fn recorded_run(scenario: Scenario) -> Result<Profile, String> {
+    let recorder = Recorder::new(Ticks::default(), Counting, None);
+    match tiers(scenario.engine) {
+        None => {
+            let mut metered = Metered { inner: Reference, meter: recorder };
+            execute(scenario, &mut metered);
+            Ok(metered.meter.finish())
+        }
+        Some(profile) => {
+            let jit: Jit = Translator::new(Wasmi::new().map_err(|error| format!("wasmi を作れない: {error:?}"))?, profile, Limits::DEFAULT);
+            let mut metered = Metered { inner: jit, meter: recorder };
+            execute(scenario, &mut metered);
+            Ok(metered.meter.finish())
+        }
+    }
+}
+
+/// 表の一行を足す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: (scenario, name) の値を value にする
+/// - 変える: table
+fn put(table: &mut Table, scenario: &str, name: &str, value: u64) {
+    table.insert((scenario.to_owned(), name.to_owned()), value);
+}
+
+/// 計測器なしの実行の数を表へ足す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストが終了しなければ、その終わり方
+/// - 後: 終了コード・命令の数・ゲストのメモリの最大・確保・ホストの境界と、翻訳したなら翻訳の内訳・落ちた理由を `scenario` の行として足す @test(the_counts_of_a_scenario_are_the_same_every_time)
+/// - 変える: table
+/// - 失敗: 何も変えない
+pub fn add_plain(table: &mut Table, scenario: &str, plain: &Plain) -> Result<(), String> {
+    let End::Exited { code, .. } = plain.outcome.end else {
+        return Err(format!("{scenario}: ゲストが終了しなかった ({:?}、{} 命令)", plain.outcome.end, plain.outcome.steps));
+    };
+    put(table, scenario, "exit", u64::from(code));
+    put(table, scenario, "steps", plain.outcome.steps);
+    put(table, scenario, "peak_guest_bytes", plain.outcome.peak_guest_bytes);
+    put(table, scenario, "allocs", plain.allocs);
+    put(table, scenario, "alloc_bytes", plain.alloc_bytes);
+    for (name, value) in plain.crossings.rows() {
+        put(table, scenario, name, value);
+    }
+    if let Some(stats) = plain.stats {
+        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, fallbacks } = stats;
+        for (name, value) in [
+            ("jit.compiled", compiled),
+            ("jit.interpreted", interpreted),
+            ("jit.translated", translated),
+            ("jit.invalidated", invalidated),
+            ("jit.flushes", flushes),
+            ("jit.optimized", optimized),
+            ("jit.optimized_steps", optimized_steps),
+            ("jit.calls", calls),
+            ("jit.wasm_bytes", plain.wasm_bytes),
+            ("fallback.cold", fallbacks.cold),
+            ("fallback.unplaced", fallbacks.unplaced),
+            ("fallback.inside", fallbacks.inside),
+            ("fallback.short", fallbacks.short),
+        ] {
+            put(table, scenario, name, value);
+        }
+    }
+    Ok(())
+}
+
+/// 記録の枠ごとの数を表へ足す: 段・kome の操作・入口は枠の名前ごとに、API は全ての和。入った回数と、
+/// 自分の (内側の枠を除いた) 確保の回数・バイト数 (0 でないものだけ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 記録の一番内側の枠の名前ごとの入った回数・確保 (API は `[API]` の和、ゲストの標本は数えない) を `scenario` の行として足す @test(the_counts_of_a_scenario_are_the_same_every_time)
+/// - 変える: table
+pub fn add_profile(table: &mut Table, scenario: &str, profile: &Profile) {
+    let mut sums: std::collections::BTreeMap<String, (u64, u64, u64)> = std::collections::BTreeMap::new();
+    for row in &profile.rows {
+        let Some(label) = row.stack.last() else { continue };
+        let key = if label.starts_with("[API]") { "[API]".to_owned() } else { label.clone() };
+        if key.starts_with("[ゲスト]") {
+            continue;
+        }
+        let sum = sums.entry(key).or_default();
+        *sum = (sum.0.saturating_add(row.calls), sum.1.saturating_add(row.allocs), sum.2.saturating_add(row.alloc_bytes));
+    }
+    for (key, (calls, allocs, bytes)) in sums {
+        put(table, scenario, &format!("calls {key}"), calls);
+        if allocs > 0 {
+            put(table, scenario, &format!("allocs {key}"), allocs);
+            put(table, scenario, &format!("alloc_bytes {key}"), bytes);
+        }
+    }
+}
+
+/// `scenario` の数 (ホストの CPU の命令の数を除く) を測って表へ足す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: wasmi を作れない、ゲストが終了しなければ、その理由
+/// - 後: add_plain と add_profile の行を足す @test(the_counts_of_a_scenario_are_the_same_every_time)
+/// - 変える: table
+/// - 失敗: 変えうる table — 計測器なしの実行の行を足した後に記録器の実行が失敗すれば、その行が残る
+pub fn measure(table: &mut Table, scenario: Scenario) -> Result<(), String> {
+    add_plain(table, scenario.name, &plain_run(scenario)?)?;
+    add_profile(table, scenario.name, &recorded_run(scenario)?);
+    Ok(())
+}

@@ -305,7 +305,7 @@ not_shown = "1・4 ビットの DIB、BI_BITFIELDS、拡大縮小 (StretchBlt)�
 id = "AUDIO-1"
 statement = "仮想の出力装置の位置は、鳴っている間は鳴り始めてからの経過の整数のフレーム、列が空の間 (underrun) と一時停止の間は止まり、送った量を超えず、リセットの他で減らない。バッファは送った順に、その終わりまで消費された時刻にだけ返る。音声の callback の側 (Ring::pull) は確保せず、足りない分を無音で埋めて数える。"
 owner = "crates/sake/src/win/winmm/device.rs"
-types = "時計の状態は Clock の網羅した match (Playing・Starved・Paused)、形式は作るときに確かめる Pcm (フィールドは非公開)。callback の側の形は lint audio-pull が守る。"
+types = "時計の状態は Clock の網羅した match (Playing・Starved・Paused)、形式は作るときに確かめる Pcm (フィールドは非公開)。callback の側の形は lint hot-path (docs/hot-paths.toml) が守る。"
 tests = [
     "crates/sake/tests/audio.rs::the_device_follows_the_clock",
     "crates/sake/tests/audio.rs::playing_position_is_whole_frames_of_elapsed_time",
