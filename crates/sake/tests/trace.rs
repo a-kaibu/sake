@@ -7,7 +7,7 @@ use std::process::Command;
 use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
 use sake::end::End;
-use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
+use sake::host::fake::{Behavior, CancelPolicy, FakeHost, Timing};
 use sake::host::StorageError;
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
@@ -40,9 +40,10 @@ fn behaviors() -> impl Strategy<Value = Behavior> {
     let fail = proptest::option::of(proptest::sample::select(StorageError::ALL.to_vec()));
     // ホストが止める命令の数 (0 は最初から止める)。
     let halt = proptest::option::weighted(0.2, prop_oneof![Just(0u64), 1u64..200_000]);
-    (0u64..20_000_000, proptest::option::of(1u32..32), any::<bool>(), 0u64..2_000, any::<bool>(), fail, halt).prop_map(
-        |(latency, chunk, duplicate, step_cost, ignore, fail, halt_after)| Behavior {
+    (0u64..20_000_000, any::<bool>(), proptest::option::of(1u32..32), any::<bool>(), 0u64..2_000, any::<bool>(), fail, halt).prop_map(
+        |(latency, unannounced, chunk, duplicate, step_cost, ignore, fail, halt_after)| Behavior {
             latency: Duration::from_nanos(latency),
+            timing: if unannounced { Timing::Unannounced } else { Timing::Announced },
             chunk,
             fail,
             cancel: if ignore { CancelPolicy::Ignore } else { CancelPolicy::Honor },

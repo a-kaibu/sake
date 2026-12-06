@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,6 +107,7 @@ impl Scripted {
                 | Event::Close { .. }
                 | Event::Cancel { .. }
                 | Event::NextReady { .. }
+                | Event::Await { .. }
                 | Event::Now { .. }
                 | Event::Sleep { .. }
                 | Event::Frame(_)
@@ -264,12 +265,22 @@ impl Storage for Scripted {
 
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 取り出す終端が無ければ `None`
-    /// - 後: 今の時刻 (終端は受けた時刻に決まっている) @test(any_recorded_run_replays_the_same)
+    /// - 後: 取り出す終端が無ければ `Idle`、あれば今の時刻の `At` (終端は受けた時刻に決まっていて、時刻の分からない要求は無い) @test(any_recorded_run_replays_the_same)
     /// - 変える: なし
-    /// - 失敗: 何も変えない
-    fn next_ready(&mut self) -> Option<Instant> {
-        if self.ready.is_empty() { None } else { Some(self.now) }
+    fn next_ready(&mut self) -> Ready {
+        if self.ready.is_empty() { Ready::Idle } else { Ready::At(self.now) }
+    }
+
+    /// # 契約
+    /// - 前: 待っている要求があるか、`until` がある
+    /// - 後: 取り出す終端があればすぐ戻る。無ければ時刻を `until` まで進める (要求は受けた時刻に終端するので、他に待つ要求は無い) @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.now
+    fn await_ready(&mut self, until: Option<Instant>) {
+        if self.ready.is_empty()
+            && let Some(until) = until
+        {
+            self.now = self.now.max(until);
+        }
     }
 }
 

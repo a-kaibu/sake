@@ -8,7 +8,7 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{Change, FileToken, Finished, HostPath, OpenHow, Opened, Storage, StorageError, Ticket, Transfer};
+    use sake::host::{Change, FileToken, Finished, HostPath, OpenHow, Opened, Ready, Storage, StorageError, Ticket, Transfer};
     use sake::svc::files::{FileKey, Files, Share};
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
@@ -30,9 +30,10 @@ mod files {
         fn poll(&mut self, _: Instant) -> Option<Finished> {
             None
         }
-        fn next_ready(&mut self) -> Option<Instant> {
-            None
+        fn next_ready(&mut self) -> Ready {
+            Ready::Idle
         }
+        fn await_ready(&mut self, _: Option<Instant>) {}
     }
 
     #[derive(Clone, Debug)]

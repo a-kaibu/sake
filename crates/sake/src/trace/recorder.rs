@@ -3,7 +3,7 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::{Event, FrameKey, IoKey, Polled, SoundKey, TicketKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
 #[derive(Debug)]
@@ -112,14 +112,21 @@ impl<H: Storage> Storage for Recorder<H> {
 
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 待っている要求が無ければ `None` (それも記録する)
     /// - 後: 包んだホストの答えを `NextReady` として記録して返す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.events, self.host
-    /// - 失敗: 変えうる self.events, self.host — 無いという答えも記録する
-    fn next_ready(&mut self) -> Option<Instant> {
-        let at = self.host.next_ready();
-        self.events.push(Event::NextReady { at });
-        at
+    fn next_ready(&mut self) -> Ready {
+        let ready = self.host.next_ready();
+        self.events.push(Event::NextReady { ready });
+        ready
+    }
+
+    /// # 契約
+    /// - 前: 待っている要求があるか、`until` がある
+    /// - 後: 包んだホストで待ってから、`Await` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.events, self.host
+    fn await_ready(&mut self, until: Option<Instant>) {
+        self.host.await_ready(until);
+        self.events.push(Event::Await { until });
     }
 }
 

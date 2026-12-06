@@ -1,7 +1,7 @@
 //! 記録のテキストの形。
 //!
 //! ```text
-//! sake-trace 3
+//! sake-trace 4
 //! runtime <ランタイムの revision>
 //! image <実行ファイルの SHA-256>
 //! executor <実行器の識別>
@@ -26,7 +26,8 @@
 //! | submit | `submit <要求> <番号> <時刻> read <ファイル> <位置> <長さ>`、`… write <ファイル> <位置> <内容>` |
 //! | cancel | `cancel <要求> <時刻>` |
 //! | poll | `poll <時刻> none`、`poll <時刻> <要求> <番号> done <量> <内容>`、`… failed <番号> <量> <内容>`、`… cancelled <量> <内容>` |
-//! | next-ready | `next-ready none`、`next-ready <時刻>` |
+//! | next-ready | `next-ready none`、`next-ready pending`、`next-ready <時刻>` |
+//! | await | `await none`、`await <時刻>` |
 //! | now・sleep | `now <時刻>`、`sleep <時刻>` |
 //! | wall | `wall <1601 年からの 100 ナノ秒> <UTC から地方時を引いた分>` |
 //! | ran | `ran <命令の数>` |
@@ -49,7 +50,7 @@ use core::fmt::Write as _;
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
 use crate::run::{CodePage, Speakers};
 
 /// 記録をテキストにする。
@@ -230,8 +231,11 @@ pub fn line(event: &Event) -> String {
             outcome(polled.outcome),
             hex(&polled.data)
         ),
-        Event::NextReady { at: None } => "next-ready none".to_owned(),
-        Event::NextReady { at: Some(at) } => format!("next-ready {}", at.nanos()),
+        Event::NextReady { ready: Ready::Idle } => "next-ready none".to_owned(),
+        Event::NextReady { ready: Ready::Pending } => "next-ready pending".to_owned(),
+        Event::NextReady { ready: Ready::At(at) } => format!("next-ready {}", at.nanos()),
+        Event::Await { until: None } => "await none".to_owned(),
+        Event::Await { until: Some(at) } => format!("await {}", at.nanos()),
         Event::Now { at } => format!("now {}", at.nanos()),
         Event::Wall { at } => format!("wall {} {}", at.utc, at.bias),
         Event::Sleep { at } => format!("sleep {}", at.nanos()),
@@ -329,6 +333,33 @@ impl<'a> Words<'a> {
     /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
     fn instant(&mut self) -> Result<Instant, ReplayError> {
         self.u64().map(Instant::from_nanos)
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 語が足りないか、`none` でも数でもなければ誤り
+    /// - 後: `none` なら `None`、数ならナノ秒の時刻
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
+    fn maybe_instant(&mut self) -> Result<Option<Instant>, ReplayError> {
+        match self.word()? {
+            "none" => Ok(None),
+            word => word.parse().map(|nanos| Some(Instant::from_nanos(nanos))).map_err(|_| self.bad("none でも時刻でもない")),
+        }
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 語が足りないか、`none`・`pending`・数のどれでもなければ誤り
+    /// - 後: `none` なら要求が無い、`pending` なら時刻の分からない要求がある、数ならその時刻に終端する
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 知らない語も読み進めたまま
+    fn ready(&mut self) -> Result<Ready, ReplayError> {
+        match self.word()? {
+            "none" => Ok(Ready::Idle),
+            "pending" => Ok(Ready::Pending),
+            word => word.parse().map(|nanos| Ready::At(Instant::from_nanos(nanos))).map_err(|_| self.bad("none でも pending でも時刻でもない")),
+        }
     }
 
     /// # 契約
@@ -606,15 +637,8 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                 Event::Poll { now, finished: Some(Polled { ticket, outcome, data: words.hex()? }) }
             }
         }
-        "next-ready" => {
-            let mut peek = Words { words: words.words.clone(), line };
-            if peek.word()? == "none" {
-                words.word()?;
-                Event::NextReady { at: None }
-            } else {
-                Event::NextReady { at: Some(words.instant()?) }
-            }
-        }
+        "next-ready" => Event::NextReady { ready: words.ready()? },
+        "await" => Event::Await { until: words.maybe_instant()? },
         "input" => Event::Input { now: words.instant()?, event: words.input()? },
         "next-input" => {
             let mut peek = Words { words: words.words.clone(), line };

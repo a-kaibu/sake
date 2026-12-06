@@ -51,6 +51,7 @@ allocloop.1x.optimizing	fallback.cold	26
 allocloop.1x.optimizing	fallback.inside	0
 allocloop.1x.optimizing	fallback.short	0
 allocloop.1x.optimizing	fallback.unplaced	0
+allocloop.1x.optimizing	host.await_ready	0
 allocloop.1x.optimizing	host.begin	1
 allocloop.1x.optimizing	host.cancel	0
 allocloop.1x.optimizing	host.change	0
@@ -75,7 +76,7 @@ allocloop.1x.optimizing	host.sound_bytes	0
 allocloop.1x.optimizing	host.submit	0
 allocloop.1x.optimizing	host.wall	0
 allocloop.1x.optimizing	host.write_bytes	0
-allocloop.1x.optimizing	instructions	9076110
+allocloop.1x.optimizing	instructions	9069604
 allocloop.1x.optimizing	jit.calls	167
 allocloop.1x.optimizing	jit.compiled	723
 allocloop.1x.optimizing	jit.deduped	0
@@ -140,6 +141,7 @@ allocloop.2x.optimizing	fallback.cold	26
 allocloop.2x.optimizing	fallback.inside	0
 allocloop.2x.optimizing	fallback.short	0
 allocloop.2x.optimizing	fallback.unplaced	0
+allocloop.2x.optimizing	host.await_ready	0
 allocloop.2x.optimizing	host.begin	1
 allocloop.2x.optimizing	host.cancel	0
 allocloop.2x.optimizing	host.change	0
@@ -164,7 +166,7 @@ allocloop.2x.optimizing	host.sound_bytes	0
 allocloop.2x.optimizing	host.submit	0
 allocloop.2x.optimizing	host.wall	0
 allocloop.2x.optimizing	host.write_bytes	0
-allocloop.2x.optimizing	instructions	13035188
+allocloop.2x.optimizing	instructions	13023178
 allocloop.2x.optimizing	jit.calls	359
 allocloop.2x.optimizing	jit.compiled	1555
 allocloop.2x.optimizing	jit.deduped	0
@@ -225,6 +227,7 @@ apiloop.1x.optimizing	fallback.cold	26
 apiloop.1x.optimizing	fallback.inside	0
 apiloop.1x.optimizing	fallback.short	0
 apiloop.1x.optimizing	fallback.unplaced	0
+apiloop.1x.optimizing	host.await_ready	0
 apiloop.1x.optimizing	host.begin	1
 apiloop.1x.optimizing	host.cancel	0
 apiloop.1x.optimizing	host.change	0
@@ -249,7 +252,7 @@ apiloop.1x.optimizing	host.sound_bytes	0
 apiloop.1x.optimizing	host.submit	0
 apiloop.1x.optimizing	host.wall	0
 apiloop.1x.optimizing	host.write_bytes	0
-apiloop.1x.optimizing	instructions	5924083
+apiloop.1x.optimizing	instructions	5917062
 apiloop.1x.optimizing	jit.calls	167
 apiloop.1x.optimizing	jit.compiled	335
 apiloop.1x.optimizing	jit.deduped	0
@@ -310,6 +313,7 @@ apiloop.2x.optimizing	fallback.cold	26
 apiloop.2x.optimizing	fallback.inside	0
 apiloop.2x.optimizing	fallback.short	0
 apiloop.2x.optimizing	fallback.unplaced	0
+apiloop.2x.optimizing	host.await_ready	0
 apiloop.2x.optimizing	host.begin	1
 apiloop.2x.optimizing	host.cancel	0
 apiloop.2x.optimizing	host.change	0
@@ -334,7 +338,7 @@ apiloop.2x.optimizing	host.sound_bytes	0
 apiloop.2x.optimizing	host.submit	0
 apiloop.2x.optimizing	host.wall	0
 apiloop.2x.optimizing	host.write_bytes	0
-apiloop.2x.optimizing	instructions	7327065
+apiloop.2x.optimizing	instructions	7313964
 apiloop.2x.optimizing	jit.calls	359
 apiloop.2x.optimizing	jit.compiled	719
 apiloop.2x.optimizing	jit.deduped	0
@@ -412,6 +416,7 @@ audio.optimizing	fallback.cold	718
 audio.optimizing	fallback.inside	0
 audio.optimizing	fallback.short	0
 audio.optimizing	fallback.unplaced	0
+audio.optimizing	host.await_ready	0
 audio.optimizing	host.begin	1
 audio.optimizing	host.cancel	0
 audio.optimizing	host.change	0
@@ -436,7 +441,7 @@ audio.optimizing	host.sound_bytes	5600
 audio.optimizing	host.submit	0
 audio.optimizing	host.wall	0
 audio.optimizing	host.write_bytes	0
-audio.optimizing	instructions	56724388
+audio.optimizing	instructions	56694722
 audio.optimizing	jit.calls	838
 audio.optimizing	jit.compiled	36108
 audio.optimizing	jit.deduped	0
@@ -979,6 +984,7 @@ compute.baseline	fallback.cold	0
 compute.baseline	fallback.inside	0
 compute.baseline	fallback.short	0
 compute.baseline	fallback.unplaced	0
+compute.baseline	host.await_ready	0
 compute.baseline	host.begin	1
 compute.baseline	host.cancel	0
 compute.baseline	host.change	0
@@ -1003,7 +1009,7 @@ compute.baseline	host.sound_bytes	0
 compute.baseline	host.submit	0
 compute.baseline	host.wall	0
 compute.baseline	host.write_bytes	0
-compute.baseline	instructions	1606588212
+compute.baseline	instructions	1606568847
 compute.baseline	jit.calls	490
 compute.baseline	jit.compiled	2664012
 compute.baseline	jit.deduped	0
@@ -1073,6 +1079,7 @@ compute.optimizing	fallback.cold	482
 compute.optimizing	fallback.inside	0
 compute.optimizing	fallback.short	22
 compute.optimizing	fallback.unplaced	0
+compute.optimizing	host.await_ready	0
 compute.optimizing	host.begin	1
 compute.optimizing	host.cancel	0
 compute.optimizing	host.change	0
@@ -1097,7 +1104,7 @@ compute.optimizing	host.sound_bytes	0
 compute.optimizing	host.submit	0
 compute.optimizing	host.wall	0
 compute.optimizing	host.write_bytes	0
-compute.optimizing	instructions	642150573
+compute.optimizing	instructions	642122039
 compute.optimizing	jit.calls	766
 compute.optimizing	jit.compiled	2660946
 compute.optimizing	jit.deduped	0
@@ -1136,6 +1143,7 @@ compute.reference	calls [段] 実行	53
 compute.reference	calls [段] 後始末	1
 compute.reference	calls [段] 起動	1
 compute.reference	exit	42
+compute.reference	host.await_ready	0
 compute.reference	host.begin	1
 compute.reference	host.cancel	0
 compute.reference	host.change	0
@@ -1160,7 +1168,7 @@ compute.reference	host.sound_bytes	0
 compute.reference	host.submit	0
 compute.reference	host.wall	0
 compute.reference	host.write_bytes	0
-compute.reference	instructions	4290766402
+compute.reference	instructions	4290764867
 compute.reference	peak_guest_bytes	1142784
 compute.reference	steps	2664012
 crt.optimizing	alloc_bytes	17629103
@@ -1229,6 +1237,7 @@ crt.optimizing	fallback.cold	2875
 crt.optimizing	fallback.inside	0
 crt.optimizing	fallback.short	1
 crt.optimizing	fallback.unplaced	0
+crt.optimizing	host.await_ready	0
 crt.optimizing	host.begin	1
 crt.optimizing	host.cancel	0
 crt.optimizing	host.change	0
@@ -1253,7 +1262,7 @@ crt.optimizing	host.sound_bytes	0
 crt.optimizing	host.submit	0
 crt.optimizing	host.wall	0
 crt.optimizing	host.write_bytes	0
-crt.optimizing	instructions	650626762
+crt.optimizing	instructions	649938195
 crt.optimizing	jit.calls	20914
 crt.optimizing	jit.compiled	3186021
 crt.optimizing	jit.deduped	0
@@ -1327,6 +1336,7 @@ ddraw.optimizing	fallback.cold	1360
 ddraw.optimizing	fallback.inside	0
 ddraw.optimizing	fallback.short	0
 ddraw.optimizing	fallback.unplaced	0
+ddraw.optimizing	host.await_ready	0
 ddraw.optimizing	host.begin	1
 ddraw.optimizing	host.cancel	0
 ddraw.optimizing	host.change	0
@@ -1351,7 +1361,7 @@ ddraw.optimizing	host.sound_bytes	0
 ddraw.optimizing	host.submit	0
 ddraw.optimizing	host.wall	0
 ddraw.optimizing	host.write_bytes	0
-ddraw.optimizing	instructions	177540068
+ddraw.optimizing	instructions	177490709
 ddraw.optimizing	jit.calls	1413
 ddraw.optimizing	jit.compiled	468912
 ddraw.optimizing	jit.deduped	0
@@ -1421,6 +1431,7 @@ frame.optimizing	fallback.cold	1223
 frame.optimizing	fallback.inside	0
 frame.optimizing	fallback.short	0
 frame.optimizing	fallback.unplaced	0
+frame.optimizing	host.await_ready	0
 frame.optimizing	host.begin	1
 frame.optimizing	host.cancel	0
 frame.optimizing	host.change	0
@@ -1445,7 +1456,7 @@ frame.optimizing	host.sound_bytes	0
 frame.optimizing	host.submit	0
 frame.optimizing	host.wall	0
 frame.optimizing	host.write_bytes	0
-frame.optimizing	instructions	111477035
+frame.optimizing	instructions	111414240
 frame.optimizing	jit.calls	1831
 frame.optimizing	jit.compiled	45931
 frame.optimizing	jit.deduped	0
@@ -1514,6 +1525,7 @@ gdi.optimizing	fallback.cold	721
 gdi.optimizing	fallback.inside	0
 gdi.optimizing	fallback.short	0
 gdi.optimizing	fallback.unplaced	0
+gdi.optimizing	host.await_ready	0
 gdi.optimizing	host.begin	1
 gdi.optimizing	host.cancel	0
 gdi.optimizing	host.change	0
@@ -1538,7 +1550,7 @@ gdi.optimizing	host.sound_bytes	0
 gdi.optimizing	host.submit	0
 gdi.optimizing	host.wall	0
 gdi.optimizing	host.write_bytes	0
-gdi.optimizing	instructions	75998290
+gdi.optimizing	instructions	75935779
 gdi.optimizing	jit.calls	1913
 gdi.optimizing	jit.compiled	36952
 gdi.optimizing	jit.deduped	0
@@ -1619,6 +1631,7 @@ gui.optimizing	fallback.cold	1285
 gui.optimizing	fallback.inside	0
 gui.optimizing	fallback.short	0
 gui.optimizing	fallback.unplaced	0
+gui.optimizing	host.await_ready	0
 gui.optimizing	host.begin	1
 gui.optimizing	host.cancel	0
 gui.optimizing	host.change	0
@@ -1643,7 +1656,7 @@ gui.optimizing	host.sound_bytes	400
 gui.optimizing	host.submit	0
 gui.optimizing	host.wall	0
 gui.optimizing	host.write_bytes	0
-gui.optimizing	instructions	166381964
+gui.optimizing	instructions	166260630
 gui.optimizing	jit.calls	3695
 gui.optimizing	jit.compiled	71889
 gui.optimizing	jit.deduped	0
@@ -1706,6 +1719,7 @@ headless.baseline	fallback.cold	0
 headless.baseline	fallback.inside	0
 headless.baseline	fallback.short	0
 headless.baseline	fallback.unplaced	0
+headless.baseline	host.await_ready	0
 headless.baseline	host.begin	1
 headless.baseline	host.cancel	0
 headless.baseline	host.change	0
@@ -1730,7 +1744,7 @@ headless.baseline	host.sound_bytes	0
 headless.baseline	host.submit	7
 headless.baseline	host.wall	0
 headless.baseline	host.write_bytes	20
-headless.baseline	instructions	723628267
+headless.baseline	instructions	723607727
 headless.baseline	jit.calls	502
 headless.baseline	jit.compiled	992726
 headless.baseline	jit.deduped	0
@@ -1803,6 +1817,7 @@ headless.optimizing	fallback.cold	227
 headless.optimizing	fallback.inside	0
 headless.optimizing	fallback.short	6
 headless.optimizing	fallback.unplaced	0
+headless.optimizing	host.await_ready	0
 headless.optimizing	host.begin	1
 headless.optimizing	host.cancel	0
 headless.optimizing	host.change	0
@@ -1827,7 +1842,7 @@ headless.optimizing	host.sound_bytes	0
 headless.optimizing	host.submit	7
 headless.optimizing	host.wall	0
 headless.optimizing	host.write_bytes	20
-headless.optimizing	instructions	137719949
+headless.optimizing	instructions	137705501
 headless.optimizing	jit.calls	344
 headless.optimizing	jit.compiled	991271
 headless.optimizing	jit.deduped	0
@@ -1900,6 +1915,7 @@ headless.optimizing.chunk16	fallback.cold	227
 headless.optimizing.chunk16	fallback.inside	0
 headless.optimizing.chunk16	fallback.short	6
 headless.optimizing.chunk16	fallback.unplaced	0
+headless.optimizing.chunk16	host.await_ready	0
 headless.optimizing.chunk16	host.begin	1
 headless.optimizing.chunk16	host.cancel	0
 headless.optimizing.chunk16	host.change	0
@@ -1924,7 +1940,7 @@ headless.optimizing.chunk16	host.sound_bytes	0
 headless.optimizing.chunk16	host.submit	9
 headless.optimizing.chunk16	host.wall	0
 headless.optimizing.chunk16	host.write_bytes	24
-headless.optimizing.chunk16	instructions	137722388
+headless.optimizing.chunk16	instructions	137708202
 headless.optimizing.chunk16	jit.calls	344
 headless.optimizing.chunk16	jit.compiled	991271
 headless.optimizing.chunk16	jit.deduped	0
@@ -1971,6 +1987,7 @@ headless.reference	calls [段] 待ち	1
 headless.reference	calls [段] 後始末	1
 headless.reference	calls [段] 起動	1
 headless.reference	exit	42
+headless.reference	host.await_ready	0
 headless.reference	host.begin	1
 headless.reference	host.cancel	0
 headless.reference	host.change	0
@@ -1995,7 +2012,7 @@ headless.reference	host.sound_bytes	0
 headless.reference	host.submit	7
 headless.reference	host.wall	0
 headless.reference	host.write_bytes	20
-headless.reference	instructions	1530959013
+headless.reference	instructions	1530957192
 headless.reference	peak_guest_bytes	2199552
 headless.reference	steps	992726
 heap.optimizing	alloc_bytes	7911194
@@ -2055,6 +2072,7 @@ heap.optimizing	fallback.cold	863
 heap.optimizing	fallback.inside	0
 heap.optimizing	fallback.short	1
 heap.optimizing	fallback.unplaced	0
+heap.optimizing	host.await_ready	0
 heap.optimizing	host.begin	1
 heap.optimizing	host.cancel	0
 heap.optimizing	host.change	0
@@ -2079,7 +2097,7 @@ heap.optimizing	host.sound_bytes	0
 heap.optimizing	host.submit	0
 heap.optimizing	host.wall	0
 heap.optimizing	host.write_bytes	0
-heap.optimizing	instructions	937016717
+heap.optimizing	instructions	934740614
 heap.optimizing	jit.calls	70448
 heap.optimizing	jit.compiled	1677024
 heap.optimizing	jit.deduped	0
@@ -2153,6 +2171,7 @@ input.optimizing	fallback.cold	1471
 input.optimizing	fallback.inside	0
 input.optimizing	fallback.short	0
 input.optimizing	fallback.unplaced	0
+input.optimizing	host.await_ready	0
 input.optimizing	host.begin	1
 input.optimizing	host.cancel	0
 input.optimizing	host.change	0
@@ -2177,7 +2196,7 @@ input.optimizing	host.sound_bytes	0
 input.optimizing	host.submit	0
 input.optimizing	host.wall	0
 input.optimizing	host.write_bytes	0
-input.optimizing	instructions	226924314
+input.optimizing	instructions	226586973
 input.optimizing	jit.calls	10153
 input.optimizing	jit.compiled	190766
 input.optimizing	jit.deduped	0
@@ -2230,6 +2249,7 @@ ramloop.1x.baseline	fallback.cold	0
 ramloop.1x.baseline	fallback.inside	0
 ramloop.1x.baseline	fallback.short	0
 ramloop.1x.baseline	fallback.unplaced	0
+ramloop.1x.baseline	host.await_ready	0
 ramloop.1x.baseline	host.begin	1
 ramloop.1x.baseline	host.cancel	0
 ramloop.1x.baseline	host.change	0
@@ -2254,7 +2274,7 @@ ramloop.1x.baseline	host.sound_bytes	0
 ramloop.1x.baseline	host.submit	0
 ramloop.1x.baseline	host.wall	0
 ramloop.1x.baseline	host.write_bytes	0
-ramloop.1x.baseline	instructions	19990743
+ramloop.1x.baseline	instructions	19988955
 ramloop.1x.baseline	jit.calls	3
 ramloop.1x.baseline	jit.compiled	24579
 ramloop.1x.baseline	jit.deduped	0
@@ -2315,6 +2335,7 @@ ramloop.1x.optimizing	fallback.cold	10
 ramloop.1x.optimizing	fallback.inside	0
 ramloop.1x.optimizing	fallback.short	0
 ramloop.1x.optimizing	fallback.unplaced	0
+ramloop.1x.optimizing	host.await_ready	0
 ramloop.1x.optimizing	host.begin	1
 ramloop.1x.optimizing	host.cancel	0
 ramloop.1x.optimizing	host.change	0
@@ -2339,7 +2360,7 @@ ramloop.1x.optimizing	host.sound_bytes	0
 ramloop.1x.optimizing	host.submit	0
 ramloop.1x.optimizing	host.wall	0
 ramloop.1x.optimizing	host.write_bytes	0
-ramloop.1x.optimizing	instructions	7063704
+ramloop.1x.optimizing	instructions	7062027
 ramloop.1x.optimizing	jit.calls	1
 ramloop.1x.optimizing	jit.compiled	24522
 ramloop.1x.optimizing	jit.deduped	0
@@ -2392,6 +2413,7 @@ ramloop.2x.baseline	fallback.cold	0
 ramloop.2x.baseline	fallback.inside	0
 ramloop.2x.baseline	fallback.short	0
 ramloop.2x.baseline	fallback.unplaced	0
+ramloop.2x.baseline	host.await_ready	0
 ramloop.2x.baseline	host.begin	1
 ramloop.2x.baseline	host.cancel	0
 ramloop.2x.baseline	host.change	0
@@ -2416,7 +2438,7 @@ ramloop.2x.baseline	host.sound_bytes	0
 ramloop.2x.baseline	host.submit	0
 ramloop.2x.baseline	host.wall	0
 ramloop.2x.baseline	host.write_bytes	0
-ramloop.2x.baseline	instructions	34752808
+ramloop.2x.baseline	instructions	34751020
 ramloop.2x.baseline	jit.calls	3
 ramloop.2x.baseline	jit.compiled	49155
 ramloop.2x.baseline	jit.deduped	0
@@ -2477,6 +2499,7 @@ ramloop.2x.optimizing	fallback.cold	10
 ramloop.2x.optimizing	fallback.inside	0
 ramloop.2x.optimizing	fallback.short	0
 ramloop.2x.optimizing	fallback.unplaced	0
+ramloop.2x.optimizing	host.await_ready	0
 ramloop.2x.optimizing	host.begin	1
 ramloop.2x.optimizing	host.cancel	0
 ramloop.2x.optimizing	host.change	0
@@ -2501,7 +2524,7 @@ ramloop.2x.optimizing	host.sound_bytes	0
 ramloop.2x.optimizing	host.submit	0
 ramloop.2x.optimizing	host.wall	0
 ramloop.2x.optimizing	host.write_bytes	0
-ramloop.2x.optimizing	instructions	10025150
+ramloop.2x.optimizing	instructions	10023473
 ramloop.2x.optimizing	jit.calls	1
 ramloop.2x.optimizing	jit.compiled	49098
 ramloop.2x.optimizing	jit.deduped	0
@@ -2574,6 +2597,7 @@ window.optimizing	fallback.cold	1020
 window.optimizing	fallback.inside	0
 window.optimizing	fallback.short	0
 window.optimizing	fallback.unplaced	0
+window.optimizing	host.await_ready	0
 window.optimizing	host.begin	1
 window.optimizing	host.cancel	0
 window.optimizing	host.change	0
@@ -2598,7 +2622,7 @@ window.optimizing	host.sound_bytes	0
 window.optimizing	host.submit	0
 window.optimizing	host.wall	0
 window.optimizing	host.write_bytes	0
-window.optimizing	instructions	100266414
+window.optimizing	instructions	100236689
 window.optimizing	jit.calls	847
 window.optimizing	jit.compiled	25225
 window.optimizing	jit.deduped	0
@@ -2646,6 +2670,7 @@ write.full.chunk4k	fallback.cold	5
 write.full.chunk4k	fallback.inside	0
 write.full.chunk4k	fallback.short	0
 write.full.chunk4k	fallback.unplaced	0
+write.full.chunk4k	host.await_ready	0
 write.full.chunk4k	host.begin	1
 write.full.chunk4k	host.cancel	0
 write.full.chunk4k	host.change	0
@@ -2670,7 +2695,7 @@ write.full.chunk4k	host.sound_bytes	0
 write.full.chunk4k	host.submit	256
 write.full.chunk4k	host.wall	0
 write.full.chunk4k	host.write_bytes	134742016
-write.full.chunk4k	instructions	7116832
+write.full.chunk4k	instructions	7114758
 write.full.chunk4k	jit.calls	0
 write.full.chunk4k	jit.compiled	0
 write.full.chunk4k	jit.deduped	0
@@ -2718,6 +2743,7 @@ write.full.whole	fallback.cold	5
 write.full.whole	fallback.inside	0
 write.full.whole	fallback.short	0
 write.full.whole	fallback.unplaced	0
+write.full.whole	host.await_ready	0
 write.full.whole	host.begin	1
 write.full.whole	host.cancel	0
 write.full.whole	host.change	0
@@ -2742,7 +2768,7 @@ write.full.whole	host.sound_bytes	0
 write.full.whole	host.submit	1
 write.full.whole	host.wall	0
 write.full.whole	host.write_bytes	1048576
-write.full.whole	instructions	6945957
+write.full.whole	instructions	6944401
 write.full.whole	jit.calls	0
 write.full.whole	jit.compiled	0
 write.full.whole	jit.deduped	0
@@ -2790,6 +2816,7 @@ write.quarter.chunk4k	fallback.cold	5
 write.quarter.chunk4k	fallback.inside	0
 write.quarter.chunk4k	fallback.short	0
 write.quarter.chunk4k	fallback.unplaced	0
+write.quarter.chunk4k	host.await_ready	0
 write.quarter.chunk4k	host.begin	1
 write.quarter.chunk4k	host.cancel	0
 write.quarter.chunk4k	host.change	0
@@ -2814,7 +2841,7 @@ write.quarter.chunk4k	host.sound_bytes	0
 write.quarter.chunk4k	host.submit	64
 write.quarter.chunk4k	host.wall	0
 write.quarter.chunk4k	host.write_bytes	8519680
-write.quarter.chunk4k	instructions	4887112
+write.quarter.chunk4k	instructions	4885423
 write.quarter.chunk4k	jit.calls	0
 write.quarter.chunk4k	jit.compiled	0
 write.quarter.chunk4k	jit.deduped	0
@@ -2862,6 +2889,7 @@ write.quarter.whole	fallback.cold	5
 write.quarter.whole	fallback.inside	0
 write.quarter.whole	fallback.short	0
 write.quarter.whole	fallback.unplaced	0
+write.quarter.whole	host.await_ready	0
 write.quarter.whole	host.begin	1
 write.quarter.whole	host.cancel	0
 write.quarter.whole	host.change	0
@@ -2886,7 +2914,7 @@ write.quarter.whole	host.sound_bytes	0
 write.quarter.whole	host.submit	1
 write.quarter.whole	host.wall	0
 write.quarter.whole	host.write_bytes	262144
-write.quarter.whole	instructions	5050655
+write.quarter.whole	instructions	5049092
 write.quarter.whole	jit.calls	0
 write.quarter.whole	jit.compiled	0
 write.quarter.whole	jit.deduped	0
@@ -2955,6 +2983,7 @@ writeloop.1x.optimizing	fallback.cold	34
 writeloop.1x.optimizing	fallback.inside	0
 writeloop.1x.optimizing	fallback.short	0
 writeloop.1x.optimizing	fallback.unplaced	0
+writeloop.1x.optimizing	host.await_ready	0
 writeloop.1x.optimizing	host.begin	1
 writeloop.1x.optimizing	host.cancel	0
 writeloop.1x.optimizing	host.change	0
@@ -2979,7 +3008,7 @@ writeloop.1x.optimizing	host.sound_bytes	0
 writeloop.1x.optimizing	host.submit	64
 writeloop.1x.optimizing	host.wall	0
 writeloop.1x.optimizing	host.write_bytes	1024
-writeloop.1x.optimizing	instructions	11042785
+writeloop.1x.optimizing	instructions	11036837
 writeloop.1x.optimizing	jit.calls	223
 writeloop.1x.optimizing	jit.compiled	1168
 writeloop.1x.optimizing	jit.deduped	0
@@ -3048,6 +3077,7 @@ writeloop.2x.optimizing	fallback.cold	34
 writeloop.2x.optimizing	fallback.inside	0
 writeloop.2x.optimizing	fallback.short	0
 writeloop.2x.optimizing	fallback.unplaced	0
+writeloop.2x.optimizing	host.await_ready	0
 writeloop.2x.optimizing	host.begin	1
 writeloop.2x.optimizing	host.cancel	0
 writeloop.2x.optimizing	host.change	0
@@ -3072,7 +3102,7 @@ writeloop.2x.optimizing	host.sound_bytes	0
 writeloop.2x.optimizing	host.submit	128
 writeloop.2x.optimizing	host.wall	0
 writeloop.2x.optimizing	host.write_bytes	2048
-writeloop.2x.optimizing	instructions	15647815
+writeloop.2x.optimizing	instructions	15636625
 writeloop.2x.optimizing	jit.calls	479
 writeloop.2x.optimizing	jit.compiled	2512
 writeloop.2x.optimizing	jit.deduped	0
