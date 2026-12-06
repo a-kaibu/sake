@@ -31,3 +31,12 @@ GetObjectType@4
 CreatePen@12
 CreatePenIndirect@4
 CreateFontIndirectA@4
+CreateBrushIndirect@4
+UnrealizeObject@4
+SetBkColor@8
+SetBkMode@8
+SetTextColor@8
+SetBrushOrgEx@16
+GetBrushOrgEx@8
+MoveToEx@16
+GetCurrentPositionEx@8

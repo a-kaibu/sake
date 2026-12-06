@@ -480,4 +480,10 @@ mod translated_api {
     fn the_findres_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::FINDRES, sake_testkit::FINDRES_EXIT, sake_testkit::FINDRES_GOLDEN, CodePage::Western);
     }
+
+    /// DC の状態と色の関数 (1252 の設定)
+    #[test]
+    fn the_dcstate_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DCSTATE, sake_testkit::DCSTATE_EXIT, sake_testkit::DCSTATE_GOLDEN, CodePage::Western);
+    }
 }

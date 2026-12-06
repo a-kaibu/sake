@@ -1042,3 +1042,9 @@ pub const FINDRES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/findres.exe
 pub const FINDRES_GOLDEN: &[u8] = include_bytes!("../../../guest/findres.golden");
 /// `guest/findres.c` の終了コード。
 pub const FINDRES_EXIT: u32 = 42;
+/// DC の状態と色の縦断シナリオのゲスト (`guest/dcstate.c`)。
+pub const DCSTATE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dcstate.exe"));
+/// `guest/dcstate.c` を Windows 実機で動かしたときの標準出力。
+pub const DCSTATE_GOLDEN: &[u8] = include_bytes!("../../../guest/dcstate.golden");
+/// `guest/dcstate.c` の終了コード。
+pub const DCSTATE_EXIT: u32 = 42;

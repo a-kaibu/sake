@@ -327,6 +327,8 @@ sake::curdir curdir::any_working_host_matches_windows
 sake::curdir curdir::the_default_host_matches_windows
 sake::cursor cursor::any_working_host_matches_windows
 sake::cursor cursor::the_default_host_matches_windows
+sake::dcstate dcstate::any_working_host_matches_windows
+sake::dcstate dcstate::the_default_host_matches_windows
 sake::ddraw ddraw::fills_change_only_the_rectangle
 sake::ddraw ddraw::high_bits_are_found_only_in_the_rectangle
 sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes
@@ -676,6 +678,7 @@ sake::translated_api translated_api::the_compcheck_scenario_translated_matches_w
 sake::translated_api translated_api::the_ctype_scenario_translated_matches_windows
 sake::translated_api translated_api::the_curdir_scenario_translated_matches_windows
 sake::translated_api translated_api::the_cursor_scenario_translated_matches_windows
+sake::translated_api translated_api::the_dcstate_scenario_translated_matches_windows
 sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devbitmap_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devcaps_scenario_translated_matches_windows

@@ -105,3 +105,4 @@ DeleteMenu@12
 RegisterClipboardFormatA@4
 EnumWindows@8
 GetWindowThreadProcessId@8
+GetSysColor@4
