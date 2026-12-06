@@ -41,9 +41,12 @@ mod muldiv {
         if c == 0 {
             return -1;
         }
-        let (product, divisor) = (i128::from(a) * i128::from(b), i128::from(c));
-        let magnitude = (product.abs() * 2 + divisor.abs()) / (divisor.abs() * 2);
-        let signed = if (product < 0) != (divisor < 0) { -magnitude } else { magnitude };
+        // i128 には 32 ビットの数の積と、その 2 倍が収まる。
+        let (product, divisor) = (i128::from(a).wrapping_mul(i128::from(b)), i128::from(c));
+        let Some(magnitude) = product.abs().wrapping_mul(2).wrapping_add(divisor.abs()).checked_div(divisor.abs().wrapping_mul(2)) else {
+            return -1;
+        };
+        let signed = if (product < 0) != (divisor < 0) { magnitude.wrapping_neg() } else { magnitude };
         i32::try_from(signed).ok().filter(|value| *value != i32::MIN).unwrap_or(-1)
     }
 
