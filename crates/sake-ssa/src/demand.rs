@@ -143,7 +143,7 @@ pub fn demand(block: &Block, roots: impl Iterator<Item = (Value, u32)>) -> Vec<u
                         Some(by) => (bits << (by & 31), ALL),
                         None => (ALL, ALL),
                     },
-                    Bin::Sar | Bin::Eq | Bin::Ult | Bin::Slt | Bin::MulHigh => (ALL, ALL),
+                    Bin::Sar | Bin::Eq | Bin::Ult | Bin::Slt | Bin::MulHigh | Bin::MulHighU => (ALL, ALL),
                 };
                 add(&mut need, a, to_a);
                 add(&mut need, b, to_b);

@@ -167,6 +167,8 @@ sake-ssa::ssa missed::flags_that_later_instructions_overwrite_cost_nothing
 sake-ssa::ssa missed::only_the_last_logic_flags_reach_the_end
 sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write
 sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch
+sake-ssa::ssa smt::a_negated_sign_bit_is_an_arithmetic_shift
+sake-ssa::ssa smt::constant_divisions_become_multiplications
 sake-ssa::ssa smt::dedupe_loads_is_equivalent_on_stack_blocks
 sake-ssa::ssa smt::outcome_finds_a_wrong_transformation
 sake-ssa::ssa smt::shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows
@@ -232,6 +234,7 @@ sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_t
 sake-wasm::differential tier::a_loop_that_swaps_registers_starts_each_round_with_the_swapped_values
 sake-wasm::differential tier::a_loop_to_its_own_start_runs_many_rounds_in_one_call
 sake-wasm::differential tier::an_exit_writes_back_what_the_loop_changed
+sake-wasm::differential tier::constant_divisions_in_optimized_blocks_match_the_reference
 sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::directly_optimized_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential tier::divisions_in_optimized_blocks_match_the_reference

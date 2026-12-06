@@ -9,8 +9,11 @@ use core::hash::{Hash, Hasher};
 
 use crate::ir::{Bin, Block, Effect, Node, Step, Un, Value, Wide};
 
+mod divide;
 #[cfg(test)]
 mod tests;
+
+pub use divide::{UnsignedMagic, signed_magic, unsigned_magic};
 
 /// 簡約したブロック。約束の成り立たないブロックは、そのまま返す。
 ///
@@ -235,6 +238,12 @@ impl Table {
     fn bin(&mut self, op: Bin, a: Value, b: Value) -> Value {
         // 定数を右へ寄せる (共有と恒等式のため)。
         let (a, b) = if op.commutes() && self.constant(a).is_some() && self.constant(b).is_none() { (b, a) } else { (a, b) };
+        if op == Bin::Sub
+            && self.constant(a) == Some(0)
+            && let Some(value) = self.negated_sign(b)
+        {
+            return value;
+        }
         match (self.constant(a), self.constant(b)) {
             (Some(x), Some(y)) => return self.add(Node::Const(op.apply(x, y))),
             (None, Some(k)) => {
@@ -249,7 +258,7 @@ impl Table {
                 Bin::And | Bin::Or => return a,
                 Bin::Sub | Bin::Xor | Bin::Ult | Bin::Slt => return self.add(Node::Const(0)),
                 Bin::Eq => return self.add(Node::Const(1)),
-                Bin::Add | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Mul | Bin::MulHigh => {}
+                Bin::Add | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Mul | Bin::MulHigh | Bin::MulHighU => {}
             }
         }
         self.add(Node::Bin(op, a, b))
@@ -269,7 +278,7 @@ impl Table {
             (Bin::And, u32::MAX) => Some(a),
             (Bin::And, 0) => Some(self.add(Node::Const(0))),
             (Bin::Or, u32::MAX) => Some(self.add(Node::Const(u32::MAX))),
-            (Bin::Ult, 0) | (Bin::Mul | Bin::MulHigh, 0) => Some(self.add(Node::Const(0))),
+            (Bin::Ult, 0) | (Bin::Mul | Bin::MulHigh | Bin::MulHighU, 0) => Some(self.add(Node::Const(0))),
             (Bin::Mul, 1) => Some(a),
             (Bin::And, k) => self.mask(a, k),
             (Bin::Shr, k) => self.unshift(a, k % 32).or_else(|| self.drop_shifted_out(a, k % 32)),
@@ -362,12 +371,27 @@ impl Table {
         Some(self.bin(Bin::Shr, narrowed, by))
     }
 
+    /// `0 - (x >> 31)` (論理シフトで取り出した符号のビットの符号を反す。CDQ の EDX) は `x` の 31 の算術シフト。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `b` が 31 (32 で割った余り) の論理シフトでなければ `None`
+    /// - 後: `0 - b` と同じ値: `b` が `x >> 31` (論理シフト) なら `x` を 31 だけ算術シフトした値 @test(a_negated_sign_bit_is_an_arithmetic_shift)
+    /// - 変える: self.nodes, self.seen
+    fn negated_sign(&mut self, b: Value) -> Option<Value> {
+        let Node::Bin(Bin::Shr, x, by) = self.node(b)? else { return None };
+        if self.constant(by)? % 32 != 31 {
+            return None;
+        }
+        Some(self.bin(Bin::Sar, x, by))
+    }
+
     /// 値が立てうるビット (分からなければ `None`)。
     ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: 分からなければ `None`
-    /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較と商の溢れは 1、0 のビットの数は 0x3F、`|`・`^` と選びは両方の和、定数での論理シフトはシフトしたビット)
+    /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較と商の溢れは 1、0 のビットの数は 0x3F、`|`・`^` と選びは両方の和、定数での論理シフトはシフトしたビット (シフトする値が分からなければ全てのビットをシフトしたもの))
     fn reach(&self, a: Value) -> Option<u32> {
         match self.node(a)? {
             Node::Const(k) => Some(k),
@@ -381,9 +405,9 @@ impl Table {
             Node::Bin(Bin::Or | Bin::Xor, x, y) => Some(self.reach(x)? | self.reach(y)?),
             Node::Select(_, x, y) => Some(self.reach(x)? | self.reach(y)?),
             // シフトの量は 32 で割った余り (Wasm と同じ)。
-            Node::Bin(Bin::Shl, x, by) => Some(self.reach(x)?.wrapping_shl(self.constant(by)?)),
-            Node::Bin(Bin::Shr, x, by) => Some(self.reach(x)?.wrapping_shr(self.constant(by)?)),
-            Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh, _, _) | Node::Wide(Wide::DivU | Wide::RemU | Wide::DivS | Wide::RemS, ..) => None,
+            Node::Bin(Bin::Shl, x, by) => Some(self.reach(x).unwrap_or(u32::MAX).wrapping_shl(self.constant(by)?)),
+            Node::Bin(Bin::Shr, x, by) => Some(self.reach(x).unwrap_or(u32::MAX).wrapping_shr(self.constant(by)?)),
+            Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh | Bin::MulHighU, _, _) | Node::Wide(Wide::DivU | Wide::RemU | Wide::DivS | Wide::RemS, ..) => None,
         }
     }
 
@@ -400,12 +424,15 @@ impl Table {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: `hi:lo` を `divisor` で割る演算 `op` と同じ値の番号。全てが定数なら畳む @test(simplify_is_equivalent_on_random_blocks)
+    /// - 後: `hi:lo` を `divisor` で割る演算 `op` と同じ値の番号。全てが定数なら畳み、被除数が 32 ビットに収まり除数が定数なら掛け算とシフトにする @test(simplify_is_equivalent_on_random_blocks) @test(constant_divisions_become_multiplications)
     /// - 変える: self.nodes, self.seen
     fn wide(&mut self, op: Wide, hi: Value, lo: Value, divisor: Value) -> Value {
         match (self.constant(hi), self.constant(lo), self.constant(divisor)) {
             (Some(h), Some(l), Some(d)) => self.add(Node::Const(op.apply(h, l, d))),
-            _unknown => self.add(Node::Wide(op, hi, lo, divisor)),
+            _unknown => match self.divide_by_constant(op, hi, lo, divisor) {
+                Some(value) => value,
+                None => self.add(Node::Wide(op, hi, lo, divisor)),
+            },
         }
     }
 

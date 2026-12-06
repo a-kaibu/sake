@@ -206,6 +206,7 @@ pub(crate) const fn bin(op: Bin) -> &'static [Instruction<'static>] {
         Bin::Slt => &[Instruction::I32LtS],
         Bin::Mul => &[Instruction::I32Mul],
         Bin::MulHigh => &[Instruction::I64Mul, Instruction::I64Const(32), Instruction::I64ShrS, Instruction::I32WrapI64],
+        Bin::MulHighU => &[Instruction::I64Mul, Instruction::I64Const(32), Instruction::I64ShrU, Instruction::I32WrapI64],
     }
 }
 
@@ -217,6 +218,7 @@ pub(crate) const fn bin(op: Bin) -> &'static [Instruction<'static>] {
 pub(crate) const fn widen(op: Bin) -> &'static [Instruction<'static>] {
     match op {
         Bin::MulHigh => &[Instruction::I64ExtendI32S],
+        Bin::MulHighU => &[Instruction::I64ExtendI32U],
         Bin::Add | Bin::Sub | Bin::And | Bin::Or | Bin::Xor | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Eq | Bin::Ult | Bin::Slt | Bin::Mul => &[],
     }
 }
