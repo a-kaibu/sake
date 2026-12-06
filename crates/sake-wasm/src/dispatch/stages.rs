@@ -57,26 +57,10 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
 /// - 後: `eip` から持ち上げ、簡約と重複ロードの削減をして最適化の段で訳したブロック。持ち上げる命令が無ければ Unlifted、module を作れなければ Unemitted。段ごとに計測器の枠に入る。重複ロードの削減が読み出しを除いたら `stats.deduped` を一つ足す (そのときだけ簡約し直す)
 /// - 変える: bus, meter, stats.deduped
 pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, head: &Head, stats: &mut Stats, meter: &mut R) -> Lifted {
-    let open = meter.enter(Frame::Phase(Phase::Lift));
-    let lifted = sake_ssa::lift::lift(bus, eip, gate);
-    meter.leave(open);
-    let open = meter.enter(Frame::Phase(Phase::Simplify));
-    let simple = sake_ssa::simplify::simplify(&lifted);
-    meter.leave(open);
-    let open = meter.enter(Frame::Phase(Phase::Dedupe));
-    let deduped = sake_ssa::dedupe::dedupe_loads_changed(&simple);
-    meter.leave(open);
-    // 除いた読み出しが無ければ、簡約し直さず、無変更のブロックも複製しない。
-    let lifted = match deduped {
-        Some(deduped) => {
-            stats.deduped = stats.deduped.saturating_add(1);
-            let open = meter.enter(Frame::Phase(Phase::Simplify));
-            let again = sake_ssa::simplify::simplify(&deduped);
-            meter.leave(open);
-            again
-        }
-        None => simple,
-    };
+    let crate::tier::Prepared { block: lifted, deduped } = crate::tier::prepare(bus, eip, gate, meter);
+    if deduped {
+        stats.deduped = stats.deduped.saturating_add(1);
+    }
     if lifted.steps.is_empty() {
         return Lifted::Unlifted;
     }

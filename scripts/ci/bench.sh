@@ -60,7 +60,9 @@ trap 'rm -f "$broken" "$budget" "$counts"' EXIT
 for change in \
     'headless.optimizing allocs -1' \
     'headless.optimizing jit.translated +1' \
-    'headless.optimizing instructions *0.9'; do
+    'headless.optimizing instructions *0.9' \
+    'codegen.cmp-jb path.total -1' \
+    'codegen.ram-loop ssa.flags +1'; do
     python3 -I - docs/perf-counts.tsv "$counts" "$change" <<'PY'
 import sys
 source, out, change = sys.argv[1:]
@@ -78,9 +80,22 @@ if not found:
     sys.exit(f"{scenario} の {name} が表に無い")
 open(out, "w", encoding="utf-8").writelines(lines)
 PY
-    if target/release/sake-bench --table "$counts" --only headless.optimizing > /dev/null 2>&1; then
+    if target/release/sake-bench --table "$counts" --only "${change%% *}" > /dev/null 2>&1; then
         echo "数を変えた写し ($change) を数のゲートが通した (ゲートが効いていない)" >&2
         exit 1
     fi
     echo "ok        数を変えた写し ($change) を数のゲートが拒んだ"
 done
+
+# 生成物の一覧の効き目: docs/codegen の一覧を一行変えると落ちなければならない (数が同じでも、生成物の違いで落ちる)。
+listing=docs/codegen/cmp-jb.txt
+saved="$(mktemp)"
+trap 'rm -f "$broken" "$budget" "$counts"; cp "$saved" "$listing"; rm -f "$saved"' EXIT
+cp "$listing" "$saved"
+sed -i '0,/I32Sub/s//I32Add/' "$listing"
+if target/release/sake-bench --no-instructions --only codegen.cmp-jb > /dev/null 2>&1; then
+    echo "生成物の一覧を変えた写しを数のゲートが通した (一覧の照合が効いていない)" >&2
+    exit 1
+fi
+cp "$saved" "$listing"
+echo "ok        生成物の一覧を変えた写しを数のゲートが拒んだ"

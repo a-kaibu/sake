@@ -437,9 +437,11 @@ dependencies = [
  "sake-harness",
  "sake-meter",
  "sake-prof",
+ "sake-ssa",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
+ "wasmparser 0.263.0",
 ]
 
 [[package]]

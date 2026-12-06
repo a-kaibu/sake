@@ -14,9 +14,11 @@ sake.workspace = true
 sake-harness.workspace = true
 sake-meter.workspace = true
 sake-prof.workspace = true
+sake-ssa.workspace = true
 sake-testkit.workspace = true
 sake-wasm.workspace = true
 sake-wasmi.workspace = true
+wasmparser.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

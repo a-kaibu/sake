@@ -1,0 +1,278 @@
+# cmp-jbe — cmp ecx, edx; jbe: CF と ZF を読む条件分岐
+# bytes: 39 d1 76 10
+# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+
+## Guest SSA
+main  v0 = in Eax
+main  v1 = in Ecx
+main  v2 = in Edx
+main  v3 = in Ebx
+main  v4 = in Esp
+main  v5 = in Ebp
+main  v6 = in Esi
+main  v7 = in Edi
+flags v8 = in flags
+main  v9 = 0x0
+main  v10 = Sub v1 v2
+main  v11 = Ult v1 v2
+flags v12 = Xor v1 v2
+flags v13 = Xor v1 v10
+flags v14 = And v12 v13
+flags v15 = Xor v12 v10
+flags v16 = 0x4
+flags v17 = Shr v15 v16
+flags v18 = 0x1
+flags v19 = And v17 v18
+flags v20 = 0x1f
+flags v21 = Shr v14 v20
+flags v22 = And v21 v18
+flags v23 = Shr v10 v20
+flags v24 = And v23 v18
+main  v25 = Eq v10 v9
+flags v26 = 0xff
+flags v27 = And v10 v26
+flags v28 = 0xf0
+flags v29 = And v10 v28
+flags v30 = Shr v29 v16
+flags v31 = Xor v27 v30
+flags v32 = 0x2
+flags v33 = Shr v31 v32
+flags v34 = Xor v31 v33
+flags v35 = Shr v34 v18
+flags v36 = Xor v34 v35
+flags v37 = And v36 v18
+flags v38 = Xor v37 v18
+flags v39 = Shl v38 v32
+flags v40 = Or v11 v39
+flags v41 = Shl v19 v16
+flags v42 = Or v40 v41
+flags v43 = 0x6
+flags v44 = Shl v25 v43
+flags v45 = Or v42 v44
+flags v46 = 0x7
+flags v47 = Shl v24 v46
+flags v48 = Or v45 v47
+flags v49 = 0xb
+flags v50 = Shl v22 v49
+flags v51 = Or v48 v50
+flags v52 = 0xfffff72a
+flags v53 = And v8 v52
+flags v54 = Or v53 v51
+exit  v55 = 0x1002
+main  v56 = Or v11 v25
+main  v57 = 0x1014
+main  v58 = 0x1004
+main  v59 = select v56 ? v57 : v58
+step 0 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v54 eip v55
+step 1 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v54 eip v59
+stop Branch, end 0x1004
+
+## Wasm (> は抜け道を通らない筋)
+> I32Const { value: 0 }
+> I32Const { value: 4096 }
+> I32Store m0+96
+> I32Const { value: 0 }
+> I32Load m0+0
+> LocalSet { local_index: 2 }
+> I32Const { value: 0 }
+> I32Load m0+4
+> LocalSet { local_index: 3 }
+> I32Const { value: 0 }
+> I32Load m0+8
+> LocalSet { local_index: 4 }
+> I32Const { value: 0 }
+> I32Load m0+12
+> LocalSet { local_index: 5 }
+> I32Const { value: 0 }
+> I32Load m0+16
+> LocalSet { local_index: 6 }
+> I32Const { value: 0 }
+> I32Load m0+20
+> LocalSet { local_index: 7 }
+> I32Const { value: 0 }
+> I32Load m0+24
+> LocalSet { local_index: 8 }
+> I32Const { value: 0 }
+> I32Load m0+28
+> LocalSet { local_index: 9 }
+> I32Const { value: 0 }
+> I32Load m0+36
+> LocalSet { local_index: 10 }
+> LocalGet { local_index: 10 }
+> I32Const { value: 256 }
+> I32And
+> If { blockty: Empty }
+    I32Const { value: 0 }
+    LocalGet { local_index: 10 }
+    I32Store m0+36
+    I32Const { value: 0 }
+    I32Const { value: 4096 }
+    I32Store m0+32
+    I32Const { value: 0 }
+    I32Const { value: 0 }
+    I64Load m0+112
+    LocalGet { local_index: 1 }
+    I64Const { value: 0 }
+    I64Add
+    I64Add
+    I64Store m0+112
+    I32Const { value: 4 }
+    Return
+  End
+> Block { blockty: Empty }
+>   Loop { blockty: Empty }
+>     LocalGet { local_index: 0 }
+>     LocalGet { local_index: 1 }
+>     I64Sub
+>     I64Const { value: 2 }
+>     I64LtU
+>     BrIf { relative_depth: 1 }
+>     LocalGet { local_index: 3 }
+>     LocalGet { local_index: 4 }
+>     I32Sub
+>     LocalSet { local_index: 21 }
+>     LocalGet { local_index: 3 }
+>     LocalGet { local_index: 4 }
+>     I32LtU
+>     LocalSet { local_index: 22 }
+>     LocalGet { local_index: 3 }
+>     LocalGet { local_index: 4 }
+>     I32Xor
+>     LocalSet { local_index: 23 }
+>     LocalGet { local_index: 21 }
+>     I32Const { value: 0 }
+>     I32Eq
+>     LocalSet { local_index: 36 }
+>     LocalGet { local_index: 21 }
+>     I32Const { value: 255 }
+>     I32And
+>     LocalGet { local_index: 21 }
+>     I32Const { value: 240 }
+>     I32And
+>     I32Const { value: 4 }
+>     I32ShrU
+>     I32Xor
+>     LocalSet { local_index: 42 }
+>     LocalGet { local_index: 42 }
+>     LocalGet { local_index: 42 }
+>     I32Const { value: 2 }
+>     I32ShrU
+>     I32Xor
+>     LocalSet { local_index: 45 }
+>     LocalGet { local_index: 10 }
+>     I32Const { value: -2262 }
+>     I32And
+>     LocalGet { local_index: 22 }
+>     LocalGet { local_index: 45 }
+>     LocalGet { local_index: 45 }
+>     I32Const { value: 1 }
+>     I32ShrU
+>     I32Xor
+>     I32Const { value: 1 }
+>     I32And
+>     I32Const { value: 1 }
+>     I32Xor
+>     I32Const { value: 2 }
+>     I32Shl
+>     I32Or
+>     LocalGet { local_index: 23 }
+>     LocalGet { local_index: 21 }
+>     I32Xor
+>     I32Const { value: 4 }
+>     I32ShrU
+>     I32Const { value: 1 }
+>     I32And
+>     I32Const { value: 4 }
+>     I32Shl
+>     I32Or
+>     LocalGet { local_index: 36 }
+>     I32Const { value: 6 }
+>     I32Shl
+>     I32Or
+>     LocalGet { local_index: 21 }
+>     I32Const { value: 31 }
+>     I32ShrU
+>     I32Const { value: 1 }
+>     I32And
+>     I32Const { value: 7 }
+>     I32Shl
+>     I32Or
+>     LocalGet { local_index: 23 }
+>     LocalGet { local_index: 3 }
+>     LocalGet { local_index: 21 }
+>     I32Xor
+>     I32And
+>     I32Const { value: 31 }
+>     I32ShrU
+>     I32Const { value: 1 }
+>     I32And
+>     I32Const { value: 11 }
+>     I32Shl
+>     I32Or
+>     I32Or
+>     LocalSet { local_index: 65 }
+>     I32Const { value: 4116 }
+>     I32Const { value: 4100 }
+>     LocalGet { local_index: 22 }
+>     LocalGet { local_index: 36 }
+>     I32Or
+>     Select
+>     LocalSet { local_index: 70 }
+>     LocalGet { local_index: 70 }
+>     I32Const { value: 4096 }
+>     I32Eq
+>     LocalGet { local_index: 0 }
+>     LocalGet { local_index: 1 }
+>     I64Const { value: 2 }
+>     I64Add
+>     I64GtU
+>     I32And
+>     If { blockty: Empty }
+        LocalGet { local_index: 65 }
+        LocalSet { local_index: 10 }
+        LocalGet { local_index: 1 }
+        I64Const { value: 2 }
+        I64Add
+        LocalSet { local_index: 1 }
+        Br { relative_depth: 1 }
+      End
+>     I32Const { value: 0 }
+>     LocalGet { local_index: 65 }
+>     I32Store m0+36
+>     I32Const { value: 0 }
+>     LocalGet { local_index: 70 }
+>     I32Store m0+32
+>     I32Const { value: 0 }
+>     I32Const { value: 0 }
+>     I64Load m0+112
+>     LocalGet { local_index: 1 }
+>     I64Const { value: 2 }
+>     I64Add
+>     I64Add
+>     I64Store m0+112
+>     LocalGet { local_index: 0 }
+>     LocalGet { local_index: 1 }
+>     I64Const { value: 2 }
+>     I64Add
+>     I64Sub
+>     LocalGet { local_index: 70 }
+>     ReturnCall { function_index: 2 }
+    End
+  End
+  I32Const { value: 0 }
+  LocalGet { local_index: 10 }
+  I32Store m0+36
+  I32Const { value: 0 }
+  I32Const { value: 4096 }
+  I32Store m0+32
+  I32Const { value: 0 }
+  I32Const { value: 0 }
+  I64Load m0+112
+  LocalGet { local_index: 1 }
+  I64Const { value: 0 }
+  I64Add
+  I64Add
+  I64Store m0+112
+  I32Const { value: 5 }
+  Return
+  End
