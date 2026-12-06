@@ -6,11 +6,21 @@
  * 答え、最後のエラー、書き換わった最後のバイトまでの 4 バイトずつを書く。構造体の操作は cbSize を正しく入れたもの、
  * 0 のもの、uiParam の違うもの、出力先が NULL のものも呼ぶ。
  *
+ * 最初の SystemParametersInfoA の前に、吉里吉里2 と同じ順に GetKeyboardType・LoadStringA・GetSystemMetrics・GetDC・ReleaseDC・
+ * LoadIconA を呼ぶ (それらの後でもプロセスで最初の呼び出しが最後のエラーを 0 にするか)。
+ *
  * 各行の前に最後のエラーを 1234 にする。
  */
 #include "out.h"
 
 IMPORT BOOL WINAPI SystemParametersInfoA(unsigned action, unsigned param, void *out, unsigned flags);
+IMPORT int WINAPI GetSystemMetrics(int index);
+IMPORT int WINAPI GetKeyboardType(int which);
+IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
+IMPORT int WINAPI LoadStringA(HANDLE instance, DWORD id, char *buffer, int size);
+IMPORT HANDLE WINAPI GetDC(HANDLE hwnd);
+IMPORT int WINAPI ReleaseDC(HANDLE hwnd, HANDLE dc);
+IMPORT HANDLE WINAPI LoadIconA(HANDLE instance, LPCSTR name);
 
 #define MARK 1234u
 #define SIZE 512
@@ -66,7 +76,19 @@ static void call(const char *name, unsigned action, unsigned param, DWORD size_f
 void entry(void) {
     unsigned i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    call("first", 0x03, 0, 0xEEEEEEEEu, 1);
+    /* 吉里吉里2 と同じ user32 の関数を先に呼ぶ (資源は guest/spi.rc)。前置きの無いプロセスで最初の呼び出し (0x01・0x03) も
+     * 最後のエラーを 0 にすることを前の実行で測った。 */
+    GetKeyboardType(0);
+    LoadStringA(GetModuleHandleA(NULL), 0xFF44, (char *)buffer, SIZE);
+    GetSystemMetrics(0x4A);
+    GetSystemMetrics(0x2A);
+    ReleaseDC(NULL, GetDC(NULL));
+    ReleaseDC(NULL, GetDC(NULL));
+    LoadIconA(NULL, (LPCSTR)0x7F00);
+    LoadStringA(GetModuleHandleA(NULL), 0xFF44, (char *)buffer, SIZE);
+    GetSystemMetrics(0x4A);
+    GetSystemMetrics(0x2A);
+    call("first", 0x68, 0, 0xEEEEEEEEu, 1);
     for (i = 0; i < sizeof(simple) / sizeof(simple[0]); i++) {
         call("get", simple[i], 0, 0xEEEEEEEEu, 1);
     }

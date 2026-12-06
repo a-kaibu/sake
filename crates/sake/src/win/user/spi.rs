@@ -3,7 +3,7 @@
 //! 全て Windows 実機 (guest/spi.golden、1252 の CI の画面) で測った。単純な操作の答え・最後のエラー・書くバイトと
 //! 構造の中身の表は build.rs が guest/spi.golden から作る (build/spi.rs)。測った規則:
 //! - プロセスで最初の SystemParametersInfoA は最後のエラーを 0 にする (スレッドごとではない。前に user32 の他の関数を
-//!   呼んでいなければ)。プロセスで最初の SPI_GETNONCLIENTMETRICS も 0 にする。
+//!   呼んでいないか、吉里吉里2 と同じ前置き [`MEASURED_PREFIX`] だけなら)。プロセスで最初の SPI_GETNONCLIENTMETRICS も 0 にする。
 //! - SPI_GETNONCLIENTMETRICS は uiParam を見ず、cbSize 344 と 340 (iPaddedBorderWidth の無い形) の中身を書く。cbSize が
 //!   0 か 100 か、出力先が NULL なら何も書かず、最後のエラーを変えずに FALSE。
 //! - SPI_GETICONTITLELOGFONT は uiParam 0 でも 60 でも LOGFONTA を書く。
@@ -52,6 +52,10 @@ const NONCLIENT_REFUSED: [u32; 2] = [0, 100];
 /// guest/spi.c の iconfont の行の uiParam。
 const ICON_TITLE_PARAMS: [u32; 2] = [0, 60];
 
+/// プロセスで最初の SystemParametersInfoA の前に呼んでも、それが最後のエラーを 0 にすることを測った user32 の関数
+/// (guest/spi.c の前置き。吉里吉里2 と同じ)。
+const MEASURED_PREFIX: [&str; 6] = ["GetKeyboardType", "LoadStringA", "GetSystemMetrics", "GetDC", "ReleaseDC", "LoadIconA"];
+
 /// プロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SpiOnce {
@@ -66,10 +70,10 @@ impl SpiOnce {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `name` が SystemParametersInfoA なら変えない。他の関数なら `Pending` の準備を `Unknown` にする @test(the_spi_scenario_translated_matches_windows)
+    /// - 後: `name` が SystemParametersInfoA か測った前置きなら変えない。他の関数なら `Pending` の準備を `Unknown` にする @test(the_spi_scenario_translated_matches_windows)
     /// - 変える: self
     pub fn saw(&mut self, name: &str) {
-        if name == "SystemParametersInfoA" {
+        if name == "SystemParametersInfoA" || MEASURED_PREFIX.contains(&name) {
             return;
         }
         for once in [&mut self.called, &mut self.nonclient] {
