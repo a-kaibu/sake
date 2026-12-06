@@ -443,6 +443,12 @@ mod translated {
         matches_golden(sake_testkit::METRICFIRST, sake_testkit::METRICFIRST_EXIT, sake_testkit::METRICFIRST_GOLDEN, CodePage::Western);
     }
 
+    /// 論理パレットの作成、読み出し、選択、実現 (1252 の設定)
+    #[test]
+    fn the_palette_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::PALETTE, sake_testkit::PALETTE_EXIT, sake_testkit::PALETTE_GOLDEN, CodePage::Western);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {

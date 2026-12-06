@@ -11,10 +11,10 @@ use crate::{Repo, Report};
 
 use crate::apis::APIS_TOML;
 
-/// golden の行の名前。
+/// golden の行の名前。字下げした行 (`screen:` などの節の中の行) も、字下げを除いた名前を持つ。
 fn names(golden: &str) -> BTreeSet<&str> {
     let mut found = BTreeSet::new();
-    for line in golden.lines().map(str::trim_end) {
+    for line in golden.lines().map(str::trim) {
         if let Some((name, _)) = line.split_once('=') {
             found.insert(name);
         }

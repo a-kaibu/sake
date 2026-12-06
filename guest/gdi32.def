@@ -23,3 +23,7 @@ CreateCompatibleBitmap@12
 GetDIBits@28
 GetDeviceGammaRamp@8
 GetDeviceCaps@8
+CreatePalette@4
+GetPaletteEntries@16
+SelectPalette@12
+RealizePalette@4

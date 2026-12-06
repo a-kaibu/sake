@@ -7,6 +7,7 @@
 pub mod api;
 pub mod device;
 mod draw;
+pub mod palette;
 pub mod surface;
 
 pub(crate) use draw::fill_rect;
@@ -31,6 +32,8 @@ const STOCK_GRAYS: [u8; 5] = [0xFF, 0xC0, 0x80, 0x40, 0x00];
 pub const NULL_BRUSH: u32 = 5;
 /// DC の作成時に選ばれている 1×1 の白黒ビットマップの番号 (DEFAULT_BITMAP)。
 const DEFAULT_BITMAP: u32 = 21;
+/// DC の作成時に選ばれている標準のパレットの番号 (DEFAULT_PALETTE)。
+const DEFAULT_PALETTE: u32 = 15;
 
 /// ブラシ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,12 +99,14 @@ pub struct Dc {
     pub clip: Option<Region>,
     /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
     pub system: Option<Region>,
+    /// 選んでいる論理パレット (作ったときは DEFAULT_PALETTE)。
+    pub palette: Hgdi,
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for Dc {
     fn clone(&self) -> Dc {
-        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone() }
+        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette }
     }
 }
 
@@ -141,6 +146,8 @@ pub enum Object {
     Bitmap(Bitmap, Option<Hgdi>),
     /// ブラシ。
     Brush(Brush),
+    /// 論理パレットの項目 (PALETTEENTRY の 4 バイトをそのまま。peFlags も変えない)。
+    Palette(Vec<u32>),
 }
 
 /// GDI の全てのオブジェクト。
@@ -158,6 +165,7 @@ impl Default for Gdi {
         }
         objects.insert(stock(NULL_BRUSH), Object::Brush(Brush::Hollow));
         objects.insert(stock(DEFAULT_BITMAP), Object::Bitmap(Bitmap::Default, None));
+        objects.insert(stock(DEFAULT_PALETTE), Object::Palette(palette::DEFAULT_ENTRIES.to_vec()));
         Gdi { objects, next: FIRST_HANDLE }
     }
 }
@@ -172,15 +180,49 @@ const fn stock(index: u32) -> Hgdi {
 }
 
 impl Gdi {
-    /// GetStockObject の番号のハンドル。扱う番号 (ブラシ) でなければ `None`。
+    /// GetStockObject の番号のハンドル。扱う番号 (ブラシと DEFAULT_PALETTE) でなければ `None`。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 扱う番号 (ブラシ) でなければ `None`
-    /// - 後: GetStockObject の番号のハンドル @test(the_gdi_scenario_matches_windows)
+    /// - 拒む: 扱う番号 (ブラシと DEFAULT_PALETTE) でなければ `None`
+    /// - 後: GetStockObject の番号のハンドル @test(the_gdi_scenario_matches_windows) @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
     pub fn stock(&self, index: u32) -> Option<Hgdi> {
-        (index <= NULL_BRUSH).then_some(stock(index))
+        (index <= NULL_BRUSH || index == DEFAULT_PALETTE).then_some(stock(index))
+    }
+
+    /// DC が作られたときに選ばれている標準のパレット。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: DEFAULT_PALETTE のハンドル @test(the_palette_scenario_translated_matches_windows)
+    #[must_use]
+    pub const fn default_palette(&self) -> Hgdi {
+        stock(DEFAULT_PALETTE)
+    }
+
+    /// 論理パレットの項目。パレットでなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 論理パレットでなければ `None`
+    /// - 後: `handle` が論理パレットならその項目 @test(the_palette_scenario_translated_matches_windows)
+    #[must_use]
+    pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
+        match self.objects.get(&handle) {
+            Some(Object::Palette(entries)) => Some(entries),
+            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_)) | None => None,
+        }
+    }
+
+    /// パレットを選んでいる DC があるか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: パレット `handle` を選んでいる DC があるか @test(the_palette_scenario_translated_matches_windows)
+    #[must_use]
+    pub fn palette_in_use(&self, handle: Hgdi) -> bool {
+        self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.palette == handle))
     }
 
     /// 標準のオブジェクトか (消せない)。
@@ -223,7 +265,7 @@ impl Gdi {
     /// - 変える: self.next, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn window_dc(&mut self, hwnd: Hwnd, system: Region) -> Option<Hgdi> {
-        let dc = Dc { surface: Surface::Window(hwnd), brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: Some(system) };
+        let dc = Dc { surface: Surface::Window(hwnd), brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: Some(system), palette: self.default_palette() };
         self.insert(Object::Dc(dc))
     }
 
@@ -236,7 +278,7 @@ impl Gdi {
     /// - 変える: self.next, self.objects
     /// - 失敗: 何も変えない @test(the_screen_scenario_translated_matches_windows)
     pub fn screen_dc(&mut self) -> Option<Hgdi> {
-        let dc = Dc { surface: Surface::Screen, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None };
+        let dc = Dc { surface: Surface::Screen, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: self.default_palette() };
         self.insert(Object::Dc(dc))
     }
 
@@ -333,7 +375,7 @@ impl Gdi {
     pub fn dc(&self, handle: Hgdi) -> Option<Dc> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(dc.clone()),
-            Some(Object::Bitmap(..) | Object::Brush(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_)) | None => None,
         }
     }
 
@@ -347,7 +389,7 @@ impl Gdi {
     pub fn dc_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_)) | None => None,
         }
     }
 
@@ -361,7 +403,7 @@ impl Gdi {
     pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
         match self.objects.get(&handle) {
             Some(Object::Brush(brush)) => Some(*brush),
-            Some(Object::Bitmap(..) | Object::Dc(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_)) | None => None,
         }
     }
 
@@ -375,7 +417,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_)) | None => None,
         }
     }
 
@@ -403,7 +445,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device { .. }, _) | Object::Brush(_) | Object::Dc(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device { .. }, _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_)) | None => None,
         }
     }
 
@@ -429,7 +471,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_)) | None => None,
         }
     }
 

@@ -755,6 +755,7 @@ unsupported = [
     "DC でないハンドル",
     "別の DC に選んであるビットマップ",
     "選べないハンドル",
+    "パレット (SelectPalette で選ぶ)",
     "ウィンドウの DC へのビットマップ",
     "画面と同じ形式のビットマップ",
 ]
@@ -764,27 +765,30 @@ verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept"]
 module = "gdi32"
 name = "DeleteObject"
 args = 1
-contract = "ビットマップ (画素のメモリも外す) かブラシを消して TRUE。標準のオブジェクトは消えずに TRUE。無いハンドル (消したもの) は FALSE。"
+contract = "ビットマップ (画素のメモリも外す)・ブラシ・論理パレットを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。"
 unsupported = [
     "DC のハンドル",
     "DC に選んであるビットマップ",
     "DC に選んであるブラシ",
+    "DC に選んであるパレット",
 ]
-verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock"]
+verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after"]
 
 [[api]]
 module = "gdi32"
 name = "GetObjectA"
 args = 3
-contract = "DIB セクションの BITMAP (24 バイト) を書いて 24 を返す。CreateCompatibleBitmap の装置のビットマップは 32 ビット、行の幅は幅の 4 倍、bmBits は NULL。高さは向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ。"
+contract = "DIB セクションの BITMAP (24 バイト) を書いて 24 を返す。CreateCompatibleBitmap の装置のビットマップは 32 ビット、行の幅は幅の 4 倍、bmBits は NULL。高さは向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 4)、大きさが 2 より小さければ何も書かずに 0、出力先が NULL で大きさ 2 なら 2。最後のエラーは変えない。"
 unsupported = [
     "既定の 1 ビットのビットマップ",
     "ビットマップ以外のオブジェクト",
     "出力先が NULL",
     "BITMAP 以外の大きさ (DIBSECTION など)",
+    "パレットに 4 より大きい大きさ",
+    "パレットの出力先が NULL で 2 でない大きさ",
     "書けない出力先",
 ]
-verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap"]
+verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object"]
 
 [[api]]
 module = "gdi32"
@@ -800,11 +804,11 @@ verified = ["gdi.golden: patcopy.inside, dib16.brush, dib8.patcopy.rows"]
 module = "gdi32"
 name = "GetStockObject"
 args = 1
-contract = "WHITE_BRUSH・LTGRAY_BRUSH・GRAY_BRUSH・DKGRAY_BRUSH・BLACK_BRUSH・NULL_BRUSH を返す。"
+contract = "WHITE_BRUSH・LTGRAY_BRUSH・GRAY_BRUSH・DKGRAY_BRUSH・BLACK_BRUSH・NULL_BRUSH と DEFAULT_PALETTE (20 項目の標準のパレット) を返す。"
 unsupported = [
-    "ブラシ以外の標準のオブジェクト",
+    "ブラシと DEFAULT_PALETTE 以外の標準のオブジェクト",
 ]
-verified = ["gdi.golden: brush.previous, fillrect.pixel, delete.stock"]
+verified = ["gdi.golden: brush.previous, fillrect.pixel, delete.stock", "palette.golden: default.count, default"]
 
 [[api]]
 module = "gdi32"
@@ -2181,6 +2185,38 @@ args = 2
 contract = "画面・ウィンドウ・既定のビットマップのメモリ DC は同じ値 (Windows 実機の CI の画面): 番号 0x00-0x7F は測った表 (DRIVERVERSION 0x4000、TECHNOLOGY 1、HORZSIZE 271、VERTSIZE 203、HORZRES 1024、VERTRES 768、BITSPIXEL 32、PLANES 1、NUMBRUSHES・NUMPENS・NUMCOLORS -1、RASTERCAPS 0x7E99、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など。奇数の番号は 0)、-0x100 から 0x200 の他の番号は 0。最後のエラーは変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE。表は guest/devcaps.golden から build.rs が作る。"
 unsupported = ["DC でない GDI のオブジェクト", "既定でないビットマップを選んだメモリ DC", "測った範囲の外の番号"]
 verified = ["devcaps.golden: screen.0x00000008, screen.0x0000000c, screen.0x00000058, memory.0x00000008, nodc.0x0000000c, null.0x0000000c"]
+
+[[api]]
+module = "gdi32"
+name = "CreatePalette"
+args = 1
+contract = "LOGPALETTE (版 0x300、1 から 1025 個の項目) から論理パレットを作り、PALETTEENTRY を peFlags も含めてそのまま持つ。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。"
+unsupported = ["読めない LOGPALETTE", "1025 より多い項目"]
+verified = ["palette.golden: create.16, create.version0, create.version200, create.zero, create.one, create.1024, create.1025, create.null"]
+
+[[api]]
+module = "gdi32"
+name = "GetPaletteEntries"
+args = 4
+contract = "出力先が NULL なら項目の数。他は始めの番号から数の分まで (項目の終わりまで) の PALETTEENTRY を書いてその数を返す (始めが項目の数なら 0)。最後のエラーは変えない。GDI のオブジェクトでないハンドル (消したパレットを含む) は 0 と ERROR_INVALID_HANDLE。"
+unsupported = ["パレットでない GDI のオブジェクト", "出力先が NULL で 0 でない始め", "項目の数より後の始め", "書けない出力先"]
+verified = ["palette.golden: count, count.nonzero_null, all, more, tail, last, past, zero, entries.deleted"]
+
+[[api]]
+module = "gdi32"
+name = "SelectPalette"
+args = 3
+contract = "画面の DC とメモリ DC に論理パレットを選び、前に選んでいたパレット (初めは DEFAULT_PALETTE) を返す。bForceBackground は結果を変えない。最後のエラーは変えない。"
+unsupported = ["パレットでないハンドル", "DC でないハンドル", "ウィンドウの DC"]
+verified = ["palette.golden: select.old_is_default, back_is_ours"]
+
+[[api]]
+module = "gdi32"
+name = "RealizePalette"
+args = 1
+contract = "32 ビットの画面の DC と既定のビットマップのメモリ DC では何も対応づけずに 0 を返す。最後のエラーは変えない。"
+unsupported = ["既定でないビットマップを選んだメモリ DC", "ウィンドウの DC", "DC でないハンドル"]
+verified = ["palette.golden: realize, realize.default"]
 
 [[api]]
 module = "gdi32"

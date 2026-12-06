@@ -26,6 +26,10 @@
 //! - differs.K.I=V error=E: DC の種類 K で画面の DC と違う番号 (在れば失敗)。
 //! - odd.K.I=V error=E: 0x00-0x7F の外の 0 でない値か最後のエラーを変える番号 (在れば失敗)。
 //! - nodc.I=V error=E と null.I=V error=E: DC でないハンドルと NULL。
+//!
+//! guest/palette.golden の行 (書き方は guest/palette.c) からは、標準のパレット (DEFAULT_PALETTE) の項目を取る:
+//! - default.count=N error=E: GetPaletteEntries(NULL) の項目の数。
+//! - default: V0 V1 .. 0xeeeeeeee: 読んだ項目と、その後の書かれなかった印。
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -351,5 +355,39 @@ pub fn device_caps(golden: &str) -> Result<String, String> {
     writeln!(out, "const MEASURED_CAPS: (i32, i32) = ({}, {});", SCANNED_CAPS.0, SCANNED_CAPS.1).map_err(|error| error.to_string())?;
     writeln!(out, "/// DC でないハンドル (NULL を含む) の最後のエラー。").map_err(|error| error.to_string())?;
     writeln!(out, "const NOT_DC_ERROR: WinError = WinError({error:#x});").map_err(|error| error.to_string())?;
+    Ok(out)
+}
+
+/// guest/palette.golden が出力先を埋める印 (書かれなかった所)。
+const UNWRITTEN: u32 = 0xEEEE_EEEE;
+
+/// guest/palette.golden から標準のパレットの項目 `DEFAULT_ENTRIES` を作る。項目の数が `default.count` と違うか、
+/// 印の後に値があれば失敗。
+pub fn default_palette(golden: &str) -> Result<String, String> {
+    let count = golden.lines().find_map(|line| line.strip_prefix("default.count=")).ok_or("default.count の行が無い")?;
+    let (count, error) = value_error(count)?;
+    if error != MARK {
+        return Err("標準のパレットの項目の数が最後のエラーを変える".to_owned());
+    }
+    let line = golden.lines().find_map(|line| line.strip_prefix("default: ")).ok_or("default: の行が無い")?;
+    let mut entries = Vec::new();
+    let mut ended = false;
+    for word in line.split(' ') {
+        let value = hex(word)?;
+        if value == UNWRITTEN {
+            ended = true;
+        } else if ended {
+            return Err(format!("書かれなかった印の後の値: {word}"));
+        } else {
+            entries.push(value);
+        }
+    }
+    if !ended || usize::try_from(count).map_err(|error| error.to_string())? != entries.len() {
+        return Err(format!("項目の数 {count} と読んだ項目 {} が違う", entries.len()));
+    }
+    let listed: Vec<String> = entries.iter().map(|entry| format!("{entry:#010x}")).collect();
+    let mut out = String::new();
+    writeln!(out, "/// Windows 実機で測った標準のパレット (DEFAULT_PALETTE) の項目 (guest/palette.golden の `default:` の行から build.rs が作る)。").map_err(|error| error.to_string())?;
+    writeln!(out, "pub const DEFAULT_ENTRIES: [u32; {}] = [{}];", entries.len(), listed.join(", ")).map_err(|error| error.to_string())?;
     Ok(out)
 }
