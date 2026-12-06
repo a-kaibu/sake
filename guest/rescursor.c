@@ -2,7 +2,8 @@
  * 実行ファイルの資源のカーソルの縦断シナリオ (user32 の LoadCursorA・LoadIconA・SetCursor・GetCursor・DestroyCursor)。
  * 吉里吉里2 (VCL の TScreen) は実行ファイルの資源から名前 (HBEAM) と番号 (32761 から 32767) のカーソルを LoadCursorA で読む。
  *
- * 資源は guest/rescursor.rc (名前 SAKECUR と番号 5 の RT_GROUP_CURSOR が同じ RT_CURSOR 1 を指す)。
+ * 資源は guest/rescursor.rc (名前 SAKECUR と番号 5 の RT_GROUP_CURSOR が同じ RT_CURSOR 1 を指す)。組の項目に書いた大きさが
+ * 像と違うとき (吉里吉里2 の実行ファイルの形 KRKRCUR と、48x96 の WIDECUR) も読めるかを確かめる。
  * ハンドルの数値は実行ごとに違いうるので書かず、NULL か、どれと同じかだけを書く。各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
@@ -80,6 +81,8 @@ void entry(void) {
     SetLastError(MARK);
     line("destroy.id", (DWORD)DestroyCursor(numbered));
     line("destroy.id.error", GetLastError());
+    loaded("krkr.form", module, "KRKRCUR");
+    loaded("wide.form", module, "WIDECUR");
     put("rescursor: exit\r\n");
     ExitProcess(42);
 }
