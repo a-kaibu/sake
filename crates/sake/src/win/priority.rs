@@ -1,10 +1,10 @@
-//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`Sleep`)。
+//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`Sleep`・`ResumeThread`)。
 //!
 //! SDL 1.2 の音のスレッドは、始めに自分の優先度を THREAD_PRIORITY_HIGHEST にする
 //! (guest/semaphore.golden)。sake のスレッドの進め方は優先度で変わらないので、優先度は受け入れるだけ。
 //! `Sleep` は何も待たない期限つきの待機で、期限まで呼んだスレッドを止める (SDL_Delay)。
 
-use super::api::{Api, At, CURRENT_THREAD, FALSE, TRUE, api};
+use super::api::{Api, At, CURRENT_THREAD, FALSE, TRUE, api, pseudo, unsupported};
 use super::error::WinError;
 use super::handles::{Handle, Object};
 use kome::{Interruptible, WaitMode, WaitStart};
@@ -14,7 +14,8 @@ use crate::end::or_limit;
 use crate::end::End;
 
 /// スレッドの疑似ハンドルと優先度の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
+    api!("kernel32", "ResumeThread", resume_thread, 1),
     api!("kernel32", "GetCurrentThread", get_current_thread, 0),
     api!("kernel32", "SetThreadPriority", set_thread_priority, 2),
     api!("kernel32", "Sleep", sleep, 1),
@@ -61,5 +62,31 @@ fn sleep(_: &mut Windows, env: &mut Env<'_>, at: At, [millis]: [u32; 1]) -> Resu
     match or_limit(env.kernel.wait(at.thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
         Ok(WaitStart::Done(_)) | Err(_) => Ok(Reply::Return(0)),
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 終わったスレッドと疑似ハンドルは `Unsupported` (実機で測るまで)
+/// - 後: 前の停止の数を返して一つ減らす (止まっていなければ 0)。スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF (guest/suspended.golden) @test(the_suspended_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn resume_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "ResumeThread";
+    pseudo(API, handle)?;
+    let id = match win.handles.get(Handle(handle)) {
+        Some(Object::Thread(id)) => id,
+        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
+            return win.fail(env, at.thread, WinError::INVALID_HANDLE, u32::MAX);
+        }
+    };
+    let Some(thread) = win.records.thread(id) else {
+        return Err(unsupported(API, "終わったスレッド"));
+    };
+    match env.kernel.unsuspend_thread(thread) {
+        Ok(previous) => Ok(Reply::Return(previous)),
+        Err(kome::Error::Refused(kome::Refusal::NotSuspended)) => Ok(Reply::Return(0)),
+        Err(error) => Err(End::from(error)),
     }
 }

@@ -256,6 +256,8 @@ sake::acp acp::the_default_code_page_is_japanese
 sake::acp acp::the_default_host_matches_windows
 sake::addr16 addr16::any_working_host_matches_windows
 sake::addr16 addr16::the_default_host_matches_windows
+sake::affinity affinity::any_working_host_matches_windows
+sake::affinity affinity::the_default_host_matches_windows
 sake::amsgexit amsgexit::any_working_host_matches_windows
 sake::amsgexit amsgexit::the_default_host_matches_windows
 sake::amsgexit amsgexit::the_stderr_is_compared
@@ -623,6 +625,7 @@ sake::translated translated::the_window_scenario_translated_matches_windows
 sake::translated translated::the_x87_scenario_translated_matches_windows
 sake::translated_api translated_api::the_acp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_addr16_scenario_translated_matches_windows
+sake::translated_api translated_api::the_affinity_scenario_translated_matches_windows
 sake::translated_api translated_api::the_atoms_scenario_translated_matches_windows
 sake::translated_api translated_api::the_calendar_scenario_translated_matches_windows
 sake::translated_api translated_api::the_capture_scenario_translated_matches_windows

@@ -384,4 +384,10 @@ mod translated_api {
     fn the_suspended_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::SUSPENDED, sake_testkit::SUSPENDED_EXIT, sake_testkit::SUSPENDED_GOLDEN, CodePage::Western);
     }
+
+    /// プロセスとスレッドの CPU の割り当て (1252 の設定)
+    #[test]
+    fn the_affinity_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::AFFINITY, sake_testkit::AFFINITY_EXIT, sake_testkit::AFFINITY_GOLDEN, CodePage::Western);
+    }
 }

@@ -78,7 +78,7 @@ macro_rules! api {
 pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 19] = [
+pub static APIS: [Api; 18] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
@@ -90,7 +90,6 @@ pub static APIS: [Api; 19] = [
     api!("kernel32", "SetEvent", set_event, 1),
     api!("kernel32", "WaitForSingleObject", wait_for_single_object, 2),
     api!("kernel32", "CreateThread", create_thread, 6),
-    api!("kernel32", "ResumeThread", resume_thread, 1),
     api!("kernel32", "GetExitCodeThread", get_exit_code_thread, 2),
     api!("kernel32", "GetLastError", get_last_error, 0),
     api!("kernel32", "SetLastError", set_last_error, 1),
@@ -692,33 +691,7 @@ fn create_thread(
 }
 
 /// CreateThread の CREATE_SUSPENDED。
-const CREATE_SUSPENDED: u32 = 0x4;
-
-/// # 契約
-/// - 前: なし
-/// - 拒む: 終わったスレッドと疑似ハンドルは `Unsupported` (実機で測るまで)
-/// - 後: 前の停止の数を返して一つ減らす (止まっていなければ 0)。スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF (guest/suspended.golden) @test(the_suspended_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn resume_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    const API: &str = "ResumeThread";
-    pseudo(API, handle)?;
-    let id = match win.handles.get(Handle(handle)) {
-        Some(Object::Thread(id)) => id,
-        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
-            return win.fail(env, at.thread, WinError::INVALID_HANDLE, u32::MAX);
-        }
-    };
-    let Some(thread) = win.records.thread(id) else {
-        return Err(unsupported(API, "終わったスレッド"));
-    };
-    match env.kernel.unsuspend_thread(thread) {
-        Ok(previous) => Ok(Reply::Return(previous)),
-        Err(kome::Error::Refused(kome::Refusal::NotSuspended)) => Ok(Reply::Return(0)),
-        Err(error) => Err(End::from(error)),
-    }
-}
+pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 
 /// # 契約
 /// - 前: なし

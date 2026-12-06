@@ -118,3 +118,7 @@ GlobalDeleteAtom@4
 GetCurrentDirectoryA@8
 SetCurrentDirectoryA@4
 ResumeThread@4
+OpenProcess@12
+GetProcessAffinityMask@12
+SetThreadAffinityMask@8
+GetTickCount@0

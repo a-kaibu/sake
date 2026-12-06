@@ -930,3 +930,9 @@ pub const SUSPENDED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/suspended
 pub const SUSPENDED_GOLDEN: &[u8] = include_bytes!("../../../guest/suspended.golden");
 /// `guest/suspended.c` の終了コード。
 pub const SUSPENDED_EXIT: u32 = 42;
+/// プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。
+pub const AFFINITY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/affinity.exe"));
+/// `guest/affinity.c` を Windows 実機で動かしたときの標準出力。
+pub const AFFINITY_GOLDEN: &[u8] = include_bytes!("../../../guest/affinity.golden");
+/// `guest/affinity.c` の終了コード。
+pub const AFFINITY_EXIT: u32 = 42;
