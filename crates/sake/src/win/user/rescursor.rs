@@ -6,6 +6,9 @@
 //! - 共有のカーソルの DestroyCursor は今のカーソルでも TRUE を返し、消えない (後の LoadCursorA も同じハンドル)。
 //! - 無い名前と番号 (RT_CURSOR の像の番号やシステムのカーソルの番号も) は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。
 //!   アイコンの組の無いモジュールの LoadIconA も同じ。
+//! - LoadIconA も (guest/resicon.golden、資源は guest/resicon.rc) RT_GROUP_ICON の名前か番号で引き、在れば最後のエラーを 0 に
+//!   して (モジュール, 名前) ごとの共有のハンドルを返す。無い名前と像の番号は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND、
+//!   アイコンの組の名前の LoadCursorA も同じ。DestroyIcon は TRUE を返して最後のエラーを変えず、消えない。
 //!
 //! 測った像は 32x32 の白黒 (BITMAPINFOHEADER、XOR と AND の面) の一つだけの組。カーソルの形は CreateCursor と同じ形
 //! (上から下への行、2 バイトの境) で覚える。
@@ -50,15 +53,14 @@ enum Name {
 /// - 後: HIWORD が 0 なら番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
-fn read_name(win: &Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Name, End> {
-    const API: &str = "LoadCursorA";
-    let text = match super::api::name(win, env, at, API, name)? {
+fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Name, End> {
+    let text = match super::api::name(win, env, at, api, name)? {
         Ok(Ok(text)) => text,
         Ok(Err(id)) => return Ok(Name::Key(Key::Id(id))),
         Err(reply) => return Ok(Name::Raise(reply)),
     };
     if !text.is_ascii() || text.first() == Some(&b'#') {
-        return Err(unsupported(API, "ASCII でないか # で始まる資源の名前"));
+        return Err(unsupported(api, "ASCII でないか # で始まる資源の名前"));
     }
     Ok(Name::Key(Key::Name(text.to_ascii_uppercase().iter().map(|byte| u16::from(*byte)).collect())))
 }
@@ -69,14 +71,14 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Name
 /// - 前: なし
 /// - 拒む: 資源のディレクトリの無いモジュールか、複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
-fn single(win: &Windows, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
+fn single(win: &Windows, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
     let Some(Some(resources)) = win.resources_of(module) else {
-        return Err(unsupported("LoadCursorA", "資源のディレクトリの無いモジュール"));
+        return Err(unsupported(api, "資源のディレクトリの無いモジュール"));
     };
     match resources.languages(&Key::Id(kind), name) {
         [] => Ok(None),
         [data] => Ok(Some(*data)),
-        _ => Err(unsupported("LoadCursorA", "複数の言語のある資源のカーソル")),
+        _ => Err(unsupported(api, "複数の言語のある資源")),
     }
 }
 
@@ -182,24 +184,34 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
 /// - 失敗: 変えうる env — 名前と内容を読むか最後のエラーを書く途中で止まる
 pub(super) fn load(win: &mut Windows, env: &mut Env<'_>, at: At, module: u32, name: u32) -> Result<Reply, End> {
     const API: &str = "LoadCursorA";
-    let key = match read_name(win, env, at, name)? {
+    let key = match read_name(win, env, at, API, name)? {
         Name::Key(key) => key,
         Name::Raise(reply) => return Ok(reply),
     };
     if let Some(handle) = win.user.cursors.loaded.get(&(module, key.clone())).copied() {
         return win.fail(env, at.thread, WinError::SUCCESS, handle.0);
     }
-    let Some(group) = single(win, module, RT_GROUP_CURSOR, &key)? else {
+    let Some(group) = single(win, API, module, RT_GROUP_CURSOR, &key)? else {
         return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     };
     let id = image_id(&bytes_of(win, env, module, group)?)?;
-    let Some(image) = single(win, module, RT_CURSOR, &Key::Id(id))? else {
+    let Some(image) = single(win, API, module, RT_CURSOR, &Key::Id(id))? else {
         return Err(unsupported(API, "像の無いカーソルの組"));
     };
     let cursor = shape(&bytes_of(win, env, module, image)?)?;
     let handle = win.user.cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
     win.user.cursors.loaded.insert((module, key), handle);
     win.fail(env, at.thread, WinError::SUCCESS, handle.0)
+}
+
+/// 共有の資源のアイコンか。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: LoadIconA が資源のアイコンの組に振った共有のハンドルなら真 @test(the_resicon_scenario_translated_matches_windows)
+#[must_use]
+pub fn is_loaded_icon(win: &Windows, handle: Hcursor) -> bool {
+    win.user.cursors.icons.values().any(|loaded| *loaded == handle)
 }
 
 /// 共有の資源のカーソルか。
@@ -216,16 +228,22 @@ pub fn is_loaded(win: &Windows, handle: Hcursor) -> bool {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: アイコンの組のあるモジュールなら `End`
-/// - 後: アイコンの組の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-pub(super) fn load_icon(win: &Windows, env: &mut Env<'_>, at: At, module: u32) -> Result<Reply, End> {
-    let Some(Some(resources)) = win.resources_of(module) else {
-        return Err(unsupported("LoadIconA", "資源のディレクトリの無いモジュール"));
+/// - 拒む: [`read_name`]・[`single`] の拒むもの、ハンドルが尽きれば `End`
+/// - 後: 在るアイコンの組は最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドルを返す (番号と名前は別の組なら別のハンドル)。無い組 (像の番号も) とアイコンの組の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
+pub(super) fn load_icon(win: &mut Windows, env: &mut Env<'_>, at: At, module: u32, name: u32) -> Result<Reply, End> {
+    const API: &str = "LoadIconA";
+    let key = match read_name(win, env, at, API, name)? {
+        Name::Key(key) => key,
+        Name::Raise(reply) => return Ok(reply),
     };
-    if resources.all().any(|(kind, _, _)| *kind == Key::Id(RT_GROUP_ICON)) {
-        return Err(unsupported("LoadIconA", "アイコンの組のあるモジュール"));
+    if let Some(handle) = win.user.cursors.icons.get(&(module, key.clone())).copied() {
+        return win.fail(env, at.thread, WinError::SUCCESS, handle.0);
     }
-    win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0)
+    if single(win, API, module, RT_GROUP_ICON, &key)?.is_none() {
+        return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0);
+    }
+    let handle = win.user.cursors.insert_icon(module, key).ok_or(unsupported(API, "尽きたアイコンのハンドル"))?;
+    win.fail(env, at.thread, WinError::SUCCESS, handle.0)
 }

@@ -1,0 +1,10 @@
+main=other error=0x00000000
+main.again=first error=0x00000000
+main.lower=first error=0x00000000
+number=other error=0x00000000
+missing=null error=0x00000715
+image.id=null error=0x00000715
+cursor=null error=0x00000715
+destroy=0x00000001
+destroy.error=0x000004d2
+after.destroy=first error=0x00000000

@@ -918,3 +918,15 @@ pub const XMUNHANDLED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/xmunhan
 pub const XMUNHANDLED_GOLDEN: &[u8] = include_bytes!("../../../guest/xmunhandled.golden");
 /// `guest/xmunhandled.c` の終了コード (処理されなかった例外の番号 STATUS_FLOAT_MULTIPLE_TRAPS)。
 pub const XMUNHANDLED_EXIT: u32 = 0xC000_02B5;
+/// 実行ファイルの資源のアイコンのゲスト (`guest/resicon.c`)。
+pub const RESICON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/resicon.exe"));
+/// `guest/resicon.c` を Windows 実機で動かしたときの標準出力。
+pub const RESICON_GOLDEN: &[u8] = include_bytes!("../../../guest/resicon.golden");
+/// `guest/resicon.c` の終了コード。
+pub const RESICON_EXIT: u32 = 42;
+/// OEM の文字と ANSI の文字の変換のゲスト (`guest/oemchar.c`)。
+pub const OEMCHAR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oemchar.exe"));
+/// `guest/oemchar.c` を Windows 実機で動かしたときの標準出力。
+pub const OEMCHAR_GOLDEN: &[u8] = include_bytes!("../../../guest/oemchar.golden");
+/// `guest/oemchar.c` の終了コード。
+pub const OEMCHAR_EXIT: u32 = 42;

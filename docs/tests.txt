@@ -470,6 +470,8 @@ sake::native_host native_host::opening_follows_the_create_rules
 sake::nls nls::any_working_host_matches_windows
 sake::nls nls::the_default_code_page_is_japanese
 sake::nls nls::the_default_host_matches_windows
+sake::oemchar oemchar::any_working_host_matches_windows
+sake::oemchar oemchar::the_default_host_matches_windows
 sake::owndc owndc::any_working_host_matches_windows
 sake::owndc owndc::the_default_host_matches_windows
 sake::palette palette::any_working_host_matches_windows
@@ -507,6 +509,8 @@ sake::registry registry::any_working_host_matches_windows
 sake::registry registry::the_default_host_matches_windows
 sake::rescursor rescursor::any_working_host_matches_windows
 sake::rescursor rescursor::the_default_host_matches_windows
+sake::resicon resicon::any_working_host_matches_windows
+sake::resicon resicon::the_default_host_matches_windows
 sake::screen screen::any_working_host_matches_windows
 sake::screen screen::the_default_host_matches_windows
 sake::sdlwindow sdlwindow::any_working_host_matches_windows
@@ -654,11 +658,13 @@ sake::translated_api translated_api::the_muldiv_scenario_translated_matches_wind
 sake::translated_api translated_api::the_mutex_scenario_translated_matches_windows
 sake::translated_api translated_api::the_namedmutex_scenario_translated_matches_windows
 sake::translated_api translated_api::the_nls_scenario_translated_matches_windows
+sake::translated_api translated_api::the_oemchar_scenario_translated_matches_windows
 sake::translated_api translated_api::the_owndc_scenario_translated_matches_windows
 sake::translated_api translated_api::the_palette_scenario_translated_matches_windows
 sake::translated_api translated_api::the_procid_scenario_translated_matches_windows
 sake::translated_api translated_api::the_registry_scenario_translated_matches_windows
 sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows
+sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows
 sake::translated_api translated_api::the_screen_scenario_translated_matches_windows
 sake::translated_api translated_api::the_sdlwindow_scenario_translated_matches_windows
 sake::translated_api translated_api::the_semaphore_scenario_translated_matches_windows
