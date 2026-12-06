@@ -22,11 +22,17 @@ sake-bench tests::a_tallied_host_runs_the_same_as_the_bare_host
 sake-bench tests::every_contract_detects_each_of_its_breakages
 sake-bench tests::every_contract_names_measured_scenarios
 sake-bench tests::every_crossing_has_its_own_row
-sake-bench tests::every_scenario_has_a_distinct_name_and_exits
+sake-bench tests::every_scenario_has_a_distinct_name
 sake-bench tests::the_counts_of_a_scenario_are_the_same_every_time
 sake-bench tests::the_gate_passes_only_identical_counts
 sake-bench tests::the_gate_refuses_every_kind_of_change
 sake-bench tests::the_recorded_counts_keep_every_contract
+sake-bench tests::the_scenarios_of_shard_0_exit
+sake-bench tests::the_scenarios_of_shard_1_exit
+sake-bench tests::the_scenarios_of_shard_2_exit
+sake-bench tests::the_scenarios_of_shard_3_exit
+sake-bench tests::the_scenarios_of_shard_4_exit
+sake-bench tests::the_scenarios_of_shard_5_exit
 sake-cpu context::tests::a_saved_context_restores_the_same_fpu
 sake-cpu f80::bcd::tests::bcd_round_trips_and_follows_the_measured_rules
 sake-cpu f80::bcd::tests::bcd_values_round_trip
@@ -125,6 +131,8 @@ sake-ssa::ssa lift::bit_scans_keep_the_destination_when_the_source_is_zero
 sake-ssa::ssa lift::deduplicated_loads_match_the_reference
 sake-ssa::ssa lift::lifted_blocks_and_their_rewrites_match_the_reference
 sake-ssa::ssa lift::malformed_blocks_are_refused
+sake-ssa::ssa missed::flags_that_later_instructions_overwrite_cost_nothing
+sake-ssa::ssa missed::only_the_last_logic_flags_reach_the_end
 sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write
 sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch
 sake-ssa::ssa smt::dedupe_loads_is_equivalent_on_stack_blocks

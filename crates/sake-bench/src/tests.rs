@@ -74,7 +74,7 @@ fn every_crossing_has_its_own_row() {
 }
 
 #[test]
-fn every_scenario_has_a_distinct_name_and_exits() {
+fn every_scenario_has_a_distinct_name() {
     let mut names: Vec<&str> = SCENARIOS.iter().map(|scenario| scenario.name).collect();
     names.sort_unstable();
     names.dedup();
@@ -82,6 +82,45 @@ fn every_scenario_has_a_distinct_name_and_exits() {
     assert!(find("no.such").is_none());
     for scenario in SCENARIOS {
         assert_eq!(find(scenario.name).map(|found| found.name), Some(scenario.name));
+    }
+}
+
+/// シナリオを SHARDS 組に分けて走らせる (一本のテストが CI の時間上限を越えない)。
+/// `skip(shard).step_by(SHARDS)` なので、シナリオを足しても全てがどれかの組に入る。組を増やすときは試験の関数も足す。
+const SHARDS: usize = 6;
+
+#[test]
+fn the_scenarios_of_shard_0_exit() {
+    scenarios_of_shard_exit(0);
+}
+
+#[test]
+fn the_scenarios_of_shard_1_exit() {
+    scenarios_of_shard_exit(1);
+}
+
+#[test]
+fn the_scenarios_of_shard_2_exit() {
+    scenarios_of_shard_exit(2);
+}
+
+#[test]
+fn the_scenarios_of_shard_3_exit() {
+    scenarios_of_shard_exit(3);
+}
+
+#[test]
+fn the_scenarios_of_shard_4_exit() {
+    scenarios_of_shard_exit(4);
+}
+
+#[test]
+fn the_scenarios_of_shard_5_exit() {
+    scenarios_of_shard_exit(5);
+}
+
+fn scenarios_of_shard_exit(shard: usize) {
+    for &scenario in SCENARIOS.iter().skip(shard).step_by(SHARDS) {
         let plain = plain_run(scenario).unwrap();
         let mut counts = Table::new();
         add_plain(&mut counts, scenario.name, &plain).unwrap();

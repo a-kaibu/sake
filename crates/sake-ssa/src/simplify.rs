@@ -276,27 +276,47 @@ impl Table {
         }
     }
 
-    /// `a & k`: `a` が `x & j` なら `x & (j & k)`、`a` の値が既に `k` の中なら `a`。
+    /// `a & k`: `a` の値が既に `k` の中なら `a`、`k` の外にしか立たないなら 0、`a` が `x & j` なら `x & (j & k)`、`a` が `x | y` で両方の
+    /// `& k` が簡約できれば `(x & k) | (y & k)`。
+    ///
+    /// フラグの合成 (`(前のフラグ & 残すビット) | (新しいフラグ & 書くビット)`) を次の命令がまた `& 残すビット`
+    /// で選ぶとき、`|` の中へ配ると、書き直されたフラグの計算 (前の命令のパリティ・補助桁・あふれ) が
+    /// 使われなくなって消える。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: `a` の立てうるビットが分からず、`a` が定数とのビットごとの積でもなければ `None`
-    /// - 後: `a & k` と同じ値: `a` の値が既に `k` の中なら `a`、`a` が `x & j` なら `x & (j & k)` を簡約した値
+    /// - 拒む: `a` の立てうるビットが分からず、`a` が定数とのビットごとの積でも、両方の `& k` が簡約できる `|` でもなければ `None`
+    /// - 後: `a & k` と同じ値: `a` の値が既に `k` の中なら `a`、`k` の外にしか立たないなら 0、`a` が `x & j` なら `x & (j & k)` を簡約した値、`a` が `x | y` で `x & k` と `y & k` がどちらも新しい `& k` の節にならなければ、その `|` を簡約した値
     /// - 変える: self.nodes, self.seen
     fn mask(&mut self, a: Value, k: u32) -> Option<Value> {
-        let reach = self.reach(a)?;
-        if reach & !k == 0 {
-            return Some(a);
+        if let Some(reach) = self.reach(a) {
+            if reach & !k == 0 {
+                return Some(a);
+            }
+            if reach & k == 0 {
+                return Some(self.add(Node::Const(0)));
+            }
         }
-        if let Some(Node::Bin(Bin::And, x, j)) = self.node(a)
-            && let Some(j) = self.constant(j)
-        {
-            // `j & k` が 0 や `x` の届くビットを覆うこともあるので、もう一度簡約する (しないと、二度目の
-            // 簡約が畳む値が残る)。
-            let both = self.add(Node::Const(j & k));
-            return Some(self.bin(Bin::And, x, both));
+        match self.node(a) {
+            Some(Node::Bin(Bin::And, x, j)) => {
+                let j = self.constant(j)?;
+                // `j & k` が 0 や `x` の届くビットを覆うこともあるので、もう一度簡約する (しないと、二度目の
+                // 簡約が畳む値が残る)。
+                let both = self.add(Node::Const(j & k));
+                Some(self.bin(Bin::And, x, both))
+            }
+            Some(Node::Bin(Bin::Or, x, y)) => {
+                let kv = self.add(Node::Const(k));
+                let xk = self.bin(Bin::And, x, kv);
+                let yk = self.bin(Bin::And, y, kv);
+                // どちらかが新しい `& k` の節のままなら配らない (節が増えるだけ)。作った節は使われなければ掃く。
+                if self.node(xk) == Some(Node::Bin(Bin::And, x, kv)) || self.node(yk) == Some(Node::Bin(Bin::And, y, kv)) {
+                    return None;
+                }
+                Some(self.bin(Bin::Or, xk, yk))
+            }
+            Some(Node::Const(_) | Node::Un(..) | Node::Input(_) | Node::Load(_) | Node::Select(..) | Node::Bin(..)) | None => None,
         }
-        None
     }
 
     /// 値が立てうるビット (分からなければ `None`)。
@@ -304,7 +324,7 @@ impl Table {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 分からなければ `None`
-    /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較は 1)
+    /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較は 1、0 のビットの数は 0x3F、`|`・`^` と選びは両方の和、定数での論理シフトはシフトしたビット)
     fn reach(&self, a: Value) -> Option<u32> {
         match self.node(a)? {
             Node::Const(k) => Some(k),
@@ -315,7 +335,12 @@ impl Table {
             Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) => Some(1),
             // 0 のビットの数は 0 から 32。
             Node::Un(..) => Some(0x3F),
-            Node::Input(_) | Node::Load(_) | Node::Select(..) | Node::Bin(..) => None,
+            Node::Bin(Bin::Or | Bin::Xor, x, y) => Some(self.reach(x)? | self.reach(y)?),
+            Node::Select(_, x, y) => Some(self.reach(x)? | self.reach(y)?),
+            // シフトの量は 32 で割った余り (Wasm と同じ)。
+            Node::Bin(Bin::Shl, x, by) => Some(self.reach(x)?.wrapping_shl(self.constant(by)?)),
+            Node::Bin(Bin::Shr, x, by) => Some(self.reach(x)?.wrapping_shr(self.constant(by)?)),
+            Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh, _, _) => None,
         }
     }
 
