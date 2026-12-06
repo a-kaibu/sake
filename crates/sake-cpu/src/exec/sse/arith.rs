@@ -51,6 +51,13 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 変える: self
     /// - 失敗: 変えうる self.sse, self.bus — #XM でも MXCSR のフラグは立つ。Bus の実装は失敗の理由を控えてよい
     pub(super) fn float_lanes(&mut self, op: Float, lanes: Lanes, dst: u8, src: Xmm) -> Result<Done, Exit> {
+        if let Lanes::Ss | Lanes::Sd = lanes {
+            // スカラーは SSA の評価と同じ Sse::scalar を通す。
+            let (bytes, bits) = width(lanes.size());
+            let b = lane(self.xmm(src, bytes, false)?, bits, 0);
+            self.simd().scalar(op, lanes.size(), dst, b).map_err(super::simd_error)?;
+            return Ok(Done::NOTHING);
+        }
         let mode = self.old.sse.mode();
         self.each_lane(lanes, dst, src, |a, b| {
             let result = float(op, lanes.size(), a, b, mode);
@@ -157,9 +164,8 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 失敗: 変えうる self.sse, self.bus — #XM でも MXCSR のフラグは立つ。Bus の実装は失敗の理由を控えてよい
     pub(super) fn convert_from_int(&mut self, size: Size, dst: u8, src: Place) -> Result<Done, Exit> {
         let value = self.read(Width::W32, src)?;
-        let result = ieee::from_int(size, i64::from(i32::from_ne_bytes(value.to_ne_bytes())), self.old.sse.mode());
-        let value = with_lane(self.old.sse.reg(dst), width(size).1, 0, result.bits);
-        self.settle_into(dst, value, &[result])
+        self.simd().from_int(size, dst, value).map_err(super::simd_error)?;
+        Ok(Done::NOTHING)
     }
 
     /// CVTSS2SI・CVTTSS2SI・CVTSD2SI・CVTTSD2SI: 下の欄を 32 ビットの符号付き整数へ変換する。
@@ -173,8 +179,7 @@ impl<B: Bus> Ctx<'_, B> {
     pub(super) fn convert_to_int(&mut self, size: Size, truncate: bool, dst: RegRef, src: Xmm) -> Result<Done, Exit> {
         let (bytes, bits) = width(size);
         let value = lane(self.xmm(src, bytes, false)?, bits, 0);
-        let (result, raised) = ieee::to_int(size, value, self.old.sse.mode(), truncate);
-        self.settle(&[Ieee::exact(0, raised)])?;
+        let result = self.simd().to_int(size, truncate, value).map_err(super::simd_error)?;
         self.next.set_part(dst, result);
         Ok(Done::NOTHING)
     }

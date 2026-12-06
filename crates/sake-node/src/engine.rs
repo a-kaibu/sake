@@ -263,18 +263,27 @@ impl Engine for JsEngine {
         self.linked = false;
     }
 
-    fn call<B: Backing>(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, &'static str> {
-        let mut state = imports::State(abi::encode(cpu, bases(bus)?));
+    fn call<B: Backing>(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, run: abi::Run, code: Running, chain: &Chain) -> Result<Called, &'static str> {
+        let mut state = imports::State([0; abi::STATE_LEN]);
+        let (integer, simd) = state.0.split_at_mut(abi::INTEGER_LEN);
+        integer.copy_from_slice(&abi::encode(cpu, bases(bus)?));
+        if run.sync == abi::Sync::Simd {
+            simd.copy_from_slice(&abi::encode_simd(cpu));
+        }
         FAULT.with(|cell| cell.set(None));
         UNLINKED.with(|cell| cell.set(false));
         let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<B>, code, chain: core::ptr::from_ref(chain) };
         LENT.with(|cell| cell.set(Some(lent)));
-        let number = imports::call(*module, &mut state, budget);
+        let number = imports::call(*module, &mut state, run.budget);
         LENT.with(|cell| cell.set(None));
         if number < 0 {
             return Err("V8 でブロックの実行が失敗した");
         }
-        let returned = abi::decode(&state.0, cpu).ok_or("ブロックの状態の記憶が読めない")?;
+        let (integer, simd) = state.0.split_at(abi::INTEGER_LEN);
+        let returned = abi::decode(integer, cpu).ok_or("ブロックの状態の記憶が読めない")?;
+        if run.sync == abi::Sync::Simd {
+            abi::decode_simd(simd, cpu).ok_or("ブロックの状態の記憶が読めない")?;
+        }
         Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: FAULT.with(Cell::get), unlinked: UNLINKED.with(Cell::get) })
     }
 }

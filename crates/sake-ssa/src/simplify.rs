@@ -7,7 +7,7 @@
 use alloc::vec::Vec;
 use core::hash::{Hash, Hasher};
 
-use crate::ir::{Bin, Block, Effect, Node, Step, Un, Value, Wide};
+use crate::ir::{Bin, Block, Effect, Float, Node, Step, Un, Value, Wide};
 
 mod divide;
 #[cfg(test)]
@@ -501,7 +501,15 @@ fn remap_effect(effect: Effect, map: impl Fn(Value) -> Value) -> Effect {
     match effect {
         Effect::Load { width, addr } => Effect::Load { width, addr: map(addr) },
         Effect::Store { width, addr, value } => Effect::Store { width, addr: map(addr), value: map(value) },
+        Effect::LoadWide { addr, span } => Effect::LoadWide { addr: map(addr), span },
+        Effect::LoadLane { of, lane } => Effect::LoadLane { of, lane },
+        Effect::StoreWide { addr, chunk } => Effect::StoreWide { addr: map(addr), chunk: chunk.map(&map) },
         Effect::Trap { when, trap } => Effect::Trap { when: map(when), trap },
+        Effect::XmmLoad { xmm, lane } => Effect::XmmLoad { xmm, lane },
+        Effect::XmmStore { xmm, lane, value } => Effect::XmmStore { xmm, lane, value: map(value) },
+        Effect::Float(Float::Scalar { op, size, dst, low, high }) => Effect::Float(Float::Scalar { op, size, dst, low: map(low), high: map(high) }),
+        Effect::Float(Float::FromInt { size, dst, value }) => Effect::Float(Float::FromInt { size, dst, value: map(value) }),
+        Effect::Float(Float::ToInt { size, truncate, low, high }) => Effect::Float(Float::ToInt { size, truncate, low: map(low), high: map(high) }),
     }
 }
 

@@ -5,7 +5,8 @@
 //! 16 から 31 は予約で、立てて書くと #GP。
 
 use crate::f80::{Exceptions, Rounding};
-use crate::ieee::Mode;
+use crate::ieee::{self, Ieee, Mode, Size};
+use crate::inst::sse::Float;
 
 /// MXCSR の電源投入の値 (全ての例外を隠し、近い方へ丸める)。Windows のスレッドもこの値で始まる。
 pub const MXCSR_INIT: u32 = 0x1F80;
@@ -17,6 +18,42 @@ const DAZ: u32 = 1 << 6;
 const MASK_SHIFT: u32 = 7;
 /// FTZ。
 const FTZ: u32 = 1 << 15;
+
+/// 計算の前に決まる例外 (IE・DE・ZE)。
+const BEFORE: Exceptions = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
+
+/// 欄の大きさ `size` の欄のビット。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 単精度は下位 32 ビット、倍精度は下位 64 ビットが全て 1
+const fn lane_mask(size: Size) -> u64 {
+    match size {
+        Size::Single => 0xFFFF_FFFF,
+        Size::Double => u64::MAX,
+    }
+}
+
+/// 浮動小数点の演算 `op` を一つの欄 (`a` は一つ目、`b` は二つ目のオペランド) に当てた、例外を隠したときの結果。
+///
+/// # 契約
+/// - 前: RCP・RSQRT は単精度 @caller
+/// - 後: 演算 `op` の結果のビットと起きた例外 (SQRT・RCP・RSQRT は `b` だけを使う) @test(sse_instructions_match_the_cpu)
+#[must_use]
+pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
+    let single = || u32::try_from(b & 0xFFFF_FFFF).unwrap_or(0);
+    match op {
+        Float::Add => ieee::add(size, a, b, false, mode),
+        Float::Sub => ieee::add(size, a, b, true, mode),
+        Float::Mul => ieee::mul(size, a, b, mode),
+        Float::Div => ieee::div(size, a, b, mode),
+        Float::Min => ieee::min_max(size, a, b, false, mode.daz),
+        Float::Max => ieee::min_max(size, a, b, true, mode.daz),
+        Float::Sqrt => ieee::sqrt(size, b, mode),
+        Float::Rcp => Ieee::exact(u64::from(ieee::reciprocal(single())), Exceptions::NONE),
+        Float::Rsqrt => Ieee::exact(u64::from(ieee::reciprocal_root(single())), Exceptions::NONE),
+    }
+}
 
 /// 予約のビット (16 から 31) の立った MXCSR (LDMXCSR・FXRSTOR・NtContinue の CONTEXT では #GP)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,5 +150,106 @@ impl Sse {
     /// - 変える: self.mxcsr
     pub fn raise_flags(&mut self, raised: Exceptions) {
         self.mxcsr |= u32::from(raised.bits());
+    }
+
+    /// 欄ごとの結果の例外を Intel SDM 11.5 の順で決め、MXCSR のフラグを立てる: どの欄かの計算の前の例外
+    /// (IE・DE・ZE) を隠していなければ、計算の後の例外は調べずに #XM。そうでなければ計算の後の例外
+    /// (OE・UE・PE) を足し、隠していないものがあれば #XM。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
+    /// - 後: 起きた例外を MXCSR のフラグへ足した @test(sse_unmasked_exceptions_match_the_cpu)
+    /// - 変える: self.mxcsr
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    pub fn settle(&mut self, results: &[Ieee]) -> Result<(), Exceptions> {
+        let masked = self.masked();
+        let unmasked = |raised: Exceptions| Exceptions::from_bits(raised.bits() & !masked.bits());
+        let before = results.iter().fold(Exceptions::NONE, |all, result| all.with(Exceptions::from_bits(result.raised.bits() & BEFORE.bits())));
+        if unmasked(before) != Exceptions::NONE {
+            self.raise_flags(before);
+            return Err(unmasked(before));
+        }
+        let mut after = Exceptions::NONE;
+        for result in results {
+            let mut raised = Exceptions::from_bits(result.raised.bits() & !BEFORE.bits());
+            let underflow = result.tiny && !masked.contains(Exceptions::UNDERFLOW);
+            let overflow = raised.contains(Exceptions::OVERFLOW) && !masked.contains(Exceptions::OVERFLOW);
+            if underflow || overflow {
+                // 隠していない上位・下位桁あふれ: 小さすぎれば正確でも UE、PE は指数の範囲を限らずに丸めたときの不正確。
+                raised = Exceptions::from_bits(raised.bits() & !Exceptions::PRECISION.bits() & !Exceptions::UNDERFLOW.bits());
+                if underflow {
+                    raised = raised.with(Exceptions::UNDERFLOW);
+                }
+                if result.rounded {
+                    raised = raised.with(Exceptions::PRECISION);
+                }
+            }
+            after = after.with(raised);
+        }
+        self.raise_flags(before.with(after));
+        if unmasked(after) != Exceptions::NONE {
+            return Err(unmasked(after));
+        }
+        Ok(())
+    }
+
+    /// 結果 `result` の例外を決めてから、XMM `dst` の最下位の欄 (大きさ `size`) を結果にする (上の欄はそのまま)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を `result` のビットにした @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr, self.xmm
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    fn settle_low(&mut self, size: Size, dst: u8, result: Ieee) -> Result<(), Exceptions> {
+        self.settle(&[result])?;
+        let mask = u128::from(lane_mask(size));
+        let value = (self.reg(dst) & !mask) | (u128::from(result.bits) & mask);
+        self.set_xmm(dst, value);
+        Ok(())
+    }
+
+    /// スカラーの演算 (ADDSS・SUBSD・SQRTSD など): XMM `dst` の最下位の欄を、その欄と二つ目のオペランドの
+    /// 最下位の欄 `src` (単精度は下位 32 ビットだけを使う) に演算 `op` を当てた値にする。
+    ///
+    /// # 契約
+    /// - 前: RCP・RSQRT は単精度 @caller
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を結果にした (上の欄はそのまま) @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr, self.xmm
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    pub fn scalar(&mut self, op: Float, size: Size, dst: u8, src: u64) -> Result<(), Exceptions> {
+        let mask = lane_mask(size);
+        let a = u64::try_from(self.reg(dst) & u128::from(mask)).unwrap_or(0);
+        let result = float(op, size, a, src & mask, self.mode());
+        self.settle_low(size, dst, result)
+    }
+
+    /// CVTSI2SS・CVTSI2SD: XMM `dst` の最下位の欄を、符号付きの 32 ビットの整数 `value` を丸めた値にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 隠していない例外 (不正確) があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を変換した値にした (上の欄はそのまま) @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr, self.xmm
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    pub fn from_int(&mut self, size: Size, dst: u8, value: u32) -> Result<(), Exceptions> {
+        let result = ieee::from_int(size, i64::from(i32::from_ne_bytes(value.to_ne_bytes())), self.mode());
+        self.settle_low(size, dst, result)
+    }
+
+    /// CVTSS2SI・CVTTSS2SI・CVTSD2SI・CVTTSD2SI: 欄 `bits` (大きさ `size`) を符号付きの 32 ビットの整数にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、変換した値 (範囲の外と NaN は 0x80000000) を返す @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    pub fn to_int(&mut self, size: Size, truncate: bool, bits: u64) -> Result<u32, Exceptions> {
+        let (result, raised) = ieee::to_int(size, bits & lane_mask(size), self.mode(), truncate);
+        self.settle(&[Ieee::exact(0, raised)])?;
+        Ok(result)
     }
 }

@@ -12,7 +12,7 @@ const OUTCOME: &str = "crates/sake-ssa/src/smt/outcome.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
 const KEEPS: [(&str, &str, &str); 3] = [
-    (DEDUPE, "            Effect::Store { .. } => known.clear(),", "書き込みを越えて前の読み出しの値を使い、別名の頁へ書いた値を見落とす"),
+    (DEDUPE, "            Effect::Store { .. } | Effect::StoreWide { .. } => known.clear(),", "書き込みを越えて前の読み出しの値を使い、別名の頁へ書いた値を見落とす"),
     (OUTCOME, "(declare-fun frame ((_ BitVec 20)) (_ BitVec 20))", "メモリの模型が別名の頁を表さず、別名を越えた変換を同値と答える"),
     (OUTCOME, "(select {m} (phys (bvadd {addr}", "読み出しが仮想アドレスをそのまま実体の番地に使う"),
 ];
@@ -31,7 +31,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 3] = [retained, flat_model, flat_read];
 
 /// 自己試験: 重ならない書き込みの前の読み出しを残す。
 fn retained(repo: &mut Repo) {
-    repo.edit(DEDUPE, |text| text.replace(&["Effect::Store { .. } => known", ".clear(),"].concat(), "Effect::Store { .. } => known.retain(|_| true),"));
+    repo.edit(DEDUPE, |text| text.replace(&["Effect::Store { .. } | Effect::StoreWide { .. } => known", ".clear(),"].concat(), "Effect::Store { .. } | Effect::StoreWide { .. } => known.retain(|_| true),"));
 }
 
 /// 自己試験: 頁の対応を置かない。

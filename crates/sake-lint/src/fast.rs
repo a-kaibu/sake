@@ -58,12 +58,12 @@ const EMITTED: [(&str, &str, &str); 13] = [
     (EMIT, "self.fast(fast::Access::Store(width, value.0), addr);", "baseline の書き込みが表を引かない (全て遅い経路)"),
     (TIER, "crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases);", "最適化の段の読み出しが表を引かない"),
     (TIER, "crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);", "最適化の段の書き込みが表を引かない"),
-    (FAST, "Access::Store(..) => 4,", "書き込みが読み出しの側の印で当たる (翻訳したコードの頁を速い経路で書き、書き換えを見逃す)"),
-    (FAST, "if width != Width::W8 {", "頁を跨ぐアクセスが一つ目の頁の項目で当たる (次の頁が領域の中で続いているとは限らない)"),
+    (FAST, "Access::Store(..) | Access::StoreWide(..) => 4,", "書き込みが読み出しの側の印で当たる (翻訳したコードの頁を速い経路で書き、書き換えを見逃す)"),
+    (FAST, "    if bytes != 1 {\n        code.push(Instruction::LocalGet(addr));", "頁を跨ぐアクセスが一つ目の頁の項目で当たる (次の頁が領域の中で続いているとは限らない)"),
     (WASMI, "self.missed(bus, access.addr, false)?;", "wasmi の実行器が、遅い経路で答えた読み出しの頁を表に載せない"),
     (WASMI, "Ok(()) if word => self.missed(bus, access.addr, true)?,", "wasmi の実行器が、遅い経路で答えた書き込みの頁を表に載せない"),
     (WASMI, "bus.missed(addr, write);\n        self.copy_table(bus)", "wasmi の実行器が、表に載せた後で写しを書き直さない (ブロックが古い表を引く)"),
-    (WASMI, "self.state_write(0, &abi::encode(cpu, bases))?;\n        self.copy_table(bus)?;", "wasmi の実行器が、呼び出しの初めに表を写さない (実行の合間に消した項目で当たる)"),
+    (WASMI, "        self.copy_table(bus)?;\n        let mut out = Out::default();", "wasmi の実行器が、呼び出しの初めに表を写さない (実行の合間に消した項目で当たる)"),
     (NODE_ENGINE, "bus.missed(addr, false);", "V8 の実行器が、遅い経路で答えた読み出しの頁を表に載せない"),
     (NODE_ENGINE, "bus.missed(addr, true);", "V8 の実行器が、遅い経路で答えた書き込みの頁を表に載せない"),
     (crate::node::SAKE_MJS, "guest: this.memory", "JavaScript がブロックに sake_node.wasm の記憶 (表と領域) を env.guest として渡さない"),
@@ -87,7 +87,7 @@ pub(crate) const EMITTED_BREAKS: [fn(&mut Repo); 4] = [store_reads_read_tag, was
 
 /// 自己試験: 書き込みが読み出しの側の印で当たる。
 fn store_reads_read_tag(repo: &mut Repo) {
-    repo.edit(FAST, |text| text.replace(&["Access::Store(..) =", "> 4,"].concat(), "Access::Store(..) => 0,"));
+    repo.edit(FAST, |text| text.replace(&["Access::Store(..) | Access::StoreWide(..) =", "> 4,"].concat(), "Access::Store(..) | Access::StoreWide(..) => 0,"));
 }
 
 /// 自己試験: wasmi の実行器が遅い経路で答えた読み出しの頁を表に載せない。

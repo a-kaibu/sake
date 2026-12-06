@@ -9,7 +9,6 @@ mod arith;
 mod lanes;
 mod moves;
 
-use crate::f80::Exceptions;
 use crate::ieee::Ieee;
 use crate::inst::sse::{Lane, Sse as Op, Xmm};
 use crate::inst::{MemRef, Place, Trap};
@@ -19,8 +18,14 @@ use crate::state::Width;
 use super::{Bus, Ctx, Done, Exit, Saved, Store, address_of};
 use lanes::{bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lane};
 
-/// 計算の前に決まる例外。
-const BEFORE: Exceptions = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
+/// 隠していない SSE の例外 `raised` の #XM。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 例外 `raised` の SimdError で止まる理由
+const fn simd_error(raised: crate::f80::Exceptions) -> Exit {
+    Exit::Trap(Trap::SimdError(raised))
+}
 
 impl<B: Bus> Ctx<'_, B> {
     /// # 契約
@@ -78,7 +83,7 @@ impl<B: Bus> Ctx<'_, B> {
         Ok(Store::bytes(addr, data.get(..usize::from(bytes)).unwrap_or(&data)))
     }
 
-    /// 欄ごとの結果の例外を決め、MXCSR のフラグを立てる。
+    /// 欄ごとの結果の例外を決め、MXCSR のフラグを立てる ([`Sse::settle`])。
     ///
     /// # 契約
     /// - 前: なし
@@ -87,35 +92,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 変える: self.sse
     /// - 失敗: 変えうる self.sse — フラグは立つ (step は #XM でも MXCSR を書く)
     fn settle(&mut self, results: &[Ieee]) -> Result<(), Exit> {
-        let masked = self.old.sse.masked();
-        let unmasked = |raised: Exceptions| Exceptions::from_bits(raised.bits() & !masked.bits());
-        let before = results.iter().fold(Exceptions::NONE, |all, result| all.with(Exceptions::from_bits(result.raised.bits() & BEFORE.bits())));
-        if unmasked(before) != Exceptions::NONE {
-            self.simd().raise_flags(before);
-            return Err(Exit::Trap(Trap::SimdError(unmasked(before))));
-        }
-        let mut after = Exceptions::NONE;
-        for result in results {
-            let mut raised = Exceptions::from_bits(result.raised.bits() & !BEFORE.bits());
-            let underflow = result.tiny && !masked.contains(Exceptions::UNDERFLOW);
-            let overflow = raised.contains(Exceptions::OVERFLOW) && !masked.contains(Exceptions::OVERFLOW);
-            if underflow || overflow {
-                // 隠していない上位・下位桁あふれ: 小さすぎれば正確でも UE、PE は指数の範囲を限らずに丸めたときの不正確。
-                raised = Exceptions::from_bits(raised.bits() & !Exceptions::PRECISION.bits() & !Exceptions::UNDERFLOW.bits());
-                if underflow {
-                    raised = raised.with(Exceptions::UNDERFLOW);
-                }
-                if result.rounded {
-                    raised = raised.with(Exceptions::PRECISION);
-                }
-            }
-            after = after.with(raised);
-        }
-        self.simd().raise_flags(before.with(after));
-        if unmasked(after) != Exceptions::NONE {
-            return Err(Exit::Trap(Trap::SimdError(unmasked(after))));
-        }
-        Ok(())
+        self.simd().settle(results).map_err(simd_error)
     }
 
     /// 二つのオペランド (一つ目は XMM、二つ目は 16 バイトに揃った XMM かメモリ) の値。

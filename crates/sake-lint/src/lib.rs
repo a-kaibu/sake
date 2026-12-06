@@ -28,6 +28,7 @@ mod link;
 mod alias;
 mod reuse;
 mod divisions;
+mod sse_tier;
 mod heaps;
 mod accel;
 mod mcinames;

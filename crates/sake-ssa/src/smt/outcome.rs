@@ -8,6 +8,10 @@
 //! - アクセスの成否は、種類と幅ごとの番地の述語 (`okr8` から `okw32`) で決まる (同じ番地・幅・種類の
 //!   アクセスは同じに成否する。それ以外の約束は置かない)。
 //! - 作用は順に行い、失敗した作用で止まる。命令 i は、範囲の作用が全て成功したら完了する。
+//! - XMM は (XMM の番号 × 4 + 欄) から 32 ビットへの配列 `xmm`、MXCSR は値 `mxcsr`。浮動小数点の作用の成否・
+//!   結果の下位と上位の欄・後の MXCSR は、作用の種類の番号と入力 (一つ目のオペランドの下位二つの欄、二つ目の
+//!   オペランドの二つの値、MXCSR) の未解釈の関数 (`fok`・`flo`・`fhi`・`fmx`)。同じ種類と入力なら同じ結果になる
+//!   ことだけを置く。
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -19,39 +23,98 @@ use super::{CHECK, Shape, expr, input_name};
 use sake_cpu::alu::DivideError;
 use sake_cpu::inst::Trap;
 
-use crate::ir::{Block, Effect, Input, Node};
+use crate::ir::{Arith, Block, Effect, Float, Input, Node, Value};
+
+/// 浮動小数点の作用の種類の番号 (違う種類は違う番号、8 ビット)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 作用の形 (スカラーの演算・整数からの変換・整数への変換)、演算、大きさ、切り捨てかを区別する 8 ビットの番号 @test(outcome_finds_a_wrong_transformation_in_shard_0)
+pub(super) fn float_code(float: Float) -> u32 {
+    let size = |size: sake_cpu::ieee::Size| match size {
+        sake_cpu::ieee::Size::Single => 0,
+        sake_cpu::ieee::Size::Double => 1,
+    };
+    match float {
+        Float::Scalar { op, size: s, dst: _, low: _, high: _ } => {
+            let op = match op {
+                Arith::Add => 0,
+                Arith::Sub => 1,
+                Arith::Mul => 2,
+                Arith::Div => 3,
+                Arith::Sqrt => 4,
+            };
+            (op << 1) | size(s)
+        }
+        Float::FromInt { size: s, dst: _, value: _ } => 0x10 | size(s),
+        Float::ToInt { size: s, truncate, low: _, high: _ } => 0x20 | (u32::from(truncate) << 1) | size(s),
+    }
+}
+
+/// 浮動小数点の作用の未解釈の関数 (名前と値の種類): 成否、結果の下位と上位の欄、後の MXCSR。入力は
+/// (種類の番号、一つ目のオペランドの下位二つの欄、二つ目のオペランドの二つの値、MXCSR)。
+const FLOAT_FUNCTIONS: [(&str, &str); 4] = [("fok", "Bool"), ("flo", "(_ BitVec 32)"), ("fhi", "(_ BitVec 32)"), ("fmx", "(_ BitVec 32)")];
+
+/// XMM の配列の添字 (XMM の番号 × 4 + 欄) の 5 ビットの定数。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `#b` に続く 5 ビットの (`xmm` mod 8) × 4 + (`lane` mod 4)
+fn xmm_index(xmm: u8, lane: u8) -> String {
+    alloc::format!("#b{:05b}", (u32::from(xmm & 7) << 2) | u32::from(lane & 3))
+}
 
 /// 作用 `effect` が成功する条件の式 (アクセスは種類と幅の述語 `okr8` から `okw32`、例外は条件が 0)。
 ///
 /// # 契約
 /// - 前: なし
 /// - 後: 作用 `effect` (値の名前の頭 `p`) が成功する条件の式
-fn succeeds(p: char, effect: Effect) -> String {
-    let (kind, addr, width) = match effect {
-        Effect::Load { width, addr } => ('r', addr, width),
-        Effect::Store { width, addr, value: _ } => ('w', addr, width),
+fn succeeds(p: char, k: usize, effect: Effect) -> String {
+    let (kind, addr, bits) = match effect {
+        Effect::Load { width, addr } => ('r', addr, width.bits()),
+        Effect::Store { width, addr, value: _ } => ('w', addr, width.bits()),
+        Effect::LoadWide { addr, span } => ('r', addr, span.bytes().saturating_mul(8)),
+        Effect::StoreWide { addr, chunk } => ('w', addr, chunk.span().bytes().saturating_mul(8)),
         Effect::Trap { when, trap: _ } => return alloc::format!("(= {p}{} #x00000000)", when.0),
+        Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } => return String::from("true"),
+        Effect::Float(_) => return alloc::format!("{p}fok{k}"),
     };
-    alloc::format!("(ok{kind}{} {p}{})", width.bits(), addr.0)
+    alloc::format!("(ok{kind}{bits} {p}{})", addr.0)
 }
 
 /// 失敗した作用の種類の番号。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す。例外は 8 に例外の種類と値の組を 16 ビット左へずらして足す)
+/// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す。広い読み出しは 32、広い書き込みは 64 にバイト数を足す。例外は 8 に例外の種類と値の組を 16 ビット左へずらして足す。浮動小数点の作用は 16 に種類の番号を 16 ビット左へずらして足す。欄と XMM の欄の作用は失敗しないので 0)
 fn access_code(effect: Effect) -> u32 {
-    let (kind, width) = match effect {
-        Effect::Load { width, .. } => (0, width),
-        Effect::Store { width, .. } => (4, width),
-        Effect::Trap { trap, .. } => return 8 | (trap_number(trap) << 16),
-    };
-    let width = match width {
+    let width = |width: Width| match width {
         Width::W8 => 1,
         Width::W16 => 2,
         Width::W32 => 3,
     };
-    kind | width
+    match effect {
+        Effect::Load { width: w, .. } => width(w),
+        Effect::Store { width: w, .. } => 4 | width(w),
+        Effect::LoadWide { span, .. } => 32 | span.bytes(),
+        Effect::StoreWide { chunk, .. } => 64 | chunk.span().bytes(),
+        Effect::Trap { trap, .. } => 8 | (trap_number(trap) << 16),
+        Effect::Float(float) => 16 | (float_code(float) << 16),
+        Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } => 0,
+    }
+}
+
+/// 失敗したときに報せる番地の値 (メモリのアクセスの番地。他は無い)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 番地の無い作用 (トラップ・XMM・浮動小数点・欄) なら `None`
+/// - 後: 読み出し・書き込み・広い読み出し・広い書き込みの番地
+const fn fault_addr(effect: Effect) -> Option<Value> {
+    match effect {
+        Effect::Load { addr, .. } | Effect::Store { addr, .. } | Effect::LoadWide { addr, .. } | Effect::StoreWide { addr, .. } => Some(addr),
+        Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => None,
+    }
 }
 
 /// 例外の番号 (違う例外は違う番号)。
@@ -152,24 +215,72 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     let mut cursor = 0usize;
     let pending = Pending { p, block, order: &order, times: &times };
     let fmt = |_| Shape::Malformed;
-    writeln!(out, "(define-fun {p}m0 () (Array (_ BitVec 32) (_ BitVec 8)) mem)").map_err(fmt)?;
+    writeln!(out, "(define-fun {p}m0 () (Array (_ BitVec 32) (_ BitVec 8)) mem)\n(define-fun {p}x0 () (Array (_ BitVec 5) (_ BitVec 32)) xmm)\n(define-fun {p}mx0 () (_ BitVec 32) mxcsr)").map_err(fmt)?;
     for (k, effect) in block.effects.iter().enumerate() {
         let time = u32::try_from(k).map_err(|_| Shape::Malformed)?;
         pending.emit_until(out, time, &mut cursor).map_err(fmt)?;
         let next = k.saturating_add(1);
-        writeln!(out, "(define-fun {p}ok{k} () Bool {})", succeeds(p, *effect)).map_err(fmt)?;
-        match *effect {
-            Effect::Load { width, addr } => {
-                writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {})", read(&alloc::format!("{p}m{k}"), &alloc::format!("{p}{}", addr.0), width)).map_err(fmt)?;
-                writeln!(out, "(define-fun {p}m{next} () (Array (_ BitVec 32) (_ BitVec 8)) {p}m{k})").map_err(fmt)?;
+        let (m, x, mx) = (alloc::format!("{p}m{k}"), alloc::format!("{p}x{k}"), alloc::format!("{p}mx{k}"));
+        let v = |value: Value| alloc::format!("{p}{}", value.0);
+        if let Effect::Float(float) = *effect {
+            // 未解釈の関数の入力: (種類の番号、一つ目の下位二つの欄、二つ目の二つの値、MXCSR)。
+            let lane = |xmm: u8, at: u8| alloc::format!("(select {x} {})", xmm_index(xmm, at));
+            let zero = String::from("#x00000000");
+            let (first, second) = match float {
+                Float::Scalar { dst, low, high, op: _, size: _ } => ([lane(dst, 0), lane(dst, 1)], [v(low), v(high)]),
+                Float::FromInt { dst, value, size: _ } => ([lane(dst, 0), lane(dst, 1)], [v(value), zero.clone()]),
+                Float::ToInt { low, high, size: _, truncate: _ } => ([zero.clone(), zero], [v(low), v(high)]),
+            };
+            let [f0, f1] = first;
+            let [s0, s1] = second;
+            let args = alloc::format!("#x{:02x} {f0} {f1} {s0} {s1} {mx}", float_code(float));
+            for (name, sort) in FLOAT_FUNCTIONS {
+                writeln!(out, "(define-fun {p}{name}{k} () {sort} ({name} {args}))").map_err(fmt)?;
             }
-            Effect::Store { value, width, addr } => {
-                let stored = write(&alloc::format!("{p}m{k}"), &alloc::format!("{p}{}", addr.0), &alloc::format!("{p}{}", value.0), width);
-                writeln!(out, "(define-fun {p}m{next} () (Array (_ BitVec 32) (_ BitVec 8)) {stored})").map_err(fmt)?;
+        }
+        writeln!(out, "(define-fun {p}ok{k} () Bool {})", succeeds(p, k, *effect)).map_err(fmt)?;
+        let (memory, xmm, control) = match *effect {
+            Effect::Load { width, addr } => {
+                writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {})", read(&m, &v(addr), width)).map_err(fmt)?;
+                (m, x, mx)
+            }
+            Effect::Store { value, width, addr } => (write(&m, &v(addr), &v(value), width), x, mx),
+            // 広い読み出しはメモリを変えず、値は欄の読み出しが読む。
+            Effect::LoadWide { .. } => (m, x, mx),
+            Effect::LoadLane { of, lane } => {
+                let Some(Effect::LoadWide { addr, span: _ }) = block.effects.get(usize::try_from(of).map_err(|_| Shape::Malformed)?).copied() else { return Err(Shape::Malformed) };
+                let at = alloc::format!("(bvadd {} #x{:08x})", v(addr), u32::from(lane).saturating_mul(4));
+                writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {})", read(&m, &at, Width::W32)).map_err(fmt)?;
+                (m, x, mx)
+            }
+            Effect::StoreWide { addr, chunk } => {
+                let mut stored = m;
+                for (at, lane) in (0u32..).zip(chunk.lanes()) {
+                    stored = write(&stored, &alloc::format!("(bvadd {} #x{:08x})", v(addr), at.saturating_mul(4)), &v(*lane), Width::W32);
+                }
+                (stored, x, mx)
+            }
+            Effect::XmmLoad { xmm, lane } => {
+                writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) (select {x} {}))", xmm_index(xmm, lane)).map_err(fmt)?;
+                (m, x, mx)
+            }
+            Effect::XmmStore { xmm, lane, value } => (m, alloc::format!("(store {x} {} {})", xmm_index(xmm, lane), v(value)), mx),
+            Effect::Float(Float::Scalar { dst, size, .. } | Float::FromInt { dst, size, .. }) => {
+                let low = alloc::format!("(store {x} {} {p}flo{k})", xmm_index(dst, 0));
+                let written = match size {
+                    sake_cpu::ieee::Size::Single => low,
+                    sake_cpu::ieee::Size::Double => alloc::format!("(store {low} {} {p}fhi{k})", xmm_index(dst, 1)),
+                };
+                (m, written, alloc::format!("{p}fmx{k}"))
+            }
+            Effect::Float(Float::ToInt { .. }) => {
+                writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {p}flo{k})").map_err(fmt)?;
+                (m, x, alloc::format!("{p}fmx{k}"))
             }
             // 例外はメモリを変えない。
-            Effect::Trap { .. } => writeln!(out, "(define-fun {p}m{next} () (Array (_ BitVec 32) (_ BitVec 8)) {p}m{k})").map_err(fmt)?,
-        }
+            Effect::Trap { .. } => (m, x, mx),
+        };
+        writeln!(out, "(define-fun {p}m{next} () (Array (_ BitVec 32) (_ BitVec 8)) {memory})\n(define-fun {p}x{next} () (Array (_ BitVec 5) (_ BitVec 32)) {xmm})\n(define-fun {p}mx{next} () (_ BitVec 32) {control})").map_err(fmt)?;
     }
     pending.emit_until(out, u32::MAX, &mut cursor).map_err(fmt)?;
     for (i, step) in block.steps.iter().enumerate() {
@@ -181,7 +292,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     let mut code = String::from("#x00000000");
     for (k, effect) in block.effects.iter().enumerate().rev() {
         // 例外の番地は 0 (種類の番号で区別する)。
-        let at = effect.access().map_or_else(|| String::from("#x00000000"), |(at, _)| alloc::format!("{p}{}", at.0));
+        let at = fault_addr(*effect).map_or_else(|| String::from("#x00000000"), |at| alloc::format!("{p}{}", at.0));
         addr = alloc::format!("(ite {p}ok{k} {addr} {at})");
         code = alloc::format!("(ite {p}ok{k} {code} #x{:08x})", access_code(*effect));
     }
@@ -198,8 +309,8 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 最初のアドレス・終わった理由・命令の数が違うか、約束が成り立たなければ `Shape`
-/// - 後: 同じ入口の状態・メモリ・頁の対応 (別名を許す)・アクセスの成否から、どれかの命令の完了、完了した命令の statepoint とメモリ、最初に失敗したアクセスが違う場合があるかの問い。ソルバが unsat と答えれば同じ結果 @test(outcome_finds_a_wrong_transformation) @test(the_memory_model_finds_a_load_forwarded_across_an_aliased_store) @test(dedupe_loads_is_equivalent_on_stack_blocks)
-/// - 失敗: 何も変えない @test(outcome_finds_a_wrong_transformation)
+/// - 後: 同じ入口の状態・メモリ・頁の対応 (別名を許す)・アクセスの成否から、どれかの命令の完了、完了した命令の statepoint とメモリ、最初に失敗したアクセスが違う場合があるかの問い。ソルバが unsat と答えれば同じ結果 @test(outcome_finds_a_wrong_transformation_in_shard_0) @test(the_memory_model_finds_a_load_forwarded_across_an_aliased_store) @test(dedupe_loads_is_equivalent_on_stack_blocks)
+/// - 失敗: 何も変えない @test(outcome_finds_a_wrong_transformation_in_shard_0)
 pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     super::comparable(a, b)?;
     let mut out = String::from("(set-logic QF_AUFBV)\n");
@@ -213,10 +324,13 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     out.push_str("(define-fun phys ((v (_ BitVec 32))) (_ BitVec 32) (concat (frame ((_ extract 31 12) v)) ((_ extract 11 0) v)))\n");
     // メモリの違いは、違う番地 `probe` があることとして問う (配列どうしの等しさより速い)。
     out.push_str("(declare-const probe (_ BitVec 32))\n");
-    for kind in ['r', 'w'] {
-        for bits in [8, 16, 32] {
-            out.push_str(&alloc::format!("(declare-fun ok{kind}{bits} ((_ BitVec 32)) Bool)\n"));
-        }
+    for (kind, bits) in [('r', 8), ('r', 16), ('r', 32), ('r', 64), ('r', 128), ('w', 8), ('w', 16), ('w', 32), ('w', 64), ('w', 128)] {
+        out.push_str(&alloc::format!("(declare-fun ok{kind}{bits} ((_ BitVec 32)) Bool)\n"));
+    }
+    // XMM と MXCSR、浮動小数点の作用の入力の組と、その未解釈の関数。XMM の違いは違う欄 `xprobe` があることとして問う。
+    out.push_str("(declare-const xmm (Array (_ BitVec 5) (_ BitVec 32)))\n(declare-const mxcsr (_ BitVec 32))\n(declare-const xprobe (_ BitVec 5))\n");
+    for (name, sort) in FLOAT_FUNCTIONS {
+        out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 8) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32)) {sort})\n"));
     }
     define(&mut out, 'a', a)?;
     define(&mut out, 'b', b)?;
@@ -227,6 +341,8 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
             out.push_str(&alloc::format!("\n  (and adone{i} (distinct a{} b{}))", xv.0, yv.0));
         }
         out.push_str(&alloc::format!("\n  (and adone{i} (distinct (select am{} probe) (select bm{} probe)))", x.end, y.end));
+        out.push_str(&alloc::format!("\n  (and adone{i} (distinct (select ax{} xprobe) (select bx{} xprobe)))", x.end, y.end));
+        out.push_str(&alloc::format!("\n  (and adone{i} (distinct amx{} bmx{}))", x.end, y.end));
     }
     out.push_str("\n  (distinct afault bfault)\n  (distinct aaccess baccess)");
     out.push_str("))\n");

@@ -16,6 +16,9 @@ use crate::ir::{Bin, Block, Effect, Input, Lazy, LazyKind, LazyOp, Node, State, 
 use crate::support::{Support, support};
 
 mod control;
+mod sse;
+
+pub use sse::lifted as sse_lifted;
 
 /// 一つのブロックの命令の数の上限。
 pub const LIMIT: usize = 64;
@@ -145,8 +148,8 @@ impl Lifter {
         };
         let after = exec.next;
         let written = exec.lazy;
-        if let Some((width, addr, value)) = exec.store {
-            self.b.effects.push(Effect::Store { width, addr, value });
+        if let Some(store) = exec.store {
+            self.b.effects.push(store);
         }
         let end = u32::try_from(self.b.effects.len()).unwrap_or(u32::MAX);
         // EFLAGS を変えない命令は前の遅延した形を引き継ぐ。変えた命令は、最後に入れた値が遅延した形のときだけ
@@ -165,7 +168,8 @@ struct Exec<'a> {
     next: Regs,
     fs: Value,
     gs: Value,
-    store: Option<(Width, Value, Value)>,
+    /// 命令の最後に足すメモリへの書き込み (書き込みか広い書き込み)。
+    store: Option<Effect>,
     /// 最後に遅延した形で入れた EFLAGS と、その値。
     lazy: Option<(Lazy, Value)>,
 }
@@ -299,7 +303,7 @@ impl Exec<'_> {
     /// - 後: 命令の書き込み (幅 `width`、番地 `addr`、値 `value`) を控える (前の控えは置き換える)
     /// - 変える: self.store
     fn stage(&mut self, width: Width, addr: Value, value: Value) {
-        self.store = Some((width, addr, value));
+        self.store = Some(Effect::Store { width, addr, value });
     }
 
     /// STATUS のフラグを `value` にする。
@@ -342,7 +346,7 @@ impl Exec<'_> {
     fn push(&mut self, value: Value) {
         let esp = self.b.bin_c(Bin::Sub, self.next.get(Reg::Esp), 4);
         self.set_reg(Reg::Esp, esp);
-        self.store = Some((Width::W32, esp, value));
+        self.store = Some(Effect::Store { width: Width::W32, addr: esp, value });
     }
 
     /// # 契約
@@ -516,6 +520,7 @@ impl Exec<'_> {
                 self.write(width, a, other);
             }
             Op::Unary { op, width, dst } => self.unary(op, width, dst),
+            Op::Sse(op) => return self.sse(op),
             Op::Shift { op, width, dst, count } => {
                 let Some(op) = shift3(op) else { return false };
                 self.shift(op, width, dst, count);
@@ -575,7 +580,6 @@ impl Exec<'_> {
             | Op::Trap(_)
             | Op::Into
             | Op::X87(_)
-            | Op::Sse(_)
             | Op::Cpuid
             | Op::Call { .. }
             | Op::Jmp { .. }

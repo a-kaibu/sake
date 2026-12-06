@@ -8,6 +8,9 @@ use alloc::vec::Vec;
 use sake_cpu::inst::{Atomicity, Trap};
 use sake_cpu::{Reg, Width};
 
+mod sse;
+pub use sse::{Arith, Chunk, Float, Span};
+
 /// 値の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Value(pub u32);
@@ -238,6 +241,48 @@ pub enum Effect {
         /// 例外 (EIP が命令の先頭の例外: #DE)。
         trap: Trap,
     },
+    /// 8 か 16 バイトの読み出し (SSE の 64・128 ビットのメモリのオペランド)。一つのアクセスとして、全てを読むか
+    /// 失敗する。値は返さず、すぐ後に続く [`Effect::LoadLane`] が 32 ビットの欄ごとに値を返す。
+    LoadWide {
+        /// 番地。
+        addr: Value,
+        /// 大きさ。
+        span: Span,
+    },
+    /// すぐ前の広い読み出し (作用 `of`。間には欄の作用だけ) が読んだ 32 ビットの欄 `lane` (下位から)。失敗しない。
+    /// 値は `Node::Load(作用の番号)`。
+    LoadLane {
+        /// 広い読み出しの作用の番号。
+        of: u32,
+        /// 欄 (0 から、大きさの欄の数の手前まで)。
+        lane: u8,
+    },
+    /// 8 か 16 バイトの書き込み (SSE の 64・128 ビットのメモリのオペランド)。一つのアクセスとして、全てを書くか
+    /// 何も書かずに失敗する。
+    StoreWide {
+        /// 番地。
+        addr: Value,
+        /// 書く 32 ビットの欄 (下位から)。
+        chunk: Chunk,
+    },
+    /// XMM `xmm` の 32 ビットの欄 `lane` (0 が最下位) を読む。値は `Node::Load(作用の番号)`。
+    XmmLoad {
+        /// XMM の番号 (0 から 7)。
+        xmm: u8,
+        /// 欄 (0 から 3)。
+        lane: u8,
+    },
+    /// XMM `xmm` の 32 ビットの欄 `lane` を `value` にする。
+    XmmStore {
+        /// XMM の番号 (0 から 7)。
+        xmm: u8,
+        /// 欄 (0 から 3)。
+        lane: u8,
+        /// 書く値。
+        value: Value,
+    },
+    /// SSE の浮動小数点の作用 (MXCSR を読み、例外のフラグを変えうるなら命令の前の状態で参照実行器へ抜ける)。
+    Float(Float),
 }
 
 /// 遅延したフラグの演算の種類。
@@ -478,7 +523,7 @@ impl Block {
                 Node::Load(effect) => {
                     let k = usize::try_from(effect).ok()?;
                     let once = loaded.get_mut(k)?;
-                    if *once || !matches!(self.effects.get(k), Some(Effect::Load { .. })) {
+                    if *once || !self.effects.get(k).is_some_and(|effect| effect.yields()) {
                         return None;
                     }
                     *once = true;
@@ -509,12 +554,13 @@ impl Block {
     }
 
     /// 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は作用 k より前に決まる値
-    /// だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の書き込みは範囲の最後に
-    /// 一つまでで、statepoint はその命令までに決まる値だけを使う。
+    /// だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 ([`Effect::commits`]) の後は
+    /// XMM の欄の書き込みだけで (書いた後に命令が止まらない)、メモリへの書き込みは範囲の最後に一つまでで、
+    /// statepoint はその命令までに決まる値だけを使う。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は時 k までに決まる値だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の書き込みは範囲の最後に一つまでで、statepoint はその命令の範囲の終わりまでに決まる値だけを使う @test(malformed_blocks_are_refused)
+    /// - 後: 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は時 k までに決まる値だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 (Effect::commits) の後は XMM の欄の書き込みだけで、メモリへの書き込みは範囲の最後に一つまでで、statepoint はその命令の範囲の終わりまでに決まる値だけを使う @test(malformed_blocks_are_refused)
     #[must_use]
     pub fn well_formed(&self) -> bool {
         let Some(times) = self.times() else { return false };
@@ -523,6 +569,19 @@ impl Block {
             let k = u32::try_from(k).unwrap_or(u32::MAX);
             effect.operands().all(|value| time(value).is_some_and(|t| t <= k))
         });
+        // 欄の読み出しは、すぐ前の広い読み出し (間には欄の読み出しだけ) の欄の数の中を読む。
+        let mut wide: Option<(u32, Span)> = None;
+        for (k, effect) in self.effects.iter().enumerate() {
+            match *effect {
+                Effect::LoadWide { addr: _, span } => wide = u32::try_from(k).ok().map(|k| (k, span)),
+                Effect::LoadLane { of, lane } => {
+                    if !wide.is_some_and(|(at, span)| at == of && lane < span.lanes()) {
+                        return false;
+                    }
+                }
+                Effect::Load { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => wide = None,
+            }
+        }
         let mut expected = 0u32;
         for step in &self.steps {
             if step.first != expected || step.end < step.first {
@@ -530,9 +589,12 @@ impl Block {
             }
             let range = usize::try_from(step.first).ok().zip(usize::try_from(step.end).ok());
             let Some(effects) = range.and_then(|(first, end)| self.effects.get(first..end)) else { return false };
-            let stores = effects.iter().filter(|effect| matches!(effect, Effect::Store { .. })).count();
-            let last_store = matches!(effects.last(), Some(Effect::Store { .. }));
-            if stores > 1 || (stores == 1 && !last_store) {
+            // 書いた後に置けるのは XMM の欄の書き込みだけで、メモリへの書き込みは最後の作用。
+            let committed = effects.iter().position(|effect| effect.commits()).map_or(&[][..], |at| effects.get(at.saturating_add(1)..).unwrap_or(&[]));
+            if committed.iter().any(|effect| !matches!(effect, Effect::XmmStore { .. })) {
+                return false;
+            }
+            if effects.iter().rev().skip(1).any(|effect| effect.writes_memory()) {
                 return false;
             }
             if !step.after.values().chain(step.lazy.into_iter().flat_map(Lazy::values)).all(|value| time(value).is_some_and(|t| t <= step.end)) {
@@ -551,12 +613,73 @@ impl Effect {
     /// - 前: なし
     /// - 後: 番地と、書き込みなら書く値 @test(simplify_is_equivalent_on_random_blocks)
     pub fn operands(self) -> impl Iterator<Item = Value> {
-        let (first, value) = match self {
-            Effect::Load { addr, width: _ } => (addr, None),
-            Effect::Store { addr, value, width: _ } => (addr, Some(value)),
-            Effect::Trap { when, trap: _ } => (when, None),
+        let used: [Option<Value>; 5] = match self {
+            Effect::Load { addr, width: _ } | Effect::LoadWide { addr, span: _ } => [Some(addr), None, None, None, None],
+            Effect::LoadLane { of: _, lane: _ } => [None, None, None, None, None],
+            Effect::Store { addr, value, width: _ } => [Some(addr), Some(value), None, None, None],
+            Effect::StoreWide { addr, chunk: Chunk::Eight([a, b]) } => [Some(addr), Some(a), Some(b), None, None],
+            Effect::StoreWide { addr, chunk: Chunk::Sixteen([a, b, c, d]) } => [Some(addr), Some(a), Some(b), Some(c), Some(d)],
+            Effect::Trap { when, trap: _ } => [Some(when), None, None, None, None],
+            Effect::XmmLoad { xmm: _, lane: _ } => [None, None, None, None, None],
+            Effect::XmmStore { value, xmm: _, lane: _ } => [Some(value), None, None, None, None],
+            Effect::Float(Float::Scalar { low, high, op: _, size: _, dst: _ } | Float::ToInt { low, high, size: _, truncate: _ }) => [Some(low), Some(high), None, None, None],
+            Effect::Float(Float::FromInt { value, size: _, dst: _ }) => [Some(value), None, None, None, None],
         };
-        core::iter::once(first).chain(value)
+        used.into_iter().flatten()
+    }
+
+    /// 値 (`Node::Load(作用の番号)`) を返す作用か (読み出し、XMM の欄の読み出し、整数への変換)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 読み出し・XMM の欄の読み出し・整数への変換なら真 @test(simplify_is_equivalent_on_random_blocks)
+    #[must_use]
+    pub const fn yields(self) -> bool {
+        match self {
+            Effect::Load { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) => true,
+            Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. }) => false,
+        }
+    }
+
+    /// 命令の外から見える状態 (メモリか XMM) を書く作用か。書いた後の作用で命令が止まると書いた分が残るので、
+    /// 命令の中でこれより後に置けるのは XMM の欄の書き込みだけ ([`Block::well_formed`])。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 書き込み・広い書き込み・XMM の欄の書き込み・XMM へ書く浮動小数点の作用なら真 @test(malformed_blocks_are_refused)
+    #[must_use]
+    pub const fn commits(self) -> bool {
+        match self {
+            Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. }) => true,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) => false,
+        }
+    }
+
+    /// XMM か MXCSR を読み書きする作用か (それを含むブロックを走らせる呼び出しは、状態の記憶に XMM と MXCSR を写す)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: XMM の欄の読み書きと浮動小数点の作用なら真 @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    #[must_use]
+    pub const fn touches_xmm(self) -> bool {
+        match self {
+            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => true,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => false,
+        }
+    }
+
+    /// メモリへの書き込み (書き込みか広い書き込み) か。命令の最後の作用でなければならない ([`Block::well_formed`]):
+    /// 書き込みが実行中のブロックの命令を変えると、最適化の段はその場で命令の後の状態で抜ける。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 書き込みか広い書き込みなら真 @test(malformed_blocks_are_refused)
+    #[must_use]
+    pub const fn writes_memory(self) -> bool {
+        match self {
+            Effect::Store { .. } | Effect::StoreWide { .. } => true,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => false,
+        }
     }
 
     /// メモリのアクセスの番地と幅 (例外は `None`)。
@@ -569,7 +692,7 @@ impl Effect {
     pub const fn access(self) -> Option<(Value, Width)> {
         match self {
             Effect::Load { width, addr } | Effect::Store { width, addr, value: _ } => Some((addr, width)),
-            Effect::Trap { when: _, trap: _ } => None,
+            Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { when: _, trap: _ } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => None,
         }
     }
 }

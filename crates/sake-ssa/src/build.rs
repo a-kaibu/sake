@@ -202,9 +202,19 @@ impl Builder {
     /// - 後: 幅 `width`・番地 `addr` の読み出しの作用を末尾に足し、読んだ値を返す
     /// - 変える: self.effects, self.nodes
     pub(crate) fn load(&mut self, width: Width, addr: Value) -> Value {
-        let effect = u32::try_from(self.effects.len()).unwrap_or(u32::MAX);
-        self.effects.push(Effect::Load { width, addr });
-        self.push(Node::Load(effect))
+        self.yielding(Effect::Load { width, addr })
+    }
+
+    /// 値を返す作用 `effect` を末尾に足し、その値を返す。
+    ///
+    /// # 契約
+    /// - 前: `effect` は値を返す作用 (Effect::yields) @caller
+    /// - 後: 作用 `effect` を末尾に足し、その値 (`Node::Load(作用の番号)`) を返す
+    /// - 変える: self.effects, self.nodes
+    pub(crate) fn yielding(&mut self, effect: Effect) -> Value {
+        let at = u32::try_from(self.effects.len()).unwrap_or(u32::MAX);
+        self.effects.push(effect);
+        self.push(Node::Load(at))
     }
 
     /// 0 か 1 の値をビット `flag` へ置いた値。

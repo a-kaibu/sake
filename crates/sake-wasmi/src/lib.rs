@@ -18,12 +18,14 @@ use std::rc::Rc;
 
 use sake_cpu::Cpu;
 use sake_cpu::exec::MemFault;
-use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, STATE_LEN, Stored};
+use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, Stored};
 use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
 use sake_wasm::helpers::{self, BadCall};
 use sake_wasm::region::{BlockRegion, Region, RegionFull, RegionSource};
-pub use wasmi::Instance;
-use wasmi::{Caller, Error, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedResumableCall, Val};
+/// 読み込んだブロック: module の `run` (呼び出しのたびに名前で引かない)。
+#[derive(Clone, Copy, Debug)]
+pub struct Block(TypedFunc<i64, i32>);
+use wasmi::{Caller, Error, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedFunc, TypedResumableCall, Val};
 
 /// 中断して答えるメモリのアクセス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -352,6 +354,34 @@ impl Wasmi {
         Ok(())
     }
 
+    /// 状態の記憶の SIMD の部分へ `cpu` の MXCSR と XMM を書く (SSE を使わない呼び出しの経路を小さく保つため、別の関数にする)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 状態の記憶が借りられなければ Failure::State
+    /// - 後: 状態の記憶の MXCSR から abi::encode_simd(cpu) を書く @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 変える: self.shared
+    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ書く前に失敗する (state_write と同じ)
+    #[inline(never)]
+    fn write_simd(&self, cpu: &Cpu) -> Result<(), Failure> {
+        self.state_write(abi::MXCSR, &abi::encode_simd(cpu))
+    }
+
+    /// 状態の記憶の SIMD の部分から `cpu` の XMM を戻す (SSE を使わない呼び出しの経路を小さく保つため、別の関数にする)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 状態の記憶が借りられなければ Failure::State (`cpu` は変えない)
+    /// - 後: abi::decode_simd で状態の記憶の XMM を `cpu` へ戻す @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 変える: cpu
+    /// - 失敗: 変えうる cpu — 読めなければ cpu へ書く前に失敗する (decode_simd は長さを先に確かめる)
+    #[inline(never)]
+    fn read_simd(&self, cpu: &mut Cpu) -> Result<(), Failure> {
+        let mut simd = [0; abi::SIMD_LEN];
+        self.state_read(abi::MXCSR, &mut simd)?;
+        abi::decode_simd(&simd, cpu).ok_or(Failure::State)
+    }
+
     /// 状態の記憶の `at` から `data` を書く。
     ///
     /// # 契約
@@ -522,20 +552,21 @@ impl RegionSource for Wasmi {
 }
 
 impl Engine for Wasmi {
-    type Module = Instance;
+    type Module = Block;
     type Error = Failure;
 
-    fn instantiate(&mut self, wasm: &[u8]) -> Result<Instance, Failure> {
+    fn instantiate(&mut self, wasm: &[u8]) -> Result<Block, Failure> {
         // wasmi の Module::new が検証する (前に別の検証器で検証し直さない)。
         let module = Module::new(&self.engine, wasm)?;
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let instance = self.linker.instantiate_and_start(&mut shared.store, &module)?;
+        let run = instance.get_typed_func::<i64, i32>(&shared.store, "run")?;
         self.live = self.live.saturating_add(1);
         self.held = self.held.saturating_add(wasm.len());
-        Ok(instance)
+        Ok(Block(run))
     }
 
-    fn release(&mut self, _module: Instance) {
+    fn release(&mut self, _module: Block) {
         self.live = self.live.saturating_sub(1);
         if self.live == 0 && self.held > 0 {
             // 作り直せなければ、持ったまま次に返されるのを待つ (held はそのまま数える)。作り直しの途中で
@@ -548,12 +579,11 @@ impl Engine for Wasmi {
         self.held
     }
 
-    fn link(&mut self, start: u32, module: &Instance) -> Result<(), Failure> {
+    fn link(&mut self, start: u32, module: &Block) -> Result<(), Failure> {
         let slot = abi::link_slot(start);
         self.state_write(LINK_TAGS.saturating_add(slot.saturating_mul(4)), &start.to_le_bytes())?;
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
-        let run = module.get_func(&shared.store, "run").ok_or(Failure::State)?;
-        self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Val(run))).map_err(|error| Failure::Wasmi(Error::from(error)))?;
+        self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Val(*module.0.func()))).map_err(|error| Failure::Wasmi(Error::from(error)))?;
         drop(shared);
         self.linked.push(slot);
         Ok(())
@@ -567,18 +597,20 @@ impl Engine for Wasmi {
         }
     }
 
-    fn call<B: Backing>(&mut self, module: &Instance, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, Failure> {
+    fn call<B: Backing>(&mut self, module: &Block, cpu: &mut Cpu, bus: &mut B, run: abi::Run, code: Running, chain: &Chain) -> Result<Called, Failure> {
         if self.broken {
             return Err(Failure::Unlink);
         }
         let bases = abi::Bases { tlb: 0, region: u32::try_from(REGION_AT).map_err(|_| Failure::State)? };
         self.state_write(0, &abi::encode(cpu, bases))?;
+        if run.sync == abi::Sync::Simd {
+            self.write_simd(cpu)?;
+        }
         self.copy_table(bus)?;
         let mut out = Out::default();
         let mut call = {
             let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
-            let run = module.get_typed_func::<i64, i32>(&shared.store, "run")?;
-            run.call_resumable(&mut shared.store, i64::try_from(budget).unwrap_or(i64::MAX))?
+            module.0.call_resumable(&mut shared.store, i64::try_from(run.budget).unwrap_or(i64::MAX))?
         };
         let number = loop {
             match call {
@@ -593,9 +625,12 @@ impl Engine for Wasmi {
                 TypedResumableCall::OutOfFuel(_) => return Err(Failure::State),
             }
         };
-        let mut state = [0; STATE_LEN];
+        let mut state = [0; abi::INTEGER_LEN];
         self.state_read(0, &mut state)?;
         let returned = abi::decode(&state, cpu).ok_or(Failure::State)?;
+        if run.sync == abi::Sync::Simd {
+            self.read_simd(cpu)?;
+        }
         Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: out.fault, unlinked: out.unlinked })
     }
 }

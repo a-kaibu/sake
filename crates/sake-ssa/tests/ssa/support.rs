@@ -34,7 +34,7 @@ fn example(kind: Unlifted) -> &'static [u8] {
         // FLD1
         Unlifted::X87 => &[0xD9, 0xE8],
         // ADDSS XMM0, XMM1
-        Unlifted::Sse => &[0xF3, 0x0F, 0x58, 0xC1],
+        Unlifted::Sse => &[0x0F, 0x58, 0xC1],
         // CPUID
         Unlifted::Cpuid => &[0x0F, 0xA2],
     }
