@@ -9,7 +9,7 @@ mod path {
     use sake::win::error::WinError;
     use sake::run::CodePage;
     use sake::host::HostPath;
-    use sake::win::path::{PathError, resolve};
+    use sake::win::path::{PathError, Search, matches, ntfs_order, resolve, search};
 
     /// 根 (`C:\`)。
     fn root() -> HostPath {
@@ -124,6 +124,52 @@ mod path {
         assert_eq!(resolve(b"a<b", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::INVALID_NAME)));
         for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a:b", b"a.", b"a ", b"CON", b"com1.txt", b"\xE3\x81\x82"] {
             assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Unsupported(_))), "{name:?}");
+        }
+    }
+
+    /// guest/findfile.golden の型紙と名前 (Windows 実機の答え)。
+    const MEASURED: [(&str, &[&str]); 5] = [
+        ("*", &[".", "..", "Alpha.txt", "beta.TXT", "gamma.dat", "LongFileName.text", "sub"]),
+        ("*.txt", &["Alpha.txt", "beta.TXT"]),
+        ("?????.txt", &["Alpha.txt", "beta.TXT"]),
+        ("*.*", &[".", "..", "Alpha.txt", "beta.TXT", "gamma.dat", "LongFileName.text", "sub"]),
+        ("*.zzz", &[]),
+    ];
+
+    #[test]
+    fn dos_wildcards_match_like_windows() {
+        let names = [".", "..", "Alpha.txt", "beta.TXT", "gamma.dat", "LongFileName.text", "sub"];
+        for (pattern, expected) in MEASURED {
+            let found: Vec<&str> = names.iter().copied().filter(|name| matches(pattern, name)).collect();
+            assert_eq!(found, expected, "{pattern}");
+        }
+        assert!(matches("ALPHA.TXT", "Alpha.txt"));
+        assert!(!matches("Alpha.txt", "Alpha.txt2"));
+        let mut sorted = ["sub", "LongFileName.text", "gamma.dat", "beta.TXT", "Alpha.txt"];
+        sorted.sort_by_key(|name| ntfs_order(name));
+        assert_eq!(sorted, ["Alpha.txt", "beta.TXT", "gamma.dat", "LongFileName.text", "sub"]);
+        // NTFS は大文字の表で比べるので、`_` (0x5F) は英字 (大文字 0x41-0x5A) の後。
+        assert!(ntfs_order("_a") > ntfs_order("Z"));
+    }
+
+    #[test]
+    fn search_names_split_like_windows() {
+        let current = HostPath::new(vec!["work".to_owned()]);
+        let split = |name: &str| search(name.as_bytes(), CodePage::Western, &current);
+        assert_eq!(split(""), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        assert_eq!(split("ffdir\\"), Err(PathError::Guest(WinError::INVALID_PARAMETER)));
+        let found = split("ffdir\\*.txt");
+        assert_eq!(found, Ok(Search { dir: HostPath::new(vec!["work".to_owned(), "ffdir".to_owned()]), pattern: "*.txt".to_owned() }));
+        assert_eq!(split("C:\\krkr.cf"), Ok(Search { dir: root(), pattern: "krkr.cf".to_owned() }));
+        assert_eq!(split("x.txt"), Ok(Search { dir: current.clone(), pattern: "x.txt".to_owned() }));
+    }
+
+    proptest! {
+        #[test]
+        fn a_plain_name_matches_itself_in_any_case(name in plain_part(), flips in prop::collection::vec(any::<bool>(), 12)) {
+            let changed: String = name.chars().zip(flips.iter().cycle()).map(|(c, flip)| if *flip { c.to_ascii_uppercase() } else { c }).collect();
+            prop_assert!(matches(&name, &changed));
+            prop_assert!(matches("*", &changed));
         }
     }
 }

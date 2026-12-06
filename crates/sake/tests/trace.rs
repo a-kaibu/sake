@@ -11,7 +11,7 @@ use sake::host::fake::{Behavior, CancelPolicy, FakeHost, Timing};
 use sake::host::StorageError;
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
-use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FOLDERS, FOLDERS_EXIT, GUI, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
 use sake_wasmi::{Instance, Wasmi};
@@ -289,6 +289,23 @@ fn a_directory_change_is_recorded_and_replayed() {
     assert!(matches!(trace::replay(&changed, &mut Reference, FOLDERS, Options::default()), Err(ReplayError::Diverged(_))));
 }
 
+/// ディレクトリの中を並べるやり取り (失敗の答えを含む) を記録し、テキストを通して再生する。並べた答えの名前を
+/// 書き換えた記録は、ゲストの出力が変わる。
+#[test]
+fn a_listing_is_recorded_and_replayed() {
+    let (outcome, trace) = record(FINDFILE, Behavior::default(), Options::default());
+    assert_eq!(outcome.end, End::Exited { code: FINDFILE_EXIT, exception: None });
+    assert!(trace.events.iter().any(|event| matches!(event, Event::List { result: Ok(listed), .. } if listed.len() > 4)));
+    assert!(trace.events.iter().any(|event| matches!(event, Event::List { result: Err(StorageError::NotFound | StorageError::PathNotFound), .. })));
+    assert_eq!(round_trip(FINDFILE, &trace, Options::default()), Ok(outcome.clone()));
+    let mut changed = trace;
+    let at = changed.events.iter().position(|event| matches!(event, Event::List { .. })).unwrap();
+    if let Some(Event::List { path, .. }) = changed.events.get_mut(at) {
+        *path = sake::host::HostPath::new(vec!["elsewhere".to_owned()]);
+    }
+    assert!(matches!(trace::replay(&changed, &mut Reference, FINDFILE, Options::default()), Err(ReplayError::Diverged(_))));
+}
+
 #[test]
 fn the_text_format_is_refused_line_by_line() {
     let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
@@ -302,6 +319,10 @@ fn the_text_format_is_refused_line_by_line() {
     assert!(matches!(text::event("change . mkdir maybe", 1), Err(ReplayError::Format { .. })));
     assert!(matches!(text::event("change . move ok", 1), Err(ReplayError::Format { .. })));
     assert!(matches!(text::event("change 61 rmdir err not-empty", 1), Ok(Event::Change { result: Err(StorageError::NotEmpty), .. })));
+    assert!(matches!(text::event("list 61 ok 2 62 file 3 63 dir", 1), Ok(Event::List { result: Ok(listed), .. }) if listed.len() == 2));
+    assert!(matches!(text::event("list 61 ok 1 62 link", 1), Err(ReplayError::Format { .. })));
+    assert!(matches!(text::event("list 61 ok 2 62 dir", 1), Err(ReplayError::Format { .. })));
+    assert!(matches!(text::event("list . err not-found", 1), Ok(Event::List { result: Err(StorageError::NotFound), .. })));
 }
 
 fn sake(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {

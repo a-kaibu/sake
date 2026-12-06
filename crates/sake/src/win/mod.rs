@@ -10,6 +10,7 @@ mod interlocked;
 mod memstatus;
 mod fileversion;
 mod special;
+mod find;
 pub mod atoms;
 pub mod callback;
 pub mod codepage;
@@ -336,6 +337,8 @@ pub struct Windows {
     current_dir: crate::host::HostPath,
     /// スレッドごとの COM の初期化の回数。
     co_init: ole32::Com,
+    /// ファイルの検索のハンドル。
+    finds: find::Finds,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
@@ -490,6 +493,7 @@ impl Windows {
             sorting: codepage::compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
             co_init: ole32::Com::default(),
+            finds: find::Finds::default(),
             tls: None,
             sections: BTreeMap::new(),
             mutexes: mutex::Mutexes::default(),

@@ -3245,3 +3245,27 @@ args = 1
 contract = "版 4 と RFC 4122 の変種の、呼ぶごとに違う GUID を書いて S_OK (sake はプロセスの中の通し番号を SplitMix64 で混ぜて、記録と再生で同じ値にする)。NULL は E_INVALIDARG。どちらも最後のエラーは変えない。"
 unsupported = ["書けない出力先"]
 verified = ["krkrmisc.golden: guid.first, guid.second, guid.differ, guid.null, guid.null.error"]
+
+[[api]]
+module = "kernel32"
+name = "FindFirstFileA"
+args = 2
+contract = "名前の最後の部分を DOS の型紙 (`*.*` は `*`、`?` は DOS_QM、`?`・`*` の前の `.` は DOS_DOT、`.` の前の `*` は DOS_STAR) で、根でないディレクトリは `.`・`..` を先に、後は NTFS の名前の順 (大文字にして比べる) で探す。見つかれば WIN32_FIND_DATAA (ファイルは FILE_ATTRIBUTE_ARCHIVE、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、時刻は三つとも今、長さ、0 の予約、置かれた綴りの名前、空の 8.3 の名前) を書いて検索のハンドルを返し、最後のエラーは変えない。合うものが無ければ ERROR_FILE_NOT_FOUND、無いディレクトリと空の名前は ERROR_PATH_NOT_FOUND、区切りで終わる名前は ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE、何も書かない。"
+unsupported = ["NULL の名前", "MAX_PATH を超える名前", "1252 で ASCII 以外の文字を含む名前", "UNC とデバイスの名前空間", "C: 以外のドライブ", "名前の中のコロン (ストリーム)", "点または空白で終わる名前", "DOS のデバイスの名前", "区切りの無いドライブの名前", "型紙の使えない文字", "点または空白で終わる型紙", "ファイルの中を探す道筋", "根のディレクトリの . と .. に合う型紙", "ANSI にできない名前", "尽きた検索のハンドル", "長すぎる名前", "書けない出力先"]
+verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry, five.entry, dotted.entry, none"]
+
+[[api]]
+module = "kernel32"
+name = "FindNextFileA"
+args = 2
+contract = "残りがあれば次を書いて TRUE (最後のエラーは変えない)。終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。"
+unsupported = ["開いている検索のハンドルでない値", "長すぎる名前", "書けない出力先"]
+verified = ["findfile.golden: all.end, list.again, list.again.error"]
+
+[[api]]
+module = "kernel32"
+name = "FindClose"
+args = 1
+contract = "開いている検索を閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS。"
+unsupported = ["渡したことのない値"]
+verified = ["findfile.golden: close, close.error, list.close, list.close.again, list.close.again.error"]

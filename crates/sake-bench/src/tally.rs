@@ -5,7 +5,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
-use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, OpenHow, Opened, Ready, Sound, Speaker, Screen, Storage, StorageError, Stream, Ticket, Transfer, WallClock};
+use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Storage, StorageError, Stream, Ticket, Transfer, WallClock};
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -14,6 +14,8 @@ pub struct Crossings {
     pub open: u64,
     /// `Storage::change`
     pub change: u64,
+    /// `Storage::list`
+    pub list: u64,
     /// `Storage::close`
     pub close: u64,
     /// `Storage::submit`
@@ -69,11 +71,12 @@ impl Crossings {
     /// - 前: なし
     /// - 後: 全ての欄を一つずつ、違う名前で並べた組 @test(every_crossing_has_its_own_row)
     #[must_use]
-    pub fn rows(self) -> [(&'static str, u64); 25] {
-        let Crossings { open, change, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes } = self;
+    pub fn rows(self) -> [(&'static str, u64); 26] {
+        let Crossings { open, change, list, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes } = self;
         [
             ("host.open", open),
             ("host.change", change),
+            ("host.list", list),
             ("host.close", close),
             ("host.submit", submit),
             ("host.cancel", cancel),
@@ -150,6 +153,11 @@ impl<H: Storage> Storage for Tally<H> {
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         bump(&mut self.crossings.change);
         self.inner.change(path, change)
+    }
+
+    fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
+        bump(&mut self.crossings.list);
+        self.inner.list(path)
     }
 
     fn close(&mut self, file: FileToken) {

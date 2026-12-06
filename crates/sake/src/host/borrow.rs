@@ -3,7 +3,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 
-use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Screen, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Screen, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 
 impl<T: Storage + ?Sized> Storage for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
@@ -12,6 +12,10 @@ impl<T: Storage + ?Sized> Storage for &mut T {
 
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         (**self).change(path, change)
+    }
+
+    fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
+        (**self).list(path)
     }
 
     fn close(&mut self, file: FileToken) {

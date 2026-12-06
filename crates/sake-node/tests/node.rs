@@ -312,6 +312,16 @@ mod node {
         assert!(!dir.join("fold_a").exists() && !dir.join("fold_b").exists(), "作ったディレクトリは消えている");
     }
 
+    /// Node のホストの記憶域 (node:fs) でディレクトリの中を並べる FindFirstFileA・FindNextFileA も Windows 実機と同じ。
+    #[test]
+    fn the_findfile_scenario_on_node_matches_windows() {
+        let dir = guests("findfile");
+        let translated = run(&dir, "findfile.exe", false);
+        let exit = i32::try_from(sake_testkit::FINDFILE_EXIT).unwrap();
+        assert_eq!(translated.code, Some(exit));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::FINDFILE_GOLDEN));
+    }
+
     #[test]
     fn exiting_during_a_read_on_node_gives_the_same_run() {
         let dir = guests("exit-during-read");

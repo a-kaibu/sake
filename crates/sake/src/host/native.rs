@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
@@ -202,6 +202,34 @@ impl Storage for NativeHost {
             (Change::RemoveDirectory, true) => fs::remove_dir(&target),
         };
         result.map_err(|error| storage_error(&error))
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 道筋をたどれなければその失敗 (最後の名前が無ければ `NotFound`)、ファイルなら `NotDirectory`、UTF-8 でない名前と読めなければ `Failed` かその失敗
+    /// - 後: ディレクトリの中の各々の名前と種類 (ファイルは長さも)、名前の順 @test(listings_agree_between_the_native_and_fake_hosts)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
+        let dir = if path.parts().is_empty() {
+            self.root.clone()
+        } else {
+            match self.resolve(path)? {
+                (_, false) => return Err(StorageError::NotFound),
+                (dir, true) if !dir.is_dir() => return Err(StorageError::NotDirectory),
+                (dir, true) => dir,
+            }
+        };
+        let mut listed = Vec::new();
+        for entry in fs::read_dir(&dir).map_err(|error| storage_error(&error))? {
+            let entry = entry.map_err(|error| storage_error(&error))?;
+            let name = entry.file_name().into_string().map_err(|_| StorageError::Failed)?;
+            let metadata = entry.metadata().map_err(|error| storage_error(&error))?;
+            let kind = if metadata.is_dir() { ListedKind::Directory } else { ListedKind::File { len: metadata.len() } };
+            listed.push(Listed { name, kind });
+        }
+        listed.sort();
+        Ok(listed)
     }
 
     /// # 契約

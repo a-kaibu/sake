@@ -158,5 +158,36 @@ mod native_host {
                 prop_assert_eq!(fake.change(&HostPath::new(Vec::new()), change), Err(StorageError::AccessDenied));
             }
         }
+
+        /// 同じ変更の並びの後、どの名前と根を並べても、実ホストと偽のホストの答え (名前の綴り、種類、長さ、失敗) が同じ。
+        #[test]
+        fn listings_agree_between_the_native_and_fake_hosts(steps in prop::collection::vec(step(), 0..24)) {
+            let dir = fresh();
+            let mut native = NativeHost::new(dir.path().to_path_buf());
+            let mut fake = FakeHost::new(Behavior::default());
+            fake.add_file("Data.TXT", b"abcd");
+            prop_assert_eq!(fake.change(&HostPath::new(vec!["sub".to_owned()]), Change::CreateDirectory), Ok(()));
+            let how = OpenHow { read: true, write: true, create: Create::IfMissing, truncate: false };
+            for step in steps {
+                match step {
+                    Step::Change(at, change) => {
+                        let _ = native.change(&named(at), change);
+                        let _ = fake.change(&named(at), change);
+                    }
+                    Step::Create(at) => {
+                        if let Ok(opened) = native.open(&named(at), how) {
+                            native.close(opened.file);
+                        }
+                        if let Ok(opened) = fake.open(&named(at), how) {
+                            fake.close(opened.file);
+                        }
+                    }
+                }
+            }
+            prop_assert_eq!(native.list(&HostPath::new(Vec::new())), fake.list(&HostPath::new(Vec::new())));
+            for at in 0..NAMES.len() {
+                prop_assert_eq!(native.list(&named(at)), fake.list(&named(at)), "{}", NAMES.get(at).unwrap());
+            }
+        }
     }
 }

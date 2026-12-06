@@ -3,7 +3,7 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::{Event, FrameKey, IoKey, Polled, SoundKey, TicketKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
 #[derive(Debug)]
@@ -63,6 +63,18 @@ impl<H: Storage> Storage for Recorder<H> {
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         let result = self.host.change(path, change);
         self.events.push(Event::Change { path: path.clone(), change, result });
+        result
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 包んだホストの失敗をそのまま返す
+    /// - 後: 包んだホストで並べ、その答え (失敗も) を道筋と共に記録して返す @test(a_listing_is_recorded_and_replayed)
+    /// - 変える: self.events, self.host
+    /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
+    fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
+        let result = self.host.list(path);
+        self.events.push(Event::List { path: path.clone(), result: result.clone() });
         result
     }
 

@@ -43,9 +43,11 @@ const INTERLOCKED_RS: &str = "crates/sake/src/win/interlocked.rs";
 const FILEVERSION_RS: &str = "crates/sake/src/win/fileversion.rs";
 const SPECIAL_RS: &str = "crates/sake/src/win/special.rs";
 const ENUMERATE_RS: &str = "crates/sake/src/win/user/enumerate.rs";
+const FIND_RS: &str = "crates/sake/src/win/find.rs";
+const PATH_RS: &str = "crates/sake/src/win/path.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 40] = [
+const KEEPS: [(&str, &str, &str); 43] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -84,6 +86,9 @@ const KEEPS: [(&str, &str, &str); 40] = [
     (FILEVERSION_RS, "found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "VerQueryValueA の文字の値の ANSI の写しが資源の長さ + 4 + 値の位置に無い (guest/krkrpaths.golden の query.version)"),
     (DEVICE_RS, "Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "白黒の装置のビットマップの SetPixel が 0x80 の灰色を白、0x7F を黒にしない (guest/devbitmap.golden の mono.gray・mono.dark)"),
     (DEVICE_RS, "let entry = DEFAULT_ENTRIES.get(", "32 ビットの装置のビットマップの PALETTEINDEX が標準のパレットの色にならない (guest/devbitmap.golden の palette_index)"),
+    (FIND_RS, "return win.fail(env, at.thread, WinError::NOACCESS, FALSE);", "閉じた検索のハンドルの FindClose が ERROR_NOACCESS にならない (guest/findfile.golden の list.close.again.error)"),
+    (FIND_RS, "if !root {\n        all.extend(dots);", "根でないディレクトリの検索が . と .. を先に返さない (guest/findfile.golden の all.entry)"),
+    (PATH_RS, "let upper: String = name.chars().map(upper).collect();", "検索の順が NTFS の大文字の表の順でない"),
     (ENUMERATE_RS, "let Some(hwnd) = enumeration.rest.pop() else {", "EnumWindows が新しく作ったウィンドウから呼ばない (guest/krkrmisc.golden の enum.all)"),
     (SPECIAL_RS, "win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "SHGetSpecialFolderPathA の成功が最後のエラーを ERROR_NO_TOKEN にしない (guest/krkrpaths.golden の personal)"),
 ];
@@ -286,8 +291,18 @@ fn oldest_window_first(repo: &mut Repo) {
     repo.edit(ENUMERATE_RS, |text| text.replace("let Some(hwnd) = enumeration.rest.pop() else {", "let Some(hwnd) = (!enumeration.rest.is_empty()).then(|| enumeration.rest.remove(0)) else {"));
 }
 
+/// 自己試験: 閉じた検索のハンドルの FindClose が ERROR_INVALID_HANDLE になる。
+fn closed_find_invalid(repo: &mut Repo) {
+    repo.edit(FIND_RS, |text| text.replace("return win.fail(env, at.thread, WinError::NOACCESS, FALSE);", "return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);"));
+}
+
+/// 自己試験: 検索の順を小文字の順にする。
+fn lower_order(repo: &mut Repo) {
+    repo.edit(PATH_RS, |text| text.replace("let upper: String = name.chars().map(upper).collect();", "let upper: String = name.to_lowercase();"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 28] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first];
+pub(crate) const BREAKS: [fn(&mut Repo); 30] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
