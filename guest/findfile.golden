@@ -1,1 +1,77 @@
-x
+findfile: start
+exact found=1 error=0x000004d2
+exact name=Alpha.txt alternate= attributes=0x00000020 size=0x00000000,0x00000003 reserved0.written=0x00000001 times_near=0x00000007 order=0x00000003
+close=0x00000001
+close.error=0x000004d2
+case found=1 error=0x000004d2
+case name=Alpha.txt alternate= attributes=0x00000020 size=0x00000000,0x00000003 reserved0.written=0x00000001 times_near=0x00000007 order=0x00000003
+close=0x00000001
+close.error=0x000004d2
+empty found=1 error=0x000004d2
+empty name=beta.TXT alternate= attributes=0x00000020 size=0x00000000,0x00000000 reserved0.written=0x00000001 times_near=0x00000007 order=0x00000003
+close=0x00000001
+close.error=0x000004d2
+long found=1 error=0x000004d2
+long name=LongFileName.text alternate= attributes=0x00000020 size=0x00000000,0x00000002 reserved0.written=0x00000001 times_near=0x00000007 order=0x00000003
+close=0x00000001
+close.error=0x000004d2
+dir found=1 error=0x000004d2
+dir name=sub alternate= attributes=0x00000010 size=0x00000000,0x00000000 reserved0.written=0x00000001 times_near=0x00000007 order=0x00000003
+close=0x00000001
+close.error=0x000004d2
+missing found=0 error=0x00000002 written=0x00000000
+missing_dir found=0 error=0x00000003 written=0x00000000
+trailing found=0 error=0x00000057 written=0x00000000
+empty_pattern found=0 error=0x00000003 written=0x00000000
+all first=0x00000001 error=0x000004d2
+all.entry . attributes=0x00000010 size=0x00000000
+all.entry .. attributes=0x00000010 size=0x00000000
+all.entry Alpha.txt attributes=0x00000020 size=0x00000003
+all.entry beta.TXT attributes=0x00000020 size=0x00000000
+all.entry gamma.dat attributes=0x00000020 size=0x00000005
+all.entry LongFileName.text attributes=0x00000020 size=0x00000002
+all.entry sub attributes=0x00000010 size=0x00000000
+all.end error=0x00000012 written=0x00000000
+list.again=0x00000000
+list.again.error=0x00000012
+list.close=0x00000001
+list.close.again=0x00000000
+list.close.again.error=0x000003e6
+list.count=0x00000007
+txt first=0x00000001 error=0x000004d2
+txt.entry Alpha.txt attributes=0x00000020 size=0x00000003
+txt.entry beta.TXT attributes=0x00000020 size=0x00000000
+txt.end error=0x00000012 written=0x00000000
+list.again=0x00000000
+list.again.error=0x00000012
+list.close=0x00000001
+list.close.again=0x00000000
+list.close.again.error=0x000003e6
+list.count=0x00000002
+five first=0x00000001 error=0x000004d2
+five.entry Alpha.txt attributes=0x00000020 size=0x00000003
+five.entry beta.TXT attributes=0x00000020 size=0x00000000
+five.end error=0x00000012 written=0x00000000
+list.again=0x00000000
+list.again.error=0x00000012
+list.close=0x00000001
+list.close.again=0x00000000
+list.close.again.error=0x000003e6
+list.count=0x00000002
+dotted first=0x00000001 error=0x000004d2
+dotted.entry . attributes=0x00000010 size=0x00000000
+dotted.entry .. attributes=0x00000010 size=0x00000000
+dotted.entry Alpha.txt attributes=0x00000020 size=0x00000003
+dotted.entry beta.TXT attributes=0x00000020 size=0x00000000
+dotted.entry gamma.dat attributes=0x00000020 size=0x00000005
+dotted.entry LongFileName.text attributes=0x00000020 size=0x00000002
+dotted.entry sub attributes=0x00000010 size=0x00000000
+dotted.end error=0x00000012 written=0x00000000
+list.again=0x00000000
+list.again.error=0x00000012
+list.close=0x00000001
+list.close.again=0x00000000
+list.close.again.error=0x000003e6
+list.count=0x00000007
+none first=0x00000000 error=0x00000002
+findfile: exit

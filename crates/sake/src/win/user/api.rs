@@ -555,6 +555,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Create { hwnd, step } => create_step(win, env, thread, hwnd, step, result, contents),
         Then::Destroy { hwnd, step, done } => destroy_step(win, env, thread, hwnd, step, done),
         Then::Sequence => super::seq::returned(win, env, thread, result, contents),
+        Then::Enumerate => super::enumerate::returned(win, thread, result),
         Then::Retrieve(retrieve) => super::retrieve::returned(win, env, thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
     }

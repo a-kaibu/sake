@@ -3229,3 +3229,19 @@ args = 4
 contract = "UNIVERSAL_NAME_INFO_LEVEL で C:\\ の道筋は、在っても無くても ERROR_NOT_CONNECTED を返して最後のエラーにも書き、入れ物と大きさの出力は変えない。"
 unsupported = ["UNIVERSAL_NAME_INFO_LEVEL でない段", "NULL の名前", "MAX_PATH を超える名前", "読めない道筋", "ドライブ C の根で始まらない道筋"]
 verified = ["krkrpaths.golden: unc.windows, unc.missing"]
+
+[[api]]
+module = "user32"
+name = "EnumWindows"
+args = 2
+contract = "このプロセスのウィンドウ (sake にプロセスの外のウィンドウは無い) を新しく作った順 (Z 順) に、呼び返しへ (ウィンドウ、データ) で渡す。呼び返しが 0 を返せば止めて FALSE、全て呼べば TRUE。壊したウィンドウは来ない。最後のエラーは変えない。"
+unsupported = ["見えるウィンドウのある列挙", "作成か破棄の途中のウィンドウのある列挙", "呼び返しの中で壊されたウィンドウ"]
+verified = ["krkrmisc.golden: enum.all, enum.stop, enum.gone"]
+
+[[api]]
+module = "ole32"
+name = "CoCreateGuid"
+args = 1
+contract = "版 4 と RFC 4122 の変種の、呼ぶごとに違う GUID を書いて S_OK (sake はプロセスの中の通し番号を SplitMix64 で混ぜて、記録と再生で同じ値にする)。NULL は E_INVALIDARG。どちらも最後のエラーは変えない。"
+unsupported = ["書けない出力先"]
+verified = ["krkrmisc.golden: guid.first, guid.second, guid.differ, guid.null, guid.null.error"]

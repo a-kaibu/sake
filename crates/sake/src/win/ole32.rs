@@ -1,10 +1,13 @@
-//! COM の初期化 (ole32 の `CoInitialize`・`CoUninitialize`)。
+//! COM の初期化 (ole32 の `CoInitialize`・`CoUninitialize`) と GUID の生成 (`CoCreateGuid`)。
 //!
 //! 全て Windows 実機 (guest/coinit.golden) で測った。スレッドごとに初期化の回数を数える。
 //! - CoInitialize(NULL): 初めて (回数 0) なら S_OK で最後のエラーを 0 にする。二度目からは S_FALSE で最後のエラーを変えない。
 //! - 予約の引数が NULL でなければ E_INVALIDARG で最後のエラーを 0 にする (初期化した後で測った)。
 //! - CoUninitialize: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND にする。他の回と、初期化していない
 //!   スレッドの呼び出しは最後のエラーを変えない。
+//! - CoCreateGuid (guest/krkrmisc.golden): 版 4 (乱数) と RFC 4122 の変種の GUID を書いて S_OK、呼ぶごとに違う値。
+//!   NULL は E_INVALIDARG。どちらも最後のエラーは変えない。sake は記録と再生で同じ実行になるように、プロセスの中の
+//!   通し番号を SplitMix64 で混ぜた値を使う (実機の GUID は実行ごとに違うが、ゲストは値の中身に頼れない)。
 
 use std::collections::BTreeMap;
 
@@ -14,11 +17,13 @@ use super::api::{Api, At, api, unsupported};
 use super::error::WinError;
 use super::{Env, Reply, Windows};
 use crate::end::End;
+use crate::guest::Va;
 
 /// COM の初期化の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!("ole32", "CoInitialize", co_initialize, 1),
     api!("ole32", "CoUninitialize", co_uninitialize, 0),
+    api!("ole32", "CoCreateGuid", co_create_guid, 1),
 ];
 
 /// S_OK。
@@ -32,6 +37,59 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 #[derive(Debug, Default)]
 pub struct Com {
     counts: BTreeMap<ThreadId, u32>,
+    /// 作った GUID の数。
+    guids: u64,
+}
+
+/// SplitMix64 の一段。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `state` を黄金比の定数だけ進めた値を混ぜた 64 ビット (異なる `state` は異なる値) @test(guids_are_version_4_and_differ)
+const fn mix(state: u64) -> u64 {
+    let mut z = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// 通し番号 `serial` の GUID の 16 バイト。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 番号を混ぜた 128 ビットの、Data3 の上位 4 ビットを版 4、Data4[0] の上位 2 ビットを変種 0b10 にしたもの (番号ごとに違う) @test(guids_are_version_4_and_differ)
+fn guid(serial: u64) -> [u8; 16] {
+    let low = mix(serial.wrapping_mul(2));
+    let high = mix(serial.wrapping_mul(2).wrapping_add(1));
+    let mut bytes = [0u8; 16];
+    let (first, second) = bytes.split_at_mut(8);
+    first.copy_from_slice(&low.to_le_bytes());
+    second.copy_from_slice(&high.to_le_bytes());
+    if let Some(version) = bytes.get_mut(7) {
+        *version = (*version & 0x0F) | 0x40;
+    }
+    if let Some(variant) = bytes.get_mut(8) {
+        *variant = (*variant & 0x3F) | 0x80;
+    }
+    bytes
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けない出力先は `Unsupported`
+/// - 後: NULL は E_INVALIDARG。他は次の通し番号の GUID を書いて S_OK。どちらも最後のエラーは変えない @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
+/// - 変える: env, win.co_init
+/// - 失敗: 変えうる env — 書く途中で止まる。番号は書けた後で進める
+fn co_create_guid(win: &mut Windows, env: &mut Env<'_>, _: At, [out]: [u32; 1]) -> Result<Reply, End> {
+    if out == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let bytes = guid(win.co_init.guids);
+    if env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.is_err() {
+        return Err(unsupported("CoCreateGuid", "書けない出力先"));
+    }
+    win.co_init.guids = win.co_init.guids.wrapping_add(1);
+    Ok(Reply::Return(S_OK))
 }
 
 /// # 契約
@@ -77,4 +135,20 @@ fn co_uninitialize(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -
         }
     }
     Ok(Reply::Return(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::guid;
+
+    #[test]
+    fn guids_are_version_4_and_differ() {
+        let mut seen = std::collections::BTreeSet::new();
+        for serial in 0..1000 {
+            let bytes = guid(serial);
+            assert_eq!(bytes[7] >> 4, 4);
+            assert_eq!(bytes[8] >> 6, 2);
+            assert!(seen.insert(bytes));
+        }
+    }
 }

@@ -33,6 +33,7 @@ pub(crate) mod menus;
 pub(crate) mod atoms;
 pub(crate) mod track;
 pub(crate) mod capture;
+pub(crate) mod enumerate;
 pub mod retrieve;
 pub mod seq;
 
@@ -456,6 +457,8 @@ pub struct User {
     pub accels: accel::Accels,
     /// メニュー。
     pub menus: menu::Menus,
+    /// スレッドごとの、途中の EnumWindows (入れ子の順)。
+    pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,

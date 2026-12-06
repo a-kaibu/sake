@@ -67,8 +67,9 @@ static void entry_line(const char *name, const FIND_DATA *data) {
     put_hex(data->size_high);
     put(",");
     put_hex(data->size_low);
-    put(" reserved0=");
-    put_hex(data->reserved0);
+    /* dwReserved0 は再解析点でなければ決まった値を持たない (実機は実行ごとに違う値を書く) ので、書いたかだけを出す。 */
+    put(" reserved0.written=");
+    put_hex(data->reserved0 != 0xEEEEEEEEu);
     put(" times_near=");
     put_hex((DWORD)(near(data->created) | near(data->accessed) << 1 | near(data->written) << 2));
     put(" order=");
