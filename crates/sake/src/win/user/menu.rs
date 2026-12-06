@@ -254,6 +254,20 @@ impl Menus {
         self.menus.get_mut(&handle)?.items.get_mut(index)
     }
 
+    /// メニュー `handle` の位置 `index` (範囲の外なら最後) に項目を差し込む (InsertMenuItemA)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メニューでないハンドルは `None` で何も変えない
+    /// - 後: 位置が項目の数より小さければその前に、他は最後に項目を足して `Some(())` @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
+    /// - 変える: self.menus
+    pub fn insert_item(&mut self, handle: u32, index: usize, item: Item) -> Option<()> {
+        let menu = self.menus.get_mut(&handle)?;
+        let at = index.min(menu.items.len());
+        menu.items.insert(at, item);
+        Some(())
+    }
+
     /// メニュー `handle` の、番号 `id` の項目 ([`Menus::find_command`] と同じ順で最初のもの) を消す (DeleteMenu の MF_BYCOMMAND)。
     ///
     /// # 契約

@@ -1,0 +1,18 @@
+// guest/insertmenu.c の資源: NScripter の体験版の IDR_MENU の初めの二つのポップアップと同じ形のメニュー (フォントの
+// ポップアップの「デフォルト」40004 の前に、体験版はフォントの名前の項目を差し込む) と、最上段の項目。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+SAKEINS MENU
+BEGIN
+    POPUP "画面"
+    BEGIN
+        MENUITEM "フルスクリーン", 40002
+        MENUITEM "ウィンドウ", 40003, CHECKED
+    END
+    POPUP "フォント"
+    BEGIN
+        MENUITEM "デフォルト", 40004
+    END
+    MENUITEM "選択肢まで進む", 40006
+END

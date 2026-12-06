@@ -1260,3 +1260,10 @@ pub const CREATEFONT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/createfo
 pub const CREATEFONT_GOLDEN: &[u8] = include_bytes!("../../../guest/createfont.golden");
 /// `guest/createfont.c` の終了コード。
 pub const CREATEFONT_EXIT: u32 = 42;
+
+/// InsertMenuItemA と GetMenuStringAを確かめるゲスト (`guest/insertmenu.c`)。
+pub const INSERTMENU: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/insertmenu.exe"));
+/// `guest/insertmenu.c` を Windows 実機で動かしたときの標準出力。
+pub const INSERTMENU_GOLDEN: &[u8] = include_bytes!("../../../guest/insertmenu.golden");
+/// `guest/insertmenu.c` の終了コード。
+pub const INSERTMENU_EXIT: u32 = 42;

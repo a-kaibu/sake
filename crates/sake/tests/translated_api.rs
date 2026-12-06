@@ -670,4 +670,10 @@ mod translated_api {
     fn the_createfont_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::CREATEFONT, sake_testkit::CREATEFONT_EXIT, sake_testkit::CREATEFONT_GOLDEN, CodePage::Western);
     }
+
+    /// InsertMenuItemA と GetMenuStringA (1252 の設定)
+    #[test]
+    fn the_insertmenu_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::INSERTMENU, sake_testkit::INSERTMENU_EXIT, sake_testkit::INSERTMENU_GOLDEN, CodePage::Western);
+    }
 }

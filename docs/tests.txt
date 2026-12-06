@@ -475,6 +475,8 @@ sake::input input::measured_characters
 sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
+sake::insertmenu insertmenu::any_working_host_matches_windows
+sake::insertmenu insertmenu::the_default_host_matches_windows
 sake::joystick joystick::any_working_host_matches_windows
 sake::joystick joystick::the_default_host_matches_windows
 sake::jump jump::any_working_host_matches_windows
@@ -786,6 +788,7 @@ sake::translated_api translated_api::the_iconfirst_scenario_translated_matches_w
 sake::translated_api translated_api::the_icons_scenario_translated_matches_windows
 sake::translated_api translated_api::the_image_scenario_translated_matches_windows
 sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows
+sake::translated_api translated_api::the_insertmenu_scenario_translated_matches_windows
 sake::translated_api translated_api::the_joystick_scenario_translated_matches_windows
 sake::translated_api translated_api::the_keyboard_scenario_translated_matches_windows
 sake::translated_api translated_api::the_killmenu_scenario_translated_matches_windows

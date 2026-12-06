@@ -3077,6 +3077,22 @@ verified = ["menustate.golden: set.check, set.again, set.clear, set.clear_plain,
 
 [[api]]
 module = "user32"
+name = "InsertMenuItemA"
+args = 4
+contract = "MIIM_ID | MIIM_TYPE (MFT_STRING) の項目を、番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (項目の数以上と -1 は最後に) 足して TRUE。名前は最初の NUL まで (cch は見ない)。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。"
+unsupported = ["読めない MENUITEMINFOA", "大きさの誤りとメニューでないハンドルの組", "MIIM_ID | MIIM_TYPE の他の欄", "MFT_STRING の他の種類", "16 ビットを超える番号", "NULL の名前", "読めないか長すぎる名前", "932 で CP932 として正しくない名前", "メニューの行そのものへ差し込む", "壊したメニュー"]
+verified = ["insertmenu.golden: window.insert, nscripter.0, nscripter.1, nscripter.2, cch.short, cch.zero, pos.0, pos.count, pos.far, pos.minus, missing, bad, size.48, size.40, size.0"]
+
+[[api]]
+module = "user32"
+name = "GetMenuStringA"
+args = 5
+contract = "番号 (位置の順にサブメニューの中を先に探す) か位置の項目 (ポップアップも) の名前を ANSI にして、大きさ - 1 バイトまでと NUL を書き、書いたバイトの数を返す (大きさ 1 は NUL だけで 0)。大きさ 0 は何も書かずに名前の長さ (入れ物が NULL でも)。最後のエラーは変えない。無い番号と範囲の外の位置は入れ物の初めに NUL を書いて 0 と ERROR_MENU_ITEM_NOT_FOUND。1252 ではかな・漢字は ?。"
+unsupported = ["メニューでないハンドル", "負の大きさ", "NULL の入れ物と 0 でない大きさ", "16 ビットを超える番号", "MF_BYCOMMAND と MF_BYPOSITION の他の旗", "ANSI にできない名前", "長すぎる名前"]
+verified = ["insertmenu.golden: string.null, string.full, string.short, string.one, string.zero, string.position, string.nested, string.missing, string.outside"]
+
+[[api]]
+module = "user32"
 name = "GetMenuItemCount"
 args = 1
 contract = "メニューの項目の数 (最後のエラーは変えない)。メニューでないハンドル (壊したメニューも) は -1 と ERROR_INVALID_MENU_HANDLE。"

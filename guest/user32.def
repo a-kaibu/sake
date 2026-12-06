@@ -109,5 +109,7 @@ GetWindowThreadProcessId@8
 GetSysColor@4
 GetMenuState@12
 SetMenuItemInfoA@16
+InsertMenuItemA@16
+GetMenuStringA@20
 SetMenu@8
 DrawMenuBar@4

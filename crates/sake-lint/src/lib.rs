@@ -40,6 +40,7 @@ mod menudraw;
 mod oncefirst;
 mod olepicture;
 mod apiargs;
+mod insertmenu;
 mod selectedcaps;
 mod translateaccel;
 mod menus;

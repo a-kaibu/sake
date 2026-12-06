@@ -46,7 +46,7 @@ const MISSING: u32 = u32::MAX;
 /// MENUITEMINFOA の fMask の MIIM_STATE。
 const MIIM_STATE: u32 = 0x0001;
 /// 受ける MENUITEMINFOA の大きさ (WINVER 0x0400 の 44 と 0x0500 の 48)。
-const INFO_SIZES: [u32; 2] = [44, 48];
+pub(super) const INFO_SIZES: [u32; 2] = [44, 48];
 /// MENUITEMINFOA の読む語 (cbSize・fMask・fType・fState)。
 const INFO_HEAD: usize = 4;
 
@@ -107,13 +107,10 @@ fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, ite
     let Ok([size, mask, _, state]) = super::api::words::<INFO_HEAD>(win, env, info)? else {
         return Err(unsupported(API, "読めない MENUITEMINFOA"));
     };
-    let known = win.user.menus.get(menu).is_some();
-    if !INFO_SIZES.contains(&size) {
-        if !known {
-            return Err(unsupported(API, "大きさの誤りとメニューでないハンドルの組"));
-        }
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    if let Some(reply) = refuse_size(win, env, at, API, menu, size)? {
+        return Ok(reply);
     }
+    let known = win.user.menus.get(menu).is_some();
     if mask != MIIM_STATE {
         return Err(unsupported(API, "MIIM_STATE の他の欄"));
     }
@@ -145,4 +142,22 @@ fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, ite
     entry.checked = state == MF_CHECKED;
     entry.measured = false;
     Ok(Reply::Return(TRUE))
+}
+
+/// MENUITEMINFOA の cbSize を確かめる (SetMenuItemInfoA と InsertMenuItemA で同じ。guest/menustate.golden・insertmenu.golden)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 大きさの誤りとメニューでないハンドルの組、kome の失敗なら `End`
+/// - 後: 44 と 48 なら `None`。他は ERROR_INVALID_PARAMETER と FALSE の答え @test(sake::menustate menustate::the_default_host_matches_windows) @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+pub(super) fn refuse_size(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, menu: u32, size: u32) -> Result<Option<Reply>, End> {
+    if INFO_SIZES.contains(&size) {
+        return Ok(None);
+    }
+    if win.user.menus.get(menu).is_none() {
+        return Err(unsupported(api, "大きさの誤りとメニューでないハンドルの組"));
+    }
+    win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE).map(Some)
 }
