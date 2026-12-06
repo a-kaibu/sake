@@ -151,6 +151,28 @@ pub(crate) fn stack<B: Bus>(cpu: &Cpu, bus: &mut B, images: &[(u32, u32)], start
     frames
 }
 
+/// 止まった所の呼び出しの連なり (外側から内側の順)。境界の入口 (イメージの外) で止まったなら、
+/// スタックの先頭の戻り先から呼び出し元の連なりを読み、一番内側にその入口の枠を足す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: EIP がイメージの外でスタックの先頭の語がイメージの中を指すなら、EIP をその語に、ESP を 4 つ先にした状態の [`stack`] に `gate(EIP)` を足したもの。他は [`stack`] @test(an_unsupported_stop_names_its_caller_stack)
+/// - 変える: bus
+pub(crate) fn stop_stack<B: Bus>(cpu: &Cpu, bus: &mut B, images: &[(u32, u32)], start: Option<u32>, gate: impl Fn(u32) -> Frame) -> Vec<Frame> {
+    let esp = cpu.reg(Reg::Esp);
+    match word_at(bus, esp).filter(|ret| !in_images(images, cpu.eip) && in_images(images, *ret)) {
+        Some(ret) => {
+            let mut caller = *cpu;
+            caller.eip = ret;
+            caller.set_reg(Reg::Esp, esp.wrapping_add(4));
+            let mut frames = stack(&caller, bus, images, start, &gate);
+            frames.push(gate(cpu.eip));
+            frames
+        }
+        None => stack(cpu, bus, images, start, gate),
+    }
+}
+
 /// 頁の先頭を残す印。
 const PAGE_MASK: u32 = !0xfff;
 

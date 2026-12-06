@@ -186,6 +186,8 @@ pub struct Device {
     written: u64,
     /// ホストへ渡した位置。
     reported: u64,
+    /// 鳴っている間に送った量を鳴らし終えて止まった回数 (プロファイラーの音の止まり)。
+    starved: u64,
 }
 
 impl Device {
@@ -196,7 +198,7 @@ impl Device {
     /// - 後: 位置 0 で止まり、列が空の装置 @test(the_device_follows_the_clock)
     #[must_use]
     pub fn new(pcm: Pcm) -> Device {
-        Device { pcm, clock: Clock::Starved { at: 0 }, queue: VecDeque::new(), written: 0, reported: 0 }
+        Device { pcm, clock: Clock::Starved { at: 0 }, queue: VecDeque::new(), written: 0, reported: 0, starved: 0 }
     }
 
     /// 形式。
@@ -259,8 +261,8 @@ impl Device {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `now` の位置まで、まだ知らせていない鳴らした区間を列の順に返し、鳴らし終えたバッファを列から外して返す。書いた量まで鳴らし終えれば止まる @test(the_device_follows_the_clock)
-    /// - 変える: self.clock, self.queue, self.reported
+    /// - 後: `now` の位置まで、まだ知らせていない鳴らした区間を列の順に返し、鳴らし終えたバッファを列から外して返す。書いた量まで鳴らし終えれば止まり、止まった回数を一つ数える @test(the_device_follows_the_clock) @test(the_device_counts_each_time_it_runs_dry)
+    /// - 変える: self.clock, self.queue, self.reported, self.starved
     /// - 順序: 鳴らした区間を集めてから、終えたバッファを列の頭から外す @test(the_device_follows_the_clock)
     pub fn advance(&mut self, now: Instant) -> (Progress, Settled) {
         let position = self.position(now);
@@ -283,8 +285,19 @@ impl Device {
             && position >= self.written
         {
             self.clock = Clock::Starved { at: position };
+            self.starved = self.starved.saturating_add(1);
         }
         (progress, Settled { at: now })
+    }
+
+    /// 鳴っている間に送った量を鳴らし終えて止まった回数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: [`Device::advance`] が鳴っている状態から止まった状態へ移した回数 @test(the_device_counts_each_time_it_runs_dry)
+    #[must_use]
+    pub const fn starved(&self) -> u64 {
+        self.starved
     }
 
     /// バッファを列の終わりへ足す (先に [`Device::advance`] で進めた印を渡す)。

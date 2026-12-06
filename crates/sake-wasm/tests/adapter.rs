@@ -7,7 +7,7 @@ mod adapter {
     use proptest::prelude::*;
     use sake_cpu::exec::{Bus, MemFault};
     use sake_wasm::abi::{Import, RUNNING, Running, SCRATCH, Span, Stored, Watch};
-    use sake_wasm::dispatch::{Backing, Generation, Space};
+    use sake_wasm::dispatch::{Backing, Generation, Space, Stamp};
     use sake_wasm::adapter;
     use sake_wasm::helpers;
     use wasmi::{Caller, Engine, FuncType, Instance, Linker, Memory, MemoryType, Module, Store, Val, ValType};
@@ -69,6 +69,11 @@ mod adapter {
 
         fn space(&self) -> Space {
             Space(0, 0)
+        }
+
+        /// 印を持たない (統括はいつも頁の世代を数え直す)。
+        fn stamp(&self) -> Option<Stamp> {
+            None
         }
 
         fn watch(&mut self, _: u32) {}

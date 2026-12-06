@@ -104,6 +104,8 @@ pub struct Ram {
     /// 世代を進める。
     pub alias: Option<Alias>,
     generations: Vec<u64>,
+    /// 全ての頁の世代を進めた回数の和 (どの頁の世代が変わっても変わる)。
+    advanced: u64,
 }
 
 impl Ram {
@@ -112,13 +114,19 @@ impl Ram {
     pub fn new(code_writable: bool) -> Ram {
         let len = usize::try_from(END.wrapping_sub(CODE)).unwrap_or(0);
         let pages = usize::try_from(END >> PAGE_BITS).unwrap_or(0);
-        Ram { bytes: vec![0; len], code_writable, alias: None, generations: vec![0; pages] }
+        Ram { bytes: vec![0; len], code_writable, alias: None, generations: vec![0; pages], advanced: 0 }
     }
 
     /// 頁 `page` (アドレスを [`PAGE_BITS`] だけずらした番号) の書き込みの世代。
     #[must_use]
     pub fn generation(&self, page: u32) -> u64 {
         usize::try_from(page).ok().and_then(|page| self.generations.get(page)).copied().unwrap_or(0)
+    }
+
+    /// どれかの頁の書き込みの世代を進めた回数の和。同じ値の間は、どの頁の世代も変わっていない。
+    #[must_use]
+    pub const fn advanced(&self) -> u64 {
+        self.advanced
     }
 
     /// `addr` の頁の書き込みの世代。
@@ -216,6 +224,7 @@ impl Bus for Ram {
             for page in self.pages(addr.wrapping_add(offset)).into_iter().flatten() {
                 if let Some(generation) = usize::try_from(page).ok().and_then(|page| self.generations.get_mut(page)) {
                     *generation = generation.wrapping_add(1);
+                    self.advanced = self.advanced.wrapping_add(1);
                 }
             }
         }

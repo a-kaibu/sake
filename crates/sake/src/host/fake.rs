@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Output, Pending, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::svc::audio::Ring;
 use crate::guest::{host_len, len64};
 
@@ -19,11 +19,23 @@ pub enum CancelPolicy {
     Ignore,
 }
 
+/// 要求の終端の時刻を、ホストが前もって答えるか ([`Storage::next_ready`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Timing {
+    /// 終端の時刻を答える ([`Ready::At`])。
+    Announced,
+    /// 終端するまで時刻を答えない ([`Ready::Pending`]、非同期の読み出しの実ホスト)。終端は
+    /// [`Storage::await_ready`] で待つ。
+    Unannounced,
+}
+
 /// 記憶域の振る舞い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Behavior {
     /// 要求から終端までの時間。
     pub latency: Duration,
+    /// 終端の時刻を前もって答えるか。
+    pub timing: Timing,
     /// 一度の転送 (読み出しと書き込み) で運ぶ最大のバイト数。
     pub chunk: Option<u32>,
     /// 転送の代わりに返す失敗。
@@ -44,6 +56,7 @@ impl Default for Behavior {
     fn default() -> Behavior {
         Behavior {
             latency: Duration::from_nanos(0),
+            timing: Timing::Announced,
             chunk: None,
             fail: None,
             cancel: CancelPolicy::Honor,
@@ -126,6 +139,8 @@ pub struct FakeHost {
     runs: Runs,
     /// 実行した命令の数。
     ran: u64,
+    /// 時計を進めず、終端した要求も無いまま戻った [`Storage::await_ready`] の数 (空回り)。
+    idle_awaits: u64,
 }
 
 impl FakeHost {
@@ -153,6 +168,7 @@ impl FakeHost {
             inputs: Pending::default(),
             runs: Runs::default(),
             ran: 0,
+            idle_awaits: 0,
         }
     }
 
@@ -163,7 +179,7 @@ impl FakeHost {
     /// - 後: 時刻・ファイル・ディレクトリ・開いたファイルの道筋・終端を通知していない転送の数・出力・要求と取消の数・音・画面・音の列・届けていない入力・命令の数の写し @test(the_fake_host_follows_the_model)
     #[must_use]
     pub fn seen(&self) -> Seen {
-        let FakeHost { behavior: _, now, files, directories, open, next_token: _, waiting, out, err, submitted, cancels, outputs, rings, inputs, runs: _, ran } = self;
+        let FakeHost { behavior: _, now, files, directories, open, next_token: _, waiting, out, err, submitted, cancels, outputs, rings, inputs, runs: _, ran, idle_awaits: _ } = self;
         Seen {
             now: *now,
             files: files.clone(),
@@ -457,11 +473,36 @@ impl Storage for FakeHost {
 
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 積んだ転送が無ければ `None` @test(the_fake_host_follows_the_model)
-    /// - 後: 積んだ転送の最も早い通知の時刻 @test(slow_storage_does_not_change_the_result_and_time_passes)
+    /// - 後: 積んだ転送が無ければ `Idle` @test(the_fake_host_follows_the_model)。時刻を答えるなら積んだ転送の最も早い通知の時刻の `At` @test(slow_storage_does_not_change_the_result_and_time_passes)。答えないなら、通知の時刻の来た転送があればその最も早い時刻の `At`、無ければ `Pending` @test(unannounced_completions_give_the_same_run_without_idle_waits)
     /// - 変える: なし
-    fn next_ready(&mut self) -> Option<Instant> {
-        self.waiting.iter().map(|waiting| waiting.ready).min()
+    fn next_ready(&mut self) -> Ready {
+        let Some(first) = self.waiting.iter().map(|waiting| waiting.ready).min() else { return Ready::Idle };
+        match self.behavior.timing {
+            Timing::Announced => Ready::At(first),
+            Timing::Unannounced if first <= self.now => Ready::At(first),
+            Timing::Unannounced => Ready::Pending,
+        }
+    }
+
+    /// # 契約
+    /// - 前: 積んだ転送があるか、`until` がある
+    /// - 後: 仮想の時刻を、積んだ転送の最も早い通知の時刻と `until` の早い方 (今より前なら今) にする。時刻が進まず通知の時刻の来た転送も無ければ空回りの数を一つ増やす @test(unannounced_completions_give_the_same_run_without_idle_waits)
+    /// - 変える: self.now, self.idle_awaits
+    fn await_ready(&mut self, until: Option<Instant>) {
+        let first = self.waiting.iter().map(|waiting| waiting.ready).min();
+        let target = match (first, until) {
+            (Some(first), Some(until)) => Some(first.min(until)),
+            (Some(at), None) | (None, Some(at)) => Some(at),
+            (None, None) => None,
+        };
+        let before = self.now;
+        if let Some(target) = target {
+            self.now = self.now.max(target);
+        }
+        let finished = first.is_some_and(|first| first <= self.now);
+        if self.now == before && !finished {
+            self.idle_awaits = self.idle_awaits.saturating_add(1);
+        }
     }
 }
 
@@ -503,6 +544,16 @@ impl Clock for FakeHost {
 }
 
 impl FakeHost {
+    /// 時計を進めず、終端した要求も無いまま戻った [`Storage::await_ready`] の数 (空回り)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 空回りした待ちの数 @test(unannounced_completions_give_the_same_run_without_idle_waits)
+    #[must_use]
+    pub const fn idle_awaits(&self) -> u64 {
+        self.idle_awaits
+    }
+
     /// 受けた音と画面 (受けた順に混ぜて)。
     ///
     /// # 契約

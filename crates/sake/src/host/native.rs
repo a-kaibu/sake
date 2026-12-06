@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
@@ -243,12 +243,22 @@ impl Storage for NativeHost {
 
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 終端が無ければ `None` @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
-    /// - 後: 時刻 0 (終端は受けた時点で決まっている) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 終端が無ければ `Idle` @test(each_open_gets_its_own_token_and_each_run_its_own_identity)、あれば時刻 0 の `At` (要求は受けた時点で終端していて、時刻の分からない要求は無い) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
-    /// - 失敗: 何も変えない @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
-    fn next_ready(&mut self) -> Option<Instant> {
-        if self.finished.is_empty() { None } else { Some(Instant::ZERO) }
+    fn next_ready(&mut self) -> Ready {
+        if self.finished.is_empty() { Ready::Idle } else { Ready::At(Instant::ZERO) }
+    }
+
+    /// # 契約
+    /// - 前: 待っている要求があるか、`until` がある
+    /// - 後: 終端があればすぐ戻る。無ければ `until` まで眠る (要求は受けた時点で終端するので、他に待つ要求は無い) @test(a_native_wait_without_requests_sleeps_until_the_limit)
+    /// - 変える: self
+    fn await_ready(&mut self, until: Option<Instant>) {
+        if self.finished.is_empty()
+            && let Some(until) = until
+        {
+            self.sleep_until(until);
+        }
     }
 }
 

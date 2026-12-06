@@ -118,10 +118,34 @@ pub fn tree_json(profile: &Profile) -> String {
 #[must_use]
 pub fn html(profile: &Profile, title: &str) -> String {
     let weights: Vec<String> = Weight::ALL.iter().map(|weight| quote(weight.name())).collect();
-    PAGE.replace("@TITLE@", &escape(title))
-        .replace("@NOTES@", &escape(&notes(profile)))
-        .replace("@WEIGHTS@", &weights.join(","))
-        .replace("@TREE@", &tree_json(profile))
+    fill(PAGE, &[("@TITLE@", &escape(title)), ("@NOTES@", &escape(&notes(profile))), ("@WEIGHTS@", &weights.join(",")), ("@TREE@", &tree_json(profile))])
+}
+
+/// 型紙 `template` の印を一度だけ前から読んで置き換える。置いた値の中の印の形の文は置き換えない。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `template` の中の `marks` の各印 (最初に合ったもの) を値にした文。値の中の文はそのまま @test(filling_a_template_leaves_marks_inside_values_alone)
+#[must_use]
+pub fn fill(template: &str, marks: &[(&str, &str)]) -> String {
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(at) = rest.find('@') {
+        let (before, after) = rest.split_at(at);
+        out.push_str(before);
+        match marks.iter().find(|(mark, _)| after.starts_with(mark)) {
+            Some((mark, value)) => {
+                out.push_str(value);
+                rest = after.get(mark.len()..).unwrap_or("");
+            }
+            None => {
+                out.push('@');
+                rest = after.get(1..).unwrap_or("");
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// ページの型紙。`@TITLE@`・`@NOTES@`・`@WEIGHTS@`・`@TREE@` を置き換える。

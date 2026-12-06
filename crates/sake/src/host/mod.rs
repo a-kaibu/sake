@@ -358,15 +358,35 @@ pub trait Storage {
     /// - 変える: self
     /// - 失敗: 変えうる self — 記録係や再生係は無いという答えも記録し消費する
     fn poll(&mut self, now: Instant) -> Option<Finished>;
-    /// 次に要求が終端する時刻。待っている要求が無ければ `None`。
+    /// 待っている要求がいつ終端するか。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 待っている要求が無ければ `None`
-    /// - 後: 次に要求が終端する時刻
+    /// - 後: 待っている要求が無ければ [`Ready::Idle`]、終端の時刻の分かる要求があればその最も早い時刻 (終端していれば過ぎた時刻) の [`Ready::At`]、待っている要求の終端の時刻がどれも分からなければ [`Ready::Pending`]
     /// - 変える: self
-    /// - 失敗: 変えうる self — 記録係や再生係は無いという答えも記録し消費する
-    fn next_ready(&mut self) -> Option<Instant>;
+    fn next_ready(&mut self) -> Ready;
+    /// 待っている要求のどれかが終端するか、`until` (`None` なら限り無し) が来るまで待つ。
+    ///
+    /// # 契約
+    /// - 前: 待っている要求があるか、`until` がある
+    /// - 後: 要求のどれかが終端したか、`until` が来た (既に終端した要求があればすぐ戻る)
+    /// - 変える: self
+    fn await_ready(&mut self, until: Option<Instant>);
+}
+
+/// 待っている要求がいつ終端するか ([`Storage::next_ready`])。
+///
+/// 終端の時刻の分からない要求 (実ホストの非同期の読み出し) を、要求が無いこととも、今終端することとも区別する。
+/// 前者と取り違えると実行は待つ出来事が無いとして止まり、後者と取り違えると時計を進めずに回り続ける。
+#[must_use]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ready {
+    /// 待っている要求が無い。
+    Idle,
+    /// 待っている要求があるが、終端の時刻が分からない ([`Storage::await_ready`] で終端を待つ)。
+    Pending,
+    /// この時刻に要求が終端する (過ぎていれば既に終端している)。
+    At(Instant),
 }
 
 /// 壁時計の読み (ゲストの `GetSystemTimeAsFileTime`・`GetTimeZoneInformation` と C のランタイムの `time` が使う)。

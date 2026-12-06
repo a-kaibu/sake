@@ -11,6 +11,8 @@ mod node {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
+    use sake_meter::event::Mark;
+    use sake_meter::profile::Profile;
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN};
 
     fn repository() -> PathBuf {
@@ -88,8 +90,9 @@ mod node {
     }
 
     /// node/prof.mjs で計測した V8 の実行は、計測しない実行と同じ出力・終了コード・命令の数になり、
-    /// 書いた記録 ("sake-prof 1") は閉じ忘れが無く、ゲストの命令を全て一度ずつ数え、V8 の読み込みと
-    /// 初回呼び出し・Win32 API・kome の操作・ゲストの関数の枠を持つ。参照実行器でも同じ。
+    /// 書いた記録 ("sake-prof 2") は閉じ忘れが無く、ゲストの命令を全て一度ずつ数え、V8 の読み込みと
+    /// 初回呼び出し・Win32 API・kome の操作・ゲストの関数の枠、停止の出来事、--args の型の API の引数と
+    /// 戻り値、(翻訳なら) 熱いブロックと翻訳の数を持つ。参照実行器でも同じ。
     #[test]
     fn a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile() {
         let dir = guests("profiled");
@@ -101,7 +104,7 @@ mod node {
                 .arg(wasm())
                 .arg(dir.join("headless.exe"))
                 .arg(&dir)
-                .args(["-o", out.to_str().unwrap(), "--every", "2000", "--fresh-blocks"])
+                .args(["-o", out.to_str().unwrap(), "--every", "2000", "--fresh-blocks", "--args", "kernel32!Write*", "--args-limit", "1"])
                 .args(extra)
                 .output()
                 .unwrap();
@@ -111,23 +114,22 @@ mod node {
             let steps: u64 = stderr.split("記録を").nth(1).and_then(|rest| rest.split(" (").nth(1)).and_then(|rest| rest.split(" 命令").next()).unwrap().parse().unwrap();
             assert_eq!(steps, number(&plain.metrics, "steps"), "{engine}");
             let text = std::fs::read_to_string(&out).unwrap();
-            let mut lines = text.lines();
-            assert_eq!(lines.next(), Some("sake-prof 1"));
-            assert!(lines.next().unwrap().starts_with("meta unbalanced=0 "), "{engine}: {text}");
-            let rows: Vec<(u64, &str)> = lines
-                .map(|line| {
-                    let (numbers, stack) = line.strip_prefix("row ").unwrap().split_once('\t').unwrap();
-                    (numbers.split(' ').nth(2).unwrap().parse().unwrap(), stack)
-                })
-                .collect();
-            assert_eq!(rows.iter().map(|(steps, _)| steps).sum::<u64>(), steps, "{engine}: 記録の命令の数");
-            let has = |name: &str| rows.iter().any(|(_, stack)| stack.split(';').any(|frame| frame == name));
+            let profile = Profile::read(&text).unwrap();
+            assert_eq!(profile.meta.unbalanced, 0, "{engine}");
+            assert_eq!(profile.total_steps(), steps, "{engine}: 記録の命令の数");
+            let has = |name: &str| profile.rows.iter().any(|row| row.stack.iter().any(|frame| frame == name));
             for name in ["[段] 起動", "[段] 実行", "[API] kernel32!WriteFile", "[kome] grant"] {
                 assert!(has(name), "{engine}: {name} が無い");
             }
-            assert!(rows.iter().any(|(_, stack)| stack.contains("[ゲスト] ")), "{engine}: ゲストの関数が無い");
+            assert!(profile.rows.iter().any(|row| row.stack.iter().any(|frame| frame.starts_with("[ゲスト] "))), "{engine}: ゲストの関数が無い");
+            // --args の型の API だけ、一つにつき 1 回、引数と戻り値を記録する。
+            let calls: Vec<&str> = profile.timeline.iter().filter_map(|timed| if let Mark::Call { api, .. } = &timed.mark { Some(api.as_str()) } else { None }).collect();
+            assert!(calls.contains(&"kernel32!WriteFile"), "{engine}: {calls:?}");
+            assert!(calls.iter().all(|api| api.starts_with("kernel32!Write")) && calls.iter().filter(|api| **api == "kernel32!WriteFile").count() == 1, "{engine}: {calls:?}");
+            assert!(profile.timeline.iter().any(|timed| matches!(timed.mark, Mark::Stop { .. })), "{engine}: 停止が無い");
             if engine == "translated" {
                 assert!(has("[段] 読み込み(instantiate)") && has("[段] 持ち上げ(SSA)"), "{text}");
+                assert!(!profile.blocks.is_empty() && profile.stats.iter().any(|(key, value)| key == "jit.translated" && *value > 0), "{engine}: ブロックと翻訳の数が無い");
             }
         }
     }

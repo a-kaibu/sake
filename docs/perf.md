@@ -20,6 +20,28 @@ CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写し
 最適化した・重複ロードを除いた)、参照実行器へ落ちた理由ごとの回数、段・kome の操作・API・入口ごとの
 回数と確保を記録する。命令の数の他は一致しなければ落ちる (減っても落ちるので、良くなったら `--update`)。
 
+## 生成した命令の数 (crates/sake-bench/src/codegen.rs)
+
+決まった命令の列 (fixture: 比較と条件分岐、ALU とフラグ、部分幅、読み書き、関数の入口と出口、短いループ、
+setcc・cmov、シフト、IMUL、BSF、つなぎ、レジスタへの分岐) を、実行の統括と同じ道
+(`sake_wasm::tier::prepare` → `tier::module`) で Guest SSA と最適化の段の Wasm にし、中身を種類ごとに数えて
+表の `codegen.<名前>` の行に記録する。他の数と同じく一致しなければ落ちる。数え方は crates/sake-census (プロファイラーも熱いブロックに使う)。
+
+| 数 | 中身 |
+| --- | --- |
+| `ssa.main` | 本筋で計算する演算 (作用と最後の statepoint から辿れる、定数と入口でない値) |
+| `ssa.flags` | そのうち最後の EFLAGS からだけ辿れる演算 (フラグを作るだけの仕事) |
+| `ssa.exits` | 途中の出口でだけ計算する演算 |
+| `ssa.effects` | メモリの作用 |
+| `wasm.<種類>` / `path.<種類>` | Wasm の関数の全ての命令 / 抜け道を通らない筋 (出口の if に入らず、速い経路が当たり、周を繰り返さずに最後の出口で抜ける一回) の命令。種類は state (レジスタ・EIP・EFLAGS の欄の読み書き)・abi (状態の記憶の他の欄)・guest (速い経路の表とゲストのメモリ)・helper (import の呼び出し)・chain (つなぎ)・local・const・control・alu・other (作らないはずの命令、試験が 0 を確かめる) |
+| `wasm.total` / `path.total` / `wasm.bytes` | 合計と関数の本体のバイト数 |
+
+生成物そのもの (SSA の一覧と、筋に `>` を付けた Wasm の一覧) は docs/codegen/<名前>.txt に記録し、
+一文字でも違えば落ちる。`--update` が書き直すので、変更の前後は `git diff docs/codegen` で読める。
+一つだけ測るなら `sake-bench --no-instructions --only codegen.<名前>`。数えるのは静的な生成物で、
+実行したホストの命令の数はシナリオの `instructions` (wasmi を Cachegrind で) と、固定した環境での V8 の
+測り方 (docs/measurements.md) で見る。
+
 ## 性能契約 (crates/sake-bench/src/contracts.rs)
 
 数のゲートは記録からの変化を見つけるが、記録し直せば退行も通る。契約は記録し直しても変わらない約束で、

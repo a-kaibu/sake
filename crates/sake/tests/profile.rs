@@ -9,13 +9,16 @@ mod profile {
     use std::collections::BTreeSet;
 
     use proptest::prelude::*;
-    use sake::end::End;
+    use sake::end::{End, Unsupported};
     use sake::host::fake::{Behavior, FakeHost, Seen};
     use sake::run::{Executor, Library, Metered, Options, Outcome, Program, Reference, run_program};
     use sake_meter::Meter;
+    use sake_meter::capture::Capture;
+    use sake_meter::event::{Gauge, Mark, Missing, Returned};
+    use sake_meter::experience::Experience;
     use sake_meter::profile::Profile;
     use sake_meter::recorder::{Clock, NoAllocs, Recorder};
-    use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, HEADLESS, HEADLESS_DATA, WINDOW};
+    use sake_testkit::{AUDIO, DDRAW, DLL, DLLBASE, DLLMOD, DLL_EXIT, HEADLESS, GDI, HEADLESS_DATA, WINDOW};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits, Translator};
     use sake_wasmi::{Instance, Wasmi};
@@ -92,7 +95,8 @@ mod profile {
     fn a_profiled_translated_run_names_the_translation_phases() {
         let profile = profiled(Program::exe(HEADLESS), jit(), jit(), NonZeroU64::new(5000));
         let seen = names(&profile);
-        for name in ["[段] 参照実行器", "[段] 持ち上げ(SSA)", "[段] 簡約", "[段] 重複ロードの削減", "[段] 生成(最適化の段)", "[段] 読み込み(instantiate)", "[段] 初回呼び出し"] {
+        assert!(seen.iter().any(|name| name.starts_with("[参照実行] ")), "{seen:?}");
+        for name in ["[段] 持ち上げ(SSA)", "[段] 簡約", "[段] 重複ロードの削減", "[段] 生成(最適化の段)", "[段] 読み込み(instantiate)", "[段] 初回呼び出し"] {
             assert!(seen.contains(name), "{name} が無い: {seen:?}");
         }
         // 翻訳の段は実行の中にある。
@@ -117,6 +121,104 @@ mod profile {
         assert_eq!(execute(program, &mut Reference).0.end, End::Exited { code: DLL_EXIT, exception: None });
         let seen = names(&profile);
         assert!(seen.iter().any(|name| name.starts_with("[ゲスト] dllbase.dll!") || name.starts_with("[ゲスト] dllmod.dll!")), "{seen:?}");
+    }
+
+    /// 引数を記録する型 `capture` で計測して実行した記録。
+    fn captured(program: Program<'_>, capture: Capture, host: &mut FakeHost) -> (Outcome, Profile) {
+        let mut metered = Metered { inner: Reference, meter: Recorder::new(Ticks(0), NoAllocs, NonZeroU64::new(1000)).with_capture(capture) };
+        let outcome = run_program(host, &mut metered, program, Options::default());
+        (outcome, metered.meter.finish())
+    }
+
+    fn headless_host() -> FakeHost {
+        let mut host = FakeHost::new(Behavior::default());
+        host.add_file("data.txt", HEADLESS_DATA);
+        host
+    }
+
+    #[test]
+    fn captured_calls_carry_arguments_and_results() {
+        let (_, profile) = captured(Program::exe(HEADLESS), Capture::new("kernel32!*", 2), &mut headless_host());
+        let calls: Vec<(&str, &[u32], Returned, &str)> = profile
+            .timeline
+            .iter()
+            .filter_map(|timed| if let Mark::Call { api, caller, args, returned } = &timed.mark { Some((api.as_str(), args.as_slice(), *returned, caller.as_str())) } else { None })
+            .collect();
+        assert!(!calls.is_empty());
+        for (api, args, returned, caller) in &calls {
+            assert!(api.starts_with("kernel32!"), "{api}");
+            assert!(calls.iter().filter(|call| call.0 == *api).count() <= 2, "{api} は 2 回まで");
+            assert!(caller.starts_with("program+0x"), "{api}: {caller}");
+            if *api == "kernel32!GetStdHandle" {
+                assert!(matches!(args, [0xFFFF_FFF4..=0xFFFF_FFF6]), "{args:x?}");
+                assert!(matches!(returned, Returned::Value { .. }), "{returned:?}");
+            }
+        }
+        assert!(calls.iter().any(|call| call.0 == "kernel32!GetStdHandle"), "{calls:?}");
+        // 記録した API と同じ API の枠がある。
+        let seen = names(&profile);
+        for (api, ..) in &calls {
+            assert!(seen.contains(&format!("[API] {api}")), "{api}");
+        }
+        // 型に合わなければ記録しない。
+        let (_, none) = captured(Program::exe(HEADLESS), Capture::new("user32!*", 2), &mut headless_host());
+        assert!(!none.timeline.iter().any(|timed| matches!(timed.mark, Mark::Call { .. })));
+    }
+
+    #[test]
+    fn missing_imports_are_listed_before_the_first_one_is_called() {
+        let program = Program::exe(DLL);
+        let (outcome, profile) = captured(program, Capture::none(), &mut FakeHost::new(Behavior::default()));
+        let End::Unsupported(Unsupported::Import { module, symbol }) = &outcome.end else { panic!("{:?}", outcome.end) };
+        assert_eq!(module, "dllbase.dll");
+        // 呼ばれた一つだけでなく、互換層に無い import の全てが並ぶ。呼ばれたのは止めたものだけ。
+        assert!(profile.missing.len() > 1, "{:?}", profile.missing);
+        let called: Vec<&Missing> = profile.missing.iter().filter(|missing| missing.called).collect();
+        assert_eq!(called.len(), 1, "{called:?}");
+        assert_eq!(called[0].module, "dllbase.dll");
+        assert_eq!(called[0].symbol, symbol.to_string());
+        assert!(profile.missing.iter().all(|missing| missing.module.ends_with(".dll")));
+        assert_eq!(Profile::read(&profile.write()).unwrap(), profile);
+    }
+
+    #[test]
+    fn an_unsupported_stop_names_its_caller_stack() {
+        let (_, profile) = captured(Program::exe(DLL), Capture::none(), &mut FakeHost::new(Behavior::default()));
+        let stops: Vec<(&String, &Vec<String>)> = profile.timeline.iter().filter_map(|timed| if let Mark::Stop { reason, stack, .. } = &timed.mark { Some((reason, stack)) } else { None }).collect();
+        assert_eq!(stops.len(), 1, "{stops:?}");
+        let (reason, stack) = stops[0];
+        assert!(reason.contains("dllbase.dll"), "{reason}");
+        assert!(stack.iter().any(|frame| frame.contains("program+0x")), "{stack:?}");
+        // 一番内側は止めた入口 (互換層に無い関数)。
+        assert!(stack.last().is_some_and(|frame| frame.starts_with("[入口] ")), "{stack:?}");
+        // 止まるまでに資源の量を少なくとも一度 (終わりに) 記録する。
+        assert!(profile.timeline.iter().any(|timed| matches!(timed.mark, Mark::Gauges(_))));
+    }
+
+    #[test]
+    fn a_profiled_run_records_gauges_and_sound_starvation() {
+        let mut host = FakeHost::new(Behavior::default());
+        let (outcome, profile) = captured(Program::exe(AUDIO), Capture::none(), &mut host);
+        assert!(matches!(outcome.end, End::Exited { .. }), "{:?}", outcome.end);
+        let count = |pick: fn(&Mark) -> bool| profile.timeline.iter().filter(|timed| pick(&timed.mark)).count();
+        assert!(count(|mark| matches!(mark, Mark::SoundOpen { .. })) >= 1);
+        assert!(count(|mark| matches!(mark, Mark::Sound { .. })) >= 1);
+        let experience = Experience::of(&profile);
+        assert!(experience.sound_starved >= 1, "{experience:?}");
+        assert_eq!(experience.sound_starved, u64::try_from(count(|mark| matches!(mark, Mark::SoundStarved { .. }))).unwrap());
+        assert!(experience.peak.get(Gauge::Threads) >= 1 && experience.peak.get(Gauge::GuestBytes) > 0, "{experience:?}");
+        // 時系列の仮想の時刻は戻らない。
+        assert!(profile.timeline.windows(2).all(|pair| pair[0].at_ns <= pair[1].at_ns));
+        // 画面を出すゲストは、ホストへ出した画面を全て記録する。
+        let mut shown = 0u64;
+        for guest in [WINDOW, GDI, DDRAW] {
+            let mut host = FakeHost::new(Behavior::default());
+            let (_, profile) = captured(Program::exe(guest), Capture::none(), &mut host);
+            let frames = u64::try_from(host.frames().len()).unwrap();
+            assert_eq!(Experience::of(&profile).frames, frames);
+            shown = shown.saturating_add(frames);
+        }
+        assert!(shown > 0);
     }
 
     proptest! {

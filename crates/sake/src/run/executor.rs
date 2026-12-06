@@ -11,6 +11,11 @@ use crate::mem::Memory;
 /// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括
 /// (`sake_wasm::dispatch::Translator`)。どちらも [`exec::run`] と同じ契約で止まる。
 pub trait Executor {
+    /// 計測器を持つか。持たない実行器の実行では、実行統括の計測点は型の上で消える (計測しない実行は
+    /// 枠の出入りも出来事の組み立ても、時計も読まない)。[`Executor::meter`] が `Some` を返すのは、
+    /// これが真の実行器だけ。
+    const METERED: bool;
+
     /// 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨てる。
     ///
     /// # 契約
@@ -80,6 +85,15 @@ pub trait Executor {
     /// - 変える: self
     fn meter(&mut self) -> Option<&mut dyn Meter>;
 
+    /// 翻訳の統括の数 (翻訳したブロック・捨てたブロック・実行した命令の内訳・落ちた理由)。翻訳しない
+    /// 実行器は `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 翻訳しない実行器なら `None`
+    /// - 後: 翻訳の統括が今までに数えた数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
+    fn counts(&self) -> Option<sake_wasm::dispatch::Stats>;
+
     /// 実行器の識別: 種類と、実行の結果を変えうる設定 (段の選び方とコードキャッシュの上限)。
     /// 記録はこれを持ち、再生は同じ識別の実行器でだけ行う。
     ///
@@ -99,6 +113,8 @@ pub struct Metered<X, R> {
 }
 
 impl<X: Executor, R: Meter> Executor for Metered<X, R> {
+    const METERED: bool = true;
+
     type Region = X::Region;
 
     fn begin(&mut self) {
@@ -125,6 +141,10 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
         Some(&mut self.meter)
     }
 
+    fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
+        self.inner.counts()
+    }
+
     fn identity(&self) -> String {
         self.inner.identity()
     }
@@ -135,6 +155,8 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
 pub struct Reference;
 
 impl Executor for Reference {
+    const METERED: bool = false;
+
     type Region = VecRegion;
 
     fn begin(&mut self) {}
@@ -157,6 +179,10 @@ impl Executor for Reference {
         None
     }
 
+    fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
+        None
+    }
+
     fn identity(&self) -> String {
         "reference".to_owned()
     }
@@ -166,6 +192,8 @@ impl<E, M> Executor for sake_wasm::dispatch::Translator<E, M>
 where
     E: sake_wasm::dispatch::Engine<Module = M>,
 {
+    const METERED: bool = false;
+
     type Region = E::Region;
 
     fn begin(&mut self) {
@@ -195,6 +223,10 @@ where
         None
     }
 
+    fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
+        Some(self.stats())
+    }
+
     fn identity(&self) -> String {
         let (profile, limits) = self.setup();
         format!("translator {} {profile:?} {limits:?}", core::any::type_name::<E>())
@@ -203,6 +235,8 @@ where
 
 /// 借りた実行器も実行器である ([`super::run_with`] は呼び出し側の実行器を借りる)。
 impl<E: Executor + ?Sized> Executor for &mut E {
+    const METERED: bool = E::METERED;
+
     type Region = E::Region;
 
     fn begin(&mut self) {
@@ -227,6 +261,10 @@ impl<E: Executor + ?Sized> Executor for &mut E {
 
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         (**self).meter()
+    }
+
+    fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
+        (**self).counts()
     }
 
     fn identity(&self) -> String {

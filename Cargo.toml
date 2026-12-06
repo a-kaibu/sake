@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-prof", "crates/sake-bench"]
+members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-prof", "crates/sake-bench", "crates/sake-census"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -12,9 +12,9 @@ repository = "https://github.com/a-kaibu/sake"
 [workspace.dependencies]
 # kome は revision を固定して使う。更新するときは scripts/ci/test.sh (縦断シナリオを含む) を通す。
 # sake-lint の kome-pinned が、ここ以外で kome を指定していないことを確かめる。
-kome = { git = "https://github.com/komodaru/kome", rev = "422b015f337ac82c2bd82d53772fb43ca2c0a182" }
+kome = { git = "https://github.com/komodaru/kome", rev = "8aa77ae1144cef5ab691a4e8119f351137b1e283" }
 # 契約の解析 (sake-lint だけが使う開発用の crate)。kome と同じ revision。
-kome-contract = { git = "https://github.com/komodaru/kome", rev = "422b015f337ac82c2bd82d53772fb43ca2c0a182" }
+kome-contract = { git = "https://github.com/komodaru/kome", rev = "8aa77ae1144cef5ab691a4e8119f351137b1e283" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-ssa = { path = "crates/sake-ssa" }
 sake-testkit = { path = "crates/sake-testkit" }
@@ -22,6 +22,7 @@ sake-guestbuild = { path = "crates/sake-guestbuild" }
 sake-crt = { path = "crates/sake-crt" }
 sake-meter = { path = "crates/sake-meter" }
 sake-prof = { path = "crates/sake-prof" }
+sake-census = { path = "crates/sake-census" }
 sake-harness = { path = "crates/sake-harness" }
 sake = { path = "crates/sake" }
 sake-wasm = { path = "crates/sake-wasm" }

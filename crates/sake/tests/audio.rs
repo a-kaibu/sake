@@ -221,6 +221,35 @@ mod audio {
             }
         }
 
+        /// 鳴っている装置が送った量を鳴らし終えて止まるたびに、止まった回数を一つ数える (書いて・待って・
+        /// 止めて・続けるのどの並びでも、鳴っている状態から止まった状態へ移った回数と同じ)。
+        #[test]
+        fn the_device_counts_each_time_it_runs_dry(pcm in pcm(), ops in prop::collection::vec(op(), 1..50)) {
+            let mut device = Device::new(pcm);
+            let mut now = Instant::ZERO;
+            let mut starved = 0u64;
+            for op in ops {
+                if let Op::Advance(nanos) = op {
+                    now = Instant::from_nanos(now.nanos().wrapping_add(nanos));
+                }
+                let playing = matches!(device.clock(), Clock::Playing { .. });
+                let (_, settled) = device.advance(now);
+                if playing && matches!(device.clock(), Clock::Starved { .. }) {
+                    starved = starved.saturating_add(1);
+                }
+                prop_assert_eq!(device.starved(), starved);
+                match op {
+                    Op::Write(frames) => device.write(1, 0x1000, frames.wrapping_mul(u32::from(pcm.block())), settled),
+                    Op::Pause => device.pause(settled),
+                    Op::Restart => device.restart(settled.at()),
+                    Op::Reset => {
+                        device.reset();
+                    }
+                    Op::Advance(_) => {}
+                }
+            }
+        }
+
         /// 止まらずに鳴っている間の位置は、鳴り始めてからの経過の整数のフレーム。
         #[test]
         fn playing_position_is_whole_frames_of_elapsed_time(pcm in pcm(), frames in 1u32..100_000, start in 0u64..1_000_000_000, nanos in 0u64..3_000_000_000) {

@@ -49,7 +49,7 @@ impl Exe {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: Built ならその内容、Made なら組み立てた内容 @test(every_scenario_has_a_distinct_name_and_exits)
+    /// - 後: Built ならその内容、Made なら組み立てた内容 @test(the_scenarios_of_shard_0_exit)
     #[must_use]
     pub fn bytes(self) -> std::borrow::Cow<'static, [u8]> {
         match self {
@@ -66,7 +66,7 @@ const HEADLESS_FILES: &[(&str, &[u8])] = &[("data.txt", sake_testkit::HEADLESS_D
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 名前 `name`、実行ファイル `exe`、実行器 `engine` の、ファイルも転送の区切りも無いシナリオ @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: 名前 `name`、実行ファイル `exe`、実行器 `engine` の、ファイルも転送の区切りも無いシナリオ @test(the_scenarios_of_shard_0_exit)
 const fn plain(name: &'static str, exe: &'static [u8], engine: Engine) -> Scenario {
     Scenario { name, exe: Exe::Built(exe), files: &[], engine, chunk: None }
 }
@@ -75,7 +75,7 @@ const fn plain(name: &'static str, exe: &'static [u8], engine: Engine) -> Scenar
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 名前 `name`、組み立てる実行ファイル `exe`、実行器 `engine`、転送の区切り `chunk` のシナリオ @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: 名前 `name`、組み立てる実行ファイル `exe`、実行器 `engine`、転送の区切り `chunk` のシナリオ @test(the_scenarios_of_shard_0_exit)
 const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: Option<u32>) -> Scenario {
     Scenario { name, exe: Exe::Made(exe), files: &[], engine, chunk }
 }
@@ -120,8 +120,8 @@ pub const SCENARIOS: [Scenario; 30] = [
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: その名前のシナリオが無ければ `None` @test(every_scenario_has_a_distinct_name_and_exits)
-/// - 後: 名前が `name` のシナリオ @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 拒む: その名前のシナリオが無ければ `None` @test(every_scenario_has_a_distinct_name)
+/// - 後: 名前が `name` のシナリオ @test(every_scenario_has_a_distinct_name)
 #[must_use]
 pub fn find(name: &str) -> Option<Scenario> {
     SCENARIOS.into_iter().find(|scenario| scenario.name == name)
@@ -159,7 +159,7 @@ pub struct Plain {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 転送の区切りが scenario.chunk で、scenario.files を置いた、何も数えていない偽のホスト @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: 転送の区切りが scenario.chunk で、scenario.files を置いた、何も数えていない偽のホスト @test(the_scenarios_of_shard_0_exit)
 fn host(scenario: Scenario) -> Tally<FakeHost> {
     let mut fake = FakeHost::new(Behavior { chunk: scenario.chunk, ..Behavior::default() });
     for (name, contents) in scenario.files {
@@ -175,7 +175,7 @@ type Jit = Translator<Wasmi, Instance>;
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 参照実行器なら None、baseline なら TargetProfile::BASELINE、最適化なら TargetProfile::OPTIMIZING @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: 参照実行器なら None、baseline なら TargetProfile::BASELINE、最適化なら TargetProfile::OPTIMIZING @test(the_scenarios_of_shard_0_exit)
 const fn tiers(engine: Engine) -> Option<TargetProfile> {
     match engine {
         Engine::Reference => None,
@@ -188,7 +188,7 @@ const fn tiers(engine: Engine) -> Option<TargetProfile> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: scenario を偽のホストで終わるまで動かした結果と、ホストの境界の数 @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: scenario を偽のホストで終わるまで動かした結果と、ホストの境界の数 @test(the_scenarios_of_shard_0_exit)
 fn execute<X: Executor>(scenario: Scenario, executor: &mut X) -> (Outcome, Crossings) {
     let mut host = host(scenario);
     let exe = scenario.exe.bytes();
@@ -201,7 +201,7 @@ fn execute<X: Executor>(scenario: Scenario, executor: &mut X) -> (Outcome, Cross
 /// # 契約
 /// - 前: なし
 /// - 拒む: wasmi を作れなければ、その理由
-/// - 後: scenario を計測器なしで動かした結果・翻訳の内訳・ホストの境界と、その間の確保 (大域のアロケータが Counting のときだけ数える) @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: scenario を計測器なしで動かした結果・翻訳の内訳・ホストの境界と、その間の確保 (大域のアロケータが Counting のときだけ数える) @test(the_scenarios_of_shard_0_exit)
 pub fn plain_run(scenario: Scenario) -> Result<Plain, String> {
     let before = Counting.totals();
     let (outcome, stats, wasm_bytes, crossings) = match tiers(scenario.engine) {
@@ -224,7 +224,7 @@ pub fn plain_run(scenario: Scenario) -> Result<Plain, String> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: wasmi を作れなければ、その理由
-/// - 後: scenario を、読んだ回数を時刻にする記録器 (標本なし) で動かした記録 @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: scenario を、読んだ回数を時刻にする記録器 (標本なし) で動かした記録 @test(the_scenarios_of_shard_0_exit)
 pub fn recorded_run(scenario: Scenario) -> Result<Profile, String> {
     let recorder = Recorder::new(Ticks::default(), Counting, None);
     match tiers(scenario.engine) {
@@ -273,25 +273,10 @@ pub fn add_plain(table: &mut Table, scenario: &str, plain: &Plain) -> Result<(),
         put(table, scenario, name, value);
     }
     if let Some(stats) = plain.stats {
-        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, deduped, fallbacks } = stats;
-        for (name, value) in [
-            ("jit.compiled", compiled),
-            ("jit.interpreted", interpreted),
-            ("jit.translated", translated),
-            ("jit.invalidated", invalidated),
-            ("jit.flushes", flushes),
-            ("jit.optimized", optimized),
-            ("jit.optimized_steps", optimized_steps),
-            ("jit.calls", calls),
-            ("jit.deduped", deduped),
-            ("jit.wasm_bytes", plain.wasm_bytes),
-            ("fallback.cold", fallbacks.cold),
-            ("fallback.unplaced", fallbacks.unplaced),
-            ("fallback.inside", fallbacks.inside),
-            ("fallback.short", fallbacks.short),
-        ] {
+        for (name, value) in stats.named() {
             put(table, scenario, name, value);
         }
+        put(table, scenario, "jit.wasm_bytes", plain.wasm_bytes);
     }
     Ok(())
 }

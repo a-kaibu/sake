@@ -9,7 +9,7 @@ use proptest::prelude::*;
 
 use crate::profile::{Names, Profile, Row};
 use crate::recorder::{Allocated, Allocs, Clock, NoAllocs, Recorder};
-use crate::{Frame, Gate, Guest, KomeOp, Meter, Phase};
+use crate::{BlockExit, Fallback, Frame, Gate, Gauge, Guest, InputKind, KomeOp, Meter, Phase};
 
 /// 読むたびに 10 ns 進む時計。
 struct Ticks(u64);
@@ -124,11 +124,25 @@ fn frame_names_are_distinct_and_read_back() {
     let mut frames: Vec<Frame> = Phase::ALL.iter().map(|phase| Frame::Phase(*phase)).collect();
     frames.extend(Gate::ALL.iter().map(|gate| Frame::Gate(*gate)));
     frames.extend(KomeOp::ALL.iter().map(|op| Frame::Kome(*op)));
+    frames.extend(Fallback::ALL.iter().map(|why| Frame::Fallback(*why)));
     frames.push(Frame::Api { module: "kernel32", name: "Sleep" });
     let labels: BTreeSet<String> = frames.iter().map(|frame| names.label(*frame)).collect();
     assert_eq!(labels.len(), frames.len(), "枠の名前が重なる");
     for label in &labels {
         assert!(!label.contains(';') && !label.contains('\t'), "{label}");
+    }
+    let exits: BTreeSet<&str> = BlockExit::ALL.iter().map(|exit| exit.name()).collect();
+    assert_eq!(exits.len(), BlockExit::ALL.len());
+    for (index, exit) in BlockExit::ALL.iter().enumerate() {
+        assert_eq!(exit.index(), index);
+    }
+    let inputs: BTreeSet<&str> = InputKind::ALL.iter().map(|kind| kind.name()).collect();
+    assert_eq!(inputs.len(), InputKind::ALL.len());
+    let gauges: BTreeSet<&str> = Gauge::ALL.iter().map(|gauge| gauge.name()).collect();
+    assert_eq!(gauges.len(), Gauge::ALL.len());
+    for (index, gauge) in Gauge::ALL.iter().enumerate() {
+        assert_eq!(gauge.index(), index);
+        assert!(!gauge.name().contains([' ', '=']));
     }
 }
 
@@ -156,17 +170,39 @@ fn guest_frames_are_named_by_module_and_symbol() {
 #[test]
 fn a_broken_profile_names_its_line() {
     assert_eq!(Profile::read("pprof\n").unwrap_err().line, 1);
-    assert_eq!(Profile::read("sake-prof 1\n").unwrap_err().line, 2);
-    assert_eq!(Profile::read("sake-prof 1\nmeta unbalanced=0\n").unwrap_err().line, 2);
-    let good = "sake-prof 1\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0\n";
+    assert_eq!(Profile::read("sake-prof 1\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0\n").unwrap_err().line, 1);
+    assert_eq!(Profile::read("sake-prof 2\n").unwrap_err().line, 2);
+    assert_eq!(Profile::read("sake-prof 2\nmeta unbalanced=0\n").unwrap_err().line, 2);
+    let good = "sake-prof 2\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0 dropped=0\n";
     assert!(Profile::read(good).is_ok());
     assert_eq!(Profile::read(&format!("{good}meta unbalanced=0\n")).unwrap_err().line, 3);
     assert_eq!(Profile::read(&format!("{good}row 1 2 3 4\tA\n")).unwrap_err().line, 3);
     assert_eq!(Profile::read(&format!("{good}row 1 2 3 4 5 6\tA\n")).unwrap_err().line, 3);
     assert_eq!(Profile::read(&format!("{good}row 1 2 3 4 5\tA;;B\n")).unwrap_err().line, 3);
     assert_eq!(Profile::read(&format!("{good}row 1 2 3 4 5 A\n")).unwrap_err().line, 3);
-    assert_eq!(Profile::read("sake-prof 1\nmeta unbalanced=0 unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0\n").unwrap_err().line, 2);
-    assert_eq!(Profile::read("sake-prof 1\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0 extra=1\n").unwrap_err().line, 2);
+    assert_eq!(Profile::read("sake-prof 2\nmeta unbalanced=0 unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0 dropped=0\n").unwrap_err().line, 2);
+    assert_eq!(Profile::read("sake-prof 2\nmeta unbalanced=0 clock_reads=1 read_cost_ns=2 sampling=0 dropped=0 extra=1\n").unwrap_err().line, 2);
+    let broken = [
+        "row",
+        "block 0x401000 x 1 2 0,0,0,0,0,0\tA",
+        "block 0x401000 o 1 2 0,0,0,0,0\tA",
+        "block 0x401000 o 1 2 0,0,0,0,0,0\t",
+        "stat jit.translated",
+        "stat a 1 2",
+        "missing 2\tuser32.dll\tA",
+        "missing 1\tuser32.dll",
+        "event 1 2 frame 1 2",
+        "event 1 2 input push",
+        "event 1 2 gauges handles=1",
+        "event 1 2 call a!b 0x1 - -\tgame.exe",
+        "event 1 2 call a!b - 0 -\tgame.exe",
+        "event 1 2 stop 12\treason\t",
+        "event 1 2 teleport",
+        "unknown 1",
+    ];
+    for line in broken {
+        assert_eq!(Profile::read(&format!("{good}{line}\n")).unwrap_err().line, 3, "{line}");
+    }
 }
 
 /// 計測点の操作。
@@ -184,7 +220,7 @@ fn op() -> impl Strategy<Value = Op> {
 fn frame(pick: u8) -> Frame {
     match pick {
         0 => Frame::Phase(Phase::Execute),
-        1 => Frame::Phase(Phase::Interpret),
+        1 => Frame::Fallback(Fallback::Cold),
         2 => Frame::Kome(KomeOp::Advance),
         3 => Frame::Api { module: "user32", name: "PeekMessageA" },
         4 => Frame::Guest(Guest::Entry(0x40_1000)),
@@ -226,7 +262,7 @@ proptest! {
     ) {
         let rows = rows.into_iter().map(|(stack, [self_ns, calls, steps, alloc_bytes, allocs])| Row { stack, self_ns, calls, steps, alloc_bytes, allocs }).collect();
         let [unbalanced, clock_reads, read_cost_ns, sampling] = meta;
-        let profile = Profile { meta: crate::profile::Meta { unbalanced, clock_reads, read_cost_ns, sampling: NonZeroU64::new(sampling) }, rows };
+        let profile = Profile { meta: crate::profile::Meta { unbalanced, clock_reads, read_cost_ns, sampling: NonZeroU64::new(sampling), dropped: unbalanced ^ clock_reads }, rows, ..Profile::default() };
         prop_assert_eq!(Profile::read(&profile.write()).unwrap(), profile);
         prop_assert_eq!(crate::profile::clean("a;b\tc"), "a_b_c");
         prop_assert_eq!(crate::profile::clean(""), "_");

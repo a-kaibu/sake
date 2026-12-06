@@ -241,7 +241,7 @@ pub const RULES: &[Rule] = &[
         check: jit::translated_sees_all,
         breaks: &[
             |repo| repo.edit(jit::TRANSLATED_RS, |text| text.replace(&["(outcome, host.se", "en())"].concat(), "(outcome, host.seen().stdout)")),
-            |repo| repo.edit(jit::FAKE_RS, |text| text.replace(&["runs: _, r", "an }"].concat(), "..}")),
+            |repo| repo.edit(jit::FAKE_RS, |text| text.replace(&["runs: _, ran, idle_aw", "aits: _ }"].concat(), "..}")),
         ],
     },
     Rule {
@@ -258,9 +258,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "jit-cache",
-        about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
+        about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれ、頁の世代を確かめずに使うのはメモリの印 (Backing::stamp) が確かめた時と同じときだけ",
         check: jit::jit_cache,
-        breaks: &[jit::kept_module, jit::ignored_gate, jit::one_space, jit::no_begin, jit::kept_instance],
+        breaks: &[jit::kept_module, jit::ignored_gate, jit::unknown_stamp_trusted, jit::one_space, jit::no_begin, jit::kept_instance],
     },
     Rule {
         id: "jit-tier",
@@ -273,6 +273,8 @@ pub const RULES: &[Rule] = &[
     crate::listed::RULE,
     crate::outputs::RULE,
     crate::owned::RULE,
+    crate::rewrites::RULE,
+    crate::ready::RULE,
     crate::payload::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,
@@ -293,8 +295,7 @@ pub const RULES: &[Rule] = &[
     crate::registry_codes::RULE,
     crate::query_scan::RULE,
     crate::api_shadow::RULE,
-    crate::write_copy::RULE,
-    crate::resource_lookup::RULE,
+    crate::write_copy::RULE, crate::resource_lookup::RULE,
     crate::caught_faults::RULE,
     crate::nls_table::RULE,
     crate::user::MOUSE_RULE,

@@ -15,10 +15,10 @@ use crate::ir::{Bin, Block, Effect, Input, Node, Un, Value};
 
 mod outcome;
 
-/// 問いの終わり。z3 に先に式を簡単にさせ (simplify)、変数を一つの値に決める等式を解いて消させて
-/// (solve-eqs) から解かせる。前の 2 つは同値な式への書き換えなので答えは変わらず、メモリの模型つきの
-/// 問いでは 前処理の無い解き方の半分ほどの時間で答える。
-const CHECK: &str = "(check-sat-using (then simplify solve-eqs smt))\n";
+/// 問いの終わり。問いは量化子も配列も無いビット列だけなので、z3 のビット列用の手順 (qfbv: 簡約・等式の
+/// 消去・ビットへの展開・SAT) で解かせる。汎用の手順 (then simplify solve-eqs smt) は、フラグの合成が
+/// 長く続くブロック (smt の試験の種 95) で 37 秒かかった (qfbv は 0.1 秒)。
+const CHECK: &str = "(check-sat-using qfbv)\n";
 
 pub use outcome::outcome;
 

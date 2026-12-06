@@ -41,7 +41,7 @@ const fn times<const TIMES: u32>() -> NonZeroU32 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 上の繰り返しを TIMES 回行い、EAX を終了コードにして ExitProcess を呼ぶ実行ファイル @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: 上の繰り返しを TIMES 回行い、EAX を終了コードにして ExitProcess を呼ぶ実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn ram_loop<const TIMES: u32>() -> Vec<u8> {
     let mut code = vec![0xB9];
@@ -54,7 +54,7 @@ pub fn ram_loop<const TIMES: u32>() -> Vec<u8> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 二つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: 二つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn api_loop<const TIMES: u32>() -> Vec<u8> {
     program_repeated(&[call("GetLastError", &[]), call("GetCurrentThreadId", &[])], &[], times::<TIMES>())
@@ -65,7 +65,7 @@ pub fn api_loop<const TIMES: u32>() -> Vec<u8> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 確保と解放を TIMES 回繰り返す実行ファイル @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: 確保と解放を TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn alloc_loop<const TIMES: u32>() -> Vec<u8> {
     program_repeated(
@@ -82,7 +82,7 @@ pub fn alloc_loop<const TIMES: u32>() -> Vec<u8> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 作る・書く・閉じるを TIMES 回繰り返す実行ファイル @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: 作る・書く・閉じるを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn write_loop<const TIMES: u32>() -> Vec<u8> {
     program_repeated(
@@ -100,7 +100,7 @@ pub fn write_loop<const TIMES: u32>() -> Vec<u8> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: sake_testkit::synth::writer(SIZE) @test(every_scenario_has_a_distinct_name_and_exits)
+/// - 後: sake_testkit::synth::writer(SIZE) @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn writer<const SIZE: u32>() -> Vec<u8> {
     sake_testkit::synth::writer(SIZE)

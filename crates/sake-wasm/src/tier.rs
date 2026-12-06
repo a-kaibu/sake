@@ -18,6 +18,8 @@
 //!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
 
 use sake_cpu::Reg;
+use sake_cpu::exec::{Bus, Gate};
+use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::ir::{Bin, Block, Effect, Input, Node, State, Un, Value};
 use wasm_encoder::Instruction;
 
@@ -596,6 +598,44 @@ fn alloc_flags(len: usize) -> Vec<bool> {
 /// - 後: 状態の記憶の `offset` への 4 バイトの揃えの即値
 fn at_state(offset: u32) -> wasm_encoder::MemArg {
     at(offset, 2)
+}
+
+/// 最適化の段へ渡す前の Guest SSA のブロック。
+#[derive(Debug)]
+pub struct Prepared {
+    /// 持ち上げ、簡約し、重複ロードを除いたブロック。
+    pub block: Block,
+    /// 重複ロードの削減が読み出しを除いたか (そのときだけ簡約し直した)。
+    pub deduped: bool,
+}
+
+/// `eip` から持ち上げ、簡約と重複ロードの削減をする (段ごとに計測器の枠に入る)。実行の統括と、生成した
+/// 命令を数える sake-bench が同じ道を通る。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `eip` から持ち上げ、簡約し、重複ロードを除いたブロック。読み出しを除いたときだけ簡約し直し、`deduped` が真になる。段ごとに計測器の枠に入る @test(optimized_blocks_run_the_same_as_the_reference)
+/// - 変える: bus, meter
+pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Prepared {
+    let open = meter.enter(Frame::Phase(Phase::Lift));
+    let lifted = sake_ssa::lift::lift(bus, eip, gate);
+    meter.leave(open);
+    let open = meter.enter(Frame::Phase(Phase::Simplify));
+    let simple = sake_ssa::simplify::simplify(&lifted);
+    meter.leave(open);
+    let open = meter.enter(Frame::Phase(Phase::Dedupe));
+    let deduped = sake_ssa::dedupe::dedupe_loads_changed(&simple);
+    meter.leave(open);
+    // 除いた読み出しが無ければ、簡約し直さず、無変更のブロックも複製しない。
+    match deduped {
+        Some(deduped) => {
+            let open = meter.enter(Frame::Phase(Phase::Simplify));
+            let again = sake_ssa::simplify::simplify(&deduped);
+            meter.leave(open);
+            Prepared { block: again, deduped: true }
+        }
+        None => Prepared { block: simple, deduped: false },
+    }
 }
 
 /// ブロック `block` (約束の成り立つもの) の module。命令が一つも無ければ `None`。

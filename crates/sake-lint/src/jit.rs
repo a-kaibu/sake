@@ -146,9 +146,11 @@ pub(crate) const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
 /// 置き場から項目を外す (または置き換える) 操作。
 const DROPS: [&str; 3] = ["self.blocks.remove(", "self.blocks.insert(", "take(&mut self.blocks)"];
 /// 置き場が守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 4] = [
+const KEEPS: [(&str, &str, &str); 6] = [
     (DISPATCH, "self.space != Some(bus.space())", "違うメモリを渡されても前のメモリで翻訳したコードを使う (Backing::space を比べる)"),
     (DISPATCH, "entry.gate == gate", "境界 (Gate) が変わっても前の境界で翻訳したコードを使う"),
+    (DISPATCH, "if stamp.is_some() && entry.checked == stamp {", "印を持たないメモリ (None 同士) で、頁の世代を確かめずに前のコードを使う"),
+    (DISPATCH, "entry.checked = if current { stamp } else { None };", "書き換わったと分かったブロックの印を覚え、次から確かめずに使う"),
     ("crates/sake/src/run.rs", "executor.begin();", "新しい実行が前の実行の翻訳したコードを使う (起動で Executor::begin を呼ぶ)"),
     (crate::node::SAKE_MJS, "this.blocks[index] = undefined;", "返された module の Instance を JavaScript が持ち続ける (jit_release で参照を消す)"),
 ];
@@ -181,7 +183,12 @@ pub(crate) fn kept_module(repo: &mut Repo) {
 
 /// 自己試験: 境界を比べない。
 pub(crate) fn ignored_gate(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replace("entry.gate == gate && ", ""));
+    repo.edit(DISPATCH, |text| text.replace(".filter(|entry| entry.gate == gate)", ""));
+}
+
+/// 自己試験: 印が分からないメモリでも、確かめずに前のコードを使う。
+pub(crate) fn unknown_stamp_trusted(repo: &mut Repo) {
+    repo.edit(DISPATCH, |text| text.replace("if stamp.is_some() && entry.checked == stamp {", "if entry.checked == stamp {"));
 }
 
 /// 自己試験: 違うメモリでも置き場を捨てない。

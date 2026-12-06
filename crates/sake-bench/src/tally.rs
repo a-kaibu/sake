@@ -5,7 +5,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
-use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, OpenHow, Opened, Sound, Speaker, Screen, Storage, StorageError, Stream, Ticket, Transfer, WallClock};
+use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, OpenHow, Opened, Ready, Sound, Speaker, Screen, Storage, StorageError, Stream, Ticket, Transfer, WallClock};
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -24,6 +24,8 @@ pub struct Crossings {
     pub poll: u64,
     /// `Storage::next_ready`
     pub next_ready: u64,
+    /// `Storage::await_ready`
+    pub await_ready: u64,
     /// `Clock::now`
     pub now: u64,
     /// `Clock::wall`
@@ -67,8 +69,8 @@ impl Crossings {
     /// - 前: なし
     /// - 後: 全ての欄を一つずつ、違う名前で並べた組 @test(every_crossing_has_its_own_row)
     #[must_use]
-    pub fn rows(self) -> [(&'static str, u64); 24] {
-        let Crossings { open, change, close, submit, cancel, poll, next_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes } = self;
+    pub fn rows(self) -> [(&'static str, u64); 25] {
+        let Crossings { open, change, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes } = self;
         [
             ("host.open", open),
             ("host.change", change),
@@ -77,6 +79,7 @@ impl Crossings {
             ("host.cancel", cancel),
             ("host.poll", poll),
             ("host.next_ready", next_ready),
+            ("host.await_ready", await_ready),
             ("host.now", now),
             ("host.wall", wall),
             ("host.sleep", sleep),
@@ -177,9 +180,14 @@ impl<H: Storage> Storage for Tally<H> {
         finished
     }
 
-    fn next_ready(&mut self) -> Option<Instant> {
+    fn next_ready(&mut self) -> Ready {
         bump(&mut self.crossings.next_ready);
         self.inner.next_ready()
+    }
+
+    fn await_ready(&mut self, until: Option<Instant>) {
+        bump(&mut self.crossings.await_ready);
+        self.inner.await_ready(until);
     }
 }
 
