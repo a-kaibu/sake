@@ -1,1 +1,12 @@
-x
+windir: start
+full=0x0000000a error=0x000004d2
+full.length_matches=0x00000001
+full.text=C:\Windows
+query=0x0000000b error=0x000004d2
+short=0x0000000b error=0x000004d2
+short.untouched=0x00000001
+one=0x0000000b error=0x000004d2
+one.untouched=0x00000001
+exact=0x0000000a error=0x000004d2
+exact.text=C:\Windows
+windir: exit

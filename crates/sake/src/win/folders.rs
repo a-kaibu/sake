@@ -16,7 +16,7 @@ use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 8] = [
     api!("kernel32", "CreateDirectoryA", create_directory_a, 2),
     api!("kernel32", "RemoveDirectoryA", remove_directory_a, 1),
     api!("kernel32", "DeleteFileA", delete_file_a, 1),
@@ -24,7 +24,11 @@ pub static APIS: [Api; 7] = [
     api!("kernel32", "GetFullPathNameA", get_full_path_name_a, 4),
     api!("kernel32", "GetCurrentDirectoryA", get_current_directory_a, 2),
     api!("kernel32", "SetCurrentDirectoryA", set_current_directory_a, 1),
+    api!("kernel32", "GetWindowsDirectoryA", get_windows_directory_a, 2),
 ];
+
+/// Windows のディレクトリ (CI の Windows 実機と同じ、guest/windir.golden)。
+const WINDOWS_DIR: &[u8] = b"C:\\Windows";
 
 /// ディレクトリの属性。
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
@@ -250,33 +254,66 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
     Ok(Reply::Return(length))
 }
 
-/// 現在のディレクトリの名前を読む。
+/// 名前を書く入れ物 (関数ごとに引数の順が違う: GetCurrentDirectoryA は大きさが先、GetWindowsDirectoryA は
+/// 入れ物が先。名前のある欄で取り違えを防ぐ)。
+struct Out {
+    /// 入れ物の番地。
+    buffer: u32,
+    /// 入れ物の大きさ (バイト)。
+    size: u32,
+}
+
+/// ディレクトリの名前 `name` を `buffer` (大きさ `size`) へ書く (GetCurrentDirectoryA・GetWindowsDirectoryA)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: NULL の入れ物と 0 でない大きさ、`current_name` の拒む名前なら `Unsupported`
-/// - 後: 入れ物に名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (guest/curdir.golden の get.*) @test(sake::curdir curdir::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 書く途中で止まる
-fn get_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [size, buffer]: [u32; 2]) -> Result<Reply, End> {
-    const API: &str = "GetCurrentDirectoryA";
+/// - 拒む: NULL の入れ物と 0 でない大きさなら `api` の `Unsupported`
+/// - 後: 入れ物に名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::curdir curdir::the_default_host_matches_windows) @test(sake::windir windir::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn write_directory(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, Out { buffer, size }: Out, name: &[u8]) -> Result<Reply, End> {
     if buffer == 0 && size != 0 {
-        return Err(unsupported(API, "NULL の入れ物と 0 でない大きさ"));
+        return Err(unsupported(api, "NULL の入れ物と 0 でない大きさ"));
     }
-    let name = current_name(&win.current_dir, win.code_page).map_err(|error| match error {
-        PathError::Unsupported(case) => unsupported(API, case),
-        PathError::Guest(_) => state("現在のディレクトリの名前の誤り"),
-    })?;
-    let length = u32::try_from(name.len()).map_err(|_| state("現在のディレクトリの名前の長さ"))?;
+    let length = u32::try_from(name.len()).map_err(|_| state("ディレクトリの名前の長さ"))?;
     if length >= size {
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    let mut written = name;
+    let mut written = name.to_vec();
     written.push(0);
     if let Err(reply) = write_guest(win, env, at, buffer, &written)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))
+}
+
+/// 現在のディレクトリの名前を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `write_directory` と `current_name` の拒むものなら `Unsupported`
+/// - 後: `write_directory` で現在のディレクトリの名前を書く @test(sake::curdir curdir::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [size, buffer]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetCurrentDirectoryA";
+    let name = current_name(&win.current_dir, win.code_page).map_err(|error| match error {
+        PathError::Unsupported(case) => unsupported(API, case),
+        PathError::Guest(_) => state("現在のディレクトリの名前の誤り"),
+    })?;
+    write_directory(win, env, at, API, Out { buffer, size }, &name)
+}
+
+/// Windows のディレクトリの名前を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `write_directory` の拒むものなら `Unsupported`
+/// - 後: `write_directory` で `C:\\Windows` を書く @test(sake::windir windir::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_windows_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [buffer, size]: [u32; 2]) -> Result<Reply, End> {
+    write_directory(win, env, at, "GetWindowsDirectoryA", Out { buffer, size }, WINDOWS_DIR)
 }
 
 /// 現在のディレクトリを移る。

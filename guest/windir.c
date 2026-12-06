@@ -4,12 +4,14 @@
  *
  * - 足りる入れ物: 返す長さ、書いた名前 (CI の Windows 実機は C:\Windows)、終わりの区切りの有無、最後のエラー。
  * - 大きさ 0 と NULL、名前の長さちょうど (終わりの 0 が入らない)、1、名前の長さ + 1 の入れ物。
+ * - Windows のディレクトリと、その下の temp (NScripter が "\temp\" を足す) がディレクトリとしてあるか。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "out.h"
 
 IMPORT DWORD WINAPI GetWindowsDirectoryA(char *buffer, DWORD size);
+IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 
 #define MARK 1234u
 #define BIG 300u
@@ -56,6 +58,20 @@ void entry(void) {
     put("exact.text=");
     put(small);
     put("\r\n");
+    SetLastError(MARK);
+    result("attr.windir", GetFileAttributesA(full));
+    full[len] = '\\';
+    full[len + 1] = 't';
+    full[len + 2] = 'e';
+    full[len + 3] = 'm';
+    full[len + 4] = 'p';
+    full[len + 5] = 0;
+    SetLastError(MARK);
+    result("attr.temp", GetFileAttributesA(full));
+    full[len + 5] = '\\';
+    full[len + 6] = 0;
+    SetLastError(MARK);
+    result("attr.temp.slash", GetFileAttributesA(full));
     put("windir: exit\r\n");
     ExitProcess(42);
 }

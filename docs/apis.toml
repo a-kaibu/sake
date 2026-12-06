@@ -1668,6 +1668,14 @@ verified = ["curdir.golden: get.full, get.query, get.short, get.short.untouched,
 
 [[api]]
 module = "kernel32"
+name = "GetWindowsDirectoryA"
+args = 2
+contract = "C:\\Windows (CI の Windows 実機と同じ、終わりに区切りを付けない) を書く。名前と終わりの 0 が入れ物に収まれば書いて名前の長さを返し、収まらなければ (大きさ 0 と NULL も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
+unsupported = ["NULL の入れ物と 0 でない大きさ"]
+verified = ["windir.golden: full, full.length_matches, full.text, query, short, short.untouched, one, one.untouched, exact, exact.text"]
+
+[[api]]
+module = "kernel32"
 name = "SetCurrentDirectoryA"
 args = 1
 contract = "名前を CreateFileA と同じく現在のディレクトリから読み (C:名前 も現在のディレクトリから)、ディレクトリ (根を含む) なら現在のディレクトリにして TRUE、最後のエラーは変えない。以後の相対名はそこから読む。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前と使えない文字は ERROR_INVALID_NAME で FALSE (現在のディレクトリは変えない)。"
