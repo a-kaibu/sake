@@ -59,21 +59,37 @@ fn get_stock_object(win: &mut Windows, _: &mut Env<'_>, _: At, [index]: [u32; 1]
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_object_type(win: &mut Windows, env: &mut Env<'_>, at: At, [object]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetObjectType";
-    let kind = match win.gdi.get(Hgdi(object)) {
-        None if object == 0 => return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),
-        None => return Err(unsupported(API, "NULL 以外の GDI のオブジェクトでない値")),
-        Some(Object::Pen(..)) => OBJ_PEN,
-        Some(Object::Brush(_)) => OBJ_BRUSH,
-        Some(Object::Palette(_)) => OBJ_PAL,
-        Some(Object::Font(_)) => OBJ_FONT,
-        Some(Object::Bitmap(..)) => OBJ_BITMAP,
-        Some(Object::ColorSpace) => OBJ_COLORSPACE,
-        Some(Object::Dc(dc)) => match dc.surface {
-            Surface::Bitmap(_) => OBJ_MEMDC,
-            Surface::Screen | Surface::Window(_) => return Err(unsupported(API, "画面とウィンドウの DC")),
+    // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、種類を値にしてから分ける。
+    let kind = win.gdi.get(Hgdi(object)).map(kind_of);
+    if object == 0 && kind.is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    match kind {
+        None => Err(unsupported(API, "NULL 以外の GDI のオブジェクトでない値")),
+        Some(None) => Err(unsupported(API, "画面とウィンドウの DC")),
+        Some(Some(kind)) => Ok(Reply::Return(kind)),
+    }
+}
+
+/// GetObjectType の種類。画面とウィンドウの DC (測っていない) は `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 画面とウィンドウの DC なら `None`
+/// - 後: オブジェクトの GetObjectType の種類 @test(the_stock_scenario_translated_matches_windows)
+fn kind_of(object: &Object) -> Option<u32> {
+    match object {
+        Object::Pen(..) => Some(OBJ_PEN),
+        Object::Brush(_) => Some(OBJ_BRUSH),
+        Object::Palette(_) => Some(OBJ_PAL),
+        Object::Font(_) => Some(OBJ_FONT),
+        Object::Bitmap(..) => Some(OBJ_BITMAP),
+        Object::ColorSpace => Some(OBJ_COLORSPACE),
+        Object::Dc(dc) => match dc.surface {
+            Surface::Bitmap(_) => Some(OBJ_MEMDC),
+            Surface::Screen | Surface::Window(_) => None,
         },
-    };
-    Ok(Reply::Return(kind))
+    }
 }
 
 /// # 契約
@@ -84,22 +100,18 @@ fn get_object_type(win: &mut Windows, env: &mut Env<'_>, at: At, [object]: [u32;
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
-    let words = match win.gdi.get(Hgdi(object)) {
-        None | Some(Object::Dc(_)) => return Err(unsupported(API, "DC か GDI のオブジェクトでない値")),
-        Some(Object::Pen(_, Life::Deleted)) => return Err(unsupported(API, "選んだまま消したペン")),
-        Some(Object::Pen(pen, Life::Live)) => return pen::pen_object(win, env, *pen, size, out),
-        Some(Object::Font(font)) => return font::font_object(win, env, font, size, out),
-        Some(Object::Palette(entries)) => return palette::palette_object(win, env, entries, size, out),
-        Some(Object::Brush(brush)) => return brush_object(win, env, *brush, size, out),
-        Some(Object::ColorSpace) if MEASURED_COLORSPACE.contains(&size) => return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0),
-        Some(Object::ColorSpace) => return Err(unsupported(API, "既定の色空間に 0 と 124 以外の大きさ")),
-        Some(Object::Bitmap(Bitmap::Default, _)) => return default_bitmap_object(win, env, size, out),
-        // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
-        Some(Object::Bitmap(Bitmap::Dib(dib), _)) => {
-            let layout = dib.layout;
-            [0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()]
-        }
-        Some(Object::Bitmap(Bitmap::Device { width, height }, _)) => device::object(*width, *height),
+    // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、写した値にしてから分ける。
+    let words = match win.gdi.get(Hgdi(object)).map_or(Shape::NotObject, shape_of) {
+        Shape::NotObject => return Err(unsupported(API, "DC か GDI のオブジェクトでない値")),
+        Shape::DeletedPen => return Err(unsupported(API, "選んだまま消したペン")),
+        Shape::Pen(pen) => return pen::pen_object(win, env, pen, size, out),
+        Shape::Font(font) => return font::font_object(win, env, &font, size, out),
+        Shape::Palette(entries) => return palette::palette_object(win, env, &entries, size, out),
+        Shape::Brush(brush) => return brush_object(win, env, brush, size, out),
+        Shape::ColorSpace if MEASURED_COLORSPACE.contains(&size) => return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0),
+        Shape::ColorSpace => return Err(unsupported(API, "既定の色空間に 0 と 124 以外の大きさ")),
+        Shape::DefaultBitmap => return default_bitmap_object(win, env, size, out),
+        Shape::Bitmap(words) => words,
     };
     if out == 0 {
         return Err(unsupported(API, "出力先が NULL"));
@@ -109,6 +121,52 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out
     }
     write_words(win, env, &words, out)?;
     Ok(Reply::Return(BITMAP_LEN))
+}
+
+/// GetObjectA が書くものの形 (オブジェクトから写した値)。
+enum Shape {
+    /// DC か GDI のオブジェクトでない値。
+    NotObject,
+    /// DC に選んだまま消したペン。
+    DeletedPen,
+    /// ペン。
+    Pen(pen::Pen),
+    /// フォント。
+    Font(font::Font),
+    /// 論理パレットの項目。
+    Palette(Vec<u32>),
+    /// ブラシ。
+    Brush(Brush),
+    /// 既定の色空間。
+    ColorSpace,
+    /// 既定のビットマップ。
+    DefaultBitmap,
+    /// DIB と装置のビットマップの BITMAP の 6 語。
+    Bitmap([u32; 6]),
+}
+
+/// オブジェクトの GetObjectA の形。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: オブジェクトから写した、GetObjectA が書くものの形。DC と選んだまま消したペンは断る使い方 @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
+fn shape_of(object: &Object) -> Shape {
+    match object {
+        Object::Dc(_) => Shape::NotObject,
+        Object::Pen(_, Life::Deleted) => Shape::DeletedPen,
+        Object::Pen(pen, Life::Live) => Shape::Pen(*pen),
+        Object::Font(font) => Shape::Font(font.clone()),
+        Object::Palette(entries) => Shape::Palette(entries.clone()),
+        Object::Brush(brush) => Shape::Brush(*brush),
+        Object::ColorSpace => Shape::ColorSpace,
+        Object::Bitmap(Bitmap::Default, _) => Shape::DefaultBitmap,
+        // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
+        Object::Bitmap(Bitmap::Dib(dib), _) => {
+            let layout = dib.layout;
+            Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()])
+        }
+        Object::Bitmap(Bitmap::Device { width, height }, _) => Shape::Bitmap(device::object(*width, *height)),
+    }
 }
 
 /// 語をゲストへ書く。

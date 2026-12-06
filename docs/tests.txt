@@ -374,6 +374,8 @@ sake::host host::folding_ignores_case_like_windows
 sake::host host::runs_never_repeat
 sake::host host::storage_errors_round_trip_their_codes
 sake::host host::unknown_codes_do_not_come_back
+sake::icons icons::any_working_host_matches_windows
+sake::icons icons::the_default_host_matches_windows
 sake::image image::any_working_host_matches_windows
 sake::image image::the_default_host_matches_windows
 sake::imgwrite imgwrite::any_working_host_matches_windows
@@ -565,6 +567,7 @@ sake::translated translated::the_globalmem_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_heap_scenario_translated_matches_windows
+sake::translated translated::the_icons_scenario_translated_matches_windows
 sake::translated translated::the_image_scenario_translated_matches_windows
 sake::translated translated::the_imgwrite_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows

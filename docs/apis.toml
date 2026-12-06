@@ -2276,9 +2276,9 @@ verified = ["cursor.golden: big, big.error, small, distinct"]
 module = "user32"
 name = "DestroyCursor"
 args = 1
-contract = "どのスレッドも選んでいない作ったカーソルを消して TRUE。今のカーソルは消さずに FALSE (最後のエラーは変えない) で、選ばれなくなったときに消える。無いカーソルと NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+contract = "どのスレッドも選んでいない作ったカーソルを消して TRUE。今のカーソルは消さずに FALSE (最後のエラーは変えない) で、選ばれなくなったときに消える。LoadCursorA の共有のカーソルは消えずに TRUE (後の LoadCursorA も同じハンドル)。無いカーソルと NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
 unsupported = ["システムのカーソル"]
-verified = ["cursor.golden: destroy.big, destroy.big.again, destroy.current, get.destroyed, destroy.after, destroy.null"]
+verified = ["cursor.golden: destroy.big, destroy.big.again, destroy.current, get.destroyed, destroy.after, destroy.null", "icons.golden: destroy.cursor, after.cursor.same"]
 
 [[api]]
 module = "user32"
@@ -2292,9 +2292,33 @@ verified = ["cursor.golden: initial, get.big, get.small, get.null"]
 module = "user32"
 name = "SetCursor"
 args = 1
-contract = "呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルが DestroyCursor された今のカーソルなら、それを消して NULL を返す。"
+contract = "呼んだスレッドの今のカーソルを作ったカーソルか LoadCursorA の共有のカーソルに替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルが DestroyCursor された今のカーソルなら、それを消して NULL を返す。"
 unsupported = ["作っていないか消える印のついたカーソル"]
 verified = ["cursor.golden: initial, set.big, set.small, set.null, set.small.again, set.null.again, destroy.after"]
+
+[[api]]
+module = "user32"
+name = "LoadIconA"
+args = 2
+contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
+unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリのあるモジュール", "実行ファイルとゲストの DLL でないハンドル"]
+verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon"]
+
+[[api]]
+module = "user32"
+name = "LoadCursorA"
+args = 2
+contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
+unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリのあるモジュール", "実行ファイルとゲストの DLL でないハンドル"]
+verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor"]
+
+[[api]]
+module = "user32"
+name = "DestroyIcon"
+args = 1
+contract = "LoadIconA の共有のアイコンは消えずに TRUE (後の LoadIconA も同じハンドル)。最後のエラーは変えない。NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+unsupported = ["共有のアイコンでないハンドル"]
+verified = ["icons.golden: destroy.icon, after.icon.same, destroy.icon.null"]
 
 [[api]]
 module = "user32"

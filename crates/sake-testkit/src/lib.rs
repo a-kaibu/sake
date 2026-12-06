@@ -790,3 +790,9 @@ pub const ICONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icons.exe"));
 pub const ICONS_GOLDEN: &[u8] = include_bytes!("../../../guest/icons.golden");
 /// `guest/icons.c` の終了コード。
 pub const ICONS_EXIT: u32 = 42;
+/// MulDiv のゲスト (`guest/muldiv.c`)。
+pub const MULDIV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/muldiv.exe"));
+/// `guest/muldiv.c` を Windows 実機で動かしたときの標準出力。
+pub const MULDIV_GOLDEN: &[u8] = include_bytes!("../../../guest/muldiv.golden");
+/// `guest/muldiv.c` の終了コード。
+pub const MULDIV_EXIT: u32 = 42;
