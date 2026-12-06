@@ -702,6 +702,8 @@ sake::trace the_runtime_identity_changes_with_any_byte_of_the_embedded_crt
 sake::trace the_text_format_is_refused_line_by_line
 sake::track track::any_working_host_matches_windows
 sake::track track::the_default_host_matches_windows
+sake::translateaccel translateaccel::any_working_host_matches_windows
+sake::translateaccel translateaccel::the_default_host_matches_windows
 sake::translated translated::a_small_code_cache_gives_the_same_run
 sake::translated translated::any_calls_give_the_same_run
 sake::translated translated::any_host_and_quantum_give_the_same_run
@@ -835,6 +837,7 @@ sake::translated_api translated_api::the_tangent_scenario_translated_matches_win
 sake::translated_api translated_api::the_tickcount_scenario_translated_matches_windows
 sake::translated_api translated_api::the_timecaps_scenario_translated_matches_windows
 sake::translated_api translated_api::the_track_scenario_translated_matches_windows
+sake::translated_api translated_api::the_translateaccel_scenario_translated_matches_windows
 sake::translated_api translated_api::the_version_scenario_translated_matches_windows
 sake::translated_api translated_api::the_vquery_scenario_translated_matches_windows
 sake::translated_api translated_api::the_wavetext_scenario_translated_matches_windows

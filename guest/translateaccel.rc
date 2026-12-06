@@ -1,0 +1,38 @@
+// guest/translateaccel.c の資源: NScripter の体験版と同じ Alt+Enter (0x0D、VIRTKEY、ALT、NOINVERT、40029) に、修飾の無い
+// 仮想キー (F5 0x74 は 101、F6 0x75 は 103、F7 は 2 つ目の popup の 105、F8 は最上段の 104、F9 は灰色の 106、F12 は popup の中の
+// popup の 109)・文字 ("a" は 102)・Shift つきの F10 (107)・Ctrl つきの F11 (108) を足したアクセラレータの表と、そのメニュー。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+SAKETA ACCELERATORS
+BEGIN
+    0x0D, 40029, VIRTKEY, ALT, NOINVERT
+    0x74, 101, VIRTKEY
+    "a", 102
+    0x75, 103, VIRTKEY
+    0x76, 105, VIRTKEY
+    0x77, 104, VIRTKEY
+    0x78, 106, VIRTKEY
+    0x79, 107, VIRTKEY, SHIFT
+    0x7A, 108, VIRTKEY, CONTROL
+    0x7B, 109, VIRTKEY
+END
+
+SAKEMENU MENU
+BEGIN
+    POPUP "File"
+    BEGIN
+        MENUITEM "Reload", 101
+        MENUITEM "Full", 40029
+        MENUITEM "Gray", 106, GRAYED
+    END
+    POPUP "View"
+    BEGIN
+        MENUITEM "Zoom", 105
+        POPUP "Deep"
+        BEGIN
+            MENUITEM "Inner", 109
+        END
+    END
+    MENUITEM "Help", 104
+END

@@ -39,6 +39,7 @@ mod menudraw;
 mod oncefirst;
 mod olepicture;
 mod selectedcaps;
+mod translateaccel;
 mod menus;
 mod secattrs;
 mod nodeguests;

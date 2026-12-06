@@ -31,7 +31,7 @@ pub static APIS: [Api; 4] = [
 ];
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
-const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
+pub(super) const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
 /// GCL_HICON。
 const GCL_HICON: u32 = (-14i32).cast_unsigned();
 /// MF_BYCOMMAND。
@@ -59,7 +59,7 @@ fn get_system_menu(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd, revert]: [u
     if let Some(menu) = window.system_menu {
         return Ok(Reply::Return(menu));
     }
-    let items = SYSTEM_ITEMS.iter().map(|&id| Item { checked: false, target: Target::Command(id), text: Vec::new(), measured: false }).collect();
+    let items = SYSTEM_ITEMS.iter().map(|&id| Item { checked: false, grayed: false, target: Target::Command(id), text: Vec::new(), measured: false }).collect();
     let menu = win.user.menus.insert(Menu { items, bar: Bar::default() }).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = win.user.windows.get_mut(&Hwnd(hwnd)) {
         window.system_menu = Some(menu);

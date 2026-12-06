@@ -145,6 +145,16 @@ pub enum Check {
     Framed(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
     Equals(u32),
+    /// TranslateAcceleratorA のメニューの知らせ (WM_INITMENU・WM_INITMENUPOPUP) の後: ウィンドウのメニューと番号の場所が
+    /// 送る前と違えば扱わない ([`super::accel::same_place`]。知らせの中でメニューを変えた後の振る舞いは測っていない)。
+    SamePlace {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// WM_COMMAND の番号。
+        cmd: u16,
+        /// 送る前のメニューと番号の場所。
+        before: (u32, super::accel::Place),
+    },
 }
 
 /// 送るメッセージ一つ。
@@ -324,6 +334,7 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
                 return Err(unsupported(API, case));
             }
         }
+        Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(win, hwnd, cmd, before)?,
         Check::Equals(expected) => {
             if result != expected {
                 return Err(unsupported(API, "既定の処理と違う答えを返す手続き"));

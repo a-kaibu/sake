@@ -1,0 +1,114 @@
+class.ok=0x00000001
+table.ok=0x00000001
+plain.ok=0x00000001
+menu.ok=0x00000001
+plain.timer
+  ret=0x00000000 error=0x000004d2
+plain.f5
+  got msg=0x00000111 w=0x00010065 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+plain.f6
+  got msg=0x00000111 w=0x00010067 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+plain.keya
+  ret=0x00000000 error=0x000004d2
+plain.chara
+  got msg=0x00000111 w=0x00010066 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+plain.sysenter
+  ret=0x00000000 error=0x000004d2
+plain.f5up
+  ret=0x00000000 error=0x000004d2
+plain.f7
+  got msg=0x00000111 w=0x00010069 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+plain.f8
+  got msg=0x00000111 w=0x00010068 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+plain.f9
+  got msg=0x00000111 w=0x0001006a l=0x00000000
+  ret=0x00000001 error=0x000004d2
+plain.f10
+  ret=0x00000000 error=0x000004d2
+plain.f11
+  ret=0x00000000 error=0x000004d2
+plain.f12
+  got msg=0x00000111 w=0x0001006d l=0x00000000
+  ret=0x00000001 error=0x000004d2
+plain.sysf5
+  got msg=0x00000111 w=0x00010065 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+menu.timer
+  ret=0x00000000 error=0x000004d2
+menu.f5
+  got msg=0x00000116 w=menu l=0x00000000
+  got msg=0x00000117 w=sub0 l=0x00000000
+  got msg=0x00000111 w=0x00010065 l=0x00000000
+  got msg=0x00000125 w=sub0 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+menu.f6
+  got msg=0x00000111 w=0x00010067 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+menu.keya
+  ret=0x00000000 error=0x000004d2
+menu.chara
+  got msg=0x00000111 w=0x00010066 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+menu.sysenter
+  ret=0x00000000 error=0x000004d2
+menu.f5up
+  ret=0x00000000 error=0x000004d2
+menu.f7
+  got msg=0x00000116 w=menu l=0x00000000
+  got msg=0x00000117 w=sub1 l=0x00000001
+  got msg=0x00000111 w=0x00010069 l=0x00000000
+  got msg=0x00000125 w=sub1 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+menu.f8
+  got msg=0x00000116 w=menu l=0x00000000
+  got msg=0x00000111 w=0x00010068 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+menu.f9
+  got msg=0x00000116 w=menu l=0x00000000
+  got msg=0x00000117 w=sub0 l=0x00000000
+  got msg=0x00000125 w=sub0 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+menu.f10
+  ret=0x00000000 error=0x000004d2
+menu.f11
+  ret=0x00000000 error=0x000004d2
+menu.f12
+  got msg=0x00000116 w=menu l=0x00000000
+  got msg=0x00000117 w=sub1 l=0x00000001
+  got msg=0x00000111 w=0x0001006d l=0x00000000
+  got msg=0x00000125 w=sub1 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+menu.sysf5
+  got msg=0x00000116 w=menu l=0x00000000
+  got msg=0x00000117 w=sub0 l=0x00000000
+  got msg=0x00000111 w=0x00010065 l=0x00000000
+  got msg=0x00000125 w=sub0 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+nulltable.timer
+  ret=0x00000000 error=0x000004d2
+nulltable.f5
+  ret=0x00000000 error=0x0000057b
+badtable.timer
+  ret=0x00000000 error=0x000004d2
+badtable.f5
+  ret=0x00000000 error=0x0000057b
+nullwindow.timer
+  ret=0x00000000 error=0x000004d2
+nullwindow.f5
+  ret=0x00000000 error=0x000004d2
+other.f5
+  got msg=0x00000111 w=0x00010065 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+defproc
+defproc.command=0x00000000
+defproc.initmenu=0x00000000
+defproc.initmenupopup=0x00000000
+defproc.uninitmenupopup=0x00000000
+destroy.menu=0x00000001
+destroy.plain=0x00000001
+translateaccel: exit

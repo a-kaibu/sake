@@ -1246,3 +1246,10 @@ pub const DIBCAPS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dibcaps.exe
 pub const DIBCAPS_GOLDEN: &[u8] = include_bytes!("../../../guest/dibcaps.golden");
 /// `guest/dibcaps.c` の終了コード。
 pub const DIBCAPS_EXIT: u32 = 42;
+
+/// TranslateAcceleratorA (NScripter のメッセージの繰り返し)を確かめるゲスト (`guest/translateaccel.c`)。
+pub const TRANSLATEACCEL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/translateaccel.exe"));
+/// `guest/translateaccel.c` を Windows 実機で動かしたときの標準出力。
+pub const TRANSLATEACCEL_GOLDEN: &[u8] = include_bytes!("../../../guest/translateaccel.golden");
+/// `guest/translateaccel.c` の終了コード。
+pub const TRANSLATEACCEL_EXIT: u32 = 42;

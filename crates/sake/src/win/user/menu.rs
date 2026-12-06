@@ -61,6 +61,8 @@ const DRAW: &str = "DefWindowProcA";
 pub const INIT_RESULT: u32 = 1;
 /// メニューの資源の種類 (RT_MENU)。
 const RT_MENU: u16 = 4;
+/// 資源の項目の印: 灰色の (選べない) 項目 (MF_GRAYED)。
+const MF_GRAYED: u16 = 0x0001;
 /// 資源の項目の印: 印をつけた項目 (MF_CHECKED)。
 const MF_CHECKED: u16 = 0x0008;
 /// 資源の項目の印: サブメニュー (MF_POPUP)。
@@ -96,6 +98,9 @@ pub enum Target {
 pub struct Item {
     /// 印 (MF_CHECKED) がついているか。
     pub checked: bool,
+    /// 灰色の (選べない、MF_GRAYED) 項目か。Windows 実機 (guest/translateaccel.golden) の TranslateAcceleratorA は、
+    /// ポップアップの中の灰色の項目には WM_COMMAND を送らない。
+    pub grayed: bool,
     /// 行き先。
     pub target: Target,
     /// 名前 (UTF-16)。
@@ -366,7 +371,7 @@ fn broken() -> End {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 壊れた資源、測っていない項目の印 (MF_CHECKED・MF_POPUP・MF_END の他)、名前の空の項目 (区切り)、項目の無い段、[`DEPTH_LIMIT`] より深い入れ子、ハンドルが尽きれば `End`
+/// - 拒む: 壊れた資源、測っていない項目の印 (MF_GRAYED・MF_CHECKED・MF_POPUP・MF_END の他)、名前の空の項目 (区切り)、項目の無い段、[`DEPTH_LIMIT`] より深い入れ子、ハンドルが尽きれば `End`
 /// - 後: 段の項目 (サブメニューは先に作ったハンドル) のメニューのハンドル @test(sake::menu menu::the_default_host_matches_windows)
 /// - 変える: menus, reader.at
 /// - 失敗: 変えうる menus, reader.at — 入れ子のサブメニューを作った後で止まる
@@ -378,7 +383,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
     let mut menu = Menu::default();
     loop {
         let flags = reader.word()?;
-        if flags & !(MF_CHECKED | MF_POPUP | MF_END) != 0 {
+        if flags & !(MF_GRAYED | MF_CHECKED | MF_POPUP | MF_END) != 0 {
             return Err(unsupported(API, "測っていないメニューの項目の印"));
         }
         let id = if flags & MF_POPUP == 0 { Some(reader.word()?) } else { None };
@@ -390,7 +395,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
             Some(id) => Target::Command(id),
             None => Target::Popup(parse(reader, menus, depth.saturating_add(1))?),
         };
-        menu.items.push(Item { checked: flags & MF_CHECKED != 0, target, text, measured: false });
+        menu.items.push(Item { checked: flags & MF_CHECKED != 0, grayed: flags & MF_GRAYED != 0, target, text, measured: false });
         if flags & MF_END != 0 {
             break;
         }
@@ -669,7 +674,7 @@ pub struct Placing {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: [`widths`] の拒むメニュー、DC を作れない、列を処理できなければ `End`
+/// - 拒む: [`widths`] の拒むメニュー、灰色の最上段の項目、DC を作れない、列を処理できなければ `End`
 /// - 後: 計る DC を作り、WM_UAHINITMENU (今のメニューの旗。答えが 1 でなければ拒む) と、メニューを並べたことにした後の旗で、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする @test(sake::menu menu::the_default_host_matches_windows) @test(sake::setmenu setmenu::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — DC を作った後で止まる
@@ -679,6 +684,9 @@ pub(super) fn calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd
     let bounds = seq::window_bounds(win, hwnd)?;
     let dc = win.gdi.window_dc(hwnd, Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))?;
     let menu = win.user.menus.get_mut(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
+    if menu.items.iter().any(|item| item.grayed) {
+        return Err(unsupported(LAYOUT, "灰色の最上段の項目を並べる"));
+    }
     let mut steps = vec![Step::Send(Send {
         hwnd,
         message: WM_UAHINITMENU,
@@ -743,7 +751,7 @@ fn drawn_bar(win: &Windows, hwnd: Hwnd) -> Result<(&WindowMenu, &Menu), End> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、印のある最上段の項目なら `End`
+/// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、印のある最上段の項目、灰色の最上段の項目なら `End`
 /// - 後: 上の順の段 @test(sake::showframed showframed::the_default_host_matches_windows)
 pub(super) fn draw_steps(win: &Windows, hwnd: Hwnd, inactive: bool) -> Result<Vec<Step>, End> {
     let (placed, menu) = drawn_bar(win, hwnd)?;
@@ -752,6 +760,9 @@ pub(super) fn draw_steps(win: &Windows, hwnd: Hwnd, inactive: bool) -> Result<Ve
     }
     if menu.items.iter().any(|item| item.checked) {
         return Err(unsupported(DRAW, "印のある最上段の項目を描く"));
+    }
+    if menu.items.iter().any(|item| item.grayed) {
+        return Err(unsupported(DRAW, "灰色の最上段の項目を描く"));
     }
     let send = |message, lparam, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check });
     let mut steps = vec![

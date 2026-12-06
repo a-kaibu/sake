@@ -658,4 +658,10 @@ mod translated_api {
     fn the_dibcaps_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::DIBCAPS, sake_testkit::DIBCAPS_EXIT, sake_testkit::DIBCAPS_GOLDEN, CodePage::Western);
     }
+
+    /// TranslateAcceleratorA (NScripter のメッセージの繰り返し) (1252 の設定)
+    #[test]
+    fn the_translateaccel_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::TRANSLATEACCEL, sake_testkit::TRANSLATEACCEL_EXIT, sake_testkit::TRANSLATEACCEL_GOLDEN, CodePage::Western);
+    }
 }
