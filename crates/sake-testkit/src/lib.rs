@@ -877,3 +877,10 @@ pub const MONITORS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/monitors.e
 pub const MONITORS_GOLDEN: &[u8] = include_bytes!("../../../guest/monitors.golden");
 /// `guest/monitors.c` の終了コード。
 pub const MONITORS_EXIT: u32 = 42;
+
+/// 論理フォントのゲスト (`guest/fonts.c`)。
+pub const FONTS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/fonts.exe"));
+/// `guest/fonts.c` を Windows 実機で動かしたときの標準出力。
+pub const FONTS_GOLDEN: &[u8] = include_bytes!("../../../guest/fonts.golden");
+/// `guest/fonts.c` の終了コード。
+pub const FONTS_EXIT: u32 = 42;
