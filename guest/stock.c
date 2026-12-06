@@ -10,7 +10,7 @@
  * - メモリ DC への SelectObject (前は BLACK_PEN)、選んだペンと標準のペンの DeleteObject、二度目。
  * - 標準のフォントは GetObjectA の大きさ 60 (LOGFONTA) で読み、名前は NUL までを文字で書く (Windows は名前の NUL の
  *   後ろと、60 より大きい大きさの残りを書き換えるが、その中身は前に使ったスタックの残りで実行ごとに違う)。
- *   SYSTEM_FONT は大きさ 59・28・61 でも読む。
+ *   SYSTEM_FONT は大きさ 59・28・61 でも読む。WHITE_BRUSH・BLACK_PEN・DEFAULT_BITMAP は大きさ 8 から 32 でも読む。
  * - CreatePenIndirect(NULL) は Windows では access violation で止まるので呼ばない。
  *
  * 各行の前に最後のエラーを 1234 にし、値と最後のエラーを書く。
@@ -145,6 +145,14 @@ static void stock(int index) {
         return;
     }
     dump("  object", object, 124);
+    if (index == 0 || index == 7 || index == 21) {
+        dump("  object.8", object, 8);
+        dump("  object.12", object, 12);
+        dump("  object.16", object, 16);
+        dump("  object.20", object, 20);
+        dump("  object.24", object, 24);
+        dump("  object.32", object, 32);
+    }
 }
 
 static void pen_object(const char *name, HPEN pen) {
