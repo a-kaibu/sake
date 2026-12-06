@@ -1889,9 +1889,17 @@ verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, hand
 module = "kernel32"
 name = "CreateMutexA"
 args = 3
-contract = "名前の無い mutex。owned なら呼び出したスレッドが一度持つ。成功したら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["セキュリティ属性の指定", "名前つきの mutex"]
-verified = ["mutex.golden: create.made, create.owned, contend.blocked"]
+contract = "NULL と空の名前は名前の無い mutex。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
+unsupported = ["セキュリティ属性の指定", "MAX_PATH を超える名前", "読めない名前", "バックスラッシュを含む名前 (名前空間)"]
+verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again"]
+
+[[api]]
+module = "kernel32"
+name = "OpenMutexA"
+args = 3
+contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。"
+unsupported = ["測っていない権利", "0 と 1 の他の継承の印", "権利 0 と継承する印の組", "権利 0 か継承する印と開けない名前の組", "MAX_PATH を超える名前", "読めない名前", "バックスラッシュを含む名前 (名前空間)"]
+verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release"]
 
 [[api]]
 module = "kernel32"

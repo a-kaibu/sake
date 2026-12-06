@@ -446,6 +446,8 @@ sake::muldiv muldiv::rounds_half_away_from_zero_without_int_min
 sake::muldiv muldiv::the_default_host_matches_windows
 sake::mutex mutex::any_working_host_matches_windows
 sake::mutex mutex::the_default_host_matches_windows
+sake::namedmutex namedmutex::any_working_host_matches_windows
+sake::namedmutex namedmutex::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
 sake::native_host native_host::a_native_wait_without_requests_sleeps_until_the_limit
@@ -611,6 +613,7 @@ sake::translated translated::the_mmtimer_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
 sake::translated translated::the_muldiv_scenario_translated_matches_windows
 sake::translated translated::the_mutex_scenario_translated_matches_windows
+sake::translated translated::the_namedmutex_scenario_translated_matches_windows
 sake::translated translated::the_nls_scenario_translated_matches_windows
 sake::translated translated::the_owndc_scenario_translated_matches_windows
 sake::translated translated::the_palette_scenario_translated_matches_windows

@@ -504,6 +504,12 @@ mod translated {
         matches_golden(sake_testkit::PROCID, sake_testkit::PROCID_EXIT, sake_testkit::PROCID_GOLDEN, CodePage::Western);
     }
 
+    /// 名前つきの mutex (1252 の設定)
+    #[test]
+    fn the_namedmutex_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::NAMEDMUTEX, sake_testkit::NAMEDMUTEX_EXIT, sake_testkit::NAMEDMUTEX_GOLDEN, CodePage::Western);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {
