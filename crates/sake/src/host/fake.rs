@@ -207,7 +207,7 @@ impl FakeHost {
     /// - 後: `/` で区切った道筋の、大文字と小文字の違いを除いた形のファイルの内容を `contents` にする (あれば置き換える) @test(the_fake_host_follows_the_model)
     /// - 変える: self.files, self.spelled
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
-        self.spell(&HostPath::new(path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()));
+        self.spell(&slashed(path));
         self.files.insert(slashed(path), contents.to_vec());
     }
 

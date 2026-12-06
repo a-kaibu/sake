@@ -47,7 +47,7 @@ const FIND_RS: &str = "crates/sake/src/win/find.rs";
 const PATH_RS: &str = "crates/sake/src/win/path.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 43] = [
+const KEEPS: [(&str, &str, &str); 44] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -90,6 +90,7 @@ const KEEPS: [(&str, &str, &str); 43] = [
     (FIND_RS, "if !root {\n        all.extend(dots);", "根でないディレクトリの検索が . と .. を先に返さない (guest/findfile.golden の all.entry)"),
     (PATH_RS, "let upper: String = name.chars().map(upper).collect();", "検索の順が NTFS の大文字の表の順でない"),
     (ENUMERATE_RS, "let Some(hwnd) = enumeration.rest.pop() else {", "EnumWindows が新しく作ったウィンドウから呼ばない (guest/krkrmisc.golden の enum.all)"),
+    (ENUMERATE_RS, "return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "GetWindowThreadProcessId の無いウィンドウが ERROR_INVALID_WINDOW_HANDLE で 0 を返さない (guest/wndthread.golden の gone)"),
     (SPECIAL_RS, "win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "SHGetSpecialFolderPathA の成功が最後のエラーを ERROR_NO_TOKEN にしない (guest/krkrpaths.golden の personal)"),
 ];
 
@@ -291,6 +292,11 @@ fn oldest_window_first(repo: &mut Repo) {
     repo.edit(ENUMERATE_RS, |text| text.replace("let Some(hwnd) = enumeration.rest.pop() else {", "let Some(hwnd) = (!enumeration.rest.is_empty()).then(|| enumeration.rest.remove(0)) else {"));
 }
 
+/// 自己試験: 無いウィンドウの GetWindowThreadProcessId が Unsupported で止まる。
+fn missing_window_refused(repo: &mut Repo) {
+    repo.edit(ENUMERATE_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "return Err(unsupported(API, \"無いウィンドウ\"));"));
+}
+
 /// 自己試験: 閉じた検索のハンドルの FindClose が ERROR_INVALID_HANDLE になる。
 fn closed_find_invalid(repo: &mut Repo) {
     repo.edit(FIND_RS, |text| text.replace("return win.fail(env, at.thread, WinError::NOACCESS, FALSE);", "return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);"));
@@ -302,7 +308,7 @@ fn lower_order(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 30] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order];
+pub(crate) const BREAKS: [fn(&mut Repo); 31] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

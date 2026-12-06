@@ -18,6 +18,9 @@
 //! - 組の形の引数の閉包の filter の後に、組の参照の形の閉包の map を続ける
 //!   (`.filter(|(holds, _)| *holds).map(|&(_, error)| error)`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (測った誤りの一つを選ぶ、ctype.rs)。for 文で書く。
+//! - 文字列を split で分けた繰り返しに閉包の filter を続ける
+//!   (`path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()`): 同じく projections.rs が
+//!   「impossible case reached」で止まった (偽の記憶域の道筋、host/fake.rs)。for 文で集める。
 //! - 他の crate から FXSAVE の像を読み込む (`cpu.fx_restore(&image)`) 結果を `?`・`.ok()`・`.is_err()` で読む:
 //!   flux-middle の rty/expr.rs が「index out of bounds: the len is 0」で止まった (NtContinue の CONTEXT の
 //!   拡張の部分、seh/context.rs)。match で分ける。
@@ -123,6 +126,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if sliced_array(line) {
                 report.add(path, at.saturating_add(1), "借りたスライスを配列の形で分けると Flux が ICE で止まる (get(i) で読む)");
             }
+            if line.contains(".split(") && line.contains(").filter(|") {
+                report.add(path, at.saturating_add(1), "文字列を split で分けた繰り返しに閉包の filter を続けると Flux が ICE で止まる (for 文で集める。道筋は host::fake の slashed)");
+            }
             if line.contains(".filter(|(") && line.contains(".map(|&(") {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
             }
@@ -167,6 +173,11 @@ fn filter_then_map(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 偽の記憶域のファイルの道筋を split と filter で分ける。
+fn split_filter(repo: &mut Repo) {
+    repo.edit("crates/sake/src/host/fake.rs", |text| text.replace("self.spell(&slashed(path));", "self.spell(&HostPath::new(path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()));"));
+}
+
 /// 自己試験: 作業の領域の 4 語を配列の形で分ける。
 fn sliced(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
@@ -185,12 +196,12 @@ fn nested_tuples(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 8] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, sliced, nested_tuples, restore_read];
+pub(crate) const BREAKS: [fn(&mut Repo); 9] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, sliced, nested_tuples, restore_read];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、split で分けた文字列に閉包の filter を続ける、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

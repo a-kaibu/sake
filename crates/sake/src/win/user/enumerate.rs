@@ -15,6 +15,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
+use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 
 /// 最上位のウィンドウの列挙の関数。
@@ -93,14 +94,14 @@ pub(crate) fn returned(win: &mut Windows, thread: ThreadId, result: u32) -> Resu
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 無いウィンドウ、書けないプロセスの番号の出力は `Unsupported`
-/// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない @test(sake::wndthread wndthread::the_default_host_matches_windows)
+/// - 拒む: 書けないプロセスの番号の出力は `Unsupported`
+/// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、NULL を含む) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wndthread wndthread::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_window_thread_process_id(win: &mut Windows, env: &mut Env<'_>, _: At, [hwnd, process]: [u32; 2]) -> Result<Reply, End> {
+fn get_window_thread_process_id(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, process]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetWindowThreadProcessId";
     let Some(window) = win.user.windows.get(&Hwnd(hwnd)) else {
-        return Err(unsupported(API, "無いウィンドウ"));
+        return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
     };
     let id = win.threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
     if process != 0 && env.mem(win.process, |mem| mem.write_u32(Va::new(process), crate::win::PROCESS_ID))?.is_err() {
