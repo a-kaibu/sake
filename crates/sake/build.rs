@@ -12,6 +12,7 @@
 //! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden・guest/palette.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden から作る (build/spi.rs)。
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
+//! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden と guest/menu.rc から作る (build/menu.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
@@ -76,11 +77,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let oemchar = guest.join("oemchar.golden");
     let table = oem::generate(&fs::read_to_string(&oemchar)?).map_err(|error| format!("{}: {error}", oemchar.display()))?;
     fs::write(out.join("oem_table.rs"), table)?;
+    let dcstate = guest.join("dcstate.golden");
+    let table = indexed::system_colors(&fs::read_to_string(&dcstate)?).map_err(|error| format!("{}: {error}", dcstate.display()))?;
+    fs::write(out.join("syscolor_table.rs"), table)?;
     let menu_golden = guest.join("menu.golden");
     let menu_rc = guest.join("menu.rc");
     let table = menu::generate(&fs::read_to_string(&menu_golden)?, &fs::read_to_string(&menu_rc)?).map_err(|error| format!("{}: {error}", menu_golden.display()))?;
     fs::write(out.join("menu_table.rs"), table)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), dcstate.clone(), parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();

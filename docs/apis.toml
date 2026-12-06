@@ -3304,6 +3304,86 @@ verified = ["wndthread.golden: own, own.null_process, other, gone, bogus, null"]
 
 [[api]]
 module = "user32"
+name = "GetSysColor"
+args = 1
+contract = "番号 0 から 30 は Windows 実機で測った色 (表は guest/dcstate.golden から build.rs が作る) を返し、最後のエラーは変えない。31 以上と負の番号は ERROR_INVALID_PARAMETER で 0。"
+unsupported = []
+verified = ["dcstate.golden: syscolor.00, syscolor.13, syscolor.30, syscolor.31, syscolor.35, syscolor.36, syscolor.ff, syscolor.negative"]
+
+[[api]]
+module = "gdi32"
+name = "SetBkColor"
+args = 2
+contract = "背景の色を (PALETTEINDEX も確かめずに) 替えて前の色を返す (作ったときは白)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
+unsupported = ["DC でないハンドル"]
+verified = ["dcstate.golden: bkcolor.first, bkcolor.second, bkcolor.palette_index, bkcolor.null_dc"]
+
+[[api]]
+module = "gdi32"
+name = "SetBkMode"
+args = 2
+contract = "背景の形を (0 や 3 も確かめずに) 替えて前の形を返す (作ったときは OPAQUE)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["DC でないハンドル"]
+verified = ["dcstate.golden: bkmode.first, bkmode.second, bkmode.zero, bkmode.three, bkmode.after, bkmode.null_dc"]
+
+[[api]]
+module = "gdi32"
+name = "SetTextColor"
+args = 2
+contract = "文字の色を (確かめずに) 替えて前の色を返す (作ったときは黒)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
+unsupported = ["DC でないハンドル"]
+verified = ["dcstate.golden: textcolor.first, textcolor.second, textcolor.null_dc"]
+
+[[api]]
+module = "gdi32"
+name = "SetBrushOrgEx"
+args = 4
+contract = "出力先が NULL でなければ前のブラシの原点を書き、原点を替えて TRUE (作ったときは 0, 0)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["DC でないハンドル"]
+verified = ["dcstate.golden: brushorg.set, brushorg.set.again, brushorg.set.null_old, brushorg.null_dc"]
+
+[[api]]
+module = "gdi32"
+name = "GetBrushOrgEx"
+args = 2
+contract = "ブラシの原点を書いて TRUE。最後のエラーは変えない。"
+unsupported = ["DC でないハンドル", "NULL の出力先"]
+verified = ["dcstate.golden: brushorg.get.first, brushorg.get"]
+
+[[api]]
+module = "gdi32"
+name = "MoveToEx"
+args = 4
+contract = "出力先が NULL でなければ前のペンの位置を書き、位置を替えて TRUE (作ったときは 0, 0)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["DC でないハンドル"]
+verified = ["dcstate.golden: moveto, moveto.again, moveto.null_old, moveto.null_dc"]
+
+[[api]]
+module = "gdi32"
+name = "GetCurrentPositionEx"
+args = 2
+contract = "ペンの位置を書いて TRUE。最後のエラーは変えない。"
+unsupported = ["DC でないハンドル", "NULL の出力先"]
+verified = ["dcstate.golden: position.first, position"]
+
+[[api]]
+module = "gdi32"
+name = "CreateBrushIndirect"
+args = 1
+contract = "BS_SOLID はその色の単色のブラシを作り (ハッチは覚えず GetObjectA では 0)、BS_NULL は標準の NULL_BRUSH のハンドルを返す。最後のエラーは変えない。LOGBRUSH を読めなければアクセス違反。"
+unsupported = ["BS_SOLID と BS_NULL 以外のブラシの形", "PALETTEINDEX・PALETTERGB の色"]
+verified = ["dcstate.golden: brush.solid, brush.solid.object, brush.solid.style, brush.solid.color, brush.solid.hatch, brush.null.is_stock"]
+
+[[api]]
+module = "gdi32"
+name = "UnrealizeObject"
+args = 1
+contract = "ブラシ (標準のものも) は TRUE、NULL とペンは FALSE。どれも最後のエラーは変えない。"
+unsupported = ["ブラシとペンでないハンドル"]
+verified = ["dcstate.golden: unrealize.brush, unrealize.stock, unrealize.null, unrealize.pen"]
+
+[[api]]
+module = "user32"
 name = "GetWindowTextA"
 args = 3
 contract = "大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする。無いウィンドウ (NULL も) は ERROR_INVALID_WINDOW_HANDLE で 0。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す (最後のエラーは変えない)。既定の処理は題名を大きさ - 1 バイトまで写して 0 を書き、写したバイトの数を返す (負の大きさは何も書かずに 0)。"

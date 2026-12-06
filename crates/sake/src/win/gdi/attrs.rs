@@ -1,0 +1,249 @@
+//! DC の属性とブラシ (gdi32 の `SetBkColor`・`SetBkMode`・`SetTextColor`・`SetBrushOrgEx`・`GetBrushOrgEx`・`MoveToEx`・
+//! `GetCurrentPositionEx`・`CreateBrushIndirect`・`UnrealizeObject`, guest/dcstate.golden)。
+//!
+//! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は ERROR_INVALID_HANDLE で失敗の値を返す。
+
+use super::api::{dc_of, solid_brush};
+use super::{Attributes, Hgdi, Object};
+use crate::end::End;
+use crate::win::api::{Api, At, FALSE, TRUE, api, read_bytes, unsupported, write_guest};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows, state};
+
+/// DC の属性とブラシの関数。
+pub static APIS: [Api; 9] = [
+    api!("gdi32", "SetBkColor", set_bk_color, 2),
+    api!("gdi32", "SetBkMode", set_bk_mode, 2),
+    api!("gdi32", "SetTextColor", set_text_color, 2),
+    api!("gdi32", "SetBrushOrgEx", set_brush_org_ex, 4),
+    api!("gdi32", "GetBrushOrgEx", get_brush_org_ex, 2),
+    api!("gdi32", "MoveToEx", move_to_ex, 4),
+    api!("gdi32", "GetCurrentPositionEx", get_current_position_ex, 2),
+    api!("gdi32", "CreateBrushIndirect", create_brush_indirect, 1),
+    api!("gdi32", "UnrealizeObject", unrealize_object, 1),
+];
+
+/// CLR_INVALID。
+const CLR_INVALID: u32 = 0xFFFF_FFFF;
+/// BS_SOLID・BS_NULL。
+const BS_SOLID: u32 = 0;
+const BS_NULL: u32 = 1;
+/// NULL_BRUSH の番号。
+const NULL_BRUSH: u32 = 5;
+
+/// 属性の一つ: 値の属性 (背景の色・形、文字の色) と点の属性 (ブラシの原点、ペンの位置)。
+#[derive(Clone, Copy, Debug)]
+enum Value {
+    Background,
+    Mode,
+    Text,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Point {
+    BrushOrigin,
+    Position,
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 属性の中の `which` の欄
+/// - 変える: attributes
+/// - 失敗: 何も変えない
+fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
+    match which {
+        Value::Background => &mut attributes.background,
+        Value::Mode => &mut attributes.mode,
+        Value::Text => &mut attributes.text,
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 属性の中の `which` の欄
+/// - 変える: attributes
+/// - 失敗: 何も変えない
+fn point_of(attributes: &mut Attributes, which: Point) -> &mut [i32; 2] {
+    match which {
+        Point::BrushOrigin => &mut attributes.brush_origin,
+        Point::Position => &mut attributes.position,
+    }
+}
+
+/// 値の属性を `value` にして前の値を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性を `value` にして前の値。最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn set_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc, value]: [u32; 2], which: Value, fail: u32) -> Result<Reply, End> {
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
+    }
+    dc_of(win, api, dc)?;
+    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let slot = value_of(&mut current.attributes, which);
+    let previous = *slot;
+    *slot = value;
+    Ok(Reply::Return(previous))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_value` の拒むもの
+/// - 後: 背景の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — `set_value` に従う
+fn set_bk_color(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    set_value(win, env, at, "SetBkColor", args, Value::Background, CLR_INVALID)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_value` の拒むもの
+/// - 後: 背景の形を (0 や 3 も確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — `set_value` に従う
+fn set_bk_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    set_value(win, env, at, "SetBkMode", args, Value::Mode, 0)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_value` の拒むもの
+/// - 後: 文字の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — `set_value` に従う
+fn set_text_color(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    set_value(win, env, at, "SetTextColor", args, Value::Text, CLR_INVALID)
+}
+
+/// 点の属性を (`x`, `y`) にし、`old` が NULL でなければ前の点を書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は前の点を `old` へ書いて (書けなければアクセス違反で何も変えない) 点を替えて TRUE。最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 前の点か最後のエラーを書く途中で止まる
+/// - 順序: 前の点を書いてから替える
+fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc, x, y, old]: [u32; 4], which: Point) -> Result<Reply, End> {
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
+    let mut attributes = dc_of(win, api, dc)?.attributes;
+    let previous = *point_of(&mut attributes, which);
+    if old != 0
+        && let Err(reply) = write_guest(win, env, at, old, &point_bytes(previous))?
+    {
+        return Ok(reply);
+    }
+    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    *point_of(&mut current.attributes, which) = [x.cast_signed(), y.cast_signed()];
+    Ok(Reply::Return(TRUE))
+}
+
+/// 点の属性を `out` へ書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドル、NULL の出力先なら `Unsupported`
+/// - 後: 点を `out` へ書いて TRUE (書けなければアクセス違反)。最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc, out]: [u32; 2], which: Point) -> Result<Reply, End> {
+    let mut attributes = dc_of(win, api, dc)?.attributes;
+    if out == 0 {
+        return Err(unsupported(api, "NULL の出力先"));
+    }
+    let point = *point_of(&mut attributes, which);
+    Ok(write_guest(win, env, at, out, &point_bytes(point))?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: POINT の 8 バイト
+fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
+    let [x0, x1, x2, x3] = x.to_le_bytes();
+    let [y0, y1, y2, y3] = y.to_le_bytes();
+    [x0, x1, x2, x3, y0, y1, y2, y3]
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_point` の拒むもの
+/// - 後: ブラシの原点を替える (`set_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `set_point` に従う
+fn set_brush_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
+    set_point(win, env, at, "SetBrushOrgEx", args, Point::BrushOrigin)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_point` の拒むもの
+/// - 後: ブラシの原点を書く (`get_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `get_point` に従う
+fn get_brush_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_point(win, env, at, "GetBrushOrgEx", args, Point::BrushOrigin)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_point` の拒むもの
+/// - 後: ペンの位置を替える (`set_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `set_point` に従う
+fn move_to_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
+    set_point(win, env, at, "MoveToEx", args, Point::Position)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_point` の拒むもの
+/// - 後: ペンの位置を書く (`get_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `get_point` に従う
+fn get_current_position_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_point(win, env, at, "GetCurrentPositionEx", args, Point::Position)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: BS_SOLID と BS_NULL 以外の形、PALETTEINDEX・PALETTERGB の色なら `Unsupported`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: BS_SOLID はその色の単色のブラシ (ハッチは覚えない) を作ってハンドルを返す。BS_NULL は標準の NULL_BRUSH のハンドル。最後のエラーは変えない。LOGBRUSH を読めなければアクセス違反 @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読むために借りる
+fn create_brush_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [brush]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "CreateBrushIndirect";
+    let bytes = match read_bytes::<12>(win, env, at, brush)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
+    let [s0, s1, s2, s3, c0, c1, c2, c3, ..] = bytes;
+    match u32::from_le_bytes([s0, s1, s2, s3]) {
+        BS_SOLID => solid_brush(win, API, u32::from_le_bytes([c0, c1, c2, c3])),
+        BS_NULL => Ok(Reply::Return(win.gdi.stock(NULL_BRUSH).ok_or(state("標準の NULL_BRUSH"))?.0)),
+        _ => Err(unsupported(API, "BS_SOLID と BS_NULL 以外のブラシの形")),
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でもブラシでもペンでもないハンドルなら `Unsupported`
+/// - 後: ブラシ (標準のものも) は TRUE、NULL とペンは FALSE。どれも最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn unrealize_object(win: &mut Windows, _: &mut Env<'_>, _: At, [object]: [u32; 1]) -> Result<Reply, End> {
+    if object == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    match win.gdi.get(Hgdi(object)) {
+        Some(Object::Brush(_)) => Ok(Reply::Return(TRUE)),
+        Some(Object::Pen(..)) => Ok(Reply::Return(FALSE)),
+        Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(_) | Object::ColorSpace | Object::Dc(_)) | None => Err(unsupported("UnrealizeObject", "ブラシとペンでないハンドル")),
+    }
+}

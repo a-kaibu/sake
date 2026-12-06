@@ -94,7 +94,7 @@ fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1
     if let Some(end) = refusal {
         return Err(end);
     }
-    let state = Dc { surface: Surface::Bitmap(win.gdi.default_bitmap()), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: win.gdi.default_palette(), pen: win.gdi.black_pen() };
+    let state = win.gdi.new_dc(Surface::Bitmap(win.gdi.default_bitmap()), None);
     let handle = win.gdi.insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -284,7 +284,19 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn create_solid_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [color]: [u32; 1]) -> Result<Reply, End> {
-    let color = Rgb::from_colorref(color).ok_or(unsupported("CreateSolidBrush", "PALETTEINDEX・PALETTERGB の色"))?;
+    solid_brush(win, "CreateSolidBrush", color)
+}
+
+/// COLORREF の色の単色のブラシを作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: その色の単色のブラシを作り、ハンドルを返す @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+pub(super) fn solid_brush(win: &mut Windows, api: &'static str, color: u32) -> Result<Reply, End> {
+    let color = Rgb::from_colorref(color).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の色"))?;
     let handle = win.gdi.insert(Object::Brush(Brush::Solid(color))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }

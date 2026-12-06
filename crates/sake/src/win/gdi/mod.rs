@@ -5,6 +5,7 @@
 //! DIB セクションへの描画を GdiFlush までに必ず終える)。
 
 pub mod api;
+pub(crate) mod attrs;
 pub mod device;
 mod draw;
 pub mod font;
@@ -129,12 +130,37 @@ pub struct Dc {
     pub palette: Hgdi,
     /// 選んでいるペン (作ったときは BLACK_PEN)。
     pub pen: Hgdi,
+    /// 背景の色と形、文字の色、ブラシの原点、ペンの位置。
+    pub attributes: Attributes,
+}
+
+/// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点と位置が 0)。値は確かめずに覚える。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Attributes {
+    /// 背景の色 (SetBkColor の値そのまま)。
+    pub background: u32,
+    /// 背景の形 (SetBkMode の値そのまま)。
+    pub mode: u32,
+    /// 文字の色 (SetTextColor の値そのまま)。
+    pub text: u32,
+    /// ブラシの原点。
+    pub brush_origin: [i32; 2],
+    /// ペンの位置。
+    pub position: [i32; 2],
+}
+
+/// OPAQUE。
+const OPAQUE: u32 = 2;
+
+impl Attributes {
+    /// 作ったときの属性。
+    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0] };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for Dc {
     fn clone(&self) -> Dc {
-        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen }
+        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes }
     }
 }
 
@@ -345,7 +371,7 @@ impl Gdi {
     /// - 変える: self.next, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn window_dc(&mut self, hwnd: Hwnd, system: Region) -> Option<Hgdi> {
-        let dc = Dc { surface: Surface::Window(hwnd), brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: Some(system), palette: self.default_palette(), pen: self.black_pen() };
+        let dc = self.new_dc(Surface::Window(hwnd), Some(system));
         self.insert(Object::Dc(dc))
     }
 
@@ -358,8 +384,18 @@ impl Gdi {
     /// - 変える: self.next, self.objects
     /// - 失敗: 何も変えない @test(the_screen_scenario_translated_matches_windows)
     pub fn screen_dc(&mut self) -> Option<Hgdi> {
-        let dc = Dc { surface: Surface::Screen, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: self.default_palette(), pen: self.black_pen() };
+        let dc = self.new_dc(Surface::Screen, None);
         self.insert(Object::Dc(dc))
+    }
+
+    /// 作ったときの DC: 原点 0、clip 無し、白のブラシ、既定のパレット、黒のペン、作ったときの属性。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
+    #[must_use]
+    pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
+        Dc { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL }
     }
 
     /// 画面の DC か。
