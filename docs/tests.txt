@@ -239,6 +239,7 @@ sake-wasm::differential tier::only_the_registers_a_block_uses_are_read_at_entry
 sake-wasm::differential tier::optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::optimized_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential tier::registers_the_loop_keeps_are_not_written_back
+sake-wasm::differential tier::the_fast_path_bases_are_read_once_per_block
 sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more
 sake::abort abort::any_working_host_matches_windows
 sake::abort abort::the_default_host_matches_windows

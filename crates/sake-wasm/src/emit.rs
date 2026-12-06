@@ -532,7 +532,7 @@ impl Emit {
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn fast(&mut self, access: fast::Access, addr: Local) {
         let entry = self.temp();
-        fast::open(&mut self.code, access, addr.0, entry.0);
+        fast::open(&mut self.code, access, addr.0, entry.0, fast::Bases::State);
         self.depth = self.depth.saturating_add(1);
     }
 

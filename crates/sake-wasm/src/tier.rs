@@ -30,6 +30,7 @@ use crate::head::Head;
 use crate::emit::{at, wrap};
 
 mod effect;
+mod entry;
 mod lazy;
 mod round;
 
@@ -85,6 +86,8 @@ struct Tier<'a> {
     /// 周を繰り返した後の、周の入口の遅延したフラグの引数 a・b の局所変数 (loop_flags が Lazy のとき)。
     loop_a: u32,
     loop_b: u32,
+    /// 速い経路の表の先頭と領域の先頭の読み方 (読み書きが二つ以上あれば入口で局所変数へ読む)。
+    bases: crate::fast::Bases,
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
@@ -251,42 +254,6 @@ impl Tier<'_> {
     /// - 後: レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか
     fn kept(&self, index: u32) -> bool {
         usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
-    }
-
-    /// 入口で記憶から読むレジスタ: 入口の値を値の式・作用・EIP・EFLAGS (遅延した形の引数を含む) が使うか、
-    /// statepoint の欄へ書く (入口の値のまま残る欄の入口の値は書かない) か、入口の値のまま残らない欄
-    /// (周の入口で抜けるときと次の周へ移るときに局所変数を使う)。他の欄は読まない (局所変数を使わない)。
-    ///
-    /// # 契約
-    /// - 前: self.kept は決めてある @caller
-    /// - 後: 欄ごとに、入口の値を使う命令を作りうるか: 値・作用・EIP・EFLAGS・遅延した形が使う、kept でない欄、kept でも別の欄か入口と違う値として書く @test(only_the_registers_a_block_uses_are_read_at_entry)
-    fn entry_reads(&self) -> [bool; 8] {
-        let mut read = [false; 8];
-        let mut mark = |value: Value| {
-            if let Some(Node::Input(Input::Reg(reg))) = self.block.node(value)
-                && let Some(slot) = usize::try_from(reg.number()).ok().and_then(|at| read.get_mut(at))
-            {
-                *slot = true;
-            }
-        };
-        for node in &self.block.nodes {
-            operands(*node).into_iter().flatten().for_each(&mut mark);
-        }
-        self.block.effects.iter().flat_map(|effect| effect.operands()).for_each(&mut mark);
-        for step in &self.block.steps {
-            mark(step.after.eip);
-            mark(step.after.flags);
-            step.lazy.iter().flat_map(|lazy| lazy.values()).for_each(&mut mark);
-            for ((index, _), value) in REG_SLOTS.into_iter().zip(step.after.regs) {
-                if !(self.kept(index) && self.entry_value(index, value)) {
-                    mark(value);
-                }
-            }
-        }
-        for (index, slot) in (0u32..).zip(read.iter_mut()) {
-            *slot = *slot || !self.kept(index);
-        }
-        read
     }
 
     /// 値 `value` がレジスタの欄 `index` の入口の値そのものか。
@@ -632,12 +599,19 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
         Some(Node::Select(_, a, b)) => !(other(a) && other(b)),
         Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Wide(..)) | None => true,
     };
+    // 読み書きが二つ以上か、読み書きのある周を繰り返しうるなら、表の先頭と領域の先頭を入口で一度だけ読む
+    // (繰り返さない一つの読み書きなら読む回数は同じ)。
+    let bases = if block.effects.len() >= 2 || (loops && !block.effects.is_empty()) {
+        crate::fast::Bases::Locals { tlb: entry.saturating_add(3), region: entry.saturating_add(4) }
+    } else {
+        crate::fast::Bases::State
+    };
     let inline = inlined(block, &main, &last_roots);
     let mut order: Vec<usize> = (0..block.nodes.len()).filter(|at| main.get(*at).copied().unwrap_or(false)).collect();
     order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
     let code = Body::with_capacity(block.nodes.len().saturating_mul(16));
     let mut tier =
-        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b };
+        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases };
     // 周を繰り返さないブロックでは、記憶のレジスタはどの抜け道でも入口の値なので、入口の値のままの欄は書かない。
     for ((index, _), value) in REG_SLOTS.into_iter().zip(last.after.regs) {
         let kept = !loops || tier.entry_value(index, value);
@@ -663,6 +637,7 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::I32And);
     tier.exit_if(None, 0, Code::Interpret);
     tier.materialize_entry(need);
+    crate::fast::load_bases(&mut tier.code, bases);
     // $short: 周の入口へ戻して返る (Code::Short)。関数の一番外のブロック。
     tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
     tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
@@ -692,5 +667,5 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
-    Some(wrap(head, &tier.code, values.saturating_add(4).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
+    Some(wrap(head, &tier.code, values.saturating_add(6).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
 }

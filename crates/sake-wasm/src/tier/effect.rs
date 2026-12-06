@@ -19,7 +19,7 @@ impl Tier<'_> {
         match effect {
             Effect::Load { addr, width } => {
                 let len = width.bytes();
-                crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry);
+                crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases);
                 self.op(Instruction::LocalGet(local(self.block, addr)));
                 self.konst(len);
                 self.op(Instruction::Call(Import::Load.index()));
@@ -42,7 +42,7 @@ impl Tier<'_> {
             }
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
-                crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry);
+                crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);
                 self.konst(0);
                 self.op(Instruction::LocalGet(local(self.block, value)));
                 self.op(match width {

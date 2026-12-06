@@ -345,3 +345,13 @@ proptest! {
         prop_assert_eq!(translator.block(super::harness::CODE).map(|block| block.insts), Some(3));
     }
 }
+
+/// 読み書きが三つのブロック (`mov eax, [esi+8]; add eax, [esi+12]; mov [edi+4], eax; jmp`) は、速い経路の
+/// 表の先頭と領域の先頭を入口で一度だけ読む (アクセスごとに状態の記憶から読み直さない)。
+#[test]
+fn the_fast_path_bases_are_read_once_per_block() {
+    let wasm = tier_module(&[0x8B, 0x46, 0x08, 0x03, 0x46, 0x0C, 0x89, 0x47, 0x04, 0xEB, 0x10]);
+    for offset in [sake_wasm::abi::TLB_BASE, sake_wasm::abi::REGION_BASE] {
+        assert_eq!(accesses(&wasm, offset).0, 1, "{offset}");
+    }
+}
