@@ -95,3 +95,4 @@ GetSystemMenu@8
 DeleteMenu@12
 GetMenuItemCount@4
 GetMenuItemID@8
+RegisterClipboardFormatA@4

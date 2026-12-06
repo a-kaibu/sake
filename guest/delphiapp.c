@@ -15,6 +15,9 @@
  *   アイコンから作った別のハンドルを返し、SetClassLongA の後の GetClassInfoA も別のハンドルを書く (sake は作らない
  *   ので問わない)。
  * - UnregisterClassA の後の GetClassInfoA。
+ * - Delphi が登録するクリップボードの形式 (RegisterClipboardFormatA、同じ名前の RegisterWindowMessageA と同じ番号か、
+ *   空の名前)。
+ * - 吉里吉里2 (Delphi) が起動で問う GetModuleHandleA: import した comctl32・ole32 と、していない borlndmm。
  *
  * ウィンドウの手続きは受け取った全てのメッセージを書き (環境のメッセージは除く)、既定の処理へ渡す。
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -36,6 +39,11 @@ IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClassInfoA(HINSTANCE instance, LPCSTR name, WNDCLASSA *wc);
 IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
+IMPORT void WINAPI InitCommonControls(void);
+IMPORT int WINAPI StringFromGUID2(const void *guid, unsigned short *text, int size);
+IMPORT void *WINAPI GetProcAddress(HINSTANCE module, LPCSTR name);
+IMPORT UINT WINAPI RegisterClipboardFormatA(LPCSTR name);
+IMPORT UINT WINAPI RegisterWindowMessageA(LPCSTR name);
 IMPORT DWORD WINAPI SetClassLongA(HWND hwnd, int index, LONG value);
 IMPORT DWORD WINAPI GetClassLongA(HWND hwnd, int index);
 IMPORT HMENU WINAPI GetSystemMenu(HWND hwnd, BOOL revert);
@@ -184,6 +192,60 @@ static void delete_item(const char *name, HMENU menu, UINT id) {
     put("\r\n");
 }
 
+/* 実行ファイルが import した DLL (comctl32・ole32) と、していない DLL (borlndmm) の GetModuleHandleA。関数は呼ばない。 */
+static void imported_modules(void) {
+    HINSTANCE module;
+    line("import.comctl32", (DWORD)InitCommonControls != 0);
+    line("import.ole32", (DWORD)StringFromGUID2 != 0);
+    SetLastError(MARK);
+    module = GetModuleHandleA("borlndmm.dll");
+    put_value("module.borlndmm", (DWORD)(module != NULL));
+    put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    module = GetModuleHandleA("comctl32.dll");
+    put_value("module.comctl32", (DWORD)(module != NULL));
+    put_value(" error", GetLastError());
+    put_value(" proc", (DWORD)(module != NULL && GetProcAddress(module, "InitCommonControlsEx") != NULL));
+    put("\r\n");
+    SetLastError(MARK);
+    module = GetModuleHandleA("ole32.dll");
+    put_value("module.ole32", (DWORD)(module != NULL));
+    put_value(" error", GetLastError());
+    put("\r\n");
+}
+
+/* Delphi の Graphics・Controls が起動で登録するクリップボードの形式。 */
+static void clipboard_formats(void) {
+    UINT picture;
+    UINT again;
+    SetLastError(MARK);
+    picture = RegisterClipboardFormatA("Delphi Picture");
+    put_value("format.high", (DWORD)(picture >= 0xC000u && picture <= 0xFFFFu));
+    put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    again = RegisterClipboardFormatA("delphi picture");
+    put_value("format.again", (DWORD)(again == picture));
+    put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    again = RegisterWindowMessageA("Delphi Picture");
+    put_value("format.message", (DWORD)(again == picture));
+    put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    again = RegisterClipboardFormatA("Delphi Component");
+    put_value("format.other", (DWORD)(again != picture && again >= 0xC000u));
+    put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    again = RegisterClipboardFormatA("");
+    put_value("format.empty", again);
+    put_value(" error", GetLastError());
+    put("\r\n");
+}
+
 static WNDCLASSA got;
 static WNDCLASSA registered;
 
@@ -326,6 +388,8 @@ void entry(void) {
     put_value(" error", GetLastError());
     put("\r\n");
     info("gone", instance, "TApplication");
+    imported_modules();
+    clipboard_formats();
     put("delphiapp: exit\r\n");
     ExitProcess(42);
 }

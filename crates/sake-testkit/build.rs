@@ -27,7 +27,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 6] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32"];
+const DLLS: [&str; 8] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "comctl32", "ole32"];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs()?;

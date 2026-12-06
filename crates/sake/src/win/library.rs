@@ -54,7 +54,7 @@ impl Windows {
             return Ok(Some(self.image_base));
         }
         let stem = module_stem(&wanted).to_owned();
-        if !self.beside_exe(&wanted) && served(&stem) {
+        if !self.beside_exe(&wanted) && (served(&stem) || self.table_modules.contains_key(&stem)) {
             // 読み込んだ後に全て放した表の DLL は、読み込んでいない。
             if self.table_modules.contains_key(&stem) {
                 return self.table_handle(env, &stem);

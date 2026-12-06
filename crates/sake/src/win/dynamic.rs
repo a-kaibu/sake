@@ -70,19 +70,18 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 表に関数のある DLL `module` は読み込んだものになる @test(sake::dynamic dynamic::the_default_host_matches_windows)
+    /// - 後: 互換層が作る DLL `module` は (表に関数が一つも無くても) 読み込んだものになる。Windows は import した DLL を
+    ///   全て読み込むので、GetModuleHandleA がハンドルを返す (guest/delphiapp.golden の module.comctl32・module.ole32) @test(sake::dynamic dynamic::the_default_host_matches_windows) @test(sake::delphiapp delphiapp::the_default_host_matches_windows)
     /// - 変える: self
     pub(super) fn imported_table(&mut self, module: &str) {
         let stem = module_stem(&compared(module)).to_owned();
-        if served(&stem) {
-            self.table_modules.entry(stem).or_default().imported = true;
-        }
+        self.table_modules.entry(stem).or_default().imported = true;
     }
 
     /// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
     ///
     /// # 契約
-    /// - 前: `stem` は表に関数のある DLL の名前 @caller
+    /// - 前: `stem` は互換層が作る DLL の名前 @caller
     /// - 拒む: ページを置けなければ `Resource` の失敗
     /// - 後: import に書かれたか読み込まれたままなら、その DLL のハンドル @test(sake::dynamic dynamic::the_default_host_matches_windows)
     /// - 変える: self, env
