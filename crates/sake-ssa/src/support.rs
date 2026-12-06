@@ -28,8 +28,6 @@ pub enum Unlifted {
     DoubleShift,
     /// BT・BTS・BTR・BTC。
     Bit,
-    /// BSF・BSR。
-    BitScan,
     /// XADD。
     Xadd,
     /// CMPXCHG。
@@ -51,12 +49,11 @@ pub enum Unlifted {
 
 impl Unlifted {
     /// 全ての種類 (台帳の行の順)。
-    pub const ALL: [Unlifted; 13] = [
+    pub const ALL: [Unlifted; 12] = [
         Unlifted::Rotate,
         Unlifted::MulDiv,
         Unlifted::DoubleShift,
         Unlifted::Bit,
-        Unlifted::BitScan,
         Unlifted::Xadd,
         Unlifted::Cmpxchg,
         Unlifted::PushPopAll,
@@ -96,6 +93,7 @@ pub const fn support(op: Op) -> Support {
         | Op::Xlat { .. }
         | Op::Bswap { .. }
         | Op::Imul { .. }
+        | Op::BitScan { .. }
         | Op::Nop => Support::Body,
         Op::Shift { op, .. } => match op {
             Shift::Shl | Shift::Shr | Shift::Sar => Support::Body,
@@ -105,7 +103,6 @@ pub const fn support(op: Op) -> Support {
         Op::MulDiv { .. } => Support::Stops(Unlifted::MulDiv),
         Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
-        Op::BitScan { .. } => Support::Stops(Unlifted::BitScan),
         Op::Xadd { .. } => Support::Stops(Unlifted::Xadd),
         Op::Cmpxchg { .. } => Support::Stops(Unlifted::Cmpxchg),
         Op::Pushad | Op::Popad => Support::Stops(Unlifted::PushPopAll),

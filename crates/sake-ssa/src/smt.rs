@@ -11,7 +11,7 @@ use core::fmt::Write;
 
 use sake_cpu::{Reg, Width};
 
-use crate::ir::{Bin, Block, Effect, Input, Node, Value};
+use crate::ir::{Bin, Block, Effect, Input, Node, Un, Value};
 
 mod outcome;
 
@@ -76,6 +76,24 @@ fn bin_name(op: Bin) -> &'static str {
     }
 }
 
+/// 単項演算 `op` を `a` に施した 32 ビットの式: 0 のビットの数は、下 (上) から見て最初に 1 のビットの
+/// 位置を、32 から 0 まで入れ子の ite で選ぶ (0 なら 32)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `op a` の SMT-LIB2 の 32 ビットの式 (Un::apply と同じ値) @test(smt_operations_mean_what_eval_computes)
+fn un_expr(op: Un, a: &str) -> String {
+    let mut out = String::from("#x00000020");
+    for k in (0..32u32).rev() {
+        let (bit, count) = match op {
+            Un::Ctz => (k, k),
+            Un::Clz => (31u32.saturating_sub(k), k),
+        };
+        out = alloc::format!("(ite (= ((_ extract {bit} {bit}) {a}) #b1) #x{count:08x} {out})");
+    }
+    out
+}
+
 /// # 契約
 /// - 前: なし
 /// - 後: 幅 `width` のビット数
@@ -101,6 +119,7 @@ fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
             // 64 ビットへ符号拡張して掛け、上位の 32 ビットを取る。
             Bin::MulHigh => alloc::format!("((_ extract 63 32) ({} ((_ sign_extend 32) {prefix}{}) ((_ sign_extend 32) {prefix}{})))", bin_name(op), a.0, b.0),
         },
+        Node::Un(op, a) => un_expr(op, &alloc::format!("{prefix}{}", a.0)),
         Node::Select(c, a, b) => alloc::format!("(ite (distinct {prefix}{} #x00000000) {prefix}{} {prefix}{})", c.0, a.0, b.0),
     }
 }

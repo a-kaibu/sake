@@ -31,7 +31,7 @@ mod memory {
 
     /// 既定の上限の kome と、32 ビットのプロセス一つ。
     fn kernel() -> (Kernel, ProcessId) {
-        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
+        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0;
         let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(PAGE).unwrap()).unwrap();
         (kernel, process)
     }

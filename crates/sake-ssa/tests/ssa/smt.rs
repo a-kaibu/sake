@@ -2,7 +2,7 @@
 
 use sake_cpu::{Flags, Width};
 use sake_ssa::dedupe::dedupe_loads;
-use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Value};
+use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Un, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::{equivalence, outcome};
@@ -195,7 +195,7 @@ fn constant_block(nodes: Vec<Node>, value: Value) -> Block {
     Block { start: CODE, end: CODE, nodes, effects: Vec::new(), steps: vec![Step { first: 0, end: 0, after, atomicity: sake_cpu::inst::Atomicity::Plain }], stop: Stop::Branch }
 }
 
-/// 問いの式の意味は実行 (Bin::apply、選択) と同じである: 定数の演算と、その値の定数は同値で、
+/// 問いの式の意味は実行 (Bin::apply、Un::apply、選択) と同じである: 定数の演算と、その値の定数は同値で、
 /// 1 違う定数は同値でない。
 #[test]
 fn smt_operations_mean_what_eval_computes() {
@@ -212,6 +212,17 @@ fn smt_operations_mean_what_eval_computes() {
             for (value, answer) in [(result, "unsat"), (result.wrapping_add(1), "sat")] {
                 queries.push(equivalence(&computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
                 expected.push(format!("{op:?} {a:#x} {b:#x} = {value:#x}: {answer}"));
+            }
+        }
+        for op in Un::ALL {
+            // 0 と、上下に 0 のビットが 0 から 32 個続く値。
+            let by = u32::try_from(rng.below(33)).unwrap();
+            let a = if round % 2 == 0 { rng.word().checked_shl(by).unwrap_or(0) } else { rng.word().checked_shr(by).unwrap_or(0) };
+            let result = op.apply(a);
+            let computed = constant_block(vec![Node::Const(a), Node::Un(op, Value(0))], Value(1));
+            for (value, answer) in [(result, "unsat"), (result.wrapping_add(1), "sat")] {
+                queries.push(equivalence(&computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
+                expected.push(format!("{op:?} {a:#x} = {value:#x}: {answer}"));
             }
         }
         let (c, a, b) = (u32::try_from(rng.below(2)).unwrap(), rng.word(), rng.word());

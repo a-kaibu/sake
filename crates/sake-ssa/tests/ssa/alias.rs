@@ -46,7 +46,7 @@ fn forwarded(block: &Block, earlier: u32, later: u32) -> Block {
         match *node {
             Node::Load(k) if k == later => *node = Node::Bin(Bin::Or, first, first),
             Node::Load(k) if k > later => *node = Node::Load(k.wrapping_sub(1)),
-            Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Select(..) => {}
+            Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) => {}
         }
     }
     out.effects.remove(usize::try_from(later).unwrap());

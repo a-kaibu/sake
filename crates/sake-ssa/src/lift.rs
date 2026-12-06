@@ -523,10 +523,10 @@ impl Exec<'_> {
             | Op::Bswap { .. }
             | Op::Nop
             | Op::Imul { .. }
+            | Op::BitScan { .. }
             | Op::MulDiv { .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
-            | Op::BitScan { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
             | Op::Pushad

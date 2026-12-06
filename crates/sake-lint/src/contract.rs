@@ -43,7 +43,7 @@ pub(crate) fn contracts(repo: &Repo, report: &mut Report) {
     }
     let demands = Demands { invariant_owners: &[], ordered_owners: &[] };
     let frames = BTreeSet::new();
-    let setting = Setting { ledger: LEDGER, verus: "", demands, frames: Frames { owner: "", methods: &frames }, library: kome_contract::KOME_LIBRARY };
+    let setting = Setting { ledger: LEDGER, verus: "", demands, frames: Frames { owners: &[], methods: &frames }, library: kome_contract::KOME_LIBRARY };
     check_all(repo, &scope(repo), &setting, report);
 }
 

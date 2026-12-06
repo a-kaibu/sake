@@ -92,6 +92,7 @@ impl Machine<'_> {
                     self.loaded.get(k).copied().ok_or(BROKEN)?
                 }
                 Node::Bin(op, a, b) => op.apply(self.value(a)?, self.value(b)?),
+                Node::Un(op, a) => op.apply(self.value(a)?),
                 Node::Select(c, a, b) => {
                     if self.value(c)? != 0 {
                         self.value(a)?

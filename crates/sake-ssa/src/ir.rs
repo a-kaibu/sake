@@ -110,6 +110,33 @@ impl Bin {
     }
 }
 
+/// 単項演算 (32 ビット)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Un {
+    /// 下から続く 0 のビットの数 (0 なら 32)。
+    Ctz,
+    /// 上から続く 0 のビットの数 (0 なら 32)。
+    Clz,
+}
+
+impl Un {
+    /// 全ての演算。
+    pub const ALL: [Un; 2] = [Un::Ctz, Un::Clz];
+
+    /// 値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 下か上から続く 0 のビットの数 (0 なら 32、Wasm の i32.ctz・i32.clz と同じ) @test(smt_operations_mean_what_eval_computes)
+    #[must_use]
+    pub const fn apply(self, a: u32) -> u32 {
+        match self {
+            Un::Ctz => a.trailing_zeros(),
+            Un::Clz => a.leading_zeros(),
+        }
+    }
+}
+
 /// 真なら 1。
 ///
 /// # 契約
@@ -130,6 +157,8 @@ pub enum Node {
     Load(u32),
     /// 二項演算。
     Bin(Bin, Value, Value),
+    /// 単項演算。
+    Un(Un, Value),
     /// 条件 (0 でなければ成り立つ) で選ぶ。
     Select(Value, Value, Value),
 }
@@ -259,6 +288,7 @@ impl Block {
                     effect.checked_add(1)?
                 }
                 Node::Bin(_, a, b) => before(a)?.max(before(b)?),
+                Node::Un(_, a) => before(a)?,
                 Node::Select(c, a, b) => before(c)?.max(before(a)?).max(before(b)?),
             };
             times.push(time);

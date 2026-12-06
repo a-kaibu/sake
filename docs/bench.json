@@ -21,16 +21,16 @@
         "translated": 16,
         "invalidated": 0,
         "blocks": 16,
-        "wasm_bytes": 22550,
-        "engine_bytes": 22550,
+        "wasm_bytes": 21927,
+        "engine_bytes": 21927,
         "peak_guest_bytes": 2199552,
         "memory_calls": 36,
         "helper_calls": 0,
         "block_calls": 344,
-        "load_ms": 4.879749,
-        "run_ms": 24.112854,
-        "instantiate_ms": 2.626046,
-        "first_call_ms": 0.950746
+        "load_ms": 5.567992,
+        "run_ms": 19.963451,
+        "instantiate_ms": 1.718554,
+        "first_call_ms": 0.657587
       }
     },
     "headless_reference": {
@@ -47,8 +47,8 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 3.516214,
-        "run_ms": 137.954466,
+        "load_ms": 7.670835,
+        "run_ms": 177.854289,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }
@@ -61,16 +61,16 @@
         "translated": 47,
         "invalidated": 0,
         "blocks": 47,
-        "wasm_bytes": 52828,
-        "engine_bytes": 52828,
+        "wasm_bytes": 45720,
+        "engine_bytes": 45720,
         "peak_guest_bytes": 1142784,
         "memory_calls": 19,
         "helper_calls": 5982,
         "block_calls": 766,
-        "load_ms": 3.526415,
-        "run_ms": 30.916853,
-        "instantiate_ms": 6.388199,
-        "first_call_ms": 2.035509
+        "load_ms": 4.785621,
+        "run_ms": 22.077858,
+        "instantiate_ms": 5.450772,
+        "first_call_ms": 1.738604
       }
     },
     "compute_reference": {
@@ -87,8 +87,8 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 3.430453,
-        "run_ms": 368.930453,
+        "load_ms": 4.548992,
+        "run_ms": 484.237058,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }

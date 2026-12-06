@@ -42,13 +42,6 @@ lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 
 [[unlifted]]
-kind = "BitScan"
-ops = "BSF・BSR"
-why = "入力が 0 なら宛先を変えず ZF を立てる。SSA に最下位・最上位のビットの位置を求める演算 (ctz・clz) が無い"
-lift_in = "E3"
-verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
-
-[[unlifted]]
 kind = "Xadd"
 ops = "XADD"
 why = "LOCK つきでは読み出しと書き込みが一つの不可分な作用で、並列の worker (段階 9) のメモリ順序の模型と一緒に決める。命令の作用の不可分さ (Atomicity) は持つが、読みと書きの組を一つの作用にする表現が無い"
