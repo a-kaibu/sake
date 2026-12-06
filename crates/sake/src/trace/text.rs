@@ -212,7 +212,7 @@ pub fn line(event: &Event) -> String {
             format!("submit {} {} {} read {} {offset} {len}", io(ticket.io), ticket.part, now.nanos(), file.0)
         }
         Event::Submit { ticket, transfer: Transfer::Write { file, offset, data }, now } => {
-            format!("submit {} {} {} write {} {offset} {}", io(ticket.io), ticket.part, now.nanos(), file.0, hex(data))
+            format!("submit {} {} {} write {} {offset} {}", io(ticket.io), ticket.part, now.nanos(), file.0, hex(data.bytes()))
         }
         Event::Cancel { io: key, now } => format!("cancel {} {}", io(*key), now.nanos()),
         Event::Poll { now, finished: None } => format!("poll {} none", now.nanos()),
@@ -580,7 +580,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             let offset = words.u64()?;
             let transfer = match kind {
                 "read" => Transfer::Read { file, offset, len: words.u32()? },
-                "write" => Transfer::Write { file, offset, data: words.hex()? },
+                "write" => Transfer::Write { file, offset, data: crate::host::Payload::new(words.hex()?) },
                 _ => return Err(words.bad("read か write")),
             };
             Event::Submit { ticket, transfer, now }

@@ -312,6 +312,7 @@ impl FakeHost {
                     return failed;
                 };
                 // 短い転送: 一度に `chunk` バイトまでしか書かない。
+                let data = data.bytes();
                 let data = match self.behavior.chunk {
                     Some(chunk) => data.get(..host_len(chunk).min(data.len())).unwrap_or(data),
                     None => data,

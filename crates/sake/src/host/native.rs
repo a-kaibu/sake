@@ -144,8 +144,8 @@ impl NativeHost {
             Transfer::Write { file, offset, data } => {
                 let file = self.open.get_mut(file).ok_or_else(missing)?;
                 file.seek(SeekFrom::Start(*offset))?;
-                file.write_all(data)?;
-                Ok((len64(data.len()), Vec::new()))
+                file.write_all(data.bytes())?;
+                Ok((len64(data.bytes().len()), Vec::new()))
             }
         }
     }
