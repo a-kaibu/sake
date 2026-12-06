@@ -83,7 +83,7 @@ const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: O
 }
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 32] = [
+pub const SCENARIOS: [Scenario; 34] = [
     Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
     Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
     Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
@@ -109,6 +109,8 @@ pub const SCENARIOS: [Scenario; 32] = [
     made("ramloop.2x.baseline", synth::ram_loop::<{ synth::LOOP * 2 }>, Engine::Baseline, None),
     made("ramloop.1x.optimizing", synth::ram_loop::<{ synth::LOOP }>, Engine::Optimizing, None),
     made("ramloop.2x.optimizing", synth::ram_loop::<{ synth::LOOP * 2 }>, Engine::Optimizing, None),
+    made("floatloop.1x.optimizing", synth::float_loop::<{ synth::LOOP }>, Engine::Optimizing, None),
+    made("floatloop.2x.optimizing", synth::float_loop::<{ synth::LOOP * 2 }>, Engine::Optimizing, None),
     made("apiloop.1x.optimizing", synth::api_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
     made("apiloop.2x.optimizing", synth::api_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     made("allocloop.1x.optimizing", synth::alloc_loop::<{ synth::CALLS }>, Engine::Optimizing, None),

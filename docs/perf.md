@@ -33,6 +33,10 @@ CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写し
 SSA から組み立てていた約 93 万命令が無くなった (つなぎの module は一つ約 1.3 万命令)。埋め込んだ本体が源から
 作るものと同じことは試験 `the_built_flags_body_is_what_the_flags_source_makes` が確かめる。
 
+浮動小数点の費用は `floatloop.1x.optimizing`・`floatloop.2x.optimizing` (`synth::float_loop`: x87 の
+読み込み・掛け・割り・足し・double の書き込みと読み直しの 7 命令と整数の 3 命令の繰り返し) が守る。2026-12-06 の
+時点で x87 の命令は一つずつ参照実行器へ抜けるので、一回の繰り返しが約 4.4 万命令 (整数だけの `ramloop` は約 430)。
+
 ## 生成した命令の数 (crates/sake-bench/src/codegen.rs)
 
 決まった命令の列 (fixture: 比較と条件分岐、ALU とフラグ、部分幅、読み書き、関数の入口と出口、短いループ、
