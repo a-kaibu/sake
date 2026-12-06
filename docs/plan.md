@@ -114,8 +114,8 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
 
 - B5 (済): 性能のゲート。node/bench.mjs が試験のゲストを Node のホストで何度か動かし、数
   (命令・翻訳・捨てたブロック・生成した Wasm・呼び返し・ブロックの呼び出し・ゲストの記憶の最大) は
-  docs/bench.json の基準と完全に、時間 (読み込み・実行・ブロックの読み込み) は中央値を基準の
-  time_ratio 倍と基準 + time_slack_ms の大きい方と比べる。記憶は docs/memory-budget.json の内訳
+  docs/bench.json の基準と完全に比べる。時間は同じ実行の中の二つのシナリオの比 (speedups) だけを
+  確かめる (基準の時間との比は CI のランナーごとに 1.5 倍以上揺れるので 2026-12-06 に外した)。記憶は docs/memory-budget.json の内訳
   (guest・jit・runtime・image・audio・trace) ごとの上限と全体の上限と比べる。CI の bench の
   ジョブ (scripts/ci/bench.sh) が走らせ、基準を一つ悪くした写しで落ちることも確かめる。
   lint の bench-gate が、ジョブと予算の内訳と基準の在ることを守る。ブロックの import は受け口の

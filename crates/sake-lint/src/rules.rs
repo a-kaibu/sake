@@ -148,13 +148,15 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "bench-gate",
-        about: "CI が性能のゲートを走らせ、記憶の予算が全ての内訳に上限を持ち (線形メモリの中の内訳は合計で二度数えない)、基準が測った値と同じ機械での実行時間の比を持つ",
+        about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が全ての内訳に上限を持ち (線形メモリの中の内訳は合計で二度数えない)、基準が測った値と同じ機械での実行時間の比を持ち、時間を記録した機械の時間と比べない",
         check: node::bench_gate,
         breaks: &[
             node::no_bench_job,
             node::no_audio_budget,
             |repo| repo.edit(node::BUDGET, |text| text.replace(&["\"guest\": { \"max_bytes\": 134217728, \"wit", "hin\": \"runtime\" }"].concat(), "\"guest\": { \"max_bytes\": 134217728 }")),
             |repo| repo.edit(node::BENCH, |text| text.replace(&["\"speed", "ups\": ["].concat(), "\"ratios\": [")),
+            node::absolute_time_gate,
+            node::no_counts_gate,
         ],
     },
     Rule { id: "rebuild-one-copy", about: crate::rebuild::ABOUT, check: crate::rebuild::one_copy, breaks: &[crate::rebuild::copied_guest, crate::rebuild::loosened_limit, crate::rebuild::fewer_sizes] },
