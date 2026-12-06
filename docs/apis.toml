@@ -1884,6 +1884,36 @@ verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kern
 
 [[api]]
 module = "kernel32"
+name = "LoadLibraryExA"
+args = 3
+contract = "旗 0 は LoadLibraryA と同じ。LOAD_LIBRARY_AS_DATAFILE は区切りを含む名前を CreateFileA と同じく読み、無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND。"
+unsupported = [
+    "0 でない予約の引数",
+    "0・LOAD_LIBRARY_AS_DATAFILE 以外の旗",
+    "NULL の名前",
+    "260 バイトを超える名前",
+    "ASCII でない名前",
+    "パスを含む名前",
+    "実行ファイルと同じ所の DLL を後から読み込む",
+    "2^32 回重ねて読み込む",
+    "MAX_PATH を超える名前",
+    "パスの無いデータファイルの名前",
+    "在るファイルをデータファイルとして読み込む",
+    "ディレクトリをデータファイルとして読み込む",
+    "1252 で ASCII 以外の文字を含む名前",
+    "932 で読めない名前",
+    "932 の表のサロゲート",
+    "UNC とデバイスの名前空間",
+    "C: 以外のドライブ",
+    "ドライブごとの現在のディレクトリからの相対名",
+    "名前の中のコロン (ストリーム)",
+    "点または空白で終わる名前",
+    "DOS のデバイスの名前",
+]
+verified = ["loadex.golden: data.missing, data.missing_short, data.missing_dir, plain.missing, plain.kernel32"]
+
+[[api]]
+module = "kernel32"
 name = "FreeLibrary"
 args = 1
 contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは読み込んだまま TRUE。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
@@ -2437,7 +2467,7 @@ verified = ["lstr.golden: cpy.ok, cpy.empty, cpy.null_to, cpy.null_from, cpy.bad
 module = "kernel32"
 name = "lstrcpynA"
 args = 3
-contract = "一バイト読んでから、0 でなく長さ (符号なし) の残りが 2 以上なら書くことを繰り返し、残りが 0 でなければ 0 を書いて書き先を返す (長さ 0・1 でも読み元の先頭を読む)。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
+contract = "一バイト読んでから、0 でなく長さ (符号なし) の残りが 2 以上なら書くことを繰り返し、残りが 0 でなければ 0 を書いて書き先を返す (長さ 0 は何も読み書きしない、長さ 1 でも読み元の先頭を読む)。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
 unsupported = []
 verified = ["lstr.golden: cpyn.zero, cpyn.one, cpyn.short, cpyn.exact, cpyn.long, cpyn.negative, cpyn.null_to, cpyn.null_to_zero, cpyn.null_from, cpyn.null_from_one, cpyn.null_from_zero, cpyn.edge_from, cpyn.edge_from_short, cpyn.edge_from_fits, cpyn.edge, cpyn.edge_fits"]
 

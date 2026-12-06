@@ -405,6 +405,12 @@ mod translated {
         matches_golden(sake_testkit::LSTR, sake_testkit::LSTR_EXIT, sake_testkit::LSTR_GOLDEN, CodePage::Japanese);
     }
 
+    /// 旗つきの DLL の読み込み (LoadLibraryExA)
+    #[test]
+    fn the_loadex_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::LOADEX, sake_testkit::LOADEX_EXIT, sake_testkit::LOADEX_GOLDEN, CodePage::Japanese);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {
