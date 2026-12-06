@@ -78,6 +78,8 @@ sake-cpu::exec contract::x87_waits_raise_the_pending_float_error
 sake-cpu::iced any_bytes_agree_with_iced
 sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced
 sake-cpu::iced every_two_byte_start_agrees_with_iced
+sake-cpu::ieee ieee_arithmetic_matches_the_host_when_rounding_to_nearest
+sake-cpu::ieee ieee_arithmetic_matches_the_reference_cases
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory

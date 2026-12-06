@@ -12,6 +12,8 @@ use x86_oracle::{Native, PAGE, State};
 
 #[path = "oracle/x87.rs"]
 mod x87;
+#[path = "oracle/ieee.rs"]
+mod ieee;
 
 /// 命令を置く、ゲストから見たアドレス。
 const CODE: u32 = 0x1000;

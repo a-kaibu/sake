@@ -20,6 +20,7 @@ pub mod decode;
 pub mod exec;
 pub mod f80;
 pub mod fpu;
+pub mod ieee;
 pub mod inst;
 #[cfg(kani)]
 mod proofs;

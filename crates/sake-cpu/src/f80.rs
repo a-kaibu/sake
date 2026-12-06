@@ -27,7 +27,8 @@ pub use math::Math;
 pub use scale::{Extracted, Remainder};
 pub use trig::{Function, Trig};
 
-use round::{jam, round_pack, shift_round};
+pub(crate) use round::{jam, shift_round};
+use round::round_pack;
 
 /// 起きた例外 (状態語のビット 0 から 5 と同じ並び)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -152,7 +153,7 @@ impl Rounding {
     /// # 契約
     /// - 前: なし
     /// - 後: 符号 `negative` の値の絶対値を大きくする方向の丸め (負の値の Down、正の値の Up) なら `true`
-    const fn away(self, negative: bool) -> bool {
+    pub(crate) const fn away(self, negative: bool) -> bool {
         match self {
             Rounding::Down => negative,
             Rounding::Up => !negative,

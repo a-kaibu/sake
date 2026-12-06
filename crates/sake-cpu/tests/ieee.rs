@@ -1,0 +1,100 @@
+//! IEEE の単精度・倍精度の算術 (`sake_cpu::ieee`)。全ての丸め方と例外のフラグは checks/x86-oracle が実 CPU と
+//! 比べる。ここは最も近い値への丸めの値をホストの浮動小数点と、例外のフラグを手で確かめた値と比べる。
+
+use proptest::prelude::*;
+use sake_cpu::f80::{Exceptions, Rounding};
+use sake_cpu::ieee::{self, Mode, Size};
+
+const N: Mode = Mode::NEAREST;
+const NONE: Exceptions = Exceptions::NONE;
+const PE: Exceptions = Exceptions::PRECISION;
+
+/// 境界の値に寄せた倍精度。
+fn double() -> impl Strategy<Value = u64> {
+    prop_oneof![any::<u64>(), (any::<bool>(), 0u64..3, any::<u64>()).prop_map(|(s, f, m)| u64::from(s) << 63 | f << 52 | (m & 0xF_FFFF_FFFF_FFFF)), Just(0x7FF0_0000_0000_0000u64), Just(0x7FEF_FFFF_FFFF_FFFFu64)]
+}
+
+/// 境界の値に寄せた単精度。
+fn single() -> impl Strategy<Value = u32> {
+    prop_oneof![any::<u32>(), (any::<bool>(), 0u32..3, any::<u32>()).prop_map(|(s, f, m)| u32::from(s) << 31 | f << 23 | (m & 0x7F_FFFF)), Just(0x7F80_0000u32), Just(0x7F7F_FFFFu32)]
+}
+
+/// NaN はどちらも NaN なら同じとみなす (内容の規則は x86-oracle が確かめる)。
+fn same64(ours: u64, host: f64) -> bool {
+    ours == host.to_bits() || (f64::from_bits(ours).is_nan() && host.is_nan())
+}
+
+fn same32(ours: u64, host: f32) -> bool {
+    ours == u64::from(host.to_bits()) || (u32::try_from(ours).is_ok_and(|bits| f32::from_bits(bits).is_nan()) && host.is_nan())
+}
+
+proptest! {
+    #[test]
+    fn ieee_arithmetic_matches_the_host_when_rounding_to_nearest(a in double(), b in double(), c in single(), d in single()) {
+        let (x, y) = (f64::from_bits(a), f64::from_bits(b));
+        prop_assert!(same64(ieee::add(Size::Double, a, b, false, N).bits, x + y));
+        prop_assert!(same64(ieee::add(Size::Double, a, b, true, N).bits, x - y));
+        prop_assert!(same64(ieee::mul(Size::Double, a, b, N).bits, x * y));
+        prop_assert!(same64(ieee::div(Size::Double, a, b, N).bits, x / y));
+        prop_assert!(same64(ieee::sqrt(Size::Double, a, N).bits, x.sqrt()));
+        let (z, w) = (f32::from_bits(c), f32::from_bits(d));
+        let (c, d) = (u64::from(c), u64::from(d));
+        prop_assert!(same32(ieee::add(Size::Single, c, d, false, N).bits, z + w));
+        prop_assert!(same32(ieee::add(Size::Single, c, d, true, N).bits, z - w));
+        prop_assert!(same32(ieee::mul(Size::Single, c, d, N).bits, z * w));
+        prop_assert!(same32(ieee::div(Size::Single, c, d, N).bits, z / w));
+        prop_assert!(same32(ieee::sqrt(Size::Single, c, N).bits, z.sqrt()));
+        prop_assert!(same64(ieee::convert(Size::Single, Size::Double, c, N).bits, f64::from(z)));
+        prop_assert_eq!(ieee::compare(Size::Double, a, b, false, false).0, x.partial_cmp(&y));
+    }
+}
+
+#[test]
+fn ieee_arithmetic_matches_the_reference_cases() {
+    let one = 1.0f64.to_bits();
+    let three = 3.0f64.to_bits();
+    let third = ieee::div(Size::Double, one, three, N);
+    assert_eq!((third.bits, third.raised), ((1.0f64 / 3.0).to_bits(), PE));
+    let down = ieee::div(Size::Double, one, three, Mode { rounding: Rounding::Down, ..N });
+    assert_eq!(down.bits, (1.0f64 / 3.0).to_bits(), "1/3 の最も近い値は切り捨てた値");
+    let up = ieee::div(Size::Double, one, three, Mode { rounding: Rounding::Up, ..N });
+    assert_eq!(up.bits, (1.0f64 / 3.0).to_bits() + 1);
+    // 非正規化数のオペランドは DE、DAZ なら 0 として読み DE なし。
+    let tiny = 1u64;
+    assert_eq!(ieee::add(Size::Double, tiny, 0, false, N).raised, Exceptions::DENORMAL);
+    assert_eq!(ieee::add(Size::Double, tiny, 0, false, Mode { daz: true, ..N }), ieee::Ieee { bits: 0, raised: NONE, tiny: false });
+    // 下位桁あふれ: 最小の正規化数の半分は正確 (UE なし、小さすぎる)。FTZ なら 0 と UE・PE。
+    let min = 0x0010_0000_0000_0000u64;
+    let half = 0.5f64.to_bits();
+    let r = ieee::mul(Size::Double, min, half, N);
+    assert_eq!((r.bits, r.raised, r.tiny), (0x0008_0000_0000_0000, NONE, true));
+    let r = ieee::mul(Size::Double, min, half, Mode { flush: true, ..N });
+    assert_eq!((r.bits, r.raised), (0, Exceptions::UNDERFLOW.with(PE)));
+    // 上位桁あふれ: 0 の方向では最大の有限の値。
+    let max = f64::MAX.to_bits();
+    let two = 2.0f64.to_bits();
+    assert_eq!(ieee::mul(Size::Double, max, two, N).bits, f64::INFINITY.to_bits());
+    let r = ieee::mul(Size::Double, max, two, Mode { rounding: Rounding::Zero, ..N });
+    assert_eq!((r.bits, r.raised), (max, Exceptions::OVERFLOW.with(PE)));
+    // 無効な演算は負の静かな NaN (不定値)。0 による除算は ZE。
+    assert_eq!(ieee::add(Size::Double, f64::INFINITY.to_bits(), f64::NEG_INFINITY.to_bits(), false, N).bits, 0xFFF8_0000_0000_0000);
+    assert_eq!(ieee::div(Size::Single, 1.0f32.to_bits().into(), 0, N).raised, Exceptions::ZERO_DIVIDE);
+    // NaN は一つ目を静かにして返す。
+    let signaling = 0x7FF0_0000_0000_0001u64;
+    let quiet = 0x7FF8_0000_0000_0002u64;
+    assert_eq!(ieee::add(Size::Double, signaling, quiet, false, N), ieee::Ieee { bits: 0x7FF8_0000_0000_0001, raised: Exceptions::INVALID, tiny: false });
+    assert_eq!(ieee::add(Size::Double, one, quiet, false, N).bits, quiet);
+    // x + (-x) は負の方向の丸めでだけ -0。
+    assert_eq!(ieee::add(Size::Double, one, one, true, N).bits, 0);
+    assert_eq!(ieee::add(Size::Double, one, one, true, Mode { rounding: Rounding::Down, ..N }).bits, 1 << 63);
+    // MIN・MAX は NaN か両方 0 なら二つ目。
+    assert_eq!(ieee::min_max(Size::Double, quiet, one, false, false).bits, one);
+    assert_eq!(ieee::min_max(Size::Double, 1 << 63, 0, false, false).bits, 0);
+    // 整数への変換: 範囲の外は不定値、0 の方向への切り捨て。
+    assert_eq!(ieee::to_int(Size::Double, 2147483648.0f64.to_bits(), N, false), (0x8000_0000, Exceptions::INVALID));
+    assert_eq!(ieee::to_int(Size::Double, (-2147483648.0f64).to_bits(), N, false), (0x8000_0000, NONE));
+    assert_eq!(ieee::to_int(Size::Double, 2.5f64.to_bits(), N, false), (2, PE));
+    assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true), (0xFFFF_FFFE, PE));
+    assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false });
+}
+

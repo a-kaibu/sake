@@ -2,7 +2,8 @@
 
 use core::cmp::Ordering;
 
-use super::{BIAS, Class, Exceptions, F80, INTEGER, Integer, Rounded, Rounding, denormal_operands, jam, shift_round};
+use super::{BIAS, Class, Exceptions, F80, INTEGER, Integer, Rounded, Rounding, denormal_operands, shift_round};
+use crate::ieee::{DOUBLE, Format, SINGLE, round_to};
 
 impl F80 {
     /// 整数への丸め (FRNDINT)。結果は 80 ビットの値。
@@ -161,88 +162,6 @@ impl F80 {
     }
 }
 
-/// IEEE の形式。値は全て定数 (形から計算する引き算を実行時に持たない)。
-struct Format {
-    /// 仮数のビット数。
-    fraction: u32,
-    /// 符号のビットの位置 (仮数と指数のビット数の和)。
-    sign: u32,
-    /// 指数の欄の最大 (全て 1)。
-    top: u64,
-    /// 指数の偏り。
-    bias: i32,
-    /// 仮数の欄の全て 1。
-    mantissa: u64,
-    /// 静かな NaN のビット (仮数の最上位)。
-    quiet: u64,
-    /// 仮数を 80 ビットの仮数の整数ビットの下へ揃えるずらし (63 - 仮数のビット数)。
-    widen: u32,
-    /// 80 ビットの仮数から NaN の内容を取るずらし (64 - 仮数のビット数)。
-    payload: u32,
-    /// 整数ビットを 62 番目に置いた仮数で、丸めるビットの数 (62 - 仮数のビット数)。
-    round: u32,
-    /// 丸めるビットの半分 (1 << (round - 1))。
-    half: u64,
-    /// 丸めるビットの全て 1。
-    below: u64,
-    /// 最大の有限の値の指数と仮数の欄 ((top << fraction) - 1)。
-    largest: u64,
-}
-
-/// 単精度。
-const SINGLE: Format = Format {
-    fraction: 23,
-    sign: 31,
-    top: 0xFF,
-    bias: 127,
-    mantissa: 0x7F_FFFF,
-    quiet: 1 << 22,
-    widen: 40,
-    payload: 41,
-    round: 39,
-    half: 1 << 38,
-    below: (1 << 39) - 1,
-    largest: 0x7F7F_FFFF,
-};
-
-/// 倍精度。
-const DOUBLE: Format = Format {
-    fraction: 52,
-    sign: 63,
-    top: 0x7FF,
-    bias: 1023,
-    mantissa: 0xF_FFFF_FFFF_FFFF,
-    quiet: 1 << 51,
-    widen: 11,
-    payload: 12,
-    round: 10,
-    half: 1 << 9,
-    below: (1 << 10) - 1,
-    largest: 0x7FEF_FFFF_FFFF_FFFF,
-};
-
-/// 形の定数が、仮数と指数 (`width` ビット) のビット数から決まる値と合う (コンパイルのときにだけ
-/// 評価する。桁あふれは比べる値を変え、比べ方が失敗する)。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: 形 `format` の定数が、仮数と指数 (`width` ビット) のビット数から決まる値と全て合うとき `true`
-const fn consistent(format: &Format, width: u32) -> bool {
-    format.sign == format.fraction.wrapping_add(width)
-        && format.top == (1u64 << width).wrapping_sub(1)
-        && format.bias > 0
-        && format.bias.unsigned_abs() == (1u32 << width.wrapping_sub(1)).wrapping_sub(1)
-        && format.mantissa == (1u64 << format.fraction).wrapping_sub(1)
-        && format.quiet == 1u64 << format.fraction.wrapping_sub(1)
-        && format.widen == 63u32.wrapping_sub(format.fraction)
-        && format.payload == 64u32.wrapping_sub(format.fraction)
-        && format.round == 62u32.wrapping_sub(format.fraction)
-        && format.half == 1u64 << format.round.wrapping_sub(1)
-        && format.below == (1u64 << format.round).wrapping_sub(1)
-        && format.largest == (format.top << format.fraction).wrapping_sub(1)
-}
-
-const _: () = assert!(consistent(&SINGLE, 8) && consistent(&DOUBLE, 11));
 
 /// IEEE の形式 `format` の値を 80 ビットへ (常に正確)。
 ///
@@ -298,38 +217,6 @@ fn to_ieee(value: F80, format: &Format, rounding: Rounding) -> (u64, Exceptions,
     }
     let denormal = if value.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE };
     let (exponent, significand) = value.unpack();
-    // 目的の形式の偏った指数 (仮数の整数ビットの位置)。
-    let field = exponent - BIAS + format.bias;
-    // 仮数を、整数ビットが 62 番目のビットに来るよう縮め (SoftFloat と同じ 2 ビットの余り)、外へ出た
-    // ビットを寄せる。丸めるビットは下位の format.round ビット。
-    let mut sig = jam(significand, 1);
-    let nearest = rounding == Rounding::Nearest;
-    let increment = if nearest { format.half } else if rounding.away(negative) { format.below } else { 0 };
-    let mut raised = denormal;
-    if field <= 0 {
-        let tiny = field < 0 || sig.checked_add(increment).is_none_or(|sum| sum < (1u64 << 63));
-        sig = jam(sig, u32::try_from(1 - field).unwrap_or(u32::MAX));
-        let (rounded, inexact, up) = shift_round(sig, format.round, rounding, negative);
-        if inexact {
-            raised = raised.with(Exceptions::PRECISION);
-            if tiny {
-                raised = raised.with(Exceptions::UNDERFLOW);
-            }
-        }
-        // 繰り上がって最小の正規化数になれば、指数の欄が 1 になる (足すだけで表せる)。
-        return (sign | rounded, raised, up);
-    }
-    let last = i32::try_from(format.top).unwrap_or(0) - 1;
-    if field >= last && (field > last || sig.checked_add(increment).is_none_or(|sum| sum >= (1u64 << 63))) {
-        raised = raised.with(Exceptions::OVERFLOW).with(Exceptions::PRECISION);
-        return if nearest || rounding.away(negative) { (sign | infinity, raised, true) } else { (sign | format.largest, raised, false) };
-    }
-    let (rounded, inexact, up) = shift_round(sig, format.round, rounding, negative);
-    if inexact {
-        raised = raised.with(Exceptions::PRECISION);
-    }
-    // rounded は整数ビットを含む (繰り上がれば次の指数): 指数の欄へ (field - 1) を足すと整数ビットが
-    // 欄の 1 を足す。
-    let packed = (u64::try_from(field - 1).unwrap_or(0) << format.fraction).wrapping_add(rounded);
-    (sign | packed, raised, up)
+    let rounded = round_to(format, negative, exponent - BIAS + format.bias, significand, rounding);
+    (rounded.bits, rounded.raised.with(denormal), rounded.up)
 }
