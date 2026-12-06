@@ -93,6 +93,8 @@ pub enum Param {
     },
     /// WM_STYLECHANGING・WM_STYLECHANGED の STYLESTRUCT (前と後の様式)。手続きが中身を変えたら扱わない。
     Style([u32; 2]),
+    /// メニューの行を計るメッセージの中身。WM_UAHMEASUREMENUITEM は、戻った中身が既定の処理の書くものと違えば扱わない。
+    Measure(super::menu::Measure),
 }
 
 /// 結果の確かめ方。
@@ -109,6 +111,8 @@ pub enum Check {
     Track(Hwnd),
     /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。
     CalcSize(Hwnd),
+    /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
+    Equals(u32),
 }
 
 /// 送るメッセージ一つ。
@@ -191,6 +195,8 @@ pub enum Done {
     },
     /// BeginPaint を終える (PAINTSTRUCT を書いて DC を返す)。
     BeginPaint(super::paint::Painting),
+    /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。
+    MenuBar(super::menu::Placing),
 }
 
 /// 送ったメッセージの、戻りで確かめること。
@@ -209,6 +215,8 @@ enum Fixed {
     Pos,
     /// STYLESTRUCT。
     Style,
+    /// 既定の処理が書いた後の UAHMEASUREMENUITEM。
+    Measure,
 }
 
 /// 送っている途中の列。
@@ -270,6 +278,11 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
                 return Err(unsupported(API, case));
             }
         }
+        Check::Equals(expected) => {
+            if result != expected {
+                return Err(unsupported(API, "既定の処理と違う答えを返す手続き"));
+            }
+        }
         Check::Erase(hwnd) => {
             if let Some(window) = win.user.windows.get_mut(&hwnd) {
                 window.erase = false;
@@ -283,6 +296,7 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
         return Err(match fixed {
             Fixed::Pos => unsupported(API, "手続きが書き換えた WINDOWPOS"),
             Fixed::Style => unsupported(API, "手続きが書き換えた STYLESTRUCT"),
+            Fixed::Measure => unsupported(API, "手続きが既定の処理と違えた UAHMEASUREMENUITEM"),
         });
     }
     next(win, env, thread)
@@ -386,6 +400,13 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
             }
+            Param::Measure(measure) => {
+                let (bytes, after) = measure.bytes();
+                if let Some(after) = after {
+                    fixed = Some((after, Fixed::Measure));
+                }
+                Arg::Block(bytes)
+            }
             Param::Dc => {
                 let update = win.user.window(send.hwnd.0).map(|window| window.update.clone()).unwrap_or_default();
                 let system = if update.is_empty() { Region::rect(window_bounds(win, send.hwnd)?) } else { update };
@@ -464,5 +485,6 @@ fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, done: Done) ->
         Done::Retrieve(retrieve) => super::retrieve::retrieve_with(win, env, thread, retrieve),
         Done::Destroy { hwnd, done } => super::api::destroy_hidden(win, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(win, env, painting),
+        Done::MenuBar(placing) => super::menu::placed(win, env, placing),
     }
 }

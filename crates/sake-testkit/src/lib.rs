@@ -937,3 +937,10 @@ pub const OEMCHAR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oemchar.exe
 pub const OEMCHAR_GOLDEN: &[u8] = include_bytes!("../../../guest/oemchar.golden");
 /// `guest/oemchar.c` の終了コード。
 pub const OEMCHAR_EXIT: u32 = 42;
+
+/// 資源のメニューとメニューつきのウィンドウを確かめるゲスト (`guest/menu.c`)。
+pub const MENU: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/menu.exe"));
+/// `guest/menu.c` を Windows 実機で動かしたときの標準出力。
+pub const MENU_GOLDEN: &[u8] = include_bytes!("../../../guest/menu.golden");
+/// `guest/menu.c` の終了コード。
+pub const MENU_EXIT: u32 = 42;

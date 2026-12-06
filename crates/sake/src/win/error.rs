@@ -63,6 +63,8 @@ impl WinError {
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
+    /// ERROR_INVALID_MENU_HANDLE
+    pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
     /// ERROR_INVALID_CURSOR_HANDLE
     pub const INVALID_CURSOR_HANDLE: WinError = WinError(1402);
     /// ERROR_CANNOT_FIND_WND_CLASS

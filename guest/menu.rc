@@ -1,0 +1,193 @@
+// guest/menu.c の資源: NScripter の体験版の IDR_MENU と同じ形と文字のメニュー (最上段 10 項目、CD-DA の下に入れ子のポップアップ、
+// 印つきの項目) と、短い ASCII の 2 項目のメニュー SAKEBAR と、文字の幅と折り返しを測る一文字ずつのメニュー SAKECHARS
+// (ASCII の 0x20..0x7E の & の他と、体験版の最上段の日本語の文字、最後に "AB" と "画面")。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+IDR_MENU MENU
+BEGIN
+    POPUP "画面"
+    BEGIN
+        MENUITEM "フルスクリーン", 40002
+        MENUITEM "ウィンドウ", 40003, CHECKED
+    END
+    POPUP "フォント"
+    BEGIN
+        MENUITEM "デフォルト", 40004
+    END
+    POPUP "表示形式"
+    BEGIN
+        MENUITEM "デフォルト", 40008, CHECKED
+        MENUITEM "一ページごと", 40007
+    END
+    POPUP "文字速度"
+    BEGIN
+        MENUITEM "低速", 40014
+        MENUITEM "普通", 40015, CHECKED
+        MENUITEM "高速", 40016
+    END
+    POPUP "ボリューム"
+    BEGIN
+        MENUITEM "オン", 40017, CHECKED
+        MENUITEM "オフ", 40018
+        MENUITEM "ボリューム", 40024
+    END
+    MENUITEM "選択肢まで進む", 40006
+    MENUITEM "オートモード", 40019
+    POPUP "CD-DA"
+    BEGIN
+        MENUITEM "演奏ドライブ選択", 40020
+        POPUP "CD-DA再生"
+        BEGIN
+            MENUITEM "オン", 40021, CHECKED
+            MENUITEM "オフ", 40022
+        END
+    END
+    MENUITEM "バージョン情報", 40005
+    MENUITEM "終了", 40001
+END
+
+SAKEBAR MENU
+BEGIN
+    MENUITEM "A", 101
+    POPUP "B"
+    BEGIN
+        MENUITEM "C", 102
+    END
+END
+
+SAKECHARS MENU
+BEGIN
+    MENUITEM " ", 1000
+    MENUITEM "!", 1001
+    MENUITEM """", 1002
+    MENUITEM "#", 1003
+    MENUITEM "$", 1004
+    MENUITEM "%", 1005
+    MENUITEM "'", 1006
+    MENUITEM "(", 1007
+    MENUITEM ")", 1008
+    MENUITEM "*", 1009
+    MENUITEM "+", 1010
+    MENUITEM ",", 1011
+    MENUITEM "-", 1012
+    MENUITEM ".", 1013
+    MENUITEM "/", 1014
+    MENUITEM "0", 1015
+    MENUITEM "1", 1016
+    MENUITEM "2", 1017
+    MENUITEM "3", 1018
+    MENUITEM "4", 1019
+    MENUITEM "5", 1020
+    MENUITEM "6", 1021
+    MENUITEM "7", 1022
+    MENUITEM "8", 1023
+    MENUITEM "9", 1024
+    MENUITEM ":", 1025
+    MENUITEM ";", 1026
+    MENUITEM "<", 1027
+    MENUITEM "=", 1028
+    MENUITEM ">", 1029
+    MENUITEM "?", 1030
+    MENUITEM "@", 1031
+    MENUITEM "A", 1032
+    MENUITEM "B", 1033
+    MENUITEM "C", 1034
+    MENUITEM "D", 1035
+    MENUITEM "E", 1036
+    MENUITEM "F", 1037
+    MENUITEM "G", 1038
+    MENUITEM "H", 1039
+    MENUITEM "I", 1040
+    MENUITEM "J", 1041
+    MENUITEM "K", 1042
+    MENUITEM "L", 1043
+    MENUITEM "M", 1044
+    MENUITEM "N", 1045
+    MENUITEM "O", 1046
+    MENUITEM "P", 1047
+    MENUITEM "Q", 1048
+    MENUITEM "R", 1049
+    MENUITEM "S", 1050
+    MENUITEM "T", 1051
+    MENUITEM "U", 1052
+    MENUITEM "V", 1053
+    MENUITEM "W", 1054
+    MENUITEM "X", 1055
+    MENUITEM "Y", 1056
+    MENUITEM "Z", 1057
+    MENUITEM "[", 1058
+    MENUITEM "\\", 1059
+    MENUITEM "]", 1060
+    MENUITEM "^", 1061
+    MENUITEM "_", 1062
+    MENUITEM "`", 1063
+    MENUITEM "a", 1064
+    MENUITEM "b", 1065
+    MENUITEM "c", 1066
+    MENUITEM "d", 1067
+    MENUITEM "e", 1068
+    MENUITEM "f", 1069
+    MENUITEM "g", 1070
+    MENUITEM "h", 1071
+    MENUITEM "i", 1072
+    MENUITEM "j", 1073
+    MENUITEM "k", 1074
+    MENUITEM "l", 1075
+    MENUITEM "m", 1076
+    MENUITEM "n", 1077
+    MENUITEM "o", 1078
+    MENUITEM "p", 1079
+    MENUITEM "q", 1080
+    MENUITEM "r", 1081
+    MENUITEM "s", 1082
+    MENUITEM "t", 1083
+    MENUITEM "u", 1084
+    MENUITEM "v", 1085
+    MENUITEM "w", 1086
+    MENUITEM "x", 1087
+    MENUITEM "y", 1088
+    MENUITEM "z", 1089
+    MENUITEM "{", 1090
+    MENUITEM "|", 1091
+    MENUITEM "}", 1092
+    MENUITEM "~", 1093
+    MENUITEM "画", 1094
+    MENUITEM "面", 1095
+    MENUITEM "フ", 1096
+    MENUITEM "ォ", 1097
+    MENUITEM "ン", 1098
+    MENUITEM "ト", 1099
+    MENUITEM "表", 1100
+    MENUITEM "示", 1101
+    MENUITEM "形", 1102
+    MENUITEM "式", 1103
+    MENUITEM "文", 1104
+    MENUITEM "字", 1105
+    MENUITEM "速", 1106
+    MENUITEM "度", 1107
+    MENUITEM "ボ", 1108
+    MENUITEM "リ", 1109
+    MENUITEM "ュ", 1110
+    MENUITEM "ー", 1111
+    MENUITEM "ム", 1112
+    MENUITEM "選", 1113
+    MENUITEM "択", 1114
+    MENUITEM "肢", 1115
+    MENUITEM "ま", 1116
+    MENUITEM "で", 1117
+    MENUITEM "進", 1118
+    MENUITEM "む", 1119
+    MENUITEM "オ", 1120
+    MENUITEM "モ", 1121
+    MENUITEM "ド", 1122
+    MENUITEM "バ", 1123
+    MENUITEM "ジ", 1124
+    MENUITEM "ョ", 1125
+    MENUITEM "情", 1126
+    MENUITEM "報", 1127
+    MENUITEM "終", 1128
+    MENUITEM "了", 1129
+    MENUITEM "AB", 1130
+    MENUITEM "画面", 1131
+END

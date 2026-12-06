@@ -192,6 +192,8 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             Ok(Reply::Return(HTNOWHERE))
         }
         WM_NCCALCSIZE => nc_calc_size(win, env, at, handle, wparam, lparam),
+        super::menu::WM_UAHINITMENU => Ok(Reply::Return(super::menu::INIT_RESULT)),
+        super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(win, env, at, lparam),
         WM_SETCURSOR => {
             let cursor = win.user.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
@@ -216,26 +218,35 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
 }
 
 /// WM_NCCALCSIZE の既定の処理: `lparam` の (wParam が 1 なら NCCALCSIZE_PARAMS の最初の) 長方形
-/// (ウィンドウの長方形) をクライアントの長方形に縮める。
+/// (ウィンドウの長方形) をクライアントの長方形に縮める。メニューつきのウィンドウは、メニューの行を計るメッセージを送って
+/// 並べてから、メニューの行も除いて縮める ([`super::menu::calc_size`])。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: wParam が 0 と 1 でないか、ウィンドウの様式の枠を測っていなければ `End`
-/// - 後: 無いウィンドウには 0。枠の無いウィンドウは長方形を変えずに 0。枠があれば長方形を枠の幅だけ縮めて書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
+/// - 拒む: wParam が 0 と 1 でないか、メニューつきのウィンドウの wParam 1 か、ウィンドウの様式の枠を測っていなければ `End`
+/// - 後: 無いウィンドウには 0。枠の無いウィンドウは長方形を変えずに 0。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮めて書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 書く途中か、計る DC を作った後で止まる
 fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
     if wparam > 1 {
         return Err(unsupported(API, "wParam が 0 と 1 でない WM_NCCALCSIZE"));
     }
     let Some(window) = win.user.window(hwnd.0) else { return Ok(Reply::Return(0)) };
     let insets = super::frame::window_insets(API, window)?;
-    if insets == (super::frame::Insets { border: 0, top: 0 }) {
+    let menu = window.menu.as_ref().map(|menu| menu.handle);
+    if menu.is_some() && wparam != 0 {
+        return Err(unsupported(API, "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE"));
+    }
+    if menu.is_none() && insets == (super::frame::Insets { border: 0, top: 0 }) {
         return Ok(Reply::Return(0));
     }
     let [left, top, right, bottom] = match words::<4>(win, env, lparam)? {
         Ok(fields) => fields.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    super::frame::write_rect(win, env, at, lparam, insets.client(super::Rect { left, top, right, bottom }), 0)
+    let rect = super::Rect { left, top, right, bottom };
+    if let Some(menu) = menu {
+        return super::menu::calc_size(win, env, at, hwnd, menu, lparam, rect);
+    }
+    super::frame::write_rect(win, env, at, lparam, insets.client(rect), 0)
 }

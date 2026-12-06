@@ -256,7 +256,7 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: [`super::frame::placement`] の拒む様式・位置・大きさ、親・持ち主・メニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 拒む: [`super::frame::placement`] の拒む様式・位置・大きさ、親・持ち主、ポップアップのメニュー・メニューでないハンドル・他のウィンドウのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
 /// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、作成の途中のウィンドウを登録して、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env, win.user — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか手続きが無いと分かって止まる
@@ -265,8 +265,19 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
     const API: &str = "CreateWindowExA";
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, menu, instance, _param] = args;
     let placement = super::frame::placement(style, ex_style, [x, y, cx, cy])?;
-    if parent != 0 || menu != 0 {
-        return Err(unsupported(API, "親・持ち主・メニューの指定"));
+    if parent != 0 {
+        return Err(unsupported(API, "親・持ち主の指定"));
+    }
+    if menu != 0 {
+        if !placement.overlapped {
+            return Err(unsupported(API, "メニューつきのポップアップ"));
+        }
+        if win.user.menus.get(menu).is_none() {
+            return Err(unsupported(API, "メニューでないメニューのハンドル"));
+        }
+        if win.user.windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu)) {
+            return Err(unsupported(API, "他のウィンドウのメニュー"));
+        }
     }
     let atom = match name(win, env, at, API, class_name)? {
         Ok(Ok(text)) => {
@@ -307,6 +318,7 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         drawn: false,
         size_pending: placement.overlapped,
         props: Vec::new(),
+        menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
     };
     win.user.windows.insert(hwnd, window);
     let args = created(args, rect, placement.ex_style);
@@ -324,11 +336,11 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
 /// # 契約
 /// - 前: なし
 /// - 拒む: WM_NCCREATE が 0 か WM_CREATE が -1 を返せば `End`。作成の途中のウィンドウか引数が無いか、MINMAXINFO が 40 バイトか WM_NCCALCSIZE の長方形が 16 バイトでなければ内部の不変条件の違反
-/// - 後: (重なるウィンドウは WM_GETMINMAXINFO の答えの範囲に大きさを収めてから) WM_NCCREATE、WM_NCCALCSIZE、WM_CREATE、(ポップアップだけ) WM_SIZE と WM_MOVE を Windows と同じ順で一つずつ送り、WM_NCCALCSIZE の答えをクライアントの長方形にする。最後のメッセージが戻ればウィンドウを生かし、作成の引数を忘れてハンドルを返す
-/// - 変える: win.user
-/// - 失敗: 変えうる win.user — 大きさか WM_NCCALCSIZE の答えをウィンドウに入れた後で手続きが無いと分かって止まる
+/// - 後: (重なるウィンドウは WM_GETMINMAXINFO の答えの範囲に大きさを収めてから) WM_NCCREATE、WM_NCCALCSIZE、WM_CREATE、(ポップアップだけ) WM_SIZE と WM_MOVE を Windows と同じ順で一つずつ送り、WM_NCCALCSIZE の答えをクライアントの長方形にする。重なるウィンドウは WM_NCCREATE が戻った後で最後のエラーを 0 にする。最後のメッセージが戻ればウィンドウを生かし、作成の引数を忘れてハンドルを返す
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env, win.user — 大きさか WM_NCCALCSIZE の答えをウィンドウに入れた後で手続きが無いと分かるか、最後のエラーを書く途中で止まる
 /// - 順序: (WM_GETMINMAXINFO →) WM_NCCREATE → WM_NCCALCSIZE → WM_CREATE (→ WM_SIZE → WM_MOVE)
-fn create_step(win: &mut Windows, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+fn create_step(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
     let args = *win.user.creating.get(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
     let window = win.user.windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
@@ -345,6 +357,10 @@ fn create_step(win: &mut Windows, hwnd: Hwnd, step: CreateStep, result: u32, con
                 return Err(unsupported(API, "WM_NCCREATE か WM_CREATE が作成を拒む"));
             }
             let rect = window.window.bytes().to_vec();
+            // 重なるウィンドウは WM_NCCREATE の後、WM_NCCALCSIZE の前に最後のエラーが 0 になる (Windows 実機 guest/menu.golden の proc の error)。
+            if window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
+                win.set_last_error(env, thread, WinError::SUCCESS)?;
+            }
             send(win, hwnd, WM_NCCALCSIZE, Arg::Value(0), Arg::Block(rect), next(CreateStep::NcCalcSize))
         }
         CreateStep::NcCalcSize => {
@@ -502,7 +518,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Value(value) => Ok(Reply::Return(value)),
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
-        Then::Create { hwnd, step } => create_step(win, hwnd, step, result, contents),
+        Then::Create { hwnd, step } => create_step(win, env, thread, hwnd, step, result, contents),
         Then::Destroy { hwnd, step, done } => destroy_step(win, env, thread, hwnd, step, done),
         Then::Sequence => super::seq::returned(win, env, thread, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(win, env, thread, retrieve, result),

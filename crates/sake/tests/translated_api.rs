@@ -378,4 +378,10 @@ mod translated_api {
     fn the_oemchar_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::OEMCHAR, sake_testkit::OEMCHAR_EXIT, sake_testkit::OEMCHAR_GOLDEN, CodePage::Western);
     }
+
+    /// 資源のメニューとメニューつきのウィンドウ (1252 の設定)
+    #[test]
+    fn the_menu_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::MENU, sake_testkit::MENU_EXIT, sake_testkit::MENU_GOLDEN, CodePage::Western);
+    }
 }

@@ -26,6 +26,7 @@ pub(crate) mod cursor;
 pub(crate) mod icons;
 pub(crate) mod rescursor;
 pub(crate) mod accel;
+pub(crate) mod menu;
 pub(crate) mod spi;
 pub(crate) mod monitors;
 pub(crate) mod atoms;
@@ -316,6 +317,8 @@ pub struct Window {
     pub size_pending: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
+    /// 作成に渡したメニューと、並べた最上段の項目。
+    pub menu: Option<menu::WindowMenu>,
 }
 
 impl Window {
@@ -442,6 +445,8 @@ pub struct User {
     pub cursors: cursor::Cursors,
     /// 資源から読んだアクセラレータの表。
     pub accels: accel::Accels,
+    /// メニュー。
+    pub menus: menu::Menus,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,
@@ -636,8 +641,8 @@ impl User {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印を消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.dcs, self.desktop, self.queues, self.timers, self.windows
+    /// - 後: ウィンドウを外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) を消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
@@ -653,6 +658,9 @@ impl User {
         }
         self.desktop.forget(hwnd);
         self.dcs.retain(|_, dc| dc.hwnd != hwnd);
+        if let Some(menu) = &window.menu {
+            self.menus.destroy(menu.handle);
+        }
         if let Some(class) = self.classes.get_mut(&window.atom) {
             class.windows = class.windows.saturating_sub(1);
         }
@@ -666,8 +674,8 @@ impl User {
     /// - 前: なし
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.creating, self.dcs, self.desktop, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.classes, self.creating, self.dcs, self.desktop, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.classes, self.creating, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.classes, self.creating, self.dcs, self.desktop, self.menus, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();

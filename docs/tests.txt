@@ -443,6 +443,8 @@ sake::memory memory::an_unplaced_backing_waits_for_its_reclaim
 sake::memory memory::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region
 sake::memory memory::backings_count_what_they_hold
 sake::memory memory::the_fast_path_opens_only_with_the_base_the_executor_gives
+sake::menu menu::any_working_host_matches_windows
+sake::menu menu::the_default_host_matches_windows
 sake::messages messages::taking_follows_the_windows_order
 sake::metricfirst metricfirst::any_working_host_matches_windows
 sake::metricfirst metricfirst::the_default_host_matches_windows
@@ -654,6 +656,7 @@ sake::translated_api translated_api::the_loadex_scenario_translated_matches_wind
 sake::translated_api translated_api::the_loadstr_scenario_translated_matches_windows
 sake::translated_api translated_api::the_lstr_scenario_translated_matches_windows
 sake::translated_api translated_api::the_mbcs_scenario_translated_matches_windows
+sake::translated_api translated_api::the_menu_scenario_translated_matches_windows
 sake::translated_api translated_api::the_metricfirst_scenario_translated_matches_windows
 sake::translated_api translated_api::the_metrics_scenario_translated_matches_windows
 sake::translated_api translated_api::the_mmtimer_scenario_translated_matches_windows

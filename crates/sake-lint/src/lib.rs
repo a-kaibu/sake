@@ -30,6 +30,7 @@ mod reuse;
 mod divisions;
 mod heaps;
 mod accel;
+mod menus;
 mod curdir;
 mod mutexes;
 mod wcflags;

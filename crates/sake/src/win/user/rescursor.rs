@@ -82,6 +82,47 @@ pub(super) fn single(win: &Windows, api: &'static str, module: u32, kind: u16, n
     }
 }
 
+/// 資源を引く関数のモジュール (NULL なら実行ファイル) と名前の引数を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`read_name`] の拒むものなら `End`
+/// - 後: (モジュール、名前) か、名前を読めなかったときの access violation の答え @test(sake::accel accel::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+pub(super) fn resource_key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
+    let module = if module == 0 { win.image_base } else { module };
+    Ok(match read_name(win, env, at, api, name)? {
+        Name::Key(key) => Ok((module, key)),
+        Name::Raise(reply) => Err(reply),
+    })
+}
+
+/// 表の資源 (アクセラレータの表・メニュー) の読む最も大きいバイト数。
+const TABLE_LIMIT: u32 = 0x1_0000;
+
+/// モジュール `module` の種類 `kind`・名前 `name` の表の資源 (言語が一つ) の内容のバイト。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`single`] の拒むもの、[`TABLE_LIMIT`] を超えるか読めない内容なら `End`
+/// - 後: 在れば内容のバイト、無ければ `None` @test(sake::accel accel::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読む途中で止まる
+pub(super) fn table_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Vec<u8>>, End> {
+    let Some(data) = single(win, api, module, kind, name)? else {
+        return Ok(None);
+    };
+    if data.size > TABLE_LIMIT {
+        return Err(unsupported(api, "大きすぎる表の資源"));
+    }
+    let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
+    if env.mem(win.process, |mem| mem.read(Va::new(module.wrapping_add(data.rva)), &mut bytes))?.is_err() {
+        return Err(unsupported(api, "読めない表の資源"));
+    }
+    Ok(Some(bytes))
+}
+
 /// モジュールの資源の内容のバイト。
 ///
 /// # 契約

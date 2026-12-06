@@ -17,7 +17,7 @@ const SHARED: &str = "win.user.accels.loaded.get(&(module, key.clone()))";
 const STRIPPED: &str = "(flags & !LAST).to_le_bytes()";
 
 /// 関数 `name` の本体 (次の `\n}\n` まで)。
-fn body<'a>(text: &'a str, name: &str) -> &'a str {
+pub(crate) fn body<'a>(text: &'a str, name: &str) -> &'a str {
     text.split(&format!("fn {name}(")).nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or("")
 }
 
@@ -25,7 +25,7 @@ fn body<'a>(text: &'a str, name: &str) -> &'a str {
 pub fn accel_shared(repo: &Repo, report: &mut Report) {
     let text = repo.text(ACCEL);
     let load = body(text, "load_accelerators_a");
-    match (load.find(SHARED), load.find("single(")) {
+    match (load.find(SHARED), load.find("table_bytes(")) {
         (Some(shared), Some(read)) if shared < read => {}
         _ => report.add(ACCEL, 1, "load_accelerators_a が資源を読む前に共有の表 (accels.loaded) を引いていない (実機は同じ表に同じハンドルを返す)"),
     }

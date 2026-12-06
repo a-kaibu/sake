@@ -86,3 +86,8 @@ OemToCharBuffA@12
 CharToOemBuffA@12
 LoadAcceleratorsA@8
 CopyAcceleratorTableA@12
+LoadMenuA@8
+GetMenuItemCount@4
+GetSubMenu@8
+GetMenuItemID@8
+GetMenuItemRect@16

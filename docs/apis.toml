@@ -420,7 +420,10 @@ unsupported = [
     "隠れたポップアップ以外の様式",
     "題名の欄・システムメニュー・最小化のボタン以外の様式の重なるウィンドウ",
     "拡張の様式",
-    "親・持ち主・メニューの指定",
+    "親・持ち主の指定",
+    "メニューつきのポップアップ",
+    "メニューでないメニューのハンドル",
+    "他のウィンドウのメニュー",
     "CW_USEDEFAULT の大きさ",
     "位置の片方だけの CW_USEDEFAULT",
     "ポップアップの CW_USEDEFAULT の位置",
@@ -450,7 +453,7 @@ verified = ["window.golden: iswindow"]
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+contract = "WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
     "上に挙げていない WM_USER より下のメッセージ",
     "資源の番号の題名",
@@ -465,8 +468,20 @@ unsupported = [
     "測っていない様式の枠",
     "測っていない拡張の様式の枠",
     "WS_BORDER か WS_DLGFRAME の片方だけの枠",
+    "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE",
+    "幅を測っていない文字",
+    "壊したメニュー",
+    "項目の無いメニュー",
+    "一つで行に収まらない項目",
+    "多すぎる項目",
+    "計る途中で壊したウィンドウ",
+    "計る途中で外したメニュー",
+    "メニューでない UAHMEASUREMENUITEM",
+    "範囲の外の UAHMEASUREMENUITEM",
+    "既定の処理と違う答えを返す手続き",
+    "手続きが既定の処理と違えた UAHMEASUREMENUITEM",
 ]
-verified = ["window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext"]
+verified = ["menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext"]
 
 [[api]]
 module = "user32"
@@ -2242,9 +2257,9 @@ verified = ["frame.golden: sdl, placed, client.gone"]
 module = "user32"
 name = "GetMenu"
 args = 1
-contract = "メニューを持つウィンドウは作れないので、あるウィンドウには 0 (最後のエラーは変えない)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "あるウィンドウには作成に渡したメニュー (無ければ 0。最後のエラーは変えない)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
-verified = ["sdlwindow.golden: menu, menu.gone"]
+verified = ["sdlwindow.golden: menu, menu.gone", "menu.golden: nscripter.get_menu_same, bar.get_menu_same, plain.get_menu_same"]
 
 [[api]]
 module = "user32"
@@ -2906,7 +2921,7 @@ module = "user32"
 name = "LoadAcceleratorsA"
 args = 2
 contract = "モジュールが NULL なら実行ファイル。資源のアクセラレータの表を名前 (大文字と小文字を区別しない) か番号で引き、(モジュール, 名前) ごとに一つの共有のハンドルを返す (何度読んでも同じ)。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
-unsupported = ["ASCII でないか # で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎるアクセラレータの表の資源", "読めないアクセラレータの表の資源", "尽きたアクセラレータの表のハンドル"]
+unsupported = ["ASCII でないか # で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎる表の資源", "読めない表の資源", "尽きたアクセラレータの表のハンドル"]
 verified = ["accel.golden: load.named, load.named.again, load.lower, load.null_module, load.id, load.missing, load.missing_id"]
 
 [[api]]
@@ -2916,3 +2931,43 @@ args = 3
 contract = "入れ物が NULL (数 0) なら行の数を返す。他は min(数, 行の数) の行を ACCEL (fVirt は表の終わりの印 0x80 を除く。fVirt の後の詰め物は書かない) で書いてその数を返す。最後のエラーは変えない。"
 unsupported = ["読み込んだアクセラレータの表でないハンドル", "行の数", "NULL の入れ物と 0 でない数", "入れ物と 0 以下の数", "書けない入れ物"]
 verified = ["accel.golden: named.query.count, named.all.count, named.all.row, named.two.count, named.two.row, id.all.count, id.all.row"]
+
+[[api]]
+module = "user32"
+name = "LoadMenuA"
+args = 2
+contract = "モジュールが NULL なら実行ファイル。資源のメニュー (版 0 の形) を名前 (大文字と小文字を区別しない) か番号で引き、読むたびに新しいメニュー (サブメニューも新しく) を作ってハンドルを返す。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
+unsupported = ["ASCII でないか # で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "大きすぎる表の資源", "読めない表の資源", "拡張の形のメニューの資源", "壊れたメニューの資源", "深すぎるサブメニューの入れ子", "測っていないメニューの項目の印", "名前の空のメニューの項目 (区切り)", "尽きたメニューのハンドル"]
+verified = ["menu.golden: load.named, load.lower, load.null_module, load.missing, load.number, top.count, top.item, bar.count, bar.item"]
+
+[[api]]
+module = "user32"
+name = "GetMenuItemCount"
+args = 1
+contract = "メニューの項目の数 (最後のエラーは変えない)。メニューでないハンドル (壊したメニューも) は -1 と ERROR_INVALID_MENU_HANDLE。"
+unsupported = []
+verified = ["menu.golden: top.count, sub.count, bad.count, nscripter.destroy, destroyed.sub"]
+
+[[api]]
+module = "user32"
+name = "GetSubMenu"
+args = 2
+contract = "その位置の項目がサブメニューならそのハンドル。サブメニューでない項目と範囲の外 (負も) は NULL (最後のエラーは変えない)。メニューでないハンドルは NULL と ERROR_INVALID_MENU_HANDLE。"
+unsupported = []
+verified = ["menu.golden: top.item, sub.item, bad.sub, negative.sub"]
+
+[[api]]
+module = "user32"
+name = "GetMenuItemID"
+args = 2
+contract = "その位置の項目の番号。サブメニューの項目は -1 (最後のエラーは変えない)、範囲の外は -1 と ERROR_INVALID_PARAMETER。メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。"
+unsupported = ["負の位置"]
+verified = ["menu.golden: top.item, sub.item, bad.id"]
+
+[[api]]
+module = "user32"
+name = "GetMenuItemRect"
+args = 4
+contract = "ウィンドウのメニューの行の最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。"
+unsupported = ["無いウィンドウ", "ウィンドウのメニューの行でないメニュー", "まだ並べていないメニューの行", "範囲の外の項目"]
+verified = ["menu.golden: nscripter.item, bar.item, chars.item, wrap.cx"]

@@ -13,7 +13,7 @@
 use std::fmt::Write as _;
 
 /// `0x` で始まる 16 進の 32 ビット。
-fn word(text: &str) -> Result<u32, String> {
+pub fn word(text: &str) -> Result<u32, String> {
     let digits = text.strip_prefix("0x").ok_or_else(|| format!("0x で始まらない: {text}"))?;
     u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
 }

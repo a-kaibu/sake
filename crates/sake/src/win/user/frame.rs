@@ -489,12 +489,12 @@ pub(super) fn write_point(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, p
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
-/// - 後: メニューを持つウィンドウは作れないので、あるウィンドウには 0 (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0
+/// - 後: あるウィンドウには作成に渡したメニュー (無ければ 0。最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     match window_or_fail(win, env, at, hwnd, 0)? {
-        Ok(_) => Ok(Reply::Return(0)),
+        Ok(_) => Ok(Reply::Return(win.user.window(hwnd).and_then(|window| window.menu.as_ref()).map_or(0, |menu| menu.handle))),
         Err(reply) => Ok(reply),
     }
 }

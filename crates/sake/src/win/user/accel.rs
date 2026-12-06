@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use super::rescursor::{Name, read_name, single};
+use super::rescursor::{resource_key, table_bytes};
 use crate::end::End;
 use crate::guest::Va;
 use crate::pe::Key;
@@ -29,8 +29,6 @@ const RESOURCE_ROW: usize = 8;
 const ACCEL_ROW_U32: u32 = 6;
 /// 表の終わりの印 (資源の最後の行の fVirt)。
 const LAST: u16 = 0x80;
-/// 読む資源の最も大きいバイト数。
-const RESOURCE_LIMIT: u32 = 0x1_0000;
 /// 最初のハンドル (ウィンドウ・アイコン・カーソルの並びと重ならない奇数)。
 const FIRST_ACCEL: u32 = 0x0005_0003;
 /// ハンドルの間隔。
@@ -117,30 +115,22 @@ fn parse(bytes: &[u8]) -> Result<Vec<Row>, End> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: [`read_name`]・[`single`]・[`parse`] の拒むもの、大きすぎるか読めない資源、ハンドルが尽きれば `End`
+/// - 拒む: [`resource_key`]・[`table_bytes`]・[`parse`] の拒むもの、ハンドルが尽きれば `End`
 /// - 後: モジュールが NULL なら実行ファイル。在る表は (モジュール, 名前) ごとの共有のハンドルを返し、最後のエラーは変えない。無い表は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::accel accel::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 名前と内容を読むか最後のエラーを書く途中で止まる
-fn load_accelerators_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name]: [u32; 2]) -> Result<Reply, End> {
+fn load_accelerators_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "LoadAcceleratorsA";
-    let module = if module == 0 { win.image_base } else { module };
-    let key = match read_name(win, env, at, API, name)? {
-        Name::Key(key) => key,
-        Name::Raise(reply) => return Ok(reply),
+    let (module, key) = match resource_key(win, env, at, API, args)? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
     };
     if let Some(handle) = win.user.accels.loaded.get(&(module, key.clone())).copied() {
         return Ok(Reply::Return(handle));
     }
-    let Some(data) = single(win, API, module, RT_ACCELERATOR, &key)? else {
+    let Some(bytes) = table_bytes(win, env, API, module, RT_ACCELERATOR, &key)? else {
         return win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0);
     };
-    if data.size > RESOURCE_LIMIT {
-        return Err(unsupported(API, "大きすぎるアクセラレータの表の資源"));
-    }
-    let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if env.mem(win.process, |mem| mem.read(Va::new(module.wrapping_add(data.rva)), &mut bytes))?.is_err() {
-        return Err(unsupported(API, "読めないアクセラレータの表の資源"));
-    }
     let rows = parse(&bytes)?;
     let handle = win.user.accels.insert(module, key, rows).ok_or(unsupported(API, "尽きたアクセラレータの表のハンドル"))?;
     Ok(Reply::Return(handle))
