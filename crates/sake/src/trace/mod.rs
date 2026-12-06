@@ -30,11 +30,11 @@ use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::end::End;
-use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, OpenHow, Opened, StorageError, Stream, Transfer};
+use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, OpenHow, Opened, Ready, StorageError, Stream, Transfer};
 use crate::run::{CodePage, Executor, Options, Outcome, Program, Speakers, run_program};
 
 /// 記録の形式の版。
-pub const FORMAT: &str = "sake-trace 3";
+pub const FORMAT: &str = "sake-trace 4";
 
 /// 依存している kome の revision。sake-lint の kome-pinned が、ワークスペースの指定と同じで
 /// あることを確かめる。
@@ -143,7 +143,12 @@ pub enum Event {
     /// [`crate::host::Storage::next_ready`]。
     NextReady {
         /// 応答。
-        at: Option<Instant>,
+        ready: Ready,
+    },
+    /// [`crate::host::Storage::await_ready`]。
+    Await {
+        /// 待つ限り。
+        until: Option<Instant>,
     },
     /// [`crate::host::Clock::now`]。
     Now {

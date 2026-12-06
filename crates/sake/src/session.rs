@@ -53,11 +53,23 @@ pub enum Pause {
     Budget,
     /// 取り出されていない出力が [`Flow::outputs`] だけ溜まった。取り出すまで実行は進まない。
     Backlog,
-    /// 実行できるスレッドが無い ([`Wait::Return`])。次の出来事の時刻 (分からなければ `None`)。
+    /// 実行できるスレッドが無い ([`Wait::Return`])。次の出来事の時刻 (分からなければ `None`) か、
+    /// 終端の時刻の分からない要求の終端 ([`Requests::Unannounced`]) の早い方で進め直す。
     Idle {
         /// 次の出来事の時刻。
         until: Option<Instant>,
+        /// 終端の時刻の分からない要求があるか (あれば [`crate::host::Storage::await_ready`] で待てる)。
+        host: Requests,
     },
+}
+
+/// 実行が止まって待つときの、ホストの要求の様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Requests {
+    /// 終端の時刻の分からない要求は無い (待つ出来事は時刻か入力だけ)。
+    Settled,
+    /// 終端の時刻の分からない要求がある。終端すれば実行を進め直せる。
+    Unannounced,
 }
 
 /// 入出力の列の上限 (背圧)。

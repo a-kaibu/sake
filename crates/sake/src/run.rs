@@ -14,7 +14,7 @@ use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, End, Exception, Unsupported, Violation};
-use crate::host::{Host, InputEvent, Output};
+use crate::host::{Host, InputEvent, Output, Ready};
 use crate::mem::{Backings, Reclaimed, UnknownBacking};
 use crate::pe;
 use crate::win::error::{
@@ -36,14 +36,19 @@ mod sample;
 pub use executor::{Executor, Metered, Reference};
 pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, Options, Outcome, Program, Speakers, CodePage};
 use flight::InFlight;
-use crate::session::{Pause, Slice, Wait};
+use crate::session::{Pause, Requests, Slice, Wait};
 
 /// 次の出来事を待った結果。
 enum Idle {
     /// 時計を進めた。
     Advanced,
-    /// 待たずに返す。次の出来事の時刻 (分からなければ `None`)。
-    Until(Option<Instant>),
+    /// 待たずに返す。
+    Until {
+        /// 次の出来事の時刻 (分からなければ `None`)。
+        at: Option<Instant>,
+        /// 終端の時刻の分からない要求があるか。
+        host: Requests,
+    },
     /// 待つ出来事が無い。
     Nothing,
 }
@@ -496,9 +501,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 Some(permit) => left = left.saturating_sub(self.slice(win, permit)?),
                 None => match self.idled(slice.wait)? {
                     Idle::Advanced => {}
-                    Idle::Until(until) => {
+                    Idle::Until { at, host } => {
                         self.returned_idle = true;
-                        return Ok(Next::Paused(Pause::Idle { until }));
+                        return Ok(Next::Paused(Pause::Idle { until: at, host }));
                     }
                     Idle::Nothing => return Ok(Next::Ended(End::Hung)),
                 },
@@ -649,25 +654,37 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         serviced.map(|()| steps)
     }
 
-    /// 実行できるスレッドが無い。次の出来事の時刻まで時計を進める。`wait` が [`Wait::Return`]
+    /// 実行できるスレッドが無い。次の出来事の時刻まで時計を進める。終端の時刻の分からない要求があれば、
+    /// 眠るならその終端か次の出来事の時刻まで待ち、返すならそれを伝えて返す。`wait` が [`Wait::Return`]
     /// でその時刻がまだ来ていなければ、待たずに返す。
     ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: kome の失敗なら `End`
-    /// - 後: 次の出来事の時刻が無ければ (眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定でまだ来ていなければその時刻を返す。他はその時刻まで眠って時刻を進める
+    /// - 後: 次の出来事の時刻も終端の時刻の分からない要求も無ければ、(眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定で、時刻がまだ来ていないか時刻の分からない要求があれば、その時刻と要求の有無を返す @test(unannounced_completions_give_the_same_run_without_idle_waits)。眠る指定で時刻の分からない要求があれば、その終端か次の出来事の時刻まで待って時刻を進める @test(unannounced_completions_give_the_same_run_without_idle_waits)。他はその時刻まで眠って時刻を進める
     /// - 変える: self.executor, self.host, self.kernel
     /// - 失敗: 変えうる self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn idle(&mut self, wait: Wait) -> Result<Idle, End> {
         let queued = self.inputs.front().map(|(at, _)| *at);
-        let candidates = [self.kernel.next_deadline(), self.host.next_ready(), self.host.next_input(), queued];
+        let (ready, pending) = match self.host.next_ready() {
+            Ready::Idle => (None, false),
+            Ready::Pending => (None, true),
+            Ready::At(at) => (Some(at), false),
+        };
+        let candidates = [self.kernel.next_deadline(), ready, self.host.next_input(), queued];
         let next = candidates.into_iter().flatten().min();
-        match (wait, next) {
-            (Wait::Sleep, None) => Ok(Idle::Nothing),
+        match (wait, next, pending) {
+            (Wait::Sleep, None, false) => Ok(Idle::Nothing),
             // 接続した側は、後から入力を渡せる。
-            (Wait::Return, None) => Ok(Idle::Until(None)),
-            (Wait::Return, Some(next)) if next > self.host.now() => Ok(Idle::Until(Some(next))),
-            (Wait::Sleep | Wait::Return, Some(next)) => {
+            (Wait::Return, None, false) => Ok(Idle::Until { at: None, host: Requests::Settled }),
+            (Wait::Return, Some(next), _) if next > self.host.now() => Ok(Idle::Until { at: Some(next), host: if pending { Requests::Unannounced } else { Requests::Settled } }),
+            (Wait::Return, None, true) => Ok(Idle::Until { at: None, host: Requests::Unannounced }),
+            (Wait::Sleep, until, true) => {
+                self.host.await_ready(until);
+                self.advance()?;
+                Ok(Idle::Advanced)
+            }
+            (Wait::Sleep, Some(next), false) | (Wait::Return, Some(next), _) => {
                 self.host.sleep_until(next);
                 self.advance()?;
                 Ok(Idle::Advanced)

@@ -241,7 +241,7 @@ pub const RULES: &[Rule] = &[
         check: jit::translated_sees_all,
         breaks: &[
             |repo| repo.edit(jit::TRANSLATED_RS, |text| text.replace(&["(outcome, host.se", "en())"].concat(), "(outcome, host.seen().stdout)")),
-            |repo| repo.edit(jit::FAKE_RS, |text| text.replace(&["runs: _, r", "an }"].concat(), "..}")),
+            |repo| repo.edit(jit::FAKE_RS, |text| text.replace(&["runs: _, ran, idle_aw", "aits: _ }"].concat(), "..}")),
         ],
     },
     Rule {
@@ -274,6 +274,7 @@ pub const RULES: &[Rule] = &[
     crate::outputs::RULE,
     crate::owned::RULE,
     crate::rewrites::RULE,
+    crate::ready::RULE,
     crate::payload::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,

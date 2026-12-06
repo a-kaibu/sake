@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
-use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 use crate::imports;
 
@@ -119,8 +119,17 @@ impl Storage for JsHost {
         self.finished.pop_front()
     }
 
-    fn next_ready(&mut self) -> Option<Instant> {
-        if self.finished.is_empty() { None } else { Some(Instant::ZERO) }
+    fn next_ready(&mut self) -> Ready {
+        // 要求は受けた時点で終端しているので、時刻の分からない要求は無い。
+        if self.finished.is_empty() { Ready::Idle } else { Ready::At(Instant::ZERO) }
+    }
+
+    fn await_ready(&mut self, until: Option<Instant>) {
+        if self.finished.is_empty()
+            && let Some(until) = until
+        {
+            imports::sleep_until(until.nanos());
+        }
     }
 }
 

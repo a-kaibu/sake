@@ -3,7 +3,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 
-use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, OpenHow, Opened, Screen, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Screen, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
 
 impl<T: Storage + ?Sized> Storage for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
@@ -30,8 +30,12 @@ impl<T: Storage + ?Sized> Storage for &mut T {
         (**self).poll(now)
     }
 
-    fn next_ready(&mut self) -> Option<Instant> {
+    fn next_ready(&mut self) -> Ready {
         (**self).next_ready()
+    }
+
+    fn await_ready(&mut self, until: Option<Instant>) {
+        (**self).await_ready(until);
     }
 }
 

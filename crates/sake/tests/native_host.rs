@@ -16,7 +16,7 @@ mod native_host {
     use super::storage::creates;
     use sake::host::native::{NativeHost, millis};
     use sake::host::fake::{Behavior, FakeHost};
-    use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Storage, StorageError};
+    use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Ready, Storage, StorageError};
 
     /// 試験ごとの空のディレクトリ (落とすと消える)。中に `Data.TXT` (4 バイト) と `sub/` を置く。
     fn fresh() -> Scratch {
@@ -79,7 +79,7 @@ mod native_host {
         let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };
         let tokens: BTreeSet<u64> = (0..5).map(|_| host.open(&HostPath::new(vec!["data.txt".to_owned()]), how).unwrap().file.0).collect();
         assert_eq!(tokens.len(), 5);
-        assert_eq!(host.next_ready(), None, "要求が無ければ終端も無い");
+        assert_eq!(host.next_ready(), Ready::Idle, "要求が無ければ終端も無い");
         assert_eq!(host.poll(kome::Instant::ZERO), None);
         let runs: BTreeSet<u64> = (0..5).map(|_| host.begin().get()).collect();
         assert_eq!(runs.len(), 5);
@@ -89,6 +89,17 @@ mod native_host {
         assert!(host.now().nanos() >= before.nanos().saturating_add(1_000_000), "眠った分だけ時刻が進む");
         assert_eq!(millis(3).nanos(), 3_000_000);
     }
+    /// 要求が無ければ、終端を待つ口は限りまで眠る (要求は受けた時点で終端するので、他に待つものは無い)。
+    #[test]
+    fn a_native_wait_without_requests_sleeps_until_the_limit() {
+        let dir = fresh();
+        let mut host = NativeHost::new(dir.path().to_path_buf());
+        let before = host.now();
+        host.await_ready(Some(kome::Instant::from_nanos(before.nanos().saturating_add(2_000_000))));
+        assert!(host.now().nanos() >= before.nanos().saturating_add(2_000_000), "限りまで眠る");
+        assert_eq!(host.next_ready(), Ready::Idle);
+    }
+
     /// 変更の試験で使う名前 (大文字と小文字だけ違う名前、入れ子、ファイルの下、無いディレクトリの下を含む)。
     const NAMES: [&str; 9] = ["a", "A", "a/b", "A/b/c", "Data.TXT", "data.txt/x", "sub", "sub/f", "none/x"];
 

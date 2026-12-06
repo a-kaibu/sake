@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, Polled, SoundKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -185,14 +185,20 @@ impl Storage for Replayer {
 
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 次の記録が`NextReady` でないか、記録の答えが無ければ `None` (前者は食い違いを覚える)
-    /// - 後: 次の記録が`NextReady` なら位置を進め、記録した時刻を返す @test(any_recorded_run_replays_the_same)
+    /// - 後: 次の記録が`NextReady` なら位置を進め、記録した答えを返す @test(any_recorded_run_replays_the_same)。違えば食い違いを覚えて `Idle` を返す @test(a_removed_event_is_found)
     /// - 変える: self.at, self.divergence
-    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
-    fn next_ready(&mut self) -> Option<Instant> {
+    fn next_ready(&mut self) -> Ready {
         let event = self.take(|| "next_ready".to_owned(), |event| matches!(event, Event::NextReady { .. }));
-        let Some(Event::NextReady { at }) = event else { return None };
-        at
+        let Some(Event::NextReady { ready }) = event else { return Ready::Idle };
+        ready
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 次の記録が同じ限りの `Await` なら位置を進める。違えば食い違いを覚える @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
+    fn await_ready(&mut self, until: Option<Instant>) {
+        self.take(|| format!("await_ready {until:?}"), |event| matches!(event, Event::Await { until: u } if *u == until));
     }
 }
 

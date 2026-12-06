@@ -375,6 +375,7 @@ sake::mutex mutex::any_working_host_matches_windows
 sake::mutex mutex::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
+sake::native_host native_host::a_native_wait_without_requests_sleeps_until_the_limit
 sake::native_host native_host::directory_changes_agree_between_the_native_and_fake_hosts
 sake::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
 sake::native_host native_host::opening_follows_the_create_rules
@@ -429,6 +430,7 @@ sake::session session::session_inputs_match_host_inputs
 sake::session session::the_gui_scenario_through_a_session_matches_windows
 sake::session session::the_headless_scenario_through_a_session_matches_windows
 sake::session session::the_input_scenario_through_a_session_matches_windows
+sake::session session::unannounced_completions_give_the_same_run_without_idle_waits
 sake::session session::zero_slices_run_nothing
 sake::signal signal::any_working_host_matches_windows
 sake::signal signal::the_default_host_matches_windows

@@ -22,11 +22,11 @@ mod session {
     use proptest::prelude::*;
     use super::gui_events::event;
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
-    use sake::host::{Clock, InputEvent, Output};
+    use sake::host::fake::{Behavior, FakeHost, Timing};
+    use sake::host::{Clock, InputEvent, Output, Storage};
     use sake::run::{Executor, Library, Options, Outcome, Program, Reference, Speakers, run, run_program};
-    use sake::session::{Advanced, Ended, Flow, Pause, Refused, Session, Slice, Started, Wait};
-    use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
+    use sake::session::{Advanced, Ended, Flow, Pause, Refused, Requests, Session, Slice, Started, Wait};
+    use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
     use sake_wasmi::{Instance, Wasmi};
@@ -79,9 +79,11 @@ mod session {
                 }
                 Advanced::Paused(mut session, pause) => {
                     match pause {
-                        Pause::Idle { until: Some(at) } => session.host_mut().sleep_until(at),
+                        // 終端の時刻の分からない要求: その終端か次の出来事の時刻まで待つ。
+                        Pause::Idle { until, host: Requests::Unannounced } => session.host_mut().await_ready(until),
+                        Pause::Idle { until: Some(at), host: Requests::Settled } => session.host_mut().sleep_until(at),
                         // 待つ出来事が無い: run なら Hung で終わる。
-                        Pause::Idle { until: None } => {
+                        Pause::Idle { until: None, host: Requests::Settled } => {
                             let mut ended = session.cancel();
                             ended.outcome.end = End::Hung;
                             taken.append(&mut ended.outputs);
@@ -233,6 +235,31 @@ mod session {
                 };
                 prop_assert_eq!(&ended.outcome, &outcome);
                 prop_assert_eq!(ended.host.stdout(), expected.stdout());
+                same_outputs(&taken, &expected);
+            }
+        }
+
+        /// 終端の時刻を前もって答えないホスト (非同期の読み出しの実ホスト) でも、どう区切っても、眠っても返しても、
+        /// 時刻を答えるホストの run と同じ実行 (終わり方・命令の数・時刻・出力) になり、時計を進めずに要求も
+        /// 終端しない待ち (空回り) は一度も無い。止まったと取り違えることも、回り続けることも無い。
+        #[test]
+        fn unannounced_completions_give_the_same_run_without_idle_waits(slices in slicing(), wait in prop_oneof![Just(Wait::Sleep), Just(Wait::Return)], latency in 1u64..20_000_000, translated in any::<bool>()) {
+            let announced = Behavior { latency: Duration::from_nanos(latency), ..Behavior::default() };
+            let unannounced = Behavior { timing: Timing::Unannounced, ..announced };
+            // EXIT_DURING_READ は、読み出しを待つ間に 10 ms の待ちが切れる (時刻の分からない要求より先の期限)。
+            for exe in [HEADLESS, GUI, EXIT_DURING_READ] {
+                let (outcome, expected) = reference(exe, host(announced), Options::default());
+                let (direct, direct_host) = reference(exe, host(unannounced), Options::default());
+                prop_assert_eq!(&direct, &outcome);
+                prop_assert_eq!(direct_host.idle_awaits(), 0);
+                let (ended, taken) = if translated {
+                    drive(start_with(jit(), exe, host(unannounced), Options::default(), Flow::default()), &slices, wait)
+                } else {
+                    drive(start(exe, host(unannounced), Options::default(), Flow::default()), &slices, wait)
+                };
+                prop_assert_eq!(&ended.outcome, &outcome);
+                prop_assert_eq!(ended.host.stdout(), expected.stdout());
+                prop_assert_eq!(ended.host.idle_awaits(), 0);
                 same_outputs(&taken, &expected);
             }
         }
