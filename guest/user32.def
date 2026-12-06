@@ -75,3 +75,8 @@ SetPropA@12
 GetPropA@8
 RemovePropA@8
 SystemParametersInfoA@16
+EnumDisplayMonitors@16
+GetMonitorInfoA@8
+MonitorFromPoint@12
+MonitorFromRect@8
+MonitorFromWindow@8

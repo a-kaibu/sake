@@ -837,3 +837,10 @@ pub const SPIFIRST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/spifirst.e
 pub const SPIFIRST_GOLDEN: &[u8] = include_bytes!("../../../guest/spifirst.golden");
 /// `guest/spifirst.c` の終了コード。
 pub const SPIFIRST_EXIT: u32 = 42;
+
+/// 画面 (モニター) のゲスト (`guest/monitors.c`)。
+pub const MONITORS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/monitors.exe"));
+/// `guest/monitors.c` を Windows 実機で動かしたときの標準出力。
+pub const MONITORS_GOLDEN: &[u8] = include_bytes!("../../../guest/monitors.golden");
+/// `guest/monitors.c` の終了コード。
+pub const MONITORS_EXIT: u32 = 42;
