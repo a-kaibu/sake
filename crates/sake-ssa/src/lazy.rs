@@ -1,0 +1,44 @@
+//! 遅延したフラグを作る式: 状態に置いた演算と引数 ([`LazyOp`]) から EFLAGS を作るブロック。
+//!
+//! 持ち上げと同じ式 (Builder の add・sub・logic) で作るので、意味は一つしかない。最適化の段は、
+//! 遅延したフラグを読む所で使う Wasm の関数をこのブロックから作る (sake-wasm の chain)。式が
+//! [`LazyOp::apply`] (参照実行器の alu) と同じ値になることは試験が確かめる。
+
+use alloc::vec::Vec;
+
+use sake_cpu::Reg;
+use sake_cpu::inst::Atomicity;
+
+use crate::build::Builder;
+use crate::ir::{Block, Input, LazyKind, LazyOp, Node, State, Step, Stop};
+
+/// 引数 `a` を置くレジスタ。
+pub const A: Reg = Reg::Eax;
+/// 引数 `b` を置くレジスタ。
+pub const B: Reg = Reg::Ecx;
+
+/// 演算 `op` の EFLAGS を作るブロック: 入口の EAX が `a`、ECX が `b`、EFLAGS が前の EFLAGS で、一つの
+/// statepoint の EFLAGS が `op.apply(a, b, 前の EFLAGS)`。作用は無く、レジスタは変えない。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 入口の EAX・ECX・EFLAGS を a・b・前の EFLAGS として、一つの statepoint の EFLAGS が op.apply と同じ値になる (簡約した) ブロック @test(lazy_flags_match_the_reference_alu)
+#[must_use]
+pub fn materialize(op: LazyOp) -> Block {
+    let mut b = Builder::default();
+    let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
+    let prior = b.push(Node::Input(Input::Flags));
+    let (a, bb) = (regs[0], regs[1]);
+    let zero = b.c(0);
+    let (_, status) = match op.kind {
+        LazyKind::Add => b.add(op.width, a, bb, zero),
+        LazyKind::Sub => b.sub(op.width, a, bb, zero),
+        LazyKind::Logic => b.logic(op.width, a),
+    };
+    let flags = b.with(prior, op.defines(), status);
+    let eip = b.c(0);
+    let after = State { regs, flags, eip };
+    let step = Step { first: 0, end: 0, after, atomicity: Atomicity::Plain, lazy: None };
+    let block = Block { start: 0, end: 0, nodes: b.nodes, effects: Vec::new(), steps: alloc::vec![step], stop: Stop::Branch };
+    crate::simplify::simplify(&block)
+}

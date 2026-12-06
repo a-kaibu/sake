@@ -9,6 +9,7 @@
 mod apis;
 mod arch;
 mod hot;
+mod lazy_flags;
 mod com;
 mod compat;
 mod contract;

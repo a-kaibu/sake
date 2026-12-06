@@ -12,7 +12,7 @@ use sake_cpu::inst::{AddrSize, Alu, Atomicity, Count, MemRef, Op, Place, Seg, Un
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use crate::build::{Builder, Shift3};
-use crate::ir::{Bin, Block, Effect, Input, Node, State, Step, Stop, Value};
+use crate::ir::{Bin, Block, Effect, Input, Lazy, LazyKind, LazyOp, Node, State, Step, Stop, Value};
 use crate::support::{Support, support};
 
 mod control;
@@ -57,7 +57,7 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
     let flags = b.push(Node::Input(Input::Flags));
     let fs = b.push(Node::Input(Input::FsBase));
     let gs = b.push(Node::Input(Input::GsBase));
-    let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new() };
+    let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new(), lazy: None };
     let mut eip = start;
     let stop = loop {
         if lifter.steps.len() >= LIMIT {
@@ -118,6 +118,8 @@ struct Lifter {
     fs: Value,
     gs: Value,
     steps: Vec<Step>,
+    /// 今の EFLAGS (`now.flags`) の遅延した形 (あれば)。
+    lazy: Option<Lazy>,
 }
 
 impl Lifter {
@@ -126,11 +128,11 @@ impl Lifter {
     /// # 契約
     /// - 前: なし
     /// - 後: 命令 `op` を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令なら作った値と作用を全て戻して `false`
-    /// - 変える: self.b, self.now, self.steps
+    /// - 変える: self.b, self.now, self.steps, self.lazy
     fn instruction(&mut self, op: Op, atomicity: Atomicity, next: u32) -> bool {
         let (nodes, effects) = (self.b.nodes.len(), self.b.effects.len());
         let first = u32::try_from(effects).unwrap_or(u32::MAX);
-        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None };
+        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, lazy: None };
         let eip = match support(op) {
             Support::Branch => exec.branch(op, next),
             Support::Body => exec.body(op).then(|| exec.b.c(next)),
@@ -142,12 +144,16 @@ impl Lifter {
             return false;
         };
         let after = exec.next;
+        let written = exec.lazy;
         if let Some((width, addr, value)) = exec.store {
             self.b.effects.push(Effect::Store { width, addr, value });
         }
         let end = u32::try_from(self.b.effects.len()).unwrap_or(u32::MAX);
+        // EFLAGS を変えない命令は前の遅延した形を引き継ぐ。変えた命令は、最後に入れた値が遅延した形のときだけ
+        // その形を持つ (他の式で入れ直したら持たない)。
+        self.lazy = if after.flags == self.now.flags { self.lazy } else { written.filter(|(_, flags)| *flags == after.flags).map(|(lazy, _)| lazy) };
         self.now = after;
-        self.steps.push(Step { first, end, after: State { regs: after.regs, flags: after.flags, eip }, atomicity });
+        self.steps.push(Step { first, end, after: State { regs: after.regs, flags: after.flags, eip }, atomicity, lazy: self.lazy });
         true
     }
 }
@@ -160,6 +166,8 @@ struct Exec<'a> {
     fs: Value,
     gs: Value,
     store: Option<(Width, Value, Value)>,
+    /// 最後に遅延した形で入れた EFLAGS と、その値。
+    lazy: Option<(Lazy, Value)>,
 }
 
 
@@ -304,6 +312,21 @@ impl Exec<'_> {
         self.next.flags = self.b.with(self.next.flags, mask, value);
     }
 
+    /// STATUS のフラグを `value` にし、その EFLAGS が遅延した形 `op` (引数 `a`・`b`) でも表せることを覚える。
+    /// `value` は `op` の参照実行器の alu と同じ式で作った値 (試験 lazy_flags_describe_the_statepoints が確かめる)。
+    ///
+    /// # 契約
+    /// - 前: `value` は `op` の a・b の状態フラグの式 (Builder の add・sub・logic) @caller
+    /// - 後: 命令の後の EFLAGS の op.defines() のビットを `value` にし、遅延した形を覚える @test(lazy_flags_describe_the_statepoints)
+    /// - 変える: self.b, self.lazy, self.next
+    fn status_lazy(&mut self, op: LazyOp, a: Value, b: Value, value: Value) {
+        // 演算が決めるビットは apply が作り直すので、前の EFLAGS はそのビットを落とした値にする (簡約が前の
+        // 演算のフラグの式から決めないビットだけを残す: INC・DEC の前の ADD なら CF だけ)。
+        let prior = self.b.bin_c(Bin::And, self.next.flags, !op.defines());
+        self.status(op.defines(), value);
+        self.lazy = Some((Lazy { op, a, b, prior }, self.next.flags));
+    }
+
     /// # 契約
     /// - 前: なし
     /// - 後: 命令の前の CF (0 か 1)
@@ -345,21 +368,34 @@ impl Exec<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 参照実行器と同じ二項演算 `op`: STATUS のフラグを入れ、CMP 以外は結果を `dst` へ書く @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store
+    /// - 変える: self.b, self.next, self.store, self.lazy
     fn alu(&mut self, op: Alu, width: Width, dst: Place, src: Operand) {
         let a = self.read(width, dst);
         let b = self.operand(width, src);
         let zero = self.b.c(0);
-        let (result, flags) = match op {
-            Alu::Add => self.b.add(width, a, b, zero),
+        let lazy = |kind| LazyOp { kind, width, keeps_carry: false };
+        let result = match op {
+            Alu::Add => {
+                let (result, flags) = self.b.add(width, a, b, zero);
+                self.status_lazy(lazy(LazyKind::Add), a, b, flags);
+                result
+            }
             Alu::Adc => {
                 let carry = self.carry();
-                self.b.add(width, a, b, carry)
+                let (result, flags) = self.b.add(width, a, b, carry);
+                self.status(Flags::STATUS, flags);
+                result
             }
-            Alu::Sub | Alu::Cmp => self.b.sub(width, a, b, zero),
+            Alu::Sub | Alu::Cmp => {
+                let (result, flags) = self.b.sub(width, a, b, zero);
+                self.status_lazy(lazy(LazyKind::Sub), a, b, flags);
+                result
+            }
             Alu::Sbb => {
                 let carry = self.carry();
-                self.b.sub(width, a, b, carry)
+                let (result, flags) = self.b.sub(width, a, b, carry);
+                self.status(Flags::STATUS, flags);
+                result
             }
             Alu::And | Alu::Or | Alu::Xor => {
                 let bin = match op {
@@ -368,10 +404,11 @@ impl Exec<'_> {
                     Alu::Xor | Alu::Add | Alu::Adc | Alu::Sub | Alu::Cmp | Alu::Sbb => Bin::Xor,
                 };
                 let raw = self.b.bin(bin, a, b);
-                self.b.logic(width, raw)
+                let (result, flags) = self.b.logic(width, raw);
+                self.status_lazy(lazy(LazyKind::Logic), raw, zero, flags);
+                result
             }
         };
-        self.status(Flags::STATUS, flags);
         match op {
             Alu::Cmp => {}
             Alu::Add | Alu::Or | Alu::Adc | Alu::Sbb | Alu::And | Alu::Sub | Alu::Xor => self.write(width, dst, result),
@@ -381,23 +418,23 @@ impl Exec<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 参照実行器と同じ単項演算 `op` (INC・DEC は CF を変えない、NOT はフラグを変えない) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store
+    /// - 変える: self.b, self.next, self.store, self.lazy
     fn unary(&mut self, op: Unary, width: Width, dst: Place) {
         let a = self.read(width, dst);
         let zero = self.b.c(0);
         let one = self.b.c(1);
         let result = match op {
             Unary::Inc | Unary::Dec => {
-                let (result, flags) = match op {
-                    Unary::Inc => self.b.add(width, a, one, zero),
-                    Unary::Dec | Unary::Not | Unary::Neg => self.b.sub(width, a, one, zero),
+                let (kind, (result, flags)) = match op {
+                    Unary::Inc => (LazyKind::Add, self.b.add(width, a, one, zero)),
+                    Unary::Dec | Unary::Not | Unary::Neg => (LazyKind::Sub, self.b.sub(width, a, one, zero)),
                 };
-                self.status(Flags::STATUS & !Flags::CF, flags);
+                self.status_lazy(LazyOp { kind, width, keeps_carry: true }, a, one, flags);
                 result
             }
             Unary::Neg => {
                 let (result, flags) = self.b.sub(width, zero, a, zero);
-                self.status(Flags::STATUS, flags);
+                self.status_lazy(LazyOp { kind: LazyKind::Sub, width, keeps_carry: false }, zero, a, flags);
                 result
             }
             Unary::Not => {
@@ -447,7 +484,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 分岐でない命令 `op` を写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store
+    /// - 変える: self.b, self.next, self.store, self.lazy
     fn body(&mut self, op: Op) -> bool {
         match op {
             Op::Alu { op, width, dst, src } => self.alu(op, width, dst, src),
@@ -456,7 +493,8 @@ impl Exec<'_> {
                 let b = self.operand(width, b);
                 let raw = self.b.bin(Bin::And, a, b);
                 let (_, flags) = self.b.logic(width, raw);
-                self.status(Flags::STATUS, flags);
+                let zero = self.b.c(0);
+                self.status_lazy(LazyOp { kind: LazyKind::Logic, width, keeps_carry: false }, raw, zero, flags);
             }
             Op::Mov { width, dst, src } => {
                 let value = self.operand(width, src);

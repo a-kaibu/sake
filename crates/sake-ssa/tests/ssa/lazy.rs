@@ -1,0 +1,163 @@
+//! 遅延したフラグの試験。
+
+use sake_cpu::{Cpu, Flags, Reg};
+use sake_harness::{CODE, Rng};
+use sake_ssa::eval::{Refused, eval};
+use sake_ssa::ir::{LazyKind, LazyOp};
+use sake_ssa::lazy::{A, B, materialize};
+use sake_ssa::lift::lift;
+use sake_ssa::simplify::simplify;
+
+use super::harness::case;
+
+#[test]
+fn lazy_codes_round_trip() {
+    for (index, op) in LazyOp::ALL.iter().enumerate() {
+        assert_eq!(op.code(), u32::try_from(index).unwrap() + 1);
+        assert_eq!(LazyOp::from_code(op.code()), Some(*op));
+        // CF を残す演算は偶数の番号 (状態の記憶の番号の下位ビットで見分ける)。
+        assert_eq!(op.code() % 2 == 0, op.keeps_carry, "{op:?}");
+    }
+    assert_eq!(LazyOp::from_code(0), None);
+    assert_eq!(LazyOp::from_code(19), None);
+    let distinct: std::collections::BTreeSet<u32> = LazyOp::ALL.iter().map(|op| op.code()).collect();
+    assert_eq!(distinct.len(), LazyOp::ALL.len());
+}
+
+/// 遅延したフラグを作るブロックの値は、参照実行器の alu (inc・dec・neg・add・sub・logic) と同じ。
+#[test]
+fn lazy_flags_match_the_reference_alu() {
+    let mut rng = Rng::new(7);
+    for op in LazyOp::ALL {
+        let block = materialize(op);
+        assert!(block.effects.is_empty());
+        for round in 0..2000 {
+            let edges = [0u32, 1, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0xFFFF, 0x7FFF_FFFF, 0x8000_0000, u32::MAX];
+            let pick = |rng: &mut Rng| if rng.chance() { edges[usize::try_from(rng.below(11)).unwrap()] } else { rng.word() };
+            let (a, b) = (pick(&mut rng), pick(&mut rng));
+            let prior = Flags::from_bits(rng.word() & (Flags::STATUS | Flags::DF | Flags::IF)).bits();
+            let mut cpu = Cpu::new(0);
+            cpu.set_reg(A, a);
+            cpu.set_reg(B, b);
+            cpu.flags = Flags::from_bits(prior);
+            let ran = eval(&block, &cpu, &mut sake_harness::Code { base: 0, bytes: &[] }).unwrap();
+            let expected = op.apply(a, b, prior);
+            assert_eq!(ran.cpu.flags.bits(), expected, "{op:?} a={a:#x} b={b:#x} prior={prior:#x} ({round})");
+            // 参照実行器の alu の演算の、決めるビットだけを適用したものと同じ。
+            let width = op.width;
+            let update = match op.kind {
+                LazyKind::Add => sake_cpu::alu::add(width, a, b, false).1,
+                LazyKind::Sub => sake_cpu::alu::sub(width, a, b, false).1,
+                LazyKind::Logic => sake_cpu::alu::logic(width, a).1,
+            };
+            assert_eq!(update.within(op.defines()).apply(Flags::from_bits(prior)).bits(), expected, "{op:?}");
+            // CF を残す足し算・引き算は INC・DEC (b = 1) と同じ。
+            if op.keeps_carry && b == 1 {
+                let named = match op.kind {
+                    LazyKind::Add => Some(sake_cpu::alu::inc(width, a).1),
+                    LazyKind::Sub => Some(sake_cpu::alu::dec(width, a).1),
+                    LazyKind::Logic => None,
+                };
+                if let Some(named) = named {
+                    assert_eq!(named.apply(Flags::from_bits(prior)).bits(), expected, "{op:?} は INC・DEC と同じ");
+                }
+            }
+            assert_eq!(ran.cpu.reg(Reg::Edx), 0, "レジスタは変えない");
+        }
+    }
+}
+
+/// 持ち上げたブロックの多くの命令は遅延したフラグを持ち、壊した遅延したフラグは eval が拒む (差分試験の
+/// 全て (持ち上げ・簡約・重複ロードの削減・最適化の段) が遅延したフラグも確かめる)。
+#[test]
+fn lazy_flags_describe_the_statepoints() {
+    let (mut steps, mut lazy) = (0usize, 0usize);
+    let mut caught = 0usize;
+    for seed in 0..3000u64 {
+        let case = case(seed, 1 + usize::try_from(seed % 16).unwrap());
+        let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
+        steps += block.steps.len();
+        lazy += block.steps.iter().filter(|step| step.lazy.is_some()).count();
+        assert!(eval(&block, &case.cpu, &mut case.ram.clone()).is_ok(), "種 {seed}");
+        // 最初の遅延したフラグの演算を別の演算に変えると、作用で止まらない限り eval が拒む。
+        let Some(at) = block.steps.iter().position(|step| step.lazy.is_some()) else { continue };
+        let mut broken = block.clone();
+        let step = &mut broken.steps[at];
+        let original = step.lazy.unwrap();
+        let other = LazyOp { kind: match original.op.kind { LazyKind::Add => LazyKind::Logic, LazyKind::Sub | LazyKind::Logic => LazyKind::Add }, ..original.op };
+        step.lazy = Some(sake_ssa::ir::Lazy { op: other, ..original });
+        match eval(&broken, &case.cpu, &mut case.ram.clone()) {
+            Err(Refused::Lazy) => caught += 1,
+            // 作用で止まったか、たまたま同じフラグになる値なら通る。
+            Ok(_) => {}
+            Err(other) => panic!("種 {seed}: {other:?}"),
+        }
+    }
+    assert!(lazy * 4 > steps, "遅延したフラグが {lazy}/{steps} の命令にしかない");
+    assert!(caught > 500, "壊した遅延したフラグを {caught} 回しか拒まなかった");
+}
+
+/// 値を入口の状態 (`regs`・`flags`) と読み出しの値 `loads` で計算する。
+fn values(block: &sake_ssa::ir::Block, regs: [u32; 8], flags: u32, loads: &[u32]) -> Vec<u32> {
+    use sake_ssa::ir::{Input, Node};
+    let mut out: Vec<u32> = Vec::with_capacity(block.nodes.len());
+    for node in &block.nodes {
+        let get = |value: sake_ssa::ir::Value| out[value.index()];
+        let value = match *node {
+            Node::Const(k) => k,
+            Node::Input(Input::Reg(reg)) => regs[usize::try_from(reg.number()).unwrap()],
+            Node::Input(Input::Flags) => flags,
+            Node::Input(Input::FsBase) => 0x1234,
+            Node::Input(Input::GsBase) => 0x5678,
+            Node::Load(k) => loads[usize::try_from(k).unwrap()],
+            Node::Bin(op, a, b) => op.apply(get(a), get(b)),
+            Node::Un(op, a) => op.apply(get(a)),
+            Node::Select(c, a, b) => {
+                if get(c) != 0 { get(a) } else { get(b) }
+            }
+        };
+        out.push(value);
+    }
+    out
+}
+
+/// 要るビットの見積もりは健全: 入口の EFLAGS の要らないビットを変えても、作用と状態へ書く値の要るビットは
+/// 変わらない。状態の書き方の三通りも全て現れる。
+#[test]
+fn demanded_bits_cover_every_observed_bit() {
+    use sake_ssa::demand::{ALL, FlagsWrite, demand, flags_write, state_uses};
+    let mut rng = Rng::new(11);
+    let mut writes = [0usize; 3];
+    let mut free = 0usize;
+    for seed in 0..4000u64 {
+        let case = case(seed, 1 + usize::try_from(seed % 16).unwrap());
+        let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
+        let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
+        let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step))).collect();
+        for step in &block.steps {
+            writes[match flags_write(&block, step) {
+                FlagsWrite::Unchanged => 0,
+                FlagsWrite::Lazy(_) => 1,
+                FlagsWrite::Value(_) => 2,
+            }] += 1;
+        }
+        let need = demand(&block, roots.iter().copied());
+        let entry = block.nodes.iter().position(|node| *node == sake_ssa::ir::Node::Input(sake_ssa::ir::Input::Flags));
+        let flags_need = entry.map_or(0, |at| need[at]);
+        if flags_need & Flags::STATUS == 0 {
+            free += 1;
+        }
+        for _ in 0..8 {
+            let regs: [u32; 8] = std::array::from_fn(|_| rng.word());
+            let loads: Vec<u32> = (0..block.effects.len()).map(|_| rng.word()).collect();
+            let flags = rng.word();
+            let other = (flags & flags_need) | (rng.word() & !flags_need);
+            let (one, two) = (values(&block, regs, flags, &loads), values(&block, regs, other, &loads));
+            for (value, bits) in &roots {
+                assert_eq!(one[value.index()] & bits, two[value.index()] & bits, "種 {seed}: 値 {value:?} の要るビット {bits:#x} が入口の要らないビットで変わった");
+            }
+        }
+    }
+    assert!(writes.iter().all(|count| *count > 100), "書き方の内訳 {writes:?}");
+    assert!(free > 500, "入口の状態フラグを要らないブロックが {free} しかない");
+}

@@ -68,9 +68,6 @@ stop Branch, end 0x1005
     LocalGet { local_index: 2 }
     I32Store m0+0
     I32Const { value: 0 }
-    LocalGet { local_index: 10 }
-    I32Store m0+36
-    I32Const { value: 0 }
     I32Const { value: 4096 }
     I32Store m0+32
     I32Const { value: 0 }
@@ -115,32 +112,15 @@ stop Branch, end 0x1005
 >     LocalGet { local_index: 21 }
 >     Select
 >     LocalSet { local_index: 32 }
->     LocalGet { local_index: 32 }
->     I32Const { value: 4096 }
->     I32Eq
->     LocalGet { local_index: 0 }
->     LocalGet { local_index: 1 }
->     I64Const { value: 2 }
->     I64Add
->     I64GtU
->     I32And
->     If { blockty: Empty }
-        LocalGet { local_index: 25 }
-        LocalGet { local_index: 28 }
-        LocalSet { local_index: 10 }
-        LocalSet { local_index: 2 }
-        LocalGet { local_index: 1 }
-        I64Const { value: 2 }
-        I64Add
-        LocalSet { local_index: 1 }
-        Br { relative_depth: 1 }
-      End
 >     I32Const { value: 0 }
 >     LocalGet { local_index: 25 }
 >     I32Store m0+0
 >     I32Const { value: 0 }
 >     LocalGet { local_index: 28 }
 >     I32Store m0+36
+>     I32Const { value: 0 }
+>     I32Const { value: 0 }
+>     I32Store m0+120
 >     I32Const { value: 0 }
 >     LocalGet { local_index: 32 }
 >     I32Store m0+32
@@ -164,9 +144,6 @@ stop Branch, end 0x1005
   I32Const { value: 0 }
   LocalGet { local_index: 2 }
   I32Store m0+0
-  I32Const { value: 0 }
-  LocalGet { local_index: 10 }
-  I32Store m0+36
   I32Const { value: 0 }
   I32Const { value: 4096 }
   I32Store m0+32

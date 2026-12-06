@@ -58,11 +58,20 @@ const _: () = assert!(TLB_BASE == RUNNING + 4 && REGION_BASE == TLB_BASE + 4, "R
 /// 最適化の段のブロックが実行した命令の数 (8 バイト)。ホストは 0 にしてから呼ぶ。
 pub const OPTIMIZED_STEPS: u32 = 112;
 const _: () = assert!(OPTIMIZED_STEPS >= REGION_BASE + 4 && OPTIMIZED_STEPS.is_multiple_of(8), "REGION_BASE の後の 8 バイトの境");
+/// 遅延したフラグの演算の番号 ([`sake_ssa::ir::LazyOp::code`])。0 なら EFLAGS は [`FLAGS`] そのもの。
+/// 0 でなければ、EFLAGS は [`FLAGS`] の演算が決めないビットと、演算 ([`LAZY_A`]・[`LAZY_B`] が引数) の
+/// 状態フラグを合わせた値 ([`sake_ssa::ir::LazyOp::apply`])。最適化の段のブロックは、EFLAGS を作らずに
+/// 演算と引数を置き、読むブロックが入口で作る (`env.flags`、[`crate::chain`])。ホストは [`decode`] で作る。
+pub const LAZY_OP: u32 = OPTIMIZED_STEPS + 8;
+/// 遅延したフラグの一つ目の引数。
+pub const LAZY_A: u32 = LAZY_OP + 4;
+/// 遅延したフラグの二つ目の引数。
+pub const LAZY_B: u32 = LAZY_A + 4;
 /// 状態の記憶の大きさ。
-pub const STATE_BYTES: u32 = OPTIMIZED_STEPS + 8;
+pub const STATE_BYTES: u32 = LAZY_B + 4;
 /// 状態の記憶の大きさ (ホストの配列の長さ)。
-pub const STATE_LEN: usize = 120;
-const _: () = assert!(STATE_BYTES == 120, "STATE_LEN と同じにする");
+pub const STATE_LEN: usize = 132;
+const _: () = assert!(STATE_BYTES == 132, "STATE_LEN と同じにする");
 
 /// つなぎの表 (`env.links`、funcref の表) の欄の数。ブロックは抜ける EIP の欄 ([`link_slot`]) に
 /// 関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
@@ -641,7 +650,7 @@ pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 状態の記憶の初めの内容: `cpu` のレジスタ・EIP・EFLAGS・FS と GS の基底と、速い経路の番地 `bases` を書き、命令の数とトラップは 0 @test(every_run_matches_the_reference_from_cold_to_optimized)
+/// - 後: 状態の記憶の初めの内容: `cpu` のレジスタ・EIP・EFLAGS (遅延していない: LAZY_OP は 0)・FS と GS の基底と、速い経路の番地 `bases` を書き、命令の数とトラップは 0 @test(every_run_matches_the_reference_from_cold_to_optimized)
 #[must_use]
 pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; STATE_LEN] {
     let mut bytes = [0u8; STATE_LEN];
@@ -656,11 +665,26 @@ pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; STATE_LEN] {
     }
     put(EIP, cpu.eip);
     put(FLAGS, cpu.flags.bits());
+    put(LAZY_OP, 0);
     put(FS_BASE, cpu.fs_base);
     put(GS_BASE, cpu.gs_base);
     put(TLB_BASE, bases.tlb);
     put(REGION_BASE, bases.region);
     bytes
+}
+
+/// 状態の記憶の EFLAGS の欄 `flags` と遅延したフラグ (`op`・`a`・`b`) が表す EFLAGS。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `op` が 0 でも演算の番号でもなければ `None`
+/// - 後: `op` が 0 なら `flags`、でなければ LazyOp::from_code(op) の apply(a, b, flags) @test(lazy_flags_in_the_state_decode_to_the_reference_flags)
+#[must_use]
+pub fn flags(flags: u32, op: u32, a: u32, b: u32) -> Option<u32> {
+    match op {
+        0 => Some(flags),
+        code => Some(sake_ssa::ir::LazyOp::from_code(code)?.apply(a, b, flags)),
+    }
 }
 
 /// `run` が返った後の状態の記憶の中身。
@@ -678,8 +702,8 @@ pub struct Returned {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: `bytes` が状態の記憶より短いか、二つの段の命令の数の和があふれれば `None`
-/// - 後: 状態の記憶のレジスタ・EIP・EFLAGS を `cpu` へ戻し、(命令の数 (二つの段の欄の和), 最適化の段の命令の数, トラップの種類と値) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
+/// - 拒む: `bytes` が状態の記憶より短いか、二つの段の命令の数の和があふれるか、遅延したフラグの番号を知らなければ `None`
+/// - 後: 状態の記憶のレジスタ・EIP・EFLAGS (遅延したフラグは作る) を `cpu` へ戻し、(命令の数 (二つの段の欄の和), 最適化の段の命令の数, トラップの種類と値) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
 /// - 変える: cpu
 /// - 失敗: 変えうる cpu — 読めた語までのレジスタと EIP。STATE_LEN バイトの記憶なら失敗しない @test(every_run_matches_the_reference_from_cold_to_optimized)
 pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
@@ -691,7 +715,7 @@ pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
         cpu.set_reg(reg, word(REGS.saturating_add(index.saturating_mul(4)))?);
     }
     cpu.eip = word(EIP)?;
-    cpu.flags = sake_cpu::Flags::from_bits(word(FLAGS)?);
+    cpu.flags = sake_cpu::Flags::from_bits(flags(word(FLAGS)?, word(LAZY_OP)?, word(LAZY_A)?, word(LAZY_B)?)?);
     let long = |offset: u32| -> Option<u64> { Some(u64::from(word(offset)?) | (u64::from(word(offset.saturating_add(4))?) << 32)) };
     let (baseline_steps, optimized_steps) = (long(BASELINE_STEPS)?, long(OPTIMIZED_STEPS)?);
     let steps = baseline_steps.checked_add(optimized_steps)?;

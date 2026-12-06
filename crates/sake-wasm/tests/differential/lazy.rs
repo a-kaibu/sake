@@ -1,0 +1,90 @@
+//! 遅延したフラグ: つなぎの module の `flags` 関数と状態の記憶の `decode` が、どの演算でも
+//! [`sake_ssa::ir::LazyOp::apply`] (参照実行器の alu) と同じ EFLAGS を作る。
+
+use proptest::prelude::*;
+use sake_ssa::ir::LazyOp;
+use wasmi::{Engine, Linker, Memory, MemoryType, Module, Ref, RefType, Store, Table, TableType, TypedFunc};
+
+/// `flags(op, a, b, prior) -> eflags`。
+type Flags = TypedFunc<(i32, i32, i32, i32), i32>;
+
+/// つなぎの module を作り、`flags(op, a, b, prior)` を返す。
+fn flags_function() -> (Store<()>, Flags) {
+    let engine = Engine::default();
+    let mut store = Store::new(&engine, ());
+    let memory = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();
+    let slots = sake_wasm::abi::LINK_SLOTS;
+    let links = Table::new(&mut store, TableType::new(RefType::Func, slots, Some(slots)), Ref::Func(wasmi::Nullable::Null)).unwrap();
+    let mut linker = Linker::new(&engine);
+    linker.define("env", "state", memory).unwrap();
+    linker.define("env", "links", links).unwrap();
+    let module = Module::new(&engine, sake_wasm::chain::module()).unwrap();
+    let instance = linker.instantiate_and_start(&mut store, &module).unwrap();
+    let flags = instance.get_typed_func::<(i32, i32, i32, i32), i32>(&store, sake_wasm::chain::FLAGS_EXPORT).unwrap();
+    (store, flags)
+}
+
+/// 境目の値 (0・符号・桁あふれ・幅の境目) と、その組み合わせ。
+const EDGES: [u32; 12] = [0, 1, 2, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0xFFFF, 0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFFF];
+
+/// 前の EFLAGS の例: 全て 0、全て 1、状態フラグだけ、状態フラグ以外。
+const PRIORS: [u32; 4] = [0, 0xFFFF_FFFF, sake_cpu::Flags::STATUS, !sake_cpu::Flags::STATUS];
+
+#[test]
+fn the_flags_function_matches_lazy_apply_for_every_op() {
+    let (mut store, flags) = flags_function();
+    for op in LazyOp::ALL {
+        for (a, b, prior) in EDGES.iter().flat_map(|&a| EDGES.iter().flat_map(move |&b| PRIORS.map(|prior| (a, b, prior)))) {
+            let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
+            assert_eq!(got.cast_unsigned(), op.apply(a, b, prior), "{op:?} {a:#x} {b:#x} {prior:#x}");
+        }
+    }
+    // 0 (遅延していない) と知らない番号は前の EFLAGS のまま。
+    for code in [0u32, 19, 20, 0xFFFF_FFFF] {
+        for prior in PRIORS {
+            assert_eq!(flags.call(&mut store, (code.cast_signed(), 1, 2, prior.cast_signed())).unwrap().cast_unsigned(), prior, "{code}");
+        }
+    }
+}
+
+#[test]
+fn every_lazy_formula_fits_the_flags_locals() {
+    for op in LazyOp::ALL {
+        let formula = sake_wasm::chain::formula(op).unwrap();
+        let used = formula.slots.iter().flatten().count();
+        assert!(u32::try_from(used).unwrap() <= sake_wasm::chain::FLAGS_MAX_VALUES, "{op:?} {used}");
+        // 番号は 0 から隙間なく振る。
+        let mut slots: Vec<u32> = formula.slots.iter().flatten().copied().collect();
+        slots.sort_unstable();
+        assert_eq!(slots, (0..u32::try_from(used).unwrap()).collect::<Vec<_>>(), "{op:?}");
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_flags_function_matches_lazy_apply_on_random_values(index in 0usize..18, a: u32, b: u32, prior: u32) {
+        let (mut store, flags) = flags_function();
+        let op = LazyOp::ALL[index];
+        let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
+        prop_assert_eq!(got.cast_unsigned(), op.apply(a, b, prior));
+    }
+
+    #[test]
+    fn lazy_flags_in_the_state_decode_to_the_reference_flags(index in 0usize..19, a: u32, b: u32, prior: u32) {
+        let mut cpu = sake_cpu::Cpu::new(super::harness::CODE);
+        cpu.flags = sake_cpu::Flags::from_bits(prior);
+        let mut bytes = sake_wasm::abi::encode(&cpu, sake_wasm::abi::Bases { tlb: 0, region: 0 });
+        let code = u32::try_from(index).unwrap();
+        for (offset, value) in [(sake_wasm::abi::LAZY_OP, code), (sake_wasm::abi::LAZY_A, a), (sake_wasm::abi::LAZY_B, b)] {
+            let start = usize::try_from(offset).unwrap();
+            bytes[start..][..4].copy_from_slice(&value.to_le_bytes());
+        }
+        let mut decoded = sake_cpu::Cpu::new(0);
+        sake_wasm::abi::decode(&bytes, &mut decoded).unwrap();
+        let expected = LazyOp::from_code(code).map_or(cpu.flags.bits(), |op| op.apply(a, b, cpu.flags.bits()));
+        prop_assert_eq!(decoded.flags.bits(), expected);
+        // 知らない番号は読めない状態として拒む。
+        bytes[usize::try_from(sake_wasm::abi::LAZY_OP).unwrap()..][..4].copy_from_slice(&19u32.to_le_bytes());
+        prop_assert!(sake_wasm::abi::decode(&bytes, &mut decoded).is_none());
+    }
+}

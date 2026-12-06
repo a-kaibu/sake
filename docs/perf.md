@@ -42,6 +42,26 @@ setcc・cmov、シフト、IMUL、BSF、つなぎ、レジスタへの分岐) �
 実行したホストの命令の数はシナリオの `instructions` (wasmi を Cachegrind で) と、固定した環境での V8 の
 測り方 (docs/measurements.md) で見る。
 
+### 遅延したフラグ (2026-12-06)
+
+最適化の段は、全ての状態フラグを決める ADD・SUB・CMP・AND・OR・XOR・TEST・NEG と、CF を残す INC・DEC の
+EFLAGS を作らずに、演算の番号と引数を状態の記憶 (`LAZY_OP`・`LAZY_A`・`LAZY_B`、abi.rs) に置く
+(QEMU の cc_op と同じ考え)。Guest SSA の statepoint は `Step::lazy` にその作り方を持ち、`eval` が全ての
+差分試験の中で `LazyOp::apply` と statepoint の EFLAGS が等しいことを確かめる。前の EFLAGS は演算の決める
+ビットを落とした値にするので、簡約が前の演算のフラグの式を必要なビットだけにする。
+
+- 読む所が作る: Rust の `abi::decode`、baseline の入口 (`chain::materialize`)、最適化の段の入口
+  (入口の EFLAGS の要るビットに状態フラグがあるときだけ、`sake_ssa::demand` の需要ビットで決める)。
+  作る関数はつなぎの module の `flags(op, a, b, prior)` で、持ち上げと同じ Builder の式
+  (`sake_ssa::lazy::materialize`) から、二度使う値だけを局所変数に置いて作る。
+- 周を繰り返すブロックは、周の入口の EFLAGS を局所変数に持ち、周の入口で抜けるとき
+  (`store_loop_flags`) と、周の入口と状態フラグの外で同じ EFLAGS を書く抜け道で書く。
+- EFLAGS の欄を書く関数は lint `flags-slot-owners` が決めた所だけに限り、`LAZY_OP` も書くことを確かめる。
+
+効き目 (codegen の筋の命令の数): cmp-jb 160 → 86、ram-loop 249 → 192 (SSA のフラグの値 33 → 3)、
+count-loop 161 → 110。wasmi の命令の数: headless.optimizing −30%、crt −16%、ddraw −8.5%、compute −3.6%、ramloop 一周 −29%。
+つなぎの module に `flags` を作る費用が実行器ごとに一度 (約 100 万命令) 足される。
+
 ## 性能契約 (crates/sake-bench/src/contracts.rs)
 
 数のゲートは記録からの変化を見つけるが、記録し直せば退行も通る。契約は記録し直しても変わらない約束で、

@@ -151,6 +151,10 @@ sake-ssa::ssa alias::the_memory_model_finds_a_load_forwarded_across_an_aliased_s
 sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction
 sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it
 sake-ssa::ssa atomic::lock_makes_an_instruction_atomic
+sake-ssa::ssa lazy::demanded_bits_cover_every_observed_bit
+sake-ssa::ssa lazy::lazy_codes_round_trip
+sake-ssa::ssa lazy::lazy_flags_describe_the_statepoints
+sake-ssa::ssa lazy::lazy_flags_match_the_reference_alu
 sake-ssa::ssa lift::a_block_stops_before_an_unreadable_instruction
 sake-ssa::ssa lift::a_long_run_stops_at_the_limit
 sake-ssa::ssa lift::bit_scans_keep_the_destination_when_the_source_is_zero
@@ -198,6 +202,10 @@ sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference
 sake-wasm::differential kinds::random_programs_run_the_same_as_the_reference
 sake-wasm::differential kinds::the_generator_reaches_every_kind_of_instruction
+sake-wasm::differential lazy::every_lazy_formula_fits_the_flags_locals
+sake-wasm::differential lazy::lazy_flags_in_the_state_decode_to_the_reference_flags
+sake-wasm::differential lazy::the_flags_function_matches_lazy_apply_for_every_op
+sake-wasm::differential lazy::the_flags_function_matches_lazy_apply_on_random_values
 sake-wasm::differential link::a_chained_block_that_rewrites_itself_runs_the_new_instruction
 sake-wasm::differential link::a_chained_store_into_another_linked_block_unlinks_it
 sake-wasm::differential link::a_chained_store_through_an_alias_unlinks_the_block_it_rewrites
@@ -216,6 +224,8 @@ sake-wasm::differential rewrite::any_cache_limits_run_the_same_as_the_reference
 sake-wasm::differential rewrite::programs_that_rewrite_their_own_code_run_the_same_as_the_reference
 sake-wasm::differential rewrite::rewriting_programs_reach_the_invalidation
 sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up
+sake-wasm::differential tier::a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made
+sake-wasm::differential tier::a_fault_after_an_unchanged_statepoint_writes_the_flags_the_loop_made
 sake-wasm::differential tier::a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks
 sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_tier
 sake-wasm::differential tier::a_loop_that_swaps_registers_starts_each_round_with_the_swapped_values

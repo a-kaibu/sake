@@ -192,7 +192,7 @@ fn outcome_finds_a_wrong_transformation() {
 /// 一つの命令で、全てのレジスタ・EFLAGS・EIP を値 `value` にするブロック。
 fn constant_block(nodes: Vec<Node>, value: Value) -> Block {
     let after = State { regs: [value; 8], flags: value, eip: value };
-    Block { start: CODE, end: CODE, nodes, effects: Vec::new(), steps: vec![Step { first: 0, end: 0, after, atomicity: sake_cpu::inst::Atomicity::Plain }], stop: Stop::Branch }
+    Block { start: CODE, end: CODE, nodes, effects: Vec::new(), steps: vec![Step { first: 0, end: 0, after, atomicity: sake_cpu::inst::Atomicity::Plain, lazy: None }], stop: Stop::Branch }
 }
 
 /// 問いの式の意味は実行 (Bin::apply、Un::apply、選択) と同じである: 定数の演算と、その値の定数は同値で、

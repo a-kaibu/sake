@@ -41,6 +41,9 @@ pub enum Refused {
     /// 約束 ([`Block::well_formed`]) を確かめた後で、値・作用の番号がブロックの外を指した (内部の不変条件の
     /// 違反。作用を行った後に起こりうるので、ブロックの実行は止めて誤りとして扱う)。
     Broken,
+    /// 命令の遅延したフラグ ([`crate::ir::Lazy`]) が、その statepoint の EFLAGS の値と違う (持ち上げか変換の
+    /// 誤り。作用を行った後に起こりうるので、誤りとして扱う)。
+    Lazy,
 }
 
 /// 約束を確かめた後の、内部の不変条件の違反 ([`Refused::Broken`])。
@@ -178,10 +181,10 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 約束の成り立たないブロックは `Malformed`、EIP がブロックの先頭でなければ `Elsewhere`、TF が立っていれば `SingleStep`。確かめた約束の後で番号が外れれば `Broken` (内部の不変条件の違反)
+/// - 拒む: 約束の成り立たないブロックは `Malformed`、EIP がブロックの先頭でなければ `Elsewhere`、TF が立っていれば `SingleStep`。確かめた約束の後で番号が外れれば `Broken` (内部の不変条件の違反)、命令の遅延したフラグが statepoint の EFLAGS と違えば `Lazy`
 /// - 後: 参照実行器をブロックの命令の数だけ動かしたのと同じ止まり方 (作用の失敗ではその命令の前、ブロックの命令の範囲への書き込みではその命令の後) @test(lifted_blocks_and_their_rewrites_match_the_reference)
 /// - 変える: bus
-/// - 失敗: 何も変えない @test(malformed_blocks_are_refused)
+/// - 失敗: 変えうる bus — 書く前に確かめる拒み (Malformed・Elsewhere・SingleStep) は何も変えない @test(malformed_blocks_are_refused)。Lazy と Broken は、その命令までの書き込みを済ませている @test(lazy_flags_describe_the_statepoints)
 pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refused> {
     eval_watched(block, cpu, bus, |_| false)
 }
@@ -198,7 +201,7 @@ pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refuse
 /// - 拒む: eval と同じ
 /// - 後: eval と同じ。加えて書き込みのたびに `rewritten(bus)` が真なら、その命令の後で止まり rewritten を立てる @test(a_write_through_an_alias_is_seen_by_the_watch) @test(a_block_that_rewrites_its_own_code_stops_after_the_write)
 /// - 変える: bus
-/// - 失敗: 何も変えない @test(malformed_blocks_are_refused)
+/// - 失敗: 変えうる bus — 書く前に確かめる拒み (Malformed・Elsewhere・SingleStep) は何も変えない @test(malformed_blocks_are_refused)。Lazy と Broken は、その命令までの書き込みを済ませている @test(lazy_flags_describe_the_statepoints)
 pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: impl Fn(&B) -> bool) -> Result<Ran, Refused> {
     if !block.well_formed() {
         return Err(Refused::Malformed);
@@ -239,6 +242,11 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
         }
         machine.compute(step.end)?;
         now = machine.state(step.after)?;
+        if let Some(lazy) = step.lazy
+            && lazy.op.apply(machine.value(lazy.a)?, machine.value(lazy.b)?, machine.value(lazy.prior)?) != now.flags.bits()
+        {
+            return Err(Refused::Lazy);
+        }
         if changed {
             return Ok(Ran { steps: done.saturating_add(1), cpu: now, fault: None, rewritten: true });
         }
