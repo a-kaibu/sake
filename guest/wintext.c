@@ -6,7 +6,9 @@
  *   SetWindowTextA で替えた後。答え、入れ物の中身 (0xEE で埋めておく)、最後のエラー、窓の手続きに来た
  *   WM_GETTEXT・WM_GETTEXTLENGTH の wparam。
  * - 手続きが WM_GETTEXT に自分で答えるウィンドウ (題名 "c" の手続きは "XYZ" を書いて 3 を返す)。
- * - 別のスレッドのウィンドウ、壊したウィンドウ、NULL。
+ * - 手続きが WM_GETTEXT に何も書かずに 0 を返すウィンドウ (題名 "s"): GetWindowTextA が送る前に入れ物の先頭を 0 に
+ *   するか (大きさ 16 と -1)。
+ * - 壊したウィンドウ、NULL。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -23,9 +25,7 @@ IMPORT BOOL WINAPI SetWindowTextA(HWND hwnd, LPCSTR text);
 #define WM_GETTEXTLENGTH 0x000Eu
 
 static HWND custom;
-static HWND other_window;
-static HANDLE made;
-static HANDLE done;
+static HWND silent;
 static char seen[200];
 static DWORD seen_len;
 
@@ -54,6 +54,9 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     if (msg == WM_GETTEXT || msg == WM_GETTEXTLENGTH) {
         note(msg == WM_GETTEXT ? " gettext=" : " length=");
         note_hex((DWORD)wparam);
+        if (hwnd == silent && msg == WM_GETTEXT) {
+            return 0;
+        }
         if (hwnd == custom && msg == WM_GETTEXT) {
             char *out_text = (char *)lparam;
             out_text[0] = 'X';
@@ -64,15 +67,6 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         }
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
-}
-
-static DWORD WINAPI maker(LPVOID parameter) {
-    (void)parameter;
-    other_window = CreateWindowExA(0, "wintext", "other", WS_POPUP, 0, 0, 10, 10, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    SetEvent(made);
-    WaitForSingleObject(done, INFINITE);
-    DestroyWindow(other_window);
-    return 0;
 }
 
 static void text(const char *name, HWND hwnd, int size) {
@@ -120,7 +114,6 @@ void entry(void) {
     HWND own;
     HWND empty;
     HWND gone;
-    HANDLE thread;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("wintext: start\r\n");
     wc.style = 0;
@@ -137,12 +130,9 @@ void entry(void) {
     own = CreateWindowExA(0, "wintext", "Hello", WS_POPUP, 0, 0, 10, 10, NULL, NULL, GetModuleHandleA(NULL), NULL);
     empty = CreateWindowExA(0, "wintext", "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, GetModuleHandleA(NULL), NULL);
     custom = CreateWindowExA(0, "wintext", "c", WS_POPUP, 0, 0, 10, 10, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    silent = CreateWindowExA(0, "wintext", "s", WS_POPUP, 0, 0, 10, 10, NULL, NULL, GetModuleHandleA(NULL), NULL);
     gone = CreateWindowExA(0, "wintext", "g", WS_POPUP, 0, 0, 10, 10, NULL, NULL, GetModuleHandleA(NULL), NULL);
     DestroyWindow(gone);
-    made = CreateEventA(NULL, TRUE, FALSE, NULL);
-    done = CreateEventA(NULL, TRUE, FALSE, NULL);
-    thread = CreateThread(NULL, 0, maker, NULL, 0, NULL);
-    WaitForSingleObject(made, INFINITE);
 
     text("own", own, 16);
     text("own.short", own, 3);
@@ -154,9 +144,9 @@ void entry(void) {
     text_length("length.empty", empty);
     text("custom", custom, 16);
     text_length("length.custom", custom);
-    text("other", other_window, 16);
-    text("other.short", other_window, 3);
-    text_length("length.other", other_window);
+    text("silent", silent, 16);
+    text("silent.negative", silent, -1);
+    text("silent.zero", silent, 0);
     text("gone", gone, 16);
     text_length("length.gone", gone);
     text("null", NULL, 16);
@@ -165,11 +155,10 @@ void entry(void) {
     text("changed.cut", own, 8);
     text_length("length.changed", own);
 
-    SetEvent(done);
-    WaitForSingleObject(thread, INFINITE);
     DestroyWindow(own);
     DestroyWindow(empty);
     DestroyWindow(custom);
+    DestroyWindow(silent);
     put("wintext: exit\r\n");
     ExitProcess(42);
 }
