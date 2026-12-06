@@ -3048,6 +3048,14 @@ verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.a
 
 [[api]]
 module = "winmm"
+name = "mciSendStringA"
+args = 4
+contract = "sake は MCI の装置を開かない。開いていない別名への stop・close (wait あり・なし) と status ... mode (wait あり・なし) は MCIERR_INVALID_DEVICE_NAME。答えの入れ物があれば初めのバイトだけを 0 にする。プロセスで初めての呼び出しだけが最後のエラーを 0 にする。"
+unsupported = ["通知のウィンドウ", "NULL の名前", "MAX_PATH を超える名前", "ASCII でない命令", "装置の名前の無い命令", "測っていない MCI の命令", "測っていない MCI の命令の語", "装置の種類の名前か空の名前", "大きさ 0 の答えの入れ物", "書けない答えの入れ物"]
+verified = ["mcistring.golden: stop, close, stop.wait, close.wait, stop.answer, status, wave.stop, wave.close"]
+
+[[api]]
+module = "winmm"
 name = "mixerGetNumDevs"
 args = 0
 contract = "仮想の音の装置のミキサー一つ (1)。プロセスで初めての呼び出しだけが最後のエラーを 0 にする。"

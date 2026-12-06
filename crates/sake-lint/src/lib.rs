@@ -30,6 +30,7 @@ mod reuse;
 mod divisions;
 mod heaps;
 mod accel;
+mod mcinames;
 mod menus;
 mod mixers;
 mod coinit;

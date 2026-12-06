@@ -10,6 +10,7 @@ pub mod api;
 pub mod device;
 pub mod errortext;
 pub mod joystick;
+pub mod mci;
 pub mod mixer;
 pub mod timer;
 
@@ -66,6 +67,8 @@ pub struct Winmm {
     pub services: BTreeMap<ThreadId, u32>,
     /// マルチメディアの時計 ([`timer`])。
     pub timers: timer::Timers,
+    /// MCI ([`mci`])。
+    pub mci: mci::Mci,
     /// ミキサー ([`mixer`])。
     pub mixers: mixer::Mixers,
     /// 次の HWAVEOUT。
@@ -83,7 +86,7 @@ impl Winmm {
     /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
-        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mixers: mixer::Mixers::default(), next: 0 }
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), mixers: mixer::Mixers::default(), next: 0 }
     }
 
     /// 新しい HWAVEOUT の値。
