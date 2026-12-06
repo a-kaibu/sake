@@ -83,6 +83,7 @@ impl Exec<'_> {
                 self.set_part(dst, result);
             }
             Op::MulDiv { op: op @ (MulDiv::Div | MulDiv::Idiv), width, src } => self.divide(op == MulDiv::Idiv, width, src),
+            Op::MulDiv { op: op @ (MulDiv::Mul | MulDiv::Imul), width, src } => self.multiply(op == MulDiv::Imul, width, src),
             Op::Imul { width, dst, a, b } => {
                 let x = self.read(width, a);
                 let y = match b {
@@ -93,7 +94,7 @@ impl Exec<'_> {
                 self.status(Flags::STATUS, flags);
                 self.set_part(dst, result);
             }
-            // 累算器への掛け算 (MUL・一つのオペランドの IMUL)、つないだシフト、ビット検査、交換して加算・
+            // つないだシフト、ビット検査、交換して加算・
             // 比較して交換、8 つのレジスタ・EFLAGS の積み下ろし (TF を変えうる)、文字列命令、例外は
             // 持ち上げない。body が扱う命令はここへ来ない。
             Op::Alu { .. }
@@ -109,7 +110,6 @@ impl Exec<'_> {
             | Op::Push { .. }
             | Op::Pop { .. }
             | Op::Leave
-            | Op::MulDiv { op: MulDiv::Mul | MulDiv::Imul, .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
             | Op::Xadd { .. }
@@ -152,6 +152,22 @@ impl Exec<'_> {
         self.status(Flags::STATUS, none);
         self.set_part(low, divided.quotient);
         self.set_part(high, divided.remainder);
+    }
+
+    /// 累算器 (AL・AX・EAX) と `src` を掛け (`signed` なら符号つき)、積の下位を累算器へ、上位を AH・DX・EDX へ置く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 参照実行器の MUL・IMUL (オペランド一つ) と同じ: 累算器に積の下位、AH・DX・EDX に上位、CF・OF は積が下位に収まらなければ立ち、他の状態フラグは 0 @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
+    /// - 変える: self.b, self.next
+    fn multiply(&mut self, signed: bool, width: Width, src: Place) {
+        let x = self.read(width, src);
+        let (low, high) = (RegRef::accumulator(width), RegRef::accumulator_high(width));
+        let a = self.old_part(low);
+        let (product_low, product_high, flags) = self.b.widening(signed, width, a, x);
+        self.status(Flags::STATUS, flags);
+        self.set_part(low, product_low);
+        self.set_part(high, product_high);
     }
 
     /// # 契約

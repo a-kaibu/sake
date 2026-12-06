@@ -372,6 +372,25 @@ proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 2000, ..ProptestConfig::default() })]
+
+    /// `inc ecx; mul/imul (8・16・32 ビット) ebx; inc ecx; hlt` を、境目と無作為な値で、最適化の段のブロックが
+    /// 参照実行器と等しく走る (オペランド一つの掛け算は最適化の段で持ち上げ、積の上位と CF・OF を作る)。
+    #[test]
+    fn multiplications_in_optimized_blocks_match_the_reference(form in 0usize..6, eax in division_operand(), edx in division_operand(), ebx in division_operand()) {
+        const FORMS: [&[u8]; 6] = [&[0xF7, 0xE3], &[0xF7, 0xEB], &[0x66, 0xF7, 0xE3], &[0x66, 0xF7, 0xEB], &[0xF6, 0xE3], &[0xF6, 0xEB]];
+        let code: Vec<u8> = [&[0x41u8][..], FORMS[form], &[0x41, 0xF4]].concat();
+        let mut start = sake_cpu::Cpu::new(super::harness::CODE);
+        start.set_reg(Reg::Eax, eax);
+        start.set_reg(Reg::Edx, edx);
+        start.set_reg(Reg::Ebx, ebx);
+        let translator = loop_matches(&code, start, 100);
+        prop_assert!(translator.stats().optimized_steps > 0, "{:?}", translator.stats());
+        prop_assert_eq!(translator.block(super::harness::CODE).map(|block| block.insts), Some(3));
+    }
+}
+
 /// 読み書きが三つのブロック (`mov eax, [esi+8]; add eax, [esi+12]; mov [edi+4], eax; jmp`) は、速い経路の
 /// 表の先頭と領域の先頭を入口で一度だけ読む (アクセスごとに状態の記憶から読み直さない)。
 #[test]

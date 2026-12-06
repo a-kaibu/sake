@@ -59,6 +59,7 @@ pub const FIXTURES: &[Fixture] = &[
     Fixture { name: "imul-jo", about: "imul eax, ecx; jo: 積のあふれ", code: &[0x0F, 0xAF, 0xC1, 0x70, 0x10], insts: 2 },
     Fixture { name: "div-const", about: "xor edx, edx; mov ecx, 10; div ecx; jmp: 定数で割る符号なしの割り算 (掛け算とシフトになる)", code: &[0x31, 0xD2, 0xB9, 0x0A, 0, 0, 0, 0xF7, 0xF1, 0xEB, 0x10], insts: 4 },
     Fixture { name: "idiv-const", about: "cdq; mov ecx, 7; idiv ecx; jmp: 定数で割る符号つきの割り算 (掛け算とシフトになる)", code: &[0x99, 0xB9, 0x07, 0, 0, 0, 0xF7, 0xF9, 0xEB, 0x10], insts: 4 },
+    Fixture { name: "mul-jc", about: "mul ecx; jc: オペランド一つの掛け算 (EDX:EAX) と CF", code: &[0xF7, 0xE1, 0x72, 0x10], insts: 2 },
     Fixture { name: "div-reg", about: "div ecx; jmp: レジスタで割る割り算 (Wasm の割り算)", code: &[0xF7, 0xF1, 0xEB, 0x10], insts: 2 },
     Fixture { name: "bsf-jz", about: "bsf eax, ecx; jz: ビットの探索 (0 なら行き先を変えない)", code: &[0x0F, 0xBC, 0xC1, 0x74, 0x10], insts: 2 },
     Fixture { name: "mov-jmp", about: "mov eax, ebx; jmp: フラグを変えない命令と、次のブロックへのつなぎ", code: &[0x89, 0xD8, 0xEB, 0x10], insts: 2 },

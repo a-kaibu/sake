@@ -238,6 +238,7 @@ sake-wasm::differential tier::constant_divisions_in_optimized_blocks_match_the_r
 sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::directly_optimized_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential tier::divisions_in_optimized_blocks_match_the_reference
+sake-wasm::differential tier::multiplications_in_optimized_blocks_match_the_reference
 sake-wasm::differential tier::only_the_registers_a_block_uses_are_read_at_entry
 sake-wasm::differential tier::optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::optimized_blocks_that_rewrite_their_code_run_the_same
