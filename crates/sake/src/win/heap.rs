@@ -11,7 +11,6 @@
 
 use std::collections::BTreeMap;
 
-use kome::Prot;
 
 use super::api::{Api, At, TRUE, api, unsupported};
 use super::error::WinError;
@@ -165,17 +164,14 @@ impl Heap {
 /// - 前: なし
 /// - 拒む: 領域を確保できなければ `None` (ヒープは前のまま)
 /// - 後: 新しいブロックの先頭。足した領域は読み書きできる
-/// - 変える: env, win.heap
-/// - 失敗: 変えうる env — 場所を探して確保する途中で止まる
+/// - 変える: env, win.heap, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 場所を探して確保する途中で止まる
 fn allocate(win: &mut Windows, env: &mut Env<'_>, block: Block) -> Result<Option<u32>, End> {
     if let Some(start) = win.heap.take(block) {
         return Ok(Some(start));
     }
     let Some(chunk) = align_up(block.capacity.get().max(CHUNK), PAGE) else { return Ok(None) };
-    let Some(base) = win.find_user(env, chunk)? else { return Ok(None) };
-    if env.commit(win.process, base, chunk, Prot::READ_WRITE)?.is_err() {
-        return Ok(None);
-    }
+    let Ok(base) = win.allocate(env, chunk, super::vm::Origin::Heap)? else { return Ok(None) };
     win.heap.release(base.get(), chunk);
     Ok(win.heap.take(block))
 }
@@ -224,8 +220,8 @@ fn get_process_heap(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Re
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗なら `End`
 /// - 後: 8 バイトの境の、少なくとも `size` バイトのブロックを返す (HEAP_ZERO_MEMORY なら中身は 0)。確保できなければ ERROR_NOT_ENOUGH_MEMORY で NULL
-/// - 変える: env, win.heap
-/// - 失敗: 変えうる env — 領域を足す途中で止まる
+/// - 変える: env, win.heap, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 領域を足す途中で止まる
 fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]: [u32; 3]) -> Result<Reply, End> {
     check("HeapAlloc", heap, flags)?;
     let size = Requested(size);
@@ -243,8 +239,8 @@ fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]:
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
 /// - 後: ブロックを `size` バイトに伸縮して先頭を返す。容量が足りるか後ろが空いていればその場で、他は新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を解放する。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら `[前に頼まれた大きさ, size)` を 0 にする (容量が変わらなくても)。確保できなければ ERROR_NOT_ENOUGH_MEMORY で NULL (前のブロックは残る) @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: env, win.heap
-/// - 失敗: 変えうる env, win.heap — 新しいブロックを取った後で写す途中で止まる
+/// - 変える: env, win.heap, win.allocations
+/// - 失敗: 変えうる env, win.heap, win.allocations — 新しいブロックを取った後で写す途中で止まる
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
 fn heap_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, block, size]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "HeapReAlloc";

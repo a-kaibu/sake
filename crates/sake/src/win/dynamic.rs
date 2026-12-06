@@ -29,6 +29,21 @@ pub static APIS: [Api; 3] = [
 const MAX_NAME: usize = 260;
 /// ERROR_PROC_NOT_FOUND。
 const PROC_NOT_FOUND: WinError = WinError(127);
+/// ERROR_INVALID_ORDINAL。
+const INVALID_ORDINAL: WinError = WinError(182);
+
+/// export の表に無い名前か序数を引いたときの最後のエラー: 名前は ERROR_PROC_NOT_FOUND、序数は
+/// ERROR_INVALID_ORDINAL (guest/dynamic.golden の exe.missing と exe.ordinal.outside)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 名前なら PROC_NOT_FOUND、序数なら INVALID_ORDINAL @test(sake::dynamic dynamic::the_default_host_matches_windows)
+const fn not_found(symbol: &Symbol) -> WinError {
+    match symbol {
+        Symbol::Name(_) => PROC_NOT_FOUND,
+        Symbol::Ordinal(_) => INVALID_ORDINAL,
+    }
+}
 
 /// 表の DLL 一つの状態。
 #[derive(Debug, Default)]
@@ -184,7 +199,7 @@ fn free_library(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
 /// # 契約
 /// - 前: なし
 /// - 拒む: 表の DLL の序数は `Unsupported`
-/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と ERROR_PROC_NOT_FOUND)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::dynamic dynamic::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
 fn get_proc_address(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, name]: [u32; 2]) -> Result<Reply, End> {
@@ -202,14 +217,14 @@ fn get_proc_address(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, name]
     if handle == 0 || handle == win.image_base {
         return match win.find_image_export(&symbol)? {
             Some(addr) => Ok(Reply::Return(addr)),
-            None => win.fail(env, at.thread, PROC_NOT_FOUND, 0),
+            None => win.fail(env, at.thread, not_found(&symbol), 0),
         };
     }
     if let Some(loaded) = win.modules.iter().find(|loaded| loaded.base == handle) {
         let module = loaded.name.clone();
         return match win.find_export(&module, &symbol)? {
             Some(addr) => Ok(Reply::Return(addr)),
-            None => win.fail(env, at.thread, PROC_NOT_FOUND, 0),
+            None => win.fail(env, at.thread, not_found(&symbol), 0),
         };
     }
     let Some(stem) = win.table_named(handle).filter(|stem| win.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)) else {

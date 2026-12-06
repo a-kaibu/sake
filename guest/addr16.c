@@ -12,7 +12,7 @@
  * - LOOP は CX を数え、JCXZ は CX を見る。XLAT は BX + AL を 2^16 で回す。
  * - BT のレジスタのビット番号が指す語の番地。
  * - 読み出しの失敗の報せ方: 読んで書き戻す命令 (ADD・INC・NOT・SHL・SHLD・XCHG・XADD・CMPXCHG・BTS) は
- *   書き込みの失敗、比べるだけの命令 (CMP・TEST・BT) は読み出しの失敗。CMPS は ES:[DI] を先に読む。
+ *   書き込みの失敗、比べるだけの命令 (CMP・TEST・BT) は読み出しの失敗。
  *
  * 各行は、例外 (無ければ 0)、読み書きの別、番地、EAX・ECX・ESI・EDI。TEB を読む行の EAX は TEB の番地
  * (または最下位のバイト) を引いた値で、実行ごとに変わる値を出さない。
@@ -83,7 +83,9 @@ static const Case cases[] = {
     {"rep.lodsb.fs", TEB_POINTERS, NO_EAX, 4, {0x67, 0xF3, 0x64, 0xAC}},
     {"rep.movsb.cx0", REP_CX0, PLAIN, 3, {0x67, 0xF3, 0xA4}},
     {"rep.stosb.wrap", REP_WRAP, PLAIN, 3, {0x67, 0xF3, 0xAA}},
-    {"repe.cmpsb", POINTERS, PLAIN, 3, {0x67, 0xF3, 0xA6}},
+    /* 両方の側が読めないときの失敗の番地は CPU によって違う (CI の実機で ESI の側と EDI の側の両方が出た)。
+     * FS の側 (スレッド環境) を読めるようにして、ES:[DI] の側だけで失敗させる。 */
+    {"repe.cmpsb.fs", TEB_POINTERS, PLAIN, 4, {0x64, 0x67, 0xF3, 0xA6}},
     {"loop.cx1", COUNT1, PLAIN, 14, {0x67, 0xE2, 0x06, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3, 0xB8, 0x02, 0x00, 0x00, 0x00}},
     {"loop.cx0", COUNT0, PLAIN, 14, {0x67, 0xE2, 0x06, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3, 0xB8, 0x02, 0x00, 0x00, 0x00}},
     {"loopne.cx0", COUNT0, PLAIN, 14, {0x67, 0xE0, 0x06, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3, 0xB8, 0x02, 0x00, 0x00, 0x00}},

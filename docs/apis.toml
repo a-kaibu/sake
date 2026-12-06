@@ -158,6 +158,7 @@ unsupported = [
     "PAGE_WRITECOPY、PAGE_EXECUTE_WRITECOPY",
     "PAGE_EXECUTE",
     "利用者の範囲の外のアドレス",
+    "VirtualAlloc で取っていない確保の中のアドレス",
 ]
 verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern"]
 
@@ -166,8 +167,25 @@ module = "kernel32"
 name = "VirtualFree"
 args = 3
 contract = "MEM_RELEASE は大きさ 0 で領域の先頭を渡すと領域全体を外す (大きさが 0 でなければ ERROR_INVALID_PARAMETER、先頭でなければ ERROR_INVALID_ADDRESS)。MEM_DECOMMIT は範囲のページを予約だけに戻す (大きさ 0 で先頭なら領域全体)。他の種類は ERROR_INVALID_PARAMETER。"
-unsupported = ["領域の途中からの長さ 0 の MEM_DECOMMIT"]
-verified = ["headless.golden: free.ok"]
+unsupported = ["領域の途中からの長さ 0 の MEM_DECOMMIT", "VirtualAlloc で取っていない確保の中のアドレス", "VirtualAlloc で取っていない確保の解放"]
+verified = ["headless.golden: free.ok", "vquery.golden: virtual.decommit, virtual.release"]
+
+[[api]]
+module = "kernel32"
+name = "VirtualQuery"
+args = 3
+contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。"
+unsupported = [
+    "ヒープの区画の中のアドレス",
+    "環境の写しの中のアドレス",
+    "スレッドの TLS の区画の中のアドレス",
+    "COM の物の区画の中のアドレス",
+    "DIB セクションの画素の中のアドレス",
+    "DirectDraw の面の画素の中のアドレス",
+    "イメージの書き込めるページ",
+    "sake の境界の入口やシステムの範囲のアドレス",
+]
+verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size, outside.top.error, length.short.error, length.long.ret, buffer.null.error, buffer.readonly.error"]
 
 [[api]]
 module = "kernel32"

@@ -78,7 +78,7 @@ macro_rules! api {
 pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 16] = [
+pub static APIS: [Api; 17] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
@@ -86,6 +86,7 @@ pub static APIS: [Api; 16] = [
     api!("kernel32", "CloseHandle", close_handle, 1),
     api!("kernel32", "VirtualAlloc", virtual_alloc, 4),
     api!("kernel32", "VirtualFree", virtual_free, 3),
+    api!("kernel32", "VirtualQuery", virtual_query, 3),
     api!("kernel32", "CreateEventA", create_event_a, 4),
     api!("kernel32", "SetEvent", set_event, 1),
     api!("kernel32", "WaitForSingleObject", wait_for_single_object, 2),
@@ -256,8 +257,8 @@ fn exit_process(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) 
 /// - 前: なし
 /// - 拒む: 確保の途中の失敗
 /// - 後: 確保か予約した場所。できなければ最後のエラーを付けて 0
-/// - 変える: env, win.regions
-/// - 失敗: 変えうる env, win.regions — 確保の途中か、最後のエラーを書く途中で止まる
+/// - 変える: env, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 確保の途中か、最後のエラーを書く途中で止まる
 fn virtual_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind, protect]: [u32; 4]) -> Result<Reply, End> {
     match win.virtual_alloc(env, addr, size, kind, protect)? {
         Ok(base) => Ok(Reply::Return(base)),
@@ -269,13 +270,33 @@ fn virtual_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind
 /// - 前: なし
 /// - 拒む: 解放の途中の失敗
 /// - 後: 解放して TRUE。できなければ最後のエラーを付けて FALSE
-/// - 変える: env, win.regions
-/// - 失敗: 変えうる env, win.regions — 解放の途中か、最後のエラーを書く途中で止まる
+/// - 変える: env, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 解放の途中か、最後のエラーを書く途中で止まる
 fn virtual_free(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind]: [u32; 3]) -> Result<Reply, End> {
     match win.virtual_free(env, addr, size, kind)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(error) => win.fail(env, at.thread, error, FALSE),
     }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: Windows と形の違う確保やイメージの書き込めるページを問う
+/// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、書けない受け取り先なら NOACCESS を付けて 0。そうでなければ答えを書いて 28 (最後のエラーは変えない) @test(sake::vquery vquery::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, length]: [u32; 3]) -> Result<Reply, End> {
+    if length < super::vm::BasicInfo::LEN {
+        return win.fail(env, at.thread, WinError::BAD_LENGTH, 0);
+    }
+    let answer = match win.virtual_query(env, addr)? {
+        Ok(answer) => answer,
+        Err(error) => return win.fail(env, at.thread, error, 0),
+    };
+    if env.mem(win.process, |mem| mem.write(Va::new(info), &answer.bytes()))?.is_err() {
+        return win.fail(env, at.thread, WinError::NOACCESS, 0);
+    }
+    Ok(Reply::Return(super::vm::BasicInfo::LEN))
 }
 
 /// 開き方の指定 (`dwCreationDisposition`) を記憶域の開き方にする。

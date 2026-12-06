@@ -27,7 +27,7 @@ exe.ordinal.0x00000001=0x00000002 error=0x000004d2
 exe.ordinal.0x00000002=0x00000001 error=0x000004d2
 exe.ordinal.0x00000003=0x00000004 error=0x000004d2
 exe.missing=0x00000000 error=0x0000007f
-exe.ordinal.outside=0x00000000 error=0x0000007f
+exe.ordinal.outside=0x00000000 error=0x000000b6
 exe.null=0x00000001 error=0x000004d2
 exe.null.missing=0x00000000 error=0x0000007f
 dynamic: exit

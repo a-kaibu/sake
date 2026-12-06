@@ -252,7 +252,6 @@ struct ThreadState {
     start: u32,
     teb: Va,
     stack: Va,
-    stack_len: u32,
     /// TLS の内容と指し先の表を置いた領域 (先頭と長さ)。
     tls: Option<(Va, u32)>,
     /// `TlsSetValue` が番号 64 からの値のために取った欄 (一ページ)。
@@ -290,8 +289,8 @@ pub struct Windows {
     gates: Vec<GateTarget>,
     handles: Handles,
     files: Files,
-    /// `VirtualAlloc` で確保した領域: 先頭から大きさへ。
-    regions: BTreeMap<u32, u32>,
+    /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
+    allocations: BTreeMap<u32, vm::Allocation>,
     threads: BTreeMap<ThreadId, ThreadState>,
     /// スレッドの記録 (スレッド ID から)、次に渡す ID、作りかけで取りやめたスレッド。
     records: records::Records<ThreadId, ObjectId>,
@@ -431,7 +430,7 @@ impl Windows {
             gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
             handles: Handles::default(),
             files: Files::default(),
-            regions: BTreeMap::new(),
+            allocations: BTreeMap::new(),
             threads: BTreeMap::new(),
             records: records::Records::new(MAIN_THREAD_ID),
             transfers: BTreeMap::new(),
@@ -479,7 +478,9 @@ impl Windows {
         for module in &needed {
             win.load_library(env, module, &mut Vec::new())?;
         }
+        let size = image.size();
         let base = load::place(env, process, image, |import| win.bind(import))?;
+        win.record_image(base, size)?;
         win.image_base = base.get();
         if let Some(tls) = tls {
             // ディレクトリの値は望む基底での仮想アドレス (表の中身は再配置が直してある)。
@@ -737,20 +738,6 @@ impl Windows {
     /// - 後: 知らせの入口 (境界の入口 3) のアドレス
     fn attach_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
-    }
-
-    /// 利用者の領域のうち、`len` バイトが入る最も低い空きを探す。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
-    /// - 後: 利用者の範囲で `len` バイトが入る、確保の粒度に揃った最も低い空き。無ければ `None`
-    /// - 失敗: 何も変えない
-    fn find_user(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
-        let within = Va::new(USER_FIRST).range(u64::from(USER_LAST - USER_FIRST) + 1).ok_or(state("利用者の範囲"))?;
-        let granule = PageSize::new(u64::from(GRANULE)).ok_or(state("確保の粒度"))?;
-        let found = env.kernel.find_free(self.process, u64::from(len), granule, within)?;
-        found.map(|addr| Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))).transpose()
     }
 
     /// マッピングを外す。プロセスが終了処理に入っていれば、kome が既に外している。

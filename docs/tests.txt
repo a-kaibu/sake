@@ -481,6 +481,7 @@ sake::translated translated::the_threadexit_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows
 sake::translated translated::the_track_scenario_translated_matches_windows
 sake::translated translated::the_version_scenario_translated_matches_windows
+sake::translated translated::the_vquery_scenario_translated_matches_windows
 sake::translated translated::the_wavetext_scenario_translated_matches_windows
 sake::translated translated::the_window_scenario_translated_matches_windows
 sake::translated translated::the_x87_scenario_translated_matches_windows
@@ -494,6 +495,8 @@ sake::version version::the_default_host_matches_windows
 sake::vmfail vmfail::a_fragmented_layout_refuses_and_the_guest_continues
 sake::vmfail vmfail::a_refused_allocation_reaches_the_guest
 sake::vmfail vmfail::the_default_host_matches_windows
+sake::vquery vquery::any_working_host_matches_windows
+sake::vquery vquery::the_default_host_matches_windows
 sake::wavetext wavetext::any_working_host_matches_windows
 sake::wavetext wavetext::the_default_host_matches_windows
 sake::window window::any_speed_gives_the_windows_output

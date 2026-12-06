@@ -20,19 +20,19 @@ impl Windows {
     /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
     pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason) -> Result<Result<u32, Resource>, End> {
         let Some(stack_len) = align_up(stack.max(PAGE), GRANULE) else { return Ok(Err(Resource::BackingBytes)) };
-        let Some(stack_base) = self.find_user(env, stack_len)? else { return Ok(Err(Resource::Mappings)) };
-        if let Err(resource) = env.commit(self.process, stack_base, stack_len, Prot::READ_WRITE)? {
-            return Ok(Err(resource));
-        }
+        let stack_base = match self.allocate(env, stack_len, super::vm::Origin::Stack)? {
+            Ok(base) => base,
+            Err(resource) => return Ok(Err(resource)),
+        };
         let teb = match self.system_page(env)? {
             Ok(teb) => teb,
             Err(resource) => {
-                self.unmap(env, stack_base, stack_len)?;
+                self.release(env, stack_base)?;
                 return Ok(Err(resource));
             }
         };
-        let undo = |win: &Windows, env: &mut Env<'_>| -> Result<(), End> {
-            win.unmap(env, stack_base, stack_len)?;
+        let undo = |win: &mut Windows, env: &mut Env<'_>| -> Result<(), End> {
+            win.release(env, stack_base)?;
             win.unmap(env, teb, PAGE)
         };
         let spec = SignalSpec::new(SignalMode::Consume, 1);
@@ -113,7 +113,7 @@ impl Windows {
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
-        self.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, stack_len, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
+        self.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
         self.records.open(id, thread, exit);
         Ok(Ok(id))
     }
@@ -125,8 +125,8 @@ impl Windows {
     /// - 前: `dir` は実行ファイルの TLS のディレクトリ @caller
     /// - 拒む: 長さがあふれる、初めの内容を読めない、または領域へ書けなければ `End`。領域を取れなければ `Ok(Err(資源))`
     /// - 後: 初めの内容と 0 の埋め草をページの境から置き、その後の指し先の表 (番号 0 が実行ファイル) をスレッド環境から指して、置いた領域を返す
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 領域を確定した後で書けずに止まる
+    /// - 変える: env, self.allocations
+    /// - 失敗: 変えうる env, self.allocations — 領域を確定した後で書けずに止まる
     fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, teb: Va) -> Result<Result<(Va, u32), Resource>, End> {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let mut data = vec![0u8; template];
@@ -134,10 +134,10 @@ impl Windows {
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
         let table_at = align_up(content, 4).ok_or(state("TLS の内容の長さ"))?;
         let Some(len) = table_at.checked_add(4).and_then(|end| align_up(end, GRANULE)) else { return Ok(Err(Resource::BackingBytes)) };
-        let Some(block) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
-        if let Err(resource) = env.commit(self.process, block, len, Prot::READ_WRITE)? {
-            return Ok(Err(resource));
-        }
+        let block = match self.allocate(env, len, super::vm::Origin::ThreadTls)? {
+            Ok(block) => block,
+            Err(resource) => return Ok(Err(resource)),
+        };
         let table = block.wrapping_add(table_at);
         env.mem(self.process, |mem| {
             // 確保したばかりの領域は 0 なので、埋め草は書かない。

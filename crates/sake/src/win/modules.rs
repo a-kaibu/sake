@@ -163,6 +163,7 @@ impl Windows {
         let handlers = core::mem::take(&mut image.handlers);
         let (entry, resources, size) = (image.entry, image.resources, image.size());
         let base = load::place(env, self.process, image, |import| self.bind(import))?;
+        self.record_image(base, size)?;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
         self.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers });
         Ok(())

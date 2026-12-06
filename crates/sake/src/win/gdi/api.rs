@@ -1,7 +1,7 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
-use kome::{Prot, Resource};
+use kome::Resource;
 
 use super::draw::{bit_blt, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb};
@@ -130,8 +130,8 @@ pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
 /// - 前: なし
 /// - 拒む: DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、8・16・24・32 以外のビット数、BI_RGB 以外の圧縮、形の作れない大きさ、256 を超える色、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: ページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す
-/// - 変える: env, win.gdi
-/// - 失敗: 変えうる env — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
+/// - 変える: env, win.gdi, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
 /// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
 fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, usage, bits_out, section, _offset]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
@@ -170,10 +170,9 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
         Depth::Rgb555 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
     };
     let mapped = align_up(layout.bytes(), PAGE).ok_or(End::Limit(Resource::BackingBytes))?;
-    let bits = win.find_user(env, mapped)?.ok_or(End::Limit(Resource::Mappings))?;
-    env.commit(win.process, bits, mapped, Prot::READ_WRITE)?.map_err(End::Limit)?;
+    let bits = win.allocate(env, mapped, crate::win::vm::Origin::DibBits)?.map_err(End::Limit)?;
     if bits_out != 0 && !write_guest(win, env, bits_out, &bits.get().to_le_bytes())? {
-        win.unmap(env, bits, mapped)?;
+        win.release(env, bits)?;
         return Err(unsupported(API, "書けない ppvBits"));
     }
     let dib = Dib { bits, mapped, layout, palette };
@@ -227,8 +226,8 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
 /// - 前: なし
 /// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシなら `End`
 /// - 後: 標準のオブジェクトなら消さずに TRUE、無いハンドルなら FALSE。他は消して、DIB ならそのメモリを解放して TRUE
-/// - 変える: env, win.gdi
-/// - 失敗: 変えうる env, win.gdi — オブジェクトを消した後でメモリの解放が止まる
+/// - 変える: env, win.gdi, win.allocations
+/// - 失敗: 変えうる env, win.gdi, win.allocations — オブジェクトを消した後でメモリの解放が止まる
 /// - 順序: オブジェクトを消してからメモリを解放する
 fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "DeleteObject";
@@ -248,7 +247,7 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
         return Err(end);
     }
     if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = win.gdi.remove(object) {
-        win.unmap(env, dib.bits, dib.mapped)?;
+        win.release(env, dib.bits)?;
     }
     Ok(Reply::Return(TRUE))
 }

@@ -349,6 +349,15 @@ mod translated {
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
     }
 
+    /// メモリの領域を問う (VirtualQuery)
+    #[test]
+    fn the_vquery_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::VQUERY, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::VQUERY_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::VQUERY_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// キーボードの配列
     #[test]
     fn the_keyboard_scenario_translated_matches_windows() {

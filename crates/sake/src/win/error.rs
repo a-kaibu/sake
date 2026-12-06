@@ -17,6 +17,8 @@ impl WinError {
     pub const INVALID_HANDLE: WinError = WinError(6);
     /// ERROR_NOT_ENOUGH_MEMORY
     pub const NOT_ENOUGH_MEMORY: WinError = WinError(8);
+    /// ERROR_BAD_LENGTH
+    pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION
     pub const SHARING_VIOLATION: WinError = WinError(32);
     /// ERROR_FILE_EXISTS

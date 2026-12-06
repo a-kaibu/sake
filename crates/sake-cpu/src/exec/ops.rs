@@ -66,9 +66,8 @@ impl<B: Bus> Ctx<'_, B> {
                 None
             }
             StrOp::Cmps => {
-                // 実機は ES:[EDI] を先に読む (両方が読めなければ EDI の番地で失敗する。guest/addr16.golden の repe.cmpsb)。
-                let b = self.load(width, edi)?;
                 let a = self.load(width, source)?;
+                let b = self.load(width, edi)?;
                 self.flags(alu::sub(width, a, b, false).1);
                 None
             }

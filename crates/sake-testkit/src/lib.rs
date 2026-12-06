@@ -677,3 +677,10 @@ pub const ADDR16_GOLDEN: &[u8] = include_bytes!("../../../guest/addr16.golden");
 
 /// 16 ビットの番地の縦断シナリオのゲストの終了コード。
 pub const ADDR16_EXIT: u32 = 42;
+
+/// メモリの領域を問うゲスト (`guest/vquery.c`)。
+pub const VQUERY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vquery.exe"));
+/// `guest/vquery.c` を Windows 実機で動かしたときの標準出力。
+pub const VQUERY_GOLDEN: &[u8] = include_bytes!("../../../guest/vquery.golden");
+/// `guest/vquery.c` の終了コード。
+pub const VQUERY_EXIT: u32 = 42;
