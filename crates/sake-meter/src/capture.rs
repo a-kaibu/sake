@@ -35,8 +35,14 @@ impl Capture {
     /// - 後: `,` で区切った空でない型 (前後の空白を除き小文字にする) に当たる API を `limit` 回まで記録する対象 @test(argument_capture_follows_patterns_and_limits)
     #[must_use]
     pub fn new(patterns: &str, limit: u32) -> Capture {
-        let patterns = patterns.split(',').map(str::trim).filter(|pattern| !pattern.is_empty()).map(str::to_lowercase).collect();
-        Capture { patterns, limit, taken: BTreeMap::new() }
+        let mut kept = Vec::new();
+        for pattern in patterns.split(',') {
+            let pattern = pattern.trim();
+            if !pattern.is_empty() {
+                kept.push(pattern.to_lowercase());
+            }
+        }
+        Capture { patterns: kept, limit, taken: BTreeMap::new() }
     }
 
     /// `module!name` を記録するか。真なら、その API の記録した数を一つ増やす。
