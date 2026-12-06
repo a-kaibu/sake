@@ -1,0 +1,18 @@
+// guest/findres.c の資源: 名前 SAKEDATA と番号 7 の RT_RCDATA、文字列の種類 SAKETYPE の ITEM。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+SAKEDATA RCDATA
+BEGIN
+    "sake-data"
+END
+
+7 RCDATA
+BEGIN
+    "seven!!"
+END
+
+ITEM SAKETYPE
+BEGIN
+    "typed"
+END

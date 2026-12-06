@@ -474,4 +474,10 @@ mod translated_api {
     fn the_wintext_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::WINTEXT, sake_testkit::WINTEXT_EXIT, sake_testkit::WINTEXT_GOLDEN, CodePage::Western);
     }
+
+    /// 実行ファイルの資源を引く関数 (1252 の設定)
+    #[test]
+    fn the_findres_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::FINDRES, sake_testkit::FINDRES_EXIT, sake_testkit::FINDRES_GOLDEN, CodePage::Western);
+    }
 }

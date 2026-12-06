@@ -1036,3 +1036,9 @@ pub const WINTEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wintext.exe
 pub const WINTEXT_GOLDEN: &[u8] = include_bytes!("../../../guest/wintext.golden");
 /// `guest/wintext.c` の終了コード。
 pub const WINTEXT_EXIT: u32 = 42;
+/// 実行ファイルの資源を引く縦断シナリオのゲスト (`guest/findres.c`)。
+pub const FINDRES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/findres.exe"));
+/// `guest/findres.c` を Windows 実機で動かしたときの標準出力。
+pub const FINDRES_GOLDEN: &[u8] = include_bytes!("../../../guest/findres.golden");
+/// `guest/findres.c` の終了コード。
+pub const FINDRES_EXIT: u32 = 42;

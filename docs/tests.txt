@@ -363,6 +363,8 @@ sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
 sake::findfile findfile::any_working_host_matches_windows
 sake::findfile findfile::the_default_host_matches_windows
+sake::findres findres::any_working_host_matches_windows
+sake::findres findres::the_default_host_matches_windows
 sake::folders folders::any_working_host_matches_windows
 sake::folders folders::the_default_host_matches_windows
 sake::fonts fonts::any_working_host_matches_windows
@@ -681,6 +683,7 @@ sake::translated_api translated_api::the_dostime_scenario_translated_matches_win
 sake::translated_api translated_api::the_dynamic_scenario_translated_matches_windows
 sake::translated_api translated_api::the_envw_scenario_translated_matches_windows
 sake::translated_api translated_api::the_findfile_scenario_translated_matches_windows
+sake::translated_api translated_api::the_findres_scenario_translated_matches_windows
 sake::translated_api translated_api::the_folders_scenario_translated_matches_windows
 sake::translated_api translated_api::the_fonts_scenario_translated_matches_windows
 sake::translated_api translated_api::the_frame_scenario_translated_matches_windows
