@@ -17,7 +17,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 書くのに要る値 (state_uses) は計算してある @caller
     /// - 後: Unchanged なら何も足さない (周を繰り返すブロックなら store_loop_flags)。Lazy なら (writes_prior なら前の EFLAGS を、周を繰り返すブロックで writes_prior でなければ周の入口の EFLAGS の局所変数を EFLAGS の欄へ) 演算の番号と a・b を書く命令、Value なら値を EFLAGS の欄へ、0 を LAZY_OP へ書く命令を足す @test(a_fault_after_an_unchanged_statepoint_writes_the_flags_the_loop_made) @test(a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made)
-    /// - 変える: self.code, self.inline
+    /// - 変える: self
     pub(super) fn store_flags(&mut self, step: &Step) {
         // 周を繰り返すブロックでは、周の入口の EFLAGS が記憶の値 (ブロックの入口) より進んでいることがある。
         let looped = self.loops && self.loop_flags != FlagsWrite::Unchanged;

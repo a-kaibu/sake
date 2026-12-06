@@ -233,6 +233,24 @@ fn flags_function() -> Function {
     body
 }
 
+/// 式の値を積む所 (割り算の Wasm を [`crate::divide::wide`] で積む)。
+struct Expression<'a> {
+    /// 関数の本体。
+    body: &'a mut Function,
+    /// 式。
+    formula: &'a Formula,
+}
+
+impl crate::divide::Stack for Expression<'_> {
+    fn value(&mut self, value: sake_ssa::ir::Value) {
+        expression(self.body, self.formula, value, false);
+    }
+
+    fn op(&mut self, instruction: Instruction<'static>) {
+        self.body.instruction(&instruction);
+    }
+}
+
 /// 遅延したフラグの式の値 `value` を積む: 局所変数に置いた値は (`top` で計算するときを除いて) 読み、他は
 /// 式のまま書く。
 ///
@@ -291,6 +309,7 @@ fn expression(body: &mut Function, formula: &Formula, value: sake_ssa::ir::Value
             expression(body, formula, c, false);
             body.instruction(&Instruction::Select);
         }
+        Node::Wide(op, hi, lo, divisor) => crate::divide::wide(&mut Expression { body, formula }, op, hi, lo, divisor),
     }
 }
 

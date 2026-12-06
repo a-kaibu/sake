@@ -1,6 +1,7 @@
 //! 分岐と、フラグ・累算器・バイトの並びの命令の持ち上げ。
 
-use sake_cpu::inst::{AddrSize, FlagOp, LoopKind, Op, Target};
+use sake_cpu::alu::DivideError;
+use sake_cpu::inst::{AddrSize, FlagOp, LoopKind, MulDiv, Op, Place, Target, Trap};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use super::Exec;
@@ -11,7 +12,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: フラグ・累算器・バイトの並び・切り詰める掛け算 (IMUL のオペランド二つ・三つ)・ビットの走査 (BSF・BSR) の命令 `op` を参照実行器と同じ意味で写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 後: フラグ・累算器・バイトの並び・切り詰める掛け算 (IMUL のオペランド二つ・三つ)・割り算 (DIV・IDIV、#DE の作用つき)・ビットの走査 (BSF・BSR) の命令 `op` を参照実行器と同じ意味で写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next
     pub(super) fn register_ops(&mut self, op: Op) -> bool {
         match op {
@@ -81,6 +82,7 @@ impl Exec<'_> {
                 self.status(Flags::STATUS, flags);
                 self.set_part(dst, result);
             }
+            Op::MulDiv { op: op @ (MulDiv::Div | MulDiv::Idiv), width, src } => self.divide(op == MulDiv::Idiv, width, src),
             Op::Imul { width, dst, a, b } => {
                 let x = self.read(width, a);
                 let y = match b {
@@ -91,7 +93,7 @@ impl Exec<'_> {
                 self.status(Flags::STATUS, flags);
                 self.set_part(dst, result);
             }
-            // 掛け算・割り算 (32 ビットの演算の外)、つないだシフト、ビット検査、交換して加算・
+            // 累算器への掛け算 (MUL・一つのオペランドの IMUL)、つないだシフト、ビット検査、交換して加算・
             // 比較して交換、8 つのレジスタ・EFLAGS の積み下ろし (TF を変えうる)、文字列命令、例外は
             // 持ち上げない。body が扱う命令はここへ来ない。
             Op::Alu { .. }
@@ -107,7 +109,7 @@ impl Exec<'_> {
             | Op::Push { .. }
             | Op::Pop { .. }
             | Op::Leave
-            | Op::MulDiv { .. }
+            | Op::MulDiv { op: MulDiv::Mul | MulDiv::Imul, .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
             | Op::Xadd { .. }
@@ -128,6 +130,28 @@ impl Exec<'_> {
             | Op::Ret { .. } => return false,
         }
         true
+    }
+
+    /// 累算器を割る (DIV・IDIV、`signed` なら IDIV)。0 で割るか商が収まらなければ #DE の作用で、命令の前の
+    /// 状態で抜ける。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: sake-cpu の DIV・IDIV と同じ (0 で割れば #DE (ByZero)、商が幅に収まらなければ #DE (Overflow)、他は低い累算器に商・高い累算器に余り、状態フラグは 0) @test(divisions_in_optimized_blocks_match_the_reference) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next
+    fn divide(&mut self, signed: bool, width: Width, src: Place) {
+        let divisor = self.read(width, src);
+        let (low, high) = (RegRef::accumulator(width), RegRef::accumulator_high(width));
+        let (a, d) = (self.old_part(low), self.old_part(high));
+        let divided = self.b.divide(signed, width, a, d, divisor);
+        // 0 で割ることを先に確かめる (参照実行器と同じ順)。
+        self.b.trap(divided.zero, Trap::DivideError(DivideError::ByZero));
+        self.b.trap(divided.over, Trap::DivideError(DivideError::Overflow));
+        // 状態フラグは全て未定義で、参照実行器は 0 にする。
+        let none = self.b.c(0);
+        self.status(Flags::STATUS, none);
+        self.set_part(low, divided.quotient);
+        self.set_part(high, divided.remainder);
     }
 
     /// # 契約

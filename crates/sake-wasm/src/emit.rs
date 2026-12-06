@@ -212,13 +212,7 @@ impl Emit {
     /// - 後: トラップ `trap` の種類と値を状態の記憶へ書く命令を足す
     /// - 変える: self.code
     fn trap(&mut self, trap: sake_cpu::inst::Trap) {
-        let (kind, value) = abi::trap_code(trap);
-        self.konst(0);
-        self.op(Instruction::I32Const(kind));
-        self.op(Instruction::I32Store(at(abi::TRAP_KIND, 2)));
-        self.konst(0);
-        self.op(Instruction::I32Const(value));
-        self.op(Instruction::I32Store(at(abi::TRAP_VALUE, 2)));
+        store_trap(&mut self.code, trap);
     }
 
     // --- レジスタ ---
@@ -781,6 +775,22 @@ pub(crate) enum Counter {
     Baseline,
     /// 最適化の段のブロックが実行した命令 ([`abi::OPTIMIZED_STEPS`])。
     Optimized,
+}
+
+/// トラップ `trap` の種類と値を状態の記憶へ書く (解釈器・基本の層・最適化の層で同じ形)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: トラップ `trap` の種類と値を状態の記憶へ書く命令を `body` に足す
+/// - 変える: body.bytes, body.depth
+pub(crate) fn store_trap(body: &mut Body, trap: sake_cpu::inst::Trap) {
+    let (kind, value) = abi::trap_code(trap);
+    body.push(Instruction::I32Const(0));
+    body.push(Instruction::I32Const(kind));
+    body.push(Instruction::I32Store(at(abi::TRAP_KIND, 2)));
+    body.push(Instruction::I32Const(0));
+    body.push(Instruction::I32Const(value));
+    body.push(Instruction::I32Store(at(abi::TRAP_VALUE, 2)));
 }
 
 /// 状態の記憶の `counter` の欄に、このブロックが実行した命令の数 (`used` が積む i64) を足す。

@@ -5,7 +5,7 @@
 
 use alloc::vec::Vec;
 
-use sake_cpu::inst::Atomicity;
+use sake_cpu::inst::{Atomicity, Trap};
 use sake_cpu::{Reg, Width};
 
 /// 値の番号。
@@ -137,6 +137,50 @@ impl Un {
     }
 }
 
+/// 64 ビットを 32 ビットで割る演算 (`hi:lo` を `divisor` で割る。DIV・IDIV の 32 ビットの形)。割り算が
+/// #DE になる入力 ([`sake_cpu::alu::div`]・[`sake_cpu::alu::idiv`] の誤り) では商と余りは 0、溢れの判定は
+/// 0 で割るときは 0 (0 で割ることは `divisor == 0` で別に問う)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Wide {
+    /// 符号なしの商。
+    DivU,
+    /// 符号なしの余り。
+    RemU,
+    /// 符号つきの商 (0 の方向へ丸める)。
+    DivS,
+    /// 符号つきの余り (被除数と同じ符号)。
+    RemS,
+    /// 符号なしの商が 32 ビットに収まらなければ 1 (除数が 0 なら 0)。
+    OverU,
+    /// 符号つきの商が 32 ビットに収まらなければ 1 (除数が 0 なら 0)。
+    OverS,
+}
+
+impl Wide {
+    /// 全ての演算。
+    pub const ALL: [Wide; 6] = [Wide::DivU, Wide::RemU, Wide::DivS, Wide::RemS, Wide::OverU, Wide::OverS];
+
+    /// 値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `hi:lo` を `divisor` で割った商・余り (#DE になる入力では 0)、または商が収まらないか (除数が 0 なら 0)。sake-cpu の alu::div・alu::idiv (32 ビット) と同じ @test(smt_operations_mean_what_eval_computes)
+    #[must_use]
+    pub const fn apply(self, hi: u32, lo: u32, divisor: u32) -> u32 {
+        let width = sake_cpu::Width::W32;
+        let result = match self {
+            Wide::DivU | Wide::RemU | Wide::OverU => sake_cpu::alu::div(width, lo, hi, divisor),
+            Wide::DivS | Wide::RemS | Wide::OverS => sake_cpu::alu::idiv(width, lo, hi, divisor),
+        };
+        match (self, result) {
+            (Wide::DivU | Wide::DivS, Ok((pair, _))) => pair.low,
+            (Wide::RemU | Wide::RemS, Ok((pair, _))) => pair.high,
+            (Wide::OverU | Wide::OverS, Err(sake_cpu::alu::DivideError::Overflow)) => 1,
+            (Wide::DivU | Wide::DivS | Wide::RemU | Wide::RemS, Err(_)) | (Wide::OverU | Wide::OverS, Ok(_) | Err(sake_cpu::alu::DivideError::ByZero)) => 0,
+        }
+    }
+}
+
 /// 真なら 1。
 ///
 /// # 契約
@@ -161,9 +205,11 @@ pub enum Node {
     Un(Un, Value),
     /// 条件 (0 でなければ成り立つ) で選ぶ。
     Select(Value, Value, Value),
+    /// 64 ビットを 32 ビットで割る (上位、下位、除数)。
+    Wide(Wide, Value, Value, Value),
 }
 
-/// メモリの作用。番地はセグメントの基底を足した後。
+/// 作用: メモリのアクセス (番地はセグメントの基底を足した後) と、命令の例外。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
     /// 読み出し。
@@ -181,6 +227,13 @@ pub enum Effect {
         addr: Value,
         /// 値 (幅に切り詰めて書く)。
         value: Value,
+    },
+    /// 条件が 0 でなければ、命令は CPU の例外 `trap` になる (メモリを変えず、命令の前の状態で止まる)。
+    Trap {
+        /// 0 でなければ例外になる。
+        when: Value,
+        /// 例外 (EIP が命令の先頭の例外: #DE)。
+        trap: Trap,
     },
 }
 
@@ -430,7 +483,7 @@ impl Block {
                 }
                 Node::Bin(_, a, b) => before(a)?.max(before(b)?),
                 Node::Un(_, a) => before(a)?,
-                Node::Select(c, a, b) => before(c)?.max(before(a)?).max(before(b)?),
+                Node::Select(c, a, b) | Node::Wide(_, c, a, b) => before(c)?.max(before(a)?).max(before(b)?),
             };
             times.push(time);
         }
@@ -495,22 +548,25 @@ impl Effect {
     /// - 前: なし
     /// - 後: 番地と、書き込みなら書く値 @test(simplify_is_equivalent_on_random_blocks)
     pub fn operands(self) -> impl Iterator<Item = Value> {
-        let (addr, value) = match self {
+        let (first, value) = match self {
             Effect::Load { addr, width: _ } => (addr, None),
             Effect::Store { addr, value, width: _ } => (addr, Some(value)),
+            Effect::Trap { when, trap: _ } => (when, None),
         };
-        core::iter::once(addr).chain(value)
+        core::iter::once(first).chain(value)
     }
 
-    /// 幅。
+    /// メモリのアクセスの番地と幅 (例外は `None`)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 作用の幅 @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 拒む: 例外の作用なら `None`
+    /// - 後: 読み出しと書き込みの番地と幅 @test(lifted_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
-    pub const fn width(self) -> Width {
+    pub const fn access(self) -> Option<(Value, Width)> {
         match self {
-            Effect::Load { width, addr: _ } | Effect::Store { width, addr: _, value: _ } => width,
+            Effect::Load { width, addr } | Effect::Store { width, addr, value: _ } => Some((addr, width)),
+            Effect::Trap { when: _, trap: _ } => None,
         }
     }
 }

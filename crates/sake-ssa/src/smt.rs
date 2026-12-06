@@ -11,7 +11,7 @@ use core::fmt::Write;
 
 use sake_cpu::{Reg, Width};
 
-use crate::ir::{Bin, Block, Effect, Input, Node, Un, Value};
+use crate::ir::{Bin, Block, Effect, Input, Node, Un, Value, Wide};
 
 mod outcome;
 
@@ -121,6 +121,32 @@ fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
         },
         Node::Un(op, a) => un_expr(op, &alloc::format!("{prefix}{}", a.0)),
         Node::Select(c, a, b) => alloc::format!("(ite (distinct {prefix}{} #x00000000) {prefix}{} {prefix}{})", c.0, a.0, b.0),
+        Node::Wide(op, hi, lo, divisor) => wide_expr(op, &alloc::format!("{prefix}{}", hi.0), &alloc::format!("{prefix}{}", lo.0), &alloc::format!("{prefix}{}", divisor.0)),
+    }
+}
+
+/// 64 ビットを 32 ビットで割る演算 `op` の 32 ビットの式。被除数は `hi:lo`、除数は 64 ビットへ広げる (符号なしは 0、
+/// 符号つきは符号で)。0 で割るか商が 32 ビットに収まらなければ (#DE) 商と余りは 0、収まらないかは 1。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `op` の SMT-LIB2 の 32 ビットの式 (Wide::apply と同じ値) @test(smt_operations_mean_what_eval_computes)
+fn wide_expr(op: Wide, hi: &str, lo: &str, divisor: &str) -> String {
+    let n = alloc::format!("(concat {hi} {lo})");
+    let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
+    let d = if signed { alloc::format!("((_ sign_extend 32) {divisor})") } else { alloc::format!("((_ zero_extend 32) {divisor})") };
+    let (quotient, remainder) = if signed { ("bvsdiv", "bvsrem") } else { ("bvudiv", "bvurem") };
+    let q = alloc::format!("({quotient} {n} {d})");
+    // 商が 32 ビットの (符号つきなら符号を広げた) 値と等しければ収まる。
+    let low = alloc::format!("((_ extract 31 0) {q})");
+    let back = if signed { alloc::format!("((_ sign_extend 32) {low})") } else { alloc::format!("((_ zero_extend 32) {low})") };
+    let zero = alloc::format!("(= {divisor} #x00000000)");
+    let over = alloc::format!("(and (not {zero}) (distinct {q} {back}))");
+    let fault = alloc::format!("(or {zero} {over})");
+    match op {
+        Wide::DivU | Wide::DivS => alloc::format!("(ite {fault} #x00000000 {low})"),
+        Wide::RemU | Wide::RemS => alloc::format!("(ite {fault} #x00000000 ((_ extract 31 0) ({remainder} {n} {d})))"),
+        Wide::OverU | Wide::OverS => alloc::format!("(ite {over} #x00000001 #x00000000)"),
     }
 }
 
@@ -130,7 +156,7 @@ fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
 /// - 前: なし
 /// - 後: ブロック `block` の `k` 番目の作用の読み出しの値 `lk` を 32 ビットに 0 で広げた式 (作用が無ければ 32 ビットとして)
 fn load_name(block: &Block, k: u32) -> String {
-    let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).map_or(Width::W32, |effect| effect.width());
+    let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).and_then(|effect| effect.access()).map_or(Width::W32, |(_, width)| width);
     match width {
         Width::W32 => alloc::format!("l{k}"),
         Width::W8 | Width::W16 => alloc::format!("((_ zero_extend {}) l{k})", 32u32.saturating_sub(bits(width))),
@@ -187,8 +213,10 @@ pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
     if a.steps.iter().zip(&b.steps).any(|(x, y)| (x.first, x.end, x.atomicity) != (y.first, y.end, y.atomicity)) {
         return Err(Shape::Steps);
     }
-    let same_kind = |x: &Effect, y: &Effect| {
-        x.width() == y.width() && matches!((x, y), (Effect::Load { .. }, Effect::Load { .. }) | (Effect::Store { .. }, Effect::Store { .. }))
+    let same_kind = |x: &Effect, y: &Effect| match (*x, *y) {
+        (Effect::Load { width: a, .. }, Effect::Load { width: b, .. }) | (Effect::Store { width: a, .. }, Effect::Store { width: b, .. }) => a == b,
+        (Effect::Trap { trap: a, .. }, Effect::Trap { trap: b, .. }) => a == b,
+        (Effect::Load { .. } | Effect::Store { .. } | Effect::Trap { .. }, _) => false,
     };
     if a.effects.len() != b.effects.len() || !a.effects.iter().zip(&b.effects).all(|(x, y)| same_kind(x, y)) {
         return Err(Shape::Effects);
@@ -226,11 +254,14 @@ fn query(out: &mut String, a: &Block, b: &Block) -> core::fmt::Result {
                 differ(out, xa, ya, u32::MAX)?;
                 differ(out, xv, yv, width.mask())?;
             }
-            (Effect::Load { addr: xa, width: _ } | Effect::Store { addr: xa, width: _, value: _ }, y) => {
-                let ya = match y {
-                    Effect::Load { addr, width: _ } | Effect::Store { addr, width: _, value: _ } => addr,
-                };
-                differ(out, xa, ya, u32::MAX)?;
+            // 例外は起きるかどうかを比べる。
+            (Effect::Trap { when: xw, trap: _ }, Effect::Trap { when: yw, trap: _ }) => {
+                write!(out, "\n  (distinct (= a{} #x00000000) (= b{} #x00000000))", xw.0, yw.0)?;
+            }
+            (x, y) => {
+                if let (Some((xa, _)), Some((ya, _))) = (x.access(), y.access()) {
+                    differ(out, xa, ya, u32::MAX)?;
+                }
             }
         }
     }

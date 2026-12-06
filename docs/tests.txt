@@ -234,6 +234,7 @@ sake-wasm::differential tier::a_loop_to_its_own_start_runs_many_rounds_in_one_ca
 sake-wasm::differential tier::an_exit_writes_back_what_the_loop_changed
 sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::directly_optimized_blocks_that_rewrite_their_code_run_the_same
+sake-wasm::differential tier::divisions_in_optimized_blocks_match_the_reference
 sake-wasm::differential tier::only_the_registers_a_block_uses_are_read_at_entry
 sake-wasm::differential tier::optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::optimized_blocks_that_rewrite_their_code_run_the_same

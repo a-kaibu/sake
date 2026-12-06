@@ -410,6 +410,7 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>) -> Vec<bool> {
             Some(Node::Bin(_, a, b)) => [Some(a), Some(b), None],
             Some(Node::Un(_, a)) => [Some(a), None, None],
             Some(Node::Select(c, a, b)) => [Some(c), Some(a), Some(b)],
+            Some(Node::Wide(_, hi, lo, divisor)) => [Some(hi), Some(lo), Some(divisor)],
             Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => [None; 3],
         };
         for operand in operands.into_iter().flatten() {
@@ -425,10 +426,10 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>) -> Vec<bool> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 読み出し・二項演算・単項演算・選択なら真
+/// - 後: 読み出し・二項演算・単項演算・選択・64 ビットの割り算なら真
 const fn computed(node: Node) -> bool {
     match node {
-        Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) => true,
+        Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => true,
         Node::Const(_) | Node::Input(_) => false,
     }
 }
@@ -471,6 +472,7 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
         let _ = match effect {
             Effect::Load { width, addr } => writeln!(census.listing, "effect {k}: load {width:?} [v{}]", addr.0),
             Effect::Store { width, addr, value } => writeln!(census.listing, "effect {k}: store {width:?} [v{}] = v{}", addr.0, value.0),
+            Effect::Trap { when, trap } => writeln!(census.listing, "effect {k}: trap {trap:?} if v{}", when.0),
         };
     }
     for (index, step) in block.steps.iter().enumerate() {
@@ -500,6 +502,7 @@ fn node_text(node: Node) -> String {
         Node::Bin(op, a, b) => format!("{op:?} v{} v{}", a.0, b.0),
         Node::Un(op, a) => format!("{op:?} v{}", a.0),
         Node::Select(c, a, b) => format!("select v{} ? v{} : v{}", c.0, a.0, b.0),
+        Node::Wide(op, hi, lo, divisor) => format!("{op:?} v{}:v{} v{}", hi.0, lo.0, divisor.0),
     }
 }
 

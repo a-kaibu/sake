@@ -6,7 +6,8 @@ use std::process::{Command, Stdio};
 use sake_cpu::decode::decode;
 use sake_cpu::exec::{Exit, step};
 use sake_cpu::{Cpu, Flags, Reg};
-use sake_ssa::eval::{Ran, eval};
+use sake_cpu::inst::Trap;
+use sake_ssa::eval::{Fault, Ran, eval};
 use sake_ssa::ir::Block;
 use sake_ssa::lift::{branches, lift};
 
@@ -78,7 +79,8 @@ pub(super) fn reference(cpu: &Cpu, ram: &mut Ram, steps: usize, code: (u32, u32)
         match step(&mut cpu, &mut bus) {
             Ok(_) if wrote.get() => return Ok(Ran { steps: done.wrapping_add(1), cpu, fault: None, rewritten: true }),
             Ok(_) => {}
-            Err(Exit::Fault(fault)) => return Ok(Ran { steps: done, cpu, fault: Some(fault), rewritten: false }),
+            Err(Exit::Fault(fault)) => return Ok(Ran { steps: done, cpu, fault: Some(Fault::Memory(fault)), rewritten: false }),
+            Err(Exit::Trap(trap @ Trap::DivideError(_))) => return Ok(Ran { steps: done, cpu, fault: Some(Fault::Trap(trap)), rewritten: false }),
             Err(other) => return Err(format!("{done} 個目の命令で参照実行器が止まった: {other:?}")),
         }
     }

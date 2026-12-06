@@ -315,3 +315,33 @@ fn only_the_registers_a_block_uses_are_read_at_entry() {
         }
     }
 }
+
+/// 割り算の引数: 境目の値 (0・±1・符号の境・幅の端) と無作為な値。
+fn division_operand() -> impl Strategy<Value = u32> {
+    prop_oneof![
+        prop::sample::select(vec![0u32, 1, 2, 3, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0xFFFF, 0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFFF, 0xFFFF_FFFE, 0xFFFF_FF80, 0xFFFF_8000]),
+        0u32..0x100,
+        any::<u32>(),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 2000, ..ProptestConfig::default() })]
+
+    /// `inc ecx; div/idiv (8・16・32 ビット) ebx; inc ecx; hlt` を、境目の被除数と除数 (0 は #DE、商が
+    /// 収まらなければ #DE) で、最適化の段のブロックが参照実行器と等しく走る (割り算は最適化の段で持ち上げ、
+    /// #DE は命令の前の状態で抜ける)。
+    #[test]
+    fn divisions_in_optimized_blocks_match_the_reference(form in 0usize..6, eax in division_operand(), edx in division_operand(), ebx in division_operand()) {
+        const FORMS: [&[u8]; 6] = [&[0xF7, 0xF3], &[0xF7, 0xFB], &[0x66, 0xF7, 0xF3], &[0x66, 0xF7, 0xFB], &[0xF6, 0xF3], &[0xF6, 0xFB]];
+        let division = FORMS[form];
+        let code: Vec<u8> = [&[0x41u8][..], division, &[0x41, 0xF4]].concat();
+        let mut start = sake_cpu::Cpu::new(super::harness::CODE);
+        start.set_reg(Reg::Eax, eax);
+        start.set_reg(Reg::Edx, edx);
+        start.set_reg(Reg::Ebx, ebx);
+        let translator = loop_matches(&code, start, 100);
+        prop_assert!(translator.stats().optimized_steps > 0, "{:?}", translator.stats());
+        prop_assert_eq!(translator.block(super::harness::CODE).map(|block| block.insts), Some(3));
+    }
+}

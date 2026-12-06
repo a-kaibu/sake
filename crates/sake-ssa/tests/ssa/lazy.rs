@@ -115,6 +115,7 @@ fn values(block: &sake_ssa::ir::Block, regs: [u32; 8], flags: u32, loads: &[u32]
             Node::Select(c, a, b) => {
                 if get(c) != 0 { get(a) } else { get(b) }
             }
+            Node::Wide(op, hi, lo, divisor) => op.apply(get(hi), get(lo), get(divisor)),
         };
         out.push(value);
     }

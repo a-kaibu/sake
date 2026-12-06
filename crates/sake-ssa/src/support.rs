@@ -4,7 +4,7 @@
 //! 並べる (lint ssa-ledger が対応を確かめる)。
 
 use sake_cpu::alu::Shift;
-use sake_cpu::inst::Op;
+use sake_cpu::inst::{MulDiv, Op};
 
 /// 命令の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,7 +22,7 @@ pub enum Support {
 pub enum Unlifted {
     /// ROL・ROR・RCL・RCR。
     Rotate,
-    /// MUL・IMUL (一つのオペランド)・DIV・IDIV。
+    /// MUL・IMUL (一つのオペランド、積が EDX:EAX)。
     MulDiv,
     /// SHLD・SHRD。
     DoubleShift,
@@ -69,7 +69,7 @@ impl Unlifted {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 命令 `op` の扱い: 持ち上げる分岐でない命令は Body、分岐・呼び出し・復帰は Branch、それ以外はブロックを止める理由 (回転・掛け算と割り算・ビットの命令・文字列・割り込み・x87 など) @test(support_matches_what_the_lifter_does) @test(every_unlifted_kind_ends_the_block_before_it)
+/// - 後: 命令 `op` の扱い: 持ち上げる分岐でない命令 (割り算を含む) は Body、分岐・呼び出し・復帰は Branch、それ以外はブロックを止める理由 (回転・累算器への掛け算・ビットの命令・文字列・割り込み・x87 など) @test(support_matches_what_the_lifter_does) @test(every_unlifted_kind_ends_the_block_before_it)
 #[must_use]
 pub const fn support(op: Op) -> Support {
     match op {
@@ -100,7 +100,8 @@ pub const fn support(op: Op) -> Support {
             Shift::Rol | Shift::Ror | Shift::Rcl | Shift::Rcr => Support::Stops(Unlifted::Rotate),
         },
         Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => Support::Branch,
-        Op::MulDiv { .. } => Support::Stops(Unlifted::MulDiv),
+        Op::MulDiv { op: MulDiv::Div | MulDiv::Idiv, .. } => Support::Body,
+        Op::MulDiv { op: MulDiv::Mul | MulDiv::Imul, .. } => Support::Stops(Unlifted::MulDiv),
         Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
         Op::Xadd { .. } => Support::Stops(Unlifted::Xadd),

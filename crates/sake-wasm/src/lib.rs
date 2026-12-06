@@ -25,6 +25,7 @@ pub mod adapter;
 pub mod chain;
 pub mod body;
 pub mod dispatch;
+mod divide;
 mod emit;
 mod fast;
 pub mod head;

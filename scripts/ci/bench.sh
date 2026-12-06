@@ -92,7 +92,12 @@ listing=docs/codegen/cmp-jb.txt
 saved="$(mktemp)"
 trap 'rm -f "$broken" "$budget" "$counts"; cp "$saved" "$listing"; rm -f "$saved"' EXIT
 cp "$listing" "$saved"
-sed -i '0,/I32Sub/s//I32Add/' "$listing"
+sed -i '0,/I32Store/s//I32Load/' "$listing"
+# 置き換える語が一覧から消えると何も変えずに通るので、変えたことを確かめる。
+if cmp -s "$listing" "$saved"; then
+    echo "生成物の一覧を変えられなかった ($listing に I32Store が無い。置き換える語を選び直す)" >&2
+    exit 1
+fi
 if target/release/sake-bench --no-instructions --only codegen.cmp-jb > /dev/null 2>&1; then
     echo "生成物の一覧を変えた写しを数のゲートが通した (一覧の照合が効いていない)" >&2
     exit 1

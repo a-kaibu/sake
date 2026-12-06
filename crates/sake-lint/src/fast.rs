@@ -47,7 +47,7 @@ pub(crate) fn unobserved_unmap(repo: &mut Repo) {
 }
 
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
-const TIER: &str = "crates/sake-wasm/src/tier.rs";
+const TIER: &str = "crates/sake-wasm/src/tier/effect.rs";
 const FAST: &str = "crates/sake-wasm/src/fast.rs";
 const WASMI: &str = "crates/sake-wasmi/src/lib.rs";
 const NODE_ENGINE: &str = "crates/sake-node/src/engine.rs";
