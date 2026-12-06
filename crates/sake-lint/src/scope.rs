@@ -235,15 +235,15 @@ pub(crate) const WORKSPACE_TOML: &str = "Cargo.toml";
 /// 試験が何千万回も呼ぶ、突き合わせの相手の crate と、壊し方ごとにリポジトリ全体を解き直すリンター
 /// (試験でも最適化する。リンターを外すと壊し方の試験が CI で 30 秒を超える)。
 const HOT_DEV_DEPS: [&str; 4] = ["iced-x86", "sake-lint", "syn", "proc-macro2"];
-/// z3 への問いの終わり (前処理を付けた解き方)。
-const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using (then simplify solve-eqs smt))\\n\";";
+/// z3 への問いの終わり (ビット列用の解き方 qfbv)。
+const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using qfbv)\\n\";";
 /// z3 を呼ぶ試験の道具。
 pub(crate) const SMT_HARNESS: &str = "crates/sake-ssa/tests/ssa/harness.rs";
 /// 問いを CPU の数に分ける所。
 const SMT_SPLIT: &str = "queries.chunks(size).map(|chunk| scope.spawn(|| z3_one(chunk)))";
 
-/// 試験の時間の予算を守る作り: 突き合わせの相手の crate を試験でも最適化し、z3 の問いは前処理を
-/// 付けて解かせ、CPU の数に分けて並べる (外すと CI の試験が予算を超える)。
+/// 試験の時間の予算を守る作り: 突き合わせの相手の crate を試験でも最適化し、z3 の問いはビット列用の
+/// 解き方 (qfbv) で解かせ、CPU の数に分けて並べる (外すと CI の試験が予算を超える)。
 fn fast_tests(repo: &Repo, report: &mut Report) {
     let workspace = repo.text(WORKSPACE_TOML);
     for name in HOT_DEV_DEPS {
@@ -253,12 +253,12 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
     }
     let smt = repo.text(crate::ssa::SMT_RS);
     if !smt.contains(SMT_CHECK) {
-        report.add(crate::ssa::SMT_RS, 1, format!("z3 への問いの終わりが前処理付きの解き方でない (`{SMT_CHECK}`)"));
+        report.add(crate::ssa::SMT_RS, 1, format!("z3 への問いの終わりがビット列用の解き方 (qfbv) でない (`{SMT_CHECK}`)"));
     }
     for (path, text) in repo.under(crate::ssa::SSA_SRC, ".rs") {
         for (at, line) in text.lines().enumerate() {
             if line.contains("(check-sat)") {
-                report.add(path, at.saturating_add(1), "z3 への問いを (check-sat) で終えている: CHECK (前処理付き) を使う");
+                report.add(path, at.saturating_add(1), "z3 への問いを (check-sat) で終えている: CHECK (qfbv) を使う");
             }
         }
     }
@@ -270,7 +270,7 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
 /// 規則 test-budget と、それが検出しなければならない壊し方。
 pub(crate) const TEST_BUDGET: Rule = Rule {
     id: "test-budget",
-    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し、縦断シナリオの試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いは前処理を付けて CPU の数に分けて解かせる",
+    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し、縦断シナリオの試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
