@@ -89,3 +89,9 @@ CharLowerBuffA@8
 CharLowerW@4
 CharNextA@4
 GetClassInfoA@12
+SetClassLongA@12
+GetClassLongA@8
+GetSystemMenu@8
+DeleteMenu@12
+GetMenuItemCount@4
+GetMenuItemID@8

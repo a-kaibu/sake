@@ -9,6 +9,9 @@
  *   ポインタは渡したものと同じか、モジュールは同じかを書く。
  * - 題名の欄・システムメニュー・最小化のボタンのある隠れたポップアップ (WS_POPUP | WS_CAPTION | WS_CLIPSIBLINGS |
  *   WS_SYSMENU | WS_MINIMIZEBOX) を画面の中央に大きさ 0x0 で作り、届いたメッセージと、長方形・様式を書く。
+ * - TApplication.CreateHandle の続き: SetWindowLongA(GWL_WNDPROC)、WM_SETICON・WM_GETICON、SetClassLongA(GCL_HICON)、
+ *   GetSystemMenu と DeleteMenu (SC_MAXIMIZE・SC_SIZE・SC_MOVE、MF_BYCOMMAND) と項目の数と ID。アイコンは
+ *   IDI_APPLICATION (first) と IDI_WARNING (second) のどちらかを書く。
  * - UnregisterClassA の後の GetClassInfoA。
  *
  * ウィンドウの手続きは受け取った全てのメッセージを書き (環境のメッセージは除く)、既定の処理へ渡す。
@@ -31,6 +34,12 @@ IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClassInfoA(HINSTANCE instance, LPCSTR name, WNDCLASSA *wc);
 IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
+IMPORT DWORD WINAPI SetClassLongA(HWND hwnd, int index, LONG value);
+IMPORT DWORD WINAPI GetClassLongA(HWND hwnd, int index);
+IMPORT HMENU WINAPI GetSystemMenu(HWND hwnd, BOOL revert);
+IMPORT BOOL WINAPI DeleteMenu(HMENU menu, UINT position, UINT flags);
+IMPORT int WINAPI GetMenuItemCount(HMENU menu);
+IMPORT UINT WINAPI GetMenuItemID(HMENU menu, int position);
 
 #define WS_CAPTION 0x00C00000u
 #define WS_SYSMENU 0x00080000u
@@ -41,6 +50,13 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 #define GWL_STYLE (-16)
 #define GWL_EXSTYLE (-20)
 #define MARK 1234u
+#define WM_SETICON 0x0080u
+#define WM_GETICON 0x007Fu
+#define GCL_HICON (-14)
+#define GWL_WNDPROC (-4)
+#define SC_SIZE 0xF000u
+#define SC_MOVE 0xF010u
+#define SC_MAXIMIZE 0xF030u
 #define FILLER 0xEEEEEEEEu
 
 static const char CLASS_NAME[] = "TApplication";
@@ -125,6 +141,47 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
+static HICON first_icon;
+static HICON second_icon;
+
+static void put_icon(const char *name, DWORD value) {
+    put(name);
+    put(value == 0 ? "=0" : value == (DWORD)first_icon ? "=first" : value == (DWORD)second_icon ? "=second" : "=other");
+}
+
+/* 答えのアイコンと最後のエラー。 */
+static void icon_answer(const char *name, DWORD value) {
+    DWORD error = GetLastError();
+    put_icon(name, value);
+    put_value(" error", error);
+    put("\r\n");
+}
+
+/* システムメニューの項目の数と ID。 */
+static void menu_items(const char *name, HMENU menu) {
+    int count;
+    int i;
+    SetLastError(MARK);
+    count = GetMenuItemCount(menu);
+    put(name);
+    put_value(" count", (DWORD)count);
+    put_value(" error", GetLastError());
+    for (i = 0; i < count && i < 16; i++) {
+        put_value(" id", GetMenuItemID(menu, i));
+    }
+    put("\r\n");
+}
+
+static void delete_item(const char *name, HMENU menu, UINT id) {
+    BOOL answer;
+    SetLastError(MARK);
+    answer = DeleteMenu(menu, id, 0);
+    put(name);
+    put_value(" answer", (DWORD)answer);
+    put_value(" error", GetLastError());
+    put("\r\n");
+}
+
 static WNDCLASSA got;
 static WNDCLASSA registered;
 
@@ -196,7 +253,9 @@ void entry(void) {
     registered.class_extra = 0;
     registered.window_extra = 0;
     registered.instance = instance;
-    registered.icon = LoadIconA(NULL, (LPCSTR)32512);
+    first_icon = LoadIconA(NULL, (LPCSTR)32512);
+    second_icon = LoadIconA(NULL, (LPCSTR)32515);
+    registered.icon = first_icon;
     registered.cursor = NULL;
     registered.background = NULL;
     registered.menu_name = NULL;
@@ -216,6 +275,50 @@ void entry(void) {
     put("create: end\r\n");
     line("create.ok", window != NULL);
     rects("app", window);
+
+    /* Delphi の TApplication.CreateHandle の続き: 手続きを替え、アイコンを替え、システムメニューの項目を消す。 */
+    SetLastError(MARK);
+    put(GetWindowLongA(window, GWL_WNDPROC) == (LONG)proc ? "wndproc.before=class" : "wndproc.before=other");
+    put("\r\n");
+    SetLastError(MARK);
+    put((WNDPROC)SetWindowLongA(window, GWL_WNDPROC, (LONG)proc) == proc ? "wndproc.set=class" : "wndproc.set=other");
+    put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    icon_answer("geticon.big.before", (DWORD)SendMessageA(window, WM_GETICON, 1, 0));
+    SetLastError(MARK);
+    icon_answer("seticon.big", (DWORD)SendMessageA(window, WM_SETICON, 1, (LPARAM)second_icon));
+    SetLastError(MARK);
+    icon_answer("seticon.big.again", (DWORD)SendMessageA(window, WM_SETICON, 1, (LPARAM)second_icon));
+    SetLastError(MARK);
+    icon_answer("geticon.big", (DWORD)SendMessageA(window, WM_GETICON, 1, 0));
+    SetLastError(MARK);
+    icon_answer("geticon.small", (DWORD)SendMessageA(window, WM_GETICON, 0, 0));
+    SetLastError(MARK);
+    icon_answer("geticon.small2", (DWORD)SendMessageA(window, WM_GETICON, 2, 0));
+    SetLastError(MARK);
+    icon_answer("classicon.get", GetClassLongA(window, GCL_HICON));
+    SetLastError(MARK);
+    icon_answer("classicon.set", SetClassLongA(window, GCL_HICON, (LONG)second_icon));
+    SetLastError(MARK);
+    icon_answer("classicon.after", GetClassLongA(window, GCL_HICON));
+    info("found.after", instance, "TApplication");
+    {
+        HMENU menu;
+        SetLastError(MARK);
+        menu = GetSystemMenu(window, FALSE);
+        put_value("sysmenu.ok", (DWORD)(menu != NULL));
+        put_value(" error", GetLastError());
+        put("\r\n");
+        put_value("sysmenu.again", (DWORD)(GetSystemMenu(window, FALSE) == menu));
+        put("\r\n");
+        menu_items("sysmenu.items", menu);
+        delete_item("delete.maximize", menu, SC_MAXIMIZE);
+        delete_item("delete.size", menu, SC_SIZE);
+        delete_item("delete.move", menu, SC_MOVE);
+        delete_item("delete.move.again", menu, SC_MOVE);
+        menu_items("sysmenu.after", menu);
+    }
     put("destroy: begin\r\n");
     line("destroy", (DWORD)DestroyWindow(window));
 
