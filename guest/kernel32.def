@@ -9,6 +9,9 @@ CreateDirectoryA@8
 RemoveDirectoryA@4
 DeleteFileA@4
 VirtualAlloc@16
+lstrcpyA@8
+lstrcpynA@12
+lstrlenA@4
 VirtualFree@12
 VirtualQuery@12
 GlobalAlloc@8

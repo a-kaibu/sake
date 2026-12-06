@@ -196,9 +196,9 @@ impl Registry {
     /// - 後: キーと親からの繋がりを消す
     /// - 変える: self.nodes
     fn remove(&mut self, id: KeyId) {
-        if let Some(node) = self.nodes.remove(&id)
-            && let Some(parent) = node.parent.and_then(|parent| self.nodes.get_mut(&parent))
-        {
+        let Some(node) = self.nodes.remove(&id) else { return };
+        let Some(parent) = node.parent else { return };
+        if let Some(parent) = self.nodes.get_mut(&parent) {
             parent.children.remove(&folded(&node.name));
         }
     }

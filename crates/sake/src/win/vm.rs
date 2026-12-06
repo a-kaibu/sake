@@ -489,29 +489,37 @@ impl Windows {
     /// その先のマッピングは読まない (`VirtualQuery` は確保の終わりまで並びを集めない)。
     ///
     /// # 契約
-    /// - 前: `pages` は空でない @caller
-    /// - 拒む: 並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
+    /// - 前: なし
+    /// - 拒む: 先頭か並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 先頭のページの状態 (確定ならその権限) と、同じ状態と権限が続くバイト数 @test(sake::vquery vquery::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<Prot>, u32), End> {
-        let mut first: Option<Option<Prot>> = None;
-        let mut at = pages.first;
+        let (head, mut at) = self.mapping_run(env, pages.first, pages.end)?;
         while at < pages.end {
-            let mapping = env.kernel.mapping_at(self.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
-            let committed = match mapping.source() {
-                MapSource::Reserved => None,
-                MapSource::Backing { .. } => Some(mapping.prot()),
-            };
-            match first {
-                None => first = Some(committed),
-                Some(head) if head != committed => break,
-                Some(_) => {}
+            let (committed, next) = self.mapping_run(env, at, pages.end)?;
+            if committed != head {
+                break;
             }
-            let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
-            at = last.saturating_add(1).min(pages.end);
+            at = next;
         }
-        let head = first.ok_or(state("確保の中の並びが無い"))?;
         Ok((head, at.wrapping_sub(pages.first)))
+    }
+
+    /// `at` のマッピングの状態と、その終わり (`end` で切る)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
+    /// - 後: 確定していればその権限 (予約だけなら `None`) と、マッピングの終わりと `end` の小さい方
+    /// - 失敗: 何も変えない
+    fn mapping_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Prot>, u32), End> {
+        let mapping = env.kernel.mapping_at(self.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
+        let committed = match mapping.source() {
+            MapSource::Reserved => None,
+            MapSource::Backing { .. } => Some(mapping.prot()),
+        };
+        let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
+        Ok((committed, last.saturating_add(1).min(end)))
     }
 
     /// `pages` の中の、確定したページと予約だけのページの並び。

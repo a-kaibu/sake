@@ -698,3 +698,10 @@ pub const REGISTRY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/registry.e
 pub const REGISTRY_GOLDEN: &[u8] = include_bytes!("../../../guest/registry.golden");
 /// `guest/registry.c` の終了コード。
 pub const REGISTRY_EXIT: u32 = 42;
+
+/// kernel32 の文字列の関数のゲスト (`guest/lstr.c`)。
+pub const LSTR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/lstr.exe"));
+/// `guest/lstr.c` を Windows 実機で動かしたときの標準出力。
+pub const LSTR_GOLDEN: &[u8] = include_bytes!("../../../guest/lstr.golden");
+/// `guest/lstr.c` の終了コード。
+pub const LSTR_EXIT: u32 = 42;

@@ -367,6 +367,15 @@ mod translated {
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
     }
 
+    /// kernel32 の文字列の関数
+    #[test]
+    fn the_lstr_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::LSTR, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::LSTR_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::LSTR_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// メモリの領域を問う (VirtualQuery)
     #[test]
     fn the_vquery_scenario_translated_matches_windows() {

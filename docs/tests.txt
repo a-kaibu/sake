@@ -318,6 +318,8 @@ sake::locale locale::any_working_host_matches_windows
 sake::locale locale::the_default_host_matches_windows
 sake::locks locks::any_working_host_matches_windows
 sake::locks locks::the_default_host_matches_windows
+sake::lstr lstr::any_working_host_matches_windows
+sake::lstr lstr::the_default_host_matches_windows
 sake::mbcs mbcs::any_working_host_matches_windows
 sake::mbcs mbcs::the_default_code_page_is_japanese
 sake::mbcs mbcs::the_default_host_matches_windows
@@ -466,6 +468,7 @@ sake::translated translated::the_jump_scenario_translated_matches_windows
 sake::translated translated::the_keyboard_scenario_translated_matches_windows
 sake::translated translated::the_locale_scenario_translated_matches_windows
 sake::translated translated::the_locks_scenario_translated_matches_windows
+sake::translated translated::the_lstr_scenario_translated_matches_windows
 sake::translated translated::the_mbcs_scenario_translated_matches_windows
 sake::translated translated::the_mmtimer_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
