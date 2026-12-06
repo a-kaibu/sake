@@ -16,35 +16,62 @@ use core::fmt::Write;
 use sake_cpu::{Reg, Width};
 
 use super::{CHECK, Shape, expr, input_name};
+use sake_cpu::alu::DivideError;
+use sake_cpu::inst::Trap;
+
 use crate::ir::{Block, Effect, Input, Node};
 
-/// # 契約
-/// - 前: なし
-/// - 後: 作用 `effect` の種類と幅の成否の述語の名前 (`okr8` から `okw32`)
-fn predicate(effect: Effect) -> String {
-    let kind = match effect {
-        Effect::Load { .. } => 'r',
-        Effect::Store { .. } => 'w',
-    };
-    alloc::format!("ok{kind}{}", effect.width().bits())
-}
-
-/// 失敗したアクセスの種類と幅の番号。
+/// 作用 `effect` が成功する条件の式 (アクセスは種類と幅の述語 `okr8` から `okw32`、例外は条件が 0)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す)
-fn access_code(effect: Effect) -> u32 {
-    let kind = match effect {
-        Effect::Load { .. } => 0,
-        Effect::Store { .. } => 4,
+/// - 後: 作用 `effect` (値の名前の頭 `p`) が成功する条件の式
+fn succeeds(p: char, effect: Effect) -> String {
+    let (kind, addr, width) = match effect {
+        Effect::Load { width, addr } => ('r', addr, width),
+        Effect::Store { width, addr, value: _ } => ('w', addr, width),
+        Effect::Trap { when, trap: _ } => return alloc::format!("(= {p}{} #x00000000)", when.0),
     };
-    let width = match effect.width() {
+    alloc::format!("(ok{kind}{} {p}{})", width.bits(), addr.0)
+}
+
+/// 失敗した作用の種類の番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す。例外は 8 に例外の種類と値の組を 16 ビット左へずらして足す)
+fn access_code(effect: Effect) -> u32 {
+    let (kind, width) = match effect {
+        Effect::Load { width, .. } => (0, width),
+        Effect::Store { width, .. } => (4, width),
+        Effect::Trap { trap, .. } => return 8 | (trap_number(trap) << 16),
+    };
+    let width = match width {
         Width::W8 => 1,
         Width::W16 => 2,
         Width::W32 => 3,
     };
     kind | width
+}
+
+/// 例外の番号 (違う例外は違う番号)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 例外 `trap` の 16 ビットに収まる番号 (違う例外は違う番号)
+fn trap_number(trap: Trap) -> u32 {
+    match trap {
+        Trap::DivideError(DivideError::ByZero) => 1,
+        Trap::DivideError(DivideError::Overflow) => 2,
+        Trap::InvalidOpcode => 3,
+        Trap::Privileged => 4,
+        Trap::TooLong => 5,
+        Trap::Breakpoint => 6,
+        Trap::Overflow => 7,
+        Trap::SingleStep => 8,
+        Trap::Interrupt(vector) => 0x100 | u32::from(vector),
+        Trap::FloatError(pending) => 0x200 | u32::from(pending.bits()),
+    }
 }
 
 /// `m` の `addr` から幅 `width` を読む式 (0 拡張した 32 ビット)。
@@ -128,19 +155,18 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
         let time = u32::try_from(k).map_err(|_| Shape::Malformed)?;
         pending.emit_until(out, time, &mut cursor).map_err(fmt)?;
         let next = k.saturating_add(1);
-        let (addr, width) = match *effect {
-            Effect::Load { width, addr } | Effect::Store { width, addr, value: _ } => (alloc::format!("{p}{}", addr.0), width),
-        };
-        writeln!(out, "(define-fun {p}ok{k} () Bool ({} {addr}))", predicate(*effect)).map_err(fmt)?;
+        writeln!(out, "(define-fun {p}ok{k} () Bool {})", succeeds(p, *effect)).map_err(fmt)?;
         match *effect {
-            Effect::Load { .. } => {
-                writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {})", read(&alloc::format!("{p}m{k}"), &addr, width)).map_err(fmt)?;
+            Effect::Load { width, addr } => {
+                writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {})", read(&alloc::format!("{p}m{k}"), &alloc::format!("{p}{}", addr.0), width)).map_err(fmt)?;
                 writeln!(out, "(define-fun {p}m{next} () (Array (_ BitVec 32) (_ BitVec 8)) {p}m{k})").map_err(fmt)?;
             }
-            Effect::Store { value, .. } => {
-                let stored = write(&alloc::format!("{p}m{k}"), &addr, &alloc::format!("{p}{}", value.0), width);
+            Effect::Store { value, width, addr } => {
+                let stored = write(&alloc::format!("{p}m{k}"), &alloc::format!("{p}{}", addr.0), &alloc::format!("{p}{}", value.0), width);
                 writeln!(out, "(define-fun {p}m{next} () (Array (_ BitVec 32) (_ BitVec 8)) {stored})").map_err(fmt)?;
             }
+            // 例外はメモリを変えない。
+            Effect::Trap { .. } => writeln!(out, "(define-fun {p}m{next} () (Array (_ BitVec 32) (_ BitVec 8)) {p}m{k})").map_err(fmt)?,
         }
     }
     pending.emit_until(out, u32::MAX, &mut cursor).map_err(fmt)?;
@@ -152,10 +178,9 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     let mut addr = String::from("#x00000000");
     let mut code = String::from("#x00000000");
     for (k, effect) in block.effects.iter().enumerate().rev() {
-        let at = match *effect {
-            Effect::Load { addr, .. } | Effect::Store { addr, .. } => addr,
-        };
-        addr = alloc::format!("(ite {p}ok{k} {addr} {p}{})", at.0);
+        // 例外の番地は 0 (種類の番号で区別する)。
+        let at = effect.access().map_or_else(|| String::from("#x00000000"), |(at, _)| alloc::format!("{p}{}", at.0));
+        addr = alloc::format!("(ite {p}ok{k} {addr} {at})");
         code = alloc::format!("(ite {p}ok{k} {code} #x{:08x})", access_code(*effect));
     }
     writeln!(out, "(define-fun {p}fault () (_ BitVec 32) {addr})\n(define-fun {p}access () (_ BitVec 32) {code})").map_err(fmt)?;

@@ -82,18 +82,19 @@ mod translated {
     }
 
     /// 入口に置いた命令の列 (番地, 機械語, 初めから最適化の段で翻訳する実行でその命令を実行する段)。最後の
-    /// EAX (20) を終了コードにする。最適化の段が持ち上げない命令 (div) は、その命令だけの
+    /// EAX (48) を終了コードにする。最適化の段が持ち上げない命令 (一つの引数の mul) は、その命令だけの
     /// baseline のブロックになる ([`sake_wasm::Tiering::Direct`])。持ち上げる命令を増やしたら、ここの段を
     /// 書き換える (段が変わったことを、この試験が知らせる)。
-    const FORCED: [(u32, &[u8], Stage); 8] = [
+    const FORCED: [(u32, &[u8], Stage); 9] = [
         (0x0040_1000, &[0xB8, 7, 0, 0, 0], Stage::Optimized), // mov eax, 7
         (0x0040_1005, &[0xBB, 3, 0, 0, 0], Stage::Optimized), // mov ebx, 3
-        (0x0040_100A, &[0x01, 0xD8], Stage::Optimized),       // add eax, ebx
-        (0x0040_100C, &[0x0F, 0xAF, 0xC3], Stage::Optimized), // imul eax, ebx
-        (0x0040_100F, &[0xD1, 0xE0], Stage::Optimized),       // shl eax, 1
-        (0x0040_1011, &[0x0F, 0xBC, 0xC8], Stage::Optimized), // bsf ecx, eax
-        (0x0040_1014, &[0x31, 0xD2], Stage::Optimized),       // xor edx, edx
-        (0x0040_1016, &[0xF7, 0xF3], Stage::Baseline),        // div ebx
+        (0x0040_100A, &[0xF7, 0xE3], Stage::Baseline),        // mul ebx (21)
+        (0x0040_100C, &[0x01, 0xD8], Stage::Optimized),       // add eax, ebx (24)
+        (0x0040_100E, &[0x0F, 0xAF, 0xC3], Stage::Optimized), // imul eax, ebx (72)
+        (0x0040_1011, &[0xD1, 0xE0], Stage::Optimized),       // shl eax, 1 (144)
+        (0x0040_1013, &[0x0F, 0xBC, 0xC8], Stage::Optimized), // bsf ecx, eax (4)
+        (0x0040_1016, &[0x31, 0xD2], Stage::Optimized),       // xor edx, edx
+        (0x0040_1018, &[0xF7, 0xF3], Stage::Optimized),       // div ebx (48)
     ];
 
     /// 狙った命令を、狙った段で実行した: 初めから baseline で翻訳する実行では baseline のブロックが、初めから
@@ -104,7 +105,7 @@ mod translated {
         let code: Vec<u8> = FORCED.iter().flat_map(|(_, bytes, _)| bytes.iter().copied()).collect();
         let exe = program_after(&code, &[], &[]);
         let (outcome, _, [baseline, optimized]) = forced(exe.as_slice(), Behavior::default(), Options::default());
-        assert_eq!(outcome.end, End::Exited { code: 20, exception: None });
+        assert_eq!(outcome.end, End::Exited { code: 48, exception: None });
         for (pc, _, stage) in FORCED {
             assert_eq!(baseline.stages(pc), [Stage::Baseline].into(), "{pc:#x} (baseline)");
             assert_eq!(optimized.stages(pc), [stage].into(), "{pc:#x} (最適化の段)");

@@ -7,7 +7,7 @@
 use alloc::vec::Vec;
 use core::hash::{Hash, Hasher};
 
-use crate::ir::{Bin, Block, Effect, Node, Step, Un, Value};
+use crate::ir::{Bin, Block, Effect, Node, Step, Un, Value, Wide};
 
 #[cfg(test)]
 mod tests;
@@ -200,7 +200,7 @@ impl Table {
     fn constant(&self, value: Value) -> Option<u32> {
         match self.node(value)? {
             Node::Const(k) => Some(k),
-            Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) => None,
+            Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => None,
         }
     }
 
@@ -328,7 +328,7 @@ impl Table {
                 let kv = self.add(Node::Const(k));
                 Some(self.bin(Bin::And, shifted, kv))
             }
-            Some(Node::Const(_) | Node::Un(..) | Node::Input(_) | Node::Load(_) | Node::Select(..) | Node::Bin(..)) | None => None,
+            Some(Node::Const(_) | Node::Un(..) | Node::Input(_) | Node::Load(_) | Node::Select(..) | Node::Bin(..) | Node::Wide(..)) | None => None,
         }
     }
 
@@ -367,7 +367,7 @@ impl Table {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 分からなければ `None`
-    /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較は 1、0 のビットの数は 0x3F、`|`・`^` と選びは両方の和、定数での論理シフトはシフトしたビット)
+    /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較と商の溢れは 1、0 のビットの数は 0x3F、`|`・`^` と選びは両方の和、定数での論理シフトはシフトしたビット)
     fn reach(&self, a: Value) -> Option<u32> {
         match self.node(a)? {
             Node::Const(k) => Some(k),
@@ -375,7 +375,7 @@ impl Table {
                 (Some(k), _) | (_, Some(k)) => Some(k),
                 (None, None) => None,
             },
-            Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) => Some(1),
+            Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) | Node::Wide(Wide::OverU | Wide::OverS, ..) => Some(1),
             // 0 のビットの数は 0 から 32。
             Node::Un(..) => Some(0x3F),
             Node::Bin(Bin::Or | Bin::Xor, x, y) => Some(self.reach(x)? | self.reach(y)?),
@@ -383,7 +383,7 @@ impl Table {
             // シフトの量は 32 で割った余り (Wasm と同じ)。
             Node::Bin(Bin::Shl, x, by) => Some(self.reach(x)?.wrapping_shl(self.constant(by)?)),
             Node::Bin(Bin::Shr, x, by) => Some(self.reach(x)?.wrapping_shr(self.constant(by)?)),
-            Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh, _, _) => None,
+            Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh, _, _) | Node::Wide(Wide::DivU | Wide::RemU | Wide::DivS | Wide::RemS, ..) => None,
         }
     }
 
@@ -395,6 +395,17 @@ impl Table {
         match self.constant(a) {
             Some(k) => self.add(Node::Const(op.apply(k))),
             None => self.add(Node::Un(op, a)),
+        }
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `hi:lo` を `divisor` で割る演算 `op` と同じ値の番号。全てが定数なら畳む @test(simplify_is_equivalent_on_random_blocks)
+    /// - 変える: self.nodes, self.seen
+    fn wide(&mut self, op: Wide, hi: Value, lo: Value, divisor: Value) -> Value {
+        match (self.constant(hi), self.constant(lo), self.constant(divisor)) {
+            (Some(h), Some(l), Some(d)) => self.add(Node::Const(op.apply(h, l, d))),
+            _unknown => self.add(Node::Wide(op, hi, lo, divisor)),
         }
     }
 
@@ -436,6 +447,7 @@ fn fold(block: &Block) -> Block {
             Node::Bin(op, a, b) => table.bin(op, mapped(&map, a), mapped(&map, b)),
             Node::Un(op, a) => table.un(op, mapped(&map, a)),
             Node::Select(c, a, b) => table.select(mapped(&map, c), mapped(&map, a), mapped(&map, b)),
+            Node::Wide(op, hi, lo, divisor) => table.wide(op, mapped(&map, hi), mapped(&map, lo), mapped(&map, divisor)),
         };
         map.push(value);
     }
@@ -462,6 +474,7 @@ fn remap_effect(effect: Effect, map: impl Fn(Value) -> Value) -> Effect {
     match effect {
         Effect::Load { width, addr } => Effect::Load { width, addr: map(addr) },
         Effect::Store { width, addr, value } => Effect::Store { width, addr: map(addr), value: map(value) },
+        Effect::Trap { when, trap } => Effect::Trap { when: map(when), trap },
     }
 }
 
@@ -484,7 +497,7 @@ fn sweep(mut block: Block) -> Block {
         let operands = match block.nodes.get(at).copied() {
             Some(Node::Bin(_, a, b)) => [Some(a), Some(b), None],
             Some(Node::Un(_, a)) => [Some(a), None, None],
-            Some(Node::Select(c, a, b)) => [Some(c), Some(a), Some(b)],
+            Some(Node::Select(c, a, b) | Node::Wide(_, c, a, b)) => [Some(c), Some(a), Some(b)],
             Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => [None, None, None],
         };
         for operand in operands.into_iter().flatten() {
@@ -507,6 +520,7 @@ fn sweep(mut block: Block) -> Block {
                 Node::Bin(op, a, b) => Node::Bin(op, mapped(&map, a), mapped(&map, b)),
                 Node::Un(op, a) => Node::Un(op, mapped(&map, a)),
                 Node::Select(c, a, b) => Node::Select(mapped(&map, c), mapped(&map, a), mapped(&map, b)),
+                Node::Wide(op, hi, lo, divisor) => Node::Wide(op, mapped(&map, hi), mapped(&map, lo), mapped(&map, divisor)),
             };
             next = next.saturating_add(1);
         }

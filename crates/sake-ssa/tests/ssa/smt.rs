@@ -2,7 +2,7 @@
 
 use sake_cpu::{Flags, Width};
 use sake_ssa::dedupe::dedupe_loads;
-use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Un, Value};
+use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Un, Value, Wide};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::{equivalence, outcome};
@@ -223,6 +223,22 @@ fn smt_operations_mean_what_eval_computes() {
             for (value, answer) in [(result, "unsat"), (result.wrapping_add(1), "sat")] {
                 queries.push(equivalence(&computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
                 expected.push(format!("{op:?} {a:#x} = {value:#x}: {answer}"));
+            }
+        }
+        for op in Wide::ALL {
+            // 0 で割る、商が収まらない (上位が除数以上、-2^63 / -1)、収まる (上位が小さい) 場合を回す。
+            let (hi, lo, divisor) = match round % 5 {
+                0 => (rng.word(), rng.word(), 0),
+                1 => (0x8000_0000, 0, u32::MAX),
+                2 => (rng.word() >> 16, rng.word(), rng.word() | 0x1_0000),
+                3 => (u32::MAX, rng.word() | 0x8000_0000, rng.word() | 1),
+                _ => (rng.word(), rng.word(), rng.word()),
+            };
+            let result = op.apply(hi, lo, divisor);
+            let computed = constant_block(vec![Node::Const(hi), Node::Const(lo), Node::Const(divisor), Node::Wide(op, Value(0), Value(1), Value(2))], Value(3));
+            for (value, answer) in [(result, "unsat"), (result.wrapping_add(1), "sat")] {
+                queries.push(equivalence(&computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
+                expected.push(format!("{op:?} {hi:#x}:{lo:#x} / {divisor:#x} = {value:#x}: {answer}"));
             }
         }
         let (c, a, b) = (u32::try_from(rng.below(2)).unwrap(), rng.word(), rng.word());

@@ -73,7 +73,7 @@ pub fn is_entry_outside(block: &Block, value: Value, defines: u32) -> bool {
     match block.node(value) {
         Some(Node::Input(Input::Flags)) => true,
         Some(Node::Bin(Bin::And, x, y)) => masked(x, y) || masked(y, x),
-        Some(Node::Input(_) | Node::Const(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..)) | None => false,
+        Some(Node::Input(_) | Node::Const(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => false,
     }
 }
 
@@ -108,7 +108,7 @@ const fn below(bits: u32) -> u32 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 値ごとの要るビット (値の数と同じ長さ)。根の要るビットを、演算ごとの規則 (定数とのビットごとの積・定数のシフトは桁を移し、和・差・積は最上位から下、他は全て) で使う値へ広げた和 @test(demanded_bits_cover_every_observed_bit)
+/// - 後: 値ごとの要るビット (値の数と同じ長さ)。根の要るビットを、演算ごとの規則 (定数とのビットごとの積・定数のシフトは桁を移し、和・差・積は最上位から下、割り算と他は全て) で使う値へ広げた和 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
 pub fn demand(block: &Block, roots: impl Iterator<Item = (Value, u32)>) -> Vec<u32> {
     let mut need = alloc::vec![0u32; block.nodes.len()];
@@ -122,7 +122,7 @@ pub fn demand(block: &Block, roots: impl Iterator<Item = (Value, u32)>) -> Vec<u
     }
     let constant = |value: Value| match block.node(value) {
         Some(Node::Const(k)) => Some(k),
-        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..)) | None => None,
+        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => None,
     };
     for at in (0..block.nodes.len()).rev() {
         let bits = need.get(at).copied().unwrap_or(0);
@@ -149,6 +149,12 @@ pub fn demand(block: &Block, roots: impl Iterator<Item = (Value, u32)>) -> Vec<u
                 add(&mut need, b, to_b);
             }
             Some(Node::Un(Un::Ctz | Un::Clz, a)) => add(&mut need, a, ALL),
+            // 割り算はどの桁も被除数と除数の全てのビットで決まる。
+            Some(Node::Wide(_, hi, lo, divisor)) => {
+                for operand in [hi, lo, divisor] {
+                    add(&mut need, operand, ALL);
+                }
+            }
             Some(Node::Select(c, a, b)) => {
                 add(&mut need, c, ALL);
                 add(&mut need, a, bits);

@@ -17,6 +17,7 @@ pub const HELP: &str = "使い方:
   sake-prof folded <記録> [--by <…>]
   sake-prof flame <記録> [-o <HTML>] [--title <題>]
   sake-prof report <記録> [-o <HTML>] [--title <題>]
+  sake-prof triage <記録> [-n <一覧ごとの行>]
   sake-prof summary <記録>
   sake-prof diff <旧の記録> <新の記録> [--by <…>] [-n <行>]
   sake-prof fetch <探す語> [--list] [--refresh] [--cache <ディレクトリ>]
@@ -30,6 +31,8 @@ pub const DEFAULT_ROWS: usize = 30;
 pub const DEFAULT_PROFILE: &str = "sake.sakeprof";
 /// 枠の種類の印。
 pub const KINDS: [&str; 6] = ["段", "API", "kome", "ゲスト", "入口", "参照実行"];
+/// triage の一覧ごとの既定の行数。
+pub const DEFAULT_TRIAGE_ROWS: usize = 8;
 /// 一つの API ごとに引数を記録する既定の回数。
 pub const DEFAULT_ARGS_LIMIT: u32 = 16;
 
@@ -96,6 +99,13 @@ pub enum Command {
         out: PathBuf,
         /// 題。
         title: Option<String>,
+    },
+    /// AI が読む JSON (止まった所・次に実装する API・遅い所)。
+    Triage {
+        /// 記録。
+        profile: PathBuf,
+        /// 一覧ごとの行数。
+        rows: usize,
     },
     /// 体感の指標と全体の数 (`名前 値` の行。性能のゲートが読む)。
     Summary {
@@ -252,17 +262,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
             _ => positional.push(PathBuf::from(arg)),
         }
     }
-    let allowed: &[&str] = match command.as_str() {
-        "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--bench", "--record"],
-        "replay" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit"],
-        "top" => &["--by", "--kind", "-n"],
-        "folded" => &["--by"],
-        "flame" | "report" => &["-o", "--title"],
-        "summary" => &[],
-        "diff" => &["--by", "-n"],
-        "fetch" => &["--list", "--refresh", "--cache"],
-        other => return Err(format!("知らないコマンド: {other}")),
-    };
+    let allowed = allowed(&command)?;
     if let Some(flag) = used.iter().find(|flag| !allowed.contains(&flag.as_str())) {
         return Err(format!("{command} では {flag} を使えない"));
     }
@@ -298,6 +298,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
             Command::Report { profile, out, title: flags.title }
         }
         "summary" => Command::Summary { profile: next("記録")? },
+        "triage" => Command::Triage { profile: next("記録")?, rows: flags.rows.unwrap_or(DEFAULT_TRIAGE_ROWS) },
         "fetch" => Command::Fetch { query: next("探す語")?.to_string_lossy().into_owned(), list: flags.list, refresh: flags.refresh, cache: flags.cache },
         _ => Command::Diff { base: next("旧の記録")?, new: next("新の記録")?, by, rows },
     };
@@ -305,4 +306,25 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
         Some(extra) => Err(format!("余分な引数: {}", extra.display())),
         None => Ok(parsed),
     }
+}
+
+/// コマンド `command` で使える選択肢。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 知らないコマンドなら理由 @test(the_command_line_is_read_and_refused_with_reasons)
+/// - 後: そのコマンドで使える選択肢の一覧 @test(the_command_line_is_read_and_refused_with_reasons)
+fn allowed(command: &str) -> Result<&'static [&'static str], String> {
+    Ok(match command {
+        "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--bench", "--record"],
+        "replay" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit"],
+        "top" => &["--by", "--kind", "-n"],
+        "folded" => &["--by"],
+        "flame" | "report" => &["-o", "--title"],
+        "summary" => &[],
+        "triage" => &["-n"],
+        "diff" => &["--by", "-n"],
+        "fetch" => &["--list", "--refresh", "--cache"],
+        other => return Err(format!("知らないコマンド: {other}")),
+    })
 }

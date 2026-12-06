@@ -31,7 +31,7 @@ fn cost(block: &Block, roots: &[Value]) -> usize {
         match block.node(value) {
             Some(Node::Bin(_, a, b)) => stack.extend([a, b]),
             Some(Node::Un(_, a)) => stack.push(a),
-            Some(Node::Select(c, a, b)) => stack.extend([c, a, b]),
+            Some(Node::Select(c, a, b) | Node::Wide(_, c, a, b)) => stack.extend([c, a, b]),
             Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => {}
         }
     }
@@ -93,7 +93,7 @@ fn shifts_in(block: &Block, root: Value) -> usize {
                 stack.extend([a, b]);
             }
             Some(Node::Un(_, a)) => stack.push(a),
-            Some(Node::Select(c, a, b)) => stack.extend([c, a, b]),
+            Some(Node::Select(c, a, b) | Node::Wide(_, c, a, b)) => stack.extend([c, a, b]),
             Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => {}
         }
     }

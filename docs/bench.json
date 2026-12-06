@@ -21,16 +21,16 @@
         "translated": 16,
         "invalidated": 0,
         "blocks": 16,
-        "wasm_bytes": 20139,
-        "engine_bytes": 20139,
+        "wasm_bytes": 20047,
+        "engine_bytes": 20047,
         "peak_guest_bytes": 2199552,
         "memory_calls": 36,
         "helper_calls": 0,
         "block_calls": 344,
-        "load_ms": 5.567992,
-        "run_ms": 19.963451,
-        "instantiate_ms": 1.718554,
-        "first_call_ms": 0.657587
+        "load_ms": 7.755584,
+        "run_ms": 23.354829,
+        "instantiate_ms": 2.503317,
+        "first_call_ms": 0.966151
       }
     },
     "headless_reference": {
@@ -47,8 +47,8 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 7.670835,
-        "run_ms": 177.854289,
+        "load_ms": 8.229344,
+        "run_ms": 243.902696,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }
@@ -58,19 +58,19 @@
       "translate": true,
       "baseline": {
         "steps": 2664012,
-        "translated": 47,
+        "translated": 45,
         "invalidated": 0,
-        "blocks": 47,
-        "wasm_bytes": 35565,
-        "engine_bytes": 35565,
+        "blocks": 45,
+        "wasm_bytes": 35035,
+        "engine_bytes": 35035,
         "peak_guest_bytes": 1142784,
         "memory_calls": 19,
-        "helper_calls": 5982,
-        "block_calls": 766,
-        "load_ms": 4.785621,
-        "run_ms": 22.077858,
-        "instantiate_ms": 5.450772,
-        "first_call_ms": 1.738604
+        "helper_calls": 0,
+        "block_calls": 736,
+        "load_ms": 6.903771,
+        "run_ms": 22.444449,
+        "instantiate_ms": 4.594413,
+        "first_call_ms": 1.748688
       }
     },
     "compute_reference": {
@@ -87,8 +87,8 @@
         "memory_calls": 0,
         "helper_calls": 0,
         "block_calls": 0,
-        "load_ms": 4.548992,
-        "run_ms": 484.237058,
+        "load_ms": 5.077426,
+        "run_ms": 629.505127,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }

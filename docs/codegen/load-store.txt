@@ -63,6 +63,12 @@ stop Branch, end 0x100b
     I32Const { value: 4 }
     Return
   End
+> I32Const { value: 0 }
+> I32Load m0+100
+> LocalSet { local_index: 81 }
+> I32Const { value: 0 }
+> I32Load m0+104
+> LocalSet { local_index: 82 }
 > Block { blockty: Empty }
 >   Loop { blockty: Empty }
 >     LocalGet { local_index: 0 }
@@ -93,8 +99,7 @@ stop Branch, end 0x100b
 >         I32Const { value: 4092 }
 >         I32GtU
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+100
+>         LocalGet { local_index: 81 }
 >         LocalGet { local_index: 20 }
 >         I32Const { value: 12 }
 >         I32ShrU
@@ -110,8 +115,7 @@ stop Branch, end 0x100b
 >         I32And
 >         I32Ne
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+104
+>         LocalGet { local_index: 82 }
 >         LocalGet { local_index: 20 }
 >         I32Add
 >         LocalGet { local_index: 78 }
@@ -150,8 +154,7 @@ stop Branch, end 0x100b
 >         I32Const { value: 4092 }
 >         I32GtU
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+100
+>         LocalGet { local_index: 81 }
 >         LocalGet { local_index: 25 }
 >         I32Const { value: 12 }
 >         I32ShrU
@@ -167,8 +170,7 @@ stop Branch, end 0x100b
 >         I32And
 >         I32Ne
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+104
+>         LocalGet { local_index: 82 }
 >         LocalGet { local_index: 25 }
 >         I32Add
 >         LocalGet { local_index: 78 }
@@ -216,8 +218,7 @@ stop Branch, end 0x100b
 >         I32Const { value: 4092 }
 >         I32GtU
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+100
+>         LocalGet { local_index: 81 }
 >         LocalGet { local_index: 74 }
 >         I32Const { value: 12 }
 >         I32ShrU
@@ -233,8 +234,7 @@ stop Branch, end 0x100b
 >         I32And
 >         I32Ne
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+104
+>         LocalGet { local_index: 82 }
 >         LocalGet { local_index: 74 }
 >         I32Add
 >         LocalGet { local_index: 78 }

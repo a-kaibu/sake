@@ -59,6 +59,12 @@ stop Branch, end 0x1002
     I32Const { value: 4 }
     Return
   End
+> I32Const { value: 0 }
+> I32Load m0+100
+> LocalSet { local_index: 29 }
+> I32Const { value: 0 }
+> I32Load m0+104
+> LocalSet { local_index: 30 }
 > Block { blockty: Empty }
 >   Loop { blockty: Empty }
 >     LocalGet { local_index: 0 }
@@ -83,8 +89,7 @@ stop Branch, end 0x1002
 >         I32Const { value: 4092 }
 >         I32GtU
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+100
+>         LocalGet { local_index: 29 }
 >         LocalGet { local_index: 7 }
 >         I32Const { value: 12 }
 >         I32ShrU
@@ -100,8 +105,7 @@ stop Branch, end 0x1002
 >         I32And
 >         I32Ne
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+104
+>         LocalGet { local_index: 30 }
 >         LocalGet { local_index: 7 }
 >         I32Add
 >         LocalGet { local_index: 26 }
@@ -146,8 +150,7 @@ stop Branch, end 0x1002
 >         I32Const { value: 4092 }
 >         I32GtU
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+100
+>         LocalGet { local_index: 29 }
 >         LocalGet { local_index: 21 }
 >         I32Const { value: 12 }
 >         I32ShrU
@@ -163,8 +166,7 @@ stop Branch, end 0x1002
 >         I32And
 >         I32Ne
 >         BrIf { relative_depth: 0 }
->         I32Const { value: 0 }
->         I32Load m0+104
+>         LocalGet { local_index: 30 }
 >         LocalGet { local_index: 21 }
 >         I32Add
 >         LocalGet { local_index: 26 }

@@ -76,6 +76,16 @@ count-loop 161 → 110。wasmi の命令の数: headless.optimizing −30%、crt
 書かず、変える欄も周の入口で抜けるときは書かない。codegen の筋の命令: cmp-jb 76 → 58、mov-jmp 65 → 44。
 wasmi の命令: compute −6.8%、heap −5.0%。試験 `only_the_registers_a_block_uses_are_read_at_entry`。
 
+### 速い経路の表と領域の先頭 (2026-12-06)
+
+最適化の段のブロックは、読み書きが二つ以上か、読み書きのある周を繰り返しうるとき、速い経路の表の先頭
+(`TLB_BASE`) と領域の先頭 (`REGION_BASE`) を入口で一度だけ局所変数へ読む (`fast::Bases::Locals`)。
+二つの値は呼び出しの初めにホストが書き、呼び出しの中では変わらない。周を繰り返すブロックでは一周ごとの
+読み直しが無くなる: wasmi の命令で headless −8.5%、crt −4.3%、compute −3.4%、ramloop 一周 −14%。
+二つの読み書きのブロックは静的な命令が 2 増える (入口の 6 と、アクセスごとの −2)。
+試験 `the_fast_path_bases_are_read_once_per_block`。表の項目を 12 バイトから 16 バイトにすれば項目の番地の
+計算 (掛け算) が一つのシフトと And になるが、表の形は kome の SoftTlb が決めるので kome 側の変更になる。
+
 ## 性能契約 (crates/sake-bench/src/contracts.rs)
 
 数のゲートは記録からの変化を見つけるが、記録し直せば退行も通る。契約は記録し直しても変わらない約束で、

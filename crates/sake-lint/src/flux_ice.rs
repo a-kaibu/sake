@@ -7,11 +7,32 @@
 //!   (`at = match child(registry, ..)? { Some(id) => id, None => registry.add(..) }`): flux-infer の
 //!   infer.rs が「impossible case reached」で止まった (RegCreateKeyExA の途中のキーを作る、registry.rs)。
 //!   あるものをたどる繰り返しと、作る繰り返しに分ける。
+//! - 組を並べる trait object の繰り返し (`&mut dyn Iterator<Item = (Value, u32)>`) を閉包の引数にする:
+//!   flux-infer の infer.rs が組の篩の有無の違う二つの型の比較で止まった (入口の EFLAGS の要るビット、
+//!   tier.rs)。具体的な型のまま渡して、結果だけを閉包で読む。
+//! - 表の借り (`TABLE.get(i)`) への match の、条件付きの腕で中身を写す (`Some(m) if m.first <= x => *m,`):
+//!   flux-refineck の type_env.rs が「unexpected types」で止まった (GetSystemMetrics、frame.rs)。
+//!   `let Some(m) = TABLE.get(i).copied() else { .. }` で写してから比べる。
 
 use crate::{Repo, Report, Rule};
 
+/// 条件付きの腕で、借りた中身を写す行 (`        Some(metric) if metric.first <= index => *metric,`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 字下げの後に「Some(名前) if」で始まり「=> *名前,」で終わる行か
+fn guarded_copy(line: &str) -> bool {
+    let body = line.trim_start();
+    let Some(rest) = body.strip_prefix("Some(") else { return false };
+    let Some((name, rest)) = rest.split_once(") if ") else { return false };
+    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_') && rest.ends_with(&format!("=> *{name},"))
+}
+
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 1] = [(".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)")];
+const PATTERNS: [(&str, &str); 2] = [
+    (".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)"),
+    ("dyn Iterator<Item = (", "組を並べる trait object の繰り返しを渡すと Flux が ICE で止まる (具体的な型のまま渡す)"),
+];
 
 /// 変数へ入れ直す、`?` で抜ける呼び出しへの match の行 (`    at = match f(..)? {`)。
 ///
@@ -36,6 +57,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
                     report.add(path, at.saturating_add(1), why);
                 }
             }
+            if guarded_copy(line) {
+                report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
+            }
             if reassigned_match(line) {
                 report.add(path, at.saturating_add(1), "`?` で抜ける呼び出しへの match を変数へ入れ直すと Flux が ICE で止まる (たどる繰り返しと作る繰り返しに分けるか、別の変数で受ける)");
             }
@@ -55,13 +79,25 @@ fn reassigned(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 入口の EFLAGS の要るビットを、組を並べる trait object を取る閉包で求める。
+fn dyn_tuples(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/tier.rs", |text| format!("{text}\nfn broken(roots: &mut {}Value, u32)>) -> usize {{ roots.count() }}\n", "dyn Iterator<Item = ("));
+}
+
+/// 自己試験: 測った表の行を、条件付きの腕で写す。
+fn guarded(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user/frame.rs", |text| {
+        format!("{text}\nfn broken(index: i32) -> Option<Metric> {{\n    match MEASURED_METRICS.first() {{\n        Some(metric) if metric.first <= index => Some(*metric),\n        Some(metric) if metric.last >= index => *metric,\n        _ => None,\n    }}\n}}\n")
+    });
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 2] = [take_while_tuple, reassigned];
+pub(crate) const BREAKS: [fn(&mut Repo); 4] = [take_while_tuple, reassigned, dyn_tuples, guarded];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

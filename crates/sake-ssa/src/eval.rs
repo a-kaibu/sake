@@ -12,9 +12,19 @@
 use alloc::vec::Vec;
 
 use sake_cpu::exec::{Bus, MemFault, fetch_decode};
+use sake_cpu::inst::Trap;
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
 use crate::ir::{Block, Effect, Input, Node, State, Value};
+
+/// 命令が完了しなかった理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// メモリのアクセスが失敗した。
+    Memory(MemFault),
+    /// 命令が CPU の例外になった (#DE)。
+    Trap(Trap),
+}
 
 /// 実行の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,8 +33,8 @@ pub struct Ran {
     pub steps: usize,
     /// 止まったときの状態。
     pub cpu: Cpu,
-    /// 作用が失敗したなら、その失敗。
-    pub fault: Option<MemFault>,
+    /// 命令が完了しなかったなら、その理由。
+    pub fault: Option<Fault>,
     /// 最後に完了した命令がブロックの命令のバイトを書き換えたので、そこで止まった。
     pub rewritten: bool,
 }
@@ -103,6 +113,7 @@ impl Machine<'_> {
                         self.value(b)?
                     }
                 }
+                Node::Wide(op, hi, lo, divisor) => op.apply(self.value(hi)?, self.value(lo)?, self.value(divisor)?),
             };
             *self.values.get_mut(at).ok_or(BROKEN)? = value;
             self.cursor = self.cursor.saturating_add(1);
@@ -153,21 +164,27 @@ fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 番地か値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
-/// - 後: 作用 `effect` を `bus` で行った結果 (読み出しなら読んだ値、書き込みなら 0、Bus の失敗)
+/// - 後: 作用 `effect` を `bus` で行った結果 (読み出しなら読んだ値、書き込みと起きなかった例外なら 0、Bus の失敗か起きた例外)
 /// - 変える: bus
 /// - 失敗: 何も変えない
-fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result<Result<u32, MemFault>, Refused> {
+fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result<Result<u32, Fault>, Refused> {
     let mut four = [0u8; 4];
-    let len = bytes(effect.width());
     Ok(match effect {
-        Effect::Load { width: _, addr } => {
-            let out = four.get_mut(..len).ok_or(BROKEN)?;
-            bus.load(machine.value(addr)?, out).map(|()| u32::from_le_bytes(four))
+        Effect::Load { width, addr } => {
+            let out = four.get_mut(..bytes(width)).ok_or(BROKEN)?;
+            bus.load(machine.value(addr)?, out).map(|()| u32::from_le_bytes(four)).map_err(Fault::Memory)
         }
-        Effect::Store { width: _, addr, value } => {
+        Effect::Store { width, addr, value } => {
             four = machine.value(value)?.to_le_bytes();
-            let data = four.get(..len).ok_or(BROKEN)?;
-            bus.store(machine.value(addr)?, data).map(|()| 0)
+            let data = four.get(..bytes(width)).ok_or(BROKEN)?;
+            bus.store(machine.value(addr)?, data).map(|()| 0).map_err(Fault::Memory)
+        }
+        Effect::Trap { when, trap } => {
+            if machine.value(when)? == 0 {
+                Ok(0)
+            } else {
+                Err(Fault::Trap(trap))
+            }
         }
     })
 }
@@ -182,7 +199,7 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: 約束の成り立たないブロックは `Malformed`、EIP がブロックの先頭でなければ `Elsewhere`、TF が立っていれば `SingleStep`。確かめた約束の後で番号が外れれば `Broken` (内部の不変条件の違反)、命令の遅延したフラグが statepoint の EFLAGS と違えば `Lazy`
-/// - 後: 参照実行器をブロックの命令の数だけ動かしたのと同じ止まり方 (作用の失敗ではその命令の前、ブロックの命令の範囲への書き込みではその命令の後) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+/// - 後: 参照実行器をブロックの命令の数だけ動かしたのと同じ止まり方 (作用の失敗と例外ではその命令の前、ブロックの命令の範囲への書き込みではその命令の後) @test(lifted_blocks_and_their_rewrites_match_the_reference)
 /// - 変える: bus
 /// - 失敗: 変えうる bus — 書く前に確かめる拒み (Malformed・Elsewhere・SingleStep) は何も変えない @test(malformed_blocks_are_refused)。Lazy と Broken は、その命令までの書き込みを済ませている @test(lazy_flags_describe_the_statepoints)
 pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refused> {
@@ -231,10 +248,11 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
             let effect = block.effects.get(at).copied().ok_or(BROKEN)?;
             match perform(&machine, bus, effect)? {
                 Ok(value) => *machine.loaded.get_mut(at).ok_or(BROKEN)? = value,
-                Err(fault) => {
+                Err(Fault::Memory(fault)) => {
                     let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| fault.reported_for(inst.op));
-                    return Ok(Ran { steps: done, cpu: now, fault: Some(fault), rewritten: false });
+                    return Ok(Ran { steps: done, cpu: now, fault: Some(Fault::Memory(fault)), rewritten: false });
                 }
+                Err(Fault::Trap(trap)) => return Ok(Ran { steps: done, cpu: now, fault: Some(Fault::Trap(trap)), rewritten: false }),
             }
             if let Effect::Store { width, addr, value: _ } = effect {
                 changed = changed || overlaps(block, machine.value(addr)?, bytes(width)) || rewritten(bus);

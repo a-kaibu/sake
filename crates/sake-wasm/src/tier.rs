@@ -21,14 +21,16 @@ use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::demand::{FlagsWrite, demand, flags_write, state_uses};
-use sake_ssa::ir::{Bin, Block, Effect, Input, Node, Step, Un, Value};
+use sake_ssa::ir::{Bin, Block, Input, Node, Step, Un, Value};
 use wasm_encoder::Instruction;
 
-use crate::abi::{self, Code, Import, Stored};
+use crate::abi::{self, Code};
 use crate::body::Body;
 use crate::head::Head;
 use crate::emit::{at, wrap};
 
+mod effect;
+mod entry;
 mod lazy;
 mod round;
 
@@ -38,6 +40,16 @@ const DONE: u32 = 1;
 const ENTRY: u32 = 2;
 const ENTRY_FLAGS: u32 = 10;
 const FIRST_VALUE: u32 = 11;
+
+impl crate::divide::Stack for Tier<'_> {
+    fn value(&mut self, value: Value) {
+        Tier::value(self, value);
+    }
+
+    fn op(&mut self, instruction: Instruction<'static>) {
+        Tier::op(self, instruction);
+    }
+}
 
 struct Tier<'a> {
     block: &'a Block,
@@ -74,6 +86,8 @@ struct Tier<'a> {
     /// 周を繰り返した後の、周の入口の遅延したフラグの引数 a・b の局所変数 (loop_flags が Lazy のとき)。
     loop_a: u32,
     loop_b: u32,
+    /// 速い経路の表の先頭と領域の先頭の読み方 (読み書きが二つ以上あれば入口で局所変数へ読む)。
+    bases: crate::fast::Bases,
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
@@ -85,7 +99,7 @@ fn local(block: &Block, value: Value) -> u32 {
     match block.nodes.get(value.index()) {
         Some(Node::Input(Input::Reg(reg))) => ENTRY.saturating_add(reg.number()),
         Some(Node::Input(Input::Flags)) => ENTRY_FLAGS,
-        Some(Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..)) | None => {
+        Some(Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => {
             FIRST_VALUE.saturating_add(value.0)
         }
     }
@@ -95,12 +109,12 @@ fn local(block: &Block, value: Value) -> u32 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値は三つ、他は無し)
+/// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値と割り算は三つ、他は無し)
 pub(crate) fn operands(node: Node) -> [Option<Value>; 3] {
     match node {
         Node::Bin(_, a, b) => [Some(a), Some(b), None],
         Node::Un(_, a) => [Some(a), None, None],
-        Node::Select(c, a, b) => [Some(c), Some(a), Some(b)],
+        Node::Select(c, a, b) | Node::Wide(_, c, a, b) => [Some(c), Some(a), Some(b)],
         Node::Const(_) | Node::Input(_) | Node::Load(_) => [None, None, None],
     }
 }
@@ -135,7 +149,7 @@ fn inlined(block: &Block, main: &[bool], forced_roots: &[Value]) -> Vec<bool> {
             !*forced
                 && match node {
                     Node::Const(_) => true,
-                    Node::Bin(..) | Node::Un(..) | Node::Select(..) => *uses == 1,
+                    Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => *uses == 1,
                     // 入口のレジスタ・EFLAGS は入口の局所変数を読む ([`local`])。
                     Node::Input(_) | Node::Load(_) => false,
                 }
@@ -242,42 +256,6 @@ impl Tier<'_> {
         usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
     }
 
-    /// 入口で記憶から読むレジスタ: 入口の値を値の式・作用・EIP・EFLAGS (遅延した形の引数を含む) が使うか、
-    /// statepoint の欄へ書く (入口の値のまま残る欄の入口の値は書かない) か、入口の値のまま残らない欄
-    /// (周の入口で抜けるときと次の周へ移るときに局所変数を使う)。他の欄は読まない (局所変数を使わない)。
-    ///
-    /// # 契約
-    /// - 前: self.kept は決めてある @caller
-    /// - 後: 欄ごとに、入口の値を使う命令を作りうるか: 値・作用・EIP・EFLAGS・遅延した形が使う、kept でない欄、kept でも別の欄か入口と違う値として書く @test(only_the_registers_a_block_uses_are_read_at_entry)
-    fn entry_reads(&self) -> [bool; 8] {
-        let mut read = [false; 8];
-        let mut mark = |value: Value| {
-            if let Some(Node::Input(Input::Reg(reg))) = self.block.node(value)
-                && let Some(slot) = usize::try_from(reg.number()).ok().and_then(|at| read.get_mut(at))
-            {
-                *slot = true;
-            }
-        };
-        for node in &self.block.nodes {
-            operands(*node).into_iter().flatten().for_each(&mut mark);
-        }
-        self.block.effects.iter().flat_map(|effect| effect.operands()).for_each(&mut mark);
-        for step in &self.block.steps {
-            mark(step.after.eip);
-            mark(step.after.flags);
-            step.lazy.iter().flat_map(|lazy| lazy.values()).for_each(&mut mark);
-            for ((index, _), value) in REG_SLOTS.into_iter().zip(step.after.regs) {
-                if !(self.kept(index) && self.entry_value(index, value)) {
-                    mark(value);
-                }
-            }
-        }
-        for (index, slot) in (0u32..).zip(read.iter_mut()) {
-            *slot = *slot || !self.kept(index);
-        }
-        read
-    }
-
     /// 値 `value` がレジスタの欄 `index` の入口の値そのものか。
     ///
     /// # 契約
@@ -309,7 +287,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 値 `value` が式のまま書く値でなければ計算してある @caller
     /// - 後: 値 `value` を積む命令を足す (局所変数に置く値はその局所変数、式のまま書く値はその式)
-    /// - 変える: self.code, self.inline
+    /// - 変える: self
     fn value(&mut self, value: Value) {
         if self.inline.get(value.index()).copied().unwrap_or(false) {
             self.expression(value.index());
@@ -323,7 +301,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 値 `at` が使う値は計算してある @caller
     /// - 後: 値 `at` の式を積む命令を足す (読み出しの値は作用が書いた局所変数)
-    /// - 変える: self.code, self.inline
+    /// - 変える: self
     fn expression(&mut self, at: usize) {
         let Some(node) = self.block.nodes.get(at).copied() else { return };
         match node {
@@ -361,6 +339,7 @@ impl Tier<'_> {
                 self.value(c);
                 self.op(Instruction::Select);
             }
+            Node::Wide(op, hi, lo, divisor) => crate::divide::wide(self, op, hi, lo, divisor),
         }
     }
 
@@ -370,7 +349,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 値 `at` が使う値は計算してある @caller
     /// - 後: 値 `at` を局所変数へ計算する命令を足す (読み出しの値と式のまま書く値は置かない)
-    /// - 変える: self.code, self.inline
+    /// - 変える: self
     fn compute(&mut self, at: usize) {
         let Some(node) = self.block.nodes.get(at).copied() else { return };
         if matches!(node, Node::Load(_) | Node::Input(Input::Reg(_) | Input::Flags)) || self.inline.get(at).copied().unwrap_or(false) {
@@ -386,7 +365,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 本筋の値のうち、時 `time` までに決まるものを決まる時の順に一度ずつ計算する
-    /// - 変える: self.code, self.done, self.inline, self.next
+    /// - 変える: self
     fn advance(&mut self, times: &[u32], time: u32) {
         while let Some(at) = self.order.get(self.next).copied() {
             if times.get(at).is_none_or(|t| *t > time) {
@@ -409,7 +388,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 命令 `step` の後の状態 (周の入口なら None: 入口の値のまま残らないレジスタだけ) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由 `code` で返る命令を足す。本筋で計算していない値はここで計算する
-    /// - 変える: self.code, self.inline, self.need
+    /// - 変える: self
     fn exit(&mut self, step: Option<Step>, steps: u32, code: Code) {
         if step.is_none() {
             for (index, offset) in REG_SLOTS {
@@ -444,7 +423,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 命令 `step` の後の状態を書くのに要る値を計算して、記憶のレジスタの欄 (入口の値のまま残る欄は書かない)、EFLAGS (store_flags)、EIP へ書く命令を足す
-    /// - 変える: self.code, self.inline, self.need
+    /// - 変える: self
     fn store_state(&mut self, step: Step) {
         let mut need = core::mem::take(&mut self.need);
         need.clear();
@@ -468,7 +447,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 値 `value` は計算してあるか式のまま書く値 @caller
     /// - 後: 記憶の `offset` へ値 `value` を書く命令を足す
-    /// - 変える: self.code, self.inline
+    /// - 変える: self
     fn store_word(&mut self, offset: u32, value: Value) {
         self.konst(0);
         self.value(value);
@@ -480,7 +459,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: EIP の値 `eip` を局所変数に置き、記憶の EIP の欄へ書く命令を足す (つなぎは EIP の局所変数を読む)
-    /// - 変える: self.code, self.inline
+    /// - 変える: self
     fn store_eip(&mut self, eip: Value) {
         let at = local(self.block, eip);
         if self.inline.get(eip.index()).copied().unwrap_or(false) {
@@ -497,7 +476,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 状態の欄 `index` (記憶の `offset`) へ値 `value` を書く命令を足す。入口の値のまま残るなら何も足さない
-    /// - 変える: self.code, self.inline
+    /// - 変える: self
     fn store_slot(&mut self, index: u32, offset: u32, value: Value) {
         if !(self.kept(index) && self.entry_value(index, value)) {
             self.store_word(offset, value);
@@ -509,7 +488,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: スタックの上の i32 が 0 でなければ exit で抜ける命令を足す
-    /// - 変える: self.code, self.inline, self.need
+    /// - 変える: self
     fn exit_if(&mut self, step: Option<Step>, steps: u32, code: Code) {
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
         self.exit(step, steps, code);
@@ -525,76 +504,6 @@ impl Tier<'_> {
     /// - 変える: self.code
     fn short_if(&mut self) {
         self.op(Instruction::BrIf(self.code.depth().saturating_sub(1)));
-    }
-
-    /// 作用 `effect` (作用 `k`、命令 `step` の中、命令の後の状態は `after`)。失敗したら命令の前の
-    /// 状態で抜ける。
-    ///
-    /// # 契約
-    /// - 前: 作用 `k` の値は計算してある @caller
-    /// - 後: 作用 `effect` を速い経路で、外れたら import で行う命令を足す。失敗したら命令の前の状態 `before` で Fault で抜け、書き込みが実行中のブロックの命令を変えたら命令の後の状態 `after` で Next で抜ける
-    /// - 変える: self.code, self.done, self.inline, self.need
-    fn effect(&mut self, k: u32, effect: Effect, before: Option<Step>, step: u32, after: Step) {
-        let len = effect.width().bytes();
-        match effect {
-            Effect::Load { addr, width } => {
-                crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry);
-                self.op(Instruction::LocalGet(local(self.block, addr)));
-                self.konst(len);
-                self.op(Instruction::Call(Import::Load.index()));
-                self.exit_if(before, step, Code::Fault);
-                self.konst(0);
-                self.op(match width {
-                    sake_cpu::Width::W8 => Instruction::I32Load8U(at(abi::SCRATCH, 0)),
-                    sake_cpu::Width::W16 => Instruction::I32Load16U(at(abi::SCRATCH, 1)),
-                    sake_cpu::Width::W32 => Instruction::I32Load(at(abi::SCRATCH, 2)),
-                });
-                crate::fast::close(&mut self.code);
-                if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(k)) {
-                    self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
-                    if let Some(slot) = self.done.get_mut(at_node) {
-                        *slot = true;
-                    }
-                } else {
-                    self.op(Instruction::Drop);
-                }
-            }
-            Effect::Store { addr, value, width } => {
-                crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry);
-                self.konst(0);
-                self.op(Instruction::LocalGet(local(self.block, value)));
-                self.op(match width {
-                    sake_cpu::Width::W8 => Instruction::I32Store8(at(abi::SCRATCH, 0)),
-                    sake_cpu::Width::W16 => Instruction::I32Store16(at(abi::SCRATCH, 1)),
-                    sake_cpu::Width::W32 => Instruction::I32Store(at(abi::SCRATCH, 2)),
-                });
-                self.block_transfer(addr, len, before, step, after);
-                crate::fast::close(&mut self.code);
-            }
-        }
-    }
-
-    /// 受け渡しの領域の `len` バイトを `addr` へ書く。失敗したら命令の前の状態 `before` で抜け、
-    /// 実行中のブロックの命令を書き換えたら ([`Stored::Code`]) この命令の後の状態 `after` で抜ける
-    /// (続きは書き換えた後のバイトから翻訳し直す)。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 受け渡しの領域の `len` バイトを `addr` へ書く命令を足す。失敗したら `before` で、実行中のブロックの命令を書き換えたら `after` で抜ける
-    /// - 変える: self.code, self.inline, self.need
-    fn block_transfer(&mut self, addr: Value, len: u32, before: Option<Step>, step: u32, after: Step) {
-        self.op(Instruction::LocalGet(local(self.block, addr)));
-        self.konst(len);
-        self.op(Instruction::Call(Import::Store.index()));
-        self.op(Instruction::LocalSet(self.status));
-        self.op(Instruction::LocalGet(self.status));
-        self.op(Instruction::I32Const(Stored::Fault.number()));
-        self.op(Instruction::I32Eq);
-        self.exit_if(before, step, Code::Fault);
-        self.op(Instruction::LocalGet(self.status));
-        self.op(Instruction::I32Const(Stored::Code.number()));
-        self.op(Instruction::I32Eq);
-        self.exit_if(Some(after), step.saturating_add(1), Code::Next);
     }
 }
 
@@ -665,8 +574,8 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     // 入口の EFLAGS の要るビット: 作用と、どの statepoint を書くのにも要るもの (途中の出口も含む)。
     let exits = || block.steps.iter().flat_map(|step| state_uses(block, step));
     let entry_flags = block.nodes.iter().position(|node| *node == Node::Input(Input::Flags));
-    let need_of = |roots: &mut dyn Iterator<Item = (Value, u32)>| entry_flags.and_then(|at| demand(block, roots).get(at).copied()).unwrap_or(0);
-    let mut need = need_of(&mut effects().chain(exits()));
+    let at_entry = |need: Vec<u32>| entry_flags.and_then(|at| need.get(at).copied()).unwrap_or(0);
+    let mut need = at_entry(demand(block, effects().chain(exits())));
     // 周を繰り返すとき、遅延した形の決めるビットを本筋が入口から読むなら、次の周の入口に値そのものを置く。
     let loop_full = match flags_write(block, &last) {
         FlagsWrite::Lazy(lazy) => need & lazy.op.defines() != 0,
@@ -675,7 +584,7 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let mut last_roots: Vec<Value> = state_uses(block, &last).map(|(value, _)| value).collect();
     if loop_full {
         last_roots.push(last.after.flags);
-        need = need_of(&mut effects().chain(exits()).chain([(last.after.flags, sake_ssa::demand::ALL)]));
+        need = at_entry(demand(block, effects().chain(exits()).chain([(last.after.flags, sake_ssa::demand::ALL)])));
     }
     let mut main = alloc_flags(block.nodes.len());
     reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(last_roots.iter().copied()), &mut main);
@@ -688,14 +597,21 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let loops = match block.node(last.after.eip) {
         Some(Node::Const(k)) => k == block.start,
         Some(Node::Select(_, a, b)) => !(other(a) && other(b)),
-        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..)) | None => true,
+        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Wide(..)) | None => true,
+    };
+    // 読み書きが二つ以上か、読み書きのある周を繰り返しうるなら、表の先頭と領域の先頭を入口で一度だけ読む
+    // (繰り返さない一つの読み書きなら読む回数は同じ)。
+    let bases = if block.effects.len() >= 2 || (loops && !block.effects.is_empty()) {
+        crate::fast::Bases::Locals { tlb: entry.saturating_add(3), region: entry.saturating_add(4) }
+    } else {
+        crate::fast::Bases::State
     };
     let inline = inlined(block, &main, &last_roots);
     let mut order: Vec<usize> = (0..block.nodes.len()).filter(|at| main.get(*at).copied().unwrap_or(false)).collect();
     order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
     let code = Body::with_capacity(block.nodes.len().saturating_mul(16));
     let mut tier =
-        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b };
+        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases };
     // 周を繰り返さないブロックでは、記憶のレジスタはどの抜け道でも入口の値なので、入口の値のままの欄は書かない。
     for ((index, _), value) in REG_SLOTS.into_iter().zip(last.after.regs) {
         let kept = !loops || tier.entry_value(index, value);
@@ -721,6 +637,7 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::I32And);
     tier.exit_if(None, 0, Code::Interpret);
     tier.materialize_entry(need);
+    crate::fast::load_bases(&mut tier.code, bases);
     // $short: 周の入口へ戻して返る (Code::Short)。関数の一番外のブロック。
     tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
     tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
@@ -750,5 +667,5 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
-    Some(wrap(head, &tier.code, values.saturating_add(4).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
+    Some(wrap(head, &tier.code, values.saturating_add(6).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
 }

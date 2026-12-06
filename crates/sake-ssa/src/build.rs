@@ -8,7 +8,22 @@ use alloc::vec::Vec;
 use sake_cpu::alu::Cond;
 use sake_cpu::{Flags, Part, Width};
 
-use crate::ir::{Bin, Effect, Node, Un, Value};
+use sake_cpu::inst::Trap;
+
+use crate::ir::{Bin, Effect, Node, Un, Value, Wide};
+
+/// 割り算の値 ([`Builder::divide`])。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Divided {
+    /// 幅に切った商。
+    pub(crate) quotient: Value,
+    /// 幅に切った余り。
+    pub(crate) remainder: Value,
+    /// 除数が 0 なら 1。
+    pub(crate) zero: Value,
+    /// 商が幅に収まらなければ 1 (除数が 0 なら意味の無い値)。
+    pub(crate) over: Value,
+}
 
 /// 作っている途中の値と作用。
 #[derive(Debug, Default)]
@@ -265,6 +280,69 @@ impl Builder {
         let flags = self.compose(&[(over, Flags::CF), (over, Flags::OF)]);
         let low = self.bin_c(Bin::And, product, width.mask());
         (low, flags)
+    }
+
+    /// `alu::div`・`alu::idiv` (`signed`): 商と余り (#DE の入力では意味の無い値) と、0 で割るか (0 か 1) と、商が
+    /// 幅に収まらないか (0 か 1)。`low`・`high`・`divisor` は幅 `width` の値 (0 で広げた)。32 ビットは 64 ビットを
+    /// 32 ビットで割る演算 ([`Wide`]) で、狭い幅は被除数が 32 ビットに収まるので 32 ビットの割り算の後で商が幅に
+    /// 収まるかを確かめる。
+    ///
+    /// # 契約
+    /// - 前: `low`・`high`・`divisor` は幅 `width` の値 @caller
+    /// - 後: sake-cpu の alu::div・alu::idiv と同じ (#DE にならない入力の商と余りを幅に切った値, 除数が 0 なら 1, 商が幅に収まらなければ 1) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
+    /// - 変える: self.nodes
+    pub(crate) fn divide(&mut self, signed: bool, width: Width, low: Value, high: Value, divisor: Value) -> Divided {
+        let zero = self.bin_c(Bin::Eq, divisor, 0);
+        let (div, rem, over) = if signed { (Wide::DivS, Wide::RemS, Wide::OverS) } else { (Wide::DivU, Wide::RemU, Wide::OverU) };
+        let (hi, lo, by) = match (width, signed) {
+            (Width::W32, _) => (high, low, divisor),
+            (Width::W8 | Width::W16, false) => {
+                let up = self.bin_c(Bin::Shl, high, width.bits());
+                let joined = self.bin(Bin::Or, up, low);
+                (self.c(0), joined, divisor)
+            }
+            (Width::W8 | Width::W16, true) => {
+                let up = self.bin_c(Bin::Shl, high, width.bits());
+                let joined = self.bin(Bin::Or, up, low);
+                // 被除数は幅の 2 倍の符号つき整数 (8 ビットなら 16 ビット)。
+                let doubled = if width == Width::W8 { Width::W16 } else { Width::W32 };
+                let joined = self.sign_extend(doubled, joined);
+                let sign = self.bin_c(Bin::Sar, joined, 31);
+                let by = self.sign_extend(width, divisor);
+                (sign, joined, by)
+            }
+        };
+        let quotient = self.push(Node::Wide(div, hi, lo, by));
+        let remainder = self.push(Node::Wide(rem, hi, lo, by));
+        let wide_over = self.push(Node::Wide(over, hi, lo, by));
+        let over = match (width, signed) {
+            (Width::W32, _) => wide_over,
+            // 符号なしの狭い幅は 32 ビットでは溢れない。商が幅の最大を超えれば収まらない。
+            (Width::W8 | Width::W16, false) => {
+                let mask = self.c(width.mask());
+                self.bin(Bin::Ult, mask, quotient)
+            }
+            // 符号つきの狭い幅: 32 ビットで溢れる (-2^31 / -1) か、商を幅で切って符号を広げ直すと変わる。
+            (Width::W8 | Width::W16, true) => {
+                let back = self.sign_extend(width, quotient);
+                let fits = self.bin(Bin::Eq, back, quotient);
+                let narrow = self.not1(fits);
+                self.bin(Bin::Or, wide_over, narrow)
+            }
+        };
+        let quotient = self.bin_c(Bin::And, quotient, width.mask());
+        let remainder = self.bin_c(Bin::And, remainder, width.mask());
+        Divided { quotient, remainder, zero, over }
+    }
+
+    /// 条件 `when` が 0 でなければ命令が例外 `trap` になる作用を足す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 作用の表の末尾に、`when` が 0 でなければ例外 `trap` になる作用を足す
+    /// - 変える: self.effects
+    pub(crate) fn trap(&mut self, when: Value, trap: Trap) {
+        self.effects.push(Effect::Trap { when, trap });
     }
 
     /// `alu::bit_scan`: 見つけた位置 (`a` が 0 なら意味の無い値) と、`a` が 0 か (0 か 1) と、STATUS の

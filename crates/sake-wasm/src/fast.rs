@@ -78,6 +78,54 @@ impl Access {
     }
 }
 
+/// 表の先頭と領域の先頭 ([`abi::TLB_BASE`]・[`abi::REGION_BASE`]) の読み方: 呼び出しごとに状態の記憶から
+/// 読むか、ブロックの入口で読んだ局所変数 (表の先頭, 領域の先頭) から読むか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Bases {
+    /// アクセスごとに状態の記憶から読む。
+    State,
+    /// 局所変数から読む (ブロックの入口で [`load_bases`] が置いた)。
+    Locals {
+        /// 表の先頭の局所変数。
+        tlb: u32,
+        /// 領域の先頭の局所変数。
+        region: u32,
+    },
+}
+
+/// 表の先頭と領域の先頭を状態の記憶から局所変数 `bases` へ読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: Locals なら表の先頭と領域の先頭を状態の記憶からその局所変数へ読む命令、State なら何も足さない @test(the_fast_path_bases_are_read_once_per_block)
+/// - 変える: code.bytes, code.depth
+pub(crate) fn load_bases(code: &mut Body, bases: Bases) {
+    if let Bases::Locals { tlb, region } = bases {
+        for (local, offset) in [(tlb, abi::TLB_BASE), (region, abi::REGION_BASE)] {
+            code.push(Instruction::I32Const(0));
+            code.push(Instruction::I32Load(at(offset, 2)));
+            code.push(Instruction::LocalSet(local));
+        }
+    }
+}
+
+/// 状態の記憶の `offset` の語 (`bases` が局所変数ならその局所変数) を積む。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: State なら状態の記憶の offset の語を、Locals なら offset に当たる局所変数を積む命令
+/// - 変える: code.bytes, code.depth
+fn base(code: &mut Body, bases: Bases, offset: u32) {
+    match bases {
+        Bases::Locals { tlb, region: _ } if offset == abi::TLB_BASE => code.push(Instruction::LocalGet(tlb)),
+        Bases::Locals { tlb: _, region } if offset == abi::REGION_BASE => code.push(Instruction::LocalGet(region)),
+        Bases::Locals { .. } | Bases::State => {
+            code.push(Instruction::I32Const(0));
+            code.push(Instruction::I32Load(at(offset, 2)));
+        }
+    }
+}
+
 /// 項目の中の、位置の差の語の位置。
 const ADDEND: u32 = 8;
 
@@ -88,7 +136,7 @@ const ADDEND: u32 = 8;
 /// - 前: `addr` と `entry` は i32 の局所変数の番号で、`Store` の値も i32 の局所変数 @caller
 /// - 後: 速い経路を書く: 頁の番号の下位で表の項目を選び、印が頁に合い頁をまたがなければ領域の中を直に読み書きして `$done` へ抜ける。合わなければ遅い経路の前 (`$done` の中、`$slow` の後) で止まる。呼び手は遅い経路を書いてから close を呼ぶ @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
 /// - 変える: code.bytes, code.depth
-pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32) {
+pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
         Access::Store(..) => BlockType::Empty,
@@ -103,8 +151,7 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32) {
         code.push(Instruction::I32GtU);
         code.push(Instruction::BrIf(0));
     }
-    code.push(Instruction::I32Const(0));
-    code.push(Instruction::I32Load(at(abi::TLB_BASE, 2)));
+    base(code, bases, abi::TLB_BASE);
     code.push(Instruction::LocalGet(addr));
     code.push(Instruction::I32Const(crate::dispatch::PAGE_BITS.cast_signed()));
     code.push(Instruction::I32ShrU);
@@ -120,8 +167,7 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32) {
     code.push(Instruction::I32And);
     code.push(Instruction::I32Ne);
     code.push(Instruction::BrIf(0));
-    code.push(Instruction::I32Const(0));
-    code.push(Instruction::I32Load(at(abi::REGION_BASE, 2)));
+    base(code, bases, abi::REGION_BASE);
     code.push(Instruction::LocalGet(addr));
     code.push(Instruction::I32Add);
     code.push(Instruction::LocalGet(entry));

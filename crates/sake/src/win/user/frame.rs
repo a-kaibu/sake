@@ -265,10 +265,11 @@ fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u3
     const API: &str = "GetSystemMetrics";
     let index = index.cast_signed();
     let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);
-    let metric = match MEASURED_METRICS.get(found) {
-        Some(metric) if metric.first <= index => *metric,
-        _ if VARYING_METRICS.contains(&index) => return Err(unsupported(API, "実行ごとに値が変わる番号")),
-        _ => return Err(unsupported(API, "測った範囲の外の番号")),
+    if VARYING_METRICS.contains(&index) {
+        return Err(unsupported(API, "実行ごとに値が変わる番号"));
+    }
+    let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
+        return Err(unsupported(API, "測った範囲の外の番号"));
     };
     let value = metric.value.cast_unsigned();
     let once = win.user.metrics;
