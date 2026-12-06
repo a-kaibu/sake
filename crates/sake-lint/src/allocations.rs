@@ -7,7 +7,7 @@
 //!   ここでは、vm.rs と load.rs の外で kome のマッピングを直に置く・外す行 (`env.commit(`・`env.reserve(`・
 //!   `env.map(`・`.unmap(env`) が、システムの範囲 (スレッド環境、利用者の使えない範囲の塞ぎ) の決まった
 //!   行だけであることを確かめる。利用者の範囲は `Windows::allocate`・`Windows::release` を通す。
-//! - イメージを置く `load::place(` の次の行は `record_image(base, size)` (イメージを確保として記録する)。
+//! - イメージを置く `load::place(` の次の行は `record_image(&placed, size)` (イメージを確保として記録する)。
 
 use crate::{Repo, Report, Rule};
 
@@ -38,8 +38,8 @@ pub fn allocations(repo: &Repo, report: &mut Report) {
             if direct && !SYSTEM.iter().any(|(file, allowed)| *file == path && line == allowed) {
                 report.add(path, at.saturating_add(1), "kome のマッピングを直に置くか外している (利用者の範囲は Windows::allocate・Windows::release を通して記録する。VirtualQuery が空きと答えてしまう)");
             }
-            if line.contains("load::place(") && !lines.get(at.saturating_add(1)).is_some_and(|next| next.contains("record_image(base, size)")) {
-                report.add(path, at.saturating_add(1), "イメージを置いた次の行で record_image(base, size) を呼ばない (VirtualQuery がイメージを空きと答える)");
+            if line.contains("load::place(") && !lines.get(at.saturating_add(1)).is_some_and(|next| next.contains("record_image(&placed, size)")) {
+                report.add(path, at.saturating_add(1), "イメージを置いた次の行で record_image(&placed, size) を呼ばない (VirtualQuery がイメージを空きと答える)");
             }
         }
     }
@@ -59,7 +59,7 @@ fn environment_unmaps_directly(repo: &mut Repo) {
 
 /// 自己試験: 読み込んだ DLL を記録しない。
 fn library_unrecorded(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/modules.rs", |text| text.replace(&["        self.", "record_image(base, size)?;\n"].concat(), ""));
+    repo.edit("crates/sake/src/win/modules.rs", |text| text.replace(&["        self.", "record_image(&placed, size)?;\n"].concat(), ""));
 }
 
 /// 自己試験の壊し方。

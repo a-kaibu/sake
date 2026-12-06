@@ -50,7 +50,7 @@ mod version;
 pub mod vm;
 pub mod winmm;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{
     AddrWidth, ExitCode, IoId, IoOutcome, ObjectId, PageSize, ProcessId,
@@ -296,6 +296,8 @@ pub struct Windows {
     files: Files,
     /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
     allocations: BTreeMap<u32, vm::Allocation>,
+    /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
+    patched_pages: BTreeSet<u32>,
     threads: BTreeMap<ThreadId, ThreadState>,
     /// スレッドの記録 (スレッド ID から)、次に渡す ID、作りかけで取りやめたスレッド。
     records: records::Records<ThreadId, ObjectId>,
@@ -440,6 +442,7 @@ impl Windows {
             handles: Handles::default(),
             files: Files::default(),
             allocations: BTreeMap::new(),
+            patched_pages: BTreeSet::new(),
             threads: BTreeMap::new(),
             records: records::Records::new(MAIN_THREAD_ID),
             transfers: BTreeMap::new(),
@@ -490,8 +493,9 @@ impl Windows {
             win.load_library(env, module, &mut Vec::new())?;
         }
         let size = image.size();
-        let base = load::place(env, process, image, |import| win.bind(import))?;
-        win.record_image(base, size)?;
+        let placed = load::place(env, process, image, |import| win.bind(import))?;
+        win.record_image(&placed, size)?;
+        let base = placed.base;
         win.image_base = base.get();
         if let Some(tls) = tls {
             // ディレクトリの値は望む基底での仮想アドレス (表の中身は再配置が直してある)。

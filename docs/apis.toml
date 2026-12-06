@@ -302,7 +302,7 @@ verified = ["globalmem.golden: local.fixed.free, local.moveable.free, local.disc
 module = "kernel32"
 name = "VirtualQuery"
 args = 3
-contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x7FFF1000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。"
+contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。イメージの書き込める節のページは書くまで PAGE_WRITECOPY (実行できれば PAGE_EXECUTE_WRITECOPY) で、ゲストの命令か関数が一度でも書けば (同じ値でも) PAGE_READWRITE になり、並びはその境で切れる。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x7FFF1000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。"
 unsupported = [
     "ヒープの区画の中のアドレス",
     "環境の写しの中のアドレス",
@@ -310,10 +310,10 @@ unsupported = [
     "COM の物の区画の中のアドレス",
     "DIB セクションの画素の中のアドレス",
     "DirectDraw の面の画素の中のアドレス",
-    "イメージの書き込めるページ",
+    "置くときに書き換えたイメージの書き込めるページ",
     "sake の境界の入口やシステムの範囲のアドレス",
 ]
-verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size_at_least, outside.top.error, outside.kernel.allocation, outside.kernel_last.size, outside.highest.error, length.short.error, length.long.ret, buffer.null.ret, buffer.readonly.error"]
+verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size_at_least, outside.top.error, outside.kernel.allocation, outside.kernel_last.size, outside.highest.error, length.short.error, length.long.ret, buffer.null.ret, buffer.readonly.error", "imgwrite.golden: data.before.size, data.before.protect, data.before_middle.base, zero.before.protect, data.guard.protect, data.untouched.size, data.written.protect, data.between.protect, data.by_api.protect, data.same_value.protect, zero.untouched.protect, zero.written.protect"]
 
 [[api]]
 module = "kernel32"

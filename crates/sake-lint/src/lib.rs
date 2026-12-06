@@ -35,6 +35,7 @@ mod allocations;
 mod flux_ice;
 mod registry_codes;
 mod api_shadow;
+mod write_copy;
 mod query_scan;
 mod caught_faults;
 mod nls_table;

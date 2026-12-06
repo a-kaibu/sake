@@ -411,6 +411,12 @@ mod translated {
         matches_golden(sake_testkit::LOADEX, sake_testkit::LOADEX_EXIT, sake_testkit::LOADEX_GOLDEN, CodePage::Japanese);
     }
 
+    /// イメージの書き込める節の書くまでの写し (翻訳したブロックの書き込みも写しを私有にする)
+    #[test]
+    fn the_imgwrite_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::IMGWRITE, sake_testkit::IMGWRITE_EXIT, sake_testkit::IMGWRITE_GOLDEN, CodePage::Japanese);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {

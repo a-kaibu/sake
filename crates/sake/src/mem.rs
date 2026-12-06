@@ -14,6 +14,8 @@ use sake_cpu::exec::{self, Bus, Cause, MemFault};
 use sake_wasm::dispatch::{Generation, MapId};
 use sake_wasm::region::{Region, RegionFull};
 
+use crate::copies::Copies;
+use crate::end::{Broken, End};
 use crate::guest::{Va, len64};
 
 /// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
@@ -32,6 +34,8 @@ pub struct Backings {
     /// 見張っている (実体、実体の中の頁) と、それらへの書き込みの数 (つないだブロックの書き換えの検出)。
     watched: BTreeSet<(BackingId, u64)>,
     watched_writes: u64,
+    /// イメージの書き込める節の、最初の書き込みまでの写しのページ。
+    copies: Copies,
     /// 確保してあるバイト数の合計と、その最大。
     total: u64,
     peak: u64,
@@ -86,7 +90,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, copies: Copies::default(), total: 0, peak: 0 })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -211,15 +215,53 @@ impl Backings {
         kome::protect_observed(kernel, &mut self.tlbs, process, range, prot)
     }
 
+    /// 写しのページの表 (`VirtualQuery` が読む)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 写しのページの表 @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn copies(&self) -> &Copies {
+        &self.copies
+    }
+
+    /// `process` の `page` から始まるページを、書くまでの写しとして覚える (kome には [`crate::copies::shared`] の
+    /// 権限で置いてある)。書いた後の権限は `prot`。
+    ///
+    /// # 契約
+    /// - 前: `page` は kome に `shared(prot)` の権限で置いたページの先頭 @caller
+    /// - 後: そのページは書いていない写し @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 変える: self.copies
+    pub fn defer_copy(&mut self, process: ProcessId, page: u32, prot: Prot) {
+        self.copies.defer(process, page, prot);
+    }
+
+    /// 書いた写しのページの kome の権限を、書いた後の権限に戻す (速い経路の表へも知らせる)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome の `protect` が拒めば、その `End` (資源の上限なら `Limit`)
+    /// - 後: 書いたページが全て書いた後の権限になり、表から消える @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 変える: kernel, self.copies, self.tlbs
+    /// - 失敗: 変えうる kernel, self.copies, self.tlbs — 前のページを戻した後で止まる
+    pub(crate) fn settle_copies(&mut self, kernel: &mut Kernel) -> Result<(), End> {
+        for ((process, page), prot) in self.copies.take_written() {
+            let range = Va::new(page).range(1 << PAGE_BITS).ok_or(End::Broken(Broken::State("写しのページの範囲")))?;
+            self.protect(kernel, process, range, prot)?;
+        }
+        Ok(())
+    }
+
     /// `process` のアドレス空間が無くなった ([`kome::Effect::ProcessExited`]。kome が対応を外した)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `process` の速い経路の表を空にしてから捨てる @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.tlbs
+    /// - 後: `process` の速い経路の表を空にしてから捨て、写しのページを忘れる @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: self.copies, self.tlbs
         pub fn exited(&mut self, process: ProcessId) {
         self.tlbs.cleared(process);
         self.tlbs.0.remove(&process);
+        self.copies.forget(process);
     }
 
     /// `backing` の `offset` から `len` バイトの、領域の中の位置。実体の外へ出るなら `None`。
@@ -616,6 +658,7 @@ impl<'a> Memory<'a> {
             };
             let span = match self.kernel.translate(self.process, range, wanted) {
                 Ok(Ok(span)) => span,
+                Ok(Err(fault)) if let Some(span) = self.copy_span(fault, wanted, at, rest) => span,
                 Ok(Err(fault)) => {
                     self.fault = Some(fault);
                     let cause = match fault.kind() {
@@ -638,9 +681,33 @@ impl<'a> Memory<'a> {
             if !moved {
                 return Err(self.fail(missing, fault_addr, access));
             }
+            if let Transfer::Store(_) = transfer {
+                self.backings.copies.wrote(self.process, fault_addr);
+            }
             done = until;
         }
         Ok(())
+    }
+
+    /// 書き込みを拒まれた `at` が書くまでの写しのページなら、そのページの中の `rest` バイトまでの区間
+    /// (写しは読めるので、読み出しとして引く)。
+    ///
+    /// # 契約
+    /// - 前: `fault` は `at` からの `wanted` のアクセスを kome が拒んだ理由 @caller
+    /// - 拒む: 書き込みでない、権限の無さでない拒否、写しでないページ、読み出しとしても引けなければ `None`
+    /// - 後: `at` のページの終わりまでで切った実体の区間 @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    fn copy_span(&self, fault: kome::MemFault, wanted: Access, at: u64, rest: usize) -> Option<kome::Span> {
+        if fault.kind() != MemFaultKind::Denied || wanted != Access::Write {
+            return None;
+        }
+        let addr = u32::try_from(at).ok()?;
+        self.backings.copies.target(self.process, addr)?;
+        let page_end = (at | PAGE_LAST).saturating_add(1);
+        let range = GuestRange::new(kome::GuestAddr::new(at), page_end.saturating_sub(at).min(len64(rest)))?;
+        match self.kernel.translate(self.process, range, Access::Read) {
+            Ok(Ok(span)) => Some(span),
+            Ok(Err(_)) | Err(_) => None,
+        }
     }
 
     /// `addr` から `len` バイトへ `access` できるかを確かめる。内容は読まない。

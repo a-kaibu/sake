@@ -18,6 +18,8 @@ use crate::guest::{GRANULE, PAGE, Va, align_down, align_up};
 use crate::win::USER_FIRST;
 use crate::win::USER_LAST;
 use crate::win::error::WinError;
+use crate::copies::{Shown, copy_protect};
+use crate::load::Placed;
 
 /// MEM_COMMIT
 pub const MEM_COMMIT: u32 = 0x1000;
@@ -417,17 +419,19 @@ impl Windows {
         self.unmap(env, base, allocation.len)
     }
 
-    /// 置いたイメージを確保として記録する (確保の時の権限は PAGE_EXECUTE_WRITECOPY)。
+    /// 置いたイメージを確保として記録する (確保の時の権限は PAGE_EXECUTE_WRITECOPY)。置くときに書き換えた
+    /// 書き込めるページも覚える。
     ///
     /// # 契約
-    /// - 前: `base` から `len` バイトに `load::place` がイメージを置いた @caller
+    /// - 前: `placed` は `load::place` が `len` バイトのイメージを置いた結果 @caller
     /// - 拒む: 長さ 0 なら `End`
-    /// - 後: イメージを確保として記録する @test(sake::vquery vquery::the_default_host_matches_windows)
-    /// - 変える: self.allocations
+    /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 変える: self.allocations, self.patched_pages
     /// - 失敗: 何も変えない
-    pub(super) fn record_image(&mut self, base: Va, len: u32) -> Result<(), End> {
+    pub(super) fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
         let len = align_up(len, PAGE).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
-        self.allocations.insert(base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
+        self.allocations.insert(placed.base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
+        self.patched_pages.extend(placed.patched.iter().copied());
         Ok(())
     }
 
@@ -472,28 +476,28 @@ impl Windows {
         };
         let end = allocation_base.checked_add(allocation.len).ok_or(state("確保の終わり"))?;
         let (state_of, size) = self.same_run(env, Pages { first: page, end })?;
+        let next = page.wrapping_add(size);
+        if allocation.origin == Origin::Image && self.patched_pages.range(page..=next).next().is_some() {
+            // 置くときに書き換えた書き込めるページ (import の表、再配置) を Windows がどう答えるかは測っていない。
+            return Err(unsupported("置くときに書き換えたイメージの書き込めるページ"));
+        }
         let (mem_state, protect) = match state_of {
             None => (MEM_RESERVE, 0),
-            Some(prot) => {
-                if allocation.origin == Origin::Image && prot.allows(kome::Access::Write) {
-                    // Windows は書き込める節を、書くまで PAGE_WRITECOPY と答える。sake はページごとの書き込みを覚えない。
-                    return Err(unsupported("イメージの書き込めるページ"));
-                }
-                (MEM_COMMIT, PageProtect::from_prot(prot).ok_or(state("PAGE_* に無い権限"))?.value())
-            }
+            Some(Shown { prot, copy: true }) => (MEM_COMMIT, copy_protect(prot)),
+            Some(Shown { prot, copy: false }) => (MEM_COMMIT, PageProtect::from_prot(prot).ok_or(state("PAGE_* に無い権限"))?.value()),
         };
         Ok(Ok(BasicInfo { base: page, allocation: allocation_base, allocation_protect: allocation.protect, size, state: mem_state, protect, kind }))
     }
 
-    /// `pages` の先頭から、状態 (確定・予約) と権限が先頭と同じページの並び。違うページに着いたら
+    /// `pages` の先頭から、状態 (確定・予約) と見え方が先頭と同じページの並び。違うページに着いたら
     /// その先のマッピングは読まない (`VirtualQuery` は確保の終わりまで並びを集めない)。
     ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: 先頭か並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
-    /// - 後: 先頭のページの状態 (確定ならその権限) と、同じ状態と権限が続くバイト数 @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 後: 先頭のページの状態 (確定ならその見え方) と、同じ状態と見え方が続くバイト数 @test(sake::vquery vquery::the_default_host_matches_windows) @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
-    fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<Prot>, u32), End> {
+    fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<Shown>, u32), End> {
         let (head, mut at) = self.mapping_run(env, pages.first, pages.end)?;
         while at < pages.end {
             let (committed, next) = self.mapping_run(env, at, pages.end)?;
@@ -505,20 +509,38 @@ impl Windows {
         Ok((head, at.wrapping_sub(pages.first)))
     }
 
-    /// `at` のマッピングの状態と、その終わり (`end` で切る)。
+    /// `at` からのマッピングの状態と、同じ見え方の終わり (`end` で切る)。書くまでの写しのページと
+    /// そうでないページは、同じマッピングの中でも分ける。
     ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
-    /// - 後: 確定していればその権限 (予約だけなら `None`) と、マッピングの終わりと `end` の小さい方
+    /// - 後: 確定していればその見え方 (予約だけなら `None`) と、マッピングの終わり・写しかどうかの変わり目・`end` の最も小さいもの @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
-    fn mapping_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Prot>, u32), End> {
+    fn mapping_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Shown>, u32), End> {
+        match self.mapping_span(env, at, end)? {
+            (None, until) => Ok((None, until)),
+            (Some(prot), until) => {
+                let (copy, split) = env.copies().unwritten_run(self.process, at, until);
+                Ok((Some(Shown { prot, copy }), split))
+            }
+        }
+    }
+
+    /// `at` のマッピングの権限 (予約だけなら `None`) と、その終わり (`end` で切る)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
+    /// - 後: 確定していればその kome の権限 (予約だけなら `None`) と、マッピングの終わりと `end` の小さい方
+    /// - 失敗: 何も変えない
+    fn mapping_span(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Prot>, u32), End> {
         let mapping = env.kernel.mapping_at(self.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
+        let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
         let committed = match mapping.source() {
             MapSource::Reserved => None,
             MapSource::Backing { .. } => Some(mapping.prot()),
         };
-        let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
         Ok((committed, last.saturating_add(1).min(end)))
     }
 
@@ -533,13 +555,7 @@ impl Windows {
         let mut runs = Vec::new();
         let mut at = pages.first;
         while at < pages.end {
-            let mapping = env.kernel.mapping_at(self.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
-            let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
-            let end = last.saturating_add(1).min(pages.end);
-            let committed = match mapping.source() {
-                MapSource::Reserved => None,
-                MapSource::Backing { .. } => Some(mapping.prot()),
-            };
+            let (committed, end) = self.mapping_span(env, at, pages.end)?;
             runs.push((Pages { first: at, end }, committed));
             at = end;
         }

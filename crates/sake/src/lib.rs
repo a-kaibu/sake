@@ -16,6 +16,7 @@
 //! 依存の向きは sake → kome と sake → sake-cpu だけである。
 
 pub mod compat;
+pub mod copies;
 pub mod end;
 pub mod guest;
 pub mod host;
