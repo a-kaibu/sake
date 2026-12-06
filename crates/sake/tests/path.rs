@@ -1,5 +1,6 @@
 //! Win32 のファイル名の解釈 (`win::path::resolve`): 受け付けた名前は C: の根からの素直な部分の並びに
-//! なり、`.` と `..` を手で畳んだ模型と同じになる。使えない文字はゲストへ INVALID_NAME を返し、空の
+//! なり、`.` と `..` を手で畳んだ模型と同じになる。区切りか `C:\` で始まる名前は根から、他 (`C:名前` を
+//! 含む) は現在のディレクトリから読む。使えない文字はゲストへ INVALID_NAME を返し、空の
 //! 名前は PATH_NOT_FOUND を返す。
 
 #[cfg(test)]
@@ -7,7 +8,30 @@ mod path {
     use proptest::prelude::*;
     use sake::win::error::WinError;
     use sake::run::CodePage;
+    use sake::host::HostPath;
     use sake::win::path::{PathError, resolve};
+
+    /// 根 (`C:\`)。
+    fn root() -> HostPath {
+        HostPath::new(Vec::new())
+    }
+
+    /// 名前の始まりの形。
+    #[derive(Clone, Copy, Debug)]
+    enum Start {
+        /// 現在のディレクトリからの相対名。
+        Relative,
+        /// `\` で始まる、根からの名前。
+        Rooted,
+        /// `C:\` で始まる絶対名。
+        Absolute,
+        /// `C:` に続く、現在のディレクトリからの名前。
+        Drive,
+    }
+
+    fn start() -> impl Strategy<Value = Start> {
+        prop_oneof![Just(Start::Relative), Just(Start::Rooted), Just(Start::Absolute), Just(Start::Drive)]
+    }
 
     /// 名前に使える部分 (デバイスの名前にも、点や空白で終わる名前にもならない)。
     fn plain_part() -> impl Strategy<Value = String> {
@@ -37,9 +61,13 @@ mod path {
 
     proptest! {
         #[test]
-        fn names_fold_dots_like_the_model(pieces in prop::collection::vec(piece(), 1..8), slashes in prop::collection::vec(any::<bool>(), 8), drive in any::<bool>()) {
-            let mut text = String::from(if drive { "C:\\" } else { "" });
-            let mut model: Vec<String> = Vec::new();
+        fn names_fold_dots_like_the_model(pieces in prop::collection::vec(piece(), 1..8), slashes in prop::collection::vec(any::<bool>(), 8), start in start(), current in prop::collection::vec(plain_part(), 0..3)) {
+            let (mut text, mut model) = match start {
+                Start::Relative => (String::new(), current.clone()),
+                Start::Rooted => (String::from("\\"), Vec::new()),
+                Start::Absolute => (String::from("C:\\"), Vec::new()),
+                Start::Drive => (String::from("C:"), current.clone()),
+            };
             for (index, piece) in pieces.iter().enumerate() {
                 if index > 0 {
                     text.push(if slashes.get(index).copied().unwrap_or(false) { '/' } else { '\\' });
@@ -60,13 +88,20 @@ mod path {
             // 先頭の区切りが二つ重なると UNC になるので、その形は別に確かめる。
             prop_assume!(!(text.starts_with(['\\', '/']) && text.chars().nth(1).is_some_and(|c| c == '\\' || c == '/')));
             prop_assume!(!text.is_empty());
-            let resolved = resolve(text.as_bytes(), CodePage::Western);
+            // 相対名の始まりが区切りになると根からの名前になるので、その形は Rooted が確かめる。
+            let prefix = match start {
+                Start::Relative => 0,
+                Start::Drive => 2,
+                Start::Rooted | Start::Absolute => text.len(),
+            };
+            prop_assume!(!text.get(prefix..).unwrap_or_default().starts_with(['\\', '/']));
+            let resolved = resolve(text.as_bytes(), CodePage::Western, &HostPath::new(current));
             prop_assert_eq!(resolved.as_ref().map(|path| path.parts().to_vec()), Ok(model), "{}", text);
         }
 
         #[test]
         fn any_name_is_plain_parts_or_refused(name in prop::collection::vec(any::<u8>(), 0..40)) {
-            match resolve(&name, CodePage::Western) {
+            match resolve(&name, CodePage::Western, &root()) {
                 Ok(path) => {
                     for part in path.parts() {
                         prop_assert!(!part.is_empty() && part != "." && part != "..");
@@ -85,10 +120,10 @@ mod path {
 
     #[test]
     fn refused_forms_are_refused() {
-        assert_eq!(resolve(b"", CodePage::Western).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
-        assert_eq!(resolve(b"a<b", CodePage::Western).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::INVALID_NAME)));
-        for name in [&b"\\\\server\\share"[..], b"D:\\a", b"C:a", b"a:b", b"a.", b"a ", b"CON", b"com1.txt", b"\xE3\x81\x82"] {
-            assert!(matches!(resolve(name, CodePage::Western), Err(PathError::Unsupported(_))), "{name:?}");
+        assert_eq!(resolve(b"", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        assert_eq!(resolve(b"a<b", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::INVALID_NAME)));
+        for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a:b", b"a.", b"a ", b"CON", b"com1.txt", b"\xE3\x81\x82"] {
+            assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Unsupported(_))), "{name:?}");
         }
     }
 }

@@ -5,7 +5,9 @@
 //! ASCII だけを扱う。932 の読み方は日本語版 Windows 実機の出力 (guest/sjispath.ja-golden) に合わせる:
 //! 変換できない組は MultiByteToWideChar のフラグ無しと同じ U+30FB に置き換え、名前の終わりの先頭の
 //! バイトだけの文字は捨てる。
-//! 現在のディレクトリは `C:\` で、記憶域の根に対応する。それ以外の形は、エラーコードが
+//! ドライブは `C:` だけで、`C:\` が記憶域の根に対応する。相対名と `C:名前` (現在のディレクトリは常に C: に
+//! あるので、ドライブごとの現在のディレクトリは現在のディレクトリ) は現在のディレクトリ (SetCurrentDirectoryA で
+//! 移る。始めは `C:\`) から読む (guest/curdir.golden)。それ以外の形は、エラーコードが
 //! 決まっているものはそれを、決めていないものは対応範囲の外であることを返す。
 
 use crate::host::HostPath;
@@ -85,10 +87,10 @@ pub const MAX_PATH_CHARS: usize = 259;
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、UNC、C: 以外のドライブ、ドライブの相対名、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
-/// - 後: `code_page` で文字にし、`.` と空の部分を除き `..` で一つ戻した、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
+/// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
+/// - 後: `code_page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
-pub fn resolve(name: &[u8], code_page: CodePage) -> Result<HostPath, PathError> {
+pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<HostPath, PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported("MAX_PATH を超える名前"));
     }
@@ -108,14 +110,11 @@ pub fn resolve(name: &[u8], code_page: CodePage) -> Result<HostPath, PathError> 
             if !drive.eq_ignore_ascii_case(&b'C') {
                 return Err(PathError::Unsupported("C: 以外のドライブ"));
             }
-            if !matches!(bytes.get(2), Some(b'\\' | b'/')) {
-                return Err(PathError::Unsupported("ドライブごとの現在のディレクトリからの相対名"));
-            }
             text.get(2..).unwrap_or_default()
         }
         _ => text,
     };
-    let mut parts: Vec<String> = Vec::new();
+    let mut parts: Vec<String> = if rest.starts_with(separator) { Vec::new() } else { current.parts().to_vec() };
     for part in rest.split(separator) {
         match part {
             "" | "." => {}
@@ -175,14 +174,14 @@ fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError> {
     Ok(out)
 }
 
-/// `name` の完全な名前。現在のディレクトリは `C:\`。
+/// `name` の、現在のディレクトリ `current` での完全な名前。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: `resolve` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
 /// - 後: `C:\` に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
-pub fn full_name(name: &[u8], code_page: CodePage) -> Result<FullName, PathError> {
-    let path = resolve(name, code_page)?;
+pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<FullName, PathError> {
+    let path = resolve(name, code_page, current)?;
     let Some((last, parents)) = path.parts().split_last() else {
         return Err(PathError::Unsupported("根の完全な名前"));
     };
@@ -198,4 +197,15 @@ pub fn full_name(name: &[u8], code_page: CodePage) -> Result<FullName, PathError
         text.push('\\');
     }
     Ok(FullName { bytes: encode_text(&text, code_page)?, part: (!trailing).then_some(before) })
+}
+
+/// 現在のディレクトリ `current` の名前 (`GetCurrentDirectoryA` の答え)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `code_page` に無い文字は扱わない
+/// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだバイト (終わりに区切りを付けない、guest/curdir.golden) @test(sake::curdir curdir::the_default_host_matches_windows)
+pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
+    let text = format!("C:\\{}", current.parts().join("\\"));
+    encode_text(&text, code_page)
 }
