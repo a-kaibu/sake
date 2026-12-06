@@ -750,3 +750,10 @@ pub const DEVCAPS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/devcaps.exe
 pub const DEVCAPS_GOLDEN: &[u8] = include_bytes!("../../../guest/devcaps.golden");
 /// `guest/devcaps.c` の終了コード。
 pub const DEVCAPS_EXIT: u32 = 42;
+
+/// プロセスで最初の GetSystemMetrics と SM_CXSIZE を確かめるゲスト (`guest/metricfirst.c`)。
+pub const METRICFIRST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/metricfirst.exe"));
+/// `guest/metricfirst.c` を Windows 実機で動かしたときの標準出力。
+pub const METRICFIRST_GOLDEN: &[u8] = include_bytes!("../../../guest/metricfirst.golden");
+/// `guest/metricfirst.c` の終了コード。
+pub const METRICFIRST_EXIT: u32 = 42;
