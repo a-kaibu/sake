@@ -1,0 +1,31 @@
+//! SECURITY_ATTRIBUTES の引数 (CreateFileA など、CRT の fopen が渡す形)。
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::api::unsupported;
+use crate::win::{Env, Windows};
+
+/// SECURITY_ATTRIBUTES (nLength・lpSecurityDescriptor・bInheritHandle) を確かめる。Windows 実機の CreateFileA は
+/// 記述子が NULL なら nLength (0・12・100) と bInheritHandle (0・1) に関わらず NULL の属性と同じに開く
+/// (guest/filesec.golden)。継承の印は子のプロセスとハンドルの情報の関数だけが見るもので、sake はどちらも扱わない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない属性、NULL でない記述子、0 と 1 の他の継承の印は `Unsupported`
+/// - 後: NULL の属性と同じに扱ってよい @test(sake::filesec filesec::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+pub(crate) fn attributes(win: &Windows, env: &mut Env<'_>, api: &'static str, security: u32) -> Result<(), End> {
+    let mut bytes = [0u8; 12];
+    if env.mem(win.process, |mem| mem.read(Va::new(security), &mut bytes))?.is_err() {
+        return Err(unsupported(api, "読めないセキュリティ属性"));
+    }
+    let [_, _, _, _, d0, d1, d2, d3, i0, i1, i2, i3] = bytes;
+    if u32::from_le_bytes([d0, d1, d2, d3]) != 0 {
+        return Err(unsupported(api, "セキュリティ記述子の指定"));
+    }
+    if u32::from_le_bytes([i0, i1, i2, i3]) > 1 {
+        return Err(unsupported(api, "0 と 1 の他の継承の印"));
+    }
+    Ok(())
+}

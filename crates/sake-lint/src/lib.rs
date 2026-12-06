@@ -32,6 +32,7 @@ mod heaps;
 mod accel;
 mod mcinames;
 mod menus;
+mod secattrs;
 mod mixers;
 mod coinit;
 mod tickgrid;

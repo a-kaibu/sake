@@ -50,9 +50,11 @@ verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read
 module = "kernel32"
 name = "CreateFileA"
 args = 7
-contract = "C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。"
+contract = "C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。"
 unsupported = [
-    "セキュリティ属性の指定",
+    "読めないセキュリティ属性",
+    "セキュリティ記述子の指定",
+    "0 と 1 の他の継承の印",
     "テンプレートのファイル",
     "FILE_ATTRIBUTE_NORMAL 以外の属性とフラグ",
     "GENERIC_READ と GENERIC_WRITE 以外のアクセス",
@@ -69,7 +71,7 @@ unsupported = [
     "点または空白で終わる名前",
     "DOS のデバイスの名前",
 ]
-verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok"]
+verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create"]
 
 [[api]]
 module = "kernel32"

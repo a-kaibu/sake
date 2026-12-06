@@ -352,8 +352,8 @@ fn disposition(value: u32) -> Option<(Create, bool)> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: セキュリティ属性、テンプレート、FILE_ATTRIBUTE_NORMAL 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、NULL の名前、MAX_PATH を超える名前、扱わない道筋なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
-/// - 後: 不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す
+/// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、FILE_ATTRIBUTE_NORMAL 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、NULL の名前、MAX_PATH を超える名前、扱わない道筋なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
+/// - 後: SECURITY_ATTRIBUTES は NULL と同じに扱う (guest/filesec.golden)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す
 /// - 変える: env, win.files, win.handles
 /// - 失敗: 変えうる env, win.files, win.handles — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る
@@ -365,7 +365,7 @@ fn create_file_a(
 ) -> Result<Reply, End> {
     const API: &str = "CreateFileA";
     if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
+        super::security::attributes(win, env, API, security)?;
     }
     if template != 0 {
         return Err(unsupported(API, "テンプレートのファイル"));

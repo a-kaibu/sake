@@ -41,6 +41,7 @@ mod profile;
 mod records;
 mod resource;
 mod seek;
+mod security;
 mod slots;
 mod heap;
 mod global;

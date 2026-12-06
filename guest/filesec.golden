@@ -1,1 +1,8 @@
-x
+filesec: start
+inherit opened=0x00000001 error=0x00000000
+plain opened=0x00000001 error=0x00000000
+length0 opened=0x00000001 error=0x00000000
+length100 opened=0x00000001 error=0x00000000
+missing opened=0x00000000 error=0x00000002
+create opened=0x00000001 error=0x00000000
+filesec: end
