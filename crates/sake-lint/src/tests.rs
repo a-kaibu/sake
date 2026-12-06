@@ -25,36 +25,42 @@ fn every_rule_detects_each_of_its_breakages() {
     crate::each_in_parallel(&rules, |_, rule| breakages_are_detected(rule, &clean));
 }
 
-/// 規則 contracts の壊し方の前半 ([`every_rule_detects_each_of_its_breakages`] から分けたもの)。
+/// 規則 contracts の壊し方の 1 つ目の四半分 ([`every_rule_detects_each_of_its_breakages`] から分けたもの。半分ずつでは
+/// CI の 30 秒を超えた)。
 #[test]
-fn the_contracts_rule_detects_the_first_half_of_its_breakages() {
-    contract_breakages_are_detected(Half::First);
+fn the_contracts_rule_detects_the_first_quarter_of_its_breakages() {
+    contract_breakages_are_detected(0);
 }
 
-/// 規則 contracts の壊し方の後半。
+/// 規則 contracts の壊し方の 2 つ目の四半分。
 #[test]
-fn the_contracts_rule_detects_the_second_half_of_its_breakages() {
-    contract_breakages_are_detected(Half::Second);
+fn the_contracts_rule_detects_the_second_quarter_of_its_breakages() {
+    contract_breakages_are_detected(1);
 }
 
-/// 壊し方の一覧の前半か後半。
-#[derive(Clone, Copy)]
-enum Half {
-    First,
-    Second,
+/// 規則 contracts の壊し方の 3 つ目の四半分。
+#[test]
+fn the_contracts_rule_detects_the_third_quarter_of_its_breakages() {
+    contract_breakages_are_detected(2);
 }
 
-fn contract_breakages_are_detected(half: Half) {
+/// 規則 contracts の壊し方の 4 つ目の四半分。
+#[test]
+fn the_contracts_rule_detects_the_fourth_quarter_of_its_breakages() {
+    contract_breakages_are_detected(3);
+}
+
+/// 壊し方の一覧を分ける数。
+const QUARTERS: usize = 4;
+
+fn contract_breakages_are_detected(quarter: usize) {
     let clean = repo();
     let found: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id == CONTRACTS).collect();
     assert_eq!(found.len(), 1, "規則 {CONTRACTS} が一つだけ無い");
     for rule in found {
-        let middle = rule.breaks.len() / 2;
-        let (first, second) = rule.breaks.split_at(middle);
-        let (breaks, offset) = match half {
-            Half::First => (first, 0),
-            Half::Second => (second, middle),
-        };
+        let size = rule.breaks.len().div_ceil(QUARTERS);
+        let offset = size.saturating_mul(quarter).min(rule.breaks.len());
+        let breaks = &rule.breaks[offset..offset.saturating_add(size).min(rule.breaks.len())];
         crate::each_in_groups(breaks, |group| {
             let mut trees = crate::Trees::new();
             for &(at, breakage) in group {
