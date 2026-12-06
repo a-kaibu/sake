@@ -7,7 +7,7 @@ use super::{Exceptions, F80, INTEGER, Precision, Rounded, Rounding, Wrapped, low
 /// # 契約
 /// - 前: なし
 /// - 後: `value >> shift` を `rounding` の方向 (符号 `negative` の値として) で丸めた値と、外へ出たビットがあったか、絶対値を切り上げたか。`shift` が 0 なら `(value, false, false)`。64 を越える `shift` は全てのビットを外へ出す
-pub(super) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: bool) -> (u64, bool, bool) {
+pub(crate) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: bool) -> (u64, bool, bool) {
     if shift == 0 {
         return (value, false, false);
     }
@@ -29,7 +29,7 @@ pub(super) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: 
 /// # 契約
 /// - 前: なし
 /// - 後: `value >> count` に、外へ出たビットが一つでも 1 なら最下位を 1 にした値。`count` が 64 以上なら `value` が 0 でないかだけ
-pub(super) fn jam(value: u64, count: u32) -> u64 {
+pub(crate) fn jam(value: u64, count: u32) -> u64 {
     match count {
         0 => value,
         1..=63 => (value >> count) | u64::from(value << (64 - count) != 0),

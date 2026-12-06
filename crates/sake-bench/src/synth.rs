@@ -27,6 +27,17 @@ const fn times<const TIMES: u32>() -> NonZeroU32 {
     }
 }
 
+/// 何もせずに終わる実行ファイル。その実行の命令の数は、エンジンと実行時を作って実行ファイルを読み、終わるまでの
+/// 固定費 (遅延したフラグの関数を作る仕事などを含む)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: EAX (0) を終了コードにして ExitProcess を呼ぶだけの実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn empty() -> Vec<u8> {
+    program_after(&[], &[], &[])
+}
+
 /// スタックの RAM へ書いて読み直し、足し合わせる繰り返しを `TIMES` 回行って終わる実行ファイル。
 ///
 /// ```text
@@ -47,6 +58,59 @@ pub fn ram_loop<const TIMES: u32>() -> Vec<u8> {
     let mut code = vec![0xB9];
     code.extend_from_slice(&times::<TIMES>().get().to_le_bytes());
     code.extend_from_slice(&[0x89, 0x44, 0x24, 0xF8, 0x8B, 0x54, 0x24, 0xF8, 0x01, 0xC8, 0x01, 0xD0, 0x49, 0x75, 0xF1]);
+    program_after(&code, &[], &[])
+}
+
+/// x87 の浮動小数点の計算 (整数を読み込み、掛け・割り・足し、double で書いて読み直す) を `TIMES` 回行って終わる
+/// 実行ファイル。ゲームの座標や音量の計算でよく出る形。
+///
+/// ```text
+///     fld1
+///     fld1
+///     faddp st1, st0      ; 2
+///     fld1
+///     faddp st1, st0      ; 3 (割る数)
+///     fldz                ; 和
+///     mov ecx, TIMES
+/// L:  mov [esp-8], ecx
+///     fild dword [esp-8]
+///     fmul st0, st0
+///     fdiv st0, st2
+///     faddp st1, st0
+///     fst qword [esp-16]
+///     fld qword [esp-16]
+///     fstp st0
+///     dec ecx
+///     jnz L
+///     fsqrt
+///     fistp dword [esp-8]
+///     fstp st0
+///     mov eax, [esp-8]
+/// ```
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 上の計算を TIMES 回行い、和の平方根の整数を終了コードにして ExitProcess を呼ぶ実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn float_loop<const TIMES: u32>() -> Vec<u8> {
+    let mut code = vec![0xD9, 0xE8, 0xD9, 0xE8, 0xDE, 0xC1, 0xD9, 0xE8, 0xDE, 0xC1, 0xD9, 0xEE, 0xB9];
+    code.extend_from_slice(&times::<TIMES>().get().to_le_bytes());
+    code.extend_from_slice(&[
+        0x89, 0x4C, 0x24, 0xF8, // mov [esp-8], ecx
+        0xDB, 0x44, 0x24, 0xF8, // fild dword [esp-8]
+        0xD8, 0xC8, // fmul st0, st0
+        0xD8, 0xF2, // fdiv st0, st2
+        0xDE, 0xC1, // faddp st1, st0
+        0xDD, 0x54, 0x24, 0xF0, // fst qword [esp-16]
+        0xDD, 0x44, 0x24, 0xF0, // fld qword [esp-16]
+        0xDD, 0xD8, // fstp st0
+        0x49, // dec ecx
+        0x75, 0xE5, // jnz L
+        0xD9, 0xFA, // fsqrt
+        0xDB, 0x5C, 0x24, 0xF8, // fistp dword [esp-8]
+        0xDD, 0xD8, // fstp st0
+        0x8B, 0x44, 0x24, 0xF8, // mov eax, [esp-8]
+    ]);
     program_after(&code, &[], &[])
 }
 

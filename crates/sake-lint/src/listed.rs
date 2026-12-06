@@ -62,7 +62,7 @@ pub fn all_listed(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 足した演算を一覧に足し忘れ、別の演算を二度書く。
 pub(crate) fn forgotten_bin(repo: &mut Repo) {
-    repo.edit(LISTS[0].0, |text| text.replacen("Bin::Slt, Bin::Mul, Bin::MulHigh];", "Bin::Slt, Bin::Mul, Bin::Mul];", 1));
+    repo.edit(LISTS[0].0, |text| text.replacen("Bin::Mul, Bin::MulHigh, Bin::MulHighU];", "Bin::Mul, Bin::MulHigh, Bin::Mul];", 1));
 }
 
 /// 自己試験: 持ち上げない種類を一覧から落とし、別の種類を二度書く。

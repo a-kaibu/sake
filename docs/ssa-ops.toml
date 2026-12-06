@@ -21,13 +21,6 @@ lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 
 [[unlifted]]
-kind = "MulDiv"
-ops = "MUL・IMUL (オペランド一つ)"
-why = "積が二つのレジスタ (EDX:EAX) にまたがる。SSA には符号つきの上位の積 (MulHigh) だけがあり、符号なしの上位の積が無い (DIV・IDIV は 64 ビットを 32 ビットで割る Wide と #DE の作用 Trap で持ち上げる)"
-lift_in = "E3"
-verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
-
-[[unlifted]]
 kind = "DoubleShift"
 ops = "SHLD・SHRD"
 why = "二つのレジスタをつないだ 64 ビットのシフトで、16 ビットの回数 16 以上と回数 0 の振る舞いが分かれる。SSA に 64 ビットの値が無い"

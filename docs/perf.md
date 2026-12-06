@@ -26,6 +26,17 @@ CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写し
 資源の量の最大 (`peak.*`) と最初から最後への増え (`growth.*`)。実時間の欄は機械で変わるので載せない。
 0 の指標は行にしない (0 から増えれば記録に無い行として落ちる)。
 
+固定費は空のゲスト (`synth::empty`) のシナリオ `empty.baseline`・`empty.optimizing` が守る。実行器を作る
+ときの費用 (つなぎの module・遅延したフラグの関数・wasmi の実体) がそのまま命令の数に出る。遅延したフラグの
+関数 `flags(op,a,b,prior)` の本体は、ビルドのとき `crates/sake-wasm/build.rs` が実行時と同じ源
+(`src/flags.rs`・`src/ops.rs`・`src/divide.rs`) から作って埋め込む (`chain::FLAGS_BODY`)。実行器ごとに
+SSA から組み立てていた約 93 万命令が無くなった (つなぎの module は一つ約 1.3 万命令)。埋め込んだ本体が源から
+作るものと同じことは試験 `the_built_flags_body_is_what_the_flags_source_makes` が確かめる。
+
+浮動小数点の費用は `floatloop.1x.optimizing`・`floatloop.2x.optimizing` (`synth::float_loop`: x87 の
+読み込み・掛け・割り・足し・double の書き込みと読み直しの 7 命令と整数の 3 命令の繰り返し) が守る。2026-12-06 の
+時点で x87 の命令は一つずつ参照実行器へ抜けるので、一回の繰り返しが約 4.4 万命令 (整数だけの `ramloop` は約 430)。
+
 ## 生成した命令の数 (crates/sake-bench/src/codegen.rs)
 
 決まった命令の列 (fixture: 比較と条件分岐、ALU とフラグ、部分幅、読み書き、関数の入口と出口、短いループ、
@@ -85,6 +96,22 @@ wasmi の命令: compute −6.8%、heap −5.0%。試験 `only_the_registers_a_b
 二つの読み書きのブロックは静的な命令が 2 増える (入口の 6 と、アクセスごとの −2)。
 試験 `the_fast_path_bases_are_read_once_per_block`。表の項目を 12 バイトから 16 バイトにすれば項目の番地の
 計算 (掛け算) が一つのシフトと And になるが、表の形は kome の SoftTlb が決めるので kome 側の変更になる。
+
+### 定数で割る DIV・IDIV (2026-12-06)
+
+被除数が 32 ビットに収まる割り算 (符号なしは上位が 0: `xor edx, edx` と 8・16 ビットの形、符号つきは上位が
+下位の符号の続き: `cdq` と 8・16 ビットの形) を定数で割るとき、簡約 (`simplify/divide.rs`) が掛け算とシフトに
+置き換える。商は掛ける数との上位の積 (`Bin::MulHighU`・`Bin::MulHigh`) をずらした値 (Granlund–Montgomery、
+符号つきは Hacker's Delight 10-1)、2 の冪はシフト、余りは `被除数 - 商 × 除数`、溢れの判定は 0 になる。
+Wasm の 64 ビットの割り算 (実機の DIV で数十サイクル) が無くなる。CDQ の `0 - ((x >> 31) & 1)` も簡約で
+`x` の 31 の算術シフトにする (割り算の形を見分けるため)。0 で割るものと符号つきの -1 (-2^31 / -1 が #DE) は
+割り算のまま残る。
+
+z3 のビット列の問いは 64 ビットの割り算と定数の積を比べられない (一つの除数で数分)。定数を掛け・割るだけの式は
+整数の線形算術で書けるので、`smt::linear_equivalence` (QF_LIA、値の範囲から回り込みを `ite` で書く) で全ての
+被除数について確かめる: 試験 `constant_divisions_become_multiplications` (約 450 の除数、3 秒)、
+`constant_divisions_in_optimized_blocks_match_the_reference` (Wasm で参照実行器と比べる)。
+数のゲートの行は `codegen.div-const`・`codegen.idiv-const` (と、レジスタで割る `codegen.div-reg`)。
 
 ## 性能契約 (crates/sake-bench/src/contracts.rs)
 

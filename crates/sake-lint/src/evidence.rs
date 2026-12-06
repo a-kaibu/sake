@@ -57,7 +57,7 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         }
     }
     let options = repo.text(WINDOWS_SH).lines().find_map(|line| line.strip_prefix("declare -A options=(")).unwrap_or("");
-    for name in western_scenarios(repo.text(TRANSLATED_RS)) {
+    for name in TRANSLATED_RS.iter().flat_map(|path| western_scenarios(repo.text(path))) {
         if !options.contains(&format!("[{name}]=\"--codepage 1252\"")) {
             report.add(WINDOWS_SH, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) の options に --codepage 1252 が無い"));
         }
@@ -87,7 +87,7 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
 }
 
 /// 縦断シナリオの翻訳した実行の試験。
-pub(crate) const TRANSLATED_RS: &str = "crates/sake/tests/translated.rs";
+pub(crate) const TRANSLATED_RS: [&str; 2] = ["crates/sake/tests/translated.rs", "crates/sake/tests/translated_api.rs"];
 
 /// 翻訳した実行で 1252 の設定 (`CodePage::Western`) を使うシナリオの名前。
 fn western_scenarios(text: &str) -> Vec<&str> {

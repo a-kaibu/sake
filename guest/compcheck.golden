@@ -1,0 +1,35 @@
+compcheck: start
+flags.200=00000003 error=000004d2 bytes=416243
+flags.220=00000003 error=000004d2 bytes=416243
+flags.2a0=00000000 error=000003ec
+nonspacing.0300=0070
+nonspacing.0400=0007
+nonspacing.0500=0033
+nonspacing.0600=0034
+nonspacing.0700=0030
+nonspacing.0900=001b
+nonspacing.0a00=001b
+nonspacing.0b00=000e
+nonspacing.0c00=0013
+nonspacing.0d00=000c
+nonspacing.0e00=001f
+nonspacing.0f00=0047
+nonspacing.1000=001b
+nonspacing.1300=0001
+nonspacing.1700=001e
+nonspacing.1800=0004
+nonspacing.1900=000c
+nonspacing.1a00=0002
+nonspacing.1b00=001d
+nonspacing.1c00=000a
+nonspacing.1d00=0029
+nonspacing.2000=0021
+nonspacing.2d00=0020
+nonspacing.3000=0008
+nonspacing.a600=0006
+nonspacing.a800=0006
+nonspacing.a900=0013
+nonspacing.aa00=000c
+nonspacing.fb00=0001
+nonspacing.fe00=0017
+compcheck: exit

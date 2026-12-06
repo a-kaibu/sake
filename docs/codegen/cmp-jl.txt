@@ -16,19 +16,16 @@ main  v11 = Sub v0 v9
 main  v13 = Xor v0 v9
 main  v14 = Xor v0 v11
 main  v15 = And v13 v14
-main  v19 = 0x1
 main  v21 = 0x1f
 main  v22 = Shr v15 v21
-main  v23 = And v22 v19
-main  v24 = Shr v11 v21
-main  v25 = And v24 v19
-exit  v56 = 0x1003
-main  v57 = Xor v25 v23
-main  v58 = 0x1015
-main  v59 = 0x1005
-main  v60 = select v57 ? v58 : v59
-step 0 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v55 eip v56
-step 1 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v55 eip v60
+main  v23 = Shr v11 v21
+exit  v54 = 0x1003
+main  v55 = Xor v23 v22
+main  v56 = 0x1015
+main  v57 = 0x1005
+main  v58 = select v55 ? v56 : v57
+step 0 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v53 eip v54
+step 1 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v53 eip v58
 stop Branch, end 0x1005
 
 ## Wasm (> は抜け道を通らない筋)
@@ -78,8 +75,6 @@ stop Branch, end 0x1005
 >     LocalGet { local_index: 22 }
 >     I32Const { value: 31 }
 >     I32ShrU
->     I32Const { value: 1 }
->     I32And
 >     LocalGet { local_index: 2 }
 >     LocalGet { local_index: 20 }
 >     I32Xor
@@ -89,11 +84,9 @@ stop Branch, end 0x1005
 >     I32And
 >     I32Const { value: 31 }
 >     I32ShrU
->     I32Const { value: 1 }
->     I32And
 >     I32Xor
 >     Select
->     LocalSet { local_index: 71 }
+>     LocalSet { local_index: 69 }
 >     I32Const { value: 0 }
 >     I32Const { value: 11 }
 >     I32Store m0+120
@@ -104,7 +97,7 @@ stop Branch, end 0x1005
 >     LocalGet { local_index: 20 }
 >     I32Store m0+128
 >     I32Const { value: 0 }
->     LocalGet { local_index: 71 }
+>     LocalGet { local_index: 69 }
 >     I32Store m0+32
 >     I32Const { value: 0 }
 >     I32Const { value: 0 }
@@ -119,7 +112,7 @@ stop Branch, end 0x1005
 >     I64Const { value: 2 }
 >     I64Add
 >     I64Sub
->     LocalGet { local_index: 71 }
+>     LocalGet { local_index: 69 }
 >     ReturnCall { function_index: 2 }
     End
   End

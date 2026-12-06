@@ -13,6 +13,7 @@ use sake_cpu::{Reg, Width};
 
 use crate::ir::{Bin, Block, Effect, Input, Node, Un, Value, Wide};
 
+mod integer;
 mod outcome;
 
 /// 問いの終わり。問いは量化子も配列も無いビット列だけなので、z3 のビット列用の手順 (qfbv: 簡約・等式の
@@ -20,6 +21,7 @@ mod outcome;
 /// 長く続くブロック (smt の試験の種 95) で 37 秒かかった (qfbv は 0.1 秒)。
 const CHECK: &str = "(check-sat-using qfbv)\n";
 
+pub use integer::{Linear, linear_equivalence};
 pub use outcome::outcome;
 
 /// 問いにできない (形の違う) 二つのブロック。
@@ -72,7 +74,7 @@ fn bin_name(op: Bin) -> &'static str {
         Bin::Eq => "=",
         Bin::Ult => "bvult",
         Bin::Slt => "bvslt",
-        Bin::Mul | Bin::MulHigh => "bvmul",
+        Bin::Mul | Bin::MulHigh | Bin::MulHighU => "bvmul",
     }
 }
 
@@ -118,6 +120,7 @@ fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
             Bin::Add | Bin::Sub | Bin::And | Bin::Or | Bin::Xor | Bin::Mul => alloc::format!("({} {prefix}{} {prefix}{})", bin_name(op), a.0, b.0),
             // 64 ビットへ符号拡張して掛け、上位の 32 ビットを取る。
             Bin::MulHigh => alloc::format!("((_ extract 63 32) ({} ((_ sign_extend 32) {prefix}{}) ((_ sign_extend 32) {prefix}{})))", bin_name(op), a.0, b.0),
+            Bin::MulHighU => alloc::format!("((_ extract 63 32) ({} ((_ zero_extend 32) {prefix}{}) ((_ zero_extend 32) {prefix}{})))", bin_name(op), a.0, b.0),
         },
         Node::Un(op, a) => un_expr(op, &alloc::format!("{prefix}{}", a.0)),
         Node::Select(c, a, b) => alloc::format!("(ite (distinct {prefix}{} #x00000000) {prefix}{} {prefix}{})", c.0, a.0, b.0),

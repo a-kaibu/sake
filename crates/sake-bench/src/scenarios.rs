@@ -83,7 +83,7 @@ const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: O
 }
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 30] = [
+pub const SCENARIOS: [Scenario; 34] = [
     Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
     Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
     Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
@@ -101,11 +101,16 @@ pub const SCENARIOS: [Scenario; 30] = [
     plain("ddraw.optimizing", sake_testkit::DDRAW, Engine::Optimizing),
     plain("crt.optimizing", sake_testkit::CRT, Engine::Optimizing),
     plain("heap.optimizing", sake_testkit::HEAP, Engine::Optimizing),
+    // 固定費: 何もしない実行ファイルの、エンジンと実行時を作って終わるまでの命令の数。
+    made("empty.baseline", synth::empty, Engine::Baseline, None),
+    made("empty.optimizing", synth::empty, Engine::Optimizing, None),
     // 性能契約 (crate::contracts) の対: 回数だけ違う二つの実行の差が、一回ごとの定常の費用。
     made("ramloop.1x.baseline", synth::ram_loop::<{ synth::LOOP }>, Engine::Baseline, None),
     made("ramloop.2x.baseline", synth::ram_loop::<{ synth::LOOP * 2 }>, Engine::Baseline, None),
     made("ramloop.1x.optimizing", synth::ram_loop::<{ synth::LOOP }>, Engine::Optimizing, None),
     made("ramloop.2x.optimizing", synth::ram_loop::<{ synth::LOOP * 2 }>, Engine::Optimizing, None),
+    made("floatloop.1x.optimizing", synth::float_loop::<{ synth::LOOP }>, Engine::Optimizing, None),
+    made("floatloop.2x.optimizing", synth::float_loop::<{ synth::LOOP * 2 }>, Engine::Optimizing, None),
     made("apiloop.1x.optimizing", synth::api_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
     made("apiloop.2x.optimizing", synth::api_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     made("allocloop.1x.optimizing", synth::alloc_loop::<{ synth::CALLS }>, Engine::Optimizing, None),

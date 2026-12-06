@@ -66,11 +66,13 @@ pub enum Bin {
     Mul,
     /// 符号つきの 64 ビットの積の上位 32 ビット。
     MulHigh,
+    /// 符号なしの 64 ビットの積の上位 32 ビット。
+    MulHighU,
 }
 
 impl Bin {
     /// 全ての演算。
-    pub const ALL: [Bin; 13] = [Bin::Add, Bin::Sub, Bin::And, Bin::Or, Bin::Xor, Bin::Shl, Bin::Shr, Bin::Sar, Bin::Eq, Bin::Ult, Bin::Slt, Bin::Mul, Bin::MulHigh];
+    pub const ALL: [Bin; 14] = [Bin::Add, Bin::Sub, Bin::And, Bin::Or, Bin::Xor, Bin::Shl, Bin::Shr, Bin::Sar, Bin::Eq, Bin::Ult, Bin::Slt, Bin::Mul, Bin::MulHigh, Bin::MulHighU];
 
     /// 値。
     ///
@@ -93,6 +95,7 @@ impl Bin {
             Bin::Slt => bit(a.cast_signed() < b.cast_signed()),
             Bin::Mul => a.wrapping_mul(b),
             Bin::MulHigh => sake_cpu::alu::imul(sake_cpu::Width::W32, a, b).0.high,
+            Bin::MulHighU => sake_cpu::alu::mul(sake_cpu::Width::W32, a, b).0.high,
         }
     }
 
@@ -104,7 +107,7 @@ impl Bin {
     #[must_use]
     pub const fn commutes(self) -> bool {
         match self {
-            Bin::Add | Bin::And | Bin::Or | Bin::Xor | Bin::Eq | Bin::Mul | Bin::MulHigh => true,
+            Bin::Add | Bin::And | Bin::Or | Bin::Xor | Bin::Eq | Bin::Mul | Bin::MulHigh | Bin::MulHighU => true,
             Bin::Sub | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Ult | Bin::Slt => false,
         }
     }

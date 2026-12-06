@@ -1,0 +1,35 @@
+namedmutex: start
+open.missing=0x00000000 error=0x00000002
+create.first=0x00000001 error=0x00000000
+create.again=0x00000001 error=0x000000b7
+create.again.same=0x00000000
+create.again.release=0x00000000 error=0x00000120
+open.existing=0x00000001 error=0x000004d2
+open.existing.same=0x00000000
+open.wait.first=0x00000000 error=0x000004d2
+open.release.opened=0x00000001 error=0x000004d2
+open.release.again=0x00000000 error=0x00000120
+open.case=0x00000000 error=0x00000002
+open.sync=0x00000001 error=0x000004d2
+sync.wait=0x00000000 error=0x000004d2
+sync.release=0x00000001 error=0x000004d2
+sync.release.first=0x00000000 error=0x00000120
+open.modify=0x00000001 error=0x000004d2
+modify.wait=0x00000000 error=0x000004d2
+modify.release=0x00000001 error=0x000004d2
+open.none=0x00000000 error=0x00000005
+open.inherit=0x00000001 error=0x000004d2
+inherit.wait=0x00000000 error=0x000004d2
+inherit.release=0x00000001 error=0x000004d2
+open.null=0x00000000 error=0x00000057
+open.empty=0x00000000 error=0x00000006
+create.empty=0x00000001 error=0x00000000
+create.empty.again=0x00000001 error=0x00000000
+close.first=0x00000001 error=0x000004d2
+open.one_left=0x00000001 error=0x000004d2
+open.all_closed=0x00000000 error=0x00000002
+owned.create=0x00000001 error=0x00000000
+owned.open=0x00000001 error=0x000004d2
+owned.release=0x00000001 error=0x000004d2
+owned.release.again=0x00000000 error=0x00000120
+namedmutex: exit

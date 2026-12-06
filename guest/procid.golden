@@ -1,0 +1,8 @@
+procid: start
+id.nonzero=0x00000001 error=0x000004d2
+id.align=0x00000000
+id.again=0x00000001
+id.thread=0x00000000
+handle=0xffffffff error=0x000004d2
+handle.again=0x00000001
+procid: exit

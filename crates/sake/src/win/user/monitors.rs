@@ -109,8 +109,8 @@ const fn chosen(found: bool, default: Default) -> u32 {
 /// - 前: なし
 /// - 拒む: DC を渡されたら `End` (呼び返しへ渡す DC を測っていない)。kome の失敗なら `End`
 /// - 後: 画面と範囲 (NULL なら画面全体) の重なりが空でなければ、呼び返しを (画面、NULL、重なりの RECT、データ) で呼んでその答えを返す。空なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 範囲を読むために借りる。ゲストの状態は変えない
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 範囲を読むために借りる。ゲストの状態は変えない
 fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip, proc, data]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "EnumDisplayMonitors";
     if dc != 0 {
@@ -136,8 +136,8 @@ fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 画面でない値なら ERROR_INVALID_MONITOR_HANDLE で FALSE。cbSize が 40 か 72 でなければ ERROR_INVALID_PARAMETER で FALSE。他は画面の矩形・作業の領域・MONITORINFOF_PRIMARY (72 なら装置名も NUL まで) を書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーか中身を書く途中で止まる
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 最後のエラーか中身を書く途中で止まる
 fn get_monitor_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [monitor, info]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetMonitorInfoA";
     if monitor != PRIMARY {
@@ -194,8 +194,8 @@ fn monitor_from_point(win: &mut Windows, env: &mut Env<'_>, at: At, [x, y, flags
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は矩形が [`on_screen`] かと旗から [`answer`]。読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
 fn monitor_from_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, flags]: [u32; 2]) -> Result<Reply, End> {
     if default_of(flags).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0);

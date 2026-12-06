@@ -274,7 +274,7 @@ pub const RULES: &[Rule] = &[
     crate::outputs::RULE,
     crate::owned::RULE,
     crate::rewrites::RULE,
-    crate::ready::RULE, crate::divisions::RULE, crate::heaps::RULE,
+    crate::ready::RULE, crate::divisions::RULE, crate::heaps::RULE, crate::wcflags::RULE, crate::mutexes::RULE,
     crate::payload::RULE, crate::lazy_flags::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,

@@ -15,8 +15,6 @@ fn example(kind: Unlifted) -> &'static [u8] {
     match kind {
         // ROL EAX, 1
         Unlifted::Rotate => &[0xD1, 0xC0],
-        // MUL ECX
-        Unlifted::MulDiv => &[0xF7, 0xE1],
         // SHLD EAX, ECX, 1
         Unlifted::DoubleShift => &[0x0F, 0xA4, 0xC8, 0x01],
         // BT EAX, ECX

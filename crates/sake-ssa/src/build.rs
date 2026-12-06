@@ -260,26 +260,46 @@ impl Builder {
     /// - 後: sake-cpu の alu::imul_truncating と同じ (幅 `width` の切った積, STATUS のフラグの値) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
     /// - 変える: self.nodes
     pub(crate) fn imul(&mut self, width: Width, a: Value, b: Value) -> (Value, Value) {
-        let a = self.sign_extend(width, a);
-        let b = self.sign_extend(width, b);
+        let (low, _, flags) = self.widening(true, width, a, b);
+        (low, flags)
+    }
+
+    /// `alu::mul`・`alu::imul` (`signed`) の幅の 2 倍の積: 下位、上位 (どちらも幅に切った値) と STATUS のフラグの値。
+    /// CF・OF は積が下位に収まらない (符号なしは上位が 0 でない、符号つきは下位を符号拡張した値と積が違う) ときに
+    /// 立ち、他の状態フラグ (未定義) は参照実行器と同じく 0。`a`・`b` は幅 `width` の値 (0 で広げた)。
+    ///
+    /// # 契約
+    /// - 前: `a`・`b` は幅 `width` の値 @caller
+    /// - 後: sake-cpu の alu::mul・alu::imul と同じ (積の下位, 積の上位, STATUS のフラグの値)。32 ビットの上位は上位の積 (MulHighU・MulHigh)、狭い幅は 32 ビットの積を幅だけずらす @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
+    /// - 変える: self.nodes
+    pub(crate) fn widening(&mut self, signed: bool, width: Width, a: Value, b: Value) -> (Value, Value, Value) {
+        let (a, b) = if signed { (self.sign_extend(width, a), self.sign_extend(width, b)) } else { (a, b) };
         let product = self.bin(Bin::Mul, a, b);
-        // 32 ビットの積は上位が下位の符号の続きなら収まる。それより狭い幅の積は 32 ビットに収まるので、
-        // 幅で切って符号拡張し直した値と比べる。
-        let fits = match width {
+        let (high, over) = match width {
             Width::W32 => {
-                let high = self.bin(Bin::MulHigh, a, b);
-                let sign = self.bin_c(Bin::Sar, product, 31);
-                self.bin(Bin::Eq, high, sign)
+                let high = self.bin(if signed { Bin::MulHigh } else { Bin::MulHighU }, a, b);
+                // 符号つきは上位が下位の符号の続きなら収まる。
+                let fits = if signed {
+                    let sign = self.bin_c(Bin::Sar, product, 31);
+                    self.bin(Bin::Eq, high, sign)
+                } else {
+                    self.bin_c(Bin::Eq, high, 0)
+                };
+                (high, self.not1(fits))
             }
+            // 狭い幅の積は 32 ビットに収まる。上位は幅だけずらして切り、収まるかは下位を広げ直して積と比べる。
             Width::W8 | Width::W16 => {
-                let back = self.sign_extend(width, product);
-                self.bin(Bin::Eq, back, product)
+                let shifted = self.bin_c(Bin::Shr, product, width.bits());
+                let high = self.bin_c(Bin::And, shifted, width.mask());
+                let low = self.bin_c(Bin::And, product, width.mask());
+                let back = if signed { self.sign_extend(width, low) } else { low };
+                let fits = self.bin(Bin::Eq, back, product);
+                (high, self.not1(fits))
             }
         };
-        let over = self.not1(fits);
         let flags = self.compose(&[(over, Flags::CF), (over, Flags::OF)]);
         let low = self.bin_c(Bin::And, product, width.mask());
-        (low, flags)
+        (low, high, flags)
     }
 
     /// `alu::div`・`alu::idiv` (`signed`): 商と余り (#DE の入力では意味の無い値) と、0 で割るか (0 か 1) と、商が

@@ -5,7 +5,7 @@ use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Un, Value, Wide};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
-use sake_ssa::smt::{equivalence, outcome};
+use sake_ssa::smt::{equivalence, linear_equivalence, outcome};
 
 use super::harness::{CODE, Rng, case, stack_case, z3};
 
@@ -341,4 +341,115 @@ fn shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows() {
         }
     }
     all_equivalent(&pairs);
+}
+
+/// 定数で割る、被除数が 32 ビットに収まる割り算 (符号なしは上位 0、符号つきは上位が下位の符号の続き) を `op` で問う
+/// ブロック: 入口の EAX を被除数にする。
+fn narrow_division(op: Wide, divisor: u32) -> Block {
+    let eax = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Eax));
+    let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
+    let hi = if signed { Node::Bin(Bin::Sar, Value(0), Value(1)) } else { Node::Const(0) };
+    constant_block(vec![eax, Node::Const(31), hi, Node::Const(divisor), Node::Wide(op, Value(2), Value(0), Value(3))], Value(4))
+}
+
+/// CDQ の形 `0 - ((x >> 31) & 1)` (と `0 - (x >> 31)`) は、簡約で `x` の 31 の算術シフトになり、前後は同値。
+/// 31 でない量の論理シフトは置き換えない。
+#[test]
+fn a_negated_sign_bit_is_an_arithmetic_shift() {
+    let eax = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Eax));
+    let mut pairs = Vec::new();
+    for (shift, masked) in [(31u32, true), (31, false), (63, false), (30, false), (30, true)] {
+        let mut nodes = vec![eax, Node::Const(shift), Node::Bin(Bin::Shr, Value(0), Value(1)), Node::Const(1), Node::Bin(Bin::And, Value(2), Value(3)), Node::Const(0)];
+        let sign = if masked { Value(4) } else { Value(2) };
+        nodes.push(Node::Bin(Bin::Sub, Value(5), sign));
+        let block = constant_block(nodes, Value(6));
+        let simple = simplify(&block);
+        let sar = simple.nodes.iter().any(|node| matches!(node, Node::Bin(Bin::Sar, ..)));
+        assert_eq!(sar, shift % 32 == 31, "{shift} {masked}: {:?}", simple.nodes);
+        pairs.push((format!("{shift} {masked}"), block, simple));
+    }
+    all_equivalent(&pairs);
+}
+
+/// 商のブロック `block` (statepoint の値が商、入口の EAX が被除数) に、余り `EAX - 商 × divisor` を足したブロック。
+fn then_remainder(block: &Block, divisor: u32) -> Block {
+    let mut block = block.clone();
+    let eax = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Eax));
+    let n = Value(u32::try_from(block.nodes.iter().position(|node| *node == eax).unwrap()).unwrap());
+    let quotient = block.steps[0].after.flags;
+    let at = u32::try_from(block.nodes.len()).unwrap();
+    block.nodes.extend([Node::Const(divisor), Node::Bin(Bin::Mul, quotient, Value(at)), Node::Bin(Bin::Sub, n, Value(at.wrapping_add(1)))]);
+    let remainder = Value(at.wrapping_add(2));
+    let after = State { regs: [remainder; 8], flags: remainder, eip: remainder };
+    block.steps[0].after = after;
+    block
+}
+
+/// 定数で割る DIV・IDIV (被除数が 32 ビットに収まる形) は、簡約で掛け算とシフトになり (割り算が残らない)、どの
+/// 被除数でも割り算と同じ値になる: 境目と無作為な被除数を実行して比べ、一部の除数は z3 で全ての被除数について
+/// 確かめる。0 で割るものと、符号つきで -1 で割るもの (-2^31 / -1 が #DE) は割り算のまま残る。
+#[test]
+fn constant_divisions_become_multiplications() {
+    let mut rng = Rng::new(11);
+    let edges = [0u32, 1, 2, 3, 7, 10, 100, 641, 1000, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x7FFF_FFFE, 0x7FFF_FFFF, 0x8000_0000, 0x8000_0001, 0xFFFF_FFFE, 0xFFFF_FFFF];
+    let mut divisors: Vec<u32> = (0..=64u32).chain(edges).collect();
+    for _ in 0..64 {
+        divisors.push(rng.word() >> rng.below(32));
+        divisors.push(rng.word() >> rng.below(32) | 0x8000_0000);
+    }
+    divisors.extend((1..=64u32).map(u32::wrapping_neg));
+    let mut pairs = Vec::new();
+    for divisor in divisors.iter().copied() {
+        for op in Wide::ALL {
+            let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
+            let block = narrow_division(op, divisor);
+            let simple = simplify(&block);
+            let kept = divisor == 0 || (signed && divisor == u32::MAX);
+            let divides = simple.nodes.iter().any(|node| matches!(node, Node::Wide(..)));
+            assert_eq!(divides, kept, "{op:?} {divisor:#x}: {:?}", simple.nodes);
+            for round in 0..256 {
+                let n = match round {
+                    0..19 => edges[round],
+                    19..38 => edges[round - 19].wrapping_neg(),
+                    _ => rng.word(),
+                };
+                let hi = if signed { (n.cast_signed() >> 31).cast_unsigned() } else { 0 };
+                let mut cpu = sake_cpu::Cpu::new(CODE);
+                cpu.set_reg(sake_cpu::Reg::Eax, n);
+                let ran = sake_ssa::eval::eval(&simple, &cpu, &mut sake_harness::Code { base: CODE, bytes: &[] }).unwrap();
+                assert_eq!(ran.cpu.reg(sake_cpu::Reg::Eax), op.apply(hi, n, divisor), "{op:?} {n:#x} / {divisor:#x}");
+            }
+            // z3 で全ての被除数について確かめる (定数を掛け・割るだけなので整数の線形算術の問いにする)。余りは、
+            // 置き換えた式が「被除数 - 置き換えた商 × 除数」であることを確かめ、商の同値と合わせて示す (余りの
+            // 定義は被除数 - 商 × 除数そのもの)。余りの式を元の割り算と直に比べる問いは、符号つきで 10 秒を超える。
+            let quotient = match op {
+                Wide::RemU => Some(Wide::DivU),
+                Wide::RemS => Some(Wide::DivS),
+                Wide::DivU | Wide::DivS | Wide::OverU | Wide::OverS => None,
+            };
+            match quotient {
+                Some(div) if !kept => {
+                    pairs.push((format!("{op:?} {divisor:#x}"), simple, then_remainder(&simplify(&narrow_division(div, divisor)), divisor)));
+                }
+                Some(_) | None => pairs.push((format!("{op:?} {divisor:#x}"), block, simple)),
+            }
+        }
+    }
+    let queries: Vec<String> = pairs.iter().map(|(_, a, b)| linear_equivalence(a, b).unwrap()).collect();
+    let answers = z3(&queries);
+    assert_eq!(answers.len(), pairs.len(), "z3 の答えの数: {answers:?}");
+    for ((name, _, _), answer) in pairs.iter().zip(&answers) {
+        assert_eq!(answer, "unsat", "{name}: 割り算と置き換えた式が同値でない");
+    }
+    // 問いは誤りを見つける: 掛ける数を 1 ずらした式は、どの除数でも同値でない。
+    let mut wrong = Vec::new();
+    for divisor in [3u32, 7, 10, 641, 1000, 0x7FFF_FFFF] {
+        let block = narrow_division(Wide::DivU, divisor);
+        let mut simple = simplify(&block);
+        let magic = sake_ssa::simplify::unsigned_magic(divisor).unwrap();
+        let at = simple.nodes.iter().position(|node| *node == Node::Const(magic.multiplier)).unwrap();
+        simple.nodes[at] = Node::Const(magic.multiplier.wrapping_sub(1));
+        wrong.push(linear_equivalence(&block, &simple).unwrap());
+    }
+    assert!(z3(&wrong).iter().all(|answer| answer == "sat"), "掛ける数をずらした式を同値と答えた");
 }

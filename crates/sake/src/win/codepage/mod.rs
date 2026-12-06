@@ -12,6 +12,7 @@
 //! 不足に出会ったところで止まる (それまでに書いた文字は残る)。
 
 pub mod cp932;
+mod flags;
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
@@ -42,8 +43,6 @@ const MB_PRECOMPOSED: u32 = 0x1;
 const MB_COMPOSITE: u32 = 0x2;
 /// `MB_USEGLYPHCHARS`。
 const MB_USEGLYPHCHARS: u32 = 0x4;
-/// `WC_NO_BEST_FIT_CHARS`。
-const WC_NO_BEST_FIT_CHARS: u32 = 0x400;
 
 /// コードページの番号が指すもの。
 enum Page {
@@ -117,7 +116,7 @@ fn get_acp(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Re
 
 /// 入力の長さ (`-1` は終わりの 0 まで、終わりの 0 を含む)。
 #[derive(Clone, Copy)]
-enum Length {
+pub(super) enum Length {
     Terminated,
     Counted(u32),
 }
@@ -338,16 +337,14 @@ fn wide_char_to_multi_byte(
     if !convertible(API, code_page, win.code_page.number())? || invalid_parameter {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    let best_fit = match flags {
-        0 | 0x200 => true,
-        WC_NO_BEST_FIT_CHARS | 0x600 => false,
-        0x8 | 0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x480 | 0x800 | 0x8000_0000 => return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0),
-        _ => return Err(unsupported(API, "実機で測っていないフラグ")),
+    let Some(flags) = flags::read(API, flags)? else {
+        return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0);
     };
     let units = match read_units(win, env, wide, length(API, wide_len)?)? {
         Some(units) => units,
         None => return Err(unsupported(API, "読めない・書けないメモリ")),
     };
+    let best_fit = flags.best_fit(API, &units)?;
     let default = default_byte(API, win, env, default_char)?;
     let capacity = if text_room == 0 { None } else { Some(usize::try_from(text_room).map_err(|_| unsupported(API, "4 GiB を超える変換"))?) };
     if let Some(room) = capacity {
@@ -412,10 +409,10 @@ fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めなければ `Ok(None)`。kome の失敗は `End`
-/// - 後: `len` の UTF-16 (-1 なら終わりの 0 を含む) @test(sake::cp932 cp932::the_default_host_matches_windows)
+/// - 後: `len` の UTF-16 (-1 なら終わりの 0 を含む) @test(sake::cp932 cp932::the_default_host_matches_windows) @test(sake::ctype ctype::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
+pub(super) fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
     env.mem(win.process, |mem| {
         let mut units = Vec::new();
         let mut next = Va::new(at);

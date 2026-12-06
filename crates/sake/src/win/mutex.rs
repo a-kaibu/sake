@@ -1,4 +1,8 @@
-//! mutex (kernel32 の `CreateMutexA`・`ReleaseMutex` と、mutex の `WaitForSingleObject`)。
+//! mutex (kernel32 の `CreateMutexA`・`OpenMutexA`・`ReleaseMutex` と、mutex の `WaitForSingleObject`)。
+//!
+//! 名前つきの mutex は名前の表から引き、同じ名前の `CreateMutexA` と `OpenMutexA` は同じ mutex の別のハンドルを返す。
+//! 最後のハンドルを閉じると mutex と名前が消える。名前は大文字と小文字を区別し、開く権利はハンドルの
+//! 使い方を変えない (SYNCHRONIZE だけのハンドルでも放せる、guest/namedmutex.golden)。
 //!
 //! 持ち主 (スレッド ID) と重ねて持った数をホストが持ち、kome の合図 (取ると消える、上限 1) は
 //! 持ち主が無いときだけ 1 にする。持ち主が待ち直すと数を重ねて直ぐに戻り、他のスレッドは合図を待つ。
@@ -10,15 +14,18 @@ use std::collections::BTreeMap;
 use kome::{Deadline, Interruptible, ObjectId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use super::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
+use super::path::MAX_PATH_CHARS;
 use super::error::{WAIT_ABANDONED, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use super::handles::{Handle, Object};
 use super::sync::caller;
 use super::{Env, Pending, Reply, Windows, state};
 use crate::end::{End, or_limit};
+use crate::guest::Va;
 
 /// mutex の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!("kernel32", "CreateMutexA", create_mutex_a, 3),
+    api!("kernel32", "OpenMutexA", open_mutex_a, 3),
     api!("kernel32", "ReleaseMutex", release_mutex, 1),
 ];
 
@@ -39,6 +46,10 @@ pub(super) struct Mutex {
     abandoned: bool,
     /// 合図を待っているスレッドの数。
     waiters: u32,
+    /// 名前 (名前の無い mutex は None)。
+    name: Option<Vec<u8>>,
+    /// 開いているハンドルの数。
+    handles: u32,
 }
 
 impl Mutex {
@@ -61,15 +72,79 @@ impl Mutex {
 #[derive(Debug, Default)]
 pub(super) struct Mutexes {
     table: BTreeMap<MutexKey, Mutex>,
+    /// 名前つきの mutex の名前の表。
+    names: BTreeMap<Vec<u8>, MutexKey>,
     next: u32,
+}
+
+impl Mutexes {
+    /// 名前 `name` の mutex。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 名前の表にあればその鍵、無ければ None @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn named(&self, name: &[u8]) -> Option<MutexKey> {
+        self.names.get(name).copied()
+    }
+
+    /// `key` の mutex のハンドルを一つ増やしたことを数える。
+    ///
+    /// # 契約
+    /// - 前: `key` の新しいハンドルを表に入れた @caller
+    /// - 拒む: mutex の状態が無いか、ハンドルの数が溢れれば `state` の失敗
+    /// - 後: ハンドルの数が一つ増える @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+    /// - 変える: self.table
+    /// - 失敗: 何も変えない
+    fn opened(&mut self, key: MutexKey) -> Result<(), End> {
+        let mutex = self.table.get_mut(&key).ok_or(state("開いた mutex の状態が無い"))?;
+        mutex.handles = mutex.handles.checked_add(1).ok_or(state("mutex のハンドルの数"))?;
+        Ok(())
+    }
+}
+
+/// 名前つきの mutex の関数の名前の引数。
+enum Name {
+    /// NULL。
+    Null,
+    /// 空の文字列。
+    Empty,
+    /// 名前のバイト (終わりの 0 を含めない)。
+    Text(Vec<u8>),
+}
+
+/// `api` の名前の引数 `name` を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない名前、MAX_PATH を超える名前、バックスラッシュを含む名前 (名前空間) は `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: NULL・空・名前のバイト @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — kome の失敗
+fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
+    if name == 0 {
+        return Ok(Name::Null);
+    }
+    let limit = MAX_PATH_CHARS.saturating_add(1);
+    let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
+        Ok(Some(text)) => text,
+        Ok(None) => return Err(unsupported(api, "MAX_PATH を超える名前")),
+        Err(_) => return Err(unsupported(api, "読めない名前")),
+    };
+    if text.contains(&b'\\') {
+        return Err(unsupported(api, "バックスラッシュを含む名前 (名前空間)"));
+    }
+    Ok(if text.is_empty() { Name::Empty } else { Name::Text(text) })
 }
 
 /// mutex を作る。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: セキュリティ属性と名前の指定は止める
-/// - 後: 持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドル。最後のエラーは 0 @test(sake::mutex mutex::the_default_host_matches_windows)
+/// - 拒む: セキュリティ属性の指定と `read_name` の拒む名前は止める
+/// - 後: 同じ名前の mutex があればその mutex の新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (`owned` は見ない)。無ければ持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドルで最後のエラーは 0。NULL と空の名前は名前の無い mutex @test(sake::mutex mutex::the_default_host_matches_windows) @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図を作れなければ ERROR_NO_SYSTEM_RESOURCES と 0
 fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned, name]: [u32; 3]) -> Result<Reply, End> {
@@ -77,8 +152,17 @@ fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned
     if security != 0 {
         return Err(unsupported(API, "セキュリティ属性の指定"));
     }
-    if name != 0 {
-        return Err(unsupported(API, "名前つきの mutex"));
+    let name = match read_name(win, env, API, name)? {
+        Name::Null | Name::Empty => None,
+        Name::Text(text) => Some(text),
+    };
+    if let Some(key) = name.as_deref().and_then(|name| win.mutexes.named(name)) {
+        let Some(handle) = win.handles.insert(Object::Mutex(key)) else {
+            return Err(End::Limit(Resource::HostMemory));
+        };
+        win.mutexes.opened(key)?;
+        win.set_last_error(env, at.thread, WinError::ALREADY_EXISTS)?;
+        return Ok(Reply::Return(handle.0));
     }
     let owner = if owned != 0 { Some(caller(win, at.thread)?) } else { None };
     let spec = SignalSpec::new(SignalMode::Consume, 1).starting_at(u64::from(owner.is_none()));
@@ -97,9 +181,56 @@ fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned
     };
     win.mutexes.next = next;
     let recursion = u32::from(owner.is_some());
-    win.mutexes.table.insert(key, Mutex { signal, owner, recursion, abandoned: false, waiters: 0 });
+    if let Some(name) = &name {
+        win.mutexes.names.insert(name.clone(), key);
+    }
+    win.mutexes.table.insert(key, Mutex { signal, owner, recursion, abandoned: false, waiters: 0, name, handles: 1 });
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(handle.0))
+}
+
+/// MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE (Windows で測った、0 以外の開く権利)。
+const ACCESS: [u32; 3] = [0x001F_0001, 0x0010_0000, 0x0010_0001];
+
+/// 名前つきの mutex を開く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 測っていない権利 (ACCESS と 0 の他)、0 と 1 の他の継承の印、`read_name` の拒む名前、権利 0 か継承する印と開けない名前の組、権利 0 と継承する印の組は止める
+/// - 後: 名前の mutex があれば新しいハンドル (最後のエラーは変えない)。権利 0 なら ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE で NULL @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
+fn open_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [access, inherit, name]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "OpenMutexA";
+    if access != 0 && !ACCESS.contains(&access) {
+        return Err(unsupported(API, "測っていない権利"));
+    }
+    if inherit > 1 {
+        return Err(unsupported(API, "0 と 1 の他の継承の印"));
+    }
+    if access == 0 && inherit != 0 {
+        return Err(unsupported(API, "権利 0 と継承する印の組"));
+    }
+    let usual = access != 0 && inherit == 0;
+    let error = match read_name(win, env, API, name)? {
+        Name::Null => WinError::INVALID_PARAMETER,
+        Name::Empty => WinError::INVALID_HANDLE,
+        Name::Text(text) => match win.mutexes.named(&text) {
+            None => WinError::FILE_NOT_FOUND,
+            Some(_) if access == 0 => WinError::ACCESS_DENIED,
+            Some(key) => {
+                let Some(handle) = win.handles.insert(Object::Mutex(key)) else {
+                    return Err(End::Limit(Resource::HostMemory));
+                };
+                win.mutexes.opened(key)?;
+                return Ok(Reply::Return(handle.0));
+            }
+        },
+    };
+    if !usual && error != WinError::ACCESS_DENIED {
+        return Err(unsupported(API, "権利 0 か継承する印と開けない名前の組"));
+    }
+    win.fail(env, at.thread, error, 0)
 }
 
 /// 一度放す。
@@ -216,21 +347,30 @@ pub(super) fn thread_exited(win: &mut Windows, env: &mut Env<'_>, id: u32, alive
     Ok(())
 }
 
-/// mutex のハンドルを閉じる (ハンドルは一つだけなので mutex も消える)。
+/// mutex のハンドルを閉じる (最後のハンドルなら mutex と名前も消える)。
 ///
 /// # 契約
 /// - 前: `key` のハンドルは表から外した @caller
-/// - 拒む: 待っているスレッドのある mutex を閉じることは止める
-/// - 後: mutex の状態と合図が無くなる @test(sake::mutex mutex::the_default_host_matches_windows)
+/// - 拒む: 待っているスレッドのある mutex の最後のハンドルを閉じることは止める
+/// - 後: ハンドルの数が一つ減り、0 になれば mutex の状態と名前と合図が無くなる @test(sake::mutex mutex::the_default_host_matches_windows) @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図を手放せなければ止まる
 pub(super) fn close(win: &mut Windows, env: &mut Env<'_>, key: MutexKey) -> Result<(), End> {
-    let mutex = win.mutexes.table.get(&key).ok_or(state("閉じる mutex の状態が無い"))?;
+    let mutex = win.mutexes.table.get_mut(&key).ok_or(state("閉じる mutex の状態が無い"))?;
+    let handles = mutex.handles.checked_sub(1).ok_or(state("mutex のハンドルの数"))?;
+    if handles != 0 {
+        mutex.handles = handles;
+        return Ok(());
+    }
     if mutex.waiters != 0 {
         return Err(unsupported("CloseHandle", "スレッドが待っている mutex を閉じる"));
     }
     let signal = mutex.signal;
-    win.mutexes.table.remove(&key);
+    if let Some(mutex) = win.mutexes.table.remove(&key)
+        && let Some(name) = mutex.name
+    {
+        win.mutexes.names.remove(&name);
+    }
     env.kernel.release_object(win.process, signal)?;
     Ok(())
 }

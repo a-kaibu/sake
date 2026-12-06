@@ -4,7 +4,7 @@
 //! 並べる (lint ssa-ledger が対応を確かめる)。
 
 use sake_cpu::alu::Shift;
-use sake_cpu::inst::{MulDiv, Op};
+use sake_cpu::inst::Op;
 
 /// 命令の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,8 +22,6 @@ pub enum Support {
 pub enum Unlifted {
     /// ROL・ROR・RCL・RCR。
     Rotate,
-    /// MUL・IMUL (一つのオペランド、積が EDX:EAX)。
-    MulDiv,
     /// SHLD・SHRD。
     DoubleShift,
     /// BT・BTS・BTR・BTC。
@@ -49,9 +47,8 @@ pub enum Unlifted {
 
 impl Unlifted {
     /// 全ての種類 (台帳の行の順)。
-    pub const ALL: [Unlifted; 12] = [
+    pub const ALL: [Unlifted; 11] = [
         Unlifted::Rotate,
-        Unlifted::MulDiv,
         Unlifted::DoubleShift,
         Unlifted::Bit,
         Unlifted::Xadd,
@@ -100,8 +97,7 @@ pub const fn support(op: Op) -> Support {
             Shift::Rol | Shift::Ror | Shift::Rcl | Shift::Rcr => Support::Stops(Unlifted::Rotate),
         },
         Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => Support::Branch,
-        Op::MulDiv { op: MulDiv::Div | MulDiv::Idiv, .. } => Support::Body,
-        Op::MulDiv { op: MulDiv::Mul | MulDiv::Imul, .. } => Support::Stops(Unlifted::MulDiv),
+        Op::MulDiv { .. } => Support::Body,
         Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
         Op::Xadd { .. } => Support::Stops(Unlifted::Xadd),
