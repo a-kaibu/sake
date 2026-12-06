@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
-use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 use crate::imports;
 
@@ -97,6 +97,14 @@ impl Storage for JsHost {
             Change::RemoveFile => 2,
         };
         imports::change(joined.as_bytes(), number).map_err(|code| storage_error(i64::from(code)))
+    }
+
+    fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
+        let joined = path.parts().join("\0");
+        let bytes = imports::list(joined.as_bytes()).map_err(|code| storage_error(i64::from(code)))?;
+        let mut listed = parse_listing(&bytes).ok_or(StorageError::Failed)?;
+        listed.sort();
+        Ok(listed)
     }
 
     fn close(&mut self, file: FileToken) {
@@ -200,4 +208,31 @@ impl Control for JsHost {
     fn halted(&mut self) -> bool {
         self.bench.as_ref().is_some_and(sake::host::bench::Driver::ended)
     }
+}
+
+/// JavaScript の書いた並び (各々、名前の UTF-8 の長さ u32、名前、種類 u8 (0 ファイル、1 ディレクトリ)、長さ u64) を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 途中で切れた並び、UTF-8 でない名前、知らない種類は `None`
+/// - 後: 並びの順の名前と種類 @test(the_findfile_scenario_on_node_matches_windows)
+fn parse_listing(bytes: &[u8]) -> Option<Vec<Listed>> {
+    let mut listed = Vec::new();
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        let (len, after) = rest.split_first_chunk::<4>()?;
+        let len = usize::try_from(u32::from_le_bytes(*len)).ok()?;
+        let (name, after) = after.split_at_checked(len)?;
+        let (kind, after) = after.split_first()?;
+        let (size, after) = after.split_first_chunk::<8>()?;
+        let name = String::from_utf8(name.to_vec()).ok()?;
+        let kind = match kind {
+            0 => ListedKind::File { len: u64::from_le_bytes(*size) },
+            1 => ListedKind::Directory,
+            _ => return None,
+        };
+        listed.push(Listed { name, kind });
+        rest = after;
+    }
+    Some(listed)
 }

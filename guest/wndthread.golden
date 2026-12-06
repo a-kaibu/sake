@@ -1,0 +1,8 @@
+wndthread: start
+own thread_is_expected=0x00000001 zero=0x00000000 error=0x000004d2 process=0x00000001
+own.null_process thread_is_expected=0x00000001 zero=0x00000000 error=0x000004d2 process=0xeeeeeeee
+other thread_is_expected=0x00000001 zero=0x00000000 error=0x000004d2 process=0x00000001
+gone thread_is_expected=0x00000001 zero=0x00000001 error=0x00000578 process=0xeeeeeeee
+bogus thread_is_expected=0x00000001 zero=0x00000001 error=0x00000578 process=0xeeeeeeee
+null thread_is_expected=0x00000001 zero=0x00000001 error=0x00000578 process=0xeeeeeeee
+wndthread: exit

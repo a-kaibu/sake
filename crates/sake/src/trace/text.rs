@@ -22,6 +22,8 @@
 //! | begin | `begin <実行の識別>` |
 //! | halted | `halted` |
 //! | open | `open <道筋> <rwt> <never\|if-missing\|new> ok <ファイル> <0\|1>`、`open … err <失敗>` |
+//! | change | `change <道筋> <mkdir\|rmdir\|rmfile> ok`、`change … err <失敗>` |
+//! | list | `list <道筋> ok <数> <名前> <file <長さ>\|dir>…`、`list <道筋> err <失敗>` |
 //! | close | `close <ファイル>` |
 //! | submit | `submit <要求> <番号> <時刻> read <ファイル> <位置> <長さ>`、`… write <ファイル> <位置> <内容>` |
 //! | cancel | `cancel <要求> <時刻>` |
@@ -43,6 +45,7 @@
 //!
 //! 道筋は名前ごとに 16 進で書いて `/` でつなぐ。名前の無い道筋は `.` と書く。
 
+mod listing;
 mod outputs;
 
 use core::fmt::Write as _;
@@ -214,6 +217,7 @@ pub fn line(event: &Event) -> String {
             Ok(()) => format!("change {} {} ok", path(p), change(*c)),
             Err(e) => format!("change {} {} err {}", path(p), change(*c), error(*e)),
         },
+        Event::List { path: p, result } => listing::line(&path(p), result),
         Event::Close { file } => format!("close {}", file.0),
         Event::Submit { ticket, transfer: Transfer::Read { file, offset, len }, now } => {
             format!("submit {} {} {} read {} {offset} {len}", io(ticket.io), ticket.part, now.nanos(), file.0)
@@ -608,6 +612,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             };
             Event::Change { path, change, result }
         }
+        "list" => listing::read(&mut words)?,
         "begin" => Event::Begin { instance: words.u64()? },
         "halted" => Event::Halted,
         "close" => Event::Close { file: FileToken(words.u64()?) },

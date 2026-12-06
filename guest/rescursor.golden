@@ -25,4 +25,6 @@ destroy.again.error=0x000004d2
 name.after_destroy=0x00000001 same=0x00000001 error=0x00000000
 destroy.id=0x00000001
 destroy.id.error=0x000004d2
+krkr.form=0x00000001 same=0x00000000 error=0x00000000
+wide.form=0x00000001 same=0x00000000 error=0x00000000
 rescursor: exit

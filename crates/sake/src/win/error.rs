@@ -17,6 +17,8 @@ impl WinError {
     pub const INVALID_HANDLE: WinError = WinError(6);
     /// ERROR_NOT_ENOUGH_MEMORY
     pub const NOT_ENOUGH_MEMORY: WinError = WinError(8);
+    /// ERROR_NO_MORE_FILES (FindNextFileA の終わり)
+    pub const NO_MORE_FILES: WinError = WinError(18);
     /// ERROR_BAD_LENGTH
     pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION
@@ -79,6 +81,10 @@ impl WinError {
     pub const INVALID_INDEX: WinError = WinError(1413);
     /// ERROR_NO_SYSTEM_RESOURCES
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
+    /// ERROR_NO_TOKEN (SHGetSpecialFolderPathA が成功しても残す。guest/krkrpaths.golden)
+    pub const NO_TOKEN: WinError = WinError(1008);
+    /// ERROR_NOT_CONNECTED (手元のドライブの道筋は網の名前を持たない)
+    pub const NOT_CONNECTED: WinError = WinError(2250);
     /// ERROR_RESOURCE_DATA_NOT_FOUND (資源のディレクトリが無い)。
     pub const RESOURCE_DATA_NOT_FOUND: WinError = WinError(1812);
     /// ERROR_RESOURCE_TYPE_NOT_FOUND (その種類の資源が無い)。

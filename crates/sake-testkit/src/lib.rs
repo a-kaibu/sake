@@ -1016,3 +1016,63 @@ pub const FILESEC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/filesec.exe
 pub const FILESEC_GOLDEN: &[u8] = include_bytes!("../../../guest/filesec.golden");
 /// `guest/filesec.c` の終了コード。
 pub const FILESEC_EXIT: u32 = 42;
+/// ファイルの検索のゲスト (`guest/findfile.c`)。
+pub const FINDFILE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/findfile.exe"));
+/// `guest/findfile.c` を Windows 実機で動かしたときの標準出力。
+pub const FINDFILE_GOLDEN: &[u8] = include_bytes!("../../../guest/findfile.golden");
+/// `guest/findfile.c` の終了コード。
+pub const FINDFILE_EXIT: u32 = 42;
+/// 吉里吉里2 の起動の道筋と版の関数のゲスト (`guest/krkrpaths.c`)。
+pub const KRKRPATHS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrpaths.exe"));
+/// `guest/krkrpaths.c` を Windows 実機で動かしたときの標準出力。
+pub const KRKRPATHS_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrpaths.golden");
+/// `guest/krkrpaths.c` の終了コード。
+pub const KRKRPATHS_EXIT: u32 = 42;
+/// 画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。
+pub const DEVBITMAP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/devbitmap.exe"));
+/// `guest/devbitmap.c` を Windows 実機で動かしたときの標準出力。
+pub const DEVBITMAP_GOLDEN: &[u8] = include_bytes!("../../../guest/devbitmap.golden");
+/// `guest/devbitmap.c` の終了コード。
+pub const DEVBITMAP_EXIT: u32 = 42;
+/// 吉里吉里2 が乱数の種を集める関数のゲスト (`guest/krkrmisc.c`)。
+pub const KRKRMISC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrmisc.exe"));
+/// `guest/krkrmisc.c` を Windows 実機で動かしたときの標準出力。
+pub const KRKRMISC_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrmisc.golden");
+/// `guest/krkrmisc.c` の終了コード。
+pub const KRKRMISC_EXIT: u32 = 42;
+/// W 版のファイルの関数 (GetFileAttributesW・CreateFileW) の縦断シナリオのゲスト (`guest/widefiles.c`)。
+pub const WIDEFILES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/widefiles.exe"));
+/// `guest/widefiles.c` を Windows 実機で動かしたときの標準出力。
+pub const WIDEFILES_GOLDEN: &[u8] = include_bytes!("../../../guest/widefiles.golden");
+/// `guest/widefiles.c` の終了コード。
+pub const WIDEFILES_EXIT: u32 = 42;
+/// ウィンドウの持ち主のスレッドとプロセス (GetWindowThreadProcessId) の縦断シナリオのゲスト (`guest/wndthread.c`)。
+pub const WNDTHREAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wndthread.exe"));
+/// `guest/wndthread.c` を Windows 実機で動かしたときの標準出力。
+pub const WNDTHREAD_GOLDEN: &[u8] = include_bytes!("../../../guest/wndthread.golden");
+/// `guest/wndthread.c` の終了コード。
+pub const WNDTHREAD_EXIT: u32 = 42;
+/// FILETIME と DOS の日時 (FileTimeToDosDateTime・DosDateTimeToFileTime) の縦断シナリオのゲスト (`guest/dostime.c`)。
+pub const DOSTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dostime.exe"));
+/// `guest/dostime.c` を Windows 実機で動かしたときの標準出力。
+pub const DOSTIME_GOLDEN: &[u8] = include_bytes!("../../../guest/dostime.golden");
+/// `guest/dostime.c` の終了コード。
+pub const DOSTIME_EXIT: u32 = 42;
+/// ウィンドウの題名を読む縦断シナリオのゲスト (`guest/wintext.c`)。
+pub const WINTEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wintext.exe"));
+/// `guest/wintext.c` を Windows 実機で動かしたときの標準出力。
+pub const WINTEXT_GOLDEN: &[u8] = include_bytes!("../../../guest/wintext.golden");
+/// `guest/wintext.c` の終了コード。
+pub const WINTEXT_EXIT: u32 = 42;
+/// 実行ファイルの資源を引く縦断シナリオのゲスト (`guest/findres.c`)。
+pub const FINDRES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/findres.exe"));
+/// `guest/findres.c` を Windows 実機で動かしたときの標準出力。
+pub const FINDRES_GOLDEN: &[u8] = include_bytes!("../../../guest/findres.golden");
+/// `guest/findres.c` の終了コード。
+pub const FINDRES_EXIT: u32 = 42;
+/// DC の状態と色の縦断シナリオのゲスト (`guest/dcstate.c`)。
+pub const DCSTATE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dcstate.exe"));
+/// `guest/dcstate.c` を Windows 実機で動かしたときの標準出力。
+pub const DCSTATE_GOLDEN: &[u8] = include_bytes!("../../../guest/dcstate.golden");
+/// `guest/dcstate.c` の終了コード。
+pub const DCSTATE_EXIT: u32 = 42;

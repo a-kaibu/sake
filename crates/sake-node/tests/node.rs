@@ -29,7 +29,7 @@ mod node {
     fn guests(name: &str) -> PathBuf {
         let dir = repository().join("target/node-test").join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("data.txt", HEADLESS_DATA)] {
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("findfile.exe", sake_testkit::FINDFILE), ("data.txt", HEADLESS_DATA)] {
             std::fs::write(dir.join(file), bytes).unwrap();
         }
         dir
@@ -310,6 +310,16 @@ mod node {
         assert_eq!(translated.code, Some(exit));
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::FOLDERS_GOLDEN));
         assert!(!dir.join("fold_a").exists() && !dir.join("fold_b").exists(), "作ったディレクトリは消えている");
+    }
+
+    /// Node のホストの記憶域 (node:fs) でディレクトリの中を並べる FindFirstFileA・FindNextFileA も Windows 実機と同じ。
+    #[test]
+    fn the_findfile_scenario_on_node_matches_windows() {
+        let dir = guests("findfile");
+        let translated = run(&dir, "findfile.exe", false);
+        let exit = i32::try_from(sake_testkit::FINDFILE_EXIT).unwrap();
+        assert_eq!(translated.code, Some(exit));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::FINDFILE_GOLDEN));
     }
 
     #[test]

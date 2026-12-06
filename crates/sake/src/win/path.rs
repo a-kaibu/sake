@@ -98,7 +98,31 @@ pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<H
     if decoded.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
-    let text = decoded.as_str();
+    resolve_text(&decoded, current)
+}
+
+/// UTF-16 の名前 (W 版の関数) を文字にした `text` を、現在のディレクトリ `current` から解釈する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 空の名前は PATH_NOT_FOUND。他は `resolve` と同じ
+/// - 後: `resolve` と同じ部分の並び (A 版の関数は名前を UTF-16 にしてから W 版と同じに読む) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @test(sake::widefiles widefiles::the_default_host_matches_windows)
+pub fn resolve_wide(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
+    if text.is_empty() {
+        return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+    }
+    resolve_text(text, current)
+}
+
+/// 文字にした空でない名前 `text` を、現在のディレクトリ `current` から解釈する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `resolve` と同じ (使えない文字は INVALID_NAME、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない)
+/// - 後: `resolve` と同じ部分の並び @test(names_fold_dots_like_the_model)
+/// - 失敗: 何も変えない
+fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
     let separator = |c: char| c == '\\' || c == '/';
     if text.starts_with(separator) && text.chars().nth(1).is_some_and(separator) {
         return Err(PathError::Unsupported("UNC とデバイスの名前空間"));
@@ -156,7 +180,7 @@ pub struct FullName {
 /// - 前: なし
 /// - 拒む: そのコードページに無い文字は扱わない
 /// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
-fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError> {
+pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError> {
     let mut out = Vec::with_capacity(text.len());
     for c in text.chars() {
         match code_page {
@@ -208,4 +232,152 @@ pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result
 pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
     let text = format!("C:\\{}", current.parts().join("\\"));
     encode_text(&text, code_page)
+}
+
+/// FindFirstFileA の名前を分けた結果: 探すディレクトリと、最後の部分の型紙。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Search {
+    /// 探すディレクトリ。
+    pub dir: HostPath,
+    /// 最後の部分 (`*` と `?` を含みうる)。
+    pub pattern: String,
+}
+
+/// FindFirstFileA の名前 `name` を、探すディレクトリと型紙に分ける。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 空の名前は PATH_NOT_FOUND、区切りで終わる名前は INVALID_PARAMETER (ゲストへ返す、guest/findfile.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
+/// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows)
+/// - 失敗: 何も変えない @test(search_names_split_like_windows)
+pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Search, PathError> {
+    if name.len() > MAX_PATH_CHARS {
+        return Err(PathError::Unsupported("MAX_PATH を超える名前"));
+    }
+    let text = decode(name, code_page)?;
+    if text.is_empty() {
+        return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+    }
+    let separator = |c: char| c == '\\' || c == '/';
+    let (dir, pattern) = match text.rfind(separator) {
+        Some(at) => {
+            let (head, tail) = text.split_at(at);
+            (resolve_text(&format!("{head}\\"), current)?, tail.get(1..).unwrap_or_default())
+        }
+        None if text.chars().nth(1) == Some(':') => return Err(PathError::Unsupported("区切りの無いドライブの名前")),
+        None => (current.clone(), text.as_str()),
+    };
+    if pattern.is_empty() {
+        return Err(PathError::Guest(WinError::INVALID_PARAMETER));
+    }
+    if pattern.chars().any(|c| c != '*' && c != '?' && forbidden(c)) || pattern.contains(':') {
+        return Err(PathError::Unsupported("型紙の使えない文字"));
+    }
+    if pattern.ends_with(['.', ' ']) {
+        return Err(PathError::Unsupported("点または空白で終わる型紙"));
+    }
+    Ok(Search { dir, pattern: pattern.to_owned() })
+}
+
+/// 型紙の一文字 (Windows の FindFirstFile が NT の型紙へ変えたもの)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Glob {
+    /// 普通の文字 (大文字と小文字を区別しない)。
+    Char(char),
+    /// `*`: 何文字でも。
+    Star,
+    /// `*` の後が `.` (DOS_STAR): 名前の最後の `.` の手前までの何文字でも。
+    DosStar,
+    /// `?` (DOS_QM): 一文字。`.` か名前の終わりでは 0 文字。
+    DosQm,
+    /// `?`・`*` の前の `.` (DOS_DOT): `.` か、名前の終わりの 0 文字。
+    DosDot,
+}
+
+/// 型紙 `pattern` を NT の型紙にする (`*.*` は `*`、`?` は DOS_QM、`?`・`*` の前の `.` は DOS_DOT、`.` の前の `*` は DOS_STAR)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 各々の文字を変えた型紙 @test(dos_wildcards_match_like_windows)
+fn globs(pattern: &str) -> Vec<Glob> {
+    if pattern == "*.*" {
+        return vec![Glob::Star];
+    }
+    let chars: Vec<char> = pattern.chars().collect();
+    let mut out = Vec::with_capacity(chars.len());
+    for (at, c) in chars.iter().enumerate() {
+        let next = chars.get(at.saturating_add(1)).copied();
+        out.push(match (*c, next) {
+            ('?', _) => Glob::DosQm,
+            ('.', Some('?' | '*')) => Glob::DosDot,
+            ('*', Some('.')) => Glob::DosStar,
+            ('*', _) => Glob::Star,
+            (other, _) => Glob::Char(other),
+        });
+    }
+    out
+}
+
+/// 一文字を大文字にした形 (NTFS の大文字の表の照合)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 大文字が一文字ならその大文字、他はそのまま @test(dos_wildcards_match_like_windows)
+fn upper(c: char) -> char {
+    let mut upper = c.to_uppercase();
+    match (upper.next(), upper.next()) {
+        (Some(one), None) => one,
+        (Some(_), Some(_)) | (None, _) => c,
+    }
+}
+
+/// NT の型紙 `globs` が名前 `name` に合うか。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 各々の型紙の文字の決まりで名前の全てに合えば真 @test(dos_wildcards_match_like_windows)
+fn glob_matches(globs: &[Glob], name: &[char]) -> bool {
+    let Some((first, rest)) = globs.split_first() else { return name.is_empty() };
+    match first {
+        Glob::Star => (0..=name.len()).any(|at| glob_matches(rest, name.get(at..).unwrap_or_default())),
+        Glob::DosStar => {
+            let limit = name.iter().rposition(|c| *c == '.').unwrap_or(name.len());
+            (0..=limit).any(|at| glob_matches(rest, name.get(at..).unwrap_or_default()))
+        }
+        Glob::DosQm => match name.split_first() {
+            None | Some(('.', _)) => glob_matches(rest, name),
+            Some((_, after)) => glob_matches(rest, after),
+        },
+        Glob::DosDot => match name.split_first() {
+            None => glob_matches(rest, name),
+            Some(('.', after)) => glob_matches(rest, after),
+            Some(_) => false,
+        },
+        Glob::Char(c) => match name.split_first() {
+            Some((got, after)) => upper(*got) == upper(*c) && glob_matches(rest, after),
+            None => false,
+        },
+    }
+}
+
+/// FindFirstFileA の型紙 `pattern` が名前 `name` に合うか。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 型紙を NT の型紙にして名前に合えば真 (guest/findfile.golden の all・txt・five・dotted・none) @test(dos_wildcards_match_like_windows)
+#[must_use]
+pub fn matches(pattern: &str, name: &str) -> bool {
+    let name: Vec<char> = name.chars().collect();
+    glob_matches(&globs(pattern), &name)
+}
+
+/// NTFS の名前の順の鍵 (大文字にした UTF-16 の並び)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 各々の文字を大文字にした UTF-16 の単位の並び @test(dos_wildcards_match_like_windows)
+#[must_use]
+pub fn ntfs_order(name: &str) -> Vec<u16> {
+    let upper: String = name.chars().map(upper).collect();
+    upper.encode_utf16().collect()
 }

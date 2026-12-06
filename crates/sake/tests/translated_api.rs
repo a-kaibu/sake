@@ -450,4 +450,64 @@ mod translated_api {
     fn the_filesec_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::FILESEC, sake_testkit::FILESEC_EXIT, sake_testkit::FILESEC_GOLDEN, CodePage::Western);
     }
+
+    /// ファイルの検索 (1252 の設定)
+    #[test]
+    fn the_findfile_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::FINDFILE, sake_testkit::FINDFILE_EXIT, sake_testkit::FINDFILE_GOLDEN, CodePage::Western);
+    }
+
+    /// 吉里吉里2 の起動の道筋と版の関数 (1252 の設定)
+    #[test]
+    fn the_krkrpaths_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::KRKRPATHS, sake_testkit::KRKRPATHS_EXIT, sake_testkit::KRKRPATHS_GOLDEN, CodePage::Western);
+    }
+
+    /// 画面と同じ形式のビットマップの画素 (1252 の設定)
+    #[test]
+    fn the_devbitmap_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DEVBITMAP, sake_testkit::DEVBITMAP_EXIT, sake_testkit::DEVBITMAP_GOLDEN, CodePage::Western);
+    }
+
+    /// 吉里吉里2 が乱数の種を集める関数 (1252 の設定)
+    #[test]
+    fn the_krkrmisc_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::KRKRMISC, sake_testkit::KRKRMISC_EXIT, sake_testkit::KRKRMISC_GOLDEN, CodePage::Western);
+    }
+
+    /// W 版のファイルの関数 (1252 の設定)
+    #[test]
+    fn the_widefiles_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::WIDEFILES, sake_testkit::WIDEFILES_EXIT, sake_testkit::WIDEFILES_GOLDEN, CodePage::Western);
+    }
+
+    /// ウィンドウの持ち主のスレッドとプロセス (1252 の設定)
+    #[test]
+    fn the_wndthread_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::WNDTHREAD, sake_testkit::WNDTHREAD_EXIT, sake_testkit::WNDTHREAD_GOLDEN, CodePage::Western);
+    }
+
+    /// FILETIME と DOS の日時 (1252 の設定)
+    #[test]
+    fn the_dostime_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DOSTIME, sake_testkit::DOSTIME_EXIT, sake_testkit::DOSTIME_GOLDEN, CodePage::Western);
+    }
+
+    /// ウィンドウの題名を読む関数 (1252 の設定)
+    #[test]
+    fn the_wintext_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::WINTEXT, sake_testkit::WINTEXT_EXIT, sake_testkit::WINTEXT_GOLDEN, CodePage::Western);
+    }
+
+    /// 実行ファイルの資源を引く関数 (1252 の設定)
+    #[test]
+    fn the_findres_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::FINDRES, sake_testkit::FINDRES_EXIT, sake_testkit::FINDRES_GOLDEN, CodePage::Western);
+    }
+
+    /// DC の状態と色の関数 (1252 の設定)
+    #[test]
+    fn the_dcstate_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DCSTATE, sake_testkit::DCSTATE_EXIT, sake_testkit::DCSTATE_GOLDEN, CodePage::Western);
+    }
 }

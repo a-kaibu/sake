@@ -6,6 +6,7 @@ ReadFile@20
 CreateFileA@28
 CloseHandle@4
 CreateDirectoryA@8
+CreateDirectoryW@8
 RemoveDirectoryA@4
 DeleteFileA@4
 VirtualAlloc@16
@@ -131,3 +132,15 @@ IsDBCSLeadByte@4
 GetLocalTime@4
 GetSystemTime@4
 CompareStringA@24
+FindFirstFileA@8
+FindNextFileA@8
+FindClose@4
+GetFileAttributesW@4
+CreateFileW@28
+FileTimeToDosDateTime@12
+DosDateTimeToFileTime@12
+FindResourceA@12
+LoadResource@8
+LockResource@4
+SizeofResource@8
+FreeResource@4

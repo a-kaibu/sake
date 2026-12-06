@@ -7,7 +7,9 @@
 use kome::Resource;
 
 use super::api::{DIB_RGB_COLORS, HEADER_LEN, header_word, read_guest, write_guest};
-use super::{Bitmap, Hgdi, Object, Surface};
+use super::palette::DEFAULT_ENTRIES;
+use super::surface::Rgb;
+use super::{Bitmap, Device, Format, Hgdi, Object, Surface};
 use crate::end::End;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -29,6 +31,16 @@ const SCREEN_BITS: u32 = 32;
 const BI_BITFIELDS: u32 = 3;
 /// 32 ビットの画面の赤・緑・青のマスク。
 const MASKS: [u32; 3] = [0x00FF_0000, 0x0000_FF00, 0x0000_00FF];
+/// COLORREF・PALETTEINDEX・PALETTERGB の上位のバイト。
+const COLORREF: u8 = 0;
+const PALETTEINDEX: u8 = 1;
+const PALETTERGB: u8 = 2;
+/// 白黒のビットマップで白になる灰色の明るさの下限 (guest/devbitmap.golden の mono.gray と mono.dark)。
+const MONO_WHITE: u8 = 0x80;
+/// 黒。
+pub(super) const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
+/// 白。
+pub(super) const WHITE: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 /// ガンマの表の段の数 (赤・緑・青の各 256)。
 const RAMP_STEPS: u32 = 3 * 256;
 
@@ -37,30 +49,95 @@ const RAMP_STEPS: u32 = 3 * 256;
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: BITMAP の語の並び (32 ビットなので行の幅は幅の 4 倍。あふれは飽和) @test(the_screen_scenario_translated_matches_windows)
-pub(super) const fn object(width: u32, height: u32) -> [u32; 6] {
-    [0, width, height, width.saturating_mul(4), SCREEN_BITS << 16 | 1, 0]
+/// - 後: BITMAP の語の並び (32 ビットは行の幅が幅の 4 倍、白黒は幅を 16 ビットへ揃えたバイト数。あふれは飽和) @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+pub(super) fn object(bitmap: &Device) -> [u32; 6] {
+    let (bits, row) = match bitmap.format {
+        Format::Screen => (SCREEN_BITS, bitmap.width.saturating_mul(4)),
+        Format::Mono => (1, (bitmap.width.saturating_add(15) / 16).saturating_mul(2)),
+    };
+    [0, bitmap.width, bitmap.height, row, bits << 16 | 1, 0]
 }
+
+/// 装置のビットマップの画素の数の上限 (4096 × 4096)。
+const MAX_PIXELS: u32 = 1 << 24;
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 画面かウィンドウの DC でない、大きさが正でなければ `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: 画面と同じ 32 ビットの形式の装置のビットマップを作り、ハンドルを返す
+/// - 拒む: DC でない、既定でないビットマップを選んだメモリ DC、大きさが正でない、画素が多すぎれば `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 画面かウィンドウの DC なら画面と同じ 32 ビット、既定のビットマップを選んだメモリ DC なら白黒の、全ての画素が黒の装置のビットマップを作り、ハンドルを返す。最後のエラーは変えない @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn create_compatible_bitmap(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, cx, cy]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "CreateCompatibleBitmap";
-    match win.gdi.dc(Hgdi(dc)).map(|dc| dc.surface) {
-        Some(Surface::Screen | Surface::Window(_)) => {}
-        Some(Surface::Bitmap(_)) => return Err(unsupported(API, "メモリ DC と互換のビットマップ")),
+    let default = win.gdi.default_bitmap();
+    let format = match win.gdi.dc(Hgdi(dc)).map(|dc| dc.surface) {
+        Some(Surface::Screen | Surface::Window(_)) => Format::Screen,
+        Some(Surface::Bitmap(bitmap)) if bitmap == default => Format::Mono,
+        Some(Surface::Bitmap(_)) => return Err(unsupported(API, "既定でないビットマップを選んだメモリ DC と互換のビットマップ")),
         None => return Err(unsupported(API, "DC でないハンドル")),
-    }
+    };
     if cx.cast_signed() <= 0 || cy.cast_signed() <= 0 {
         return Err(unsupported(API, "正でない大きさ"));
     }
-    let handle = win.gdi.insert(Object::Bitmap(Bitmap::Device { width: cx, height: cy }, None)).ok_or(End::Limit(Resource::Objects))?;
+    let count = cx.saturating_mul(cy);
+    if count > MAX_PIXELS {
+        return Err(unsupported(API, "画素が多すぎる大きさ"));
+    }
+    let pixels = vec![BLACK; usize::try_from(count).unwrap_or(0)];
+    let bitmap = Device { width: cx, height: cy, format, pixels };
+    let handle = win.gdi.insert(Object::Bitmap(Bitmap::Device(bitmap), None)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
+
+/// SetPixel の色 `value` を、形式 `format` の装置のビットマップの画素の色にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 32 ビットで、標準のパレットの外か上位の語が 0 でない PALETTEINDEX、COLORREF・PALETTEINDEX・PALETTERGB でない値。白黒で、灰色でない色か COLORREF でない値は `Unsupported`
+/// - 後: 32 ビットは COLORREF と PALETTERGB の赤・緑・青そのまま、PALETTEINDEX は標準のパレットのその項目の色。白黒は灰色の明るさが 0x80 以上なら白、他は黒 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<Rgb, End> {
+    let [red, green, blue, kind] = value.to_le_bytes();
+    match (format, kind) {
+        (Format::Screen, COLORREF | PALETTERGB) => Ok(Rgb { red, green, blue }),
+        (Format::Screen, PALETTEINDEX) => {
+            if blue != 0 {
+                return Err(unsupported(api, "上位の語が 0 でない PALETTEINDEX"));
+            }
+            let entry = DEFAULT_ENTRIES.get(usize::from(u16::from_le_bytes([red, green]))).ok_or(unsupported(api, "標準のパレットの外の PALETTEINDEX"))?;
+            let [red, green, blue, _] = entry.to_le_bytes();
+            Ok(Rgb { red, green, blue })
+        }
+        (Format::Mono, COLORREF) => {
+            if red != green || green != blue {
+                return Err(unsupported(api, "白黒のビットマップへの灰色でない色"));
+            }
+            Ok(if red >= MONO_WHITE { WHITE } else { BLACK })
+        }
+        (Format::Screen, _) | (Format::Mono, _) => Err(unsupported(api, "COLORREF・PALETTEINDEX・PALETTERGB でない色")),
+    }
+}
+
+/// 白黒のビットマップへ塗るブラシの色の網かけ (装置の座標の x + y が偶数の画素と奇数の画素の色)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 灰色でない色と、黒・白・0x7F7F7F・0x808080 でない灰色は `Unsupported`
+/// - 後: 黒と白はその色の一色。0x7F7F7F と 0x808080 は偶数が白、奇数が黒の市松 (guest/devbitmap.golden の mono.blt.gray・mono.blt.dark) @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+pub(super) fn mono_brush(api: &'static str, color: Rgb) -> Result<[Rgb; 2], End> {
+    if color.red != color.green || color.green != color.blue {
+        return Err(unsupported(api, "白黒のビットマップへの灰色でないブラシ"));
+    }
+    match color.red {
+        0 => Ok([BLACK, BLACK]),
+        0xFF => Ok([WHITE, WHITE]),
+        MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),
+        _ => Err(unsupported(api, "白黒のビットマップへの測っていない灰色のブラシ")),
+    }
+}
+
+/// 白黒のビットマップへ市松の網かけで塗る、測った灰色のブラシの明るさ。
+const MONO_CHECKER_DARK: u8 = 0x7F;
+const MONO_CHECKER_LIGHT: u8 = 0x80;
 
 /// # 契約
 /// - 前: なし
@@ -73,9 +150,10 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
     if win.gdi.dc(Hgdi(dc)).is_none() {
         return Err(unsupported(API, "DC でないハンドル"));
     }
-    let Some(&Bitmap::Device { width, height }) = win.gdi.bitmap(Hgdi(bitmap)) else {
-        return Err(unsupported(API, "装置のビットマップ以外"));
+    let Some(Bitmap::Device(Device { width, height, format: Format::Screen, .. })) = win.gdi.bitmap(Hgdi(bitmap)) else {
+        return Err(unsupported(API, "画面と同じ形式の装置のビットマップ以外"));
     };
+    let (width, height) = (*width, *height);
     if bits != 0 {
         return Err(unsupported(API, "画素の読み出し"));
     }

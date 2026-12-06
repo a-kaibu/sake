@@ -33,6 +33,7 @@ mod accel;
 mod mcinames;
 mod menus;
 mod secattrs;
+mod nodeguests;
 mod mixers;
 mod coinit;
 mod tickgrid;

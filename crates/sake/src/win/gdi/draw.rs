@@ -6,7 +6,7 @@
 
 use super::api::{dc_of, read_guest, write_guest};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
-use super::{Brush, Dc, Dib, Hgdi, Surface};
+use super::{Bitmap, Brush, Dc, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::{At, TRUE, unsupported};
@@ -24,10 +24,11 @@ const PATCOPY: u8 = 0xF0;
 const SYSTEM_COLORS: u32 = 0x1F;
 
 /// 画素の置き場所: ゲストのメモリの DIB か、ウィンドウのクライアントの面 (sake の中の 32 ビットの
-/// 上から下への行)。
+/// 上から下への行) か、装置のビットマップ (32 ビットの上から下への行として読み書きする)。
 enum Pixels {
     Guest(Dib),
     Window { hwnd: Hwnd, layout: Layout },
+    Device { bitmap: Hgdi, layout: Layout, format: Format },
 }
 
 impl Pixels {
@@ -37,7 +38,7 @@ impl Pixels {
     fn layout(&self) -> Layout {
         match self {
             Pixels::Guest(dib) => dib.layout,
-            Pixels::Window { layout, .. } => *layout,
+            Pixels::Window { layout, .. } | Pixels::Device { layout, .. } => *layout,
         }
     }
 
@@ -47,7 +48,7 @@ impl Pixels {
     fn palette(&self) -> &[Quad] {
         match self {
             Pixels::Guest(dib) => &dib.palette,
-            Pixels::Window { .. } => &[],
+            Pixels::Window { .. } | Pixels::Device { .. } => &[],
         }
     }
 }
@@ -69,15 +70,58 @@ struct Target {
 fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     let dc = dc_of(win, api, handle)?;
     let pixels = match dc.surface {
-        Surface::Bitmap(_) => Pixels::Guest(win.gdi.dib_of(&dc).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
-        Surface::Screen => return Err(unsupported(api, "画面の DC への描画")),
+        Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
+            Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
+            _ => Pixels::Guest(win.gdi.dib_of(&dc).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
+        },        Surface::Screen => return Err(unsupported(api, "画面の DC への描画")),
         Surface::Window(hwnd) => Pixels::Window { hwnd, layout: win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))? },
     };
-    let mut clip = Region::rect(pixels.layout().bounds());
+    let clip = clipped(&dc, pixels.layout().bounds());
+    Ok(Target { dc, pixels, clip })
+}
+
+/// 装置のビットマップの画素の置き場所 (32 ビットの上から下への行)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 並びを作れない大きさなら `End` (内部の不変条件の違反)
+/// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
+    let height = device.height.cast_signed().checked_neg().ok_or(state("装置のビットマップの高さ"))?;
+    let layout = Layout::new(device.width.cast_signed(), height, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
+    Ok(Pixels::Device { bitmap, layout, format: device.format })
+}
+
+/// 面の全体 `bounds` を DC のシステムの clip と clip で切った領域。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `bounds` とシステムの clip と DC の clip (在るもの) の重なり @test(the_gdi_scenario_matches_windows)
+fn clipped(dc: &Dc, bounds: Area) -> Region {
+    let mut clip = Region::rect(bounds);
     for limit in [&dc.system, &dc.clip].into_iter().flatten() {
         clip = clip.intersect_region(limit);
     }
-    Ok(Target { dc, pixels, clip })
+    clip
+}
+
+/// DC が選んでいる装置のビットマップの、論理の点の画素の位置 (上の行からの番号)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC が装置のビットマップを選んでいなければ `None`
+/// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+fn device_point(win: &Windows, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
+    let dc = win.gdi.dc(Hgdi(handle))?;
+    let bitmap = dc.bitmap()?;
+    let Some(Bitmap::Device(device)) = win.gdi.bitmap(bitmap) else { return None };
+    let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
+    let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
+    if !clipped(&dc, bounds).contains(left, top) {
+        return Some((bitmap, None));
+    }
+    let index = top.checked_mul(i64::from(device.width)).and_then(|row| row.checked_add(left)).and_then(|index| usize::try_from(index).ok());
+    Some((bitmap, index))
 }
 
 /// ROP の値の三項の番号。
@@ -106,16 +150,41 @@ fn area(api: &'static str, dc: &Dc, x: u32, y: u32, width: u32, height: u32) -> 
     Ok(Area::at(left, top, i64::from(width), i64::from(height)))
 }
 
-/// ブラシの色の、DIB の形式での生の値。
+/// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値)。
+#[derive(Clone, Copy)]
+enum Pattern {
+    Solid(u32),
+    Checker([u32; 2]),
+}
+
+impl Pattern {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値
+    fn at(self, x: u32, y: u32) -> u32 {
+        match self {
+            Pattern::Solid(value) => value,
+            Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { even } else { odd },
+        }
+    }
+}
+
+/// ブラシの色の、DIB の形式での模様。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB なら `End`
-/// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号)
+/// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB、`device::mono_brush` の拒む色なら `End`
+/// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号) の一色。白黒の装置のビットマップは `device::mono_brush` の網かけ
 /// - 失敗: 何も変えない
-fn pattern(api: &'static str, brush: Brush, pixels: &Pixels) -> Result<u32, End> {
+fn pattern(api: &'static str, brush: Brush, pixels: &Pixels) -> Result<Pattern, End> {
+    let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
+    let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
     match brush {
-        Brush::Solid(color) => to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB")),
+        Brush::Solid(color) if mono => {
+            let [even, odd] = device::mono_brush(api, color)?;
+            Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
+        }
+        Brush::Solid(color) => Ok(Pattern::Solid(to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?)),
         Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
     }
 }
@@ -155,6 +224,15 @@ fn read_band(win: &Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band) -> R
             let range = band_range(band)?;
             Ok(window.surface.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
         }
+        Pixels::Device { bitmap, .. } => {
+            let Some(Bitmap::Device(device)) = win.gdi.bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
+            let range = band_range(band)?;
+            let mut bytes = Vec::with_capacity(range.len());
+            for color in device.pixels.get(range.start / 4..range.end / 4).ok_or(state("装置のビットマップの外の帯"))? {
+                bytes.extend_from_slice(&[color.blue, color.green, color.red, 0]);
+            }
+            Ok(bytes)
+        }
     }
 }
 
@@ -190,6 +268,20 @@ fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band,
             window.surface.resize(host_len(layout.bytes()), 0);
             window.surface.get_mut(band_range(band)?).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
             window.drawn = true;
+            Ok(())
+        }
+        Pixels::Device { bitmap, format, .. } => {
+            let range = band_range(band)?;
+            let device = win.gdi.device_mut(*bitmap).ok_or(state("装置のビットマップが無い"))?;
+            let slots = device.pixels.get_mut(range.start / 4..range.end / 4).ok_or(state("装置のビットマップの外の帯"))?;
+            for (slot, &[blue, green, red, _]) in slots.iter_mut().zip(bytes.as_chunks::<4>().0) {
+                let color = Rgb { red, green, blue };
+                // 白黒のビットマップへ書けるのは白か黒だけ (ブラシは丸めてあり、色の転送元は BitBlt が拒む)。
+                if *format == Format::Mono && color != device::WHITE && color != device::BLACK {
+                    return Err(state("白黒のビットマップへの白と黒でない画素"));
+                }
+                *slot = color;
+            }
             Ok(())
         }
     }
@@ -232,9 +324,9 @@ fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target
     if clipped.is_empty() {
         return Ok(());
     }
-    let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels)? } else { 0 };
+    let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels)? } else { Pattern::Solid(0) };
     for part in clipped.areas() {
-        paint(win, env, &target.pixels, *part, |_, _, old| Ok(rop3(code, pat, 0, old)))?;
+        paint(win, env, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
     }
     Ok(())
 }
@@ -305,10 +397,14 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
         return Ok(Reply::Return(TRUE));
     }
     let source = target_of_source(win, API, source_dc)?;
+    let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
+    if mono(&source.pixels) != mono(&target.pixels) {
+        return Err(unsupported(API, "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"));
+    }
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
     let (dx, dy) = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
     // 転送元を先に全て読む (同じ面の中で重なる転送も、全ての部分を読んでから書く)。
-    let pat = if uses_pattern(code) { pattern(API, brush, &target.pixels)? } else { 0 };
+    let pat = if uses_pattern(code) { pattern(API, brush, &target.pixels)? } else { Pattern::Solid(0) };
     let mut parts = Vec::new();
     for part in target.clip.intersect(area).areas() {
         let from = part.shift(dx, dy);
@@ -319,7 +415,7 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
     }
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
-        paint(win, env, &target.pixels, part, |_, _, old| Ok(rop3(code, pat, next.next().ok_or(state("転送元の画素の数"))?, old)))?;
+        paint(win, env, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -391,6 +487,14 @@ fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
 /// - 失敗: 変えうる env, win — `paint` に従う
 pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, value]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetPixel";
+    if let Some((bitmap, index)) = device_point(win, dc, x, y) {
+        let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
+        let device = win.gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
+        let written = device::rounded(API, device.format, value)?;
+        let pixel = device.pixels.get_mut(index).ok_or(state("装置のビットマップの外の画素"))?;
+        *pixel = written;
+        return Ok(Reply::Return(written.colorref()));
+    }
     let target = target(win, API, dc)?;
     let wanted = color(API, value)?;
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
@@ -410,6 +514,12 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, 
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(super) fn get_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetPixel";
+    if let Some((bitmap, index)) = device_point(win, dc, x, y) {
+        let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
+        let Some(Bitmap::Device(device)) = win.gdi.bitmap(bitmap) else { return Err(state("装置のビットマップが無い")) };
+        let found = device.pixels.get(index).ok_or(state("装置のビットマップの外の画素"))?;
+        return Ok(Reply::Return(found.colorref()));
+    }
     let target = target(win, API, dc)?;
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
     let band = band_of(&target.pixels, at)?;

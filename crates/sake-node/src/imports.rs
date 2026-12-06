@@ -7,6 +7,7 @@
 unsafe extern "C" {
     fn host_open(path: *const u8, len: usize, how: u32, out: *mut u8) -> i32;
     fn host_change(path: *const u8, len: usize, change: u32) -> i32;
+    fn host_list(path: *const u8, len: usize, out: *mut u8, cap: usize) -> i64;
     fn host_close(token: u64);
     fn host_read(token: u64, offset: u64, len: u32, out: *mut u8) -> i64;
     fn host_write(token: u64, offset: u64, data: *const u8, len: u32) -> i64;
@@ -53,6 +54,30 @@ pub fn change(path: &[u8], change: u32) -> Result<(), i32> {
     // SAFETY: JavaScript は `path` の `path.len()` バイトを読むだけである。
     let status = unsafe { host_change(path.as_ptr(), path.len(), change) };
     if status == 0 { Ok(()) } else { Err(status) }
+}
+
+/// ディレクトリの中を並べた並び (各々、名前の UTF-8 の長さ u32、名前、種類 u8、長さ u64)。`path` は名前を 0 で区切った道筋
+/// (根は空)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: JavaScript が並べられなければ `Err` (失敗の番号 StorageError::code)
+/// - 後: JavaScript の書いた並びのバイト (入れ物が足りなければ大きくして並べ直す) @test(the_findfile_scenario_on_node_matches_windows)
+/// - 失敗: 何も変えない @test(the_findfile_scenario_on_node_matches_windows)
+pub fn list(path: &[u8]) -> Result<Vec<u8>, i32> {
+    let mut out = vec![0u8; 4096];
+    loop {
+        // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の高々 `out.len()` バイトを書くだけである。
+        let status = unsafe { host_list(path.as_ptr(), path.len(), out.as_mut_ptr(), out.len()) };
+        let Ok(len) = usize::try_from(status) else {
+            return Err(i32::try_from(status.unsigned_abs()).unwrap_or(i32::MAX));
+        };
+        if len <= out.len() {
+            out.truncate(len);
+            return Ok(out);
+        }
+        out.resize(len, 0);
+    }
 }
 
 /// ファイルを閉じる。

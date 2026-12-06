@@ -28,6 +28,8 @@ pub struct Data {
     pub rva: u32,
     /// 内容のバイト数。
     pub size: u32,
+    /// 葉 (`IMAGE_RESOURCE_DATA_ENTRY`) のイメージの中の位置 (FindResourceA の答えの HRSRC はこの番地)。
+    pub entry: u32,
 }
 
 /// 資源の表: (種類、名前) ごとの、ディレクトリに並んだ順の言語。
@@ -46,6 +48,16 @@ impl Resources {
     #[must_use]
     pub fn languages(&self, kind: &Key, name: &Key) -> &[Data] {
         self.entries.get(&(kind.clone(), name.clone())).map_or(&[], Vec::as_slice)
+    }
+
+    /// 種類 `kind` の資源が一つでも在るか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: (種類、何かの名前) の資源が在れば真 @test(sake::findres findres::the_default_host_matches_windows)
+    #[must_use]
+    pub fn has_kind(&self, kind: &Key) -> bool {
+        self.entries.keys().any(|(each, _)| each == kind)
     }
 
     /// 全ての資源 (種類、名前、言語ごとの在りか)。
@@ -103,7 +115,8 @@ pub fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeErr
                 if host_len(data_end) > contents.len() {
                     return Err(bad);
                 }
-                found.push(Data { language: id, rva: data_rva, size });
+                let entry = rva.checked_add(language.target).ok_or(bad)?;
+                found.push(Data { language: id, rva: data_rva, size, entry });
             }
             entries.insert((kind.key.clone(), name.key), found);
         }

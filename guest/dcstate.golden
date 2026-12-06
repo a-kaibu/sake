@@ -1,0 +1,76 @@
+dcstate: start
+syscolor.00=0x00c8c8c8 error=0x000004d2
+syscolor.01=0x00000000 error=0x000004d2
+syscolor.02=0x00d1b499 error=0x000004d2
+syscolor.03=0x00dbcdbf error=0x000004d2
+syscolor.04=0x00f0f0f0 error=0x000004d2
+syscolor.05=0x00ffffff error=0x000004d2
+syscolor.06=0x00646464 error=0x000004d2
+syscolor.07=0x00000000 error=0x000004d2
+syscolor.08=0x00000000 error=0x000004d2
+syscolor.09=0x00000000 error=0x000004d2
+syscolor.10=0x00b4b4b4 error=0x000004d2
+syscolor.11=0x00fcf7f4 error=0x000004d2
+syscolor.12=0x00ababab error=0x000004d2
+syscolor.13=0x00d47800 error=0x000004d2
+syscolor.14=0x00ffffff error=0x000004d2
+syscolor.15=0x00f0f0f0 error=0x000004d2
+syscolor.16=0x00a0a0a0 error=0x000004d2
+syscolor.17=0x006d6d6d error=0x000004d2
+syscolor.18=0x00000000 error=0x000004d2
+syscolor.19=0x00000000 error=0x000004d2
+syscolor.20=0x00ffffff error=0x000004d2
+syscolor.21=0x00696969 error=0x000004d2
+syscolor.22=0x00e3e3e3 error=0x000004d2
+syscolor.23=0x00000000 error=0x000004d2
+syscolor.24=0x00e1ffff error=0x000004d2
+syscolor.25=0x00000000 error=0x000004d2
+syscolor.26=0x00cc6600 error=0x000004d2
+syscolor.27=0x00ead1b9 error=0x000004d2
+syscolor.28=0x00f2e4d7 error=0x000004d2
+syscolor.29=0x00d47800 error=0x000004d2
+syscolor.30=0x00f0f0f0 error=0x000004d2
+syscolor.31=0x00000000 error=0x00000057
+syscolor.32=0x00000000 error=0x00000057
+syscolor.33=0x00000000 error=0x00000057
+syscolor.34=0x00000000 error=0x00000057
+syscolor.35=0x00000000 error=0x00000057
+syscolor.36=0x00000000 error=0x00000057
+syscolor.ff=0x00000000 error=0x00000057
+syscolor.negative=0x00000000 error=0x00000057
+brush.solid=0x00000001 error=0x000004d2
+brush.solid.object=0x0000000c error=0x000004d2
+brush.solid.style=0x00000000
+brush.solid.color=0x00123456
+brush.solid.hatch=0x00000000
+brush.null.is_stock=0x00000001 error=0x000004d2
+unrealize.brush=0x00000001 error=0x000004d2
+unrealize.stock=0x00000001 error=0x000004d2
+unrealize.null=0x00000000 error=0x000004d2
+unrealize.pen=0x00000000 error=0x000004d2
+bkcolor.first=0x00ffffff error=0x000004d2
+bkcolor.second=0x00808080 error=0x000004d2
+bkcolor.palette_index=0x01000003 error=0x000004d2
+bkcolor.null_dc=0xffffffff error=0x00000006
+bkmode.first=0x00000002 error=0x000004d2
+bkmode.second=0x00000001 error=0x000004d2
+bkmode.zero=0x00000002 error=0x000004d2
+bkmode.three=0x00000000 error=0x000004d2
+bkmode.after=0x00000003 error=0x000004d2
+bkmode.null_dc=0x00000000 error=0x00000006
+textcolor.first=0x00000000 error=0x000004d2
+textcolor.second=0x00ff0000 error=0x000004d2
+textcolor.null_dc=0xffffffff error=0x00000006
+brushorg.get.first=0x00000001 error=0x000004d2 x=0x00000000 y=0x00000000
+brushorg.set=0x00000001 error=0x000004d2 x=0x00000000 y=0x00000000
+brushorg.set.again=0x00000001 error=0x000004d2 x=0x00000003 y=0xfffffffc
+brushorg.set.null_old=0x00000001 error=0x000004d2
+brushorg.get=0x00000001 error=0x000004d2 x=0x00000005 y=0x00000006
+brushorg.null_dc=0x00000000 error=0x00000006
+position.first=0x00000001 error=0x000004d2 x=0x00000000 y=0x00000000
+moveto=0x00000001 error=0x000004d2 x=0x00000000 y=0x00000000
+moveto.again=0x00000001 error=0x000004d2 x=0x0000000a y=0xffffffec
+moveto.null_old=0x00000001 error=0x000004d2
+position=0x00000001 error=0x000004d2 x=0x00000007 y=0x00000008
+moveto.null_dc=0x00000000 error=0x00000006
+dcstate: exit

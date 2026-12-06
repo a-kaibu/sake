@@ -40,9 +40,21 @@ const THREADS_RS: &str = "crates/sake/src/win/threads.rs";
 const COMPARE_RS: &str = "crates/sake/src/win/codepage/compare.rs";
 const MEMSTATUS_RS: &str = "crates/sake/src/win/memstatus.rs";
 const INTERLOCKED_RS: &str = "crates/sake/src/win/interlocked.rs";
+const FILEVERSION_RS: &str = "crates/sake/src/win/fileversion.rs";
+const SPECIAL_RS: &str = "crates/sake/src/win/special.rs";
+const ENUMERATE_RS: &str = "crates/sake/src/win/user/enumerate.rs";
+const FIND_RS: &str = "crates/sake/src/win/find.rs";
+const PATH_RS: &str = "crates/sake/src/win/path.rs";
+const FOLDERS_RS: &str = "crates/sake/src/win/folders.rs";
+const DOSTIME_RS: &str = "crates/sake/src/win/dostime.rs";
+const RESCURSOR_RS: &str = "crates/sake/src/win/user/rescursor.rs";
+const WINTEXT_RS: &str = "crates/sake/src/win/user/wintext.rs";
+const OBJECT_RS: &str = "crates/sake/src/win/gdi/object.rs";
+const FINDRES_RS: &str = "crates/sake/src/win/findres.rs";
+const ATTRS_RS: &str = "crates/sake/src/win/gdi/attrs.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 34] = [
+const KEEPS: [(&str, &str, &str); 55] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -77,6 +89,27 @@ const KEEPS: [(&str, &str, &str); 34] = [
     (COMPARE_RS, "if win.sorting == Sorting::Unready {", "CompareStringA のプロセスで最初の呼び出しだけが最後のエラーを 0 にする (guest/krkrboot.golden の compare.same と compare.terminated)、にならない"),
     (MEMSTATUS_RS, "let fields = [LENGTH, LOAD,", "GlobalMemoryStatus が渡した dwLength に関わらず 32 を書く (guest/krkrboot.golden の memory.zero_length)、にならない"),
     (INTERLOCKED_RS, "exchange(win, env, at, target, move |_| value, Answer::Old)", "InterlockedExchange が前の値を返さない (guest/krkrboot.golden の exchange)"),
+    (FILEVERSION_RS, "len.saturating_mul(2).saturating_add(4)", "GetFileVersionInfoSizeA が資源の長さの 2 倍 + 4 を返さない (guest/krkrpaths.golden の size)"),
+    (FILEVERSION_RS, "found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "VerQueryValueA の文字の値の ANSI の写しが資源の長さ + 4 + 値の位置に無い (guest/krkrpaths.golden の query.version)"),
+    (DEVICE_RS, "Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "白黒の装置のビットマップの SetPixel が 0x80 の灰色を白、0x7F を黒にしない (guest/devbitmap.golden の mono.gray・mono.dark)"),
+    (DEVICE_RS, "let entry = DEFAULT_ENTRIES.get(", "32 ビットの装置のビットマップの PALETTEINDEX が標準のパレットの色にならない (guest/devbitmap.golden の palette_index)"),
+    (FIND_RS, "return win.fail(env, at.thread, WinError::NOACCESS, FALSE);", "閉じた検索のハンドルの FindClose が ERROR_NOACCESS にならない (guest/findfile.golden の list.close.again.error)"),
+    (FIND_RS, "if !root {\n        all.extend(dots);", "根でないディレクトリの検索が . と .. を先に返さない (guest/findfile.golden の all.entry)"),
+    (PATH_RS, "let upper: String = name.chars().map(upper).collect();", "検索の順が NTFS の大文字の表の順でない"),
+    (ENUMERATE_RS, "let Some(hwnd) = enumeration.rest.pop() else {", "EnumWindows が新しく作ったウィンドウから呼ばない (guest/krkrmisc.golden の enum.all)"),
+    (ENUMERATE_RS, "return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "GetWindowThreadProcessId の無いウィンドウが ERROR_INVALID_WINDOW_HANDLE で 0 を返さない (guest/wndthread.golden の gone)"),
+    (FOLDERS_RS, "return Ok(Reply::Return(ROOT_ATTRIBUTES));", "GetFileAttributes が根 (C:\\) の属性を返さない (guest/widefiles.golden の attr.root)"),
+    (DOSTIME_RS, "let steps = ticks.div_ceil(STEP);", "FileTimeToDosDateTime が次の 2 秒の境目へ切り上げない (guest/dostime.golden の to.odd・to.before)"),
+    (RESCURSOR_RS, "Ok(word(group, GROUP_HEADER.saturating_add(12)))", "資源のカーソルの組の一つだけの項目を、書いた大きさに関わらず使わない (guest/rescursor.golden の krkr.form)"),
+    (WINTEXT_RS, "if let Err(reply) = write_guest(win, env, at, buffer, &[0])? {", "GetWindowTextA がウィンドウを確かめる前に入れ物の先頭を 0 にしない (guest/wintext.golden の silent・gone)"),
+    (WINTEXT_RS, "return match write_guest(win, env, at, buffer, &[0])? {", "DefWindowProcA の WM_GETTEXT が負の大きさで先頭に 0 を書かない (guest/wintext.golden の direct.negative)"),
+    (RESCURSOR_RS, "Hash::Number => hashed_id(digits)", "FindResourceA が # に続く十進の数を番号として読まない (guest/findres.golden の find.hash_type)"),
+    (DEVICE_RS, "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "白黒のビットマップへの灰色のブラシが市松の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
+    (OBJECT_RS, "Shape::Device(words) => return device_bitmap_object(win, env, &words, size, out),", "装置のビットマップの GetObjectA が 24 以上の大きさで BITMAP だけを書かない (guest/devbitmap.golden の object.dibsection)"),
+    (FINDRES_RS, "return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "LoadResource の NULL の HRSRC が ERROR_INVALID_PARAMETER にならない (guest/findres.golden の load.null)"),
+    (BUILD_RS, "indexed::system_colors(&fs::read_to_string(&dcstate)?)", "GetSysColor の表を guest/dcstate.golden から作らない"),
+    (ATTRS_RS, "return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);", "NULL の DC の SetBkColor・SetBkMode・SetTextColor が ERROR_INVALID_HANDLE にならない (guest/dcstate.golden の bkcolor.null_dc)"),
+    (SPECIAL_RS, "win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "SHGetSpecialFolderPathA の成功が最後のエラーを ERROR_NO_TOKEN にしない (guest/krkrpaths.golden の personal)"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
@@ -257,8 +290,98 @@ fn exchange_returns_new(repo: &mut Repo) {
     repo.edit(INTERLOCKED_RS, |text| text.replace("exchange(win, env, at, target, move |_| value, Answer::Old)", "exchange(win, env, at, target, move |_| value, Answer::New)"));
 }
 
+/// 自己試験: VerQueryValueA が文字の値の ANSI の写しを木の中の値に重ねて書く。
+fn ansi_in_place(repo: &mut Repo) {
+    repo.edit(FILEVERSION_RS, |text| text.replace("found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "Some(found.at)"));
+}
+
+/// 自己試験: SHGetSpecialFolderPathA の成功が最後のエラーを 0 にする。
+fn quiet_special_folder(repo: &mut Repo) {
+    repo.edit(SPECIAL_RS, |text| text.replace("win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "win.set_last_error(env, at.thread, WinError::SUCCESS)?;"));
+}
+
+/// 自己試験: 白黒の装置のビットマップで 0x80 の灰色を黒にする。
+fn mono_gray_black(repo: &mut Repo) {
+    repo.edit(DEVICE_RS, |text| text.replace("Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "Ok(if red > MONO_WHITE { WHITE } else { BLACK })"));
+}
+
+/// 自己試験: EnumWindows が古いウィンドウから呼ぶ。
+fn oldest_window_first(repo: &mut Repo) {
+    repo.edit(ENUMERATE_RS, |text| text.replace("let Some(hwnd) = enumeration.rest.pop() else {", "let Some(hwnd) = (!enumeration.rest.is_empty()).then(|| enumeration.rest.remove(0)) else {"));
+}
+
+/// 自己試験: 無いウィンドウの GetWindowThreadProcessId が Unsupported で止まる。
+fn missing_window_refused(repo: &mut Repo) {
+    repo.edit(ENUMERATE_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "return Err(unsupported(API, \"無いウィンドウ\"));"));
+}
+
+/// 自己試験: GetWindowTextA が入れ物の先頭を 0 にしない。
+fn no_preclear(repo: &mut Repo) {
+    repo.edit(WINTEXT_RS, |text| text.replace("if let Err(reply) = write_guest(win, env, at, buffer, &[0])? {", "if let Err(reply) = Ok::<(), Reply>(()) {"));
+}
+
+/// 自己試験: 負の大きさの WM_GETTEXT が何も書かない。
+fn negative_silent(repo: &mut Repo) {
+    repo.edit(WINTEXT_RS, |text| text.replace("return match write_guest(win, env, at, buffer, &[0])? {", "return match Ok::<Result<(), Reply>, End>(Ok(()))? {"));
+}
+
+/// 自己試験: # の名前を拒む。
+fn hash_refused(repo: &mut Repo) {
+    repo.edit(RESCURSOR_RS, |text| text.replace("Hash::Number => hashed_id(digits)", "Hash::Number => None"));
+}
+
+/// 自己試験: 白黒への灰色のブラシを白一色にする。
+fn gray_solid(repo: &mut Repo) {
+    repo.edit(DEVICE_RS, |text| text.replace("MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, WHITE]),"));
+}
+
+/// 自己試験: 装置のビットマップを DIB と同じ大きさの規則で書く。
+fn device_as_dib(repo: &mut Repo) {
+    repo.edit(OBJECT_RS, |text| text.replace("Shape::Device(words) => return device_bitmap_object(win, env, &words, size, out),", "Shape::Device(words) => words,"));
+}
+
+/// 自己試験: NULL の HRSRC を拒む。
+fn null_info_refused(repo: &mut Repo) {
+    repo.edit(FINDRES_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "return Err(unsupported(\"LoadResource\", \"NULL\"));"));
+}
+
+/// 自己試験: GetSysColor の表を手で書く。
+fn hand_syscolors(repo: &mut Repo) {
+    repo.edit(BUILD_RS, |text| text.replace("indexed::system_colors(&fs::read_to_string(&dcstate)?)", "Ok::<String, String>(String::new())"));
+}
+
+/// 自己試験: NULL の DC を DC でないハンドルとして拒む。
+fn null_dc_refused(repo: &mut Repo) {
+    repo.edit(ATTRS_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);", "return Err(unsupported(api, \"NULL の DC\"));"));
+}
+
+/// 自己試験: 根の属性を拒む。
+fn root_refused(repo: &mut Repo) {
+    repo.edit(FOLDERS_RS, |text| text.replace("return Ok(Reply::Return(ROOT_ATTRIBUTES));", "return Err(unsupported(api, \"根の属性\"));"));
+}
+
+/// 自己試験: DOS の時刻を 2 秒の境目へ切り捨てる。
+fn dos_floor(repo: &mut Repo) {
+    repo.edit(DOSTIME_RS, |text| text.replace("let steps = ticks.div_ceil(STEP);", "let steps = ticks / STEP;"));
+}
+
+/// 自己試験: カーソルの組の項目の大きさが 32x64 でなければ拒む。
+fn group_size_refused(repo: &mut Repo) {
+    repo.edit(RESCURSOR_RS, |text| text.replace("Ok(word(group, GROUP_HEADER.saturating_add(12)))", "if word(group, GROUP_HEADER) != 32 {\n        return Err(unsupported(API, \"測っていない大きさの資源のカーソル\"));\n    }\n    Ok(word(group, GROUP_HEADER + 12))"));
+}
+
+/// 自己試験: 閉じた検索のハンドルの FindClose が ERROR_INVALID_HANDLE になる。
+fn closed_find_invalid(repo: &mut Repo) {
+    repo.edit(FIND_RS, |text| text.replace("return win.fail(env, at.thread, WinError::NOACCESS, FALSE);", "return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);"));
+}
+
+/// 自己試験: 検索の順を小文字の順にする。
+fn lower_order(repo: &mut Repo) {
+    repo.edit(PATH_RS, |text| text.replace("let upper: String = name.chars().map(upper).collect();", "let upper: String = name.to_lowercase();"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 24] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new];
+pub(crate) const BREAKS: [fn(&mut Repo); 42] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, no_preclear, negative_silent, hash_refused, gray_solid, device_as_dib, null_info_refused, hand_syscolors, null_dc_refused];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

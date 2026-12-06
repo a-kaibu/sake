@@ -1,0 +1,5 @@
+LIBRARY version.dll
+EXPORTS
+GetFileVersionInfoSizeA@8
+GetFileVersionInfoA@16
+VerQueryValueA@16

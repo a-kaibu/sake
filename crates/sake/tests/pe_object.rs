@@ -199,7 +199,7 @@ mod pe_object {
             same("資源", format!("{:?}", image.resources.is_some()), "false".to_owned());
         } else { match resources(&pe, file) {
             Some(theirs) => {
-                let ours: Vec<Resource> = image.resources.iter().flat_map(Resources::all).map(|(kind, name, data)| (key(kind), key(name), data.iter().map(|data| (data.language, data.rva, data.size)).collect())).collect();
+                let ours: Vec<Resource> = image.resources.iter().flat_map(Resources::all).map(|(kind, name, data)| (key(kind), key(name), data.iter().map(|data| (data.language, data.rva, data.size, data.entry)).collect())).collect();
                 same("資源", format!("{ours:?}"), format!("{theirs:?}"));
             }
             None => unread.push("資源"),
@@ -207,8 +207,8 @@ mod pe_object {
         (found, unread)
     }
 
-    /// 資源の一つ: 種類、名前、言語ごとの (言語、RVA、大きさ)。
-    type Resource = (String, String, Vec<(u16, u32, u32)>);
+    /// 資源の一つ: 種類、名前、言語ごとの (言語、RVA、大きさ、葉の RVA)。
+    type Resource = (String, String, Vec<(u16, u32, u32, u32)>);
 
     fn key(key: &Key) -> String {
         match key {
@@ -227,6 +227,7 @@ mod pe_object {
     /// object が読む資源の三段 (種類、名前の順)。三段の形でなければ `None`。
     fn resources(pe: &PeFile32<'_>, file: &[u8]) -> Option<Vec<Resource>> {
         let directory = pe.data_directories().resource_directory(file, &pe.section_table()).ok()??;
+        let base = pe.data_directories().get(IMAGE_DIRECTORY_ENTRY_RESOURCE)?.virtual_address.get(LE);
         let mut out = Vec::new();
         for kind in directory.root().ok()?.entries {
             let ResourceDirectoryEntryData::Table(names) = kind.data(directory).ok()? else { return None };
@@ -236,7 +237,8 @@ mod pe_object {
                 for language in languages.entries {
                     let ResourceNameOrId::Id(id) = language.name_or_id() else { return None };
                     let ResourceDirectoryEntryData::Data(data) = language.data(directory).ok()? else { return None };
-                    found.push((id, data.offset_to_data.get(LE), data.size.get(LE)));
+                    let entry = base.checked_add(language.offset_to_data_or_directory.get(LE))?;
+                    found.push((id, data.offset_to_data.get(LE), data.size.get(LE), entry));
                 }
                 out.push((object_key(kind, directory)?, object_key(name, directory)?, found));
             }

@@ -1,0 +1,220 @@
+//! ファイルの検索 (kernel32 の `FindFirstFileA`・`FindNextFileA`・`FindClose`)。
+//!
+//! 全て Windows 実機 (guest/findfile.golden) で測った規則:
+//! - 名前の最後の部分は型紙 (`*`・`?` を NT の型紙にした DOS の決まり。[`crate::win::path::matches`])。根でない
+//!   ディレクトリは `.`・`..` が先、その後は NTFS の名前の順 (大文字にして比べる)。名前は置かれた綴りのまま。
+//! - 見つかれば WIN32_FIND_DATAA を書いて検索のハンドルを返し、最後のエラーは変えない。属性はファイルが
+//!   FILE_ATTRIBUTE_ARCHIVE、ディレクトリ (`.`・`..` も) が FILE_ATTRIBUTE_DIRECTORY (sake の記憶域は属性を持たない。
+//!   GetFileAttributesA と同じ)。8.3 の別名は空 (CI の実機は 8.3 の名前を作らない)。dwReserved0 は実機が決まった値を
+//!   書かないので 0。三つの時刻は、sake の記憶域が時刻を持たないので今の時刻 (実機で作ったばかりのファイルの時刻は
+//!   今から 1 分の内で、作った時刻が書いた時刻と触った時刻より後でない)。
+//! - 失敗は INVALID_HANDLE_VALUE で何も書かない: 無いファイル・合うものが無い型紙は ERROR_FILE_NOT_FOUND、無い
+//!   ディレクトリは ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、区切りで終わる名前は ERROR_INVALID_PARAMETER。
+//! - FindNextFileA は次を書いて TRUE (最後のエラーは変えない)、終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。
+//! - FindClose は TRUE (最後のエラーは変えない)、閉じたハンドルをもう一度閉じると FALSE と ERROR_NOACCESS。
+//!
+//! 測っていない使い方 (根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、閉じたハンドルの
+//! FindNextFileA、検索のハンドルでない値) は `Unsupported`。
+
+use std::collections::{BTreeMap, VecDeque};
+
+use super::api::{Api, At, FALSE, TRUE, api, unsupported};
+use super::error::{INVALID_HANDLE_VALUE, WinError};
+use super::folders::{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, read_name};
+use super::path::{PathError, encode_text, matches, ntfs_order, search};
+use super::{Env, Reply, Windows};
+use crate::end::End;
+use crate::guest::Va;
+use crate::host::{ListedKind, StorageError};
+
+/// ファイルの検索の関数。
+pub static APIS: [Api; 3] = [
+    api!("kernel32", "FindFirstFileA", find_first_file_a, 2),
+    api!("kernel32", "FindNextFileA", find_next_file_a, 2),
+    api!("kernel32", "FindClose", find_close, 1),
+];
+
+/// WIN32_FIND_DATAA の cFileName の長さ (終わりの 0 を含む)。
+const NAME_LEN: usize = 260;
+/// WIN32_FIND_DATAA の cAlternateFileName の長さ。
+const ALTERNATE_LEN: usize = 14;
+/// 検索のハンドルの最初の値と間隔 (カーネルのハンドルと GDI のハンドルの範囲の外)。
+const FIRST_HANDLE: u32 = 0x00F0_0000;
+const HANDLE_STEP: u32 = 8;
+
+/// 見つけた一つ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Found {
+    /// ANSI の名前 (終わりの 0 を含めない)。
+    name: Vec<u8>,
+    /// 属性。
+    attributes: u32,
+    /// 長さ。
+    len: u64,
+}
+
+/// 検索のハンドルの表。
+#[derive(Debug)]
+pub struct Finds {
+    /// 開いている検索の、まだ返していないもの。
+    open: BTreeMap<u32, VecDeque<Found>>,
+    /// 次に渡すハンドル。
+    next: u32,
+}
+
+impl Default for Finds {
+    fn default() -> Finds {
+        Finds { open: BTreeMap::new(), next: FIRST_HANDLE }
+    }
+}
+
+impl Finds {
+    /// `handle` が前に渡して閉じたハンドルか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 渡したハンドルの範囲と間隔にあり、開いていなければ真 @test(sake::findfile findfile::the_default_host_matches_windows)
+    fn closed(&self, handle: u32) -> bool {
+        (FIRST_HANDLE..self.next).contains(&handle) && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP) && !self.open.contains_key(&handle)
+    }
+}
+
+/// 見つけた一つを WIN32_FIND_DATAA にして `out` へ書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 長すぎる名前、書けない出力先は `api` の `Unsupported`
+/// - 後: 属性、三つの時刻 (どれも `now`)、長さ、0 の予約、0 で埋めた名前と空の別名の 318 バイトを書いた @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn write_found(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, found: &Found, now: u64) -> Result<(), End> {
+    if found.name.len() >= NAME_LEN {
+        return Err(unsupported(api, "長すぎる名前"));
+    }
+    let [low, high] = [found.len & 0xFFFF_FFFF, found.len >> 32].map(|half| u32::try_from(half).unwrap_or(u32::MAX));
+    let mut bytes = Vec::with_capacity(4 + 24 + 16 + NAME_LEN + ALTERNATE_LEN);
+    bytes.extend_from_slice(&found.attributes.to_le_bytes());
+    for _ in 0..3 {
+        bytes.extend_from_slice(&now.to_le_bytes());
+    }
+    for word in [high, low, 0, 0] {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    bytes.extend_from_slice(&found.name);
+    bytes.resize(bytes.len().saturating_add(NAME_LEN.saturating_sub(found.name.len())).saturating_add(ALTERNATE_LEN), 0);
+    if env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.is_err() {
+        return Err(unsupported(api, "書けない出力先"));
+    }
+    Ok(())
+}
+
+/// 探すディレクトリの中で型紙に合うもの (根でなければ `.`・`..` を先に、後は NTFS の名前の順)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 名前の誤りは `Fail`。根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、ANSI にできない名前は `Unsupported`。記憶域の他の失敗は `End::Host`
+/// - 後: 合うものの並び (空もある)。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読む途中か記憶域で止まる
+fn matching(win: &Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Result<Vec<Found>, Result<WinError, Reply>>, End> {
+    const API: &str = "FindFirstFileA";
+    let text = match read_name(win, env, at, API, name)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(Err(Err(reply))),
+    };
+    let wanted = match search(&text, win.code_page, &win.current_dir) {
+        Ok(wanted) => wanted,
+        Err(PathError::Guest(error)) => return Ok(Err(Ok(error))),
+        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+    };
+    let mut listed = match env.host.list(&wanted.dir) {
+        Ok(listed) => listed,
+        Err(StorageError::NotFound | StorageError::PathNotFound) => return Ok(Err(Ok(WinError::PATH_NOT_FOUND))),
+        Err(StorageError::NotDirectory) => return Err(unsupported(API, "ファイルの中を探す道筋")),
+        Err(error @ (StorageError::AccessDenied | StorageError::IsDirectory | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::Failed)) => return Err(End::Host(error)),
+    };
+    listed.sort_by_cached_key(|entry| ntfs_order(&entry.name));
+    let dots = [".", ".."].map(|dot| (dot.to_owned(), ListedKind::Directory));
+    let root = wanted.dir.parts().is_empty();
+    if root && dots.iter().any(|(dot, _)| matches(&wanted.pattern, dot)) {
+        return Err(unsupported(API, "根のディレクトリの . と .. に合う型紙"));
+    }
+    let mut found = Vec::new();
+    let mut all = Vec::with_capacity(listed.len().saturating_add(2));
+    if !root {
+        all.extend(dots);
+    }
+    all.extend(listed.into_iter().map(|entry| (entry.name, entry.kind)));
+    for (entry, kind) in all {
+        if !matches(&wanted.pattern, &entry) {
+            continue;
+        }
+        let name = encode_text(&entry, win.code_page).map_err(|_| unsupported(API, "ANSI にできない名前"))?;
+        let (attributes, len) = match kind {
+            ListedKind::File { len } => (FILE_ATTRIBUTE_ARCHIVE, len),
+            ListedKind::Directory => (FILE_ATTRIBUTE_DIRECTORY, 0),
+        };
+        found.push(Found { name, attributes, len });
+    }
+    Ok(Ok(found))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `matching` の拒むもの、書けない出力先、ハンドルが尽きれば `Unsupported`
+/// - 後: 合うものがあれば最初を書いて検索のハンドルを返す (最後のエラーは変えない)。無ければ何も書かずに INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND、名前の誤りと無いディレクトリはそのエラー @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最初を書く途中で止まる。ハンドルは書けた後で渡す
+fn find_first_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, data]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "FindFirstFileA";
+    let mut found: VecDeque<Found> = match matching(win, env, at, name)? {
+        Ok(found) => found.into(),
+        Err(Ok(error)) => return win.fail(env, at.thread, error, INVALID_HANDLE_VALUE),
+        Err(Err(reply)) => return Ok(reply),
+    };
+    let Some(first) = found.pop_front() else {
+        return win.fail(env, at.thread, WinError::FILE_NOT_FOUND, INVALID_HANDLE_VALUE);
+    };
+    let handle = win.finds.next;
+    let next = handle.checked_add(HANDLE_STEP).ok_or(unsupported(API, "尽きた検索のハンドル"))?;
+    let now = env.host.wall().utc;
+    write_found(win, env, API, data, &first, now)?;
+    win.finds.next = next;
+    win.finds.open.insert(handle, found);
+    Ok(Reply::Return(handle))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 開いている検索のハンドルでない値、書けない出力先は `Unsupported`
+/// - 後: 残りがあれば次を書いて TRUE (最後のエラーは変えない)、無ければ何も書かずに FALSE と ERROR_NO_MORE_FILES @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 次を取り出した後で書く途中で止まる
+fn find_next_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, data]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "FindNextFileA";
+    let Some(rest) = win.finds.open.get_mut(&handle) else {
+        return Err(unsupported(API, "開いている検索のハンドルでない値"));
+    };
+    let Some(next) = rest.pop_front() else {
+        return win.fail(env, at.thread, WinError::NO_MORE_FILES, FALSE);
+    };
+    let now = env.host.wall().utc;
+    write_found(win, env, API, data, &next, now)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 渡したことのない値は `Unsupported`
+/// - 後: 開いている検索なら閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn find_close(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    if win.finds.open.remove(&handle).is_some() {
+        return Ok(Reply::Return(TRUE));
+    }
+    if win.finds.closed(handle) {
+        return win.fail(env, at.thread, WinError::NOACCESS, FALSE);
+    }
+    Err(unsupported("FindClose", "渡したことのない値"))
+}

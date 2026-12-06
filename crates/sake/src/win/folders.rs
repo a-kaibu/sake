@@ -9,18 +9,20 @@
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
 use super::api::write_guest;
-use super::path::{MAX_PATH_CHARS, PathError, current_name, full_name, resolve};
+use super::path::{MAX_PATH_CHARS, PathError, current_name, full_name, resolve, resolve_wide};
 use super::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 10] = [
     api!("kernel32", "CreateDirectoryA", create_directory_a, 2),
+    api!("kernel32", "CreateDirectoryW", create_directory_w, 2),
     api!("kernel32", "RemoveDirectoryA", remove_directory_a, 1),
     api!("kernel32", "DeleteFileA", delete_file_a, 1),
     api!("kernel32", "GetFileAttributesA", get_file_attributes_a, 1),
+    api!("kernel32", "GetFileAttributesW", get_file_attributes_w, 1),
     api!("kernel32", "GetFullPathNameA", get_full_path_name_a, 4),
     api!("kernel32", "GetCurrentDirectoryA", get_current_directory_a, 2),
     api!("kernel32", "SetCurrentDirectoryA", set_current_directory_a, 1),
@@ -57,10 +59,16 @@ pub(super) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
 }
 
 /// ディレクトリの属性。
-const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+pub(super) const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 /// ファイルの属性。sake の記憶域は属性を持たないので、どのファイルも Windows で新しく作ったファイルと同じ
 /// 属性 (アーカイブ) にする。
-const FILE_ATTRIBUTE_ARCHIVE: u32 = 0x20;
+pub(super) const FILE_ATTRIBUTE_ARCHIVE: u32 = 0x20;
+/// 根 (C:\) の属性: 隠し・システム・ディレクトリ (guest/widefiles.golden の attr.root・attr.root_a)。
+const ROOT_ATTRIBUTES: u32 = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY;
+/// FILE_ATTRIBUTE_HIDDEN。
+const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+/// FILE_ATTRIBUTE_SYSTEM。
+const FILE_ATTRIBUTE_SYSTEM: u32 = 0x4;
 /// 属性を得られなかった。
 const INVALID_FILE_ATTRIBUTES: u32 = 0xFFFF_FFFF;
 
@@ -93,6 +101,54 @@ pub(crate) enum Named {
     Fail(WinError),
     /// 名前を読めなかったときの access violation の答え。
     Raise(Reply),
+}
+
+/// 名前の文字の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Chars {
+    /// 既定の ANSI コードページのバイト (A 版の関数)。
+    Ansi,
+    /// UTF-16 (W 版の関数)。
+    Wide,
+}
+
+/// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL の名前、MAX_PATH を超える名前、対にならないサロゲート、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+pub(crate) fn read_path_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
+    if chars == Chars::Ansi {
+        return read_path(win, env, at, api, name);
+    }
+    if name == 0 {
+        return Err(unsupported(api, "NULL の名前"));
+    }
+    let mut units = Vec::new();
+    loop {
+        let offset = u32::try_from(units.len().saturating_mul(2)).unwrap_or(u32::MAX);
+        let mut pair = [0u8; 2];
+        if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(name.wrapping_add(offset)), &mut pair))? {
+            return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault))));
+        }
+        let unit = u16::from_le_bytes(pair);
+        if unit == 0 {
+            break;
+        }
+        if units.len() >= MAX_PATH_CHARS {
+            return Err(unsupported(api, "MAX_PATH を超える名前"));
+        }
+        units.push(unit);
+    }
+    let text = String::from_utf16(&units).map_err(|_| unsupported(api, "対にならないサロゲート"))?;
+    match resolve_wide(&text, &win.current_dir) {
+        Ok(path) => Ok(Named::Path(path)),
+        Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
+        Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
+    }
 }
 
 /// ANSI 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋にする。
@@ -145,8 +201,8 @@ pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、開いているファイルを確かめてから記憶域で変える
-fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, change: Change) -> Result<Reply, End> {
-    let path = match read_path(win, env, at, api, name)? {
+fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, chars: Chars, change: Change) -> Result<Reply, End> {
+    let path = match read_path_in(win, env, at, api, name, chars)? {
         Named::Path(path) => path,
         Named::Fail(error) => return win.fail(env, at.thread, error, FALSE),
         Named::Raise(reply) => return Ok(reply),
@@ -186,7 +242,21 @@ fn create_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, secur
     if security != 0 {
         return Err(unsupported(API, "セキュリティ属性の指定"));
     }
-    change(win, env, at, API, name, Change::CreateDirectory)
+    change(win, env, at, API, name, Chars::Ansi, Change::CreateDirectory)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: セキュリティ属性の指定と `change` の拒むもの
+/// - 後: CreateDirectoryA と同じ (名前は UTF-16) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — `change` の失敗
+fn create_directory_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name, security]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "CreateDirectoryW";
+    if security != 0 {
+        return Err(unsupported(API, "セキュリティ属性の指定"));
+    }
+    change(win, env, at, API, name, Chars::Wide, Change::CreateDirectory)
 }
 
 /// # 契約
@@ -196,7 +266,7 @@ fn create_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, secur
 /// - 変える: env
 /// - 失敗: 変えうる env — `change` の失敗
 fn remove_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
-    change(win, env, at, "RemoveDirectoryA", name, Change::RemoveDirectory)
+    change(win, env, at, "RemoveDirectoryA", name, Chars::Ansi, Change::RemoveDirectory)
 }
 
 /// # 契約
@@ -206,7 +276,7 @@ fn remove_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32
 /// - 変える: env
 /// - 失敗: 変えうる env — `change` の失敗
 fn delete_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
-    change(win, env, at, "DeleteFileA", name, Change::RemoveFile)
+    change(win, env, at, "DeleteFileA", name, Chars::Ansi, Change::RemoveFile)
 }
 
 /// 記憶域で開いて、ファイルかディレクトリかを調べる (開いたものはすぐ閉じる)。
@@ -218,14 +288,35 @@ fn delete_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1])
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_file_attributes_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
-    const API: &str = "GetFileAttributesA";
-    let path = match read_path(win, env, at, API, name)? {
+    file_attributes(win, env, at, "GetFileAttributesA", name, Chars::Ansi)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `read_path_in` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
+/// - 後: GetFileAttributesA と同じ (名前は UTF-16) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_file_attributes_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
+    file_attributes(win, env, at, "GetFileAttributesW", name, Chars::Wide)
+}
+
+/// A 版か W 版の GetFileAttributes。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `read_path_in` の拒むもの、無い・途中が無い以外の記憶域の失敗なら `End`
+/// - 後: 根は隠し・システム・ディレクトリ、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラー @test(the_japanese_host_matches_japanese_windows) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn file_attributes(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
+    let path = match read_path_in(win, env, at, api, name, chars)? {
         Named::Path(path) => path,
         Named::Fail(error) => return win.fail(env, at.thread, error, INVALID_FILE_ATTRIBUTES),
         Named::Raise(reply) => return Ok(reply),
     };
     if path.parts().is_empty() {
-        return Err(unsupported(API, "根の属性"));
+        return Ok(Reply::Return(ROOT_ATTRIBUTES));
     }
     match env.host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => {

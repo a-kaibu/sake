@@ -1,0 +1,10 @@
+krkrmisc: start
+guid.first=0x00000000 error=0x000004d2 version=0x00000004 variant=0x00000002
+guid.second=0x00000000 error=0x000004d2 version=0x00000004 variant=0x00000002
+guid.differ=0x00000001
+guid.null=0x80070057
+guid.null.error=0x000004d2
+enum.all=0x00000001 error=0x000004d2 order=cba
+enum.stop=0x00000000 error=0x000004d2 order=cb
+enum.gone=0x00000001 error=0x000004d2 order=
+krkrmisc: exit

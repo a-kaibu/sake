@@ -104,6 +104,27 @@ pub enum Change {
     RemoveFile,
 }
 
+/// ディレクトリの中の一つ ([`Storage::list`])。
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Listed {
+    /// 名前 (記憶域に置かれた綴りのまま)。
+    pub name: String,
+    /// 種類。
+    pub kind: ListedKind,
+}
+
+/// ディレクトリの中のものの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ListedKind {
+    /// ファイルとその長さ。
+    File {
+        /// 長さ (バイト)。
+        len: u64,
+    },
+    /// ディレクトリ。
+    Directory,
+}
+
 /// ファイルの開き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OpenHow {
@@ -328,6 +349,15 @@ pub trait Storage {
     /// - 変える: self, 外のファイル
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError>;
+    /// ディレクトリの中のものを並べる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 途中のディレクトリが無ければ `PathNotFound`、ディレクトリが無ければ `NotFound`、ファイルなら `NotDirectory`。ホストのそれ以外の失敗はその失敗
+    /// - 後: ディレクトリの中の各々の名前 (置かれた綴り) と種類 (ファイルは長さも)、名前の順。`.` と `..` は含めない @test(listings_agree_between_the_native_and_fake_hosts)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
+    fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError>;
     /// ファイルを閉じる。未完了の要求が残っていてもよい。
     ///
     /// # 契約

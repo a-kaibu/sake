@@ -66,6 +66,8 @@ ClientToScreen@8
 GetParent@4
 ScreenToClient@8
 SetWindowTextA@8
+GetWindowTextA@12
+GetWindowTextLengthA@4
 LoadStringA@16
 LoadIconA@8
 LoadCursorA@8
@@ -101,3 +103,6 @@ GetClassLongA@8
 GetSystemMenu@8
 DeleteMenu@12
 RegisterClipboardFormatA@4
+EnumWindows@8
+GetWindowThreadProcessId@8
+GetSysColor@4

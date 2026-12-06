@@ -207,6 +207,7 @@ export class Sake {
     return {
       host_open: (ptr, len, how, out) => this.open(this.text(ptr, len).split("\0"), how, out),
       host_change: (ptr, len, change) => this.change(this.text(ptr, len).split("\0"), change),
+      host_list: (ptr, len, out, cap) => this.list(len === 0 ? [] : this.text(ptr, len).split("\0"), out, cap),
       host_close: (token) => {
         const fd = this.files.get(token);
         if (fd !== undefined) fs.closeSync(fd);
@@ -400,6 +401,36 @@ export class Sake {
       return 0;
     } catch (error) {
       return storageError(error);
+    }
+  }
+
+  // ディレクトリの中を並べ、各々を (名前の UTF-8 の長さ u32、名前、種類 u8 (0 ファイル、1 ディレクトリ)、長さ u64) で
+  // 書く (host.rs の parse_listing)。書く長さを返し、`cap` を超えれば書かない。失敗は負の失敗の番号。
+  list(parts, out, cap) {
+    try {
+      let dir = this.root;
+      for (const [at, part] of parts.entries()) {
+        const found = find(dir, part);
+        if (found === null) return -BigInt(at === parts.length - 1 ? NOT_FOUND : PATH_NOT_FOUND);
+        if (!fs.statSync(found).isDirectory()) return -BigInt(at === parts.length - 1 ? NOT_DIRECTORY : PATH_NOT_FOUND);
+        dir = found;
+      }
+      const chunks = [];
+      for (const name of fs.readdirSync(dir)) {
+        const stat = fs.statSync(path.join(dir, name));
+        const encoded = Buffer.from(name, "utf8");
+        const entry = Buffer.alloc(4 + encoded.length + 9);
+        entry.writeUInt32LE(encoded.length, 0);
+        encoded.copy(entry, 4);
+        entry.writeUInt8(stat.isDirectory() ? 1 : 0, 4 + encoded.length);
+        entry.writeBigUInt64LE(stat.isDirectory() ? 0n : BigInt(stat.size), 5 + encoded.length);
+        chunks.push(entry);
+      }
+      const all = Buffer.concat(chunks);
+      if (all.length <= cap) this.bytes(out, all.length).set(all);
+      return BigInt(all.length);
+    } catch (error) {
+      return -BigInt(storageError(error));
     }
   }
 

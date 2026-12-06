@@ -1,0 +1,111 @@
+//! 最上位のウィンドウの列挙 (user32 の `EnumWindows`) と、ウィンドウの持ち主 (`GetWindowThreadProcessId`)。
+//!
+//! Windows 実機 (guest/krkrmisc.golden、隠れた三つのポップアップ) で測った規則:
+//! - 呼び返しを (ウィンドウ、データ) で、新しく作ったウィンドウから順 (Z 順) に呼ぶ。
+//! - 呼び返しが 0 を返せばそこで止めて FALSE、全て呼べば TRUE。どちらも最後のエラーは変えない。
+//! - 壊したウィンドウは来ない。sake のプロセスの外のウィンドウは無いので、このプロセスのウィンドウだけを数える。
+//!
+//! 測っていない使い方 (見えるウィンドウのある列挙: 活性化で Z 順が変わる、作成か破棄の途中のウィンドウ、
+//! 呼び返しの中で壊されて次に来るはずのウィンドウ) は `Unsupported`。
+
+use kome::ThreadId;
+
+use super::{Hwnd, Life};
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::callback::{Arg, Callback, Then};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows, state};
+
+/// 最上位のウィンドウの列挙の関数。
+pub static APIS: [Api; 2] = [
+    api!("user32", "EnumWindows", enum_windows, 2),
+    api!("user32", "GetWindowThreadProcessId", get_window_thread_process_id, 2),
+];
+
+const API: &str = "EnumWindows";
+
+/// 途中の列挙: 呼び返し、データ、まだ呼んでいないウィンドウ (次に呼ぶものが最後)。
+#[derive(Debug)]
+pub struct Enumeration {
+    proc_addr: u32,
+    data: u32,
+    rest: Vec<Hwnd>,
+}
+
+/// 次のウィンドウの呼び返し、無ければ TRUE。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 次に呼ぶウィンドウが壊されていれば `Unsupported`
+/// - 後: 残りが在れば次のウィンドウで呼び返しを呼び (列挙を `thread` の列に戻す)、無ければ TRUE @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
+/// - 変える: win.user
+/// - 失敗: 変えうる win.user — 列挙を外した後で止まる
+fn next(win: &mut Windows, thread: ThreadId, mut enumeration: Enumeration) -> Result<Reply, End> {
+    let Some(hwnd) = enumeration.rest.pop() else {
+        return Ok(Reply::Return(TRUE));
+    };
+    if !win.user.windows.contains_key(&hwnd) {
+        return Err(unsupported(API, "呼び返しの中で壊されたウィンドウ"));
+    }
+    let args = vec![Arg::Value(hwnd.0), Arg::Value(enumeration.data)];
+    let target = enumeration.proc_addr;
+    win.user.enumerations.entry(thread).or_default().push(enumeration);
+    Ok(Reply::Call(Callback { target, args, then: Then::Enumerate }))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 見えるウィンドウ、作成か破棄の途中のウィンドウがあれば `Unsupported`
+/// - 後: このプロセスのウィンドウを新しい順に呼び返しへ渡す (無ければ呼ばずに TRUE)。最後のエラーは変えない @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
+/// - 変える: win.user
+/// - 失敗: 変えうる win.user — 列挙を積んだ後で止まる
+fn enum_windows(win: &mut Windows, _: &mut Env<'_>, at: At, [proc_addr, data]: [u32; 2]) -> Result<Reply, End> {
+    // ハンドルは作った順に大きくなるので、小さい順に並べて後ろから取ると新しい順。
+    let mut rest = Vec::with_capacity(win.user.windows.len());
+    for (hwnd, window) in &win.user.windows {
+        if window.visible {
+            return Err(unsupported(API, "見えるウィンドウのある列挙"));
+        }
+        if window.life != Life::Alive {
+            return Err(unsupported(API, "作成か破棄の途中のウィンドウのある列挙"));
+        }
+        rest.push(*hwnd);
+    }
+    next(win, at.thread, Enumeration { proc_addr, data, rest })
+}
+
+/// 呼び返しが戻った後。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `thread` に途中の列挙が無ければ `End`。`next` の拒むもの
+/// - 後: 呼び返しが 0 なら列挙を終えて FALSE、他は次のウィンドウへ @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
+/// - 変える: win.user
+/// - 失敗: 変えうる win.user — 列挙を外した後で止まる
+pub(crate) fn returned(win: &mut Windows, thread: ThreadId, result: u32) -> Result<Reply, End> {
+    let enumeration = win.user.enumerations.get_mut(&thread).and_then(Vec::pop).ok_or(state("途中の列挙が無い"))?;
+    if result == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    next(win, thread, enumeration)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けないプロセスの番号の出力は `Unsupported`
+/// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、NULL を含む) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wndthread wndthread::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_window_thread_process_id(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, process]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetWindowThreadProcessId";
+    let Some(window) = win.user.windows.get(&Hwnd(hwnd)) else {
+        return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
+    };
+    let id = win.threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
+    if process != 0 && env.mem(win.process, |mem| mem.write_u32(Va::new(process), crate::win::PROCESS_ID))?.is_err() {
+        return Err(unsupported(API, "書けないプロセスの番号の出力"));
+    }
+    Ok(Reply::Return(id))
+}

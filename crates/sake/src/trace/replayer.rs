@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, Polled, SoundKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -134,6 +134,18 @@ impl Storage for Replayer {
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         let event = self.take(|| format!("change {path:?} {change:?}"), |event| matches!(event, Event::Change { path: p, change: c, .. } if p == path && *c == change));
         let Some(Event::Change { result, .. }) = event else { return Err(StorageError::Failed) };
+        result
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 次の記録が同じ道筋の `List` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_listing_is_recorded_and_replayed)
+    /// - 後: 次の記録が同じ道筋の `List` なら位置を進め、記録した答えを返す @test(a_listing_is_recorded_and_replayed)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗なら位置を進める。食い違えばそれを覚える
+    fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
+        let event = self.take(|| format!("list {path:?}"), |event| matches!(event, Event::List { path: p, .. } if p == path));
+        let Some(Event::List { result, .. }) = event else { return Err(StorageError::Failed) };
         result
     }
 

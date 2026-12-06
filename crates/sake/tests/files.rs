@@ -8,7 +8,7 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{Change, FileToken, Finished, HostPath, OpenHow, Opened, Ready, Storage, StorageError, Ticket, Transfer};
+    use sake::host::{Change, FileToken, Finished, HostPath, Listed, OpenHow, Opened, Ready, Storage, StorageError, Ticket, Transfer};
     use sake::svc::files::{FileKey, Files, Share};
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
@@ -20,6 +20,9 @@ mod files {
             Err(StorageError::NotFound)
         }
         fn change(&mut self, _: &HostPath, _: Change) -> Result<(), StorageError> {
+            Err(StorageError::NotFound)
+        }
+        fn list(&mut self, _: &HostPath) -> Result<Vec<Listed>, StorageError> {
             Err(StorageError::NotFound)
         }
         fn close(&mut self, file: FileToken) {

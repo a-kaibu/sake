@@ -1,0 +1,21 @@
+findres: start
+find.name=0x000040b0 error=0x000004d2
+find.lower=0x000040b0 error=0x000004d2
+find.id=0x000040c0 error=0x000004d2
+find.hash_type=0x000040b0 error=0x000004d2
+find.hash_name=0x000040c0 error=0x000004d2
+find.string_type=0x000040a0 error=0x000004d2
+find.string_type_lower=0x000040a0 error=0x000004d2
+find.null_module=0x000040b0 error=0x000004d2
+find.missing_name=0x00000000 error=0x00000716
+find.missing_id=0x00000000 error=0x00000716
+find.missing_type=0x00000000 error=0x00000715
+find.missing_string_type=0x00000000 error=0x00000715
+named.load=0x00004100 error=0x000004d2 lock_same=0x00000001 error=0x000004d2 size=0x00000009 error=0x000004d2 data=sake-data free=0x00000000 error=0x000004d2
+numbered.load=0x00004110 error=0x000004d2 lock_same=0x00000001 error=0x000004d2 size=0x00000007 error=0x000004d2 data=seven!! free=0x00000000 error=0x000004d2
+typed.load=0x00004118 error=0x000004d2 lock_same=0x00000001 error=0x000004d2 size=0x00000005 error=0x000004d2 data=typed free=0x00000000 error=0x000004d2
+load.null=0x00000000
+load.null.error=0x00000057
+lock.null=0x00000000
+lock.null.error=0x000004d2
+findres: exit
