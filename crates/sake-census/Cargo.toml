@@ -1,0 +1,17 @@
+[package]
+name = "sake-census"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて"
+
+# 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
+[dependencies]
+sake-ssa.workspace = true
+sake-wasm.workspace = true
+wasmparser.workspace = true
+
+[lints]
+workspace = true
