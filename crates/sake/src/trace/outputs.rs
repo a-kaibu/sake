@@ -1,0 +1,100 @@
+//! 論理出力 (画面と音) の記録の形。
+//!
+//! 画面と音はゲストへ何も返さないが、記録は順序・時刻・大きさと、画素や PCM の SHA-256 を持つ。
+//! 再生はそれを実行が出した出力と比べ、最初に食い違った出力の位置を [`super::Divergence`] として返す。
+
+use kome::Instant;
+use sha2::{Digest, Sha256};
+
+use crate::host::{Frame, Sound, SoundFormat, SoundStream};
+
+/// 見せた画面の記録の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameKey {
+    /// ウィンドウのハンドル。
+    pub window: u32,
+    /// 画面の座標のクライアントの左上。
+    pub left: i32,
+    /// 画面の座標のクライアントの左上。
+    pub top: i32,
+    /// 幅。
+    pub width: u32,
+    /// 高さ。
+    pub height: u32,
+    /// 見せた時刻。
+    pub at: Instant,
+    /// 画素のバイト数。
+    pub len: u64,
+    /// 画素の SHA-256。
+    pub pixels: [u8; 32],
+}
+
+impl FrameKey {
+    /// `frame` の記録の形。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 画面の位置・大きさ・時刻と、画素のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
+    #[must_use]
+    pub fn of(frame: &Frame) -> FrameKey {
+        FrameKey { window: frame.window, left: frame.left, top: frame.top, width: frame.width, height: frame.height, at: frame.at, len: len(&frame.pixels), pixels: digest(&frame.pixels) }
+    }
+}
+
+/// 鳴らした音の記録の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoundKey {
+    /// 流れを開いた。
+    Open {
+        /// 流れ。
+        stream: SoundStream,
+        /// 形式。
+        format: SoundFormat,
+    },
+    /// サンプルを鳴らした。
+    Play {
+        /// 流れ。
+        stream: SoundStream,
+        /// 鳴らし終えた時刻。
+        at: Instant,
+        /// PCM のバイト数。
+        len: u64,
+        /// PCM の SHA-256。
+        pcm: [u8; 32],
+    },
+    /// 流れを閉じた。
+    Close {
+        /// 流れ。
+        stream: SoundStream,
+    },
+}
+
+impl SoundKey {
+    /// `sound` の記録の形。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 開く・閉じるはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
+    #[must_use]
+    pub fn of(sound: &Sound) -> SoundKey {
+        match sound {
+            Sound::Open { stream, format } => SoundKey::Open { stream: *stream, format: *format },
+            Sound::Play { stream, at, bytes } => SoundKey::Play { stream: *stream, at: *at, len: len(bytes), pcm: digest(bytes) },
+            Sound::Close { stream } => SoundKey::Close { stream: *stream },
+        }
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: バイト数 (u64 に収まらなければ u64::MAX)
+fn len(bytes: &[u8]) -> u64 {
+    u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: `bytes` の SHA-256
+fn digest(bytes: &[u8]) -> [u8; 32] {
+    Sha256::digest(bytes).into()
+}

@@ -27,6 +27,7 @@ mod link;
 mod alias;
 mod reuse;
 mod deadlines;
+mod outputs;
 mod payload;
 mod reclaim;
 mod x87;

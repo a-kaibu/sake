@@ -423,6 +423,7 @@ sake::tls tls::any_working_host_matches_windows
 sake::tls tls::the_default_host_matches_windows
 sake::trace a_cancelled_read_is_recorded_and_replayed
 sake::trace a_changed_answer_is_found
+sake::trace a_changed_frame_or_sound_is_found
 sake::trace a_directory_change_is_recorded_and_replayed
 sake::trace a_halting_host_is_recorded_and_replayed
 sake::trace a_minimized_run_keeps_its_end
@@ -430,6 +431,7 @@ sake::trace a_minimized_run_keeps_the_chosen_output
 sake::trace a_removed_event_is_found
 sake::trace a_run_that_reads_the_wall_clock_is_recorded_and_replayed
 sake::trace a_trace_of_another_embedded_crt_is_refused
+sake::trace a_translated_run_replays_only_with_the_same_executor
 sake::trace another_image_or_setting_or_runtime_is_refused
 sake::trace any_recorded_run_replays_the_same
 sake::trace any_text_is_read_or_refused

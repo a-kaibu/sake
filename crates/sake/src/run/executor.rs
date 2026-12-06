@@ -79,6 +79,14 @@ pub trait Executor {
     /// - 後: 実行器が持つ計測器 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self
     fn meter(&mut self) -> Option<&mut dyn Meter>;
+
+    /// 実行器の識別: 種類と、実行の結果を変えうる設定 (段の選び方とコードキャッシュの上限)。
+    /// 記録はこれを持ち、再生は同じ識別の実行器でだけ行う。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行器の種類 (翻訳する実行器は Wasm の実行器の型) と段の選び方とコードキャッシュの上限を書いた一行。計測器は含めない @test(a_translated_run_replays_only_with_the_same_executor)
+    fn identity(&self) -> String;
 }
 
 /// 計測器 `meter` を持つ実行器: 命令は `inner` が実行し、実行統括と実行器の枠を `meter` に伝える。
@@ -116,6 +124,10 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         Some(&mut self.meter)
     }
+
+    fn identity(&self) -> String {
+        self.inner.identity()
+    }
 }
 
 /// 参照実行器 ([`exec::run`])。
@@ -143,6 +155,10 @@ impl Executor for Reference {
 
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         None
+    }
+
+    fn identity(&self) -> String {
+        "reference".to_owned()
     }
 }
 
@@ -178,6 +194,11 @@ where
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         None
     }
+
+    fn identity(&self) -> String {
+        let (profile, limits) = self.setup();
+        format!("translator {} {profile:?} {limits:?}", core::any::type_name::<E>())
+    }
 }
 
 /// 借りた実行器も実行器である ([`super::run_with`] は呼び出し側の実行器を借りる)。
@@ -206,5 +227,9 @@ impl<E: Executor + ?Sized> Executor for &mut E {
 
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         (**self).meter()
+    }
+
+    fn identity(&self) -> String {
+        (**self).identity()
     }
 }

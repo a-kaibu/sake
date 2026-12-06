@@ -77,6 +77,10 @@ mod vmfail {
         fn meter(&mut self) -> Option<&mut dyn Meter> {
             None
         }
+
+        fn identity(&self) -> String {
+            format!("capped reference {}", self.cap)
+        }
     }
 
     /// 終わり方が終了コード 42 で、標準出力が実機と同じで、資源が残らない。

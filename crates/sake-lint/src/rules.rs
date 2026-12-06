@@ -268,14 +268,10 @@ pub const RULES: &[Rule] = &[
     },
     crate::link::RULE,
     crate::deadlines::RULE,
+    crate::outputs::RULE,
     crate::payload::RULE,
     crate::session::TESTS_RULE,
-    Rule {
-        id: "fast-path-observed",
-        about: "sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す",
-        check: crate::fast::fast_path_observed,
-        breaks: &[crate::fast::direct_unmap, crate::fast::unobserved_unmap],
-    },
+    crate::fast::OBSERVED_RULE,
     Rule {
         id: "fast-path-emitted",
         about: "ブロックは 1・2・4 バイトのアクセスを表で引き、書き込みは書き込みの側で照らし、実行器は遅い経路で答えた頁を表に載せる",

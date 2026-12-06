@@ -4,21 +4,25 @@
 //! 時刻も乱数もホストからしか受け取らない)。そこで、ホストとの全てのやり取り (要求と応答)
 //! を順に記録し ([`Recorder`])、記録だけを応答として同じ実行を繰り返す ([`Replayer`])。
 //! 再生は、ランタイムの要求が記録と一つでも違えば、その位置を [`Divergence`] として返す。
-//! 終わり方と命令の数も記録と比べる。
+//! 画面と音 (論理出力) は、順序・時刻・大きさと画素や PCM の SHA-256 ([`outputs`]) を記録し、再生で
+//! 実行の出力と比べる。終わり方と命令の数も記録と比べる。
 //!
 //! 記録は、形式の版、ランタイムの revision (sake の版、ビルドの識別、kome の revision)、実行ファイルの
-//! SHA-256、実行の設定 (命令の上限と kome の資源の上限)、やり取りの列、終わり方を持つ。
+//! SHA-256、実行器の識別 ([`Executor::identity`])、実行の設定 (命令の上限と kome の資源の上限)、やり取りの列、終わり方を持つ。
+//! 再生は記録と同じ識別の実行器で行う。
 //! テキストの形は [`text`] が定める。
 //!
 //! [`minimize`] は、記録の応答から作った台本のホスト ([`scripted`]) で実行し直し、時刻の
 //! 揺らぎ・遅れた通知・重複した通知・短い転送の続きを取り除いた、失敗の条件 ([`Keep`]:
 //! 同じ終わり方、または出力に含む並び) を保つ記録を作る。
 
+pub mod outputs;
 mod recorder;
 mod replayer;
 pub mod scripted;
 pub mod text;
 
+pub use outputs::{FrameKey, SoundKey};
 pub use recorder::Recorder;
 pub use replayer::Replayer;
 
@@ -27,10 +31,10 @@ use sha2::{Digest, Sha256};
 
 use crate::end::End;
 use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, OpenHow, Opened, StorageError, Stream, Transfer};
-use crate::run::{CodePage, Options, Outcome, Program, Reference, Speakers, run_program};
+use crate::run::{CodePage, Executor, Options, Outcome, Program, Speakers, run_program};
 
 /// 記録の形式の版。
-pub const FORMAT: &str = "sake-trace 2";
+pub const FORMAT: &str = "sake-trace 3";
 
 /// 依存している kome の revision。sake-lint の kome-pinned が、ワークスペースの指定と同じで
 /// あることを確かめる。
@@ -182,6 +186,10 @@ pub enum Event {
         /// 応答。
         result: Result<(), StorageError>,
     },
+    /// [`crate::host::Screen::frame`]。
+    Frame(FrameKey),
+    /// [`crate::host::Speaker::sound`]。
+    Sound(SoundKey),
 }
 
 /// 記録した実行の形。再生の前に、いまの実行と同じであることを確かめる。
@@ -191,6 +199,8 @@ pub struct Header {
     pub runtime: String,
     /// 実行ファイルの SHA-256。
     pub image: [u8; 32],
+    /// 実行器の識別 ([`Executor::identity`])。
+    pub executor: String,
     /// 命令の数の上限。
     pub step_limit: u64,
     /// kome の資源の上限 (`Debug` の形)。
@@ -202,14 +212,14 @@ pub struct Header {
 }
 
 impl Header {
-    /// `program` を `options` で実行する記録の形。
+    /// `program` を `executor` で `options` で実行する記録の形。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: ランタイムの revision、イメージの値、命令の上限、資源の上限、音の装置、コードページの記録の形 @test(any_recorded_run_replays_the_same)
+    /// - 後: ランタイムの revision、イメージの値、実行器の識別、命令の上限、資源の上限、音の装置、コードページの記録の形 @test(any_recorded_run_replays_the_same) @test(a_translated_run_replays_only_with_the_same_executor)
     #[must_use]
-    pub fn new(program: Program<'_>, options: Options) -> Header {
-        Header { runtime: runtime(), image: image_hash(program), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers, code_page: options.code_page }
+    pub fn new(program: Program<'_>, executor: &impl Executor, options: Options) -> Header {
+        Header { runtime: runtime(), image: image_hash(program), executor: executor.identity(), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers, code_page: options.code_page }
     }
 
     /// 記録した設定。kome の資源の上限は既定の値だけを記録から戻せる (それ以外は、再生する側が
@@ -346,6 +356,8 @@ pub enum ReplayError {
     Runtime(String),
     /// 記録した実行ファイルと違う。
     Image,
+    /// 記録した実行器 (この識別) と違う。
+    Executor(String),
     /// 記録した設定と違う。
     Options,
     /// ランタイムの要求が記録と食い違った。
@@ -368,34 +380,38 @@ pub enum ReplayError {
     },
 }
 
-/// `program` を `host` の上で `options` で実行し、やり取りを記録する。
+/// `program` を `host` の上で `executor` で `options` で実行し、やり取りと論理出力を記録する。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `program` を `host` の上で `options` で実行した結果と、そのやり取りの記録と、ホスト @test(any_recorded_run_replays_the_same)
-pub fn record<'p, H: Host>(host: H, program: impl Into<Program<'p>>, options: Options) -> (Outcome, Trace, H) {
+/// - 後: `program` を `host` の上で `executor` で `options` で実行した結果と、そのやり取りと論理出力の記録と、ホスト @test(any_recorded_run_replays_the_same) @test(a_translated_run_replays_only_with_the_same_executor)
+/// - 変える: executor
+pub fn record<'p, H: Host, X: Executor>(host: H, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> (Outcome, Trace, H) {
     let program = program.into();
     let mut recorder = Recorder::new(host);
-    let outcome = run_program(&mut recorder, &mut Reference, program, options);
+    let outcome = run_program(&mut recorder, &mut *executor, program, options);
     let (host, events) = recorder.into_parts();
-    let trace = Trace { header: Header::new(program, options), events, end: end_text(&outcome.end), steps: outcome.steps };
+    let trace = Trace { header: Header::new(program, executor, options), events, end: end_text(&outcome.end), steps: outcome.steps };
     (outcome, trace, host)
 }
 
-/// 記録した実行の形が、`program` を `options` で実行するいまの実行と同じか確かめる。
+/// 記録した実行の形が、`program` を `executor` で `options` で実行するいまの実行と同じか確かめる。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: ランタイム、イメージ、設定のどれかが記録と違えば、その違い
+/// - 拒む: ランタイム、イメージ、実行器、設定のどれかが記録と違えば、その違い
 /// - 後: 記録した実行の形が、いまの実行と同じ @test(another_image_or_setting_or_runtime_is_refused)
-/// - 失敗: 何も変えない @test(another_image_or_setting_or_runtime_is_refused)
-pub fn check<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options) -> Result<(), ReplayError> {
-    let now = Header::new(program.into(), options);
+/// - 失敗: 何も変えない @test(another_image_or_setting_or_runtime_is_refused) @test(a_translated_run_replays_only_with_the_same_executor)
+pub fn check<'p>(trace: &Trace, executor: &impl Executor, program: impl Into<Program<'p>>, options: Options) -> Result<(), ReplayError> {
+    let now = Header::new(program.into(), executor, options);
     if trace.header.runtime != now.runtime {
         return Err(ReplayError::Runtime(trace.header.runtime.clone()));
     }
     if trace.header.image != now.image {
         return Err(ReplayError::Image);
+    }
+    if trace.header.executor != now.executor {
+        return Err(ReplayError::Executor(trace.header.executor.clone()));
     }
     if trace.header != now {
         return Err(ReplayError::Options);
@@ -403,18 +419,19 @@ pub fn check<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Option
     Ok(())
 }
 
-/// 記録を `options` で再生する。記録と同じ要求・同じ終わり方・同じ命令の数なら、その結果を返す。
+/// 記録を `executor` で `options` で再生する。記録と同じ要求・論理出力・終わり方・命令の数なら、その結果を返す。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 形が違う、要求が記録から外れる、終わり方か命令の数が違えば、その違い
-/// - 後: 記録を再生した結果 (記録と同じ要求・終わり方・命令の数) @test(any_recorded_run_replays_the_same)
-/// - 失敗: 何も変えない @test(a_changed_answer_is_found)
-pub fn replay<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
+/// - 拒む: 形が違う、要求か論理出力が記録から外れる、終わり方か命令の数が違えば、その違い
+/// - 後: 記録を再生した結果 (記録と同じ要求・論理出力・終わり方・命令の数) @test(any_recorded_run_replays_the_same)
+/// - 変える: executor
+/// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_changed_answer_is_found) @test(a_changed_frame_or_sound_is_found)
+pub fn replay<'p, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
     let program = program.into();
-    check(trace, program, options)?;
+    check(trace, executor, program, options)?;
     let mut replayer = Replayer::new(trace.events.clone());
-    let outcome = run_program(&mut replayer, &mut Reference, program, options);
+    let outcome = run_program(&mut replayer, &mut *executor, program, options);
     replayer.finish().map_err(ReplayError::Diverged)?;
     let replayed = end_text(&outcome.end);
     if replayed != trace.end {
@@ -465,7 +482,7 @@ impl Keep {
     }
 }
 
-/// 記録を縮める。記録が再生でき、記録が `keep` を満たすことを確かめてから、
+/// 記録を `executor` で縮める。記録が再生でき、記録が `keep` を満たすことを確かめてから、
 /// [`scripted::Shape`] の順に台本のホストで実行し直し、`keep` を保つ最初の短い記録を返す。
 /// どれも保たなければ、元の記録を返す。
 ///
@@ -473,17 +490,18 @@ impl Keep {
 /// - 前: なし
 /// - 拒む: 再生できない、または記録が `keep` を満たさなければ、その理由
 /// - 後: 台本のホストの形を順に試し、台本を使い切って `keep` を保つ最初の短い記録。無ければ元の記録 @test(a_minimized_run_keeps_its_end)
-/// - 失敗: 何も変えない @test(a_removed_event_is_found)
+/// - 変える: executor
+/// - 失敗: 変えうる executor — 再生と縮める実行は実行器で実行する @test(a_removed_event_is_found)
 /// - 順序: `scripted::Shape::ALL` の順に試す @test(a_minimized_run_keeps_its_end)
-pub fn minimize<'p>(trace: &Trace, program: impl Into<Program<'p>>, options: Options, keep: &Keep) -> Result<Trace, ReplayError> {
+pub fn minimize<'p, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options, keep: &Keep) -> Result<Trace, ReplayError> {
     let program = program.into();
-    let outcome = replay(trace, program, options)?;
+    let outcome = replay(trace, executor, program, options)?;
     if !keep.holds(trace, &outcome, trace) {
         return Err(ReplayError::NotKept);
     }
     for shape in scripted::Shape::ALL {
         let script = scripted::Scripted::new(&trace.events, shape);
-        let (outcome, candidate, script) = record(script, program, options);
+        let (outcome, candidate, script) = record(script, executor, program, options);
         if script.missing().is_none() && keep.holds(trace, &outcome, &candidate) && candidate.events.len() < trace.events.len() {
             return Ok(candidate);
         }

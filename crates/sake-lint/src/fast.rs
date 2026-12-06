@@ -191,3 +191,11 @@ fn outside_run(repo: &mut Repo) {
 fn protected_idle(repo: &mut Repo) {
     repo.edit(MEM_RS, |text| text.replace(PROTECT_BY, "tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS), kome::Translator::Idle)"));
 }
+
+/// 規則: 対応・保護の変更は速い経路の表へ知らせる口を通す。
+pub(crate) const OBSERVED_RULE: crate::Rule = crate::Rule {
+    id: "fast-path-observed",
+    about: "sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す",
+    check: fast_path_observed,
+    breaks: &[direct_unmap, unobserved_unmap],
+};

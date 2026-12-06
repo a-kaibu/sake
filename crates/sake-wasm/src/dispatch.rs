@@ -410,6 +410,16 @@ impl<E, M> Translator<E, M> {
         Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, cold: BTreeMap::new(), stats, heads: None, coverage: None }
     }
 
+    /// 段の選び方と上限 (記録が実行器の識別として持つ)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 作ったときの段の選び方と上限 @test(sake::trace a_translated_run_replays_only_with_the_same_executor)
+    #[must_use]
+    pub const fn setup(&self) -> (TargetProfile, Limits) {
+        (self.profile, self.limits)
+    }
+
     /// どの命令をどの段が実行したかを記録する (その間はブロックをつながない)。
     ///
     /// # 契約
