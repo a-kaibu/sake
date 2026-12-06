@@ -87,6 +87,24 @@ jobs:
       - name: bench
         run: scripts/ci/bench.sh
 
+  trials:
+    # 実ゲームの体験版 (docs/trials.tsv) で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。
+    name: trials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: LLVM の道具
+        run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: trials
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: trials
+        run: scripts/ci/trials.sh
+
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。
     name: oracle

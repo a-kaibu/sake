@@ -12,7 +12,7 @@ use crate::report::Weight;
 /// 使い方。
 pub const HELP: &str = "使い方:
   sake-prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--bench] [--record <sake の記録>]
-  sake-prof replay <実行ファイル> <sake の記録> [-o <記録>] [計測の選択肢]
+  sake-prof replay <実行ファイル> <sake の記録> [-o <記録>] [計測の選択肢] [--cross]
   sake-prof top <記録> [--by <time|steps|bytes|allocs|calls>] [--kind <段|API|kome|ゲスト|入口|参照実行>] [-n <行>]
   sake-prof folded <記録> [--by <…>]
   sake-prof flame <記録> [-o <HTML>] [--title <題>]
@@ -90,6 +90,8 @@ pub enum Command {
         trace: PathBuf,
         /// 計測の仕方。
         measure: Measure,
+        /// 記録した実行器と違う実行器で再生する (参照実行器の記録を翻訳した実行で再生して、実行器どうしを比べる)。
+        cross: bool,
     },
     /// 一目で読む HTML のレポート。
     Report {
@@ -184,6 +186,7 @@ struct Flags {
     list: bool,
     refresh: bool,
     cache: Option<PathBuf>,
+    cross: bool,
 }
 
 /// 引数を読む。
@@ -257,6 +260,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
             "--record" => flags.record = Some(PathBuf::from(value("--record")?)),
             "--list" => flags.list = true,
             "--refresh" => flags.refresh = true,
+            "--cross" => flags.cross = true,
             "--cache" => flags.cache = Some(PathBuf::from(value("--cache")?)),
             other if other.starts_with('-') => return Err(format!("知らない選択肢: {other}")),
             _ => positional.push(PathBuf::from(arg)),
@@ -284,7 +288,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
     let (by, rows) = (flags.by.unwrap_or(Weight::Time), flags.rows.unwrap_or(DEFAULT_ROWS));
     let parsed = match command.as_str() {
         "run" => Command::Run { exe: next("実行ファイル")?, measure, root: flags.root, steps: flags.steps, code_page: flags.code_page, bench: flags.bench, record: flags.record },
-        "replay" => Command::Replay { exe: next("実行ファイル")?, trace: next("sake の記録")?, measure },
+        "replay" => Command::Replay { exe: next("実行ファイル")?, trace: next("sake の記録")?, measure, cross: flags.cross },
         "top" => Command::Top { profile: next("記録")?, by, kind: flags.kind, rows },
         "folded" => Command::Folded { profile: next("記録")?, by },
         "flame" => {
@@ -317,7 +321,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
 fn allowed(command: &str) -> Result<&'static [&'static str], String> {
     Ok(match command {
         "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--bench", "--record"],
-        "replay" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit"],
+        "replay" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--cross"],
         "top" => &["--by", "--kind", "-n"],
         "folded" => &["--by"],
         "flame" | "report" => &["-o", "--title"],

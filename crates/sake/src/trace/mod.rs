@@ -407,6 +407,15 @@ pub fn record<'p, H: Host, X: Executor>(host: H, executor: &mut X, program: impl
     (outcome, trace, host)
 }
 
+/// 記録した実行と、いまの実行の実行器の関係。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Executors {
+    /// 記録した実行器と同じ (再生)。
+    Same,
+    /// 記録した実行器と違う (実行器どうしを比べる)。
+    Other,
+}
+
 /// 記録した実行の形が、`program` を `executor` で `options` で実行するいまの実行と同じか確かめる。
 ///
 /// # 契約
@@ -415,17 +424,31 @@ pub fn record<'p, H: Host, X: Executor>(host: H, executor: &mut X, program: impl
 /// - 後: 記録した実行の形が、いまの実行と同じ @test(another_image_or_setting_or_runtime_is_refused)
 /// - 失敗: 何も変えない @test(another_image_or_setting_or_runtime_is_refused) @test(a_translated_run_replays_only_with_the_same_executor)
 pub fn check<'p>(trace: &Trace, executor: &impl Executor, program: impl Into<Program<'p>>, options: Options) -> Result<(), ReplayError> {
-    let now = Header::new(program.into(), executor, options);
+    shape(trace, executor, program.into(), options, Executors::Same)
+}
+
+/// 記録した実行の形を、いまの実行と比べる。実行器は `executors` の関係でなければならない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ランタイム、イメージが記録と違う、実行器が `executors` の関係でない、他の設定が違えば、その違い
+/// - 後: 記録した実行の形が、実行器の他はいまの実行と同じで、実行器は `executors` の関係 @test(another_image_or_setting_or_runtime_is_refused) @test(a_record_replays_on_the_other_executors)
+/// - 失敗: 何も変えない @test(a_translated_run_replays_only_with_the_same_executor) @test(a_record_replays_on_the_other_executors)
+fn shape(trace: &Trace, executor: &impl Executor, program: Program<'_>, options: Options, executors: Executors) -> Result<(), ReplayError> {
+    let now = Header::new(program, executor, options);
     if trace.header.runtime != now.runtime {
         return Err(ReplayError::Runtime(trace.header.runtime.clone()));
     }
     if trace.header.image != now.image {
         return Err(ReplayError::Image);
     }
-    if trace.header.executor != now.executor {
+    let same = trace.header.executor == now.executor;
+    if same != (executors == Executors::Same) {
         return Err(ReplayError::Executor(trace.header.executor.clone()));
     }
-    if trace.header != now {
+    // 全ての欄を分ける (欄を足すと、ここで比べ忘れずに型の誤りになる)。
+    let Header { runtime: _, image: _, executor: _, step_limit, limits, speakers, code_page } = &trace.header;
+    if (*step_limit, limits, *speakers, *code_page) != (now.step_limit, &now.limits, now.speakers, now.code_page) {
         return Err(ReplayError::Options);
     }
     Ok(())
@@ -441,7 +464,34 @@ pub fn check<'p>(trace: &Trace, executor: &impl Executor, program: impl Into<Pro
 /// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_changed_answer_is_found) @test(a_changed_frame_or_sound_is_found)
 pub fn replay<'p, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
     let program = program.into();
-    check(trace, executor, program, options)?;
+    shape(trace, executor, program, options, Executors::Same)?;
+    rerun(trace, executor, program, options)
+}
+
+/// 記録を、記録した実行器と違う `executor` で再生する (参照実行器の記録を翻訳した実行で再生して、実行器どうしが
+/// 同じ要求・論理出力 (画面と音の要約)・終わり方・命令の数になることを確かめる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 実行器が記録と同じ、他の形が違う、要求か論理出力が記録から外れる、終わり方か命令の数が違えば、その違い
+/// - 後: 記録を別の実行器で再生した結果 (記録と同じ要求・論理出力・終わり方・命令の数) @test(a_record_replays_on_the_other_executors)
+/// - 変える: executor
+/// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_record_replays_on_the_other_executors)
+pub fn cross_replay<'p, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
+    let program = program.into();
+    shape(trace, executor, program, options, Executors::Other)?;
+    rerun(trace, executor, program, options)
+}
+
+/// 形を確かめた記録を `executor` で再生する。
+///
+/// # 契約
+/// - 前: 記録の形を確かめた
+/// - 拒む: 要求か論理出力が記録から外れる、終わり方か命令の数が違えば、その違い
+/// - 後: 記録と同じ要求・論理出力・終わり方・命令の数の実行の結果 @test(any_recorded_run_replays_the_same) @test(a_record_replays_on_the_other_executors)
+/// - 変える: executor
+/// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_changed_answer_is_found)
+fn rerun<X: Executor>(trace: &Trace, executor: &mut X, program: Program<'_>, options: Options) -> Result<Outcome, ReplayError> {
     let mut replayer = Replayer::new(trace.events.clone());
     let outcome = run_program(&mut replayer, &mut *executor, program, options);
     replayer.finish().map_err(ReplayError::Diverged)?;

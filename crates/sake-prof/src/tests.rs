@@ -124,7 +124,11 @@ fn the_command_line_is_read_and_refused_with_reasons() {
     );
     assert_eq!(
         parse(args("replay game.exe t.trace --engine baseline --every 5")),
-        Ok(Command::Replay { exe: PathBuf::from("game.exe"), trace: PathBuf::from("t.trace"), measure: measure("sake.sakeprof", Engine::Baseline, core::num::NonZeroU64::new(5), None, DEFAULT_ARGS_LIMIT) })
+        Ok(Command::Replay { exe: PathBuf::from("game.exe"), trace: PathBuf::from("t.trace"), measure: measure("sake.sakeprof", Engine::Baseline, core::num::NonZeroU64::new(5), None, DEFAULT_ARGS_LIMIT), cross: false })
+    );
+    assert_eq!(
+        parse(args("replay game.exe t.trace --cross")),
+        Ok(Command::Replay { exe: PathBuf::from("game.exe"), trace: PathBuf::from("t.trace"), measure: measure("sake.sakeprof", Engine::Optimizing, core::num::NonZeroU64::new(crate::cli::DEFAULT_EVERY), None, DEFAULT_ARGS_LIMIT), cross: true })
     );
     assert_eq!(parse(args("report a.sakeprof --title t")), Ok(Command::Report { profile: PathBuf::from("a.sakeprof"), out: PathBuf::from("a.report.html"), title: Some("t".to_owned()) }));
     assert_eq!(parse(args("summary a")), Ok(Command::Summary { profile: PathBuf::from("a") }));

@@ -38,6 +38,7 @@ mod mixers;
 mod coinit;
 mod tickgrid;
 mod timecaps;
+mod trials;
 mod curdir;
 mod mutexes;
 mod wcflags;

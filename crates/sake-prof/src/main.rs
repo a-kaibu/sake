@@ -70,6 +70,8 @@ enum Drive<'t> {
     Run { host: NativeHost, options: Options, record: Option<&'t Path> },
     /// 記録を再生する。
     Replay { trace: &'t Trace, options: Options },
+    /// 記録を、記録した実行器と違う実行器で再生する。
+    Cross { trace: &'t Trace, options: Options },
 }
 
 impl Drive<'_> {
@@ -91,6 +93,7 @@ impl Drive<'_> {
                 Ok(outcome)
             }
             Drive::Replay { trace, options } => trace::replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録と違う: {error:?}"))),
+            Drive::Cross { trace, options } => trace::cross_replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録した実行器の実行と違う: {error:?}"))),
         }
     }
 }
@@ -207,10 +210,11 @@ fn execute(command: Command) -> Result<u8, String> {
             let options = Options { step_limit: steps.unwrap_or(defaults.step_limit), code_page: code_page.unwrap_or(defaults.code_page), ..defaults };
             failure(measured(&exe, &measure, Drive::Run { host, options, record: record.as_deref() }).map(|outcome| finish(&outcome, bench)))
         }
-        Command::Replay { exe, trace: path, measure } => {
+        Command::Replay { exe, trace: path, measure, cross } => {
             let recorded = read_trace(&path)?;
             let options = recorded.header.options().map_err(|error| format!("{}: {error:?}", path.display()))?;
-            failure(measured(&exe, &measure, Drive::Replay { trace: &recorded, options }).map(|outcome| {
+            let drive = if cross { Drive::Cross { trace: &recorded, options } } else { Drive::Replay { trace: &recorded, options } };
+            failure(measured(&exe, &measure, drive).map(|outcome| {
                 eprintln!("sake-prof: 記録と同じ実行 ({:?}、{} 命令、{} のやり取り)", outcome.end, outcome.steps, recorded.events.len());
                 0
             }))

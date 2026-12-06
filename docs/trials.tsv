@@ -1,0 +1,5 @@
+# 実行器どうしを比べる体験版 (scripts/ci/trials.sh)。https://a-kaibu.github.io/mirror/ の目録の SHA-256 の頭、
+# ゲストの既定の ANSI コードページ、命令の上限。参照実行器で記録し、その記録を baseline と最適化の段で再生して、
+# ホストとのやり取り・画面と音の要約・終わり方・命令の数が全て同じことを確かめる (trace::cross_replay)。
+# sha256	codepage	steps	about
+46663181b48b	932	400000000	NScripter (スタジオセピア 凌○家庭教師 体験版)
