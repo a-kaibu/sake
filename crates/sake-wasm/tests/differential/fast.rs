@@ -134,7 +134,7 @@ impl FastRam {
     }
 
     fn count(&mut self, len: usize) {
-        if matches!(len, 1 | 2 | 4) {
+        if fast_length(len) {
             self.words = self.words.checked_add(1).unwrap();
         }
     }
@@ -253,7 +253,7 @@ fn compare_counts(seed: u64, mut case: Case, space: u64, translator: &mut Jit, k
     let mut counted = sake_harness::Observed {
         bus: &mut ram,
         seen: |_, _, len: usize, _| {
-            if matches!(len, 1 | 2 | 4) {
+            if fast_length(len) {
                 reference_words = reference_words.checked_add(1).unwrap();
             }
         },
@@ -272,6 +272,12 @@ fn compare_counts(seed: u64, mut case: Case, space: u64, translator: &mut Jit, k
         return Err(format!("種 {seed} (最初の命令 {:?}): 参照 {expected:?} {cpu:?}、統括 {got:?} {got_cpu:?}、内容の一致 {}", case.first, got_ram.bytes == ram.bytes));
     }
     Ok(Counts { reference: reference_words, slow: words, stores })
+}
+
+/// ブロックが速い経路で引くアクセスの長さ (1・2・4 バイトと SSE の 8・16 バイト)。数える側は実装 (abi::fills) と
+/// 別に書く。
+fn fast_length(len: usize) -> bool {
+    matches!(len, 1 | 2 | 4 | 8 | 16)
 }
 
 /// baseline の統括。
@@ -315,6 +321,24 @@ fn baseline_blocks_with_the_fast_path_run_the_same() {
 #[test]
 fn optimized_blocks_with_the_fast_path_run_the_same() {
     assert_hits(sweep(0..1000, false, 2, eager));
+}
+
+/// SSE の命令の列 (広い読み書きは XMM の半分から直に書き、受け渡しの領域から直に読む) の最適化の段のブロックが、
+/// 表で当たったアクセスを領域へ直に読み書きしても参照実行器と等しい。
+#[test]
+fn sse_blocks_with_the_fast_path_run_the_same() {
+    let (mut reference, mut slow) = (0u64, 0u64);
+    for seed in 0..1500u64 {
+        let mut translator = eager();
+        let count = 1usize.checked_add(usize::try_from(seed % 10).unwrap()).unwrap();
+        let mut kept = None;
+        for _ in 0..2 {
+            let (r, s) = compare(seed, super::harness::sse_case(seed, count), seed.checked_add(1).unwrap(), &mut translator, &mut kept).unwrap();
+            reference = reference.checked_add(r).unwrap();
+            slow = slow.checked_add(s).unwrap();
+        }
+    }
+    assert_hits((reference, slow));
 }
 
 /// `code` を CODE に置いて実行量 `budget` で、`make` の統括の上で `rounds` 度比べる。参照実行器と統括の
@@ -376,6 +400,27 @@ fn a_loop_over_data_takes_the_fast_path() {
         assert_eq!(reference, 512);
         assert!(slow <= 4, "参照実行器の読み書き {reference} 回のうち、遅い経路へ {slow} 回");
     }
+}
+
+/// データの配列の 8 バイトを XMM へ読み、同じ頁の 2048 バイト先へ書く周 (256 周)。
+const SSE_COPY: [u8; 29] = [
+    0xBE, 0x00, 0x30, 0x00, 0x00, // mov esi, DATA
+    0xB9, 0x00, 0x01, 0x00, 0x00, // mov ecx, 256
+    0xF2, 0x0F, 0x10, 0x06, // movsd xmm0, [esi]
+    0xF2, 0x0F, 0x11, 0x86, 0x00, 0x08, 0x00, 0x00, // movsd [esi+2048], xmm0
+    0x83, 0xC6, 0x08, // add esi, 8
+    0x49, // dec ecx
+    0x75, 0xEE, // jnz (movsd xmm0, [esi])
+    0xF4, // hlt
+];
+
+/// 周の中の SSE の 8 バイトの読み書き (広い読み書き) も、最適化の段では頁ごとに最初の一回だけが遅い経路を通る
+/// (遅い経路で答えた 8・16 バイトのアクセスの頁も表に載る: abi::fills)。
+#[test]
+fn an_sse_loop_over_data_takes_the_fast_path() {
+    let (reference, slow) = program(&SSE_COPY, 4000, 2, eager);
+    assert_eq!(reference, 512);
+    assert!(slow <= 4, "参照実行器の読み書き {reference} 回のうち、遅い経路へ {slow} 回");
 }
 
 /// 1・2 バイトの読み書きも当たり、頁を跨ぐ 2 バイトのアクセスは遅い経路で正しく答える。

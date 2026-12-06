@@ -45,36 +45,51 @@ impl Tier<'_> {
                 self.exit_if(before, step, Code::Fault);
                 crate::fast::close(&mut self.code);
             }
+            // 受け渡しの領域から (組で直に読む XMM の書き込みだけが使うなら何も作らない)。
             Effect::LoadLane { of: _, lane } => {
+                if self.xmm.silent.get(usize::try_from(k).unwrap_or(usize::MAX)).copied().unwrap_or(false) {
+                    return;
+                }
                 self.konst(0);
                 self.op(Instruction::I32Load(at(abi::SCRATCH.saturating_add(u32::from(lane).saturating_mul(4)), 2)));
                 self.yielded(k);
             }
             Effect::StoreWide { addr, chunk } => {
                 let span = chunk.span();
-                let mut lanes = [0u32; 4];
-                for (slot, lane) in lanes.iter_mut().zip(chunk.lanes()) {
-                    *slot = local(self.block, *lane);
-                }
-                crate::fast::open(&mut self.code, crate::fast::Access::StoreWide(span, lanes), local(self.block, addr), self.entry, self.bases);
-                for (at_lane, lane) in (0u32..).zip(chunk.lanes()) {
-                    self.konst(0);
-                    self.value(*lane);
-                    self.op(Instruction::I32Store(at(abi::SCRATCH.saturating_add(at_lane.saturating_mul(4)), 2)));
+                // 値が XMM の半分の欄の組なら、半分の局所変数から 8 バイトずつ書く ([`super::xmm::Plan::store_halves`])。
+                let halves = self.xmm.store_halves.get(usize::try_from(k).unwrap_or(usize::MAX)).copied().flatten();
+                let wide = match halves {
+                    Some([low, high]) => crate::fast::Wide::Halves([self.half_local(low), self.half_local(high)]),
+                    None => {
+                        let mut lanes = [0u32; 4];
+                        for (slot, lane) in lanes.iter_mut().zip(chunk.lanes()) {
+                            *slot = local(self.block, *lane);
+                        }
+                        crate::fast::Wide::Lanes(lanes)
+                    }
+                };
+                crate::fast::open(&mut self.code, crate::fast::Access::StoreWide(span, wide), local(self.block, addr), self.entry, self.bases);
+                match halves {
+                    Some(halves) => {
+                        for (at, half) in (0..span.bytes()).step_by(8).zip(halves) {
+                            self.konst(0);
+                            self.op(Instruction::LocalGet(self.half_local(half)));
+                            self.op(Instruction::I64Store(crate::fast::at_scratch(at)));
+                        }
+                    }
+                    None => {
+                        for (at_lane, lane) in (0u32..).zip(chunk.lanes()) {
+                            self.konst(0);
+                            self.value(*lane);
+                            self.op(Instruction::I32Store(at(abi::SCRATCH.saturating_add(at_lane.saturating_mul(4)), 2)));
+                        }
+                    }
                 }
                 self.block_transfer(addr, span.bytes(), before, step, after);
                 crate::fast::close(&mut self.code);
             }
-            Effect::XmmLoad { xmm, lane } => {
-                self.konst(0);
-                self.op(Instruction::I32Load(at(abi::xmm_lane(xmm, lane), 2)));
-                self.yielded(k);
-            }
-            Effect::XmmStore { xmm, lane, value } => {
-                self.konst(0);
-                self.value(value);
-                self.op(Instruction::I32Store(at(abi::xmm_lane(xmm, lane), 2)));
-            }
+            Effect::XmmLoad { xmm, lane } => self.xmm_load(k, xmm, lane),
+            Effect::XmmStore { xmm, lane, value } => self.xmm_store(k, xmm, lane, value),
             Effect::Float(float) => self.float(k, float, before, step),
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
@@ -106,7 +121,7 @@ impl Tier<'_> {
     /// - 前: スタックの上に作用 `k` の値の i32 がある @caller
     /// - 後: 値 `Node::Load(k)` があればその局所変数へ置いて計算済みにし、無ければ捨てる命令を足す
     /// - 変える: self
-    fn yielded(&mut self, k: u32) {
+    pub(in crate::tier) fn yielded(&mut self, k: u32) {
         if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(k)) {
             self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
             if let Some(slot) = self.done.get_mut(at_node) {
@@ -140,3 +155,4 @@ impl Tier<'_> {
         self.exit_if(Some(after), step.saturating_add(1), Code::Next);
     }
 }
+
