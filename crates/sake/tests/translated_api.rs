@@ -462,4 +462,10 @@ mod translated_api {
     fn the_wndthread_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::WNDTHREAD, sake_testkit::WNDTHREAD_EXIT, sake_testkit::WNDTHREAD_GOLDEN, CodePage::Western);
     }
+
+    /// FILETIME と DOS の日時 (1252 の設定)
+    #[test]
+    fn the_dostime_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DOSTIME, sake_testkit::DOSTIME_EXIT, sake_testkit::DOSTIME_GOLDEN, CodePage::Western);
+    }
 }

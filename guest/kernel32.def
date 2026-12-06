@@ -136,3 +136,5 @@ FindNextFileA@8
 FindClose@4
 GetFileAttributesW@4
 CreateFileW@28
+FileTimeToDosDateTime@12
+DosDateTimeToFileTime@12

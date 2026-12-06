@@ -349,6 +349,8 @@ sake::dll dll::any_working_host_matches_windows
 sake::dll dll::exports_are_read_by_name_ordinal_and_forward
 sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
+sake::dostime dostime::any_working_host_matches_windows
+sake::dostime dostime::the_default_host_matches_windows
 sake::dynamic dynamic::any_working_host_matches_windows
 sake::dynamic dynamic::the_default_host_matches_windows
 sake::environ environ::any_working_host_matches_windows
@@ -674,6 +676,7 @@ sake::translated_api translated_api::the_cursor_scenario_translated_matches_wind
 sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devbitmap_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devcaps_scenario_translated_matches_windows
+sake::translated_api translated_api::the_dostime_scenario_translated_matches_windows
 sake::translated_api translated_api::the_dynamic_scenario_translated_matches_windows
 sake::translated_api translated_api::the_envw_scenario_translated_matches_windows
 sake::translated_api translated_api::the_findfile_scenario_translated_matches_windows

@@ -3285,3 +3285,11 @@ args = 7
 contract = "CreateFileA と同じ (名前は UTF-16)。"
 unsupported = ["セキュリティ属性の指定", "テンプレートのファイル", "FILE_ATTRIBUTE_NORMAL 以外の属性とフラグ", "GENERIC_READ と GENERIC_WRITE 以外のアクセス", "FILE_SHARE_* 以外の共有の指定", "GENERIC_WRITE の無い TRUNCATE_EXISTING", "NULL の名前", "MAX_PATH を超える名前", "対にならないサロゲート", "UNC とデバイスの名前空間", "C: 以外のドライブ", "名前の中のコロン (ストリーム)", "点または空白で終わる名前", "DOS のデバイスの名前"]
 verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir"]
+
+[[api]]
+module = "user32"
+name = "GetWindowThreadProcessId"
+args = 2
+contract = "ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない。"
+unsupported = ["無いウィンドウ", "書けないプロセスの番号の出力"]
+verified = ["wndthread.golden: own, own.null_process, other"]

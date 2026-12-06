@@ -1024,3 +1024,9 @@ pub const WNDTHREAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wndthread
 pub const WNDTHREAD_GOLDEN: &[u8] = include_bytes!("../../../guest/wndthread.golden");
 /// `guest/wndthread.c` の終了コード。
 pub const WNDTHREAD_EXIT: u32 = 42;
+/// FILETIME と DOS の日時 (FileTimeToDosDateTime・DosDateTimeToFileTime) の縦断シナリオのゲスト (`guest/dostime.c`)。
+pub const DOSTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dostime.exe"));
+/// `guest/dostime.c` を Windows 実機で動かしたときの標準出力。
+pub const DOSTIME_GOLDEN: &[u8] = include_bytes!("../../../guest/dostime.golden");
+/// `guest/dostime.c` の終了コード。
+pub const DOSTIME_EXIT: u32 = 42;

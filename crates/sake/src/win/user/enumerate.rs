@@ -1,4 +1,4 @@
-//! 最上位のウィンドウの列挙 (user32 の `EnumWindows`)。
+//! 最上位のウィンドウの列挙 (user32 の `EnumWindows`) と、ウィンドウの持ち主 (`GetWindowThreadProcessId`)。
 //!
 //! Windows 実機 (guest/krkrmisc.golden、隠れた三つのポップアップ) で測った規則:
 //! - 呼び返しを (ウィンドウ、データ) で、新しく作ったウィンドウから順 (Z 順) に呼ぶ。
@@ -12,13 +12,15 @@ use kome::ThreadId;
 
 use super::{Hwnd, Life};
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 最上位のウィンドウの列挙の関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!("user32", "EnumWindows", enum_windows, 2),
+    api!("user32", "GetWindowThreadProcessId", get_window_thread_process_id, 2),
 ];
 
 const API: &str = "EnumWindows";
@@ -87,4 +89,22 @@ pub(crate) fn returned(win: &mut Windows, thread: ThreadId, result: u32) -> Resu
         return Ok(Reply::Return(FALSE));
     }
     next(win, thread, enumeration)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 無いウィンドウ、書けないプロセスの番号の出力は `Unsupported`
+/// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない @test(sake::wndthread wndthread::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_window_thread_process_id(win: &mut Windows, env: &mut Env<'_>, _: At, [hwnd, process]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetWindowThreadProcessId";
+    let Some(window) = win.user.windows.get(&Hwnd(hwnd)) else {
+        return Err(unsupported(API, "無いウィンドウ"));
+    };
+    let id = win.threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
+    if process != 0 && env.mem(win.process, |mem| mem.write_u32(Va::new(process), crate::win::PROCESS_ID))?.is_err() {
+        return Err(unsupported(API, "書けないプロセスの番号の出力"));
+    }
+    Ok(Reply::Return(id))
 }
