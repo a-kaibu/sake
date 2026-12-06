@@ -19,7 +19,7 @@ moveable.grow=0x00000001 error=0x000004d2
 moveable.grow.size=0x00001388 error=0x000004d2
 moveable.grow.kept=0x00000064
 moveable.grow.zeroed=0x00000001
-moveable.discard_locked=0x00000000 error=0x00000057
+moveable.discard_locked=0x00000000 error=0x000004d2
 moveable.discard=0x00000001 error=0x000004d2
 moveable.discarded_entry=0x0000000b
 moveable.discarded_pointer=0x00000000

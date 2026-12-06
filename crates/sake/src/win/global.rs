@@ -267,7 +267,7 @@ fn alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, flags: u3
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`target`] の拒む手、組の扱わない旗、固定のブロックを動かせるブロックにする MODIFY、固定のブロックを 0 バイトにする、動かせる印の無い 0 バイトへの伸縮なら `End`
-/// - 後: MODIFY は動かせるブロックの捨てられる印だけを変えて手を返す (固定のブロックは何も変えない)。固定のブロックは伸縮した指し先 (MOVEABLE なら動かしてよい)。動かせるブロックは、0 バイトなら鍵が無ければ中身を捨て (鍵があれば ERROR_INVALID_PARAMETER で NULL)、捨てたブロックには新しい中身を置き、他は中身を伸縮して (鍵があれば MOVEABLE のときだけ動かしてよい) 手を返す。ZEROINIT なら伸びた所は 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
+/// - 後: MODIFY は動かせるブロックの捨てられる印だけを変えて手を返す (固定のブロックは何も変えない)。固定のブロックは伸縮した指し先 (MOVEABLE なら動かしてよい)。動かせるブロックは、0 バイトなら鍵が無ければ中身を捨て (鍵があれば最後のエラーを変えずに NULL)、捨てたブロックには新しい中身を置き、他は中身を伸縮して (鍵があれば MOVEABLE のときだけ動かしてよい) 手を返す。ZEROINIT なら伸びた所は 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
 /// - 変える: env, win.heap, win.allocations, win.globals
 /// - 失敗: 変えうる env, win.heap, win.allocations, win.globals — 中身を写すか項目を書く途中で止まる
 fn re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32, bytes: u32, flags: u32) -> Result<Reply, End> {
@@ -302,7 +302,8 @@ fn re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle
                 return Err(unsupported(api, "動かせる印の無い 0 バイトへの伸縮"));
             }
             if block.locks != 0 {
-                return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+                // 最後のエラーは変えない (guest/globalmem.golden の moveable.discard_locked)。
+                return Ok(Reply::Return(0));
             }
             if let Some(data) = block.data {
                 win.globals.owners.remove(&data);

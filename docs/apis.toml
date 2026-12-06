@@ -182,7 +182,7 @@ verified = ["globalmem.golden: moveable.alloc, moveable.handle_mod8, moveable.en
 module = "kernel32"
 name = "GlobalReAlloc"
 args = 3
-contract = "GMEM_MODIFY は動かせるブロックの捨てられる印だけを変える (固定のブロックは何もせず手を返す)。固定のブロックはその場で伸縮し、GMEM_MOVEABLE なら動かしてよい。動かせるブロックは 0 バイトで中身を捨て (鍵があれば ERROR_INVALID_PARAMETER で NULL)、捨てたブロックには新しい中身を置き、鍵が無いか GMEM_MOVEABLE なら中身を動かしてよい。GMEM_ZEROINIT は伸びた所を 0 に。"
+contract = "GMEM_MODIFY は動かせるブロックの捨てられる印だけを変える (固定のブロックは何もせず手を返す)。固定のブロックはその場で伸縮し、GMEM_MOVEABLE なら動かしてよい。動かせるブロックは 0 バイトで中身を捨て (鍵があれば最後のエラーを変えずに NULL)、捨てたブロックには新しい中身を置き、鍵が無いか GMEM_MOVEABLE なら中身を動かしてよい。GMEM_ZEROINIT は伸びた所を 0 に。"
 unsupported = ["動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗", "動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手", "固定のブロックを動かせるブロックにする MODIFY", "固定のブロックを 0 バイトにする", "動かせる印の無い 0 バイトへの伸縮"]
 verified = ["globalmem.golden: moveable.grow, moveable.grow.kept, moveable.grow.zeroed, moveable.discard_locked, moveable.discard, moveable.revive, discardable.modify_off, discardable.modify_on, fixed.modify, fixed.shrink, fixed.grow, fixed.grow_kept, fixed.grow_zeroed"]
 
@@ -302,7 +302,7 @@ verified = ["globalmem.golden: local.fixed.free, local.moveable.free, local.disc
 module = "kernel32"
 name = "VirtualQuery"
 args = 3
-contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x80000000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。"
+contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x7FFF1000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。"
 unsupported = [
     "ヒープの区画の中のアドレス",
     "環境の写しの中のアドレス",

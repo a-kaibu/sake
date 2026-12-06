@@ -149,7 +149,14 @@ static void values(void) {
     query("query.dword", key, "number", 64);
     query("query.binary", key, "bytes", 64);
     query("query.size_only", key, "name", 0xFFFFu);
+    query("query.size_only_open", key, "open", 0xFFFFu);
     query("query.small", key, "name", 3);
+    query("query.exact", key, "name", 6);
+    query("query.between", key, "name", 8);
+    query("query.wide", key, "name", 12);
+    query("query.open_exact", key, "open", 4);
+    query("query.open_wide", key, "open", 6);
+    query("query.dword_small", key, "number", 3);
     query("query.missing", key, "missing", 64);
     query("query.default", key, NULL, 64);
     query("query.case", key, "NAME", 64);
@@ -158,6 +165,21 @@ static void values(void) {
     query("query.deleted", key, "name", 64);
     SetLastError(MARK);
     result("delete.value.missing", RegDeleteValueA(key, "name"));
+    list("user.software.created", HKEY_CURRENT_USER, "Software");
+    {
+        HKEY parent;
+        char text[8];
+        DWORD len = 4;
+        RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\sake-registry-test", 0, KEY_READ, &parent);
+        SetLastError(MARK);
+        result("enum.small", RegEnumKeyExA(parent, 0, text, &len, NULL, NULL, NULL, NULL));
+        line("enum.small.len", len);
+        len = 6;
+        SetLastError(MARK);
+        result("enum.exact", RegEnumKeyExA(parent, 0, text, &len, NULL, NULL, NULL, NULL));
+        line("enum.exact.len", len);
+        RegCloseKey(parent);
+    }
     SetLastError(MARK);
     result("open.created", RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\SAKE-REGISTRY-TEST\\Inner", 0, KEY_READ, &again));
     query("open.created.value", again, "number", 64);

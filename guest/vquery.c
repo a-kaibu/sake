@@ -150,6 +150,9 @@ static void edges(void) {
     query_at_least("free.zero", 0, 0, 0x10000);
     query_at_least("free.low", 0x1234, 0, 0xF000);
     query("outside.top", 0x7FFF0000u, 0);
+    query("outside.top_page_end", 0x7FFF0FFFu, 0);
+    query("outside.top_second_page", 0x7FFF1000u, 0);
+    query("outside.top_middle", 0x7FFF8000u, 0);
     query("outside.top_last", 0x7FFFFFFFu, 0);
     query("outside.kernel", 0x80000000u, 0);
     query("outside.kernel_last", 0xFFFEFFFFu, 0);

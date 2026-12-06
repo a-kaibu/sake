@@ -52,13 +52,14 @@ const PAGE_EXECUTE_WRITECOPY: u32 = 0x80;
 /// その上の 64 KiB は VirtualQuery が ERROR_INVALID_PARAMETER で断る (guest/vquery.golden の outside.top)。
 const USER_LIMIT: u32 = 0x7FFE_FFFF;
 /// 64 ビットの Windows (WOW64) が大きなアドレスを使わない 32 ビットのプロセスのために予約する上の半分の
-/// 確保の先頭。VirtualQuery は 0x8000_0000 から [`HIGH_END`] の前までを、この先頭の予約だけの確保
+/// 確保の先頭。VirtualQuery は [`HIGH_FIRST`] から [`HIGH_END`] の前までを、この先頭の予約だけの確保
 /// (確保の時の権限 PAGE_READONLY、MEM_PRIVATE) と答える (guest/vquery.golden の outside.kernel)。
 const HIGH_RESERVE: u32 = 0x7FFF_0000;
 /// 上の半分の予約の終わり (含まない)。ここからは ERROR_INVALID_PARAMETER (guest/vquery.golden の outside.last)。
 const HIGH_END: u32 = 0xFFFF_0000;
-/// 上の半分の予約のうち、VirtualQuery が答える最初のアドレス。
-const HIGH_FIRST: u32 = 0x8000_0000;
+/// 上の半分の予約のうち、VirtualQuery が答える最初のアドレス (予約の最初のページは
+/// ERROR_INVALID_PARAMETER。guest/vquery.golden の outside.top と outside.top_second_page)。
+const HIGH_FIRST: u32 = 0x7FFF_1000;
 
 const API_ALLOC: &str = "VirtualAlloc";
 const API_FREE: &str = "VirtualFree";
@@ -436,7 +437,7 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: Windows と形の違う確保 (ヒープなど)、イメージの書き込めるページ、sake の境界の入口や
     ///   システムの範囲、または並びを読めなければ `End`
-    /// - 後: 0x8000_0000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
+    /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
     ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::vquery vquery::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::vquery vquery::any_working_host_matches_windows)
     pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
