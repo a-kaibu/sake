@@ -1670,9 +1670,9 @@ verified = ["curdir.golden: get.full, get.query, get.short, get.short.untouched,
 module = "kernel32"
 name = "GetWindowsDirectoryA"
 args = 2
-contract = "C:\\Windows (CI の Windows 実機と同じ、終わりに区切りを付けない) を書く。名前と終わりの 0 が入れ物に収まれば書いて名前の長さを返し、収まらなければ (大きさ 0 と NULL も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
+contract = "C:\\Windows (CI の Windows 実機と同じ、終わりに区切りを付けない) を書く。名前と終わりの 0 が入れ物に収まれば書いて名前の長さを返し、収まらなければ (大きさ 0 と NULL も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。C:\\Windows と C:\\Windows\\Temp は起動のときから記憶域にある (無ければ作る)。"
 unsupported = ["NULL の入れ物と 0 でない大きさ"]
-verified = ["windir.golden: full, full.length_matches, full.text, query, short, short.untouched, one, one.untouched, exact, exact.text"]
+verified = ["windir.golden: full, full.length_matches, full.text, query, short, short.untouched, one, one.untouched, exact, exact.text, attr.windir, attr.temp, attr.temp.slash"]
 
 [[api]]
 module = "kernel32"

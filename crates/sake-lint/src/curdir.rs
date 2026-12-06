@@ -107,3 +107,63 @@ pub(crate) const RULE: Rule = Rule {
     check: current_dir,
     breaks: &[from_root, moved_elsewhere],
 };
+
+/// Windows を作る所。
+const WIN_MOD: &str = "crates/sake/src/win/mod.rs";
+/// 起動で C: のディレクトリを作る呼び出し。
+const SYSTEM_CALL: &str = "folders::system_directories(env)?;";
+
+/// 起動 (`Windows::start`) が、Windows 実機に常にある C:\Windows と C:\Windows\Temp を記憶域に作る。
+///
+/// 前の sake は GetWindowsDirectoryA の名前のディレクトリを記憶域に持たず、NScripter が一時のディレクトリを
+/// 作れるまで待ち続けた (guest/windir.golden の attr.*)。
+pub fn system_dirs(repo: &Repo, report: &mut Report) {
+    let text = repo.text(WIN_MOD);
+    let start = text.split("    pub fn start(").nth(1).and_then(|rest| rest.split("\n    }\n").next()).unwrap_or("");
+    if !start.contains(SYSTEM_CALL) {
+        report.add(WIN_MOD, 1, format!("Windows::start が {SYSTEM_CALL} を呼んでいない (Windows のディレクトリと一時のディレクトリが記憶域に無い)"));
+    }
+}
+
+/// 自己試験: 前の sake のように、起動で C:\Windows を作らない。
+pub(crate) fn no_system_dirs(repo: &mut Repo) {
+    repo.edit(WIN_MOD, |text| text.replacen(&format!("        {SYSTEM_CALL}\n"), "", 1));
+}
+
+/// 規則 (起動の C: のディレクトリ)。
+pub(crate) const SYSTEM_RULE: Rule = Rule {
+    id: "system-dirs",
+    about: "起動は Windows 実機に常にある C:\\Windows と C:\\Windows\\Temp を記憶域に作る (folders::system_directories)",
+    check: system_dirs,
+    breaks: &[no_system_dirs],
+};
+
+/// 実ホスト。
+const NATIVE: &str = "crates/sake/src/host/native.rs";
+/// 空の根を現在のディレクトリにする行。
+const EMPTY_ROOT: &str = "let root = if root.as_os_str().is_empty() { PathBuf::from(\".\") } else { root };";
+
+/// `NativeHost::new` は空の根 (名前だけの実行ファイルの `Path::parent`) を現在のディレクトリにする。
+///
+/// 前の sake は空の道筋を根にし、起動で C:\Windows を作るときに記憶域を読めずに止まった
+/// (`sake run 名前.exe`)。試験 `sake::native_host native_host::an_empty_root_is_the_current_directory`。
+pub fn empty_root(repo: &Repo, report: &mut Report) {
+    let text = repo.text(NATIVE);
+    let new = text.split("    pub fn new(root: PathBuf) -> NativeHost {\n").nth(1).and_then(|rest| rest.split("\n    }\n").next()).unwrap_or("");
+    if !new.contains(EMPTY_ROOT) {
+        report.add(NATIVE, 1, "NativeHost::new が空の根を現在のディレクトリ (.) にしていない");
+    }
+}
+
+/// 自己試験: 前の sake のように、空の根をそのまま使う。
+pub(crate) fn empty_root_kept(repo: &mut Repo) {
+    repo.edit(NATIVE, |text| text.replacen(&format!("        {EMPTY_ROOT}\n"), "", 1));
+}
+
+/// 規則 (空の根)。
+pub(crate) const EMPTY_ROOT_RULE: Rule = Rule {
+    id: "native-empty-root",
+    about: "NativeHost::new は空の根 (名前だけの実行ファイルの親) を現在のディレクトリにする",
+    check: empty_root,
+    breaks: &[empty_root_kept],
+};

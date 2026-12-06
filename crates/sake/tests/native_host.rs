@@ -89,6 +89,16 @@ mod native_host {
         assert!(host.now().nanos() >= before.nanos().saturating_add(1_000_000), "眠った分だけ時刻が進む");
         assert_eq!(millis(3).nanos(), 3_000_000);
     }
+    /// 空の根は現在のディレクトリ (cargo の試験はクレートのディレクトリで走るので Cargo.toml を開ける)。名前だけの
+    /// 実行ファイルの `Path::parent` は空の道筋で、前の sake は起動で記憶域を読めずに止まった。
+    #[test]
+    fn an_empty_root_is_the_current_directory() {
+        let mut host = NativeHost::new(std::path::PathBuf::new());
+        let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };
+        let opened = host.open(&HostPath::new(vec!["Cargo.toml".to_owned()]), how);
+        assert!(matches!(opened, Ok(opened) if opened.existed && opened.len > 0), "{opened:?}");
+    }
+
     /// 要求が無ければ、終端を待つ口は限りまで眠る (要求は受けた時点で終端するので、他に待つものは無い)。
     #[test]
     fn a_native_wait_without_requests_sleeps_until_the_limit() {

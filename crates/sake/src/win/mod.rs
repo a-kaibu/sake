@@ -522,6 +522,7 @@ impl Windows {
         win.peb = peb;
 
         win.place_process_text(env, program)?.map_err(End::Limit)?;
+        folders::system_directories(env)?;
 
         let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
         for (slot, object) in win.std_handles.iter_mut().zip(streams) {

@@ -463,6 +463,7 @@ sake::namedmutex namedmutex::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
 sake::native the_command_runs_headless_like_windows
 sake::native_host native_host::a_native_wait_without_requests_sleeps_until_the_limit
+sake::native_host native_host::an_empty_root_is_the_current_directory
 sake::native_host native_host::directory_changes_agree_between_the_native_and_fake_hosts
 sake::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
 sake::native_host native_host::opening_follows_the_create_rules

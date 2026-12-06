@@ -27,8 +27,34 @@ pub static APIS: [Api; 8] = [
     api!("kernel32", "GetWindowsDirectoryA", get_windows_directory_a, 2),
 ];
 
-/// Windows のディレクトリ (CI の Windows 実機と同じ、guest/windir.golden)。
-const WINDOWS_DIR: &[u8] = b"C:\\Windows";
+/// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
+const WINDOWS: &str = "Windows";
+/// Windows のディレクトリの下の一時のディレクトリの名前。
+const TEMP: &str = "Temp";
+
+/// 起動のときに C: にあるディレクトリ (記憶域の根からの部分): Windows のディレクトリと、その下の一時の
+/// ディレクトリ (Windows 実機には常にある。guest/windir.golden の attr.*)。NScripter は Windows の
+/// ディレクトリに "\\temp\\" を足した所に一時のディレクトリを作り、作れるまで待ち続ける。
+const SYSTEM_DIRS: [&[&str]; 2] = [&[WINDOWS], &[WINDOWS, TEMP]];
+
+/// Windows のディレクトリと一時のディレクトリを、無ければ記憶域に作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 既にある以外の記憶域の失敗なら `End`
+/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` がある (同じ名前のファイルがあればそのまま) @test(sake::windir windir::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 途中まで作って止まる
+pub(super) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
+    for parts in SYSTEM_DIRS {
+        let path = HostPath::new(parts.iter().map(|part| (*part).to_owned()).collect());
+        match env.host.change(&path, Change::CreateDirectory) {
+            Ok(()) | Err(StorageError::AlreadyExists) => {}
+            Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
+        }
+    }
+    Ok(())
+}
 
 /// ディレクトリの属性。
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
@@ -313,7 +339,12 @@ fn get_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [size, 
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_windows_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [buffer, size]: [u32; 2]) -> Result<Reply, End> {
-    write_directory(win, env, at, "GetWindowsDirectoryA", Out { buffer, size }, WINDOWS_DIR)
+    const API: &str = "GetWindowsDirectoryA";
+    let name = current_name(&HostPath::new(vec![WINDOWS.to_owned()]), win.code_page).map_err(|error| match error {
+        PathError::Unsupported(case) => unsupported(API, case),
+        PathError::Guest(_) => state("Windows のディレクトリの名前の誤り"),
+    })?;
+    write_directory(win, env, at, API, Out { buffer, size }, &name)
 }
 
 /// 現在のディレクトリを移る。

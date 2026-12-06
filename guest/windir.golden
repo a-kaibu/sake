@@ -9,4 +9,7 @@ one=0x0000000b error=0x000004d2
 one.untouched=0x00000001
 exact=0x0000000a error=0x000004d2
 exact.text=C:\Windows
+attr.windir=0x00000010 error=0x000004d2
+attr.temp=0x00000010 error=0x000004d2
+attr.temp.slash=0x00000010 error=0x000004d2
 windir: exit
