@@ -11,6 +11,7 @@ mod memstatus;
 mod fileversion;
 mod special;
 mod find;
+mod open;
 pub mod atoms;
 pub mod callback;
 pub mod codepage;

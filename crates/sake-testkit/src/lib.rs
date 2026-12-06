@@ -1012,3 +1012,15 @@ pub const KRKRMISC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrmisc.e
 pub const KRKRMISC_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrmisc.golden");
 /// `guest/krkrmisc.c` の終了コード。
 pub const KRKRMISC_EXIT: u32 = 42;
+/// W 版のファイルの関数 (GetFileAttributesW・CreateFileW) の縦断シナリオのゲスト (`guest/widefiles.c`)。
+pub const WIDEFILES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/widefiles.exe"));
+/// `guest/widefiles.c` を Windows 実機で動かしたときの標準出力。
+pub const WIDEFILES_GOLDEN: &[u8] = include_bytes!("../../../guest/widefiles.golden");
+/// `guest/widefiles.c` の終了コード。
+pub const WIDEFILES_EXIT: u32 = 42;
+/// ウィンドウの持ち主のスレッドとプロセス (GetWindowThreadProcessId) の縦断シナリオのゲスト (`guest/wndthread.c`)。
+pub const WNDTHREAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wndthread.exe"));
+/// `guest/wndthread.c` を Windows 実機で動かしたときの標準出力。
+pub const WNDTHREAD_GOLDEN: &[u8] = include_bytes!("../../../guest/wndthread.golden");
+/// `guest/wndthread.c` の終了コード。
+pub const WNDTHREAD_EXIT: u32 = 42;

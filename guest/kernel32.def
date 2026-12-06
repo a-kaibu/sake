@@ -134,3 +134,5 @@ CompareStringA@24
 FindFirstFileA@8
 FindNextFileA@8
 FindClose@4
+GetFileAttributesW@4
+CreateFileW@28

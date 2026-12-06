@@ -11,12 +11,10 @@ use kome::{
 
 use super::error::{INFINITE, INVALID_HANDLE_VALUE, STILL_ACTIVE, WAIT_FAILED, WinError};
 use super::handles::{Handle, Object};
-use super::folders::{Named, read_path};
 use super::{Direction, Env, Outgoing, Pending, Reply, Windows, access_violation, state};
 use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::{Create, OpenHow, StorageError, Transfer};
-use crate::svc::files::Share;
+use crate::host::Transfer;
 use sake_cpu::exec::Access;
 
 /// 引数の数の上限。
@@ -78,11 +76,10 @@ macro_rules! api {
 pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 18] = [
+pub static APIS: [Api; 17] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
-    api!("kernel32", "CreateFileA", create_file_a, 7),
     api!("kernel32", "VirtualAlloc", virtual_alloc, 4),
     api!("kernel32", "VirtualFree", virtual_free, 3),
     api!("kernel32", "VirtualQuery", virtual_query, 3),
@@ -100,7 +97,7 @@ pub static APIS: [Api; 18] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 66] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS, &super::atoms::APIS, &super::user::spi::APIS, &super::user::atoms::APIS, &super::user::monitors::APIS, &super::ctype::APIS, &super::gdi::font::APIS, &super::user::accel::APIS, &super::user::menu::APIS, &super::ole32::APIS, &super::codepage::bytemap::APIS, &super::user::menus::APIS, &super::affinity::APIS, &super::interlocked::APIS, &super::memstatus::APIS, &super::codepage::compare::APIS, &super::fileversion::APIS, &super::special::APIS, &super::user::enumerate::APIS, &super::find::APIS];
+pub static TABLES: [&[Api]; 67] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS, &super::atoms::APIS, &super::user::spi::APIS, &super::user::atoms::APIS, &super::user::monitors::APIS, &super::ctype::APIS, &super::gdi::font::APIS, &super::user::accel::APIS, &super::user::menu::APIS, &super::ole32::APIS, &super::codepage::bytemap::APIS, &super::user::menus::APIS, &super::affinity::APIS, &super::interlocked::APIS, &super::memstatus::APIS, &super::codepage::compare::APIS, &super::fileversion::APIS, &super::special::APIS, &super::user::enumerate::APIS, &super::find::APIS, &super::open::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -183,17 +180,6 @@ const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;
 const STD_OUTPUT_HANDLE: u32 = 0xFFFF_FFF5;
 const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
 
-const GENERIC_READ: u32 = 0x8000_0000;
-const GENERIC_WRITE: u32 = 0x4000_0000;
-const FILE_SHARE_READ: u32 = 0x1;
-const FILE_SHARE_WRITE: u32 = 0x2;
-const FILE_SHARE_DELETE: u32 = 0x4;
-const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
-const CREATE_NEW: u32 = 1;
-const CREATE_ALWAYS: u32 = 2;
-const OPEN_EXISTING: u32 = 3;
-const OPEN_ALWAYS: u32 = 4;
-const TRUNCATE_EXISTING: u32 = 5;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
 ///
@@ -331,93 +317,6 @@ fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, leng
         return win.fail(env, at.thread, WinError::NOACCESS, 0);
     }
     Ok(Reply::Return(super::vm::BasicInfo::LEN))
-}
-
-/// 開き方の指定 (`dwCreationDisposition`) を記憶域の開き方にする。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING 以外なら `None` @test(every_disposition_has_one_meaning)
-/// - 後: 記憶域の作り方と切り詰めるか @test(every_disposition_has_one_meaning)
-fn disposition(value: u32) -> Option<(Create, bool)> {
-    match value {
-        CREATE_NEW => Some((Create::New, false)),
-        CREATE_ALWAYS => Some((Create::IfMissing, true)),
-        OPEN_EXISTING => Some((Create::Never, false)),
-        OPEN_ALWAYS => Some((Create::IfMissing, false)),
-        TRUNCATE_EXISTING => Some((Create::Never, true)),
-        _ => None,
-    }
-}
-
-/// # 契約
-/// - 前: なし
-/// - 拒む: セキュリティ属性、テンプレート、FILE_ATTRIBUTE_NORMAL 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、NULL の名前、MAX_PATH を超える名前、扱わない道筋なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
-/// - 後: 不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す
-/// - 変える: env, win.files, win.handles
-/// - 失敗: 変えうる env, win.files, win.handles — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
-/// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る
-fn create_file_a(
-    win: &mut Windows,
-    env: &mut Env<'_>,
-    at: At,
-    [name, access, share, security, how, flags, template]: [u32; 7],
-) -> Result<Reply, End> {
-    const API: &str = "CreateFileA";
-    if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
-    }
-    if template != 0 {
-        return Err(unsupported(API, "テンプレートのファイル"));
-    }
-    if flags != 0 && flags != FILE_ATTRIBUTE_NORMAL {
-        return Err(unsupported(API, "FILE_ATTRIBUTE_NORMAL 以外の属性とフラグ"));
-    }
-    if access == 0 || access & !(GENERIC_READ | GENERIC_WRITE) != 0 {
-        return Err(unsupported(API, "GENERIC_READ と GENERIC_WRITE 以外のアクセス"));
-    }
-    if share & !(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE) != 0 {
-        return Err(unsupported(API, "FILE_SHARE_* 以外の共有の指定"));
-    }
-    let (read, write) = (access & GENERIC_READ != 0, access & GENERIC_WRITE != 0);
-    let Some((create, truncate)) = disposition(how) else {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE);
-    };
-    if how == TRUNCATE_EXISTING && !write {
-        return Err(unsupported(API, "GENERIC_WRITE の無い TRUNCATE_EXISTING"));
-    }
-    let path = match read_path(win, env, at, API, name)? {
-        Named::Path(path) => path,
-        Named::Fail(error) => return win.fail(env, at.thread, error, INVALID_HANDLE_VALUE),
-        Named::Raise(reply) => return Ok(reply),
-    };
-    let folded = path.folded();
-    let share = Share { read: share & FILE_SHARE_READ != 0, write: share & FILE_SHARE_WRITE != 0, delete: share & FILE_SHARE_DELETE != 0 };
-    if win.files.conflicts(&folded, read, write, share) {
-        return win.fail(env, at.thread, WinError::SHARING_VIOLATION, INVALID_HANDLE_VALUE);
-    }
-    let opened = match env.host.open(&path, OpenHow { read, write, create, truncate }) {
-        Ok(opened) => opened,
-        Err(error) => {
-            let error = match error {
-                StorageError::NotFound => WinError::FILE_NOT_FOUND,
-                StorageError::PathNotFound => WinError::PATH_NOT_FOUND,
-                StorageError::AccessDenied | StorageError::IsDirectory => WinError::ACCESS_DENIED,
-                StorageError::AlreadyExists => WinError::FILE_EXISTS,
-                StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed => return Err(End::Host(error)),
-            };
-            return win.fail(env, at.thread, error, INVALID_HANDLE_VALUE);
-        }
-    };
-    let key = win.files.insert(opened.file, folded, read, write, share, opened.len);
-    let Some(handle) = win.handles.insert(Object::File(key)) else {
-        win.files.close(key, env.host);
-        return Err(End::Limit(Resource::HostMemory));
-    };
-    let reopened = opened.existed && (how == CREATE_ALWAYS || how == OPEN_ALWAYS);
-    let error = if reopened { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };
-    win.set_last_error(env, at.thread, error)?;
-    Ok(Reply::Return(handle.0))
 }
 
 /// 同期の読み書きの、向きごとに違う部分。
@@ -746,18 +645,4 @@ mod tests {
         assert!(find("kernel32", "NoSuchFunction").is_none());
     }
 
-    #[test]
-    fn every_disposition_has_one_meaning() {
-        for value in 0..16 {
-            let expected = match value {
-                1 => Some((Create::New, false)),
-                2 => Some((Create::IfMissing, true)),
-                3 => Some((Create::Never, false)),
-                4 => Some((Create::IfMissing, false)),
-                5 => Some((Create::Never, true)),
-                _ => None,
-            };
-            assert_eq!(disposition(value), expected, "{value}");
-        }
-    }
 }

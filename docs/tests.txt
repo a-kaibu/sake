@@ -4,12 +4,14 @@ sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
 sake win::affinity::tests::processors_are_the_measured_mask
 sake win::api::tests::every_api_is_found_where_the_tables_put_it
-sake win::api::tests::every_disposition_has_one_meaning
 sake win::api::tests::names_are_unique_within_a_module
 sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_stage_is_ignored
 sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
 sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
+sake win::fileversion::tests::the_measured_tree_answers_the_measured_queries
+sake win::ole32::tests::guids_are_version_4_and_differ
+sake win::open::tests::every_disposition_has_one_meaning
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::seh::tests::a_context_round_trips_the_thread_state
 sake win::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
@@ -123,6 +125,7 @@ sake-node::node node::the_audio_scenario_on_node_matches_windows
 sake-node::node node::the_clock_scenario_on_node_matches_windows
 sake-node::node node::the_compute_scenario_on_node_matches_windows
 sake-node::node node::the_ddraw_scenario_on_node_matches_windows
+sake-node::node node::the_findfile_scenario_on_node_matches_windows
 sake-node::node node::the_folders_scenario_on_node_matches_windows
 sake-node::node node::the_gdi_scenario_on_node_matches_windows
 sake-node::node node::the_gui_scenario_on_node_matches_windows
@@ -490,6 +493,7 @@ sake::native_host native_host::a_native_wait_without_requests_sleeps_until_the_l
 sake::native_host native_host::an_empty_root_is_the_current_directory
 sake::native_host native_host::directory_changes_agree_between_the_native_and_fake_hosts
 sake::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
+sake::native_host native_host::listings_agree_between_the_native_and_fake_hosts
 sake::native_host native_host::opening_follows_the_create_rules
 sake::nls nls::any_working_host_matches_windows
 sake::nls nls::the_default_code_page_is_japanese
@@ -500,9 +504,12 @@ sake::owndc owndc::any_working_host_matches_windows
 sake::owndc owndc::the_default_host_matches_windows
 sake::palette palette::any_working_host_matches_windows
 sake::palette palette::the_default_host_matches_windows
+sake::path path::a_plain_name_matches_itself_in_any_case
 sake::path path::any_name_is_plain_parts_or_refused
+sake::path path::dos_wildcards_match_like_windows
 sake::path path::names_fold_dots_like_the_model
 sake::path path::refused_forms_are_refused
+sake::path path::search_names_split_like_windows
 sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
 sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
 sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_object
@@ -596,6 +603,7 @@ sake::trace a_changed_answer_is_found
 sake::trace a_changed_frame_or_sound_is_found
 sake::trace a_directory_change_is_recorded_and_replayed
 sake::trace a_halting_host_is_recorded_and_replayed
+sake::trace a_listing_is_recorded_and_replayed
 sake::trace a_minimized_run_keeps_its_end
 sake::trace a_minimized_run_keeps_the_chosen_output
 sake::trace a_removed_event_is_found
@@ -718,7 +726,9 @@ sake::translated_api translated_api::the_track_scenario_translated_matches_windo
 sake::translated_api translated_api::the_version_scenario_translated_matches_windows
 sake::translated_api translated_api::the_vquery_scenario_translated_matches_windows
 sake::translated_api translated_api::the_wavetext_scenario_translated_matches_windows
+sake::translated_api translated_api::the_widefiles_scenario_translated_matches_windows
 sake::translated_api translated_api::the_windir_scenario_translated_matches_windows
+sake::translated_api translated_api::the_wndthread_scenario_translated_matches_windows
 sake::user_values user_values::atoms_and_handles_are_fresh_until_they_run_out
 sake::user_values user_values::class_names_compare_in_ascii_upper_case
 sake::user_values user_values::messages_round_trip_their_bytes
@@ -733,10 +743,14 @@ sake::vquery vquery::any_working_host_matches_windows
 sake::vquery vquery::the_default_host_matches_windows
 sake::wavetext wavetext::any_working_host_matches_windows
 sake::wavetext wavetext::the_default_host_matches_windows
+sake::widefiles widefiles::any_working_host_matches_windows
+sake::widefiles widefiles::the_default_host_matches_windows
 sake::windir windir::any_working_host_matches_windows
 sake::windir windir::the_default_host_matches_windows
 sake::window window::any_speed_gives_the_windows_output
 sake::window window::the_default_host_matches_windows
 sake::window window::the_same_inputs_give_the_same_run
+sake::wndthread wndthread::any_working_host_matches_windows
+sake::wndthread wndthread::the_default_host_matches_windows
 sake::x87 x87::any_working_host_matches_windows
 sake::x87 x87::the_default_host_matches_windows

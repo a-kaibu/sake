@@ -450,4 +450,16 @@ mod translated_api {
     fn the_krkrmisc_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::KRKRMISC, sake_testkit::KRKRMISC_EXIT, sake_testkit::KRKRMISC_GOLDEN, CodePage::Western);
     }
+
+    /// W 版のファイルの関数 (1252 の設定)
+    #[test]
+    fn the_widefiles_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::WIDEFILES, sake_testkit::WIDEFILES_EXIT, sake_testkit::WIDEFILES_GOLDEN, CodePage::Western);
+    }
+
+    /// ウィンドウの持ち主のスレッドとプロセス (1252 の設定)
+    #[test]
+    fn the_wndthread_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::WNDTHREAD, sake_testkit::WNDTHREAD_EXIT, sake_testkit::WNDTHREAD_GOLDEN, CodePage::Western);
+    }
 }

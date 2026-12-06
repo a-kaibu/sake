@@ -3269,3 +3269,19 @@ args = 1
 contract = "開いている検索を閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS。"
 unsupported = ["渡したことのない値"]
 verified = ["findfile.golden: close, close.error, list.close, list.close.again, list.close.again.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetFileAttributesW"
+args = 1
+contract = "GetFileAttributesA と同じ (名前は UTF-16): ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES。"
+unsupported = ["NULL の名前", "MAX_PATH を超える名前", "対にならないサロゲート", "UNC とデバイスの名前空間", "C: 以外のドライブ", "名前の中のコロン (ストリーム)", "点または空白で終わる名前", "DOS のデバイスの名前", "根の属性"]
+verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.missing, attr.missing_dir, attr.empty, attr.invalid"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFileW"
+args = 7
+contract = "CreateFileA と同じ (名前は UTF-16)。"
+unsupported = ["セキュリティ属性の指定", "テンプレートのファイル", "FILE_ATTRIBUTE_NORMAL 以外の属性とフラグ", "GENERIC_READ と GENERIC_WRITE 以外のアクセス", "FILE_SHARE_* 以外の共有の指定", "GENERIC_WRITE の無い TRUNCATE_EXISTING", "NULL の名前", "MAX_PATH を超える名前", "対にならないサロゲート", "UNC とデバイスの名前空間", "C: 以外のドライブ", "名前の中のコロン (ストリーム)", "点または空白で終わる名前", "DOS のデバイスの名前"]
+verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir"]

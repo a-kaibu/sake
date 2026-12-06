@@ -101,6 +101,20 @@ pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<H
     resolve_text(&decoded, current)
 }
 
+/// UTF-16 の名前 (W 版の関数) を文字にした `text` を、現在のディレクトリ `current` から解釈する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 空の名前は PATH_NOT_FOUND。他は `resolve` と同じ
+/// - 後: `resolve` と同じ部分の並び (A 版の関数は名前を UTF-16 にしてから W 版と同じに読む) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @test(sake::widefiles widefiles::the_default_host_matches_windows)
+pub fn resolve_wide(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
+    if text.is_empty() {
+        return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+    }
+    resolve_text(text, current)
+}
+
 /// 文字にした空でない名前 `text` を、現在のディレクトリ `current` から解釈する。
 ///
 /// # 契約
