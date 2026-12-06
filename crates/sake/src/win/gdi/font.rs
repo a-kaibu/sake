@@ -1,4 +1,4 @@
-//! フォント: 論理フォントを作る CreateFontIndirectA と、GetObjectA のフォント (LOGFONTA)。
+//! フォント: 論理フォントを作る CreateFontIndirectA・CreateFontA と、GetObjectA のフォント (LOGFONTA)。
 //!
 //! 全て Windows 実機 (guest/fonts.golden と guest/stock.golden、1252 の CI の画面) で測った:
 //! - CreateFontIndirectA は LOGFONTA の名前の前の 28 バイトを値を確かめずにそのまま覚え (高さ 0・負の幅・太さ 1001・
@@ -9,17 +9,26 @@
 //!   返す。名前の NUL の後ろと 60 バイトより後ろは、Windows では前に使ったスタックの残り (実行ごとに違う値) を
 //!   書く。sake はそこを 0 で埋める (スタックの残りの一つの値)。大きさ 0 は何も書かずに 0、出力先が NULL なら
 //!   大きさ 0 と 60 で 60。最後のエラーは変えない。
+//! - CreateFontA (guest/createfont.golden) は引数の LOGFONTA を作るのと同じ: 高さ・幅・傾き 2 つ・太さはそのまま、
+//!   BYTE の欄 (斜体・下線・取り消し線・文字集合・精度 2 つ・品質・形) は引数の下位のバイトだけ (0x1FF は 0xFF、
+//!   0x1234 は 0x34)、名前は最初の NUL まで、多くても 31 バイト (40 バイトの名前も 31 バイトに切る)。NULL の名前は空の
+//!   名前。CP932 の名前のバイトもそのまま覚える (1252 の画面で測った。932 の画面では CP932 として正しい名前だけを扱う)。
+//!   同じ引数からでも別のハンドルを作り、最後のエラーは変えない。
 
 use super::api::write_guest;
 use super::Object;
 use crate::end::End;
+use crate::guest::Va;
+use crate::run::CodePage;
 use crate::win::api::{Api, At, api, read_bytes, unsupported};
+use crate::win::codepage::cp932::{self, Invalid};
 use crate::win::{Env, Reply, Windows};
 use kome::Resource;
 
 /// 論理フォントを作る関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!("gdi32", "CreateFontIndirectA", create_font_indirect_a, 1),
+    api!("gdi32", "CreateFontA", create_font_a, 14),
 ];
 
 /// LOGFONTA の大きさ。
@@ -117,6 +126,42 @@ fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont
         Err(reply) => return Ok(reply),
     };
     let handle = win.gdi.insert(Object::Font(Font::from_logfont(&bytes))).ok_or(End::Limit(Resource::Objects))?;
+    Ok(Reply::Return(handle.0))
+}
+
+/// 引数から作る論理フォント。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない名前、932 の画面で CP932 として正しくない名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
+/// - 後: 高さ・幅・傾き 2 つ・太さの語、BYTE の欄の 8 つの引数の下位のバイト、名前の最初の NUL の前の多くても 31 バイト (NULL は空) の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::createfont createfont::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
+fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -> Result<Reply, End> {
+    const API: &str = "CreateFontA";
+    let [height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, name] = args;
+    let low = |value: u32| value.to_le_bytes()[0];
+    let marks = u32::from_le_bytes([low(italic), low(underline), low(strike_out), low(char_set)]);
+    let shape = u32::from_le_bytes([low(out_precision), low(clip_precision), low(quality), low(pitch_and_family)]);
+    let mut face = [0u8; FACE_LEN - 1];
+    if name != 0 {
+        for (offset, slot) in (0u32..).zip(face.iter_mut()) {
+            let mut byte = [0u8; 1];
+            match env.mem(win.process, |mem| mem.read(Va::new(name.wrapping_add(offset)), &mut byte))? {
+                Ok(()) => {}
+                Err(_) => return Err(unsupported(API, "読めない名前")),
+            }
+            if byte == [0] {
+                break;
+            }
+            *slot = byte[0];
+        }
+    }
+    let font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face };
+    if win.code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
+        return Err(unsupported(API, "932 の画面で CP932 として正しくない名前"));
+    }
+    let handle = win.gdi.insert(Object::Font(font)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 

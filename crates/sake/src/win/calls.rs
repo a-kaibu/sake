@@ -71,7 +71,7 @@ impl Windows {
         };
         let esp = Va::new(cpu.reg(Reg::Esp));
         let mut args = [0u32; api::MAX_ARGS];
-        let count = usize::from(spec.args).min(api::MAX_ARGS);
+        let count = usize::from(spec.args);
         let read = env.mem(self.process, |mem| {
             let ret = mem.read_u32(esp)?;
             let mut at = esp;

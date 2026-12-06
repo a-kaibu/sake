@@ -476,14 +476,14 @@ impl Wasmi {
         // 受け渡しの領域より長いアクセスは無いので、呼び出しごとに確保せず固定の長さの配列を使う。
         let mut storage = [0u8; SCRATCH_LEN];
         let buffer = storage.get_mut(..Wasmi::scratch_len(access.len)?).ok_or(Failure::State)?;
-        let fills = usize::try_from(access.len).is_ok_and(sake_wasm::abi::fills);
+        let word = matches!(access.len, 1 | 2 | 4);
         if access.load {
             let read = bus.load(access.addr, buffer);
             match read {
                 Ok(()) => self.state_write(SCRATCH, buffer)?,
                 Err(error) => out.fault = Some(error),
             }
-            if fills && read.is_ok() {
+            if word && read.is_ok() {
                 self.missed(bus, access.addr, false)?;
             }
             return Ok(i32::from(read.is_err()));
@@ -498,14 +498,14 @@ impl Wasmi {
             out.unlinked = true;
         }
         match written {
-            Ok(()) if fills => self.missed(bus, access.addr, true)?,
+            Ok(()) if word => self.missed(bus, access.addr, true)?,
             Ok(()) => {}
             Err(error) => out.fault = Some(error),
         }
         Ok(Stored::of(&written, access.addr, access.len, running, bus).number())
     }
 
-    /// 速い経路で外れて遅い経路で答えたアクセス ([`sake_wasm::abi::fills`]) の頁を表に載せ、写しを書き直す。
+    /// 速い経路で外れて遅い経路で答えた 1・2・4 バイトのアクセスの頁を表に載せ、写しを書き直す。
     ///
     /// # 契約
     /// - 前: なし

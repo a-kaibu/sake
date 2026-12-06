@@ -10,7 +10,7 @@
 //!   時間の半分近くだった。
 //! - ブロックの module の頭 (型・import・関数・export の section) は翻訳器が一度だけ作る (sake-wasm の
 //!   `Head`)。ブロックごとに作り直すと一つの module に三万命令ほどかかった。ブロックの module を作る
-//!   所 (emit.rs・emit/wrap.rs・tier.rs) は section を組み立てない。
+//!   所 (emit.rs・tier.rs) は section を組み立てない。
 //! - 重複ロードの削減が読み出しを一つも除かなければ、簡約し直さない (簡約は二度しても同じ)。
 //! - 最適化の段のブロックはメモリの読み書きの関数だけを import する (`Imports::Memory`)。演算はその場の
 //!   Wasm の命令で計算するので、他の import は module を大きくし、V8 の Instance を重くするだけ。
@@ -33,7 +33,6 @@ const BODY: &str = "crates/sake-wasm/src/body.rs";
 const SIMPLIFY: &str = "crates/sake-ssa/src/simplify.rs";
 const TIER: &str = "crates/sake-wasm/src/tier.rs";
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
-const WRAP: &str = "crates/sake-wasm/src/emit/wrap.rs";
 /// ブロックの module を作る所で組み立ててはならない section。
 const SECTIONS: [&str; 4] = ["TypeSection::new", "ImportSection::new", "ExportSection::new", "FunctionSection::new"];
 
@@ -59,7 +58,7 @@ fn translator_cost(repo: &Repo, report: &mut Report) {
             report.add(TIER, at.saturating_add(1), "最適化の段が命令ごとの実行量の抜け道を作っている。周の初めに確かめて Code::Short で戻す");
         }
     }
-    for path in [EMIT, WRAP, TIER] {
+    for path in [EMIT, TIER] {
         for (at, line) in repo.text(path).lines().enumerate() {
             if SECTIONS.iter().any(|section| line.contains(section)) {
                 report.add(path, at.saturating_add(1), "ブロックごとに module の頭の section を組み立てている。翻訳器が一度だけ作る Head を使う");
@@ -85,7 +84,7 @@ fn budget_per_step(repo: &mut Repo) {
 
 /// 自己試験: ブロックごとに module の頭を組み立てる。
 fn head_per_block(repo: &mut Repo) {
-    repo.edit(WRAP, |text| text.replacen("    let code = body.bytes();\n", "    let code = body.bytes();\n    let _types = TypeSection::new();\n", 1));
+    repo.edit(EMIT, |text| text.replacen("    let code = body.bytes();\n", "    let code = body.bytes();\n    let _types = TypeSection::new();\n", 1));
 }
 
 

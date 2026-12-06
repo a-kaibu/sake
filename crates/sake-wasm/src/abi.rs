@@ -45,17 +45,6 @@ pub const TRAP_VALUE: u32 = 60;
 pub const SCRATCH: u32 = 64;
 /// 受け渡しの領域の大きさ (PUSHAD・POPAD の 32 バイト)。
 pub const SCRATCH_BYTES: u32 = 32;
-
-/// 遅い経路で答えた後に、その頁を速い経路の表に載せるアクセスの長さ: ブロックが速い経路で引く長さ (1・2・4 バイトと、
-/// SSE の 8・16 バイト)。他の長さ (実行器が import で読み書きする列など) は速い経路から外れて来たのではない。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: 1・2・4・8・16 なら真 @test(an_sse_loop_over_data_takes_the_fast_path)
-#[must_use]
-pub const fn fills(len: usize) -> bool {
-    matches!(len, 1 | 2 | 4 | 8 | 16)
-}
 /// いま走っているブロックの先頭の EIP。ブロックは入口で書く。つないだブロックへ移った後の書き込みは、
 /// ホストがこの値で実行中のブロックの命令を引いて照らす ([`Stored::of`])。
 pub const RUNNING: u32 = 96;

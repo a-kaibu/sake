@@ -1253,3 +1253,10 @@ pub const TRANSLATEACCEL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tran
 pub const TRANSLATEACCEL_GOLDEN: &[u8] = include_bytes!("../../../guest/translateaccel.golden");
 /// `guest/translateaccel.c` の終了コード。
 pub const TRANSLATEACCEL_EXIT: u32 = 42;
+
+/// CreateFontA の引数から作る論理フォントを確かめるゲスト (`guest/createfont.c`)。
+pub const CREATEFONT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/createfont.exe"));
+/// `guest/createfont.c` を Windows 実機で動かしたときの標準出力。
+pub const CREATEFONT_GOLDEN: &[u8] = include_bytes!("../../../guest/createfont.golden");
+/// `guest/createfont.c` の終了コード。
+pub const CREATEFONT_EXIT: u32 = 42;

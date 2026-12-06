@@ -125,23 +125,6 @@ fn loop_matches(code: &[u8], start: sake_cpu::Cpu, budget: u64) -> Jit {
     translator
 }
 
-/// 倍精度で作った XMM の半分 (正規化数) の下位 32 ビットを単精度で読む計算 (`addsd xmm0, xmm2; addss xmm1, xmm0;
-/// jmp 先頭`) は、下位 32 ビットが単精度の非正規化数なら入力の番人で参照実行器へ抜け、DE を立てる (倍精度で分かった
-/// 値の番人を単精度では省かない)。正規化数 (0x3F800000) の場合は抜けずに何周も回る。
-#[test]
-fn a_half_made_as_a_double_is_checked_when_read_as_a_single() {
-    // addsd xmm0, xmm2; addss xmm1, xmm0; jmp 先頭
-    let code = [0xF2, 0x0F, 0x58, 0xC2, 0xF3, 0x0F, 0x58, 0xC8, 0xEB, 0xF6];
-    for (low, budget) in [(1u64, 30u64), (0x0080_0000, 30), (0x3F80_0000, 31)] {
-        let mut cpu = sake_cpu::Cpu::new(super::harness::CODE);
-        cpu.sse.set_xmm(0, u128::from(0x3FF0_0000_0000_0000u64 | low));
-        cpu.sse.set_xmm(1, u128::from(1.5f32.to_bits()));
-        cpu.sse.set_xmm(2, u128::from(0.0f64.to_bits()));
-        cpu.sse.set_mxcsr(0x1FA0).unwrap();
-        loop_matches(&code, cpu, budget);
-    }
-}
-
 /// 自分へ戻る短い繰り返し (`add eax, ecx; dec ecx; jnz 先頭`) は、最適化の段の一度の呼び出しの中で
 /// 何周も回り、どの実行量・回数でも参照実行器と等しい。
 #[test]

@@ -34,10 +34,6 @@
 //! - スライスの形で残りを名前に束ねる (`let [verb, name, rest @ ..] = words.as_slice() else { .. }`): Flux が
 //!   「unsupported statement」(unsupported place `(*_53)[2:]`) で止まった (MCI の文字列の命令、winmm/mci.rs)。
 //!   `first()`・`get(1)`・`get(2..)` で読む。
-//! - 閉包の filter の後に閉包の flat_map を続ける (`let forcing = effects.iter().filter(|e| !matches!(..));` と
-//!   `forcing.flat_map(|e| e.operands()).chain(..)`、または一つの行で `.filter(|..| ..).flat_map(|..| ..)`):
-//!   flux-infer の projections.rs が「impossible case reached」で止まった (最適化の段の局所変数に置く値、tier.rs)。
-//!   for 文と if で書く。
 
 use crate::{Repo, Report, Rule};
 
@@ -113,31 +109,6 @@ fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
     false
 }
 
-/// 閉包の filter の後に閉包の flat_map を続ける行の位置: 同じ行に続けるか、`let 名前 = ..filter(|` で束ねた名前に
-/// `名前.flat_map(` を続ける。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: 該当する行の位置 (0 から) の並び
-fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
-    let mut names: Vec<&str> = Vec::new();
-    let mut found = Vec::new();
-    for (at, line) in lines.iter().enumerate() {
-        let body = line.trim_start();
-        if let Some((name, rest)) = body.strip_prefix("let ").and_then(|rest| rest.split_once(" = "))
-            && rest.contains(".filter(|")
-            && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        {
-            names.push(name);
-        }
-        let chained = line.split_once(".filter(|").is_some_and(|(_, rest)| rest.contains(".flat_map(|"));
-        if chained || names.iter().any(|name| line.contains(&format!("{name}.flat_map(|"))) {
-            found.push(at);
-        }
-    }
-    found
-}
-
 /// 製品のクレートに、Flux が止まる書き方が無い。
 pub fn flux_ice(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
@@ -145,9 +116,6 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             continue;
         }
         let lines: Vec<&str> = text.lines().collect();
-        for at in filtered_flat_maps(&lines) {
-            report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
-        }
         for (at, line) in lines.iter().enumerate() {
             if nested_tuple_loop(&lines, at) {
                 report.add(path, at.saturating_add(1), "match の腕で、組を並べた配列を回す for 文に for 文を入れ子にすると Flux が ICE で止まる (内側を関数に分けて二度呼ぶ)");
@@ -216,13 +184,6 @@ fn filter_then_map(repo: &mut Repo) {
     });
 }
 
-/// 自己試験: 局所変数に置く値を、filter で束ねた繰り返しの flat_map で集める。
-fn filtered_flat_map(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier.rs", |text| {
-        format!("{text}\nfn broken(block: &Block) -> usize {{\n    let forcing = block.effects.iter(){}effect| !effect.touches_xmm());\n    forcing{}effect| effect.operands()).count()\n}}\n", ".filter(|", ".flat_map(|")
-    });
-}
-
 /// 自己試験: 偽の記憶域のファイルの道筋を split と filter で分ける。
 fn split_filter(repo: &mut Repo) {
     repo.edit("crates/sake/src/host/fake.rs", |text| text.replace("self.spell(&spelled_path(path));", "self.spell(&HostPath::new(path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()));"));
@@ -251,7 +212,7 @@ fn nested_tuples(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 12] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map];
+pub(crate) const BREAKS: [fn(&mut Repo); 11] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, sliced, nested_tuples, restore_read, rest_binding];
 
 /// 自己試験: MCI の文字列の命令の語を、残りを束ねるスライスの形で分ける。
 fn rest_binding(repo: &mut Repo) {

@@ -55,7 +55,7 @@ thread_local! {
 ///
 /// # 契約
 /// - 前: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しの間だけ使う @caller
-/// - 後: `load` なら `addr` から `data` へ読み、でなければ `data` を書く。速い経路で引く長さ (abi::fills) で答えられたら頁を速い経路の表に載せる。見張った頁を書いたらつなぎを全て外し、外したことを覚える。(結果, 読み出しなら失敗で 1・成功で 0、書き込みなら Stored の番号)
+/// - 後: `load` なら `addr` から `data` へ読み、でなければ `data` を書く。1・2・4 バイトで答えられたら頁を速い経路の表に載せる。見張った頁を書いたらつなぎを全て外し、外したことを覚える。(結果, 読み出しなら失敗で 1・成功で 0、書き込みなら Stored の番号)
 /// - 変える: bus, data
 fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code: Running) -> Accessed {
     // SAFETY: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しが返る前に
@@ -63,12 +63,12 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
     // 一つのスレッドで、呼び返しは入れ子にならない (メモリの import はブロックを呼ばない) ので、
     // ここで作る参照は唯一である。
     let bus = unsafe { &mut *bus.cast::<B>() };
-    // 1・2・4・8・16 バイトのアクセスは、速い経路で外れて来た。答えられたら頁を表に載せる (表は sake の
+    // 1・2・4 バイトのアクセスは、速い経路で外れて来た。答えられたら頁を表に載せる (表は sake の
     // メモリの中にあり、ブロックはそこを直に引くので、次からは速い経路で当たる)。
-    let fills = sake_wasm::abi::fills(data.len());
+    let word = matches!(data.len(), 1 | 2 | 4);
     if load {
         let done = bus.load(addr, data);
-        if fills && done.is_ok() {
+        if word && done.is_ok() {
             bus.missed(addr, false);
         }
         let number = i32::from(done.is_err());
@@ -80,7 +80,7 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
             imports::unlink();
             UNLINKED.with(|cell| cell.set(true));
         }
-        if fills && done.is_ok() {
+        if word && done.is_ok() {
             bus.missed(addr, true);
         }
         let wide = u32::try_from(data.len()).unwrap_or(u32::MAX);

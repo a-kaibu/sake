@@ -17,8 +17,8 @@ use crate::guest::{Va, host_len};
 use crate::host::Transfer;
 use sake_cpu::exec::Access;
 
-/// 引数の数の上限。
-pub const MAX_ARGS: usize = 12;
+/// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
+pub const MAX_ARGS: usize = 14;
 
 /// 一つの呼び出し。
 #[derive(Debug)]
@@ -64,7 +64,10 @@ macro_rules! api {
         Api {
             module: $module,
             name: $name,
-            args: $count,
+            args: {
+                const _: () = assert!($crate::win::api::MAX_ARGS.checked_sub($count).is_some(), "引数の数が MAX_ARGS を超える");
+                $count
+            },
             call: $crate::win::api::Handler(|win, env, call| {
                 let args: [u32; $count] =
                     call.args.try_into().map_err(|_| $crate::end::End::Broken($crate::end::Broken::State("引数の数が表と違う")))?;

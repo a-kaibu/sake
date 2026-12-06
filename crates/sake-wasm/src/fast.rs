@@ -56,17 +56,8 @@ pub(crate) enum Access {
     Store(Width, u32),
     /// 8・16 バイトを読み、受け渡しの領域へ写す (値は積まない)。
     LoadWide(Span),
-    /// 値の局所変数 `wide` (下位から、大きさの分だけ) を書く。
-    StoreWide(Span, Wide),
-}
-
-/// 広い書き込みの値の局所変数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Wide {
-    /// i32 の 32 ビットの欄 (下位から、大きさの欄の数だけ)。
-    Lanes([u32; 4]),
-    /// i64 の 64 ビットの半分 (下位から、大きさの 8 バイトの数だけ: 最適化の段の XMM の半分)。
-    Halves([u32; 2]),
+    /// 局所変数 `lanes` の 32 ビットの欄 (下位から、大きさの欄の数だけ) を書く。
+    StoreWide(Span, [u32; 4]),
 }
 
 impl Access {
@@ -210,20 +201,12 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
                 code.push(Instruction::I64Store(at_scratch(at)));
             }
         }
-        Access::StoreWide(span, Wide::Lanes(lanes)) => {
+        Access::StoreWide(span, lanes) => {
             code.push(Instruction::LocalSet(entry));
             for (at, lane) in (0..u32::from(span.lanes())).zip(lanes) {
                 code.push(Instruction::LocalGet(entry));
                 code.push(Instruction::LocalGet(lane));
                 code.push(Instruction::I32Store(guest(at.saturating_mul(4), 0)));
-            }
-        }
-        Access::StoreWide(span, Wide::Halves(halves)) => {
-            code.push(Instruction::LocalSet(entry));
-            for (at, half) in (0..span.bytes()).step_by(8).zip(halves) {
-                code.push(Instruction::LocalGet(entry));
-                code.push(Instruction::LocalGet(half));
-                code.push(Instruction::I64Store(guest(at, 0)));
             }
         }
     }
@@ -236,7 +219,7 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
 /// # 契約
 /// - 前: なし
 /// - 後: 状態の記憶の SCRATCH + `offset` への 8 バイトの揃えの即値
-pub(crate) fn at_scratch(offset: u32) -> MemArg {
+fn at_scratch(offset: u32) -> MemArg {
     at(abi::SCRATCH.saturating_add(offset), 3)
 }
 

@@ -664,4 +664,10 @@ mod translated_api {
     fn the_translateaccel_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::TRANSLATEACCEL, sake_testkit::TRANSLATEACCEL_EXIT, sake_testkit::TRANSLATEACCEL_GOLDEN, CodePage::Western);
     }
+
+    /// CreateFontA の引数から作る論理フォント (1252 の設定)
+    #[test]
+    fn the_createfont_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::CREATEFONT, sake_testkit::CREATEFONT_EXIT, sake_testkit::CREATEFONT_GOLDEN, CodePage::Western);
+    }
 }

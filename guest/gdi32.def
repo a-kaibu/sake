@@ -30,6 +30,7 @@ RealizePalette@4
 GetObjectType@4
 CreatePen@12
 CreatePenIndirect@4
+CreateFontA@56
 CreateFontIndirectA@4
 CreateBrushIndirect@4
 UnrealizeObject@4

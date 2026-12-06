@@ -35,7 +35,6 @@ mod effect;
 mod entry;
 mod lazy;
 mod round;
-mod xmm;
 
 /// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
 /// レジスタ 8 つと EFLAGS、その後に値 (値の番号の順)、その後に作業用が二つ (`status`・`entry`)。
@@ -97,15 +96,6 @@ struct Tier<'a> {
     /// MXCSR が速い経路の値か (1 か 0) の i32 の局所変数 (浮動小数点の作用があるブロックだけ)。ブロックの中では MXCSR は
     /// 変わらない (変えうる計算は参照実行器へ抜ける) ので、入口で一度だけ読む。
     fast_mxcsr: u32,
-    /// XMM の半分の局所変数の割り当て ([`xmm`])。
-    xmm: xmm::Plan,
-    /// 抜けるときに記憶へ書き戻す半分 (ここまでに書いた半分。周を繰り返すなら書く半分の全て)。
-    xmm_dirty: u16,
-    /// 半分ごとに、その下位の値が正規化数か 0 と分かっている浮動小数点の大きさ (周の中のここまでの計算が作った値)。
-    xmm_known: [Option<sake_cpu::ieee::Size>; xmm::HALVES],
-    /// MXCSR を確かめたか (周の中で最初に確かめる計算の後は、MXCSR は既定と分かっている: ブロックは一本道で、MXCSR は
-    /// ブロックの中で変わらない)。
-    mxcsr_checked: bool,
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
@@ -140,18 +130,11 @@ fn inlined(block: &Block, main: &[bool], forced_roots: &[Value]) -> Vec<bool> {
         }
     }
     let mut forced = vec![false; block.nodes.len()];
-    let mut force = |value: Value| {
+    for value in block.effects.iter().flat_map(|effect| effect.operands()).chain(forced_roots.iter().copied()) {
         if let Some(slot) = forced.get_mut(value.index()) {
             *slot = true;
         }
-    };
-    for effect in &block.effects {
-        // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
-        if !matches!(effect, sake_ssa::ir::Effect::XmmStore { .. }) {
-            effect.operands().for_each(&mut force);
-        }
     }
-    forced_roots.iter().copied().for_each(&mut force);
     block
         .nodes
         .iter()
@@ -365,7 +348,6 @@ impl Tier<'_> {
     /// - 後: 命令 `step` の後の状態 (周の入口なら None: 入口の値のまま残らないレジスタだけ) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由 `code` で返る命令を足す。本筋で計算していない値はここで計算する
     /// - 変える: self
     fn exit(&mut self, step: Option<Step>, steps: u32, code: Code) {
-        self.flush_halves();
         if step.is_none() {
             for (index, offset) in REG_SLOTS {
                 if !self.kept(index) {
@@ -590,11 +572,8 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let i32_locals = values.saturating_add(6).saturating_add(FIRST_VALUE.saturating_sub(ENTRY)).saturating_add(u32::from(has_floats));
     let floats = ENTRY.saturating_add(i32_locals);
     let fast_mxcsr = floats.saturating_sub(1);
-    let float_count = if has_floats { crate::emit::FLOAT_LOCALS.saturating_mul(2) } else { 0 };
-    let plan = xmm::plan(block, floats.saturating_add(float_count));
-    let halves = plan.count;
     let mut tier =
-        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases, floats, fast_mxcsr, xmm: plan, xmm_dirty: 0, xmm_known: [None; xmm::HALVES], mxcsr_checked: false };
+        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases, floats, fast_mxcsr };
     // 周を繰り返さないブロックでは、記憶のレジスタはどの抜け道でも入口の値なので、入口の値のままの欄は書かない。
     for ((index, _), value) in REG_SLOTS.into_iter().zip(last.after.regs) {
         let kept = !loops || tier.entry_value(index, value);
@@ -619,15 +598,10 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.konst(sake_cpu::Flags::TF);
     tier.op(Instruction::I32And);
     tier.exit_if(None, 0, Code::Interpret);
-    tier.load_halves();
     tier.materialize_entry(need);
     crate::fast::load_bases(&mut tier.code, bases);
     if has_floats {
         tier.load_fast_mxcsr();
-    }
-    // 周を繰り返すなら、どの抜け道でも前の周が書いた半分を書き戻す。
-    if loops {
-        tier.xmm_dirty = tier.xmm.written;
     }
     // $short: 周の入口へ戻して返る (Code::Short)。関数の一番外のブロック。
     tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
@@ -658,5 +632,5 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
-    Some(crate::emit::wrap_with(head, &tier.code, i32_locals, has_floats, halves))
+    Some(crate::emit::wrap_with(head, &tier.code, i32_locals, has_floats))
 }

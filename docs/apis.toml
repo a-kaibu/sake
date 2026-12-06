@@ -2924,6 +2924,14 @@ unsupported = []
 verified = ["fonts.golden: krkr, krkr.again, height.0, height.16.width.7, width.negative, escapement, weight.0, weight.1000, weight.1001, weight.negative, flags, charset.0, charset.128, charset.255, precision.ff, face.empty, face.after_nul, face.31, face.32, null"]
 
 [[api]]
+module = "gdi32"
+name = "CreateFontA"
+args = 14
+contract = "引数の LOGFONTA から作るのと同じ新しいフォントのハンドル: 高さ・幅・傾き 2 つ・太さはそのまま、斜体・下線・取り消し線・文字集合・精度 2 つ・品質・形は引数の下位のバイト、名前は最初の NUL まで多くても 31 バイト (NULL は空)。CP932 の名前のバイトもそのまま。同じ引数からでも別のハンドル。最後のエラーは変えない。"
+unsupported = ["読めない名前", "932 の画面で CP932 として正しくない名前"]
+verified = ["createfont.golden: nscripter, ascii, wide, negative, nullface, emptyface, face31, face32, face40, same.one, same.two, same.distinct"]
+
+[[api]]
 module = "user32"
 name = "OemToCharA"
 args = 2
