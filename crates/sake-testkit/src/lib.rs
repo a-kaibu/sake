@@ -951,3 +951,10 @@ pub const COINIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/coinit.exe")
 pub const COINIT_GOLDEN: &[u8] = include_bytes!("../../../guest/coinit.golden");
 /// `guest/coinit.c` の終了コード。
 pub const COINIT_EXIT: u32 = 42;
+
+/// タイマの能力 (timeGetDevCaps)を確かめるゲスト (`guest/timecaps.c`)。
+pub const TIMECAPS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/timecaps.exe"));
+/// `guest/timecaps.c` を Windows 実機で動かしたときの標準出力。
+pub const TIMECAPS_GOLDEN: &[u8] = include_bytes!("../../../guest/timecaps.golden");
+/// `guest/timecaps.c` の終了コード。
+pub const TIMECAPS_EXIT: u32 = 42;

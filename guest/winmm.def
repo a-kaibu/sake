@@ -19,3 +19,4 @@ timeKillEvent@4
 joyGetNumDevs@0
 joyGetPosEx@8
 joyGetDevCapsA@12
+timeGetDevCaps@8

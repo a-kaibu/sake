@@ -390,4 +390,10 @@ mod translated_api {
     fn the_coinit_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::COINIT, sake_testkit::COINIT_EXIT, sake_testkit::COINIT_GOLDEN, CodePage::Western);
     }
+
+    /// タイマの能力 (timeGetDevCaps) (1252 の設定)
+    #[test]
+    fn the_timecaps_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::TIMECAPS, sake_testkit::TIMECAPS_EXIT, sake_testkit::TIMECAPS_GOLDEN, CodePage::Western);
+    }
 }
