@@ -16,7 +16,7 @@ use sake_prof::alloc::Counting;
 use sake_prof::cli::Engine;
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Stats, Translator};
-use sake_wasmi::{Instance, Wasmi};
+use sake_wasmi::{Block, Wasmi};
 
 use crate::synth;
 use crate::table::Table;
@@ -83,7 +83,7 @@ const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: O
 }
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 34] = [
+pub const SCENARIOS: [Scenario; 36] = [
     Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
     Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
     Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
@@ -111,6 +111,8 @@ pub const SCENARIOS: [Scenario; 34] = [
     made("ramloop.2x.optimizing", synth::ram_loop::<{ synth::LOOP * 2 }>, Engine::Optimizing, None),
     made("floatloop.1x.optimizing", synth::float_loop::<{ synth::LOOP }>, Engine::Optimizing, None),
     made("floatloop.2x.optimizing", synth::float_loop::<{ synth::LOOP * 2 }>, Engine::Optimizing, None),
+    made("floatsse.1x.optimizing", synth::sse_loop::<{ synth::LOOP }>, Engine::Optimizing, None),
+    made("floatsse.2x.optimizing", synth::sse_loop::<{ synth::LOOP * 2 }>, Engine::Optimizing, None),
     made("apiloop.1x.optimizing", synth::api_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
     made("apiloop.2x.optimizing", synth::api_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     made("allocloop.1x.optimizing", synth::alloc_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
@@ -176,7 +178,7 @@ fn host(scenario: Scenario) -> Tally<FakeHost> {
 }
 
 /// wasmi で動かす翻訳の統括。
-type Jit = Translator<Wasmi, Instance>;
+type Jit = Translator<Wasmi, Block>;
 
 /// `scenario` の実行器の段の選び方。参照実行器なら `None`。
 ///

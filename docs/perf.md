@@ -37,10 +37,18 @@ SSA から組み立てていた約 93 万命令が無くなった (つなぎの 
 読み込み・掛け・割り・足し・double の書き込みと読み直しの 7 命令と整数の 3 命令の繰り返し) が守る。2026-12-06 の
 時点で x87 の命令は一つずつ参照実行器へ抜けるので、一回の繰り返しが約 4.4 万命令 (整数だけの `ramloop` は約 430)。
 
+SSE の費用は `floatsse.1x.optimizing`・`floatsse.2x.optimizing` (`synth::sse_loop`: floatloop と同じ計算を
+CVTSI2SD・MULSD・DIVSD・ADDSD・MOVSD の書き込みと読み直しで行う繰り返しと、SQRTSD・CVTSD2SI) が守る。最適化の段は持ち上げた SSE の命令を状態の記憶の
+XMM の欄で読み書きし、MXCSR が既定 (隠しが全て、最も近い値への丸め、FTZ・DAZ なし、PE が立つ) で入力も結果も
+例外のフラグを変えない値のときだけ Wasm の f64・f32 で計算する (他は命令の前の状態で参照実行器へ抜ける)。
+一回の繰り返しは約 3.5 万命令 (参照実行器へ抜けていた時) から約 7.4 千命令になった。呼び出しの前後に XMM と
+MXCSR を写すのは、XMM を触るブロックを読み込んだ後だけ (`abi::Sync`)。SSE を使わない場面の呼び出しの費用は
+増やさない (lint `sse-tier`)。生成物は `codegen.sse-loop`・`codegen.sse-move`。
+
 ## 生成した命令の数 (crates/sake-bench/src/codegen.rs)
 
 決まった命令の列 (fixture: 比較と条件分岐、ALU とフラグ、部分幅、読み書き、関数の入口と出口、短いループ、
-setcc・cmov、シフト、IMUL、BSF、つなぎ、レジスタへの分岐) を、実行の統括と同じ道
+setcc・cmov、シフト、IMUL、BSF、つなぎ、レジスタへの分岐、SSE の移動と計算) を、実行の統括と同じ道
 (`sake_wasm::tier::prepare` → `tier::module`) で Guest SSA と最適化の段の Wasm にし、中身を種類ごとに数えて
 表の `codegen.<名前>` の行に記録する。他の数と同じく一致しなければ落ちる。数え方は crates/sake-census (プロファイラーも熱いブロックに使う)。
 

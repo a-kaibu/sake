@@ -53,6 +53,16 @@ pub(super) fn case(seed: u64, count: usize) -> Case {
     Case { ram, cpu }
 }
 
+/// 種 `seed` から、持ち上げる SSE の命令 (ときどき持ち上げない命令) を最大 `count` 個並べた場合: XMM・MXCSR・
+/// メモリに特別な浮動小数点の値を置く ([`sake_harness::sse_entry`])。
+pub(super) fn sse_case(seed: u64, count: usize) -> Case {
+    let mut rng = Rng::new(seed);
+    let mut ram = halting();
+    let code = sake_harness::sse_program(&mut rng, count);
+    let cpu = sake_harness::sse_entry(&mut rng, &mut ram, &code);
+    Case { ram, cpu }
+}
+
 /// 命令の領域を HLT (利用者のコードには許されない命令。持ち上げない) で埋めたメモリ。
 fn halting() -> Ram {
     let mut ram = Ram::new(false);
@@ -80,7 +90,7 @@ pub(super) fn reference(cpu: &Cpu, ram: &mut Ram, steps: usize, code: (u32, u32)
             Ok(_) if wrote.get() => return Ok(Ran { steps: done.wrapping_add(1), cpu, fault: None, rewritten: true }),
             Ok(_) => {}
             Err(Exit::Fault(fault)) => return Ok(Ran { steps: done, cpu, fault: Some(Fault::Memory(fault)), rewritten: false }),
-            Err(Exit::Trap(trap @ Trap::DivideError(_))) => return Ok(Ran { steps: done, cpu, fault: Some(Fault::Trap(trap)), rewritten: false }),
+            Err(Exit::Trap(trap @ (Trap::DivideError(_) | Trap::SimdError(_) | Trap::Protection))) => return Ok(Ran { steps: done, cpu, fault: Some(Fault::Trap(trap)), rewritten: false }),
             Err(other) => return Err(format!("{done} 個目の命令で参照実行器が止まった: {other:?}")),
         }
     }

@@ -21,7 +21,7 @@ mod profile {
     use sake_testkit::{AUDIO, DDRAW, DLL, DLLBASE, DLLMOD, DLL_EXIT, HEADLESS, GDI, HEADLESS_DATA, WINDOW};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits, Translator};
-    use sake_wasmi::{Instance, Wasmi};
+    use sake_wasmi::{Block, Wasmi};
 
     /// 読むたびに 1 進む時計 (記録を決定的にする)。
     struct Ticks(u64);
@@ -40,7 +40,7 @@ mod profile {
         (outcome, host.seen())
     }
 
-    fn jit() -> Translator<Wasmi, Instance> {
+    fn jit() -> Translator<Wasmi, Block> {
         Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT)
     }
 

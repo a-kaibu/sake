@@ -1,9 +1,8 @@
 //! SSE・SSE2 の欄ごとの計算 (状態に触れない関数)。欄の幅は [`Lane`] で表し、幅ごとの定数は表から引く
 //! (幅の数から引き算で作らない。篩型の検査で桁あふれの無いことを確かめられる形)。
 
-use crate::f80::Exceptions;
-use crate::ieee::{self, Ieee, Mode, Size};
-use crate::inst::sse::{Bits, Float, Int, Lane, Lanes, Mix, Shift, Shuffle};
+use crate::ieee::Size;
+use crate::inst::sse::{Bits, Int, Lane, Lanes, Mix, Shift, Shuffle};
 
 /// 幅 `width` の欄の全てのビット。
 ///
@@ -180,25 +179,7 @@ pub(super) fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
     if left { a.checked_shl(by).unwrap_or(0) } else { a.checked_shr(by).unwrap_or(0) }
 }
 
-/// 一つの欄の浮動小数点の演算。
-///
-/// # 契約
-/// - 前: RCP・RSQRT は単精度 @caller
-/// - 後: 欄 `a` と `b` の演算 `op` の、例外を隠したときの値と例外 (SQRT・RCP・RSQRT は `b` だけを読む)
-pub(super) fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
-    let single = || u32::try_from(b & 0xFFFF_FFFF).unwrap_or(0);
-    match op {
-        Float::Add => ieee::add(size, a, b, false, mode),
-        Float::Sub => ieee::add(size, a, b, true, mode),
-        Float::Mul => ieee::mul(size, a, b, mode),
-        Float::Div => ieee::div(size, a, b, mode),
-        Float::Min => ieee::min_max(size, a, b, false, mode.daz),
-        Float::Max => ieee::min_max(size, a, b, true, mode.daz),
-        Float::Sqrt => ieee::sqrt(size, b, mode),
-        Float::Rcp => Ieee::exact(u64::from(ieee::reciprocal(single())), Exceptions::NONE),
-        Float::Rsqrt => Ieee::exact(u64::from(ieee::reciprocal_root(single())), Exceptions::NONE),
-    }
-}
+pub(super) use crate::sse::float;
 
 /// CMPPS などの述語。
 ///

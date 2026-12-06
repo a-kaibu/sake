@@ -29,10 +29,10 @@ mod session {
     use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
-    use sake_wasmi::{Instance, Wasmi};
+    use sake_wasmi::{Block, Wasmi};
 
     /// 翻訳した実行 (wasmi)。
-    fn jit() -> Translator<Wasmi, Instance> {
+    fn jit() -> Translator<Wasmi, Block> {
         Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, CacheLimits::DEFAULT)
     }
 

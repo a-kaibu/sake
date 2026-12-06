@@ -5,9 +5,9 @@ use sake::run::{Options, Outcome, Program, Reference, run_program};
 use sake_testkit::HEADLESS_DATA;
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
-use sake_wasmi::{Instance, Wasmi};
+use sake_wasmi::{Block, Wasmi};
 
-pub type Jit = Translator<Wasmi, Instance>;
+pub type Jit = Translator<Wasmi, Block>;
 
 pub fn jit(profile: TargetProfile, limits: CacheLimits) -> Jit {
     Translator::new(Wasmi::new().unwrap(), profile, limits)

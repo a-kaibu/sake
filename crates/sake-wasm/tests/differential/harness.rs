@@ -170,8 +170,22 @@ pub(super) fn case(seed: u64, count: usize, rewrite: bool) -> Case {
     Case { ram, cpu, gate, budget: rng.below(300).checked_add(1).unwrap(), first: first.unwrap() }
 }
 
+/// 種 `seed` から、SSE の命令を最大 `count` 個並べた場合 ([`sake_harness::sse_program`]・[`sake_harness::sse_entry`]):
+/// 特別な浮動小数点の値・MXCSR の隠しと丸め・揃っていない番地・頁とメモリの終わりを跨ぐアクセスを含む。最後は
+/// 先頭へ戻る分岐 (同じ命令を何周もして、最適化の段の周の繰り返しを通る)。
+pub(super) fn sse_case(seed: u64, count: usize) -> Case {
+    let mut rng = Rng::new(seed);
+    let mut ram = Ram::new(false);
+    let mut code = sake_harness::sse_program(&mut rng, count);
+    let back = i8::try_from(code.len().checked_add(2).unwrap()).map_or(0xFE, |len| len.wrapping_neg().to_le_bytes()[0]);
+    code.extend([0xEB, back]);
+    let cpu = sake_harness::sse_entry(&mut rng, &mut ram, &code);
+    let first = sake_cpu::decode::decode(&code, CODE).map(|inst| inst.op).unwrap();
+    Case { ram, cpu, gate: None, budget: rng.below(200).checked_add(1).unwrap(), first }
+}
+
 /// 翻訳の統括。
-pub(super) type Jit = Translator<Wasmi, sake_wasmi::Instance>;
+pub(super) type Jit = Translator<Wasmi, sake_wasmi::Block>;
 
 /// 上限 `limits` の、baseline の統括。
 pub(super) fn jit(limits: Limits) -> Jit {

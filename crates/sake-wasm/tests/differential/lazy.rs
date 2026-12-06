@@ -87,6 +87,25 @@ proptest! {
         bytes[usize::try_from(sake_wasm::abi::LAZY_OP).unwrap()..][..4].copy_from_slice(&19u32.to_le_bytes());
         prop_assert!(sake_wasm::abi::decode(&bytes, &mut decoded).is_none());
     }
+
+    /// SIMD の部分は MXCSR と XMM を書き、戻すと XMM だけが戻る (MXCSR は戻さない)。整数の部分は XMM に触れない。
+    #[test]
+    fn xmm_crosses_the_state_only_when_simd_is_synced(lanes: [u128; 8], kept: [u128; 8]) {
+        let mut cpu = sake_cpu::Cpu::new(super::harness::CODE);
+        cpu.sse.xmm = lanes;
+        let simd = sake_wasm::abi::encode_simd(&cpu);
+        prop_assert_eq!(&simd[..4], &cpu.sse.mxcsr().to_le_bytes());
+        let integer = sake_wasm::abi::encode(&cpu, sake_wasm::abi::Bases { tlb: 0, region: 0 });
+        let mut decoded = sake_cpu::Cpu::new(0);
+        decoded.sse.xmm = kept;
+        sake_wasm::abi::decode(&integer, &mut decoded).unwrap();
+        prop_assert_eq!(decoded.sse.xmm, kept);
+        decoded.sse.set_mxcsr(0x1F81).unwrap();
+        sake_wasm::abi::decode_simd(&simd, &mut decoded).unwrap();
+        prop_assert_eq!(decoded.sse.xmm, lanes);
+        prop_assert_eq!(decoded.sse.mxcsr(), 0x1F81);
+        prop_assert!(sake_wasm::abi::decode_simd(&simd[..sake_wasm::abi::SIMD_LEN - 1], &mut decoded).is_none());
+    }
 }
 
 /// ビルドのときに build.rs が作って組み込んだ `flags` の本体は、製品の src/flags.rs が作る本体と同じ (build.rs が

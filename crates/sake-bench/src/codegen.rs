@@ -64,6 +64,16 @@ pub const FIXTURES: &[Fixture] = &[
     Fixture { name: "bsf-jz", about: "bsf eax, ecx; jz: ビットの探索 (0 なら行き先を変えない)", code: &[0x0F, 0xBC, 0xC1, 0x74, 0x10], insts: 2 },
     Fixture { name: "mov-jmp", about: "mov eax, ebx; jmp: フラグを変えない命令と、次のブロックへのつなぎ", code: &[0x89, 0xD8, 0xEB, 0x10], insts: 2 },
     Fixture { name: "jmp-reg", about: "jmp eax: 行き先がレジスタの分岐", code: &[0xFF, 0xE0], insts: 1 },
+    Fixture {
+        name: "sse-loop",
+        about: "cvtsi2sd xmm0, ecx; mulsd xmm0, xmm0; divsd xmm0, xmm2; addsd xmm1, xmm0; movsd [esp-16], xmm1; movsd xmm1, [esp-16]; dec ecx; jnz 先頭: SSE の浮動小数点のループ",
+        code: &[
+            0xF2, 0x0F, 0x2A, 0xC1, 0xF2, 0x0F, 0x59, 0xC0, 0xF2, 0x0F, 0x5E, 0xC2, 0xF2, 0x0F, 0x58, 0xC8, 0xF2, 0x0F, 0x11, 0x4C, 0x24, 0xF0, 0xF2, 0x0F, 0x10, 0x4C, 0x24, 0xF0, 0x49,
+            0x75, 0xE1,
+        ],
+        insts: 8,
+    },
+    Fixture { name: "sse-move", about: "movaps xmm0, [esi]; xorps xmm1, xmm1; movdqu [edi], xmm0; movd eax, xmm2; jmp: 128 ビットの読み書きとビットの演算", code: &[0x0F, 0x28, 0x06, 0x0F, 0x57, 0xC9, 0xF3, 0x0F, 0x7F, 0x07, 0x66, 0x0F, 0x7E, 0xD0, 0xEB, 0x10], insts: 5 },
 ];
 
 /// 名前 `name` の命令の列。

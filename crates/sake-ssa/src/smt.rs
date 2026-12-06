@@ -218,8 +218,13 @@ pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
     }
     let same_kind = |x: &Effect, y: &Effect| match (*x, *y) {
         (Effect::Load { width: a, .. }, Effect::Load { width: b, .. }) | (Effect::Store { width: a, .. }, Effect::Store { width: b, .. }) => a == b,
+        (Effect::StoreWide { chunk: a, .. }, Effect::StoreWide { chunk: b, .. }) => a.span() == b.span(),
+        (Effect::LoadWide { span: a, .. }, Effect::LoadWide { span: b, .. }) => a == b,
+        (Effect::LoadLane { of: a, lane: i }, Effect::LoadLane { of: b, lane: j }) => (a, i) == (b, j),
         (Effect::Trap { trap: a, .. }, Effect::Trap { trap: b, .. }) => a == b,
-        (Effect::Load { .. } | Effect::Store { .. } | Effect::Trap { .. }, _) => false,
+        (Effect::XmmLoad { xmm: a, lane: i }, Effect::XmmLoad { xmm: b, lane: j }) | (Effect::XmmStore { xmm: a, lane: i, .. }, Effect::XmmStore { xmm: b, lane: j, .. }) => (a, i) == (b, j),
+        (Effect::Float(a), Effect::Float(b)) => outcome::float_code(a) == outcome::float_code(b),
+        (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_), _) => false,
     };
     if a.effects.len() != b.effects.len() || !a.effects.iter().zip(&b.effects).all(|(x, y)| same_kind(x, y)) {
         return Err(Shape::Effects);
@@ -241,8 +246,9 @@ fn query(out: &mut String, a: &Block, b: &Block) -> core::fmt::Result {
         writeln!(out, "(declare-const {} (_ BitVec 32))", input_name(input))?;
     }
     for (k, effect) in a.effects.iter().enumerate() {
-        if let Effect::Load { width, addr: _ } = effect {
-            writeln!(out, "(declare-const l{k} (_ BitVec {}))", bits(*width))?;
+        if effect.yields() {
+            let width = effect.access().map_or(Width::W32, |(_, width)| width);
+            writeln!(out, "(declare-const l{k} (_ BitVec {}))", bits(width))?;
         }
     }
     define(out, 'a', a)?;
@@ -261,9 +267,10 @@ fn query(out: &mut String, a: &Block, b: &Block) -> core::fmt::Result {
             (Effect::Trap { when: xw, trap: _ }, Effect::Trap { when: yw, trap: _ }) => {
                 write!(out, "\n  (distinct (= a{} #x00000000) (= b{} #x00000000))", xw.0, yw.0)?;
             }
+            // 他の作用は使う値 (番地・書く値・オペランド) を全て比べる (種類が同じなので数も同じ)。
             (x, y) => {
-                if let (Some((xa, _)), Some((ya, _))) = (x.access(), y.access()) {
-                    differ(out, xa, ya, u32::MAX)?;
+                for (xv, yv) in x.operands().zip(y.operands()) {
+                    differ(out, xv, yv, u32::MAX)?;
                 }
             }
         }

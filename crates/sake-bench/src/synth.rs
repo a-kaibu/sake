@@ -114,6 +114,48 @@ pub fn float_loop<const TIMES: u32>() -> Vec<u8> {
     program_after(&code, &[], &[])
 }
 
+/// [`float_loop`] と同じ計算を SSE2 の倍精度 (スカラー) で `TIMES` 回行って終わる実行ファイル。今の
+/// コンパイラが x87 の代わりに出す形。
+///
+/// ```text
+///     mov eax, 3
+///     cvtsi2sd xmm2, eax  ; 割る数
+///     xorpd xmm1, xmm1    ; 和
+///     mov ecx, TIMES
+/// L:  cvtsi2sd xmm0, ecx
+///     mulsd xmm0, xmm0
+///     divsd xmm0, xmm2
+///     addsd xmm1, xmm0
+///     movsd [esp-16], xmm1
+///     movsd xmm1, [esp-16]
+///     dec ecx
+///     jnz L
+///     sqrtsd xmm1, xmm1
+///     cvtsd2si eax, xmm1
+/// ```
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 上の計算を TIMES 回行い、和の平方根の整数 ([`float_loop`] と同じ値) を終了コードにして ExitProcess を呼ぶ実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn sse_loop<const TIMES: u32>() -> Vec<u8> {
+    let mut code = vec![0xB8, 3, 0, 0, 0, 0xF2, 0x0F, 0x2A, 0xD0, 0x66, 0x0F, 0x57, 0xC9, 0xB9];
+    code.extend_from_slice(&times::<TIMES>().get().to_le_bytes());
+    code.extend_from_slice(&[
+        0xF2, 0x0F, 0x2A, 0xC1, // cvtsi2sd xmm0, ecx
+        0xF2, 0x0F, 0x59, 0xC0, // mulsd xmm0, xmm0
+        0xF2, 0x0F, 0x5E, 0xC2, // divsd xmm0, xmm2
+        0xF2, 0x0F, 0x58, 0xC8, // addsd xmm1, xmm0
+        0xF2, 0x0F, 0x11, 0x4C, 0x24, 0xF0, // movsd [esp-16], xmm1
+        0xF2, 0x0F, 0x10, 0x4C, 0x24, 0xF0, // movsd xmm1, [esp-16]
+        0x49, // dec ecx
+        0x75, 0xE1, // jnz L
+        0xF2, 0x0F, 0x51, 0xC9, // sqrtsd xmm1, xmm1
+        0xF2, 0x0F, 0x2D, 0xC1, // cvtsd2si eax, xmm1
+    ]);
+    program_after(&code, &[], &[])
+}
+
 /// 状態を読むだけの API (GetLastError と GetCurrentThreadId) を `TIMES` 回呼ぶ実行ファイル。
 ///
 /// # 契約

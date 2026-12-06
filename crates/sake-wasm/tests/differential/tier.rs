@@ -5,7 +5,7 @@ use proptest::prelude::*;
 
 use sake_cpu::Reg;
 
-use super::harness::{ALIAS, DATA, Jit, case, compare_case, direct, eager, program, same_for};
+use super::harness::{ALIAS, DATA, Jit, case, compare_case, direct, eager, program, same_for, sse_case};
 
 
 /// 同じ場合を二度走らせる (二度目は最適化の段のブロックを使う)。
@@ -36,6 +36,48 @@ fn optimized_blocks_run_the_same_as_the_reference() {
     let stats = random_programs(3000, eager);
     assert!(stats.optimized > 1000, "最適化の段へ上げたブロックが {} 個", stats.optimized);
     assert!(stats.optimized_steps > 4000, "最適化の段が実行した命令が {} 個", stats.optimized_steps);
+}
+
+/// SSE の命令の列 (特別な値・MXCSR の隠しと丸め・揃っていない番地・頁を跨ぐアクセスを含み、先頭へ戻って何周もする)
+/// を最適化の段で走らせても、参照実行器と止まり方・命令の数・状態 (XMM・MXCSR) ・メモリまで等しい。速い経路
+/// (Wasm の f64・f32) と参照実行器へ抜ける道の両方を通る。
+#[test]
+fn sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
+    let mut total = sake_wasm::dispatch::Stats::default();
+    for seed in 0..1500u64 {
+        let mut translator = eager();
+        let count = 1usize.wrapping_add(usize::try_from(seed % 10).unwrap());
+        compare_case(seed, sse_case(seed, count), &mut translator).unwrap();
+        compare_case(seed, sse_case(seed, count), &mut translator).unwrap();
+        let stats = translator.stats();
+        total.optimized = total.optimized.wrapping_add(stats.optimized);
+        total.optimized_steps = total.optimized_steps.wrapping_add(stats.optimized_steps);
+    }
+    assert!(total.optimized > 500, "最適化の段へ上げたブロックが {} 個", total.optimized);
+    assert!(total.optimized_steps > 20_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
+}
+
+/// 整数への変換の範囲の境の値 (2^31 - 0.5 は偶数への丸めで範囲の外、-2^31 - 0.5 は中、NaN・無限大) で、
+/// CVTSD2SI・CVTTSD2SI・CVTSS2SI・CVTTSS2SI を最適化の段で何周も走らせても、参照実行器と等しい (範囲の外は抜けて
+/// 0x80000000 と IE、中は Wasm の変換)。
+#[test]
+fn conversions_to_int_at_the_range_edges_run_the_same() {
+    // cvtsd2si eax, xmm0; cvttsd2si ecx, xmm0; cvtss2si edx, xmm1; cvttss2si esi, xmm1; jmp 先頭
+    let code = [0xF2, 0x0F, 0x2D, 0xC0, 0xF2, 0x0F, 0x2C, 0xC8, 0xF3, 0x0F, 0x2D, 0xD1, 0xF3, 0x0F, 0x2C, 0xF1, 0xEB, 0xEE];
+    let doubles = [2_147_483_647.5f64, 2_147_483_647.49, 2_147_483_648.0, -2_147_483_648.5, -2_147_483_648.51, -2_147_483_649.0, 0.5, 1.5, -2.5, f64::NAN, f64::INFINITY, f64::MIN_POSITIVE / 2.0];
+    let singles = [2_147_483_648.0f32, -2_147_483_648.0, 2_147_483_520.0, -2_147_483_904.0, 0.5, 2.5, f32::NAN];
+    for (at, double) in doubles.iter().enumerate() {
+        let single = singles[at % singles.len()];
+        let mut cpu = sake_cpu::Cpu::new(super::harness::CODE);
+        cpu.set_reg(Reg::Esp, DATA.checked_add(0x1000).unwrap());
+        cpu.sse.set_xmm(0, u128::from(double.to_bits()));
+        cpu.sse.set_xmm(1, u128::from(single.to_bits()));
+        // 精度のフラグが立った既定の MXCSR (速い経路) と、立っていない MXCSR (初めの不正確な変換で抜ける)。
+        for mxcsr in [0x1FA0, 0x1F80] {
+            cpu.sse.set_mxcsr(mxcsr).unwrap();
+            loop_matches(&code, cpu, 40);
+        }
+    }
 }
 
 /// 初めから最適化の段で翻訳する (baseline で数えない) 製品の形でも、無作為な命令の列で参照実行器と

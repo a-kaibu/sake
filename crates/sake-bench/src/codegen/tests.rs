@@ -42,6 +42,10 @@ fn the_census_sorts_each_operator_into_its_kind() {
     assert_eq!(load_store.all[Kind::Helper.slot()], 3);
     let cmp = generate(find("cmp-jb").unwrap()).unwrap().wasm;
     assert_eq!(cmp.all[Kind::Guest.slot()], 0);
+    assert_eq!(cmp.all[Kind::Float.slot()], 0, "整数だけの列は浮動小数点の命令を作らない");
+    // SSE の計算は Wasm の浮動小数点の命令で行い、筋の上にある (MXCSR が既定で値が例外を起こさないとき)。
+    let sse = generate(find("sse-loop").unwrap()).unwrap().wasm;
+    assert!(sse.path[Kind::Float.slot()] > 0, "{}", sse.listing);
     assert!(census(b"\0asm\x01\0\0\0").is_err(), "関数の無い module は拒む");
     assert!(census(b"not wasm").is_err());
 }

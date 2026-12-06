@@ -67,11 +67,54 @@ pub const LAZY_OP: u32 = OPTIMIZED_STEPS + 8;
 pub const LAZY_A: u32 = LAZY_OP + 4;
 /// 遅延したフラグの二つ目の引数。
 pub const LAZY_B: u32 = LAZY_A + 4;
+/// MXCSR。SSE の命令を行う最適化の段のブロックが読み、例外のフラグが変わりうる計算では参照実行器へ抜ける。
+pub const MXCSR: u32 = LAZY_B + 4;
+/// XMM0 (16 バイトごとに XMM0 から XMM7、欄はリトルエンディアン)。最適化の段のブロックはここを直に読み書きする。
+pub const XMM: u32 = MXCSR + 12;
+const _: () = assert!(XMM.is_multiple_of(16), "XMM は 16 バイトの境");
 /// 状態の記憶の大きさ。
-pub const STATE_BYTES: u32 = LAZY_B + 4;
+pub const STATE_BYTES: u32 = XMM + 8 * 16;
 /// 状態の記憶の大きさ (ホストの配列の長さ)。
-pub const STATE_LEN: usize = 132;
-const _: () = assert!(STATE_BYTES == 132, "STATE_LEN と同じにする");
+pub const STATE_LEN: usize = 272;
+const _: () = assert!(STATE_BYTES == 272, "STATE_LEN と同じにする");
+
+/// 一度の `run` の呼び出しの指定: 実行してよい命令の数と、呼び出しの前後に写す状態の記憶の範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Run {
+    /// `run(budget)` に渡す、実行してよい命令の数。
+    pub budget: u64,
+    /// 呼び出しの前後に写す範囲。
+    pub sync: Sync,
+}
+
+/// 状態の記憶のどこまでを呼び出しの前後に写すか。XMM と MXCSR を読み書きするブロックを置いたことが無ければ、
+/// 呼び出しの間に XMM も MXCSR も変わらないので写さない (SSE を使わないプログラムの呼び出しの費用を増やさない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sync {
+    /// [`INTEGER_LEN`] バイト (整数のレジスタ・EFLAGS・数など) だけ ([`encode`]・[`decode`])。
+    Integer,
+    /// それに加えて MXCSR と XMM の [`SIMD_LEN`] バイト ([`encode_simd`]・[`decode_simd`])。
+    Simd,
+}
+
+/// 整数の部分 (MXCSR の手前まで) のバイト数。
+pub const INTEGER_LEN: usize = 132;
+const _: () = assert!(MXCSR == 132, "INTEGER_LEN と同じにする");
+/// MXCSR から終わりまでの SIMD の部分のバイト数。
+pub const SIMD_LEN: usize = STATE_LEN - INTEGER_LEN;
+/// SIMD の部分の中の XMM0 から XMM7 の範囲 (128 バイト)。
+const XMM_RANGE: core::ops::Range<usize> = 12..SIMD_LEN;
+const _: () = assert!(XMM == MXCSR + 12 && STATE_BYTES == XMM + 128, "XMM_RANGE と同じにする");
+
+/// XMM レジスタ `xmm` の 32 ビットの欄 `lane` の状態の記憶の位置。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: XMM + 16 × (`xmm` mod 8) + 4 × (`lane` mod 4) @test(every_run_matches_the_reference_from_cold_to_optimized)
+#[must_use]
+pub fn xmm_lane(xmm: u8, lane: u8) -> u32 {
+    XMM.saturating_add(u32::from(xmm & 7).saturating_mul(16)).saturating_add(u32::from(lane & 3).saturating_mul(4))
+}
 
 /// つなぎの表 (`env.links`、funcref の表) の欄の数。ブロックは抜ける EIP の欄 ([`link_slot`]) に
 /// 関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
@@ -650,14 +693,14 @@ pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
     })
 }
 
-/// 状態の記憶の初めの内容 (`cpu` と速い経路の番地 `bases` を書き、命令の数とトラップを 0 にする)。
+/// 状態の記憶の整数の部分の初めの内容 (`cpu` と速い経路の番地 `bases` を書き、命令の数とトラップを 0 にする)。
 ///
 /// # 契約
 /// - 前: なし
 /// - 後: 状態の記憶の初めの内容: `cpu` のレジスタ・EIP・EFLAGS (遅延していない: LAZY_OP は 0)・FS と GS の基底と、速い経路の番地 `bases` を書き、命令の数とトラップは 0 @test(every_run_matches_the_reference_from_cold_to_optimized)
 #[must_use]
-pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; STATE_LEN] {
-    let mut bytes = [0u8; STATE_LEN];
+pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; INTEGER_LEN] {
+    let mut bytes = [0u8; INTEGER_LEN];
     let mut put = |offset: u32, value: u32| {
         let start = usize::try_from(offset).unwrap_or(usize::MAX);
         if let Some(target) = bytes.get_mut(start..start.saturating_add(4)) {
@@ -674,6 +717,25 @@ pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; STATE_LEN] {
     put(GS_BASE, cpu.gs_base);
     put(TLB_BASE, bases.tlb);
     put(REGION_BASE, bases.region);
+    bytes
+}
+
+/// 状態の記憶の SIMD の部分 ([`MXCSR`] から終わりまで) の初めの内容。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 初めに `cpu` の MXCSR、12 バイト後から XMM0 から XMM7 (リトルエンディアン) を書き、残りは 0 @test(xmm_crosses_the_state_only_when_simd_is_synced)
+#[must_use]
+pub fn encode_simd(cpu: &sake_cpu::Cpu) -> [u8; SIMD_LEN] {
+    let mut bytes = [0u8; SIMD_LEN];
+    if let Some(target) = bytes.get_mut(..4) {
+        target.copy_from_slice(&cpu.sse.mxcsr().to_le_bytes());
+    }
+    if let Some(xmm) = bytes.get_mut(XMM_RANGE) {
+        for (slot, value) in xmm.as_chunks_mut::<16>().0.iter_mut().zip(cpu.sse.xmm) {
+            slot.copy_from_slice(&value.to_le_bytes());
+        }
+    }
     bytes
 }
 
@@ -709,7 +771,7 @@ pub struct Returned {
 /// - 拒む: `bytes` が状態の記憶より短いか、二つの段の命令の数の和があふれるか、遅延したフラグの番号を知らなければ `None`
 /// - 後: 状態の記憶のレジスタ・EIP・EFLAGS (遅延したフラグは作る) を `cpu` へ戻し、(命令の数 (二つの段の欄の和), 最適化の段の命令の数, トラップの種類と値) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
 /// - 変える: cpu
-/// - 失敗: 変えうる cpu — 読めた語までのレジスタと EIP。STATE_LEN バイトの記憶なら失敗しない @test(every_run_matches_the_reference_from_cold_to_optimized)
+/// - 失敗: 変えうる cpu — 読めた語までのレジスタと EIP。INTEGER_LEN バイトの記憶なら失敗しない @test(every_run_matches_the_reference_from_cold_to_optimized)
 pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
     let word = |offset: u32| -> Option<u32> {
         let start = usize::try_from(offset).ok()?;
@@ -724,4 +786,19 @@ pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
     let (baseline_steps, optimized_steps) = (long(BASELINE_STEPS)?, long(OPTIMIZED_STEPS)?);
     let steps = baseline_steps.checked_add(optimized_steps)?;
     Some(Returned { steps, optimized_steps, trap: (word(TRAP_KIND)?.cast_signed(), word(TRAP_VALUE)?.cast_signed()) })
+}
+
+/// 状態の記憶の SIMD の部分 ([`MXCSR`] から) の XMM を `cpu` へ戻す (MXCSR はブロックが変えないので戻さない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `bytes` が SIMD_LEN バイトより短ければ `None` (`cpu` は変えない)
+/// - 後: 12 バイト後からの XMM0 から XMM7 を `cpu` へ戻す @test(xmm_crosses_the_state_only_when_simd_is_synced)
+/// - 変える: cpu
+pub fn decode_simd(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<()> {
+    let xmm = bytes.get(XMM_RANGE)?;
+    for (slot, value) in xmm.as_chunks::<16>().0.iter().zip(cpu.sse.xmm.iter_mut()) {
+        *value = u128::from_le_bytes(*slot);
+    }
+    Some(())
 }

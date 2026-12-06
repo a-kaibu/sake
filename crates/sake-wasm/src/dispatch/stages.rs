@@ -68,7 +68,8 @@ pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: O
     let wasm = crate::tier::module(head, &lifted);
     meter.leave(open);
     let Some(wasm) = wasm else { return Lifted::Unemitted };
-    Lifted::Block(Block { start: eip, end: lifted.end, insts: lifted.steps.len(), bytes: lifted.end.wrapping_sub(eip), wasm })
+    let simd = lifted.effects.iter().any(|effect| effect.touches_xmm());
+    Lifted::Block(Block { start: eip, end: lifted.end, insts: lifted.steps.len(), bytes: lifted.end.wrapping_sub(eip), wasm, simd })
 }
 
 /// 参照実行器で一つ実行する。止まったなら、その結果。

@@ -27,7 +27,7 @@ use wasm_encoder::Instruction;
 use crate::abi::{self, Code};
 use crate::body::Body;
 use crate::head::Head;
-use crate::emit::{at, wrap};
+use crate::emit::at;
 
 pub(crate) use crate::ops::{bin, operands, widen};
 
@@ -90,6 +90,12 @@ struct Tier<'a> {
     loop_b: u32,
     /// 速い経路の表の先頭と領域の先頭の読み方 (読み書きが二つ以上あれば入口で局所変数へ読む)。
     bases: crate::fast::Bases,
+    /// SSE の計算の作業用の f64 の局所変数の最初の番号 (f32 はその [`crate::emit::FLOAT_LOCALS`] 個後)。浮動小数点の
+    /// 作用があるブロックだけが宣言する。
+    floats: u32,
+    /// MXCSR が速い経路の値か (1 か 0) の i32 の局所変数 (浮動小数点の作用があるブロックだけ)。ブロックの中では MXCSR は
+    /// 変わらない (変えうる計算は参照実行器へ抜ける) ので、入口で一度だけ読む。
+    fast_mxcsr: u32,
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
@@ -562,8 +568,12 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let mut order: Vec<usize> = (0..block.nodes.len()).filter(|at| main.get(*at).copied().unwrap_or(false)).collect();
     order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
     let code = Body::with_capacity(block.nodes.len().saturating_mul(16));
+    let has_floats = block.effects.iter().any(|effect| matches!(effect, sake_ssa::ir::Effect::Float(_)));
+    let i32_locals = values.saturating_add(6).saturating_add(FIRST_VALUE.saturating_sub(ENTRY)).saturating_add(u32::from(has_floats));
+    let floats = ENTRY.saturating_add(i32_locals);
+    let fast_mxcsr = floats.saturating_sub(1);
     let mut tier =
-        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases };
+        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases, floats, fast_mxcsr };
     // 周を繰り返さないブロックでは、記憶のレジスタはどの抜け道でも入口の値なので、入口の値のままの欄は書かない。
     for ((index, _), value) in REG_SLOTS.into_iter().zip(last.after.regs) {
         let kept = !loops || tier.entry_value(index, value);
@@ -590,6 +600,9 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.exit_if(None, 0, Code::Interpret);
     tier.materialize_entry(need);
     crate::fast::load_bases(&mut tier.code, bases);
+    if has_floats {
+        tier.load_fast_mxcsr();
+    }
     // $short: 周の入口へ戻して返る (Code::Short)。関数の一番外のブロック。
     tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
     tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
@@ -619,5 +632,5 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
-    Some(wrap(head, &tier.code, values.saturating_add(6).saturating_add(FIRST_VALUE.saturating_sub(ENTRY))))
+    Some(crate::emit::wrap_with(head, &tier.code, i32_locals, has_floats))
 }

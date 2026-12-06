@@ -433,7 +433,7 @@ types = "重なりの判定は同じ基底の値に定数を足した番地ど�
 tests = [
     "crates/sake-ssa/tests/ssa/lift.rs::deduplicated_loads_match_the_reference",
     "crates/sake-ssa/tests/ssa/smt.rs::dedupe_loads_is_equivalent_on_stack_blocks",
-    "crates/sake-ssa/tests/ssa/smt.rs::outcome_finds_a_wrong_transformation",
+    "crates/sake-ssa/tests/ssa/smt.rs::outcome_finds_a_wrong_transformation_in_shard_0",
 ]
 proofs = []
 shown = "スタックの枠を読み書きする命令の列 3000 件で、削減したブロックが参照実行器と一致し、作用が 1 割より多く減る。150 件で削減の前後が z3 で同じ結果。読み出しを定数にする・書き込みを除く・書き込みの番地を変える変換を、問いは見逃さない。"

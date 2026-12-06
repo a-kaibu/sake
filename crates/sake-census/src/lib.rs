@@ -36,13 +36,15 @@ pub enum Kind {
     Control,
     /// 演算 (比較・選択・捨てるを含む)。
     Alu,
+    /// 浮動小数点の演算・比較・定数・整数との変換と読み替え (SSE の計算)。
+    Float,
     /// それ以外 (最適化の段が作らないはずの命令。試験が 0 であることを確かめる)。
     Other,
 }
 
 impl Kind {
     /// 全ての種類 (表の順)。
-    pub const ALL: [Kind; 11] = [Kind::State, Kind::Abi, Kind::Guest, Kind::Helper, Kind::Flags, Kind::Chain, Kind::Local, Kind::Const, Kind::Control, Kind::Alu, Kind::Other];
+    pub const ALL: [Kind; 12] = [Kind::State, Kind::Abi, Kind::Guest, Kind::Helper, Kind::Flags, Kind::Chain, Kind::Local, Kind::Const, Kind::Control, Kind::Alu, Kind::Float, Kind::Other];
 
     /// 表の名前。
     ///
@@ -62,6 +64,7 @@ impl Kind {
             Kind::Const => "const",
             Kind::Control => "control",
             Kind::Alu => "alu",
+            Kind::Float => "float",
             Kind::Other => "other",
         }
     }
@@ -83,7 +86,8 @@ impl Kind {
             Kind::Const => 7,
             Kind::Control => 8,
             Kind::Alu => 9,
-            Kind::Other => 10,
+            Kind::Float => 10,
+            Kind::Other => 11,
         }
     }
 }
@@ -136,7 +140,61 @@ fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
     if alu(op) {
         return Kind::Alu;
     }
+    if float(op) {
+        return Kind::Float;
+    }
     Kind::Other
+}
+
+/// 浮動小数点の命令か (最適化の段が SSE の計算に作る f32・f64 の定数・演算・比較と、整数との変換・読み替え)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: f32・f64 の定数・四則・平方根・絶対値・比較・最も近い値と切り捨て・整数からの変換・整数への切り捨て・ビットの読み替えのどれかか @test(the_census_sorts_each_operator_into_its_kind)
+fn float(op: &Operator<'_>) -> bool {
+    matches!(
+        op,
+        Operator::F32Const { .. }
+            | Operator::F64Const { .. }
+            | Operator::F32Add
+            | Operator::F32Sub
+            | Operator::F32Mul
+            | Operator::F32Div
+            | Operator::F32Sqrt
+            | Operator::F32Abs
+            | Operator::F32Eq
+            | Operator::F32Ne
+            | Operator::F32Lt
+            | Operator::F32Le
+            | Operator::F32Gt
+            | Operator::F32Ge
+            | Operator::F32Nearest
+            | Operator::F32Trunc
+            | Operator::F64Add
+            | Operator::F64Sub
+            | Operator::F64Mul
+            | Operator::F64Div
+            | Operator::F64Sqrt
+            | Operator::F64Abs
+            | Operator::F64Eq
+            | Operator::F64Ne
+            | Operator::F64Lt
+            | Operator::F64Le
+            | Operator::F64Gt
+            | Operator::F64Ge
+            | Operator::F64Nearest
+            | Operator::F64Trunc
+            | Operator::F32ConvertI32S
+            | Operator::F64ConvertI32S
+            | Operator::F64PromoteF32
+            | Operator::F32DemoteF64
+            | Operator::I32TruncF32S
+            | Operator::I32TruncF64S
+            | Operator::F32ReinterpretI32
+            | Operator::I32ReinterpretF32
+            | Operator::F64ReinterpretI64
+            | Operator::I64ReinterpretF64
+    )
 }
 
 /// 演算の命令か (32・64 ビットの整数の演算・比較・変換、選択、捨てる)。
@@ -237,9 +295,9 @@ fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Census {
     /// 種類ごとの全ての命令の数 ([`Kind::ALL`] の順)。
-    pub all: [u64; 11],
+    pub all: [u64; Kind::ALL.len()],
     /// 種類ごとの、抜け道を通らない筋の命令の数。
-    pub path: [u64; 11],
+    pub path: [u64; Kind::ALL.len()],
     /// code section の関数の本体のバイト数。
     pub bytes: u64,
     /// 命令の一覧 (筋の命令には `>` を付け、入れ子の深さで字下げする)。
@@ -473,6 +531,15 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             Effect::Load { width, addr } => writeln!(census.listing, "effect {k}: load {width:?} [v{}]", addr.0),
             Effect::Store { width, addr, value } => writeln!(census.listing, "effect {k}: store {width:?} [v{}] = v{}", addr.0, value.0),
             Effect::Trap { when, trap } => writeln!(census.listing, "effect {k}: trap {trap:?} if v{}", when.0),
+            Effect::LoadWide { addr, span } => writeln!(census.listing, "effect {k}: load {} bytes [v{}]", span.bytes(), addr.0),
+            Effect::LoadLane { of, lane } => writeln!(census.listing, "effect {k}: lane {lane} of effect {of}"),
+            Effect::StoreWide { addr, chunk } => {
+                let lanes: Vec<String> = chunk.lanes().iter().map(|lane| format!("v{}", lane.0)).collect();
+                writeln!(census.listing, "effect {k}: store {} bytes [v{}] = {}", chunk.span().bytes(), addr.0, lanes.join(" "))
+            }
+            Effect::XmmLoad { xmm, lane } => writeln!(census.listing, "effect {k}: xmm{xmm}.{lane}"),
+            Effect::XmmStore { xmm, lane, value } => writeln!(census.listing, "effect {k}: xmm{xmm}.{lane} = v{}", value.0),
+            Effect::Float(float) => writeln!(census.listing, "effect {k}: {float:?}"),
         };
     }
     for (index, step) in block.steps.iter().enumerate() {

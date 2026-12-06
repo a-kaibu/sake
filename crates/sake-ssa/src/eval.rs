@@ -13,16 +13,17 @@ use alloc::vec::Vec;
 
 use sake_cpu::exec::{Bus, MemFault, fetch_decode};
 use sake_cpu::inst::Trap;
+use sake_cpu::sse::Sse;
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
-use crate::ir::{Block, Effect, Input, Node, State, Value};
+use crate::ir::{Block, Effect, Float, Input, Node, State, Value};
 
 /// 命令が完了しなかった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     /// メモリのアクセスが失敗した。
     Memory(MemFault),
-    /// 命令が CPU の例外になった (#DE)。
+    /// 命令が CPU の例外になった (#DE・#XM)。
     Trap(Trap),
 }
 
@@ -124,9 +125,10 @@ impl Machine<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
-    /// - 後: 入口の状態のレジスタ・EFLAGS・EIP を `state` の値にした状態
-    fn state(&self, state: State) -> Result<Cpu, Refused> {
+    /// - 後: 入口の状態のレジスタ・EFLAGS・EIP を `state` の値に、SSE の状態を `sse` にした状態
+    fn state(&self, state: State, sse: Sse) -> Result<Cpu, Refused> {
         let mut cpu = self.entry;
+        cpu.sse = sse;
         for (reg, value) in Reg::ALL.into_iter().zip(state.regs) {
             cpu.set_reg(reg, self.value(value)?);
         }
@@ -159,16 +161,26 @@ fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
     first < end && start < last
 }
 
+/// 二つの 32 ビットの値を下位・上位とした 64 ビット。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: (`high` << 32) | `low`
+fn quad(low: u32, high: u32) -> u64 {
+    (u64::from(high) << 32) | u64::from(low)
+}
+
 /// 作用を行う。読み出しなら読んだ値。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 番地か値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
-/// - 後: 作用 `effect` を `bus` で行った結果 (読み出しなら読んだ値、書き込みと起きなかった例外なら 0、Bus の失敗か起きた例外)
-/// - 変える: bus
-/// - 失敗: 何も変えない
-fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result<Result<u32, Fault>, Refused> {
+/// - 後: 作用 `effect` を `bus` と SSE の状態 `sse` で行った結果 (読み出し・XMM の欄・整数への変換なら値、他の成功は 0、Bus の失敗か起きた例外)
+/// - 変える: bus, sse, wide
+/// - 失敗: 変えうる sse, wide — 広い読み出しの途中で失敗すると読めたバイトが残る。#XM では MXCSR の例外のフラグが立つ (参照実行器と同じ)。他は何も変えない
+fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, wide: &mut [u8; 16], effect: Effect) -> Result<Result<u32, Fault>, Refused> {
     let mut four = [0u8; 4];
+    let simd = |raised| Fault::Trap(Trap::SimdError(raised));
     Ok(match effect {
         Effect::Load { width, addr } => {
             let out = four.get_mut(..bytes(width)).ok_or(BROKEN)?;
@@ -179,6 +191,25 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result
             let data = four.get(..bytes(width)).ok_or(BROKEN)?;
             bus.store(machine.value(addr)?, data).map(|()| 0).map_err(Fault::Memory)
         }
+        Effect::LoadWide { addr, span } => {
+            let out = wide.get_mut(..usize::try_from(span.bytes()).map_err(|_| BROKEN)?).ok_or(BROKEN)?;
+            bus.load(machine.value(addr)?, out).map(|()| 0).map_err(Fault::Memory)
+        }
+        // すぐ前の広い読み出しが `wide` に読んだ欄 (Block::well_formed が確かめた)。
+        Effect::LoadLane { of: _, lane } => {
+            let at = usize::from(lane).saturating_mul(4);
+            let bytes = wide.get(at..at.saturating_add(4)).ok_or(BROKEN)?;
+            Ok(u32::from_le_bytes(bytes.try_into().map_err(|_| BROKEN)?))
+        }
+        Effect::StoreWide { addr, chunk } => {
+            let mut sixteen = [[0u8; 4]; 4];
+            for (lane, bytes) in chunk.lanes().iter().zip(sixteen.iter_mut()) {
+                *bytes = machine.value(*lane)?.to_le_bytes();
+            }
+            let sixteen = sixteen.as_flattened();
+            let data = sixteen.get(..usize::try_from(chunk.span().bytes()).map_err(|_| BROKEN)?).ok_or(BROKEN)?;
+            bus.store(machine.value(addr)?, data).map(|()| 0).map_err(Fault::Memory)
+        }
         Effect::Trap { when, trap } => {
             if machine.value(when)? == 0 {
                 Ok(0)
@@ -186,6 +217,16 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, effect: Effect) -> Result
                 Err(Fault::Trap(trap))
             }
         }
+        Effect::XmmLoad { xmm, lane } => Ok(u32::try_from((sse.reg(xmm) >> (u32::from(lane & 3) * 32)) & 0xFFFF_FFFF).map_err(|_| BROKEN)?),
+        Effect::XmmStore { xmm, lane, value } => {
+            let shift = u32::from(lane & 3) * 32;
+            let cleared = sse.reg(xmm) & !(u128::from(u32::MAX) << shift);
+            sse.set_xmm(xmm, cleared | (u128::from(machine.value(value)?) << shift));
+            Ok(0)
+        }
+        Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.scalar(op.op(), size, dst, quad(machine.value(low)?, machine.value(high)?)).map(|()| 0).map_err(simd),
+        Effect::Float(Float::FromInt { size, dst, value }) => sse.from_int(size, dst, machine.value(value)?).map(|()| 0).map_err(simd),
+        Effect::Float(Float::ToInt { size, truncate, low, high }) => sse.to_int(size, truncate, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
     })
 }
 
@@ -240,26 +281,35 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
         cursor: 0,
     };
     let mut now = *cpu;
+    let mut sse = cpu.sse;
+    let mut wide = [0u8; 16];
     for (done, step) in block.steps.iter().enumerate() {
         let mut changed = false;
         for k in step.first..step.end {
             machine.compute(k)?;
             let at = usize::try_from(k).map_err(|_| BROKEN)?;
             let effect = block.effects.get(at).copied().ok_or(BROKEN)?;
-            match perform(&machine, bus, effect)? {
+            match perform(&machine, bus, &mut sse, &mut wide, effect)? {
                 Ok(value) => *machine.loaded.get_mut(at).ok_or(BROKEN)? = value,
                 Err(Fault::Memory(fault)) => {
                     let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| fault.reported_for(inst.op));
                     return Ok(Ran { steps: done, cpu: now, fault: Some(Fault::Memory(fault)), rewritten: false });
                 }
+                // #XM は MXCSR の例外のフラグを残す (命令の中で書く作用は止まりうる作用より後なので、XMM は命令の前のまま)。
+                Err(Fault::Trap(trap @ Trap::SimdError(_))) => return Ok(Ran { steps: done, cpu: Cpu { sse, ..now }, fault: Some(Fault::Trap(trap)), rewritten: false }),
                 Err(Fault::Trap(trap)) => return Ok(Ran { steps: done, cpu: now, fault: Some(Fault::Trap(trap)), rewritten: false }),
             }
-            if let Effect::Store { width, addr, value: _ } = effect {
-                changed = changed || overlaps(block, machine.value(addr)?, bytes(width)) || rewritten(bus);
+            let written = match effect {
+                Effect::Store { width, addr, value: _ } => Some((addr, bytes(width))),
+                Effect::StoreWide { addr, chunk } => Some((addr, usize::try_from(chunk.span().bytes()).map_err(|_| BROKEN)?)),
+                Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => None,
+            };
+            if let Some((addr, len)) = written {
+                changed = changed || overlaps(block, machine.value(addr)?, len) || rewritten(bus);
             }
         }
         machine.compute(step.end)?;
-        now = machine.state(step.after)?;
+        now = machine.state(step.after, sse)?;
         if let Some(lazy) = step.lazy
             && lazy.op.apply(machine.value(lazy.a)?, machine.value(lazy.b)?, machine.value(lazy.prior)?) != now.flags.bits()
         {

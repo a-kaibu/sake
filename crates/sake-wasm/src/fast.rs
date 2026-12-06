@@ -1,6 +1,6 @@
-//! 速い経路: ブロックの中で、ゲストのメモリの 1・2・4 バイトのアクセスを表 (kome の `SoftTlb`) で
-//! 引き、当たれば `env.guest` (記憶 1) の領域を直に読み書きする。外れたら、呼び手が続けて書く遅い
-//! 経路 (メモリの import) を通る。
+//! 速い経路: ブロックの中で、ゲストのメモリの 1・2・4 バイトのアクセスと、SSE の 8・16 バイトのアクセスを表
+//! (kome の `SoftTlb`) で引き、当たれば `env.guest` (記憶 1) の領域を直に読み書きする (8・16 バイトの読み出しは
+//! 受け渡しの領域 [`abi::SCRATCH`] へ写す)。外れたら、呼び手が続けて書く遅い経路 (メモリの import) を通る。
 //!
 //! 生成する形 (`addr` は番地の局所変数、`entry` は作業用の局所変数):
 //!
@@ -23,6 +23,7 @@
 //! 世代の数え方はそのまま成り立つ。
 
 use sake_cpu::Width;
+use sake_ssa::ir::Span;
 use wasm_encoder::{BlockType, Instruction, MemArg, MemArgTarget, ValType};
 
 use crate::abi;
@@ -53,15 +54,20 @@ pub(crate) enum Access {
     Load(Width),
     /// 局所変数 `value` の下位 `width` を書く。
     Store(Width, u32),
+    /// 8・16 バイトを読み、受け渡しの領域へ写す (値は積まない)。
+    LoadWide(Span),
+    /// 局所変数 `lanes` の 32 ビットの欄 (下位から、大きさの欄の数だけ) を書く。
+    StoreWide(Span, [u32; 4]),
 }
 
 impl Access {
     /// # 契約
     /// - 前: なし
-    /// - 後: アクセスの幅
-    const fn width(self) -> Width {
+    /// - 後: アクセスのバイト数
+    const fn bytes(self) -> u32 {
         match self {
-            Access::Load(width) | Access::Store(width, _) => width,
+            Access::Load(width) | Access::Store(width, _) => width.bytes(),
+            Access::LoadWide(span) | Access::StoreWide(span, _) => span.bytes(),
         }
     }
 
@@ -72,8 +78,8 @@ impl Access {
     /// - 後: 項目の中の印の位置 (読み出しは 0、書き込みは 4)
     const fn tag(self) -> u32 {
         match self {
-            Access::Load(_) => 0,
-            Access::Store(..) => 4,
+            Access::Load(_) | Access::LoadWide(_) => 0,
+            Access::Store(..) | Access::StoreWide(..) => 4,
         }
     }
 }
@@ -139,15 +145,15 @@ const ADDEND: u32 = 8;
 pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
-        Access::Store(..) => BlockType::Empty,
+        Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) => BlockType::Empty,
     }));
     code.push(Instruction::Block(BlockType::Empty));
-    let width = access.width();
-    if width != Width::W8 {
+    let bytes = access.bytes();
+    if bytes != 1 {
         code.push(Instruction::LocalGet(addr));
         code.push(Instruction::I32Const(IN_PAGE.cast_signed()));
         code.push(Instruction::I32And);
-        code.push(Instruction::I32Const(PAGE.saturating_sub(width.bytes()).cast_signed()));
+        code.push(Instruction::I32Const(PAGE.saturating_sub(bytes).cast_signed()));
         code.push(Instruction::I32GtU);
         code.push(Instruction::BrIf(0));
     }
@@ -185,9 +191,36 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
                 Width::W32 => Instruction::I32Store(guest(0, 0)),
             });
         }
+        // 領域の中の番地を作業用の局所変数 (表の項目の番地はもう要らない) に置き、8 バイトずつ受け渡しの領域へ写す。
+        Access::LoadWide(span) => {
+            code.push(Instruction::LocalSet(entry));
+            for at in (0..span.bytes()).step_by(8) {
+                code.push(Instruction::I32Const(0));
+                code.push(Instruction::LocalGet(entry));
+                code.push(Instruction::I64Load(guest(at, 0)));
+                code.push(Instruction::I64Store(at_scratch(at)));
+            }
+        }
+        Access::StoreWide(span, lanes) => {
+            code.push(Instruction::LocalSet(entry));
+            for (at, lane) in (0..u32::from(span.lanes())).zip(lanes) {
+                code.push(Instruction::LocalGet(entry));
+                code.push(Instruction::LocalGet(lane));
+                code.push(Instruction::I32Store(guest(at.saturating_mul(4), 0)));
+            }
+        }
     }
     code.push(Instruction::Br(1));
     code.push(Instruction::End);
+}
+
+/// 受け渡しの領域の `offset` バイト目の 8 バイトの読み書きの即値 (状態の記憶)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 状態の記憶の SCRATCH + `offset` への 8 バイトの揃えの即値
+fn at_scratch(offset: u32) -> MemArg {
+    at(abi::SCRATCH.saturating_add(offset), 3)
 }
 
 /// 遅い経路の後: `$done` を閉じる。

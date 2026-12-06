@@ -41,7 +41,8 @@ pub enum Unlifted {
     Trap,
     /// x87 の命令 (浮動小数点のスタックと状態語は参照実行器が持つ)。
     X87,
-    /// SSE・SSE2 の命令 (XMM のレジスタと MXCSR は参照実行器が持つ)。
+    /// 持ち上げない SSE・SSE2 の命令 (パックの浮動小数点の演算・比較・変換、整数の欄の演算、並べ替え、MXCSR の
+    /// 読み書き、FXSAVE・FXRSTOR など。持ち上げる形は `lift::sse_lifted`)。
     Sse,
     /// CPUID (CPU の機能の表は参照実行器が持つ)。
     Cpuid,
@@ -69,7 +70,7 @@ impl Unlifted {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 命令 `op` の扱い: 持ち上げる分岐でない命令 (割り算を含む) は Body、分岐・呼び出し・復帰は Branch、それ以外はブロックを止める理由 (回転・累算器への掛け算・ビットの命令・文字列・割り込み・x87・SSE など) @test(support_matches_what_the_lifter_does) @test(every_unlifted_kind_ends_the_block_before_it)
+/// - 後: 命令 `op` の扱い: 持ち上げる分岐でない命令 (割り算を含む) は Body、分岐・呼び出し・復帰は Branch、それ以外はブロックを止める理由 (回転・累算器への掛け算・ビットの命令・文字列・割り込み・x87・持ち上げない SSE など) @test(support_matches_what_the_lifter_does) @test(every_unlifted_kind_ends_the_block_before_it)
 #[must_use]
 pub const fn support(op: Op) -> Support {
     match op {
@@ -110,7 +111,13 @@ pub const fn support(op: Op) -> Support {
         Op::Str { .. } => Support::Stops(Unlifted::Str),
         Op::Trap(_) | Op::Into => Support::Stops(Unlifted::Trap),
         Op::X87(_) => Support::Stops(Unlifted::X87),
-        Op::Sse(_) => Support::Stops(Unlifted::Sse),
+        Op::Sse(op) => {
+            if crate::lift::sse_lifted(op) {
+                Support::Body
+            } else {
+                Support::Stops(Unlifted::Sse)
+            }
+        }
         Op::Cpuid => Support::Stops(Unlifted::Cpuid),
     }
 }

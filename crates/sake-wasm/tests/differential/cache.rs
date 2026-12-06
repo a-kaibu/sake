@@ -83,15 +83,15 @@ impl sake_wasm::region::RegionSource for Refusing {
 }
 
 impl Engine for Refusing {
-    type Module = sake_wasmi::Instance;
+    type Module = sake_wasmi::Block;
     type Error = sake_wasmi::Failure;
 
     fn instantiate(&mut self, _wasm: &[u8]) -> Result<Self::Module, Self::Error> {
         Err(sake_wasmi::Failure::State)
     }
 
-    fn call<B: sake_wasm::dispatch::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, budget: u64, code: sake_wasm::abi::Running, chain: &sake_wasm::dispatch::Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
-        self.0.call(module, cpu, bus, budget, code, chain)
+    fn call<B: sake_wasm::dispatch::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, run: sake_wasm::abi::Run, code: sake_wasm::abi::Running, chain: &sake_wasm::dispatch::Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
+        self.0.call(module, cpu, bus, run, code, chain)
     }
 
     fn link(&mut self, start: u32, module: &Self::Module) -> Result<(), Self::Error> {

@@ -14,7 +14,7 @@ use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
 use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
-use sake_wasmi::{Instance, Wasmi};
+use sake_wasmi::{Block, Wasmi};
 
 fn host(behavior: Behavior) -> FakeHost {
     let mut host = FakeHost::new(behavior);
@@ -192,7 +192,7 @@ fn a_changed_answer_is_found() {
 /// 参照実行器や、段の選び方かコードキャッシュの上限の違う実行器での再生は、実行する前に拒む。
 #[test]
 fn a_translated_run_replays_only_with_the_same_executor() {
-    let translator = |profile| Translator::<Wasmi, Instance>::new(Wasmi::new().unwrap(), profile, CacheLimits::DEFAULT);
+    let translator = |profile| Translator::<Wasmi, Block>::new(Wasmi::new().unwrap(), profile, CacheLimits::DEFAULT);
     for (exe, output) in [(GUI, "画面"), (AUDIO, "音")] {
         let (outcome, trace, _) = trace::record(FakeHost::new(Behavior::default()), &mut translator(TargetProfile::OPTIMIZING), exe, Options::default());
         assert!(trace.events.iter().any(|event| matches!(event, Event::Frame(_) | Event::Sound(_))), "{output}を記録していない");
@@ -202,7 +202,7 @@ fn a_translated_run_replays_only_with_the_same_executor() {
         assert!(matches!(trace::replay(&parsed, &mut Reference, exe, Options::default()), Err(ReplayError::Executor(_))));
         assert!(matches!(trace::replay(&parsed, &mut translator(TargetProfile::BASELINE), exe, Options::default()), Err(ReplayError::Executor(_))));
         let small = CacheLimits { blocks: 7, ..CacheLimits::DEFAULT };
-        let mut other = Translator::<Wasmi, Instance>::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, small);
+        let mut other = Translator::<Wasmi, Block>::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, small);
         assert!(matches!(trace::replay(&parsed, &mut other, exe, Options::default()), Err(ReplayError::Executor(_))));
     }
 }
@@ -211,7 +211,7 @@ fn a_translated_run_replays_only_with_the_same_executor() {
 /// 別の実行器としての再生を拒み、記録の答えを一つ変えると別の実行器の再生も食い違う。
 #[test]
 fn a_record_replays_on_the_other_executors() {
-    let translator = |profile| Translator::<Wasmi, Instance>::new(Wasmi::new().unwrap(), profile, CacheLimits::DEFAULT);
+    let translator = |profile| Translator::<Wasmi, Block>::new(Wasmi::new().unwrap(), profile, CacheLimits::DEFAULT);
     for exe in [GUI, AUDIO, HEADLESS] {
         let (outcome, trace, _) = trace::record(host(Behavior::default()), &mut Reference, exe, Options::default());
         for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZING] {

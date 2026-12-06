@@ -7,7 +7,7 @@ use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::{equivalence, linear_equivalence, outcome};
 
-use super::harness::{CODE, Rng, case, stack_case, z3};
+use super::harness::{CODE, Rng, case, sse_case, stack_case, z3};
 
 /// 全ての問いが `unsat` (同値) と答えられる。
 fn all_equivalent(pairs: &[(String, Block, Block)]) {
@@ -31,6 +31,118 @@ fn simplify_is_equivalent_on_random_blocks() {
         })
         .collect();
     all_equivalent(&pairs);
+}
+
+/// SSE の命令の列のブロックで、簡約の前後は同値であり、重複ロードの削減の前後は同じ結果になる。
+#[test]
+fn simplify_and_dedupe_are_equivalent_on_sse_blocks() {
+    let mut simplified = Vec::new();
+    let mut deduped = Vec::new();
+    for seed in 0..100u64 {
+        let case = sse_case(seed.wrapping_add(50_000), 1usize.wrapping_add(usize::try_from(seed % 10).unwrap()));
+        let block = lift(&mut case.ram.clone(), CODE, None);
+        let simple = simplify(&block);
+        deduped.push((format!("種 {seed}"), simple.clone(), dedupe_loads(&simple)));
+        simplified.push((format!("種 {seed}"), block, simple));
+    }
+    all_equivalent(&simplified);
+    all_same_outcome(&deduped, 0);
+}
+
+/// XMM の模型つきの問いは違いを見逃さない: XMM の欄の書き込みの書く先を変えた、浮動小数点の作用の書く XMM を
+/// 変えた、広い読み出しの欄を変えたブロックは、同じ結果にならない。崩すのは最初の例外の作用 (揃っていない番地の #GP) より
+/// 前の作用だけ: 例外の条件どうしが両立しない (二つの番地が共に 16 の倍数にはなれない) と、後の命令には届かず違いが
+/// 現れない。
+#[test]
+fn outcome_finds_a_wrong_sse_transformation_in_shard_0() {
+    wrong_sse_transformations_are_found(0..50);
+}
+
+/// [`outcome_finds_a_wrong_sse_transformation_in_shard_0`] の次の種 (一つの試験の時間の上限のため分ける)。
+#[test]
+fn outcome_finds_a_wrong_sse_transformation_in_shard_1() {
+    wrong_sse_transformations_are_found(50..100);
+}
+
+/// [`outcome_finds_a_wrong_sse_transformation_in_shard_0`] の次の種。
+#[test]
+fn outcome_finds_a_wrong_sse_transformation_in_shard_2() {
+    wrong_sse_transformations_are_found(100..150);
+}
+
+/// [`outcome_finds_a_wrong_sse_transformation_in_shard_0`] の次の種。
+#[test]
+fn outcome_finds_a_wrong_sse_transformation_in_shard_3() {
+    wrong_sse_transformations_are_found(150..200);
+}
+
+/// 種 `seeds` の SSE のブロックで、四つの崩し方が全て現れ、全て見つかる。
+fn wrong_sse_transformations_are_found(seeds: core::ops::Range<u64>) {
+    use sake_ssa::ir::Float;
+    let kinds = wrong_transformations_are_found(seeds, |seed| simplify(&lift(&mut sse_case(seed.wrapping_add(60_000), 6).ram, CODE, None)), |block, found| {
+        let reachable = block.effects.iter().position(|effect| matches!(effect, Effect::Trap { .. })).unwrap_or(block.effects.len());
+        let find = |wanted: fn(&Effect) -> bool| block.effects.iter().take(reachable).position(wanted);
+        let mut push = |what: &'static str, changed: Block| {
+            // 書き換えても同じ (同じ XMM の間の移動など) か、作用の順の約束を外すなら問わない。
+            if changed.well_formed() && changed != *block {
+                found(what, changed);
+            }
+        };
+        if let Some(at) = find(|effect| matches!(effect, Effect::XmmStore { .. })) {
+            let mut changed = block.clone();
+            if let Effect::XmmStore { xmm, .. } = &mut changed.effects[at] {
+                *xmm ^= 1;
+            }
+            push("XMM の書く先を変える", changed);
+        }
+        if let Some(at) = find(|effect| matches!(effect, Effect::Float(Float::Scalar { .. } | Float::FromInt { .. }))) {
+            let mut changed = block.clone();
+            if let Effect::Float(Float::Scalar { dst, .. } | Float::FromInt { dst, .. }) = &mut changed.effects[at] {
+                *dst ^= 1;
+            }
+            push("浮動小数点の作用の XMM を変える", changed);
+        }
+        if let Some(at) = find(|effect| matches!(effect, Effect::LoadLane { .. })) {
+            let mut changed = block.clone();
+            if let Effect::LoadLane { lane, .. } = &mut changed.effects[at] {
+                *lane ^= 1;
+            }
+            push("広い読み出しの欄を変える", changed);
+        }
+        if let Some(at) = find(|effect| matches!(effect, Effect::XmmLoad { .. })) {
+            let mut changed = block.clone();
+            if let Effect::XmmLoad { xmm, .. } = &mut changed.effects[at] {
+                *xmm ^= 1;
+            }
+            push("XMM の読む欄を変える", changed);
+        }
+    });
+    assert_eq!(kinds.len(), 4, "崩し方が全て現れない: {kinds:?}");
+}
+
+/// 種 `seeds` ごとに `block_of` のブロックを作り、同じブロックどうしは同じ結果 (unsat)、`mutate` が `found` へ渡す
+/// 崩したブロックは違う結果 (sat) になることを z3 で確かめ、現れた崩し方を返す。
+fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, block_of: impl Fn(u64) -> Block, mutate: impl Fn(&Block, &mut dyn FnMut(&'static str, Block))) -> std::collections::BTreeSet<&'static str> {
+    let mut queries = Vec::new();
+    let mut expected = Vec::new();
+    let mut kinds = std::collections::BTreeSet::new();
+    for seed in seeds {
+        let block = block_of(seed);
+        queries.push(outcome(&block, &block).unwrap());
+        expected.push((seed, "同じ", "unsat"));
+        mutate(&block, &mut |what, changed| {
+            assert!(changed.well_formed(), "種 {seed}: {what}");
+            queries.push(outcome(&block, &changed).unwrap());
+            expected.push((seed, what, "sat"));
+            kinds.insert(what);
+        });
+    }
+    let answers = z3(&queries);
+    assert_eq!(answers.len(), expected.len());
+    for (answer, (seed, what, expected)) in answers.iter().zip(&expected) {
+        assert_eq!(answer, expected, "種 {seed}: {what}");
+    }
+    kinds
 }
 
 /// 試験用の実行ファイルの .text を、そのアドレスで実行だけできるメモリ。
@@ -135,21 +247,25 @@ fn dedupe_loads_is_equivalent_on_stack_blocks() {
 /// メモリの模型つきの問いは違いを見逃さない: 読み出しを定数にした、書き込みを除いた、書き込みの
 /// 番地を変えたブロックは、同じ結果にならない。同じブロックどうしは同じ結果になる。
 #[test]
-fn outcome_finds_a_wrong_transformation() {
-    let mut queries = Vec::new();
-    let mut expected = Vec::new();
-    for seed in 0..20u64 {
-        let case = stack_case(seed.wrapping_add(40_000));
-        let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
-        queries.push(outcome(&block, &block).unwrap());
-        expected.push((seed, "同じ", "unsat"));
+fn outcome_finds_a_wrong_transformation_in_shard_0() {
+    wrong_memory_transformations_are_found(0..10);
+}
+
+/// [`outcome_finds_a_wrong_transformation_in_shard_0`] の次の種 (一つの試験の時間の上限のため分ける)。
+#[test]
+fn outcome_finds_a_wrong_transformation_in_shard_1() {
+    wrong_memory_transformations_are_found(10..20);
+}
+
+/// 種 `seeds` のスタックを使うブロックで、三つの崩し方が全て現れ、全て見つかる。
+fn wrong_memory_transformations_are_found(seeds: core::ops::Range<u64>) {
+    let kinds = wrong_transformations_are_found(seeds, |seed| simplify(&lift(&mut stack_case(seed.wrapping_add(40_000)).ram, CODE, None)), |block, found| {
         // 最初の読み出しの値を 0 にする (読み出しの作用は残す)。
         if let Some(at) = block.nodes.iter().position(|node| matches!(node, Node::Load(_))) {
             let mut constant = block.clone();
             constant.nodes[at] = Node::Const(0);
             if constant.well_formed() {
-                queries.push(outcome(&block, &constant).unwrap());
-                expected.push((seed, "読み出しを定数に", "sat"));
+                found("読み出しを定数に", constant);
             }
         }
         // 最初の書き込みを除く。
@@ -166,9 +282,7 @@ fn outcome_finds_a_wrong_transformation() {
                 step.first = if step.first > at { step.first.wrapping_sub(1) } else { step.first };
                 step.end = if step.end > at { step.end.wrapping_sub(1) } else { step.end };
             }
-            assert!(dropped.well_formed(), "種 {seed}");
-            queries.push(outcome(&block, &dropped).unwrap());
-            expected.push((seed, "書き込みを除く", "sat"));
+            found("書き込みを除く", dropped);
             // 書き込みの番地に 1 を足す。
             let mut moved = block.clone();
             let one = Value(u32::try_from(moved.nodes.len()).unwrap());
@@ -177,16 +291,10 @@ fn outcome_finds_a_wrong_transformation() {
                 moved.nodes.push(Node::Bin(Bin::Add, *addr, one));
                 *addr = Value(one.0.wrapping_add(1));
             }
-            assert!(moved.well_formed(), "種 {seed}");
-            queries.push(outcome(&block, &moved).unwrap());
-            expected.push((seed, "書き込みの番地を変える", "sat"));
+            found("書き込みの番地を変える", moved);
         }
-    }
-    let answers = z3(&queries);
-    assert_eq!(answers.len(), expected.len());
-    for (answer, (seed, what, expected)) in answers.iter().zip(&expected) {
-        assert_eq!(answer, expected, "種 {seed}: {what}");
-    }
+    });
+    assert_eq!(kinds.len(), 3, "崩し方が全て現れない: {kinds:?}");
 }
 
 /// 一つの命令で、全てのレジスタ・EFLAGS・EIP を値 `value` にするブロック。

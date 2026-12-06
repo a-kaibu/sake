@@ -19,6 +19,9 @@ pub struct Block {
     pub bytes: u32,
     /// module。
     pub wasm: Vec<u8>,
+    /// XMM か MXCSR を読み書きする (最適化の段の SSE の作用がある)。baseline のブロックは SSE の命令を参照実行器に
+    /// 任せるので常に偽。
+    pub simd: bool,
 }
 
 /// 制御を移す、フラグの TF を変えうる、または参照実行器に任せる (x87・SSE) 命令。ブロックの最後に置く。
@@ -92,5 +95,5 @@ pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: Tar
     if insts.is_empty() {
         return None;
     }
-    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at) })
+    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at), simd: false })
 }

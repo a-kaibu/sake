@@ -1,4 +1,7 @@
-//! 最適化の段の作用: 読み出し・書き込み (速い経路と import) と、CPU の例外 (#DE)。
+//! 最適化の段の作用: 読み出し・書き込み (速い経路と import)、CPU の例外 (#DE・#GP)、XMM の欄の読み書き
+//! (状態の記憶の [`abi::xmm_lane`])、SSE の浮動小数点の計算 ([`float`])。
+
+mod float;
 
 use sake_ssa::ir::{Effect, Node, Step, Value};
 use wasm_encoder::Instruction;
@@ -31,15 +34,48 @@ impl Tier<'_> {
                     sake_cpu::Width::W32 => Instruction::I32Load(at(abi::SCRATCH, 2)),
                 });
                 crate::fast::close(&mut self.code);
-                if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(k)) {
-                    self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
-                    if let Some(slot) = self.done.get_mut(at_node) {
-                        *slot = true;
-                    }
-                } else {
-                    self.op(Instruction::Drop);
-                }
+                self.yielded(k);
             }
+            // 受け渡しの領域へ写す (欄の読み出しがすぐ後に続く: Block::well_formed)。
+            Effect::LoadWide { addr, span } => {
+                crate::fast::open(&mut self.code, crate::fast::Access::LoadWide(span), local(self.block, addr), self.entry, self.bases);
+                self.op(Instruction::LocalGet(local(self.block, addr)));
+                self.konst(span.bytes());
+                self.op(Instruction::Call(Import::Load.index()));
+                self.exit_if(before, step, Code::Fault);
+                crate::fast::close(&mut self.code);
+            }
+            Effect::LoadLane { of: _, lane } => {
+                self.konst(0);
+                self.op(Instruction::I32Load(at(abi::SCRATCH.saturating_add(u32::from(lane).saturating_mul(4)), 2)));
+                self.yielded(k);
+            }
+            Effect::StoreWide { addr, chunk } => {
+                let span = chunk.span();
+                let mut lanes = [0u32; 4];
+                for (slot, lane) in lanes.iter_mut().zip(chunk.lanes()) {
+                    *slot = local(self.block, *lane);
+                }
+                crate::fast::open(&mut self.code, crate::fast::Access::StoreWide(span, lanes), local(self.block, addr), self.entry, self.bases);
+                for (at_lane, lane) in (0u32..).zip(chunk.lanes()) {
+                    self.konst(0);
+                    self.value(*lane);
+                    self.op(Instruction::I32Store(at(abi::SCRATCH.saturating_add(at_lane.saturating_mul(4)), 2)));
+                }
+                self.block_transfer(addr, span.bytes(), before, step, after);
+                crate::fast::close(&mut self.code);
+            }
+            Effect::XmmLoad { xmm, lane } => {
+                self.konst(0);
+                self.op(Instruction::I32Load(at(abi::xmm_lane(xmm, lane), 2)));
+                self.yielded(k);
+            }
+            Effect::XmmStore { xmm, lane, value } => {
+                self.konst(0);
+                self.value(value);
+                self.op(Instruction::I32Store(at(abi::xmm_lane(xmm, lane), 2)));
+            }
+            Effect::Float(float) => self.float(k, float, before, step),
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
                 crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);
@@ -61,6 +97,23 @@ impl Tier<'_> {
                 self.exit(before, step, Code::Trap);
                 self.op(Instruction::End);
             }
+        }
+    }
+
+    /// スタックの上の i32 を作用 `k` の値の局所変数へ置く (値を使わなければ捨てる)。
+    ///
+    /// # 契約
+    /// - 前: スタックの上に作用 `k` の値の i32 がある @caller
+    /// - 後: 値 `Node::Load(k)` があればその局所変数へ置いて計算済みにし、無ければ捨てる命令を足す
+    /// - 変える: self
+    fn yielded(&mut self, k: u32) {
+        if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(k)) {
+            self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
+            if let Some(slot) = self.done.get_mut(at_node) {
+                *slot = true;
+            }
+        } else {
+            self.op(Instruction::Drop);
         }
     }
 

@@ -75,7 +75,14 @@ fn a_block_module_is_the_head_and_a_code_section_like_wasm_encoder() {
                 .into_iter()
                 .map(|local| {
                     let (count, ty) = local.unwrap();
-                    (count, if ty == wasmparser::ValType::I64 { ValType::I64 } else { ValType::I32 })
+                    let ty = match ty {
+                        wasmparser::ValType::I32 => ValType::I32,
+                        wasmparser::ValType::I64 => ValType::I64,
+                        wasmparser::ValType::F32 => ValType::F32,
+                        wasmparser::ValType::F64 => ValType::F64,
+                        other @ (wasmparser::ValType::V128 | wasmparser::ValType::Ref(_)) => panic!("種 {seed}: 局所変数の型 {other:?} は使わない"),
+                    };
+                    (count, ty)
                 })
                 .collect();
             let mut function = Function::new(locals);

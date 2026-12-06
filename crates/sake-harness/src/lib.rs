@@ -325,3 +325,165 @@ pub fn instruction_bytes(rng: &mut Rng, prefixes: &[u8], two_byte: u64) -> Vec<u
     }
     bytes
 }
+
+/// SSE の試験で XMM の欄とメモリに置く値: 0・-0・無限大・静かな NaN・信号の NaN・非正規化数・最大の有限の値・
+/// 小さな整数・1/3 に近い値と、無作為なビット。`double` なら倍精度、でなければ単精度 (下位 32 ビット)。
+pub fn float_bits(rng: &mut Rng, double: bool) -> u64 {
+    let pick = rng.below(16);
+    if double {
+        let small = f64::from(i32::try_from(rng.below(41)).unwrap_or(0).wrapping_sub(20));
+        match pick {
+            0 => 0,
+            1 => 0x8000_0000_0000_0000,
+            2 => 0x7FF0_0000_0000_0000,
+            3 => 0xFFF0_0000_0000_0000,
+            4 => 0x7FF8_0000_0000_0001,
+            5 => 0x7FF0_0000_0000_0001,
+            6 => rng.next() & 0x000F_FFFF_FFFF_FFFF,
+            7 => 0x7FEF_FFFF_FFFF_FFFF,
+            8 => 0x0010_0000_0000_0000,
+            9 => 0x3FD5_5555_5555_5555,
+            // 整数への変換の範囲の境 (2^31 - 0.5、2^31、-2^31 - 0.5、-2^31 - 1)。
+            10 => [0x41DF_FFFF_FFE0_0000, 0x41E0_0000_0000_0000, 0xC1E0_0000_0010_0000, 0xC1E0_0000_0020_0000].get(usize::try_from(rng.below(4)).unwrap_or(0)).copied().unwrap_or(0),
+            11 | 12 => small.to_bits(),
+            _ => rng.next(),
+        }
+    } else {
+        let small = f32::from(i16::try_from(rng.below(41)).unwrap_or(0).wrapping_sub(20));
+        u64::from(match pick {
+            0 => 0,
+            1 => 0x8000_0000,
+            2 => 0x7F80_0000,
+            3 => 0xFF80_0000,
+            4 => 0x7FC0_0001,
+            5 => 0x7F80_0001,
+            6 => rng.word() & 0x007F_FFFF,
+            7 => 0x7F7F_FFFF,
+            8 => 0x0080_0000,
+            9 => 0x3EAA_AAAB,
+            // 整数への変換の範囲の境 (2^31、-2^31、2^31 より小さい最大の値、-2^31 より小さい値)。
+            10 => [0x4F00_0000, 0xCF00_0000, 0x4EFF_FFFF, 0xCF00_0001].get(usize::try_from(rng.below(4)).unwrap_or(0)).copied().unwrap_or(0),
+            11 | 12 => small.to_bits(),
+            _ => rng.word(),
+        })
+    }
+}
+
+/// 持ち上げる SSE・SSE2 の命令 (と、ときどき持ち上げない ADDPS) を `count` 個並べた列。メモリのオペランドは
+/// `[EBX + disp8]`。整数のレジスタを書く変換は EAX・ECX・EDX・ESI・EDI だけを書く (EBX・ESP・EBP は番地に使う)。
+pub fn sse_program(rng: &mut Rng, count: usize) -> Vec<u8> {
+    // (接頭辞 (0 は無し)、2 バイト目、メモリだけか、レジスタの側が整数のレジスタか、r/m が整数のレジスタになりうるか)
+    const FORMS: [(u8, u8, bool, bool, bool); 40] = [
+        (0, 0x28, false, false, false),
+        (0, 0x29, false, false, false),
+        (0, 0x10, false, false, false),
+        (0, 0x11, false, false, false),
+        (0x66, 0x28, false, false, false),
+        (0x66, 0x29, false, false, false),
+        (0x66, 0x6F, false, false, false),
+        (0x66, 0x7F, false, false, false),
+        (0xF3, 0x6F, false, false, false),
+        (0xF3, 0x7F, false, false, false),
+        (0xF3, 0x10, false, false, false),
+        (0xF3, 0x11, false, false, false),
+        (0xF2, 0x10, false, false, false),
+        (0xF2, 0x11, false, false, false),
+        (0x66, 0x6E, false, false, true),
+        (0x66, 0x7E, false, false, true),
+        (0xF3, 0x7E, false, false, false),
+        (0x66, 0xD6, false, false, false),
+        (0, 0xC3, true, true, false),
+        (0, 0x54, false, false, false),
+        (0, 0x55, false, false, false),
+        (0, 0x56, false, false, false),
+        (0, 0x57, false, false, false),
+        (0x66, 0xEF, false, false, false),
+        (0x66, 0xDF, false, false, false),
+        (0xF3, 0x58, false, false, false),
+        (0xF3, 0x59, false, false, false),
+        (0xF3, 0x5C, false, false, false),
+        (0xF3, 0x5E, false, false, false),
+        (0xF3, 0x51, false, false, false),
+        (0xF2, 0x58, false, false, false),
+        (0xF2, 0x59, false, false, false),
+        (0xF2, 0x5C, false, false, false),
+        (0xF2, 0x5E, false, false, false),
+        (0xF2, 0x51, false, false, false),
+        (0xF3, 0x2A, false, false, true),
+        (0xF2, 0x2A, false, false, true),
+        (0xF3, 0x2D, false, true, false),
+        (0xF2, 0x2C, false, true, false),
+        (0, 0x58, false, false, false),
+    ];
+    const WRITABLE: [u8; 5] = [0, 1, 2, 6, 7];
+    let mut bytes = Vec::new();
+    for _ in 0..count {
+        let index = usize::try_from(rng.below(u64::try_from(FORMS.len()).unwrap_or(1))).unwrap_or(0);
+        let Some(&(prefix, opcode, mem_only, int_reg, int_rm)) = FORMS.get(index) else { continue };
+        if prefix != 0 {
+            bytes.push(prefix);
+        }
+        bytes.extend([0x0F, opcode]);
+        let reg = if int_reg && !mem_only {
+            WRITABLE.get(usize::try_from(rng.below(5)).unwrap_or(0)).copied().unwrap_or(0)
+        } else {
+            u8::try_from(rng.below(8)).unwrap_or(0)
+        };
+        if mem_only || rng.below(3) == 0 {
+            // [EBX + disp8]: disp8 は 4 の倍数が多い。
+            let disp = if rng.below(4) == 0 { rng.byte() } else { rng.byte() & 0xFC };
+            bytes.extend([0x43 | (reg << 3), disp]);
+        } else {
+            let rm = if int_rm { WRITABLE.get(usize::try_from(rng.below(5)).unwrap_or(0)).copied().unwrap_or(0) } else { u8::try_from(rng.below(8)).unwrap_or(0) };
+            bytes.push(0xC0 | (reg << 3) | rm);
+        }
+    }
+    bytes
+}
+
+/// SSE の試験の入口の状態: `ram` の命令の領域の初めに `code` を置き、[`entry`] の状態とデータの領域の無作為な
+/// 値に加えて、XMM の欄を [`float_bits`] の値に、EBX をデータの領域 (頁の境と終わりの近くを
+/// 含む) に、MXCSR を多くは全ての例外を隠した値 (精度のフラグが立つことが多い)、ときどき無作為な隠し・丸め・FTZ・DAZ に
+/// する。データの領域の一部にも [`float_bits`] の値を置く。
+pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
+    if let Some(slot) = ram.bytes.get_mut(..code.len()) {
+        slot.copy_from_slice(code);
+    }
+    let mut cpu = entry(rng, false, false);
+    ram.randomize_data(rng);
+    for xmm in 0u8..8 {
+        let double = rng.chance();
+        let mut value = 0u128;
+        for lane in 0..(if double { 2u32 } else { 4 }) {
+            let bits = u128::from(float_bits(rng, double));
+            value |= bits << lane.wrapping_mul(if double { 64 } else { 32 });
+        }
+        cpu.sse.set_xmm(xmm, value);
+    }
+    let base = match rng.below(4) {
+        0 => END.wrapping_sub(0x80),
+        1 => DATA.wrapping_add(0x1000).wrapping_sub(0x80),
+        _ => DATA.wrapping_add(0x100).wrapping_add(rng.word() & 0x0FF0),
+    };
+    cpu.set_reg(Reg::Ebx, base.wrapping_add(if rng.below(4) == 0 { rng.word() & 15 } else { 0 }));
+    let control = if rng.below(4) == 0 {
+        (rng.word() & 0xFF80) | (rng.word() & 0x3F)
+    } else {
+        0x1F80 | if rng.below(4) == 0 { rng.word() & 0x3F } else { 0x20 }
+    };
+    let _ = cpu.sse.set_mxcsr(control & 0xFFFF);
+    // [EBX - 128, EBX + 128) に浮動小数点の値を置く。
+    for at in (0..0x100u32).step_by(8) {
+        let addr = cpu.reg(Reg::Ebx).wrapping_sub(0x80).wrapping_add(at);
+        let Some(offset) = addr.checked_sub(CODE).and_then(|offset| usize::try_from(offset).ok()) else { continue };
+        if addr < DATA || addr.wrapping_add(8) > END {
+            continue;
+        }
+        let double = rng.below(3) != 0;
+        let bits = float_bits(rng, double);
+        if let Some(slot) = ram.bytes.get_mut(offset..offset.wrapping_add(8)) {
+            slot.copy_from_slice(&bits.to_le_bytes());
+        }
+    }
+    cpu
+}
