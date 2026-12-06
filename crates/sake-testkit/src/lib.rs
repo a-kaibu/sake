@@ -839,3 +839,10 @@ pub const CASEMAP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/casemap.exe
 pub const CASEMAP_GOLDEN: &[u8] = include_bytes!("../../../guest/casemap.golden");
 /// `guest/casemap.c` の終了コード。
 pub const CASEMAP_EXIT: u32 = 42;
+
+/// 名前つきの mutex (OpenMutexA・名前つきの CreateMutexA) を確かめるゲスト (`guest/namedmutex.c`)。
+pub const NAMEDMUTEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/namedmutex.exe"));
+/// `guest/namedmutex.c` を Windows 実機で動かしたときの標準出力。
+pub const NAMEDMUTEX_GOLDEN: &[u8] = include_bytes!("../../../guest/namedmutex.golden");
+/// `guest/namedmutex.c` の終了コード。
+pub const NAMEDMUTEX_EXIT: u32 = 42;

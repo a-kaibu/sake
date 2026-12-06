@@ -110,3 +110,4 @@ GetStringTypeW@16
 LCMapStringW@24
 GetCurrentProcessId@0
 GetCurrentProcess@0
+OpenMutexA@12
