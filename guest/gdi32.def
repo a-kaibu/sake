@@ -27,3 +27,6 @@ CreatePalette@4
 GetPaletteEntries@16
 SelectPalette@12
 RealizePalette@4
+GetObjectType@4
+CreatePen@12
+CreatePenIndirect@4

@@ -778,3 +778,9 @@ pub const PALETTE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/palette.exe
 pub const PALETTE_GOLDEN: &[u8] = include_bytes!("../../../guest/palette.golden");
 /// `guest/palette.c` の終了コード。
 pub const PALETTE_EXIT: u32 = 42;
+/// 標準のオブジェクトとペンのゲスト (`guest/stock.c`)。
+pub const STOCK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/stock.exe"));
+/// `guest/stock.c` を Windows 実機で動かしたときの標準出力。
+pub const STOCK_GOLDEN: &[u8] = include_bytes!("../../../guest/stock.golden");
+/// `guest/stock.c` の終了コード。
+pub const STOCK_EXIT: u32 = 42;
