@@ -3181,3 +3181,43 @@ args = 6
 contract = "LOCALE_USER_DEFAULT で、比べ方が 0 か NORM_IGNORECASE なら、同じバイトの列 (長さを渡す・-1 で終わりの 0 まで・空) は CSTR_EQUAL (2)。プロセスで最初の呼び出しは最後のエラーを 0 にし、後の呼び出しは変えない。"
 unsupported = ["LOCALE_USER_DEFAULT の他の地域", "0・NORM_IGNORECASE の他の比べ方", "-1 より小さい長さ", "読めない文字列", "違うバイトの列"]
 verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignorecase, compare.empty"]
+
+[[api]]
+module = "version"
+name = "GetFileVersionInfoSizeA"
+args = 2
+contract = "実行ファイル自身 (名前の大文字と小文字は区別しない) なら VERSIONINFO の資源の長さの 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。無いファイルはハンドルの出力に 0 を書いて 0 と ERROR_FILE_NOT_FOUND。"
+unsupported = ["誤りのある名前", "実行ファイルでないファイル", "開けないファイル", "資源のディレクトリの無い実行ファイル", "版の情報が一つの言語の一つでない実行ファイル", "大きすぎる版の情報", "読めない版の情報", "資源の大きさと長さの違う版の情報", "書けないハンドルの出力"]
+verified = ["krkrpaths.golden: size, missing.size"]
+
+[[api]]
+module = "version"
+name = "GetFileVersionInfoA"
+args = 4
+contract = "入れ物が GetFileVersionInfoSizeA の大きさなら、先頭へ資源をそのまま写して資源の後ろに \"FE2X\" を書き、残りは触らずに TRUE と最後のエラー 0。資源より小さい入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。"
+unsupported = ["誤りのある名前", "実行ファイルでないファイル", "開けないファイル", "資源のディレクトリの無い実行ファイル", "版の情報が一つの言語の一つでない実行ファイル", "大きすぎる版の情報", "読めない版の情報", "資源の大きさと長さの違う版の情報", "無いファイル", "資源より大きく全ての大きさと違う入れ物", "書けない入れ物"]
+verified = ["krkrpaths.golden: info, info.error, small, small.error"]
+
+[[api]]
+module = "version"
+name = "VerQueryValueA"
+args = 4
+contract = "道筋を `\\` で区切り、子の名前を大文字と小文字を区別せずに辿る。二進の値は木の中の値の位置と wValueLength (バイト)、文字の値は ANSI の写しを資源の長さ + 4 + 木の中の値の位置へ書いてその位置と wValueLength (終わりの 0 を含む文字数) を出力に書き、TRUE と最後のエラー 0。無い名前は長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND、値の出力は触らない。"
+unsupported = ["NULL の入れ物", "NULL の名前", "MAX_PATH を超える名前", "長いか ASCII でない道筋", "読めない入れ物", "印 FE2X の無い入れ物", "壊れた版の情報", "書けない長さの出力", "空か ASCII でない文字の値", "値の位置", "書けない入れ物", "書けない値の出力"]
+verified = ["krkrpaths.golden: query.root, query.translation, query.version, query.missing"]
+
+[[api]]
+module = "shell32"
+name = "SHGetSpecialFolderPathA"
+args = 4
+contract = "CSIDL_PERSONAL は C:\\Users\\sake\\Documents、CSIDL_APPDATA は C:\\Users\\sake\\AppData\\Roaming (利用者の名前は機械ごとなので sake) を書いて TRUE。成功しても最後のエラーは ERROR_NO_TOKEN。"
+unsupported = ["測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー", "作る指定", "書けない入れ物"]
+verified = ["krkrpaths.golden: personal, appdata"]
+
+[[api]]
+module = "mpr"
+name = "WNetGetUniversalNameA"
+args = 4
+contract = "UNIVERSAL_NAME_INFO_LEVEL で C:\\ の道筋は、在っても無くても ERROR_NOT_CONNECTED を返して最後のエラーにも書き、入れ物と大きさの出力は変えない。"
+unsupported = ["UNIVERSAL_NAME_INFO_LEVEL でない段", "NULL の名前", "MAX_PATH を超える名前", "読めない道筋", "ドライブ C の根で始まらない道筋"]
+verified = ["krkrpaths.golden: unc.windows, unc.missing"]

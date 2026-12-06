@@ -40,9 +40,11 @@ const THREADS_RS: &str = "crates/sake/src/win/threads.rs";
 const COMPARE_RS: &str = "crates/sake/src/win/codepage/compare.rs";
 const MEMSTATUS_RS: &str = "crates/sake/src/win/memstatus.rs";
 const INTERLOCKED_RS: &str = "crates/sake/src/win/interlocked.rs";
+const FILEVERSION_RS: &str = "crates/sake/src/win/fileversion.rs";
+const SPECIAL_RS: &str = "crates/sake/src/win/special.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 34] = [
+const KEEPS: [(&str, &str, &str); 37] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -77,6 +79,9 @@ const KEEPS: [(&str, &str, &str); 34] = [
     (COMPARE_RS, "if win.sorting == Sorting::Unready {", "CompareStringA のプロセスで最初の呼び出しだけが最後のエラーを 0 にする (guest/krkrboot.golden の compare.same と compare.terminated)、にならない"),
     (MEMSTATUS_RS, "let fields = [LENGTH, LOAD,", "GlobalMemoryStatus が渡した dwLength に関わらず 32 を書く (guest/krkrboot.golden の memory.zero_length)、にならない"),
     (INTERLOCKED_RS, "exchange(win, env, at, target, move |_| value, Answer::Old)", "InterlockedExchange が前の値を返さない (guest/krkrboot.golden の exchange)"),
+    (FILEVERSION_RS, "len.saturating_mul(2).saturating_add(4)", "GetFileVersionInfoSizeA が資源の長さの 2 倍 + 4 を返さない (guest/krkrpaths.golden の size)"),
+    (FILEVERSION_RS, "found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "VerQueryValueA の文字の値の ANSI の写しが資源の長さ + 4 + 値の位置に無い (guest/krkrpaths.golden の query.version)"),
+    (SPECIAL_RS, "win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "SHGetSpecialFolderPathA の成功が最後のエラーを ERROR_NO_TOKEN にしない (guest/krkrpaths.golden の personal)"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
@@ -257,8 +262,18 @@ fn exchange_returns_new(repo: &mut Repo) {
     repo.edit(INTERLOCKED_RS, |text| text.replace("exchange(win, env, at, target, move |_| value, Answer::Old)", "exchange(win, env, at, target, move |_| value, Answer::New)"));
 }
 
+/// 自己試験: VerQueryValueA が文字の値の ANSI の写しを木の中の値に重ねて書く。
+fn ansi_in_place(repo: &mut Repo) {
+    repo.edit(FILEVERSION_RS, |text| text.replace("found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "Some(found.at)"));
+}
+
+/// 自己試験: SHGetSpecialFolderPathA の成功が最後のエラーを 0 にする。
+fn quiet_special_folder(repo: &mut Repo) {
+    repo.edit(SPECIAL_RS, |text| text.replace("win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "win.set_last_error(env, at.thread, WinError::SUCCESS)?;"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 24] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new];
+pub(crate) const BREAKS: [fn(&mut Repo); 26] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

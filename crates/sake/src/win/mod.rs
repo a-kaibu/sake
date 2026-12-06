@@ -8,6 +8,8 @@ pub mod api;
 mod affinity;
 mod interlocked;
 mod memstatus;
+mod fileversion;
+mod special;
 pub mod atoms;
 pub mod callback;
 pub mod codepage;

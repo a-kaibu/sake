@@ -1,0 +1,389 @@
+//! ファイルの版の情報 (version の `GetFileVersionInfoSizeA`・`GetFileVersionInfoA`・`VerQueryValueA`)。
+//!
+//! 全て Windows 実機 (guest/krkrpaths.golden) で測った。版の情報は実行ファイルの VERSIONINFO の資源
+//! (`VS_VERSIONINFO` の木) で、sake が読めるのは実行ファイル自身の資源だけ。
+//! - GetFileVersionInfoSizeA: 資源の長さ len の 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。
+//!   無いファイルは 0 を返し、ハンドルの出力に 0、最後のエラーは ERROR_FILE_NOT_FOUND。
+//! - GetFileVersionInfoA: 入れ物の先頭へ資源をそのまま写し、len の位置へ印 "FE2X" を書いて残りは触らない。
+//!   最後のエラーは 0。資源より小さい入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。
+//! - VerQueryValueA: 道筋の名前を `\` で区切り、子の名前を大文字と小文字を区別せずに辿る。二進の値は木の中の値の位置と
+//!   wValueLength (バイト)、文字の値は ANSI にした写しを len + 4 + (木の中の値の位置) へ書いてその位置と wValueLength
+//!   (終わりの 0 を含む文字数) を返す。成功は最後のエラーを 0、無い名前は FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND で
+//!   長さの出力に 0 を書き、値の出力は触らない。
+
+use super::api::{Api, At, FALSE, TRUE, api, unsupported};
+use super::error::WinError;
+use super::folders::{Named, read_name, read_path};
+use super::{Env, Reply, Windows};
+use crate::end::End;
+use crate::guest::Va;
+use crate::host::{Create, HostPath, OpenHow, StorageError};
+use crate::pe::Key;
+
+/// ファイルの版の情報の関数。
+pub static APIS: [Api; 3] = [
+    api!("version", "GetFileVersionInfoSizeA", get_file_version_info_size_a, 2),
+    api!("version", "GetFileVersionInfoA", get_file_version_info_a, 4),
+    api!("version", "VerQueryValueA", ver_query_value_a, 4),
+];
+
+/// 版の情報の資源の種類 (RT_VERSION)。
+const RT_VERSION: u16 = 16;
+/// GetFileVersionInfoA が資源の後ろに書く印。
+const SIGNATURE: [u8; 4] = *b"FE2X";
+/// 木の節の見出し (wLength・wValueLength・wType) のバイト数。
+const HEADER: usize = 6;
+/// 文字の値の節の wType。
+const TEXT: u16 = 1;
+
+/// 版の情報を求めたファイル。
+enum Target {
+    /// 実行ファイル自身: 資源の長さとその中身。
+    Own(Vec<u8>),
+    /// ゲストへ返すエラー。
+    Fail(WinError),
+    /// 名前を読めなかったときの access violation の答え。
+    Raise(Reply),
+}
+
+/// 名前 `name` のファイルの版の情報の資源。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 誤りのある名前、途中の無い道筋、実行ファイルでない在るファイル、版の情報が一つの言語の一つでない実行ファイル、壊れた資源は `api` の `Unsupported`
+/// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND の `Fail` @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前と資源を読む途中で止まる (ゲストのメモリは読むだけ)
+fn target(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Target, End> {
+    let path = match read_path(win, env, at, api, name)? {
+        Named::Path(path) => path,
+        Named::Fail(_) => return Err(unsupported(api, "誤りのある名前")),
+        Named::Raise(reply) => return Ok(Target::Raise(reply)),
+    };
+    if path.folded() != HostPath::new(vec![win.exe_file_name().to_owned()]).folded() {
+        return match env.host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+            Err(StorageError::NotFound) => Ok(Target::Fail(WinError::FILE_NOT_FOUND)),
+            Ok(opened) => {
+                env.host.close(opened.file);
+                Err(unsupported(api, "実行ファイルでないファイル"))
+            }
+            Err(_) => Err(unsupported(api, "開けないファイル")),
+        };
+    }
+    let Some(Some(resources)) = win.resources_of(win.image_base) else {
+        return Err(unsupported(api, "資源のディレクトリの無い実行ファイル"));
+    };
+    let mut found = Vec::new();
+    for (kind, _, data) in resources.all() {
+        if *kind == Key::Id(RT_VERSION) {
+            found.extend_from_slice(data);
+        }
+    }
+    let [data] = found.as_slice() else {
+        return Err(unsupported(api, "版の情報が一つの言語の一つでない実行ファイル"));
+    };
+    let data = *data;
+    if data.size > u32::from(u16::MAX) {
+        return Err(unsupported(api, "大きすぎる版の情報"));
+    }
+    let mut bytes = vec![0u8; usize::try_from(data.size).unwrap_or(0)];
+    let from = Va::new(win.image_base.wrapping_add(data.rva));
+    if env.mem(win.process, |mem| mem.read(from, &mut bytes))?.is_err() {
+        return Err(unsupported(api, "読めない版の情報"));
+    }
+    if node_len(&bytes) != Some(bytes.len()) {
+        return Err(unsupported(api, "資源の大きさと長さの違う版の情報"));
+    }
+    Ok(Target::Own(bytes))
+}
+
+/// 資源の長さ `len` の版の情報の入れ物の大きさ (写しと印と ANSI の写しの場所)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+const fn full_size(len: u32) -> u32 {
+    len.saturating_mul(2).saturating_add(4)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `target` の拒むファイル、書けないハンドルの出力は `Unsupported`
+/// - 後: ハンドルの出力に 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — ハンドルを書いた後で最後のエラーを書く途中で止まる
+fn get_file_version_info_size_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, handle]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetFileVersionInfoSizeA";
+    let found = target(win, env, at, API, name)?;
+    if let Target::Raise(reply) = found {
+        return Ok(reply);
+    }
+    if env.mem(win.process, |mem| mem.write_u32(Va::new(handle), 0))?.is_err() {
+        return Err(unsupported(API, "書けないハンドルの出力"));
+    }
+    match found {
+        Target::Own(bytes) => {
+            win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+            Ok(Reply::Return(full_size(u32::try_from(bytes.len()).unwrap_or(u32::MAX))))
+        }
+        Target::Fail(error) => win.fail(env, at.thread, error, 0),
+        Target::Raise(reply) => Ok(reply),
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `target` の拒むファイル、無いファイル、資源より大きく全ての大きさと違う入れ物、書けない入れ物は `Unsupported`
+/// - 後: 入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0。資源より小さければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写した後で最後のエラーを書く途中で止まる
+fn get_file_version_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, _handle, size, data]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "GetFileVersionInfoA";
+    let mut bytes = match target(win, env, at, API, name)? {
+        Target::Own(bytes) => bytes,
+        Target::Fail(_) => return Err(unsupported(API, "無いファイル")),
+        Target::Raise(reply) => return Ok(reply),
+    };
+    let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+    if size < len {
+        return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, FALSE);
+    }
+    if size != full_size(len) {
+        return Err(unsupported(API, "資源より大きく全ての大きさと違う入れ物"));
+    }
+    bytes.extend_from_slice(&SIGNATURE);
+    if env.mem(win.process, |mem| mem.write(Va::new(data), &bytes))?.is_err() {
+        return Err(unsupported(API, "書けない入れ物"));
+    }
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// 版の情報の木の中で見つけた値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Value {
+    /// 木の先頭からの値の位置。
+    at: usize,
+    /// wValueLength (二進はバイト数、文字は終わりの 0 を含む文字数)。
+    len: u16,
+    /// 文字の値か。
+    text: bool,
+}
+
+/// 木の根の節の wLength。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 見出しが `tree` の外なら `None`
+/// - 後: 根の節の wLength @test(the_measured_tree_answers_the_measured_queries)
+fn node_len(tree: &[u8]) -> Option<usize> {
+    u16_at(tree, 0).map(usize::from)
+}
+
+/// 位置 `at` の u16。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `tree` の外なら `None`
+/// - 後: 位置 `at` からの 2 バイトの小さい方を先にした値 @test(the_measured_tree_answers_the_measured_queries)
+fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_le_bytes([*tree.get(at)?, *tree.get(at.checked_add(1)?)?]))
+}
+
+/// 4 の倍数へ切り上げる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: あふれれば `None`
+/// - 後: `at` 以上の最小の 4 の倍数 @test(the_measured_tree_answers_the_measured_queries)
+fn align4(at: usize) -> Option<usize> {
+    Some(at.checked_add(3)? & !3)
+}
+
+/// 位置 `at` の節の、名前 (UTF-16)、値、子の始まりと終わり。
+struct Node {
+    key: Vec<u16>,
+    value: Value,
+    children: usize,
+    end: usize,
+}
+
+/// 位置 `at` の節を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 見出し・名前・値・節が `tree` の外か `limit` の外なら `None`
+/// - 後: 名前、値の位置と長さ、子の始まり (値の後を 4 の倍数へ) と節の終わり @test(the_measured_tree_answers_the_measured_queries)
+fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
+    let len = usize::from(u16_at(tree, at)?);
+    let value_len = u16_at(tree, at.checked_add(2)?)?;
+    let text = u16_at(tree, at.checked_add(4)?)? == TEXT;
+    let end = at.checked_add(len)?;
+    if len < HEADER || end > limit {
+        return None;
+    }
+    let mut cursor = at.checked_add(HEADER)?;
+    let mut key = Vec::new();
+    loop {
+        let unit = u16_at(tree, cursor)?;
+        cursor = cursor.checked_add(2)?;
+        if unit == 0 {
+            break;
+        }
+        key.push(unit);
+    }
+    let value_at = align4(cursor)?;
+    let bytes = if text { usize::from(value_len).checked_mul(2)? } else { usize::from(value_len) };
+    let value_end = value_at.checked_add(bytes)?;
+    if value_end > end {
+        return None;
+    }
+    let children = align4(value_end)?.min(end);
+    Some(Node { key, value: Value { at: value_at, len: value_len, text }, children, end })
+}
+
+/// 版の情報の木 `tree` の道筋 `path` (`\` で区切った ASCII の名前の列) の値。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 名前の無い道筋、壊れた木は `Err(())`
+/// - 後: 根から、各々の名前と大文字と小文字を区別せずに等しい最初の子を辿った節の値。無ければ `Ok(None)` @test(the_measured_tree_answers_the_measured_queries)
+fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, ()> {
+    let mut current = node(tree, 0, tree.len()).ok_or(())?;
+    for part in path.split(|byte| *byte == b'\\') {
+        if part.is_empty() {
+            continue;
+        }
+        let mut cursor = current.children;
+        let mut next = None;
+        while cursor < current.end {
+            let child = node(tree, cursor, current.end).ok_or(())?;
+            let same = child.key.len() == part.len()
+                && child.key.iter().zip(part).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)));
+            cursor = align4(child.end).ok_or(())?;
+            if same {
+                next = Some(child);
+                break;
+            }
+        }
+        match next {
+            Some(child) => current = child,
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(current.value))
+}
+
+/// 道筋の名前の上限 (終わりの 0 を含めない)。
+const SUB_LIMIT: usize = 259;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物、壊れた木、空か ASCII でない文字の値、読めないか書けない場所は `Unsupported`
+/// - 後: 見つかれば値の位置 (文字の値は ANSI の写しを書いたその位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 写しと出力を書いた後で最後のエラーを書く途中で止まる
+fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, value, len]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "VerQueryValueA";
+    if block == 0 {
+        return Err(unsupported(API, "NULL の入れ物"));
+    }
+    let path = match read_name(win, env, at, API, sub)? {
+        Ok(path) => path,
+        Err(reply) => return Ok(reply),
+    };
+    if path.len() > SUB_LIMIT || !path.is_ascii() {
+        return Err(unsupported(API, "長いか ASCII でない道筋"));
+    }
+    let mut head = [0u8; 2];
+    if env.mem(win.process, |mem| mem.read(Va::new(block), &mut head))?.is_err() {
+        return Err(unsupported(API, "読めない入れ物"));
+    }
+    let tree_len = usize::from(u16::from_le_bytes(head));
+    let mut tree = vec![0u8; tree_len.saturating_add(SIGNATURE.len())];
+    if env.mem(win.process, |mem| mem.read(Va::new(block), &mut tree))?.is_err() {
+        return Err(unsupported(API, "読めない入れ物"));
+    }
+    if tree.get(tree_len..) != Some(SIGNATURE.as_slice()) {
+        return Err(unsupported(API, "印 FE2X の無い入れ物"));
+    }
+    tree.truncate(tree_len);
+    let Some(found) = find(&tree, &path).map_err(|()| unsupported(API, "壊れた版の情報"))? else {
+        if env.mem(win.process, |mem| mem.write_u32(Va::new(len), 0))?.is_err() {
+            return Err(unsupported(API, "書けない長さの出力"));
+        }
+        return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, FALSE);
+    };
+    let offset = if found.text {
+        let ansi = ansi_text(&tree, found).ok_or(unsupported(API, "空か ASCII でない文字の値"))?;
+        let copy = found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len())).ok_or(unsupported(API, "値の位置"))?;
+        let copy = u32::try_from(copy).map_err(|_| unsupported(API, "値の位置"))?;
+        if env.mem(win.process, |mem| mem.write(Va::new(block.wrapping_add(copy)), &ansi))?.is_err() {
+            return Err(unsupported(API, "書けない入れ物"));
+        }
+        copy
+    } else {
+        u32::try_from(found.at).map_err(|_| unsupported(API, "値の位置"))?
+    };
+    if env.mem(win.process, |mem| mem.write_u32(Va::new(value), block.wrapping_add(offset)))?.is_err() {
+        return Err(unsupported(API, "書けない値の出力"));
+    }
+    if env.mem(win.process, |mem| mem.write_u32(Va::new(len), u32::from(found.len)))?.is_err() {
+        return Err(unsupported(API, "書けない長さの出力"));
+    }
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// 文字の値 `found` の ANSI の写し (ASCII だけの値はどのコードページでも同じバイト)。
+///
+/// # 契約
+/// - 前: `found` は `tree` の文字の値 @caller
+/// - 拒む: 空、ASCII でない文字、終わりの 0 で終わらない値は `None`
+/// - 後: 各々の文字の下位のバイト (終わりの 0 を含む) @test(the_measured_tree_answers_the_measured_queries)
+fn ansi_text(tree: &[u8], found: Value) -> Option<Vec<u8>> {
+    let units = usize::from(found.len);
+    let bytes = tree.get(found.at..found.at.checked_add(units.checked_mul(2)?)?)?;
+    let text: Vec<u8> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).map(u8::try_from).collect::<Result<_, _>>().ok()?;
+    match text.split_last() {
+        Some((&0, rest)) if rest.iter().all(|byte| *byte != 0 && byte.is_ascii()) => Some(text),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// guest/krkrpaths.golden の GetFileVersionInfoA の資源の部分 (bytes.* の行を len まで)。
+    fn measured_tree() -> Vec<u8> {
+        let golden = include_str!("../../../../guest/krkrpaths.golden");
+        let mut bytes = Vec::new();
+        for line in golden.lines() {
+            let Some(line) = line.trim_end().strip_prefix("bytes.") else { continue };
+            let hex = line.split(' ').nth(1).unwrap_or_default();
+            for pair in hex.as_bytes().chunks(2) {
+                let digits = core::str::from_utf8(pair).unwrap_or_default();
+                bytes.push(u8::from_str_radix(digits, 16).unwrap_or(0));
+            }
+        }
+        let len = node_len(&bytes).unwrap_or(0);
+        bytes.truncate(len);
+        bytes
+    }
+
+    #[test]
+    fn the_measured_tree_answers_the_measured_queries() {
+        let tree = measured_tree();
+        assert_eq!(tree.len(), 0x138);
+        assert_eq!(find(&tree, b"\\"), Ok(Some(Value { at: 0x28, len: 0x34, text: false })));
+        assert_eq!(find(&tree, b"\\VarFileInfo\\Translation"), Ok(Some(Value { at: 0x134, len: 4, text: false })));
+        let version = find(&tree, b"\\StringFileInfo\\041104b0\\FileVersion");
+        assert_eq!(version, Ok(Some(Value { at: 0xb8, len: 8, text: true })));
+        assert_eq!(version.ok().flatten().and_then(|found| ansi_text(&tree, found)), Some(b"1.2.3.4\0".to_vec()));
+        assert_eq!(0xb8 + 0x138 + 4, 0x1f4);
+        assert_eq!(find(&tree, b"\\StringFileInfo\\041104b0\\Missing"), Ok(None));
+        assert_eq!(full_size(0x138), 0x274);
+        assert_eq!(align4(5), Some(8));
+    }
+}
