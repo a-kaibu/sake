@@ -3048,6 +3048,70 @@ verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.a
 
 [[api]]
 module = "winmm"
+name = "mixerGetNumDevs"
+args = 0
+contract = "仮想の音の装置のミキサー一つ (1)。プロセスで初めての呼び出しだけが最後のエラーを 0 にする。"
+unsupported = ["音の装置の無い機械のミキサー"]
+verified = ["mixer.golden: devs, devs.again"]
+
+[[api]]
+module = "winmm"
+name = "mixerOpen"
+args = 5
+contract = "装置の番号 0 なら新しい HMIXER を書いて MMSYSERR_NOERROR。プロセスで初めての成功だけが最後のエラーを 0 にする。0 でない番号は MMSYSERR_BADDEVICEID (最後のエラーは変えない)。"
+unsupported = ["音の装置の無い機械のミキサー", "通知や MIXER_OBJECTF の指定", "NULL の HMIXER の出力先", "HMIXER の値を使い切る", "書けない HMIXER の出力先"]
+verified = ["mixer.golden: open.bad, open, open.again, keep.open"]
+
+[[api]]
+module = "winmm"
+name = "mixerClose"
+args = 1
+contract = "開いている HMIXER を閉じて MMSYSERR_NOERROR、他は MMSYSERR_INVALHANDLE。最後のエラーは変えない。値はミキサーの装置の状態で、閉じても残る。"
+unsupported = []
+verified = ["mixer.golden: open.close, keep.close, close, close.again"]
+
+[[api]]
+module = "winmm"
+name = "mixerGetDevCapsA"
+args = 3
+contract = "装置の番号 0 か開いている HMIXER に、Windows 実機の MIXERCAPSA (guest/mixer.golden の caps から build/mixer.rs が作る表) の初めの「大きさ」バイトを書いて MMSYSERR_NOERROR。szPname の 0 の後ろは Windows 実機では winmm の内側の入れ物の残り (実行ごとに変わる) で、sake は 0 を書く。最後のエラーは変えない。"
+unsupported = ["音の装置の無い機械のミキサー", "開いていないミキサーのハンドルか装置の番号", "測っていない大きさの MIXERCAPSA", "書けない MIXERCAPSA"]
+verified = ["mixer.golden: caps.small, caps, caps.handle"]
+
+[[api]]
+module = "winmm"
+name = "mixerGetLineInfoA"
+args = 3
+contract = "行き先・源・線の番号で Windows 実機の線の表を引き、あれば MIXERLINEA を書いて MMSYSERR_NOERROR (名前の 0 の後ろは書かない。行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない)。"
+unsupported = ["開いていないミキサーのハンドルか装置の番号", "読めない MIXERLINEA", "測っていない大きさの MIXERLINEA", "無い行き先の源", "測っていない MIXER_GETLINEINFOF の引き方", "書けない MIXERLINEA"]
+verified = ["mixer.golden: dest, line, source, byid, byid.bad"]
+
+[[api]]
+module = "winmm"
+name = "mixerGetLineControlsA"
+args = 3
+contract = "線の全てのコントロール (MIXER_GETLINECONTROLSF_ALL) の MIXERCONTROLA を表から並べて書いて MMSYSERR_NOERROR (名前の 0 の後ろは書かない)。最後のエラーは変えない。"
+unsupported = ["開いていないミキサーのハンドルか装置の番号", "MIXER_GETLINECONTROLSF_ONEBYID・ONEBYTYPE の引き方", "読めない MIXERLINECONTROLSA", "測っていない大きさの MIXERLINECONTROLSA か MIXERCONTROLA", "無い線のコントロール", "線のコントロールの数と違う cControls", "書けない MIXERCONTROLA"]
+verified = ["mixer.golden: controls, control"]
+
+[[api]]
+module = "winmm"
+name = "mixerGetControlDetailsA"
+args = 3
+contract = "1 チャンネル・値一つの MIXERCONTROLDETAILS で、コントロールの今の値 (変えていなければ表の初めの値) を書いて MMSYSERR_NOERROR。無いコントロールは MIXERR_INVALCONTROL。最後のエラーは変えない。"
+unsupported = ["開いていないミキサーのハンドルか装置の番号", "MIXER_GETCONTROLDETAILSF_LISTTEXT・MIXER_OBJECTF の指定", "読めない MIXERCONTROLDETAILS", "測っていない形の MIXERCONTROLDETAILS", "書けない MIXERCONTROLDETAILS の値"]
+verified = ["mixer.golden: details, set.read, set.big.read, details.bad, keep.read"]
+
+[[api]]
+module = "winmm"
+name = "mixerSetControlDetails"
+args = 3
+contract = "音量のコントロールの値を、Bounds の範囲なら覚えて MMSYSERR_NOERROR (最後のエラーは変えない。開き直しても残る)。範囲の外は覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS。"
+unsupported = ["開いていないミキサーのハンドルか装置の番号", "MIXER_GETCONTROLDETAILSF_LISTTEXT・MIXER_OBJECTF の指定", "読めない MIXERCONTROLDETAILS", "測っていない形の MIXERCONTROLDETAILS", "無いか音量でないコントロールの値を変える", "読めない MIXERCONTROLDETAILS の値"]
+verified = ["mixer.golden: set, set.big, set.back, keep.set, keep.back"]
+
+[[api]]
+module = "winmm"
 name = "timeGetDevCaps"
 args = 2
 contract = "大きさが TIMECAPS (8) 以上なら最初の 8 バイトに wPeriodMin 1 と wPeriodMax 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない。"

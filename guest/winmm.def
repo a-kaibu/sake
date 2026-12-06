@@ -20,3 +20,11 @@ joyGetNumDevs@0
 joyGetPosEx@8
 joyGetDevCapsA@12
 timeGetDevCaps@8
+mixerGetNumDevs@0
+mixerOpen@20
+mixerGetDevCapsA@12
+mixerGetLineInfoA@12
+mixerClose@4
+mixerGetLineControlsA@12
+mixerGetControlDetailsA@12
+mixerSetControlDetails@12

@@ -988,3 +988,10 @@ pub const KRKRBOOT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrboot.e
 pub const KRKRBOOT_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrboot.golden");
 /// `guest/krkrboot.c` の終了コード。
 pub const KRKRBOOT_EXIT: u32 = 42;
+
+/// ミキサー (mixerGetNumDevs・mixerOpen・mixerGetDevCapsA・mixerGetLineInfoA・mixerClose)を確かめるゲスト (`guest/mixer.c`)。
+pub const MIXER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mixer.exe"));
+/// `guest/mixer.c` を Windows 実機で動かしたときの標準出力。
+pub const MIXER_GOLDEN: &[u8] = include_bytes!("../../../guest/mixer.golden");
+/// `guest/mixer.c` の終了コード。
+pub const MIXER_EXIT: u32 = 42;

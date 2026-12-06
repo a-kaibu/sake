@@ -15,7 +15,7 @@ use std::fmt::Write as _;
 use crate::oem::word;
 
 /// 行の `name=` の後の、`,` で区切った語。
-fn field(line: &str, name: &str) -> Result<Vec<u32>, String> {
+pub fn field(line: &str, name: &str) -> Result<Vec<u32>, String> {
     let start = line.find(&format!(" {name}=")).ok_or_else(|| format!("{name}= が無い: {line}"))?;
     let rest = line.get(start.saturating_add(name.len()).saturating_add(2)..).unwrap_or("");
     let value = rest.split(' ').next().unwrap_or("");

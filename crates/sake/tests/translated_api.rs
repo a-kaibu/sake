@@ -426,4 +426,10 @@ mod translated_api {
     fn the_krkrboot_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::KRKRBOOT, sake_testkit::KRKRBOOT_EXIT, sake_testkit::KRKRBOOT_GOLDEN, CodePage::Western);
     }
+
+    /// ミキサー (mixerGetNumDevs・mixerOpen・mixerGetDevCapsA・mixerGetLineInfoA・mixerClose) (1252 の設定)
+    #[test]
+    fn the_mixer_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::MIXER, sake_testkit::MIXER_EXIT, sake_testkit::MIXER_GOLDEN, CodePage::Western);
+    }
 }

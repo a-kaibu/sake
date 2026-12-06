@@ -77,7 +77,7 @@ const RETRIES: u32 = 4;
 /// - 後: 読めれば `addr` からの `N` 個の小さい端の語、読めなければ `None`
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-fn read_words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Option<[u32; N]>, End> {
+pub(super) fn read_words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Option<[u32; N]>, End> {
     let mut bytes = vec![0u8; N.saturating_mul(4)];
     if env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.is_err() {
         return Ok(None);
@@ -97,7 +97,7 @@ fn read_words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Re
 /// - 後: 書ければ `true`、書けなければ `false`
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn write_word(win: &Windows, env: &mut Env<'_>, addr: u32, value: u32) -> Result<bool, End> {
+pub(super) fn write_word(win: &Windows, env: &mut Env<'_>, addr: u32, value: u32) -> Result<bool, End> {
     Ok(env.mem(win.process, |mem| mem.write_u32(Va::new(addr), value))?.is_ok())
 }
 

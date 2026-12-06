@@ -10,6 +10,7 @@ pub mod api;
 pub mod device;
 pub mod errortext;
 pub mod joystick;
+pub mod mixer;
 pub mod timer;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -65,6 +66,8 @@ pub struct Winmm {
     pub services: BTreeMap<ThreadId, u32>,
     /// マルチメディアの時計 ([`timer`])。
     pub timers: timer::Timers,
+    /// ミキサー ([`mixer`])。
+    pub mixers: mixer::Mixers,
     /// 次の HWAVEOUT。
     next: u32,
 }
@@ -80,7 +83,7 @@ impl Winmm {
     /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
-        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), next: 0 }
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mixers: mixer::Mixers::default(), next: 0 }
     }
 
     /// 新しい HWAVEOUT の値。

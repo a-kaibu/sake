@@ -463,6 +463,8 @@ sake::metrics metrics::any_working_host_matches_windows
 sake::metrics metrics::the_default_host_matches_windows
 sake::mf mf::any_working_host_matches_windows
 sake::mf mf::the_default_host_matches_windows
+sake::mixer mixer::any_working_host_matches_windows
+sake::mixer mixer::the_default_host_matches_windows
 sake::mmtimer mmtimer::any_working_host_matches_windows
 sake::mmtimer mmtimer::the_default_host_matches_windows
 sake::modules modules::any_working_host_matches_windows
@@ -679,6 +681,7 @@ sake::translated_api translated_api::the_mbcs_scenario_translated_matches_window
 sake::translated_api translated_api::the_menu_scenario_translated_matches_windows
 sake::translated_api translated_api::the_metricfirst_scenario_translated_matches_windows
 sake::translated_api translated_api::the_metrics_scenario_translated_matches_windows
+sake::translated_api translated_api::the_mixer_scenario_translated_matches_windows
 sake::translated_api translated_api::the_mmtimer_scenario_translated_matches_windows
 sake::translated_api translated_api::the_monitors_scenario_translated_matches_windows
 sake::translated_api translated_api::the_muldiv_scenario_translated_matches_windows

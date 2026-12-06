@@ -31,6 +31,7 @@ mod divisions;
 mod heaps;
 mod accel;
 mod menus;
+mod mixers;
 mod coinit;
 mod timecaps;
 mod curdir;
