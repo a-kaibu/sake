@@ -28,13 +28,6 @@ lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 
 [[unlifted]]
-kind = "Imul"
-ops = "IMUL (オペランド二つ・三つ)"
-why = "CF・OF は 64 ビットの積が切った結果と違うかで決まる。SSA に 32 ビットを超える積 (上位の半分) の演算が無い"
-lift_in = "E3"
-verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
-
-[[unlifted]]
 kind = "DoubleShift"
 ops = "SHLD・SHRD"
 why = "二つのレジスタをつないだ 64 ビットのシフトで、16 ビットの回数 16 以上と回数 0 の振る舞いが分かれる。SSA に 64 ビットの値が無い"

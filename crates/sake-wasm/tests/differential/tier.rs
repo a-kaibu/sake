@@ -169,13 +169,13 @@ fn registers_the_loop_keeps_are_not_written_back() {
     }
 }
 
-/// `imul eax, ecx; add eax, 1; dec ecx; jnz 先頭; hlt`: 最初の命令を持ち上げない (IMUL) ブロックは、その
+/// `bsf eax, ecx; add eax, 1; dec ecx; jnz 先頭; hlt`: 最初の命令を持ち上げない (BSF) ブロックは、その
 /// 命令だけのブロックに作り直され、続きの `add` からのブロックが最適化の段へ上がる。どの回でも参照実行器と
 /// 等しい。
 #[test]
 fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
     use sake_cpu::{Cpu, Reg};
-    const CODE: [u8; 10] = [0x0F, 0xAF, 0xC1, 0x83, 0xC0, 0x01, 0x49, 0x75, 0xF7, 0xF4];
+    const CODE: [u8; 10] = [0x0F, 0xBC, 0xC1, 0x83, 0xC0, 0x01, 0x49, 0x75, 0xF7, 0xF4];
     let mut ram = super::harness::Ram::new(false);
     ram.bytes[..CODE.len()].copy_from_slice(&CODE);
     let mut translator = eager();
@@ -216,13 +216,13 @@ fn a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks() {
     assert!(translator.stats().optimized_steps > 50, "最適化の段が実行した命令が {} 個", translator.stats().optimized_steps);
 }
 
-/// `imul eax, ecx; inc eax; dec ecx; jnz 先頭; hlt` を 10 回: IMUL だけの基本の段のブロックと、続く
+/// `bsf eax, ecx; inc eax; dec ecx; jnz 先頭; hlt` を 10 回: BSF だけの基本の段のブロックと、続く
 /// `inc`・`dec`・`jnz` の最適化の段のブロックが、一回の呼び出しの中でつながって交互に走る。最適化の段の
 /// 命令の数は、実行したブロックの段で数えて 1 周 3 個、10 周で 30 個 (呼び出しを始めたブロックの段で
 /// まとめて数えない。レビュー c874c9f §1.5)。
 #[test]
 fn a_loop_mixing_tiers_counts_each_block_in_its_own_tier() {
-    let (ram, mut cpu) = program(&[0x0F, 0xAF, 0xC1, 0x40, 0x49, 0x75, 0xF9, 0xF4]);
+    let (ram, mut cpu) = program(&[0x0F, 0xBC, 0xC1, 0x40, 0x49, 0x75, 0xF9, 0xF4]);
     cpu.set_reg(Reg::Ecx, 10);
     cpu.set_reg(Reg::Eax, 3);
     let mut translator = eager();

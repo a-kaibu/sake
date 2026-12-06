@@ -1,9 +1,10 @@
 //! 記録のテキストの形。
 //!
 //! ```text
-//! sake-trace 2
+//! sake-trace 3
 //! runtime <ランタイムの revision>
 //! image <実行ファイルの SHA-256>
+//! executor <実行器の識別>
 //! step-limit <命令の数の上限>
 //! limits <kome の資源の上限>
 //! speakers <virtual|none>
@@ -33,11 +34,15 @@
 //! | input | `input <時刻> none`、`input <時刻> <入力>` |
 //! | next-input | `next-input none`、`next-input <時刻>` |
 //!
+//! 画面と音の行は [`outputs`] が定める。
+//!
 //! 入力は `move <横> <縦>`、`button <left\|right\|middle> <down\|up>`、`wheel <量>`、
 //! `key <仮想キー> <走査コード> <-\|e> <down\|up>`、`text <UTF-16 の単位> <down\|up>`、`focus <in\|out>`、
 //! `ime start`、`ime compose <UTF-8>`、`ime commit <UTF-8>`、`ime end` と書く。
 //!
 //! 道筋は名前ごとに 16 進で書いて `/` でつなぐ。名前の無い道筋は `.` と書く。
+
+mod outputs;
 
 use core::fmt::Write as _;
 
@@ -51,7 +56,7 @@ use crate::run::{CodePage, Speakers};
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 形式の行、見出し (runtime, image, step-limit, limits, speakers, codepage)、やり取り一つに一行、end、steps の順のテキスト。`parse` で読むと同じ記録に戻る @test(any_recorded_run_replays_the_same)
+/// - 後: 形式の行、見出し (runtime, image, executor, step-limit, limits, speakers, codepage)、やり取り一つに一行、end、steps の順のテキスト。`parse` で読むと同じ記録に戻る @test(any_recorded_run_replays_the_same)
 #[must_use]
 pub fn write(trace: &Trace) -> String {
     let mut out = String::new();
@@ -59,6 +64,7 @@ pub fn write(trace: &Trace) -> String {
     let _ = writeln!(out, "{FORMAT}");
     let _ = writeln!(out, "runtime {}", header.runtime);
     let _ = writeln!(out, "image {}", hex(&header.image));
+    let _ = writeln!(out, "executor {}", header.executor);
     let _ = writeln!(out, "step-limit {}", header.step_limit);
     let _ = writeln!(out, "limits {}", header.limits);
     let _ = writeln!(out, "speakers {}", header.speakers.name());
@@ -244,6 +250,8 @@ pub fn line(event: &Event) -> String {
                 Err(e) => format!("write {stream} {} err {}", hex(bytes), error(*e)),
             }
         }
+        Event::Frame(key) => outputs::frame(key),
+        Event::Sound(key) => outputs::sound(key),
     }
 }
 
@@ -635,6 +643,8 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             };
             Event::Write { stream, bytes, result }
         }
+        "frame" => Event::Frame(outputs::read_frame(&mut words)?),
+        "sound" => Event::Sound(outputs::read_sound(&mut words)?),
         _ => return Err(words.bad("知らないやり取り")),
     };
     words.end()?;
@@ -660,7 +670,7 @@ fn field<'a>(lines: &mut impl Iterator<Item = (usize, &'a str)>, key: &str) -> R
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 形式の行が違えば `Version`、見出しの順や形、やり取りの行、end と steps の行が違うか後に行があれば `Format` @test(the_text_format_is_refused_line_by_line)
+/// - 拒む: 形式の行が違えば `Version`、見出し (runtime, image, executor, step-limit, limits, speakers, codepage) の順や形、やり取りの行、end と steps の行が違うか後に行があれば `Format` @test(the_text_format_is_refused_line_by_line)
 /// - 後: `write` の書いたテキストを読んだ記録 @test(any_recorded_run_replays_the_same)
 /// - 失敗: 何も変えない @test(the_text_format_is_refused_line_by_line)
 pub fn parse(text: &str) -> Result<Trace, ReplayError> {
@@ -673,6 +683,7 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     let runtime = field(&mut lines, "runtime")?.1.to_owned();
     let (line, image) = field(&mut lines, "image")?;
     let image = unhex(image).and_then(|image| <[u8; 32]>::try_from(image).ok()).ok_or(ReplayError::Format { line, reason: "SHA-256 の形でない" })?;
+    let executor = field(&mut lines, "executor")?.1.to_owned();
     let (line, step_limit) = field(&mut lines, "step-limit")?;
     let step_limit = step_limit.parse().map_err(|_| ReplayError::Format { line, reason: "数でない" })?;
     let limits = field(&mut lines, "limits")?.1.to_owned();
@@ -693,5 +704,5 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     if let Some((at, _)) = lines.next() {
         return Err(ReplayError::Format { line: at.saturating_add(1), reason: "命令の数の後に行がある" });
     }
-    Ok(Trace { header: Header { runtime, image, step_limit, limits, speakers, code_page }, events, end, steps })
+    Ok(Trace { header: Header { runtime, image, executor, step_limit, limits, speakers, code_page }, events, end, steps })
 }

@@ -23,8 +23,16 @@ use super::harness::{CODE, Case, DATA, Jit, Ram, case, eager};
 /// 試験のメモリの終わり。
 const END: u32 = sake_harness::END;
 
-/// 試験の表: 項目ごとに読み出しの頁・書き込みの頁・位置の差。
-struct Table(Vec<[u32; 3]>);
+/// 試験の表: 項目ごとに読み出しの頁・書き込みの頁・位置の差と、変更の番号 (項目を書き換えられる形で
+/// 貸すたびに進む)。
+struct Table(Vec<[u32; 3]>, u64);
+
+impl Table {
+    fn entries_mut(&mut self) -> &mut Vec<[u32; 3]> {
+        self.1 = self.1.wrapping_add(1);
+        &mut self.0
+    }
+}
 
 impl FastTable for Table {
     fn slots(&self) -> u32 {
@@ -33,6 +41,10 @@ impl FastTable for Table {
 
     fn host_addr(&self) -> usize {
         self.0.as_ptr().addr()
+    }
+
+    fn epoch(&self) -> u64 {
+        self.1
     }
 
     fn copy_to(&self, out: &mut [u8]) -> bool {
@@ -65,7 +77,7 @@ struct Kept {
 
 impl Kept {
     fn new() -> Kept {
-        Kept { table: Table(vec![[TLB_NEVER; 3]; usize::try_from(TLB_SLOTS).unwrap()]), protected: BTreeSet::new() }
+        Kept { table: Table(vec![[TLB_NEVER; 3]; usize::try_from(TLB_SLOTS).unwrap()], 0), protected: BTreeSet::new() }
     }
 }
 
@@ -182,7 +194,7 @@ impl Backing for FastRam {
         let tag = page << PAGE_BITS;
         let addend = u32::try_from(at).unwrap().wrapping_sub(tag);
         let writable = (page >= DATA >> PAGE_BITS || self.ram.code_writable) && !self.kept.protected.contains(&physical);
-        let entry = &mut self.kept.table.0[usize::try_from(page & (TLB_SLOTS - 1)).unwrap()];
+        let entry = &mut self.kept.table.entries_mut()[usize::try_from(page & (TLB_SLOTS - 1)).unwrap()];
         if write {
             if writable {
                 *entry = [tag, tag, addend];
@@ -195,6 +207,8 @@ impl Backing for FastRam {
     fn protect_code(&mut self, page: u32) -> bool {
         let physical = self.physical(page);
         self.kept.protected.insert(physical);
+        // 項目を書き換えうるので、変更の番号を進める。
+        self.kept.table.entries_mut();
         for index in 0..self.kept.table.0.len() {
             let write = self.kept.table.0[index][1];
             if write != TLB_NEVER && self.physical(write >> PAGE_BITS) == physical {

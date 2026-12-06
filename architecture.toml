@@ -119,6 +119,16 @@ real_time = []
 thread_locals = []
 process_globals = ["src/alloc.rs"]
 
+[component.sake-bench]
+about = "性能を数で守るゲート: 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts.tsv と照らす"
+dependencies = ["kome", "sake", "sake-harness", "sake-meter", "sake-prof", "sake-testkit", "sake-wasm", "sake-wasmi"]
+unsafe = false
+host_io = ["src/main.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = ["src/main.rs"]
+
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト"
 dependencies = ["sake-cpu", "sake-meter", "sake-ssa", "wasm-encoder"]
@@ -131,7 +141,7 @@ process_globals = []
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
-dependencies = ["sake-cpu", "sake-wasm", "wasmi", "wasmparser"]
+dependencies = ["sake-cpu", "sake-wasm", "wasmi"]
 unsafe = false
 host_io = []
 io_paths = []

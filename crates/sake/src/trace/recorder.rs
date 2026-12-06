@@ -2,7 +2,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 
-use super::{Event, IoKey, Polled, TicketKey};
+use super::{Event, FrameKey, IoKey, Polled, SoundKey, TicketKey};
 use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
@@ -178,23 +178,23 @@ impl<H: Console> Console for Recorder<H> {
 }
 
 impl<H: Screen> Screen for Recorder<H> {
-    // 画面もゲストへ何も返さない出力なので、記録せずに渡すだけ。
     /// # 契約
     /// - 前: なし
-    /// - 後: 包んだホストへ渡すだけで記録しない (画面は再生の入力ではない) @test(sake::input input::recorded_input_replays_the_same)
-    /// - 変える: self.host
+    /// - 後: 画面の記録の形 (位置・大きさ・時刻・画素の SHA-256) を記録の終わりに足してから、包んだホストへ渡す @test(a_changed_frame_or_sound_is_found)
+    /// - 変える: self.events, self.host
     fn frame(&mut self, frame: Frame) {
+        self.events.push(Event::Frame(FrameKey::of(&frame)));
         self.host.frame(frame);
     }
 }
 
 impl<H: Speaker> Speaker for Recorder<H> {
-    // 音はゲストへ何も返さない出力なので、記録せずに渡すだけ (再生の結果を変えない)。
     /// # 契約
     /// - 前: なし
-    /// - 後: 包んだホストへ渡すだけで記録しない (音は再生の入力ではない) @test(the_audio_scenario_matches_windows)
-    /// - 変える: self.host
+    /// - 後: 音の記録の形 (流れ・時刻・PCM の SHA-256) を記録の終わりに足してから、包んだホストへ渡す @test(a_changed_frame_or_sound_is_found)
+    /// - 変える: self.events, self.host
     fn sound(&mut self, sound: Sound) {
+        self.events.push(Event::Sound(SoundKey::of(&sound)));
         self.host.sound(sound);
     }
 }

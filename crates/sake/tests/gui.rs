@@ -22,7 +22,7 @@ mod gui {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost};
     use sake::host::{Frame, Sound, SoundFormat};
-    use sake::run::{Options, Speakers, run};
+    use sake::run::{Options, Reference, Speakers, run};
     use sake::trace::{self, text};
     use sake::win::gdi::surface::{Area, Region};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN};
@@ -104,10 +104,10 @@ mod gui {
             for (millis, event) in events {
                 host.add_input(Instant::from_nanos(millis.saturating_mul(1_000_000)), event);
             }
-            let (outcome, recorded, _) = trace::record(host, GUI, without_speakers());
+            let (outcome, recorded, _) = trace::record(host, &mut Reference, GUI, without_speakers());
             let parsed = text::parse(&text::write(&recorded)).unwrap();
             prop_assert_eq!(&parsed, &recorded);
-            let replayed = trace::replay(&parsed, GUI, parsed.header.options().unwrap()).unwrap();
+            let replayed = trace::replay(&parsed, &mut Reference, GUI, parsed.header.options().unwrap()).unwrap();
             prop_assert_eq!(replayed.end, outcome.end);
             prop_assert_eq!(replayed.steps, outcome.steps);
         }

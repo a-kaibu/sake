@@ -25,7 +25,7 @@ const KEEPS: [(&str, &str, &str); 11] = [
     (crate::node::SAKE_MJS, "exports.sake_jit_memory(load ? 1 : 0, addr, len, running)", "JavaScript が長い書き込みに RUNNING を渡さない"),
     (DISPATCH, "        self.unlink();\n        bus.unwatch();\n", "実行の始まりでつなぎと見張りを外さない (実行の合間のホストの書き込み・変わった境界を見ない)"),
     (DISPATCH, "if matches!(entry.tier, Tier::Baseline(_)) {", "走った回数を数えている baseline のブロックをつなぐ (つないで移ると数えない)"),
-    (DISPATCH, "if self.coverage.is_some() || self.chain.slots.get(&slot) == Some(&start) {", "段の記録を取る間にブロックをつなぐ (つないで移ったブロックが実行した命令を、どの段が実行したかに数えない)"),
+    (DISPATCH, "if self.coverage.is_some() || self.chain.holder(slot) == Some(start) {", "段の記録を取る間にブロックをつなぐ (つないで移ったブロックが実行した命令を、どの段が実行したかに数えない)"),
     (NODE_ENGINE, "    fn drop(&mut self) {\n        imports::unlink();\n", "V8 の実行器を捨てても表が空にならない (表は Sake が実行をまたいで持つので、次の実行が前の実行の翻訳へ移る)"),
     (NODE_ENGINE, "        if self.linked {\n            self.unlink();\n        }\n        let bytes", "V8 の実行器が、表に残った module を返す (返した module へ表から移る)"),
 ];
@@ -89,7 +89,7 @@ pub(crate) fn node_release_keeps_links(repo: &mut Repo) {
 
 /// 自己試験: 段の記録を取る間もブロックをつなぐ。
 pub(crate) fn links_while_covering(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replacen(&["if self.coverage.is_some() || self.chain.slots.get(&slot) == Some(&st", "art) {"].concat(), "if self.chain.slots.get(&slot) == Some(&start) {", 1));
+    repo.edit(DISPATCH, |text| text.replacen(&["if self.coverage.is_some() || self.chain.holder(slot) == Some(st", "art) {"].concat(), "if self.chain.holder(slot) == Some(start) {", 1));
 }
 
 /// つなぎの module。

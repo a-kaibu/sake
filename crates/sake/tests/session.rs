@@ -1,7 +1,9 @@
 //! 公開の接続 (sake::session)。
 //!
 //! - 区切り: どの長さで区切って進めても、待たずに返して呼び出し側が時計を進めても、
-//!   [`run`] と同じ実行になる (終わり方、命令の数、時刻、標準出力、画面と音)。
+//!   [`run`] と同じ実行になる (終わり方、命令の数、時刻、標準出力、画面と音を混ぜた出力の順)。参照実行器でも
+//!   翻訳した実行 (wasmi) でも同じ。0 命令の区切りは命令を実行せずに返す (完走の試験とは分ける)。
+//! - 開始: [`run_program`] と同じプログラム (DLL・実行名・引数) を渡せる。
 //! - 背圧: 出力が上限まで溜まると実行は進まず、取り出すと進む。入力は上限と時刻の順を拒む。
 //! - 入力: 接続から渡した入力は、ホストが届けた同じ列と同じ実行になる。
 //! - 停止: 止めると Cancelled で終わり、止めた時点の状態を返す。終わった実行は進められない
@@ -22,9 +24,17 @@ mod session {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost};
     use sake::host::{Clock, InputEvent, Output};
-    use sake::run::{Options, Outcome, Reference, Speakers, run};
+    use sake::run::{Executor, Library, Options, Outcome, Program, Reference, Speakers, run, run_program};
     use sake::session::{Advanced, Ended, Flow, Pause, Refused, Session, Slice, Started, Wait};
-    use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
+    use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
+    use sake_wasm::TargetProfile;
+    use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
+    use sake_wasmi::{Instance, Wasmi};
+
+    /// 翻訳した実行 (wasmi)。
+    fn jit() -> Translator<Wasmi, Instance> {
+        Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, CacheLimits::DEFAULT)
+    }
 
     fn quiet() -> Options {
         Options { speakers: Speakers::None, ..Options::default() }
@@ -36,21 +46,27 @@ mod session {
         host
     }
 
-    /// run の結果と、ホストへ渡した出力 (画面と音を出た順ではなく種類ごとに)。
+    /// run の結果と、ホスト (受けた出力を、画面と音を混ぜて受けた順に持つ)。
     fn reference(exe: &[u8], mut host: FakeHost, options: Options) -> (Outcome, FakeHost) {
         let outcome = run(&mut host, exe, options);
         (outcome, host)
     }
 
     fn start(exe: &[u8], host: FakeHost, options: Options, flow: Flow) -> Session<FakeHost, Reference> {
-        match Session::start(host, Reference, exe, options, flow) {
+        start_with(Reference, exe, host, options, flow)
+    }
+
+    fn start_with<'p, X: Executor>(executor: X, program: impl Into<Program<'p>>, host: FakeHost, options: Options, flow: Flow) -> Session<FakeHost, X> {
+        match Session::start(host, executor, program, options, flow) {
             Started::Running(session) => session,
             Started::Ended(ended) => panic!("起動で終わった: {:?}", ended.outcome),
         }
     }
 
-    /// `slices` の長さで順に区切って終わるまで進める。取り出した出力も返す。
-    fn drive(mut session: Session<FakeHost, Reference>, slices: &[u64], wait: Wait) -> (Ended<FakeHost>, Vec<Output>) {
+    /// `slices` の長さで順に区切って終わるまで進める。取り出した出力も返す。`slices` には正の長さが一つ以上要る
+    /// (0 命令の区切りは何も実行しないので、0 だけでは終わらない)。
+    fn drive<X: Executor>(mut session: Session<FakeHost, X>, slices: &[u64], wait: Wait) -> (Ended<FakeHost>, Vec<Output>) {
+        assert!(slices.iter().any(|steps| *steps > 0), "正の長さの区切りが無い: {slices:?}");
         let mut taken = Vec::new();
         let mut index = 0usize;
         loop {
@@ -80,11 +96,17 @@ mod session {
         }
     }
 
+    /// 取り出した出力が、run でホストが受けた出力と同じ列 (画面と音の間の順も含めて)。
     fn same_outputs(taken: &[Output], host: &FakeHost) {
-        let frames: Vec<_> = taken.iter().filter_map(|output| if let Output::Frame(frame) = output { Some(frame.clone()) } else { None }).collect();
-        let sounds: Vec<_> = taken.iter().filter_map(|output| if let Output::Sound(sound) = output { Some(sound.clone()) } else { None }).collect();
-        assert_eq!(frames, host.frames());
-        assert_eq!(sounds, host.sounds());
+        assert_eq!(taken, host.outputs());
+    }
+
+    /// 区切りの長さの列: 0 を含みうるが、正の長さを一つ以上含む。
+    fn slicing() -> impl Strategy<Value = Vec<u64>> {
+        (1u64..40_000, prop::collection::vec(0u64..40_000, 0..5), any::<prop::sample::Index>()).prop_map(|(positive, mut rest, at)| {
+            rest.insert(at.index(rest.len().saturating_add(1)), positive);
+            rest
+        })
     }
 
     #[test]
@@ -103,7 +125,7 @@ mod session {
         assert_eq!(ended.outcome.end, End::Exited { code: GUI_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(GUI_GOLDEN));
         // 出力は接続が持ち、ホストへは渡さない。
-        assert!(ended.host.frames().is_empty());
+        assert!(ended.host.outputs().is_empty());
         let (_, expected) = reference(GUI, FakeHost::new(Behavior::default()), Options::default());
         same_outputs(&taken, &expected);
     }
@@ -168,10 +190,31 @@ mod session {
 
     #[test]
     fn a_broken_image_ends_at_start() {
-        match Session::start(FakeHost::new(Behavior::default()), Reference, b"MZ", Options::default(), Flow::default()) {
+        match Session::start(FakeHost::new(Behavior::default()), Reference, &b"MZ"[..], Options::default(), Flow::default()) {
             Started::Ended(ended) => assert!(matches!(ended.outcome.end, End::BadImage(_)), "{:?}", ended.outcome),
             Started::Running(session) => panic!("動いた: {session:?}"),
         }
+    }
+
+    /// `zeros` 回の 0 命令の区切りの後に、終わるまで進める。
+    fn zero_then_finish<X: Executor>(executor: X, zeros: usize) -> Result<(), TestCaseError> {
+        let (outcome, expected) = reference(GUI, FakeHost::new(Behavior::default()), Options::default());
+        let mut session = start_with(executor, GUI, FakeHost::new(Behavior::default()), Options::default(), Flow::default());
+        let before = session.status();
+        for _ in 0..zeros {
+            session = match session.advance(Slice { steps: 0, wait: Wait::Return }) {
+                Advanced::Paused(session, pause) => {
+                    prop_assert_eq!(pause, Pause::Budget);
+                    session
+                }
+                Advanced::Ended(ended) => return Err(TestCaseError::fail(format!("0 命令の区切りで終わった: {:?}", ended.outcome))),
+            };
+            prop_assert_eq!((session.status().steps, session.status().time), (before.steps, before.time));
+        }
+        let (ended, taken) = drive(session, &[10_000], Wait::Return);
+        prop_assert_eq!(&ended.outcome, &outcome);
+        prop_assert_eq!(taken.as_slice(), expected.outputs());
+        Ok(())
     }
 
     proptest! {
@@ -179,15 +222,26 @@ mod session {
 
         /// どう区切っても、待たずに返しても、run と同じ実行。
         #[test]
-        fn any_slicing_runs_the_same(slices in prop::collection::vec(0u64..40_000, 1..6), wait in prop_oneof![Just(Wait::Sleep), Just(Wait::Return)], latency in 0u64..20_000_000) {
+        fn any_slicing_runs_the_same(slices in slicing(), wait in prop_oneof![Just(Wait::Sleep), Just(Wait::Return)], latency in 0u64..20_000_000, translated in any::<bool>()) {
             let behavior = Behavior { latency: Duration::from_nanos(latency), ..Behavior::default() };
             for (exe, options) in [(HEADLESS, Options::default()), (GUI, Options::default()), (INPUT, Options::default())] {
                 let (outcome, expected) = reference(exe, host(behavior), options);
-                let (ended, taken) = drive(start(exe, host(behavior), options, Flow::default()), &slices, wait);
+                let (ended, taken) = if translated {
+                    drive(start_with(jit(), exe, host(behavior), options, Flow::default()), &slices, wait)
+                } else {
+                    drive(start(exe, host(behavior), options, Flow::default()), &slices, wait)
+                };
                 prop_assert_eq!(&ended.outcome, &outcome);
                 prop_assert_eq!(ended.host.stdout(), expected.stdout());
                 same_outputs(&taken, &expected);
             }
+        }
+
+        /// 0 命令の区切りは、何度続けても命令を実行せず、時刻も進めずに Budget で返る。その後で正の区切りを
+        /// 渡せば run と同じ実行になる。
+        #[test]
+        fn zero_slices_run_nothing(zeros in 1usize..16, translated in any::<bool>()) {
+            if translated { zero_then_finish(jit(), zeros)? } else { zero_then_finish(Reference, zeros)? }
         }
 
         /// 接続から渡した入力は、ホストが同じ時刻に届けた入力と同じ実行になる。
@@ -209,6 +263,20 @@ mod session {
             prop_assert_eq!(ended.host.stdout(), expected.stdout());
             same_outputs(&taken, &expected);
         }
+    }
+
+    /// run_program と同じプログラム (実行ファイルと同じ所の DLL) を接続から起動しても、同じ実行で Windows 実機と同じ。
+    #[test]
+    fn a_program_with_dlls_through_a_session_matches_run_program() {
+        let libraries = [Library { name: "dllbase.dll", bytes: DLLBASE }, Library { name: "dllmod.dll", bytes: DLLMOD }];
+        let program = Program::exe(DLL).with_libraries(&libraries);
+        let mut whole = FakeHost::new(Behavior::default());
+        let outcome = run_program(&mut whole, &mut Reference, program, Options::default());
+        let (ended, taken) = drive(start_with(Reference, program, FakeHost::new(Behavior::default()), Options::default(), Flow::default()), &[3_000], Wait::Return);
+        assert_eq!(ended.outcome, outcome);
+        assert_eq!(ended.outcome.end, End::Exited { code: DLL_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(DLL_GOLDEN));
+        same_outputs(&taken, &whole);
     }
 
     #[test]

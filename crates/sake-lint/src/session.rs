@@ -1,7 +1,7 @@
 //! 公開の接続 (crates/sake/src/session.rs) の約束: 製品へ見せるのは接続の型とホストの境界だけで、
 //! 互換層の表 (ウィンドウ、ハンドル、スレッド、カーネル) と実行統括の中身は見せない。
 
-use crate::{Repo, Report};
+use crate::{Repo, Report, Rule};
 
 /// 公開の接続。
 const SESSION_RS: &str = "crates/sake/src/session.rs";
@@ -47,3 +47,42 @@ pub(crate) fn exposed_windows(repo: &mut Repo) {
 pub(crate) fn public_runtime(repo: &mut Repo) {
     repo.edit(RUN_RS, |text| text.replace("pub(crate) struct Runtime<", "pub struct Runtime<"));
 }
+
+/// 接続の試験。
+const SESSION_TESTS: &str = "crates/sake/tests/session.rs";
+
+/// 接続の試験は出力を一つの列として比べ (画面と音を種類ごとに分けると、その間の順の入れ替わりを見ない)、
+/// 終わるまで進める区切りの列に正の長さを必ず含める (0 命令の区切りは何も実行しないので、0 だけの列では
+/// 終わらない。0 の性質は有限回の別の試験で見る。レビュー ada52fb7 §4)。
+pub fn session_tests(repo: &Repo, report: &mut Report) {
+    let text = repo.text(SESSION_TESTS);
+    for (at, line) in text.lines().enumerate() {
+        if line.contains(".frames()") || line.contains(".sounds()") {
+            report.add(SESSION_TESTS, at.saturating_add(1), "出力を種類ごとに分けて比べている (host.outputs() と出た順のまま比べる)");
+        }
+        if line.contains("slices in prop::collection::vec(0u64") {
+            report.add(SESSION_TESTS, at.saturating_add(1), "区切りの列が 0 だけになりうる (slicing() で正の長さを含める)");
+        }
+    }
+    if !text.contains("assert!(slices.iter().any(|steps| *steps > 0)") {
+        report.add(SESSION_TESTS, 1, "drive が正の長さの区切りを確かめていない");
+    }
+}
+
+/// 自己試験: 画面と音を種類ごとに分けて比べる。
+pub(crate) fn split_outputs(repo: &mut Repo) {
+    repo.edit(SESSION_TESTS, |text| text.replacen("        assert_eq!(taken, host.outputs());\n", "        assert_eq!(taken.len(), host.frames().len() + host.sounds().len());\n", 1));
+}
+
+/// 自己試験: 0 だけの区切りの列を作りうる。
+pub(crate) fn zero_only_slices(repo: &mut Repo) {
+    repo.edit(SESSION_TESTS, |text| text.replacen("fn any_slicing_runs_the_same(slices in slicing(),", "fn any_slicing_runs_the_same(slices in prop::collection::vec(0u64..40_000, 1..6),", 1));
+}
+
+/// 規則。
+pub(crate) const TESTS_RULE: Rule = Rule {
+    id: "session-tests",
+    about: "接続の試験は出力を一つの列として比べ、終わるまで進める区切りに正の長さを含める",
+    check: session_tests,
+    breaks: &[split_outputs, zero_only_slices],
+};

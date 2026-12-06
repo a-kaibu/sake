@@ -1,0 +1,88 @@
+//! 論理出力 (画面と音) の行。
+//!
+//! | やり取り | 形 |
+//! | --- | --- |
+//! | frame | `frame <ウィンドウ> <左> <上> <幅> <高さ> <時刻> <画素のバイト数> <画素の SHA-256>` |
+//! | sound | `sound open <流れ> <周波数> <チャンネル数> <ビット数>`、`sound play <流れ> <時刻> <PCM のバイト数> <PCM の SHA-256>`、`sound close <流れ>` |
+
+use super::{Words, hex};
+use crate::host::{SoundFormat, SoundStream};
+use crate::trace::{FrameKey, ReplayError, SoundKey};
+
+/// 画面の行 (`frame` の後ろ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 画面の位置・大きさ・時刻・画素のバイト数・SHA-256 を空白で区切った語の列。`read_frame` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
+pub(super) fn frame(key: &FrameKey) -> String {
+    format!("frame {} {} {} {} {} {} {} {}", key.window, key.left, key.top, key.width, key.height, key.at.nanos(), key.len, hex(&key.pixels))
+}
+
+/// 音の行 (`sound` の後ろ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 音の種類 (open, play, close) と中身を空白で区切った語の列。`read_sound` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
+pub(super) fn sound(key: &SoundKey) -> String {
+    match key {
+        SoundKey::Open { stream, format } => format!("sound open {} {} {} {}", stream.0, format.rate, format.channels, format.bits),
+        SoundKey::Play { stream, at, len, pcm } => format!("sound play {} {} {len} {}", stream.0, at.nanos(), hex(pcm)),
+        SoundKey::Close { stream } => format!("sound close {}", stream.0),
+    }
+}
+
+impl Words<'_> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 語が足りないか、32 バイトの 16 進でなければ誤り
+    /// - 後: 次の語を SHA-256 として読んで返す
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 読めない語も読み進めたまま
+    fn digest(&mut self) -> Result<[u8; 32], ReplayError> {
+        let bytes = self.hex()?;
+        <[u8; 32]>::try_from(bytes).map_err(|_| self.bad("SHA-256 の形でない"))
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 語が足りないか、16 ビットの符号無しの数でなければ誤り
+    /// - 後: 次の語を数として読んで返す
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
+    fn u16(&mut self) -> Result<u16, ReplayError> {
+        let word = self.word()?;
+        word.parse().map_err(|_| self.bad("16 ビットの数でない"))
+    }
+}
+
+/// `frame` の後ろの語を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 数か SHA-256 の読めない語は誤り @test(the_text_format_is_refused_line_by_line)
+/// - 後: `frame` の書いた語の列を読んだ画面の形 @test(any_text_is_read_or_refused)
+/// - 変える: words
+/// - 失敗: 変えうる words — 誤りの語までを読み進めたまま
+pub(super) fn read_frame(words: &mut Words<'_>) -> Result<FrameKey, ReplayError> {
+    Ok(FrameKey { window: words.u32()?, left: words.i32()?, top: words.i32()?, width: words.u32()?, height: words.u32()?, at: words.instant()?, len: words.u64()?, pixels: words.digest()? })
+}
+
+/// `sound` の後ろの語を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 知らない音の種類、数か SHA-256 の読めない語は誤り @test(the_text_format_is_refused_line_by_line)
+/// - 後: `sound` の書いた語の列を読んだ音の形 @test(any_text_is_read_or_refused)
+/// - 変える: words
+/// - 失敗: 変えうる words — 誤りの語までを読み進めたまま
+pub(super) fn read_sound(words: &mut Words<'_>) -> Result<SoundKey, ReplayError> {
+    match words.word()? {
+        "open" => {
+            let stream = SoundStream(words.u32()?);
+            Ok(SoundKey::Open { stream, format: SoundFormat { rate: words.u32()?, channels: words.u16()?, bits: words.u16()? } })
+        }
+        "play" => Ok(SoundKey::Play { stream: SoundStream(words.u32()?), at: words.instant()?, len: words.u64()?, pcm: words.digest()? }),
+        "close" => Ok(SoundKey::Close { stream: SoundStream(words.u32()?) }),
+        _ => Err(words.bad("open か play か close")),
+    }
+}

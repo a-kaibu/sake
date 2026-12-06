@@ -5,7 +5,7 @@ use sake_cpu::Cpu;
 use sake_cpu::exec::{Bus, Gate, Ran, completed, fetch_decode, step};
 use sake_meter::{Frame, Meter, Phase};
 
-use super::{Backing, Coverage, Stats};
+use super::{Backing, Coverage, Fallback, Stats};
 use crate::emit::TargetProfile;
 use crate::head::{Head, Imports};
 use crate::translate::{Block, ends_block, translate};
@@ -43,7 +43,7 @@ pub(super) enum Lifted {
 /// - 拒む: 翻訳できなければ `None`
 /// - 後: translate と同じく `eip` から段の選び方 `profile` で切り出して訳したブロック。翻訳できなければ `None`。その間は計測器の翻訳の枠に入る
 /// - 変える: bus, meter
-pub(super) fn baseline<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile, head: &Head, meter: &mut dyn Meter) -> Option<Block> {
+pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile, head: &Head, meter: &mut R) -> Option<Block> {
     let open = meter.enter(Frame::Phase(Phase::Translate));
     let block = translate(bus, eip, gate, profile, head);
     meter.leave(open);
@@ -54,9 +54,9 @@ pub(super) fn baseline<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>, pr
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `eip` から持ち上げ、簡約と重複ロードの削減をして最適化の段で訳したブロック。持ち上げる命令が無ければ Unlifted、module を作れなければ Unemitted。段ごとに計測器の枠に入る
-/// - 変える: bus, meter
-pub(super) fn lift<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>, head: &Head, meter: &mut dyn Meter) -> Lifted {
+/// - 後: `eip` から持ち上げ、簡約と重複ロードの削減をして最適化の段で訳したブロック。持ち上げる命令が無ければ Unlifted、module を作れなければ Unemitted。段ごとに計測器の枠に入る。重複ロードの削減が読み出しを除いたら `stats.deduped` を一つ足す (そのときだけ簡約し直す)
+/// - 変える: bus, meter, stats.deduped
+pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, head: &Head, stats: &mut Stats, meter: &mut R) -> Lifted {
     let open = meter.enter(Frame::Phase(Phase::Lift));
     let lifted = sake_ssa::lift::lift(bus, eip, gate);
     meter.leave(open);
@@ -69,6 +69,7 @@ pub(super) fn lift<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>, head: 
     // 除いた読み出しが無ければ、簡約し直さず、無変更のブロックも複製しない。
     let lifted = match deduped {
         Some(deduped) => {
+            stats.deduped = stats.deduped.saturating_add(1);
             let open = meter.enter(Frame::Phase(Phase::Simplify));
             let again = sake_ssa::simplify::simplify(&deduped);
             meter.leave(open);
@@ -91,9 +92,10 @@ pub(super) fn lift<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>, head: 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 参照実行器が止まらなければ `None`
-/// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器に足す (記録を取るなら番地も記録する)。止まったならその結果
-/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.interpreted, steps
-pub(super) fn interpret<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut dyn Meter) -> Option<Ran> {
+/// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器に足し (記録を取るなら番地も記録する)、落ちた理由 `why` を一つ数える。止まったならその結果
+/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps
+pub(super) fn interpret<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, why: Fallback, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
+    stats.fallbacks.add(why);
     let open = meter.enter(Frame::Phase(Phase::Interpret));
     let stopped = interpret_one(cpu, bus, steps, stats, coverage, meter);
     meter.leave(open);
@@ -107,7 +109,7 @@ pub(super) fn interpret<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, sta
 /// - 拒む: 参照実行器が止まらなければ `None`
 /// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器の今の枠に足す (記録を取るなら、完了した命令の番地を記録する)。止まったならその結果
 /// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.interpreted, steps
-pub(super) fn interpret_one<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut dyn Meter) -> Option<Ran> {
+pub(super) fn interpret_one<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     let eip = cpu.eip;
     let (done, stopped) = match step(cpu, bus) {
         Ok(_) => (1, None),
@@ -120,16 +122,17 @@ pub(super) fn interpret_one<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64,
     {
         coverage.interpret(eip);
     }
-    meter.steps(done);
+    R::steps(meter, done);
     stopped.map(|exit| Ran { exit, steps: *steps })
 }
 
-/// 参照実行器でまとめて実行するときの区切り: 境界、実行量、命令の数。
+/// 参照実行器でまとめて実行するときの区切り (境界、実行量、命令の数) と、落ちた理由。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Bounds {
     pub(super) gate: Option<Gate>,
     pub(super) budget: u64,
     pub(super) limit: u16,
+    pub(super) why: Fallback,
 }
 
 /// 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`bounds` の命令の数) まで実行する。
@@ -138,10 +141,11 @@ pub(super) struct Bounds {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 区切りまで止まらなければ `None`
-/// - 後: 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`limit` 個、実行量) まで実行する。止まったならその結果。その間は計測器の参照実行器の枠に入る
-/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.interpreted, steps
-pub(super) fn interpret_block<B: Bus>(cpu: &mut Cpu, bus: &mut B, bounds: Bounds, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut dyn Meter) -> Option<Ran> {
-    let Bounds { gate, budget, limit } = bounds;
+/// - 後: 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`limit` 個、実行量) まで実行し、落ちた理由 `why` を一つ数える。止まったならその結果。その間は計測器の参照実行器の枠に入る
+/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps
+pub(super) fn interpret_block<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, bounds: Bounds, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
+    let Bounds { gate, budget, limit, why } = bounds;
+    stats.fallbacks.add(why);
     let open = meter.enter(Frame::Phase(Phase::Interpret));
     let mut done = 0u16;
     let stopped = loop {

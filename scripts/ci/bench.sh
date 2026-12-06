@@ -14,6 +14,11 @@ wasm=target/wasm32-unknown-unknown/release/sake_node.wasm
 
 node node/bench.mjs "$wasm" "$guests"
 
+# 数のゲート (sake-bench): 試験のゲストを偽のホストで動かし、ホストの CPU の命令 (Cachegrind)・確保・翻訳・
+# 参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts.tsv と照らす。
+cargo build --release --locked -p sake-bench
+target/release/sake-bench
+
 # ゲートが退行を検出できることも確かめる: 呼び返しの数の基準を一つ減らした写し、実行時間の比の
 # 下限を測った比より上げた写し、記憶の予算を測った値より下げた写しでは落ちなければならない。
 broken="$(mktemp)"
@@ -47,3 +52,35 @@ if SAKE_BUDGET="$budget" node node/bench.mjs "$wasm" "$guests" > /dev/null 2>&1;
     exit 1
 fi
 echo "ok        予算を超えた写しをゲートが拒んだ"
+
+# 数のゲートの効き目: 記録の数を一つ変えた写し (確保を一つ減らす・翻訳を一つ増やす)、ホストの CPU の命令の
+# 数を 1 割減らした写しでは落ちなければならない。
+counts="$(mktemp)"
+trap 'rm -f "$broken" "$budget" "$counts"' EXIT
+for change in \
+    'headless.optimizing allocs -1' \
+    'headless.optimizing jit.translated +1' \
+    'headless.optimizing instructions *0.9'; do
+    python3 -I - docs/perf-counts.tsv "$counts" "$change" <<'PY'
+import sys
+source, out, change = sys.argv[1:]
+scenario, name, edit = change.split(" ")
+lines = []
+found = False
+for line in open(source, encoding="utf-8"):
+    fields = line.rstrip("\n").split("\t")
+    if len(fields) == 3 and fields[0] == scenario and fields[1] == name:
+        value = int(fields[2])
+        fields[2] = str(int(value * float(edit[1:])) if edit[0] == "*" else value + int(edit))
+        found = True
+    lines.append("\t".join(fields) + "\n")
+if not found:
+    sys.exit(f"{scenario} の {name} が表に無い")
+open(out, "w", encoding="utf-8").writelines(lines)
+PY
+    if target/release/sake-bench --table "$counts" --only headless.optimizing > /dev/null 2>&1; then
+        echo "数を変えた写し ($change) を数のゲートが通した (ゲートが効いていない)" >&2
+        exit 1
+    fi
+    echo "ok        数を変えた写し ($change) を数のゲートが拒んだ"
+done

@@ -4,7 +4,8 @@
 //! メモリの import (`load`・`store`) は、呼び出しを中断して返り ([`wasmi`] の再開できる
 //! 呼び出し)、ここでゲストのメモリ (`Bus`) で答えてから再開する。ゲストのメモリを wasmi の
 //! 記憶に預けないので、どんな寿命の `Bus` でも動かせる。演算の import は
-//! [`sake_wasm::helpers::call`] がその場で答える。読み込む module は全て wasmparser で検証する。
+//! [`sake_wasm::helpers::call`] がその場で答える (型の決まった関数で、呼び出しごとに確保しない)。読み込む module は
+//! wasmi が検証する。
 //! 速い経路の表は、呼び出しの初めと、表に載せた後ごとに `env.guest` の先頭へ写す (表を変えるのは
 //! ホストだけなので、写しはいつも同じ内容)。ゲストのメモリの領域は `env.guest` の [`REGION_AT`] から。
 //! つなぎの表は Store の中の funcref の表で、それを import するのはつなぎの module
@@ -22,7 +23,7 @@ use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
 use sake_wasm::helpers::{self, BadCall};
 use sake_wasm::region::{BlockRegion, Region, RegionFull, RegionSource};
 pub use wasmi::Instance;
-use wasmi::{Caller, Error, FuncType, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedResumableCall, Val, ValType};
+use wasmi::{Caller, Error, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedResumableCall, Val};
 
 /// 中断して答えるメモリのアクセス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,11 +43,23 @@ impl core::error::Error for Access {}
 
 impl wasmi::errors::HostError for Access {}
 
+/// helpers が受け付けなかった演算の呼び出し (wasmi の誤りに包んで止める)。
+#[derive(Debug)]
+struct Refused(helpers::BadCall);
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", self.0)
+    }
+}
+
+impl core::error::Error for Refused {}
+
+impl wasmi::errors::HostError for Refused {}
+
 /// 実行器の失敗。
 #[derive(Debug)]
 pub enum Failure {
-    /// 生成した module が検証を通らない。
-    Invalid(String),
     /// wasmi の失敗 (読み込み・実行の中のトラップ)。
     Wasmi(Error),
     /// import の呼び出しが約束に合わない。
@@ -91,6 +104,19 @@ pub struct Wasmi {
     live: usize,
     /// 作り直してから読み込んだ module の Wasm のバイト数。
     held: usize,
+    /// `env.guest` の先頭に今ある速い経路の表の写し。同じなら写し直さない。
+    copied: Copied,
+}
+
+/// `env.guest` の先頭にある速い経路の表の写し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Copied {
+    /// まだ写していない (作り直した直後)。
+    Nothing,
+    /// 何も載っていない表 ([`abi::NEVER_TABLE`])。
+    Never,
+    /// メモリ `space` の、項目の番地 `addr` の表の、変更の番号 `epoch` の内容。
+    Table { space: sake_wasm::dispatch::Space, addr: usize, epoch: u64 },
 }
 
 /// wasmi の Store と、その中のゲストのメモリの領域の記憶。
@@ -107,6 +133,9 @@ const WASM_PAGE: u64 = 1 << 16;
 /// 表の写しのバイト数 (`env.guest` の先頭から)。
 const TABLE_BYTES: usize = abi::TLB_WORDS * 4;
 const _: () = assert!(TABLE_BYTES <= 1 << 16, "表の写しは領域の前に収める (REGION_AT)");
+/// 受け渡しの領域のバイト数 ([`abi::SCRATCH_BYTES`])。メモリの import の一度のアクセスはこれを超えない。
+const SCRATCH_LEN: usize = 32;
+const _: () = assert!(abi::SCRATCH_BYTES == 32, "SCRATCH_LEN は受け渡しの領域と同じ長さ");
 
 /// wasmi の実行器の Store の中の領域 ([`Region`])。
 pub struct WasmiRegion {
@@ -176,47 +205,54 @@ impl BlockRegion for WasmiRegion {
     }
 }
 
-/// `value` を i32 として読む。
+/// 演算の import `import` を引数 `args` で答える (呼び出しごとに確保しない固定の長さの配列で)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: `value` が i32 でなければ wasmi の誤り
-/// - 後: `value` の i32
+/// - 拒む: helpers が受け付けなければ (メモリの import、引数か結果の数が型と違う、知らない番号) wasmi の誤り
+/// - 後: helpers::call と同じ答え
 /// - 失敗: 何も変えない
-fn int(value: &Val) -> Result<i32, Error> {
-    value.i32().ok_or_else(|| Error::new("i32 でない引数"))
-}
-
-/// # 契約
-/// - 前: `import` は算術の import (Load と Store でない) @caller
-/// - 拒む: 引数が i32 でない、引数か結果が多すぎる、または helpers が受け付けなければ wasmi の誤り
-/// - 後: `results` に helpers の答えを i32 で入れる
-/// - 変える: results
-/// - 失敗: 変えうる results — 引数の数を確かめる前に読んだ分は入れないが、helpers が答えた後の誤りは無い。引数か結果の数で拒めば results は前のまま
-fn arith(import: Import, params: &[Val], results: &mut [Val]) -> Result<(), Error> {
-    let mut args = [0i32; helpers::MAX_ARGS];
-    for (slot, value) in args.iter_mut().zip(params) {
-        *slot = int(value)?;
-    }
-    let mut out = [0i32; helpers::MAX_RESULTS];
-    let given = args.get(..params.len()).ok_or_else(|| Error::new("引数が多すぎる"))?;
-    let wanted = out.get_mut(..results.len()).ok_or_else(|| Error::new("結果が多すぎる"))?;
-    helpers::call(import, given, wanted).map_err(|bad| Error::new(format!("{bad:?}")))?;
-    for (slot, value) in results.iter_mut().zip(out) {
-        *slot = Val::I32(value);
-    }
-    Ok(())
+fn answer<const P: usize, const R: usize>(import: Import, args: [i32; P]) -> Result<[i32; R], Error> {
+    let mut out = [0i32; R];
+    helpers::call(import, &args, &mut out).map_err(|bad| Error::host(Refused(bad)))?;
+    Ok(out)
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 引数が二つの i32 でない、または長さが負なら wasmi の誤り
-/// - 後: 常に `Err`。引数が正しければ中断の誤り (`Access`: 読みか書きか、番地、長さ) で呼び出しを止める
+/// - 拒む: 長さが負なら wasmi の誤り
+/// - 後: 常に `Err`。長さが負でなければ中断の誤り (`Access`: 読みか書きか、番地、長さ) で呼び出しを止める
 /// - 失敗: 何も変えない
-fn suspend(load: bool, params: &[Val]) -> Result<(), Error> {
-    let [addr, len] = params else { return Err(Error::new("メモリの import の引数の数")) };
-    let len = u32::try_from(int(len)?).map_err(|_| Error::new("負の長さ"))?;
-    Err(Error::host(Access { load, addr: int(addr)?.cast_unsigned(), len }))
+fn suspend(load: bool, addr: i32, len: i32) -> Result<i32, Error> {
+    let len = u32::try_from(len).map_err(|_| Error::new("負の長さ"))?;
+    Err(Error::host(Access { load, addr: addr.cast_unsigned(), len }))
+}
+
+/// `import` を、型の決まった (引数と結果を wasmi の値の列に詰め替えず、呼び出しごとに確保しない) 関数として
+/// `linker` に定義する。引数と結果の数は [`Import::arity`] と同じ (違えばブロックの読み込みが型の違いで失敗する)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: wasmi が定義できなければ (同じ名前が二度) その誤り
+/// - 後: `env` の `import` の名前に、メモリの import なら中断し、演算の import なら helpers で答える関数を定義した
+/// - 変える: linker
+/// - 失敗: 変えうる linker — wasmi が同じ名前を拒めば、その関数は足さない (他の import は前のまま)
+fn define(linker: &mut Linker<()>, import: Import) -> Result<(), wasmi::errors::LinkerError> {
+    let name = import.name();
+    match import {
+        Import::Load => linker.func_wrap("env", name, |_: Caller<'_, ()>, addr: i32, len: i32| suspend(true, addr, len)),
+        Import::Store => linker.func_wrap("env", name, |_: Caller<'_, ()>, addr: i32, len: i32| suspend(false, addr, len)),
+        Import::Cond | Import::Popped => linker.func_wrap("env", name, move |_: Caller<'_, ()>, a: i32, b: i32| answer(import, [a, b]).map(|[r]| r)),
+        Import::Pushed => linker.func_wrap("env", name, move |_: Caller<'_, ()>, a: i32| answer(import, [a]).map(|[r]| r)),
+        Import::Add | Import::Sub => linker.func_wrap("env", name, move |_: Caller<'_, ()>, a: i32, b: i32, c: i32, d: i32| answer(import, [a, b, c, d]).map(|[x, y, z]| (x, y, z))),
+        Import::Logic | Import::Inc | Import::Dec | Import::Neg => linker.func_wrap("env", name, move |_: Caller<'_, ()>, a: i32, b: i32| answer(import, [a, b]).map(|[x, y, z]| (x, y, z))),
+        Import::Shift | Import::DoubleShift => linker.func_wrap("env", name, move |_: Caller<'_, ()>, a: i32, b: i32, c: i32, d: i32, e: i32| answer(import, [a, b, c, d, e]).map(|[x, y, z]| (x, y, z))),
+        Import::MulDiv => linker.func_wrap("env", name, move |_: Caller<'_, ()>, a: i32, b: i32, c: i32, d: i32, e: i32| answer(import, [a, b, c, d, e]).map(|[v, w, x, y, z]| (v, w, x, y, z))),
+        Import::ImulTruncating => linker.func_wrap("env", name, move |_: Caller<'_, ()>, a: i32, b: i32, c: i32| answer(import, [a, b, c]).map(|[x, y, z]| (x, y, z))),
+        Import::BitScan => linker.func_wrap("env", name, move |_: Caller<'_, ()>, a: i32, b: i32, c: i32| answer(import, [a, b, c]).map(|[w, x, y, z]| (w, x, y, z))),
+        Import::BitTest => linker.func_wrap("env", name, move |_: Caller<'_, ()>, a: i32| answer(import, [a]).map(|[x, y]| (x, y))),
+    }?;
+    Ok(())
 }
 
 /// 新しい Store の上の実行器の部品。
@@ -254,27 +290,7 @@ fn build(guest_bytes: &[u8]) -> Result<Parts, Failure> {
     let chain = chaining.instantiate_and_start(&mut store, &Module::new(&engine, sake_wasm::chain::module())?)?;
     linker.define("env", sake_wasm::chain::EXPORT, chain.get_func(&store, sake_wasm::chain::EXPORT).ok_or(Failure::State)?)?;
     for import in Import::ALL {
-        let (params, results) = import.arity();
-        let ty = FuncType::new(vec![ValType::I32; usize::from(params)], vec![ValType::I32; usize::from(results)]);
-        linker.func_new("env", import.name(), ty, move |_: Caller<'_, ()>, params: &[Val], results: &mut [Val]| match import {
-            Import::Load => suspend(true, params),
-            Import::Store => suspend(false, params),
-            Import::Add
-            | Import::Sub
-            | Import::Logic
-            | Import::Inc
-            | Import::Dec
-            | Import::Neg
-            | Import::Shift
-            | Import::DoubleShift
-            | Import::MulDiv
-            | Import::ImulTruncating
-            | Import::BitScan
-            | Import::BitTest
-            | Import::Cond
-            | Import::Popped
-            | Import::Pushed => arith(import, params, results),
-        })?;
+        define(&mut linker, import)?;
     }
 Ok(Parts { engine, linker, memory, links, shared: Shared { store, guest } })
 }
@@ -293,7 +309,7 @@ impl Wasmi {
     /// - 失敗: 何も変えない @test(baseline_blocks_with_the_fast_path_run_the_same)
     pub fn new() -> Result<Wasmi, Failure> {
         let Parts { engine, linker, memory, links, shared } = build(&[])?;
-        Ok(Wasmi { engine, linker, shared: Rc::new(RefCell::new(shared)), memory, links, linked: Vec::new(), broken: false, live: 0, held: 0 })
+        Ok(Wasmi { engine, linker, shared: Rc::new(RefCell::new(shared)), memory, links, linked: Vec::new(), broken: false, live: 0, held: 0, copied: Copied::Nothing })
     }
 
 
@@ -304,7 +320,7 @@ impl Wasmi {
     /// - 前: なし
     /// - 拒む: Store を借りられない、または新しい Store を作れなければ失敗
     /// - 後: 新しい Store の上に作り直し、ゲストのメモリの領域の内容を写して残す。読み込んだ数・持つバイト数・つなぎは 0。間に並ぶのは前と新しいゲストのメモリだけ @test(sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more)
-    /// - 変える: self.engine, self.linker, self.memory, self.links, self.linked, self.broken, self.live, self.held, self.shared
+    /// - 変える: self.engine, self.linker, self.memory, self.links, self.linked, self.broken, self.live, self.held, self.copied, self.shared
     /// - 失敗: 何も変えない
     fn rebuild(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
@@ -313,7 +329,7 @@ impl Wasmi {
         *shared = fresh;
         drop(shared);
         (self.engine, self.linker, self.memory, self.links) = (engine, linker, memory, links);
-        (self.linked, self.broken, self.live, self.held) = (Vec::new(), false, 0, 0);
+        (self.linked, self.broken, self.live, self.held, self.copied) = (Vec::new(), false, 0, 0, Copied::Nothing);
         Ok(())
     }
 
@@ -368,23 +384,33 @@ impl Wasmi {
 
     /// 速い経路の表の写しを `env.guest` の先頭へ書く。ブロックは呼び出しの間これを引く。表が無い、
     /// 項目の数が違う、または表の領域がこの実行器の領域でなければ、何も載っていない表
-    /// ([`abi::NEVER_TABLE`]) にする (全てのアクセスが遅い経路を通る)。
+    /// ([`abi::NEVER_TABLE`]) にする (全てのアクセスが遅い経路を通る)。前に写した表と同じメモリ・同じ番地・
+    /// 同じ変更の番号 ([`sake_wasm::dispatch::FastTable::epoch`]) なら、写しは今も同じなので写し直さない
+    /// (ブロックの呼び出しごとに表の全体を写さない)。
     ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: Store を借りられない、または `env.guest` が表の写しより短ければ失敗
-    /// - 後: `env.guest` の先頭に `bus` の速い経路の表の写しを書く。使えない表なら何も載っていない表
-    /// - 変える: self.shared
-    /// - 失敗: 変えうる self.shared — 借りるだけで、表の写しの範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)
-    fn copy_table<B: Backing>(&self, bus: &B) -> Result<(), Failure> {
+    /// - 後: `env.guest` の先頭に `bus` の速い経路の表の写しがある。使えない表なら何も載っていない表。写したものを self.copied に覚える @test(sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path)
+    /// - 変える: self.copied, self.shared
+    /// - 失敗: 変えうる self.copied, self.shared — 借りるだけで、表の写しの範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)。覚えは写す前に消す
+    fn copy_table<B: Backing>(&mut self, bus: &B) -> Result<(), Failure> {
+        let ours = bus.fast().filter(|fast| fast.table.slots() == abi::TLB_SLOTS && u64::from(fast.region) == REGION_AT);
+        let wanted = ours.map_or(Copied::Never, |fast| Copied::Table { space: bus.space(), addr: fast.table.host_addr(), epoch: fast.table.epoch() });
+        if wanted == self.copied {
+            return Ok(());
+        }
+        self.copied = Copied::Nothing;
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let Shared { store, guest } = &mut *shared;
         let out = guest.data_mut(&mut *store).get_mut(..TABLE_BYTES).ok_or(Failure::State)?;
-        let ours = bus.fast().filter(|fast| fast.table.slots() == abi::TLB_SLOTS && u64::from(fast.region) == REGION_AT);
-        if !ours.is_some_and(|fast| fast.table.copy_to(out)) {
+        if ours.is_some_and(|fast| fast.table.copy_to(out)) {
+            self.copied = wanted;
+        } else {
             for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(abi::NEVER_TABLE) {
                 *chunk = word.to_le_bytes();
             }
+            self.copied = Copied::Never;
         }
         Ok(())
     }
@@ -412,16 +438,18 @@ impl Wasmi {
     /// - 前: 呼び出しが中断したところで、Store を借りていない @caller
     /// - 拒む: 受け渡しの領域を越える長さ、状態の記憶を読み書きできない、走っているブロックが分からない、表を写せない、またはつなぎを外せなければ失敗
     /// - 後: 読みなら `bus` から読んだ値を受け渡しの領域に置き、失敗の有無 (0 か 1) を返す。書きなら受け渡しの領域の値を `bus` へ書き、`Stored` の番号を返す。見張った頁を書けばつなぎを全て外して `out.unlinked` を立てる。アクセスの失敗は `out.fault` に入れる
-    /// - 変える: bus, out.fault, out.unlinked, self.linked, self.links, self.shared
-    /// - 失敗: 変えうる bus, out.fault, out.unlinked, self.linked, self.links, self.shared — `bus` へ書いた後に状態の記憶や表で失敗しうる。呼び出しは止まり、上は実行器ごと誤りとして扱う
+    /// - 変える: bus, out.fault, out.unlinked, self.copied, self.linked, self.links, self.shared
+    /// - 失敗: 変えうる bus, out.fault, out.unlinked, self.copied, self.linked, self.links, self.shared — `bus` へ書いた後に状態の記憶や表で失敗しうる。呼び出しは止まり、上は実行器ごと誤りとして扱う
     /// - 順序: `bus` への書き込みは、見張った書き込みの数を比べる前に一度だけ
     fn answer<B: Backing>(&mut self, access: Access, bus: &mut B, code: Running, chain: &Chain, out: &mut Out) -> Result<i32, Failure> {
-        let mut buffer = vec![0; Wasmi::scratch_len(access.len)?];
+        // 受け渡しの領域より長いアクセスは無いので、呼び出しごとに確保せず固定の長さの配列を使う。
+        let mut storage = [0u8; SCRATCH_LEN];
+        let buffer = storage.get_mut(..Wasmi::scratch_len(access.len)?).ok_or(Failure::State)?;
         let word = matches!(access.len, 1 | 2 | 4);
         if access.load {
-            let read = bus.load(access.addr, &mut buffer);
+            let read = bus.load(access.addr, buffer);
             match read {
-                Ok(()) => self.state_write(SCRATCH, &buffer)?,
+                Ok(()) => self.state_write(SCRATCH, buffer)?,
                 Err(error) => out.fault = Some(error),
             }
             if word && read.is_ok() {
@@ -431,9 +459,9 @@ impl Wasmi {
         }
         let running = self.word(RUNNING)?;
         let running = if running == code.span.start { code } else { chain.running(running).ok_or(Failure::State)? };
-        self.state_read(SCRATCH, &mut buffer)?;
+        self.state_read(SCRATCH, buffer)?;
         let watched = bus.watched_writes();
-        let written = bus.store(access.addr, &buffer);
+        let written = bus.store(access.addr, buffer);
         if bus.watched_writes() != watched {
             self.clear()?;
             out.unlinked = true;
@@ -452,10 +480,10 @@ impl Wasmi {
     /// - 前: なし
     /// - 拒む: 表の写しを書けなければ失敗
     /// - 後: `addr` の頁を `bus` の速い経路の表に載せ、写しを書き直す
-    /// - 変える: bus, self.shared
-    /// - 失敗: 変えうる bus — 表に載せた後に写しを書けないことがある。表は正しく、写しが古いだけ
+    /// - 変える: bus, self.copied, self.shared
+    /// - 失敗: 変えうる bus, self.copied — 表に載せた後に写しを書けないことがある。表は正しく、写しが古いだけ (覚えは消えているので、次に写し直す)
     /// - 順序: 表に載せてから写す
-    fn missed<B: Backing>(&self, bus: &mut B, addr: u32, write: bool) -> Result<(), Failure> {
+    fn missed<B: Backing>(&mut self, bus: &mut B, addr: u32, write: bool) -> Result<(), Failure> {
         bus.missed(addr, write);
         self.copy_table(bus)
     }
@@ -470,7 +498,7 @@ impl Wasmi {
     /// - 失敗: 変えうる self.linked, self.links — 並びは先に空にするので、空にしきれなかった欄が表に残りうる。上は以後の呼び出しを全て失敗にする (`broken`)
     fn clear(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
-        for slot in core::mem::take(&mut self.linked) {
+        for slot in self.linked.drain(..) {
             self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Null)).map_err(|error| Failure::Wasmi(Error::from(error)))?;
         }
         Ok(())
@@ -497,7 +525,7 @@ impl Engine for Wasmi {
     type Error = Failure;
 
     fn instantiate(&mut self, wasm: &[u8]) -> Result<Instance, Failure> {
-        wasmparser::Validator::new().validate_all(wasm).map_err(|error| Failure::Invalid(error.to_string()))?;
+        // wasmi の Module::new が検証する (前に別の検証器で検証し直さない)。
         let module = Module::new(&self.engine, wasm)?;
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         let instance = self.linker.instantiate_and_start(&mut shared.store, &module)?;

@@ -108,7 +108,9 @@ impl Scripted {
                 | Event::Cancel { .. }
                 | Event::NextReady { .. }
                 | Event::Now { .. }
-                | Event::Sleep { .. } => {}
+                | Event::Sleep { .. }
+                | Event::Frame(_)
+                | Event::Sound(_) => {}
                 Event::Wall { at } => walls.push_back(*at),
             }
         }

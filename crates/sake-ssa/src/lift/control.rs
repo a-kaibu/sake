@@ -7,11 +7,11 @@ use super::Exec;
 use crate::ir::{Bin, Value};
 
 impl Exec<'_> {
-    /// フラグ・累算器・バイトの並びの命令。持ち上げない命令なら `false`。
+    /// フラグ・累算器・バイトの並び・切り詰める掛け算の命令。持ち上げない命令なら `false`。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: フラグ・累算器・バイトの並びの命令 `op` を参照実行器と同じ意味で写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 後: フラグ・累算器・バイトの並び・切り詰める掛け算 (IMUL のオペランド二つ・三つ) の命令 `op` を参照実行器と同じ意味で写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next
     pub(super) fn register_ops(&mut self, op: Op) -> bool {
         match op {
@@ -72,6 +72,16 @@ impl Exec<'_> {
                 self.set_reg(reg, swapped);
             }
             Op::Nop => {}
+            Op::Imul { width, dst, a, b } => {
+                let x = self.read(width, a);
+                let y = match b {
+                    Some(k) => self.b.c(k),
+                    None => self.old_part(dst),
+                };
+                let (result, flags) = self.b.imul(width, x, y);
+                self.status(Flags::STATUS, flags);
+                self.set_part(dst, result);
+            }
             // 掛け算・割り算 (32 ビットの演算の外)、つないだシフト、ビット検査、交換して加算・
             // 比較して交換、8 つのレジスタ・EFLAGS の積み下ろし (TF を変えうる)、文字列命令、例外は
             // 持ち上げない。body が扱う命令はここへ来ない。
@@ -89,7 +99,6 @@ impl Exec<'_> {
             | Op::Pop { .. }
             | Op::Leave
             | Op::MulDiv { .. }
-            | Op::Imul { .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
             | Op::BitScan { .. }

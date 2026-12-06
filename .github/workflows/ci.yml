@@ -82,6 +82,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Node と wasm32
         run: node --version && rustup target add wasm32-unknown-unknown
+      - name: Cachegrind (数のゲートのホストの CPU の命令の数)
+        run: command -v valgrind || sudo apt-get install -y --no-install-recommends valgrind
       - name: bench
         run: scripts/ci/bench.sh
 

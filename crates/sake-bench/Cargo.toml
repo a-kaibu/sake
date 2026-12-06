@@ -1,0 +1,25 @@
+[package]
+name = "sake-bench"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "性能を数で守るゲート: 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を表と照らす"
+
+# 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
+[dependencies]
+kome.workspace = true
+sake.workspace = true
+sake-harness.workspace = true
+sake-meter.workspace = true
+sake-prof.workspace = true
+sake-testkit.workspace = true
+sake-wasm.workspace = true
+sake-wasmi.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

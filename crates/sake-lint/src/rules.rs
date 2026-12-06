@@ -93,12 +93,6 @@ pub const RULES: &[Rule] = &[
         breaks: &[jit::unshadowed],
     },
     Rule {
-        id: "audio-pull",
-        about: "音声の callback の側 (Ring::pull) は確保・ロック・待ちを書かない",
-        check: crate::audio::pull_does_not_allocate,
-        breaks: &[crate::audio::allocating_pull],
-    },
-    Rule {
         id: "verified-lines",
         about: "台帳の verified は Windows 実機の出力 (guest/*.golden) に実在する行を指し、どの関数にもある",
         check: crate::verified::verified_lines,
@@ -154,13 +148,15 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "bench-gate",
-        about: "CI が性能のゲートを走らせ、記憶の予算が全ての内訳に上限を持ち (線形メモリの中の内訳は合計で二度数えない)、基準が測った値と同じ機械での実行時間の比を持つ",
+        about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が全ての内訳に上限を持ち (線形メモリの中の内訳は合計で二度数えない)、基準が測った値と同じ機械での実行時間の比を持ち、時間を記録した機械の時間と比べない",
         check: node::bench_gate,
         breaks: &[
             node::no_bench_job,
             node::no_audio_budget,
             |repo| repo.edit(node::BUDGET, |text| text.replace(&["\"guest\": { \"max_bytes\": 134217728, \"wit", "hin\": \"runtime\" }"].concat(), "\"guest\": { \"max_bytes\": 134217728 }")),
             |repo| repo.edit(node::BENCH, |text| text.replace(&["\"speed", "ups\": ["].concat(), "\"ratios\": [")),
+            node::absolute_time_gate,
+            node::no_counts_gate,
         ],
     },
     Rule { id: "rebuild-one-copy", about: crate::rebuild::ABOUT, check: crate::rebuild::one_copy, breaks: &[crate::rebuild::copied_guest, crate::rebuild::loosened_limit, crate::rebuild::fewer_sizes] },
@@ -182,11 +178,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "jit-hot-path",
-        about: "演算の import の答えは呼び出しごとに確保せず、受け口の二語目は演算の口が覚えた値で答える",
+        about: "受け口の二語目は演算の口が覚えた値で答える (演算し直さない)",
         check: jit::jit_hot_path,
         breaks: &[
-            |repo| repo.append(jit::HELPERS, "fn f() -> Vec<i32> { Vec::new() }"),
-            |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("let mut args = [0i32; helpers::MAX_ARGS];", "let mut args = vec![0i32; 5];")),
             |repo| repo.edit(crate::node::EXPORTS_RS, |text| text.replace("HIGH.with(Cell::get)", "adapter::answer(Import::MulDiv, &[0; 5])[1]")),
         ],
     },
@@ -276,7 +270,10 @@ pub const RULES: &[Rule] = &[
     },
     crate::link::RULE,
     crate::deadlines::RULE,
+    crate::listed::RULE,
+    crate::outputs::RULE,
     crate::payload::RULE,
+    crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,
     crate::fast::EMITTED_RULE,
     crate::fast::CODE_SET_RULE,
@@ -304,6 +301,7 @@ pub const RULES: &[Rule] = &[
     crate::first_call::RULE,
     crate::meter::RULE,
     crate::cost::RULE,
+    crate::hot::RULE,
     crate::testfloat::RULE,
     weekly::RULE,
     Rule {

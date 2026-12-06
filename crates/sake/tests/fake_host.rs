@@ -13,7 +13,7 @@ mod fake_host {
     use proptest::prelude::*;
     use super::storage::creates;
     use sake::host::fake::{Behavior, FakeHost};
-    use sake::host::{Clock, Console, Control, Create, FileToken, Frame, HostPath, Input, InputEvent, OpenHow, Screen, Sound, SoundFormat, SoundStream, Speaker, Storage, StorageError, Stream};
+    use sake::host::{Clock, Console, Control, Create, FileToken, Frame, HostPath, Input, InputEvent, OpenHow, Output, Screen, Sound, SoundFormat, SoundStream, Speaker, Storage, StorageError, Stream};
 
     /// 置く名前 (大文字と小文字を変えて使う)。`d/b` があるので `d` はディレクトリ。
     const NAMES: [&str; 4] = ["a", "d/b", "c", "x/y"];
@@ -74,9 +74,9 @@ mod fake_host {
         open: Vec<(FileToken, String)>,
         out: Vec<u8>,
         err: Vec<u8>,
-        sounds: Vec<Sound>,
+        /// 音と画面 (受けた順に混ぜて)。
+        outputs: Vec<Output>,
         rings: BTreeMap<u32, (usize, Vec<u8>)>,
-        frames: Vec<Frame>,
         inputs: Vec<(u64, usize, InputEvent)>,
         now: u64,
         ran: u64,
@@ -134,14 +134,14 @@ mod fake_host {
                 Op::SoundOpen { stream, rate } => {
                     let sound = Sound::Open { stream: SoundStream(stream), format: SoundFormat { rate, channels: 1, bits: 16 } };
                     host.sound(sound.clone());
-                    self.sounds.push(sound);
+                    self.outputs.push(Output::Sound(sound));
                     // 2 秒分の 16 ビットのモノラル。
                     self.rings.insert(stream, (usize::try_from(rate.wrapping_mul(4)).unwrap(), Vec::new()));
                 }
                 Op::Play { stream, bytes } => {
                     let sound = Sound::Play { stream: SoundStream(stream), at: Instant::from_nanos(self.now), bytes: bytes.clone() };
                     host.sound(sound.clone());
-                    self.sounds.push(sound);
+                    self.outputs.push(Output::Sound(sound));
                     if let Some((capacity, queued)) = self.rings.get_mut(&stream) {
                         let room = capacity.saturating_sub(queued.len());
                         queued.extend(bytes.iter().take(room));
@@ -162,7 +162,7 @@ mod fake_host {
                 Op::Frame { window } => {
                     let frame = Frame { window, left: 0, top: 0, width: 1, height: 1, at: Instant::from_nanos(self.now), pixels: vec![1, 2, 3, 0] };
                     host.frame(frame.clone());
-                    self.frames.push(frame);
+                    self.outputs.push(Output::Frame(frame));
                 }
                 Op::AddInput { at, x } => {
                     let event = InputEvent::Move { x, y: 0 };
@@ -208,8 +208,11 @@ mod fake_host {
             prop_assert_eq!(host.pending_inputs(), self.inputs.len());
             prop_assert_eq!(host.stdout(), self.out.as_slice());
             prop_assert_eq!(host.stderr(), self.err.as_slice());
-            prop_assert_eq!(host.sounds(), self.sounds.as_slice());
-            prop_assert_eq!(host.frames(), self.frames.as_slice());
+            prop_assert_eq!(host.outputs(), self.outputs.as_slice());
+            let sounds: Vec<Sound> = self.outputs.iter().filter_map(|output| if let Output::Sound(sound) = output { Some(sound.clone()) } else { None }).collect();
+            let frames: Vec<Frame> = self.outputs.iter().filter_map(|output| if let Output::Frame(frame) = output { Some(frame.clone()) } else { None }).collect();
+            prop_assert_eq!(host.sounds(), sounds);
+            prop_assert_eq!(host.frames(), frames);
             for (key, contents) in &self.files {
                 prop_assert_eq!(host.file(key), Some(contents.as_slice()));
                 prop_assert_eq!(host.file(&key.to_ascii_uppercase()), Some(contents.as_slice()));
@@ -218,7 +221,7 @@ mod fake_host {
             let seen = host.seen();
             prop_assert_eq!((seen.now, seen.ran, seen.waiting, seen.submitted, seen.cancels), (host.now(), self.ran, 0, host.submitted(), host.cancels()));
             prop_assert_eq!((seen.stdout.as_slice(), seen.stderr.as_slice()), (self.out.as_slice(), self.err.as_slice()));
-            prop_assert_eq!((seen.sounds.as_slice(), seen.frames.as_slice(), seen.files.len(), seen.open.len(), seen.inputs.len()), (self.sounds.as_slice(), self.frames.as_slice(), self.files.len(), self.open.len(), self.inputs.len()));
+            prop_assert_eq!((seen.outputs.as_slice(), seen.files.len(), seen.open.len(), seen.inputs.len()), (self.outputs.as_slice(), self.files.len(), self.open.len(), self.inputs.len()));
             Ok(())
         }
     }

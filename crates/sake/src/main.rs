@@ -241,7 +241,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                     run_program(&mut host, &mut Reference, program, options)
                 }
                 Some(path) => {
-                    let (outcome, recorded, _) = trace::record(host, program, options);
+                    let (outcome, recorded, _) = trace::record(host, &mut Reference, program, options);
                     write(&path, &text::write(&recorded))?;
                     outcome
                 }
@@ -255,7 +255,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
         }),
         Command::Replay { exe, trace: path } => with_program(&exe, |program| {
             let recorded = read_trace(&path)?;
-            match recorded.header.options().and_then(|options| trace::replay(&recorded, program, options)) {
+            match recorded.header.options().and_then(|options| trace::replay(&recorded, &mut Reference, program, options)) {
                 Ok(outcome) => {
                     eprintln!("sake: 記録と同じ実行 ({:?}、{} 命令、{} のやり取り)", outcome.end, outcome.steps, recorded.events.len());
                     Ok(ExitCode::SUCCESS)
@@ -268,7 +268,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
         }),
         Command::Minimize { exe, trace: path, out, keep } => with_program(&exe, |program| {
             let recorded = read_trace(&path)?;
-            match recorded.header.options().and_then(|options| trace::minimize(&recorded, program, options, &keep)) {
+            match recorded.header.options().and_then(|options| trace::minimize(&recorded, &mut Reference, program, options, &keep)) {
                 Ok(minimized) => {
                     write(&out, &text::write(&minimized))?;
                     eprintln!("sake: {} から {} のやり取りへ ({})", recorded.events.len(), minimized.events.len(), minimized.end);

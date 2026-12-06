@@ -12,7 +12,7 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
-use super::{Divergence, Event, IoKey, Polled};
+use super::{Divergence, Event, FrameKey, IoKey, Polled, SoundKey};
 use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Opened, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
@@ -263,21 +263,29 @@ impl Input for Replayer {
 }
 
 impl Screen for Replayer {
-    // 画面はゲストへ何も返さないので、再生では捨てる。
     /// # 契約
     /// - 前: なし
-    /// - 後: 何もしない (画面は再生で比べない) @test(sake::input input::recorded_input_replays_the_same)
-    /// - 変える: なし
-    fn frame(&mut self, _frame: Frame) {}
+    /// - 拒む: 次の記録が同じ画面 (位置・大きさ・時刻・画素の SHA-256) の `Frame` でなければ、食い違いを覚える @test(a_changed_frame_or_sound_is_found)
+    /// - 後: 次の記録が同じ画面なら位置を進める @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
+    fn frame(&mut self, frame: Frame) {
+        let key = Event::Frame(FrameKey::of(&frame));
+        self.take(|| format!("{key:?}"), |event| *event == key);
+    }
 }
 
 impl Speaker for Replayer {
-    // 音はゲストへ何も返さない出力で、記録にも無い (再生は音を鳴らさない)。
     /// # 契約
     /// - 前: なし
-    /// - 後: 何もしない (音は再生で比べない) @test(without_a_speaker_only_the_sound_lines_differ)
-    /// - 変える: なし
-    fn sound(&mut self, _sound: Sound) {}
+    /// - 拒む: 次の記録が同じ音 (流れ・時刻・PCM の SHA-256) の `Sound` でなければ、食い違いを覚える @test(a_changed_frame_or_sound_is_found)
+    /// - 後: 次の記録が同じ音なら位置を進める @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
+    fn sound(&mut self, sound: Sound) {
+        let key = Event::Sound(SoundKey::of(&sound));
+        self.take(|| format!("{key:?}"), |event| *event == key);
+    }
 }
 
 impl Console for Replayer {

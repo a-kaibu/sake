@@ -48,3 +48,33 @@ proptest! {
         prop_assert!(repeated(seed, count, true, after).is_ok(), "{:?}", repeated(seed, count, true, after).err());
     }
 }
+
+/// 参照実行器へ落ちた理由は一つずつ数える: `add` は理由の欄だけを一つ増やし、冷たい入口で落ちるのは
+/// 冷たい入口を数えるとき (`translate_after` > 0) だけで、参照実行器が命令を実行したなら落ちた回数もある。
+#[test]
+fn fallbacks_count_each_reason_once() {
+    use sake_wasm::dispatch::{Fallback, Fallbacks};
+    for (why, expected) in [
+        (Fallback::Cold, Fallbacks { cold: 1, ..Fallbacks::default() }),
+        (Fallback::Unplaced, Fallbacks { unplaced: 1, ..Fallbacks::default() }),
+        (Fallback::Inside, Fallbacks { inside: 1, ..Fallbacks::default() }),
+        (Fallback::Short, Fallbacks { short: 1, ..Fallbacks::default() }),
+    ] {
+        let mut fallbacks = Fallbacks::default();
+        fallbacks.add(why);
+        assert_eq!(fallbacks, expected, "{why:?}");
+    }
+    let mut full = Fallbacks { cold: u64::MAX, ..Fallbacks::default() };
+    full.add(Fallback::Cold);
+    assert_eq!(full.cold, u64::MAX);
+    for seed in 0..200u64 {
+        let after = u32::try_from(seed % 3).unwrap();
+        let count = 1usize.wrapping_add(usize::try_from(seed % 40).unwrap());
+        let stats = repeated(seed, count, false, after).unwrap().stats();
+        let f = stats.fallbacks;
+        assert_eq!(f.cold > 0, after > 0, "{seed}: {stats:?}");
+        let fell = f.cold.wrapping_add(f.unplaced).wrapping_add(f.inside).wrapping_add(f.short);
+        // 落ちた最初の命令で止まる (fault) と、落ちても参照実行器の命令は数えない。
+        assert!(stats.interpreted == 0 || fell > 0, "{seed}: {stats:?}");
+    }
+}

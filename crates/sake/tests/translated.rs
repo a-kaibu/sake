@@ -18,6 +18,7 @@ mod translated {
     use proptest::prelude::*;
     use super::behaviors::behaviors;
     use sake::end::End;
+    use sake::host::Output;
     use sake::host::fake::{Behavior, FakeHost, Seen};
     use sake::run::{CodePage, Library, Options, Outcome, Program, Reference, run_program};
     use sake_testkit::synth::{from_bytes, program, program_after};
@@ -81,14 +82,14 @@ mod translated {
     }
 
     /// 入口に置いた命令の列 (番地, 機械語, 初めから最適化の段で翻訳する実行でその命令を実行する段)。最後の
-    /// EAX (20) を終了コードにする。最適化の段が持ち上げない命令 (imul r, r/m・bsf・div) は、その命令だけの
+    /// EAX (20) を終了コードにする。最適化の段が持ち上げない命令 (bsf・div) は、その命令だけの
     /// baseline のブロックになる ([`sake_wasm::Tiering::Direct`])。持ち上げる命令を増やしたら、ここの段を
     /// 書き換える (段が変わったことを、この試験が知らせる)。
     const FORCED: [(u32, &[u8], Stage); 8] = [
         (0x0040_1000, &[0xB8, 7, 0, 0, 0], Stage::Optimized), // mov eax, 7
         (0x0040_1005, &[0xBB, 3, 0, 0, 0], Stage::Optimized), // mov ebx, 3
         (0x0040_100A, &[0x01, 0xD8], Stage::Optimized),       // add eax, ebx
-        (0x0040_100C, &[0x0F, 0xAF, 0xC3], Stage::Baseline),  // imul eax, ebx
+        (0x0040_100C, &[0x0F, 0xAF, 0xC3], Stage::Optimized), // imul eax, ebx
         (0x0040_100F, &[0xD1, 0xE0], Stage::Optimized),       // shl eax, 1
         (0x0040_1011, &[0x0F, 0xBC, 0xC8], Stage::Baseline),  // bsf ecx, eax
         (0x0040_1014, &[0x31, 0xD2], Stage::Optimized),       // xor edx, edx
@@ -165,7 +166,7 @@ mod translated {
             let (outcome, seen, _) = same(GUI, Behavior::default(), options, limits);
             assert_eq!(outcome.end, End::Exited { code: GUI_EXIT, exception: None });
             assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(GUI_GOLDEN));
-            assert!(!seen.frames.is_empty() && !seen.sounds.is_empty(), "画面と音を比べていない");
+            assert!(seen.outputs.iter().any(|output| matches!(output, Output::Frame(_))) && seen.outputs.iter().any(|output| matches!(output, Output::Sound(_))), "画面と音を比べていない");
         }
     }
 
@@ -176,7 +177,7 @@ mod translated {
             let (outcome, seen, _) = same(sake_testkit::AUDIO, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: sake_testkit::AUDIO_EXIT, exception: None });
             assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::AUDIO_GOLDEN));
-            assert!(!seen.sounds.is_empty(), "音を比べていない");
+            assert!(seen.outputs.iter().any(|output| matches!(output, Output::Sound(_))), "音を比べていない");
         }
     }
 
@@ -187,7 +188,7 @@ mod translated {
             let (outcome, seen, _) = same(sake_testkit::DDRAW, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: sake_testkit::DDRAW_EXIT, exception: None });
             assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::DDRAW_GOLDEN));
-            assert!(!seen.frames.is_empty(), "画面を比べていない");
+            assert!(seen.outputs.iter().any(|output| matches!(output, Output::Frame(_))), "画面を比べていない");
         }
     }
 

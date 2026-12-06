@@ -20,6 +20,12 @@
 //!   アドレス空間の世代にすると、ヒープの確保のたびに全てのブロックを訳し直す (headless で訳した
 //!   ブロックの 8 割を捨てていた)。
 
+//!
+//! 書いた形でしか守れない約束 (作ってはならない型・呼んではならない関数) だけをここで確かめる。数で守れる
+//! 約束 (二度目の簡約をしない、無変更のブロックを複製しない、頁の世代で訳し直さない、最適化の段の import と
+//! 一度だけ使う値) は、特定の行の書き方を固定せず、sake-bench の性能契約 (crates/sake-bench/src/contracts.rs)
+//! と数のゲート (docs/perf-counts.tsv) が確かめる (レビュー ada52fb7 §4)。
+
 use crate::{Repo, Report, Rule};
 
 const WASM: &str = "crates/sake-wasm/src/";
@@ -27,17 +33,6 @@ const BODY: &str = "crates/sake-wasm/src/body.rs";
 const SIMPLIFY: &str = "crates/sake-ssa/src/simplify.rs";
 const TIER: &str = "crates/sake-wasm/src/tier.rs";
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
-const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
-const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
-/// 守る約束 (行の断片) と、外したときに起きること。
-const MEM: &str = "crates/sake/src/mem.rs";
-const KEEPS: [(&str, &str, &str); 5] = [
-    (MEM, "let map = self.page_mapping(page).unwrap_or(MapId::Space(space.get()));", "頁の世代がアドレス空間の世代で、どこかの対応が変わるたびに全てのブロックを訳し直す"),
-    (DISPATCH, "Tiering::Direct => match lift(bus, eip, gate, &heads.optimized, meter) {", "最適化の段のブロックが全ての演算を import する"),
-    (TIER, "    let inline = inlined(block, &main);\n", "最適化の段が一度だけ使う値も局所変数に置く"),
-    (TIER, "    tier.op(Instruction::I64LtU);\n    tier.short_if();\n", "最適化の段が周の初めに実行量を確かめない"),
-    (STAGES, "    let deduped = sake_ssa::dedupe::dedupe_loads_changed(&simple);\n    meter.leave(open);\n    // 除いた読み出しが無ければ、簡約し直さず、無変更のブロックも複製しない。\n    let lifted = match deduped {\n        Some(deduped) => {\n            let open = meter.enter(Frame::Phase(Phase::Simplify));\n            let again = sake_ssa::simplify::simplify(&deduped);\n            meter.leave(open);\n            again\n        }\n        None => simple,\n    };\n", "無変更のブロックを複製するか、読み出しを除かなかったブロックも簡約し直す"),
-];
 /// ブロックの module を作る所で組み立ててはならない section。
 const SECTIONS: [&str; 4] = ["TypeSection::new", "ImportSection::new", "ExportSection::new", "FunctionSection::new"];
 
@@ -58,11 +53,6 @@ fn translator_cost(repo: &Repo, report: &mut Report) {
             report.add(SIMPLIFY, at.saturating_add(1), "簡約が木の表を使っている。共有の表は Seen (ハッシュ表)");
         }
     }
-    for (path, keep, why) in KEEPS {
-        if !repo.text(path).contains(keep) {
-            report.add(path, 1, format!("`{keep}` が無い: {why}"));
-        }
-    }
     for (at, line) in repo.text(TIER).lines().enumerate() {
         if line.contains("Code::Budget") {
             report.add(TIER, at.saturating_add(1), "最適化の段が命令ごとの実行量の抜け道を作っている。周の初めに確かめて Code::Short で戻す");
@@ -74,9 +64,6 @@ fn translator_cost(repo: &Repo, report: &mut Report) {
                 report.add(path, at.saturating_add(1), "ブロックごとに module の頭の section を組み立てている。翻訳器が一度だけ作る Head を使う");
             }
         }
-    }
-    if !repo.text(SIMPLIFY).contains("    seen: Seen,") {
-        report.add(SIMPLIFY, 1, "簡約の共有の表が Seen でない");
     }
 }
 
@@ -100,35 +87,15 @@ fn head_per_block(repo: &mut Repo) {
     repo.edit(EMIT, |text| text.replacen("    let code = body.bytes();\n", "    let code = body.bytes();\n    let _types = TypeSection::new();\n", 1));
 }
 
-/// 自己試験: 読み出しを除かなくても簡約し直す。
-fn simplify_twice(repo: &mut Repo) {
-    repo.edit(STAGES, |text| text.replacen("        None => simple,", "        None => sake_ssa::simplify::simplify(&simple),", 1));
-}
 
-/// 自己試験: 無変更のブロックも重複ロードの削減で複製する。
-fn clone_unchanged(repo: &mut Repo) {
-    repo.edit(STAGES, |text| text.replacen("let deduped = sake_ssa::dedupe::dedupe_loads_changed(&simple);", "let deduped = Some(sake_ssa::dedupe::dedupe_loads(&simple));", 1));
-}
 
-/// 自己試験: 最適化の段のブロックが全ての import を持つ頭で作られる。
-fn tier_with_all_imports(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replacen("lift(bus, eip, gate, &heads.optimized, meter)", "lift(bus, eip, gate, &heads.baseline, meter)", 1));
-}
 
-/// 自己試験: 最適化の段が全ての値を局所変数に置く。
-fn every_value_in_a_local(repo: &mut Repo) {
-    repo.edit(TIER, |text| text.replacen("    let inline = inlined(block, &main);\n", "    let inline = vec![false; block.nodes.len()];\n", 1));
-}
 
-/// 自己試験: 頁の世代をアドレス空間の世代にする。
-fn space_wide_generation(repo: &mut Repo) {
-    repo.edit(MEM, |text| text.replacen("let map = self.page_mapping(page).unwrap_or(MapId::Space(space.get()));", "let map = MapId::Space(space.get());", 1));
-}
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "translator-cost",
-    about: "翻訳器は命令の値の列を作らず関数の本体へその場で符号にし、簡約の共有の表はハッシュ表を使う。最適化の段は周の初めに実行量を確かめる。module の頭は一度だけ作り、要らない二度目の簡約をしない。最適化の段はメモリの import だけを持ち、一度だけ使う値を式のまま書く。頁の世代は頁ごとの対応の識別",
+    about: "翻訳器は命令の値の列を作らず関数の本体へその場で符号にし、簡約の共有の表に木の表を使わない。最適化の段は命令ごとの実行量の抜け道を作らない。module の頭の section をブロックごとに組み立てない (書いた形で守る約束。数で守る約束は sake-bench の契約と数のゲート)",
     check: translator_cost,
-    breaks: &[instruction_list, tree_table, budget_per_step, head_per_block, simplify_twice, tier_with_all_imports, every_value_in_a_local, space_wide_generation, clone_unchanged],
+    breaks: &[instruction_list, tree_table, budget_per_step, head_per_block],
 };

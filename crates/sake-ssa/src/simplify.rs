@@ -249,7 +249,7 @@ impl Table {
                 Bin::And | Bin::Or => return a,
                 Bin::Sub | Bin::Xor | Bin::Ult | Bin::Slt => return self.add(Node::Const(0)),
                 Bin::Eq => return self.add(Node::Const(1)),
-                Bin::Add | Bin::Shl | Bin::Shr | Bin::Sar => {}
+                Bin::Add | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Mul | Bin::MulHigh => {}
             }
         }
         self.add(Node::Bin(op, a, b))
@@ -269,7 +269,8 @@ impl Table {
             (Bin::And, u32::MAX) => Some(a),
             (Bin::And, 0) => Some(self.add(Node::Const(0))),
             (Bin::Or, u32::MAX) => Some(self.add(Node::Const(u32::MAX))),
-            (Bin::Ult, 0) => Some(self.add(Node::Const(0))),
+            (Bin::Ult, 0) | (Bin::Mul | Bin::MulHigh, 0) => Some(self.add(Node::Const(0))),
+            (Bin::Mul, 1) => Some(a),
             (Bin::And, k) => self.mask(a, k),
             _other => None,
         }

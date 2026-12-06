@@ -72,6 +72,7 @@ fn bin_name(op: Bin) -> &'static str {
         Bin::Eq => "=",
         Bin::Ult => "bvult",
         Bin::Slt => "bvslt",
+        Bin::Mul | Bin::MulHigh => "bvmul",
     }
 }
 
@@ -86,7 +87,7 @@ const fn bits(width: Width) -> u32 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 値 `node` の 32 ビットの式 (値の名前は `prefix` + 番号、読み出しの値は `load` の式。シフトの量は下位 5 ビット、比較は 0 か 1) @test(smt_operations_mean_what_eval_computes)
+/// - 後: 値 `node` の 32 ビットの式 (値の名前は `prefix` + 番号、読み出しの値は `load` の式。シフトの量は下位 5 ビット、比較は 0 か 1、上位の積は符号拡張した 64 ビットの積の上位) @test(smt_operations_mean_what_eval_computes)
 fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
     match node {
         Node::Const(k) => alloc::format!("#x{k:08x}"),
@@ -96,7 +97,9 @@ fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
             // 参照実行器と同じく、シフトの量は下位 5 ビットだけを使う。
             Bin::Shl | Bin::Shr | Bin::Sar => alloc::format!("({} {prefix}{} (bvand {prefix}{} #x0000001f))", bin_name(op), a.0, b.0),
             Bin::Eq | Bin::Ult | Bin::Slt => alloc::format!("(ite ({} {prefix}{} {prefix}{}) #x00000001 #x00000000)", bin_name(op), a.0, b.0),
-            Bin::Add | Bin::Sub | Bin::And | Bin::Or | Bin::Xor => alloc::format!("({} {prefix}{} {prefix}{})", bin_name(op), a.0, b.0),
+            Bin::Add | Bin::Sub | Bin::And | Bin::Or | Bin::Xor | Bin::Mul => alloc::format!("({} {prefix}{} {prefix}{})", bin_name(op), a.0, b.0),
+            // 64 ビットへ符号拡張して掛け、上位の 32 ビットを取る。
+            Bin::MulHigh => alloc::format!("((_ extract 63 32) ({} ((_ sign_extend 32) {prefix}{}) ((_ sign_extend 32) {prefix}{})))", bin_name(op), a.0, b.0),
         },
         Node::Select(c, a, b) => alloc::format!("(ite (distinct {prefix}{} #x00000000) {prefix}{} {prefix}{})", c.0, a.0, b.0),
     }

@@ -70,12 +70,16 @@ mod vmfail {
             None
         }
 
-        fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+        fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
             Reference.run_into(cpu, memory, gate, budget, meter)
         }
 
         fn meter(&mut self) -> Option<&mut dyn Meter> {
             None
+        }
+
+        fn identity(&self) -> String {
+            format!("capped reference {}", self.cap)
         }
     }
 

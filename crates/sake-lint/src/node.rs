@@ -202,6 +202,30 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
     if bench.contains("\"baseline\": {}") || !bench.contains("\"helper_calls\": ") {
         report.add(BENCH, 1, "性能のゲートの基準に測った値が無い (node node/bench.mjs --update)");
     }
+    // 時間を記録した機械の時間と比べると、CI のランナーごとの揺れ (1.5 倍以上) で落ちる。時間は同じ実行の中の比だけ。
+    for (path, text) in [(BENCH, bench), (crate::node::BENCH_MJS, repo.text(crate::node::BENCH_MJS))] {
+        for (at, line) in text.lines().enumerate() {
+            if ["time_ratio", "time_slack", "baseline[key] *"].iter().any(|word| line.contains(word)) {
+                report.add(path, at.saturating_add(1), "時間を基準 (記録した機械の時間) と比べている。時間は同じ実行の中の比 (speedups) だけで確かめる");
+            }
+        }
+    }
+    if !repo.text(BENCH_SH).contains("target/release/sake-bench") {
+        report.add(BENCH_SH, 1, "CI の性能のゲートが数のゲートと性能契約 (sake-bench) を走らせていない");
+    }
+}
+
+/// CI の性能のゲートのスクリプト。
+const BENCH_SH: &str = "scripts/ci/bench.sh";
+
+/// 自己試験: 実行時間を基準の時間と比べる。
+pub(crate) fn absolute_time_gate(repo: &mut Repo) {
+    repo.edit(crate::node::BENCH_MJS, |text| text.replacen("const failures = [];\n", "const failures = [];\nconst late = (key, values, baseline) => values[key] > baseline[key] * 1.75;\n", 1));
+}
+
+/// 自己試験: CI の性能のゲートが sake-bench を走らせない。
+pub(crate) fn no_counts_gate(repo: &mut Repo) {
+    repo.edit(BENCH_SH, |text| text.replace("target/release/sake-bench", "true"));
 }
 
 /// 自己試験: CI が性能のゲートを走らせなくなる。

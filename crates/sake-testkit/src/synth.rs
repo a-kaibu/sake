@@ -96,6 +96,22 @@ fn len32(len: usize) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX)
 }
 
+/// `C:\written.txt` を作り、確保した `size` バイトを一度の WriteFile で書いて閉じる実行ファイル (大きな
+/// 書き込みをホストが少しずつ終える場合の試験と、性能契約の copy-once)。
+#[must_use]
+pub fn writer(size: u32) -> Vec<u8> {
+    let call = |function, args: &[Arg]| Call { function, args: args.to_vec() };
+    program(
+        &[
+            call("CreateFileA", &[Arg::Name(Name::Written), Arg::Value(0x4000_0000), Arg::Value(0), Arg::Value(0), Arg::Value(2), Arg::Value(0x80), Arg::Value(0)]),
+            call("VirtualAlloc", &[Arg::Value(0), Arg::Value(size), Arg::Value(0x3000), Arg::Value(4)]),
+            call("WriteFile", &[Arg::Result(0), Arg::Result(1), Arg::Value(size), Arg::Data(0), Arg::Value(0)]),
+            call("CloseHandle", &[Arg::Result(0)]),
+        ],
+        &[],
+    )
+}
+
 /// `calls` を順に行い、`data` をデータ領域の初めの内容とする実行ファイル。
 #[must_use]
 pub fn program(calls: &[Call], data: &[u8]) -> Vec<u8> {
@@ -107,6 +123,19 @@ pub fn program(calls: &[Call], data: &[u8]) -> Vec<u8> {
 /// 進むか、自分で戻らない (同じ番地に別の命令を置いた二つの実行ファイルを作るのに使う)。
 #[must_use]
 pub fn program_after(code: &[u8], calls: &[Call], data: &[u8]) -> Vec<u8> {
+    build(code, calls, data, None)
+}
+
+/// `calls` の列を `times` 回繰り返して行い、最後の EAX を終了コードとして `ExitProcess` を呼ぶ実行ファイル。
+/// 回数は EDI に数える (呼び出し規約で呼ばれた側が保つレジスタ)。同じコードを繰り返すので、回数を変えた
+/// 二つの実行の差は、呼び出しの列一回ごとの費用 (翻訳し終えた後の定常の費用) になる。
+#[must_use]
+pub fn program_repeated(calls: &[Call], data: &[u8], times: core::num::NonZeroU32) -> Vec<u8> {
+    build(&[], calls, data, Some(times))
+}
+
+/// 機械語 `code` に続けて `calls` を (`times` があればその回数だけ繰り返して) 行う実行ファイル。
+fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZeroU32>) -> Vec<u8> {
     let prologue = code;
     let data = data.get(..DATA_MAX.min(data.len())).unwrap_or(&[]);
     let mut names: Vec<&str> = Vec::new();
@@ -120,7 +149,9 @@ pub fn program_after(code: &[u8], calls: &[Call], data: &[u8]) -> Vec<u8> {
     // コードの大きさ: 引数ごとに push imm32 (5) か push [imm32] (6)、呼び出しごとに
     // call [imm32] (6) と mov [imm32], eax (5)、終わりの push eax (1) と call [imm32] (6)。
     let arg_len = |arg: &Arg| if matches!(arg, Arg::Result(_)) { 6u32 } else { 5 };
-    let code_len = calls.iter().fold(len32(prologue.len()).saturating_add(7), |len, call| call.args.iter().fold(len.saturating_add(11), |len, arg| len.saturating_add(arg_len(arg))));
+    // 繰り返すなら mov edi, imm32 (5)、dec edi (1)、jnz rel32 (6)。
+    let looping = if times.is_some() { 12u32 } else { 0 };
+    let code_len = calls.iter().fold(len32(prologue.len()).saturating_add(7).saturating_add(looping), |len, call| call.args.iter().fold(len.saturating_add(11), |len, arg| len.saturating_add(arg_len(arg))));
     let idata_rva = align(CODE_RVA.saturating_add(code_len), ALIGN);
     // import の表: 記述子 2 つ (終わりの 0 を含む)、名前の表、アドレスの表、名前。
     let lookup = idata_rva.saturating_add(40);
@@ -166,6 +197,11 @@ pub fn program_after(code: &[u8], calls: &[Call], data: &[u8]) -> Vec<u8> {
     };
     let result = |index: usize| BASE.saturating_add(results_rva).saturating_add(len32(index).saturating_mul(4));
     let mut code = prologue.to_vec();
+    if let Some(times) = times {
+        code.push(0xBF);
+        code.extend_from_slice(&times.get().to_le_bytes());
+    }
+    let start = code.len();
     for (index, call) in calls.iter().enumerate() {
         for arg in call.args.iter().rev() {
             let value = match *arg {
@@ -186,6 +222,11 @@ pub fn program_after(code: &[u8], calls: &[Call], data: &[u8]) -> Vec<u8> {
         code.extend_from_slice(&slot(call.function).to_le_bytes());
         code.push(0xA3);
         code.extend_from_slice(&result(index).to_le_bytes());
+    }
+    if times.is_some() {
+        code.extend_from_slice(&[0x4F, 0x0F, 0x85]);
+        let back = len32(code.len()).saturating_add(4).saturating_sub(len32(start));
+        code.extend_from_slice(&0u32.wrapping_sub(back).to_le_bytes());
     }
     code.extend_from_slice(&[0x50, 0xFF, 0x15]);
     code.extend_from_slice(&slot("ExitProcess").to_le_bytes());

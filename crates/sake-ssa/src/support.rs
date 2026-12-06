@@ -24,8 +24,6 @@ pub enum Unlifted {
     Rotate,
     /// MUL・IMUL (一つのオペランド)・DIV・IDIV。
     MulDiv,
-    /// IMUL (二つ・三つのオペランド)。
-    Imul,
     /// SHLD・SHRD。
     DoubleShift,
     /// BT・BTS・BTR・BTC。
@@ -53,10 +51,9 @@ pub enum Unlifted {
 
 impl Unlifted {
     /// 全ての種類 (台帳の行の順)。
-    pub const ALL: [Unlifted; 14] = [
+    pub const ALL: [Unlifted; 13] = [
         Unlifted::Rotate,
         Unlifted::MulDiv,
-        Unlifted::Imul,
         Unlifted::DoubleShift,
         Unlifted::Bit,
         Unlifted::BitScan,
@@ -98,6 +95,7 @@ pub const fn support(op: Op) -> Support {
         | Op::SignSplit { .. }
         | Op::Xlat { .. }
         | Op::Bswap { .. }
+        | Op::Imul { .. }
         | Op::Nop => Support::Body,
         Op::Shift { op, .. } => match op {
             Shift::Shl | Shift::Shr | Shift::Sar => Support::Body,
@@ -105,7 +103,6 @@ pub const fn support(op: Op) -> Support {
         },
         Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => Support::Branch,
         Op::MulDiv { .. } => Support::Stops(Unlifted::MulDiv),
-        Op::Imul { .. } => Support::Stops(Unlifted::Imul),
         Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
         Op::BitScan { .. } => Support::Stops(Unlifted::BitScan),

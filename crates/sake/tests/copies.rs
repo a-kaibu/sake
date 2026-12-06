@@ -9,28 +9,14 @@ mod copies {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
-    use sake_testkit::synth::{Arg, Call, Name, program};
+    use sake_testkit::synth::writer;
 
     /// 書き込みの大きさ。
     const SIZE: u32 = 1 << 20;
 
-    /// `C:\written.txt` を作り、確保した SIZE バイトを一度の WriteFile で書いて閉じる実行ファイル。
-    fn writer() -> Vec<u8> {
-        let call = |function, args: &[Arg]| Call { function, args: args.to_vec() };
-        program(
-            &[
-                call("CreateFileA", &[Arg::Name(Name::Written), Arg::Value(0x4000_0000), Arg::Value(0), Arg::Value(0), Arg::Value(2), Arg::Value(0x80), Arg::Value(0)]),
-                call("VirtualAlloc", &[Arg::Value(0), Arg::Value(SIZE), Arg::Value(0x3000), Arg::Value(4)]),
-                call("WriteFile", &[Arg::Result(0), Arg::Result(1), Arg::Value(SIZE), Arg::Data(0), Arg::Value(0)]),
-                call("CloseHandle", &[Arg::Result(0)]),
-            ],
-            &[],
-        )
-    }
-
     /// 一度に `chunk` バイトまで書くホストで動かしたときに確保したバイト数。書いたファイルの大きさも確かめる。
     fn allocated(chunk: Option<u32>) -> u64 {
-        let exe = writer();
+        let exe = writer(SIZE);
         let mut host = FakeHost::new(Behavior { chunk, ..Behavior::default() });
         let mut outcome = None;
         let info = allocation_counter::measure(|| outcome = Some(run(&mut host, &exe, Options::default())));

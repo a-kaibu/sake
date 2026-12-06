@@ -68,7 +68,7 @@ pub trait Executor {
     /// - 後: Executor::run と同じ止まり方・命令の数・CPU とメモリ。実行した命令は全て一度ずつ `meter` に伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: cpu, memory, meter, self
     /// - 失敗: 変えうる cpu, memory, meter, self — Executor::run と同じ
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str>;
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str>;
 
     /// 実行器が持つ計測器 ([`Metered`])。持たなければ `None`。実行統括は、ここへ自分の枠 (実行・
     /// サービス・kome の操作など) も伝える。
@@ -79,6 +79,14 @@ pub trait Executor {
     /// - 後: 実行器が持つ計測器 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self
     fn meter(&mut self) -> Option<&mut dyn Meter>;
+
+    /// 実行器の識別: 種類と、実行の結果を変えうる設定 (段の選び方とコードキャッシュの上限)。
+    /// 記録はこれを持ち、再生は同じ識別の実行器でだけ行う。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行器の種類 (翻訳する実行器は Wasm の実行器の型) と段の選び方とコードキャッシュの上限を書いた一行。計測器は含めない @test(a_translated_run_replays_only_with_the_same_executor)
+    fn identity(&self) -> String;
 }
 
 /// 計測器 `meter` を持つ実行器: 命令は `inner` が実行し、実行統括と実行器の枠を `meter` に伝える。
@@ -109,12 +117,16 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
         self.inner.run_into(cpu, memory, gate, budget, &mut self.meter)
     }
 
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+    fn run_into<N: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut N) -> Result<Ran, &'static str> {
         self.inner.run_into(cpu, memory, gate, budget, meter)
     }
 
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         Some(&mut self.meter)
+    }
+
+    fn identity(&self) -> String {
+        self.inner.identity()
     }
 }
 
@@ -135,7 +147,7 @@ impl Executor for Reference {
         None
     }
 
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         let ran = exec::run(cpu, memory, Some(gate), budget);
         meter.steps(ran.steps);
         Ok(ran)
@@ -143,6 +155,10 @@ impl Executor for Reference {
 
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         None
+    }
+
+    fn identity(&self) -> String {
+        "reference".to_owned()
     }
 }
 
@@ -164,7 +180,7 @@ where
         Some(sake_wasm::region::BlockRegion::base(region))
     }
 
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         use sake_wasm::dispatch::Broken as Jit;
         sake_wasm::dispatch::Translator::run_metered(self, cpu, memory, Some(gate), budget, meter).map_err(|broken| match broken {
             Jit::Engine(_) => "Wasm の実行器が失敗した",
@@ -177,6 +193,11 @@ where
 
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         None
+    }
+
+    fn identity(&self) -> String {
+        let (profile, limits) = self.setup();
+        format!("translator {} {profile:?} {limits:?}", core::any::type_name::<E>())
     }
 }
 
@@ -200,11 +221,15 @@ impl<E: Executor + ?Sized> Executor for &mut E {
         (**self).run(cpu, memory, gate, budget)
     }
 
-    fn run_into(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut dyn Meter) -> Result<Ran, &'static str> {
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         (**self).run_into(cpu, memory, gate, budget, meter)
     }
 
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         (**self).meter()
+    }
+
+    fn identity(&self) -> String {
+        (**self).identity()
     }
 }

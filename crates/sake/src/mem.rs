@@ -6,7 +6,7 @@
 //! [`Memory`] は、アクセスのたびに [`kome::Kernel::translate`] で実体の中の位置を引く。
 //! 一度のアクセスは、範囲の全部が成功するか、何も変えずに失敗するかのどちらかである。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapChange, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SoftTlb, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
@@ -17,6 +17,9 @@ use sake_wasm::region::{Region, RegionFull};
 use crate::copies::Copies;
 use crate::end::{Broken, End};
 use crate::guest::{Va, len64};
+
+mod table;
+use table::Table;
 
 /// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
 pub struct Backings {
@@ -32,7 +35,9 @@ pub struct Backings {
     /// (実体、実体の中の頁) ごとの書き込みの数。書いたことの無い頁は 0。
     writes: BTreeMap<(BackingId, u64), u64>,
     /// 見張っている (実体、実体の中の頁) と、それらへの書き込みの数 (つないだブロックの書き換えの検出)。
-    watched: BTreeSet<(BackingId, u64)>,
+    /// 見張っている (実体、頁の番号)。順に並べ、重ねない。翻訳の統括は実行のたびに見張りを外して付け直すので、
+    /// 外しても容量を手放さない `Vec` に置く (木の集まりは外すたびに節を解放し、API を呼ぶたびに確保した)。
+    watched: Vec<(BackingId, u64)>,
     watched_writes: u64,
     /// イメージの書き込める節の、最初の書き込みまでの写しのページ。
     copies: Copies,
@@ -90,7 +95,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, copies: Copies::default(), total: 0, peak: 0 })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watched_writes: 0, copies: Copies::default(), total: 0, peak: 0 })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -336,7 +341,7 @@ impl Backings {
         for page in (offset >> PAGE_BITS)..=last {
             let count = self.writes.entry((backing, page)).or_insert(0);
             *count = count.saturating_add(1);
-            if self.watched.contains(&(backing, page)) {
+            if self.watched.binary_search(&(backing, page)).is_ok() {
                 self.watched_writes = self.watched_writes.saturating_add(1);
             }
         }
@@ -396,8 +401,6 @@ impl Backings {
 /// 全てのプロセスの速い経路の表。対応の変更は、変わったプロセスの表だけが受け取る。
 struct Tlbs(BTreeMap<ProcessId, Table>);
 
-/// 一つのプロセスの速い経路の表。
-struct Table(SoftTlb<u32>);
 
 impl Tlbs {
     /// `process` の表を、無ければ作って足す。作れなければ (ホストのメモリが足りない) 偽で、そのプロセスの
@@ -412,7 +415,7 @@ impl Tlbs {
             return true;
         }
         let Some(table) = usize::try_from(sake_wasm::abi::TLB_SLOTS).ok().and_then(|slots| SoftTlb::new(process, PAGE, slots).ok()) else { return false };
-        self.0.insert(process, Table(table));
+        self.0.insert(process, Table::new(table));
         true
     }
 
@@ -423,52 +426,21 @@ impl Tlbs {
     /// - 拒む: 表が無ければ `None`
     /// - 後: `process` の表を書き換えられる形で返す (自らは変えない)
     /// - 変える: self
-    fn table(&mut self, process: ProcessId) -> Option<&mut SoftTlb<u32>> {
-        self.0.get_mut(&process).map(|table| &mut table.0)
-    }
-}
-
-impl sake_wasm::dispatch::FastTable for Table {
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 表の項目の数 (32 ビットに収まらなければ 0)
-    fn slots(&self) -> u32 {
-        u32::try_from(self.0.entries().len()).unwrap_or(0)
-    }
-
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 表の項目の並びの、ホストのアドレス
-    fn host_addr(&self) -> usize {
-        self.0.entries().as_ptr().addr()
-    }
-
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 各項目の読み・書き・足す値の 3 語を小さい端で `out` へ並べ、`out` がちょうどその長さなら真
-    /// - 変える: なし
-    fn copy_to(&self, out: &mut [u8]) -> bool {
-        let words = self.0.entries().iter().flat_map(|entry| [entry.read(), entry.write(), entry.addend()]);
-        let (chunks, rest) = out.as_chunks_mut::<4>();
-        let mut chunks = chunks.iter_mut();
-        for word in words {
-            let Some(chunk) = chunks.next() else { return false };
-            *chunk = word.to_le_bytes();
-        }
-        chunks.next().is_none() && rest.is_empty()
+    fn table(&mut self, process: ProcessId) -> Option<&mut Table> {
+        self.0.get_mut(&process)
     }
 }
 
 impl SpaceObserver for Tlbs {
     fn changed(&mut self, process: ProcessId, generation: MapGen, change: MapChange) {
         if let Some(table) = self.0.get_mut(&process) {
-            table.0.changed(process, generation, change);
+            table.changed(process, generation, change);
         }
     }
 
     fn cleared(&mut self, process: ProcessId) {
         if let Some(table) = self.0.get_mut(&process) {
-            table.0.cleared(process);
+            table.cleared(process);
         }
     }
 }
@@ -480,6 +452,32 @@ pub enum MemoryBroken {
     Kernel(kome::Error),
     /// kome が指した実体の内容が無い、または短い。
     MissingContents(BackingId),
+}
+
+/// `process` の頁 `page` に見えている実体の部分を (実体、実体の中の位置、バイト数) で順に `each` へ渡す
+/// ([`Memory`] の借りと別に呼べるように、kome とプロセスだけを借りる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome がこのプロセスを知らなければそれ
+/// - 後: 頁に見えている実体の部分を、アドレスの順に (実体、実体の中の位置、バイト数) で `each` へ渡した
+/// - 失敗: 何も変えない
+fn pieces_of(kernel: &Kernel, process: ProcessId, page: u32, mut each: impl FnMut(BackingId, u64, u64)) -> Result<(), kome::Error> {
+    let first = u64::from(page) << PAGE_BITS;
+    let last = first.saturating_add(PAGE_LAST);
+    let mut at = first;
+    while at <= last {
+        let next = kernel.next_mapping(process, kome::GuestAddr::new(at))?;
+        let Some(mapping) = next.filter(|mapping| mapping.range().start().get() <= last) else { break };
+        let start = mapping.range().start().get().max(at);
+        let end = mapping.range().last().get().min(last);
+        if let kome::MapSource::Backing { backing, offset } = mapping.source() {
+            let skipped = start.saturating_sub(mapping.range().start().get());
+            each(backing, offset.get().saturating_add(skipped), end.saturating_sub(start).saturating_add(1));
+        }
+        at = end.saturating_add(1);
+    }
+    Ok(())
 }
 
 /// 一つのプロセスのメモリへのアクセス。
@@ -577,22 +575,8 @@ impl<'a> Memory<'a> {
     /// - 拒む: kome がこのプロセスを知らなければそれ
     /// - 後: 頁に見えている実体の部分を、アドレスの順に (実体、実体の中の位置、バイト数) で `each` へ渡した
     /// - 失敗: 何も変えない
-    fn pieces(&self, page: u32, mut each: impl FnMut(BackingId, u64, u64)) -> Result<(), kome::Error> {
-        let first = u64::from(page) << PAGE_BITS;
-        let last = first.saturating_add(PAGE_LAST);
-        let mut at = first;
-        while at <= last {
-            let next = self.kernel.next_mapping(self.process, kome::GuestAddr::new(at))?;
-            let Some(mapping) = next.filter(|mapping| mapping.range().start().get() <= last) else { break };
-            let start = mapping.range().start().get().max(at);
-            let end = mapping.range().last().get().min(last);
-            if let kome::MapSource::Backing { backing, offset } = mapping.source() {
-                let skipped = start.saturating_sub(mapping.range().start().get());
-                each(backing, offset.get().saturating_add(skipped), end.saturating_sub(start).saturating_add(1));
-            }
-            at = end.saturating_add(1);
-        }
-        Ok(())
+    fn pieces(&self, page: u32, each: impl FnMut(BackingId, u64, u64)) -> Result<(), kome::Error> {
+        pieces_of(self.kernel, self.process, page, each)
     }
 
     /// 頁 `page` の全体が一つのマッピングで一つの実体の一続きの区間に見えていれば、その実体・位置・
@@ -867,16 +851,18 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
     /// - 後: 頁に見えている実体の頁を見張る (kome がこのプロセスを知らなければ何もしない) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     /// - 変える: self.backings
     fn watch(&mut self, page: u32) {
-        let mut seen = Vec::new();
-        if self.pieces(page, |backing, offset, len| seen.push((backing, offset, len))).is_err() {
-            return;
-        }
-        for (backing, offset, len) in seen {
+        // 見えている部分を一度別の列へ集めずに、見つけたその場で見張りに足す (ブロックの呼び出しごとに確保しない)。
+        let Memory { kernel, process, backings, .. } = self;
+        let watched = &mut backings.watched;
+        pieces_of(kernel, *process, page, |backing, offset, len| {
             let last = offset.saturating_add(len.saturating_sub(1)) >> PAGE_BITS;
             for at in (offset >> PAGE_BITS)..=last {
-                self.backings.watched.insert((backing, at));
+                if let Err(slot) = watched.binary_search(&(backing, at)) {
+                    watched.insert(slot, (backing, at));
+                }
             }
-        }
+        })
+        .ok();
     }
 
     /// # 契約
@@ -933,7 +919,7 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
         // 同じ実体を見せている他のプロセスの表でも、書き込みの側を空ける。
         for (process, other) in &mut tlbs.0 {
             if *process != self.process {
-                other.0.bar_writes(protected);
+                other.bar_writes(protected);
             }
         }
         true

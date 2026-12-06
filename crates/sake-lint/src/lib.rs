@@ -8,7 +8,7 @@
 
 mod apis;
 mod arch;
-mod audio;
+mod hot;
 mod com;
 mod compat;
 mod contract;
@@ -27,6 +27,8 @@ mod link;
 mod alias;
 mod reuse;
 mod deadlines;
+mod listed;
+mod outputs;
 mod payload;
 mod reclaim;
 mod x87;

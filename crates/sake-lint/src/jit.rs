@@ -199,28 +199,9 @@ pub(crate) fn kept_instance(repo: &mut Repo) {
     repo.edit(crate::node::SAKE_MJS, |text| text.replace(&["this.blocks[index]", " = undefined;"].concat(), ""));
 }
 
-/// 演算の import のホスト側 (ブロックの演算のたびに呼ばれる)。
-pub(crate) const HELPERS: &str = "crates/sake-wasm/src/helpers.rs";
-/// 呼び出しごとに確保する書き方。
-const ALLOCATES: [&str; 4] = ["Vec<", "vec!", ".collect", ".to_vec()"];
-
-/// 演算の import の答えは呼び出しごとに確保せず、受け口の二語目を演算し直さない (演算の口が覚えた値)。
+/// 受け口の二語目 (`sake_jit_high`) を演算し直さない: 演算の口が覚えた値で答える。確保しないことは
+/// 規則 hot-path (docs/hot-paths.toml) と数のゲート (sake-bench) が確かめる。
 pub fn jit_hot_path(repo: &Repo, report: &mut Report) {
-    for (at, line) in repo.text(HELPERS).lines().enumerate() {
-        if ALLOCATES.iter().any(|allocate| line.contains(allocate)) {
-            report.add(HELPERS, at.saturating_add(1), "演算の import の答えで確保している (演算のたびに呼ばれる)。固定の長さの配列にする");
-        }
-    }
-    let wasmi = "crates/sake-wasmi/src/lib.rs";
-    let mut inside = false;
-    for (at, line) in repo.text(wasmi).lines().enumerate() {
-        if starts_fn(line) {
-            inside = line.contains("fn arith(");
-        }
-        if inside && ALLOCATES.iter().any(|allocate| line.contains(allocate)) {
-            report.add(wasmi, at.saturating_add(1), "wasmi の演算の import で確保している。固定の長さの配列にする");
-        }
-    }
     let exports = crate::node::EXPORTS_RS;
     let text = repo.text(exports);
     if !text.contains("let [low, high] = adapter::answer(import, args);") || !text.contains("pub extern \"C\" fn sake_jit_high() -> i64 {\n    HIGH.with(Cell::get)\n}") {

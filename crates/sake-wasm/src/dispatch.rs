@@ -31,10 +31,14 @@ use crate::abi::{Code, Running, Span, Watch, trap_from};
 use crate::emit::{TargetProfile, Tiering};
 use crate::translate::Block;
 
+mod chain;
 mod coverage;
 mod stages;
+mod stats;
 
+pub use chain::Chain;
 pub use coverage::{Coverage, Stage};
+pub use stats::{Fallback, Fallbacks, Stats};
 use stages::{Bounds, Heads, Lifted, baseline, interpret, interpret_block, lift};
 
 /// 頁の世代: 頁の対応か保護が変わると `map` が、内容が変わると `contents` が変わる。
@@ -169,6 +173,13 @@ pub trait FastTable {
     /// - 後: 長さが表と同じなら全ての項目を `out` へ書いて `true` (一語 4 バイト、リトルエンディアン)。合わなければ何も書かずに `false` @test(a_loop_over_data_takes_the_fast_path)
     /// - 変える: out
     fn copy_to(&self, out: &mut [u8]) -> bool;
+    /// 変更の番号。項目が変わりうるたびに違う値になる (同じ値なら、前に [`FastTable::copy_to`] で写した
+    /// 内容が今も同じ)。実行器は写しを持つとき、番号が同じなら写し直さない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 項目が変わりうる操作のたびに違う値 (同じ値の間は項目が変わらない) @test(a_loop_over_data_takes_the_fast_path)
+    fn epoch(&self) -> u64;
 }
 
 /// 速い経路: 表と、領域の先頭の `env.guest` の中の番地 ([`crate::region::BlockRegion::base`])。
@@ -178,40 +189,6 @@ pub struct Fast<'a> {
     pub table: &'a dyn FastTable,
     /// 領域の先頭の番地。
     pub region: u32,
-}
-
-/// つないだブロック: 先頭の EIP から、実行中のブロックの命令 ([`Running`])。実行器は、状態の記憶の
-/// [`crate::abi::RUNNING`] でここを引いて、つないだ先のブロックの書き込みを照らす。
-#[derive(Debug, Default)]
-pub struct Chain {
-    /// つないだことのあるブロック (欄を後のブロックに取られても残す。書き込みを照らすのに使う)。
-    running: BTreeMap<u32, Running>,
-    /// 欄ごとの、いま欄を持つブロックの先頭。
-    slots: BTreeMap<u32, u32>,
-}
-
-impl Chain {
-    /// 先頭が `start` のつないだブロックの命令。つないでいなければ `None`。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: この実行で先頭が `start` のブロックをつないでいなければ `None`
-    /// - 後: 先頭が `start` のつないだブロックの命令 (欄を後のブロックに取られても残る) @test(a_chained_store_into_another_linked_block_unlinks_it)
-    #[must_use]
-    pub fn running(&self, start: u32) -> Option<Running> {
-        self.running.get(&start).copied()
-    }
-
-    /// 何もつないでいない。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 何もつないでいない
-    /// - 変える: self.running, self.slots
-    fn clear(&mut self) {
-        self.running.clear();
-        self.slots.clear();
-    }
 }
 
 /// 頁の大きさのビット数。
@@ -368,28 +345,6 @@ pub enum Broken<E> {
     Overrun,
 }
 
-/// 実行した命令の内訳。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Stats {
-    /// 翻訳したコードが実行した命令の数。
-    pub compiled: u64,
-    /// 参照実行器が実行した命令の数 (翻訳できない命令と、TF が立っているとき)。
-    pub interpreted: u64,
-    /// 翻訳したブロックの数。
-    pub translated: u64,
-    /// 世代が変わって捨てたブロックの数。
-    pub invalidated: u64,
-    /// 上限に届いて表を空にした回数。
-    pub flushes: u64,
-    /// 最適化の段で作り直したブロックの数。
-    pub optimized: u64,
-    /// 最適化の段のブロックが実行した命令の数 (`compiled` の内数)。一回の呼び出しの中でつないだ
-    /// ブロックの段が混ざっても、命令を実行したブロックの段で数える。
-    pub optimized_steps: u64,
-    /// ブロックを呼んだ回数。
-    pub calls: u64,
-}
-
 /// 翻訳したブロックの置き場と、実行器。
 pub struct Translator<E, M> {
     engine: E,
@@ -419,8 +374,18 @@ impl<E, M> Translator<E, M> {
     /// - 前: なし
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
-        let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0 };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, cold: BTreeMap::new(), stats, heads: None, coverage: None }
+        let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain::new(), cold: BTreeMap::new(), stats, heads: None, coverage: None }
+    }
+
+    /// 段の選び方と上限 (記録が実行器の識別として持つ)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 作ったときの段の選び方と上限 @test(sake::trace a_translated_run_replays_only_with_the_same_executor)
+    #[must_use]
+    pub const fn setup(&self) -> (TargetProfile, Limits) {
+        (self.profile, self.limits)
     }
 
     /// どの命令をどの段が実行したかを記録する (その間はブロックをつながない)。
@@ -524,7 +489,7 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<Module = M>,
     {
-        if !self.chain.slots.is_empty() {
+        if !self.chain.is_empty() {
             self.engine.unlink();
         }
         self.chain.clear();
@@ -539,12 +504,12 @@ impl<E, M> Translator<E, M> {
     /// - 後: 置いた baseline でないブロック `start` を、まだ欄に無ければつなぎ、その頁を見張り、つないだブロックの命令を覚える
     /// - 変える: bus, meter, self.chain, self.engine
     /// - 失敗: 変えうる meter, self.engine — 実行器の失敗の理由。chain と見張りは変えない
-    fn link<B: Backing>(&mut self, bus: &mut B, start: u32, meter: &mut dyn Meter) -> Result<(), Broken<E::Error>>
+    fn link<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, start: u32, meter: &mut R) -> Result<(), Broken<E::Error>>
     where
         E: Engine<Module = M>,
     {
         let slot = crate::abi::link_slot(start);
-        if self.coverage.is_some() || self.chain.slots.get(&slot) == Some(&start) {
+        if self.coverage.is_some() || self.chain.holder(slot) == Some(start) {
             return Ok(());
         }
         let Some(entry) = self.blocks.get(&start) else { return Ok(()) };
@@ -558,8 +523,7 @@ impl<E, M> Translator<E, M> {
         for page in entry.watch.pages() {
             bus.watch(page);
         }
-        self.chain.slots.insert(slot, start);
-        self.chain.running.insert(start, Running { span: Span { start: entry.block.start, bytes: entry.block.bytes }, watch: entry.watch });
+        self.chain.insert(slot, start, Running { span: Span { start: entry.block.start, bytes: entry.block.bytes }, watch: entry.watch });
         Ok(())
     }
 
@@ -624,7 +588,7 @@ impl<E, M> Translator<E, M> {
     /// - 前: なし
     /// - 後: ブロックの数か、実行器が持つバイト数に `size` を足したものが上限に届くなら、全て捨ててコードの頁を外し、空にした回数に数える
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats
-    fn make_room<B: Backing>(&mut self, bus: &mut B, size: usize, meter: &mut dyn Meter)
+    fn make_room<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, size: usize, meter: &mut R)
     where
         E: Engine<Module = M>,
     {
@@ -674,7 +638,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: `eip` から段の選び方で翻訳して置き `true`。翻訳できない、上限より大きい、置けないなら `false`
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats
     /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 上限で空にした置き場、翻訳した数、実行器の失敗の理由、初めて使う翻訳の頭
-    fn place<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut dyn Meter) -> Result<bool, Broken<E::Error>>
+    fn place<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where
         E: Engine<Module = M>,
     {
@@ -686,7 +650,7 @@ impl<E, M> Translator<E, M> {
         let (block, tier) = match self.profile.tiering {
             Tiering::Baseline => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
             Tiering::After(_) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Baseline(0)),
-            Tiering::Direct => match lift(bus, eip, gate, &heads.optimized, meter) {
+            Tiering::Direct => match lift(bus, eip, gate, &heads.optimized, &mut self.stats, meter) {
                 Lifted::Block(block) => (Some(block), Tier::Optimized),
                 Lifted::Unlifted => (baseline(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head, meter), Tier::Settled),
                 Lifted::Unemitted => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
@@ -711,7 +675,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: 上限に届くなら先に空にし、`block` を読み込んで置く。置けなければ `false`
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats
     /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats — 上限で空にした置き場と実行器の失敗の理由
-    fn load<B: Backing>(&mut self, bus: &mut B, block: Block, gate: Option<Gate>, tier: Tier, meter: &mut dyn Meter) -> Result<bool, Broken<E::Error>>
+    fn load<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, block: Block, gate: Option<Gate>, tier: Tier, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where
         E: Engine<Module = M>,
     {
@@ -749,7 +713,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: baseline のブロックの走った回数を数え、tier_up に届いたら最適化の段で作り直す。最初の命令を持ち上げなければ一命令のブロックに分ける
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats
     /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
-    fn count<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut dyn Meter) -> Result<(), Broken<E::Error>>
+    fn count<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Result<(), Broken<E::Error>>
     where
         E: Engine<Module = M>,
     {
@@ -765,7 +729,7 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         entry.tier = Tier::Settled;
-        let block = match lift(bus, eip, gate, &self.heads.get_or_insert_with(Heads::new).optimized, meter) {
+        let block = match lift(bus, eip, gate, &self.heads.get_or_insert_with(Heads::new).optimized, &mut self.stats, meter) {
             Lifted::Block(block) => block,
             // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
             // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。
@@ -792,7 +756,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: 先頭 `eip` の二命令以上の baseline のブロックを、最初の命令だけのブロックに作り直す (以後は数えない) @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up)
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats
     /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
-    fn split_unlifted<B: Backing>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut dyn Meter) -> Result<(), Broken<E::Error>>
+    fn split_unlifted<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Result<(), Broken<E::Error>>
     where
         E: Engine<Module = M>,
     {
@@ -832,7 +796,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: Translator::run と同じ止まり方・命令の数・CPU の状態・メモリ。参照実行器・翻訳・持ち上げ・簡約・重複ロードの削減・生成・読み込み・初めての呼び出し・つなぎ・置き場を空にする間はその段の枠に入り、実行した命令は全て一度ずつ計測器に伝える @test(a_metered_run_matches_the_unmetered_run_and_reports_every_step)
     /// - 変える: bus, cpu, meter, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.heads, self.space, self.stats
     /// - 失敗: 変えうる bus, cpu, meter, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.heads, self.space, self.stats — Translator::run と同じ @test(a_failing_engine_stops_the_run_with_its_error)
-    pub fn run_metered<B: Backing>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64, meter: &mut dyn Meter) -> Result<Ran, Broken<E::Error>>
+    pub fn run_metered<B: Backing, R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, Broken<E::Error>>
     where
         E: Engine<Module = M>,
     {
@@ -846,7 +810,7 @@ impl<E, M> Translator<E, M> {
         // 確かめ直すまでつながない。
         self.unlink();
         bus.unwatch();
-        let bounds = Bounds { gate, budget, limit: self.profile.block_limit };
+        let bounds = Bounds { gate, budget, limit: self.profile.block_limit, why: Fallback::Cold };
         loop {
             if gate.is_some_and(|gate| gate.contains(cpu.eip)) {
                 return Ok(Ran { exit: Exit::Gate(cpu.eip), steps });
@@ -864,7 +828,7 @@ impl<E, M> Translator<E, M> {
                     continue;
                 }
                 if !self.place(bus, eip, gate, meter)? {
-                    if let Some(ran) = interpret(cpu, bus, &mut steps, &mut self.stats, &mut self.coverage, meter) {
+                    if let Some(ran) = interpret(cpu, bus, Fallback::Unplaced, &mut steps, &mut self.stats, &mut self.coverage, meter) {
                         return Ok(ran);
                     }
                     continue;
@@ -924,13 +888,13 @@ impl<E, M> Translator<E, M> {
                     return Ok(Ran { exit: Exit::Trap(trap), steps });
                 }
                 Code::Interpret => {
-                    if let Some(ran) = interpret(cpu, bus, &mut steps, &mut self.stats, &mut self.coverage, meter) {
+                    if let Some(ran) = interpret(cpu, bus, Fallback::Inside, &mut steps, &mut self.stats, &mut self.coverage, meter) {
                         return Ok(ran);
                     }
                 }
                 // 周の入口へ戻った: 参照実行器が翻訳と同じ区切りまで (実行量の中で) 実行し直す。
                 Code::Short => {
-                    if let Some(ran) = interpret_block(cpu, bus, bounds, &mut steps, &mut self.stats, &mut self.coverage, meter) {
+                    if let Some(ran) = interpret_block(cpu, bus, Bounds { why: Fallback::Short, ..bounds }, &mut steps, &mut self.stats, &mut self.coverage, meter) {
                         return Ok(ran);
                     }
                 }

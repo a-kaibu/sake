@@ -1,7 +1,5 @@
 {
   "repeat": 5,
-  "time_ratio": 1.75,
-  "time_slack_ms": 20,
   "speedups": [
     {
       "fast": "headless_v8",
@@ -60,15 +58,15 @@
       "translate": true,
       "baseline": {
         "steps": 2664012,
-        "translated": 52,
+        "translated": 47,
         "invalidated": 0,
-        "blocks": 52,
-        "wasm_bytes": 55971,
-        "engine_bytes": 55971,
+        "blocks": 47,
+        "wasm_bytes": 52828,
+        "engine_bytes": 52828,
         "peak_guest_bytes": 1142784,
         "memory_calls": 19,
-        "helper_calls": 38314,
-        "block_calls": 1041,
+        "helper_calls": 5982,
+        "block_calls": 766,
         "load_ms": 3.526415,
         "run_ms": 30.916853,
         "instantiate_ms": 6.388199,

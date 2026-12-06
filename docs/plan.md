@@ -114,8 +114,8 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
 
 - B5 (済): 性能のゲート。node/bench.mjs が試験のゲストを Node のホストで何度か動かし、数
   (命令・翻訳・捨てたブロック・生成した Wasm・呼び返し・ブロックの呼び出し・ゲストの記憶の最大) は
-  docs/bench.json の基準と完全に、時間 (読み込み・実行・ブロックの読み込み) は中央値を基準の
-  time_ratio 倍と基準 + time_slack_ms の大きい方と比べる。記憶は docs/memory-budget.json の内訳
+  docs/bench.json の基準と完全に比べる。時間は同じ実行の中の二つのシナリオの比 (speedups) だけを
+  確かめる (基準の時間との比は CI のランナーごとに 1.5 倍以上揺れるので 2026-12-06 に外した)。記憶は docs/memory-budget.json の内訳
   (guest・jit・runtime・image・audio・trace) ごとの上限と全体の上限と比べる。CI の bench の
   ジョブ (scripts/ci/bench.sh) が走らせ、基準を一つ悪くした写しで落ちることも確かめる。
   lint の bench-gate が、ジョブと予算の内訳と基準の在ることを守る。ブロックの import は受け口の
@@ -144,7 +144,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   スレッド (ゲストから見える一つのスレッド。CALLBACK_FUNCTION の手続きはここで呼ぶ) を持つ。
   仮想の装置 (winmm/device.rs) は仮想の時計で消費し、鳴らした PCM はホストの境界 Speaker へ渡す。
   実時間の音声の callback は svc/audio.rs の Ring から取り出すだけで確保しない (試験で確保を数え、
-  lint audio-pull が形を守る)。台帳に AUDIO-1。CI の Windows には音声の装置が無いので、使用者の
+  lint hot-path (docs/hot-paths.toml) が形を守る)。台帳に AUDIO-1。CI の Windows には音声の装置が無いので、使用者の
   判断で仮想の音声装置 Scream 3.6 を版と SHA-256 を固定して入れ (scripts/ci/audio-device.ps1。
   4.0 は windows-2025 で devcon が止まった)、guest/audio.golden を実機で取った。出力は実機・実ホスト・
   偽ホスト・翻訳した実行・Node で一致する。実機で分かったこと: TIME_MS の waveOutGetPosition は

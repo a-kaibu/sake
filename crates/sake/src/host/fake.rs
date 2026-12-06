@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Pending, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, OpenHow, Output, Pending, Opened, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
 use crate::svc::audio::Ring;
 use crate::guest::{host_len, len64};
 
@@ -90,10 +90,8 @@ pub struct Seen {
     pub submitted: u64,
     /// 受けた取消の数。
     pub cancels: u64,
-    /// 鳴らした音。
-    pub sounds: Vec<Sound>,
-    /// 見せた画面。
-    pub frames: Vec<Frame>,
+    /// 受けた出力 (鳴らした音と見せた画面を、受けた順に混ぜて。種類の間の順も比べる)。
+    pub outputs: Vec<Output>,
     /// 音声の callback が取り出す列。
     pub rings: BTreeMap<SoundStream, Ring>,
     /// 届けていない入力。
@@ -119,9 +117,8 @@ pub struct FakeHost {
     err: Vec<u8>,
     submitted: u64,
     cancels: u64,
-    /// 受けた音 (受けた順)。
-    sounds: Vec<Sound>,
-    frames: Vec<Frame>,
+    /// 受けた音と画面 (受けた順に混ぜて)。
+    outputs: Vec<Output>,
     /// 流れごとの、音声の callback が取り出す列。
     rings: BTreeMap<SoundStream, Ring>,
     /// 届ける入力 (届く時刻の順。同じ時刻なら足した順)。
@@ -151,8 +148,7 @@ impl FakeHost {
             err: Vec::new(),
             submitted: 0,
             cancels: 0,
-            sounds: Vec::new(),
-            frames: Vec::new(),
+            outputs: Vec::new(),
             rings: BTreeMap::new(),
             inputs: Pending::default(),
             runs: Runs::default(),
@@ -167,7 +163,7 @@ impl FakeHost {
     /// - 後: 時刻・ファイル・ディレクトリ・開いたファイルの道筋・終端を通知していない転送の数・出力・要求と取消の数・音・画面・音の列・届けていない入力・命令の数の写し @test(the_fake_host_follows_the_model)
     #[must_use]
     pub fn seen(&self) -> Seen {
-        let FakeHost { behavior: _, now, files, directories, open, next_token: _, waiting, out, err, submitted, cancels, sounds, frames, rings, inputs, runs: _, ran } = self;
+        let FakeHost { behavior: _, now, files, directories, open, next_token: _, waiting, out, err, submitted, cancels, outputs, rings, inputs, runs: _, ran } = self;
         Seen {
             now: *now,
             files: files.clone(),
@@ -178,8 +174,7 @@ impl FakeHost {
             stderr: err.clone(),
             submitted: *submitted,
             cancels: *cancels,
-            sounds: sounds.clone(),
-            frames: frames.clone(),
+            outputs: outputs.clone(),
             rings: rings.clone(),
             inputs: inputs.iter().cloned().collect(),
             ran: *ran,
@@ -508,24 +503,46 @@ impl Clock for FakeHost {
 }
 
 impl FakeHost {
+    /// 受けた音と画面 (受けた順に混ぜて)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 受けた音と画面 (受けた順に混ぜて) @test(the_fake_host_follows_the_model)
+    #[must_use]
+    pub fn outputs(&self) -> &[Output] {
+        &self.outputs
+    }
+
     /// 受けた音 (受けた順)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 受けた音 (受けた順) @test(the_fake_host_follows_the_model)
+    /// - 後: 受けた出力のうちの音 (受けた順) @test(the_fake_host_follows_the_model)
     #[must_use]
-    pub fn sounds(&self) -> &[Sound] {
-        &self.sounds
+    pub fn sounds(&self) -> Vec<Sound> {
+        let mut sounds = Vec::new();
+        for output in &self.outputs {
+            if let Output::Sound(sound) = output {
+                sounds.push(sound.clone());
+            }
+        }
+        sounds
     }
 
     /// 見せた画面 (受けた順)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 見せた画面 (受けた順) @test(the_fake_host_follows_the_model)
+    /// - 後: 受けた出力のうちの画面 (受けた順) @test(the_fake_host_follows_the_model)
     #[must_use]
-    pub fn frames(&self) -> &[Frame] {
-        &self.frames
+    pub fn frames(&self) -> Vec<Frame> {
+        let mut frames = Vec::new();
+        for output in &self.outputs {
+            if let Output::Frame(frame) = output {
+                frames.push(frame.clone());
+            }
+        }
+        frames
     }
 
     /// 音声の callback として、流れ `stream` の列から `out` を埋める。流れが無ければ `false`。
@@ -578,10 +595,10 @@ const RING_SECONDS: u32 = 2;
 impl Screen for FakeHost {
     /// # 契約
     /// - 前: なし
-    /// - 後: 画面を受けた順の終わりに足す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.frames
+    /// - 後: 画面を受けた出力の終わりに足す @test(the_fake_host_follows_the_model)
+    /// - 変える: self.outputs
     fn frame(&mut self, frame: Frame) {
-        self.frames.push(frame);
+        self.outputs.push(Output::Frame(frame));
     }
 }
 
@@ -589,7 +606,7 @@ impl Speaker for FakeHost {
     /// # 契約
     /// - 前: なし
     /// - 後: 開けば 2 秒分の大きさの無音の列を作り (あれば作り直し)、鳴らせばその流れの列へ空きに収まる分を積み、音を受けた順の終わりに足す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.rings, self.sounds
+    /// - 変える: self.outputs, self.rings
     fn sound(&mut self, sound: Sound) {
         match &sound {
             Sound::Open { stream, format } => {
@@ -604,7 +621,7 @@ impl Speaker for FakeHost {
             }
             Sound::Close { .. } => {}
         }
-        self.sounds.push(sound);
+        self.outputs.push(Output::Sound(sound));
     }
 }
 
