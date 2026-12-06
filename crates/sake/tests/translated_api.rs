@@ -432,4 +432,10 @@ mod translated_api {
     fn the_mixer_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::MIXER, sake_testkit::MIXER_EXIT, sake_testkit::MIXER_GOLDEN, CodePage::Western);
     }
+
+    /// GetTickCount の進み方 (1252 の設定)
+    #[test]
+    fn the_tickcount_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::TICKCOUNT, sake_testkit::TICKCOUNT_EXIT, sake_testkit::TICKCOUNT_GOLDEN, CodePage::Western);
+    }
 }

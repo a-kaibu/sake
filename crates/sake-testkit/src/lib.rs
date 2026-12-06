@@ -995,3 +995,10 @@ pub const MIXER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mixer.exe"));
 pub const MIXER_GOLDEN: &[u8] = include_bytes!("../../../guest/mixer.golden");
 /// `guest/mixer.c` の終了コード。
 pub const MIXER_EXIT: u32 = 42;
+
+/// GetTickCount の進み方を確かめるゲスト (`guest/tickcount.c`)。
+pub const TICKCOUNT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tickcount.exe"));
+/// `guest/tickcount.c` を Windows 実機で動かしたときの標準出力。
+pub const TICKCOUNT_GOLDEN: &[u8] = include_bytes!("../../../guest/tickcount.golden");
+/// `guest/tickcount.c` の終了コード。
+pub const TICKCOUNT_EXIT: u32 = 42;
