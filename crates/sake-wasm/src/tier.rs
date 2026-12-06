@@ -21,13 +21,15 @@ use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::demand::{FlagsWrite, demand, flags_write, state_uses};
-use sake_ssa::ir::{Bin, Block, Input, Node, Step, Un, Value};
+use sake_ssa::ir::{Block, Input, Node, Step, Un, Value};
 use wasm_encoder::Instruction;
 
 use crate::abi::{self, Code};
 use crate::body::Body;
 use crate::head::Head;
 use crate::emit::{at, wrap};
+
+pub(crate) use crate::ops::{bin, operands, widen};
 
 mod effect;
 mod entry;
@@ -105,20 +107,6 @@ fn local(block: &Block, value: Value) -> u32 {
     }
 }
 
-/// 値が使う値。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値と割り算は三つ、他は無し)
-pub(crate) fn operands(node: Node) -> [Option<Value>; 3] {
-    match node {
-        Node::Bin(_, a, b) => [Some(a), Some(b), None],
-        Node::Un(_, a) => [Some(a), None, None],
-        Node::Select(c, a, b) | Node::Wide(_, c, a, b) => [Some(c), Some(a), Some(b)],
-        Node::Const(_) | Node::Input(_) | Node::Load(_) => [None, None, None],
-    }
-}
-
 /// 使う所で式のまま書く値: 定数と周の入口のレジスタ・EFLAGS と、本筋で一度だけ使う演算。作用と
 /// 最後の statepoint を書くのに要る値 (`forced_roots`) は局所変数に置く (速い経路とつなぎは局所変数の番号を受け取り、最後の
 /// statepoint の値は周の入口の局所変数へ写す)。
@@ -183,44 +171,6 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -
         }
     }
     top
-}
-
-/// 演算 `op` の Wasm の命令の列。引数は一つずつ `widen` で広げてから積む。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: 引数を積んだ後に置く、演算 `op` の Wasm の命令の列 (シフトの量は下位 5 ビット、比較は 0 か 1。上位の積は i64 に符号拡張した引数の積の上位 32 ビット)
-pub(crate) const fn bin(op: Bin) -> &'static [Instruction<'static>] {
-    match op {
-        Bin::Add => &[Instruction::I32Add],
-        Bin::Sub => &[Instruction::I32Sub],
-        Bin::And => &[Instruction::I32And],
-        Bin::Or => &[Instruction::I32Or],
-        Bin::Xor => &[Instruction::I32Xor],
-        // Wasm のシフトも量の下位 5 ビットだけを使う。
-        Bin::Shl => &[Instruction::I32Shl],
-        Bin::Shr => &[Instruction::I32ShrU],
-        Bin::Sar => &[Instruction::I32ShrS],
-        Bin::Eq => &[Instruction::I32Eq],
-        Bin::Ult => &[Instruction::I32LtU],
-        Bin::Slt => &[Instruction::I32LtS],
-        Bin::Mul => &[Instruction::I32Mul],
-        Bin::MulHigh => &[Instruction::I64Mul, Instruction::I64Const(32), Instruction::I64ShrS, Instruction::I32WrapI64],
-        Bin::MulHighU => &[Instruction::I64Mul, Instruction::I64Const(32), Instruction::I64ShrU, Instruction::I32WrapI64],
-    }
-}
-
-/// 演算 `op` の引数を積んだ直後に置く命令 (上位の積は i64 へ符号拡張する)。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: 上位の積なら i64 への符号拡張、他の演算は何も無い
-pub(crate) const fn widen(op: Bin) -> &'static [Instruction<'static>] {
-    match op {
-        Bin::MulHigh => &[Instruction::I64ExtendI32S],
-        Bin::MulHighU => &[Instruction::I64ExtendI32U],
-        Bin::Add | Bin::Sub | Bin::And | Bin::Or | Bin::Xor | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Eq | Bin::Ult | Bin::Slt | Bin::Mul => &[],
-    }
 }
 
 /// # 契約

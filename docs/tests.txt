@@ -207,6 +207,7 @@ sake-wasm::differential kinds::random_programs_run_the_same_as_the_reference
 sake-wasm::differential kinds::the_generator_reaches_every_kind_of_instruction
 sake-wasm::differential lazy::every_lazy_formula_fits_the_flags_locals
 sake-wasm::differential lazy::lazy_flags_in_the_state_decode_to_the_reference_flags
+sake-wasm::differential lazy::the_built_flags_body_is_what_the_flags_source_makes
 sake-wasm::differential lazy::the_flags_function_matches_lazy_apply_for_every_op
 sake-wasm::differential lazy::the_flags_function_matches_lazy_apply_on_random_values
 sake-wasm::differential link::a_chained_block_that_rewrites_itself_runs_the_new_instruction

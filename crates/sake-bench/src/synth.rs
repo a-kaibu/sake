@@ -27,6 +27,17 @@ const fn times<const TIMES: u32>() -> NonZeroU32 {
     }
 }
 
+/// 何もせずに終わる実行ファイル。その実行の命令の数は、エンジンと実行時を作って実行ファイルを読み、終わるまでの
+/// 固定費 (遅延したフラグの関数を作る仕事などを含む)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: EAX (0) を終了コードにして ExitProcess を呼ぶだけの実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn empty() -> Vec<u8> {
+    program_after(&[], &[], &[])
+}
+
 /// スタックの RAM へ書いて読み直し、足し合わせる繰り返しを `TIMES` 回行って終わる実行ファイル。
 ///
 /// ```text
