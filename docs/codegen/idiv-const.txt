@@ -12,27 +12,30 @@ main  v5 = in Esi
 main  v6 = in Edi
 flags v7 = in flags
 main  v8 = 0x1f
-main  v9 = Shr v0 v8
-main  v10 = 0x1
-main  v11 = And v9 v10
-main  v12 = 0x0
-main  v13 = Sub v12 v11
-exit  v14 = 0x1001
-main  v15 = 0x7
-exit  v16 = 0x1006
-main  v17 = DivS v13:v0 v15
-main  v18 = RemS v13:v0 v15
-main  v19 = OverS v13:v0 v15
-flags v20 = 0xfffff72a
-flags v21 = And v7 v20
-exit  v22 = 0x1008
-main  v23 = 0x101a
-effect 0: trap DivideError(ByZero) if v12
-effect 1: trap DivideError(Overflow) if v19
-step 0 (effects 0..0): regs [v0 v1 v13 v2 v3 v4 v5 v6] flags v7 eip v14
-step 1 (effects 0..0): regs [v0 v15 v13 v2 v3 v4 v5 v6] flags v7 eip v16
-step 2 (effects 0..2): regs [v17 v15 v18 v2 v3 v4 v5 v6] flags v21 eip v22
-step 3 (effects 2..2): regs [v17 v15 v18 v2 v3 v4 v5 v6] flags v21 eip v23
+main  v9 = 0x0
+exit  v10 = Sar v0 v8
+exit  v11 = 0x1001
+main  v12 = 0x7
+exit  v13 = 0x1006
+main  v14 = 0x92492493
+main  v15 = MulHigh v0 v14
+main  v16 = Add v15 v0
+main  v17 = 0x2
+main  v18 = Sar v16 v17
+main  v19 = Shr v18 v8
+main  v20 = Add v18 v19
+main  v21 = Mul v20 v12
+main  v22 = Sub v0 v21
+flags v23 = 0xfffff72a
+flags v24 = And v7 v23
+exit  v25 = 0x1008
+main  v26 = 0x101a
+effect 0: trap DivideError(ByZero) if v9
+effect 1: trap DivideError(Overflow) if v9
+step 0 (effects 0..0): regs [v0 v1 v10 v2 v3 v4 v5 v6] flags v7 eip v11
+step 1 (effects 0..0): regs [v0 v12 v10 v2 v3 v4 v5 v6] flags v7 eip v13
+step 2 (effects 0..2): regs [v20 v12 v22 v2 v3 v4 v5 v6] flags v24 eip v25
+step 3 (effects 2..2): regs [v20 v12 v22 v2 v3 v4 v5 v6] flags v24 eip v26
 stop Branch, end 0x100a
 
 ## Wasm (> は抜け道を通らない筋)
@@ -65,10 +68,10 @@ stop Branch, end 0x100a
   End
 > I32Const { value: 0 }
 > I32Load m0+100
-> LocalSet { local_index: 39 }
+> LocalSet { local_index: 42 }
 > I32Const { value: 0 }
 > I32Load m0+104
-> LocalSet { local_index: 40 }
+> LocalSet { local_index: 43 }
 > Block { blockty: Empty }
 >   Loop { blockty: Empty }
 >     LocalGet { local_index: 0 }
@@ -78,110 +81,41 @@ stop Branch, end 0x100a
 >     I64LtU
 >     BrIf { relative_depth: 1 }
 >     I32Const { value: 0 }
+>     LocalSet { local_index: 20 }
+>     I32Const { value: 7 }
 >     LocalSet { local_index: 23 }
->     LocalGet { local_index: 23 }
 >     LocalGet { local_index: 2 }
+>     I64ExtendI32S
+>     I32Const { value: -1840700269 }
+>     I64ExtendI32S
+>     I64Mul
+>     I64Const { value: 32 }
+>     I64ShrS
+>     I32WrapI64
+>     LocalGet { local_index: 2 }
+>     I32Add
+>     I32Const { value: 2 }
+>     I32ShrS
+>     LocalSet { local_index: 29 }
+>     LocalGet { local_index: 29 }
+>     LocalGet { local_index: 29 }
 >     I32Const { value: 31 }
 >     I32ShrU
->     I32Const { value: 1 }
->     I32And
+>     I32Add
+>     LocalSet { local_index: 31 }
+>     LocalGet { local_index: 2 }
+>     LocalGet { local_index: 31 }
+>     LocalGet { local_index: 23 }
+>     I32Mul
 >     I32Sub
->     LocalSet { local_index: 24 }
->     I32Const { value: 7 }
->     LocalSet { local_index: 26 }
->     I64Const { value: 0 }
->     LocalGet { local_index: 24 }
->     I64ExtendI32U
->     I64Const { value: 32 }
->     I64Shl
->     LocalGet { local_index: 2 }
->     I64ExtendI32U
->     I64Or
->     I64Sub
->     LocalGet { local_index: 24 }
->     I64ExtendI32U
->     I64Const { value: 32 }
->     I64Shl
->     LocalGet { local_index: 2 }
->     I64ExtendI32U
->     I64Or
->     LocalGet { local_index: 26 }
->     I64ExtendI32S
->     I64Const { value: 1 }
->     LocalGet { local_index: 26 }
->     I32Const { value: 1 }
->     I32Add
->     I32Const { value: 2 }
->     I32GeU
->     Select
->     I64DivS
->     LocalGet { local_index: 26 }
->     I32Const { value: -1 }
->     I32Eq
->     Select
->     I32WrapI64
->     LocalSet { local_index: 28 }
->     LocalGet { local_index: 24 }
->     I64ExtendI32U
->     I64Const { value: 32 }
->     I64Shl
->     LocalGet { local_index: 2 }
->     I64ExtendI32U
->     I64Or
->     LocalGet { local_index: 26 }
->     I64ExtendI32S
->     I64Const { value: 1 }
->     LocalGet { local_index: 26 }
->     Select
->     I64RemS
->     I32WrapI64
->     LocalSet { local_index: 29 }
->     I64Const { value: 0 }
->     LocalGet { local_index: 24 }
->     I64ExtendI32U
->     I64Const { value: 32 }
->     I64Shl
->     LocalGet { local_index: 2 }
->     I64ExtendI32U
->     I64Or
->     I64Sub
->     LocalGet { local_index: 24 }
->     I64ExtendI32U
->     I64Const { value: 32 }
->     I64Shl
->     LocalGet { local_index: 2 }
->     I64ExtendI32U
->     I64Or
->     LocalGet { local_index: 26 }
->     I64ExtendI32S
->     I64Const { value: 1 }
->     LocalGet { local_index: 26 }
->     I32Const { value: 1 }
->     I32Add
->     I32Const { value: 2 }
->     I32GeU
->     Select
->     I64DivS
->     LocalGet { local_index: 26 }
->     I32Const { value: -1 }
->     I32Eq
->     Select
->     I64Const { value: 2147483648 }
->     I64Add
->     I64Const { value: 4294967295 }
->     I64GtU
->     LocalGet { local_index: 26 }
->     I32Const { value: 0 }
->     I32Ne
->     I32And
->     LocalSet { local_index: 30 }
+>     LocalSet { local_index: 33 }
 >     LocalGet { local_index: 10 }
 >     I32Const { value: -2262 }
 >     I32And
->     LocalSet { local_index: 32 }
+>     LocalSet { local_index: 35 }
 >     I32Const { value: 4122 }
->     LocalSet { local_index: 34 }
->     LocalGet { local_index: 23 }
+>     LocalSet { local_index: 37 }
+>     LocalGet { local_index: 20 }
 >     If { blockty: Empty }
         I32Const { value: 0 }
         I32Const { value: 0 }
@@ -189,16 +123,20 @@ stop Branch, end 0x100a
         I32Const { value: 0 }
         I32Const { value: 1 }
         I32Store m0+60
+        LocalGet { local_index: 2 }
+        I32Const { value: 31 }
+        I32ShrS
+        LocalSet { local_index: 21 }
         I32Const { value: 0 }
-        LocalGet { local_index: 26 }
+        LocalGet { local_index: 23 }
         I32Store m0+4
         I32Const { value: 0 }
-        LocalGet { local_index: 24 }
+        LocalGet { local_index: 21 }
         I32Store m0+8
         I32Const { value: 4102 }
-        LocalSet { local_index: 27 }
+        LocalSet { local_index: 24 }
         I32Const { value: 0 }
-        LocalGet { local_index: 27 }
+        LocalGet { local_index: 24 }
         I32Store m0+32
         I32Const { value: 0 }
         I32Const { value: 0 }
@@ -211,7 +149,7 @@ stop Branch, end 0x100a
         I32Const { value: 3 }
         Return
       End
->     LocalGet { local_index: 30 }
+>     LocalGet { local_index: 20 }
 >     If { blockty: Empty }
         I32Const { value: 0 }
         I32Const { value: 0 }
@@ -219,16 +157,20 @@ stop Branch, end 0x100a
         I32Const { value: 0 }
         I32Const { value: 2 }
         I32Store m0+60
+        LocalGet { local_index: 2 }
+        I32Const { value: 31 }
+        I32ShrS
+        LocalSet { local_index: 21 }
         I32Const { value: 0 }
-        LocalGet { local_index: 26 }
+        LocalGet { local_index: 23 }
         I32Store m0+4
         I32Const { value: 0 }
-        LocalGet { local_index: 24 }
+        LocalGet { local_index: 21 }
         I32Store m0+8
         I32Const { value: 4102 }
-        LocalSet { local_index: 27 }
+        LocalSet { local_index: 24 }
         I32Const { value: 0 }
-        LocalGet { local_index: 27 }
+        LocalGet { local_index: 24 }
         I32Store m0+32
         I32Const { value: 0 }
         I32Const { value: 0 }
@@ -242,22 +184,22 @@ stop Branch, end 0x100a
         Return
       End
 >     I32Const { value: 0 }
->     LocalGet { local_index: 28 }
+>     LocalGet { local_index: 31 }
 >     I32Store m0+0
 >     I32Const { value: 0 }
->     LocalGet { local_index: 26 }
+>     LocalGet { local_index: 23 }
 >     I32Store m0+4
 >     I32Const { value: 0 }
->     LocalGet { local_index: 29 }
+>     LocalGet { local_index: 33 }
 >     I32Store m0+8
 >     I32Const { value: 0 }
->     LocalGet { local_index: 32 }
+>     LocalGet { local_index: 35 }
 >     I32Store m0+36
 >     I32Const { value: 0 }
 >     I32Const { value: 0 }
 >     I32Store m0+120
 >     I32Const { value: 0 }
->     LocalGet { local_index: 34 }
+>     LocalGet { local_index: 37 }
 >     I32Store m0+32
 >     I32Const { value: 0 }
 >     I32Const { value: 0 }
@@ -272,7 +214,7 @@ stop Branch, end 0x100a
 >     I64Const { value: 4 }
 >     I64Add
 >     I64Sub
->     LocalGet { local_index: 34 }
+>     LocalGet { local_index: 37 }
 >     ReturnCall { function_index: 2 }
     End
   End

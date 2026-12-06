@@ -11,14 +11,14 @@ main  v4 = in Esp
 main  v5 = in Ebp
 main  v6 = in Esi
 main  v7 = in Edi
-main  v13 = 0x0
-main  v14 = Eq v0 v13
-exit  v39 = 0x1002
-main  v40 = 0x1014
-main  v41 = 0x1004
-main  v42 = select v14 ? v40 : v41
-step 0 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v38 eip v39
-step 1 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v38 eip v42
+main  v12 = 0x0
+main  v13 = Eq v0 v12
+exit  v38 = 0x1002
+main  v39 = 0x1014
+main  v40 = 0x1004
+main  v41 = select v13 ? v39 : v40
+step 0 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v37 eip v38
+step 1 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v37 eip v41
 stop Branch, end 0x1004
 
 ## Wasm (> は抜け道を通らない筋)
@@ -58,14 +58,14 @@ stop Branch, end 0x1004
 >     I64LtU
 >     BrIf { relative_depth: 1 }
 >     I32Const { value: 0 }
->     LocalSet { local_index: 24 }
+>     LocalSet { local_index: 23 }
 >     I32Const { value: 4116 }
 >     I32Const { value: 4100 }
 >     LocalGet { local_index: 2 }
->     LocalGet { local_index: 24 }
+>     LocalGet { local_index: 23 }
 >     I32Eq
 >     Select
->     LocalSet { local_index: 53 }
+>     LocalSet { local_index: 52 }
 >     I32Const { value: 0 }
 >     I32Const { value: 17 }
 >     I32Store m0+120
@@ -73,10 +73,10 @@ stop Branch, end 0x1004
 >     LocalGet { local_index: 2 }
 >     I32Store m0+124
 >     I32Const { value: 0 }
->     LocalGet { local_index: 24 }
+>     LocalGet { local_index: 23 }
 >     I32Store m0+128
 >     I32Const { value: 0 }
->     LocalGet { local_index: 53 }
+>     LocalGet { local_index: 52 }
 >     I32Store m0+32
 >     I32Const { value: 0 }
 >     I32Const { value: 0 }
@@ -91,7 +91,7 @@ stop Branch, end 0x1004
 >     I64Const { value: 2 }
 >     I64Add
 >     I64Sub
->     LocalGet { local_index: 53 }
+>     LocalGet { local_index: 52 }
 >     ReturnCall { function_index: 2 }
     End
   End

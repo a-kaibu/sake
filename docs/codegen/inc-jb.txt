@@ -14,15 +14,15 @@ main  v7 = in Edi
 main  v8 = in flags
 main  v10 = 0x1
 main  v11 = Add v0 v10
-flags v47 = 0xfffff72b
-flags v48 = And v8 v47
-exit  v54 = 0x1001
-main  v55 = And v8 v10
-main  v56 = 0x1013
-main  v57 = 0x1003
-main  v58 = select v55 ? v56 : v57
-step 0 (effects 0..0): regs [v11 v1 v2 v3 v4 v5 v6 v7] flags v53 eip v54
-step 1 (effects 0..0): regs [v11 v1 v2 v3 v4 v5 v6 v7] flags v53 eip v58
+flags v45 = 0xfffff72b
+flags v46 = And v8 v45
+exit  v52 = 0x1001
+main  v53 = And v8 v10
+main  v54 = 0x1013
+main  v55 = 0x1003
+main  v56 = select v53 ? v54 : v55
+step 0 (effects 0..0): regs [v11 v1 v2 v3 v4 v5 v6 v7] flags v51 eip v52
+step 1 (effects 0..0): regs [v11 v1 v2 v3 v4 v5 v6 v7] flags v51 eip v56
 stop Branch, end 0x1003
 
 ## Wasm (> は抜け道を通らない筋)
@@ -55,11 +55,11 @@ stop Branch, end 0x1003
   End
 > I32Const { value: 0 }
 > I32Load m0+120
-> LocalTee { local_index: 70 }
+> LocalTee { local_index: 68 }
 > I32Const { value: 1 }
 > I32And
 > If { blockty: Empty }
-    LocalGet { local_index: 70 }
+    LocalGet { local_index: 68 }
     I32Const { value: 0 }
     I32Load m0+124
     I32Const { value: 0 }
@@ -85,19 +85,19 @@ stop Branch, end 0x1003
 >     LocalGet { local_index: 10 }
 >     I32Const { value: -2261 }
 >     I32And
->     LocalSet { local_index: 59 }
+>     LocalSet { local_index: 57 }
 >     I32Const { value: 4115 }
 >     I32Const { value: 4099 }
 >     LocalGet { local_index: 10 }
 >     LocalGet { local_index: 21 }
 >     I32And
 >     Select
->     LocalSet { local_index: 69 }
+>     LocalSet { local_index: 67 }
 >     I32Const { value: 0 }
 >     LocalGet { local_index: 22 }
 >     I32Store m0+0
 >     I32Const { value: 0 }
->     LocalGet { local_index: 59 }
+>     LocalGet { local_index: 57 }
 >     I32Store m0+36
 >     I32Const { value: 0 }
 >     I32Const { value: 6 }
@@ -109,7 +109,7 @@ stop Branch, end 0x1003
 >     LocalGet { local_index: 21 }
 >     I32Store m0+128
 >     I32Const { value: 0 }
->     LocalGet { local_index: 69 }
+>     LocalGet { local_index: 67 }
 >     I32Store m0+32
 >     I32Const { value: 0 }
 >     I32Const { value: 0 }
@@ -124,7 +124,7 @@ stop Branch, end 0x1003
 >     I64Const { value: 2 }
 >     I64Add
 >     I64Sub
->     LocalGet { local_index: 69 }
+>     LocalGet { local_index: 67 }
 >     ReturnCall { function_index: 2 }
     End
   End
