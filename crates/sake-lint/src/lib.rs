@@ -31,6 +31,7 @@ mod divisions;
 mod heaps;
 mod accel;
 mod menus;
+mod coinit;
 mod curdir;
 mod mutexes;
 mod wcflags;

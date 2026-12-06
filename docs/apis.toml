@@ -2971,3 +2971,19 @@ args = 4
 contract = "ウィンドウのメニューの行の最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。"
 unsupported = ["無いウィンドウ", "ウィンドウのメニューの行でないメニュー", "まだ並べていないメニューの行", "範囲の外の項目"]
 verified = ["menu.golden: nscripter.item, bar.item, chars.item, wrap.cx"]
+
+[[api]]
+module = "ole32"
+name = "CoInitialize"
+args = 1
+contract = "スレッドごとに初期化の回数を数える。予約の引数が NULL なら回数を足し、初めてなら S_OK と最後のエラー 0、二度目からは S_FALSE (最後のエラーは変えない)。NULL でなければ E_INVALIDARG と最後のエラー 0 (初期化した後)。"
+unsupported = ["初期化していないスレッドへの NULL でない予約の引数", "尽きた初期化の回数"]
+verified = ["coinit.golden: init.first, init.second, init.reserved, init.again"]
+
+[[api]]
+module = "ole32"
+name = "CoUninitialize"
+args = 0
+contract = "呼んだスレッドの初期化の回数を一つ減らす。最後の一回は最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない (最後のエラーも変えない)。"
+unsupported = []
+verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.again, uninit.extra"]

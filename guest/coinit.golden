@@ -1,1 +1,11 @@
-x
+coinit: start
+uninit.before error=0x000004d2
+init.first=0x00000000 error=0x00000000
+init.second=0x00000001 error=0x000004d2
+init.reserved=0x80070057 error=0x00000000
+uninit.first error=0x000004d2
+uninit.second error=0x0000007e
+init.again=0x00000000 error=0x00000000
+uninit.again error=0x0000007e
+uninit.extra error=0x000004d2
+coinit: end
