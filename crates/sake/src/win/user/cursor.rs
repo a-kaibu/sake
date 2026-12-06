@@ -62,6 +62,9 @@ pub struct Cursors {
     pub doomed: BTreeSet<Hcursor>,
     /// LoadCursorA が資源から作った共有のカーソル: (モジュール, 名前) から。
     pub loaded: BTreeMap<(u32, crate::pe::Key), Hcursor>,
+    /// LoadIconA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前) から。カーソルと同じハンドルの並び。
+    /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。
+    pub icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
     next: u32,
 }
 
@@ -75,9 +78,36 @@ impl Cursors {
     /// - 変える: self.cursors, self.next
     /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
     pub fn insert(&mut self, cursor: Cursor) -> Option<Hcursor> {
+        let handle = self.take()?;
+        self.cursors.insert(handle, cursor);
+        Some(handle)
+    }
+
+    /// 資源のアイコンの組を、カーソルと同じ並びの新しいハンドルで覚える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: 次の奇数のハンドルを (モジュール, 名前) の共有のアイコンにして返す @test(the_resicon_scenario_translated_matches_windows)
+    /// - 変える: self.icons, self.next
+    /// - 失敗: 何も変えない @test(the_resicon_scenario_translated_matches_windows)
+    pub fn insert_icon(&mut self, module: u32, name: crate::pe::Key) -> Option<Hcursor> {
+        let handle = self.take()?;
+        self.icons.insert((module, name), handle);
+        Some(handle)
+    }
+
+    /// 次のハンドルを取る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: 次の奇数のハンドル (最初は FIRST_CURSOR) @test(the_cursor_scenario_translated_matches_windows)
+    /// - 変える: self.next
+    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+    fn take(&mut self) -> Option<Hcursor> {
         let handle = Hcursor(if self.next == 0 { FIRST_CURSOR } else { self.next });
         self.next = handle.0.checked_add(2)?;
-        self.cursors.insert(handle, cursor);
         Some(handle)
     }
 

@@ -506,6 +506,8 @@ sake::registry registry::any_working_host_matches_windows
 sake::registry registry::the_default_host_matches_windows
 sake::rescursor rescursor::any_working_host_matches_windows
 sake::rescursor rescursor::the_default_host_matches_windows
+sake::resicon resicon::any_working_host_matches_windows
+sake::resicon resicon::the_default_host_matches_windows
 sake::screen screen::any_working_host_matches_windows
 sake::screen screen::the_default_host_matches_windows
 sake::sdlwindow sdlwindow::any_working_host_matches_windows
@@ -654,6 +656,7 @@ sake::translated_api translated_api::the_palette_scenario_translated_matches_win
 sake::translated_api translated_api::the_procid_scenario_translated_matches_windows
 sake::translated_api translated_api::the_registry_scenario_translated_matches_windows
 sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows
+sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows
 sake::translated_api translated_api::the_screen_scenario_translated_matches_windows
 sake::translated_api translated_api::the_sdlwindow_scenario_translated_matches_windows
 sake::translated_api translated_api::the_semaphore_scenario_translated_matches_windows

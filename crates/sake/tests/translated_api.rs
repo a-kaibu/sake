@@ -354,4 +354,10 @@ mod translated_api {
     fn the_spikrkr_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::SPIKRKR, sake_testkit::SPIKRKR_EXIT, sake_testkit::SPIKRKR_GOLDEN, CodePage::Western);
     }
+
+    /// 実行ファイルの資源のアイコン (1252 の設定)
+    #[test]
+    fn the_resicon_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::RESICON, sake_testkit::RESICON_EXIT, sake_testkit::RESICON_GOLDEN, CodePage::Western);
+    }
 }
