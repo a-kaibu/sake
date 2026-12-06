@@ -5,11 +5,12 @@
  *   16 個ずつの塊の大きな番号 (65348)。
  * - 受け取り先の長さ: 文字列より短い (5)、1、0。
  * - 無い文字列: 在る塊の中の空き、塊ごと無い番号。
+ * - 1252 の 0xA0 から 0xFF と 0x80 から 0x9F の文字 (変換の表、全てのバイトを書く)。
  * - ドイツ語 (0x0407) だけの表の文字列 (言語が合わなくても読むか)。
  * - hInstance が NULL。
  *
  * 各行の前に最後のエラーを 1234 にし、受け取り先を 'x' で埋めてから呼ぶ。値、最後のエラー、受け取り先の
- * 先頭の 12 バイト (16 進) を書く。1252 の設定で比べる (ASCII でない文字の変換が 1252)。
+ * 先頭の 12 バイト (変換の表は 130 バイト、16 進) を書く。1252 の設定で比べる (ASCII でない文字の変換が 1252)。
  */
 #include "out.h"
 
@@ -17,11 +18,17 @@ IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
 IMPORT int WINAPI LoadStringA(HANDLE instance, DWORD id, char *buffer, int size);
 
 #define MARK 1234u
-#define FILL 64
+#define FILL 160
 
 static char buffer[FILL];
 
+static void loaded_shown(const char *name, HANDLE instance, DWORD id, int size, int shown);
+
 static void loaded(const char *name, HANDLE instance, DWORD id, int size) {
+    loaded_shown(name, instance, id, size, 12);
+}
+
+static void loaded_shown(const char *name, HANDLE instance, DWORD id, int size, int shown) {
     int got;
     DWORD error;
     int i;
@@ -37,7 +44,7 @@ static void loaded(const char *name, HANDLE instance, DWORD id, int size) {
     put(" error=");
     put_hex(error);
     put(" bytes=");
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < shown; i++) {
         const char digits[] = "0123456789abcdef";
         char pair[3];
         pair[0] = digits[((unsigned char)buffer[i]) >> 4];
@@ -56,6 +63,7 @@ void entry(void) {
     loaded("neutral.hello", exe, 1, FILL);
     loaded("neutral.latin", exe, 2, FILL);
     loaded("neutral.high", exe, 65348, FILL);
+    loaded_shown("neutral.western", exe, 3, FILL, 130);
     loaded("size.short", exe, 20, 5);
     loaded("size.one", exe, 20, 1);
     loaded("size.zero", exe, 20, 0);

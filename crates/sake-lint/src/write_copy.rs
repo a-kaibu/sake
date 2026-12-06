@@ -75,7 +75,7 @@ fn slow_copies(repo: &mut Repo) {
 
 /// 自己試験: 書いた写しを移さない。
 fn never_moved(repo: &mut Repo) {
-    repo.edit("crates/sake/src/mem.rs", |text| text.replacen("self.backings.copies.wrote(self.process, fault_addr);", "", 1));
+    repo.edit("crates/sake/src/mem.rs", |text| text.replacen("self.backings.copies.wrote(backing, offset, piece);", "", 1));
 }
 
 /// 自己試験: 書き込めるイメージのページを扱わない使い方に戻す。
