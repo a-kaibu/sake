@@ -757,3 +757,17 @@ pub const METRICFIRST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/metricf
 pub const METRICFIRST_GOLDEN: &[u8] = include_bytes!("../../../guest/metricfirst.golden");
 /// `guest/metricfirst.c` の終了コード。
 pub const METRICFIRST_EXIT: u32 = 42;
+
+/// 書けない記録で RtlUnwind を呼ぶゲスト (`guest/sehunwindro.c`)。
+pub const SEHUNWINDRO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehunwindro.exe"));
+/// `guest/sehunwindro.c` を Windows 実機で動かしたときの標準出力。
+pub const SEHUNWINDRO_GOLDEN: &[u8] = include_bytes!("../../../guest/sehunwindro.golden");
+/// `guest/sehunwindro.c` の終了コード。
+pub const SEHUNWINDRO_EXIT: u32 = 42;
+
+/// 連なりに無い行き先で RtlUnwind を呼ぶゲスト (`guest/sehbadtarget.c`)。
+pub const SEHBADTARGET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehbadtarget.exe"));
+/// `guest/sehbadtarget.c` を Windows 実機で動かしたときの標準出力。
+pub const SEHBADTARGET_GOLDEN: &[u8] = include_bytes!("../../../guest/sehbadtarget.golden");
+/// `guest/sehbadtarget.c` の終了コード。
+pub const SEHBADTARGET_EXIT: u32 = 42;

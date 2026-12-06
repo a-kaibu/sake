@@ -3,9 +3,11 @@
  *
  * - 吉里吉里2 と同じく GetKeyboardType と LoadStringA (無い文字列) を先に呼んでから、プロセスで最初の
  *   GetSystemMetrics (SM_MIDEASTENABLED 0x4A、`first.`)。
- * - SM_CXSIZE (0x1E) の他の全ての番号 (0x2006 から下へ 0 まで、-1 から -0x10000 まで、0x10000 から 0x2007 まで)
- *   を呼び、最後のエラーを 0 にした番号だけを書く (`zero.番号`)。
- * - 最後に SM_CXSIZE (`size.`): 0 にするなら、他のどの番号も SM_CXSIZE と同じ一度だけの準備をしない。
+ * - SM_CXSIZE (0x1E) と SM_CXSMSIZE (0x34) の他の全ての番号を区切りごとに呼び (`segment.始め..終わり`、
+ *   この順に一つずつ。始めが終わりより大きければ下へ)、最後のエラーを 0 にした番号だけを書く (`zero.番号`)。
+ *   吉里吉里2 の呼ぶ SM_DBCSENABLED (0x2A) を先に、SM_CXSIZE と SM_CXSMSIZE の間を次に置く (0 にした番号より後の
+ *   番号は、同じ準備を共にしても 0 にしないので分からない)。
+ * - 最後に SM_CXSIZE (`size.`): 0 にするなら、区切りのどの番号も SM_CXSIZE と同じ一度だけの準備をしない。
  *
  * 各呼び出しの前に最後のエラーを 1234 にする。
  */
@@ -22,7 +24,7 @@ IMPORT int WINAPI LoadStringA(HANDLE instance, DWORD id, char *buffer, int size)
 static char buffer[0x400];
 
 static void probe(int index) {
-    if (index == SIZE) {
+    if (index == SIZE || index == 0x34) {
         return;
     }
     SetLastError(MARK);
@@ -34,8 +36,24 @@ static void probe(int index) {
     }
 }
 
+static void segment(int start, int end) {
+    int index = start;
+    int step = start <= end ? 1 : -1;
+    put("segment.");
+    put_hex((DWORD)start);
+    put("..");
+    put_hex((DWORD)end);
+    put("\r\n");
+    for (;;) {
+        probe(index);
+        if (index == end) {
+            break;
+        }
+        index += step;
+    }
+}
+
 void entry(void) {
-    int index;
     int value;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     line("keyboard", (DWORD)GetKeyboardType(0));
@@ -46,15 +64,13 @@ void entry(void) {
     value = GetSystemMetrics(0x4A);
     line("first", (DWORD)value);
     line("first.error", GetLastError());
-    for (index = 0x2006; index >= 0; index--) {
-        probe(index);
-    }
-    for (index = -1; index >= -0x10000; index--) {
-        probe(index);
-    }
-    for (index = 0x10000; index >= 0x2007; index--) {
-        probe(index);
-    }
+    segment(0x2A, 0x2A);
+    segment(0x1F, 0x29);
+    segment(0x2B, 0x33);
+    segment(-1, -0x10000);
+    segment(0x2007, 0x10000);
+    segment(0x35, 0x2006);
+    segment(0, 0x1D);
     SetLastError(MARK);
     value = GetSystemMetrics(SIZE);
     line("size", (DWORD)value);
