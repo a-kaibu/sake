@@ -4,6 +4,8 @@
 //!   見逃さない。
 //! - atomic: 不可分な命令 (LOCK) の不可分さが解読・持ち上げ・変換を通って残り、重複ロードの削減が
 //!   それを跨がない。
+//! - lazy: 遅延したフラグの演算の番号と式が参照実行器の alu と同じで、持ち上げた statepoint の EFLAGS を
+//!   表し、表さない形を eval が拒む。
 //! - lift: 持ち上げたブロックの実行 (eval) と、簡約したブロックの実行が、参照実行器
 //!   (sake-cpu の exec::step を命令の数だけ) と止まり方・状態・メモリまで一致する (差分試験)。
 //! - missed: 最適化の取りこぼし。後の命令が全て書き直すフラグの計算が、ブロックの終わりの状態に残らない
@@ -21,6 +23,8 @@ mod alias;
 mod atomic;
 #[cfg(test)]
 mod harness;
+#[cfg(test)]
+mod lazy;
 #[cfg(test)]
 mod lift;
 #[cfg(test)]

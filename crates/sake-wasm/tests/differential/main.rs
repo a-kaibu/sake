@@ -9,6 +9,7 @@
 //! - fast: 速い経路の表で当たったアクセスを領域へ直に読み書きするブロック (baseline と最適化の段)。
 //! - cold: 翻訳する前に参照実行器で走らせる冷たい入口 (何度目の実行でも参照実行器と等しい)。
 //! - encoding: 翻訳器が自分で書く Wasm の符号 (命令の本体、module の頭の後の code section) が wasm_encoder と同じ。
+//! - lazy: 遅延したフラグを作る `flags` 関数と状態の記憶の読み戻しが、どの演算でも参照実行器の alu と等しい。
 //! - link: ブロックからブロックへ直に移るつなぎ (直接・間接の分岐、書き換え、別名、境界、実行量)。
 //! - metered: 計測器を渡した実行が渡さない実行と同じで、命令を全て一度ずつ数え、段に名前を付ける。
 
@@ -24,6 +25,8 @@ mod fast;
 mod harness;
 #[cfg(test)]
 mod kinds;
+#[cfg(test)]
+mod lazy;
 #[cfg(test)]
 mod link;
 #[cfg(test)]

@@ -8,6 +8,8 @@
 use sake::end::End;
 use sake::host::fake::{Behavior, FakeHost};
 use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
+use sake_meter::event::Gauge;
+use sake_meter::experience::{Experience, Spread};
 use sake_meter::profile::Profile;
 use sake_meter::recorder::{Allocs, Clock, Recorder};
 use sake_prof::alloc::Counting;
@@ -305,6 +307,35 @@ pub fn add_profile(table: &mut Table, scenario: &str, profile: &Profile) {
             put(table, scenario, &format!("allocs {key}"), allocs);
             put(table, scenario, &format!("alloc_bytes {key}"), bytes);
         }
+    }
+    add_experience(table, scenario, &Experience::of(profile));
+}
+
+/// 体感の指標のうち、仮想の時刻と資源の量 (実行ごとに同じ値) を `experience.` の行として足す。実時間の
+/// 欄は機械で変わるので載せない。0 の欄は行にしない (0 から増えれば記録に無い行として落ちる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 0 でない指標の行を足す @test(the_counts_of_a_scenario_are_the_same_every_time)
+/// - 変える: table
+fn add_experience(table: &mut Table, scenario: &str, experience: &Experience) {
+    let mut nonzero = |name: &str, value: u64| {
+        if value > 0 {
+            put(table, scenario, &format!("experience.{name}"), value);
+        }
+    };
+    nonzero("frames", experience.frames);
+    nonzero("unanswered", experience.unanswered);
+    nonzero("sound_starved", experience.sound_starved);
+    let spreads: [(&str, Spread); 3] = [("frame_gap", experience.frame_gap), ("input_to_frame", experience.input_to_frame), ("sound_gap", experience.sound_gap)];
+    for (name, spread) in spreads {
+        nonzero(&format!("{name}.p50"), spread.p50);
+        nonzero(&format!("{name}.p95"), spread.p95);
+        nonzero(&format!("{name}.max"), spread.max);
+    }
+    for gauge in Gauge::ALL {
+        nonzero(&format!("peak.{}", gauge.name()), experience.peak.get(gauge));
+        nonzero(&format!("growth.{}", gauge.name()), experience.growth.get(gauge));
     }
 }
 

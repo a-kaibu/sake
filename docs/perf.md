@@ -20,6 +20,12 @@ CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写し
 最適化した・重複ロードを除いた)、参照実行器へ落ちた理由ごとの回数、段・kome の操作・API・入口ごとの
 回数と確保を記録する。命令の数の他は一致しなければ落ちる (減っても落ちるので、良くなったら `--update`)。
 
+記録器で動かした実行からは、体感の指標 (`sake_meter::experience::Experience`、定義はプロファイラーと同じ) の
+うち実行ごとに同じ値になるものを `experience.<名前>` の行にする: 見せた画面の数、フレームの間隔・押す入力から
+表示まで・音が止まってから鳴るまでの p50/p95/最大 (仮想の時刻、ナノ秒)、応えなかった入力、音の止まり、
+資源の量の最大 (`peak.*`) と最初から最後への増え (`growth.*`)。実時間の欄は機械で変わるので載せない。
+0 の指標は行にしない (0 から増えれば記録に無い行として落ちる)。
+
 ## 生成した命令の数 (crates/sake-bench/src/codegen.rs)
 
 決まった命令の列 (fixture: 比較と条件分岐、ALU とフラグ、部分幅、読み書き、関数の入口と出口、短いループ、
@@ -42,6 +48,26 @@ setcc・cmov、シフト、IMUL、BSF、つなぎ、レジスタへの分岐) �
 実行したホストの命令の数はシナリオの `instructions` (wasmi を Cachegrind で) と、固定した環境での V8 の
 測り方 (docs/measurements.md) で見る。
 
+### 遅延したフラグ (2026-12-06)
+
+最適化の段は、全ての状態フラグを決める ADD・SUB・CMP・AND・OR・XOR・TEST・NEG と、CF を残す INC・DEC の
+EFLAGS を作らずに、演算の番号と引数を状態の記憶 (`LAZY_OP`・`LAZY_A`・`LAZY_B`、abi.rs) に置く
+(QEMU の cc_op と同じ考え)。Guest SSA の statepoint は `Step::lazy` にその作り方を持ち、`eval` が全ての
+差分試験の中で `LazyOp::apply` と statepoint の EFLAGS が等しいことを確かめる。前の EFLAGS は演算の決める
+ビットを落とした値にするので、簡約が前の演算のフラグの式を必要なビットだけにする。
+
+- 読む所が作る: Rust の `abi::decode`、baseline の入口 (`chain::materialize`)、最適化の段の入口
+  (入口の EFLAGS の要るビットに状態フラグがあるときだけ、`sake_ssa::demand` の需要ビットで決める)。
+  作る関数はつなぎの module の `flags(op, a, b, prior)` で、持ち上げと同じ Builder の式
+  (`sake_ssa::lazy::materialize`) から、二度使う値だけを局所変数に置いて作る。
+- 周を繰り返すブロックは、周の入口の EFLAGS を局所変数に持ち、周の入口で抜けるとき
+  (`store_loop_flags`) と、周の入口と状態フラグの外で同じ EFLAGS を書く抜け道で書く。
+- EFLAGS の欄を書く関数は lint `flags-slot-owners` が決めた所だけに限り、`LAZY_OP` も書くことを確かめる。
+
+効き目 (codegen の筋の命令の数): cmp-jb 160 → 86、ram-loop 249 → 192 (SSA のフラグの値 33 → 3)、
+count-loop 161 → 110。wasmi の命令の数: headless.optimizing −30%、crt −16%、ddraw −8.5%、compute −3.6%、ramloop 一周 −29%。
+つなぎの module に `flags` を作る費用が実行器ごとに一度 (約 100 万命令) 足される。
+
 ## 性能契約 (crates/sake-bench/src/contracts.rs)
 
 数のゲートは記録からの変化を見つけるが、記録し直せば退行も通る。契約は記録し直しても変わらない約束で、
@@ -57,6 +83,7 @@ setcc・cmov、シフト、IMUL、BSF、つなぎ、レジスタへの分岐) �
 | retranslate-only-when-needed / file-write-loop | 作って書いて閉じる繰り返しは訳し直さず、書いたバイトだけをホストへ運ぶ |
 | copy-once / partial-write | 大きな書き込みをホストが 4 KiB ずつ終えても、増える確保は書き込みの大きさまで |
 | pass-once / optimizing-scenarios | 簡約は持ち上げごとに一度、読み出しを除いたブロックだけもう一度。重複ロードの削減は持ち上げごとに一度 |
+| no-leak / api-loops | API の繰り返しを倍にしても、ハンドル・オブジェクト・タイマ・入出力・実体・ゲストのメモリの量の最大 (体感の指標 experience.peak.*) は増えない |
 
 破れた契約は、標準出力へ一行の JSON の診断を書く:
 

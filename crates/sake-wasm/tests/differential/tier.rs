@@ -153,7 +153,8 @@ fn stores_to(wasm: &[u8], offset: u32) -> usize {
 }
 
 /// 繰り返しが入口の値のまま残すレジスタ (`nop; inc eax; dec ecx; jnz 先頭` の EBX) は、どの抜け道でも
-/// 記憶へ書き戻さない。変えるレジスタ (EAX・ECX) と EFLAGS は抜け道 (TF・周の入口へ戻る・終わり) ごとに書く。
+/// 記憶へ書き戻さない。変えるレジスタ (EAX・ECX) と、EFLAGS の `dec` の作り方 (LAZY_OP・LAZY_A・LAZY_B) は
+/// 抜け道 (TF・周の入口へ戻る・終わり) ごとに書く。周を繰り返すときは記憶へ書かない (局所変数に持つ)。
 #[test]
 fn registers_the_loop_keeps_are_not_written_back() {
     let mut ram = super::harness::Ram::new(false);
@@ -164,8 +165,11 @@ fn registers_the_loop_keeps_are_not_written_back() {
     for kept in [sake_cpu::Reg::Ebx, sake_cpu::Reg::Edx, sake_cpu::Reg::Esp, sake_cpu::Reg::Ebp, sake_cpu::Reg::Esi, sake_cpu::Reg::Edi] {
         assert_eq!(stores_to(&wasm, slot(kept)), 0, "{kept:?}");
     }
-    for changed in [slot(sake_cpu::Reg::Eax), slot(sake_cpu::Reg::Ecx), sake_wasm::abi::FLAGS] {
+    for changed in [slot(sake_cpu::Reg::Eax), slot(sake_cpu::Reg::Ecx)] {
         assert!(stores_to(&wasm, changed) >= 3, "{changed}");
+    }
+    for lazy in [sake_wasm::abi::LAZY_OP, sake_wasm::abi::LAZY_A, sake_wasm::abi::LAZY_B] {
+        assert_eq!(stores_to(&wasm, lazy), 3, "{lazy}");
     }
 }
 
@@ -238,6 +242,45 @@ fn a_loop_mixing_tiers_counts_each_block_in_its_own_tier() {
         assert!(optimized <= compiled, "{round}: {after:?}");
         if round == 1 {
             assert_eq!((compiled, interpreted, optimized), (40, 0, 30), "{after:?}");
+        }
+    }
+}
+
+/// 周を繰り返した後、EFLAGS を変えない命令 (`nop`) の後の読み出しが外れる (`nop; mov ebx, [edi];
+/// add edi, 0x100; dec ecx; jnz 先頭`)。抜ける statepoint の EFLAGS は周の入口のまま (書き方 Unchanged)
+/// だが、周の入口の EFLAGS は前の周の `dec` が作ったもので、記憶の値 (ブロックの入口) より進んでいる。
+/// どの実行量でも参照実行器と等しい。
+#[test]
+fn a_fault_after_an_unchanged_statepoint_writes_the_flags_the_loop_made() {
+    use sake_cpu::{Cpu, Flags, Reg};
+    const CODE: [u8; 13] = [0x90, 0x8B, 0x1F, 0x81, 0xC7, 0x00, 0x01, 0x00, 0x00, 0x49, 0x75, 0xF4, 0xF4];
+    for budget in [1u64, 5, 6, 9, 10, 11, 30, 100] {
+        let mut start = Cpu::new(super::harness::CODE);
+        start.set_reg(Reg::Ecx, 100);
+        start.set_reg(Reg::Edi, 0x6C00);
+        start.flags = Flags::from_bits(Flags::CF | Flags::ZF | Flags::OF | Flags::SF);
+        let translator = loop_matches(&CODE, start, budget);
+        if budget == 100 {
+            assert!(translator.stats().optimized_steps > 10, "{:?}", translator.stats());
+        }
+    }
+}
+
+/// 周の中で DF を変え (`std`)、次の周で全ての状態フラグを決める演算 (`add`) の後の読み出しが外れる
+/// (`add edi, 0x100; mov ebx, [edi]; std; dec ecx; jnz 先頭`)。`add` の前の EFLAGS は状態フラグの外で周の
+/// 入口と等しいが、周の入口の DF は前の周の `std` が立てたもので、記憶の値 (ブロックの入口) と違う。
+/// どの実行量でも参照実行器と等しい。
+#[test]
+fn a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made() {
+    use sake_cpu::{Cpu, Reg};
+    const CODE: [u8; 13] = [0x81, 0xC7, 0x00, 0x01, 0x00, 0x00, 0x8B, 0x1F, 0xFD, 0x49, 0x75, 0xF4, 0xF4];
+    for budget in [1u64, 5, 6, 9, 10, 11, 30, 100] {
+        let mut start = Cpu::new(super::harness::CODE);
+        start.set_reg(Reg::Ecx, 100);
+        start.set_reg(Reg::Edi, 0x6B00);
+        let translator = loop_matches(&CODE, start, budget);
+        if budget == 100 {
+            assert!(translator.stats().optimized_steps > 10, "{:?}", translator.stats());
         }
     }
 }

@@ -11,7 +11,6 @@ main  v4 = in Esp
 main  v5 = in Ebp
 main  v6 = in Esi
 main  v7 = in Edi
-flags v8 = in flags
 step 0 (effects 0..0): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v8 eip v0
 stop Branch, end 0x1002
 

@@ -418,3 +418,39 @@ Interpret の番号が Rust と食い違う・ゲートが同じバイト列で�
 試験 `node::fresh_block_bytes_run_the_same_as_windows` は、バイト列を違えても出力が Windows 実機と同じで、読み込んだ
 module がどれも初回呼び出しを済ませ、全て返ることを確かめる。性能のゲートの基準 (docs/bench.json) の v8 の
 `run_ms`・`instantiate_ms`・`first_call_ms` は、この条件でこの機械で測り直した。
+
+## 遅延したフラグ (2026-12-06)
+
+数は sake-bench (wasmi を Cachegrind、docs/perf-counts.tsv)、前は 905c197。
+
+| シナリオ | 前 | 後 | 変化 |
+| --- | ---: | ---: | ---: |
+| headless.optimizing | 137,422,667 | 95,889,338 | −30.2% |
+| crt.optimizing | 633,566,601 | 534,617,892 | −15.6% |
+| ddraw.optimizing | 176,164,245 | 161,119,304 | −8.5% |
+| compute.optimizing | 641,522,590 | 618,178,043 | −3.6% |
+| ramloop 一周 ((2x − 1x) / 4096) | 723 | 513 | −29% |
+| write.full.whole (起動の固定費) | 6,944,400 | 8,009,253 | +1,064,853 |
+
+起動の固定費は、つなぎの module の `flags` を実行器ごとに一度作る費用 (式の簡約と符号化、wasmi の
+読み込み)。baseline だけのシナリオは、入口で遅延を確かめる分 (ramloop 一周 +0.7%) 増える。
+
+V8 (Node 22、node/bench.mjs を前と後で交互に 6 回、run_ms の最小): headless_v8 22.5 → 22.6 ms
+(揺れの中)、compute_v8 25.9 → 24.2 ms。V8 は使わないフラグの式の一部を自分で消すので、Wasm の命令の
+数ほどは縮まない。
+
+途中で見つけたこと:
+
+- 周ごとに LAZY_OP・LAZY_A・LAZY_B を記憶へ書くと、一周あたりの書き込みが増えて compute が +14% に
+  なった。周の入口の EFLAGS を局所変数に持ち、抜けるときだけ書く形にした。
+- そのとき、周を繰り返した後に EFLAGS が周の入口のまま (Unchanged) の statepoint や、前の EFLAGS が
+  状態フラグの外で周の入口と等しい statepoint で抜けると、記憶にはブロックの入口の EFLAGS が残る。
+  差分試験 `a_fault_after_an_unchanged_statepoint_writes_the_flags_the_loop_made` と
+  `a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made` がこれを捕まえ、`store_flags` が
+  周を繰り返すブロックでは周の入口の EFLAGS を書くようにした。
+- `flags` 関数を、式の全ての値を 96 個の局所変数へ計算する形で作ると、呼ぶたびの局所変数の 0 埋めと
+  写しで compute が +4% だった。二度使う値だけを局所変数 (最大 7 個) に置き、他は式のまま書く形にした。
+- `LazyOp::apply` が `Flags::from_bits` で常に 1 のビット 1 を足していたので、Wasm の式 (足さない) と
+  前の EFLAGS にビット 1 が無いときだけ違った。apply を Wasm の式と同じにした (試験
+  `the_flags_function_matches_lazy_apply_for_every_op` が捕まえた)。
+

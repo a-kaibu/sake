@@ -98,19 +98,25 @@ pub(crate) fn unshadowed(repo: &mut Repo) {
 
 /// 最適化の段のコード。
 pub(crate) const TIER: &str = "crates/sake-wasm/src/tier.rs";
+/// 最適化の段の下の module (tier/*.rs)。
+pub(crate) const TIER_DIR: &str = "crates/sake-wasm/src/tier/";
 
 /// 最適化の段は演算の import を呼ばない (演算は Guest SSA の式をその場で計算する)。呼ぶ import は
 /// メモリの読み書き (`Import::Load`・`Import::Store`) だけ。
 pub fn jit_tier(repo: &Repo, report: &mut Report) {
-    for (at, line) in repo.text(TIER).lines().enumerate() {
-        let code = line.trim_start();
-        if code.starts_with("//") {
-            continue;
-        }
-        for (start, _) in line.match_indices("Import::") {
-            let name: String = line.get(start.saturating_add(8)..).unwrap_or("").chars().take_while(char::is_ascii_alphanumeric).collect();
-            if name != "Load" && name != "Store" {
-                report.add(TIER, at.saturating_add(1), format!("最適化の段が演算の import (Import::{name}) を使っている"));
+    // tier.rs と、その下の module (tier/*.rs)。
+    let files: Vec<(&str, &str)> = core::iter::once((TIER, repo.text(TIER))).chain(repo.under(TIER_DIR, ".rs")).collect();
+    for (path, text) in &files {
+        for (at, line) in text.lines().enumerate() {
+            let code = line.trim_start();
+            if code.starts_with("//") {
+                continue;
+            }
+            for (start, _) in line.match_indices("Import::") {
+                let name: String = line.get(start.saturating_add(8)..).unwrap_or("").chars().take_while(char::is_ascii_alphanumeric).collect();
+                if name != "Load" && name != "Store" {
+                    report.add(path, at.saturating_add(1), format!("最適化の段が演算の import (Import::{name}) を使っている"));
+                }
             }
         }
     }
@@ -119,7 +125,7 @@ pub fn jit_tier(repo: &Repo, report: &mut Report) {
     }
     // 書き戻しの削減は、繰り返しが入口の値のまま残す欄 (kept) にだけ効く。値が入口の値に見えても、
     // 繰り返しが変える欄を書かずに抜けると、記憶には最初の周の値が残る。
-    let text = repo.text(TIER);
+    let text: String = files.iter().map(|(_, text)| *text).collect();
     if !text.contains("if !(self.kept(index) && self.entry_value(index, value)) {") {
         report.add(TIER, 1, "statepoint で抜けるとき、繰り返しが残す欄 (kept) でない欄を書き戻さないことがある");
     }

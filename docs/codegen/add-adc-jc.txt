@@ -15,51 +15,18 @@ flags v8 = in flags
 main  v9 = 0x0
 main  v10 = Add v0 v3
 main  v11 = Ult v10 v0
-exit  v12 = Xor v0 v3
-exit  v13 = Xor v0 v10
-exit  v14 = Xor v3 v10
-exit  v15 = And v13 v14
-exit  v16 = Xor v12 v10
 main  v17 = 0x4
-exit  v18 = Shr v16 v17
 main  v19 = 0x1
-exit  v20 = And v18 v19
 main  v21 = 0x1f
-exit  v22 = Shr v15 v21
-exit  v23 = And v22 v19
-exit  v24 = Shr v10 v21
-exit  v25 = And v24 v19
-exit  v26 = Eq v10 v9
 main  v27 = 0xff
-exit  v28 = And v10 v27
 main  v29 = 0xf0
-exit  v30 = And v10 v29
-exit  v31 = Shr v30 v17
-exit  v32 = Xor v28 v31
 main  v33 = 0x2
-exit  v34 = Shr v32 v33
-exit  v35 = Xor v32 v34
-exit  v36 = Shr v35 v19
-exit  v37 = Xor v35 v36
-exit  v38 = And v37 v19
-exit  v39 = Xor v38 v19
-exit  v40 = Shl v39 v33
-exit  v41 = Or v11 v40
-exit  v42 = Shl v20 v17
-exit  v43 = Or v41 v42
 main  v44 = 0x6
-exit  v45 = Shl v26 v44
-exit  v46 = Or v43 v45
 main  v47 = 0x7
-exit  v48 = Shl v25 v47
-exit  v49 = Or v46 v48
 main  v50 = 0xb
-exit  v51 = Shl v23 v50
-exit  v52 = Or v49 v51
 flags v53 = 0xfffff72a
 flags v54 = And v8 v53
 flags v55 = 0x8d5
-exit  v56 = Or v54 v52
 exit  v57 = 0x1002
 main  v58 = Add v2 v1
 main  v59 = Add v58 v11
@@ -152,9 +119,6 @@ stop Branch, end 0x1006
     I32Const { value: 0 }
     LocalGet { local_index: 4 }
     I32Store m0+8
-    I32Const { value: 0 }
-    LocalGet { local_index: 10 }
-    I32Store m0+36
     I32Const { value: 0 }
     I32Const { value: 4096 }
     I32Store m0+32
@@ -284,28 +248,6 @@ stop Branch, end 0x1006
 >     I32And
 >     Select
 >     LocalSet { local_index: 113 }
->     LocalGet { local_index: 113 }
->     I32Const { value: 4096 }
->     I32Eq
->     LocalGet { local_index: 0 }
->     LocalGet { local_index: 1 }
->     I64Const { value: 3 }
->     I64Add
->     I64GtU
->     I32And
->     If { blockty: Empty }
-        LocalGet { local_index: 21 }
-        LocalGet { local_index: 70 }
-        LocalGet { local_index: 108 }
-        LocalSet { local_index: 10 }
-        LocalSet { local_index: 4 }
-        LocalSet { local_index: 2 }
-        LocalGet { local_index: 1 }
-        I64Const { value: 3 }
-        I64Add
-        LocalSet { local_index: 1 }
-        Br { relative_depth: 1 }
-      End
 >     I32Const { value: 0 }
 >     LocalGet { local_index: 21 }
 >     I32Store m0+0
@@ -315,6 +257,9 @@ stop Branch, end 0x1006
 >     I32Const { value: 0 }
 >     LocalGet { local_index: 108 }
 >     I32Store m0+36
+>     I32Const { value: 0 }
+>     I32Const { value: 0 }
+>     I32Store m0+120
 >     I32Const { value: 0 }
 >     LocalGet { local_index: 113 }
 >     I32Store m0+32
@@ -341,9 +286,6 @@ stop Branch, end 0x1006
   I32Const { value: 0 }
   LocalGet { local_index: 4 }
   I32Store m0+8
-  I32Const { value: 0 }
-  LocalGet { local_index: 10 }
-  I32Store m0+36
   I32Const { value: 0 }
   I32Const { value: 4096 }
   I32Store m0+32
