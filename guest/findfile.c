@@ -15,9 +15,9 @@
 
 typedef struct {
     DWORD attributes;
-    unsigned long long created;
-    unsigned long long accessed;
-    unsigned long long written;
+    DWORD created[2];
+    DWORD accessed[2];
+    DWORD written[2];
     DWORD size_high;
     DWORD size_low;
     DWORD reserved0;
@@ -45,7 +45,12 @@ static void fill(FIND_DATA *data) {
     }
 }
 
-static int near(unsigned long long time) {
+static unsigned long long joined(const DWORD *time) {
+    return (unsigned long long)time[1] << 32 | time[0];
+}
+
+static int near(const DWORD *pair) {
+    unsigned long long time = joined(pair);
     unsigned long long distance = time > now ? time - now : now - time;
     return distance < 60 * SECOND;
 }
@@ -67,7 +72,7 @@ static void entry_line(const char *name, const FIND_DATA *data) {
     put(" times_near=");
     put_hex((DWORD)(near(data->created) | near(data->accessed) << 1 | near(data->written) << 2));
     put(" order=");
-    put_hex((DWORD)(data->created <= data->written) | (DWORD)(data->created <= data->accessed) << 1);
+    put_hex((DWORD)(joined(data->created) <= joined(data->written)) | (DWORD)(joined(data->created) <= joined(data->accessed)) << 1);
     put("\r\n");
 }
 

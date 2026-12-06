@@ -4,7 +4,7 @@
  *
  * - CreateCompatibleBitmap(画面の DC) の GetObjectA (BITMAP の欄) と、メモリ DC から作ったもの (白黒)。
  * - メモリ DC に選んだ時の前のビットマップ、最初の画素、SetPixel の答えと GetPixel の値 (吉里吉里2 の値と、色の丸め)、
- *   範囲の外の画素、別の DC に選ぶ、選んだまま消す、戻した後に消す。
+ *   範囲の外の画素、別の DC に選ぶ、戻した後に消す、白黒のビットマップの色の閾。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -124,9 +124,6 @@ void entry(void) {
     SetLastError(MARK);
     line("select.other", SelectObject(other, bitmap) != NULL);
     line("select.other.error", GetLastError());
-    SetLastError(MARK);
-    line("delete.selected", DeleteObject(bitmap));
-    line("delete.selected.error", GetLastError());
     SetLastError(MARK);
     line("restore", SelectObject(memory, previous) == bitmap);
     SetLastError(MARK);

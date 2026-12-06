@@ -1,1 +1,30 @@
-x
+devbitmap: start
+create.ok=0x00000001
+create.error=0x000004d2
+object answer=0x00000018 error=0x000004d2 type=0x00000000 width=0x00000001 height=0x00000001 width_bytes=0x00000004 planes=0x00000001 bits_pixel=0x00000020 bits=0x00000000
+object.wide answer=0x00000018 error=0x000004d2 type=0x00000000 width=0x00000005 height=0x00000003 width_bytes=0x00000014 planes=0x00000001 bits_pixel=0x00000020 bits=0x00000000
+object.mono answer=0x00000018 error=0x000004d2 type=0x00000000 width=0x00000004 height=0x00000002 width_bytes=0x00000002 planes=0x00000001 bits_pixel=0x00000001 bits=0x00000000
+select.ok=0x00000001
+select.error=0x000004d2
+first.pixel=0x00000000
+first.error=0x000004d2
+krkr.fe set=0x00fe0000 error=0x000004d2 got=0x00fe0000 got.error=0x000004d2
+krkr.ff set=0x00ff0000 error=0x000004d2 got=0x00ff0000 got.error=0x000004d2
+black set=0x00000000 error=0x000004d2 got=0x00000000 got.error=0x000004d2
+mixed set=0x00123456 error=0x000004d2 got=0x00123456 got.error=0x000004d2
+palette_index set=0x00800080 error=0x000004d2 got=0x00800080 got.error=0x000004d2
+palette_rgb set=0x00336699 error=0x000004d2 got=0x00336699 got.error=0x000004d2
+outside set=0xffffffff error=0x000004d2 got=0xffffffff got.error=0x000004d2
+negative set=0xffffffff error=0x000004d2 got=0xffffffff got.error=0x000004d2
+select.other=0x00000000
+select.other.error=0x000004d2
+restore=0x00000001
+delete=0x00000001
+delete.error=0x000004d2
+wide.first=0x00000000
+wide.corner set=0x00abcdef error=0x000004d2 got=0x00abcdef got.error=0x000004d2
+wide.other=0x00000000
+mono.white set=0x00ffffff error=0x000004d2 got=0x00ffffff got.error=0x000004d2
+mono.gray set=0x00ffffff error=0x000004d2 got=0x00ffffff got.error=0x000004d2
+mono.dark set=0x00000000 error=0x000004d2 got=0x00000000 got.error=0x000004d2
+devbitmap: exit
