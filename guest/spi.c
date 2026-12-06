@@ -85,7 +85,6 @@ void entry(void) {
     call("iconmetrics", 0x2D, 76, 76, 1);
     call("minimized", 0x2B, 20, 20, 1);
     call("animation", 0x48, 8, 8, 1);
-    call("iconfont.null", 0x1F, 60, 0xEEEEEEEEu, 0);
     flags_value = 3;
     call("flags", 0x68, 0, 0xEEEEEEEEu, 1);
     flags_value = 0;

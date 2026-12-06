@@ -271,9 +271,15 @@ void entry(void) {
     GlobalDeleteAtom(first);
     references("prop.refs.removed", "SakeProp");
     references("prop.refs.zero", "SakeZero");
+    SetPropA(window, "SakeOnce", (HANDLE)6);
+    RemovePropA(window, "SakeOnce");
+    references("prop.refs.set_remove", "SakeOnce");
     SetPropA(window, "SakeKept", (HANDLE)5);
+    SetPropA(window, "SakeTwice", (HANDLE)7);
+    SetPropA(window, "SakeTwice", (HANDLE)8);
     line("destroy", (DWORD)DestroyWindow(window));
     references("prop.refs.destroyed", "SakeKept");
+    references("prop.refs.twice_destroyed", "SakeTwice");
     put("atoms: exit\r\n");
     ExitProcess(42);
 }
