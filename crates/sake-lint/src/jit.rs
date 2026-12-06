@@ -223,21 +223,26 @@ pub fn jit_hot_path(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 翻訳した実行と参照実行器を比べる試験。
-pub(crate) const TRANSLATED_RS: &str = "crates/sake/tests/translated.rs";
+/// 翻訳した実行と参照実行器を比べる道具。
+pub(crate) const TRANSLATED_RS: &str = "crates/sake/tests/common/translate.rs";
+/// 翻訳した実行を比べる試験。
+const TRANSLATED_TESTS: [&str; 2] = ["crates/sake/tests/translated.rs", "crates/sake/tests/translated_api.rs"];
+
 /// 偽のホスト。
 pub(crate) const FAKE_RS: &str = "crates/sake/src/host/fake.rs";
 
 /// 翻訳した実行の比較は、ホストから見えた全て (`FakeHost::seen`) を比べる。`seen` は偽のホストの
 /// 全ての欄を分けて読む (欄を足すと、扱うまでビルドが通らない)。
 pub fn translated_sees_all(repo: &Repo, report: &mut Report) {
-    let translated = repo.text(TRANSLATED_RS);
-    if !translated.contains("        (outcome, host.seen())\n") {
+    if !repo.text(TRANSLATED_RS).contains("    (outcome, host.seen())\n") {
         report.add(TRANSLATED_RS, 1, "翻訳した実行の比較が、ホストから見えた全て (host.seen()) を比べていない");
     }
-    for part in ["host.stdout()", "host.submitted()", "host.frames()", "host.sounds()"] {
-        if translated.contains(part) {
-            report.add(TRANSLATED_RS, 1, format!("翻訳した実行の比較が {part} の一部だけを比べている (host.seen() を比べる)"));
+    for path in [TRANSLATED_RS].into_iter().chain(TRANSLATED_TESTS) {
+        let text = repo.text(path);
+        for part in ["host.stdout()", "host.submitted()", "host.frames()", "host.sounds()"] {
+            if text.contains(part) {
+                report.add(path, 1, format!("翻訳した実行の比較が {part} の一部だけを比べている (host.seen() を比べる)"));
+            }
         }
     }
     let fake = repo.text(FAKE_RS);

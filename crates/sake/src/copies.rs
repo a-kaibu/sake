@@ -82,7 +82,7 @@ impl Copies {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 範囲にかかるページは書いていない写しでない @test(sake::imgwrite imgwrite::the_default_host_matches_windows) @test(sake::translated translated::the_imgwrite_scenario_translated_matches_windows)
+    /// - 後: 範囲にかかるページは書いていない写しでない @test(sake::imgwrite imgwrite::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows)
     /// - 変える: self.images
     pub fn wrote(&mut self, backing: BackingId, offset: u64, len: usize) {
         let Some(image) = self.images.iter_mut().find(|image| image.backing == backing) else { return };
