@@ -1085,3 +1085,24 @@ pub const EXENAME_GOLDEN: &[u8] = include_bytes!("../../../guest/exename.golden"
 pub const EXENAME_EXIT: u32 = 42;
 /// `guest/exename.c` を動かすときの実行ファイルの名前 (CI の Windows 実機も scripts/ci/windows.sh の names でこの名前に写す)。
 pub const EXENAME_FILE: &str = "naïve_é.exe";
+
+/// メニューの項目の印 (SetMenuItemInfoA・GetMenuState)を確かめるゲスト (`guest/menustate.c`)。
+pub const MENUSTATE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/menustate.exe"));
+/// `guest/menustate.c` を Windows 実機で動かしたときの標準出力。
+pub const MENUSTATE_GOLDEN: &[u8] = include_bytes!("../../../guest/menustate.golden");
+/// `guest/menustate.c` の終了コード。
+pub const MENUSTATE_EXIT: u32 = 42;
+
+/// ウィンドウのメニューを替える関数 (SetMenu・DrawMenuBar)を確かめるゲスト (`guest/setmenu.c`)。
+pub const SETMENU: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/setmenu.exe"));
+/// `guest/setmenu.c` を Windows 実機で動かしたときの標準出力。
+pub const SETMENU_GOLDEN: &[u8] = include_bytes!("../../../guest/setmenu.golden");
+/// `guest/setmenu.c` の終了コード。
+pub const SETMENU_EXIT: u32 = 42;
+
+/// SetMenu が最後のエラーを 0 にする場合を確かめるゲスト (`guest/setmenuerr.c`)。
+pub const SETMENUERR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/setmenuerr.exe"));
+/// `guest/setmenuerr.c` を Windows 実機で動かしたときの標準出力。
+pub const SETMENUERR_GOLDEN: &[u8] = include_bytes!("../../../guest/setmenuerr.golden");
+/// `guest/setmenuerr.c` の終了コード。
+pub const SETMENUERR_EXIT: u32 = 42;

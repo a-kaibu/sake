@@ -106,3 +106,7 @@ RegisterClipboardFormatA@4
 EnumWindows@8
 GetWindowThreadProcessId@8
 GetSysColor@4
+GetMenuState@12
+SetMenuItemInfoA@16
+SetMenu@8
+DrawMenuBar@4

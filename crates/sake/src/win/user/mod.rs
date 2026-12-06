@@ -30,6 +30,8 @@ pub(crate) mod menu;
 pub(crate) mod spi;
 pub(crate) mod monitors;
 pub(crate) mod menus;
+pub(crate) mod menustate;
+pub(crate) mod setmenu;
 pub(crate) mod atoms;
 pub(crate) mod track;
 pub(crate) mod capture;

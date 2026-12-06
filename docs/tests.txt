@@ -492,6 +492,8 @@ sake::memory memory::backings_count_what_they_hold
 sake::memory memory::the_fast_path_opens_only_with_the_base_the_executor_gives
 sake::menu menu::any_working_host_matches_windows
 sake::menu menu::the_default_host_matches_windows
+sake::menustate menustate::any_working_host_matches_windows
+sake::menustate menustate::the_default_host_matches_windows
 sake::messages messages::taking_follows_the_windows_order
 sake::metricfirst metricfirst::any_working_host_matches_windows
 sake::metricfirst metricfirst::the_default_host_matches_windows
@@ -592,6 +594,10 @@ sake::session session::the_headless_scenario_through_a_session_matches_windows
 sake::session session::the_input_scenario_through_a_session_matches_windows
 sake::session session::unannounced_completions_give_the_same_run_without_idle_waits
 sake::session session::zero_slices_run_nothing
+sake::setmenu setmenu::any_working_host_matches_windows
+sake::setmenu setmenu::the_default_host_matches_windows
+sake::setmenuerr setmenuerr::any_working_host_matches_windows
+sake::setmenuerr setmenuerr::the_default_host_matches_windows
 sake::signal signal::any_working_host_matches_windows
 sake::signal signal::the_default_host_matches_windows
 sake::sjispath sjispath::any_shift_jis_name_is_plain_parts_or_refused
@@ -733,6 +739,7 @@ sake::translated_api translated_api::the_lstr_scenario_translated_matches_window
 sake::translated_api translated_api::the_mbcs_scenario_translated_matches_windows
 sake::translated_api translated_api::the_mcistring_scenario_translated_matches_windows
 sake::translated_api translated_api::the_menu_scenario_translated_matches_windows
+sake::translated_api translated_api::the_menustate_scenario_translated_matches_windows
 sake::translated_api translated_api::the_metricfirst_scenario_translated_matches_windows
 sake::translated_api translated_api::the_metrics_scenario_translated_matches_windows
 sake::translated_api translated_api::the_mixer_scenario_translated_matches_windows
@@ -752,6 +759,8 @@ sake::translated_api translated_api::the_resicon_scenario_translated_matches_win
 sake::translated_api translated_api::the_screen_scenario_translated_matches_windows
 sake::translated_api translated_api::the_sdlwindow_scenario_translated_matches_windows
 sake::translated_api translated_api::the_semaphore_scenario_translated_matches_windows
+sake::translated_api translated_api::the_setmenu_scenario_translated_matches_windows
+sake::translated_api translated_api::the_setmenuerr_scenario_translated_matches_windows
 sake::translated_api translated_api::the_spi_scenario_translated_matches_windows
 sake::translated_api translated_api::the_spifirst_scenario_translated_matches_windows
 sake::translated_api translated_api::the_spikrkr_scenario_translated_matches_windows

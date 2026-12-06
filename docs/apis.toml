@@ -471,7 +471,7 @@ unsupported = [
     "資源の番号の題名",
     "256 バイトを超える名前",
     "作成か破棄の途中のウィンドウの破棄",
-    "クライアントの位置の変わった WM_WINDOWPOSCHANGED",
+    "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED",
     "活性でないウィンドウの活性化の WM_ACTIVATE",
     "クラスのブラシで背景を消す WM_ERASEBKGND",
     "クラスのカーソルを使う WM_SETCURSOR",
@@ -589,6 +589,7 @@ unsupported = [
     "他のアプリが前面のときにウィンドウを見せる",
     "同じスレッドの別のウィンドウからの活性化",
     "手続きが書き換えた WINDOWPOS",
+    "クライアントの位置か大きさの片方だけが変わる枠の変化",
     "非活性化を拒む WM_NCACTIVATE",
     "別のウィンドウからのフォーカスの移動",
 ]
@@ -3007,6 +3008,38 @@ args = 3
 contract = "MF_BYCOMMAND で ID の項目を消して TRUE、無ければ FALSE。最後のエラーは変えない。"
 unsupported = ["MF_BYCOMMAND の他の旗", "区切りの ID", "16 ビットを超える ID", "実機で測っていない無いメニュー"]
 verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete.move.again, sysmenu.after"]
+
+[[api]]
+module = "user32"
+name = "GetMenuState"
+args = 3
+contract = "MF_BYCOMMAND は位置の順にサブメニューの中を先に探した番号の項目、MF_BYPOSITION はその位置の項目。番号の項目は印 (MF_CHECKED か 0)、サブメニューの項目は (項目の数 << 8) | MF_POPUP。無い番号と範囲の外の位置は -1 で最後のエラーを変えない。メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。"
+unsupported = ["MF_BYCOMMAND と MF_BYPOSITION の他の旗", "16 ビットを超える番号", "負の位置", "印のあるサブメニューの項目", "255 を超える項目のサブメニュー"]
+verified = ["menustate.golden: state.checked, state.plain, state.nested, state.top, state.missing, state.position.command, state.position.popup, state.position.nested_popup, state.position.out, state.bad"]
+
+[[api]]
+module = "user32"
+name = "SetMenu"
+args = 2
+contract = "ウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える SetWindowPos と同じに WM_WINDOWPOSCHANGING (0 の位置と大きさ、SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)、WM_NCCALCSIZE (wParam 1、今の長方形。メニューがあれば既定の処理が WM_UAHINITMENU と計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM を送る)、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE も。変われば既定の処理が WM_MOVE と WM_SIZE を送る) を送り、メニューがあれば最後に WM_UAHINITMENU を送って TRUE。プロセスで最初の SetMenu と、計っていない最上段の項目のあるメニューを付けるときは最後のエラーを 0 にし、他は変えない。メニューでないハンドルは何も送らずに FALSE と ERROR_INVALID_MENU_HANDLE。WM_CREATE の中で呼んでも、CreateWindowExA は後で WM_SIZE と WM_MOVE を送らない。"
+unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "見えるウィンドウ"]
+verified = ["setmenu.golden: create.same result, create.rects window, same result, same.rects window, other result, other.rects window, other.old_count, null result, null.rects window, null.old_count, bad result, bad.rects window, attach result, attach.rects window, destroyed.created", "setmenuerr.golden: w1.first, w1.again, w2.create.same, w2.after, w1.null, w1.fresh, w1.fresh.again, w1.back, w3.fresh, w3.null, w3.null.again, w1.nested.same, w1.top.same"]
+
+[[api]]
+module = "user32"
+name = "DrawMenuBar"
+args = 1
+contract = "SetMenu と同じ枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を送って TRUE。計っていない最上段の項目があれば最後のエラーを 0 にし、無ければ変えない。メニューの無いウィンドウにも同じ列を送る。"
+unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "見えるウィンドウ", "プロセスで SetMenu より前の DrawMenuBar"]
+verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw"]
+
+[[api]]
+module = "user32"
+name = "SetMenuItemInfoA"
+args = 4
+contract = "MF_BYCOMMAND で位置の順にサブメニューの中を先に探した番号の項目の印を、MIIM_STATE の fState の MFS_CHECKED にして TRUE。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、無い番号は ERROR_MENU_ITEM_NOT_FOUND、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE (印は変えない)。"
+unsupported = ["位置で変える SetMenuItemInfoA", "16 ビットを超える番号", "読めない MENUITEMINFOA", "大きさの誤りとメニューでないハンドルの組", "MIIM_STATE の他の欄", "MFS_CHECKED の他の状態"]
+verified = ["menustate.golden: set.check, set.again, set.clear, set.clear_plain, set.nested, set.nested_check, set.top, set.missing, set.bad, size.48, size.0, size.43, size.49, size.100, dup.check, window.nested, window.top"]
 
 [[api]]
 module = "user32"

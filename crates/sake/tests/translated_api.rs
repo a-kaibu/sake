@@ -520,4 +520,22 @@ mod translated_api {
         assert_eq!(outcome.end, End::Exited { code: sake_testkit::EXENAME_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::EXENAME_GOLDEN));
     }
+
+    /// メニューの項目の印 (SetMenuItemInfoA・GetMenuState) (1252 の設定)
+    #[test]
+    fn the_menustate_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::MENUSTATE, sake_testkit::MENUSTATE_EXIT, sake_testkit::MENUSTATE_GOLDEN, CodePage::Western);
+    }
+
+    /// ウィンドウのメニューを替える関数 (SetMenu・DrawMenuBar) (1252 の設定)
+    #[test]
+    fn the_setmenu_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::SETMENU, sake_testkit::SETMENU_EXIT, sake_testkit::SETMENU_GOLDEN, CodePage::Western);
+    }
+
+    /// SetMenu が最後のエラーを 0 にする場合 (1252 の設定)
+    #[test]
+    fn the_setmenuerr_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::SETMENUERR, sake_testkit::SETMENUERR_EXIT, sake_testkit::SETMENUERR_GOLDEN, CodePage::Western);
+    }
 }

@@ -33,6 +33,8 @@ mod heaps;
 mod accel;
 mod mcinames;
 mod exenames;
+mod menuitems;
+mod menubar;
 mod menus;
 mod secattrs;
 mod nodeguests;

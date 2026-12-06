@@ -1,0 +1,22 @@
+setmenuerr: start
+class=0x00000001
+w1.first=0x00000001 error=0x00000000 measures=0x00000000
+w1.again=0x00000001 error=0x000004d2 measures=0x00000000
+w2.create.same=0x00000001 error=0x000004d2 measures=0x00000000
+w2.window=0x00000001
+w2.after=0x00000001 error=0x000004d2 measures=0x00000000
+w1.null=0x00000001 error=0x000004d2 measures=0x00000000
+w1.fresh=0x00000001 error=0x00000000 measures=0x00000002
+w1.fresh.again=0x00000001 error=0x000004d2 measures=0x00000000
+w1.back=0x00000001 error=0x000004d2 measures=0x00000000
+w3.fresh=0x00000001 error=0x00000000 measures=0x00000002
+w3.null=0x00000001 error=0x000004d2 measures=0x00000000
+w3.null.again=0x00000001 error=0x000004d2 measures=0x00000000
+w1.draw=0x00000001 error=0x000004d2 measures=0x00000000
+w1.check.nested=0x00000001
+w1.nested.same=0x00000001 error=0x000004d2 measures=0x00000000
+w1.check.top=0x00000001
+w1.top.same=0x00000001 error=0x00000000 measures=0x00000001
+w1.uncheck.top=0x00000001
+w1.top.draw=0x00000001 error=0x00000000 measures=0x00000001
+setmenuerr: end

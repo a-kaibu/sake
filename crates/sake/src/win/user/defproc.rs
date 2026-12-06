@@ -9,7 +9,7 @@
 use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER, begin_destroy, name, words};
 use super::input::{WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
-use super::seq::{self, Check, Done, Effect, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
+use super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::{Hwnd, Point, WM_TIMER};
 use crate::end::End;
 use crate::win::api::{At, TRUE, unsupported};
@@ -58,9 +58,6 @@ const WM_MOUSEWHEEL: u32 = 0x020A;
 const MM_WOM: core::ops::RangeInclusive<u32> = 0x03BB..=0x03BD;
 /// HTNOWHERE。
 const HTNOWHERE: u32 = 0;
-/// SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (WINDOWPOS の flags の、クライアントの大きさと位置が変わらない印)。
-const SWP_NOCLIENTSIZE: u32 = 0x0800;
-const SWP_NOCLIENTMOVE: u32 = 0x1000;
 /// SIZE_RESTORED。
 const SIZE_RESTORED: u32 = 0;
 /// WM_STYLECHANGING・WM_STYLECHANGED。
@@ -142,22 +139,25 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             }
         }
         WM_CLOSE => begin_destroy(win, env, at, hwnd, 0),
-        // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。
+        // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
+        // 変われば WM_MOVE (クライアントの左上の画面の座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
+        // 付け外しした SetMenu)。
         WM_WINDOWPOSCHANGED => {
             let fields = match words::<WINDOWPOS_WORDS>(win, env, lparam)? {
                 Ok(fields) => fields,
                 Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
             };
             let [_, _, _, _, _, _, flags] = fields;
-            if flags & SWP_NOCLIENTMOVE == 0 {
-                return Err(unsupported(API, "クライアントの位置の変わった WM_WINDOWPOSCHANGED"));
-            }
-            if flags & SWP_NOCLIENTSIZE != 0 {
-                return Ok(Reply::Return(0));
-            }
             let (width, height) = client_rect.size();
-            let size = (height & 0xFFFF) << 16 | (width & 0xFFFF);
-            seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, size))], Done::Value(0))
+            let size = Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF));
+            let origin = Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client_rect.left, y: client_rect.top }));
+            let steps = match (flags & SWP_NOCLIENTMOVE != 0, flags & SWP_NOCLIENTSIZE != 0) {
+                (true, true) => return Ok(Reply::Return(0)),
+                (true, false) => vec![Step::Send(size)],
+                (false, false) => vec![Step::Send(origin), Step::Send(size)],
+                (false, true) => return Err(unsupported(API, "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED")),
+            };
+            seq::run(win, env, at.thread, steps, Done::Value(0))
         }
         WM_NCACTIVATE => Ok(Reply::Return(TRUE)),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
@@ -259,7 +259,7 @@ fn icon_message(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, mess
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: wParam が 0 と 1 でないか、メニューつきのウィンドウの wParam 1 か、ウィンドウの様式の枠を測っていなければ `End`
+/// - 拒む: wParam が 0 と 1 でないか、メニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていなければ `End`
 /// - 後: 無いウィンドウには 0。枠の無いウィンドウは長方形を変えずに 0。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮めて書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 書く途中か、計る DC を作った後で止まる
@@ -270,9 +270,7 @@ fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam
     let Some(window) = win.user.window(hwnd.0) else { return Ok(Reply::Return(0)) };
     let insets = super::frame::window_insets(API, window)?;
     let menu = window.menu.as_ref().map(|menu| menu.handle);
-    if menu.is_some() && wparam != 0 {
-        return Err(unsupported(API, "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE"));
-    }
+    let current = window.window;
     if menu.is_none() && insets == (super::frame::Insets { border: 0, top: 0 }) {
         return Ok(Reply::Return(0));
     }
@@ -282,6 +280,11 @@ fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam
     };
     let rect = super::Rect { left, top, right, bottom };
     if let Some(menu) = menu {
+        // wParam 1 は、枠の変わった (SetMenu・DrawMenuBar の SWP_FRAMECHANGED) 今の長方形だけを測った
+        // (guest/setmenu.golden)。
+        if wparam != 0 && rect != current {
+            return Err(unsupported(API, "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE"));
+        }
         return super::menu::calc_size(win, env, at, hwnd, menu, lparam, rect);
     }
     super::frame::write_rect(win, env, at, lparam, insets.client(rect), 0)

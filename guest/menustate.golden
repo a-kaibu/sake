@@ -1,0 +1,50 @@
+menustate: start
+state.checked=0x00000008 error=0x000004d2
+state.plain=0x00000000 error=0x000004d2
+state.nested=0x00000008 error=0x000004d2
+state.top=0x00000000 error=0x000004d2
+state.missing=0xffffffff error=0x000004d2
+state.position.command=0x00000000 error=0x000004d2
+state.position.popup=0x00000210 error=0x000004d2
+state.position.nested_popup=0x00000210 error=0x000004d2
+state.position.out=0xffffffff error=0x000004d2
+state.bad=0xffffffff error=0x00000579
+set.check=0x00000001 error=0x000004d2
+set.check.state=0x00000008 error=0x000004d2
+set.again=0x00000001 error=0x000004d2
+set.again.state=0x00000008 error=0x000004d2
+set.clear=0x00000001 error=0x000004d2
+set.clear.state=0x00000000 error=0x000004d2
+set.clear_plain=0x00000001 error=0x000004d2
+set.clear_plain.state=0x00000000 error=0x000004d2
+set.nested=0x00000001 error=0x000004d2
+set.nested.state=0x00000000 error=0x000004d2
+set.nested_check=0x00000001 error=0x000004d2
+set.nested_check.state=0x00000008 error=0x000004d2
+set.top=0x00000001 error=0x000004d2
+set.top.state=0x00000008 error=0x000004d2
+set.top.position=0x00000008 error=0x000004d2
+set.missing=0x00000000 error=0x000005b0
+set.bad=0x00000000 error=0x00000579
+size.48=0x00000001 error=0x000004d2
+size.48.state=0x00000008 error=0x000004d2
+size.0=0x00000000 error=0x00000057
+size.0.state=0x00000000 error=0x000004d2
+size.43=0x00000000 error=0x00000057
+size.43.state=0x00000000 error=0x000004d2
+size.49=0x00000000 error=0x00000057
+size.49.state=0x00000000 error=0x000004d2
+size.100=0x00000000 error=0x00000057
+size.100.state=0x00000000 error=0x000004d2
+dup.check=0x00000001 error=0x000004d2
+dup.top=0x00000000 error=0x000004d2
+dup.sub=0x00000008 error=0x000004d2
+dup.command=0x00000008 error=0x000004d2
+class=0x00000001
+window=0x00000001
+window.nested=0x00000001 error=0x000004d2
+window.nested.messages=0x00000000
+window.top=0x00000001 error=0x000004d2
+window.top.messages=0x00000000
+window.top.state=0x00000008 error=0x000004d2
+menustate: end

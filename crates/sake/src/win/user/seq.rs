@@ -34,6 +34,11 @@ pub const WM_IME_SETCONTEXT: u32 = 0x0281;
 /// WM_IME_SETCONTEXT の lParam (ISC_SHOWUIALL)。
 pub const ISC_SHOWUIALL: u32 = 0xC000_000F;
 
+/// SWP_NOCLIENTSIZE (WINDOWPOS の flags の、クライアントの大きさが変わらない印)。
+pub const SWP_NOCLIENTSIZE: u32 = 0x0800;
+/// SWP_NOCLIENTMOVE (WINDOWPOS の flags の、クライアントの位置が変わらない印)。
+pub const SWP_NOCLIENTMOVE: u32 = 0x1000;
+
 /// WINDOWPOS。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WindowPos {
@@ -95,6 +100,20 @@ pub enum Param {
     Style([u32; 2]),
     /// メニューの行を計るメッセージの中身。WM_UAHMEASUREMENUITEM は、戻った中身が既定の処理の書くものと違えば扱わない。
     Measure(super::menu::Measure),
+    /// 送るときのウィンドウのメニューと、送る間だけのウィンドウの DC の WM_UAHINITMENU の中身 (枠を変えた後に
+    /// 送るもの。guest/setmenu.golden)。
+    MenuInit(Hwnd),
+    /// 枠を変えた (SWP_FRAMECHANGED) 後の WM_WINDOWPOSCHANGED の WINDOWPOS: 送るときのウィンドウの位置と大きさと、
+    /// `flags` に、`client` (枠を変える前のクライアントの長方形) から位置も大きさも変わらなければ SWP_NOCLIENTSIZE と
+    /// SWP_NOCLIENTMOVE を足したもの。片方だけ変われば扱わない。手続きが中身を変えたら扱わない。
+    Framed {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 枠を変える前のクライアントの長方形 (画面の座標)。
+        client: super::Rect,
+        /// SWP_* の組。
+        flags: u32,
+    },
 }
 
 /// 結果の確かめ方。
@@ -111,6 +130,10 @@ pub enum Check {
     Track(Hwnd),
     /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。
     CalcSize(Hwnd),
+    /// 枠を変える (SWP_FRAMECHANGED) WM_NCCALCSIZE の答え: [`Check::CalcSize`] と同じだが、まだ送っていない WM_SIZE と
+    /// WM_MOVE ([`super::Window::size_pending`]) は送っていないままにする (Windows 実機 guest/setmenu.golden: WM_CREATE の
+    /// 中の SetMenu の後、CreateWindowExA は WM_SIZE と WM_MOVE を送らない)。
+    Framed(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
     Equals(u32),
 }
@@ -197,6 +220,8 @@ pub enum Done {
     BeginPaint(super::paint::Painting),
     /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。
     MenuBar(super::menu::Placing),
+    /// 最後のエラーを ERROR_SUCCESS にして、この値を関数の結果にする。
+    Succeeded(u32),
 }
 
 /// 送ったメッセージの、戻りで確かめること。
@@ -265,13 +290,15 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
             let tracked = first.and_then(|info| super::frame::track(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             win.user.placing.insert(hwnd, tracked);
         }
-        Check::CalcSize(hwnd) => {
+        Check::CalcSize(hwnd) | Check::Framed(hwnd) => {
             let rect = win.user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
             let client: [u8; 16] = first.and_then(|bytes| bytes.get(..16)).and_then(|bytes| bytes.try_into().ok()).ok_or(state("NCCALCSIZE_PARAMS"))?;
             let window = win.user.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
             window.window = rect;
             window.client = super::Rect::from_bytes(client);
-            window.size_pending = false;
+            if matches!(sent.check, Check::CalcSize(_)) {
+                window.size_pending = false;
+            }
         }
         Check::ZeroUnsupported(case) => {
             if result == 0 {
@@ -400,6 +427,25 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
             }
+            Param::MenuInit(hwnd) => {
+                let menu = win.user.window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
+                let handle = win.gdi.window_dc(hwnd, Region::rect(window_bounds(win, hwnd)?)).ok_or(End::Limit(kome::Resource::Objects))?;
+                dc = Some(handle);
+                Arg::Block(super::menu::Measure::Init { menu, dc: handle }.bytes().0)
+            }
+            Param::Framed { hwnd, client, flags } => {
+                let window = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                let moved = (window.client.left, window.client.top) != (client.left, client.top);
+                let sized = window.client.size() != client.size();
+                let flags = match (moved, sized) {
+                    (false, false) => flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE,
+                    (true, true) => flags,
+                    (true, false) | (false, true) => return Err(unsupported(API, "クライアントの位置か大きさの片方だけが変わる枠の変化")),
+                };
+                let value = WindowPos { hwnd, after: 0, rect: position(window.window), flags };
+                fixed = Some((value.bytes(), Fixed::Pos));
+                Arg::Block(value.bytes())
+            }
             Param::Measure(measure) => {
                 let (bytes, after) = measure.bytes();
                 if let Some(after) = after {
@@ -476,7 +522,7 @@ fn unfocus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 続きを処理できなければ `End`
-/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く) の答え
+/// - 後: 列の続き (値を返す、最後のエラーを 0 にして値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く) の答え
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 続きの途中で止まる
 fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, done: Done) -> Result<Reply, End> {
@@ -486,5 +532,6 @@ fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, done: Done) ->
         Done::Destroy { hwnd, done } => super::api::destroy_hidden(win, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(win, env, painting),
         Done::MenuBar(placing) => super::menu::placed(win, env, placing),
+        Done::Succeeded(value) => win.fail(env, thread, crate::win::error::WinError::SUCCESS, value),
     }
 }

@@ -54,7 +54,7 @@ fn get_system_menu(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd, revert]: [u
     if let Some(menu) = window.system_menu {
         return Ok(Reply::Return(menu));
     }
-    let items = SYSTEM_ITEMS.iter().map(|&id| Item { checked: false, target: Target::Command(id), text: Vec::new() }).collect();
+    let items = SYSTEM_ITEMS.iter().map(|&id| Item { checked: false, target: Target::Command(id), text: Vec::new(), measured: false }).collect();
     let menu = win.user.menus.insert(Menu { items }).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = win.user.windows.get_mut(&Hwnd(hwnd)) {
         window.system_menu = Some(menu);
