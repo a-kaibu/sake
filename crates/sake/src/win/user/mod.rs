@@ -430,10 +430,8 @@ pub struct User {
     pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
     /// 渡したウィンドウの DC (GetDC・BeginPaint)。
     pub dcs: paint::Dcs,
-    /// GetSystemMetrics のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
+    /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
-    /// SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
-    pub spi: spi::SpiOnce,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,

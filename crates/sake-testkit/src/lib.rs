@@ -830,3 +830,10 @@ pub const RESCURSOR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rescursor
 pub const RESCURSOR_GOLDEN: &[u8] = include_bytes!("../../../guest/rescursor.golden");
 /// `guest/rescursor.c` の終了コード。
 pub const RESCURSOR_EXIT: u32 = 42;
+
+/// SystemParametersInfoA と GetSystemMetrics の一度だけの準備のゲスト (`guest/spifirst.c`)。
+pub const SPIFIRST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/spifirst.exe"));
+/// `guest/spifirst.c` を Windows 実機で動かしたときの標準出力。
+pub const SPIFIRST_GOLDEN: &[u8] = include_bytes!("../../../guest/spifirst.golden");
+/// `guest/spifirst.c` の終了コード。
+pub const SPIFIRST_EXIT: u32 = 42;

@@ -8,7 +8,7 @@
 //!   が無い)。gdi/mod.rs は標準のオブジェクトを作った表 (`stock_objects`) から作り、手で書いた灰色の表 (`STOCK_GRAYS`)
 //!   を持たない (前は 6 個のブラシだけを手で書き、ペンとフォントが無かった)。user/icons.rs は LoadIconA・LoadCursorA の
 //!   結果を guest/icons.golden から作った表で引く。user/spi.rs は SystemParametersInfoA の結果と構造の中身を
-//!   guest/spi.golden から作った表で引き、user32 の関数の入口で一度だけの準備の状態を進める (`spi.saw`)。
+//!   guest/spi.golden から作った表で引き、一度だけの準備は GetSystemMetrics と共にする (guest/spifirst.golden、`SpiOnce` が無い)。
 //! - frame.rs と device.rs は作った表を include! し、番号の表を自分で書かない (`const METRICS`、`const LAST_METRIC`、
 //!   スレッドごとの `metrics_threads` が無い)。frame.rs の定数は build.rs が書き出す名前 (`SM_CXFRAME` など) から引く。
 //! - 関数の入口 (calls.rs) は user32 の関数を呼ぶ前に `metrics.saw` で一度だけの準備の状態を進める (測っていない関数の
@@ -42,11 +42,11 @@ const KEEPS: [(&str, &str, &str); 16] = [
     (ICONS_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/icons_table.rs\"));", "icons.rs が測ったアイコンとカーソルの表を読まない"),
     (BUILD_RS, "guest.join(\"spi.golden\")", "SystemParametersInfoA の表を guest/spi.golden から作らない"),
     (SPI_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/spi_table.rs\"));", "spi.rs が測った SystemParametersInfoA の表を読まない"),
-    (CALLS_RS, "self.user.spi.saw(spec.name);", "user32 の関数を呼ぶ前に SystemParametersInfoA の一度だけの準備の状態を進めない"),
+    (BUILD_RS, "guest.join(\"spifirst.golden\")", "SystemParametersInfoA と GetSystemMetrics が一度だけの準備を共にすることを guest/spifirst.golden から確かめない"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
-const FORBIDS: [(&str, &str, &str); 10] = [
+const FORBIDS: [(&str, &str, &str); 11] = [
     (FRAME_RS, "const METRICS:", "GetSystemMetrics の値を手で書いた表"),
     (FRAME_RS, "const LAST_METRIC", "GetSystemMetrics の番号の範囲を手で書いた"),
     (FRAME_RS, "metrics_threads", "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)"),
@@ -57,6 +57,7 @@ const FORBIDS: [(&str, &str, &str); 10] = [
     (ICONS_RS, "const LOADED_CURSORS:", "LoadCursorA の結果を手で書いた表"),
     (SPI_RS, "const SPI_SIMPLE:", "SystemParametersInfoA の結果を手で書いた表"),
     (SPI_RS, "const NONCLIENT_METRICS:", "NONCLIENTMETRICSA の中身を手で書いた表"),
+    (SPI_RS, "SpiOnce", "SystemParametersInfoA だけの一度だけの準備 (実機は GetSystemMetrics と共にする)"),
 ];
 
 /// 表は測った出力から作る。
@@ -118,13 +119,13 @@ fn hand_spi(repo: &mut Repo) {
     repo.edit(SPI_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/spi_table.rs\"));", "const SPI_SIMPLE: [Simple; 0] = [];"));
 }
 
-/// 自己試験: user32 の関数で SystemParametersInfoA の準備の状態を進めない。
-fn no_spi_saw(repo: &mut Repo) {
-    repo.edit(CALLS_RS, |text| text.replace("self.user.spi.saw(spec.name);", ""));
+/// 自己試験: SystemParametersInfoA だけの準備の状態を戻す。
+fn own_spi_once(repo: &mut Repo) {
+    repo.append(SPI_RS, "\npub struct SpiOnce;\n");
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 9] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, no_spi_saw];
+pub(crate) const BREAKS: [fn(&mut Repo); 9] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

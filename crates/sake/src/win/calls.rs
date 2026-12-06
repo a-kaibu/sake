@@ -89,7 +89,6 @@ impl Windows {
         let call = api::Call { thread, eip: addr, args: args.get(..count).ok_or(state("引数の数"))? };
         if spec.module == "user32" {
             self.user.metrics.saw(spec.name);
-            self.user.spi.saw(spec.name);
         }
         let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)

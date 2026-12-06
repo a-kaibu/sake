@@ -4,7 +4,13 @@
 //! 行は `NAME.ACTION=R error=E words: W..`: 操作 ACTION の答え R と最後のエラー E (1234 は変えない) と、0xEE で埋めた
 //! 出力先の書き換わった最後のバイトまでの 4 バイトずつ。NAME で呼び方が分かる:
 //! - get: uiParam 0 で読む単純な操作。unknown: 無い操作。どちらも `SPI_SIMPLE` に入れる。
-//! - first: プロセスで最初の SystemParametersInfoA。最後のエラーは 0 で、他は同じ操作の get の行と同じでなければならない。
+//! - first: 吉里吉里2 と同じ前置き (GetSystemMetrics を含む) の後の最初の SystemParametersInfoA。準備を GetSystemMetrics と
+//!   共にするので最後のエラーは変えず (1234)、他は同じ操作の get の行と同じでなければならない。
+//!
+//! guest/spifirst.golden (書き方は guest/spifirst.c) の行 `NAME=V` と `NAME.error=E` からは、プロセスで最初の user32 の関数と
+//! しての SystemParametersInfoA([`FIRST_ACTION`]) が最後のエラーを 0 にし (`spi`)、その後の最初の GetSystemMetrics が 0 に
+//! しない (`metric`)、最初の SPI_GETNONCLIENTMETRICS が 0 にし (`nonclient`)、その後の最初の SM_CXSIZE が 0 にしない
+//! (`size`) ことを確かめ、`SPI_FIRST` を作る。
 //! - param: uiParam [`PARAM_MEASURED`] で読む。get の行と同じでなければならない。
 //! - flags: fWinIni [`FLAGS_MEASURED`] で読む。get の行と同じ語を書き、最後のエラーを変えない (答えは `SPI_FLAGS` に入れる)。
 //! - null: 出力先が NULL。何も書かず失敗しなければならない。
@@ -26,6 +32,20 @@ const PARAM_MEASURED: u32 = 4;
 const FLAGS_MEASURED: u32 = 3;
 /// SPI_GETNONCLIENTMETRICS。
 const NONCLIENT: u32 = 0x29;
+/// guest/spifirst.c がプロセスで最初に呼ぶ操作 (SPI_GETWHEELSCROLLLINES)。
+const FIRST_ACTION: u32 = 0x68;
+
+/// guest/spifirst.golden の `NAME.error=E` の E。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 行が無いか 16 進でなければ `Err`
+/// - 後: その最後のエラー
+fn first_error(golden: &str, name: &str) -> Result<u32, String> {
+    let prefix = format!("{name}.error=");
+    let line = golden.lines().find_map(|line| line.strip_prefix(prefix.as_str())).ok_or_else(|| format!("{prefix} の行が無い"))?;
+    hex(line)
+}
 
 /// 一つの行。
 struct Line {
@@ -68,7 +88,7 @@ fn words(words: &[u32]) -> String {
 /// - 前: なし
 /// - 拒む: 行の書き方の違い、モジュールの説明の確かめに合わない行、欠けた行なら `Err`
 /// - 後: `SPI_SIMPLE`・`SPI_FIRST`・`SPI_PARAMS`・`SPI_FLAGS`・`SPI_NULLS` と構造の中身の定数の Rust のソース
-pub fn system_parameters(golden: &str) -> Result<String, String> {
+pub fn system_parameters(golden: &str, first_golden: &str) -> Result<String, String> {
     let mut lines = BTreeMap::new();
     let mut order = Vec::new();
     for text in golden.lines() {
@@ -107,10 +127,9 @@ pub fn system_parameters(golden: &str) -> Result<String, String> {
         match name.as_str() {
             "first" => {
                 same(name, line)?;
-                if line.error != 0 {
-                    return Err(format!("プロセスで最初の呼び出しが最後のエラーを 0 にしない: {:#x}", line.action));
+                if line.error != MARK {
+                    return Err(format!("GetSystemMetrics の後の最初の呼び出しが最後のエラーを変える: {:#x}", line.action));
                 }
-                first.push(format!("{:#x}", line.action));
             }
             "param" if line.error == MARK => {
                 same(name, line)?;
@@ -126,6 +145,10 @@ pub fn system_parameters(golden: &str) -> Result<String, String> {
             "null" if line.result == 0 && line.words.is_empty() && line.error != MARK => nulls.push(format!("({:#x}, WinError({:#x}))", line.action, line.error)),
             _ => {}
         }
+    }
+    match [first_error(first_golden, "spi")?, first_error(first_golden, "metric")?, first_error(first_golden, "nonclient")?, first_error(first_golden, "size")?] {
+        [0, MARK, 0, MARK] => first.push(format!("{FIRST_ACTION:#x}")),
+        errors => return Err(format!("SystemParametersInfoA と GetSystemMetrics が一度だけの準備を共にする形でない: {errors:x?}")),
     }
     let line = |name: &str| lines.get(name).ok_or_else(|| format!("{name} の行が無い"));
     let full = nonclient(&lines, &order)?;

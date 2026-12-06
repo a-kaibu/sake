@@ -2,8 +2,9 @@
 //!
 //! 全て Windows 実機 (guest/spi.golden、1252 の CI の画面) で測った。単純な操作の答え・最後のエラー・書くバイトと
 //! 構造の中身の表は build.rs が guest/spi.golden から作る (build/spi.rs)。測った規則:
-//! - プロセスで最初の SystemParametersInfoA は最後のエラーを 0 にする (スレッドごとではない。前に user32 の他の関数を
-//!   呼んでいないか、吉里吉里2 と同じ前置き [`MEASURED_PREFIX`] だけなら)。プロセスで最初の SPI_GETNONCLIENTMETRICS も 0 にする。
+//! - プロセスで最初の SystemParametersInfoA は最後のエラーを 0 にする。この準備は GetSystemMetrics の最初の呼び出しと共にする
+//!   (guest/spifirst.c。吉里吉里2 と同じ前置きで先に GetSystemMetrics を呼べば 0 にしない、guest/spi.c)。最初の
+//!   SPI_GETNONCLIENTMETRICS も 0 にし、これは最初の SM_CXSIZE と同じ準備 ([`super::frame::MetricsOnce`])。
 //! - SPI_GETNONCLIENTMETRICS は uiParam を見ず、cbSize 344 と 340 (iPaddedBorderWidth の無い形) の中身を書く。cbSize が
 //!   0 か 100 か、出力先が NULL なら何も書かず、最後のエラーを変えずに FALSE。
 //! - SPI_GETICONTITLELOGFONT は uiParam 0 でも 60 でも LOGFONTA を書く。
@@ -51,38 +52,6 @@ const ANIMATION: u32 = 0x48;
 const NONCLIENT_REFUSED: [u32; 2] = [0, 100];
 /// guest/spi.c の iconfont の行の uiParam。
 const ICON_TITLE_PARAMS: [u32; 2] = [0, 60];
-
-/// プロセスで最初の SystemParametersInfoA の前に呼んでも、それが最後のエラーを 0 にすることを測った user32 の関数
-/// (guest/spi.c の前置き。吉里吉里2 と同じ)。
-const MEASURED_PREFIX: [&str; 6] = ["GetKeyboardType", "LoadStringA", "GetSystemMetrics", "GetDC", "ReleaseDC", "LoadIconA"];
-
-/// プロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SpiOnce {
-    /// プロセスで最初の SystemParametersInfoA。
-    called: Once,
-    /// プロセスで最初の SPI_GETNONCLIENTMETRICS。
-    nonclient: Once,
-}
-
-impl SpiOnce {
-    /// user32 の関数 `name` を呼ぶ前に、まだ起きていない準備を、測っていない関数の後なら `Unknown` にする。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: `name` が SystemParametersInfoA か測った前置きなら変えない。他の関数なら `Pending` の準備を `Unknown` にする @test(the_spi_scenario_translated_matches_windows)
-    /// - 変える: self
-    pub fn saw(&mut self, name: &str) {
-        if name == "SystemParametersInfoA" || MEASURED_PREFIX.contains(&name) {
-            return;
-        }
-        for once in [&mut self.called, &mut self.nonclient] {
-            if *once == Once::Pending {
-                *once = Once::Unknown;
-            }
-        }
-    }
-}
 
 /// 操作の答え: 出力先の `offset` バイト目から書く語と、成否と最後のエラー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,14 +165,14 @@ fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [actio
         }
         answer.ok = ok;
     }
-    let once = win.user.spi;
-    let called = match once.called {
+    let once = win.user.metrics;
+    let called = match once.called() {
         Once::Pending if SPI_FIRST.contains(&action) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, "測っていない操作のプロセスで最初の呼び出し")),
         Once::Unknown => return Err(unsupported(API, "測っていない user32 の関数の後の、プロセスで最初の呼び出し")),
         Once::Done => false,
     };
-    let nonclient = match (once.nonclient, action == NONCLIENT && answer.ok) {
+    let nonclient = match (once.sized(), action == NONCLIENT && answer.ok) {
         (Once::Pending, true) => true,
         (Once::Unknown, true) => return Err(unsupported(API, "測っていない user32 の関数の後の、最初の SPI_GETNONCLIENTMETRICS")),
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
@@ -212,10 +181,7 @@ fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [actio
     if !bytes.is_empty() && write_guest(win, env, at, out.wrapping_add(answer.offset), &bytes)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
-    win.user.spi.called = Once::Done;
-    if nonclient {
-        win.user.spi.nonclient = Once::Done;
-    }
+    win.user.metrics.done(nonclient);
     let value = u32::from(answer.ok);
     match (called || nonclient, answer.error) {
         (true, _) => win.fail(env, at.thread, WinError::SUCCESS, value),

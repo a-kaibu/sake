@@ -491,6 +491,18 @@ mod translated {
         matches_golden(sake_testkit::SPI, sake_testkit::SPI_EXIT, sake_testkit::SPI_GOLDEN, CodePage::Western);
     }
 
+    /// SystemParametersInfoA と GetSystemMetrics の一度だけの準備 (1252 の設定)
+    #[test]
+    fn the_spifirst_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::SPIFIRST, sake_testkit::SPIFIRST_EXIT, sake_testkit::SPIFIRST_GOLDEN, CodePage::Western);
+    }
+
+    /// 実行ファイルの資源のカーソル (1252 の設定)
+    #[test]
+    fn the_rescursor_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::RESCURSOR, sake_testkit::RESCURSOR_EXIT, sake_testkit::RESCURSOR_GOLDEN, CodePage::Western);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {

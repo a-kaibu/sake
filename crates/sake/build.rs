@@ -9,7 +9,7 @@
 //!
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) も、Windows 実機の出力 guest/cp932.golden から作る
 //! (build/cp932.rs)。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
-//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden・guest/palette.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden から作る (build/spi.rs)。
+//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden・guest/palette.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden から作る (build/spi.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
@@ -57,9 +57,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = indexed::system_icons(&fs::read_to_string(&icons)?).map_err(|error| format!("{}: {error}", icons.display()))?;
     fs::write(out.join("icons_table.rs"), table)?;
     let parameters = guest.join("spi.golden");
-    let table = spi::system_parameters(&fs::read_to_string(&parameters)?).map_err(|error| format!("{}: {error}", parameters.display()))?;
+    let spifirst = guest.join("spifirst.golden");
+    let table = spi::system_parameters(&fs::read_to_string(&parameters)?, &fs::read_to_string(&spifirst)?).map_err(|error| format!("{}: {error}", parameters.display()))?;
     fs::write(out.join("spi_table.rs"), table)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), palette.clone(), stock.clone(), icons.clone(), parameters.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), palette.clone(), stock.clone(), icons.clone(), parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();
@@ -102,6 +103,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", stock.display());
     println!("cargo:rerun-if-changed={}", icons.display());
     println!("cargo:rerun-if-changed={}", parameters.display());
+    println!("cargo:rerun-if-changed={}", spifirst.display());
     println!("cargo:rerun-if-changed={}", manifest.join("build").display());
     println!("cargo:rerun-if-changed={}", guest.join("crt").display());
     println!("cargo:rerun-if-changed={}", guest.join("kernel32.def").display());
