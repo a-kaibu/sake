@@ -25,7 +25,7 @@ CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写し
 決まった命令の列 (fixture: 比較と条件分岐、ALU とフラグ、部分幅、読み書き、関数の入口と出口、短いループ、
 setcc・cmov、シフト、IMUL、BSF、つなぎ、レジスタへの分岐) を、実行の統括と同じ道
 (`sake_wasm::tier::prepare` → `tier::module`) で Guest SSA と最適化の段の Wasm にし、中身を種類ごとに数えて
-表の `codegen.<名前>` の行に記録する。他の数と同じく一致しなければ落ちる。
+表の `codegen.<名前>` の行に記録する。他の数と同じく一致しなければ落ちる。数え方は crates/sake-census (プロファイラーも熱いブロックに使う)。
 
 | 数 | 中身 |
 | --- | --- |

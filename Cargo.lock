@@ -434,6 +434,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-census",
  "sake-harness",
  "sake-meter",
  "sake-prof",
@@ -441,6 +442,14 @@ dependencies = [
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
+]
+
+[[package]]
+name = "sake-census"
+version = "0.1.0"
+dependencies = [
+ "sake-ssa",
+ "sake-wasm",
  "wasmparser 0.263.0",
 ]
 

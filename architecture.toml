@@ -99,6 +99,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-census]
+about = "生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う"
+dependencies = ["sake-ssa", "sake-wasm", "wasmparser"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
 dependencies = []
@@ -121,7 +131,7 @@ process_globals = ["src/alloc.rs"]
 
 [component.sake-bench]
 about = "性能を数で守るゲート: 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts.tsv と照らす"
-dependencies = ["kome", "sake", "sake-harness", "sake-meter", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi", "wasmparser"]
+dependencies = ["kome", "sake", "sake-harness", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi"]
 unsafe = false
 host_io = ["src/main.rs"]
 io_paths = []
