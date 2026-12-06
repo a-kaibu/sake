@@ -898,3 +898,10 @@ pub const SPIKRKR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/spikrkr.exe
 pub const SPIKRKR_GOLDEN: &[u8] = include_bytes!("../../../guest/spikrkr.golden");
 /// `guest/spikrkr.c` の終了コード。
 pub const SPIKRKR_EXIT: u32 = 42;
+
+/// 実行ファイルの資源のアイコンのゲスト (`guest/resicon.c`)。
+pub const RESICON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/resicon.exe"));
+/// `guest/resicon.c` を Windows 実機で動かしたときの標準出力。
+pub const RESICON_GOLDEN: &[u8] = include_bytes!("../../../guest/resicon.golden");
+/// `guest/resicon.c` の終了コード。
+pub const RESICON_EXIT: u32 = 42;
