@@ -4,7 +4,9 @@
  *
  * - OemToCharA と CharToOemA で 0x01 から 0xFF の各バイトを一つずつ写した結果 (16 バイトずつの行)。CI の Windows は
  *   ANSI が 1252、OEM が 437。
- * - 答え・最後のエラー: 同じ場所、空の文字列、NULL の元、NULL の先、両方 NULL、元と先の重なり (一つずれ)。
+ * - 答え・最後のエラー: 同じ場所、空の文字列、NULL の元、NULL の先、両方 NULL。元の一つ後ろへ写すと、Windows は
+ *   1 バイトずつ写しながら元の終わりの 0 を探すので、写した文字が元を伸ばし続けて access violation で止まる
+ *   (呼ばない)。
  * - Buff の形: 長さ 0・3・終わりの 0 を越える長さ (0 の後ろも写すか)。
  *
  * 各行の前に最後のエラーを 1234 にする。
@@ -80,8 +82,8 @@ static void calls(const char *name, CONVERT convert) {
     char text[40];
     int i = 0;
     int j;
-    const char *cases[] = {".same", ".empty", ".null_from", ".null_to", ".null_both", ".overlap"};
-    for (j = 0; j < 6; j++) {
+    const char *cases[] = {".same", ".empty", ".null_from", ".null_to", ".null_both"};
+    for (j = 0; j < 5; j++) {
         const char *suffix = cases[j];
         int k;
         BOOL got;
@@ -112,15 +114,8 @@ static void calls(const char *name, CONVERT convert) {
         case 3:
             got = convert(source, NULL);
             break;
-        case 4:
-            got = convert(NULL, NULL);
-            break;
         default:
-            got = convert(source, source + 1);
-            target[0] = source[0];
-            target[1] = source[1];
-            target[2] = source[2];
-            target[3] = source[3];
+            got = convert(NULL, NULL);
             break;
         }
         answer(text, got);
