@@ -80,6 +80,7 @@ GetTimeZoneInformation@4
 FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
 LoadLibraryA@4
+LoadLibraryExA@12
 FreeLibrary@4
 GetProcAddress@8
 GetACP@0

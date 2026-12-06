@@ -715,3 +715,10 @@ pub const LCDUMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/lcdump.exe")
 pub const LCDUMP_GOLDEN: &[u8] = include_bytes!("../../../guest/lcdump.golden");
 /// `guest/lcdump.c` の終了コード。
 pub const LCDUMP_EXIT: u32 = 42;
+
+/// DLL を旗つきで読み込むゲスト (`guest/loadex.c`)。
+pub const LOADEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/loadex.exe"));
+/// `guest/loadex.c` を Windows 実機で動かしたときの標準出力。
+pub const LOADEX_GOLDEN: &[u8] = include_bytes!("../../../guest/loadex.golden");
+/// `guest/loadex.c` の終了コード。
+pub const LOADEX_EXIT: u32 = 42;
