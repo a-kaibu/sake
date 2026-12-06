@@ -5,6 +5,7 @@
  * - CreateCompatibleBitmap(画面の DC) の GetObjectA (BITMAP の欄) と、メモリ DC から作ったもの (白黒)。
  * - メモリ DC に選んだ時の前のビットマップ、最初の画素、SetPixel の答えと GetPixel の値 (吉里吉里2 の値と、色の丸め)、
  *   範囲の外の画素、別の DC に選ぶ、戻した後に消す、白黒のビットマップの色の閾。
+ * - 装置のビットマップの GetObjectA の BITMAP でない大きさ (DIBSECTION の 84、32・100・23・1・0)。
  * - PatBlt (WHITENESS・BLACKNESS・PATCOPY・DSTINVERT・PATINVERT、面からはみ出す矩形、面の外の矩形) の答えと画素。
  *   白黒のビットマップへ灰色のブラシ (0x808080 と 0x7F7F7F) で塗った 2 行の画素 (網かけになるか)。
  *
@@ -63,6 +64,34 @@ static void describe(const char *name, HANDLE bitmap) {
     put_hex(info.bits_pixel);
     put(" bits=");
     put_hex((DWORD)info.bits);
+    put("\r\n");
+}
+
+/* 大きさ size の GetObjectA の答えと最後のエラー、0xEE で埋めた 100 バイトのうち書かれたバイトの数と先頭の 2 語。 */
+static void sized(const char *name, HANDLE bitmap, int size) {
+    unsigned char buffer[100];
+    int answer;
+    int i;
+    int written = 0;
+    for (i = 0; i < 100; i++) {
+        buffer[i] = 0xEE;
+    }
+    SetLastError(MARK);
+    answer = GetObjectA(bitmap, size, buffer);
+    for (i = 0; i < 100; i++) {
+        if (buffer[i] != 0xEE) {
+            written = i + 1;
+        }
+    }
+    put(name);
+    put(" answer=");
+    put_hex((DWORD)answer);
+    put(" error=");
+    put_hex(GetLastError());
+    put(" written_to=");
+    put_hex((DWORD)written);
+    put(" width=");
+    put_hex(buffer[4] | buffer[5] << 8);
     put("\r\n");
 }
 
@@ -127,6 +156,12 @@ void entry(void) {
     line("create.ok", bitmap != NULL);
     line("create.error", GetLastError());
     describe("object", bitmap);
+    sized("object.dibsection", bitmap, 84);
+    sized("object.size32", bitmap, 32);
+    sized("object.size100", bitmap, 100);
+    sized("object.size23", bitmap, 23);
+    sized("object.size1", bitmap, 1);
+    sized("object.size0", bitmap, 0);
     wide = CreateCompatibleBitmap(screen, 5, 3);
     describe("object.wide", wide);
     mono = CreateCompatibleBitmap(memory, 4, 2);
