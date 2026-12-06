@@ -1,5 +1,5 @@
 //! winmm のマルチメディアの時計 (`timeGetTime`・`timeBeginPeriod`・`timeEndPeriod`・`timeSetEvent`・
-//! `timeKillEvent`)。
+//! `timeKillEvent`・`timeGetDevCaps`)。timeGetDevCaps は分解能の範囲 1..1000000 を書く (guest/timecaps.golden)。
 //!
 //! `timeGetTime` は実行を始めてからのミリ秒 (32 ビットで回る)。分解能は要求を数えるだけで、時計の
 //! 進み方は変えない (sake の時計はいつもナノ秒)。`timeSetEvent` の時計は、Windows の winmm と同じく
@@ -19,12 +19,13 @@ use crate::win::user::millis;
 use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
 
 /// マルチメディアの時計の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!("winmm", "timeGetTime", time_get_time, 0),
     api!("winmm", "timeBeginPeriod", time_begin_period, 1),
     api!("winmm", "timeEndPeriod", time_end_period, 1),
     api!("winmm", "timeSetEvent", time_set_event, 5),
     api!("winmm", "timeKillEvent", time_kill_event, 1),
+    api!("winmm", "timeGetDevCaps", time_get_dev_caps, 2),
 ];
 
 /// 成功 (TIMERR_NOERROR)。
@@ -76,6 +77,28 @@ pub struct Timers {
 /// - 変える: なし
 fn time_get_time(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     Ok(Reply::Return(millis(env.kernel.now())))
+}
+
+/// TIMECAPS の大きさ (wPeriodMin・wPeriodMax)。
+const TIMECAPS_LEN: u32 = 8;
+
+/// 時計の能力 (分解能の範囲) を書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けない (NULL でない) 入れ物は `Unsupported`
+/// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない @test(sake::timecaps timecaps::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn time_get_dev_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [caps, size]: [u32; 2]) -> Result<Reply, End> {
+    if caps == 0 || size < TIMECAPS_LEN {
+        return Ok(Reply::Return(TIMERR_NOCANDO));
+    }
+    let bytes: Vec<u8> = [PERIOD_MIN, PERIOD_MAX].iter().flat_map(|word| word.to_le_bytes()).collect();
+    if env.mem(win.process, |mem| mem.write(Va::new(caps), &bytes))?.is_err() {
+        return Err(unsupported("timeGetDevCaps", "書けない入れ物"));
+    }
+    Ok(Reply::Return(TIMERR_NOERROR))
 }
 
 /// 分解能を要求する。

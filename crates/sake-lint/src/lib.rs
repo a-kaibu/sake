@@ -32,6 +32,7 @@ mod heaps;
 mod accel;
 mod menus;
 mod coinit;
+mod timecaps;
 mod curdir;
 mod mutexes;
 mod wcflags;

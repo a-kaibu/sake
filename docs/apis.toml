@@ -2987,3 +2987,11 @@ args = 0
 contract = "呼んだスレッドの初期化の回数を一つ減らす。最後の一回は最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない (最後のエラーも変えない)。"
 unsupported = []
 verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.again, uninit.extra"]
+
+[[api]]
+module = "winmm"
+name = "timeGetDevCaps"
+args = 2
+contract = "大きさが TIMECAPS (8) 以上なら最初の 8 バイトに wPeriodMin 1 と wPeriodMax 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない。"
+unsupported = ["書けない入れ物"]
+verified = ["timecaps.golden: caps.8, caps.16, caps.4, caps.0, caps.null"]
