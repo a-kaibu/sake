@@ -722,3 +722,10 @@ pub const LOADEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/loadex.exe")
 pub const LOADEX_GOLDEN: &[u8] = include_bytes!("../../../guest/loadex.golden");
 /// `guest/loadex.c` の終了コード。
 pub const LOADEX_EXIT: u32 = 42;
+
+/// イメージの書き込める節を問うゲスト (`guest/imgwrite.c`)。
+pub const IMGWRITE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/imgwrite.exe"));
+/// `guest/imgwrite.c` を Windows 実機で動かしたときの標準出力。
+pub const IMGWRITE_GOLDEN: &[u8] = include_bytes!("../../../guest/imgwrite.golden");
+/// `guest/imgwrite.c` の終了コード。
+pub const IMGWRITE_EXIT: u32 = 42;
