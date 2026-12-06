@@ -4,38 +4,36 @@
 //! 置き、JavaScript は指し先を聞いてから読み書きする。どの領域も、JavaScript が触れるのは
 //! Rust の関数を呼んでいない間か、その関数が求めた範囲だけである。
 
-use core::cell::RefCell;
+use core::cell::{Cell, RefCell};
 use core::num::NonZeroU64;
-use core::sync::atomic::{AtomicU64, Ordering};
 
 use sake::end::End;
 use sake::run::{Executor, Metered, Options, Outcome, Reference, Speakers, run_with};
-use sake_meter::recorder::{Clock, NoAllocs, Recorder};
+use sake_meter::recorder::{NoAllocs, Recorder};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Stats, Translator};
 use sake_wasm::abi::Import;
 use sake_wasm::adapter;
 
 use crate::engine::{JsEngine, SCRATCH, load_word, memory, store_word};
-use crate::host::JsHost;
-
-/// ブロックから sake_node.wasm への、メモリのアクセスと演算の呼び出しの数 (sake_run ごと)。
-static MEMORY_CALLS: AtomicU64 = AtomicU64::new(0);
-static HELPER_CALLS: AtomicU64 = AtomicU64::new(0);
+use crate::host::{JsClock, JsHost};
 
 /// # 契約
 /// - 前: なし
-/// - 後: 数 `calls` を一つ増やす (順序を問わない数)
+/// - 後: 数 `calls` を一つ増やす
 /// - 変える: calls
-fn count(calls: &AtomicU64) {
-    calls.fetch_add(1, Ordering::Relaxed);
+fn count(calls: &Cell<u64>) {
+    calls.set(calls.get().wrapping_add(1));
 }
 
 thread_local! {
+    /// ブロックから sake_node.wasm への、メモリのアクセスと演算の呼び出しの数 (sake_run ごと)。
+    static MEMORY_CALLS: Cell<u64> = const { Cell::new(0) };
+    static HELPER_CALLS: Cell<u64> = const { Cell::new(0) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 直前の演算の結果の二語目 (受け口の `jit_high` が読む。掛け算と割り算を演算し直さない)。
-    static HIGH: core::cell::Cell<i64> = const { core::cell::Cell::new(-1) };
+    static HIGH: Cell<i64> = const { Cell::new(-1) };
     /// 直前の sake_run_profiled の記録 (sake_profile が出力の領域へ移す)。
     static PROFILE: RefCell<String> = const { RefCell::new(String::new()) };
 }
@@ -121,7 +119,7 @@ pub extern "C" fn sake_jit_chain() -> usize {
 /// - 前: なし
 /// - 後: 演算 `import` の引数 `args` の答えの一語目。二語目を jit_high のために覚え、演算の呼び出しの数を一つ増やす
 fn answer(import: Import, args: &[i32]) -> i64 {
-    count(&HELPER_CALLS);
+    HELPER_CALLS.with(count);
     let [low, high] = adapter::answer(import, args);
     HIGH.with(|slot| slot.set(high));
     low
@@ -165,7 +163,7 @@ arith! {
 /// - 後: 直前の演算の答えの二語目 (まだ無ければ -1) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_high() -> i64 {
-    HIGH.with(core::cell::Cell::get)
+    HIGH.with(Cell::get)
 }
 
 /// 受け口の `jit_load` (1・2・4 バイトの読み出し)。
@@ -175,7 +173,7 @@ pub extern "C" fn sake_jit_high() -> i64 {
 /// - 後: メモリの呼び出しの数を一つ増やし、load_word の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
-    count(&MEMORY_CALLS);
+    MEMORY_CALLS.with(count);
     load_word(addr, len)
 }
 
@@ -186,7 +184,7 @@ pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
 /// - 後: メモリの呼び出しの数を一つ増やし、store_word の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) -> i32 {
-    count(&MEMORY_CALLS);
+    MEMORY_CALLS.with(count);
     store_word(addr, len, value, running)
 }
 
@@ -208,7 +206,7 @@ pub extern "C" fn sake_jit_scratch() -> *mut u8 {
 /// - 後: メモリの呼び出しの数を一つ増やし、memory (`load` が 0 でなければ読む) の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) -> i32 {
-    count(&MEMORY_CALLS);
+    MEMORY_CALLS.with(count);
     memory(load != 0, addr, len, running)
 }
 
@@ -222,8 +220,8 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
         outcome.steps,
         outcome.time.nanos(),
         outcome.peak_guest_bytes,
-        MEMORY_CALLS.load(Ordering::Relaxed),
-        HELPER_CALLS.load(Ordering::Relaxed)
+        MEMORY_CALLS.with(Cell::get),
+        HELPER_CALLS.with(Cell::get)
     );
     if let Some((stats, blocks, bytes)) = stats {
         text.push_str(&format!(
@@ -282,15 +280,6 @@ enum Record {
     On(Option<NonZeroU64>),
 }
 
-/// JavaScript の単調な時計 (ナノ秒)。
-struct JsClock;
-
-impl Clock for JsClock {
-    fn now_ns(&mut self) -> u64 {
-        crate::imports::now()
-    }
-}
-
 /// `executor` で実行し、`record` が取るなら記録を [`PROFILE`] へ置く。
 ///
 /// # 契約
@@ -320,8 +309,8 @@ fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Op
 /// - 後: sake_run と同じ実行・報告・終了コード。`record` が取るなら、記録を PROFILE へ置く
 fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, record: Record) -> u32 {
     let exe = INPUT.with(|input| core::mem::take(&mut *input.borrow_mut()));
-    MEMORY_CALLS.store(0, Ordering::Relaxed);
-    HELPER_CALLS.store(0, Ordering::Relaxed);
+    MEMORY_CALLS.with(|calls| calls.set(0));
+    HELPER_CALLS.with(|calls| calls.set(0));
     let mut host = if bench != 0 { JsHost::with_bench() } else { JsHost::default() };
     let speakers = match speakers {
         0 => Speakers::Virtual,

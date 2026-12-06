@@ -22,6 +22,18 @@ sake (ローダ・Windows Personality・サービス・ホスト・実行統括)
   可変な大域の状態は `architecture.toml` に書く。sake-lint の ARCH の規則 (ARCH001 依存、
   ARCH002 ホストの I/O、ARCH003 実時間、ARCH004 可変な大域の状態、ARCH005 unsafe) が、
   実際の依存とコードを表に照合する。新しい crate は表へ足してから作る。
+- 副作用は注入する。ファイル・時計・コンソール・入力・音・画面は `sake::host` の trait
+  (Storage・Clock・Console・Control・Speaker・Screen・Input) で渡し、他のコードは状態を値として
+  引数で受ける。実ホスト (`host/native.rs`、sake-node の `host.rs`) だけが OS や JavaScript に触れ、
+  試験は偽のホスト (`host/fake.rs`) を渡すので、同じ実行を何本でも並べて走らせられる。
+  ARCH002 は Path の問い合わせ (exists・metadata など)、外の関数の宣言、panic の hook も I/O と
+  数え、ARCH004 は thread_local! とプロセスで共有する static を表のファイルにだけ許す。
+- 試験は並べて走っても互いを壊さない (ARCH006): 一時ディレクトリは `sake_harness::Scratch`
+  (作るときに名前を取るので重ならず、落とすと消える) だけで作り、作業ディレクトリと環境変数を
+  書き換えず、試験はプロセスで共有する可変な static を持たない (一度だけ数える値は試験の中で
+  数えて引数で渡す)。
+- 順序と結果は実行ごとに同じ (ARCH007): 種が乱数のハッシュの入れ物 (HashMap・HashSet・
+  RandomState・DefaultHasher) を使わず、BTreeMap・BTreeSet・Vec を使う。
 
 ## 所有するもの
 

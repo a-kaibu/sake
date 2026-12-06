@@ -17,6 +17,15 @@ pub struct JsHost {
     bench: Option<sake::host::bench::Driver>,
 }
 
+/// JavaScript の単調な時計 (ナノ秒)。プロファイラーの記録器が枠の時間を計る。
+pub struct JsClock;
+
+impl sake_meter::recorder::Clock for JsClock {
+    fn now_ns(&mut self) -> u64 {
+        imports::now()
+    }
+}
+
 /// 開き方を JavaScript へ渡す番号: 1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る。
 ///
 /// # 契約
@@ -65,7 +74,7 @@ impl JsHost {
                 Ok((got, data))
             }
             Transfer::Write { file, offset, data } => {
-                let put = imports::write(file.0, *offset, data);
+                let put = imports::write(file.0, *offset, data.bytes());
                 let put = u64::try_from(put).map_err(|_| storage_error(put.saturating_neg()))?;
                 Ok((put, Vec::new()))
             }

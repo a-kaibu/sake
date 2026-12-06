@@ -197,11 +197,16 @@ pub struct JsEngine {
     sizes: BTreeMap<i32, usize>,
     /// 返されていない module の Wasm のバイト数の合計。
     held: usize,
+    /// つなぎの表に関数を置いた後、まだ外していない。表は JavaScript の Sake が実行をまたいで持つので、
+    /// 外す責任はこの実行器にある (Translator のつなぎの記録は、次の実行の新しい Translator には無い)。
+    linked: bool,
 }
 
 impl Drop for JsEngine {
-    /// 返されていない module も JavaScript に返す (実行器を捨てたら、JavaScript も参照を消す)。
+    /// つなぎの表を空にしてから、返されていない module も JavaScript に返す (実行器を捨てたら、次の実行は
+    /// 同じ表から前の実行の翻訳へ移れない。レビュー ada52fb7 §1 P1)。
     fn drop(&mut self) {
+        imports::unlink();
         for module in core::mem::take(&mut self.sizes).into_keys() {
             imports::release(module);
         }
@@ -232,6 +237,10 @@ impl Engine for JsEngine {
     }
 
     fn release(&mut self, module: i32) {
+        // 返す module が表に残っていれば、表から届かなくしてから返す。
+        if self.linked {
+            self.unlink();
+        }
         let bytes = self.sizes.remove(&module).unwrap_or(0);
         self.held = self.held.saturating_sub(bytes);
         imports::release(module);
@@ -245,11 +254,13 @@ impl Engine for JsEngine {
         if imports::link(*module, abi::link_slot(start), start) < 0 {
             return Err("V8 がブロックをつなぎの表に置けなかった");
         }
+        self.linked = true;
         Ok(())
     }
 
     fn unlink(&mut self) {
         imports::unlink();
+        self.linked = false;
     }
 
     fn call<B: Backing>(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, budget: u64, code: Running, chain: &Chain) -> Result<Called, &'static str> {

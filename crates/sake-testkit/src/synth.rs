@@ -99,6 +99,15 @@ fn len32(len: usize) -> u32 {
 /// `calls` を順に行い、`data` をデータ領域の初めの内容とする実行ファイル。
 #[must_use]
 pub fn program(calls: &[Call], data: &[u8]) -> Vec<u8> {
+    program_after(&[], calls, data)
+}
+
+/// 入口 (コードの先頭、[`BASE`] + 0x1000) に機械語 `code` を置き、それに続けて `calls` を順に行い、最後の
+/// EAX を終了コードとして `ExitProcess` を呼ぶ実行ファイル。`code` は終わりから抜けて呼び出しの列へ
+/// 進むか、自分で戻らない (同じ番地に別の命令を置いた二つの実行ファイルを作るのに使う)。
+#[must_use]
+pub fn program_after(code: &[u8], calls: &[Call], data: &[u8]) -> Vec<u8> {
+    let prologue = code;
     let data = data.get(..DATA_MAX.min(data.len())).unwrap_or(&[]);
     let mut names: Vec<&str> = Vec::new();
     for name in calls.iter().map(|call| call.function).chain(["ExitProcess"]) {
@@ -111,7 +120,7 @@ pub fn program(calls: &[Call], data: &[u8]) -> Vec<u8> {
     // コードの大きさ: 引数ごとに push imm32 (5) か push [imm32] (6)、呼び出しごとに
     // call [imm32] (6) と mov [imm32], eax (5)、終わりの push eax (1) と call [imm32] (6)。
     let arg_len = |arg: &Arg| if matches!(arg, Arg::Result(_)) { 6u32 } else { 5 };
-    let code_len = calls.iter().fold(7u32, |len, call| call.args.iter().fold(len.saturating_add(11), |len, arg| len.saturating_add(arg_len(arg))));
+    let code_len = calls.iter().fold(len32(prologue.len()).saturating_add(7), |len, call| call.args.iter().fold(len.saturating_add(11), |len, arg| len.saturating_add(arg_len(arg))));
     let idata_rva = align(CODE_RVA.saturating_add(code_len), ALIGN);
     // import の表: 記述子 2 つ (終わりの 0 を含む)、名前の表、アドレスの表、名前。
     let lookup = idata_rva.saturating_add(40);
@@ -156,7 +165,7 @@ pub fn program(calls: &[Call], data: &[u8]) -> Vec<u8> {
         BASE.saturating_add(iat).saturating_add(len32(index).saturating_mul(4))
     };
     let result = |index: usize| BASE.saturating_add(results_rva).saturating_add(len32(index).saturating_mul(4));
-    let mut code = Vec::new();
+    let mut code = prologue.to_vec();
     for (index, call) in calls.iter().enumerate() {
         for arg in call.args.iter().rev() {
             let value = match *arg {

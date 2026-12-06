@@ -18,6 +18,15 @@ use crate::Report;
 /// 内部可変の型の名前 (`Atomic` で始まる名前も)。
 const INTERIOR: [&str; 9] = ["Mutex", "RwLock", "Cell", "RefCell", "UnsafeCell", "OnceLock", "LazyLock", "OnceCell", "LazyCell"];
 
+/// 可変な大域の状態の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Global {
+    /// プロセスの全てのスレッドが共有する (static mut、内部可変の型の static)。並べて走る試験が互いに見る。
+    Process,
+    /// スレッドごと (thread_local!)。
+    Thread,
+}
+
 /// 一つのファイルの事実。行は 1 始まり。
 #[derive(Default)]
 pub struct Facts {
@@ -26,10 +35,14 @@ pub struct Facts {
     pub paths: Vec<(usize, String)>,
     /// 呼んだマクロの、別名を解いた道筋。
     pub macros: Vec<(usize, String)>,
-    /// 可変な大域の状態 (static mut、内部可変の型の static、thread_local!)。
-    pub globals: Vec<usize>,
+    /// 可変な大域の状態 (static mut、内部可変の型の static、thread_local!) の行と種類。
+    pub globals: Vec<(usize, Global)>,
     /// 呼んだ関数とメソッドの名前 (最後の区切り)。
     pub calls: BTreeSet<String>,
+    /// 呼んだメソッドの行と名前。
+    pub methods: Vec<(usize, String)>,
+    /// 外の関数の宣言 (`extern "C" { .. }`) の行。
+    pub foreign: Vec<usize>,
 }
 
 /// `text` の事実。読めなければ報告して `None`。
@@ -203,7 +216,7 @@ impl<'ast> Visit<'ast> for Collect<'_> {
         paths.visit_type(&node.ty);
         let interior = paths.found.iter().any(|path| interior_path(&resolve(self.aliases, path), self.interior));
         if matches!(node.mutability, syn::StaticMutability::Mut(_)) || interior {
-            self.facts.globals.push(node.span().start().line);
+            self.facts.globals.push((node.span().start().line, Global::Process));
         }
         syn::visit::visit_item_static(self, node);
     }
@@ -212,7 +225,7 @@ impl<'ast> Visit<'ast> for Collect<'_> {
         let line = node.span().start().line;
         let name = resolve(self.aliases, &path_text(&node.path));
         if name.rsplit("::").next() == Some("thread_local") {
-            self.facts.globals.push(line);
+            self.facts.globals.push((line, Global::Thread));
         }
         self.facts.macros.push((line, name));
         // 中身は式の並び (`println!("{}", x)`・`vec![a, b]`・`vec![a; n]`) として読めれば、その式も見る。
@@ -233,8 +246,14 @@ impl<'ast> Visit<'ast> for Collect<'_> {
         syn::visit::visit_expr_call(self, node);
     }
 
+    fn visit_item_foreign_mod(&mut self, node: &'ast syn::ItemForeignMod) {
+        self.facts.foreign.push(node.span().start().line);
+        syn::visit::visit_item_foreign_mod(self, node);
+    }
+
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
         self.facts.calls.insert(node.method.to_string());
+        self.facts.methods.push((node.method.span().start().line, node.method.to_string()));
         syn::visit::visit_expr_method_call(self, node);
     }
 }

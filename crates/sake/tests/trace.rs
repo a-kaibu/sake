@@ -254,8 +254,7 @@ fn sake(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {
 
 #[test]
 fn the_command_records_replays_and_minimizes_a_native_run() {
-    let dir = std::env::temp_dir().join(format!("sake-trace-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = sake_harness::Scratch::new("trace").unwrap();
     let exe = dir.join("headless.exe");
     std::fs::write(&exe, HEADLESS).unwrap();
     std::fs::write(dir.join("data.txt"), HEADLESS_DATA).unwrap();
@@ -281,7 +280,7 @@ fn the_command_records_replays_and_minimizes_a_native_run() {
     let broken = original.lines().filter(|line| !line.starts_with("write ")).collect::<Vec<_>>().join("\n");
     std::fs::write(&recorded, broken).unwrap();
     let refused = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
-    std::fs::remove_dir_all(&dir).unwrap();
+    drop(dir);
     assert_eq!(refused.status.code(), Some(1), "{}", String::from_utf8_lossy(&refused.stderr));
 }
 

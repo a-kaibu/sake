@@ -26,6 +26,8 @@ mod lifetime;
 mod link;
 mod alias;
 mod reuse;
+mod deadlines;
+mod payload;
 mod reclaim;
 mod x87;
 mod addr16;
@@ -162,8 +164,8 @@ pub struct Report {
     trees: Trees,
 }
 
-/// 読んだ構文木。内容のハッシュと長さで引く。
-pub(crate) type Trees = std::collections::HashMap<(u64, usize), std::rc::Rc<syn::File>>;
+/// 読んだ構文木。内容そのもので引く (ハッシュの衝突で別のファイルの木を返さない)。
+pub(crate) type Trees = BTreeMap<String, std::rc::Rc<syn::File>>;
 
 impl std::fmt::Debug for Report {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -181,15 +183,11 @@ impl Report {
     /// `text` を読んだ構文木。同じ報告では同じ内容を読み直さない (lint の自己試験は壊し方ごとに全てのファイルを
     /// 読み直し、変わるのは一つのファイルだけ)。
     pub(crate) fn parsed(&mut self, text: &str) -> syn::Result<std::rc::Rc<syn::File>> {
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        text.hash(&mut hasher);
-        let key = (hasher.finish(), text.len());
-        if let Some(file) = self.trees.get(&key) {
+        if let Some(file) = self.trees.get(text) {
             return Ok(std::rc::Rc::clone(file));
         }
         let file = std::rc::Rc::new(syn::parse_file(text)?);
-        self.trees.insert(key, std::rc::Rc::clone(&file));
+        self.trees.insert(text.to_owned(), std::rc::Rc::clone(&file));
         Ok(file)
     }
 

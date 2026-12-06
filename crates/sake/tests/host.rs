@@ -8,7 +8,7 @@ mod host {
 
     use kome::{HostError, InstanceId};
     use proptest::prelude::*;
-    use sake::host::{FileToken, HostPath, Runs, StorageError, Transfer};
+    use sake::host::{FileToken, HostPath, Payload, Runs, StorageError, Transfer};
 
     #[test]
     fn storage_errors_round_trip_their_codes() {
@@ -26,7 +26,7 @@ mod host {
     fn transfer() -> impl Strategy<Value = Transfer> {
         prop_oneof![
             (any::<u64>(), any::<u32>()).prop_map(|(offset, len)| Transfer::Read { file: FileToken(1), offset, len }),
-            (any::<u64>(), prop::collection::vec(any::<u8>(), 0..48)).prop_map(|(offset, data)| Transfer::Write { file: FileToken(1), offset, data }),
+            (any::<u64>(), prop::collection::vec(any::<u8>(), 0..48)).prop_map(|(offset, data)| Transfer::Write { file: FileToken(1), offset, data: Payload::new(data) }),
         ]
     }
 
@@ -34,7 +34,7 @@ mod host {
     fn length(transfer: &Transfer) -> u64 {
         match transfer {
             Transfer::Read { len, .. } => u64::from(*len),
-            Transfer::Write { data, .. } => u64::try_from(data.len()).unwrap_or(u64::MAX),
+            Transfer::Write { data, .. } => u64::try_from(data.bytes().len()).unwrap_or(u64::MAX),
         }
     }
 
@@ -73,6 +73,10 @@ mod host {
                     prop_assert_eq!(offset(&rest), offset(&transfer).wrapping_add(first));
                     prop_assert_eq!(length(&rest), length(&transfer).wrapping_sub(first));
                     prop_assert_eq!(rest.after(second), first.checked_add(second).and_then(|both| transfer.after(both)));
+                    // 続きの内容は、元の内容の運んだ後の部分。
+                    if let (Transfer::Write { data: whole, .. }, Transfer::Write { data: tail, .. }) = (&transfer, &rest) {
+                        prop_assert_eq!(Some(tail.bytes()), whole.bytes().get(usize::try_from(first).unwrap_or(usize::MAX)..));
+                    }
                 }
                 None => prop_assert!(first > length(&transfer) || offset(&transfer).checked_add(first).is_none()),
             }

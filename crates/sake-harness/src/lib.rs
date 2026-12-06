@@ -7,6 +7,10 @@
 //!   世代を数え、`alias` の頁を別の頁と同じ実体の別名にできる。
 //! - 命令だけを読ませるメモリ (読み書きは無い領域として失敗する): [`Code`]。
 //! - 無作為な入口の状態と命令のバイト列: [`entry`]、[`instruction_bytes`]。
+//! - 並べて走る試験が互いを壊さない一時ディレクトリ: [`Scratch`]。
+
+pub mod scratch;
+pub use scratch::Scratch;
 
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};
 use sake_cpu::{Cpu, Flags, Reg};

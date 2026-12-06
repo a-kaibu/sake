@@ -107,8 +107,7 @@ mod compat {
     /// `sake run --compat` は対象にだけ当て、違う実行ファイルには当てずに止める。
     #[test]
     fn the_command_applies_profiles_only_to_their_target() {
-        let dir = std::env::temp_dir().join(format!("sake-compat-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = sake_harness::Scratch::new("compat").unwrap();
         std::fs::write(dir.join("audio.exe"), AUDIO).unwrap();
         std::fs::write(dir.join("other.exe"), [AUDIO, b"x"].concat()).unwrap();
         std::fs::write(dir.join("audio.compat"), audio_profile()).unwrap();
@@ -117,7 +116,7 @@ mod compat {
         let direct = Command::new(env!("CARGO_BIN_EXE_sake")).arg("run").arg(dir.join("audio.exe")).args(["--speakers", "none"]).output().unwrap();
         let other = sake("other.exe", &[]);
         let both = sake("audio.exe", &["--speakers", "virtual"]);
-        std::fs::remove_dir_all(&dir).unwrap();
+        drop(dir);
         assert_eq!(applied.stdout, direct.stdout);
         assert_eq!(applied.status.code(), Some(i32::try_from(AUDIO_EXIT).unwrap()));
         assert_eq!(other.status.code(), Some(2));

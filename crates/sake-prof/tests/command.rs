@@ -3,9 +3,10 @@
 
 #[cfg(test)]
 mod command {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::process::{Command, Output};
 
+    use sake_harness::Scratch;
     use sake_meter::profile::Profile;
     use sake_testkit::{HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 
@@ -13,10 +14,8 @@ mod command {
         Command::new(env!("CARGO_BIN_EXE_sake-prof")).args(args).output().unwrap()
     }
 
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sake-prof-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+    fn scratch(name: &str) -> Scratch {
+        let dir = Scratch::new(&format!("prof-{name}")).unwrap();
         std::fs::write(dir.join("headless.exe"), HEADLESS).unwrap();
         std::fs::write(dir.join("data.txt"), HEADLESS_DATA).unwrap();
         dir
@@ -66,6 +65,5 @@ mod command {
         assert_eq!(broken.status.code(), Some(2));
         assert!(String::from_utf8_lossy(&broken.stderr).contains("1 行目"));
         assert_eq!(prof(&["top"]).status.code(), Some(2));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

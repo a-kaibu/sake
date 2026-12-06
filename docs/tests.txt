@@ -55,6 +55,9 @@ sake-cpu::iced any_bytes_agree_with_iced
 sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced
 sake-cpu::iced every_two_byte_start_agrees_with_iced
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
+sake-harness::scratch a_missing_parent_is_an_error
+sake-harness::scratch concurrent_scratches_never_share_a_directory
+sake-harness::scratch leftover_names_are_skipped_and_kept
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
 sake-lint tests::a_one_line_function_ends_on_its_own_line
@@ -75,6 +78,7 @@ sake-meter tests::guest_frames_are_named_by_module_and_symbol
 sake-meter tests::nested_frames_add_up_to_their_parent
 sake-meter tests::steps_land_on_the_innermost_frame
 sake-node::node node::a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile
+sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::fresh_block_bytes_run_the_same_as_windows
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
@@ -209,6 +213,7 @@ sake::compat compat::broken_documents_are_refused_with_the_reason
 sake::compat compat::other_executables_are_not_targets
 sake::compat compat::profiles_survive_writing_and_reading
 sake::compat compat::the_command_applies_profiles_only_to_their_target
+sake::copies copies::a_partly_completed_write_copies_its_data_once
 sake::cp932 cp932::any_bytes_decode_and_strict_agrees_when_it_succeeds
 sake::cp932 cp932::decoding_agrees_with_whatwg_except_for_the_replacement
 sake::cp932 cp932::encoding_agrees_with_whatwg_except_for_the_known_points
@@ -232,6 +237,8 @@ sake::ddraw ddraw::rectangles_follow_their_corners
 sake::ddraw ddraw::the_ddraw_scenario_matches_windows
 sake::ddraw ddraw::transfers_refuse_what_they_cannot_do
 sake::ddraw ddraw::transfers_repeat_pixels
+sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set
+sake::deadlines deadlines::splitting_deadlines_changes_no_outcome
 sake::dll dll::a_library_without_its_dependency_stops_at_the_dependency
 sake::dll dll::a_missing_library_is_looked_up_in_the_system
 sake::dll dll::any_damaged_library_keeps_the_runtime_whole
@@ -435,6 +442,7 @@ sake::track track::the_default_host_matches_windows
 sake::translated translated::a_small_code_cache_gives_the_same_run
 sake::translated translated::any_calls_give_the_same_run
 sake::translated translated::any_host_and_quantum_give_the_same_run
+sake::translated translated::every_instruction_runs_in_the_stage_it_is_forced_to
 sake::translated translated::exiting_during_a_read_translated_gives_the_same_run
 sake::translated translated::the_abort_scenario_translated_matches_windows
 sake::translated translated::the_acp_scenario_translated_matches_windows

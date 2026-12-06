@@ -489,7 +489,7 @@ fn transfer(
             (Outgoing::Storage(Transfer::Read { file: token, offset, len }), Direction::Read { buffer })
         }
         (Request::Write { data }, Some((_, token, offset)), _) => {
-            (Outgoing::Storage(Transfer::Write { file: token, offset, data }), Direction::Write)
+            (Outgoing::Storage(Transfer::Write { file: token, offset, data: crate::host::Payload::new(data) }), Direction::Write)
         }
         (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),

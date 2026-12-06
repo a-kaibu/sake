@@ -403,6 +403,13 @@ export class Sake {
     }
   }
 
+  // 関数が置かれたままのつなぎの表の欄の数 (実行が終わった後は 0: 終わった実行の翻訳へは届かない)。
+  linkedSlots() {
+    let count = 0;
+    for (let slot = 0; slot < LINK_SLOTS; slot++) if (this.links.get(slot) !== null) count++;
+    return count;
+  }
+
   // 返されていない (JavaScript が参照を持つ) 翻訳した module の数。
   liveBlocks() {
     return this.blocks.filter((block) => block !== undefined).length;

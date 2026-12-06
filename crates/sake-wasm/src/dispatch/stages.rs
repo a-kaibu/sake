@@ -5,7 +5,7 @@ use sake_cpu::Cpu;
 use sake_cpu::exec::{Bus, Gate, Ran, completed, fetch_decode, step};
 use sake_meter::{Frame, Meter, Phase};
 
-use super::{Backing, Stats};
+use super::{Backing, Coverage, Stats};
 use crate::emit::TargetProfile;
 use crate::head::{Head, Imports};
 use crate::translate::{Block, ends_block, translate};
@@ -91,11 +91,11 @@ pub(super) fn lift<B: Backing>(bus: &mut B, eip: u32, gate: Option<Gate>, head: 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 参照実行器が止まらなければ `None`
-/// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器に足す。止まったならその結果
-/// - 変える: bus, cpu.fpu, cpu.regs, meter, stats.interpreted, steps
-pub(super) fn interpret<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut Stats, meter: &mut dyn Meter) -> Option<Ran> {
+/// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器に足す (記録を取るなら番地も記録する)。止まったならその結果
+/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.interpreted, steps
+pub(super) fn interpret<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut dyn Meter) -> Option<Ran> {
     let open = meter.enter(Frame::Phase(Phase::Interpret));
-    let stopped = interpret_one(cpu, bus, steps, stats, meter);
+    let stopped = interpret_one(cpu, bus, steps, stats, coverage, meter);
     meter.leave(open);
     stopped
 }
@@ -105,15 +105,21 @@ pub(super) fn interpret<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, sta
 /// # 契約
 /// - 前: なし
 /// - 拒む: 参照実行器が止まらなければ `None`
-/// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器の今の枠に足す。止まったならその結果
-/// - 変える: bus, cpu.fpu, cpu.regs, meter, stats.interpreted, steps
-pub(super) fn interpret_one<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut Stats, meter: &mut dyn Meter) -> Option<Ran> {
+/// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器の今の枠に足す (記録を取るなら、完了した命令の番地を記録する)。止まったならその結果
+/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.interpreted, steps
+pub(super) fn interpret_one<B: Bus>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut dyn Meter) -> Option<Ran> {
+    let eip = cpu.eip;
     let (done, stopped) = match step(cpu, bus) {
         Ok(_) => (1, None),
         Err(exit) => (completed(exit), Some(exit)),
     };
     *steps = steps.saturating_add(done);
     stats.interpreted = stats.interpreted.saturating_add(done);
+    if let Some(coverage) = coverage.as_mut()
+        && done > 0
+    {
+        coverage.interpret(eip);
+    }
     meter.steps(done);
     stopped.map(|exit| Ran { exit, steps: *steps })
 }
@@ -133,14 +139,14 @@ pub(super) struct Bounds {
 /// - 前: なし
 /// - 拒む: 区切りまで止まらなければ `None`
 /// - 後: 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`limit` 個、実行量) まで実行する。止まったならその結果。その間は計測器の参照実行器の枠に入る
-/// - 変える: bus, cpu.fpu, cpu.regs, meter, stats.interpreted, steps
-pub(super) fn interpret_block<B: Bus>(cpu: &mut Cpu, bus: &mut B, bounds: Bounds, steps: &mut u64, stats: &mut Stats, meter: &mut dyn Meter) -> Option<Ran> {
+/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.interpreted, steps
+pub(super) fn interpret_block<B: Bus>(cpu: &mut Cpu, bus: &mut B, bounds: Bounds, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut dyn Meter) -> Option<Ran> {
     let Bounds { gate, budget, limit } = bounds;
     let open = meter.enter(Frame::Phase(Phase::Interpret));
     let mut done = 0u16;
     let stopped = loop {
         let ends = fetch_decode(bus, cpu.eip).is_ok_and(|inst| ends_block(inst.op));
-        if let Some(ran) = interpret_one(cpu, bus, steps, stats, meter) {
+        if let Some(ran) = interpret_one(cpu, bus, steps, stats, coverage, meter) {
             break Some(ran);
         }
         done = done.saturating_add(1);

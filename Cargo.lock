@@ -419,6 +419,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-crt",
+ "sake-harness",
  "sake-meter",
  "sake-testkit",
  "sake-wasm",
@@ -460,6 +461,7 @@ dependencies = [
  "kome-contract",
  "proc-macro2",
  "quote",
+ "sake-harness",
  "serde",
  "syn 2.0.119",
  "toml",
@@ -490,6 +492,7 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sake",
+ "sake-harness",
  "sake-meter",
  "sake-testkit",
  "sake-wasm",

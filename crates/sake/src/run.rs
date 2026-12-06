@@ -70,8 +70,6 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     /// 接続から渡され、まだ互換層へ渡していない入力 (届く時刻の順)。
     inputs: VecDeque<(Instant, InputEvent)>,
     in_flight: BTreeMap<IoId, InFlight>,
-    /// kome の時刻がホストの時刻に追いついていない (期限が一度に処理しきれなかった)。
-    behind: bool,
     steps: u64,
     options: Options,
     delivery: Delivery,
@@ -253,7 +251,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             held: VecDeque::new(),
             inputs: VecDeque::new(),
             in_flight: BTreeMap::new(),
-            behind: false,
             steps: 0,
             options,
             delivery,
@@ -396,21 +393,31 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.outputs)
     }
 
-    /// kome の時刻をホストの時刻まで進める。期限が残れば、Effect を処理してから続きを進める。
+    /// kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理し終える。
+    ///
+    /// kome は一度の advance で処理する期限の数に目安を持ち、残れば `more` を返す。その途中の状態
+    /// (ある期限は処理し、より早い時刻の別の期限はまだ) で互換層を呼ぶと、サービスの呼び出し・I/O の完了・
+    /// 入力が、どこで区切ったかによって過ぎた期限の前にも後にも入り、ゲストの結果が目安で変わる (レビュー
+    /// ada52fb7 §1 P1: 期限を一件ずつ処理すると、過ぎた待ちの期限より先に SetEvent が入った)。そこで、
+    /// 残りが無くなるまで同じ時刻で呼び直す。生じた Effect は kome の列に溜まり (席は待ちを作ったときに
+    /// 取ってある)、呼び出し側が後で全て処理する。互換層が見る kome の状態には、処理し残した過ぎた期限が無い。
     ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: kome の失敗なら `End`
-    /// - 後: kome の時刻をホストの時刻まで進め、期限が残ったかを覚える
-    /// - 変える: self.behind, self.executor, self.host, self.kernel
+    /// - 後: kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理した (kome の advance を more が偽になるまで呼んだ) @test(sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set) @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome)
+    /// - 変える: self.executor, self.host, self.kernel
     /// - 失敗: 変えうる self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn advance(&mut self) -> Result<(), End> {
         let now = self.host.now();
-        let open = self.enter(Frame::Kome(KomeOp::Advance));
-        let advanced = self.kernel.advance(now);
-        self.leave(open);
-        self.behind = advanced?.more();
-        Ok(())
+        loop {
+            let open = self.enter(Frame::Kome(KomeOp::Advance));
+            let advanced = self.kernel.advance(now);
+            self.leave(open);
+            if !advanced?.more() {
+                return Ok(());
+            }
+        }
     }
 
     /// # 契約
@@ -460,10 +467,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             self.leave(open);
             delivered?;
             if self.kernel.pending_effects() > 0 {
-                continue;
-            }
-            if self.behind {
-                self.advance()?;
                 continue;
             }
             if self.host.halted() {
@@ -556,12 +559,14 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 入力を扱えなければ `End`
-    /// - 後: ホストから届いた入力を届いた順に、次に積んだ入力のうち届く時刻の来たものを、互換層へ渡す
+    /// - 後: ホストから kome の時刻までに届いた入力を届いた順に、次に積んだ入力のうち届く時刻が kome の時刻を過ぎていないものを、互換層へ渡す
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 渡す途中で止まる
     /// - 順序: ホストの入力を先に、積んだ入力を後に渡す
     fn inputs(&mut self, win: &mut Windows) -> Result<(), End> {
-        let now = self.host.now();
+        // 互換層の時刻 (kome が期限を処理し終えた時刻) まで。ホストの時計がその後に進んでいても、その先の
+        // 入力は次に時刻を進めてから渡す (渡す時刻と kome の時刻を揃える)。
+        let now = self.kernel.now();
         while let Some(event) = self.host.input(now) {
             crate::win::user::input::inject(win, &mut self.env(), event)?;
         }
@@ -646,7 +651,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 前: なし
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 次の出来事の時刻が無ければ (眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定でまだ来ていなければその時刻を返す。他はその時刻まで眠って時刻を進める
-    /// - 変える: self.behind, self.executor, self.host, self.kernel
+    /// - 変える: self.executor, self.host, self.kernel
     /// - 失敗: 変えうる self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn idle(&mut self, wait: Wait) -> Result<Idle, End> {
         let queued = self.inputs.front().map(|(at, _)| *at);

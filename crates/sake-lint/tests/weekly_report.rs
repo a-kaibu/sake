@@ -2,15 +2,16 @@
 //! 変異を試し、何も残らなければ黙って 0 で終わり、欠けた shard・空の結果・番号の違う manifest・
 //! ジョブの失敗・生き残った変異はどれも報告して 1 で終わる。
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
+
+use sake_harness::Scratch;
 
 const SHARDS: u32 = 4;
 
 /// shard ごとの (manifest の中身、生き残った変異)。manifest が無い shard は `None`。
-fn results(name: &str, shards: &[(Option<String>, &str)]) -> std::io::Result<PathBuf> {
-    let dir = std::env::temp_dir().join(format!("sake-weekly-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn results(name: &str, shards: &[(Option<String>, &str)]) -> std::io::Result<Scratch> {
+    let dir = Scratch::new(&format!("weekly-{name}"))?;
     for (index, (manifest, missed)) in shards.iter().enumerate() {
         let shard = dir.join(format!("mutants-{index}"));
         std::fs::create_dir_all(&shard)?;
@@ -28,17 +29,16 @@ fn complete() -> Vec<(Option<String>, &'static str)> {
 }
 
 /// 報告を走らせ、(終了コード、標準出力)。
-fn report(dir: &Path, fuzz: &str, mutants: &str) -> std::io::Result<(Option<i32>, String)> {
+fn report(dir: &Scratch, fuzz: &str, mutants: &str) -> std::io::Result<(Option<i32>, String)> {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/ci/weekly-report.sh");
     let output = Command::new("sh")
         .arg(script)
-        .arg(dir)
+        .arg(dir.path())
         .arg(SHARDS.to_string())
         .env("WEEKLY_DRY_RUN", "1")
         .env("FUZZ_RESULT", fuzz)
         .env("MUTANTS_RESULT", mutants)
         .output()?;
-    std::fs::remove_dir_all(dir)?;
     Ok((output.status.code(), String::from_utf8_lossy(&output.stdout).into_owned()))
 }
 

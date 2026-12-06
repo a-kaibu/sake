@@ -26,7 +26,7 @@ impl InFlight {
     pub(super) fn total(&self) -> u64 {
         match &self.transfer {
             Transfer::Read { len, .. } => u64::from(*len),
-            Transfer::Write { data, .. } => len64(data.len()),
+            Transfer::Write { data, .. } => len64(data.bytes().len()),
         }
     }
 

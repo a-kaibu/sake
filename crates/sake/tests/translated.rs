@@ -19,11 +19,11 @@ mod translated {
     use super::behaviors::behaviors;
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost, Seen};
-    use sake::run::{Library, Options, Outcome, Program, Reference, run_program};
-    use sake_testkit::synth::{from_bytes, program};
+    use sake::run::{CodePage, Library, Options, Outcome, Program, Reference, run_program};
+    use sake_testkit::synth::{from_bytes, program, program_after};
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN, DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};
     use sake_wasm::TargetProfile;
-    use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
+    use sake_wasm::dispatch::{Coverage, Limits as CacheLimits, Stage, Translator};
     use sake_wasmi::{Instance, Wasmi};
 
     type Jit = Translator<Wasmi, Instance>;
@@ -40,6 +40,18 @@ mod translated {
         (outcome, host.seen())
     }
 
+    /// 参照実行器と翻訳した実行が同じで、標準出力が Windows 実機 (`guest/<名前>.golden`) と同じ、
+    /// 標準エラーは空、終了コードも同じ。`code_page` は実行の設定の ANSI コードページ
+    /// (CI の Windows 実機と比べるゲストは Western)。
+    fn matches_golden(exe: &[u8], exit: u32, golden: &[u8], code_page: CodePage) {
+        let options = Options { code_page, ..Options::default() };
+        let (outcome, seen, _) = same(exe, Behavior::default(), options, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: exit, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(golden));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
+
     /// 参照実行器と、baseline だけの翻訳した実行と、最適化の段へ上げる翻訳した実行を比べ、
     /// 最適化の段へ上げる実行の結果を返す。
     fn same<'p>(program: impl Into<Program<'p>>, behavior: Behavior, options: Options, limits: CacheLimits) -> (Outcome, Seen, Jit) {
@@ -51,6 +63,53 @@ mod translated {
         let got = execute(program, behavior, options, &mut translator);
         assert_eq!(got, expected, "最適化の段");
         (got.0, got.1, translator)
+    }
+
+    /// 意味の差分の試験: 参照実行器と、初めから baseline で翻訳する実行と、初めから最適化の段で翻訳する実行を
+    /// 比べ、二つの翻訳した実行の、どの命令をどの段が実行したかの記録を返す (通常の閾値で段を上げる振る舞いは
+    /// [`same`] が別に確かめる)。
+    fn forced<'p>(program: impl Into<Program<'p>>, behavior: Behavior, options: Options) -> (Outcome, Seen, [Coverage; 2]) {
+        let program = program.into();
+        let expected = execute(program, behavior, options, &mut Reference);
+        let mut coverages = [Coverage::default(), Coverage::default()];
+        for (profile, coverage) in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE].into_iter().zip(&mut coverages) {
+            let mut translator = jit(profile, CacheLimits::DEFAULT).with_coverage();
+            assert_eq!(execute(program, behavior, options, &mut translator), expected, "{profile:?}");
+            *coverage = translator.coverage().cloned().unwrap_or_default();
+        }
+        (expected.0, expected.1, coverages)
+    }
+
+    /// 入口に置いた命令の列 (番地, 機械語, 初めから最適化の段で翻訳する実行でその命令を実行する段)。最後の
+    /// EAX (20) を終了コードにする。最適化の段が持ち上げない命令 (imul r, r/m・bsf・div) は、その命令だけの
+    /// baseline のブロックになる ([`sake_wasm::Tiering::Direct`])。持ち上げる命令を増やしたら、ここの段を
+    /// 書き換える (段が変わったことを、この試験が知らせる)。
+    const FORCED: [(u32, &[u8], Stage); 8] = [
+        (0x0040_1000, &[0xB8, 7, 0, 0, 0], Stage::Optimized), // mov eax, 7
+        (0x0040_1005, &[0xBB, 3, 0, 0, 0], Stage::Optimized), // mov ebx, 3
+        (0x0040_100A, &[0x01, 0xD8], Stage::Optimized),       // add eax, ebx
+        (0x0040_100C, &[0x0F, 0xAF, 0xC3], Stage::Baseline),  // imul eax, ebx
+        (0x0040_100F, &[0xD1, 0xE0], Stage::Optimized),       // shl eax, 1
+        (0x0040_1011, &[0x0F, 0xBC, 0xC8], Stage::Baseline),  // bsf ecx, eax
+        (0x0040_1014, &[0x31, 0xD2], Stage::Optimized),       // xor edx, edx
+        (0x0040_1016, &[0xF7, 0xF3], Stage::Baseline),        // div ebx
+    ];
+
+    /// 狙った命令を、狙った段で実行した: 初めから baseline で翻訳する実行では baseline のブロックが、初めから
+    /// 最適化の段で翻訳する実行では表の段のブロックが、各命令を実行し、参照実行器へ落ちていない (結果が参照
+    /// 実行器と同じでも、狙った段を通っていなければ、その段の意味を確かめたことにならない。レビュー ada52fb7 §4)。
+    #[test]
+    fn every_instruction_runs_in_the_stage_it_is_forced_to() {
+        let code: Vec<u8> = FORCED.iter().flat_map(|(_, bytes, _)| bytes.iter().copied()).collect();
+        let exe = program_after(&code, &[], &[]);
+        let (outcome, _, [baseline, optimized]) = forced(exe.as_slice(), Behavior::default(), Options::default());
+        assert_eq!(outcome.end, End::Exited { code: 20, exception: None });
+        for (pc, _, stage) in FORCED {
+            assert_eq!(baseline.stages(pc), [Stage::Baseline].into(), "{pc:#x} (baseline)");
+            assert_eq!(optimized.stages(pc), [stage].into(), "{pc:#x} (最適化の段)");
+        }
+        // 記録を取らない統括は記録を持たない。
+        assert_eq!(jit(TargetProfile::BASELINE, CacheLimits::DEFAULT).coverage(), None);
     }
 
     #[test]
@@ -289,279 +348,175 @@ mod translated {
     /// mutex (CreateMutexA・ReleaseMutex・mutex の待機・捨てられた mutex) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_mutex_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::MUTEX, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::MUTEX_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::MUTEX_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::MUTEX, sake_testkit::MUTEX_EXIT, sake_testkit::MUTEX_GOLDEN, CodePage::Japanese);
     }
 
     /// 壁時計と時刻の変換 (GetSystemTimeAsFileTime・GetTimeZoneInformation・FileTimeToLocalFileTime・FileTimeToSystemTime・time) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_clock_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::CLOCK, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::CLOCK_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::CLOCK_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::CLOCK, sake_testkit::CLOCK_EXIT, sake_testkit::CLOCK_GOLDEN, CodePage::Japanese);
     }
 
     /// 後からの読み込み (LoadLibraryA・FreeLibrary・GetProcAddress) も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_dynamic_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::DYNAMIC, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::DYNAMIC_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::DYNAMIC_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::DYNAMIC, sake_testkit::DYNAMIC_EXIT, sake_testkit::DYNAMIC_GOLDEN, CodePage::Japanese);
     }
 
     /// マルチメディアの時計
     #[test]
     fn the_mmtimer_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::MMTIMER, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::MMTIMER_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::MMTIMER_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::MMTIMER, sake_testkit::MMTIMER_EXIT, sake_testkit::MMTIMER_GOLDEN, CodePage::Japanese);
     }
 
     /// 資源の像
     #[test]
     fn the_image_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::IMAGE, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::IMAGE_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::IMAGE_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::IMAGE, sake_testkit::IMAGE_EXIT, sake_testkit::IMAGE_GOLDEN, CodePage::Japanese);
     }
 
     /// ウィンドウの持つ DC
     #[test]
     fn the_owndc_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::OWNDC, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::OWNDC_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::OWNDC_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::OWNDC, sake_testkit::OWNDC_EXIT, sake_testkit::OWNDC_GOLDEN, CodePage::Japanese);
     }
 
     /// 16 ビットの番地 (接頭辞 0x67): 翻訳したブロックも実効アドレスを 2^16 で回す
     #[test]
     fn the_addr16_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::ADDR16, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::ADDR16_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::ADDR16_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::ADDR16, sake_testkit::ADDR16_EXIT, sake_testkit::ADDR16_GOLDEN, CodePage::Japanese);
     }
 
     /// レジストリ
     #[test]
     fn the_registry_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::REGISTRY, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::REGISTRY_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::REGISTRY_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::REGISTRY, sake_testkit::REGISTRY_EXIT, sake_testkit::REGISTRY_GOLDEN, CodePage::Japanese);
     }
 
     /// Global と Local のメモリ
     #[test]
     fn the_globalmem_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::GLOBALMEM, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::GLOBALMEM_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::GLOBALMEM_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::GLOBALMEM, sake_testkit::GLOBALMEM_EXIT, sake_testkit::GLOBALMEM_GOLDEN, CodePage::Japanese);
     }
 
     /// kernel32 の文字列の関数
     #[test]
     fn the_lstr_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::LSTR, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::LSTR_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::LSTR_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::LSTR, sake_testkit::LSTR_EXIT, sake_testkit::LSTR_GOLDEN, CodePage::Japanese);
     }
 
     /// メモリの領域を問う (VirtualQuery)
     #[test]
     fn the_vquery_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::VQUERY, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::VQUERY_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::VQUERY_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::VQUERY, sake_testkit::VQUERY_EXIT, sake_testkit::VQUERY_GOLDEN, CodePage::Japanese);
     }
 
     /// キーボードの配列
     #[test]
     fn the_keyboard_scenario_translated_matches_windows() {
-        let (outcome, seen, _) = same(sake_testkit::KEYBOARD, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::KEYBOARD_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::KEYBOARD_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::KEYBOARD, sake_testkit::KEYBOARD_EXIT, sake_testkit::KEYBOARD_GOLDEN, CodePage::Japanese);
     }
 
     /// 既定の ANSI コードページ
     #[test]
     fn the_acp_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::ACP, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::ACP_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::ACP_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::ACP, sake_testkit::ACP_EXIT, sake_testkit::ACP_GOLDEN, CodePage::Western);
     }
 
     /// 多バイトの文字の種類
     #[test]
     fn the_mbcs_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::MBCS, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::MBCS_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::MBCS_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::MBCS, sake_testkit::MBCS_EXIT, sake_testkit::MBCS_GOLDEN, CodePage::Western);
     }
 
     /// 地域の情報
     #[test]
     fn the_nls_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::NLS, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::NLS_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::NLS_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::NLS, sake_testkit::NLS_EXIT, sake_testkit::NLS_GOLDEN, CodePage::Western);
     }
 
     /// OS の版
     #[test]
     fn the_version_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::VERSION, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::VERSION_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::VERSION_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::VERSION, sake_testkit::VERSION_EXIT, sake_testkit::VERSION_GOLDEN, CodePage::Western);
     }
 
     /// 枠つきのウィンドウのシナリオを翻訳して動かしても、Windows 実機と同じ。
     #[test]
     fn the_frame_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::FRAME, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::FRAME_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::FRAME_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::FRAME, sake_testkit::FRAME_EXIT, sake_testkit::FRAME_GOLDEN, CodePage::Western);
     }
 
     /// SDL 1.2 のウィンドウのシナリオを翻訳して動かしても、Windows 実機と同じ。
     #[test]
     fn the_sdlwindow_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::SDLWINDOW, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::SDLWINDOW_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SDLWINDOW_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::SDLWINDOW, sake_testkit::SDLWINDOW_EXIT, sake_testkit::SDLWINDOW_GOLDEN, CodePage::Western);
     }
 
     /// 画面の縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
     #[test]
     fn the_screen_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::SCREEN, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::SCREEN_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SCREEN_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::SCREEN, sake_testkit::SCREEN_EXIT, sake_testkit::SCREEN_GOLDEN, CodePage::Western);
     }
 
     /// カーソルの縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
     #[test]
     fn the_cursor_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::CURSOR, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::CURSOR_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::CURSOR_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::CURSOR, sake_testkit::CURSOR_EXIT, sake_testkit::CURSOR_GOLDEN, CodePage::Western);
     }
 
     /// ジョイスティックの縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
     #[test]
     fn the_joystick_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::JOYSTICK, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::JOYSTICK_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::JOYSTICK_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::JOYSTICK, sake_testkit::JOYSTICK_EXIT, sake_testkit::JOYSTICK_GOLDEN, CodePage::Western);
     }
 
     /// プロセスのヒープの縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
     #[test]
     fn the_heap_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::HEAP, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::HEAP_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::HEAP_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::HEAP, sake_testkit::HEAP_EXIT, sake_testkit::HEAP_GOLDEN, CodePage::Western);
     }
 
     /// セマフォの縦断シナリオを翻訳で動かしても、Windows 実機と同じ。
     #[test]
     fn the_semaphore_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::SEMAPHORE, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::SEMAPHORE_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SEMAPHORE_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::SEMAPHORE, sake_testkit::SEMAPHORE_EXIT, sake_testkit::SEMAPHORE_GOLDEN, CodePage::Western);
     }
 
     /// マウスの離れの追跡
     #[test]
     fn the_track_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::TRACK, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::TRACK_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::TRACK_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::TRACK, sake_testkit::TRACK_EXIT, sake_testkit::TRACK_GOLDEN, CodePage::Western);
     }
 
     /// マウスの捕まえ
     #[test]
     fn the_capture_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::CAPTURE, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::CAPTURE_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::CAPTURE_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::CAPTURE, sake_testkit::CAPTURE_EXIT, sake_testkit::CAPTURE_GOLDEN, CodePage::Western);
     }
 
     /// 暦 (msvcrt の gmtime・localtime)
     #[test]
     fn the_calendar_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::CALENDAR, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::CALENDAR_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::CALENDAR_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::CALENDAR, sake_testkit::CALENDAR_EXIT, sake_testkit::CALENDAR_GOLDEN, CodePage::Western);
     }
 
     /// 正接 (msvcrt の tan)
     #[test]
     fn the_tangent_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::TANGENT, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::TANGENT_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::TANGENT_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::TANGENT, sake_testkit::TANGENT_EXIT, sake_testkit::TANGENT_GOLDEN, CodePage::Western);
     }
 
     /// ディレクトリを作る・消すとファイルを消すシナリオ (folders) を翻訳して実行しても Windows 実機の出力と同じ。
     #[test]
     fn the_folders_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::FOLDERS, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::FOLDERS_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::FOLDERS_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::FOLDERS, sake_testkit::FOLDERS_EXIT, sake_testkit::FOLDERS_GOLDEN, CodePage::Western);
     }
 
     /// waveOut のエラーの文のシナリオ (wavetext) を翻訳して実行しても Windows 実機の出力と同じ。
     #[test]
     fn the_wavetext_scenario_translated_matches_windows() {
-        let options = Options { code_page: sake::run::CodePage::Western, ..Options::default() };
-        let (outcome, seen, _) = same(sake_testkit::WAVETEXT, Behavior::default(), options, CacheLimits::DEFAULT);
-        assert_eq!(outcome.end, End::Exited { code: sake_testkit::WAVETEXT_EXIT, exception: None });
-        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::WAVETEXT_GOLDEN));
-        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+        matches_golden(sake_testkit::WAVETEXT, sake_testkit::WAVETEXT_EXIT, sake_testkit::WAVETEXT_GOLDEN, CodePage::Western);
     }
 
     /// C のランタイムの起動と終わり (sake の msvcrt.dll) も、翻訳した実行で Windows 実機と同じ。

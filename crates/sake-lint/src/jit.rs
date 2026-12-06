@@ -223,7 +223,7 @@ pub fn jit_hot_path(repo: &Repo, report: &mut Report) {
     }
     let exports = crate::node::EXPORTS_RS;
     let text = repo.text(exports);
-    if !text.contains("let [low, high] = adapter::answer(import, args);") || !text.contains("pub extern \"C\" fn sake_jit_high() -> i64 {\n    HIGH.with(core::cell::Cell::get)\n}") {
+    if !text.contains("let [low, high] = adapter::answer(import, args);") || !text.contains("pub extern \"C\" fn sake_jit_high() -> i64 {\n    HIGH.with(Cell::get)\n}") {
         report.add(exports, 1, "jit_high を演算の口が覚えた二語目で答えていない (掛け算と割り算を演算し直す)");
     }
 }
