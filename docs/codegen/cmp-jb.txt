@@ -31,24 +31,6 @@ stop Branch, end 0x1004
 > I32Load m0+4
 > LocalSet { local_index: 3 }
 > I32Const { value: 0 }
-> I32Load m0+8
-> LocalSet { local_index: 4 }
-> I32Const { value: 0 }
-> I32Load m0+12
-> LocalSet { local_index: 5 }
-> I32Const { value: 0 }
-> I32Load m0+16
-> LocalSet { local_index: 6 }
-> I32Const { value: 0 }
-> I32Load m0+20
-> LocalSet { local_index: 7 }
-> I32Const { value: 0 }
-> I32Load m0+24
-> LocalSet { local_index: 8 }
-> I32Const { value: 0 }
-> I32Load m0+28
-> LocalSet { local_index: 9 }
-> I32Const { value: 0 }
 > I32Load m0+36
 > LocalSet { local_index: 10 }
 > LocalGet { local_index: 10 }

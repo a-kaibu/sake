@@ -33,29 +33,11 @@ stop Branch, end 0x100b
 > I32Const { value: 4096 }
 > I32Store m0+96
 > I32Const { value: 0 }
-> I32Load m0+0
-> LocalSet { local_index: 2 }
-> I32Const { value: 0 }
-> I32Load m0+4
-> LocalSet { local_index: 3 }
-> I32Const { value: 0 }
-> I32Load m0+8
-> LocalSet { local_index: 4 }
-> I32Const { value: 0 }
-> I32Load m0+12
-> LocalSet { local_index: 5 }
-> I32Const { value: 0 }
 > I32Load m0+16
 > LocalSet { local_index: 6 }
 > I32Const { value: 0 }
 > I32Load m0+20
 > LocalSet { local_index: 7 }
-> I32Const { value: 0 }
-> I32Load m0+24
-> LocalSet { local_index: 8 }
-> I32Const { value: 0 }
-> I32Load m0+28
-> LocalSet { local_index: 9 }
 > I32Const { value: 0 }
 > I32Load m0+36
 > LocalSet { local_index: 10 }
@@ -63,12 +45,6 @@ stop Branch, end 0x100b
 > I32Const { value: 256 }
 > I32And
 > If { blockty: Empty }
-    I32Const { value: 0 }
-    LocalGet { local_index: 6 }
-    I32Store m0+16
-    I32Const { value: 0 }
-    LocalGet { local_index: 7 }
-    I32Store m0+20
     I32Const { value: 0 }
     I32Const { value: 4096 }
     I32Store m0+32
@@ -153,12 +129,6 @@ stop Branch, end 0x100b
         I32Eq
         If { blockty: Empty }
           I32Const { value: 0 }
-          LocalGet { local_index: 6 }
-          I32Store m0+16
-          I32Const { value: 0 }
-          LocalGet { local_index: 7 }
-          I32Store m0+20
-          I32Const { value: 0 }
           I32Const { value: 4096 }
           I32Store m0+32
           I32Const { value: 0 }
@@ -179,9 +149,6 @@ stop Branch, end 0x100b
           I32Const { value: 0 }
           LocalGet { local_index: 21 }
           I32Store m0+16
-          I32Const { value: 0 }
-          LocalGet { local_index: 7 }
-          I32Store m0+20
           I32Const { value: 4097 }
           LocalSet { local_index: 22 }
           I32Const { value: 0 }
@@ -358,12 +325,6 @@ stop Branch, end 0x100b
 >     ReturnCall { function_index: 2 }
     End
   End
-  I32Const { value: 0 }
-  LocalGet { local_index: 6 }
-  I32Store m0+16
-  I32Const { value: 0 }
-  LocalGet { local_index: 7 }
-  I32Store m0+20
   I32Const { value: 0 }
   I32Const { value: 4096 }
   I32Store m0+32
