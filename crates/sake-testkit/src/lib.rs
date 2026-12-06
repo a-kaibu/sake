@@ -823,3 +823,10 @@ pub const SPI: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/spi.exe"));
 pub const SPI_GOLDEN: &[u8] = include_bytes!("../../../guest/spi.golden");
 /// `guest/spi.c` の終了コード。
 pub const SPI_EXIT: u32 = 42;
+
+/// 実行ファイルの資源のカーソルのゲスト (`guest/rescursor.c`)。
+pub const RESCURSOR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rescursor.exe"));
+/// `guest/rescursor.c` を Windows 実機で動かしたときの標準出力。
+pub const RESCURSOR_GOLDEN: &[u8] = include_bytes!("../../../guest/rescursor.golden");
+/// `guest/rescursor.c` の終了コード。
+pub const RESCURSOR_EXIT: u32 = 42;
