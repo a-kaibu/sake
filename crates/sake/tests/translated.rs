@@ -70,14 +70,14 @@ mod translated {
     }
 
     /// 入口に置いた命令の列 (番地, 機械語, 初めから最適化の段で翻訳する実行でその命令を実行する段)。最後の
-    /// EAX (20) を終了コードにする。最適化の段が持ち上げない命令 (imul r, r/m・bsf・div) は、その命令だけの
+    /// EAX (20) を終了コードにする。最適化の段が持ち上げない命令 (bsf・div) は、その命令だけの
     /// baseline のブロックになる ([`sake_wasm::Tiering::Direct`])。持ち上げる命令を増やしたら、ここの段を
     /// 書き換える (段が変わったことを、この試験が知らせる)。
     const FORCED: [(u32, &[u8], Stage); 8] = [
         (0x0040_1000, &[0xB8, 7, 0, 0, 0], Stage::Optimized), // mov eax, 7
         (0x0040_1005, &[0xBB, 3, 0, 0, 0], Stage::Optimized), // mov ebx, 3
         (0x0040_100A, &[0x01, 0xD8], Stage::Optimized),       // add eax, ebx
-        (0x0040_100C, &[0x0F, 0xAF, 0xC3], Stage::Baseline),  // imul eax, ebx
+        (0x0040_100C, &[0x0F, 0xAF, 0xC3], Stage::Optimized), // imul eax, ebx
         (0x0040_100F, &[0xD1, 0xE0], Stage::Optimized),       // shl eax, 1
         (0x0040_1011, &[0x0F, 0xBC, 0xC8], Stage::Baseline),  // bsf ecx, eax
         (0x0040_1014, &[0x31, 0xD2], Stage::Optimized),       // xor edx, edx

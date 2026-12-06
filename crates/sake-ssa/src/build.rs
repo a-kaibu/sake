@@ -237,6 +237,36 @@ impl Builder {
         [(sf, Flags::SF), (zf, Flags::ZF), (pf, Flags::PF)]
     }
 
+    /// `alu::imul_truncating`: 幅 `width` に切った積と STATUS のフラグの値。CF・OF は積が幅に収まらない
+    /// ときに立ち、他の状態フラグ (未定義) は参照実行器と同じく 0。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: sake-cpu の alu::imul_truncating と同じ (幅 `width` の切った積, STATUS のフラグの値) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
+    /// - 変える: self.nodes
+    pub(crate) fn imul(&mut self, width: Width, a: Value, b: Value) -> (Value, Value) {
+        let a = self.sign_extend(width, a);
+        let b = self.sign_extend(width, b);
+        let product = self.bin(Bin::Mul, a, b);
+        // 32 ビットの積は上位が下位の符号の続きなら収まる。それより狭い幅の積は 32 ビットに収まるので、
+        // 幅で切って符号拡張し直した値と比べる。
+        let fits = match width {
+            Width::W32 => {
+                let high = self.bin(Bin::MulHigh, a, b);
+                let sign = self.bin_c(Bin::Sar, product, 31);
+                self.bin(Bin::Eq, high, sign)
+            }
+            Width::W8 | Width::W16 => {
+                let back = self.sign_extend(width, product);
+                self.bin(Bin::Eq, back, product)
+            }
+        };
+        let over = self.not1(fits);
+        let flags = self.compose(&[(over, Flags::CF), (over, Flags::OF)]);
+        let low = self.bin_c(Bin::And, product, width.mask());
+        (low, flags)
+    }
+
     /// `alu::add`: 結果と STATUS のフラグの値。`carry` は 0 か 1。
     ///
     /// # 契約

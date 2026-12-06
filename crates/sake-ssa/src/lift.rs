@@ -509,8 +509,8 @@ impl Exec<'_> {
             | Op::Xlat { .. }
             | Op::Bswap { .. }
             | Op::Nop
-            | Op::MulDiv { .. }
             | Op::Imul { .. }
+            | Op::MulDiv { .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
             | Op::BitScan { .. }

@@ -268,6 +268,7 @@ pub const RULES: &[Rule] = &[
     },
     crate::link::RULE,
     crate::deadlines::RULE,
+    crate::listed::RULE,
     crate::outputs::RULE,
     crate::payload::RULE,
     crate::session::TESTS_RULE,

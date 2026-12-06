@@ -153,23 +153,39 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -
     top
 }
 
+/// 演算 `op` の Wasm の命令の列。引数は一つずつ `widen` で広げてから積む。
+///
 /// # 契約
 /// - 前: なし
-/// - 後: 演算 `op` の Wasm の i32 の命令 (シフトの量は下位 5 ビット、比較は 0 か 1)
-const fn bin(op: Bin) -> Instruction<'static> {
+/// - 後: 引数を積んだ後に置く、演算 `op` の Wasm の命令の列 (シフトの量は下位 5 ビット、比較は 0 か 1。上位の積は i64 に符号拡張した引数の積の上位 32 ビット)
+const fn bin(op: Bin) -> &'static [Instruction<'static>] {
     match op {
-        Bin::Add => Instruction::I32Add,
-        Bin::Sub => Instruction::I32Sub,
-        Bin::And => Instruction::I32And,
-        Bin::Or => Instruction::I32Or,
-        Bin::Xor => Instruction::I32Xor,
+        Bin::Add => &[Instruction::I32Add],
+        Bin::Sub => &[Instruction::I32Sub],
+        Bin::And => &[Instruction::I32And],
+        Bin::Or => &[Instruction::I32Or],
+        Bin::Xor => &[Instruction::I32Xor],
         // Wasm のシフトも量の下位 5 ビットだけを使う。
-        Bin::Shl => Instruction::I32Shl,
-        Bin::Shr => Instruction::I32ShrU,
-        Bin::Sar => Instruction::I32ShrS,
-        Bin::Eq => Instruction::I32Eq,
-        Bin::Ult => Instruction::I32LtU,
-        Bin::Slt => Instruction::I32LtS,
+        Bin::Shl => &[Instruction::I32Shl],
+        Bin::Shr => &[Instruction::I32ShrU],
+        Bin::Sar => &[Instruction::I32ShrS],
+        Bin::Eq => &[Instruction::I32Eq],
+        Bin::Ult => &[Instruction::I32LtU],
+        Bin::Slt => &[Instruction::I32LtS],
+        Bin::Mul => &[Instruction::I32Mul],
+        Bin::MulHigh => &[Instruction::I64Mul, Instruction::I64Const(32), Instruction::I64ShrS, Instruction::I32WrapI64],
+    }
+}
+
+/// 演算 `op` の引数を積んだ直後に置く命令 (上位の積は i64 へ符号拡張する)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 上位の積なら i64 への符号拡張、他の演算は何も無い
+const fn widen(op: Bin) -> &'static [Instruction<'static>] {
+    match op {
+        Bin::MulHigh => &[Instruction::I64ExtendI32S],
+        Bin::Add | Bin::Sub | Bin::And | Bin::Or | Bin::Xor | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Eq | Bin::Ult | Bin::Slt | Bin::Mul => &[],
     }
 }
 
@@ -281,9 +297,15 @@ impl Tier<'_> {
             },
             Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX)))),
             Node::Bin(op, a, b) => {
-                self.value(a);
-                self.value(b);
-                self.op(bin(op));
+                for value in [a, b] {
+                    self.value(value);
+                    for instruction in widen(op) {
+                        self.op(instruction.clone());
+                    }
+                }
+                for instruction in bin(op) {
+                    self.op(instruction.clone());
+                }
             }
             Node::Select(c, a, b) => {
                 self.value(a);

@@ -62,17 +62,21 @@ pub enum Bin {
     Ult,
     /// 符号つきで小さければ 1。
     Slt,
+    /// 積 (2^32 を法とする)。
+    Mul,
+    /// 符号つきの 64 ビットの積の上位 32 ビット。
+    MulHigh,
 }
 
 impl Bin {
     /// 全ての演算。
-    pub const ALL: [Bin; 11] = [Bin::Add, Bin::Sub, Bin::And, Bin::Or, Bin::Xor, Bin::Shl, Bin::Shr, Bin::Sar, Bin::Eq, Bin::Ult, Bin::Slt];
+    pub const ALL: [Bin; 13] = [Bin::Add, Bin::Sub, Bin::And, Bin::Or, Bin::Xor, Bin::Shl, Bin::Shr, Bin::Sar, Bin::Eq, Bin::Ult, Bin::Slt, Bin::Mul, Bin::MulHigh];
 
     /// 値。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 32 ビットの演算の値 (和・差は 2^32 を法とし、シフトの量は下位 5 ビット、比較は 0 か 1) @test(smt_operations_mean_what_eval_computes)
+    /// - 後: 32 ビットの演算の値 (和・差・積は 2^32 を法とし、上位の積は符号つきの 64 ビットの積の上位 32 ビット、シフトの量は下位 5 ビット、比較は 0 か 1) @test(smt_operations_mean_what_eval_computes)
     #[must_use]
     pub const fn apply(self, a: u32, b: u32) -> u32 {
         match self {
@@ -87,6 +91,8 @@ impl Bin {
             Bin::Eq => bit(a == b),
             Bin::Ult => bit(a < b),
             Bin::Slt => bit(a.cast_signed() < b.cast_signed()),
+            Bin::Mul => a.wrapping_mul(b),
+            Bin::MulHigh => sake_cpu::alu::imul(sake_cpu::Width::W32, a, b).0.high,
         }
     }
 
@@ -94,11 +100,11 @@ impl Bin {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 二つの引数を入れ替えても値が変わらないか (和・積・和・排他的和・等しい) @test(simplify_is_equivalent_on_random_blocks)
+    /// - 後: 二つの引数を入れ替えても値が変わらないか (和・ビットごとの積と和・排他的和・等しい・積・上位の積) @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub const fn commutes(self) -> bool {
         match self {
-            Bin::Add | Bin::And | Bin::Or | Bin::Xor | Bin::Eq => true,
+            Bin::Add | Bin::And | Bin::Or | Bin::Xor | Bin::Eq | Bin::Mul | Bin::MulHigh => true,
             Bin::Sub | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Ult | Bin::Slt => false,
         }
     }
