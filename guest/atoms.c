@@ -92,6 +92,40 @@ static void integer(const char *name, LPCSTR text_name) {
     }
 }
 
+/* 消したアトムの番号をどの順で使い直すか: 三つ足して一つ目と二つ目を消し、二つ足す。 */
+static void reuse(void) {
+    ATOM a1 = GlobalAddAtomA("SakeReuse1");
+    ATOM a2 = GlobalAddAtomA("SakeReuse2");
+    ATOM a3 = GlobalAddAtomA("SakeReuse3");
+    ATOM n1;
+    ATOM n2;
+    line("reuse.step12", (DWORD)(a2 - a1));
+    line("reuse.step23", (DWORD)(a3 - a2));
+    GlobalDeleteAtom(a1);
+    GlobalDeleteAtom(a2);
+    n1 = GlobalAddAtomA("SakeReuseN1");
+    n2 = GlobalAddAtomA("SakeReuseN2");
+    line("reuse.n1.is_a1", n1 == a1);
+    line("reuse.n1.is_a2", n1 == a2);
+    line("reuse.n2.is_a1", n2 == a1);
+    line("reuse.n2.is_a2", n2 == a2);
+    line("reuse.n2.after_a3", (DWORD)(n2 - a3));
+    GlobalDeleteAtom(a3);
+    GlobalDeleteAtom(n1);
+    GlobalDeleteAtom(n2);
+}
+
+/* name の名前のアトムの参照の数 (見つからなくなるまで消した回数。最大 8)。 */
+static void references(const char *name, LPCSTR text_name) {
+    DWORD count = 0;
+    ATOM value;
+    while (count < 8 && (value = GlobalFindAtomA(text_name)) != 0) {
+        GlobalDeleteAtom(value);
+        count++;
+    }
+    line(name, count);
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
@@ -129,8 +163,12 @@ void entry(void) {
     SetLastError(MARK);
     atom("find.after3", GlobalFindAtomA("SakeAtomTest"));
     SetLastError(MARK);
-    result("delete.4", GlobalDeleteAtom(first) == first);
+    again = GlobalDeleteAtom(first);
+    result("delete.4", again == first);
+    result("delete.4.zero", again == 0);
     atom_name("name.deleted", first, 64);
+
+    reuse();
 
     integer("int.123", "#123");
     integer("int.0", "#0");
@@ -231,7 +269,11 @@ void entry(void) {
     SetLastError(MARK);
     result("prop.null.get", (DWORD)GetPropA(NULL, "SakeProp"));
     GlobalDeleteAtom(first);
+    references("prop.refs.removed", "SakeProp");
+    references("prop.refs.zero", "SakeZero");
+    SetPropA(window, "SakeKept", (HANDLE)5);
     line("destroy", (DWORD)DestroyWindow(window));
+    references("prop.refs.destroyed", "SakeKept");
     put("atoms: exit\r\n");
     ExitProcess(42);
 }

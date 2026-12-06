@@ -16,6 +16,8 @@ IMPORT BOOL WINAPI SystemParametersInfoA(unsigned action, unsigned param, void *
 #define SIZE 512
 
 static unsigned char buffer[SIZE];
+/* fWinIni ("flags" の行だけ SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)。 */
+static unsigned flags_value;
 
 /* 単純な値を読む操作 (BOOL・DWORD・int・RECT など)。 */
 static const unsigned simple[] = {
@@ -40,7 +42,7 @@ static void call(const char *name, unsigned action, unsigned param, DWORD size_f
         buffer[3] = (unsigned char)(size_field >> 24);
     }
     SetLastError(MARK);
-    got = SystemParametersInfoA(action, param, with_buffer ? buffer : NULL, 0);
+    got = SystemParametersInfoA(action, param, with_buffer ? buffer : NULL, flags_value);
     put(name);
     put(".");
     put_hex(action);
@@ -64,13 +66,17 @@ static void call(const char *name, unsigned action, unsigned param, DWORD size_f
 void entry(void) {
     unsigned i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    call("first", 0x03, 0, 0xEEEEEEEEu, 1);
     for (i = 0; i < sizeof(simple) / sizeof(simple[0]); i++) {
         call("get", simple[i], 0, 0xEEEEEEEEu, 1);
     }
     call("null", 0x68, 0, 0xEEEEEEEEu, 0);
     call("param", 0x68, 4, 0xEEEEEEEEu, 1);
-    call("nonclient.340", 0x29, 340, 340, 1);
     call("nonclient.344", 0x29, 344, 344, 1);
+    call("nonclient.340", 0x29, 340, 340, 1);
+    call("nonclient.344.again", 0x29, 344, 344, 1);
+    call("nonclient.param100", 0x29, 100, 344, 1);
+    call("nonclient.size100", 0x29, 344, 100, 1);
     call("nonclient.param0", 0x29, 0, 340, 1);
     call("nonclient.size0", 0x29, 340, 0, 1);
     call("nonclient.null", 0x29, 340, 0xEEEEEEEEu, 0);
@@ -79,6 +85,10 @@ void entry(void) {
     call("iconmetrics", 0x2D, 76, 76, 1);
     call("minimized", 0x2B, 20, 20, 1);
     call("animation", 0x48, 8, 8, 1);
+    call("iconfont.null", 0x1F, 60, 0xEEEEEEEEu, 0);
+    flags_value = 3;
+    call("flags", 0x68, 0, 0xEEEEEEEEu, 1);
+    flags_value = 0;
     call("unknown", 0x7FFF, 0, 0xEEEEEEEEu, 1);
     put("spi: exit\r\n");
     ExitProcess(42);
