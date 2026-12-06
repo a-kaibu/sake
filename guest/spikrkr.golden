@@ -1,1 +1,5 @@
-x
+first.0x68=0x00000001 error=0x000004d2
+cursor.missing=0x00007f80
+iconfont.60=0x00000001 error=0x000004d2
+nonclient.param0.340=0x00000001 error=0x00000000
+nonclient.again=0x00000001 error=0x000004d2

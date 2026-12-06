@@ -348,4 +348,10 @@ mod translated_api {
     fn the_fonts_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::FONTS, sake_testkit::FONTS_EXIT, sake_testkit::FONTS_GOLDEN, CodePage::Western);
     }
+
+    /// 吉里吉里2 と同じ順の user32 の関数の後の SystemParametersInfoA (1252 の設定)
+    #[test]
+    fn the_spikrkr_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::SPIKRKR, sake_testkit::SPIKRKR_EXIT, sake_testkit::SPIKRKR_GOLDEN, CodePage::Western);
+    }
 }

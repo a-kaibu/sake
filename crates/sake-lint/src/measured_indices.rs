@@ -79,9 +79,32 @@ pub fn measured_indices(repo: &Repo, report: &mut Report) {
             }
         }
     }
+    prefixes_measured(repo, report);
     if repo.text("crates/sake/src/win/user/mod.rs").contains("metrics_threads") {
         report.add("crates/sake/src/win/user/mod.rs", 1, "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)");
     }
+}
+
+/// 一度だけの準備の前に呼んでよい user32 の関数 (frame.rs の `MEASURED_PREFIX` と `SIZED_PREFIX`) は、どれも
+/// その前置きを測ったゲスト (guest/metricfirst.c・guest/spi.c・guest/spikrkr.c) が呼ぶ (測らずに足さない)。
+fn prefixes_measured(repo: &Repo, report: &mut Report) {
+    let guests = [repo.text("guest/metricfirst.c"), repo.text("guest/spi.c"), repo.text("guest/spikrkr.c")];
+    for (at, line) in repo.text(FRAME_RS).lines().enumerate() {
+        if !(line.starts_with("const MEASURED_PREFIX:") || line.starts_with("const SIZED_PREFIX:")) {
+            continue;
+        }
+        for name in line.split('"').skip(1).step_by(2) {
+            let call = format!("{name}(");
+            if !guests.iter().any(|guest| guest.contains(&call)) {
+                report.add(FRAME_RS, at.saturating_add(1), format!("前置きの {name} を一度だけの準備の前に呼ぶゲストで測っていない"));
+            }
+        }
+    }
+}
+
+/// 自己試験: 測っていない関数を前置きに足す。
+fn guessed_prefix(repo: &mut Repo) {
+    repo.edit(FRAME_RS, |text| text.replacen("\"EnumDisplayMonitors\"]", "\"EnumDisplayMonitors\", \"GetCursorPos\"]", 1));
 }
 
 /// 自己試験: 手で書いた GetSystemMetrics の表を戻す。
@@ -136,7 +159,7 @@ fn hand_work_area(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 10] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area];
+pub(crate) const BREAKS: [fn(&mut Repo); 11] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

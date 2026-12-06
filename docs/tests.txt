@@ -541,6 +541,8 @@ sake::spi spi::any_working_host_matches_windows
 sake::spi spi::the_default_host_matches_windows
 sake::spifirst spifirst::any_working_host_matches_windows
 sake::spifirst spifirst::the_default_host_matches_windows
+sake::spikrkr spikrkr::any_working_host_matches_windows
+sake::spikrkr spikrkr::the_default_host_matches_windows
 sake::stdio stdio::any_working_host_matches_windows
 sake::stdio stdio::the_default_host_matches_windows
 sake::stock stock::any_working_host_matches_windows
@@ -657,6 +659,7 @@ sake::translated_api translated_api::the_sdlwindow_scenario_translated_matches_w
 sake::translated_api translated_api::the_semaphore_scenario_translated_matches_windows
 sake::translated_api translated_api::the_spi_scenario_translated_matches_windows
 sake::translated_api translated_api::the_spifirst_scenario_translated_matches_windows
+sake::translated_api translated_api::the_spikrkr_scenario_translated_matches_windows
 sake::translated_api translated_api::the_stock_scenario_translated_matches_windows
 sake::translated_api translated_api::the_tangent_scenario_translated_matches_windows
 sake::translated_api translated_api::the_track_scenario_translated_matches_windows

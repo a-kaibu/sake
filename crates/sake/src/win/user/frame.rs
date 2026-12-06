@@ -87,8 +87,8 @@ pub struct MetricsOnce {
 /// (guest/metricfirst.c の前置き。吉里吉里2 と同じ)。
 const MEASURED_PREFIX: [&str; 2] = ["GetKeyboardType", "LoadStringA"];
 /// 最初の SM_CXSIZE か SPI_GETNONCLIENTMETRICS の前に呼んでも、それが最後のエラーを 0 にすることを測った user32 の関数
-/// (guest/spi.c の前置き。吉里吉里2 と同じ)。
-const SIZED_PREFIX: [&str; 5] = ["GetKeyboardType", "LoadStringA", "GetDC", "ReleaseDC", "LoadIconA"];
+/// (guest/spi.c の前置きと、guest/spikrkr.c の吉里吉里2 と同じ順の LoadCursorA・GetKeyboardLayout・EnumDisplayMonitors)。
+const SIZED_PREFIX: [&str; 8] = ["GetKeyboardType", "LoadStringA", "GetDC", "ReleaseDC", "LoadIconA", "LoadCursorA", "GetKeyboardLayout", "EnumDisplayMonitors"];
 /// 一度だけの準備を共にする関数 (guest/spifirst.c: SystemParametersInfoA の最初の呼び出しは GetSystemMetrics の最初の
 /// 呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最初の SM_CXSIZE と同じ準備)。
 const SHARING: [&str; 2] = ["GetSystemMetrics", "SystemParametersInfoA"];
