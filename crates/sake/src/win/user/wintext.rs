@@ -1,0 +1,93 @@
+//! ウィンドウの題名を読む関数 (user32 の `GetWindowTextA`・`GetWindowTextLengthA`) と、DefWindowProcA の
+//! WM_GETTEXT・WM_GETTEXTLENGTH の既定の処理 (guest/wintext.golden)。
+//!
+//! 自分のスレッドのウィンドウへは WM_GETTEXT・WM_GETTEXTLENGTH を送り、手続きの答えを返す。既定の処理は
+//! 覚えている題名を写す。
+
+use super::Hwnd;
+use super::api::{send, window_or_fail};
+use crate::end::End;
+use crate::win::api::{Api, At, api, unsupported, write_guest};
+use crate::win::callback::{Arg, Then};
+use crate::win::{Env, Reply, Windows};
+
+/// 題名を読む関数。
+pub static APIS: [Api; 2] = [
+    api!("user32", "GetWindowTextA", get_window_text_a, 3),
+    api!("user32", "GetWindowTextLengthA", get_window_text_length_a, 1),
+];
+
+/// WM_GETTEXT。
+pub(super) const WM_GETTEXT: u32 = 0x000D;
+/// WM_GETTEXTLENGTH。
+pub(super) const WM_GETTEXTLENGTH: u32 = 0x000E;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
+/// - 後: WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wintext wintext::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, buffer, size]: [u32; 3]) -> Result<Reply, End> {
+    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    if window.thread != at.thread {
+        return Err(unsupported("GetWindowTextA", "別のスレッドのウィンドウ"));
+    }
+    send(win, Hwnd(hwnd), WM_GETTEXT, Arg::Value(size), Arg::Value(buffer), Then::Result)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
+/// - 後: WM_GETTEXTLENGTH を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wintext wintext::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_window_text_length_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    if window.thread != at.thread {
+        return Err(unsupported("GetWindowTextLengthA", "別のスレッドのウィンドウ"));
+    }
+    send(win, Hwnd(hwnd), WM_GETTEXTLENGTH, Arg::Value(0), Arg::Value(0), Then::Result)
+}
+
+/// DefWindowProcA の WM_GETTEXT: 題名を `size` - 1 バイトまで写して終わりの 0 を書き、写したバイトの数を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 2 バイト文字を含む題名を切り詰めるなら `Unsupported`
+/// - 後: `size` が 0 なら何も書かずに 0。そうでなければ題名の先頭の min(長さ, `size` - 1) バイトと 0 を書き、その数。書けなければアクセス違反 @test(sake::wintext wintext::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle: Hwnd, size: u32, buffer: u32) -> Result<Reply, End> {
+    let Some(text) = win.user.window(handle.0).map(|window| window.text.clone()) else {
+        return Ok(Reply::Return(0));
+    };
+    let Some(room) = usize::try_from(size).ok().and_then(|size| size.checked_sub(1)) else {
+        return Ok(Reply::Return(0));
+    };
+    let count = text.len().min(room);
+    if count < text.len() && text.iter().any(|&byte| byte >= 0x80) {
+        return Err(unsupported("DefWindowProcA", "2 バイト文字を含む題名の切り詰め"));
+    }
+    let mut copied = text.get(..count).map(<[u8]>::to_vec).unwrap_or_default();
+    copied.push(0);
+    if let Err(reply) = write_guest(win, env, at, buffer, &copied)? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(u32::try_from(count).unwrap_or(u32::MAX)))
+}
+
+/// DefWindowProcA の WM_GETTEXTLENGTH: 題名のバイトの数。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 題名のバイトの数 (無いウィンドウは 0) @test(sake::wintext wintext::the_default_host_matches_windows)
+pub(super) fn default_text_length(win: &Windows, handle: Hwnd) -> u32 {
+    win.user.window(handle.0).map_or(0, |window| u32::try_from(window.text.len()).unwrap_or(u32::MAX))
+}

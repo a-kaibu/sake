@@ -34,6 +34,7 @@ pub(crate) mod atoms;
 pub(crate) mod track;
 pub(crate) mod capture;
 pub(crate) mod enumerate;
+pub(crate) mod wintext;
 pub mod retrieve;
 pub mod seq;
 

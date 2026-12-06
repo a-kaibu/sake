@@ -468,4 +468,10 @@ mod translated_api {
     fn the_dostime_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::DOSTIME, sake_testkit::DOSTIME_EXIT, sake_testkit::DOSTIME_GOLDEN, CodePage::Western);
     }
+
+    /// ウィンドウの題名を読む関数 (1252 の設定)
+    #[test]
+    fn the_wintext_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::WINTEXT, sake_testkit::WINTEXT_EXIT, sake_testkit::WINTEXT_GOLDEN, CodePage::Western);
+    }
 }

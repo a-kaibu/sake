@@ -1030,3 +1030,9 @@ pub const DOSTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dostime.exe
 pub const DOSTIME_GOLDEN: &[u8] = include_bytes!("../../../guest/dostime.golden");
 /// `guest/dostime.c` の終了コード。
 pub const DOSTIME_EXIT: u32 = 42;
+/// ウィンドウの題名を読む縦断シナリオのゲスト (`guest/wintext.c`)。
+pub const WINTEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wintext.exe"));
+/// `guest/wintext.c` を Windows 実機で動かしたときの標準出力。
+pub const WINTEXT_GOLDEN: &[u8] = include_bytes!("../../../guest/wintext.golden");
+/// `guest/wintext.c` の終了コード。
+pub const WINTEXT_EXIT: u32 = 42;

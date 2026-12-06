@@ -200,6 +200,8 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         WM_NCCALCSIZE => nc_calc_size(win, env, at, handle, wparam, lparam),
         super::menu::WM_UAHINITMENU => Ok(Reply::Return(super::menu::INIT_RESULT)),
         super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(win, env, at, lparam),
+        super::wintext::WM_GETTEXT => super::wintext::default_get_text(win, env, at, handle, wparam, lparam),
+        super::wintext::WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(win, handle))),
         WM_SETICON | WM_GETICON => icon_message(win, env, at, handle, message, [wparam, lparam]),
         WM_SETCURSOR => {
             let cursor = win.user.classes.get(&atom).map_or(0, |class| class.cursor);
