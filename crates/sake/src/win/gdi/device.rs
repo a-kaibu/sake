@@ -53,7 +53,7 @@ const RAMP_STEPS: u32 = 3 * 256;
 pub(super) fn object(bitmap: &Device) -> [u32; 6] {
     let (bits, row) = match bitmap.format {
         Format::Screen => (SCREEN_BITS, bitmap.width.saturating_mul(4)),
-        Format::Mono => (1, bitmap.width.saturating_add(15) / 16 * 2),
+        Format::Mono => (1, (bitmap.width.saturating_add(15) / 16).saturating_mul(2)),
     };
     [0, bitmap.width, bitmap.height, row, bits << 16 | 1, 0]
 }
@@ -79,7 +79,7 @@ fn create_compatible_bitmap(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, cx, 
     if cx.cast_signed() <= 0 || cy.cast_signed() <= 0 {
         return Err(unsupported(API, "正でない大きさ"));
     }
-    let count = cx.checked_mul(cy).unwrap_or(u32::MAX);
+    let count = cx.saturating_mul(cy);
     if count > MAX_PIXELS {
         return Err(unsupported(API, "画素が多すぎる大きさ"));
     }

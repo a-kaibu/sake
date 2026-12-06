@@ -79,7 +79,7 @@ impl Finds {
     /// - 前: なし
     /// - 後: 渡したハンドルの範囲と間隔にあり、開いていなければ真 @test(sake::findfile findfile::the_default_host_matches_windows)
     fn closed(&self, handle: u32) -> bool {
-        (FIRST_HANDLE..self.next).contains(&handle) && (handle - FIRST_HANDLE) % HANDLE_STEP == 0 && !self.open.contains_key(&handle)
+        (FIRST_HANDLE..self.next).contains(&handle) && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP) && !self.open.contains_key(&handle)
     }
 }
 
@@ -105,7 +105,7 @@ fn write_found(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, fo
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     bytes.extend_from_slice(&found.name);
-    bytes.resize(bytes.len().saturating_add(NAME_LEN - found.name.len()).saturating_add(ALTERNATE_LEN), 0);
+    bytes.resize(bytes.len().saturating_add(NAME_LEN.saturating_sub(found.name.len())).saturating_add(ALTERNATE_LEN), 0);
     if env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.is_err() {
         return Err(unsupported(api, "書けない出力先"));
     }
