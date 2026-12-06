@@ -1,9 +1,11 @@
-// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks]
+// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks] [--first <実行ファイル> <命令の数>]
 //
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
 // 記憶の大きさ) を JSON で書く。--repeat N なら同じ実行を同じ Sake で N 回繰り返し (翻訳した
-// module を返し、空いた番号を使い直すことを確かめる)、最後の実行の値を書く。
+// module を返し、空いた番号を使い直すことを確かめる)、最後の実行の値を書く。--first E N なら、先に同じ Sake で
+// 実行ファイル E を N 命令で止め (結果は使わない)、その後で <実行ファイル> を実行する (前の実行の翻訳が次の実行
+// から届かないことを確かめる)。
 
 import fs from "node:fs";
 
@@ -11,7 +13,7 @@ import { Sake } from "./sake.mjs";
 
 const [wasm, exe, root, ...rest] = process.argv.slice(2);
 if (wasm === undefined || exe === undefined || root === undefined) {
-  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks]\n");
+  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks] [--first <実行ファイル> <命令の数>]\n");
   process.exit(2);
 }
 const translate = !rest.includes("--reference");
@@ -24,6 +26,10 @@ const repeat = rest.includes("--repeat") ? Number(rest[rest.indexOf("--repeat") 
 const stepLimit = rest.includes("--steps") ? BigInt(rest[rest.indexOf("--steps") + 1]) : undefined;
 const bench = rest.includes("--bench");
 const image = fs.readFileSync(exe);
+if (rest.includes("--first")) {
+  const at = rest.indexOf("--first");
+  sake.run(fs.readFileSync(rest[at + 1]), { translate, speakers, stepLimit: BigInt(rest[at + 2]) });
+}
 let result = sake.run(image, { translate, speakers, stepLimit, bench });
 for (let more = 1; more < repeat; more += 1) result = sake.run(image, { translate, speakers, stepLimit, bench });
 if (process.env.SAKE_METRICS) {
@@ -59,6 +65,7 @@ if (process.env.SAKE_METRICS) {
     helper_calls: result.counts.helper,
     block_calls: result.counts.call,
     live_blocks: sake.liveBlocks(),
+    linked_slots: sake.linkedSlots(),
     block_slots: sake.blocks.length,
   };
   fs.writeFileSync(process.env.SAKE_METRICS, `${JSON.stringify(metrics, null, 2)}\n`);

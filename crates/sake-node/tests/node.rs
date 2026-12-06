@@ -165,6 +165,43 @@ mod node {
         }
     }
 
+    /// 同じ番地に違う命令を置いた二つの実行ファイル (`A` は戻らない、`B` は終了コード 4 で終わる)。
+    ///
+    /// どちらも EAX を 5 にし、ECX を数えて 0x40100A の輪を 100 回回り (翻訳されてつながる)、0x40100D の
+    /// ブロックへ抜ける。そこが `A` では EAX を増やして自分へ飛ぶ輪 (翻訳されてつなぎの表に置かれる)、
+    /// `B` では EAX を減らして終わる。
+    fn same_addresses() -> (Vec<u8>, Vec<u8>) {
+        const HEAD: [u8; 13] = [0xB8, 5, 0, 0, 0, 0xB9, 100, 0, 0, 0, 0x49, 0x75, 0xFD];
+        let a = [&HEAD[..], &[0x40, 0xEB, 0xFD]].concat();
+        let b = [&HEAD[..], &[0x48]].concat();
+        (sake_testkit::synth::program_after(&a, &[], &[]), sake_testkit::synth::program_after(&b, &[], &[]))
+    }
+
+    /// 同じ Sake で、ある実行を途中で止めた後に、同じ番地に違う命令を置いた実行ファイルを動かしても、
+    /// 新しい Sake・参照実行器と同じ結果になる (前の実行の翻訳はつなぎの表から届かない。レビュー
+    /// ada52fb7 §1 P1)。終わった後、つなぎの表に関数は残らない。
+    #[test]
+    fn a_stopped_run_leaves_no_code_for_the_next_run() {
+        let dir = guests("lifetime");
+        let (a, b) = same_addresses();
+        std::fs::write(dir.join("a.exe"), a).unwrap();
+        std::fs::write(dir.join("b.exe"), b).unwrap();
+        let a_path = dir.join("a.exe");
+        let a_path = a_path.to_str().unwrap();
+        let after = run_args(&dir, "b.exe", false, &["--first", a_path, "2000", "--steps", "100000"]);
+        let fresh = run_args(&dir, "b.exe", false, &["--steps", "100000"]);
+        let reference = run_args(&dir, "b.exe", true, &["--steps", "100000"]);
+        assert_eq!(reference.code, Some(4));
+        assert_eq!(fresh.code, Some(4));
+        assert_eq!(after.code, Some(4));
+        assert!(number(&after.metrics, "translated") > 0, "B の輪が翻訳されていない (つなぎの表を引く経路を通らない)");
+        assert_eq!(number(&after.metrics, "steps"), number(&reference.metrics, "steps"));
+        for ran in [&after, &fresh] {
+            assert_eq!(number(&ran.metrics, "live_blocks"), 0);
+            assert_eq!(number(&ran.metrics, "linked_slots"), 0);
+        }
+    }
+
     #[test]
     fn the_window_scenario_on_node_matches_windows() {
         let dir = guests("window");

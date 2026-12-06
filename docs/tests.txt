@@ -75,6 +75,7 @@ sake-meter tests::guest_frames_are_named_by_module_and_symbol
 sake-meter tests::nested_frames_add_up_to_their_parent
 sake-meter tests::steps_land_on_the_innermost_frame
 sake-node::node node::a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile
+sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::fresh_block_bytes_run_the_same_as_windows
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript

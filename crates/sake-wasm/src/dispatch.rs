@@ -317,11 +317,13 @@ pub trait Engine: crate::region::RegionSource {
     /// - 後: つなぎの表の欄を全て空にする @test(chained_calls_returns_and_jumps_match_at_every_budget)
     /// - 変える: self
     fn unlink(&mut self);
-    /// 置き場から外した module を返す。返した module は二度と呼ばない。
+    /// 置き場から外した module を返す。返した module は二度と呼ばない。表に関数が残っていれば先に
+    /// 全て外す (返した module へ、表からも移らない)。実行器を捨てるときも表を空にする: 表が実行器より
+    /// 長く生きる実行環境 (V8 の Sake) でも、捨てた実行器の翻訳へ次の実行から移らない。
     ///
     /// # 契約
     /// - 前: `module` は instantiate が返して release していない module @caller
-    /// - 後: 置き場から外した module を返す。返した module は二度と呼ばない @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
+    /// - 後: 置き場から外した module を返す。返した module は二度と呼ばず、表からも届かない @test(retranslating_many_times_keeps_the_held_code_within_the_limit) @test(sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run)
     /// - 変える: self
     fn release(&mut self, module: Self::Module);
     /// 実行器が持っている module の Wasm のバイト数 (返された後もまだ解放していない分を含む)。
