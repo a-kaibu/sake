@@ -119,6 +119,24 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
     shared_kind(handle) == Some(Kind::Cursor)
 }
 
+/// 共有のアイコン (LoadIconA(NULL, ..) のハンドル) の番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 共有のアイコンでなければ `None`
+/// - 後: そのハンドルを返す LoadIconA(NULL, 番号) の番号 @test(sake::iconerr iconerr::the_default_host_matches_windows)
+#[must_use]
+pub fn shared_icon(handle: Hcursor) -> Option<u32> {
+    let mut next = FIRST_SHARED;
+    for (kind, id) in shared_handles() {
+        if next == handle.0 {
+            return (kind == Kind::Icon).then_some(id);
+        }
+        next = next.saturating_add(2);
+    }
+    None
+}
+
 /// LoadIconA・LoadCursorA。
 ///
 /// # 契約

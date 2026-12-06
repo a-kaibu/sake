@@ -69,7 +69,7 @@ pub(crate) fn unhandled_destroy(repo: &mut Repo) {
 
 /// 自己試験: 活性化で送る WM_NCACTIVATE を DefWindowProcA が扱わなくなる。
 pub(crate) fn unhandled_activation(repo: &mut Repo) {
-    repo.edit(DEFPROC_RS, |text| text.replace("        WM_NCACTIVATE => Ok(Reply::Return(TRUE)),\n", ""));
+    repo.edit(DEFPROC_RS, |text| text.replace("        WM_NCACTIVATE => nc_activate(win, env, at, handle, wparam),\n", ""));
 }
 
 /// スレッドのメッセージの列を作る所 (msg::queue)。

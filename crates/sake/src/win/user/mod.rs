@@ -333,6 +333,9 @@ pub struct Window {
     pub big_icon: u32,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
+    /// 枠を変えた (SetMenu・DrawMenuBar) ことがあるか (Windows 実機 guest/menuicon.golden: ウィンドウで最初に枠を変えると
+    /// 最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る)。
+    pub frame_changed: bool,
 }
 
 impl Window {

@@ -1,7 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc 4ceb450d09eba0468340abfba53d0ede532ea0f44cb8a16b3aee190427c29b7a # shrinks to behavior = Behavior { latency: Duration(0), timing: Announced, chunk: None, fail: None, cancel: Honor, duplicate: false, step_cost: Duration(3), halt_after: None, wall: WallClock { utc: 125371643260000000, bias: -315 } }

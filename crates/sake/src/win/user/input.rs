@@ -623,7 +623,7 @@ pub fn deliver(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step
 /// # 契約
 /// - 前: なし
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする @test(the_gui_scenario_matches_windows)
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える @test(the_gui_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(win: &mut Windows, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
@@ -664,6 +664,11 @@ pub fn apply(win: &mut Windows, env: &mut Env<'_>, effect: Effect) -> Result<(),
         Effect::Validate(hwnd) => {
             if let Some(window) = win.user.windows.get_mut(&hwnd) {
                 window.update = Region::default();
+            }
+        }
+        Effect::BarDrawn { menu, inactive } => {
+            if let Some(entry) = win.user.menus.get_mut(menu) {
+                entry.bar.inactive = inactive;
             }
         }
     }

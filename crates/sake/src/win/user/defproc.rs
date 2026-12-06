@@ -18,11 +18,12 @@ use crate::win::{Env, Reply, Windows, access_violation, state};
 
 /// WM_ERASEBKGND。
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
-/// WM_GETICON・WM_SETICON と ICON_SMALL・ICON_BIG。
-const WM_GETICON: u32 = 0x007F;
+/// WM_GETICON・WM_SETICON と ICON_SMALL・ICON_BIG・ICON_SMALL2。
+pub(super) const WM_GETICON: u32 = 0x007F;
 const WM_SETICON: u32 = 0x0080;
-const ICON_SMALL: u32 = 0;
-const ICON_BIG: u32 = 1;
+pub(super) const ICON_SMALL: u32 = 0;
+pub(super) const ICON_BIG: u32 = 1;
+pub(super) const ICON_SMALL2: u32 = 2;
 /// WM_SHOWWINDOW。
 const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
@@ -59,12 +60,12 @@ const MM_WOM: core::ops::RangeInclusive<u32> = 0x03BB..=0x03BD;
 /// HTNOWHERE。
 const HTNOWHERE: u32 = 0;
 /// SIZE_RESTORED。
-const SIZE_RESTORED: u32 = 0;
+pub(super) const SIZE_RESTORED: u32 = 0;
 /// WM_STYLECHANGING・WM_STYLECHANGED。
 const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
 /// WM_DWMNCRENDERINGCHANGED (枠つきのウィンドウを見せた後に届く)。
-const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
+pub(super) const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
 /// WINDOWPOS の flags の位置 (7 番目の語)。
 const WINDOWPOS_WORDS: usize = 7;
 
@@ -159,7 +160,9 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             };
             seq::run(win, env, at.thread, steps, Done::Value(0))
         }
-        WM_NCACTIVATE => Ok(Reply::Return(TRUE)),
+        WM_NCACTIVATE => nc_activate(win, env, at, handle, wparam),
+        WM_NCPAINT if win.user.window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(win, env, at, handle, wparam),
+        super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
             if win.user.desktop.active != Some(handle) {
                 return Err(unsupported(API, "活性でないウィンドウの活性化の WM_ACTIVATE"));
@@ -170,12 +173,15 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };
             seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_IME_NOTIFY, notify, 0))], Done::Value(0))
         }
+        // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
         WM_ERASEBKGND => {
             let background = win.user.classes.get(&atom).map_or(0, |class| class.background);
-            if background != 0 {
-                return Err(unsupported(API, "クラスのブラシで背景を消す WM_ERASEBKGND"));
+            if background == 0 {
+                return Ok(Reply::Return(0));
             }
-            Ok(Reply::Return(0))
+            let (width, height) = client_rect.size();
+            crate::win::gdi::erase_background(win, env, wparam, background, width.cast_signed(), height.cast_signed())?;
+            Ok(Reply::Return(TRUE))
         }
         // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
@@ -226,13 +232,54 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
     }
 }
 
+/// WM_NCACTIVATE の既定の処理: メニューの行のある見えるウィンドウは、wParam が 0 なら非活性の色で、他は活性の色で
+/// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。他は何もせず TRUE。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
+/// - 後: 上の答え @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 描く列を始める途中で止まる
+fn nc_activate(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
+    match win.user.window(handle.0).map(|window| (window.menu.is_some(), window.visible)) {
+        Some((true, true)) => {
+            let steps = super::menu::draw_steps(win, handle, wparam == 0)?;
+            seq::run(win, env, at.thread, steps, Done::Value(TRUE))
+        }
+        Some((true, false)) => Err(unsupported(API, "メニューの行のある隠れたウィンドウの WM_NCACTIVATE")),
+        Some((false, _)) | None => Ok(Reply::Return(TRUE)),
+    }
+}
+
+/// メニューの行のある見えるウィンドウの WM_NCPAINT の既定の処理: 全体 (wParam 1) を描くとき、活性のウィンドウなら活性の
+/// 色でメニューの行を描いて 0 (Windows 実機 guest/showframed.golden。前面でない活性のウィンドウも活性の色)。
+///
+/// # 契約
+/// - 前: `handle` はメニューの行のある見えるウィンドウ @caller
+/// - 拒む: 一部の領域 (wParam が 1 でない)、活性でないウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
+/// - 後: 上の答え @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 描く列を始める途中で止まる
+fn nc_paint_menu(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
+    if wparam != 1 {
+        return Err(unsupported(API, "メニューの行のあるウィンドウの一部の WM_NCPAINT"));
+    }
+    if win.user.desktop.active != Some(handle) {
+        return Err(unsupported(API, "メニューの行のある活性でないウィンドウの WM_NCPAINT"));
+    }
+    let steps = super::menu::draw_steps(win, handle, false)?;
+    seq::run(win, env, at.thread, steps, Done::Value(0))
+}
+
 /// WM_SETICON・WM_GETICON の既定の処理。実機 (guest/delphiapp.golden): WM_SETICON は大きいアイコンを替えて前のアイコンを
 /// 返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は小さいアイコンを替えていなければ 0。
+/// ICON_SMALL2 は大きいアイコンを替えていなければ、クラスのアイコンがあっても 0 (guest/menuicon.golden)。
 ///
 /// # 契約
 /// - 前: `message` は WM_SETICON か WM_GETICON @caller
-/// - 拒む: ICON_BIG の他か NULL のアイコンの WM_SETICON、ICON_SMALL2 の WM_GETICON は `Unsupported`
-/// - 後: 上の答え @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: ICON_BIG の他か NULL のアイコンの WM_SETICON、大きいアイコンを替えた後の ICON_SMALL2 と他の種類の WM_GETICON は `Unsupported`
+/// - 後: 上の答え @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env, win.user — アイコンを替えた後、最後のエラーを書く途中で止まる
 fn icon_message(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, message: u32, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
@@ -240,7 +287,12 @@ fn icon_message(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, mess
         return match wparam {
             ICON_BIG => Ok(Reply::Return(win.user.window(handle.0).map_or(0, |window| window.big_icon))),
             ICON_SMALL => Ok(Reply::Return(0)),
-            _ => Err(unsupported(API, "大きいアイコンから作る ICON_SMALL2 の WM_GETICON")),
+            // WM_SETICON で大きいアイコンを替えていなければ、クラスのアイコンがあっても 0 (Windows 実機 guest/menuicon.golden)。
+            ICON_SMALL2 => match win.user.window(handle.0).map_or(0, |window| window.big_icon) {
+                0 => Ok(Reply::Return(0)),
+                _ => Err(unsupported(API, "WM_SETICON で替えた大きいアイコンから作る ICON_SMALL2 の WM_GETICON")),
+            },
+            _ => Err(unsupported(API, "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON")),
         };
     }
     if wparam != ICON_BIG || lparam == 0 {
@@ -260,9 +312,9 @@ fn icon_message(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, mess
 /// # 契約
 /// - 前: なし
 /// - 拒む: wParam が 0 と 1 でないか、メニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていなければ `End`
-/// - 後: 無いウィンドウには 0。枠の無いウィンドウは長方形を変えずに 0。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮めて書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
+/// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウの wParam 0 は最後のエラーを 0 にする。枠の無いウィンドウは長方形を変えずに 0。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮めて書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
 /// - 変える: env, win
-/// - 失敗: 変えうる env, win — 書く途中か、計る DC を作った後で止まる
+/// - 失敗: 変えうる env, win — 最後のエラーを書いた後、書く途中か、計る DC を作った後で止まる
 fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
     if wparam > 1 {
         return Err(unsupported(API, "wParam が 0 と 1 でない WM_NCCALCSIZE"));
@@ -271,6 +323,11 @@ fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam
     let insets = super::frame::window_insets(API, window)?;
     let menu = window.menu.as_ref().map(|menu| menu.handle);
     let current = window.window;
+    // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
+    // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
+    if wparam == 0 && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
+        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    }
     if menu.is_none() && insets == (super::frame::Insets { border: 0, top: 0 }) {
         return Ok(Reply::Return(0));
     }

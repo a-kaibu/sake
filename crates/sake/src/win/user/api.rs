@@ -288,10 +288,10 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: [`super::frame::placement`] の拒む様式・位置・大きさ、親・持ち主、ポップアップのメニュー・メニューでないハンドル・他のウィンドウのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、作成の途中のウィンドウを登録して、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る
+/// - 拒む: [`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、ポップアップのメニュー・メニューでないハンドル・他のウィンドウのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::createerr createerr::the_default_host_matches_windows)
 /// - 変える: env, win.user
-/// - 失敗: 変えうる env, win.user — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか手続きが無いと分かって止まる
+/// - 失敗: 変えうる env, win.user — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
 fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 12]) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
@@ -322,6 +322,10 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         Ok(Err(atom)) => win.user.classes.get(&atom).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
+    let Some(icon) = atom.and_then(|atom| win.user.classes.get(&atom)).map(|class| class.icon) else {
+        return win.fail(env, at.thread, WinError::CANNOT_FIND_WND_CLASS, 0);
+    };
+    let entry_error = entry_error(win, API, icon, placement.overlapped)?;
     let Some(class) = atom.and_then(|atom| win.user.classes.get_mut(&atom)) else {
         return win.fail(env, at.thread, WinError::CANNOT_FIND_WND_CLASS, 0);
     };
@@ -353,10 +357,14 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
         big_icon: 0,
         system_menu: None,
+        frame_changed: false,
     };
     win.user.windows.insert(hwnd, window);
     let args = created(args, rect, placement.ex_style);
     win.user.creating.insert(hwnd, args);
+    if let Some(error) = entry_error {
+        win.set_last_error(env, at.thread, error)?;
+    }
     if placement.overlapped {
         let insets = super::frame::insets(API, placement.style, placement.ex_style, false)?;
         let info = super::frame::min_max(insets);
@@ -365,12 +373,38 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
     send(win, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
 }
 
+/// CreateWindowExA が最初のメッセージの前に書く最後のエラー (Windows 実機 guest/createerr・iconerr・iconfirst・
+/// iconadjust・oncepopup・onceadjust・oncemetrics.golden)。IDI_APPLICATION のアイコンのクラスの重なるウィンドウは
+/// ERROR_INVALID_HANDLE にし、続けて (ポップアップも) プロセスで最初の GetSystemMetrics の準備を共にし、まだなら 0 にする。資源の
+/// アイコンとアイコンの無いクラスは準備の他に変えない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 測っていないクラスのアイコン、[`super::frame::MetricsOnce::first`] の拒むものなら `End`
+/// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::iconerr iconerr::the_default_host_matches_windows) @test(sake::iconfirst iconfirst::the_default_host_matches_windows) @test(sake::iconadjust iconadjust::the_default_host_matches_windows) @test(sake::oncepopup oncepopup::the_default_host_matches_windows)
+/// - 変える: win.user
+/// - 失敗: 何も変えない
+fn entry_error(win: &mut Windows, api: &'static str, icon: u32, overlapped: bool) -> Result<Option<WinError>, End> {
+    let system = super::icons::shared_icon(super::cursor::Hcursor(icon));
+    let known = icon == 0 || system == Some(IDI_APPLICATION) || super::rescursor::is_loaded_icon(win, super::cursor::Hcursor(icon));
+    if !known {
+        return Err(unsupported(api, "測っていないクラスのアイコン"));
+    }
+    if win.user.metrics.first(api)? {
+        return Ok(Some(WinError::SUCCESS));
+    }
+    Ok((overlapped && system.is_some()).then_some(WinError::INVALID_HANDLE))
+}
+
+/// IDI_APPLICATION。
+const IDI_APPLICATION: u32 = 32512;
+
 /// CreateWindowExA の続き: 戻ってきたメッセージ `step` の結果 `result` を受け、次を送る。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: WM_NCCREATE が 0 か WM_CREATE が -1 を返せば `End`。作成の途中のウィンドウか引数が無いか、MINMAXINFO が 40 バイトか WM_NCCALCSIZE の長方形が 16 バイトでなければ内部の不変条件の違反
-/// - 後: (重なるウィンドウは WM_GETMINMAXINFO の答えの範囲に大きさを収めてから) WM_NCCREATE、WM_NCCALCSIZE、WM_CREATE、(ポップアップだけ) WM_SIZE と WM_MOVE を Windows と同じ順で一つずつ送り、WM_NCCALCSIZE の答えをクライアントの長方形にする。重なるウィンドウは WM_NCCREATE が戻った後で最後のエラーを 0 にする。最後のメッセージが戻ればウィンドウを生かし、作成の引数を忘れてハンドルを返す
+/// - 後: (重なるウィンドウは WM_GETMINMAXINFO の答えの範囲に大きさを収めてから) WM_NCCREATE、WM_NCCALCSIZE、WM_CREATE、(ポップアップだけ) WM_SIZE と WM_MOVE を Windows と同じ順で一つずつ送り、WM_NCCALCSIZE の答えをクライアントの長方形にする。スレッドに他のウィンドウが無ければ WM_NCCREATE が戻った後で最後のエラーを 0 にする。最後のメッセージが戻ればウィンドウを生かし、作成の引数を忘れてハンドルを返す
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env, win.user — 大きさか WM_NCCALCSIZE の答えをウィンドウに入れた後で手続きが無いと分かるか、最後のエラーを書く途中で止まる
 /// - 順序: (WM_GETMINMAXINFO →) WM_NCCREATE → WM_NCCALCSIZE → WM_CREATE (→ WM_SIZE → WM_MOVE)
@@ -391,8 +425,10 @@ fn create_step(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwn
                 return Err(unsupported(API, "WM_NCCREATE か WM_CREATE が作成を拒む"));
             }
             let rect = window.window.bytes().to_vec();
-            // 重なるウィンドウは WM_NCCREATE の後、WM_NCCALCSIZE の前に最後のエラーが 0 になる (Windows 実機 guest/menu.golden の proc の error)。
-            if window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
+            // スレッドの最初のウィンドウ (他のウィンドウが無い) は、WM_NCCREATE の後、WM_NCCALCSIZE の前に最後のエラーが 0 になる
+            // (Windows 実機 guest/createerr.golden: 題名の欄のあるウィンドウもポップアップも。二つ目は 0 にならない)。
+            let alone = !win.user.windows.iter().any(|(other, entry)| *other != hwnd && entry.thread == thread);
+            if alone {
                 win.set_last_error(env, thread, WinError::SUCCESS)?;
             }
             send(win, hwnd, WM_NCCALCSIZE, Arg::Value(0), Arg::Block(rect), next(CreateStep::NcCalcSize))
@@ -442,10 +478,10 @@ fn created_window(win: &mut Windows, hwnd: Hwnd) -> Reply {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 作成か破棄の途中のウィンドウなら `End`
-/// - 後: 無ければ ERROR_INVALID_WINDOW_HANDLE、別のスレッドのなら ERROR_ACCESS_DENIED で FALSE。他は破棄の途中にして WM_UAHDESTROYWINDOW を送る
+/// - 後: 無ければ ERROR_INVALID_WINDOW_HANDLE、別のスレッドのなら ERROR_ACCESS_DENIED で FALSE。他は破棄の途中にして最後のエラーを 0 にし、WM_UAHDESTROYWINDOW を送る @test(sake::createerr createerr::the_default_host_matches_windows)
 /// - 変える: env, win.user
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる。破棄の途中にした後で手続きが無いと分かる (内部の不変条件の違反)
-/// - 順序: 破棄の途中にしてから WM_UAHDESTROYWINDOW を送る
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる。破棄の途中にした後で最後のエラーを書くか、手続きが無いと分かる (内部の不変条件の違反)
+/// - 順序: 破棄の途中にし、最後のエラーを 0 にしてから WM_UAHDESTROYWINDOW を送る
 pub(super) fn begin_destroy(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, done: u32) -> Result<Reply, End> {
     const API: &str = "DestroyWindow";
     let window = match window_or_fail(win, env, at, hwnd, FALSE)? {
@@ -462,6 +498,8 @@ pub(super) fn begin_destroy(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: 
     if let Some(window) = win.user.windows.get_mut(&Hwnd(hwnd)) {
         window.life = Life::Destroying;
     }
+    // 壊し始めると、WM_UAHDESTROYWINDOW の前に最後のエラーが 0 になる (Windows 実機 guest/createerr.golden・menuicon.golden・showframed.golden)。
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     send(win, Hwnd(hwnd), WM_UAHDESTROYWINDOW, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::UahDestroy, done })
 }
 
@@ -495,7 +533,7 @@ fn destroy_step(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hw
 /// # 契約
 /// - 前: なし
 /// - 拒む: 他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら活性を外して非活性化の段を足す。最後に並べ直しの段
+/// - 後: WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。最後に並べ直しの段
 /// - 変える: win.user
 /// - 失敗: 何も変えない
 fn hide_steps(win: &mut Windows, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, End> {
@@ -518,9 +556,15 @@ fn hide_steps(win: &mut Windows, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, En
         if others {
             return Err(unsupported(API, "他に見えるウィンドウがあるときの活性のウィンドウの破棄"));
         }
+        let behind = win.user.desktop.behind;
         win.user.desktop.active = None;
         win.user.desktop.behind = false;
-        steps.extend(super::input::deactivation_steps(hwnd, super::input::OTHER_APP_THREAD));
+        // 前面でない活性のウィンドウは、非活性化のメッセージを送らずにフォーカスだけを外す (Windows 実機 guest/showframed.golden)。
+        if behind {
+            steps.push(Step::DropFocus);
+        } else {
+            steps.extend(super::input::deactivation_steps(hwnd, super::input::OTHER_APP_THREAD));
+        }
     }
     steps.push(Step::Effect(Effect::Arranged));
     Ok(steps)

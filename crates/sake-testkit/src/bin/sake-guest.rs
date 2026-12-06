@@ -8,7 +8,25 @@ use std::process::ExitCode;
 use sake_testkit::synth;
 
 /// 書き出すゲストの実行ファイルと DLL とデータ (作った `synth.exe` の他)。
-const FILES: [(&str, &[u8]); 140] = [
+const FILES: [(&str, &[u8]); 158] = [
+    ("oncepeek.exe", sake_testkit::ONCEPEEK),
+    ("oncedraw.exe", sake_testkit::ONCEDRAW),
+    ("onceinput.exe", sake_testkit::ONCEINPUT),
+    ("oncesetitem.exe", sake_testkit::ONCESETITEM),
+    ("iconadjust.exe", sake_testkit::ICONADJUST),
+    ("oncemisc.exe", sake_testkit::ONCEMISC),
+    ("onceadjustex.exe", sake_testkit::ONCEADJUSTEX),
+    ("oncepopup.exe", sake_testkit::ONCEPOPUP),
+    ("onceinfo.exe", sake_testkit::ONCEINFO),
+    ("iconfirst.exe", sake_testkit::ICONFIRST),
+    ("oncemenu.exe", sake_testkit::ONCEMENU),
+    ("oncemetrics.exe", sake_testkit::ONCEMETRICS),
+    ("onceadjust.exe", sake_testkit::ONCEADJUST),
+    ("iconerr.exe", sake_testkit::ICONERR),
+    ("createerr.exe", sake_testkit::CREATEERR),
+    ("menuicon.exe", sake_testkit::MENUICON),
+    ("showframed.exe", sake_testkit::SHOWFRAMED),
+    ("killmenu.exe", sake_testkit::KILLMENU),
     ("setmenuerr.exe", sake_testkit::SETMENUERR),
     ("setmenu.exe", sake_testkit::SETMENU),
     ("menustate.exe", sake_testkit::MENUSTATE),

@@ -1106,3 +1106,129 @@ pub const SETMENUERR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/setmenue
 pub const SETMENUERR_GOLDEN: &[u8] = include_bytes!("../../../guest/setmenuerr.golden");
 /// `guest/setmenuerr.c` の終了コード。
 pub const SETMENUERR_EXIT: u32 = 42;
+
+/// メニューの項目を消す関数 (DeleteMenu)を確かめるゲスト (`guest/killmenu.c`)。
+pub const KILLMENU: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/killmenu.exe"));
+/// `guest/killmenu.c` を Windows 実機で動かしたときの標準出力。
+pub const KILLMENU_GOLDEN: &[u8] = include_bytes!("../../../guest/killmenu.golden");
+/// `guest/killmenu.c` の終了コード。
+pub const KILLMENU_EXIT: u32 = 42;
+
+/// 枠とメニューのあるウィンドウを見せる関数 (ShowWindow・UpdateWindow)を確かめるゲスト (`guest/showframed.c`)。
+pub const SHOWFRAMED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/showframed.exe"));
+/// `guest/showframed.c` を Windows 実機で動かしたときの標準出力。
+pub const SHOWFRAMED_GOLDEN: &[u8] = include_bytes!("../../../guest/showframed.golden");
+/// `guest/showframed.c` の終了コード。
+pub const SHOWFRAMED_EXIT: u32 = 42;
+
+/// メニューの行を並べ直すときの WM_GETICON と最後のエラー (DrawMenuBar・SetMenu)を確かめるゲスト (`guest/menuicon.c`)。
+pub const MENUICON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/menuicon.exe"));
+/// `guest/menuicon.c` を Windows 実機で動かしたときの標準出力。
+pub const MENUICON_GOLDEN: &[u8] = include_bytes!("../../../guest/menuicon.golden");
+/// `guest/menuicon.c` の終了コード。
+pub const MENUICON_EXIT: u32 = 42;
+
+/// 題名の欄のある重なるウィンドウを作る間に最後のエラーが 0 になる時 (CreateWindowExA)を確かめるゲスト (`guest/createerr.c`)。
+pub const CREATEERR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/createerr.exe"));
+/// `guest/createerr.c` を Windows 実機で動かしたときの標準出力。
+pub const CREATEERR_GOLDEN: &[u8] = include_bytes!("../../../guest/createerr.golden");
+/// `guest/createerr.c` の終了コード。
+pub const CREATEERR_EXIT: u32 = 42;
+
+/// アイコンを持つクラスのウィンドウを作る間の最後のエラー (CreateWindowExA)を確かめるゲスト (`guest/iconerr.c`)。
+pub const ICONERR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/iconerr.exe"));
+/// `guest/iconerr.c` を Windows 実機で動かしたときの標準出力。
+pub const ICONERR_GOLDEN: &[u8] = include_bytes!("../../../guest/iconerr.golden");
+/// `guest/iconerr.c` の終了コード。
+pub const ICONERR_EXIT: u32 = 42;
+
+/// プロセスで最初の CreateWindowExA の最後のエラーの準備 (onceadjust)を確かめるゲスト (`guest/onceadjust.c`)。
+pub const ONCEADJUST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/onceadjust.exe"));
+/// `guest/onceadjust.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEADJUST_GOLDEN: &[u8] = include_bytes!("../../../guest/onceadjust.golden");
+/// `guest/onceadjust.c` の終了コード。
+pub const ONCEADJUST_EXIT: u32 = 42;
+
+/// プロセスで最初の CreateWindowExA の最後のエラーの準備 (oncemetrics)を確かめるゲスト (`guest/oncemetrics.c`)。
+pub const ONCEMETRICS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oncemetrics.exe"));
+/// `guest/oncemetrics.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEMETRICS_GOLDEN: &[u8] = include_bytes!("../../../guest/oncemetrics.golden");
+/// `guest/oncemetrics.c` の終了コード。
+pub const ONCEMETRICS_EXIT: u32 = 42;
+
+/// プロセスで最初の CreateWindowExA の最後のエラーの準備 (oncemenu)を確かめるゲスト (`guest/oncemenu.c`)。
+pub const ONCEMENU: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oncemenu.exe"));
+/// `guest/oncemenu.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEMENU_GOLDEN: &[u8] = include_bytes!("../../../guest/oncemenu.golden");
+/// `guest/oncemenu.c` の終了コード。
+pub const ONCEMENU_EXIT: u32 = 42;
+
+/// IDI_APPLICATION のクラスのプロセスで最初のウィンドウの最後のエラー (CreateWindowExA)を確かめるゲスト (`guest/iconfirst.c`)。
+pub const ICONFIRST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/iconfirst.exe"));
+/// `guest/iconfirst.c` を Windows 実機で動かしたときの標準出力。
+pub const ICONFIRST_GOLDEN: &[u8] = include_bytes!("../../../guest/iconfirst.golden");
+/// `guest/iconfirst.c` の終了コード。
+pub const ICONFIRST_EXIT: u32 = 42;
+
+/// SM_CXSIZE の準備を NScripter の先の user32 の関数が済ませないかを確かめるゲスト (`guest/onceinfo.c`)。
+pub const ONCEINFO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/onceinfo.exe"));
+/// `guest/onceinfo.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEINFO_GOLDEN: &[u8] = include_bytes!("../../../guest/onceinfo.golden");
+/// `guest/onceinfo.c` の終了コード。
+pub const ONCEINFO_EXIT: u32 = 42;
+
+/// SM_CXSIZE の準備 (oncepopup)を確かめるゲスト (`guest/oncepopup.c`)。
+pub const ONCEPOPUP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oncepopup.exe"));
+/// `guest/oncepopup.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEPOPUP_GOLDEN: &[u8] = include_bytes!("../../../guest/oncepopup.golden");
+/// `guest/oncepopup.c` の終了コード。
+pub const ONCEPOPUP_EXIT: u32 = 42;
+
+/// SM_CXSIZE の準備 (onceadjustex)を確かめるゲスト (`guest/onceadjustex.c`)。
+pub const ONCEADJUSTEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/onceadjustex.exe"));
+/// `guest/onceadjustex.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEADJUSTEX_GOLDEN: &[u8] = include_bytes!("../../../guest/onceadjustex.golden");
+/// `guest/onceadjustex.c` の終了コード。
+pub const ONCEADJUSTEX_EXIT: u32 = 42;
+
+/// SM_CXSIZE の準備 (oncemisc)を確かめるゲスト (`guest/oncemisc.c`)。
+pub const ONCEMISC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oncemisc.exe"));
+/// `guest/oncemisc.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEMISC_GOLDEN: &[u8] = include_bytes!("../../../guest/oncemisc.golden");
+/// `guest/oncemisc.c` の終了コード。
+pub const ONCEMISC_EXIT: u32 = 42;
+
+/// SM_CXSIZE の準備 (iconadjust)を確かめるゲスト (`guest/iconadjust.c`)。
+pub const ICONADJUST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/iconadjust.exe"));
+/// `guest/iconadjust.c` を Windows 実機で動かしたときの標準出力。
+pub const ICONADJUST_GOLDEN: &[u8] = include_bytes!("../../../guest/iconadjust.golden");
+/// `guest/iconadjust.c` の終了コード。
+pub const ICONADJUST_EXIT: u32 = 42;
+
+/// SM_CXSIZE の準備 (oncesetitem)を確かめるゲスト (`guest/oncesetitem.c`)。
+pub const ONCESETITEM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oncesetitem.exe"));
+/// `guest/oncesetitem.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCESETITEM_GOLDEN: &[u8] = include_bytes!("../../../guest/oncesetitem.golden");
+/// `guest/oncesetitem.c` の終了コード。
+pub const ONCESETITEM_EXIT: u32 = 42;
+
+/// SM_CXSIZE の準備 (onceinput)を確かめるゲスト (`guest/onceinput.c`)。
+pub const ONCEINPUT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/onceinput.exe"));
+/// `guest/onceinput.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEINPUT_GOLDEN: &[u8] = include_bytes!("../../../guest/onceinput.golden");
+/// `guest/onceinput.c` の終了コード。
+pub const ONCEINPUT_EXIT: u32 = 42;
+
+/// プロセスで最初の GetSystemMetrics の準備 (oncedraw)を確かめるゲスト (`guest/oncedraw.c`)。
+pub const ONCEDRAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oncedraw.exe"));
+/// `guest/oncedraw.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEDRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/oncedraw.golden");
+/// `guest/oncedraw.c` の終了コード。
+pub const ONCEDRAW_EXIT: u32 = 42;
+
+/// プロセスで最初の GetSystemMetrics の準備 (oncepeek)を確かめるゲスト (`guest/oncepeek.c`)。
+pub const ONCEPEEK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oncepeek.exe"));
+/// `guest/oncepeek.c` を Windows 実機で動かしたときの標準出力。
+pub const ONCEPEEK_GOLDEN: &[u8] = include_bytes!("../../../guest/oncepeek.golden");
+/// `guest/oncepeek.c` の終了コード。
+pub const ONCEPEEK_EXIT: u32 = 42;

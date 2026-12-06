@@ -35,6 +35,8 @@ mod mcinames;
 mod exenames;
 mod menuitems;
 mod menubar;
+mod menudraw;
+mod oncefirst;
 mod menus;
 mod secattrs;
 mod nodeguests;

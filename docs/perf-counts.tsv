@@ -82,7 +82,7 @@ allocloop.1x.optimizing	host.sound_bytes	0
 allocloop.1x.optimizing	host.submit	0
 allocloop.1x.optimizing	host.wall	0
 allocloop.1x.optimizing	host.write_bytes	0
-allocloop.1x.optimizing	instructions	7820051
+allocloop.1x.optimizing	instructions	7811936
 allocloop.1x.optimizing	jit.calls	167
 allocloop.1x.optimizing	jit.compiled	723
 allocloop.1x.optimizing	jit.deduped	0
@@ -178,7 +178,7 @@ allocloop.2x.optimizing	host.sound_bytes	0
 allocloop.2x.optimizing	host.submit	0
 allocloop.2x.optimizing	host.wall	0
 allocloop.2x.optimizing	host.write_bytes	0
-allocloop.2x.optimizing	instructions	10101241
+allocloop.2x.optimizing	instructions	10089478
 allocloop.2x.optimizing	jit.calls	359
 allocloop.2x.optimizing	jit.compiled	1555
 allocloop.2x.optimizing	jit.deduped	0
@@ -270,7 +270,7 @@ apiloop.1x.optimizing	host.sound_bytes	0
 apiloop.1x.optimizing	host.submit	0
 apiloop.1x.optimizing	host.wall	0
 apiloop.1x.optimizing	host.write_bytes	0
-apiloop.1x.optimizing	instructions	5825403
+apiloop.1x.optimizing	instructions	5820799
 apiloop.1x.optimizing	jit.calls	167
 apiloop.1x.optimizing	jit.compiled	335
 apiloop.1x.optimizing	jit.deduped	0
@@ -362,7 +362,7 @@ apiloop.2x.optimizing	host.sound_bytes	0
 apiloop.2x.optimizing	host.submit	0
 apiloop.2x.optimizing	host.wall	0
 apiloop.2x.optimizing	host.write_bytes	0
-apiloop.2x.optimizing	instructions	6883809
+apiloop.2x.optimizing	instructions	6879211
 apiloop.2x.optimizing	jit.calls	359
 apiloop.2x.optimizing	jit.compiled	719
 apiloop.2x.optimizing	jit.deduped	0
@@ -375,8 +375,8 @@ apiloop.2x.optimizing	jit.translated	3
 apiloop.2x.optimizing	jit.wasm_bytes	2127
 apiloop.2x.optimizing	peak_guest_bytes	1081344
 apiloop.2x.optimizing	steps	771
-audio.optimizing	alloc_bytes	6568127
-audio.optimizing	alloc_bytes [API]	2379323
+audio.optimizing	alloc_bytes	6568695
+audio.optimizing	alloc_bytes [API]	2379891
 audio.optimizing	alloc_bytes [入口] 呼び出しの復帰	1968
 audio.optimizing	alloc_bytes [入口] 音の通知	384
 audio.optimizing	alloc_bytes [段] Effectの処理	17942
@@ -392,8 +392,8 @@ audio.optimizing	alloc_bytes [段] 簡約	354422
 audio.optimizing	alloc_bytes [段] 読み込み(instantiate)	355699
 audio.optimizing	alloc_bytes [段] 起動	1384544
 audio.optimizing	alloc_bytes [段] 重複ロードの削減	889
-audio.optimizing	allocs	7500
-audio.optimizing	allocs [API]	496
+audio.optimizing	allocs	7504
+audio.optimizing	allocs [API]	500
 audio.optimizing	allocs [入口] 呼び出しの復帰	26
 audio.optimizing	allocs [入口] 音の通知	6
 audio.optimizing	allocs [段] Effectの処理	45
@@ -485,7 +485,7 @@ audio.optimizing	host.sound_bytes	5600
 audio.optimizing	host.submit	0
 audio.optimizing	host.wall	0
 audio.optimizing	host.write_bytes	0
-audio.optimizing	instructions	53437942
+audio.optimizing	instructions	53439296
 audio.optimizing	jit.calls	838
 audio.optimizing	jit.compiled	36108
 audio.optimizing	jit.deduped	0
@@ -1317,7 +1317,7 @@ compute.baseline	host.sound_bytes	0
 compute.baseline	host.submit	0
 compute.baseline	host.wall	0
 compute.baseline	host.write_bytes	0
-compute.baseline	instructions	1621584976
+compute.baseline	instructions	1621580410
 compute.baseline	jit.calls	490
 compute.baseline	jit.compiled	2664012
 compute.baseline	jit.deduped	0
@@ -1416,7 +1416,7 @@ compute.optimizing	host.sound_bytes	0
 compute.optimizing	host.submit	0
 compute.optimizing	host.wall	0
 compute.optimizing	host.write_bytes	0
-compute.optimizing	instructions	520777213
+compute.optimizing	instructions	520772564
 compute.optimizing	jit.calls	736
 compute.optimizing	jit.compiled	2661053
 compute.optimizing	jit.deduped	0
@@ -1486,7 +1486,7 @@ compute.reference	host.sound_bytes	0
 compute.reference	host.submit	0
 compute.reference	host.wall	0
 compute.reference	host.write_bytes	0
-compute.reference	instructions	4060862431
+compute.reference	instructions	4060857763
 compute.reference	peak_guest_bytes	1142784
 compute.reference	steps	2664012
 crt.optimizing	alloc_bytes	17603175
@@ -1584,7 +1584,7 @@ crt.optimizing	host.sound_bytes	0
 crt.optimizing	host.submit	0
 crt.optimizing	host.wall	0
 crt.optimizing	host.write_bytes	0
-crt.optimizing	instructions	475671303
+crt.optimizing	instructions	475667782
 crt.optimizing	jit.calls	19288
 crt.optimizing	jit.compiled	3186709
 crt.optimizing	jit.deduped	0
@@ -1597,8 +1597,8 @@ crt.optimizing	jit.translated	237
 crt.optimizing	jit.wasm_bytes	202286
 crt.optimizing	peak_guest_bytes	3256320
 crt.optimizing	steps	3200220
-ddraw.optimizing	alloc_bytes	10144473
-ddraw.optimizing	alloc_bytes [API]	2642906
+ddraw.optimizing	alloc_bytes	10145041
+ddraw.optimizing	alloc_bytes [API]	2643474
 ddraw.optimizing	alloc_bytes [入口] 呼び出しの復帰	9744
 ddraw.optimizing	alloc_bytes [参照実行] 冷たい入口	832
 ddraw.optimizing	alloc_bytes [段] Effectの処理	18450
@@ -1613,8 +1613,8 @@ ddraw.optimizing	alloc_bytes [段] 簡約	1075929
 ddraw.optimizing	alloc_bytes [段] 読み込み(instantiate)	1139261
 ddraw.optimizing	alloc_bytes [段] 起動	1384084
 ddraw.optimizing	alloc_bytes [段] 重複ロードの削減	7924
-ddraw.optimizing	allocs	22059
-ddraw.optimizing	allocs [API]	1167
+ddraw.optimizing	allocs	22063
+ddraw.optimizing	allocs [API]	1171
 ddraw.optimizing	allocs [入口] 呼び出しの復帰	101
 ddraw.optimizing	allocs [参照実行] 冷たい入口	2
 ddraw.optimizing	allocs [段] Effectの処理	12
@@ -1690,7 +1690,7 @@ ddraw.optimizing	host.sound_bytes	0
 ddraw.optimizing	host.submit	0
 ddraw.optimizing	host.wall	0
 ddraw.optimizing	host.write_bytes	0
-ddraw.optimizing	instructions	153633508
+ddraw.optimizing	instructions	153642973
 ddraw.optimizing	jit.calls	1413
 ddraw.optimizing	jit.compiled	468912
 ddraw.optimizing	jit.deduped	0
@@ -1774,7 +1774,7 @@ empty.baseline	host.sound_bytes	0
 empty.baseline	host.submit	0
 empty.baseline	host.wall	0
 empty.baseline	host.write_bytes	0
-empty.baseline	instructions	4184529
+empty.baseline	instructions	4179909
 empty.baseline	jit.calls	1
 empty.baseline	jit.compiled	2
 empty.baseline	jit.deduped	0
@@ -1847,7 +1847,7 @@ empty.optimizing	host.sound_bytes	0
 empty.optimizing	host.submit	0
 empty.optimizing	host.wall	0
 empty.optimizing	host.write_bytes	0
-empty.optimizing	instructions	3524270
+empty.optimizing	instructions	3519688
 empty.optimizing	jit.calls	0
 empty.optimizing	jit.compiled	0
 empty.optimizing	jit.deduped	0
@@ -1943,7 +1943,7 @@ floatloop.1x.optimizing	host.sound_bytes	0
 floatloop.1x.optimizing	host.submit	0
 floatloop.1x.optimizing	host.wall	0
 floatloop.1x.optimizing	host.write_bytes	0
-floatloop.1x.optimizing	instructions	176872615
+floatloop.1x.optimizing	instructions	176868006
 floatloop.1x.optimizing	jit.calls	28627
 floatloop.1x.optimizing	jit.compiled	12263
 floatloop.1x.optimizing	jit.deduped	0
@@ -2039,7 +2039,7 @@ floatloop.2x.optimizing	host.sound_bytes	0
 floatloop.2x.optimizing	host.submit	0
 floatloop.2x.optimizing	host.wall	0
 floatloop.2x.optimizing	host.write_bytes	0
-floatloop.2x.optimizing	instructions	346326318
+floatloop.2x.optimizing	instructions	346321709
 floatloop.2x.optimizing	jit.calls	57299
 floatloop.2x.optimizing	jit.compiled	24551
 floatloop.2x.optimizing	jit.deduped	0
@@ -2131,7 +2131,7 @@ floatsse.1x.optimizing	host.sound_bytes	0
 floatsse.1x.optimizing	host.submit	0
 floatsse.1x.optimizing	host.wall	0
 floatsse.1x.optimizing	host.write_bytes	0
-floatsse.1x.optimizing	instructions	35614723
+floatsse.1x.optimizing	instructions	35610079
 floatsse.1x.optimizing	jit.calls	2
 floatsse.1x.optimizing	jit.compiled	32703
 floatsse.1x.optimizing	jit.deduped	0
@@ -2223,7 +2223,7 @@ floatsse.2x.optimizing	host.sound_bytes	0
 floatsse.2x.optimizing	host.submit	0
 floatsse.2x.optimizing	host.wall	0
 floatsse.2x.optimizing	host.write_bytes	0
-floatsse.2x.optimizing	instructions	65937450
+floatsse.2x.optimizing	instructions	65932806
 floatsse.2x.optimizing	jit.calls	2
 floatsse.2x.optimizing	jit.compiled	65471
 floatsse.2x.optimizing	jit.deduped	0
@@ -2236,8 +2236,8 @@ floatsse.2x.optimizing	jit.translated	2
 floatsse.2x.optimizing	jit.wasm_bytes	3589
 floatsse.2x.optimizing	peak_guest_bytes	1081344
 floatsse.2x.optimizing	steps	65544
-frame.optimizing	alloc_bytes	6144147
-frame.optimizing	alloc_bytes [API]	11890
+frame.optimizing	alloc_bytes	6145195
+frame.optimizing	alloc_bytes [API]	12938
 frame.optimizing	alloc_bytes [入口] 呼び出しの復帰	4432
 frame.optimizing	alloc_bytes [段] Effectの処理	18961
 frame.optimizing	alloc_bytes [段] つなぎ	48
@@ -2250,8 +2250,8 @@ frame.optimizing	alloc_bytes [段] 簡約	777171
 frame.optimizing	alloc_bytes [段] 読み込み(instantiate)	837680
 frame.optimizing	alloc_bytes [段] 起動	1384344
 frame.optimizing	alloc_bytes [段] 重複ロードの削減	9155
-frame.optimizing	allocs	16311
-frame.optimizing	allocs [API]	788
+frame.optimizing	allocs	16319
+frame.optimizing	allocs [API]	796
 frame.optimizing	allocs [入口] 呼び出しの復帰	60
 frame.optimizing	allocs [段] Effectの処理	12
 frame.optimizing	allocs [段] つなぎ	2
@@ -2324,7 +2324,7 @@ frame.optimizing	host.sound_bytes	0
 frame.optimizing	host.submit	0
 frame.optimizing	host.wall	0
 frame.optimizing	host.write_bytes	0
-frame.optimizing	instructions	105228673
+frame.optimizing	instructions	105218901
 frame.optimizing	jit.calls	1831
 frame.optimizing	jit.compiled	45931
 frame.optimizing	jit.deduped	0
@@ -2424,7 +2424,7 @@ gdi.optimizing	host.sound_bytes	0
 gdi.optimizing	host.submit	0
 gdi.optimizing	host.wall	0
 gdi.optimizing	host.write_bytes	0
-gdi.optimizing	instructions	70918534
+gdi.optimizing	instructions	70914064
 gdi.optimizing	jit.calls	1913
 gdi.optimizing	jit.compiled	36952
 gdi.optimizing	jit.deduped	0
@@ -2437,8 +2437,8 @@ gdi.optimizing	jit.translated	46
 gdi.optimizing	jit.wasm_bytes	56329
 gdi.optimizing	peak_guest_bytes	1093632
 gdi.optimizing	steps	42401
-gui.optimizing	alloc_bytes	11460788
-gui.optimizing	alloc_bytes [API]	4490966
+gui.optimizing	alloc_bytes	11461356
+gui.optimizing	alloc_bytes [API]	4491534
 gui.optimizing	alloc_bytes [入口] 呼び出しの復帰	12184
 gui.optimizing	alloc_bytes [入口] 音の通知	128
 gui.optimizing	alloc_bytes [段] Effectの処理	16920
@@ -2455,8 +2455,8 @@ gui.optimizing	alloc_bytes [段] 翻訳(baseline)	2562
 gui.optimizing	alloc_bytes [段] 読み込み(instantiate)	1206861
 gui.optimizing	alloc_bytes [段] 起動	1388455
 gui.optimizing	alloc_bytes [段] 重複ロードの削減	11407
-gui.optimizing	allocs	23852
-gui.optimizing	allocs [API]	1912
+gui.optimizing	allocs	23856
+gui.optimizing	allocs [API]	1916
 gui.optimizing	allocs [入口] 呼び出しの復帰	117
 gui.optimizing	allocs [入口] 音の通知	2
 gui.optimizing	allocs [段] Effectの処理	17
@@ -2553,7 +2553,7 @@ gui.optimizing	host.sound_bytes	400
 gui.optimizing	host.submit	0
 gui.optimizing	host.wall	0
 gui.optimizing	host.write_bytes	0
-gui.optimizing	instructions	157078967
+gui.optimizing	instructions	157106584
 gui.optimizing	jit.calls	3695
 gui.optimizing	jit.compiled	71889
 gui.optimizing	jit.deduped	0
@@ -2647,7 +2647,7 @@ headless.baseline	host.sound_bytes	0
 headless.baseline	host.submit	7
 headless.baseline	host.wall	0
 headless.baseline	host.write_bytes	20
-headless.baseline	instructions	730689248
+headless.baseline	instructions	730685820
 headless.baseline	jit.calls	502
 headless.baseline	jit.compiled	992726
 headless.baseline	jit.deduped	0
@@ -2752,7 +2752,7 @@ headless.optimizing	host.sound_bytes	0
 headless.optimizing	host.submit	7
 headless.optimizing	host.wall	0
 headless.optimizing	host.write_bytes	20
-headless.optimizing	instructions	86447923
+headless.optimizing	instructions	86444441
 headless.optimizing	jit.calls	344
 headless.optimizing	jit.compiled	991271
 headless.optimizing	jit.deduped	0
@@ -2857,7 +2857,7 @@ headless.optimizing.chunk16	host.sound_bytes	0
 headless.optimizing.chunk16	host.submit	9
 headless.optimizing.chunk16	host.wall	0
 headless.optimizing.chunk16	host.write_bytes	24
-headless.optimizing.chunk16	instructions	86450595
+headless.optimizing.chunk16	instructions	86445728
 headless.optimizing.chunk16	jit.calls	344
 headless.optimizing.chunk16	jit.compiled	991271
 headless.optimizing.chunk16	jit.deduped	0
@@ -2935,7 +2935,7 @@ headless.reference	host.sound_bytes	0
 headless.reference	host.submit	7
 headless.reference	host.wall	0
 headless.reference	host.write_bytes	20
-headless.reference	instructions	1450174249
+headless.reference	instructions	1450169339
 headless.reference	peak_guest_bytes	2199552
 headless.reference	steps	992726
 heap.optimizing	alloc_bytes	7854831
@@ -3024,7 +3024,7 @@ heap.optimizing	host.sound_bytes	0
 heap.optimizing	host.submit	0
 heap.optimizing	host.wall	0
 heap.optimizing	host.write_bytes	0
-heap.optimizing	instructions	725630134
+heap.optimizing	instructions	725619608
 heap.optimizing	jit.calls	54352
 heap.optimizing	jit.compiled	1677520
 heap.optimizing	jit.deduped	0
@@ -3037,8 +3037,8 @@ heap.optimizing	jit.translated	85
 heap.optimizing	jit.wasm_bytes	71822
 heap.optimizing	peak_guest_bytes	2129920
 heap.optimizing	steps	1681716
-input.optimizing	alloc_bytes	9680024
-input.optimizing	alloc_bytes [API]	2412131
+input.optimizing	alloc_bytes	9681072
+input.optimizing	alloc_bytes [API]	2413179
 input.optimizing	alloc_bytes [入口] 呼び出しの復帰	23420
 input.optimizing	alloc_bytes [段] Effectの処理	57938
 input.optimizing	alloc_bytes [段] つなぎ	112
@@ -3052,8 +3052,8 @@ input.optimizing	alloc_bytes [段] 簡約	820229
 input.optimizing	alloc_bytes [段] 読み込み(instantiate)	1413809
 input.optimizing	alloc_bytes [段] 起動	1388064
 input.optimizing	alloc_bytes [段] 重複ロードの削減	11335
-input.optimizing	allocs	28937
-input.optimizing	allocs [API]	3186
+input.optimizing	allocs	28945
+input.optimizing	allocs [API]	3194
 input.optimizing	allocs [入口] 呼び出しの復帰	258
 input.optimizing	allocs [段] Effectの処理	14
 input.optimizing	allocs [段] つなぎ	3
@@ -3137,7 +3137,7 @@ input.optimizing	host.sound_bytes	0
 input.optimizing	host.submit	0
 input.optimizing	host.wall	0
 input.optimizing	host.write_bytes	0
-input.optimizing	instructions	208036055
+input.optimizing	instructions	208095316
 input.optimizing	jit.calls	10153
 input.optimizing	jit.compiled	190766
 input.optimizing	jit.deduped	0
@@ -3221,7 +3221,7 @@ ramloop.1x.baseline	host.sound_bytes	0
 ramloop.1x.baseline	host.submit	0
 ramloop.1x.baseline	host.wall	0
 ramloop.1x.baseline	host.write_bytes	0
-ramloop.1x.baseline	instructions	20397148
+ramloop.1x.baseline	instructions	20392528
 ramloop.1x.baseline	jit.calls	3
 ramloop.1x.baseline	jit.compiled	24579
 ramloop.1x.baseline	jit.deduped	0
@@ -3313,7 +3313,7 @@ ramloop.1x.optimizing	host.sound_bytes	0
 ramloop.1x.optimizing	host.submit	0
 ramloop.1x.optimizing	host.wall	0
 ramloop.1x.optimizing	host.write_bytes	0
-ramloop.1x.optimizing	instructions	6148776
+ramloop.1x.optimizing	instructions	6144164
 ramloop.1x.optimizing	jit.calls	1
 ramloop.1x.optimizing	jit.compiled	24522
 ramloop.1x.optimizing	jit.deduped	0
@@ -3397,7 +3397,7 @@ ramloop.2x.baseline	host.sound_bytes	0
 ramloop.2x.baseline	host.submit	0
 ramloop.2x.baseline	host.wall	0
 ramloop.2x.baseline	host.write_bytes	0
-ramloop.2x.baseline	instructions	35265709
+ramloop.2x.baseline	instructions	35261089
 ramloop.2x.baseline	jit.calls	3
 ramloop.2x.baseline	jit.compiled	49155
 ramloop.2x.baseline	jit.deduped	0
@@ -3489,7 +3489,7 @@ ramloop.2x.optimizing	host.sound_bytes	0
 ramloop.2x.optimizing	host.submit	0
 ramloop.2x.optimizing	host.wall	0
 ramloop.2x.optimizing	host.write_bytes	0
-ramloop.2x.optimizing	instructions	7914191
+ramloop.2x.optimizing	instructions	7909578
 ramloop.2x.optimizing	jit.calls	1
 ramloop.2x.optimizing	jit.compiled	49098
 ramloop.2x.optimizing	jit.deduped	0
@@ -3502,8 +3502,8 @@ ramloop.2x.optimizing	jit.translated	1
 ramloop.2x.optimizing	jit.wasm_bytes	1098
 ramloop.2x.optimizing	peak_guest_bytes	1081344
 ramloop.2x.optimizing	steps	49155
-window.optimizing	alloc_bytes	6367857
-window.optimizing	alloc_bytes [API]	17453
+window.optimizing	alloc_bytes	6368425
+window.optimizing	alloc_bytes [API]	18021
 window.optimizing	alloc_bytes [入口] 呼び出しの復帰	1968
 window.optimizing	alloc_bytes [段] Effectの処理	11793
 window.optimizing	alloc_bytes [段] つなぎ	48
@@ -3517,8 +3517,8 @@ window.optimizing	alloc_bytes [段] 簡約	823849
 window.optimizing	alloc_bytes [段] 読み込み(instantiate)	838454
 window.optimizing	alloc_bytes [段] 起動	1384640
 window.optimizing	alloc_bytes [段] 重複ロードの削減	9463
-window.optimizing	allocs	15930
-window.optimizing	allocs [API]	529
+window.optimizing	allocs	15934
+window.optimizing	allocs [API]	533
 window.optimizing	allocs [入口] 呼び出しの復帰	26
 window.optimizing	allocs [段] Effectの処理	11
 window.optimizing	allocs [段] つなぎ	2
@@ -3593,7 +3593,7 @@ window.optimizing	host.sound_bytes	0
 window.optimizing	host.submit	0
 window.optimizing	host.wall	0
 window.optimizing	host.write_bytes	0
-window.optimizing	instructions	95627922
+window.optimizing	instructions	95594459
 window.optimizing	jit.calls	847
 window.optimizing	jit.compiled	25225
 window.optimizing	jit.deduped	0
@@ -3672,7 +3672,7 @@ write.full.chunk4k	host.sound_bytes	0
 write.full.chunk4k	host.submit	256
 write.full.chunk4k	host.wall	0
 write.full.chunk4k	host.write_bytes	134742016
-write.full.chunk4k	instructions	7364020
+write.full.chunk4k	instructions	7359801
 write.full.chunk4k	jit.calls	0
 write.full.chunk4k	jit.compiled	0
 write.full.chunk4k	jit.deduped	0
@@ -3751,7 +3751,7 @@ write.full.whole	host.sound_bytes	0
 write.full.whole	host.submit	1
 write.full.whole	host.wall	0
 write.full.whole	host.write_bytes	1048576
-write.full.whole	instructions	7189053
+write.full.whole	instructions	7184862
 write.full.whole	jit.calls	0
 write.full.whole	jit.compiled	0
 write.full.whole	jit.deduped	0
@@ -3830,7 +3830,7 @@ write.quarter.chunk4k	host.sound_bytes	0
 write.quarter.chunk4k	host.submit	64
 write.quarter.chunk4k	host.wall	0
 write.quarter.chunk4k	host.write_bytes	8519680
-write.quarter.chunk4k	instructions	5131217
+write.quarter.chunk4k	instructions	5127025
 write.quarter.chunk4k	jit.calls	0
 write.quarter.chunk4k	jit.compiled	0
 write.quarter.chunk4k	jit.deduped	0
@@ -3909,7 +3909,7 @@ write.quarter.whole	host.sound_bytes	0
 write.quarter.whole	host.submit	1
 write.quarter.whole	host.wall	0
 write.quarter.whole	host.write_bytes	262144
-write.quarter.whole	instructions	5293732
+write.quarter.whole	instructions	5289527
 write.quarter.whole	jit.calls	0
 write.quarter.whole	jit.compiled	0
 write.quarter.whole	jit.deduped	0
@@ -4009,7 +4009,7 @@ writeloop.1x.optimizing	host.sound_bytes	0
 writeloop.1x.optimizing	host.submit	64
 writeloop.1x.optimizing	host.wall	0
 writeloop.1x.optimizing	host.write_bytes	1024
-writeloop.1x.optimizing	instructions	10985306
+writeloop.1x.optimizing	instructions	10980553
 writeloop.1x.optimizing	jit.calls	223
 writeloop.1x.optimizing	jit.compiled	1168
 writeloop.1x.optimizing	jit.deduped	0
@@ -4109,7 +4109,7 @@ writeloop.2x.optimizing	host.sound_bytes	0
 writeloop.2x.optimizing	host.submit	128
 writeloop.2x.optimizing	host.wall	0
 writeloop.2x.optimizing	host.write_bytes	2048
-writeloop.2x.optimizing	instructions	15295210
+writeloop.2x.optimizing	instructions	15289881
 writeloop.2x.optimizing	jit.calls	479
 writeloop.2x.optimizing	jit.compiled	2512
 writeloop.2x.optimizing	jit.deduped	0

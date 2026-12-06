@@ -8,6 +8,7 @@ pub mod api;
 pub(crate) mod attrs;
 pub mod device;
 mod draw;
+pub(crate) use draw::erase_background;
 pub mod font;
 pub mod object;
 pub mod palette;

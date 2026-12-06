@@ -1,7 +1,7 @@
 //! ウィンドウのメニューを替える関数: SetMenu・DrawMenuBar (NScripter はメニューつきで作ったウィンドウの WM_CREATE で
 //! 項目の印を変えた後に SetMenu(ウィンドウ, 同じメニュー) を呼ぶ)。
 //!
-//! Windows 実機 (guest/setmenu.golden・setmenuerr.golden、隠れた NScripter の様式のウィンドウ) で測った規則:
+//! Windows 実機 (guest/setmenu.golden・setmenuerr.golden・menuicon.golden・killmenu.golden、隠れた NScripter の様式のウィンドウ) で測った規則:
 //! - どちらも枠を変える SetWindowPos (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED) と同じに、
 //!   WM_WINDOWPOSCHANGING (位置と大きさは 0)、WM_NCCALCSIZE (wParam 1、今のウィンドウの長方形)、WM_WINDOWPOSCHANGED
 //!   (今の位置と大きさ、旗に SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE も
@@ -9,16 +9,21 @@
 //!   メニューつきのウィンドウの WM_NCCALCSIZE の既定の処理は WM_UAHINITMENU を送り、まだ計っていないメニューなら
 //!   項目ごとの WM_UAHMEASUREMENUITEM も送る ([`super::menu::calc_size`])。
 //! - SetMenu はメニューを替えて TRUE。外したメニューは壊さない。メニューでないハンドルは何も送らずに FALSE と
-//!   ERROR_INVALID_MENU_HANDLE。プロセスで最初の SetMenu と、計っていない最上段の項目のあるメニュー (新しいメニューや、
-//!   SetMenuItemInfoA で最上段の項目を変えたメニュー) を並べる SetMenu・DrawMenuBar は最後のエラーを 0 にし、他は
-//!   変えない。どちらも TRUE。
+//!   ERROR_INVALID_MENU_HANDLE。DrawMenuBar は TRUE。
+//! - 最後のエラー (guest/menuicon.golden の手続きに入ったときのエラー): プロセスで最初に枠を変える SetMenu・DrawMenuBar は
+//!   WM_WINDOWPOSCHANGED の後、WM_UAHINITMENU の前に 0 にする。WM_UAHMEASUREMENUITEM の既定の処理も 0 にする (計って
+//!   いない最上段の項目のあるメニューを並べるとき)。他は変えない。
+//! - ウィンドウで最初に枠を変える SetMenu・DrawMenuBar は、最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に
+//!   送る (guest/menuicon.golden・killmenu.golden)。
+//! - WM_UAHINITMENU の UAHMENU の旗は、メニューの今の旗 ([`super::menu::Bar`])。
 //!
 //! 測っていない使い方 (無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子の
-//! ウィンドウなど)、プロセスで SetMenu より前の DrawMenuBar) は `Unsupported`。
+//! ウィンドウなど)) は `Unsupported`。
 
 use super::Hwnd;
 use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::menu::{INIT_RESULT, WM_UAHINITMENU, WindowMenu};
+use super::defproc::{ICON_BIG, ICON_SMALL, ICON_SMALL2, WM_GETICON};
 use super::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -60,16 +65,19 @@ fn framable(win: &Windows, api: &'static str, at: At, hwnd: u32) -> Result<(), E
     Ok(())
 }
 
-/// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を始める。
+/// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU、
+/// ウィンドウで最初なら WM_GETICON) を始める。
 ///
 /// # 契約
 /// - 前: [`framable`] が通ったウィンドウ
 /// - 拒む: 列を処理できなければ `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を始める。送り終えたら `done` @test(sake::setmenu setmenu::the_default_host_matches_windows)
+/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を始める。プロセスで最初に枠を変えるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウで最初に枠を変えるなら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
 /// - 変える: env, win
-/// - 失敗: 変えうる env, win — 移す先を覚えた後で列を始める途中で止まる
-fn frame_changed(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, done: Done) -> Result<Reply, End> {
-    let window = win.user.window(hwnd.0).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
+/// - 失敗: 変えうる env, win — 移す先と枠を変えた印を覚えた後で列を始める途中で止まる
+fn frame_changed(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+    let process_first = !core::mem::replace(&mut win.user.menus.framed_once, true);
+    let window = win.user.windows.get_mut(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
+    let window_first = !core::mem::replace(&mut window.frame_changed, true);
     let (rect, client, menu) = (window.window, window.client, window.menu.is_some());
     win.user.placing.insert(hwnd, rect);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
@@ -78,51 +86,46 @@ fn frame_changed(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, done:
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: 0, flags: SWP_CALC }, Check::Framed(hwnd)),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, flags: SWP_FRAME | SWP_NOREDRAW }, Check::Nothing),
     ];
+    if process_first {
+        steps.push(Step::Succeed);
+    }
     if menu {
         steps.push(send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(hwnd), Check::Equals(INIT_RESULT)));
     }
-    seq::run(win, env, at.thread, steps, done)
+    if window_first {
+        steps.extend([ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(hwnd, WM_GETICON, kind, 0))));
+    }
+    seq::run(win, env, at.thread, steps, Done::Value(value))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`framable`] の拒むウィンドウ、kome の失敗なら `End`
-/// - 後: メニューでないハンドルは何も送らずに ERROR_INVALID_MENU_HANDLE で FALSE。他はウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える列を始めて TRUE。プロセスで最初の SetMenu と、計っていない最上段の項目のあるメニューを付けるときは最後のエラーを 0 にする @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::setmenuerr setmenuerr::the_default_host_matches_windows)
+/// - 後: メニューでないハンドルは何も送らずに ERROR_INVALID_MENU_HANDLE で FALSE。他はウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::setmenuerr setmenuerr::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — メニューを替えた後で列を始める途中で止まる
 /// - 順序: メニューを替えてから列を始める (WM_NCCALCSIZE は新しいメニューで並べる)
 fn set_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SetMenu";
     framable(win, API, at, hwnd)?;
-    let fresh = match menu {
-        0 => false,
-        handle => match win.user.menus.unmeasured(handle) {
-            Some(fresh) => fresh,
-            None => return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE),
-        },
-    };
-    let first = !win.user.menus.set_once;
-    win.user.menus.set_once = true;
+    if menu != 0 && win.user.menus.get(menu).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
+    }
     let handle = Hwnd(hwnd);
     if let Some(window) = win.user.windows.get_mut(&handle) {
         window.menu = (menu != 0).then(|| WindowMenu { handle: menu, items: Vec::new() });
     }
-    let done = if first || fresh { Done::Succeeded(TRUE) } else { Done::Value(TRUE) };
-    frame_changed(win, env, at, handle, done)
+    frame_changed(win, env, at, handle, TRUE)
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: [`framable`] の拒むウィンドウ、プロセスで SetMenu より前の呼び出しなら `End`
-/// - 後: 枠を変える列を始めて TRUE。計っていない最上段の項目があれば最後のエラーを 0 にし、無ければ変えない @test(sake::setmenu setmenu::the_default_host_matches_windows)
+/// - 拒む: [`framable`] の拒むウィンドウなら `End`
+/// - 後: 枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::killmenu killmenu::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 列を始める途中で止まる
 fn draw_menu_bar(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "DrawMenuBar";
     framable(win, API, at, hwnd)?;
-    if !win.user.menus.set_once {
-        return Err(unsupported(API, "プロセスで SetMenu より前の DrawMenuBar"));
-    }
-    let fresh = win.user.window(hwnd).and_then(|window| window.menu.as_ref()).and_then(|menu| win.user.menus.unmeasured(menu.handle)).unwrap_or(false);
-    frame_changed(win, env, at, Hwnd(hwnd), if fresh { Done::Succeeded(TRUE) } else { Done::Value(TRUE) })
+    frame_changed(win, env, at, Hwnd(hwnd), TRUE)
 }

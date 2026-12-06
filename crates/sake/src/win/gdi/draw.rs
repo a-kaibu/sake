@@ -634,6 +634,27 @@ pub(super) fn gdi_flush(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -
     Ok(Reply::Return(TRUE))
 }
 
+/// DefWindowProcA の WM_ERASEBKGND: クラスのブラシ `brush` で、DC `dc` のクライアントの全体 (`width` × `height`、論理の
+/// 座標の左上から) を塗る (PATCOPY。FillRect と同じ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、システムの色の番号かブラシでないハンドル、`fill` の拒むものは `End`
+/// - 後: クライアントの全体を装置の座標にし、DC の切り抜きの内をブラシで PATCOPY する @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `fill` に従う
+pub(crate) fn erase_background(win: &mut Windows, env: &mut Env<'_>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {
+    const API: &str = "DefWindowProcA";
+    let target = target(win, API, dc)?;
+    if brush <= SYSTEM_COLORS {
+        return Err(unsupported(API, "システムの色の番号のクラスのブラシ"));
+    }
+    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないクラスのブラシ"))?;
+    let (x0, y0) = target.dc.device(0, 0);
+    let (x1, y1) = target.dc.device(width, height);
+    fill(win, env, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)
+}
+
 /// user32 の FillRect: 選んでいないブラシで論理の矩形を塗る (PATCOPY)。
 ///
 /// # 契約

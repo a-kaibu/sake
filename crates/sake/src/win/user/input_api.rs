@@ -5,7 +5,10 @@
 //! WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED を送り、
 //! 0 を返す。見えるウィンドウへの SW_SHOW は何も送らず 0x18 を返す。
 
-use super::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver};
+use super::api::{WM_MOVE, WM_SIZE};
+use super::defproc::SIZE_RESTORED;
+use super::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
+use super::menu::{INIT_RESULT, WM_UAHINITMENU};
 use super::keys::{VK_PACKET, us_char};
 use super::msg::{post, read_msg};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
@@ -16,10 +19,11 @@ use crate::win::api::{At, FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, access_violation, state};
 
-/// SW_HIDE・SW_SHOWNORMAL・SW_SHOW。
+/// SW_HIDE・SW_SHOWNORMAL・SW_SHOW・SW_SHOWDEFAULT。
 const SW_HIDE: u32 = 0;
 const SW_SHOWNORMAL: u32 = 1;
 const SW_SHOW: u32 = 5;
+const SW_SHOWDEFAULT: u32 = 10;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
 const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
@@ -99,8 +103,8 @@ pub(super) fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api:
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 呼んだスレッドのウィンドウでない、枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
-/// - 後: 隠れたウィンドウへの SW_HIDE は何も送らず FALSE。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
+/// - 拒む: 呼んだスレッドのウィンドウでない、[`show_framed`] の拒む枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
+/// - 後: 隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 前の活性を外した後で列を始める途中で止まる
 /// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る
@@ -112,7 +116,7 @@ pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, c
         return Ok(Reply::Return(FALSE));
     }
     if window.window != window.client {
-        return Err(unsupported(API, "枠つきのウィンドウを見せる"));
+        return show_framed(win, env, at, Hwnd(hwnd), command);
     }
     let (visible, rect) = (window.visible, window.window);
     match (visible, command) {
@@ -143,6 +147,69 @@ pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, c
         Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), pos(size, SWP_SHOWN)),
         Step::Effect(Effect::Arranged),
+    ];
+    seq::run(win, env, at.thread, steps, Done::Value(0))
+}
+
+/// 枠とメニューの行のある隠れた重なるウィンドウを SW_SHOWDEFAULT で見せる (NScripter の WinMain)。Windows 実機
+/// (guest/showframed.golden、他のアプリが前面) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING
+/// (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・
+/// フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、WM_UAHINITMENU、まだ送っていない WM_SIZE と WM_MOVE。
+/// Z 順の後ろの窓はどれも他のアプリのウィンドウ。見せた後で DWM の WM_DWMNCRENDERINGCHANGED (1) が投函される。
+/// ウィンドウは前面のアプリのウィンドウの後ろに出るので、カーソルの下のウィンドウは変わらず、マウスのメッセージは
+/// 作らない (Windows 実機: 画面の中央のカーソルがウィンドウの長方形の内でも WM_SETCURSOR・WM_MOUSEMOVE が来ない)。
+///
+/// # 契約
+/// - 前: `hwnd` は呼んだスレッドの枠つきのウィンドウ @caller
+/// - 拒む: SW_SHOWDEFAULT の他、見えるウィンドウ、メニューの行の無いウィンドウ、WM_SIZE と WM_MOVE を送った後のウィンドウ、他のアプリが前面でないか活性のウィンドウがあるとき、kome の失敗なら `End`
+/// - 後: WM_DWMNCRENDERINGCHANGED を投函し、上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 投函するか WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
+fn show_framed(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, command: u32) -> Result<Reply, End> {
+    const API: &str = "ShowWindow";
+    if command != SW_SHOWDEFAULT {
+        return Err(unsupported(API, "枠つきのウィンドウへの SW_SHOWDEFAULT の他の表示の指定"));
+    }
+    let window = win.user.window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
+    if window.visible {
+        return Err(unsupported(API, "見える枠つきのウィンドウを見せる"));
+    }
+    if window.menu.is_none() {
+        return Err(unsupported(API, "メニューの行の無い枠つきのウィンドウを見せる"));
+    }
+    if !window.size_pending {
+        return Err(unsupported(API, "WM_SIZE と WM_MOVE を送った後の枠つきのウィンドウを見せる"));
+    }
+    if !win.user.desktop.focused || win.user.desktop.active.is_some() {
+        return Err(unsupported(API, "他のアプリが前面でないか活性のウィンドウがあるときに枠つきのウィンドウを見せる"));
+    }
+    let client = window.client;
+    let (width, height) = client.size();
+    let time = super::millis(env.kernel.now());
+    let pt = win.user.desktop.cursor;
+    post(win, env, at.thread, Message { hwnd: handle.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
+    if let Some(window) = win.user.windows.get_mut(&handle) {
+        window.size_pending = false;
+    }
+    let pos = |flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags });
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let steps = vec![
+        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
+        Step::Succeed,
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(SWP_SHOW), Check::Nothing),
+        Step::Effect(Effect::Show(handle)),
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(input::SWP_ZORDER), Check::Nothing),
+        Step::Effect(Effect::ActivateBehind(handle)),
+        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
+        send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
+        send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
+        Step::FocusIfNone(handle),
+        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing),
+        send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT)),
+        Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))),
+        Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
     ];
     seq::run(win, env, at.thread, steps, Done::Value(0))
 }

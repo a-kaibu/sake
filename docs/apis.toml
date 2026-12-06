@@ -424,8 +424,10 @@ verified = ["window.golden: unregister"]
 module = "user32"
 name = "CreateWindowExA"
 args = 12
-contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。WS_CLIPSIBLINGS と題名の欄・システムメニュー・最小化のボタンのあるものは様式をそのままに拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は送らない) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。"
+contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。WS_CLIPSIBLINGS と題名の欄・システムメニュー・最小化のボタンのあるものは様式をそのままに拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は送らない) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスの重なるウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。"
 unsupported = [
+    "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し",
+    "測っていないクラスのアイコン",
     "隠れたポップアップ以外の様式",
     "題名の欄・システムメニュー・最小化のボタン以外の様式の重なるウィンドウ",
     "拡張の様式",
@@ -440,15 +442,15 @@ unsupported = [
     "WM_NCCREATE か WM_CREATE が作成を拒む",
     "256 バイトを超える名前",
 ]
-verified = ["window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app"]
+verified = ["window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)"]
 
 [[api]]
 module = "user32"
 name = "DestroyWindow"
 args = 1
-contract = "手続きへ 0x0090 (WM_UAHDESTROYWINDOW) を送り、見えるウィンドウなら隠して (WM_WINDOWPOSCHANGING・WM_WINDOWPOSCHANGED、SWP_HIDEWINDOW)、活性なら非活性にし (WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージと入力を消して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。"
+contract = "最後のエラーを 0 にして手続きへ 0x0090 (WM_UAHDESTROYWINDOW) を送り、見えるウィンドウなら隠して (WM_WINDOWPOSCHANGING・WM_WINDOWPOSCHANGED、SWP_HIDEWINDOW)、活性なら非活性にし (前面なら WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT、前面の後ろなら WM_IME_SETCONTEXT だけ)、WM_DESTROY、WM_NCDESTROY の順に送り、ウィンドウとそのタイマと投函したメッセージと入力を消して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、別のスレッドのウィンドウは ERROR_ACCESS_DENIED で FALSE。"
 unsupported = ["作成か破棄の途中のウィンドウの破棄", "他に見えるウィンドウがあるときの活性のウィンドウの破棄"]
-verified = ["window.golden: (destroy: begin から destroy: end まで)", "input.golden: destroy"]
+verified = ["window.golden: (destroy: begin から destroy: end まで)", "input.golden: destroy", "createerr.golden: (destroy の全ての行)", "showframed.golden: destroy"]
 
 [[api]]
 module = "user32"
@@ -462,18 +464,28 @@ verified = ["window.golden: iswindow"]
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+contract = "WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシで塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
     "2 バイト文字を含む題名の切り詰め",
     "ICON_BIG の他か NULL のアイコンの WM_SETICON",
-    "大きいアイコンから作る ICON_SMALL2 の WM_GETICON",
+    "WM_SETICON で替えた大きいアイコンから作る ICON_SMALL2 の WM_GETICON",
+    "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON",
     "上に挙げていない WM_USER より下のメッセージ",
     "資源の番号の題名",
     "256 バイトを超える名前",
     "作成か破棄の途中のウィンドウの破棄",
     "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED",
     "活性でないウィンドウの活性化の WM_ACTIVATE",
-    "クラスのブラシで背景を消す WM_ERASEBKGND",
+    "システムの色の番号のクラスのブラシ",
+    "ブラシでないクラスのブラシ",
+    "メニューの行のある隠れたウィンドウの WM_NCACTIVATE",
+    "メニューの行のあるウィンドウの一部の WM_NCPAINT",
+    "メニューの行のある活性でないウィンドウの WM_NCPAINT",
+    "メニューの行の無いウィンドウを描く",
+    "壊したメニューの行を描く",
+    "並べていないメニューの行を描く",
+    "印のある最上段の項目を描く",
+    "範囲の外の項目を描く",
     "クラスのカーソルを使う WM_SETCURSOR",
     "枠の上の WM_NCHITTEST",
     "wParam が 0 と 1 でない WM_NCCALCSIZE",
@@ -579,11 +591,15 @@ verified = ["window.golden: timer.kill, timer.kill.again, timer.kill.again.error
 module = "user32"
 name = "ShowWindow"
 args = 2
-contract = "隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。"
+contract = "隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。"
 unsupported = [
     "無いウィンドウ",
     "別のスレッドのウィンドウ",
-    "枠つきのウィンドウを見せる",
+    "枠つきのウィンドウへの SW_SHOWDEFAULT の他の表示の指定",
+    "見える枠つきのウィンドウを見せる",
+    "メニューの行の無い枠つきのウィンドウを見せる",
+    "WM_SIZE と WM_MOVE を送った後の枠つきのウィンドウを見せる",
+    "他のアプリが前面でないか活性のウィンドウがあるときに枠つきのウィンドウを見せる",
     "見えるウィンドウへの SW_SHOWNORMAL",
     "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定",
     "他のアプリが前面のときにウィンドウを見せる",
@@ -593,7 +609,7 @@ unsupported = [
     "非活性化を拒む WM_NCACTIVATE",
     "別のウィンドウからのフォーカスの移動",
 ]
-verified = ["input.golden: show, show.again", "sdlwindow.golden: hide"]
+verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects"]
 
 [[api]]
 module = "user32"
@@ -2246,8 +2262,8 @@ verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.aga
 module = "user32"
 name = "AdjustWindowRectEx"
 args = 4
-contract = "長方形を様式の枠だけ広げて TRUE (最後のエラーは変えない)。題名の欄か太い枠なら四辺に SM_CXFRAME + SM_CXPADDEDBORDER (8)、他は 0。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
-unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所"]
+contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。題名の欄か太い枠なら四辺に SM_CXFRAME + SM_CXPADDEDBORDER (8)、他は 0。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
+unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
 verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
 
 [[api]]
@@ -2255,7 +2271,7 @@ module = "user32"
 name = "AdjustWindowRect"
 args = 3
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
-unsupported = ["測っていない様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所"]
+unsupported = ["測っていない様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
 verified = ["frame.golden: adjust.short"]
 
 [[api]]
@@ -3005,9 +3021,9 @@ verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items"]
 module = "user32"
 name = "DeleteMenu"
 args = 3
-contract = "MF_BYCOMMAND で ID の項目を消して TRUE、無ければ FALSE。最後のエラーは変えない。"
-unsupported = ["MF_BYCOMMAND の他の旗", "区切りの ID", "16 ビットを超える ID", "実機で測っていない無いメニュー"]
-verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete.move.again, sysmenu.after"]
+contract = "MF_BYCOMMAND で ID の項目を消して TRUE、無ければ FALSE。MF_BYPOSITION はその位置の項目を消し (サブメニューなら壊し) て TRUE、範囲の外か負の位置は FALSE。どちらも最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。消したメニューを付けたウィンドウはメニューの行を並べ直すまで項目の長方形を持たない。MF_BYPOSITION のメニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
+unsupported = ["MF_BYCOMMAND と MF_BYPOSITION の他の旗", "区切りの ID", "16 ビットを超える ID", "実機で測っていない無いメニュー"]
+verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete.move.again, sysmenu.after", "killmenu.golden: pos.popup7, pos.popup7.menu.count, pos.popup7.sub.count, pos.popup7.nested.count, pos.popup2, pos.popup2.menu.count, pos.popup2.sub.count, pos.command, pos.command.menu.count, pos.out, pos.negative, pos.out.menu.count, command.nested, command.missing, bad"]
 
 [[api]]
 module = "user32"
@@ -3021,7 +3037,7 @@ verified = ["menustate.golden: state.checked, state.plain, state.nested, state.t
 module = "user32"
 name = "SetMenu"
 args = 2
-contract = "ウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える SetWindowPos と同じに WM_WINDOWPOSCHANGING (0 の位置と大きさ、SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)、WM_NCCALCSIZE (wParam 1、今の長方形。メニューがあれば既定の処理が WM_UAHINITMENU と計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM を送る)、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE も。変われば既定の処理が WM_MOVE と WM_SIZE を送る) を送り、メニューがあれば最後に WM_UAHINITMENU を送って TRUE。プロセスで最初の SetMenu と、計っていない最上段の項目のあるメニューを付けるときは最後のエラーを 0 にし、他は変えない。メニューでないハンドルは何も送らずに FALSE と ERROR_INVALID_MENU_HANDLE。WM_CREATE の中で呼んでも、CreateWindowExA は後で WM_SIZE と WM_MOVE を送らない。"
+contract = "ウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える SetWindowPos と同じに WM_WINDOWPOSCHANGING (0 の位置と大きさ、SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)、WM_NCCALCSIZE (wParam 1、今の長方形。メニューがあれば既定の処理が WM_UAHINITMENU と計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM を送る)、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE も。変われば既定の処理が WM_MOVE と WM_SIZE を送る) を送り、メニューがあれば最後に WM_UAHINITMENU を送って TRUE。プロセスで最初の SetMenu と、計っていない最上段の項目のあるメニューを付けるときは最後のエラーを 0 にし、他は変えない。メニューでないハンドルは何も送らずに FALSE と ERROR_INVALID_MENU_HANDLE。ウィンドウで最初の枠の変化 (DrawMenuBar と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。WM_CREATE の中で呼んでも、CreateWindowExA は後で WM_SIZE と WM_MOVE を送らない。"
 unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "見えるウィンドウ"]
 verified = ["setmenu.golden: create.same result, create.rects window, same result, same.rects window, other result, other.rects window, other.old_count, null result, null.rects window, null.old_count, bad result, bad.rects window, attach result, attach.rects window, destroyed.created", "setmenuerr.golden: w1.first, w1.again, w2.create.same, w2.after, w1.null, w1.fresh, w1.fresh.again, w1.back, w3.fresh, w3.null, w3.null.again, w1.nested.same, w1.top.same"]
 
@@ -3029,16 +3045,16 @@ verified = ["setmenu.golden: create.same result, create.rects window, same resul
 module = "user32"
 name = "DrawMenuBar"
 args = 1
-contract = "SetMenu と同じ枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を送って TRUE。計っていない最上段の項目があれば最後のエラーを 0 にし、無ければ変えない。メニューの無いウィンドウにも同じ列を送る。"
-unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "見えるウィンドウ", "プロセスで SetMenu より前の DrawMenuBar"]
-verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw"]
+contract = "SetMenu と同じ枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を送って TRUE。計っていない最上段の項目があるか、プロセスで最初の枠の変化なら最後のエラーを 0 にし、他は変えない。メニューの無いウィンドウにも同じ列を送る。ウィンドウで最初の枠の変化 (SetMenu と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。"
+unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "見えるウィンドウ"]
+verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw", "killmenu.golden: draw, rect.item, draw.again, draw.nested, draw.top, draw.missing", "menuicon.golden: w1.first, w1.again, w2.first, w3.first, w3.again, w1.measure, w1.deleted, w5.fresh, w5.null, w5.back"]
 
 [[api]]
 module = "user32"
 name = "SetMenuItemInfoA"
 args = 4
-contract = "MF_BYCOMMAND で位置の順にサブメニューの中を先に探した番号の項目の印を、MIIM_STATE の fState の MFS_CHECKED にして TRUE。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、無い番号は ERROR_MENU_ITEM_NOT_FOUND、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE (印は変えない)。"
-unsupported = ["位置で変える SetMenuItemInfoA", "16 ビットを超える番号", "読めない MENUITEMINFOA", "大きさの誤りとメニューでないハンドルの組", "MIIM_STATE の他の欄", "MFS_CHECKED の他の状態"]
+contract = "MF_BYCOMMAND で位置の順にサブメニューの中を先に探した番号の項目の、MF_BYPOSITION でその位置の項目の印を、MIIM_STATE の fState の MFS_CHECKED にして TRUE。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、無い番号は ERROR_MENU_ITEM_NOT_FOUND、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE (印は変えない)。"
+unsupported = ["範囲の外の位置", "16 ビットを超える番号", "読めない MENUITEMINFOA", "大きさの誤りとメニューでないハンドルの組", "MIIM_STATE の他の欄", "MFS_CHECKED の他の状態"]
 verified = ["menustate.golden: set.check, set.again, set.clear, set.clear_plain, set.nested, set.nested_check, set.top, set.missing, set.bad, size.48, size.0, size.43, size.49, size.100, dup.check, window.nested, window.top"]
 
 [[api]]

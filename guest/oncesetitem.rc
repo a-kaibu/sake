@@ -1,0 +1,55 @@
+// guest/oncesetitem.c の資源: NScripter の体験版の IDR_MENU と同じ形のメニュー (guest/killmenu.rc と同じ)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+IDR_MENU MENU
+BEGIN
+    POPUP "画面"
+    BEGIN
+        MENUITEM "フルスクリーン", 40002
+        MENUITEM "ウィンドウ", 40003, CHECKED
+    END
+    POPUP "フォント"
+    BEGIN
+        MENUITEM "デフォルト", 40004
+    END
+    POPUP "表示形式"
+    BEGIN
+        MENUITEM "デフォルト", 40008, CHECKED
+        MENUITEM "一ページごと", 40007
+    END
+    POPUP "文字速度"
+    BEGIN
+        MENUITEM "低速", 40014
+        MENUITEM "普通", 40015, CHECKED
+        MENUITEM "高速", 40016
+    END
+    POPUP "ボリューム"
+    BEGIN
+        MENUITEM "オン", 40017, CHECKED
+        MENUITEM "オフ", 40018
+        MENUITEM "ボリューム", 40024
+    END
+    MENUITEM "選択肢まで進む", 40006
+    MENUITEM "オートモード", 40019
+    POPUP "CD-DA"
+    BEGIN
+        MENUITEM "演奏ドライブ選択", 40020
+        POPUP "CD-DA再生"
+        BEGIN
+            MENUITEM "オン", 40021, CHECKED
+            MENUITEM "オフ", 40022
+        END
+    END
+    MENUITEM "バージョン情報", 40005
+    MENUITEM "終了", 40001
+END
+
+SAKEBAR MENU
+BEGIN
+    MENUITEM "A", 101
+    POPUP "B"
+    BEGIN
+        MENUITEM "C", 102
+    END
+END

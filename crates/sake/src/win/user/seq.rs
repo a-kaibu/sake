@@ -103,6 +103,15 @@ pub enum Param {
     /// 送るときのウィンドウのメニューと、送る間だけのウィンドウの DC の WM_UAHINITMENU の中身 (枠を変えた後に
     /// 送るもの。guest/setmenu.golden)。
     MenuInit(Hwnd),
+    /// 送るときのウィンドウのメニューと、送る間だけのウィンドウの DC の WM_UAHDRAWMENU の中身 ([`super::menu::draw_menu_bytes`])。
+    MenuDraw(Hwnd),
+    /// 送る間だけのウィンドウの DC で描く、メニューの行の項目の WM_UAHDRAWMENUITEM の中身 ([`super::menu::draw_item_bytes`])。
+    MenuItem {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 最上段の項目の位置。
+        position: u32,
+    },
     /// 枠を変えた (SWP_FRAMECHANGED) 後の WM_WINDOWPOSCHANGED の WINDOWPOS: 送るときのウィンドウの位置と大きさと、
     /// `flags` に、`client` (枠を変える前のクライアントの長方形) から位置も大きさも変わらなければ SWP_NOCLIENTSIZE と
     /// SWP_NOCLIENTMOVE を足したもの。片方だけ変われば扱わない。手続きが中身を変えたら扱わない。
@@ -184,6 +193,13 @@ pub enum Effect {
     Arranged,
     /// 更新の領域を空にする (描き直しを済ませた)。
     Validate(Hwnd),
+    /// メニューの行を、非活性の色で (`inactive`) か活性の色で描いたことにする (UAHMENU の旗)。
+    BarDrawn {
+        /// メニュー。
+        menu: u32,
+        /// 非活性の色で描くか。
+        inactive: bool,
+    },
 }
 
 /// 列の段。
@@ -198,8 +214,13 @@ pub enum Step {
     FocusIfNone(Hwnd),
     /// そのスレッドのフォーカスを外す。
     Unfocus,
+    /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機
+    /// guest/showframed.golden: 前面でない活性のウィンドウを壊すとき)。
+    DropFocus,
     /// 状態を変える。
     Effect(Effect),
+    /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
+    Succeed,
 }
 
 /// 送り終えたときの続き。
@@ -220,8 +241,6 @@ pub enum Done {
     BeginPaint(super::paint::Painting),
     /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。
     MenuBar(super::menu::Placing),
-    /// 最後のエラーを ERROR_SUCCESS にして、この値を関数の結果にする。
-    Succeeded(u32),
 }
 
 /// 送ったメッセージの、戻りで確かめること。
@@ -334,7 +353,7 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 送っている列が無い、または段を処理できなければ `End`
-/// - 後: 送る段で手続きを呼ぶ答えを返す。尽きたら列を降ろして続きへ進む。焦点や効果の段はその場で処理し、生まれた段を先頭へ戻す
+/// - 後: 送る段で手続きを呼ぶ答えを返す。尽きたら列を降ろして続きへ進む。焦点・効果・最後のエラーの段はその場で処理し、生まれた段を先頭へ戻す
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 段を取り出した後で止まる
 /// - 順序: 生まれた段は残りの段の前に、生まれた順に置く
@@ -360,8 +379,13 @@ fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply,
                 if active && none { focus(win, env, thread, hwnd)? } else { Vec::new() }
             }
             Step::Unfocus => unfocus(win, thread),
+            Step::DropFocus => drop_focus(win, thread),
             Step::Effect(effect) => {
                 input::apply(win, env, effect)?;
+                Vec::new()
+            }
+            Step::Succeed => {
+                win.set_last_error(env, thread, crate::win::error::WinError::SUCCESS)?;
                 Vec::new()
             }
         };
@@ -382,6 +406,19 @@ fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply,
 pub(super) fn window_bounds(win: &Windows, hwnd: Hwnd) -> Result<Area, End> {
     let (width, height) = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
     Ok(Area::at(0, 0, i64::from(width), i64::from(height)))
+}
+
+/// 送る間だけのウィンドウの DC (クライアントの全体に描ける。メニューの行のメッセージの UAHMENU の DC)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ウィンドウが無いか、DC を作れなければ `End`
+/// - 後: 新しいウィンドウの DC (送り終えたら消す) @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+fn send_dc(win: &mut Windows, hwnd: Hwnd) -> Result<Hgdi, End> {
+    let bounds = window_bounds(win, hwnd)?;
+    win.gdi.window_dc(hwnd, Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
@@ -429,9 +466,20 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
             }
             Param::MenuInit(hwnd) => {
                 let menu = win.user.window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
-                let handle = win.gdi.window_dc(hwnd, Region::rect(window_bounds(win, hwnd)?)).ok_or(End::Limit(kome::Resource::Objects))?;
+                let flags = win.user.menus.get(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
+                let handle = send_dc(win, hwnd)?;
                 dc = Some(handle);
-                Arg::Block(super::menu::Measure::Init { menu, dc: handle }.bytes().0)
+                Arg::Block(super::menu::Measure::Init { menu, dc: handle, flags }.bytes().0)
+            }
+            Param::MenuDraw(hwnd) => {
+                let handle = send_dc(win, hwnd)?;
+                dc = Some(handle);
+                Arg::Block(super::menu::draw_menu_bytes(win, hwnd, handle)?)
+            }
+            Param::MenuItem { hwnd, position } => {
+                let handle = send_dc(win, hwnd)?;
+                dc = Some(handle);
+                Arg::Block(super::menu::draw_item_bytes(win, hwnd, position, handle)?)
             }
             Param::Framed { hwnd, client, flags } => {
                 let window = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
@@ -517,12 +565,23 @@ fn unfocus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
     vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, 0, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
 }
 
+/// フォーカスを WM_KILLFOCUS を送らずに外す段。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: フォーカスがあれば外し、WM_IME_SETCONTEXT (0、ISC_SHOWUIALL) の段。無ければ何もしない @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 変える: win
+fn drop_focus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
+    let Some(hwnd) = win.user.queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
+    vec![Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
+}
+
 /// 列を送り終えた。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 続きを処理できなければ `End`
-/// - 後: 列の続き (値を返す、最後のエラーを 0 にして値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く) の答え
+/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く) の答え
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 続きの途中で止まる
 fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, done: Done) -> Result<Reply, End> {
@@ -532,6 +591,5 @@ fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, done: Done) ->
         Done::Destroy { hwnd, done } => super::api::destroy_hidden(win, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(win, env, painting),
         Done::MenuBar(placing) => super::menu::placed(win, env, placing),
-        Done::Succeeded(value) => win.fail(env, thread, crate::win::error::WinError::SUCCESS, value),
     }
 }

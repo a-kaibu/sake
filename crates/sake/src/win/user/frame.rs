@@ -83,18 +83,45 @@ pub struct MetricsOnce {
     sized: Once,
 }
 
-/// プロセスで最初の GetSystemMetrics の前に呼んでも、それが最後のエラーを 0 にすることを測った user32 の関数
-/// (guest/metricfirst.c の前置き。吉里吉里2 と同じ)。
-const MEASURED_PREFIX: [&str; 2] = ["GetKeyboardType", "LoadStringA"];
+/// プロセスで最初の GetSystemMetrics (と準備を共にする [`CALLED_SHARING`]) の前に呼んでも、それが最後のエラーを 0 に
+/// することを測った user32 の関数 (guest/metricfirst.c の前置き (吉里吉里2 と同じ) と、guest/createerr.c・oncemenu.c・
+/// onceinfo.c・oncemisc.c・oncesetitem.c・onceinput.c・oncedraw.c・oncepeek.c・iconerr.c・iconfirst.c の CreateWindowExA・AdjustWindowRect の前置き)。
+const MEASURED_PREFIX: [&str; 20] = [
+    "GetKeyboardType",
+    "LoadStringA",
+    "RegisterClassA",
+    "LoadMenuA",
+    "LoadAcceleratorsA",
+    "GetMenuItemCount",
+    "GetSubMenu",
+    "GetMenuItemID",
+    "GetMenuState",
+    "RegisterWindowMessageA",
+    "LoadIconA",
+    "SetMenuItemInfoA",
+    "SendInput",
+    "GetDC",
+    "ReleaseDC",
+    "FillRect",
+    "LoadCursorA",
+    "EnumDisplayMonitors",
+    "SetCursorPos",
+    "PeekMessageA",
+];
 /// 最初の SM_CXSIZE か SPI_GETNONCLIENTMETRICS の前に呼んでも、それが最後のエラーを 0 にすることを測った user32 の関数
 /// (guest/spi.c の前置きと、guest/spikrkr.c の吉里吉里2 と同じ順の LoadCursorA・GetKeyboardLayout・EnumDisplayMonitors)。
 const SIZED_PREFIX: [&str; 8] = ["GetKeyboardType", "LoadStringA", "GetDC", "ReleaseDC", "LoadIconA", "LoadCursorA", "GetKeyboardLayout", "EnumDisplayMonitors"];
+/// プロセスで最初の GetSystemMetrics と同じ準備を、まだなら済ませて最後のエラーを 0 にする関数 (guest/onceadjust.c・
+/// onceadjustex.c・oncemetrics.c・oncepopup.c・createerr.c・frame.c: 先に呼んだ GetSystemMetrics・AdjustWindowRect・
+/// AdjustWindowRectEx かウィンドウの作成の後は 0 にせず、何も先に呼ばなければ 0 にする)。自分で [`MetricsOnce::first`]
+/// を呼ぶ。
+const CALLED_SHARING: [&str; 3] = ["AdjustWindowRect", "AdjustWindowRectEx", "CreateWindowExA"];
 /// 一度だけの準備を共にする関数 (guest/spifirst.c: SystemParametersInfoA の最初の呼び出しは GetSystemMetrics の最初の
 /// 呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最初の SM_CXSIZE と同じ準備)。
 const SHARING: [&str; 2] = ["GetSystemMetrics", "SystemParametersInfoA"];
-/// プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った番号 (guest/metrics.c の 0 と guest/metricfirst.c の
-/// SM_MIDEASTENABLED)。
-const FIRST_MEASURED: [i32; 2] = [0, 0x4A];
+/// プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った番号 (guest/metrics.c の 0、guest/oncemetrics.c の
+/// SM_CXSIZE と guest/metricfirst.c の SM_MIDEASTENABLED)。
+const FIRST_MEASURED: [i32; 3] = [0, 0x1E, 0x4A];
 
 /// 番号が、一度だけの準備 ([`ONCE_TRIGGERS`]) を共にするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,7 +155,7 @@ impl MetricsOnce {
         if SHARING.contains(&name) {
             return;
         }
-        if self.called == Once::Pending && !MEASURED_PREFIX.contains(&name) {
+        if self.called == Once::Pending && !MEASURED_PREFIX.contains(&name) && !CALLED_SHARING.contains(&name) {
             self.called = Once::Unknown;
         }
         if self.sized == Once::Pending && !SIZED_PREFIX.contains(&name) {
@@ -154,6 +181,25 @@ impl MetricsOnce {
     #[must_use]
     pub const fn sized(&self) -> Once {
         self.sized
+    }
+
+    /// プロセスで最初の GetSystemMetrics の準備を共にする関数 ([`CALLED_SHARING`]) の `api` が、まだなら準備を済ませる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 準備の状態が分からない (測っていない user32 の関数の後) なら `api` の `End`
+    /// - 後: まだなら `Done` にして真 (呼び手が最後のエラーを 0 にする)、済んでいれば偽 @test(sake::onceadjust onceadjust::the_default_host_matches_windows) @test(sake::oncemetrics oncemetrics::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(sake::onceadjust onceadjust::the_default_host_matches_windows)
+    pub fn first(&mut self, api: &'static str) -> Result<bool, End> {
+        match self.called {
+            Once::Pending => {
+                self.called = Once::Done;
+                Ok(true)
+            }
+            Once::Done => Ok(false),
+            Once::Unknown => Err(unsupported(api, "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し")),
+        }
     }
 
     /// 準備を済ませる (`sized` なら最初の SM_CXSIZE の準備も)。
@@ -368,23 +414,37 @@ pub(super) fn write_rect(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, re
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: [`insets`] の拒む様式なら `End`
-/// - 後: 長方形をその様式の枠だけ広げて TRUE (最後のエラーは変えない)。読み書きできなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
+/// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
+/// - 後: 長方形をその様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備がまだなら済ませて 0 にし、他は変えない。読み書きできなければ access violation @test(sake::onceadjustex onceadjustex::the_default_host_matches_windows)
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env, win.user — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 fn adjust_window_rect_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
-    let insets = insets("AdjustWindowRectEx", style, ex_style, menu != 0)?;
-    grow(win, env, at, rect, insets)
+    adjust("AdjustWindowRectEx", win, env, at, [rect, style, menu, ex_style])
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: [`insets`] の拒む様式なら `End`
-/// - 後: 拡張の様式を 0 にした AdjustWindowRectEx と同じ
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
+/// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
+/// - 後: 拡張の様式を 0 にした AdjustWindowRectEx と同じ。ただしプロセスで最初の GetSystemMetrics の準備がまだなら済ませて、最後のエラーを 0 にする @test(sake::onceadjust onceadjust::the_default_host_matches_windows)
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env, win.user — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 fn adjust_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu]: [u32; 3]) -> Result<Reply, End> {
-    let insets = insets("AdjustWindowRect", style, 0, menu != 0)?;
+    adjust("AdjustWindowRect", win, env, at, [rect, style, menu, 0])
+}
+
+/// AdjustWindowRect・AdjustWindowRectEx (`api`) の共通の処理。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
+/// - 後: プロセスで最初の GetSystemMetrics の準備がまだなら済ませて最後のエラーを 0 にし、長方形をその様式の枠だけ広げて TRUE。読み書きできなければ access violation @test(sake::onceadjust onceadjust::the_default_host_matches_windows)
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env, win.user — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
+fn adjust(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
+    let insets = insets(api, style, ex_style, menu != 0)?;
+    if win.user.metrics.first(api)? {
+        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    }
     grow(win, env, at, rect, insets)
 }
 

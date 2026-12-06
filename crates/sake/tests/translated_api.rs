@@ -538,4 +538,112 @@ mod translated_api {
     fn the_setmenuerr_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::SETMENUERR, sake_testkit::SETMENUERR_EXIT, sake_testkit::SETMENUERR_GOLDEN, CodePage::Western);
     }
+
+    /// メニューの項目を消す関数 (DeleteMenu) (1252 の設定)
+    #[test]
+    fn the_killmenu_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::KILLMENU, sake_testkit::KILLMENU_EXIT, sake_testkit::KILLMENU_GOLDEN, CodePage::Western);
+    }
+
+    /// 枠とメニューのあるウィンドウを見せる関数 (ShowWindow・UpdateWindow) (1252 の設定)
+    #[test]
+    fn the_showframed_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::SHOWFRAMED, sake_testkit::SHOWFRAMED_EXIT, sake_testkit::SHOWFRAMED_GOLDEN, CodePage::Western);
+    }
+
+    /// メニューの行を並べ直すときの WM_GETICON と最後のエラー (DrawMenuBar・SetMenu) (1252 の設定)
+    #[test]
+    fn the_menuicon_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::MENUICON, sake_testkit::MENUICON_EXIT, sake_testkit::MENUICON_GOLDEN, CodePage::Western);
+    }
+
+    /// 題名の欄のある重なるウィンドウを作る間に最後のエラーが 0 になる時 (CreateWindowExA) (1252 の設定)
+    #[test]
+    fn the_createerr_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::CREATEERR, sake_testkit::CREATEERR_EXIT, sake_testkit::CREATEERR_GOLDEN, CodePage::Western);
+    }
+
+    /// アイコンを持つクラスのウィンドウを作る間の最後のエラー (CreateWindowExA) (1252 の設定)
+    #[test]
+    fn the_iconerr_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ICONERR, sake_testkit::ICONERR_EXIT, sake_testkit::ICONERR_GOLDEN, CodePage::Western);
+    }
+
+    /// プロセスで最初の CreateWindowExA の最後のエラーの準備 (onceadjust) (1252 の設定)
+    #[test]
+    fn the_onceadjust_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEADJUST, sake_testkit::ONCEADJUST_EXIT, sake_testkit::ONCEADJUST_GOLDEN, CodePage::Western);
+    }
+
+    /// プロセスで最初の CreateWindowExA の最後のエラーの準備 (oncemetrics) (1252 の設定)
+    #[test]
+    fn the_oncemetrics_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEMETRICS, sake_testkit::ONCEMETRICS_EXIT, sake_testkit::ONCEMETRICS_GOLDEN, CodePage::Western);
+    }
+
+    /// プロセスで最初の CreateWindowExA の最後のエラーの準備 (oncemenu) (1252 の設定)
+    #[test]
+    fn the_oncemenu_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEMENU, sake_testkit::ONCEMENU_EXIT, sake_testkit::ONCEMENU_GOLDEN, CodePage::Western);
+    }
+
+    /// IDI_APPLICATION のクラスのプロセスで最初のウィンドウの最後のエラー (CreateWindowExA) (1252 の設定)
+    #[test]
+    fn the_iconfirst_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ICONFIRST, sake_testkit::ICONFIRST_EXIT, sake_testkit::ICONFIRST_GOLDEN, CodePage::Western);
+    }
+
+    /// SM_CXSIZE の準備を NScripter の先の user32 の関数が済ませないか (1252 の設定)
+    #[test]
+    fn the_onceinfo_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEINFO, sake_testkit::ONCEINFO_EXIT, sake_testkit::ONCEINFO_GOLDEN, CodePage::Western);
+    }
+
+    /// SM_CXSIZE の準備 (oncepopup) (1252 の設定)
+    #[test]
+    fn the_oncepopup_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEPOPUP, sake_testkit::ONCEPOPUP_EXIT, sake_testkit::ONCEPOPUP_GOLDEN, CodePage::Western);
+    }
+
+    /// SM_CXSIZE の準備 (onceadjustex) (1252 の設定)
+    #[test]
+    fn the_onceadjustex_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEADJUSTEX, sake_testkit::ONCEADJUSTEX_EXIT, sake_testkit::ONCEADJUSTEX_GOLDEN, CodePage::Western);
+    }
+
+    /// SM_CXSIZE の準備 (oncemisc) (1252 の設定)
+    #[test]
+    fn the_oncemisc_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEMISC, sake_testkit::ONCEMISC_EXIT, sake_testkit::ONCEMISC_GOLDEN, CodePage::Western);
+    }
+
+    /// SM_CXSIZE の準備 (iconadjust) (1252 の設定)
+    #[test]
+    fn the_iconadjust_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ICONADJUST, sake_testkit::ICONADJUST_EXIT, sake_testkit::ICONADJUST_GOLDEN, CodePage::Western);
+    }
+
+    /// SM_CXSIZE の準備 (oncesetitem) (1252 の設定)
+    #[test]
+    fn the_oncesetitem_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCESETITEM, sake_testkit::ONCESETITEM_EXIT, sake_testkit::ONCESETITEM_GOLDEN, CodePage::Western);
+    }
+
+    /// SM_CXSIZE の準備 (onceinput) (1252 の設定)
+    #[test]
+    fn the_onceinput_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEINPUT, sake_testkit::ONCEINPUT_EXIT, sake_testkit::ONCEINPUT_GOLDEN, CodePage::Western);
+    }
+
+    /// プロセスで最初の GetSystemMetrics の準備 (oncedraw) (1252 の設定)
+    #[test]
+    fn the_oncedraw_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEDRAW, sake_testkit::ONCEDRAW_EXIT, sake_testkit::ONCEDRAW_GOLDEN, CodePage::Western);
+    }
+
+    /// プロセスで最初の GetSystemMetrics の準備 (oncepeek) (1252 の設定)
+    #[test]
+    fn the_oncepeek_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ONCEPEEK, sake_testkit::ONCEPEEK_EXIT, sake_testkit::ONCEPEEK_GOLDEN, CodePage::Western);
+    }
 }

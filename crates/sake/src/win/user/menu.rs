@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 
 use super::rescursor::{resource_key, table_bytes};
-use super::seq::{self, Check, Done, Param, Send, Step};
+use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect};
 use crate::end::End;
 use crate::guest::Va;
@@ -44,6 +44,19 @@ const LAYOUT: &str = "DefWindowProcA";
 pub const WM_UAHINITMENU: u32 = 0x0093;
 /// WM_UAHMEASUREMENUITEM (メニューの行の項目を一つ計る)。
 pub const WM_UAHMEASUREMENUITEM: u32 = 0x0094;
+/// WM_UAHDRAWMENU (メニューの行を描き始める)。
+pub const WM_UAHDRAWMENU: u32 = 0x0091;
+/// WM_UAHDRAWMENUITEM (メニューの行の項目を一つ描く)。
+pub const WM_UAHDRAWMENUITEM: u32 = 0x0092;
+/// UAHDRAWMENUITEM の語の数 (DRAWITEMSTRUCT の 12・UAHMENU の 3・UAHMENUITEM の 14)。
+const DRAW_ITEM_WORDS: usize = 29;
+/// DRAWITEMSTRUCT の itemAction (ODA_DRAWENTIRE)。
+const ODA_DRAWENTIRE: u32 = 0x0001;
+/// DRAWITEMSTRUCT の itemState: 非活性の色 (ODS_INACTIVE) と、下線を描かない (ODS_NOACCEL)。
+const ODS_INACTIVE: u32 = 0x0080;
+const ODS_NOACCEL: u32 = 0x0100;
+/// メニューの行を描く処理の名前 (WM_NCACTIVATE と WM_NCPAINT の既定の処理)。
+const DRAW: &str = "DefWindowProcA";
 /// WM_UAHINITMENU の既定の処理の答え。
 pub const INIT_RESULT: u32 = 1;
 /// メニューの資源の種類 (RT_MENU)。
@@ -66,10 +79,6 @@ pub const WRAP_ROOM: i32 = 7;
 const BAR_EXTRA: i32 = 1;
 /// UAHMEASUREMENUITEM の語の数。
 const MEASURE_WORDS: usize = 23;
-/// WM_UAHINITMENU の UAHMENU の旗。
-const INIT_FLAGS: u32 = 0x0200;
-/// UAHMEASUREMENUITEM の旗 (8 番の語)。
-const MEASURE_FLAGS: u32 = 0x0A00;
 /// MEASUREITEMSTRUCT の CtlType (ODT_MENU)。
 const ODT_MENU: u32 = 1;
 
@@ -103,6 +112,37 @@ pub struct Item {
 pub struct Menu {
     /// 項目 (位置の順)。
     pub items: Vec<Item>,
+    /// メニューの行としての状態 (UAHMENU の旗)。
+    pub bar: Bar,
+}
+
+/// メニューの行としての状態。Windows 実機 (guest/menu.golden・menuicon.golden・showframed.golden) の UAHMENU の旗は、
+/// いつも [`BAR_BASE`]、一度並べた後は [`BAR_LAID_OUT`] も、非活性の色で描いた後は [`BAR_INACTIVE`] も立つ。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Bar {
+    /// メニューの行として一度並べたか (WM_UAHINITMENU の後、WM_UAHMEASUREMENUITEM の前に立つ)。
+    pub laid_out: bool,
+    /// 最後に非活性の色で描いたか。
+    pub inactive: bool,
+}
+
+/// UAHMENU の旗のいつも立つ印。
+const BAR_BASE: u32 = 0x0200;
+/// UAHMENU の旗の、一度並べた印。
+const BAR_LAID_OUT: u32 = 0x0800;
+/// UAHMENU の旗の、非活性の色で描いた印。
+const BAR_INACTIVE: u32 = 0x0010;
+
+impl Bar {
+    /// UAHMENU の旗。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: [`BAR_BASE`] に、並べていれば [`BAR_LAID_OUT`]、非活性で描いていれば [`BAR_INACTIVE`] を足したもの @test(sake::menuicon menuicon::the_default_host_matches_windows)
+    #[must_use]
+    pub fn flags(self) -> u32 {
+        BAR_BASE | if self.laid_out { BAR_LAID_OUT } else { 0 } | if self.inactive { BAR_INACTIVE } else { 0 }
+    }
 }
 
 /// メニューの集まり。
@@ -110,8 +150,9 @@ pub struct Menu {
 pub struct Menus {
     menus: BTreeMap<u32, Menu>,
     next: u32,
-    /// プロセスで SetMenu を呼んだか (Windows 実機: 最初の SetMenu は最後のエラーを 0 にする。guest/setmenuerr.golden)。
-    pub set_once: bool,
+    /// プロセスでウィンドウの枠を変えた (SetMenu・DrawMenuBar) か (Windows 実機: プロセスで最初に枠を変える SetMenu・
+    /// DrawMenuBar は最後のエラーを 0 にする。guest/setmenuerr.golden・killmenu.golden・menuicon.golden)。
+    pub framed_once: bool,
 }
 
 impl Menus {
@@ -221,6 +262,26 @@ impl Menus {
         };
         let removed = self.menus.get_mut(&owner).filter(|menu| at < menu.items.len()).map(|menu| menu.items.remove(at));
         Some(removed.is_some())
+    }
+
+    /// メニュー `handle` の位置 `index` の項目を消す (DeleteMenu の MF_BYPOSITION)。ポップアップの項目なら、そのサブメニューを
+    /// (入れ子まで) 壊す (Windows 実機 guest/killmenu.golden の pos.popup7.sub・pos.popup7.nested)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メニューでないハンドルは `None`
+    /// - 後: 範囲の内の位置なら項目を消し (サブメニューも壊して) `Some(true)`、範囲の外なら何も変えずに `Some(false)` @test(sake::killmenu killmenu::the_default_host_matches_windows)
+    /// - 変える: self.menus
+    pub fn delete_position(&mut self, handle: u32, index: usize) -> Option<bool> {
+        let menu = self.menus.get_mut(&handle)?;
+        if index >= menu.items.len() {
+            return Some(false);
+        }
+        let removed = menu.items.remove(index);
+        if let Target::Popup(sub) = removed.target {
+            self.destroy(sub);
+        }
+        Some(true)
     }
 
     /// メニューとそのサブメニューを (入れ子まで) 壊す。
@@ -503,6 +564,8 @@ pub enum Measure {
         menu: u32,
         /// 計る DC。
         dc: Hgdi,
+        /// メニューの旗 ([`Bar::flags`])。
+        flags: u32,
     },
     /// WM_UAHMEASUREMENUITEM の UAHMEASUREMENUITEM。
     Item {
@@ -516,6 +579,8 @@ pub enum Measure {
         item: u32,
         /// 文字の幅の和。
         text: i32,
+        /// メニューの旗 ([`Bar::flags`])。
+        flags: u32,
     },
 }
 
@@ -524,20 +589,20 @@ impl Measure {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: UAHMENU は {メニュー, DC, 0x200}。UAHMEASUREMENUITEM は 23 語 (0: ODT_MENU、2: 項目、4: 高さ 16、6: メニュー、7: DC、8: 0xA00、9: 位置、他は 0) と、既定の処理の後 (3: 項目の幅、4: ITEM_HEIGHT、12・13: 文字の幅と TEXT_HEIGHT) @test(sake::menu menu::the_default_host_matches_windows)
+    /// - 後: UAHMENU は {メニュー, DC, 旗}。UAHMEASUREMENUITEM は 23 語 (0: ODT_MENU、2: 項目、4: 高さ 16、6: メニュー、7: DC、8: 旗、9: 位置、他は 0) と、既定の処理の後 (3: 項目の幅、4: ITEM_HEIGHT、12・13: 文字の幅と TEXT_HEIGHT) @test(sake::menu menu::the_default_host_matches_windows)
     #[must_use]
     pub fn bytes(self) -> (Vec<u8>, Option<Vec<u8>>) {
         let flat = |words: &[u32]| words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>();
         match self {
-            Self::Init { menu, dc } => (flat(&[menu, dc.0, INIT_FLAGS]), None),
-            Self::Item { menu, dc, position, item, text } => {
+            Self::Init { menu, dc, flags } => (flat(&[menu, dc.0, flags]), None),
+            Self::Item { menu, dc, position, item, text, flags } => {
                 let mut words = [0u32; MEASURE_WORDS];
                 words[0] = ODT_MENU;
                 words[2] = item;
                 words[4] = HEIGHT_BEFORE.cast_unsigned();
                 words[6] = menu;
                 words[7] = dc.0;
-                words[8] = MEASURE_FLAGS;
+                words[8] = flags;
                 words[9] = position;
                 let before = flat(&words);
                 measured(&mut words, text);
@@ -565,9 +630,10 @@ fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 /// # 契約
 /// - 前: なし
 /// - 拒む: メニューでない、範囲の外の位置、[`text_width`] の拒む名前なら `End`
-/// - 後: 項目の幅と高さと文字の大きさを書いて 0。読み書きできなければ access violation @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: 項目の幅と高さと文字の大きさを書き、最後のエラーを 0 にして (Windows 実機 guest/menuicon.golden: 次の
+///   WM_UAHMEASUREMENUITEM に入るときに 0) 0。読み書きできなければ access violation @test(sake::menu menu::the_default_host_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
 /// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
+/// - 失敗: 変えうる env — 書いた後で最後のエラーを書く途中で止まる
 pub(super) fn measure_item(win: &Windows, env: &mut Env<'_>, at: At, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefWindowProcA";
     let mut words = match super::api::words::<MEASURE_WORDS>(win, env, lparam)? {
@@ -579,7 +645,7 @@ pub(super) fn measure_item(win: &Windows, env: &mut Env<'_>, at: At, lparam: u32
     measured(&mut words, text_width(&item.text)?);
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     match env.mem(win.process, |mem| mem.write(Va::new(lparam), &bytes))? {
-        Ok(()) => Ok(Reply::Return(0)),
+        Ok(()) => win.fail(env, at.thread, WinError::SUCCESS, 0),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
     }
 }
@@ -604,7 +670,7 @@ pub struct Placing {
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`widths`] の拒むメニュー、DC を作れない、列を処理できなければ `End`
-/// - 後: 計る DC を作り、WM_UAHINITMENU (答えが 1 でなければ拒む) と、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする @test(sake::menu menu::the_default_host_matches_windows) @test(sake::setmenu setmenu::the_default_host_matches_windows)
+/// - 後: 計る DC を作り、WM_UAHINITMENU (今のメニューの旗。答えが 1 でなければ拒む) と、メニューを並べたことにした後の旗で、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする @test(sake::menu menu::the_default_host_matches_windows) @test(sake::setmenu setmenu::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — DC を作った後で止まる
 /// - 順序: WM_UAHINITMENU → 位置の順の WM_UAHMEASUREMENUITEM → 並べて長方形を書く
@@ -612,23 +678,25 @@ pub(super) fn calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd
     let widths = widths(win, handle)?;
     let bounds = seq::window_bounds(win, hwnd)?;
     let dc = win.gdi.window_dc(hwnd, Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))?;
-    let menu = win.user.menus.get(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
+    let menu = win.user.menus.get_mut(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
     let mut steps = vec![Step::Send(Send {
         hwnd,
         message: WM_UAHINITMENU,
         wparam: Param::Value(0),
-        lparam: Param::Measure(Measure::Init { menu: handle, dc }),
+        lparam: Param::Measure(Measure::Init { menu: handle, dc, flags: menu.bar.flags() }),
         check: Check::Equals(INIT_RESULT),
     })];
+    menu.bar.laid_out = true;
+    let flags = menu.bar.flags();
     for (position, (item, &(text, _))) in menu.items.iter().zip(&widths).enumerate().filter(|(_, (item, _))| !item.measured) {
         let item = match item.target {
             Target::Command(id) => u32::from(id),
             Target::Popup(sub) => sub,
         };
         let position = u32::try_from(position).map_err(|_| unsupported(LAYOUT, "多すぎる項目"))?;
-        steps.push(Step::Send(Send { hwnd, message: WM_UAHMEASUREMENUITEM, wparam: Param::Value(0), lparam: Param::Measure(Measure::Item { menu: handle, dc, position, item, text }), check: Check::Nothing }));
+        steps.push(Step::Send(Send { hwnd, message: WM_UAHMEASUREMENUITEM, wparam: Param::Value(0), lparam: Param::Measure(Measure::Item { menu: handle, dc, position, item, text, flags }), check: Check::Nothing }));
     }
-    for item in win.user.menus.get_mut(handle).into_iter().flat_map(|menu| &mut menu.items) {
+    for item in &mut menu.items {
         item.measured = true;
     }
     seq::run(win, env, at.thread, steps, Done::MenuBar(Placing { hwnd, lparam, rect, dc, at }))
@@ -655,4 +723,95 @@ pub(super) fn placed(win: &mut Windows, env: &mut Env<'_>, placing: Placing) -> 
     }
     let bar = super::frame::Insets { border: insets.border, top: insets.top.saturating_add(height) };
     super::frame::write_rect(win, env, placing.at, placing.lparam, bar.client(placing.rect), 0)
+}
+
+/// 描くウィンドウのメニューの行と、そのメニュー。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ウィンドウかメニューの行が無い、壊したメニューなら `End`
+/// - 後: ウィンドウの並べたメニューの行と、そのメニュー @test(sake::showframed showframed::the_default_host_matches_windows)
+fn drawn_bar(win: &Windows, hwnd: Hwnd) -> Result<(&WindowMenu, &Menu), End> {
+    let placed = win.user.window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, "メニューの行の無いウィンドウを描く"))?;
+    let menu = win.user.menus.get(placed.handle).ok_or(unsupported(DRAW, "壊したメニューの行を描く"))?;
+    Ok((placed, menu))
+}
+
+/// メニューの行を描く段 (Windows 実機 guest/showframed.golden の WM_NCACTIVATE・WM_NCPAINT の既定の処理): 今の旗の
+/// WM_UAHINITMENU、メニューを `inactive` (非活性の色) で描いたことにして、新しい旗の WM_UAHINITMENU と WM_UAHDRAWMENU、
+/// 最上段の項目ごとの WM_UAHDRAWMENUITEM を位置の順に。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、印のある最上段の項目なら `End`
+/// - 後: 上の順の段 @test(sake::showframed showframed::the_default_host_matches_windows)
+pub(super) fn draw_steps(win: &Windows, hwnd: Hwnd, inactive: bool) -> Result<Vec<Step>, End> {
+    let (placed, menu) = drawn_bar(win, hwnd)?;
+    if placed.items.len() != menu.items.len() {
+        return Err(unsupported(DRAW, "並べていないメニューの行を描く"));
+    }
+    if menu.items.iter().any(|item| item.checked) {
+        return Err(unsupported(DRAW, "印のある最上段の項目を描く"));
+    }
+    let send = |message, lparam, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check });
+    let mut steps = vec![
+        send(WM_UAHINITMENU, Param::MenuInit(hwnd), Check::Equals(INIT_RESULT)),
+        Step::Effect(Effect::BarDrawn { menu: placed.handle, inactive }),
+        send(WM_UAHINITMENU, Param::MenuInit(hwnd), Check::Equals(INIT_RESULT)),
+        send(WM_UAHDRAWMENU, Param::MenuDraw(hwnd), Check::Nothing),
+    ];
+    for position in 0..menu.items.len() {
+        let position = u32::try_from(position).map_err(|_| unsupported(DRAW, "多すぎる項目"))?;
+        steps.push(send(WM_UAHDRAWMENUITEM, Param::MenuItem { hwnd, position }, Check::Nothing));
+    }
+    Ok(steps)
+}
+
+/// WM_UAHDRAWMENU の UAHMENU {メニュー, DC, 旗}。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ウィンドウかメニューの行が無ければ `End`
+/// - 後: ウィンドウのメニューと `dc` と今の旗の 3 語 @test(sake::showframed showframed::the_default_host_matches_windows)
+pub(super) fn draw_menu_bytes(win: &Windows, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8>, End> {
+    let (placed, menu) = drawn_bar(win, hwnd)?;
+    Ok([placed.handle, dc.0, menu.bar.flags()].iter().flat_map(|word| word.to_le_bytes()).collect())
+}
+
+/// WM_UAHDRAWMENUITEM の UAHDRAWMENUITEM (29 語。Windows 実機 guest/showframed.golden): DRAWITEMSTRUCT (0: ODT_MENU、
+/// 2: 項目の番号かサブメニュー、3: ODA_DRAWENTIRE、4: ODS_NOACCEL と非活性なら ODS_INACTIVE、5: メニュー、6: DC、7-10: 項目の
+/// 長方形 (ウィンドウの左上から)、11: 0)、UAHMENU (12: メニュー、13: DC、14: 旗)、UAHMENUITEM (15: 位置、18: 文字の幅の和、
+/// 19: 文字の高さ、他は 0)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ウィンドウかメニューの行が無い、範囲の外の位置、[`text_width`] の拒む名前なら `End`
+/// - 後: 上の 29 語 @test(sake::showframed showframed::the_default_host_matches_windows)
+pub(super) fn draw_item_bytes(win: &Windows, hwnd: Hwnd, position: u32, dc: Hgdi) -> Result<Vec<u8>, End> {
+    let (placed, menu) = drawn_bar(win, hwnd)?;
+    let index = usize::try_from(position).map_err(|_| unsupported(DRAW, "範囲の外の項目を描く"))?;
+    let (Some(item), Some(rect)) = (menu.items.get(index), placed.items.get(index)) else {
+        return Err(unsupported(DRAW, "範囲の外の項目を描く"));
+    };
+    let mut words = [0u32; DRAW_ITEM_WORDS];
+    words[0] = ODT_MENU;
+    words[2] = match item.target {
+        Target::Command(id) => u32::from(id),
+        Target::Popup(sub) => sub,
+    };
+    words[3] = ODA_DRAWENTIRE;
+    words[4] = ODS_NOACCEL | if menu.bar.inactive { ODS_INACTIVE } else { 0 };
+    words[5] = placed.handle;
+    words[6] = dc.0;
+    words[7] = rect.left.cast_unsigned();
+    words[8] = rect.top.cast_unsigned();
+    words[9] = rect.right.cast_unsigned();
+    words[10] = rect.bottom.cast_unsigned();
+    words[12] = placed.handle;
+    words[13] = dc.0;
+    words[14] = menu.bar.flags();
+    words[15] = position;
+    words[18] = text_width(&item.text)?.cast_unsigned();
+    words[19] = TEXT_HEIGHT.cast_unsigned();
+    Ok(words.iter().flat_map(|word| word.to_le_bytes()).collect())
 }

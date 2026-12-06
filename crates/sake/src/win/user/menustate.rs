@@ -7,13 +7,13 @@
 //! - GetMenuState は番号の項目なら印 (MF_CHECKED か 0)、位置で読むサブメニューの項目なら項目の数を 8 ビット左へずらして
 //!   MF_POPUP を足したもの。無い番号と範囲の外の位置は -1 で、最後のエラーは変えない。メニューでないハンドルは -1 と
 //!   ERROR_INVALID_MENU_HANDLE。
-//! - SetMenuItemInfoA(MF_BYCOMMAND, MIIM_STATE) は fState の MFS_CHECKED を項目の印にして TRUE、最後のエラーは変えない。
+//! - SetMenuItemInfoA(MIIM_STATE) は番号でも位置でも (guest/menuicon.golden の最上段のポップアップ) fState の MFS_CHECKED を項目の印にして TRUE、最後のエラーは変えない。
 //!   cbSize は 44 と 48 だけを受け、他は FALSE と ERROR_INVALID_PARAMETER (印は変えない)。無い番号は FALSE と
 //!   ERROR_MENU_ITEM_NOT_FOUND、メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。ウィンドウのメニューの
 //!   印を変えても、ウィンドウの手続きへメッセージは来ない。変えた項目は計っていないことになる (最上段の項目なら、
 //!   次にメニューの行を並べ直すとき WM_UAHMEASUREMENUITEM で計り直す。guest/setmenuerr.golden)。
 //!
-//! 測っていない使い方 (位置で変える SetMenuItemInfoA、MIIM_STATE の他の欄、MFS_CHECKED の他の状態、印のある
+//! 測っていない使い方 (範囲の外の位置で変える SetMenuItemInfoA、MIIM_STATE の他の欄、MFS_CHECKED の他の状態、印のある
 //! サブメニューの項目、255 を超える項目のサブメニュー、負の位置、16 ビットを超える番号、MF_BYCOMMAND と MF_BYPOSITION
 //! の他の旗、読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組) は `Unsupported`。
 
@@ -95,16 +95,12 @@ fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, fla
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 位置で変える呼び出し、16 ビットを超える番号、読めない MENUITEMINFOA、MIIM_STATE の他の欄、MFS_CHECKED の他の状態、大きさの誤りとメニューでないハンドルの組、kome の失敗なら `End`
-/// - 後: 番号の項目の印を fState の MFS_CHECKED にし、計っていないことにして TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、無い番号は ERROR_MENU_ITEM_NOT_FOUND、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE (印は変えない) @test(sake::menustate menustate::the_default_host_matches_windows)
+/// - 拒む: 範囲の外の位置、16 ビットを超える番号、読めない MENUITEMINFOA、MIIM_STATE の他の欄、MFS_CHECKED の他の状態、大きさの誤りとメニューでないハンドルの組、kome の失敗なら `End`
+/// - 後: 番号 (MF_BYCOMMAND) か位置の項目の印を fState の MFS_CHECKED にし、計っていないことにして TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、無い番号は ERROR_MENU_ITEM_NOT_FOUND、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE (印は変えない) @test(sake::menustate menustate::the_default_host_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env — MENUITEMINFOA を読むか、最後のエラーを書く途中で止まる。印は変えない
 fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, by_position, info]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetMenuItemInfoA";
-    if by_position != FALSE {
-        return Err(unsupported(API, "位置で変える SetMenuItemInfoA"));
-    }
-    let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
     let Ok([size, mask, _, state]) = super::api::words::<INFO_HEAD>(win, env, info)? else {
         return Err(unsupported(API, "読めない MENUITEMINFOA"));
     };
@@ -121,8 +117,21 @@ fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, ite
     if state & !MF_CHECKED != 0 {
         return Err(unsupported(API, "MFS_CHECKED の他の状態"));
     }
-    let Some(found) = win.user.menus.find_command(menu, id) else {
+    if !known {
         return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
+    }
+    let found = match by_position {
+        FALSE => {
+            let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+            win.user.menus.find_command(menu, id).flatten()
+        }
+        _ => {
+            let index = usize::try_from(item).map_err(|_| unsupported(API, "範囲の外の位置"))?;
+            if win.user.menus.get(menu).is_none_or(|entries| index >= entries.items.len()) {
+                return Err(unsupported(API, "範囲の外の位置"));
+            }
+            Some((menu, index))
+        }
     };
     let Some(entry) = found.and_then(|(owner, index)| win.user.menus.item_mut(owner, index)) else {
         return win.fail(env, at.thread, WinError::MENU_ITEM_NOT_FOUND, FALSE);
