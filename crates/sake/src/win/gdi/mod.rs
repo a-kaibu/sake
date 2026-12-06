@@ -73,13 +73,30 @@ pub enum Bitmap {
     Default,
     /// DIB セクション。
     Dib(Dib),
-    /// 画面と同じ形式 (32 ビット) の装置のビットマップ (CreateCompatibleBitmap)。画素はまだ持たない。
-    Device {
-        /// 幅。
-        width: u32,
-        /// 高さ。
-        height: u32,
-    },
+    /// 装置のビットマップ (CreateCompatibleBitmap)。画素は sake の中に持つ。
+    Device(Device),
+}
+
+/// 装置のビットマップの形式。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    /// 画面と同じ 32 ビット (画面かウィンドウの DC から作った)。
+    Screen,
+    /// 白黒の 1 ビット (既定のビットマップを選んだメモリ DC から作った)。
+    Mono,
+}
+
+/// 装置のビットマップ: 大きさ、形式、上の行から並べた画素の色。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Device {
+    /// 幅。
+    pub width: u32,
+    /// 高さ。
+    pub height: u32,
+    /// 形式。
+    pub format: Format,
+    /// 画素の色 (幅 × 高さ、上の行から)。
+    pub pixels: Vec<surface::Rgb>,
 }
 
 /// DC が描く先。
@@ -484,6 +501,20 @@ impl Gdi {
         }
     }
 
+    /// 装置のビットマップを書き換える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 装置のビットマップでなければ `None`
+    /// - 後: 書き換えられる装置のビットマップを貸す @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+    /// - 変える: self.objects
+    pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
+        match self.objects.get_mut(&handle) {
+            Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+        }
+    }
+
     /// DC が選んでいる DIB。
     ///
     /// # 契約
@@ -494,7 +525,7 @@ impl Gdi {
     pub fn dib_of(&self, dc: &Dc) -> Option<&Dib> {
         match self.bitmap(dc.bitmap()?)? {
             Bitmap::Dib(dib) => Some(dib),
-            Bitmap::Default | Bitmap::Device { .. } => None,
+            Bitmap::Default | Bitmap::Device(_) => None,
         }
     }
 
@@ -508,7 +539,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device { .. }, _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
         }
     }
 

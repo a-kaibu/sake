@@ -165,7 +165,7 @@ fn shape_of(object: &Object) -> Shape {
             let layout = dib.layout;
             Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()])
         }
-        Object::Bitmap(Bitmap::Device { width, height }, _) => Shape::Bitmap(device::object(*width, *height)),
+        Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Bitmap(device::object(bitmap)),
     }
 }
 

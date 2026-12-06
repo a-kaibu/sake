@@ -6,7 +6,7 @@
 
 use super::api::{dc_of, read_guest, write_guest};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
-use super::{Brush, Dc, Dib, Hgdi, Surface};
+use super::{Bitmap, Brush, Dc, Dib, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::{At, TRUE, unsupported};
@@ -69,15 +69,45 @@ struct Target {
 fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     let dc = dc_of(win, api, handle)?;
     let pixels = match dc.surface {
+        Surface::Bitmap(bitmap) if matches!(win.gdi.bitmap(bitmap), Some(Bitmap::Device(_))) => return Err(unsupported(api, "装置のビットマップへの描画")),
         Surface::Bitmap(_) => Pixels::Guest(win.gdi.dib_of(&dc).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
         Surface::Screen => return Err(unsupported(api, "画面の DC への描画")),
         Surface::Window(hwnd) => Pixels::Window { hwnd, layout: win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))? },
     };
-    let mut clip = Region::rect(pixels.layout().bounds());
+    let clip = clipped(&dc, pixels.layout().bounds());
+    Ok(Target { dc, pixels, clip })
+}
+
+/// 面の全体 `bounds` を DC のシステムの clip と clip で切った領域。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `bounds` とシステムの clip と DC の clip (在るもの) の重なり @test(the_gdi_scenario_matches_windows)
+fn clipped(dc: &Dc, bounds: Area) -> Region {
+    let mut clip = Region::rect(bounds);
     for limit in [&dc.system, &dc.clip].into_iter().flatten() {
         clip = clip.intersect_region(limit);
     }
-    Ok(Target { dc, pixels, clip })
+    clip
+}
+
+/// DC が選んでいる装置のビットマップの、論理の点の画素の位置 (上の行からの番号)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC が装置のビットマップを選んでいなければ `None`
+/// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+fn device_point(win: &Windows, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
+    let dc = win.gdi.dc(Hgdi(handle))?;
+    let bitmap = dc.bitmap()?;
+    let Some(Bitmap::Device(device)) = win.gdi.bitmap(bitmap) else { return None };
+    let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
+    let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
+    if !clipped(&dc, bounds).contains(left, top) {
+        return Some((bitmap, None));
+    }
+    let index = top.checked_mul(i64::from(device.width)).and_then(|row| row.checked_add(left)).and_then(|index| usize::try_from(index).ok());
+    Some((bitmap, index))
 }
 
 /// ROP の値の三項の番号。
@@ -391,6 +421,14 @@ fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
 /// - 失敗: 変えうる env, win — `paint` に従う
 pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, value]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetPixel";
+    if let Some((bitmap, index)) = device_point(win, dc, x, y) {
+        let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
+        let device = win.gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
+        let written = device::rounded(API, device.format, value)?;
+        let pixel = device.pixels.get_mut(index).ok_or(state("装置のビットマップの外の画素"))?;
+        *pixel = written;
+        return Ok(Reply::Return(written.colorref()));
+    }
     let target = target(win, API, dc)?;
     let wanted = color(API, value)?;
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
@@ -410,6 +448,12 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, 
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(super) fn get_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetPixel";
+    if let Some((bitmap, index)) = device_point(win, dc, x, y) {
+        let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
+        let Some(Bitmap::Device(device)) = win.gdi.bitmap(bitmap) else { return Err(state("装置のビットマップが無い")) };
+        let found = device.pixels.get(index).ok_or(state("装置のビットマップの外の画素"))?;
+        return Ok(Reply::Return(found.colorref()));
+    }
     let target = target(win, API, dc)?;
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
     let band = band_of(&target.pixels, at)?;

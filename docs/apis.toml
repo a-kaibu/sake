@@ -776,7 +776,7 @@ verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows"]
 module = "gdi32"
 name = "SelectObject"
 args = 2
-contract = "ビットマップ・ブラシ・ペンを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN)。最後のエラーは変えない。"
+contract = "ビットマップ・ブラシ・ペンを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN)。別の DC に選んである装置のビットマップは選ばずに NULL。最後のエラーは変えない。"
 unsupported = [
     "DC でないハンドル",
     "別の DC に選んであるビットマップ",
@@ -784,9 +784,8 @@ unsupported = [
     "パレット (SelectPalette で選ぶ)",
     "選んだまま消したペン",
     "ウィンドウの DC へのビットマップ",
-    "画面と同じ形式のビットマップ",
 ]
-verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours"]
+verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours", "devbitmap.golden: select.ok, select.other, restore"]
 
 [[api]]
 module = "gdi32"
@@ -855,6 +854,7 @@ unsupported = [
     "負の幅か高さ",
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
+    "装置のビットマップへの描画",
 ]
 verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows"]
 
@@ -873,6 +873,7 @@ unsupported = [
     "色表の外の番号の画素",
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
+    "装置のビットマップへの描画",
 ]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
 
@@ -880,15 +881,20 @@ verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right,
 module = "gdi32"
 name = "SetPixel"
 args = 4
-contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。"
+contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。装置のビットマップは、32 ビットなら COLORREF・PALETTERGB はそのまま、PALETTEINDEX は標準のパレットの色。白黒なら灰色の明るさ 0x80 以上を白、他を黒にする。最後のエラーは変えない。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
     "DC でないハンドル",
     "PALETTEINDEX・PALETTERGB の色",
     "色表が空の DIB",
+    "装置のビットマップへの描画",
+    "上位の語が 0 でない PALETTEINDEX",
+    "標準のパレットの外の PALETTEINDEX",
+    "白黒のビットマップへの灰色でない色",
+    "COLORREF・PALETTEINDEX・PALETTERGB でない色",
 ]
-verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel.outside, dib16.setpixel, dib8.setpixel.near"]
+verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel.outside, dib16.setpixel, dib8.setpixel.near", "devbitmap.golden: krkr.fe, mixed, palette_index, palette_rgb, outside, negative, mono.white, mono.gray, mono.dark"]
 
 [[api]]
 module = "gdi32"
@@ -900,8 +906,9 @@ unsupported = [
     "画面の DC への描画",
     "DC でないハンドル",
     "色表の外の番号の画素",
+    "装置のビットマップへの描画",
 ]
-verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alpha.getpixel, clip.getpixel.outside, dib16.getpixel, dib8.getpixel.recolored"]
+verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alpha.getpixel, clip.getpixel.outside, dib16.getpixel, dib8.getpixel.recolored", "devbitmap.golden: first.pixel, wide.first, wide.other"]
 
 [[api]]
 module = "gdi32"
@@ -996,6 +1003,7 @@ unsupported = [
     "左と右か上と下が逆の矩形",
     "中空のブラシで塗る ROP",
     "色表が空の DIB",
+    "装置のビットマップへの描画",
 ]
 verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept"]
 
@@ -2298,16 +2306,16 @@ verified = ["sdlwindow.golden: created, shown, foreground"]
 module = "gdi32"
 name = "CreateCompatibleBitmap"
 args = 3
-contract = "画面かウィンドウの DC と互換の、32 ビットの装置のビットマップを作ってハンドルを返す (DeleteObject で消す。GetObjectA と GetDIBits で形を読む)。"
-unsupported = ["メモリ DC と互換のビットマップ", "DC でないハンドル", "正でない大きさ"]
-verified = ["screen.golden: compatible, delete"]
+contract = "画面かウィンドウの DC と互換なら 32 ビット、既定のビットマップを選んだメモリ DC と互換なら白黒の、画素が全て黒の装置のビットマップを作ってハンドルを返す (DeleteObject で消す。GetObjectA と GetDIBits で形を読む)。最後のエラーは変えない。"
+unsupported = ["既定でないビットマップを選んだメモリ DC と互換のビットマップ", "画素が多すぎる大きさ", "DC でないハンドル", "正でない大きさ"]
+verified = ["screen.golden: compatible, delete", "devbitmap.golden: create.ok, create.error, object, object.wide, object.mono"]
 
 [[api]]
 module = "gdi32"
 name = "GetDIBits"
 args = 7
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。"
-unsupported = ["DC でないハンドル", "装置のビットマップ以外", "画素の読み出し", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO"]
+unsupported = ["DC でないハンドル", "画面と同じ形式の装置のビットマップ以外", "画素の読み出し", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO"]
 verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second"]
 
 [[api]]

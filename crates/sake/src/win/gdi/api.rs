@@ -200,7 +200,13 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
     let (object, dc) = (Hgdi(object), Hgdi(dc));
     let selected = match win.gdi.get(object) {
         Some(Object::Bitmap(Bitmap::Default, _)) => Selected::Bitmap,
-        Some(Object::Bitmap(Bitmap::Device { .. }, _)) => return Err(unsupported(API, "画面と同じ形式のビットマップ")),
+        Some(Object::Bitmap(Bitmap::Device(_), owner)) => {
+            // 別の DC に選んである装置のビットマップは選べず、NULL を返して最後のエラーを変えない (guest/devbitmap.golden の select.other)。
+            if owner.is_some_and(|owner| owner != dc) {
+                return Ok(Reply::Return(0));
+            }
+            Selected::Bitmap
+        }
         Some(Object::Bitmap(Bitmap::Dib(_), owner)) => {
             if owner.is_some_and(|owner| owner != dc) {
                 return Err(unsupported(API, "別の DC に選んであるビットマップ"));
@@ -330,7 +336,7 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, 
     let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
     let palette = match win.gdi.bitmap(bitmap) {
         Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
-        Some(Bitmap::Default | Bitmap::Device { .. }) | None => return Err(state("色表が無い")),
+        Some(Bitmap::Default | Bitmap::Device(_)) | None => return Err(state("色表が無い")),
     };
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
     if !write_guest(win, env, colors, &bytes)? {
