@@ -8,7 +8,8 @@ use std::process::ExitCode;
 use sake_testkit::synth;
 
 /// 書き出すゲストの実行ファイルと DLL とデータ (作った `synth.exe` の他)。
-const FILES: [(&str, &[u8]); 125] = [
+const FILES: [(&str, &[u8]); 126] = [
+    ("filesec.exe", sake_testkit::FILESEC),
     ("mcistring.exe", sake_testkit::MCISTRING),
     ("tickcount.exe", sake_testkit::TICKCOUNT),
     ("mixer.exe", sake_testkit::MIXER),

@@ -444,4 +444,10 @@ mod translated_api {
     fn the_mcistring_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::MCISTRING, sake_testkit::MCISTRING_EXIT, sake_testkit::MCISTRING_GOLDEN, CodePage::Western);
     }
+
+    /// セキュリティ属性つきの CreateFileA (1252 の設定)
+    #[test]
+    fn the_filesec_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::FILESEC, sake_testkit::FILESEC_EXIT, sake_testkit::FILESEC_GOLDEN, CodePage::Western);
+    }
 }

@@ -1009,3 +1009,10 @@ pub const MCISTRING: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mcistring
 pub const MCISTRING_GOLDEN: &[u8] = include_bytes!("../../../guest/mcistring.golden");
 /// `guest/mcistring.c` の終了コード。
 pub const MCISTRING_EXIT: u32 = 42;
+
+/// セキュリティ属性つきの CreateFileAを確かめるゲスト (`guest/filesec.c`)。
+pub const FILESEC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/filesec.exe"));
+/// `guest/filesec.c` を Windows 実機で動かしたときの標準出力。
+pub const FILESEC_GOLDEN: &[u8] = include_bytes!("../../../guest/filesec.golden");
+/// `guest/filesec.c` の終了コード。
+pub const FILESEC_EXIT: u32 = 42;
