@@ -2,7 +2,8 @@
 //!
 //! 近似の値は IEEE が決めず CPU の実装ごとに違う。sake は Intel の CPU の値を使う: 結果の仮数の上位 12 ビットは
 //! 入力の仮数の上位 11 ビット (RSQRT は指数の偶奇と上位 10 ビット) だけで決まり、下位 11 ビットは 0。表は試験を
-//! 動かす Intel の CPU から取り、checks/x86-oracle が全ての入力の形で同じ値になることを確かめる。例外は起こさず、
+//! 動かす Intel の CPU から取り、checks/x86-oracle が Intel の CPU の上で全ての入力の形で同じ値になることを確かめる (他の作り手の CPU では
+//! Intel の SDM の相対誤差 1.5 × 2^-12 の範囲で比べる)。表がその範囲に入ることは tests/ieee.rs が全ての仮数で確かめる。例外は起こさず、
 //! MXCSR の丸め・FTZ・DAZ によらない。非正規化数の入力は 0 として扱い、非正規化数になる結果は 0 にする。
 
 /// 単精度の符号。
@@ -18,7 +19,7 @@ const QUIET: u32 = 0x0040_0000;
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: NaN は静かにした値、±0 と非正規化数は ±∞、±∞ は ±0、他は Intel の CPU の近似 (非正規化数になる結果は ±0) @test(sse_instructions_match_the_cpu)
+/// - 後: NaN は静かにした値、±0 と非正規化数は ±∞、±∞ は ±0、他は Intel の CPU の近似 (非正規化数になる結果は ±0、相対誤差 1.5 × 2^-12 以下) @test(sse_instructions_match_the_cpu) @test(approximations_stay_within_the_documented_error)
 #[must_use]
 pub fn reciprocal(bits: u32) -> u32 {
     let sign = bits & SIGN;
@@ -44,7 +45,7 @@ pub fn reciprocal(bits: u32) -> u32 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: NaN は静かにした値、±0 と非正規化数は ±∞、+∞ は +0、負の値は不定値、他は Intel の CPU の近似 @test(sse_instructions_match_the_cpu)
+/// - 後: NaN は静かにした値、±0 と非正規化数は ±∞、+∞ は +0、負の値は不定値、他は Intel の CPU の近似 (相対誤差 1.5 × 2^-12 以下) @test(sse_instructions_match_the_cpu) @test(approximations_stay_within_the_documented_error)
 #[must_use]
 pub fn reciprocal_root(bits: u32) -> u32 {
     let sign = bits & SIGN;

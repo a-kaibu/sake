@@ -357,6 +357,20 @@ impl Cpu {
     pub const fn new(eip: u32) -> Cpu {
         Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT }
     }
+
+    /// FXSAVE の形の像の x87・MXCSR・XMM を読み込む (FXRSTOR、NtContinue の CONTEXT の拡張の部分)。
+    /// 他の crate はこれを使い、結果を match で分ける (`?`・`.ok()`・`.is_err()` で読むと、篩型の検査器 Flux が
+    /// 内部の誤りで止まる。lint flux-ice)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: MXCSR の予約のビットが立っていれば、その値の `ReservedMxcsr` (何も変えない) @test(a_saved_context_restores_the_same_fpu)
+    /// - 後: x87 と SSE の状態が像のもの @test(a_saved_context_restores_the_same_fpu)
+    /// - 変える: self.fpu, self.sse
+    /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
+    pub fn fx_restore(&mut self, bytes: &[u8; crate::context::FX_BYTES]) -> Result<(), crate::sse::ReservedMxcsr> {
+        crate::context::fx_restore(&mut self.fpu, &mut self.sse, bytes)
+    }
 }
 
 impl core::ops::Deref for Cpu {

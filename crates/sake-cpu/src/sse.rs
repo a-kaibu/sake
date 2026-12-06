@@ -18,6 +18,10 @@ const MASK_SHIFT: u32 = 7;
 /// FTZ。
 const FTZ: u32 = 1 << 15;
 
+/// 予約のビット (16 から 31) の立った MXCSR (LDMXCSR・FXRSTOR・NtContinue の CONTEXT では #GP)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReservedMxcsr(pub u32);
+
 /// SSE の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sse {
@@ -45,16 +49,16 @@ impl Sse {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 予約のビット (16 から 31) が立っていれば `None` (#GP。状態は変えない)
+    /// - 拒む: 予約のビット (16 から 31) が立っていれば、その値の `ReservedMxcsr` (#GP。状態は変えない)
     /// - 後: MXCSR が `value` @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr
     /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
-    pub fn set_mxcsr(&mut self, value: u32) -> Option<()> {
+    pub fn set_mxcsr(&mut self, value: u32) -> Result<(), ReservedMxcsr> {
         if value & !MXCSR_MASK != 0 {
-            return None;
+            return Err(ReservedMxcsr(value));
         }
         self.mxcsr = value;
-        Some(())
+        Ok(())
     }
 
     /// XMM レジスタ `index` (下位 3 ビット)。

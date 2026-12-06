@@ -4,6 +4,11 @@
 //! 実 CPU では、命令の前に FXRSTOR で XMM と MXCSR を入れ、命令の後に FXSAVE で取り出す。例外は全て隠す
 //! (丸めの方向・FTZ・DAZ と例外のフラグは無作為)。揃っていない番地 (#GP) と MXCSR の予約のビット (#GP) は、
 //! 参照実行器がそう答えた命令を実 CPU で動かさない。
+//!
+//! RCPPS・RCPSS・RSQRTPS・RSQRTSS の近似の値は CPU の作り手ごとに違う (Intel の SDM は相対誤差
+//! 1.5 × 2^-12 以下だけを決める)。sake は Intel の CPU の値を使うので、Intel の CPU では同じ値を、他の CPU
+//! では NaN・無限大・0 が同じで、二つの値の差が 3 × 2^-12 以下 (どちらも真の値から 1.5 × 2^-12 以下) で
+//! あることを確かめる。表が誤差の範囲に入ることは sake-cpu の ieee::approx の試験が全ての入力で確かめる。
 
 use sake_cpu::context::{FX_BYTES, fx_restore, fx_saved};
 use sake_cpu::decode::{DecodeError, decode};
@@ -16,6 +21,36 @@ use sake_cpu::{Flags, Reg};
 use x86_oracle::{Native, PAGE, State};
 
 use super::{CODE, IMAGE, Rng, around_image, reference, scratch_memory, state_regs};
+
+/// 試験を動かす CPU が Intel のものか (CPUID の葉 0 の作り手の名前が GenuineIntel)。
+fn intel() -> bool {
+    // SAFETY: CPUID は x86-64 の全ての CPU にある。
+    let leaf = unsafe { std::arch::x86_64::__cpuid(0) };
+    [leaf.ebx, leaf.edx, leaf.ecx] == [u32::from_le_bytes(*b"Genu"), u32::from_le_bytes(*b"ineI"), u32::from_le_bytes(*b"ntel")]
+}
+
+/// 近似の命令 (RCP・RSQRT) か。
+fn approximate(op: &Any) -> bool {
+    matches!(op, Any::Sse(Op::Float { op: sake_cpu::inst::sse::Float::Rcp | sake_cpu::inst::sse::Float::Rsqrt, .. }))
+}
+
+/// 二つの単精度の近似の値が、作り手の違う CPU の近似として合うか: 同じビットか、どちらも有限で 0 でない同じ
+/// 符号の値で、差が 3 × 2^-12 以下。
+fn close_approximations(ours: u32, theirs: u32) -> bool {
+    if ours == theirs {
+        return true;
+    }
+    let (a, b) = (f64::from(f32::from_bits(ours)), f64::from(f32::from_bits(theirs)));
+    a.is_finite() && b.is_finite() && a != 0.0 && b != 0.0 && a.is_sign_negative() == b.is_sign_negative() && (a - b).abs() <= 3.0 * 2f64.powi(-12) * b.abs()
+}
+
+/// XMM の値が実 CPU と合うか (近似の命令を Intel 以外の CPU で比べるときは欄ごとに誤差の範囲で)。
+fn xmm_matches(ours: u128, theirs: u128, loose: bool) -> bool {
+    if !loose {
+        return ours == theirs;
+    }
+    (0..4).all(|lane| close_approximations((ours >> (lane * 32)) as u32, (theirs >> (lane * 32)) as u32))
+}
 
 /// 試す命令の数。
 const CASES: u64 = 200_000;
@@ -192,9 +227,11 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
     if cpu.sse.mxcsr() != theirs {
         return Err(format!("MXCSR 参照 {:#x}、実 CPU {theirs:#x} {what}", cpu.sse.mxcsr()));
     }
+    let loose = approximate(&op) && !intel();
     for i in 0..8 {
         let at = XMM_AT + i * 16;
-        if got[at..at + 16] != saved[at..at + 16] {
+        let (ours, theirs) = (u128::from_le_bytes(got[at..at + 16].try_into().unwrap()), u128::from_le_bytes(saved[at..at + 16].try_into().unwrap()));
+        if !xmm_matches(ours, theirs, loose) {
             return Err(format!("XMM{i} 参照 {:#034x}、実 CPU {:#034x} 前 {:#034x} {what}", u128::from_le_bytes(got[at..at + 16].try_into().unwrap()), u128::from_le_bytes(saved[at..at + 16].try_into().unwrap()), sse.reg(i as u8)));
         }
     }

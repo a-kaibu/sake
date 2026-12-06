@@ -15,6 +15,8 @@
 //!   `OP_BYTES` (28) までに抑え、移す命令は reg の XMM と r/m の `Xmm` と向き (`Way`) で表す (op-size)。
 //! - 一命令の文脈 (`Ctx`) は x87 と SSE の写しを指すだけにする。値 (`Option<Sse>`) で持つと、どの命令でも
 //!   文脈を作って分ける度に 145 バイトを動かし、参照実行器が 1.7% 遅くなった (scratch-by-ref)。
+//! - RCP・RSQRT の近似は Intel の CPU の値。CI の CPU (Intel でない) では値が違うので、差分試験は Intel の
+//!   CPU でだけ同じ値を求め、他では Intel の SDM の誤差の範囲で比べる (exact-on-intel)。
 //! - 実機との差分試験は SIGFPE で命令を飛ばす。SIGFPE は起こしたスレッドに届くので、飛ぶ先と起きた印は
 //!   スレッドごとに持つ (プロセスで一つにすると、並んで走る試験が互いの行き先を書き換えて偽の差が出た)。
 
@@ -33,7 +35,7 @@ const ORACLE: &str = "checks/x86-oracle/tests/oracle/sse.rs";
 const INST: &str = "crates/sake-cpu/src/inst.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 15] = [
+const KEEPS: [(&str, &str, &str); 16] = [
     (SSE, "pub const MXCSR_INIT: u32 = 0x1F80;", "スレッドの初めの MXCSR が Windows と違う"),
     (STEP, "                cpu.sse.set_mxcsr(sse.mxcsr()).unwrap_or(());\n            }\n            return Err(Exit::Trap(Trap::SimdError(unmasked)));", "#XM で命令の結果まで書くか、MXCSR の例外のフラグを立てない"),
     (CONTEXT, "pub const FX_WRITTEN: usize = FX_XMM + 8 * FX_REG;", "32 ビットの FXSAVE が XMM7 より後ろのバイトまで書く"),
@@ -45,6 +47,7 @@ const KEEPS: [(&str, &str, &str); 15] = [
     (WINDOWS, "[xmunhandled]=3221226165", "処理されなかった #XM の終了コードを実機と比べない"),
     (HARNESS, "    static RESUME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };", "差分試験の SIGFPE の飛ぶ先をプロセスで一つにし、並んで走る試験が互いに書き換える"),
     (ORACLE, "fn sse_unmasked_exceptions_match_the_cpu(", "隠していない例外 (#XM) の振る舞いを実機と比べない"),
+    (ORACLE, "    let loose = approximate(&op) && !intel();", "Intel の CPU の上でも近似の値を誤差の範囲で比べ、表が Intel の値と違っても気づかない (exact-on-intel)"),
     (INST, "pub const OP_BYTES: usize = 28;", "命令 (`Op`) の大きさの上限を広げ、全ての命令の解読と実行で写す量が増える (op-size)"),
     (INST, "const _: () = assert!(core::mem::size_of::<Op>() <= OP_BYTES);", "命令 (`Op`) の大きさを確かめず、大きな形を足して全ての命令が遅くなる (op-size)"),
     (STEP, "    fpu: &'a mut Option<crate::fpu::Fpu>,", "一命令の文脈が x87 の写しを値で持ち、どの命令でも写しの大きさの分を動かす (scratch-by-ref)"),
@@ -57,7 +60,12 @@ pub fn sse_state(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 15] = [masked_start, committed, wide_save, illegal, plain_gp, empty_record, accepted, translated, unchecked_exit, shared_resume, no_unmasked, wider_op, unchecked_op, fpu_by_value, sse_by_value];
+pub(crate) const BREAKS: [fn(&mut Repo); 16] = [masked_start, committed, wide_save, illegal, plain_gp, empty_record, accepted, translated, unchecked_exit, shared_resume, no_unmasked, wider_op, unchecked_op, fpu_by_value, sse_by_value, loose_on_intel];
+
+/// 自己試験: Intel の CPU の上でも近似の値を誤差の範囲で比べる。
+fn loose_on_intel(repo: &mut Repo) {
+    repo.edit(ORACLE, |text| text.replace(&["    let loose = approximate(&op)", " && !intel();"].concat(), "    let loose = approximate(&op);"));
+}
 
 /// 自己試験: 一命令の文脈に x87 の写しを値で持たせる。
 fn fpu_by_value(repo: &mut Repo) {

@@ -112,11 +112,11 @@ pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: MXCSR の予約のビットが立っていれば `None` (#GP。何も変えない)
+/// - 拒む: MXCSR の予約のビットが立っていれば、その値の `ReservedMxcsr` (#GP。何も変えない)
 /// - 後: 制御語・状態語・FOP・FIP・FDP と ST(0) から ST(7) を読み、縮めたタグのビットが 0 の物理的なレジスタを空きにし、MXCSR と XMM0 から XMM7 を読む @test(a_saved_context_restores_the_same_fpu)
 /// - 変える: fpu, sse
 /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
-pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Option<()> {
+pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Result<(), crate::sse::ReservedMxcsr> {
     let mut restored = *sse;
     restored.set_mxcsr(u32::from_le_bytes(take(bytes, FX_MXCSR)))?;
     for i in 0u8..8 {
@@ -140,7 +140,7 @@ pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Optio
         }
     }
     fpu.set_tags(tags);
-    Some(())
+    Ok(())
 }
 
 #[cfg(test)]
@@ -182,11 +182,11 @@ mod tests {
             prop_assert_eq!(back, fpu);
             let mut sse = Sse::INIT;
             sse.xmm = xmm;
-            prop_assert_eq!(sse.set_mxcsr(mxcsr), Some(()));
+            prop_assert_eq!(sse.set_mxcsr(mxcsr), Ok(()));
             let image = fx_saved(&fpu, &sse);
             let mut back = Fpu::INIT;
             let mut sse_back = Sse::INIT;
-            prop_assert_eq!(fx_restore(&mut back, &mut sse_back, &image), Some(()));
+            prop_assert_eq!(fx_restore(&mut back, &mut sse_back, &image), Ok(()));
             prop_assert_eq!(back, fpu);
             prop_assert_eq!(sse_back, sse);
             prop_assert_eq!(take::<4>(&image, FX_MXCSR), mxcsr.to_le_bytes());
@@ -197,7 +197,7 @@ mod tests {
             }
             let mut untouched = Fpu::INIT;
             let mut sse_untouched = Sse::INIT;
-            prop_assert_eq!(fx_restore(&mut untouched, &mut sse_untouched, &bad), None);
+            prop_assert_eq!(fx_restore(&mut untouched, &mut sse_untouched, &bad), Err(crate::sse::ReservedMxcsr(mxcsr | reserved << 16)));
             prop_assert_eq!((untouched, sse_untouched), (Fpu::INIT, Sse::INIT));
             prop_assert_eq!(take::<4>(&image, FX_MXCSR_MASK), MXCSR_MASK.to_le_bytes());
             let [abridged] = take::<1>(&image, FX_TAGS);

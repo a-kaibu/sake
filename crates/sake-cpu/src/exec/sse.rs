@@ -235,7 +235,7 @@ impl<B: Bus> Ctx<'_, B> {
             Op::MaskedStore { src, mask, at } => Ok(self.masked_store(src, mask, at)),
             Op::LoadControl(mem) => {
                 let value = self.read(Width::W32, Place::Mem(mem))?;
-                self.simd().set_mxcsr(value).ok_or(Exit::Trap(Trap::Protection))?;
+                self.simd().set_mxcsr(value).map_err(|_| Exit::Trap(Trap::Protection))?;
                 Ok(Done::NOTHING)
             }
             Op::StoreControl(mem) => {

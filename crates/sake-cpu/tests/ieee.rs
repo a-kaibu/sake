@@ -98,3 +98,22 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false, rounded: true });
 }
 
+
+/// RCPSS・RSQRTSS の近似の表 (Intel の CPU の値) が、どの作り手の CPU にも共通の Intel の SDM の約束
+/// (相対誤差 1.5 × 2^-12 以下) を全ての仮数で満たす。近似の値は指数によらず仮数 (RSQRT は指数の偶奇も) だけで
+/// 決まるので、[1, 2) と [2, 4) の全ての値で確かめれば、結果が正規化数になる全ての入力を確かめたことになる。
+/// Intel の CPU と同じ値であることは checks/x86-oracle が Intel の CPU の上で確かめる。
+#[test]
+fn approximations_stay_within_the_documented_error() {
+    let bound = 1.5 * 2f64.powi(-12);
+    for field in [127u32, 128] {
+        for mantissa in 0..1u32 << 23 {
+            let bits = field << 23 | mantissa;
+            let x = f64::from(f32::from_bits(bits));
+            let reciprocal = f64::from(f32::from_bits(ieee::reciprocal(bits)));
+            assert!((reciprocal * x - 1.0).abs() <= bound, "RCP {bits:#x}: {reciprocal}");
+            let root = f64::from(f32::from_bits(ieee::reciprocal_root(bits)));
+            assert!((root * x.sqrt() - 1.0).abs() <= bound, "RSQRT {bits:#x}: {root}");
+        }
+    }
+}

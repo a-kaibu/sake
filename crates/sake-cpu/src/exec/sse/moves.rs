@@ -97,7 +97,7 @@ impl<B: Bus> Ctx<'_, B> {
         let addr = self.simd_address(mem, true)?;
         let image = self.load_array::<{ crate::context::FX_BYTES }>(addr)?;
         let (mut fpu, mut sse) = (self.old.fpu, self.old.sse);
-        crate::context::fx_restore(&mut fpu, &mut sse, &image).ok_or(Exit::Trap(Trap::Protection))?;
+        crate::context::fx_restore(&mut fpu, &mut sse, &image).map_err(|_| Exit::Trap(Trap::Protection))?;
         *self.fpu = Some(fpu);
         *self.sse = Some(sse);
         Ok(Done::NOTHING)

@@ -9,7 +9,7 @@
 //! あれば FloatSave を読まない (guest/seh.golden の wait: ハンドラが FloatSave の状態語を書き換えても
 //! 状態語は変わらない)。
 
-use sake_cpu::context::{FX_BYTES, SAVE_BYTES, fx_restore, fx_saved, restore, saved};
+use sake_cpu::context::{FX_BYTES, SAVE_BYTES, fx_saved, restore, saved};
 use sake_cpu::{Cpu, Flags, Reg};
 
 /// CONTEXT のバイト数。
@@ -124,7 +124,10 @@ pub(super) fn decode(cpu: &mut Cpu, bytes: &[u8; 0x2CC]) -> Option<()> {
     }
     if flags & CONTEXT_EXTENDED_REGISTERS == CONTEXT_EXTENDED_REGISTERS {
         if let Some(Ok(image)) = bytes.get(EXTENDED..).map(<[u8; FX_BYTES]>::try_from) {
-            fx_restore(&mut cpu.fpu, &mut cpu.sse, &image)?;
+            match cpu.fx_restore(&image) {
+                Ok(()) => {}
+                Err(_) => return None,
+            }
         }
     } else if flags & CONTEXT_FLOATING_POINT == CONTEXT_FLOATING_POINT
         && let Some(Ok(image)) = bytes.get(FLOAT_SAVE..CR0_NPX).map(<[u8; SAVE_BYTES]>::try_from)

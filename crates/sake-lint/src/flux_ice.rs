@@ -18,6 +18,9 @@
 //! - 組の形の引数の閉包の filter の後に、組の参照の形の閉包の map を続ける
 //!   (`.filter(|(holds, _)| *holds).map(|&(_, error)| error)`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (測った誤りの一つを選ぶ、ctype.rs)。for 文で書く。
+//! - 他の crate から FXSAVE の像を読み込む (`cpu.fx_restore(&image)`) 結果を `?`・`.ok()`・`.is_err()` で読む:
+//!   flux-middle の rty/expr.rs が「index out of bounds: the len is 0」で止まった (NtContinue の CONTEXT の
+//!   拡張の部分、seh/context.rs)。match で分ける。
 //! - match の腕の中で、組を並べた配列を回す for 文にもう一つの for 文を入れ子にする
 //!   (`Mix::PackSigned(width) => { for (offset, source) in [(0, a), (per, b)] { for index in 0..per { .. } } }`):
 //!   同じ match の別の腕の繰り返しと合わせて flux-infer の infer.rs が「impossible case reached」で
@@ -123,6 +126,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.contains(".filter(|(") && line.contains(".map(|&(") {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
             }
+            if !path.starts_with("crates/sake-cpu/") && line.contains("fx_restore(") && [")?", ".ok()", ".is_err()", ".is_ok()", ".is_none()", ".is_some()"].iter().any(|read| line.contains(read)) {
+                report.add(path, at.saturating_add(1), "他の crate から FXSAVE の像を読み込む結果を ? や .ok()・.is_err() で読むと Flux が ICE で止まる (match で分ける)");
+            }
             if reassigned_match(line) {
                 report.add(path, at.saturating_add(1), "`?` で抜ける呼び出しへの match を変数へ入れ直すと Flux が ICE で止まる (たどる繰り返しと作る繰り返しに分けるか、別の変数で受ける)");
             }
@@ -166,6 +172,11 @@ fn sliced(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
 }
 
+/// 自己試験: CONTEXT の拡張の部分を読み込む結果を `.ok()?` で読む。
+fn restore_read(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/seh/context.rs", |text| format!("{text}\nfn broken(cpu: &mut Cpu, image: &[u8; FX_BYTES]) -> Option<()> {{\n    cpu.{}image).ok()?;\n    Some(())\n}}\n", "fx_restore("));
+}
+
 /// 自己試験: 符号付きで詰める演算を、組の配列の for 文の中の for 文で書く。
 fn nested_tuples(repo: &mut Repo) {
     repo.edit("crates/sake-cpu/src/exec/sse/lanes.rs", |text| {
@@ -174,12 +185,12 @@ fn nested_tuples(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 7] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, sliced, nested_tuples];
+pub(crate) const BREAKS: [fn(&mut Repo); 8] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, sliced, nested_tuples, restore_read];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };
