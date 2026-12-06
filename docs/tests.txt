@@ -289,6 +289,8 @@ sake::clock clock::any_working_host_matches_windows
 sake::clock clock::the_default_host_matches_windows
 sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard
 sake::codeset codeset::code_is_protected_from_inside_the_run_that_translates_it
+sake::coinit coinit::any_working_host_matches_windows
+sake::coinit coinit::the_default_host_matches_windows
 sake::compat compat::an_applied_profile_runs_like_the_setting_itself
 sake::compat compat::broken_documents_are_refused_with_the_reason
 sake::compat compat::other_executables_are_not_targets
@@ -633,6 +635,7 @@ sake::translated_api translated_api::the_calendar_scenario_translated_matches_wi
 sake::translated_api translated_api::the_capture_scenario_translated_matches_windows
 sake::translated_api translated_api::the_casemap_scenario_translated_matches_windows
 sake::translated_api translated_api::the_clock_scenario_translated_matches_windows
+sake::translated_api translated_api::the_coinit_scenario_translated_matches_windows
 sake::translated_api translated_api::the_compcheck_scenario_translated_matches_windows
 sake::translated_api translated_api::the_ctype_scenario_translated_matches_windows
 sake::translated_api translated_api::the_curdir_scenario_translated_matches_windows

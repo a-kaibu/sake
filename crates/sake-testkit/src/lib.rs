@@ -944,3 +944,10 @@ pub const MENU: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/menu.exe"));
 pub const MENU_GOLDEN: &[u8] = include_bytes!("../../../guest/menu.golden");
 /// `guest/menu.c` の終了コード。
 pub const MENU_EXIT: u32 = 42;
+
+/// COM の初期化 (CoInitialize・CoUninitialize)を確かめるゲスト (`guest/coinit.c`)。
+pub const COINIT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/coinit.exe"));
+/// `guest/coinit.c` を Windows 実機で動かしたときの標準出力。
+pub const COINIT_GOLDEN: &[u8] = include_bytes!("../../../guest/coinit.golden");
+/// `guest/coinit.c` の終了コード。
+pub const COINIT_EXIT: u32 = 42;

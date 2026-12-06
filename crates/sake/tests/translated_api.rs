@@ -384,4 +384,10 @@ mod translated_api {
     fn the_menu_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::MENU, sake_testkit::MENU_EXIT, sake_testkit::MENU_GOLDEN, CodePage::Western);
     }
+
+    /// COM の初期化 (CoInitialize・CoUninitialize) (1252 の設定)
+    #[test]
+    fn the_coinit_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::COINIT, sake_testkit::COINIT_EXIT, sake_testkit::COINIT_GOLDEN, CodePage::Western);
+    }
 }
