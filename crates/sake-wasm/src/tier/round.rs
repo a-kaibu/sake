@@ -37,24 +37,34 @@ impl Tier<'_> {
         }
         // 入口の EFLAGS の局所変数は、本筋が読むビットが正しい値にする: 値そのものか、遅延した形の前の
         // EFLAGS (演算が決めるビットを本筋が入口から読まないとき)。
-        let next_flags = match flags_write(self.block, &step) {
+        let block = self.block;
+        let loop_full = self.loop_full;
+        let next_flags = match flags_write(block, &step) {
             FlagsWrite::Unchanged => None,
-            FlagsWrite::Lazy(lazy) if !self.loop_full => writes_prior(self.block, lazy).then_some(lazy.prior),
-            FlagsWrite::Lazy(_) => Some(state.flags),
+            FlagsWrite::Lazy(lazy) => match loop_full {
+                true => Some(state.flags),
+                false => writes_prior(block, lazy).then_some(lazy.prior),
+            },
             FlagsWrite::Value(value) => Some(value),
         };
-        if let Some(value) = next_flags {
-            self.op(Instruction::LocalGet(local(self.block, value)));
-            moved.push(8);
-        }
+        let mut loads: Vec<u32> = Vec::new();
         let mut targets: Vec<u32> = moved.iter().map(|index| ENTRY.saturating_add(*index)).collect();
-        if let FlagsWrite::Lazy(lazy) = self.loop_flags
-            && !self.loop_full
+        if let Some(value) = next_flags {
+            loads.push(local(block, value));
+            targets.push(ENTRY.saturating_add(8));
+        }
+        let loop_flags = self.loop_flags;
+        let (loop_a, loop_b) = (self.loop_a, self.loop_b);
+        if let FlagsWrite::Lazy(lazy) = loop_flags
+            && !loop_full
         {
-            for (value, target) in [(lazy.a, self.loop_a), (lazy.b, self.loop_b)] {
-                self.op(Instruction::LocalGet(local(self.block, value)));
+            for (value, target) in [(lazy.a, loop_a), (lazy.b, loop_b)] {
+                loads.push(local(block, value));
                 targets.push(target);
             }
+        }
+        for at in loads {
+            self.op(Instruction::LocalGet(at));
         }
         for target in targets.iter().rev() {
             self.op(Instruction::LocalSet(*target));

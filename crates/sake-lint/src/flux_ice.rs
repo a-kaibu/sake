@@ -7,11 +7,17 @@
 //!   (`at = match child(registry, ..)? { Some(id) => id, None => registry.add(..) }`): flux-infer の
 //!   infer.rs が「impossible case reached」で止まった (RegCreateKeyExA の途中のキーを作る、registry.rs)。
 //!   あるものをたどる繰り返しと、作る繰り返しに分ける。
+//! - 組を並べる trait object の繰り返し (`&mut dyn Iterator<Item = (Value, u32)>`) を閉包の引数にする:
+//!   flux-infer の infer.rs が組の篩の有無の違う二つの型の比較で止まった (入口の EFLAGS の要るビット、
+//!   tier.rs)。具体的な型のまま渡して、結果だけを閉包で読む。
 
 use crate::{Repo, Report, Rule};
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 1] = [(".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)")];
+const PATTERNS: [(&str, &str); 2] = [
+    (".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)"),
+    ("dyn Iterator<Item = (", "組を並べる trait object の繰り返しを渡すと Flux が ICE で止まる (具体的な型のまま渡す)"),
+];
 
 /// 変数へ入れ直す、`?` で抜ける呼び出しへの match の行 (`    at = match f(..)? {`)。
 ///
@@ -55,13 +61,18 @@ fn reassigned(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 入口の EFLAGS の要るビットを、組を並べる trait object を取る閉包で求める。
+fn dyn_tuples(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/tier.rs", |text| format!("{text}\nfn broken(roots: &mut {}Value, u32)>) -> usize {{ roots.count() }}\n", "dyn Iterator<Item = ("));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 2] = [take_while_tuple, reassigned];
+pub(crate) const BREAKS: [fn(&mut Repo); 3] = [take_while_tuple, reassigned, dyn_tuples];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

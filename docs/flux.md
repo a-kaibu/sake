@@ -30,6 +30,8 @@ sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、�
 | 借りた欄を `match` で読みながら、同じ欄へ書く | 先に `let owner = section.owner;` で写す |
 | 写せる値の待ちを `&mut` で型紙に分けて、枝を進めた後で書く | 写して書き換えた全体を置き直す |
 | `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let stack = win.default_stack;` |
+| 同じ関数の中で、`self` の欄を腕の条件 (`Lazy(lazy) if !self.loop_full`) で読み、後で `self.op(.. local(self.block, v) ..)` | 欄を先に写し (`let block = self.block;`)、積む局所変数を集めてから `self.op` を呼ぶ |
+| 組を並べる trait object の繰り返し (`&mut dyn Iterator<Item = (Value, u32)>`) を閉包の引数にする | 具体的な型のまま `demand(block, ..)` へ渡し、結果だけを閉包で読む (lint flux-ice) |
 | 箱の中身を `*self.inner` で分ける | `let Session { inner, .. } = self;` で取り出してから分ける |
 | `(1 << BITS) - 1` を式の中で | 名前のある定数 (`PAGE_LAST`) |
 | 閉包の中で `?` を続ける (`env.mem(.., \|mem\| { ..?; ..? })`) | 名前のある関数 (`push_frame`) を閉包から呼ぶ |

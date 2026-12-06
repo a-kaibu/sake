@@ -574,8 +574,8 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     // 入口の EFLAGS の要るビット: 作用と、どの statepoint を書くのにも要るもの (途中の出口も含む)。
     let exits = || block.steps.iter().flat_map(|step| state_uses(block, step));
     let entry_flags = block.nodes.iter().position(|node| *node == Node::Input(Input::Flags));
-    let need_of = |roots: &mut dyn Iterator<Item = (Value, u32)>| entry_flags.and_then(|at| demand(block, roots).get(at).copied()).unwrap_or(0);
-    let mut need = need_of(&mut effects().chain(exits()));
+    let at_entry = |need: Vec<u32>| entry_flags.and_then(|at| need.get(at).copied()).unwrap_or(0);
+    let mut need = at_entry(demand(block, effects().chain(exits())));
     // 周を繰り返すとき、遅延した形の決めるビットを本筋が入口から読むなら、次の周の入口に値そのものを置く。
     let loop_full = match flags_write(block, &last) {
         FlagsWrite::Lazy(lazy) => need & lazy.op.defines() != 0,
@@ -584,7 +584,7 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let mut last_roots: Vec<Value> = state_uses(block, &last).map(|(value, _)| value).collect();
     if loop_full {
         last_roots.push(last.after.flags);
-        need = need_of(&mut effects().chain(exits()).chain([(last.after.flags, sake_ssa::demand::ALL)]));
+        need = at_entry(demand(block, effects().chain(exits()).chain([(last.after.flags, sake_ssa::demand::ALL)])));
     }
     let mut main = alloc_flags(block.nodes.len());
     reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(last_roots.iter().copied()), &mut main);
