@@ -1806,9 +1806,9 @@ verified = ["seh.golden: raise.returned, raise:, raise.many:, raise.null:, neste
 module = "kernel32"
 name = "RtlUnwind"
 args = 4
-contract = "行き先の登録より内側のハンドラを、巻き戻しの印 (行き先が NULL なら EXCEPTION_EXIT_UNWIND も) を立てた記録 (渡されなければ STATUS_UNWIND の記録) で呼んで連なりから外し、行き先で EAX を ReturnValue にして呼び出し元へ戻る。行き先より外の登録は STATUS_INVALID_UNWIND_TARGET、スタックの外の登録は STATUS_BAD_STACK を上げる。Windows 実機は戻るとき EBX・ESI・EDI を保たない (中で捉えた値に戻すので、呼ぶ側が保つ。C のランタイムの _global_unwind2 と同じ) が、sake は呼んだときの値に戻す。"
+contract = "行き先の登録より内側のハンドラを、巻き戻しの印 (行き先が NULL なら EXCEPTION_EXIT_UNWIND も) を立てた記録 (渡されなければ STATUS_UNWIND の記録) で呼んで連なりから外し、行き先で EAX を ReturnValue にして呼び出し元へ戻る。行き先より外の登録は STATUS_INVALID_UNWIND_TARGET、スタックの外の登録は STATUS_BAD_STACK を上げる。連なりに無い行き先 (最初の登録より下) は、どのハンドラも巻き戻しで呼ばずに続けられない STATUS_INVALID_UNWIND_TARGET を上げる。渡された記録のフラグへ巻き戻しの印を書き足すので、読めない記録は読み込み、読めて書けない記録は書き込みの access violation (引数 1 と記録 + 4) を上げる。Windows 実機は戻るとき EBX・ESI・EDI を保たない (中で捉えた値に戻すので、呼ぶ側が保つ。C のランタイムの _global_unwind2 と同じ) が、sake は呼んだときの値に戻す。"
 unsupported = []
-verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0, unwind.params0, unwind.code1, unwind.flags1, unwind.head_is_target", "sehrefuse.golden: refused.unwound, refused.head_is_frame", "sehdisposition.golden: refused.unwound, refused.head_is_frame"]
+verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0, unwind.params0, unwind.code1, unwind.flags1, unwind.head_is_target", "sehrefuse.golden: refused.unwound, refused.head_is_frame", "sehdisposition.golden: refused.unwound, refused.head_is_frame", "sehunwindro.golden: code, params, access, offset, unwinding", "sehbadtarget.golden: handler.code, handler.flags, handled"]
 
 [[api]]
 module = "kernel32"
@@ -2091,9 +2091,9 @@ verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzer
 module = "user32"
 name = "GetSystemMetrics"
 args = 1
-contract = "96 DPI の 1024x768 の画面の値: SM_CXSCREEN・SM_CYSCREEN、SM_CXVSCROLL 17、SM_CYCAPTION 23、SM_CXBORDER・SM_CYBORDER 1、SM_CXFIXEDFRAME・SM_CYFIXEDFRAME 3、SM_CXICON・SM_CYICON・SM_CXCURSOR・SM_CYCURSOR 32、SM_CYMENU 20、SM_CXMIN・SM_CXMINTRACK 136、SM_CYMIN・SM_CYMINTRACK 39、SM_CXFRAME・SM_CYFRAME 4、SM_CXEDGE・SM_CYEDGE 2、SM_CXMAXTRACK・SM_CYMAXTRACK (画面 + 20)、SM_CXMAXIMIZED 1040・SM_CYMAXIMIZED 736、SM_CXPADDEDBORDER 4。負か 0x2003 より大きい番号は 0 と ERROR_INVALID_PARAMETER。スレッドの最初の呼び出しは最後のエラーを 0 にし、後は変えない。"
-unsupported = ["測っていない番号"]
-verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.again, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cxicon, metric.cyicon, metric.cxcursor, metric.cycursor, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative"]
+contract = "Windows 実機の CI の画面 (96 DPI、1024x768) で測った値 (guest/metrics.golden から build.rs が作る表): -0x100 から 0x2710 の番号ごとの値と最後のエラー。0x00-0x60・0x1000・0x1800・0x2000-0x2006 は最後のエラーを変えず (SM_MEDIACENTER 0x57 は ERROR_FILE_NOT_FOUND)、-0x100 から -1・0x61-0x17FF (0x1000 の他)・0x1801-0x1FFF・0x2007-0x2710 は 0 と ERROR_INVALID_PARAMETER。プロセスで最初の呼び出しと、プロセスで最初の SM_CXSIZE (と一度だけの準備を共にする番号) は最後のエラーを 0 にする (スレッドごとではない)。"
+unsupported = ["測った範囲の外の番号", "実行ごとに値が変わる番号", "測っていない番号のプロセスで最初の呼び出し", "測っていない user32 の関数の後の、プロセスで最初の呼び出し", "一度だけの準備 (SM_CXSIZE) を共にするか測っていない番号", "測っていない user32 の関数の後の、一度だけの準備 (SM_CXSIZE) を共にする番号", "最後のエラーを変える番号の一度だけの準備"]
+verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.again, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cxicon, metric.cyicon, metric.cxcursor, metric.cycursor, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative", "metrics.golden: metric.0x0000004a, metric.0x0000002a, metric.0x0000001e, metric.0x00000057, metric.0x00001001", "metricfirst.golden: first.error, size.error"]
 
 [[api]]
 module = "user32"
@@ -2173,6 +2173,14 @@ args = 7
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。"
 unsupported = ["DC でないハンドル", "装置のビットマップ以外", "画素の読み出し", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO"]
 verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second"]
+
+[[api]]
+module = "gdi32"
+name = "GetDeviceCaps"
+args = 2
+contract = "画面・ウィンドウ・既定のビットマップのメモリ DC は同じ値 (Windows 実機の CI の画面): 番号 0x00-0x7F は測った表 (DRIVERVERSION 0x4000、TECHNOLOGY 1、HORZSIZE 271、VERTSIZE 203、HORZRES 1024、VERTRES 768、BITSPIXEL 32、PLANES 1、NUMBRUSHES・NUMPENS・NUMCOLORS -1、RASTERCAPS 0x7E99、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など。奇数の番号は 0)、-0x100 から 0x200 の他の番号は 0。最後のエラーは変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE。表は guest/devcaps.golden から build.rs が作る。"
+unsupported = ["DC でない GDI のオブジェクト", "既定でないビットマップを選んだメモリ DC", "測った範囲の外の番号"]
+verified = ["devcaps.golden: screen.0x00000008, screen.0x0000000c, screen.0x00000058, memory.0x00000008, nodc.0x0000000c, null.0x0000000c"]
 
 [[api]]
 module = "gdi32"

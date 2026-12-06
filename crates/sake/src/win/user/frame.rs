@@ -50,56 +50,100 @@ pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 
-/// SM_CXFIXEDFRAME・SM_CYFIXEDFRAME。
-const FIXED_FRAME: i32 = 3;
-/// SM_CXFRAME・SM_CYFRAME (SM_CXPADDEDBORDER を足したものが、題名の欄か太い枠のある枠の幅)。
-const FRAME: i32 = 4;
-/// SM_CXPADDEDBORDER。
-const PADDED_BORDER: i32 = 4;
-/// SM_CYCAPTION。
-const CAPTION: i32 = 23;
-/// SM_CYMENU。
-const MENU: i32 = 20;
-/// SM_CXICON・SM_CYICON・SM_CXCURSOR・SM_CYCURSOR (96 DPI)。
-const CURSOR: i32 = 32;
-/// SM_CXEDGE・SM_CYEDGE。
-const EDGE: i32 = 2;
-/// SM_CXMINTRACK・SM_CYMINTRACK。
-pub const MIN_TRACK: (i32, i32) = (136, 39);
-/// SM_CXMAXTRACK・SM_CYMAXTRACK。
-const MAX_TRACK: (i32, i32) = (SCREEN.x.saturating_add(20), SCREEN.y.saturating_add(20));
+/// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。
+#[derive(Clone, Copy, Debug)]
+struct Metric {
+    first: i32,
+    last: i32,
+    value: i32,
+    error: Option<WinError>,
+}
 
-/// 測った GetSystemMetrics の値 (番号, 値)。
-const METRICS: [(u32, i32); 26] = [
-    (0, SCREEN.x),
-    (1, SCREEN.y),
-    (2, 17),
-    (4, CAPTION),
-    (5, 1),
-    (6, 1),
-    (7, FIXED_FRAME),
-    (8, FIXED_FRAME),
-    (11, CURSOR),
-    (12, CURSOR),
-    (13, CURSOR),
-    (14, CURSOR),
-    (15, MENU),
-    (28, MIN_TRACK.0),
-    (29, MIN_TRACK.1),
-    (32, FRAME),
-    (33, FRAME),
-    (34, MIN_TRACK.0),
-    (35, MIN_TRACK.1),
-    (45, EDGE),
-    (46, EDGE),
-    (59, MAX_TRACK.0),
-    (60, MAX_TRACK.1),
-    (61, SCREEN.x.saturating_add(16)),
-    (62, SCREEN.y.saturating_sub(32)),
-    (92, PADDED_BORDER),
-];
-/// 番号の上限 (SM_REMOTECONTROL 0x2001 を含む範囲。これより大きいか負の番号は 0 と ERROR_INVALID_PARAMETER)。
-const LAST_METRIC: u32 = 0x2003;
+include!(concat!(env!("OUT_DIR"), "/metrics_table.rs"));
+
+/// プロセスで一度だけ起きる、最後のエラーを 0 にする準備の状態 (Windows 実機: プロセスで最初の GetSystemMetrics と、
+/// プロセスで最初の [`ONCE_TRIGGERS`] の番号 (SM_CXSIZE など) が 0 にする。スレッドごとではない)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Once {
+    /// まだ起きていない (前に呼んだ user32 の関数は、測った前置き [`MEASURED_PREFIX`] だけ)。
+    #[default]
+    Pending,
+    /// 起きた。
+    Done,
+    /// まだ起きていないが、測っていない user32 の関数を先に呼んだ (それが準備を済ませたかは測っていない)。
+    Unknown,
+}
+
+/// GetSystemMetrics の、プロセスで一度だけの準備。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MetricsOnce {
+    /// プロセスで最初の GetSystemMetrics。
+    called: Once,
+    /// プロセスで最初の [`ONCE_TRIGGERS`] の番号。
+    sized: Once,
+}
+
+/// プロセスで最初の GetSystemMetrics の前に呼んでも、それが最後のエラーを 0 にすることを測った user32 の関数
+/// (guest/metricfirst.c の前置き。吉里吉里2 と同じ)。
+const MEASURED_PREFIX: [&str; 2] = ["GetKeyboardType", "LoadStringA"];
+/// プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った番号 (guest/metrics.c の 0 と guest/metricfirst.c の
+/// SM_MIDEASTENABLED)。
+const FIRST_MEASURED: [i32; 2] = [0, 0x4A];
+
+/// 番号が、一度だけの準備 ([`ONCE_TRIGGERS`]) を共にするか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Role {
+    Trigger,
+    Clean,
+    Unknown,
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: [`ONCE_TRIGGERS`] にあれば `Trigger`、[`ONCE_CLEAN`] の続きにあれば `Clean`、他は `Unknown` @test(the_metricfirst_scenario_translated_matches_windows)
+fn role(index: i32) -> Role {
+    if ONCE_TRIGGERS.contains(&index) {
+        return Role::Trigger;
+    }
+    if ONCE_CLEAN.iter().any(|&(first, last)| first <= index && index <= last) {
+        return Role::Clean;
+    }
+    Role::Unknown
+}
+
+impl MetricsOnce {
+    /// user32 の関数 `name` を呼ぶ前に、まだ起きていない準備を、測っていない関数の後なら `Unknown` にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `name` が GetSystemMetrics か測った前置きなら変えない。他の関数なら `Pending` の準備を `Unknown` にする @test(the_metricfirst_scenario_translated_matches_windows)
+    /// - 変える: self
+    pub fn saw(&mut self, name: &str) {
+        if (self.called != Once::Pending && self.sized != Once::Pending) || name == "GetSystemMetrics" || MEASURED_PREFIX.contains(&name) {
+            return;
+        }
+        for once in [&mut self.called, &mut self.sized] {
+            if *once == Once::Pending {
+                *once = Once::Unknown;
+            }
+        }
+    }
+}
+
+/// SM_CXFRAME・SM_CYFRAME (SM_CXPADDEDBORDER を足したものが、題名の欄か太い枠のある枠の幅)。
+const FRAME: i32 = SM_CXFRAME;
+/// SM_CXPADDEDBORDER。
+const PADDED_BORDER: i32 = SM_CXPADDEDBORDER;
+/// SM_CYCAPTION。
+const CAPTION: i32 = SM_CYCAPTION;
+/// SM_CYMENU。
+const MENU: i32 = SM_CYMENU;
+/// SM_CXEDGE・SM_CYEDGE。
+const EDGE: i32 = SM_CXEDGE;
+/// SM_CXMINTRACK・SM_CYMINTRACK。
+pub const MIN_TRACK: (i32, i32) = (SM_CXMINTRACK, SM_CYMINTRACK);
+/// SM_CXMAXTRACK・SM_CYMAXTRACK。
+const MAX_TRACK: (i32, i32) = (SM_CXMAXTRACK, SM_CYMAXTRACK);
 
 /// ウィンドウの長方形からクライアントの長方形への、四辺の幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -213,19 +257,46 @@ pub fn min_max(insets: Insets) -> Vec<u8> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 範囲の中の測っていない番号は `End`
-/// - 後: 測った番号はその値。負か 0x2003 より大きい番号は 0 と ERROR_INVALID_PARAMETER。他の最後のエラーは、スレッドの最初の呼び出しなら 0、後は変えない
+/// - 拒む: 測った範囲の外の番号、最後のエラーを 0 以外へ変える番号の一度だけの準備、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
+/// - 後: 測った値を返す。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
 /// - 変える: env, win.user
-/// - 失敗: 変えうる env, win.user — スレッドを覚えた後で最後のエラーを書く途中で止まる
+/// - 失敗: 変えうる env, win.user — 準備を済ませた後で最後のエラーを書く途中で止まる
 fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
-    if index > LAST_METRIC {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    const API: &str = "GetSystemMetrics";
+    let index = index.cast_signed();
+    let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);
+    let metric = match MEASURED_METRICS.get(found) {
+        Some(metric) if metric.first <= index => *metric,
+        _ if VARYING_METRICS.contains(&index) => return Err(unsupported(API, "実行ごとに値が変わる番号")),
+        _ => return Err(unsupported(API, "測った範囲の外の番号")),
+    };
+    let value = metric.value.cast_unsigned();
+    let once = win.user.metrics;
+    let called = match once.called {
+        Once::Pending if FIRST_MEASURED.contains(&index) => true,
+        Once::Pending => return Err(unsupported(API, "測っていない番号のプロセスで最初の呼び出し")),
+        Once::Unknown => return Err(unsupported(API, "測っていない user32 の関数の後の、プロセスで最初の呼び出し")),
+        Once::Done => false,
+    };
+    let sized = match (once.sized, role(index)) {
+        (Once::Pending, Role::Trigger) => true,
+        (Once::Done, _) | (Once::Pending | Once::Unknown, Role::Clean) => false,
+        (Once::Pending | Once::Unknown, Role::Unknown) => return Err(unsupported(API, "一度だけの準備 (SM_CXSIZE) を共にするか測っていない番号")),
+        (Once::Unknown, Role::Trigger) => return Err(unsupported(API, "測っていない user32 の関数の後の、一度だけの準備 (SM_CXSIZE) を共にする番号")),
+    };
+    let error = match (called || sized, metric.error) {
+        (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
+        (true, Some(_)) => return Err(unsupported(API, "最後のエラーを変える番号の一度だけの準備")),
+        (false, error) => error,
+    };
+    win.user.metrics.called = Once::Done;
+    if sized {
+        win.user.metrics.sized = Once::Done;
     }
-    let value = METRICS.iter().find(|(known, _)| *known == index).map(|(_, value)| *value).ok_or(unsupported("GetSystemMetrics", "測っていない番号"))?;
-    if win.user.metrics_threads.insert(at.thread) {
-        return win.fail(env, at.thread, WinError::SUCCESS, value.cast_unsigned());
+    match error {
+        Some(error) => win.fail(env, at.thread, error, value),
+        None => Ok(Reply::Return(value)),
     }
-    Ok(Reply::Return(value.cast_unsigned()))
 }
 
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。

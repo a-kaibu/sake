@@ -7,7 +7,7 @@
 //! にして呼び出し元へ戻る。記録を渡されなければ STATUS_UNWIND の記録を作る。
 
 use super::context::{CONTEXT_BYTES, encode};
-use super::dispatch::on_stack;
+use super::dispatch::{on_stack, write_all};
 use super::*;
 use crate::win::api::{Api, At, api};
 
@@ -124,7 +124,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配る。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す @test(the_seh_scenario_matches_windows)
+    /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配る。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(the_seh_scenario_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
     /// - 変える: env, self.exception, self.threads
     /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn seh(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, request: Request) -> Result<(), End> {
@@ -150,9 +150,19 @@ impl Windows {
                 if target == 0 {
                     found.flags |= EXCEPTION_EXIT_UNWIND;
                 }
+                if record != 0 {
+                    // Windows 実機は渡された記録のフラグへ巻き戻しの印を書き足す (読めて書けない記録は書き込みの
+                    // access violation。guest/sehunwindro.golden)。
+                    let flags = Va::new(record).wrapping_add(4);
+                    if let Err(fault) = env.mem(self.process, |mem| mem.write(flags, &found.flags.to_le_bytes()))? {
+                        return self.raise(env, thread, access_violation(frame.ret, fault));
+                    }
+                }
                 let block = Block::new(Kind::Unwind, rec, ctx, target);
                 let context = encode(&cpu, frame.ret);
-                let written = env.mem(self.process, |mem| mem.write(Va::new(ctx), &context))?;
+                let local_record = found.bytes();
+                let pieces: [(u32, &[u8]); 2] = [(ctx, context.as_slice()), (local, if record == 0 { local_record.as_slice() } else { &[] })];
+                let written = env.mem(self.process, |mem| write_all(mem, &pieces))?;
                 if written.is_err() {
                     return self.terminate(env, found);
                 }

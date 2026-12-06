@@ -17,11 +17,14 @@ mod seh {
     use sake_testkit as kit;
 
     /// ハンドラが処理して最後まで進むゲスト (ゲスト、golden、終了コード)。sehbottom は底の登録のハンドラを直に呼ぶ。
-    const HANDLED: [(&[u8], &[u8], u32); 4] = [
+    /// sehunwindro は書けない記録で、sehbadtarget は連なりに無い行き先で RtlUnwind を呼び、上がった例外から抜け出す。
+    const HANDLED: [(&[u8], &[u8], u32); 6] = [
         (kit::SEH, kit::SEH_GOLDEN, kit::HEADLESS_EXIT),
         (kit::SEHBOTTOM, kit::SEHBOTTOM_GOLDEN, kit::SEHBOTTOM_EXIT),
         (kit::SEHREFUSE, kit::SEHREFUSE_GOLDEN, kit::SEHREFUSE_EXIT),
         (kit::SEHDISPOSITION, kit::SEHDISPOSITION_GOLDEN, kit::SEHDISPOSITION_EXIT),
+        (kit::SEHUNWINDRO, kit::SEHUNWINDRO_GOLDEN, kit::SEHUNWINDRO_EXIT),
+        (kit::SEHBADTARGET, kit::SEHBADTARGET_GOLDEN, kit::SEHBADTARGET_EXIT),
     ];
 
     /// 処理されずに例外の番号で終わるゲスト: 底のハンドラが未処理の例外の関数を呼んで巻き戻す

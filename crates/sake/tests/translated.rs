@@ -424,6 +424,24 @@ mod translated {
         matches_golden(sake_testkit::LOADSTR, sake_testkit::LOADSTR_EXIT, sake_testkit::LOADSTR_GOLDEN, CodePage::Western);
     }
 
+    /// GetSystemMetrics の全ての番号 (1252 の設定)
+    #[test]
+    fn the_metrics_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::METRICS, sake_testkit::METRICS_EXIT, sake_testkit::METRICS_GOLDEN, CodePage::Western);
+    }
+
+    /// GetDeviceCaps の全ての番号 (1252 の設定)
+    #[test]
+    fn the_devcaps_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DEVCAPS, sake_testkit::DEVCAPS_EXIT, sake_testkit::DEVCAPS_GOLDEN, CodePage::Western);
+    }
+
+    /// プロセスで最初の GetSystemMetrics と一度だけの準備 (1252 の設定)
+    #[test]
+    fn the_metricfirst_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::METRICFIRST, sake_testkit::METRICFIRST_EXIT, sake_testkit::METRICFIRST_GOLDEN, CodePage::Western);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {

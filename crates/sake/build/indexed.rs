@@ -1,0 +1,355 @@
+//! Windows 実機で測った番号ごとの値 (GetSystemMetrics は guest/metrics.golden、GetDeviceCaps は
+//! guest/devcaps.golden) から、sake の表を作る。
+//!
+//! 表は実機の出力だけから作り、推測で埋めない。出力が表の形に収まらなければ (同じ実行の中で値が
+//! 変わる番号、測った範囲の抜けや重なり、DC の種類で違う値、最後のエラーを変える GetDeviceCaps の番号)、
+//! ビルドを失敗させる。表の形は crates/sake/src/win/user/frame.rs の `Metric` と
+//! crates/sake/src/win/gdi/device.rs の `DEVICE_CAPS` と同じ。
+//!
+//! guest/metrics.golden の行 (書き方は guest/metrics.c):
+//! - fresh.I=E0 E1 E2: 新しいスレッドで番号 0、番号 I、もう一度番号 I を呼んだ後の最後のエラー。最初の行の E0 だけが 0
+//!   (プロセスで最初の呼び出し) で、他の E0 は 1234 でなければならない。E1 が E2 と違う番号 (プロセスで最初の一度だけ
+//!   最後のエラーを 0 にする番号) は一つだけでなければならない。
+//! - first.V error=E: 主のスレッドの最初の呼び出し (番号 0)。他のスレッドの後なので、E は 1234 でなければならない。
+//! - metric.I=V error=E: 番号 I の値と最後のエラー (1234 は変えない)。
+//! - metric.I=varies: 実行ごとに値が変わるので呼ばない番号 (sake は断る)。
+//! - changed.I=V: 二度目に読んだ値が違う番号 (在れば失敗)。
+//! - again.I=V error=E: もう一度読んだ番号 (metric の行と同じでなければ失敗)。
+//! - range.A..B=V error=E: A から B まで (両端を含む) の番号が同じ値と最後のエラー。
+//!
+//! guest/metricfirst.golden の行 (書き方は guest/metricfirst.c) は、吉里吉里2 と同じ前置きの後のプロセスで最初の
+//! 呼び出しが最後のエラーを 0 にすること (`first.error`) を確かめ、区切り (`segment.`) の順に呼んだ番号と 0 にした番号
+//! (`zero.`)、最後の SM_CXSIZE (`size.error`) から、一度だけの準備を共にする番号と共にしない番号を知る。
+//!
+//! guest/devcaps.golden の行 (書き方は guest/devcaps.c):
+//! - screen.I=V error=E と memory.I=V error=E: 画面とメモリの DC の番号 0x00-0x7F (と 0x80・0x100・-1)。
+//! - differs.K.I=V error=E: DC の種類 K で画面の DC と違う番号 (在れば失敗)。
+//! - odd.K.I=V error=E: 0x00-0x7F の外の 0 でない値か最後のエラーを変える番号 (在れば失敗)。
+//! - nodc.I=V error=E と null.I=V error=E: DC でないハンドルと NULL。
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+/// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
+const MARK: u32 = 1234;
+/// SM_CXSIZE (プロセスで最初の一度だけ最後のエラーを 0 にすると分かった番号。guest/metricfirst.c が最後に呼ぶ)。
+const SIZE_METRIC: i32 = 0x1E;
+/// guest/metricfirst.c の区切りが飛ばす番号 (SM_CXSIZE と SM_CXSMSIZE と、実行ごとに値が変わる 0x5D)。
+const SKIPPED: [i32; 3] = [SIZE_METRIC, 0x34, 0x5D];
+/// guest/metricfirst.c が前置きの後で最初に呼ぶ番号 (SM_MIDEASTENABLED)。
+const FIRST_AFTER_PREFIX: i32 = 0x4A;
+/// GetSystemMetrics の測った番号の範囲 (両端を含む。guest/metrics.c の scan)。
+const SCANNED: (i32, i32) = (-0x100, 0x2710);
+/// GetDeviceCaps の測った番号の範囲 (両端を含む。guest/devcaps.c の scan)。
+const SCANNED_CAPS: (i32, i32) = (-0x100, 0x200);
+/// GetDeviceCaps の表の番号の数 (0x00-0x7F)。
+const CAPS: usize = 0x80;
+
+/// `0x` の 16 進の 32 ビット。
+fn hex(text: &str) -> Result<u32, String> {
+    let digits = text.strip_prefix("0x").ok_or_else(|| format!("16 進でない: {text}"))?;
+    u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
+}
+
+/// `0x` の 16 進の 32 ビットを符号付きで。
+fn signed(text: &str) -> Result<i32, String> {
+    Ok(hex(text)?.cast_signed())
+}
+
+/// `V error=E` を値と最後のエラーへ。
+fn value_error(text: &str) -> Result<(i32, u32), String> {
+    let (value, error) = text.split_once(" error=").ok_or_else(|| format!("error の無い行: {text}"))?;
+    Ok((signed(value)?, hex(error)?))
+}
+
+/// 最後のエラーの書き方 (1234 は変えない)。
+fn effect(error: u32) -> String {
+    if error == MARK { "None".to_owned() } else { format!("Some(WinError({error:#x}))") }
+}
+
+/// guest/metrics.golden と guest/metricfirst.golden から `MEASURED_METRICS` (番号の続きごとの値と最後のエラー) と
+/// `ONCE_TRIGGERS`・`ONCE_CLEAN` (プロセスで最初の一度だけ最後のエラーを 0 にする準備を共にする番号と、共にしない番号) を作る。
+pub fn metrics(golden: &str, first_golden: &str) -> Result<String, String> {
+    let mut first = None;
+    let mut fresh: Vec<(i32, [u32; 3])> = Vec::new();
+    let mut varying: Vec<i32> = Vec::new();
+    let mut single: BTreeMap<i32, (i32, u32)> = BTreeMap::new();
+    let mut runs: Vec<(i32, i32, i32, u32)> = Vec::new();
+    let mut again: Vec<(i32, (i32, u32))> = Vec::new();
+    for line in golden.lines() {
+        if let Some(rest) = line.strip_prefix("fresh.") {
+            let (index, rest) = rest.split_once('=').ok_or_else(|| format!("= の無い行: {line}"))?;
+            let errors: Vec<u32> = rest.split(' ').map(hex).collect::<Result<_, _>>()?;
+            let errors: [u32; 3] = errors.try_into().map_err(|_| format!("エラーが三つでない行: {line}"))?;
+            fresh.push((signed(index)?, errors));
+        } else if let Some(rest) = line.strip_prefix("first.") {
+            first = Some(value_error(rest)?);
+        } else if let Some(rest) = line.strip_prefix("metric.") {
+            let (index, rest) = rest.split_once('=').ok_or_else(|| format!("= の無い行: {line}"))?;
+            if rest == "varies" {
+                varying.push(signed(index)?);
+            } else {
+                single.insert(signed(index)?, value_error(rest)?);
+            }
+        } else if let Some(rest) = line.strip_prefix("again.") {
+            let (index, rest) = rest.split_once('=').ok_or_else(|| format!("= の無い行: {line}"))?;
+            again.push((signed(index)?, value_error(rest)?));
+        } else if let Some(rest) = line.strip_prefix("range.") {
+            let (span, rest) = rest.split_once('=').ok_or_else(|| format!("= の無い行: {line}"))?;
+            let (start, end) = span.split_once("..").ok_or_else(|| format!(".. の無い行: {line}"))?;
+            let (value, error) = value_error(rest)?;
+            runs.push((signed(start)?, signed(end)?, value, error));
+        } else if line.starts_with("changed.") {
+            return Err(format!("同じ実行の中で値が変わる番号: {line}"));
+        } else if line != "metrics: exit" {
+            return Err(format!("読めない行: {line}"));
+        }
+    }
+    let (first_value, first_error) = first.ok_or("first の行が無い")?;
+    if first_error != MARK || single.get(&0).map(|&(value, _)| value) != Some(first_value) {
+        return Err("主のスレッドの最初の呼び出しが番号 0 の値と最後のエラー 1234 でない".to_owned());
+    }
+    for (index, seen) in &again {
+        if single.get(index) != Some(seen) {
+            return Err(format!("もう一度読んだ番号 {index:#x} が一度目と違う"));
+        }
+    }
+    let mut once = Once::default();
+    once.learn(&fresh_probes(&fresh, &single)?);
+    // 続きの行は、一つずつ書いた番号を飛ばして数えた続き (guest/metrics.c の scan)。まず続きで全ての番号を埋め、
+    // 一つずつ書いた番号で上書きする。
+    let width = usize::try_from(i64::from(SCANNED.1).saturating_sub(i64::from(SCANNED.0)).saturating_add(1)).map_err(|error| error.to_string())?;
+    let mut every: Vec<Option<(i32, u32)>> = vec![None; width];
+    let slot = |index: i32| usize::try_from(i64::from(index).saturating_sub(i64::from(SCANNED.0))).ok().filter(|&slot| slot < width).ok_or_else(|| format!("測った範囲の外の番号 {index:#x}"));
+    runs.sort_unstable();
+    let mut next = SCANNED.0;
+    for &(start, end, value, error) in &runs {
+        if start < next || end < start {
+            return Err(format!("続きが重なる: {start:#x}..{end:#x}"));
+        }
+        next = end.saturating_add(1);
+        for index in start..=end {
+            if !single.contains_key(&index) && !varying.contains(&index) {
+                *every.get_mut(slot(index)?).ok_or("番号の場所")? = Some((value, error));
+            }
+        }
+    }
+    for (&index, &seen) in &single {
+        *every.get_mut(slot(index)?).ok_or("番号の場所")? = Some(seen);
+    }
+    let mut merged: Vec<(i32, i32, i32, u32)> = Vec::new();
+    for (index, seen) in (SCANNED.0..=SCANNED.1).zip(&every) {
+        if varying.contains(&index) {
+            continue;
+        }
+        let (value, error) = seen.ok_or_else(|| format!("測っていない番号 {index:#x}"))?;
+        match merged.last_mut() {
+            Some(last) if last.2 == value && last.3 == error && last.1.checked_add(1) == Some(index) => last.1 = index,
+            _ => merged.push((index, index, value, error)),
+        }
+    }
+    let mut out = String::new();
+    writeln!(out, "/// Windows 実機で測った GetSystemMetrics の番号の続きごとの値 (guest/metrics.golden から build.rs が作る)。").map_err(|error| error.to_string())?;
+    writeln!(out, "const MEASURED_METRICS: [Metric; {}] = [", merged.len()).map_err(|error| error.to_string())?;
+    for (start, end, value, error) in &merged {
+        writeln!(out, "    Metric {{ first: {start}, last: {end}, value: {value}, error: {} }},", effect(*error)).map_err(|error| error.to_string())?;
+    }
+    writeln!(out, "];").map_err(|error| error.to_string())?;
+    once.learn(&first_probes(first_golden, &merged)?);
+    if let Some(both) = once.triggers.intersection(&once.clean).next() {
+        return Err(format!("番号 {both:#x} が一度だけの準備を共にし、共にしない"));
+    }
+    let triggers: Vec<i32> = once.triggers.iter().copied().collect();
+    let mut clean: Vec<(i32, i32)> = Vec::new();
+    for &index in &once.clean {
+        match clean.last_mut() {
+            Some(last) if last.1.checked_add(1) == Some(index) => last.1 = index,
+            _ => clean.push((index, index)),
+        }
+    }
+    for (name, index) in NAMED {
+        let value = merged.iter().find(|&&(start, end, _, _)| start <= index && index <= end).map(|&(_, _, value, _)| value).ok_or_else(|| format!("{name} ({index:#x}) を測っていない"))?;
+        writeln!(out, "/// {name} (番号 {index:#x}) の測った値。").map_err(|error| error.to_string())?;
+        writeln!(out, "const {name}: i32 = {value};").map_err(|error| error.to_string())?;
+    }
+    writeln!(out, "/// 実行ごとに値が変わる番号 (guest/metrics.c が呼ばない)。").map_err(|error| error.to_string())?;
+    writeln!(out, "const VARYING_METRICS: [i32; {}] = {varying:?};", varying.len()).map_err(|error| error.to_string())?;
+    writeln!(out, "/// プロセスで最初の一度だけ最後のエラーを 0 にする準備を共にする番号 (guest/metrics.golden と guest/metricfirst.golden)。").map_err(|error| error.to_string())?;
+    writeln!(out, "const ONCE_TRIGGERS: [i32; {}] = {triggers:?};", triggers.len()).map_err(|error| error.to_string())?;
+    writeln!(out, "/// その準備を共にしないと分かった番号の続き (両端を含む)。他の番号は分からない。").map_err(|error| error.to_string())?;
+    writeln!(out, "const ONCE_CLEAN: [(i32, i32); {}] = {clean:?};", clean.len()).map_err(|error| error.to_string())?;
+    Ok(out)
+}
+
+/// 一度だけの準備を共にする番号 (`triggers`) と、共にしないと分かった番号 (`clean`)。
+#[derive(Default)]
+struct Once {
+    triggers: std::collections::BTreeSet<i32>,
+    clean: std::collections::BTreeSet<i32>,
+}
+
+impl Once {
+    /// プロセスで、この順に呼んだ番号の列 `probes` (番号と、最後のエラーを 0 にしたか。`None` は他の理由でも 0 になり
+    /// 見分けられない) から分かることを足す。最初に 0 にした番号が準備を共にし、それより前の番号は共にしない。後の番号は
+    /// 分からない。
+    fn learn(&mut self, probes: &[(i32, Option<bool>)]) {
+        for &(index, zero) in probes {
+            if zero == Some(true) {
+                self.triggers.insert(index);
+                break;
+            }
+        }
+        let first_zero = probes.iter().position(|&(_, zero)| zero == Some(true));
+        for &(index, _) in probes.get(..first_zero.unwrap_or(0)).unwrap_or(&[]) {
+            self.clean.insert(index);
+        }
+    }
+}
+
+/// fresh の行 (新しいスレッドごとに番号 0、番号 I、もう一度 I) を確かめ、呼んだ順の列を返す。
+fn fresh_probes(fresh: &[(i32, [u32; 3])], single: &BTreeMap<i32, (i32, u32)>) -> Result<Vec<(i32, Option<bool>)>, String> {
+    let mut probes = Vec::new();
+    for (at, &(index, [thread, call, again])) in fresh.iter().enumerate() {
+        let want = if at == 0 { 0 } else { MARK };
+        if thread != want {
+            return Err(format!("新しいスレッドの番号 0 の最後のエラーが {want:#x} でない (fresh.{index:#x})"));
+        }
+        let (_, error) = *single.get(&index).ok_or_else(|| format!("metric の行の無い番号 {index:#x}"))?;
+        if again != error {
+            return Err(format!("もう一度呼んだ番号 {index:#x} の最後のエラーが metric の行と違う"));
+        }
+        if call != again && call != 0 {
+            return Err(format!("番号 {index:#x} の最初の最後のエラーが 0 でも metric の行でもない"));
+        }
+        // 最初のスレッドの番号 0 はプロセスで最初の呼び出しなので、準備とは見分けられない。
+        probes.push((0, if at == 0 { None } else { Some(false) }));
+        // 最後のエラーを変える番号は、準備が 0 にしても上書きするので見分けられない。
+        let zero = if error == MARK { Some(call == 0) } else { None };
+        probes.push((index, zero));
+    }
+    Ok(probes)
+}
+
+/// guest/metricfirst.golden を確かめ、呼んだ順の列を返す。
+fn first_probes(golden: &str, table: &[(i32, i32, i32, u32)]) -> Result<Vec<(i32, Option<bool>)>, String> {
+    let lookup = |index: i32| table.iter().find(|&&(start, end, _, _)| start <= index && index <= end).map(|&(_, _, value, error)| (value, error));
+    let mut lines = BTreeMap::new();
+    let mut segments: Vec<(i32, i32, Vec<i32>)> = Vec::new();
+    for line in golden.lines() {
+        if line == "metricfirst: exit" {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("segment.") {
+            let (start, end) = rest.split_once("..").ok_or_else(|| format!(".. の無い行: {line}"))?;
+            segments.push((signed(start)?, signed(end)?, Vec::new()));
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("zero.") {
+            segments.last_mut().ok_or_else(|| format!("区切りの前の行: {line}"))?.2.push(signed(rest)?);
+            continue;
+        }
+        let (name, value) = line.split_once('=').ok_or_else(|| format!("= の無い行: {line}"))?;
+        lines.insert(name, hex(value)?);
+    }
+    let value_of = |index: i32| lookup(index).map(|(value, _)| value.cast_unsigned());
+    let wanted = [("first", value_of(FIRST_AFTER_PREFIX)), ("first.error", Some(0)), ("size", value_of(SIZE_METRIC))];
+    for (name, want) in wanted {
+        if lines.get(name).copied() != want {
+            return Err(format!("guest/metricfirst.golden の {name} が {want:?} でない"));
+        }
+    }
+    let mut probes = vec![(FIRST_AFTER_PREFIX, None)];
+    for (start, end, zeros) in &segments {
+        let step: i64 = if start <= end { 1 } else { -1 };
+        let mut index = i64::from(*start);
+        loop {
+            let at = i32::try_from(index).map_err(|error| error.to_string())?;
+            if !SKIPPED.contains(&at) {
+                let (_, error) = lookup(at).ok_or_else(|| format!("測っていない番号 {at:#x}"))?;
+                let zero = zeros.contains(&at);
+                probes.push((at, if error == MARK || zero { Some(zero) } else { None }));
+            }
+            if index == i64::from(*end) {
+                break;
+            }
+            index = index.saturating_add(step);
+        }
+    }
+    let size = *lines.get("size.error").ok_or("size.error の行が無い")?;
+    probes.push((SIZE_METRIC, Some(size == 0)));
+    Ok(probes)
+}
+
+/// sake の他の所が使う、名前を付けて書き出す番号 (表に無ければビルドを失敗させる)。
+const NAMED: [(&str, i32); 9] = [
+    ("SM_CYCAPTION", 4),
+    ("SM_CYMENU", 15),
+    ("SM_CXFRAME", 32),
+    ("SM_CXMINTRACK", 34),
+    ("SM_CYMINTRACK", 35),
+    ("SM_CXEDGE", 45),
+    ("SM_CXMAXTRACK", 59),
+    ("SM_CYMAXTRACK", 60),
+    ("SM_CXPADDEDBORDER", 92),
+];
+
+/// guest/devcaps.golden から `DEVICE_CAPS` (番号 0x00-0x7F の値) と、測った番号の範囲、DC でないハンドルの
+/// 最後のエラーを作る。
+pub fn device_caps(golden: &str) -> Result<String, String> {
+    let mut kinds: BTreeMap<&str, BTreeMap<i32, (i32, u32)>> = BTreeMap::new();
+    for line in golden.lines() {
+        if line.starts_with("differs.") || line.starts_with("odd.") {
+            return Err(format!("表の形に収まらない番号: {line}"));
+        }
+        let Some((name, rest)) = line.split_once(".0x") else {
+            if line.starts_with("release") || line.starts_with("delete") || line.starts_with("class.") || line.starts_with("window.") || line.starts_with("destroy") || line == "devcaps: exit" {
+                continue;
+            }
+            return Err(format!("読めない行: {line}"));
+        };
+        let (index, rest) = rest.split_once('=').ok_or_else(|| format!("= の無い行: {line}"))?;
+        kinds.entry(name).or_default().insert(signed(&format!("0x{index}"))?, value_error(rest)?);
+    }
+    let screen = kinds.get("screen").ok_or("screen の行が無い")?;
+    if kinds.get("memory") != Some(screen) {
+        return Err("メモリの DC の値が画面の DC と違う".to_owned());
+    }
+    let mut caps = Vec::with_capacity(CAPS);
+    for index in 0..CAPS {
+        let index = i32::try_from(index).map_err(|error| error.to_string())?;
+        let (value, error) = *screen.get(&index).ok_or_else(|| format!("番号 {index:#x} が無い"))?;
+        if error != MARK {
+            return Err(format!("番号 {index:#x} が最後のエラーを変える"));
+        }
+        caps.push(value);
+    }
+    for (index, seen) in screen {
+        if usize::try_from(*index).is_ok_and(|index| index < CAPS) {
+            continue;
+        }
+        if *seen != (0, MARK) {
+            return Err(format!("範囲の外の番号 {index:#x} が 0 で最後のエラーを変えない、でない"));
+        }
+    }
+    let mut invalid = Vec::new();
+    for name in ["nodc", "null"] {
+        let (value, error) = *kinds.get(name).and_then(|lines| lines.get(&0x0C)).ok_or_else(|| format!("{name} の行が無い"))?;
+        if value != 0 {
+            return Err(format!("{name} が 0 でない"));
+        }
+        invalid.push(error);
+    }
+    if invalid.first() != invalid.last() {
+        return Err("DC でないハンドルと NULL の最後のエラーが違う".to_owned());
+    }
+    let error = invalid.first().ok_or("DC でないハンドルの行が無い")?;
+    let mut out = String::new();
+    writeln!(out, "/// Windows 実機で測った GetDeviceCaps の番号 0x00-0x7F の値 (guest/devcaps.golden から build.rs が作る。画面とメモリと").map_err(|error| error.to_string())?;
+    writeln!(out, "/// ウィンドウの DC で同じ)。").map_err(|error| error.to_string())?;
+    writeln!(out, "const DEVICE_CAPS: [i32; {CAPS}] = {caps:?};").map_err(|error| error.to_string())?;
+    writeln!(out, "/// 測った番号の範囲 (両端を含む)。表の外の番号は 0 を返し、最後のエラーを変えない。").map_err(|error| error.to_string())?;
+    writeln!(out, "const MEASURED_CAPS: (i32, i32) = ({}, {});", SCANNED_CAPS.0, SCANNED_CAPS.1).map_err(|error| error.to_string())?;
+    writeln!(out, "/// DC でないハンドル (NULL を含む) の最後のエラー。").map_err(|error| error.to_string())?;
+    writeln!(out, "const NOT_DC_ERROR: WinError = WinError({error:#x});").map_err(|error| error.to_string())?;
+    Ok(out)
+}

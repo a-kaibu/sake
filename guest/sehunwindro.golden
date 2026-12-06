@@ -1,1 +1,12 @@
-x
+escaped=0x00000001
+calls=0x00000001
+code=0xc0000005
+flags=0x00000000
+record_null=0x00000001
+params=0x00000002
+access=0x00000001
+offset=0x00000004
+head_is_frame=0x00000000
+unwinding=0x00000000
+unwind_flags=0x00000000
+header_flags=0x00000001

@@ -228,16 +228,17 @@ impl Windows {
         Ok(env.mem(self.process, |mem| mem.probe(Va::new(handler), 1, sake_cpu::exec::Access::Execute))?.is_ok())
     }
 
-    /// 配送の記録と状態を書き戻す。
+    /// 配送の記録のフラグと状態を書き戻す。記録の他の欄は書かない (Windows 実機も配る間に書き換えるのはフラグだけ。
+    /// 渡された記録が読めて書けない所なら、書き足す前に access violation にしてある)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 書けなければ `End` (置いた所なので書ける)
-    /// - 後: 記録を `block.record`、状態を `at` に書いた
+    /// - 拒む: 書けなければ `End` (置いた所か、フラグを書けると確かめた記録なので書ける)
+    /// - 後: 記録のフラグを `block.record + 4`、状態を `at` に書いた
     /// - 変える: env
     /// - 失敗: 変えうる env — 書いた後で止まる
     pub(super) fn save_block(&mut self, env: &mut Env<'_>, at: u32, block: &Block, record: &Record) -> Result<(), End> {
-        let pieces: [(u32, &[u8]); 2] = [(block.record, &record.bytes()), (at, &block.bytes(at))];
+        let pieces: [(u32, &[u8]); 2] = [(block.record.wrapping_add(4), &record.flags.to_le_bytes()), (at, &block.bytes(at))];
         env.mem(self.process, |mem| write_all(mem, &pieces))?.map_err(|_| state("配送の状態へ書けない"))
     }
 

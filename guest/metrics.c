@@ -9,9 +9,10 @@
  * - 番号 0x00-0x5F、0x1000-0x1004、0x2000-0x2004 の値と最後のエラー。
  * - もう一度全ての番号を読み、一度目と違う値だけを書く (同じ実行の中で変わる番号を見つける)。
  * - 最後のエラーを変える番号 (SM_CXSIZE 0x1E と 0x57) をもう一度。
- * - 上の番号の他の -0x100 から 0x2100 までを、値と最後のエラーが同じ番号の続きにまとめて書く
+ * - 上の番号の他の -0x100 から 0x2710 までを、値と最後のエラーが同じ番号の続きにまとめて書く
  *   (`range.始め..終わり=値 error=エラー`、どちらの端も含む)。
  *
+ * 番号 0x5D は実行ごとに値が変わるので呼ばない (`metric.0x0000005d=varies`)。
  * 各行の前に最後のエラーを 1234 にする。CI の Windows (96 DPI、1024x768) の値が sake の表の元になる。
  */
 #include "out.h"
@@ -19,6 +20,8 @@
 IMPORT int WINAPI GetSystemMetrics(int index);
 
 #define MARK 1234u
+/* 0x5D は実行ごとに値が変わる (Windows 実機の CI で 0x15E4・0x1834・0x19C4) ので呼ばず、`varies` と書く。 */
+#define VARIES 0x5D
 #define LOW 0x60
 #define HIGH 5
 
@@ -88,7 +91,7 @@ static void scan(void) {
     int value = 0;
     DWORD error = 0;
     int open = 0;
-    for (index = -0x100; index <= 0x2100; index++) {
+    for (index = -0x100; index <= 0x2710; index++) {
         int got;
         DWORD got_error;
         if (dumped(index)) {
@@ -127,7 +130,9 @@ void entry(void) {
     int slot;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     for (slot = 0; slot < LOW + 2 * HIGH; slot++) {
-        in_thread(index_at(slot));
+        if (index_at(slot) != VARIES) {
+            in_thread(index_at(slot));
+        }
     }
     in_thread(0x1E);
     in_thread(0x1E);
@@ -139,6 +144,12 @@ void entry(void) {
     put("\r\n");
     for (slot = 0; slot < LOW + 2 * HIGH; slot++) {
         int index = index_at(slot);
+        if (index == VARIES) {
+            put("metric.");
+            put_hex((DWORD)index);
+            put("=varies\r\n");
+            continue;
+        }
         SetLastError(MARK);
         first[slot] = GetSystemMetrics(index);
         put("metric.");
@@ -151,7 +162,7 @@ void entry(void) {
     }
     for (slot = 0; slot < LOW + 2 * HIGH; slot++) {
         int index = index_at(slot);
-        int again = GetSystemMetrics(index);
+        int again = index == VARIES ? first[slot] : GetSystemMetrics(index);
         if (again != first[slot]) {
             put("changed.");
             put_hex((DWORD)index);

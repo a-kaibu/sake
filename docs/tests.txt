@@ -291,6 +291,8 @@ sake::ddraw ddraw::transfers_refuse_what_they_cannot_do
 sake::ddraw ddraw::transfers_repeat_pixels
 sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set
 sake::deadlines deadlines::splitting_deadlines_changes_no_outcome
+sake::devcaps devcaps::any_working_host_matches_windows
+sake::devcaps devcaps::the_default_host_matches_windows
 sake::dll dll::a_library_without_its_dependency_stops_at_the_dependency
 sake::dll dll::a_missing_library_is_looked_up_in_the_system
 sake::dll dll::any_damaged_library_keeps_the_runtime_whole
@@ -398,6 +400,10 @@ sake::memory memory::an_unplaced_backing_waits_for_its_reclaim_after_fragmentati
 sake::memory memory::backings_count_what_they_hold
 sake::memory memory::the_fast_path_opens_only_with_the_base_the_executor_gives
 sake::messages messages::taking_follows_the_windows_order
+sake::metricfirst metricfirst::any_working_host_matches_windows
+sake::metricfirst metricfirst::the_default_host_matches_windows
+sake::metrics metrics::any_working_host_matches_windows
+sake::metrics metrics::the_default_host_matches_windows
 sake::mf mf::any_working_host_matches_windows
 sake::mf mf::the_default_host_matches_windows
 sake::mmtimer mmtimer::any_working_host_matches_windows
@@ -529,6 +535,7 @@ sake::translated translated::the_crt_scenario_translated_matches_windows
 sake::translated translated::the_crtstart_scenario_translated_matches_windows
 sake::translated translated::the_cursor_scenario_translated_matches_windows
 sake::translated translated::the_ddraw_scenario_translated_matches_windows
+sake::translated translated::the_devcaps_scenario_translated_matches_windows
 sake::translated translated::the_dll_scenario_translated_matches_windows
 sake::translated translated::the_dynamic_scenario_translated_matches_windows
 sake::translated translated::the_environ_scenario_translated_matches_windows
@@ -552,6 +559,8 @@ sake::translated translated::the_locale_scenario_translated_matches_windows
 sake::translated translated::the_locks_scenario_translated_matches_windows
 sake::translated translated::the_lstr_scenario_translated_matches_windows
 sake::translated translated::the_mbcs_scenario_translated_matches_windows
+sake::translated translated::the_metricfirst_scenario_translated_matches_windows
+sake::translated translated::the_metrics_scenario_translated_matches_windows
 sake::translated translated::the_mmtimer_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
 sake::translated translated::the_mutex_scenario_translated_matches_windows

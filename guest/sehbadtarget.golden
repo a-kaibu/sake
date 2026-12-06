@@ -1,1 +1,7 @@
-x
+handler.call=0x00000001
+handler.code=0xc0000029
+handler.flags=0x00000001
+handler.head_is_frame=0x00000000
+handler.params=0x00000000
+escaped=0x00000001
+handled=0x00000001

@@ -1,4 +1,4 @@
-//! 画面と同じ形式の関数: CreateCompatibleBitmap・GetDIBits・GetDeviceGammaRamp。
+//! 画面と同じ形式の関数: CreateCompatibleBitmap・GetDIBits・GetDeviceGammaRamp・GetDeviceCaps。
 //!
 //! 画面は 32 ビットの色 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_SussScreenDepth は
 //! 画面の DC と互換の 1x1 のビットマップを作り、画素を読まない GetDIBits を二度呼んで画面の形を知る
@@ -10,14 +10,18 @@ use super::api::{DIB_RGB_COLORS, HEADER_LEN, header_word, read_guest, write_gues
 use super::{Bitmap, Hgdi, Object, Surface};
 use crate::end::End;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// 画面と同じ形式の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!("gdi32", "CreateCompatibleBitmap", create_compatible_bitmap, 3),
     api!("gdi32", "GetDIBits", get_di_bits, 7),
     api!("gdi32", "GetDeviceGammaRamp", get_device_gamma_ramp, 2),
+    api!("gdi32", "GetDeviceCaps", get_device_caps, 2),
 ];
+
+include!(concat!(env!("OUT_DIR"), "/devcaps_table.rs"));
 
 /// 画面のビット数。
 const SCREEN_BITS: u32 = 32;
@@ -116,6 +120,29 @@ fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp
     if !write_guest(win, env, ramp, &bytes)? {
         return Err(unsupported(API, "書けない出力先"));
     }
-    win.set_last_error(env, at.thread, crate::win::error::WinError::SUCCESS)?;
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない GDI のオブジェクト、既定でないビットマップを選んだメモリ DC、測った範囲の外の番号は `End`
+/// - 後: 画面・ウィンドウ・既定のビットマップのメモリ DC は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(the_devcaps_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, index]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetDeviceCaps";
+    match win.gdi.dc(Hgdi(dc)).map(|dc| dc.surface) {
+        Some(Surface::Screen | Surface::Window(_)) => {}
+        Some(Surface::Bitmap(bitmap)) if bitmap == win.gdi.default_bitmap() => {}
+        Some(Surface::Bitmap(_)) => return Err(unsupported(API, "既定でないビットマップを選んだメモリ DC")),
+        None if win.gdi.get(Hgdi(dc)).is_some() || win.gdi.is_stock(Hgdi(dc)) => return Err(unsupported(API, "DC でない GDI のオブジェクト")),
+        None => return win.fail(env, at.thread, NOT_DC_ERROR, 0),
+    }
+    let index = index.cast_signed();
+    if index < MEASURED_CAPS.0 || index > MEASURED_CAPS.1 {
+        return Err(unsupported(API, "測った範囲の外の番号"));
+    }
+    let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().unwrap_or(0);
+    Ok(Reply::Return(value.cast_unsigned()))
 }

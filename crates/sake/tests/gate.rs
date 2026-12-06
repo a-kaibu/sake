@@ -71,6 +71,20 @@ fn a_built_program_passes_a_handle_from_one_call_to_the_next() {
     assert_eq!(execute(&program(&[call("SetLastError", &[Arg::Result(5)]), call("GetLastError", &[])], &[])).end, End::Exited { code: 0, exception: None });
 }
 
+/// 書けない記録 (実行ファイルの見出し) で RtlUnwind を呼ぶと、ゲストの access violation になる (前はランタイムが
+/// 配送の状態を書けずに壊れた。proptest が見つけた列)。
+#[test]
+fn unwinding_with_a_read_only_record_keeps_the_runtime_whole() {
+    let calls = [
+        call("VirtualAlloc", &[Arg::Data(1237), Arg::Value(0), Arg::Value(0), Arg::Value(877_784_072)]),
+        call("GetModuleHandleA", &[Arg::Result(0)]),
+        call("GetLastError", &[]),
+        call("RtlUnwind", &[Arg::Value(6), Arg::Name(Name::Missing), Arg::Result(1), Arg::Value(0)]),
+    ];
+    let outcome = execute(&program(&calls, &[]));
+    assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
+}
+
 /// 作る・使う・閉じるの列: 作る呼び出しの後に、その結果を使う呼び出しと閉じる呼び出しを並べる。
 fn lifecycles() -> impl Strategy<Value = Vec<Call>> {
     let access = prop_oneof![Just(0x8000_0000u32), Just(0x4000_0000), Just(0xC000_0000), Just(0)];

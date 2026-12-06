@@ -87,6 +87,9 @@ impl Windows {
         };
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: args.get(..count).ok_or(state("引数の数"))? };
+        if spec.module == "user32" {
+            self.user.metrics.saw(spec.name);
+        }
         let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)
     }

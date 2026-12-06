@@ -1,0 +1,86 @@
+//! 番号ごとの値の表 (GetSystemMetrics と GetDeviceCaps) は、Windows 実機の出力から build.rs が作る。
+//!
+//! 手で書いた表は推測と測った値の写し間違いを混ぜる (前の GetSystemMetrics の表は 26 個の番号を手で写し、
+//! 「スレッドの最初の呼び出しが最後のエラーを 0 にする」と思い込んでいた。実機ではプロセスで最初の一度だけ)。
+//!
+//! - crates/sake/build.rs が guest/metrics.golden・guest/metricfirst.golden・guest/devcaps.golden から表を作る。
+//! - frame.rs と device.rs は作った表を include! し、番号の表を自分で書かない (`const METRICS`、`const LAST_METRIC`、
+//!   スレッドごとの `metrics_threads` が無い)。frame.rs の定数は build.rs が書き出す名前 (`SM_CXFRAME` など) から引く。
+//! - 関数の入口 (calls.rs) は user32 の関数を呼ぶ前に `metrics.saw` で一度だけの準備の状態を進める (測っていない関数の
+//!   後の最初の呼び出しを断るため)。
+
+use crate::{Repo, Report, Rule};
+
+const BUILD_RS: &str = "crates/sake/build.rs";
+const FRAME_RS: &str = "crates/sake/src/win/user/frame.rs";
+const DEVICE_RS: &str = "crates/sake/src/win/gdi/device.rs";
+const CALLS_RS: &str = "crates/sake/src/win/calls.rs";
+
+/// 在るべき行の断片と、無いときの誤り。
+const KEEPS: [(&str, &str, &str); 7] = [
+    (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
+    (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
+    (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
+    (FRAME_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/metrics_table.rs\"));", "frame.rs が測った GetSystemMetrics の表を読まない"),
+    (DEVICE_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/devcaps_table.rs\"));", "device.rs が測った GetDeviceCaps の表を読まない"),
+    (CALLS_RS, "self.user.metrics.saw(spec.name);", "user32 の関数を呼ぶ前に一度だけの準備の状態を進めない (測っていない関数の後の最初の呼び出しを断れない)"),
+    (FRAME_RS, "const FRAME: i32 = SM_CXFRAME;", "枠の幅を測った表から引かない"),
+];
+
+/// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
+const FORBIDS: [(&str, &str, &str); 4] = [
+    (FRAME_RS, "const METRICS:", "GetSystemMetrics の値を手で書いた表"),
+    (FRAME_RS, "const LAST_METRIC", "GetSystemMetrics の番号の範囲を手で書いた"),
+    (FRAME_RS, "metrics_threads", "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)"),
+    (DEVICE_RS, "const DEVICE_CAPS:", "GetDeviceCaps の値を手で書いた表"),
+];
+
+/// 表は測った出力から作る。
+pub fn measured_indices(repo: &Repo, report: &mut Report) {
+    for (path, needle, problem) in KEEPS {
+        if !repo.text(path).contains(needle) {
+            report.add(path, 1, problem);
+        }
+    }
+    for (path, needle, problem) in FORBIDS {
+        for (at, line) in repo.text(path).lines().enumerate() {
+            if line.contains(needle) && !line.trim_start().starts_with("//") {
+                report.add(path, at.saturating_add(1), problem);
+            }
+        }
+    }
+    if repo.text("crates/sake/src/win/user/mod.rs").contains("metrics_threads") {
+        report.add("crates/sake/src/win/user/mod.rs", 1, "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)");
+    }
+}
+
+/// 自己試験: 手で書いた GetSystemMetrics の表を戻す。
+fn hand_table(repo: &mut Repo) {
+    repo.append(FRAME_RS, "\nconst METRICS: [(u32, i32); 1] = [(0, 1024)];\n");
+}
+
+/// 自己試験: 作った表を読まない。
+fn no_include(repo: &mut Repo) {
+    repo.edit(DEVICE_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/devcaps_table.rs\"));", ""));
+}
+
+/// 自己試験: user32 の関数で準備の状態を進めない。
+fn no_saw(repo: &mut Repo) {
+    repo.edit(CALLS_RS, |text| text.replace("self.user.metrics.saw(spec.name);", ""));
+}
+
+/// 自己試験: 準備をスレッドごとに戻す。
+fn per_thread(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/user/mod.rs", "\npub struct _Old { pub metrics_threads: u32 }\n");
+}
+
+/// 自己試験の壊し方。
+pub(crate) const BREAKS: [fn(&mut Repo); 4] = [hand_table, no_include, no_saw, per_thread];
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "measured-indices",
+    about: "GetSystemMetrics と GetDeviceCaps の表は Windows 実機の出力から build.rs が作り、一度だけの準備はプロセスごと",
+    check: measured_indices,
+    breaks: &BREAKS,
+};

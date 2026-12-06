@@ -28,7 +28,7 @@ pub(crate) mod capture;
 pub mod retrieve;
 pub mod seq;
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU64;
 
 use kome::{Instant, ObjectId, ThreadId};
@@ -423,9 +423,8 @@ pub struct User {
     pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
     /// 渡したウィンドウの DC (GetDC・BeginPaint)。
     pub dcs: paint::Dcs,
-    /// GetSystemMetrics を呼んだスレッド (Windows 実機: スレッドの最初の GetSystemMetrics は
-    /// 最後のエラーを 0 にする)。
-    pub metrics_threads: BTreeSet<ThreadId>,
+    /// GetSystemMetrics のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
+    pub metrics: frame::MetricsOnce,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
