@@ -2971,8 +2971,8 @@ verified = ["delphiapp.golden: sysmenu.items, sysmenu.after"]
 module = "user32"
 name = "SetClassLongA"
 args = 3
-contract = "GCL_HICON はクラスのアイコンを替えて前のアイコンを返し、最後のエラーを ERROR_INVALID_HANDLE にする (成功しても)。"
-unsupported = ["GCL_HICON の他の番号", "実機で測っていない NULL のアイコン", "実機で測っていない無いウィンドウ", "クラスの無いウィンドウ", "実機で測っていない、アイコンの無いクラス"]
+contract = "GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする (成功しても)。"
+unsupported = ["GCL_HICON の他の番号", "実機で測っていない NULL のアイコン", "実機で測っていない無いウィンドウ", "クラスの無いウィンドウ"]
 verified = ["delphiapp.golden: classicon.set, classicon.after"]
 
 [[api]]
@@ -2982,3 +2982,11 @@ args = 2
 contract = "GCL_HICON はクラスのアイコン。最後のエラーは変えない。"
 unsupported = ["GCL_HICON の他の番号", "実機で測っていない無いウィンドウ", "クラスの無いウィンドウ"]
 verified = ["delphiapp.golden: classicon.get, classicon.after"]
+
+[[api]]
+module = "user32"
+name = "RegisterClipboardFormatA"
+args = 1
+contract = "RegisterWindowMessageA と同じ user32 の表から番号を取る: 同じ名前 (大文字と小文字を区別しない) には RegisterWindowMessageA と同じ番号、新しい名前には 0xC000 以上の新しい番号、空の名前は 0。最後のエラーは変えない。"
+unsupported = ["MAKEINTATOM の名前", "255 バイトを超えるか ASCII でない名前", "クラスと同じ名前", "256 バイトを超える名前"]
+verified = ["delphiapp.golden: format.high, format.again, format.message, format.other, format.empty"]

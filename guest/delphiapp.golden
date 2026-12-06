@@ -29,8 +29,8 @@ proc msg=0x00000080
 seticon.big.again=second error=0x000004d2
 geticon.big=second error=0x000004d2
 geticon.small=0 error=0x000004d2
-classicon.get=first error=0x000004d2
-classicon.set=first error=0x00000006
+classicon.get=0 error=0x000004d2
+classicon.set=0 error=0x00000006
 classicon.after=second error=0x000004d2
 sysmenu.ok=0x00000001 error=0x000004d2
 sysmenu.again=0x00000001
@@ -48,4 +48,9 @@ destroy=0x00000001
 unregister=0x00000001 error=0x000004d2
 gone answer.atom=0x00000000 answer.true=0x00000000 error=0x00000583
 gone style=0xeeeeeeee proc=unwritten class_extra=0xeeeeeeee window_extra=0xeeeeeeee instance=unwritten icon=unwritten cursor=0xeeeeeeee background=0xeeeeeeee menu_name=0xeeeeeeee class_name=unwritten
+format.high=0x00000001 error=0x000004d2
+format.again=0x00000001 error=0x000004d2
+format.message=0x00000001 error=0x000004d2
+format.other=0x00000001 error=0x000004d2
+format.empty=0x00000000 error=0x000004d2
 delphiapp: exit

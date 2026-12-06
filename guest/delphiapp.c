@@ -193,10 +193,14 @@ static void delete_item(const char *name, HMENU menu, UINT id) {
 }
 
 /* 実行ファイルが import した DLL (comctl32・ole32) と、していない DLL (borlndmm) の GetModuleHandleA。関数は呼ばない。 */
+static void *volatile imported[2];
+
 static void imported_modules(void) {
     HINSTANCE module;
-    line("import.comctl32", (DWORD)InitCommonControls != 0);
-    line("import.ole32", (DWORD)StringFromGUID2 != 0);
+    imported[0] = (void *)InitCommonControls;
+    imported[1] = (void *)StringFromGUID2;
+    line("import.comctl32", imported[0] != 0);
+    line("import.ole32", imported[1] != 0);
     SetLastError(MARK);
     module = GetModuleHandleA("borlndmm.dll");
     put_value("module.borlndmm", (DWORD)(module != NULL));

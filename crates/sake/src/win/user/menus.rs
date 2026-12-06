@@ -6,7 +6,7 @@
 //!   SC_MAXIMIZE・区切り (ID 0)・SC_CLOSE の 7 つ。最後のエラーは変えない。
 //! - DeleteMenu(MF_BYCOMMAND) は ID の項目を消して TRUE、無ければ FALSE。どちらも最後のエラーは変えない。
 //! - GetClassLongA(GCL_HICON) はクラスのアイコン。SetClassLongA(GCL_HICON) は前のアイコンを返し、最後のエラーを
-//!   ERROR_INVALID_HANDLE にする (成功しても)。
+//!   ERROR_INVALID_HANDLE にする (成功しても、前のアイコンが無くても)。
 //!
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、MF_BYPOSITION、区切りの ID、
 //! 範囲の外の位置、GCL_HICON の他の番号、NULL のアイコン、無いウィンドウやメニュー) は `Unsupported`。
@@ -135,8 +135,8 @@ fn class_of(win: &Windows, api: &'static str, hwnd: u32) -> Result<u16, End> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: GCL_HICON の他の番号、NULL のアイコン、前のアイコンの無いクラス、無いウィンドウは `Unsupported`
-/// - 後: クラスのアイコンを替えて前のアイコンを返し、最後のエラーを ERROR_INVALID_HANDLE にする @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: GCL_HICON の他の番号、NULL のアイコン、無いウィンドウは `Unsupported`
+/// - 後: クラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env, win.user — アイコンを替えた後、最後のエラーを書く途中で止まる
 fn set_class_long_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, index, value]: [u32; 3]) -> Result<Reply, End> {
@@ -149,9 +149,6 @@ fn set_class_long_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, index, 
     }
     let atom = class_of(win, API, hwnd)?;
     let class = win.user.classes.get_mut(&atom).ok_or_else(|| unsupported(API, "クラスの無いウィンドウ"))?;
-    if class.icon == 0 {
-        return Err(unsupported(API, "実機で測っていない、アイコンの無いクラス"));
-    }
     let old = core::mem::replace(&mut class.icon, value);
     class.icon_replaced = true;
     win.fail(env, at.thread, WinError::INVALID_HANDLE, old)

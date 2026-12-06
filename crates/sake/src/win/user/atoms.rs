@@ -19,11 +19,12 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// プロパティと登録したメッセージ。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!("user32", "SetPropA", set_prop_a, 3),
     api!("user32", "GetPropA", get_prop_a, 2),
     api!("user32", "RemovePropA", remove_prop_a, 2),
     api!("user32", "RegisterWindowMessageA", register_window_message_a, 1),
+    api!("user32", "RegisterClipboardFormatA", register_clipboard_format_a, 1),
 ];
 
 /// 測った最も長い登録したメッセージの名前。
@@ -180,24 +181,48 @@ pub(crate) fn release_props(win: &mut Windows, props: &[Prop]) {
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 fn register_window_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [text]: [u32; 1]) -> Result<Reply, End> {
-    const API: &str = "RegisterWindowMessageA";
-    let text = match name(win, env, at, API, text)? {
+    register_name("RegisterWindowMessageA", win, env, at, text)
+}
+
+/// RegisterClipboardFormatA。実機 (guest/delphiapp.golden) では RegisterWindowMessageA と同じ表で、同じ名前には同じ番号、
+/// 空の名前は最後のエラーを変えずに 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: RegisterWindowMessageA と同じ
+/// - 後: RegisterWindowMessageA と同じ番号 @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+fn register_clipboard_format_a(win: &mut Windows, env: &mut Env<'_>, at: At, [text]: [u32; 1]) -> Result<Reply, End> {
+    register_name("RegisterClipboardFormatA", win, env, at, text)
+}
+
+/// RegisterWindowMessageA と RegisterClipboardFormatA の共通の登録。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: MAKEINTATOM、256 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
+/// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+fn register_name(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At, text: u32) -> Result<Reply, End> {
+    let text = match name(win, env, at, api, text)? {
         Ok(Ok(text)) => text,
-        Ok(Err(_)) => return Err(unsupported(API, "MAKEINTATOM の名前")),
+        Ok(Err(_)) => return Err(unsupported(api, "MAKEINTATOM の名前")),
         Err(reply) => return Ok(reply),
     };
     if text.is_empty() {
         return Ok(Reply::Return(0));
     }
     if text.len() > MESSAGE_NAME_MAX || !text.is_ascii() {
-        return Err(unsupported(API, "255 バイトを超えるか ASCII でない名前"));
+        return Err(unsupported(api, "255 バイトを超えるか ASCII でない名前"));
     }
     let key = class_key(&text);
     if let Some(&atom) = win.user.messages.get(&key) {
         return Ok(Reply::Return(u32::from(atom)));
     }
     if win.user.classes.values().any(|class| class.key == key) {
-        return Err(unsupported(API, "クラスと同じ名前"));
+        return Err(unsupported(api, "クラスと同じ名前"));
     }
     let atom = win.user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
     win.user.messages.insert(key, atom);

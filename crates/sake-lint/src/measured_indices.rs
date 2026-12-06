@@ -32,6 +32,7 @@ const MONITORS_RS: &str = "crates/sake/src/win/user/monitors.rs";
 const USER_API_RS: &str = "crates/sake/src/win/user/api.rs";
 const MENUS_RS: &str = "crates/sake/src/win/user/menus.rs";
 const DEFPROC_RS: &str = "crates/sake/src/win/user/defproc.rs";
+const DYNAMIC_RS: &str = "crates/sake/src/win/dynamic.rs";
 const OEM_RS: &str = "crates/sake/src/win/codepage/bytemap.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
@@ -67,7 +68,7 @@ const KEEPS: [(&str, &str, &str); 28] = [
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
-const FORBIDS: [(&str, &str, &str); 15] = [
+const FORBIDS: [(&str, &str, &str); 16] = [
     (FRAME_RS, "const METRICS:", "GetSystemMetrics の値を手で書いた表"),
     (FRAME_RS, "const LAST_METRIC", "GetSystemMetrics の番号の範囲を手で書いた"),
     (FRAME_RS, "metrics_threads", "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)"),
@@ -82,6 +83,7 @@ const FORBIDS: [(&str, &str, &str); 15] = [
     (MONITORS_RS, "const WORK", "作業の領域を手で書いた (SPI_GETWORKAREA の測った表と食い違いうる)"),
     (OEM_RS, "TO_CHAR: [u8", "OEM と ANSI の写しを手で書いた表"),
     (OEM_RS, "TO_OEM: [u8", "OEM と ANSI の写しを手で書いた表"),
+    (DYNAMIC_RS, "if served(&stem) {", "import した DLL を表に関数があるときだけ読み込んだものにする (実機は import した DLL を全て読み込み、GetModuleHandleA がハンドルを返す、guest/delphiapp.golden)"),
     (OEM_RS, "to_ascii_lowercase", "小文字を ASCII だけと思い込む (1252 の Š・À なども実機は写す)"),
 ];
 
@@ -208,8 +210,13 @@ fn quiet_class_icon(repo: &mut Repo) {
     repo.edit(MENUS_RS, |text| text.replace("win.fail(env, at.thread, WinError::INVALID_HANDLE, old)", "Ok(Reply::Return(old))"));
 }
 
+/// 自己試験: 表に関数のある DLL だけを読み込んだものにする。
+fn served_imports_only(repo: &mut Repo) {
+    repo.edit(DYNAMIC_RS, |text| text.replace("        self.table_modules.entry(stem).or_default().imported = true;\n    }", "        if served(&stem) {\n            self.table_modules.entry(stem).or_default().imported = true;\n        }\n    }"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 17] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon];
+pub(crate) const BREAKS: [fn(&mut Repo); 18] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
