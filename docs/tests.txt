@@ -251,6 +251,8 @@ sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing
 sake::abort abort::any_working_host_matches_windows
 sake::abort abort::the_default_host_matches_windows
 sake::abort abort::the_stderr_is_compared
+sake::accel accel::any_working_host_matches_windows
+sake::accel accel::the_default_host_matches_windows
 sake::acp acp::any_working_host_matches_windows
 sake::acp acp::the_default_code_page_is_japanese
 sake::acp acp::the_default_host_matches_windows
@@ -620,6 +622,7 @@ sake::translated translated::the_threadexit_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows
 sake::translated translated::the_window_scenario_translated_matches_windows
 sake::translated translated::the_x87_scenario_translated_matches_windows
+sake::translated_api translated_api::the_accel_scenario_translated_matches_windows
 sake::translated_api translated_api::the_acp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_addr16_scenario_translated_matches_windows
 sake::translated_api translated_api::the_atoms_scenario_translated_matches_windows

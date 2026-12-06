@@ -1,0 +1,19 @@
+// guest/accel.c の資源: アクセラレータの表を名前 SAKEACC と番号 5 で二つ。名前の表は仮想キー (F1 0x70・Enter 0x0D・Delete 0x2E・Esc 0x1B の数で書く)・文字・Ctrl つきの文字・
+// Alt と Shift つきの仮想キー・NOINVERT を混ぜ、番号の表は一行だけ。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+SAKEACC ACCELERATORS
+BEGIN
+    0x70, 101, VIRTKEY
+    "A", 102
+    "^C", 103
+    0x0D, 104, VIRTKEY, ALT, SHIFT
+    "x", 105, ASCII, NOINVERT
+    0x2E, 106, VIRTKEY, CONTROL
+END
+
+5 ACCELERATORS
+BEGIN
+    0x1B, 201, VIRTKEY
+END

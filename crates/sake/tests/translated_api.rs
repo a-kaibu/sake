@@ -181,6 +181,12 @@ mod translated_api {
         matches_golden(sake_testkit::PROCID, sake_testkit::PROCID_EXIT, sake_testkit::PROCID_GOLDEN, CodePage::Western);
     }
 
+    /// 資源のアクセラレータの表 (1252 の設定)
+    #[test]
+    fn the_accel_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ACCEL, sake_testkit::ACCEL_EXIT, sake_testkit::ACCEL_GOLDEN, CodePage::Western);
+    }
+
     /// Windows のディレクトリ (1252 の設定)
     #[test]
     fn the_windir_scenario_translated_matches_windows() {
