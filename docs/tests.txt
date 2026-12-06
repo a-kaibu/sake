@@ -434,6 +434,7 @@ sake::track track::the_default_host_matches_windows
 sake::translated translated::a_small_code_cache_gives_the_same_run
 sake::translated translated::any_calls_give_the_same_run
 sake::translated translated::any_host_and_quantum_give_the_same_run
+sake::translated translated::every_instruction_runs_in_the_stage_it_is_forced_to
 sake::translated translated::exiting_during_a_read_translated_gives_the_same_run
 sake::translated translated::the_abort_scenario_translated_matches_windows
 sake::translated translated::the_acp_scenario_translated_matches_windows

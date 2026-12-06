@@ -683,6 +683,10 @@ impl TargetProfile {
 
     /// 入口へ `COLD_RUNS` 回入るまで参照実行器で走らせ、それを超えた入口を最適化の段で翻訳する。
     pub const OPTIMIZING: TargetProfile = TargetProfile { block_limit: 64, tiering: Tiering::Direct, translate_after: COLD_RUNS };
+
+    /// 初めて入るときから最適化の段で翻訳する (意味の差分の試験で、最適化の段を必ず通すため。持ち上げない・
+    /// 作れないブロックは [`Tiering::Direct`] のとおり baseline になる)。
+    pub const OPTIMIZED_AT_ONCE: TargetProfile = TargetProfile { block_limit: 64, tiering: Tiering::Direct, translate_after: 0 };
 }
 
 /// 翻訳した命令の列 (`eip`、命令) から module を作る。`end` はブロックの後の EIP。

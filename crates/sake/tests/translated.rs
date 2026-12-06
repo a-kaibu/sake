@@ -20,10 +20,10 @@ mod translated {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost, Seen};
     use sake::run::{Library, Options, Outcome, Program, Reference, run_program};
-    use sake_testkit::synth::{from_bytes, program};
+    use sake_testkit::synth::{from_bytes, program, program_after};
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN, DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};
     use sake_wasm::TargetProfile;
-    use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
+    use sake_wasm::dispatch::{Coverage, Limits as CacheLimits, Stage, Translator};
     use sake_wasmi::{Instance, Wasmi};
 
     type Jit = Translator<Wasmi, Instance>;
@@ -51,6 +51,53 @@ mod translated {
         let got = execute(program, behavior, options, &mut translator);
         assert_eq!(got, expected, "最適化の段");
         (got.0, got.1, translator)
+    }
+
+    /// 意味の差分の試験: 参照実行器と、初めから baseline で翻訳する実行と、初めから最適化の段で翻訳する実行を
+    /// 比べ、二つの翻訳した実行の、どの命令をどの段が実行したかの記録を返す (通常の閾値で段を上げる振る舞いは
+    /// [`same`] が別に確かめる)。
+    fn forced<'p>(program: impl Into<Program<'p>>, behavior: Behavior, options: Options) -> (Outcome, Seen, [Coverage; 2]) {
+        let program = program.into();
+        let expected = execute(program, behavior, options, &mut Reference);
+        let mut coverages = [Coverage::default(), Coverage::default()];
+        for (profile, coverage) in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE].into_iter().zip(&mut coverages) {
+            let mut translator = jit(profile, CacheLimits::DEFAULT).with_coverage();
+            assert_eq!(execute(program, behavior, options, &mut translator), expected, "{profile:?}");
+            *coverage = translator.coverage().cloned().unwrap_or_default();
+        }
+        (expected.0, expected.1, coverages)
+    }
+
+    /// 入口に置いた命令の列 (番地, 機械語, 初めから最適化の段で翻訳する実行でその命令を実行する段)。最後の
+    /// EAX (20) を終了コードにする。最適化の段が持ち上げない命令 (imul r, r/m・bsf・div) は、その命令だけの
+    /// baseline のブロックになる ([`sake_wasm::Tiering::Direct`])。持ち上げる命令を増やしたら、ここの段を
+    /// 書き換える (段が変わったことを、この試験が知らせる)。
+    const FORCED: [(u32, &[u8], Stage); 8] = [
+        (0x0040_1000, &[0xB8, 7, 0, 0, 0], Stage::Optimized), // mov eax, 7
+        (0x0040_1005, &[0xBB, 3, 0, 0, 0], Stage::Optimized), // mov ebx, 3
+        (0x0040_100A, &[0x01, 0xD8], Stage::Optimized),       // add eax, ebx
+        (0x0040_100C, &[0x0F, 0xAF, 0xC3], Stage::Baseline),  // imul eax, ebx
+        (0x0040_100F, &[0xD1, 0xE0], Stage::Optimized),       // shl eax, 1
+        (0x0040_1011, &[0x0F, 0xBC, 0xC8], Stage::Baseline),  // bsf ecx, eax
+        (0x0040_1014, &[0x31, 0xD2], Stage::Optimized),       // xor edx, edx
+        (0x0040_1016, &[0xF7, 0xF3], Stage::Baseline),        // div ebx
+    ];
+
+    /// 狙った命令を、狙った段で実行した: 初めから baseline で翻訳する実行では baseline のブロックが、初めから
+    /// 最適化の段で翻訳する実行では表の段のブロックが、各命令を実行し、参照実行器へ落ちていない (結果が参照
+    /// 実行器と同じでも、狙った段を通っていなければ、その段の意味を確かめたことにならない。レビュー ada52fb7 §4)。
+    #[test]
+    fn every_instruction_runs_in_the_stage_it_is_forced_to() {
+        let code: Vec<u8> = FORCED.iter().flat_map(|(_, bytes, _)| bytes.iter().copied()).collect();
+        let exe = program_after(&code, &[], &[]);
+        let (outcome, _, [baseline, optimized]) = forced(exe.as_slice(), Behavior::default(), Options::default());
+        assert_eq!(outcome.end, End::Exited { code: 20, exception: None });
+        for (pc, _, stage) in FORCED {
+            assert_eq!(baseline.stages(pc), [Stage::Baseline].into(), "{pc:#x} (baseline)");
+            assert_eq!(optimized.stages(pc), [stage].into(), "{pc:#x} (最適化の段)");
+        }
+        // 記録を取らない統括は記録を持たない。
+        assert_eq!(jit(TargetProfile::BASELINE, CacheLimits::DEFAULT).coverage(), None);
     }
 
     #[test]
