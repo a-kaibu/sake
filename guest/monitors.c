@@ -29,6 +29,7 @@ IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 
 static HMONITOR primary;
 static BOOL answer_with;
+#define WS_VISIBLE 0x10000000u
 static int calls;
 static HDC expected_dc;
 
@@ -74,7 +75,7 @@ static BOOL CALLBACK each(HMONITOR monitor, HDC dc, RECT *rect, LPARAM data) {
     } else if (dc == expected_dc) {
         put("  dc=given\r\n");
     } else {
-        put("  dc=other\r\n");
+        line("  dc.xor", (DWORD)dc ^ (DWORD)expected_dc);
     }
     rect_value("  rect", rect);
     line("  data", (DWORD)data);
@@ -168,15 +169,26 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
-static HWND make_window(const char *title, int x, int y) {
-    return CreateWindowExA(0, "monitors", title, WS_POPUP, x, y, 200, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
+static HWND make_window(const char *title, DWORD style, int x, int y) {
+    return CreateWindowExA(0, "monitors", title, WS_POPUP | style, x, y, 200, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
+}
+
+/* 窓の DC での EnumDisplayMonitors (範囲無しと、clip の範囲)。 */
+static void window_dc(const char *name, HWND hwnd, const RECT *clip) {
+    HDC dc = GetDC(hwnd);
+    put(name);
+    put(":\r\n");
+    enumerate("enum.window_dc", dc, NULL, TRUE);
+    enumerate("enum.window_dc.clip", dc, clip, TRUE);
+    ReleaseDC(hwnd, dc);
 }
 
 void entry(void) {
     WNDCLASSA wc;
     RECT clip;
     HDC screen;
-    HDC window_dc;
+    HWND shown;
+    HWND shown_across;
     HWND inside;
     HWND outside;
     HWND across;
@@ -225,14 +237,21 @@ void entry(void) {
     wc.menu_name = NULL;
     wc.class_name = "monitors";
     RegisterClassA(&wc);
-    inside = make_window("inside", 100, 50);
-    outside = make_window("outside", 5000, 5000);
-    across = make_window("across", -150, -50);
+    inside = make_window("inside", 0, 100, 50);
+    outside = make_window("outside", 0, 5000, 5000);
+    across = make_window("across", 0, -150, -50);
+    shown = make_window("shown", WS_VISIBLE, 100, 50);
+    shown_across = make_window("shown_across", WS_VISIBLE, -150, -50);
 
-    window_dc = GetDC(inside);
-    enumerate("enum.window_dc", window_dc, NULL, TRUE);
-    enumerate("enum.window_dc.clip", window_dc, &clip, TRUE);
-    ReleaseDC(inside, window_dc);
+    window_dc("hidden", inside, &clip);
+    window_dc("shown", shown, &clip);
+    window_dc("shown_across", shown_across, &clip);
+    answer_with = 5;
+    put("enum.answer5\r\n");
+    calls = 0;
+    expected_dc = NULL;
+    mark();
+    line("  answer", (DWORD)EnumDisplayMonitors(NULL, NULL, each, 0x55AA));
 
     info("info.40", primary, 40);
     info("info.72", primary, 72);
@@ -263,6 +282,12 @@ void entry(void) {
     from_rect("rect.empty_outside.0", -10, -10, -10, -10, 0);
     from_rect("rect.inverted.0", 30, 30, 10, 10, 0);
     from_rect("rect.edge.0", 1024, 768, 1100, 800, 0);
+    from_rect("rect.inverted_far.0", 2000, 2000, 10, 10, 0);
+    from_rect("rect.inverted_negative.0", 10, 10, -5, -5, 0);
+    from_rect("rect.flat_left.0", -5, 10, 10, 10, 0);
+    from_rect("rect.flat_top.0", 10, -5, 10, 10, 0);
+    from_rect("rect.inverted_x.0", 30, -20, 10, 10, 0);
+    from_rect("rect.huge.0", -100000, -100000, 100000, 100000, 0);
 
     from_window("window.inside.0", inside, 0);
     from_window("window.outside.0", outside, 0);
@@ -278,6 +303,8 @@ void entry(void) {
     DestroyWindow(inside);
     DestroyWindow(outside);
     DestroyWindow(across);
+    DestroyWindow(shown);
+    DestroyWindow(shown_across);
     from_window("window.destroyed.2", inside, 2);
     ExitProcess(42);
 }
