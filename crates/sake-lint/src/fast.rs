@@ -51,9 +51,10 @@ const TIER: &str = "crates/sake-wasm/src/tier/effect.rs";
 const FAST: &str = "crates/sake-wasm/src/fast.rs";
 const WASMI: &str = "crates/sake-wasmi/src/lib.rs";
 const NODE_ENGINE: &str = "crates/sake-node/src/engine.rs";
+const ABI: &str = "crates/sake-wasm/src/abi.rs";
 
 /// ブロックの中の速い経路の約束 (行の断片) と、外したときに起きる誤り。
-const EMITTED: [(&str, &str, &str); 13] = [
+const EMITTED: [(&str, &str, &str); 16] = [
     (EMIT, "self.fast(fast::Access::Load(width), addr);", "baseline の読み出しが表を引かない (全て遅い経路)"),
     (EMIT, "self.fast(fast::Access::Store(width, value.0), addr);", "baseline の書き込みが表を引かない (全て遅い経路)"),
     (TIER, "crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases);", "最適化の段の読み出しが表を引かない"),
@@ -61,7 +62,10 @@ const EMITTED: [(&str, &str, &str); 13] = [
     (FAST, "Access::Store(..) | Access::StoreWide(..) => 4,", "書き込みが読み出しの側の印で当たる (翻訳したコードの頁を速い経路で書き、書き換えを見逃す)"),
     (FAST, "    if bytes != 1 {\n        code.push(Instruction::LocalGet(addr));", "頁を跨ぐアクセスが一つ目の頁の項目で当たる (次の頁が領域の中で続いているとは限らない)"),
     (WASMI, "self.missed(bus, access.addr, false)?;", "wasmi の実行器が、遅い経路で答えた読み出しの頁を表に載せない"),
-    (WASMI, "Ok(()) if word => self.missed(bus, access.addr, true)?,", "wasmi の実行器が、遅い経路で答えた書き込みの頁を表に載せない"),
+    (WASMI, "Ok(()) if fills => self.missed(bus, access.addr, true)?,", "wasmi の実行器が、遅い経路で答えた書き込みの頁を表に載せない"),
+    (WASMI, "let fills = usize::try_from(access.len).is_ok_and(sake_wasm::abi::fills);", "wasmi の実行器が、速い経路で引く長さ (SSE の 8・16 バイトも) の頁を表に載せない (毎回遅い経路)"),
+    (NODE_ENGINE, "let fills = sake_wasm::abi::fills(data.len());", "V8 の実行器が、速い経路で引く長さ (SSE の 8・16 バイトも) の頁を表に載せない (毎回遅い経路)"),
+    (ABI, "matches!(len, 1 | 2 | 4 | 8 | 16)", "SSE の 8・16 バイトのアクセスの頁を表に載せない (速い経路を持つのに毎回遅い経路)"),
     (WASMI, "bus.missed(addr, write);\n        self.copy_table(bus)", "wasmi の実行器が、表に載せた後で写しを書き直さない (ブロックが古い表を引く)"),
     (WASMI, "        self.copy_table(bus)?;\n        let mut out = Out::default();", "wasmi の実行器が、呼び出しの初めに表を写さない (実行の合間に消した項目で当たる)"),
     (NODE_ENGINE, "bus.missed(addr, false);", "V8 の実行器が、遅い経路で答えた読み出しの頁を表に載せない"),
@@ -83,7 +87,7 @@ pub fn fast_path_emitted(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const EMITTED_BREAKS: [fn(&mut Repo); 4] = [store_reads_read_tag, wasmi_never_fills, unprotected_code, slow_baseline_loads];
+pub(crate) const EMITTED_BREAKS: [fn(&mut Repo); 5] = [store_reads_read_tag, wasmi_never_fills, wide_never_fills, unprotected_code, slow_baseline_loads];
 
 /// 自己試験: 書き込みが読み出しの側の印で当たる。
 fn store_reads_read_tag(repo: &mut Repo) {
@@ -93,6 +97,11 @@ fn store_reads_read_tag(repo: &mut Repo) {
 /// 自己試験: wasmi の実行器が遅い経路で答えた読み出しの頁を表に載せない。
 fn wasmi_never_fills(repo: &mut Repo) {
     repo.edit(WASMI, |text| text.replace(&["self.missed(bus, access.addr, ", "false)?;"].concat(), ""));
+}
+
+/// 自己試験: SSE の 8・16 バイトのアクセスの頁を表に載せない。
+fn wide_never_fills(repo: &mut Repo) {
+    repo.edit(ABI, |text| text.replace(&["1 | 2 | 4 | 8 ", "| 16)"].concat(), "1 | 2 | 4)"));
 }
 
 /// 自己試験: ブロックの頁を守らずに置く。

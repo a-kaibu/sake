@@ -97,7 +97,8 @@ sake-harness::scratch leftover_names_are_skipped_and_kept
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
 sake-lint tests::a_one_line_function_ends_on_its_own_line
-sake-lint tests::every_rule_detects_each_of_its_breakages
+sake-lint tests::every_rule_detects_each_of_its_breakages_in_half_0
+sake-lint tests::every_rule_detects_each_of_its_breakages_in_half_1
 sake-lint tests::rule_names_are_unique
 sake-lint tests::the_contracts_rule_detects_the_first_quarter_of_its_breakages
 sake-lint tests::the_contracts_rule_detects_the_fourth_quarter_of_its_breakages
@@ -220,10 +221,12 @@ sake-wasm::differential encoding::a_block_module_is_the_head_and_a_code_section_
 sake-wasm::differential encoding::the_body_encodes_like_wasm_encoder
 sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path
 sake-wasm::differential fast::a_write_to_code_read_through_the_table_takes_the_slow_path
+sake-wasm::differential fast::an_sse_loop_over_data_takes_the_fast_path
 sake-wasm::differential fast::baseline_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential fast::byte_and_word_accesses_take_the_fast_path_except_across_pages
 sake-wasm::differential fast::fast_path_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same
+sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference
 sake-wasm::differential kinds::random_programs_run_the_same_as_the_reference
 sake-wasm::differential kinds::the_generator_reaches_every_kind_of_instruction
@@ -253,6 +256,7 @@ sake-wasm::differential rewrite::rewriting_programs_reach_the_invalidation
 sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up
 sake-wasm::differential tier::a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made
 sake-wasm::differential tier::a_fault_after_an_unchanged_statepoint_writes_the_flags_the_loop_made
+sake-wasm::differential tier::a_half_made_as_a_double_is_checked_when_read_as_a_single
 sake-wasm::differential tier::a_load_after_a_store_through_an_alias_sees_the_store_in_optimized_blocks
 sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_tier
 sake-wasm::differential tier::a_loop_that_swaps_registers_starts_each_round_with_the_swapped_values

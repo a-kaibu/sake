@@ -19,6 +19,7 @@ use sake_ssa::ir::{Arith, Float, Step};
 use wasm_encoder::Instruction;
 
 use super::super::Tier;
+use super::super::xmm::{HIGH_LANE, half};
 use crate::abi::{self, Code};
 use crate::emit::at;
 
@@ -32,10 +33,6 @@ const _: () = assert!(FAST_MXCSR & !0x20 == sake_cpu::sse::MXCSR_INIT, "電源�
 
 /// 大きさごとの Wasm の命令と定数。
 struct Kind {
-    /// 状態の記憶の欄を読む命令を作る (番地の即値を受ける)。
-    load: fn(u32) -> Instruction<'static>,
-    /// 状態の記憶の欄へ書く命令を作る (番地の即値を受ける)。
-    store: fn(u32) -> Instruction<'static>,
     from_bits: Instruction<'static>,
     to_bits: Instruction<'static>,
     abs: Instruction<'static>,
@@ -54,12 +51,10 @@ struct Kind {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 単精度は f32 (欄は 4 バイト)、倍精度は f64 (欄は 8 バイト) の命令と定数
+/// - 後: 単精度は f32、倍精度は f64 の命令と定数
 fn kind(size: Size) -> Kind {
     match size {
         Size::Single => Kind {
-            load: |offset| Instruction::I32Load(at(offset, 2)),
-            store: |offset| Instruction::I32Store(at(offset, 2)),
             from_bits: Instruction::F32ReinterpretI32,
             to_bits: Instruction::I32ReinterpretF32,
             abs: Instruction::F32Abs,
@@ -71,8 +66,6 @@ fn kind(size: Size) -> Kind {
             zero: Instruction::F32Const(0.0f32.into()),
         },
         Size::Double => Kind {
-            load: |offset| Instruction::I64Load(at(offset, 3)),
-            store: |offset| Instruction::I64Store(at(offset, 3)),
             from_bits: Instruction::F64ReinterpretI64,
             to_bits: Instruction::I64ReinterpretF64,
             abs: Instruction::F64Abs,
@@ -116,13 +109,18 @@ impl Tier<'_> {
         self.op(Instruction::LocalSet(self.fast_mxcsr));
     }
 
-    /// MXCSR が既定 ([`FAST_MXCSR`]) でなければ、命令の前の状態で参照実行器へ抜ける。
+    /// MXCSR が既定 ([`FAST_MXCSR`]) でなければ、命令の前の状態で参照実行器へ抜ける。周の中で二つ目からは確かめない
+    /// (一つ目を通った後で、MXCSR はブロックの中で変わらない)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 入口で読んだ fast_mxcsr が 0 なら `before` で Interpret で抜ける命令を足す
+    /// - 後: 周の中で最初なら、入口で読んだ fast_mxcsr が 0 なら `before` で Interpret で抜ける命令を足す。二つ目からは何も足さない
     /// - 変える: self
     fn require_fast_mxcsr(&mut self, before: Option<Step>, step: u32) {
+        if self.mxcsr_checked {
+            return;
+        }
+        self.mxcsr_checked = true;
         self.op(Instruction::LocalGet(self.fast_mxcsr));
         self.op(Instruction::I32Eqz);
         self.exit_if(before, step, Code::Interpret);
@@ -190,27 +188,48 @@ impl Tier<'_> {
             Float::Scalar { op, size, dst, low, high } => {
                 self.require_fast_mxcsr(before, step);
                 let kd = kind(size);
-                let (a, b, r) = (self.float_local(size, 0), self.float_local(size, 1), self.float_local(size, 2));
-                self.konst(0);
-                self.op((kd.load)(abi::xmm_lane(dst, 0)));
-                self.op(kd.from_bits.clone());
-                self.op(Instruction::LocalSet(a));
-                self.operand_bits(size, low, high);
-                self.op(kd.from_bits.clone());
-                self.op(Instruction::LocalSet(b));
+                let dst_half = half(dst, 0);
+                let direct = self.direct(k);
+                // 二つ目が一つ目と同じ半分 (平方根を除く) なら一つ目の局所変数を使う。
+                let same = direct == Some(dst_half) && op != Arith::Sqrt;
+                let (a, r) = (self.float_local(size, 0), self.float_local(size, 2));
+                let b = if same { a } else { self.float_local(size, 1) };
+                if op != Arith::Sqrt {
+                    self.half_bits(size, dst_half);
+                    self.op(kd.from_bits.clone());
+                    self.op(Instruction::LocalSet(a));
+                }
+                if !same {
+                    match direct {
+                        Some(source) => self.half_bits(size, source),
+                        None => self.operand_bits(size, low, high),
+                    }
+                    self.op(kd.from_bits.clone());
+                    self.op(Instruction::LocalSet(b));
+                }
                 if op != Arith::Sqrt {
                     self.op(Instruction::LocalGet(a));
                 }
                 self.op(Instruction::LocalGet(b));
                 self.op(arith(op, size));
                 self.op(Instruction::LocalSet(r));
-                // 入力の条件 (平方根は二つ目だけ)。0 で割ると結果は無限大か NaN なので、結果の条件が抜けさせる。
-                match op {
-                    Arith::Sqrt => self.not_denormal(size, b),
-                    Arith::Add | Arith::Sub | Arith::Mul | Arith::Div => {
-                        self.not_denormal(size, a);
-                        self.not_denormal(size, b);
-                        self.op(Instruction::I32And);
+                // 入力の条件 (平方根は二つ目だけ)。この周の計算が作った値 (正規化数か 0) と、一つ目と同じ半分の二つ目は
+                // 確かめない。0 で割ると結果は無限大か NaN なので、結果の条件が抜けさせる。
+                let known = |tier: &Self, at: usize| tier.xmm_known.get(at).copied().flatten() == Some(size);
+                let a_known = known(self, dst_half);
+                let b_known = direct.is_some_and(|source| known(self, source));
+                let mut inputs = 0u32;
+                let checks: [(bool, u32); 2] = match op {
+                    Arith::Sqrt => [(!b_known, b), (false, a)],
+                    Arith::Add | Arith::Sub | Arith::Mul | Arith::Div => [(!a_known, a), (!b_known && !same, b)],
+                };
+                for (check, local) in checks {
+                    if check {
+                        self.not_denormal(size, local);
+                        if inputs > 0 {
+                            self.op(Instruction::I32And);
+                        }
+                        inputs = inputs.saturating_add(1);
                     }
                 }
                 // 結果の条件: 正規化数か、正確な 0。
@@ -221,8 +240,10 @@ impl Tier<'_> {
                     // 0 でない入力から 0 になれば下に溢れた (割り算の割る数は 0 でない)。
                     Arith::Mul => {
                         self.zero(size, a);
-                        self.zero(size, b);
-                        self.op(Instruction::I32Or);
+                        if !same {
+                            self.zero(size, b);
+                            self.op(Instruction::I32Or);
+                        }
                         self.op(Instruction::I32And);
                     }
                     Arith::Div => {
@@ -231,35 +252,23 @@ impl Tier<'_> {
                     }
                 }
                 self.op(Instruction::I32Or);
-                self.op(Instruction::I32And);
+                if inputs > 0 {
+                    self.op(Instruction::I32And);
+                }
                 self.op(Instruction::I32Eqz);
                 self.exit_if(before, step, Code::Interpret);
-                self.konst(0);
                 self.op(Instruction::LocalGet(r));
                 self.op(kd.to_bits);
-                self.op((kd.store)(abi::xmm_lane(dst, 0)));
+                self.set_low(size, dst_half);
             }
-            Float::FromInt { size, dst, value } => {
-                let kd = kind(size);
-                match size {
-                    // 不正確なら PE。
-                    Size::Single => self.require_fast_mxcsr(before, step),
-                    // 32 ビットの整数は倍精度で常に正確 (フラグを変えない)。
-                    Size::Double => {}
-                }
-                self.konst(0);
-                self.value(value);
-                self.op(match size {
-                    Size::Single => Instruction::F32ConvertI32S,
-                    Size::Double => Instruction::F64ConvertI32S,
-                });
-                self.op(kd.to_bits);
-                self.op((kd.store)(abi::xmm_lane(dst, 0)));
-            }
+            Float::FromInt { size, dst, value } => self.convert_int(size, dst, value, before, step),
             Float::ToInt { size, truncate, low, high } => {
                 self.require_fast_mxcsr(before, step);
                 let r = self.float_local(Size::Double, 2);
-                self.operand_bits(size, low, high);
+                match self.direct(k) {
+                    Some(source) => self.half_bits(size, source),
+                    None => self.operand_bits(size, low, high),
+                }
                 self.op(kind(size).from_bits);
                 if let Size::Single = size {
                     self.op(Instruction::F64PromoteF32);
@@ -281,6 +290,72 @@ impl Tier<'_> {
                 self.yielded(k);
             }
         }
+    }
+
+    /// CVTSI2SS・CVTSI2SD: 整数 `value` を変換して XMM `dst` の最下位の欄にする。単精度は不正確なら PE なので MXCSR が
+    /// 既定でなければ命令の前の状態 `before` で抜ける。整数から作った値は 0 か正規化数。
+    ///
+    /// # 契約
+    /// - 前: 値 `value` は計算してある @caller
+    /// - 後: 変換した値を XMM の下位の半分の局所変数へ置く命令を足し (単精度は上位の欄を残す)、正規化数か 0 と記す
+    /// - 変える: self
+    fn convert_int(&mut self, size: Size, dst: u8, value: sake_ssa::ir::Value, before: Option<Step>, step: u32) {
+        match size {
+            // 不正確なら PE。
+            Size::Single => self.require_fast_mxcsr(before, step),
+            // 32 ビットの整数は倍精度で常に正確 (フラグを変えない)。
+            Size::Double => {}
+        }
+        self.value(value);
+        self.op(match size {
+            Size::Single => Instruction::F32ConvertI32S,
+            Size::Double => Instruction::F64ConvertI32S,
+        });
+        self.op(kind(size).to_bits);
+        self.set_low(size, half(dst, 0));
+    }
+
+    /// 作用 `k` の計算の二つ目のオペランドを直に読む半分 ([`crate::tier::xmm::Plan::direct`])。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 直に読まなければ None
+    /// - 後: 直に読む半分
+    fn direct(&self, k: u32) -> Option<usize> {
+        usize::try_from(k).ok().and_then(|k| self.xmm.direct.get(k).copied()).flatten()
+    }
+
+    /// 半分 `source` の下位の値のビットを積む: 単精度は下位の欄の i32、倍精度は半分の i64。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 単精度は半分の下位 32 ビット、倍精度は半分の 64 ビットを積む命令を足す
+    /// - 変える: self
+    fn half_bits(&mut self, size: Size, source: usize) {
+        self.op(Instruction::LocalGet(self.half_local(source)));
+        if let Size::Single = size {
+            self.op(Instruction::I32WrapI64);
+        }
+    }
+
+    /// スタックの上の値のビット (単精度は i32、倍精度は i64) を半分 `dst` の下位の値にする (単精度は上位の欄を残す)。
+    /// 値は正規化数か 0 と記す。
+    ///
+    /// # 契約
+    /// - 前: スタックの上に大きさ `size` のビットがある @caller
+    /// - 後: 半分の局所変数の下位の値を置き換える命令を足し、半分を書いて正規化数か 0 と分かったと記す
+    /// - 変える: self
+    fn set_low(&mut self, size: Size, dst: usize) {
+        let local = self.half_local(dst);
+        if let Size::Single = size {
+            self.op(Instruction::I64ExtendI32U);
+            self.op(Instruction::LocalGet(local));
+            self.op(Instruction::I64Const(HIGH_LANE.cast_signed()));
+            self.op(Instruction::I64And);
+            self.op(Instruction::I64Or);
+        }
+        self.op(Instruction::LocalSet(local));
+        self.wrote_half(dst, Some(size));
     }
 
     /// オペランドのビット (`low`・`high` の値) を積む: 単精度は `low` の i32、倍精度は (`high` << 32) | `low` の i64。

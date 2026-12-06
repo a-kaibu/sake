@@ -17,15 +17,27 @@ fn the_repository_is_clean() {
 }
 
 /// 規則ごとに別のスレッドで壊して確かめる (全ての壊し方を一つずつ順に回すと CI の 30 秒を超える)。
-/// 壊し方の多い contracts は別の試験にする (一つの試験にまとめると CI で 30 秒を超えた、2026-12-02)。
+/// 壊し方の多い contracts は別の試験にする (一つの試験にまとめると CI で 30 秒を超えた、2026-12-02)。残りの規則は
+/// 並びの偶数番目と奇数番目の二つの試験に分ける (一つでは全ての試験と並べて 30 秒を超えた、2026-12-06)。
 #[test]
-fn every_rule_detects_each_of_its_breakages() {
+fn every_rule_detects_each_of_its_breakages_in_half_0() {
+    rule_breakages_are_detected(0);
+}
+
+/// 残りの規則の奇数番目 ([`every_rule_detects_each_of_its_breakages_in_half_0`] の続き)。
+#[test]
+fn every_rule_detects_each_of_its_breakages_in_half_1() {
+    rule_breakages_are_detected(1);
+}
+
+/// contracts を除く規則の並びの、2 で割った余りが `half` の番目の規則の壊し方を確かめる。
+fn rule_breakages_are_detected(half: usize) {
     let clean = repo();
-    let rules: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id != CONTRACTS).collect();
+    let rules: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id != CONTRACTS).enumerate().filter(|(at, _)| at % 2 == half).map(|(_, rule)| rule).collect();
     crate::each_in_parallel(&rules, |_, rule| breakages_are_detected(rule, &clean));
 }
 
-/// 規則 contracts の壊し方の 1 つ目の四半分 ([`every_rule_detects_each_of_its_breakages`] から分けたもの。半分ずつでは
+/// 規則 contracts の壊し方の 1 つ目の四半分 ([`every_rule_detects_each_of_its_breakages_in_half_0`] から分けたもの。半分ずつでは
 /// CI の 30 秒を超えた)。
 #[test]
 fn the_contracts_rule_detects_the_first_quarter_of_its_breakages() {
