@@ -149,10 +149,15 @@ fn write_units(win: &Windows, env: &mut Env<'_>, at: u32, units: &[u16]) -> Resu
 /// - 拒む: 二つ以上の誤りなら `Unsupported`
 /// - 後: 誤りが無ければ `None`、一つならその最後のエラー @test(sake::casemap casemap::the_default_host_matches_windows) @test(sake::ctype ctype::the_default_host_matches_windows)
 fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<WinError>, End> {
-    let mut found = errors.iter().filter(|(holds, _)| *holds).map(|&(_, error)| error);
-    let first = found.next();
-    if found.next().is_some() {
-        return Err(unsupported(api, "測っていない誤りの組"));
+    let mut first = None;
+    for &(holds, error) in errors {
+        if !holds {
+            continue;
+        }
+        if first.is_some() {
+            return Err(unsupported(api, "測っていない誤りの組"));
+        }
+        first = Some(error);
     }
     Ok(first)
 }
