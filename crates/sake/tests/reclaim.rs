@@ -99,7 +99,7 @@ fn cancelling_anywhere_returns_every_host_file() {
 /// 開いた音の流れのうち、閉じていないもの。
 fn open_streams(host: &FakeHost) -> Vec<SoundStream> {
     let mut open = Vec::new();
-    for sound in host.sounds() {
+    for sound in &host.sounds() {
         match sound {
             Sound::Open { stream, .. } => open.push(*stream),
             Sound::Close { stream } => open.retain(|known| known != stream),

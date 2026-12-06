@@ -18,6 +18,7 @@ mod translated {
     use proptest::prelude::*;
     use super::behaviors::behaviors;
     use sake::end::End;
+    use sake::host::Output;
     use sake::host::fake::{Behavior, FakeHost, Seen};
     use sake::run::{Library, Options, Outcome, Program, Reference, run_program};
     use sake_testkit::synth::{from_bytes, program, program_after};
@@ -153,7 +154,7 @@ mod translated {
             let (outcome, seen, _) = same(GUI, Behavior::default(), options, limits);
             assert_eq!(outcome.end, End::Exited { code: GUI_EXIT, exception: None });
             assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(GUI_GOLDEN));
-            assert!(!seen.frames.is_empty() && !seen.sounds.is_empty(), "画面と音を比べていない");
+            assert!(seen.outputs.iter().any(|output| matches!(output, Output::Frame(_))) && seen.outputs.iter().any(|output| matches!(output, Output::Sound(_))), "画面と音を比べていない");
         }
     }
 
@@ -164,7 +165,7 @@ mod translated {
             let (outcome, seen, _) = same(sake_testkit::AUDIO, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: sake_testkit::AUDIO_EXIT, exception: None });
             assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::AUDIO_GOLDEN));
-            assert!(!seen.sounds.is_empty(), "音を比べていない");
+            assert!(seen.outputs.iter().any(|output| matches!(output, Output::Sound(_))), "音を比べていない");
         }
     }
 
@@ -175,7 +176,7 @@ mod translated {
             let (outcome, seen, _) = same(sake_testkit::DDRAW, Behavior::default(), Options::default(), limits);
             assert_eq!(outcome.end, End::Exited { code: sake_testkit::DDRAW_EXIT, exception: None });
             assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::DDRAW_GOLDEN));
-            assert!(!seen.frames.is_empty(), "画面を比べていない");
+            assert!(seen.outputs.iter().any(|output| matches!(output, Output::Frame(_))), "画面を比べていない");
         }
     }
 

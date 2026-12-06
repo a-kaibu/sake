@@ -277,6 +277,7 @@ pub const RULES: &[Rule] = &[
     crate::link::RULE,
     crate::deadlines::RULE,
     crate::payload::RULE,
+    crate::session::TESTS_RULE,
     Rule {
         id: "fast-path-observed",
         about: "sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す",

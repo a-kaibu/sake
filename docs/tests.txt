@@ -386,6 +386,7 @@ sake::semaphore semaphore::any_working_host_matches_windows
 sake::semaphore semaphore::the_default_host_matches_windows
 sake::session session::a_broken_image_ends_at_start
 sake::session session::a_full_backlog_holds_the_guest_until_drained
+sake::session session::a_program_with_dlls_through_a_session_matches_run_program
 sake::session session::any_slicing_runs_the_same
 sake::session session::cancelling_ends_with_the_state_so_far
 sake::session session::inputs_are_refused_when_full_or_backwards
@@ -393,6 +394,7 @@ sake::session session::session_inputs_match_host_inputs
 sake::session session::the_gui_scenario_through_a_session_matches_windows
 sake::session session::the_headless_scenario_through_a_session_matches_windows
 sake::session session::the_input_scenario_through_a_session_matches_windows
+sake::session session::zero_slices_run_nothing
 sake::signal signal::any_working_host_matches_windows
 sake::signal signal::the_default_host_matches_windows
 sake::sjispath sjispath::any_shift_jis_name_is_plain_parts_or_refused

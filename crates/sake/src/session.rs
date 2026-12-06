@@ -146,7 +146,7 @@ pub enum Advanced<H: Host + 'static, X: Executor> {
 /// use sake::run::{Options, Reference};
 /// use sake::session::{Flow, Session, Slice, Started, Wait};
 ///
-/// let Started::Running(session) = Session::start(FakeHost::new(Behavior::default()), Reference, &[], Options::default(), Flow::default()) else { return };
+/// let Started::Running(session) = Session::start(FakeHost::new(Behavior::default()), Reference, &[][..], Options::default(), Flow::default()) else { return };
 /// let _ = session.advance(Slice { steps: 1, wait: Wait::Sleep });
 /// let _ = session.advance(Slice { steps: 1, wait: Wait::Sleep });
 /// ```
@@ -159,7 +159,7 @@ pub enum Advanced<H: Host + 'static, X: Executor> {
 /// use sake::session::{Flow, Session};
 ///
 /// let mut host = FakeHost::new(Behavior::default());
-/// let _ = Session::start(&mut host, Reference, &[], Options::default(), Flow::default());
+/// let _ = Session::start(&mut host, Reference, &[][..], Options::default(), Flow::default());
 /// ```
 pub struct Session<H: Host + 'static, X: Executor> {
     /// 実行統括と互換層 (進めるたびに `Session` を動かすので、中身は箱に置く)。
@@ -179,13 +179,14 @@ impl<H: Host + 'static, X: Executor> core::fmt::Debug for Session<H, X> {
 }
 
 impl<H: Host + 'static, X: Executor> Session<H, X> {
-    /// 実行ファイル `exe` を `host` の上で起動する。命令は `executor` で実行する。
+    /// プログラム `program` (実行ファイルと、並べる DLL・実行名・引数。[`crate::run::run_program`] と同じ)
+    /// を `host` の上で起動する。命令は `executor` で実行する。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 起動できれば動いている対話。起動で止まれば、その終わり方とホスト @test(the_headless_scenario_through_a_session_matches_windows)
-    pub fn start(host: H, executor: X, exe: &[u8], options: Options, flow: Flow) -> Started<H, X> {
-        match Runtime::launch(host, executor, crate::run::Program::exe(exe), options, Delivery::Hold(flow.outputs)) {
+    /// - 後: 起動できれば動いている対話。起動で止まれば、その終わり方とホスト @test(the_headless_scenario_through_a_session_matches_windows) @test(a_program_with_dlls_through_a_session_matches_run_program)
+    pub fn start<'p>(host: H, executor: X, program: impl Into<crate::run::Program<'p>>, options: Options, flow: Flow) -> Started<H, X> {
+        match Runtime::launch(host, executor, program.into(), options, Delivery::Hold(flow.outputs)) {
             Ok((runtime, win)) => Started::Running(Session { inner: Box::new(Inner { runtime, win }), flow }),
             Err(stopped) => Started::Ended(stopped.into()),
         }
