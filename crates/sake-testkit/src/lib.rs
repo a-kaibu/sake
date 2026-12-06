@@ -771,3 +771,10 @@ pub const SEHBADTARGET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sehbad
 pub const SEHBADTARGET_GOLDEN: &[u8] = include_bytes!("../../../guest/sehbadtarget.golden");
 /// `guest/sehbadtarget.c` の終了コード。
 pub const SEHBADTARGET_EXIT: u32 = 42;
+
+/// 論理パレットのゲスト (`guest/palette.c`)。
+pub const PALETTE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/palette.exe"));
+/// `guest/palette.c` を Windows 実機で動かしたときの標準出力。
+pub const PALETTE_GOLDEN: &[u8] = include_bytes!("../../../guest/palette.golden");
+/// `guest/palette.c` の終了コード。
+pub const PALETTE_EXIT: u32 = 42;
