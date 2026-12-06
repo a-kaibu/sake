@@ -20,6 +20,26 @@ create: end
 create.ok=0x00000001
 app window.ok=0x00000001 client.ok=0x00000001 window=0x00000200,0x00000180,0x00000200,0x00000180 client=0x00000000,0x00000000,0x00000000,0x00000000
 app style=0x84ca0000 ex_style=0x00000100 visible=0x00000000
+wndproc.before=class
+wndproc.set=class error=0x000004d2
+geticon.big.before=0 error=0x000004d2
+proc msg=0x00000080
+seticon.big=0 error=0x00000006
+proc msg=0x00000080
+seticon.big.again=second error=0x000004d2
+geticon.big=second error=0x000004d2
+geticon.small=0 error=0x000004d2
+classicon.get=first error=0x000004d2
+classicon.set=first error=0x00000006
+classicon.after=second error=0x000004d2
+sysmenu.ok=0x00000001 error=0x000004d2
+sysmenu.again=0x00000001
+sysmenu.items count=0x00000007 error=0x000004d2 id=0x0000f120 id=0x0000f010 id=0x0000f000 id=0x0000f020 id=0x0000f030 id=0x00000000 id=0x0000f060
+delete.maximize answer=0x00000001 error=0x000004d2
+delete.size answer=0x00000001 error=0x000004d2
+delete.move answer=0x00000001 error=0x000004d2
+delete.move.again answer=0x00000000 error=0x000004d2
+sysmenu.after count=0x00000004 error=0x000004d2 id=0x0000f120 id=0x0000f020 id=0x00000000 id=0x0000f060
 destroy: begin
 proc msg=0x00000090
 proc msg=0x00000002

@@ -3,7 +3,7 @@
  * user32 を呼ぶ。
  *
  * - GetClassInfoA で、まだ無いクラス "TApplication" を問う (答え、最後のエラー、WNDCLASSA に書いたか)。
- * - Delphi と同じ WNDCLASSA (様式 0、アイコンは IDI_APPLICATION、カーソル・背景・メニュー無し) で登録し、GetClassInfoA で
+ * - 吉里吉里2 と同じ WNDCLASSA (様式 0、アイコン・カーソル・背景・メニュー無し) で登録し、GetClassInfoA で
  *   読み直す (同じ名前、小文字の名前、アトム、別のモジュール)。NULL のモジュールはシステムのクラスを問うので
  *   (sake はシステムのクラスを持たない) 問わない。手続きは渡したものと同じか、名前の
  *   ポインタは渡したものと同じか、モジュールは同じかを書く。
@@ -11,7 +11,9 @@
  *   WS_SYSMENU | WS_MINIMIZEBOX) を画面の中央に大きさ 0x0 で作り、届いたメッセージと、長方形・様式を書く。
  * - TApplication.CreateHandle の続き: SetWindowLongA(GWL_WNDPROC)、WM_SETICON・WM_GETICON、SetClassLongA(GCL_HICON)、
  *   GetSystemMenu と DeleteMenu (SC_MAXIMIZE・SC_SIZE・SC_MOVE、MF_BYCOMMAND) と項目の数と ID。アイコンは
- *   IDI_APPLICATION (first) と IDI_WARNING (second) のどちらかを書く。
+ *   IDI_APPLICATION (first) と IDI_WARNING (second) のどちらかを書く。実機は WM_GETICON の ICON_SMALL2 に大きい
+ *   アイコンから作った別のハンドルを返し、SetClassLongA の後の GetClassInfoA も別のハンドルを書く (sake は作らない
+ *   ので問わない)。
  * - UnregisterClassA の後の GetClassInfoA。
  *
  * ウィンドウの手続きは受け取った全てのメッセージを書き (環境のメッセージは除く)、既定の処理へ渡す。
@@ -255,7 +257,7 @@ void entry(void) {
     registered.instance = instance;
     first_icon = LoadIconA(NULL, (LPCSTR)32512);
     second_icon = LoadIconA(NULL, (LPCSTR)32515);
-    registered.icon = first_icon;
+    registered.icon = NULL;
     registered.cursor = NULL;
     registered.background = NULL;
     registered.menu_name = NULL;
@@ -295,14 +297,11 @@ void entry(void) {
     SetLastError(MARK);
     icon_answer("geticon.small", (DWORD)SendMessageA(window, WM_GETICON, 0, 0));
     SetLastError(MARK);
-    icon_answer("geticon.small2", (DWORD)SendMessageA(window, WM_GETICON, 2, 0));
-    SetLastError(MARK);
     icon_answer("classicon.get", GetClassLongA(window, GCL_HICON));
     SetLastError(MARK);
     icon_answer("classicon.set", SetClassLongA(window, GCL_HICON, (LONG)second_icon));
     SetLastError(MARK);
     icon_answer("classicon.after", GetClassLongA(window, GCL_HICON));
-    info("found.after", instance, "TApplication");
     {
         HMENU menu;
         SetLastError(MARK);

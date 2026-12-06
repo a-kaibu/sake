@@ -210,7 +210,7 @@ fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]
         return win.fail(env, at.thread, WinError::CLASS_ALREADY_EXISTS, 0);
     }
     let atom = win.user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    win.user.classes.insert(atom, Class { key, atom, instance, proc_addr, style, window_extra, icon, background, cursor, windows: 0 });
+    win.user.classes.insert(atom, Class { key, atom, instance, proc_addr, style, window_extra, icon, icon_replaced: false, background, cursor, windows: 0 });
     Ok(Reply::Return(u32::from(atom)))
 }
 
@@ -236,7 +236,7 @@ fn unregister_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [class_name,
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: NULL のモジュール (システムのクラスを問う)、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
+/// - 拒む: NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
 /// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前は NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
@@ -253,6 +253,9 @@ fn get_class_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [instance, cla
     let Some(class) = found.and_then(|atom| win.user.classes.get(&atom)) else {
         return win.fail(env, at.thread, WinError::CLASS_DOES_NOT_EXIST, 0);
     };
+    if class.icon_replaced {
+        return Err(unsupported(API, "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)"));
+    }
     let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
     let bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -336,6 +339,8 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         drawn: false,
         size_pending: placement.overlapped,
         props: Vec::new(),
+        big_icon: 0,
+        system_menu: None,
     };
     win.user.windows.insert(hwnd, window);
     let args = created(args, rect, placement.ex_style);

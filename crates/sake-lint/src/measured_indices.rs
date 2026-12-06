@@ -30,10 +30,12 @@ const ICONS_RS: &str = "crates/sake/src/win/user/icons.rs";
 const SPI_RS: &str = "crates/sake/src/win/user/spi.rs";
 const MONITORS_RS: &str = "crates/sake/src/win/user/monitors.rs";
 const USER_API_RS: &str = "crates/sake/src/win/user/api.rs";
+const MENUS_RS: &str = "crates/sake/src/win/user/menus.rs";
+const DEFPROC_RS: &str = "crates/sake/src/win/user/defproc.rs";
 const OEM_RS: &str = "crates/sake/src/win/codepage/bytemap.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 25] = [
+const KEEPS: [(&str, &str, &str); 28] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -58,6 +60,9 @@ const KEEPS: [(&str, &str, &str); 25] = [
     (FRAME_RS, "right: rect.right.saturating_sub(self.border).max(left), bottom: rect.bottom.saturating_sub(self.border).max(top)", "枠より小さいウィンドウのクライアントを左・上に揃えない (実機は右を左より、下を上より小さくしない、guest/delphiapp.golden)"),
     (FRAME_RS, "CAPTIONED_POPUP => WS_EX_WINDOWEDGE,", "題名の欄のあるポップアップに WS_EX_WINDOWEDGE を足さない (guest/delphiapp.golden)"),
     (USER_API_RS, "class.cursor, class.background, 0, class_name];", "GetClassInfoA が WNDCLASSA の名前に問うたポインタを書かない (guest/delphiapp.golden)"),
+    (MENUS_RS, "const SYSTEM_ITEMS: [u32; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];", "システムメニューの項目を実機 (guest/delphiapp.golden) の 7 つと違えた"),
+    (MENUS_RS, "win.fail(env, at.thread, WinError::INVALID_HANDLE, old)", "SetClassLongA(GCL_HICON) が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
+    (DEFPROC_RS, "0 => win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),", "前のアイコンの無い WM_SETICON が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
     (OEM_RS, "use crate::win::ctype::lower;", "CharLowerA・CharLowerW を LCMapStringW の測った小文字の写し (guest/casemap.golden) で引かない"),
 ];
 
@@ -198,8 +203,13 @@ fn registered_name(repo: &mut Repo) {
     repo.edit(USER_API_RS, |text| text.replace("class.cursor, class.background, 0, class_name];", "class.cursor, class.background, 0, class.name_addr];"));
 }
 
+/// 自己試験: SetClassLongA が最後のエラーを変えない。
+fn quiet_class_icon(repo: &mut Repo) {
+    repo.edit(MENUS_RS, |text| text.replace("win.fail(env, at.thread, WinError::INVALID_HANDLE, old)", "Ok(Reply::Return(old))"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 16] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name];
+pub(crate) const BREAKS: [fn(&mut Repo); 17] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
