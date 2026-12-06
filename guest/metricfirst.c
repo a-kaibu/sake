@@ -1,7 +1,7 @@
 /*
  * GetSystemMetrics の、プロセスで最初の一度だけ最後のエラーを 0 にする呼び出しの縦断シナリオ (user32):
  *
- * - 吉里吉里2 と同じく GetKeyboardType と LoadStringA (無い文字列) を先に呼んでから、プロセスで最初の
+ * - 吉里吉里2 と同じく GetKeyboardType と LoadStringA (在る文字列、資源は guest/metricfirst.rc) を先に呼んでから、プロセスで最初の
  *   GetSystemMetrics (SM_MIDEASTENABLED 0x4A、`first.`)。
  * - SM_CXSIZE (0x1E) と SM_CXSMSIZE (0x34) の他の全ての番号を区切りごとに呼び (`segment.始め..終わり`、
  *   この順に一つずつ。始めが終わりより大きければ下へ)、最後のエラーを 0 にした番号だけを書く (`zero.番号`)。

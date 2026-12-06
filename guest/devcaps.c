@@ -98,7 +98,7 @@ void entry(void) {
     wc.menu_name = NULL;
     wc.class_name = "SakeCaps";
     line("class.ok", RegisterClassA(&wc) != 0);
-    window = CreateWindowExA(0, "SakeCaps", "caps", 0x00CF0000u, 0, 0, 320, 240, NULL, NULL, wc.instance, NULL);
+    window = CreateWindowExA(0, "SakeCaps", "caps", 0x00CA0000u, 0, 0, 320, 240, NULL, NULL, wc.instance, NULL);
     line("window.ok", window != NULL);
     client = GetDC(window);
     scan("screen", screen);
