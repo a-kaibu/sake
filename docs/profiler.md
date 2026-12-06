@@ -22,13 +22,17 @@ sake の実行統括が kome を呼ぶ所で取る。
 
 ## 使い方
 
+読むのは AI。`run` と `replay` は終わると `triage` の JSON を一行で標準エラーへ書く。まずそれを読み、
+細かく見るときに `top`・`summary`・`diff` を使う。`report`・`flame` (HTML) は人が目で見るときだけ。
+
 ```sh
 cargo build --release -p sake-prof
 P=target/release/sake-prof
 $P fetch 体験版の名前 --list                       # VN Mirror Archive の目録から探す
 $P fetch 973a889120be                               # SHA-256 の頭で一つに絞って落とし、確かめて展開 (場所と実行ファイルを出す)
 $P run game.exe -o game.sakeprof --codepage 932 --args 'kernel32!Create*,user32!*' --record game.trace
-$P report game.sakeprof                             # game.report.html (一目で読むレポート)
+$P triage game.sakeprof                             # AI が読む JSON (止まった所・次に実装する API・遅い所)
+$P report game.sakeprof                             # game.report.html (人が目で見るとき)
 $P summary game.sakeprof                            # `名前 値` の行 (性能のゲートが読む)
 $P top game.sakeprof --kind 参照実行                # 参照実行器へ落ちた理由ごとの時間
 $P replay game.exe game.trace -o after.sakeprof     # 同じ入力で計測し直す (コードを変えた後)
@@ -50,6 +54,22 @@ $P report v8.sakeprof
 - `--by` は `time` (既定)・`steps`・`bytes`・`allocs`・`calls`。`--kind` は `段`・`API`・`kome`・`ゲスト`・`入口`・`参照実行`。
 - 新しいゲームの読み込みの費用を V8 で測るときは `--fresh-blocks` を付ける (docs/measurements.md
   「V8 の初回呼び出しと同じバイト列の使い回し」)。
+
+## triage の JSON
+
+一行の JSON。値が 0 の欄と空の一覧は書かない。時間はマイクロ秒。一覧は `-n` 行まで (既定 8)。
+
+| 鍵 | 中身 |
+| --- | --- |
+| `end` | 終わり方 |
+| `stop` | 止まった所の `eip` と呼び出しの連なり `stack` (外側から。境界の入口で止まったなら最後がその入口) |
+| `missing` | 互換層に無い import の数 `count`、止めた `called` (`モジュール!名前`)、モジュールごとの一覧 `by_module` |
+| `fallbacks`・`phases`・`apis` | 参照実行の理由・段・API の、含む時間の多い順 (`us`・`self_us`・`permille`・`calls`) |
+| `modules` | ゲストのイメージごとの命令と時間 |
+| `blocks` | 熱いブロック (`at`・`tier`・`calls`・`steps`・`exits`) |
+| `experience` | 体感の指標 (`frames`・`frame_gap`・`input_to_frame`・`unanswered_inputs`・`sound_starved`・`sound_gap`・`peak`・`growth`) |
+| `stats` | 翻訳の数 (`jit.*`・`fallback.*`・`run.*`) |
+| `notes` | 閉じ忘れた枠・捨てた出来事 (記録を信じてよいか) |
 
 ## 体験版を取る (`fetch`)
 

@@ -128,6 +128,8 @@ fn the_command_line_is_read_and_refused_with_reasons() {
     );
     assert_eq!(parse(args("report a.sakeprof --title t")), Ok(Command::Report { profile: PathBuf::from("a.sakeprof"), out: PathBuf::from("a.report.html"), title: Some("t".to_owned()) }));
     assert_eq!(parse(args("summary a")), Ok(Command::Summary { profile: PathBuf::from("a") }));
+    assert_eq!(parse(args("triage a")), Ok(Command::Triage { profile: PathBuf::from("a"), rows: crate::cli::DEFAULT_TRIAGE_ROWS }));
+    assert_eq!(parse(args("triage a -n 3")), Ok(Command::Triage { profile: PathBuf::from("a"), rows: 3 }));
     assert_eq!(parse(args("fetch 体験 --list --refresh --cache c")), Ok(Command::Fetch { query: "体験".to_owned(), list: true, refresh: true, cache: Some(PathBuf::from("c")) }));
     assert_eq!(parse(args("top a --by steps --kind API -n 5")), Ok(Command::Top { profile: PathBuf::from("a"), by: Weight::Steps, kind: Some("API".to_owned()), rows: 5 }));
     assert_eq!(parse(args("flame a.sakeprof")), Ok(Command::Flame { profile: PathBuf::from("a.sakeprof"), out: PathBuf::from("a.html"), title: None }));
@@ -154,6 +156,7 @@ fn the_command_line_is_read_and_refused_with_reasons() {
         ("replay a", "sake の記録がありません"),
         ("summary a -o x", "summary では -o を使えない"),
         ("fetch", "探す語がありません"),
+        ("triage a --by steps", "triage では --by を使えない"),
         ("fetch x --bench", "fetch では --bench を使えない"),
     ] {
         let error = parse(args(bad)).unwrap_err();

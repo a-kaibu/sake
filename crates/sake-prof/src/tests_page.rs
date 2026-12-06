@@ -200,3 +200,33 @@ fn a_broken_index_is_refused_with_its_line() {
     assert!(read_index("sake-mirror 1\na\tb\n").unwrap_err().contains("2 行目: 欄が 7 つでない"));
     assert!(read_index("sake-mirror 1\na\tx\tc\td\te\tf\tg\n").unwrap_err().contains("大きさ x"));
 }
+
+#[test]
+fn the_triage_names_the_stop_and_what_to_do_next() {
+    use crate::triage::{Json, triage};
+    let text = triage(&rich(), 8);
+    assert!(text.ends_with("}\n") && text.lines().count() == 1, "{text}");
+    // 止まった所と呼び出し元、止めた import が先頭近くに、名前の中の markup は逃がして。
+    assert!(text.starts_with("{\"end\":\"import が無い "), "{text}");
+    assert!(text.contains("\"stop\":{\"eip\":\"0x402000\"") && text.contains("\"stack\":[\"game.exe+0x10\","), "{text}");
+    assert!(text.contains("\"missing\":{\"count\":2,\"called\":[\"gdi32.dll!GetPixel\"],\"by_module\":{\"gdi32.dll\":[\"GetPixel\"],\"user32.dll\":["), "{text}");
+    assert!(text.contains("\"user32.dll\":[\"</script><b>@DATA@\"]"), "{text}");
+    // 参照実行の理由・段・API・イメージ・ブロック (返った理由は 0 でないものだけ)・数。
+    assert!(text.contains("\"fallbacks\":[{\"name\":\"冷たい入口\""), "{text}");
+    assert!(text.contains("\"apis\":[{\"name\":\"kernel32!Sleep\""), "{text}");
+    assert!(text.contains("\"modules\":[{\"name\":\"game.exe\",\"steps\":67"), "{text}");
+    assert!(text.contains("\"blocks\":[{\"at\":\"game.exe+0x1000\",\"tier\":\"o\",\"calls\":4,\"steps\":80,\"exits\":{\"budget\":1,\"next\":3}}]"), "{text}");
+    assert!(text.contains("\"stats\":{\"jit.compiled\":9}"), "{text}");
+    assert!(text.contains("\"experience\":{\"frames\":2,") && text.contains("\"growth\":{\"handles\":4}"), "{text}");
+    // 空の欄は書かない。
+    assert!(!text.contains("\"notes\"") && !text.contains(":0,") && !text.contains(":0}") && !text.contains("[]") && !text.contains("{}"), "{text}");
+    assert_eq!(triage(&Profile::default(), 8), "{\"end\":\"記録に無い\"}\n");
+    // 木の書き方: 入れ子と逃がし。
+    let mut out = String::new();
+    Json::object(vec![("a", Json::List(vec![Json::Number(1), Json::Text("\"x\"".to_owned())])), ("b", Json::Object(Vec::new()))]).write(&mut out);
+    assert_eq!(out, "{\"a\":[1,\"\\\"x\\\"\"],\"b\":{}}");
+    let mut out = String::new();
+    Json::Text("a\\b\nc".to_owned()).write(&mut out);
+    assert_eq!(out, "\"a\\\\b\\u000ac\"");
+    assert!(Json::Number(0).is_empty() && !Json::Text(String::new()).is_empty() && Json::List(Vec::new()).is_empty());
+}

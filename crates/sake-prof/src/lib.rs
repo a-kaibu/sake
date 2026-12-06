@@ -6,6 +6,7 @@
 //! | [`report`] | 記録の読み方: 枠の名前ごとの表 (top)、畳んだ連なり (folded)、二つの記録の比較 (diff) |
 //! | [`flame`] | フレームグラフの HTML |
 //! | [`alloc`] | 確保を数える大域のアロケータ |
+//! | [`triage`] | AI が次の一手を決めるための少ない語数の JSON (止まった所・次に実装する API・遅い所) |
 //! | [`summary`] | 機械で読む要約 (終わり方と数) と、二つの記録の数の比較 |
 //! | [`page`] | 一目で読む HTML のレポート (時系列・止まった所・実装していない import・熱いブロック) |
 //! | [`mirror`] | 体験版の目録 (manifest.json) を引いて、体験版を落として確かめて展開する |
@@ -21,6 +22,7 @@ pub mod mirror;
 pub mod page;
 pub mod report;
 pub mod summary;
+pub mod triage;
 
 #[cfg(test)]
 mod tests;

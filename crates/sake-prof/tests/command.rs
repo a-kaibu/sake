@@ -36,7 +36,8 @@ mod command {
             assert_eq!(ran.status.code(), Some(i32::try_from(HEADLESS_EXIT & 0xff).unwrap()), "{}", String::from_utf8_lossy(&ran.stderr));
             assert_eq!(String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
             let stderr = String::from_utf8_lossy(&ran.stderr);
-            assert!(stderr.contains("[段] 実行") && stderr.contains("記録を"), "{stderr}");
+            // 終わると triage の JSON (一行) を書く。
+            assert!(stderr.lines().any(|line| line.starts_with("{\"end\":\"Exited") && line.contains("\"phases\":[")) && stderr.contains("記録を"), "{stderr}");
             let profile = Profile::read(&std::fs::read_to_string(&out).unwrap()).unwrap();
             assert_eq!(profile.meta.unbalanced, 0);
             // 確保を数えている (計測した実行は確保する)。
@@ -64,6 +65,9 @@ mod command {
         assert!(prof(&["report", text(optimizing), "-o", text(&report)]).status.success());
         let page = std::fs::read_to_string(&report).unwrap();
         assert!(page.contains("id=\"blocks\"") && page.contains("headless.exe+0x"), "レポートに熱いブロックが無い");
+        let triage = prof(&["triage", text(optimizing), "-n", "3"]);
+        let triage = String::from_utf8_lossy(&triage.stdout);
+        assert!(triage.starts_with("{\"end\":") && triage.contains("\"blocks\":[{\"at\":\"headless.exe+0x") && triage.contains("\"stats\":{"), "{triage}");
         let summary = prof(&["summary", text(optimizing)]);
         let summary = String::from_utf8_lossy(&summary.stdout);
         assert!(summary.starts_with("end ") && summary.contains("\nstat.jit.compiled ") && summary.contains("\nsteps.total "), "{summary}");

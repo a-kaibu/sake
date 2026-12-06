@@ -1,10 +1,10 @@
 //! sake-prof のコマンド (引数は [`sake_prof::cli`])。
 //!
-//! - `run`: 実行ファイルを sake のネイティブのホストで計測して実行し、記録を書いて、時間の表を標準エラーへ出す。
+//! - `run`: 実行ファイルを sake のネイティブのホストで計測して実行し、記録を書いて、triage の JSON を標準エラーへ出す。
 //!   `--record` ならホストとのやり取りを sake の記録 (sake-trace) へも書く。終了コードはゲストの終了コード
 //!   (終了しなければ 125。`--bench` で台本を終えたなら 0)。
 //! - `replay`: sake の記録を再生しながら計測する (同じ入力で前後を比べる)。記録と違えば 3。
-//! - `top`・`folded`・`diff`・`summary`: 記録を読み、標準出力へ書く。
+//! - `triage`・`top`・`folded`・`diff`・`summary`: 記録を読み、標準出力へ書く。`run` と `replay` は終わると triage の JSON を標準エラーへ書く。
 //! - `flame`・`report`: フレームグラフ・レポートの HTML を書く。
 //! - `fetch`: VN Mirror Archive の体験版を落として展開し、場所と実行ファイルを出す ([`fetch`])。
 
@@ -21,9 +21,10 @@ use sake_meter::capture::Capture;
 use sake_meter::profile::Profile;
 use sake_meter::recorder::Recorder;
 use sake_prof::alloc::Counting;
-use sake_prof::cli::{Command, Engine, HELP, Measure, parse};
+use sake_prof::cli::{Command, DEFAULT_TRIAGE_ROWS, Engine, HELP, Measure, parse};
+use sake_prof::triage::triage;
 use sake_prof::mirror::{Archive, find, line};
-use sake_prof::report::{Weight, diff, folded, top};
+use sake_prof::report::{diff, folded, top};
 use sake_prof::summary::{diff_measures, summary};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Translator};
@@ -136,7 +137,7 @@ fn measured(exe: &Path, measure: &Measure, drive: Drive<'_>) -> Result<Outcome, 
         })
         .map_err(Failure::Usage)??;
     write(&measure.out, &profile.write()).map_err(Failure::Usage)?;
-    eprint!("{}", top(&profile, Weight::Time, None, 25));
+    eprint!("{}", triage(&profile, DEFAULT_TRIAGE_ROWS));
     eprintln!("sake-prof: 記録を {} に書いた", measure.out.display());
     Ok(outcome)
 }
@@ -232,6 +233,10 @@ fn execute(command: Command) -> Result<u8, String> {
             let title = title.unwrap_or_else(|| file_name(&profile));
             write(&out, &sake_prof::page::html(&read_profile(&profile)?, &title))?;
             eprintln!("sake-prof: レポートを {} に書いた", out.display());
+            Ok(0)
+        }
+        Command::Triage { profile, rows } => {
+            print!("{}", triage(&read_profile(&profile)?, rows));
             Ok(0)
         }
         Command::Summary { profile } => {

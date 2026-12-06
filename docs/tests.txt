@@ -142,6 +142,7 @@ sake-prof tests_page::the_index_is_read_back_as_written
 sake-prof tests_page::the_manifest_is_indexed_with_titles_and_makers
 sake-prof tests_page::the_report_holds_every_section_and_no_raw_markup
 sake-prof tests_page::the_summary_names_every_measure_once
+sake-prof tests_page::the_triage_names_the_stop_and_what_to_do_next
 sake-prof::command command::a_profiled_run_writes_a_profile_that_every_reader_reads
 sake-prof::command command::a_recorded_run_is_replayed_under_the_profiler
 sake-ssa simplify::tests::collisions_keep_their_values_when_the_table_grows
