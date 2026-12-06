@@ -49,7 +49,7 @@ mod process {
         /// 名前は、表示できる ASCII でパスの区切りなどを含まない空でない文字だけを受け付ける。
         #[test]
         fn names_take_only_plain_file_names(text in "\\PC{0,12}") {
-            let plain = !text.is_empty() && text.bytes().all(|b| (0x20..=0x7E).contains(&b) && !b"\\/:*?\"<>|".contains(&b));
+            let plain = !text.is_empty() && text.chars().all(|c| !c.is_ascii_control() && !"\\/:*?\"<>|".contains(c));
             prop_assert_eq!(ExeName::new(&text).is_some(), plain);
             let arguments = text.bytes().all(|b| b == b'\t' || (0x20..=0x7E).contains(&b));
             prop_assert_eq!(Arguments::new(&text).is_some(), arguments);

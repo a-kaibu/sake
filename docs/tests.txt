@@ -370,6 +370,8 @@ sake::environ environ::any_working_host_matches_windows
 sake::environ environ::the_default_host_matches_windows
 sake::envw envw::any_working_host_matches_windows
 sake::envw envw::the_default_host_matches_windows
+sake::exename exename::any_working_host_matches_windows
+sake::exename exename::the_default_host_matches_windows
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
@@ -704,6 +706,7 @@ sake::translated_api translated_api::the_devcaps_scenario_translated_matches_win
 sake::translated_api translated_api::the_dostime_scenario_translated_matches_windows
 sake::translated_api translated_api::the_dynamic_scenario_translated_matches_windows
 sake::translated_api translated_api::the_envw_scenario_translated_matches_windows
+sake::translated_api translated_api::the_exename_scenario_translated_matches_windows
 sake::translated_api translated_api::the_filesec_scenario_translated_matches_windows
 sake::translated_api translated_api::the_findfile_scenario_translated_matches_windows
 sake::translated_api translated_api::the_findres_scenario_translated_matches_windows

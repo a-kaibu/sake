@@ -1689,9 +1689,9 @@ verified = ["slots.golden: set.ok, get.set, thread.own, thread.mine, set.out_of_
 module = "kernel32"
 name = "GetCommandLineA"
 args = 0
-contract = "プロセスを作るときに置いたコマンド行 (\"C:\\<名前>\" に空白一つと引数を続けたもの、引数が無ければ名前だけ) の指し先。いつも同じ指し先。"
-unsupported = []
-verified = ["process.golden: command.same, command.ends_with_exe"]
+contract = "プロセスを作るときに置いたコマンド行 (\"C:\\<名前>\" に空白一つと引数を続けたもの、引数が無ければ名前だけ) を既定の ANSI コードページのバイトにしたものの指し先。いつも同じ指し先。"
+unsupported = ["既定の ANSI コードページの表に無い文字を含む実行ファイルの名前"]
+verified = ["process.golden: command.same, command.ends_with_exe", "exename.golden: command"]
 
 [[api]]
 module = "kernel32"
@@ -1733,9 +1733,9 @@ verified = ["curdir.golden: set.dot, set.dot.now, set.full, set.full.now, set.dr
 module = "kernel32"
 name = "GetModuleFileNameA"
 args = 3
-contract = "NULL と実行ファイルの基底は C:\\<名前>、読み込んだ DLL の基底はそのパス (実行ファイルと同じ所の DLL は C:\\<ファイル名>、sake の C のランタイムは C:\\Windows\\System32\\<名前>)。収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER (size が 0 なら何も書かず 0)。知らない基底は 0 と ERROR_MOD_NOT_FOUND。書けないバッファはアクセス違反の例外。"
+contract = "NULL と実行ファイルの基底は C:\\<名前> (既定の ANSI コードページのバイト)、読み込んだ DLL の基底はそのパス (実行ファイルと同じ所の DLL は C:\\<ファイル名>、sake の C のランタイムは C:\\Windows\\System32\\<名前>)。収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER (size が 0 なら何も書かず 0)。知らない基底は 0 と ERROR_MOD_NOT_FOUND。書けないバッファはアクセス違反の例外。"
 unsupported = []
-verified = ["process.golden: module.error, module.length_matches, module.ends_with_exe, module.drive, module.base.same, fit.length, fit.terminated, fit.error, short.returns_size, short.terminated, short.after, short.error, one.returns, one.first, one.second, one.error, zero.returns, zero.first, zero.error, unknown.returns, unknown.error"]
+verified = ["process.golden: module.error, module.length_matches, module.ends_with_exe, module.drive, module.base.same, fit.length, fit.terminated, fit.error, short.returns_size, short.terminated, short.after, short.error, one.returns, one.first, one.second, one.error, zero.returns, zero.first, zero.error, unknown.returns, unknown.error", "exename.golden: module"]
 
 [[api]]
 module = "kernel32"
@@ -1945,9 +1945,9 @@ verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0
 module = "kernel32"
 name = "GetStartupInfoA"
 args = 1
-contract = "親が標準のハンドルを渡して作ったプロセスの起動の情報を書く: cb は 68、lpReserved と lpReserved2 は NULL、cbReserved2 は 0、lpDesktop と lpTitle は文字列、dwFlags は STARTF_USESTDHANDLES、hStdOutput などは GetStdHandle と同じ。最後のエラーは変えない。"
+contract = "親が標準のハンドルを渡して作ったプロセスの起動の情報を書く: cb は 68、lpReserved と lpReserved2 は NULL、cbReserved2 は 0、lpDesktop と lpTitle は文字列 (lpTitle は実行ファイルの名前を既定の ANSI コードページのバイトにしたもの)、dwFlags は STARTF_USESTDHANDLES、hStdOutput などは GetStdHandle と同じ。最後のエラーは変えない。"
 unsupported = []
-verified = ["modules.golden: startup.error, startup.cb, startup.desktop, startup.title, startup.std_handles, startup.output"]
+verified = ["modules.golden: startup.error, startup.cb, startup.desktop, startup.title, startup.std_handles, startup.output", "exename.golden: title"]
 
 
 [[api]]

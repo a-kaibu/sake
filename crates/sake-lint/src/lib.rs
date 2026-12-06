@@ -32,6 +32,7 @@ mod sse_tier;
 mod heaps;
 mod accel;
 mod mcinames;
+mod exenames;
 mod menus;
 mod secattrs;
 mod nodeguests;

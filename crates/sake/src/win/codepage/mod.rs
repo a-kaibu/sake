@@ -21,6 +21,7 @@ use super::error::WinError;
 use super::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;
+use crate::run::CodePage;
 use cp932::{Encoded, Invalid};
 
 /// コードページの関数。
@@ -543,4 +544,20 @@ pub(crate) fn western_unit(byte: u8) -> u16 {
         }
     }
     u16::from(byte)
+}
+
+/// UTF-16 の文字列を既定の ANSI コードページ `code_page` のバイトにする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: そのコードページの表に無い文字 (932 は最も近い文字にもできないもの) があれば `None`
+/// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト、1252 は表のそのままの対応 @test(sake::loadstr loadstr::the_default_host_matches_windows) @test(sake::exename exename::the_default_host_matches_windows)
+pub(crate) fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
+    match code_page {
+        CodePage::Western => units.iter().map(|unit| western(*unit)).collect(),
+        CodePage::Japanese => {
+            let filled = encode_into(units, true, b'?', None);
+            if filled.used { None } else { Some(filled.bytes) }
+        }
+    }
 }

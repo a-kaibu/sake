@@ -1076,3 +1076,12 @@ pub const DCSTATE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dcstate.exe
 pub const DCSTATE_GOLDEN: &[u8] = include_bytes!("../../../guest/dcstate.golden");
 /// `guest/dcstate.c` の終了コード。
 pub const DCSTATE_EXIT: u32 = 42;
+
+/// ASCII でない実行ファイルの名前を確かめるゲスト (`guest/exename.c`)。
+pub const EXENAME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/exename.exe"));
+/// `guest/exename.c` を Windows 実機で動かしたときの標準出力。
+pub const EXENAME_GOLDEN: &[u8] = include_bytes!("../../../guest/exename.golden");
+/// `guest/exename.c` の終了コード。
+pub const EXENAME_EXIT: u32 = 42;
+/// `guest/exename.c` を動かすときの実行ファイルの名前 (CI の Windows 実機も scripts/ci/windows.sh の names でこの名前に写す)。
+pub const EXENAME_FILE: &str = "naïve_é.exe";

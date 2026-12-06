@@ -510,4 +510,14 @@ mod translated_api {
     fn the_dcstate_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::DCSTATE, sake_testkit::DCSTATE_EXIT, sake_testkit::DCSTATE_GOLDEN, CodePage::Western);
     }
+
+    /// ASCII でない実行ファイルの名前 (1252 の設定)
+    #[test]
+    fn the_exename_scenario_translated_matches_windows() {
+        let name = sake::run::ExeName::new(sake_testkit::EXENAME_FILE).expect("名前");
+        let program = sake::run::Program::exe(sake_testkit::EXENAME).named(name);
+        let (outcome, seen, _) = same(program, Behavior::default(), Options { code_page: CodePage::Western, ..Options::default() }, CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::EXENAME_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::EXENAME_GOLDEN));
+    }
 }

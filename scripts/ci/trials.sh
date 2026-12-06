@@ -19,16 +19,13 @@ while IFS=$'\t' read -r sha codepage steps about; do
   echo "== $sha $about"
   listing="$("$prof" fetch "$sha" --cache "$cache")"
   dir="$(printf '%s\n' "$listing" | head -n 1)"
-  exes="$(printf '%s\n' "$listing" | tail -n +2 | awk '{ $1 = ""; sub(/^ /, ""); print }' | grep -v '/trial\.exe$')"
+  exes="$(printf '%s\n' "$listing" | tail -n +2 | awk '{ $1 = ""; sub(/^ /, ""); print }')"
   if [ "$(printf '%s\n' "$exes" | grep -c .)" != 1 ]; then
     echo "実行ファイルが一つでない: $exes" >&2
     fail=1
     continue
   fi
-  # sake は ASCII の実行ファイルの名前だけを受ける (sake::run::ExeName) ので、同じディレクトリの
-  # ASCII の名前の写し (trial.exe) を動かす。展開の仕方で名前の綴りが変わっても記録の形は同じになる。
-  exe="$(cd "$(dirname "$exes")" && pwd)/trial.exe"
-  cp -f "$exes" "$exe"
+  exe="$(cd "$(dirname "$exes")" && pwd)/$(basename "$exes")"
   record="$(pwd)/$work/$sha.trace"
   (cd "$(dirname "$exe")" && "$prof" run "$exe" -o "$(dirname "$record")/$sha.reference.sakeprof" --engine reference --codepage "$codepage" --steps "$steps" --record "$record") || true
   for engine in baseline optimizing; do

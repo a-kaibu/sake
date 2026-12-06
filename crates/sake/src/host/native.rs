@@ -505,15 +505,15 @@ impl ProgramFiles {
     ///
     /// # Errors
     ///
-    /// 実行ファイルの名前が使えない (ASCII でないか、パスに使えない文字を含む)。
+    /// 実行ファイルの名前が使えない (空か、制御文字かパスに使えない文字を含む)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 実行ファイルの名前が ASCII でないか \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
+    /// - 拒む: 実行ファイルの名前が空か、制御文字か \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
     /// - 後: DLL を添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it)
     pub fn with<R>(&self, use_it: impl FnOnce(crate::run::Program<'_>) -> R) -> Result<R, String> {
         let shelf: Vec<crate::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| crate::run::Library { name, bytes }).collect();
-        let name = crate::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は ASCII で、\\ / : * ? \" < > | を含まない", self.file))?;
+        let name = crate::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
         Ok(use_it(crate::run::Program::exe(&self.image).with_libraries(&shelf).named(name)))
     }
 }
@@ -555,7 +555,11 @@ mod tests {
         assert!(dir.join("a.dll").exists());
         // 使えない名前は拒む。
         let mut odd = files.clone();
-        odd.file = "ゲーム.com".to_owned();
-        assert!(odd.with(|_| ()).unwrap_err().contains("ASCII"));
+        odd.file = "ゲーム?.com".to_owned();
+        assert!(odd.with(|_| ()).unwrap_err().contains("制御文字"));
+        // ASCII でない名前は受ける。
+        let mut japanese = files.clone();
+        japanese.file = "ゲーム.com".to_owned();
+        assert_eq!(japanese.with(|program| program.exe.len()).unwrap(), 5);
     }
 }

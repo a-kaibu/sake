@@ -9,7 +9,8 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
-use super::api::{Api, At, api, write_guest};
+use super::api::{Api, At, api, unsupported, write_guest};
+use super::codepage::ansi;
 use super::error::WinError;
 use super::{Env, PAGE, Reply, Windows, state};
 use crate::end::End;
@@ -36,6 +37,8 @@ const DESKTOP: &[u8] = b"WinSta0\\Default";
 pub(super) struct Process {
     /// 実行ファイルのパス。
     exe_path: String,
+    /// 実行ファイルのパスの、既定の ANSI コードページのバイト (GetModuleFileNameA が書くもの)。
+    exe_ansi: Vec<u8>,
     /// ゲストのメモリに置いたコマンド行 (0 で終わる)。
     command_line: u32,
     /// ゲストのメモリに置いたデスクトップの名前と題 (どちらも 0 で終わる)。
@@ -48,19 +51,24 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 長さや位置があふれる、またはシステムの区画を書けなければ `End`。区画を確保できなければ `Ok(Err(資源))` で何も覚えない
-    /// - 後: コマンド行、デスクトップの名前、実行ファイルのパス (`C:\名前`) を 0 で終えて一つの区画に置き、その番地を覚える
+    /// - 拒む: 長さや位置があふれる、システムの区画を書けない、またはコマンド行か実行ファイルの名前に既定の ANSI コードページの表に無い文字があれば `End`。区画を確保できなければ `Ok(Err(資源))` で何も覚えない
+    /// - 後: コマンド行、デスクトップの名前、実行ファイルのパス (`C:\名前`) を既定の ANSI コードページのバイトにし、0 で終えて一つの区画に置き、その番地を覚える @test(sake::exename exename::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 区画を確保して書いた後で、位置を求められずに止まる
     pub(super) fn place_process_text(&mut self, env: &mut Env<'_>, program: crate::run::Program<'_>) -> Result<Result<(), Resource>, End> {
         let exe_path = format!("C:\\{}", program.name.get());
-        let mut text = program.command_line().into_bytes();
+        let to_ansi = |text: &str| {
+            let units: Vec<u16> = text.encode_utf16().collect();
+            ansi(&units, self.code_page).ok_or(unsupported("GetCommandLineA", "既定の ANSI コードページの表に無い文字を含む実行ファイルの名前"))
+        };
+        let exe_ansi = to_ansi(&exe_path)?;
+        let mut text = to_ansi(&program.command_line())?;
         text.push(0);
         let desktop_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
         text.extend_from_slice(DESKTOP);
         text.push(0);
         let title_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
-        text.extend_from_slice(exe_path.as_bytes());
+        text.extend_from_slice(&exe_ansi);
         text.push(0);
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
@@ -69,7 +77,7 @@ impl Windows {
         };
         env.mem(self.process, |mem| mem.write(block, &text))?.map_err(|_| state("コマンド行を書けない"))?;
         let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
-        self.process_text = Process { exe_path, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)? };
+        self.process_text = Process { exe_path, exe_ansi, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)? };
         Ok(Ok(()))
     }
 
@@ -87,12 +95,12 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 基底が `module` の読み込んだモジュールが無ければ `None`
-    /// - 後: 0 か実行ファイルの基底なら実行ファイルのパス、そうでなければそのモジュールのパス
-    fn module_path(&self, module: u32) -> Option<&str> {
+    /// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
+    fn module_path(&self, module: u32) -> Option<&[u8]> {
         if module == 0 || module == self.image_base {
-            return Some(&self.process_text.exe_path);
+            return Some(&self.process_text.exe_ansi);
         }
-        self.modules.iter().find(|loaded| loaded.base == module).map(|loaded| loaded.path.as_str())
+        self.modules.iter().find(|loaded| loaded.base == module).map(|loaded| loaded.path.as_bytes())
     }
 }
 
@@ -118,7 +126,7 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
     let Some(path) = win.module_path(module) else {
         return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
     };
-    let mut text = path.as_bytes().to_vec();
+    let mut text = path.to_vec();
     let length = u32::try_from(text.len()).map_err(|_| state("パスの長さ"))?;
     let fits = length < size;
     if !fits {

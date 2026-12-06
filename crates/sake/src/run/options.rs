@@ -130,8 +130,9 @@ pub struct Library<'a> {
     pub bytes: &'a [u8],
 }
 
-/// 実行ファイルの名前 (記憶域の根 `C:\` に置く)。表示できる ASCII で、パスの区切りとファイル名に
-/// 使えない文字 (`\ / : * ? " < > |`) を含まず、空でない。
+/// 実行ファイルの名前 (記憶域の根 `C:\` に置く)。制御文字と、パスの区切りとファイル名に
+/// 使えない文字 (`\ / : * ? " < > |`) を含まず、空でない。ASCII でない文字は、プロセスが
+/// 読むとき既定の ANSI コードページのバイトにする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExeName<'a>(&'a str);
 
@@ -140,12 +141,13 @@ impl<'a> ExeName<'a> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 空、または印字できる ASCII でない文字か `\ / : * ? " < > |` を含めば `None`
+    /// - 拒む: 空、または制御文字 (U+0000..U+001F・U+007F) か `\ / : * ? " < > |` を含めば `None`。ASCII でない文字は受ける
+    ///   (ゲストが見る ANSI のバイトは、プロセスを始めるときに既定の ANSI コードページで作る)
     /// - 後: 実行ファイルの名前 @test(names_take_only_plain_file_names)
     #[must_use]
     pub fn new(name: &'a str) -> Option<ExeName<'a>> {
-        let usable = |byte: u8| (0x20..=0x7E).contains(&byte) && !b"\\/:*?\"<>|".contains(&byte);
-        (!name.is_empty() && name.bytes().all(usable)).then_some(ExeName(name))
+        let usable = |ch: char| !ch.is_ascii_control() && !"\\/:*?\"<>|".contains(ch);
+        (!name.is_empty() && name.chars().all(usable)).then_some(ExeName(name))
     }
 
     /// 名前の文字。
