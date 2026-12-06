@@ -150,22 +150,41 @@ fn area(api: &'static str, dc: &Dc, x: u32, y: u32, width: u32, height: u32) -> 
     Ok(Area::at(left, top, i64::from(width), i64::from(height)))
 }
 
-/// ブラシの色の、DIB の形式での生の値。
+/// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値)。
+#[derive(Clone, Copy)]
+enum Pattern {
+    Solid(u32),
+    Checker([u32; 2]),
+}
+
+impl Pattern {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値
+    fn at(self, x: u32, y: u32) -> u32 {
+        match self {
+            Pattern::Solid(value) => value,
+            Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { even } else { odd },
+        }
+    }
+}
+
+/// ブラシの色の、DIB の形式での模様。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB なら `End`
-/// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号)
+/// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB、`device::mono_brush` の拒む色なら `End`
+/// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号) の一色。白黒の装置のビットマップは `device::mono_brush` の網かけ
 /// - 失敗: 何も変えない
-fn pattern(api: &'static str, brush: Brush, pixels: &Pixels) -> Result<u32, End> {
+fn pattern(api: &'static str, brush: Brush, pixels: &Pixels) -> Result<Pattern, End> {
     let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
+    let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
     match brush {
-        // 白黒のビットマップへは、ブラシの色を白か黒へ丸めてから塗る。
         Brush::Solid(color) if mono => {
-            let rounded = device::rounded(api, Format::Mono, color.colorref())?;
-            to_raw(rounded, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"))
+            let [even, odd] = device::mono_brush(api, color)?;
+            Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
         }
-        Brush::Solid(color) => to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB")),
+        Brush::Solid(color) => Ok(Pattern::Solid(to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?)),
         Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
     }
 }
@@ -305,9 +324,9 @@ fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target
     if clipped.is_empty() {
         return Ok(());
     }
-    let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels)? } else { 0 };
+    let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels)? } else { Pattern::Solid(0) };
     for part in clipped.areas() {
-        paint(win, env, &target.pixels, *part, |_, _, old| Ok(rop3(code, pat, 0, old)))?;
+        paint(win, env, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
     }
     Ok(())
 }
@@ -385,7 +404,7 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
     let (dx, dy) = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
     // 転送元を先に全て読む (同じ面の中で重なる転送も、全ての部分を読んでから書く)。
-    let pat = if uses_pattern(code) { pattern(API, brush, &target.pixels)? } else { 0 };
+    let pat = if uses_pattern(code) { pattern(API, brush, &target.pixels)? } else { Pattern::Solid(0) };
     let mut parts = Vec::new();
     for part in target.clip.intersect(area).areas() {
         let from = part.shift(dx, dy);
@@ -396,7 +415,7 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
     }
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
-        paint(win, env, &target.pixels, part, |_, _, old| Ok(rop3(code, pat, next.next().ok_or(state("転送元の画素の数"))?, old)))?;
+        paint(win, env, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
     }
     Ok(Reply::Return(TRUE))
 }

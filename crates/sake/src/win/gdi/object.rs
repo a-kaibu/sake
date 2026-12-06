@@ -94,8 +94,8 @@ fn kind_of(object: &Object) -> Option<u32> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC・選んだまま消したペン・GDI のオブジェクトでない値、種類ごとの測っていない大きさ (ブラシは 1 から 7、既定でないビットマップは 24 以外と NULL、フォントは 28 より小さいか 124 より大きい、色空間は 0 と 124 以外)、書けない出力先なら `End`
-/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette_object`。既定のビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。DIB と装置のビットマップは大きさ 24 で BITMAP (型 0、幅、正の高さ、行の幅、planes 1 とビット数、画素の場所) を書いて 24。既定の色空間は 0 と ERROR_INSUFFICIENT_BUFFER @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
+/// - 拒む: DC・選んだまま消したペン・GDI のオブジェクトでない値、種類ごとの測っていない大きさ (ブラシは 1 から 7、DIB は 24 以外と NULL、装置のビットマップは NULL、フォントは 28 より小さいか 124 より大きい、色空間は 0 と 124 以外)、書けない出力先なら `End`
+/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette_object`。既定のビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。DIB は大きさ 24 で BITMAP (型 0、幅、正の高さ、行の幅、planes 1 とビット数、画素の場所) を書いて 24。装置のビットマップは `device_bitmap_object`。既定の色空間は 0 と ERROR_INSUFFICIENT_BUFFER @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out]: [u32; 3]) -> Result<Reply, End> {
@@ -111,13 +111,14 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out
         Shape::ColorSpace if MEASURED_COLORSPACE.contains(&size) => return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0),
         Shape::ColorSpace => return Err(unsupported(API, "既定の色空間に 0 と 124 以外の大きさ")),
         Shape::DefaultBitmap => return default_bitmap_object(win, env, size, out),
+        Shape::Device(words) => return device_bitmap_object(win, env, &words, size, out),
         Shape::Bitmap(words) => words,
     };
     if out == 0 {
         return Err(unsupported(API, "出力先が NULL"));
     }
     if size != BITMAP_LEN {
-        return Err(unsupported(API, "BITMAP 以外の大きさ (DIBSECTION など)"));
+        return Err(unsupported(API, "DIB に BITMAP 以外の大きさ (DIBSECTION など)"));
     }
     write_words(win, env, &words, out)?;
     Ok(Reply::Return(BITMAP_LEN))
@@ -141,8 +142,10 @@ enum Shape {
     ColorSpace,
     /// 既定のビットマップ。
     DefaultBitmap,
-    /// DIB と装置のビットマップの BITMAP の 6 語。
+    /// DIB の BITMAP の 6 語。
     Bitmap([u32; 6]),
+    /// 装置のビットマップの BITMAP の 6 語。
+    Device([u32; 6]),
 }
 
 /// オブジェクトの GetObjectA の形。
@@ -165,7 +168,7 @@ fn shape_of(object: &Object) -> Shape {
             let layout = dib.layout;
             Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()])
         }
-        Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Bitmap(device::object(bitmap)),
+        Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object(bitmap)),
     }
 }
 
@@ -201,6 +204,25 @@ fn default_bitmap_object(win: &Windows, env: &mut Env<'_>, size: u32, out: u32) 
         return Ok(Reply::Return(0));
     }
     write_words(win, env, &super::DEFAULT_BITMAP_OBJECT, out)?;
+    Ok(Reply::Return(BITMAP_LEN))
+}
+
+/// GetObjectA の装置のビットマップ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 出力先が NULL、書けない出力先なら `End`
+/// - 後: 大きさが 24 より小さければ何も書かずに 0。他は (DIBSECTION の 84 なども) BITMAP の 24 バイトだけを書いて 24。どちらも最後のエラーは変えない (guest/devbitmap.golden の object.size*) @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn device_bitmap_object(win: &Windows, env: &mut Env<'_>, words: &[u32; 6], size: u32, out: u32) -> Result<Reply, End> {
+    if out == 0 {
+        return Err(unsupported("GetObjectA", "出力先が NULL"));
+    }
+    if size < BITMAP_LEN {
+        return Ok(Reply::Return(0));
+    }
+    write_words(win, env, words, out)?;
     Ok(Reply::Return(BITMAP_LEN))
 }
 

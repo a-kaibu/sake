@@ -40,29 +40,79 @@ const PALETTE_LEN: usize = 8;
 const IMAGE_LIMIT: u32 = 0x400;
 
 /// 名前の引数の読み方。
-pub(crate) enum Name {
+enum Name {
     /// 資源の名前か番号。
     Key(Key),
     /// 名前を読めなかったときの access violation の答え。
     Raise(Reply),
 }
 
+/// "#" で始まる資源の名前の読み方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Hash {
+    /// "#" に続く十進の数を番号として読む (FindResourceA、guest/findres.golden の find.hash_type・find.hash_name)。
+    Number,
+    /// 測っていないので断る。
+    Refuse,
+}
+
 /// # 契約
 /// - 前: なし
-/// - 拒む: ASCII でない名前、"#" で始まる名前、256 バイトを超える名前なら `End`
-/// - 後: HIWORD が 0 なら番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows)
+/// - 拒む: ASCII でない名前、256 バイトを超える名前、`Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
+/// - 後: HIWORD が 0 なら番号、`Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::findres findres::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
-pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Name, End> {
+fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Name, End> {
     let text = match super::api::name(win, env, at, api, name)? {
         Ok(Ok(text)) => text,
         Ok(Err(id)) => return Ok(Name::Key(Key::Id(id))),
         Err(reply) => return Ok(Name::Raise(reply)),
     };
-    if !text.is_ascii() || text.first() == Some(&b'#') {
-        return Err(unsupported(api, "ASCII でないか # で始まる資源の名前"));
+    if !text.is_ascii() {
+        return Err(unsupported(api, "ASCII でない資源の名前"));
+    }
+    if let Some(digits) = text.strip_prefix(b"#") {
+        return match hash {
+            Hash::Refuse => Err(unsupported(api, "# で始まる資源の名前")),
+            Hash::Number => hashed_id(digits).map(|id| Name::Key(Key::Id(id))).ok_or(unsupported(api, "# の後が 16 ビットの十進の数でない資源の名前")),
+        };
     }
     Ok(Name::Key(Key::Name(text.to_ascii_uppercase().iter().map(|byte| u16::from(*byte)).collect())))
+}
+
+/// [`read_name`] の名前か、読めなかったときの access violation の答え。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`read_name`] の拒むものなら `End`
+/// - 後: 名前か番号の鍵、読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::findres findres::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+pub(crate) fn key_of(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
+    Ok(match read_name(win, env, at, api, name, hash)? {
+        Name::Key(key) => Ok(key),
+        Name::Raise(reply) => Err(reply),
+    })
+}
+
+/// "#" の後の十進の数字の番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 空、十進の数字でない文字、16 ビットを超える数なら `None`
+/// - 後: 十進の数の番号 @test(sake::findres findres::the_default_host_matches_windows)
+fn hashed_id(digits: &[u8]) -> Option<u16> {
+    if digits.is_empty() {
+        return None;
+    }
+    let mut value: u16 = 0;
+    for &digit in digits {
+        if !digit.is_ascii_digit() {
+            return None;
+        }
+        value = value.checked_mul(10)?.checked_add(u16::from(digit.wrapping_sub(b'0')))?;
+    }
+    Some(value)
 }
 
 /// モジュール `module` の資源の、言語が一つの在りか。
@@ -102,10 +152,7 @@ pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Opti
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 pub(super) fn resource_key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
     let module = if module == 0 { win.image_base } else { module };
-    Ok(match read_name(win, env, at, api, name)? {
-        Name::Key(key) => Ok((module, key)),
-        Name::Raise(reply) => Err(reply),
-    })
+    Ok(key_of(win, env, at, api, name, Hash::Refuse)?.map(|key| (module, key)))
 }
 
 /// 表の資源 (アクセラレータの表・メニュー) の読む最も大きいバイト数。
@@ -232,9 +279,9 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
 /// - 失敗: 変えうる env — 名前と内容を読むか最後のエラーを書く途中で止まる
 pub(super) fn load(win: &mut Windows, env: &mut Env<'_>, at: At, module: u32, name: u32) -> Result<Reply, End> {
     const API: &str = "LoadCursorA";
-    let key = match read_name(win, env, at, API, name)? {
-        Name::Key(key) => key,
-        Name::Raise(reply) => return Ok(reply),
+    let key = match key_of(win, env, at, API, name, Hash::Refuse)? {
+        Ok(key) => key,
+        Err(reply) => return Ok(reply),
     };
     if let Some(handle) = win.user.cursors.loaded.get(&(module, key.clone())).copied() {
         return win.fail(env, at.thread, WinError::SUCCESS, handle.0);
@@ -282,9 +329,9 @@ pub fn is_loaded(win: &Windows, handle: Hcursor) -> bool {
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
 pub(super) fn load_icon(win: &mut Windows, env: &mut Env<'_>, at: At, module: u32, name: u32) -> Result<Reply, End> {
     const API: &str = "LoadIconA";
-    let key = match read_name(win, env, at, API, name)? {
-        Name::Key(key) => key,
-        Name::Raise(reply) => return Ok(reply),
+    let key = match key_of(win, env, at, API, name, Hash::Refuse)? {
+        Ok(key) => key,
+        Err(reply) => return Ok(reply),
     };
     if let Some(handle) = win.user.cursors.icons.get(&(module, key.clone())).copied() {
         return win.fail(env, at.thread, WinError::SUCCESS, handle.0);

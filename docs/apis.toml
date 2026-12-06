@@ -462,6 +462,7 @@ name = "DefWindowProcA"
 args = 4
 contract = "WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
+    "2 バイト文字を含む題名の切り詰め",
     "ICON_BIG の他か NULL のアイコンの WM_SETICON",
     "大きいアイコンから作る ICON_SMALL2 の WM_GETICON",
     "上に挙げていない WM_USER より下のメッセージ",
@@ -804,13 +805,13 @@ verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again
 module = "gdi32"
 name = "GetObjectA"
 args = 3
-contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 60 と 92 なら名前の前の 28 バイトと名前を NUL まで書いて 60、他の 27 から 124 の大きさは LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、大きさ 0 は何も書かずに 0、NULL は大きさ 0 と 60 で 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションと CreateCompatibleBitmap の装置のビットマップは大きさ 24 で BITMAP を書いて 24 (装置のビットマップは 32 ビット、行の幅は幅の 4 倍、bmBits は NULL。DIB は高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。"
+contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 60 と 92 なら名前の前の 28 バイトと名前を NUL まで書いて 60、他の 27 から 124 の大きさは LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、大きさ 0 は何も書かずに 0、NULL は大きさ 0 と 60 で 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションは大きさ 24 で BITMAP を書いて 24 (高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。CreateCompatibleBitmap の装置のビットマップは大きさ 24 以上 (DIBSECTION の 84 なども) なら BITMAP の 24 バイトだけを書いて 24、24 より小さければ何も書かずに 0 (32 ビット、行の幅は幅の 4 倍、bmBits は NULL。白黒は 1 ビット)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = [
     "DC か GDI のオブジェクトでない値",
     "選んだまま消したペン",
     "既定の色空間に 0 と 124 以外の大きさ",
     "出力先が NULL",
-    "BITMAP 以外の大きさ (DIBSECTION など)",
+    "DIB に BITMAP 以外の大きさ (DIBSECTION など)",
     "パレットに 124 より大きい大きさ",
     "パレットの出力先が NULL で 0 と 2 でない大きさ",
     "フォントの出力先が NULL で 0 と 60 でない大きさ",
@@ -818,7 +819,7 @@ unsupported = [
     "ブラシに 8 より小さい大きさ",
     "書けない出力先",
 ]
-verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61", "fonts.golden: size.null, size.null0, size.0, size.27, size.28, size.29, size.59, size.61, size.92, size.124"]
+verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61", "fonts.golden: size.null, size.null0, size.0, size.27, size.28, size.29, size.59, size.61, size.92, size.124", "devbitmap.golden: object.dibsection, object.size32, object.size100, object.size23, object.size1, object.size0"]
 
 [[api]]
 module = "gdi32"
@@ -844,7 +845,7 @@ verified = ["gdi.golden: brush.previous, fillrect.pixel, delete.stock", "palette
 module = "gdi32"
 name = "PatBlt"
 args = 6
-contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗り、白黒のものへはブラシの色を白か黒へ丸めて塗る。"
+contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗る。白黒のものへは黒と白のブラシはその色、0x7F7F7F と 0x808080 の灰色のブラシは装置の座標の x + y が偶数なら白、奇数なら黒の市松で塗る。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
@@ -853,6 +854,8 @@ unsupported = [
     "負の幅か高さ",
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
+    "白黒のビットマップへの灰色でないブラシ",
+    "白黒のビットマップへの測っていない灰色のブラシ",
 ]
 verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert"]
 
@@ -871,6 +874,8 @@ unsupported = [
     "色表の外の番号の画素",
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
+    "白黒のビットマップへの灰色でないブラシ",
+    "白黒のビットマップへの測っていない灰色のブラシ",
     "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)",
 ]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
@@ -2430,7 +2435,7 @@ module = "user32"
 name = "LoadIconA"
 args = 2
 contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。アイコンの組 (RT_GROUP_ICON) の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。アイコンの組のあるモジュールは組の名前 (大文字と小文字を区別しない) か番号で引き、在れば最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (番号の名前は別のハンドル) を返し、無い名前と像 (RT_ICON) の番号は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリの無いモジュール", "実行ファイルとゲストの DLL でないハンドル", "ASCII でないか # で始まる資源の名前", "複数の言語のある資源", "尽きたアイコンのハンドル", "256 バイトを超える名前"]
+unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリの無いモジュール", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "尽きたアイコンのハンドル", "256 バイトを超える名前"]
 verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon", "rescursor.golden: icon, icon.error", "resicon.golden: main, main.again, main.lower, number, missing, image.id"]
 
 [[api]]
@@ -2438,7 +2443,7 @@ module = "user32"
 name = "LoadCursorA"
 args = 2
 contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う)最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でないか # で始まる資源の名前", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル", "資源のディレクトリの無いモジュール", "256 バイトを超える名前"]
+unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル", "資源のディレクトリの無いモジュール", "256 バイトを超える名前"]
 verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form"]
 
 [[api]]
@@ -2934,7 +2939,7 @@ module = "user32"
 name = "LoadAcceleratorsA"
 args = 2
 contract = "モジュールが NULL なら実行ファイル。資源のアクセラレータの表を名前 (大文字と小文字を区別しない) か番号で引き、(モジュール, 名前) ごとに一つの共有のハンドルを返す (何度読んでも同じ)。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
-unsupported = ["ASCII でないか # で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎる表の資源", "読めない表の資源", "尽きたアクセラレータの表のハンドル"]
+unsupported = ["ASCII でない資源の名前", "# で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎる表の資源", "読めない表の資源", "尽きたアクセラレータの表のハンドル"]
 verified = ["accel.golden: load.named, load.named.again, load.lower, load.null_module, load.id, load.missing, load.missing_id"]
 
 [[api]]
@@ -2950,7 +2955,7 @@ module = "user32"
 name = "LoadMenuA"
 args = 2
 contract = "モジュールが NULL なら実行ファイル。資源のメニュー (版 0 の形) を名前 (大文字と小文字を区別しない) か番号で引き、読むたびに新しいメニュー (サブメニューも新しく) を作ってハンドルを返す。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
-unsupported = ["ASCII でないか # で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "大きすぎる表の資源", "読めない表の資源", "拡張の形のメニューの資源", "壊れたメニューの資源", "深すぎるサブメニューの入れ子", "測っていないメニューの項目の印", "名前の空のメニューの項目 (区切り)", "尽きたメニューのハンドル"]
+unsupported = ["ASCII でない資源の名前", "# で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "大きすぎる表の資源", "読めない表の資源", "拡張の形のメニューの資源", "壊れたメニューの資源", "深すぎるサブメニューの入れ子", "測っていないメニューの項目の印", "名前の空のメニューの項目 (区切り)", "尽きたメニューのハンドル"]
 verified = ["menu.golden: load.named, load.lower, load.null_module, load.missing, load.number, top.count, top.item, bar.count, bar.item"]
 
 [[api]]
@@ -3296,6 +3301,62 @@ args = 2
 contract = "ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、でたらめな値、NULL) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0。"
 unsupported = ["書けないプロセスの番号の出力"]
 verified = ["wndthread.golden: own, own.null_process, other, gone, bogus, null"]
+
+[[api]]
+module = "user32"
+name = "GetWindowTextA"
+args = 3
+contract = "大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする。無いウィンドウ (NULL も) は ERROR_INVALID_WINDOW_HANDLE で 0。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す (最後のエラーは変えない)。既定の処理は題名を大きさ - 1 バイトまで写して 0 を書き、写したバイトの数を返す (負の大きさは何も書かずに 0)。"
+unsupported = ["別のスレッドのウィンドウ", "NULL の入れ物"]
+verified = ["wintext.golden: own, own.short, own.one, own.zero, own.negative, empty, custom, silent, silent.negative, silent.zero, gone, null, changed, changed.cut"]
+
+[[api]]
+module = "user32"
+name = "GetWindowTextLengthA"
+args = 1
+contract = "WM_GETTEXTLENGTH を送り、手続きの答えを返す (最後のエラーは変えない、既定の処理は題名のバイトの数)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["別のスレッドのウィンドウ"]
+verified = ["wintext.golden: length.own, length.empty, length.custom, length.gone, length.changed"]
+
+[[api]]
+module = "kernel32"
+name = "FindResourceA"
+args = 3
+contract = "モジュール (NULL は実行ファイル) の資源を種類と名前 (番号、大文字と小文字を区別しない名前、または # に続く十進の番号) で引き、在れば葉 (IMAGE_RESOURCE_DATA_ENTRY) の番地を返して最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。"
+unsupported = ["ASCII でない資源の名前", "# の後が 16 ビットの十進の数でない資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "実行ファイルとゲストの DLL でないハンドル", "複数の言語のある資源"]
+verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, find.hash_name, find.string_type, find.string_type_lower, find.null_module, find.missing_name, find.missing_id, find.missing_type, find.missing_string_type"]
+
+[[api]]
+module = "kernel32"
+name = "LoadResource"
+args = 2
+contract = "HRSRC の資源の内容の番地 (モジュール + 葉の OffsetToData) を返し、最後のエラーは変えない。NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL。"
+unsupported = ["資源の葉でない HRSRC"]
+verified = ["findres.golden: named.load, numbered.load, typed.load, load.null, load.null.error"]
+
+[[api]]
+module = "kernel32"
+name = "LockResource"
+args = 1
+contract = "渡された値をそのまま返し、最後のエラーは変えない (NULL は NULL)。"
+unsupported = []
+verified = ["findres.golden: named.load, lock.null, lock.null.error"]
+
+[[api]]
+module = "kernel32"
+name = "SizeofResource"
+args = 2
+contract = "HRSRC の資源の内容のバイト数を返し、最後のエラーは変えない。"
+unsupported = ["資源の葉でない HRSRC"]
+verified = ["findres.golden: named.load, numbered.load, typed.load"]
+
+[[api]]
+module = "kernel32"
+name = "FreeResource"
+args = 1
+contract = "FALSE を返し、最後のエラーは変えない。"
+unsupported = []
+verified = ["findres.golden: named.load, numbered.load, typed.load"]
 
 [[api]]
 module = "kernel32"

@@ -117,6 +117,28 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
     }
 }
 
+/// 白黒のビットマップへ塗るブラシの色の網かけ (装置の座標の x + y が偶数の画素と奇数の画素の色)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 灰色でない色と、黒・白・0x7F7F7F・0x808080 でない灰色は `Unsupported`
+/// - 後: 黒と白はその色の一色。0x7F7F7F と 0x808080 は偶数が白、奇数が黒の市松 (guest/devbitmap.golden の mono.blt.gray・mono.blt.dark) @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+pub(super) fn mono_brush(api: &'static str, color: Rgb) -> Result<[Rgb; 2], End> {
+    if color.red != color.green || color.green != color.blue {
+        return Err(unsupported(api, "白黒のビットマップへの灰色でないブラシ"));
+    }
+    match color.red {
+        0 => Ok([BLACK, BLACK]),
+        0xFF => Ok([WHITE, WHITE]),
+        MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),
+        _ => Err(unsupported(api, "白黒のビットマップへの測っていない灰色のブラシ")),
+    }
+}
+
+/// 白黒のビットマップへ市松の網かけで塗る、測った灰色のブラシの明るさ。
+const MONO_CHECKER_DARK: u8 = 0x7F;
+const MONO_CHECKER_LIGHT: u8 = 0x80;
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でない、装置のビットマップでない、画素を読む (lpvBits が NULL でない)、0 以外の始めの行、DIB_PAL_COLORS、読めないか書けない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、ビット数が 0 か 32 の BI_BITFIELDS でなければ `End`

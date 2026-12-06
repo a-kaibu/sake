@@ -48,9 +48,12 @@ const PATH_RS: &str = "crates/sake/src/win/path.rs";
 const FOLDERS_RS: &str = "crates/sake/src/win/folders.rs";
 const DOSTIME_RS: &str = "crates/sake/src/win/dostime.rs";
 const RESCURSOR_RS: &str = "crates/sake/src/win/user/rescursor.rs";
+const WINTEXT_RS: &str = "crates/sake/src/win/user/wintext.rs";
+const OBJECT_RS: &str = "crates/sake/src/win/gdi/object.rs";
+const FINDRES_RS: &str = "crates/sake/src/win/findres.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 47] = [
+const KEEPS: [(&str, &str, &str); 52] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -97,6 +100,11 @@ const KEEPS: [(&str, &str, &str); 47] = [
     (FOLDERS_RS, "return Ok(Reply::Return(ROOT_ATTRIBUTES));", "GetFileAttributes が根 (C:\\) の属性を返さない (guest/widefiles.golden の attr.root)"),
     (DOSTIME_RS, "let steps = ticks.div_ceil(STEP);", "FileTimeToDosDateTime が次の 2 秒の境目へ切り上げない (guest/dostime.golden の to.odd・to.before)"),
     (RESCURSOR_RS, "Ok(word(group, GROUP_HEADER.saturating_add(12)))", "資源のカーソルの組の一つだけの項目を、書いた大きさに関わらず使わない (guest/rescursor.golden の krkr.form)"),
+    (WINTEXT_RS, "if let Err(reply) = write_guest(win, env, at, buffer, &[0])? {", "GetWindowTextA がウィンドウを確かめる前に入れ物の先頭を 0 にしない (guest/wintext.golden の silent・gone)"),
+    (RESCURSOR_RS, "Hash::Number => hashed_id(digits)", "FindResourceA が # に続く十進の数を番号として読まない (guest/findres.golden の find.hash_type)"),
+    (DEVICE_RS, "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "白黒のビットマップへの灰色のブラシが市松の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
+    (OBJECT_RS, "Shape::Device(words) => return device_bitmap_object(win, env, &words, size, out),", "装置のビットマップの GetObjectA が 24 以上の大きさで BITMAP だけを書かない (guest/devbitmap.golden の object.dibsection)"),
+    (FINDRES_RS, "return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "LoadResource の NULL の HRSRC が ERROR_INVALID_PARAMETER にならない (guest/findres.golden の load.null)"),
     (SPECIAL_RS, "win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "SHGetSpecialFolderPathA の成功が最後のエラーを ERROR_NO_TOKEN にしない (guest/krkrpaths.golden の personal)"),
 ];
 
@@ -303,6 +311,31 @@ fn missing_window_refused(repo: &mut Repo) {
     repo.edit(ENUMERATE_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "return Err(unsupported(API, \"無いウィンドウ\"));"));
 }
 
+/// 自己試験: GetWindowTextA が入れ物の先頭を 0 にしない。
+fn no_preclear(repo: &mut Repo) {
+    repo.edit(WINTEXT_RS, |text| text.replace("if let Err(reply) = write_guest(win, env, at, buffer, &[0])? {", "if let Err(reply) = Ok::<(), Reply>(()) {"));
+}
+
+/// 自己試験: # の名前を拒む。
+fn hash_refused(repo: &mut Repo) {
+    repo.edit(RESCURSOR_RS, |text| text.replace("Hash::Number => hashed_id(digits)", "Hash::Number => None"));
+}
+
+/// 自己試験: 白黒への灰色のブラシを白一色にする。
+fn gray_solid(repo: &mut Repo) {
+    repo.edit(DEVICE_RS, |text| text.replace("MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, WHITE]),"));
+}
+
+/// 自己試験: 装置のビットマップを DIB と同じ大きさの規則で書く。
+fn device_as_dib(repo: &mut Repo) {
+    repo.edit(OBJECT_RS, |text| text.replace("Shape::Device(words) => return device_bitmap_object(win, env, &words, size, out),", "Shape::Device(words) => words,"));
+}
+
+/// 自己試験: NULL の HRSRC を拒む。
+fn null_info_refused(repo: &mut Repo) {
+    repo.edit(FINDRES_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "return Err(unsupported(\"LoadResource\", \"NULL\"));"));
+}
+
 /// 自己試験: 根の属性を拒む。
 fn root_refused(repo: &mut Repo) {
     repo.edit(FOLDERS_RS, |text| text.replace("return Ok(Reply::Return(ROOT_ATTRIBUTES));", "return Err(unsupported(api, \"根の属性\"));"));
@@ -329,7 +362,7 @@ fn lower_order(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 34] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused];
+pub(crate) const BREAKS: [fn(&mut Repo); 39] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, no_preclear, hash_refused, gray_solid, device_as_dib, null_info_refused];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

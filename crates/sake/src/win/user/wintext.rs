@@ -24,11 +24,20 @@ pub(super) const WM_GETTEXTLENGTH: u32 = 0x000E;
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
-/// - 後: 大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wintext wintext::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+/// - 拒む: 別のスレッドのウィンドウ、0 でない大きさで NULL の入れ物なら `Unsupported`
+/// - 後: 大きさが 0 でなければ先に入れ物の先頭を 0 にする (書けなければアクセス違反)。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wintext wintext::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 入れ物の先頭か最後のエラーを書く途中で止まる
 fn get_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, buffer, size]: [u32; 3]) -> Result<Reply, End> {
+    // 大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする (guest/wintext.golden の silent・gone)。
+    if size != 0 {
+        if buffer == 0 {
+            return Err(unsupported("GetWindowTextA", "NULL の入れ物"));
+        }
+        if let Err(reply) = write_guest(win, env, at, buffer, &[0])? {
+            return Ok(reply);
+        }
+    }
     let window = match window_or_fail(win, env, at, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
@@ -64,16 +73,17 @@ fn get_window_text_length_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 負の大きさ、2 バイト文字を含む題名を切り詰めるなら `Unsupported`
-/// - 後: `size` が 0 なら何も書かずに 0。そうでなければ題名の先頭の min(長さ, `size` - 1) バイトと 0 を書き、その数。書けなければアクセス違反 @test(sake::wintext wintext::the_default_host_matches_windows)
+/// - 拒む: 2 バイト文字を含む題名を切り詰めるなら `Unsupported`
+/// - 後: `size` が 0 か負なら何も書かずに 0。そうでなければ題名の先頭の min(長さ, `size` - 1) バイトと 0 を書き、その数。書けなければアクセス違反 @test(sake::wintext wintext::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle: Hwnd, size: u32, buffer: u32) -> Result<Reply, End> {
     let Some(text) = win.user.window(handle.0).map(|window| window.text.clone()) else {
         return Ok(Reply::Return(0));
     };
+    // 負の大きさは何も書かずに 0 (guest/wintext.golden の own.negative と direct.negative)。
     if size.cast_signed() < 0 {
-        return Err(unsupported("DefWindowProcA", "負の大きさの WM_GETTEXT"));
+        return Ok(Reply::Return(0));
     }
     let Some(room) = usize::try_from(size).ok().and_then(|size| size.checked_sub(1)) else {
         return Ok(Reply::Return(0));

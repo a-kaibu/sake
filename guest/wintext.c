@@ -9,6 +9,7 @@
  * - 手続きが WM_GETTEXT に何も書かずに 0 を返すウィンドウ (題名 "s"): GetWindowTextA が送る前に入れ物の先頭を 0 に
  *   するか (大きさ 16 と -1)。
  * - 壊したウィンドウ、NULL。
+ * - GetWindowTextA を通さず SendMessageA で送る WM_GETTEXT (大きさ -1・0・2): 既定の処理が何を書くか。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -109,6 +110,32 @@ static void text_length(const char *name, HWND hwnd) {
     put("\r\n");
 }
 
+/* GetWindowTextA を通さずに WM_GETTEXT を SendMessageA で送る (入れ物は 0xEE で埋めたまま)。 */
+static void direct(const char *name, HWND hwnd, DWORD size) {
+    char buffer[16];
+    LRESULT answer;
+    int i;
+    for (i = 0; i < 16; i++) {
+        buffer[i] = (char)0xEE;
+    }
+    seen_len = 0;
+    seen[0] = 0;
+    SetLastError(MARK);
+    answer = SendMessageA(hwnd, WM_GETTEXT, size, (LPARAM)buffer);
+    put(name);
+    put("=");
+    put_hex((DWORD)answer);
+    put(" error=");
+    put_hex(GetLastError());
+    put(" buffer=");
+    for (i = 0; i < 4; i++) {
+        put_hex((unsigned char)buffer[i]);
+        put(i < 3 ? "," : "");
+    }
+    put(seen);
+    put("\r\n");
+}
+
 void entry(void) {
     WNDCLASSA wc;
     HWND own;
@@ -154,6 +181,9 @@ void entry(void) {
     text("changed", own, 16);
     text("changed.cut", own, 8);
     text_length("length.changed", own);
+    direct("direct.negative", own, 0xFFFFFFFFu);
+    direct("direct.zero", own, 0);
+    direct("direct.two", own, 2);
 
     DestroyWindow(own);
     DestroyWindow(empty);

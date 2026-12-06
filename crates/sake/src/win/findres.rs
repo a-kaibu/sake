@@ -6,7 +6,7 @@
 
 use super::api::{Api, At, FALSE, api, unsupported};
 use super::error::WinError;
-use super::user::rescursor::{Name, one_language, read_name};
+use super::user::rescursor::{Hash, key_of, one_language};
 use super::{Env, Reply, Windows};
 use crate::end::End;
 use crate::pe::Data;
@@ -29,13 +29,13 @@ pub static APIS: [Api; 5] = [
 fn find_resource_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name, kind]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "FindResourceA";
     let module = if module == 0 { win.image_base } else { module };
-    let name = match read_name(win, env, at, API, name)? {
-        Name::Key(key) => key,
-        Name::Raise(reply) => return Ok(reply),
+    let name = match key_of(win, env, at, API, name, Hash::Number)? {
+        Ok(key) => key,
+        Err(reply) => return Ok(reply),
     };
-    let kind = match read_name(win, env, at, API, kind)? {
-        Name::Key(key) => key,
-        Name::Raise(reply) => return Ok(reply),
+    let kind = match key_of(win, env, at, API, kind, Hash::Number)? {
+        Ok(key) => key,
+        Err(reply) => return Ok(reply),
     };
     let resources = match win.resources_of(module) {
         Some(Some(resources)) => resources,
@@ -55,7 +55,8 @@ fn find_resource_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name, 
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `info` がモジュールの資源の葉の番地ならその在りか、他は `None` @test(sake::findres findres::the_default_host_matches_windows)
+/// - 拒む: `info` がモジュールの資源の葉の番地でなければ `None`
+/// - 後: その資源の在りか @test(sake::findres findres::the_default_host_matches_windows)
 fn located(win: &Windows, module: u32, info: u32) -> Option<Data> {
     let module = if module == 0 { win.image_base } else { module };
     let entry = info.checked_sub(module)?;
@@ -75,10 +76,14 @@ fn located(win: &Windows, module: u32, info: u32) -> Option<Data> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でなく、モジュールの資源の葉でない HRSRC なら `Unsupported`
-/// - 後: 資源の内容の番地を返し、最後のエラーは変えない @test(sake::findres findres::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn load_resource(win: &mut Windows, _: &mut Env<'_>, _: At, [module, info]: [u32; 2]) -> Result<Reply, End> {
+/// - 後: 資源の内容の番地を返し、最後のエラーは変えない。NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL @test(sake::findres findres::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn load_resource(win: &mut Windows, env: &mut Env<'_>, at: At, [module, info]: [u32; 2]) -> Result<Reply, End> {
+    // NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL (guest/findres.golden の load.null)。
+    if info == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
     let Some(data) = located(win, module, info) else {
         return Err(unsupported("LoadResource", "資源の葉でない HRSRC"));
     };
@@ -88,6 +93,7 @@ fn load_resource(win: &mut Windows, _: &mut Env<'_>, _: At, [module, info]: [u32
 
 /// # 契約
 /// - 前: なし
+/// - 拒む: なし
 /// - 後: `data` をそのまま返し、最後のエラーは変えない @test(sake::findres findres::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -110,6 +116,7 @@ fn sizeof_resource(win: &mut Windows, _: &mut Env<'_>, _: At, [module, info]: [u
 
 /// # 契約
 /// - 前: なし
+/// - 拒む: なし
 /// - 後: FALSE を返し、最後のエラーは変えない @test(sake::findres findres::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
