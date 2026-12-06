@@ -1,48 +1,36 @@
 //! 一つのプロセスの速い経路の表と、その変更の番号。
 //!
-//! 表 (kome の `SoftTlb`) を書き換える操作は全てここを通り、そのたびに変更の番号を進める
-//! (欄は外から触れない)。実行器が表の写しを持つとき (wasmi の `env.guest`)、番号が同じなら写し直さない。
+//! 変更の番号は kome の `SoftTlb::edits` (項目を変えた回数) をそのまま使う。実行器が表の写しを持つとき
+//! (wasmi の `env.guest`)、番号が同じなら写し直さない。
 
 use kome::{Access, BackingPage, CodePages, GuestAddr, Kernel, LinearLayout, MapChange, MapGen, NotFast, ProcessId, SoftTlb, SpaceObserver, Synced, TlbEntry, Translator};
 
 /// 一つのプロセスの速い経路の表。
 pub(super) struct Table {
     tlb: SoftTlb<u32>,
-    /// 変更の番号: 書き換えられる形で貸すたびに一つ進む。
-    epoch: u64,
 }
 
 impl Table {
-    /// 表 `tlb` を、変更の番号 0 で持つ。
+    /// 表 `tlb` を持つ。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `tlb` を持ち、変更の番号が 0 の表 @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
+    /// - 後: `tlb` を持つ表 @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
     pub(super) const fn new(tlb: SoftTlb<u32>) -> Table {
-        Table { tlb, epoch: 0 }
-    }
-
-    /// 変更の番号を一つ進める (一周しない: u64)。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 変更の番号が前と違う @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
-    /// - 変える: self.epoch
-    fn touch(&mut self) {
-        self.epoch = self.epoch.wrapping_add(1);
+        Table { tlb }
     }
 
     /// 表を `kernel` の今のアドレス空間とコードの頁 `code` に合わせる ([`SoftTlb::sync`])。項目を変えたときだけ
-    /// 変更の番号を進める (実行を始めるたびに呼ぶので、変わらない表を毎回写し直さない)。
+    /// 変更の番号が進む (実行を始めるたびに呼ぶので、変わらない表を毎回写し直さない)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: SoftTlb::sync と同じ。`Synced::Unchanged` でなければ変更の番号を進める @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
-    /// - 変える: self.epoch, self.tlb
+    /// - 後: SoftTlb::sync と同じ @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
+    /// - 変える: self.tlb
     pub(super) fn sync(&mut self, kernel: &Kernel, code: &CodePages) {
+        // どう変えたかは要らない: 変えていれば SoftTlb::edits が進み、写しを持つ実行器はそれを見る。
         match self.tlb.sync(kernel, code) {
-            Synced::Unchanged => {}
-            Synced::WritesBarred | Synced::Flushed => self.touch(),
+            Synced::Unchanged | Synced::WritesBarred | Synced::Flushed => {}
         }
     }
 
@@ -51,11 +39,10 @@ impl Table {
     /// # 契約
     /// - 前: なし
     /// - 拒む: SoftTlb::fill と同じ
-    /// - 後: SoftTlb::fill と同じ。変更の番号を進める @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
-    /// - 変える: self.epoch, self.tlb
-    /// - 失敗: 変えうる self.epoch — 番号だけが進む (写しを持つ側は写し直すだけ)
+    /// - 後: SoftTlb::fill と同じ。項目を変えれば変更の番号が進む @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
+    /// - 変える: self.tlb
+    /// - 失敗: 変えうる self.tlb — SoftTlb::fill と同じ (合っていなかった表は拒む前に空にしている)
     pub(super) fn fill(&mut self, kernel: &Kernel, layout: &LinearLayout, code: &CodePages, addr: GuestAddr, access: Access) -> Result<TlbEntry<u32>, NotFast> {
-        self.touch();
         self.tlb.fill(kernel, layout, code, addr, access)
     }
 
@@ -64,11 +51,10 @@ impl Table {
     /// # 契約
     /// - 前: なし
     /// - 拒む: SoftTlb::protect_code と同じ
-    /// - 後: SoftTlb::protect_code と同じ。変更の番号を進める @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
-    /// - 変える: code, self.epoch, self.tlb
-    /// - 失敗: 変えうる self.epoch — 番号だけが進む (写しを持つ側は写し直すだけ)
+    /// - 後: SoftTlb::protect_code と同じ。項目を変えれば変更の番号が進む @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
+    /// - 変える: code, self.tlb
+    /// - 失敗: 何も変えない
     pub(super) fn protect_code(&mut self, kernel: &Kernel, code: &mut CodePages, addr: GuestAddr, by: Translator<'_>) -> Result<BackingPage, NotFast> {
-        self.touch();
         self.tlb.protect_code(kernel, code, addr, by)
     }
 
@@ -76,22 +62,19 @@ impl Table {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: SoftTlb::bar_writes と同じ。変更の番号を進める @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
-    /// - 変える: self.epoch, self.tlb
+    /// - 後: SoftTlb::bar_writes と同じ。項目を変えれば変更の番号が進む @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
+    /// - 変える: self.tlb
     pub(super) fn bar_writes(&mut self, page: BackingPage) {
-        self.touch();
         self.tlb.bar_writes(page);
     }
 }
 
 impl SpaceObserver for Table {
     fn changed(&mut self, process: ProcessId, generation: MapGen, change: MapChange) {
-        self.touch();
         self.tlb.changed(process, generation, change);
     }
 
     fn cleared(&mut self, process: ProcessId) {
-        self.touch();
         self.tlb.cleared(process);
     }
 }
@@ -133,8 +116,8 @@ impl sake_wasm::dispatch::FastTable for Table {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: 変更の番号。表を書き換えられる形で貸すたびに変わる
+    /// - 後: 変更の番号: 表の項目を変えた回数 (SoftTlb::edits)
     fn epoch(&self) -> u64 {
-        self.epoch
+        self.tlb.edits()
     }
 }

@@ -258,9 +258,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "jit-cache",
-        about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれる",
+        about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれ、頁の世代を確かめずに使うのはメモリの印 (Backing::stamp) が確かめた時と同じときだけ",
         check: jit::jit_cache,
-        breaks: &[jit::kept_module, jit::ignored_gate, jit::one_space, jit::no_begin, jit::kept_instance],
+        breaks: &[jit::kept_module, jit::ignored_gate, jit::unknown_stamp_trusted, jit::one_space, jit::no_begin, jit::kept_instance],
     },
     Rule {
         id: "jit-tier",

@@ -80,6 +80,16 @@ impl Default for MapId {
     }
 }
 
+/// メモリ全体の印: 対応の世代と内容の書き込みの数。同じ印を返した二つの時点の間で、どの頁の
+/// [`Generation`] も変わっていない (統括は印が同じならブロックの頁の世代を数え直さない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    /// 対応の世代 (実行インスタンスと、アドレス空間の世代)。
+    pub map: (u64, u64),
+    /// 内容の世代: どこかの頁の書き込みの数が変わるたびに変わる。
+    pub contents: u64,
+}
+
 /// メモリの識別。同じ [`Translator`] に渡しうる別のメモリ (別の実行・別のアドレス空間) とは違う値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Space(pub u64, pub u64);
@@ -98,6 +108,13 @@ pub trait Backing: Bus {
     /// - 前: なし
     /// - 後: このメモリの識別 (同じ統括に渡しうる別のメモリとは違う値) @test(another_memory_with_the_same_generations_is_translated_again)
     fn space(&self) -> Space;
+    /// メモリ全体の印。分からなければ `None` (統括はいつも頁の世代を数え直す)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 印を持たないメモリは `None`
+    /// - 後: 同じ印を返した二つの時点の間で、どの頁の世代も同じ @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
+    fn stamp(&self) -> Option<Stamp>;
     /// 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁への書き込みは (どの別名の
     /// アドレスからでも) [`Backing::watched_writes`] を増やす。
     ///
@@ -220,6 +237,8 @@ struct Entry<M> {
     tier: Tier,
     /// 一度でも呼んだ (初めての呼び出しは、実行器の遅延コンパイルを含むので別に測る)。
     called: bool,
+    /// 頁の世代が翻訳したときと同じだと最後に確かめた時の、メモリの印。印が同じ間は確かめ直さない。
+    checked: Option<Stamp>,
 }
 
 /// ブロックの段。
@@ -472,9 +491,17 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 先頭が `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか
-    fn current<B: Backing>(&self, bus: &B, start: u32, gate: Option<Gate>) -> bool {
-        self.blocks.get(&start).is_some_and(|entry| entry.gate == gate && !entry.watch.changed(bus))
+    /// - 後: 先頭が `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか。メモリの印が最後に確かめた時と同じなら数え直さずに真
+    /// - 変える: self.blocks
+    fn current<B: Backing>(&mut self, bus: &B, start: u32, gate: Option<Gate>) -> bool {
+        let Some(entry) = self.blocks.get_mut(&start).filter(|entry| entry.gate == gate) else { return false };
+        let stamp = bus.stamp();
+        if stamp.is_some() && entry.checked == stamp {
+            return true;
+        }
+        let current = !entry.watch.changed(bus);
+        entry.checked = if current { stamp } else { None };
+        current
     }
 }
 
@@ -623,7 +650,7 @@ impl<E, M> Translator<E, M> {
         if self.blocks.contains_key(&block.start) {
             self.unlink();
         }
-        if let Some(old) = self.blocks.insert(block.start, Entry { block, module, watch, gate, tier, called: false }) {
+        if let Some(old) = self.blocks.insert(block.start, Entry { block, module, watch, gate, tier, called: false, checked: None }) {
             self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
             self.engine.release(old.module);
         }

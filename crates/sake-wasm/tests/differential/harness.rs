@@ -5,7 +5,7 @@ use sake_cpu::exec::{Bus, Gate, MemFault, Ran, run};
 use sake_cpu::inst::Op;
 use sake_cpu::{Cpu, Reg};
 use sake_wasm::TargetProfile;
-use sake_wasm::dispatch::{Backing, Generation, Limits, PAGE_BITS, Space, Translator};
+use sake_wasm::dispatch::{Backing, Generation, Limits, PAGE_BITS, Space, Stamp, Translator};
 pub(super) use sake_wasmi::Wasmi;
 
 pub(super) use sake_harness::{CODE, DATA, Rng};
@@ -59,6 +59,11 @@ impl Backing for Ram {
 
     fn space(&self) -> Space {
         Space(self.space, 0)
+    }
+
+    /// 対応は変わらないので、印は書き込みの世代を進めた回数の和だけ。
+    fn stamp(&self) -> Option<Stamp> {
+        Some(Stamp { map: (self.space, 0), contents: self.mem.advanced() })
     }
 
     fn watch(&mut self, page: u32) {

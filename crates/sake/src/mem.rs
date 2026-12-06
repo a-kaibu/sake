@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapChange, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SoftTlb, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
 
-use sake_wasm::dispatch::{Generation, MapId};
+use sake_wasm::dispatch::{Generation, MapId, Stamp};
 use sake_wasm::region::{Region, RegionFull};
 
 use crate::copies::Copies;
@@ -40,6 +40,8 @@ pub struct Backings {
     watched_writes: u64,
     /// イメージの書き込める節の、最初の書き込みまでの写しのページ。
     copies: Copies,
+    /// `writes` を変えた回数 (メモリの印の内容の世代)。
+    writes_changed: u64,
     /// 確保してあるバイト数の合計と、その最大。
     total: u64,
     peak: u64,
@@ -94,7 +96,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watched_writes: 0, copies: Copies::default(), total: 0, peak: 0 })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watched_writes: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0 })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -163,7 +165,7 @@ impl Backings {
     /// - 前: なし
     /// - 拒む: 台帳に無い実体なら `UnknownBacking` (何も変えない) @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
     /// - 後: 台帳から項目を消す。置いてあった実体なら翻訳したコードの頁・書き込みの数・見張りを忘れ、位置を外して合計から引き `Freed`。置けなかった実体なら `Unplaced` @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
-    /// - 変える: self.code, self.layout, self.ledger, self.total, self.watched, self.writes
+    /// - 変える: self.code, self.layout, self.ledger, self.total, self.watched, self.writes, self.writes_changed
     /// - 失敗: 何も変えない @test(an_unplaced_backing_waits_for_its_reclaim)
     pub fn remove(&mut self, backing: BackingId) -> Result<Reclaimed, UnknownBacking> {
         let Some(content) = self.ledger.get(&backing).copied() else { return Err(UnknownBacking) };
@@ -173,6 +175,7 @@ impl Backings {
             Content::Placed => {
                 self.code.forget(backing);
                 self.writes.retain(|(owner, _), _| *owner != backing);
+                self.writes_changed = self.writes_changed.wrapping_add(1);
                 self.watched.retain(|(owner, _)| *owner != backing);
                 if let Some((_, len)) = self.layout.locate(backing) {
                     self.layout.release(backing);
@@ -278,7 +281,7 @@ impl Backings {
     /// # 契約
     /// - 前: なし
     /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出るか領域へ書けなければ何もせず偽
-    /// - 変える: region, self.watched_writes, self.writes
+    /// - 変える: region, self.watched_writes, self.writes, self.writes_changed
     /// - 順序: 書いてから数える
     fn write(&mut self, region: &mut dyn Region, backing: BackingId, offset: u64, data: &[u8]) -> bool {
         let Some(at) = self.position(backing, offset, data.len()) else { return false };
@@ -304,7 +307,7 @@ impl Backings {
     /// # 契約
     /// - 前: なし
     /// - 後: 置いてある実体で長さが同じなら全体を `contents` にして数え真、そうでなければ何もせず偽 @test(backings_count_what_they_hold)
-    /// - 変える: region, self.watched_writes, self.writes
+    /// - 変える: region, self.watched_writes, self.writes, self.writes_changed
     pub fn fill(&mut self, region: &mut dyn Region, backing: BackingId, contents: &[u8]) -> bool {
         self.layout.locate(backing).is_some_and(|(_, len)| len == len64(contents.len())) && self.write(region, backing, 0, contents)
     }
@@ -314,7 +317,7 @@ impl Backings {
     /// # 契約
     /// - 前: なし
     /// - 後: 0 バイトなら何もしない。そうでなければ範囲にかかる実体の頁ごとに書き込みの数を一つ増やし、見張っている頁なら見張りの数も増やす
-    /// - 変える: self.watched_writes, self.writes
+    /// - 変える: self.watched_writes, self.writes, self.writes_changed
     fn wrote(&mut self, backing: BackingId, offset: u64, len: u64) {
         if len == 0 {
             return;
@@ -323,6 +326,7 @@ impl Backings {
         for page in (offset >> PAGE_BITS)..=last {
             let count = self.writes.entry((backing, page)).or_insert(0);
             *count = count.saturating_add(1);
+            self.writes_changed = self.writes_changed.wrapping_add(1);
             if self.watched.binary_search(&(backing, page)).is_ok() {
                 self.watched_writes = self.watched_writes.saturating_add(1);
             }
@@ -801,6 +805,18 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
             return unknown;
         }
         Generation { map, contents }
+    }
+
+    /// 印は、kome の実行インスタンスとこのプロセスのアドレス空間の世代 (頁の対応と保護を決める) と、書き込みの
+    /// 数を変えた回数 (頁の内容の世代を決める)。kome がこのプロセスを知らなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome がこのプロセスを知らなければ `None`
+    /// - 後: 実行インスタンス・アドレス空間の世代・書き込みの数を変えた回数 @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
+    fn stamp(&self) -> Option<Stamp> {
+        let space = self.kernel.map_generation(self.process).ok()?;
+        Some(Stamp { map: (self.kernel.instance().get(), space.get()), contents: self.backings.writes_changed })
     }
 
     /// 頁 `page` に見えている実体の頁を見張る。kome がこのプロセスを知らないなら何も見張らない

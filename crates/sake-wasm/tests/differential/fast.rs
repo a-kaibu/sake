@@ -15,7 +15,7 @@ use proptest::prelude::*;
 use sake_cpu::exec::{Bus, MemFault, run};
 use sake_cpu::Cpu;
 use sake_wasm::abi::{TLB_NEVER, TLB_SLOTS};
-use sake_wasm::dispatch::{Backing, Fast, FastTable, Generation, Limits, PAGE_BITS, Space};
+use sake_wasm::dispatch::{Backing, Fast, FastTable, Generation, Limits, PAGE_BITS, Space, Stamp};
 use sake_wasm::region::{BlockRegion, Region, RegionSource};
 
 use super::harness::{CODE, Case, DATA, Jit, Ram, case, eager};
@@ -169,6 +169,10 @@ impl Backing for FastRam {
 
     fn space(&self) -> Space {
         self.ram.space()
+    }
+
+    fn stamp(&self) -> Option<Stamp> {
+        self.ram.stamp()
     }
 
     fn watch(&mut self, page: u32) {
