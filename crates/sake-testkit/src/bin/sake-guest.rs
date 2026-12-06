@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use sake_testkit::synth;
 
 /// 書き出すゲストの実行ファイルと DLL とデータ (作った `synth.exe` の他)。
-const FILES: [(&str, &[u8]); 111] = [
+const FILES: [(&str, &[u8]); 112] = [
     ("headless.exe", sake_testkit::HEADLESS),
     ("window.exe", sake_testkit::WINDOW),
     ("gdi.exe", sake_testkit::GDI),
@@ -120,6 +120,7 @@ const FILES: [(&str, &[u8]); 111] = [
     ("exit_during_read.exe", sake_testkit::EXIT_DURING_READ),
     ("data.txt", sake_testkit::HEADLESS_DATA),
     ("charlower.exe", sake_testkit::CHARLOWER),
+    ("delphiapp.exe", sake_testkit::DELPHIAPP),
 ];
 
 fn main() -> ExitCode {

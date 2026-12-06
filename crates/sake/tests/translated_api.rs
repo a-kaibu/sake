@@ -372,4 +372,10 @@ mod translated_api {
     fn the_charlower_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::CHARLOWER, sake_testkit::CHARLOWER_EXIT, sake_testkit::CHARLOWER_GOLDEN, CodePage::Western);
     }
+
+    /// Delphi の TApplication のウィンドウ (1252 の設定)
+    #[test]
+    fn the_delphiapp_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DELPHIAPP, sake_testkit::DELPHIAPP_EXIT, sake_testkit::DELPHIAPP_GOLDEN, CodePage::Western);
+    }
 }

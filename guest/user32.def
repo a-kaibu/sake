@@ -88,3 +88,4 @@ CharLowerA@4
 CharLowerBuffA@8
 CharLowerW@4
 CharNextA@4
+GetClassInfoA@12

@@ -1,0 +1,228 @@
+/*
+ * Delphi の TApplication のウィンドウの縦断シナリオ: 吉里吉里2 (Delphi の Forms の TApplication.CreateHandle) と同じ順に
+ * user32 を呼ぶ。
+ *
+ * - GetClassInfoA で、まだ無いクラス "TApplication" を問う (答え、最後のエラー、WNDCLASSA に書いたか)。
+ * - Delphi と同じ WNDCLASSA (様式 0、アイコンは IDI_APPLICATION、カーソル・背景・メニュー無し) で登録し、GetClassInfoA で
+ *   読み直す (同じ名前、小文字の名前、アトム、NULL のモジュール、別のモジュール)。手続きは渡したものと同じか、名前の
+ *   ポインタは渡したものと同じか、モジュールは同じかを書く。
+ * - 題名の欄・システムメニュー・最小化のボタンのある隠れたポップアップ (WS_POPUP | WS_CAPTION | WS_CLIPSIBLINGS |
+ *   WS_SYSMENU | WS_MINIMIZEBOX) を画面の中央に大きさ 0x0 で作り、届いたメッセージと、長方形・様式を書く。
+ * - UnregisterClassA の後の GetClassInfoA。
+ *
+ * ウィンドウの手続きは受け取った全てのメッセージを書き (環境のメッセージは除く)、既定の処理へ渡す。
+ * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ */
+#include "out.h"
+#include "user.h"
+
+typedef struct {
+    POINT reserved;
+    POINT max_size;
+    POINT max_position;
+    POINT min_track;
+    POINT max_track;
+} MINMAXINFO;
+
+IMPORT int WINAPI GetSystemMetrics(int index);
+IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
+IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
+IMPORT BOOL WINAPI GetClassInfoA(HINSTANCE instance, LPCSTR name, WNDCLASSA *wc);
+IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
+IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
+
+#define WS_CAPTION 0x00C00000u
+#define WS_SYSMENU 0x00080000u
+#define WS_MINIMIZEBOX 0x00020000u
+#define WS_CLIPSIBLINGS 0x04000000u
+#define WS_DELPHI (WS_POPUP | WS_CAPTION | WS_CLIPSIBLINGS | WS_SYSMENU | WS_MINIMIZEBOX)
+#define WM_GETMINMAXINFO 0x0024u
+#define GWL_STYLE (-16)
+#define GWL_EXSTYLE (-20)
+#define MARK 1234u
+#define FILLER 0xEEEEEEEEu
+
+static const char CLASS_NAME[] = "TApplication";
+
+static void put_rect(const char *name, const RECT *rect) {
+    put(name);
+    put("=");
+    put_hex((DWORD)rect->left);
+    put(",");
+    put_hex((DWORD)rect->top);
+    put(",");
+    put_hex((DWORD)rect->right);
+    put(",");
+    put_hex((DWORD)rect->bottom);
+}
+
+static void put_point(const char *name, const POINT *point) {
+    put(name);
+    put("=");
+    put_hex((DWORD)point->x);
+    put(",");
+    put_hex((DWORD)point->y);
+}
+
+static void put_value(const char *name, DWORD value) {
+    put(name);
+    put("=");
+    put_hex(value);
+}
+
+static int environmental(UINT msg) {
+    return msg == 0x007Fu || msg >= 0xC000u;
+}
+
+static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    LRESULT result;
+    if (environmental(msg)) {
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
+    }
+    put("proc");
+    put_value(" msg", msg);
+    switch (msg) {
+    case WM_GETMINMAXINFO: {
+        const MINMAXINFO *info = (const MINMAXINFO *)lparam;
+        put_point(" max_size", &info->max_size);
+        put_point(" max_position", &info->max_position);
+        put_point(" min_track", &info->min_track);
+        put_point(" max_track", &info->max_track);
+        break;
+    }
+    case WM_NCCREATE:
+    case WM_CREATE: {
+        const CREATESTRUCTA *cs = (const CREATESTRUCTA *)lparam;
+        put_value(" style", (DWORD)cs->style);
+        put_value(" ex_style", cs->ex_style);
+        put_value(" x", (DWORD)cs->x);
+        put_value(" y", (DWORD)cs->y);
+        put_value(" cx", (DWORD)cs->cx);
+        put_value(" cy", (DWORD)cs->cy);
+        break;
+    }
+    case WM_NCCALCSIZE: {
+        RECT *rect = (RECT *)lparam;
+        RECT before = *rect;
+        put_value(" wparam", wparam);
+        put_rect(" rect", &before);
+        result = DefWindowProcA(hwnd, msg, wparam, lparam);
+        put_value(" result", (DWORD)result);
+        put_rect(" after", rect);
+        put("\r\n");
+        return result;
+    }
+    case WM_SIZE:
+    case WM_MOVE:
+        put_value(" wparam", wparam);
+        put_value(" lparam", (DWORD)lparam);
+        break;
+    default:
+        break;
+    }
+    put("\r\n");
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
+
+static WNDCLASSA got;
+static WNDCLASSA registered;
+
+static void fill(void) {
+    DWORD *words = (DWORD *)&got;
+    DWORD i;
+    for (i = 0; i < sizeof(got) / 4; i++) {
+        words[i] = FILLER;
+    }
+}
+
+/* GetClassInfoA の答えと最後のエラーと、書いた WNDCLASSA。 */
+static void info(const char *name, HINSTANCE instance, LPCSTR class_name) {
+    BOOL answer;
+    fill();
+    SetLastError(MARK);
+    answer = GetClassInfoA(instance, class_name, &got);
+    put(name);
+    put_value(" answer.atom", (DWORD)(answer >= 0xC000 && answer <= 0xFFFF));
+    put_value(" answer.true", (DWORD)(answer == TRUE));
+    put_value(" error", GetLastError());
+    put("\r\n");
+    put(name);
+    put_value(" style", got.style);
+    put(got.proc == registered.proc ? " proc=same" : (DWORD)got.proc == FILLER ? " proc=unwritten" : " proc=other");
+    put_value(" class_extra", (DWORD)got.class_extra);
+    put_value(" window_extra", (DWORD)got.window_extra);
+    put(got.instance == registered.instance ? " instance=same" : (DWORD)got.instance == FILLER ? " instance=unwritten" : got.instance == instance ? " instance=asked" : " instance=other");
+    put(got.icon == registered.icon ? " icon=same" : (DWORD)got.icon == FILLER ? " icon=unwritten" : " icon=other");
+    put_value(" cursor", (DWORD)got.cursor);
+    put_value(" background", (DWORD)got.background);
+    put_value(" menu_name", (DWORD)got.menu_name);
+    put(got.class_name == class_name ? " class_name=asked" : got.class_name == registered.class_name ? " class_name=registered" : (DWORD)got.class_name == FILLER ? " class_name=unwritten" : " class_name=other");
+    put("\r\n");
+}
+
+static void rects(const char *name, HWND window) {
+    RECT frame;
+    RECT client;
+    put(name);
+    put_value(" window.ok", (DWORD)GetWindowRect(window, &frame));
+    put_value(" client.ok", (DWORD)GetClientRect(window, &client));
+    put_rect(" window", &frame);
+    put_rect(" client", &client);
+    put("\r\n");
+    put(name);
+    put_value(" style", (DWORD)GetWindowLongA(window, GWL_STYLE));
+    put_value(" ex_style", (DWORD)GetWindowLongA(window, GWL_EXSTYLE));
+    put_value(" visible", (DWORD)IsWindowVisible(window));
+    put("\r\n");
+}
+
+void entry(void) {
+    HINSTANCE instance;
+    HWND window;
+    ATOM atom;
+    int cx;
+    int cy;
+
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("delphiapp: start\r\n");
+    instance = GetModuleHandleA(NULL);
+
+    registered.style = 0;
+    registered.proc = proc;
+    registered.class_extra = 0;
+    registered.window_extra = 0;
+    registered.instance = instance;
+    registered.icon = LoadIconA(NULL, (LPCSTR)32512);
+    registered.cursor = NULL;
+    registered.background = NULL;
+    registered.menu_name = NULL;
+    registered.class_name = CLASS_NAME;
+
+    info("missing", instance, "TApplication");
+    atom = RegisterClassA(&registered);
+    line("class.ok", atom >= 0xC000u);
+    info("found", instance, "TApplication");
+    info("lower", instance, "tapplication");
+    info("atom", instance, (LPCSTR)(DWORD)atom);
+    info("null_instance", NULL, "TApplication");
+    info("other_instance", GetModuleHandleA("kernel32.dll"), "TApplication");
+
+    cx = GetSystemMetrics(0);
+    cy = GetSystemMetrics(1);
+    put("create: begin\r\n");
+    SetLastError(MARK);
+    window = CreateWindowExA(0, CLASS_NAME, "krkr", WS_DELPHI, cx / 2, cy / 2, 0, 0, NULL, NULL, instance, NULL);
+    put("create: end\r\n");
+    line("create.ok", window != NULL);
+    rects("app", window);
+    put("destroy: begin\r\n");
+    line("destroy", (DWORD)DestroyWindow(window));
+
+    SetLastError(MARK);
+    put_value("unregister", (DWORD)UnregisterClassA(CLASS_NAME, instance));
+    put_value(" error", GetLastError());
+    put("\r\n");
+    info("gone", instance, "TApplication");
+    put("delphiapp: exit\r\n");
+    ExitProcess(42);
+}

@@ -918,3 +918,9 @@ pub const CHARLOWER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/charlower
 pub const CHARLOWER_GOLDEN: &[u8] = include_bytes!("../../../guest/charlower.golden");
 /// `guest/charlower.c` の終了コード。
 pub const CHARLOWER_EXIT: u32 = 42;
+/// Delphi の TApplication のウィンドウのゲスト (`guest/delphiapp.c`)。
+pub const DELPHIAPP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/delphiapp.exe"));
+/// `guest/delphiapp.c` を Windows 実機で動かしたときの標準出力。
+pub const DELPHIAPP_GOLDEN: &[u8] = include_bytes!("../../../guest/delphiapp.golden");
+/// `guest/delphiapp.c` の終了コード。
+pub const DELPHIAPP_EXIT: u32 = 42;
