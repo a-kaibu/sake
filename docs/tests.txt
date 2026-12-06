@@ -378,6 +378,8 @@ sake::host host::folding_ignores_case_like_windows
 sake::host host::runs_never_repeat
 sake::host host::storage_errors_round_trip_their_codes
 sake::host host::unknown_codes_do_not_come_back
+sake::icons icons::any_working_host_matches_windows
+sake::icons icons::the_default_host_matches_windows
 sake::image image::any_working_host_matches_windows
 sake::image image::the_default_host_matches_windows
 sake::imgwrite imgwrite::any_working_host_matches_windows
@@ -429,6 +431,9 @@ sake::mmtimer mmtimer::any_working_host_matches_windows
 sake::mmtimer mmtimer::the_default_host_matches_windows
 sake::modules modules::any_working_host_matches_windows
 sake::modules modules::the_default_host_matches_windows
+sake::muldiv muldiv::any_working_host_matches_windows
+sake::muldiv muldiv::rounds_half_away_from_zero_without_int_min
+sake::muldiv muldiv::the_default_host_matches_windows
 sake::mutex mutex::any_working_host_matches_windows
 sake::mutex mutex::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
@@ -506,6 +511,8 @@ sake::slots slots::any_working_host_matches_windows
 sake::slots slots::the_default_host_matches_windows
 sake::stdio stdio::any_working_host_matches_windows
 sake::stdio stdio::the_default_host_matches_windows
+sake::stock stock::any_working_host_matches_windows
+sake::stock stock::the_default_host_matches_windows
 sake::tangent tangent::any_working_host_matches_windows
 sake::tangent tangent::the_default_host_matches_windows
 sake::threadexit threadexit::any_working_host_matches_windows
@@ -569,6 +576,7 @@ sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_heap_scenario_translated_matches_windows
 sake::translated translated::the_heapcreate_scenario_translated_matches_windows
+sake::translated translated::the_icons_scenario_translated_matches_windows
 sake::translated translated::the_image_scenario_translated_matches_windows
 sake::translated translated::the_imgwrite_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows
@@ -586,6 +594,7 @@ sake::translated translated::the_metricfirst_scenario_translated_matches_windows
 sake::translated translated::the_metrics_scenario_translated_matches_windows
 sake::translated translated::the_mmtimer_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
+sake::translated translated::the_muldiv_scenario_translated_matches_windows
 sake::translated translated::the_mutex_scenario_translated_matches_windows
 sake::translated translated::the_nls_scenario_translated_matches_windows
 sake::translated translated::the_owndc_scenario_translated_matches_windows
@@ -600,6 +609,7 @@ sake::translated translated::the_semaphore_scenario_translated_matches_windows
 sake::translated translated::the_signal_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows
 sake::translated translated::the_stdio_scenario_translated_matches_windows
+sake::translated translated::the_stock_scenario_translated_matches_windows
 sake::translated translated::the_tangent_scenario_translated_matches_windows
 sake::translated translated::the_threadexit_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows

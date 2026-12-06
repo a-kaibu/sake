@@ -67,3 +67,6 @@ GetParent@4
 ScreenToClient@8
 SetWindowTextA@8
 LoadStringA@16
+LoadIconA@8
+LoadCursorA@8
+DestroyIcon@4

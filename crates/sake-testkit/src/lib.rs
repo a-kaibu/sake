@@ -792,3 +792,22 @@ pub const ENVW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/envw.exe"));
 pub const ENVW_GOLDEN: &[u8] = include_bytes!("../../../guest/envw.golden");
 /// `guest/envw.c` の終了コード。
 pub const ENVW_EXIT: u32 = 42;
+
+/// 標準のオブジェクトとペンのゲスト (`guest/stock.c`)。
+pub const STOCK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/stock.exe"));
+/// `guest/stock.c` を Windows 実機で動かしたときの標準出力。
+pub const STOCK_GOLDEN: &[u8] = include_bytes!("../../../guest/stock.golden");
+/// `guest/stock.c` の終了コード。
+pub const STOCK_EXIT: u32 = 42;
+/// システムのアイコンとカーソルのゲスト (`guest/icons.c`)。
+pub const ICONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icons.exe"));
+/// `guest/icons.c` を Windows 実機で動かしたときの標準出力。
+pub const ICONS_GOLDEN: &[u8] = include_bytes!("../../../guest/icons.golden");
+/// `guest/icons.c` の終了コード。
+pub const ICONS_EXIT: u32 = 42;
+/// MulDiv のゲスト (`guest/muldiv.c`)。
+pub const MULDIV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/muldiv.exe"));
+/// `guest/muldiv.c` を Windows 実機で動かしたときの標準出力。
+pub const MULDIV_GOLDEN: &[u8] = include_bytes!("../../../guest/muldiv.golden");
+/// `guest/muldiv.c` の終了コード。
+pub const MULDIV_EXIT: u32 = 42;

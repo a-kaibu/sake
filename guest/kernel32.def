@@ -105,3 +105,4 @@ GetFileAttributesA@4
 GetFullPathNameA@16
 RaiseException@16
 RtlUnwind@16
+MulDiv@12

@@ -7,7 +7,10 @@
 pub mod api;
 pub mod device;
 mod draw;
+pub mod font;
+pub mod object;
 pub mod palette;
+pub mod pen;
 pub mod surface;
 
 pub(crate) use draw::fill_rect;
@@ -16,7 +19,11 @@ use std::collections::BTreeMap;
 
 use crate::guest::Va;
 use crate::win::user::Hwnd;
+use font::Font;
+use pen::Pen;
 use surface::{Layout, Quad, Region, Rgb};
+
+include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
 
 /// GDI のオブジェクトのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -26,10 +33,12 @@ pub struct Hgdi(pub u32);
 const STOCK_BASE: u32 = 0x0090_0000;
 /// 作ったオブジェクトの最初のハンドル。
 const FIRST_HANDLE: u32 = 0x0100_0004;
-/// 標準のブラシ: WHITE_BRUSH・LTGRAY_BRUSH・GRAY_BRUSH・DKGRAY_BRUSH・BLACK_BRUSH の色。
-const STOCK_GRAYS: [u8; 5] = [0xFF, 0xC0, 0x80, 0x40, 0x00];
-/// NULL_BRUSH の番号。
-pub const NULL_BRUSH: u32 = 5;
+/// 標準のオブジェクトの最後の番号 (DEFAULT_BITMAP)。
+const LAST_STOCK: u32 = 21;
+/// WHITE_BRUSH の番号 (DC の作成時に選ばれているブラシ)。
+const WHITE_BRUSH: u32 = 0;
+/// BLACK_PEN の番号 (DC の作成時に選ばれているペン)。
+const BLACK_PEN: u32 = 7;
 /// DC の作成時に選ばれている 1×1 の白黒ビットマップの番号 (DEFAULT_BITMAP)。
 const DEFAULT_BITMAP: u32 = 21;
 /// DC の作成時に選ばれている標準のパレットの番号 (DEFAULT_PALETTE)。
@@ -101,12 +110,14 @@ pub struct Dc {
     pub system: Option<Region>,
     /// 選んでいる論理パレット (作ったときは DEFAULT_PALETTE)。
     pub palette: Hgdi,
+    /// 選んでいるペン (作ったときは BLACK_PEN)。
+    pub pen: Hgdi,
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for Dc {
     fn clone(&self) -> Dc {
-        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette }
+        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen }
     }
 }
 
@@ -148,6 +159,22 @@ pub enum Object {
     Brush(Brush),
     /// 論理パレットの項目 (PALETTEENTRY の 4 バイトをそのまま。peFlags も変えない)。
     Palette(Vec<u32>),
+    /// ペンと、DC に選んだまま消したか。
+    Pen(Pen, Life),
+    /// 論理フォント。
+    Font(Font),
+    /// 既定の色空間 (標準のオブジェクトの番号 20)。
+    ColorSpace,
+}
+
+/// ペンが消されたか。DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
+/// (GetObjectType は 1)、もう一度の DeleteObject は FALSE (選ぶのをやめた後も同じ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Life {
+    /// 使える。
+    Live,
+    /// DC に選んだまま消した。
+    Deleted,
 }
 
 /// GDI の全てのオブジェクト。
@@ -159,13 +186,7 @@ pub struct Gdi {
 
 impl Default for Gdi {
     fn default() -> Gdi {
-        let mut objects = BTreeMap::new();
-        for (index, gray) in (0u32..).zip(STOCK_GRAYS) {
-            objects.insert(stock(index), Object::Brush(Brush::Solid(Rgb { red: gray, green: gray, blue: gray })));
-        }
-        objects.insert(stock(NULL_BRUSH), Object::Brush(Brush::Hollow));
-        objects.insert(stock(DEFAULT_BITMAP), Object::Bitmap(Bitmap::Default, None));
-        objects.insert(stock(DEFAULT_PALETTE), Object::Palette(palette::DEFAULT_ENTRIES.to_vec()));
+        let objects = stock_objects().into_iter().map(|(index, object)| (stock(index), object)).collect();
         Gdi { objects, next: FIRST_HANDLE }
     }
 }
@@ -180,15 +201,57 @@ const fn stock(index: u32) -> Hgdi {
 }
 
 impl Gdi {
-    /// GetStockObject の番号のハンドル。扱う番号 (ブラシと DEFAULT_PALETTE) でなければ `None`。
+    /// GetStockObject の番号のハンドル。測った標準のオブジェクトでなければ `None`。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 扱う番号 (ブラシと DEFAULT_PALETTE) でなければ `None`
-    /// - 後: GetStockObject の番号のハンドル @test(the_gdi_scenario_matches_windows) @test(the_palette_scenario_translated_matches_windows)
+    /// - 拒む: 測った標準のオブジェクトの番号でなければ `None`
+    /// - 後: GetStockObject の番号のハンドル @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn stock(&self, index: u32) -> Option<Hgdi> {
-        (index <= NULL_BRUSH || index == DEFAULT_PALETTE).then_some(stock(index))
+        (index <= LAST_STOCK && self.objects.contains_key(&stock(index))).then_some(stock(index))
+    }
+
+    /// GetStockObject が NULL を返すと測った番号か。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: guest/stock.golden で NULL だった番号 (-1・9・0x7FFFFFFF) か @test(the_stock_scenario_translated_matches_windows)
+    #[must_use]
+    pub fn absent_stock(&self, index: u32) -> bool {
+        ABSENT_STOCK.contains(&index)
+    }
+
+    /// DC が作られたときに選ばれているペン。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: BLACK_PEN のハンドル @test(the_stock_scenario_translated_matches_windows)
+    #[must_use]
+    pub const fn black_pen(&self) -> Hgdi {
+        stock(BLACK_PEN)
+    }
+
+    /// ペンを選んでいる DC があるか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ペン `handle` を選んでいる DC があるか @test(the_stock_scenario_translated_matches_windows)
+    #[must_use]
+    pub fn pen_in_use(&self, handle: Hgdi) -> bool {
+        self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.pen == handle))
+    }
+
+    /// ペンを、DC に選んだまま消したものにする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: ペンなら、DC に選んだまま消したもの (Life::Deleted) にする。ペンでなければ何もしない @test(the_stock_scenario_translated_matches_windows)
+    /// - 変える: self.objects
+    pub fn keep_deleted(&mut self, handle: Hgdi) {
+        if let Some(Object::Pen(_, life)) = self.objects.get_mut(&handle) {
+            *life = Life::Deleted;
+        }
     }
 
     /// DC が作られたときに選ばれている標準のパレット。
@@ -211,7 +274,7 @@ impl Gdi {
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
             Some(Object::Palette(entries)) => Some(entries),
-            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_)) | None => None,
+            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -252,7 +315,7 @@ impl Gdi {
     /// - 後: 白のブラシ (DC が作られたときに選ばれている) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn white_brush(&self) -> Hgdi {
-        stock(0)
+        stock(WHITE_BRUSH)
     }
 
     /// ウィンドウのクライアントへ描く DC を作る。原点は 0、ブラシは白、描ける範囲は `system`
@@ -265,7 +328,7 @@ impl Gdi {
     /// - 変える: self.next, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn window_dc(&mut self, hwnd: Hwnd, system: Region) -> Option<Hgdi> {
-        let dc = Dc { surface: Surface::Window(hwnd), brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: Some(system), palette: self.default_palette() };
+        let dc = Dc { surface: Surface::Window(hwnd), brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: Some(system), palette: self.default_palette(), pen: self.black_pen() };
         self.insert(Object::Dc(dc))
     }
 
@@ -278,7 +341,7 @@ impl Gdi {
     /// - 変える: self.next, self.objects
     /// - 失敗: 何も変えない @test(the_screen_scenario_translated_matches_windows)
     pub fn screen_dc(&mut self) -> Option<Hgdi> {
-        let dc = Dc { surface: Surface::Screen, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: self.default_palette() };
+        let dc = Dc { surface: Surface::Screen, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: self.default_palette(), pen: self.black_pen() };
         self.insert(Object::Dc(dc))
     }
 
@@ -375,7 +438,7 @@ impl Gdi {
     pub fn dc(&self, handle: Hgdi) -> Option<Dc> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(dc.clone()),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -389,7 +452,7 @@ impl Gdi {
     pub fn dc_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -403,7 +466,7 @@ impl Gdi {
     pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
         match self.objects.get(&handle) {
             Some(Object::Brush(brush)) => Some(*brush),
-            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -417,7 +480,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -445,7 +508,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device { .. }, _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device { .. }, _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -471,7 +534,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
         }
     }
 

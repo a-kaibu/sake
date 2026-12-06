@@ -750,45 +750,51 @@ verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows"]
 module = "gdi32"
 name = "SelectObject"
 args = 2
-contract = "ビットマップかブラシを DC に選び、同じ種類の前のオブジェクトを返す。"
+contract = "ビットマップ・ブラシ・ペンを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN)。最後のエラーは変えない。"
 unsupported = [
     "DC でないハンドル",
     "別の DC に選んであるビットマップ",
     "選べないハンドル",
     "パレット (SelectPalette で選ぶ)",
+    "選んだまま消したペン",
     "ウィンドウの DC へのビットマップ",
     "画面と同じ形式のビットマップ",
 ]
-verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept"]
+verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours"]
 
 [[api]]
 module = "gdi32"
 name = "DeleteObject"
 args = 1
-contract = "ビットマップ (画素のメモリも外す)・ブラシ・論理パレットを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。"
+contract = "ビットマップ (画素のメモリも外す)・ブラシ・論理パレット・ペンを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE・BLACK_PEN を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。DC に選んであるペンは TRUE を返すがペンのまま残り (GetObjectType は 1、選ぶのをやめた後も)、もう一度消すと FALSE。"
 unsupported = [
     "DC のハンドル",
     "DC に選んであるビットマップ",
     "DC に選んであるブラシ",
     "DC に選んであるパレット",
+    "標準でないフォントと色空間",
 ]
-verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after"]
+verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after"]
 
 [[api]]
 module = "gdi32"
 name = "GetObjectA"
 args = 3
-contract = "DIB セクションの BITMAP (24 バイト) を書いて 24 を返す。CreateCompatibleBitmap の装置のビットマップは 32 ビット、行の幅は幅の 4 倍、bmBits は NULL。高さは向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 4)、大きさが 2 より小さければ何も書かずに 0、出力先が NULL で大きさ 2 なら 2。最後のエラーは変えない。"
+contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 28 から 124 で LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、NULL は 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションと CreateCompatibleBitmap の装置のビットマップは大きさ 24 で BITMAP を書いて 24 (装置のビットマップは 32 ビット、行の幅は幅の 4 倍、bmBits は NULL。DIB は高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = [
-    "既定の 1 ビットのビットマップ",
-    "ビットマップ以外のオブジェクト",
+    "DC か GDI のオブジェクトでない値",
+    "選んだまま消したペン",
+    "既定の色空間に 0 と 124 以外の大きさ",
     "出力先が NULL",
     "BITMAP 以外の大きさ (DIBSECTION など)",
-    "パレットに 4 より大きい大きさ",
-    "パレットの出力先が NULL で 2 でない大きさ",
+    "パレットに 124 より大きい大きさ",
+    "パレットの出力先が NULL で 0 と 2 でない大きさ",
+    "フォントの出力先が NULL で 0 でない大きさ",
+    "フォントに 28 より小さいか 124 より大きい大きさ",
+    "ブラシに 8 より小さい大きさ",
     "書けない出力先",
 ]
-verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object"]
+verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61"]
 
 [[api]]
 module = "gdi32"
@@ -804,11 +810,11 @@ verified = ["gdi.golden: patcopy.inside, dib16.brush, dib8.patcopy.rows"]
 module = "gdi32"
 name = "GetStockObject"
 args = 1
-contract = "WHITE_BRUSH・LTGRAY_BRUSH・GRAY_BRUSH・DKGRAY_BRUSH・BLACK_BRUSH・NULL_BRUSH と DEFAULT_PALETTE (20 項目の標準のパレット) を返す。"
+contract = "番号 0 から 21 (9 を除く) の標準のオブジェクトのハンドルを返す: ブラシ 0-5 と DC_BRUSH 18 (白)、ペン 6-8 と DC_PEN 19 (黒)、フォント 10-14・16・17、DEFAULT_PALETTE 15、既定の色空間 20、DEFAULT_BITMAP 21。中身は guest/stock.golden から build.rs が作る (フォントは 1252 の画面の値)。DC_BRUSH と DC_PEN は DC の色を使うブラシとペンで、SetDCBrushColor・SetDCPenColor を扱わないので既定の白と黒。番号 -1・9・0x7FFFFFFF は NULL。最後のエラーは変えない。"
 unsupported = [
-    "ブラシと DEFAULT_PALETTE 以外の標準のオブジェクト",
+    "測っていない番号",
 ]
-verified = ["gdi.golden: brush.previous, fillrect.pixel, delete.stock", "palette.golden: default.count, default"]
+verified = ["gdi.golden: brush.previous, fillrect.pixel, delete.stock", "palette.golden: default.count, default", "stock.golden: present, same_as, type"]
 
 [[api]]
 module = "gdi32"
@@ -2212,6 +2218,30 @@ verified = ["devcaps.golden: screen.0x00000008, screen.0x0000000c, screen.0x0000
 
 [[api]]
 module = "gdi32"
+name = "GetObjectType"
+args = 1
+contract = "ペン 1 (DC に選んだまま消したものも)、ブラシ 2、論理パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14 を返す。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_HANDLE。"
+unsupported = ["NULL 以外の GDI のオブジェクトでない値", "画面とウィンドウの DC"]
+verified = ["stock.golden: type, type.selected, type.deleted, type.stock.after, type.null, type.dc"]
+
+[[api]]
+module = "gdi32"
+name = "CreatePen"
+args = 3
+contract = "LOGPEN の形のペンを作る。線の種類 0 から 6 はそのまま、7 から 9 と PS_GEOMETRIC の印 (0x10000) は PS_SOLID。太さは絶対値 (0 も)。PS_NULL の色は 0、他の色は上位のバイト (PALETTEINDEX・PALETTERGB と他の値) も変えない。最後のエラーは変えない。"
+unsupported = ["測っていない線の種類"]
+verified = ["stock.golden: style.0x00000005, style.0x00000007, style.0x00000009, solid.create, width0.create, width3.dash.create, width.negative.create, geometric.create, paletteindex.create, palettergb.create, highbyte.create"]
+
+[[api]]
+module = "gdi32"
+name = "CreatePenIndirect"
+args = 1
+contract = "LOGPEN の線の種類・太さの x・色から CreatePen と同じ規則でペンを作る (太さの y は読まず、LOGPEN の y は 0)。読めない LOGPEN (NULL を含む) は access violation。最後のエラーは変えない。"
+unsupported = ["測っていない線の種類"]
+verified = ["stock.golden: solid.indirect, width0.indirect, width3.dash.indirect, width.negative.indirect, geometric.indirect, paletteindex.indirect, palettergb.indirect, highbyte.indirect"]
+
+[[api]]
+module = "gdi32"
 name = "CreatePalette"
 args = 1
 contract = "LOGPALETTE (版 0x300、1 から 1025 個の項目) から論理パレットを作り、PALETTEENTRY を peFlags も含めてそのまま持つ。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。"
@@ -2270,9 +2300,9 @@ verified = ["cursor.golden: big, big.error, small, distinct"]
 module = "user32"
 name = "DestroyCursor"
 args = 1
-contract = "どのスレッドも選んでいない作ったカーソルを消して TRUE。今のカーソルは消さずに FALSE (最後のエラーは変えない) で、選ばれなくなったときに消える。無いカーソルと NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+contract = "どのスレッドも選んでいない作ったカーソルを消して TRUE。今のカーソルは消さずに FALSE (最後のエラーは変えない) で、選ばれなくなったときに消える。LoadCursorA の共有のカーソルは消えずに TRUE (後の LoadCursorA も同じハンドル)。無いカーソルと NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
 unsupported = ["システムのカーソル"]
-verified = ["cursor.golden: destroy.big, destroy.big.again, destroy.current, get.destroyed, destroy.after, destroy.null"]
+verified = ["cursor.golden: destroy.big, destroy.big.again, destroy.current, get.destroyed, destroy.after, destroy.null", "icons.golden: destroy.cursor, after.cursor.same"]
 
 [[api]]
 module = "user32"
@@ -2286,9 +2316,33 @@ verified = ["cursor.golden: initial, get.big, get.small, get.null"]
 module = "user32"
 name = "SetCursor"
 args = 1
-contract = "呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルが DestroyCursor された今のカーソルなら、それを消して NULL を返す。"
+contract = "呼んだスレッドの今のカーソルを作ったカーソルか LoadCursorA の共有のカーソルに替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルが DestroyCursor された今のカーソルなら、それを消して NULL を返す。"
 unsupported = ["作っていないか消える印のついたカーソル"]
 verified = ["cursor.golden: initial, set.big, set.small, set.null, set.small.again, set.null.again, destroy.after"]
+
+[[api]]
+module = "user32"
+name = "LoadIconA"
+args = 2
+contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
+unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリのあるモジュール", "実行ファイルとゲストの DLL でないハンドル"]
+verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon"]
+
+[[api]]
+module = "user32"
+name = "LoadCursorA"
+args = 2
+contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
+unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリのあるモジュール", "実行ファイルとゲストの DLL でないハンドル"]
+verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor"]
+
+[[api]]
+module = "user32"
+name = "DestroyIcon"
+args = 1
+contract = "LoadIconA の共有のアイコンは消えずに TRUE (後の LoadIconA も同じハンドル)。最後のエラーは変えない。NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+unsupported = ["共有のアイコンでないハンドル"]
+verified = ["icons.golden: destroy.icon, after.icon.same, destroy.icon.null"]
 
 [[api]]
 module = "user32"
@@ -2577,6 +2631,14 @@ args = 3
 contract = "一バイト読んでから、0 でなく長さ (符号なし) の残りが 2 以上なら書くことを繰り返し、残りが 0 でなければ 0 を書いて書き先を返す (長さ 0 は何も読み書きしない、長さ 1 でも読み元の先頭を読む)。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
 unsupported = []
 verified = ["lstr.golden: cpyn.zero, cpyn.one, cpyn.short, cpyn.exact, cpyn.long, cpyn.negative, cpyn.null_to, cpyn.null_to_zero, cpyn.null_from, cpyn.null_from_one, cpyn.null_from_zero, cpyn.edge_from, cpyn.edge_from_short, cpyn.edge_from_fits, cpyn.edge, cpyn.edge_fits"]
+
+[[api]]
+module = "kernel32"
+name = "MulDiv"
+args = 3
+contract = "符号は a・b・c の符号のビットの排他的論理和。絶対値 (INT_MIN は 2^31) の積に、c の絶対値を符号付きで半分にした値 (INT_MIN なら 0xC0000000) を足して c の絶対値で割り、0x7FFFFFFF を超えれば -1。c が 0 も -1。INT_MIN を含まない数では正確な商を 0 から遠い側へ丸めた値。最後のエラーは変えない。"
+unsupported = []
+verified = ["muldiv.golden: muldiv.0x00000001.0x00000001:, muldiv.0x80000000.0x00000001:, muldiv.0x7fffffff.0x7fffffff:, zero, zero.error, overflow, overflow.error"]
 
 [[api]]
 module = "kernel32"

@@ -98,7 +98,7 @@ pub static APIS: [Api; 16] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 43] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS];
+pub static TABLES: [&[Api]; 47] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -155,6 +155,20 @@ pub(crate) const fn unsupported(api: &'static str, case: &'static str) -> End {
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(crate) fn write_guest(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
     Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
+}
+
+/// ゲストのバッファ `addr` から `N` バイトを読む。読めなければ、呼び出し元のスレッドのアクセス違反の
+/// 例外 (`Err` の返事)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `addr` からの `N` バイト。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::clock clock::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+pub(crate) fn read_bytes<const N: usize>(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[u8; N], Reply>, End> {
+    let mut bytes = [0u8; N];
+    Ok(env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.map(|()| bytes).map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
 }
 
 pub(crate) const TRUE: u32 = 1;

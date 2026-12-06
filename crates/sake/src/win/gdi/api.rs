@@ -5,22 +5,20 @@ use kome::Resource;
 
 use super::draw::{bit_blt, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb};
-use super::{Bitmap, Brush, Dc, Dib, Hgdi, Object, Surface, device};
+use super::{Bitmap, Brush, Dc, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 19] = [
+pub static APIS: [Api; 17] = [
     api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
     api!("gdi32", "DeleteDC", delete_dc, 1),
     api!("gdi32", "CreateDIBSection", create_dib_section, 6),
     api!("gdi32", "SelectObject", select_object, 2),
     api!("gdi32", "DeleteObject", delete_object, 1),
-    api!("gdi32", "GetObjectA", get_object_a, 3),
     api!("gdi32", "CreateSolidBrush", create_solid_brush, 1),
-    api!("gdi32", "GetStockObject", get_stock_object, 1),
     api!("gdi32", "PatBlt", pat_blt, 6),
     api!("gdi32", "BitBlt", bit_blt, 9),
     api!("gdi32", "SetPixel", set_pixel, 4),
@@ -36,8 +34,6 @@ pub static APIS: [Api; 19] = [
 
 /// BITMAPINFOHEADER の大きさ。
 pub(super) const HEADER_LEN: usize = 40;
-/// BITMAP の大きさ。
-const BITMAP_LEN: u32 = 24;
 /// DIB_RGB_COLORS。
 pub(super) const DIB_RGB_COLORS: u32 = 0;
 /// BI_RGB。
@@ -98,7 +94,7 @@ fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1
     if let Some(end) = refusal {
         return Err(end);
     }
-    let state = Dc { surface: Surface::Bitmap(win.gdi.default_bitmap()), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: win.gdi.default_palette() };
+    let state = Dc { surface: Surface::Bitmap(win.gdi.default_bitmap()), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: win.gdi.default_palette(), pen: win.gdi.black_pen() };
     let handle = win.gdi.insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -180,10 +176,21 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
     Ok(Reply::Return(handle.0))
 }
 
+/// SelectObject で選ぶものの種類。
+#[derive(Clone, Copy)]
+enum Selected {
+    /// ビットマップ (メモリ DC の描く先)。
+    Bitmap,
+    /// ブラシ。
+    Brush,
+    /// ペン。
+    Pen,
+}
+
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、選べないハンドル (パレットを含む)、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
-/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシなら DC のブラシを替え、前に選んでいたもののハンドルを返す
+/// - 拒む: DC でない、選べないハンドル (パレット・フォント・色空間を含む)、選んだまま消したペン、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
+/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシとペンなら DC のブラシかペンを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN。最後のエラーは変えない) @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: win.gdi
 /// - 失敗: 変えうる win.gdi — ビットマップの持ち主を替えた後で DC が無いと分かる (内部の不変条件の違反)
 /// - 順序: 前のビットマップを放してから新しいビットマップの持ち主を DC にする
@@ -191,42 +198,46 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
     const API: &str = "SelectObject";
     let current = dc_of(win, API, dc)?;
     let (object, dc) = (Hgdi(object), Hgdi(dc));
-    let selects_bitmap = match win.gdi.get(object) {
-        Some(Object::Bitmap(Bitmap::Default, _)) => true,
+    let selected = match win.gdi.get(object) {
+        Some(Object::Bitmap(Bitmap::Default, _)) => Selected::Bitmap,
         Some(Object::Bitmap(Bitmap::Device { .. }, _)) => return Err(unsupported(API, "画面と同じ形式のビットマップ")),
         Some(Object::Bitmap(Bitmap::Dib(_), owner)) => {
             if owner.is_some_and(|owner| owner != dc) {
                 return Err(unsupported(API, "別の DC に選んであるビットマップ"));
             }
-            true
+            Selected::Bitmap
         }
-        Some(Object::Brush(_)) => false,
+        Some(Object::Brush(_)) => Selected::Brush,
+        Some(Object::Pen(_, Life::Live)) => Selected::Pen,
+        Some(Object::Pen(_, Life::Deleted)) => return Err(unsupported(API, "選んだまま消したペン")),
         Some(Object::Palette(_)) => return Err(unsupported(API, "パレット (SelectPalette で選ぶ)")),
-        Some(Object::Dc(_)) | None => return Err(unsupported(API, "選べないハンドル")),
+        Some(Object::Dc(_) | Object::Font(_) | Object::ColorSpace) | None => return Err(unsupported(API, "選べないハンドル")),
     };
-    let old = if selects_bitmap {
-        let selected = current.bitmap().ok_or(unsupported(API, "ウィンドウの DC へのビットマップ"))?;
-        win.gdi.set_owner(selected, None);
-        if !win.gdi.is_stock(object) {
-            win.gdi.set_owner(object, Some(dc));
+    let old = match selected {
+        Selected::Bitmap => {
+            let previous = current.bitmap().ok_or(unsupported(API, "ウィンドウの DC へのビットマップ"))?;
+            win.gdi.set_owner(previous, None);
+            if !win.gdi.is_stock(object) {
+                win.gdi.set_owner(object, Some(dc));
+            }
+            previous
         }
-        selected
-    } else {
-        current.brush
+        Selected::Brush => current.brush,
+        Selected::Pen => current.pen,
     };
     let state = win.gdi.dc_mut(dc).ok_or(state("選んだ DC が無い"))?;
-    if selects_bitmap {
-        state.surface = Surface::Bitmap(object);
-    } else {
-        state.brush = object;
+    match selected {
+        Selected::Bitmap => state.surface = Surface::Bitmap(object),
+        Selected::Brush => state.brush = object,
+        Selected::Pen => state.pen = object,
     }
     Ok(Reply::Return(old.0))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシなら `End`
-/// - 後: 標準のオブジェクトなら消さずに TRUE、無いハンドルなら FALSE。他は消して、DIB ならそのメモリを解放して TRUE
+/// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシかパレット、標準でないフォントと色空間なら `End`
+/// - 後: 標準のオブジェクトなら消さずに TRUE、無いハンドルと選んだまま消したペンなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: env, win.gdi, win.allocations
 /// - 失敗: 変えうる env, win.gdi, win.allocations — オブジェクトを消した後でメモリの解放が止まる
 /// - 順序: オブジェクトを消してからメモリを解放する
@@ -239,53 +250,25 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
     }
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、止める理由を決めてから抜ける。
     let refusal = match win.gdi.get(object) {
-        None => return Ok(Reply::Return(FALSE)),
+        None | Some(Object::Pen(_, Life::Deleted)) => return Ok(Reply::Return(FALSE)),
         Some(Object::Dc(_)) => Some(unsupported(API, "DC のハンドル")),
         Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, "DC に選んであるビットマップ")),
         Some(Object::Brush(_)) => win.gdi.brush_in_use(object).then(|| unsupported(API, "DC に選んであるブラシ")),
         Some(Object::Palette(_)) => win.gdi.palette_in_use(object).then(|| unsupported(API, "DC に選んであるパレット")),
+        Some(Object::Pen(_, Life::Live)) => None,
+        Some(Object::Font(_) | Object::ColorSpace) => Some(unsupported(API, "標準でないフォントと色空間")),
     };
     if let Some(end) = refusal {
         return Err(end);
+    }
+    if win.gdi.pen_in_use(object) {
+        win.gdi.keep_deleted(object);
+        return Ok(Reply::Return(TRUE));
     }
     if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = win.gdi.remove(object) {
         win.release(env, dib.bits)?;
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 前: なし
-/// - 拒む: ビットマップ以外か既定の 1 ビットのビットマップ、出力先が NULL、BITMAP 以外の大きさ、書けない出力先なら `End`
-/// - 後: BITMAP (型 0、幅、正の高さ、4 バイトへ揃えた行の幅、planes 1 とビット数、画素の場所) を書いて、その大きさを返す
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_object_a(win: &mut Windows, env: &mut Env<'_>, _: At, [object, size, out]: [u32; 3]) -> Result<Reply, End> {
-    const API: &str = "GetObjectA";
-    // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
-    if let Some(entries) = win.gdi.palette(Hgdi(object)) {
-        return super::palette::palette_object(win, env, entries, size, out);
-    }
-    let words = match win.gdi.bitmap(Hgdi(object)) {
-        Some(Bitmap::Dib(dib)) => {
-            let layout = dib.layout;
-            [0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()]
-        }
-        Some(Bitmap::Device { width, height }) => device::object(*width, *height),
-        Some(Bitmap::Default) => return Err(unsupported(API, "既定の 1 ビットのビットマップ")),
-        None => return Err(unsupported(API, "ビットマップ以外のオブジェクト")),
-    };
-    if out == 0 {
-        return Err(unsupported(API, "出力先が NULL"));
-    }
-    if size != BITMAP_LEN {
-        return Err(unsupported(API, "BITMAP 以外の大きさ (DIBSECTION など)"));
-    }
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
-    Ok(Reply::Return(BITMAP_LEN))
 }
 
 /// # 契約
@@ -297,17 +280,6 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, _: At, [object, size, out]
 fn create_solid_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [color]: [u32; 1]) -> Result<Reply, End> {
     let color = Rgb::from_colorref(color).ok_or(unsupported("CreateSolidBrush", "PALETTEINDEX・PALETTERGB の色"))?;
     let handle = win.gdi.insert(Object::Brush(Brush::Solid(color))).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
-}
-
-/// # 契約
-/// - 前: なし
-/// - 拒む: ブラシ以外の標準のオブジェクトなら `End`
-/// - 後: その番号の標準のブラシのハンドル
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn get_stock_object(win: &mut Windows, _: &mut Env<'_>, _: At, [index]: [u32; 1]) -> Result<Reply, End> {
-    let handle = win.gdi.stock(index).ok_or(unsupported("GetStockObject", "ブラシと DEFAULT_PALETTE 以外の標準のオブジェクト"))?;
     Ok(Reply::Return(handle.0))
 }
 
