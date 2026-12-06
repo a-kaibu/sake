@@ -106,3 +106,7 @@ GetFullPathNameA@16
 RaiseException@16
 RtlUnwind@16
 MulDiv@12
+GetStringTypeW@16
+LCMapStringW@24
+GetCurrentProcessId@0
+GetCurrentProcess@0

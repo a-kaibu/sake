@@ -811,3 +811,31 @@ pub const MULDIV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/muldiv.exe")
 pub const MULDIV_GOLDEN: &[u8] = include_bytes!("../../../guest/muldiv.golden");
 /// `guest/muldiv.c` の終了コード。
 pub const MULDIV_EXIT: u32 = 42;
+
+/// 文字の種類 (GetStringTypeW) を確かめるゲスト (`guest/ctype.c`)。
+pub const CTYPE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ctype.exe"));
+/// `guest/ctype.c` を Windows 実機で動かしたときの標準出力。
+pub const CTYPE_GOLDEN: &[u8] = include_bytes!("../../../guest/ctype.golden");
+/// `guest/ctype.c` の終了コード。
+pub const CTYPE_EXIT: u32 = 42;
+
+/// WideCharToMultiByte(932) の WC_COMPOSITECHECK を確かめるゲスト (`guest/compcheck.c`)。
+pub const COMPCHECK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/compcheck.exe"));
+/// `guest/compcheck.c` を Windows 実機で動かしたときの標準出力。
+pub const COMPCHECK_GOLDEN: &[u8] = include_bytes!("../../../guest/compcheck.golden");
+/// `guest/compcheck.c` の終了コード。
+pub const COMPCHECK_EXIT: u32 = 42;
+
+/// プロセスの ID と擬似ハンドル (GetCurrentProcessId・GetCurrentProcess) を確かめるゲスト (`guest/procid.c`)。
+pub const PROCID: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/procid.exe"));
+/// `guest/procid.c` を Windows 実機で動かしたときの標準出力。
+pub const PROCID_GOLDEN: &[u8] = include_bytes!("../../../guest/procid.golden");
+/// `guest/procid.c` の終了コード。
+pub const PROCID_EXIT: u32 = 42;
+
+/// 大文字・小文字の写し (LCMapStringW) を確かめるゲスト (`guest/casemap.c`)。
+pub const CASEMAP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/casemap.exe"));
+/// `guest/casemap.c` を Windows 実機で動かしたときの標準出力。
+pub const CASEMAP_GOLDEN: &[u8] = include_bytes!("../../../guest/casemap.golden");
+/// `guest/casemap.c` の終了コード。
+pub const CASEMAP_EXIT: u32 = 42;

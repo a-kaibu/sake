@@ -78,7 +78,7 @@ macro_rules! api {
 pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 16] = [
+pub static APIS: [Api; 18] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
@@ -95,10 +95,12 @@ pub static APIS: [Api; 16] = [
     api!("kernel32", "SetLastError", set_last_error, 1),
     api!("kernel32", "ExitProcess", exit_process, 1),
     api!("kernel32", "GetCurrentThreadId", get_current_thread_id, 0),
+    api!("kernel32", "GetCurrentProcessId", get_current_process_id, 0),
+    api!("kernel32", "GetCurrentProcess", get_current_process, 0),
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 47] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS];
+pub static TABLES: [&[Api]; 48] = [&APIS, &super::ctype::APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -216,6 +218,24 @@ pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
 fn get_current_thread_id(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
     let id = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     Ok(Reply::Return(id))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: ゲストに見せるプロセス ID (0 でない 4 の倍数で、スレッドの ID と違う。最後のエラーは変えない) @test(sake::procid procid::the_default_host_matches_windows)
+/// - 変える: なし
+fn get_current_process_id(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(super::PROCESS_ID))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 現在のプロセスの疑似ハンドル 0xFFFFFFFF (最後のエラーは変えない) @test(sake::procid procid::the_default_host_matches_windows)
+/// - 変える: なし
+fn get_current_process(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(CURRENT_PROCESS))
 }
 
 /// # 契約

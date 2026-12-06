@@ -273,6 +273,8 @@ sake::calendar calendar::any_working_host_matches_windows
 sake::calendar calendar::the_default_host_matches_windows
 sake::capture capture::any_working_host_matches_windows
 sake::capture capture::the_default_host_matches_windows
+sake::casemap casemap::any_working_host_matches_windows
+sake::casemap casemap::the_default_host_matches_windows
 sake::clock clock::any_working_host_matches_windows
 sake::clock clock::the_default_host_matches_windows
 sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard
@@ -282,6 +284,8 @@ sake::compat compat::broken_documents_are_refused_with_the_reason
 sake::compat compat::other_executables_are_not_targets
 sake::compat compat::profiles_survive_writing_and_reading
 sake::compat compat::the_command_applies_profiles_only_to_their_target
+sake::compcheck compcheck::any_working_host_matches_windows
+sake::compcheck compcheck::the_default_host_matches_windows
 sake::copies copies::a_partly_completed_write_copies_its_data_once
 sake::cp932 cp932::any_bytes_decode_and_strict_agrees_when_it_succeeds
 sake::cp932 cp932::decoding_agrees_with_whatwg_except_for_the_replacement
@@ -296,6 +300,8 @@ sake::crt crt::any_working_host_matches_windows
 sake::crt crt::the_default_host_matches_windows
 sake::crtstart crtstart::any_working_host_matches_windows
 sake::crtstart crtstart::the_default_host_matches_windows
+sake::ctype ctype::any_working_host_matches_windows
+sake::ctype ctype::the_default_host_matches_windows
 sake::cursor cursor::any_working_host_matches_windows
 sake::cursor cursor::the_default_host_matches_windows
 sake::ddraw ddraw::fills_change_only_the_rectangle
@@ -465,6 +471,8 @@ sake::process process::any_working_host_matches_windows
 sake::process process::names_take_only_plain_file_names
 sake::process process::the_command_line_quotes_the_path_and_appends_the_arguments
 sake::process process::the_default_host_matches_windows
+sake::procid procid::any_working_host_matches_windows
+sake::procid procid::the_default_host_matches_windows
 sake::profile profile::a_profiled_run_matches_the_plain_run_and_names_its_frames
 sake::profile profile::a_profiled_run_records_gauges_and_sound_starvation
 sake::profile profile::a_profiled_translated_run_names_the_translation_phases
@@ -559,11 +567,14 @@ sake::translated translated::the_atof_scenario_translated_matches_windows
 sake::translated translated::the_audio_scenario_translated_matches_windows
 sake::translated translated::the_calendar_scenario_translated_matches_windows
 sake::translated translated::the_capture_scenario_translated_matches_windows
+sake::translated translated::the_casemap_scenario_translated_matches_windows
 sake::translated translated::the_clock_scenario_translated_matches_windows
+sake::translated translated::the_compcheck_scenario_translated_matches_windows
 sake::translated translated::the_compute_scenario_translated_matches_windows
 sake::translated translated::the_critical_section_scenario_translated_matches_windows
 sake::translated translated::the_crt_scenario_translated_matches_windows
 sake::translated translated::the_crtstart_scenario_translated_matches_windows
+sake::translated translated::the_ctype_scenario_translated_matches_windows
 sake::translated translated::the_cursor_scenario_translated_matches_windows
 sake::translated translated::the_ddraw_scenario_translated_matches_windows
 sake::translated translated::the_devcaps_scenario_translated_matches_windows
@@ -604,6 +615,7 @@ sake::translated translated::the_owndc_scenario_translated_matches_windows
 sake::translated translated::the_palette_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
+sake::translated translated::the_procid_scenario_translated_matches_windows
 sake::translated translated::the_registry_scenario_translated_matches_windows
 sake::translated translated::the_screen_scenario_translated_matches_windows
 sake::translated translated::the_sdlwindow_scenario_translated_matches_windows

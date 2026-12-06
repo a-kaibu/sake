@@ -10,12 +10,15 @@
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) も、Windows 実機の出力 guest/cp932.golden から作る
 //! (build/cp932.rs)。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
 //! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden・guest/palette.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。
+//! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
 
 #[path = "build/cp932.rs"]
 mod cp932;
+#[path = "build/ctype.rs"]
+mod ctype;
 #[path = "build/indexed.rs"]
 mod indexed;
 
@@ -54,7 +57,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let icons = guest.join("icons.golden");
     let table = indexed::system_icons(&fs::read_to_string(&icons)?).map_err(|error| format!("{}: {error}", icons.display()))?;
     fs::write(out.join("icons_table.rs"), table)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), palette.clone(), stock.clone(), icons.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let ctype = guest.join("ctype.golden");
+    let casemap = guest.join("casemap.golden");
+    let table = ctype::generate(&fs::read_to_string(&ctype)?, &fs::read_to_string(&casemap)?).map_err(|error| format!("{}: {error}", ctype.display()))?;
+    fs::write(out.join("ctype_table.rs"), table)?;
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();
@@ -96,6 +103,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", palette.display());
     println!("cargo:rerun-if-changed={}", stock.display());
     println!("cargo:rerun-if-changed={}", icons.display());
+    println!("cargo:rerun-if-changed={}", ctype.display());
+    println!("cargo:rerun-if-changed={}", casemap.display());
     println!("cargo:rerun-if-changed={}", manifest.join("build").display());
     println!("cargo:rerun-if-changed={}", guest.join("crt").display());
     println!("cargo:rerun-if-changed={}", guest.join("kernel32.def").display());

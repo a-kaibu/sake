@@ -982,6 +982,38 @@ unsupported = []
 verified = ["audio.golden: (function.call の main で、通知の手続きのスレッドと比べる)"]
 
 [[api]]
+module = "kernel32"
+name = "GetCurrentProcessId"
+args = 0
+contract = "ゲストに見せるプロセス ID (0 でない 4 の倍数で、いつも同じ。スレッドの ID と違う。最後のエラーは変えない)。"
+unsupported = []
+verified = ["procid.golden: id.nonzero, id.align, id.again, id.thread"]
+
+[[api]]
+module = "kernel32"
+name = "GetCurrentProcess"
+args = 0
+contract = "現在のプロセスの疑似ハンドル 0xFFFFFFFF (最後のエラーは変えない)。"
+unsupported = []
+verified = ["procid.golden: handle, handle.again"]
+
+[[api]]
+module = "kernel32"
+name = "GetStringTypeW"
+args = 4
+contract = "CT_CTYPE1・CT_CTYPE2・CT_CTYPE3 (1・2・4) の、列の単位ごとの種類の値を書いて TRUE (Windows 実機で測った 0000..FFFF の表。サロゲートも一単位ずつ。長さ -1・-2 は終わりの 0 まで、0 の値も書く。最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・列と同じ出力先は FALSE と ERROR_INVALID_PARAMETER、測った誤った種類 (0・3・5・6・7・8・0x10) は FALSE と ERROR_INVALID_FLAGS (何も書かない)。"
+unsupported = ["測っていない種類", "測っていない誤りの組", "-2 より小さい入力の長さ", "読めない・書けないメモリ", "一部だけ重なる入れ物"]
+verified = ["ctype.golden: gst.probe, gst.probe.value, gst.minus1, gst.minus1.types, gst.zero, gst.minus2, gst.minus2.types, gst.null_text, gst.null_types, gst.type.00, gst.type.03, gst.type.10, gst.same, gst.same.types, c1.0000-0008, c2.0000-0008, c3.0000-0008"]
+
+[[api]]
+module = "kernel32"
+name = "LCMapStringW"
+args = 6
+contract = "LCMAP_LOWERCASE・LCMAP_UPPERCASE で、列の単位ごとに Windows 実機で測った写し (0000..FFFF の表。ロケール 0・0x400・0x409・0x411・0x800 で同じ) をして、入れ物の長さ 0 なら要る数を、他は書いた数を返す (長さ -1・-2 は終わりの 0 まで、0 も含む。最後のエラーは変えない。列と同じ入れ物にも書ける)。入れ物が足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。NULL の列・長さ 0・負の入れ物の長さ・NULL の入れ物・測った誤ったロケール (0x12345) は 0 と ERROR_INVALID_PARAMETER、測った誤ったフラグ (0・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
+unsupported = ["測っていないフラグ", "測っていないロケール", "測っていない誤りの組", "大きさを問わない 0 の入れ物", "-2 より小さい入力の長さ", "読めない・書けないメモリ", "4 GiB を超える列", "一部だけ重なる入れ物"]
+verified = ["casemap.golden: lcm.probe, lcm.size, lcm.size_minus1, lcm.minus1, lcm.minus1.dest, lcm.short, lcm.short.dest, lcm.short_minus1, lcm.zero, lcm.minus2, lcm.minus2.dest, lcm.null_text, lcm.null_dest, lcm.negative_dest, lcm.flags.00000000, lcm.flags.80000000, lcm.mixed.00000100, lcm.bad_locale, lcm.bad_locale_size, lcm.same, lcm.same.dest, lower.0041, upper.0061"]
+
+[[api]]
 module = "winmm"
 name = "waveOutGetNumDevs"
 args = 0
@@ -1719,7 +1751,7 @@ verified = ["cp932.golden: single.00, single.80, single.a0, single.f0, single.lo
 module = "kernel32"
 name = "WideCharToMultiByte"
 args = 8
-contract = "コードページ 932 だけを変換する。UTF-16 を一単位ずつ (サロゲートの組も一つずつ) 実機の表で変換し、表に無い文字は既定の文字 (lpDefaultChar の最初のバイト、NULL なら '?') にする。フラグ無しと WC_DEFAULTCHAR は似た文字に置き換え (例 U+00E9 → 'e')、WC_NO_BEST_FIT_CHARS は置き換えない。lpUsedDefaultChar には、書いた (大きさを問うなら数えた) 文字に既定の文字があったかを書く (足りずに書かなかった文字は数えない)。長さ -1 は終わりの 0 まで。出力の長さ 0 は要るバイト数を返す。足りない入れ物は入る文字まで書いて (2 バイトの文字を分けない) 0 と ERROR_INSUFFICIENT_BUFFER。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。実機で測った誤ったフラグ (0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
+contract = "コードページ 932 だけを変換する。UTF-16 を一単位ずつ (サロゲートの組も一つずつ) 実機の表で変換し、表に無い文字は既定の文字 (lpDefaultChar の最初のバイト、NULL なら '?') にする。フラグ無しと WC_DEFAULTCHAR は似た文字に置き換え (例 U+00E9 → 'e')、WC_NO_BEST_FIT_CHARS は置き換えない。lpUsedDefaultChar には、書いた (大きさを問うなら数えた) 文字に既定の文字があったかを書く (足りずに書かなかった文字は数えない)。長さ -1 は終わりの 0 まで。出力の長さ 0 は要るバイト数を返す。足りない入れ物は入る文字まで書いて (2 バイトの文字を分けない) 0 と ERROR_INSUFFICIENT_BUFFER。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。WC_COMPOSITECHECK (0x200・0x220 の WC_SEPCHARS 付き・0x600 の WC_NO_BEST_FIT_CHARS 付き) は、前に文字のある結合する記号 (CT_CTYPE3 が C3_NONSPACING で C3_ALPHA でない単位) の無い列ではフラグ無しと同じ (合成済みの文字 U+00E9 なども同じ)。実機で測った誤ったフラグ (0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x2A0・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
 unsupported = [
     "CP_OEMCP・CP_MACCP",
     "実機で測っていないコードページ",
@@ -1730,8 +1762,9 @@ unsupported = [
     "入力と出力の入れ物が重なる",
     "先頭のバイトで始まる既定の文字",
     "4 GiB を超える変換",
+    "WC_COMPOSITECHECK で前に文字のある結合する記号を含む列",
 ]
-verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc.short, api.wc.odd, api.wc.odd_default, api.wc.odd_no_best_fit, api.wc.surrogate_pair, api.wc.zero_length, api.wc.null_wide, api.wc.bad_flags, api.wc.bad_code_page, api.wc.null_out, api.wc.flags_and_page, api.wc.flags_and_zero, api.wc.size_used, api.wc.short_used, api.wc.short_before_default, api.wc.short_at_default, api.wc.default_long, api.wc.surrogate_size, api.wc.flags.00000200, api.wc.flags.00000400"]
+verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc.short, api.wc.odd, api.wc.odd_default, api.wc.odd_no_best_fit, api.wc.surrogate_pair, api.wc.zero_length, api.wc.null_wide, api.wc.bad_flags, api.wc.bad_code_page, api.wc.null_out, api.wc.flags_and_page, api.wc.flags_and_zero, api.wc.size_used, api.wc.short_used, api.wc.short_before_default, api.wc.short_at_default, api.wc.default_long, api.wc.surrogate_size, api.wc.flags.00000200, api.wc.flags.00000400", "compcheck.golden: flags.200, flags.220, flags.2a0, nonspacing.0300"]
 
 [[api]]
 module = "kernel32"

@@ -479,6 +479,30 @@ mod translated {
         matches_golden(sake_testkit::MULDIV, sake_testkit::MULDIV_EXIT, sake_testkit::MULDIV_GOLDEN, CodePage::Western);
     }
 
+    /// 大文字・小文字の写し (1252 の設定)
+    #[test]
+    fn the_casemap_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::CASEMAP, sake_testkit::CASEMAP_EXIT, sake_testkit::CASEMAP_GOLDEN, CodePage::Western);
+    }
+
+    /// 文字の種類 (1252 の設定)
+    #[test]
+    fn the_ctype_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::CTYPE, sake_testkit::CTYPE_EXIT, sake_testkit::CTYPE_GOLDEN, CodePage::Western);
+    }
+
+    /// WideCharToMultiByte(932) の WC_COMPOSITECHECK (1252 の設定)
+    #[test]
+    fn the_compcheck_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::COMPCHECK, sake_testkit::COMPCHECK_EXIT, sake_testkit::COMPCHECK_GOLDEN, CodePage::Western);
+    }
+
+    /// プロセスの ID と擬似ハンドル (1252 の設定)
+    #[test]
+    fn the_procid_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::PROCID, sake_testkit::PROCID_EXIT, sake_testkit::PROCID_GOLDEN, CodePage::Western);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {

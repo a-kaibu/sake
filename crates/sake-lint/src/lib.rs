@@ -29,6 +29,7 @@ mod alias;
 mod reuse;
 mod divisions;
 mod heaps;
+mod wcflags;
 mod ready;
 mod rewrites;
 mod deadlines;

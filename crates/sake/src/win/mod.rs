@@ -13,6 +13,7 @@ mod close;
 pub mod com;
 mod console;
 mod crt;
+mod ctype;
 mod dynamic;
 pub mod ddraw;
 mod env;
