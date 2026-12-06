@@ -29,6 +29,7 @@ mod alias;
 mod reuse;
 mod divisions;
 mod heaps;
+mod accel;
 mod curdir;
 mod mutexes;
 mod wcflags;

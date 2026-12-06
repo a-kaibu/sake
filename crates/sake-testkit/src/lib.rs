@@ -905,7 +905,7 @@ pub const WINDIR_GOLDEN: &[u8] = include_bytes!("../../../guest/windir.golden");
 /// `guest/windir.c` の終了コード。
 pub const WINDIR_EXIT: u32 = 42;
 
-/// 資源のアクセラレータの表 (LoadAcceleratorsA・CopyAcceleratorTableA・DestroyAcceleratorTable) を確かめるゲスト (`guest/accel.c`)。
+/// 資源のアクセラレータの表 (LoadAcceleratorsA・CopyAcceleratorTableA) を確かめるゲスト (`guest/accel.c`)。
 pub const ACCEL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/accel.exe"));
 /// `guest/accel.c` を Windows 実機で動かしたときの標準出力。
 pub const ACCEL_GOLDEN: &[u8] = include_bytes!("../../../guest/accel.golden");

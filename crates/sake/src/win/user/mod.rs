@@ -25,6 +25,7 @@ pub(crate) mod display;
 pub(crate) mod cursor;
 pub(crate) mod icons;
 pub(crate) mod rescursor;
+pub(crate) mod accel;
 pub(crate) mod spi;
 pub(crate) mod monitors;
 pub(crate) mod atoms;
@@ -439,6 +440,8 @@ pub struct User {
     pub placing: BTreeMap<Hwnd, Rect>,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
     pub cursors: cursor::Cursors,
+    /// 資源から読んだアクセラレータの表。
+    pub accels: accel::Accels,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,

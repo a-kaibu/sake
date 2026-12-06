@@ -86,4 +86,3 @@ OemToCharBuffA@12
 CharToOemBuffA@12
 LoadAcceleratorsA@8
 CopyAcceleratorTableA@12
-DestroyAcceleratorTable@4

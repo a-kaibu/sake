@@ -40,7 +40,7 @@ const PALETTE_LEN: usize = 8;
 const IMAGE_LIMIT: u32 = 0x400;
 
 /// 名前の引数の読み方。
-enum Name {
+pub(super) enum Name {
     /// 資源の名前か番号。
     Key(Key),
     /// 名前を読めなかったときの access violation の答え。
@@ -53,7 +53,7 @@ enum Name {
 /// - 後: HIWORD が 0 なら番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
-fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Name, End> {
+pub(super) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Name, End> {
     let text = match super::api::name(win, env, at, api, name)? {
         Ok(Ok(text)) => text,
         Ok(Err(id)) => return Ok(Name::Key(Key::Id(id))),
@@ -71,7 +71,7 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: 
 /// - 前: なし
 /// - 拒む: 資源のディレクトリの無いモジュールか、複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
-fn single(win: &Windows, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
+pub(super) fn single(win: &Windows, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
     let Some(Some(resources)) = win.resources_of(module) else {
         return Err(unsupported(api, "資源のディレクトリの無いモジュール"));
     };

@@ -2900,3 +2900,19 @@ args = 3
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を CharToOemA と同じ表で写して TRUE。長さ 0 は何も書かずに TRUE。最後のエラーは変えない。"
 unsupported = ["実機で測っていない NULL の元か先", "読めない・書けないメモリ", "元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: charbuff.0, charbuff.3"]
+
+[[api]]
+module = "user32"
+name = "LoadAcceleratorsA"
+args = 2
+contract = "モジュールが NULL なら実行ファイル。資源のアクセラレータの表を名前 (大文字と小文字を区別しない) か番号で引き、(モジュール, 名前) ごとに一つの共有のハンドルを返す (何度読んでも同じ)。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
+unsupported = ["ASCII でないか # で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎるアクセラレータの表の資源", "読めないアクセラレータの表の資源", "尽きたアクセラレータの表のハンドル"]
+verified = ["accel.golden: load.named, load.named.again, load.lower, load.null_module, load.id, load.missing, load.missing_id"]
+
+[[api]]
+module = "user32"
+name = "CopyAcceleratorTableA"
+args = 3
+contract = "入れ物が NULL (数 0) なら行の数を返す。他は min(数, 行の数) の行を ACCEL (fVirt は表の終わりの印 0x80 を除く。fVirt の後の詰め物は書かない) で書いてその数を返す。最後のエラーは変えない。"
+unsupported = ["読み込んだアクセラレータの表でないハンドル", "行の数", "NULL の入れ物と 0 でない数", "入れ物と 0 以下の数", "書けない入れ物"]
+verified = ["accel.golden: named.query.count, named.all.count, named.all.row, named.two.count, named.two.row, id.all.count, id.all.row"]
