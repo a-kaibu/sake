@@ -796,3 +796,15 @@ pub const MULDIV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/muldiv.exe")
 pub const MULDIV_GOLDEN: &[u8] = include_bytes!("../../../guest/muldiv.golden");
 /// `guest/muldiv.c` の終了コード。
 pub const MULDIV_EXIT: u32 = 42;
+/// アトムと窓のプロパティのゲスト (`guest/atoms.c`)。
+pub const ATOMS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/atoms.exe"));
+/// `guest/atoms.c` を Windows 実機で動かしたときの標準出力。
+pub const ATOMS_GOLDEN: &[u8] = include_bytes!("../../../guest/atoms.golden");
+/// `guest/atoms.c` の終了コード。
+pub const ATOMS_EXIT: u32 = 42;
+/// SystemParametersInfoA のゲスト (`guest/spi.c`)。
+pub const SPI: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/spi.exe"));
+/// `guest/spi.c` を Windows 実機で動かしたときの標準出力。
+pub const SPI_GOLDEN: &[u8] = include_bytes!("../../../guest/spi.golden");
+/// `guest/spi.c` の終了コード。
+pub const SPI_EXIT: u32 = 42;

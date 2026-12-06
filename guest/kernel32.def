@@ -101,3 +101,7 @@ GetFullPathNameA@16
 RaiseException@16
 RtlUnwind@16
 MulDiv@12
+GlobalAddAtomA@4
+GlobalFindAtomA@4
+GlobalGetAtomNameA@12
+GlobalDeleteAtom@4
