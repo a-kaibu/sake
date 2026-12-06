@@ -1,0 +1,216 @@
+/*
+ * 書体の列挙 (gdi32 の EnumFontFamiliesExA)。NScripter はメニューの「フォント」に TrueType の書体を並べ、吉里吉里2 は
+ * 使える書体を確かめるために書体を数える。
+ *
+ * - 文字集合と名前の組ごとに、呼び戻しが受ける ENUMLOGFONTEXA (LOGFONTA の名前の前の欄と名前・全体の名前・
+ *   形の名前・文字集合の名前)、TEXTMETRICA の欄、TrueType なら NEWTEXTMETRICA の残りと FONTSIGNATURE、FontType、
+ *   lParam を書き、関数の答えを書く。
+ * - 呼び戻しが 0 を返すと止まるか、無い名前、0 でない dwFlags、メモリ DC と画面の DC の違い。
+ *
+ * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ */
+#include "out.h"
+#include "user.h"
+
+typedef unsigned char BYTE;
+typedef void *HDC;
+
+typedef struct {
+    LONG height;
+    LONG width;
+    LONG escapement;
+    LONG orientation;
+    LONG weight;
+    BYTE italic;
+    BYTE underline;
+    BYTE strike;
+    BYTE charset;
+    BYTE out_precision;
+    BYTE clip_precision;
+    BYTE quality;
+    BYTE pitch_family;
+    char face[32];
+} LOG_FONT;
+
+typedef struct {
+    LOG_FONT font;
+    char full[64];
+    char style[32];
+    char script[32];
+} ENUM_LOG_FONT_EX;
+
+typedef struct {
+    LONG height;
+    LONG ascent;
+    LONG descent;
+    LONG internal_leading;
+    LONG external_leading;
+    LONG ave_char_width;
+    LONG max_char_width;
+    LONG weight;
+    LONG overhang;
+    LONG digitize_x;
+    LONG digitize_y;
+    BYTE first;
+    BYTE last;
+    BYTE fallback;
+    BYTE brk;
+    BYTE italic;
+    BYTE underlined;
+    BYTE struck;
+    BYTE pitch_family;
+    BYTE charset;
+    DWORD flags;
+    UINT size_em;
+    UINT cell_height;
+    UINT avg_width;
+    DWORD usb[4];
+    DWORD csb[2];
+} NEW_TEXT_METRIC_EX;
+
+typedef int(CALLBACK *FONTENUMPROCA)(const ENUM_LOG_FONT_EX *, const NEW_TEXT_METRIC_EX *, DWORD, LPARAM);
+
+IMPORT int WINAPI EnumFontFamiliesExA(HANDLE dc, LOG_FONT *font, FONTENUMPROCA proc, LPARAM data, DWORD flags);
+IMPORT HANDLE WINAPI CreateCompatibleDC(HANDLE dc);
+IMPORT BOOL WINAPI DeleteDC(HANDLE dc);
+IMPORT HDC WINAPI GetDC(HWND hwnd);
+IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
+
+#define MARK 1234u
+#define TRUETYPE_FONTTYPE 4u
+
+static const char *label;
+static int calls;
+static int stop_after;
+static int quiet;
+static LPARAM expected;
+
+static void text(const char *name, const char *value, int room) {
+    char copy[65];
+    int i;
+    for (i = 0; i < room && value[i] != 0; i++) {
+        copy[i] = value[i];
+    }
+    copy[i] = 0;
+    put(" ");
+    put(name);
+    put("=\"");
+    put(copy);
+    put("\"");
+}
+
+static void word(DWORD value) {
+    put(",");
+    put_hex(value);
+}
+
+static int CALLBACK each(const ENUM_LOG_FONT_EX *font, const NEW_TEXT_METRIC_EX *metric, DWORD type, LPARAM data) {
+    const LOG_FONT *lf = &font->font;
+    int i;
+    calls++;
+    if (!quiet) {
+        put(label);
+        put(".font type=");
+        put_hex(type);
+        put(" data=");
+        put_hex(data == expected ? 1u : 0u);
+        text("face", lf->face, 32);
+        text("full", font->full, 64);
+        text("style", font->style, 32);
+        text("script", font->script, 32);
+        put(" lf=");
+        put_hex((DWORD)lf->height);
+        word((DWORD)lf->width);
+        word((DWORD)lf->escapement);
+        word((DWORD)lf->orientation);
+        word((DWORD)lf->weight);
+        word(lf->italic | (lf->underline << 8) | (lf->strike << 16) | ((DWORD)lf->charset << 24));
+        word(lf->out_precision | (lf->clip_precision << 8) | (lf->quality << 16) | ((DWORD)lf->pitch_family << 24));
+        put(" tm=");
+        put_hex((DWORD)metric->height);
+        word((DWORD)metric->ascent);
+        word((DWORD)metric->descent);
+        word((DWORD)metric->internal_leading);
+        word((DWORD)metric->external_leading);
+        word((DWORD)metric->ave_char_width);
+        word((DWORD)metric->max_char_width);
+        word((DWORD)metric->weight);
+        word((DWORD)metric->overhang);
+        word((DWORD)metric->digitize_x);
+        word((DWORD)metric->digitize_y);
+        word(metric->first | (metric->last << 8) | (metric->fallback << 16) | ((DWORD)metric->brk << 24));
+        word(metric->italic | (metric->underlined << 8) | (metric->struck << 16) | ((DWORD)metric->pitch_family << 24));
+        word(metric->charset);
+        if (type & TRUETYPE_FONTTYPE) {
+            put(" ntm=");
+            put_hex(metric->flags);
+            word(metric->size_em);
+            word(metric->cell_height);
+            word(metric->avg_width);
+            put(" sig=");
+            put_hex(metric->usb[0]);
+            for (i = 1; i < 4; i++) {
+                word(metric->usb[i]);
+            }
+            word(metric->csb[0]);
+            word(metric->csb[1]);
+        }
+        put("\r\n");
+    }
+    return calls == stop_after ? 0 : 1;
+}
+
+static void enumerate(const char *name, HANDLE dc, BYTE charset, const char *face, DWORD flags, int stop, int hush) {
+    LOG_FONT font;
+    BYTE *bytes = (BYTE *)&font;
+    int i;
+    int result;
+    for (i = 0; i < (int)sizeof font; i++) {
+        bytes[i] = 0;
+    }
+    font.charset = charset;
+    for (i = 0; face[i] != 0 && i < 31; i++) {
+        font.face[i] = face[i];
+    }
+    label = name;
+    calls = 0;
+    stop_after = stop;
+    quiet = hush;
+    expected = 0x5A5A1234;
+    SetLastError(MARK);
+    result = EnumFontFamiliesExA(dc, &font, each, expected, flags);
+    put(name);
+    put("=");
+    put_hex((DWORD)result);
+    put(" error=");
+    put_hex(GetLastError());
+    put(" calls=");
+    put_hex((DWORD)calls);
+    put("\r\n");
+}
+
+void entry(void) {
+    HANDLE memory;
+    HDC screen;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("fontenum: start\r\n");
+    memory = CreateCompatibleDC(NULL);
+    screen = GetDC(NULL);
+    enumerate("default", memory, 1, "", 0, -1, 0);
+    enumerate("shiftjis", memory, 128, "", 0, -1, 0);
+    enumerate("ansi", memory, 0, "", 0, -1, 0);
+    enumerate("arial", memory, 1, "Arial", 0, -1, 0);
+    enumerate("arial.ansi", memory, 0, "Arial", 0, -1, 0);
+    enumerate("system", memory, 1, "System", 0, -1, 0);
+    enumerate("upper", memory, 1, "ARIAL", 0, -1, 0);
+    enumerate("missing", memory, 1, "No Such Font", 0, -1, 0);
+    enumerate("stop.first", memory, 1, "", 0, 1, 1);
+    enumerate("stop.third", memory, 1, "", 0, 3, 1);
+    enumerate("flags", memory, 1, "Arial", 1, -1, 1);
+    enumerate("screen.default", screen, 1, "", 0, -1, 1);
+    enumerate("screen.arial", screen, 1, "Arial", 0, -1, 1);
+    ReleaseDC(NULL, screen);
+    DeleteDC(memory);
+    put("fontenum: exit\r\n");
+    ExitProcess(42);
+}

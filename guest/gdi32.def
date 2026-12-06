@@ -41,3 +41,4 @@ SetBrushOrgEx@16
 GetBrushOrgEx@8
 MoveToEx@16
 GetCurrentPositionEx@8
+EnumFontFamiliesExA@20

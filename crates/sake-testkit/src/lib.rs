@@ -1267,3 +1267,15 @@ pub const INSERTMENU: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/insertme
 pub const INSERTMENU_GOLDEN: &[u8] = include_bytes!("../../../guest/insertmenu.golden");
 /// `guest/insertmenu.c` の終了コード。
 pub const INSERTMENU_EXIT: u32 = 42;
+/// 書体の列挙のゲスト (`guest/fontenum.c`)。
+pub const FONTENUM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/fontenum.exe"));
+/// `guest/fontenum.c` を Windows 実機で動かしたときの標準出力。
+pub const FONTENUM_GOLDEN: &[u8] = include_bytes!("../../../guest/fontenum.golden");
+/// `guest/fontenum.c` の終了コード。
+pub const FONTENUM_EXIT: u32 = 42;
+/// DC に論理フォントを選ぶのゲスト (`guest/fontselect.c`)。
+pub const FONTSELECT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/fontselect.exe"));
+/// `guest/fontselect.c` を Windows 実機で動かしたときの標準出力。
+pub const FONTSELECT_GOLDEN: &[u8] = include_bytes!("../../../guest/fontselect.golden");
+/// `guest/fontselect.c` の終了コード。
+pub const FONTSELECT_EXIT: u32 = 42;

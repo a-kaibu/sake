@@ -676,4 +676,16 @@ mod translated_api {
     fn the_insertmenu_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::INSERTMENU, sake_testkit::INSERTMENU_EXIT, sake_testkit::INSERTMENU_GOLDEN, CodePage::Western);
     }
+
+    /// 書体の列挙 (1252 の設定)
+    #[test]
+    fn the_fontenum_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::FONTENUM, sake_testkit::FONTENUM_EXIT, sake_testkit::FONTENUM_GOLDEN, CodePage::Western);
+    }
+
+    /// DC に論理フォントを選ぶ (1252 の設定)
+    #[test]
+    fn the_fontselect_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::FONTSELECT, sake_testkit::FONTSELECT_EXIT, sake_testkit::FONTSELECT_GOLDEN, CodePage::Western);
+    }
 }
