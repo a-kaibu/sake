@@ -1,4 +1,5 @@
-//! プロファイラー (sake-meter) へ渡す互換層の情報: 境界の入口の枠、置いたイメージの範囲と名前。
+//! プロファイラー (sake-meter) へ渡す互換層の情報: 境界の入口の枠、置いたイメージの範囲と名前、
+//! API の引数の数、実装していない import、音の出力装置が止まった回数、スレッドの最後のエラー。
 
 use sake_meter::{Frame, Gate, Meter};
 
@@ -28,6 +29,72 @@ impl Windows {
             Some(GateTarget::Method(interface, slot)) => com::method(*interface, *slot),
         };
         spec.map_or(Frame::Gate(Gate::Unknown), |spec| Frame::Api { module: spec.module, name: spec.name })
+    }
+
+    /// 境界のアドレス `addr` が実装している関数か COM の方法なら、そのモジュールと名前と引数の数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 関数か COM の方法の入口でなければ `None`
+    /// - 後: その関数のモジュール・名前・引数の数 (stdcall で捨てる 4 バイトの数) @test(captured_calls_carry_arguments_and_results)
+    pub(crate) fn call_spec(&self, addr: u32) -> Option<(&'static str, &'static str, u8)> {
+        let offset = addr.wrapping_sub(GATE_FIRST);
+        if !offset.is_multiple_of(GATE_SLOT) {
+            return None;
+        }
+        let spec = match usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.gates.get(index))? {
+            GateTarget::Api(table, index) => api::get(*table, *index),
+            GateTarget::Method(interface, slot) => com::method(*interface, *slot),
+            GateTarget::ThreadReturn
+            | GateTarget::CallbackReturn
+            | GateTarget::WaveService
+            | GateTarget::TimerService
+            | GateTarget::Attach
+            | GateTarget::Missing { .. }
+            | GateTarget::ExceptionReturn
+            | GateTarget::NestedException
+            | GateTarget::NestedUnwind
+            | GateTarget::BottomHandler => None,
+        }?;
+        Some((spec.module, spec.name, spec.args))
+    }
+
+    /// 入口を作った、実装していない import (実行ファイルと DLL の import と、`GetProcAddress` が返した入口)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実装していない関数の入口のモジュールと名前を、入口を作った順に重複なく @test(missing_imports_are_listed_before_the_first_one_is_called)
+    pub(crate) fn missing_imports(&self) -> Vec<(String, String)> {
+        let mut found: Vec<(String, String)> = Vec::new();
+        for target in &self.gates {
+            if let GateTarget::Missing { module, symbol } = target
+                && !found.iter().any(|(m, s)| m == module && s == symbol)
+            {
+                found.push((module.clone(), symbol.clone()));
+            }
+        }
+        found
+    }
+
+    /// 開いている音の出力装置ごとの、止まった回数 (装置のハンドル、回数)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 開いている装置のハンドルと、その装置が鳴らすものを失って止まった回数 @test(the_device_counts_each_time_it_runs_dry)
+    pub(crate) fn sound_starved(&self) -> Vec<(u32, u64)> {
+        self.winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect()
+    }
+
+    /// スレッド `thread` の最後のエラーコード。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
+    /// - 後: スレッドの最後のエラーコード @test(captured_calls_carry_arguments_and_results)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 読むために借りるだけで、ゲストの状態は変えない
+    pub(crate) fn last_error_of(&self, env: &mut super::Env<'_>, thread: kome::ThreadId) -> Result<u32, crate::end::End> {
+        self.last_error(env, thread)
     }
 
     /// スレッド `thread` の開始関数。

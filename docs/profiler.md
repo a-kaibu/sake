@@ -1,47 +1,98 @@
 # プロファイラー (sake-prof)
 
-sake と kome の時間・ゲストの命令・確保を、枠 (段・Win32 API・kome の操作・ゲストの関数) の木に
-集めて記録し、表・畳んだ連なり・フレームグラフ・二つの記録の比較で読む。
+実際のゲームを遊んだときの性能と互換性を一つの記録で読む。sake と kome の時間・ゲストの命令・確保を
+枠 (段・参照実行・Win32 API・kome の操作・ゲストの関数) の木に集め、同じ記録に出来事の時系列 (画面・
+入力・音の止まり・資源の量・API の引数と戻り値・停止)、熱いブロック、翻訳の数、実装していない import を
+持つ。表・畳んだ連なり・フレームグラフ・一目で読む HTML のレポート・機械で読む要約・二つの記録の比較で読む。
 
 | 部分 | 場所 | 中身 |
 | --- | --- | --- |
-| 計測点の型と記録の形式 | `crates/sake-meter` | 枠 (`Frame`)、計測器 (`Meter`、計らない `Off`、集める `Recorder`)、記録 (`Profile`) |
-| 計測点 | `crates/sake/src/run.rs`・`run/metered.rs`・`run/io.rs`、`crates/sake-wasm/src/dispatch.rs`・`dispatch/stages.rs` | 実行統括と翻訳の段 |
+| 計測点の型と記録の形式 | `crates/sake-meter` | 枠 (`Frame`)、出来事 (`event::Event`・`Mark`)、ブロック (`jit::BlockRun`)、引数の型 (`capture`)、計測器 (`Meter`、計らない `Off`、集める `Recorder`)、記録 (`Profile`)、体感の指標 (`experience::Experience`) |
+| 計測点 | `crates/sake/src/run.rs`・`run/metered.rs`・`run/observe.rs`・`run/io.rs`、`crates/sake-wasm/src/dispatch.rs`・`dispatch/stages.rs` | 実行統括と翻訳の段、出来事、ブロックの返り方 |
 | ゲストの関数の標本 | `crates/sake/src/run/sample.rs` | スタックの戻り先から呼び出しの連なりを推定する |
-| ネイティブのコマンド | `crates/sake-prof` | `run` (wasmi か参照実行器で計測して実行)、`top`・`folded`・`flame`・`diff` |
-| V8 の記録 | `node/prof.mjs`、`crates/sake-node/src/exports.rs` (`sake_run_profiled`・`sake_profile`) | Node (V8) で計測して実行し、同じ形式で書く |
+| ネイティブのコマンド | `crates/sake-prof` | `run`・`replay`・`top`・`folded`・`flame`・`report`・`summary`・`diff`・`fetch` |
+| V8 の記録 | `node/prof.mjs`、`crates/sake-node/src/exports.rs` (`sake_capture`・`sake_run_profiled`・`sake_profile`) | Node (V8) で計測して実行し、同じ形式で書く |
 
-kome には手を入れない (依存を持たず `no_std` のまま)。kome の操作の枠は、sake の実行統括が kome を
-呼ぶ所に置く。API の処理の中で互換層が呼ぶ kome の操作は、その API の枠に含まれる。
+kome には手を入れない (依存を持たず `no_std` のまま)。kome の操作の枠と資源の数 (`Kernel::census`) は、
+sake の実行統括が kome を呼ぶ所で取る。
+
+計測しない実行の費用は 0。実行器の定数 `Executor::METERED` が偽 (`Reference`・`Translator`) なら、観測の
+関数 (`run/observe.rs`) は最初の文で戻り、出来事を作らない (定数なので最適化で消える)。lint
+`meter-frames` が全ての観測の関数の最初の文を確かめる。
 
 ## 使い方
 
 ```sh
 cargo build --release -p sake-prof
-target/release/sake-prof run game.exe -o game.sakeprof            # 計測して実行 (既定は最適化の段まで上げる翻訳を wasmi で)
-target/release/sake-prof top game.sakeprof                         # 自分だけの時間の大きい順
-target/release/sake-prof top game.sakeprof --by steps --kind ゲスト # ゲストの関数ごとの命令の数
-target/release/sake-prof flame game.sakeprof -o game.html          # フレームグラフ (一つの HTML、外の資源を読まない)
-target/release/sake-prof folded game.sakeprof > game.folded        # 他のフレームグラフの道具へ
-target/release/sake-prof diff before.sakeprof after.sakeprof       # 何が動いたか
+P=target/release/sake-prof
+$P fetch 体験版の名前 --list                       # VN Mirror Archive の目録から探す
+$P fetch 973a889120be                               # SHA-256 の頭で一つに絞って落とし、確かめて展開 (場所と実行ファイルを出す)
+$P run game.exe -o game.sakeprof --codepage 932 --args 'kernel32!Create*,user32!*' --record game.trace
+$P report game.sakeprof                             # game.report.html (一目で読むレポート)
+$P summary game.sakeprof                            # `名前 値` の行 (性能のゲートが読む)
+$P top game.sakeprof --kind 参照実行                # 参照実行器へ落ちた理由ごとの時間
+$P replay game.exe game.trace -o after.sakeprof     # 同じ入力で計測し直す (コードを変えた後)
+$P diff game.sakeprof after.sakeprof                # 数の違いと枠ごとの違い
+$P flame game.sakeprof -o game.html                 # フレームグラフ
 
 cargo build -p sake-node --target wasm32-unknown-unknown --release
-node node/prof.mjs target/wasm32-unknown-unknown/release/sake_node.wasm game.exe <記憶域の根> -o v8.sakeprof --fresh-blocks
-target/release/sake-prof top v8.sakeprof
+node node/prof.mjs target/wasm32-unknown-unknown/release/sake_node.wasm game.exe <記憶域の根> -o v8.sakeprof --fresh-blocks --args 'kernel32!*'
+$P report v8.sakeprof
 ```
 
 - `run` の選択肢: `--engine reference|baseline|optimizing`、`--every <命令の数>` (標本の間隔、既定 10000)、
-  `--no-guest` (標本を取らない)、`--root <C:\ にするディレクトリ>`、`--steps <上限>`。
-  ゲストの標準出力と終了コードは計測しない `sake run` と同じ。終わると上位 25 行を標準エラーへ書く。
-- `--by` は `time` (既定)・`steps`・`bytes`・`allocs`・`calls`。`--kind` は `段`・`API`・`kome`・`ゲスト`・`入口`。
-- 新しいゲームの読み込みの費用を V8 で測るときは `--fresh-blocks` を付ける。V8 は同じプロセスの中で同じ
-  バイト列の module の機械語を使い回す (docs/measurements.md「V8 の初回呼び出しと同じバイト列の使い回し」)。
+  `--no-guest` (標本を取らない)、`--args <型,…>` (`モジュール!名前`、`*` は何にでも合う。大小を区別しない)、
+  `--args-limit <回数>` (一つの API ごと、既定 16)、`--root <C:\ にするディレクトリ>`、`--steps <上限>`、
+  `--codepage 932|1252`、`--bench` (ベンチの台本に答える。台本の終わりは終了コード 0)、`--record <sake の記録>`
+  (ホストとのやり取りを sake-trace に書く)。ゲストの標準出力と終了コードは計測しない `sake run` と同じ。
+- `replay` は sake の記録を再生しながら計測する。記録は実行器を照らすので、記録したときと同じ `--engine` で。
+  記録と違う実行になれば終了コード 3。
+- `--by` は `time` (既定)・`steps`・`bytes`・`allocs`・`calls`。`--kind` は `段`・`API`・`kome`・`ゲスト`・`入口`・`参照実行`。
+- 新しいゲームの読み込みの費用を V8 で測るときは `--fresh-blocks` を付ける (docs/measurements.md
+  「V8 の初回呼び出しと同じバイト列の使い回し」)。
+
+## 体験版を取る (`fetch`)
+
+目録 <https://a-kaibu.github.io/mirror/manifest.json> (約 500 MB) を curl で読みながら、落とせるファイル
+(動画を除く) だけを作品名・ブランド名と合わせた索引 `index.tsv` にして置き場に残す (`--refresh` で取り直す)。
+語が 8 字以上の 16 進なら SHA-256 の頭で、他は作品名・ブランド名・ファイル名で探す。一つに絞れたら落とし
+(続きから取る)、SHA-256 と大きさを目録と照らしてから `files/` に置き、`games/<sha256>/` に展開する。ZIP は
+`unzip -O CP932`、LZH・RAR・7z・CAB・EXE・分けた書庫は `7z` (`7zz`・`7za`)。置き場は `--cache`、無ければ
+`SAKE_MIRROR_CACHE`、`XDG_CACHE_HOME/sake-mirror`、`HOME/.cache/sake-mirror`。
+
+## レポート (`report`)
+
+一つの HTML (外の資源を読まない)。
+
+| 節 | 中身 |
+| --- | --- |
+| 概要 | 終わり方、全体の時間と命令、見せた画面の数、フレームの間隔・入力から表示まで・音が止まってから次に鳴るまで (中央 / 95% / 最大、仮想の時刻と実時間)、応えなかった入力、資源の最大と増え |
+| 止まった所 | 停止の理由と、止まった所の呼び出しの連なり (境界の入口で止まったなら、その呼び出し元から) |
+| 実装していない import | 互換層に無い関数の全て (最初に呼ばれた一つだけでなく)。呼ばれて止めたものを先に |
+| 時系列 | 画面・押す入力・音の止まり・停止の印の列と、フレームの間隔と変わった資源の量の小さな図 (指すと値) |
+| 段の内訳・API・記録した呼び出し | 段・参照実行・kome・入口の自分の時間と回数と一回の平均、API の時間と回数、`--args` の呼び出しの引数・EAX・最後のエラー |
+| ゲスト | イメージごと・関数ごとの命令と時間、熱いブロック (段・回数・一回の命令・返った理由の内訳) |
+| 翻訳の数・フレームグラフ | `jit.*`・`fallback.*`・`run.*` の数と、フレームグラフ |
+
+## 体感の指標 (`sake_meter::experience::Experience::of`)
+
+性能のゲートと `summary` が使う。時間はナノ秒。
+
+| 値 | 意味 |
+| --- | --- |
+| `frames` | 見せた画面の数 |
+| `frame_gap` (`_wall`) | 続く画面の間隔の分布 (仮想の時刻 / 実時間) |
+| `input_to_frame` (`_wall`) | 画面を変えうる入力 (押す・離す・ホイール・キー) から次の画面までの分布 |
+| `unanswered` | 次の画面が無かった入力の数 |
+| `sound_starved`・`sound_gap` | 音の装置が空になった回数と、そこから同じ流れが次に鳴るまでの分布 |
+| `peak`・`growth` | 資源の量 (ハンドル・スレッド・kome の物・時計・I/O・backing・ゲストのメモリ・翻訳・無効化・翻訳した命令・参照実行の命令・音の止まり) の最大と、最初からの増え |
 
 ## 枠
 
 | 印 | 例 | 意味 |
 | --- | --- | --- |
-| `[段]` | 起動・実行・サービス・例外・待ち・入力・出力・I/Oの終端・後始末・Effectの処理・参照実行器・翻訳(baseline)・持ち上げ(SSA)・簡約・重複ロードの削減・生成(最適化の段)・読み込み(instantiate)・初回呼び出し・つなぎ・置き場を空にする・標本 | 実行統括と翻訳の段 (`sake_meter::Phase`) |
+| `[段]` | 起動・実行・サービス・例外・待ち・入力・出力・I/Oの終端・後始末・Effectの処理・翻訳(baseline)・持ち上げ(SSA)・簡約・重複ロードの削減・生成(最適化の段)・読み込み(instantiate)・初回呼び出し・つなぎ・置き場を空にする・標本 | 実行統括と翻訳の段 (`sake_meter::Phase`) |
+| `[参照実行]` | 冷たい入口・入口から訳せない・ブロックの途中の命令・周の入口への戻り | 参照実行器へ落ちた理由 (`sake_meter::Fallback`) |
 | `[API]` | `kernel32!WriteFile` | 互換層が処理した API と COM の方法 |
 | `[入口]` | スレッドの復帰・呼び出しの復帰・音の通知・マルチメディアの時計・DLLの初期化・実装していない関数 | API でない境界の入口 |
 | `[kome]` | grant・relinquish・advance・poll_effect・complete・publish_io・release_io | 実行統括が呼ぶ kome の操作 |
@@ -67,13 +118,20 @@ target/release/sake-prof top v8.sakeprof
 ## 記録の形式
 
 ```
-sake-prof 1
-meta unbalanced=<閉じ忘れ> clock_reads=<時計を読んだ回数> read_cost_ns=<一回の費用の見積もり> sampling=<間隔|none>
+sake-prof 2
+meta unbalanced=<閉じ忘れ> clock_reads=<時計を読んだ回数> read_cost_ns=<一回の費用の見積もり> sampling=<間隔|none> dropped=<捨てた出来事>
 row <自分の ns> <入った回数> <ゲストの命令> <自分の確保バイト> <自分の確保回数>\t<枠>;<枠>;…
+block <入口> <段 b|o> <呼び出し> <命令> <返った理由ごとの回数を , で 6 つ>\t<イメージの中の位置>
+stat <名前> <値>
+missing <呼ばれた 0|1>\t<モジュール>\t<関数>
+event <実時間 ns> <仮想の時刻 ns> <種類> …
 ```
 
 - 行は木の節 (根からの枠の名前の連なり)。値は内側の枠を除いた自分の分。全ての行の命令の和は、
   実行した命令の数に等しい。
+- `event` の種類は `frame`・`input`・`sound-open`・`sound`・`starved`・`gauges` (`名前=値` を全て)・`call`
+  (`call <API> <EAX|-> <最後のエラー|?|-> <引数|->\t<呼び出し元>`。`-` はまだ戻っていない)・`stop`
+  (`stop <EIP>\t<理由>\t<連なり;…>`)。出来事は既定で 2^20 個まで持ち、超えた分は `dropped` に数える。
 - `read_cost_ns` は記録を作るときに時計を 64 回読んで見積もる。`top` の注意の行に、計測そのものの費用の
   見積もり (時計を読んだ回数 × 一回の費用) と全体に対する割合を出す。
 
@@ -85,8 +143,10 @@ docs/exceptions.toml に載せる)、枠ごとの確保のバイト数と回数�
 
 ## 約束 (lint)
 
-- `meter-frames`: 製品のコードは、関数の中で入った枠を同じ関数の中で同じ数だけ閉じる。`Phase::ALL` の段は
-  全てどこかで計る。
+- `meter-frames`: 製品のコードは、関数の中で入った枠を同じ関数の中で同じ数だけ閉じる。`Phase`・`Gauge`・
+  `InputKind`・`Fallback`・`BlockExit` の `ALL` は全てどこかで使う。`run/observe.rs` の self を取る関数は
+  最初の文が `if !X::METERED`。計測器へ出来事・引数・実装していない import・数を渡す呼び出しは sake では
+  `run/observe.rs` にだけ書く。
 - `contracts`: `&mut dyn Meter` のような範囲の外の trait の object の上のメソッドは、その引数を変えうると読む。
-- 実行器 (`Executor`) は計測器を持つか (`meter`) を必ず答える (既定の実装を持たない。新しい実行器が
-  計測器を落とすとコンパイルできない)。
+- 実行器 (`Executor`) は計測器を持つか (`meter`)、計測するか (`METERED`)、翻訳の数 (`counts`) を必ず答える
+  (既定の実装を持たない。新しい実行器が計測器を落とすとコンパイルできない)。

@@ -56,6 +56,8 @@ mod vmfail {
     }
 
     impl Executor for CappedReference {
+        const METERED: bool = false;
+
         type Region = Capped;
 
         fn begin(&mut self) {
@@ -75,6 +77,10 @@ mod vmfail {
         }
 
         fn meter(&mut self) -> Option<&mut dyn Meter> {
+            None
+        }
+
+        fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
             None
         }
 

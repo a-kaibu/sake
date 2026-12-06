@@ -4,7 +4,10 @@
 //! | --- | --- |
 //! | (ここ) | 枠の種類 ([`Frame`])、計測器の約束 ([`Meter`])、何もしない計測器 ([`Off`]) |
 //! | [`recorder`] | 枠の入れ子を木に集める記録器 (時間・入った回数・ゲストの命令・確保) |
-//! | [`profile`] | 集めた木の書き出しと読み込み (`sake-prof 1` の形式) |
+//! | [`profile`] | 集めた記録の書き出しと読み込み (`sake-prof 2` の形式) |
+//! | [`event`] | 時系列の出来事 (画面・入力・音・資源の量・API の引数・停止) |
+//! | [`jit`] | 参照実行器へ落ちた理由と、翻訳したブロックの呼び出し |
+//! | [`experience`] | 時系列から計算する体感の指標 (フレームの間隔・入力から表示まで・音の途切れ・資源の山) |
 //!
 //! 計測点は、実行統括 (crates/sake/src/run.rs) と翻訳の統括 (sake-wasm の `dispatch`) が置く。
 //! 時計と確保の数えは使う側 (sake-prof のコマンド、sake-node) が [`recorder::Clock`] と
@@ -13,8 +16,15 @@
 //! 計測をしない実行は [`Off`] を渡す。[`Off`] は何も覚えないので、計測点は実行の結果を変えない
 //! (crates/sake/tests/profile.rs が、計測した実行と計測しない実行の結果が同じことを確かめる)。
 
+pub mod capture;
+pub mod event;
+pub mod experience;
+pub mod jit;
 pub mod profile;
 pub mod recorder;
+
+pub use event::{Event, Gauge, Gauges, InputKind, Returned};
+pub use jit::{BlockExit, BlockRun, Fallback, Tier};
 
 use core::num::NonZeroU64;
 
@@ -36,6 +46,8 @@ pub enum Frame {
     Kome(KomeOp),
     /// ゲストの関数 (標本を取った時のゲストの呼び出しの連なりの一段)。
     Guest(Guest),
+    /// 参照実行器で命令を実行する (落ちた理由ごと)。
+    Fallback(Fallback),
 }
 
 /// ランタイムの段。
@@ -63,8 +75,6 @@ pub enum Phase {
     Exception,
     /// 実行を終えた後の後始末と資源の確かめ。
     Finish,
-    /// 参照実行器で命令を実行する (冷たい入口、翻訳できない命令、周の入口への戻り)。
-    Interpret,
     /// baseline の段で翻訳する (切り出し・解読・Wasm の生成)。
     Translate,
     /// Guest SSA に持ち上げる。
@@ -138,7 +148,7 @@ pub enum Guest {
 
 impl Phase {
     /// 全ての段 (表示と試験が全てを並べるのに使う)。
-    pub const ALL: [Phase; 21] = [
+    pub const ALL: [Phase; 20] = [
         Phase::Start,
         Phase::Effects,
         Phase::Collect,
@@ -150,7 +160,6 @@ impl Phase {
         Phase::Service,
         Phase::Exception,
         Phase::Finish,
-        Phase::Interpret,
         Phase::Translate,
         Phase::Lift,
         Phase::Simplify,
@@ -181,7 +190,6 @@ impl Phase {
             Phase::Service => "サービス",
             Phase::Exception => "例外",
             Phase::Finish => "後始末",
-            Phase::Interpret => "参照実行器",
             Phase::Translate => "翻訳(baseline)",
             Phase::Lift => "持ち上げ(SSA)",
             Phase::Simplify => "簡約",
@@ -323,6 +331,46 @@ pub trait Meter {
     /// - 後: アドレスの名前を覚える (同じアドレスなら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
     /// - 変える: self
     fn symbol(&mut self, addr: u32, name: &str);
+
+    /// 仮想の時刻 `at_ns` (kome の時計、ナノ秒) に出来事 `event` があった。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 出来事を実時間とともに覚える (上限を超えた分は捨てて数える) @test(events_are_kept_in_order_with_both_clocks)
+    /// - 変える: self
+    fn event(&mut self, at_ns: u64, event: Event);
+
+    /// 翻訳したブロックを一回呼んだ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 入口と段ごとに、呼んだ回数・命令の数・返った理由の回数を足す @test(block_runs_are_summed_per_entry_and_tier)
+    /// - 変える: self
+    fn block(&mut self, run: BlockRun);
+
+    /// API `module!name` の呼び出しの引数と戻り値を記録するか (真を返したら、その呼び出しを一つ数える)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録する API に当たり、その API の記録した数が上限より少なければ真 (数を一つ増やす) @test(argument_capture_follows_patterns_and_limits)
+    /// - 変える: self
+    fn wants_args(&mut self, module: &str, name: &str) -> bool;
+
+    /// 実装していない import `module!symbol` がある (`called` なら、呼ばれて実行を止めた)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: import を覚える (同じものは一つにし、一度でも呼ばれたら呼ばれたとする) @test(missing_imports_are_kept_once)
+    /// - 変える: self
+    fn missing(&mut self, module: &str, symbol: &str, called: bool);
+
+    /// 実行全体の数 `key` が `value` だった (同じ名前は置き換える)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 名前 `key` の数を `value` にする @test(any_profile_is_read_back_as_written)
+    /// - 変える: self
+    fn stat(&mut self, key: &'static str, value: u64);
 }
 
 /// 何もしない計測器 (計測しない実行)。
@@ -345,6 +393,18 @@ impl Meter for Off {
     fn module(&mut self, _name: &str, _base: u32, _size: u32) {}
 
     fn symbol(&mut self, _addr: u32, _name: &str) {}
+
+    fn event(&mut self, _at_ns: u64, _event: Event) {}
+
+    fn block(&mut self, _run: BlockRun) {}
+
+    fn wants_args(&mut self, _module: &str, _name: &str) -> bool {
+        false
+    }
+
+    fn missing(&mut self, _module: &str, _symbol: &str, _called: bool) {}
+
+    fn stat(&mut self, _key: &'static str, _value: u64) {}
 }
 
 /// 借りた計測器も計測器である。
@@ -372,7 +432,29 @@ impl<M: Meter + ?Sized> Meter for &mut M {
     fn symbol(&mut self, addr: u32, name: &str) {
         (**self).symbol(addr, name);
     }
+
+    fn event(&mut self, at_ns: u64, event: Event) {
+        (**self).event(at_ns, event);
+    }
+
+    fn block(&mut self, run: BlockRun) {
+        (**self).block(run);
+    }
+
+    fn wants_args(&mut self, module: &str, name: &str) -> bool {
+        (**self).wants_args(module, name)
+    }
+
+    fn missing(&mut self, module: &str, symbol: &str, called: bool) {
+        (**self).missing(module, symbol, called);
+    }
+
+    fn stat(&mut self, key: &'static str, value: u64) {
+        (**self).stat(key, value);
+    }
 }
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_events;

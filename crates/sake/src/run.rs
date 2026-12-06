@@ -30,6 +30,7 @@ mod executor;
 mod flight;
 mod io;
 mod metered;
+mod observe;
 mod options;
 mod sample;
 
@@ -87,8 +88,8 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     returned_idle: bool,
     /// プロファイラーの標本が戻り先を探す、置いたイメージの基底と大きさ (数が変わったら読み直す)。
     images: Vec<(u32, u32)>,
-    /// 実行器が計測器を持つか (作ったときに一度だけ聞く。持たなければ枠の出入りは何もしない)。
-    metering: bool,
+    /// 時系列の計測の途中の状態 ([`Executor::METERED`] が偽なら使わない)。
+    observed: observe::Observed,
 }
 
 /// 出力の渡し方。
@@ -238,7 +239,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let mut executor = executor;
         executor.begin();
         let region = executor.region();
-        let metering = executor.meter().is_some();
         let instance = host.begin();
         let (mut kernel, keeper) = match Kernel::new(instance, options.limits) {
             Ok(made) => made,
@@ -266,7 +266,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             delivery,
             returned_idle: false,
             images: Vec::new(),
-            metering,
+            observed: observe::Observed::default(),
         };
         let open = runtime.enter(Frame::Phase(Phase::Start));
         let started = runtime.start(image, program);
@@ -290,6 +290,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let open = self.enter(Frame::Phase(Phase::Finish));
         win.release_host(&mut self.env());
         self.leave(open);
+        self.note_end(win, &end);
         if let Some(meter) = self.executor.meter() {
             win.name_images(meter);
         }
@@ -309,6 +310,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 self.host.cancel(*io, now);
             }
         }
+        self.note_outputs();
         self.flush();
         let outcome = Outcome { end, steps: self.steps, time: self.kernel.now(), peak_guest_bytes: self.backings.peak_bytes() };
         Stopped { outcome, outputs: self.held.into_iter().collect(), host: self.host }
@@ -462,6 +464,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         }
         loop {
             self.output();
+            self.note_progress(win, false);
             let open = self.enter(Frame::Phase(Phase::Effects));
             let drained = self.drain(win);
             self.leave(open);
@@ -578,9 +581,11 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         // 入力は次に時刻を進めてから渡す (渡す時刻と kome の時刻を揃える)。
         let now = self.kernel.now();
         while let Some(event) = self.host.input(now) {
+            self.note_input(&event);
             crate::win::user::input::inject(win, &mut self.env(), event)?;
         }
         while let Some((_, event)) = self.inputs.pop_front_if(|(at, _)| *at <= now) {
+            self.note_input(&event);
             crate::win::user::input::inject(win, &mut self.env(), event)?;
         }
         Ok(())
@@ -630,11 +635,15 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let service = self.enter(Frame::Phase(Phase::Service));
         // 入口の名前を引くのは計るときだけ (計らなければ枠に入らないので、名前は使わない)。
         let frame = match ran.exit {
-            Exit::Gate(addr) if self.metering => win.gate_frame(addr),
+            Exit::Gate(addr) if X::METERED => win.gate_frame(addr),
             Exit::Gate(_) => Frame::Gate(sake_meter::Gate::Unknown),
             Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => Frame::Phase(Phase::Exception),
         };
         let open = self.enter(frame);
+        let captured = match ran.exit {
+            Exit::Gate(addr) if X::METERED => self.call_begin(win, &cpu, addr),
+            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) => None,
+        };
         let mut env = self.env();
         let serviced = match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
@@ -643,12 +652,18 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 let violation = Violation { addr, access: crate::win::touch(access) };
                 win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, violation: Some(violation) })
             }
-            Exit::Trap(trap) => win.raise(&mut env, thread, exception(cpu.eip, trap)?),
+            Exit::Trap(trap) => exception(cpu.eip, trap).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
                 Err(End::Unsupported(Unsupported::Instruction { eip: unsupported.eip, bytes }))
             }
         };
+        if let Some(captured) = captured {
+            self.call_end(win, thread, captured);
+        }
+        if let Err(end) = &serviced {
+            self.note_stop(win, thread, &cpu, end);
+        }
         self.leave(open);
         self.leave(service);
         serviced.map(|()| steps)

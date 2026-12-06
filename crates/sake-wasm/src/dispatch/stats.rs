@@ -26,18 +26,35 @@ pub struct Stats {
     pub fallbacks: Fallbacks,
 }
 
-/// 参照実行器へ落ちた理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fallback {
-    /// まだ翻訳しない冷たい入口 ([`crate::emit::TargetProfile::translate_after`])。
-    Cold,
-    /// 入口から翻訳できない (最初の命令を訳せない、置き場に収まらない)。
-    Unplaced,
-    /// 翻訳したブロックが途中の命令を参照実行器に任せた (`Code::Interpret`)。
-    Inside,
-    /// ブロックが周の入口へ戻った (`Code::Short`)。
-    Short,
+impl Stats {
+    /// 名前を付けた数 (sake-bench の表の列とプロファイラーの記録の `stat` が同じ名前を使う)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 全ての欄と落ちた理由ごとの回数を、`jit.` か `fallback.` で始まる重ならない名前とともに @test(stats_are_named_once_each)
+    #[must_use]
+    pub const fn named(&self) -> [(&'static str, u64); 13] {
+        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, deduped, fallbacks } = *self;
+        [
+            ("jit.compiled", compiled),
+            ("jit.interpreted", interpreted),
+            ("jit.translated", translated),
+            ("jit.invalidated", invalidated),
+            ("jit.flushes", flushes),
+            ("jit.optimized", optimized),
+            ("jit.optimized_steps", optimized_steps),
+            ("jit.calls", calls),
+            ("jit.deduped", deduped),
+            ("fallback.cold", fallbacks.cold),
+            ("fallback.unplaced", fallbacks.unplaced),
+            ("fallback.inside", fallbacks.inside),
+            ("fallback.short", fallbacks.short),
+        ]
+    }
 }
+
+/// 参照実行器へ落ちた理由 (計測器の枠と同じ型)。
+pub use sake_meter::Fallback;
 
 /// 参照実行器へ落ちた回数の、理由ごとの内訳。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -28,7 +28,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 実行器が計測器を持てば今の枠の内側に `frame` を開いてその札、持たなければ深さ 0 の札 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
     pub(super) fn enter(&mut self, frame: Frame) -> Open {
-        if !self.metering {
+        if !X::METERED {
             return Open::at(0);
         }
         match self.executor.meter() {
@@ -44,7 +44,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 実行器が計測器を持てば `open` の枠を閉じる @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
     pub(super) fn leave(&mut self, open: Open) {
-        if !self.metering {
+        if !X::METERED {
             return;
         }
         if let Some(meter) = self.executor.meter() {
@@ -60,6 +60,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 変える: self.executor, self.held, self.host, self.outputs
     pub(super) fn output(&mut self) {
         let open = self.enter(Frame::Phase(Phase::Output));
+        self.note_outputs();
         self.flush();
         self.leave(open);
     }
@@ -119,7 +120,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 実行器が持つ計測器の標本の間隔 @test(any_sampling_interval_gives_the_same_run)
     /// - 変える: self.executor
     fn sampling(&mut self) -> Option<core::num::NonZeroU64> {
-        if !self.metering {
+        if !X::METERED {
             return None;
         }
         match self.executor.meter() {

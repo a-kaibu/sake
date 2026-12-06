@@ -3,12 +3,29 @@
 //! 木の節は「根からの枠の連なり」ごとに一つで、同じ連なりに何度入っても同じ節に足す。節ごとに、
 //! 含む時間 (内側の枠を含む)、入った回数、その節で実行したゲストの命令、含む確保の回数とバイト数を
 //! 持つ。書き出し ([`Recorder::finish`]) で、内側の枠を除いた分 (自分だけの分) にする。
+//!
+//! 枠の他に、時系列の出来事 (上限 [`MAX_EVENTS`] まで、超えた分は数だけ)、翻訳したブロックの入口と段
+//! ごとの呼び出し、実装していない import、実行全体の数を覚える。
 
 use core::num::NonZeroU64;
 use std::collections::BTreeMap;
 
-use crate::profile::{Meta, Names, Profile, Row};
+use crate::capture::Capture;
+use crate::event::{Event, Mark, Missing, Timed};
+use crate::jit::{BlockRun, Tier};
+use crate::profile::{BlockRow, Meta, Names, Profile, Row};
 use crate::{Frame, Meter, Open};
+
+/// 覚える出来事の上限 (超えた分は捨てて数える)。
+pub const MAX_EVENTS: usize = 1 << 20;
+
+/// 翻訳したブロックの入口と段ごとの数。
+#[derive(Clone, Copy, Debug, Default)]
+struct BlockStat {
+    calls: u64,
+    steps: u64,
+    exits: [u64; 6],
+}
 
 /// 記録器の時計 (単調に進む、ナノ秒)。
 pub trait Clock {
@@ -131,6 +148,13 @@ pub struct Recorder<C, A> {
     start_ns: u64,
     start: Allocated,
     names: Names,
+    capture: Capture,
+    events: Vec<(u64, u64, Event)>,
+    max_events: usize,
+    dropped: u64,
+    blocks: BTreeMap<(u32, Tier), BlockStat>,
+    missing: BTreeMap<(String, String), bool>,
+    stats: BTreeMap<&'static str, u64>,
 }
 
 /// 時計を読む時間を見積もるために読む回数。
@@ -153,7 +177,48 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
         let read_cost_ns = last.saturating_sub(first).checked_div(CALIBRATION_READS.saturating_sub(1)).unwrap_or(0);
         let start_ns = clock.now_ns();
         let start = allocs.totals();
-        Recorder { clock, allocs, nodes: vec![Node::new(None, ROOT)], stack: Vec::new(), sampling, unbalanced: 0, reads: 0, read_cost_ns, start_ns, start, names: Names::default() }
+        Recorder {
+            clock,
+            allocs,
+            nodes: vec![Node::new(None, ROOT)],
+            stack: Vec::new(),
+            sampling,
+            unbalanced: 0,
+            reads: 0,
+            read_cost_ns,
+            start_ns,
+            start,
+            names: Names::default(),
+            capture: Capture::none(),
+            events: Vec::new(),
+            max_events: MAX_EVENTS,
+            dropped: 0,
+            blocks: BTreeMap::new(),
+            missing: BTreeMap::new(),
+            stats: BTreeMap::new(),
+        }
+    }
+
+    /// 覚える出来事の上限を `max_events` にした記録器 (既定は [`MAX_EVENTS`])。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 出来事を `max_events` 個まで覚え、超えた分は捨てて数える記録器 @test(every_event_is_kept_or_counted)
+    #[must_use]
+    pub fn with_max_events(mut self, max_events: usize) -> Recorder<C, A> {
+        self.max_events = max_events;
+        self
+    }
+
+    /// API の呼び出しの引数と戻り値を `capture` の対象について記録する記録器。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録する API の対象を `capture` にした記録器 @test(argument_capture_follows_patterns_and_limits)
+    #[must_use]
+    pub fn with_capture(mut self, capture: Capture) -> Recorder<C, A> {
+        self.capture = capture;
+        self
     }
 
     /// 今いる節 (開いている一番内側の枠、無ければ根)。
@@ -243,8 +308,31 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
             let own = node.allocated.since(inner);
             rows.push(Row { stack: self.path(NodeId(index)), self_ns: node.total_ns.saturating_sub(inner_ns), calls: node.calls, steps: node.steps, alloc_bytes: own.bytes, allocs: own.count });
         }
-        let meta = Meta { unbalanced: self.unbalanced, clock_reads: self.reads, read_cost_ns: self.read_cost_ns, sampling: self.sampling };
-        Profile { meta, rows }
+        let meta = Meta { unbalanced: self.unbalanced, clock_reads: self.reads, read_cost_ns: self.read_cost_ns, sampling: self.sampling, dropped: self.dropped };
+        let mut blocks: Vec<BlockRow> = self.blocks.iter().map(|((entry, tier), stat)| BlockRow { entry: *entry, tier: *tier, calls: stat.calls, steps: stat.steps, exits: stat.exits, place: self.names.place(*entry) }).collect();
+        blocks.sort_by(|a, b| b.steps.cmp(&a.steps).then(a.entry.cmp(&b.entry)).then(a.tier.cmp(&b.tier)));
+        let stats = self.stats.iter().map(|(key, value)| ((*key).to_owned(), *value)).collect();
+        let missing = self.missing.iter().map(|((module, symbol), called)| Missing { module: module.clone(), symbol: symbol.clone(), called: *called }).collect();
+        let timeline = self.events.iter().map(|(wall_ns, at_ns, event)| Timed { wall_ns: *wall_ns, at_ns: *at_ns, mark: self.mark(event) }).collect();
+        Profile { meta, rows, blocks, stats, missing, timeline }
+    }
+
+    /// 出来事を、名前を引いた形にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 出来事の値はそのままに、API は `モジュール!名前`、呼び出し元と停止の呼び出しの連なりは名前にした形
+    fn mark(&self, event: &Event) -> Mark {
+        match event {
+            Event::Frame { window, width, height } => Mark::Frame { window: *window, width: *width, height: *height },
+            Event::Input(kind) => Mark::Input(*kind),
+            Event::SoundOpen { stream, rate, bytes_per_second } => Mark::SoundOpen { stream: *stream, rate: *rate, bytes_per_second: *bytes_per_second },
+            Event::Sound { stream, bytes } => Mark::Sound { stream: *stream, bytes: *bytes },
+            Event::SoundStarved { stream } => Mark::SoundStarved { stream: *stream },
+            Event::Gauges(gauges) => Mark::Gauges(*gauges),
+            Event::Call { module, name, caller, args, returned } => Mark::Call { api: format!("{module}!{name}"), caller: self.names.place(*caller), args: args.clone(), returned: *returned },
+            Event::Stop { eip, reason, stack } => Mark::Stop { eip: *eip, reason: reason.clone(), stack: stack.iter().map(|frame| self.names.label(*frame)).collect() },
+        }
     }
 
     /// 根から節 `id` までの枠の名前。
@@ -311,5 +399,36 @@ impl<C: Clock, A: Allocs> Meter for Recorder<C, A> {
 
     fn symbol(&mut self, addr: u32, name: &str) {
         self.names.symbol(addr, name);
+    }
+
+    fn event(&mut self, at_ns: u64, event: Event) {
+        if self.events.len() >= self.max_events {
+            self.dropped = self.dropped.saturating_add(1);
+            return;
+        }
+        let wall_ns = self.now().saturating_sub(self.start_ns);
+        self.events.push((wall_ns, at_ns, event));
+    }
+
+    fn block(&mut self, run: BlockRun) {
+        let stat = self.blocks.entry((run.entry, run.tier)).or_default();
+        stat.calls = stat.calls.saturating_add(1);
+        stat.steps = stat.steps.saturating_add(run.steps);
+        if let Some(count) = stat.exits.get_mut(run.exit.index()) {
+            *count = count.saturating_add(1);
+        }
+    }
+
+    fn wants_args(&mut self, module: &str, name: &str) -> bool {
+        self.capture.take(module, name)
+    }
+
+    fn missing(&mut self, module: &str, symbol: &str, called: bool) {
+        let seen = self.missing.entry((module.to_owned(), symbol.to_owned())).or_insert(false);
+        *seen = *seen || called;
+    }
+
+    fn stat(&mut self, key: &'static str, value: u64) {
+        self.stats.insert(key, value);
     }
 }

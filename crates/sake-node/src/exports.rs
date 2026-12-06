@@ -9,6 +9,7 @@ use core::num::NonZeroU64;
 
 use sake::end::End;
 use sake::run::{Executor, Metered, Options, Outcome, Reference, Speakers, run_with};
+use sake_meter::capture::Capture;
 use sake_meter::recorder::{NoAllocs, Recorder};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Stats, Translator};
@@ -36,6 +37,26 @@ thread_local! {
     static HIGH: Cell<i64> = const { Cell::new(-1) };
     /// 直前の sake_run_profiled の記録 (sake_profile が出力の領域へ移す)。
     static PROFILE: RefCell<String> = const { RefCell::new(String::new()) };
+    /// 次の sake_run_profiled で引数を記録する API の型と、一つの API ごとの回数 (sake_capture が置く)。
+    static CAPTURE: RefCell<(Vec<u8>, u32)> = const { RefCell::new((Vec::new(), 0)) };
+}
+
+/// 次の [`sake_run_profiled`] で引数と戻り値を記録する API の型 (`モジュール!名前` を `,` で区切る。`*` は
+/// 何にでも合う) の領域を `len` バイトにし、その先頭を返す (JavaScript が UTF-8 で書く)。一つの API ごとに
+/// `limit` 回まで記録する。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 型の領域を 0 の `len` バイトにして回数を `limit` にし、その先頭を返す (次の sake_run_profiled が使って空にする) @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
+#[unsafe(no_mangle)]
+pub extern "C" fn sake_capture(len: usize, limit: u32) -> *mut u8 {
+    CAPTURE.with(|capture| {
+        let mut capture = capture.borrow_mut();
+        capture.0.clear();
+        capture.0.resize(len, 0);
+        capture.1 = limit;
+        capture.0.as_mut_ptr()
+    })
 }
 
 /// 入力の領域を `len` バイトにし、その先頭を返す (JavaScript が実行ファイルを書く)。
@@ -246,14 +267,14 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench
     execute(translate, step_limit, speakers, bench, Record::Off)
 }
 
-/// [`sake_run`] と同じく実行し、プロファイラーの記録 (sake-meter の "sake-prof 1" の形) を取る。
+/// [`sake_run`] と同じく実行し、プロファイラーの記録 (sake-meter の "sake-prof 2" の形) を取る。
 /// `every` が 0 でなければ、その命令の数ごとにゲストの呼び出しの連なりの標本を取る。記録は
 /// [`sake_profile`] が出力の領域へ移す。時間は JavaScript の単調な時計 (`host_now`) で計る。確保の数は
 /// 数えない (ネイティブの `sake-prof run` が数える)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: sake_run と同じ実行・報告・終了コード。段・API・kome の操作・ゲストの関数の枠の記録を、次の sake_profile まで持つ @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
+/// - 後: sake_run と同じ実行・報告・終了コード。段・API・kome の操作・ゲストの関数の枠と、出来事・ブロック・数・実装していない import の記録 (直前の sake_capture の型の API は引数と戻り値も) を、次の sake_profile まで持つ @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u32, bench: u32, every: u64) -> u32 {
     execute(translate, step_limit, speakers, bench, Record::On(NonZeroU64::new(every)))
@@ -293,7 +314,9 @@ fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Op
             run_with(host, &mut executor, exe, options)
         }
         Record::On(every) => {
-            let mut metered = Metered { inner: executor, meter: Recorder::new(JsClock, NoAllocs, every) };
+            let (patterns, limit) = CAPTURE.with(|capture| core::mem::take(&mut *capture.borrow_mut()));
+            let capture = if patterns.is_empty() { Capture::none() } else { Capture::new(&String::from_utf8_lossy(&patterns), limit) };
+            let mut metered = Metered { inner: executor, meter: Recorder::new(JsClock, NoAllocs, every).with_capture(capture) };
             let outcome = run_with(host, &mut metered, exe, options);
             let text = metered.meter.finish().write();
             PROFILE.with(|profile| *profile.borrow_mut() = text);

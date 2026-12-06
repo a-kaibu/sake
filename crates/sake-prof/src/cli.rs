@@ -1,25 +1,26 @@
 //! コマンドの引数。
 //!
-//! ```text
-//! sake-prof run <実行ファイル> [-o <記録>] [--engine <reference|baseline|optimizing>] [--every <命令の数>|--no-guest] [--root <ディレクトリ>] [--steps <上限>]
-//! sake-prof top <記録> [--by <time|steps|bytes|allocs|calls>] [--kind <段|API|kome|ゲスト|入口>] [-n <行>]
-//! sake-prof folded <記録> [--by …]
-//! sake-prof flame <記録> [-o <HTML>] [--title <題>]
-//! sake-prof diff <旧の記録> <新の記録> [--by …] [-n <行>]
-//! ```
+//! 使い方は [`HELP`]。
 
 use core::num::NonZeroU64;
 use std::path::PathBuf;
+
+use sake::run::CodePage;
 
 use crate::report::Weight;
 
 /// 使い方。
 pub const HELP: &str = "使い方:
-  sake-prof run <実行ファイル> [-o <記録>] [--engine <reference|baseline|optimizing>] [--every <命令の数>|--no-guest] [--root <ディレクトリ>] [--steps <上限>]
-  sake-prof top <記録> [--by <time|steps|bytes|allocs|calls>] [--kind <段|API|kome|ゲスト|入口>] [-n <行>]
+  sake-prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--bench] [--record <sake の記録>]
+  sake-prof replay <実行ファイル> <sake の記録> [-o <記録>] [計測の選択肢]
+  sake-prof top <記録> [--by <time|steps|bytes|allocs|calls>] [--kind <段|API|kome|ゲスト|入口|参照実行>] [-n <行>]
   sake-prof folded <記録> [--by <…>]
   sake-prof flame <記録> [-o <HTML>] [--title <題>]
-  sake-prof diff <旧の記録> <新の記録> [--by <…>] [-n <行>]";
+  sake-prof report <記録> [-o <HTML>] [--title <題>]
+  sake-prof summary <記録>
+  sake-prof diff <旧の記録> <新の記録> [--by <…>] [-n <行>]
+  sake-prof fetch <探す語> [--list] [--refresh] [--cache <ディレクトリ>]
+計測の選択肢: [--engine <reference|baseline|optimizing>] [--every <命令の数>|--no-guest] [--args <モジュール!名前,…>] [--args-limit <一つの API の回数>]";
 
 /// 標本の既定の間隔 (命令の数)。
 pub const DEFAULT_EVERY: u64 = 10_000;
@@ -28,7 +29,9 @@ pub const DEFAULT_ROWS: usize = 30;
 /// 記録の既定の名前。
 pub const DEFAULT_PROFILE: &str = "sake.sakeprof";
 /// 枠の種類の印。
-pub const KINDS: [&str; 5] = ["段", "API", "kome", "ゲスト", "入口"];
+pub const KINDS: [&str; 6] = ["段", "API", "kome", "ゲスト", "入口", "参照実行"];
+/// 一つの API ごとに引数を記録する既定の回数。
+pub const DEFAULT_ARGS_LIMIT: u32 = 16;
 
 /// 命令を実行するもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +44,21 @@ pub enum Engine {
     Optimizing,
 }
 
+/// 計測の仕方 (run と replay に共通)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Measure {
+    /// 記録を書く所。
+    pub out: PathBuf,
+    /// 命令を実行するもの。
+    pub engine: Engine,
+    /// ゲストの呼び出しの連なりの標本の間隔 (取らないなら `None`)。
+    pub every: Option<NonZeroU64>,
+    /// 引数と戻り値を記録する API の型 (`,` で区切る。無ければ記録しない)。
+    pub args: Option<String>,
+    /// 一つの API ごとに引数を記録する回数。
+    pub args_limit: u32,
+}
+
 /// コマンド。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -48,16 +66,52 @@ pub enum Command {
     Run {
         /// 実行ファイル。
         exe: PathBuf,
-        /// 記録を書く所。
-        out: PathBuf,
-        /// 命令を実行するもの。
-        engine: Engine,
-        /// ゲストの呼び出しの連なりの標本の間隔 (取らないなら `None`)。
-        every: Option<NonZeroU64>,
+        /// 計測の仕方。
+        measure: Measure,
         /// C:\ にするディレクトリ。
         root: Option<PathBuf>,
         /// 命令の上限。
         steps: Option<u64>,
+        /// ゲストの既定の ANSI コードページ。
+        code_page: Option<CodePage>,
+        /// ベンチの台本に答える。
+        bench: bool,
+        /// ホストとのやり取りを sake の記録 (sake-trace) へも書く。
+        record: Option<PathBuf>,
+    },
+    /// sake の記録 (sake-trace) を再生しながら計測する (同じ入力の前後を比べる)。
+    Replay {
+        /// 実行ファイル。
+        exe: PathBuf,
+        /// sake の記録。
+        trace: PathBuf,
+        /// 計測の仕方。
+        measure: Measure,
+    },
+    /// 一目で読む HTML のレポート。
+    Report {
+        /// 記録。
+        profile: PathBuf,
+        /// HTML を書く所。
+        out: PathBuf,
+        /// 題。
+        title: Option<String>,
+    },
+    /// 体感の指標と全体の数 (`名前 値` の行。性能のゲートが読む)。
+    Summary {
+        /// 記録。
+        profile: PathBuf,
+    },
+    /// VN Mirror Archive の体験版を取ってきて展開する。
+    Fetch {
+        /// 探す語 (作品名・ブランド名・ファイル名の一部、または SHA-256 の頭)。
+        query: String,
+        /// 当たるものを並べるだけで取らない。
+        list: bool,
+        /// manifest を取り直す。
+        refresh: bool,
+        /// 置き場 (無ければ既定)。
+        cache: Option<PathBuf>,
     },
     /// 枠の名前ごとの表。
     Top {
@@ -112,6 +166,14 @@ struct Flags {
     kind: Option<String>,
     rows: Option<usize>,
     title: Option<String>,
+    args: Option<String>,
+    args_limit: Option<u32>,
+    code_page: Option<CodePage>,
+    bench: bool,
+    record: Option<PathBuf>,
+    list: bool,
+    refresh: bool,
+    cache: Option<PathBuf>,
 }
 
 /// 引数を読む。
@@ -172,16 +234,33 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
                 flags.rows = Some(text.parse::<usize>().map_err(|error| format!("-n の値 {text}: {error}"))?);
             }
             "--title" => flags.title = Some(value("--title")?),
+            "--args" => flags.args = Some(value("--args")?),
+            "--args-limit" => {
+                let text = value("--args-limit")?;
+                flags.args_limit = Some(text.parse::<u32>().ok().filter(|limit| *limit > 0).ok_or(format!("--args-limit の値 {text}: 1 以上の整数"))?);
+            }
+            "--codepage" => {
+                let text = value("--codepage")?;
+                flags.code_page = Some(CodePage::from_name(&text).ok_or(format!("--codepage の値 {text}: 932 か 1252"))?);
+            }
+            "--bench" => flags.bench = true,
+            "--record" => flags.record = Some(PathBuf::from(value("--record")?)),
+            "--list" => flags.list = true,
+            "--refresh" => flags.refresh = true,
+            "--cache" => flags.cache = Some(PathBuf::from(value("--cache")?)),
             other if other.starts_with('-') => return Err(format!("知らない選択肢: {other}")),
             _ => positional.push(PathBuf::from(arg)),
         }
     }
     let allowed: &[&str] = match command.as_str() {
-        "run" => &["-o", "--engine", "--every", "--no-guest", "--root", "--steps"],
+        "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--bench", "--record"],
+        "replay" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit"],
         "top" => &["--by", "--kind", "-n"],
         "folded" => &["--by"],
-        "flame" => &["-o", "--title"],
+        "flame" | "report" => &["-o", "--title"],
+        "summary" => &[],
         "diff" => &["--by", "-n"],
+        "fetch" => &["--list", "--refresh", "--cache"],
         other => return Err(format!("知らないコマンド: {other}")),
     };
     if let Some(flag) = used.iter().find(|flag| !allowed.contains(&flag.as_str())) {
@@ -190,19 +269,22 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
     if flags.no_guest && flags.every.is_some() {
         return Err("--every と --no-guest は一緒に使えない".to_owned());
     }
+    if flags.args_limit.is_some() && flags.args.is_none() {
+        return Err("--args-limit は --args と一緒に使う".to_owned());
+    }
+    let measure = Measure {
+        out: flags.out.clone().unwrap_or_else(|| PathBuf::from(DEFAULT_PROFILE)),
+        engine: flags.engine.unwrap_or(Engine::Optimizing),
+        every: if flags.no_guest { None } else { NonZeroU64::new(flags.every.unwrap_or(DEFAULT_EVERY)) },
+        args: flags.args,
+        args_limit: flags.args_limit.unwrap_or(DEFAULT_ARGS_LIMIT),
+    };
     let mut positional = positional.into_iter();
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
-    let by = flags.by.unwrap_or(Weight::Time);
-    let rows = flags.rows.unwrap_or(DEFAULT_ROWS);
+    let (by, rows) = (flags.by.unwrap_or(Weight::Time), flags.rows.unwrap_or(DEFAULT_ROWS));
     let parsed = match command.as_str() {
-        "run" => Command::Run {
-            exe: next("実行ファイル")?,
-            out: flags.out.unwrap_or_else(|| PathBuf::from(DEFAULT_PROFILE)),
-            engine: flags.engine.unwrap_or(Engine::Optimizing),
-            every: if flags.no_guest { None } else { NonZeroU64::new(flags.every.unwrap_or(DEFAULT_EVERY)) },
-            root: flags.root,
-            steps: flags.steps,
-        },
+        "run" => Command::Run { exe: next("実行ファイル")?, measure, root: flags.root, steps: flags.steps, code_page: flags.code_page, bench: flags.bench, record: flags.record },
+        "replay" => Command::Replay { exe: next("実行ファイル")?, trace: next("sake の記録")?, measure },
         "top" => Command::Top { profile: next("記録")?, by, kind: flags.kind, rows },
         "folded" => Command::Folded { profile: next("記録")?, by },
         "flame" => {
@@ -210,6 +292,13 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
             let out = flags.out.unwrap_or_else(|| profile.with_extension("html"));
             Command::Flame { profile, out, title: flags.title }
         }
+        "report" => {
+            let profile = next("記録")?;
+            let out = flags.out.unwrap_or_else(|| profile.with_extension("report.html"));
+            Command::Report { profile, out, title: flags.title }
+        }
+        "summary" => Command::Summary { profile: next("記録")? },
+        "fetch" => Command::Fetch { query: next("探す語")?.to_string_lossy().into_owned(), list: flags.list, refresh: flags.refresh, cache: flags.cache },
         _ => Command::Diff { base: next("旧の記録")?, new: next("新の記録")?, by, rows },
     };
     match positional.next() {

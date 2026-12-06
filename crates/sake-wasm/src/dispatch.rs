@@ -864,9 +864,9 @@ impl<E, M> Translator<E, M> {
             self.link(bus, eip, meter)?;
             let Some(entry) = self.blocks.get_mut(&eip) else { continue };
             let first = !core::mem::replace(&mut entry.called, true);
-            let stage = match entry.tier {
-                Tier::Baseline(_) | Tier::Settled => Stage::Baseline,
-                Tier::Optimized => Stage::Optimized,
+            let (stage, tier) = match entry.tier {
+                Tier::Baseline(_) | Tier::Settled => (Stage::Baseline, sake_meter::Tier::Baseline),
+                Tier::Optimized => (Stage::Optimized, sake_meter::Tier::Optimized),
             };
             let module = &entry.module;
             let code = Running { span: Span { start: entry.block.start, bytes: entry.block.bytes }, watch: entry.watch };
@@ -901,7 +901,9 @@ impl<E, M> Translator<E, M> {
             } else {
                 self.remove(eip);
             }
-            match Code::from_number(called.code).ok_or(Broken::Code(called.code))? {
+            let code = Code::from_number(called.code).ok_or(Broken::Code(called.code))?;
+            meter.block(sake_meter::BlockRun { entry: eip, tier, steps: called.steps, exit: code.exit() });
+            match code {
                 Code::Budget | Code::Next => {}
                 Code::Fault => {
                     // 参照実行器と同じく、読んで書き戻す命令の読み出しの失敗は書き込みの失敗として報せる。

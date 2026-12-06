@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@TITLE@</title>
+<style>
+:root { --bg: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --line: #e3e3e8; --axis: #c7c7cc; --series: #257de0; --mark: #1d1d1f; --stop: #c62828; }
+@media (prefers-color-scheme: dark) { :root { --bg: #161618; --fg: #f2f2f7; --muted: #a1a1a6; --line: #2c2c2e; --axis: #48484a; --series: #338ced; --mark: #f2f2f7; --stop: #ef5350; } }
+body { margin: 0; padding: 16px 24px; background: var(--bg); color: var(--fg); font: 13px/1.5 system-ui, sans-serif; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 24px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+nav { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
+nav a { color: var(--series); text-decoration: none; }
+.muted { color: var(--muted); }
+.scroll { overflow-x: auto; max-height: 480px; overflow-y: auto; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 2px 10px 2px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { position: sticky; top: 0; background: var(--bg); color: var(--muted); font-weight: 600; }
+ol.stack { margin: 0 0 12px; font-family: ui-monospace, monospace; font-size: 12px; }
+iframe { width: 100%; height: 640px; border: 1px solid var(--line); }
+.lane { display: grid; grid-template-columns: 120px 1fr; align-items: center; height: 22px; }
+.lane svg, .chart svg { width: 100%; display: block; overflow: visible; }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 12px; }
+.chart h3 { font-size: 13px; font-weight: 600; margin: 0 0 4px; }
+#tip { position: fixed; pointer-events: none; background: var(--bg); color: var(--fg); border: 1px solid var(--axis); padding: 4px 6px; display: none; max-width: 60vw; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>@TITLE@</h1>
+<nav><a href="#overview">概要</a><a href="#stop">止まった所</a><a href="#missing">実装していない import</a><a href="#timeline">時系列</a><a href="#phases">段の内訳</a><a href="#apis">API</a><a href="#calls">記録した呼び出し</a><a href="#modules">ゲストのイメージ</a><a href="#functions">ゲストの関数</a><a href="#blocks">熱いブロック</a><a href="#stats">翻訳の数</a><a href="#flame">フレームグラフ</a></nav>
+@BODY@
+<div id="tip"></div>
+<script>
+const DATA = @DATA@;
+const tip = document.getElementById("tip");
+const SVG = "http://www.w3.org/2000/svg";
+const ms = (nanos) => (nanos / 1e6).toFixed(2) + " ms";
+const times = [DATA.frames, DATA.inputs, DATA.starved, DATA.stops].flat().map((item) => item[0]).concat(DATA.gauges.map((item) => item[0]));
+const start = times.length ? Math.min(...times) : 0, end = times.length ? Math.max(...times) : 1;
+const span = Math.max(end - start, 1);
+function node(name, attributes) { const element = document.createElementNS(SVG, name); for (const key in attributes) element.setAttribute(key, attributes[key]); return element; }
+function hover(element, text) {
+  element.addEventListener("mousemove", (event) => { tip.style.display = "block"; tip.style.left = (event.clientX + 12) + "px"; tip.style.top = (event.clientY + 12) + "px"; tip.textContent = text(event); });
+  element.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+}
+function lane(title, items, color, label) {
+  const row = document.createElement("div"); row.className = "lane";
+  const name = document.createElement("span"); name.className = "muted"; name.textContent = title + " (" + items.length + ")"; row.appendChild(name);
+  const svg = node("svg", { viewBox: "0 0 1000 18", preserveAspectRatio: "none", height: "18" });
+  svg.appendChild(node("line", { x1: 0, x2: 1000, y1: 9, y2: 9, stroke: "var(--line)", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
+  for (const item of items) {
+    const x = 1000 * (item[0] - start) / span;
+    svg.appendChild(node("line", { x1: x, x2: x, y1: 2, y2: 16, stroke: color, "stroke-width": 2, "vector-effect": "non-scaling-stroke" }));
+    const hit = node("rect", { x: x - 3, y: 0, width: 6, height: 18, fill: "transparent" });
+    hover(hit, () => label(item));
+    svg.appendChild(hit);
+  }
+  row.appendChild(svg);
+  return row;
+}
+function chart(title, points, unit) {
+  const box = document.createElement("div"); box.className = "chart";
+  const heading = document.createElement("h3"); heading.textContent = title; box.appendChild(heading);
+  if (points.length === 0) { const none = document.createElement("p"); none.className = "muted"; none.textContent = "無し"; box.appendChild(none); return box; }
+  const width = 320, height = 120, left = 48, bottom = 18;
+  const top = Math.max(...points.map((point) => point[1]), 1);
+  const x = (at) => left + (width - left) * (at - start) / span;
+  const y = (value) => (height - bottom) * (1 - value / top);
+  const svg = node("svg", { viewBox: "0 0 " + width + " " + height });
+  for (const fraction of [0, 0.5, 1]) {
+    svg.appendChild(node("line", { x1: left, x2: width, y1: y(top * fraction), y2: y(top * fraction), stroke: "var(--line)", "stroke-width": 1 }));
+    const tick = node("text", { x: left - 4, y: y(top * fraction) + 4, "text-anchor": "end", "font-size": 10, fill: "var(--muted)" }); tick.textContent = unit(top * fraction); svg.appendChild(tick);
+  }
+  const axis = node("text", { x: width, y: height - 4, "text-anchor": "end", "font-size": 10, fill: "var(--muted)" }); axis.textContent = ms(end - start); svg.appendChild(axis);
+  svg.appendChild(node("polyline", { points: points.map((point) => x(point[0]) + "," + y(point[1])).join(" "), fill: "none", stroke: "var(--series)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  const cross = node("line", { y1: 0, y2: height - bottom, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" }); svg.appendChild(cross);
+  const dot = node("circle", { r: 4, fill: "var(--series)", stroke: "var(--bg)", "stroke-width": 2, visibility: "hidden" }); svg.appendChild(dot);
+  const hit = node("rect", { x: left, y: 0, width: width - left, height: height - bottom, fill: "transparent" }); svg.appendChild(hit);
+  hover(hit, (event) => {
+    const bounds = svg.getBoundingClientRect();
+    const at = start + span * ((event.clientX - bounds.left) * width / bounds.width - left) / (width - left);
+    let best = points[0];
+    for (const point of points) if (Math.abs(point[0] - at) < Math.abs(best[0] - at)) best = point;
+    cross.setAttribute("x1", x(best[0])); cross.setAttribute("x2", x(best[0])); cross.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", x(best[0])); dot.setAttribute("cy", y(best[1])); dot.setAttribute("visibility", "visible");
+    return ms(best[0]) + "  " + unit(best[1]);
+  });
+  hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
+  box.appendChild(svg);
+  return box;
+}
+const lanes = document.getElementById("lanes");
+lanes.appendChild(lane("画面", DATA.frames, "var(--mark)", (item) => "画面 " + ms(item[0]) + " (実時間 " + ms(item[1]) + ")"));
+lanes.appendChild(lane("押す入力", DATA.inputs, "var(--series)", (item) => item[1] + " " + ms(item[0])));
+lanes.appendChild(lane("音の止まり", DATA.starved, "var(--stop)", (item) => item[1] + " が止まった " + ms(item[0])));
+lanes.appendChild(lane("停止", DATA.stops, "var(--stop)", (item) => item[1] + " " + ms(item[0])));
+const charts = document.getElementById("charts"); charts.className = "charts";
+const gaps = DATA.frames.slice(1).map((item, index) => [item[0], item[0] - DATA.frames[index][0]]);
+charts.appendChild(chart("フレームの間隔 (仮想の時刻)", gaps, ms));
+DATA.gaugeNames.forEach((name, index) => {
+  const points = DATA.gauges.map((item) => [item[0], item[index + 1]]);
+  if (points.some((point) => point[1] !== points[0][1])) charts.appendChild(chart(name, points, (value) => String(Math.round(value))));
+});
+</script>
+</body>
+</html>

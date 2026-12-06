@@ -80,7 +80,7 @@ pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: O
 /// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps
 pub(super) fn interpret<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, why: Fallback, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     stats.fallbacks.add(why);
-    let open = meter.enter(Frame::Phase(Phase::Interpret));
+    let open = meter.enter(Frame::Fallback(why));
     let stopped = interpret_one(cpu, bus, steps, stats, coverage, meter);
     meter.leave(open);
     stopped
@@ -130,7 +130,7 @@ pub(super) struct Bounds {
 pub(super) fn interpret_block<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, bounds: Bounds, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     let Bounds { gate, budget, limit, why } = bounds;
     stats.fallbacks.add(why);
-    let open = meter.enter(Frame::Phase(Phase::Interpret));
+    let open = meter.enter(Frame::Fallback(why));
     let mut done = 0u16;
     let stopped = loop {
         let ends = fetch_decode(bus, cpu.eip).is_ok_and(|inst| ends_block(inst.op));

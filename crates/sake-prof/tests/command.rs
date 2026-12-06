@@ -58,12 +58,46 @@ mod command {
         assert!(std::fs::read_to_string(&html).unwrap().contains("[段] 実行"));
         let diff = prof(&["diff", text(reference), text(optimizing), "--by", "steps"]);
         let diff = String::from_utf8_lossy(&diff.stdout);
-        assert!(diff.contains("[段] 参照実行器"), "{diff}");
+        // 数の並びの違い (参照実行器は翻訳しないのでブロックが無い) と、枠ごとの違い。
+        assert!(diff.contains("blocks.count: 0 → ") && diff.contains("[参照実行]"), "{diff}");
+        let report = dir.join("report.html");
+        assert!(prof(&["report", text(optimizing), "-o", text(&report)]).status.success());
+        let page = std::fs::read_to_string(&report).unwrap();
+        assert!(page.contains("id=\"blocks\"") && page.contains("headless.exe+0x"), "レポートに熱いブロックが無い");
+        let summary = prof(&["summary", text(optimizing)]);
+        let summary = String::from_utf8_lossy(&summary.stdout);
+        assert!(summary.starts_with("end ") && summary.contains("\nstat.jit.compiled ") && summary.contains("\nsteps.total "), "{summary}");
         // 壊れた記録と誤った引数は理由を書いて 2 で終わる。
         std::fs::write(dir.join("broken.sakeprof"), "pprof\n").unwrap();
         let broken = prof(&["top", text(&dir.join("broken.sakeprof"))]);
         assert_eq!(broken.status.code(), Some(2));
         assert!(String::from_utf8_lossy(&broken.stderr).contains("1 行目"));
         assert_eq!(prof(&["top"]).status.code(), Some(2));
+    }
+
+    /// 記録しながら計測した実行を、再生しながら計測できる (記録は実行器を照らすので同じ実行器で)。同じ入力なのでゲストの命令の数と
+    /// 終わり方は同じ。記録と違う実行ファイルの再生は 3 で終わる。
+    #[test]
+    fn a_recorded_run_is_replayed_under_the_profiler() {
+        let dir = scratch("replay");
+        let exe = dir.join("headless.exe");
+        let (trace, first, second) = (dir.join("run.trace"), dir.join("first.sakeprof"), dir.join("second.sakeprof"));
+        let ran = prof(&["run", text(&exe), "-o", text(&first), "--engine", "reference", "--record", text(&trace), "--args", "kernel32!*", "--args-limit", "2"]);
+        assert_eq!(ran.status.code(), Some(i32::try_from(HEADLESS_EXIT & 0xff).unwrap()), "{}", String::from_utf8_lossy(&ran.stderr));
+        assert!(String::from_utf8_lossy(&std::fs::read(&trace).unwrap()).starts_with("sake-trace "));
+        let replayed = prof(&["replay", text(&exe), text(&trace), "-o", text(&second), "--engine", "reference", "--every", "500"]);
+        assert_eq!(replayed.status.code(), Some(0), "{}", String::from_utf8_lossy(&replayed.stderr));
+        let read = |path: &Path| Profile::read(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let (first, second) = (read(&first), read(&second));
+        assert_eq!(first.total_steps(), second.total_steps());
+        // 引数は kernel32 の API だけ、一つにつき 2 回まで。
+        let calls: Vec<&str> = first.timeline.iter().filter_map(|timed| if let sake_meter::event::Mark::Call { api, .. } = &timed.mark { Some(api.as_str()) } else { None }).collect();
+        assert!(!calls.is_empty() && calls.iter().all(|api| api.starts_with("kernel32!")), "{calls:?}");
+        for api in &calls {
+            assert!(calls.iter().filter(|other| *other == api).count() <= 2, "{api}");
+        }
+        std::fs::write(dir.join("other.exe"), sake_testkit::COMPUTE).unwrap();
+        let other = prof(&["replay", text(&dir.join("other.exe")), text(&trace), "-o", text(&dir.join("x.sakeprof"))]);
+        assert_eq!(other.status.code(), Some(3), "{}", String::from_utf8_lossy(&other.stderr));
     }
 }

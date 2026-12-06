@@ -273,25 +273,10 @@ pub fn add_plain(table: &mut Table, scenario: &str, plain: &Plain) -> Result<(),
         put(table, scenario, name, value);
     }
     if let Some(stats) = plain.stats {
-        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, deduped, fallbacks } = stats;
-        for (name, value) in [
-            ("jit.compiled", compiled),
-            ("jit.interpreted", interpreted),
-            ("jit.translated", translated),
-            ("jit.invalidated", invalidated),
-            ("jit.flushes", flushes),
-            ("jit.optimized", optimized),
-            ("jit.optimized_steps", optimized_steps),
-            ("jit.calls", calls),
-            ("jit.deduped", deduped),
-            ("jit.wasm_bytes", plain.wasm_bytes),
-            ("fallback.cold", fallbacks.cold),
-            ("fallback.unplaced", fallbacks.unplaced),
-            ("fallback.inside", fallbacks.inside),
-            ("fallback.short", fallbacks.short),
-        ] {
+        for (name, value) in stats.named() {
             put(table, scenario, name, value);
         }
+        put(table, scenario, "jit.wasm_bytes", plain.wasm_bytes);
     }
     Ok(())
 }

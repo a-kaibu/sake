@@ -417,9 +417,14 @@ export class Sake {
 
   // 実行ファイル `exe` を実行する。`translate` なら翻訳したブロックを V8 で動かす。
   // `bench` なら、ゲストの標準出力の BENCH-WAIT の行に答えてクリックする (sake::host::bench)。
-  // `record` なら、プロファイラーの記録 ("sake-prof 1" の形の文字列) を結果の `record` に返す。`every` は
-  // ゲストの呼び出しの連なりの標本の間隔 (命令の数。0n なら取らない)。
-  run(exe, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", bench = false, record = false, every = 10_000n } = {}) {
+  // `record` なら、プロファイラーの記録 ("sake-prof 2" の形の文字列) を結果の `record` に返す。`every` は
+  // ゲストの呼び出しの連なりの標本の間隔 (命令の数。0n なら取らない)。`args` (`モジュール!名前` を `,` で
+  // 区切った型) に合う API は、一つにつき `argsLimit` 回まで引数と戻り値も記録する。
+  run(exe, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", bench = false, record = false, every = 10_000n, args = "", argsLimit = 16 } = {}) {
+    if (record) {
+      const patterns = new TextEncoder().encode(args);
+      this.bytes(this.exports.sake_capture(patterns.length, argsLimit), patterns.length).set(patterns);
+    }
     this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
     this.peakBytes = this.liveBytes;
     this.resetRunMetrics();

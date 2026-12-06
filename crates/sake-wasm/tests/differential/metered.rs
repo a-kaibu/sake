@@ -1,9 +1,10 @@
 //! 計測した実行の差分試験: 計測器 (sake-meter の Recorder) を渡した実行 (`run_metered`) は、渡さない
 //! 実行と同じ止まり方・命令の数・CPU・メモリになり、実行した命令を全て一度ずつ計測器に伝え、枠を
 //! 全て閉じ、参照実行器・翻訳・持ち上げ・簡約・生成・読み込み・初めての呼び出しの段に名前を付ける。
+//! ブロックの呼び出し (入口と段ごと) の命令の和は、翻訳したコードが実行した命令の数と同じ。
 
 use proptest::prelude::*;
-use sake_meter::Phase;
+use sake_meter::{BlockExit, Fallback, Frame, Phase};
 use sake_meter::recorder::{Clock, NoAllocs, Recorder};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Translator};
@@ -50,6 +51,13 @@ fn compare(seed: u64, count: usize, rewrite: bool, rounds: usize) -> Result<Vec<
     if profile.total_steps() != steps || profile.meta.unbalanced != 0 {
         return Err(format!("種 {seed}: 計測器の命令 {}、実行した命令 {steps}、閉じ忘れ {}", profile.total_steps(), profile.meta.unbalanced));
     }
+    let block_steps = profile.blocks.iter().fold(0u64, |sum, block| sum.saturating_add(block.steps));
+    let block_calls = profile.blocks.iter().fold(0u64, |sum, block| sum.saturating_add(block.calls));
+    let exits = profile.blocks.iter().fold(0u64, |sum, block| sum.saturating_add(block.exits.iter().sum::<u64>()));
+    let stats = metered.stats();
+    if block_steps != stats.compiled || block_calls != stats.calls || exits != block_calls {
+        return Err(format!("種 {seed}: ブロックの命令 {block_steps} と呼び出し {block_calls} (理由の和 {exits})、翻訳したコードの命令 {} と呼び出し {}", stats.compiled, stats.calls));
+    }
     Ok(profile.rows.into_iter().flat_map(|row| row.stack).collect())
 }
 
@@ -60,8 +68,40 @@ fn a_metered_run_matches_the_unmetered_run_and_reports_every_step() {
         let count = 1usize.wrapping_add(usize::try_from(seed % 40).unwrap());
         seen.extend(compare(seed, count, seed % 3 == 0, 4).unwrap());
     }
-    for phase in [Phase::Interpret, Phase::Translate, Phase::Lift, Phase::Simplify, Phase::Dedupe, Phase::Emit, Phase::Instantiate, Phase::FirstCall] {
+    for phase in [Phase::Translate, Phase::Lift, Phase::Simplify, Phase::Dedupe, Phase::Emit, Phase::Instantiate, Phase::FirstCall] {
         assert!(seen.iter().any(|name| name.ends_with(phase.name())), "{} の枠が無い: {seen:?}", phase.name());
+    }
+    let names = sake_meter::profile::Names::default();
+    for why in [Fallback::Cold, Fallback::Unplaced, Fallback::Inside] {
+        let label = names.label(Frame::Fallback(why));
+        assert!(seen.contains(&label), "{label} の枠が無い: {seen:?}");
+    }
+}
+
+#[test]
+fn every_code_has_its_own_block_exit() {
+    use sake_wasm::abi::Code;
+    let exits: Vec<BlockExit> = Code::ALL.iter().map(|code| code.exit()).collect();
+    assert_eq!(exits, BlockExit::ALL);
+    for code in Code::ALL {
+        assert_eq!(code.exit().index(), usize::try_from(code.number()).unwrap());
+    }
+}
+
+/// 数の名前は重ならず、どの欄もちょうど一つの名前で出る (欄ごとに違う値を置いて確かめる)。
+#[test]
+fn stats_are_named_once_each() {
+    use sake_wasm::dispatch::{Fallbacks, Stats};
+    let stats = Stats { compiled: 1, interpreted: 2, translated: 3, invalidated: 4, flushes: 5, optimized: 6, optimized_steps: 7, calls: 8, deduped: 9, fallbacks: Fallbacks { cold: 10, unplaced: 11, inside: 12, short: 13 } };
+    let named = stats.named();
+    let names: std::collections::BTreeSet<&str> = named.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names.len(), named.len());
+    let mut values: Vec<u64> = named.iter().map(|(_, value)| *value).collect();
+    values.sort_unstable();
+    assert_eq!(values, (1..=13).collect::<Vec<u64>>());
+    assert!(named.iter().all(|(name, _)| name.starts_with("jit.") || name.starts_with("fallback.")));
+    for why in Fallback::ALL {
+        assert!(names.contains(format!("fallback.{}", match why { Fallback::Cold => "cold", Fallback::Unplaced => "unplaced", Fallback::Inside => "inside", Fallback::Short => "short" }).as_str()));
     }
 }
 

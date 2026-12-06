@@ -120,10 +120,10 @@ thread_locals = []
 process_globals = []
 
 [component.sake-prof]
-about = "プロファイラーのコマンド: 計測した実行、記録の表・畳んだ連なり・フレームグラフ・比較。確保を数える大域のアロケータを持つ"
-dependencies = ["sake", "sake-meter", "sake-wasm", "sake-wasmi"]
+about = "プロファイラーのコマンド: 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
+dependencies = ["sake", "sake-meter", "sake-wasm", "sake-wasmi", "sha2"]
 unsafe = true
-host_io = ["src/alloc.rs", "src/main.rs", "tests/command.rs"]
+host_io = ["src/alloc.rs", "src/fetch.rs", "src/main.rs", "tests/command.rs"]
 io_paths = []
 real_time = []
 thread_locals = []

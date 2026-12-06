@@ -5,17 +5,17 @@ use std::path::PathBuf;
 use proptest::prelude::*;
 use sake_meter::profile::{Meta, Profile, Row};
 
-use crate::cli::{Command, DEFAULT_EVERY, Engine, parse};
+use crate::cli::{Command, DEFAULT_ARGS_LIMIT, DEFAULT_EVERY, Engine, Measure, parse};
 use crate::flame::{escape, html, quote, tree_json};
 use crate::report::{OUTSIDE, Weight, diff, flat, folded, leaf, percent, signed, top, total};
 
-fn row(stack: &[&str], self_ns: u64, steps: u64) -> Row {
+pub(crate) fn row(stack: &[&str], self_ns: u64, steps: u64) -> Row {
     Row { stack: stack.iter().map(|name| (*name).to_owned()).collect(), self_ns, calls: 1, steps, alloc_bytes: 0, allocs: 0 }
 }
 
 fn sample() -> Profile {
     Profile {
-        meta: Meta { unbalanced: 0, clock_reads: 10, read_cost_ns: 20, sampling: None },
+        meta: Meta { unbalanced: 0, clock_reads: 10, read_cost_ns: 20, sampling: None, dropped: 0 },
         rows: vec![
             row(&[], 100, 0),
             row(&["[段] 実行"], 300, 40),
@@ -24,6 +24,7 @@ fn sample() -> Profile {
             row(&["[段] 実行", "[ゲスト] f", "[ゲスト] f"], 100, 0),
             row(&["[段] サービス", "[API] kernel32!Sleep"], 1000, 0),
         ],
+        ..Profile::default()
     }
 }
 
@@ -103,14 +104,31 @@ fn the_flame_graph_holds_every_frame_and_no_raw_markup() {
 #[test]
 fn the_command_line_is_read_and_refused_with_reasons() {
     let args = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
+    let measure = |out: &str, engine, every, args: Option<&str>, args_limit| Measure { out: PathBuf::from(out), engine, every, args: args.map(str::to_owned), args_limit };
+    let every = core::num::NonZeroU64::new(DEFAULT_EVERY);
     assert_eq!(
         parse(args("run game.exe")),
-        Ok(Command::Run { exe: PathBuf::from("game.exe"), out: PathBuf::from("sake.sakeprof"), engine: Engine::Optimizing, every: core::num::NonZeroU64::new(DEFAULT_EVERY), root: None, steps: None })
+        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: measure("sake.sakeprof", Engine::Optimizing, every, None, DEFAULT_ARGS_LIMIT), root: None, steps: None, code_page: None, bench: false, record: None })
     );
     assert_eq!(
-        parse(args("run game.exe -o a.sakeprof --engine reference --no-guest --root r --steps 9")),
-        Ok(Command::Run { exe: PathBuf::from("game.exe"), out: PathBuf::from("a.sakeprof"), engine: Engine::Reference, every: None, root: Some(PathBuf::from("r")), steps: Some(9) })
+        parse(args("run game.exe -o a.sakeprof --engine reference --no-guest --root r --steps 9 --codepage 1252 --bench --record t.trace --args kernel32!Create*,user32!* --args-limit 3")),
+        Ok(Command::Run {
+            exe: PathBuf::from("game.exe"),
+            measure: measure("a.sakeprof", Engine::Reference, None, Some("kernel32!Create*,user32!*"), 3),
+            root: Some(PathBuf::from("r")),
+            steps: Some(9),
+            code_page: Some(sake::run::CodePage::Western),
+            bench: true,
+            record: Some(PathBuf::from("t.trace")),
+        })
     );
+    assert_eq!(
+        parse(args("replay game.exe t.trace --engine baseline --every 5")),
+        Ok(Command::Replay { exe: PathBuf::from("game.exe"), trace: PathBuf::from("t.trace"), measure: measure("sake.sakeprof", Engine::Baseline, core::num::NonZeroU64::new(5), None, DEFAULT_ARGS_LIMIT) })
+    );
+    assert_eq!(parse(args("report a.sakeprof --title t")), Ok(Command::Report { profile: PathBuf::from("a.sakeprof"), out: PathBuf::from("a.report.html"), title: Some("t".to_owned()) }));
+    assert_eq!(parse(args("summary a")), Ok(Command::Summary { profile: PathBuf::from("a") }));
+    assert_eq!(parse(args("fetch 体験 --list --refresh --cache c")), Ok(Command::Fetch { query: "体験".to_owned(), list: true, refresh: true, cache: Some(PathBuf::from("c")) }));
     assert_eq!(parse(args("top a --by steps --kind API -n 5")), Ok(Command::Top { profile: PathBuf::from("a"), by: Weight::Steps, kind: Some("API".to_owned()), rows: 5 }));
     assert_eq!(parse(args("flame a.sakeprof")), Ok(Command::Flame { profile: PathBuf::from("a.sakeprof"), out: PathBuf::from("a.html"), title: None }));
     assert_eq!(parse(args("diff a b")), Ok(Command::Diff { base: PathBuf::from("a"), new: PathBuf::from("b"), by: Weight::Time, rows: 30 }));
@@ -129,6 +147,14 @@ fn the_command_line_is_read_and_refused_with_reasons() {
         ("top a --what", "知らない選択肢: --what"),
         ("top a -n", "-n の値がありません"),
         ("pprof a", "知らないコマンド: pprof"),
+        ("run a --args-limit 3", "--args と一緒に使う"),
+        ("run a --args x --args-limit 0", "--args-limit の値 0"),
+        ("run a --codepage 437", "--codepage の値 437"),
+        ("replay a t --record x", "replay では --record を使えない"),
+        ("replay a", "sake の記録がありません"),
+        ("summary a -o x", "summary では -o を使えない"),
+        ("fetch", "探す語がありません"),
+        ("fetch x --bench", "fetch では --bench を使えない"),
     ] {
         let error = parse(args(bad)).unwrap_err();
         assert!(error.contains(why), "{bad}: {error}");
@@ -142,7 +168,7 @@ proptest! {
     fn any_profile_keeps_its_total_in_the_table(rows in proptest::collection::vec((proptest::collection::vec(0u8..4, 0..4), 0u64..1_000_000), 0..30)) {
         let names = ["[段] 実行", "[ゲスト] f", "[API] a!b", "[kome] grant"];
         let rows = rows.into_iter().map(|(stack, ns)| Row { stack: stack.into_iter().map(|at| names[usize::from(at)].to_owned()).collect(), self_ns: ns, calls: 1, steps: 0, alloc_bytes: 0, allocs: 0 }).collect();
-        let profile = Profile { meta: Meta::default(), rows };
+        let profile = Profile { meta: Meta::default(), rows, ..Profile::default() };
         let whole = total(&profile, Weight::Time);
         let table = flat(&profile, Weight::Time);
         prop_assert_eq!(table.iter().map(|row| row.own).sum::<u64>(), whole);

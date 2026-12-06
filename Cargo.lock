@@ -523,6 +523,7 @@ dependencies = [
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
+ "sha2",
 ]
 
 [[package]]

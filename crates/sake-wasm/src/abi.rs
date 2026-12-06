@@ -138,6 +138,23 @@ impl Code {
     /// 全ての理由。番号の順。
     pub const ALL: [Code; 6] = [Code::Budget, Code::Next, Code::Fault, Code::Trap, Code::Interpret, Code::Short];
 
+    /// 計測器へ伝える、ブロックが返った理由。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 同じ名前の sake_meter::BlockExit (理由ごとに違う) @test(every_code_has_its_own_block_exit)
+    #[must_use]
+    pub const fn exit(self) -> sake_meter::BlockExit {
+        match self {
+            Code::Budget => sake_meter::BlockExit::Budget,
+            Code::Next => sake_meter::BlockExit::Next,
+            Code::Fault => sake_meter::BlockExit::Fault,
+            Code::Trap => sake_meter::BlockExit::Trap,
+            Code::Interpret => sake_meter::BlockExit::Interpret,
+            Code::Short => sake_meter::BlockExit::Short,
+        }
+    }
+
     /// 番号。
     ///
     /// # 契約

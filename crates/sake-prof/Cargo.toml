@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "sake と kome のプロファイラー: 計測した実行、top の表、畳んだ連なり、フレームグラフ (HTML)、二つの記録の比較"
+description = "sake と kome のプロファイラー: 計測した実行、top の表、畳んだ連なり、フレームグラフ (HTML)、二つの記録の比較、HTML のレポート、要約、VN Mirror Archive の体験版の取得"
 
 # 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
@@ -13,6 +13,7 @@ sake.workspace = true
 sake-meter.workspace = true
 sake-wasm.workspace = true
 sake-wasmi.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
