@@ -165,15 +165,98 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
         }
         Depth::Rgb555 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
     };
-    let mapped = align_up(layout.bytes(), PAGE).ok_or(End::Limit(Resource::BackingBytes))?;
-    let bits = win.allocate(env, mapped, crate::win::vm::Origin::DibBits)?.map_err(End::Limit)?;
+    let bits = dib_bits(win, env, layout)?;
     if bits_out != 0 && !write_guest(win, env, bits_out, &bits.get().to_le_bytes())? {
         win.release(env, bits)?;
         return Err(unsupported(API, "書けない ppvBits"));
     }
-    let dib = Dib { bits, mapped, layout, palette };
-    let handle = win.gdi.insert(Object::Bitmap(Bitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
+    Ok(Reply::Return(insert_dib(win, Dib { bits, mapped: dib_mapped(layout)?, layout, palette })?.0))
+}
+
+/// DIB の画素のメモリの長さ (ページの倍数)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ページへ揃えるとあふれれば `Limit(BackingBytes)`
+/// - 後: 並びのバイト数をページの境へ切り上げた長さ
+fn dib_mapped(layout: Layout) -> Result<u32, End> {
+    align_up(layout.bytes(), PAGE).ok_or(End::Limit(Resource::BackingBytes))
+}
+
+/// DIB の画素のメモリを確保する (中身は 0)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 長さがあふれるか場所が尽きれば `Limit`
+/// - 後: ページの境へ揃えた読み書きできるゲストのメモリの場所
+/// - 変える: env, win.allocations
+/// - 失敗: 変えうる env — 確保の途中で止まる
+fn dib_bits(win: &mut Windows, env: &mut Env<'_>, layout: Layout) -> Result<Va, End> {
+    win.allocate(env, dib_mapped(layout)?, crate::win::vm::Origin::DibBits)?.map_err(End::Limit)
+}
+
+/// DIB のビットマップを覚えてハンドルを返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: どの DC にも選んでいない DIB のビットマップのハンドル
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+fn insert_dib(win: &mut Windows, dib: Dib) -> Result<Hgdi, End> {
+    win.gdi.insert(Object::Bitmap(Bitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))
+}
+
+/// 下から上の 24 ビットの DIB のビットマップを作り、上から下の行の B G R の画素 `bgr` を書く
+/// (OleLoadPicture の絵。CreateDIBSection と同じ DIB で、行の終わりは 4 バイトへ揃える)。
+///
+/// # 契約
+/// - 前: `bgr` は `width * height * 3` バイト @caller
+/// - 拒む: 幅か高さが 0 か大きすぎる、画素の数が合わない、書けなければ `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 後: 画素を下の行から書いた DIB のビットマップのハンドル @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env, win.gdi, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 確保した後で書けなければ確保を戻してから止まる
+pub(crate) fn picture_dib(win: &mut Windows, env: &mut Env<'_>, api: &'static str, width: u32, height: u32, bgr: &[u8]) -> Result<Hgdi, End> {
+    let wide = i32::try_from(width).map_err(|_| unsupported(api, "大きすぎる絵"))?;
+    let high = i32::try_from(height).map_err(|_| unsupported(api, "大きすぎる絵"))?;
+    let layout = Layout::new(wide, high, Depth::Rgb24).ok_or(unsupported(api, "幅か高さが 0 か大きすぎる絵"))?;
+    let row = host_len(width.checked_mul(3).ok_or(unsupported(api, "大きすぎる絵"))?);
+    let stride = host_len(layout.stride());
+    let mut bytes = vec![0u8; host_len(layout.bytes())];
+    let rows = bgr.chunks_exact(row.max(1));
+    if rows.len() != host_len(height) || !rows.remainder().is_empty() {
+        return Err(state("絵の画素の数"));
+    }
+    for (line, target) in rows.rev().zip(bytes.chunks_exact_mut(stride.max(1))) {
+        target.get_mut(..row).ok_or(state("DIB の行"))?.copy_from_slice(line);
+    }
+    let bits = dib_bits(win, env, layout)?;
+    if !write_guest(win, env, bits.get(), &bytes)? {
+        win.release(env, bits)?;
+        return Err(state("DIB の画素を書けない"));
+    }
+    insert_dib(win, Dib { bits, mapped: dib_mapped(layout)?, layout, palette: Vec::new() })
+}
+
+/// DC に選んでいない DIB のビットマップを消し、画素のメモリを解放する (IPicture の Release)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DIB のビットマップでない、または DC に選んであれば `End`
+/// - 後: ビットマップを外し、画素のメモリを解放する @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env, win.gdi, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 外した後で解放の途中で止まる
+pub(crate) fn delete_dib(win: &mut Windows, env: &mut Env<'_>, api: &'static str, bitmap: Hgdi) -> Result<(), End> {
+    let Some(Object::Bitmap(Bitmap::Dib(_), owner)) = win.gdi.get(bitmap) else {
+        return Err(unsupported(api, "消えた絵のビットマップ"));
+    };
+    if owner.is_some() {
+        return Err(unsupported(api, "DC に選んである絵のビットマップ"));
+    }
+    if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = win.gdi.remove(bitmap) {
+        win.release(env, dib.bits)?;
+    }
+    Ok(())
 }
 
 /// SelectObject で選ぶものの種類。

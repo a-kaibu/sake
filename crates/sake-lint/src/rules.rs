@@ -274,7 +274,7 @@ pub const RULES: &[Rule] = &[
     crate::outputs::RULE,
     crate::owned::RULE,
     crate::rewrites::RULE,
-    crate::ready::RULE, crate::divisions::RULE, crate::sse_tier::RULE, crate::heaps::RULE, crate::wcflags::RULE, crate::mutexes::RULE, crate::curdir::RULE, crate::curdir::SYSTEM_RULE, crate::curdir::EMPTY_ROOT_RULE, crate::accel::RULE, crate::menus::RULE, crate::mixers::RULE, crate::mcinames::RULE, crate::secattrs::RULE, crate::coinit::RULE, crate::timecaps::RULE, crate::tickgrid::RULE, crate::trials::RULE, crate::nodeguests::RULE, crate::exenames::RULE, crate::menuitems::RULE, crate::menubar::RULE, crate::menudraw::RULE, crate::oncefirst::RULE,
+    crate::ready::RULE, crate::divisions::RULE, crate::sse_tier::RULE, crate::heaps::RULE, crate::wcflags::RULE, crate::mutexes::RULE, crate::curdir::RULE, crate::curdir::SYSTEM_RULE, crate::curdir::EMPTY_ROOT_RULE, crate::accel::RULE, crate::menus::RULE, crate::mixers::RULE, crate::mcinames::RULE, crate::secattrs::RULE, crate::coinit::RULE, crate::timecaps::RULE, crate::tickgrid::RULE, crate::trials::RULE, crate::nodeguests::RULE, crate::exenames::RULE, crate::menuitems::RULE, crate::menubar::RULE, crate::menudraw::RULE, crate::oncefirst::RULE, crate::olepicture::RULE,
     crate::payload::RULE, crate::lazy_flags::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,

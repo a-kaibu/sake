@@ -2080,7 +2080,7 @@ module = "kernel32"
 name = "GetProcAddress"
 args = 2
 contract = "実行ファイル (NULL のハンドルも) とゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL は import と同じく表の関数か、呼ばれたら止まる入口 (Windows に無い名前でも NULL にならない)。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
-unsupported = ["260 バイトを超える名前", "ASCII でない名前", "互換層が作る DLL の序数"]
+unsupported = ["260 バイトを超える名前", "ASCII でない名前", "互換層が作る DLL の表に無い序数"]
 verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing, exe.function, exe.data, exe.forward, exe.missing, exe.ordinal.outside, exe.null, exe.null.missing"]
 
 [[api]]
@@ -3576,3 +3576,175 @@ args = 3
 contract = "DOS の日付と時刻の月 (1-12)・日 (その月の長さまで、閏年の 2 月は 29)・時 (0-23)・分 (0-59)・秒 (0-58) が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)。誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE。地方時からの変換はしない。"
 unsupported = []
 verified = ["dostime.golden: from.epoch, from.odd, from.now, from.last, from.month0, from.month13, from.day0, from.feb30, from.feb29, from.feb29_2001, from.feb29_2100, from.apr31, from.hour24, from.minute60, from.second30"]
+
+[[api]]
+module = "ole32"
+name = "CreateStreamOnHGlobal"
+args = 3
+contract = "動かせるブロックの HGLOBAL の上の流れ (IStream) を参照 1 で作り、*ppstm に書いて S_OK。最後のエラーを 0 にする。流れは Release で参照が 0 になると HGLOBAL を解放する (fDeleteOnRelease が TRUE)。HGLOBAL の鍵の数は変えない。"
+unsupported = [
+    "NULL の HGLOBAL (新しく確保する)",
+    "fDeleteOnRelease が FALSE",
+    "捨てた動かせるブロック",
+    "固定のブロック",
+    "Global・Local のブロックでない手",
+    "動かせるブロックの中身の指し先を手として渡す",
+    "NULL か書けない出力先",
+]
+verified = ["olepicture.golden: stream"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Release"
+args = 1
+contract = "参照を一つ減らして残りの数を返す。0 になれば HGLOBAL を GlobalFree と同じく解放し (後の GlobalSize は 0 と ERROR_INVALID_HANDLE)、最後のエラーを 0 にする。"
+unsupported = [
+    "流れでないポインタ",
+    "流れか絵でないポインタ",
+]
+verified = ["olepicture.golden: picture.release"]
+
+[[api]]
+module = "oleaut32"
+name = "OleLoadPicture"
+args = 5
+contract = "CreateStreamOnHGlobal の流れの HGLOBAL の全てを baseline の JPEG として読み (libjpeg の整数の精密な逆 DCT・滑らかな色差の拡大・YCbCr の表と全ての画素が同じ)、下から上の 24 ビットの DIB のビットマップ (灰色も B=G=R の 24 ビット) の IPicture を参照 1 で作って *ppvObj に書き、S_OK。最後のエラーを 0 にする。流れの参照は増やさない。HIMETRIC の大きさは MulDiv(画素, 2540, 96)。oleaut32 の序数 418 でも import できる。"
+unsupported = [
+    "CreateStreamOnHGlobal の流れでない IStream",
+    "0 でない lSize",
+    "fRunmode が TRUE",
+    "読めない IID",
+    "IID_IPicture でない IID",
+    "捨てた動かせるブロック",
+    "固定のブロック",
+    "Global・Local のブロックでない手",
+    "動かせるブロックの中身の指し先を手として渡す",
+    "大きすぎる絵",
+    "幅か高さが 0 か大きすぎる絵",
+    "NULL か書けない出力先",
+    "長さに収まらない Huffman の符号",
+    "Huffman の表の数と値の数が違う",
+    "途中で切れた圧縮のデータ",
+    "圧縮のデータの途中の印",
+    "Huffman の表の外の値",
+    "16 ビットで終わらない Huffman の符号",
+    "並びの合わない restart の印",
+    "途中で切れた JPEG",
+    "長さが 2 未満の印",
+    "4 以上の量子化の表の番号",
+    "精度が 8・16 ビット以外の量子化の表",
+    "途中で切れた量子化の表",
+    "途中で切れた Huffman の表",
+    "DC・AC 以外の Huffman の表",
+    "4 以上の Huffman の表の番号",
+    "二つ目の SOF",
+    "8 ビット以外の標本の精度",
+    "幅か高さが 0 の JPEG (DNL の高さ)",
+    "途中で切れた SOF",
+    "成分の数が 1・3 以外の JPEG",
+    "1..=4 の外の標本化の倍率",
+    "SOF の前の SOS",
+    "途中で切れた SOS",
+    "成分ごとに分かれた scan",
+    "SOF と違う順か番号の scan の成分",
+    "baseline でない scan (Ss・Se・Ah・Al)",
+    "1x1 でない倍率の灰色の JPEG",
+    "Y の倍率が 1x1・2x1・2x2 以外の JPEG",
+    "色差の倍率が 1x1 でない JPEG",
+    "SOI で始まらないデータ",
+    "印でない位置",
+    "見出しの中の SOI・EOI・TEM・RST",
+    "SOF0 以外の SOF (拡張・プログレッシブ・可逆・算術)",
+    "JPG の印",
+    "算術符号の表 (DAC)",
+    "DNL の印",
+    "JFIF の解像度の単位が 0 (縦横の比だけ) でない JPEG",
+    "印の後の 0",
+    "JFIF の APP0 の無い JPEG",
+    "SOF の無い JPEG",
+    "色差の縮めた幅が 2 以下の JPEG (libjpeg-turbo は滑らかに拡大しない)",
+    "大きすぎる JPEG",
+    "無い量子化の表",
+    "無い DC の Huffman の表",
+    "無い AC の Huffman の表",
+    "圧縮のデータの後が EOI でない JPEG",
+    "15 ビットを超える DC の差",
+    "63 を超える AC の位置",
+]
+verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
+
+[[api]]
+module = "oleaut32"
+name = "IPicture::Release"
+args = 1
+contract = "参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない。"
+unsupported = [
+    "絵でないポインタ",
+    "流れか絵でないポインタ",
+    "消えた絵のビットマップ",
+    "DC に選んである絵のビットマップ",
+]
+verified = ["olepicture.golden: picture.release"]
+
+[[api]]
+module = "oleaut32"
+name = "IPicture::get_Handle"
+args = 2
+contract = "絵の DIB のビットマップのハンドルを書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "絵でないポインタ",
+    "NULL か書けない出力先",
+]
+verified = ["olepicture.golden: handle.hr"]
+
+[[api]]
+module = "oleaut32"
+name = "IPicture::get_Type"
+args = 2
+contract = "PICTYPE_BITMAP (1) を 16 ビットで書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "絵でないポインタ",
+    "NULL か書けない出力先",
+]
+verified = ["olepicture.golden: type.hr"]
+
+[[api]]
+module = "oleaut32"
+name = "IPicture::get_Width"
+args = 2
+contract = "HIMETRIC の幅 (MulDiv(画素, 2540, 96)) を書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "絵でないポインタ",
+    "NULL か書けない出力先",
+]
+verified = ["olepicture.golden: type.hr"]
+
+[[api]]
+module = "oleaut32"
+name = "IPicture::get_Height"
+args = 2
+contract = "HIMETRIC の高さ (MulDiv(画素, 2540, 96)) を書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "絵でないポインタ",
+    "NULL か書けない出力先",
+]
+verified = ["olepicture.golden: type.hr"]
+
+[[api]]
+module = "oleaut32"
+name = "IPicture::Render"
+args = 11
+contract = "絵と同じ画素の大きさで、転送先の上下を返して転送元をそのまま (x, y, w, -h, 0, 0, W, H) か、転送先をそのままで転送元の上下を返す (x, y, w, h, 0, H, W, -H) 描画は、絵をそのまま DC の論理の座標へ写して S_OK。最後のエラーは変えない。"
+unsupported = [
+    "絵でないポインタ",
+    "NULL でない prcWBounds (メタファイルの DC)",
+    "絵と違う大きさ・絵の一部・左右か上下を返す描画",
+    "DIB でない絵のビットマップ",
+    "DC の clip で欠ける描画",
+    "DC でないハンドル",
+    "既定の 1 ビットのビットマップへの描画",
+    "画面の DC への描画",
+    "負の幅か高さ",
+    "転送元のビットマップの外を含む転送",
+]
+verified = ["olepicture.golden: pixels.width, memory"]

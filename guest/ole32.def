@@ -4,3 +4,4 @@ CoInitialize@4
 CoUninitialize@0
 StringFromGUID2@12
 CoCreateGuid@4
+CreateStreamOnHGlobal@12

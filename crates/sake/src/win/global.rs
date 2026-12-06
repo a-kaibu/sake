@@ -453,6 +453,34 @@ fn free(win: &mut Windows, family: Family, handle: u32) -> Result<Reply, End> {
     Ok(Reply::Return(0))
 }
 
+/// 動かせるブロックの中身の場所と頼まれた大きさ (CreateStreamOnHGlobal の流れが読む)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 動かせるブロックでない手 (固定のブロックを含む)、捨てたブロックなら `End` (Windows で測っていない)
+/// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+pub(super) fn moveable_contents(win: &Windows, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+    match target(win, api, handle)? {
+        Target::Moveable(Moveable { data: Some(data), size, .. }) => Ok((data, size)),
+        Target::Moveable(Moveable { data: None, .. }) => Err(unsupported(api, "捨てた動かせるブロック")),
+        Target::Fixed => Err(unsupported(api, "固定のブロック")),
+    }
+}
+
+/// 動かせるブロックを `GlobalFree` と同じく解放する (流れの Release の fDeleteOnRelease)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`target`] の拒む手なら `End`
+/// - 後: [`free`] と同じに解放する。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: win.heaps, win.globals
+/// - 失敗: 何も変えない
+pub(super) fn free_moveable(win: &mut Windows, api: &'static str, handle: u32) -> Result<(), End> {
+    target(win, api, handle)?;
+    free(win, Family::Global, handle).map(|_| ())
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`alloc`] と同じ

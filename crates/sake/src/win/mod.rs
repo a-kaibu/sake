@@ -61,6 +61,7 @@ mod threads;
 pub mod user;
 mod version;
 mod ole32;
+mod picture;
 pub mod vm;
 pub mod winmm;
 
@@ -341,6 +342,7 @@ pub struct Windows {
     current_dir: crate::host::HostPath,
     /// スレッドごとの COM の初期化の回数。
     co_init: ole32::Com,
+    pictures: picture::Pictures,
     /// ファイルの検索のハンドル。
     finds: find::Finds,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
@@ -497,6 +499,7 @@ impl Windows {
             sorting: codepage::compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
             co_init: ole32::Com::default(),
+            pictures: picture::Pictures::default(),
             finds: find::Finds::default(),
             tls: None,
             sections: BTreeMap::new(),
@@ -672,11 +675,7 @@ impl Windows {
     fn host_gate(&mut self, import: &Import) -> Option<u32> {
         let module = import.module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").unwrap_or(&module);
-        let known = match &import.symbol {
-            Symbol::Name(name) => api::find(module, name),
-            Symbol::Ordinal(_) => None,
-        };
-        let target = match known {
+        let target = match api::find_symbol(module, &import.symbol) {
             Some((table, index)) => GateTarget::Api(table, index),
             None => GateTarget::Missing {
                 module: import.module.clone(),

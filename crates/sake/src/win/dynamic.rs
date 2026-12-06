@@ -303,12 +303,10 @@ fn get_proc_address(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, name]
     let Some(stem) = win.table_named(handle).filter(|stem| win.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)) else {
         return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
     };
-    let Symbol::Name(text) = symbol else {
-        return Err(unsupported(API, "互換層が作る DLL の序数"));
-    };
-    let target = match super::api::find(&stem, &text) {
-        Some((table, index)) => GateTarget::Api(table, index),
-        None => GateTarget::Missing { module: format!("{stem}.dll"), symbol: text },
+    let target = match (super::api::find_symbol(&stem, &symbol), symbol) {
+        (Some((table, index)), _) => GateTarget::Api(table, index),
+        (None, Symbol::Name(text)) => GateTarget::Missing { module: format!("{stem}.dll"), symbol: text },
+        (None, Symbol::Ordinal(_)) => return Err(unsupported(API, "互換層が作る DLL の表に無い序数")),
     };
     let addr = win.gate_address(target).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
     Ok(Reply::Return(addr))

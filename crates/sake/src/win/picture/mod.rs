@@ -1,0 +1,402 @@
+//! OLE の絵: ole32 の `CreateStreamOnHGlobal` (HGLOBAL の上の IStream) と、oleaut32 の `OleLoadPicture`
+//! (JPEG を読んだ IPicture)。
+//!
+//! 全て Windows 実機 (guest/olepicture.golden) で測った。
+//! - CreateStreamOnHGlobal(動かせるブロック, TRUE, &流れ): S_OK で最後のエラーを 0 にする。流れの参照は 1。HGLOBAL の
+//!   鍵の数は変えない (GlobalFlags は流れを作った後も絵を読んだ後も 0)。
+//! - OleLoadPicture(流れ, 0, FALSE, IID_IPicture, &絵): 流れの全てを JPEG として読み ([`jpeg`])、S_OK で最後の
+//!   エラーを 0 にする。流れの参照は増やさない (後の Release が 0 を返す)。絵は下から上の 24 ビットの DIB の
+//!   ビットマップ (灰色の JPEG も 24 ビットで B=G=R) で、HIMETRIC の大きさは画素の数を 96 DPI で換算して丸めた値
+//!   (MulDiv(画素, 2540, 96))。
+//! - IPicture の get_Type は PICTYPE_BITMAP (1)、get_Width・get_Height は HIMETRIC の大きさ、get_Handle は
+//!   ビットマップのハンドル。
+//! - Render は、絵と同じ画素の大きさで上下を返さない二つの形 (転送先の上下を返して転送元をそのまま、または
+//!   転送先をそのままで転送元の上下を返す) を測り、どちらも絵をそのまま写して S_OK、最後のエラーは変えない。
+//! - 流れの Release は参照が 0 になると HGLOBAL を解放し (後の GlobalSize は 0 と ERROR_INVALID_HANDLE)、最後の
+//!   エラーを 0 にする。絵の Release は参照が 0 になるとビットマップを消し (後の GetObjectA は 0)、最後のエラーは変えない。get_* も最後の
+//!   エラーを変えない。
+
+pub mod jpeg;
+
+use std::collections::BTreeMap;
+
+use super::api::{Api, At, api, unsupported};
+use super::com::{Interface, Slot};
+use super::error::WinError;
+use super::gdi::Hgdi;
+use super::{Env, Reply, Windows, global, state};
+use crate::end::End;
+use crate::guest::Va;
+
+/// OLE の絵の関数。
+pub static APIS: [Api; 2] = [
+    api!("ole32", "CreateStreamOnHGlobal", create_stream_on_hglobal, 3),
+    api!("oleaut32", "OleLoadPicture", ole_load_picture, 5),
+];
+
+/// IStream (objidl.h の宣言の順)。
+pub static ISTREAM: Interface = Interface {
+    module: "ole32",
+    name: "IStream",
+    slots: &[
+        Slot::Missing("IStream::QueryInterface"),
+        Slot::Missing("IStream::AddRef"),
+        Slot::Api(api!("ole32", "IStream::Release", stream_release, 1)),
+        Slot::Missing("IStream::Read"),
+        Slot::Missing("IStream::Write"),
+        Slot::Missing("IStream::Seek"),
+        Slot::Missing("IStream::SetSize"),
+        Slot::Missing("IStream::CopyTo"),
+        Slot::Missing("IStream::Commit"),
+        Slot::Missing("IStream::Revert"),
+        Slot::Missing("IStream::LockRegion"),
+        Slot::Missing("IStream::UnlockRegion"),
+        Slot::Missing("IStream::Stat"),
+        Slot::Missing("IStream::Clone"),
+    ],
+};
+
+/// IPicture (ocidl.h の宣言の順)。
+pub static IPICTURE: Interface = Interface {
+    module: "oleaut32",
+    name: "IPicture",
+    slots: &[
+        Slot::Missing("IPicture::QueryInterface"),
+        Slot::Missing("IPicture::AddRef"),
+        Slot::Api(api!("oleaut32", "IPicture::Release", picture_release, 1)),
+        Slot::Api(api!("oleaut32", "IPicture::get_Handle", get_handle, 2)),
+        Slot::Missing("IPicture::get_hPal"),
+        Slot::Api(api!("oleaut32", "IPicture::get_Type", get_type, 2)),
+        Slot::Api(api!("oleaut32", "IPicture::get_Width", get_width, 2)),
+        Slot::Api(api!("oleaut32", "IPicture::get_Height", get_height, 2)),
+        Slot::Api(api!("oleaut32", "IPicture::Render", render, 11)),
+        Slot::Missing("IPicture::set_hPal"),
+        Slot::Missing("IPicture::get_CurDC"),
+        Slot::Missing("IPicture::SelectPicture"),
+        Slot::Missing("IPicture::get_KeepOriginalFormat"),
+        Slot::Missing("IPicture::put_KeepOriginalFormat"),
+        Slot::Missing("IPicture::PictureChanged"),
+        Slot::Missing("IPicture::SaveAsFile"),
+        Slot::Missing("IPicture::get_Attributes"),
+    ],
+};
+
+/// S_OK。
+const S_OK: u32 = 0;
+/// PICTYPE_BITMAP。
+const PICTYPE_BITMAP: u32 = 1;
+/// IID_IPicture {7BF80980-BF32-101A-8BBB-00AA00300CAB} の 16 バイト。
+const IID_IPICTURE: [u8; 16] = [0x80, 0x09, 0xF8, 0x7B, 0x32, 0xBF, 0x1A, 0x10, 0x8B, 0xBB, 0x00, 0xAA, 0x00, 0x30, 0x0C, 0xAB];
+/// HIMETRIC の 1 インチ (0.01 mm の数)。
+const HIMETRIC_INCH: i32 = 2540;
+/// 画面の DPI (GetDeviceCaps の LOGPIXELSX・LOGPIXELSY)。
+const SCREEN_DPI: i32 = 96;
+
+/// 読んだ絵。
+#[derive(Clone, Copy, Debug)]
+struct Picture {
+    /// DIB のビットマップ。
+    bitmap: Hgdi,
+    /// 画素の幅と高さ。
+    pixels: (u32, u32),
+    /// HIMETRIC の幅と高さ。
+    himetric: (i32, i32),
+}
+
+/// オブジェクトの種類。
+#[derive(Clone, Copy, Debug)]
+enum Kind {
+    /// HGLOBAL の上の流れ (Release で HGLOBAL を解放する)。
+    Stream {
+        /// 動かせるブロックの手。
+        global: u32,
+    },
+    /// 絵。
+    Picture(Picture),
+}
+
+/// 一つのオブジェクト。
+#[derive(Clone, Copy, Debug)]
+struct Object {
+    /// 参照の数。
+    refs: u32,
+    /// 種類。
+    kind: Kind,
+}
+
+/// 作った流れと絵 (COM の区画の番地から)。
+#[derive(Debug, Default)]
+pub struct Pictures {
+    objects: BTreeMap<u32, Object>,
+}
+
+/// 画素の数を HIMETRIC にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 大きすぎる数なら `End`
+/// - 後: MulDiv(画素, 2540, 96) (0 から遠い側へ丸める) @test(sake::olepicture olepicture::the_default_host_matches_windows)
+fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
+    let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, "大きすぎる絵"))?;
+    let value = super::muldiv::mul_div(pixels, HIMETRIC_INCH, SCREEN_DPI);
+    if value < 0 {
+        return Err(unsupported(api, "大きすぎる絵"));
+    }
+    Ok(value)
+}
+
+/// ゲストへ書く。書けなければ扱わない使い方。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けなければ `End` (Windows で測っていない)
+/// - 後: `addr` へ `bytes` を書いた
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
+    if addr == 0 || env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.is_err() {
+        return Err(unsupported(api, "NULL か書けない出力先"));
+    }
+    Ok(())
+}
+
+/// 新しいオブジェクトを作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
+/// - 後: `interface` の区画を作り、参照 1 の `kind` として覚えて、その番地を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 区画を作る途中で止まる。オブジェクトは覚えない
+fn new_object(win: &mut Windows, env: &mut Env<'_>, interface: &'static Interface, kind: Kind) -> Result<u32, End> {
+    let addr = win.com_new(env, interface)?.map_err(End::Limit)?;
+    win.pictures.objects.insert(addr, Object { refs: 1, kind });
+    Ok(addr)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL の HGLOBAL (新しく確保する)、fDeleteOnRelease が FALSE、動かせるブロックでない手 (Windows で測っていない)、
+///   NULL か書けない出力先なら `End`。区画が尽きれば `Limit`
+/// - 後: 参照 1 の流れを作って出力先へ書き、最後のエラーを 0 にして S_OK @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 流れを作った後で書けずに止まる (流れは残る)
+fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memory, delete, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "CreateStreamOnHGlobal";
+    if memory == 0 {
+        return Err(unsupported(API, "NULL の HGLOBAL (新しく確保する)"));
+    }
+    if delete == 0 {
+        return Err(unsupported(API, "fDeleteOnRelease が FALSE"));
+    }
+    global::moveable_contents(win, API, memory)?;
+    let stream = new_object(win, env, &ISTREAM, Kind::Stream { global: memory })?;
+    put(win, env, API, out, &stream.to_le_bytes())?;
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 流れでない、lSize が 0 でない、fRunmode が TRUE、IID_IPicture でない (Windows で測っていない)、読めない IID、
+///   JPEG として扱えない中身 ([`jpeg::decode`] の理由)、NULL か書けない出力先なら `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 後: 流れの HGLOBAL の全てを JPEG として読み、下から上の 24 ビットの DIB のビットマップの絵を参照 1 で作って出力先へ書き、
+///   最後のエラーを 0 にして S_OK。流れの参照は変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — ビットマップや絵を作った後で書けずに止まる
+fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size, run_mode, iid, out]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "OleLoadPicture";
+    let Some(Object { kind: Kind::Stream { global: memory }, .. }) = win.pictures.objects.get(&stream).copied() else {
+        return Err(unsupported(API, "CreateStreamOnHGlobal の流れでない IStream"));
+    };
+    if size != 0 {
+        return Err(unsupported(API, "0 でない lSize"));
+    }
+    if run_mode != 0 {
+        return Err(unsupported(API, "fRunmode が TRUE"));
+    }
+    let mut guid = [0u8; 16];
+    if env.mem(win.process, |mem| mem.read(Va::new(iid), &mut guid))?.is_err() {
+        return Err(unsupported(API, "読めない IID"));
+    }
+    if guid != IID_IPICTURE {
+        return Err(unsupported(API, "IID_IPicture でない IID"));
+    }
+    let (data, len) = global::moveable_contents(win, API, memory)?;
+    let mut bytes = vec![0u8; crate::guest::host_len(len)];
+    if env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))?.is_err() {
+        return Err(state("動かせるブロックの中身を読めない"));
+    }
+    let image = jpeg::decode(&bytes).map_err(|refusal| match refusal {
+        jpeg::Refusal::Unsupported(why) => unsupported(API, why),
+        jpeg::Refusal::Invariant(why) => state(why),
+    })?;
+    let bitmap = super::gdi::api::picture_dib(win, env, API, image.width, image.height, &image.bgr)?;
+    let picture = Picture { bitmap, pixels: (image.width, image.height), himetric: (himetric(API, image.width)?, himetric(API, image.height)?) };
+    let addr = new_object(win, env, &IPICTURE, Kind::Picture(picture))?;
+    put(win, env, API, out, &addr.to_le_bytes())?;
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// 参照を一つ減らし、0 になったらオブジェクトを外して区画を空ける。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: このモジュールのオブジェクトでないか参照が 0 なら `End`
+/// - 後: 残りの数と、0 になったなら外したオブジェクトの種類
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 外した後で区画を空ける途中で止まる
+fn drop_ref(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32) -> Result<(u32, Option<Kind>), End> {
+    let object = win.pictures.objects.get_mut(&this).ok_or(unsupported(api, "流れか絵でないポインタ"))?;
+    let refs = object.refs.checked_sub(1).ok_or(state("参照の数が 0 のオブジェクト"))?;
+    if refs > 0 {
+        object.refs = refs;
+        return Ok((refs, None));
+    }
+    let removed = win.pictures.objects.remove(&this).ok_or(state("流れか絵が無い"))?;
+    win.com_free(env, this)?;
+    Ok((0, Some(removed.kind)))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 流れでなければ `End`
+/// - 後: 参照を一つ減らして残りの数を返す。0 になれば HGLOBAL を解放して最後のエラーを 0 にする @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 外した後で解放か最後のエラーを書く途中で止まる
+fn stream_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "IStream::Release";
+    if !matches!(win.pictures.objects.get(&this), Some(Object { kind: Kind::Stream { .. }, .. })) {
+        return Err(unsupported(API, "流れでないポインタ"));
+    }
+    let (refs, removed) = drop_ref(win, env, API, this)?;
+    if let Some(Kind::Stream { global: memory }) = removed {
+        global::free_moveable(win, API, memory)?;
+        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    }
+    Ok(Reply::Return(refs))
+}
+
+/// 絵の状態。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 絵でなければ `End`
+/// - 後: その絵
+/// - 失敗: 何も変えない
+fn picture(win: &Windows, api: &'static str, this: u32) -> Result<Picture, End> {
+    match win.pictures.objects.get(&this) {
+        Some(Object { kind: Kind::Picture(picture), .. }) => Ok(*picture),
+        Some(Object { kind: Kind::Stream { .. }, .. }) | None => Err(unsupported(api, "絵でないポインタ")),
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 絵でなければ `End`
+/// - 後: 参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 外した後で消す途中で止まる
+fn picture_release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "IPicture::Release";
+    picture(win, API, this)?;
+    let (refs, removed) = drop_ref(win, env, API, this)?;
+    if let Some(Kind::Picture(picture)) = removed {
+        super::gdi::api::delete_dib(win, env, API, picture.bitmap)?;
+    }
+    Ok(Reply::Return(refs))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 絵でない、NULL か書けない出力先なら `End`
+/// - 後: ビットマップのハンドルを書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_handle(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IPicture::get_Handle";
+    let picture = picture(win, API, this)?;
+    put(win, env, API, out, &picture.bitmap.0.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 絵でない、NULL か書けない出力先なら `End`
+/// - 後: PICTYPE_BITMAP の 16 ビットを書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_type(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IPicture::get_Type";
+    picture(win, API, this)?;
+    put(win, env, API, out, &u16::try_from(PICTYPE_BITMAP).map_err(|_| state("絵の種類"))?.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 絵でない、NULL か書けない出力先なら `End`
+/// - 後: HIMETRIC の幅を書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_width(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IPicture::get_Width";
+    let picture = picture(win, API, this)?;
+    put(win, env, API, out, &picture.himetric.0.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 絵でない、NULL か書けない出力先なら `End`
+/// - 後: HIMETRIC の高さを書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_height(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IPicture::get_Height";
+    let picture = picture(win, API, this)?;
+    put(win, env, API, out, &picture.himetric.1.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// Render の測った形の、絵を写す左上の論理の座標。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 転送先の大きさが絵の画素の大きさでない、転送元が絵の全体でない、上下を返す (二度返すか一度も返さない形を除く)、
+///   左右を返す形なら `None` (Windows で測っていない)
+/// - 後: 転送先の上下を返して転送元をそのまま (x, y, w, -h, 0, 0, W, H) なら (x, y - h)、転送先をそのままで転送元の上下を返す
+///   (x, y, w, h, 0, H, W, -H) なら (x, y) @test(sake::olepicture olepicture::the_default_host_matches_windows)
+fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i32; 8]) -> Option<(i32, i32)> {
+    let (width, height) = (i32::try_from(picture.pixels.0).ok()?, i32::try_from(picture.pixels.1).ok()?);
+    let (hm_width, hm_height) = picture.himetric;
+    if cx != width || src_x != 0 || src_cx != hm_width {
+        return None;
+    }
+    if cy == height.checked_neg()? && src_y == 0 && src_cy == hm_height {
+        return Some((x, y.checked_sub(height)?));
+    }
+    if cy == height && src_y == hm_height && src_cy == hm_height.checked_neg()? {
+        return Some((x, y));
+    }
+    None
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、`placement` の拒む形、[`super::gdi::draw_bitmap`] の拒むものは `End`
+/// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 写す途中で止まる
+fn render(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds]: [u32; 11]) -> Result<Reply, End> {
+    const API: &str = "IPicture::Render";
+    let picture = picture(win, API, this)?;
+    if bounds != 0 {
+        return Err(unsupported(API, "NULL でない prcWBounds (メタファイルの DC)"));
+    }
+    let args = [x, y, cx, cy, src_x, src_y, src_cx, src_cy].map(u32::cast_signed);
+    let origin = placement(&picture, args).ok_or(unsupported(API, "絵と違う大きさ・絵の一部・左右か上下を返す描画"))?;
+    super::gdi::draw_bitmap(win, env, API, dc, origin, picture.bitmap)?;
+    Ok(Reply::Return(S_OK))
+}

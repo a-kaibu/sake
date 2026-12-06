@@ -97,7 +97,7 @@ pub static APIS: [Api; 17] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 76] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS, &super::atoms::APIS, &super::user::spi::APIS, &super::user::atoms::APIS, &super::user::monitors::APIS, &super::ctype::APIS, &super::gdi::font::APIS, &super::user::accel::APIS, &super::user::menu::APIS, &super::ole32::APIS, &super::codepage::bytemap::APIS, &super::user::menus::APIS, &super::affinity::APIS, &super::interlocked::APIS, &super::memstatus::APIS, &super::codepage::compare::APIS, &super::winmm::mixer::APIS, &super::winmm::mci::APIS, &super::fileversion::APIS, &super::special::APIS, &super::user::enumerate::APIS, &super::find::APIS, &super::open::APIS, &super::dostime::APIS, &super::user::wintext::APIS, &super::findres::APIS, &super::gdi::attrs::APIS, &super::user::syscolor::APIS, &super::user::menustate::APIS, &super::user::setmenu::APIS];
+pub static TABLES: [&[Api]; 77] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS, &super::atoms::APIS, &super::user::spi::APIS, &super::user::atoms::APIS, &super::user::monitors::APIS, &super::ctype::APIS, &super::gdi::font::APIS, &super::user::accel::APIS, &super::user::menu::APIS, &super::ole32::APIS, &super::codepage::bytemap::APIS, &super::user::menus::APIS, &super::affinity::APIS, &super::interlocked::APIS, &super::memstatus::APIS, &super::codepage::compare::APIS, &super::winmm::mixer::APIS, &super::winmm::mci::APIS, &super::fileversion::APIS, &super::special::APIS, &super::user::enumerate::APIS, &super::find::APIS, &super::open::APIS, &super::dostime::APIS, &super::user::wintext::APIS, &super::findres::APIS, &super::gdi::attrs::APIS, &super::user::syscolor::APIS, &super::user::menustate::APIS, &super::user::setmenu::APIS, &super::picture::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -110,6 +110,27 @@ pub fn find(module: &str, name: &str) -> Option<(usize, usize)> {
     TABLES.iter().enumerate().find_map(|(table, apis)| {
         apis.iter().position(|spec| spec.module == module && spec.name == name).map(|index| (table, index))
     })
+}
+
+/// 序数で import される関数 (モジュール、序数、名前)。序数は Windows の DLL の export の序数と同じ
+/// (NScripter は oleaut32 を序数だけで import する)。
+pub static ORDINALS: [(&str, u16, &str); 1] = [("oleaut32", 418, "OleLoadPicture")];
+
+/// import の記号 (名前か序数) の関数。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 名前なら [`find`]、序数なら [`ORDINALS`] の名前の [`find`]。無ければ `None` @test(every_ordinal_names_an_api) @test(sake::olepicture olepicture::the_default_host_matches_windows)
+#[must_use]
+pub fn find_symbol(module: &str, symbol: &crate::pe::Symbol) -> Option<(usize, usize)> {
+    match symbol {
+        crate::pe::Symbol::Name(name) => find(module, name),
+        crate::pe::Symbol::Ordinal(ordinal) => {
+            let (_, _, name) = ORDINALS.iter().find(|(owner, number, _)| *owner == module && number == ordinal)?;
+            find(module, name)
+        }
+    }
 }
 
 /// `module` の関数 (全ての表から、表の順に)。
@@ -643,6 +664,15 @@ mod tests {
         }
         assert!(get(TABLES.len(), 0).is_none());
         assert!(find("kernel32", "NoSuchFunction").is_none());
+    }
+
+    #[test]
+    fn every_ordinal_names_an_api() {
+        for (module, ordinal, name) in ORDINALS {
+            assert_eq!(find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module} #{ordinal}");
+            assert!(find(module, name).is_some(), "{module}!{name}");
+        }
+        assert!(find_symbol("oleaut32", &crate::pe::Symbol::Ordinal(1)).is_none());
     }
 
 }

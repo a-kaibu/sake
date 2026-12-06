@@ -402,22 +402,61 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
         return Err(unsupported(API, "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"));
     }
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
-    let (dx, dy) = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
-    // 転送元を先に全て読む (同じ面の中で重なる転送も、全ての部分を読んでから書く)。
     let pat = if uses_pattern(code) { pattern(API, brush, &target.pixels)? } else { Pattern::Solid(0) };
+    blit(win, env, API, &target, area, (&source.pixels, (sx.saturating_sub(area.left), sy.saturating_sub(area.top))), (code, &pat))?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// 転送元の画素を ROP で転送先の clip と重なる矩形へ写す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 転送元のビットマップの外を含む転送、`source_pixels` の拒むもの、帯を読み書きできなければ `End`
+/// - 後: clip と重なる矩形ごとに、`shift` だけずらした転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
+/// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
+fn blit(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
     let mut parts = Vec::new();
     for part in target.clip.intersect(area).areas() {
         let from = part.shift(dx, dy);
-        if from.intersect(source.pixels.layout().bounds()) != from {
-            return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
+        if from.intersect(source.layout().bounds()) != from {
+            return Err(unsupported(api, "転送元のビットマップの外を含む転送"));
         }
-        parts.push((*part, source_pixels(win, env, &source.pixels, from, &target.pixels)?));
+        parts.push((*part, source_pixels(win, env, api, source, from, &target.pixels)?));
     }
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
         paint(win, env, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
     }
-    Ok(Reply::Return(TRUE))
+    Ok(())
+}
+
+/// SRCCOPY。
+const SRCCOPY: u8 = 0xCC;
+
+/// DC の論理の (x, y) へ、DIB のビットマップ `bitmap` の全体をそのまま写す (IPicture::Render の、絵と同じ大きさで
+/// 上下を返さない描画)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `target` の拒む DC、DIB でないビットマップ、写す矩形の一部が DC の clip (面の外か DC の clip) で欠ける (Windows で
+///   測っていない)、`blit` の拒むものは `End`
+/// - 後: 矩形の画素を転送先の形式にして書く @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `blit` に従う
+pub(crate) fn draw_bitmap(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc: u32, (x, y): (i32, i32), bitmap: Hgdi) -> Result<(), End> {
+    let target = target(win, api, dc)?;
+    let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(bitmap) else {
+        return Err(unsupported(api, "DIB でない絵のビットマップ"));
+    };
+    let source = Pixels::Guest(dib.clone());
+    let layout = source.layout();
+    let area = area(api, &target.dc, x.cast_unsigned(), y.cast_unsigned(), layout.width(), layout.height())?;
+    if target.clip.intersect(area).areas() != [area] {
+        return Err(unsupported(api, "DC の clip で欠ける描画"));
+    }
+    blit(win, env, api, &target, area, (&source, (area.left.wrapping_neg(), area.top.wrapping_neg())), (SRCCOPY, &Pattern::Solid(0)))
 }
 
 /// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
@@ -428,8 +467,7 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
 /// - 後: 矩形の画素を行の順に、転送先の形式の生の値にした列
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-fn source_pixels(win: &Windows, env: &mut Env<'_>, source: &Pixels, from: Area, dest: &Pixels) -> Result<Vec<u32>, End> {
-    const API: &str = "BitBlt";
+fn source_pixels(win: &Windows, env: &mut Env<'_>, api: &'static str, source: &Pixels, from: Area, dest: &Pixels) -> Result<Vec<u32>, End> {
     let band = band_of(source, from)?;
     let bytes = read_band(win, env, source, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
@@ -437,7 +475,7 @@ fn source_pixels(win: &Windows, env: &mut Env<'_>, source: &Pixels, from: Area, 
     for row in coord(from.top)?..coord(from.bottom)? {
         for column in coord(from.left)?..coord(from.right)? {
             let raw = band.get(&bytes, column, row).ok_or(state("帯の外の画素"))?;
-            pixels.push(convert(API, raw, source, dest)?);
+            pixels.push(convert(api, raw, source, dest)?);
         }
     }
     Ok(pixels)

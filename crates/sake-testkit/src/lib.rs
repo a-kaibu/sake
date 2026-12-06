@@ -1232,3 +1232,10 @@ pub const ONCEPEEK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oncepeek.e
 pub const ONCEPEEK_GOLDEN: &[u8] = include_bytes!("../../../guest/oncepeek.golden");
 /// `guest/oncepeek.c` の終了コード。
 pub const ONCEPEEK_EXIT: u32 = 42;
+
+/// JPEG を OleLoadPicture で読む (CreateStreamOnHGlobal・IPicture)を確かめるゲスト (`guest/olepicture.c`)。
+pub const OLEPICTURE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/olepicture.exe"));
+/// `guest/olepicture.c` を Windows 実機で動かしたときの標準出力。
+pub const OLEPICTURE_GOLDEN: &[u8] = include_bytes!("../../../guest/olepicture.golden");
+/// `guest/olepicture.c` の終了コード。
+pub const OLEPICTURE_EXIT: u32 = 42;

@@ -4,6 +4,7 @@ sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
 sake win::affinity::tests::processors_are_the_measured_mask
 sake win::api::tests::every_api_is_found_where_the_tables_put_it
+sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
 sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_stage_is_ignored
 sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
@@ -13,6 +14,10 @@ sake win::dostime::tests::the_round_trip_lands_on_the_next_even_second
 sake win::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake win::ole32::tests::guids_are_version_4_and_differ
 sake win::open::tests::every_disposition_has_one_meaning
+sake win::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule
+sake win::picture::jpeg::idct::tests::range_limit_wraps_like_libjpeg
+sake win::picture::jpeg::tests::broken_jpegs_are_refused_or_decoded
+sake win::picture::jpeg::tests::every_measured_jpeg_decodes
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::seh::tests::a_context_round_trips_the_thread_state
 sake win::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
@@ -541,6 +546,8 @@ sake::nls nls::the_default_code_page_is_japanese
 sake::nls nls::the_default_host_matches_windows
 sake::oemchar oemchar::any_working_host_matches_windows
 sake::oemchar oemchar::the_default_host_matches_windows
+sake::olepicture olepicture::any_working_host_matches_windows
+sake::olepicture olepicture::the_default_host_matches_windows
 sake::onceadjust onceadjust::any_working_host_matches_windows
 sake::onceadjust onceadjust::the_default_host_matches_windows
 sake::onceadjustex onceadjustex::any_working_host_matches_windows
@@ -792,6 +799,7 @@ sake::translated_api translated_api::the_mutex_scenario_translated_matches_windo
 sake::translated_api translated_api::the_namedmutex_scenario_translated_matches_windows
 sake::translated_api translated_api::the_nls_scenario_translated_matches_windows
 sake::translated_api translated_api::the_oemchar_scenario_translated_matches_windows
+sake::translated_api translated_api::the_olepicture_scenario_translated_matches_windows
 sake::translated_api translated_api::the_onceadjust_scenario_translated_matches_windows
 sake::translated_api translated_api::the_onceadjustex_scenario_translated_matches_windows
 sake::translated_api translated_api::the_oncedraw_scenario_translated_matches_windows

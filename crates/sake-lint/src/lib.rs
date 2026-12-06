@@ -37,6 +37,7 @@ mod menuitems;
 mod menubar;
 mod menudraw;
 mod oncefirst;
+mod olepicture;
 mod menus;
 mod secattrs;
 mod nodeguests;
