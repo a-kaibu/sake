@@ -1,6 +1,10 @@
 /*
  * GetSystemMetrics の全ての番号の値の縦断シナリオ (user32):
  *
+ * - 新しいスレッドごとに一つの番号 (`fresh.番号=e0 e1 e2`): 番号 0 (スレッドの最初の呼び出し)、その番号、
+ *   もう一度その番号を呼んだ後の最後のエラー。番号の昇順に、主のスレッドが他の番号を呼ぶ前に。続けて
+ *   SM_CXSIZE (0x1E) をもう二つの新しいスレッドで (最初の一度だけ最後のエラーを変える番号が、スレッドごとか
+ *   プロセスごとかを見る)。
  * - スレッドの最初の呼び出し (`first.`、番号 0)。
  * - 番号 0x00-0x5F、0x1000-0x1004、0x2000-0x2004 の値と最後のエラー。
  * - もう一度全ての番号を読み、一度目と違う値だけを書く (同じ実行の中で変わる番号を見つける)。
@@ -19,6 +23,36 @@ IMPORT int WINAPI GetSystemMetrics(int index);
 #define HIGH 5
 
 static int first[LOW + 2 * HIGH];
+
+static DWORD WINAPI fresh(LPVOID parameter) {
+    int index = (int)(SIZE_T)parameter;
+    DWORD errors[3];
+    SetLastError(MARK);
+    GetSystemMetrics(0);
+    errors[0] = GetLastError();
+    SetLastError(MARK);
+    GetSystemMetrics(index);
+    errors[1] = GetLastError();
+    SetLastError(MARK);
+    GetSystemMetrics(index);
+    errors[2] = GetLastError();
+    put("fresh.");
+    put_hex((DWORD)index);
+    put("=");
+    put_hex(errors[0]);
+    put(" ");
+    put_hex(errors[1]);
+    put(" ");
+    put_hex(errors[2]);
+    put("\r\n");
+    return 0;
+}
+
+static void in_thread(int index) {
+    HANDLE thread = CreateThread(NULL, 0, fresh, (LPVOID)(SIZE_T)index, 0, NULL);
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+}
 
 static int dumped(int index) {
     return (index >= 0 && index < LOW) || (index >= 0x1000 && index < 0x1000 + HIGH) || (index >= 0x2000 && index < 0x2000 + HIGH);
@@ -92,6 +126,11 @@ static int index_at(int slot) {
 void entry(void) {
     int slot;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    for (slot = 0; slot < LOW + 2 * HIGH; slot++) {
+        in_thread(index_at(slot));
+    }
+    in_thread(0x1E);
+    in_thread(0x1E);
     SetLastError(MARK);
     put("first.");
     put_hex((DWORD)GetSystemMetrics(0));
