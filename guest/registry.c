@@ -1,0 +1,188 @@
+/*
+ * レジストリの縦断シナリオ (advapi32 の RegOpenKeyExA・RegCreateKeyExA・RegSetValueExA・
+ * RegQueryValueExA・RegFlushKey・RegEnumKeyExA・RegDeleteValueA・RegDeleteKeyA・RegCloseKey):
+ *
+ * - HKEY_CURRENT_USER\Software と HKEY_LOCAL_MACHINE\Software (32 ビットのプロセスから見たもの) の
+ *   下のキーの名前 (Windows 実機に初めからある会社の名前)。
+ * - 無いキー (Borland の Locales) を開く。
+ * - キーを作る (作った・既にあった)、値を書いて読む (REG_SZ・REG_DWORD・REG_BINARY、0 で終わらない
+ *   REG_SZ、大きさだけを問う、受け取り先が小さい、無い値、既定の値)、値とキーを消す。
+ * - 閉じたキーをまた閉じる。
+ *
+ * 各行の前に最後のエラーを 1234 にし、関数の値 (エラーの番号) と最後のエラーを書く。
+ * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ */
+#include "out.h"
+
+typedef unsigned char BYTE;
+typedef HANDLE HKEY;
+typedef long LONG_RESULT;
+
+IMPORT LONG_RESULT WINAPI RegOpenKeyExA(HKEY key, LPCSTR name, DWORD options, DWORD access, HKEY *result);
+IMPORT LONG_RESULT WINAPI RegCreateKeyExA(HKEY key, LPCSTR name, DWORD reserved, LPCSTR klass, DWORD options, DWORD access,
+                                          LPVOID security, HKEY *result, DWORD *disposition);
+IMPORT LONG_RESULT WINAPI RegCloseKey(HKEY key);
+IMPORT LONG_RESULT WINAPI RegQueryValueExA(HKEY key, LPCSTR name, DWORD *reserved, DWORD *type, BYTE *data, DWORD *size);
+IMPORT LONG_RESULT WINAPI RegSetValueExA(HKEY key, LPCSTR name, DWORD reserved, DWORD type, const BYTE *data, DWORD size);
+IMPORT LONG_RESULT WINAPI RegFlushKey(HKEY key);
+IMPORT LONG_RESULT WINAPI RegEnumKeyExA(HKEY key, DWORD index, char *name, DWORD *name_len, DWORD *reserved, char *klass,
+                                        DWORD *class_len, LPVOID time);
+IMPORT LONG_RESULT WINAPI RegDeleteKeyA(HKEY key, LPCSTR name);
+IMPORT LONG_RESULT WINAPI RegDeleteValueA(HKEY key, LPCSTR name);
+
+#define MARK 1234u
+#define HKEY_CURRENT_USER ((HKEY)0x80000001u)
+#define HKEY_LOCAL_MACHINE ((HKEY)0x80000002u)
+#define KEY_READ 0x20019u
+#define KEY_ALL_ACCESS 0xF003Fu
+#define REG_SZ 1u
+#define REG_BINARY 3u
+#define REG_DWORD 4u
+
+/* 値 (エラーの番号) と最後のエラーを書く。 */
+static void result(const char *name, LONG_RESULT value) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex((DWORD)value);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+}
+
+/* `root` の `path` の下のキーの名前を書く。 */
+static void list(const char *name, HKEY root, const char *path) {
+    HKEY key;
+    DWORD i;
+    LONG_RESULT got;
+    SetLastError(MARK);
+    got = RegOpenKeyExA(root, path, 0, KEY_READ, &key);
+    result(name, got);
+    if (got != 0) {
+        return;
+    }
+    for (i = 0;; i++) {
+        char text[256];
+        DWORD len = sizeof text;
+        got = RegEnumKeyExA(key, i, text, &len, NULL, NULL, NULL, NULL);
+        if (got != 0) {
+            put(name);
+            put(".end=");
+            put_hex((DWORD)got);
+            put("\r\n");
+            break;
+        }
+        put(name);
+        put(".key=");
+        put(text);
+        put("\r\n");
+    }
+    RegCloseKey(key);
+}
+
+/* 値を読み、エラーの番号・種類・大きさ・中身を書く。 */
+static void query(const char *name, HKEY key, LPCSTR value, DWORD capacity) {
+    BYTE data[64];
+    DWORD type = 0xEEEEEEEEu;
+    DWORD size = capacity;
+    DWORD i;
+    LONG_RESULT got;
+    for (i = 0; i < sizeof data; i++) {
+        data[i] = 0xCC;
+    }
+    SetLastError(MARK);
+    got = RegQueryValueExA(key, value, NULL, &type, capacity == 0xFFFFu ? NULL : data, &size);
+    result(name, got);
+    put(name);
+    put(".type=");
+    put_hex(type);
+    put(" size=");
+    put_hex(size);
+    put(" data=");
+    for (i = 0; i < 12; i++) {
+        put_hex(data[i]);
+        put(" ");
+    }
+    put("\r\n");
+}
+
+static void absent(void) {
+    HKEY key = NULL;
+    SetLastError(MARK);
+    result("absent.user", RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Borland\\Locales", 0, KEY_ALL_ACCESS, &key));
+    line("absent.user.key", (DWORD)key);
+    SetLastError(MARK);
+    result("absent.machine", RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Borland\\Locales", 0, KEY_ALL_ACCESS, &key));
+    SetLastError(MARK);
+    result("absent.vendor", RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Borland", 0, KEY_READ, &key));
+}
+
+static void values(void) {
+    HKEY key = NULL;
+    HKEY again = NULL;
+    DWORD disposition = 0xEEEEEEEEu;
+    DWORD number = 0x12345678u;
+    static const BYTE bytes[3] = {1, 2, 3};
+    RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test\\inner");
+    RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test");
+    SetLastError(MARK);
+    result("create", RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\sake-registry-test\\inner", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &key, &disposition));
+    line("create.disposition", disposition);
+    SetLastError(MARK);
+    result("create.again", RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\sake-registry-test\\inner", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &again, &disposition));
+    line("create.again.disposition", disposition);
+    line("create.again.distinct", (DWORD)(again != key));
+    SetLastError(MARK);
+    result("close.again", RegCloseKey(again));
+    SetLastError(MARK);
+    result("set.sz", RegSetValueExA(key, "name", 0, REG_SZ, (const BYTE *)"value", 6));
+    SetLastError(MARK);
+    result("set.sz_open", RegSetValueExA(key, "open", 0, REG_SZ, (const BYTE *)"abc", 3));
+    SetLastError(MARK);
+    result("set.dword", RegSetValueExA(key, "number", 0, REG_DWORD, (const BYTE *)&number, 4));
+    SetLastError(MARK);
+    result("set.binary", RegSetValueExA(key, "bytes", 0, REG_BINARY, bytes, 3));
+    SetLastError(MARK);
+    result("flush", RegFlushKey(key));
+    query("query.sz", key, "name", 64);
+    query("query.sz_open", key, "open", 64);
+    query("query.dword", key, "number", 64);
+    query("query.binary", key, "bytes", 64);
+    query("query.size_only", key, "name", 0xFFFFu);
+    query("query.small", key, "name", 3);
+    query("query.missing", key, "missing", 64);
+    query("query.default", key, NULL, 64);
+    query("query.case", key, "NAME", 64);
+    SetLastError(MARK);
+    result("delete.value", RegDeleteValueA(key, "name"));
+    query("query.deleted", key, "name", 64);
+    SetLastError(MARK);
+    result("delete.value.missing", RegDeleteValueA(key, "name"));
+    SetLastError(MARK);
+    result("open.created", RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\SAKE-REGISTRY-TEST\\Inner", 0, KEY_READ, &again));
+    query("open.created.value", again, "number", 64);
+    RegCloseKey(again);
+    SetLastError(MARK);
+    result("close", RegCloseKey(key));
+    SetLastError(MARK);
+    result("close.closed", RegCloseKey(key));
+    SetLastError(MARK);
+    result("delete.parent", RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test"));
+    SetLastError(MARK);
+    result("delete.inner", RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test\\inner"));
+    SetLastError(MARK);
+    result("delete.outer", RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test"));
+    SetLastError(MARK);
+    result("delete.gone", RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test"));
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("registry: start\r\n");
+    list("user.software", HKEY_CURRENT_USER, "Software");
+    list("machine.software", HKEY_LOCAL_MACHINE, "Software");
+    absent();
+    values();
+    put("registry: exit\r\n");
+    ExitProcess(42);
+}

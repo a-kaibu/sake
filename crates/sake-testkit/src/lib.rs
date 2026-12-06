@@ -691,3 +691,10 @@ pub const GLOBALMEM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/globalmem
 pub const GLOBALMEM_GOLDEN: &[u8] = include_bytes!("../../../guest/globalmem.golden");
 /// `guest/globalmem.c` の終了コード。
 pub const GLOBALMEM_EXIT: u32 = 42;
+
+/// レジストリのゲスト (`guest/registry.c`)。
+pub const REGISTRY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/registry.exe"));
+/// `guest/registry.c` を Windows 実機で動かしたときの標準出力。
+pub const REGISTRY_GOLDEN: &[u8] = include_bytes!("../../../guest/registry.golden");
+/// `guest/registry.c` の終了コード。
+pub const REGISTRY_EXIT: u32 = 42;

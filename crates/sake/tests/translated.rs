@@ -349,6 +349,15 @@ mod translated {
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
     }
 
+    /// レジストリ
+    #[test]
+    fn the_registry_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::REGISTRY, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::REGISTRY_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::REGISTRY_GOLDEN));
+        assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));
+    }
+
     /// Global と Local のメモリ
     #[test]
     fn the_globalmem_scenario_translated_matches_windows() {
