@@ -52,6 +52,8 @@ pub struct Head {
     bytes: Vec<u8>,
     /// `env.chain` の関数の番号 (演算とメモリの関数の後)。
     chain: u32,
+    /// `env.flags` の関数の番号 (`env.chain` の後)。
+    flags: u32,
 }
 
 impl Head {
@@ -59,7 +61,7 @@ impl Head {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 状態の記憶とゲストの記憶、`imports` の関数、`env.chain` を import し、`run(i64) -> i32` を export する module の、code section の前までのバイト列 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
+    /// - 後: 状態の記憶とゲストの記憶、`imports` の関数、`env.chain`、`env.flags` を import し、`run(i64) -> i32` を export する module の、code section の前までのバイト列 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
     #[must_use]
     pub fn new(imports: Imports) -> Head {
         let mut types = TypeSection::new();
@@ -72,9 +74,12 @@ impl Head {
             module_imports.import("env", import.name(), EntityType::Function(index));
             chain = index.saturating_add(1);
         }
-        let run = chain.saturating_add(1);
+        let flags = chain.saturating_add(1);
+        let run = flags.saturating_add(1);
         types.ty().function(crate::chain::PARAMS, crate::chain::RESULTS);
         module_imports.import("env", crate::chain::EXPORT, EntityType::Function(chain));
+        types.ty().function(crate::chain::FLAGS_PARAMS, crate::chain::FLAGS_RESULTS);
+        module_imports.import("env", crate::chain::FLAGS_EXPORT, EntityType::Function(flags));
         types.ty().function([ValType::I64], [ValType::I32]);
         let mut functions = FunctionSection::new();
         functions.function(run);
@@ -82,7 +87,7 @@ impl Head {
         exports.export("run", ExportKind::Func, run);
         let mut module = Module::new();
         module.section(&types).section(&module_imports).section(&functions).section(&exports);
-        Head { bytes: module.finish(), chain }
+        Head { bytes: module.finish(), chain, flags }
     }
 
     /// バイト列。
@@ -103,5 +108,15 @@ impl Head {
     #[must_use]
     pub const fn chain(&self) -> u32 {
         self.chain
+    }
+
+    /// `env.flags` の関数の番号。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `env.flags` の関数の番号 (`env.chain` の後) @test(the_flags_function_matches_lazy_apply_for_every_op)
+    #[must_use]
+    pub const fn flags(&self) -> u32 {
+        self.flags
     }
 }

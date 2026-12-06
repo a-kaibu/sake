@@ -449,7 +449,7 @@ fn fold(block: &Block) -> Block {
 /// - 後: 値を `nodes` にし、作用と statepoint の値を `map` で置き換えたブロック
 fn rebuild(block: &Block, nodes: Vec<Node>, map: impl Fn(Value) -> Value) -> Block {
     let effects = block.effects.iter().map(|effect| remap_effect(*effect, &map)).collect();
-    let steps = block.steps.iter().map(|step| Step { after: step.after.map(&map), ..*step }).collect();
+    let steps = block.steps.iter().map(|step| Step { after: step.after.map(&map), lazy: step.lazy.map(|lazy| lazy.map(&map)), ..*step }).collect();
     Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop }
 }
 
@@ -517,6 +517,7 @@ fn sweep(mut block: Block) -> Block {
     }
     for step in &mut block.steps {
         step.after = step.after.map(|value| mapped(&map, value));
+        step.lazy = step.lazy.map(|lazy| lazy.map(|value| mapped(&map, value)));
     }
     block
 }

@@ -6,6 +6,7 @@
 
 use std::fmt::Write as _;
 
+use sake_ssa::demand::state_uses;
 use sake_ssa::ir::{Block, Effect, Input, Node, Value};
 use wasmparser::{Operator, Parser, Payload, TypeRef};
 
@@ -23,6 +24,8 @@ pub enum Kind {
     Guest,
     /// import (メモリの読み書きと演算の helper) の呼び出し。
     Helper,
+    /// 遅延したフラグを作る `env.flags` の呼び出し。
+    Flags,
     /// つなぎ (`env.chain` の末尾呼び出し)。
     Chain,
     /// 局所変数の読み書き。
@@ -39,7 +42,7 @@ pub enum Kind {
 
 impl Kind {
     /// 全ての種類 (表の順)。
-    pub const ALL: [Kind; 10] = [Kind::State, Kind::Abi, Kind::Guest, Kind::Helper, Kind::Chain, Kind::Local, Kind::Const, Kind::Control, Kind::Alu, Kind::Other];
+    pub const ALL: [Kind; 11] = [Kind::State, Kind::Abi, Kind::Guest, Kind::Helper, Kind::Flags, Kind::Chain, Kind::Local, Kind::Const, Kind::Control, Kind::Alu, Kind::Other];
 
     /// 表の名前。
     ///
@@ -53,6 +56,7 @@ impl Kind {
             Kind::Abi => "abi",
             Kind::Guest => "guest",
             Kind::Helper => "helper",
+            Kind::Flags => "flags",
             Kind::Chain => "chain",
             Kind::Local => "local",
             Kind::Const => "const",
@@ -73,12 +77,13 @@ impl Kind {
             Kind::Abi => 1,
             Kind::Guest => 2,
             Kind::Helper => 3,
-            Kind::Chain => 4,
-            Kind::Local => 5,
-            Kind::Const => 6,
-            Kind::Control => 7,
-            Kind::Alu => 8,
-            Kind::Other => 9,
+            Kind::Flags => 4,
+            Kind::Chain => 5,
+            Kind::Local => 6,
+            Kind::Const => 7,
+            Kind::Control => 8,
+            Kind::Alu => 9,
+            Kind::Other => 10,
         }
     }
 }
@@ -97,17 +102,21 @@ fn memory_kind(memory: u32, offset: u64) -> Kind {
     }
 }
 
-/// 命令の種類。`imports` は import した関数の数。
+/// 命令の種類。`imports` は import した関数の名前 (関数の番号の順)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 命令 `op` の種類 (import の関数の呼び出しは Helper、末尾呼び出しは Chain) @test(the_census_sorts_each_operator_into_its_kind)
-fn kind(op: &Operator<'_>, imports: u32) -> Kind {
+/// - 後: 命令 `op` の種類 (import の `flags` の呼び出しは Flags、他の import の呼び出しは Helper、末尾呼び出しは Chain) @test(the_census_sorts_each_operator_into_its_kind)
+fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
     if let Some((memory, offset)) = memarg(op) {
         return memory_kind(memory, offset);
     }
     if let Operator::Call { function_index } = op {
-        return if *function_index < imports { Kind::Helper } else { Kind::Other };
+        return match usize::try_from(*function_index).ok().and_then(|at| imports.get(at)) {
+            Some(&"flags") => Kind::Flags,
+            Some(_) => Kind::Helper,
+            None => Kind::Other,
+        };
     }
     if matches!(op, Operator::ReturnCall { .. } | Operator::ReturnCallIndirect { .. }) {
         return Kind::Chain;
@@ -228,9 +237,9 @@ fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Census {
     /// 種類ごとの全ての命令の数 ([`Kind::ALL`] の順)。
-    pub all: [u64; 10],
+    pub all: [u64; 11],
     /// 種類ごとの、抜け道を通らない筋の命令の数。
-    pub path: [u64; 10],
+    pub path: [u64; 11],
     /// code section の関数の本体のバイト数。
     pub bytes: u64,
     /// 命令の一覧 (筋の命令には `>` を付け、入れ子の深さで字下げする)。
@@ -321,15 +330,16 @@ fn op_text(op: &Operator<'_>) -> String {
 /// - 拒む: 読めない module か、関数がちょうど一つでなければ、その理由
 /// - 後: 関数の命令の種類ごとの数 (全てと筋)、本体のバイト数、一覧 @test(the_census_sorts_each_operator_into_its_kind)
 pub fn census(module: &[u8]) -> Result<Census, String> {
-    let mut imports = 0u32;
+    let mut imports: Vec<&str> = Vec::new();
     let mut bodies = Vec::new();
     for payload in Parser::new(0).parse_all(module) {
         let payload = payload.map_err(|error| format!("module を読めない: {error}"))?;
         // 型・関数・記憶・export などの section は数えない。
         if let Payload::ImportSection(reader) = payload {
             for import in reader.into_imports() {
-                if matches!(import.map_err(|error| format!("import: {error}"))?.ty, TypeRef::Func(_)) {
-                    imports = imports.saturating_add(1);
+                let import = import.map_err(|error| format!("import: {error}"))?;
+                if matches!(import.ty, TypeRef::Func(_)) {
+                    imports.push(import.name);
                 }
             }
         } else if let Payload::CodeSectionEntry(body) = payload {
@@ -346,7 +356,7 @@ pub fn census(module: &[u8]) -> Result<Census, String> {
     let mut census = Census { bytes: body.range().end.saturating_sub(body.range().start), ..Census::default() };
     let mut depth = 0usize;
     for (op, on) in ops.iter().zip(&on) {
-        let slot = kind(op, imports).slot();
+        let slot = kind(op, &imports).slot();
         if let Some(count) = census.all.get_mut(slot) {
             *count = count.saturating_add(1);
         }
@@ -368,9 +378,9 @@ pub fn census(module: &[u8]) -> Result<Census, String> {
 /// Guest SSA のブロックの中身の数。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SsaCensus {
-    /// 本筋で計算する演算 (作用と最後の statepoint から辿れる、定数と入口の状態でない値)。
+    /// 本筋で計算する演算 (作用と、最後の statepoint を書くのに要る値から辿れる、定数と入口の状態でない値)。
     pub main: u64,
-    /// そのうち、最後の statepoint の EFLAGS からだけ辿れる演算。
+    /// そのうち、最後の statepoint の EFLAGS を書くのにだけ要る演算。
     pub flags: u64,
     /// 途中の出口でだけ計算する演算。
     pub exits: u64,
@@ -430,11 +440,11 @@ const fn computed(node: Node) -> bool {
 /// - 後: 本筋の演算・そのうち最後の EFLAGS だけが使う演算・途中の出口だけの演算・作用の数と一覧 @test(the_ssa_census_tells_flag_work_from_the_rest)
 #[must_use]
 pub fn ssa_census(block: &Block) -> SsaCensus {
-    let last = block.steps.last().map(|step| step.after);
+    let last = block.steps.last();
     let effects = || block.effects.iter().flat_map(|effect| effect.operands());
-    let main = reach(block, effects().chain(last.into_iter().flat_map(|state| state.values())));
-    let others = reach(block, effects().chain(last.into_iter().flat_map(|state| state.regs.into_iter().chain([state.eip]))));
-    let exits = reach(block, block.steps.iter().flat_map(|step| step.after.values()));
+    let main = reach(block, effects().chain(last.into_iter().flat_map(|step| state_uses(block, step).map(|(value, _)| value))));
+    let others = reach(block, effects().chain(last.into_iter().flat_map(|step| step.after.regs.into_iter().chain([step.after.eip]))));
+    let exits = reach(block, block.steps.iter().flat_map(|step| state_uses(block, step).map(|(value, _)| value)));
     let mut census = SsaCensus { effects: u64::try_from(block.effects.len()).unwrap_or(u64::MAX), ..SsaCensus::default() };
     for (at, node) in block.nodes.iter().enumerate() {
         let main = main.get(at).copied().unwrap_or(false);

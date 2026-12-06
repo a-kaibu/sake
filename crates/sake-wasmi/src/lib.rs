@@ -289,6 +289,7 @@ fn build(guest_bytes: &[u8]) -> Result<Parts, Failure> {
     chaining.define("env", "links", links)?;
     let chain = chaining.instantiate_and_start(&mut store, &Module::new(&engine, sake_wasm::chain::module())?)?;
     linker.define("env", sake_wasm::chain::EXPORT, chain.get_func(&store, sake_wasm::chain::EXPORT).ok_or(Failure::State)?)?;
+    linker.define("env", sake_wasm::chain::FLAGS_EXPORT, chain.get_func(&store, sake_wasm::chain::FLAGS_EXPORT).ok_or(Failure::State)?)?;
     for import in Import::ALL {
         define(&mut linker, import)?;
     }

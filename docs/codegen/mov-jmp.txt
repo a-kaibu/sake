@@ -10,7 +10,6 @@ main  v3 = in Esp
 main  v4 = in Ebp
 main  v5 = in Esi
 main  v6 = in Edi
-flags v7 = in flags
 exit  v8 = 0x1002
 main  v9 = 0x1014
 step 0 (effects 0..0): regs [v2 v0 v1 v2 v3 v4 v5 v6] flags v7 eip v8
@@ -79,24 +78,6 @@ stop Branch, end 0x1004
 >     BrIf { relative_depth: 1 }
 >     I32Const { value: 4116 }
 >     LocalSet { local_index: 20 }
->     LocalGet { local_index: 20 }
->     I32Const { value: 4096 }
->     I32Eq
->     LocalGet { local_index: 0 }
->     LocalGet { local_index: 1 }
->     I64Const { value: 2 }
->     I64Add
->     I64GtU
->     I32And
->     If { blockty: Empty }
-        LocalGet { local_index: 5 }
-        LocalSet { local_index: 2 }
-        LocalGet { local_index: 1 }
-        I64Const { value: 2 }
-        I64Add
-        LocalSet { local_index: 1 }
-        Br { relative_depth: 1 }
-      End
 >     I32Const { value: 0 }
 >     LocalGet { local_index: 5 }
 >     I32Store m0+0

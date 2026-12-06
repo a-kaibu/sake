@@ -184,6 +184,145 @@ pub enum Effect {
     },
 }
 
+/// 遅延したフラグの演算の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LazyKind {
+    /// `a + b` (ADD・INC)。
+    Add,
+    /// `a - b` (SUB・CMP・DEC・NEG)。
+    Sub,
+    /// ビットごとの演算の結果 `a` (AND・OR・XOR・TEST)。
+    Logic,
+}
+
+/// 遅延したフラグの演算: 種類・幅と、CF を前の値のまま残すか (INC・DEC)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LazyOp {
+    /// 種類。
+    pub kind: LazyKind,
+    /// 幅。
+    pub width: Width,
+    /// CF を前の値のまま残すか。
+    pub keeps_carry: bool,
+}
+
+impl LazyOp {
+    /// 全ての演算 ([`LazyOp::code`] の順)。
+    pub const ALL: [LazyOp; 18] = [
+        LazyOp { kind: LazyKind::Add, width: Width::W8, keeps_carry: false },
+        LazyOp { kind: LazyKind::Add, width: Width::W8, keeps_carry: true },
+        LazyOp { kind: LazyKind::Add, width: Width::W16, keeps_carry: false },
+        LazyOp { kind: LazyKind::Add, width: Width::W16, keeps_carry: true },
+        LazyOp { kind: LazyKind::Add, width: Width::W32, keeps_carry: false },
+        LazyOp { kind: LazyKind::Add, width: Width::W32, keeps_carry: true },
+        LazyOp { kind: LazyKind::Sub, width: Width::W8, keeps_carry: false },
+        LazyOp { kind: LazyKind::Sub, width: Width::W8, keeps_carry: true },
+        LazyOp { kind: LazyKind::Sub, width: Width::W16, keeps_carry: false },
+        LazyOp { kind: LazyKind::Sub, width: Width::W16, keeps_carry: true },
+        LazyOp { kind: LazyKind::Sub, width: Width::W32, keeps_carry: false },
+        LazyOp { kind: LazyKind::Sub, width: Width::W32, keeps_carry: true },
+        LazyOp { kind: LazyKind::Logic, width: Width::W8, keeps_carry: false },
+        LazyOp { kind: LazyKind::Logic, width: Width::W8, keeps_carry: true },
+        LazyOp { kind: LazyKind::Logic, width: Width::W16, keeps_carry: false },
+        LazyOp { kind: LazyKind::Logic, width: Width::W16, keeps_carry: true },
+        LazyOp { kind: LazyKind::Logic, width: Width::W32, keeps_carry: false },
+        LazyOp { kind: LazyKind::Logic, width: Width::W32, keeps_carry: true },
+    ];
+
+    /// 状態の記憶に置く番号 (1 から 18、0 は「遅延していない」)。CF を残す演算は偶数 (下位ビットが 0)、CF を決める演算は奇数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 1 から 18 の番号 (ALL の位置 + 1、CF を残す演算は偶数) @test(lazy_codes_round_trip)
+    #[must_use]
+    pub const fn code(self) -> u32 {
+        let kind: u32 = match self.kind {
+            LazyKind::Add => 1,
+            LazyKind::Sub => 7,
+            LazyKind::Logic => 13,
+        };
+        let width: u32 = match self.width {
+            Width::W8 => 0,
+            Width::W16 => 2,
+            Width::W32 => 4,
+        };
+        let keeps: u32 = if self.keeps_carry { 1 } else { 0 };
+        kind.wrapping_add(width).wrapping_add(keeps)
+    }
+
+    /// 番号 `code` の演算。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 1 から 18 でなければ `None`
+    /// - 後: code の逆 @test(lazy_codes_round_trip)
+    #[must_use]
+    pub fn from_code(code: u32) -> Option<LazyOp> {
+        LazyOp::ALL.into_iter().find(|op| op.code() == code)
+    }
+
+    /// 演算が決める EFLAGS のビット (STATUS、CF を残すなら CF を除く)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: STATUS (CF を残すなら CF を除く) @test(lazy_flags_match_the_reference_alu)
+    #[must_use]
+    pub const fn defines(self) -> u32 {
+        if self.keeps_carry { sake_cpu::Flags::STATUS & !sake_cpu::Flags::CF } else { sake_cpu::Flags::STATUS }
+    }
+
+    /// 遅延したフラグを作った EFLAGS: `prior` の決めないビットはそのまま、決めるビットは参照実行器の alu の値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `prior` の defines の外のビット (常に 1 のビット 1 も `prior` のまま。Wasm の式と同じく足さない) と、sake-cpu の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(lazy_flags_match_the_reference_alu)
+    #[must_use]
+    pub const fn apply(self, a: u32, b: u32, prior: u32) -> u32 {
+        let update = match self.kind {
+            LazyKind::Add => sake_cpu::alu::add(self.width, a, b, false).1,
+            LazyKind::Sub => sake_cpu::alu::sub(self.width, a, b, false).1,
+            LazyKind::Logic => sake_cpu::alu::logic(self.width, a).1,
+        };
+        let defined = update.within(self.defines()).apply(sake_cpu::Flags::from_bits(prior)).bits();
+        (prior & !self.defines()) | (defined & self.defines())
+    }
+}
+
+/// 遅延したフラグ: statepoint の EFLAGS が `op.apply(a, b, prior)` と同じ値であること。最適化の段は、EFLAGS を
+/// 作らずに演算と引数を状態へ置ける (読む所で作る)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lazy {
+    /// 演算。
+    pub op: LazyOp,
+    /// 一つ目の引数 (論理演算は結果)。
+    pub a: Value,
+    /// 二つ目の引数 (論理演算は使わない)。
+    pub b: Value,
+    /// 演算の前の EFLAGS (演算が決めないビットだけを使う)。
+    pub prior: Value,
+}
+
+impl Lazy {
+    /// 使う値 (a、b、prior の順)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: a、b、prior @test(simplify_is_equivalent_on_random_blocks)
+    pub fn values(self) -> impl Iterator<Item = Value> {
+        [self.a, self.b, self.prior].into_iter()
+    }
+
+    /// 値を `map` で置き換えたもの。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: a、b、prior を `map` で置き換えた遅延したフラグ @test(simplify_is_equivalent_on_random_blocks)
+    #[must_use]
+    pub fn map(self, mut map: impl FnMut(Value) -> Value) -> Lazy {
+        Lazy { op: self.op, a: map(self.a), b: map(self.b), prior: map(self.prior) }
+    }
+}
+
 /// 命令の後の状態 (statepoint)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct State {
@@ -206,6 +345,8 @@ pub struct Step {
     pub after: State,
     /// 命令の作用が不可分な一組か (LOCK)。変換はこれを変えず、前後の読み出しを跨いで使い回さない。
     pub atomicity: Atomicity,
+    /// 命令の後の EFLAGS (`after.flags`) を遅延した形でも表せるなら、その形。
+    pub lazy: Option<Lazy>,
 }
 
 /// ブロックが終わった理由。
@@ -256,10 +397,10 @@ impl Block {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 作用の番地と書く値、各 statepoint の値 (ブロックの外から見える値) を、作用の順、次に命令の順で @test(simplify_is_equivalent_on_random_blocks)
+    /// - 後: 作用の番地と書く値、各 statepoint の値と遅延したフラグの値 (ブロックの外から見える値) を、作用の順、次に命令の順で @test(simplify_is_equivalent_on_random_blocks)
     pub fn roots(&self) -> impl Iterator<Item = Value> + '_ {
         let effects = self.effects.iter().flat_map(|effect| effect.operands());
-        let states = self.steps.iter().flat_map(|step| step.after.values());
+        let states = self.steps.iter().flat_map(|step| step.after.values().chain(step.lazy.into_iter().flat_map(Lazy::values)));
         effects.chain(states)
     }
 
@@ -338,7 +479,7 @@ impl Block {
             if stores > 1 || (stores == 1 && !last_store) {
                 return false;
             }
-            if !step.after.values().all(|value| time(value).is_some_and(|t| t <= step.end)) {
+            if !step.after.values().chain(step.lazy.into_iter().flat_map(Lazy::values)).all(|value| time(value).is_some_and(|t| t <= step.end)) {
                 return false;
             }
             expected = step.end;

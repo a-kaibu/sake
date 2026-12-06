@@ -10,7 +10,6 @@ main  v3 = in Ebx
 main  v4 = in Ebp
 main  v5 = in Esi
 main  v6 = in Edi
-flags v7 = in flags
 main  v8 = load#0
 main  v9 = 0x4
 main  v10 = Add v4 v9

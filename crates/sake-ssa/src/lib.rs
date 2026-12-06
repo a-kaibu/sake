@@ -9,8 +9,10 @@
 //! | --- | --- |
 //! | [`ir`] | 値・作用・statepoint・ブロック |
 //! | [`lift`] | 命令の列からブロックを作る (持ち上げ) |
+//! | [`lazy`] | 遅延したフラグ (状態に置いた演算と引数) から EFLAGS を作るブロック |
 //! | [`eval`] | ブロックの実行 (参照実行器と同じ止まり方) |
 //! | [`simplify`] | 定数の畳み込み・恒等式・共通部分式・不要な値の除去 |
+//! | [`demand`] | ビットの需要 (値のどのビットが作用と状態へ書く値に届くか) と、状態の EFLAGS の書き方 |
 //! | [`dedupe`] | 重複ロードの削減 (同じ番地・幅の読み出しの間に書き込みが無いとき) |
 //! | [`support`] | どの命令を持ち上げるか (持ち上げない命令の種類は台帳 docs/ssa-ops.toml) |
 //! | [`smt`] | 二つのブロックが同じ作用と statepoint を持つこと、または (メモリの模型で) 同じ結果になることの SMT-LIB2 の問い |
@@ -23,8 +25,10 @@ extern crate alloc;
 
 mod build;
 pub mod dedupe;
+pub mod demand;
 pub mod eval;
 pub mod ir;
+pub mod lazy;
 pub mod lift;
 pub mod simplify;
 pub mod smt;

@@ -736,6 +736,7 @@ pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Load(at(abi::FLAGS, 2)));
     body.push(Instruction::LocalSet(FLAGS));
+    crate::chain::materialize(&mut body, FLAGS, head.flags());
     body.append(&emit.code);
     for index in 0..8u32 {
         body.push(Instruction::I32Const(0));
