@@ -4,6 +4,9 @@
  *
  * - GetFileAttributesW: 在るファイル (大文字と小文字を変えた名前、C:\ から始まる名前)、ディレクトリ、無いファイル、
  *   途中の無い道筋、空の名前、使えない文字の答えと最後のエラー。
+ * - GetFileAttributesW と A の C:\ (根) の属性。
+ * - CreateDirectoryW: 新しいディレクトリ、大文字と小文字だけ違う既にあるもの、ファイルの名前、途中の無い道筋、空の名前、
+ *   使えない文字。
  * - CreateFileW: 在るファイルを OPEN_EXISTING で読んで中身、無いファイルの OPEN_EXISTING、在るファイルの CREATE_NEW、
  *   新しいファイルの CREATE_ALWAYS と OPEN_ALWAYS の最後のエラー。
  *
@@ -14,6 +17,8 @@
 IMPORT DWORD WINAPI GetFileAttributesW(const unsigned short *name);
 IMPORT HANDLE WINAPI CreateFileW(const unsigned short *name, DWORD access, DWORD share, void *security, DWORD how, DWORD flags, HANDLE template_file);
 
+IMPORT DWORD WINAPI GetFileAttributesA(const char *name);
+IMPORT BOOL WINAPI CreateDirectoryW(const unsigned short *name, void *security);
 IMPORT DWORD WINAPI GetCurrentDirectoryA(DWORD size, char *buffer);
 
 #define OPEN_ALWAYS 4u
@@ -36,6 +41,29 @@ static void attributes(const char *name, const char *path) {
     DWORD answer;
     SetLastError(MARK);
     answer = GetFileAttributesW(widen(path));
+    put(name);
+    put("=");
+    put_hex(answer);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+}
+
+static void root_attributes(void) {
+    DWORD answer;
+    SetLastError(MARK);
+    answer = GetFileAttributesA("C:\\");
+    put("attr.root_a=");
+    put_hex(answer);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+}
+
+static void make_directory(const char *name, const char *path) {
+    BOOL answer;
+    SetLastError(MARK);
+    answer = CreateDirectoryW(widen(path), NULL);
     put(name);
     put("=");
     put_hex(answer);
@@ -103,6 +131,16 @@ void entry(void) {
     attributes("attr.missing_dir", "nodir\\none.txt");
     attributes("attr.empty", "");
     attributes("attr.invalid", "wfdir\\a|b");
+    attributes("attr.root", "C:\\");
+    root_attributes();
+
+    make_directory("mkdir.new", "wfdir\\Inner");
+    make_directory("mkdir.again", "WFDIR\\inner");
+    make_directory("mkdir.over_file", "wfdir\\Data.txt");
+    make_directory("mkdir.missing_parent", "nodir\\x");
+    make_directory("mkdir.empty", "");
+    make_directory("mkdir.bad_name", "wfdir\\a|b");
+    attributes("attr.inner", "wfdir\\inner");
 
     open_file("open.existing", "wfdir\\data.TXT", GENERIC_READ, OPEN_EXISTING);
     open_file("open.full", full, GENERIC_READ, OPEN_EXISTING);
@@ -114,6 +152,7 @@ void entry(void) {
 
     DeleteFileA("wfdir\\made.txt");
     DeleteFileA("wfdir\\Data.txt");
+    RemoveDirectoryA("wfdir\\Inner");
     RemoveDirectoryA("wfdir");
     put("widefiles: exit\r\n");
     ExitProcess(42);

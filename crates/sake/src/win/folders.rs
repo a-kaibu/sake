@@ -16,8 +16,9 @@ use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 10] = [
     api!("kernel32", "CreateDirectoryA", create_directory_a, 2),
+    api!("kernel32", "CreateDirectoryW", create_directory_w, 2),
     api!("kernel32", "RemoveDirectoryA", remove_directory_a, 1),
     api!("kernel32", "DeleteFileA", delete_file_a, 1),
     api!("kernel32", "GetFileAttributesA", get_file_attributes_a, 1),
@@ -194,8 +195,8 @@ pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、開いているファイルを確かめてから記憶域で変える
-fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, change: Change) -> Result<Reply, End> {
-    let path = match read_path(win, env, at, api, name)? {
+fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, chars: Chars, change: Change) -> Result<Reply, End> {
+    let path = match read_path_in(win, env, at, api, name, chars)? {
         Named::Path(path) => path,
         Named::Fail(error) => return win.fail(env, at.thread, error, FALSE),
         Named::Raise(reply) => return Ok(reply),
@@ -235,7 +236,21 @@ fn create_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, secur
     if security != 0 {
         return Err(unsupported(API, "セキュリティ属性の指定"));
     }
-    change(win, env, at, API, name, Change::CreateDirectory)
+    change(win, env, at, API, name, Chars::Ansi, Change::CreateDirectory)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: セキュリティ属性の指定と `change` の拒むもの
+/// - 後: CreateDirectoryA と同じ (名前は UTF-16) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — `change` の失敗
+fn create_directory_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name, security]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "CreateDirectoryW";
+    if security != 0 {
+        return Err(unsupported(API, "セキュリティ属性の指定"));
+    }
+    change(win, env, at, API, name, Chars::Wide, Change::CreateDirectory)
 }
 
 /// # 契約
@@ -245,7 +260,7 @@ fn create_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, secur
 /// - 変える: env
 /// - 失敗: 変えうる env — `change` の失敗
 fn remove_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
-    change(win, env, at, "RemoveDirectoryA", name, Change::RemoveDirectory)
+    change(win, env, at, "RemoveDirectoryA", name, Chars::Ansi, Change::RemoveDirectory)
 }
 
 /// # 契約
@@ -255,7 +270,7 @@ fn remove_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32
 /// - 変える: env
 /// - 失敗: 変えうる env — `change` の失敗
 fn delete_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
-    change(win, env, at, "DeleteFileA", name, Change::RemoveFile)
+    change(win, env, at, "DeleteFileA", name, Chars::Ansi, Change::RemoveFile)
 }
 
 /// 記憶域で開いて、ファイルかディレクトリかを調べる (開いたものはすぐ閉じる)。

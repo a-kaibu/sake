@@ -3287,6 +3287,14 @@ unsupported = ["セキュリティ属性の指定", "テンプレートのファ
 verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir"]
 
 [[api]]
+module = "kernel32"
+name = "CreateDirectoryW"
+args = 2
+contract = "CreateDirectoryA と同じ (名前は UTF-16)。"
+unsupported = ["セキュリティ属性の指定", "NULL の名前", "MAX_PATH を超える名前", "対にならないサロゲート", "UNC とデバイスの名前空間", "C: 以外のドライブ", "名前の中のコロン (ストリーム)", "点または空白で終わる名前", "DOS のデバイスの名前", "名前の無い道筋 (根か現在のディレクトリ)"]
+verified = ["widefiles.golden: mkdir.new, mkdir.again, mkdir.over_file, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, attr.inner"]
+
+[[api]]
 module = "user32"
 name = "GetWindowThreadProcessId"
 args = 2

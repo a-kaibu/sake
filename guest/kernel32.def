@@ -6,6 +6,7 @@ ReadFile@20
 CreateFileA@28
 CloseHandle@4
 CreateDirectoryA@8
+CreateDirectoryW@8
 RemoveDirectoryA@4
 DeleteFileA@4
 VirtualAlloc@16
