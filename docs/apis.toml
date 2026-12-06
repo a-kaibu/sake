@@ -844,7 +844,7 @@ verified = ["gdi.golden: brush.previous, fillrect.pixel, delete.stock", "palette
 module = "gdi32"
 name = "PatBlt"
 args = 6
-contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。"
+contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗り、白黒のものへはブラシの色を白か黒へ丸めて塗る。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
@@ -853,9 +853,8 @@ unsupported = [
     "負の幅か高さ",
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
-    "装置のビットマップへの描画",
 ]
-verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows"]
+verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert"]
 
 [[api]]
 module = "gdi32"
@@ -872,7 +871,7 @@ unsupported = [
     "色表の外の番号の画素",
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
-    "装置のビットマップへの描画",
+    "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)",
 ]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
 
@@ -887,7 +886,6 @@ unsupported = [
     "DC でないハンドル",
     "PALETTEINDEX・PALETTERGB の色",
     "色表が空の DIB",
-    "装置のビットマップへの描画",
     "上位の語が 0 でない PALETTEINDEX",
     "標準のパレットの外の PALETTEINDEX",
     "白黒のビットマップへの灰色でない色",
@@ -905,7 +903,6 @@ unsupported = [
     "画面の DC への描画",
     "DC でないハンドル",
     "色表の外の番号の画素",
-    "装置のビットマップへの描画",
 ]
 verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alpha.getpixel, clip.getpixel.outside, dib16.getpixel, dib8.getpixel.recolored", "devbitmap.golden: first.pixel, wide.first, wide.other"]
 
@@ -1002,7 +999,6 @@ unsupported = [
     "左と右か上と下が逆の矩形",
     "中空のブラシで塗る ROP",
     "色表が空の DIB",
-    "装置のビットマップへの描画",
 ]
 verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept"]
 

@@ -5,6 +5,8 @@
  * - CreateCompatibleBitmap(画面の DC) の GetObjectA (BITMAP の欄) と、メモリ DC から作ったもの (白黒)。
  * - メモリ DC に選んだ時の前のビットマップ、最初の画素、SetPixel の答えと GetPixel の値 (吉里吉里2 の値と、色の丸め)、
  *   範囲の外の画素、別の DC に選ぶ、戻した後に消す、白黒のビットマップの色の閾。
+ * - PatBlt (WHITENESS・BLACKNESS・PATCOPY・DSTINVERT・PATINVERT、面からはみ出す矩形、面の外の矩形) の答えと画素。
+ *   白黒のビットマップへ灰色のブラシ (0x808080 と 0x7F7F7F) で塗った 2 行の画素 (網かけになるか)。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -30,6 +32,8 @@ IMPORT BOOL WINAPI DeleteObject(HANDLE object);
 IMPORT int WINAPI GetObjectA(HANDLE object, int size, void *out);
 IMPORT DWORD WINAPI SetPixel(HANDLE dc, int x, int y, DWORD color);
 IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
+IMPORT BOOL WINAPI PatBlt(HANDLE dc, int x, int y, int width, int height, DWORD rop);
+IMPORT HANDLE WINAPI CreateSolidBrush(DWORD color);
 
 #define MARK 1234u
 
@@ -59,6 +63,29 @@ static void describe(const char *name, HANDLE bitmap) {
     put_hex(info.bits_pixel);
     put(" bits=");
     put_hex((DWORD)info.bits);
+    put("\r\n");
+}
+
+#define WHITENESS 0x00FF0062u
+#define BLACKNESS 0x00000042u
+#define PATCOPY 0x00F00021u
+#define PATINVERT 0x005A0049u
+#define DSTINVERT 0x00550009u
+
+/* PatBlt の答えと最後のエラー、行 y の x0 から 4 つの画素。 */
+static void blit(const char *name, HANDLE dc, int x, int y, int width, int height, DWORD rop, int row) {
+    int i;
+    SetLastError(MARK);
+    put(name);
+    put(" answer=");
+    put_hex((DWORD)PatBlt(dc, x, y, width, height, rop));
+    put(" error=");
+    put_hex(GetLastError());
+    put(" row=");
+    for (i = 0; i < 4; i++) {
+        put_hex(GetPixel(dc, i, row));
+        put(i < 3 ? "," : "");
+    }
     put("\r\n");
 }
 
@@ -135,6 +162,19 @@ void entry(void) {
     line("wide.first", GetPixel(memory, 4, 2));
     pixel("wide.corner", memory, 4, 2, 0x00ABCDEFu);
     line("wide.other", GetPixel(memory, 3, 2));
+    {
+        HANDLE brush = CreateSolidBrush(0x123456u);
+        HANDLE old_brush = SelectObject(memory, brush);
+        blit("blt.white", memory, 0, 0, 5, 3, WHITENESS, 0);
+        blit("blt.black", memory, 0, 1, 5, 1, BLACKNESS, 1);
+        blit("blt.patcopy", memory, 1, 0, 2, 1, PATCOPY, 0);
+        blit("blt.dstinvert", memory, 1, 0, 1, 1, DSTINVERT, 0);
+        blit("blt.patinvert", memory, 2, 0, 2, 1, PATINVERT, 0);
+        blit("blt.clipped", memory, 3, 2, 9, 9, BLACKNESS, 2);
+        blit("blt.outside", memory, 7, 0, 2, 2, BLACKNESS, 0);
+        SelectObject(memory, old_brush);
+        DeleteObject(brush);
+    }
     SelectObject(memory, previous);
     DeleteObject(wide);
 
@@ -142,6 +182,21 @@ void entry(void) {
     pixel("mono.white", memory, 1, 1, 0xFFFFFFu);
     pixel("mono.gray", memory, 1, 1, 0x808080u);
     pixel("mono.dark", memory, 1, 1, 0x7F7F7Fu);
+    {
+        HANDLE gray = CreateSolidBrush(0x808080u);
+        HANDLE dark = CreateSolidBrush(0x7F7F7Fu);
+        HANDLE old_brush = SelectObject(memory, gray);
+        blit("mono.blt.black", memory, 0, 0, 4, 2, BLACKNESS, 0);
+        blit("mono.blt.gray", memory, 0, 0, 4, 2, PATCOPY, 0);
+        blit("mono.blt.gray.row1", memory, 0, 0, 0, 0, PATCOPY, 1);
+        SelectObject(memory, dark);
+        blit("mono.blt.dark", memory, 0, 0, 4, 2, PATCOPY, 0);
+        blit("mono.blt.dark.row1", memory, 0, 0, 0, 0, PATCOPY, 1);
+        blit("mono.blt.invert", memory, 0, 0, 2, 2, DSTINVERT, 0);
+        SelectObject(memory, old_brush);
+        DeleteObject(gray);
+        DeleteObject(dark);
+    }
     SelectObject(memory, previous);
     DeleteObject(mono);
 

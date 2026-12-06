@@ -38,9 +38,9 @@ const PALETTERGB: u8 = 2;
 /// 白黒のビットマップで白になる灰色の明るさの下限 (guest/devbitmap.golden の mono.gray と mono.dark)。
 const MONO_WHITE: u8 = 0x80;
 /// 黒。
-const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
+pub(super) const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 /// 白。
-const WHITE: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
+pub(super) const WHITE: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 /// ガンマの表の段の数 (赤・緑・青の各 256)。
 const RAMP_STEPS: u32 = 3 * 256;
 
