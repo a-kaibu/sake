@@ -418,6 +418,12 @@ mod translated {
         matches_golden(sake_testkit::IMGWRITE, sake_testkit::IMGWRITE_EXIT, sake_testkit::IMGWRITE_GOLDEN, CodePage::Japanese);
     }
 
+    /// 文字列の資源 (1252 の設定)
+    #[test]
+    fn the_loadstr_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::LOADSTR, sake_testkit::LOADSTR_EXIT, sake_testkit::LOADSTR_GOLDEN, CodePage::Western);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {

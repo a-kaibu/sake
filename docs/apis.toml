@@ -1978,6 +1978,29 @@ verified = ["image.golden: icon.name, icon.number, icon.default_size, icon.sized
 
 [[api]]
 module = "user32"
+name = "LoadStringA"
+args = 4
+contract = "hInstance が NULL なら実行ファイル。番号 / 16 + 1 の文字列の表の塊 (言語が一つならその言語、言語が合わなくても読む) の番号 % 16 番目の文字列を既定の ANSI コードページにし、長さ - 1 バイトまでと 0 を書いて、書いたバイト数を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない。1252 は表のそのままの対応 (0xA0-0xFF と 0x80-0x9F の 27 文字)。"
+unsupported = [
+    "負の長さ",
+    "実行ファイルとゲストの DLL でないハンドル",
+    "資源のディレクトリの無いモジュール",
+    "文字列の表の無いモジュール",
+    "塊の番号",
+    "複数の言語のある文字列の表",
+    "長さ 0 で無い文字列",
+    "ANSI にできない文字",
+    "932 で ASCII でない文字列の切り詰め",
+    "書けない受け取り先",
+    "4 GiB を超える文字列",
+    "大きすぎる文字列の表の塊",
+    "読めない文字列の表の塊",
+    "壊れた文字列の表の塊",
+]
+verified = ["loadstr.golden: neutral.hello.ret, neutral.latin.ret, neutral.high.ret, neutral.western.ret, size.short.ret, size.one.ret, size.zero.ret, missing.in_block.ret, missing.block.ret, german.only.ret, null.instance.ret"]
+
+[[api]]
+module = "user32"
 name = "GetKeyboardLayout"
 args = 1
 contract = "0 か呼んだスレッドの番号なら米国の配列の HKL 0x04090409。最後のエラーは変えない。"
