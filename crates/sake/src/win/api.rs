@@ -100,7 +100,7 @@ pub static APIS: [Api; 18] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 55] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS, &super::atoms::APIS, &super::user::spi::APIS, &super::user::atoms::APIS, &super::user::monitors::APIS, &super::ctype::APIS, &super::gdi::font::APIS, &super::codepage::bytemap::APIS, &super::user::menus::APIS];
+pub static TABLES: [&[Api]; 56] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS, &super::atoms::APIS, &super::user::spi::APIS, &super::user::atoms::APIS, &super::user::monitors::APIS, &super::ctype::APIS, &super::gdi::font::APIS, &super::codepage::bytemap::APIS, &super::user::menus::APIS, &super::affinity::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -176,7 +176,7 @@ pub(crate) fn read_bytes<const N: usize>(win: &Windows, env: &mut Env<'_>, at: A
 pub(crate) const TRUE: u32 = 1;
 pub(crate) const FALSE: u32 = 0;
 /// 現在のプロセスと現在のスレッドを表す疑似ハンドル。
-const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
+pub(super) const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;
@@ -485,7 +485,7 @@ fn transfer(
         Object::ConsoleOutput(_) => return Err(unsupported(api, "コンソールの出力からの読み出し")),
         Object::ConsoleInput => return Err(unsupported(api, "コンソールの入力")),
         Object::Key(_) => return Err(unsupported(api, "レジストリのキーのハンドル")),
-        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
@@ -606,7 +606,7 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
             Ok(Reply::Return(TRUE))
         }
         Some(Object::Key(_)) => Err(unsupported("SetEvent", "レジストリのキーのハンドル")),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE)
         }
     }
@@ -643,6 +643,7 @@ fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle,
             return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
         }
         Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
+        Some(Object::Process(_)) => return Err(unsupported(API, "プロセスのハンドルの待機")),
         None => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
     };
     match or_limit(env.kernel.wait(at.thread, &[object], WaitMode::Any, deadline, Interruptible::No))? {
@@ -705,7 +706,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
     let id = match win.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
         Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
         }
     };

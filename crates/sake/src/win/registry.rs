@@ -282,7 +282,7 @@ fn resolve(win: &Windows, api: &'static str, handle: u32) -> Result<Option<KeyId
     match win.handles.get(Handle(handle)) {
         Some(Object::Key(id)) if win.registry.node(id).is_some() => Ok(Some(id)),
         Some(Object::Key(_)) => Err(unsupported(api, "消したキーのハンドル")),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
     }
 }
 
@@ -510,7 +510,7 @@ fn reg_close_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> 
             win.handles.remove(Handle(key));
             Ok(Reply::Return(SUCCESS))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
     }
 }
 

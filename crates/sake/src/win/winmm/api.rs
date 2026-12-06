@@ -153,7 +153,7 @@ fn notify(win: &Windows, api: &'static str, kind: u32, callback: u32, instance: 
         CALLBACK_NULL => Ok(Notify::Nothing),
         CALLBACK_EVENT => match win.handles.get(Handle(callback)) {
             Some(Object::Event(object)) => Ok(Notify::Event(object)),
-            Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
+            Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
                 Err(unsupported(api, "イベントでないハンドルの CALLBACK_EVENT"))
             }
         },

@@ -34,9 +34,12 @@ const MENUS_RS: &str = "crates/sake/src/win/user/menus.rs";
 const DEFPROC_RS: &str = "crates/sake/src/win/user/defproc.rs";
 const DYNAMIC_RS: &str = "crates/sake/src/win/dynamic.rs";
 const OEM_RS: &str = "crates/sake/src/win/codepage/bytemap.rs";
+const PRIORITY_RS: &str = "crates/sake/src/win/priority.rs";
+const AFFINITY_RS: &str = "crates/sake/src/win/affinity.rs";
+const THREADS_RS: &str = "crates/sake/src/win/threads.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 28] = [
+const KEEPS: [(&str, &str, &str); 31] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -65,6 +68,9 @@ const KEEPS: [(&str, &str, &str); 28] = [
     (MENUS_RS, "win.fail(env, at.thread, WinError::INVALID_HANDLE, old)", "SetClassLongA(GCL_HICON) が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
     (DEFPROC_RS, "0 => win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),", "前のアイコンの無い WM_SETICON が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
     (OEM_RS, "use crate::win::ctype::lower;", "CharLowerA・CharLowerW を LCMapStringW の測った小文字の写し (guest/casemap.golden) で引かない"),
+    (PRIORITY_RS, "Aimed::Exited => Ok(Reply::Return(0)),", "終わったスレッドの ResumeThread が実機 (guest/suspended.golden の resume.exited) のように 0 を返し最後のエラーを変えない、にならない"),
+    (THREADS_RS, "affinity: super::affinity::PROCESSORS", "新しいスレッドの CPU のマスクがプロセスのマスク (guest/affinity.golden の pin.first) から始まらない"),
+    (AFFINITY_RS, "let allowed = mask != 0 && mask & !PROCESSORS == 0;", "SetThreadAffinityMask が 0 とプロセスの外のマスクを拒まない (guest/affinity.golden の pin.zero・pin.outside)"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
@@ -215,8 +221,23 @@ fn served_imports_only(repo: &mut Repo) {
     repo.edit(DYNAMIC_RS, |text| text.replace("        self.table_modules.entry(stem).or_default().imported = true;\n    }", "        if served(&stem) {\n            self.table_modules.entry(stem).or_default().imported = true;\n        }\n    }"));
 }
 
+/// 自己試験: 終わったスレッドの ResumeThread をエラーにする。
+fn exited_resume_fails(repo: &mut Repo) {
+    repo.edit(PRIORITY_RS, |text| text.replace("Aimed::Exited => Ok(Reply::Return(0)),", "Aimed::Exited => win.fail(env, at.thread, WinError::INVALID_HANDLE, u32::MAX),"));
+}
+
+/// 自己試験: 新しいスレッドの CPU のマスクを最初の CPU だけにする。
+fn first_cpu_only(repo: &mut Repo) {
+    repo.edit(THREADS_RS, |text| text.replace("affinity: super::affinity::PROCESSORS", "affinity: 1"));
+}
+
+/// 自己試験: SetThreadAffinityMask がどのマスクも受け入れる。
+fn any_mask(repo: &mut Repo) {
+    repo.edit(AFFINITY_RS, |text| text.replace("let allowed = mask != 0 && mask & !PROCESSORS == 0;", "let allowed = true;"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 18] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only];
+pub(crate) const BREAKS: [fn(&mut Repo); 21] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

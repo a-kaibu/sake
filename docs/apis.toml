@@ -336,16 +336,16 @@ module = "kernel32"
 name = "WaitForSingleObject"
 args = 2
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "レジストリのキーのハンドル"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "レジストリのキーのハンドル", "プロセスのハンドルの待機"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait"]
 
 [[api]]
 module = "kernel32"
 name = "CreateThread"
 args = 6
-contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。実行ファイルに TLS があれば、新しいスレッドの TLS の変数は初めの内容から始まる。開始関数の前に、読み込んだ DLL の初期化の関数を初期化の順に、続けて実行ファイルの TLS の関数を DLL_THREAD_ATTACH (2) で呼び、戻った後に DLL を逆の順に、続けて TLS の関数を DLL_THREAD_DETACH (3) で呼ぶ。"
-unsupported = ["セキュリティ属性の指定", "CREATE_SUSPENDED などの作成フラグ"]
-verified = ["headless.golden: thread.ok, wait.thread, thread.code", "tls.golden: worker.counter, worker.seen_reason, worker.detach.reason, worker.detach.counter, thread.code", "dll.golden: log.0x00000003.worker, log.0x00000006.worker, log.0x00000009.worker, thread.code"]
+contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。CREATE_SUSPENDED (4) なら止めて作り、ResumeThread まで動かさない (待機は時間切れ、終了コードは STILL_ACTIVE)。最後のエラーは変えない。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。実行ファイルに TLS があれば、新しいスレッドの TLS の変数は初めの内容から始まる。開始関数の前に、読み込んだ DLL の初期化の関数を初期化の順に、続けて実行ファイルの TLS の関数を DLL_THREAD_ATTACH (2) で呼び、戻った後に DLL を逆の順に、続けて TLS の関数を DLL_THREAD_DETACH (3) で呼ぶ。"
+unsupported = ["セキュリティ属性の指定", "CREATE_SUSPENDED の他の作成フラグ"]
+verified = ["suspended.golden: create.ok, create.id, create.error, before.counter, before.code, before.wait", "headless.golden: thread.ok, wait.thread, thread.code", "tls.golden: worker.counter, worker.seen_reason, worker.detach.reason, worker.detach.counter, thread.code", "dll.golden: log.0x00000003.worker, log.0x00000006.worker, log.0x00000009.worker, thread.code"]
 
 [[api]]
 module = "kernel32"
@@ -2990,3 +2990,43 @@ args = 1
 contract = "RegisterWindowMessageA と同じ user32 の表から番号を取る: 同じ名前 (大文字と小文字を区別しない) には RegisterWindowMessageA と同じ番号、新しい名前には 0xC000 以上の新しい番号、空の名前は 0。最後のエラーは変えない。"
 unsupported = ["MAKEINTATOM の名前", "255 バイトを超えるか ASCII でない名前", "クラスと同じ名前", "256 バイトを超える名前"]
 verified = ["delphiapp.golden: format.high, format.again, format.message, format.other, format.empty"]
+
+[[api]]
+module = "kernel32"
+name = "ResumeThread"
+args = 1
+contract = "スレッドの停止の数を一つ減らし、前の数を返す (CREATE_SUSPENDED で作ったスレッドは 1 を返して動き出す)。止まっていないスレッド・自分の疑似ハンドル・終わったスレッドは 0 で、最後のエラーを変えない。スレッドでないハンドルと無いハンドルは 0xFFFFFFFF と ERROR_INVALID_HANDLE。"
+unsupported = ["現在のプロセスの疑似ハンドル", "レジストリのキーのハンドル"]
+verified = ["suspended.golden: resume, after.wait, after.counter, after.code, resume.exited, resume.running, resume.self, resume.event, resume.invalid"]
+
+[[api]]
+module = "kernel32"
+name = "OpenProcess"
+args = 3
+contract = "自分のプロセスの ID なら、求めた権利 (PROCESS_QUERY_INFORMATION、PROCESS_ALL_ACCESS) と継承の指定に関わらずハンドルを返し、最後のエラーを変えない。0 と無い ID は NULL と ERROR_INVALID_PARAMETER。開けるのは自分のプロセスだけ。"
+unsupported = ["PROCESS_ALL_ACCESS の外の権利", "スレッドの ID"]
+verified = ["affinity.golden: open.self, open.self.error, open.zero, open.missing, open.inherit, open.all, close.first, close.again"]
+
+[[api]]
+module = "kernel32"
+name = "GetProcessAffinityMask"
+args = 3
+contract = "現在のプロセスの疑似ハンドルか、PROCESS_QUERY_INFORMATION で開いた自分のプロセスのハンドルなら、プロセスとシステムのマスク (ともに 0xF、4 つの CPU) を書いて TRUE で、最後のエラーを変えない。スレッドの疑似ハンドル・閉じたハンドル・無いハンドルは FALSE と ERROR_INVALID_HANDLE で、出力先を書かない。"
+unsupported = ["PROCESS_QUERY_INFORMATION の無いハンドル", "レジストリのキーのハンドル", "書けない出力先"]
+verified = ["affinity.golden: ask.opened, ask.pseudo, ask.thread, ask.invalid, ask.closed"]
+
+[[api]]
+module = "kernel32"
+name = "SetThreadAffinityMask"
+args = 2
+contract = "動いているスレッド (止めて作ったもの・自分の疑似ハンドルを含む) に、プロセスのマスク 0xF の中の 0 でないマスクを与えると、前のマスク (始めは 0xF) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは 0 と ERROR_INVALID_PARAMETER で、マスクを変えない。無いハンドルは 0 と ERROR_INVALID_HANDLE。sake のスレッドの進め方はマスクで変わらない。"
+unsupported = ["終わったスレッド", "スレッドでないハンドルに割り当てられないマスク", "現在のプロセスの疑似ハンドル", "レジストリのキーのハンドル"]
+verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.after_refused, pin.pseudo, pin.pseudo.again, pin.invalid, worker.wait"]
+
+[[api]]
+module = "kernel32"
+name = "GetTickCount"
+args = 0
+contract = "実行を始めてからのミリ秒 (timeGetTime と同じ時計、32 ビットで回る)。最後のエラーを変えない。Sleep の分だけ進む。"
+unsupported = []
+verified = ["affinity.golden: tick.error, tick.moves"]

@@ -48,6 +48,11 @@ destroy=0x00000001
 unregister=0x00000001 error=0x000004d2
 gone answer.atom=0x00000000 answer.true=0x00000000 error=0x00000583
 gone style=0xeeeeeeee proc=unwritten class_extra=0xeeeeeeee window_extra=0xeeeeeeee instance=unwritten icon=unwritten cursor=0xeeeeeeee background=0xeeeeeeee menu_name=0xeeeeeeee class_name=unwritten
+import.comctl32=0x00000001
+import.ole32=0x00000001
+module.borlndmm=0x00000000 error=0x0000007e
+module.comctl32=0x00000001 error=0x000004d2 proc=0x00000001
+module.ole32=0x00000001 error=0x000004d2
 format.high=0x00000001 error=0x000004d2
 format.again=0x00000001 error=0x000004d2
 format.message=0x00000001 error=0x000004d2

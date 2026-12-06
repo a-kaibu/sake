@@ -19,8 +19,9 @@ use crate::win::user::millis;
 use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
 
 /// マルチメディアの時計の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!("winmm", "timeGetTime", time_get_time, 0),
+    api!("kernel32", "GetTickCount", time_get_time, 0),
     api!("winmm", "timeBeginPeriod", time_begin_period, 1),
     api!("winmm", "timeEndPeriod", time_end_period, 1),
     api!("winmm", "timeSetEvent", time_set_event, 5),
@@ -67,12 +68,12 @@ pub struct Timers {
     periods: BTreeMap<u32, u32>,
 }
 
-/// 実行を始めてからのミリ秒。
+/// 実行を始めてからのミリ秒 (winmm の timeGetTime と kernel32 の GetTickCount)。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: kome の時刻のミリ秒 (32 ビットで回る) @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
 fn time_get_time(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     Ok(Reply::Return(millis(env.kernel.now())))

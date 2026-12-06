@@ -31,6 +31,8 @@ pub enum Object {
     Semaphore(ObjectId),
     /// レジストリのキー。
     Key(super::registry::KeyId),
+    /// 自分のプロセス (`OpenProcess` で開いた。中身は求めた権利)。
+    Process(u32),
 }
 
 /// ハンドルの表。
