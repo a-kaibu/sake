@@ -77,6 +77,8 @@ impl WinError {
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
     /// ERROR_RESOURCE_DATA_NOT_FOUND (資源のディレクトリが無い)。
     pub const RESOURCE_DATA_NOT_FOUND: WinError = WinError(1812);
+    /// ERROR_RESOURCE_TYPE_NOT_FOUND (その種類の資源が無い)。
+    pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
 }
