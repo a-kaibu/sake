@@ -131,12 +131,14 @@ sake-ssa::ssa lift::bit_scans_keep_the_destination_when_the_source_is_zero
 sake-ssa::ssa lift::deduplicated_loads_match_the_reference
 sake-ssa::ssa lift::lifted_blocks_and_their_rewrites_match_the_reference
 sake-ssa::ssa lift::malformed_blocks_are_refused
+sake-ssa::ssa missed::a_branch_on_fresh_flags_reads_the_comparison_directly
 sake-ssa::ssa missed::flags_that_later_instructions_overwrite_cost_nothing
 sake-ssa::ssa missed::only_the_last_logic_flags_reach_the_end
 sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write
 sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch
 sake-ssa::ssa smt::dedupe_loads_is_equivalent_on_stack_blocks
 sake-ssa::ssa smt::outcome_finds_a_wrong_transformation
+sake-ssa::ssa smt::shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows
 sake-ssa::ssa smt::simplify_is_equivalent_on_guest_code
 sake-ssa::ssa smt::simplify_is_equivalent_on_random_blocks
 sake-ssa::ssa smt::smt_finds_a_wrong_transformation
