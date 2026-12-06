@@ -68,6 +68,14 @@ EFLAGS を作らずに、演算の番号と引数を状態の記憶 (`LAZY_OP`�
 count-loop 161 → 110。wasmi の命令の数: headless.optimizing −30%、crt −16%、ddraw −8.5%、compute −3.6%、ramloop 一周 −29%。
 つなぎの module に `flags` を作る費用が実行器ごとに一度 (約 100 万命令) 足される。
 
+### 入口で読むレジスタ (2026-12-06)
+
+最適化の段は、入口の値を使う命令を作りうるレジスタだけを入口で記憶から読む (`Tier::entry_reads`):
+値の式・作用・EIP・EFLAGS が使うか、statepoint の欄へ入口と違う値として書くか、周を繰り返して変える
+欄。周を繰り返さないブロックでは、記憶のレジスタはどの抜け道でも入口の値なので、入口の値のままの欄は
+書かず、変える欄も周の入口で抜けるときは書かない。codegen の筋の命令: cmp-jb 76 → 58、mov-jmp 65 → 44。
+wasmi の命令: compute −6.8%、heap −5.0%。試験 `only_the_registers_a_block_uses_are_read_at_entry`。
+
 ## 性能契約 (crates/sake-bench/src/contracts.rs)
 
 数のゲートは記録からの変化を見つけるが、記録し直せば退行も通る。契約は記録し直しても変わらない約束で、

@@ -135,21 +135,35 @@ fn a_loop_that_swaps_registers_starts_each_round_with_the_swapped_values() {
 /// `nop; inc eax; dec ecx; jnz 先頭; hlt`。
 const KEEPS_EBX: [u8; 6] = [0x90, 0x40, 0x49, 0x75, 0xFB, 0xF4];
 
-/// 最適化の段の module が状態の欄 `offset` へ書く回数 (i32.store の数)。
-fn stores_to(wasm: &[u8], offset: u32) -> usize {
-    let mut count = 0usize;
+/// 最適化の段の module が状態の記憶の欄 `offset` を (読む, 書く) 回数 (i32.load・i32.store の数)。
+fn accesses(wasm: &[u8], offset: u32) -> (usize, usize) {
+    let (mut loads, mut stores) = (0usize, 0usize);
     for payload in wasmparser::Parser::new(0).parse_all(wasm) {
         let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
         let mut reader = body.get_operators_reader().unwrap();
         while !reader.eof() {
-            if let wasmparser::Operator::I32Store { memarg } = reader.read().unwrap()
-                && memarg.offset == u64::from(offset)
-            {
-                count = count.wrapping_add(1);
+            let operator = reader.read().unwrap();
+            let (count, memarg) = if let wasmparser::Operator::I32Load { memarg } = operator {
+                (&mut loads, memarg)
+            } else if let wasmparser::Operator::I32Store { memarg } = operator {
+                (&mut stores, memarg)
+            } else {
+                continue;
+            };
+            if memarg.offset == u64::from(offset) && matches!(memarg.target, wasmparser::MemArgTarget::Memory(0)) {
+                *count = count.wrapping_add(1);
             }
         }
     }
-    count
+    (loads, stores)
+}
+
+/// 命令の列 `code` を CODE に置いて持ち上げ、簡約し、最適化の段の module にする。
+fn tier_module(code: &[u8]) -> Vec<u8> {
+    let mut ram = super::harness::Ram::new(false);
+    ram.bytes[..code.len()].copy_from_slice(code);
+    let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, super::harness::CODE, None));
+    sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), &block).unwrap()
 }
 
 /// 繰り返しが入口の値のまま残すレジスタ (`nop; inc eax; dec ecx; jnz 先頭` の EBX) は、どの抜け道でも
@@ -157,19 +171,16 @@ fn stores_to(wasm: &[u8], offset: u32) -> usize {
 /// 抜け道 (TF・周の入口へ戻る・終わり) ごとに書く。周を繰り返すときは記憶へ書かない (局所変数に持つ)。
 #[test]
 fn registers_the_loop_keeps_are_not_written_back() {
-    let mut ram = super::harness::Ram::new(false);
-    ram.bytes[..KEEPS_EBX.len()].copy_from_slice(&KEEPS_EBX);
-    let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, super::harness::CODE, None));
-    let wasm = sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), &block).unwrap();
+    let wasm = tier_module(&KEEPS_EBX);
     let slot = |reg: sake_cpu::Reg| sake_wasm::abi::REGS.wrapping_add(reg.number().wrapping_mul(4));
     for kept in [sake_cpu::Reg::Ebx, sake_cpu::Reg::Edx, sake_cpu::Reg::Esp, sake_cpu::Reg::Ebp, sake_cpu::Reg::Esi, sake_cpu::Reg::Edi] {
-        assert_eq!(stores_to(&wasm, slot(kept)), 0, "{kept:?}");
+        assert_eq!(accesses(&wasm, slot(kept)).1, 0, "{kept:?}");
     }
     for changed in [slot(sake_cpu::Reg::Eax), slot(sake_cpu::Reg::Ecx)] {
-        assert!(stores_to(&wasm, changed) >= 3, "{changed}");
+        assert!(accesses(&wasm, changed).1 >= 3, "{changed}");
     }
     for lazy in [sake_wasm::abi::LAZY_OP, sake_wasm::abi::LAZY_A, sake_wasm::abi::LAZY_B] {
-        assert_eq!(stores_to(&wasm, lazy), 3, "{lazy}");
+        assert_eq!(accesses(&wasm, lazy).1, 3, "{lazy}");
     }
 }
 
@@ -281,6 +292,26 @@ fn a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made() {
         let translator = loop_matches(&CODE, start, budget);
         if budget == 100 {
             assert!(translator.stats().optimized_steps > 10, "{:?}", translator.stats());
+        }
+    }
+}
+
+/// 周を繰り返さないブロック (`cmp eax, ecx; jb`、`mov eax, ebx; jmp`) は、値を使うレジスタだけを入口で
+/// 読み、他のレジスタは読まず、変えないレジスタは書かない。周を繰り返すブロック (`nop; inc eax; dec ecx; jnz 先頭`) は、変える
+/// レジスタ (EAX・ECX) を読み、入口の値のまま残るレジスタは読まない。
+#[test]
+fn only_the_registers_a_block_uses_are_read_at_entry() {
+    use sake_cpu::Reg;
+    let slot = |reg: Reg| sake_wasm::abi::REGS.wrapping_add(reg.number().wrapping_mul(4));
+    // `mov eax, ebx; jmp`: EAX は書くが読まない (周を繰り返さないので、入口で抜けるとき記憶の EAX は入口の値)。
+    for (code, used) in [(&[0x39u8, 0xC8, 0x72, 0x10][..], &[Reg::Eax, Reg::Ecx][..]), (&KEEPS_EBX[..], &[Reg::Eax, Reg::Ecx][..]), (&[0x89, 0xD8, 0xEB, 0x10][..], &[Reg::Ebx][..])] {
+        let wasm = tier_module(code);
+        for reg in Reg::ALL {
+            let expected = usize::from(used.contains(&reg));
+            assert_eq!(accesses(&wasm, slot(reg)).0, expected, "{code:x?} {reg:?}");
+            if !used.contains(&reg) && reg != Reg::Eax {
+                assert_eq!(accesses(&wasm, slot(reg)).1, 0, "{code:x?} {reg:?}");
+            }
         }
     }
 }

@@ -25,11 +25,11 @@ fn the_census_sorts_each_operator_into_its_kind() {
         let wasm = &generated.wasm;
         // 最適化の段は、種類の分からない命令を作らない。
         assert_eq!(wasm.all[Kind::Other.slot()], 0, "{}:\n{}", fixture.name, wasm.listing);
-        // 筋は全ての命令の部分で、入口で状態の欄を読み、最後の出口でつなぐ。
+        // 筋は全ての命令の部分で、入口で実行中の印を書いて EFLAGS を読み (TF)、最後の出口でつなぐ。
         for kind in Kind::ALL {
             assert!(wasm.path[kind.slot()] <= wasm.all[kind.slot()], "{} {}", fixture.name, kind.name());
         }
-        assert!(wasm.path[Kind::State.slot()] >= 9, "{}", fixture.name);
+        assert!(wasm.path[Kind::State.slot()] >= 2, "{}", fixture.name);
         assert_eq!(wasm.path[Kind::Chain.slot()], 1, "{}", fixture.name);
         // 一覧の行の数は命令の数。
         assert_eq!(u64::try_from(wasm.listing.lines().count()).unwrap(), wasm.all.iter().sum::<u64>());
