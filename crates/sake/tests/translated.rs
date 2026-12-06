@@ -479,6 +479,18 @@ mod translated {
         matches_golden(sake_testkit::MULDIV, sake_testkit::MULDIV_EXIT, sake_testkit::MULDIV_GOLDEN, CodePage::Western);
     }
 
+    /// アトムとウィンドウのプロパティ (1252 の設定)
+    #[test]
+    fn the_atoms_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ATOMS, sake_testkit::ATOMS_EXIT, sake_testkit::ATOMS_GOLDEN, CodePage::Western);
+    }
+
+    /// SystemParametersInfoA (1252 の設定)
+    #[test]
+    fn the_spi_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::SPI, sake_testkit::SPI_EXIT, sake_testkit::SPI_GOLDEN, CodePage::Western);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {

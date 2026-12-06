@@ -89,6 +89,7 @@ impl Windows {
         let call = api::Call { thread, eip: addr, args: args.get(..count).ok_or(state("引数の数"))? };
         if spec.module == "user32" {
             self.user.metrics.saw(spec.name);
+            self.user.spi.saw(spec.name);
         }
         let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)
@@ -259,7 +260,8 @@ impl Windows {
         }
         let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
         super::mutex::thread_exited(self, env, entry.id, alive)?;
-        let queue = self.user.thread_exited(thread);
+        let (queue, props) = self.user.thread_exited(thread);
+        super::user::atoms::release_props(self, &props);
         if alive {
             if let Some(queue) = queue {
                 env.kernel.release_object(self.process, queue.wake)?;

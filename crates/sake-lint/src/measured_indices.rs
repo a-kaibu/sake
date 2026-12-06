@@ -7,7 +7,8 @@
 //!   ・guest/stock.golden から表を作る。palette.rs は標準のパレットの 20 個の項目を自分で書かない (`const DEFAULT_ENTRIES`
 //!   が無い)。gdi/mod.rs は標準のオブジェクトを作った表 (`stock_objects`) から作り、手で書いた灰色の表 (`STOCK_GRAYS`)
 //!   を持たない (前は 6 個のブラシだけを手で書き、ペンとフォントが無かった)。user/icons.rs は LoadIconA・LoadCursorA の
-//!   結果を guest/icons.golden から作った表で引く。
+//!   結果を guest/icons.golden から作った表で引く。user/spi.rs は SystemParametersInfoA の結果と構造の中身を
+//!   guest/spi.golden から作った表で引き、user32 の関数の入口で一度だけの準備の状態を進める (`spi.saw`)。
 //! - frame.rs と device.rs は作った表を include! し、番号の表を自分で書かない (`const METRICS`、`const LAST_METRIC`、
 //!   スレッドごとの `metrics_threads` が無い)。frame.rs の定数は build.rs が書き出す名前 (`SM_CXFRAME` など) から引く。
 //! - 関数の入口 (calls.rs) は user32 の関数を呼ぶ前に `metrics.saw` で一度だけの準備の状態を進める (測っていない関数の
@@ -22,9 +23,10 @@ const CALLS_RS: &str = "crates/sake/src/win/calls.rs";
 const PALETTE_RS: &str = "crates/sake/src/win/gdi/palette.rs";
 const GDI_RS: &str = "crates/sake/src/win/gdi/mod.rs";
 const ICONS_RS: &str = "crates/sake/src/win/user/icons.rs";
+const SPI_RS: &str = "crates/sake/src/win/user/spi.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 13] = [
+const KEEPS: [(&str, &str, &str); 16] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -38,10 +40,13 @@ const KEEPS: [(&str, &str, &str); 13] = [
     (GDI_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/stock_table.rs\"));", "gdi/mod.rs が測った標準のオブジェクトを読まない"),
     (BUILD_RS, "guest.join(\"icons.golden\")", "システムのアイコンとカーソルの表を guest/icons.golden から作らない"),
     (ICONS_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/icons_table.rs\"));", "icons.rs が測ったアイコンとカーソルの表を読まない"),
+    (BUILD_RS, "guest.join(\"spi.golden\")", "SystemParametersInfoA の表を guest/spi.golden から作らない"),
+    (SPI_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/spi_table.rs\"));", "spi.rs が測った SystemParametersInfoA の表を読まない"),
+    (CALLS_RS, "self.user.spi.saw(spec.name);", "user32 の関数を呼ぶ前に SystemParametersInfoA の一度だけの準備の状態を進めない"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
-const FORBIDS: [(&str, &str, &str); 8] = [
+const FORBIDS: [(&str, &str, &str); 10] = [
     (FRAME_RS, "const METRICS:", "GetSystemMetrics の値を手で書いた表"),
     (FRAME_RS, "const LAST_METRIC", "GetSystemMetrics の番号の範囲を手で書いた"),
     (FRAME_RS, "metrics_threads", "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)"),
@@ -50,6 +55,8 @@ const FORBIDS: [(&str, &str, &str); 8] = [
     (GDI_RS, "STOCK_GRAYS", "標準のブラシの色を手で書いた表"),
     (ICONS_RS, "const LOADED_ICONS:", "LoadIconA の結果を手で書いた表"),
     (ICONS_RS, "const LOADED_CURSORS:", "LoadCursorA の結果を手で書いた表"),
+    (SPI_RS, "const SPI_SIMPLE:", "SystemParametersInfoA の結果を手で書いた表"),
+    (SPI_RS, "const NONCLIENT_METRICS:", "NONCLIENTMETRICSA の中身を手で書いた表"),
 ];
 
 /// 表は測った出力から作る。
@@ -106,8 +113,18 @@ fn hand_icons(repo: &mut Repo) {
     repo.edit(ICONS_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/icons_table.rs\"));", "const LOADED_CURSORS: [(u32, Loaded); 1] = [(32512, Loaded::Shared)];"));
 }
 
+/// 自己試験: SystemParametersInfoA の結果を手で書く。
+fn hand_spi(repo: &mut Repo) {
+    repo.edit(SPI_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/spi_table.rs\"));", "const SPI_SIMPLE: [Simple; 0] = [];"));
+}
+
+/// 自己試験: user32 の関数で SystemParametersInfoA の準備の状態を進めない。
+fn no_spi_saw(repo: &mut Repo) {
+    repo.edit(CALLS_RS, |text| text.replace("self.user.spi.saw(spec.name);", ""));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 7] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons];
+pub(crate) const BREAKS: [fn(&mut Repo); 9] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, no_spi_saw];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

@@ -5,6 +5,7 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
+pub mod atoms;
 pub mod callback;
 pub mod codepage;
 mod calls;
@@ -352,6 +353,8 @@ pub struct Windows {
     globals: global::Globals,
     /// レジストリ。
     registry: registry::Registry,
+    /// グローバルのアトムの表。
+    atoms: atoms::Atoms,
     /// 開いた音の出力装置。
     winmm: winmm::Winmm,
     /// COM のオブジェクトの領域。
@@ -474,6 +477,7 @@ impl Windows {
             heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             registry: registry::Registry::default(),
+            atoms: atoms::Atoms::default(),
             winmm: winmm::Winmm::new(speakers),
             com: com::Com::default(),
             ddraw: ddraw::Ddraw::default(),
