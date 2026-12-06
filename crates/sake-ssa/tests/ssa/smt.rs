@@ -275,3 +275,54 @@ fn smt_finds_a_wrong_transformation() {
     assert!(answers.iter().all(|answer| answer == "sat"), "違いを見逃した: {answers:?}");
 }
 
+
+/// 右シフトの簡約: `(y << c) >> c` は `y` が左へ溢れないときだけ `y` に、`((x & !b) | (y << c)) >> c & k` は
+/// `y` の側だけに縮む。溢れる場合も含めて簡約の前後は同値で、溢れないときはシフトが残らない。
+#[test]
+fn shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows() {
+    let mut rng = Rng::new(7);
+    let mut pairs = Vec::new();
+    let eax = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Eax));
+    let ecx = Node::Input(sake_ssa::ir::Input::Reg(sake_cpu::Reg::Ecx));
+    for round in 0..64u32 {
+        let c = u32::try_from(rng.below(32)).unwrap();
+        // 上に 0 が c - 1・c・c + 1 個並ぶ値 (溢れる境目の両側)。
+        let zeros = match round % 3 {
+            0 => c.saturating_sub(1),
+            1 => c,
+            _ => c.saturating_add(1).min(31),
+        };
+        let m = (rng.word() | 0x8000_0000).wrapping_shr(zeros) | 1;
+        let fits = m.leading_zeros() >= c;
+        // (eax & m) << c >> c
+        let back = constant_block(
+            vec![eax, Node::Const(m), Node::Bin(Bin::And, Value(0), Value(1)), Node::Const(c), Node::Bin(Bin::Shl, Value(2), Value(3)), Node::Bin(Bin::Shr, Value(4), Value(3))],
+            Value(5),
+        );
+        // フラグの合成と同じ形: eax の c 番目のビットを ecx の最下位ビットで置き換え、それを右シフトで読む。
+        let bit = 1u32.wrapping_shl(c);
+        let field = constant_block(
+            vec![
+                eax,
+                ecx,
+                Node::Const(1),
+                Node::Bin(Bin::And, Value(1), Value(2)),
+                Node::Const(c),
+                Node::Bin(Bin::Shl, Value(3), Value(4)),
+                Node::Const(!bit),
+                Node::Bin(Bin::And, Value(0), Value(6)),
+                Node::Bin(Bin::Or, Value(7), Value(5)),
+                Node::Bin(Bin::Shr, Value(8), Value(4)),
+                Node::Bin(Bin::And, Value(9), Value(2)),
+            ],
+            Value(10),
+        );
+        for (name, block, gone) in [("戻すシフト", back, fits), ("欄の読み出し", field, true)] {
+            let simple = simplify(&block);
+            let shifts = simple.nodes.iter().filter(|node| matches!(node, Node::Bin(Bin::Shl | Bin::Shr, ..))).count();
+            assert_eq!(shifts == 0, gone, "{name} {round}: c={c} m={m:#x} {:?}", simple.nodes);
+            pairs.push((format!("{name} {round} c={c} m={m:#x}"), block, simple));
+        }
+    }
+    all_equivalent(&pairs);
+}

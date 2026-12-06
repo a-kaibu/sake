@@ -26,6 +26,7 @@ mod lifetime;
 mod link;
 mod alias;
 mod reuse;
+mod rewrites;
 mod deadlines;
 mod listed;
 mod outputs;

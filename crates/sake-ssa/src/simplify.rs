@@ -260,7 +260,7 @@ impl Table {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 恒等式の当てはまらない形なら `None`
-    /// - 後: `a op k` (k は定数) と同じ値になる、既にあるか定数の値
+    /// - 後: `a op k` (k は定数) と同じ値になる、既にあるか定数の値 @test(simplify_is_equivalent_on_random_blocks) @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
     /// - 変える: self.nodes, self.seen
     fn identity(&mut self, op: Bin, a: Value, k: u32) -> Option<Value> {
         match (op, k) {
@@ -272,6 +272,7 @@ impl Table {
             (Bin::Ult, 0) | (Bin::Mul | Bin::MulHigh, 0) => Some(self.add(Node::Const(0))),
             (Bin::Mul, 1) => Some(a),
             (Bin::And, k) => self.mask(a, k),
+            (Bin::Shr, k) => self.unshift(a, k % 32).or_else(|| self.drop_shifted_out(a, k % 32)),
             _other => None,
         }
     }
@@ -286,7 +287,7 @@ impl Table {
     /// # 契約
     /// - 前: なし
     /// - 拒む: `a` の立てうるビットが分からず、`a` が定数とのビットごとの積でも、両方の `& k` が簡約できる `|` でもなければ `None`
-    /// - 後: `a & k` と同じ値: `a` の値が既に `k` の中なら `a`、`k` の外にしか立たないなら 0、`a` が `x & j` なら `x & (j & k)` を簡約した値、`a` が `x | y` で `x & k` と `y & k` がどちらも新しい `& k` の節にならなければ、その `|` を簡約した値
+    /// - 後: `a & k` と同じ値: `a` の値が既に `k` の中なら `a`、`k` の外にしか立たないなら 0、`a` が `x & j` なら `x & (j & k)` を簡約した値、`a` が `x | y` で `x & k` と `y & k` がどちらも新しい `& k` の節にならなければ、その `|` を簡約した値 @test(simplify_is_equivalent_on_random_blocks) @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
     /// - 変える: self.nodes, self.seen
     fn mask(&mut self, a: Value, k: u32) -> Option<Value> {
         if let Some(reach) = self.reach(a) {
@@ -315,8 +316,50 @@ impl Table {
                 }
                 Some(self.bin(Bin::Or, xk, yk))
             }
+            // `(x >> c) & k` は `x` の `k << c` のビットだけを見る (`k` の上の方は 32 ビットの外から来る 0 なので落としてよい)。
+            // `x & (k << c)` が簡約できたときだけ、その値をずらし直す。
+            Some(Node::Bin(Bin::Shr, x, by)) => {
+                let c = self.constant(by)? % 32;
+                let narrowed = self.mask(x, k.wrapping_shl(c))?;
+                if narrowed == x {
+                    return None;
+                }
+                let shifted = self.bin(Bin::Shr, narrowed, by);
+                let kv = self.add(Node::Const(k));
+                Some(self.bin(Bin::And, shifted, kv))
+            }
             Some(Node::Const(_) | Node::Un(..) | Node::Input(_) | Node::Load(_) | Node::Select(..) | Node::Bin(..)) | None => None,
         }
+    }
+
+    /// `a >> c`: `a` が `y << c` で、`y` の立てうるビットが左へ `c` ずらしても溢れないなら `y`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `a` が同じ量の左シフトでないか、`y` の立てうるビットが分からないか溢れるなら `None`
+    /// - 後: `a >> c` と同じ値 `y` @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
+    fn unshift(&self, a: Value, c: u32) -> Option<Value> {
+        let Some(Node::Bin(Bin::Shl, y, by)) = self.node(a) else { return None };
+        if self.constant(by)? % 32 != c || self.reach(y)?.leading_zeros() < c {
+            return None;
+        }
+        Some(y)
+    }
+
+    /// `a >> c`: 右へ落ちる下位 `c` ビットを `a` から取り除けるなら、取り除いた値の `>> c`。
+    ///
+    /// # 契約
+    /// - 前: `c < 32`
+    /// - 拒む: `a & (!0 << c)` が `a` より簡単にならないなら `None`
+    /// - 後: `a >> c` と同じ値 @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
+    /// - 変える: self.nodes, self.seen
+    fn drop_shifted_out(&mut self, a: Value, c: u32) -> Option<Value> {
+        let narrowed = self.mask(a, u32::MAX.wrapping_shl(c))?;
+        if narrowed == a {
+            return None;
+        }
+        let by = self.add(Node::Const(c));
+        Some(self.bin(Bin::Shr, narrowed, by))
     }
 
     /// 値が立てうるビット (分からなければ `None`)。

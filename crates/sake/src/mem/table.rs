@@ -3,7 +3,7 @@
 //! 表 (kome の `SoftTlb`) を書き換える操作は全てここを通り、そのたびに変更の番号を進める
 //! (欄は外から触れない)。実行器が表の写しを持つとき (wasmi の `env.guest`)、番号が同じなら写し直さない。
 
-use kome::{Access, BackingPage, CodePages, GuestAddr, Kernel, LinearLayout, MapChange, MapGen, NotFast, ProcessId, SoftTlb, SpaceObserver, TlbEntry, Translator};
+use kome::{Access, BackingPage, CodePages, GuestAddr, Kernel, LinearLayout, MapChange, MapGen, NotFast, ProcessId, SoftTlb, SpaceObserver, Synced, TlbEntry, Translator};
 
 /// 一つのプロセスの速い経路の表。
 pub(super) struct Table {
@@ -32,15 +32,18 @@ impl Table {
         self.epoch = self.epoch.wrapping_add(1);
     }
 
-    /// 表を `kernel` の今のアドレス空間とコードの頁 `code` に合わせる ([`SoftTlb::sync`])。
+    /// 表を `kernel` の今のアドレス空間とコードの頁 `code` に合わせる ([`SoftTlb::sync`])。項目を変えたときだけ
+    /// 変更の番号を進める (実行を始めるたびに呼ぶので、変わらない表を毎回写し直さない)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: SoftTlb::sync と同じ。変更の番号を進める @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
+    /// - 後: SoftTlb::sync と同じ。`Synced::Unchanged` でなければ変更の番号を進める @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
     /// - 変える: self.epoch, self.tlb
-    pub(super) fn sync(&mut self, kernel: &Kernel, code: &CodePages) -> bool {
-        self.touch();
-        self.tlb.sync(kernel, code)
+    pub(super) fn sync(&mut self, kernel: &Kernel, code: &CodePages) {
+        match self.tlb.sync(kernel, code) {
+            Synced::Unchanged => {}
+            Synced::WritesBarred | Synced::Flushed => self.touch(),
+        }
     }
 
     /// `addr` の頁を載せる ([`SoftTlb::fill`])。

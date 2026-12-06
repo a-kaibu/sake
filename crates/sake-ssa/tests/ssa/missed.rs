@@ -74,3 +74,39 @@ fn only_the_last_logic_flags_reach_the_end() {
     assert_eq!(all.steps.len(), 3);
     assert_eq!(flags_only_cost(&all), flags_only_cost(&one));
 }
+
+/// 値 `root` を作る値にある左シフト (フラグを EFLAGS の欄へ置く合成) の数。
+fn shifts_in(block: &Block, root: Value) -> usize {
+    let mut seen = vec![false; block.nodes.len()];
+    let mut stack = vec![root];
+    let mut shifts = 0usize;
+    while let Some(value) = stack.pop() {
+        let Some(slot) = seen.get_mut(value.index()) else { continue };
+        if std::mem::replace(slot, true) {
+            continue;
+        }
+        match block.node(value) {
+            Some(Node::Bin(op, a, b)) => {
+                if op == sake_ssa::ir::Bin::Shl {
+                    shifts = shifts.wrapping_add(1);
+                }
+                stack.extend([a, b]);
+            }
+            Some(Node::Un(_, a)) => stack.push(a),
+            Some(Node::Select(c, a, b)) => stack.extend([c, a, b]),
+            Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => {}
+        }
+    }
+    shifts
+}
+
+/// 直前の命令のフラグで分岐する条件は、EFLAGS の欄へ合成して読み戻さず、フラグの値を直接使う。
+#[test]
+fn a_branch_on_fresh_flags_reads_the_comparison_directly() {
+    // dec ecx / jnz 先頭、sub eax, ebx / jb 先頭、cmp eax, ebx / jo 先頭、add eax, ebx / js 先頭
+    for code in [&[0x49u8, 0x75, 0xFD][..], &[0x29, 0xD8, 0x72, 0xFC], &[0x39, 0xD8, 0x70, 0xFC], &[0x01, 0xD8, 0x78, 0xFC]] {
+        let block = simplified(code);
+        let eip = block.steps.last().expect("命令を持ち上げた").after.eip;
+        assert_eq!(shifts_in(&block, eip), 0, "{code:02x?}: {:?}", block.nodes);
+    }
+}

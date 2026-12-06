@@ -243,12 +243,12 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=422b015f337ac82c2bd82d53772fb43ca2c0a182#422b015f337ac82c2bd82d53772fb43ca2c0a182"
+source = "git+https://github.com/komodaru/kome?rev=74c657f4010c8b6a66461240566f9307d0441893#74c657f4010c8b6a66461240566f9307d0441893"
 
 [[package]]
 name = "kome-contract"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=422b015f337ac82c2bd82d53772fb43ca2c0a182#422b015f337ac82c2bd82d53772fb43ca2c0a182"
+source = "git+https://github.com/komodaru/kome?rev=74c657f4010c8b6a66461240566f9307d0441893#74c657f4010c8b6a66461240566f9307d0441893"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -437,9 +437,11 @@ dependencies = [
  "sake-harness",
  "sake-meter",
  "sake-prof",
+ "sake-ssa",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
+ "wasmparser 0.263.0",
 ]
 
 [[package]]

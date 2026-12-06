@@ -121,7 +121,7 @@ process_globals = ["src/alloc.rs"]
 
 [component.sake-bench]
 about = "性能を数で守るゲート: 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts.tsv と照らす"
-dependencies = ["kome", "sake", "sake-harness", "sake-meter", "sake-prof", "sake-testkit", "sake-wasm", "sake-wasmi"]
+dependencies = ["kome", "sake", "sake-harness", "sake-meter", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi", "wasmparser"]
 unsafe = false
 host_io = ["src/main.rs"]
 io_paths = []

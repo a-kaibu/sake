@@ -9,12 +9,15 @@
 //! - `--update`: 測った数で表を書き直す (`--only` なら、そのシナリオの行だけ)。
 //! - ホストの CPU の命令の数は、自分を `valgrind --tool=cachegrind` の下で `--run-one` で動かして数える。
 //!   `--no-instructions` なら数えない (表の命令の数の行とは照らさない)。
+//! - 命令の列 (sake_bench::codegen) の生成した命令の数も同じ表の `codegen.<名前>` の行と照らし、生成物の一覧を
+//!   docs/codegen/<名前>.txt と照らす (`--update` なら書き直す)。`--only codegen.<名前>` で一つだけ。
 //! - 測った数で性能契約 (sake_bench::contracts) を確かめる。破れた契約は一行の JSON の診断を標準出力へ書き、
 //!   1 で終わる (`--update` でも表を書き直さない)。`--contracts` なら、守った契約も含めた全ての診断をそのファイルへ書く。
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use sake_bench::codegen::{self, FIXTURES, Fixture};
 use sake_bench::contracts::evaluate;
 use sake_bench::scenarios::{SCENARIOS, Scenario, find, measure, plain_run};
 use sake_bench::table::{INSTRUCTIONS, Table, compare, read, write};
@@ -26,6 +29,8 @@ static ALLOCATOR: Counting = Counting;
 
 /// 既定の表。
 const TABLE: &str = "docs/perf-counts.tsv";
+/// 生成物の一覧のディレクトリ。
+const LISTINGS: &str = "docs/codegen";
 /// 落ちたとき・引数の誤りの終了コード。
 const FAILED: u8 = 1;
 const USAGE: u8 = 2;
@@ -98,11 +103,19 @@ fn execute(args: &Args) -> Result<u8, String> {
         plain_run(scenario)?;
         return Ok(0);
     }
-    let scenarios: Vec<Scenario> = match &args.only {
-        Some(name) => vec![find(name).ok_or(format!("知らないシナリオ: {name}"))?],
-        None => SCENARIOS.to_vec(),
+    let (scenarios, fixtures): (Vec<Scenario>, Vec<Fixture>) = match &args.only {
+        Some(name) => match name.strip_prefix("codegen.") {
+            Some(fixture) => (Vec::new(), vec![codegen::find(fixture).ok_or(format!("知らない命令の列: {fixture}"))?]),
+            None => (vec![find(name).ok_or(format!("知らないシナリオ: {name}"))?], Vec::new()),
+        },
+        None => (SCENARIOS.to_vec(), FIXTURES.to_vec()),
     };
     let mut measured = Table::new();
+    let mut listings = Vec::new();
+    for fixture in &fixtures {
+        let generated = codegen::measure(&mut measured, *fixture)?;
+        listings.push((*fixture, codegen::listing(*fixture, &generated)));
+    }
     for scenario in &scenarios {
         measure(&mut measured, *scenario)?;
         if args.instructions {
@@ -134,15 +147,28 @@ fn execute(args: &Args) -> Result<u8, String> {
     }
     if args.update {
         let mut updated = read(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-        updated.retain(|(scenario, name), _| !scenarios.iter().any(|wanted| wanted.name == scenario) || (!args.instructions && name == INSTRUCTIONS));
+        let remeasured = |scenario: &str| scenarios.iter().any(|wanted| wanted.name == scenario) || fixtures.iter().any(|fixture| codegen::scenario(*fixture) == scenario);
+        updated.retain(|(scenario, name), _| !remeasured(scenario) || (!args.instructions && name == INSTRUCTIONS));
         updated.extend(measured);
         std::fs::write(&path, write(&updated)).map_err(|error| format!("{}: {error}", path.display()))?;
+        std::fs::create_dir_all(LISTINGS).map_err(|error| format!("{LISTINGS}: {error}"))?;
+        for (fixture, text) in &listings {
+            let file = Path::new(LISTINGS).join(format!("{}.txt", fixture.name));
+            std::fs::write(&file, text).map_err(|error| format!("{}: {error}", file.display()))?;
+        }
         eprintln!("sake-bench: {} を書き直した", path.display());
         return Ok(0);
     }
-    let failures = compare(&recorded, &measured, args.only.as_deref());
+    let mut failures = compare(&recorded, &measured, args.only.as_deref());
+    for (fixture, text) in &listings {
+        let file = Path::new(LISTINGS).join(format!("{}.txt", fixture.name));
+        let old = std::fs::read_to_string(&file).unwrap_or_default();
+        if let Some(difference) = codegen::first_difference(&old, text) {
+            failures.push(format!("{} の生成物が記録と違う ({difference})。sake-bench --update で書き直し、git diff {} で前後を読む", codegen::scenario(*fixture), file.display()));
+        }
+    }
     if failures.is_empty() {
-        println!("sake-bench: {} のシナリオの数が記録と合う", scenarios.len());
+        println!("sake-bench: {} のシナリオと {} の命令の列の数が記録と合う", scenarios.len(), fixtures.len());
         Ok(0)
     } else {
         eprintln!("sake-bench: 性能の数のゲートに落ちた:");
