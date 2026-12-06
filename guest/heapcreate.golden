@@ -1,0 +1,27 @@
+heapcreate: start
+create.nonzero=0x00000001 error=0x000004d2
+create.process=0x00000000
+create.low=0x00000000
+alloc.nonzero=0x00000001 error=0x000004d2
+alloc.align=0x00000000
+alloc.size=0x0000000a error=0x000004d2
+zero.nonzero=0x00000001 error=0x000004d2
+zero.zero=0x00000001
+grow.nonzero=0x00000001 error=0x000004d2
+grow.kept=0x00000001
+grow.other=0x00000001
+grow.size=0x00001388 error=0x000004d2
+other.nonzero=0x00000001 error=0x000004d2
+other.same=0x00000000
+other.low=0x00000000
+other.kept=0x00000001
+fixed.nonzero=0x00000001 error=0x000004d2
+fixed.over=0x00000000 error=0x00000008
+fixed.inside=0x00000001 error=0x000004d2
+fixed.destroy=0x00000001 error=0x000004d2
+smallmax.nonzero=0x00000001 error=0x000004d2
+smallmax.destroy=0x00000001 error=0x000004d2
+free=0x00000001 error=0x000004d2
+destroy.other=0x00000001 error=0x000004d2
+destroy=0x00000001 error=0x000004d2
+heapcreate: exit

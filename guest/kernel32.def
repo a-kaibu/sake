@@ -51,6 +51,8 @@ SetEnvironmentVariableA@8
 GetEnvironmentStringsA@0
 GetEnvironmentStrings@0
 FreeEnvironmentStringsA@4
+GetEnvironmentStringsW@0
+FreeEnvironmentStringsW@4
 GetCurrentThreadId@0
 SetFilePointer@16
 GetFileSize@8
@@ -86,11 +88,14 @@ GetProcAddress@8
 GetACP@0
 GetLocaleInfoA@16
 GetVersionExA@4
+GetVersion@0
 GetProcessHeap@0
 HeapAlloc@12
 HeapReAlloc@16
 HeapFree@12
 HeapSize@12
+HeapCreate@12
+HeapDestroy@4
 CreateSemaphoreA@16
 ReleaseSemaphore@12
 GetCurrentThread@0

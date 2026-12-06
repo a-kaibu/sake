@@ -778,6 +778,21 @@ pub const PALETTE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/palette.exe
 pub const PALETTE_GOLDEN: &[u8] = include_bytes!("../../../guest/palette.golden");
 /// `guest/palette.c` の終了コード。
 pub const PALETTE_EXIT: u32 = 42;
+
+/// 作ったヒープ (HeapCreate・HeapDestroy) を確かめるゲスト (`guest/heapcreate.c`)。
+pub const HEAPCREATE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/heapcreate.exe"));
+/// `guest/heapcreate.c` を Windows 実機で動かしたときの標準出力。
+pub const HEAPCREATE_GOLDEN: &[u8] = include_bytes!("../../../guest/heapcreate.golden");
+/// `guest/heapcreate.c` の終了コード。
+pub const HEAPCREATE_EXIT: u32 = 42;
+
+/// ワイド文字の環境 (GetEnvironmentStringsW) を確かめるゲスト (`guest/envw.c`)。
+pub const ENVW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/envw.exe"));
+/// `guest/envw.c` を Windows 実機で動かしたときの標準出力。
+pub const ENVW_GOLDEN: &[u8] = include_bytes!("../../../guest/envw.golden");
+/// `guest/envw.c` の終了コード。
+pub const ENVW_EXIT: u32 = 42;
+
 /// 標準のオブジェクトとペンのゲスト (`guest/stock.c`)。
 pub const STOCK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/stock.exe"));
 /// `guest/stock.c` を Windows 実機で動かしたときの標準出力。

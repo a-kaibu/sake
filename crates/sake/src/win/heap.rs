@@ -1,4 +1,5 @@
-//! プロセスのヒープ (kernel32 の `GetProcessHeap`・`HeapAlloc`・`HeapReAlloc`・`HeapSize`・`HeapFree`)。
+//! ヒープ (kernel32 の `GetProcessHeap`・`HeapAlloc`・`HeapReAlloc`・`HeapSize`・`HeapFree`・`HeapCreate`・
+//! `HeapDestroy`)。
 //!
 //! ブロックの覚えはホストに置き、ゲストのメモリには中身だけを置く。領域は 1 MiB ずつ (それより
 //! 大きい要求はその大きさで) 取り、ブロックは 8 バイトの境に揃える (Windows 実機の 32 ビットの
@@ -8,9 +9,13 @@
 //! ブロックごとに、ゲストが頼んだ大きさ ([`Requested`]、`HeapSize` が返す数) と、内部で 8 の倍数に
 //! 揃えた確保容量 ([`Capacity`]) を別の型で覚える。HEAP_ZERO_MEMORY の伸長が 0 にする範囲は
 //! 頼んだ大きさで決まり、容量が変わらない伸長でも `[前の大きさ, 新しい大きさ)` を 0 にする。
+//!
+//! `HeapCreate` のヒープは、64 KiB の境の区画の先頭をハンドルにし (guest/heapcreate.golden の create.low)、
+//! 先頭のページはヒープの見出しとしてブロックに使わない。最大の大きさが 0 なら伸びるヒープで、足りなければ
+//! プロセスのヒープと同じく領域を足す。最大の大きさを決めたヒープは初めの大きさと最大の大きい方の区画だけを
+//! 使い、足りない確保は NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。`HeapDestroy` は全ての領域を返す。
 
 use std::collections::BTreeMap;
-
 
 use super::api::{Api, At, TRUE, api, unsupported};
 use super::error::WinError;
@@ -19,12 +24,14 @@ use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
 
 /// ヒープの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 7] = [
     api!("kernel32", "GetProcessHeap", get_process_heap, 0),
     api!("kernel32", "HeapAlloc", heap_alloc, 3),
     api!("kernel32", "HeapReAlloc", heap_re_alloc, 4),
     api!("kernel32", "HeapSize", heap_size, 3),
     api!("kernel32", "HeapFree", heap_free, 3),
+    api!("kernel32", "HeapCreate", heap_create, 3),
+    api!("kernel32", "HeapDestroy", heap_destroy, 1),
 ];
 
 /// プロセスのヒープのハンドル (Windows 実機と同じく、ゲストが値を比べる以外に使わない数)。
@@ -36,6 +43,8 @@ const HEAP_ZERO_MEMORY: u32 = 0x0000_0008;
 const ALIGN: u32 = 8;
 /// 一度に取る領域の大きさ。
 const CHUNK: u32 = 1024 * 1024;
+/// HeapCreate のヒープの見出し (区画の先頭のページ、ブロックに使わない)。
+const HEADER: u32 = PAGE;
 
 /// ゲストが頼んだブロックの大きさ (バイト)。`HeapSize` が返し、HEAP_ZERO_MEMORY の伸長が 0 にする範囲を決める。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -75,11 +84,46 @@ struct Block {
     capacity: Capacity,
 }
 
-/// プロセスのヒープの覚え: 空いた範囲 (先頭から長さへ) と使っているブロック (先頭からブロックへ)。
+/// 一つのヒープの覚え: 空いた範囲 (先頭から長さへ) と使っているブロック (先頭からブロックへ)。
 #[derive(Debug, Default)]
-pub(super) struct Heap {
+struct Heap {
     free: BTreeMap<u32, u32>,
     used: BTreeMap<u32, Block>,
+}
+
+/// `HeapCreate` で作ったヒープの一つ。
+#[derive(Debug)]
+struct Made {
+    /// ブロックの覚え。
+    heap: Heap,
+    /// 確保した領域の先頭 (初めの区画が先頭、ハンドル)。
+    regions: Vec<u32>,
+    /// 伸びるか (最大の大きさが 0)。
+    growable: bool,
+}
+
+/// プロセスのヒープと、`HeapCreate` で作ったヒープ (ハンドル、初めの区画の先頭からヒープへ)。
+#[derive(Debug, Default)]
+pub(super) struct Heaps {
+    process: Heap,
+    made: BTreeMap<u32, Made>,
+}
+
+impl Heaps {
+    /// ヒープ `which` のブロックの覚えと、伸びるか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 作ったヒープの無いハンドルなら `End` (呼ぶ側が確かめてある内部の不変条件の違反)
+    /// - 後: ヒープの覚えと伸びるか @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+    /// - 変える: self.process, self.made
+    /// - 失敗: 何も変えない
+    fn get(&mut self, which: Which) -> Result<(&mut Heap, bool), End> {
+        match which {
+            Which::Process => Ok((&mut self.process, true)),
+            Which::Made(handle) => self.made.get_mut(&handle).map(|made| (&mut made.heap, made.growable)).ok_or(super::state("作ったヒープでない")),
+        }
+    }
 }
 
 impl Heap {
@@ -122,6 +166,19 @@ impl Heap {
         Some(start)
     }
 
+    /// 使っているブロックを空いた範囲に戻す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+    /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
+    /// - 変える: self.free, self.used
+    fn free(&mut self, start: u32) -> bool {
+        let Some(found) = self.used.remove(&start) else { return false };
+        self.release(start, found.capacity.get());
+        true
+    }
+
     /// ブロックのすぐ後ろの空いた範囲を使って、容量 `have` のブロックを `block` へその場で伸ばす。
     ///
     /// # 契約
@@ -158,22 +215,41 @@ impl Heap {
     }
 }
 
-/// ブロック `block` を取る。空いた範囲が足りなければ領域を足す。取れなければ `None`。
+/// どのヒープか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Which {
+    /// プロセスのヒープ。
+    Process,
+    /// `HeapCreate` で作ったヒープ (ハンドル)。
+    Made(u32),
+}
+
+/// ブロック `block` をヒープ `which` から取る。空いた範囲が足りなければ、伸びるヒープなら領域を足す。取れなければ `None`。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 領域を確保できなければ `None` (ヒープは前のまま)
-/// - 後: 新しいブロックの先頭。足した領域は読み書きできる
-/// - 変える: env, win.heap, win.allocations
+/// - 拒む: 伸びないヒープで足りないか、領域を確保できなければ `None` (ヒープは前のまま)
+/// - 後: 新しいブロックの先頭。足した領域は読み書きできる @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: env, win.heaps, win.allocations
 /// - 失敗: 変えうる env, win.allocations — 場所を探して確保する途中で止まる
-fn allocate(win: &mut Windows, env: &mut Env<'_>, block: Block) -> Result<Option<u32>, End> {
-    if let Some(start) = win.heap.take(block) {
+fn allocate_in(win: &mut Windows, env: &mut Env<'_>, which: Which, block: Block) -> Result<Option<u32>, End> {
+    let (heap, growable) = win.heaps.get(which)?;
+    if let Some(start) = heap.take(block) {
         return Ok(Some(start));
+    }
+    if !growable {
+        return Ok(None);
     }
     let Some(chunk) = align_up(block.capacity.get().max(CHUNK), PAGE) else { return Ok(None) };
     let Ok(base) = win.allocate(env, chunk, super::vm::Origin::Heap)? else { return Ok(None) };
-    win.heap.release(base.get(), chunk);
-    Ok(win.heap.take(block))
+    if let Which::Made(handle) = which
+        && let Some(made) = win.heaps.made.get_mut(&handle)
+    {
+        made.regions.push(base.get());
+    }
+    let (heap, _) = win.heaps.get(which)?;
+    heap.release(base.get(), chunk);
+    Ok(heap.take(block))
 }
 
 /// ゲストのメモリの範囲を 0 にする。
@@ -189,81 +265,118 @@ fn zero(win: &Windows, env: &mut Env<'_>, start: u32, len: u32) -> Result<(), En
     env.mem(win.process, |mem| mem.write(Va::new(start), &bytes))?.map_err(|_| super::state("ヒープの領域へ書けない"))
 }
 
-/// `size` バイトのブロックを取る (`zeroed` なら中身を 0 にする)。Global と Local のメモリも使う。
+/// ヒープ `which` から `size` バイトのブロックを取る (`zeroed` なら中身を 0 にする)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 取れなければ `None` (ヒープは前のまま)
-/// - 後: 8 バイトの境の、頼まれた大きさ `size` のブロックの先頭 @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: env, win.heap, win.allocations
+/// - 拒む: 作ったヒープの無いハンドルなら `End`。取れなければ `None` (ヒープは前のまま)
+/// - 後: 8 バイトの境の、頼まれた大きさ `size` のブロックの先頭 @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: env, win.heaps, win.allocations
 /// - 失敗: 変えうる env, win.allocations — 領域を足す途中で止まる
-pub(super) fn alloc_bytes(win: &mut Windows, env: &mut Env<'_>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+fn alloc_in(win: &mut Windows, env: &mut Env<'_>, which: Which, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
     let size = Requested(size);
     let Some(capacity) = Capacity::of(size) else { return Ok(None) };
-    let Some(start) = allocate(win, env, Block { size, capacity })? else { return Ok(None) };
+    let Some(start) = allocate_in(win, env, which, Block { size, capacity })? else { return Ok(None) };
     if zeroed {
         zero(win, env, start, size.0)?;
     }
     Ok(Some(start))
 }
 
-/// 使っているブロックの頼まれた大きさ。
+/// プロセスのヒープから `size` バイトのブロックを取る ([`alloc_in`])。Global と Local のメモリが使う。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 取れなければ `None` (ヒープは前のまま)
+/// - 後: 8 バイトの境の、頼まれた大きさ `size` のブロックの先頭 @test(the_heap_scenario_translated_matches_windows)
+/// - 変える: env, win.heaps, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 領域を足す途中で止まる
+pub(super) fn alloc_bytes(win: &mut Windows, env: &mut Env<'_>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+    alloc_in(win, env, Which::Process, size, zeroed)
+}
+
+/// ヒープ `which` の使っているブロックの頼まれた大きさ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ヒープが無いか、使っているブロックの先頭でなければ `None`
+/// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+fn size_in(win: &Windows, which: Which, start: u32) -> Option<u32> {
+    let heap = match which {
+        Which::Process => &win.heaps.process,
+        Which::Made(handle) => &win.heaps.made.get(&handle)?.heap,
+    };
+    heap.used.get(&start).map(|block| block.size.0)
+}
+
+/// プロセスのヒープの使っているブロックの頼まれた大きさ ([`size_in`])。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 使っているブロックの先頭でなければ `None`
 /// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows)
 pub(super) fn size_of(win: &Windows, start: u32) -> Option<u32> {
-    win.heap.used.get(&start).map(|block| block.size.0)
+    size_in(win, Which::Process, start)
 }
 
-/// 使っているブロックを解放する。
+/// ヒープ `which` の使っているブロックを解放する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 作ったヒープの無いハンドルなら `End`。使っているブロックの先頭でなければ `false` で何も変えない
+/// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: win.heaps
+/// - 失敗: 何も変えない
+fn free_in(win: &mut Windows, which: Which, start: u32) -> Result<bool, End> {
+    let (heap, _) = win.heaps.get(which)?;
+    Ok(heap.free(start))
+}
+
+/// プロセスのヒープの使っているブロックを解放する ([`free_in`])。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
 /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: win.heap
+/// - 変える: win.heaps
 pub(super) fn free_bytes(win: &mut Windows, start: u32) -> bool {
-    let Some(found) = win.heap.used.remove(&start) else { return false };
-    win.heap.release(start, found.capacity.get());
-    true
+    win.heaps.process.free(start)
 }
 
-/// 使っているブロックを `size` バイトに伸縮する。容量が足りるか後ろが空いていればその場で、他は
-/// `may_move` なら新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を
+/// ヒープ `which` の使っているブロックを `size` バイトに伸縮する。容量が足りるか後ろが空いていればその場で、他は
+/// `may_move` なら同じヒープの新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を
 /// 解放する。`zeroed` なら `[前に頼まれた大きさ, size)` を 0 にする。
 ///
 /// # 契約
-/// - 前: `start` は使っているブロックの先頭 @caller
+/// - 前: `start` はそのヒープの使っているブロックの先頭 @caller
 /// - 拒む: 使っているブロックでなければ `End`。その場で伸ばせず動かせない (`may_move` でない) か、
 ///   確保できなければ `None` (前のブロックは残る)
-/// - 後: 伸縮したブロックの先頭 @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: env, win.heap, win.allocations
-/// - 失敗: 変えうる env, win.heap, win.allocations — 新しいブロックを取った後で写す途中で止まる
+/// - 後: 伸縮したブロックの先頭 @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: env, win.heaps, win.allocations
+/// - 失敗: 変えうる env, win.heaps, win.allocations — 新しいブロックを取った後で写す途中で止まる
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
-pub(super) fn resize_bytes(win: &mut Windows, env: &mut Env<'_>, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
-    let old = *win.heap.used.get(&start).ok_or(super::state("ヒープのブロックでない"))?;
+fn resize_in(win: &mut Windows, env: &mut Env<'_>, which: Which, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
+    let (heap, _) = win.heaps.get(which)?;
+    let old = *heap.used.get(&start).ok_or(super::state("ヒープのブロックでない"))?;
     let size = Requested(size);
     let Some(capacity) = Capacity::of(size) else { return Ok(None) };
     let new = Block { size, capacity };
     let target = if capacity <= old.capacity {
-        win.heap.shrink_in_place(start, old.capacity, new);
+        heap.shrink_in_place(start, old.capacity, new);
         start
-    } else if win.heap.grow_in_place(start, old.capacity, new) {
+    } else if heap.grow_in_place(start, old.capacity, new) {
         start
     } else if !may_move {
         return Ok(None);
     } else {
-        let Some(moved) = allocate(win, env, new)? else { return Ok(None) };
+        let Some(moved) = allocate_in(win, env, which, new)? else { return Ok(None) };
         let mut bytes = vec![0u8; host_len(old.size.min(size).0)];
         env.mem(win.process, |mem| {
             mem.read(Va::new(start), &mut bytes)?;
             mem.write(Va::new(moved), &bytes)
         })?
         .map_err(|_| super::state("ヒープの領域を写せない"))?;
-        win.heap.used.remove(&start);
-        win.heap.release(start, old.capacity.get());
+        win.heaps.get(which)?.0.free(start);
         moved
     };
     if zeroed && size > old.size {
@@ -272,21 +385,37 @@ pub(super) fn resize_bytes(win: &mut Windows, env: &mut Env<'_>, start: u32, siz
     Ok(Some(target))
 }
 
-/// プロセスのヒープと、扱える旗か。
+/// プロセスのヒープの使っているブロックを伸縮する ([`resize_in`])。Global と Local のメモリが使う。
+///
+/// # 契約
+/// - 前: `start` はプロセスのヒープの使っているブロックの先頭 @caller
+/// - 拒む: 使っているブロックでなければ `End`。その場で伸ばせず動かせないか、確保できなければ `None` (前のブロックは残る)
+/// - 後: 伸縮したブロックの先頭 @test(the_heap_scenario_translated_matches_windows)
+/// - 変える: env, win.heaps, win.allocations
+/// - 失敗: 変えうる env, win.heaps, win.allocations — 新しいブロックを取った後で写す途中で止まる
+/// - 順序: 新しいブロックへ写してから前のブロックを解放する
+pub(super) fn resize_bytes(win: &mut Windows, env: &mut Env<'_>, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
+    resize_in(win, env, Which::Process, start, size, zeroed, may_move)
+}
+
+/// ハンドルの指すヒープと、扱える旗か。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: プロセスのヒープでない、HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗なら `End`
-/// - 後: 扱える
+/// - 拒む: プロセスのヒープでも作ったヒープでもない、HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗なら `End`
+/// - 後: ハンドルの指すヒープ @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-fn check(api: &'static str, heap: u32, flags: u32) -> Result<(), End> {
-    if heap != PROCESS_HEAP {
-        return Err(unsupported(api, "プロセスのヒープ以外"));
-    }
+fn check(win: &Windows, api: &'static str, heap: u32, flags: u32) -> Result<Which, End> {
     if flags & !(HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY) != 0 {
         return Err(unsupported(api, "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"));
     }
-    Ok(())
+    if heap == PROCESS_HEAP {
+        return Ok(Which::Process);
+    }
+    if win.heaps.made.contains_key(&heap) {
+        return Ok(Which::Made(heap));
+    }
+    Err(unsupported(api, "プロセスのヒープでも作ったヒープでもない"))
 }
 
 /// # 契約
@@ -302,12 +431,12 @@ fn get_process_heap(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗なら `End`
-/// - 後: 8 バイトの境の、少なくとも `size` バイトのブロックを返す (HEAP_ZERO_MEMORY なら中身は 0)。確保できなければ ERROR_NOT_ENOUGH_MEMORY で NULL
-/// - 変える: env, win.heap, win.allocations
+/// - 後: 8 バイトの境の、少なくとも `size` バイトのブロックを返す (HEAP_ZERO_MEMORY なら中身は 0)。確保できなければ (伸びないヒープで足りなければ) ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: env, win.heaps, win.allocations
 /// - 失敗: 変えうる env, win.allocations — 領域を足す途中で止まる
 fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]: [u32; 3]) -> Result<Reply, End> {
-    check("HeapAlloc", heap, flags)?;
-    match alloc_bytes(win, env, size, flags & HEAP_ZERO_MEMORY != 0)? {
+    let which = check(win, "HeapAlloc", heap, flags)?;
+    match alloc_in(win, env, which, size, flags & HEAP_ZERO_MEMORY != 0)? {
         Some(start) => Ok(Reply::Return(start)),
         None => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
     }
@@ -316,17 +445,17 @@ fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]:
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
-/// - 後: ブロックを `size` バイトに伸縮して先頭を返す。容量が足りるか後ろが空いていればその場で、他は新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を解放する。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら `[前に頼まれた大きさ, size)` を 0 にする (容量が変わらなくても)。確保できなければ ERROR_NOT_ENOUGH_MEMORY で NULL (前のブロックは残る) @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: env, win.heap, win.allocations
-/// - 失敗: 変えうる env, win.heap, win.allocations — 新しいブロックを取った後で写す途中で止まる
+/// - 後: ブロックを `size` バイトに伸縮して先頭を返す。容量が足りるか後ろが空いていればその場で、他は同じヒープの新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を解放する。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら `[前に頼まれた大きさ, size)` を 0 にする (容量が変わらなくても)。確保できなければ ERROR_NOT_ENOUGH_MEMORY で NULL (前のブロックは残る) @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: env, win.heaps, win.allocations
+/// - 失敗: 変えうる env, win.heaps, win.allocations — 新しいブロックを取った後で写す途中で止まる
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
 fn heap_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, block, size]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "HeapReAlloc";
-    check(API, heap, flags)?;
-    if size_of(win, block).is_none() {
+    let which = check(win, API, heap, flags)?;
+    if size_in(win, which, block).is_none() {
         return Err(unsupported(API, "このヒープのブロックでない"));
     }
-    match resize_bytes(win, env, block, size, flags & HEAP_ZERO_MEMORY != 0, true)? {
+    match resize_in(win, env, which, block, size, flags & HEAP_ZERO_MEMORY != 0, true)? {
         Some(target) => Ok(Reply::Return(target)),
         None => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
     }
@@ -335,31 +464,69 @@ fn heap_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, blo
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
-/// - 後: ブロックに最後に頼まれた大きさ (容量ではない) を返す @test(the_heap_scenario_translated_matches_windows)
+/// - 後: ブロックに最後に頼まれた大きさ (容量ではない) を返す @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn heap_size(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "HeapSize";
-    check(API, heap, flags)?;
-    let size = size_of(win, block).ok_or(unsupported(API, "このヒープのブロックでない"))?;
+    let which = check(win, API, heap, flags)?;
+    let size = size_in(win, which, block).ok_or(unsupported(API, "このヒープのブロックでない"))?;
     Ok(Reply::Return(size))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでないなら `End`
-/// - 後: NULL なら何もせず TRUE。他はブロックを解放して TRUE
-/// - 変える: win.heap
+/// - 後: NULL なら何もせず TRUE。他はブロックを解放して TRUE @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: win.heaps
 /// - 失敗: 何も変えない
 fn heap_free(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "HeapFree";
-    check(API, heap, flags)?;
+    let which = check(win, API, heap, flags)?;
     if block == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    if size_of(win, block).is_none() {
+    if size_in(win, which, block).is_none() {
         return Err(unsupported(API, "このヒープのブロックでない"));
     }
-    free_bytes(win, block);
+    free_in(win, which, block)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: HEAP_NO_SERIALIZE 以外の選択、1 ページ以下の伸びないヒープ、区画を取れなければ `End`
+/// - 後: 64 KiB の境の区画を取り、その先頭をハンドルにして返す (最後のエラーは変えない)。先頭のページはブロックに使わない。最大の大きさが 0 なら初めの大きさと 1 MiB の大きい方の区画で伸びるヒープ、他は初めの大きさと最大の大きい方の区画だけの伸びないヒープ @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: env, win.heaps, win.allocations
+/// - 失敗: 変えうる env — 区画を確定する途中で止まる
+fn heap_create(win: &mut Windows, env: &mut Env<'_>, _: At, [options, initial, maximum]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "HeapCreate";
+    if options & !HEAP_NO_SERIALIZE != 0 {
+        return Err(unsupported(API, "HEAP_NO_SERIALIZE 以外の選択"));
+    }
+    let growable = maximum == 0;
+    let want = if growable { initial.max(CHUNK) } else { initial.max(maximum) };
+    let len = align_up(want, PAGE).ok_or(unsupported(API, "32 ビットを超える大きさ"))?;
+    if len <= HEADER {
+        return Err(unsupported(API, "1 ページ以下の伸びないヒープ"));
+    }
+    let base = win.allocate(env, len, super::vm::Origin::Heap)?.map_err(|_| unsupported(API, "区画を取れない"))?;
+    let mut heap = Heap::default();
+    heap.release(base.get().saturating_add(HEADER), len.saturating_sub(HEADER));
+    win.heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable });
+    Ok(Reply::Return(base.get()))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 作ったヒープでない (プロセスのヒープを含む) なら `End`
+/// - 後: ヒープの全ての領域を返して覚えを消し、TRUE を返す (最後のエラーは変えない) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: env, win.heaps, win.allocations
+/// - 失敗: 変えうる env, win.heaps, win.allocations — 領域を返す途中で止まる
+fn heap_destroy(win: &mut Windows, env: &mut Env<'_>, _: At, [heap]: [u32; 1]) -> Result<Reply, End> {
+    let made = win.heaps.made.remove(&heap).ok_or(unsupported("HeapDestroy", "作ったヒープでない"))?;
+    for region in made.regions {
+        win.release(env, Va::new(region))?;
+    }
     Ok(Reply::Return(TRUE))
 }

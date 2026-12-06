@@ -449,6 +449,18 @@ mod translated {
         matches_golden(sake_testkit::PALETTE, sake_testkit::PALETTE_EXIT, sake_testkit::PALETTE_GOLDEN, CodePage::Western);
     }
 
+    /// 作ったヒープ (HeapCreate・HeapDestroy と作ったヒープへの確保)
+    #[test]
+    fn the_heapcreate_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::HEAPCREATE, sake_testkit::HEAPCREATE_EXIT, sake_testkit::HEAPCREATE_GOLDEN, CodePage::Western);
+    }
+
+    /// UTF-16 の環境文字列 (1252 の設定)
+    #[test]
+    fn the_envw_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::ENVW, sake_testkit::ENVW_EXIT, sake_testkit::ENVW_GOLDEN, CodePage::Western);
+    }
+
     /// 標準のオブジェクトとペン (1252 の設定)
     #[test]
     fn the_stock_scenario_translated_matches_windows() {

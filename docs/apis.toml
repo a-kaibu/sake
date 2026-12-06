@@ -1674,6 +1674,22 @@ unsupported = ["GetEnvironmentStringsA の返していない指し先"]
 verified = ["environ.golden: block.free"]
 
 [[api]]
+module = "kernel32"
+name = "GetEnvironmentStringsW"
+args = 0
+contract = "呼ぶたびに今の環境を既定の ANSI コードページから UTF-16 にした写しを新しい領域に置いて返す (2 バイトの境。「名前=値」の 0 終わりの並びの後に 0 の文字。最後のエラーは変えない)。FreeEnvironmentStringsW で返せる。"
+unsupported = ["1252 で ASCII 以外の文字を含む環境"]
+verified = ["envw.golden: get.nonzero, get.align, ascii, differ, narrow.end, nonempty, again.nonzero, again.copy"]
+
+[[api]]
+module = "kernel32"
+name = "FreeEnvironmentStringsW"
+args = 1
+contract = "GetEnvironmentStringsW の返した写しを返し、TRUE (最後のエラーは変えない)。"
+unsupported = ["GetEnvironmentStringsW の返していない指し先"]
+verified = ["envw.golden: free, free.again"]
+
+[[api]]
 module = "sake"
 name = "CrtUnsupported"
 args = 2
@@ -2098,6 +2114,14 @@ unsupported = ["読めない場所", "OSVERSIONINFOEXA", "書けない場所"]
 verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzero, after, size0, size0.major, smaller, larger"]
 
 [[api]]
+module = "kernel32"
+name = "GetVersion"
+args = 0
+contract = "互換の宣言の無い実行ファイルに Windows 8 以後が見せる版 6.2.9200 を、下位の語に主版 (下位バイト) と副版 (上位バイト)、上位の語に build 番号 (NT なので最上位のビットは 0) として返す (0x23F00206。最後のエラーは変えない)。"
+unsupported = []
+verified = ["version.golden: getversion"]
+
+[[api]]
 module = "user32"
 name = "GetSystemMetrics"
 args = 1
@@ -2404,33 +2428,49 @@ verified = ["heap.golden: heap, heap.same"]
 module = "kernel32"
 name = "HeapAlloc"
 args = 3
-contract = "8 バイトの境の、少なくとも要求の大きさのブロックを返す (大きさ 0 も別のブロック。HEAP_ZERO_MEMORY なら中身は 0。最後のエラーは変えない)。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
-unsupported = ["プロセスのヒープ以外", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"]
-verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.zero, empty, empty.distinct, huge, huge.error, many.alloc"]
+contract = "プロセスのヒープか HeapCreate で作ったヒープから、8 バイトの境の、少なくとも要求の大きさのブロックを返す (大きさ 0 も別のブロック。HEAP_ZERO_MEMORY なら中身は 0。最後のエラーは変えない)。確保できなければ (最大の大きさを決めたヒープで足りなければ) NULL と ERROR_NOT_ENOUGH_MEMORY。"
+unsupported = ["プロセスのヒープでも作ったヒープでもない", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"]
+verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.zero, empty, empty.distinct, huge, huge.error, many.alloc", "heapcreate.golden: alloc.nonzero, alloc.align, zero.nonzero, zero.zero, other.kept, fixed.over, fixed.inside"]
 
 [[api]]
 module = "kernel32"
 name = "HeapReAlloc"
 args = 4
 contract = "ブロックを伸縮して先頭を返す。縮めればその場、伸ばせば後ろが空いていればその場で、他は新しいブロックへ前の中身を写す。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら前に頼まれた大きさから新しい大きさまでを 0 にする (内部の容量が変わらなくても)。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY (前のブロックは残る)。"
-unsupported = ["プロセスのヒープ以外", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
-verified = ["heap.golden: grown.kept, far, far.kept, far.align, shrunk.same, shrunk.kept, zeroed.grown, many.realloc, many.intact, regrow.first, regrow.zero, regrow.byte1, regrow.far.first, regrow.far.zero, wander.mismatch"]
+unsupported = ["プロセスのヒープでも作ったヒープでもない", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+verified = ["heap.golden: grown.kept, far, far.kept, far.align, shrunk.same, shrunk.kept, zeroed.grown, many.realloc, many.intact, regrow.first, regrow.zero, regrow.byte1, regrow.far.first, regrow.far.zero, wander.mismatch", "heapcreate.golden: grow.nonzero, grow.kept, grow.other"]
 
 [[api]]
 module = "kernel32"
 name = "HeapSize"
 args = 3
 contract = "ブロックに最後に頼まれた大きさを返す (8 バイトに揃えた内部の容量ではない)。"
-unsupported = ["プロセスのヒープ以外", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
-verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wander.mismatch"]
+unsupported = ["プロセスのヒープでも作ったヒープでもない", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wander.mismatch", "heapcreate.golden: alloc.size, grow.size"]
 
 [[api]]
 module = "kernel32"
 name = "HeapFree"
 args = 3
 contract = "ブロックを解放して TRUE。NULL は何もせず TRUE (最後のエラーは変えない)。"
-unsupported = ["プロセスのヒープ以外", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
-verified = ["heap.golden: free.null, free.null.error, free, free.error, many.free"]
+unsupported = ["プロセスのヒープでも作ったヒープでもない", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+verified = ["heap.golden: free.null, free.null.error, free, free.error, many.free", "heapcreate.golden: free"]
+
+[[api]]
+module = "kernel32"
+name = "HeapCreate"
+args = 3
+contract = "64 KiB の境の区画を取り、その先頭をハンドルにして返す (呼ぶたびに別のヒープ、プロセスのヒープとも違う。最後のエラーは変えない)。最大の大きさが 0 なら伸びるヒープ。他は初めの大きさと最大の大きい方だけを使い、最大の大きさが初めの大きさより小さくても作れる。"
+unsupported = ["HEAP_NO_SERIALIZE 以外の選択", "32 ビットを超える大きさ", "1 ページ以下の伸びないヒープ", "区画を取れない"]
+verified = ["heapcreate.golden: create.nonzero, create.process, create.low, other.nonzero, other.same, other.low, fixed.nonzero, smallmax.nonzero"]
+
+[[api]]
+module = "kernel32"
+name = "HeapDestroy"
+args = 1
+contract = "HeapCreate で作ったヒープの全ての領域を返して TRUE (最後のエラーは変えない)。"
+unsupported = ["作ったヒープでない"]
+verified = ["heapcreate.golden: fixed.destroy, smallmax.destroy, destroy.other, destroy"]
 
 [[api]]
 module = "kernel32"
