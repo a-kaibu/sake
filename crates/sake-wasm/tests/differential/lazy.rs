@@ -88,3 +88,10 @@ proptest! {
         prop_assert!(sake_wasm::abi::decode(&bytes, &mut decoded).is_none());
     }
 }
+
+/// ビルドのときに build.rs が作って組み込んだ `flags` の本体は、製品の src/flags.rs が作る本体と同じ (build.rs が
+/// 古いファイルや別の式から作っていない)。
+#[test]
+fn the_built_flags_body_is_what_the_flags_source_makes() {
+    assert_eq!(sake_wasm::chain::flags_function().into_raw_body(), sake_wasm::chain::FLAGS_BODY);
+}

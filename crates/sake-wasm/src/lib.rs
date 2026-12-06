@@ -28,6 +28,8 @@ pub mod dispatch;
 mod divide;
 mod emit;
 mod fast;
+mod flags;
+mod ops;
 pub mod head;
 pub mod helpers;
 pub mod region;

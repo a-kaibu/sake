@@ -26,6 +26,13 @@ CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写し
 資源の量の最大 (`peak.*`) と最初から最後への増え (`growth.*`)。実時間の欄は機械で変わるので載せない。
 0 の指標は行にしない (0 から増えれば記録に無い行として落ちる)。
 
+固定費は空のゲスト (`synth::empty`) のシナリオ `empty.baseline`・`empty.optimizing` が守る。実行器を作る
+ときの費用 (つなぎの module・遅延したフラグの関数・wasmi の実体) がそのまま命令の数に出る。遅延したフラグの
+関数 `flags(op,a,b,prior)` の本体は、ビルドのとき `crates/sake-wasm/build.rs` が実行時と同じ源
+(`src/flags.rs`・`src/ops.rs`・`src/divide.rs`) から作って埋め込む (`chain::FLAGS_BODY`)。実行器ごとに
+SSA から組み立てていた約 93 万命令が無くなった (つなぎの module は一つ約 1.3 万命令)。埋め込んだ本体が源から
+作るものと同じことは試験 `the_built_flags_body_is_what_the_flags_source_makes` が確かめる。
+
 ## 生成した命令の数 (crates/sake-bench/src/codegen.rs)
 
 決まった命令の列 (fixture: 比較と条件分岐、ALU とフラグ、部分幅、読み書き、関数の入口と出口、短いループ、

@@ -14,6 +14,11 @@ sake-ssa.workspace = true
 sake-meter.workspace = true
 wasm-encoder.workspace = true
 
+# build.rs は遅延したフラグの関数の本体を、製品と同じ src/flags.rs で作る。
+[build-dependencies]
+sake-ssa.workspace = true
+wasm-encoder.workspace = true
+
 [dev-dependencies]
 proptest.workspace = true
 sake-harness.workspace = true
