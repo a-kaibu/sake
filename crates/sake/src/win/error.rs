@@ -27,6 +27,8 @@ impl WinError {
     pub const INVALID_PARAMETER: WinError = WinError(87);
     /// ERROR_INSUFFICIENT_BUFFER
     pub const INSUFFICIENT_BUFFER: WinError = WinError(122);
+    /// ERROR_CALL_NOT_IMPLEMENTED
+    pub const CALL_NOT_IMPLEMENTED: WinError = WinError(120);
     /// ERROR_INVALID_NAME
     pub const INVALID_NAME: WinError = WinError(123);
     /// ERROR_MOD_NOT_FOUND
@@ -39,6 +41,8 @@ impl WinError {
     pub const ALREADY_EXISTS: WinError = WinError(183);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
+    /// ERROR_MORE_DATA
+    pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_DIRECTORY
     pub const DIRECTORY: WinError = WinError(267);
     /// ERROR_NOT_OWNER
@@ -73,6 +77,8 @@ impl WinError {
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
     /// ERROR_RESOURCE_DATA_NOT_FOUND (資源のディレクトリが無い)。
     pub const RESOURCE_DATA_NOT_FOUND: WinError = WinError(1812);
+    /// ERROR_RESOURCE_TYPE_NOT_FOUND (その種類の資源が無い)。
+    pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
 }

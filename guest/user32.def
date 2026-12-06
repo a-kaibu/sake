@@ -70,3 +70,8 @@ LoadStringA@16
 LoadIconA@8
 LoadCursorA@8
 DestroyIcon@4
+RegisterWindowMessageA@4
+SetPropA@12
+GetPropA@8
+RemovePropA@8
+SystemParametersInfoA@16

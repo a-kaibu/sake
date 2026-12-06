@@ -111,3 +111,7 @@ LCMapStringW@24
 GetCurrentProcessId@0
 GetCurrentProcess@0
 OpenMutexA@12
+GlobalAddAtomA@4
+GlobalFindAtomA@4
+GlobalGetAtomNameA@12
+GlobalDeleteAtom@4

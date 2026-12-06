@@ -123,17 +123,18 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 番号でない名前、測っていない番号、資源のディレクトリのあるモジュール、モジュールでないハンドルなら `End`
-/// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND @test(the_icons_scenario_translated_matches_windows)
-/// - 変える: env
+/// - 拒む: 番号でない名前、測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
+/// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(the_icons_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
+/// - 変える: env, win.user
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn load(win: &Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
+fn load(win: &mut Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
     if module != 0 {
         let resources = win.resources_of(module).ok_or(unsupported(kind.api(), "実行ファイルとゲストの DLL でないハンドル"))?;
-        if resources.is_some() {
-            return Err(unsupported(kind.api(), "資源のディレクトリのあるモジュール"));
-        }
-        return win.fail(env, at.thread, WinError::RESOURCE_DATA_NOT_FOUND, 0);
+        return match (resources.is_some(), kind) {
+            (false, Kind::Icon | Kind::Cursor) => win.fail(env, at.thread, WinError::RESOURCE_DATA_NOT_FOUND, 0),
+            (true, Kind::Cursor) => super::rescursor::load(win, env, at, module, name),
+            (true, Kind::Icon) => super::rescursor::load_icon(win, env, at, module),
+        };
     }
     if name > u32::from(u16::MAX) {
         return Err(unsupported(kind.api(), "番号でない名前"));
@@ -160,7 +161,7 @@ fn load(win: &Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, name:
 /// - 前: なし
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のアイコン @test(the_icons_scenario_translated_matches_windows)
-/// - 変える: env
+/// - 変える: env, win.user
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn load_icon_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name]: [u32; 2]) -> Result<Reply, End> {
     load(win, env, at, Kind::Icon, module, name)
@@ -170,7 +171,7 @@ fn load_icon_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name]: [u3
 /// - 前: なし
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のカーソル @test(the_icons_scenario_translated_matches_windows)
-/// - 変える: env
+/// - 変える: env, win.user
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn load_cursor_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name]: [u32; 2]) -> Result<Reply, End> {
     load(win, env, at, Kind::Cursor, module, name)

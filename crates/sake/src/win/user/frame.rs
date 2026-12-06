@@ -86,6 +86,12 @@ pub struct MetricsOnce {
 /// プロセスで最初の GetSystemMetrics の前に呼んでも、それが最後のエラーを 0 にすることを測った user32 の関数
 /// (guest/metricfirst.c の前置き。吉里吉里2 と同じ)。
 const MEASURED_PREFIX: [&str; 2] = ["GetKeyboardType", "LoadStringA"];
+/// 最初の SM_CXSIZE か SPI_GETNONCLIENTMETRICS の前に呼んでも、それが最後のエラーを 0 にすることを測った user32 の関数
+/// (guest/spi.c の前置き。吉里吉里2 と同じ)。
+const SIZED_PREFIX: [&str; 5] = ["GetKeyboardType", "LoadStringA", "GetDC", "ReleaseDC", "LoadIconA"];
+/// 一度だけの準備を共にする関数 (guest/spifirst.c: SystemParametersInfoA の最初の呼び出しは GetSystemMetrics の最初の
+/// 呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最初の SM_CXSIZE と同じ準備)。
+const SHARING: [&str; 2] = ["GetSystemMetrics", "SystemParametersInfoA"];
 /// プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った番号 (guest/metrics.c の 0 と guest/metricfirst.c の
 /// SM_MIDEASTENABLED)。
 const FIRST_MEASURED: [i32; 2] = [0, 0x4A];
@@ -116,16 +122,50 @@ impl MetricsOnce {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `name` が GetSystemMetrics か測った前置きなら変えない。他の関数なら `Pending` の準備を `Unknown` にする @test(the_metricfirst_scenario_translated_matches_windows)
+    /// - 後: `name` が準備を共にする関数なら変えない。他の関数は、それぞれの準備の測った前置きに無ければ `Pending` の準備を `Unknown` にする @test(the_metricfirst_scenario_translated_matches_windows)
     /// - 変える: self
     pub fn saw(&mut self, name: &str) {
-        if (self.called != Once::Pending && self.sized != Once::Pending) || name == "GetSystemMetrics" || MEASURED_PREFIX.contains(&name) {
+        if SHARING.contains(&name) {
             return;
         }
-        for once in [&mut self.called, &mut self.sized] {
-            if *once == Once::Pending {
-                *once = Once::Unknown;
-            }
+        if self.called == Once::Pending && !MEASURED_PREFIX.contains(&name) {
+            self.called = Once::Unknown;
+        }
+        if self.sized == Once::Pending && !SIZED_PREFIX.contains(&name) {
+            self.sized = Once::Unknown;
+        }
+    }
+
+    /// プロセスで最初の呼び出しの準備の状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: その状態 @test(the_spifirst_scenario_translated_matches_windows)
+    #[must_use]
+    pub const fn called(&self) -> Once {
+        self.called
+    }
+
+    /// 最初の SM_CXSIZE と SPI_GETNONCLIENTMETRICS の準備の状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: その状態 @test(the_spifirst_scenario_translated_matches_windows)
+    #[must_use]
+    pub const fn sized(&self) -> Once {
+        self.sized
+    }
+
+    /// 準備を済ませる (`sized` なら最初の SM_CXSIZE の準備も)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: プロセスで最初の呼び出しの準備を `Done` にし、`sized` なら最初の SM_CXSIZE の準備も `Done` にする @test(the_spifirst_scenario_translated_matches_windows)
+    /// - 変える: self
+    pub fn done(&mut self, sized: bool) {
+        self.called = Once::Done;
+        if sized {
+            self.sized = Once::Done;
         }
     }
 }
@@ -290,10 +330,7 @@ fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u3
         (true, Some(_)) => return Err(unsupported(API, "最後のエラーを変える番号の一度だけの準備")),
         (false, error) => error,
     };
-    win.user.metrics.called = Once::Done;
-    if sized {
-        win.user.metrics.sized = Once::Done;
-    }
+    win.user.metrics.done(sized);
     match error {
         Some(error) => win.fail(env, at.thread, error, value),
         None => Ok(Reply::Return(value)),

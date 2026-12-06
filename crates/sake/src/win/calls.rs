@@ -259,7 +259,8 @@ impl Windows {
         }
         let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
         super::mutex::thread_exited(self, env, entry.id, alive)?;
-        let queue = self.user.thread_exited(thread);
+        let (queue, props) = self.user.thread_exited(thread);
+        super::user::atoms::release_props(self, &props);
         if alive {
             if let Some(queue) = queue {
                 env.kernel.release_object(self.process, queue.wake)?;

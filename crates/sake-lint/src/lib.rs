@@ -49,6 +49,8 @@ mod write_copy;
 mod resource_lookup;
 mod measured_indices;
 mod unwind_record;
+mod atom_refs;
+mod shared_cursors;
 mod query_scan;
 mod caught_faults;
 mod nls_table;

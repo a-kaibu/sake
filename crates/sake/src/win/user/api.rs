@@ -202,6 +202,9 @@ fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]
         Err(reply) => return Ok(reply),
     };
     let key = class_key(&text);
+    if win.user.messages.contains_key(&key) {
+        return Err(unsupported(API, "登録したメッセージと同じ名前"));
+    }
     if win.user.find_class(&key, instance).is_some() {
         return win.fail(env, at.thread, WinError::CLASS_ALREADY_EXISTS, 0);
     }
@@ -303,6 +306,7 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         surface: Vec::new(),
         drawn: false,
         size_pending: placement.overlapped,
+        props: Vec::new(),
     };
     win.user.windows.insert(hwnd, window);
     let args = created(args, rect, placement.ex_style);
@@ -429,7 +433,8 @@ fn destroy_step(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hw
         }
         DestroyStep::Destroy => send(win, hwnd, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::NcDestroy, done }),
         DestroyStep::NcDestroy => {
-            win.user.forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
+            let window = win.user.forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
+            super::atoms::release_props(win, &window.props);
             Ok(Reply::Return(done))
         }
     }

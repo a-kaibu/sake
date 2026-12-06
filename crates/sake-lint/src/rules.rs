@@ -295,7 +295,7 @@ pub const RULES: &[Rule] = &[
     crate::registry_codes::RULE,
     crate::query_scan::RULE,
     crate::api_shadow::RULE,
-    crate::write_copy::RULE, crate::resource_lookup::RULE, crate::measured_indices::RULE, crate::unwind_record::RULE,
+    crate::write_copy::RULE, crate::resource_lookup::RULE, crate::measured_indices::RULE, crate::unwind_record::RULE, crate::atom_refs::RULE, crate::shared_cursors::RULE,
     crate::caught_faults::RULE,
     crate::nls_table::RULE,
     crate::user::MOUSE_RULE,

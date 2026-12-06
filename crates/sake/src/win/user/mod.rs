@@ -24,6 +24,9 @@ pub(crate) mod place;
 pub(crate) mod display;
 pub(crate) mod cursor;
 pub(crate) mod icons;
+pub(crate) mod rescursor;
+pub(crate) mod spi;
+pub(crate) mod atoms;
 pub(crate) mod track;
 pub(crate) mod capture;
 pub mod retrieve;
@@ -309,6 +312,8 @@ pub struct Window {
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
+    /// プロパティ (SetPropA)。
+    pub props: Vec<atoms::Prop>,
 }
 
 impl Window {
@@ -410,6 +415,8 @@ impl Queue {
 pub struct User {
     /// 登録したクラス。アトムから。
     pub classes: BTreeMap<u16, Class>,
+    /// RegisterWindowMessageA の名前 ([`class_key`] の形) から番号へ。
+    pub messages: BTreeMap<Vec<u8>, u16>,
     /// ウィンドウ。
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
@@ -424,7 +431,7 @@ pub struct User {
     pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
     /// 渡したウィンドウの DC (GetDC・BeginPaint)。
     pub dcs: paint::Dcs,
-    /// GetSystemMetrics のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
+    /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
@@ -654,10 +661,10 @@ impl User {
     /// # 契約
     /// - 前: なし
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
-    /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列を外して返す @test(the_gui_scenario_matches_windows)
+    /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.classes, self.creating, self.dcs, self.desktop, self.queues, self.timers, self.windows
     /// - 失敗: 変えうる self.classes, self.creating, self.dcs, self.desktop, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
-    pub fn thread_exited(&mut self, thread: ThreadId) -> Option<Queue> {
+    pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
         for (hwnd, window) in &self.windows {
@@ -665,11 +672,14 @@ impl User {
                 owned.push(*hwnd);
             }
         }
+        let mut props = Vec::new();
         for hwnd in owned {
             self.creating.remove(&hwnd);
-            self.forget(hwnd);
+            if let Some(window) = self.forget(hwnd) {
+                props.extend(window.props);
+            }
         }
         self.timers.retain(|timer| timer.thread != thread);
-        self.queues.remove(&thread)
+        (self.queues.remove(&thread), props)
     }
 }

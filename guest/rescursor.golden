@@ -1,0 +1,28 @@
+name=0x00000001 same=0x00000000 error=0x00000000
+name.again=0x00000001 same=0x00000001 error=0x00000000
+name.lower=0x00000001 same=0x00000001 error=0x00000000
+id=0x00000001 same=0x00000000 error=0x00000000
+id.differs=0x00000001
+id.again=0x00000001 same=0x00000000 error=0x00000000
+missing.name=0x00000000 same=0x00000000 error=0x00000715
+missing.id=0x00000000 same=0x00000000 error=0x00000715
+image.id=0x00000000 same=0x00000000 error=0x00000715
+system.id=0x00000000 same=0x00000000 error=0x00000715
+arrow.differs=0x00000001
+icon=0x00000000
+icon.error=0x00000715
+set.previous=0x00000001
+set.error=0x000004d2
+get.is_named=0x00000001
+destroy.current=0x00000001
+destroy.current.error=0x000004d2
+restore.is_named=0x00000001
+restore.error=0x000004d2
+destroy=0x00000001
+destroy.error=0x000004d2
+destroy.again=0x00000001
+destroy.again.error=0x000004d2
+name.after_destroy=0x00000001 same=0x00000001 error=0x00000000
+destroy.id=0x00000001
+destroy.id.error=0x000004d2
+rescursor: exit

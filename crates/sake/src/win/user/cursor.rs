@@ -60,10 +60,27 @@ pub struct Cursors {
     pub current: BTreeMap<ThreadId, Option<Hcursor>>,
     /// 今のカーソルのうちに DestroyCursor したカーソル (選ばれなくなったときに消える)。
     pub doomed: BTreeSet<Hcursor>,
+    /// LoadCursorA が資源から作った共有のカーソル: (モジュール, 名前) から。
+    pub loaded: BTreeMap<(u32, crate::pe::Key), Hcursor>,
     next: u32,
 }
 
 impl Cursors {
+    /// カーソルを新しいハンドルで置く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: 次の奇数のハンドルで置いて返す @test(the_cursor_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
+    /// - 変える: self.cursors, self.next
+    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+    pub fn insert(&mut self, cursor: Cursor) -> Option<Hcursor> {
+        let handle = Hcursor(if self.next == 0 { FIRST_CURSOR } else { self.next });
+        self.next = handle.0.checked_add(2)?;
+        self.cursors.insert(handle, cursor);
+        Some(handle)
+    }
+
     /// スレッドの今のカーソル。
     ///
     /// # 契約
@@ -115,17 +132,15 @@ fn create_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [_instance, x, y,
     if let Err(fault) = read {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
-    let cursors = &mut win.user.cursors;
-    let handle = Hcursor(if cursors.next == 0 { FIRST_CURSOR } else { cursors.next });
-    cursors.next = handle.0.checked_add(2).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
-    cursors.cursors.insert(handle, Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes });
+    let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes };
+    let handle = win.user.cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
     Ok(Reply::Return(handle.0))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 始めの今のカーソル ([`ARROW`])、kome の失敗なら `End`
-/// - 後: LoadCursorA の共有のカーソルは消さずに TRUE (guest/icons.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
+/// - 後: LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn destroy_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [cursor]: [u32; 1]) -> Result<Reply, End> {
@@ -133,7 +148,7 @@ fn destroy_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [cursor]: [u32; 
     if handle == ARROW {
         return Err(unsupported("DestroyCursor", "システムのカーソル"));
     }
-    if super::icons::is_shared_cursor(handle) {
+    if super::icons::is_shared_cursor(handle) || super::rescursor::is_loaded(win, handle) {
         return Ok(Reply::Return(TRUE));
     }
     let cursors = &mut win.user.cursors;

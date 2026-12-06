@@ -1,0 +1,9 @@
+spi=0x00000001
+spi.error=0x00000000
+metric=0x00000000
+metric.error=0x000004d2
+nonclient=0x00000001
+nonclient.error=0x00000000
+size=0x00000024
+size.error=0x000004d2
+spifirst: exit

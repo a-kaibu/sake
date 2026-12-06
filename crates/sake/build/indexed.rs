@@ -58,7 +58,7 @@ const SCANNED_CAPS: (i32, i32) = (-0x100, 0x200);
 const CAPS: usize = 0x80;
 
 /// `0x` の 16 進の 32 ビット。
-fn hex(text: &str) -> Result<u32, String> {
+pub fn hex(text: &str) -> Result<u32, String> {
     let digits = text.strip_prefix("0x").ok_or_else(|| format!("16 進でない: {text}"))?;
     u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
 }

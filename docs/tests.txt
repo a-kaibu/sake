@@ -258,6 +258,9 @@ sake::amsgexit amsgexit::the_default_host_matches_windows
 sake::amsgexit amsgexit::the_stderr_is_compared
 sake::atof atof::any_working_host_matches_windows
 sake::atof atof::the_default_host_matches_windows
+sake::atoms atoms::any_working_host_matches_windows
+sake::atoms atoms::freed_numbers_come_back_last_in_first_out
+sake::atoms atoms::the_default_host_matches_windows
 sake::audio audio::formats_are_checked
 sake::audio audio::playing_position_is_whole_frames_of_elapsed_time
 sake::audio audio::pulling_does_not_allocate
@@ -492,6 +495,8 @@ sake::reclaim a_step_limit_anywhere_returns_every_host_file
 sake::reclaim cancelling_anywhere_returns_every_host_file
 sake::registry registry::any_working_host_matches_windows
 sake::registry registry::the_default_host_matches_windows
+sake::rescursor rescursor::any_working_host_matches_windows
+sake::rescursor rescursor::the_default_host_matches_windows
 sake::screen screen::any_working_host_matches_windows
 sake::screen screen::the_default_host_matches_windows
 sake::sdlwindow sdlwindow::any_working_host_matches_windows
@@ -523,6 +528,10 @@ sake::sjispath sjispath::shift_jis_names_decode_like_windows
 sake::sjispath sjispath::the_japanese_host_matches_japanese_windows
 sake::slots slots::any_working_host_matches_windows
 sake::slots slots::the_default_host_matches_windows
+sake::spi spi::any_working_host_matches_windows
+sake::spi spi::the_default_host_matches_windows
+sake::spifirst spifirst::any_working_host_matches_windows
+sake::spifirst spifirst::the_default_host_matches_windows
 sake::stdio stdio::any_working_host_matches_windows
 sake::stdio stdio::the_default_host_matches_windows
 sake::stock stock::any_working_host_matches_windows
@@ -583,6 +592,9 @@ sake::translated translated::the_locks_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
+sake::translated translated::the_registry_scenario_translated_matches_windows
+sake::translated translated::the_screen_scenario_translated_matches_windows
+sake::translated translated::the_sdlwindow_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows
 sake::translated translated::the_signal_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows
@@ -593,6 +605,7 @@ sake::translated translated::the_window_scenario_translated_matches_windows
 sake::translated translated::the_x87_scenario_translated_matches_windows
 sake::translated_api translated_api::the_acp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_addr16_scenario_translated_matches_windows
+sake::translated_api translated_api::the_atoms_scenario_translated_matches_windows
 sake::translated_api translated_api::the_calendar_scenario_translated_matches_windows
 sake::translated_api translated_api::the_capture_scenario_translated_matches_windows
 sake::translated_api translated_api::the_casemap_scenario_translated_matches_windows
@@ -629,9 +642,12 @@ sake::translated_api translated_api::the_owndc_scenario_translated_matches_windo
 sake::translated_api translated_api::the_palette_scenario_translated_matches_windows
 sake::translated_api translated_api::the_procid_scenario_translated_matches_windows
 sake::translated_api translated_api::the_registry_scenario_translated_matches_windows
+sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows
 sake::translated_api translated_api::the_screen_scenario_translated_matches_windows
 sake::translated_api translated_api::the_sdlwindow_scenario_translated_matches_windows
 sake::translated_api translated_api::the_semaphore_scenario_translated_matches_windows
+sake::translated_api translated_api::the_spi_scenario_translated_matches_windows
+sake::translated_api translated_api::the_spifirst_scenario_translated_matches_windows
 sake::translated_api translated_api::the_stock_scenario_translated_matches_windows
 sake::translated_api translated_api::the_tangent_scenario_translated_matches_windows
 sake::translated_api translated_api::the_track_scenario_translated_matches_windows

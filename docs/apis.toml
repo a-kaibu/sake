@@ -399,6 +399,7 @@ unsupported = [
     "メニューの名前",
     "アトムで指定したクラスの名前",
     "256 バイトを超える名前",
+    "登録したメッセージと同じ名前",
 ]
 verified = ["window.golden: class.atom, class.again, class.again.error"]
 
@@ -2365,17 +2366,17 @@ verified = ["cursor.golden: initial, set.big, set.small, set.null, set.small.aga
 module = "user32"
 name = "LoadIconA"
 args = 2
-contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリのあるモジュール", "実行ファイルとゲストの DLL でないハンドル"]
-verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon"]
+contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。アイコンの組 (RT_GROUP_ICON) の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
+unsupported = ["番号でない名前", "測っていない番号", "アイコンの組のあるモジュール", "資源のディレクトリの無いモジュール", "実行ファイルとゲストの DLL でないハンドル"]
+verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon", "rescursor.golden: icon, icon.error"]
 
 [[api]]
 module = "user32"
 name = "LoadCursorA"
 args = 2
-contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリのあるモジュール", "実行ファイルとゲストの DLL でないハンドル"]
-verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor"]
+contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
+unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でないか # で始まる資源の名前", "複数の言語のある資源のカーソル", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "測っていない大きさの資源のカーソル", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル", "資源のディレクトリの無いモジュール", "256 バイトを超える名前"]
+verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy"]
 
 [[api]]
 module = "user32"
@@ -2712,3 +2713,75 @@ args = 0
 contract = "システムの既定の言語 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
 unsupported = []
 verified = ["lcdump.golden: system, system.error"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalAddAtomA"
+args = 1
+contract = "名前のアトムは 0xC000 以上の番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返して参照の数を増やす (最初の綴りを覚える)。消した番号は後に消したものから先に使い直す。\"#10 進\" と MAKEINTATOM(n) は整数のアトムで 1 から 0xBFFF はその数、\"#0\"・0xC000 以上は ERROR_INVALID_PARAMETER で 0、MAKEINTATOM(0) は最後のエラーを変えずに 0。数字でない文字のある \"#12a\" と \"#\" は名前のアトム。空の名前は ERROR_INVALID_NAME、256 バイトの名前は ERROR_INVALID_PARAMETER で 0。成功は最後のエラーを変えない。"
+unsupported = ["256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前", "アトムの番号か参照の数が尽きた"]
+verified = ["atoms.golden: add, add.again, add.case, reuse.n1.is_a2, reuse.n2.is_a1, int.123, int.0, int.49151, int.49152, int.65535, int.65536, int.12a, int.empty, int.make7, int.make0, int.makeC000, empty, long.255, long.256, null"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalFindAtomA"
+args = 1
+contract = "大文字と小文字を区別しない同じ名前のアトム、\"#10 進\" は整数のアトムの数 (最後のエラーは変えない)。表に無い名前は ERROR_FILE_NOT_FOUND で 0。"
+unsupported = ["MAKEINTATOM の名前", "アトムにならない名前", "256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前"]
+verified = ["atoms.golden: find, find.after1, find.after3, find.int"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalGetAtomNameA"
+args = 3
+contract = "大きさが名前の長さより大きければ名前と NUL を書いて長さを返す (最後のエラーは変えない)。大きさが 1 から長さまでなら大きさ - 1 バイトと NUL を、0 なら何も書かず、ERROR_MORE_DATA で 0。消えた番号は何も書かず ERROR_INVALID_HANDLE で 0。整数のアトムの名前は \"#10 進\" (表に足していなくても)。"
+unsupported = ["負の大きさ", "アトム 0", "名前より小さい大きさの整数のアトム", "書けない出力先"]
+verified = ["atoms.golden: name.64, name.exact, name.short, name.5, name.1, name.0, name.deleted, name.int.unadded, long.255"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalDeleteAtom"
+args = 1
+contract = "名前のアトムの参照の数を減らし 0 で消す。整数のアトムは何もしない。どちらも 0 を返し最後のエラーは変えない。消えた番号は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["アトム 0"]
+verified = ["atoms.golden: delete.1, delete.2, delete.3, delete.4, delete.4.zero, delete.int.unadded, empty.delete"]
+
+[[api]]
+module = "user32"
+name = "SetPropA"
+args = 3
+contract = "名前で付けるとグローバルのアトムを足し (呼ぶたびに参照の数が増える)、そのアトムのプロパティのデータを置き換えるか足して TRUE (最後のエラーは変えない)。MAKEINTATOM で付けても参照の数は変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 (アトムは足さない)。名前で付けたプロパティのあるウィンドウを壊すと、プロパティごとに参照の数を一つ減らす。"
+unsupported = ["MAKEINTATOM(0) のプロパティ", "整数のアトムの形か誤りのあるプロパティの名前", "アトムの番号か参照の数が尽きた", "無いウィンドウ", "256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前"]
+verified = ["atoms.golden: prop.set, prop.set.again, prop.atom.set, prop.int, prop.zero, prop.null.set, prop.refs.zero, prop.refs.destroyed, prop.refs.twice_destroyed, prop.refs.atom_destroyed"]
+
+[[api]]
+module = "user32"
+name = "GetPropA"
+args = 2
+contract = "大文字と小文字を区別しない名前かアトムのプロパティのデータ (無ければ 0。最後のエラーは変えない)。グローバルのアトムの表に無い名前は ERROR_FILE_NOT_FOUND で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["MAKEINTATOM(0) のプロパティ", "整数のアトムの形か誤りのあるプロパティの名前", "256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前"]
+verified = ["atoms.golden: prop.get, prop.get.again, prop.atom.by_name, prop.atom.get, prop.missing, prop.int.get, prop.zero.get, prop.get.removed, prop.null.get"]
+
+[[api]]
+module = "user32"
+name = "RemovePropA"
+args = 2
+contract = "プロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外すと、在ったときだけグローバルのアトムの参照の数を一つ減らす。アトムで外しても参照の数は変えない。"
+unsupported = ["無いウィンドウ", "表に無い名前", "付けたときと違う形の名前で外すプロパティ", "MAKEINTATOM(0) のプロパティ", "整数のアトムの形か誤りのあるプロパティの名前", "256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前"]
+verified = ["atoms.golden: prop.remove, prop.remove.again, prop.remove.atom, prop.refs.removed, prop.refs.set_remove, prop.refs.atom_removed"]
+
+[[api]]
+module = "user32"
+name = "RegisterWindowMessageA"
+args = 1
+contract = "0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返す (最後のエラーは変えない)。空の名前は最後のエラーを変えずに 0。番号はクラスのアトムと同じ user32 の表から取る。"
+unsupported = ["MAKEINTATOM の名前", "255 バイトを超えるか ASCII でない名前", "クラスと同じ名前", "256 バイトを超える名前"]
+verified = ["atoms.golden: message.high, message.error, message.is_global, message.again, message.empty"]
+
+[[api]]
+module = "user32"
+name = "SystemParametersInfoA"
+args = 4
+contract = "読む操作だけ。単純な操作 (0x01 から 0x2012 の測った 71 個と無い操作 0x7FFF) の答え・最後のエラー・書く値と、NONCLIENTMETRICSA (cbSize 344 と 340、uiParam は見ない。cbSize 0・100 と NULL は何も書かず最後のエラーを変えずに FALSE)、ICONTITLELOGFONT (uiParam 0 と 60)、ICONMETRICSA・MINIMIZEDMETRICS・ANIMATIONINFO の中身は guest/spi.golden から build.rs が作る表の通り。プロセスで最初の呼び出し (前に呼んだ user32 の関数が吉里吉里2 と同じ前置き GetKeyboardType・LoadStringA・GetSystemMetrics・GetDC・ReleaseDC・LoadIconA だけのとき) と最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする。SPI_GETWHEELSCROLLLINES は uiParam 4 も同じ、NULL は ERROR_NOACCESS、fWinIni 3 は同じ値を書いて最後のエラーを変えずに FALSE。"
+unsupported = ["読めない構造の出力先", "測っていない構造の uiParam か cbSize", "測っていない NONCLIENTMETRICSA の cbSize", "測っていない構造の操作の呼び方", "測っていない操作", "測っていない uiParam", "測っていない NULL の出力先", "測っていない fWinIni", "失敗する操作の 0 でない fWinIni", "測っていない操作のプロセスで最初の呼び出し", "測っていない user32 の関数の後の、プロセスで最初の呼び出し", "測っていない user32 の関数の後の、最初の SPI_GETNONCLIENTMETRICS", "書けない出力先"]
+verified = ["spi.golden: first.0x00000068, get.0x00000001, get.0x00000012, get.0x00000030, get.0x0000005c, get.0x00000068, get.0x00000078, get.0x00002012, null.0x00000068, param.0x00000068, nonclient.344.0x00000029, nonclient.340.0x00000029, nonclient.344.again.0x00000029, nonclient.param100.0x00000029, nonclient.size100.0x00000029, nonclient.param0.0x00000029, nonclient.size0.0x00000029, nonclient.null.0x00000029, iconfont.60.0x0000001f, iconfont.0.0x0000001f, iconmetrics.0x0000002d, minimized.0x0000002b, animation.0x00000048, flags.0x00000068, unknown.0x00007fff"]
