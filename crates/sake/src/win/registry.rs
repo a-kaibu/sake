@@ -1,0 +1,724 @@
+//! レジストリ (advapi32 の `RegOpenKeyExA`・`RegCreateKeyExA`・`RegCloseKey`・`RegQueryValueExA`・
+//! `RegSetValueExA`・`RegFlushKey`・`RegEnumKeyExA`・`RegDeleteKeyA`・`RegDeleteValueA`)。
+//!
+//! sake のレジストリはプロセスごとに初めの形から始まる (毎回はじめて動かす利用者の Windows)。初めの形は
+//! CI の Windows 実機 (guest/registry.golden) で測った:
+//!
+//! - HKEY_CURRENT_USER と HKEY_LOCAL_MACHINE (32 ビットのプロセスから見たもの) の Software の下には、
+//!   Windows や入れたソフトの会社のキーがある ([`USER_VENDORS`]・[`MACHINE_VENDORS`]、CI の実機で
+//!   見えたものの和)。その中身は測っていないので、開くことはできても、その下を開く・値を読み書きする・
+//!   並べると扱わない (`Unsupported`)。並びは実機でも動かすたびに変わる (Mozilla が増えた) ので、
+//!   Software の下を並べることも扱わない。
+//! - それ以外の会社の名前 (Borland など) のキーは無い (ERROR_FILE_NOT_FOUND)。ゲストが作ったキーは
+//!   中身を全て知っている。
+//! - キーと値の名前は大文字と小文字を区別しない。子のキーは大文字にした名前の順に並ぶ。
+//! - 文字列の値 (REG_SZ) は UTF-16 で持つ。A 版の読み出しは、入れ物が UTF-16 (0 で終わらせた) の
+//!   大きさ以上なら、そこへ UTF-16 を書いてからその場で ANSI へ変えるので、ANSI の後ろに UTF-16 の
+//!   残りが見える。足りなければ ANSI だけを書く。
+//!
+//! 関数の値はエラーの番号 (0 が成功) で、最後のエラーは変えない。
+
+use std::collections::BTreeMap;
+
+use super::api::{Api, At, api, unsupported};
+use super::handles::{Handle, Object};
+use super::{Env, Reply, Windows, state};
+use crate::end::End;
+use crate::guest::Va;
+
+/// レジストリの関数。
+pub static APIS: [Api; 9] = [
+    api!("advapi32", "RegOpenKeyExA", reg_open_key_ex_a, 5),
+    api!("advapi32", "RegCreateKeyExA", reg_create_key_ex_a, 9),
+    api!("advapi32", "RegCloseKey", reg_close_key, 1),
+    api!("advapi32", "RegQueryValueExA", reg_query_value_ex_a, 6),
+    api!("advapi32", "RegSetValueExA", reg_set_value_ex_a, 6),
+    api!("advapi32", "RegFlushKey", reg_flush_key, 1),
+    api!("advapi32", "RegEnumKeyExA", reg_enum_key_ex_a, 8),
+    api!("advapi32", "RegDeleteKeyA", reg_delete_key_a, 2),
+    api!("advapi32", "RegDeleteValueA", reg_delete_value_a, 2),
+];
+
+/// HKEY_CURRENT_USER
+const HKEY_CURRENT_USER: u32 = 0x8000_0001;
+/// HKEY_LOCAL_MACHINE
+const HKEY_LOCAL_MACHINE: u32 = 0x8000_0002;
+/// 予め決まったキーの範囲の始め (HKEY_CLASSES_ROOT)。
+const PREDEFINED_FIRST: u32 = 0x8000_0000;
+/// REG_SZ
+const REG_SZ: u32 = 1;
+/// REG_BINARY
+const REG_BINARY: u32 = 3;
+/// REG_DWORD
+const REG_DWORD: u32 = 4;
+/// REG_CREATED_NEW_KEY
+const CREATED_NEW_KEY: u32 = 1;
+/// REG_OPENED_EXISTING_KEY
+const OPENED_EXISTING_KEY: u32 = 2;
+/// 名前の長さの上限 (バイト、終わりの 0 を除く)。
+const MAX_NAME: usize = 255;
+
+/// 関数の値 (エラーの番号)。
+const SUCCESS: u32 = 0;
+const FILE_NOT_FOUND: u32 = 2;
+const ACCESS_DENIED: u32 = 5;
+const INVALID_HANDLE: u32 = 6;
+const MORE_DATA: u32 = 234;
+const NO_MORE_ITEMS: u32 = 259;
+
+/// CI の Windows 実機の HKEY_CURRENT_USER\Software の下のキー (動かすたびに見えたものの和)。
+const USER_VENDORS: [&str; 9] = ["appdatalow", "ChangeTracker", "Classes", "Google", "Microsoft", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
+/// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software (32 ビットのプロセスから見たもの) の下のキー。
+const MACHINE_VENDORS: [&str; 14] = ["Classes", "Clients", "dotnet", "Google", "Intel", "LLVM", "Microsoft", "NuGet", "ODBC", "Policies", "Python", "RegisteredApplications", "SNIA", "Xamarin"];
+
+/// キーの番号 (ハンドルから引く。消したキーの番号は二度と使わない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct KeyId(u64);
+
+/// HKEY_CURRENT_USER のキーの番号。
+const USER_ROOT: KeyId = KeyId(1);
+/// HKEY_LOCAL_MACHINE のキーの番号。
+const MACHINE_ROOT: KeyId = KeyId(2);
+
+/// キーについて sake が知っていること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Known {
+    /// 全て (ゲストが作ったキー)。
+    All,
+    /// 子のキーの名前だけ: 並べた子 (中身は知らない) の他は無い。値と並びは知らない (Software)。
+    Names,
+    /// 並べた子があることだけ。他の子・値・並びは知らない (根と会社のキー)。
+    Partial,
+}
+
+/// 値の中身。
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Data {
+    /// REG_SZ (UTF-16 の単位、A 版で書いた長さのまま)。
+    Text(Vec<u16>),
+    /// REG_DWORD・REG_BINARY (種類とバイト)。
+    Bytes(u32, Vec<u8>),
+}
+
+/// 値。
+#[derive(Clone, Debug)]
+struct Value {
+    /// 名前 (空は既定の値)。
+    name: String,
+    data: Data,
+}
+
+/// キー。
+#[derive(Clone, Debug)]
+struct Node {
+    name: String,
+    /// 親のキー (根は `None`)。
+    parent: Option<KeyId>,
+    known: Known,
+    /// 子のキー (大文字にした名前から引く。並びもこの順)。
+    children: BTreeMap<String, KeyId>,
+    values: Vec<Value>,
+}
+
+/// 大文字と小文字を区別しない名前の比べ方 (大文字にした名前)。
+///
+/// # 契約
+/// - 前: `name` は ASCII @caller
+/// - 後: ASCII の大文字にした名前
+fn folded(name: &str) -> String {
+    name.to_ascii_uppercase()
+}
+
+/// プロセスのレジストリ (キーの番号から引くキーの集まり)。
+#[derive(Debug)]
+pub(super) struct Registry {
+    nodes: BTreeMap<KeyId, Node>,
+    next: u64,
+}
+
+impl Default for Registry {
+    fn default() -> Registry {
+        let mut registry = Registry { nodes: BTreeMap::new(), next: MACHINE_ROOT.0 };
+        for (root, name, vendors) in [(USER_ROOT, "HKEY_CURRENT_USER", &USER_VENDORS[..]), (MACHINE_ROOT, "HKEY_LOCAL_MACHINE", &MACHINE_VENDORS[..])] {
+            registry.nodes.insert(root, Node { name: name.to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new() });
+            let software = registry.add(root, "Software", Known::Names);
+            for vendor in vendors {
+                registry.add(software, vendor, Known::Partial);
+            }
+        }
+        registry
+    }
+}
+
+impl Registry {
+    /// 番号のキー。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無い (消した) 番号なら `None`
+    /// - 後: 番号のキー
+    fn node(&self, id: KeyId) -> Option<&Node> {
+        self.nodes.get(&id)
+    }
+
+    /// 番号のキー (書き換えられる形)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無い (消した) 番号なら `None`
+    /// - 後: 番号のキーを書き換えられる形で返す (自らは変えない)
+    /// - 変える: self.nodes
+    /// - 失敗: 何も変えない
+    fn node_mut(&mut self, id: KeyId) -> Option<&mut Node> {
+        self.nodes.get_mut(&id)
+    }
+
+    /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。
+    ///
+    /// # 契約
+    /// - 前: `parent` に `name` の子は無い @caller
+    /// - 後: 新しい番号の、何も持たない子のキーの番号
+    /// - 変える: self.nodes, self.next
+    fn add(&mut self, parent: KeyId, name: &str, known: Known) -> KeyId {
+        self.next = self.next.saturating_add(1);
+        let id = KeyId(self.next);
+        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new() });
+        if let Some(node) = self.nodes.get_mut(&parent) {
+            node.children.insert(folded(name), id);
+        }
+        id
+    }
+
+    /// 子の無いキーを消す。
+    ///
+    /// # 契約
+    /// - 前: `id` は子の無い、根でないキー @caller
+    /// - 後: キーと親からの繋がりを消す
+    /// - 変える: self.nodes
+    fn remove(&mut self, id: KeyId) {
+        if let Some(node) = self.nodes.remove(&id)
+            && let Some(parent) = node.parent.and_then(|parent| self.nodes.get_mut(&parent))
+        {
+            parent.children.remove(&folded(&node.name));
+        }
+    }
+}
+
+/// ゲストの 0 で終わる名前 (NULL は空)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない、255 バイトを超える、ASCII でない名前なら `End`
+/// - 後: 名前 (NULL なら空)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
+fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<String, End> {
+    if addr == 0 {
+        return Ok(String::new());
+    }
+    let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), MAX_NAME.saturating_add(1)))? {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return Err(unsupported(api, "255 バイトを超える名前")),
+        Err(_) => return Err(unsupported(api, "読めない名前")),
+    };
+    match String::from_utf8(bytes) {
+        Ok(text) if text.is_ascii() => Ok(text),
+        Ok(_) | Err(_) => Err(unsupported(api, "ASCII でない名前")),
+    }
+}
+
+/// ゲストへ 32 ビットの値を書く (NULL なら書かない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けない受け取り先なら `End`
+/// - 後: `addr` が 0 でなければそこに `value` を書く
+/// - 変える: env
+/// - 失敗: 変えうる env — ページの境をまたぐ受け取り先は書く途中で止まる
+fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, value: u32) -> Result<(), End> {
+    if addr == 0 {
+        return Ok(());
+    }
+    env.mem(win.process, |mem| mem.write_u32(Va::new(addr), value))?.map_err(|_| unsupported(api, "書けない受け取り先"))
+}
+
+/// ゲストへバイトを書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けない受け取り先なら `End`
+/// - 後: `addr` から `bytes` を書く
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn put_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
+    env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.map_err(|_| unsupported(api, "書けない受け取り先"))
+}
+
+/// ゲストから 32 ビットの値を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めなければ `End`
+/// - 後: `addr` の値
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
+fn read_arg(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<u32, End> {
+    env.mem(win.process, |mem| mem.read_u32(Va::new(addr)))?.map_err(|_| unsupported(api, "読めない引数"))
+}
+
+/// ハンドルのキー。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー、消したキーのハンドルなら `End`
+/// - 後: キーの番号。開いていないハンドルとキーでないハンドルは `None`
+fn resolve(win: &Windows, api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
+    match handle {
+        HKEY_CURRENT_USER => return Ok(Some(USER_ROOT)),
+        HKEY_LOCAL_MACHINE => return Ok(Some(MACHINE_ROOT)),
+        _ if handle >= PREDEFINED_FIRST => return Err(unsupported(api, "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー")),
+        _ => {}
+    }
+    match win.handles.get(Handle(handle)) {
+        Some(Object::Key(id)) if win.registry.node(id).is_some() => Ok(Some(id)),
+        Some(Object::Key(_)) => Err(unsupported(api, "消したキーのハンドル")),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
+    }
+}
+
+/// 名前の並びの一つ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 空の区切り (`\\` か先頭・終わりの `\`) なら `End`
+/// - 後: `\` で区切った名前の並び
+fn parts<'a>(api: &'static str, name: &'a str) -> Result<Vec<&'a str>, End> {
+    let parts: Vec<&str> = name.split('\\').collect();
+    if parts.contains(&"") {
+        return Err(unsupported(api, "空の区切りのあるキーの名前"));
+    }
+    Ok(parts)
+}
+
+/// 子を探す。知らない子を通るかも確かめる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`] の) キーの並べていない子なら `End`
+/// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None`
+fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &str) -> Result<Option<KeyId>, End> {
+    let node = registry.node(parent).ok_or(state("レジストリのキー"))?;
+    match (node.children.get(&folded(name)), node.known) {
+        (Some(id), _) => Ok(Some(*id)),
+        (None, Known::All | Known::Names) => Ok(None),
+        (None, Known::Partial) => Err(unsupported(api, "Windows の持つキーの、中身を測っていない子")),
+    }
+}
+
+/// 名前の並び (`\` で区切る) をたどる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`parts`]・[`child`] の拒む名前なら `End`
+/// - 後: 名前の並びの先のキー (空の名前は `from`)。無ければ `None`
+fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &str) -> Result<Option<KeyId>, End> {
+    if name.is_empty() {
+        return Ok(Some(from));
+    }
+    let mut at = from;
+    for part in parts(api, name)? {
+        match child(registry, api, at, part)? {
+            Some(id) => at = id,
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(at))
+}
+
+/// 値を扱えるキー (中身を全て知っているキー)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`resolve`] の拒むハンドル、中身を全て知らない (Windows の持つ) キーなら `End`
+/// - 後: キーの番号。キーでないハンドルは `None`
+fn known_key(win: &Windows, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
+    let Some(id) = resolve(win, api, key)? else { return Ok(None) };
+    match win.registry.node(id).ok_or(state("レジストリのキー"))?.known {
+        Known::All => Ok(Some(id)),
+        Known::Names | Known::Partial => Err(unsupported(api, "Windows の持つキーの値と並び")),
+    }
+}
+
+impl Node {
+    /// 名前の値の添字 (大文字と小文字を区別しない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 一致する値が無ければ `None`
+    /// - 後: 一致する値の添字
+    fn value_index(&self, name: &str) -> Option<usize> {
+        let wanted = folded(name);
+        self.values.iter().position(|value| folded(&value.name) == wanted)
+    }
+
+    /// 名前の値 (大文字と小文字を区別しない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 一致する値が無ければ `None`
+    /// - 後: 一致する値
+    fn named(&self, name: &str) -> Option<&Value> {
+        self.value_index(name).and_then(|index| self.values.get(index))
+    }
+}
+
+/// 値を扱えるキー (書き換えられる形)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`known_key`] の拒むキーなら `End`
+/// - 後: キーを書き換えられる形で返す (自らは変えない)。キーでないハンドルは `None`
+/// - 変える: win.registry
+/// - 失敗: 何も変えない
+fn known_node_mut<'a>(win: &'a mut Windows, api: &'static str, key: u32) -> Result<Option<&'a mut Node>, End> {
+    let Some(id) = known_key(win, api, key)? else { return Ok(None) };
+    win.registry.node_mut(id).map(Some).ok_or(state("レジストリのキー"))
+}
+
+/// キーを開いたハンドルを作り、`*result` に書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ハンドルの表が尽きた、書けない受け取り先なら `End`
+/// - 後: キーを指す新しいハンドルを `*result` に書く (NULL なら書かない)
+/// - 変える: env, win.handles
+/// - 失敗: 変えうる win.handles — ハンドルを作った後で書けずに止まる
+fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, result: u32) -> Result<(), End> {
+    let handle = win.handles.insert(Object::Key(id)).ok_or(End::Limit(kome::Resource::Objects))?;
+    put(win, env, api, result, handle.0)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 0 でない options、WOW64 の見え方を選ぶ access、空の名前で予め決まったキーを開く、[`resolve`]・[`walk`] の拒む名前なら `End`
+/// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::registry registry::the_default_host_matches_windows)
+/// - 変える: env, win.handles
+/// - 失敗: 変えうる env, win.handles — ハンドルを作った後で書けずに止まる
+fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, options, access, result]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "RegOpenKeyExA";
+    if options != 0 {
+        return Err(unsupported(API, "0 でない options"));
+    }
+    if access & 0x300 != 0 {
+        return Err(unsupported(API, "KEY_WOW64_32KEY・KEY_WOW64_64KEY"));
+    }
+    let name = read_name(win, env, API, name)?;
+    if name.is_empty() && key >= PREDEFINED_FIRST {
+        return Err(unsupported(API, "予め決まったキーを空の名前で開く"));
+    }
+    let Some(from) = resolve(win, API, key)? else {
+        put(win, env, API, result, 0)?;
+        return Ok(Reply::Return(INVALID_HANDLE));
+    };
+    match walk(&win.registry, API, from, &name)? {
+        Some(id) => {
+            hand_out(win, env, API, id, result)?;
+            Ok(Reply::Return(SUCCESS))
+        }
+        None => {
+            put(win, env, API, result, 0)?;
+            Ok(Reply::Return(FILE_NOT_FOUND))
+        }
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 0 でない reserved・options、クラスの名前、セキュリティ属性、WOW64 の見え方を選ぶ access、空の名前、[`resolve`]・[`parts`]・[`child`] の拒む名前なら `End`
+/// - 後: 名前の先のキーを (無ければ途中も) 作って開き、`*result` にハンドル、`*disposition` に REG_CREATED_NEW_KEY か REG_OPENED_EXISTING_KEY を書いて 0 @test(sake::registry registry::the_default_host_matches_windows)
+/// - 変える: env, win.handles, win.registry
+/// - 失敗: 変えうる env, win.handles, win.registry — 作った後で書けずに止まる
+fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, reserved, class, options, access, security, result, disposition]: [u32; 9]) -> Result<Reply, End> {
+    const API: &str = "RegCreateKeyExA";
+    if reserved != 0 || options != 0 {
+        return Err(unsupported(API, "0 でない reserved・options"));
+    }
+    if class != 0 && !read_name(win, env, API, class)?.is_empty() {
+        return Err(unsupported(API, "クラスの名前"));
+    }
+    if security != 0 {
+        return Err(unsupported(API, "セキュリティ属性"));
+    }
+    if access & 0x300 != 0 {
+        return Err(unsupported(API, "KEY_WOW64_32KEY・KEY_WOW64_64KEY"));
+    }
+    let name = read_name(win, env, API, name)?;
+    if name.is_empty() {
+        return Err(unsupported(API, "空の名前"));
+    }
+    let Some(mut at) = resolve(win, API, key)? else {
+        return Ok(Reply::Return(INVALID_HANDLE));
+    };
+    let mut created = false;
+    for part in parts(API, &name)? {
+        at = match child(&win.registry, API, at, part)? {
+            Some(id) => id,
+            None => {
+                created = true;
+                win.registry.add(at, part, Known::All)
+            }
+        };
+    }
+    hand_out(win, env, API, at, result)?;
+    put(win, env, API, disposition, if created { CREATED_NEW_KEY } else { OPENED_EXISTING_KEY })?;
+    Ok(Reply::Return(SUCCESS))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキーなら `End`
+/// - 後: 予め決まったキーは何もせず 0。開いたキーのハンドルは閉じて 0。他は ERROR_INVALID_HANDLE (最後のエラーは変えない) @test(sake::registry registry::the_default_host_matches_windows)
+/// - 変える: win.handles
+/// - 失敗: 何も変えない
+fn reg_close_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "RegCloseKey";
+    match key {
+        HKEY_CURRENT_USER | HKEY_LOCAL_MACHINE => return Ok(Reply::Return(SUCCESS)),
+        _ if key >= PREDEFINED_FIRST => return Err(unsupported(API, "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー")),
+        _ => {}
+    }
+    match win.handles.get(Handle(key)) {
+        Some(Object::Key(_)) => {
+            win.handles.remove(Handle(key));
+            Ok(Reply::Return(SUCCESS))
+        }
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
+    }
+}
+
+/// REG_SZ の値を A 版で読むときの ANSI のバイト (0 で終わっていなければ 0 を足す)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ASCII でない文字があれば `End`
+/// - 後: 各単位を 1 バイトにした列 (終わりが 0 でなければ 0 を足す)
+fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
+    let mut bytes = Vec::with_capacity(units.len().saturating_add(1));
+    for unit in units {
+        bytes.push(u8::try_from(*unit).ok().filter(u8::is_ascii).ok_or(unsupported(api, "ASCII でない文字列の値"))?);
+    }
+    if bytes.last() != Some(&0) {
+        bytes.push(0);
+    }
+    Ok(bytes)
+}
+
+/// 長さをゲストの 32 ビットにする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 32 ビットに収まらなければ `End` (値は 32 ビットの長さで書いたので内部の不変条件の違反)
+/// - 後: 長さ
+fn len32(len: usize) -> Result<u32, End> {
+    u32::try_from(len).map_err(|_| state("値の長さ"))
+}
+
+/// A 版で読む値。
+struct Answer {
+    /// 値の種類 (REG_*)。
+    kind: u32,
+    /// A 版の中身 (REG_SZ は 0 で終わる ANSI)。
+    bytes: Vec<u8>,
+    /// REG_SZ なら 0 で終わらせた UTF-16 のバイト。
+    wide: Option<Vec<u8>>,
+}
+
+/// A 版で読む値の種類と中身。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ASCII でない文字列の値なら `End`
+/// - 後: 種類、A 版の中身、REG_SZ なら 0 で終わらせた UTF-16 のバイト
+fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
+    match data {
+        Data::Text(units) => {
+            let mut wide: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+            if units.last() != Some(&0) {
+                wide.extend([0, 0]);
+            }
+            Ok(Answer { kind: REG_SZ, bytes: ansi_of(api, units)?, wide: Some(wide) })
+        }
+        Data::Bytes(code, bytes) => Ok(Answer { kind: *code, bytes: bytes.clone(), wide: None }),
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: reserved、大きさの無い受け取り先、[`known_key`] の拒むキー、ASCII でない文字列の値、読めない・書けない引数なら `End`
+/// - 後: 無い値は `*type` を 0 にして ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 (REG_SZ は ANSI、入れ物が 0 で終わらせた UTF-16 以上ならその後ろに UTF-16 の残り) を書き `*size` に大きさを書いて 0 @test(sake::registry registry::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn reg_query_value_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, reserved, kind, data, size]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "RegQueryValueExA";
+    if reserved != 0 {
+        return Err(unsupported(API, "reserved"));
+    }
+    if data != 0 && size == 0 {
+        return Err(unsupported(API, "大きさの無い受け取り先"));
+    }
+    let name = read_name(win, env, API, name)?;
+    let Some(id) = known_key(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let node = win.registry.node(id).ok_or(state("レジストリのキー"))?;
+    let Some(value) = node.named(&name) else {
+        put(win, env, API, kind, 0)?;
+        return Ok(Reply::Return(FILE_NOT_FOUND));
+    };
+    let Answer { kind: type_code, bytes: answer, wide } = answer_of(API, &value.data)?;
+    put(win, env, API, kind, type_code)?;
+    let needed = len32(answer.len())?;
+    if size == 0 {
+        return Ok(Reply::Return(SUCCESS));
+    }
+    if data == 0 {
+        put(win, env, API, size, needed)?;
+        return Ok(Reply::Return(SUCCESS));
+    }
+    let capacity = read_arg(win, env, API, size)?;
+    if capacity < needed {
+        put(win, env, API, size, needed)?;
+        return Ok(Reply::Return(MORE_DATA));
+    }
+    if let Some(wide) = wide.filter(|wide| len32(wide.len()).is_ok_and(|len| len <= capacity)) {
+        put_bytes(win, env, API, data, &wide)?;
+    }
+    put_bytes(win, env, API, data, &answer)?;
+    put(win, env, API, size, needed)?;
+    Ok(Reply::Return(SUCCESS))
+}
+
+/// A 版で書く値の中身。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: REG_SZ・REG_DWORD・REG_BINARY 以外の種類、4 バイトでない REG_DWORD、ASCII でない文字列なら `End`
+/// - 後: 持つ形の中身 (REG_SZ は各バイトを UTF-16 の単位にする)
+fn stored_of(api: &'static str, kind: u32, bytes: Vec<u8>) -> Result<Data, End> {
+    match kind {
+        REG_SZ if bytes.is_ascii() => Ok(Data::Text(bytes.iter().map(|byte| u16::from(*byte)).collect())),
+        REG_SZ => Err(unsupported(api, "ASCII でない文字列")),
+        REG_DWORD if bytes.len() != 4 => Err(unsupported(api, "4 バイトでない REG_DWORD")),
+        REG_DWORD | REG_BINARY => Ok(Data::Bytes(kind, bytes)),
+        _ => Err(unsupported(api, "REG_SZ・REG_DWORD・REG_BINARY 以外の種類")),
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: reserved、[`stored_of`] の拒む値、[`known_key`] の拒むキー、読めない引数なら `End`
+/// - 後: 値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は `size` バイトを UTF-16 にして持つ @test(sake::registry registry::the_default_host_matches_windows)
+/// - 変える: env, win.registry
+/// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
+fn reg_set_value_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, reserved, kind, data, size]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "RegSetValueExA";
+    if reserved != 0 {
+        return Err(unsupported(API, "reserved"));
+    }
+    let name = read_name(win, env, API, name)?;
+    let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
+    env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))?.map_err(|_| unsupported(API, "読めない引数"))?;
+    let stored = stored_of(API, kind, bytes)?;
+    let Some(node) = known_node_mut(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    match node.value_index(&name) {
+        Some(index) => {
+            if let Some(value) = node.values.get_mut(index) {
+                value.data = stored;
+            }
+        }
+        None => node.values.push(Value { name, data: stored }),
+    }
+    Ok(Reply::Return(SUCCESS))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`resolve`] の拒むハンドルなら `End`
+/// - 後: キーなら 0 (sake のレジストリはプロセスの中だけにある)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::registry registry::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn reg_flush_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> Result<Reply, End> {
+    match resolve(win, "RegFlushKey", key)? {
+        Some(_) => Ok(Reply::Return(SUCCESS)),
+        None => Ok(Reply::Return(INVALID_HANDLE)),
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: reserved・クラス・時刻の受け取り先、[`known_key`] の拒むキー、読めない・書けない引数なら `End`
+/// - 後: 子が無ければ ERROR_NO_MORE_ITEMS。名前が入らなければ (0 を含めて `*len` 以下に) ERROR_MORE_DATA で何も書かない。入れば名前と 0 を書き、`*len` に名前の長さを書いて 0 @test(sake::registry registry::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn reg_enum_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, index, name, len, reserved, class, class_len, time]: [u32; 8]) -> Result<Reply, End> {
+    const API: &str = "RegEnumKeyExA";
+    if reserved != 0 || class != 0 || class_len != 0 || time != 0 {
+        return Err(unsupported(API, "reserved・クラス・時刻の受け取り先"));
+    }
+    let Some(id) = known_key(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let children = &win.registry.node(id).ok_or(state("レジストリのキー"))?.children;
+    let Some(child) = usize::try_from(index).ok().and_then(|index| children.values().nth(index)) else {
+        return Ok(Reply::Return(NO_MORE_ITEMS));
+    };
+    let mut text = win.registry.node(*child).ok_or(state("レジストリの子のキー"))?.name.clone().into_bytes();
+    let capacity = read_arg(win, env, API, len)?;
+    let length = len32(text.len())?;
+    if capacity <= length {
+        return Ok(Reply::Return(MORE_DATA));
+    }
+    text.push(0);
+    put_bytes(win, env, API, name, &text)?;
+    put(win, env, API, len, length)?;
+    Ok(Reply::Return(SUCCESS))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 空の名前、[`resolve`]・[`walk`] の拒む名前、中身を全て知らないキーを消すなら `End`
+/// - 後: 名前の先のキーが無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED。他は消して 0 (開いたハンドルは消したキーを指したまま) @test(sake::registry registry::the_default_host_matches_windows)
+/// - 変える: env, win.registry
+/// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
+fn reg_delete_key_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "RegDeleteKeyA";
+    let name = read_name(win, env, API, name)?;
+    if name.is_empty() {
+        return Err(unsupported(API, "空の名前"));
+    }
+    let Some(from) = resolve(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(id) = walk(&win.registry, API, from, &name)? else { return Ok(Reply::Return(FILE_NOT_FOUND)) };
+    let node = win.registry.node(id).ok_or(state("レジストリのキー"))?;
+    match node.known {
+        Known::All => {}
+        Known::Names | Known::Partial => return Err(unsupported(API, "Windows の持つキーの値と並び")),
+    }
+    if !node.children.is_empty() {
+        return Ok(Reply::Return(ACCESS_DENIED));
+    }
+    win.registry.remove(id);
+    Ok(Reply::Return(SUCCESS))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`known_key`] の拒むキー、読めない名前なら `End`
+/// - 後: 値が無ければ ERROR_FILE_NOT_FOUND、あれば消して 0 @test(sake::registry registry::the_default_host_matches_windows)
+/// - 変える: env, win.registry
+/// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
+fn reg_delete_value_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "RegDeleteValueA";
+    let name = read_name(win, env, API, name)?;
+    let Some(node) = known_node_mut(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(index) = node.value_index(&name) else {
+        return Ok(Reply::Return(FILE_NOT_FOUND));
+    };
+    node.values.remove(index);
+    Ok(Reply::Return(SUCCESS))
+}

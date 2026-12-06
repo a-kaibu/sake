@@ -2,11 +2,11 @@
  * レジストリの縦断シナリオ (advapi32 の RegOpenKeyExA・RegCreateKeyExA・RegSetValueExA・
  * RegQueryValueExA・RegFlushKey・RegEnumKeyExA・RegDeleteValueA・RegDeleteKeyA・RegCloseKey):
  *
- * - HKEY_CURRENT_USER\Software と HKEY_LOCAL_MACHINE\Software (32 ビットのプロセスから見たもの) の
- *   下のキーの名前 (Windows 実機に初めからある会社の名前)。
  * - 無いキー (Borland の Locales) を開く。
  * - キーを作る (作った・既にあった)、値を書いて読む (REG_SZ・REG_DWORD・REG_BINARY、0 で終わらない
  *   REG_SZ、大きさだけを問う、受け取り先が小さい、無い値、既定の値)、値とキーを消す。
+ * - 作った子のキーの並び (大文字と小文字・記号の混ざった名前)。Windows の持つキーの並びは実機でも
+ *   動かすたびに変わる (入れたソフトが増える) ので書かない。
  * - 閉じたキーをまた閉じる。
  *
  * 各行の前に最後のエラーを 1234 にし、関数の値 (エラーの番号) と最後のエラーを書く。
@@ -117,14 +117,49 @@ static void absent(void) {
     result("absent.vendor", RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Borland", 0, KEY_READ, &key));
 }
 
+/* 並びを測る子のキーの名前。 */
+static const char *const CHILDREN[] = {"b", "A", "c", "_x", "Z1", "a1", "[", "~"};
+#define CHILD_COUNT (sizeof CHILDREN / sizeof CHILDREN[0])
+
+/* 前の実行が残したかもしれないキーを消す。 */
+static void cleanup(void) {
+    HKEY parent;
+    DWORD i;
+    RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test\\inner");
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\sake-registry-test", 0, KEY_ALL_ACCESS, &parent) == 0) {
+        for (i = 0; i < CHILD_COUNT; i++) {
+            RegDeleteKeyA(parent, CHILDREN[i]);
+        }
+        RegCloseKey(parent);
+    }
+    RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test");
+}
+
+/* 子のキーを作り、並びを書いてから消す。 */
+static void order(void) {
+    HKEY parent;
+    DWORD i;
+    RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\sake-registry-test", 0, KEY_ALL_ACCESS, &parent);
+    for (i = 0; i < CHILD_COUNT; i++) {
+        HKEY child;
+        if (RegCreateKeyExA(parent, CHILDREN[i], 0, NULL, 0, KEY_ALL_ACCESS, NULL, &child, NULL) == 0) {
+            RegCloseKey(child);
+        }
+    }
+    list("order", HKEY_CURRENT_USER, "Software\\sake-registry-test");
+    for (i = 0; i < CHILD_COUNT; i++) {
+        RegDeleteKeyA(parent, CHILDREN[i]);
+    }
+    RegCloseKey(parent);
+}
+
 static void values(void) {
     HKEY key = NULL;
     HKEY again = NULL;
     DWORD disposition = 0xEEEEEEEEu;
     DWORD number = 0x12345678u;
     static const BYTE bytes[3] = {1, 2, 3};
-    RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test\\inner");
-    RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\sake-registry-test");
+    cleanup();
     SetLastError(MARK);
     result("create", RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\sake-registry-test\\inner", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &key, &disposition));
     line("create.disposition", disposition);
@@ -165,7 +200,7 @@ static void values(void) {
     query("query.deleted", key, "name", 64);
     SetLastError(MARK);
     result("delete.value.missing", RegDeleteValueA(key, "name"));
-    list("user.software.created", HKEY_CURRENT_USER, "Software");
+    order();
     {
         HKEY parent;
         char text[8];
@@ -201,8 +236,6 @@ static void values(void) {
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("registry: start\r\n");
-    list("user.software", HKEY_CURRENT_USER, "Software");
-    list("machine.software", HKEY_LOCAL_MACHINE, "Software");
     absent();
     values();
     put("registry: exit\r\n");

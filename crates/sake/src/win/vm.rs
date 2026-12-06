@@ -471,15 +471,7 @@ impl Windows {
             Shape::Unsupported(case) => return Err(unsupported(case)),
         };
         let end = allocation_base.checked_add(allocation.len).ok_or(state("確保の終わり"))?;
-        let runs = self.runs(env, Pages { first: page, end })?;
-        let (_, state_of) = *runs.first().ok_or(state("確保の中の並びが無い"))?;
-        let mut size = 0u32;
-        for &(run, committed) in &runs {
-            if committed != state_of {
-                break;
-            }
-            size = size.wrapping_add(run.len());
-        }
+        let (state_of, size) = self.same_run(env, Pages { first: page, end })?;
         let (mem_state, protect) = match state_of {
             None => (MEM_RESERVE, 0),
             Some(prot) => {
@@ -491,6 +483,35 @@ impl Windows {
             }
         };
         Ok(Ok(BasicInfo { base: page, allocation: allocation_base, allocation_protect: allocation.protect, size, state: mem_state, protect, kind }))
+    }
+
+    /// `pages` の先頭から、状態 (確定・予約) と権限が先頭と同じページの並び。違うページに着いたら
+    /// その先のマッピングは読まない (`VirtualQuery` は確保の終わりまで並びを集めない)。
+    ///
+    /// # 契約
+    /// - 前: `pages` は空でない @caller
+    /// - 拒む: 並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
+    /// - 後: 先頭のページの状態 (確定ならその権限) と、同じ状態と権限が続くバイト数 @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<Prot>, u32), End> {
+        let mut first: Option<Option<Prot>> = None;
+        let mut at = pages.first;
+        while at < pages.end {
+            let mapping = env.kernel.mapping_at(self.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
+            let committed = match mapping.source() {
+                MapSource::Reserved => None,
+                MapSource::Backing { .. } => Some(mapping.prot()),
+            };
+            match first {
+                None => first = Some(committed),
+                Some(head) if head != committed => break,
+                Some(_) => {}
+            }
+            let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
+            at = last.saturating_add(1).min(pages.end);
+        }
+        let head = first.ok_or(state("確保の中の並びが無い"))?;
+        Ok((head, at.wrapping_sub(pages.first)))
     }
 
     /// `pages` の中の、確定したページと予約だけのページの並び。

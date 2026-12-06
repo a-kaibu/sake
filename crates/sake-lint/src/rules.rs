@@ -295,6 +295,8 @@ pub const RULES: &[Rule] = &[
     crate::faults::RULE,
     crate::allocations::RULE,
     crate::flux_ice::RULE,
+    crate::registry_codes::RULE,
+    crate::query_scan::RULE,
     crate::user::MOUSE_RULE,
     crate::crt::RULE,
     crate::cold::RULE,

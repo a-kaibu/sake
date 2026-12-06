@@ -10,7 +10,9 @@
  * - 長さが足りない・多い、書けない受け取り先。
  *
  * 各行の前に最後のエラーを 1234 にし、関数の値と最後のエラーを書く。アドレスそのものは書かず、
- * 問うたアドレスや確保の先頭との差だけを書く。
+ * 問うたアドレスや確保の先頭との差だけを書く。空き (MEM_FREE) の AllocationBase・AllocationProtect・
+ * Protect・Type は文書で未定義なので書かない。空きの長さは他の確保の置き場所 (環境) で変わるので、
+ * 下限以上かだけを書く。
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "out.h"
@@ -33,6 +35,7 @@ IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
 #define MEM_RESERVE 0x2000u
 #define MEM_DECOMMIT 0x4000u
 #define MEM_RELEASE 0x8000u
+#define MEM_FREE 0x10000u
 #define PAGE_NOACCESS 0x01u
 #define PAGE_READONLY 0x02u
 #define PAGE_READWRITE 0x04u
@@ -71,6 +74,11 @@ static void query_at_least(const char *name, DWORD address, DWORD origin, DWORD 
         return;
     }
     field(name, "base", info.base - origin);
+    if (info.state == MEM_FREE) {
+        field(name, "size_at_least", (DWORD)(info.size >= at_least));
+        field(name, "state", info.state);
+        return;
+    }
     field(name, "allocation", info.allocation == 0 ? 0 : info.allocation - origin);
     field(name, "allocation_protect", info.allocation_protect);
     if (at_least == 0) {

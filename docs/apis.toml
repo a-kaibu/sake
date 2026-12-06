@@ -144,7 +144,7 @@ module = "kernel32"
 name = "CloseHandle"
 args = 1
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "スレッドが待っている mutex を閉じる"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "スレッドが待っている mutex を閉じる", "レジストリのキーのハンドル", "レジストリのキーのハンドル", "レジストリのキーのハンドル"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close"]
 
 [[api]]
@@ -328,7 +328,7 @@ module = "kernel32"
 name = "SetEvent"
 args = 1
 contract = "イベントを通知状態にして TRUE。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "レジストリのキーのハンドル"]
 verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex"]
 
 [[api]]
@@ -336,7 +336,7 @@ module = "kernel32"
 name = "WaitForSingleObject"
 args = 2
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "レジストリのキーのハンドル"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait"]
 
 [[api]]
@@ -352,7 +352,7 @@ module = "kernel32"
 name = "GetExitCodeThread"
 args = 2
 contract = "終わったスレッドは終了コードを、動いているスレッドは STILL_ACTIVE (259) を書いて TRUE。出力先へ書けなければアクセス違反の例外。スレッド以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "レジストリのキーのハンドル"]
 verified = ["headless.golden: thread.code.ok, thread.code"]
 
 [[api]]
@@ -1735,7 +1735,7 @@ module = "kernel32"
 name = "SetFilePointer"
 args = 4
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
-unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
+unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き", "レジストリのキーのハンドル"]
 verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek"]
 
 [[api]]
@@ -1743,7 +1743,7 @@ module = "kernel32"
 name = "GetFileSize"
 args = 2
 contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。ファイルでないハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
-unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
+unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き", "レジストリのキーのハンドル"]
 verified = ["seek.golden: size.low, size.high, size.error, size.null_high"]
 
 [[api]]
@@ -1751,7 +1751,7 @@ module = "kernel32"
 name = "GetFileSizeEx"
 args = 2
 contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
+unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き", "レジストリのキーのハンドル"]
 verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex"]
 
 [[api]]
@@ -1759,7 +1759,7 @@ module = "kernel32"
 name = "GetFileType"
 args = 1
 contract = "ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
-unsupported = []
+unsupported = ["レジストリのキーのハンドル"]
 verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]
 
 [[api]]
@@ -2352,3 +2352,75 @@ args = 0
 contract = "マウスを捕まえているウィンドウ (無ければ NULL)。"
 unsupported = []
 verified = ["capture.golden: initial, set.first, set.second, release"]
+
+[[api]]
+module = "advapi32"
+name = "RegOpenKeyExA"
+args = 5
+contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
+unsupported = ["0 でない options", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "予め決まったキーを空の名前で開く", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order"]
+
+[[api]]
+module = "advapi32"
+name = "RegCreateKeyExA"
+args = 9
+contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドル、*disposition に REG_CREATED_NEW_KEY (1) か REG_OPENED_EXISTING_KEY (2) を書いて 0。同じキーを開くたびに別のハンドル。最後のエラーは変えない。"
+unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+verified = ["registry.golden: create, create.disposition, create.again, create.again.disposition, create.again.distinct, order"]
+
+[[api]]
+module = "advapi32"
+name = "RegCloseKey"
+args = 1
+contract = "開いたキーのハンドルを閉じて 0。HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE は何もせず 0。閉じたハンドルとキーでないハンドルは ERROR_INVALID_HANDLE (6)。最後のエラーは変えない。"
+unsupported = ["HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー"]
+verified = ["registry.golden: close.again, close, close.closed"]
+
+[[api]]
+module = "advapi32"
+name = "RegQueryValueExA"
+args = 6
+contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。"
+unsupported = ["reserved", "大きさの無い受け取り先", "ASCII でない文字列の値", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
+verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value"]
+
+[[api]]
+module = "advapi32"
+name = "RegSetValueExA"
+args = 6
+contract = "値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は size バイトを UTF-16 にして持つ (0 で終わらなくてもそのまま)。最後のエラーは変えない。"
+unsupported = ["reserved", "ASCII でない文字列", "4 バイトでない REG_DWORD", "REG_SZ・REG_DWORD・REG_BINARY 以外の種類", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "読めない引数"]
+verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
+
+[[api]]
+module = "advapi32"
+name = "RegFlushKey"
+args = 1
+contract = "キーなら 0 (sake のレジストリはプロセスの中だけにある)。キーでないハンドルは ERROR_INVALID_HANDLE。最後のエラーは変えない。"
+unsupported = ["HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル"]
+verified = ["registry.golden: flush"]
+
+[[api]]
+module = "advapi32"
+name = "RegEnumKeyExA"
+args = 8
+contract = "index 番目の子のキー (大文字にした名前の順) の名前と 0 を書き、*len に名前の長さを書いて 0。名前と 0 が *len に入らなければ ERROR_MORE_DATA で何も書かない。子が尽きたら ERROR_NO_MORE_ITEMS (259)。最後のエラーは変えない。"
+unsupported = ["reserved・クラス・時刻の受け取り先", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
+verified = ["registry.golden: enum.small, enum.small.len, enum.exact, enum.exact.len, order"]
+
+[[api]]
+module = "advapi32"
+name = "RegDeleteKeyA"
+args = 2
+contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。"
+unsupported = ["空の名前", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "Windows の持つキーの値と並び"]
+verified = ["registry.golden: delete.parent, delete.inner, delete.outer, delete.gone"]
+
+[[api]]
+module = "advapi32"
+name = "RegDeleteValueA"
+args = 2
+contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。"
+unsupported = ["読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び"]
+verified = ["registry.golden: delete.value, delete.value.missing"]

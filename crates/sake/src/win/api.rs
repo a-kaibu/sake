@@ -78,12 +78,11 @@ macro_rules! api {
 pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 16] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
     api!("kernel32", "CreateFileA", create_file_a, 7),
-    api!("kernel32", "CloseHandle", close_handle, 1),
     api!("kernel32", "VirtualAlloc", virtual_alloc, 4),
     api!("kernel32", "VirtualFree", virtual_free, 3),
     api!("kernel32", "VirtualQuery", virtual_query, 3),
@@ -99,7 +98,7 @@ pub static APIS: [Api; 17] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 39] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS];
+pub static TABLES: [&[Api]; 41] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -451,6 +450,7 @@ fn transfer(
         Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
         Object::ConsoleOutput(_) => return Err(unsupported(api, "コンソールの出力からの読み出し")),
         Object::ConsoleInput => return Err(unsupported(api, "コンソールの入力")),
+        Object::Key(_) => return Err(unsupported(api, "レジストリのキーのハンドル")),
         Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
@@ -571,6 +571,7 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
             env.kernel.signal(win.process, object, SignalOp::Set(1))?;
             Ok(Reply::Return(TRUE))
         }
+        Some(Object::Key(_)) => Err(unsupported("SetEvent", "レジストリのキーのハンドル")),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE)
         }
@@ -607,6 +608,7 @@ fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle,
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
         }
+        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
         None => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
     };
     match or_limit(env.kernel.wait(at.thread, &[object], WaitMode::Any, deadline, Interruptible::No))? {
@@ -663,6 +665,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
     pseudo(API, handle)?;
     let id = match win.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
+        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
         }
@@ -673,33 +676,6 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 前: なし
-/// - 拒む: 疑似ハンドルか、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
-/// - 後: ハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — ハンドルを消した後で放す途中で止まる
-/// - 順序: ハンドルを消してから指すものを放す
-fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    pseudo("CloseHandle", handle)?;
-    match win.handles.remove(Handle(handle)) {
-        None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
-        Some(object) => {
-            match object {
-                Object::ConsoleInput | Object::ConsoleOutput(_) => {}
-                Object::File(key) => win.files.close(key, env.host),
-                Object::Event(object) | Object::Semaphore(object) => env.kernel.release_object(win.process, object)?,
-                Object::Mutex(key) => super::mutex::close(win, env, key)?,
-                Object::Thread(id) => {
-                    let last = win.records.close(id).ok_or(state("スレッドのハンドルの数"))?;
-                    win.release_exit(env, last)?;
-                }
-            }
-            Ok(Reply::Return(TRUE))
-        }
-    }
 }
 
 #[cfg(test)]

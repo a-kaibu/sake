@@ -9,6 +9,7 @@ pub mod callback;
 pub mod codepage;
 mod calls;
 mod clock;
+mod close;
 pub mod com;
 mod console;
 mod crt;
@@ -35,6 +36,7 @@ mod seek;
 mod slots;
 mod heap;
 mod global;
+mod registry;
 mod semaphore;
 mod seh;
 mod priority;
@@ -343,6 +345,8 @@ pub struct Windows {
     heap: heap::Heap,
     /// Global と Local のメモリの動かせるブロック。
     globals: global::Globals,
+    /// レジストリ。
+    registry: registry::Registry,
     /// 開いた音の出力装置。
     winmm: winmm::Winmm,
     /// COM のオブジェクトの領域。
@@ -463,6 +467,7 @@ impl Windows {
             gdi: gdi::Gdi::default(),
             heap: heap::Heap::default(),
             globals: global::Globals::default(),
+            registry: registry::Registry::default(),
             winmm: winmm::Winmm::new(speakers),
             com: com::Com::default(),
             ddraw: ddraw::Ddraw::default(),

@@ -29,6 +29,8 @@ pub enum Object {
     Mutex(super::mutex::MutexKey),
     /// セマフォ (数が残りの数の kome の合図)。
     Semaphore(ObjectId),
+    /// レジストリのキー。
+    Key(super::registry::KeyId),
 }
 
 /// ハンドルの表。
