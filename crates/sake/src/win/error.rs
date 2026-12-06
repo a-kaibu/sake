@@ -59,6 +59,8 @@ impl WinError {
     pub const NO_UNICODE_TRANSLATION: WinError = WinError(1113);
     /// ERROR_TOO_MANY_POSTS
     pub const TOO_MANY_POSTS: WinError = WinError(298);
+    /// ERROR_INVALID_MONITOR_HANDLE
+    pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
     /// ERROR_INVALID_CURSOR_HANDLE

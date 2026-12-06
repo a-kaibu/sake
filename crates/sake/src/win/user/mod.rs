@@ -26,6 +26,7 @@ pub(crate) mod cursor;
 pub(crate) mod icons;
 pub(crate) mod rescursor;
 pub(crate) mod spi;
+pub(crate) mod monitors;
 pub(crate) mod atoms;
 pub(crate) mod track;
 pub(crate) mod capture;

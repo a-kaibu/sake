@@ -40,6 +40,22 @@ include!(concat!(env!("OUT_DIR"), "/spi_table.rs"));
 
 /// SPI_GETICONTITLELOGFONT。
 const ICON_TITLE_LOGFONT: u32 = 0x1F;
+/// SPI_GETWORKAREA。
+const WORK_AREA: u32 = 0x30;
+
+/// 作業の領域 (SPI_GETWORKAREA の測った RECT。GetMonitorInfoA の rcWork も同じ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 表に SPI_GETWORKAREA の 4 語が無ければ `None`
+/// - 後: 表の SPI_GETWORKAREA の 4 語の RECT @test(the_monitors_scenario_translated_matches_windows)
+pub(crate) fn work_area() -> Option<super::Rect> {
+    let simple = SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?;
+    let [left, top, right, bottom] = *simple.words else {
+        return None;
+    };
+    Some(super::Rect { left: left.cast_signed(), top: top.cast_signed(), right: right.cast_signed(), bottom: bottom.cast_signed() })
+}
 /// SPI_GETNONCLIENTMETRICS。
 const NONCLIENT: u32 = 0x29;
 /// SPI_GETMINIMIZEDMETRICS。

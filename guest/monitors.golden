@@ -1,1 +1,164 @@
-x
+enum.plain
+  value=0x00010001
+  monitor=primary
+  dc=null
+  rect=0x00000000 0x00000000 0x00000400 0x00000300
+  data=0x000055aa
+  error=0x000004d2
+  answer=0x00000001
+  calls=0x00000001
+  error.after=0x000004d2
+enum.stop
+  monitor=primary
+  dc=null
+  rect=0x00000000 0x00000000 0x00000400 0x00000300
+  data=0x000055aa
+  error=0x000004d2
+  answer=0x00000000
+  calls=0x00000001
+  error.after=0x000004d2
+enum.clip.inside
+  monitor=primary
+  dc=null
+  rect=0x0000000a 0x00000014 0x0000001e 0x00000028
+  data=0x000055aa
+  error=0x000004d2
+  answer=0x00000001
+  calls=0x00000001
+  error.after=0x000004d2
+enum.clip.outside
+  answer=0x00000001
+  calls=0x00000000
+  error.after=0x000004d2
+enum.clip.across
+  monitor=primary
+  dc=null
+  rect=0x00000000 0x00000000 0x00000032 0x0000003c
+  data=0x000055aa
+  error=0x000004d2
+  answer=0x00000001
+  calls=0x00000001
+  error.after=0x000004d2
+enum.clip.inverted
+  answer=0x00000001
+  calls=0x00000000
+  error.after=0x000004d2
+enum.answer5
+  monitor=primary
+  dc=null
+  rect=0x00000000 0x00000000 0x00000400 0x00000300
+  data=0x000055aa
+  error=0x000004d2
+  answer=0x00000005
+info.40 answer=0x00000001 error=0x000004d2
+  0x00000004=0x00000000
+  0x00000008=0x00000000
+  0x0000000c=0x00000400
+  0x00000010=0x00000300
+  0x00000014=0x00000000
+  0x00000018=0x00000000
+  0x0000001c=0x00000400
+  0x00000020=0x000002d0
+  0x00000024=0x00000001
+info.72 answer=0x00000001 error=0x000004d2
+  0x00000004=0x00000000
+  0x00000008=0x00000000
+  0x0000000c=0x00000400
+  0x00000010=0x00000300
+  0x00000014=0x00000000
+  0x00000018=0x00000000
+  0x0000001c=0x00000400
+  0x00000020=0x000002d0
+  0x00000024=0x00000001
+  0x00000028=0x5c2e5c5c
+  0x0000002c=0x50534944
+  0x00000030=0x3159414c
+  0x00000034=0xeeeeee00
+info.0 answer=0x00000000 error=0x00000057
+info.39 answer=0x00000000 error=0x00000057
+info.44 answer=0x00000000 error=0x00000057
+info.73 answer=0x00000000 error=0x00000057
+info.fake answer=0x00000000 error=0x000005b5
+info.null answer=0x00000000 error=0x000005b5
+info.fake.0 answer=0x00000000 error=0x000005b5
+info.next answer=0x00000000 error=0x000005b5
+point.origin.0=primary
+  error=0x000004d2
+point.inside.0=primary
+  error=0x000004d2
+point.right_edge.0=primary
+  error=0x000004d2
+point.past_edge.0=null
+  error=0x000004d2
+point.negative.0=null
+  error=0x000004d2
+point.far.0=null
+  error=0x000004d2
+point.far.1=primary
+  error=0x000004d2
+point.far.2=primary
+  error=0x000004d2
+point.far.3=null
+  error=0x000003ec
+point.inside.4=null
+  error=0x000003ec
+rect.inside.0=primary
+  error=0x000004d2
+rect.across.0=primary
+  error=0x000004d2
+rect.outside.0=null
+  error=0x000004d2
+rect.outside.1=primary
+  error=0x000004d2
+rect.outside.2=primary
+  error=0x000004d2
+rect.empty_inside.0=primary
+  error=0x000004d2
+rect.empty_outside.0=null
+  error=0x000004d2
+rect.inverted.0=primary
+  error=0x000004d2
+rect.edge.0=null
+  error=0x000004d2
+rect.inverted_far.0=null
+  error=0x000004d2
+rect.inverted_negative.0=primary
+  error=0x000004d2
+rect.flat_left.0=null
+  error=0x000004d2
+rect.flat_top.0=null
+  error=0x000004d2
+rect.inverted_x.0=null
+  error=0x000004d2
+rect.huge.0=primary
+  error=0x000004d2
+rect.inside.3=null
+  error=0x000003ec
+window.inside.0=primary
+  error=0x000004d2
+window.outside.0=null
+  error=0x000004d2
+window.outside.1=primary
+  error=0x000004d2
+window.outside.2=primary
+  error=0x000004d2
+window.across.0=primary
+  error=0x000004d2
+window.null.0=null
+  error=0x000004d2
+window.null.1=primary
+  error=0x000004d2
+window.null.2=primary
+  error=0x000004d2
+window.fake.0=null
+  error=0x00000578
+window.fake.2=null
+  error=0x00000578
+window.inside.3=null
+  error=0x000003ec
+window.null.3=null
+  error=0x000003ec
+window.destroyed.2=null
+  error=0x00000578
+window.fake.3=null
+  error=0x000003ec

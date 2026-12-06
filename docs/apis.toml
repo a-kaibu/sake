@@ -2744,3 +2744,43 @@ args = 4
 contract = "読む操作だけ。単純な操作 (0x01 から 0x2012 の測った 71 個と無い操作 0x7FFF) の答え・最後のエラー・書く値と、NONCLIENTMETRICSA (cbSize 344 と 340、uiParam は見ない。cbSize 0・100 と NULL は何も書かず最後のエラーを変えずに FALSE)、ICONTITLELOGFONT (uiParam 0 と 60)、ICONMETRICSA・MINIMIZEDMETRICS・ANIMATIONINFO の中身は guest/spi.golden から build.rs が作る表の通り。プロセスで最初の呼び出し (前に呼んだ user32 の関数が吉里吉里2 と同じ前置き GetKeyboardType・LoadStringA・GetSystemMetrics・GetDC・ReleaseDC・LoadIconA だけのとき) と最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする。SPI_GETWHEELSCROLLLINES は uiParam 4 も同じ、NULL は ERROR_NOACCESS、fWinIni 3 は同じ値を書いて最後のエラーを変えずに FALSE。"
 unsupported = ["読めない構造の出力先", "測っていない構造の uiParam か cbSize", "測っていない NONCLIENTMETRICSA の cbSize", "測っていない構造の操作の呼び方", "測っていない操作", "測っていない uiParam", "測っていない NULL の出力先", "測っていない fWinIni", "失敗する操作の 0 でない fWinIni", "測っていない操作のプロセスで最初の呼び出し", "測っていない user32 の関数の後の、プロセスで最初の呼び出し", "測っていない user32 の関数の後の、最初の SPI_GETNONCLIENTMETRICS", "書けない出力先"]
 verified = ["spi.golden: first.0x00000068, get.0x00000001, get.0x00000012, get.0x00000030, get.0x0000005c, get.0x00000068, get.0x00000078, get.0x00002012, null.0x00000068, param.0x00000068, nonclient.344.0x00000029, nonclient.340.0x00000029, nonclient.344.again.0x00000029, nonclient.param100.0x00000029, nonclient.size100.0x00000029, nonclient.param0.0x00000029, nonclient.size0.0x00000029, nonclient.null.0x00000029, iconfont.60.0x0000001f, iconfont.0.0x0000001f, iconmetrics.0x0000002d, minimized.0x0000002b, animation.0x00000048, flags.0x00000068, unknown.0x00007fff"]
+
+[[api]]
+module = "user32"
+name = "EnumDisplayMonitors"
+args = 4
+contract = "DC 無しだけ。画面は一つ (0x00010001、0,0-1024,768)。画面と範囲 (NULL なら画面全体) の重なりが空でなければ呼び返しを (画面、NULL、重なりの RECT、データ) で一度呼び、呼び返しの答えをそのまま返す (FALSE は FALSE、5 は 5)。重なりが空 (逆さの範囲も) なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation。"
+unsupported = ["DC を渡した列挙", "画面の外の重なり"]
+verified = ["monitors.golden: enum.plain, enum.stop, enum.clip.inside, enum.clip.outside, enum.clip.across, enum.clip.inverted, enum.answer5"]
+
+[[api]]
+module = "user32"
+name = "GetMonitorInfoA"
+args = 2
+contract = "画面 (0x00010001) でない値 (NULL・次の値も) は ERROR_INVALID_MONITOR_HANDLE で FALSE (cbSize より先)。cbSize 40 と 72 の他は ERROR_INVALID_PARAMETER で FALSE。画面の矩形、作業の領域 (SPI_GETWORKAREA と同じ)、MONITORINFOF_PRIMARY を書き、72 なら装置名 \"\\\\.\\DISPLAY1\" を NUL まで書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation。"
+unsupported = ["測っていない作業の領域"]
+verified = ["monitors.golden: info.40, info.72, info.0, info.39, info.44, info.73, info.fake, info.null, info.fake.0, info.next"]
+
+[[api]]
+module = "user32"
+name = "MonitorFromPoint"
+args = 3
+contract = "画面の中 (右と下を含まない) の点は画面。外は旗 0 で NULL、1・2 で画面。旗 3・4 は ERROR_INVALID_FLAGS で NULL。他の最後のエラーは変えない。"
+unsupported = []
+verified = ["monitors.golden: point.origin.0, point.inside.0, point.right_edge.0, point.past_edge.0, point.negative.0, point.far.0, point.far.1, point.far.2, point.far.3, point.inside.4"]
+
+[[api]]
+module = "user32"
+name = "MonitorFromRect"
+args = 2
+contract = "空の矩形 (右 <= 左 か 下 <= 上、逆さも) は左上の点、空でない矩形は画面と重なれば画面。見つからなければ旗 0 で NULL、1・2 で画面。旗 3 は ERROR_INVALID_FLAGS で NULL。他の最後のエラーは変えない。読めなければ access violation。"
+unsupported = []
+verified = ["monitors.golden: rect.inside.0, rect.across.0, rect.outside.0, rect.outside.1, rect.outside.2, rect.empty_inside.0, rect.empty_outside.0, rect.inverted.0, rect.edge.0, rect.inverted_far.0, rect.inverted_negative.0, rect.flat_left.0, rect.flat_top.0, rect.inverted_x.0, rect.huge.0, rect.inside.3"]
+
+[[api]]
+module = "user32"
+name = "MonitorFromWindow"
+args = 2
+contract = "窓の矩形 (隠れていても) が画面と重なれば画面、他は旗 0 で NULL、1・2 で画面。NULL の窓は旗 0 で NULL、1・2 で画面。無い窓 (壊した窓も) は ERROR_INVALID_WINDOW_HANDLE で NULL。旗 3 は (無い窓でも) ERROR_INVALID_FLAGS で NULL。他の最後のエラーは変えない。"
+unsupported = []
+verified = ["monitors.golden: window.inside.0, window.outside.0, window.outside.1, window.outside.2, window.across.0, window.null.0, window.null.1, window.null.2, window.fake.0, window.fake.2, window.inside.3, window.null.3, window.destroyed.2, window.fake.3"]
