@@ -33,6 +33,7 @@ mod allocations;
 mod flux_ice;
 mod registry_codes;
 mod query_scan;
+mod caught_faults;
 mod faults;
 mod cold;
 mod first_call;

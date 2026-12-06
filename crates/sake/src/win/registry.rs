@@ -432,6 +432,32 @@ fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, op
     }
 }
 
+/// 名前の並びの先のキーを、無ければ途中も作ってたどる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`parts`]・[`child`] の拒む名前なら `End`
+/// - 後: 名前の並びの先のキーと、作ったか
+/// - 変える: registry
+/// - 失敗: 変えうる registry — 途中までのキーを作った後で止まる
+fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &str) -> Result<(KeyId, bool), End> {
+    let list = parts(api, name)?;
+    let mut at = from;
+    let mut found = 0usize;
+    for part in &list {
+        match child(registry, api, at, part)? {
+            Some(id) => at = id,
+            None => break,
+        }
+        found = found.saturating_add(1);
+    }
+    let created = found < list.len();
+    for part in list.into_iter().skip(found) {
+        at = registry.add(at, part, Known::All);
+    }
+    Ok((at, created))
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: 0 でない reserved・options、クラスの名前、セキュリティ属性、WOW64 の見え方を選ぶ access、空の名前、[`resolve`]・[`parts`]・[`child`] の拒む名前なら `End`
@@ -443,7 +469,8 @@ fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, 
     if reserved != 0 || options != 0 {
         return Err(unsupported(API, "0 でない reserved・options"));
     }
-    if class != 0 && !read_name(win, env, API, class)?.is_empty() {
+    let class_name = read_name(win, env, API, class)?;
+    if !class_name.is_empty() {
         return Err(unsupported(API, "クラスの名前"));
     }
     if security != 0 {
@@ -456,19 +483,10 @@ fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, 
     if name.is_empty() {
         return Err(unsupported(API, "空の名前"));
     }
-    let Some(mut at) = resolve(win, API, key)? else {
+    let Some(from) = resolve(win, API, key)? else {
         return Ok(Reply::Return(INVALID_HANDLE));
     };
-    let mut created = false;
-    for part in parts(API, &name)? {
-        at = match child(&win.registry, API, at, part)? {
-            Some(id) => id,
-            None => {
-                created = true;
-                win.registry.add(at, part, Known::All)
-            }
-        };
-    }
+    let (at, created) = create_path(&mut win.registry, API, from, &name)?;
     hand_out(win, env, API, at, result)?;
     put(win, env, API, disposition, if created { CREATED_NEW_KEY } else { OPENED_EXISTING_KEY })?;
     Ok(Reply::Return(SUCCESS))

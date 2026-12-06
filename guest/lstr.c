@@ -145,6 +145,10 @@ void entry(void) {
     SetLastError(MARK);
     copied("cpyn.null_from", lstrcpynA(buf, NULL, 4), buf);
     bytes("cpyn.null_from", buf, 2);
+    fill(buf, sizeof buf);
+    SetLastError(MARK);
+    copied("cpyn.null_from_one", lstrcpynA(buf, NULL, 1), buf);
+    bytes("cpyn.null_from_one", buf, 2);
     fill(edge, 3);
     SetLastError(MARK);
     copied("cpyn.edge", lstrcpynA(edge, "abcdef", 10), edge);

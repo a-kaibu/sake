@@ -20,6 +20,7 @@ mod environ;
 mod folders;
 mod exception;
 mod library;
+mod lstr;
 pub mod error;
 pub use env::Env;
 pub mod gdi;

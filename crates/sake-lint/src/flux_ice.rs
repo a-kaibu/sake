@@ -3,11 +3,26 @@
 //! - 組の形の引数を取る閉包を `take_while` に渡す (`.take_while(|(_, x)| ..)`): flux-infer の
 //!   projections.rs が「impossible case reached」で止まった (VirtualQuery の並びの長さ、vm.rs)。
 //!   for 文と break で書く。
+//! - 繰り返しの中で、`?` で抜ける呼び出しへの match の値を変数へ入れ直し、腕で書き換える
+//!   (`at = match child(registry, ..)? { Some(id) => id, None => registry.add(..) }`): flux-infer の
+//!   infer.rs が「impossible case reached」で止まった (RegCreateKeyExA の途中のキーを作る、registry.rs)。
+//!   あるものをたどる繰り返しと、作る繰り返しに分ける。
 
 use crate::{Repo, Report, Rule};
 
 /// 止まる書き方の印と、その理由。
 const PATTERNS: [(&str, &str); 1] = [(".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)")];
+
+/// 変数へ入れ直す、`?` で抜ける呼び出しへの match の行 (`    at = match f(..)? {`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 字下げの後に「名前 = match」で始まり「? {」で終わる行か
+fn reassigned_match(line: &str) -> bool {
+    let body = line.trim_start();
+    let Some((name, rest)) = body.split_once(" = match ") else { return false };
+    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_') && rest.ends_with("? {")
+}
 
 /// 製品のクレートに、Flux が止まる書き方が無い。
 pub fn flux_ice(repo: &Repo, report: &mut Report) {
@@ -21,6 +36,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
                     report.add(path, at.saturating_add(1), why);
                 }
             }
+            if reassigned_match(line) {
+                report.add(path, at.saturating_add(1), "`?` で抜ける呼び出しへの match を変数へ入れ直すと Flux が ICE で止まる (たどる繰り返しと作る繰り返しに分けるか、別の変数で受ける)");
+            }
         }
     }
 }
@@ -30,13 +48,20 @@ fn take_while_tuple(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/vm.rs", |text| format!("{text}\nfn broken(runs: &[(u32, bool)]) -> usize {{ runs.iter(){}_, kept)| *kept).count() }}\n", ".take_while(|("));
 }
 
+/// 自己試験: 途中のキーを作る繰り返しで、match の値を入れ直す。
+fn reassigned(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/registry.rs", |text| {
+        format!("{text}\nfn broken(registry: &mut Registry, at: KeyId) -> Result<KeyId, End> {{\n    let mut at = at;\n    at = match child(registry, \"x\", at, \"y\")? {{\n        Some(id) => id,\n        None => registry.add(at, \"y\", Known::All),\n    }};\n    Ok(at)\n}}\n")
+    });
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 1] = [take_while_tuple];
+pub(crate) const BREAKS: [fn(&mut Repo); 2] = [take_while_tuple, reassigned];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

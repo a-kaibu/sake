@@ -2424,3 +2424,27 @@ args = 2
 contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。"
 unsupported = ["読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び"]
 verified = ["registry.golden: delete.value, delete.value.missing"]
+
+[[api]]
+module = "kernel32"
+name = "lstrcpyA"
+args = 2
+contract = "例外を捕まえる枠の中で一バイト読んでは書き、0 まで写して書き先を返す。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["lstr.golden: cpy.ok, cpy.empty, cpy.null_to, cpy.null_from, cpy.bad_from, cpy.readonly, cpy.edge, cpy.edge_fits, cpy.edge_from"]
+
+[[api]]
+module = "kernel32"
+name = "lstrcpynA"
+args = 3
+contract = "長さ (符号なし) が 2 以上の間、一バイト読んで 0 でなければ書く。長さが残れば 0 を書いて書き先を返す (長さ 0 は何もしない、長さ 1 は読み元を読まずに 0 だけ書く)。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["lstr.golden: cpyn.zero, cpyn.one, cpyn.short, cpyn.exact, cpyn.long, cpyn.negative, cpyn.null_to, cpyn.null_to_zero, cpyn.null_from, cpyn.null_from_one, cpyn.edge, cpyn.edge_fits"]
+
+[[api]]
+module = "kernel32"
+name = "lstrlenA"
+args = 1
+contract = "終わりの 0 を含めないバイトの数 (DBCS も一バイトずつ数える)。NULL や、終わりまでに読めないアドレスがあれば 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["lstr.golden: len.ok, len.empty, len.null, len.bad, len.edge, len.dbcs"]
