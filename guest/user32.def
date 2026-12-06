@@ -66,3 +66,4 @@ ClientToScreen@8
 GetParent@4
 ScreenToClient@8
 SetWindowTextA@8
+LoadStringA@16

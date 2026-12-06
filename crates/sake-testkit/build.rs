@@ -7,7 +7,7 @@
 use sake_guestbuild::{compile, import_library, link_dll, link_exe};
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 82] = ["headless", "exit_during_read", "benchclick", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87", "crt", "slots", "process", "environ", "crtstart", "seek", "cp932", "stdio", "printf", "threadexit", "jump", "locale", "locks", "atof", "signal", "abort", "amsgexit", "modules", "mutex", "clock", "dynamic", "mmtimer", "image", "owndc", "keyboard", "acp", "mbcs", "nls", "version", "frame", "sdlwindow", "screen", "cursor", "joystick", "heap", "semaphore", "track", "capture", "calendar", "tangent", "folders", "wavetext", "sjispath", "mfstack", "mfinvalid", "mfzero", "mfdenormal", "mfoverflow", "mfunderflow", "mfinexact", "seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "sehsafe", "sehnoseh", "sehbottom", "vmfail", "addr16", "vquery", "globalmem", "registry", "lstr", "lcdump", "deadlines", "loadex", "imgwrite"];
+const GUESTS: [&str; 83] = ["headless", "exit_during_read", "benchclick", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87", "crt", "slots", "process", "environ", "crtstart", "seek", "cp932", "stdio", "printf", "threadexit", "jump", "locale", "locks", "atof", "signal", "abort", "amsgexit", "modules", "mutex", "clock", "dynamic", "mmtimer", "image", "owndc", "keyboard", "acp", "mbcs", "nls", "version", "frame", "sdlwindow", "screen", "cursor", "joystick", "heap", "semaphore", "track", "capture", "calendar", "tangent", "folders", "wavetext", "sjispath", "mfstack", "mfinvalid", "mfzero", "mfdenormal", "mfoverflow", "mfunderflow", "mfinexact", "seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "sehsafe", "sehnoseh", "sehbottom", "vmfail", "addr16", "vquery", "globalmem", "registry", "lstr", "lcdump", "deadlines", "loadex", "imgwrite", "loadstr"];
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
 const GUEST_DLLS: [&str; 2] = ["dllbase", "dllmod"];
 /// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の
@@ -53,11 +53,12 @@ fn build() -> Result<(), String> {
         libs.push(lib);
     }
     for name in GUESTS {
-        let obj = compile(&guest, &out, name)?;
+        let mut objects = vec![compile(&guest, &out, name)?];
+        objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
         let exe = out.join(format!("{name}.exe"));
         let mut extra: Vec<&str> = if NO_SAFESEH.contains(&name) { vec!["/SAFESEH:NO"] } else { Vec::new() };
         extra.extend(EXE_FORWARDS.iter().filter(|(exe, _)| *exe == name).map(|(_, export)| *export));
-        link_exe(&[obj], &libs, &exe, &extra)?;
+        link_exe(&objects, &libs, &exe, &extra)?;
     }
     Ok(())
 }

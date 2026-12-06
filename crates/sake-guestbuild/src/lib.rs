@@ -1,6 +1,6 @@
 //! ゲストの C を i686 の Windows の実行ファイルと DLL にする道具。build.rs から使う。
 //!
-//! 使う道具は clang、lld-link、llvm-dlltool で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
+//! 使う道具は clang、lld-link、llvm-dlltool、llvm-rc で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
 //! ものを使う。道具が無ければ失敗を返す (呼び出し側はビルドを失敗させ、試験を黙って省かない)。
 
 use std::env;
@@ -54,6 +54,21 @@ pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
         .arg("-o")
         .arg(&obj))?;
     Ok(obj)
+}
+
+/// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書く。
+///
+/// # Errors
+///
+/// llvm-rc が失敗した。
+pub fn resources(dir: &Path, out: &Path, name: &str) -> Result<Option<PathBuf>, String> {
+    let rc = dir.join(format!("{name}.rc"));
+    if !rc.exists() {
+        return Ok(None);
+    }
+    let res = out.join(format!("{name}.res"));
+    run(Command::new(tool("llvm-rc")).args(["/nologo", "/C", "65001", "/FO"]).arg(&res).arg(&rc))?;
+    Ok(Some(res))
 }
 
 /// `def` (.def) から import ライブラリ `lib` を作る。

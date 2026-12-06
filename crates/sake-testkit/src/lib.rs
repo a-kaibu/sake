@@ -729,3 +729,10 @@ pub const IMGWRITE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/imgwrite.e
 pub const IMGWRITE_GOLDEN: &[u8] = include_bytes!("../../../guest/imgwrite.golden");
 /// `guest/imgwrite.c` の終了コード。
 pub const IMGWRITE_EXIT: u32 = 42;
+
+/// 文字列の資源を読むゲスト (`guest/loadstr.c`、資源は `guest/loadstr.rc`)。
+pub const LOADSTR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/loadstr.exe"));
+/// `guest/loadstr.c` を Windows 実機で動かしたときの標準出力。
+pub const LOADSTR_GOLDEN: &[u8] = include_bytes!("../../../guest/loadstr.golden");
+/// `guest/loadstr.c` の終了コード。
+pub const LOADSTR_EXIT: u32 = 42;

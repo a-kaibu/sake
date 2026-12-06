@@ -1,0 +1,17 @@
+// guest/loadstr.c の文字列の資源。言語の無い表と、ドイツ語だけの表。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+STRINGTABLE
+BEGIN
+    1 "Hello"
+    2 "Café Latin"
+    20 "0123456789"
+    65348 "high block"
+END
+
+LANGUAGE 7, 1
+STRINGTABLE
+BEGIN
+    100 "Deutsch"
+END

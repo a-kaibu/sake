@@ -1,0 +1,68 @@
+/*
+ * 文字列の資源を読む縦断シナリオ (user32 の LoadStringA、資源は guest/loadstr.rc):
+ *
+ * - 言語の無い (LANG_NEUTRAL) 表の文字列: 足りる受け取り先、ASCII でない文字 (1252 で 1 バイト)、
+ *   16 個ずつの塊の大きな番号 (65348)。
+ * - 受け取り先の長さ: 文字列より短い (5)、1、0。
+ * - 無い文字列: 在る塊の中の空き、塊ごと無い番号。
+ * - ドイツ語 (0x0407) だけの表の文字列 (言語が合わなくても読むか)。
+ * - hInstance が NULL。
+ *
+ * 各行の前に最後のエラーを 1234 にし、受け取り先を 'x' で埋めてから呼ぶ。値、最後のエラー、受け取り先の
+ * 先頭の 12 バイト (16 進) を書く。1252 の設定で比べる (ASCII でない文字の変換が 1252)。
+ */
+#include "out.h"
+
+IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
+IMPORT int WINAPI LoadStringA(HANDLE instance, DWORD id, char *buffer, int size);
+
+#define MARK 1234u
+#define FILL 64
+
+static char buffer[FILL];
+
+static void loaded(const char *name, HANDLE instance, DWORD id, int size) {
+    int got;
+    DWORD error;
+    int i;
+    for (i = 0; i < FILL; i++) {
+        buffer[i] = 'x';
+    }
+    SetLastError(MARK);
+    got = LoadStringA(instance, id, buffer, size);
+    error = GetLastError();
+    put(name);
+    put(".ret=");
+    put_hex((DWORD)got);
+    put(" error=");
+    put_hex(error);
+    put(" bytes=");
+    for (i = 0; i < 12; i++) {
+        const char digits[] = "0123456789abcdef";
+        char pair[3];
+        pair[0] = digits[((unsigned char)buffer[i]) >> 4];
+        pair[1] = digits[((unsigned char)buffer[i]) & 0xF];
+        pair[2] = 0;
+        put(pair);
+    }
+    put("\r\n");
+}
+
+void entry(void) {
+    HANDLE exe;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("loadstr: start\r\n");
+    exe = GetModuleHandleA(NULL);
+    loaded("neutral.hello", exe, 1, FILL);
+    loaded("neutral.latin", exe, 2, FILL);
+    loaded("neutral.high", exe, 65348, FILL);
+    loaded("size.short", exe, 20, 5);
+    loaded("size.one", exe, 20, 1);
+    loaded("size.zero", exe, 20, 0);
+    loaded("missing.in_block", exe, 4, FILL);
+    loaded("missing.block", exe, 5000, FILL);
+    loaded("german.only", exe, 100, FILL);
+    loaded("null.instance", NULL, 1, FILL);
+    put("loadstr: exit\r\n");
+    ExitProcess(42);
+}
