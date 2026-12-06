@@ -88,6 +88,7 @@ IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
 IMPORT DWORD WINAPI GetEnvironmentVariableA(LPCSTR name, char *buffer, DWORD size);
 IMPORT BOOL WINAPI SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
 IMPORT char *WINAPI GetEnvironmentStringsA(void);
+IMPORT char *WINAPI GetEnvironmentStrings(void);
 IMPORT BOOL WINAPI FreeEnvironmentStringsA(char *block);
 IMPORT DWORD WINAPI SetFilePointer(HANDLE file, LONG low, LONG *high, DWORD method);
 IMPORT DWORD WINAPI GetFileSize(HANDLE file, DWORD *high);

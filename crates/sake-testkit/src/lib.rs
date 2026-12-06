@@ -671,3 +671,54 @@ pub const VMFAIL_GOLDEN: &[u8] = include_bytes!("../../../guest/vmfail.golden");
 
 /// 確保の失敗を受け取るゲストの終了コード。
 pub const VMFAIL_EXIT: u32 = 42;
+
+/// 16 ビットの番地 (接頭辞 0x67) の縦断シナリオのゲスト (`guest/addr16.c`)。
+pub const ADDR16: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/addr16.exe"));
+
+/// 16 ビットの番地の縦断シナリオのゲストが Windows 実機で書く標準出力。
+pub const ADDR16_GOLDEN: &[u8] = include_bytes!("../../../guest/addr16.golden");
+
+/// 16 ビットの番地の縦断シナリオのゲストの終了コード。
+pub const ADDR16_EXIT: u32 = 42;
+
+/// メモリの領域を問うゲスト (`guest/vquery.c`)。
+pub const VQUERY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vquery.exe"));
+/// `guest/vquery.c` を Windows 実機で動かしたときの標準出力。
+pub const VQUERY_GOLDEN: &[u8] = include_bytes!("../../../guest/vquery.golden");
+/// `guest/vquery.c` の終了コード。
+pub const VQUERY_EXIT: u32 = 42;
+
+/// Global と Local のメモリのゲスト (`guest/globalmem.c`)。
+pub const GLOBALMEM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/globalmem.exe"));
+/// `guest/globalmem.c` を Windows 実機で動かしたときの標準出力。
+pub const GLOBALMEM_GOLDEN: &[u8] = include_bytes!("../../../guest/globalmem.golden");
+/// `guest/globalmem.c` の終了コード。
+pub const GLOBALMEM_EXIT: u32 = 42;
+
+/// レジストリのゲスト (`guest/registry.c`)。
+pub const REGISTRY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/registry.exe"));
+/// `guest/registry.c` を Windows 実機で動かしたときの標準出力。
+pub const REGISTRY_GOLDEN: &[u8] = include_bytes!("../../../guest/registry.golden");
+/// `guest/registry.c` の終了コード。
+pub const REGISTRY_EXIT: u32 = 42;
+
+/// kernel32 の文字列の関数のゲスト (`guest/lstr.c`)。
+pub const LSTR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/lstr.exe"));
+/// `guest/lstr.c` を Windows 実機で動かしたときの標準出力。
+pub const LSTR_GOLDEN: &[u8] = include_bytes!("../../../guest/lstr.golden");
+/// `guest/lstr.c` の終了コード。
+pub const LSTR_EXIT: u32 = 42;
+
+/// 地域の情報の表のゲスト (`guest/lcdump.c`)。
+pub const LCDUMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/lcdump.exe"));
+/// `guest/lcdump.c` を Windows 実機で動かしたときの標準出力 (sake は 1252 の設定)。
+pub const LCDUMP_GOLDEN: &[u8] = include_bytes!("../../../guest/lcdump.golden");
+/// `guest/lcdump.c` の終了コード。
+pub const LCDUMP_EXIT: u32 = 42;
+
+/// DLL を旗つきで読み込むゲスト (`guest/loadex.c`)。
+pub const LOADEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/loadex.exe"));
+/// `guest/loadex.c` を Windows 実機で動かしたときの標準出力。
+pub const LOADEX_GOLDEN: &[u8] = include_bytes!("../../../guest/loadex.golden");
+/// `guest/loadex.c` の終了コード。
+pub const LOADEX_EXIT: u32 = 42;

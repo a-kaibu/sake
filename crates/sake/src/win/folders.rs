@@ -90,7 +90,7 @@ pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
 /// - 後: 名前のバイト。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — kome の失敗
-fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if name == 0 {
         return Err(unsupported(api, "NULL の名前"));
     }

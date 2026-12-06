@@ -13,7 +13,7 @@
 
 use sake_cpu::decode::decode;
 use sake_cpu::exec::Bus;
-use sake_cpu::inst::{MemRef, Op, Place, Seg, Target};
+use sake_cpu::inst::{AddrSize, MemRef, Op, Place, Seg, Target};
 use sake_cpu::{Cpu, Reg};
 use sake_meter::{Frame, Gate, Guest};
 
@@ -87,7 +87,8 @@ fn call_of(bytes: &[u8], ret: u32, len: usize) -> Option<(u32, Target)> {
 fn entry_of<B: Bus>(bus: &mut B, target: Target) -> Option<u32> {
     match target {
         Target::Direct(entry) => Some(entry),
-        Target::Indirect(Place::Mem(MemRef { seg: Seg::Flat, base: None, index: None, disp })) => {
+        // 16 ビットの番地でも、基底と指標の無い変位 (0 から 0xFFFF) がそのまま番地になる。
+        Target::Indirect(Place::Mem(MemRef { seg: Seg::Flat, base: None, index: None, disp, addr: AddrSize::A32 | AddrSize::A16 })) => {
             let mut word = [0u8; 4];
             match bus.load(disp, &mut word) {
                 Ok(()) => Some(u32::from_le_bytes(word)),

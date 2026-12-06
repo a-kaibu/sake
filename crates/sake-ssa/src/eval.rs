@@ -11,7 +11,7 @@
 
 use alloc::vec::Vec;
 
-use sake_cpu::exec::{Bus, MemFault};
+use sake_cpu::exec::{Bus, MemFault, fetch_decode};
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
 use crate::ir::{Block, Effect, Input, Node, State, Value};
@@ -227,7 +227,10 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
             let effect = block.effects.get(at).copied().ok_or(BROKEN)?;
             match perform(&machine, bus, effect)? {
                 Ok(value) => *machine.loaded.get_mut(at).ok_or(BROKEN)? = value,
-                Err(fault) => return Ok(Ran { steps: done, cpu: now, fault: Some(fault), rewritten: false }),
+                Err(fault) => {
+                    let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| fault.reported_for(inst.op));
+                    return Ok(Ran { steps: done, cpu: now, fault: Some(fault), rewritten: false });
+                }
             }
             if let Effect::Store { width, addr, value: _ } = effect {
                 changed = changed || overlaps(block, machine.value(addr)?, bytes(width)) || rewritten(bus);

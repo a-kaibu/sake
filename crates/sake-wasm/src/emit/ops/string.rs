@@ -1,28 +1,44 @@
 //! 文字列の命令 (REP つきを含む)。
 
-use sake_cpu::inst::{Rep, Seg, StrOp};
+use sake_cpu::inst::{AddrSize, Rep, Seg, StrOp};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 use wasm_encoder::{BlockType, Instruction};
 
 use crate::abi::{Code, Import};
 use crate::emit::Emit;
 
+/// 文字列命令の欄 (`Op::Str` と同じ)。
+pub(super) struct Str {
+    /// 種類。
+    pub(super) op: StrOp,
+    /// 幅。
+    pub(super) width: Width,
+    /// 繰り返し。
+    pub(super) rep: Rep,
+    /// 読む側のセグメント。
+    pub(super) seg: Seg,
+    /// 番地の幅。
+    pub(super) addr: AddrSize,
+}
+
 /// 文字列命令。繰り返しの一回が命令一つで、回ごとに実行量を確かめる。
 ///
 /// # 契約
 /// - 前: `next` は文字列命令の次の命令のアドレス @caller
-/// - 後: 文字列命令 `op` の作用を書く。繰り返しの一回が命令一つで、回ごとに実行量と書き換えを確かめ、REP で ECX が 0 なら何もしない @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 後: 文字列命令 `op` の作用を書く。繰り返しの一回が命令一つで、回ごとに実行量と書き換えを確かめ、REP で ECX (16 ビットの番地なら CX、ESI・EDI も SI・DI) が 0 なら何もしない @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-pub(super) fn string(e: &mut Emit, eip: u32, next: u32, op: StrOp, width: Width, rep: Rep, seg: Seg) {
+pub(super) fn string(e: &mut Emit, eip: u32, next: u32, inst: Str) {
+    let Str { op, width, rep, seg, addr } = inst;
     let repeated = rep != Rep::None;
     let acc = RegRef::accumulator(width);
     let (uses_esi, uses_edi) = op.pointers();
+    let (si, di, cx) = (addr.reg(Reg::Esi), addr.reg(Reg::Edi), addr.reg(Reg::Ecx));
     e.op(Instruction::Loop(BlockType::Empty));
     e.depth = e.depth.saturating_add(1);
     let again = e.depth;
     if repeated {
-        // ECX が 0 なら、何もせずに命令一つを終える。
-        e.old_reg(Reg::Ecx);
+        // ECX (CX) が 0 なら、何もせずに命令一つを終える。
+        e.old_part(cx);
         e.op(Instruction::I32Eqz);
         e.open_if();
         e.commit();
@@ -35,9 +51,9 @@ pub(super) fn string(e: &mut Emit, eip: u32, next: u32, op: StrOp, width: Width,
     e.old_flag(Flags::DF);
     e.op(Instruction::Select);
     let step = e.keep();
-    e.old_reg(Reg::Esi);
+    e.old_part(si);
     let esi = e.keep();
-    e.old_reg(Reg::Edi);
+    e.old_part(di);
     let edi = e.keep();
     e.segment(seg);
     e.get(esi);
@@ -74,13 +90,14 @@ pub(super) fn string(e: &mut Emit, eip: u32, next: u32, op: StrOp, width: Width,
             e.apply(changed.mask, changed.value);
         }
     }
-    for (used, reg, at) in [(uses_esi, Reg::Esi, esi), (uses_edi, Reg::Edi, edi)] {
+    // set_part は部分の幅へ切り詰めるので、16 ビットの番地の SI・DI は 2^16 で回り、上位の 16 ビットは残る。
+    for (used, reg, at) in [(uses_esi, si, esi), (uses_edi, di, edi)] {
         if used {
             e.get(at);
             e.get(step);
             e.op(Instruction::I32Add);
             let moved = e.keep();
-            e.set_reg(reg, moved);
+            e.set_part(reg, moved);
         }
     }
     if !repeated {
@@ -90,7 +107,7 @@ pub(super) fn string(e: &mut Emit, eip: u32, next: u32, op: StrOp, width: Width,
         return;
     }
     // 続けるか: ECX が 0 でなく、比べる命令なら ZF が rep (等しい間) か repne (違う間) に合う。
-    e.count_down();
+    e.count_down(addr);
     if let Some(zero) = op.repeat_while(rep) {
         e.next_flags();
         e.konst(Flags::ZF);

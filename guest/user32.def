@@ -46,6 +46,7 @@ GetKeyboardState@4
 MapVirtualKeyExA@12
 ToAsciiEx@24
 ToUnicode@24
+GetKeyboardType@4
 GetSystemMetrics@4
 AdjustWindowRectEx@16
 AdjustWindowRect@12

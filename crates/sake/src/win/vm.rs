@@ -1,11 +1,16 @@
-//! `VirtualAlloc` と `VirtualFree` の領域の規則。
+//! `VirtualAlloc`・`VirtualFree`・`VirtualQuery` の領域の規則と、利用者の範囲の確保の記録。
+//!
+//! 利用者の範囲に置くもの (VirtualAlloc の領域、イメージ、スタック、ヒープ、環境の写しなど) は全て
+//! ここの [`Windows::allocate`] か `reserve_region` か [`Windows::record_image`] を通り、確保の先頭・
+//! 長さ・確保の時の権限・出どころを `allocations` に記録する。`VirtualQuery` はこの記録とマッピングから
+//! 答える (sake-lint の allocations が、他の所で利用者の範囲を取らないことを確かめる)。
 //!
 //! 領域は `VirtualAlloc` が予約した範囲で、先頭は確保の粒度 (64 KiB) に、長さはページに揃う。
 //! 領域の中の各ページは、予約だけか、内容を持つ (確定した) かのどちらかである。どちらであるかは
 //! kome のマッピング (予約だけのマッピングか、実体のあるマッピングか) が唯一の記録で、ここでは
 //! 写しを持たない。
 
-use kome::{MapSource, Prot};
+use kome::{MapSource, PageSize, Prot, Resource};
 
 use super::{Env, Windows, state};
 use crate::end::{End, Unsupported, or_limit};
@@ -35,8 +40,30 @@ pub const MEM_RESET_UNDO: u32 = 0x100_0000;
 /// MEM_LARGE_PAGES
 pub const MEM_LARGE_PAGES: u32 = 0x2000_0000;
 
+/// MEM_FREE (VirtualQuery の状態)
+pub const MEM_FREE: u32 = 0x1_0000;
+/// MEM_PRIVATE (VirtualQuery の種類)
+pub const MEM_PRIVATE: u32 = 0x2_0000;
+/// MEM_IMAGE (VirtualQuery の種類)
+pub const MEM_IMAGE: u32 = 0x100_0000;
+/// PAGE_EXECUTE_WRITECOPY (イメージの確保の時の権限)
+const PAGE_EXECUTE_WRITECOPY: u32 = 0x80;
+/// 32 ビットのプロセス (大きなアドレスを使わない実行ファイル) の利用者の範囲の最後のアドレス。
+/// その上の 64 KiB は VirtualQuery が ERROR_INVALID_PARAMETER で断る (guest/vquery.golden の outside.top)。
+const USER_LIMIT: u32 = 0x7FFE_FFFF;
+/// 64 ビットの Windows (WOW64) が大きなアドレスを使わない 32 ビットのプロセスのために予約する上の半分の
+/// 確保の先頭。VirtualQuery は [`HIGH_FIRST`] から [`HIGH_END`] の前までを、この先頭の予約だけの確保
+/// (確保の時の権限 PAGE_READONLY、MEM_PRIVATE) と答える (guest/vquery.golden の outside.kernel)。
+const HIGH_RESERVE: u32 = 0x7FFF_0000;
+/// 上の半分の予約の終わり (含まない)。ここからは ERROR_INVALID_PARAMETER (guest/vquery.golden の outside.last)。
+const HIGH_END: u32 = 0xFFFF_0000;
+/// 上の半分の予約のうち、VirtualQuery が答える最初のアドレス (予約の最初のページは
+/// ERROR_INVALID_PARAMETER。guest/vquery.golden の outside.top と outside.top_second_page)。
+const HIGH_FIRST: u32 = 0x7FFF_1000;
+
 const API_ALLOC: &str = "VirtualAlloc";
 const API_FREE: &str = "VirtualFree";
+const API_QUERY: &str = "VirtualQuery";
 
 /// ページの保護の指定 (`PAGE_*`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +81,36 @@ pub enum PageProtect {
 }
 
 impl PageProtect {
+    /// 五つの指定。
+    const ALL: [PageProtect; 5] = [PageProtect::NoAccess, PageProtect::ReadOnly, PageProtect::ReadWrite, PageProtect::ExecuteRead, PageProtect::ExecuteReadWrite];
+
+    /// `PAGE_*` の値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `PAGE_*` の値 ([`protect`] の逆) @test(every_protect_value_has_one_meaning)
+    #[must_use]
+    pub const fn value(self) -> u32 {
+        match self {
+            PageProtect::NoAccess => 0x01,
+            PageProtect::ReadOnly => 0x02,
+            PageProtect::ReadWrite => 0x04,
+            PageProtect::ExecuteRead => 0x20,
+            PageProtect::ExecuteReadWrite => 0x40,
+        }
+    }
+
+    /// kome の権限から。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 五つの指定のどれの権限でもなければ `None`
+    /// - 後: 権限が `prot` の指定 ([`PageProtect::prot`] の逆) @test(every_protect_value_has_one_meaning)
+    #[must_use]
+    pub fn from_prot(prot: Prot) -> Option<PageProtect> {
+        PageProtect::ALL.into_iter().find(|candidate| candidate.prot() == prot)
+    }
+
     /// kome の権限。
     ///
     /// # 契約
@@ -114,6 +171,111 @@ pub enum AllocKind {
     Commit,
     /// 予約して確定する。
     ReserveCommit,
+}
+
+/// 利用者の範囲の確保の出どころ。`VirtualQuery` が Windows と同じ形で答えられるか、`VirtualFree` が
+/// 外してよいかを決める。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    /// `VirtualAlloc` の領域。
+    Virtual,
+    /// 実行ファイルか DLL のイメージ。
+    Image,
+    /// スレッドのスタック。
+    Stack,
+    /// ヒープの区画。
+    Heap,
+    /// `GetEnvironmentStringsA` の写し。
+    Environment,
+    /// スレッドの TLS の区画。
+    ThreadTls,
+    /// COM の物の区画。
+    Com,
+    /// DIB セクションの画素。
+    DibBits,
+    /// DirectDraw の面の画素。
+    Surface,
+}
+
+impl Origin {
+    /// `VirtualQuery` の答える種類 (`Type`)。Windows で形の違う確保 (Windows はヒープから取るか、
+    /// 区画を共有の写しにする) は、扱わない場合の名前。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: Windows と形の違う確保なら、扱わない場合の名前
+    /// - 後: VirtualAlloc とスタックは MEM_PRIVATE、イメージは MEM_IMAGE @test(sake::vquery vquery::the_default_host_matches_windows)
+    const fn query_type(self) -> Shape {
+        match self {
+            Origin::Virtual | Origin::Stack => Shape::Same(MEM_PRIVATE),
+            Origin::Image => Shape::Same(MEM_IMAGE),
+            Origin::Heap => Shape::Unsupported("ヒープの区画の中のアドレス"),
+            Origin::Environment => Shape::Unsupported("環境の写しの中のアドレス"),
+            Origin::ThreadTls => Shape::Unsupported("スレッドの TLS の区画の中のアドレス"),
+            Origin::Com => Shape::Unsupported("COM の物の区画の中のアドレス"),
+            Origin::DibBits => Shape::Unsupported("DIB セクションの画素の中のアドレス"),
+            Origin::Surface => Shape::Unsupported("DirectDraw の面の画素の中のアドレス"),
+        }
+    }
+}
+
+/// 確保を `VirtualQuery` が Windows と同じ形で答えられるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
+    /// 同じ形。種類 (`Type`) の値。
+    Same(u32),
+    /// Windows と形が違う。扱わない場合の名前。
+    Unsupported(&'static str),
+}
+
+/// 利用者の範囲の一つの確保。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Allocation {
+    /// 長さ (ページの倍数)。
+    len: u32,
+    /// 確保の時の権限 (`PAGE_*` の値、VirtualQuery の `AllocationProtect`)。
+    protect: u32,
+    /// 出どころ。
+    origin: Origin,
+}
+
+/// `VirtualQuery` の答え (`MEMORY_BASIC_INFORMATION`)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BasicInfo {
+    /// 問うたアドレスのページ。
+    pub base: u32,
+    /// 確保の先頭。空きなら 0。
+    pub allocation: u32,
+    /// 確保の時の権限。空きなら 0。
+    pub allocation_protect: u32,
+    /// `base` から続く、状態と権限が同じページの長さ。
+    pub size: u32,
+    /// MEM_COMMIT・MEM_RESERVE・MEM_FREE。
+    pub state: u32,
+    /// 今の権限。予約だけなら 0、空きなら PAGE_NOACCESS。
+    pub protect: u32,
+    /// MEM_PRIVATE・MEM_IMAGE。空きなら 0。
+    pub kind: u32,
+}
+
+impl BasicInfo {
+    /// 構造体の大きさ。
+    pub const LEN: u32 = 28;
+
+    /// ゲストへ書くバイト列。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 七つの 32 ビットの欄をこの順にリトルエンディアンで並べた 28 バイト @test(sake::vquery vquery::the_default_host_matches_windows)
+    #[must_use]
+    pub fn bytes(self) -> [u8; 28] {
+        let fields = [self.base, self.allocation, self.allocation_protect, self.size, self.state, self.protect, self.kind];
+        let mut out = [0u8; 28];
+        for (chunk, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(fields) {
+            *chunk = value.to_le_bytes();
+        }
+        out
+    }
 }
 
 /// 確保の種類の解釈。
@@ -183,15 +345,181 @@ impl Pages {
 }
 
 impl Windows {
-    /// `addr` を含む領域の先頭と長さ。
+    /// `addr` を含む確保の先頭と確保。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: どの領域にも入らなければ `None`
-    /// - 後: `addr` を含む領域の先頭と長さ
-    fn region_of(&self, addr: u32) -> Option<(u32, u32)> {
-        let (&base, &len) = self.regions.range(..=addr).next_back()?;
-        (addr.wrapping_sub(base) < len).then_some((base, len))
+    /// - 拒む: どの確保にも入らなければ `None`
+    /// - 後: `addr` を含む確保の先頭と確保
+    fn allocation_of(&self, addr: u32) -> Option<(u32, Allocation)> {
+        let (&base, &allocation) = self.allocations.range(..=addr).next_back()?;
+        (addr.wrapping_sub(base) < allocation.len).then_some((base, allocation))
+    }
+
+    /// `addr` を含む `VirtualAlloc` の領域の先頭と長さ。他の出どころの確保は扱わない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: VirtualAlloc の領域でない確保の中なら `End`
+    /// - 後: `addr` を含む VirtualAlloc の領域の先頭と長さ。どの確保にも入らなければ `None`
+    fn region_of(&self, api: &'static str, addr: u32) -> Result<Option<(u32, u32)>, End> {
+        match self.allocation_of(addr) {
+            None => Ok(None),
+            Some((base, Allocation { len, protect: _, origin: Origin::Virtual })) => Ok(Some((base, len))),
+            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface, .. })) => {
+                Err(End::Unsupported(Unsupported::Api { api, case: "VirtualAlloc で取っていない確保の中のアドレス" }))
+            }
+        }
+    }
+
+    /// 利用者の領域のうち、`len` バイトが入る最も低い空きを探す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
+    /// - 後: 利用者の範囲で `len` バイトが入る、確保の粒度に揃った最も低い空き。無ければ `None`
+    /// - 失敗: 何も変えない
+    fn find_user(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
+        let within = Va::new(USER_FIRST).range(u64::from(USER_LAST - USER_FIRST) + 1).ok_or(state("利用者の範囲"))?;
+        let granule = PageSize::new(u64::from(GRANULE)).ok_or(state("確保の粒度"))?;
+        let found = env.kernel.find_free(self.process, u64::from(len), granule, within)?;
+        found.map(|addr| Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))).transpose()
+    }
+
+
+    /// 利用者の範囲に `len` バイト (ページの倍数) の読み書きできる確保を取り、`origin` として記録する。
+    ///
+    /// # 契約
+    /// - 前: `len` はページの倍数 @caller
+    /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
+    /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 変える: env, self.allocations
+    /// - 失敗: 変えうる env — 確定の途中で止まる
+    pub(super) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+        let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
+        if let Err(resource) = env.commit(self.process, base, len, Prot::READ_WRITE)? {
+            return Ok(Err(resource));
+        }
+        self.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
+        Ok(Ok(base))
+    }
+
+    /// [`Windows::allocate`] で取った確保を外し、記録を消す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 記録の無い先頭、または外せなければ `End`
+    /// - 後: 記録を消し、プロセスが生きていればマッピングを外す
+    /// - 変える: env, self.allocations
+    /// - 失敗: 変えうる env, self.allocations — 記録を消した後で外せずに止まる
+    pub(super) fn release(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
+        let allocation = self.allocations.remove(&base.get()).ok_or(state("記録の無い確保を外す"))?;
+        self.unmap(env, base, allocation.len)
+    }
+
+    /// 置いたイメージを確保として記録する (確保の時の権限は PAGE_EXECUTE_WRITECOPY)。
+    ///
+    /// # 契約
+    /// - 前: `base` から `len` バイトに `load::place` がイメージを置いた @caller
+    /// - 拒む: 長さ 0 なら `End`
+    /// - 後: イメージを確保として記録する @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 変える: self.allocations
+    /// - 失敗: 何も変えない
+    pub(super) fn record_image(&mut self, base: Va, len: u32) -> Result<(), End> {
+        let len = align_up(len, PAGE).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
+        self.allocations.insert(base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
+        Ok(())
+    }
+
+    /// `VirtualQuery`。`addr` のページから、状態と権限が同じページの並びを答える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: Windows と形の違う確保 (ヒープなど)、イメージの書き込めるページ、sake の境界の入口や
+    ///   システムの範囲、または並びを読めなければ `End`
+    /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
+    ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::vquery vquery::any_working_host_matches_windows)
+    pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
+        let unsupported = |case| End::Unsupported(Unsupported::Api { api: API_QUERY, case });
+        let page = align_down(addr, PAGE);
+        if (HIGH_FIRST..HIGH_END).contains(&addr) {
+            let protect = PageProtect::ReadOnly.value();
+            return Ok(Ok(BasicInfo { base: page, allocation: HIGH_RESERVE, allocation_protect: protect, size: HIGH_END.wrapping_sub(page), state: MEM_RESERVE, protect: 0, kind: MEM_PRIVATE }));
+        }
+        if addr > USER_LIMIT {
+            return Ok(Err(WinError::INVALID_PARAMETER));
+        }
+        let Some((allocation_base, allocation)) = self.allocation_of(addr) else {
+            // sake は 64 KiB より下を予約で塞ぐ。Windows ではそこも空きで、空きは上の最初の確保まで続く
+            // (guest/vquery.golden の free.zero)。
+            let next = env.kernel.next_mapping(self.process, Va::new(page.max(USER_FIRST)).kome())?;
+            let end = match next {
+                Some(mapping) => {
+                    let start = u32::try_from(mapping.range().start().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
+                    if start <= page {
+                        return Err(unsupported("sake の境界の入口やシステムの範囲のアドレス"));
+                    }
+                    start.min(USER_LIMIT.wrapping_add(1))
+                }
+                None => USER_LIMIT.wrapping_add(1),
+            };
+            return Ok(Ok(free(page, end)));
+        };
+        let kind = match allocation.origin.query_type() {
+            Shape::Same(kind) => kind,
+            Shape::Unsupported(case) => return Err(unsupported(case)),
+        };
+        let end = allocation_base.checked_add(allocation.len).ok_or(state("確保の終わり"))?;
+        let (state_of, size) = self.same_run(env, Pages { first: page, end })?;
+        let (mem_state, protect) = match state_of {
+            None => (MEM_RESERVE, 0),
+            Some(prot) => {
+                if allocation.origin == Origin::Image && prot.allows(kome::Access::Write) {
+                    // Windows は書き込める節を、書くまで PAGE_WRITECOPY と答える。sake はページごとの書き込みを覚えない。
+                    return Err(unsupported("イメージの書き込めるページ"));
+                }
+                (MEM_COMMIT, PageProtect::from_prot(prot).ok_or(state("PAGE_* に無い権限"))?.value())
+            }
+        };
+        Ok(Ok(BasicInfo { base: page, allocation: allocation_base, allocation_protect: allocation.protect, size, state: mem_state, protect, kind }))
+    }
+
+    /// `pages` の先頭から、状態 (確定・予約) と権限が先頭と同じページの並び。違うページに着いたら
+    /// その先のマッピングは読まない (`VirtualQuery` は確保の終わりまで並びを集めない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 先頭か並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
+    /// - 後: 先頭のページの状態 (確定ならその権限) と、同じ状態と権限が続くバイト数 @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<Prot>, u32), End> {
+        let (head, mut at) = self.mapping_run(env, pages.first, pages.end)?;
+        while at < pages.end {
+            let (committed, next) = self.mapping_run(env, at, pages.end)?;
+            if committed != head {
+                break;
+            }
+            at = next;
+        }
+        Ok((head, at.wrapping_sub(pages.first)))
+    }
+
+    /// `at` のマッピングの状態と、その終わり (`end` で切る)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
+    /// - 後: 確定していればその権限 (予約だけなら `None`) と、マッピングの終わりと `end` の小さい方
+    /// - 失敗: 何も変えない
+    fn mapping_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Prot>, u32), End> {
+        let mapping = env.kernel.mapping_at(self.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
+        let committed = match mapping.source() {
+            MapSource::Reserved => None,
+            MapSource::Backing { .. } => Some(mapping.prot()),
+        };
+        let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
+        Ok((committed, last.saturating_add(1).min(end)))
     }
 
     /// `pages` の中の、確定したページと予約だけのページの並び。
@@ -280,8 +608,8 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 扱わない種類か権限か範囲なら `End`
     /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.regions
-    /// - 失敗: 変えうる env, self.regions — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+    /// - 変える: env, self.allocations
+    /// - 失敗: 変えうる env, self.allocations — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     pub fn virtual_alloc(
         &mut self,
         env: &mut Env<'_>,
@@ -296,8 +624,8 @@ impl Windows {
             Kind::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
             Kind::Unsupported(case) => return Err(unsupported(case)),
         };
-        let prot = match protect(protect_value) {
-            Protect::Valid(prot) => prot.prot(),
+        let page_protect = match protect(protect_value) {
+            Protect::Valid(page_protect) => page_protect,
             Protect::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
             Protect::Unsupported(case) => return Err(unsupported(case)),
         };
@@ -306,15 +634,15 @@ impl Windows {
         }
         match (kind, addr) {
             (AllocKind::Commit, 0) | (AllocKind::Reserve | AllocKind::ReserveCommit, _) => {
-                self.reserve_region(env, addr, size, prot, kind != AllocKind::Reserve)
+                self.reserve_region(env, addr, size, page_protect, kind != AllocKind::Reserve)
             }
             (AllocKind::Commit, _) => {
                 let Some(pages) = Pages::covering(addr, size) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
-                let Some((base, len)) = self.region_of(pages.first) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+                let Some((base, len)) = self.region_of(API_ALLOC, pages.first)? else { return Ok(Err(WinError::INVALID_ADDRESS)) };
                 if !pages.within(base, len) {
                     return Ok(Err(WinError::INVALID_ADDRESS));
                 }
-                Ok(match self.commit_pages(env, pages, prot)? {
+                Ok(match self.commit_pages(env, pages, page_protect.prot())? {
                     Ok(()) => Ok(pages.first),
                     Err(_) => Err(WinError::NOT_ENOUGH_MEMORY),
                 })
@@ -328,9 +656,9 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 利用者の範囲の外のアドレス、または予約や確定を戻せなければ `End`
     /// - 後: アドレスが 0 なら空きに、そうでなければ粒度の境から予約して覚え、`commit` なら全体を確定する。空きが無い・資源が足りなければ NOT_ENOUGH_MEMORY (予約も戻す)、重なれば INVALID_ADDRESS
-    /// - 変える: env, self.regions
-    /// - 失敗: 変えうる env, self.regions — 予約した後で止まる
-    fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, prot: Prot, commit: bool) -> Result<Result<u32, WinError>, End> {
+    /// - 変える: env, self.allocations
+    /// - 失敗: 変えうる env, self.allocations — 予約した後で止まる
+    fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, page_protect: PageProtect, commit: bool) -> Result<Result<u32, WinError>, End> {
         let (base, len) = if addr == 0 {
             let Some(len) = align_up(size, PAGE) else { return Ok(Err(WinError::NOT_ENOUGH_MEMORY)) };
             match self.find_user(env, len)? {
@@ -359,10 +687,9 @@ impl Windows {
         if env.reserve(self.process, Va::new(base), u64::from(len))?.is_err() {
             return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
         }
-        self.regions.insert(base, len);
-        if commit && self.commit_pages(env, Pages { first: base, end: base.wrapping_add(len) }, prot)?.is_err() {
-            self.regions.remove(&base);
-            self.unmap(env, Va::new(base), len)?;
+        self.allocations.insert(base, Allocation { len, protect: page_protect.value(), origin: Origin::Virtual });
+        if commit && self.commit_pages(env, Pages { first: base, end: base.wrapping_add(len) }, page_protect.prot())?.is_err() {
+            self.release(env, Va::new(base))?;
             return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
         }
         Ok(Ok(base))
@@ -374,21 +701,27 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 領域の途中からの長さ 0 の MEM_DECOMMIT、または外せなければ `End`
     /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.regions
-    /// - 失敗: 変えうる env, self.regions — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+    /// - 変える: env, self.allocations
+    /// - 失敗: 変えうる env, self.allocations — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: u32, size: u32, kind: u32) -> Result<Result<(), WinError>, End> {
         match kind {
             MEM_RELEASE => {
                 if size != 0 {
                     return Ok(Err(WinError::INVALID_PARAMETER));
                 }
-                let Some(len) = self.regions.get(&addr).copied() else { return Ok(Err(WinError::INVALID_ADDRESS)) };
-                self.regions.remove(&addr);
-                self.unmap(env, Va::new(addr), len)?;
-                Ok(Ok(()))
+                match self.allocations.get(&addr) {
+                    None => Ok(Err(WinError::INVALID_ADDRESS)),
+                    Some(Allocation { origin: Origin::Virtual, .. }) => {
+                        self.release(env, Va::new(addr))?;
+                        Ok(Ok(()))
+                    }
+                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface, .. }) => {
+                        Err(End::Unsupported(Unsupported::Api { api: API_FREE, case: "VirtualAlloc で取っていない確保の解放" }))
+                    }
+                }
             }
             MEM_DECOMMIT => {
-                let Some((base, len)) = self.region_of(addr) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+                let Some((base, len)) = self.region_of(API_FREE, addr)? else { return Ok(Err(WinError::INVALID_ADDRESS)) };
                 let pages = if size == 0 {
                     if addr != base {
                         return Err(End::Unsupported(Unsupported::Api {
@@ -413,6 +746,15 @@ impl Windows {
             _ => Ok(Err(WinError::INVALID_PARAMETER)),
         }
     }
+}
+
+/// `page` から `end` までの空き。
+///
+/// # 契約
+/// - 前: `page < end` @caller
+/// - 後: MEM_FREE、PAGE_NOACCESS、確保の無い答え
+const fn free(page: u32, end: u32) -> BasicInfo {
+    BasicInfo { base: page, allocation: 0, allocation_protect: 0, size: end.wrapping_sub(page), state: MEM_FREE, protect: PageProtect::NoAccess.value(), kind: 0 }
 }
 
 #[cfg(test)]

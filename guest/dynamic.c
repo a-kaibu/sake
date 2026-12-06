@@ -8,6 +8,8 @@
  *   返し、GetProcAddress は import で結んだ関数と同じアドレスを返す。msvcrt.dll に無い名前は
  *   ERROR_PROC_NOT_FOUND。放しても読み込んだまま。
  * - 無い DLL の読み込みと、読み込んでいないハンドルの FreeLibrary は ERROR_MOD_NOT_FOUND。
+ * - 実行ファイル自身の export (関数、データ、kernel32 への転送): 名前と序数で引ける。無い名前と範囲の外の
+ *   序数は ERROR_PROC_NOT_FOUND。ハンドルの NULL も実行ファイルとして引く。
  *
  * ハンドルとアドレスは実行のたびに変わるので、NULL かどうかと等しいかどうかを書く。各行の前に最後の
  * エラーを 1234 にし、関数の結果と最後のエラーを書く。
@@ -86,6 +88,39 @@ static void imported(void) {
     result("msvcrt.handle.after", GetModuleHandleA("msvcrt.dll") == crt);
 }
 
+/* 実行ファイルが出す関数とデータ (build.rs が kernel32 への転送 dynamic_forward も足す)。 */
+__declspec(dllexport) DWORD dynamic_exported(void) {
+    return 7;
+}
+__declspec(dllexport) DWORD dynamic_data = 0x1234;
+
+static void own_exports(void) {
+    HANDLE self = GetModuleHandleA(NULL);
+    void *function = GetProcAddress(self, "dynamic_exported");
+    void *data = GetProcAddress(self, "dynamic_data");
+    DWORD ordinal;
+    SetLastError(MARK);
+    result("exe.function", function == (void *)dynamic_exported);
+    result("exe.data", data == (void *)&dynamic_data);
+    result("exe.forward", GetProcAddress(self, "dynamic_forward") == (void *)GetLastError);
+    for (ordinal = 1; ordinal <= 3; ordinal++) {
+        void *found;
+        SetLastError(MARK);
+        found = GetProcAddress(self, (LPCSTR)ordinal);
+        put("exe.ordinal.");
+        put_hex(ordinal);
+        result("", (found == function ? 1u : 0u) | (found == data ? 2u : 0u) | (found == (void *)GetLastError ? 4u : 0u));
+    }
+    SetLastError(MARK);
+    result("exe.missing", GetProcAddress(self, "sake_no_such_function") != NULL);
+    SetLastError(MARK);
+    result("exe.ordinal.outside", GetProcAddress(self, (LPCSTR)99) != NULL);
+    SetLastError(MARK);
+    result("exe.null", GetProcAddress(NULL, "dynamic_exported") == function);
+    SetLastError(MARK);
+    result("exe.null.missing", GetProcAddress(NULL, "sake_no_such_function") != NULL);
+}
+
 static void missing(void) {
     SetLastError(MARK);
     result("missing.load", LoadLibraryA("sake_no_such_library.dll") != NULL);
@@ -99,6 +134,7 @@ void entry(void) {
     not_imported();
     imported();
     missing();
+    own_exports();
     put("dynamic: exit\r\n");
     ExitProcess(42);
 }

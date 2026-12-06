@@ -1,4 +1,5 @@
 //! 環境変数 (kernel32 の `GetEnvironmentVariableA`・`SetEnvironmentVariableA`・`GetEnvironmentStringsA`・
+//! `GetEnvironmentStrings`・
 //! `FreeEnvironmentStringsA`)。
 //!
 //! 環境はプロセスが持つ「名前=値」の並びで、初めは空。名前は大文字と小文字を区別せずに比べ、並びは
@@ -15,10 +16,12 @@ use crate::end::End;
 use crate::guest::{Va, align_up};
 
 /// 環境変数の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!("kernel32", "GetEnvironmentVariableA", get_environment_variable_a, 3),
     api!("kernel32", "SetEnvironmentVariableA", set_environment_variable_a, 2),
     api!("kernel32", "GetEnvironmentStringsA", get_environment_strings_a, 0),
+    // kernel32 は接尾辞の無い名前も ANSI の写しとして出す (guest/environ.golden の plain.*)。
+    api!("kernel32", "GetEnvironmentStrings", get_environment_strings_a, 0),
     api!("kernel32", "FreeEnvironmentStringsA", free_environment_strings_a, 1),
 ];
 
@@ -139,12 +142,9 @@ fn get_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, at: At, []: [
     }
     block.push(0);
     let len = u32::try_from(block.len()).ok().and_then(|len| align_up(len, GRANULE)).ok_or(state("環境の長さ"))?;
-    let Some(base) = win.find_user(env, len)? else {
+    let Ok(base) = win.allocate(env, len, super::vm::Origin::Environment)? else {
         return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0);
     };
-    if env.commit(win.process, base, len, kome::Prot::READ_WRITE)?.is_err() {
-        return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0);
-    }
     env.mem(win.process, |mem| mem.write(base, &block))?.map_err(|_| state("環境の写しを書けない"))?;
     win.environment.blocks.insert(base.get(), len);
     Ok(Reply::Return(base.get()))
@@ -157,9 +157,9 @@ fn get_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, at: At, []: [
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
 fn free_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, _: At, [block]: [u32; 1]) -> Result<Reply, End> {
-    let Some(len) = win.environment.blocks.remove(&block) else {
+    let Some(_) = win.environment.blocks.remove(&block) else {
         return Err(unsupported("FreeEnvironmentStringsA", "GetEnvironmentStringsA の返していない指し先"));
     };
-    win.unmap(env, Va::new(block), len)?;
+    win.release(env, Va::new(block))?;
     Ok(Reply::Return(TRUE))
 }

@@ -25,7 +25,7 @@ use crate::head::Head;
 
 use std::collections::BTreeMap;
 
-use sake_cpu::inst::{Inst, MemRef, Seg};
+use sake_cpu::inst::{AddrSize, Inst, MemRef, Seg};
 use sake_cpu::{Flags, Part, Reg, RegRef, Width};
 use wasm_encoder::{
     BlockType, Instruction,
@@ -444,7 +444,7 @@ impl Emit {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `mem` の実効アドレス (セグメントの基底を足す前。`next` なら命令の後のレジスタで) を積む命令を足す
+    /// - 後: `mem` の実効アドレス (セグメントの基底を足す前、番地の幅で回す。`next` なら命令の後のレジスタで) を積む命令を足す
     /// - 変える: self.code
     fn offset(&mut self, mem: MemRef, next: bool) {
         self.konst(mem.disp);
@@ -457,6 +457,23 @@ impl Emit {
             self.konst(u32::from(scale & 3));
             self.op(Instruction::I32Shl);
             self.op(Instruction::I32Add);
+        }
+        self.wrap(mem.addr);
+    }
+
+    /// 積んだ番地を番地の幅で回す。32 ビットなら何も足さない。
+    ///
+    /// # 契約
+    /// - 前: スタックの上に番地がある @caller
+    /// - 後: 16 ビットの番地なら 0xFFFF との論理積を足し、32 ビットなら何も足さない
+    /// - 変える: self.code
+    fn wrap(&mut self, addr: AddrSize) {
+        match addr {
+            AddrSize::A32 => {}
+            AddrSize::A16 => {
+                self.konst(addr.mask());
+                self.op(Instruction::I32And);
+            }
         }
     }
 

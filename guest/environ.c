@@ -1,12 +1,13 @@
 /*
  * 環境変数の縦断シナリオ (kernel32 の GetEnvironmentVariableA・SetEnvironmentVariableA・
- * GetEnvironmentStringsA・FreeEnvironmentStringsA):
+ * GetEnvironmentStringsA・GetEnvironmentStrings・FreeEnvironmentStringsA):
  *
  * - 書いた値を読める。名前は大文字と小文字を区別せず、書き直しても最初の綴りが残る。
  * - 読む: 収まれば長さ、収まらなければ 0 を含めた要る大きさ (何も書かない)。無ければ 0 と
  *   ERROR_ENVVAR_NOT_FOUND。空の値は 0。
  * - 書く: 値の NULL は消す。空の名前と = を含む名前は ERROR_INVALID_PARAMETER。
  * - GetEnvironmentStringsA の写しは「名前=値」を 0 で区切り、もう一つの 0 で終わる。
+ * - GetEnvironmentStrings (接尾辞の無い名前) も同じ中身の別の写しを返し、FreeEnvironmentStringsA で返せる。
  *
  * 実機の環境には他の変数 (CI の SAKE_LLVM_BIN など) があるので、SAKEGUEST_ で始まる変数だけを書く。
  */
@@ -59,6 +60,29 @@ static void block_lines(void) {
     line("block.free", (DWORD)FreeEnvironmentStringsA(block));
 }
 
+/* 写しの全体の長さ (最後の 0 を含む)。 */
+static DWORD block_length(const char *block) {
+    const char *p = block;
+    while (*p != 0) {
+        p += length(p) + 1;
+    }
+    return (DWORD)(p - block) + 1;
+}
+
+/* GetEnvironmentStrings と GetEnvironmentStringsA の写しを比べる。 */
+static void plain_lines(void) {
+    char *plain = GetEnvironmentStrings();
+    char *ansi = GetEnvironmentStringsA();
+    DWORD len = block_length(plain), i, same_bytes = len == block_length(ansi);
+    for (i = 0; same_bytes && i < len; i++) {
+        same_bytes = plain[i] == ansi[i];
+    }
+    line("plain.same", same_bytes);
+    line("plain.distinct", plain != ansi);
+    line("plain.free", (DWORD)FreeEnvironmentStringsA(plain));
+    line("plain.free.ansi", (DWORD)FreeEnvironmentStringsA(ansi));
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("environ: start\r\n");
@@ -98,6 +122,7 @@ void entry(void) {
     line("z.set", (DWORD)SetEnvironmentVariableA("SAKEGUEST_Z", "z"));
     line("a.set", (DWORD)SetEnvironmentVariableA("SAKEGUEST_A", "a"));
     block_lines();
+    plain_lines();
 
     line("delete.ok", (DWORD)SetEnvironmentVariableA("SAKEGUEST_Z", NULL));
     SetLastError(0);

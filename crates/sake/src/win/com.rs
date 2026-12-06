@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use kome::{Prot, Resource};
+use kome::Resource;
 
 use super::api::Api;
 use super::{Env, GateTarget, Windows, state};
@@ -87,8 +87,8 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 大きさがあふれる、確保の粒度より大きい、または区画の終わりを表せなければ `End`。空きが無い・確定できなければ `Ok(Err(資源))`
     /// - 後: 今の領域に収まればそこから、収まらなければ新しい粒度の領域を確定してその先頭から、16 の倍数に切り上げた `len` バイトの番地
-    /// - 変える: env, self.com
-    /// - 失敗: 変えうる env — 新しい領域を確定した後で止まる (領域は使われずに残る)
+    /// - 変える: env, self.com, self.allocations
+    /// - 失敗: 変えうる env, self.allocations — 新しい領域を確定した後で止まる (領域は使われずに残る)
     fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
         let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
         if let Some((next, end)) = self.com.cursor
@@ -100,10 +100,10 @@ impl Windows {
         if len > GRANULE {
             return Err(state("COM の区画が確保の粒度より大きい"));
         }
-        let Some(base) = self.find_user(env, GRANULE)? else { return Ok(Err(Resource::Mappings)) };
-        if let Err(resource) = env.commit(self.process, base, GRANULE, Prot::READ_WRITE)? {
-            return Ok(Err(resource));
-        }
+        let base = match self.allocate(env, GRANULE, super::vm::Origin::Com)? {
+            Ok(base) => base,
+            Err(resource) => return Ok(Err(resource)),
+        };
         let end = base.get().checked_add(GRANULE).ok_or(state("COM の領域の終わり"))?;
         self.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
         Ok(Ok(base.get()))

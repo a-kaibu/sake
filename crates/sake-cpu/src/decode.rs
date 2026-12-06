@@ -1,6 +1,6 @@
 //! 命令の解読: バイト列から [`Inst`] を作る。メモリも CPU の状態も読まない。
 
-use crate::inst::{Alu, Atomicity, BitOp, Inst, MemRef, Op, Place, Rep, Seg};
+use crate::inst::{AddrSize, Alu, Atomicity, BitOp, Inst, MemRef, Op, Place, Rep, Seg};
 use crate::state::{Reg, RegRef, Width};
 
 mod one_byte;
@@ -154,19 +154,24 @@ impl Rm {
     }
 }
 
-/// ModRM (と SIB、変位) を読む。reg の欄の 3 ビットと、r/m の側を返す。
+/// ModRM (と SIB、変位) を読む。reg の欄の 3 ビットと、r/m の側を返す。番地の幅が 16 ビット (0x67) なら
+/// 16 ビットの形 ([`modrm16`]) で読む。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: ModRM・SIB・変位を読めなければ `u8` と同じ誤り
-/// - 後: reg の欄の 3 ビットと、r/m の側 (レジスタの番号か、セグメント `seg` のメモリの番地の式) を返し、読んだ分だけ進める
+/// - 後: reg の欄の 3 ビットと、r/m の側 (レジスタの番号か、接頭辞のセグメントと番地の幅のメモリの番地の式) を返し、読んだ分だけ進める
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
-fn modrm(cur: &mut Cursor<'_>, seg: Seg) -> Result<(u8, Rm), DecodeError> {
+fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<(u8, Rm), DecodeError> {
+    let seg = prefixes.seg;
     let byte = cur.u8()?;
     let (mode, reg, rm) = (byte >> 6, (byte >> 3) & 7, byte & 7);
     if mode == 3 {
         return Ok((reg, Rm::Reg(rm)));
+    }
+    if prefixes.addr == AddrSize::A16 {
+        return Ok((reg, Rm::Mem(modrm16(cur, seg, mode, rm)?)));
     }
     let (base, index) = if rm == 4 {
         let sib = cur.u8()?;
@@ -185,7 +190,38 @@ fn modrm(cur: &mut Cursor<'_>, seg: Seg) -> Result<(u8, Rm), DecodeError> {
         1 => cur.i8()?,
         _ => cur.u32()?,
     };
-    Ok((reg, Rm::Mem(MemRef { seg, base, index, disp })))
+    Ok((reg, Rm::Mem(MemRef { seg, base, index, disp, addr: AddrSize::A32 })))
+}
+
+/// 16 ビットの番地の ModRM のメモリの形 (SIB は無い): r/m 0 から 7 は BX+SI・BX+DI・BP+SI・BP+DI・SI・DI・
+/// BP・BX、mode 0 の r/m 6 は 16 ビットの変位だけ。mode 1 は 8 ビットの変位を符号拡張し、mode 2 は 16 ビット
+/// の変位を足す。和は実行のときに 2^16 で回す。
+///
+/// # 契約
+/// - 前: `mode` は 0 から 2、`rm` は 0 から 7 @caller
+/// - 拒む: 変位を読めなければ `u8` と同じ誤り
+/// - 後: r/m と mode の 16 ビットの番地の式 (基底、倍率 1 の指標、変位、16 ビットの幅) を返し、変位の分だけ進める
+/// - 変える: cur.at
+/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+fn modrm16(cur: &mut Cursor<'_>, seg: Seg, mode: u8, rm: u8) -> Result<MemRef, DecodeError> {
+    let (base, index) = match rm & 7 {
+        0 => (Some(Reg::Ebx), Some(Reg::Esi)),
+        1 => (Some(Reg::Ebx), Some(Reg::Edi)),
+        2 => (Some(Reg::Ebp), Some(Reg::Esi)),
+        3 => (Some(Reg::Ebp), Some(Reg::Edi)),
+        4 => (Some(Reg::Esi), None),
+        5 => (Some(Reg::Edi), None),
+        6 if mode == 0 => (None, None),
+        6 => (Some(Reg::Ebp), None),
+        _ => (Some(Reg::Ebx), None),
+    };
+    let disp = match mode {
+        0 if base.is_none() => u32::from(cur.u16()?),
+        0 => 0,
+        1 => cur.i8()?,
+        _ => u32::from(cur.u16()?),
+    };
+    Ok(MemRef { seg, base, index: index.map(|reg| (reg, 0)), disp, addr: AddrSize::A16 })
 }
 
 /// 命令の前に付いた接頭辞。
@@ -195,6 +231,8 @@ struct Prefixes {
     lock: bool,
     rep: Rep,
     seg: Seg,
+    /// 番地の幅 (0x67 で 16 ビット)。
+    addr: AddrSize,
 }
 
 impl Prefixes {
@@ -244,17 +282,17 @@ pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 0x67 なら `Unsupported`、接頭辞の後を読めなければ `u8` と同じ誤り
+/// - 拒む: 接頭辞の後を読めなければ `u8` と同じ誤り
 /// - 後: 接頭辞 (後に書いたものが勝つ) と、最初の接頭辞でないバイトを返し、そこまで読み進める @kani(decode_prefixes_never_panic)
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 fn read_prefixes(cur: &mut Cursor<'_>) -> Result<(Prefixes, u8), DecodeError> {
-    let mut prefixes = Prefixes { narrow: false, lock: false, rep: Rep::None, seg: Seg::Flat };
+    let mut prefixes = Prefixes { narrow: false, lock: false, rep: Rep::None, seg: Seg::Flat, addr: AddrSize::A32 };
     let opcode = loop {
         let byte = cur.u8()?;
         match byte {
             0x66 => prefixes.narrow = true,
-            0x67 => return Err(DecodeError::Unsupported),
+            0x67 => prefixes.addr = AddrSize::A16,
             0xF0 => prefixes.lock = true,
             0xF2 => prefixes.rep = Rep::Repne,
             0xF3 => prefixes.rep = Rep::Rep,

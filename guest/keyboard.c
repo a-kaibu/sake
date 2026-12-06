@@ -9,6 +9,8 @@
  * - ToAsciiEx・ToUnicode: Shift・Caps Lock・Ctrl・Ctrl と Alt の状態、文字にならないキー、離したキー、
  *   VK_OEM_102 と VK_OEM_5。
  *
+ * - GetKeyboardType: 種類 0 から 3、負の種類、大きな種類。
+ *
  * 各行の前に最後のエラーを 1234 にし、関数の値と最後のエラーを書く。
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -26,6 +28,7 @@ IMPORT UINT WINAPI MapVirtualKeyExA(UINT code, UINT type, HANDLE layout);
 IMPORT int WINAPI ToAsciiEx(UINT vk, UINT scan, const BYTE *state, WORD *out, UINT flags, HANDLE layout);
 IMPORT int WINAPI ToUnicode(UINT vk, UINT scan, const BYTE *state, WCHAR *out, int len, UINT flags);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
+IMPORT int WINAPI GetKeyboardType(int kind);
 
 #define MARK 1234u
 #define KLF_ACTIVATE 0x0001u
@@ -148,6 +151,17 @@ static void ascii(const char *name, UINT vk, UINT scan, BYTE shift, BYTE caps, B
     put("\r\n");
 }
 
+/* GetKeyboardType の種類 0 から 3 と、負の種類・大きな種類。 */
+static void kinds(void) {
+    static const char *const names[] = {"type.0", "type.1", "type.2", "type.3", "type.minus", "type.big"};
+    static const int values[] = {0, 1, 2, 3, -1, 0x10000};
+    int at;
+    for (at = 0; at < 6; at++) {
+        SetLastError(MARK);
+        result(names[at], (DWORD)GetKeyboardType(values[at]));
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("keyboard: start\r\n");
@@ -174,6 +188,7 @@ void entry(void) {
     ascii("oem102.shift", 0xE2, 0x56, 0x80, 0, 0, 0);
     ascii("oem102.ctrl", 0xE2, 0x56, 0, 0, 0x80, 0);
     ascii("oem5.ctrl", 0xDC, 0x2B, 0, 0, 0x80, 0);
+    kinds();
     put("keyboard: exit\r\n");
     ExitProcess(42);
 }

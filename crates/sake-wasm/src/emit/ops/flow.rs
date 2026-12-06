@@ -1,7 +1,7 @@
 //! スタック・フラグ・分岐・例外の命令。
 
 use sake_cpu::alu::Cond;
-use sake_cpu::inst::{FlagOp, LoopKind, Place, Seg, Target, Trap, Value};
+use sake_cpu::inst::{AddrSize, FlagOp, LoopKind, Place, Seg, Target, Trap, Value};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 use wasm_encoder::Instruction;
 
@@ -191,11 +191,12 @@ pub(super) fn sign_split(e: &mut Emit, narrow: bool) {
 /// - 前: なし
 /// - 後: XLAT の作用を書く: EBX + AL の番地のバイトを AL へ読む @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-pub(super) fn xlat(e: &mut Emit, eip: u32, seg: Seg) {
+pub(super) fn xlat(e: &mut Emit, eip: u32, seg: Seg, addr: AddrSize) {
     e.segment(seg);
     e.old_reg(Reg::Ebx);
     e.old_part(RegRef::accumulator(Width::W8));
     e.op(Instruction::I32Add);
+    e.wrap(addr);
     e.op(Instruction::I32Add);
     let addr = e.keep();
     let value = e.load(Width::W8, addr, eip);
@@ -315,15 +316,15 @@ fn target_of(e: &mut Emit, target: Target, eip: u32) -> Local {
 /// - 前: なし
 /// - 後: LOOP・LOOPE・LOOPNE・JECXZ の作用を書く: JECXZ 以外は ECX を減らし、成り立てば `target`、でなければ `next` で抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-pub(super) fn looping(e: &mut Emit, next: u32, kind: LoopKind, target: u32) {
+pub(super) fn looping(e: &mut Emit, next: u32, kind: LoopKind, target: u32, addr: AddrSize) {
     let taken = match kind {
         LoopKind::Jecxz => {
-            e.old_reg(Reg::Ecx);
+            e.old_part(addr.reg(Reg::Ecx));
             e.op(Instruction::I32Eqz);
             e.keep()
         }
         LoopKind::Loop | LoopKind::Loope | LoopKind::Loopne => {
-            e.count_down();
+            e.count_down(addr);
             match kind {
                 LoopKind::Loope => {
                     e.old_flag(Flags::ZF);

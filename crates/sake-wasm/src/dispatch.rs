@@ -23,7 +23,7 @@
 
 use std::collections::BTreeMap;
 
-use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran};
+use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, fetch_decode};
 use sake_cpu::Cpu;
 use sake_meter::{Frame, Meter, Off, Phase};
 
@@ -909,7 +909,12 @@ impl<E, M> Translator<E, M> {
             }
             match Code::from_number(called.code).ok_or(Broken::Code(called.code))? {
                 Code::Budget | Code::Next => {}
-                Code::Fault => return Ok(Ran { exit: Exit::Fault(called.fault.ok_or(Broken::NoFault)?), steps }),
+                Code::Fault => {
+                    // 参照実行器と同じく、読んで書き戻す命令の読み出しの失敗は書き込みの失敗として報せる。
+                    let fault = called.fault.ok_or(Broken::NoFault)?;
+                    let fault = fetch_decode(bus, cpu.eip).map_or(fault, |inst| fault.reported_for(inst.op));
+                    return Ok(Ran { exit: Exit::Fault(fault), steps });
+                }
                 Code::Trap => {
                     let (kind, value) = called.trap;
                     let trap = trap_from(kind, value).ok_or(Broken::Trap(kind, value))?;

@@ -22,6 +22,7 @@ sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、�
 | 引数に生の関数の型 (`for<'a> fn(..)`) を持つ欄のある構造体の、他の欄を読む | 関数を名前のある型 (`Handler`) に包む |
 | 総称の trait の上の、全ての寿命についての境界 (`for<'a> Engine<Memory<'a>>`) を通した関連型 | 寿命を持つ型をメソッドの総称へ移す (`fn call<B: Backing>`) |
 | 閉包で選ぶ繰り返し (`filter`、`min_by_key`、`take_while`) を続けたもの | `for` で数える・集める、集めてから `retain` で残す。条件を一つの閉包にまとめた `any` は通る |
+| 繰り返しの中で、`?` で抜ける呼び出しへの match の値を変数へ入れ直し、腕で `&mut` のメソッドを呼ぶ (`at = match child(..)? { .. None => registry.add(..) }`) | あるものをたどる繰り返しと、作る繰り返しに分ける (lint flux-ice) |
 | 切れ端の型紙 (`[first, tail @ ..]`、`Some([unit])`) | `split_first`、`first`・`get` で位置を読む |
 | `windows(n)` の幅を `!v.is_empty()` で確かめる | 幅を変数にして `width > 0` で比べる |
 | 組の欄 (`(i32, i32)`) を持つ型の導いた `Clone` | 写せる欄は写して作る `Clone` の実装 |

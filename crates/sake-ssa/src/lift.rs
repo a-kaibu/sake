@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 
 use sake_cpu::alu::Shift;
 use sake_cpu::exec::{Bus, Gate, fetch_decode};
-use sake_cpu::inst::{Alu, Atomicity, Count, MemRef, Op, Place, Seg, Unary, Value as Operand};
+use sake_cpu::inst::{AddrSize, Alu, Atomicity, Count, MemRef, Op, Place, Seg, Unary, Value as Operand};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use crate::build::{Builder, Shift3};
@@ -196,7 +196,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: レジスタ `regs` の値での `mem` の実効アドレス (セグメントの基底を足す前)
+    /// - 後: レジスタ `regs` の値での `mem` の実効アドレス (セグメントの基底を足す前、番地の幅で回す)
     /// - 変える: self.b
     fn offset(&mut self, regs: Regs, mem: MemRef) -> Value {
         let mut sum = self.b.c(mem.disp);
@@ -207,7 +207,20 @@ impl Exec<'_> {
             let scaled = self.b.bin_c(Bin::Shl, regs.get(index), u32::from(scale & 3));
             sum = self.b.bin(Bin::Add, sum, scaled);
         }
-        sum
+        self.wrap(sum, mem.addr)
+    }
+
+    /// 番地を番地の幅で回す。32 ビットならそのまま (式を足さない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 32 ビットの番地なら `value`、16 ビットなら `value & 0xFFFF`
+    /// - 変える: self.b
+    fn wrap(&mut self, value: Value, addr: AddrSize) -> Value {
+        match addr {
+            AddrSize::A32 => value,
+            AddrSize::A16 => self.b.bin_c(Bin::And, value, addr.mask()),
+        }
     }
 
     /// # 契約

@@ -1,7 +1,7 @@
 //! ddraw の関数の表 (`DirectDrawCreateEx`)、オブジェクトを引くことと参照の数、IDirectDraw7 の方法。
 //! 面・色表・クリッパの方法は [`super::surface`]、仮想関数の表は [`super::vtables`]。
 
-use kome::{Prot, Resource};
+use kome::Resource;
 
 use super::blit::{Format, Plane, Rect};
 use super::desc::{Caps2, Layout, PixelFormat, SurfaceDesc};
@@ -344,7 +344,7 @@ fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End>
             }
             match surface.role {
                 Role::Primary => device_mut(win, api, surface.device)?.primary = None,
-                Role::Offscreen { pixels, reserved, video: _ } => win.unmap(env, Va::new(pixels), reserved)?,
+                Role::Offscreen { pixels, reserved: _, video: _ } => win.release(env, Va::new(pixels))?,
             }
             orphan(win, api, surface.device)?;
         }
@@ -582,8 +582,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                 return Err(unsupported(API, "協調レベルを決める前のオフスクリーン面"));
             }
             let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
-            let base = win.find_user(env, reserved)?.ok_or(End::Limit(Resource::Mappings))?;
-            env.commit(win.process, base, reserved, Prot::READ_WRITE)?.map_err(End::Limit)?;
+            let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
             Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locked: None, key: None, palette: None, clipper: None }
         }
     };

@@ -17,10 +17,11 @@ use crate::guest::align_up;
 use kome::Resource;
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!("kernel32", "GetCommandLineA", get_command_line_a, 0),
     api!("kernel32", "GetModuleFileNameA", get_module_file_name_a, 3),
     api!("kernel32", "GetStartupInfoA", get_startup_info_a, 1),
+    api!("kernel32", "SetHandleCount", set_handle_count, 1),
 ];
 
 /// `STARTUPINFOA` の大きさ。
@@ -172,4 +173,16 @@ fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32
         return Ok(reply);
     }
     Ok(Reply::Return(0))
+}
+
+/// `SetHandleCount`: Win32 ではハンドルの数に上限が無く、渡した数をそのまま返す (guest/process.golden の handles)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 渡した数 (最後のエラーは変えない) @test(sake::process process::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn set_handle_count(_: &mut Windows, _: &mut Env<'_>, _: At, [count]: [u32; 1]) -> Result<Reply, End> {
+    Ok(Reply::Return(count))
 }

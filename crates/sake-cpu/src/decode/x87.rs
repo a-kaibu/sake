@@ -20,7 +20,7 @@ use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[inline(never)]
 pub(super) fn x87(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Op, DecodeError> {
-    let (reg, rm) = modrm(cur, prefixes.seg)?;
+    let (reg, rm) = modrm(cur, prefixes)?;
     Ok(Op::X87(match rm {
         Rm::Mem(mem) => memory(opcode, reg, mem, prefixes)?,
         Rm::Reg(i) => register(opcode, reg, i)?,

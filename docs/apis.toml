@@ -144,7 +144,7 @@ module = "kernel32"
 name = "CloseHandle"
 args = 1
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "スレッドが待っている mutex を閉じる"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "スレッドが待っている mutex を閉じる", "レジストリのキーのハンドル", "レジストリのキーのハンドル", "レジストリのキーのハンドル"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close"]
 
 [[api]]
@@ -158,6 +158,7 @@ unsupported = [
     "PAGE_WRITECOPY、PAGE_EXECUTE_WRITECOPY",
     "PAGE_EXECUTE",
     "利用者の範囲の外のアドレス",
+    "VirtualAlloc で取っていない確保の中のアドレス",
 ]
 verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern"]
 
@@ -166,8 +167,153 @@ module = "kernel32"
 name = "VirtualFree"
 args = 3
 contract = "MEM_RELEASE は大きさ 0 で領域の先頭を渡すと領域全体を外す (大きさが 0 でなければ ERROR_INVALID_PARAMETER、先頭でなければ ERROR_INVALID_ADDRESS)。MEM_DECOMMIT は範囲のページを予約だけに戻す (大きさ 0 で先頭なら領域全体)。他の種類は ERROR_INVALID_PARAMETER。"
-unsupported = ["領域の途中からの長さ 0 の MEM_DECOMMIT"]
-verified = ["headless.golden: free.ok"]
+unsupported = ["領域の途中からの長さ 0 の MEM_DECOMMIT", "VirtualAlloc で取っていない確保の中のアドレス", "VirtualAlloc で取っていない確保の解放"]
+verified = ["headless.golden: free.ok", "vquery.golden: virtual.decommit, virtual.release"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalAlloc"
+args = 2
+contract = "固定 (指し先そのもの、0 バイトは 1 バイト) か動かせる (8 で割って 4 余る手。手の前の語が旗、手の指す語が中身。0 バイトは捨てたブロック) ブロック。GMEM_ZEROINIT は中身を 0 に。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL。"
+unsupported = ["動かせる・0 で埋める・捨てられる・DDE の共有の印 以外の旗", "固定のブロックの捨てられる印か DDE の共有の印"]
+verified = ["globalmem.golden: moveable.alloc, moveable.handle_mod8, moveable.entry, discardable.entry, ddeshare.entry, empty.entry, fixed.alloc, fixed.mod8, fixed.zero_size, fixed.zeroinit"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalReAlloc"
+args = 3
+contract = "GMEM_MODIFY は動かせるブロックの捨てられる印だけを変える (固定のブロックは何もせず手を返す)。固定のブロックはその場で伸縮し、GMEM_MOVEABLE なら動かしてよい。動かせるブロックは 0 バイトで中身を捨て (鍵があれば最後のエラーを変えずに NULL)、捨てたブロックには新しい中身を置き、鍵が無いか GMEM_MOVEABLE なら中身を動かしてよい。GMEM_ZEROINIT は伸びた所を 0 に。"
+unsupported = ["動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗", "動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手", "固定のブロックを動かせるブロックにする MODIFY", "固定のブロックを 0 バイトにする", "動かせる印の無い 0 バイトへの伸縮"]
+verified = ["globalmem.golden: moveable.grow, moveable.grow.kept, moveable.grow.zeroed, moveable.discard_locked, moveable.discard, moveable.revive, discardable.modify_off, discardable.modify_on, fixed.modify, fixed.shrink, fixed.grow, fixed.grow_kept, fixed.grow_zeroed"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalLock"
+args = 1
+contract = "NULL は NULL。固定のブロックはその指し先、動かせるブロックは鍵を一つ足して (255 で止まる) 中身の指し先。捨てたブロックは ERROR_DISCARDED で NULL。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.lock, moveable.lock_is_entry, moveable.locked_entry, moveable.lock_again, moveable.discarded_lock, moveable.many_entry, fixed.lock, null.lock"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalUnlock"
+args = 1
+contract = "固定のブロックは TRUE。動かせるブロックは鍵が無ければ ERROR_NOT_LOCKED で FALSE、鍵を外して残れば TRUE、残らなければ最後のエラーを 0 にして FALSE。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.unlock.first, moveable.unlock.last, moveable.unlock.extra, moveable.many_unlocks, moveable.many_error, fixed.unlock"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalHandle"
+args = 1
+contract = "動かせるブロックの中身の指し先はその手、手と固定のブロックはそのもの。NULL は ERROR_INVALID_HANDLE で NULL。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.handle_of_pointer, fixed.handle, null.handle"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalSize"
+args = 1
+contract = "頼まれた大きさ (捨てたブロックは 0)。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.size, moveable.grow.size, moveable.discarded_size, fixed.size, fixed.shrink_size"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalFlags"
+args = 1
+contract = "鍵の数、捨てられる印 0x100、捨てた 0x4000、DDE の共有 0x2000。固定のブロックは 0。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.flags, moveable.locked_flags, moveable.many_flags, discardable.flags, ddeshare.flags, empty.flags, fixed.flags"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalFree"
+args = 1
+contract = "NULL は何もせず NULL。鍵があっても解放して NULL。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.free_locked, discardable.free, fixed.free, null.free"]
+
+[[api]]
+module = "kernel32"
+name = "LocalAlloc"
+args = 2
+contract = "GlobalAlloc と同じ (LMEM_DISCARDABLE は 0xF00、DDE の共有の印は無い、固定の 0 バイトは 0 バイト)。"
+unsupported = ["動かせる・0 で埋める・捨てられる・DDE の共有の印 以外の旗", "固定のブロックの捨てられる印か DDE の共有の印"]
+verified = ["globalmem.golden: local.fixed.alloc, local.fixed.mod8, local.zero.size, local.zeroinit, local.moveable.mod8, local.discardable.entry"]
+
+[[api]]
+module = "kernel32"
+name = "LocalReAlloc"
+args = 3
+contract = "GlobalReAlloc と同じ (LMEM_DISCARDABLE は 0xF00)。"
+unsupported = ["動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗", "動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手", "固定のブロックを動かせるブロックにする MODIFY", "固定のブロックを 0 バイトにする", "動かせる印の無い 0 バイトへの伸縮"]
+verified = ["globalmem.golden: local.moveable.grow, local.moveable.grow_size"]
+
+[[api]]
+module = "kernel32"
+name = "LocalLock"
+args = 1
+contract = "GlobalLock と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.lock, local.moveable.lock"]
+
+[[api]]
+module = "kernel32"
+name = "LocalUnlock"
+args = 1
+contract = "固定のブロックは ERROR_NOT_LOCKED で FALSE。動かせるブロックは GlobalUnlock と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.unlock, fixed.local_unlock, local.moveable.unlock, local.discardable.unlock"]
+
+[[api]]
+module = "kernel32"
+name = "LocalHandle"
+args = 1
+contract = "GlobalHandle と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.handle, local.moveable.handle"]
+
+[[api]]
+module = "kernel32"
+name = "LocalSize"
+args = 1
+contract = "GlobalSize と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.size, local.moveable.size"]
+
+[[api]]
+module = "kernel32"
+name = "LocalFlags"
+args = 1
+contract = "鍵の数、捨てられる印 0xF00、捨てた 0x4000 (DDE の共有の印は無い)。固定のブロックは 0。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.flags, local.moveable.flags, local.moveable.locked_flags, local.discardable.flags, discardable.local_flags, ddeshare.local_flags"]
+
+[[api]]
+module = "kernel32"
+name = "LocalFree"
+args = 1
+contract = "GlobalFree と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.free, local.moveable.free, local.discardable.free, local.null.free"]
+
+[[api]]
+module = "kernel32"
+name = "VirtualQuery"
+args = 3
+contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x7FFF1000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。"
+unsupported = [
+    "ヒープの区画の中のアドレス",
+    "環境の写しの中のアドレス",
+    "スレッドの TLS の区画の中のアドレス",
+    "COM の物の区画の中のアドレス",
+    "DIB セクションの画素の中のアドレス",
+    "DirectDraw の面の画素の中のアドレス",
+    "イメージの書き込めるページ",
+    "sake の境界の入口やシステムの範囲のアドレス",
+]
+verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size_at_least, outside.top.error, outside.kernel.allocation, outside.kernel_last.size, outside.highest.error, length.short.error, length.long.ret, buffer.null.ret, buffer.readonly.error"]
 
 [[api]]
 module = "kernel32"
@@ -182,7 +328,7 @@ module = "kernel32"
 name = "SetEvent"
 args = 1
 contract = "イベントを通知状態にして TRUE。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "レジストリのキーのハンドル"]
 verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex"]
 
 [[api]]
@@ -190,7 +336,7 @@ module = "kernel32"
 name = "WaitForSingleObject"
 args = 2
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "レジストリのキーのハンドル"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait"]
 
 [[api]]
@@ -206,7 +352,7 @@ module = "kernel32"
 name = "GetExitCodeThread"
 args = 2
 contract = "終わったスレッドは終了コードを、動いているスレッドは STILL_ACTIVE (259) を書いて TRUE。出力先へ書けなければアクセス違反の例外。スレッド以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "レジストリのキーのハンドル"]
 verified = ["headless.golden: thread.code.ok, thread.code"]
 
 [[api]]
@@ -1503,6 +1649,14 @@ verified = ["environ.golden: block.sake_count, block.order, block.spelling"]
 
 [[api]]
 module = "kernel32"
+name = "GetEnvironmentStrings"
+args = 0
+contract = "GetEnvironmentStringsA と同じ: 呼ぶたびに今の環境の写しを新しい領域に置いて返す (中身は GetEnvironmentStringsA の写しと同じバイト列)。FreeEnvironmentStringsA で返せる。"
+unsupported = []
+verified = ["environ.golden: plain.same, plain.distinct, plain.free, plain.free.ansi"]
+
+[[api]]
+module = "kernel32"
 name = "FreeEnvironmentStringsA"
 args = 1
 contract = "GetEnvironmentStringsA の返した写しを返し、TRUE。"
@@ -1581,7 +1735,7 @@ module = "kernel32"
 name = "SetFilePointer"
 args = 4
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
-unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
+unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き", "レジストリのキーのハンドル"]
 verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek"]
 
 [[api]]
@@ -1589,7 +1743,7 @@ module = "kernel32"
 name = "GetFileSize"
 args = 2
 contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。ファイルでないハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
-unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
+unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き", "レジストリのキーのハンドル"]
 verified = ["seek.golden: size.low, size.high, size.error, size.null_high"]
 
 [[api]]
@@ -1597,7 +1751,7 @@ module = "kernel32"
 name = "GetFileSizeEx"
 args = 2
 contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
+unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き", "レジストリのキーのハンドル"]
 verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex"]
 
 [[api]]
@@ -1605,7 +1759,7 @@ module = "kernel32"
 name = "GetFileType"
 args = 1
 contract = "ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
-unsupported = []
+unsupported = ["レジストリのキーのハンドル"]
 verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]
 
 [[api]]
@@ -1664,6 +1818,14 @@ contract = "親が標準のハンドルを渡して作ったプロセスの起�
 unsupported = []
 verified = ["modules.golden: startup.error, startup.cb, startup.desktop, startup.title, startup.std_handles, startup.output"]
 
+
+[[api]]
+module = "kernel32"
+name = "SetHandleCount"
+args = 1
+contract = "渡した数をそのまま返す (Win32 ではハンドルの数に上限が無い)。最後のエラーは変えない。"
+unsupported = []
+verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, handles.max"]
 [[api]]
 module = "kernel32"
 name = "CreateMutexA"
@@ -1722,6 +1884,36 @@ verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kern
 
 [[api]]
 module = "kernel32"
+name = "LoadLibraryExA"
+args = 3
+contract = "旗 0 は LoadLibraryA と同じ。LOAD_LIBRARY_AS_DATAFILE は区切りを含む名前を CreateFileA と同じく読み、無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND。"
+unsupported = [
+    "0 でない予約の引数",
+    "0・LOAD_LIBRARY_AS_DATAFILE 以外の旗",
+    "NULL の名前",
+    "260 バイトを超える名前",
+    "ASCII でない名前",
+    "パスを含む名前",
+    "実行ファイルと同じ所の DLL を後から読み込む",
+    "2^32 回重ねて読み込む",
+    "MAX_PATH を超える名前",
+    "パスの無いデータファイルの名前",
+    "在るファイルをデータファイルとして読み込む",
+    "ディレクトリをデータファイルとして読み込む",
+    "1252 で ASCII 以外の文字を含む名前",
+    "932 で読めない名前",
+    "932 の表のサロゲート",
+    "UNC とデバイスの名前空間",
+    "C: 以外のドライブ",
+    "ドライブごとの現在のディレクトリからの相対名",
+    "名前の中のコロン (ストリーム)",
+    "点または空白で終わる名前",
+    "DOS のデバイスの名前",
+]
+verified = ["loadex.golden: data.missing, data.missing_short, data.missing_dir, plain.missing, plain.kernel32"]
+
+[[api]]
+module = "kernel32"
 name = "FreeLibrary"
 args = 1
 contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは読み込んだまま TRUE。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
@@ -1732,9 +1924,9 @@ verified = ["dynamic.golden: ddraw.free.first, ddraw.free.second, ddraw.free.aga
 module = "kernel32"
 name = "GetProcAddress"
 args = 2
-contract = "ゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL は import と同じく表の関数か、呼ばれたら止まる入口 (Windows に無い名前でも NULL にならない)。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
-unsupported = ["260 バイトを超える名前", "ASCII でない名前", "実行ファイルの export", "互換層が作る DLL の序数"]
-verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing"]
+contract = "実行ファイル (NULL のハンドルも) とゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL は import と同じく表の関数か、呼ばれたら止まる入口 (Windows に無い名前でも NULL にならない)。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
+unsupported = ["260 バイトを超える名前", "ASCII でない名前", "互換層が作る DLL の序数"]
+verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing, exe.function, exe.data, exe.forward, exe.missing, exe.ordinal.outside, exe.null, exe.null.missing"]
 
 [[api]]
 module = "winmm"
@@ -1841,6 +2033,14 @@ unsupported = ["印", "長さが 0 か 256 を超える場所", "256 以上の�
 verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
 
 [[api]]
+module = "user32"
+name = "GetKeyboardType"
+args = 1
+contract = "種類 0 は 101・102 キーの機器の 4、種類 1 は副種類 0、種類 2 はファンクションキーの数 12、他の種類は 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["keyboard.golden: type.0, type.1, type.2, type.3, type.minus, type.big"]
+
+[[api]]
 module = "kernel32"
 name = "GetACP"
 args = 0
@@ -1852,9 +2052,9 @@ verified = ["acp.golden: acp, acp.max"]
 module = "kernel32"
 name = "GetLocaleInfoA"
 args = 4
-contract = "英語 (米国、0x0409) と日本語 (日本、0x0411) の、言語の番号・OEM と ANSI と Mac のコードページ・ISO の言語と国の名前・英語の言語と国の名前・言語の略称。LOCALE_USER_DEFAULT と LOCALE_SYSTEM_DEFAULT は既定の ANSI コードページの地域 (932 なら日本語)。長さ 0 は 0 を含む長さ、足りれば書いてその長さ、足りなければ文字列は場所に入るだけ書いて 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD を書いて 4 (足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER)、LOCALE_NOUSEROVERRIDE は同じ値。成功は最後のエラーを変えない。"
-unsupported = ["英語 (米国)・日本語 (日本)・既定でない地域", "測っていない種類", "数で返せない種類", "書けない場所"]
-verified = ["nls.golden: en.ilanguage, en.ilanguage.w, en.oemcp, en.oemcp.w, en.ansicp, en.ansicp.w, en.maccp, en.maccp.w, en.iso639, en.iso639.w, en.iso3166, en.iso3166.w, en.englanguage, en.englanguage.w, en.engcountry, en.engcountry.w, en.abbrevlang, en.abbrevlang.w, ja.ilanguage, ja.ilanguage.w, ja.oemcp, ja.oemcp.w, ja.ansicp, ja.ansicp.w, ja.maccp, ja.maccp.w, ja.iso639, ja.iso639.w, ja.iso3166, ja.iso3166.w, ja.englanguage, ja.englanguage.w, ja.engcountry, ja.engcountry.w, ja.abbrevlang, ja.abbrevlang.w, user.ilanguage, user.ilanguage.w, user.oemcp, user.oemcp.w, user.ansicp, user.ansicp.w, user.maccp, user.maccp.w, user.iso639, user.iso639.w, user.iso3166, user.iso3166.w, user.englanguage, user.englanguage.w, user.engcountry, user.engcountry.w, user.abbrevlang, user.abbrevlang.w, system.ilanguage, system.ilanguage.w, system.oemcp, system.oemcp.w, system.ansicp, system.ansicp.w, system.maccp, system.maccp.w, system.iso639, system.iso639.w, system.iso3166, system.iso3166.w, system.englanguage, system.englanguage.w, system.engcountry, system.engcountry.w, system.abbrevlang, system.abbrevlang.w, short.ansicp, exact.ansicp, number.ansicp, number.ansicp.len0, number.short, number.ilanguage, nooverride.ansicp"]
+contract = "英語 (米国、0x0409) と日本語 (日本、0x0411) の、言語の番号・OEM と ANSI と Mac のコードページ・ISO の言語と国の名前・英語の言語と国の名前・言語の略称。LOCALE_USER_DEFAULT と LOCALE_SYSTEM_DEFAULT は既定の ANSI コードページの地域 (932 なら日本語)。長さ 0 は 0 を含む長さ、足りれば書いてその長さ、足りなければ文字列は場所に入るだけ書いて 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD を書いて 4 (足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER)、LOCALE_NOUSEROVERRIDE は同じ値。成功は最後のエラーを変えない (英語の画面の、英語の地域の表示の名前 LOCALE_SLOCALIZEDDISPLAYNAME は 0 にする)。種類 0x0001-0x007F と 0x1001-0x101F の値は CI の実機で測った表 (無い種類は 0 と ERROR_INVALID_FLAGS)。"
+unsupported = ["英語 (米国)・日本語 (日本)・既定でない地域", "測っていない種類", "数で返せない種類", "画面の言語で変わる名前 (日本語の設定)", "無い種類の、長さだけの問い合わせか数での問い合わせ", "最後のエラーを 0 にする名前の、長さだけの問い合わせ・足りない場所・数での問い合わせ", "書けない場所"]
+verified = ["nls.golden: en.ilanguage, en.ilanguage.w, en.oemcp, en.oemcp.w, en.ansicp, en.ansicp.w, en.maccp, en.maccp.w, en.iso639, en.iso639.w, en.iso3166, en.iso3166.w, en.englanguage, en.englanguage.w, en.engcountry, en.engcountry.w, en.abbrevlang, en.abbrevlang.w, ja.ilanguage, ja.ilanguage.w, ja.oemcp, ja.oemcp.w, ja.ansicp, ja.ansicp.w, ja.maccp, ja.maccp.w, ja.iso639, ja.iso639.w, ja.iso3166, ja.iso3166.w, ja.englanguage, ja.englanguage.w, ja.engcountry, ja.engcountry.w, ja.abbrevlang, ja.abbrevlang.w, user.ilanguage, user.ilanguage.w, user.oemcp, user.oemcp.w, user.ansicp, user.ansicp.w, user.maccp, user.maccp.w, user.iso639, user.iso639.w, user.iso3166, user.iso3166.w, user.englanguage, user.englanguage.w, user.engcountry, user.engcountry.w, user.abbrevlang, user.abbrevlang.w, system.ilanguage, system.ilanguage.w, system.oemcp, system.oemcp.w, system.ansicp, system.ansicp.w, system.maccp, system.maccp.w, system.iso639, system.iso639.w, system.iso3166, system.iso3166.w, system.englanguage, system.englanguage.w, system.engcountry, system.engcountry.w, system.abbrevlang, system.abbrevlang.w, short.ansicp, exact.ansicp, number.ansicp, number.ansicp.len0, number.short, number.ilanguage, nooverride.ansicp", "lcdump.golden: en.0x00000001, en.0x00000002, en.0x00000003, en.0x00000004, en.0x00000005, en.0x00000006, en.0x00000007, en.0x00000008, en.0x00000009, en.0x0000000a, en.0x0000000b, en.0x0000000c, en.0x0000000d, en.0x0000000e, en.0x0000000f, en.0x00000010, en.0x00000011, en.0x00000012, en.0x00000013, en.0x00000014, en.0x00000015, en.0x00000016, en.0x00000017, en.0x00000018, en.0x00000019, en.0x0000001a, en.0x0000001b, en.0x0000001c, en.0x0000001d, en.0x0000001e, en.0x0000001f, en.0x00000020, en.0x00000021, en.0x00000022, en.0x00000023, en.0x00000024, en.0x00000025, en.0x00000026, en.0x00000027, en.0x00000028, en.0x00000029, en.0x0000002a, en.0x0000002b, en.0x0000002c, en.0x0000002d, en.0x0000002e, en.0x0000002f, en.0x00000030, en.0x00000031, en.0x00000032, en.0x00000033, en.0x00000034, en.0x00000035, en.0x00000036, en.0x00000037, en.0x00000038, en.0x00000039, en.0x0000003a, en.0x0000003b, en.0x0000003c, en.0x0000003d, en.0x0000003e, en.0x0000003f, en.0x00000040, en.0x00000041, en.0x00000042, en.0x00000043, en.0x00000044, en.0x00000045, en.0x00000046, en.0x00000047, en.0x00000048, en.0x00000049, en.0x0000004a, en.0x0000004b, en.0x0000004c, en.0x0000004d, en.0x0000004e, en.0x0000004f, en.0x00000050, en.0x00000051, en.0x00000052, en.0x00000053, en.0x00000054, en.0x00000055, en.0x00000056, en.0x00000057, en.0x00000058, en.0x00000059, en.0x0000005a, en.0x0000005b, en.0x0000005c, en.0x0000005d, en.0x0000005e, en.0x0000005f, en.0x00000060, en.0x00000061, en.0x00000062, en.0x00000063, en.0x00000064, en.0x00000065, en.0x00000066, en.0x00000067, en.0x00000068, en.0x00000069, en.0x0000006a, en.0x0000006b, en.0x0000006c, en.0x0000006d, en.0x0000006e, en.0x0000006f, en.0x00000070, en.0x00000071, en.0x00000072, en.0x00000073, en.0x00000074, en.0x00000075, en.0x00000076, en.0x00000077, en.0x00000078, en.0x00000079, en.0x0000007a, en.0x0000007b, en.0x0000007c, en.0x0000007d, en.0x0000007e, en.0x0000007f, en.0x00001001, en.0x00001002, en.0x00001003, en.0x00001004, en.0x00001005, en.0x00001006, en.0x00001007, en.0x00001008, en.0x00001009, en.0x0000100a, en.0x0000100b, en.0x0000100c, en.0x0000100d, en.0x0000100e, en.0x0000100f, en.0x00001010, en.0x00001011, en.0x00001012, en.0x00001013, en.0x00001014, en.0x00001015, en.0x00001016, en.0x00001017, en.0x00001018, en.0x00001019, en.0x0000101a, en.0x0000101b, en.0x0000101c, en.0x0000101d, en.0x0000101e, en.0x0000101f, ja.0x00000001, ja.0x00000002, ja.0x00000003, ja.0x00000004, ja.0x00000005, ja.0x00000006, ja.0x00000007, ja.0x00000008, ja.0x00000009, ja.0x0000000a, ja.0x0000000b, ja.0x0000000c, ja.0x0000000d, ja.0x0000000e, ja.0x0000000f, ja.0x00000010, ja.0x00000011, ja.0x00000012, ja.0x00000013, ja.0x00000014, ja.0x00000015, ja.0x00000016, ja.0x00000017, ja.0x00000018, ja.0x00000019, ja.0x0000001a, ja.0x0000001b, ja.0x0000001c, ja.0x0000001d, ja.0x0000001e, ja.0x0000001f, ja.0x00000020, ja.0x00000021, ja.0x00000022, ja.0x00000023, ja.0x00000024, ja.0x00000025, ja.0x00000026, ja.0x00000027, ja.0x00000028, ja.0x00000029, ja.0x0000002a, ja.0x0000002b, ja.0x0000002c, ja.0x0000002d, ja.0x0000002e, ja.0x0000002f, ja.0x00000030, ja.0x00000031, ja.0x00000032, ja.0x00000033, ja.0x00000034, ja.0x00000035, ja.0x00000036, ja.0x00000037, ja.0x00000038, ja.0x00000039, ja.0x0000003a, ja.0x0000003b, ja.0x0000003c, ja.0x0000003d, ja.0x0000003e, ja.0x0000003f, ja.0x00000040, ja.0x00000041, ja.0x00000042, ja.0x00000043, ja.0x00000044, ja.0x00000045, ja.0x00000046, ja.0x00000047, ja.0x00000048, ja.0x00000049, ja.0x0000004a, ja.0x0000004b, ja.0x0000004c, ja.0x0000004d, ja.0x0000004e, ja.0x0000004f, ja.0x00000050, ja.0x00000051, ja.0x00000052, ja.0x00000053, ja.0x00000054, ja.0x00000055, ja.0x00000056, ja.0x00000057, ja.0x00000058, ja.0x00000059, ja.0x0000005a, ja.0x0000005b, ja.0x0000005c, ja.0x0000005d, ja.0x0000005e, ja.0x0000005f, ja.0x00000060, ja.0x00000061, ja.0x00000062, ja.0x00000063, ja.0x00000064, ja.0x00000065, ja.0x00000066, ja.0x00000067, ja.0x00000068, ja.0x00000069, ja.0x0000006a, ja.0x0000006b, ja.0x0000006c, ja.0x0000006d, ja.0x0000006e, ja.0x0000006f, ja.0x00000070, ja.0x00000071, ja.0x00000072, ja.0x00000073, ja.0x00000074, ja.0x00000075, ja.0x00000076, ja.0x00000077, ja.0x00000078, ja.0x00000079, ja.0x0000007a, ja.0x0000007b, ja.0x0000007c, ja.0x0000007d, ja.0x0000007e, ja.0x0000007f, ja.0x00001001, ja.0x00001002, ja.0x00001003, ja.0x00001004, ja.0x00001005, ja.0x00001006, ja.0x00001007, ja.0x00001008, ja.0x00001009, ja.0x0000100a, ja.0x0000100b, ja.0x0000100c, ja.0x0000100d, ja.0x0000100e, ja.0x0000100f, ja.0x00001010, ja.0x00001011, ja.0x00001012, ja.0x00001013, ja.0x00001014, ja.0x00001015, ja.0x00001016, ja.0x00001017, ja.0x00001018, ja.0x00001019, ja.0x0000101a, ja.0x0000101b, ja.0x0000101c, ja.0x0000101d, ja.0x0000101e, ja.0x0000101f"]
 
 [[api]]
 module = "kernel32"
@@ -2182,3 +2382,123 @@ args = 0
 contract = "マウスを捕まえているウィンドウ (無ければ NULL)。"
 unsupported = []
 verified = ["capture.golden: initial, set.first, set.second, release"]
+
+[[api]]
+module = "advapi32"
+name = "RegOpenKeyExA"
+args = 5
+contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
+unsupported = ["0 でない options", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "予め決まったキーを空の名前で開く", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order"]
+
+[[api]]
+module = "advapi32"
+name = "RegCreateKeyExA"
+args = 9
+contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドル、*disposition に REG_CREATED_NEW_KEY (1) か REG_OPENED_EXISTING_KEY (2) を書いて 0。同じキーを開くたびに別のハンドル。最後のエラーは変えない。"
+unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+verified = ["registry.golden: create, create.disposition, create.again, create.again.disposition, create.again.distinct, order"]
+
+[[api]]
+module = "advapi32"
+name = "RegCloseKey"
+args = 1
+contract = "開いたキーのハンドルを閉じて 0。HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE は何もせず 0。閉じたハンドルとキーでないハンドルは ERROR_INVALID_HANDLE (6)。最後のエラーは変えない。"
+unsupported = ["HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー"]
+verified = ["registry.golden: close.again, close, close.closed"]
+
+[[api]]
+module = "advapi32"
+name = "RegQueryValueExA"
+args = 6
+contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。"
+unsupported = ["reserved", "大きさの無い受け取り先", "ASCII でない文字列の値", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
+verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value"]
+
+[[api]]
+module = "advapi32"
+name = "RegSetValueExA"
+args = 6
+contract = "値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は size バイトを UTF-16 にして持つ (0 で終わらなくてもそのまま)。最後のエラーは変えない。"
+unsupported = ["reserved", "ASCII でない文字列", "4 バイトでない REG_DWORD", "REG_SZ・REG_DWORD・REG_BINARY 以外の種類", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "読めない引数"]
+verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
+
+[[api]]
+module = "advapi32"
+name = "RegFlushKey"
+args = 1
+contract = "キーなら 0 (sake のレジストリはプロセスの中だけにある)。キーでないハンドルは ERROR_INVALID_HANDLE。最後のエラーは変えない。"
+unsupported = ["HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル"]
+verified = ["registry.golden: flush"]
+
+[[api]]
+module = "advapi32"
+name = "RegEnumKeyExA"
+args = 8
+contract = "index 番目の子のキー (大文字にした名前の順) の名前と 0 を書き、*len に名前の長さを書いて 0。名前と 0 が *len に入らなければ ERROR_MORE_DATA で何も書かない。子が尽きたら ERROR_NO_MORE_ITEMS (259)。最後のエラーは変えない。"
+unsupported = ["reserved・クラス・時刻の受け取り先", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
+verified = ["registry.golden: enum.small, enum.small.len, enum.exact, enum.exact.len, order"]
+
+[[api]]
+module = "advapi32"
+name = "RegDeleteKeyA"
+args = 2
+contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。"
+unsupported = ["空の名前", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "Windows の持つキーの値と並び"]
+verified = ["registry.golden: delete.parent, delete.inner, delete.outer, delete.gone"]
+
+[[api]]
+module = "advapi32"
+name = "RegDeleteValueA"
+args = 2
+contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。"
+unsupported = ["読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び"]
+verified = ["registry.golden: delete.value, delete.value.missing"]
+
+[[api]]
+module = "kernel32"
+name = "lstrcpyA"
+args = 2
+contract = "例外を捕まえる枠の中で一バイト読んでは書き、0 まで写して書き先を返す。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["lstr.golden: cpy.ok, cpy.empty, cpy.null_to, cpy.null_from, cpy.bad_from, cpy.readonly, cpy.edge, cpy.edge_fits, cpy.edge_from"]
+
+[[api]]
+module = "kernel32"
+name = "lstrcpynA"
+args = 3
+contract = "一バイト読んでから、0 でなく長さ (符号なし) の残りが 2 以上なら書くことを繰り返し、残りが 0 でなければ 0 を書いて書き先を返す (長さ 0 は何も読み書きしない、長さ 1 でも読み元の先頭を読む)。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["lstr.golden: cpyn.zero, cpyn.one, cpyn.short, cpyn.exact, cpyn.long, cpyn.negative, cpyn.null_to, cpyn.null_to_zero, cpyn.null_from, cpyn.null_from_one, cpyn.null_from_zero, cpyn.edge_from, cpyn.edge_from_short, cpyn.edge_from_fits, cpyn.edge, cpyn.edge_fits"]
+
+[[api]]
+module = "kernel32"
+name = "lstrlenA"
+args = 1
+contract = "終わりの 0 を含めないバイトの数 (DBCS も一バイトずつ数える)。NULL や、終わりまでに読めないアドレスがあれば 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["lstr.golden: len.ok, len.empty, len.null, len.bad, len.edge, len.dbcs"]
+
+[[api]]
+module = "kernel32"
+name = "GetThreadLocale"
+args = 0
+contract = "スレッドの地域 = 既定の地域 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["lcdump.golden: thread, thread.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetUserDefaultLCID"
+args = 0
+contract = "利用者の既定の地域 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["lcdump.golden: user, user.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemDefaultLangID"
+args = 0
+contract = "システムの既定の言語 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["lcdump.golden: system, system.error"]

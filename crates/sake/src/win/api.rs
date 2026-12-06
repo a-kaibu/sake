@@ -83,9 +83,9 @@ pub static APIS: [Api; 16] = [
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
     api!("kernel32", "CreateFileA", create_file_a, 7),
-    api!("kernel32", "CloseHandle", close_handle, 1),
     api!("kernel32", "VirtualAlloc", virtual_alloc, 4),
     api!("kernel32", "VirtualFree", virtual_free, 3),
+    api!("kernel32", "VirtualQuery", virtual_query, 3),
     api!("kernel32", "CreateEventA", create_event_a, 4),
     api!("kernel32", "SetEvent", set_event, 1),
     api!("kernel32", "WaitForSingleObject", wait_for_single_object, 2),
@@ -98,7 +98,7 @@ pub static APIS: [Api; 16] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 38] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS];
+pub static TABLES: [&[Api]; 42] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -256,8 +256,8 @@ fn exit_process(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) 
 /// - 前: なし
 /// - 拒む: 確保の途中の失敗
 /// - 後: 確保か予約した場所。できなければ最後のエラーを付けて 0
-/// - 変える: env, win.regions
-/// - 失敗: 変えうる env, win.regions — 確保の途中か、最後のエラーを書く途中で止まる
+/// - 変える: env, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 確保の途中か、最後のエラーを書く途中で止まる
 fn virtual_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind, protect]: [u32; 4]) -> Result<Reply, End> {
     match win.virtual_alloc(env, addr, size, kind, protect)? {
         Ok(base) => Ok(Reply::Return(base)),
@@ -269,13 +269,34 @@ fn virtual_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind
 /// - 前: なし
 /// - 拒む: 解放の途中の失敗
 /// - 後: 解放して TRUE。できなければ最後のエラーを付けて FALSE
-/// - 変える: env, win.regions
-/// - 失敗: 変えうる env, win.regions — 解放の途中か、最後のエラーを書く途中で止まる
+/// - 変える: env, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 解放の途中か、最後のエラーを書く途中で止まる
 fn virtual_free(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind]: [u32; 3]) -> Result<Reply, End> {
     match win.virtual_free(env, addr, size, kind)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(error) => win.fail(env, at.thread, error, FALSE),
     }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: Windows と形の違う確保やイメージの書き込めるページを問う
+/// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、NULL でない書けない受け取り先なら NOACCESS を付けて 0。そうでなければ答えを (NULL なら書かずに) 28 (最後のエラーは変えない) @test(sake::vquery vquery::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, length]: [u32; 3]) -> Result<Reply, End> {
+    if length < super::vm::BasicInfo::LEN {
+        return win.fail(env, at.thread, WinError::BAD_LENGTH, 0);
+    }
+    let answer = match win.virtual_query(env, addr)? {
+        Ok(answer) => answer,
+        Err(error) => return win.fail(env, at.thread, error, 0),
+    };
+    // NULL の受け取り先は、何も書かずに成功する (guest/vquery.golden の buffer.null)。
+    if info != 0 && env.mem(win.process, |mem| mem.write(Va::new(info), &answer.bytes()))?.is_err() {
+        return win.fail(env, at.thread, WinError::NOACCESS, 0);
+    }
+    Ok(Reply::Return(super::vm::BasicInfo::LEN))
 }
 
 /// 開き方の指定 (`dwCreationDisposition`) を記憶域の開き方にする。
@@ -429,6 +450,7 @@ fn transfer(
         Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
         Object::ConsoleOutput(_) => return Err(unsupported(api, "コンソールの出力からの読み出し")),
         Object::ConsoleInput => return Err(unsupported(api, "コンソールの入力")),
+        Object::Key(_) => return Err(unsupported(api, "レジストリのキーのハンドル")),
         Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
@@ -549,6 +571,7 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
             env.kernel.signal(win.process, object, SignalOp::Set(1))?;
             Ok(Reply::Return(TRUE))
         }
+        Some(Object::Key(_)) => Err(unsupported("SetEvent", "レジストリのキーのハンドル")),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE)
         }
@@ -585,6 +608,7 @@ fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle,
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
         }
+        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
         None => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
     };
     match or_limit(env.kernel.wait(at.thread, &[object], WaitMode::Any, deadline, Interruptible::No))? {
@@ -641,6 +665,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
     pseudo(API, handle)?;
     let id = match win.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
+        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
         }
@@ -651,33 +676,6 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 前: なし
-/// - 拒む: 疑似ハンドルか、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
-/// - 後: ハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — ハンドルを消した後で放す途中で止まる
-/// - 順序: ハンドルを消してから指すものを放す
-fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    pseudo("CloseHandle", handle)?;
-    match win.handles.remove(Handle(handle)) {
-        None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
-        Some(object) => {
-            match object {
-                Object::ConsoleInput | Object::ConsoleOutput(_) => {}
-                Object::File(key) => win.files.close(key, env.host),
-                Object::Event(object) | Object::Semaphore(object) => env.kernel.release_object(win.process, object)?,
-                Object::Mutex(key) => super::mutex::close(win, env, key)?,
-                Object::Thread(id) => {
-                    let last = win.records.close(id).ok_or(state("スレッドのハンドルの数"))?;
-                    win.release_exit(env, last)?;
-                }
-            }
-            Ok(Reply::Return(TRUE))
-        }
-    }
 }
 
 #[cfg(test)]

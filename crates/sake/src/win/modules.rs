@@ -163,6 +163,7 @@ impl Windows {
         let handlers = core::mem::take(&mut image.handlers);
         let (entry, resources, size) = (image.entry, image.resources, image.size());
         let base = load::place(env, self.process, image, |import| self.bind(import))?;
+        self.record_image(base, size)?;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
         self.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers });
         Ok(())
@@ -220,6 +221,26 @@ impl Windows {
         match found.cloned() {
             None => Ok(None),
             Some(Export::Code(rva)) => Ok(Some(loaded.base.wrapping_add(rva))),
+            Some(Export::Forward(target)) => self.forward(&target).map(Some),
+        }
+    }
+
+    /// 実行ファイル自身の export `symbol` のアドレス。無ければ `None`。転送なら転送先を引く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 転送先を引けなければ `End`
+    /// - 後: 実行ファイルの export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::dynamic dynamic::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
+    pub(super) fn find_image_export(&mut self, symbol: &Symbol) -> Result<Option<u32>, End> {
+        let found = match symbol {
+            Symbol::Name(text) => self.image_exports.by_name(text),
+            Symbol::Ordinal(ordinal) => self.image_exports.by_ordinal(u32::from(*ordinal)),
+        };
+        match found.cloned() {
+            None => Ok(None),
+            Some(Export::Code(rva)) => Ok(Some(self.image_base.wrapping_add(rva))),
             Some(Export::Forward(target)) => self.forward(&target).map(Some),
         }
     }

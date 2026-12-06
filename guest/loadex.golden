@@ -1,0 +1,12 @@
+loadex: start
+data.missing=0x00000000
+data.missing.error=0x00000002
+data.missing_short=0x00000000
+data.missing_short.error=0x00000002
+data.missing_dir=0x00000000
+data.missing_dir.error=0x00000002
+plain.missing=0x00000000
+plain.missing.error=0x0000007e
+plain.kernel32=0x00000001
+plain.kernel32.error=0x000004d2
+loadex: exit

@@ -261,10 +261,10 @@ impl Windows {
             if let Some(queue) = queue {
                 env.kernel.release_object(self.process, queue.wake)?;
             }
-            self.unmap(env, entry.stack, entry.stack_len)?;
+            self.release(env, entry.stack)?;
             self.unmap(env, entry.teb, PAGE)?;
-            if let Some((block, len)) = entry.tls {
-                self.unmap(env, block, len)?;
+            if let Some((block, _)) = entry.tls {
+                self.release(env, block)?;
             }
             if let Some(expansion) = entry.expansion {
                 self.unmap(env, expansion, PAGE)?;
@@ -323,7 +323,7 @@ impl Windows {
         self.handles.clear();
         self.release_host(env);
         self.records.clear();
-        self.regions.clear();
+        self.allocations.clear();
         self.transfers.clear();
         self.sections.clear();
         if self.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
