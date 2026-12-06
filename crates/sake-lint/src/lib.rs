@@ -33,6 +33,7 @@ mod accel;
 mod menus;
 mod mixers;
 mod coinit;
+mod tickgrid;
 mod timecaps;
 mod curdir;
 mod mutexes;

@@ -4,11 +4,12 @@
  * Windows 実機の値は起動からのミリ秒で、時計の割り込み (15.625 ミリ秒) ごとに進むと考えられる。実行ごとに変わる値は
  * 書かず、次の性質だけを書く:
  * - 最後のエラーを変えるか。
- * - 変わり目を 64 回見て、増え方が 15 か 16 か、それ以外 (割り込まれて飛んだ) か。15 と 16 以外の増え方が 15.625 の
+ * - 変わり目を 64 回見て (変わるまで Sleep(1) で待つ)、増え方が 15 か 16 か、それ以外 (割り込まれて飛んだ) か。15 と 16 以外の増え方が 15.625 の
  *   倍数 (切り捨て) で説明できるか。
  * - どの値も「15.625 の倍数の切り捨て」(起動からの割り込みの数 × 15.625 の切り捨て) か。
  * - timeBeginPeriod(1) の後も同じか。
- * - 同じ時の timeGetTime との差 (GetTickCount は timeGetTime 以下で、差は 16 未満か)。
+ * - 同じ時の timeGetTime との差: GetTickCount が timeGetTime より 16 以上小さいことがあるか (far)。GetTickCount が
+ *   timeGetTime より大きい回数は二つの時計の位相 (起動ごとに違う) で決まり実行ごとに変わるので書かない。
  */
 #include "out.h"
 
@@ -48,6 +49,7 @@ static void transitions(const char *name) {
         DWORD now = GetTickCount();
         spins++;
         if (now == last) {
+            Sleep(1);
             continue;
         }
         if (now - last == 15 || now - last == 16) {
@@ -91,8 +93,8 @@ static void relation(const char *name) {
         }
     }
     put(name);
-    put_value(" above", above);
     put_value(" far", far);
+    (void)above;
     put("\r\n");
 }
 

@@ -21,7 +21,7 @@ use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
 /// マルチメディアの時計の関数。
 pub static APIS: [Api; 7] = [
     api!("winmm", "timeGetTime", time_get_time, 0),
-    api!("kernel32", "GetTickCount", time_get_time, 0),
+    api!("kernel32", "GetTickCount", get_tick_count, 0),
     api!("winmm", "timeBeginPeriod", time_begin_period, 1),
     api!("winmm", "timeEndPeriod", time_end_period, 1),
     api!("winmm", "timeSetEvent", time_set_event, 5),
@@ -78,6 +78,29 @@ pub struct Timers {
 /// - 変える: なし
 fn time_get_time(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     Ok(Reply::Return(millis(env.kernel.now())))
+}
+
+/// GetTickCount が進む間隔 (時計の割り込み、15.625 ミリ秒) のナノ秒。Windows 実機の GetTickCount は
+/// 起動からの割り込みの数 × 15.625 ミリ秒の切り捨てで、15 か 16 ずつ進み、timeBeginPeriod(1) の後も同じ (guest/tickcount.golden)。
+const TICK_NANOS: u64 = 15_625_000;
+/// 割り込み 8 回分のミリ秒 (15.625 × 8)。
+const EIGHT_TICKS_MILLIS: u64 = 125;
+/// GetTickCount の格子を timeGetTime の時計より進める量のナノ秒。Windows 実機の二つの時計の位相は起動ごとに違い、
+/// GetTickCount が timeGetTime より大きいことも、16 以上小さいことが無いことも測った (guest/tickcount.golden の far)。
+/// 位相 0 では切り捨てで差が 16 になりうるので、1 ミリ秒進めてその測った性質を保つ。
+const TICK_PHASE_NANOS: u64 = 1_000_000;
+
+/// 起動からのミリ秒を、時計の割り込みの格子で数える。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: kome の時刻に 1 ミリ秒の位相を足した時刻までの割り込みの数 × 15.625 の切り捨て (32 ビットで回る)。timeGetTime より 16 以上小さくならない。最後のエラーは変えない @test(sake::tickcount tickcount::the_default_host_matches_windows)
+/// - 変える: なし
+fn get_tick_count(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    let ticks = env.kernel.now().nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS;
+    let [b0, b1, b2, b3, ..] = (ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8).to_le_bytes();
+    Ok(Reply::Return(u32::from_le_bytes([b0, b1, b2, b3])))
 }
 
 /// TIMECAPS の大きさ (wPeriodMin・wPeriodMax)。

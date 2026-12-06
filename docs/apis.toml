@@ -3178,9 +3178,9 @@ verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.a
 module = "kernel32"
 name = "GetTickCount"
 args = 0
-contract = "実行を始めてからのミリ秒 (timeGetTime と同じ時計、32 ビットで回る)。最後のエラーを変えない。Sleep の分だけ進む。"
+contract = "時計の割り込み (15.625 ミリ秒) の数 × 15.625 の切り捨て (32 ビットで回る)。15 か 16 ずつ進み、timeBeginPeriod(1) の後も同じ。格子は timeGetTime の時計より 1 ミリ秒進め、timeGetTime より 16 以上小さくならない (Windows 実機の二つの時計の位相は起動ごとに違う)。最後のエラーを変えない。"
 unsupported = []
-verified = ["affinity.golden: tick.error, tick.moves"]
+verified = ["affinity.golden: tick.error, tick.moves", "tickcount.golden: error, plain, plain.rel, period1, period1.rel"]
 
 [[api]]
 module = "kernel32"

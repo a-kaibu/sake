@@ -1,1 +1,7 @@
-x
+tickcount: start
+error=0x000004d2
+plain seen=0x00000040 steps_seen=0x00000001 others=0x00000000 off_grid=0x00000000
+plain.rel far=0x00000000
+period1 seen=0x00000040 steps_seen=0x00000001 others=0x00000000 off_grid=0x00000000
+period1.rel far=0x00000000
+tickcount: end
