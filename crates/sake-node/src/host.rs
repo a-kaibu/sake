@@ -74,7 +74,7 @@ impl JsHost {
                 Ok((got, data))
             }
             Transfer::Write { file, offset, data } => {
-                let put = imports::write(file.0, *offset, data);
+                let put = imports::write(file.0, *offset, data.bytes());
                 let put = u64::try_from(put).map_err(|_| storage_error(put.saturating_neg()))?;
                 Ok((put, Vec::new()))
             }
