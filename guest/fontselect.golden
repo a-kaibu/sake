@@ -1,1 +1,26 @@
-x
+fontselect: start
+memory.first=stock0x0000000d error=0x000004d2
+memory.again=first error=0x000004d2
+memory.second=first error=0x000004d2
+memory.stock10=second error=0x000004d2
+memory.stock11=stock0x0000000a error=0x000004d2
+memory.stock12=stock0x0000000b error=0x000004d2
+memory.stock13=stock0x0000000c error=0x000004d2
+memory.stock14=stock0x0000000d error=0x000004d2
+memory.stock15=null error=0x00000001
+memory.stock16=stock0x0000000e error=0x000004d2
+memory.stock17=stock0x00000010 error=0x000004d2
+memory.back=stock0x00000011 error=0x000004d2
+delete.selected=0x00000001 error=0x000004d2
+delete.selected.type=0x00000006 error=0x000004d2
+delete.reselect=first error=0x000004d2
+delete.after.type=0x00000006 error=0x000004d2
+deleted.select=null error=0x000004d2
+null.dc=null error=0x00000006
+screen.first=stock0x0000000d error=0x000004d2
+screen.back=second error=0x000004d2
+memory.keep=second error=0x000004d2
+dc.delete=0x00000001 error=0x000004d2
+dead.dc=null error=0x00000057
+second.delete=0x00000001 error=0x000004d2
+fontselect: exit

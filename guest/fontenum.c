@@ -5,7 +5,8 @@
  * - 文字集合と名前の組ごとに、呼び戻しが受ける ENUMLOGFONTEXA (LOGFONTA の名前の前の欄と名前・全体の名前・
  *   形の名前・文字集合の名前)、TEXTMETRICA の欄、TrueType なら NEWTEXTMETRICA の残りと FONTSIGNATURE、FontType、
  *   lParam を書き、関数の答えを書く。
- * - 呼び戻しが 0 を返すと止まるか、無い名前、0 でない dwFlags、メモリ DC と画面の DC の違い。
+ * - 呼び戻しが 0 を返すと止まるか、0 と 1 の他の答え、無い名前、0 でない dwFlags、メモリ DC と画面の DC の違い、
+ *   LOGFONTA の文字集合と名前の他の欄 (高さ・太さ・斜体・品質、lfPitchAndFamily)。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -84,6 +85,9 @@ static int calls;
 static int stop_after;
 static int quiet;
 static LPARAM expected;
+static int answer_with;
+static LONG header_fill;
+static BYTE pitch_fill;
 
 static void text(const char *name, const char *value, int room) {
     char copy[65];
@@ -157,7 +161,7 @@ static int CALLBACK each(const ENUM_LOG_FONT_EX *font, const NEW_TEXT_METRIC_EX 
         }
         put("\r\n");
     }
-    return calls == stop_after ? 0 : 1;
+    return calls == stop_after ? 0 : answer_with;
 }
 
 static void enumerate(const char *name, HANDLE dc, BYTE charset, const char *face, DWORD flags, int stop, int hush) {
@@ -169,6 +173,11 @@ static void enumerate(const char *name, HANDLE dc, BYTE charset, const char *fac
         bytes[i] = 0;
     }
     font.charset = charset;
+    font.height = header_fill;
+    font.weight = header_fill * 50;
+    font.italic = (BYTE)(header_fill != 0);
+    font.quality = (BYTE)(header_fill != 0);
+    font.pitch_family = pitch_fill;
     for (i = 0; face[i] != 0 && i < 31; i++) {
         font.face[i] = face[i];
     }
@@ -196,6 +205,7 @@ void entry(void) {
     put("fontenum: start\r\n");
     memory = CreateCompatibleDC(NULL);
     screen = GetDC(NULL);
+    answer_with = 1;
     enumerate("default", memory, 1, "", 0, -1, 0);
     enumerate("shiftjis", memory, 128, "", 0, -1, 0);
     enumerate("ansi", memory, 0, "", 0, -1, 0);
@@ -209,6 +219,15 @@ void entry(void) {
     enumerate("flags", memory, 1, "Arial", 1, -1, 1);
     enumerate("screen.default", screen, 1, "", 0, -1, 1);
     enumerate("screen.arial", screen, 1, "Arial", 0, -1, 1);
+    header_fill = 12;
+    enumerate("fields", memory, 0, "Arial", 0, -1, 1);
+    header_fill = 0;
+    pitch_fill = 0x22;
+    enumerate("pitch", memory, 0, "Arial", 0, -1, 1);
+    pitch_fill = 0;
+    answer_with = 5;
+    enumerate("answer.five", memory, 0, "Arial", 0, -1, 1);
+    answer_with = 1;
     ReleaseDC(NULL, screen);
     DeleteDC(memory);
     put("fontenum: exit\r\n");
