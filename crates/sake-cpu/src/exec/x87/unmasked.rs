@@ -146,7 +146,7 @@ impl<B: Bus> Ctx<'_, B> {
             if matches!(op, X87::Remainder { .. } | X87::Trig(_)) {
                 fpu.set_status_bits(C2, 0);
             }
-            self.fpu = Some(fpu);
+            *self.fpu = Some(fpu);
             Done { store: None, ..done }
         } else {
             done

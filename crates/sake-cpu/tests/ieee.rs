@@ -62,7 +62,7 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     // 非正規化数のオペランドは DE、DAZ なら 0 として読み DE なし。
     let tiny = 1u64;
     assert_eq!(ieee::add(Size::Double, tiny, 0, false, N).raised, Exceptions::DENORMAL);
-    assert_eq!(ieee::add(Size::Double, tiny, 0, false, Mode { daz: true, ..N }), ieee::Ieee { bits: 0, raised: NONE, tiny: false });
+    assert_eq!(ieee::add(Size::Double, tiny, 0, false, Mode { daz: true, ..N }), ieee::Ieee::exact(0, NONE));
     // 下位桁あふれ: 最小の正規化数の半分は正確 (UE なし、小さすぎる)。FTZ なら 0 と UE・PE。
     let min = 0x0010_0000_0000_0000u64;
     let half = 0.5f64.to_bits();
@@ -82,7 +82,7 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     // NaN は一つ目を静かにして返す。
     let signaling = 0x7FF0_0000_0000_0001u64;
     let quiet = 0x7FF8_0000_0000_0002u64;
-    assert_eq!(ieee::add(Size::Double, signaling, quiet, false, N), ieee::Ieee { bits: 0x7FF8_0000_0000_0001, raised: Exceptions::INVALID, tiny: false });
+    assert_eq!(ieee::add(Size::Double, signaling, quiet, false, N), ieee::Ieee::exact(0x7FF8_0000_0000_0001, Exceptions::INVALID));
     assert_eq!(ieee::add(Size::Double, one, quiet, false, N).bits, quiet);
     // x + (-x) は負の方向の丸めでだけ -0。
     assert_eq!(ieee::add(Size::Double, one, one, true, N).bits, 0);
@@ -95,6 +95,6 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     assert_eq!(ieee::to_int(Size::Double, (-2147483648.0f64).to_bits(), N, false), (0x8000_0000, NONE));
     assert_eq!(ieee::to_int(Size::Double, 2.5f64.to_bits(), N, false), (2, PE));
     assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true), (0xFFFF_FFFE, PE));
-    assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false });
+    assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false, rounded: true });
 }
 

@@ -12,7 +12,7 @@ const EVAL: &str = "crates/sake-ssa/src/eval.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
 const KEEPS: [(&str, &str, &str); 3] = [
-    (EXEC, "        Exit::Fault(fault) => Exit::Fault(fault.reported_for(inst.op)),", "参照実行器が、読んで書き戻す命令の読み出しの失敗を読み出しとして報せる"),
+    (EXEC, "        Err(Exit::Fault(fault)) => return Err(Exit::Fault(fault.reported_for(inst.op))),", "参照実行器が、読んで書き戻す命令の読み出しの失敗を読み出しとして報せる"),
     (DISPATCH, "                    let fault = fetch_decode(bus, cpu.eip).map_or(fault, |inst| fault.reported_for(inst.op));", "翻訳した実行が、読んで書き戻す命令の読み出しの失敗を読み出しとして報せる"),
     (EVAL, "                    let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| fault.reported_for(inst.op));", "SSA の評価が、読んで書き戻す命令の読み出しの失敗を読み出しとして報せる"),
 ];
@@ -24,7 +24,7 @@ pub fn fault_access(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 参照実行器が読み出しのまま報せる。
 fn exec_as_read(repo: &mut Repo) {
-    repo.edit(EXEC, |text| text.replace(&["Exit::Fault(fault) => Exit::Fault(", "fault.reported_for(inst.op)),"].concat(), "Exit::Fault(fault) => Exit::Fault(fault),"));
+    repo.edit(EXEC, |text| text.replace(&["Err(Exit::Fault(fault)) => return Err(Exit::Fault(", "fault.reported_for(inst.op))),"].concat(), "Err(Exit::Fault(fault)) => return Err(Exit::Fault(fault)),"));
 }
 
 /// 自己試験: 翻訳した実行が読み出しのまま報せる。

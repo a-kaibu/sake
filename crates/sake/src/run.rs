@@ -13,14 +13,14 @@ use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::Trap;
 
-use crate::end::{Broken, End, Exception, Unsupported, Violation};
+use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation};
 use crate::host::{Host, InputEvent, Output, Ready};
 use crate::mem::{Backings, Reclaimed, UnknownBacking};
 use crate::pe;
 use crate::win::error::{
     STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DIVIDE_BY_ZERO,
-    STATUS_FLOAT_INEXACT_RESULT, STATUS_FLOAT_INVALID_OPERATION, STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK,
-    STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
+    STATUS_FLOAT_INEXACT_RESULT, STATUS_FLOAT_INVALID_OPERATION, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS,
+    STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Outgoing, Windows};
@@ -197,28 +197,39 @@ fn float_status(pending: FloatPending) -> u32 {
     STATUS_FLOAT_INEXACT_RESULT
 }
 
-/// 実行器の停止を、ゲストの中の例外にする。対応範囲に無いものは `Err`。
+/// SSE の例外 (#XM) の番号: 隠していない例外が計算の前に見つかるもの (無効な演算・非正規化数の相手・0 での
+/// 割り算) なら STATUS_FLOAT_MULTIPLE_TRAPS、計算の後で見つかるもの (上位桁あふれ・下位桁あふれ・不正確)
+/// なら STATUS_FLOAT_MULTIPLE_FAULTS (guest/sse.c を Windows 実機で動かした例外の番号)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `unmasked` に無効な演算・非正規化数の相手・0 での割り算があれば STATUS_FLOAT_MULTIPLE_TRAPS、無ければ STATUS_FLOAT_MULTIPLE_FAULTS @test(sake::sse sse::the_default_host_matches_windows)
+fn simd_status(unmasked: Exceptions) -> u32 {
+    let before = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
+    if unmasked.bits() & before.bits() == 0 { STATUS_FLOAT_MULTIPLE_FAULTS } else { STATUS_FLOAT_MULTIPLE_TRAPS }
+}
+
+/// 実行器の停止を、ゲストの中の例外にする。`mxcsr` は停止した後の MXCSR。対応範囲に無いものは `Err`。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 割り込みと長すぎる命令は `Unsupported`
-/// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外)。ブレークポイントのアドレスは命令の後から 1 を引いた所 (Windows の KiTrap03、guest/seh.golden の break) @test(the_seh_scenario_matches_windows)
-fn exception(eip: u32, trap: Trap) -> Result<Exception, End> {
-    if trap == Trap::Breakpoint {
-        return Ok(Exception { code: STATUS_BREAKPOINT, eip: eip.wrapping_sub(1), violation: None });
+/// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外、SSE の例外は `mxcsr` を載せて、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反)。ブレークポイントのアドレスは命令の後から 1 を引いた所 (Windows の KiTrap03、guest/seh.golden の break) @test(the_seh_scenario_matches_windows) @test(sake::sse sse::the_default_host_matches_windows)
+fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
+    let plain = |code| Ok(Exception { code, eip, detail: Detail::Plain });
+    match trap {
+        Trap::DivideError(sake_cpu::alu::DivideError::ByZero) => plain(STATUS_INTEGER_DIVIDE_BY_ZERO),
+        Trap::DivideError(sake_cpu::alu::DivideError::Overflow) | Trap::Overflow => plain(STATUS_INTEGER_OVERFLOW),
+        Trap::InvalidOpcode => plain(STATUS_ILLEGAL_INSTRUCTION),
+        Trap::Privileged => plain(STATUS_PRIVILEGED_INSTRUCTION),
+        Trap::Breakpoint => Ok(Exception { code: STATUS_BREAKPOINT, eip: eip.wrapping_sub(1), detail: Detail::Plain }),
+        Trap::SingleStep => plain(STATUS_SINGLE_STEP),
+        Trap::FloatError(pending) => plain(float_status(pending)),
+        Trap::SimdError(unmasked) => Ok(Exception { code: simd_status(unmasked), eip, detail: Detail::Simd { mxcsr } }),
+        Trap::Protection => Ok(Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr: u32::MAX, access: Touch::Read }) }),
+        Trap::Interrupt(vector) => Err(End::Unsupported(Unsupported::Interrupt(vector))),
+        Trap::TooLong => Err(End::Unsupported(Unsupported::Instruction { eip, bytes: Vec::new() })),
     }
-    let code = match trap {
-        Trap::DivideError(sake_cpu::alu::DivideError::ByZero) => STATUS_INTEGER_DIVIDE_BY_ZERO,
-        Trap::DivideError(sake_cpu::alu::DivideError::Overflow) | Trap::Overflow => STATUS_INTEGER_OVERFLOW,
-        Trap::InvalidOpcode => STATUS_ILLEGAL_INSTRUCTION,
-        Trap::Privileged => STATUS_PRIVILEGED_INSTRUCTION,
-        Trap::Breakpoint => STATUS_BREAKPOINT,
-        Trap::SingleStep => STATUS_SINGLE_STEP,
-        Trap::FloatError(pending) => float_status(pending),
-        Trap::Interrupt(vector) => return Err(End::Unsupported(Unsupported::Interrupt(vector))),
-        Trap::TooLong => return Err(End::Unsupported(Unsupported::Instruction { eip, bytes: Vec::new() })),
-    };
-    Ok(Exception { code, eip, violation: None })
 }
 
 impl<H: Host, X: Executor> Runtime<H, X> {
@@ -650,9 +661,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Gate(addr) => win.gate(&mut env, thread, addr),
             Exit::Fault(MemFault { addr, access, cause: _ }) => {
                 let violation = Violation { addr, access: crate::win::touch(access) };
-                win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, violation: Some(violation) })
+                win.raise(&mut env, thread, Exception { code: STATUS_ACCESS_VIOLATION, eip: cpu.eip, detail: Detail::Access(violation) })
             }
-            Exit::Trap(trap) => exception(cpu.eip, trap).and_then(|exception| win.raise(&mut env, thread, exception)),
+            Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
                 Err(End::Unsupported(Unsupported::Instruction { eip: unsupported.eip, bytes }))

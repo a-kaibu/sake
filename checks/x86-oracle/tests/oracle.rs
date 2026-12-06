@@ -12,6 +12,8 @@ use x86_oracle::{Native, PAGE, State};
 
 #[path = "oracle/x87.rs"]
 mod x87;
+#[path = "oracle/sse.rs"]
+mod sse;
 #[path = "oracle/ieee.rs"]
 mod ieee;
 
@@ -194,7 +196,7 @@ fn generate(seed: u64) -> Case {
                 }
             }
         }
-        16 | 17 | 18 => {
+        16..=18 => {
             // シフト・回転。
             let form = rng.below(3);
             bytes.push([0xC0, 0xD0, 0xD2][form as usize] | w);
@@ -329,6 +331,30 @@ fn divide_faults(signed: bool, bits: u32, low: u32, high: u32, divisor: u32) -> 
     let dividend = if bits == 32 { dividend as i64 } else { extend(dividend, bits * 2) };
     let quotient = i128::from(dividend) / i128::from(extend(divisor, bits));
     quotient < -(1i128 << (bits - 1)) || quotient >= (1i128 << (bits - 1))
+}
+
+/// x87・SSE の差分試験で、状態の像を置く所 (EBX からの距離)。
+const IMAGE: i32 = -0x700;
+
+/// x87・SSE の差分試験の汎用レジスタと状態のフラグ: EBX は scratch のページの中央 `ebx`、他は無作為。
+fn state_regs(rng: &mut Rng, ebx: u32) -> ([u32; 8], u32) {
+    let mut regs = [0u32; 8];
+    for reg in &mut regs {
+        *reg = rng.value();
+    }
+    regs[3] = ebx;
+    (regs, (rng.next() as u32) & Flags::STATUS)
+}
+
+/// 実 CPU で走らせる命令の列: EBX + IMAGE の像を読み込む命令 `load`、命令 `bytes`、像を EBX + IMAGE へ
+/// 書き出す命令 `save` (どちらも ModRM の後に 32 ビットの距離を置く)。
+fn around_image(load: &[u8], bytes: &[u8], save: &[u8]) -> Vec<u8> {
+    let mut program = load.to_vec();
+    program.extend_from_slice(&IMAGE.to_le_bytes());
+    program.extend_from_slice(bytes);
+    program.extend_from_slice(save);
+    program.extend_from_slice(&IMAGE.to_le_bytes());
+    program
 }
 
 /// 小さな値に寄せた、無作為な scratch のページ。

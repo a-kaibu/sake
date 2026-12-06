@@ -52,6 +52,7 @@ fn kind(op: &Op) -> &'static str {
         Op::Trap(_) => "Trap",
         Op::Into => "Into",
         Op::X87(_) => "X87",
+        Op::Sse(_) => "Sse",
         Op::Cpuid => "Cpuid",
     }
 }

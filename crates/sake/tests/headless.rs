@@ -10,7 +10,7 @@ mod behaviors;
 use behaviors::behaviors;
 use kome::{Duration, Limits};
 use proptest::prelude::*;
-use sake::end::{End, Exception};
+use sake::end::{Detail, End, Exception};
 use sake::host::StorageError;
 use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
 use sake::run::{Options, Outcome, run};
@@ -122,10 +122,10 @@ fn a_memory_limit_ends_the_guest_with_an_access_violation() {
     let limit = before + u64::from(sake::guest::GRANULE) - u64::from(sake::guest::PAGE);
     let options = Options { limits: Limits::DEFAULT.with_backing_bytes(limit), ..Options::default() };
     let (outcome, host) = headless(Behavior::default(), options);
-    let End::Exited { code, exception: Some(Exception { code: raised, violation, eip: _ }) } = outcome.end else {
+    let End::Exited { code, exception: Some(Exception { code: raised, detail, eip: _ }) } = outcome.end else {
         panic!("{:?}", outcome.end);
     };
-    assert_eq!((code, raised, violation.map(|touched| touched.addr)), (STATUS_ACCESS_VIOLATION, STATUS_ACCESS_VIOLATION, Some(0)));
+    assert_eq!((code, raised, if let Detail::Access(touched) = detail { Some(touched.addr) } else { None }), (STATUS_ACCESS_VIOLATION, STATUS_ACCESS_VIOLATION, Some(0)));
     assert!(text(host.stdout()).contains("alloc.ok=0x00000000\r\n"));
     assert_closed(&host);
 }

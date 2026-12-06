@@ -178,7 +178,7 @@ impl<B: Bus> Ctx<'_, B> {
                     *chunk = self.old.reg(reg).to_le_bytes();
                 }
                 self.next.set_reg(Reg::Esp, esp);
-                Done::store(Some(Store { addr: esp, bytes, len: 32 }))
+                Done::store(Some(Store { addr: esp, bytes, len: 32, mask: u32::MAX }))
             }
             Op::Popad => {
                 let esp = self.old.reg(Reg::Esp);
@@ -299,7 +299,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Trap(trap) => match trap {
-                Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) => return Err(Exit::Trap(trap)),
+                Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Protection => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {
                     Done { store: None, saved: None, after: Some(trap) }
                 }
@@ -309,6 +309,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Done { store: None, saved: None, after }
             }
             Op::X87(op) => self.x87(op)?,
+            Op::Sse(op) => self.sse(op)?,
         })
     }
 }

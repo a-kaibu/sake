@@ -40,6 +40,7 @@ mod outputs;
 mod owned;
 mod payload;
 mod reclaim;
+mod sse;
 mod x87;
 mod addr16;
 mod allocations;

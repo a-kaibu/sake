@@ -110,7 +110,9 @@ impl Windows {
     /// - 変える: env, self.exception, self.threads
     /// - 失敗: 変えうる env, self.exception, self.threads — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
-        if exception.violation.is_some_and(|touched| (SHARED_FIRST..=SHARED_LAST).contains(&touched.addr)) {
+        if let Detail::Access(touched) = exception.detail
+            && (SHARED_FIRST..=SHARED_LAST).contains(&touched.addr)
+        {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
         }
         let cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
@@ -378,12 +380,14 @@ impl Windows {
         Ok(())
     }
 
-    /// `context` の CONTEXT でスレッドを続ける (NtContinue)。読めなければアクセス違反で終える。
+    /// `context` の CONTEXT でスレッドを続ける (NtContinue)。読めなければアクセス違反で終える。拡張の部分の
+    /// MXCSR に予約のビットが立っていれば、その CONTEXT のまま、アドレス 0xFFFFFFFF の読みのアクセス違反を
+    /// 配る (例外のアドレスは CONTEXT の EIP でなく、配送の境界の入口。guest/sse.golden の xm.resume_reserved)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: CONTEXT の ContextFlags の部分をスレッドへ読み戻して続ける。読めなければプロセスを STATUS_ACCESS_VIOLATION で終える @test(the_seh_scenario_matches_windows)
+    /// - 拒む: スレッドの状態が無い、境界の入口が尽きた、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: CONTEXT の ContextFlags の部分をスレッドへ読み戻して続ける。読めなければプロセスを STATUS_ACCESS_VIOLATION で終える。MXCSR の予約のビットが立っていれば、同じ CONTEXT でアクセス違反を配る @test(the_seh_scenario_matches_windows) @test(sake::sse sse::the_default_host_matches_windows)
     /// - 変える: env, self.exception, self.threads
     /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn continue_from(&mut self, env: &mut Env<'_>, thread: ThreadId, context: u32) -> Result<(), End> {
@@ -392,7 +396,11 @@ impl Windows {
             return self.terminate(env, Record::of(violation(context, context, Touch::Read)));
         };
         let cpu = &mut self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
-        decode(cpu, &bytes);
+        if decode(cpu, &bytes).is_none() {
+            let sp = cpu.reg(Reg::Esp);
+            let at = self.gate_of(&GateTarget::ExceptionReturn).ok_or(state("例外の境界の入口が無い"))?;
+            return self.dispatch(env, thread, sp, Record::of(violation(at, u32::MAX, Touch::Read)), &bytes);
+        }
         env.kernel.continue_thread(thread)?;
         Ok(())
     }

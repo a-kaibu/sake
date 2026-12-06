@@ -1,0 +1,405 @@
+//! SSE・SSE2 の欄ごとの計算 (状態に触れない関数)。欄の幅は [`Lane`] で表し、幅ごとの定数は表から引く
+//! (幅の数から引き算で作らない。篩型の検査で桁あふれの無いことを確かめられる形)。
+
+use crate::f80::Exceptions;
+use crate::ieee::{self, Ieee, Mode, Size};
+use crate::inst::sse::{Bits, Float, Int, Lane, Lanes, Mix, Shift, Shuffle};
+
+/// 幅 `width` の欄の全てのビット。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 8・16・32・64 ビットの全て 1
+pub(super) const fn mask(width: Lane) -> u64 {
+    match width {
+        Lane::B => 0xFF,
+        Lane::W => 0xFFFF,
+        Lane::D => 0xFFFF_FFFF,
+        Lane::Q => u64::MAX,
+    }
+}
+
+/// 128 ビットの中の幅 `width` の欄の数。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 16・8・4・2
+pub(super) const fn count(width: Lane) -> u32 {
+    match width {
+        Lane::B => 16,
+        Lane::W => 8,
+        Lane::D => 4,
+        Lane::Q => 2,
+    }
+}
+
+/// 幅 `width` の符号付きの値の範囲。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: (最小、最大)
+const fn range(width: Lane) -> (i64, i64) {
+    match width {
+        Lane::B => (-0x80, 0x7F),
+        Lane::W => (-0x8000, 0x7FFF),
+        Lane::D => (-0x8000_0000, 0x7FFF_FFFF),
+        Lane::Q => (i64::MIN, i64::MAX),
+    }
+}
+
+/// 半分の幅 (PACKSSWB・PACKSSDW の詰めた先)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: W は B、D は W、Q は D、B は B
+const fn narrower(width: Lane) -> Lane {
+    match width {
+        Lane::B | Lane::W => Lane::B,
+        Lane::D => Lane::W,
+        Lane::Q => Lane::D,
+    }
+}
+
+/// 幅 `width` の欄の値 `x` (下位のビット) を符号付きに広げる。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `x` の下位 `width` ビットを 2 の補数として読んだ値
+pub(super) fn signed(width: Lane, x: u64) -> i64 {
+    let [b0, b1, b2, b3, ..] = x.to_le_bytes();
+    match width {
+        Lane::B => i64::from(i8::from_le_bytes([b0])),
+        Lane::W => i64::from(i16::from_le_bytes([b0, b1])),
+        Lane::D => i64::from(i32::from_le_bytes([b0, b1, b2, b3])),
+        Lane::Q => i64::from_le_bytes(x.to_le_bytes()),
+    }
+}
+
+/// 符号付きの値 `x` を幅 `width` の欄のビットにする (上は切り捨てる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `x` の 2 の補数の下位 `width` ビット
+fn unsigned(width: Lane, x: i64) -> u64 {
+    u64::from_le_bytes(x.to_le_bytes()) & mask(width)
+}
+
+/// 128 ビットの値の、幅 `width` の欄 `index`。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 下位から `index` 番目の欄の値 (128 ビットの外なら 0) @test(sse_instructions_match_the_cpu)
+pub(super) fn lane(value: u128, width: Lane, index: u32) -> u64 {
+    let shifted = value.checked_shr(width.bits().saturating_mul(index)).unwrap_or(0);
+    u64::try_from(shifted & u128::from(mask(width))).unwrap_or(0)
+}
+
+/// 128 ビットの値の、幅 `width` の欄 `index` を `lane` にした値。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 欄 `index` だけを `lane` (欄の幅に切り詰める) にした値 (128 ビットの外なら `value` のまま) @test(sse_instructions_match_the_cpu)
+pub(super) fn with_lane(value: u128, width: Lane, index: u32, lane: u64) -> u128 {
+    let shift = width.bits().saturating_mul(index);
+    let place = u128::from(mask(width)).checked_shl(shift).unwrap_or(0);
+    let bits = u128::from(lane & mask(width)).checked_shl(shift).unwrap_or(0);
+    (value & !place) | bits
+}
+
+/// 浮動小数点の欄の数と欄の幅 (欄の並び `lanes`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: (欄の数、欄の幅)
+pub(super) const fn shape(lanes: Lanes) -> (u32, Lane) {
+    (lanes.count(), width(lanes.size()).1)
+}
+
+/// 浮動小数点の値のバイト数と欄の幅。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 単精度なら (4, 32 ビット)、倍精度なら (8, 64 ビット)
+pub(super) const fn width(size: Size) -> (u8, Lane) {
+    match size {
+        Size::Single => (4, Lane::D),
+        Size::Double => (8, Lane::Q),
+    }
+}
+
+/// 幅 `width` の欄ごとに `each` を当てた 128 ビットの値。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 欄 i が `each(a の欄 i, b の欄 i)` の値
+pub(super) fn lanewise(width: Lane, a: u128, b: u128, each: impl Fn(u64, u64) -> u64) -> u128 {
+    let mut value = 0u128;
+    for index in 0..count(width) {
+        value = with_lane(value, width, index, each(lane(a, width, index), lane(b, width, index)));
+    }
+    value
+}
+
+/// 128 ビットのビットごとの演算。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `a` と `b` の演算 `op` (AND・ANDN は `!a & b`・OR・XOR)
+pub(super) const fn bits(op: Bits, a: u128, b: u128) -> u128 {
+    match op {
+        Bits::And => a & b,
+        Bits::AndNot => !a & b,
+        Bits::Or => a | b,
+        Bits::Xor => a ^ b,
+    }
+}
+
+/// 各欄の最上位のビットを集めた値 (PMOVMSKB・MOVMSKPS・MOVMSKPD)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ビット i が欄 i の最上位のビットの値
+pub(super) fn move_mask(width: Lane, value: u128) -> u32 {
+    let top = mask(width) ^ (mask(width) >> 1);
+    let mut gathered = 0u32;
+    for index in 0..count(width) {
+        if lane(value, width, index) & top != 0 {
+            gathered |= 1u32.checked_shl(index).unwrap_or(0);
+        }
+    }
+    gathered
+}
+
+/// 128 ビットを `count` バイトずらす (PSLLDQ・PSRLDQ、16 以上は 0)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `left` なら上へ、でなければ下へ `count` バイトずらした値
+pub(super) fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
+    let by = u32::from(count).saturating_mul(8);
+    if left { a.checked_shl(by).unwrap_or(0) } else { a.checked_shr(by).unwrap_or(0) }
+}
+
+/// 一つの欄の浮動小数点の演算。
+///
+/// # 契約
+/// - 前: RCP・RSQRT は単精度 @caller
+/// - 後: 欄 `a` と `b` の演算 `op` の、例外を隠したときの値と例外 (SQRT・RCP・RSQRT は `b` だけを読む)
+pub(super) fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
+    let single = || u32::try_from(b & 0xFFFF_FFFF).unwrap_or(0);
+    match op {
+        Float::Add => ieee::add(size, a, b, false, mode),
+        Float::Sub => ieee::add(size, a, b, true, mode),
+        Float::Mul => ieee::mul(size, a, b, mode),
+        Float::Div => ieee::div(size, a, b, mode),
+        Float::Min => ieee::min_max(size, a, b, false, mode.daz),
+        Float::Max => ieee::min_max(size, a, b, true, mode.daz),
+        Float::Sqrt => ieee::sqrt(size, b, mode),
+        Float::Rcp => Ieee::exact(u64::from(ieee::reciprocal(single())), Exceptions::NONE),
+        Float::Rsqrt => Ieee::exact(u64::from(ieee::reciprocal_root(single())), Exceptions::NONE),
+    }
+}
+
+/// CMPPS などの述語。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 述語 `predicate` (下位 3 ビット) が順序 `order` で成り立つか、静かな NaN でも無効な演算になる述語か (LT・LE・NLT・NLE)
+pub(super) fn predicate(predicate: u8, order: Option<core::cmp::Ordering>) -> bool {
+    use core::cmp::Ordering::{Equal, Greater, Less};
+    match predicate & 7 {
+        0 => order == Some(Equal),
+        1 => order == Some(Less),
+        2 => matches!(order, Some(Less | Equal)),
+        3 => order.is_none(),
+        4 => order != Some(Equal),
+        5 => order != Some(Less),
+        6 => !matches!(order, Some(Less | Equal)),
+        _ => matches!(order, Some(Less | Equal | Greater)),
+    }
+}
+
+/// 述語が静かな NaN でも無効な演算になるか (LT・LE・NLT・NLE)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 述語の下位 3 ビットが 1・2・5・6 なら `true`
+pub(super) const fn signaling(predicate: u8) -> bool {
+    matches!(predicate & 7, 1 | 2 | 5 | 6)
+}
+
+/// 欄ごとの整数の二項演算。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 幅 `width` の欄 `a`・`b` の演算 `op` の値 (欄の幅に切り詰める)
+pub(super) fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
+    let m = mask(width);
+    let (a, b) = (a & m, b & m);
+    let (min, max) = range(width);
+    let (x, y) = (signed(width, a), signed(width, b));
+    let all = |condition: bool| if condition { m } else { 0 };
+    let value = match op {
+        Int::Add => a.wrapping_add(b),
+        Int::Sub => a.wrapping_sub(b),
+        Int::AddSigned => unsigned(width, x.saturating_add(y).clamp(min, max)),
+        Int::SubSigned => unsigned(width, x.saturating_sub(y).clamp(min, max)),
+        Int::AddUnsigned => a.saturating_add(b).min(m),
+        Int::SubUnsigned => a.saturating_sub(b),
+        Int::Equal => all(a == b),
+        Int::Greater => all(x > y),
+        Int::MulLow => unsigned(width, x.wrapping_mul(y)),
+        Int::MulHigh => unsigned(width, x.wrapping_mul(y).wrapping_shr(width.bits())),
+        Int::MulHighUnsigned => a.wrapping_mul(b).wrapping_shr(width.bits()),
+        Int::Average => u64::try_from((u128::from(a).wrapping_add(u128::from(b)).wrapping_add(1)) >> 1).unwrap_or(0),
+        Int::MinUnsigned => a.min(b),
+        Int::MaxUnsigned => a.max(b),
+        Int::MinSigned => unsigned(width, x.min(y)),
+        Int::MaxSigned => unsigned(width, x.max(y)),
+    };
+    value & m
+}
+
+/// 欄ごとのシフト。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 幅 `width` の欄 `a` を `count` だけずらした値 (欄の幅以上は、論理なら 0、算術なら符号で埋める)
+pub(super) fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
+    let m = mask(width);
+    let within = u32::try_from(count).ok().filter(|by| *by < width.bits());
+    match (op, within) {
+        (Shift::Left, Some(by)) => a.checked_shl(by).unwrap_or(0) & m,
+        (Shift::Right, Some(by)) => (a & m).checked_shr(by).unwrap_or(0),
+        (Shift::Left | Shift::Right, None) => 0,
+        // 符号で広げた 64 ビットの値は、63 までずらせば欄の幅以上ずらしたのと同じ。
+        (Shift::Arithmetic, _) => unsigned(width, signed(width, a).checked_shr(u32::try_from(count.min(63)).unwrap_or(63)).unwrap_or(0)),
+    }
+}
+
+/// 16 ビットの欄 `at` どうしの符号付きの積 (PMADDWD)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `a` と `b` の欄 `at` を符号付きで掛けた値
+fn word_product(a: u128, b: u128, at: u32) -> i64 {
+    signed(Lane::W, lane(a, Lane::W, at)).wrapping_mul(signed(Lane::W, lane(b, Lane::W, at)))
+}
+
+/// 二つの値の下半分か上半分の欄を交互に並べる (PUNPCKL*/PUNPCKH*)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 欄幅 `width` で、`a` と `b` の `base` からの半分を交互に並べた値
+fn unpack(width: Lane, base: u32, a: u128, b: u128) -> u128 {
+    let mut value = 0u128;
+    for index in 0..count(width) / 2 {
+        value = with_lane(value, width, index * 2, lane(a, width, base + index));
+        value = with_lane(value, width, index * 2 + 1, lane(b, width, base + index));
+    }
+    value
+}
+
+/// 一つの値の欄を符号付きで飽和させ、狭い欄の `offset` から詰める。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value` の欄 `offset..` を `source` の欄を `min..=max` に飽和させた値で置き換えた値
+fn pack_half(value: u128, width: Lane, narrow: Lane, offset: u32, source: u128, min: i64, max: i64) -> u128 {
+    let mut packed = value;
+    for index in 0..count(width) {
+        let x = signed(width, lane(source, width, index)).clamp(min, max);
+        packed = with_lane(packed, narrow, offset + index, unsigned(narrow, x));
+    }
+    packed
+}
+
+/// 8 バイトの差の絶対値の和 (PSADBW の半分)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `a` と `b` のバイト欄 `first..first+8` の差の絶対値の和
+fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
+    let mut sum = 0u64;
+    for index in first..first + 8 {
+        sum = sum.wrapping_add(lane(a, Lane::B, index).abs_diff(lane(b, Lane::B, index)));
+    }
+    sum
+}
+
+/// 欄を並べ替える・混ぜる・詰める演算。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 演算 `op` の、一つ目 `a` と二つ目 `b` からの 128 ビットの結果
+pub(super) fn mix(op: Mix, a: u128, b: u128) -> u128 {
+    match op {
+        Mix::UnpackLow(width) => unpack(width, 0, a, b),
+        Mix::UnpackHigh(width) => unpack(width, count(width) / 2, a, b),
+        Mix::PackSigned(width) => {
+            let narrow = narrower(width);
+            let (min, max) = range(narrow);
+            let low = pack_half(0, width, narrow, 0, a, min, max);
+            pack_half(low, width, narrow, count(width), b, min, max)
+        }
+        Mix::PackUnsigned => {
+            let low = pack_half(0, Lane::W, Lane::B, 0, a, 0, 0xFF);
+            pack_half(low, Lane::W, Lane::B, 8, b, 0, 0xFF)
+        }
+        Mix::MulWide => {
+            let mut value = 0u128;
+            for index in 0..2 {
+                value = with_lane(value, Lane::Q, index, lane(a, Lane::D, index * 2).wrapping_mul(lane(b, Lane::D, index * 2)));
+            }
+            value
+        }
+        Mix::MulAdd => {
+            let mut value = 0u128;
+            for index in 0..4 {
+                let sum = word_product(a, b, index * 2).wrapping_add(word_product(a, b, index * 2 + 1));
+                value = with_lane(value, Lane::D, index, unsigned(Lane::D, sum));
+            }
+            value
+        }
+        Mix::SumAbsDiff => with_lane(u128::from(byte_distance(a, b, 0)), Lane::Q, 1, byte_distance(a, b, 8)),
+    }
+}
+
+/// 即値で欄を選ぶ並べ替え。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 形 `kind` と即値 `order` で、一つ目 `a` と二つ目 `b` から選んだ 128 ビットの結果
+pub(super) fn shuffle(kind: Shuffle, order: u8, a: u128, b: u128) -> u128 {
+    let pick = |at: u32| u32::from(order >> (at * 2) & 3);
+    match kind {
+        Shuffle::Singles => {
+            let mut value = 0u128;
+            for index in 0..4 {
+                let source = if index < 2 { a } else { b };
+                value = with_lane(value, Lane::D, index, lane(source, Lane::D, pick(index)));
+            }
+            value
+        }
+        Shuffle::Doubles => {
+            let low = lane(a, Lane::Q, u32::from(order & 1));
+            let high = lane(b, Lane::Q, u32::from(order >> 1 & 1));
+            with_lane(u128::from(low), Lane::Q, 1, high)
+        }
+        Shuffle::Dwords => {
+            let mut value = 0u128;
+            for index in 0..4 {
+                value = with_lane(value, Lane::D, index, lane(b, Lane::D, pick(index)));
+            }
+            value
+        }
+        Shuffle::LowWords | Shuffle::HighWords => {
+            let base = if kind == Shuffle::HighWords { 4 } else { 0 };
+            let mut value = b;
+            for index in 0..4 {
+                value = with_lane(value, Lane::W, base + index, lane(b, Lane::W, base + pick(index)));
+            }
+            value
+        }
+    }
+}

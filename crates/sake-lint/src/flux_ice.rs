@@ -18,6 +18,11 @@
 //! - 組の形の引数の閉包の filter の後に、組の参照の形の閉包の map を続ける
 //!   (`.filter(|(holds, _)| *holds).map(|&(_, error)| error)`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (測った誤りの一つを選ぶ、ctype.rs)。for 文で書く。
+//! - match の腕の中で、組を並べた配列を回す for 文にもう一つの for 文を入れ子にする
+//!   (`Mix::PackSigned(width) => { for (offset, source) in [(0, a), (per, b)] { for index in 0..per { .. } } }`):
+//!   同じ match の別の腕の繰り返しと合わせて flux-infer の infer.rs が「impossible case reached」で
+//!   止まった (PACKSSWB/PACKSSDW の詰め直し、exec/sse/lanes.rs)。関数の本体に直に書いたもの
+//!   (registry.rs、icons.rs) は止まらない。内側の繰り返しを関数に分けて二度呼ぶ。
 
 use crate::{Repo, Report, Rule};
 
@@ -60,13 +65,50 @@ fn sliced_array(line: &str) -> bool {
     body.starts_with("let [") && body.contains("] = *") && body.ends_with("else {")
 }
 
+/// match の腕の中の、組を並べた配列を回す for 文の行で、その本体に入れ子の for 文があるもの。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `lines[at]` が「for (」で始まり「) in [(」を含む行で、すぐ外の字下げの浅い行が「=> {」で終わり、
+///   同じ字下げの閉じ括弧までに字下げの深い for 文の行があるか
+fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
+    let Some(line) = lines.get(at) else { return false };
+    let body = line.trim_start();
+    if !body.starts_with("for (") || !body.contains(") in [(") {
+        return false;
+    }
+    let indent = line.len().saturating_sub(body.len());
+    let outer = lines.iter().take(at).rev().find(|outer| {
+        let rest = outer.trim_start();
+        !rest.is_empty() && outer.len().saturating_sub(rest.len()) < indent
+    });
+    if !outer.is_some_and(|outer| outer.trim_end().ends_with("=> {")) {
+        return false;
+    }
+    for inner in lines.iter().skip(at.saturating_add(1)) {
+        let rest = inner.trim_start();
+        let depth = inner.len().saturating_sub(rest.len());
+        if depth <= indent && !rest.is_empty() {
+            return false;
+        }
+        if rest.starts_with("for ") {
+            return true;
+        }
+    }
+    false
+}
+
 /// 製品のクレートに、Flux が止まる書き方が無い。
 pub fn flux_ice(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
         if !path.contains("/src/") || path.starts_with("crates/sake-lint/") {
             continue;
         }
-        for (at, line) in text.lines().enumerate() {
+        let lines: Vec<&str> = text.lines().collect();
+        for (at, line) in lines.iter().enumerate() {
+            if nested_tuple_loop(&lines, at) {
+                report.add(path, at.saturating_add(1), "match の腕で、組を並べた配列を回す for 文に for 文を入れ子にすると Flux が ICE で止まる (内側を関数に分けて二度呼ぶ)");
+            }
             for (mark, why) in PATTERNS {
                 if line.contains(mark) {
                     report.add(path, at.saturating_add(1), why);
@@ -124,13 +166,20 @@ fn sliced(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
 }
 
+/// 自己試験: 符号付きで詰める演算を、組の配列の for 文の中の for 文で書く。
+fn nested_tuples(repo: &mut Repo) {
+    repo.edit("crates/sake-cpu/src/exec/sse/lanes.rs", |text| {
+        format!("{text}\nfn broken(op: Mix, a: u128, b: u128, per: u32) -> u128 {{\n    let mut value = 0u128;\n    match op {{\n        Mix::PackUnsigned => {{\n            for (offset, source) in [(0, a), (per, b)] {{\n                for index in 0..per {{\n                    value = with_lane(value, Lane::B, offset + index, lane(source, Lane::B, index));\n                }}\n            }}\n        }}\n        _ => {{}}\n    }}\n    value\n}}\n")
+    });
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 6] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, sliced];
+pub(crate) const BREAKS: [fn(&mut Repo); 7] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, sliced, nested_tuples];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、借りたスライスを配列の形で分ける) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

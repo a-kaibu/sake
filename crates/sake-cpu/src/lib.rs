@@ -24,6 +24,7 @@ pub mod ieee;
 pub mod inst;
 #[cfg(kani)]
 mod proofs;
+pub mod sse;
 mod state;
 
 pub use state::{Cpu, Flags, Part, Reg, RegRef, Width};

@@ -343,6 +343,8 @@ pub struct Cpu {
     pub regs: Regs,
     /// x87 の状態。
     pub fpu: crate::fpu::Fpu,
+    /// SSE の状態。
+    pub sse: crate::sse::Sse,
 }
 
 impl Cpu {
@@ -350,10 +352,10 @@ impl Cpu {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態 @test(registers_parts_and_flags_read_back_what_was_written)
+    /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態、SSE が電源投入の後の状態 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn new(eip: u32) -> Cpu {
-        Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT }
+        Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT }
     }
 }
 

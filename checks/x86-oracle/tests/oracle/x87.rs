@@ -23,10 +23,8 @@ use sake_cpu::inst::x87::{Layout, X87};
 use sake_cpu::{Flags, Reg};
 use x86_oracle::{Native, PAGE, State};
 
-use super::{CODE, Rng, reference, scratch_memory};
+use super::{CODE, IMAGE, Rng, around_image, reference, scratch_memory, state_regs};
 
-/// FNSAVE・FRSTOR の像の、EBX からの位置 (命令のメモリのオペランドは EBX ± 128 の中)。
-const IMAGE: i32 = -0x700;
 /// 像のバイト数。
 const IMAGE_BYTES: usize = 108;
 
@@ -124,12 +122,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     let (bytes, op) = pick(&mut rng);
     let scratch_at = native.scratch_addr();
     let ebx = scratch_at + (PAGE as u32) / 2;
-    let mut regs = [0u32; 8];
-    for reg in &mut regs {
-        *reg = rng.value();
-    }
-    regs[3] = ebx;
-    let flags = (rng.next() as u32) & Flags::STATUS;
+    let (regs, flags) = state_regs(&mut rng, ebx);
 
     // x87 の状態: 例外は全て隠し (`unmask` なら隠すかは例外ごとに無作為)、PC・RC・IC と、例外のフラグ・
     // 条件の符号・TOP・空きは無作為。立てておく例外のフラグは隠したものだけ (初めに待つ例外は無い)。
@@ -169,11 +162,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     }
 
     // 実 CPU: FRSTOR [ebx + IMAGE]、命令、FNSAVE [ebx + IMAGE]。
-    let mut program = vec![0xDD, 0xA3];
-    program.extend_from_slice(&IMAGE.to_le_bytes());
-    program.extend_from_slice(&bytes);
-    program.extend_from_slice(&[0xDD, 0xB3]);
-    program.extend_from_slice(&IMAGE.to_le_bytes());
+    let program = around_image(&[0xDD, 0xA3], &bytes, &[0xDD, 0xB3]);
     native.scratch().copy_from_slice(&memory);
     let mut state = State { regs, flags: u64::from(flags | 2) };
     // SAFETY: 命令は x87 の命令一つで、メモリのオペランドは EBX ± 128 (scratch のページの中) だけ。

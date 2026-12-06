@@ -122,6 +122,7 @@ impl Exec<'_> {
             | Op::Trap(_)
             | Op::Into
             | Op::X87(_)
+            | Op::Sse(_)
             | Op::Cpuid
             | Op::Call { .. }
             | Op::Jmp { .. }
@@ -251,6 +252,7 @@ impl Exec<'_> {
             | Op::Trap(_)
             | Op::Into
             | Op::X87(_)
+            | Op::Sse(_)
             | Op::Cpuid => return None,
         })
     }

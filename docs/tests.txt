@@ -544,6 +544,9 @@ sake::spifirst spifirst::any_working_host_matches_windows
 sake::spifirst spifirst::the_default_host_matches_windows
 sake::spikrkr spikrkr::any_working_host_matches_windows
 sake::spikrkr spikrkr::the_default_host_matches_windows
+sake::sse sse::an_unhandled_simd_exception_ends_the_process_like_windows
+sake::sse sse::any_working_host_matches_windows
+sake::sse sse::the_default_host_matches_windows
 sake::stdio stdio::any_working_host_matches_windows
 sake::stdio stdio::the_default_host_matches_windows
 sake::stock stock::any_working_host_matches_windows
@@ -607,6 +610,7 @@ sake::translated translated::the_process_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows
 sake::translated translated::the_signal_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows
+sake::translated translated::the_sse_scenario_translated_matches_windows
 sake::translated translated::the_stdio_scenario_translated_matches_windows
 sake::translated translated::the_threadexit_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows

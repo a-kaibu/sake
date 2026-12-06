@@ -904,3 +904,17 @@ pub const WINDIR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/windir.exe")
 pub const WINDIR_GOLDEN: &[u8] = include_bytes!("../../../guest/windir.golden");
 /// `guest/windir.c` の終了コード。
 pub const WINDIR_EXIT: u32 = 42;
+
+
+/// SSE・SSE2 の縦断シナリオのゲスト (`guest/sse.c`)。
+pub const SSE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sse.exe"));
+/// `guest/sse.c` を Windows 実機で動かしたときの標準出力。
+pub const SSE_GOLDEN: &[u8] = include_bytes!("../../../guest/sse.golden");
+/// `guest/sse.c` の終了コード。
+pub const SSE_EXIT: u32 = 42;
+/// 処理されなかった SSE の例外の縦断シナリオのゲスト (`guest/xmunhandled.c`)。
+pub const XMUNHANDLED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/xmunhandled.exe"));
+/// `guest/xmunhandled.c` を Windows 実機で動かしたときの標準出力。
+pub const XMUNHANDLED_GOLDEN: &[u8] = include_bytes!("../../../guest/xmunhandled.golden");
+/// `guest/xmunhandled.c` の終了コード (処理されなかった例外の番号 STATUS_FLOAT_MULTIPLE_TRAPS)。
+pub const XMUNHANDLED_EXIT: u32 = 0xC000_02B5;

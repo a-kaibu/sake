@@ -71,6 +71,8 @@ fn trap_number(trap: Trap) -> u32 {
         Trap::SingleStep => 8,
         Trap::Interrupt(vector) => 0x100 | u32::from(vector),
         Trap::FloatError(pending) => 0x200 | u32::from(pending.bits()),
+        Trap::SimdError(raised) => 0x300 | u32::from(raised.bits()),
+        Trap::Protection => 9,
     }
 }
 

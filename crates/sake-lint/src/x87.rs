@@ -32,11 +32,11 @@ const KEEPS: [(&str, &str, &str); 14] = [
     (EXEC, "        if op.waits() && old.pending() {\n            return Err(Exit::Trap(Trap::FloatError(old.pending_error())));", "保留した例外を待つ命令が #MF を起こさずに続く"),
     (EXEC, "let done = if raised.flags & !old.control() & EXCEPTIONS == 0 { done } else { self.unmasked(op, &mut raised, done) };", "隠していない例外でも、隠したときの結果を書いてしまう"),
     (EXEC, "        if let Some(wrapped) = unmasked::wrapped(rounded, self.control) {", "隠していない上位桁あふれ・下位桁あふれで、指数をずらした値を書かない"),
-    (RUN, "        Trap::FloatError(pending) => float_status(pending),", "#MF を Windows の例外 STATUS_FLOAT_* にしない"),
+    (RUN, "        Trap::FloatError(pending) => plain(float_status(pending)),", "#MF を Windows の例外 STATUS_FLOAT_* にしない"),
     (WINDOWS, "    code=$(timeout 120 target/debug/exit-code ", "実機の終了コードを下位 8 ビットで比べ、例外の番号の違いを見逃す"),
     (ORACLE, "    fn x87_unmasked_exceptions_match_the_real_cpu(", "隠していない例外の振る舞いを実機と比べない"),
     (ORACLE, "    let masks = if unmask { rng.below(0x40) as u16 } else { 0x3F };", "隠していない例外の試験が、例外を隠したまま始める"),
-    (OPS, "        Op::X87(_) => e.exit(Code::Interpret, eip),", "翻訳したブロックが x87 の状態を持たずに x87 の命令を実行する"),
+    (OPS, "        Op::X87(_) | Op::Sse(_) => e.exit(Code::Interpret, eip),", "翻訳したブロックが x87 の状態を持たずに x87 の命令を実行する"),
 ];
 
 /// x87 の初めの状態、#MF、翻訳の外での実行。
@@ -84,7 +84,7 @@ fn unwrapped(repo: &mut Repo) {
 
 /// 自己試験: #MF を不正な命令の例外にする。
 fn unmapped(repo: &mut Repo) {
-    repo.edit(RUN, |text| text.replace(&["Trap::FloatError(pending) => ", "float_status(pending),"].concat(), "Trap::FloatError(_) => STATUS_ILLEGAL_INSTRUCTION,"));
+    repo.edit(RUN, |text| text.replace(&["Trap::FloatError(pending) => ", "plain(float_status(pending)),"].concat(), "Trap::FloatError(_) => plain(STATUS_ILLEGAL_INSTRUCTION),"));
 }
 
 /// 自己試験: 実機の終了コードを bash の `$?` (下位 8 ビット) で読む。
@@ -99,7 +99,7 @@ fn masked_oracle(repo: &mut Repo) {
 
 /// 自己試験: 翻訳が x87 の命令の前で抜けない。
 fn translated(repo: &mut Repo) {
-    repo.edit(OPS, |text| text.replace(&["Op::X87(_) => e.exit(", "Code::Interpret, eip),"].concat(), "Op::X87(_) => {}"));
+    repo.edit(OPS, |text| text.replace(&["Op::X87(_) | Op::Sse(_) => e.exit(", "Code::Interpret, eip),"].concat(), "Op::X87(_) => {}\n        Op::Sse(_) => e.exit(Code::Interpret, eip),"));
 }
 
 /// 規則。

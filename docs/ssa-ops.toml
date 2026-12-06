@@ -84,6 +84,13 @@ lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 
 [[unlifted]]
+kind = "Sse"
+ops = "SSE・SSE2 の XMM の命令 (0F 10 から 0F FF の XMM 形、LDMXCSR・STMXCSR・FXSAVE・FXRSTOR)"
+why = "XMM の 128 ビットのレジスタと MXCSR を持ち、丸めと例外のフラグをソフトウェアで計算する (sake_cpu::ieee)。SSA の値は 32 ビットだけで 128 ビットの値を表せない。熱い所の浮動小数点のために、次の段で XMM の値の型と演算を足して持ち上げる"
+lift_in = "E3"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
 kind = "Cpuid"
 ops = "CPUID (0F A2)"
 why = "CPU の機能の表は参照実行器が持つ (sake_cpu の決まった表)。起動の時に数回だけ実行され、熱い所に来ない"

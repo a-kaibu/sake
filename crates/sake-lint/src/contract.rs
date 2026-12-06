@@ -190,7 +190,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。
     |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("self.engine, self.heads, self.stats\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats — 上限で空にした置き場", "self.engine, self.stats\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats — 上限で空にした置き場", 1)),
     // 範囲の外の trait の object (`meter: &mut dyn Meter`) の上のメソッドは、その引数を変えうる。
-    |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.interpreted, steps\npub(super) fn interpret_one<", "/// - 変える: bus, coverage, cpu.fpu, cpu.regs, stats.interpreted, steps\npub(super) fn interpret_one<", 1)),
+    |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps\npub(super) fn interpret_one<", "/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, stats.interpreted, steps\npub(super) fn interpret_one<", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

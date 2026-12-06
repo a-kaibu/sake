@@ -181,7 +181,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 変える: self.fpu
     pub(super) fn save(&mut self, mem: MemRef, layout: Layout) -> Done {
         self.fpu().init();
-        Done::saved(Saved { addr: address_of(self.old, mem), layout })
+        Done::saved(Saved::X87 { addr: address_of(self.old, mem), layout })
     }
 
     /// # 契約

@@ -1,0 +1,524 @@
+//! SSE・SSE2 の命令の意味定義 (XMM レジスタの形。MMX のレジスタの形は扱わない)。
+//!
+//! XMM レジスタは 128 ビットで、下位から 32 ビット (単精度・整数) か 64 ビット (倍精度・整数) の欄に分ける。
+//! スカラーの演算は最下位の欄だけを計算し、他の欄は一つ目のオペランドのまま残す。
+
+use crate::ieee::Size;
+use crate::inst::MemRef;
+use crate::state::RegRef;
+
+/// XMM レジスタかメモリのオペランド (ModRM の r/m の側)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Xmm {
+    /// XMM0 から XMM7。
+    Reg(u8),
+    /// メモリ。
+    Mem(MemRef),
+}
+
+/// 浮動小数点の欄の並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lanes {
+    /// 最下位の単精度一つ (SS)。
+    Ss,
+    /// 最下位の倍精度一つ (SD)。
+    Sd,
+    /// 単精度 4 つ (PS)。
+    Ps,
+    /// 倍精度 2 つ (PD)。
+    Pd,
+}
+
+impl Lanes {
+    /// 欄の大きさ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: SS・PS は単精度、SD・PD は倍精度 @test(sse_instructions_match_the_cpu)
+    #[must_use]
+    pub const fn size(self) -> Size {
+        match self {
+            Lanes::Ss | Lanes::Ps => Size::Single,
+            Lanes::Sd | Lanes::Pd => Size::Double,
+        }
+    }
+
+    /// 計算する欄の数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: SS・SD は 1、PS は 4、PD は 2 @test(sse_instructions_match_the_cpu)
+    #[must_use]
+    pub const fn count(self) -> u32 {
+        match self {
+            Lanes::Ss | Lanes::Sd => 1,
+            Lanes::Ps => 4,
+            Lanes::Pd => 2,
+        }
+    }
+
+    /// メモリのオペランドのバイト数 (スカラーは欄一つ、パックは 16)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: SS は 4、SD は 8、PS・PD は 16 @test(sse_instructions_match_the_cpu)
+    #[must_use]
+    pub const fn bytes(self) -> u8 {
+        match self {
+            Lanes::Ss => 4,
+            Lanes::Sd => 8,
+            Lanes::Ps | Lanes::Pd => 16,
+        }
+    }
+}
+
+/// 浮動小数点の演算。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Float {
+    /// 足し算 (ADD)。
+    Add,
+    /// 引き算 (SUB)。
+    Sub,
+    /// 掛け算 (MUL)。
+    Mul,
+    /// 割り算 (DIV)。
+    Div,
+    /// 小さい方 (MIN)。
+    Min,
+    /// 大きい方 (MAX)。
+    Max,
+    /// 平方根 (SQRT)。
+    Sqrt,
+    /// 逆数の近似 (RCP、単精度だけ)。
+    Rcp,
+    /// 平方根の逆数の近似 (RSQRT、単精度だけ)。
+    Rsqrt,
+}
+
+/// ビットの演算 (ANDPS・ANDPD・PAND など、128 ビット全て)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bits {
+    /// 論理積。
+    And,
+    /// 一つ目の否定との論理積 (`!dst & src`)。
+    AndNot,
+    /// 論理和。
+    Or,
+    /// 排他的論理和。
+    Xor,
+}
+
+/// 浮動小数点と整数の変換。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Convert {
+    /// CVTSS2SD・CVTSD2SS: 最下位の欄の大きさを変える (`from` の大きさから)。
+    Scalar(Size),
+    /// CVTPS2PD (下位 2 つの単精度から倍精度 2 つ) と CVTPD2PS (倍精度 2 つを下位 2 つの単精度へ、上は 0)。
+    Packed(Size),
+    /// CVTDQ2PS: 整数 4 つから単精度 4 つ。
+    IntsToSingles,
+    /// CVTPS2DQ・CVTTPS2DQ: 単精度 4 つから整数 4 つ (`truncate` なら 0 の方向)。
+    SinglesToInts(bool),
+    /// CVTDQ2PD: 下位の整数 2 つから倍精度 2 つ。
+    IntsToDoubles,
+    /// CVTPD2DQ・CVTTPD2DQ: 倍精度 2 つから下位の整数 2 つ (上は 0、`truncate` なら 0 の方向)。
+    DoublesToInts(bool),
+}
+
+/// 整数の欄の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lane {
+    /// 8 ビット。
+    B,
+    /// 16 ビット。
+    W,
+    /// 32 ビット。
+    D,
+    /// 64 ビット。
+    Q,
+}
+
+impl Lane {
+    /// 欄のビット数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 8・16・32・64 @test(sse_instructions_match_the_cpu)
+    #[must_use]
+    pub const fn bits(self) -> u32 {
+        match self {
+            Lane::B => 8,
+            Lane::W => 16,
+            Lane::D => 32,
+            Lane::Q => 64,
+        }
+    }
+}
+
+/// 欄ごとの整数の二項演算。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Int {
+    /// 足し算 (回る、PADD)。
+    Add,
+    /// 引き算 (回る、PSUB)。
+    Sub,
+    /// 符号つきの飽和の足し算 (PADDS)。
+    AddSigned,
+    /// 符号なしの飽和の足し算 (PADDUS)。
+    AddUnsigned,
+    /// 符号つきの飽和の引き算 (PSUBS)。
+    SubSigned,
+    /// 符号なしの飽和の引き算 (PSUBUS)。
+    SubUnsigned,
+    /// 等しければ全て 1 (PCMPEQ)。
+    Equal,
+    /// 符号つきで大きければ全て 1 (PCMPGT)。
+    Greater,
+    /// 下位 16 ビットの積 (PMULLW)。
+    MulLow,
+    /// 符号つきの積の上位 16 ビット (PMULHW)。
+    MulHigh,
+    /// 符号なしの積の上位 16 ビット (PMULHUW)。
+    MulHighUnsigned,
+    /// 符号なしの平均の切り上げ (PAVG)。
+    Average,
+    /// 符号なしの小さい方 (PMINUB)。
+    MinUnsigned,
+    /// 符号なしの大きい方 (PMAXUB)。
+    MaxUnsigned,
+    /// 符号つきの小さい方 (PMINSW)。
+    MinSigned,
+    /// 符号つきの大きい方 (PMAXSW)。
+    MaxSigned,
+}
+
+/// 欄を並べ替える・混ぜる・詰める演算。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mix {
+    /// 下半分の欄を交互に並べる (UNPCKLPS・UNPCKLPD・PUNPCKL*、欄の幅)。
+    UnpackLow(Lane),
+    /// 上半分の欄を交互に並べる (UNPCKHPS・UNPCKHPD・PUNPCKH*)。
+    UnpackHigh(Lane),
+    /// 符号つきで飽和して半分の幅へ詰める (PACKSSWB は W、PACKSSDW は D)。
+    PackSigned(Lane),
+    /// 符号なしで飽和して 8 ビットへ詰める (PACKUSWB)。
+    PackUnsigned,
+    /// 32 ビットの欄の積を 64 ビットで (PMULUDQ: 欄 0 と 2)。
+    MulWide,
+    /// 16 ビットの積を二つずつ足して 32 ビット (PMADDWD)。
+    MulAdd,
+    /// 8 ビットの差の絶対値の和 (PSADBW)。
+    SumAbsDiff,
+}
+
+/// シフトの向き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shift {
+    /// 左 (PSLL)。
+    Left,
+    /// 論理の右 (PSRL)。
+    Right,
+    /// 算術の右 (PSRA)。
+    Arithmetic,
+}
+
+/// シフトの量。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Count {
+    /// 即値。
+    Imm(u8),
+    /// XMM かメモリの下位 64 ビット。
+    Xmm(Xmm),
+}
+
+/// 並べ替えの形 (即値で欄を選ぶ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shuffle {
+    /// SHUFPS: 下位 2 つの欄を一つ目から、上位 2 つを二つ目から選ぶ。
+    Singles,
+    /// SHUFPD: 下位の欄を一つ目から、上位を二つ目から選ぶ。
+    Doubles,
+    /// PSHUFD: 二つ目の 32 ビットの欄 4 つを選ぶ。
+    Dwords,
+    /// PSHUFLW: 下位 4 つの 16 ビットの欄を選び、上位 64 ビットはそのまま。
+    LowWords,
+    /// PSHUFHW: 上位 4 つの 16 ビットの欄を選び、下位 64 ビットはそのまま。
+    HighWords,
+}
+
+/// 移す命令の向き。オペランドの二つともがメモリになることは無いので、命令は ModRM の reg の XMM と
+/// r/m の `Xmm` を一つずつ持ち、どちらが書く先かをこれで表す (二つの `Xmm` を持つと `Op` が大きくなり、
+/// 全ての命令の解読と実行で写す量が増える。lint sse-state の op-size)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    /// reg の XMM へ r/m から読む。
+    Load,
+    /// r/m へ reg の XMM を書く。
+    Store,
+}
+
+impl Way {
+    /// 書く先と読む元。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `Load` なら (`xmm`, `other`)、`Store` なら (`other`, `xmm`) @test(sse_instructions_match_the_cpu)
+    #[must_use]
+    pub const fn ends(self, xmm: u8, other: Xmm) -> (Xmm, Xmm) {
+        match self {
+            Way::Load => (Xmm::Reg(xmm), other),
+            Way::Store => (other, Xmm::Reg(xmm)),
+        }
+    }
+}
+
+/// 64 ビットの半分を動かす形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Half {
+    /// MOVLPS・MOVLPD (メモリから下位へ) と MOVHLPS (二つ目の上位を下位へ)。
+    LoadLow,
+    /// MOVHPS・MOVHPD (メモリから上位へ) と MOVLHPS (二つ目の下位を上位へ)。
+    LoadHigh,
+    /// MOVLPS・MOVLPD (下位をメモリへ)。
+    StoreLow,
+    /// MOVHPS・MOVHPD (上位をメモリへ)。
+    StoreHigh,
+}
+
+/// SSE・SSE2 の命令。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sse {
+    /// 128 ビットを動かす (MOVAPS・MOVUPS・MOVAPD・MOVUPD・MOVDQA・MOVDQU・MOVNTPS・MOVNTPD・MOVNTDQ)。
+    /// `aligned` ならメモリの番地が 16 の倍数でなければ #GP。
+    Move {
+        /// 揃った番地だけを許す。
+        aligned: bool,
+        /// 向き (`xmm` へ読むか、`other` へ書くか)。
+        way: Way,
+        /// ModRM の reg の XMM。
+        xmm: u8,
+        /// ModRM の r/m (XMM かメモリ)。
+        other: Xmm,
+    },
+    /// MOVSS・MOVSD: レジスタの間なら最下位の欄だけ、メモリから読むなら上の欄を 0、メモリへは最下位の欄だけ。
+    MoveScalar {
+        /// 欄の大きさ。
+        size: Size,
+        /// 向き (`xmm` へ読むか、`other` へ書くか)。
+        way: Way,
+        /// ModRM の reg の XMM。
+        xmm: u8,
+        /// ModRM の r/m (XMM かメモリ)。
+        other: Xmm,
+    },
+    /// 64 ビットの半分を動かす。
+    MoveHalf {
+        /// 形。
+        half: Half,
+        /// XMM レジスタ。
+        xmm: u8,
+        /// 相手 (読み書きするメモリか、MOVHLPS・MOVLHPS の二つ目のレジスタ)。
+        other: Xmm,
+    },
+    /// MOVD xmm, r/m32 (上を 0)。
+    MoveToXmm {
+        /// 書く XMM。
+        xmm: u8,
+        /// 読む 32 ビットのレジスタかメモリ。
+        src: crate::inst::Place,
+    },
+    /// MOVD r/m32, xmm (最下位の 32 ビット)。
+    MoveFromXmm {
+        /// 書く 32 ビットのレジスタかメモリ。
+        dst: crate::inst::Place,
+        /// 読む XMM。
+        xmm: u8,
+    },
+    /// MOVQ xmm, xmm/m64 (下位 64 ビット、上を 0) と MOVQ xmm/m64, xmm (メモリへは 64 ビット、レジスタへは上を 0)。
+    MoveQuad {
+        /// 向き (`xmm` へ読むか、`other` へ書くか)。
+        way: Way,
+        /// ModRM の reg の XMM。
+        xmm: u8,
+        /// ModRM の r/m (XMM かメモリ)。
+        other: Xmm,
+    },
+    /// MOVNTI m32, r32 (メモリへ書くだけ)。
+    StoreInt {
+        /// 書くメモリ。
+        dst: MemRef,
+        /// 書くレジスタ。
+        src: RegRef,
+    },
+    /// 浮動小数点の演算。
+    Float {
+        /// 演算。
+        op: Float,
+        /// 欄の並び。
+        lanes: Lanes,
+        /// 一つ目のオペランドと結果。
+        dst: u8,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
+    /// ビットの演算 (128 ビット)。
+    Bits {
+        /// 演算。
+        op: Bits,
+        /// 一つ目のオペランドと結果。
+        dst: u8,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
+    /// CMPPS・CMPPD・CMPSS・CMPSD: 述語 (即値の下位 3 ビット) が成り立つ欄を全て 1、成り立たない欄を 0。
+    Compare {
+        /// 述語 (0 EQ、1 LT、2 LE、3 UNORD、4 NEQ、5 NLT、6 NLE、7 ORD)。
+        predicate: u8,
+        /// 欄の並び。
+        lanes: Lanes,
+        /// 一つ目のオペランドと結果。
+        dst: u8,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
+    /// COMISS・COMISD (`signaling`)・UCOMISS・UCOMISD: 最下位の欄を比べて ZF・PF・CF を書く (OF・SF・AF は 0)。
+    CompareFlags {
+        /// 大きさ。
+        size: Size,
+        /// 静かな NaN でも無効な演算 (COMIS)。
+        signaling: bool,
+        /// 一つ目。
+        a: u8,
+        /// 二つ目。
+        b: Xmm,
+    },
+    /// 変換で XMM へ書く (整数のレジスタへ書く変換は [`Sse::ConvertToInt`])。
+    Convert {
+        /// 変換。
+        kind: Convert,
+        /// 書く XMM。
+        dst: u8,
+        /// 読む元。
+        src: Xmm,
+    },
+    /// CVTSI2SS・CVTSI2SD: 32 ビットの整数から最下位の欄へ。
+    ConvertFromInt {
+        /// 大きさ。
+        size: Size,
+        /// 書く XMM。
+        dst: u8,
+        /// 読む 32 ビットのレジスタかメモリ。
+        src: crate::inst::Place,
+    },
+    /// CVTSS2SI・CVTSD2SI・CVTTSS2SI・CVTTSD2SI: 最下位の欄から 32 ビットの整数のレジスタへ。
+    ConvertToInt {
+        /// 大きさ。
+        size: Size,
+        /// 0 の方向へ切り捨てる (CVTT)。
+        truncate: bool,
+        /// 書くレジスタ。
+        dst: RegRef,
+        /// 読む元。
+        src: Xmm,
+    },
+    /// 欄ごとの整数の演算。
+    Int {
+        /// 演算。
+        op: Int,
+        /// 欄の幅。
+        lane: Lane,
+        /// 一つ目のオペランドと結果。
+        dst: u8,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
+    /// 欄を並べ替える・混ぜる・詰める演算。
+    Mix {
+        /// 演算。
+        op: Mix,
+        /// 一つ目のオペランドと結果。
+        dst: u8,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
+    /// 欄ごとのシフト (欄の幅を越える量は、論理なら 0、算術なら符号で埋める)。
+    Shift {
+        /// 向き。
+        op: Shift,
+        /// 欄の幅。
+        lane: Lane,
+        /// 一つ目のオペランドと結果。
+        dst: u8,
+        /// 量。
+        count: Count,
+    },
+    /// PSLLDQ・PSRLDQ: 128 ビットをバイト単位でずらす (16 以上は全て 0)。
+    ShiftBytes {
+        /// 左へずらす。
+        left: bool,
+        /// 一つ目のオペランドと結果。
+        dst: u8,
+        /// バイト数。
+        count: u8,
+    },
+    /// 即値で欄を選ぶ並べ替え。
+    Shuffle {
+        /// 形。
+        kind: Shuffle,
+        /// 即値。
+        order: u8,
+        /// 一つ目のオペランドと結果。
+        dst: u8,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
+    /// MOVMSKPS・MOVMSKPD・PMOVMSKB: 欄の最上位のビットを集めて 32 ビットのレジスタへ (上は 0)。
+    MoveMask {
+        /// 欄の幅 (D は MOVMSKPS、Q は MOVMSKPD、B は PMOVMSKB)。
+        lane: Lane,
+        /// 書くレジスタ。
+        dst: RegRef,
+        /// 読む XMM。
+        src: u8,
+    },
+    /// PEXTRW: 16 ビットの欄 (即値の下位 3 ビット) を 32 ビットのレジスタへ (上は 0)。
+    ExtractWord {
+        /// 書くレジスタ。
+        dst: RegRef,
+        /// 読む XMM。
+        src: u8,
+        /// 欄。
+        index: u8,
+    },
+    /// PINSRW: 32 ビットのレジスタの下位 16 ビットかメモリの 16 ビットを欄 (即値の下位 3 ビット) へ。
+    InsertWord {
+        /// 書く XMM。
+        dst: u8,
+        /// 読むレジスタかメモリ。
+        src: crate::inst::Place,
+        /// 欄。
+        index: u8,
+    },
+    /// MASKMOVDQU: 二つ目のバイトの最上位のビットが立つバイトだけ、一つ目のバイトを DS:EDI (セグメントの上書きと
+    /// 番地の幅に従う) へ書く。
+    MaskedStore {
+        /// 書くバイト。
+        src: u8,
+        /// 選ぶ印。
+        mask: u8,
+        /// 書く先 (基底 EDI のメモリのオペランド)。
+        at: MemRef,
+    },
+    /// LDMXCSR: メモリの 32 ビットを MXCSR へ (予約のビットが立っていれば #GP)。
+    LoadControl(MemRef),
+    /// STMXCSR: MXCSR をメモリへ。
+    StoreControl(MemRef),
+    /// FXSAVE: x87 と SSE の状態を 512 バイトの像としてメモリへ (番地が 16 の倍数でなければ #GP)。
+    SaveAll(MemRef),
+    /// FXRSTOR: 512 バイトの像から x87 と SSE の状態を戻す (番地が 16 の倍数でなければ #GP、MXCSR の予約のビットが立っていれば #GP)。
+    RestoreAll(MemRef),
+    /// PREFETCH*・LFENCE・MFENCE・SFENCE: 一つの CPU の上の結果は変わらない (PREFETCH の番地は読めなくても例外にならない)。
+    Hint,
+    /// CLFLUSH: キャッシュの行を書き戻す。一つの CPU の上の結果は変わらないが、番地を読めなければ読み出しと同じ例外。
+    Flush(MemRef),
+}

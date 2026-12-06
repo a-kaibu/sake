@@ -175,11 +175,11 @@ fn unsupported_and_undefined_instructions_are_different() {
     let mut ram = Ram::new(&[0x0F, 0x0B]);
     let mut cpu = fresh();
     assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::InvalidOpcode)));
-    // SSE の命令 (movups) は、この実行器の対応範囲に無い。
-    let mut ram = Ram::new(&[0x0F, 0x10, 0x07]);
+    // MMX の命令 (movq mm0, [edi]) は、この実行器の対応範囲に無い (CPUID も MMX を名乗らない)。
+    let mut ram = Ram::new(&[0x0F, 0x6F, 0x07]);
     let mut cpu = fresh();
     let Err(Exit::Unsupported(unsupported)) = step(&mut cpu, &mut ram) else { panic!() };
-    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x0F, 0x10, 0x07][..]));
+    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x0F, 0x6F, 0x07][..]));
     // hlt は利用者のコードには許されない。
     let mut ram = Ram::new(&[0xF4]);
     let mut cpu = fresh();
@@ -222,8 +222,10 @@ fn cpuid_reports_only_the_implemented_features() {
     assert_eq!(max, 1);
     let vendor: Vec<u8> = [ebx, edx, ecx].iter().flat_map(|word| word.to_le_bytes()).collect();
     assert_eq!(vendor, b"sake-cpu x86");
-    let [signature, _, features_ecx, features] = run_cpuid(1);
+    let [signature, line, features_ecx, features] = run_cpuid(1);
     assert_eq!((signature >> 8 & 0xF, features_ecx), (6, 0));
+    // CLFLUSH の行は 8 語 (64 バイト、guest/sse.golden の cpuid.clflush_line)。
+    assert_eq!(line >> 8 & 0xFF, 8);
     for leaf in [2, 7, 0x8000_0000, 0x8000_0001, u32::MAX] {
         assert_eq!(run_cpuid(leaf), run_cpuid(1), "番号 {leaf:#x}");
     }
@@ -233,13 +235,16 @@ fn cpuid_reports_only_the_implemented_features() {
         !matches!(step(&mut cpu, &mut ram), Err(Exit::Unsupported(_)))
     };
     // (ビット, 名乗れば解読できる命令)
-    let checks: [(u32, &[u8]); 6] = [
+    let checks: [(u32, &[u8]); 9] = [
         (0, &[0xD9, 0xE8]),
         (15, &[0x0F, 0x44, 0xC1]),
         (4, &[0x0F, 0x31]),
         (8, &[0x0F, 0xC7, 0x0E]),
         (23, &[0x0F, 0x77]),
         (25, &[0x0F, 0x28, 0xC1]),
+        (24, &[0x0F, 0xAE, 0x06]),
+        (26, &[0x66, 0x0F, 0x58, 0xC1]),
+        (19, &[0x0F, 0xAE, 0x3E]),
     ];
     for (bit, bytes) in checks {
         assert_eq!(features >> bit & 1 == 1, decodes(bytes), "EDX のビット {bit}");

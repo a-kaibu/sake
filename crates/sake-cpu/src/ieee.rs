@@ -13,6 +13,10 @@ use core::cmp::Ordering;
 
 use crate::f80::{Exceptions, Rounding, jam, shift_round};
 
+mod approx;
+
+pub use approx::{reciprocal, reciprocal_root};
+
 /// IEEE の形式。値は全て定数 (形から計算する引き算を実行時に持たない)。
 pub(crate) struct Format {
     /// 仮数のビット数。
@@ -37,6 +41,8 @@ pub(crate) struct Format {
     pub(crate) half: u64,
     /// 丸めるビットの全て 1。
     pub(crate) below: u64,
+    /// 整数ビットを 63 番目に置いた仮数で、精度より下のビットの全て 1 ((1 << widen) - 1)。
+    pub(crate) beyond: u64,
     /// 最大の有限の値の指数と仮数の欄 ((top << fraction) - 1)。
     pub(crate) largest: u64,
 }
@@ -54,6 +60,7 @@ pub(crate) const SINGLE: Format = Format {
     round: 39,
     half: 1 << 38,
     below: (1 << 39) - 1,
+    beyond: (1 << 40) - 1,
     largest: 0x7F7F_FFFF,
 };
 
@@ -70,6 +77,7 @@ pub(crate) const DOUBLE: Format = Format {
     round: 10,
     half: 1 << 9,
     below: (1 << 10) - 1,
+    beyond: (1 << 11) - 1,
     largest: 0x7FEF_FFFF_FFFF_FFFF,
 };
 
@@ -91,6 +99,7 @@ const fn consistent(format: &Format, width: u32) -> bool {
         && format.round == 62u32.wrapping_sub(format.fraction)
         && format.half == 1u64 << format.round.wrapping_sub(1)
         && format.below == (1u64 << format.round).wrapping_sub(1)
+        && format.beyond == (1u64 << format.widen).wrapping_sub(1)
         && format.largest == (format.top << format.fraction).wrapping_sub(1)
 }
 
@@ -144,14 +153,17 @@ pub struct Ieee {
     pub raised: Exceptions,
     /// 丸めた後の結果が 0 でなく最小の正規化数より小さかった (隠していない下位桁あふれの条件)。
     pub tiny: bool,
+    /// 指数の範囲を限らずに精度だけで丸めても値が変わる (隠していない上位桁あふれ・下位桁あふれのときの PE)。
+    pub rounded: bool,
 }
 
 impl Ieee {
     /// # 契約
     /// - 前: なし
-    /// - 後: ビット `bits`、例外 `raised`、小さすぎない
-    const fn exact(bits: u64, raised: Exceptions) -> Ieee {
-        Ieee { bits, raised, tiny: false }
+    /// - 後: ビット `bits`、例外 `raised`、小さすぎず、丸めで変わらない @test(sse_instructions_match_the_cpu)
+    #[must_use]
+    pub const fn exact(bits: u64, raised: Exceptions) -> Ieee {
+        Ieee { bits, raised, tiny: false, rounded: false }
     }
 }
 
@@ -296,11 +308,13 @@ fn finish(format: &Format, mode: Mode, negative: bool, exponent: i32, significan
     let sig = high | u64::from(low != 0);
     let field = exponent.saturating_sub(i32::try_from(shift).unwrap_or(0)).saturating_add(format.bias);
     let packed = round_to(format, negative, field, sig, mode.rounding);
+    // 精度の下のビット (整数ビットの下の format.fraction ビットより下)。
+    let rounded = sig & format.beyond != 0;
     if mode.flush && packed.tiny {
         let sign = if negative { 1u64 << format.sign } else { 0 };
-        return Ieee { bits: sign, raised: Exceptions::UNDERFLOW.with(Exceptions::PRECISION), tiny: true };
+        return Ieee { bits: sign, raised: Exceptions::UNDERFLOW.with(Exceptions::PRECISION), tiny: true, rounded };
     }
-    Ieee { bits: packed.bits, raised: packed.raised, tiny: packed.tiny }
+    Ieee { bits: packed.bits, raised: packed.raised, tiny: packed.tiny, rounded }
 }
 
 /// 二つのオペランドのどちらかが NaN なら、SSE の規則の結果 (一つ目が NaN ならそれを、そうでなければ二つ目を

@@ -117,6 +117,53 @@ impl Native {
     }
 }
 
+thread_local! {
+    /// SIGFPE (#XM・#MF) で命令を飛ばして続ける先の番地。SIGFPE は起こしたスレッドに届くので、スレッドごとに持つ
+    /// (試験が並んで走っても互いの行き先を書き換えない)。
+    static RESUME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// このスレッドで SIGFPE が起きた。
+    static TRAPPED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// SIGFPE を受けたら、命令を飛ばして [`RESUME`] から続ける (MXCSR の例外のフラグは、戻るときに信号の枠から
+/// 戻る値に入っている)。
+extern "C" fn resume_after_fpe(_: libc::c_int, _: *mut libc::siginfo_t, context: *mut libc::c_void) {
+    let context = context.cast::<libc::ucontext_t>();
+    // SAFETY: SA_SIGINFO の三つ目の引数は、信号を受けたスレッドの ucontext_t を指す。
+    unsafe {
+        (*context).uc_mcontext.gregs[libc::REG_RIP as usize] = RESUME.get() as i64;
+    }
+    TRAPPED.set(true);
+}
+
+impl Native {
+    /// [`Native::run`] と同じく `instruction` を一度実行するが、SIGFPE が起きたら命令列の `resume` バイト目から
+    /// 続ける。SIGFPE が起きたら `true`。
+    ///
+    /// # Safety
+    ///
+    /// [`Native::run`] と同じ。加えて `resume` は命令の境で、そこから続けても同じ約束を守る。
+    pub unsafe fn run_catching(&mut self, instruction: &[u8], resume: usize, state: &mut State) -> bool {
+        static INSTALLED: std::sync::Once = std::sync::Once::new();
+        INSTALLED.call_once(|| {
+            // SAFETY: 信号の受け手を一度だけ入れる。受け手は ucontext の RIP とスレッドごとの const 初期化の変数だけを触る。
+            unsafe {
+                let mut action: libc::sigaction = std::mem::zeroed();
+                action.sa_sigaction = resume_after_fpe as *const () as usize;
+                action.sa_flags = libc::SA_SIGINFO;
+                libc::sigemptyset(&mut action.sa_mask);
+                assert_eq!(libc::sigaction(libc::SIGFPE, &action, std::ptr::null_mut()), 0);
+            }
+        });
+        let at = self.code.as_ptr() as u64 + (PROLOGUE.len() + resume) as u64;
+        RESUME.set(at);
+        TRAPPED.set(false);
+        // SAFETY: 呼び出し側の約束どおり。
+        unsafe { self.run(instruction, state) };
+        TRAPPED.get()
+    }
+}
+
 impl Default for Native {
     fn default() -> Native {
         Native::new()

@@ -605,7 +605,7 @@ pub const DIVIDE_KIND: i32 = 0;
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: トラップの (種類, 付随の値)。割り算の誤りは (DIVIDE_KIND, divide_code)、割り込みは (6, 番号)、#MF は (8, 待つ例外の 7 ビット) @test(every_trap_round_trips_through_its_code)
+/// - 後: トラップの (種類, 付随の値)。割り算の誤りは (DIVIDE_KIND, divide_code)、割り込みは (6, 番号)、#MF は (8, 待つ例外の 7 ビット)、#XM は (9, 起きた例外の 6 ビット)、#GP は (10, 0) @test(every_trap_round_trips_through_its_code)
 #[must_use]
 pub fn trap_code(trap: Trap) -> (i32, i32) {
     match trap {
@@ -618,6 +618,8 @@ pub fn trap_code(trap: Trap) -> (i32, i32) {
         Trap::Interrupt(vector) => (6, i32::from(vector)),
         Trap::SingleStep => (7, 0),
         Trap::FloatError(pending) => (8, i32::from(pending.bits())),
+        Trap::SimdError(raised) => (9, i32::from(raised.bits())),
+        Trap::Protection => (10, 0),
     }
 }
 
@@ -642,6 +644,8 @@ pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
         6 => Trap::Interrupt(u8::try_from(value).ok()?),
         7 => Trap::SingleStep,
         8 => Trap::FloatError(sake_cpu::fpu::FloatPending::from_bits(u8::try_from(value).ok()?)),
+        9 => Trap::SimdError(sake_cpu::f80::Exceptions::from_bits(u16::try_from(value).ok()?)),
+        10 => Trap::Protection,
         _ => return None,
     })
 }

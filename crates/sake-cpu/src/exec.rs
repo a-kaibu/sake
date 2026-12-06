@@ -16,6 +16,7 @@ use crate::state::{Cpu, Flags, Reg, Regs, Width};
 mod execute;
 mod ops;
 pub(crate) mod x87;
+mod sse;
 mod cpuid;
 
 /// メモリへのアクセスの種類。
@@ -168,9 +169,41 @@ struct Store {
     addr: u32,
     bytes: [u8; 32],
     len: u8,
+    /// 書くバイトの印 (ビット i が 1 なら `bytes[i]` を書く)。MASKMOVDQU の他は全て 1。
+    mask: u32,
 }
 
 impl Store {
+    /// 書く (印の立つバイトの続きごとに一度)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 書けなければ `Fault` (それより前の続きは書いた後)
+    /// - 後: `addr` から、印の立つ `bytes` を書いた
+    /// - 変える: bus
+    /// - 失敗: 変えうる bus — 印の立つバイトの続きの、失敗したものより前は書いた
+    fn write<B: Bus>(&self, bus: &mut B) -> Result<(), Exit> {
+        let data = self.bytes.get(..usize::from(self.len)).unwrap_or(&self.bytes);
+        if self.mask == u32::MAX {
+            return bus.store(self.addr, data).map_err(Exit::Fault);
+        }
+        let mut at = 0usize;
+        while at < data.len() {
+            let selected = |i: usize| u32::try_from(i).is_ok_and(|i| self.mask.checked_shr(i).is_some_and(|bits| bits & 1 != 0));
+            if !selected(at) {
+                at += 1;
+                continue;
+            }
+            let start = at;
+            while at < data.len() && selected(at) {
+                at += 1;
+            }
+            let addr = self.addr.wrapping_add(u32::try_from(start).unwrap_or(0));
+            bus.store(addr, data.get(start..at).unwrap_or(&[])).map_err(Exit::Fault)?;
+        }
+        Ok(())
+    }
+
     /// # 契約
     /// - 前: なし
     /// - 後: `addr` へ幅 `width` の `value` (小さい順) を書く書き込み
@@ -186,7 +219,7 @@ impl Store {
             Width::W16 => 2,
             Width::W32 => 4,
         };
-        Store { addr, bytes, len }
+        Store { addr, bytes, len, mask: u32::MAX }
     }
 
     /// `data` (32 バイトまで。超えた分は書かない) を `addr` から書く。
@@ -200,15 +233,25 @@ impl Store {
         if let (Some(to), Some(from)) = (bytes.get_mut(..len), data.get(..len)) {
             to.copy_from_slice(from);
         }
-        Store { addr, bytes, len: u8::try_from(len).unwrap_or(0) }
+        Store { addr, bytes, len: u8::try_from(len).unwrap_or(0), mask: u32::MAX }
     }
 }
 
-/// FNSAVE の像の書き込み。像は 108 バイトまでで [`Store`] に入らないので、書くときに命令の前の x87 の状態から作る。
+/// FNSAVE・FXSAVE の像の書き込み。像は [`Store`] に入らないので、書くときに命令の前の状態から作る。
 #[derive(Clone, Copy, Debug)]
-struct Saved {
-    addr: u32,
-    layout: crate::inst::x87::Layout,
+enum Saved {
+    /// FNSAVE の形 `layout` の x87 の像。
+    X87 {
+        /// 番地。
+        addr: u32,
+        /// 形。
+        layout: crate::inst::x87::Layout,
+    },
+    /// FXSAVE の像 (x87 と SSE)。
+    Fx {
+        /// 番地 (16 の倍数)。
+        addr: u32,
+    },
 }
 
 /// 命令の後に起こすトラップと、書き込み。
@@ -230,7 +273,7 @@ impl Done {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: FNSAVE の像の書き込み `saved` だけをして、後のトラップの無い完了
+    /// - 後: FNSAVE・FXSAVE の像の書き込み `saved` だけをして、後のトラップの無い完了
     const fn saved(saved: Saved) -> Done {
         Done { store: None, saved: Some(saved), after: None }
     }
@@ -240,8 +283,11 @@ impl Done {
 struct Ctx<'a, B> {
     old: &'a Cpu,
     next: Regs,
-    /// x87 の命令が書く x87 の状態 (x87 の命令のときだけ写す)。
-    fpu: Option<crate::fpu::Fpu>,
+    /// x87 の命令が書く x87 の状態 (x87 の命令のときだけ写す)。写しは `step` の中にあり、文脈は指すだけにする
+    /// (値で持つと、どの命令でも文脈を作って分ける度に写しの大きさの分を動かす)。
+    fpu: &'a mut Option<crate::fpu::Fpu>,
+    /// SSE の命令が書く SSE の状態 (SSE の命令のときだけ写す)。`fpu` と同じく指すだけにする。
+    sse: &'a mut Option<crate::sse::Sse>,
     bus: &'a mut B,
     undefined: u32,
 }
@@ -473,31 +519,50 @@ pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, 
 /// - 前: なし
 /// - 拒む: 止まる理由 (fault、扱わない命令、CPU の例外、ソフトウェア割り込み、一命令ごとのトラップ)
 /// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い、未定義にしたフラグのビットを返す @test(the_reference_interpreter_matches_the_real_cpu) @test(a_faulting_store_changes_nothing) @test(push_and_pop_move_the_stack_by_four)
-/// - 変える: bus, cpu.regs, cpu.fpu
-/// - 失敗: 変えうる cpu.regs, cpu.fpu, bus — 命令の後のトラップ (INT3・INTO・INT n・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。fault・扱わない命令・命令の先頭を指す例外では状態もメモリも変えない (Bus の実装は失敗の理由を控えてよい) @test(a_faulting_store_changes_nothing) @test(a_faulting_call_does_not_push_the_return_address) @test(division_errors_say_why_and_leave_the_state)
+/// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
+/// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — 命令の後のトラップ (INT3・INTO・INT n・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。#XM では MXCSR の例外のフラグだけを書く。fault・扱わない命令・命令の先頭を指す例外では状態もメモリも変えない (Bus の実装は失敗の理由を控えてよい) @test(a_faulting_store_changes_nothing) @test(a_faulting_call_does_not_push_the_return_address) @test(division_errors_say_why_and_leave_the_state)
 pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let eip = cpu.eip;
     let inst = fetch_decode(bus, eip)?;
     let single_step = cpu.flags.any(Flags::TF);
     let mut next = cpu.regs;
     next.eip = eip.wrapping_add(u32::from(inst.len));
-    let mut ctx = Ctx { old: cpu, next, fpu: None, bus, undefined: 0 };
-    let done = ctx.execute(inst.op).map_err(|exit| match exit {
-        Exit::Fault(fault) => Exit::Fault(fault.reported_for(inst.op)),
-        Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) => exit,
-    })?;
-    let (next, fpu, undefined) = (ctx.next, ctx.fpu, ctx.undefined);
+    let (mut fpu, mut sse) = (None, None);
+    let mut ctx = Ctx { old: cpu, next, fpu: &mut fpu, sse: &mut sse, bus, undefined: 0 };
+    let done = ctx.execute(inst.op);
+    let (next, undefined) = (ctx.next, ctx.undefined);
+    let done = match done {
+        Ok(done) => done,
+        // #XM は命令の前の状態のまま止まるが、MXCSR の例外のフラグは立つ。
+        Err(Exit::Trap(Trap::SimdError(unmasked))) => {
+            if let Some(sse) = sse {
+                cpu.sse.set_mxcsr(sse.mxcsr()).unwrap_or(());
+            }
+            return Err(Exit::Trap(Trap::SimdError(unmasked)));
+        }
+        Err(Exit::Fault(fault)) => return Err(Exit::Fault(fault.reported_for(inst.op))),
+        Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_))) => return Err(exit),
+    };
     if let Some(store) = done.store {
-        let data = store.bytes.get(..usize::from(store.len)).unwrap_or(&store.bytes);
-        bus.store(store.addr, data).map_err(Exit::Fault)?;
+        store.write(bus)?;
     }
-    if let Some(saved) = done.saved {
-        let (image, len) = x87::image(&cpu.fpu, saved.layout);
-        bus.store(saved.addr, image.get(..len).unwrap_or(&image)).map_err(Exit::Fault)?;
+    match done.saved {
+        Some(Saved::X87 { addr, layout }) => {
+            let (image, len) = x87::image(&cpu.fpu, layout);
+            bus.store(addr, image.get(..len).unwrap_or(&image)).map_err(Exit::Fault)?;
+        }
+        Some(Saved::Fx { addr }) => {
+            let image = crate::context::fx_saved(&cpu.fpu, &cpu.sse);
+            bus.store(addr, image.get(..crate::context::FX_WRITTEN).unwrap_or(&image)).map_err(Exit::Fault)?;
+        }
+        None => {}
     }
     cpu.regs = next;
     if let Some(fpu) = fpu {
         cpu.fpu = fpu;
+    }
+    if let Some(sse) = sse {
+        cpu.sse = sse;
     }
     if let Some(trap) = done.after {
         return Err(Exit::Trap(trap));
@@ -518,7 +583,7 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
 pub const fn completed(exit: Exit) -> u64 {
     match exit {
         Exit::Trap(Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep) => 1,
-        Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_))
+        Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Protection)
         | Exit::Budget
         | Exit::Gate(_)
         | Exit::Fault(_)
@@ -533,7 +598,7 @@ pub const fn completed(exit: Exit) -> u64 {
 /// # 契約
 /// - 前: なし
 /// - 後: 境界 `gate` に入るか (その命令を読まずに)、`budget` 個の命令を完了するか、命令が止まるまで実行し、止まった理由と完了した命令の数 @test(a_gate_stops_before_running_anything_there) @test(the_budget_counts_instructions_and_rep_iterations) @test(the_reference_interpreter_matches_the_real_cpu)
-/// - 変える: bus, cpu.regs, cpu.fpu
+/// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
 pub fn run<B: Bus>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Ran {
     let mut steps = 0u64;
     loop {

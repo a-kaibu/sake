@@ -2,7 +2,7 @@
 //! 既定の ANSI コードページは CI の Windows 実機と同じ 1252 にする。日本語版 Windows 実機で測った出力
 //! (guest/*.ja-golden、[`JapaneseGolden`]) とは 932 で比べる。
 
-use sake::end::End;
+use sake::end::{Detail, End};
 use sake::host::fake::{Behavior, FakeHost};
 use sake::run::{CodePage, Options, Program, Reference, run_program};
 use sake_testkit::JapaneseGolden;
@@ -38,7 +38,7 @@ pub fn matches_windows_with_stderr<'p>(program: impl Into<Program<'p>>, golden: 
     let outcome = run_program(&mut host, &mut Reference, program.into(), Options { code_page, ..Options::default() });
     // 処理されなかった例外で終わるゲストは、終了コードがその例外の番号 (アクセス違反だけが触れた所を持つ)。
     let ended = if let End::Exited { code, exception } = outcome.end {
-        code == exit && exception.is_none_or(|exception| exception.code == exit && (exception.violation.is_none() == (exit != 0xC000_0005)))
+        code == exit && exception.is_none_or(|exception| exception.code == exit && (matches!(exception.detail, Detail::Access(_)) == (exit == 0xC000_0005)))
     } else {
         false
     };

@@ -15,7 +15,10 @@ use super::{Cursor, DecodeError, Prefixes, modrm, relative};
 pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> Result<Op, DecodeError> {
     let wide = prefixes.wide();
     let opcode = cur.u8()?;
-    // F2・F3 つきの 2 バイト命令は別の命令 (POPCNT、TZCNT、LZCNT、SSE) を表す。
+    if let Some(op) = super::sse::sse(cur, prefixes, opcode)? {
+        return Ok(op);
+    }
+    // F2・F3 つきの他の 2 バイト命令は別の命令 (POPCNT、TZCNT、LZCNT、SSE3 以降) を表す。
     if prefixes.rep != Rep::None {
         return Err(DecodeError::Unsupported);
     }

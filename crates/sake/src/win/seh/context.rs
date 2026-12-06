@@ -33,7 +33,7 @@ const CR0_NPX: usize = 0x88;
 const SEGMENTS: usize = 0x8C;
 const INTEGERS: usize = 0x9C;
 const CONTROL: usize = 0xB4;
-const EXTENDED: usize = 0xCC;
+pub(super) const EXTENDED: usize = 0xCC;
 /// ゲストが書ける EFLAGS のビット (Windows の EFLAGS_USER_SANITIZE)。割り込みの許しは常に立てる。
 const USER_FLAGS: u32 = 0x003F_4DD7;
 const INTERRUPTS: u32 = 0x200;
@@ -93,18 +93,23 @@ pub(super) fn encode(cpu: &Cpu, eip: u32) -> [u8; 0x2CC] {
         put(&mut out, CONTROL.saturating_add(at.saturating_mul(4)), value);
     }
     if let Some(slot) = out.get_mut(EXTENDED..) {
-        slot.copy_from_slice(&fx_saved(&cpu.fpu));
+        slot.copy_from_slice(&fx_saved(&cpu.fpu, &cpu.sse));
     }
     out
 }
 
 /// CONTEXT `bytes` を、その ContextFlags の部分だけスレッドの状態 `cpu` へ読み戻す (NtContinue)。
+/// 拡張の部分の MXCSR に予約のビットが立っていれば、拡張の部分 (x87・MXCSR・XMM) は読まずに `None` を返す
+/// (Windows 実機は、その CONTEXT のまま読みのアクセス違反を上げる。guest/sse.golden の xm.resume_reserved)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 制御の部分 (EBP・EIP・EFLAGS をゲストが書けるビットに割り込みの許しを立てて・ESP)、整数の部分、拡張の部分 (FXSAVE の形の x87)、拡張の部分が無ければ x87 の部分 (FNSAVE の形) を読み戻す。セグメントとデバッグの部分は読まない @test(the_seh_scenario_matches_windows) @test(a_context_round_trips_the_thread_state)
+/// - 拒む: 拡張の部分の MXCSR に予約のビットが立っていれば、拡張の部分を読まずに `None` (制御と整数の部分は読み戻す)
+/// - 後: 制御の部分 (EBP・EIP・EFLAGS をゲストが書けるビットに割り込みの許しを立てて・ESP)、整数の部分、拡張の部分 (FXSAVE の形の x87・MXCSR・XMM)、拡張の部分が無ければ x87 の部分 (FNSAVE の形) を読み戻す。セグメントとデバッグの部分は読まない @test(the_seh_scenario_matches_windows) @test(a_context_round_trips_the_thread_state) @test(sake::sse sse::the_default_host_matches_windows)
 /// - 変える: cpu
-pub(super) fn decode(cpu: &mut Cpu, bytes: &[u8; 0x2CC]) {
+/// - 失敗: 変えうる cpu — 制御と整数の部分は読み戻したまま
+#[must_use]
+pub(super) fn decode(cpu: &mut Cpu, bytes: &[u8; 0x2CC]) -> Option<()> {
     let flags = word(bytes, 0);
     if flags & CONTEXT_CONTROL == CONTEXT_CONTROL {
         cpu.set_reg(Reg::Ebp, word(bytes, CONTROL));
@@ -119,11 +124,12 @@ pub(super) fn decode(cpu: &mut Cpu, bytes: &[u8; 0x2CC]) {
     }
     if flags & CONTEXT_EXTENDED_REGISTERS == CONTEXT_EXTENDED_REGISTERS {
         if let Some(Ok(image)) = bytes.get(EXTENDED..).map(<[u8; FX_BYTES]>::try_from) {
-            fx_restore(&mut cpu.fpu, &image);
+            fx_restore(&mut cpu.fpu, &mut cpu.sse, &image)?;
         }
     } else if flags & CONTEXT_FLOATING_POINT == CONTEXT_FLOATING_POINT
         && let Some(Ok(image)) = bytes.get(FLOAT_SAVE..CR0_NPX).map(<[u8; SAVE_BYTES]>::try_from)
     {
         restore(&mut cpu.fpu, &image);
     }
+    Some(())
 }

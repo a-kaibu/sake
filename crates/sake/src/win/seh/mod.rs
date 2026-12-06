@@ -24,7 +24,7 @@ mod unwind;
 pub use unwind::{APIS, Request};
 
 use super::*;
-use crate::win::error::{STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_UNDERFLOW};
+use crate::win::error::{STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};
 
 /// 例外の記録 (EXCEPTION_RECORD) のバイト数。
 const RECORD_BYTES: u32 = 80;
@@ -106,24 +106,32 @@ impl Record {
     }
 
     /// CPU が起こした例外の記録。アクセス違反は触れ方 (読み 0、書き 1、実行 8) とアドレスの二つの引数を
-    /// 持つ。ブレークポイントと x87 の例外は 0 の引数を一つ持つ (guest/seh.golden の break と wait)。
+    /// 持つ。SSE の例外は 0 と MXCSR の二つの引数を持つ (guest/sse.golden)。ブレークポイントと x87 の例外は
+    /// 0 の引数を一つ持つ (guest/seh.golden の break と wait)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 例外の番号とアドレス、アクセス違反なら二つの引数、ブレークポイントと x87 の例外なら 0 の引数一つ、他は引数なし @test(the_seh_scenario_matches_windows)
+    /// - 後: 例外の番号とアドレス、アクセス違反なら触れ方とアドレスの二つの引数、SSE の例外なら 0 と MXCSR の二つの引数、ブレークポイントと x87 の例外なら 0 の引数一つ、他は引数なし @test(the_seh_scenario_matches_windows)
     fn of(exception: Exception) -> Record {
         let mut record = Record::plain(exception.code, 0, 0, exception.eip);
         if exception.code == STATUS_BREAKPOINT || (STATUS_FLOAT_DENORMAL_OPERAND..=STATUS_FLOAT_UNDERFLOW).contains(&exception.code) {
             record.params = 1;
         }
-        if let Some(violation) = exception.violation {
-            let access = match violation.access {
-                Touch::Read => 0,
-                Touch::Write => 1,
-                Touch::Execute => 8,
-            };
+        let pair = match exception.detail {
+            Detail::Plain => None,
+            Detail::Access(violation) => Some((
+                match violation.access {
+                    Touch::Read => 0,
+                    Touch::Write => 1,
+                    Touch::Execute => 8,
+                },
+                violation.addr,
+            )),
+            Detail::Simd { mxcsr } => Some((0, mxcsr)),
+        };
+        if let Some((first, second)) = pair {
             record.params = 2;
-            record.info = [access, violation.addr, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            record.info = [first, second, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         }
         record
     }
@@ -132,18 +140,26 @@ impl Record {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 番号とアドレス。アクセス違反で引数が二つ以上なら、その触れ方 (1 は書き、8 は実行、他は読み) とアドレス
+    /// - 後: 番号とアドレス。アクセス違反で引数が二つ以上なら、その触れ方 (1 は書き、8 は実行、他は読み) とアドレス。SSE の例外で引数が二つ以上なら、二つ目の MXCSR
     fn exception(&self) -> Exception {
-        let [access, addr, ..] = self.info;
-        let violation = (self.code == STATUS_ACCESS_VIOLATION && self.params >= 2).then_some(Violation {
-            addr,
-            access: match access {
-                1 => Touch::Write,
-                8 => Touch::Execute,
-                _ => Touch::Read,
-            },
-        });
-        Exception { code: self.code, eip: self.address, violation }
+        let [first, second, ..] = self.info;
+        let detail = if self.params < 2 {
+            Detail::Plain
+        } else if self.code == STATUS_ACCESS_VIOLATION {
+            Detail::Access(Violation {
+                addr: second,
+                access: match first {
+                    1 => Touch::Write,
+                    8 => Touch::Execute,
+                    _ => Touch::Read,
+                },
+            })
+        } else if self.code == STATUS_FLOAT_MULTIPLE_TRAPS || self.code == STATUS_FLOAT_MULTIPLE_FAULTS {
+            Detail::Simd { mxcsr: second }
+        } else {
+            Detail::Plain
+        };
+        Exception { code: self.code, eip: self.address, detail }
     }
 
     /// ゲストのメモリの形。

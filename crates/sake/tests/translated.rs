@@ -179,6 +179,15 @@ mod translated {
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::X87_GOLDEN));
     }
 
+    /// SSE の命令は翻訳せずに参照実行器で動かす。#XM・#GP の例外と、ハンドラが CONTEXT の MXCSR と XMM を
+    /// 書き換えて続けた後も、翻訳した実行は Windows 実機と同じ。
+    #[test]
+    fn the_sse_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = same(sake_testkit::SSE, Behavior::default(), Options::default(), CacheLimits::DEFAULT);
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::SSE_EXIT, exception: None });
+        assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(sake_testkit::SSE_GOLDEN));
+    }
+
     /// ゲストの C のランタイム (sake の msvcrt.dll) の確保と文字列の関数も、翻訳した実行で Windows 実機と同じ。
     #[test]
     fn the_crt_scenario_translated_matches_windows() {

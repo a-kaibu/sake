@@ -3,7 +3,7 @@
 //! RtlpUnwindHandler の扱いを、実装とは別に表に書いて比べる。
 
 use super::bottom::{Verdict, verdict};
-use super::context::{decode, encode};
+use super::context::{EXTENDED, decode, encode};
 use super::dispatch::{Next, after_exception, on_stack};
 use super::unwind::after_unwind;
 use super::*;
@@ -76,13 +76,17 @@ proptest! {
         }
     }
 
-    /// CONTEXT は汎用レジスタ・EIP・EFLAGS (ゲストが書けるビットに割り込みの許しを立てて) を読み戻し、
-    /// FloatSave の語の欄の上位 16 ビットは 0。拡張の部分があれば FloatSave は読まない。
+    /// CONTEXT は汎用レジスタ・EIP・EFLAGS (ゲストが書けるビットに割り込みの許しを立てて)・XMM・MXCSR を読み戻し、
+    /// FloatSave の語の欄の上位 16 ビットは 0。拡張の部分があれば FloatSave は読まない。拡張の部分の MXCSR に
+    /// 予約のビットがあれば、拡張の部分を読まずに拒む (制御と整数の部分は読む)。
     #[test]
-    fn a_context_round_trips_the_thread_state(regs: [u32; 8], eip: u32, flags: u32, status: u16) {
+    fn a_context_round_trips_the_thread_state(regs: [u32; 8], eip: u32, flags: u32, status: u16, xmm: [u128; 8], mxcsr in prop_oneof![0u32..0x1_0000, any::<u32>()]) {
         let mut cpu = Cpu::new(0);
         for (at, value) in (0u8..8).zip(regs) {
             cpu.set_reg(Reg::from_bits(at), value);
+        }
+        for (at, value) in (0u8..8).zip(xmm) {
+            cpu.sse.set_xmm(at, value);
         }
         cpu.flags = Flags::from_bits(flags);
         let mut bytes = encode(&cpu, eip);
@@ -92,8 +96,18 @@ proptest! {
         if let Some(slot) = bytes.get_mut(0x20..0x22) {
             slot.copy_from_slice(&status.to_le_bytes());
         }
+        if let Some(slot) = bytes.get_mut(EXTENDED + 24..EXTENDED + 28) {
+            slot.copy_from_slice(&mxcsr.to_le_bytes());
+        }
         let mut back = Cpu::new(0);
-        decode(&mut back, &bytes);
+        let read = decode(&mut back, &bytes);
+        prop_assert_eq!(read.is_some(), mxcsr >> 16 == 0);
+        if read.is_some() {
+            prop_assert_eq!(back.sse.mxcsr(), mxcsr);
+            prop_assert_eq!(back.sse.xmm, cpu.sse.xmm);
+        } else {
+            prop_assert_eq!(back.sse, Cpu::new(0).sse);
+        }
         for at in 0u8..8 {
             prop_assert_eq!(back.reg(Reg::from_bits(at)), cpu.reg(Reg::from_bits(at)));
         }

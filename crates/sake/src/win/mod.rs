@@ -62,7 +62,7 @@ use kome::{
 use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
-use crate::end::{Broken, End, Exception, Touch, Unsupported, Violation, or_limit};
+use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::load;
@@ -388,6 +388,17 @@ fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
     }
 }
 
+/// 境界の入口の表の `index` 番目のアドレス。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 境界の範囲を超えれば `None`
+/// - 後: GATE_FIRST から GATE_SLOT ごとに並べた `index` 番目のアドレス @test(sake::sse sse::the_default_host_matches_windows)
+fn gate_at(index: usize) -> Option<u32> {
+    let offset = u32::try_from(index).ok()?.checked_mul(GATE_SLOT)?;
+    GATE_FIRST.checked_add(offset).filter(|addr| *addr <= GATE_LAST)
+}
+
 /// ゲストのポインタへの読み書きが失敗したときの例外。
 ///
 /// # 契約
@@ -403,7 +414,7 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 /// - 前: なし
 /// - 後: STATUS_ACCESS_VIOLATION で、触れたアドレスと触れ方を持つ例外
 fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
-    Exception { code: STATUS_ACCESS_VIOLATION, eip, violation: Some(Violation { addr, access }) }
+    Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr, access }) }
 }
 
 /// 実行器の触れ方を、例外の記録の触れ方にする。
@@ -656,6 +667,16 @@ impl Windows {
         self.gate_address(target)
     }
 
+    /// 既にある境界の入口 `target` のアドレス (作らない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 入口が無いか境界の範囲を超えれば `None`
+    /// - 後: `target` の入口のアドレス @test(sake::sse sse::the_default_host_matches_windows)
+    fn gate_of(&self, target: &GateTarget) -> Option<u32> {
+        gate_at(self.gates.iter().position(|gate| gate == target)?)
+    }
+
     /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
     ///
     /// # 契約
@@ -665,15 +686,11 @@ impl Windows {
     /// - 変える: self.gates
     /// - 失敗: 変えうる self.gates — 新しい入口を足した後で範囲を超えると分かる
     fn gate_address(&mut self, target: GateTarget) -> Option<u32> {
-        let index = match self.gates.iter().position(|gate| *gate == target) {
-            Some(index) => index,
-            None => {
-                self.gates.push(target);
-                self.gates.len().checked_sub(1)?
-            }
-        };
-        let offset = u32::try_from(index).ok()?.checked_mul(GATE_SLOT)?;
-        GATE_FIRST.checked_add(offset).filter(|addr| *addr <= GATE_LAST)
+        if let Some(addr) = self.gate_of(&target) {
+            return Some(addr);
+        }
+        self.gates.push(target);
+        gate_at(self.gates.len().checked_sub(1)?)
     }
 
     /// プロセスとスレッドの環境のための一ページを確保する。

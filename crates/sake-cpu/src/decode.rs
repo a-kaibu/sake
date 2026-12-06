@@ -4,6 +4,7 @@ use crate::inst::{AddrSize, Alu, Atomicity, BitOp, Inst, MemRef, Op, Place, Rep,
 use crate::state::{Reg, RegRef, Width};
 
 mod one_byte;
+mod sse;
 mod two_byte;
 mod x87;
 
@@ -382,6 +383,7 @@ fn lockable(op: &Op) -> bool {
         | Op::Trap(_)
         | Op::Into
         | Op::X87(_)
+        | Op::Sse(_)
         | Op::Cpuid => false,
     }
 }

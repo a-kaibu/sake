@@ -5,6 +5,7 @@
 use crate::alu::{Cond, Shift};
 use crate::state::{Reg, RegRef, Width};
 
+pub mod sse;
 pub mod x87;
 
 /// メモリのオペランドに足すセグメントの基底。CS・DS・ES・SS の基底は 0 で、区別しない。
@@ -336,6 +337,7 @@ impl Op {
             | Op::Trap(_)
             | Op::Into
             | Op::X87(_)
+            | Op::Sse(_)
             | Op::Cpuid => return false,
         };
         matches!(place, Place::Mem(_))
@@ -364,7 +366,19 @@ pub enum Trap {
     /// 隠していない x87 の例外が待つところで、待つ x87 の命令を始めた (#MF)。EIP は命令の先頭で、
     /// 状態は命令の前のまま。
     FloatError(crate::fpu::FloatPending),
+    /// SSE の命令が隠していない例外を起こした (#XM)。値は起きた例外のうち隠していないもの (MXCSR の並び)。
+    /// EIP は命令の先頭で、XMM と書き込みは命令の前のまま (MXCSR のフラグだけ立つ)。
+    SimdError(crate::f80::Exceptions),
+    /// 利用者のコードに許された命令が、揃っていない番地 (揃った番地を求める SSE の命令) か MXCSR の予約のビット
+    /// (LDMXCSR・FXRSTOR) で #GP を起こした。EIP は命令の先頭で、状態は命令の前のまま。
+    Protection,
 }
+
+/// 解読した命令の大きさの上限 (バイト)。解読と実行は命令ごとに `Op` を写すので、どの形を足しても
+/// これを超えない (SSE の移す命令に二つの `Xmm` を持たせて 28 から 32 になり、参照実行器が 7% 遅くなった)。
+pub const OP_BYTES: usize = 28;
+
+const _: () = assert!(core::mem::size_of::<Op>() <= OP_BYTES);
 
 /// 一つの命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -638,6 +652,8 @@ pub enum Op {
     Into,
     /// x87 の命令。
     X87(x87::X87),
+    /// SSE・SSE2 の命令。
+    Sse(sse::Sse),
     /// CPUID: EAX の番号の CPU の機能の表を EAX・EBX・ECX・EDX へ書く (sake-cpu の決まった表)。
     Cpuid,
 }

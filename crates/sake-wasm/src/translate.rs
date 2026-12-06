@@ -21,14 +21,14 @@ pub struct Block {
     pub wasm: Vec<u8>,
 }
 
-/// 制御を移す、フラグの TF を変えうる、または参照実行器に任せる (x87) 命令。ブロックの最後に置く。
+/// 制御を移す、フラグの TF を変えうる、または参照実行器に任せる (x87・SSE) 命令。ブロックの最後に置く。
 ///
 /// # 契約
 /// - 前: なし
 /// - 後: ブロックの最後に置く命令か: 制御を移す、TF を変えうる (POPFD)、トラップ、参照実行器に任せる (x87)
 pub(crate) const fn ends_block(op: Op) -> bool {
     match op {
-        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popfd | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Cpuid => true,
+        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popfd | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Sse(_) | Op::Cpuid => true,
         Op::Alu { .. }
         | Op::Test { .. }
         | Op::Mov { .. }

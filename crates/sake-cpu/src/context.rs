@@ -1,9 +1,8 @@
 //! OS が例外の CONTEXT に書く x87 の像: FNSAVE の 32 ビットの形 (FloatSave) と FXSAVE の形
 //! (ExtendedRegisters の 512 バイト)。
 //!
-//! この CPU は SSE を持たない (CPUID に FXSR・SSE の印が無い) ので、FXSAVE の形の MXCSR は電源投入の
-//! 値のまま (0x1F80) で、XMM レジスタは 0。x87 の部分は FXSAVE と同じ並び (制御語、状態語、縮めたタグ、
-//! FOP、FIP、FCS、FDP、FDS、MXCSR、MXCSR_MASK、16 バイトごとの ST(0) から ST(7))。
+//! FXSAVE の形は FXSAVE の命令と同じ並び (制御語、状態語、縮めたタグ、FOP、FIP、FCS、FDP、FDS、MXCSR、
+//! MXCSR_MASK、16 バイトごとの ST(0) から ST(7)、16 バイトごとの XMM0 から XMM7)。
 
 use crate::exec::x87::env::{IMAGE_BYTES, image, load_image};
 use crate::fpu::Fpu;
@@ -13,10 +12,11 @@ use crate::inst::x87::Layout;
 pub const SAVE_BYTES: usize = IMAGE_BYTES;
 /// FXSAVE の形の像のバイト数。
 pub const FX_BYTES: usize = 512;
-/// SSE の制御と状態のレジスタの電源投入の値 (全ての例外を隠し、近い方へ丸める)。
-pub const MXCSR: u32 = 0x1F80;
-/// MXCSR の書けるビット (FXSAVE が書く MXCSR_MASK)。
-pub const MXCSR_MASK: u32 = 0xFFFF;
+pub use crate::sse::{MXCSR_INIT as MXCSR, MXCSR_MASK};
+use crate::sse::Sse;
+/// 32 ビットのコードの FXSAVE が書くバイト数 (XMM7 の欄の終わりまで。64 ビットモードだけの XMM8 から XMM15 の欄と、
+/// 予約・ソフトウェアの使う欄は書かない)。
+pub const FX_WRITTEN: usize = FX_XMM + 8 * FX_REG;
 /// FXSAVE の形の欄の位置。
 const FX_CONTROL: usize = 0;
 const FX_STATUS: usize = 2;
@@ -30,8 +30,10 @@ const FX_REGS: usize = 32;
 /// FXSAVE の形の一つのレジスタの欄の幅。
 const FX_REG: usize = 16;
 
-// FXSAVE の形の ST(7) の欄は XMM の欄 (160 バイト目) の前で終わる。
-const _: () = assert!(FX_REGS + 8 * FX_REG == 160);
+/// XMM0 の欄。
+const FX_XMM: usize = 160;
+// FXSAVE の形の ST(7) の欄は XMM の欄の前で終わる。
+const _: () = assert!(FX_REGS + 8 * FX_REG == FX_XMM);
 
 /// FNSAVE の 32 ビットの形の像 (環境の 28 バイトと ST(0) から ST(7) の 80 バイト)。
 ///
@@ -78,9 +80,9 @@ fn take<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: x87 の制御語・状態語・縮めたタグ (空きでない物理的なレジスタのビットが 1)・FOP・FIP・FDP、MXCSR と MXCSR_MASK、ST(0) から ST(7) を置き、他は 0 @test(a_saved_context_restores_the_same_fpu)
+/// - 後: x87 の制御語・状態語・縮めたタグ (空きでない物理的なレジスタのビットが 1)・FOP・FIP・FDP、MXCSR と MXCSR_MASK、ST(0) から ST(7)、XMM0 から XMM7 を置き、他は 0 @test(a_saved_context_restores_the_same_fpu)
 #[must_use]
-pub fn fx_saved(fpu: &Fpu) -> [u8; FX_BYTES] {
+pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
     let mut out = [0u8; FX_BYTES];
     put(&mut out, FX_CONTROL, &fpu.control().to_le_bytes());
     put(&mut out, FX_STATUS, &fpu.status().to_le_bytes());
@@ -95,21 +97,32 @@ pub fn fx_saved(fpu: &Fpu) -> [u8; FX_BYTES] {
     put(&mut out, FX_OPCODE, &(fpu.last_opcode & 0x7FF).to_le_bytes());
     put(&mut out, FX_IP, &fpu.last_ip.to_le_bytes());
     put(&mut out, FX_DATA, &fpu.last_data.to_le_bytes());
-    put(&mut out, FX_MXCSR, &MXCSR.to_le_bytes());
+    put(&mut out, FX_MXCSR, &sse.mxcsr().to_le_bytes());
     put(&mut out, FX_MXCSR_MASK, &MXCSR_MASK.to_le_bytes());
     for i in 0u8..8 {
         put(&mut out, FX_REGS.saturating_add(usize::from(i).saturating_mul(FX_REG)), &fpu.raw(i).to_bytes());
     }
+    for i in 0u8..8 {
+        put(&mut out, FX_XMM.saturating_add(usize::from(i).saturating_mul(FX_REG)), &sse.reg(i).to_le_bytes());
+    }
     out
 }
 
-/// FXSAVE の形の像の x87 の部分を読み込む (FXRSTOR)。MXCSR と XMM は持たないので読まない。
+/// FXSAVE の形の像を読み込む (FXRSTOR)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 制御語・状態語・FOP・FIP・FDP と ST(0) から ST(7) を読み、縮めたタグのビットが 0 の物理的なレジスタを空きにする @test(a_saved_context_restores_the_same_fpu)
-/// - 変える: fpu
-pub fn fx_restore(fpu: &mut Fpu, bytes: &[u8; FX_BYTES]) {
+/// - 拒む: MXCSR の予約のビットが立っていれば `None` (#GP。何も変えない)
+/// - 後: 制御語・状態語・FOP・FIP・FDP と ST(0) から ST(7) を読み、縮めたタグのビットが 0 の物理的なレジスタを空きにし、MXCSR と XMM0 から XMM7 を読む @test(a_saved_context_restores_the_same_fpu)
+/// - 変える: fpu, sse
+/// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
+pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Option<()> {
+    let mut restored = *sse;
+    restored.set_mxcsr(u32::from_le_bytes(take(bytes, FX_MXCSR)))?;
+    for i in 0u8..8 {
+        restored.set_xmm(i, u128::from_le_bytes(take(bytes, FX_XMM.saturating_add(usize::from(i).saturating_mul(FX_REG)))));
+    }
+    *sse = restored;
     fpu.set_control(u16::from_le_bytes(take(bytes, FX_CONTROL)));
     fpu.set_status(u16::from_le_bytes(take(bytes, FX_STATUS)));
     fpu.last_opcode = u16::from_le_bytes(take(bytes, FX_OPCODE)) & 0x7FF;
@@ -127,6 +140,7 @@ pub fn fx_restore(fpu: &mut Fpu, bytes: &[u8; FX_BYTES]) {
         }
     }
     fpu.set_tags(tags);
+    Some(())
 }
 
 #[cfg(test)]
@@ -162,22 +176,36 @@ mod tests {
         /// FNSAVE の形の像も FXSAVE の形の像も、読み戻せば同じ x87 になる。FXSAVE の形は MXCSR の電源投入の
         /// 値と書けるビットを置き、縮めたタグは空きでない物理的なレジスタのビットが 1。
         #[test]
-        fn a_saved_context_restores_the_same_fpu(fpu in any_fpu()) {
+        fn a_saved_context_restores_the_same_fpu(fpu in any_fpu(), xmm: [u128; 8], mxcsr in 0u32..0x1_0000, reserved in 1u32..0x1_0000) {
             let mut back = Fpu::INIT;
             restore(&mut back, &saved(&fpu));
             prop_assert_eq!(back, fpu);
-            let image = fx_saved(&fpu);
+            let mut sse = Sse::INIT;
+            sse.xmm = xmm;
+            prop_assert_eq!(sse.set_mxcsr(mxcsr), Some(()));
+            let image = fx_saved(&fpu, &sse);
             let mut back = Fpu::INIT;
-            fx_restore(&mut back, &image);
+            let mut sse_back = Sse::INIT;
+            prop_assert_eq!(fx_restore(&mut back, &mut sse_back, &image), Some(()));
             prop_assert_eq!(back, fpu);
-            prop_assert_eq!(take::<4>(&image, FX_MXCSR), MXCSR.to_le_bytes());
+            prop_assert_eq!(sse_back, sse);
+            prop_assert_eq!(take::<4>(&image, FX_MXCSR), mxcsr.to_le_bytes());
+            // MXCSR の予約のビットが立った像は読まない (何も変えない)。
+            let mut bad = image;
+            if let Some(field) = bad.get_mut(FX_MXCSR..FX_MXCSR + 4) {
+                field.copy_from_slice(&(mxcsr | reserved << 16).to_le_bytes());
+            }
+            let mut untouched = Fpu::INIT;
+            let mut sse_untouched = Sse::INIT;
+            prop_assert_eq!(fx_restore(&mut untouched, &mut sse_untouched, &bad), None);
+            prop_assert_eq!((untouched, sse_untouched), (Fpu::INIT, Sse::INIT));
             prop_assert_eq!(take::<4>(&image, FX_MXCSR_MASK), MXCSR_MASK.to_le_bytes());
             let [abridged] = take::<1>(&image, FX_TAGS);
             for at in 0u8..8 {
                 let empty = fpu.tags().wrapping_shr(u32::from(at).wrapping_mul(2)) & 3 == 3;
                 prop_assert_eq!(abridged & 1u8.wrapping_shl(u32::from(at)) == 0, empty);
             }
-            prop_assert!(image.get(FX_REGS.saturating_add(8 * FX_REG)..).is_some_and(|rest| rest.iter().all(|byte| *byte == 0)));
+            prop_assert!(image.get(FX_WRITTEN..).is_some_and(|rest| rest.iter().all(|byte| *byte == 0)));
         }
     }
 }
