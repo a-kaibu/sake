@@ -8,6 +8,10 @@
  * - CreatePen と CreatePenIndirect: 線の種類 0 から 9 と幾何のペン、太さ 0・1・3・-2、PALETTEINDEX・PALETTERGB
  *   と上位のバイトの立った色、と GetObjectA の大きさ 16・12・24・NULL。
  * - メモリ DC への SelectObject (前は BLACK_PEN)、選んだペンと標準のペンの DeleteObject、二度目。
+ * - 標準のフォントは GetObjectA の大きさ 60 (LOGFONTA) で読み、名前は NUL までを文字で書く (Windows は名前の NUL の
+ *   後ろと、60 より大きい大きさの残りを書き換えるが、その中身は前に使ったスタックの残りで実行ごとに違う)。
+ *   SYSTEM_FONT は大きさ 59・28・61 でも読む。
+ * - CreatePenIndirect(NULL) は Windows では access violation で止まるので呼ばない。
  *
  * 各行の前に最後のエラーを 1234 にし、値と最後のエラーを書く。
  */
@@ -75,6 +79,35 @@ static void dump(const char *name, HGDIOBJ object, int size) {
     put("\r\n");
 }
 
+/* GetObjectA(font, size, buffer) の答えと、LOGFONTA の名前の前の 28 バイトを 4 バイトずつ、名前を NUL まで書く。 */
+static void font(const char *name, HGDIOBJ object, int size) {
+    int i;
+    int got;
+    for (i = 0; i < 128; i++) {
+        buffer[i] = 0xEE;
+    }
+    SetLastError(MARK);
+    got = GetObjectA(object, size, buffer);
+    result(name, (DWORD)got);
+    put(name);
+    put(":");
+    for (i = 0; i + 3 < 28 && i + 3 < size; i += 4) {
+        put(" ");
+        put_hex((DWORD)buffer[i] | (DWORD)buffer[i + 1] << 8 | (DWORD)buffer[i + 2] << 16 | (DWORD)buffer[i + 3] << 24);
+    }
+    if (size > 28) {
+        put(" face=");
+        for (i = 28; i < size && buffer[i] != 0; i++) {
+            char text[2];
+            text[0] = (char)buffer[i];
+            text[1] = 0;
+            put(text);
+        }
+        put(i < size ? " nul" : " cut");
+    }
+    put("\r\n");
+}
+
 static void stock(int index) {
     HGDIOBJ object;
     int same = -2;
@@ -102,6 +135,15 @@ static void stock(int index) {
     result("  type", GetObjectType(object));
     SetLastError(MARK);
     result("  size", (DWORD)GetObjectA(object, 0, NULL));
+    if (GetObjectType(object) == 6) {
+        font("  font", object, 60);
+        if (index == 13) {
+            font("  font.59", object, 59);
+            font("  font.28", object, 28);
+            font("  font.61", object, 61);
+        }
+        return;
+    }
     dump("  object", object, 124);
 }
 
@@ -173,8 +215,6 @@ void entry(void) {
     made("paletteindex", 0, 1, 0x01000005u);
     made("palettergb", 0, 1, 0x02112233u);
     made("highbyte", 0, 1, 0xFF112233u);
-    SetLastError(MARK);
-    result("indirect.null", CreatePenIndirect(NULL) != NULL);
 
     memory = CreateCompatibleDC(NULL);
     pen = CreatePen(0, 1, RGB(9, 8, 7));
