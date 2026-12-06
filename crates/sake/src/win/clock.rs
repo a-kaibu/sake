@@ -1,5 +1,5 @@
 //! 壁時計と時刻の変換 (kernel32 の `GetSystemTimeAsFileTime`・`GetTimeZoneInformation`・
-//! `FileTimeToLocalFileTime`・`FileTimeToSystemTime`)。
+//! `FileTimeToLocalFileTime`・`FileTimeToSystemTime`・`GetSystemTime`・`GetLocalTime`)。
 //!
 //! 壁時計はホストが読む ([`crate::host::Clock::wall`])。地方時はホストが渡す UTC からのずれ一つで決め、
 //! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
@@ -11,8 +11,10 @@ use super::{Env, Reply, Windows};
 use crate::end::End;
 
 /// 時計の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 6] = [
     api!("kernel32", "GetSystemTimeAsFileTime", get_system_time_as_file_time, 1),
+    api!("kernel32", "GetSystemTime", get_system_time, 1),
+    api!("kernel32", "GetLocalTime", get_local_time, 1),
     api!("kernel32", "GetTimeZoneInformation", get_time_zone_information, 1),
     api!("kernel32", "FileTimeToLocalFileTime", file_time_to_local_file_time, 2),
     api!("kernel32", "FileTimeToSystemTime", file_time_to_system_time, 2),
@@ -98,9 +100,43 @@ fn file_time_to_local_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [i
         Ok(utc) => utc,
         Err(reply) => return Ok(reply),
     };
-    let shift = i64::from(env.host.wall().bias).wrapping_mul(MINUTE);
-    let local = utc.wrapping_sub(shift.cast_unsigned());
+    let local = to_local(utc, env.host.wall().bias);
     Ok(write_guest(win, env, at, out, &local.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// UTC の FILETIME から、ずれ (UTC - 地方時、分) を引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `utc` - `bias` 分 (64 ビットで回る) @test(sake::clock clock::the_default_host_matches_windows)
+fn to_local(utc: u64, bias: i32) -> u64 {
+    utc.wrapping_sub(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
+}
+
+/// 壁時計の今を UTC の暦の時刻で書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
+/// - 後: `out` へ壁時計の今の SYSTEMTIME (FileTimeToSystemTime と同じ欄) を書く。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 書く途中で止まる
+fn get_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
+    let now = env.host.wall().utc;
+    Ok(write_guest(win, env, at, out, &calendar(now))?.err().unwrap_or(Reply::Return(0)))
+}
+
+/// 壁時計の今を地方時の暦の時刻で書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
+/// - 後: `out` へ壁時計の今からホストのずれを引いた SYSTEMTIME を書く (FileTimeToLocalFileTime と FileTimeToSystemTime を続けたものと同じ)。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 書く途中で止まる
+fn get_local_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
+    let wall = env.host.wall();
+    Ok(write_guest(win, env, at, out, &calendar(to_local(wall.utc, wall.bias)))?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 1601 年 1 月 1 日からの日の数を (年、月 (1 から)、日 (1 から)) にする。
@@ -159,6 +195,15 @@ fn file_time_to_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input
     if ticks > LARGEST {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     }
+    Ok(write_guest(win, env, at, out, &calendar(ticks))?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// FILETIME の SYSTEMTIME の 16 バイト。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒の 16 ビットの欄 @test(sake::clock clock::the_default_host_matches_windows)
+fn calendar(ticks: u64) -> [u8; 16] {
     let (seconds, fraction) = (ticks / SECOND, ticks % SECOND);
     let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);
     let (year, month, day) = civil(days);
@@ -169,5 +214,5 @@ fn file_time_to_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input
     for (slot, value) in bytes.as_chunks_mut::<2>().0.iter_mut().zip(parts) {
         *slot = field(value);
     }
-    Ok(write_guest(win, env, at, out, &bytes)?.err().unwrap_or(Reply::Return(TRUE)))
+    bytes
 }

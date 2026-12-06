@@ -153,7 +153,7 @@ fn notify(win: &Windows, api: &'static str, kind: u32, callback: u32, instance: 
         CALLBACK_NULL => Ok(Notify::Nothing),
         CALLBACK_EVENT => match win.handles.get(Handle(callback)) {
             Some(Object::Event(object)) => Ok(Notify::Event(object)),
-            Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
+            Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
                 Err(unsupported(api, "イベントでないハンドルの CALLBACK_EVENT"))
             }
         },
@@ -199,7 +199,7 @@ fn wave_out_open(win: &mut Windows, env: &mut Env<'_>, _: At, [out, device, form
     let handle = win.winmm.take_handle().ok_or(End::Limit(Resource::Objects))?;
     let wake = or_limit(env.kernel.create_object(win.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
     let gate = win.wave_service_gate();
-    let id = win.spawn(env, Va::new(gate), handle, SERVICE_STACK, crate::win::TlsReason::ThreadAttach)?.map_err(End::Limit)?;
+    let id = win.spawn(env, Va::new(gate), handle, SERVICE_STACK, crate::win::TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
     let service = win.records.thread(id).ok_or(state("通知のスレッドが無い"))?;
     if !write_word(win, env, out, handle)? {
         return Err(unsupported(API, "書けない HWAVEOUT の出力先"));

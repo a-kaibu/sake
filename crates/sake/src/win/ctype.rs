@@ -104,6 +104,15 @@ fn map(case: Case, unit: u16) -> u16 {
     table.binary_search_by_key(&unit, |&(from, _)| from).ok().and_then(|index| table.get(index)).map_or(unit, |&(_, to)| to)
 }
 
+/// 単位 `unit` の小文字 (LCMAP_LOWERCASE、測った全てのロケールで同じ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 実機で測った LCMAP_LOWERCASE の写し @test(sake::casemap casemap::the_default_host_matches_windows) @test(sake::charlower charlower::the_default_host_matches_windows)
+pub(super) fn lower(unit: u16) -> u16 {
+    map(Case::Lower, unit)
+}
+
 /// 入力の長さの引数。0 は呼ぶ側で誤りにしてある。
 ///
 /// # 契約

@@ -55,7 +55,7 @@ fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> 
         }
         Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, "コンソールのハンドル")),
         Some(Object::Key(_)) => Err(unsupported(api, "レジストリのキーのハンドル")),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
     }
 }
 
@@ -206,6 +206,6 @@ fn get_file_type(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1
         // ファイルへ渡したときと同じく、C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
         Some(Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_PIPE)),
         Some(Object::Key(_)) => Err(unsupported("GetFileType", "レジストリのキーのハンドル")),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
     }
 }

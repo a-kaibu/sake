@@ -1,0 +1,61 @@
+delphiapp: start
+missing answer.atom=0x00000000 answer.true=0x00000000 error=0x00000583
+missing style=0xeeeeeeee proc=unwritten class_extra=0xeeeeeeee window_extra=0xeeeeeeee instance=unwritten icon=unwritten cursor=0xeeeeeeee background=0xeeeeeeee menu_name=0xeeeeeeee class_name=unwritten
+class.ok=0x00000001
+found answer.atom=0x00000001 answer.true=0x00000000 error=0x000004d2
+found style=0x00000000 proc=same class_extra=0x00000000 window_extra=0x00000000 instance=same icon=same cursor=0x00000000 background=0x00000000 menu_name=0x00000000 class_name=asked
+lower answer.atom=0x00000001 answer.true=0x00000000 error=0x000004d2
+lower style=0x00000000 proc=same class_extra=0x00000000 window_extra=0x00000000 instance=same icon=same cursor=0x00000000 background=0x00000000 menu_name=0x00000000 class_name=asked
+atom answer.atom=0x00000001 answer.true=0x00000000 error=0x000004d2
+atom style=0x00000000 proc=same class_extra=0x00000000 window_extra=0x00000000 instance=same icon=same cursor=0x00000000 background=0x00000000 menu_name=0x00000000 class_name=asked
+other_instance answer.atom=0x00000000 answer.true=0x00000000 error=0x00000583
+other_instance style=0xeeeeeeee proc=unwritten class_extra=0xeeeeeeee window_extra=0xeeeeeeee instance=unwritten icon=unwritten cursor=0xeeeeeeee background=0xeeeeeeee menu_name=0xeeeeeeee class_name=unwritten
+create: begin
+proc msg=0x00000081 style=0x84ca0000 ex_style=0x00000100 x=0x00000200 y=0x00000180 cx=0x00000000 cy=0x00000000
+proc msg=0x00000083 wparam=0x00000000 rect=0x00000200,0x00000180,0x00000200,0x00000180 result=0x00000000 after=0x00000208,0x0000019f,0x00000208,0x0000019f
+proc msg=0x00000001 style=0x84ca0000 ex_style=0x00000100 x=0x00000200 y=0x00000180 cx=0x00000000 cy=0x00000000
+proc msg=0x00000005 wparam=0x00000000 lparam=0x00000000
+proc msg=0x00000003 wparam=0x00000000 lparam=0x019f0208
+create: end
+create.ok=0x00000001
+app window.ok=0x00000001 client.ok=0x00000001 window=0x00000200,0x00000180,0x00000200,0x00000180 client=0x00000000,0x00000000,0x00000000,0x00000000
+app style=0x84ca0000 ex_style=0x00000100 visible=0x00000000
+wndproc.before=class
+wndproc.set=class error=0x000004d2
+geticon.big.before=0 error=0x000004d2
+proc msg=0x00000080
+seticon.big=0 error=0x00000006
+proc msg=0x00000080
+seticon.big.again=second error=0x000004d2
+geticon.big=second error=0x000004d2
+geticon.small=0 error=0x000004d2
+classicon.get=0 error=0x000004d2
+classicon.set=0 error=0x00000006
+classicon.after=second error=0x000004d2
+sysmenu.ok=0x00000001 error=0x000004d2
+sysmenu.again=0x00000001
+sysmenu.items count=0x00000007 error=0x000004d2 id=0x0000f120 id=0x0000f010 id=0x0000f000 id=0x0000f020 id=0x0000f030 id=0x00000000 id=0x0000f060
+delete.maximize answer=0x00000001 error=0x000004d2
+delete.size answer=0x00000001 error=0x000004d2
+delete.move answer=0x00000001 error=0x000004d2
+delete.move.again answer=0x00000000 error=0x000004d2
+sysmenu.after count=0x00000004 error=0x000004d2 id=0x0000f120 id=0x0000f020 id=0x00000000 id=0x0000f060
+destroy: begin
+proc msg=0x00000090
+proc msg=0x00000002
+proc msg=0x00000082
+destroy=0x00000001
+unregister=0x00000001 error=0x000004d2
+gone answer.atom=0x00000000 answer.true=0x00000000 error=0x00000583
+gone style=0xeeeeeeee proc=unwritten class_extra=0xeeeeeeee window_extra=0xeeeeeeee instance=unwritten icon=unwritten cursor=0xeeeeeeee background=0xeeeeeeee menu_name=0xeeeeeeee class_name=unwritten
+import.comctl32=0x00000001
+import.ole32=0x00000001
+module.borlndmm=0x00000000 error=0x0000007e
+module.comctl32=0x00000001 error=0x000004d2 proc=0x00000001
+module.ole32=0x00000001 error=0x000004d2
+format.high=0x00000001 error=0x000004d2
+format.again=0x00000001 error=0x000004d2
+format.message=0x00000001 error=0x000004d2
+format.other=0x00000001 error=0x000004d2
+format.empty=0x00000000 error=0x000004d2
+delphiapp: exit

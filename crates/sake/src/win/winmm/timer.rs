@@ -19,8 +19,9 @@ use crate::win::user::millis;
 use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
 
 /// マルチメディアの時計の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!("winmm", "timeGetTime", time_get_time, 0),
+    api!("kernel32", "GetTickCount", time_get_time, 0),
     api!("winmm", "timeBeginPeriod", time_begin_period, 1),
     api!("winmm", "timeEndPeriod", time_end_period, 1),
     api!("winmm", "timeSetEvent", time_set_event, 5),
@@ -68,12 +69,12 @@ pub struct Timers {
     periods: BTreeMap<u32, u32>,
 }
 
-/// 実行を始めてからのミリ秒。
+/// 実行を始めてからのミリ秒 (winmm の timeGetTime と kernel32 の GetTickCount)。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: kome の時刻のミリ秒 (32 ビットで回る) @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
 fn time_get_time(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     Ok(Reply::Return(millis(env.kernel.now())))
@@ -179,7 +180,7 @@ fn time_set_event(win: &mut Windows, env: &mut Env<'_>, _: At, [delay, _resoluti
 fn start_service(win: &mut Windows, env: &mut Env<'_>) -> Result<ObjectId, End> {
     let wake = or_limit(env.kernel.create_object(win.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
     let gate = win.gate_address(GateTarget::TimerService).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
-    let id = win.spawn(env, Va::new(gate), 0, SERVICE_STACK, crate::win::TlsReason::ThreadAttach)?.map_err(End::Limit)?;
+    let id = win.spawn(env, Va::new(gate), 0, SERVICE_STACK, crate::win::TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
     let thread = win.records.thread(id).ok_or(state("時計のスレッドが無い"))?;
     win.winmm.timers.service = Some((thread, wake));
     Ok(wake)

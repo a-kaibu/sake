@@ -2,6 +2,7 @@ sake host::native::tests::a_program_is_read_with_the_dlls_beside_it
 sake host::native::tests::the_meter_clock_moves_forward
 sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
+sake win::affinity::tests::processors_are_the_measured_mask
 sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_disposition_has_one_meaning
 sake win::api::tests::names_are_unique_within_a_module
@@ -259,6 +260,8 @@ sake::acp acp::the_default_code_page_is_japanese
 sake::acp acp::the_default_host_matches_windows
 sake::addr16 addr16::any_working_host_matches_windows
 sake::addr16 addr16::the_default_host_matches_windows
+sake::affinity affinity::any_working_host_matches_windows
+sake::affinity affinity::the_default_host_matches_windows
 sake::amsgexit amsgexit::any_working_host_matches_windows
 sake::amsgexit amsgexit::the_default_host_matches_windows
 sake::amsgexit amsgexit::the_stderr_is_compared
@@ -285,6 +288,8 @@ sake::capture capture::any_working_host_matches_windows
 sake::capture capture::the_default_host_matches_windows
 sake::casemap casemap::any_working_host_matches_windows
 sake::casemap casemap::the_default_host_matches_windows
+sake::charlower charlower::any_working_host_matches_windows
+sake::charlower charlower::the_default_host_matches_windows
 sake::clock clock::any_working_host_matches_windows
 sake::clock clock::the_default_host_matches_windows
 sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard
@@ -328,6 +333,8 @@ sake::ddraw ddraw::transfers_refuse_what_they_cannot_do
 sake::ddraw ddraw::transfers_repeat_pixels
 sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set
 sake::deadlines deadlines::splitting_deadlines_changes_no_outcome
+sake::delphiapp delphiapp::any_working_host_matches_windows
+sake::delphiapp delphiapp::the_default_host_matches_windows
 sake::devcaps devcaps::any_working_host_matches_windows
 sake::devcaps devcaps::the_default_host_matches_windows
 sake::dll dll::a_library_without_its_dependency_stops_at_the_dependency
@@ -423,6 +430,8 @@ sake::jump jump::any_working_host_matches_windows
 sake::jump jump::the_default_host_matches_windows
 sake::keyboard keyboard::any_working_host_matches_windows
 sake::keyboard keyboard::the_default_host_matches_windows
+sake::krkrboot krkrboot::any_working_host_matches_windows
+sake::krkrboot krkrboot::the_default_host_matches_windows
 sake::lcdump lcdump::any_working_host_matches_windows
 sake::lcdump lcdump::the_default_host_matches_windows
 sake::loadex loadex::any_working_host_matches_windows
@@ -562,6 +571,8 @@ sake::stdio stdio::any_working_host_matches_windows
 sake::stdio stdio::the_default_host_matches_windows
 sake::stock stock::any_working_host_matches_windows
 sake::stock stock::the_default_host_matches_windows
+sake::suspended suspended::any_working_host_matches_windows
+sake::suspended suspended::the_default_host_matches_windows
 sake::tangent tangent::any_working_host_matches_windows
 sake::tangent tangent::the_default_host_matches_windows
 sake::threadexit threadexit::any_working_host_matches_windows
@@ -632,16 +643,19 @@ sake::translated translated::the_x87_scenario_translated_matches_windows
 sake::translated_api translated_api::the_accel_scenario_translated_matches_windows
 sake::translated_api translated_api::the_acp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_addr16_scenario_translated_matches_windows
+sake::translated_api translated_api::the_affinity_scenario_translated_matches_windows
 sake::translated_api translated_api::the_atoms_scenario_translated_matches_windows
 sake::translated_api translated_api::the_calendar_scenario_translated_matches_windows
 sake::translated_api translated_api::the_capture_scenario_translated_matches_windows
 sake::translated_api translated_api::the_casemap_scenario_translated_matches_windows
+sake::translated_api translated_api::the_charlower_scenario_translated_matches_windows
 sake::translated_api translated_api::the_clock_scenario_translated_matches_windows
 sake::translated_api translated_api::the_coinit_scenario_translated_matches_windows
 sake::translated_api translated_api::the_compcheck_scenario_translated_matches_windows
 sake::translated_api translated_api::the_ctype_scenario_translated_matches_windows
 sake::translated_api translated_api::the_curdir_scenario_translated_matches_windows
 sake::translated_api translated_api::the_cursor_scenario_translated_matches_windows
+sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devcaps_scenario_translated_matches_windows
 sake::translated_api translated_api::the_dynamic_scenario_translated_matches_windows
 sake::translated_api translated_api::the_envw_scenario_translated_matches_windows
@@ -656,6 +670,7 @@ sake::translated_api translated_api::the_image_scenario_translated_matches_windo
 sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows
 sake::translated_api translated_api::the_joystick_scenario_translated_matches_windows
 sake::translated_api translated_api::the_keyboard_scenario_translated_matches_windows
+sake::translated_api translated_api::the_krkrboot_scenario_translated_matches_windows
 sake::translated_api translated_api::the_lcdump_scenario_translated_matches_windows
 sake::translated_api translated_api::the_loadex_scenario_translated_matches_windows
 sake::translated_api translated_api::the_loadstr_scenario_translated_matches_windows
@@ -684,6 +699,7 @@ sake::translated_api translated_api::the_spi_scenario_translated_matches_windows
 sake::translated_api translated_api::the_spifirst_scenario_translated_matches_windows
 sake::translated_api translated_api::the_spikrkr_scenario_translated_matches_windows
 sake::translated_api translated_api::the_stock_scenario_translated_matches_windows
+sake::translated_api translated_api::the_suspended_scenario_translated_matches_windows
 sake::translated_api translated_api::the_tangent_scenario_translated_matches_windows
 sake::translated_api translated_api::the_timecaps_scenario_translated_matches_windows
 sake::translated_api translated_api::the_track_scenario_translated_matches_windows

@@ -1,0 +1,18 @@
+suspended: start
+create.ok=0x00000001
+create.id=0x00000001
+create.error=0x000004d2
+before.counter=0x00000000
+before.code=0x00000103
+before.wait=0x00000102
+resume=0x00000001 error=0x000004d2
+after.wait=0x00000000
+after.counter=0x00000003
+after.code=0x0000004d
+resume.exited=0x00000000 error=0x000004d2
+resume.running=0x00000000 error=0x000004d2
+running.wait=0x00000000
+resume.self=0x00000000 error=0x000004d2
+resume.event=0xffffffff error=0x00000006
+resume.invalid=0xffffffff error=0x00000006
+suspended: exit

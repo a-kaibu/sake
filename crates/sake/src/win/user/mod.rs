@@ -29,6 +29,7 @@ pub(crate) mod accel;
 pub(crate) mod menu;
 pub(crate) mod spi;
 pub(crate) mod monitors;
+pub(crate) mod menus;
 pub(crate) mod atoms;
 pub(crate) mod track;
 pub(crate) mod capture;
@@ -197,6 +198,10 @@ pub struct Class {
     pub style: u32,
     /// ウィンドウごとの追加のバイト数。
     pub window_extra: u32,
+    /// クラスのアイコン (hIcon)。
+    pub icon: u32,
+    /// SetClassLongA (GCL_HICON) でアイコンを替えたか (実機の GetClassInfoA はその後に別のハンドルを書く)。
+    pub icon_replaced: bool,
     /// 背景のブラシ。
     pub background: u32,
     /// クラスのカーソル (hCursor)。
@@ -319,6 +324,10 @@ pub struct Window {
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
     pub menu: Option<menu::WindowMenu>,
+    /// WM_SETICON の ICON_BIG のアイコン (無ければ 0)。
+    pub big_icon: u32,
+    /// GetSystemMenu で作ったシステムメニュー。
+    pub system_menu: Option<u32>,
 }
 
 impl Window {
@@ -641,7 +650,7 @@ impl User {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) を消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 後: ウィンドウを外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
@@ -660,6 +669,9 @@ impl User {
         self.dcs.retain(|_, dc| dc.hwnd != hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
+        }
+        if let Some(menu) = window.system_menu {
+            self.menus.destroy(menu);
         }
         if let Some(class) = self.classes.get_mut(&window.atom) {
             class.windows = class.windows.saturating_sub(1);

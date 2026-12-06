@@ -115,7 +115,7 @@ impl Menus {
     /// - 拒む: ハンドルが尽きれば `None` で何も変えない
     /// - 後: FIRST_MENU から STEP ずつの、前に返していないハンドル @test(sake::menu menu::the_default_host_matches_windows)
     /// - 変える: self.menus, self.next
-    fn insert(&mut self, menu: Menu) -> Option<u32> {
+    pub(super) fn insert(&mut self, menu: Menu) -> Option<u32> {
         let handle = if self.next == 0 { FIRST_MENU } else { self.next };
         self.next = handle.checked_add(STEP)?;
         self.menus.insert(handle, menu);
@@ -143,6 +143,22 @@ impl Menus {
     pub fn target(&self, handle: u32, position: u32) -> Option<Option<Target>> {
         let menu = self.menus.get(&handle)?;
         Some(usize::try_from(position.cast_signed()).ok().and_then(|index| menu.items.get(index)).map(|item| item.target))
+    }
+
+    /// メニュー `handle` の、番号 `id` の最初の項目を消す (DeleteMenu の MF_BYCOMMAND)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: メニューでないハンドルは `None`
+    /// - 後: その番号の項目があれば最初のものを消して `Some(true)`、無ければ何も変えずに `Some(false)` @test(the_delphiapp_scenario_translated_matches_windows)
+    /// - 変える: self.menus
+    pub fn delete_command(&mut self, handle: u32, id: u16) -> Option<bool> {
+        let menu = self.menus.get_mut(&handle)?;
+        let Some(at) = menu.items.iter().position(|item| item.target == Target::Command(id)) else {
+            return Some(false);
+        };
+        menu.items.remove(at);
+        Some(true)
     }
 
     /// メニューとそのサブメニューを (入れ子まで) 壊す。

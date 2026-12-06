@@ -5,6 +5,9 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
+mod affinity;
+mod interlocked;
+mod memstatus;
 pub mod atoms;
 pub mod callback;
 pub mod codepage;
@@ -272,6 +275,8 @@ struct ThreadState {
     pending: Option<(Pending, Frame)>,
     /// 呼び出し中のゲストの手続き (内側が最後)。
     callbacks: Vec<callback::Saved>,
+    /// 動かしてよい CPU のマスク (`SetThreadAffinityMask`。始めはプロセスのマスク)。
+    affinity: u32,
 }
 
 /// 関数の処理の結果。
@@ -323,6 +328,8 @@ pub struct Windows {
     image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
     code_page: crate::run::CodePage,
+    /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
+    sorting: codepage::compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
     current_dir: crate::host::HostPath,
     /// スレッドごとの COM の初期化の回数。
@@ -478,6 +485,7 @@ impl Windows {
             image_resources: None,
             image_handlers: crate::pe::Handlers::Any,
             code_page,
+            sorting: codepage::compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
             co_init: ole32::Com::default(),
             tls: None,
@@ -547,7 +555,7 @@ impl Windows {
         let start = base.wrapping_add(entry);
         // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
         let stack = win.default_stack;
-        win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach)?.map_err(End::Limit)?;
+        win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
         Ok(win)
     }
 

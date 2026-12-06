@@ -16,9 +16,10 @@ use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 35] = [
+pub static APIS: [Api; 36] = [
     api!("user32", "RegisterClassA", register_class_a, 1),
     api!("user32", "UnregisterClassA", unregister_class_a, 2),
+    api!("user32", "GetClassInfoA", get_class_info_a, 3),
     api!("user32", "CreateWindowExA", create_window_ex_a, 12),
     api!("user32", "DestroyWindow", destroy_window, 1),
     api!("user32", "IsWindow", is_window, 1),
@@ -183,7 +184,7 @@ fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]
         Ok(fields) => fields,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let [style, proc_addr, class_extra, window_extra, instance, _icon, cursor, background, menu_name, class_name] = fields;
+    let [style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name] = fields;
     if style & !CS_KNOWN != 0 {
         return Err(unsupported(API, "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC 以外の様式"));
     }
@@ -209,7 +210,7 @@ fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]
         return win.fail(env, at.thread, WinError::CLASS_ALREADY_EXISTS, 0);
     }
     let atom = win.user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    win.user.classes.insert(atom, Class { key, atom, instance, proc_addr, style, window_extra, background, cursor, windows: 0 });
+    win.user.classes.insert(atom, Class { key, atom, instance, proc_addr, style, window_extra, icon, icon_replaced: false, background, cursor, windows: 0 });
     Ok(Reply::Return(u32::from(atom)))
 }
 
@@ -231,6 +232,37 @@ fn unregister_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [class_name,
     }
     win.user.classes.remove(&atom);
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
+/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前は NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
+fn get_class_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [instance, class_name, wc]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "GetClassInfoA";
+    if instance == 0 {
+        return Err(unsupported(API, "NULL のモジュール (システムのクラスを問う)"));
+    }
+    let found = match name(win, env, at, API, class_name)? {
+        Ok(Ok(text)) => win.user.find_class(&class_key(&text), instance),
+        Ok(Err(atom)) => win.user.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
+        Err(reply) => return Ok(reply),
+    };
+    let Some(class) = found.and_then(|atom| win.user.classes.get(&atom)) else {
+        return win.fail(env, at.thread, WinError::CLASS_DOES_NOT_EXIST, 0);
+    };
+    if class.icon_replaced {
+        return Err(unsupported(API, "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)"));
+    }
+    let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
+    let atom = class.atom;
+    let bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
+    if env.mem(win.process, |mem| mem.write(Va::new(wc), &bytes))?.is_err() {
+        return Err(unsupported(API, "書けない WNDCLASSA"));
+    }
+    Ok(Reply::Return(u32::from(atom)))
 }
 
 /// CREATESTRUCTA に入れる作成の引数: `args` の位置を決めた長方形 `rect` の左上に、拡張の様式を
@@ -319,6 +351,8 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         size_pending: placement.overlapped,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
+        big_icon: 0,
+        system_menu: None,
     };
     win.user.windows.insert(hwnd, window);
     let args = created(args, rect, placement.ex_style);

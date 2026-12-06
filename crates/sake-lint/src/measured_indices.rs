@@ -10,8 +10,9 @@
 //!   結果を guest/icons.golden から作った表で引く。user/spi.rs は SystemParametersInfoA の結果と構造の中身を
 //!   guest/spi.golden から作った表で引き、一度だけの準備は GetSystemMetrics と共にする (guest/spifirst.golden、`SpiOnce` が無い)。
 //!   user/monitors.rs は GetMonitorInfoA の作業の領域を同じ表の SPI_GETWORKAREA から引き (`spi::work_area`)、手で書かない。
-//!   codepage/oem.rs は OemToCharA・CharToOemA の写しを guest/oemchar.golden から作った表で引き、日本語の設定 (OEM も 932)
-//!   はそのまま写すと思い込まずに測った 932 の表で読んで戻す。
+//!   codepage/bytemap.rs は OemToCharA・CharToOemA の写しを guest/oemchar.golden から作った表で引き、日本語の設定 (OEM も 932)
+//!   はそのまま写すと思い込まずに測った 932 の表で読んで戻す。CharLowerA・CharLowerW は LCMapStringW の測った小文字の
+//!   写し (`ctype::lower`) で引き、ASCII だけの写しを書かない。
 //! - frame.rs と device.rs は作った表を include! し、番号の表を自分で書かない (`const METRICS`、`const LAST_METRIC`、
 //!   スレッドごとの `metrics_threads` が無い)。frame.rs の定数は build.rs が書き出す名前 (`SM_CXFRAME` など) から引く。
 //! - 関数の入口 (calls.rs) は user32 の関数を呼ぶ前に `metrics.saw` で一度だけの準備の状態を進める (測っていない関数の
@@ -28,10 +29,20 @@ const GDI_RS: &str = "crates/sake/src/win/gdi/mod.rs";
 const ICONS_RS: &str = "crates/sake/src/win/user/icons.rs";
 const SPI_RS: &str = "crates/sake/src/win/user/spi.rs";
 const MONITORS_RS: &str = "crates/sake/src/win/user/monitors.rs";
-const OEM_RS: &str = "crates/sake/src/win/codepage/oem.rs";
+const USER_API_RS: &str = "crates/sake/src/win/user/api.rs";
+const MENUS_RS: &str = "crates/sake/src/win/user/menus.rs";
+const DEFPROC_RS: &str = "crates/sake/src/win/user/defproc.rs";
+const DYNAMIC_RS: &str = "crates/sake/src/win/dynamic.rs";
+const OEM_RS: &str = "crates/sake/src/win/codepage/bytemap.rs";
+const PRIORITY_RS: &str = "crates/sake/src/win/priority.rs";
+const AFFINITY_RS: &str = "crates/sake/src/win/affinity.rs";
+const THREADS_RS: &str = "crates/sake/src/win/threads.rs";
+const COMPARE_RS: &str = "crates/sake/src/win/codepage/compare.rs";
+const MEMSTATUS_RS: &str = "crates/sake/src/win/memstatus.rs";
+const INTERLOCKED_RS: &str = "crates/sake/src/win/interlocked.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 21] = [
+const KEEPS: [(&str, &str, &str); 34] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -53,10 +64,23 @@ const KEEPS: [(&str, &str, &str); 21] = [
     (BUILD_RS, "guest.join(\"oemchar.golden\")", "OEM と ANSI の写しの表を guest/oemchar.golden から作らない"),
     (OEM_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/oem_table.rs\"));", "oem.rs が測った OEM と ANSI の写しの表を読まない"),
     (OEM_RS, "cp932::decode_one(byte, &[], Invalid::Fail)", "日本語の設定の OEM の写しを測った 932 の表で読まない (そのまま写すと思い込む)"),
+    (FRAME_RS, "right: rect.right.saturating_sub(self.border).max(left), bottom: rect.bottom.saturating_sub(self.border).max(top)", "枠より小さいウィンドウのクライアントを左・上に揃えない (実機は右を左より、下を上より小さくしない、guest/delphiapp.golden)"),
+    (FRAME_RS, "CAPTIONED_POPUP => WS_EX_WINDOWEDGE,", "題名の欄のあるポップアップに WS_EX_WINDOWEDGE を足さない (guest/delphiapp.golden)"),
+    (USER_API_RS, "class.cursor, class.background, 0, class_name];", "GetClassInfoA が WNDCLASSA の名前に問うたポインタを書かない (guest/delphiapp.golden)"),
+    (MENUS_RS, "const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];", "システムメニューの項目を実機 (guest/delphiapp.golden) の 7 つと違えた"),
+    (MENUS_RS, "win.fail(env, at.thread, WinError::INVALID_HANDLE, old)", "SetClassLongA(GCL_HICON) が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
+    (DEFPROC_RS, "0 => win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),", "前のアイコンの無い WM_SETICON が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
+    (OEM_RS, "use crate::win::ctype::lower;", "CharLowerA・CharLowerW を LCMapStringW の測った小文字の写し (guest/casemap.golden) で引かない"),
+    (PRIORITY_RS, "Aimed::Exited => Ok(Reply::Return(0)),", "終わったスレッドの ResumeThread が実機 (guest/suspended.golden の resume.exited) のように 0 を返し最後のエラーを変えない、にならない"),
+    (THREADS_RS, "affinity: super::affinity::PROCESSORS", "新しいスレッドの CPU のマスクがプロセスのマスク (guest/affinity.golden の pin.first) から始まらない"),
+    (AFFINITY_RS, "let allowed = mask != 0 && mask & !PROCESSORS == 0;", "SetThreadAffinityMask が 0 とプロセスの外のマスクを拒まない (guest/affinity.golden の pin.zero・pin.outside)"),
+    (COMPARE_RS, "if win.sorting == Sorting::Unready {", "CompareStringA のプロセスで最初の呼び出しだけが最後のエラーを 0 にする (guest/krkrboot.golden の compare.same と compare.terminated)、にならない"),
+    (MEMSTATUS_RS, "let fields = [LENGTH, LOAD,", "GlobalMemoryStatus が渡した dwLength に関わらず 32 を書く (guest/krkrboot.golden の memory.zero_length)、にならない"),
+    (INTERLOCKED_RS, "exchange(win, env, at, target, move |_| value, Answer::Old)", "InterlockedExchange が前の値を返さない (guest/krkrboot.golden の exchange)"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
-const FORBIDS: [(&str, &str, &str); 14] = [
+const FORBIDS: [(&str, &str, &str); 16] = [
     (FRAME_RS, "const METRICS:", "GetSystemMetrics の値を手で書いた表"),
     (FRAME_RS, "const LAST_METRIC", "GetSystemMetrics の番号の範囲を手で書いた"),
     (FRAME_RS, "metrics_threads", "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)"),
@@ -71,6 +95,8 @@ const FORBIDS: [(&str, &str, &str); 14] = [
     (MONITORS_RS, "const WORK", "作業の領域を手で書いた (SPI_GETWORKAREA の測った表と食い違いうる)"),
     (OEM_RS, "TO_CHAR: [u8", "OEM と ANSI の写しを手で書いた表"),
     (OEM_RS, "TO_OEM: [u8", "OEM と ANSI の写しを手で書いた表"),
+    (DYNAMIC_RS, "if served(&stem) {", "import した DLL を表に関数があるときだけ読み込んだものにする (実機は import した DLL を全て読み込み、GetModuleHandleA がハンドルを返す、guest/delphiapp.golden)"),
+    (OEM_RS, "to_ascii_lowercase", "小文字を ASCII だけと思い込む (1252 の Š・À なども実機は写す)"),
 ];
 
 /// 表は測った出力から作る。
@@ -176,8 +202,63 @@ fn oem_identity(repo: &mut Repo) {
     repo.edit(OEM_RS, |text| text.replace("cp932::decode_one(byte, &[], Invalid::Fail)", "Ok::<_, ()>((u16::from(byte), ()))"));
 }
 
+/// 自己試験: 小文字を ASCII だけにする。
+fn ascii_lower(repo: &mut Repo) {
+    repo.edit(OEM_RS, |text| text.replace("use crate::win::ctype::lower;", "fn lower(unit: u16) -> u16 { u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase())) }"));
+}
+
+/// 自己試験: 枠より小さいウィンドウのクライアントを揃えない。
+fn unclamped_client(repo: &mut Repo) {
+    repo.edit(FRAME_RS, |text| text.replace("right: rect.right.saturating_sub(self.border).max(left)", "right: rect.right.saturating_sub(self.border)"));
+}
+
+/// 自己試験: GetClassInfoA が登録した名前のポインタを書く。
+fn registered_name(repo: &mut Repo) {
+    repo.edit(USER_API_RS, |text| text.replace("class.cursor, class.background, 0, class_name];", "class.cursor, class.background, 0, class.name_addr];"));
+}
+
+/// 自己試験: SetClassLongA が最後のエラーを変えない。
+fn quiet_class_icon(repo: &mut Repo) {
+    repo.edit(MENUS_RS, |text| text.replace("win.fail(env, at.thread, WinError::INVALID_HANDLE, old)", "Ok(Reply::Return(old))"));
+}
+
+/// 自己試験: 表に関数のある DLL だけを読み込んだものにする。
+fn served_imports_only(repo: &mut Repo) {
+    repo.edit(DYNAMIC_RS, |text| text.replace("        self.table_modules.entry(stem).or_default().imported = true;\n    }", "        if served(&stem) {\n            self.table_modules.entry(stem).or_default().imported = true;\n        }\n    }"));
+}
+
+/// 自己試験: 終わったスレッドの ResumeThread をエラーにする。
+fn exited_resume_fails(repo: &mut Repo) {
+    repo.edit(PRIORITY_RS, |text| text.replace("Aimed::Exited => Ok(Reply::Return(0)),", "Aimed::Exited => win.fail(env, at.thread, WinError::INVALID_HANDLE, u32::MAX),"));
+}
+
+/// 自己試験: 新しいスレッドの CPU のマスクを最初の CPU だけにする。
+fn first_cpu_only(repo: &mut Repo) {
+    repo.edit(THREADS_RS, |text| text.replace("affinity: super::affinity::PROCESSORS", "affinity: 1"));
+}
+
+/// 自己試験: SetThreadAffinityMask がどのマスクも受け入れる。
+fn any_mask(repo: &mut Repo) {
+    repo.edit(AFFINITY_RS, |text| text.replace("let allowed = mask != 0 && mask & !PROCESSORS == 0;", "let allowed = true;"));
+}
+
+/// 自己試験: CompareStringA が毎回最後のエラーを 0 にする。
+fn every_compare_clears(repo: &mut Repo) {
+    repo.edit(COMPARE_RS, |text| text.replace("if win.sorting == Sorting::Unready {", "if win.sorting == Sorting::Unready || win.sorting == Sorting::Ready {"));
+}
+
+/// 自己試験: GlobalMemoryStatus が渡した長さを残す。
+fn echoed_length(repo: &mut Repo) {
+    repo.edit(MEMSTATUS_RS, |text| text.replace("let fields = [LENGTH, LOAD,", "let fields = [status, LOAD,"));
+}
+
+/// 自己試験: InterlockedExchange が書いた値を返す。
+fn exchange_returns_new(repo: &mut Repo) {
+    repo.edit(INTERLOCKED_RS, |text| text.replace("exchange(win, env, at, target, move |_| value, Answer::Old)", "exchange(win, env, at, target, move |_| value, Answer::New)"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 13] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity];
+pub(crate) const BREAKS: [fn(&mut Repo); 24] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

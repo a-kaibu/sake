@@ -396,4 +396,34 @@ mod translated_api {
     fn the_timecaps_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::TIMECAPS, sake_testkit::TIMECAPS_EXIT, sake_testkit::TIMECAPS_GOLDEN, CodePage::Western);
     }
+
+    /// 小文字への写しと次の文字 (1252 の設定)
+    #[test]
+    fn the_charlower_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::CHARLOWER, sake_testkit::CHARLOWER_EXIT, sake_testkit::CHARLOWER_GOLDEN, CodePage::Western);
+    }
+
+    /// Delphi の TApplication のウィンドウ (1252 の設定)
+    #[test]
+    fn the_delphiapp_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DELPHIAPP, sake_testkit::DELPHIAPP_EXIT, sake_testkit::DELPHIAPP_GOLDEN, CodePage::Western);
+    }
+
+    /// 止めて作るスレッド (1252 の設定)
+    #[test]
+    fn the_suspended_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::SUSPENDED, sake_testkit::SUSPENDED_EXIT, sake_testkit::SUSPENDED_GOLDEN, CodePage::Western);
+    }
+
+    /// プロセスとスレッドの CPU の割り当て (1252 の設定)
+    #[test]
+    fn the_affinity_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::AFFINITY, sake_testkit::AFFINITY_EXIT, sake_testkit::AFFINITY_GOLDEN, CodePage::Western);
+    }
+
+    /// 吉里吉里2 の起動の初めの kernel32 の小さな関数 (1252 の設定)
+    #[test]
+    fn the_krkrboot_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::KRKRBOOT, sake_testkit::KRKRBOOT_EXIT, sake_testkit::KRKRBOOT_GOLDEN, CodePage::Western);
+    }
 }

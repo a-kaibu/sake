@@ -336,16 +336,16 @@ module = "kernel32"
 name = "WaitForSingleObject"
 args = 2
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "レジストリのキーのハンドル"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "レジストリのキーのハンドル", "プロセスのハンドルの待機"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait"]
 
 [[api]]
 module = "kernel32"
 name = "CreateThread"
 args = 6
-contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。実行ファイルに TLS があれば、新しいスレッドの TLS の変数は初めの内容から始まる。開始関数の前に、読み込んだ DLL の初期化の関数を初期化の順に、続けて実行ファイルの TLS の関数を DLL_THREAD_ATTACH (2) で呼び、戻った後に DLL を逆の順に、続けて TLS の関数を DLL_THREAD_DETACH (3) で呼ぶ。"
-unsupported = ["セキュリティ属性の指定", "CREATE_SUSPENDED などの作成フラグ"]
-verified = ["headless.golden: thread.ok, wait.thread, thread.code", "tls.golden: worker.counter, worker.seen_reason, worker.detach.reason, worker.detach.counter, thread.code", "dll.golden: log.0x00000003.worker, log.0x00000006.worker, log.0x00000009.worker, thread.code"]
+contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。CREATE_SUSPENDED (4) なら止めて作り、ResumeThread まで動かさない (待機は時間切れ、終了コードは STILL_ACTIVE)。最後のエラーは変えない。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。実行ファイルに TLS があれば、新しいスレッドの TLS の変数は初めの内容から始まる。開始関数の前に、読み込んだ DLL の初期化の関数を初期化の順に、続けて実行ファイルの TLS の関数を DLL_THREAD_ATTACH (2) で呼び、戻った後に DLL を逆の順に、続けて TLS の関数を DLL_THREAD_DETACH (3) で呼ぶ。"
+unsupported = ["セキュリティ属性の指定", "CREATE_SUSPENDED の他の作成フラグ"]
+verified = ["suspended.golden: create.ok, create.id, create.error, before.counter, before.code, before.wait", "headless.golden: thread.ok, wait.thread, thread.code", "tls.golden: worker.counter, worker.seen_reason, worker.detach.reason, worker.detach.counter, thread.code", "dll.golden: log.0x00000003.worker, log.0x00000006.worker, log.0x00000009.worker, thread.code"]
 
 [[api]]
 module = "kernel32"
@@ -405,6 +405,14 @@ verified = ["window.golden: class.atom, class.again, class.again.error"]
 
 [[api]]
 module = "user32"
+name = "GetClassInfoA"
+args = 3
+contract = "モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (様式・手続き・クラスの追加のバイト 0・ウィンドウの追加のバイト・登録したモジュール・アイコン・カーソル・背景・メニューの名前 NULL・名前は問うたポインタ) を書いてアトムを返し、最後のエラーは変えない。無い (別のモジュールも) なら WNDCLASSA を書かずに 0 と ERROR_CLASS_DOES_NOT_EXIST。"
+unsupported = ["NULL のモジュール (システムのクラスを問う)", "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)", "256 バイトを超える名前", "書けない WNDCLASSA"]
+verified = ["delphiapp.golden: missing, found, lower, atom, other_instance, gone"]
+
+[[api]]
+module = "user32"
 name = "UnregisterClassA"
 args = 2
 contract = "名前 (大文字と小文字を区別しない) かアトムとモジュールでクラスを消して TRUE。無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。"
@@ -415,7 +423,7 @@ verified = ["window.golden: unregister"]
 module = "user32"
 name = "CreateWindowExA"
 args = 12
-contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。"
+contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。WS_CLIPSIBLINGS と題名の欄・システムメニュー・最小化のボタンのあるものは様式をそのままに拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は送らない) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。"
 unsupported = [
     "隠れたポップアップ以外の様式",
     "題名の欄・システムメニュー・最小化のボタン以外の様式の重なるウィンドウ",
@@ -431,7 +439,7 @@ unsupported = [
     "WM_NCCREATE か WM_CREATE が作成を拒む",
     "256 バイトを超える名前",
 ]
-verified = ["window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok"]
+verified = ["window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app"]
 
 [[api]]
 module = "user32"
@@ -453,8 +461,10 @@ verified = ["window.golden: iswindow"]
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+contract = "WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシが無ければ 0。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
+    "ICON_BIG の他か NULL のアイコンの WM_SETICON",
+    "大きいアイコンから作る ICON_SMALL2 の WM_GETICON",
     "上に挙げていない WM_USER より下のメッセージ",
     "資源の番号の題名",
     "256 バイトを超える名前",
@@ -481,7 +491,7 @@ unsupported = [
     "既定の処理と違う答えを返す手続き",
     "手続きが既定の処理と違えた UAHMEASUREMENUITEM",
 ]
-verified = ["menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext"]
+verified = ["menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small"]
 
 [[api]]
 module = "user32"
@@ -2942,11 +2952,59 @@ verified = ["menu.golden: load.named, load.lower, load.null_module, load.missing
 
 [[api]]
 module = "user32"
+name = "CharLowerA"
+args = 1
+contract = "上位の語が 0 の引数は一つの文字で、その小文字を返す (NULL は 0)。他は終わりの 0 まで同じ場所で小文字にして元のポインタを返す。一バイトの小文字は ANSI のバイトを文字へ読み、LCMapStringW の LCMAP_LOWERCASE の写し (guest/casemap.golden) で小文字にしてバイトへ戻したもの (1252 の 256 バイトの全てで実機と同じ)。日本語の設定は 932 の一バイトの文字だけを測った 932 の表で読んで戻す。最後のエラーは変えない。"
+unsupported = ["実機で測っていない 0x100 以上の一つの文字", "日本語の設定の、932 の二バイトの文字か文字の無いバイト", "読めない・書けないメモリ"]
+verified = ["charlower.golden: (a1.0x00000000 から a1.0x000000f0 と as.0x00000000 から as.0x000000f0 の 16 行ずつの表)", "charlower.golden: a1.high, as.answer, one.null, str.empty, str.four"]
+
+[[api]]
+module = "user32"
+name = "CharLowerBuffA"
+args = 2
+contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を CharLowerA と同じ写しで同じ場所で小文字にし、長さを返す。長さ 0 は何もせずに 0 (NULL でも)。最後のエラーは変えない。"
+unsupported = ["実機で測っていない NULL と 0 でない長さ", "日本語の設定の、932 の二バイトの文字か文字の無いバイト", "読めない・書けないメモリ"]
+verified = ["charlower.golden: ab.0, ab.3, ab.2, ab.null0"]
+
+[[api]]
+module = "user32"
+name = "CharLowerW"
+args = 1
+contract = "上位の語が 0 の引数は一つの文字で、その小文字を返す。他は終わりの 0 まで同じ場所で小文字にして元のポインタを返す。小文字は全ての単位で LCMapStringW の LCMAP_LOWERCASE (guest/casemap.golden) と同じ。最後のエラーは変えない。"
+unsupported = ["読めない・書けないメモリ"]
+verified = ["charlower.golden: w1.high, ws.answer, wone.null"]
+
+[[api]]
+module = "user32"
+name = "CharNextA"
+args = 1
+contract = "終わりの 0 ならその位置、他は一つ後ろを返す (1252 には先頭のバイトが無い)。最後のエラーは変えない。"
+unsupported = ["実機で測っていない NULL", "日本語の設定の、932 の先頭のバイト", "読めない・書けないメモリ"]
+verified = ["charlower.golden: next.plain, next.end, next.lead, next.lead_end"]
+
+[[api]]
+module = "user32"
+name = "GetSystemMenu"
+args = 2
+contract = "題名の欄・システムメニュー・最小化のボタンのあるポップアップのシステムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。"
+unsupported = ["元に戻す GetSystemMenu(TRUE)", "実機で測っていない無いウィンドウ", "測った様式 (題名の欄のあるポップアップ) でないウィンドウのシステムメニュー"]
+verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items"]
+
+[[api]]
+module = "user32"
+name = "DeleteMenu"
+args = 3
+contract = "MF_BYCOMMAND で ID の項目を消して TRUE、無ければ FALSE。最後のエラーは変えない。"
+unsupported = ["MF_BYCOMMAND の他の旗", "区切りの ID", "16 ビットを超える ID", "実機で測っていない無いメニュー"]
+verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete.move.again, sysmenu.after"]
+
+[[api]]
+module = "user32"
 name = "GetMenuItemCount"
 args = 1
 contract = "メニューの項目の数 (最後のエラーは変えない)。メニューでないハンドル (壊したメニューも) は -1 と ERROR_INVALID_MENU_HANDLE。"
 unsupported = []
-verified = ["menu.golden: top.count, sub.count, bad.count, nscripter.destroy, destroyed.sub"]
+verified = ["menu.golden: top.count, sub.count, bad.count, nscripter.destroy, destroyed.sub", "delphiapp.golden: sysmenu.items, sysmenu.after"]
 
 [[api]]
 module = "user32"
@@ -2962,7 +3020,7 @@ name = "GetMenuItemID"
 args = 2
 contract = "その位置の項目の番号。サブメニューの項目は -1 (最後のエラーは変えない)、範囲の外は -1 と ERROR_INVALID_PARAMETER。メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。"
 unsupported = ["負の位置"]
-verified = ["menu.golden: top.item, sub.item, bad.id"]
+verified = ["menu.golden: top.item, sub.item, bad.id", "delphiapp.golden: sysmenu.items, sysmenu.after"]
 
 [[api]]
 module = "user32"
@@ -2995,3 +3053,131 @@ args = 2
 contract = "大きさが TIMECAPS (8) 以上なら最初の 8 バイトに wPeriodMin 1 と wPeriodMax 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない。"
 unsupported = ["書けない入れ物"]
 verified = ["timecaps.golden: caps.8, caps.16, caps.4, caps.0, caps.null"]
+
+[[api]]
+module = "user32"
+name = "SetClassLongA"
+args = 3
+contract = "GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする (成功しても)。"
+unsupported = ["GCL_HICON の他の番号", "実機で測っていない NULL のアイコン", "実機で測っていない無いウィンドウ", "クラスの無いウィンドウ"]
+verified = ["delphiapp.golden: classicon.set, classicon.after"]
+
+[[api]]
+module = "user32"
+name = "GetClassLongA"
+args = 2
+contract = "GCL_HICON はクラスのアイコン。最後のエラーは変えない。"
+unsupported = ["GCL_HICON の他の番号", "実機で測っていない無いウィンドウ", "クラスの無いウィンドウ"]
+verified = ["delphiapp.golden: classicon.get, classicon.after"]
+
+[[api]]
+module = "user32"
+name = "RegisterClipboardFormatA"
+args = 1
+contract = "RegisterWindowMessageA と同じ user32 の表から番号を取る: 同じ名前 (大文字と小文字を区別しない) には RegisterWindowMessageA と同じ番号、新しい名前には 0xC000 以上の新しい番号、空の名前は 0。最後のエラーは変えない。"
+unsupported = ["MAKEINTATOM の名前", "255 バイトを超えるか ASCII でない名前", "クラスと同じ名前", "256 バイトを超える名前"]
+verified = ["delphiapp.golden: format.high, format.again, format.message, format.other, format.empty"]
+
+[[api]]
+module = "kernel32"
+name = "ResumeThread"
+args = 1
+contract = "スレッドの停止の数を一つ減らし、前の数を返す (CREATE_SUSPENDED で作ったスレッドは 1 を返して動き出す)。止まっていないスレッド・自分の疑似ハンドル・終わったスレッドは 0 で、最後のエラーを変えない。スレッドでないハンドルと無いハンドルは 0xFFFFFFFF と ERROR_INVALID_HANDLE。"
+unsupported = ["現在のプロセスの疑似ハンドル", "レジストリのキーのハンドル"]
+verified = ["suspended.golden: resume, after.wait, after.counter, after.code, resume.exited, resume.running, resume.self, resume.event, resume.invalid"]
+
+[[api]]
+module = "kernel32"
+name = "OpenProcess"
+args = 3
+contract = "自分のプロセスの ID なら、求めた権利 (PROCESS_QUERY_INFORMATION、PROCESS_ALL_ACCESS) と継承の指定に関わらずハンドルを返し、最後のエラーを変えない。0 と無い ID は NULL と ERROR_INVALID_PARAMETER。開けるのは自分のプロセスだけ。"
+unsupported = ["PROCESS_ALL_ACCESS の外の権利", "スレッドの ID"]
+verified = ["affinity.golden: open.self, open.self.error, open.zero, open.missing, open.inherit, open.all, close.first, close.again"]
+
+[[api]]
+module = "kernel32"
+name = "GetProcessAffinityMask"
+args = 3
+contract = "現在のプロセスの疑似ハンドルか、PROCESS_QUERY_INFORMATION で開いた自分のプロセスのハンドルなら、プロセスとシステムのマスク (ともに 0xF、4 つの CPU) を書いて TRUE で、最後のエラーを変えない。スレッドの疑似ハンドル・閉じたハンドル・無いハンドルは FALSE と ERROR_INVALID_HANDLE で、出力先を書かない。"
+unsupported = ["PROCESS_QUERY_INFORMATION の無いハンドル", "レジストリのキーのハンドル", "書けない出力先"]
+verified = ["affinity.golden: ask.opened, ask.pseudo, ask.thread, ask.invalid, ask.closed"]
+
+[[api]]
+module = "kernel32"
+name = "SetThreadAffinityMask"
+args = 2
+contract = "動いているスレッド (止めて作ったもの・自分の疑似ハンドルを含む) に、プロセスのマスク 0xF の中の 0 でないマスクを与えると、前のマスク (始めは 0xF) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは 0 と ERROR_INVALID_PARAMETER で、マスクを変えない。無いハンドルは 0 と ERROR_INVALID_HANDLE。sake のスレッドの進め方はマスクで変わらない。"
+unsupported = ["終わったスレッド", "スレッドでないハンドルに割り当てられないマスク", "現在のプロセスの疑似ハンドル", "レジストリのキーのハンドル"]
+verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.after_refused, pin.pseudo, pin.pseudo.again, pin.invalid, worker.wait"]
+
+[[api]]
+module = "kernel32"
+name = "GetTickCount"
+args = 0
+contract = "実行を始めてからのミリ秒 (timeGetTime と同じ時計、32 ビットで回る)。最後のエラーを変えない。Sleep の分だけ進む。"
+unsupported = []
+verified = ["affinity.golden: tick.error, tick.moves"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalMemoryStatus"
+args = 1
+contract = "渡した dwLength に関わらず長さ 32 を書く。32 ビットのプロセスの見え方で、物理のメモリの全体と空きは 0x7FFFFFFF、頁ファイルの全体と空きは 0xFFFFFFFF (Windows 実機の切り詰めた値)、使用率は 0、仮想の全体は 0x7FFE0000、仮想の空きは全体から利用者の範囲の確保の長さを引いたもの。書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: memory, memory.zero_length, memory.big_length"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedIncrement"
+args = 1
+contract = "32 ビットの値に 1 を足し (回る)、新しい値を返す。4 の倍数でない番地も同じ。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: increment, increment.wrap, increment.odd"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedDecrement"
+args = 1
+contract = "32 ビットの値から 1 を引き (回る)、新しい値を返す。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: decrement, decrement.wrap"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedExchange"
+args = 2
+contract = "32 ビットの値を書き、前の値を返す。4 の倍数でない番地も同じ。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: exchange, exchange.odd"]
+
+[[api]]
+module = "kernel32"
+name = "IsDBCSLeadByte"
+args = 1
+contract = "IsDBCSLeadByteEx(CP_ACP, byte) と同じ (1252 の設定では 256 のバイトの全てで FALSE)。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: lead.count, lead.differ, lead.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemTime"
+args = 1
+contract = "壁時計の今を UTC の SYSTEMTIME (GetSystemTimeAsFileTime を FileTimeToSystemTime したもの) で書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: system"]
+
+[[api]]
+module = "kernel32"
+name = "GetLocalTime"
+args = 1
+contract = "壁時計の今を地方時の SYSTEMTIME (GetSystemTimeAsFileTime を FileTimeToLocalFileTime・FileTimeToSystemTime したもの) で書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: local"]
+
+[[api]]
+module = "kernel32"
+name = "CompareStringA"
+args = 6
+contract = "LOCALE_USER_DEFAULT で、比べ方が 0 か NORM_IGNORECASE なら、同じバイトの列 (長さを渡す・-1 で終わりの 0 まで・空) は CSTR_EQUAL (2)。プロセスで最初の呼び出しは最後のエラーを 0 にし、後の呼び出しは変えない。"
+unsupported = ["LOCALE_USER_DEFAULT の他の地域", "0・NORM_IGNORECASE の他の比べ方", "-1 より小さい長さ", "読めない文字列", "違うバイトの列"]
+verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignorecase, compare.empty"]

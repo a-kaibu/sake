@@ -1,0 +1,26 @@
+affinity: start
+open.self=0x00000001
+open.self.error=0x000004d2
+open.zero=0x00000000 error=0x00000057
+open.missing=0x00000000 error=0x00000057
+open.inherit=0x00000001 error=0x000004d2
+open.all=0x00000001 error=0x000004d2
+ask.opened=0x00000001 error=0x000004d2 process=0x0000000f system=0x0000000f
+ask.pseudo=0x00000001 error=0x000004d2 process=0x0000000f system=0x0000000f
+ask.thread=0x00000000 error=0x00000006 process=0xaaaaaaaa system=0x55555555
+ask.invalid=0x00000000 error=0x00000006 process=0xaaaaaaaa system=0x55555555
+close.first=0x00000001 error=0x000004d2
+close.again=0x00000000 error=0x00000006
+ask.closed=0x00000000 error=0x00000006 process=0xaaaaaaaa system=0x55555555
+pin.first=0x0000000f error=0x000004d2
+pin.again=0x00000001 error=0x000004d2
+pin.zero=0x00000000 error=0x00000057
+pin.outside=0x00000000 error=0x00000057
+pin.after_refused=0x00000001 error=0x000004d2
+pin.pseudo=0x0000000f error=0x000004d2
+pin.pseudo.again=0x00000001 error=0x000004d2
+pin.invalid=0x00000000 error=0x00000006
+worker.wait=0x00000000
+tick.error=0x000004d2
+tick.moves=0x00000001
+affinity: exit

@@ -958,3 +958,33 @@ pub const TIMECAPS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/timecaps.e
 pub const TIMECAPS_GOLDEN: &[u8] = include_bytes!("../../../guest/timecaps.golden");
 /// `guest/timecaps.c` の終了コード。
 pub const TIMECAPS_EXIT: u32 = 42;
+/// 小文字への写しと次の文字のゲスト (`guest/charlower.c`)。
+pub const CHARLOWER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/charlower.exe"));
+/// `guest/charlower.c` を Windows 実機で動かしたときの標準出力。
+pub const CHARLOWER_GOLDEN: &[u8] = include_bytes!("../../../guest/charlower.golden");
+/// `guest/charlower.c` の終了コード。
+pub const CHARLOWER_EXIT: u32 = 42;
+/// Delphi の TApplication のウィンドウのゲスト (`guest/delphiapp.c`)。
+pub const DELPHIAPP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/delphiapp.exe"));
+/// `guest/delphiapp.c` を Windows 実機で動かしたときの標準出力。
+pub const DELPHIAPP_GOLDEN: &[u8] = include_bytes!("../../../guest/delphiapp.golden");
+/// `guest/delphiapp.c` の終了コード。
+pub const DELPHIAPP_EXIT: u32 = 42;
+/// 止めて作るスレッドのゲスト (`guest/suspended.c`)。
+pub const SUSPENDED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/suspended.exe"));
+/// `guest/suspended.c` を Windows 実機で動かしたときの標準出力。
+pub const SUSPENDED_GOLDEN: &[u8] = include_bytes!("../../../guest/suspended.golden");
+/// `guest/suspended.c` の終了コード。
+pub const SUSPENDED_EXIT: u32 = 42;
+/// プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。
+pub const AFFINITY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/affinity.exe"));
+/// `guest/affinity.c` を Windows 実機で動かしたときの標準出力。
+pub const AFFINITY_GOLDEN: &[u8] = include_bytes!("../../../guest/affinity.golden");
+/// `guest/affinity.c` の終了コード。
+pub const AFFINITY_EXIT: u32 = 42;
+/// 吉里吉里2 の起動の初めの kernel32 の小さな関数のゲスト (`guest/krkrboot.c`)。
+pub const KRKRBOOT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrboot.exe"));
+/// `guest/krkrboot.c` を Windows 実機で動かしたときの標準出力。
+pub const KRKRBOOT_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrboot.golden");
+/// `guest/krkrboot.c` の終了コード。
+pub const KRKRBOOT_EXIT: u32 = 42;

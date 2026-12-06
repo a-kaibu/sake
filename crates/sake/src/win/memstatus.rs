@@ -1,0 +1,44 @@
+//! kernel32 の GlobalMemoryStatus。
+//!
+//! Windows 実機 (guest/krkrboot.golden、CI の windows-2025 の 32 ビットのプロセス) で測った値: 長さは渡した dwLength に
+//! 関わらず 32 を書く。物理のメモリの全体は 2 GB を超えるので 0x7FFFFFFF に、頁ファイルの全体は 4 GB を超えるので
+//! 0xFFFFFFFF に切り詰めて見せる。仮想の空間は 0x7FFE0000 (0x10000 から 0x7FFEFFFF)。空きは全体を超えず、0 でない。
+//! sake の空きの物理と頁ファイルは、切り詰めた全体と同じ (切り詰めの上限より多く空いている機械として見せる)。
+//! 使用率はその二つから求めた 0。仮想の空きは、全体から利用者の範囲の確保 (VirtualAlloc・イメージ・スタック・ヒープ)
+//! の長さを引いたもの。最後のエラーは変えない。
+
+use super::api::{Api, At, api, write_guest};
+use super::{Env, Reply, Windows};
+use crate::end::End;
+
+/// メモリの状態の関数。
+pub static APIS: [Api; 1] = [
+    api!("kernel32", "GlobalMemoryStatus", global_memory_status, 1),
+];
+
+/// 物理のメモリの全体と空き (2 GB の上限で切り詰めた値)。
+const PHYSICAL: u32 = 0x7FFF_FFFF;
+/// 頁ファイルの全体と空き (4 GB の上限で切り詰めた値)。
+const PAGE_FILE: u32 = 0xFFFF_FFFF;
+/// 利用者の仮想の空間の大きさ (0x10000 から 0x7FFEFFFF)。
+const TOTAL_VIRTUAL: u32 = 0x7FFE_0000;
+/// 物理のメモリの使用率 (空きが全体と同じなので 0)。
+const LOAD: u32 = 0;
+/// MEMORYSTATUS の大きさ。
+const LENGTH: u32 = 32;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けなければ呼び出し元のスレッドのアクセス違反の返事
+/// - 後: MEMORYSTATUS へ長さ 32・使用率 0・物理の全体と空き 0x7FFFFFFF・頁ファイルの全体と空き 0xFFFFFFFF・仮想の全体 0x7FFE0000 と、全体から確保の長さを引いた仮想の空きを書く。最後のエラーは変えない (guest/krkrboot.golden の memory*) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 書く途中で止まる
+fn global_memory_status(win: &mut Windows, env: &mut Env<'_>, at: At, [status]: [u32; 1]) -> Result<Reply, End> {
+    let avail_virtual = TOTAL_VIRTUAL.saturating_sub(win.allocated_bytes());
+    let fields = [LENGTH, LOAD, PHYSICAL, PHYSICAL, PAGE_FILE, PAGE_FILE, TOTAL_VIRTUAL, avail_virtual];
+    let mut bytes = [0u8; 32];
+    for (slot, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(fields) {
+        *slot = value.to_le_bytes();
+    }
+    Ok(write_guest(win, env, at, status, &bytes)?.err().unwrap_or(Reply::Return(0)))
+}

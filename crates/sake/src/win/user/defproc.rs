@@ -13,10 +13,16 @@ use super::seq::{self, Check, Done, Effect, Param, Send, Step, WM_IME_SETCONTEXT
 use super::{Hwnd, Point, WM_TIMER};
 use crate::end::End;
 use crate::win::api::{At, TRUE, unsupported};
-use crate::win::{Env, Reply, Windows, access_violation};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows, access_violation, state};
 
 /// WM_ERASEBKGND。
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
+/// WM_GETICON・WM_SETICON と ICON_SMALL・ICON_BIG。
+const WM_GETICON: u32 = 0x007F;
+const WM_SETICON: u32 = 0x0080;
+const ICON_SMALL: u32 = 0;
+const ICON_BIG: u32 = 1;
 /// WM_SHOWWINDOW。
 const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
@@ -194,6 +200,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         WM_NCCALCSIZE => nc_calc_size(win, env, at, handle, wparam, lparam),
         super::menu::WM_UAHINITMENU => Ok(Reply::Return(super::menu::INIT_RESULT)),
         super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(win, env, at, lparam),
+        WM_SETICON | WM_GETICON => icon_message(win, env, at, handle, message, [wparam, lparam]),
         WM_SETCURSOR => {
             let cursor = win.user.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
@@ -214,6 +221,33 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, "上に挙げていない WM_USER より下のメッセージ")),
+    }
+}
+
+/// WM_SETICON・WM_GETICON の既定の処理。実機 (guest/delphiapp.golden): WM_SETICON は大きいアイコンを替えて前のアイコンを
+/// 返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は小さいアイコンを替えていなければ 0。
+///
+/// # 契約
+/// - 前: `message` は WM_SETICON か WM_GETICON @caller
+/// - 拒む: ICON_BIG の他か NULL のアイコンの WM_SETICON、ICON_SMALL2 の WM_GETICON は `Unsupported`
+/// - 後: 上の答え @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env, win.user — アイコンを替えた後、最後のエラーを書く途中で止まる
+fn icon_message(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, message: u32, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
+    if message == WM_GETICON {
+        return match wparam {
+            ICON_BIG => Ok(Reply::Return(win.user.window(handle.0).map_or(0, |window| window.big_icon))),
+            ICON_SMALL => Ok(Reply::Return(0)),
+            _ => Err(unsupported(API, "大きいアイコンから作る ICON_SMALL2 の WM_GETICON")),
+        };
+    }
+    if wparam != ICON_BIG || lparam == 0 {
+        return Err(unsupported(API, "ICON_BIG の他か NULL のアイコンの WM_SETICON"));
+    }
+    let window = win.user.windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
+    match core::mem::replace(&mut window.big_icon, lparam) {
+        0 => win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),
+        old => Ok(Reply::Return(old)),
     }
 }
 

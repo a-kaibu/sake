@@ -199,15 +199,13 @@ impl Insets {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (飽和する) @test(the_frame_scenario_translated_matches_windows)
+    /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (飽和する)。枠より小さいウィンドウは、右を左より、下を上より
+    ///   小さくせず左・上に揃える (実機の大きさ 0x0 のウィンドウ、guest/delphiapp.golden) @test(the_frame_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
     #[must_use]
     pub fn client(self, rect: Rect) -> Rect {
-        Rect {
-            left: rect.left.saturating_add(self.border),
-            top: rect.top.saturating_add(self.top),
-            right: rect.right.saturating_sub(self.border),
-            bottom: rect.bottom.saturating_sub(self.border),
-        }
+        let left = rect.left.saturating_add(self.border);
+        let top = rect.top.saturating_add(self.top);
+        Rect { left, top, right: rect.right.saturating_sub(self.border).max(left), bottom: rect.bottom.saturating_sub(self.border).max(top) }
     }
 
     /// `rect` (クライアントの長方形) を囲むウィンドウの長方形。
@@ -505,6 +503,8 @@ const CW_USEDEFAULT: u32 = 0x8000_0000;
 /// 決めるので、ゲストは画面の中かだけを比べる)。
 const DEFAULT_POSITION: (i32, i32) = (26, 26);
 /// 重なるウィンドウの作れる様式 (題名の欄・システムメニュー・最小化のボタン・描画だけに効く様式)。
+/// 題名の欄・システムメニュー・最小化のボタンのあるポップアップの、WS_POPUP と WS_CLIPCHILDREN の他の様式。
+const CAPTIONED_POPUP: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPSIBLINGS;
 const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
 /// CreateWindowExA が決める様式と長方形。
@@ -524,8 +524,8 @@ pub struct Placement {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 隠れたポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、拡張の様式、ポップアップの CW_USEDEFAULT、位置の片方だけか大きさの CW_USEDEFAULT は `End`
-/// - 後: ポップアップは様式も長方形もそのまま。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を決まった位置にする @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 隠れたポップアップ (枠の無いものと、WS_CLIPSIBLINGS と題名の欄・システムメニュー・最小化のボタンのあるもの) と、題名の欄のある隠れた重なるウィンドウ以外の様式、拡張の様式、ポップアップの CW_USEDEFAULT、位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 後: ポップアップは様式も長方形もそのままで、題名の欄があれば WS_EX_WINDOWEDGE を足す。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を決まった位置にする @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     const API: &str = "CreateWindowExA";
@@ -547,16 +547,30 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         };
         (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE, origin)
     } else {
-        if style & !(WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN) != 0 {
-            return Err(unsupported(API, "隠れたポップアップ以外の様式"));
-        }
+        // 実機で測った二つ: 枠の無いポップアップと、Delphi の TApplication の題名の欄・システムメニュー・最小化のボタンの
+        // あるポップアップ (WS_CLIPSIBLINGS 付き。様式はそのままで WS_EX_WINDOWEDGE を足す、guest/delphiapp.golden)。
+        let ex_style = match style & !(WS_POPUP | WS_CLIPCHILDREN) {
+            0 | WS_CLIPSIBLINGS => 0,
+            CAPTIONED_POPUP => WS_EX_WINDOWEDGE,
+            _ => return Err(unsupported(API, "隠れたポップアップ以外の様式")),
+        };
         if [x, y].contains(&CW_USEDEFAULT) {
             return Err(unsupported(API, "ポップアップの CW_USEDEFAULT の位置"));
         }
-        (style, 0, (x.cast_signed(), y.cast_signed()))
+        (style, ex_style, (x.cast_signed(), y.cast_signed()))
     };
     let rect = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
     Ok(Placement { style, ex_style, rect, overlapped })
+}
+
+/// 題名の欄・システムメニュー・最小化のボタンのあるポップアップ (実機で測った Delphi の TApplication の様式) か。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: WS_POPUP があり、WS_POPUP と WS_CLIPCHILDREN の他が `CAPTIONED_POPUP` なら真 @test(the_delphiapp_scenario_translated_matches_windows)
+#[must_use]
+pub fn is_captioned_popup(style: u32) -> bool {
+    style & WS_POPUP != 0 && style & !(WS_POPUP | WS_CLIPCHILDREN) == CAPTIONED_POPUP
 }
 
 /// WM_GETMINMAXINFO の答え `info` (MINMAXINFO の 40 バイト) の追う大きさの範囲に収めた長方形 `rect`。
