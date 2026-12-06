@@ -1,1 +1,21 @@
-x
+krkrboot: start
+memory error=0x000004d2 length=0x00000020 load_ok=0x00000001 total_phys=0x7fffffff avail_phys_ok=0x00000001 total_page=0xffffffff avail_page_ok=0x00000001 total_virtual=0x7ffe0000 avail_virtual_ok=0x00000001
+memory.zero_length error=0x000004d2 length=0x00000020 load_ok=0x00000001 total_phys=0x7fffffff avail_phys_ok=0x00000001 total_page=0xffffffff avail_page_ok=0x00000001 total_virtual=0x7ffe0000 avail_virtual_ok=0x00000001
+memory.big_length error=0x000004d2 length=0x00000020 load_ok=0x00000001 total_phys=0x7fffffff avail_phys_ok=0x00000001 total_page=0xffffffff avail_page_ok=0x00000001 total_virtual=0x7ffe0000 avail_virtual_ok=0x00000001
+increment=0x00000006 after=0x00000006 error=0x000004d2
+decrement=0x00000005 after=0x00000005 error=0x000004d2
+exchange=0x00000005 after=0x00000009 error=0x000004d2
+increment.wrap=0x80000000 after=0x80000000 error=0x000004d2
+decrement.wrap=0xffffffff after=0xffffffff error=0x000004d2
+increment.odd=0x0000002a after=0x0000002a error=0x000004d2
+exchange.odd=0x0000002a after=0xfffffffd error=0x000004d2
+lead.count=0x00000000
+lead.differ=0x00000000
+lead.error=0x000004d2
+local error=0x000004d2 matches=0x00000001 millis_ok=0x00000001
+system error=0x000004d2 matches=0x00000001 millis_ok=0x00000001
+compare.same=0x00000002 error=0x00000000
+compare.terminated=0x00000002 error=0x000004d2
+compare.ignorecase=0x00000002 error=0x000004d2
+compare.empty=0x00000002 error=0x000004d2
+krkrboot: exit

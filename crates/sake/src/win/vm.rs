@@ -347,6 +347,15 @@ impl Pages {
 }
 
 impl Windows {
+    /// 利用者の範囲の確保の長さの和 (GlobalMemoryStatus の仮想の空き)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
+    pub(super) fn allocated_bytes(&self) -> u32 {
+        self.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
+    }
+
     /// `addr` を含む確保の先頭と確保。
     ///
     /// # 契約

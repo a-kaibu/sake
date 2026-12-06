@@ -3030,3 +3030,67 @@ args = 0
 contract = "実行を始めてからのミリ秒 (timeGetTime と同じ時計、32 ビットで回る)。最後のエラーを変えない。Sleep の分だけ進む。"
 unsupported = []
 verified = ["affinity.golden: tick.error, tick.moves"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalMemoryStatus"
+args = 1
+contract = "渡した dwLength に関わらず長さ 32 を書く。32 ビットのプロセスの見え方で、物理のメモリの全体と空きは 0x7FFFFFFF、頁ファイルの全体と空きは 0xFFFFFFFF (Windows 実機の切り詰めた値)、使用率は 0、仮想の全体は 0x7FFE0000、仮想の空きは全体から利用者の範囲の確保の長さを引いたもの。書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: memory, memory.zero_length, memory.big_length"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedIncrement"
+args = 1
+contract = "32 ビットの値に 1 を足し (回る)、新しい値を返す。4 の倍数でない番地も同じ。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: increment, increment.wrap, increment.odd"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedDecrement"
+args = 1
+contract = "32 ビットの値から 1 を引き (回る)、新しい値を返す。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: decrement, decrement.wrap"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedExchange"
+args = 2
+contract = "32 ビットの値を書き、前の値を返す。4 の倍数でない番地も同じ。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: exchange, exchange.odd"]
+
+[[api]]
+module = "kernel32"
+name = "IsDBCSLeadByte"
+args = 1
+contract = "IsDBCSLeadByteEx(CP_ACP, byte) と同じ (1252 の設定では 256 のバイトの全てで FALSE)。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: lead.count, lead.differ, lead.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemTime"
+args = 1
+contract = "壁時計の今を UTC の SYSTEMTIME (GetSystemTimeAsFileTime を FileTimeToSystemTime したもの) で書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: system"]
+
+[[api]]
+module = "kernel32"
+name = "GetLocalTime"
+args = 1
+contract = "壁時計の今を地方時の SYSTEMTIME (GetSystemTimeAsFileTime を FileTimeToLocalFileTime・FileTimeToSystemTime したもの) で書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["krkrboot.golden: local"]
+
+[[api]]
+module = "kernel32"
+name = "CompareStringA"
+args = 6
+contract = "LOCALE_USER_DEFAULT で、比べ方が 0 か NORM_IGNORECASE なら、同じバイトの列 (長さを渡す・-1 で終わりの 0 まで・空) は CSTR_EQUAL (2)。プロセスで最初の呼び出しは最後のエラーを 0 にし、後の呼び出しは変えない。"
+unsupported = ["LOCALE_USER_DEFAULT の他の地域", "0・NORM_IGNORECASE の他の比べ方", "-1 より小さい長さ", "読めない文字列", "違うバイトの列"]
+verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignorecase, compare.empty"]

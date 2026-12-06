@@ -14,6 +14,7 @@
 pub mod cp932;
 mod flags;
 pub mod bytemap;
+pub mod compare;
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
@@ -23,8 +24,9 @@ use crate::guest::Va;
 use cp932::{Encoded, Invalid};
 
 /// コードページの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!("kernel32", "GetACP", get_acp, 0),
+    api!("kernel32", "IsDBCSLeadByte", is_dbcs_lead_byte, 1),
     api!("kernel32", "MultiByteToWideChar", multi_byte_to_wide_char, 6),
     api!("kernel32", "WideCharToMultiByte", wide_char_to_multi_byte, 8),
     api!("kernel32", "IsDBCSLeadByteEx", is_dbcs_lead_byte_ex, 2),
@@ -451,6 +453,16 @@ fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
         }
     }
     false
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IsDBCSLeadByteEx の扱わない使い方は `Unsupported`
+/// - 後: IsDBCSLeadByteEx(CP_ACP, byte) と同じ値で、最後のエラーを変えない (guest/krkrboot.golden の lead.differ) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — IsDBCSLeadByteEx と同じ
+fn is_dbcs_lead_byte(win: &mut Windows, env: &mut Env<'_>, at: At, [byte]: [u32; 1]) -> Result<Reply, End> {
+    is_dbcs_lead_byte_ex(win, env, at, [ANSI_PAGES[0], byte])
 }
 
 /// # 契約

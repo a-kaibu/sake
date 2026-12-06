@@ -6,6 +6,8 @@
 
 pub mod api;
 mod affinity;
+mod interlocked;
+mod memstatus;
 pub mod atoms;
 pub mod callback;
 pub mod codepage;
@@ -325,6 +327,8 @@ pub struct Windows {
     image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
     code_page: crate::run::CodePage,
+    /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
+    sorting: codepage::compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
     current_dir: crate::host::HostPath,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
@@ -467,6 +471,7 @@ impl Windows {
             image_resources: None,
             image_handlers: crate::pe::Handlers::Any,
             code_page,
+            sorting: codepage::compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
             tls: None,
             sections: BTreeMap::new(),
