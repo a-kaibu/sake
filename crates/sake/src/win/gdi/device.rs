@@ -132,12 +132,19 @@ fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, index]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetDeviceCaps";
-    match win.gdi.dc(Hgdi(dc)).map(|dc| dc.surface) {
-        Some(Surface::Screen | Surface::Window(_)) => {}
-        Some(Surface::Bitmap(bitmap)) if bitmap == win.gdi.default_bitmap() => {}
-        Some(Surface::Bitmap(_)) => return Err(unsupported(API, "既定でないビットマップを選んだメモリ DC")),
-        None if win.gdi.get(Hgdi(dc)).is_some() || win.gdi.is_stock(Hgdi(dc)) => return Err(unsupported(API, "DC でない GDI のオブジェクト")),
-        None => return win.fail(env, at.thread, NOT_DC_ERROR, 0),
+    // 借りた DC の型紙の枝の中から抜けると Flux が止まるので (docs/flux.md)、先に写してから比べる。
+    let surface = win.gdi.dc(Hgdi(dc)).map(|dc| dc.surface);
+    let default = win.gdi.default_bitmap();
+    if let Some(Surface::Bitmap(bitmap)) = surface
+        && bitmap != default
+    {
+        return Err(unsupported(API, "既定でないビットマップを選んだメモリ DC"));
+    }
+    if surface.is_none() && (win.gdi.get(Hgdi(dc)).is_some() || win.gdi.is_stock(Hgdi(dc))) {
+        return Err(unsupported(API, "DC でない GDI のオブジェクト"));
+    }
+    if surface.is_none() {
+        return win.fail(env, at.thread, NOT_DC_ERROR, 0);
     }
     let index = index.cast_signed();
     if index < MEASURED_CAPS.0 || index > MEASURED_CAPS.1 {
