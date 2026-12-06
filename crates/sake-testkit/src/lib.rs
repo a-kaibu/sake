@@ -736,3 +736,17 @@ pub const LOADSTR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/loadstr.exe
 pub const LOADSTR_GOLDEN: &[u8] = include_bytes!("../../../guest/loadstr.golden");
 /// `guest/loadstr.c` の終了コード。
 pub const LOADSTR_EXIT: u32 = 42;
+
+/// GetSystemMetrics の全ての番号を読むゲスト (`guest/metrics.c`)。
+pub const METRICS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/metrics.exe"));
+/// `guest/metrics.c` を Windows 実機で動かしたときの標準出力。
+pub const METRICS_GOLDEN: &[u8] = include_bytes!("../../../guest/metrics.golden");
+/// `guest/metrics.c` の終了コード。
+pub const METRICS_EXIT: u32 = 42;
+
+/// GetDeviceCaps の全ての番号を読むゲスト (`guest/devcaps.c`)。
+pub const DEVCAPS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/devcaps.exe"));
+/// `guest/devcaps.c` を Windows 実機で動かしたときの標準出力。
+pub const DEVCAPS_GOLDEN: &[u8] = include_bytes!("../../../guest/devcaps.golden");
+/// `guest/devcaps.c` の終了コード。
+pub const DEVCAPS_EXIT: u32 = 42;
