@@ -1,0 +1,111 @@
+//! 期限を処理し終えてから互換層を呼ぶ約束 (レビュー ada52fb7 §1 P1)。
+//!
+//! kome の advance は一度に処理する期限の数に目安を持ち、残れば `more` を返す。その途中で互換層
+//! (サービスの呼び出し・I/O の完了・入力) を呼ぶと、目安の大きさでゲストの結果が変わる。
+//!
+//! - kome の `advance` を呼ぶのは、実行統括の `Runtime::advance` だけで、その中で `more` が偽になるまで
+//!   繰り返す (途中の状態を外へ出さない)。
+//! - 互換層へ渡す I/O の完了と入力 (`collect`・`inputs`) は、ホストの時計ではなく kome の時刻 (期限を
+//!   処理し終えた時刻) で区切る。
+//!
+//! 検出しないもの: 結果が目安によらないこと自体 (それは試験 `sake::deadlines` が、目安を 1 から既定まで
+//! 変えて確かめる)。
+
+use quote::ToTokens;
+use syn::visit::Visit;
+
+use crate::{Repo, Report, Rule};
+
+/// 実行統括と、その I/O の部分。
+const RUN_RS: &str = "crates/sake/src/run.rs";
+const IO_RS: &str = "crates/sake/src/run/io.rs";
+
+/// 関数ごとに、kome の advance とホストの時計の読み出しを集める。
+struct Advances<'a> {
+    path: &'a str,
+    /// 今いる関数の名前。
+    within: String,
+    /// `Runtime::advance` が `more` の偽まで繰り返している。
+    loops: bool,
+    report: &'a mut Report,
+}
+
+impl Advances<'_> {
+    fn enter(&mut self, name: &syn::Ident, block: &syn::Block) {
+        let outer = std::mem::replace(&mut self.within, name.to_string());
+        if self.path == RUN_RS && name == "advance" {
+            let body = block.to_token_stream().to_string();
+            self.loops = body.starts_with("{ let now = self . host . now () ; loop {") && body.contains("if ! advanced ? . more () { return Ok (()) ; }");
+        }
+        self.visit_block(block);
+        self.within = outer;
+    }
+}
+
+impl<'ast> Visit<'ast> for Advances<'_> {
+    fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
+        self.enter(&node.sig.ident, &node.block);
+    }
+
+    fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
+        self.enter(&node.sig.ident, &node.block);
+    }
+
+    fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
+        let receiver = node.receiver.to_token_stream().to_string();
+        let line = syn::spanned::Spanned::span(&node.method).start().line;
+        if node.method == "advance" && receiver == "self . kernel" && !(self.path == RUN_RS && self.within == "advance") {
+            self.report.add(self.path, line, format!("kome の advance を {} で呼んでいる (Runtime::advance だけが、期限を処理し終えるまで呼ぶ)", self.within));
+        }
+        if node.method == "now" && receiver == "self . host" && matches!(self.within.as_str(), "collect" | "inputs") {
+            self.report.add(self.path, line, format!("{} がホストの時計で区切っている (kome の時刻で区切る。期限を処理し終えた時刻より先の完了・入力を渡さない)", self.within));
+        }
+        syn::visit::visit_expr_method_call(self, node);
+    }
+}
+
+/// kome の advance は Runtime::advance だけが期限を処理し終えるまで呼び、完了と入力は kome の時刻で区切る。
+pub fn deadlines_caught_up(repo: &Repo, report: &mut Report) {
+    let mut loops = false;
+    for (path, text) in repo.under("crates/sake/src/", ".rs") {
+        match report.parsed(text) {
+            Ok(file) => {
+                let mut find = Advances { path, within: String::new(), loops: false, report };
+                find.visit_file(&file);
+                loops |= find.loops;
+            }
+            Err(error) => report.add(path, error.span().start().line, format!("構文木に読めない: {error}")),
+        }
+    }
+    if !loops {
+        report.add(RUN_RS, 1, "Runtime::advance が kome の advance を more が偽になるまで繰り返していない (途中の状態で互換層を呼ぶ)");
+    }
+}
+
+/// 自己試験: 一度だけ advance を呼び、残ったかを覚える (直す前の形)。
+pub(crate) fn single_batch(repo: &mut Repo) {
+    repo.edit(RUN_RS, |text| text.replacen("            if !advanced?.more() {\n                return Ok(());\n            }\n", "            let _more = advanced?.more();\n            return Ok(());\n", 1));
+}
+
+/// 自己試験: pump が自分で kome の advance を呼ぶ。
+pub(crate) fn advance_elsewhere(repo: &mut Repo) {
+    repo.edit(RUN_RS, |text| text.replacen("            if self.kernel.pending_effects() > 0 {\n", "            let _ = self.kernel.advance(self.host.now());\n            if self.kernel.pending_effects() > 0 {\n", 1));
+}
+
+/// 自己試験: 完了をホストの時計で区切る。
+pub(crate) fn completions_by_host_clock(repo: &mut Repo) {
+    repo.edit(IO_RS, |text| text.replacen("        let now = self.kernel.now();\n        while let Some(finished) = self.host.poll(now) {", "        let now = self.host.now();\n        while let Some(finished) = self.host.poll(now) {", 1));
+}
+
+/// 自己試験: 入力をホストの時計で区切る。
+pub(crate) fn inputs_by_host_clock(repo: &mut Repo) {
+    repo.edit(RUN_RS, |text| text.replacen("        let now = self.kernel.now();\n        while let Some(event) = self.host.input(now) {", "        let now = self.host.now();\n        while let Some(event) = self.host.input(now) {", 1));
+}
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "deadlines-caught-up",
+    about: "kome の advance は Runtime::advance だけが期限を処理し終えるまで繰り返して呼び、互換層へ渡す完了と入力は kome の時刻で区切る (期限の処理の分け方でゲストの結果が変わらない)",
+    check: deadlines_caught_up,
+    breaks: &[single_batch, advance_elsewhere, completions_by_host_clock, inputs_by_host_clock],
+};

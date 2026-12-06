@@ -84,7 +84,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 前: なし
     /// - 拒む: idle と同じ
     /// - 後: idle と同じ
-    /// - 変える: self.behind, self.executor, self.host, self.kernel
+    /// - 変える: self.executor, self.host, self.kernel
     /// - 失敗: 変えうる self.executor, self.host, self.kernel — idle と同じ
     pub(super) fn idled(&mut self, wait: Wait) -> Result<Idle, End> {
         let open = self.enter(Frame::Phase(Phase::Idle));

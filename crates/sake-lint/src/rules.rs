@@ -275,6 +275,7 @@ pub const RULES: &[Rule] = &[
         breaks: &jit::TIER_BREAKS,
     },
     crate::link::RULE,
+    crate::deadlines::RULE,
     Rule {
         id: "fast-path-observed",
         about: "sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す",

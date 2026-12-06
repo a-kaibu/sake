@@ -234,6 +234,8 @@ sake::ddraw ddraw::rectangles_follow_their_corners
 sake::ddraw ddraw::the_ddraw_scenario_matches_windows
 sake::ddraw ddraw::transfers_refuse_what_they_cannot_do
 sake::ddraw ddraw::transfers_repeat_pixels
+sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set
+sake::deadlines deadlines::splitting_deadlines_changes_no_outcome
 sake::dll dll::a_library_without_its_dependency_stops_at_the_dependency
 sake::dll dll::a_missing_library_is_looked_up_in_the_system
 sake::dll dll::any_damaged_library_keeps_the_runtime_whole

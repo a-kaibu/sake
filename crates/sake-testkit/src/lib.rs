@@ -400,6 +400,9 @@ pub const HEAP_GOLDEN: &[u8] = include_bytes!("../../../guest/heap.golden");
 /// プロセスのヒープのゲストの終了コード。
 pub const HEAP_EXIT: u32 = 42;
 
+/// 期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。
+pub const DEADLINES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/deadlines.exe"));
+
 /// セマフォのゲスト (`guest/semaphore.c`)。
 pub const SEMAPHORE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/semaphore.exe"));
 

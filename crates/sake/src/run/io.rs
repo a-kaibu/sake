@@ -41,12 +41,13 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 終わった転送を扱えなければ `End`
-    /// - 後: ホストが今の時刻までに終えた転送を全て扱う (続きを出すか終端させる)
+    /// - 後: ホストが kome の時刻 (期限を処理し終えた時刻) までに終えた転送を全て扱う (続きを出すか終端させる)
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 前の転送を扱った後で止まる
     /// - 順序: ホストが返した順に扱う
     pub(super) fn collect(&mut self, win: &mut Windows) -> Result<(), End> {
-        let now = self.host.now();
+        // kome が期限を処理し終えた時刻までに終えたものだけ (Runtime::inputs と同じ時刻で揃える)。
+        let now = self.kernel.now();
         while let Some(finished) = self.host.poll(now) {
             self.finished(win, finished)?;
         }
