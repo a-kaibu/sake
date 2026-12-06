@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 use sake_cpu::alu::Cond;
 use sake_cpu::{Flags, Part, Width};
 
-use crate::ir::{Bin, Effect, Node, Value};
+use crate::ir::{Bin, Effect, Node, Un, Value};
 
 /// 作っている途中の値と作用。
 #[derive(Debug, Default)]
@@ -265,6 +265,27 @@ impl Builder {
         let flags = self.compose(&[(over, Flags::CF), (over, Flags::OF)]);
         let low = self.bin_c(Bin::And, product, width.mask());
         (low, flags)
+    }
+
+    /// `alu::bit_scan`: 見つけた位置 (`a` が 0 なら意味の無い値) と、`a` が 0 か (0 か 1) と、STATUS の
+    /// フラグの値 (ZF は `a` が 0 のとき立ち、他の状態フラグ (未定義) は参照実行器と同じく 0)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: sake-cpu の alu::bit_scan と同じ (`a` が 0 でなければ最も下 (`reverse` なら最も上) の 1 のビットの位置, `a` が 0 なら 1, STATUS のフラグの値) @test(bit_scans_keep_the_destination_when_the_source_is_zero) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
+    /// - 変える: self.nodes
+    pub(crate) fn bit_scan(&mut self, reverse: bool, width: Width, a: Value) -> (Value, Value, Value) {
+        let a = self.bin_c(Bin::And, a, width.mask());
+        let zero = self.bin_c(Bin::Eq, a, 0);
+        // 上から探す位置は 31 - (上から続く 0 の数)。0 でない値の数は 0 から 31 なので、31 との排他的和と同じ。
+        let found = if reverse {
+            let leading = self.push(Node::Un(Un::Clz, a));
+            self.bin_c(Bin::Xor, leading, 31)
+        } else {
+            self.push(Node::Un(Un::Ctz, a))
+        };
+        let flags = self.compose(&[(zero, Flags::ZF)]);
+        (found, zero, flags)
     }
 
     /// `alu::add`: 結果と STATUS のフラグの値。`carry` は 0 か 1。

@@ -7,11 +7,11 @@ use super::Exec;
 use crate::ir::{Bin, Value};
 
 impl Exec<'_> {
-    /// フラグ・累算器・バイトの並び・切り詰める掛け算の命令。持ち上げない命令なら `false`。
+    /// フラグ・累算器・バイトの並び・切り詰める掛け算・ビットの走査の命令。持ち上げない命令なら `false`。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: フラグ・累算器・バイトの並び・切り詰める掛け算 (IMUL のオペランド二つ・三つ) の命令 `op` を参照実行器と同じ意味で写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 後: フラグ・累算器・バイトの並び・切り詰める掛け算 (IMUL のオペランド二つ・三つ)・ビットの走査 (BSF・BSR) の命令 `op` を参照実行器と同じ意味で写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next
     pub(super) fn register_ops(&mut self, op: Op) -> bool {
         match op {
@@ -72,6 +72,15 @@ impl Exec<'_> {
                 self.set_reg(reg, swapped);
             }
             Op::Nop => {}
+            Op::BitScan { reverse, width, dst, src } => {
+                let a = self.read(width, src);
+                let (found, zero, flags) = self.b.bit_scan(reverse, width, a);
+                // 0 なら宛先を変えない。
+                let kept = self.old_part(dst);
+                let result = self.b.select(zero, kept, found);
+                self.status(Flags::STATUS, flags);
+                self.set_part(dst, result);
+            }
             Op::Imul { width, dst, a, b } => {
                 let x = self.read(width, a);
                 let y = match b {
@@ -101,7 +110,6 @@ impl Exec<'_> {
             | Op::MulDiv { .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
-            | Op::BitScan { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
             | Op::Pushad

@@ -1,6 +1,6 @@
 //! 演算の一覧 (`ALL`) が列挙の全ての種類を一度ずつ持つこと。
 //!
-//! sake-ssa の `Bin::ALL` は、SMT の式と評価が同じ意味であることを確かめる試験
+//! sake-ssa の `Bin::ALL`・`Un::ALL` は、SMT の式と評価が同じ意味であることを確かめる試験
 //! (`smt_operations_mean_what_eval_computes`) と無作為なブロックの生成が回す一覧で、`Unlifted::ALL` は持ち上げない
 //! 命令の台帳 (docs/ssa-ops.toml) と照らす一覧。種類を足して一覧に足し忘れると、その種類は試験にも台帳にも
 //! 現れない (配列の長さは型で決まるが、足し忘れた種類の代わりに別の種類を二度書いても通る)。
@@ -10,7 +10,7 @@ use quote::ToTokens;
 use crate::{Repo, Report, Rule};
 
 /// (ファイル, 列挙の名前)。
-const LISTS: [(&str, &str); 2] = [("crates/sake-ssa/src/ir.rs", "Bin"), ("crates/sake-ssa/src/support.rs", "Unlifted")];
+const LISTS: [(&str, &str); 3] = [("crates/sake-ssa/src/ir.rs", "Bin"), ("crates/sake-ssa/src/support.rs", "Unlifted"), ("crates/sake-ssa/src/ir.rs", "Un")];
 
 /// 列挙 `name` の種類と、その `impl` の `ALL` に並ぶ種類 (書いた順)。
 fn variants_and_list(file: &syn::File, name: &str) -> (Vec<String>, Vec<String>) {
@@ -70,10 +70,15 @@ pub(crate) fn forgotten_unlifted(repo: &mut Repo) {
     repo.edit(LISTS[1].0, |text| text.replacen("        Unlifted::Cpuid,\n    ];", "        Unlifted::X87,\n    ];", 1));
 }
 
+/// 自己試験: 単項演算を一覧から落とす。
+pub(crate) fn forgotten_un(repo: &mut Repo) {
+    repo.edit(LISTS[2].0, |text| text.replacen("[Un::Ctz, Un::Clz];", "[Un::Ctz, Un::Ctz];", 1));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "all-listed",
-    about: "sake-ssa の Bin::ALL と Unlifted::ALL は列挙の全ての種類を一度ずつ並べる (SMT と評価の試験、持ち上げない命令の台帳が回す一覧)",
+    about: "sake-ssa の Bin::ALL・Un::ALL・Unlifted::ALL は列挙の全ての種類を一度ずつ並べる (SMT と評価の試験、持ち上げない命令の台帳が回す一覧)",
     check: all_listed,
-    breaks: &[forgotten_bin, forgotten_unlifted],
+    breaks: &[forgotten_bin, forgotten_unlifted, forgotten_un],
 };

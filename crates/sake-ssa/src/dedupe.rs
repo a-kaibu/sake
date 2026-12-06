@@ -117,7 +117,7 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
                     None => Node::Load(renumber.get(at).copied().flatten().unwrap_or(u32::MAX)),
                 }
             }
-            Node::Const(_) | Node::Input(_) | Node::Bin(..) | Node::Select(..) => *node,
+            Node::Const(_) | Node::Input(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) => *node,
         })
         .collect();
     Some(Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop })

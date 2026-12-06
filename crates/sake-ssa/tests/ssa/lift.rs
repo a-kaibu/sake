@@ -182,3 +182,31 @@ fn shared_twice(block: &sake_ssa::ir::Block) -> Option<sake_ssa::ir::Node> {
     let mut seen = std::collections::BTreeSet::new();
     block.nodes.iter().copied().filter(|node| !matches!(node, sake_ssa::ir::Node::Load(_))).find(|node| !seen.insert(*node))
 }
+
+/// BSF・BSR (32 ビットと 16 ビット、レジスタとメモリ) は、調べる値が 0 なら宛先を変えず ZF だけを立て、
+/// 0 でなければ最も下・上の 1 のビットの位置を書く。どの値でも持ち上げたブロックと簡約したブロックは
+/// 参照実行器と同じに動く (無作為な列では調べる値が 0 になることがほとんど無いので、ここで 0 を選ぶ)。
+#[test]
+fn bit_scans_keep_the_destination_when_the_source_is_zero() {
+    use sake_cpu::Cpu;
+    use sake_harness::DATA;
+    // bsf eax, ecx / bsr eax, ecx / bsf ax, cx / bsr ax, cx / bsf eax, [esi] / bsr eax, [esi]
+    let scans: [&[u8]; 6] = [&[0x0F, 0xBC, 0xC1], &[0x0F, 0xBD, 0xC1], &[0x66, 0x0F, 0xBC, 0xC1], &[0x66, 0x0F, 0xBD, 0xC1], &[0x0F, 0xBC, 0x06], &[0x0F, 0xBD, 0x06]];
+    for bytes in scans {
+        for source in [0u32, 1, 0x8000_0000, 0x0001_0000, 0x0000_8000, 0x00F0_0F00, u32::MAX] {
+            let mut ram = Ram::new(false);
+            ram.code_mut().fill(0xF4);
+            ram.bytes[..bytes.len()].copy_from_slice(bytes);
+            let mut cpu = Cpu::new(CODE);
+            cpu.set_reg(Reg::Eax, 0x1234_5678);
+            cpu.set_reg(Reg::Ecx, source);
+            cpu.set_reg(Reg::Esi, DATA);
+            ram.data_mut()[..4].copy_from_slice(&source.to_le_bytes());
+            let block = lift(&mut ram.clone(), CODE, None);
+            assert_eq!(block.steps.len(), 1, "{bytes:02X?}");
+            let case = super::harness::Case { ram, cpu };
+            compare(&block, &case).unwrap_or_else(|error| panic!("{bytes:02X?} {source:#x}: {error}"));
+            compare(&simplify(&block), &case).unwrap_or_else(|error| panic!("{bytes:02X?} {source:#x} (簡約): {error}"));
+        }
+    }
+}

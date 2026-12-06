@@ -18,7 +18,7 @@
 //!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
 
 use sake_cpu::Reg;
-use sake_ssa::ir::{Bin, Block, Effect, Input, Node, State, Value};
+use sake_ssa::ir::{Bin, Block, Effect, Input, Node, State, Un, Value};
 use wasm_encoder::Instruction;
 
 use crate::abi::{self, Code, Import, Stored};
@@ -67,7 +67,7 @@ fn local(block: &Block, value: Value) -> u32 {
     match block.nodes.get(value.index()) {
         Some(Node::Input(Input::Reg(reg))) => ENTRY.saturating_add(reg.number()),
         Some(Node::Input(Input::Flags)) => ENTRY_FLAGS,
-        Some(Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase) | Node::Load(_) | Node::Bin(..) | Node::Select(..)) | None => {
+        Some(Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..)) | None => {
             FIRST_VALUE.saturating_add(value.0)
         }
     }
@@ -77,10 +77,11 @@ fn local(block: &Block, value: Value) -> u32 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 値 `node` が使う値 (二項演算は二つ、選ぶ値は三つ、他は無し)
+/// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値は三つ、他は無し)
 fn operands(node: Node) -> [Option<Value>; 3] {
     match node {
         Node::Bin(_, a, b) => [Some(a), Some(b), None],
+        Node::Un(_, a) => [Some(a), None, None],
         Node::Select(c, a, b) => [Some(c), Some(a), Some(b)],
         Node::Const(_) | Node::Input(_) | Node::Load(_) => [None, None, None],
     }
@@ -117,7 +118,7 @@ fn inlined(block: &Block, main: &[bool]) -> Vec<bool> {
             !*forced
                 && match node {
                     Node::Const(_) => true,
-                    Node::Bin(..) | Node::Select(..) => *uses == 1,
+                    Node::Bin(..) | Node::Un(..) | Node::Select(..) => *uses == 1,
                     // 入口のレジスタ・EFLAGS は入口の局所変数を読む ([`local`])。
                     Node::Input(_) | Node::Load(_) => false,
                 }
@@ -306,6 +307,13 @@ impl Tier<'_> {
                 for instruction in bin(op) {
                     self.op(instruction.clone());
                 }
+            }
+            Node::Un(op, a) => {
+                self.value(a);
+                self.op(match op {
+                    Un::Ctz => Instruction::I32Ctz,
+                    Un::Clz => Instruction::I32Clz,
+                });
             }
             Node::Select(c, a, b) => {
                 self.value(a);

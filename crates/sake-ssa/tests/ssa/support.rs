@@ -21,8 +21,6 @@ fn example(kind: Unlifted) -> &'static [u8] {
         Unlifted::DoubleShift => &[0x0F, 0xA4, 0xC8, 0x01],
         // BT EAX, ECX
         Unlifted::Bit => &[0x0F, 0xA3, 0xC8],
-        // BSF EAX, ECX
-        Unlifted::BitScan => &[0x0F, 0xBC, 0xC1],
         // XADD EAX, ECX
         Unlifted::Xadd => &[0x0F, 0xC1, 0xC8],
         // CMPXCHG EAX, ECX

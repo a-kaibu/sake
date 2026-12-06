@@ -7,7 +7,7 @@
 use alloc::vec::Vec;
 use core::hash::{Hash, Hasher};
 
-use crate::ir::{Bin, Block, Effect, Node, Step, Value};
+use crate::ir::{Bin, Block, Effect, Node, Step, Un, Value};
 
 #[cfg(test)]
 mod tests;
@@ -200,7 +200,7 @@ impl Table {
     fn constant(&self, value: Value) -> Option<u32> {
         match self.node(value)? {
             Node::Const(k) => Some(k),
-            Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Select(..) => None,
+            Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) => None,
         }
     }
 
@@ -313,7 +313,20 @@ impl Table {
                 (None, None) => None,
             },
             Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) => Some(1),
+            // 0 のビットの数は 0 から 32。
+            Node::Un(..) => Some(0x3F),
             Node::Input(_) | Node::Load(_) | Node::Select(..) | Node::Bin(..) => None,
+        }
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `op a` と同じ値の番号。`a` が定数なら畳む
+    /// - 変える: self.nodes, self.seen
+    fn un(&mut self, op: Un, a: Value) -> Value {
+        match self.constant(a) {
+            Some(k) => self.add(Node::Const(op.apply(k))),
+            None => self.add(Node::Un(op, a)),
         }
     }
 
@@ -353,6 +366,7 @@ fn fold(block: &Block) -> Block {
         let value = match *node {
             Node::Const(_) | Node::Input(_) | Node::Load(_) => table.add(*node),
             Node::Bin(op, a, b) => table.bin(op, mapped(&map, a), mapped(&map, b)),
+            Node::Un(op, a) => table.un(op, mapped(&map, a)),
             Node::Select(c, a, b) => table.select(mapped(&map, c), mapped(&map, a), mapped(&map, b)),
         };
         map.push(value);
@@ -401,6 +415,7 @@ fn sweep(mut block: Block) -> Block {
         }
         let operands = match block.nodes.get(at).copied() {
             Some(Node::Bin(_, a, b)) => [Some(a), Some(b), None],
+            Some(Node::Un(_, a)) => [Some(a), None, None],
             Some(Node::Select(c, a, b)) => [Some(c), Some(a), Some(b)],
             Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => [None, None, None],
         };
@@ -422,6 +437,7 @@ fn sweep(mut block: Block) -> Block {
             *node = match *node {
                 Node::Const(_) | Node::Input(_) | Node::Load(_) => *node,
                 Node::Bin(op, a, b) => Node::Bin(op, mapped(&map, a), mapped(&map, b)),
+                Node::Un(op, a) => Node::Un(op, mapped(&map, a)),
                 Node::Select(c, a, b) => Node::Select(mapped(&map, c), mapped(&map, a), mapped(&map, b)),
             };
             next = next.saturating_add(1);
