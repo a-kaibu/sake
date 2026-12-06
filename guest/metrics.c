@@ -1,6 +1,7 @@
 /*
  * GetSystemMetrics の全ての番号の値の縦断シナリオ (user32):
  *
+ * - スレッドの最初の呼び出し (`first.`、番号 0)。
  * - 番号 0x00-0x5F、0x1000-0x1004、0x2000-0x2004 の値と最後のエラー。
  * - もう一度全ての番号を読み、一度目と違う値だけを書く (同じ実行の中で変わる番号を見つける)。
  * - 最後のエラーを変える番号 (SM_CXSIZE 0x1E と 0x57) をもう一度。
@@ -91,6 +92,12 @@ static int index_at(int slot) {
 void entry(void) {
     int slot;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    SetLastError(MARK);
+    put("first.");
+    put_hex((DWORD)GetSystemMetrics(0));
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
     for (slot = 0; slot < LOW + 2 * HIGH; slot++) {
         int index = index_at(slot);
         SetLastError(MARK);
