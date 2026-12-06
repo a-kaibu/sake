@@ -2892,3 +2892,35 @@ args = 3
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を CharToOemA と同じ表で写して TRUE。長さ 0 は何も書かずに TRUE。最後のエラーは変えない。"
 unsupported = ["実機で測っていない NULL の元か先", "読めない・書けないメモリ", "元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: charbuff.0, charbuff.3"]
+
+[[api]]
+module = "user32"
+name = "CharLowerA"
+args = 1
+contract = "上位の語が 0 の引数は一つの文字で、その小文字を返す (NULL は 0)。他は終わりの 0 まで同じ場所で小文字にして元のポインタを返す。一バイトの小文字は ANSI のバイトを文字へ読み、LCMapStringW の LCMAP_LOWERCASE の写し (guest/casemap.golden) で小文字にしてバイトへ戻したもの (1252 の 256 バイトの全てで実機と同じ)。日本語の設定は 932 の一バイトの文字だけを測った 932 の表で読んで戻す。最後のエラーは変えない。"
+unsupported = ["実機で測っていない 0x100 以上の一つの文字", "日本語の設定の、932 の二バイトの文字か文字の無いバイト", "読めない・書けないメモリ"]
+verified = ["charlower.golden: (a1.0x00000000 から a1.0x000000f0 と as.0x00000000 から as.0x000000f0 の 16 行ずつの表)", "charlower.golden: a1.high, as.answer, one.null, str.empty, str.four"]
+
+[[api]]
+module = "user32"
+name = "CharLowerBuffA"
+args = 2
+contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を CharLowerA と同じ写しで同じ場所で小文字にし、長さを返す。長さ 0 は何もせずに 0 (NULL でも)。最後のエラーは変えない。"
+unsupported = ["実機で測っていない NULL と 0 でない長さ", "日本語の設定の、932 の二バイトの文字か文字の無いバイト", "読めない・書けないメモリ"]
+verified = ["charlower.golden: ab.0, ab.3, ab.2, ab.null0"]
+
+[[api]]
+module = "user32"
+name = "CharLowerW"
+args = 1
+contract = "上位の語が 0 の引数は一つの文字で、その小文字を返す。他は終わりの 0 まで同じ場所で小文字にして元のポインタを返す。小文字は全ての単位で LCMapStringW の LCMAP_LOWERCASE (guest/casemap.golden) と同じ。最後のエラーは変えない。"
+unsupported = ["読めない・書けないメモリ"]
+verified = ["charlower.golden: w1.high, ws.answer, wone.null"]
+
+[[api]]
+module = "user32"
+name = "CharNextA"
+args = 1
+contract = "終わりの 0 ならその位置、他は一つ後ろを返す (1252 には先頭のバイトが無い)。最後のエラーは変えない。"
+unsupported = ["実機で測っていない NULL", "日本語の設定の、932 の先頭のバイト", "読めない・書けないメモリ"]
+verified = ["charlower.golden: next.plain, next.end, next.lead, next.lead_end"]

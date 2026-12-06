@@ -10,8 +10,9 @@
 //!   結果を guest/icons.golden から作った表で引く。user/spi.rs は SystemParametersInfoA の結果と構造の中身を
 //!   guest/spi.golden から作った表で引き、一度だけの準備は GetSystemMetrics と共にする (guest/spifirst.golden、`SpiOnce` が無い)。
 //!   user/monitors.rs は GetMonitorInfoA の作業の領域を同じ表の SPI_GETWORKAREA から引き (`spi::work_area`)、手で書かない。
-//!   codepage/oem.rs は OemToCharA・CharToOemA の写しを guest/oemchar.golden から作った表で引き、日本語の設定 (OEM も 932)
-//!   はそのまま写すと思い込まずに測った 932 の表で読んで戻す。
+//!   codepage/bytemap.rs は OemToCharA・CharToOemA の写しを guest/oemchar.golden から作った表で引き、日本語の設定 (OEM も 932)
+//!   はそのまま写すと思い込まずに測った 932 の表で読んで戻す。CharLowerA・CharLowerW は LCMapStringW の測った小文字の
+//!   写し (`ctype::lower`) で引き、ASCII だけの写しを書かない。
 //! - frame.rs と device.rs は作った表を include! し、番号の表を自分で書かない (`const METRICS`、`const LAST_METRIC`、
 //!   スレッドごとの `metrics_threads` が無い)。frame.rs の定数は build.rs が書き出す名前 (`SM_CXFRAME` など) から引く。
 //! - 関数の入口 (calls.rs) は user32 の関数を呼ぶ前に `metrics.saw` で一度だけの準備の状態を進める (測っていない関数の
@@ -28,10 +29,10 @@ const GDI_RS: &str = "crates/sake/src/win/gdi/mod.rs";
 const ICONS_RS: &str = "crates/sake/src/win/user/icons.rs";
 const SPI_RS: &str = "crates/sake/src/win/user/spi.rs";
 const MONITORS_RS: &str = "crates/sake/src/win/user/monitors.rs";
-const OEM_RS: &str = "crates/sake/src/win/codepage/oem.rs";
+const OEM_RS: &str = "crates/sake/src/win/codepage/bytemap.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 21] = [
+const KEEPS: [(&str, &str, &str); 22] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -53,10 +54,11 @@ const KEEPS: [(&str, &str, &str); 21] = [
     (BUILD_RS, "guest.join(\"oemchar.golden\")", "OEM と ANSI の写しの表を guest/oemchar.golden から作らない"),
     (OEM_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/oem_table.rs\"));", "oem.rs が測った OEM と ANSI の写しの表を読まない"),
     (OEM_RS, "cp932::decode_one(byte, &[], Invalid::Fail)", "日本語の設定の OEM の写しを測った 932 の表で読まない (そのまま写すと思い込む)"),
+    (OEM_RS, "use crate::win::ctype::lower;", "CharLowerA・CharLowerW を LCMapStringW の測った小文字の写し (guest/casemap.golden) で引かない"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
-const FORBIDS: [(&str, &str, &str); 14] = [
+const FORBIDS: [(&str, &str, &str); 15] = [
     (FRAME_RS, "const METRICS:", "GetSystemMetrics の値を手で書いた表"),
     (FRAME_RS, "const LAST_METRIC", "GetSystemMetrics の番号の範囲を手で書いた"),
     (FRAME_RS, "metrics_threads", "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)"),
@@ -71,6 +73,7 @@ const FORBIDS: [(&str, &str, &str); 14] = [
     (MONITORS_RS, "const WORK", "作業の領域を手で書いた (SPI_GETWORKAREA の測った表と食い違いうる)"),
     (OEM_RS, "TO_CHAR: [u8", "OEM と ANSI の写しを手で書いた表"),
     (OEM_RS, "TO_OEM: [u8", "OEM と ANSI の写しを手で書いた表"),
+    (OEM_RS, "to_ascii_lowercase", "小文字を ASCII だけと思い込む (1252 の Š・À なども実機は写す)"),
 ];
 
 /// 表は測った出力から作る。
@@ -176,8 +179,13 @@ fn oem_identity(repo: &mut Repo) {
     repo.edit(OEM_RS, |text| text.replace("cp932::decode_one(byte, &[], Invalid::Fail)", "Ok::<_, ()>((u16::from(byte), ()))"));
 }
 
+/// 自己試験: 小文字を ASCII だけにする。
+fn ascii_lower(repo: &mut Repo) {
+    repo.edit(OEM_RS, |text| text.replace("use crate::win::ctype::lower;", "fn lower(unit: u16) -> u16 { u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase())) }"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 13] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity];
+pub(crate) const BREAKS: [fn(&mut Repo); 14] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

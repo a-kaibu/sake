@@ -9,7 +9,9 @@
  * - ab.*: CharLowerBuffA の答えと書いた中身 (長さ 0・3・終わりの 0 を越える長さ、NULL と長さ 0)。
  * - one.*・str.*: CharLowerA の答えと最後のエラー (NULL、空の文字列)。
  * - w1.AAAA=BBBB: CharLowerW に一つの文字を渡した答えが LCMapStringW(0x400, LCMAP_LOWERCASE) と違う単位。
- *   ws.AAAA=BBBB: CharLowerW に 1 単位の文字列を渡して写した後が LCMapStringW と違う単位。w1.high: 答えの上位の語の OR。
+ *   ws.AAAA=BBBB: CharLowerW に 256 単位ずつの文字列 (0 の代わりに 1) を渡して写した後が LCMapStringW と違う単位。
+ *   w1.high: 一つの文字の答えの上位の語の OR。ws.answer: 文字列を渡した答えが元のポインタと同じだった数 (256 回のうち)。
+ *   wone.null: CharLowerW(NULL) の答え。
  * - next.*: CharNextA が返す位置の、元からの差 (普通の文字・終わりの 0・932 の先頭のバイト)。
  *
  * 各行の前に最後のエラーを 1234 にする。CI の Windows は ANSI が 1252。
@@ -26,6 +28,7 @@ IMPORT int WINAPI LCMapStringW(DWORD locale, DWORD flags, const WCHAR *text, int
 
 #define MARK 1234u
 #define LCMAP_LOWERCASE 0x100u
+#define CHUNK 256u
 
 static const char HEX[] = "0123456789abcdef";
 static char text[16];
@@ -136,36 +139,52 @@ static void calls(void) {
 }
 
 static void wide(void) {
-    static WCHAR one[2];
-    static WCHAR mapped[2];
-    DWORD unit;
+    static WCHAR chunk[CHUNK + 1];
+    static WCHAR lowered[CHUNK + 1];
+    static WCHAR mapped[CHUNK + 1];
+    DWORD first;
     DWORD high = 0;
-    for (unit = 1; unit < 0x10000u; unit++) {
-        DWORD single = (DWORD)CharLowerW((WCHAR *)unit);
-        WCHAR expected;
-        high |= single & 0xFFFF0000u;
-        one[0] = (WCHAR)unit;
-        one[1] = 0;
-        mapped[0] = (WCHAR)unit;
-        LCMapStringW(0x400u, LCMAP_LOWERCASE, one, 1, mapped, 1);
-        expected = mapped[0];
-        if ((WCHAR)single != expected) {
-            put("w1.");
-            put_hex4(unit);
-            put("=");
-            put_hex4(single & 0xFFFFu);
-            put("\r\n");
+    DWORD same = 0;
+    for (first = 0; first < 0x10000u; first += CHUNK) {
+        DWORD i;
+        for (i = 0; i < CHUNK; i++) {
+            chunk[i] = (WCHAR)(first + i);
+            lowered[i] = (WCHAR)(first + i);
         }
-        CharLowerW(one);
-        if (one[0] != expected) {
-            put("ws.");
-            put_hex4(unit);
-            put("=");
-            put_hex4(one[0]);
-            put("\r\n");
+        if (first == 0) {
+            chunk[0] = 1;
+            lowered[0] = 1;
+        }
+        chunk[CHUNK] = 0;
+        lowered[CHUNK] = 0;
+        LCMapStringW(0x400u, LCMAP_LOWERCASE, chunk, (int)CHUNK, mapped, (int)CHUNK);
+        if (CharLowerW(lowered) == lowered) {
+            same++;
+        }
+        for (i = 0; i < CHUNK; i++) {
+            DWORD unit = first + i;
+            if (lowered[i] != mapped[i]) {
+                put("ws.");
+                put_hex4(chunk[i]);
+                put("=");
+                put_hex4(lowered[i]);
+                put("\r\n");
+            }
+            if (unit != 0) {
+                DWORD single = (DWORD)CharLowerW((WCHAR *)unit);
+                high |= single & 0xFFFF0000u;
+                if ((WCHAR)single != mapped[i]) {
+                    put("w1.");
+                    put_hex4(unit);
+                    put("=");
+                    put_hex4(single & 0xFFFFu);
+                    put("\r\n");
+                }
+            }
         }
     }
     line("w1.high", high);
+    line("ws.answer", same);
 }
 
 static void next(const char *name, const char *bytes) {
@@ -189,5 +208,7 @@ void entry(void) {
     next("next.end", "\0b\0\0");
     next("next.lead", "\x81\x40\0\0");
     next("next.lead_end", "\x81\0\0\0");
+    reset();
+    answer("wone.null", (DWORD)CharLowerW(0));
     ExitProcess(42);
 }

@@ -13,7 +13,7 @@
 
 pub mod cp932;
 mod flags;
-pub mod oem;
+pub mod bytemap;
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
@@ -391,7 +391,7 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
 /// - 後: `len` のバイト (-1 なら終わりの 0 を含む) @test(sake::cp932 cp932::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
+pub(super) fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
     env.mem(win.process, |mem| match len {
         Length::Counted(count) => {
             let mut bytes = vec![0; crate::guest::host_len(count)];
@@ -515,4 +515,20 @@ pub(crate) fn western(unit: u16) -> Option<u8> {
         0..=0x7F | 0xA0..=0xFF => u8::try_from(unit).ok(),
         _ => WESTERN_HIGH.iter().find(|(wide, _)| *wide == unit).map(|(_, byte)| *byte),
     }
+}
+
+/// 1252 のバイトの、UTF-16 の一文字 (表の 27 個の他は同じ値。表に文字の無い 0x81・0x8D・0x8F・0x90・0x9D も同じ値)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 表の 27 個は表の文字、他はバイトと同じ値 @test(sake::charlower charlower::the_default_host_matches_windows)
+#[must_use]
+pub(crate) fn western_unit(byte: u8) -> u16 {
+    // 閉包で選ぶ繰り返し (`find`) の後の組の型紙は Flux が扱いにくいので、`for` で読む。
+    for &(unit, high) in &WESTERN_HIGH {
+        if high == byte {
+            return unit;
+        }
+    }
+    u16::from(byte)
 }

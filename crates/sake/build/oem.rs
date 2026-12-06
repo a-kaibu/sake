@@ -1,5 +1,5 @@
 //! Windows 実機で測った OEM と ANSI のバイトの写し (guest/oemchar.golden) から、sake の表 (`OUT_DIR/oem_table.rs`) を作る。
-//! 表の形は crates/sake/src/win/codepage/oem.rs と同じ。CI の Windows は OEM が 437、ANSI が 1252 なので、表は
+//! 表の形は crates/sake/src/win/codepage/bytemap.rs と同じ。CI の Windows は OEM が 437、ANSI が 1252 なので、表は
 //! 437 と 1252 の間の写し。
 //!
 //! guest/oemchar.golden の行 (書き方は guest/oemchar.c):

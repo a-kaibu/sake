@@ -1,0 +1,320 @@
+//! user32 のバイトごとの写し: OemToCharA・CharToOemA・OemToCharBuffA・CharToOemBuffA (OEM と ANSI の文字の変換) と
+//! CharLowerA・CharLowerBuffA・CharLowerW (小文字への写し)、CharNextA (次の文字)。
+//!
+//! Windows 実機 (CI は OEM 437・ANSI 1252) で測った規則:
+//! - OEM と ANSI (guest/oemchar.golden): バイトごとの写しで、表 (`OEM_TO_CHAR`・`CHAR_TO_OEM`) は golden から build.rs が
+//!   作る (build/oem.rs)。OemToCharA・CharToOemA は元の終わりの 0 まで写し (0 も書く)、TRUE を返す。同じ場所へも写せる。
+//!   元か先 (か両方) が NULL なら FALSE。元の一つ後ろへ写すと、Windows は 1 バイトずつ写しながら元の終わりの 0 を探すので、
+//!   写した文字が元を伸ばし続けて access violation で止まる。sake はこの例外を作らないので、先が元の中 (元より後ろ) を
+//!   指せば `Unsupported`。Buff の形はちょうど長さのバイトを写す (終わりの 0 の後ろも写す)。長さ 0 は何も書かずに TRUE。
+//! - 小文字 (guest/charlower.golden): CharLowerA の一バイトの写しは、ANSI のバイトを UTF-16 の文字へ読み、LCMapStringW の
+//!   LCMAP_LOWERCASE の写し (guest/casemap.golden) で小文字にし、ANSI のバイトへ戻したもの (1252 の 256 バイトの全てで
+//!   実機と同じ)。上位の語が 0 の引数は一つの文字で、写した文字を返す (NULL は 0)。他は終わりの 0 まで同じ場所で写し、
+//!   元のポインタを返す。CharLowerBuffA はちょうど長さのバイト (終わりの 0 の後ろも) を写して長さを返す (NULL と長さ 0
+//!   は 0)。CharLowerW は LCMapStringW の LCMAP_LOWERCASE と全ての単位で同じ。
+//! - CharNextA (guest/charlower.golden): 終わりの 0 ならその位置、他は一つ後ろ (1252 には先頭のバイトが無い)。
+//! - どれも最後のエラーは変えない。
+//!
+//! 日本語の設定 (OEM と ANSI がどちらも 932) は実機で測っていないので、932 の一バイトの文字 (先頭のバイトでなく、
+//! Windows 実機の 932 の表で文字のあるもの) だけを、測った 932 の表で文字へ読んでバイトへ戻して写す。二バイトの文字と
+//! 文字の無いバイトは `Unsupported`。
+
+use super::cp932::{self, Encoded, Invalid};
+use super::{Length, read_bytes, read_units, western, western_unit};
+use crate::end::End;
+use crate::guest::Va;
+use crate::run::CodePage;
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::ctype::lower;
+use crate::win::{Env, Reply, Windows};
+
+/// バイトごとの写しの関数。
+pub static APIS: [Api; 8] = [
+    api!("user32", "OemToCharA", oem_to_char_a, 2),
+    api!("user32", "CharToOemA", char_to_oem_a, 2),
+    api!("user32", "OemToCharBuffA", oem_to_char_buff_a, 3),
+    api!("user32", "CharToOemBuffA", char_to_oem_buff_a, 3),
+    api!("user32", "CharLowerA", char_lower_a, 1),
+    api!("user32", "CharLowerBuffA", char_lower_buff_a, 2),
+    api!("user32", "CharLowerW", char_lower_w, 1),
+    api!("user32", "CharNextA", char_next_a, 1),
+];
+
+include!(concat!(env!("OUT_DIR"), "/oem_table.rs"));
+
+/// 一バイトの写し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mapping {
+    /// OEM から ANSI (OemToChar*)。
+    ToChar,
+    /// ANSI から OEM (CharToOem*)。
+    ToOem,
+    /// ANSI の小文字 (CharLower*)。
+    Lower,
+}
+
+/// 日本語の設定の、932 の一バイトの文字。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 932 の先頭のバイトか文字の無いバイトなら `None`
+/// - 後: 測った 932 の表の文字 @test(the_charlower_scenario_translated_matches_windows)
+fn japanese_unit(byte: u8) -> Option<u16> {
+    if cp932::is_lead(byte) {
+        return None;
+    }
+    let (unit, _) = cp932::decode_one(byte, &[], Invalid::Fail).ok()?;
+    Some(unit)
+}
+
+/// 日本語の設定の、文字の 932 の一バイト。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 932 の一バイトで表せない文字なら `None`
+/// - 後: 測った 932 の表のバイト @test(the_charlower_scenario_translated_matches_windows)
+fn japanese_byte(unit: u16) -> Option<u8> {
+    match cp932::encode(unit, false) {
+        Encoded::One(byte) => Some(byte),
+        Encoded::Two(_, _) | Encoded::Default => None,
+    }
+}
+
+/// ANSI のバイトの小文字。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 日本語の設定で、932 の一バイトの文字でないか、小文字が一バイトで表せなければ `None`
+/// - 後: バイトを文字へ読み、LCMAP_LOWERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト) @test(the_charlower_scenario_translated_matches_windows)
+fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
+    let unit = match pages {
+        CodePage::Western => western_unit(byte),
+        CodePage::Japanese => japanese_unit(byte)?,
+    };
+    let lowered = lower(unit);
+    if lowered == unit {
+        return Some(byte);
+    }
+    match pages {
+        CodePage::Western => western(lowered),
+        CodePage::Japanese => japanese_byte(lowered),
+    }
+}
+
+/// 一バイトの写し。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 日本語の設定で、932 の先頭のバイトか文字の無いバイトなら `None`
+/// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM は 932 の表で読んで戻したバイト。小文字は `lower_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows)
+fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
+    let table = match (mapping, pages) {
+        (Mapping::Lower, _) => return lower_byte(pages, byte),
+        (Mapping::ToChar | Mapping::ToOem, CodePage::Japanese) => return japanese_unit(byte).and_then(japanese_byte),
+        (Mapping::ToChar, CodePage::Western) => &OEM_TO_CHAR,
+        (Mapping::ToOem, CodePage::Western) => &CHAR_TO_OEM,
+    };
+    table.get(usize::from(byte)).copied()
+}
+
+/// 先が元の中 (元より後ろ) を指すか (Windows は 1 バイトずつ写すので、写した文字を元として読み直す)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `from` < `to` < `from` + `len` なら真
+fn reads_back(from: u32, len: usize, to: u32) -> bool {
+    let end = u64::from(from).saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
+    from < to && u64::from(to) < end
+}
+
+/// 元の `span` のバイトを写して先へ書く (NULL は呼ぶ側で調べてある)。
+///
+/// # 契約
+/// - 前: `from` と `to` は NULL でない @caller
+/// - 拒む: 読めない・書けないメモリ、元の中の後ろの先、写せないバイトは `Unsupported`
+/// - 後: 先へ写したバイト (終わりの 0 まで読むなら 0 も) @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写したバイトを書けなければ止める
+fn rewrite(api: &'static str, mapping: Mapping, span: Length, win: &Windows, env: &mut Env<'_>, [from, to]: [u32; 2]) -> Result<(), End> {
+    let Some(bytes) = read_bytes(win, env, from, span)? else {
+        return Err(unsupported(api, "読めない・書けないメモリ"));
+    };
+    if reads_back(from, bytes.len(), to) {
+        return Err(unsupported(api, "元の中の後ろの先 (Windows は access violation)"));
+    }
+    let mut mapped = Vec::with_capacity(bytes.len());
+    for byte in &bytes {
+        match map(win.code_page, mapping, *byte) {
+            Some(byte) => mapped.push(byte),
+            None => return Err(unsupported(api, "日本語の設定の、932 の二バイトの文字か文字の無いバイト")),
+        }
+    }
+    if env.mem(win.process, |mem| mem.write(Va::new(to), &mapped))?.is_err() {
+        return Err(unsupported(api, "読めない・書けないメモリ"));
+    }
+    Ok(())
+}
+
+/// OemToCharA と CharToOemA。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写したバイトを書けなければ止める
+fn convert(api: &'static str, mapping: Mapping, win: &Windows, env: &mut Env<'_>, [from, to]: [u32; 2]) -> Result<Reply, End> {
+    if from == 0 || to == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    rewrite(api, mapping, Length::Terminated, win, env, [from, to])?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// OemToCharBuffA と CharToOemBuffA。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写したバイトを書けなければ止める
+fn convert_buff(api: &'static str, mapping: Mapping, win: &Windows, env: &mut Env<'_>, [from, to, length]: [u32; 3]) -> Result<Reply, End> {
+    if from == 0 || to == 0 {
+        return Err(unsupported(api, "実機で測っていない NULL の元か先"));
+    }
+    rewrite(api, mapping, Length::Counted(length), win, env, [from, to])?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の OemToCharA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写したバイトを書けなければ止める
+fn oem_to_char_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
+    convert("OemToCharA", Mapping::ToChar, win, env, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharToOemA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写したバイトを書けなければ止める
+fn char_to_oem_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
+    convert("CharToOemA", Mapping::ToOem, win, env, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の OemToCharBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写したバイトを書けなければ止める
+fn oem_to_char_buff_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+    convert_buff("OemToCharBuffA", Mapping::ToChar, win, env, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharToOemBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写したバイトを書けなければ止める
+fn char_to_oem_buff_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+    convert_buff("CharToOemBuffA", Mapping::ToOem, win, env, args)
+}
+
+/// 上位の語が 0 の引数 (一つの文字) の、下位の語。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 上位の語が 0 でなければ `None`
+/// - 後: 下位の語
+fn single(arg: u32) -> Option<u16> {
+    u16::try_from(arg).ok()
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharLowerA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写したバイトを書けなければ止める
+fn char_lower_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "CharLowerA";
+    if let Some(unit) = single(text) {
+        let Ok(byte) = u8::try_from(unit) else {
+            return Err(unsupported(API, "実機で測っていない 0x100 以上の一つの文字"));
+        };
+        let Some(lowered) = lower_byte(win.code_page, byte) else {
+            return Err(unsupported(API, "日本語の設定の、932 の二バイトの文字か文字の無いバイト"));
+        };
+        return Ok(Reply::Return(u32::from(lowered)));
+    }
+    rewrite(API, Mapping::Lower, Length::Terminated, win, env, [text, text])?;
+    Ok(Reply::Return(text))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharLowerBuffA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写したバイトを書けなければ止める
+fn char_lower_buff_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text, length]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "CharLowerBuffA";
+    if length == 0 {
+        return Ok(Reply::Return(0));
+    }
+    if text == 0 {
+        return Err(unsupported(API, "実機で測っていない NULL と 0 でない長さ"));
+    }
+    rewrite(API, Mapping::Lower, Length::Counted(length), win, env, [text, text])?;
+    Ok(Reply::Return(length))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharLowerW と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 写した単位を書けなければ止める
+fn char_lower_w(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "CharLowerW";
+    if let Some(unit) = single(text) {
+        return Ok(Reply::Return(u32::from(lower(unit))));
+    }
+    let Some(units) = read_units(win, env, text, Length::Terminated)? else {
+        return Err(unsupported(API, "読めない・書けないメモリ"));
+    };
+    let data: Vec<u8> = units.iter().flat_map(|unit| lower(*unit).to_le_bytes()).collect();
+    if env.mem(win.process, |mem| mem.write(Va::new(text), &data))?.is_err() {
+        return Err(unsupported(API, "読めない・書けないメモリ"));
+    }
+    Ok(Reply::Return(text))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない使い方は `Unsupported`
+/// - 後: 実機の CharNextA と同じ答え @test(the_charlower_scenario_translated_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+fn char_next_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "CharNextA";
+    if text == 0 {
+        return Err(unsupported(API, "実機で測っていない NULL"));
+    }
+    let Some(bytes) = read_bytes(win, env, text, Length::Counted(1))? else {
+        return Err(unsupported(API, "読めない・書けないメモリ"));
+    };
+    match (bytes.first().copied(), win.code_page) {
+        (Some(0), _) => Ok(Reply::Return(text)),
+        (Some(byte), CodePage::Japanese) if cp932::is_lead(byte) => Err(unsupported(API, "日本語の設定の、932 の先頭のバイト")),
+        (Some(_), CodePage::Western | CodePage::Japanese) => Ok(Reply::Return(text.wrapping_add(1))),
+        (None, _) => Err(unsupported(API, "読めない・書けないメモリ")),
+    }
+}
