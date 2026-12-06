@@ -10,20 +10,17 @@ mod storage;
 #[cfg(test)]
 mod native_host {
     use std::collections::BTreeSet;
-    use std::path::PathBuf;
-    use std::sync::atomic::{AtomicU32, Ordering};
 
     use proptest::prelude::*;
+    use sake_harness::Scratch;
     use super::storage::creates;
     use sake::host::native::{NativeHost, millis};
     use sake::host::fake::{Behavior, FakeHost};
     use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Storage, StorageError};
 
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-
-    /// 試験ごとの空のディレクトリ。中に `Data.TXT` (4 バイト) と `sub/` を置く。
-    fn fresh() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sake-native-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    /// 試験ごとの空のディレクトリ (落とすと消える)。中に `Data.TXT` (4 バイト) と `sub/` を置く。
+    fn fresh() -> Scratch {
+        let dir = Scratch::new("native-host").unwrap();
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("Data.TXT"), b"abcd").unwrap();
         dir
@@ -50,7 +47,7 @@ mod native_host {
         #[test]
         fn opening_follows_the_create_rules(target in target(), create in creates(), truncate in any::<bool>(), read in any::<bool>(), write in any::<bool>()) {
             let dir = fresh();
-            let mut host = NativeHost::new(dir.clone());
+            let mut host = NativeHost::new(dir.path().to_path_buf());
             let parts: Vec<String> = match target {
                 Target::Existing => vec!["dATA.txt".to_owned()],
                 Target::Missing => vec!["new.bin".to_owned()],
@@ -67,19 +64,18 @@ mod native_host {
                 (Target::Existing, Create::Never | Create::IfMissing) => Ok((true, if truncate { 0 } else { 4 })),
             };
             prop_assert_eq!(got.map(|opened| (opened.existed, opened.len)), expected);
-            let names: BTreeSet<String> = std::fs::read_dir(&dir).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
+            let names: BTreeSet<String> = std::fs::read_dir(dir.path()).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
             // 置いてあった名前は、大文字と小文字を変えて開いても、その名前のまま。
             prop_assert!(names.contains("Data.TXT"));
             prop_assert_eq!(names.contains("new.bin"), matches!(expected, Ok((false, _))));
             prop_assert_eq!(std::fs::read(dir.join("Data.TXT")).unwrap().len(), if matches!((target, expected), (Target::Existing, Ok((_, 0)))) { 0 } else { 4 });
-            std::fs::remove_dir_all(&dir).unwrap();
         }
     }
 
     #[test]
     fn each_open_gets_its_own_token_and_each_run_its_own_identity() {
         let dir = fresh();
-        let mut host = NativeHost::new(dir.clone());
+        let mut host = NativeHost::new(dir.path().to_path_buf());
         let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };
         let tokens: BTreeSet<u64> = (0..5).map(|_| host.open(&HostPath::new(vec!["data.txt".to_owned()]), how).unwrap().file.0).collect();
         assert_eq!(tokens.len(), 5);
@@ -92,7 +88,6 @@ mod native_host {
         host.sleep_until(kome::Instant::from_nanos(before.nanos().saturating_add(1_000_000)));
         assert!(host.now().nanos() >= before.nanos().saturating_add(1_000_000), "眠った分だけ時刻が進む");
         assert_eq!(millis(3).nanos(), 3_000_000);
-        std::fs::remove_dir_all(&dir).unwrap();
     }
     /// 変更の試験で使う名前 (大文字と小文字だけ違う名前、入れ子、ファイルの下、無いディレクトリの下を含む)。
     const NAMES: [&str; 9] = ["a", "A", "a/b", "A/b/c", "Data.TXT", "data.txt/x", "sub", "sub/f", "none/x"];
@@ -119,7 +114,7 @@ mod native_host {
         #[test]
         fn directory_changes_agree_between_the_native_and_fake_hosts(steps in prop::collection::vec(step(), 0..24)) {
             let dir = fresh();
-            let mut native = NativeHost::new(dir.clone());
+            let mut native = NativeHost::new(dir.path().to_path_buf());
             let mut fake = FakeHost::new(Behavior::default());
             fake.add_file("Data.TXT", b"abcd");
             prop_assert_eq!(fake.change(&HostPath::new(vec!["sub".to_owned()]), Change::CreateDirectory), Ok(()));
@@ -141,7 +136,6 @@ mod native_host {
                 prop_assert_eq!(native.change(&HostPath::new(Vec::new()), change), Err(StorageError::AccessDenied));
                 prop_assert_eq!(fake.change(&HostPath::new(Vec::new()), change), Err(StorageError::AccessDenied));
             }
-            std::fs::remove_dir_all(&dir).unwrap();
         }
     }
 }

@@ -26,6 +26,7 @@ allocation-counter.workspace = true
 encoding_rs.workspace = true
 object.workspace = true
 proptest.workspace = true
+sake-harness.workspace = true
 sake-testkit.workspace = true
 sake-wasmi.workspace = true
 

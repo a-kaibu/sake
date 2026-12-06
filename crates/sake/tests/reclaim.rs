@@ -25,15 +25,12 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-/// 最後まで動かしたときの命令の数。
+/// 最後まで動かしたときの命令の数 (試験ごとに一度だけ数え、性質の各例へ引数で渡す)。
 fn whole_steps() -> u64 {
-    static STEPS: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-    *STEPS.get_or_init(|| {
-        let mut host = host(Behavior::default(), HEADLESS_DATA);
-        let outcome = run(&mut host, HEADLESS, Options::default());
-        assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
-        outcome.steps
-    })
+    let mut host = host(Behavior::default(), HEADLESS_DATA);
+    let outcome = run(&mut host, HEADLESS, Options::default());
+    assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
+    outcome.steps
 }
 
 fn behavior(latency: u64, ignore: bool) -> Behavior {
@@ -57,25 +54,27 @@ fn a_host_failure_and_a_hang_return_every_host_file() {
     assert_eq!(hung.open_files(), 0, "実行できるスレッドが無くて終わった後に開いたまま");
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig { cases: 32, ..ProptestConfig::default() })]
-
-    /// 命令の上限がどこでも、終わった後にホストのファイルが開いたまま残らない。
-    #[test]
-    fn a_step_limit_anywhere_returns_every_host_file(at in 0u64..1000, latency in 0u64..5_000_000, ignore in any::<bool>()) {
-        let limit = 1u64.max(whole_steps().wrapping_mul(at).wrapping_div(1000));
+/// 命令の上限がどこでも、終わった後にホストのファイルが開いたまま残らない。
+#[test]
+fn a_step_limit_anywhere_returns_every_host_file() {
+    let whole = whole_steps();
+    proptest!(ProptestConfig { cases: 32, ..ProptestConfig::default() }, |(at in 0u64..1000, latency in 0u64..5_000_000, ignore in any::<bool>())| {
+        let limit = 1u64.max(whole.wrapping_mul(at).wrapping_div(1000));
         let mut host = host(behavior(latency, ignore), HEADLESS_DATA);
         let outcome = run(&mut host, HEADLESS, Options { step_limit: limit, ..Options::default() });
         prop_assert!(matches!(outcome.end, End::StepLimit | End::Exited { .. }), "{:?}", outcome.end);
         prop_assert_eq!(host.open_files(), 0);
-    }
+    });
+}
 
-    /// どこで止めても、止めた後にホストのファイルが開いたまま残らず、出していた要求には取消を
-    /// 求める。ファイルを開いているのは実行の終わり近くなので、終わりから数えて止める位置を選び、
-    /// 実行権を細かく区切って、待つ代わりに返せば要求を出したまま止められる。
-    #[test]
-    fn cancelling_anywhere_returns_every_host_file(back in 0u64..4000, latency in 0u64..5_000_000, ignore in any::<bool>(), sleep in any::<bool>()) {
-        let steps = 1u64.max(whole_steps().saturating_sub(back));
+/// どこで止めても、止めた後にホストのファイルが開いたまま残らず、出していた要求には取消を
+/// 求める。ファイルを開いているのは実行の終わり近くなので、終わりから数えて止める位置を選び、
+/// 実行権を細かく区切って、待つ代わりに返せば要求を出したまま止められる。
+#[test]
+fn cancelling_anywhere_returns_every_host_file() {
+    let whole = whole_steps();
+    proptest!(ProptestConfig { cases: 32, ..ProptestConfig::default() }, |(back in 0u64..4000, latency in 0u64..5_000_000, ignore in any::<bool>(), sleep in any::<bool>())| {
+        let steps = 1u64.max(whole.saturating_sub(back));
         let options = Options { limits: Limits::DEFAULT.with_quantum(Budget::new(50)), ..Options::default() };
         let wait = if sleep { Wait::Sleep } else { Wait::Return };
         let session = match Session::start(host(behavior(latency, ignore), HEADLESS_DATA), Reference, HEADLESS, options, Flow::default()) {
@@ -94,7 +93,7 @@ proptest! {
             Advanced::Ended(ended) => ended,
         };
         prop_assert_eq!(ended.host.open_files(), 0);
-    }
+    });
 }
 
 /// 開いた音の流れのうち、閉じていないもの。
@@ -110,23 +109,17 @@ fn open_streams(host: &FakeHost) -> Vec<SoundStream> {
     open
 }
 
-proptest! {
-    #![proptest_config(ProptestConfig { cases: 16, ..ProptestConfig::default() })]
-
-    /// 音声のシナリオを命令の上限でどこで止めても、開いた音の流れは全て閉じる。
-    #[test]
-    fn a_step_limit_anywhere_closes_every_sound_stream(at in 0u64..1000) {
-        static STEPS: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-        let whole = *STEPS.get_or_init(|| {
-            let mut host = FakeHost::new(Behavior::default());
-            run(&mut host, sake_testkit::AUDIO, Options::default()).steps
-        });
+/// 音声のシナリオを命令の上限でどこで止めても、開いた音の流れは全て閉じる。
+#[test]
+fn a_step_limit_anywhere_closes_every_sound_stream() {
+    let whole = run(&mut FakeHost::new(Behavior::default()), sake_testkit::AUDIO, Options::default()).steps;
+    proptest!(ProptestConfig { cases: 16, ..ProptestConfig::default() }, |(at in 0u64..1000)| {
         let limit = 1u64.max(whole.wrapping_mul(at).wrapping_div(1000));
         let mut host = FakeHost::new(Behavior::default());
         let outcome = run(&mut host, sake_testkit::AUDIO, Options { step_limit: limit, ..Options::default() });
         prop_assert!(matches!(outcome.end, End::StepLimit | End::Exited { .. }), "{:?}", outcome.end);
         prop_assert_eq!(open_streams(&host), Vec::new());
-    }
+    });
 }
 
 /// 最初の読み出しを出した直後に命令の上限で止めた実行のホスト。止めた要求は取消を無視して、

@@ -55,6 +55,9 @@ sake-cpu::iced any_bytes_agree_with_iced
 sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced
 sake-cpu::iced every_two_byte_start_agrees_with_iced
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
+sake-harness::scratch a_missing_parent_is_an_error
+sake-harness::scratch concurrent_scratches_never_share_a_directory
+sake-harness::scratch leftover_names_are_skipped_and_kept
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
 sake-lint tests::a_one_line_function_ends_on_its_own_line

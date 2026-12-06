@@ -65,11 +65,12 @@ mod bench {
 
     #[test]
     fn the_bench_driver_clicks_through_a_wait_on_the_native_host() {
-        let mut plain = NativeHost::new(std::env::temp_dir());
+        let dir = sake_harness::Scratch::new("bench-host").unwrap();
+        let mut plain = NativeHost::new(dir.path().to_path_buf());
         plain.write(Stream::Out, b"BENCH-WAIT 1 click\n").unwrap();
         assert_eq!(plain.next_input(), None);
 
-        let mut host = NativeHost::new(std::env::temp_dir()).with_bench();
+        let mut host = NativeHost::new(dir.path().to_path_buf()).with_bench();
         host.frame(frame(100, 50));
         host.write(Stream::Err, b"BENCH-WAIT 1 click\n").unwrap();
         assert_eq!(host.next_input(), None);
@@ -92,7 +93,8 @@ mod bench {
         assert!(!driver.ended());
         driver.write(at(2), b"\r\n");
         assert!(driver.ended());
-        let mut host = NativeHost::new(std::env::temp_dir()).with_bench();
+        let dir = sake_harness::Scratch::new("bench-end").unwrap();
+        let mut host = NativeHost::new(dir.path().to_path_buf()).with_bench();
         assert!(!host.halted());
         host.write(Stream::Out, b"BENCH-END\n").unwrap();
         assert!(host.halted());
@@ -101,11 +103,10 @@ mod bench {
     /// 駆動の無い `sake run` では待ち続けるゲストが、`--bench` ではクリックを受けて終わる。
     #[test]
     fn the_command_clicks_a_waiting_guest_with_bench() {
-        let dir = std::env::temp_dir().join(format!("sake-bench-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = sake_harness::Scratch::new("bench").unwrap();
         std::fs::write(dir.join("benchclick.exe"), sake_testkit::BENCHCLICK).unwrap();
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_sake")).arg("run").arg(dir.join("benchclick.exe")).arg("--bench").output().unwrap();
-        std::fs::remove_dir_all(&dir).unwrap();
+        drop(dir);
         assert_eq!(
             String::from_utf8_lossy(&output.stdout),
             "window=0x00000001\r\nBENCH-WAIT 1 click\ndown x=0x00000280 y=0x00000258\r\nup x=0x00000280 y=0x00000258\r\nbenchclick: done\r\nBENCH-END\n"

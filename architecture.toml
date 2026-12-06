@@ -5,8 +5,17 @@
 # - unsafe: false なら unsafe を禁じた lint の表を使い、unsafe を書かない。
 # - host_io: ファイル・ネットワーク・プロセス・標準入出力・環境変数・ホストのスレッドに
 #   触れてよいファイル (crate の中の相対パス)。それ以外のファイルは触れない。
+#   Path のファイルを問うメソッド (exists・metadata など)、外の関数の宣言 (extern { .. })、
+#   panic の hook・ホストのアロケータ・OS ごとの拡張も I/O として数える。
+# - io_paths: std の外でホストに触れる道筋 (crate の中の包み)。host_io のファイルだけが使う。
 # - real_time: 実時間 (Instant・SystemTime・sleep) を読んでよいファイル。
-# - mutable_globals: 可変な static・thread_local を持ってよいか。
+# - thread_locals: thread_local! を持ってよいファイル。
+# - process_globals: プロセスで共有する可変な static (static mut、内部可変の型の static) を
+#   持ってよいファイル。並べて走る試験が互いに見るので、本当にプロセスに一つのもの (大域の
+#   アロケータなど) だけ。
+#
+# 状態は値として引数で渡し、副作用は sake::host の trait (Storage・Clock・Console・Control・
+# Speaker・Screen・Input) で注入する。試験は偽のホスト (host::fake) を渡して並べて走らせる。
 #
 # 新しい crate は、ここへ足してから作る。
 
@@ -15,101 +24,127 @@ about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を
 dependencies = ["flux-rs"]
 unsafe = false
 host_io = []
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
 dependencies = ["sake-cpu"]
 unsafe = false
 host_io = []
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
 dependencies = ["jiff", "kome", "sake-cpu", "sake-crt", "sake-meter", "sake-wasm", "sha2"]
 unsafe = false
 host_io = ["build.rs", "src/host/native.rs", "src/main.rs"]
+io_paths = []
 real_time = ["src/host/native.rs"]
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-harness]
-about = "差分試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態)。製品のコードは依存しない"
+about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
 dependencies = ["sake-cpu"]
 unsafe = false
-host_io = []
+host_io = ["src/scratch.rs"]
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)"
 dependencies = []
 unsafe = false
 host_io = ["src/lib.rs"]
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
 dependencies = ["sake-guestbuild"]
 unsafe = false
 host_io = ["build.rs"]
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-testkit]
 about = "ゲストのビルドと試験用の実行ファイル (と CI の Windows がゲストの 32 ビットの終了コードを読む道具)"
 dependencies = ["sake-guestbuild"]
 unsafe = false
 host_io = ["build.rs", "src/bin/exit-code.rs", "src/bin/sake-guest.rs"]
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-lint]
 about = "設計上の規則の検査"
 dependencies = ["kome-contract", "proc-macro2", "quote", "serde", "syn", "toml"]
 unsafe = false
 host_io = ["src/lib.rs", "src/main.rs"]
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
 dependencies = []
 unsafe = false
 host_io = []
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-prof]
 about = "プロファイラーのコマンド: 計測した実行、記録の表・畳んだ連なり・フレームグラフ・比較。確保を数える大域のアロケータを持つ"
 dependencies = ["sake", "sake-meter", "sake-wasm", "sake-wasmi"]
 unsafe = true
-host_io = ["src/main.rs", "tests/command.rs"]
+host_io = ["src/alloc.rs", "src/main.rs", "tests/command.rs"]
+io_paths = []
 real_time = []
-mutable_globals = true
+thread_locals = []
+process_globals = ["src/alloc.rs"]
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト"
 dependencies = ["sake-cpu", "sake-meter", "sake-ssa", "wasm-encoder"]
 unsafe = false
 host_io = []
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
 dependencies = ["sake-cpu", "sake-wasm", "wasmi", "wasmparser"]
 unsafe = false
 host_io = []
+io_paths = []
 real_time = []
-mutable_globals = false
+thread_locals = []
+process_globals = []
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
 dependencies = ["kome", "sake", "sake-cpu", "sake-meter", "sake-wasm"]
 unsafe = true
-host_io = ["tests/node.rs"]
+host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/node.rs"]
+io_paths = ["crate::imports"]
 real_time = []
-mutable_globals = true
+thread_locals = ["src/engine.rs", "src/exports.rs"]
+process_globals = []

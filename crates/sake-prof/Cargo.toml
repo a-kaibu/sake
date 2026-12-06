@@ -16,6 +16,7 @@ sake-wasmi.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+sake-harness.workspace = true
 sake-testkit.workspace = true
 
 # 確保を数える大域のアロケータ (src/alloc.rs の GlobalAlloc) に unsafe が要る。unsafe_code を除いた

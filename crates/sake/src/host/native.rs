@@ -481,18 +481,10 @@ impl ProgramFiles {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
+    use sake_harness::Scratch;
     use sake_meter::recorder::Clock as _;
 
     use super::{MeterClock, read_program};
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sake-native-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
 
     #[test]
     fn the_meter_clock_moves_forward() {
@@ -505,7 +497,7 @@ mod tests {
 
     #[test]
     fn a_program_is_read_with_the_dlls_beside_it() {
-        let dir = scratch("program");
+        let dir = Scratch::new("program").unwrap();
         std::fs::write(dir.join("game.com"), b"MZexe").unwrap();
         std::fs::write(dir.join("b.DLL"), b"MZb").unwrap();
         std::fs::write(dir.join("a.dll"), b"MZa").unwrap();
@@ -526,6 +518,5 @@ mod tests {
         let mut odd = files.clone();
         odd.file = "ゲーム.com".to_owned();
         assert!(odd.with(|_| ()).unwrap_err().contains("ASCII"));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

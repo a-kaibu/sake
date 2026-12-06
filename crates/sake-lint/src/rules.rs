@@ -24,33 +24,33 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "ARCH002-host-io",
-        about: "ファイル・ネットワーク・プロセス・標準入出力・環境変数・スレッドは、表の host_io のファイルだけが触れる",
+        about: "ファイル・ネットワーク・プロセス・標準入出力・環境変数・スレッド・外の関数・Path の問い合わせ・panic の hook は、表の host_io のファイルだけが触れる",
         check: arch::host_io,
-        breaks: &[
-            |repo| repo.append(VM_RS, &["fn leak() { let _ = std::", "fs::read(\"x\"); }"].concat()),
-            |repo| repo.append(VM_RS, &["use std::{f", "s, io};"].concat()),
-            |repo| repo.append("crates/sake-cpu/src/exec.rs", &["fn out() { let _ = std::io::std", "out(); }"].concat()),
-            |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/host/native.rs\", \"src/main.rs\"]", "host_io = [\"build.rs\", \"src/main.rs\"]")),
-            arch::printing, arch::aliased_std, arch::extern_std, arch::inside_macro, arch::glob_io,
-        ],
+        breaks: &arch::HOST_IO_BREAKS,
     },
     Rule {
         id: "ARCH003-real-time",
         about: "実時間は表の real_time のファイルだけが読む。ほかは kome の仮想時計を使う",
         check: arch::real_time,
-        breaks: &[
-            |repo| repo.append("crates/sake/src/run.rs", &["fn now() { let _ = std::time::Ins", "tant::now(); }"].concat()),
-            |repo| repo.append("crates/sake/src/run.rs", &["use std::{ti", "me::Instant};"].concat()),
-            |repo| repo.append("crates/sake/src/run.rs", &["use std::{\n    collections::BTreeMap,\n    ti", "me::{Duration as D, Instant},\n};"].concat()),
-            |repo| repo.edit(arch::ARCHITECTURE, |text| text.replace("real_time = [\"src/host/native.rs\"]", "real_time = [\"src/host/gone.rs\"]")),
-            arch::aliased_time,
-        ],
+        breaks: &arch::REAL_TIME_BREAKS,
     },
     Rule {
         id: "ARCH004-mutable-globals",
-        about: "可変な大域の状態 (static mut、内部可変の static、thread_local) を持たない",
+        about: "可変な大域の状態は表の thread_locals (thread_local!) と process_globals (static mut、内部可変の static) のファイルだけが持つ",
         check: arch::mutable_globals,
         breaks: &arch::GLOBAL_BREAKS,
+    },
+    Rule {
+        id: "ARCH006-test-isolation",
+        about: "試験は並べて走っても互いを壊さない: 一時ディレクトリは Scratch だけ、作業ディレクトリと環境変数を書き換えない、試験がプロセスで共有する可変な static を持たない",
+        check: arch::test_isolation,
+        breaks: &arch::ISOLATION_BREAKS,
+    },
+    Rule {
+        id: "ARCH007-determinism",
+        about: "種が乱数のハッシュの入れ物 (HashMap・HashSet・RandomState・DefaultHasher) を使わない。順序と結果は実行ごとに同じ",
+        check: arch::determinism,
+        breaks: &arch::DETERMINISM_BREAKS,
     },
     Rule {
         id: "ARCH005-unsafe",
@@ -187,7 +187,7 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.append(jit::HELPERS, "fn f() -> Vec<i32> { Vec::new() }"),
             |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replace("let mut args = [0i32; helpers::MAX_ARGS];", "let mut args = vec![0i32; 5];")),
-            |repo| repo.edit(crate::node::EXPORTS_RS, |text| text.replace("HIGH.with(core::cell::Cell::get)", "adapter::answer(Import::MulDiv, &[0; 5])[1]")),
+            |repo| repo.edit(crate::node::EXPORTS_RS, |text| text.replace("HIGH.with(Cell::get)", "adapter::answer(Import::MulDiv, &[0; 5])[1]")),
         ],
     },
     Rule {
