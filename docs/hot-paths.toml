@@ -18,6 +18,11 @@ functions = ["interpret", "interpret_one", "interpret_block"]
 why = "参照実行器へ落ちたときの命令ごとの実行"
 
 [[path]]
+file = "crates/sake-wasm/src/dispatch/chain.rs"
+functions = ["running", "holder", "is_empty", "insert", "clear"]
+why = "つないだブロックの覚え: 実行ごとに空にし、つなぐたびに足し、つないだ先への書き込みごとに引く"
+
+[[path]]
 file = "crates/sake-wasmi/src/lib.rs"
 functions = ["answer", "suspend", "define", "call", "copy_table", "missed", "state_read", "state_write", "word", "scratch_len", "clear"]
 why = "wasmi の実行器: ブロックの呼び出しと、メモリと演算の import の呼び出しごとに走る"

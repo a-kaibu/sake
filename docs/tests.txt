@@ -16,13 +16,17 @@ sake win::seh::tests::each_disposition_leads_where_windows_goes
 sake win::vm::tests::alloc_kinds_accept_only_reserve_and_commit
 sake win::vm::tests::every_protect_value_has_one_meaning
 sake win::vm::tests::pages_cover_partial_pages_on_both_ends
+sake-bench tests::a_broken_contract_reports_one_json_line
 sake-bench tests::a_table_round_trips_and_refuses_bad_rows
 sake-bench tests::a_tallied_host_runs_the_same_as_the_bare_host
+sake-bench tests::every_contract_detects_each_of_its_breakages
+sake-bench tests::every_contract_names_measured_scenarios
 sake-bench tests::every_crossing_has_its_own_row
 sake-bench tests::every_scenario_has_a_distinct_name_and_exits
 sake-bench tests::the_counts_of_a_scenario_are_the_same_every_time
 sake-bench tests::the_gate_passes_only_identical_counts
 sake-bench tests::the_gate_refuses_every_kind_of_change
+sake-bench tests::the_recorded_counts_keep_every_contract
 sake-cpu context::tests::a_saved_context_restores_the_same_fpu
 sake-cpu f80::bcd::tests::bcd_round_trips_and_follows_the_measured_rules
 sake-cpu f80::bcd::tests::bcd_values_round_trip

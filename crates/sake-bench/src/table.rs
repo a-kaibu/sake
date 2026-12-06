@@ -13,7 +13,7 @@ pub const INSTRUCTIONS: &str = "instructions";
 pub const INSTRUCTION_LIMIT_PERCENT: u64 = 105;
 
 /// 表の見出し (一行目)。
-pub const HEADER: &str = "# シナリオ\t数\t値 (sake-bench --update が書く。docs/bench.md)";
+pub const HEADER: &str = "# シナリオ\t数\t値 (sake-bench --update が書く。docs/perf.md)";
 
 /// シナリオと数の名前から値への表。
 pub type Table = BTreeMap<(String, String), u64>;

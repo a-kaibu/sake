@@ -31,10 +31,12 @@ use crate::abi::{Code, Running, Span, Watch, trap_from};
 use crate::emit::{TargetProfile, Tiering};
 use crate::translate::Block;
 
+mod chain;
 mod coverage;
 mod stages;
 mod stats;
 
+pub use chain::Chain;
 pub use coverage::{Coverage, Stage};
 pub use stats::{Fallback, Fallbacks, Stats};
 use stages::{Bounds, Heads, Lifted, baseline, interpret, interpret_block, lift};
@@ -187,40 +189,6 @@ pub struct Fast<'a> {
     pub table: &'a dyn FastTable,
     /// 領域の先頭の番地。
     pub region: u32,
-}
-
-/// つないだブロック: 先頭の EIP から、実行中のブロックの命令 ([`Running`])。実行器は、状態の記憶の
-/// [`crate::abi::RUNNING`] でここを引いて、つないだ先のブロックの書き込みを照らす。
-#[derive(Debug, Default)]
-pub struct Chain {
-    /// つないだことのあるブロック (欄を後のブロックに取られても残す。書き込みを照らすのに使う)。
-    running: BTreeMap<u32, Running>,
-    /// 欄ごとの、いま欄を持つブロックの先頭。
-    slots: BTreeMap<u32, u32>,
-}
-
-impl Chain {
-    /// 先頭が `start` のつないだブロックの命令。つないでいなければ `None`。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: この実行で先頭が `start` のブロックをつないでいなければ `None`
-    /// - 後: 先頭が `start` のつないだブロックの命令 (欄を後のブロックに取られても残る) @test(a_chained_store_into_another_linked_block_unlinks_it)
-    #[must_use]
-    pub fn running(&self, start: u32) -> Option<Running> {
-        self.running.get(&start).copied()
-    }
-
-    /// 何もつないでいない。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 何もつないでいない
-    /// - 変える: self.running, self.slots
-    fn clear(&mut self) {
-        self.running.clear();
-        self.slots.clear();
-    }
 }
 
 /// 頁の大きさのビット数。
@@ -406,8 +374,8 @@ impl<E, M> Translator<E, M> {
     /// - 前: なし
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
-        let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain { running: BTreeMap::new(), slots: BTreeMap::new() }, cold: BTreeMap::new(), stats, heads: None, coverage: None }
+        let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain::new(), cold: BTreeMap::new(), stats, heads: None, coverage: None }
     }
 
     /// 段の選び方と上限 (記録が実行器の識別として持つ)。
@@ -521,7 +489,7 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<Module = M>,
     {
-        if !self.chain.slots.is_empty() {
+        if !self.chain.is_empty() {
             self.engine.unlink();
         }
         self.chain.clear();
@@ -541,7 +509,7 @@ impl<E, M> Translator<E, M> {
         E: Engine<Module = M>,
     {
         let slot = crate::abi::link_slot(start);
-        if self.coverage.is_some() || self.chain.slots.get(&slot) == Some(&start) {
+        if self.coverage.is_some() || self.chain.holder(slot) == Some(start) {
             return Ok(());
         }
         let Some(entry) = self.blocks.get(&start) else { return Ok(()) };
@@ -555,8 +523,7 @@ impl<E, M> Translator<E, M> {
         for page in entry.watch.pages() {
             bus.watch(page);
         }
-        self.chain.slots.insert(slot, start);
-        self.chain.running.insert(start, Running { span: Span { start: entry.block.start, bytes: entry.block.bytes }, watch: entry.watch });
+        self.chain.insert(slot, start, Running { span: Span { start: entry.block.start, bytes: entry.block.bytes }, watch: entry.watch });
         Ok(())
     }
 
@@ -683,7 +650,7 @@ impl<E, M> Translator<E, M> {
         let (block, tier) = match self.profile.tiering {
             Tiering::Baseline => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
             Tiering::After(_) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Baseline(0)),
-            Tiering::Direct => match lift(bus, eip, gate, &heads.optimized, meter) {
+            Tiering::Direct => match lift(bus, eip, gate, &heads.optimized, &mut self.stats, meter) {
                 Lifted::Block(block) => (Some(block), Tier::Optimized),
                 Lifted::Unlifted => (baseline(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head, meter), Tier::Settled),
                 Lifted::Unemitted => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
@@ -762,7 +729,7 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         entry.tier = Tier::Settled;
-        let block = match lift(bus, eip, gate, &self.heads.get_or_insert_with(Heads::new).optimized, meter) {
+        let block = match lift(bus, eip, gate, &self.heads.get_or_insert_with(Heads::new).optimized, &mut self.stats, meter) {
             Lifted::Block(block) => block,
             // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
             // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。

@@ -498,7 +498,7 @@ impl Wasmi {
     /// - 失敗: 変えうる self.linked, self.links — 並びは先に空にするので、空にしきれなかった欄が表に残りうる。上は以後の呼び出しを全て失敗にする (`broken`)
     fn clear(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
-        for slot in core::mem::take(&mut self.linked) {
+        for slot in self.linked.drain(..) {
             self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Null)).map_err(|error| Failure::Wasmi(Error::from(error)))?;
         }
         Ok(())

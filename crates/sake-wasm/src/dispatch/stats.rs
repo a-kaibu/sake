@@ -20,6 +20,8 @@ pub struct Stats {
     pub optimized_steps: u64,
     /// ブロックを呼んだ回数。
     pub calls: u64,
+    /// 最適化の段で持ち上げたブロックのうち、重複ロードの削減が読み出しを除いた (簡約し直した) 数。
+    pub deduped: u64,
     /// 参照実行器へ落ちた回数の、理由ごとの内訳。
     pub fallbacks: Fallbacks,
 }

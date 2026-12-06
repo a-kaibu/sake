@@ -1,7 +1,7 @@
 //! sake-bench のコマンド。
 //!
 //! ```text
-//! sake-bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions]
+//! sake-bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <JSON の行の出力>]
 //! sake-bench --run-one <シナリオ>
 //! ```
 //!
@@ -9,10 +9,13 @@
 //! - `--update`: 測った数で表を書き直す (`--only` なら、そのシナリオの行だけ)。
 //! - ホストの CPU の命令の数は、自分を `valgrind --tool=cachegrind` の下で `--run-one` で動かして数える。
 //!   `--no-instructions` なら数えない (表の命令の数の行とは照らさない)。
+//! - 測った数で性能契約 (sake_bench::contracts) を確かめる。破れた契約は一行の JSON の診断を標準出力へ書き、
+//!   1 で終わる (`--update` でも表を書き直さない)。`--contracts` なら、守った契約も含めた全ての診断をそのファイルへ書く。
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use sake_bench::contracts::evaluate;
 use sake_bench::scenarios::{SCENARIOS, Scenario, find, measure, plain_run};
 use sake_bench::table::{INSTRUCTIONS, Table, compare, read, write};
 use sake_harness::Scratch;
@@ -35,6 +38,7 @@ struct Args {
     only: Option<String>,
     instructions: bool,
     run_one: Option<String>,
+    contracts: Option<PathBuf>,
 }
 
 /// # 契約
@@ -52,6 +56,7 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
             "--table" => parsed.table = Some(PathBuf::from(value("--table")?)),
             "--only" => parsed.only = Some(value("--only")?),
             "--run-one" => parsed.run_one = Some(value("--run-one")?),
+            "--contracts" => parsed.contracts = Some(PathBuf::from(value("--contracts")?)),
             other => return Err(format!("知らない引数: {other}")),
         }
     }
@@ -106,6 +111,21 @@ fn execute(args: &Args) -> Result<u8, String> {
         }
         eprintln!("sake-bench: {} を測った", scenario.name);
     }
+    let verdicts = evaluate(&measured);
+    if let Some(out) = &args.contracts {
+        let lines: String = verdicts.iter().map(|verdict| verdict.json() + "\n").collect();
+        std::fs::write(out, lines).map_err(|error| format!("{}: {error}", out.display()))?;
+    }
+    let broken: Vec<_> = verdicts.iter().filter(|verdict| !verdict.holds()).collect();
+    if !broken.is_empty() {
+        eprintln!("sake-bench: {} の性能契約が破れた (診断は標準出力の JSON の行):", broken.len());
+        for verdict in &broken {
+            eprintln!("  {}/{}: {}", verdict.contract.rule, verdict.contract.case, verdict.contract.about);
+            println!("{}", verdict.json());
+        }
+        return Ok(FAILED);
+    }
+    eprintln!("sake-bench: {} の性能契約を守った", verdicts.len());
     let path = args.table.clone().unwrap_or_else(|| PathBuf::from(TABLE));
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     let mut recorded = read(&text).map_err(|error| format!("{}: {error}", path.display()))?;

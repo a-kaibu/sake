@@ -6,7 +6,7 @@
 //! [`Memory`] は、アクセスのたびに [`kome::Kernel::translate`] で実体の中の位置を引く。
 //! 一度のアクセスは、範囲の全部が成功するか、何も変えずに失敗するかのどちらかである。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapChange, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SoftTlb, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
@@ -33,7 +33,9 @@ pub struct Backings {
     /// (実体、実体の中の頁) ごとの書き込みの数。書いたことの無い頁は 0。
     writes: BTreeMap<(BackingId, u64), u64>,
     /// 見張っている (実体、実体の中の頁) と、それらへの書き込みの数 (つないだブロックの書き換えの検出)。
-    watched: BTreeSet<(BackingId, u64)>,
+    /// 見張っている (実体、頁の番号)。順に並べ、重ねない。翻訳の統括は実行のたびに見張りを外して付け直すので、
+    /// 外しても容量を手放さない `Vec` に置く (木の集まりは外すたびに節を解放し、API を呼ぶたびに確保した)。
+    watched: Vec<(BackingId, u64)>,
     watched_writes: u64,
     /// 確保してあるバイト数の合計と、その最大。
     total: u64,
@@ -89,7 +91,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: BTreeSet::new(), watched_writes: 0, total: 0, peak: 0 })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watched_writes: 0, total: 0, peak: 0 })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -297,7 +299,7 @@ impl Backings {
         for page in (offset >> PAGE_BITS)..=last {
             let count = self.writes.entry((backing, page)).or_insert(0);
             *count = count.saturating_add(1);
-            if self.watched.contains(&(backing, page)) {
+            if self.watched.binary_search(&(backing, page)).is_ok() {
                 self.watched_writes = self.watched_writes.saturating_add(1);
             }
         }
@@ -788,7 +790,9 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
         pieces_of(kernel, *process, page, |backing, offset, len| {
             let last = offset.saturating_add(len.saturating_sub(1)) >> PAGE_BITS;
             for at in (offset >> PAGE_BITS)..=last {
-                watched.insert((backing, at));
+                if let Err(slot) = watched.binary_search(&(backing, at)) {
+                    watched.insert(slot, (backing, at));
+                }
             }
         })
         .ok();
