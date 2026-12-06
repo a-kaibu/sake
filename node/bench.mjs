@@ -3,9 +3,10 @@
 // 試験のゲストを Node のホストで、翻訳したブロック (V8) と参照実行器で何度か動かし、
 // 時間は中央値を、数 (命令・翻訳・呼び返し・記憶) はそのままを、docs/bench.json の基準と比べる。
 // - 数は決まった入力から決まるので、基準と違えば落ちる (増えたら退行、減ったら基準を書き直す)。
-// - 時間は機械で揺れるので、基準の `time_ratio` 倍と基準 + `time_slack_ms` の大きい方を超えたら落ちる。
-// - 機械に依らない比べ方として、同じ機械で測った二つのシナリオの実行時間の比 (`speedups` の
-//   slow / fast) が `min` を下回ったら落ちる (翻訳したブロックが参照実行器より何倍速いか)。
+// - 時間は基準の値と比べない: CI のランナーは CPU の種類も混み具合も毎回違い、記録した機械の時間との比は
+//   1.5 倍以上揺れる (同じコードで 436〜733 ms)。基準の時間は書き直すときの参考として残す。
+// - 時間は同じ実行の中で測った二つのシナリオの比 (`speedups` の slow / fast) だけを確かめ、`min` を下回ったら
+//   落ちる (翻訳したブロックが参照実行器より何倍速いか)。数の退行は crates/sake-bench の数のゲートと性能契約。
 // - 記憶は docs/memory-budget.json の内訳ごとの上限を超えたら落ちる。合計は他の内訳に含まれない
 //   内訳 (within の無いもの) だけを足す (ゲストのメモリとコードキャッシュは sake の線形メモリの中)。
 // `--update` なら、測った値で docs/bench.json の基準を書き直す (上限と比は変えない)。
@@ -97,10 +98,6 @@ for (const [name, values] of Object.entries(measured)) {
   for (const key of COUNTS) {
     if (values[key] > baseline[key]) failures.push(`${name}.${key}: ${values[key]} (基準 ${baseline[key]}) に増えた`);
     if (values[key] < baseline[key]) failures.push(`${name}.${key}: ${values[key]} (基準 ${baseline[key]}) に減った。node node/bench.mjs --update で基準を書き直す`);
-  }
-  for (const key of TIMES) {
-    const limit = Math.max(baseline[key] * bench.time_ratio, baseline[key] + bench.time_slack_ms);
-    if (values[key] > limit) failures.push(`${name}.${key}: ${values[key].toFixed(1)} ms > 上限 ${limit.toFixed(1)} ms (基準 ${baseline[key].toFixed(1)} ms)`);
   }
   // 記憶の予算: 内訳ごとの上限と、全体の上限。測らない内訳 (image・audio・trace) は上限だけ。
   const used = { runtime: values.sake_memory_bytes, engine: values.engine_bytes, guest: values.peak_guest_bytes, jit: values.wasm_bytes };

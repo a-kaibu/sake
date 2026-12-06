@@ -1,7 +1,5 @@
 {
   "repeat": 5,
-  "time_ratio": 1.75,
-  "time_slack_ms": 20,
   "speedups": [
     {
       "fast": "headless_v8",
