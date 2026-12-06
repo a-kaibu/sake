@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use sake_testkit::synth;
 
 /// 書き出すゲストの実行ファイルと DLL とデータ (作った `synth.exe` の他)。
-const FILES: [(&str, &[u8]); 122] = [
+const FILES: [(&str, &[u8]); 126] = [
     ("timecaps.exe", sake_testkit::TIMECAPS),
     ("coinit.exe", sake_testkit::COINIT),
     ("menu.exe", sake_testkit::MENU),
@@ -131,6 +131,10 @@ const FILES: [(&str, &[u8]); 122] = [
     ("suspended.exe", sake_testkit::SUSPENDED),
     ("affinity.exe", sake_testkit::AFFINITY),
     ("krkrboot.exe", sake_testkit::KRKRBOOT),
+    ("findfile.exe", sake_testkit::FINDFILE),
+    ("krkrpaths.exe", sake_testkit::KRKRPATHS),
+    ("devbitmap.exe", sake_testkit::DEVBITMAP),
+    ("krkrmisc.exe", sake_testkit::KRKRMISC),
 ];
 
 fn main() -> ExitCode {

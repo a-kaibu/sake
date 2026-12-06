@@ -101,3 +101,4 @@ GetClassLongA@8
 GetSystemMenu@8
 DeleteMenu@12
 RegisterClipboardFormatA@4
+EnumWindows@8

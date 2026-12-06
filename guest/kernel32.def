@@ -131,3 +131,6 @@ IsDBCSLeadByte@4
 GetLocalTime@4
 GetSystemTime@4
 CompareStringA@24
+FindFirstFileA@8
+FindNextFileA@8
+FindClose@4

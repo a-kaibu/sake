@@ -335,6 +335,8 @@ sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_
 sake::deadlines deadlines::splitting_deadlines_changes_no_outcome
 sake::delphiapp delphiapp::any_working_host_matches_windows
 sake::delphiapp delphiapp::the_default_host_matches_windows
+sake::devbitmap devbitmap::any_working_host_matches_windows
+sake::devbitmap devbitmap::the_default_host_matches_windows
 sake::devcaps devcaps::any_working_host_matches_windows
 sake::devcaps devcaps::the_default_host_matches_windows
 sake::dll dll::a_library_without_its_dependency_stops_at_the_dependency
@@ -353,6 +355,8 @@ sake::envw envw::the_default_host_matches_windows
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
+sake::findfile findfile::any_working_host_matches_windows
+sake::findfile findfile::the_default_host_matches_windows
 sake::folders folders::any_working_host_matches_windows
 sake::folders folders::the_default_host_matches_windows
 sake::fonts fonts::any_working_host_matches_windows
@@ -432,6 +436,10 @@ sake::keyboard keyboard::any_working_host_matches_windows
 sake::keyboard keyboard::the_default_host_matches_windows
 sake::krkrboot krkrboot::any_working_host_matches_windows
 sake::krkrboot krkrboot::the_default_host_matches_windows
+sake::krkrmisc krkrmisc::any_working_host_matches_windows
+sake::krkrmisc krkrmisc::the_default_host_matches_windows
+sake::krkrpaths krkrpaths::any_working_host_matches_windows
+sake::krkrpaths krkrpaths::the_default_host_matches_windows
 sake::lcdump lcdump::any_working_host_matches_windows
 sake::lcdump lcdump::the_default_host_matches_windows
 sake::loadex loadex::any_working_host_matches_windows
@@ -656,9 +664,11 @@ sake::translated_api translated_api::the_ctype_scenario_translated_matches_windo
 sake::translated_api translated_api::the_curdir_scenario_translated_matches_windows
 sake::translated_api translated_api::the_cursor_scenario_translated_matches_windows
 sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows
+sake::translated_api translated_api::the_devbitmap_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devcaps_scenario_translated_matches_windows
 sake::translated_api translated_api::the_dynamic_scenario_translated_matches_windows
 sake::translated_api translated_api::the_envw_scenario_translated_matches_windows
+sake::translated_api translated_api::the_findfile_scenario_translated_matches_windows
 sake::translated_api translated_api::the_folders_scenario_translated_matches_windows
 sake::translated_api translated_api::the_fonts_scenario_translated_matches_windows
 sake::translated_api translated_api::the_frame_scenario_translated_matches_windows
@@ -671,6 +681,8 @@ sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_wi
 sake::translated_api translated_api::the_joystick_scenario_translated_matches_windows
 sake::translated_api translated_api::the_keyboard_scenario_translated_matches_windows
 sake::translated_api translated_api::the_krkrboot_scenario_translated_matches_windows
+sake::translated_api translated_api::the_krkrmisc_scenario_translated_matches_windows
+sake::translated_api translated_api::the_krkrpaths_scenario_translated_matches_windows
 sake::translated_api translated_api::the_lcdump_scenario_translated_matches_windows
 sake::translated_api translated_api::the_loadex_scenario_translated_matches_windows
 sake::translated_api translated_api::the_loadstr_scenario_translated_matches_windows

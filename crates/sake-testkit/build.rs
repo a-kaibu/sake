@@ -7,7 +7,7 @@
 use sake_guestbuild::{compile, import_library, link_dll, link_exe};
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 121] = ["headless", "exit_during_read", "benchclick", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87", "crt", "slots", "process", "environ", "crtstart", "seek", "cp932", "stdio", "printf", "threadexit", "jump", "locale", "locks", "atof", "signal", "abort", "amsgexit", "modules", "mutex", "clock", "dynamic", "mmtimer", "image", "owndc", "keyboard", "acp", "mbcs", "nls", "version", "frame", "sdlwindow", "screen", "cursor", "joystick", "heap", "semaphore", "track", "capture", "calendar", "tangent", "folders", "wavetext", "sjispath", "mfstack", "mfinvalid", "mfzero", "mfdenormal", "mfoverflow", "mfunderflow", "mfinexact", "seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "sehsafe", "sehnoseh", "sehbottom", "vmfail", "addr16", "vquery", "globalmem", "registry", "lstr", "lcdump", "deadlines", "loadex", "imgwrite", "loadstr", "metrics", "devcaps", "metricfirst", "sehunwindro", "sehbadtarget", "palette", "stock", "icons", "muldiv", "atoms", "spi", "heapcreate", "envw", "rescursor", "spifirst", "monitors", "ctype", "compcheck", "procid", "casemap", "namedmutex", "fonts", "curdir", "spikrkr", "windir", "sse", "xmunhandled", "resicon", "oemchar", "accel", "menu", "coinit", "timecaps", "charlower", "delphiapp", "suspended", "affinity", "krkrboot"];
+const GUESTS: [&str; 125] = ["headless", "exit_during_read", "benchclick", "window", "gdi", "audio", "input", "gui", "ddraw", "compute", "tls", "critsec", "dll", "x87", "crt", "slots", "process", "environ", "crtstart", "seek", "cp932", "stdio", "printf", "threadexit", "jump", "locale", "locks", "atof", "signal", "abort", "amsgexit", "modules", "mutex", "clock", "dynamic", "mmtimer", "image", "owndc", "keyboard", "acp", "mbcs", "nls", "version", "frame", "sdlwindow", "screen", "cursor", "joystick", "heap", "semaphore", "track", "capture", "calendar", "tangent", "folders", "wavetext", "sjispath", "mfstack", "mfinvalid", "mfzero", "mfdenormal", "mfoverflow", "mfunderflow", "mfinexact", "seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "sehsafe", "sehnoseh", "sehbottom", "vmfail", "addr16", "vquery", "globalmem", "registry", "lstr", "lcdump", "deadlines", "loadex", "imgwrite", "loadstr", "metrics", "devcaps", "metricfirst", "sehunwindro", "sehbadtarget", "palette", "stock", "icons", "muldiv", "atoms", "spi", "heapcreate", "envw", "rescursor", "spifirst", "monitors", "ctype", "compcheck", "procid", "casemap", "namedmutex", "fonts", "curdir", "spikrkr", "windir", "sse", "xmunhandled", "resicon", "oemchar", "accel", "menu", "coinit", "timecaps", "charlower", "delphiapp", "suspended", "affinity", "krkrboot", "findfile", "krkrpaths", "devbitmap", "krkrmisc"];
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
 const GUEST_DLLS: [&str; 2] = ["dllbase", "dllmod"];
 /// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の
@@ -27,7 +27,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 8] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "comctl32"];
+const DLLS: [&str; 11] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "comctl32", "version", "shell32", "mpr"];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs()?;

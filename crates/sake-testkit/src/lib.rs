@@ -988,3 +988,27 @@ pub const KRKRBOOT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrboot.e
 pub const KRKRBOOT_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrboot.golden");
 /// `guest/krkrboot.c` の終了コード。
 pub const KRKRBOOT_EXIT: u32 = 42;
+/// ファイルの検索のゲスト (`guest/findfile.c`)。
+pub const FINDFILE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/findfile.exe"));
+/// `guest/findfile.c` を Windows 実機で動かしたときの標準出力。
+pub const FINDFILE_GOLDEN: &[u8] = include_bytes!("../../../guest/findfile.golden");
+/// `guest/findfile.c` の終了コード。
+pub const FINDFILE_EXIT: u32 = 42;
+/// 吉里吉里2 の起動の道筋と版の関数のゲスト (`guest/krkrpaths.c`)。
+pub const KRKRPATHS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrpaths.exe"));
+/// `guest/krkrpaths.c` を Windows 実機で動かしたときの標準出力。
+pub const KRKRPATHS_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrpaths.golden");
+/// `guest/krkrpaths.c` の終了コード。
+pub const KRKRPATHS_EXIT: u32 = 42;
+/// 画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。
+pub const DEVBITMAP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/devbitmap.exe"));
+/// `guest/devbitmap.c` を Windows 実機で動かしたときの標準出力。
+pub const DEVBITMAP_GOLDEN: &[u8] = include_bytes!("../../../guest/devbitmap.golden");
+/// `guest/devbitmap.c` の終了コード。
+pub const DEVBITMAP_EXIT: u32 = 42;
+/// 吉里吉里2 が乱数の種を集める関数のゲスト (`guest/krkrmisc.c`)。
+pub const KRKRMISC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrmisc.exe"));
+/// `guest/krkrmisc.c` を Windows 実機で動かしたときの標準出力。
+pub const KRKRMISC_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrmisc.golden");
+/// `guest/krkrmisc.c` の終了コード。
+pub const KRKRMISC_EXIT: u32 = 42;

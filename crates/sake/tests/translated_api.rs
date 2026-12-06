@@ -426,4 +426,28 @@ mod translated_api {
     fn the_krkrboot_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::KRKRBOOT, sake_testkit::KRKRBOOT_EXIT, sake_testkit::KRKRBOOT_GOLDEN, CodePage::Western);
     }
+
+    /// ファイルの検索 (1252 の設定)
+    #[test]
+    fn the_findfile_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::FINDFILE, sake_testkit::FINDFILE_EXIT, sake_testkit::FINDFILE_GOLDEN, CodePage::Western);
+    }
+
+    /// 吉里吉里2 の起動の道筋と版の関数 (1252 の設定)
+    #[test]
+    fn the_krkrpaths_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::KRKRPATHS, sake_testkit::KRKRPATHS_EXIT, sake_testkit::KRKRPATHS_GOLDEN, CodePage::Western);
+    }
+
+    /// 画面と同じ形式のビットマップの画素 (1252 の設定)
+    #[test]
+    fn the_devbitmap_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::DEVBITMAP, sake_testkit::DEVBITMAP_EXIT, sake_testkit::DEVBITMAP_GOLDEN, CodePage::Western);
+    }
+
+    /// 吉里吉里2 が乱数の種を集める関数 (1252 の設定)
+    #[test]
+    fn the_krkrmisc_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::KRKRMISC, sake_testkit::KRKRMISC_EXIT, sake_testkit::KRKRMISC_GOLDEN, CodePage::Western);
+    }
 }
