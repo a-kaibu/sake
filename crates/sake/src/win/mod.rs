@@ -34,6 +34,7 @@ mod resource;
 mod seek;
 mod slots;
 mod heap;
+mod global;
 mod semaphore;
 mod seh;
 mod priority;
@@ -340,6 +341,8 @@ pub struct Windows {
     gdi: gdi::Gdi,
     /// プロセスのヒープ。
     heap: heap::Heap,
+    /// Global と Local のメモリの動かせるブロック。
+    globals: global::Globals,
     /// 開いた音の出力装置。
     winmm: winmm::Winmm,
     /// COM のオブジェクトの領域。
@@ -459,6 +462,7 @@ impl Windows {
             user: user::User::default(),
             gdi: gdi::Gdi::default(),
             heap: heap::Heap::default(),
+            globals: global::Globals::default(),
             winmm: winmm::Winmm::new(speakers),
             com: com::Com::default(),
             ddraw: ddraw::Ddraw::default(),

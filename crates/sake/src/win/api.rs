@@ -99,7 +99,7 @@ pub static APIS: [Api; 17] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 38] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS];
+pub static TABLES: [&[Api]; 39] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -282,7 +282,7 @@ fn virtual_free(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind]
 /// # 契約
 /// - 前: なし
 /// - 拒む: Windows と形の違う確保やイメージの書き込めるページを問う
-/// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、書けない受け取り先なら NOACCESS を付けて 0。そうでなければ答えを書いて 28 (最後のエラーは変えない) @test(sake::vquery vquery::the_default_host_matches_windows)
+/// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、NULL でない書けない受け取り先なら NOACCESS を付けて 0。そうでなければ答えを (NULL なら書かずに) 28 (最後のエラーは変えない) @test(sake::vquery vquery::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, length]: [u32; 3]) -> Result<Reply, End> {
@@ -293,7 +293,8 @@ fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, leng
         Ok(answer) => answer,
         Err(error) => return win.fail(env, at.thread, error, 0),
     };
-    if env.mem(win.process, |mem| mem.write(Va::new(info), &answer.bytes()))?.is_err() {
+    // NULL の受け取り先は、何も書かずに成功する (guest/vquery.golden の buffer.null)。
+    if info != 0 && env.mem(win.process, |mem| mem.write(Va::new(info), &answer.bytes()))?.is_err() {
         return win.fail(env, at.thread, WinError::NOACCESS, 0);
     }
     Ok(Reply::Return(super::vm::BasicInfo::LEN))

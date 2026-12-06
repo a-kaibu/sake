@@ -30,6 +30,7 @@ mod reclaim;
 mod x87;
 mod addr16;
 mod allocations;
+mod flux_ice;
 mod faults;
 mod cold;
 mod first_call;

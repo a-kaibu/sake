@@ -172,9 +172,137 @@ verified = ["headless.golden: free.ok", "vquery.golden: virtual.decommit, virtua
 
 [[api]]
 module = "kernel32"
+name = "GlobalAlloc"
+args = 2
+contract = "固定 (指し先そのもの、0 バイトは 1 バイト) か動かせる (8 で割って 4 余る手。手の前の語が旗、手の指す語が中身。0 バイトは捨てたブロック) ブロック。GMEM_ZEROINIT は中身を 0 に。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL。"
+unsupported = ["動かせる・0 で埋める・捨てられる・DDE の共有の印 以外の旗", "固定のブロックの捨てられる印か DDE の共有の印"]
+verified = ["globalmem.golden: moveable.alloc, moveable.handle_mod8, moveable.entry, discardable.entry, ddeshare.entry, empty.entry, fixed.alloc, fixed.mod8, fixed.zero_size, fixed.zeroinit"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalReAlloc"
+args = 3
+contract = "GMEM_MODIFY は動かせるブロックの捨てられる印だけを変える (固定のブロックは何もせず手を返す)。固定のブロックはその場で伸縮し、GMEM_MOVEABLE なら動かしてよい。動かせるブロックは 0 バイトで中身を捨て (鍵があれば ERROR_INVALID_PARAMETER で NULL)、捨てたブロックには新しい中身を置き、鍵が無いか GMEM_MOVEABLE なら中身を動かしてよい。GMEM_ZEROINIT は伸びた所を 0 に。"
+unsupported = ["動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗", "動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手", "固定のブロックを動かせるブロックにする MODIFY", "固定のブロックを 0 バイトにする", "動かせる印の無い 0 バイトへの伸縮"]
+verified = ["globalmem.golden: moveable.grow, moveable.grow.kept, moveable.grow.zeroed, moveable.discard_locked, moveable.discard, moveable.revive, discardable.modify_off, discardable.modify_on, fixed.modify, fixed.shrink, fixed.grow, fixed.grow_kept, fixed.grow_zeroed"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalLock"
+args = 1
+contract = "NULL は NULL。固定のブロックはその指し先、動かせるブロックは鍵を一つ足して (255 で止まる) 中身の指し先。捨てたブロックは ERROR_DISCARDED で NULL。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.lock, moveable.lock_is_entry, moveable.locked_entry, moveable.lock_again, moveable.discarded_lock, moveable.many_entry, fixed.lock, null.lock"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalUnlock"
+args = 1
+contract = "固定のブロックは TRUE。動かせるブロックは鍵が無ければ ERROR_NOT_LOCKED で FALSE、鍵を外して残れば TRUE、残らなければ最後のエラーを 0 にして FALSE。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.unlock.first, moveable.unlock.last, moveable.unlock.extra, moveable.many_unlocks, moveable.many_error, fixed.unlock"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalHandle"
+args = 1
+contract = "動かせるブロックの中身の指し先はその手、手と固定のブロックはそのもの。NULL は ERROR_INVALID_HANDLE で NULL。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.handle_of_pointer, fixed.handle, null.handle"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalSize"
+args = 1
+contract = "頼まれた大きさ (捨てたブロックは 0)。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.size, moveable.grow.size, moveable.discarded_size, fixed.size, fixed.shrink_size"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalFlags"
+args = 1
+contract = "鍵の数、捨てられる印 0x100、捨てた 0x4000、DDE の共有 0x2000。固定のブロックは 0。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.flags, moveable.locked_flags, moveable.many_flags, discardable.flags, ddeshare.flags, empty.flags, fixed.flags"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalFree"
+args = 1
+contract = "NULL は何もせず NULL。鍵があっても解放して NULL。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: moveable.free_locked, discardable.free, fixed.free, null.free"]
+
+[[api]]
+module = "kernel32"
+name = "LocalAlloc"
+args = 2
+contract = "GlobalAlloc と同じ (LMEM_DISCARDABLE は 0xF00、DDE の共有の印は無い、固定の 0 バイトは 0 バイト)。"
+unsupported = ["動かせる・0 で埋める・捨てられる・DDE の共有の印 以外の旗", "固定のブロックの捨てられる印か DDE の共有の印"]
+verified = ["globalmem.golden: local.fixed.alloc, local.fixed.mod8, local.zero.size, local.zeroinit, local.moveable.mod8, local.discardable.entry"]
+
+[[api]]
+module = "kernel32"
+name = "LocalReAlloc"
+args = 3
+contract = "GlobalReAlloc と同じ (LMEM_DISCARDABLE は 0xF00)。"
+unsupported = ["動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗", "動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手", "固定のブロックを動かせるブロックにする MODIFY", "固定のブロックを 0 バイトにする", "動かせる印の無い 0 バイトへの伸縮"]
+verified = ["globalmem.golden: local.moveable.grow, local.moveable.grow_size"]
+
+[[api]]
+module = "kernel32"
+name = "LocalLock"
+args = 1
+contract = "GlobalLock と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.lock, local.moveable.lock"]
+
+[[api]]
+module = "kernel32"
+name = "LocalUnlock"
+args = 1
+contract = "固定のブロックは ERROR_NOT_LOCKED で FALSE。動かせるブロックは GlobalUnlock と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.unlock, fixed.local_unlock, local.moveable.unlock, local.discardable.unlock"]
+
+[[api]]
+module = "kernel32"
+name = "LocalHandle"
+args = 1
+contract = "GlobalHandle と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.handle, local.moveable.handle"]
+
+[[api]]
+module = "kernel32"
+name = "LocalSize"
+args = 1
+contract = "GlobalSize と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.size, local.moveable.size"]
+
+[[api]]
+module = "kernel32"
+name = "LocalFlags"
+args = 1
+contract = "鍵の数、捨てられる印 0xF00、捨てた 0x4000 (DDE の共有の印は無い)。固定のブロックは 0。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.flags, local.moveable.flags, local.moveable.locked_flags, local.discardable.flags, discardable.local_flags, ddeshare.local_flags"]
+
+[[api]]
+module = "kernel32"
+name = "LocalFree"
+args = 1
+contract = "GlobalFree と同じ。"
+unsupported = ["動かせるブロックの中身の指し先を手として渡す", "Global・Local のブロックでない手"]
+verified = ["globalmem.golden: local.fixed.free, local.moveable.free, local.discardable.free, local.null.free"]
+
+[[api]]
+module = "kernel32"
 name = "VirtualQuery"
 args = 3
-contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。"
+contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x80000000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。"
 unsupported = [
     "ヒープの区画の中のアドレス",
     "環境の写しの中のアドレス",
@@ -185,7 +313,7 @@ unsupported = [
     "イメージの書き込めるページ",
     "sake の境界の入口やシステムの範囲のアドレス",
 ]
-verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size, outside.top.error, length.short.error, length.long.ret, buffer.null.error, buffer.readonly.error"]
+verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size_at_least, outside.top.error, outside.kernel.allocation, outside.kernel_last.size, outside.highest.error, length.short.error, length.long.ret, buffer.null.ret, buffer.readonly.error"]
 
 [[api]]
 module = "kernel32"
@@ -1690,6 +1818,14 @@ contract = "親が標準のハンドルを渡して作ったプロセスの起�
 unsupported = []
 verified = ["modules.golden: startup.error, startup.cb, startup.desktop, startup.title, startup.std_handles, startup.output"]
 
+
+[[api]]
+module = "kernel32"
+name = "SetHandleCount"
+args = 1
+contract = "渡した数をそのまま返す (Win32 ではハンドルの数に上限が無い)。最後のエラーは変えない。"
+unsupported = []
+verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, handles.max"]
 [[api]]
 module = "kernel32"
 name = "CreateMutexA"

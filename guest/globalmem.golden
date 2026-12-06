@@ -1,0 +1,114 @@
+globalmem: start
+moveable.alloc=0x00000001 error=0x000004d2
+moveable.handle_mod8=0x00000004
+moveable.entry=0x00000003
+moveable.size=0x00000064 error=0x000004d2
+moveable.flags=0x00000000 error=0x000004d2
+moveable.lock=0x00000001 error=0x000004d2
+moveable.lock_is_entry=0x00000001
+moveable.locked_entry=0x00010003
+moveable.zeroed=0x00000001
+moveable.locked_flags=0x00000001 error=0x000004d2
+moveable.handle_of_pointer=0x00000001 error=0x000004d2
+moveable.lock_again=0x00000001 error=0x000004d2
+moveable.twice_flags=0x00000002 error=0x000004d2
+moveable.unlock.first=0x00000001 error=0x000004d2
+moveable.unlock.last=0x00000000 error=0x00000000
+moveable.unlock.extra=0x00000000 error=0x0000009e
+moveable.grow=0x00000001 error=0x000004d2
+moveable.grow.size=0x00001388 error=0x000004d2
+moveable.grow.kept=0x00000064
+moveable.grow.zeroed=0x00000001
+moveable.discard_locked=0x00000000 error=0x00000057
+moveable.discard=0x00000001 error=0x000004d2
+moveable.discarded_entry=0x0000000b
+moveable.discarded_pointer=0x00000000
+moveable.discarded_size=0x00000000 error=0x000004d2
+moveable.discarded_flags=0x00004000 error=0x000004d2
+moveable.discarded_lock=0x00000000 error=0x0000009d
+moveable.revive=0x00000001 error=0x000004d2
+moveable.revived_entry=0x00000003
+moveable.revived_size=0x00000014 error=0x000004d2
+moveable.revived_flags=0x00000000 error=0x000004d2
+moveable.many_flags=0x000000ff error=0x000004d2
+moveable.many_entry=0x00ff0003
+moveable.many_unlocks=0x000000fe
+moveable.many_error=0x00000000
+moveable.free_locked=0x00000000 error=0x000004d2
+discardable.alloc=0x00000001 error=0x000004d2
+discardable.entry=0x00000007
+discardable.flags=0x00000100 error=0x000004d2
+discardable.local_flags=0x00000f00 error=0x000004d2
+discardable.modify_off=0x00000001 error=0x000004d2
+discardable.off_entry=0x00000003
+discardable.off_flags=0x00000000 error=0x000004d2
+discardable.off_size=0x0000000a error=0x000004d2
+discardable.modify_on=0x00000001 error=0x000004d2
+discardable.on_flags=0x00000100 error=0x000004d2
+discardable.free=0x00000000 error=0x000004d2
+ddeshare.alloc=0x00000001 error=0x000004d2
+ddeshare.entry=0x0000800b
+ddeshare.flags=0x00006000 error=0x000004d2
+ddeshare.local_flags=0x00004000 error=0x000004d2
+ddeshare.lock=0x00000000 error=0x0000009d
+ddeshare.free=0x00000000 error=0x000004d2
+empty.alloc=0x00000001 error=0x000004d2
+empty.entry=0x0000000b
+empty.size=0x00000000 error=0x000004d2
+empty.flags=0x00004000 error=0x000004d2
+empty.free=0x00000000 error=0x000004d2
+fixed.alloc=0x00000001 error=0x000004d2
+fixed.mod8=0x00000000
+fixed.lock=0x00000001 error=0x000004d2
+fixed.size=0x00000021 error=0x000004d2
+fixed.flags=0x00000000 error=0x000004d2
+fixed.handle=0x00000001 error=0x000004d2
+fixed.unlock=0x00000001 error=0x000004d2
+fixed.local_unlock=0x00000000 error=0x0000009e
+fixed.modify=0x00000001 error=0x000004d2
+fixed.modify_size=0x00000021 error=0x000004d2
+fixed.modify_flags=0x00000000 error=0x000004d2
+fixed.shrink=0x00000001 error=0x000004d2
+fixed.shrink_size=0x00000010 error=0x000004d2
+fixed.grow=0x00000001 error=0x000004d2
+fixed.grow_size=0x000186a0 error=0x000004d2
+fixed.grow_kept=0x00000010
+fixed.grow_zeroed=0x00000001
+fixed.free=0x00000000 error=0x000004d2
+fixed.zero_alloc=0x00000001 error=0x000004d2
+fixed.zero_size=0x00000001 error=0x000004d2
+fixed.zeroinit=0x00000001 error=0x000004d2
+null.free=0x00000000 error=0x000004d2
+null.handle=0x00000000 error=0x00000006
+null.lock=0x00000000 error=0x000004d2
+local.fixed.alloc=0x00000001 error=0x000004d2
+local.fixed.mod8=0x00000000
+local.fixed.size=0x00000ff8 error=0x000004d2
+local.fixed.lock=0x00000001 error=0x000004d2
+local.fixed.unlock=0x00000000 error=0x0000009e
+local.fixed.flags=0x00000000 error=0x000004d2
+local.fixed.handle=0x00000001 error=0x000004d2
+local.fixed.free=0x00000000 error=0x000004d2
+local.zero.alloc=0x00000001 error=0x000004d2
+local.zero.size=0x00000000 error=0x000004d2
+local.zeroinit=0x00000001
+local.moveable.alloc=0x00000001 error=0x000004d2
+local.moveable.mod8=0x00000004
+local.moveable.entry=0x00000003
+local.moveable.size=0x0000000a error=0x000004d2
+local.moveable.flags=0x00000000 error=0x000004d2
+local.moveable.lock=0x00000001 error=0x000004d2
+local.moveable.locked_flags=0x00000001 error=0x000004d2
+local.moveable.handle=0x00000001 error=0x000004d2
+local.moveable.unlock=0x00000000 error=0x00000000
+local.moveable.grow=0x00000001 error=0x000004d2
+local.moveable.grow_size=0x0000001e error=0x000004d2
+local.moveable.free=0x00000000 error=0x000004d2
+local.discardable.alloc=0x00000001 error=0x000004d2
+local.discardable.entry=0x00000007
+local.discardable.flags=0x00000f00 error=0x000004d2
+local.discardable.global_flags=0x00000100 error=0x000004d2
+local.discardable.unlock=0x00000000 error=0x0000009e
+local.discardable.free=0x00000000 error=0x000004d2
+local.null.free=0x00000000 error=0x000004d2
+globalmem: exit

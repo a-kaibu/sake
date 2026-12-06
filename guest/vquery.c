@@ -49,8 +49,16 @@ static void field(const char *name, const char *what, DWORD value) {
     put("\r\n");
 }
 
-/* `address` を問い、値と最後のエラー、`origin` からの先頭と確保の先頭の差、長さ、状態を書く。 */
+/* `address` を問い、値と最後のエラー、`origin` からの先頭と確保の先頭の差、長さ、状態を書く。
+ * `at_least` が 0 でなければ、長さの代わりに `at_least` 以上かを書く (空きの長さは他の確保の置き場所で
+ * 変わる)。 */
+static void query_at_least(const char *name, DWORD address, DWORD origin, DWORD at_least);
+
 static void query(const char *name, DWORD address, DWORD origin) {
+    query_at_least(name, address, origin, 0);
+}
+
+static void query_at_least(const char *name, DWORD address, DWORD origin, DWORD at_least) {
     Info info;
     DWORD got;
     DWORD error;
@@ -65,7 +73,11 @@ static void query(const char *name, DWORD address, DWORD origin) {
     field(name, "base", info.base - origin);
     field(name, "allocation", info.allocation == 0 ? 0 : info.allocation - origin);
     field(name, "allocation_protect", info.allocation_protect);
-    field(name, "size", info.size);
+    if (at_least == 0) {
+        field(name, "size", info.size);
+    } else {
+        field(name, "size_at_least", (DWORD)(info.size >= at_least));
+    }
     field(name, "state", info.state);
     field(name, "protect", info.protect);
     field(name, "type", info.type);
@@ -114,7 +126,7 @@ static void regions(void) {
     line("virtual.decommit", (DWORD)VirtualFree((LPVOID)(p + 0x1000), 0x1000, MEM_DECOMMIT));
     query("virtual.decommitted", p + 0x1000, p);
     line("virtual.release", (DWORD)VirtualFree((LPVOID)p, 0, MEM_RELEASE));
-    query("virtual.released", p, p);
+    query_at_least("virtual.released", p, p, 0x20000);
 
     q = (DWORD)VirtualAlloc(NULL, 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_NOACCESS);
     query("virtual.noaccess", q + 0x8000, q);
@@ -135,10 +147,13 @@ static void edges(void) {
     volatile DWORD local = 0;
     Info info[2];
     DWORD page;
-    query("free.zero", 0, 0);
-    query("free.low", 0x1234, 0);
+    query_at_least("free.zero", 0, 0, 0x10000);
+    query_at_least("free.low", 0x1234, 0, 0xF000);
     query("outside.top", 0x7FFF0000u, 0);
+    query("outside.top_last", 0x7FFFFFFFu, 0);
     query("outside.kernel", 0x80000000u, 0);
+    query("outside.kernel_last", 0xFFFEFFFFu, 0);
+    query("outside.highest", 0xFFFF0000u, 0);
     query("outside.last", 0xFFFFFFFFu, 0);
     SetLastError(MARK);
     line("length.short.ret", VirtualQuery((const void *)&local, info, sizeof info[0] - 1));

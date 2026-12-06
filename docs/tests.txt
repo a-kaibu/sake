@@ -266,6 +266,8 @@ sake::gdi gdi::regions_hold_exactly_their_points
 sake::gdi gdi::rop3_matches_the_named_operations
 sake::gdi gdi::the_gdi_scenario_matches_windows
 sake::gdi gdi::the_nearest_color_is_nearest
+sake::globalmem globalmem::any_working_host_matches_windows
+sake::globalmem globalmem::the_default_host_matches_windows
 sake::guest guest::addresses_follow_wide_arithmetic
 sake::guest guest::alignment_picks_the_nearest_multiple
 sake::guest guest::lengths_convert_without_loss
@@ -451,6 +453,7 @@ sake::translated translated::the_environ_scenario_translated_matches_windows
 sake::translated translated::the_folders_scenario_translated_matches_windows
 sake::translated translated::the_frame_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
+sake::translated translated::the_globalmem_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_heap_scenario_translated_matches_windows

@@ -684,3 +684,10 @@ pub const VQUERY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vquery.exe")
 pub const VQUERY_GOLDEN: &[u8] = include_bytes!("../../../guest/vquery.golden");
 /// `guest/vquery.c` の終了コード。
 pub const VQUERY_EXIT: u32 = 42;
+
+/// Global と Local のメモリのゲスト (`guest/globalmem.c`)。
+pub const GLOBALMEM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/globalmem.exe"));
+/// `guest/globalmem.c` を Windows 実機で動かしたときの標準出力。
+pub const GLOBALMEM_GOLDEN: &[u8] = include_bytes!("../../../guest/globalmem.golden");
+/// `guest/globalmem.c` の終了コード。
+pub const GLOBALMEM_EXIT: u32 = 42;

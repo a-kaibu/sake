@@ -22,4 +22,9 @@ zero.first=0x00000023
 zero.error=0x0000007a
 unknown.returns=0x00000000
 unknown.error=0x0000007e
+handles.0=0x00000000 error=0x00001234
+handles.1=0x00000001 error=0x00001234
+handles.20=0x00000014 error=0x00001234
+handles.255=0x000000ff error=0x00001234
+handles.max=0xffffffff error=0x00001234
 process: done

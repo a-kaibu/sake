@@ -49,8 +49,16 @@ pub const MEM_IMAGE: u32 = 0x100_0000;
 /// PAGE_EXECUTE_WRITECOPY (イメージの確保の時の権限)
 const PAGE_EXECUTE_WRITECOPY: u32 = 0x80;
 /// 32 ビットのプロセス (大きなアドレスを使わない実行ファイル) の利用者の範囲の最後のアドレス。
-/// これより上は VirtualQuery が ERROR_INVALID_PARAMETER で断る (guest/vquery.golden の outside)。
+/// その上の 64 KiB は VirtualQuery が ERROR_INVALID_PARAMETER で断る (guest/vquery.golden の outside.top)。
 const USER_LIMIT: u32 = 0x7FFE_FFFF;
+/// 64 ビットの Windows (WOW64) が大きなアドレスを使わない 32 ビットのプロセスのために予約する上の半分の
+/// 確保の先頭。VirtualQuery は 0x8000_0000 から [`HIGH_END`] の前までを、この先頭の予約だけの確保
+/// (確保の時の権限 PAGE_READONLY、MEM_PRIVATE) と答える (guest/vquery.golden の outside.kernel)。
+const HIGH_RESERVE: u32 = 0x7FFF_0000;
+/// 上の半分の予約の終わり (含まない)。ここからは ERROR_INVALID_PARAMETER (guest/vquery.golden の outside.last)。
+const HIGH_END: u32 = 0xFFFF_0000;
+/// 上の半分の予約のうち、VirtualQuery が答える最初のアドレス。
+const HIGH_FIRST: u32 = 0x8000_0000;
 
 const API_ALLOC: &str = "VirtualAlloc";
 const API_FREE: &str = "VirtualFree";
@@ -428,20 +436,23 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: Windows と形の違う確保 (ヒープなど)、イメージの書き込めるページ、sake の境界の入口や
     ///   システムの範囲、または並びを読めなければ `End`
-    /// - 後: 利用者の範囲の外は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
+    /// - 後: 0x8000_0000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
     ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::vquery vquery::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::vquery vquery::any_working_host_matches_windows)
     pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
         let unsupported = |case| End::Unsupported(Unsupported::Api { api: API_QUERY, case });
+        let page = align_down(addr, PAGE);
+        if (HIGH_FIRST..HIGH_END).contains(&addr) {
+            let protect = PageProtect::ReadOnly.value();
+            return Ok(Ok(BasicInfo { base: page, allocation: HIGH_RESERVE, allocation_protect: protect, size: HIGH_END.wrapping_sub(page), state: MEM_RESERVE, protect: 0, kind: MEM_PRIVATE }));
+        }
         if addr > USER_LIMIT {
             return Ok(Err(WinError::INVALID_PARAMETER));
         }
-        let page = align_down(addr, PAGE);
         let Some((allocation_base, allocation)) = self.allocation_of(addr) else {
-            if addr < USER_FIRST {
-                return Ok(Ok(free(page, USER_FIRST)));
-            }
-            let next = env.kernel.next_mapping(self.process, Va::new(page).kome())?;
+            // sake は 64 KiB より下を予約で塞ぐ。Windows ではそこも空きで、空きは上の最初の確保まで続く
+            // (guest/vquery.golden の free.zero)。
+            let next = env.kernel.next_mapping(self.process, Va::new(page.max(USER_FIRST)).kome())?;
             let end = match next {
                 Some(mapping) => {
                     let start = u32::try_from(mapping.range().start().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
@@ -461,7 +472,13 @@ impl Windows {
         let end = allocation_base.checked_add(allocation.len).ok_or(state("確保の終わり"))?;
         let runs = self.runs(env, Pages { first: page, end })?;
         let (_, state_of) = *runs.first().ok_or(state("確保の中の並びが無い"))?;
-        let size = runs.iter().take_while(|(_, committed)| *committed == state_of).map(|(run, _)| run.len()).fold(0u32, u32::wrapping_add);
+        let mut size = 0u32;
+        for &(run, committed) in &runs {
+            if committed != state_of {
+                break;
+            }
+            size = size.wrapping_add(run.len());
+        }
         let (mem_state, protect) = match state_of {
             None => (MEM_RESERVE, 0),
             Some(prot) => {

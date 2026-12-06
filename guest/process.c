@@ -6,11 +6,14 @@
  *   0 にする。収まらないときは size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER を返す。
  *   知らない基底は 0 と ERROR_MOD_NOT_FOUND。
  *
+ * - SetHandleCount は渡した数を返す (Win32 ではハンドルの数に上限が無い)。
+ *
  * パスとコマンド行の文字そのもの (実機では置いた所で変わる) は書かず、長さの関係と終わりの名前だけを書く。
  */
 #include "out.h"
 
 IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
+IMPORT DWORD WINAPI SetHandleCount(DWORD count);
 
 static int ends_with_name(const char *text, DWORD len, const char *name) {
     DWORD n = length(name);
@@ -105,6 +108,21 @@ void entry(void) {
     SetLastError(0);
     line("unknown.returns", GetModuleFileNameA((HANDLE)0x12340000u, part, sizeof(part)));
     line("unknown.error", GetLastError());
+
+    {
+        static const DWORD counts[5] = {0, 1, 20, 255, 0xFFFFFFFFu};
+        static const char *const names[5] = {"handles.0", "handles.1", "handles.20", "handles.255", "handles.max"};
+        DWORD i;
+        for (i = 0; i < 5; i++) {
+            SetLastError(0x1234u);
+            put(names[i]);
+            put("=");
+            put_hex(SetHandleCount(counts[i]));
+            put(" error=");
+            put_hex(GetLastError());
+            put("\r\n");
+        }
+    }
 
     put("process: done\r\n");
     ExitProcess(42);

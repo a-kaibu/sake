@@ -189,6 +189,89 @@ fn zero(win: &Windows, env: &mut Env<'_>, start: u32, len: u32) -> Result<(), En
     env.mem(win.process, |mem| mem.write(Va::new(start), &bytes))?.map_err(|_| super::state("ヒープの領域へ書けない"))
 }
 
+/// `size` バイトのブロックを取る (`zeroed` なら中身を 0 にする)。Global と Local のメモリも使う。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 取れなければ `None` (ヒープは前のまま)
+/// - 後: 8 バイトの境の、頼まれた大きさ `size` のブロックの先頭 @test(the_heap_scenario_translated_matches_windows)
+/// - 変える: env, win.heap, win.allocations
+/// - 失敗: 変えうる env, win.allocations — 領域を足す途中で止まる
+pub(super) fn alloc_bytes(win: &mut Windows, env: &mut Env<'_>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+    let size = Requested(size);
+    let Some(capacity) = Capacity::of(size) else { return Ok(None) };
+    let Some(start) = allocate(win, env, Block { size, capacity })? else { return Ok(None) };
+    if zeroed {
+        zero(win, env, start, size.0)?;
+    }
+    Ok(Some(start))
+}
+
+/// 使っているブロックの頼まれた大きさ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 使っているブロックの先頭でなければ `None`
+/// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows)
+pub(super) fn size_of(win: &Windows, start: u32) -> Option<u32> {
+    win.heap.used.get(&start).map(|block| block.size.0)
+}
+
+/// 使っているブロックを解放する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+/// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
+/// - 変える: win.heap
+pub(super) fn free_bytes(win: &mut Windows, start: u32) -> bool {
+    let Some(found) = win.heap.used.remove(&start) else { return false };
+    win.heap.release(start, found.capacity.get());
+    true
+}
+
+/// 使っているブロックを `size` バイトに伸縮する。容量が足りるか後ろが空いていればその場で、他は
+/// `may_move` なら新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を
+/// 解放する。`zeroed` なら `[前に頼まれた大きさ, size)` を 0 にする。
+///
+/// # 契約
+/// - 前: `start` は使っているブロックの先頭 @caller
+/// - 拒む: 使っているブロックでなければ `End`。その場で伸ばせず動かせない (`may_move` でない) か、
+///   確保できなければ `None` (前のブロックは残る)
+/// - 後: 伸縮したブロックの先頭 @test(the_heap_scenario_translated_matches_windows)
+/// - 変える: env, win.heap, win.allocations
+/// - 失敗: 変えうる env, win.heap, win.allocations — 新しいブロックを取った後で写す途中で止まる
+/// - 順序: 新しいブロックへ写してから前のブロックを解放する
+pub(super) fn resize_bytes(win: &mut Windows, env: &mut Env<'_>, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
+    let old = *win.heap.used.get(&start).ok_or(super::state("ヒープのブロックでない"))?;
+    let size = Requested(size);
+    let Some(capacity) = Capacity::of(size) else { return Ok(None) };
+    let new = Block { size, capacity };
+    let target = if capacity <= old.capacity {
+        win.heap.shrink_in_place(start, old.capacity, new);
+        start
+    } else if win.heap.grow_in_place(start, old.capacity, new) {
+        start
+    } else if !may_move {
+        return Ok(None);
+    } else {
+        let Some(moved) = allocate(win, env, new)? else { return Ok(None) };
+        let mut bytes = vec![0u8; host_len(old.size.min(size).0)];
+        env.mem(win.process, |mem| {
+            mem.read(Va::new(start), &mut bytes)?;
+            mem.write(Va::new(moved), &bytes)
+        })?
+        .map_err(|_| super::state("ヒープの領域を写せない"))?;
+        win.heap.used.remove(&start);
+        win.heap.release(start, old.capacity.get());
+        moved
+    };
+    if zeroed && size > old.size {
+        zero(win, env, target.saturating_add(old.size.0), size.0.saturating_sub(old.size.0))?;
+    }
+    Ok(Some(target))
+}
+
 /// プロセスのヒープと、扱える旗か。
 ///
 /// # 契約
@@ -224,15 +307,10 @@ fn get_process_heap(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Re
 /// - 失敗: 変えうる env, win.allocations — 領域を足す途中で止まる
 fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]: [u32; 3]) -> Result<Reply, End> {
     check("HeapAlloc", heap, flags)?;
-    let size = Requested(size);
-    let Some(capacity) = Capacity::of(size) else { return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0) };
-    let Some(start) = allocate(win, env, Block { size, capacity })? else {
-        return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0);
-    };
-    if flags & HEAP_ZERO_MEMORY != 0 {
-        zero(win, env, start, size.0)?;
+    match alloc_bytes(win, env, size, flags & HEAP_ZERO_MEMORY != 0)? {
+        Some(start) => Ok(Reply::Return(start)),
+        None => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
     }
-    Ok(Reply::Return(start))
 }
 
 /// # 契約
@@ -245,31 +323,13 @@ fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]:
 fn heap_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, block, size]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "HeapReAlloc";
     check(API, heap, flags)?;
-    let old = *win.heap.used.get(&block).ok_or(unsupported(API, "このヒープのブロックでない"))?;
-    let size = Requested(size);
-    let Some(capacity) = Capacity::of(size) else { return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0) };
-    let new = Block { size, capacity };
-    let target = if capacity <= old.capacity {
-        win.heap.shrink_in_place(block, old.capacity, new);
-        block
-    } else if win.heap.grow_in_place(block, old.capacity, new) {
-        block
-    } else {
-        let Some(moved) = allocate(win, env, new)? else { return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0) };
-        let mut bytes = vec![0u8; host_len(old.size.min(size).0)];
-        env.mem(win.process, |mem| {
-            mem.read(Va::new(block), &mut bytes)?;
-            mem.write(Va::new(moved), &bytes)
-        })?
-        .map_err(|_| super::state("ヒープの領域を写せない"))?;
-        win.heap.used.remove(&block);
-        win.heap.release(block, old.capacity.get());
-        moved
-    };
-    if flags & HEAP_ZERO_MEMORY != 0 && size > old.size {
-        zero(win, env, target.saturating_add(old.size.0), size.0.saturating_sub(old.size.0))?;
+    if size_of(win, block).is_none() {
+        return Err(unsupported(API, "このヒープのブロックでない"));
     }
-    Ok(Reply::Return(target))
+    match resize_bytes(win, env, block, size, flags & HEAP_ZERO_MEMORY != 0, true)? {
+        Some(target) => Ok(Reply::Return(target)),
+        None => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
+    }
 }
 
 /// # 契約
@@ -281,8 +341,8 @@ fn heap_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, blo
 fn heap_size(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "HeapSize";
     check(API, heap, flags)?;
-    let found = win.heap.used.get(&block).ok_or(unsupported(API, "このヒープのブロックでない"))?;
-    Ok(Reply::Return(found.size.0))
+    let size = size_of(win, block).ok_or(unsupported(API, "このヒープのブロックでない"))?;
+    Ok(Reply::Return(size))
 }
 
 /// # 契約
@@ -297,7 +357,9 @@ fn heap_free(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u
     if block == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let found = win.heap.used.remove(&block).ok_or(unsupported(API, "このヒープのブロックでない"))?;
-    win.heap.release(block, found.capacity.get());
+    if size_of(win, block).is_none() {
+        return Err(unsupported(API, "このヒープのブロックでない"));
+    }
+    free_bytes(win, block);
     Ok(Reply::Return(TRUE))
 }
