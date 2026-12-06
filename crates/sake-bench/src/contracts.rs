@@ -219,6 +219,16 @@ fn unchanged(table: &Table, once: &str, twice: &str, names: &[&str]) -> Vec<Chec
 /// 翻訳の数: 訳し直し・捨て・置き場を空にした回数・参照実行器へ落ちた回数。
 const TRANSLATION: [&str; 9] = ["jit.translated", "jit.invalidated", "jit.flushes", "jit.optimized", "jit.interpreted", "fallback.cold", "fallback.unplaced", "fallback.inside", "fallback.short"];
 
+/// 資源の量の最大 (体感の指標 experience.peak.*)。繰り返しても増えてはいけないもの。
+const RESOURCES: [&str; 6] = ["experience.peak.handles", "experience.peak.objects", "experience.peak.timers", "experience.peak.ios", "experience.peak.backings", "experience.peak.guest_bytes"];
+
+/// 繰り返しの組 (一回と二回)。
+const LOOPS: [(&str, &str); 3] = [
+    ("apiloop.1x.optimizing", "apiloop.2x.optimizing"),
+    ("allocloop.1x.optimizing", "allocloop.2x.optimizing"),
+    ("writeloop.1x.optimizing", "writeloop.2x.optimizing"),
+];
+
 /// 表の一行を `delta` だけ変える (自己試験)。
 ///
 /// # 契約
@@ -231,7 +241,15 @@ pub fn nudge(table: &mut Table, scenario: &str, name: &str, delta: i64) {
 }
 
 /// 全ての契約。
-pub const CONTRACTS: [Contract; 7] = [
+pub const CONTRACTS: [Contract; 8] = [
+    Contract {
+        rule: "no-leak",
+        case: "api-loops",
+        about: "API の繰り返し (状態を読む・頁の確保と解放・ファイルを作って書いて閉じる) を倍にしても、ハンドル・オブジェクト・タイマ・入出力・実体・ゲストのメモリの量の最大は増えない",
+        scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "allocloop.1x.optimizing", "allocloop.2x.optimizing", "writeloop.1x.optimizing", "writeloop.2x.optimizing"],
+        check: |table| LOOPS.iter().flat_map(|(once, twice)| unchanged(table, once, twice, &RESOURCES).into_iter().map(move |check| Check { name: format!("{once}: {}", check.name), ..check })).collect(),
+        breaks: &[|table| nudge(table, "writeloop.2x.optimizing", "experience.peak.handles", 64), |table| nudge(table, "allocloop.2x.optimizing", "experience.peak.guest_bytes", 4096)],
+    },
     Contract {
         rule: "steady-state",
         case: "ram-loop.baseline",
