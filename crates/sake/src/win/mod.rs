@@ -28,6 +28,7 @@ pub mod handles;
 mod modules;
 mod mutex;
 mod nls;
+mod nls_table;
 pub mod path;
 mod process;
 mod profile;

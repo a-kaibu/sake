@@ -405,6 +405,12 @@ mod translated {
         matches_golden(sake_testkit::LSTR, sake_testkit::LSTR_EXIT, sake_testkit::LSTR_GOLDEN, CodePage::Japanese);
     }
 
+    /// 地域の既定と地域の情報の表 (1252 の設定)
+    #[test]
+    fn the_lcdump_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::LCDUMP, sake_testkit::LCDUMP_EXIT, sake_testkit::LCDUMP_GOLDEN, CodePage::Western);
+    }
+
     /// メモリの領域を問う (VirtualQuery)
     #[test]
     fn the_vquery_scenario_translated_matches_windows() {

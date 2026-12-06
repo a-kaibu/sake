@@ -36,6 +36,7 @@ mod flux_ice;
 mod registry_codes;
 mod query_scan;
 mod caught_faults;
+mod nls_table;
 mod faults;
 mod cold;
 mod first_call;

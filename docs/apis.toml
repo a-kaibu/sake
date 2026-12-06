@@ -2022,9 +2022,9 @@ verified = ["acp.golden: acp, acp.max"]
 module = "kernel32"
 name = "GetLocaleInfoA"
 args = 4
-contract = "英語 (米国、0x0409) と日本語 (日本、0x0411) の、言語の番号・OEM と ANSI と Mac のコードページ・ISO の言語と国の名前・英語の言語と国の名前・言語の略称。LOCALE_USER_DEFAULT と LOCALE_SYSTEM_DEFAULT は既定の ANSI コードページの地域 (932 なら日本語)。長さ 0 は 0 を含む長さ、足りれば書いてその長さ、足りなければ文字列は場所に入るだけ書いて 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD を書いて 4 (足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER)、LOCALE_NOUSEROVERRIDE は同じ値。成功は最後のエラーを変えない。"
-unsupported = ["英語 (米国)・日本語 (日本)・既定でない地域", "測っていない種類", "数で返せない種類", "書けない場所"]
-verified = ["nls.golden: en.ilanguage, en.ilanguage.w, en.oemcp, en.oemcp.w, en.ansicp, en.ansicp.w, en.maccp, en.maccp.w, en.iso639, en.iso639.w, en.iso3166, en.iso3166.w, en.englanguage, en.englanguage.w, en.engcountry, en.engcountry.w, en.abbrevlang, en.abbrevlang.w, ja.ilanguage, ja.ilanguage.w, ja.oemcp, ja.oemcp.w, ja.ansicp, ja.ansicp.w, ja.maccp, ja.maccp.w, ja.iso639, ja.iso639.w, ja.iso3166, ja.iso3166.w, ja.englanguage, ja.englanguage.w, ja.engcountry, ja.engcountry.w, ja.abbrevlang, ja.abbrevlang.w, user.ilanguage, user.ilanguage.w, user.oemcp, user.oemcp.w, user.ansicp, user.ansicp.w, user.maccp, user.maccp.w, user.iso639, user.iso639.w, user.iso3166, user.iso3166.w, user.englanguage, user.englanguage.w, user.engcountry, user.engcountry.w, user.abbrevlang, user.abbrevlang.w, system.ilanguage, system.ilanguage.w, system.oemcp, system.oemcp.w, system.ansicp, system.ansicp.w, system.maccp, system.maccp.w, system.iso639, system.iso639.w, system.iso3166, system.iso3166.w, system.englanguage, system.englanguage.w, system.engcountry, system.engcountry.w, system.abbrevlang, system.abbrevlang.w, short.ansicp, exact.ansicp, number.ansicp, number.ansicp.len0, number.short, number.ilanguage, nooverride.ansicp"]
+contract = "英語 (米国、0x0409) と日本語 (日本、0x0411) の、言語の番号・OEM と ANSI と Mac のコードページ・ISO の言語と国の名前・英語の言語と国の名前・言語の略称。LOCALE_USER_DEFAULT と LOCALE_SYSTEM_DEFAULT は既定の ANSI コードページの地域 (932 なら日本語)。長さ 0 は 0 を含む長さ、足りれば書いてその長さ、足りなければ文字列は場所に入るだけ書いて 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD を書いて 4 (足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER)、LOCALE_NOUSEROVERRIDE は同じ値。成功は最後のエラーを変えない (英語の画面の、英語の地域の表示の名前 LOCALE_SLOCALIZEDDISPLAYNAME は 0 にする)。種類 0x0001-0x007F と 0x1001-0x101F の値は CI の実機で測った表 (無い種類は 0 と ERROR_INVALID_FLAGS)。"
+unsupported = ["英語 (米国)・日本語 (日本)・既定でない地域", "測っていない種類", "数で返せない種類", "画面の言語で変わる名前 (日本語の設定)", "無い種類の、長さだけの問い合わせか数での問い合わせ", "最後のエラーを 0 にする名前の、長さだけの問い合わせ・足りない場所・数での問い合わせ", "書けない場所"]
+verified = ["nls.golden: en.ilanguage, en.ilanguage.w, en.oemcp, en.oemcp.w, en.ansicp, en.ansicp.w, en.maccp, en.maccp.w, en.iso639, en.iso639.w, en.iso3166, en.iso3166.w, en.englanguage, en.englanguage.w, en.engcountry, en.engcountry.w, en.abbrevlang, en.abbrevlang.w, ja.ilanguage, ja.ilanguage.w, ja.oemcp, ja.oemcp.w, ja.ansicp, ja.ansicp.w, ja.maccp, ja.maccp.w, ja.iso639, ja.iso639.w, ja.iso3166, ja.iso3166.w, ja.englanguage, ja.englanguage.w, ja.engcountry, ja.engcountry.w, ja.abbrevlang, ja.abbrevlang.w, user.ilanguage, user.ilanguage.w, user.oemcp, user.oemcp.w, user.ansicp, user.ansicp.w, user.maccp, user.maccp.w, user.iso639, user.iso639.w, user.iso3166, user.iso3166.w, user.englanguage, user.englanguage.w, user.engcountry, user.engcountry.w, user.abbrevlang, user.abbrevlang.w, system.ilanguage, system.ilanguage.w, system.oemcp, system.oemcp.w, system.ansicp, system.ansicp.w, system.maccp, system.maccp.w, system.iso639, system.iso639.w, system.iso3166, system.iso3166.w, system.englanguage, system.englanguage.w, system.engcountry, system.engcountry.w, system.abbrevlang, system.abbrevlang.w, short.ansicp, exact.ansicp, number.ansicp, number.ansicp.len0, number.short, number.ilanguage, nooverride.ansicp", "lcdump.golden: en.0x00000001, en.0x00000002, en.0x00000003, en.0x00000004, en.0x00000005, en.0x00000006, en.0x00000007, en.0x00000008, en.0x00000009, en.0x0000000a, en.0x0000000b, en.0x0000000c, en.0x0000000d, en.0x0000000e, en.0x0000000f, en.0x00000010, en.0x00000011, en.0x00000012, en.0x00000013, en.0x00000014, en.0x00000015, en.0x00000016, en.0x00000017, en.0x00000018, en.0x00000019, en.0x0000001a, en.0x0000001b, en.0x0000001c, en.0x0000001d, en.0x0000001e, en.0x0000001f, en.0x00000020, en.0x00000021, en.0x00000022, en.0x00000023, en.0x00000024, en.0x00000025, en.0x00000026, en.0x00000027, en.0x00000028, en.0x00000029, en.0x0000002a, en.0x0000002b, en.0x0000002c, en.0x0000002d, en.0x0000002e, en.0x0000002f, en.0x00000030, en.0x00000031, en.0x00000032, en.0x00000033, en.0x00000034, en.0x00000035, en.0x00000036, en.0x00000037, en.0x00000038, en.0x00000039, en.0x0000003a, en.0x0000003b, en.0x0000003c, en.0x0000003d, en.0x0000003e, en.0x0000003f, en.0x00000040, en.0x00000041, en.0x00000042, en.0x00000043, en.0x00000044, en.0x00000045, en.0x00000046, en.0x00000047, en.0x00000048, en.0x00000049, en.0x0000004a, en.0x0000004b, en.0x0000004c, en.0x0000004d, en.0x0000004e, en.0x0000004f, en.0x00000050, en.0x00000051, en.0x00000052, en.0x00000053, en.0x00000054, en.0x00000055, en.0x00000056, en.0x00000057, en.0x00000058, en.0x00000059, en.0x0000005a, en.0x0000005b, en.0x0000005c, en.0x0000005d, en.0x0000005e, en.0x0000005f, en.0x00000060, en.0x00000061, en.0x00000062, en.0x00000063, en.0x00000064, en.0x00000065, en.0x00000066, en.0x00000067, en.0x00000068, en.0x00000069, en.0x0000006a, en.0x0000006b, en.0x0000006c, en.0x0000006d, en.0x0000006e, en.0x0000006f, en.0x00000070, en.0x00000071, en.0x00000072, en.0x00000073, en.0x00000074, en.0x00000075, en.0x00000076, en.0x00000077, en.0x00000078, en.0x00000079, en.0x0000007a, en.0x0000007b, en.0x0000007c, en.0x0000007d, en.0x0000007e, en.0x0000007f, en.0x00001001, en.0x00001002, en.0x00001003, en.0x00001004, en.0x00001005, en.0x00001006, en.0x00001007, en.0x00001008, en.0x00001009, en.0x0000100a, en.0x0000100b, en.0x0000100c, en.0x0000100d, en.0x0000100e, en.0x0000100f, en.0x00001010, en.0x00001011, en.0x00001012, en.0x00001013, en.0x00001014, en.0x00001015, en.0x00001016, en.0x00001017, en.0x00001018, en.0x00001019, en.0x0000101a, en.0x0000101b, en.0x0000101c, en.0x0000101d, en.0x0000101e, en.0x0000101f, ja.0x00000001, ja.0x00000002, ja.0x00000003, ja.0x00000004, ja.0x00000005, ja.0x00000006, ja.0x00000007, ja.0x00000008, ja.0x00000009, ja.0x0000000a, ja.0x0000000b, ja.0x0000000c, ja.0x0000000d, ja.0x0000000e, ja.0x0000000f, ja.0x00000010, ja.0x00000011, ja.0x00000012, ja.0x00000013, ja.0x00000014, ja.0x00000015, ja.0x00000016, ja.0x00000017, ja.0x00000018, ja.0x00000019, ja.0x0000001a, ja.0x0000001b, ja.0x0000001c, ja.0x0000001d, ja.0x0000001e, ja.0x0000001f, ja.0x00000020, ja.0x00000021, ja.0x00000022, ja.0x00000023, ja.0x00000024, ja.0x00000025, ja.0x00000026, ja.0x00000027, ja.0x00000028, ja.0x00000029, ja.0x0000002a, ja.0x0000002b, ja.0x0000002c, ja.0x0000002d, ja.0x0000002e, ja.0x0000002f, ja.0x00000030, ja.0x00000031, ja.0x00000032, ja.0x00000033, ja.0x00000034, ja.0x00000035, ja.0x00000036, ja.0x00000037, ja.0x00000038, ja.0x00000039, ja.0x0000003a, ja.0x0000003b, ja.0x0000003c, ja.0x0000003d, ja.0x0000003e, ja.0x0000003f, ja.0x00000040, ja.0x00000041, ja.0x00000042, ja.0x00000043, ja.0x00000044, ja.0x00000045, ja.0x00000046, ja.0x00000047, ja.0x00000048, ja.0x00000049, ja.0x0000004a, ja.0x0000004b, ja.0x0000004c, ja.0x0000004d, ja.0x0000004e, ja.0x0000004f, ja.0x00000050, ja.0x00000051, ja.0x00000052, ja.0x00000053, ja.0x00000054, ja.0x00000055, ja.0x00000056, ja.0x00000057, ja.0x00000058, ja.0x00000059, ja.0x0000005a, ja.0x0000005b, ja.0x0000005c, ja.0x0000005d, ja.0x0000005e, ja.0x0000005f, ja.0x00000060, ja.0x00000061, ja.0x00000062, ja.0x00000063, ja.0x00000064, ja.0x00000065, ja.0x00000066, ja.0x00000067, ja.0x00000068, ja.0x00000069, ja.0x0000006a, ja.0x0000006b, ja.0x0000006c, ja.0x0000006d, ja.0x0000006e, ja.0x0000006f, ja.0x00000070, ja.0x00000071, ja.0x00000072, ja.0x00000073, ja.0x00000074, ja.0x00000075, ja.0x00000076, ja.0x00000077, ja.0x00000078, ja.0x00000079, ja.0x0000007a, ja.0x0000007b, ja.0x0000007c, ja.0x0000007d, ja.0x0000007e, ja.0x0000007f, ja.0x00001001, ja.0x00001002, ja.0x00001003, ja.0x00001004, ja.0x00001005, ja.0x00001006, ja.0x00001007, ja.0x00001008, ja.0x00001009, ja.0x0000100a, ja.0x0000100b, ja.0x0000100c, ja.0x0000100d, ja.0x0000100e, ja.0x0000100f, ja.0x00001010, ja.0x00001011, ja.0x00001012, ja.0x00001013, ja.0x00001014, ja.0x00001015, ja.0x00001016, ja.0x00001017, ja.0x00001018, ja.0x00001019, ja.0x0000101a, ja.0x0000101b, ja.0x0000101c, ja.0x0000101d, ja.0x0000101e, ja.0x0000101f"]
 
 [[api]]
 module = "kernel32"
@@ -2437,9 +2437,9 @@ verified = ["lstr.golden: cpy.ok, cpy.empty, cpy.null_to, cpy.null_from, cpy.bad
 module = "kernel32"
 name = "lstrcpynA"
 args = 3
-contract = "長さ (符号なし) が 2 以上の間、一バイト読んで 0 でなければ書く。長さが残れば 0 を書いて書き先を返す (長さ 0 は何もしない、長さ 1 は読み元を読まずに 0 だけ書く)。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
+contract = "一バイト読んでから、0 でなく長さ (符号なし) の残りが 2 以上なら書くことを繰り返し、残りが 0 でなければ 0 を書いて書き先を返す (長さ 0・1 でも読み元の先頭を読む)。読めない・書けないアドレスに着いたらそこまでを書いて NULL。最後のエラーは変えない。"
 unsupported = []
-verified = ["lstr.golden: cpyn.zero, cpyn.one, cpyn.short, cpyn.exact, cpyn.long, cpyn.negative, cpyn.null_to, cpyn.null_to_zero, cpyn.null_from, cpyn.null_from_one, cpyn.edge, cpyn.edge_fits"]
+verified = ["lstr.golden: cpyn.zero, cpyn.one, cpyn.short, cpyn.exact, cpyn.long, cpyn.negative, cpyn.null_to, cpyn.null_to_zero, cpyn.null_from, cpyn.null_from_one, cpyn.null_from_zero, cpyn.edge_from, cpyn.edge_from_short, cpyn.edge_from_fits, cpyn.edge, cpyn.edge_fits"]
 
 [[api]]
 module = "kernel32"
@@ -2448,3 +2448,27 @@ args = 1
 contract = "終わりの 0 を含めないバイトの数 (DBCS も一バイトずつ数える)。NULL や、終わりまでに読めないアドレスがあれば 0。最後のエラーは変えない。"
 unsupported = []
 verified = ["lstr.golden: len.ok, len.empty, len.null, len.bad, len.edge, len.dbcs"]
+
+[[api]]
+module = "kernel32"
+name = "GetThreadLocale"
+args = 0
+contract = "スレッドの地域 = 既定の地域 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["lcdump.golden: thread, thread.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetUserDefaultLCID"
+args = 0
+contract = "利用者の既定の地域 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["lcdump.golden: user, user.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemDefaultLangID"
+args = 0
+contract = "システムの既定の言語 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["lcdump.golden: system, system.error"]

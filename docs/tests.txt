@@ -321,6 +321,8 @@ sake::jump jump::any_working_host_matches_windows
 sake::jump jump::the_default_host_matches_windows
 sake::keyboard keyboard::any_working_host_matches_windows
 sake::keyboard keyboard::the_default_host_matches_windows
+sake::lcdump lcdump::any_working_host_matches_windows
+sake::lcdump lcdump::the_default_host_matches_windows
 sake::locale locale::any_working_host_matches_windows
 sake::locale locale::the_default_host_matches_windows
 sake::locks locks::any_working_host_matches_windows
@@ -474,6 +476,7 @@ sake::translated translated::the_input_scenario_translated_matches_windows
 sake::translated translated::the_joystick_scenario_translated_matches_windows
 sake::translated translated::the_jump_scenario_translated_matches_windows
 sake::translated translated::the_keyboard_scenario_translated_matches_windows
+sake::translated translated::the_lcdump_scenario_translated_matches_windows
 sake::translated translated::the_locale_scenario_translated_matches_windows
 sake::translated translated::the_locks_scenario_translated_matches_windows
 sake::translated translated::the_lstr_scenario_translated_matches_windows

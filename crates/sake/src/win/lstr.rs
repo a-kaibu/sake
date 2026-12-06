@@ -55,20 +55,22 @@ fn copy_all(mem: &mut Memory<'_>, to: u32, from: u32) -> Result<(), MemFault> {
 }
 
 /// 長さを限って、一バイトずつ読んでは書く (`count` は終わりの 0 を含めた上限、符号なしで数える)。
+/// 残りを確かめる前に読み元のバイトを読む (長さ 0・1 でも読み元の先頭を読む、guest/lstr.golden の
+/// cpyn.null_from_one)。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない・書けないアドレスに着いたら、そこまでを書いて fault
-/// - 後: `count` が 2 以上の間、0 でないバイトを写し、`count` が残れば 0 を書いた (`count` が 0 なら何もしない)
+/// - 後: 読んだバイトが 0 でなく残りが 2 以上の間それを写し、残りが 0 でなければ 0 を書いた
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 着いた所までは書いてある
-/// - 順序: 残りが 2 以上かを確かめてから一バイト読み、0 でなければ書く
+/// - 順序: 一バイト読んでから、0 か残りが 1 以下かを確かめ、そうでなければ書く
 fn copy_counted(mem: &mut Memory<'_>, to: u32, from: u32, count: u32) -> Result<(), MemFault> {
     let mut left = count;
     let mut offset = 0u32;
-    while left > 1 {
+    loop {
         let byte = byte_at(mem, from.wrapping_add(offset))?;
-        if byte == 0 {
+        if byte == 0 || left <= 1 {
             break;
         }
         mem.write(Va::new(to.wrapping_add(offset)), &[byte])?;
@@ -113,7 +115,7 @@ fn lstrcpy_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from]: [u32; 2]) 
 /// # 契約
 /// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
-/// - 後: `count` (符号なし) が 2 以上の間 0 でないバイトを写し、残れば 0 を書いて `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::lstr lstr::the_default_host_matches_windows)
+/// - 後: 読み元のバイトを読んでは、0 でなく残り (`count`、符号なし) が 2 以上の間写し、残りが 0 でなければ 0 を書いて `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::lstr lstr::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写す途中で止まる
 fn lstrcpyn_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from, count]: [u32; 3]) -> Result<Reply, End> {
