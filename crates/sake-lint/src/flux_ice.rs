@@ -13,6 +13,8 @@
 //! - 表の借り (`TABLE.get(i)`) への match の、条件付きの腕で中身を写す (`Some(m) if m.first <= x => *m,`):
 //!   flux-refineck の type_env.rs が「unexpected types」で止まった (GetSystemMetrics、frame.rs)。
 //!   `let Some(m) = TABLE.get(i).copied() else { .. }` で写してから比べる。
+//! - 借りたスライスを配列の形で分ける (`let [a, b, c, d] = *table.words else { .. }`): flux-refineck の
+//!   type_env.rs が「unexpected type with free vars」で止まった (作業の領域の 4 語、spi.rs)。`get(i)` で読む。
 //! - 組の形の引数の閉包の filter の後に、組の参照の形の閉包の map を続ける
 //!   (`.filter(|(holds, _)| *holds).map(|&(_, error)| error)`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (測った誤りの一つを選ぶ、ctype.rs)。for 文で書く。
@@ -48,6 +50,16 @@ fn reassigned_match(line: &str) -> bool {
     !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_') && rest.ends_with("? {")
 }
 
+/// 借りたスライスを配列の形で分ける行 (`    let [a, b] = *x.words else {`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 字下げの後に「let [」で始まり、「] = *」を含み「else {」で終わる行か
+fn sliced_array(line: &str) -> bool {
+    let body = line.trim_start();
+    body.starts_with("let [") && body.contains("] = *") && body.ends_with("else {")
+}
+
 /// 製品のクレートに、Flux が止まる書き方が無い。
 pub fn flux_ice(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
@@ -62,6 +74,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             }
             if guarded_copy(line) {
                 report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
+            }
+            if sliced_array(line) {
+                report.add(path, at.saturating_add(1), "借りたスライスを配列の形で分けると Flux が ICE で止まる (get(i) で読む)");
             }
             if line.contains(".filter(|(") && line.contains(".map(|&(") {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
@@ -104,13 +119,18 @@ fn filter_then_map(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 作業の領域の 4 語を配列の形で分ける。
+fn sliced(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 5] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map];
+pub(crate) const BREAKS: [fn(&mut Repo); 6] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, sliced];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、借りたスライスを配列の形で分ける) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

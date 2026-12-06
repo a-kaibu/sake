@@ -50,11 +50,12 @@ const WORK_AREA: u32 = 0x30;
 /// - 拒む: 表に SPI_GETWORKAREA の 4 語が無ければ `None`
 /// - 後: 表の SPI_GETWORKAREA の 4 語の RECT @test(the_monitors_scenario_translated_matches_windows)
 pub(crate) fn work_area() -> Option<super::Rect> {
-    let simple = SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?;
-    let [left, top, right, bottom] = *simple.words else {
+    let words = SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words;
+    if words.len() != 4 {
         return None;
-    };
-    Some(super::Rect { left: left.cast_signed(), top: top.cast_signed(), right: right.cast_signed(), bottom: bottom.cast_signed() })
+    }
+    let word = |at: usize| words.get(at).map(|word| word.cast_signed());
+    Some(super::Rect { left: word(0)?, top: word(1)?, right: word(2)?, bottom: word(3)? })
 }
 /// SPI_GETNONCLIENTMETRICS。
 const NONCLIENT: u32 = 0x29;

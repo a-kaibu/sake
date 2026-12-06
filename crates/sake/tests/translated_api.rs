@@ -342,4 +342,10 @@ mod translated_api {
     fn the_monitors_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::MONITORS, sake_testkit::MONITORS_EXIT, sake_testkit::MONITORS_GOLDEN, CodePage::Western);
     }
+
+    /// 論理フォント (1252 の設定)
+    #[test]
+    fn the_fonts_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::FONTS, sake_testkit::FONTS_EXIT, sake_testkit::FONTS_GOLDEN, CodePage::Western);
+    }
 }

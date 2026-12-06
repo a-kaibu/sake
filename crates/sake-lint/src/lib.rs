@@ -52,6 +52,7 @@ mod measured_indices;
 mod unwind_record;
 mod atom_refs;
 mod shared_cursors;
+mod logical_fonts;
 mod query_scan;
 mod caught_faults;
 mod nls_table;

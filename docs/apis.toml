@@ -767,21 +767,21 @@ verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stoc
 module = "gdi32"
 name = "DeleteObject"
 args = 1
-contract = "ビットマップ (画素のメモリも外す)・ブラシ・論理パレット・ペンを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE・BLACK_PEN を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。DC に選んであるペンは TRUE を返すがペンのまま残り (GetObjectType は 1、選ぶのをやめた後も)、もう一度消すと FALSE。"
+contract = "ビットマップ (画素のメモリも外す)・ブラシ・論理パレット・ペン・作ったフォントを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE・BLACK_PEN を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。DC に選んであるペンは TRUE を返すがペンのまま残り (GetObjectType は 1、選ぶのをやめた後も)、もう一度消すと FALSE。"
 unsupported = [
     "DC のハンドル",
     "DC に選んであるビットマップ",
     "DC に選んであるブラシ",
     "DC に選んであるパレット",
-    "標準でないフォントと色空間",
+    "標準でない色空間",
 ]
-verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after"]
+verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after", "fonts.golden: delete, delete.again"]
 
 [[api]]
 module = "gdi32"
 name = "GetObjectA"
 args = 3
-contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 28 から 124 で LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、NULL は 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションと CreateCompatibleBitmap の装置のビットマップは大きさ 24 で BITMAP を書いて 24 (装置のビットマップは 32 ビット、行の幅は幅の 4 倍、bmBits は NULL。DIB は高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。"
+contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 60 と 92 なら名前の前の 28 バイトと名前を NUL まで書いて 60、他の 27 から 124 の大きさは LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、大きさ 0 は何も書かずに 0、NULL は大きさ 0 と 60 で 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションと CreateCompatibleBitmap の装置のビットマップは大きさ 24 で BITMAP を書いて 24 (装置のビットマップは 32 ビット、行の幅は幅の 4 倍、bmBits は NULL。DIB は高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = [
     "DC か GDI のオブジェクトでない値",
     "選んだまま消したペン",
@@ -790,12 +790,12 @@ unsupported = [
     "BITMAP 以外の大きさ (DIBSECTION など)",
     "パレットに 124 より大きい大きさ",
     "パレットの出力先が NULL で 0 と 2 でない大きさ",
-    "フォントの出力先が NULL で 0 でない大きさ",
-    "フォントに 28 より小さいか 124 より大きい大きさ",
+    "フォントの出力先が NULL で 0 と 60 でない大きさ",
+    "フォントに 1 から 26 か 124 より大きい大きさ",
     "ブラシに 8 より小さい大きさ",
     "書けない出力先",
 ]
-verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61"]
+verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61", "fonts.golden: size.null, size.null0, size.0, size.27, size.28, size.29, size.59, size.61, size.92, size.124"]
 
 [[api]]
 module = "gdi32"
@@ -2852,3 +2852,11 @@ args = 2
 contract = "窓の矩形 (隠れていても) が画面と重なれば画面、他は旗 0 で NULL、1・2 で画面。NULL の窓は旗 0 で NULL、1・2 で画面。無い窓 (壊した窓も) は ERROR_INVALID_WINDOW_HANDLE で NULL。旗 3 は (無い窓でも) ERROR_INVALID_FLAGS で NULL。他の最後のエラーは変えない。"
 unsupported = []
 verified = ["monitors.golden: window.inside.0, window.outside.0, window.outside.1, window.outside.2, window.across.0, window.null.0, window.null.1, window.null.2, window.fake.0, window.fake.2, window.inside.3, window.null.3, window.destroyed.2, window.fake.3"]
+
+[[api]]
+module = "gdi32"
+name = "CreateFontIndirectA"
+args = 1
+contract = "LOGFONTA の名前の前の 28 バイトを値を確かめずにそのまま覚え、名前は最初の NUL まで多くても 31 バイトを覚えた新しいフォントのハンドルを返す (同じ LOGFONTA からも別のハンドル。GetObjectType は OBJ_FONT)。NULL は最後のエラーを変えずに NULL。読めなければ access violation。"
+unsupported = []
+verified = ["fonts.golden: krkr, krkr.again, height.0, height.16.width.7, width.negative, escapement, weight.0, weight.1000, weight.1001, weight.negative, flags, charset.0, charset.128, charset.255, precision.ff, face.empty, face.after_nul, face.31, face.32, null"]

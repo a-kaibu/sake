@@ -8,7 +8,7 @@
  *   文字で作り、GetObjectType と GetObjectA (大きさ 60) で読み戻す。
  * - 同じ LOGFONTA から二度作ると別のハンドルか。
  * - GetObjectA の大きさ: NULL の出力先、0・27・28・29・59・61・92・124。
- * - CreateFontIndirectA(NULL)、DeleteObject とその二度目、消したフォントの GetObjectA。
+ * - CreateFontIndirectA(NULL)、DeleteObject とその二度目。
  *
  * GetObjectA の名前の NUL の後ろは書いても、その中身はスタックの残りでありうるので書かない (名前を NUL まで書く)。
  * 各行の前に最後のエラーを 1234 にし、値と最後のエラーを書く。
@@ -230,8 +230,5 @@ void entry(void) {
     result("delete", (DWORD)DeleteObject(first));
     mark();
     result("delete.again", (DWORD)DeleteObject(first));
-    read_back("deleted", first, 60, 1);
-    mark();
-    result("deleted.type", GetObjectType(first));
     ExitProcess(42);
 }

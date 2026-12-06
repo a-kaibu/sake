@@ -343,6 +343,8 @@ sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
 sake::folders folders::any_working_host_matches_windows
 sake::folders folders::the_default_host_matches_windows
+sake::fonts fonts::any_working_host_matches_windows
+sake::fonts fonts::the_default_host_matches_windows
 sake::frame frame::any_working_host_matches_windows
 sake::frame frame::the_default_host_matches_windows
 sake::gate a_built_program_calls_functions_in_order
@@ -622,6 +624,7 @@ sake::translated_api translated_api::the_devcaps_scenario_translated_matches_win
 sake::translated_api translated_api::the_dynamic_scenario_translated_matches_windows
 sake::translated_api translated_api::the_envw_scenario_translated_matches_windows
 sake::translated_api translated_api::the_folders_scenario_translated_matches_windows
+sake::translated_api translated_api::the_fonts_scenario_translated_matches_windows
 sake::translated_api translated_api::the_frame_scenario_translated_matches_windows
 sake::translated_api translated_api::the_globalmem_scenario_translated_matches_windows
 sake::translated_api translated_api::the_heap_scenario_translated_matches_windows

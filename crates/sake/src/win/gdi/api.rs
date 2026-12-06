@@ -236,8 +236,8 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシかパレット、標準でないフォントと色空間なら `End`
-/// - 後: 標準のオブジェクトなら消さずに TRUE、無いハンドルと選んだまま消したペンなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows)
+/// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシかパレット、標準でない色空間なら `End`
+/// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消して TRUE (DC に選べないので選んだままのものは無い)、無いハンドルと選んだまま消したペンなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows)
 /// - 変える: env, win.gdi, win.allocations
 /// - 失敗: 変えうる env, win.gdi, win.allocations — オブジェクトを消した後でメモリの解放が止まる
 /// - 順序: オブジェクトを消してからメモリを解放する
@@ -255,8 +255,8 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
         Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, "DC に選んであるビットマップ")),
         Some(Object::Brush(_)) => win.gdi.brush_in_use(object).then(|| unsupported(API, "DC に選んであるブラシ")),
         Some(Object::Palette(_)) => win.gdi.palette_in_use(object).then(|| unsupported(API, "DC に選んであるパレット")),
-        Some(Object::Pen(_, Life::Live)) => None,
-        Some(Object::Font(_) | Object::ColorSpace) => Some(unsupported(API, "標準でないフォントと色空間")),
+        Some(Object::Pen(_, Life::Live) | Object::Font(_)) => None,
+        Some(Object::ColorSpace) => Some(unsupported(API, "標準でない色空間")),
     };
     if let Some(end) = refusal {
         return Err(end);
