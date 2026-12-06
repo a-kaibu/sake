@@ -1,0 +1,61 @@
+/*
+ * Windows のディレクトリの縦断シナリオ (kernel32 の GetWindowsDirectoryA)。NScripter は起動で
+ * GetWindowsDirectoryA(入れ物, MAX_PATH) に "\temp\" を足して一時のディレクトリを作る。
+ *
+ * - 足りる入れ物: 返す長さ、書いた名前 (CI の Windows 実機は C:\Windows)、終わりの区切りの有無、最後のエラー。
+ * - 大きさ 0 と NULL、名前の長さちょうど (終わりの 0 が入らない)、1、名前の長さ + 1 の入れ物。
+ *
+ * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ */
+#include "out.h"
+
+IMPORT DWORD WINAPI GetWindowsDirectoryA(char *buffer, DWORD size);
+
+#define MARK 1234u
+#define BIG 300u
+
+static void result(const char *name, DWORD value) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex(value);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+}
+
+void entry(void) {
+    char full[BIG];
+    char small[BIG];
+    DWORD n;
+    DWORD len;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("windir: start\r\n");
+
+    SetLastError(MARK);
+    len = GetWindowsDirectoryA(full, BIG);
+    result("full", len);
+    line("full.length_matches", len == length(full));
+    put("full.text=");
+    put(full);
+    put("\r\n");
+    SetLastError(MARK);
+    result("query", GetWindowsDirectoryA(NULL, 0));
+    small[0] = 'Z';
+    SetLastError(MARK);
+    n = GetWindowsDirectoryA(small, len);
+    result("short", n);
+    line("short.untouched", small[0] == 'Z');
+    SetLastError(MARK);
+    n = GetWindowsDirectoryA(small, 1);
+    result("one", n);
+    line("one.untouched", small[0] == 'Z');
+    SetLastError(MARK);
+    n = GetWindowsDirectoryA(small, len + 1);
+    result("exact", n);
+    put("exact.text=");
+    put(small);
+    put("\r\n");
+    put("windir: exit\r\n");
+    ExitProcess(42);
+}

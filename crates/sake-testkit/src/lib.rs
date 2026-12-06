@@ -898,3 +898,9 @@ pub const SPIKRKR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/spikrkr.exe
 pub const SPIKRKR_GOLDEN: &[u8] = include_bytes!("../../../guest/spikrkr.golden");
 /// `guest/spikrkr.c` の終了コード。
 pub const SPIKRKR_EXIT: u32 = 42;
+/// Windows のディレクトリ (GetWindowsDirectoryA) を確かめるゲスト (`guest/windir.c`)。
+pub const WINDIR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/windir.exe"));
+/// `guest/windir.c` を Windows 実機で動かしたときの標準出力。
+pub const WINDIR_GOLDEN: &[u8] = include_bytes!("../../../guest/windir.golden");
+/// `guest/windir.c` の終了コード。
+pub const WINDIR_EXIT: u32 = 42;

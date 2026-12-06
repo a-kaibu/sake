@@ -666,6 +666,7 @@ sake::translated_api translated_api::the_track_scenario_translated_matches_windo
 sake::translated_api translated_api::the_version_scenario_translated_matches_windows
 sake::translated_api translated_api::the_vquery_scenario_translated_matches_windows
 sake::translated_api translated_api::the_wavetext_scenario_translated_matches_windows
+sake::translated_api translated_api::the_windir_scenario_translated_matches_windows
 sake::user_values user_values::atoms_and_handles_are_fresh_until_they_run_out
 sake::user_values user_values::class_names_compare_in_ascii_upper_case
 sake::user_values user_values::messages_round_trip_their_bytes
@@ -680,6 +681,8 @@ sake::vquery vquery::any_working_host_matches_windows
 sake::vquery vquery::the_default_host_matches_windows
 sake::wavetext wavetext::any_working_host_matches_windows
 sake::wavetext wavetext::the_default_host_matches_windows
+sake::windir windir::any_working_host_matches_windows
+sake::windir windir::the_default_host_matches_windows
 sake::window window::any_speed_gives_the_windows_output
 sake::window window::the_default_host_matches_windows
 sake::window window::the_same_inputs_give_the_same_run

@@ -181,6 +181,12 @@ mod translated_api {
         matches_golden(sake_testkit::PROCID, sake_testkit::PROCID_EXIT, sake_testkit::PROCID_GOLDEN, CodePage::Western);
     }
 
+    /// Windows のディレクトリ (1252 の設定)
+    #[test]
+    fn the_windir_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::WINDIR, sake_testkit::WINDIR_EXIT, sake_testkit::WINDIR_GOLDEN, CodePage::Western);
+    }
+
     /// 現在のディレクトリ (1252 の設定)
     #[test]
     fn the_curdir_scenario_translated_matches_windows() {
