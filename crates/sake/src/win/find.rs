@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::{INVALID_HANDLE_VALUE, WinError};
-use super::folders::read_name;
+use super::folders::{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, read_name};
 use super::path::{PathError, encode_text, matches, ntfs_order, search};
 use super::{Env, Reply, Windows};
 use crate::end::End;
@@ -34,10 +34,6 @@ pub static APIS: [Api; 3] = [
     api!("kernel32", "FindClose", find_close, 1),
 ];
 
-/// FILE_ATTRIBUTE_DIRECTORY。
-const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
-/// FILE_ATTRIBUTE_ARCHIVE。
-const FILE_ATTRIBUTE_ARCHIVE: u32 = 0x20;
 /// WIN32_FIND_DATAA の cFileName の長さ (終わりの 0 を含む)。
 const NAME_LEN: usize = 260;
 /// WIN32_FIND_DATAA の cAlternateFileName の長さ。

@@ -59,10 +59,16 @@ pub(super) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
 }
 
 /// ディレクトリの属性。
-const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+pub(super) const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 /// ファイルの属性。sake の記憶域は属性を持たないので、どのファイルも Windows で新しく作ったファイルと同じ
 /// 属性 (アーカイブ) にする。
-const FILE_ATTRIBUTE_ARCHIVE: u32 = 0x20;
+pub(super) const FILE_ATTRIBUTE_ARCHIVE: u32 = 0x20;
+/// 根 (C:\) の属性: 隠し・システム・ディレクトリ (guest/widefiles.golden の attr.root・attr.root_a)。
+const ROOT_ATTRIBUTES: u32 = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY;
+/// FILE_ATTRIBUTE_HIDDEN。
+const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+/// FILE_ATTRIBUTE_SYSTEM。
+const FILE_ATTRIBUTE_SYSTEM: u32 = 0x4;
 /// 属性を得られなかった。
 const INVALID_FILE_ATTRIBUTES: u32 = 0xFFFF_FFFF;
 
@@ -299,8 +305,8 @@ fn get_file_attributes_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: `read_path_in` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラー @test(the_japanese_host_matches_japanese_windows) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 拒む: `read_path_in` の拒むもの、無い・途中が無い以外の記憶域の失敗なら `End`
+/// - 後: 根は隠し・システム・ディレクトリ、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラー @test(the_japanese_host_matches_japanese_windows) @test(sake::widefiles widefiles::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn file_attributes(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
@@ -310,7 +316,7 @@ fn file_attributes(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static s
         Named::Raise(reply) => return Ok(reply),
     };
     if path.parts().is_empty() {
-        return Err(unsupported(api, "根の属性"));
+        return Ok(Reply::Return(ROOT_ATTRIBUTES));
     }
     match env.host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => {

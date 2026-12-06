@@ -2,9 +2,11 @@
  * FILETIME と DOS の日時の縦断シナリオ (kernel32 の FileTimeToDosDateTime・DosDateTimeToFileTime)。吉里吉里2 は
  * 起動でファイルの時刻を DOS の日時にする。
  *
- * - FileTimeToDosDateTime: 1980-01-01 00:00:00 (下限)、その 1 秒前、奇数の秒 (2 秒の粒度)、端数のある時刻、
- *   2026 年の時刻、2107-12-31 23:59:59 (上限)、その 2 秒後、0。答え、日付と時刻の出力、最後のエラー。
- * - DosDateTimeToFileTime: 上の日時の戻し、月 0・13・日 0・32・時 24・分 60・秒 30 (= 60 秒) の不正な値。
+ * - FileTimeToDosDateTime: 1980-01-01 00:00:00 (下限)、その 1 秒前と 2 秒前、1 刻み・0.5 秒・4.5 秒・奇数の秒
+ *   (2 秒の粒度への丸め)、端数のある時刻、2025 年の時刻、2107-12-31 23:59:58 (上限)、23:59:59、2108 年、
+ *   ずっと先、0。答え、日付と時刻の出力、最後のエラー。
+ * - DosDateTimeToFileTime: 上の日時の戻し、月 0・13・日 0・2 月 30 日・閏年と平年 (2001、2100) の 2 月 29 日・
+ *   4 月 31 日・時 24・分 60・秒 30 (= 60 秒) の不正な値。
  *
  * 各行の前に最後のエラーを 1234 にし、出力は 0xEEEE で埋める。同じ実行ファイルを Windows 実機と sake で動かし、
  * 標準出力と終了コードを比べる。
@@ -73,11 +75,17 @@ void entry(void) {
     put("dostime: start\r\n");
     to_dos("to.epoch", DOS_EPOCH);
     to_dos("to.before", DOS_EPOCH - SECOND);
+    to_dos("to.before2", DOS_EPOCH - 2 * SECOND);
+    to_dos("to.tick", DOS_EPOCH + 1);
+    to_dos("to.half", DOS_EPOCH + SECOND / 2);
+    to_dos("to.four_half", DOS_EPOCH + 4 * SECOND + SECOND / 2);
     to_dos("to.odd", DOS_EPOCH + 3 * SECOND);
     to_dos("to.fraction", DOS_EPOCH + 5 * SECOND + 9999999ull);
     to_dos("to.now", 134095000000000000ull);
-    to_dos("to.last", 222527807990000000ull);
-    to_dos("to.after", 222527808010000000ull);
+    to_dos("to.last", 159992927980000000ull);
+    to_dos("to.last_odd", 159992927990000000ull);
+    to_dos("to.after", 159992928000000000ull);
+    to_dos("to.far", 222527807990000000ull);
     to_dos("to.zero", 0);
     from_dos("from.epoch", dos_date(1980, 1, 1), 0);
     from_dos("from.odd", dos_date(1980, 1, 1), dos_time(0, 0, 1));
@@ -87,6 +95,10 @@ void entry(void) {
     from_dos("from.month13", dos_date(2000, 13, 1), 0);
     from_dos("from.day0", dos_date(2000, 1, 0), 0);
     from_dos("from.feb30", dos_date(2001, 2, 30), 0);
+    from_dos("from.feb29", dos_date(2000, 2, 29), 0);
+    from_dos("from.feb29_2001", dos_date(2001, 2, 29), 0);
+    from_dos("from.feb29_2100", dos_date(2100, 2, 29), 0);
+    from_dos("from.apr31", dos_date(2001, 4, 31), 0);
     from_dos("from.hour24", dos_date(2000, 1, 1), dos_time(24, 0, 0));
     from_dos("from.minute60", dos_date(2000, 1, 1), dos_time(0, 60, 0));
     from_dos("from.second30", dos_date(2000, 1, 1), dos_time(0, 0, 30));

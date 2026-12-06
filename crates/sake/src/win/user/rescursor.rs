@@ -161,8 +161,8 @@ fn dword(bytes: &[u8], at: usize) -> u32 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: カーソルの組でない見出し、一つでない像の数、測った大きさでない像なら `End`
-/// - 後: 像の番号 @test(the_rescursor_scenario_translated_matches_windows)
+/// - 拒む: カーソルの組でない見出し、一つでない像の数なら `End`
+/// - 後: 項目に書いた大きさに関わらず、像の番号 @test(the_rescursor_scenario_translated_matches_windows)
 fn image_id(group: &[u8]) -> Result<u16, End> {
     const API: &str = "LoadCursorA";
     if group.len() < GROUP_HEADER.saturating_add(GROUP_ENTRY) || word(group, 0) != 0 || word(group, 2) != 2 {
@@ -171,11 +171,8 @@ fn image_id(group: &[u8]) -> Result<u16, End> {
     if word(group, 4) != 1 {
         return Err(unsupported(API, "一つでない像のカーソルの組"));
     }
-    let entry = GROUP_HEADER;
-    if u32::from(word(group, entry)) != MEASURED_SIDE || u32::from(word(group, entry.saturating_add(2))) != MEASURED_SIDE.saturating_mul(2) {
-        return Err(unsupported(API, "測っていない大きさの資源のカーソル"));
-    }
-    Ok(word(group, entry.saturating_add(12)))
+    // 一つだけの項目は、書いた大きさ・面・色に関わらずその像を使う (guest/rescursor.golden の krkr.form・wide.form)。
+    Ok(word(group, GROUP_HEADER.saturating_add(12)))
 }
 
 /// RT_CURSOR の内容 (熱点と白黒の DIB) からカーソルの形を作る。

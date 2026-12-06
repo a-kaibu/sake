@@ -17,6 +17,7 @@ pub mod callback;
 pub mod codepage;
 mod calls;
 mod clock;
+mod dostime;
 mod close;
 pub mod com;
 mod console;

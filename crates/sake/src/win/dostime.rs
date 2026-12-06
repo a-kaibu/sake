@@ -1,0 +1,133 @@
+//! FILETIME と DOS の日時 (FAT の 16 ビットの日付と時刻) の変換 (kernel32 の `FileTimeToDosDateTime`・
+//! `DosDateTimeToFileTime`)。
+//!
+//! DOS の日付は (年 - 1980) << 9 | 月 << 5 | 日、時刻は 時 << 11 | 分 << 5 | 秒 / 2。地方時と UTC の変換はしない
+//! (どちらも渡された値をそのまま暦にする)。FILETIME から DOS へは次の 2 秒の境目へ切り上げてから変える
+//! (guest/dostime.golden の to.odd・to.fraction・to.before)。
+
+use super::api::{Api, At, FALSE, TRUE, api, read_bytes, write_guest};
+use super::clock::{DAY_SECONDS, SECOND, civil, month_length};
+use super::error::WinError;
+use super::{Env, Reply, Windows};
+use crate::end::End;
+
+/// DOS の日時の関数。
+pub static APIS: [Api; 2] = [
+    api!("kernel32", "FileTimeToDosDateTime", file_time_to_dos_date_time, 3),
+    api!("kernel32", "DosDateTimeToFileTime", dos_date_time_to_file_time, 3),
+];
+
+/// DOS の日付の最初の年。
+const FIRST_YEAR: u64 = 1980;
+/// DOS の日付の最後の年 (年の欄は 7 ビット)。
+const LAST_YEAR: u64 = 2107;
+/// DOS の時刻の粒度 (2 秒) の FILETIME の刻み。
+const STEP: u64 = SECOND * 2;
+
+/// FILETIME を DOS の日付と時刻にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
+/// - 後: 次の 2 秒の境目へ切り上げた時刻が 1980 年から 2107 年なら日付と時刻を書いて TRUE (最後のエラーは変えない)、外なら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::dostime dostime::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 書く途中で止まる
+fn file_time_to_dos_date_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input, date, time]: [u32; 3]) -> Result<Reply, End> {
+    let ticks = match read_bytes::<8>(win, env, at, input)? {
+        Ok(bytes) => u64::from_le_bytes(bytes),
+        Err(reply) => return Ok(reply),
+    };
+    let Some((dos_date, dos_time)) = to_dos(ticks) else {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    };
+    if let Err(reply) = write_guest(win, env, at, date, &dos_date.to_le_bytes())? {
+        return Ok(reply);
+    }
+    Ok(write_guest(win, env, at, time, &dos_time.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// FILETIME の DOS の日付と時刻。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 切り上げた時刻が 1980 年から 2107 年の外なら None
+/// - 後: 次の 2 秒の境目へ切り上げた時刻の (日付、時刻) @test(sake::dostime dostime::the_default_host_matches_windows)
+fn to_dos(ticks: u64) -> Option<(u16, u16)> {
+    let steps = ticks.div_ceil(STEP);
+    let seconds = steps.checked_mul(2)?;
+    let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);
+    let (year, month, day) = civil(days);
+    if !(FIRST_YEAR..=LAST_YEAR).contains(&year) {
+        return None;
+    }
+    let date = (year.saturating_sub(FIRST_YEAR) << 9) | (month << 5) | day;
+    let time = ((of_day / 3600) << 11) | ((of_day / 60 % 60) << 5) | (of_day % 60 / 2);
+    Some((u16::try_from(date).ok()?, u16::try_from(time).ok()?))
+}
+
+/// DOS の日付と時刻を FILETIME にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
+/// - 後: 月・日 (その月の長さまで)・時・分・秒が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)、誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::dostime dostime::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 書く途中で止まる
+fn dos_date_time_to_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [date, time, out]: [u32; 3]) -> Result<Reply, End> {
+    let Some(ticks) = from_dos(date & 0xFFFF, time & 0xFFFF) else {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    };
+    Ok(write_guest(win, env, at, out, &ticks.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// DOS の日付と時刻の FILETIME。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 月・日・時・分・秒のどれかが誤りなら None
+/// - 後: 1601 年からの 100 ナノ秒 @test(sake::dostime dostime::the_default_host_matches_windows)
+fn from_dos(date: u32, time: u32) -> Option<u64> {
+    let year = FIRST_YEAR.saturating_add(u64::from(date >> 9));
+    let (month, day) = (u64::from((date >> 5) & 0xF), u64::from(date & 0x1F));
+    let (hour, minute, second) = (u64::from(time >> 11), u64::from((time >> 5) & 0x3F), u64::from(time & 0x1F).saturating_mul(2));
+    if day == 0 || day > month_length(year, month) || hour >= 24 || minute >= 60 || second >= 60 {
+        return None;
+    }
+    let days = days_before(year, month).saturating_add(day.saturating_sub(1));
+    let seconds = days.saturating_mul(DAY_SECONDS).saturating_add(hour.saturating_mul(3600)).saturating_add(minute.saturating_mul(60)).saturating_add(second);
+    Some(seconds.saturating_mul(SECOND))
+}
+
+/// 1601 年 1 月 1 日から、年 `year` の月 `month` の 1 日までの日の数。
+///
+/// # 契約
+/// - 前: `year` >= 1601
+/// - 後: 日の数 @test(sake::dostime dostime::the_default_host_matches_windows)
+fn days_before(year: u64, month: u64) -> u64 {
+    let years = year.saturating_sub(1601);
+    let mut days = years.saturating_mul(365).saturating_add(years / 4).saturating_sub(years / 100).saturating_add(years / 400);
+    let mut earlier = 1u64;
+    while earlier < month {
+        days = days.saturating_add(month_length(year, earlier));
+        earlier = earlier.saturating_add(1);
+    }
+    days
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::clock::leap;
+    use super::{from_dos, to_dos};
+
+    /// DOS へ変えて戻すと、2 秒の境目へ切り上げた時刻になる (1980 年から 2107 年の全ての年の 3 月 1 日)。
+    #[test]
+    fn the_round_trip_lands_on_the_next_even_second() {
+        for year in 1980u32..=2107 {
+            let offset = year.saturating_sub(1980) << 9;
+            let date = offset | (3 << 5) | 1;
+            let ticks = from_dos(date, 0).unwrap_or_default();
+            assert_eq!(to_dos(ticks.saturating_add(1)), Some((u16::try_from(date).unwrap_or_default(), 1)), "{year}");
+            assert_eq!(leap(u64::from(year)), from_dos(offset | (2 << 5) | 29, 0).is_some(), "{year}");
+        }
+    }
+}

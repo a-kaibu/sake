@@ -114,13 +114,12 @@ verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.
 module = "kernel32"
 name = "GetFileAttributesA"
 args = 1
-contract = "ディレクトリは FILE_ATTRIBUTE_DIRECTORY (0x10)、ファイルは FILE_ATTRIBUTE_ARCHIVE (0x20、sake の記憶域は属性を持たず、どのファイルも Windows で新しく作ったファイルと同じ) を返し、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前は CreateFileA と同じ (終わりの先頭のバイトだけの名前は空の名前で ERROR_PATH_NOT_FOUND)。"
+contract = "根 (C:\\) は隠し・システム・ディレクトリ (0x16)、ディレクトリは FILE_ATTRIBUTE_DIRECTORY (0x10)、ファイルは FILE_ATTRIBUTE_ARCHIVE (0x20、sake の記憶域は属性を持たず、どのファイルも Windows で新しく作ったファイルと同じ) を返し、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前は CreateFileA と同じ (終わりの先頭のバイトだけの名前は空の名前で ERROR_PATH_NOT_FOUND)。"
 unsupported = [
     "NULL の名前",
     "MAX_PATH を超える名前",
-    "根の属性",
 ]
-verified = ["sjispath.ja-golden: attr.soft, attr.soft_lead, attr.soft_table, attr.soft_table_lead, attr.small_a, attr.lone_lead, attr.bad_pair_other, attr.bad_pair_replaced, attr.low_trail_kept, attr.soft.gone"]
+verified = ["widefiles.golden: attr.root_a", "sjispath.ja-golden: attr.soft, attr.soft_lead, attr.soft_table, attr.soft_table_lead, attr.small_a, attr.lone_lead, attr.bad_pair_other, attr.bad_pair_replaced, attr.low_trail_kept, attr.soft.gone"]
 
 [[api]]
 module = "kernel32"
@@ -2442,9 +2441,9 @@ verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, ic
 module = "user32"
 name = "LoadCursorA"
 args = 2
-contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でないか # で始まる資源の名前", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "測っていない大きさの資源のカーソル", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル", "資源のディレクトリの無いモジュール", "256 バイトを超える名前"]
-verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy"]
+contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う)最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
+unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でないか # で始まる資源の名前", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル", "資源のディレクトリの無いモジュール", "256 バイトを超える名前"]
+verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form"]
 
 [[api]]
 module = "user32"
@@ -3275,8 +3274,8 @@ module = "kernel32"
 name = "GetFileAttributesW"
 args = 1
 contract = "GetFileAttributesA と同じ (名前は UTF-16): ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES。"
-unsupported = ["NULL の名前", "MAX_PATH を超える名前", "対にならないサロゲート", "UNC とデバイスの名前空間", "C: 以外のドライブ", "名前の中のコロン (ストリーム)", "点または空白で終わる名前", "DOS のデバイスの名前", "根の属性"]
-verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.missing, attr.missing_dir, attr.empty, attr.invalid"]
+unsupported = ["NULL の名前", "MAX_PATH を超える名前", "対にならないサロゲート", "UNC とデバイスの名前空間", "C: 以外のドライブ", "名前の中のコロン (ストリーム)", "点または空白で終わる名前", "DOS のデバイスの名前"]
+verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.missing, attr.missing_dir, attr.empty, attr.invalid, attr.root"]
 
 [[api]]
 module = "kernel32"
@@ -3301,3 +3300,19 @@ args = 2
 contract = "ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、でたらめな値、NULL) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0。"
 unsupported = ["書けないプロセスの番号の出力"]
 verified = ["wndthread.golden: own, own.null_process, other, gone, bogus, null"]
+
+[[api]]
+module = "kernel32"
+name = "FileTimeToDosDateTime"
+args = 3
+contract = "FILETIME を次の 2 秒の境目へ切り上げ、1980 年から 2107 年なら DOS の日付と時刻を書いて TRUE (最後のエラーは変えない)。外なら出力に触れず ERROR_INVALID_PARAMETER で FALSE。地方時への変換はしない。"
+unsupported = []
+verified = ["dostime.golden: to.epoch, to.before, to.before2, to.tick, to.half, to.four_half, to.odd, to.fraction, to.now, to.last, to.last_odd, to.after, to.far, to.zero"]
+
+[[api]]
+module = "kernel32"
+name = "DosDateTimeToFileTime"
+args = 3
+contract = "DOS の日付と時刻の月 (1-12)・日 (その月の長さまで、閏年の 2 月は 29)・時 (0-23)・分 (0-59)・秒 (0-58) が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)。誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE。地方時からの変換はしない。"
+unsupported = []
+verified = ["dostime.golden: from.epoch, from.odd, from.now, from.last, from.month0, from.month13, from.day0, from.feb30, from.feb29, from.feb29_2001, from.feb29_2100, from.apr31, from.hour24, from.minute60, from.second30"]

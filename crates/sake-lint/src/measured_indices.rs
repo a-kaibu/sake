@@ -45,9 +45,12 @@ const SPECIAL_RS: &str = "crates/sake/src/win/special.rs";
 const ENUMERATE_RS: &str = "crates/sake/src/win/user/enumerate.rs";
 const FIND_RS: &str = "crates/sake/src/win/find.rs";
 const PATH_RS: &str = "crates/sake/src/win/path.rs";
+const FOLDERS_RS: &str = "crates/sake/src/win/folders.rs";
+const DOSTIME_RS: &str = "crates/sake/src/win/dostime.rs";
+const RESCURSOR_RS: &str = "crates/sake/src/win/user/rescursor.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 44] = [
+const KEEPS: [(&str, &str, &str); 47] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -91,6 +94,9 @@ const KEEPS: [(&str, &str, &str); 44] = [
     (PATH_RS, "let upper: String = name.chars().map(upper).collect();", "検索の順が NTFS の大文字の表の順でない"),
     (ENUMERATE_RS, "let Some(hwnd) = enumeration.rest.pop() else {", "EnumWindows が新しく作ったウィンドウから呼ばない (guest/krkrmisc.golden の enum.all)"),
     (ENUMERATE_RS, "return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "GetWindowThreadProcessId の無いウィンドウが ERROR_INVALID_WINDOW_HANDLE で 0 を返さない (guest/wndthread.golden の gone)"),
+    (FOLDERS_RS, "return Ok(Reply::Return(ROOT_ATTRIBUTES));", "GetFileAttributes が根 (C:\\) の属性を返さない (guest/widefiles.golden の attr.root)"),
+    (DOSTIME_RS, "let steps = ticks.div_ceil(STEP);", "FileTimeToDosDateTime が次の 2 秒の境目へ切り上げない (guest/dostime.golden の to.odd・to.before)"),
+    (RESCURSOR_RS, "Ok(word(group, GROUP_HEADER.saturating_add(12)))", "資源のカーソルの組の一つだけの項目を、書いた大きさに関わらず使わない (guest/rescursor.golden の krkr.form)"),
     (SPECIAL_RS, "win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "SHGetSpecialFolderPathA の成功が最後のエラーを ERROR_NO_TOKEN にしない (guest/krkrpaths.golden の personal)"),
 ];
 
@@ -297,6 +303,21 @@ fn missing_window_refused(repo: &mut Repo) {
     repo.edit(ENUMERATE_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "return Err(unsupported(API, \"無いウィンドウ\"));"));
 }
 
+/// 自己試験: 根の属性を拒む。
+fn root_refused(repo: &mut Repo) {
+    repo.edit(FOLDERS_RS, |text| text.replace("return Ok(Reply::Return(ROOT_ATTRIBUTES));", "return Err(unsupported(api, \"根の属性\"));"));
+}
+
+/// 自己試験: DOS の時刻を 2 秒の境目へ切り捨てる。
+fn dos_floor(repo: &mut Repo) {
+    repo.edit(DOSTIME_RS, |text| text.replace("let steps = ticks.div_ceil(STEP);", "let steps = ticks / STEP;"));
+}
+
+/// 自己試験: カーソルの組の項目の大きさが 32x64 でなければ拒む。
+fn group_size_refused(repo: &mut Repo) {
+    repo.edit(RESCURSOR_RS, |text| text.replace("Ok(word(group, GROUP_HEADER.saturating_add(12)))", "if word(group, GROUP_HEADER) != 32 {\n        return Err(unsupported(API, \"測っていない大きさの資源のカーソル\"));\n    }\n    Ok(word(group, GROUP_HEADER + 12))"));
+}
+
 /// 自己試験: 閉じた検索のハンドルの FindClose が ERROR_INVALID_HANDLE になる。
 fn closed_find_invalid(repo: &mut Repo) {
     repo.edit(FIND_RS, |text| text.replace("return win.fail(env, at.thread, WinError::NOACCESS, FALSE);", "return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);"));
@@ -308,7 +329,7 @@ fn lower_order(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 31] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused];
+pub(crate) const BREAKS: [fn(&mut Repo); 34] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

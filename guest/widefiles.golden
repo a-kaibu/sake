@@ -1,1 +1,26 @@
-x
+widefiles: start
+attr.file=0x00000020 error=0x000004d2
+attr.case=0x00000020 error=0x000004d2
+attr.full=0x00000020 error=0x000004d2
+attr.dir=0x00000010 error=0x000004d2
+attr.missing=0xffffffff error=0x00000002
+attr.missing_dir=0xffffffff error=0x00000003
+attr.empty=0xffffffff error=0x00000003
+attr.invalid=0xffffffff error=0x0000007b
+attr.root=0x00000016 error=0x000004d2
+attr.root_a=0x00000016 error=0x000004d2
+mkdir.new=0x00000001 error=0x000004d2
+mkdir.again=0x00000000 error=0x000000b7
+mkdir.over_file=0x00000000 error=0x000000b7
+mkdir.missing_parent=0x00000000 error=0x00000003
+mkdir.empty=0x00000000 error=0x00000003
+mkdir.bad_name=0x00000000 error=0x0000007b
+attr.inner=0x00000010 error=0x000004d2
+open.existing opened=0x00000001 error=0x00000000 read=wide
+open.full opened=0x00000001 error=0x00000000 read=wide
+open.missing opened=0x00000000 error=0x00000002
+open.new_existing opened=0x00000000 error=0x00000050
+open.always_new opened=0x00000001 error=0x00000000
+open.always_again opened=0x00000001 error=0x000000b7
+open.missing_dir opened=0x00000000 error=0x00000003
+widefiles: exit

@@ -21,11 +21,11 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// FILETIME の 1 秒。
-const SECOND: u64 = 10_000_000;
+pub(super) const SECOND: u64 = 10_000_000;
 /// FILETIME の 1 分。
 const MINUTE: i64 = 600_000_000;
 /// 1 日の秒の数。
-const DAY_SECONDS: u64 = 86_400;
+pub(super) const DAY_SECONDS: u64 = 86_400;
 /// `FileTimeToSystemTime` が変えられる最大の FILETIME (符号つきの 64 ビットの最大)。
 const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
 /// `TIME_ZONE_INFORMATION` の大きさ。
@@ -144,7 +144,7 @@ fn get_local_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1])
 /// # 契約
 /// - 前: なし
 /// - 後: グレゴリオ暦の (年、月、日) @test(sake::clock clock::the_default_host_matches_windows)
-fn civil(days: u64) -> (u64, u64, u64) {
+pub(super) fn civil(days: u64) -> (u64, u64, u64) {
     let (cycles, rest) = (days / DAYS_400, days % DAYS_400);
     // 400 年の最後の日 (閏年の 12 月 31 日) は 4 つ目の 100 年に入る。
     let centuries = (rest / DAYS_100).min(3);
@@ -157,10 +157,9 @@ fn civil(days: u64) -> (u64, u64, u64) {
         .saturating_add(centuries.saturating_mul(100))
         .saturating_add(quads.saturating_mul(4))
         .saturating_add(years);
-    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
     let mut month = 1u64;
-    for (index, &length) in MONTH_DAYS.iter().enumerate() {
-        let length = if index == 1 && leap { 29 } else { length };
+    while month < 12 {
+        let length = month_length(year, month);
         if day < length {
             break;
         }
@@ -168,6 +167,27 @@ fn civil(days: u64) -> (u64, u64, u64) {
         month = month.saturating_add(1);
     }
     (year, month, day.saturating_add(1))
+}
+
+/// グレゴリオ暦の閏年か。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 4 で割り切れ 100 で割り切れないか、400 で割り切れれば真 @test(sake::dostime dostime::the_default_host_matches_windows)
+pub(super) fn leap(year: u64) -> bool {
+    (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
+}
+
+/// 年 `year` の月 `month` (1 から 12) の日の数。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 平年の表の日の数 (閏年の 2 月は 29)。0 と 12 を超える月は 0 @test(sake::dostime dostime::the_default_host_matches_windows)
+pub(super) fn month_length(year: u64, month: u64) -> u64 {
+    let Some(&length) = month.checked_sub(1).and_then(|index| usize::try_from(index).ok()).and_then(|index| MONTH_DAYS.get(index)) else {
+        return 0;
+    };
+    if month == 2 && leap(year) { 29 } else { length }
 }
 
 /// 16 ビットの欄 (年は 30828 まで、他は小さい) を詰める。
