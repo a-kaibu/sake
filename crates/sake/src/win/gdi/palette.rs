@@ -29,7 +29,7 @@ const MEASURED_MAX: u16 = 1025;
 /// GetObjectA がパレットに書く大きさ (項目の数の WORD)。
 const OBJECT_LEN: u32 = 2;
 /// GetObjectA の大きさのうち、測ったものの上限。
-const MEASURED_OBJECT: u32 = 4;
+const MEASURED_OBJECT: u32 = 124;
 
 /// # 契約
 /// - 前: なし
@@ -136,18 +136,18 @@ fn realize_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) ->
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 4 より大きい大きさ、出力先が NULL で 2 でない大きさ、書けない出力先なら `End`
+/// - 拒む: 124 より大きい大きさ、出力先が NULL で 0 と 2 でない大きさ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら 2。大きさが 2 より小さければ何も書かずに 0。他は項目の数を WORD で書いて 2 (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn palette_object(win: &Windows, env: &mut Env<'_>, entries: &[u32], size: u32, out: u32) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     if size > MEASURED_OBJECT {
-        return Err(unsupported(API, "パレットに 4 より大きい大きさ"));
+        return Err(unsupported(API, "パレットに 124 より大きい大きさ"));
     }
     if out == 0 {
-        if size != OBJECT_LEN {
-            return Err(unsupported(API, "パレットの出力先が NULL で 2 でない大きさ"));
+        if size != 0 && size != OBJECT_LEN {
+            return Err(unsupported(API, "パレットの出力先が NULL で 0 と 2 でない大きさ"));
         }
         return Ok(Reply::Return(OBJECT_LEN));
     }

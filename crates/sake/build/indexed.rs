@@ -30,6 +30,12 @@
 //! guest/palette.golden の行 (書き方は guest/palette.c) からは、標準のパレット (DEFAULT_PALETTE) の項目を取る:
 //! - default.count=N error=E: GetPaletteEntries(NULL) の項目の数。
 //! - default: V0 V1 .. 0xeeeeeeee: 読んだ項目と、その後の書かれなかった印。
+//!
+//! guest/stock.golden の `stock.I:` の節 (書き方は guest/stock.c) からは、標準のオブジェクトの表を作る:
+//! - present=V error=E: GetStockObject が NULL でないか。
+//! - type=T error=E: GetObjectType。
+//! - object: W0 W1 .. 0xeeeeeeee: GetObjectA が書いた中身 (ブラシは LOGBRUSH、ペンは LOGPEN、ビットマップは BITMAP)。
+//! - font: W0 .. W6 face=NAME nul: LOGFONTA の名前の前の 7 語と、名前。
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -391,3 +397,115 @@ pub fn default_palette(golden: &str) -> Result<String, String> {
     writeln!(out, "pub const DEFAULT_ENTRIES: [u32; {}] = [{}];", entries.len(), listed.join(", ")).map_err(|error| error.to_string())?;
     Ok(out)
 }
+
+/// guest/stock.golden の一つの番号の節: 在るか、GetObjectType、GetObjectA の中身 (4 バイトずつ) と名前 (フォント)。
+struct StockSection {
+    present: bool,
+    kind: u32,
+    words: Vec<u32>,
+    face: Option<String>,
+}
+
+/// `object: W0 W1 .. 0xeeeeeeee` の値 (書かれなかった印の前まで)。
+fn written_words(text: &str) -> Result<Vec<u32>, String> {
+    let mut words = Vec::new();
+    for word in text.split(' ') {
+        let value = hex(word)?;
+        if value == UNWRITTEN {
+            return Ok(words);
+        }
+        words.push(value);
+    }
+    Err(format!("書かれなかった印の無い行: {text}"))
+}
+
+/// guest/stock.golden の `stock.I:` の節を読む。
+fn stock_sections(golden: &str) -> Result<BTreeMap<u32, StockSection>, String> {
+    let mut sections: BTreeMap<u32, StockSection> = BTreeMap::new();
+    let mut current = None;
+    for line in golden.lines() {
+        if let Some(index) = line.strip_prefix("stock.").and_then(|rest| rest.strip_suffix(':')) {
+            let index = hex(index)?;
+            sections.insert(index, StockSection { present: false, kind: 0, words: Vec::new(), face: None });
+            current = Some(index);
+            continue;
+        }
+        if !line.starts_with("  ") {
+            current = None;
+            continue;
+        }
+        let Some(section) = current.and_then(|index| sections.get_mut(&index)) else {
+            continue;
+        };
+        let line = line.trim_start();
+        if let Some(rest) = line.strip_prefix("present=") {
+            let (value, error) = value_error(rest)?;
+            if error != MARK {
+                return Err(format!("GetStockObject が最後のエラーを変える: {line}"));
+            }
+            section.present = value != 0;
+        } else if let Some(rest) = line.strip_prefix("type=") {
+            section.kind = value_error(rest)?.0.cast_unsigned();
+        } else if let Some(rest) = line.strip_prefix("object: ").filter(|_| section.kind != OBJ_PAL) {
+            section.words = written_words(rest)?;
+        } else if let Some(rest) = line.strip_prefix("font: ") {
+            let (words, face) = rest.split_once(" face=").ok_or_else(|| format!("名前の無いフォントの行: {line}"))?;
+            section.words = words.split(' ').map(hex).collect::<Result<_, _>>()?;
+            section.face = Some(face.strip_suffix(" nul").ok_or_else(|| format!("NUL で終わらない名前: {line}"))?.to_owned());
+        }
+    }
+    Ok(sections)
+}
+
+/// guest/stock.golden から標準のオブジェクトの表 (`stock_objects`)、NULL を返す番号 (`ABSENT_STOCK`)、既定の
+/// ビットマップの BITMAP (`DEFAULT_BITMAP_OBJECT`) を作る。表の形に収まらない中身 (ハッチのブラシ、太さの y が 0 で
+/// ないペン、ASCII でないフォントの名前、知らない種類) は失敗。
+pub fn stock_objects(golden: &str) -> Result<String, String> {
+    let sections = stock_sections(golden)?;
+    let mut objects = Vec::new();
+    let mut absent = Vec::new();
+    let mut bitmap = None;
+    for (index, section) in &sections {
+        if !section.present {
+            absent.push(format!("{index:#x}"));
+            continue;
+        }
+        let object = match (section.kind, section.words.as_slice(), &section.face) {
+            (OBJ_BRUSH, [0, color, 0], None) if *color <= 0x00FF_FFFF => {
+                let [red, green, blue, _] = color.to_le_bytes();
+                format!("Object::Brush(Brush::Solid(Rgb {{ red: {red}, green: {green}, blue: {blue} }}))")
+            }
+            (OBJ_BRUSH, [1, 0, 0], None) => "Object::Brush(Brush::Hollow)".to_owned(),
+            (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: {color:#x} }}, Life::Live)"),
+            (OBJ_FONT, [a, b, c, d, e, f, g], Some(face)) if face.is_ascii() && face.len() < 32 => {
+                format!("Object::Font(Font {{ header: [{a:#x}, {b:#x}, {c:#x}, {d:#x}, {e:#x}, {f:#x}, {g:#x}], face: b{face:?}.to_vec() }})")
+            }
+            (OBJ_PAL, _, None) => "Object::Palette(palette::DEFAULT_ENTRIES.to_vec())".to_owned(),
+            (OBJ_COLORSPACE, [], None) => "Object::ColorSpace".to_owned(),
+            (OBJ_BITMAP, words @ [_, _, _, _, _, _], None) => {
+                bitmap = Some(format!("{words:?}"));
+                "Object::Bitmap(Bitmap::Default, None)".to_owned()
+            }
+            (kind, words, face) => return Err(format!("番号 {index:#x} の表に収まらない中身: 種類 {kind} {words:x?} {face:?}")),
+        };
+        objects.push(format!("        ({index:#x}, {object}),"));
+    }
+    let bitmap = bitmap.ok_or("既定のビットマップの節が無い")?;
+    let mut out = String::new();
+    writeln!(out, "/// Windows 実機で測った標準のオブジェクトの番号と中身 (guest/stock.golden から build.rs が作る)。").map_err(|error| error.to_string())?;
+    writeln!(out, "fn stock_objects() -> [(u32, Object); {}] {{\n    [", objects.len()).map_err(|error| error.to_string())?;
+    writeln!(out, "{}\n    ]\n}}", objects.join("\n")).map_err(|error| error.to_string())?;
+    writeln!(out, "/// GetStockObject が NULL を返す (最後のエラーは変えない) と測った番号。").map_err(|error| error.to_string())?;
+    writeln!(out, "const ABSENT_STOCK: [u32; {}] = [{}];", absent.len(), absent.join(", ")).map_err(|error| error.to_string())?;
+    writeln!(out, "/// 既定のビットマップ (DEFAULT_BITMAP) の BITMAP の 6 語。").map_err(|error| error.to_string())?;
+    writeln!(out, "pub const DEFAULT_BITMAP_OBJECT: [u32; 6] = {bitmap};").map_err(|error| error.to_string())?;
+    Ok(out)
+}
+
+/// GetObjectType の種類 (OBJ_PEN・OBJ_BRUSH・OBJ_PAL・OBJ_FONT・OBJ_BITMAP・OBJ_COLORSPACE)。
+const OBJ_PEN: u32 = 1;
+const OBJ_BRUSH: u32 = 2;
+const OBJ_PAL: u32 = 5;
+const OBJ_FONT: u32 = 6;
+const OBJ_BITMAP: u32 = 7;
+const OBJ_COLORSPACE: u32 = 14;

@@ -499,6 +499,8 @@ sake::slots slots::any_working_host_matches_windows
 sake::slots slots::the_default_host_matches_windows
 sake::stdio stdio::any_working_host_matches_windows
 sake::stdio stdio::the_default_host_matches_windows
+sake::stock stock::any_working_host_matches_windows
+sake::stock stock::the_default_host_matches_windows
 sake::tangent tangent::any_working_host_matches_windows
 sake::tangent tangent::the_default_host_matches_windows
 sake::threadexit threadexit::any_working_host_matches_windows
@@ -591,6 +593,7 @@ sake::translated translated::the_semaphore_scenario_translated_matches_windows
 sake::translated translated::the_signal_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows
 sake::translated translated::the_stdio_scenario_translated_matches_windows
+sake::translated translated::the_stock_scenario_translated_matches_windows
 sake::translated translated::the_tangent_scenario_translated_matches_windows
 sake::translated translated::the_threadexit_scenario_translated_matches_windows
 sake::translated translated::the_tls_scenario_translated_matches_windows

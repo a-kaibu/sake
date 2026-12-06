@@ -9,7 +9,7 @@
 //!
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) も、Windows 実機の出力 guest/cp932.golden から作る
 //! (build/cp932.rs)。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
-//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) も、Windows 実機の出力 guest/metrics.golden と guest/devcaps.golden と guest/palette.golden から作る (build/indexed.rs)。
+//! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden・guest/palette.golden・guest/stock.golden から作る (build/indexed.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
@@ -48,7 +48,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let palette = guest.join("palette.golden");
     let table = indexed::default_palette(&fs::read_to_string(&palette)?).map_err(|error| format!("{}: {error}", palette.display()))?;
     fs::write(out.join("palette_table.rs"), table)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), palette.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let stock = guest.join("stock.golden");
+    let table = indexed::stock_objects(&fs::read_to_string(&stock)?).map_err(|error| format!("{}: {error}", stock.display()))?;
+    fs::write(out.join("stock_table.rs"), table)?;
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), palette.clone(), stock.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();
@@ -88,6 +91,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", first.display());
     println!("cargo:rerun-if-changed={}", devcaps.display());
     println!("cargo:rerun-if-changed={}", palette.display());
+    println!("cargo:rerun-if-changed={}", stock.display());
     println!("cargo:rerun-if-changed={}", manifest.join("build").display());
     println!("cargo:rerun-if-changed={}", guest.join("crt").display());
     println!("cargo:rerun-if-changed={}", guest.join("kernel32.def").display());

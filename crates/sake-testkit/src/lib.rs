@@ -784,3 +784,9 @@ pub const STOCK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/stock.exe"));
 pub const STOCK_GOLDEN: &[u8] = include_bytes!("../../../guest/stock.golden");
 /// `guest/stock.c` の終了コード。
 pub const STOCK_EXIT: u32 = 42;
+/// システムのアイコンとカーソルのゲスト (`guest/icons.c`)。
+pub const ICONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icons.exe"));
+/// `guest/icons.c` を Windows 実機で動かしたときの標準出力。
+pub const ICONS_GOLDEN: &[u8] = include_bytes!("../../../guest/icons.golden");
+/// `guest/icons.c` の終了コード。
+pub const ICONS_EXIT: u32 = 42;

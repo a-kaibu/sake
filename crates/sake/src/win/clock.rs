@@ -5,11 +5,10 @@
 //! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
 //! 暦の計算はグレゴリオ暦を 1601 年から先へ延ばしたもの (guest/clock.golden)。
 
-use super::api::{Api, At, FALSE, TRUE, api, write_guest};
+use super::api::{Api, At, FALSE, TRUE, api, read_bytes, write_guest};
 use super::error::WinError;
-use super::{Env, Reply, Windows, access_violation};
+use super::{Env, Reply, Windows};
 use crate::end::End;
-use crate::guest::Va;
 
 /// 時計の関数。
 pub static APIS: [Api; 4] = [
@@ -49,11 +48,7 @@ const MONTH_DAYS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読む途中で止まる
 fn read_file_time(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<u64, Reply>, End> {
-    let mut bytes = [0u8; 8];
-    Ok(match env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))? {
-        Ok(()) => Ok(u64::from_le_bytes(bytes)),
-        Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
-    })
+    Ok(read_bytes::<8>(win, env, at, addr)?.map(u64::from_le_bytes))
 }
 
 /// 壁時計の今を書く。

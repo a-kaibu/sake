@@ -1,10 +1,12 @@
-//! 番号ごとの値の表 (GetSystemMetrics と GetDeviceCaps) と標準のパレットの項目は、Windows 実機の出力から build.rs が作る。
+//! 番号ごとの値の表 (GetSystemMetrics と GetDeviceCaps)、標準のパレットの項目と標準のオブジェクトは、Windows 実機の出力から build.rs が作る。
 //!
 //! 手で書いた表は推測と測った値の写し間違いを混ぜる (前の GetSystemMetrics の表は 26 個の番号を手で写し、
 //! 「スレッドの最初の呼び出しが最後のエラーを 0 にする」と思い込んでいた。実機ではプロセスで最初の一度だけ)。
 //!
 //! - crates/sake/build.rs が guest/metrics.golden・guest/metricfirst.golden・guest/devcaps.golden・guest/palette.golden
-//!   から表を作る。palette.rs は標準のパレットの 20 個の項目を自分で書かない (`const DEFAULT_ENTRIES` が無い)。
+//!   ・guest/stock.golden から表を作る。palette.rs は標準のパレットの 20 個の項目を自分で書かない (`const DEFAULT_ENTRIES`
+//!   が無い)。gdi/mod.rs は標準のオブジェクトを作った表 (`stock_objects`) から作り、手で書いた灰色の表 (`STOCK_GRAYS`)
+//!   を持たない (前は 6 個のブラシだけを手で書き、ペンとフォントが無かった)。
 //! - frame.rs と device.rs は作った表を include! し、番号の表を自分で書かない (`const METRICS`、`const LAST_METRIC`、
 //!   スレッドごとの `metrics_threads` が無い)。frame.rs の定数は build.rs が書き出す名前 (`SM_CXFRAME` など) から引く。
 //! - 関数の入口 (calls.rs) は user32 の関数を呼ぶ前に `metrics.saw` で一度だけの準備の状態を進める (測っていない関数の
@@ -17,9 +19,10 @@ const FRAME_RS: &str = "crates/sake/src/win/user/frame.rs";
 const DEVICE_RS: &str = "crates/sake/src/win/gdi/device.rs";
 const CALLS_RS: &str = "crates/sake/src/win/calls.rs";
 const PALETTE_RS: &str = "crates/sake/src/win/gdi/palette.rs";
+const GDI_RS: &str = "crates/sake/src/win/gdi/mod.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 9] = [
+const KEEPS: [(&str, &str, &str); 11] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -29,15 +32,18 @@ const KEEPS: [(&str, &str, &str); 9] = [
     (FRAME_RS, "const FRAME: i32 = SM_CXFRAME;", "枠の幅を測った表から引かない"),
     (BUILD_RS, "guest.join(\"palette.golden\")", "標準のパレットを guest/palette.golden から作らない"),
     (PALETTE_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/palette_table.rs\"));", "palette.rs が測った標準のパレットを読まない"),
+    (BUILD_RS, "guest.join(\"stock.golden\")", "標準のオブジェクトを guest/stock.golden から作らない"),
+    (GDI_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/stock_table.rs\"));", "gdi/mod.rs が測った標準のオブジェクトを読まない"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
-const FORBIDS: [(&str, &str, &str); 5] = [
+const FORBIDS: [(&str, &str, &str); 6] = [
     (FRAME_RS, "const METRICS:", "GetSystemMetrics の値を手で書いた表"),
     (FRAME_RS, "const LAST_METRIC", "GetSystemMetrics の番号の範囲を手で書いた"),
     (FRAME_RS, "metrics_threads", "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)"),
     (DEVICE_RS, "const DEVICE_CAPS:", "GetDeviceCaps の値を手で書いた表"),
     (PALETTE_RS, "const DEFAULT_ENTRIES:", "標準のパレットの項目を手で書いた表"),
+    (GDI_RS, "STOCK_GRAYS", "標準のブラシの色を手で書いた表"),
 ];
 
 /// 表は測った出力から作る。
@@ -84,8 +90,13 @@ fn hand_palette(repo: &mut Repo) {
     repo.edit(PALETTE_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/palette_table.rs\"));", "pub const DEFAULT_ENTRIES: [u32; 1] = [0];"));
 }
 
+/// 自己試験: 標準のオブジェクトを手で書いた表に戻す。
+fn hand_stock(repo: &mut Repo) {
+    repo.edit(GDI_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/stock_table.rs\"));", "const STOCK_GRAYS: [u8; 5] = [0xFF, 0xC0, 0x80, 0x40, 0x00];"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 5] = [hand_table, no_include, no_saw, per_thread, hand_palette];
+pub(crate) const BREAKS: [fn(&mut Repo); 6] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

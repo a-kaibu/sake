@@ -448,6 +448,12 @@ mod translated {
         matches_golden(sake_testkit::PALETTE, sake_testkit::PALETTE_EXIT, sake_testkit::PALETTE_GOLDEN, CodePage::Western);
     }
 
+    /// 標準のオブジェクトとペン (1252 の設定)
+    #[test]
+    fn the_stock_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::STOCK, sake_testkit::STOCK_EXIT, sake_testkit::STOCK_GOLDEN, CodePage::Western);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {
