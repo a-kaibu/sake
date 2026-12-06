@@ -469,6 +469,8 @@ sake::native_host native_host::opening_follows_the_create_rules
 sake::nls nls::any_working_host_matches_windows
 sake::nls nls::the_default_code_page_is_japanese
 sake::nls nls::the_default_host_matches_windows
+sake::oemchar oemchar::any_working_host_matches_windows
+sake::oemchar oemchar::the_default_host_matches_windows
 sake::owndc owndc::any_working_host_matches_windows
 sake::owndc owndc::the_default_host_matches_windows
 sake::palette palette::any_working_host_matches_windows
@@ -651,6 +653,7 @@ sake::translated_api translated_api::the_muldiv_scenario_translated_matches_wind
 sake::translated_api translated_api::the_mutex_scenario_translated_matches_windows
 sake::translated_api translated_api::the_namedmutex_scenario_translated_matches_windows
 sake::translated_api translated_api::the_nls_scenario_translated_matches_windows
+sake::translated_api translated_api::the_oemchar_scenario_translated_matches_windows
 sake::translated_api translated_api::the_owndc_scenario_translated_matches_windows
 sake::translated_api translated_api::the_palette_scenario_translated_matches_windows
 sake::translated_api translated_api::the_procid_scenario_translated_matches_windows

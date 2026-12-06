@@ -13,6 +13,7 @@
 
 pub mod cp932;
 mod flags;
+pub mod oem;
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
