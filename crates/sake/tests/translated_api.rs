@@ -366,4 +366,10 @@ mod translated_api {
     fn the_oemchar_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::OEMCHAR, sake_testkit::OEMCHAR_EXIT, sake_testkit::OEMCHAR_GOLDEN, CodePage::Western);
     }
+
+    /// 小文字への写しと次の文字 (1252 の設定)
+    #[test]
+    fn the_charlower_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::CHARLOWER, sake_testkit::CHARLOWER_EXIT, sake_testkit::CHARLOWER_GOLDEN, CodePage::Western);
+    }
 }

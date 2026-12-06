@@ -84,3 +84,7 @@ OemToCharA@8
 CharToOemA@8
 OemToCharBuffA@12
 CharToOemBuffA@12
+CharLowerA@4
+CharLowerBuffA@8
+CharLowerW@4
+CharNextA@4

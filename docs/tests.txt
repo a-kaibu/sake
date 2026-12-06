@@ -282,6 +282,8 @@ sake::capture capture::any_working_host_matches_windows
 sake::capture capture::the_default_host_matches_windows
 sake::casemap casemap::any_working_host_matches_windows
 sake::casemap casemap::the_default_host_matches_windows
+sake::charlower charlower::any_working_host_matches_windows
+sake::charlower charlower::the_default_host_matches_windows
 sake::clock clock::any_working_host_matches_windows
 sake::clock clock::the_default_host_matches_windows
 sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard
@@ -621,6 +623,7 @@ sake::translated_api translated_api::the_atoms_scenario_translated_matches_windo
 sake::translated_api translated_api::the_calendar_scenario_translated_matches_windows
 sake::translated_api translated_api::the_capture_scenario_translated_matches_windows
 sake::translated_api translated_api::the_casemap_scenario_translated_matches_windows
+sake::translated_api translated_api::the_charlower_scenario_translated_matches_windows
 sake::translated_api translated_api::the_clock_scenario_translated_matches_windows
 sake::translated_api translated_api::the_compcheck_scenario_translated_matches_windows
 sake::translated_api translated_api::the_ctype_scenario_translated_matches_windows

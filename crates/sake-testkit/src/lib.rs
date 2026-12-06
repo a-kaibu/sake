@@ -912,3 +912,9 @@ pub const OEMCHAR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/oemchar.exe
 pub const OEMCHAR_GOLDEN: &[u8] = include_bytes!("../../../guest/oemchar.golden");
 /// `guest/oemchar.c` の終了コード。
 pub const OEMCHAR_EXIT: u32 = 42;
+/// 小文字への写しと次の文字のゲスト (`guest/charlower.c`)。
+pub const CHARLOWER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/charlower.exe"));
+/// `guest/charlower.c` を Windows 実機で動かしたときの標準出力。
+pub const CHARLOWER_GOLDEN: &[u8] = include_bytes!("../../../guest/charlower.golden");
+/// `guest/charlower.c` の終了コード。
+pub const CHARLOWER_EXIT: u32 = 42;
