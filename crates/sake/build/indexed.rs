@@ -422,6 +422,13 @@ fn written_words(text: &str) -> Result<Vec<u32>, String> {
 }
 
 /// guest/stock.golden の `stock.I:` の節を読む。
+/// フォントの名前を 31 バイトに NUL で埋めた、バイト文字列の中身。
+fn padded_face(face: &str) -> String {
+    let mut bytes = face.as_bytes().to_vec();
+    bytes.resize(31, 0);
+    bytes.iter().flat_map(|byte| std::ascii::escape_default(*byte)).map(char::from).collect()
+}
+
 fn stock_sections(golden: &str) -> Result<BTreeMap<u32, StockSection>, String> {
     let mut sections: BTreeMap<u32, StockSection> = BTreeMap::new();
     let mut current = None;
@@ -480,7 +487,7 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
             (OBJ_BRUSH, [1, 0, 0], None) => "Object::Brush(Brush::Hollow)".to_owned(),
             (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: {color:#x} }}, Life::Live)"),
             (OBJ_FONT, [a, b, c, d, e, f, g], Some(face)) if face.is_ascii() && face.len() < 32 => {
-                format!("Object::Font(Font {{ header: [{a:#x}, {b:#x}, {c:#x}, {d:#x}, {e:#x}, {f:#x}, {g:#x}], face: b{face:?}.to_vec() }})")
+                format!("Object::Font(Font {{ header: [{a:#x}, {b:#x}, {c:#x}, {d:#x}, {e:#x}, {f:#x}, {g:#x}], face: *b\"{padded}\" }})", padded = padded_face(face))
             }
             (OBJ_PAL, _, None) => "Object::Palette(palette::DEFAULT_ENTRIES.to_vec())".to_owned(),
             (OBJ_COLORSPACE, [], None) => "Object::ColorSpace".to_owned(),

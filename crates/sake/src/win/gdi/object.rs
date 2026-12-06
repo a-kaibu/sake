@@ -155,7 +155,7 @@ fn shape_of(object: &Object) -> Shape {
         Object::Dc(_) => Shape::NotObject,
         Object::Pen(_, Life::Deleted) => Shape::DeletedPen,
         Object::Pen(pen, Life::Live) => Shape::Pen(*pen),
-        Object::Font(font) => Shape::Font(font.clone()),
+        Object::Font(font) => Shape::Font(*font),
         Object::Palette(entries) => Shape::Palette(entries.clone()),
         Object::Brush(brush) => Shape::Brush(*brush),
         Object::ColorSpace => Shape::ColorSpace,

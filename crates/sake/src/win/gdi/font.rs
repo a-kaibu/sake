@@ -17,15 +17,15 @@ const HEADER_LEN: u32 = 28;
 /// GetObjectA で測った最も大きい大きさ。
 const MEASURED_MAX: u32 = 124;
 /// LOGFONTA の名前の欄の大きさ。
-const FACE_LEN: usize = 32;
+pub const FACE_LEN: usize = 32;
 
 /// 論理フォント (LOGFONTA の形)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Font {
     /// 名前の前の 7 語 (高さ、幅、傾き 2 つ、太さ、4 つの印のバイト、4 つの精度と形のバイト)。
     pub header: [u32; 7],
-    /// 名前 (NUL を含まない。31 バイトまで)。
-    pub face: Vec<u8>,
+    /// 名前の 31 バイト (後ろを NUL で埋める。LOGFONTA の名前の欄の最後の NUL は含まない)。
+    pub face: [u8; FACE_LEN - 1],
 }
 
 impl Font {
@@ -41,8 +41,8 @@ impl Font {
         for (slot, word) in head.as_chunks_mut::<4>().0.iter_mut().zip(self.header) {
             *slot = word.to_le_bytes();
         }
-        for (slot, byte) in face.iter_mut().zip(self.face.iter().take(FACE_LEN.saturating_sub(1))) {
-            *slot = *byte;
+        for (slot, byte) in face.iter_mut().zip(self.face) {
+            *slot = byte;
         }
         bytes
     }
