@@ -1,0 +1,12 @@
+envw: start
+get.nonzero=0x00000001 error=0x000004d2
+get.align=0x00000000
+ascii=0x00000001
+differ=0x00000000
+narrow.end=0x00000001
+nonempty=0x00000001
+again.nonzero=0x00000001 error=0x000004d2
+again.copy=0x00000001
+free=0x00000001 error=0x000004d2
+free.again=0x00000001 error=0x000004d2
+envw: exit

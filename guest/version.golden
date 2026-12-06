@@ -11,4 +11,5 @@ size0=0x00000000 error=0x0000007a
 size0.major=0xcccccccc
 smaller=0x00000000 error=0x0000007a
 larger=0x00000000 error=0x0000007a
+getversion=0x23f00206 error=0x000004d2
 version: exit

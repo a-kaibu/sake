@@ -1,11 +1,11 @@
 //! 環境変数 (kernel32 の `GetEnvironmentVariableA`・`SetEnvironmentVariableA`・`GetEnvironmentStringsA`・
-//! `GetEnvironmentStrings`・
-//! `FreeEnvironmentStringsA`)。
+//! `GetEnvironmentStrings`・`FreeEnvironmentStringsA`・`GetEnvironmentStringsW`・`FreeEnvironmentStringsW`)。
 //!
 //! 環境はプロセスが持つ「名前=値」の並びで、初めは空。名前は大文字と小文字を区別せずに比べ、並びは
 //! Windows と同じく名前の大文字にした順に保つ。`GetEnvironmentStringsA` は呼ぶたびに今の並びの写しを
 //! 新しい領域に置き (各項目を 0 で終え、最後にもう一つ 0)、`FreeEnvironmentStringsA` がそれを返す
-//! (guest/environ.golden)。
+//! (guest/environ.golden)。`GetEnvironmentStringsW` は同じ並びを既定の ANSI コードページから UTF-16 にした写しを
+//! 置く (guest/envw.golden)。
 
 use std::collections::BTreeMap;
 
@@ -16,13 +16,15 @@ use crate::end::End;
 use crate::guest::{Va, align_up};
 
 /// 環境変数の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 7] = [
     api!("kernel32", "GetEnvironmentVariableA", get_environment_variable_a, 3),
     api!("kernel32", "SetEnvironmentVariableA", set_environment_variable_a, 2),
     api!("kernel32", "GetEnvironmentStringsA", get_environment_strings_a, 0),
     // kernel32 は接尾辞の無い名前も ANSI の写しとして出す (guest/environ.golden の plain.*)。
     api!("kernel32", "GetEnvironmentStrings", get_environment_strings_a, 0),
     api!("kernel32", "FreeEnvironmentStringsA", free_environment_strings_a, 1),
+    api!("kernel32", "GetEnvironmentStringsW", get_environment_strings_w, 0),
+    api!("kernel32", "FreeEnvironmentStringsW", free_environment_strings_w, 1),
 ];
 
 /// 名前と値の長さの上限 (Windows の環境変数の上限、0 を含まない)。
@@ -35,6 +37,17 @@ pub(super) struct Environment {
     vars: BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)>,
     /// `GetEnvironmentStringsA` が置いた写し: 先頭から長さへ。
     blocks: BTreeMap<u32, u32>,
+    /// `GetEnvironmentStringsW` が置いた写し: 先頭から長さへ。
+    wide_blocks: BTreeMap<u32, u32>,
+}
+
+/// 写しの文字の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Width {
+    /// ANSI (`GetEnvironmentStringsA`)。
+    Narrow,
+    /// UTF-16 (`GetEnvironmentStringsW`)。
+    Wide,
 }
 
 /// 比べるための名前 (ASCII の英字を大文字に)。
@@ -123,13 +136,12 @@ fn set_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
     Ok(Reply::Return(TRUE))
 }
 
+/// 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた ANSI のバイト。
+///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 長さを表せない、または写しを書けなければ `End`
-/// - 後: 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 区画を確定した後で書けずに止まる
-fn get_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
+/// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::environ environ::the_default_host_matches_windows)
+fn narrow_block(win: &Windows) -> Vec<u8> {
     let mut block = Vec::new();
     for (name, value) in win.environment.vars.values() {
         block.extend_from_slice(name);
@@ -141,13 +153,87 @@ fn get_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, at: At, []: [
         block.push(0);
     }
     block.push(0);
+    block
+}
+
+/// ANSI の並びを既定の ANSI コードページから UTF-16 (リトルエンディアンのバイト) にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 1252 で ASCII でないバイトは `Unsupported`
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字 (0 も一文字) の UTF-16 のバイト、1252 は ASCII のまま広げたバイト @test(sake::envw envw::the_default_host_matches_windows)
+fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> {
+    let units: Vec<u16> = match code_page {
+        crate::run::CodePage::Western if block.is_ascii() => block.iter().map(|byte| u16::from(*byte)).collect(),
+        crate::run::CodePage::Western => return Err(unsupported("GetEnvironmentStringsW", "1252 で ASCII 以外の文字を含む環境")),
+        crate::run::CodePage::Japanese => super::codepage::cp932::decode(block, super::codepage::cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
+    };
+    Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect())
+}
+
+/// 環境の写しを新しい区画に置いて番地を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 長さを表せない、または写しを書けなければ `End`
+/// - 後: 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた写し (`width` の文字) を新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::environ environ::the_default_host_matches_windows) @test(sake::envw envw::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 区画を確定した後で書けずに止まる
+fn copy_out(win: &mut Windows, env: &mut Env<'_>, at: At, width: Width) -> Result<Reply, End> {
+    let narrow = narrow_block(win);
+    let block = match width {
+        Width::Narrow => narrow,
+        Width::Wide => widen(&narrow, win.code_page)?,
+    };
     let len = u32::try_from(block.len()).ok().and_then(|len| align_up(len, GRANULE)).ok_or(state("環境の長さ"))?;
     let Ok(base) = win.allocate(env, len, super::vm::Origin::Environment)? else {
         return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0);
     };
     env.mem(win.process, |mem| mem.write(base, &block))?.map_err(|_| state("環境の写しを書けない"))?;
-    win.environment.blocks.insert(base.get(), len);
+    let blocks = match width {
+        Width::Narrow => &mut win.environment.blocks,
+        Width::Wide => &mut win.environment.wide_blocks,
+    };
+    blocks.insert(base.get(), len);
     Ok(Reply::Return(base.get()))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 長さを表せない、または写しを書けなければ `End`
+/// - 後: 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 区画を確定した後で書けずに止まる
+fn get_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
+    copy_out(win, env, at, Width::Narrow)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 1252 で ASCII でない環境、長さを表せない、または写しを書けなければ `End`
+/// - 後: GetEnvironmentStringsA と同じ並びを既定の ANSI コードページから UTF-16 にした写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::envw envw::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 区画を確定した後で書けずに止まる
+fn get_environment_strings_w(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
+    copy_out(win, env, at, Width::Wide)
+}
+
+/// 写しを返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `width` の写しを返す関数が返していなければ `End` (呼ぶ側が確かめてある内部の不変条件の違反)、外せなければ `End`
+/// - 後: 写しの区画を外して TRUE @test(sake::environ environ::the_default_host_matches_windows) @test(sake::envw envw::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
+fn free_block(win: &mut Windows, env: &mut Env<'_>, block: u32, width: Width) -> Result<Reply, End> {
+    let blocks = match width {
+        Width::Narrow => &mut win.environment.blocks,
+        Width::Wide => &mut win.environment.wide_blocks,
+    };
+    blocks.remove(&block).ok_or(super::state("返していない環境の写し"))?;
+    win.release(env, Va::new(block))?;
+    Ok(Reply::Return(TRUE))
 }
 
 /// # 契約
@@ -157,9 +243,21 @@ fn get_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, at: At, []: [
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
 fn free_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, _: At, [block]: [u32; 1]) -> Result<Reply, End> {
-    let Some(_) = win.environment.blocks.remove(&block) else {
+    if !win.environment.blocks.contains_key(&block) {
         return Err(unsupported("FreeEnvironmentStringsA", "GetEnvironmentStringsA の返していない指し先"));
-    };
-    win.release(env, Va::new(block))?;
-    Ok(Reply::Return(TRUE))
+    }
+    free_block(win, env, block, Width::Narrow)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: GetEnvironmentStringsW の返していない指し先、または外せなければ `End`
+/// - 後: 写しの区画を外して TRUE @test(sake::envw envw::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
+fn free_environment_strings_w(win: &mut Windows, env: &mut Env<'_>, _: At, [block]: [u32; 1]) -> Result<Reply, End> {
+    if !win.environment.wide_blocks.contains_key(&block) {
+        return Err(unsupported("FreeEnvironmentStringsW", "GetEnvironmentStringsW の返していない指し先"));
+    }
+    free_block(win, env, block, Width::Wide)
 }

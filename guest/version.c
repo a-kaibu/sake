@@ -1,9 +1,10 @@
 /*
- * OS の版の縦断シナリオ (kernel32 の GetVersionExA):
+ * OS の版の縦断シナリオ (kernel32 の GetVersionExA・GetVersion):
  *
  * - OSVERSIONINFOA の大きさで、版・ビルド番号・プラットフォーム・szCSDVersion の 0 でないバイト と、
  *   構造の後ろを書かないこと。互換の宣言の無い実行ファイルなので、Windows 8 以後の Windows は 6.2.9200。
  * - 大きさ 0 と、OSVERSIONINFOA より 1 小さい・大きい大きさ。
+ * - GetVersion の値 (下位の語に版、上位の語にビルド番号) と最後のエラー。
  *
  * 各行の前に最後のエラーを 1234 にし、関数の値と最後のエラーを書く。
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -21,6 +22,7 @@ typedef struct {
 } INFO;
 
 IMPORT BOOL WINAPI GetVersionExA(INFO *info);
+IMPORT DWORD WINAPI GetVersion(void);
 
 #define MARK 1234u
 #define OSVERSIONINFOA_LEN 148u
@@ -78,6 +80,8 @@ void entry(void) {
     fill(&info, OSVERSIONINFOA_LEN + 1);
     SetLastError(MARK);
     result("larger", (DWORD)GetVersionExA(&info));
+    SetLastError(MARK);
+    result("getversion", GetVersion());
     put("version: exit\r\n");
     ExitProcess(42);
 }

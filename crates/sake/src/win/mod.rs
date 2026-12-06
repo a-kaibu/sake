@@ -345,8 +345,8 @@ pub struct Windows {
     user: user::User,
     /// GDI のオブジェクト。
     gdi: gdi::Gdi,
-    /// プロセスのヒープ。
-    heap: heap::Heap,
+    /// プロセスのヒープと `HeapCreate` で作ったヒープ。
+    heaps: heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
     globals: global::Globals,
     /// レジストリ。
@@ -470,7 +470,7 @@ impl Windows {
             modules: Vec::new(),
             user: user::User::default(),
             gdi: gdi::Gdi::default(),
-            heap: heap::Heap::default(),
+            heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             registry: registry::Registry::default(),
             winmm: winmm::Winmm::new(speakers),

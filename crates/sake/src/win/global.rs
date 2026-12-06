@@ -218,8 +218,8 @@ fn store(win: &mut Windows, env: &mut Env<'_>, handle: u32, block: Moveable) -> 
 /// - 前: なし
 /// - 拒む: 組の扱わない旗、固定のブロックの捨てられる印か DDE の共有の印なら `End`
 /// - 後: 固定なら `bytes` バイト (Global は 0 なら 1) のヒープのブロック、動かせるなら項目と中身 (0 バイトなら捨てたブロック) を置いた手。ZEROINIT なら中身は 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: env, win.heap, win.allocations, win.globals
-/// - 失敗: 変えうる env, win.heap, win.allocations, win.globals — ヒープを足すか項目を書く途中で止まる
+/// - 変える: env, win.heaps, win.allocations, win.globals
+/// - 失敗: 変えうる env, win.heaps, win.allocations, win.globals — ヒープを足すか項目を書く途中で止まる
 fn alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, flags: u32, bytes: u32) -> Result<Reply, End> {
     let api = family.name("GlobalAlloc", "LocalAlloc");
     if flags & !(family.known() & !MODIFY) != 0 {
@@ -268,8 +268,8 @@ fn alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, flags: u3
 /// - 前: なし
 /// - 拒む: [`target`] の拒む手、組の扱わない旗、固定のブロックを動かせるブロックにする MODIFY、固定のブロックを 0 バイトにする、動かせる印の無い 0 バイトへの伸縮なら `End`
 /// - 後: MODIFY は動かせるブロックの捨てられる印だけを変えて手を返す (固定のブロックは何も変えない)。固定のブロックは伸縮した指し先 (MOVEABLE なら動かしてよい)。動かせるブロックは、0 バイトなら鍵が無ければ中身を捨て (鍵があれば最後のエラーを変えずに NULL)、捨てたブロックには新しい中身を置き、他は中身を伸縮して (鍵があれば MOVEABLE のときだけ動かしてよい) 手を返す。ZEROINIT なら伸びた所は 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: env, win.heap, win.allocations, win.globals
-/// - 失敗: 変えうる env, win.heap, win.allocations, win.globals — 中身を写すか項目を書く途中で止まる
+/// - 変える: env, win.heaps, win.allocations, win.globals
+/// - 失敗: 変えうる env, win.heaps, win.allocations, win.globals — 中身を写すか項目を書く途中で止まる
 fn re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32, bytes: u32, flags: u32) -> Result<Reply, End> {
     let api = family.name("GlobalReAlloc", "LocalReAlloc");
     if flags & !family.known() != 0 {
@@ -431,7 +431,7 @@ fn flags(win: &Windows, family: Family, handle: u32) -> Result<Reply, End> {
 /// - 前: なし
 /// - 拒む: NULL でなく [`target`] の拒む手なら `End`
 /// - 後: NULL は何もせず NULL。固定のブロックは解放、動かせるブロックは鍵があっても中身と項目を解放して NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: win.heap, win.globals
+/// - 変える: win.heaps, win.globals
 /// - 失敗: 何も変えない
 fn free(win: &mut Windows, family: Family, handle: u32) -> Result<Reply, End> {
     if handle == 0 {
@@ -457,8 +457,8 @@ fn free(win: &mut Windows, family: Family, handle: u32) -> Result<Reply, End> {
 /// - 前: なし
 /// - 拒む: [`alloc`] と同じ
 /// - 後: [`alloc`] (Global の組)
-/// - 変える: env, win.heap, win.allocations, win.globals
-/// - 失敗: 変えうる env, win.heap, win.allocations, win.globals — [`alloc`] と同じ
+/// - 変える: env, win.heaps, win.allocations, win.globals
+/// - 失敗: 変えうる env, win.heaps, win.allocations, win.globals — [`alloc`] と同じ
 fn global_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, bytes]: [u32; 2]) -> Result<Reply, End> {
     alloc(win, env, at, Family::Global, flags, bytes)
 }
@@ -467,8 +467,8 @@ fn global_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, bytes]: [u
 /// - 前: なし
 /// - 拒む: [`alloc`] と同じ
 /// - 後: [`alloc`] (Local の組)
-/// - 変える: env, win.heap, win.allocations, win.globals
-/// - 失敗: 変えうる env, win.heap, win.allocations, win.globals — [`alloc`] と同じ
+/// - 変える: env, win.heaps, win.allocations, win.globals
+/// - 失敗: 変えうる env, win.heaps, win.allocations, win.globals — [`alloc`] と同じ
 fn local_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, bytes]: [u32; 2]) -> Result<Reply, End> {
     alloc(win, env, at, Family::Local, flags, bytes)
 }
@@ -477,8 +477,8 @@ fn local_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, bytes]: [u3
 /// - 前: なし
 /// - 拒む: [`re_alloc`] と同じ
 /// - 後: [`re_alloc`] (Global の組)
-/// - 変える: env, win.heap, win.allocations, win.globals
-/// - 失敗: 変えうる env, win.heap, win.allocations, win.globals — [`re_alloc`] と同じ
+/// - 変える: env, win.heaps, win.allocations, win.globals
+/// - 失敗: 変えうる env, win.heaps, win.allocations, win.globals — [`re_alloc`] と同じ
 fn global_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, bytes, flags]: [u32; 3]) -> Result<Reply, End> {
     re_alloc(win, env, at, Family::Global, handle, bytes, flags)
 }
@@ -487,8 +487,8 @@ fn global_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, bytes,
 /// - 前: なし
 /// - 拒む: [`re_alloc`] と同じ
 /// - 後: [`re_alloc`] (Local の組)
-/// - 変える: env, win.heap, win.allocations, win.globals
-/// - 失敗: 変えうる env, win.heap, win.allocations, win.globals — [`re_alloc`] と同じ
+/// - 変える: env, win.heaps, win.allocations, win.globals
+/// - 失敗: 変えうる env, win.heaps, win.allocations, win.globals — [`re_alloc`] と同じ
 fn local_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, bytes, flags]: [u32; 3]) -> Result<Reply, End> {
     re_alloc(win, env, at, Family::Local, handle, bytes, flags)
 }
@@ -597,7 +597,7 @@ fn local_flags(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) ->
 /// - 前: なし
 /// - 拒む: [`free`] と同じ
 /// - 後: [`free`] (Global の組)
-/// - 変える: win.heap, win.globals
+/// - 変える: win.heaps, win.globals
 /// - 失敗: 何も変えない
 fn global_free(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     free(win, Family::Global, handle)
@@ -607,7 +607,7 @@ fn global_free(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) ->
 /// - 前: なし
 /// - 拒む: [`free`] と同じ
 /// - 後: [`free`] (Local の組)
-/// - 変える: win.heap, win.globals
+/// - 変える: win.heaps, win.globals
 /// - 失敗: 何も変えない
 fn local_free(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     free(win, Family::Local, handle)

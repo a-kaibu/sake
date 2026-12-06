@@ -28,6 +28,7 @@ mod link;
 mod alias;
 mod reuse;
 mod divisions;
+mod heaps;
 mod ready;
 mod rewrites;
 mod deadlines;

@@ -318,6 +318,8 @@ sake::dynamic dynamic::any_working_host_matches_windows
 sake::dynamic dynamic::the_default_host_matches_windows
 sake::environ environ::any_working_host_matches_windows
 sake::environ environ::the_default_host_matches_windows
+sake::envw envw::any_working_host_matches_windows
+sake::envw envw::the_default_host_matches_windows
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
@@ -369,6 +371,8 @@ sake::headless the_default_host_matches_windows
 sake::headless the_same_inputs_give_the_same_run
 sake::heap heap::any_working_host_matches_windows
 sake::heap heap::the_default_host_matches_windows
+sake::heapcreate heapcreate::any_working_host_matches_windows
+sake::heapcreate heapcreate::the_default_host_matches_windows
 sake::host host::a_continuation_starts_where_the_moved_bytes_end
 sake::host host::folding_ignores_case_like_windows
 sake::host host::runs_never_repeat
@@ -556,6 +560,7 @@ sake::translated translated::the_devcaps_scenario_translated_matches_windows
 sake::translated translated::the_dll_scenario_translated_matches_windows
 sake::translated translated::the_dynamic_scenario_translated_matches_windows
 sake::translated translated::the_environ_scenario_translated_matches_windows
+sake::translated translated::the_envw_scenario_translated_matches_windows
 sake::translated translated::the_folders_scenario_translated_matches_windows
 sake::translated translated::the_frame_scenario_translated_matches_windows
 sake::translated translated::the_gdi_scenario_translated_matches_windows
@@ -563,6 +568,7 @@ sake::translated translated::the_globalmem_scenario_translated_matches_windows
 sake::translated translated::the_gui_scenario_translated_matches_windows
 sake::translated translated::the_headless_scenario_translated_matches_windows
 sake::translated translated::the_heap_scenario_translated_matches_windows
+sake::translated translated::the_heapcreate_scenario_translated_matches_windows
 sake::translated translated::the_image_scenario_translated_matches_windows
 sake::translated translated::the_imgwrite_scenario_translated_matches_windows
 sake::translated translated::the_input_scenario_translated_matches_windows

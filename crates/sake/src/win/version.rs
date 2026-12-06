@@ -1,4 +1,4 @@
-//! OS の版 (kernel32 の `GetVersionExA`)。
+//! OS の版 (kernel32 の `GetVersionExA`・`GetVersion`)。
 //!
 //! 互換の宣言 (manifest の supportedOS) の無い実行ファイルに Windows 8 以後の Windows が見せる版
 //! 6.2.9200 (Windows 8) を返す (sake は実行ファイルの manifest を読まない。guest/version.golden)。
@@ -10,8 +10,9 @@ use crate::end::End;
 use crate::guest::Va;
 
 /// OS の版の関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!("kernel32", "GetVersionExA", get_version_ex_a, 1),
+    api!("kernel32", "GetVersion", get_version, 0),
 ];
 
 /// OSVERSIONINFOA の大きさ。
@@ -41,4 +42,24 @@ fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 
     bytes.push(0);
     env.mem(win.process, |mem| mem.write(Va::new(info).wrapping_add(4), &bytes))?.map_err(|_| unsupported(API, "書けない場所"))?;
     Ok(Reply::Return(TRUE))
+}
+
+/// GetVersion の値: 下位の語の下位のバイトに major、上位のバイトに minor、上位の語にビルド番号
+/// (VER_PLATFORM_WIN32_NT なので最上位のビットは 0)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: [`VERSION`] の major・minor・build を詰めた値
+const fn packed_version() -> u32 {
+    let [major, minor, build, _] = VERSION;
+    (build << 16) | (minor << 8) | major
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: GetVersionExA と同じ版 6.2.9200 を詰めた 0x23F00206 を返し、最後のエラーを変えない @test(sake::version version::the_default_host_matches_windows)
+/// - 変える: なし
+fn get_version(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(packed_version()))
 }
