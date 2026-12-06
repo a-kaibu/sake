@@ -16,6 +16,7 @@ use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Stats, Translator};
 use sake_wasmi::{Instance, Wasmi};
 
+use crate::synth;
 use crate::table::Table;
 use crate::tally::{Crossings, Tally};
 
@@ -25,13 +26,37 @@ pub struct Scenario {
     /// 表のシナリオの名前 (`ゲスト.実行器[.変種]`)。
     pub name: &'static str,
     /// 実行ファイル。
-    pub exe: &'static [u8],
+    pub exe: Exe,
     /// 偽のホストに置くファイル (C:\ の名前と内容)。
     pub files: &'static [(&'static str, &'static [u8])],
     /// 命令を実行するもの。
     pub engine: Engine,
     /// 一度の転送で運ぶ最大のバイト数 (`None` なら全てを一度に)。
     pub chunk: Option<u32>,
+}
+
+/// シナリオの実行ファイル。
+#[derive(Clone, Copy, Debug)]
+pub enum Exe {
+    /// 試験のゲスト (sake-testkit がビルドしたもの)。
+    Built(&'static [u8]),
+    /// その場で組み立てる実行ファイル ([`crate::synth`])。
+    Made(fn() -> Vec<u8>),
+}
+
+impl Exe {
+    /// 実行ファイルの内容。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: Built ならその内容、Made なら組み立てた内容 @test(every_scenario_has_a_distinct_name_and_exits)
+    #[must_use]
+    pub fn bytes(self) -> std::borrow::Cow<'static, [u8]> {
+        match self {
+            Exe::Built(bytes) => std::borrow::Cow::Borrowed(bytes),
+            Exe::Made(make) => std::borrow::Cow::Owned(make()),
+        }
+    }
 }
 
 /// 縦断シナリオのゲストが読むファイル。
@@ -43,16 +68,25 @@ const HEADLESS_FILES: &[(&str, &[u8])] = &[("data.txt", sake_testkit::HEADLESS_D
 /// - 前: なし
 /// - 後: 名前 `name`、実行ファイル `exe`、実行器 `engine` の、ファイルも転送の区切りも無いシナリオ @test(every_scenario_has_a_distinct_name_and_exits)
 const fn plain(name: &'static str, exe: &'static [u8], engine: Engine) -> Scenario {
-    Scenario { name, exe, files: &[], engine, chunk: None }
+    Scenario { name, exe: Exe::Built(exe), files: &[], engine, chunk: None }
+}
+
+/// 組み立てる実行ファイル `exe` を、ファイルを置かず一度に `chunk` バイトまで運ぶホストで動かすシナリオ。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 名前 `name`、組み立てる実行ファイル `exe`、実行器 `engine`、転送の区切り `chunk` のシナリオ @test(every_scenario_has_a_distinct_name_and_exits)
+const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: Option<u32>) -> Scenario {
+    Scenario { name, exe: Exe::Made(exe), files: &[], engine, chunk }
 }
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 16] = [
-    Scenario { name: "headless.reference", exe: sake_testkit::HEADLESS, files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
-    Scenario { name: "headless.baseline", exe: sake_testkit::HEADLESS, files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
-    Scenario { name: "headless.optimizing", exe: sake_testkit::HEADLESS, files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
+pub const SCENARIOS: [Scenario; 30] = [
+    Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
+    Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
+    Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
     // 部分的な転送: 16 バイトずつ運ぶホストで、続きの要求が運ぶ量と確保を数える。
-    Scenario { name: "headless.optimizing.chunk16", exe: sake_testkit::HEADLESS, files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: Some(16) },
+    Scenario { name: "headless.optimizing.chunk16", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: Some(16) },
     plain("compute.reference", sake_testkit::COMPUTE, Engine::Reference),
     plain("compute.baseline", sake_testkit::COMPUTE, Engine::Baseline),
     plain("compute.optimizing", sake_testkit::COMPUTE, Engine::Optimizing),
@@ -65,6 +99,21 @@ pub const SCENARIOS: [Scenario; 16] = [
     plain("ddraw.optimizing", sake_testkit::DDRAW, Engine::Optimizing),
     plain("crt.optimizing", sake_testkit::CRT, Engine::Optimizing),
     plain("heap.optimizing", sake_testkit::HEAP, Engine::Optimizing),
+    // 性能契約 (crate::contracts) の対: 回数だけ違う二つの実行の差が、一回ごとの定常の費用。
+    made("ramloop.1x.baseline", synth::ram_loop::<{ synth::LOOP }>, Engine::Baseline, None),
+    made("ramloop.2x.baseline", synth::ram_loop::<{ synth::LOOP * 2 }>, Engine::Baseline, None),
+    made("ramloop.1x.optimizing", synth::ram_loop::<{ synth::LOOP }>, Engine::Optimizing, None),
+    made("ramloop.2x.optimizing", synth::ram_loop::<{ synth::LOOP * 2 }>, Engine::Optimizing, None),
+    made("apiloop.1x.optimizing", synth::api_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
+    made("apiloop.2x.optimizing", synth::api_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
+    made("allocloop.1x.optimizing", synth::alloc_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
+    made("allocloop.2x.optimizing", synth::alloc_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
+    made("writeloop.1x.optimizing", synth::write_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
+    made("writeloop.2x.optimizing", synth::write_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
+    made("write.quarter.whole", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, None),
+    made("write.quarter.chunk4k", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, Some(4096)),
+    made("write.full.whole", synth::writer::<{ synth::WRITE }>, Engine::Optimizing, None),
+    made("write.full.chunk4k", synth::writer::<{ synth::WRITE }>, Engine::Optimizing, Some(4096)),
 ];
 
 /// 名前 `name` のシナリオ。
@@ -142,7 +191,8 @@ const fn tiers(engine: Engine) -> Option<TargetProfile> {
 /// - 後: scenario を偽のホストで終わるまで動かした結果と、ホストの境界の数 @test(every_scenario_has_a_distinct_name_and_exits)
 fn execute<X: Executor>(scenario: Scenario, executor: &mut X) -> (Outcome, Crossings) {
     let mut host = host(scenario);
-    let outcome = run_program(&mut host, executor, Program::from(scenario.exe), Options::default());
+    let exe = scenario.exe.bytes();
+    let outcome = run_program(&mut host, executor, Program::from(&*exe), Options::default());
     (outcome, host.crossings)
 }
 
@@ -223,7 +273,7 @@ pub fn add_plain(table: &mut Table, scenario: &str, plain: &Plain) -> Result<(),
         put(table, scenario, name, value);
     }
     if let Some(stats) = plain.stats {
-        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, fallbacks } = stats;
+        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, deduped, fallbacks } = stats;
         for (name, value) in [
             ("jit.compiled", compiled),
             ("jit.interpreted", interpreted),
@@ -233,6 +283,7 @@ pub fn add_plain(table: &mut Table, scenario: &str, plain: &Plain) -> Result<(),
             ("jit.optimized", optimized),
             ("jit.optimized_steps", optimized_steps),
             ("jit.calls", calls),
+            ("jit.deduped", deduped),
             ("jit.wasm_bytes", plain.wasm_bytes),
             ("fallback.cold", fallbacks.cold),
             ("fallback.unplaced", fallbacks.unplaced),

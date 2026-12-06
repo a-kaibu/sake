@@ -128,3 +128,62 @@ fn a_tallied_host_runs_the_same_as_the_bare_host() {
     let c = tallied.crossings;
     assert!(c.submit > 0 && c.poll >= c.submit && c.console > 0 && c.console_bytes > 0 && c.begin == 1, "{c:?}");
 }
+
+/// 記録した数 (docs/perf-counts.tsv)。
+fn recorded() -> Table {
+    read(include_str!("../../../docs/perf-counts.tsv")).unwrap()
+}
+
+#[test]
+fn the_recorded_counts_keep_every_contract() {
+    let verdicts = crate::contracts::evaluate(&recorded());
+    assert_eq!(verdicts.len(), crate::contracts::CONTRACTS.len(), "記録に無いシナリオを使う契約がある");
+    for verdict in verdicts {
+        assert!(verdict.holds(), "{}", verdict.json());
+    }
+}
+
+#[test]
+fn every_contract_detects_each_of_its_breakages() {
+    let clean = recorded();
+    for contract in crate::contracts::CONTRACTS {
+        assert!(!contract.breaks.is_empty(), "{}/{}: 壊し方が無い", contract.rule, contract.case);
+        for (at, breakage) in contract.breaks.iter().enumerate() {
+            let mut broken = clean.clone();
+            breakage(&mut broken);
+            assert_ne!(broken, clean, "{}/{} の壊し方 {at} が何も変えていない", contract.rule, contract.case);
+            let verdict = crate::contracts::Verdict { contract, checks: (contract.check)(&broken) };
+            assert!(!verdict.holds(), "{}/{} が壊し方 {at} を検出しなかった", contract.rule, contract.case);
+        }
+    }
+}
+
+#[test]
+fn every_contract_names_measured_scenarios() {
+    for contract in crate::contracts::CONTRACTS {
+        for scenario in contract.scenarios {
+            assert!(find(scenario).is_some(), "{}/{}: 知らないシナリオ {scenario}", contract.rule, contract.case);
+        }
+    }
+}
+
+#[test]
+fn a_broken_contract_reports_one_json_line() {
+    let mut broken = recorded();
+    crate::contracts::nudge(&mut broken, "apiloop.2x.optimizing", "allocs", 128);
+    let verdicts = crate::contracts::evaluate(&broken);
+    let verdict = verdicts.iter().find(|verdict| !verdict.holds()).unwrap();
+    let json = verdict.json();
+    assert!(!json.contains('\n'));
+    assert!(json.starts_with("{\"rule\":\"steady-state\",\"case\":\"state-api-loop\",\"result\":\"contract_violation\""), "{json}");
+    assert!(json.contains("\"observed\":{\"allocs (一回ごとの差)\":128}"), "{json}");
+    assert!(json.contains("\"expected\":{\"allocs (一回ごとの差)\":\"== 0\"}"), "{json}");
+    assert!(json.contains("\"reproduce\":\"target/release/sake-bench --no-instructions --only apiloop.1x.optimizing && "), "{json}");
+    // 期待の書き方と、文字列の逃がし方。
+    assert_eq!(crate::contracts::Expect::AtMost(3).text(), "<= 3");
+    assert_eq!(crate::contracts::Expect::Equal(-1).text(), "== -1");
+    let mut odd = crate::contracts::CONTRACTS[0];
+    odd.case = "a\"b\\c\nd";
+    let quoted = crate::contracts::Verdict { contract: odd, checks: Vec::new() }.json();
+    assert!(quoted.contains("\"case\":\"a\\\"b\\\\c\\u000ad\""), "{quoted}");
+}
