@@ -29,7 +29,7 @@ mod codeset {
     /// 表を合わせる。
     #[test]
     fn a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard() {
-        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
+        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0;
         let page = PageSize::new(PAGE).unwrap();
         let (writer, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
         let (runner, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
@@ -69,7 +69,7 @@ mod codeset {
     /// 実行も動いていれば守らない (他の実行が古い表で書き込みうる)。
     #[test]
     fn code_is_protected_from_inside_the_run_that_translates_it() {
-        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT.with_workers(2)).unwrap();
+        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT.with_workers(2)).unwrap().0;
         let page = PageSize::new(PAGE).unwrap();
         let (runner, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
         let (other, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();

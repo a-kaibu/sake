@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroUsize;
 
-use kome::{BackingId, Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, WorkerId};
+use kome::{BackingId, Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
 use sake_cpu::exec::{Exit, Gate, MemFault};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
@@ -55,6 +55,10 @@ const GATE: Gate = Gate { first: GATE_FIRST, last: GATE_LAST };
 /// [`crate::session::Session`] は渡されたものを持つ)。
 pub(crate) struct Runtime<H: Host, X: Executor> {
     kernel: Kernel,
+    /// kome の時刻を進める権利。持つのは実行統括だけで、互換層へ貸す環境 ([`Env`]) には渡さない。進めるのは
+    /// [`Runtime::advance`] だけで、期限を処理し終えるまで繰り返すので、区切りの途中の状態 (過ぎた期限の一部
+    /// だけを処理した状態) を互換層が見ることも、互換層が時刻を進めることも、型の上で無い (レビュー ada52fb7 §1 P1)。
+    keeper: Timekeeper,
     /// この実行の識別 ([`crate::host::Control::begin`])。kome の資源と I/O 要求の発行元。
     instance: InstanceId,
     backings: Backings,
@@ -231,8 +235,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let region = executor.region();
         let metering = executor.meter().is_some();
         let instance = host.begin();
-        let mut kernel = match Kernel::new(instance, options.limits) {
-            Ok(kernel) => kernel,
+        let (mut kernel, keeper) = match Kernel::new(instance, options.limits) {
+            Ok(made) => made,
             Err(error) => return Err(early(host, End::from(error))),
         };
         let backings = match Backings::new(&mut kernel, options.limits.backing_bytes()) {
@@ -241,6 +245,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         };
         let mut runtime = Runtime {
             kernel,
+            keeper,
             instance,
             backings,
             region,
@@ -412,7 +417,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let now = self.host.now();
         loop {
             let open = self.enter(Frame::Kome(KomeOp::Advance));
-            let advanced = self.kernel.advance(now);
+            let advanced = self.keeper.advance(&mut self.kernel, now);
             self.leave(open);
             if !advanced?.more() {
                 return Ok(());
