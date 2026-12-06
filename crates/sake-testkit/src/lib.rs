@@ -870,3 +870,10 @@ pub const SPIFIRST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/spifirst.e
 pub const SPIFIRST_GOLDEN: &[u8] = include_bytes!("../../../guest/spifirst.golden");
 /// `guest/spifirst.c` の終了コード。
 pub const SPIFIRST_EXIT: u32 = 42;
+
+/// 現在のディレクトリ (SetCurrentDirectoryA・GetCurrentDirectoryA) を確かめるゲスト (`guest/curdir.c`)。
+pub const CURDIR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/curdir.exe"));
+/// `guest/curdir.c` を Windows 実機で動かしたときの標準出力。
+pub const CURDIR_GOLDEN: &[u8] = include_bytes!("../../../guest/curdir.golden");
+/// `guest/curdir.c` の終了コード。
+pub const CURDIR_EXIT: u32 = 42;

@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use sake_testkit::synth;
 
 /// 書き出す組み込みのファイル (作った実行ファイル `synth.exe` の他)。
-const FILES: [(&str, &[u8]); 104] = [
+const FILES: [(&str, &[u8]); 105] = [
     ("headless.exe", sake_testkit::HEADLESS),
     ("window.exe", sake_testkit::WINDOW),
     ("gdi.exe", sake_testkit::GDI),
@@ -99,6 +99,7 @@ const FILES: [(&str, &[u8]); 104] = [
     ("procid.exe", sake_testkit::PROCID),
     ("casemap.exe", sake_testkit::CASEMAP),
     ("namedmutex.exe", sake_testkit::NAMEDMUTEX),
+    ("curdir.exe", sake_testkit::CURDIR),
     ("stock.exe", sake_testkit::STOCK),
     ("icons.exe", sake_testkit::ICONS),
     ("muldiv.exe", sake_testkit::MULDIV),
