@@ -23,13 +23,10 @@ delete.4=0x00000000 error=0x00000006
 delete.4.zero=0x00000001 error=0x00000006
 name.deleted=0x00000000 error=0x00000006
 name.deleted: 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee
-reuse.step12=0x00000001
-reuse.step23=0x00000001
 reuse.n1.is_a1=0x00000000
 reuse.n1.is_a2=0x00000001
 reuse.n2.is_a1=0x00000001
 reuse.n2.is_a2=0x00000000
-reuse.n2.after_a3=0xfffffffe
 int.123=0x0000007b error=0x000004d2
 int.123=0x00000004 error=0x000004d2
 int.123: 0x00000023 0x00000031 0x00000032 0x00000033 0x00000000 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee 0x000000ee
@@ -86,10 +83,12 @@ prop.get.removed=0x00000000 error=0x000004d2
 prop.remove.atom=0x00003333 error=0x000004d2
 prop.null.set=0x00000000 error=0x00000578
 prop.null.get=0x00000000 error=0x00000578
+prop.refs.atom_removed=0x00000001
 prop.refs.removed=0x00000001
 prop.refs.zero=0x00000001
 prop.refs.set_remove=0x00000000
 destroy=0x00000001
 prop.refs.destroyed=0x00000000
 prop.refs.twice_destroyed=0x00000001
+prop.refs.atom_destroyed=0x00000001
 atoms: exit

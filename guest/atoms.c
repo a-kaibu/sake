@@ -92,15 +92,13 @@ static void integer(const char *name, LPCSTR text_name) {
     }
 }
 
-/* 消したアトムの番号をどの順で使い直すか: 三つ足して一つ目と二つ目を消し、二つ足す。 */
+/* 消したアトムの番号をどの順で使い直すか: 三つ足して一つ目と二つ目を消し、二つ足す (番号の差は実行ごとに違うので書かない)。 */
 static void reuse(void) {
     ATOM a1 = GlobalAddAtomA("SakeReuse1");
     ATOM a2 = GlobalAddAtomA("SakeReuse2");
     ATOM a3 = GlobalAddAtomA("SakeReuse3");
     ATOM n1;
     ATOM n2;
-    line("reuse.step12", (DWORD)(a2 - a1));
-    line("reuse.step23", (DWORD)(a3 - a2));
     GlobalDeleteAtom(a1);
     GlobalDeleteAtom(a2);
     n1 = GlobalAddAtomA("SakeReuseN1");
@@ -109,7 +107,6 @@ static void reuse(void) {
     line("reuse.n1.is_a2", n1 == a2);
     line("reuse.n2.is_a1", n2 == a1);
     line("reuse.n2.is_a2", n2 == a2);
-    line("reuse.n2.after_a3", (DWORD)(n2 - a3));
     GlobalDeleteAtom(a3);
     GlobalDeleteAtom(n1);
     GlobalDeleteAtom(n2);
@@ -268,18 +265,21 @@ void entry(void) {
     result("prop.null.set", SetPropA(NULL, "SakeProp", (HANDLE)1));
     SetLastError(MARK);
     result("prop.null.get", (DWORD)GetPropA(NULL, "SakeProp"));
-    GlobalDeleteAtom(first);
+    references("prop.refs.atom_removed", "SakePropAtom");
     references("prop.refs.removed", "SakeProp");
     references("prop.refs.zero", "SakeZero");
     SetPropA(window, "SakeOnce", (HANDLE)6);
     RemovePropA(window, "SakeOnce");
     references("prop.refs.set_remove", "SakeOnce");
     SetPropA(window, "SakeKept", (HANDLE)5);
+    first = GlobalAddAtomA("SakeByAtom");
+    SetPropA(window, NAME_ATOM(first), (HANDLE)9);
     SetPropA(window, "SakeTwice", (HANDLE)7);
     SetPropA(window, "SakeTwice", (HANDLE)8);
     line("destroy", (DWORD)DestroyWindow(window));
     references("prop.refs.destroyed", "SakeKept");
     references("prop.refs.twice_destroyed", "SakeTwice");
+    references("prop.refs.atom_destroyed", "SakeByAtom");
     put("atoms: exit\r\n");
     ExitProcess(42);
 }
