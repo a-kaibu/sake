@@ -4,7 +4,8 @@
  *
  * - GetClassInfoA で、まだ無いクラス "TApplication" を問う (答え、最後のエラー、WNDCLASSA に書いたか)。
  * - Delphi と同じ WNDCLASSA (様式 0、アイコンは IDI_APPLICATION、カーソル・背景・メニュー無し) で登録し、GetClassInfoA で
- *   読み直す (同じ名前、小文字の名前、アトム、NULL のモジュール、別のモジュール)。手続きは渡したものと同じか、名前の
+ *   読み直す (同じ名前、小文字の名前、アトム、別のモジュール)。NULL のモジュールはシステムのクラスを問うので
+ *   (sake はシステムのクラスを持たない) 問わない。手続きは渡したものと同じか、名前の
  *   ポインタは渡したものと同じか、モジュールは同じかを書く。
  * - 題名の欄・システムメニュー・最小化のボタンのある隠れたポップアップ (WS_POPUP | WS_CAPTION | WS_CLIPSIBLINGS |
  *   WS_SYSMENU | WS_MINIMIZEBOX) を画面の中央に大きさ 0x0 で作り、届いたメッセージと、長方形・様式を書く。
@@ -186,6 +187,9 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("delphiapp: start\r\n");
     instance = GetModuleHandleA(NULL);
+    /* 吉里吉里2 は画面の大きさを先に (起動の途中で) 問うている。 */
+    cx = GetSystemMetrics(0);
+    cy = GetSystemMetrics(1);
 
     registered.style = 0;
     registered.proc = proc;
@@ -204,11 +208,8 @@ void entry(void) {
     info("found", instance, "TApplication");
     info("lower", instance, "tapplication");
     info("atom", instance, (LPCSTR)(DWORD)atom);
-    info("null_instance", NULL, "TApplication");
     info("other_instance", GetModuleHandleA("kernel32.dll"), "TApplication");
 
-    cx = GetSystemMetrics(0);
-    cy = GetSystemMetrics(1);
     put("create: begin\r\n");
     SetLastError(MARK);
     window = CreateWindowExA(0, CLASS_NAME, "krkr", WS_DELPHI, cx / 2, cy / 2, 0, 0, NULL, NULL, instance, NULL);

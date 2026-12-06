@@ -29,10 +29,11 @@ const GDI_RS: &str = "crates/sake/src/win/gdi/mod.rs";
 const ICONS_RS: &str = "crates/sake/src/win/user/icons.rs";
 const SPI_RS: &str = "crates/sake/src/win/user/spi.rs";
 const MONITORS_RS: &str = "crates/sake/src/win/user/monitors.rs";
+const USER_API_RS: &str = "crates/sake/src/win/user/api.rs";
 const OEM_RS: &str = "crates/sake/src/win/codepage/bytemap.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 22] = [
+const KEEPS: [(&str, &str, &str); 25] = [
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -54,6 +55,9 @@ const KEEPS: [(&str, &str, &str); 22] = [
     (BUILD_RS, "guest.join(\"oemchar.golden\")", "OEM と ANSI の写しの表を guest/oemchar.golden から作らない"),
     (OEM_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/oem_table.rs\"));", "oem.rs が測った OEM と ANSI の写しの表を読まない"),
     (OEM_RS, "cp932::decode_one(byte, &[], Invalid::Fail)", "日本語の設定の OEM の写しを測った 932 の表で読まない (そのまま写すと思い込む)"),
+    (FRAME_RS, "right: rect.right.saturating_sub(self.border).max(left), bottom: rect.bottom.saturating_sub(self.border).max(top)", "枠より小さいウィンドウのクライアントを左・上に揃えない (実機は右を左より、下を上より小さくしない、guest/delphiapp.golden)"),
+    (FRAME_RS, "CAPTIONED_POPUP => WS_EX_WINDOWEDGE,", "題名の欄のあるポップアップに WS_EX_WINDOWEDGE を足さない (guest/delphiapp.golden)"),
+    (USER_API_RS, "class.cursor, class.background, 0, class_name];", "GetClassInfoA が WNDCLASSA の名前に問うたポインタを書かない (guest/delphiapp.golden)"),
     (OEM_RS, "use crate::win::ctype::lower;", "CharLowerA・CharLowerW を LCMapStringW の測った小文字の写し (guest/casemap.golden) で引かない"),
 ];
 
@@ -184,8 +188,18 @@ fn ascii_lower(repo: &mut Repo) {
     repo.edit(OEM_RS, |text| text.replace("use crate::win::ctype::lower;", "fn lower(unit: u16) -> u16 { u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase())) }"));
 }
 
+/// 自己試験: 枠より小さいウィンドウのクライアントを揃えない。
+fn unclamped_client(repo: &mut Repo) {
+    repo.edit(FRAME_RS, |text| text.replace("right: rect.right.saturating_sub(self.border).max(left)", "right: rect.right.saturating_sub(self.border)"));
+}
+
+/// 自己試験: GetClassInfoA が登録した名前のポインタを書く。
+fn registered_name(repo: &mut Repo) {
+    repo.edit(USER_API_RS, |text| text.replace("class.cursor, class.background, 0, class_name];", "class.cursor, class.background, 0, class.name_addr];"));
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 14] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower];
+pub(crate) const BREAKS: [fn(&mut Repo); 16] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

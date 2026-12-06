@@ -195,6 +195,8 @@ pub struct Class {
     pub style: u32,
     /// ウィンドウごとの追加のバイト数。
     pub window_extra: u32,
+    /// クラスのアイコン (hIcon)。
+    pub icon: u32,
     /// 背景のブラシ。
     pub background: u32,
     /// クラスのカーソル (hCursor)。
