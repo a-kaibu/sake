@@ -181,6 +181,12 @@ mod translated_api {
         matches_golden(sake_testkit::PROCID, sake_testkit::PROCID_EXIT, sake_testkit::PROCID_GOLDEN, CodePage::Western);
     }
 
+    /// 現在のディレクトリ (1252 の設定)
+    #[test]
+    fn the_curdir_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::CURDIR, sake_testkit::CURDIR_EXIT, sake_testkit::CURDIR_GOLDEN, CodePage::Western);
+    }
+
     /// 名前つきの mutex (1252 の設定)
     #[test]
     fn the_namedmutex_scenario_translated_matches_windows() {

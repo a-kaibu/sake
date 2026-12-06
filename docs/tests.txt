@@ -309,6 +309,8 @@ sake::crtstart crtstart::any_working_host_matches_windows
 sake::crtstart crtstart::the_default_host_matches_windows
 sake::ctype ctype::any_working_host_matches_windows
 sake::ctype ctype::the_default_host_matches_windows
+sake::curdir curdir::any_working_host_matches_windows
+sake::curdir curdir::the_default_host_matches_windows
 sake::cursor cursor::any_working_host_matches_windows
 sake::cursor cursor::the_default_host_matches_windows
 sake::ddraw ddraw::fills_change_only_the_rectangle
@@ -597,9 +599,6 @@ sake::translated translated::the_locks_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
-sake::translated translated::the_registry_scenario_translated_matches_windows
-sake::translated translated::the_screen_scenario_translated_matches_windows
-sake::translated translated::the_sdlwindow_scenario_translated_matches_windows
 sake::translated translated::the_seek_scenario_translated_matches_windows
 sake::translated translated::the_signal_scenario_translated_matches_windows
 sake::translated translated::the_slots_scenario_translated_matches_windows
@@ -617,6 +616,7 @@ sake::translated_api translated_api::the_casemap_scenario_translated_matches_win
 sake::translated_api translated_api::the_clock_scenario_translated_matches_windows
 sake::translated_api translated_api::the_compcheck_scenario_translated_matches_windows
 sake::translated_api translated_api::the_ctype_scenario_translated_matches_windows
+sake::translated_api translated_api::the_curdir_scenario_translated_matches_windows
 sake::translated_api translated_api::the_cursor_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devcaps_scenario_translated_matches_windows
 sake::translated_api translated_api::the_dynamic_scenario_translated_matches_windows

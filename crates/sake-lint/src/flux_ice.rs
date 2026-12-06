@@ -13,6 +13,9 @@
 //! - 表の借り (`TABLE.get(i)`) への match の、条件付きの腕で中身を写す (`Some(m) if m.first <= x => *m,`):
 //!   flux-refineck の type_env.rs が「unexpected types」で止まった (GetSystemMetrics、frame.rs)。
 //!   `let Some(m) = TABLE.get(i).copied() else { .. }` で写してから比べる。
+//! - 組の形の引数の閉包の filter の後に、組の参照の形の閉包の map を続ける
+//!   (`.filter(|(holds, _)| *holds).map(|&(_, error)| error)`): flux-infer の projections.rs が
+//!   「impossible case reached」で止まった (測った誤りの一つを選ぶ、ctype.rs)。for 文で書く。
 
 use crate::{Repo, Report, Rule};
 
@@ -60,6 +63,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if guarded_copy(line) {
                 report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
             }
+            if line.contains(".filter(|(") && line.contains(".map(|&(") {
+                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
+            }
             if reassigned_match(line) {
                 report.add(path, at.saturating_add(1), "`?` で抜ける呼び出しへの match を変数へ入れ直すと Flux が ICE で止まる (たどる繰り返しと作る繰り返しに分けるか、別の変数で受ける)");
             }
@@ -91,13 +97,20 @@ fn guarded(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 測った誤りの一つを filter と map の続きで選ぶ。
+fn filter_then_map(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/ctype.rs", |text| {
+        format!("{text}\nfn broken(errors: &[(bool, WinError)]) -> Option<WinError> {{ errors.iter(){}holds, _)| *holds){}_, error)| error).next() }}\n", ".filter(|(", ".map(|&(")
+    });
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 4] = [take_while_tuple, reassigned, dyn_tuples, guarded];
+pub(crate) const BREAKS: [fn(&mut Repo); 5] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

@@ -185,7 +185,7 @@ fn data_file(win: &mut Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<
         // 区切りの無い名前は DLL を探す所を順に探すので、無いことを一つのパスでは決められない。
         return Err(unsupported(API, "パスの無いデータファイルの名前"));
     }
-    let path = match resolve(&text, win.code_page) {
+    let path = match resolve(&text, win.code_page, &win.current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(error)) => return win.fail(env, at.thread, error, 0),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),

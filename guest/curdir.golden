@@ -1,0 +1,56 @@
+curdir: start
+get.full=0x00000001 error=0x000004d2
+get.colon=0x00000001
+get.query=0x00000001 error=0x000004d2
+get.short=0x00000001 error=0x000004d2
+get.short.untouched=0x00000001
+get.one=0x00000001 error=0x000004d2
+get.one.untouched=0x00000001
+get.exact=0x00000001 error=0x000004d2
+get.exact.same=0x00000001
+set.dot=0x00000001 error=0x000004d2
+set.dot.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+set.full=0x00000001 error=0x000004d2
+set.full.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+set.drive=0x00000001 error=0x000004d2
+set.drive.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+mkdir=0x00000001 error=0x000004d2
+set.sub=0x00000001 error=0x000004d2
+set.sub.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+sub.drive=0x00000001 error=0x000004d2
+sub.drive.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+sub.create=0x00000001 error=0x00000000
+sub.fullpath=0x00000001 error=0x000004d2
+sub.fullpath.same=0x00000001
+sub.fullpath.part=0x00000001
+sub.up=0x00000001 error=0x000004d2
+sub.up.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+up.attr=0x00000020 error=0x000004d2
+up.attr.here=0xffffffff error=0x00000002
+set.trailing=0x00000001 error=0x000004d2
+set.trailing.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+trailing.up=0x00000001 error=0x000004d2
+set.drive_sub=0x00000001 error=0x000004d2
+set.drive_sub.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+drive_sub.up=0x00000001 error=0x000004d2
+set.upper=0x00000001 error=0x000004d2
+set.upper.length=0x00000001 error=0x000004d2
+set.upper.tail=CURDIR.SUB
+upper.up=0x00000001 error=0x000004d2
+upper.up.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+set.root=0x00000001 error=0x000004d2
+set.root.length=0x00000003 error=0x000004d2
+set.root.tail=:\
+root.back=0x00000001 error=0x000004d2
+root.back.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+fail.missing=0x00000000 error=0x00000002
+fail.path=0x00000000 error=0x00000003
+file.create=0x00000001 error=0x00000000
+fail.file=0x00000000 error=0x0000010b
+fail.empty=0x00000000 error=0x0000007b
+fail.bad=0x00000000 error=0x0000007b
+fail.now length_matches=0x00000001 same=0x00000001 error=0x000004d2
+clean.inner=0x00000001 error=0x000004d2
+clean.sub=0x00000001 error=0x000004d2
+clean.file=0x00000001 error=0x000004d2
+curdir: exit

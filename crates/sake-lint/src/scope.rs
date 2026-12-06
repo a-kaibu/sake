@@ -167,9 +167,29 @@ fn listed_tests(repo: &Repo, report: &mut Report) {
         let function = name.rsplit("::").next().unwrap_or(name);
         if !functions.contains(function) {
             report.add(TESTS_TXT, at.saturating_add(1), format!("一覧の試験 {function} の関数が無い"));
+        } else if let Some(binary) = line.split_once(' ').map(|(binary, _)| binary)
+            && !in_test_binary(repo, binary, function)
+        {
+            report.add(TESTS_TXT, at.saturating_add(1), format!("一覧の試験 {function} の関数が試験の binary {binary} に無い (試験を別の binary へ移した)"));
         }
     }
     scenario_tests_listed(repo, report, &lines);
+}
+
+/// 結合試験の binary (`<crate>::<名前>`、crates/<crate>/tests/<名前>.rs) に関数があるか。`#[path = "..."]` で
+/// 取り込むファイルも見る。crate の中の単体試験 (binary が crate の名前だけ) は、関数の名前だけで見る。
+fn in_test_binary(repo: &Repo, binary: &str, function: &str) -> bool {
+    let Some((krate, file)) = binary.split_once("::") else {
+        return true;
+    };
+    let dir = format!("crates/{krate}/tests/");
+    let main = repo.text(&format!("{dir}{file}.rs"));
+    if main.is_empty() {
+        return true;
+    }
+    let wanted = format!("fn {function}(");
+    let included = main.lines().filter_map(|line| line.trim().strip_prefix("#[path = \"").and_then(|rest| rest.strip_suffix("\"]")));
+    main.contains(&wanted) || included.into_iter().any(|path| repo.text(&format!("{dir}{path}")).contains(&wanted))
 }
 
 /// 縦断シナリオの試験 (crates/sake/tests/<名前>.rs の、common/scenario.rs を使うもの) の `#[test]` の
@@ -270,7 +290,7 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
 /// 規則 test-budget と、それが検出しなければならない壊し方。
 pub(crate) const TEST_BUDGET: Rule = Rule {
     id: "test-budget",
-    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し、縦断シナリオの試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
+    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し (結合試験は書いた binary のファイルに)、縦断シナリオの試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
@@ -282,6 +302,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(TESTS_TXT, |_| String::new()),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
         |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
+        |repo| repo.edit(TESTS_TXT, |text| text.replace("sake::translated_api translated_api::the_muldiv_scenario", "sake::translated translated_api::the_muldiv_scenario")),
         |repo| repo.append("crates/sake/tests/frame.rs", "#[test]\nfn not_listed() {}\n"),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),

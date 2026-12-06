@@ -1,5 +1,6 @@
 //! ディレクトリを作る・消す関数とファイルを消す関数 (kernel32 の `CreateDirectoryA`・`RemoveDirectoryA`・
-//! `DeleteFileA`) と、名前を調べる関数 (`GetFileAttributesA`・`GetFullPathNameA`)。
+//! `DeleteFileA`) と、名前を調べる関数 (`GetFileAttributesA`・`GetFullPathNameA`)、現在のディレクトリ
+//! (`GetCurrentDirectoryA`・`SetCurrentDirectoryA`)。
 //!
 //! 名前は `CreateFileA` と同じく [`super::path::resolve`] で記憶域の道筋にし、変更は記憶域
 //! ([`crate::host::Storage::change`]) に任せる。記憶域の失敗を Windows のエラーへ写す表は関数ごとに違う
@@ -8,19 +9,21 @@
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
 use super::api::write_guest;
-use super::path::{MAX_PATH_CHARS, PathError, full_name, resolve};
+use super::path::{MAX_PATH_CHARS, PathError, current_name, full_name, resolve};
 use super::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 7] = [
     api!("kernel32", "CreateDirectoryA", create_directory_a, 2),
     api!("kernel32", "RemoveDirectoryA", remove_directory_a, 1),
     api!("kernel32", "DeleteFileA", delete_file_a, 1),
     api!("kernel32", "GetFileAttributesA", get_file_attributes_a, 1),
     api!("kernel32", "GetFullPathNameA", get_full_path_name_a, 4),
+    api!("kernel32", "GetCurrentDirectoryA", get_current_directory_a, 2),
+    api!("kernel32", "SetCurrentDirectoryA", set_current_directory_a, 1),
 ];
 
 /// ディレクトリの属性。
@@ -75,7 +78,7 @@ pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
         Ok(text) => text,
         Err(reply) => return Ok(Named::Raise(reply)),
     };
-    match resolve(&text, win.code_page) {
+    match resolve(&text, win.code_page, &win.current_dir) {
         Ok(path) => Ok(Named::Path(path)),
         Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
         Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
@@ -107,7 +110,7 @@ pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や `.`)、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
+/// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や `.`)、現在のディレクトリを消すこと、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
 /// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
@@ -120,6 +123,9 @@ fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name:
     };
     if path.parts().is_empty() {
         return Err(unsupported(api, "名前の無い道筋 (根か現在のディレクトリ)"));
+    }
+    if matches!(change, Change::RemoveDirectory) && path.folded() == win.current_dir.folded() {
+        return Err(unsupported(api, "現在のディレクトリを消す"));
     }
     if matches!(change, Change::RemoveFile) {
         let shares = win.files.shares(&path.folded());
@@ -218,7 +224,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let full = match full_name(&text, win.code_page) {
+    let full = match full_name(&text, win.code_page, &win.current_dir) {
         Ok(full) => full,
         Err(PathError::Guest(_)) => return Err(unsupported(API, "誤りのある名前")),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -242,4 +248,72 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
         }
     }
     Ok(Reply::Return(length))
+}
+
+/// 現在のディレクトリの名前を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL の入れ物と 0 でない大きさ、`current_name` の拒む名前なら `Unsupported`
+/// - 後: 入れ物に名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (guest/curdir.golden の get.*) @test(sake::curdir curdir::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 書く途中で止まる
+fn get_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [size, buffer]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetCurrentDirectoryA";
+    if buffer == 0 && size != 0 {
+        return Err(unsupported(API, "NULL の入れ物と 0 でない大きさ"));
+    }
+    let name = current_name(&win.current_dir, win.code_page).map_err(|error| match error {
+        PathError::Unsupported(case) => unsupported(API, case),
+        PathError::Guest(_) => state("現在のディレクトリの名前の誤り"),
+    })?;
+    let length = u32::try_from(name.len()).map_err(|_| state("現在のディレクトリの名前の長さ"))?;
+    if length >= size {
+        return Ok(Reply::Return(length.saturating_add(1)));
+    }
+    let mut written = name;
+    written.push(0);
+    if let Err(reply) = write_guest(win, env, at, buffer, &written)? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(length))
+}
+
+/// 現在のディレクトリを移る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `read_name` と `resolve` の拒む名前、文字にすると空になる名前、無い・途中が無い・ディレクトリである以外の記憶域の失敗なら `End`
+/// - 後: ディレクトリ (根を含む) なら現在のディレクトリをその道筋 (名前の綴りのまま) にして TRUE、最後のエラーは変えない。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE (現在のディレクトリは変えない、guest/curdir.golden の set.*・fail.*) @test(sake::curdir curdir::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
+fn set_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "SetCurrentDirectoryA";
+    let text = match read_name(win, env, at, API, name)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
+    };
+    if text.is_empty() {
+        return win.fail(env, at.thread, WinError::INVALID_NAME, FALSE);
+    }
+    let path = match resolve(&text, win.code_page, &win.current_dir) {
+        Ok(path) => path,
+        Err(PathError::Guest(WinError::PATH_NOT_FOUND)) => return Err(unsupported(API, "文字にすると空になる名前")),
+        Err(PathError::Guest(error)) => return win.fail(env, at.thread, error, FALSE),
+        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+    };
+    if !path.parts().is_empty() {
+        match env.host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+            Err(StorageError::IsDirectory) => {}
+            Ok(opened) => {
+                env.host.close(opened.file);
+                return win.fail(env, at.thread, WinError::DIRECTORY, FALSE);
+            }
+            Err(StorageError::NotFound) => return win.fail(env, at.thread, WinError::FILE_NOT_FOUND, FALSE),
+            Err(StorageError::PathNotFound) => return win.fail(env, at.thread, WinError::PATH_NOT_FOUND, FALSE),
+            Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
+        }
+    }
+    win.current_dir = path;
+    Ok(Reply::Return(TRUE))
 }

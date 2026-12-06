@@ -65,7 +65,6 @@ unsupported = [
     "932 の表のサロゲート",
     "UNC とデバイスの名前空間",
     "C: 以外のドライブ",
-    "ドライブごとの現在のディレクトリからの相対名",
     "名前の中のコロン (ストリーム)",
     "点または空白で終わる名前",
     "DOS のデバイスの名前",
@@ -94,6 +93,7 @@ unsupported = [
     "NULL の名前",
     "MAX_PATH を超える名前",
     "名前の無い道筋 (根か現在のディレクトリ)",
+    "現在のディレクトリを消す",
 ]
 verified = ["folders.golden: rmdir.not_empty, rmdir.file, rmdir.missing, rmdir.missing_parent, rmdir.inner, rmdir.other_case, rmdir.again, rmdir.crt"]
 
@@ -126,7 +126,7 @@ verified = ["sjispath.ja-golden: attr.soft, attr.soft_lead, attr.soft_table, att
 module = "kernel32"
 name = "GetFullPathNameA"
 args = 4
-contract = "現在のディレクトリを C:\\ とし、名前を CreateFileA と同じく読んで `.` と `..` を畳んだ完全な名前を既定の ANSI コードページのバイトで書く。入れ物に収まれば終わりの 0 も書き、最後の部分の始まりを lpFilePart に書いて (名前が区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
+contract = "名前を CreateFileA と同じく現在のディレクトリ (始めは C:\\、SetCurrentDirectoryA で移る) から読んで `.` と `..` を畳んだ完全な名前を既定の ANSI コードページのバイトで書く。入れ物に収まれば終わりの 0 も書き、最後の部分の始まりを lpFilePart に書いて (名前が区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
 unsupported = [
     "NULL の名前",
     "MAX_PATH を超える名前",
@@ -137,7 +137,7 @@ unsupported = [
     "基本多言語面の外の文字",
     "932 に無い文字",
 ]
-verified = ["sjispath.ja-golden: full.soft_table, full.table, full.nou_dir, full.dotdot, full.short, full.trailing"]
+verified = ["curdir.golden: sub.fullpath, sub.fullpath.same, sub.fullpath.part", "sjispath.ja-golden: full.soft_table, full.table, full.nou_dir, full.dotdot, full.short, full.trailing"]
 
 [[api]]
 module = "kernel32"
@@ -1660,6 +1660,34 @@ verified = ["process.golden: command.same, command.ends_with_exe"]
 
 [[api]]
 module = "kernel32"
+name = "GetCurrentDirectoryA"
+args = 2
+contract = "現在のディレクトリの名前 (始めは C:\\。根は C:\\、他は終わりに区切りを付けない、SetCurrentDirectoryA に渡した綴りのまま) を既定の ANSI コードページのバイトで書く。名前と終わりの 0 が入れ物に収まれば書いて名前の長さを返し、収まらなければ (大きさ 0 と NULL も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
+unsupported = ["NULL の入れ物と 0 でない大きさ"]
+verified = ["curdir.golden: get.full, get.query, get.short, get.short.untouched, get.one, get.one.untouched, get.exact, get.exact.same, set.upper.tail, set.root.length, set.root.tail"]
+
+[[api]]
+module = "kernel32"
+name = "SetCurrentDirectoryA"
+args = 1
+contract = "名前を CreateFileA と同じく現在のディレクトリから読み (C:名前 も現在のディレクトリから)、ディレクトリ (根を含む) なら現在のディレクトリにして TRUE、最後のエラーは変えない。以後の相対名はそこから読む。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前と使えない文字は ERROR_INVALID_NAME で FALSE (現在のディレクトリは変えない)。"
+unsupported = [
+    "NULL の名前",
+    "MAX_PATH を超える名前",
+    "文字にすると空になる名前",
+    "1252 で ASCII 以外の文字を含む名前",
+    "932 で読めない名前",
+    "932 の表のサロゲート",
+    "UNC とデバイスの名前空間",
+    "C: 以外のドライブ",
+    "名前の中のコロン (ストリーム)",
+    "点または空白で終わる名前",
+    "DOS のデバイスの名前",
+]
+verified = ["curdir.golden: set.dot, set.dot.now, set.full, set.full.now, set.drive, set.drive.now, set.sub, set.sub.now, sub.drive, sub.drive.now, sub.create, sub.fullpath, sub.fullpath.same, sub.fullpath.part, sub.up, sub.up.now, up.attr, up.attr.here, set.trailing, set.trailing.now, set.drive_sub, set.drive_sub.now, set.upper, set.upper.length, set.root, root.back, root.back.now, fail.missing, fail.path, fail.file, fail.empty, fail.bad, fail.now"]
+
+[[api]]
+module = "kernel32"
 name = "GetModuleFileNameA"
 args = 3
 contract = "NULL と実行ファイルの基底は C:\\<名前>、読み込んだ DLL の基底はそのパス (実行ファイルと同じ所の DLL は C:\\<ファイル名>、sake の C のランタイムは C:\\Windows\\System32\\<名前>)。収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ size - 1 文字と 0 を書き、size と ERROR_INSUFFICIENT_BUFFER (size が 0 なら何も書かず 0)。知らない基底は 0 と ERROR_MOD_NOT_FOUND。書けないバッファはアクセス違反の例外。"
@@ -1973,7 +2001,6 @@ unsupported = [
     "932 の表のサロゲート",
     "UNC とデバイスの名前空間",
     "C: 以外のドライブ",
-    "ドライブごとの現在のディレクトリからの相対名",
     "名前の中のコロン (ストリーム)",
     "点または空白で終わる名前",
     "DOS のデバイスの名前",

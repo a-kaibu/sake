@@ -322,6 +322,8 @@ pub struct Windows {
     image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
     code_page: crate::run::CodePage,
+    /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
+    current_dir: crate::host::HostPath,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
@@ -462,6 +464,7 @@ impl Windows {
             image_resources: None,
             image_handlers: crate::pe::Handlers::Any,
             code_page,
+            current_dir: crate::host::HostPath::new(Vec::new()),
             tls: None,
             sections: BTreeMap::new(),
             mutexes: mutex::Mutexes::default(),

@@ -884,3 +884,10 @@ pub const FONTS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/fonts.exe"));
 pub const FONTS_GOLDEN: &[u8] = include_bytes!("../../../guest/fonts.golden");
 /// `guest/fonts.c` の終了コード。
 pub const FONTS_EXIT: u32 = 42;
+
+/// 現在のディレクトリ (SetCurrentDirectoryA・GetCurrentDirectoryA) を確かめるゲスト (`guest/curdir.c`)。
+pub const CURDIR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/curdir.exe"));
+/// `guest/curdir.c` を Windows 実機で動かしたときの標準出力。
+pub const CURDIR_GOLDEN: &[u8] = include_bytes!("../../../guest/curdir.golden");
+/// `guest/curdir.c` の終了コード。
+pub const CURDIR_EXIT: u32 = 42;
