@@ -12,6 +12,9 @@ VirtualAlloc@16
 lstrcpyA@8
 lstrcpynA@12
 lstrlenA@4
+GetThreadLocale@0
+GetUserDefaultLCID@0
+GetSystemDefaultLangID@0
 VirtualFree@12
 VirtualQuery@12
 GlobalAlloc@8

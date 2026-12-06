@@ -705,3 +705,10 @@ pub const LSTR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/lstr.exe"));
 pub const LSTR_GOLDEN: &[u8] = include_bytes!("../../../guest/lstr.golden");
 /// `guest/lstr.c` の終了コード。
 pub const LSTR_EXIT: u32 = 42;
+
+/// 地域の情報の表のゲスト (`guest/lcdump.c`)。
+pub const LCDUMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/lcdump.exe"));
+/// `guest/lcdump.c` を Windows 実機で動かしたときの標準出力 (sake は 1252 の設定)。
+pub const LCDUMP_GOLDEN: &[u8] = include_bytes!("../../../guest/lcdump.golden");
+/// `guest/lcdump.c` の終了コード。
+pub const LCDUMP_EXIT: u32 = 42;
