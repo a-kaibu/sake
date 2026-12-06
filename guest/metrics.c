@@ -3,6 +3,9 @@
  *
  * - 番号 0x00-0x5F、0x1000-0x1004、0x2000-0x2004 の値と最後のエラー。
  * - もう一度全ての番号を読み、一度目と違う値だけを書く (同じ実行の中で変わる番号を見つける)。
+ * - 最後のエラーを変える番号 (SM_CXSIZE 0x1E と 0x57) をもう一度。
+ * - 上の番号の他の -0x10000 から 0x10000 までを、値と最後のエラーが同じ番号の続きにまとめて書く
+ *   (`range.始め..終わり=値 error=エラー`、どちらの端も含む)。
  *
  * 各行の前に最後のエラーを 1234 にする。CI の Windows (96 DPI、1024x768) の値が sake の表の元になる。
  */
@@ -15,6 +18,65 @@ IMPORT int WINAPI GetSystemMetrics(int index);
 #define HIGH 5
 
 static int first[LOW + 2 * HIGH];
+
+static int dumped(int index) {
+    return (index >= 0 && index < LOW) || (index >= 0x1000 && index < 0x1000 + HIGH) || (index >= 0x2000 && index < 0x2000 + HIGH);
+}
+
+static void again(int index) {
+    SetLastError(MARK);
+    put("again.");
+    put_hex((DWORD)index);
+    put("=");
+    put_hex((DWORD)GetSystemMetrics(index));
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+}
+
+static void run(int start, int end, int value, DWORD error) {
+    put("range.");
+    put_hex((DWORD)start);
+    put("..");
+    put_hex((DWORD)end);
+    put("=");
+    put_hex((DWORD)value);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+}
+
+static void scan(void) {
+    int index;
+    int start = 0;
+    int last = 0;
+    int value = 0;
+    DWORD error = 0;
+    int open = 0;
+    for (index = -0x10000; index <= 0x10000; index++) {
+        int got;
+        DWORD got_error;
+        if (dumped(index)) {
+            continue;
+        }
+        SetLastError(MARK);
+        got = GetSystemMetrics(index);
+        got_error = GetLastError();
+        if (open && got == value && got_error == error) {
+            last = index;
+            continue;
+        }
+        if (open) {
+            run(start, last, value, error);
+        }
+        open = 1;
+        start = index;
+        last = index;
+        value = got;
+        error = got_error;
+    }
+    run(start, last, value, error);
+}
 
 static int index_at(int slot) {
     if (slot < LOW) {
@@ -52,6 +114,10 @@ void entry(void) {
             put("\r\n");
         }
     }
+    again(0x1E);
+    again(0x1E);
+    again(0x57);
+    scan();
     put("metrics: exit\r\n");
     ExitProcess(42);
 }
