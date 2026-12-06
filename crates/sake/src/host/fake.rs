@@ -465,14 +465,14 @@ impl Storage for FakeHost {
         let below = |other: &HostPath| other.parts().len() > depth && other.parts().starts_with(path.parts());
         for (file, contents) in &self.files {
             if below(file) {
-                let child = HostPath::new(file.parts().get(..=depth).unwrap_or_default().to_vec());
+                let child = HostPath::new(file.parts().get(..depth.saturating_add(1)).unwrap_or_default().to_vec());
                 let kind = if file.parts().len() == depth.saturating_add(1) { ListedKind::File { len: len64(contents.len()) } } else { ListedKind::Directory };
                 children.insert(child, kind);
             }
         }
         for directory in &self.directories {
             if below(directory) {
-                children.insert(HostPath::new(directory.parts().get(..=depth).unwrap_or_default().to_vec()), ListedKind::Directory);
+                children.insert(HostPath::new(directory.parts().get(..depth.saturating_add(1)).unwrap_or_default().to_vec()), ListedKind::Directory);
             }
         }
         let mut listed = Vec::with_capacity(children.len());
