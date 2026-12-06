@@ -98,7 +98,7 @@ fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1
     if let Some(end) = refusal {
         return Err(end);
     }
-    let state = Dc { surface: Surface::Bitmap(win.gdi.default_bitmap()), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None };
+    let state = Dc { surface: Surface::Bitmap(win.gdi.default_bitmap()), brush: win.gdi.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: win.gdi.default_palette() };
     let handle = win.gdi.insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -182,7 +182,7 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、選べないハンドル、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
+/// - 拒む: DC でない、選べないハンドル (パレットを含む)、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
 /// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシなら DC のブラシを替え、前に選んでいたもののハンドルを返す
 /// - 変える: win.gdi
 /// - 失敗: 変えうる win.gdi — ビットマップの持ち主を替えた後で DC が無いと分かる (内部の不変条件の違反)
@@ -201,6 +201,7 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
             true
         }
         Some(Object::Brush(_)) => false,
+        Some(Object::Palette(_)) => return Err(unsupported(API, "パレット (SelectPalette で選ぶ)")),
         Some(Object::Dc(_)) | None => return Err(unsupported(API, "選べないハンドル")),
     };
     let old = if selects_bitmap {
@@ -242,6 +243,7 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
         Some(Object::Dc(_)) => Some(unsupported(API, "DC のハンドル")),
         Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, "DC に選んであるビットマップ")),
         Some(Object::Brush(_)) => win.gdi.brush_in_use(object).then(|| unsupported(API, "DC に選んであるブラシ")),
+        Some(Object::Palette(_)) => win.gdi.palette_in_use(object).then(|| unsupported(API, "DC に選んであるパレット")),
     };
     if let Some(end) = refusal {
         return Err(end);
@@ -261,6 +263,9 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
 fn get_object_a(win: &mut Windows, env: &mut Env<'_>, _: At, [object, size, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
+    if let Some(entries) = win.gdi.palette(Hgdi(object)) {
+        return super::palette::palette_object(win, env, entries, size, out);
+    }
     let words = match win.gdi.bitmap(Hgdi(object)) {
         Some(Bitmap::Dib(dib)) => {
             let layout = dib.layout;
@@ -302,7 +307,7 @@ fn create_solid_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [color]: [u32; 
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_stock_object(win: &mut Windows, _: &mut Env<'_>, _: At, [index]: [u32; 1]) -> Result<Reply, End> {
-    let handle = win.gdi.stock(index).ok_or(unsupported("GetStockObject", "ブラシ以外の標準のオブジェクト"))?;
+    let handle = win.gdi.stock(index).ok_or(unsupported("GetStockObject", "ブラシと DEFAULT_PALETTE 以外の標準のオブジェクト"))?;
     Ok(Reply::Return(handle.0))
 }
 

@@ -435,6 +435,8 @@ sake::nls nls::the_default_code_page_is_japanese
 sake::nls nls::the_default_host_matches_windows
 sake::owndc owndc::any_working_host_matches_windows
 sake::owndc owndc::the_default_host_matches_windows
+sake::palette palette::any_working_host_matches_windows
+sake::palette palette::the_default_host_matches_windows
 sake::path path::any_name_is_plain_parts_or_refused
 sake::path path::names_fold_dots_like_the_model
 sake::path path::refused_forms_are_refused
@@ -578,6 +580,7 @@ sake::translated translated::the_modules_scenario_translated_matches_windows
 sake::translated translated::the_mutex_scenario_translated_matches_windows
 sake::translated translated::the_nls_scenario_translated_matches_windows
 sake::translated translated::the_owndc_scenario_translated_matches_windows
+sake::translated translated::the_palette_scenario_translated_matches_windows
 sake::translated translated::the_printf_scenario_translated_matches_windows
 sake::translated translated::the_process_scenario_translated_matches_windows
 sake::translated translated::the_registry_scenario_translated_matches_windows
