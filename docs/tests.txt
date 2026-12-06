@@ -427,6 +427,9 @@ sake::mmtimer mmtimer::any_working_host_matches_windows
 sake::mmtimer mmtimer::the_default_host_matches_windows
 sake::modules modules::any_working_host_matches_windows
 sake::modules modules::the_default_host_matches_windows
+sake::muldiv muldiv::any_working_host_matches_windows
+sake::muldiv muldiv::rounds_half_away_from_zero_without_int_min
+sake::muldiv muldiv::the_default_host_matches_windows
 sake::mutex mutex::any_working_host_matches_windows
 sake::mutex mutex::the_default_host_matches_windows
 sake::native bad_arguments_exit_with_usage
@@ -585,6 +588,7 @@ sake::translated translated::the_metricfirst_scenario_translated_matches_windows
 sake::translated translated::the_metrics_scenario_translated_matches_windows
 sake::translated translated::the_mmtimer_scenario_translated_matches_windows
 sake::translated translated::the_modules_scenario_translated_matches_windows
+sake::translated translated::the_muldiv_scenario_translated_matches_windows
 sake::translated translated::the_mutex_scenario_translated_matches_windows
 sake::translated translated::the_nls_scenario_translated_matches_windows
 sake::translated translated::the_owndc_scenario_translated_matches_windows

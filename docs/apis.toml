@@ -2594,6 +2594,14 @@ verified = ["lstr.golden: cpyn.zero, cpyn.one, cpyn.short, cpyn.exact, cpyn.long
 
 [[api]]
 module = "kernel32"
+name = "MulDiv"
+args = 3
+contract = "符号は a・b・c の符号のビットの排他的論理和。絶対値 (INT_MIN は 2^31) の積に、c の絶対値を符号付きで半分にした値 (INT_MIN なら 0xC0000000) を足して c の絶対値で割り、0x7FFFFFFF を超えれば -1。c が 0 も -1。INT_MIN を含まない数では正確な商を 0 から遠い側へ丸めた値。最後のエラーは変えない。"
+unsupported = []
+verified = ["muldiv.golden: muldiv.0x00000001.0x00000001:, muldiv.0x80000000.0x00000001:, muldiv.0x7fffffff.0x7fffffff:, zero, zero.error, overflow, overflow.error"]
+
+[[api]]
+module = "kernel32"
 name = "lstrlenA"
 args = 1
 contract = "終わりの 0 を含めないバイトの数 (DBCS も一バイトずつ数える)。NULL や、終わりまでに読めないアドレスがあれば 0。最後のエラーは変えない。"

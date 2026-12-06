@@ -1,0 +1,47 @@
+//! kernel32 の MulDiv。
+//!
+//! Windows 実機 (guest/muldiv.golden、19 個の数の全ての組 6859 通り) で測った規則: 符号は a・b・c の符号の
+//! ビットの排他的論理和 (積が 0 でも a か b が負なら負の側)。絶対値 (INT_MIN は 2^31) の積に、c の絶対値を
+//! 符号付きで半分にした値 (INT_MIN なら 0xC0000000) を足して c の絶対値で割り、0x7FFFFFFF を超えれば -1。
+//! c が 0 も -1。最後のエラーは変えない。INT_MIN を含まない数では、正確な商を 0 から遠い側へ丸めた値と同じ。
+
+use crate::end::End;
+use crate::win::api::{Api, At, api};
+use crate::win::{Env, Reply, Windows};
+
+/// MulDiv。
+pub static APIS: [Api; 1] = [
+    api!("kernel32", "MulDiv", mul_div_api, 3),
+];
+
+/// 割れないとき・あふれたときの答え。
+const FAILED: i32 = -1;
+
+/// MulDiv の値。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 測った規則の `a * b / c` (0 から遠い側へ丸め)。c が 0 か、絶対値が 0x7FFFFFFF を超えれば -1 @test(the_muldiv_scenario_translated_matches_windows) @test(sake::muldiv muldiv::rounds_half_away_from_zero_without_int_min)
+#[must_use]
+pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
+    let divisor = u64::from(c.unsigned_abs());
+    let half = u64::from((c.unsigned_abs().cast_signed() >> 1).cast_unsigned());
+    let product = u64::from(a.unsigned_abs()).wrapping_mul(u64::from(b.unsigned_abs()));
+    let Some(quotient) = product.wrapping_add(half).checked_div(divisor) else {
+        return FAILED;
+    };
+    let Ok(magnitude) = i32::try_from(quotient) else {
+        return FAILED;
+    };
+    if (a ^ b ^ c) < 0 { magnitude.wrapping_neg() } else { magnitude }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: [`mul_div`] の値 (最後のエラーは変えない) @test(the_muldiv_scenario_translated_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn mul_div_api(_: &mut Windows, _: &mut Env<'_>, _: At, [a, b, c]: [u32; 3]) -> Result<Reply, End> {
+    Ok(Reply::Return(mul_div(a.cast_signed(), b.cast_signed(), c.cast_signed()).cast_unsigned()))
+}

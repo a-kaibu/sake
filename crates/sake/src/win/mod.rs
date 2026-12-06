@@ -21,6 +21,7 @@ mod folders;
 mod exception;
 mod library;
 mod lstr;
+pub mod muldiv;
 pub mod error;
 pub use env::Env;
 pub mod gdi;

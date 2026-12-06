@@ -461,6 +461,12 @@ mod translated {
         matches_golden(sake_testkit::ICONS, sake_testkit::ICONS_EXIT, sake_testkit::ICONS_GOLDEN, CodePage::Western);
     }
 
+    /// MulDiv (1252 の設定)
+    #[test]
+    fn the_muldiv_scenario_translated_matches_windows() {
+        matches_golden(sake_testkit::MULDIV, sake_testkit::MULDIV_EXIT, sake_testkit::MULDIV_GOLDEN, CodePage::Western);
+    }
+
     /// 地域の既定と地域の情報の表 (1252 の設定)
     #[test]
     fn the_lcdump_scenario_translated_matches_windows() {
