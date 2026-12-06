@@ -207,6 +207,24 @@ fn a_translated_run_replays_only_with_the_same_executor() {
     }
 }
 
+/// 参照実行器の記録は、翻訳した実行 (baseline と最適化) で別の実行器として再生でき、同じ結果になる。同じ実行器では
+/// 別の実行器としての再生を拒み、記録の答えを一つ変えると別の実行器の再生も食い違う。
+#[test]
+fn a_record_replays_on_the_other_executors() {
+    let translator = |profile| Translator::<Wasmi, Instance>::new(Wasmi::new().unwrap(), profile, CacheLimits::DEFAULT);
+    for exe in [GUI, AUDIO, HEADLESS] {
+        let (outcome, trace, _) = trace::record(host(Behavior::default()), &mut Reference, exe, Options::default());
+        for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZING] {
+            assert_eq!(trace::cross_replay(&trace, &mut translator(profile), exe, Options::default()), Ok(outcome.clone()), "{profile:?}");
+        }
+        assert!(matches!(trace::cross_replay(&trace, &mut Reference, exe, Options::default()), Err(ReplayError::Executor(_))));
+        let other = Options { step_limit: Options::default().step_limit.saturating_add(1), ..Options::default() };
+        assert!(matches!(trace::cross_replay(&trace, &mut translator(TargetProfile::OPTIMIZING), exe, other), Err(ReplayError::Options)));
+        let steps = Trace { steps: trace.steps.saturating_add(1), ..trace.clone() };
+        assert!(matches!(trace::cross_replay(&steps, &mut translator(TargetProfile::OPTIMIZING), exe, Options::default()), Err(ReplayError::Steps { .. })));
+    }
+}
+
 /// 記録した画面か音の一つ (画素・PCM・時刻・形式) を変えると、再生はちょうどその位置で食い違う。
 #[test]
 fn a_changed_frame_or_sound_is_found() {
