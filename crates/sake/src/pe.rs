@@ -9,10 +9,12 @@ use kome::{Access, Prot};
 use crate::guest::{GRANULE, PAGE, align_up, host_len};
 
 mod exports;
+mod resources;
 mod seh;
 
 pub use seh::Handlers;
 pub use exports::{Export, Exports};
+pub use resources::{Data, Key, Resources};
 
 /// 受け付けるイメージの大きさの上限。
 pub const MAX_IMAGE: u32 = 0x1000_0000;
@@ -71,6 +73,8 @@ pub enum Defect {
     Export,
     /// 読み込みの設定のディレクトリが短い、または SafeSEH の表がイメージの外にある。
     LoadConfig,
+    /// 資源のディレクトリが壊れている、三段でない、またはイメージの外を指す。
+    Resource,
 }
 
 /// 正しいファイルだが、このローダが扱わないもの。
@@ -169,8 +173,8 @@ pub struct Image {
     pub dll: bool,
     /// export (無ければ空)。
     pub exports: Exports,
-    /// 資源のディレクトリ (.rsrc) がある。
-    pub resources: bool,
+    /// 資源のディレクトリ (.rsrc)。無ければ `None`。
+    pub resources: Option<Resources>,
     /// 例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub handlers: Handlers,
 }
@@ -434,10 +438,7 @@ fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
     if directory(DIR_COM).is_some() {
         return Err(PeError::Unsupported(Feature::Managed));
     }
-    let tls = match directory(DIR_TLS) {
-        Some((rva, len)) => Some(tls(&contents, opt.base, rva, len)?),
-        None => None,
-    };
+    let tls = directory(DIR_TLS).map(|(rva, len)| tls(&contents, opt.base, rva, len)).transpose()?;
     let relocations = match directory(DIR_RELOC) {
         Some((rva, len)) => relocations(&contents, rva, len)?,
         None => Vec::new(),
@@ -446,6 +447,7 @@ fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
         Some((rva, len)) => exports::exports(&contents, rva, len)?,
         None => Exports::default(),
     };
+    let resources = directory(DIR_RESOURCE).map(|(rva, len)| resources::resources(&contents, rva, len)).transpose()?;
     let imports = match directory(DIR_IMPORT) {
         Some((rva, _)) => imports(&contents, rva)?,
         None => Vec::new(),
@@ -465,7 +467,7 @@ fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
         tls,
         dll,
         exports,
-        resources: directory(DIR_RESOURCE).is_some(),
+        resources,
     })
 }
 

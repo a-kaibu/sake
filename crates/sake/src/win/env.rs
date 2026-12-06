@@ -52,18 +52,17 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: メモリの経路そのものが壊れれば `Broken`、写しのページの権限を戻せなければその `End` @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 後: `access` をそのプロセスのメモリで行った結果。書いた写しのページは kome の権限を書いた後の権限に戻した @test(sake::headless the_default_host_matches_windows) @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 拒む: メモリの経路そのものが壊れれば `Broken`@test(a_host_failure_and_a_hang_return_every_host_file)
+    /// - 後: `access` をそのプロセスのメモリで行った結果 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
     pub fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
         let mut memory = Memory::new(self.kernel, process, self.backings, self.region);
         let result = access(&mut memory);
-        if let Some(broken) = memory.broken() {
-            return Err(End::Broken(Broken::Memory(broken)));
+        match memory.broken() {
+            Some(broken) => Err(End::Broken(Broken::Memory(broken))),
+            None => Ok(result),
         }
-        self.backings.settle_copies(self.kernel)?;
-        Ok(result)
     }
 
     /// 空いている範囲へ、0 で埋めた内容を持つマッピングを置く。
@@ -138,14 +137,14 @@ impl<'a> Env<'a> {
         self.backings.copies()
     }
 
-    /// `process` の `page` から始まるページを、書くまでの写しとして覚える (書いた後の権限は `prot`)。
+    /// `process` の、基底 `base`・内容の実体 `backing` のイメージの書くまでの写しのページ (立ったビット) を覚える。
     ///
     /// # 契約
-    /// - 前: `page` は kome に [`crate::copies::shared`] の権限で置いたページの先頭 @caller
+    /// - 前: 立ったビットのページはイメージの書き込める節のページ @caller
     /// - 後: そのページは書いていない写し @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
     /// - 変える: self.backings
-    pub fn defer_copy(&mut self, process: ProcessId, page: u32, prot: Prot) {
-        self.backings.defer_copy(process, page, prot);
+    pub fn defer_copies(&mut self, process: ProcessId, backing: BackingId, base: u32, unwritten: Vec<u64>) {
+        self.backings.defer_copies(process, backing, base, unwritten);
     }
 
     /// `process` の `range` の権限を `prot` にする (速い経路の表へも知らせる)。

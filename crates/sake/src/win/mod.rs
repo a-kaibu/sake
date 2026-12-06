@@ -314,7 +314,7 @@ pub struct Windows {
     image_size: u32,
     image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
-    image_resources: bool,
+    image_resources: Option<crate::pe::Resources>,
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
     image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
@@ -454,7 +454,7 @@ impl Windows {
             image_base: 0,
             image_size: 0,
             image_exports: crate::pe::Exports::default(),
-            image_resources: false,
+            image_resources: None,
             image_handlers: crate::pe::Handlers::Any,
             code_page,
             tls: None,
@@ -479,7 +479,7 @@ impl Windows {
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
-        win.image_resources = image.resources;
+        win.image_resources = core::mem::take(&mut image.resources);
         win.image_handlers = core::mem::take(&mut image.handlers);
         win.image_size = image.size();
         win.image_exports = core::mem::take(&mut image.exports);

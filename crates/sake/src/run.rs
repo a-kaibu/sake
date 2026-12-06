@@ -581,7 +581,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 実行権を得たスレッドの状態が無い、実行器かメモリの障害、拒否された実行権なら `End`。扱わない命令と割り込みは `Unsupported`
-    /// - 後: 実行権の予算 (命令の上限まで) だけ命令を実行し、CPU の状態を保存し、実行権を返して、書いた写しのページの権限を戻し、サービス中なら入口・例外を互換層で処理する。実行した数を返す
+    /// - 後: 実行権の予算 (命令の上限まで) だけ命令を実行し、CPU の状態を保存し、実行権を返して、サービス中なら入口・例外を互換層で処理する。実行した数を返す
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 実行した後で処理の途中で止まる
     /// - 順序: 実行し、CPU を保存してから実行権を返し、時刻を進めてから互換層で処理する
@@ -611,8 +611,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps));
         self.leave(open);
         let fate = fate.map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
-        // 実行の中で書いた写しのページを、速い経路が直に書ける権限に戻す。
-        self.backings.settle_copies(&mut self.kernel)?;
         self.advance()?;
         match fate {
             ThreadFate::Ready | ThreadFate::Exited(_) => return Ok(ran.steps),

@@ -4,7 +4,7 @@
 //! ファイルを sake も読む」ではなく、sake が読み切ったファイルについて、読んだ中身が object の
 //! 読み方と同じことを確かめる: 望む基底・入口・大きさ・サブシステム・スタック・DLL か、
 //! セクションの中身と権限、import (モジュール・名前か序数・書く場所)、再配置 (HIGHLOW の場所)、
-//! export (序数の基底・アドレス・転送・名前)。
+//! export (序数の基底・アドレス・転送・名前)、資源 (種類・名前・言語ごとの内容の位置と大きさ)。
 //!
 //! object は import・export の表と名前が一つのセクションの中にあるものだけを読む (Windows の
 //! ローダはイメージのどこにあっても読む)。壊したヘッダで object がその表を読めないときは、その表は
@@ -19,14 +19,15 @@
 #[cfg(test)]
 mod pe_object {
     use object::LittleEndian as LE;
-    use object::pe::{IMAGE_DIRECTORY_ENTRY_BASERELOC, IMAGE_DIRECTORY_ENTRY_EXPORT, IMAGE_DIRECTORY_ENTRY_IMPORT, IMAGE_FILE_DLL, IMAGE_REL_BASED_ABSOLUTE, IMAGE_REL_BASED_HIGHLOW, ImageNtHeaders32};
-    use object::read::pe::{ExportTarget, ImageNtHeaders, ImageOptionalHeader, ImageThunkData, PeFile32};
+    use object::pe::{IMAGE_DIRECTORY_ENTRY_BASERELOC, IMAGE_DIRECTORY_ENTRY_EXPORT, IMAGE_DIRECTORY_ENTRY_IMPORT, IMAGE_DIRECTORY_ENTRY_RESOURCE, IMAGE_FILE_DLL, IMAGE_REL_BASED_ABSOLUTE, IMAGE_REL_BASED_HIGHLOW, ImageNtHeaders32};
+    use object::read::pe::{ExportTarget, ImageNtHeaders, ImageOptionalHeader, ImageThunkData, PeFile32, ResourceDirectory, ResourceDirectoryEntryData, ResourceNameOrId};
     use proptest::prelude::*;
     use sake::guest::PAGE;
-    use sake::pe::{Export, Exports, Image, Symbol, parse, parse_dll};
+    use sake::pe::{Export, Exports, Image, Key, Resources, Symbol, parse, parse_dll};
 
     /// 試験のゲストの実行ファイルと DLL。
-    const EXES: [(&str, &[u8]); 12] = [
+    const EXES: [(&str, &[u8]); 13] = [
+        ("loadstr", sake_testkit::LOADSTR),
         ("dll", sake_testkit::DLL),
         ("headless", sake_testkit::HEADLESS),
         ("exit_during_read", sake_testkit::EXIT_DURING_READ),
@@ -194,7 +195,63 @@ mod pe_object {
             }
             Err(_) => unread.push("export"),
         } }
+        if !present(IMAGE_DIRECTORY_ENTRY_RESOURCE) {
+            same("資源", format!("{:?}", image.resources.is_some()), "false".to_owned());
+        } else { match resources(&pe, file) {
+            Some(theirs) => {
+                let ours: Vec<Resource> = image.resources.iter().flat_map(Resources::all).map(|(kind, name, data)| (key(kind), key(name), data.iter().map(|data| (data.language, data.rva, data.size)).collect())).collect();
+                same("資源", format!("{ours:?}"), format!("{theirs:?}"));
+            }
+            None => unread.push("資源"),
+        } }
         (found, unread)
+    }
+
+    /// 資源の一つ: 種類、名前、言語ごとの (言語、RVA、大きさ)。
+    type Resource = (String, String, Vec<(u16, u32, u32)>);
+
+    fn key(key: &Key) -> String {
+        match key {
+            Key::Id(id) => format!("#{id}"),
+            Key::Name(units) => String::from_utf16_lossy(units),
+        }
+    }
+
+    fn object_key(entry: &object::pe::ImageResourceDirectoryEntry, directory: ResourceDirectory<'_>) -> Option<String> {
+        match entry.name_or_id() {
+            ResourceNameOrId::Id(id) => Some(format!("#{id}")),
+            ResourceNameOrId::Name(name) => name.data(directory).ok().map(|units| String::from_utf16_lossy(&units.iter().map(|unit| unit.get(LE)).collect::<Vec<u16>>())),
+        }
+    }
+
+    /// object が読む資源の三段 (種類、名前の順)。三段の形でなければ `None`。
+    fn resources(pe: &PeFile32<'_>, file: &[u8]) -> Option<Vec<Resource>> {
+        let directory = pe.data_directories().resource_directory(file, &pe.section_table()).ok()??;
+        let mut out = Vec::new();
+        for kind in directory.root().ok()?.entries {
+            let ResourceDirectoryEntryData::Table(names) = kind.data(directory).ok()? else { return None };
+            for name in names.entries {
+                let ResourceDirectoryEntryData::Table(languages) = name.data(directory).ok()? else { return None };
+                let mut found = Vec::new();
+                for language in languages.entries {
+                    let ResourceNameOrId::Id(id) = language.name_or_id() else { return None };
+                    let ResourceDirectoryEntryData::Data(data) = language.data(directory).ok()? else { return None };
+                    found.push((id, data.offset_to_data.get(LE), data.size.get(LE)));
+                }
+                out.push((object_key(kind, directory)?, object_key(name, directory)?, found));
+            }
+        }
+        // sake は (種類、名前) の順に並べる (番号と文字列の順は鍵の型の順)。同じ順に並べて比べる。
+        out.sort_by(|a, b| sort_key(&a.0).cmp(&sort_key(&b.0)).then(sort_key(&a.1).cmp(&sort_key(&b.1))));
+        Some(out)
+    }
+
+    /// `key` の文字の並べ順 (番号が先、番号の値か文字列の UTF-16 の順)。
+    fn sort_key(key: &str) -> (u8, u32, Vec<u16>) {
+        match key.strip_prefix('#').and_then(|id| id.parse::<u32>().ok()) {
+            Some(id) => (0, id, Vec::new()),
+            None => (1, 0, key.encode_utf16().collect()),
+        }
     }
 
     fn read(file: &[u8], dll: bool) -> Option<Image> {
@@ -217,6 +274,8 @@ mod pe_object {
         }
         let exports: usize = DLLS.iter().map(|(_, file)| read(file, true).map_or(0, |image| image.exports.entries.len())).sum();
         assert!(exports > 0, "DLL に export が無い (比べたことにならない)");
+        let resources: usize = EXES.iter().map(|(_, file)| read(file, false).and_then(|image| image.resources).map_or(0, |resources| resources.all().count())).sum();
+        assert!(resources > 0, "資源を持つゲストが無い (比べたことにならない)");
     }
 
     /// NumberOfRvaAndSizes が 0 のファイル: sake はデータディレクトリの無いイメージとして読み、object は

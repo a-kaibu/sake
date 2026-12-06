@@ -3,23 +3,22 @@
 //! どのページが書かれたかを答えられず、krkr2 の `VirtualQuery` で止まった。
 //!
 //! 写しを保つ口が全て揃っていること:
-//! - crates/sake/src/load.rs: 書き込める節を `shared(` の権限で置き、`defer_copy(` で覚える。
-//! - crates/sake/src/mem.rs: 基準の経路が写しへの書き込みを許し (`copy_span(`)、書いたら `.wrote(` で移す。
-//! - 実行の一区切り (run.rs の `fn slice`) とメモリへのアクセス (win/env.rs の `fn mem`) の後で
-//!   `settle_copies(` を呼び、速い経路が直に書ける権限へ戻す。
+//! - crates/sake/src/load.rs: 書き込める節のページを `defer_copies(` で覚える。
+//! - crates/sake/src/mem.rs: 基準の経路が書いたページを `.wrote(` で消す。最初の書き込みは必ずここを通る。
+//! - kome の権限を書き込みを除いたものにしない (`settle_copies`・`shared(` を作らない): 書くまで全ての
+//!   書き込みが遅い経路を通り、性能のゲート (compute_v8.memory_calls) に落ちた。
 //! - crates/sake/src/win/vm.rs は書き込めるイメージのページを扱わない使い方にしない。
 
 use crate::{Repo, Report, Rule};
 
 /// (ファイル、関数の始まり (空ならファイル全体)、要る印、理由)。
-const NEEDED: [(&str, &str, &str, &str); 6] = [
-    ("crates/sake/src/load.rs", "pub fn place(", "shared(prot)", "書き込める節は書き込みを除いた権限で置く"),
-    ("crates/sake/src/load.rs", "pub fn place(", "defer_copy(", "書き込める節のページを写しとして覚える"),
-    ("crates/sake/src/mem.rs", "fn walk(", "copy_span(", "基準の経路が写しへの書き込みを許す"),
-    ("crates/sake/src/mem.rs", "fn walk(", ".wrote(", "書いた写しを「書いた」へ移す"),
-    ("crates/sake/src/run.rs", "fn slice(", "settle_copies(", "実行の一区切りの後で書いた写しの権限を戻す"),
-    ("crates/sake/src/win/env.rs", "pub fn mem<", "settle_copies(", "メモリへのアクセスの後で書いた写しの権限を戻す"),
+const NEEDED: [(&str, &str, &str, &str); 2] = [
+    ("crates/sake/src/load.rs", "pub fn place(", "defer_copies(", "書き込める節のページを写しとして覚える"),
+    ("crates/sake/src/mem.rs", "fn walk(", ".wrote(", "基準の経路が書いた写しのページを消す"),
 ];
+
+/// 作ってはならない口 (写しのページを kome で書けない権限にして、書くたびに遅い経路を通す)。
+const SLOW: [&str; 2] = ["fn settle_copies(", "fn shared("];
 
 /// 扱わない使い方にしてはならない場合。
 const REFUSED: (&str, &str) = ("crates/sake/src/win/vm.rs", "\"イメージの書き込めるページ\"");
@@ -49,6 +48,13 @@ pub fn write_copy(repo: &Repo, report: &mut Report) {
             report.add(file, 1, format!("{start} の中に {mark} が無い: {why} (guest/imgwrite.golden の書くまでの写し)"));
         }
     }
+    for (path, text) in repo.under("crates/sake/src/", ".rs") {
+        for (at, line) in text.lines().enumerate() {
+            if SLOW.iter().any(|mark| line.contains(mark)) {
+                report.add(path, at.saturating_add(1), "写しのページを kome で書けない権限にしない (書くまで全ての書き込みが遅い経路を通る)。最初の書き込みは基準の経路で覚える");
+            }
+        }
+    }
     let (file, case) = REFUSED;
     for (at, line) in repo.text(file).lines().enumerate() {
         if line.contains(case) {
@@ -57,14 +63,14 @@ pub fn write_copy(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 自己試験: 書き込める節を書いた後の権限で置く。
-fn map_writable(repo: &mut Repo) {
-    repo.edit("crates/sake/src/load.rs", |text| text.replacen("env.map(process, range, shown, shared(prot))?", "env.map(process, range, shown, prot)?", 1));
+/// 自己試験: 書き込める節のページを覚えない。
+fn never_deferred(repo: &mut Repo) {
+    repo.edit("crates/sake/src/load.rs", |text| text.replacen("    env.defer_copies(process, backing, base, copies);\n", "    drop(copies);\n", 1));
 }
 
-/// 自己試験: 実行の一区切りの後で権限を戻さない。
-fn no_settle_after_slice(repo: &mut Repo) {
-    repo.edit("crates/sake/src/run.rs", |text| text.replacen("        self.backings.settle_copies(&mut self.kernel)?;\n", "", 1));
+/// 自己試験: 権限を戻す口を作る。
+fn slow_copies(repo: &mut Repo) {
+    repo.append("crates/sake/src/copies.rs", &format!("\npub {}) {{}}\n", SLOW[0]));
 }
 
 /// 自己試験: 書いた写しを移さない。
@@ -78,12 +84,12 @@ fn refuse_again(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 4] = [map_writable, no_settle_after_slice, never_moved, refuse_again];
+pub(crate) const BREAKS: [fn(&mut Repo); 4] = [never_deferred, slow_copies, never_moved, refuse_again];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "write-copy",
-    about: "イメージの書き込める節は書くまでの写しで置き、書いたら私有にして権限を戻す口が揃っている",
+    about: "イメージの書き込める節のページを書くまでの写しとして覚え、基準の経路の最初の書き込みで消す (kome の権限は変えない)",
     check: write_copy,
     breaks: &BREAKS,
 };

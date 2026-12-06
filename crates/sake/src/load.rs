@@ -3,11 +3,8 @@
 //! イメージの内容は一つの実体に置き、ページの権限が同じ並びごとにマッピングする。内容を
 //! 見せないページは予約だけにする。
 
-use std::collections::BTreeSet;
-
 use kome::{Access, BackingOffset, MapSource, PageSize, ProcessId, Prot};
 
-use crate::copies::shared;
 
 use crate::end::{Broken, End, Unsupported};
 use crate::guest::{GRANULE, PAGE, Va, host_len};
@@ -75,17 +72,6 @@ pub struct Placed {
     pub patched: Vec<u32>,
 }
 
-/// ページの置き方。
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Placing {
-    /// 内容を見せない (予約だけ)。
-    Reserved,
-    /// その権限でそのまま見せる。
-    Plain(Prot),
-    /// 書くまでの写し (Windows の PAGE_WRITECOPY)。値は書いた後の権限。
-    Copy(Prot),
-}
-
 /// イメージを `process` へ置き、基底と書き換えた書き込めるページを返す。`bind` は import ごとに境界の
 /// 入口のアドレスを返す。イメージを受け取り、内容をその場で書き換えて実体へ写す (内容を複製しない)。
 /// 書き込める節のページは、置くときに書き換えたものを除いて書くまでの写しにする ([`crate::copies`])。
@@ -107,17 +93,24 @@ pub fn place(
     let size = image.size();
     let Image { mut contents, pages, relocations, imports, .. } = image;
     let delta = base.wrapping_sub(image.preferred_base);
-    let mut touched = BTreeSet::new();
+    // 書き込める節のページ (書くまでの写し)。置くときに書き換えたページは写しから外して覚える。
+    let mut copies = vec![0u64; pages.len().div_ceil(64)];
+    for (index, prot) in pages.iter().enumerate() {
+        if prot.is_some_and(|prot| prot.allows(Access::Write)) && let Some(bits) = copies.get_mut(index / 64) {
+            *bits |= 1 << (index % 64);
+        }
+    }
+    let mut patched = Vec::new();
     if delta != 0 {
         for &at in &relocations {
             patch(&mut contents, at, |value| value.wrapping_add(delta))?;
-            touch(&mut touched, at);
+            touch(&mut copies, &mut patched, base, at);
         }
     }
     for import in &imports {
         let target = bind(import)?;
         patch(&mut contents, import.slot, |_| target)?;
-        touch(&mut touched, import.slot);
+        touch(&mut copies, &mut patched, base, import.slot);
     }
 
     let backing = env.kernel.create_backing(process, u64::from(size))?;
@@ -130,59 +123,44 @@ pub fn place(
         }
     }
 
-    let mut placings = Vec::with_capacity(pages.len());
-    let mut patched = Vec::new();
-    for (index, prot) in pages.iter().enumerate() {
-        let placing = match *prot {
-            None => Placing::Reserved,
-            Some(prot) if !prot.allows(Access::Write) => Placing::Plain(prot),
-            Some(prot) if touched.contains(&index) => {
-                patched.push(page_at(base, index)?);
-                Placing::Plain(prot)
-            }
-            Some(prot) => Placing::Copy(prot),
-        };
-        placings.push(placing);
-    }
-    // 置き方が同じページの並びごとに置く。
+    // 権限が同じページの並びごとに置く。
     let mut first = 0usize;
-    while let Some(&placing) = placings.get(first) {
-        let mut count = 0usize;
-        while placings.get(first.saturating_add(count)) == Some(&placing) {
-            count = count.saturating_add(1);
-        }
+    while first < pages.len() {
+        let prot: Option<Prot> = *pages.get(first).ok_or(state("ページの表"))?;
+        let count = pages.iter().skip(first).take_while(|page| **page == prot).count();
         let offset = u32::try_from(first).ok().and_then(|page| page.checked_mul(PAGE)).ok_or(state("ページの位置"))?;
         let len = u32::try_from(count).ok().and_then(|pages| pages.checked_mul(PAGE)).ok_or(state("ページの数"))?;
         let range = Va::new(base).checked_add(offset).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;
-        let shown = MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) };
-        match placing {
-            Placing::Reserved => env.map(process, range, MapSource::Reserved, Prot::NONE)?,
-            Placing::Plain(prot) => env.map(process, range, shown, prot)?,
-            Placing::Copy(prot) => {
-                let mapped = env.map(process, range, shown, shared(prot))?;
-                for index in first..first.saturating_add(count) {
-                    env.defer_copy(process, page_at(base, index)?, prot);
-                }
-                mapped
-            }
+        let source = match prot {
+            Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
+            None => MapSource::Reserved,
         };
+        env.map(process, range, source, prot.unwrap_or(Prot::NONE))?;
         first = first.saturating_add(count);
     }
+    env.defer_copies(process, backing, base, copies);
     // 以後はマッピングだけが実体を生かす。
     env.kernel.release_backing(process, backing)?;
     Ok(Placed { base: Va::new(base), patched })
 }
 
-/// 内容の `at` から 4 バイトにかかるページの番号を `touched` に入れる。
+/// 内容の `at` から 4 バイトにかかる書くまでの写しのページを、写しから外して `patched` に足す
+/// (基底 `base` でのページの先頭)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `at` と `at + 3` のページの番号が `touched` にある
-/// - 変える: touched
-fn touch(touched: &mut BTreeSet<usize>, at: u32) {
+/// - 後: `at` と `at + 3` のページは写しでなく、写しだったページは `patched` に一度だけある
+/// - 変える: copies, patched
+fn touch(copies: &mut [u64], patched: &mut Vec<u32>, base: u32, at: u32) {
     for byte in [at, at.saturating_add(3)] {
-        if let Ok(index) = usize::try_from(byte / PAGE) {
-            touched.insert(index);
+        let Ok(index) = usize::try_from(byte / PAGE) else { continue };
+        let Some(bits) = copies.get_mut(index / 64) else { continue };
+        let bit = 1 << (index % 64);
+        if *bits & bit != 0 {
+            *bits &= !bit;
+            if let Ok(page) = page_at(base, index) {
+                patched.push(page);
+            }
         }
     }
 }
