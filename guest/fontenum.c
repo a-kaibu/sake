@@ -6,7 +6,8 @@
  *   形の名前・文字集合の名前)、TEXTMETRICA の欄、TrueType なら NEWTEXTMETRICA の残りと FONTSIGNATURE、FontType、
  *   lParam を書き、関数の答えを書く。
  * - 呼び戻しが 0 を返すと止まるか、0 と 1 の他の答え、無い名前、0 でない dwFlags、メモリ DC と画面の DC の違い、
- *   LOGFONTA の文字集合と名前の他の欄 (高さ・太さ・斜体・品質、lfPitchAndFamily)。
+ *   LOGFONTA の文字集合と名前の他の欄 (高さ・太さ・斜体・品質、lfPitchAndFamily。NScripter は SHIFTJIS_CHARSET に 1 を渡す)。
+ * - 初めの行は GetACP (1252 の CI と、932 の Windows で測った guest/fontenum.932.txt を分ける)。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -75,6 +76,7 @@ IMPORT int WINAPI EnumFontFamiliesExA(HANDLE dc, LOG_FONT *font, FONTENUMPROCA p
 IMPORT HANDLE WINAPI CreateCompatibleDC(HANDLE dc);
 IMPORT BOOL WINAPI DeleteDC(HANDLE dc);
 IMPORT HDC WINAPI GetDC(HWND hwnd);
+IMPORT UINT WINAPI GetACP(void);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 
 #define MARK 1234u
@@ -230,6 +232,7 @@ void entry(void) {
     HDC screen;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("fontenum: start\r\n");
+    line("acp", GetACP());
     memory = CreateCompatibleDC(NULL);
     screen = GetDC(NULL);
     answer_with = 1;
@@ -251,6 +254,8 @@ void entry(void) {
     header_fill = 0;
     pitch_fill = 0x22;
     enumerate("pitch", memory, 0, "Arial", 0, -1, 1);
+    pitch_fill = 1;
+    enumerate("shiftjis.pitch", memory, 128, "", 0, -1, 1);
     pitch_fill = 0;
     answer_with = 5;
     enumerate("answer.five", memory, 0, "Arial", 0, -1, 1);

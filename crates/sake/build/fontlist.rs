@@ -23,7 +23,8 @@ const MEASURED: [(&str, u32, &str); 7] = [
 ];
 
 /// 測った列挙と同じ行を受けなければならない列挙 (呼び戻しの数だけを書いた列挙を含む): 行の名前、同じはずの列挙。
-const SAME_AS: [(&str, &str); 6] = [
+const SAME_AS: [(&str, &str); 7] = [
+    ("shiftjis.pitch", "shiftjis"),
     ("upper", "arial"),
     ("screen.default", "default"),
     ("screen.arial", "arial"),
@@ -32,6 +33,8 @@ const SAME_AS: [(&str, &str); 6] = [
     ("pitch", "arial.ansi"),
 ];
 
+/// 測った Windows の ANSI のコードページ (CI の Windows は 1252)。
+const ANSI_PAGE: u32 = 1252;
 /// 最後のエラーの印 (変えなければこのまま)。
 const MARK: u32 = 1234;
 /// TrueType の FontType。
@@ -149,6 +152,12 @@ pub fn generate(golden: &str) -> Result<String, String> {
     let mut summaries: Vec<(String, Summary)> = Vec::new();
     for line in golden.lines() {
         if line.starts_with("fontenum: ") {
+            continue;
+        }
+        if let Some(acp) = line.strip_prefix("acp=") {
+            if hex(acp)? != ANSI_PAGE {
+                return Err(format!("1252 の Windows で測った出力でない (GetACP {acp})"));
+            }
             continue;
         }
         if let Some((label, rest)) = line.split_once(".font ") {
