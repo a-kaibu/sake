@@ -82,7 +82,7 @@ fn kind_of(object: &Object) -> Option<u32> {
         Object::Pen(..) => Some(OBJ_PEN),
         Object::Brush(_) => Some(OBJ_BRUSH),
         Object::Palette(_) => Some(OBJ_PAL),
-        Object::Font(_) => Some(OBJ_FONT),
+        Object::Font(..) => Some(OBJ_FONT),
         Object::Bitmap(..) => Some(OBJ_BITMAP),
         Object::ColorSpace => Some(OBJ_COLORSPACE),
         Object::Dc(dc) => match dc.surface {
@@ -104,6 +104,7 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out
     let words = match win.gdi.get(Hgdi(object)).map_or(Shape::NotObject, shape_of) {
         Shape::NotObject => return Err(unsupported(API, "DC か GDI のオブジェクトでない値")),
         Shape::DeletedPen => return Err(unsupported(API, "選んだまま消したペン")),
+        Shape::DeletedFont => return Err(unsupported(API, "消したフォント")),
         Shape::Pen(pen) => return pen::pen_object(win, env, pen, size, out),
         Shape::Font(font) => return font::font_object(win, env, &font, size, out),
         Shape::Palette(entries) => return palette::palette_object(win, env, &entries, size, out),
@@ -130,6 +131,8 @@ enum Shape {
     NotObject,
     /// DC に選んだまま消したペン。
     DeletedPen,
+    /// 消したフォント。
+    DeletedFont,
     /// ペン。
     Pen(pen::Pen),
     /// フォント。
@@ -158,7 +161,8 @@ fn shape_of(object: &Object) -> Shape {
         Object::Dc(_) => Shape::NotObject,
         Object::Pen(_, Life::Deleted) => Shape::DeletedPen,
         Object::Pen(pen, Life::Live) => Shape::Pen(*pen),
-        Object::Font(font) => Shape::Font(*font),
+        Object::Font(font, Life::Live) => Shape::Font(*font),
+        Object::Font(_, Life::Deleted) => Shape::DeletedFont,
         Object::Palette(entries) => Shape::Palette(entries.clone()),
         Object::Brush(brush) => Shape::Brush(*brush),
         Object::ColorSpace => Shape::ColorSpace,

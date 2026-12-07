@@ -113,7 +113,10 @@ fn read_singles(lines: &BTreeMap<&str, &str>) -> Result<[Single; 256], String> {
 /// `XX:列` の並び (先頭は空白)。
 fn keyed(text: &str) -> Result<BTreeMap<u8, Vec<u16>>, String> {
     let mut out = BTreeMap::new();
-    for cell in text.split(' ').filter(|cell| !cell.is_empty()) {
+    for cell in text.split(' ') {
+        if cell.is_empty() {
+            continue;
+        }
         let (key, value) = cell.split_once(':').ok_or_else(|| format!("XX:列 でない: {cell}"))?;
         let value = units(value)?.ok_or_else(|| format!("フラグ無しの変換がエラーになった: {cell}"))?;
         out.insert(hex8(key)?, value);

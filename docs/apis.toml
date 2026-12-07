@@ -795,9 +795,23 @@ verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows"]
 
 [[api]]
 module = "gdi32"
+name = "EnumFontFamiliesExA"
+args = 5
+contract = "LOGFONTA の文字集合と名前の組ごとに Windows 実機で測った順に、書体を呼び戻し (ENUMLOGFONTEXA、NEWTEXTMETRICEXA か TEXTMETRICA、FontType、lParam) へ渡す。DEFAULT_CHARSET と空の名前は書体と文字集合の組の全て、文字集合と空の名前はその文字集合を扱う書体、名前があればその書体の形と文字集合の組 (名前の大文字と小文字は区別しない)。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の呼び戻しの答え、書体が無ければ呼ばずに 1。DC の種類・dwFlags・LOGFONTA の他の欄は答えを変えない。最後のエラーは変えない。"
+unsupported = [
+    "DC でないハンドル",
+    "932 の設定の書体の一覧",
+    "読めない LOGFONTA",
+    "NUL の無い名前",
+    "測っていない文字集合と名前の組",
+]
+verified = ["fontenum.golden: default, shiftjis, ansi, arial, arial.ansi, system, upper, missing, stop.first, stop.third, flags, screen.default, screen.arial, fields, pitch, answer.five"]
+
+[[api]]
+module = "gdi32"
 name = "SelectObject"
 args = 2
-contract = "ビットマップ・ブラシ・ペンを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN)。別の DC に選んである装置のビットマップは選ばずに NULL。最後のエラーは変えない。"
+contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである装置のビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。"
 unsupported = [
     "DC でないハンドル",
     "別の DC に選んであるビットマップ",
@@ -806,13 +820,13 @@ unsupported = [
     "選んだまま消したペン",
     "ウィンドウの DC へのビットマップ",
 ]
-verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours", "devbitmap.golden: select.ok, select.other, restore"]
+verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours", "devbitmap.golden: select.ok, select.other, restore", "fontselect.golden: memory.first, memory.again, memory.second, memory.stock10, memory.stock15, memory.stock17, memory.back, delete.reselect, deleted.select, null.dc, screen.first, screen.back, memory.keep, dead.dc"]
 
 [[api]]
 module = "gdi32"
 name = "DeleteObject"
 args = 1
-contract = "ビットマップ (画素のメモリも外す)・ブラシ・論理パレット・ペン・作ったフォントを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE・BLACK_PEN を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。DC に選んであるペンは TRUE を返すがペンのまま残り (GetObjectType は 1、選ぶのをやめた後も)、もう一度消すと FALSE。"
+contract = "ビットマップ (画素のメモリも外す)・ブラシ・論理パレット・ペン・作ったフォントを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE・BLACK_PEN を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。フォントは選んでいてもいなくても表に残り (GetObjectType は 6、選べない)、もう一度消すと FALSE。DC に選んであるペンは TRUE を返すがペンのまま残り (GetObjectType は 1、選ぶのをやめた後も)、もう一度消すと FALSE。"
 unsupported = [
     "DC のハンドル",
     "DC に選んであるビットマップ",
@@ -820,7 +834,7 @@ unsupported = [
     "DC に選んであるパレット",
     "標準でない色空間",
 ]
-verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after", "fonts.golden: delete, delete.again"]
+verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after", "fonts.golden: delete, delete.again", "fontselect.golden: delete.selected, delete.selected.type, delete.after.type, second.delete"]
 
 [[api]]
 module = "gdi32"
@@ -830,6 +844,7 @@ contract = "種類ごとに測った大きさの規則で書く (最後のエラ
 unsupported = [
     "DC か GDI のオブジェクトでない値",
     "選んだまま消したペン",
+    "消したフォント",
     "既定の色空間に 0 と 124 以外の大きさ",
     "出力先が NULL",
     "DIB に BITMAP 以外の大きさ (DIBSECTION など)",

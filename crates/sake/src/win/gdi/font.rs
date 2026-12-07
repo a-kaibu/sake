@@ -16,7 +16,7 @@
 //!   同じ引数からでも別のハンドルを作り、最後のエラーは変えない。
 
 use super::api::write_guest;
-use super::Object;
+use super::{Life, Object};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -125,7 +125,7 @@ fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let handle = win.gdi.insert(Object::Font(Font::from_logfont(&bytes))).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi.insert(Object::Font(Font::from_logfont(&bytes), Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -161,7 +161,7 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
     if win.code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, "932 の画面で CP932 として正しくない名前"));
     }
-    let handle = win.gdi.insert(Object::Font(font)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 

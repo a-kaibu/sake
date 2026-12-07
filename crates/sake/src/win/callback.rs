@@ -52,6 +52,8 @@ pub enum Then {
     },
     /// EnumWindows の次のウィンドウ ([`crate::win::user::enumerate`])。
     Enumerate,
+    /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi::fontlist`])。
+    Fonts,
     /// 順に送るメッセージの列の続き ([`crate::win::user::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。

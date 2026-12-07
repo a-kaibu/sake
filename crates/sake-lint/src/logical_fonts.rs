@@ -6,9 +6,9 @@
 //! - font.rs の GetObjectA は大きさ 60 と 92 (`WHOLE_SIZES`) で名前を NUL まで (`font.face_len()`) 書く。
 //! - LOGFONTA のバイトからフォントを作るのは `Font::from_logfont` だけ (名前を最初の NUL で切り、31 バイトに収める)。
 //!   font.rs の外で `Font {` を組み立てない (build.rs の作る標準のフォントの表は除く)。
-//! - フォントは DC に選べない (SelectObject の「選べないハンドル」に `Object::Font(_)` がある) か、選べるなら
-//!   DeleteObject が選んだままのフォントを確かめる (`font_in_use`)。DeleteObject は作ったフォントをいつも消すので、
-//!   選べるようにして確かめを足し忘れると、DC が消したフォントを指したまま残る。
+//! - フォントは DC に選べる (guest/fontselect.golden)。DeleteObject はフォントを表から除かず、消したもの
+//!   (`Life::Deleted`、GetObjectType は OBJ_FONT のまま、選べない) にする。除くと、DC が無いハンドルを指したまま残り、
+//!   実機の GetObjectType の 6 とも違う。
 
 use crate::{Repo, Report, Rule};
 
@@ -19,10 +19,12 @@ const GDI_API_RS: &str = "crates/sake/src/win/gdi/api.rs";
 const WHOLE: &str = "(logfont.get(..HEADER_LEN.saturating_add(font.face_len())).unwrap_or(&logfont).to_vec(), LOGFONT_LEN)";
 /// 名前を NUL まで書く大きさ。
 const SIZES: &str = "const WHOLE_SIZES: [u32; 2] = [LOGFONT_LEN, 92];";
-/// SelectObject がフォントを選ばない行。
-const UNSELECTABLE: &str = "Some(Object::Dc(_) | Object::Font(_) | Object::ColorSpace) | None => return Err(unsupported(API, \"選べないハンドル\")),";
-/// DeleteObject が選んだままのフォントを確かめる印。
-const IN_USE: &str = "font_in_use(";
+/// DeleteObject がフォントを除かずに消したものにする行。
+const KEEP: &str = "if win.gdi.pen_in_use(object) || matches!(win.gdi.get(object), Some(Object::Font(..))) {";
+/// 消したものにするのがフォントも扱う行。
+const KEEP_FONT: &str = "if let Some(Object::Pen(_, life) | Object::Font(_, life)) = self.objects.get_mut(&handle) {";
+/// GDI のオブジェクトの表。
+const GDI_MOD_RS: &str = "crates/sake/src/win/gdi/mod.rs";
 
 /// 作った論理フォントの扱い。
 pub fn logical_fonts(repo: &Repo, report: &mut Report) {
@@ -31,8 +33,8 @@ pub fn logical_fonts(repo: &Repo, report: &mut Report) {
         report.add(FONT_RS, 1, "GetObjectA がフォントの大きさ 60 と 92 で名前を NUL まで書いて 60 を返さない (実機は NUL の後ろを書かない)");
     }
     let api = repo.text(GDI_API_RS);
-    if !api.contains(UNSELECTABLE) && !api.contains(IN_USE) {
-        report.add(GDI_API_RS, 1, "フォントを DC に選べるのに、DeleteObject が選んだままのフォントを確かめない (font_in_use)");
+    if !api.contains(KEEP) || !repo.text(GDI_MOD_RS).contains(KEEP_FONT) {
+        report.add(GDI_API_RS, 1, "DeleteObject がフォントを表から除く (実機は消したフォントも GetObjectType が 6 のまま、DC が指したまま残る)");
     }
     for (path, text) in repo.under("crates/sake/src/", ".rs") {
         if path == FONT_RS {
@@ -51,9 +53,9 @@ fn whole_logfont(repo: &mut Repo) {
     repo.edit(FONT_RS, |text| text.replace(SIZES, "const WHOLE_SIZES: [u32; 1] = [92];"));
 }
 
-/// 自己試験: フォントを選べるようにして、DeleteObject の確かめを足さない。
+/// 自己試験: DeleteObject がフォントを表から除く。
 fn selectable(repo: &mut Repo) {
-    repo.edit(GDI_API_RS, |text| text.replace(UNSELECTABLE, "Some(Object::Dc(_) | Object::ColorSpace) | None => return Err(unsupported(API, \"選べないハンドル\")),"));
+    repo.edit(GDI_API_RS, |text| text.replace(KEEP, "if win.gdi.pen_in_use(object) {"));
 }
 
 /// 自己試験: 名前を切らずにフォントを作る。
@@ -67,7 +69,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 3] = [whole_logfont, selectable, own_fo
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "logical-fonts",
-    about: "作った論理フォントは LOGFONTA の名前を NUL で切って Font::from_logfont だけで作り、GetObjectA は大きさ 60 と 92 で名前を NUL まで書き、DC に選べるなら DeleteObject が選んだままのフォントを確かめる",
+    about: "作った論理フォントは LOGFONTA の名前を NUL で切って Font::from_logfont だけで作り、GetObjectA は大きさ 60 と 92 で名前を NUL まで書き、DeleteObject はフォントを表から除かずに消したものにする",
     check: logical_fonts,
     breaks: &BREAKS,
 };

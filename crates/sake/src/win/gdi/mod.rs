@@ -10,6 +10,7 @@ pub mod device;
 mod draw;
 pub(crate) use draw::erase_background;
 pub mod font;
+pub mod fontlist;
 pub mod object;
 pub mod palette;
 pub mod pen;
@@ -18,7 +19,9 @@ pub mod surface;
 pub(crate) use draw::fill_rect;
 pub(crate) use draw::draw_bitmap;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+use kome::ThreadId;
 
 use crate::guest::Va;
 use crate::win::user::Hwnd;
@@ -46,6 +49,8 @@ const BLACK_PEN: u32 = 7;
 const DEFAULT_BITMAP: u32 = 21;
 /// DC の作成時に選ばれている標準のパレットの番号 (DEFAULT_PALETTE)。
 const DEFAULT_PALETTE: u32 = 15;
+/// DC の作成時に選ばれているフォントの番号 (SYSTEM_FONT。メモリ DC と画面の DC、guest/fontselect.golden)。
+const SYSTEM_FONT: u32 = 13;
 
 /// ブラシ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,6 +139,8 @@ pub struct Dc {
     pub pen: Hgdi,
     /// 背景の色と形、文字の色、ブラシの原点、ペンの位置。
     pub attributes: Attributes,
+    /// 選んでいるフォント (作ったときは SYSTEM_FONT)。
+    pub font: Hgdi,
 }
 
 /// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点と位置が 0)。値は確かめずに覚える。
@@ -162,7 +169,7 @@ impl Attributes {
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for Dc {
     fn clone(&self) -> Dc {
-        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes }
+        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
     }
 }
 
@@ -207,18 +214,20 @@ pub enum Object {
     /// ペンと、DC に選んだまま消したか。
     Pen(Pen, Life),
     /// 論理フォント。
-    Font(Font),
+    /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
+    Font(Font, Life),
     /// 既定の色空間 (標準のオブジェクトの番号 20)。
     ColorSpace,
 }
 
-/// ペンが消されたか。DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
-/// (GetObjectType は 1)、もう一度の DeleteObject は FALSE (選ぶのをやめた後も同じ)。
+/// ペンかフォントが消されたか。DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
+/// (GetObjectType は 1)、もう一度の DeleteObject は FALSE (選ぶのをやめた後も同じ)。DeleteObject したフォントは選んで
+/// いてもいなくても GetObjectType が 6 のまま残り、選べない (guest/fontselect.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Life {
     /// 使える。
     Live,
-    /// DC に選んだまま消した。
+    /// 消した (ペンは DC に選んだまま消したときだけ)。
     Deleted,
 }
 
@@ -227,12 +236,16 @@ pub enum Life {
 pub struct Gdi {
     objects: BTreeMap<Hgdi, Object>,
     next: u32,
+    /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
+    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<fontlist::Walk>>,
+    /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
+    dead_dcs: BTreeSet<Hgdi>,
 }
 
 impl Default for Gdi {
     fn default() -> Gdi {
         let objects = stock_objects().into_iter().map(|(index, object)| (stock(index), object)).collect();
-        Gdi { objects, next: FIRST_HANDLE }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new() }
     }
 }
 
@@ -267,6 +280,27 @@ impl Gdi {
         ABSENT_STOCK.contains(&index)
     }
 
+    /// メモリ DC を消し、そのハンドルを消した DC として覚える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::fontselect fontselect::the_default_host_matches_windows)
+    /// - 変える: self.objects, self.dead_dcs
+    pub fn retire_dc(&mut self, handle: Hgdi) {
+        self.objects.remove(&handle);
+        self.dead_dcs.insert(handle);
+    }
+
+    /// DeleteDC で消した DC のハンドルか。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `retire_dc` で消した DC のハンドルなら `true` @test(sake::fontselect fontselect::the_default_host_matches_windows)
+    #[must_use]
+    pub fn is_dead_dc(&self, handle: Hgdi) -> bool {
+        self.dead_dcs.contains(&handle)
+    }
+
     /// DC が作られたときに選ばれているペン。
     ///
     /// # 契約
@@ -287,14 +321,14 @@ impl Gdi {
         self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.pen == handle))
     }
 
-    /// ペンを、DC に選んだまま消したものにする。
+    /// ペンかフォントを、消したものにする (ハンドルは残る)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: ペンなら、DC に選んだまま消したもの (Life::Deleted) にする。ペンでなければ何もしない @test(the_stock_scenario_translated_matches_windows)
+    /// - 後: ペンかフォントなら、消したもの (Life::Deleted) にする。他は何もしない @test(the_stock_scenario_translated_matches_windows) @test(sake::fontselect fontselect::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub fn keep_deleted(&mut self, handle: Hgdi) {
-        if let Some(Object::Pen(_, life)) = self.objects.get_mut(&handle) {
+        if let Some(Object::Pen(_, life) | Object::Font(_, life)) = self.objects.get_mut(&handle) {
             *life = Life::Deleted;
         }
     }
@@ -319,7 +353,7 @@ impl Gdi {
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
             Some(Object::Palette(entries)) => Some(entries),
-            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -397,7 +431,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL }
+        Dc { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }
     }
 
     /// 画面の DC か。
@@ -493,7 +527,7 @@ impl Gdi {
     pub fn dc(&self, handle: Hgdi) -> Option<Dc> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(dc.clone()),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -507,7 +541,7 @@ impl Gdi {
     pub fn dc_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -521,7 +555,7 @@ impl Gdi {
     pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
         match self.objects.get(&handle) {
             Some(Object::Brush(brush)) => Some(*brush),
-            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -535,7 +569,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -549,7 +583,7 @@ impl Gdi {
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -577,7 +611,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
         }
     }
 
@@ -603,7 +637,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(_) | Object::ColorSpace) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
         }
     }
 

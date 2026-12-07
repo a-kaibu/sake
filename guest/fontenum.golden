@@ -1324,4 +1324,7 @@ stop.third=0x00000000 error=0x000004d2 calls=0x00000003
 flags=0x00000001 error=0x000004d2 calls=0x00000022
 screen.default=0x00000001 error=0x000004d2 calls=0x000003ce
 screen.arial=0x00000001 error=0x000004d2 calls=0x00000022
+fields=0x00000001 error=0x000004d2 calls=0x00000004
+pitch=0x00000001 error=0x000004d2 calls=0x00000004
+answer.five=0x00000005 error=0x000004d2 calls=0x00000004
 fontenum: exit

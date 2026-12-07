@@ -52,9 +52,16 @@ const WINTEXT_RS: &str = "crates/sake/src/win/user/wintext.rs";
 const OBJECT_RS: &str = "crates/sake/src/win/gdi/object.rs";
 const FINDRES_RS: &str = "crates/sake/src/win/findres.rs";
 const ATTRS_RS: &str = "crates/sake/src/win/gdi/attrs.rs";
+const FONTLIST_RS: &str = "crates/sake/src/win/gdi/fontlist.rs";
+const GDI_API_RS: &str = "crates/sake/src/win/gdi/api.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 55] = [
+const KEEPS: [(&str, &str, &str); 60] = [
+    (BUILD_RS, "guest.join(\"fontenum.golden\")", "書体の列挙の表を guest/fontenum.golden から作らない"),
+    (FONTLIST_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "fontlist.rs が測った書体の列挙の表を読まない"),
+    (GDI_RS, "font: stock(SYSTEM_FONT)", "DC の作成時のフォントが SYSTEM_FONT でない (guest/fontselect.golden の memory.first・screen.first)"),
+    (GDI_API_RS, "if win.gdi.is_dead_dc(Hgdi(dc)) {", "SelectObject が DeleteDC で消した DC を ERROR_INVALID_PARAMETER で断らない (guest/fontselect.golden の dead.dc)"),
+    (GDI_API_RS, "if win.gdi.is_stock(object) && matches!(win.gdi.get(object), Some(Object::Palette(_))) {", "SelectObject が標準のパレットを ERROR_INVALID_FUNCTION で断らない (guest/fontselect.golden の memory.stock15)"),
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -381,7 +388,27 @@ fn lower_order(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 42] = [hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, no_preclear, negative_silent, hash_refused, gray_solid, device_as_dib, null_info_refused, hand_syscolors, null_dc_refused];
+/// 自己試験: 書体の列挙の表を手で書く。
+fn hand_fonts(repo: &mut Repo) {
+    repo.edit(FONTLIST_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "static FONT_ROWS: [Listed; 0] = [];\nstatic FONT_LISTS: [(u8, &str, &[u16]); 0] = [];"));
+}
+
+/// 自己試験: DC の作成時のフォントを DEFAULT_GUI_FONT にする。
+fn gui_font_first(repo: &mut Repo) {
+    repo.edit(GDI_RS, |text| text.replace("font: stock(SYSTEM_FONT)", "font: stock(17)"));
+}
+
+/// 自己試験: 消した DC を DC でないハンドルとして断る。
+fn dead_dc_unsupported(repo: &mut Repo) {
+    repo.edit(GDI_API_RS, |text| text.replace("if win.gdi.is_dead_dc(Hgdi(dc)) {", "if false {"));
+}
+
+/// 自己試験: 標準のパレットも Unsupported にする。
+fn stock_palette_refused(repo: &mut Repo) {
+    repo.edit(GDI_API_RS, |text| text.replace("if win.gdi.is_stock(object) && matches!(win.gdi.get(object), Some(Object::Palette(_))) {", "if false {"));
+}
+
+pub(crate) const BREAKS: [fn(&mut Repo); 46] = [hand_fonts, gui_font_first, dead_dc_unsupported, stock_palette_refused, hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, no_preclear, negative_silent, hash_refused, gray_solid, device_as_dib, null_info_refused, hand_syscolors, null_dc_refused];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

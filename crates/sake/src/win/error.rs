@@ -15,6 +15,8 @@ impl WinError {
     pub const ACCESS_DENIED: WinError = WinError(5);
     /// ERROR_INVALID_HANDLE
     pub const INVALID_HANDLE: WinError = WinError(6);
+    /// ERROR_INVALID_FUNCTION (標準のパレットを SelectObject で選ぶ)。
+    pub const INVALID_FUNCTION: WinError = WinError(1);
     /// ERROR_NOT_ENOUGH_MEMORY
     pub const NOT_ENOUGH_MEMORY: WinError = WinError(8);
     /// ERROR_NO_MORE_FILES (FindNextFileA の終わり)

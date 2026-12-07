@@ -244,6 +244,6 @@ fn unrealize_object(win: &mut Windows, _: &mut Env<'_>, _: At, [object]: [u32; 1
     match win.gdi.get(Hgdi(object)) {
         Some(Object::Brush(_)) => Ok(Reply::Return(TRUE)),
         Some(Object::Pen(..)) => Ok(Reply::Return(FALSE)),
-        Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(_) | Object::ColorSpace | Object::Dc(_)) | None => Err(unsupported("UnrealizeObject", "ブラシとペンでないハンドル")),
+        Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(..) | Object::ColorSpace | Object::Dc(_)) | None => Err(unsupported("UnrealizeObject", "ブラシとペンでないハンドル")),
     }
 }

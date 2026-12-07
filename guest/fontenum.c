@@ -89,23 +89,49 @@ static int answer_with;
 static LONG header_fill;
 static BYTE pitch_fill;
 
-static void text(const char *name, const char *value, int room) {
-    char copy[65];
-    int i;
-    for (i = 0; i < room && value[i] != 0; i++) {
-        copy[i] = value[i];
+
+/* 一つの行を貯めて一度に書く (書体ごとの行が多いので、WriteFile を行ごとに一度にする)。行は 1024 バイトより短い
+ * (名前は 32・64・32・32 バイトの欄の中、語は 34 個)。 */
+static char row[1024];
+static DWORD row_len;
+
+static void add(const char *text) {
+    DWORD i;
+    for (i = 0; text[i] != 0; i++) {
+        row[row_len++] = text[i];
     }
-    copy[i] = 0;
-    put(" ");
-    put(name);
-    put("=\"");
-    put(copy);
-    put("\"");
+}
+
+static void add_hex(DWORD value) {
+    static const char digits[] = "0123456789abcdef";
+    int shift;
+    row[row_len++] = '0';
+    row[row_len++] = 'x';
+    for (shift = 28; shift >= 0; shift -= 4) {
+        row[row_len++] = digits[(value >> shift) & 0xFu];
+    }
+}
+
+static void flush(void) {
+    DWORD written = 0;
+    WriteFile(out, row, row_len, &written, NULL);
+    row_len = 0;
+}
+
+static void text(const char *name, const char *value, int room) {
+    int i;
+    add(" ");
+    add(name);
+    add("=\"");
+    for (i = 0; i < room && value[i] != 0; i++) {
+        row[row_len++] = value[i];
+    }
+    add("\"");
 }
 
 static void word(DWORD value) {
-    put(",");
-    put_hex(value);
+    add(",");
+    add_hex(value);
 }
 
 static int CALLBACK each(const ENUM_LOG_FONT_EX *font, const NEW_TEXT_METRIC_EX *metric, DWORD type, LPARAM data) {
@@ -113,25 +139,25 @@ static int CALLBACK each(const ENUM_LOG_FONT_EX *font, const NEW_TEXT_METRIC_EX 
     int i;
     calls++;
     if (!quiet) {
-        put(label);
-        put(".font type=");
-        put_hex(type);
-        put(" data=");
-        put_hex(data == expected ? 1u : 0u);
+        add(label);
+        add(".font type=");
+        add_hex(type);
+        add(" data=");
+        add_hex(data == expected ? 1u : 0u);
         text("face", lf->face, 32);
         text("full", font->full, 64);
         text("style", font->style, 32);
         text("script", font->script, 32);
-        put(" lf=");
-        put_hex((DWORD)lf->height);
+        add(" lf=");
+        add_hex((DWORD)lf->height);
         word((DWORD)lf->width);
         word((DWORD)lf->escapement);
         word((DWORD)lf->orientation);
         word((DWORD)lf->weight);
         word(lf->italic | (lf->underline << 8) | (lf->strike << 16) | ((DWORD)lf->charset << 24));
         word(lf->out_precision | (lf->clip_precision << 8) | (lf->quality << 16) | ((DWORD)lf->pitch_family << 24));
-        put(" tm=");
-        put_hex((DWORD)metric->height);
+        add(" tm=");
+        add_hex((DWORD)metric->height);
         word((DWORD)metric->ascent);
         word((DWORD)metric->descent);
         word((DWORD)metric->internal_leading);
@@ -146,20 +172,21 @@ static int CALLBACK each(const ENUM_LOG_FONT_EX *font, const NEW_TEXT_METRIC_EX 
         word(metric->italic | (metric->underlined << 8) | (metric->struck << 16) | ((DWORD)metric->pitch_family << 24));
         word(metric->charset);
         if (type & TRUETYPE_FONTTYPE) {
-            put(" ntm=");
-            put_hex(metric->flags);
+            add(" ntm=");
+            add_hex(metric->flags);
             word(metric->size_em);
             word(metric->cell_height);
             word(metric->avg_width);
-            put(" sig=");
-            put_hex(metric->usb[0]);
+            add(" sig=");
+            add_hex(metric->usb[0]);
             for (i = 1; i < 4; i++) {
                 word(metric->usb[i]);
             }
             word(metric->csb[0]);
             word(metric->csb[1]);
         }
-        put("\r\n");
+        add("\r\n");
+        flush();
     }
     return calls == stop_after ? 0 : answer_with;
 }

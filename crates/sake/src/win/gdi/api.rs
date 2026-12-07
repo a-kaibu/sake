@@ -7,6 +7,7 @@ use super::draw::{bit_blt, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, s
 use super::surface::{Depth, Layout, Quad, Rgb};
 use super::{Bitmap, Brush, Dc, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
+use crate::win::error::WinError;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
@@ -109,7 +110,7 @@ fn delete_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Resul
     let state = dc_of(win, "DeleteDC", dc)?;
     let bitmap = state.bitmap().ok_or(unsupported("DeleteDC", "ウィンドウの DC (ReleaseDC・EndPaint で返す)"))?;
     win.gdi.set_owner(bitmap, None);
-    win.gdi.remove(Hgdi(dc));
+    win.gdi.retire_dc(Hgdi(dc));
     Ok(Reply::Return(TRUE))
 }
 
@@ -268,19 +269,33 @@ enum Selected {
     Brush,
     /// ペン。
     Pen,
+    /// 論理フォント。
+    Font,
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、選べないハンドル (パレット・フォント・色空間を含む)、選んだまま消したペン、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
-/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシとペンなら DC のブラシかペンを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN。最後のエラーは変えない) @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: win.gdi
-/// - 失敗: 変えうる win.gdi — ビットマップの持ち主を替えた後で DC が無いと分かる (内部の不変条件の違反)
+/// - 拒む: DC でない (フォントを NULL の DC に選ぶ他)、選べないハンドル (作ったパレット・色空間を含む)、選んだまま消したペン、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
+/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したフォントは選ばずに NULL、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(sake::fontselect fontselect::the_default_host_matches_windows)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env, win.gdi — ビットマップの持ち主を替えた後で DC が無いと分かる (内部の不変条件の違反)。最後のエラーを書く途中で止まる
 /// - 順序: 前のビットマップを放してから新しいビットマップの持ち主を DC にする
-fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 2]) -> Result<Reply, End> {
+fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SelectObject";
+    // NULL の DC にフォントを選ぶと ERROR_INVALID_HANDLE で NULL (guest/fontselect.golden の null.dc)。
+    if dc == 0 && matches!(win.gdi.get(Hgdi(object)), Some(Object::Font(..))) {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    // DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL (guest/fontselect.golden の dead.dc)。
+    if win.gdi.is_dead_dc(Hgdi(dc)) {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
     let current = dc_of(win, API, dc)?;
     let (object, dc) = (Hgdi(object), Hgdi(dc));
+    // 標準のパレットは選べず、ERROR_INVALID_FUNCTION で NULL (guest/fontselect.golden の memory.stock15)。
+    if win.gdi.is_stock(object) && matches!(win.gdi.get(object), Some(Object::Palette(_))) {
+        return win.fail(env, at.thread, WinError::INVALID_FUNCTION, 0);
+    }
     let selected = match win.gdi.get(object) {
         Some(Object::Bitmap(Bitmap::Default, _)) => Selected::Bitmap,
         Some(Object::Bitmap(Bitmap::Device(_), owner)) => {
@@ -299,8 +314,11 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
         Some(Object::Brush(_)) => Selected::Brush,
         Some(Object::Pen(_, Life::Live)) => Selected::Pen,
         Some(Object::Pen(_, Life::Deleted)) => return Err(unsupported(API, "選んだまま消したペン")),
+        Some(Object::Font(_, Life::Live)) => Selected::Font,
+        // 消したフォントは選べず、NULL を返して最後のエラーを変えない (guest/fontselect.golden の deleted.select)。
+        Some(Object::Font(_, Life::Deleted)) => return Ok(Reply::Return(0)),
         Some(Object::Palette(_)) => return Err(unsupported(API, "パレット (SelectPalette で選ぶ)")),
-        Some(Object::Dc(_) | Object::Font(_) | Object::ColorSpace) | None => return Err(unsupported(API, "選べないハンドル")),
+        Some(Object::Dc(_) | Object::ColorSpace) | None => return Err(unsupported(API, "選べないハンドル")),
     };
     let old = match selected {
         Selected::Bitmap => {
@@ -313,12 +331,14 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
         }
         Selected::Brush => current.brush,
         Selected::Pen => current.pen,
+        Selected::Font => current.font,
     };
     let state = win.gdi.dc_mut(dc).ok_or(state("選んだ DC が無い"))?;
     match selected {
         Selected::Bitmap => state.surface = Surface::Bitmap(object),
         Selected::Brush => state.brush = object,
         Selected::Pen => state.pen = object,
+        Selected::Font => state.font = object,
     }
     Ok(Reply::Return(old.0))
 }
@@ -326,7 +346,7 @@ fn select_object(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, object]: [u32; 
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシかパレット、標準でない色空間なら `End`
-/// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消して TRUE (DC に選べないので選んだままのものは無い)、無いハンドルと選んだまま消したペンなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows)
+/// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、選んだまま消したペン、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows) @test(sake::fontselect fontselect::the_default_host_matches_windows)
 /// - 変える: env, win.gdi, win.allocations
 /// - 失敗: 変えうる env, win.gdi, win.allocations — オブジェクトを消した後でメモリの解放が止まる
 /// - 順序: オブジェクトを消してからメモリを解放する
@@ -339,18 +359,19 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
     }
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、止める理由を決めてから抜ける。
     let refusal = match win.gdi.get(object) {
-        None | Some(Object::Pen(_, Life::Deleted)) => return Ok(Reply::Return(FALSE)),
+        None | Some(Object::Pen(_, Life::Deleted) | Object::Font(_, Life::Deleted)) => return Ok(Reply::Return(FALSE)),
         Some(Object::Dc(_)) => Some(unsupported(API, "DC のハンドル")),
         Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, "DC に選んであるビットマップ")),
         Some(Object::Brush(_)) => win.gdi.brush_in_use(object).then(|| unsupported(API, "DC に選んであるブラシ")),
         Some(Object::Palette(_)) => win.gdi.palette_in_use(object).then(|| unsupported(API, "DC に選んであるパレット")),
-        Some(Object::Pen(_, Life::Live) | Object::Font(_)) => None,
+        Some(Object::Pen(_, Life::Live) | Object::Font(_, Life::Live)) => None,
         Some(Object::ColorSpace) => Some(unsupported(API, "標準でない色空間")),
     };
     if let Some(end) = refusal {
         return Err(end);
     }
-    if win.gdi.pen_in_use(object) {
+    // 消したフォントは、選んでいてもいなくても GetObjectType が OBJ_FONT のまま残る (guest/fontselect.golden の delete.*)。
+    if win.gdi.pen_in_use(object) || matches!(win.gdi.get(object), Some(Object::Font(..))) {
         win.gdi.keep_deleted(object);
         return Ok(Reply::Return(TRUE));
     }

@@ -141,7 +141,9 @@ fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
 /// 製品のクレートに、Flux が止まる書き方が無い。
 pub fn flux_ice(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
-        if !path.contains("/src/") || path.starts_with("crates/sake-lint/") {
+        // sake の build script (build.rs と build/ 以下) も Flux が確かめる。
+        let checked = path.contains("/src/") || path.starts_with("crates/sake/build");
+        if !checked || path.starts_with("crates/sake-lint/") {
             continue;
         }
         let lines: Vec<&str> = text.lines().collect();
@@ -172,6 +174,12 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.contains(".split(") && line.contains(").filter(|") {
                 report.add(path, at.saturating_add(1), "文字列を split で分けた繰り返しに閉包の filter を続けると Flux が ICE で止まる (for 文で集める。道筋は host::fake の slashed)");
             }
+            if line.trim_start().starts_with("Some(") && line.contains(") if ") && line.contains("=> return win.fail(") {
+                report.add(path, at.saturating_add(1), "借りたオブジェクトの match の条件付きの腕から win.fail で抜けると Flux が止まる (uncaught panic。match の前の if で確かめる)");
+            }
+            if line.contains("= |") && line.contains(".iter().filter(|(") {
+                report.add(path, at.saturating_add(1), "閉包の中で、組の形の閉包の filter で繰り返しを選ぶと Flux が ICE で止まる (impossible case reached。名前のある関数の for 文で集める)");
+            }
             if line.contains(".filter(|(") && line.contains(".map(|&(") {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
             }
@@ -183,6 +191,20 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             }
         }
     }
+}
+
+/// 自己試験: 借りたオブジェクトの match の条件付きの腕から win.fail で抜ける。
+fn guarded_fail(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/gdi/api.rs", |text| {
+        text.replacen("        Some(Object::Font(_, Life::Live)) => Selected::Font,", "        Some(Object::Palette(_)) if win.gdi.is_stock(object) => return win.fail(env, at.thread, WinError::INVALID_FUNCTION, 0),\n        Some(Object::Font(_, Life::Live)) => Selected::Font,", 1)
+    });
+}
+
+/// 自己試験: build script の閉包の中で、組の形の閉包の filter で選ぶ。
+fn closure_tuple_filter(repo: &mut Repo) {
+    repo.edit("crates/sake/build/fontlist.rs", |text| {
+        format!("{text}\nfn broken(rows: &[(String, u32)]) -> usize {{\n    let count = |label: &str| rows{}name, _)| name == label).count();\n    count(\"x\")\n}}\n", ".iter().filter(|(")
+    });
 }
 
 /// 自己試験: VirtualQuery の並びの長さを take_while で数える。
@@ -251,7 +273,7 @@ fn nested_tuples(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 12] = [take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map];
+pub(crate) const BREAKS: [fn(&mut Repo); 14] = [guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map];
 
 /// 自己試験: MCI の文字列の命令の語を、残りを束ねるスライスの形で分ける。
 fn rest_binding(repo: &mut Repo) {
