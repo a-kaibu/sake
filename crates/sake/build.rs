@@ -13,7 +13,8 @@
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
-//! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden から作る (build/fontlist.rs)。
+//! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
+//! (932 の日本語の Windows の PC で測った出力) から作る (build/fontlist.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden と guest/menu.rc から作る (build/menu.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //!
@@ -88,7 +89,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = indexed::system_colors(&fs::read_to_string(&dcstate)?).map_err(|error| format!("{}: {error}", dcstate.display()))?;
     fs::write(out.join("syscolor_table.rs"), table)?;
     let fontenum = guest.join("fontenum.golden");
-    let table = fontlist::generate(&fs::read_to_string(&fontenum)?).map_err(|error| format!("{}: {error}", fontenum.display()))?;
+    let mut table = fontlist::generate(&fs::read(&fontenum)?, 1252, "").map_err(|error| format!("{}: {error}", fontenum.display()))?;
+    let fontenum_932 = guest.join("fontenum.932.txt");
+    table.push_str(&fontlist::generate(&fs::read(&fontenum_932)?, 932, "_932").map_err(|error| format!("{}: {error}", fontenum_932.display()))?);
     fs::write(out.join("fontlist_table.rs"), table)?;
     let menu_golden = guest.join("menu.golden");
     let menu_rc = guest.join("menu.rc");
@@ -97,7 +100,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mixer_golden = guest.join("mixer.golden");
     let table = mixer::generate(&fs::read_to_string(&mixer_golden)?).map_err(|error| format!("{}: {error}", mixer_golden.display()))?;
     fs::write(out.join("mixer_table.rs"), table)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps.clone(), palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), mixer_golden.clone(), dcstate.clone(), fontenum.clone(), parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps.clone(), palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), mixer_golden.clone(), dcstate.clone(), fontenum.clone(), fontenum_932.clone(), parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();

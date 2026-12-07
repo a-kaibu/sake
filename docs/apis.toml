@@ -797,15 +797,14 @@ verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows"]
 module = "gdi32"
 name = "EnumFontFamiliesExA"
 args = 5
-contract = "LOGFONTA の文字集合と名前の組ごとに Windows 実機で測った順に、書体を呼び戻し (ENUMLOGFONTEXA、NEWTEXTMETRICEXA か TEXTMETRICA、FontType、lParam) へ渡す。DEFAULT_CHARSET と空の名前は書体と文字集合の組の全て、文字集合と空の名前はその文字集合を扱う書体、名前があればその書体の形と文字集合の組 (名前の大文字と小文字は区別しない)。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の呼び戻しの答え、書体が無ければ呼ばずに 1。DC の種類・dwFlags・LOGFONTA の他の欄は答えを変えない。最後のエラーは変えない。"
+contract = "LOGFONTA の文字集合と名前の組ごとに Windows 実機で測った順に、書体を呼び戻し (ENUMLOGFONTEXA、NEWTEXTMETRICEXA か TEXTMETRICA、FontType、lParam) へ渡す。DEFAULT_CHARSET と空の名前は書体と文字集合の組の全て、文字集合と空の名前はその文字集合を扱う書体、名前があればその書体の形と文字集合の組 (名前の大文字と小文字は区別しない)。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の呼び戻しの答え、書体が無ければ呼ばずに 1。DC の種類・dwFlags・LOGFONTA の他の欄は答えを変えない。最後のエラーは変えない。1252 の設定は CI の Windows、932 の設定は日本語の Windows 11 の PC で測った一覧 (guest/fontenum.932.txt、名前は CP932 のバイト)。"
 unsupported = [
     "DC でないハンドル",
-    "932 の設定の書体の一覧",
     "読めない LOGFONTA",
     "NUL の無い名前",
     "測っていない文字集合と名前の組",
 ]
-verified = ["fontenum.golden: default, shiftjis, ansi, arial, arial.ansi, system, upper, missing, stop.first, stop.third, flags, screen.default, screen.arial, fields, pitch, answer.five"]
+verified = ["fontenum.golden: default, shiftjis, ansi, arial, arial.ansi, system, upper, missing, stop.first, stop.third, flags, screen.default, screen.arial, fields, pitch, shiftjis.pitch, answer.five"]
 
 [[api]]
 module = "gdi32"

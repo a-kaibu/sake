@@ -8,9 +8,10 @@
 //!   止めて 0、全て呼べば最後の呼び戻しの答え (書体が無ければ呼ばずに 1)。最後のエラーは変えない。
 //! - DC の種類 (メモリ DC と画面の DC)、dwFlags、LOGFONTA の文字集合と名前の他の欄は答えを変えない。
 //!
-//! 表 (`FONT_ROWS`・`FONT_LISTS`) は guest/fontenum.golden からビルドで作る (build/fontlist.rs)。測った組の他は
-//! (書体があるかを sake が知らないので) `Unsupported`。932 の画面の Windows は日本語の書体に日本語の名前を返し、
-//! その一覧を測っていないので、932 の設定の列挙も `Unsupported`。
+//! 表はビルドで作る (build/fontlist.rs): 1252 の設定は CI の Windows の guest/fontenum.golden、932 の設定は日本語の
+//! Windows 11 の PC (ビルド 26300) で同じゲストを動かした guest/fontenum.932.txt (日本語の書体の名前と文字集合の名前は
+//! CP932 のバイト。縦書きの @ の付いたビットマップの書体の形の名前は、実機が書き残した 1 バイトのまま)。測った組の他は
+//! (書体があるかを sake が知らないので) `Unsupported`。
 
 use kome::ThreadId;
 
@@ -48,13 +49,13 @@ pub(crate) struct Listed {
     /// FontType。
     kind: u32,
     /// LOGFONTA の名前。
-    face: &'static str,
+    face: &'static [u8],
     /// 全体の名前 (elfFullName)。
-    full: &'static str,
+    full: &'static [u8],
     /// 形の名前 (elfStyle)。
-    style: &'static str,
+    style: &'static [u8],
     /// 文字集合の名前 (elfScript)。
-    script: &'static str,
+    script: &'static [u8],
     /// LOGFONTA の名前の前の 7 語。
     font: [u32; 7],
     /// TEXTMETRICA の 14 語 (最後の語は文字集合のバイトと 0 の詰め物)。
@@ -78,9 +79,9 @@ pub struct Walk {
 /// - 後: `bytes` の後ろに `text` と、`room` バイトまでの 0 を足す (`text` が `room` 以上なら `room` バイトに切る。表は
 ///   ビルドで欄に収まると確かめてある) @test(sake::fontenum fontenum::the_default_host_matches_windows)
 /// - 変える: bytes
-fn push_name(bytes: &mut Vec<u8>, text: &str, room: usize) {
+fn push_name(bytes: &mut Vec<u8>, text: &[u8], room: usize) {
     let start = bytes.len();
-    bytes.extend_from_slice(text.as_bytes());
+    bytes.extend_from_slice(text);
     bytes.resize(start.saturating_add(room), 0);
 }
 
@@ -128,7 +129,7 @@ fn next(win: &mut Windows, thread: ThreadId, mut walk: Walk, last: u32) -> Resul
     let Some(index) = walk.rest.pop() else {
         return Ok(Reply::Return(last));
     };
-    let listed = FONT_ROWS.get(usize::from(index)).ok_or(state("書体の表に無い番号"))?;
+    let listed = rows_of(win.code_page).get(usize::from(index)).ok_or(state("書体の表に無い番号"))?;
     let args = vec![Arg::Block(listed.enum_log_font()), Arg::Block(listed.metrics()), Arg::Value(listed.kind), Arg::Value(walk.data)];
     let target = walk.proc_addr;
     win.gdi.fonts_walking.entry(thread).or_default().push(walk);
@@ -151,14 +152,30 @@ pub(crate) fn returned(win: &mut Windows, thread: ThreadId, result: u32) -> Resu
     next(win, thread, walk, result)
 }
 
+/// ANSI のコードページの Windows で測った書体の表。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 932 なら日本語の Windows の PC で測った表、1252 なら CI の Windows で測った表 @test(sake::fontenum fontenum::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_fontenum_scenario_on_japanese_windows_matches)
+fn rows_of(page: CodePage) -> &'static [Listed] {
+    match page {
+        CodePage::Japanese => &FONT_ROWS_932,
+        CodePage::Western => &FONT_ROWS,
+    }
+}
+
 /// 測った列挙の書体の番号の列 (渡す順)。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 測っていない文字集合と名前の組なら `None`
-/// - 後: 文字集合が同じで、名前が大文字と小文字を除いて同じ列挙の番号の列 @test(sake::fontenum fontenum::the_default_host_matches_windows)
-fn measured(charset: u8, face: &[u8]) -> Option<&'static [u16]> {
-    for (known_charset, known_face, rows) in &FONT_LISTS {
+/// - 後: そのコードページの表で、文字集合が同じで、名前が大文字と小文字 (ASCII) を除いて同じ列挙の番号の列 @test(sake::fontenum fontenum::the_default_host_matches_windows)
+fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> {
+    let lists = match page {
+        CodePage::Japanese => &FONT_LISTS_932,
+        CodePage::Western => &FONT_LISTS,
+    };
+    for (known_charset, known_face, rows) in lists {
         if *known_charset == charset && known_face.as_bytes().eq_ignore_ascii_case(face) {
             return Some(rows);
         }
@@ -168,15 +185,12 @@ fn measured(charset: u8, face: &[u8]) -> Option<&'static [u16]> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でないハンドル、932 の設定、読めない LOGFONTA、NUL の無い名前、測っていない文字集合と名前の組なら `End`
+/// - 拒む: DC でないハンドル、読めない LOGFONTA、NUL の無い名前、測っていない文字集合と名前の組なら `End`
 /// - 後: 測った組の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::fontenum fontenum::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる win.gdi — 列挙を積んだ後で止まる
 fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, font, proc_addr, data, _flags]: [u32; 5]) -> Result<Reply, End> {
     dc_of(win, API, dc)?;
-    if win.code_page == CodePage::Japanese {
-        return Err(unsupported(API, "932 の設定の書体の一覧"));
-    }
     let Ok(bytes) = read_bytes::<LOGFONT_LEN>(win, env, at, font)? else {
         return Err(unsupported(API, "読めない LOGFONTA"));
     };
@@ -185,7 +199,7 @@ fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, fo
     let Some(end) = face.iter().position(|&byte| byte == 0) else {
         return Err(unsupported(API, "NUL の無い名前"));
     };
-    let rows = measured(charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, "測っていない文字集合と名前の組"))?;
+    let rows = measured(win.code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, "測っていない文字集合と名前の組"))?;
     let mut rest = rows.to_vec();
     rest.reverse();
     next(win, at.thread, Walk { proc_addr, data, rest }, NOTHING)

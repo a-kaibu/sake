@@ -56,7 +56,8 @@ const FONTLIST_RS: &str = "crates/sake/src/win/gdi/fontlist.rs";
 const GDI_API_RS: &str = "crates/sake/src/win/gdi/api.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 60] = [
+const KEEPS: [(&str, &str, &str); 61] = [
+    (BUILD_RS, "guest.join(\"fontenum.932.txt\")", "932 の設定の書体の列挙の表を日本語の Windows で測った guest/fontenum.932.txt から作らない"),
     (BUILD_RS, "guest.join(\"fontenum.golden\")", "書体の列挙の表を guest/fontenum.golden から作らない"),
     (FONTLIST_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "fontlist.rs が測った書体の列挙の表を読まない"),
     (GDI_RS, "font: stock(SYSTEM_FONT)", "DC の作成時のフォントが SYSTEM_FONT でない (guest/fontselect.golden の memory.first・screen.first)"),

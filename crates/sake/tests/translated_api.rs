@@ -688,4 +688,10 @@ mod translated_api {
     fn the_fontselect_scenario_translated_matches_windows() {
         matches_golden(sake_testkit::FONTSELECT, sake_testkit::FONTSELECT_EXIT, sake_testkit::FONTSELECT_GOLDEN, CodePage::Western);
     }
+
+    /// 書体の列挙 (932 の設定)。日本語の Windows 11 の PC で同じゲストを動かした出力 (guest/fontenum.932.txt) と比べる
+    #[test]
+    fn the_fontenum_scenario_on_japanese_windows_matches() {
+        matches_golden(sake_testkit::FONTENUM, sake_testkit::FONTENUM_EXIT, include_bytes!("../../../guest/fontenum.932.txt"), CodePage::Japanese);
+    }
 }
