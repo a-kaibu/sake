@@ -4,7 +4,7 @@
 use super::api::*;
 use super::blit::{self, Format, Plane, Rect, Transfer};
 use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
-use super::{Chain, Clipper, Kind, Locked, Palette, Role, Surface};
+use super::{Chain, Clipper, Kind, Palette, Role, Surface};
 use crate::win::gdi::surface::{Depth, Layout as GdiLayout, Quad};
 use crate::win::gdi::{Bitmap as GdiBitmap, Dib, Hgdi, Object as GdiObject, Surface as GdiSurface};
 use crate::end::End;
@@ -113,13 +113,34 @@ fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
     }
 }
 
+/// 矩形が重なるか (左上を含み右下を含まない)。
+///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 面でない、主面、WAIT・READONLY・WRITEONLY 以外のフラグか hEvent、DDSURFACEDESC2 でない大きさ、空か面の外へ出る矩形、読み書きできない引数なら `End`。もう Lock していれば DDERR_SURFACEBUSY
-/// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ記述を書き、面を Lock した印を付けて DD_OK
+/// - 後: 共有する画素があれば真
+/// - 失敗: 何も変えない
+fn overlaps(a: Rect, b: Rect) -> bool {
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+}
+
+/// 面いっぱいの矩形。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 幅か高さが i32 に入らなければ `End`
+/// - 後: 左上が原点で面いっぱいの矩形
+/// - 失敗: 何も変えない
+fn full_rect(plane: &super::blit::Plane) -> Result<Rect, End> {
+    Ok(Rect { left: 0, top: 0, right: i32::try_from(plane.width()).map_err(|_| state("面の幅"))?, bottom: i32::try_from(plane.height()).map_err(|_| state("面の高さ"))? })
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でない、主面、WAIT・READONLY・WRITEONLY 以外のフラグか hEvent、DDSURFACEDESC2 でない大きさ、読み書きできない引数なら `End`。空か面の外へ出る矩形は DDERR_INVALIDPARAMS。開いている DC か重なる Lock があれば DDERR_SURFACEBUSY
+/// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ記述を書き、面の Lock に矩形を足して DD_OK。重ならない矩形は同時に Lock できる (ddlock.golden の tworects)
 /// - 変える: env, win.ddraw
-/// - 失敗: 変えうる env — 書く途中で止まる。Lock の印は付けない
-/// - 順序: 記述を書いてから Lock の印を付ける
+/// - 失敗: 変えうる env — 書く途中で止まる。Lock は足さない
+/// - 順序: 記述を書いてから Lock を足す
 pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Lock";
     let current = surface(win, API, this)?;
@@ -128,7 +149,7 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, des
         return Err(unsupported(API, "DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent"));
     }
     // 実機: GetDC が開いている面の Lock は DDERR_SURFACEBUSY (dddc.golden の dc-lock)。
-    if current.dc.is_some() || current.locked.is_some() {
+    if current.dc.is_some() {
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
     if read_word(win, env, API, desc)? != DESC_LEN {
@@ -136,36 +157,63 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, des
     }
     let area = read_rect(win, env, API, rect)?;
     let current = surface(win, API, this)?;
-    let (locked, first) = match area {
-        None => (Locked::Whole, 0),
-        Some(area) if current.plane.contains(area) => {
-            let x = u32::try_from(area.left).map_err(|_| state("矩形の左"))?;
-            let y = u32::try_from(area.top).map_err(|_| state("矩形の上"))?;
-            (Locked::Rect(area), current.plane.offset(x, y).ok_or(state("矩形の位置"))?)
-        }
-        Some(_) => return Err(unsupported(API, "空か面の外へ出る Lock の矩形")),
+    let full = full_rect(&current.plane)?;
+    // 実機: 空か面の外へ出る矩形は DDERR_INVALIDPARAMS (ddlock.golden の rects-8)。
+    // 実機: 空 (左と右が同じ) は通るが、裏返し・負・面の外は DDERR_INVALIDPARAMS (ddlock.golden の rects-8)。
+    let valid = |area: Rect| {
+        area.left >= 0
+            && area.top >= 0
+            && area.left <= area.right
+            && area.top <= area.bottom
+            && u32::try_from(area.right).is_ok_and(|right| right <= current.plane.width())
+            && u32::try_from(area.bottom).is_ok_and(|bottom| bottom <= current.plane.height())
     };
+    let held = match area {
+        None => full,
+        Some(area) if valid(area) => area,
+        Some(_) => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
+    };
+    // 実機: 重なる Lock があれば DDERR_SURFACEBUSY、重ならなければ同時に Lock できる (tworects)。
+    if current.locks.iter().any(|lock| overlaps(*lock, held)) {
+        return Ok(Reply::Return(DDERR_SURFACEBUSY));
+    }
+    let x = u32::try_from(held.left).map_err(|_| state("矩形の左"))?;
+    let y = u32::try_from(held.top).map_err(|_| state("矩形の上"))?;
+    let first = current.plane.offset(x, y).ok_or(state("矩形の位置"))?;
     let bytes = describe(current, pixels.checked_add(first).ok_or(state("画素の番地"))?);
     write_out(win, env, API, desc, &bytes)?;
-    surface_mut(win, API, this)?.locked = Some(locked);
+    surface_mut(win, API, this)?.locks.push(held);
     Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 面でないか、Lock と違う矩形か、読めない矩形なら `End`。Lock していなければ DDERR_NOTLOCKED
+/// - 拒む: 面でないか、読めない矩形なら `End`。Lock していなければ DDERR_NOTLOCKED。矩形がどの Lock にも合わなければ DDERR_NOTLOCKED
 /// - 後: Lock の印を外して DD_OK
 /// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — 矩形を読むために借りる。Lock の印は外さない
 pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Unlock";
-    let Some(locked) = surface(win, API, this)?.locked else { return Ok(Reply::Return(DDERR_NOTLOCKED)) };
-    match (read_rect(win, env, API, rect)?, locked) {
-        (None, Locked::Whole | Locked::Rect(_)) => {}
-        (Some(area), Locked::Rect(held)) if area == held => {}
-        (Some(_), Locked::Whole | Locked::Rect(_)) => return Err(unsupported(API, "Lock と違う Unlock の矩形")),
+    if surface(win, API, this)?.locks.is_empty() {
+        return Ok(Reply::Return(DDERR_NOTLOCKED));
     }
-    surface_mut(win, API, this)?.locked = None;
+    let area = read_rect(win, env, API, rect)?;
+    let current = surface(win, API, this)?;
+    match area {
+        // 実機: NULL はどの Lock でも外す (ddlock.golden の unlockall)。全部外す。
+        None => {
+            surface_mut(win, API, this)?.locks.clear();
+        }
+        Some(area) => {
+            // 面いっぱいの矩形は NULL で Lock した全体にも合う (unlockrectall)。
+            let full = full_rect(&current.plane)?;
+            let held = if area == full { full } else { area };
+            let Some(at) = current.locks.iter().position(|lock| *lock == held) else {
+                return Ok(Reply::Return(DDERR_NOTLOCKED));
+            };
+            surface_mut(win, API, this)?.locks.remove(at);
+        }
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -319,7 +367,7 @@ fn pair<'a>(win: &'a Windows, api: &'static str, this: u32, source: u32) -> Resu
     }
     let target = surface(win, api, this)?;
     let from = surface(win, api, source)?;
-    if target.locked.is_some() || from.locked.is_some() {
+    if !target.locks.is_empty() || !from.locks.is_empty() {
         return Err(unsupported(api, "Lock した面への転送か、Lock した面からの転送"));
     }
     Ok((target, from))
@@ -461,7 +509,7 @@ fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>,
     if source != 0 || fx == 0 {
         return Err(unsupported(API, "転送元のある塗りつぶしか、DDBLTFX の無い塗りつぶし"));
     }
-    if target.locked.is_some() {
+    if !target.locks.is_empty() {
         return Err(unsupported(API, "Lock した面への転送か、Lock した面からの転送"));
     }
     pixels_of(target, API)?;

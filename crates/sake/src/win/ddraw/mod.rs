@@ -101,15 +101,6 @@ pub(crate) enum Chain {
     },
 }
 
-/// Lock の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Locked {
-    /// 面の全体 (矩形に NULL)。
-    Whole,
-    /// 矩形。
-    Rect(Rect),
-}
-
 /// 面の状態。
 #[derive(Debug)]
 pub(crate) struct Surface {
@@ -119,8 +110,8 @@ pub(crate) struct Surface {
     pub(crate) role: Role,
     /// 画素の並び。
     pub(crate) plane: Plane,
-    /// Lock の状態。
-    pub(crate) locked: Option<Locked>,
+    /// Lock している矩形 (NULL で Lock した全体も面いっぱいの矩形に直して入れる)。
+    pub(crate) locks: Vec<Rect>,
     /// 転送元の色のキー (DDCKEY_SRCBLT)。
     pub(crate) key: Option<u32>,
     /// 付けた色表。

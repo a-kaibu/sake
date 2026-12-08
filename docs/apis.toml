@@ -1387,7 +1387,6 @@ args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊し、付けた色表とクリッパの参照を一つずつ減らし、画素のメモリを返す。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "Lock したままの面の解放",
 ]
 verified = ["ddraw.golden: odd32.release, indexed.release, primary.release, palette.release, clipper.release"]
 
@@ -1555,18 +1554,17 @@ verified = ["dddc.golden: reldc, reldc.again, reldc.wrong, reldc8"]
 module = "ddraw"
 name = "IDirectDrawSurface7::Lock"
 args = 5
-contract = "DDSURFACEDESC2 を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。Lock 中か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。"
+contract = "DDSURFACEDESC2 を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。重ならない矩形は同時に Lock できる。重なる Lock か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。裏返し・負・面の外へ出る矩形は DDERR_INVALIDPARAMS (空は通る)。ピッチは 8 バイトにそろえる。"
 unsupported = [
     "DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent",
     "DDSURFACEDESC2 でない大きさ",
-    "空か面の外へ出る Lock の矩形",
     "書けない出力先",
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
     "主面の画素への直のアクセス",
 ]
-verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.rect.first, lock.rect.size", "dddc.golden: busy.lock, after.lock"]
+verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.rect.first, lock.rect.size", "dddc.golden: busy.lock, after.lock", "ddlock.golden: p8x13.pitch, p32x5.pitch, p8x3.pitch, lockA, lockB, lockB.minusA, lockOverlap, lockAllBusy, lockEmpty, lockInv, lockNeg, lockOut, lockNull, lockSub"]
 
 [[api]]
 module = "ddraw"
@@ -1622,15 +1620,13 @@ verified = ["ddraw.golden: indexed.set_palette"]
 module = "ddraw"
 name = "IDirectDrawSurface7::Unlock"
 args = 2
-contract = "Lock を解いて DD_OK (矩形は NULL か Lock と同じ矩形)。Lock していなければ DDERR_NOTLOCKED。"
+contract = "Lock を外して DD_OK。矩形に NULL なら全部の Lock を外す。矩形なら Lock と同じもの (面いっぱいの矩形は NULL で Lock した全体にも合う) だけ外す。Lock していなければ、どの Lock にも合わなければ DDERR_NOTLOCKED。"
 unsupported = [
-    "Lock と違う Unlock の矩形",
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["ddraw.golden: unlock.first, unlock.again, lock.rect.unlock"]
-
+verified = ["ddraw.golden: image.new", "ddlock.golden: unWrong, unA, unB, unAgain, unFullRect, unNull, un"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawPalette::AddRef"

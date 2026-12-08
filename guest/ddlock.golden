@@ -1,0 +1,33 @@
+ddlock: start
+create=0x00000000
+mk8x13=0x00000001
+p8x13.hr=0x00000000
+p8x13.pitch=0x00000010
+un=0x00000000
+p32x5.hr=0x00000000
+p32x5.pitch=0x00000018
+un=0x00000000
+p8x3.hr=0x00000000
+p8x3.pitch=0x00000008
+un=0x00000000
+mk8=0x00000001
+lockA=0x00000000
+lockB=0x00000000
+lockB.minusA=0x00000090
+lockOverlap=0x887601ae
+lockAllBusy=0x887601ae
+unWrong=0x88760248
+unA=0x00000000
+unB=0x00000000
+unAgain=0x88760248
+lockNull=0x00000000
+unFullRect=0x00000000
+lockSub=0x00000000
+unNull=0x00000000
+lockEmpty=0x00000000
+lockInv=0x80070057
+lockNeg=0x80070057
+lockOut=0x80070057
+release.surface=0x00000000
+release.dd=0x00000000
+ddlock: end

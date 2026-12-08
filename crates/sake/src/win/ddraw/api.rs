@@ -351,8 +351,7 @@ fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End>
         Kind::Device(device) if device.children > 0 || device.legacy.is_some() => {
             return Err(unsupported(api, "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放"));
         }
-        Kind::Surface(surface) if surface.locked.is_some() => return Err(unsupported(api, "Lock したままの面の解放")),
-        Kind::Device(_) | Kind::Legacy { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) => {}
+                Kind::Device(_) | Kind::Legacy { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) => {}
     }
     let removed = win.ddraw.objects.remove(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     match removed.kind {
@@ -701,7 +700,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
                     let plane = screen()?;
-                    Surface { device: this, role: Role::Primary, plane, locked: None, key: None, palette: None, clipper: None, chain: Chain::None, dc: None }
+                    Surface { device: this, role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None }
                 }
                 Wanted::Offscreen { plane, video } => {
                     if level.is_none() {
@@ -709,7 +708,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
-                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locked: None, key: None, palette: None, clipper: None, chain: Chain::None, dc: None }
+                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps => return Err(state("連鎖は先に捌いた")),
             };
@@ -761,7 +760,7 @@ fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec
         } else {
             Chain::Back { next: 0 }
         };
-        let surface = Surface { device: this, role, plane, locked: None, key: None, palette: None, clipper: None, chain, dc: None };
+        let surface = Surface { device: this, role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None };
         let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
         adopt(win, API, this)?;
         addrs.push(addr);
