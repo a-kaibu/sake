@@ -61,6 +61,8 @@ pub(super) const DDBLT_COLORFILL: u32 = 0x400;
 pub(super) const DDBLT_KEYDEST: u32 = 0x2000;
 pub(super) const DDBLT_KEYSRC: u32 = 0x8000;
 pub(super) const DDERR_NOBLTHW: u32 = 0x8876_00dc;
+pub(super) const DDERR_NOCLIPLIST: u32 = 0x8876_00cd;
+pub(super) const DDERR_NOCLIPPERATTACHED: u32 = 0x8876_0238;
 pub(super) const DDBLT_WAIT: u32 = 0x0100_0000;
 pub(super) const DDBLTFAST_DESTCOLORKEY: u32 = 0x2;
 pub(super) const DDBLTFAST_SRCCOLORKEY: u32 = 0x1;
@@ -344,7 +346,7 @@ pub(super) fn release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32;
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — オブジェクトを外した後で、付けたものの解放やメモリの解放が止まる
 /// - 順序: オブジェクトを外してから、付けたものの参照を減らし、メモリを解放し、子の数を減らし、最後に区画を解放する
-fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End> {
+pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End> {
     let object = win.ddraw.objects.get_mut(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     let refs = object.refs.checked_sub(1).ok_or(state("参照の数が 0 のオブジェクト"))?;
     if refs > 0 {
@@ -378,7 +380,7 @@ fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End>
             }
             orphan(win, api, surface.device)?;
         }
-        Kind::Palette(Palette { device, caps: _, entries: _ }) | Kind::Clipper(Clipper { device, hwnd: _ }) => orphan(win, api, device)?,
+        Kind::Palette(Palette { device, caps: _, entries: _ }) | Kind::Clipper(Clipper { device, hwnd: _, rects: _ }) => orphan(win, api, device)?,
     }
     win.com_free(env, this)?;
     Ok(0)
@@ -515,7 +517,7 @@ pub(super) fn create_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     if flags != 0 || outer != 0 {
         return Err(unsupported(API, "0 以外のフラグか集約 (pUnkOuter)"));
     }
-    let addr = new_object(win, env, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { device: this, hwnd: None }))?;
+    let addr = new_object(win, env, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { device: this, hwnd: None, rects: None }))?;
     adopt(win, API, this)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))

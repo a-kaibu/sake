@@ -1394,7 +1394,7 @@ verified = ["ddraw.golden: odd32.release, indexed.release, primary.release, pale
 module = "ddraw"
 name = "IDirectDrawSurface7::Blt"
 args = 6
-contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、転送先の大きさが転送元の整数倍なら各画素を繰り返す。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。"
+contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、転送先の大きさが転送元の整数倍なら各画素を繰り返す。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。 転送先にクリッパを付けていればその矩形の中だけに写し、クリッパにリストを決めていなければ DDERR_NOCLIPLIST (実機: ddclip.golden)。重なる矩形の並びの正規化は測っていない。"
 unsupported = [
     "DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ",
     "DDBLTFX を伴う転送",
@@ -1417,7 +1417,7 @@ unsupported = [
     "DDBLTFX でない大きさ",
     "面の画素に収まらない塗りの色",
 ]
-verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain"]
+verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge"]
 
 [[api]]
 module = "ddraw"
@@ -1580,13 +1580,50 @@ verified = ["ddraw.golden: image.restore"]
 module = "ddraw"
 name = "IDirectDrawSurface7::SetClipper"
 args = 2
-contract = "主面にクリッパを付け、その参照を一つ増やして DD_OK。"
+contract = "面にクリッパを付け、その参照を一つ増やして DD_OK。クリッパに NULL なら外す。付け直しもでき、外れたクリッパの参照は一つ減る (実機: ddclip.golden)。"
 unsupported = [
-    "主面でない面か、クリッパを付けた面か、クリッパを外す呼び出し",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["ddraw.golden: primary.set_clipper"]
+verified = ["ddraw.golden: primary.set_clipper", "ddclip.golden: setclipper, setempty, detach"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetClipper"
+args = 2
+contract = "付けたクリッパの番地を書いて DD_OK。付けていなければ DDERR_NOCLIPPERATTACHED (0x88760238) を返す (実機: ddclip.golden)。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddclip.golden: getclipper.none"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawClipper::SetClipList"
+args = 3
+contract = "クリッパの矩形を RGNDATA のリストのものにして DD_OK (実機: ddclip.golden)。"
+unsupported = [
+    "0 以外のフラグ",
+    "RGNDATAHEADER でない大きさか RECTANGLES でない種類のリスト",
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddclip.golden: setcliplist"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawClipper::GetClipList"
+args = 4
+contract = "出力が NULL なら必要な大きさを、そうでなければ RGNDATA を書いて DD_OK。頭の全体を囲む矩形は 0 で、矩形は決めたとおりの並び。リストを決めていなければ DDERR_NOCLIPLIST (0x887600cd) を返す (実機: ddclip.golden)。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddclip.golden: getsize, getlist.hr, getlist.count, getlist.empty"]
 
 [[api]]
 module = "ddraw"

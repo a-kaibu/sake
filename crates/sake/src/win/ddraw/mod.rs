@@ -219,6 +219,8 @@ pub(crate) struct Clipper {
     pub(crate) device: u32,
     /// SetHWnd のウィンドウ。
     pub(crate) hwnd: Option<Hwnd>,
+    /// SetClipList の矩形 (決めていなければ `None`)。
+    pub(crate) rects: Option<Vec<Rect>>,
 }
 
 /// プロセスの DirectDraw のオブジェクト: ゲストの番地から状態へ。

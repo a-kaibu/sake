@@ -304,20 +304,25 @@ pub(super) fn get_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ou
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 面でない、主面でない、もうクリッパを付けた面、NULL かクリッパでないハンドルなら `End`
-/// - 後: クリッパの参照を一つ増やして主面に付け、DD_OK
-/// - 変える: win.ddraw
-/// - 失敗: 変えうる win.ddraw — 参照を増やした後で面が無いと分かる (内部の不変条件の違反)
-/// - 順序: 参照を増やしてから面に付ける
-pub(super) fn set_clipper(win: &mut Windows, _: &mut Env<'_>, _: At, [this, clipper]: [u32; 2]) -> Result<Reply, End> {
+/// - 拒む: 面でないか、クリッパでないハンドルなら `End`
+/// - 後: クリッパを付け (参照を一つ増やし) て DD_OK。NULL なら外す。外れた前のクリッパの参照は一つ減る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 参照を増やした後に前の参照を減らすところで失敗しうる
+pub(super) fn set_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this, clipper]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetClipper";
-    let current = surface(win, API, this)?;
-    if current.role != Role::Primary || current.clipper.is_some() || clipper == 0 {
-        return Err(unsupported(API, "主面でない面か、クリッパを付けた面か、クリッパを外す呼び出し"));
+    surface(win, API, this)?;
+    // 実機: オフスクリーン面にも付けられる。NULL は外し、付け直しもできる (ddclip.golden)。
+    if clipper != 0 {
+        clipper_mut(win, API, clipper)?;
     }
-    clipper_mut(win, API, clipper)?;
-    retain(win, API, clipper)?;
-    surface_mut(win, API, this)?.clipper = Some(clipper);
+    let previous = surface(win, API, this)?.clipper;
+    if clipper != 0 {
+        retain(win, API, clipper)?;
+    }
+    if let Some(previous) = previous {
+        drop_ref(win, env, previous)?;
+    }
+    surface_mut(win, API, this)?.clipper = if clipper == 0 { None } else { Some(clipper) };
     Ok(Reply::Return(DD_OK))
 }
 
@@ -441,7 +446,7 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
     let transfer = Transfer { from, to, key };
     match target.role {
         Role::Primary => to_primary(win, env, this, source, transfer)?,
-        Role::PrimaryChain { .. } | Role::Offscreen { .. } => copy(win, env, API, this, source, transfer)?,
+        Role::PrimaryChain { .. } | Role::Offscreen { .. } => return Ok(Reply::Return(copy(win, env, API, this, source, transfer)?)),
     }
     Ok(Reply::Return(DD_OK))
 }
@@ -455,15 +460,24 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
 /// - 変える: env
 /// - 失敗: 変えうる env — 帯を読むために借りるか、書く途中で止まる
 /// - 順序: 両方の帯を読んでから写し、最後に書き戻す
-fn copy(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, source: u32, transfer: Transfer) -> Result<(), End> {
+fn copy(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, source: u32, transfer: Transfer) -> Result<u32, End> {
+    // 実機: クリッパを付けた面への転送は矩形の中だけを写す。リストを決めていなければ DDERR_NOCLIPLIST (ddclip.golden の empty)。
+    let clip = match surface(win, api, this)?.clipper {
+        None => None,
+        Some(clipper) => match &clipper_mut(win, api, clipper)?.rects {
+            None => return Ok(DDERR_NOCLIPLIST),
+            Some(rects) => Some(rects.clone()),
+        },
+    };
     let origin = read_band(win, env, api, surface(win, api, source)?, transfer.from)?;
     let mut target = read_band(win, env, api, surface(win, api, this)?, transfer.to)?;
     if transfer.key.is_some() && blit::has_high_bits(&origin.bytes, origin.plane, origin.rect) {
         return Err(unsupported(api, "上の 8 ビットが 0 でない画素の色のキーでの転送"));
     }
     let moved = Transfer { from: origin.rect, to: target.rect, key: transfer.key };
-    blit::copy(&mut target.bytes, target.plane, &origin.bytes, origin.plane, moved).ok_or(state("確かめた転送ができない"))?;
-    write_band(win, env, &target)
+    blit::copy(&mut target.bytes, target.plane, &origin.bytes, origin.plane, moved, clip.as_deref()).ok_or(state("確かめた転送ができない"))?;
+    write_band(win, env, &target)?;
+    Ok(DD_OK)
 }
 
 /// 主面への転送: 付けたクリッパのウィンドウのクライアントの面へ書き、ホストへ見せる。ウィンドウが
@@ -480,7 +494,7 @@ fn to_primary(win: &mut Windows, env: &mut Env<'_>, this: u32, source: u32, tran
     const API: &str = "IDirectDrawSurface7::Blt";
     let target = surface(win, API, this)?;
     let clipper = target.clipper.ok_or(unsupported(API, "クリッパの無い主面への転送"))?;
-    let Kind::Clipper(Clipper { hwnd, device: _ }) = kind(win, API, clipper)? else { return Err(state("主面のクリッパが無い")) };
+    let Kind::Clipper(Clipper { hwnd, device: _, rects: _ }) = kind(win, API, clipper)? else { return Err(state("主面のクリッパが無い")) };
     let hwnd = hwnd.ok_or(unsupported(API, "ウィンドウを決めていないクリッパの主面への転送"))?;
     let window = win.user.window(hwnd.0).ok_or(unsupported(API, "壊したウィンドウのクリッパの主面への転送"))?;
     if !window.visible {
@@ -496,7 +510,7 @@ fn to_primary(win: &mut Windows, env: &mut Env<'_>, this: u32, source: u32, tran
     let whole = Plane::packed(width, height, Format::Rgb32).ok_or(state("転送先の大きさ"))?;
     let mut scaled = vec![0u8; host_len(whole.bytes())];
     let origin = read_band(win, env, API, surface(win, API, source)?, transfer.from)?;
-    blit::copy(&mut scaled, whole, &origin.bytes, origin.plane, Transfer { from: origin.rect, to: whole.bounds(), key: None }).ok_or(state("確かめた転送ができない"))?;
+    blit::copy(&mut scaled, whole, &origin.bytes, origin.plane, Transfer { from: origin.rect, to: whole.bounds(), key: None }, None).ok_or(state("確かめた転送ができない"))?;
     // ウィンドウの面は青・緑・赤・0 の並び。
     for pixel in scaled.as_chunks_mut::<4>().0 {
         let [_, _, _, unused] = pixel;
@@ -509,7 +523,7 @@ fn to_primary(win: &mut Windows, env: &mut Env<'_>, this: u32, source: u32, tran
     let to = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
     let window = win.user.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
     window.surface.resize(host_len(face.bytes()), 0);
-    blit::copy(&mut window.surface, face, &scaled, whole, Transfer { from, to, key: None }).ok_or(state("確かめた転送ができない"))?;
+    blit::copy(&mut window.surface, face, &scaled, whole, Transfer { from, to, key: None }, None).ok_or(state("確かめた転送ができない"))?;
     window.drawn = true;
     crate::win::user::paint::present(win, env, hwnd);
     Ok(())
@@ -587,8 +601,7 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y,
     let to = Rect::at(x, y, from.width().ok_or(state("転送元の幅"))?, from.height().ok_or(state("転送元の高さ"))?);
     // 実機: 面の外へ出る位置は DDERR_INVALIDRECT (切り詰めない)。
     let Some(to) = to.filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
-    copy(win, env, API, this, source, Transfer { from, to, key })?;
-    Ok(Reply::Return(DD_OK))
+    Ok(Reply::Return(copy(win, env, API, this, source, Transfer { from, to, key })?))
 }
 
 /// 色表の範囲 `first..first+count` の、PALETTEENTRY の位置。色数を超えるなら DDERR_INVALIDPARAMS を返す側に回す (実機の応答)。
@@ -686,6 +699,93 @@ pub(super) fn set_hwnd(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, 
         return Err(unsupported(API, "0 以外のフラグか、ウィンドウでない hWnd"));
     }
     clipper_mut(win, API, this)?.hwnd = Some(Hwnd(hwnd));
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 0 以外のフラグ、RGNDATAHEADER でない大きさ・RECTANGLES でない種類、読めないリストなら `End`
+/// - 後: クリッパの矩形をリストのものにして DD_OK
+/// - 変える: env, win.ddraw
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
+pub(super) fn set_clip_list(win: &mut Windows, env: &mut Env<'_>, _: At, [this, list, flags]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawClipper::SetClipList";
+    if flags != 0 {
+        return Err(unsupported(API, "0 以外のフラグ"));
+    }
+    let size = read_word(win, env, API, list)?;
+    let kind = read_word(win, env, API, list.checked_add(4).ok_or(state("リストの番地"))?)?;
+    let count = read_word(win, env, API, list.checked_add(8).ok_or(state("リストの番地"))?)?;
+    if size != 32 || kind != 1 {
+        return Err(unsupported(API, "RGNDATAHEADER でない大きさか RECTANGLES でない種類のリスト"));
+    }
+    let count = usize::try_from(count).map_err(|_| state("リストの矩形の数"))?;
+    let mut rects = Vec::with_capacity(count);
+    let mut at = list.checked_add(32).ok_or(state("リストの番地"))?;
+    for _ in 0..count {
+        let mut rect_word = || -> Result<i32, End> {
+            let value = read_word(win, env, API, at)?.cast_signed();
+            at = at.checked_add(4).ok_or(state("リストの番地"))?;
+            Ok(value)
+        };
+        rects.push(Rect { left: rect_word()?, top: rect_word()?, right: rect_word()?, bottom: rect_word()? });
+    }
+    clipper_mut(win, API, this)?.rects = Some(rects);
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けない出力先なら `End`。リストを決めていなければ DDERR_NOCLIPLIST
+/// - 後: 出力が NULL なら大きさを、そうでなければ RGNDATA (頭の全体を囲む矩形は 0) を書いて DD_OK。矩形は決めたとおりの並び (実機: ddclip.golden の list)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_clip_list(win: &mut Windows, env: &mut Env<'_>, _: At, [this, _rect, out, size]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawClipper::GetClipList";
+    let Some(rects) = clipper_mut(win, API, this)?.rects.clone() else {
+        return Ok(Reply::Return(DDERR_NOCLIPLIST));
+    };
+    let needed = u32::try_from(rects.len()).map_err(|_| state("矩形の数"))?.checked_mul(16).and_then(|bytes| bytes.checked_add(32)).ok_or(state("リストの大きさ"))?;
+    if out == 0 {
+        write_out(win, env, API, size, &needed.to_le_bytes())?;
+        return Ok(Reply::Return(DD_OK));
+    }
+    // 実機: 全体を囲む矩形には 0 を書く (ddclip.golden)。
+    let bound = Rect { left: 0, top: 0, right: 0, bottom: 0 };
+    let mut bytes = Vec::with_capacity(usize::try_from(needed).map_err(|_| state("リストの大きさ"))?);
+    let push32 = |bytes: &mut Vec<u8>, value: u32| bytes.extend_from_slice(&value.to_le_bytes());
+    let pushi = |bytes: &mut Vec<u8>, value: i32| bytes.extend_from_slice(&value.to_le_bytes());
+    push32(&mut bytes, 32);
+    push32(&mut bytes, 1);
+    push32(&mut bytes, u32::try_from(rects.len()).map_err(|_| state("矩形の数"))?);
+    push32(&mut bytes, needed.checked_sub(32).ok_or(state("矩形の大きさ"))?);
+    pushi(&mut bytes, bound.left);
+    pushi(&mut bytes, bound.top);
+    pushi(&mut bytes, bound.right);
+    pushi(&mut bytes, bound.bottom);
+    for rect in &rects {
+        pushi(&mut bytes, rect.left);
+        pushi(&mut bytes, rect.top);
+        pushi(&mut bytes, rect.right);
+        pushi(&mut bytes, rect.bottom);
+    }
+    write_out(win, env, API, out, &bytes)?;
+    write_out(win, env, API, size, &needed.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でないか書けない出力先なら `End`。クリッパを付けていなければ DDERR_NOCLIPPERATTACHED
+/// - 後: 付けたクリッパの番地を書いて DD_OK
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetClipper";
+    let Some(clipper) = surface(win, API, this)?.clipper else {
+        return Ok(Reply::Return(DDERR_NOCLIPPERATTACHED));
+    };
+    write_out(win, env, API, out, &clipper.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 

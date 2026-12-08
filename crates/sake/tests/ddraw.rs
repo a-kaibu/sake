@@ -104,7 +104,7 @@ mod ddraw {
             let key = keyed.then(|| src_plane.get(&source, left, top).unwrap());
             prop_assert_eq!(ratio(fw, tw), Some(rx));
             let mut after = before.clone();
-            copy(&mut after, dst_plane, &source, src_plane, Transfer { from, to, key }).unwrap();
+            copy(&mut after, dst_plane, &source, src_plane, Transfer { from, to, key }, None).unwrap();
             for y in 0..dst_plane.height() {
                 for x in 0..dst_plane.width() {
                     let old = dst_plane.get(&before, x, y).unwrap();
@@ -222,12 +222,12 @@ mod ddraw {
             let mut dst = vec![0u8; usize::try_from(b.bytes()).unwrap()];
             let from = a.bounds();
             let uneven = Transfer { from, to: Rect::at(0, 0, w.wrapping_add(1), h).unwrap(), key: None };
-            prop_assert!(copy(&mut dst, b, &src, a, uneven).is_none());
+            prop_assert!(copy(&mut dst, b, &src, a, uneven, None).is_none());
             let outside = Transfer { from, to: Rect::at(w.wrapping_add(2), 0, w, h).unwrap(), key: None };
-            prop_assert!(copy(&mut dst, b, &src, a, outside).is_none());
+            prop_assert!(copy(&mut dst, b, &src, a, outside, None).is_none());
             let mut small = vec![0u8; usize::try_from(c.bytes()).unwrap()];
             let crossed = Transfer { from, to: c.bounds(), key: None };
-            prop_assert!(copy(&mut small, c, &src, a, crossed).is_none());
+            prop_assert!(copy(&mut small, c, &src, a, crossed, None).is_none());
             prop_assert!(ratio(w, w.wrapping_mul(2).wrapping_add(1)).is_none());
         }
     }

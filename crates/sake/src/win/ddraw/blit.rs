@@ -387,7 +387,7 @@ pub struct Transfer {
 /// - 拒む: 形式が違う、矩形が面の外、大きさが整数倍でなければ何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 転送先の各画素を、転送元の (左上 + 差 ÷ 倍率) の画素にする。色のキーと同じ画素と矩形の外は変えない @test(transfers_repeat_pixels)
 /// - 変える: dst
-pub fn copy(dst: &mut [u8], dst_plane: Plane, src: &[u8], src_plane: Plane, transfer: Transfer) -> Option<()> {
+pub fn copy(dst: &mut [u8], dst_plane: Plane, src: &[u8], src_plane: Plane, transfer: Transfer, clip: Option<&[Rect]>) -> Option<()> {
     let Transfer { from, to, key } = transfer;
     if dst_plane.format != src_plane.format || !dst_plane.contains(to) || !src_plane.contains(from) {
         return None;
@@ -401,7 +401,15 @@ pub fn copy(dst: &mut [u8], dst_plane: Plane, src: &[u8], src_plane: Plane, tran
         for x in left..u32::try_from(to.right).ok()? {
             let sx = src_left.checked_add(x.checked_sub(left)?.checked_div(rx)?)?;
             let value = src_plane.get(src, sx, sy)?;
-            if key != Some(value) {
+            // クリップの矩形があるとき、どれかに入る画素だけを写す (実機: ddclip)。
+            let inside = match clip {
+                None => true,
+                Some(rects) => {
+                    let (xi, yi) = (i32::try_from(x).ok()?, i32::try_from(y).ok()?);
+                    rects.iter().any(|rect| xi >= rect.left && xi < rect.right && yi >= rect.top && yi < rect.bottom)
+                }
+            };
+            if key != Some(value) && inside {
                 dst_plane.put(dst, x, y, value)?;
             }
         }
