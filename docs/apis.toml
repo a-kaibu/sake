@@ -1395,7 +1395,7 @@ verified = ["ddraw.golden: odd32.release, indexed.release, primary.release, pale
 module = "ddraw"
 name = "IDirectDrawSurface7::Blt"
 args = 6
-contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、転送先の大きさが転送元の整数倍なら各画素を繰り返す。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。"
+contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、転送先の大きさが転送元の整数倍なら各画素を繰り返す。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。"
 unsupported = [
     "DDBLT_WAIT・DDBLT_COLORFILL 以外のフラグ",
     "DDBLTFX を伴う転送",
@@ -1418,7 +1418,7 @@ unsupported = [
     "DDBLTFX でない大きさ",
     "面の画素に収まらない塗りの色",
 ]
-verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern"]
+verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc"]
 
 [[api]]
 module = "ddraw"
@@ -1527,9 +1527,35 @@ verified = ["ddraw.golden: primary.lost, video.lost, image.lost"]
 
 [[api]]
 module = "ddraw"
+name = "IDirectDrawSurface7::GetDC"
+args = 2
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を写す。もう DC を開いていれば DDERR_DCALREADYCREATED。"
+unsupported = [
+    "主面の画素への直のアクセス",
+    "色表を付けていない 8 ビットの面の DC",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["dddc.golden: getdc, getdc.nonnull, pix.ret, pix.get, fill, twice, getdc8, q.pixel, q.mem"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::ReleaseDC"
+args = 2
+contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
+unsupported = [
+    "面の DC でないハンドル",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["dddc.golden: reldc, reldc.again, reldc.wrong, reldc8"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDrawSurface7::Lock"
 args = 5
-contract = "DDSURFACEDESC2 を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。Lock 中の Lock は DDERR_SURFACEBUSY。"
+contract = "DDSURFACEDESC2 を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。Lock 中か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。"
 unsupported = [
     "DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent",
     "DDSURFACEDESC2 でない大きさ",
@@ -1540,7 +1566,7 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "主面の画素への直のアクセス",
 ]
-verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.rect.first, lock.rect.size"]
+verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.rect.first, lock.rect.size", "dddc.golden: busy.lock, after.lock"]
 
 [[api]]
 module = "ddraw"

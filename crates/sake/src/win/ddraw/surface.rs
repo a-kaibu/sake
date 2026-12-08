@@ -5,10 +5,14 @@ use super::api::*;
 use super::blit::{self, Format, Plane, Rect, Transfer};
 use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
 use super::{Chain, Clipper, Kind, Locked, Palette, Role, Surface};
+use crate::win::gdi::surface::{Depth, Layout as GdiLayout, Quad};
+use crate::win::gdi::{Bitmap as GdiBitmap, Dib, Hgdi, Object as GdiObject, Surface as GdiSurface};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::api::{At, unsupported};
 use crate::win::user::{Hwnd, input::SCREEN};
+use kome::Resource;
+
 use crate::win::{Env, Reply, Windows, state};
 
 /// 画面の並び (実機: 1024×768、行の幅 4096)。
@@ -123,7 +127,8 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, des
     if event != 0 || flags & !(DDLOCK_WAIT | DDLOCK_READONLY | DDLOCK_WRITEONLY) != 0 {
         return Err(unsupported(API, "DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent"));
     }
-    if current.locked.is_some() {
+    // 実機: GetDC が開いている面の Lock は DDERR_SURFACEBUSY (dddc.golden の dc-lock)。
+    if current.dc.is_some() || current.locked.is_some() {
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
     if read_word(win, env, API, desc)? != DESC_LEN {
@@ -340,6 +345,10 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
     }
     let from = read_rect(win, env, API, from)?;
     let (target, origin) = pair(win, API, this, source)?;
+    // 実機: GetDC が開いている面の Blt は転送元でも転送先でも DDERR_SURFACEBUSY (dddc.golden の dc-blt)。
+    if target.dc.is_some() || origin.dc.is_some() {
+        return Ok(Reply::Return(DDERR_SURFACEBUSY));
+    }
     match (target.format(), origin.format()) {
         (Format::Rgb32, Format::Rgb32) | (Format::Indexed8, Format::Indexed8) => {}
         // 実機: 8 ビットの面から 32 ビットの面への Blt は E_NOTIMPL。
@@ -736,6 +745,93 @@ pub(super) fn get_flip_status(win: &mut Windows, _: &mut Env<'_>, _: At, [this, 
     } else {
         DD_OK
     }))
+}
+
+/// PALETTEENTRY (赤・緑・青・フラグ) から GDI の Quad (青・緑・赤・予約) へ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 同じ色の Quad
+fn quad_of(entry: u32) -> Quad {
+    let [red, green, blue, flags] = entry.to_le_bytes();
+    Quad { blue, green, red, reserved: flags }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でない、主面 (画素を持たない)、書けない出力先なら `End`。オブジェクトが尽きれば `Limit`。
+///   もう DC が開いていれば DDERR_DCALREADYCREATED
+/// - 後: 面の画素のメモリを描く先にするメモリ DC (面の幅・高さ・行の幅・形式、8 ビットなら付けた色表か
+///   標準のパレット) を作り、そのハンドルを書いて DD_OK。DC の描画は面のメモリに直に届く
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — DC やビットマップを作った後で書けずに止まる
+/// - 順序: DC を作ってから番地を書き、最後に面の印を付ける
+pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetDC";
+    let current = surface(win, API, this)?;
+    let pixels = pixels_of(current, API)?;
+    // 実機: もう DC が開いていれば DDERR_DCALREADYCREATED (dddc.golden の dc-twice)。
+    if current.dc.is_some() {
+        return Ok(Reply::Return(DDERR_DCALREADYCREATED));
+    }
+    let plane = current.plane;
+    let depth = match plane.format() {
+        Format::Rgb32 => Depth::Rgb32,
+        Format::Indexed8 => Depth::Indexed8,
+    };
+    let layout = GdiLayout::borrowed(plane.width(), plane.height(), depth, plane.pitch()).ok_or(state("面の並び"))?;
+    // 8 ビット: 付けた色表を写す。付けていない面の色の立方体は Windows の実機で測っていない。
+    let colors = match (depth, current.palette) {
+        (Depth::Indexed8, Some(palette)) => {
+            let entries = &palette_mut(win, API, palette)?.entries;
+            entries.iter().map(|entry| quad_of(u32::from_le_bytes(*entry))).collect()
+        }
+        (Depth::Indexed8, None) => return Err(unsupported(API, "色表を付けていない 8 ビットの面の DC")),
+        (Depth::Rgb32 | Depth::Rgb555 | Depth::Rgb24, _) => Vec::new(),
+    };
+    let dib = Dib { bits: Va::new(pixels), mapped: plane.bytes(), layout, palette: colors };
+    let bitmap = win.gdi.insert(GdiObject::Bitmap(GdiBitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))?;
+    let state = win.gdi.new_dc(GdiSurface::Bitmap(bitmap), None);
+    let Some(dc) = win.gdi.insert(GdiObject::Dc(state)) else {
+        win.gdi.remove(bitmap);
+        return Err(End::Limit(Resource::Objects));
+    };
+    // DC に選んであるビットマップは DeleteObject できない (画素のメモリは面のもので、解放してはいけない)。
+    win.gdi.set_owner(bitmap, Some(dc));
+    write_out(win, env, API, out, &dc.0.to_le_bytes())?;
+    surface_mut(win, API, this)?.dc = Some(dc.0);
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS
+/// - 後: DC を消して (画素のメモリは面のものなので解放しない) DD_OK
+/// - 変える: win.ddraw, win.gdi
+/// - 失敗: 何も変えない
+pub(super) fn release_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [this, hdc]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::ReleaseDC";
+    let current = surface(win, API, this)?;
+    // 実機 (dddc.golden): DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。
+    match current.dc {
+        None => return Ok(Reply::Return(DDERR_NODC)),
+        Some(dc) if dc != hdc => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
+        Some(_) => {}
+    }
+    let Some(GdiSurface::Bitmap(bitmap)) = win.gdi.dc(Hgdi(hdc)).map(|dc| dc.surface) else {
+        return Err(unsupported(API, "面の DC でないハンドル"));
+    };
+    surface_mut(win, API, this)?;
+    // ここから先は失敗しない (面と DC とビットマップは全て確かめた)。
+    win.gdi.retire_dc(Hgdi(hdc));
+    win.gdi.remove(bitmap);
+    if let Some(object) = win.ddraw.objects.get_mut(&this)
+        && let Kind::Surface(surface) = &mut object.kind
+    {
+        surface.dc = None;
+    }
+    Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約

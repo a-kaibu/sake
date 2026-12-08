@@ -129,6 +129,8 @@ pub(crate) struct Surface {
     pub(crate) clipper: Option<u32>,
     /// Flip の連鎖の中の位置。
     pub(crate) chain: Chain,
+    /// GetDC が返した DC (開いていれば)。
+    pub(crate) dc: Option<u32>,
 }
 
 impl Surface {

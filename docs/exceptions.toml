@@ -84,3 +84,14 @@ covered_by = [
     "crates/sake/tests/ddflip.rs#the_ddflip_scenario_matches_windows",
     "crates/sake/tests/ddpal.rs#the_ddpal_scenario_matches_windows",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/ddraw/surface.rs"
+reason = "面の方法 (記述・Lock・色のキー・色表・クリッパ・転送・Flip・GetDC) を面の1か所に集めている。分けると面の状態の利用が跨いで読めない"
+covered_by = [
+    "crates/sake/tests/ddraw.rs#the_ddraw_scenario_matches_windows",
+    "crates/sake/tests/ddflip.rs#the_ddflip_scenario_matches_windows",
+    "crates/sake/tests/ddpal.rs#the_ddpal_scenario_matches_windows",
+    "crates/sake/tests/dddc.rs#the_dddc_scenario_matches_windows",
+]

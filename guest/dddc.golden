@@ -1,0 +1,32 @@
+dddc: start
+create=0x00000000
+surf32=0x00000000
+getdc=0x00000000
+getdc.nonnull=0x00000001
+pix.ret=0x00f020ff
+pix.get=0x00f020ff
+fill=0x00000001
+twice=0x8876026c
+busy.lock=0x887601ae
+busy.blt=0x887601ae
+busy.bltsrc=0x887601ae
+reldc.wrong=0x80070057
+reldc=0x00000000
+through.pixel=0x00ff20f0
+fill.pixel=0x00800000
+fill.outside=0x00000000
+reldc.again=0x8876024a
+after.lock=0x00000000
+release.other=0x00000000
+surf8=0x00000000
+palette=0x00000000
+setpal=0x00000000
+getdc8=0x00000000
+q.pixel=0x000000ff
+reldc8=0x00000000
+q.mem=0x00000001
+release.palette=0x00000001
+release.paletted=0x00000000
+release.surface=0x00000000
+release.dd=0x00000000
+dddc: end

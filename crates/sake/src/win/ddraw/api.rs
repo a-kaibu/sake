@@ -33,6 +33,8 @@ const DDERR_PRIMARYSURFACEALREADYEXISTS: u32 = 0x8876_0234;
 pub(super) const DDERR_NOPALETTEATTACHED: u32 = 0x8876_023C;
 pub(super) const DDERR_NOTLOCKED: u32 = 0x8876_0248;
 pub(super) const DDERR_NOTFLIPPABLE: u32 = 0x8876_0246;
+pub(super) const DDERR_NODC: u32 = 0x8876_024A;
+pub(super) const DDERR_DCALREADYCREATED: u32 = 0x8876_026C;
 const DDERR_INVALIDCAPS: u32 = 0x8876_0064;
 pub(super) const DDERR_NOTFOUND: u32 = 0x8876_00FF;
 
@@ -699,7 +701,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
                     let plane = screen()?;
-                    Surface { device: this, role: Role::Primary, plane, locked: None, key: None, palette: None, clipper: None, chain: Chain::None }
+                    Surface { device: this, role: Role::Primary, plane, locked: None, key: None, palette: None, clipper: None, chain: Chain::None, dc: None }
                 }
                 Wanted::Offscreen { plane, video } => {
                     if level.is_none() {
@@ -707,7 +709,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
-                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locked: None, key: None, palette: None, clipper: None, chain: Chain::None }
+                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locked: None, key: None, palette: None, clipper: None, chain: Chain::None, dc: None }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps => return Err(state("連鎖は先に捌いた")),
             };
@@ -759,7 +761,7 @@ fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec
         } else {
             Chain::Back { next: 0 }
         };
-        let surface = Surface { device: this, role, plane, locked: None, key: None, palette: None, clipper: None, chain };
+        let surface = Surface { device: this, role, plane, locked: None, key: None, palette: None, clipper: None, chain, dc: None };
         let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
         adopt(win, API, this)?;
         addrs.push(addr);

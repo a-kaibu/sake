@@ -4,7 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, blt, blt_fast, get_caps, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
+use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
 
@@ -99,7 +99,7 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
         Slot::Missing("IDirectDrawSurface7::GetCaps"),
         Slot::Missing("IDirectDrawSurface7::GetClipper"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetColorKey", get_color_key, 3)),
-        Slot::Missing("IDirectDrawSurface7::GetDC"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetDC", get_dc, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetFlipStatus", get_flip_status, 2)),
         Slot::Missing("IDirectDrawSurface7::GetOverlayPosition"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetPalette", get_palette, 2)),
@@ -108,7 +108,7 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
         Slot::Missing("IDirectDrawSurface7::Initialize"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::IsLost", is_lost, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::Lock", lock, 5)),
-        Slot::Missing("IDirectDrawSurface7::ReleaseDC"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::ReleaseDC", release_dc, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::Restore", restore, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::SetClipper", set_clipper, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::SetColorKey", set_color_key, 3)),

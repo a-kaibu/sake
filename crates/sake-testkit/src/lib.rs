@@ -79,6 +79,8 @@ pub const DDRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/ddraw.golden");
 /// DirectDraw の縦断シナリオのゲストの終了コード。
 pub const DDRAW_EXIT: u32 = 42;
 
+/// DirectDraw の面の GetDC の縦断シナリオのゲスト (`guest/dddc.c`)。
+pub const DDDC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dddc.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -88,6 +90,10 @@ pub const DDFLIP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddflip.exe")
 pub const DDFLIP_GOLDEN: &[u8] = include_bytes!("../../../guest/ddflip.golden");
 /// Windows の実機で測った ddpal の出力。
 pub const DDPAL_GOLDEN: &[u8] = include_bytes!("../../../guest/ddpal.golden");
+/// Windows の実機で測った dddc の出力。
+pub const DDDC_GOLDEN: &[u8] = include_bytes!("../../../guest/dddc.golden");
+/// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
+pub const DDDC_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;

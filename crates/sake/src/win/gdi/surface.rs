@@ -481,6 +481,18 @@ impl Layout {
         Some(Layout { width, height: rows, top_down: height < 0, depth, stride })
     }
 
+    /// 描く先を借りる並び (DirectDraw の面の GetDC): 上から下で、行の幅は面のものをそのまま使う。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 行の幅と高さの積が 32 ビットに収まらなければ `None`
+    /// - 後: 上から下でその幅・高さ・形式・行の幅の並び @test(sake::dddc dddc::the_dddc_scenario_matches_windows)
+    #[must_use]
+    pub fn borrowed(width: u32, height: u32, depth: Depth, stride: u32) -> Option<Layout> {
+        stride.checked_mul(height)?;
+        Some(Layout { width, height, top_down: true, depth, stride })
+    }
+
     /// 幅 (画素)。
     ///
     /// # 契約
