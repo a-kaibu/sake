@@ -4,7 +4,7 @@
 use super::api::*;
 use super::blit::{self, Format, Plane, Rect, Transfer};
 use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
-use super::{Clipper, Kind, Locked, Role, Surface};
+use super::{Chain, Clipper, Kind, Locked, Role, Surface};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::api::{At, unsupported};
@@ -35,12 +35,18 @@ fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
         Format::Rgb32 => (DDPF_RGB, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]),
         Format::Indexed8 => (DDPF_RGB | DDPF_PALETTEINDEXED8, 8, [0; 4]),
     };
+    // 実機: 連鎖の先頭は DDSD_BACKBUFFERCOUNT を持ち、裏の面の数を報告する (裏の面は持たない)。
+    let (chain_flags, back_buffers) = match surface.chain {
+        Chain::Front { backs, .. } => (DDSD_BACKBUFFERCOUNT, backs),
+        Chain::Back { .. } | Chain::None => (0, 0),
+    };
     SurfaceDesc {
         size: DESC_LEN,
-        flags: DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT,
+        flags: DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT | chain_flags,
         height: plane.height(),
         width: plane.width(),
         pitch: plane.pitch(),
+        back_buffers,
         surface: pointer,
         format: PixelFormat { size: FORMAT_LEN, flags, four_cc: 0, bits, masks },
         caps: Caps2 { caps: surface.caps(), ..Caps2::default() },
@@ -98,7 +104,7 @@ pub(super) fn restore(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1
 /// - 失敗: 何も変えない
 fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
     match surface.role {
-        Role::Offscreen { pixels, reserved: _, video: _ } => Ok(pixels),
+        Role::PrimaryChain { pixels, reserved: _ } | Role::Offscreen { pixels, reserved: _, video: _ } => Ok(pixels),
         Role::Primary => Err(unsupported(api, "主面の画素への直のアクセス")),
     }
 }
@@ -357,7 +363,7 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
     let transfer = Transfer { from, to, key: None };
     match target.role {
         Role::Primary => to_primary(win, env, this, source, transfer)?,
-        Role::Offscreen { .. } => copy(win, env, API, this, source, transfer)?,
+        Role::PrimaryChain { .. } | Role::Offscreen { .. } => copy(win, env, API, this, source, transfer)?,
     }
     Ok(Reply::Return(DD_OK))
 }
@@ -575,4 +581,152 @@ pub(super) fn set_hwnd(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, 
     }
     clipper_mut(win, API, this)?.hwnd = Some(Hwnd(hwnd));
     Ok(Reply::Return(DD_OK))
+}
+
+/// 連鎖の次の面 (連鎖でなければ `None`)。
+///
+/// # 契約
+/// - 前: `this` は面
+/// - 拒む: 面でなければ `End`
+/// - 後: 連鎖の次の面の番地 (連鎖でなければ `None`)
+/// - 失敗: 何も変えない
+fn chain_next(win: &Windows, api: &'static str, this: u32) -> Result<Option<u32>, End> {
+    match surface(win, api, this)?.chain {
+        Chain::Front { next, backs: _ } | Chain::Back { next } => Ok(Some(next)),
+        Chain::None => Ok(None),
+    }
+}
+
+/// 連鎖の面を先頭から輪の順に集める。
+///
+/// # 契約
+/// - 前: `front` は連鎖の先頭
+/// - 拒む: 連鎖の面でないものがあれば `End`
+/// - 後: 先頭と裏の面を輪の順に並べた列 (先頭が最初)
+/// - 失敗: 何も変えない
+pub(super) fn chain_ring(win: &Windows, api: &'static str, front: u32) -> Result<Vec<u32>, End> {
+    let mut ring = vec![front];
+    let mut at = chain_next(win, api, front)?;
+    while let Some(addr) = at {
+        if addr == front || ring.len() >= 64 {
+            break;
+        }
+        ring.push(addr);
+        at = chain_next(win, api, addr)?;
+    }
+    Ok(ring)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でない、読み書きできない引数なら `End`
+/// - 後: 連鎖の面で DDSCAPS_FLIP を指定すれば、連鎖の次の面 (参照を増やす) を書いて DD_OK。
+///   さもなければ 0 を書いて DDERR_NOTFOUND
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 参照を増やした後や書く途中で止まる
+pub(super) fn get_attached_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetAttachedSurface";
+    let bytes = read_in(win, env, API, caps, 4)?;
+    let wanted = u32::from_le_bytes(*bytes.first_chunk::<4>().ok_or(state("DDSCAPS の読み出し"))?);
+    // 実機: 連鎖の面は DDSCAPS_FLIP で次の面を返す (先頭は最初の裏の面、最後の裏の面は先頭)。
+    if wanted == super::DDSCAPS_FLIP && let Some(next) = chain_next(win, API, this)? {
+        retain(win, API, next)?;
+        write_out(win, env, API, out, &next.to_le_bytes())?;
+        return Ok(Reply::Return(DD_OK));
+    }
+    write_out(win, env, API, out, &0u32.to_le_bytes())?;
+    Ok(Reply::Return(super::api::DDERR_NOTFOUND))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でない、DDFLIP_* 以外のフラグなら `End`
+/// - 後: 連鎖の先頭でなければ (連鎖でない面・裏の面) DDERR_NOTFLIPPABLE。目標は連鎖の裏の面でなければ
+///   (先頭自身・連鎖の外でも) DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。
+///   さもなければ連鎖の面の画素の記憶を輪に沿って回し (目標があればその面まで)、DD_OK
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
+/// - 順序: 連鎖とレベルを確かめてから画素の記憶を回す
+pub(super) fn flip(win: &mut Windows, _: &mut Env<'_>, _: At, [this, target, flags]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::Flip";
+    use super::api::{DDERR_NOEXCLUSIVEMODE, DDERR_NOTFLIPPABLE, DDFLIP_EVEN, DDFLIP_INTERVAL2, DDFLIP_NOVSYNC, DDFLIP_ODD, DDFLIP_WAIT};
+    // 実機: DDFLIP_* の組み合わせは待ちや同期の制御で、描画の意味は変わらない。
+    let known = DDFLIP_WAIT | DDFLIP_EVEN | DDFLIP_ODD | DDFLIP_NOVSYNC | DDFLIP_INTERVAL2;
+    if flags & !known != 0 {
+        return Err(unsupported(API, "DDFLIP_* 以外のフラグ"));
+    }
+    // 実機: Flip は連鎖の先頭で呼ぶ。裏の面や連鎖でない面では DDERR_NOTFLIPPABLE。
+    let (backs, owner, primary) = match surface(win, API, this)?.chain {
+        Chain::Front { backs, .. } => {
+            let surface = surface(win, API, this)?;
+            (backs, surface.device, surface.caps() & super::DDSCAPS_PRIMARYSURFACE != 0)
+        }
+        Chain::Back { .. } | Chain::None => return Ok(Reply::Return(DDERR_NOTFLIPPABLE)),
+    };
+    if primary && !device(win, API, owner)?.exclusive {
+        return Ok(Reply::Return(DDERR_NOEXCLUSIVEMODE));
+    }
+    let ring = chain_ring(win, API, this)?;
+    let expected = usize::try_from(backs.checked_add(1).ok_or(state("連鎖の裏の面の数"))?).map_err(|_| state("連鎖の裏の面の数"))?;
+    if ring.len() != expected {
+        return Err(state("連鎖の輪が壊れている"));
+    }
+    // 進める数: 目標なしなら 1。目標は連鎖の裏の面でなければならない (先頭自身や連鎖の外も失敗)。
+    let steps = if target == 0 {
+        1
+    } else {
+        match ring.iter().position(|addr| *addr == target) {
+            Some(position) if position != 0 => position,
+            _ => return Ok(Reply::Return(DDERR_NOTFLIPPABLE)),
+        }
+    };
+    // 画素の記憶を回転させる: 各面は `steps` 先の面の画素を受け取る (実機はページの対応付けの入れ換え)。
+    // 先に全ての面を確かめてから変える (変え始めてから失敗で抜けない)。
+    let mut backings = Vec::new();
+    for addr in &ring {
+        backings.push(surface(win, API, *addr)?.backing());
+    }
+    backings.rotate_left(steps);
+    for (addr, backing) in ring.iter().zip(backings) {
+        if let Some(object) = win.ddraw.objects.get_mut(addr)
+            && let Kind::Surface(surface) = &mut object.kind
+        {
+            surface.take_backing(backing);
+        }
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `flags` が 0 なら DDERR_INVALIDPARAMS (実機の応答)
+/// - 後: DD_OK (Flip は即座に終わる。垂直同期を待つ実装ではない)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn get_flip_status(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetFlipStatus";
+    surface(win, API, this)?;
+    // 実機: flags が 0 だと DDERR_INVALIDPARAMS、1 だと DD_OK (ddflip.golden)。
+    Ok(Reply::Return(if flags == 0 {
+        DDERR_INVALIDPARAMS
+    } else {
+        DD_OK
+    }))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `flags` が 1 (DDWAITVB_BLOCKBEGIN) でも 2 (DDWAITVB_BLOCKEND) でもなければ DDERR_INVALIDPARAMS、2 なら E_NOTIMPL (実機の応答)
+/// - 後: `flags` が 1 なら DD_OK (画面は進まないので待つことがない)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn wait_for_vertical_blank(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, _event]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::WaitForVerticalBlank";
+    device(win, API, this)?;
+    // 実機: 0 と 8 は DDERR_INVALIDPARAMS、1 (BLOCKBEGIN) は DD_OK、2 (BLOCKEND) は E_NOTIMPL (ddflip.golden)。
+    Ok(Reply::Return(match flags {
+        1 => DD_OK,
+        2 => 0x8000_4001,
+        _ => DDERR_INVALIDPARAMS,
+    }))
 }

@@ -1281,7 +1281,7 @@ verified = ["ddraw.golden: palette"]
 module = "ddraw"
 name = "IDirectDraw7::CreateSurface"
 args = 4
-contract = "主面 (DDSD_CAPS と DDSCAPS_PRIMARYSURFACE だけ): 協調レベルの前は DDERR_NOCOOPERATIVELEVELSET、既にあれば DDERR_PRIMARYSURFACEALREADYEXISTS、画面の大きさ 1024×768 の 32 ビット RGB で caps 0x1000C200。オフスクリーン面 (DDSD_CAPS・WIDTH・HEIGHT、任意で PIXELFORMAT。DDSCAPS_OFFSCREENPLAIN、任意で SYSTEMMEMORY): 画素の形式は 32 ビット RGB か 8 ビットの色表 (指定しなければ 32 ビット RGB)、行の幅は一行のバイト数を 8 の倍数に切り上げた数、内容は 0、caps はシステムメモリなら 0x840、そうでなければ 0x10004040。DD_OK。"
+contract = "主面 (DDSD_CAPS と DDSCAPS_PRIMARYSURFACE だけ): 協調レベルの前は DDERR_NOCOOPERATIVELEVELSET、既にあれば DDERR_PRIMARYSURFACEALREADYEXISTS、画面の大きさ 1024×768 の 32 ビット RGB で caps 0x1000C200。オフスクリーン面 (DDSD_CAPS・WIDTH・HEIGHT、任意で PIXELFORMAT。DDSCAPS_OFFSCREENPLAIN、任意で SYSTEMMEMORY): 画素の形式は 32 ビット RGB か 8 ビットの色表 (指定しなければ 32 ビット RGB)、行の幅は一行のバイト数を 8 の倍数に切り上げた数、内容は 0、caps はシステムメモリなら 0x840、そうでなければ 0x10004040。Flip の連鎖 (DDSCAPS_FLIP | DDSCAPS_COMPLEX と DDSD_BACKBUFFERCOUNT): 先頭と裏の面を輪につなぎ、それぞれ画素のメモリを持つ。種類 (主面・オフスクリーン・テクスチャ) が無いか DDSCAPS_3DDEVICE だけなら DDERR_INVALIDCAPS。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE、既に主面があれば DDERR_PRIMARYSURFACEALREADYEXISTS。DD_OK。"
 unsupported = [
     "集約 (pUnkOuter)",
     "DDSURFACEDESC2 でない大きさ",
@@ -1295,21 +1295,35 @@ unsupported = [
     "主面とオフスクリーン面以外の DDSURFACEDESC2 のフラグ",
     "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY 以外の面の性質",
     "32 ビットの RGB と 8 ビットの色表以外の画素の形式",
+    "裏の面の数の無い連鎖",
+    "主面の連鎖以外の DDSURFACEDESC2 のフラグ",
+    "連鎖以外の DDSURFACEDESC2 のフラグ",
+    "連鎖の性質として知らない caps",
 ]
-verified = ["ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy"]
+verified = ["ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy", "ddflip.golden: chain1, chain2, chain.notype, chain.3donly, chain.primary.normal, chain.primary.exclusive, plain.create"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::SetCooperativeLevel"
 args = 3
-contract = "DDSCL_NORMAL でウィンドウを決めて DD_OK。"
+contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。排他レベルは主面の連鎖を作って Flip できる。"
 unsupported = [
-    "DDSCL_NORMAL 以外の協調レベル",
+    "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル",
     "ウィンドウでない hWnd",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["ddraw.golden: level.normal"]
+verified = ["ddraw.golden: level.normal", "ddflip.golden: coop, coop.exclusive"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::WaitForVerticalBlank"
+args = 3
+contract = "flags が 1 (DDWAITVB_BLOCKBEGIN) なら DD_OK、2 (BLOCKEND) なら E_NOTIMPL、それ以外は DDERR_INVALIDPARAMS。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddflip.golden: waitvb=0x80070057", "ddflip.golden: waitvb1=0x00000000", "ddflip.golden: waitvb2=0x80004001", "ddflip.golden: waitvb8=0x80070057"]
 
 [[api]]
 module = "ddraw"
@@ -1426,6 +1440,29 @@ verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast"]
 
 [[api]]
 module = "ddraw"
+name = "IDirectDrawSurface7::Flip"
+args = 3
+contract = "連鎖の先頭の面で、連鎖の画素の記憶を輪に沿って一つ (目標を指定すればその面まで) 回す: 先頭は最初の裏の面の画素を見せ、各面は次の面の画素を受け取り、最後の裏の面は先頭の画素を受け取る。連鎖でない面・裏の面・目標に先頭自身や連鎖の外の面を指定すれば DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。DD_OK。"
+unsupported = [
+    "DDFLIP_* 以外のフラグ",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddflip.golden: flip, flip.again, flip2, flip.target, flip.self, flip.back, plain.flip, flip.primary"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetAttachedSurface"
+args = 3
+contract = "DDSCAPS_FLIP を指定すれば、連鎖の次の面 (先頭は最初の裏の面、最後の裏の面は先頭) を参照を増やして返す。連鎖でない面や DDSCAPS_FLIP 以外なら DDERR_NOTFOUND。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddflip.golden: next.front, next.back, next2.front, next2.back1, next.primary"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDrawSurface7::GetColorKey"
 args = 3
 contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。"
@@ -1450,6 +1487,16 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
 verified = ["ddraw.golden: indexed.get_palette.none, indexed.get_palette, indexed.same_palette, indexed.got.release"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetFlipStatus"
+args = 2
+contract = "flags が 0 なら DDERR_INVALIDPARAMS、それ以外は DD_OK (Flip は即座に終わる)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddflip.golden: flipstatus=0x80070057", "ddflip.golden: flipstatus1=0x00000000"]
 
 [[api]]
 module = "ddraw"

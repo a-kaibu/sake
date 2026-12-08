@@ -5,7 +5,7 @@ use kome::Resource;
 
 use super::blit::{Format, Plane, Rect};
 use super::desc::{Caps2, Layout, PixelFormat, SurfaceDesc};
-use super::{Clipper, Device, Kind, Object, Palette, Role, Surface};
+use super::{Chain, Clipper, Device, Kind, Object, Palette, Role, Surface};
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, At, api, unsupported};
@@ -24,19 +24,32 @@ pub static APIS: [Api; 1] = [
 pub(super) const DD_OK: u32 = 0;
 pub(super) const E_NOTIMPL: u32 = 0x8000_4001;
 const E_INVALIDARG: u32 = 0x8007_0057;
+pub(super) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
 pub(super) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
 pub(super) const DDERR_SURFACEBUSY: u32 = 0x8876_01AE;
 const DDERR_NOCOOPERATIVELEVELSET: u32 = 0x8876_00D4;
+pub(super) const DDERR_NOEXCLUSIVEMODE: u32 = 0x8876_00E1;
 const DDERR_PRIMARYSURFACEALREADYEXISTS: u32 = 0x8876_0234;
 pub(super) const DDERR_NOPALETTEATTACHED: u32 = 0x8876_023C;
 pub(super) const DDERR_NOTLOCKED: u32 = 0x8876_0248;
+pub(super) const DDERR_NOTFLIPPABLE: u32 = 0x8876_0246;
+const DDERR_INVALIDCAPS: u32 = 0x8876_0064;
+pub(super) const DDERR_NOTFOUND: u32 = 0x8876_00FF;
 
 const DDSCL_NORMAL: u32 = 0x8;
+const DDSCL_FULLSCREEN: u32 = 0x1;
+const DDSCL_EXCLUSIVE: u32 = 0x10;
+pub(super) const DDFLIP_WAIT: u32 = 0x1;
+pub(super) const DDFLIP_EVEN: u32 = 0x2;
+pub(super) const DDFLIP_ODD: u32 = 0x4;
+pub(super) const DDFLIP_NOVSYNC: u32 = 0x8;
+pub(super) const DDFLIP_INTERVAL2: u32 = 0x0200_0000;
 pub(super) const DDSD_CAPS: u32 = 0x1;
 pub(super) const DDSD_HEIGHT: u32 = 0x2;
 pub(super) const DDSD_WIDTH: u32 = 0x4;
 pub(super) const DDSD_PITCH: u32 = 0x8;
 pub(super) const DDSD_PIXELFORMAT: u32 = 0x1000;
+pub(super) const DDSD_BACKBUFFERCOUNT: u32 = 0x20;
 pub(super) const DDPF_PALETTEINDEXED8: u32 = 0x20;
 pub(super) const DDPF_RGB: u32 = 0x40;
 pub(super) const DDLOCK_WAIT: u32 = 0x1;
@@ -344,6 +357,12 @@ fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End>
             }
             match surface.role {
                 Role::Primary => device_mut(win, api, surface.device)?.primary = None,
+                Role::PrimaryChain { pixels, reserved: _ } => {
+                    win.release(env, Va::new(pixels))?;
+                    if device(win, api, surface.device)?.primary == Some(this) {
+                        device_mut(win, api, surface.device)?.primary = None;
+                    }
+                }
                 Role::Offscreen { pixels, reserved: _, video: _ } => win.release(env, Va::new(pixels))?,
             }
             orphan(win, api, surface.device)?;
@@ -427,13 +446,18 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
 /// - 失敗: 何も変えない
 pub(super) fn set_cooperative_level(win: &mut Windows, _: &mut Env<'_>, _: At, [this, hwnd, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::SetCooperativeLevel";
-    if flags != DDSCL_NORMAL {
-        return Err(unsupported(API, "DDSCL_NORMAL 以外の協調レベル"));
-    }
+    // 実機: DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN はどちらも受け付け、何度でも決め直せる。
+    let exclusive = match flags {
+        DDSCL_NORMAL => false,
+        f if f == DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN => true,
+        _ => return Err(unsupported(API, "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル")),
+    };
     if win.user.window(hwnd).is_none() {
         return Err(unsupported(API, "ウィンドウでない hWnd"));
     }
-    device_mut(win, API, this)?.level = Some(Hwnd(hwnd));
+    let device = device_mut(win, API, this)?;
+    device.level = Some(Hwnd(hwnd));
+    device.exclusive = exclusive;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -507,6 +531,10 @@ pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
 enum Wanted {
     Primary,
     Offscreen { plane: Plane, video: bool },
+    /// Flip の連鎖 (先頭と `backs` 個の裏の面)。主面の連鎖は大きさを持たない。
+    Chain { plane: Option<Plane>, backs: u32, primary: bool, video: bool },
+    /// 面の種類の無い連鎖 (実機: DDERR_INVALIDCAPS)。
+    InvalidCaps,
 }
 
 /// DDSURFACEDESC2 を読んで、作る面を決める。
@@ -524,6 +552,44 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     }
     if flags == DDSD_CAPS && caps == super::DDSCAPS_PRIMARYSURFACE {
         return Ok(Wanted::Primary);
+    }
+    // Flip の連鎖: DDSCAPS_FLIP | DDSCAPS_COMPLEX と DDSD_BACKBUFFERCOUNT の裏の面の数。
+    if caps & (super::DDSCAPS_FLIP | super::DDSCAPS_COMPLEX) == (super::DDSCAPS_FLIP | super::DDSCAPS_COMPLEX) {
+        if flags & DDSD_BACKBUFFERCOUNT == 0 || desc.back_buffers == 0 {
+            return Err(unsupported(API, "裏の面の数の無い連鎖"));
+        }
+        // 実機: 面の種類 (主面・オフスクリーン・テクスチャ) が無いか DDSCAPS_3DDEVICE だけなら DDERR_INVALIDCAPS。
+        let primary = caps & super::DDSCAPS_PRIMARYSURFACE != 0;
+        let typed = primary || caps & (super::DDSCAPS_OFFSCREENPLAIN | super::DDSCAPS_TEXTURE) != 0;
+        if !typed {
+            return Ok(Wanted::InvalidCaps);
+        }
+        let video = caps & super::DDSCAPS_SYSTEMMEMORY == 0;
+        if primary {
+            if flags != DDSD_CAPS | DDSD_BACKBUFFERCOUNT {
+                return Err(unsupported(API, "主面の連鎖以外の DDSURFACEDESC2 のフラグ"));
+            }
+            return Ok(Wanted::Chain { plane: None, backs: desc.back_buffers, primary: true, video });
+        }
+        let sized = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_BACKBUFFERCOUNT;
+        if flags != sized && flags != sized | DDSD_PIXELFORMAT {
+            return Err(unsupported(API, "連鎖以外の DDSURFACEDESC2 のフラグ"));
+        }
+        if caps & !(super::DDSCAPS_FLIP | super::DDSCAPS_COMPLEX | super::DDSCAPS_OFFSCREENPLAIN | super::DDSCAPS_TEXTURE | super::DDSCAPS_3DDEVICE | super::DDSCAPS_SYSTEMMEMORY | super::DDSCAPS_VIDEOMEMORY) != 0 {
+            return Err(unsupported(API, "連鎖の性質として知らない caps"));
+        }
+        let format = if flags & DDSD_PIXELFORMAT == 0 {
+            Format::Rgb32
+        } else {
+            let PixelFormat { size, flags, four_cc, bits, masks } = desc.format;
+            match (size, flags, four_cc, bits, masks) {
+                (FORMAT_LEN, DDPF_RGB, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]) => Format::Rgb32,
+                (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
+                _other => return Err(unsupported(API, "32 ビットの RGB と 8 ビットの色表以外の画素の形式")),
+            }
+        };
+        let plane = Plane::surface(desc.width, desc.height, format).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        return Ok(Wanted::Chain { plane: Some(plane), backs: desc.back_buffers, primary: false, video });
     }
     let sized = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
     if flags != sized && flags != sized | DDSD_PIXELFORMAT {
@@ -558,7 +624,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
 /// - 順序: メモリを確保してから面を作り、子に数えて、主面を覚え、番地を書く
 pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
-    let Device { level, primary, legacy: _, children: _ } = *device(win, API, this)?;
+    let Device { level, primary, legacy: _, children: _, exclusive } = *device(win, API, this)?;
     if outer != 0 {
         return Err(unsupported(API, "集約 (pUnkOuter)"));
     }
@@ -566,33 +632,115 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
         return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
     }
     let bytes = read_in(win, env, API, desc, DESC_LEN)?;
-    let surface = match wanted(&SurfaceDesc::read(&bytes)?)? {
-        Wanted::Primary => {
+    match wanted(&SurfaceDesc::read(&bytes)?)? {
+        Wanted::InvalidCaps => Ok(Reply::Return(DDERR_INVALIDCAPS)),
+        Wanted::Chain { plane, backs, primary: chain_primary, video } => {
             if level.is_none() {
                 return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
             }
-            if primary.is_some() {
+            // 実機: 主面の連鎖は排他レベルでだけ作れる (レベルの検査は主面の有無の検査より先)。
+            if chain_primary && !exclusive {
+                return Ok(Reply::Return(DDERR_NOEXCLUSIVEMODE));
+            }
+            if chain_primary && primary.is_some() {
                 return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
             }
-            let plane = screen()?;
-            Surface { device: this, role: Role::Primary, plane, locked: None, key: None, palette: None, clipper: None }
+            let plane = match plane {
+                Some(plane) => plane,
+                None => screen()?,
+            };
+            create_chain(win, env, this, ChainSpec { plane, backs, primary: chain_primary, video }, out)
         }
-        Wanted::Offscreen { plane, video } => {
-            if level.is_none() {
-                return Err(unsupported(API, "協調レベルを決める前のオフスクリーン面"));
+        wanted @ (Wanted::Primary | Wanted::Offscreen { .. }) => {
+            let surface = match wanted {
+                Wanted::Primary => {
+                    if level.is_none() {
+                        return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
+                    }
+                    if primary.is_some() {
+                        return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
+                    }
+                    let plane = screen()?;
+                    Surface { device: this, role: Role::Primary, plane, locked: None, key: None, palette: None, clipper: None, chain: Chain::None }
+                }
+                Wanted::Offscreen { plane, video } => {
+                    if level.is_none() {
+                        return Err(unsupported(API, "協調レベルを決める前のオフスクリーン面"));
+                    }
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+                    let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
+                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locked: None, key: None, palette: None, clipper: None, chain: Chain::None }
+                }
+                Wanted::Chain { .. } | Wanted::InvalidCaps => return Err(state("連鎖は先に捌いた")),
+            };
+            let is_primary = surface.role == Role::Primary;
+            let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
+            adopt(win, API, this)?;
+            if is_primary {
+                device_mut(win, API, this)?.primary = Some(addr);
             }
-            let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
-            let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
-            Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locked: None, key: None, palette: None, clipper: None }
+            write_out(win, env, API, out, &addr.to_le_bytes())?;
+            Ok(Reply::Return(DD_OK))
         }
-    };
-    let is_primary = surface.role == Role::Primary;
-    let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
-    adopt(win, API, this)?;
-    if is_primary {
-        device_mut(win, API, this)?.primary = Some(addr);
     }
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+}
+
+/// 連鎖の面の作り方 (create_chain の引数をまとめる)。
+struct ChainSpec {
+    plane: Plane,
+    backs: u32,
+    primary: bool,
+    video: bool,
+}
+
+/// Flip の連鎖を作る: 先頭と `backs` 個の裏の面を輪につなぎ、それぞれ画素のメモリを持たせる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: メモリを確保できなければ `Limit`。輪の大きさが表せなければ `End` (内部の不変条件の違反)
+/// - 後: 先頭 (主面の連鎖なら連鎖の主面) と裏の面を作り、輪の順につないで本体の子に数え、先頭の番地を書いて DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — メモリの確保や面を作った後で止まる
+/// - 順序: 面を順に作り、全部つないでから番地を書く
+fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec, out: u32) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::CreateSurface";
+    let ChainSpec { plane, backs, primary, video } = spec;
+    let count = backs.checked_add(1).ok_or(state("連鎖の面の数"))?;
+    // 面を順に作る。画素は面ごとに確保する。
+    let mut addrs = Vec::new();
+    for position in 0..count {
+        let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
+        let role = if primary {
+            Role::PrimaryChain { pixels: base.get(), reserved }
+        } else {
+            Role::Offscreen { pixels: base.get(), reserved, video }
+        };
+        let chain = if position == 0 {
+            Chain::Front { next: 0, backs }
+        } else {
+            Chain::Back { next: 0 }
+        };
+        let surface = Surface { device: this, role, plane, locked: None, key: None, palette: None, clipper: None, chain };
+        let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
+        adopt(win, API, this)?;
+        addrs.push(addr);
+    }
+    // 輪につなぐ: 先頭は最初の裏の面へ、裏の面は次へ、最後は先頭へ。
+    let mut ring: Vec<u32> = addrs.clone();
+    ring.rotate_left(1);
+    for (addr, next) in addrs.iter().zip(ring.iter()) {
+        let surface = surface_mut(win, API, *addr)?;
+        match &mut surface.chain {
+            Chain::Front { next: n, backs: _ } | Chain::Back { next: n } => *n = *next,
+            Chain::None => return Err(state("連鎖の面が連鎖を持たない")),
+        }
+    }
+    if primary {
+        device_mut(win, API, this)?.primary = addrs.first().copied();
+    }
+    let front = *addrs.first().ok_or(state("連鎖の先頭"))?;
+    write_out(win, env, API, out, &front.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 

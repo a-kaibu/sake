@@ -49,6 +49,8 @@ pub(crate) enum Kind {
 pub(crate) struct Device {
     /// SetCooperativeLevel (DDSCL_NORMAL) で決めたウィンドウ。
     pub(crate) level: Option<Hwnd>,
+    /// 排他の協調レベルか (DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN)。
+    pub(crate) exclusive: bool,
     /// 主面。
     pub(crate) primary: Option<u32>,
     /// 古い IDirectDraw のオブジェクト。
@@ -62,6 +64,13 @@ pub(crate) struct Device {
 pub(crate) enum Role {
     /// 主面 (画面)。画素のメモリを持たない。
     Primary,
+    /// 連鎖の主面。排他レベルの連鎖は画素のメモリを持ち、Flip で前の面の画素を見せる。
+    PrimaryChain {
+        /// 画素の先頭の番地。
+        pixels: u32,
+        /// 確保した長さ。
+        reserved: u32,
+    },
     /// オフスクリーン面。画素はゲストのメモリにある。
     Offscreen {
         /// 画素の先頭の番地。
@@ -70,6 +79,25 @@ pub(crate) enum Role {
         reserved: u32,
         /// ビデオメモリの面か (DDSCAPS_SYSTEMMEMORY を指定しなかった)。
         video: bool,
+    },
+}
+
+/// Flip の連鎖の中の位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Chain {
+    /// 連鎖でない面。
+    None,
+    /// 連鎖の先頭 (front buffer)。`next` は最初の裏の面。
+    Front {
+        /// 連鎖の次の面。
+        next: u32,
+        /// 裏の面の数 (GetSurfaceDesc の dwBackBufferCount)。
+        backs: u32,
+    },
+    /// 連鎖の裏の面 (back buffer)。`next` は次の面 (最後は先頭)。
+    Back {
+        /// 連鎖の次の面。
+        next: u32,
     },
 }
 
@@ -99,19 +127,62 @@ pub(crate) struct Surface {
     pub(crate) palette: Option<u32>,
     /// 付けたクリッパ。
     pub(crate) clipper: Option<u32>,
+    /// Flip の連鎖の中の位置。
+    pub(crate) chain: Chain,
 }
 
 impl Surface {
-    /// DDSCAPS の値 (実機: 主面 0x1000C200、システムメモリ 0x840、ビデオメモリ 0x10004040)。
+    /// 画素の番地と確保した長さ (連鎖の主面かオフスクリーン面)。画素を持たない主面は `None`。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 面の役割の DDSCAPS (主面・システムメモリ・ビデオメモリの実機の値)
-    pub(crate) const fn caps(&self) -> u32 {
+    /// - 拒む: 失敗しない
+    /// - 後: 面の画素の番地と確保した長さ (画素を持たなければ `None`)
+    pub(crate) const fn backing(&self) -> Option<(u32, u32)> {
         match self.role {
-            Role::Primary => DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY | DDSCAPS_PRIMARYSURFACE,
+            Role::Primary => None,
+            Role::PrimaryChain { pixels, reserved } | Role::Offscreen { pixels, reserved, video: _ } => Some((pixels, reserved)),
+        }
+    }
+
+    /// 画素の番地を連鎖の回転で取り換える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 失敗しない
+    /// - 後: 画素の番地と確保した長さを `backing` にし、前の値を返す (画素を持たなければ `None`)
+    /// - 変える: self.role
+    pub(crate) fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
+        let old = self.backing();
+        match (&mut self.role, backing) {
+            (Role::PrimaryChain { pixels, reserved }, Some((p, r)))
+            | (Role::Offscreen { pixels, reserved, video: _ }, Some((p, r))) => {
+                *pixels = p;
+                *reserved = r;
+            }
+            _ => {}
+        }
+        old
+    }
+}
+
+impl Surface {
+    /// DDSCAPS の値 (実機: 主面 0x1000C200、システムメモリ 0x840、ビデオメモリ 0x10004040。
+    /// 連鎖の面は COMPLEX・FLIP と、先頭は FRONTBUFFER、裏は BACKBUFFER を持つ)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 面の役割と連鎖の位置の DDSCAPS (実機の値)
+    pub(crate) fn caps(&self) -> u32 {
+        let base = match self.role {
+            Role::Primary | Role::PrimaryChain { .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY | DDSCAPS_PRIMARYSURFACE,
             Role::Offscreen { video: false, .. } => DDSCAPS_SYSTEMMEMORY | DDSCAPS_OFFSCREENPLAIN,
             Role::Offscreen { video: true, .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VIDEOMEMORY | DDSCAPS_OFFSCREENPLAIN,
+        };
+        match self.chain {
+            Chain::None => base,
+            Chain::Front { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_FRONTBUFFER,
+            Chain::Back { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_BACKBUFFER,
         }
     }
 
@@ -149,9 +220,15 @@ pub struct Ddraw {
     pub(crate) objects: BTreeMap<u32, Object>,
 }
 
+pub(crate) const DDSCAPS_BACKBUFFER: u32 = 0x4;
+pub(crate) const DDSCAPS_COMPLEX: u32 = 0x8;
+pub(crate) const DDSCAPS_FLIP: u32 = 0x10;
+pub(crate) const DDSCAPS_FRONTBUFFER: u32 = 0x20;
 pub(crate) const DDSCAPS_OFFSCREENPLAIN: u32 = 0x40;
 pub(crate) const DDSCAPS_PRIMARYSURFACE: u32 = 0x200;
 pub(crate) const DDSCAPS_SYSTEMMEMORY: u32 = 0x800;
+pub(crate) const DDSCAPS_TEXTURE: u32 = 0x1000;
+pub(crate) const DDSCAPS_3DDEVICE: u32 = 0x2000;
 pub(crate) const DDSCAPS_VIDEOMEMORY: u32 = 0x4000;
 pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
 pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;

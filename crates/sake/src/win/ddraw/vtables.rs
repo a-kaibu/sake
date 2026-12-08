@@ -4,7 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, blt, blt_fast, get_entries, set_entries, get_hwnd, set_hwnd};
+use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, blt, blt_fast, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
 
@@ -35,7 +35,7 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Missing("IDirectDraw7::RestoreDisplayMode"),
         Slot::Api(api!("ddraw", "IDirectDraw7::SetCooperativeLevel", set_cooperative_level, 3)),
         Slot::Missing("IDirectDraw7::SetDisplayMode"),
-        Slot::Missing("IDirectDraw7::WaitForVerticalBlank"),
+        Slot::Api(api!("ddraw", "IDirectDraw7::WaitForVerticalBlank", wait_for_vertical_blank, 3)),
         Slot::Missing("IDirectDraw7::GetAvailableVidMem"),
         Slot::Missing("IDirectDraw7::GetSurfaceFromDC"),
         Slot::Api(api!("ddraw", "IDirectDraw7::RestoreAllSurfaces", restore_all_surfaces, 1)),
@@ -93,14 +93,14 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
         Slot::Missing("IDirectDrawSurface7::DeleteAttachedSurface"),
         Slot::Missing("IDirectDrawSurface7::EnumAttachedSurfaces"),
         Slot::Missing("IDirectDrawSurface7::EnumOverlayZOrders"),
-        Slot::Missing("IDirectDrawSurface7::Flip"),
-        Slot::Missing("IDirectDrawSurface7::GetAttachedSurface"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::Flip", flip, 3)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetAttachedSurface", get_attached_surface, 3)),
         Slot::Missing("IDirectDrawSurface7::GetBltStatus"),
         Slot::Missing("IDirectDrawSurface7::GetCaps"),
         Slot::Missing("IDirectDrawSurface7::GetClipper"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetColorKey", get_color_key, 3)),
         Slot::Missing("IDirectDrawSurface7::GetDC"),
-        Slot::Missing("IDirectDrawSurface7::GetFlipStatus"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetFlipStatus", get_flip_status, 2)),
         Slot::Missing("IDirectDrawSurface7::GetOverlayPosition"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetPalette", get_palette, 2)),
         Slot::Missing("IDirectDrawSurface7::GetPixelFormat"),

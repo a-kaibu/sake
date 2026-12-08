@@ -1,0 +1,82 @@
+ddflip: start
+class=0x00000001
+window=0x00000001
+create=0x00000000
+coop=0x00000000
+chain1=0x00000000
+desc.front=0x00000000
+desc.front.flags=0x0000102f caps=0x00000878 backs=0x00000001
+next.front=0x00000000
+next.front.got=0x00000001
+desc.back=0x00000000
+desc.back.flags=0x0000100f caps=0x0000085c backs=0x00000000
+next.back=0x00000000
+next.back.got=0x00000001
+paint.front=0x00000000
+paint.unlock=0x00000000
+paint.back=0x00000000
+paint.unlock=0x00000000
+before.front lock=0x00000000 hash=0x5f0f9045 unlock=0x00000000
+before.back lock=0x00000000 hash=0x42a51205 unlock=0x00000000
+flip=0x00000000
+flipstatus=0x80070057
+flipstatus1=0x00000000
+waitvb=0x80070057
+waitvb1=0x00000000
+waitvb2=0x80004001
+waitvb8=0x80070057
+after.front lock=0x00000000 hash=0x42a51205 unlock=0x00000000
+after.back lock=0x00000000 hash=0x5f0f9045 unlock=0x00000000
+flip.again=0x00000000
+twice.front lock=0x00000000 hash=0x5f0f9045 unlock=0x00000000
+flip.back=0x88760246
+release.back=0x00000001
+release.back2=0x00000000
+release.front=0x00000001
+release.front2=0x00000000
+chain2=0x00000000
+next2.front=0x00000000
+next2.front.got=0x00000001
+next2.back1=0x00000000
+next2.back1.got=0x00000001
+paint2.front=0x00000000
+paint.unlock=0x00000000
+paint2.back1=0x00000000
+paint.unlock=0x00000000
+paint2.back2=0x00000000
+paint.unlock=0x00000000
+flip2=0x00000000
+rot.front lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
+rot.back1 lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+rot.back2 lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+flip.target=0x00000000
+target.front lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+flip.self=0x88760246
+release2.back2=0x00000001
+release2.back2b=0x00000000
+release2.back1=0x00000001
+release2.back1b=0x00000000
+release2.front=0x00000000
+plain.create=0x00000000
+plain.flip=0x88760246
+plain.release=0x00000000
+chain.notype=0x88760064
+chain.3donly=0x88760064
+chain.primary.normal=0x887600e1
+coop.exclusive=0x00000000
+chain.primary.exclusive=0x00000000
+next.primary=0x00000000
+next.primary.got=0x00000001
+paint.primary=0x00000000
+paint.unlock=0x00000000
+paint.pback=0x00000000
+paint.unlock=0x00000000
+pexcl.front lock=0x00000000 unlock=0x00000000
+flip.primary=0x00000000
+pexcl.flipped lock=0x00000000 unlock=0x00000000
+pexcl.back lock=0x00000000 unlock=0x00000000
+release.pback=0x00000001
+release.pback2=0x00000000
+release.primary=0x00000000
+release=0x00000000
+ddflip: done
