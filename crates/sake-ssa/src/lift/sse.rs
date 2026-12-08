@@ -25,12 +25,12 @@ const fn lanes_of(size: Size) -> usize {
     }
 }
 
-/// 持ち上げるスカラーの演算。
+/// 持ち上げる浮動小数点の演算 (スカラーとパック)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: MIN・MAX・RCP・RSQRT (持ち上げない) なら `None`
-/// - 後: ADD・SUB・MUL・DIV・SQRT ならその演算
+/// - 拒む: RCP・RSQRT (持ち上げない: 近似の値は CPU ごとに違う) なら `None`
+/// - 後: ADD・SUB・MUL・DIV・SQRT・MIN・MAX ならその演算
 const fn arith(op: FloatOp) -> Option<Arith> {
     match op {
         FloatOp::Add => Some(Arith::Add),
@@ -38,7 +38,9 @@ const fn arith(op: FloatOp) -> Option<Arith> {
         FloatOp::Mul => Some(Arith::Mul),
         FloatOp::Div => Some(Arith::Div),
         FloatOp::Sqrt => Some(Arith::Sqrt),
-        FloatOp::Min | FloatOp::Max | FloatOp::Rcp | FloatOp::Rsqrt => None,
+        FloatOp::Min => Some(Arith::Min),
+        FloatOp::Max => Some(Arith::Max),
+        FloatOp::Rcp | FloatOp::Rsqrt => None,
     }
 }
 
@@ -46,7 +48,7 @@ const fn arith(op: FloatOp) -> Option<Arith> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 128 ビット・スカラー・32 ビット・64 ビットの移動、MOVNTI、ビットの演算、スカラーの ADD・SUB・MUL・DIV・SQRT、CVTSI2SS・CVTSI2SD・CVT(T)SS2SI・CVT(T)SD2SI なら真 @test(support_matches_what_the_lifter_does)
+/// - 後: 128 ビット・スカラー・32 ビット・64 ビットの移動、MOVNTI、ビットの演算、スカラーとパックの ADD・SUB・MUL・DIV・SQRT・MIN・MAX、CVTSI2SS・CVTSI2SD・CVT(T)SS2SI・CVT(T)SD2SI なら真 @test(support_matches_what_the_lifter_does)
 #[must_use]
 pub const fn lifted(op: Sse) -> bool {
     match op {
@@ -59,7 +61,7 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::Bits { .. }
         | Sse::ConvertFromInt { .. }
         | Sse::ConvertToInt { .. } => true,
-        Sse::Float { op, lanes, .. } => matches!(lanes, Lanes::Ss | Lanes::Sd) && arith(op).is_some(),
+        Sse::Float { op, lanes: Lanes::Ss | Lanes::Sd | Lanes::Ps | Lanes::Pd, .. } => arith(op).is_some(),
         Sse::MoveHalf { .. }
         | Sse::Compare { .. }
         | Sse::CompareFlags { .. }
@@ -154,10 +156,21 @@ impl Exec<'_> {
             }
             Sse::Float { op, lanes, dst, src } => {
                 let size = lanes.size();
-                let [low, high] = self.scalar_operand(size, src);
-                if let Some(op) = arith(op) {
-                    self.b.effects.push(Effect::Float(Float::Scalar { op, size, dst, low, high }));
-                }
+                let Some(op) = arith(op) else { return false };
+                let float = match lanes {
+                    Lanes::Ss | Lanes::Sd => {
+                        let [low, high] = self.scalar_operand(size, src);
+                        Float::Scalar { op, size, dst, low, high }
+                    }
+                    // パックのメモリのオペランドは 16 バイトに揃っていなければ #GP。
+                    Lanes::Ps | Lanes::Pd => {
+                        let lanes = self.xmm_lanes(src, Span::Sixteen, true);
+                        let zero = self.b.c(0);
+                        let lane = |at: usize| lanes.get(at).copied().unwrap_or(zero);
+                        Float::Packed { op, size, dst, src: [lane(0), lane(1), lane(2), lane(3)] }
+                    }
+                };
+                self.b.effects.push(Effect::Float(float));
             }
             Sse::ConvertFromInt { size, dst, src } => {
                 let value = self.read(Width::W32, src);

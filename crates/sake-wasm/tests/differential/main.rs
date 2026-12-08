@@ -32,6 +32,8 @@ mod link;
 #[cfg(test)]
 mod metered;
 #[cfg(test)]
+mod packed;
+#[cfg(test)]
 mod rewrite;
 #[cfg(test)]
 mod tier;

@@ -110,9 +110,23 @@ proptest! {
 
 /// `code` を CODE に置き、`start` から実行量 `budget` で、一度目 (最適化の段へ上がる) と二度目 (その段で
 /// 走る) のどちらも参照実行器と等しいことを確かめる。統括を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 二度とも参照実行器と止まり方・CPU・メモリが等しい (違えば落ちる)
 fn loop_matches(code: &[u8], start: sake_cpu::Cpu, budget: u64) -> Jit {
     let mut ram = super::harness::Ram::new(false);
     ram.bytes[..code.len()].copy_from_slice(code);
+    ram_matches(&ram, start, budget)
+}
+
+/// 用意済みの `ram` で `start` から実行量 `budget` を、一度目 (最適化の段へ上がる) と二度目 (その段で走る)
+/// のどちらも参照実行器と等しいことを確かめる。統括を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 二度とも参照実行器と止まり方・CPU・メモリが等しい (違えば落ちる)
+pub(super) fn ram_matches(ram: &super::harness::Ram, start: sake_cpu::Cpu, budget: u64) -> Jit {
     let mut translator = eager();
     let (mut cpu, mut memory) = (start, ram.clone());
     let expected = sake_cpu::exec::run(&mut cpu, &mut memory, None, budget);

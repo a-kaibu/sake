@@ -35,17 +35,18 @@ pub(super) fn float_code(float: Float) -> u32 {
         sake_cpu::ieee::Size::Single => 0,
         sake_cpu::ieee::Size::Double => 1,
     };
+    let arith = |op: Arith| match op {
+        Arith::Add => 0,
+        Arith::Sub => 1,
+        Arith::Mul => 2,
+        Arith::Div => 3,
+        Arith::Sqrt => 4,
+        Arith::Min => 5,
+        Arith::Max => 6,
+    };
     match float {
-        Float::Scalar { op, size: s, dst: _, low: _, high: _ } => {
-            let op = match op {
-                Arith::Add => 0,
-                Arith::Sub => 1,
-                Arith::Mul => 2,
-                Arith::Div => 3,
-                Arith::Sqrt => 4,
-            };
-            (op << 1) | size(s)
-        }
+        Float::Scalar { op, size: s, dst: _, low: _, high: _ } => (arith(op) << 1) | size(s),
+        Float::Packed { op, size: s, dst: _, src: _ } => 0x40 | (arith(op) << 1) | size(s),
         Float::FromInt { size: s, dst: _, value: _ } => 0x10 | size(s),
         Float::ToInt { size: s, truncate, low: _, high: _ } => 0x20 | (u32::from(truncate) << 1) | size(s),
     }
@@ -226,16 +227,31 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
             // 未解釈の関数の入力: (種類の番号、一つ目の下位二つの欄、二つ目の二つの値、MXCSR)。
             let lane = |xmm: u8, at: u8| alloc::format!("(select {x} {})", xmm_index(xmm, at));
             let zero = String::from("#x00000000");
-            let (first, second) = match float {
-                Float::Scalar { dst, low, high, op: _, size: _ } => ([lane(dst, 0), lane(dst, 1)], [v(low), v(high)]),
-                Float::FromInt { dst, value, size: _ } => ([lane(dst, 0), lane(dst, 1)], [v(value), zero.clone()]),
-                Float::ToInt { low, high, size: _, truncate: _ } => ([zero.clone(), zero], [v(low), v(high)]),
+            let code = float_code(float);
+            let operands = match float {
+                Float::Scalar { dst, low, high, op: _, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(low), v(high)])),
+                Float::FromInt { dst, value, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(value), zero.clone()])),
+                Float::ToInt { low, high, size: _, truncate: _ } => Some(([zero.clone(), zero], [v(low), v(high)])),
+                // パック: 下位の 64 ビットの組に関数を当てた後の MXCSR で上位の組に当てる。成否は両方、結果は組ごと。
+                Float::Packed { dst, src: [s0, s1, s2, s3], op: _, size: _ } => {
+                    let low = alloc::format!("#x{code:02x} {} {} {} {} {mx}", lane(dst, 0), lane(dst, 1), v(s0), v(s1));
+                    writeln!(out, "(define-fun {p}fmxa{k} () (_ BitVec 32) (fmx {low}))").map_err(fmt)?;
+                    let high = alloc::format!("#x{code:02x} {} {} {} {} {p}fmxa{k}", lane(dst, 2), lane(dst, 3), v(s2), v(s3));
+                    writeln!(out, "(define-fun {p}fok{k} () Bool (and (fok {low}) (fok {high})))").map_err(fmt)?;
+                    for (name, args) in [("flo", &low), ("fhi", &low), ("fmx", &high)] {
+                        writeln!(out, "(define-fun {p}{name}{k} () (_ BitVec 32) ({name} {args}))").map_err(fmt)?;
+                    }
+                    for (name, args) in [("flo", &high), ("fhi", &high)] {
+                        writeln!(out, "(define-fun {p}{name}u{k} () (_ BitVec 32) ({name} {args}))").map_err(fmt)?;
+                    }
+                    None
+                }
             };
-            let [f0, f1] = first;
-            let [s0, s1] = second;
-            let args = alloc::format!("#x{:02x} {f0} {f1} {s0} {s1} {mx}", float_code(float));
-            for (name, sort) in FLOAT_FUNCTIONS {
-                writeln!(out, "(define-fun {p}{name}{k} () {sort} ({name} {args}))").map_err(fmt)?;
+            if let Some(([f0, f1], [s0, s1])) = operands {
+                let args = alloc::format!("#x{code:02x} {f0} {f1} {s0} {s1} {mx}");
+                for (name, sort) in FLOAT_FUNCTIONS {
+                    writeln!(out, "(define-fun {p}{name}{k} () {sort} ({name} {args}))").map_err(fmt)?;
+                }
             }
         }
         writeln!(out, "(define-fun {p}ok{k} () Bool {})", succeeds(p, k, *effect)).map_err(fmt)?;
@@ -271,6 +287,13 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                     sake_cpu::ieee::Size::Single => low,
                     sake_cpu::ieee::Size::Double => alloc::format!("(store {low} {} {p}fhi{k})", xmm_index(dst, 1)),
                 };
+                (m, written, alloc::format!("{p}fmx{k}"))
+            }
+            Effect::Float(Float::Packed { dst, .. }) => {
+                let mut written = x;
+                for (at, name) in [(0, "flo"), (1, "fhi"), (2, "flou"), (3, "fhiu")] {
+                    written = alloc::format!("(store {written} {} {p}{name}{k})", xmm_index(dst, at));
+                }
                 (m, written, alloc::format!("{p}fmx{k}"))
             }
             Effect::Float(Float::ToInt { .. }) => {

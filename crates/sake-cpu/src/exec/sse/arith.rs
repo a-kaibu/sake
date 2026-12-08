@@ -7,7 +7,7 @@ use crate::inst::sse::{Convert, Count, Float, Lane, Lanes, Shift, Xmm};
 use crate::inst::Place;
 use crate::state::{Flags, RegRef, Width};
 
-use super::lanes::{float, lane, predicate, shape, shift, signaling, width, with_lane};
+use super::lanes::{lane, predicate, shape, shift, signaling, width, with_lane};
 use crate::exec::{Bus, Ctx, Done, Exit};
 
 /// 欄の数 `count` までの結果。
@@ -58,11 +58,10 @@ impl<B: Bus> Ctx<'_, B> {
             self.simd().scalar(op, lanes.size(), dst, b).map_err(super::simd_error)?;
             return Ok(Done::NOTHING);
         }
-        let mode = self.old.sse.mode();
-        self.each_lane(lanes, dst, src, |a, b| {
-            let result = float(op, lanes.size(), a, b, mode);
-            (result, result.bits)
-        })
+        // パックも SSA の評価と同じ Sse::packed を通す。
+        let b = self.xmm(src, 16, true)?;
+        self.simd().packed(op, lanes.size(), dst, b).map_err(super::simd_error)?;
+        Ok(Done::NOTHING)
     }
 
     /// CMPPS・CMPSS・CMPPD・CMPSD: 欄ごとの比較の結果を全て 1 か 0 の欄にする。

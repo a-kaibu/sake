@@ -33,8 +33,8 @@ flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7
 sha2 = { version = "0.10", default-features = false }
 # baseline コンパイラの Wasm の符号化と、試験での検証・実行。
 wasm-encoder = { version = "0.263", default-features = false }
-wasmparser = { version = "0.263", default-features = false, features = ["std", "validate", "features"] }
-wasmi = "2.0"
+wasmparser = { version = "0.263", default-features = false, features = ["std", "validate", "features", "simd"] }
+wasmi = { version = "2.0", features = ["simd"] }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 # sake-cpu の解読器と独立した x86 の解読器 (試験だけ): 受け付ける命令と長さを突き合わせる。
 iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "instr_info"] }

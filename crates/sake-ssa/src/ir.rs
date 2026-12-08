@@ -624,6 +624,7 @@ impl Effect {
             Effect::XmmStore { value, xmm: _, lane: _ } => [Some(value), None, None, None, None],
             Effect::Float(Float::Scalar { low, high, op: _, size: _, dst: _ } | Float::ToInt { low, high, size: _, truncate: _ }) => [Some(low), Some(high), None, None, None],
             Effect::Float(Float::FromInt { value, size: _, dst: _ }) => [Some(value), None, None, None, None],
+            Effect::Float(Float::Packed { src: [a, b, c, d], op: _, size: _, dst: _ }) => [Some(a), Some(b), Some(c), Some(d), None],
         };
         used.into_iter().flatten()
     }
@@ -637,7 +638,7 @@ impl Effect {
     pub const fn yields(self) -> bool {
         match self {
             Effect::Load { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) => true,
-            Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. }) => false,
+            Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::Packed { .. }) => false,
         }
     }
 
@@ -650,7 +651,7 @@ impl Effect {
     #[must_use]
     pub const fn commits(self) -> bool {
         match self {
-            Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. }) => true,
+            Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::Packed { .. }) => true,
             Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) => false,
         }
     }

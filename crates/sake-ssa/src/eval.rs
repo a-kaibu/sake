@@ -227,6 +227,10 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, wide: &mut
         Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.scalar(op.op(), size, dst, quad(machine.value(low)?, machine.value(high)?)).map(|()| 0).map_err(simd),
         Effect::Float(Float::FromInt { size, dst, value }) => sse.from_int(size, dst, machine.value(value)?).map(|()| 0).map_err(simd),
         Effect::Float(Float::ToInt { size, truncate, low, high }) => sse.to_int(size, truncate, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
+        Effect::Float(Float::Packed { op, size, dst, src: [a, b, c, d] }) => {
+            let src = u128::from(quad(machine.value(a)?, machine.value(b)?)) | (u128::from(quad(machine.value(c)?, machine.value(d)?)) << 64);
+            sse.packed(op.op(), size, dst, src).map(|()| 0).map_err(simd)
+        }
     })
 }
 

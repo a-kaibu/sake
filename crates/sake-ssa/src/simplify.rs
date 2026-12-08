@@ -510,6 +510,7 @@ fn remap_effect(effect: Effect, map: impl Fn(Value) -> Value) -> Effect {
         Effect::Float(Float::Scalar { op, size, dst, low, high }) => Effect::Float(Float::Scalar { op, size, dst, low: map(low), high: map(high) }),
         Effect::Float(Float::FromInt { size, dst, value }) => Effect::Float(Float::FromInt { size, dst, value: map(value) }),
         Effect::Float(Float::ToInt { size, truncate, low, high }) => Effect::Float(Float::ToInt { size, truncate, low: map(low), high: map(high) }),
+        Effect::Float(Float::Packed { op, size, dst, src }) => Effect::Float(Float::Packed { op, size, dst, src: src.map(map) }),
     }
 }
 

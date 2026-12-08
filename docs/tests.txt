@@ -246,6 +246,9 @@ sake-wasm::differential metered::a_metered_run_matches_the_unmetered_run_and_rep
 sake-wasm::differential metered::any_metered_run_matches_and_counts_every_step
 sake-wasm::differential metered::every_code_has_its_own_block_exit
 sake-wasm::differential metered::stats_are_named_once_each
+sake-wasm::differential packed::packed_chains_keep_the_vectors_and_the_halves_in_step
+sake-wasm::differential packed::packed_lanes_match_the_reference
+sake-wasm::differential packed::packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier
 sake-wasm::differential rewrite::a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction
 sake-wasm::differential rewrite::a_full_cache_is_emptied_and_a_block_larger_than_the_cache_is_interpreted
 sake-wasm::differential rewrite::a_host_write_between_runs_retranslates_the_block

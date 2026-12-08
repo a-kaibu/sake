@@ -38,13 +38,15 @@ pub enum Kind {
     Alu,
     /// 浮動小数点の演算・比較・定数・整数との変換と読み替え (SSE の計算)。
     Float,
+    /// v128 の SIMD の命令 (SSE のパックの計算と、その条件・XMM の写しの組み立て)。
+    Simd,
     /// それ以外 (最適化の段が作らないはずの命令。試験が 0 であることを確かめる)。
     Other,
 }
 
 impl Kind {
     /// 全ての種類 (表の順)。
-    pub const ALL: [Kind; 12] = [Kind::State, Kind::Abi, Kind::Guest, Kind::Helper, Kind::Flags, Kind::Chain, Kind::Local, Kind::Const, Kind::Control, Kind::Alu, Kind::Float, Kind::Other];
+    pub const ALL: [Kind; 13] = [Kind::State, Kind::Abi, Kind::Guest, Kind::Helper, Kind::Flags, Kind::Chain, Kind::Local, Kind::Const, Kind::Control, Kind::Alu, Kind::Float, Kind::Simd, Kind::Other];
 
     /// 表の名前。
     ///
@@ -65,6 +67,7 @@ impl Kind {
             Kind::Control => "control",
             Kind::Alu => "alu",
             Kind::Float => "float",
+            Kind::Simd => "simd",
             Kind::Other => "other",
         }
     }
@@ -87,7 +90,8 @@ impl Kind {
             Kind::Control => 8,
             Kind::Alu => 9,
             Kind::Float => 10,
-            Kind::Other => 11,
+            Kind::Simd => 11,
+            Kind::Other => 12,
         }
     }
 }
@@ -143,7 +147,54 @@ fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
     if float(op) {
         return Kind::Float;
     }
+    if simd(op) {
+        return Kind::Simd;
+    }
     Kind::Other
+}
+
+/// v128 の SIMD の命令か (最適化の段が SSE のパックの計算に作る定数・欄の組み立てと取り出し・f32x4 と f64x2 の
+/// 演算と比較・ビットの論理・全ての欄の真偽)。記憶の読み書き (v128.load) は記憶の種類に数える。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 上の v128 の命令のどれかか @test(the_census_sorts_each_operator_into_its_kind)
+fn simd(op: &Operator<'_>) -> bool {
+    matches!(
+        op,
+        Operator::V128Const { .. }
+            | Operator::I32x4Splat
+            | Operator::I32x4ReplaceLane { .. }
+            | Operator::I64x2Splat
+            | Operator::I64x2ReplaceLane { .. }
+            | Operator::I64x2ExtractLane { .. }
+            | Operator::F32x4Add
+            | Operator::F32x4Sub
+            | Operator::F32x4Mul
+            | Operator::F32x4Div
+            | Operator::F32x4Sqrt
+            | Operator::F32x4PMin
+            | Operator::F32x4PMax
+            | Operator::F32x4Abs
+            | Operator::F32x4Eq
+            | Operator::F32x4Lt
+            | Operator::F32x4Ge
+            | Operator::F64x2Add
+            | Operator::F64x2Sub
+            | Operator::F64x2Mul
+            | Operator::F64x2Div
+            | Operator::F64x2Sqrt
+            | Operator::F64x2PMin
+            | Operator::F64x2PMax
+            | Operator::F64x2Abs
+            | Operator::F64x2Eq
+            | Operator::F64x2Lt
+            | Operator::F64x2Ge
+            | Operator::V128And
+            | Operator::V128Or
+            | Operator::I32x4AllTrue
+            | Operator::I64x2AllTrue
+    )
 }
 
 /// 浮動小数点の命令か (最適化の段が SSE の計算に作る f32・f64 の定数・演算・比較と、整数との変換・読み替え)。
@@ -279,7 +330,8 @@ fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
     | Operator::I32Store { memarg }
     | Operator::I32Store8 { memarg }
     | Operator::I32Store16 { memarg }
-    | Operator::I64Store { memarg } = op
+    | Operator::I64Store { memarg }
+    | Operator::V128Load { memarg } = op
     {
         memarg
     } else {

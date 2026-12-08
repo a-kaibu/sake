@@ -19,6 +19,7 @@ use sake_ssa::ir::{Arith, Float, Step};
 use wasm_encoder::Instruction;
 
 use super::super::Tier;
+use super::guard::{Operands, Shape};
 use super::super::xmm::{HIGH_LANE, half};
 use crate::abi::{self, Code};
 use crate::emit::at;
@@ -116,7 +117,7 @@ impl Tier<'_> {
     /// - 前: なし
     /// - 後: 周の中で最初なら、入口で読んだ fast_mxcsr が 0 なら `before` で Interpret で抜ける命令を足す。二つ目からは何も足さない
     /// - 変える: self
-    fn require_fast_mxcsr(&mut self, before: Option<Step>, step: u32) {
+    pub(super) fn require_fast_mxcsr(&mut self, before: Option<Step>, step: u32) {
         if self.mxcsr_checked {
             return;
         }
@@ -134,7 +135,7 @@ impl Tier<'_> {
     /// - 前: なし
     /// - 後: |x| が最小の正規化数以上か、x が 0 なら 1 を積む命令を足す
     /// - 変える: self
-    fn not_denormal(&mut self, size: Size, local: u32) {
+    pub(super) fn not_denormal(&mut self, size: Size, local: u32) {
         let k = kind(size);
         self.op(Instruction::LocalGet(local));
         self.op(k.abs);
@@ -150,7 +151,7 @@ impl Tier<'_> {
     /// - 前: なし
     /// - 後: |x| が最小の正規化数以上で無限大より小さければ 1 を積む命令を足す (NaN は 0)
     /// - 変える: self
-    fn normal(&mut self, size: Size, local: u32) {
+    pub(super) fn normal(&mut self, size: Size, local: u32) {
         let k = kind(size);
         self.op(Instruction::LocalGet(local));
         self.op(k.abs.clone());
@@ -169,7 +170,7 @@ impl Tier<'_> {
     /// - 前: なし
     /// - 後: x == 0 なら 1 を積む命令を足す
     /// - 変える: self
-    fn zero(&mut self, size: Size, local: u32) {
+    pub(super) fn zero(&mut self, size: Size, local: u32) {
         let k = kind(size);
         self.op(Instruction::LocalGet(local));
         self.op(k.zero);
@@ -207,61 +208,38 @@ impl Tier<'_> {
                     self.op(kd.from_bits.clone());
                     self.op(Instruction::LocalSet(b));
                 }
-                if op != Arith::Sqrt {
-                    self.op(Instruction::LocalGet(a));
+                match operation(op, size) {
+                    Operation::Unary(instruction) => {
+                        self.op(Instruction::LocalGet(b));
+                        self.op(instruction);
+                    }
+                    Operation::Binary(instruction) => {
+                        self.op(Instruction::LocalGet(a));
+                        self.op(Instruction::LocalGet(b));
+                        self.op(instruction);
+                    }
+                    // MIN・MAX: 比べて真なら一つ目、偽 (NaN・0 どうしを含む) なら二つ目。
+                    Operation::Pick(compare) => {
+                        self.op(Instruction::LocalGet(a));
+                        self.op(Instruction::LocalGet(b));
+                        self.op(Instruction::LocalGet(a));
+                        self.op(Instruction::LocalGet(b));
+                        self.op(compare);
+                        self.op(Instruction::Select);
+                    }
                 }
-                self.op(Instruction::LocalGet(b));
-                self.op(arith(op, size));
                 self.op(Instruction::LocalSet(r));
-                // 入力の条件 (平方根は二つ目だけ)。この周の計算が作った値 (正規化数か 0) と、一つ目と同じ半分の二つ目は
-                // 確かめない。0 で割ると結果は無限大か NaN なので、結果の条件が抜けさせる。
+                // 入力の条件はこの周の計算が作った値 (正規化数か 0) なら確かめない。
                 let known = |tier: &Self, at: usize| tier.xmm_known.get(at).copied().flatten() == Some(size);
                 let a_known = known(self, dst_half);
                 let b_known = direct.is_some_and(|source| known(self, source));
-                let mut inputs = 0u32;
-                let checks: [(bool, u32); 2] = match op {
-                    Arith::Sqrt => [(!b_known, b), (false, a)],
-                    Arith::Add | Arith::Sub | Arith::Mul | Arith::Div => [(!a_known, a), (!b_known && !same, b)],
-                };
-                for (check, local) in checks {
-                    if check {
-                        self.not_denormal(size, local);
-                        if inputs > 0 {
-                            self.op(Instruction::I32And);
-                        }
-                        inputs = inputs.saturating_add(1);
-                    }
-                }
-                // 結果の条件: 正規化数か、正確な 0。
-                self.normal(size, r);
-                self.zero(size, r);
-                match op {
-                    Arith::Add | Arith::Sub | Arith::Sqrt => {}
-                    // 0 でない入力から 0 になれば下に溢れた (割り算の割る数は 0 でない)。
-                    Arith::Mul => {
-                        self.zero(size, a);
-                        if !same {
-                            self.zero(size, b);
-                            self.op(Instruction::I32Or);
-                        }
-                        self.op(Instruction::I32And);
-                    }
-                    Arith::Div => {
-                        self.zero(size, a);
-                        self.op(Instruction::I32And);
-                    }
-                }
-                self.op(Instruction::I32Or);
-                if inputs > 0 {
-                    self.op(Instruction::I32And);
-                }
-                self.op(Instruction::I32Eqz);
-                self.exit_if(before, step, Code::Interpret);
+                self.guard(Shape::Scalar(size), op, Operands { a, b, r, a_known, b_known, same }, before, step);
                 self.op(Instruction::LocalGet(r));
                 self.op(kd.to_bits);
                 self.set_low(size, dst_half);
             }
             Float::FromInt { size, dst, value } => self.convert_int(size, dst, value, before, step),
+            Float::Packed { op, size, dst, src } => self.packed(k, (op, size, dst, src), before, step),
             Float::ToInt { size, truncate, low, high } => {
                 self.require_fast_mxcsr(before, step);
                 let r = self.float_local(Size::Double, 2);
@@ -380,22 +358,36 @@ impl Tier<'_> {
     }
 }
 
-/// 演算 `op` の Wasm の命令。
+/// スカラーの演算の Wasm の形。
+enum Operation {
+    /// 二つ目のオペランドだけの命令 (平方根)。
+    Unary(Instruction<'static>),
+    /// 二つのオペランドの命令。
+    Binary(Instruction<'static>),
+    /// 比べる命令: 真なら一つ目、偽なら二つ目を選ぶ (MIN・MAX)。
+    Pick(Instruction<'static>),
+}
+
+/// 演算 `op` の Wasm の形。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 大きさ `size` の add・sub・mul・div・sqrt
-const fn arith(op: Arith, size: Size) -> Instruction<'static> {
+/// - 後: 大きさ `size` の add・sub・mul・div・sqrt と、MIN は lt、MAX は gt で選ぶ形
+const fn operation(op: Arith, size: Size) -> Operation {
     match (op, size) {
-        (Arith::Add, Size::Single) => Instruction::F32Add,
-        (Arith::Sub, Size::Single) => Instruction::F32Sub,
-        (Arith::Mul, Size::Single) => Instruction::F32Mul,
-        (Arith::Div, Size::Single) => Instruction::F32Div,
-        (Arith::Sqrt, Size::Single) => Instruction::F32Sqrt,
-        (Arith::Add, Size::Double) => Instruction::F64Add,
-        (Arith::Sub, Size::Double) => Instruction::F64Sub,
-        (Arith::Mul, Size::Double) => Instruction::F64Mul,
-        (Arith::Div, Size::Double) => Instruction::F64Div,
-        (Arith::Sqrt, Size::Double) => Instruction::F64Sqrt,
+        (Arith::Add, Size::Single) => Operation::Binary(Instruction::F32Add),
+        (Arith::Sub, Size::Single) => Operation::Binary(Instruction::F32Sub),
+        (Arith::Mul, Size::Single) => Operation::Binary(Instruction::F32Mul),
+        (Arith::Div, Size::Single) => Operation::Binary(Instruction::F32Div),
+        (Arith::Sqrt, Size::Single) => Operation::Unary(Instruction::F32Sqrt),
+        (Arith::Min, Size::Single) => Operation::Pick(Instruction::F32Lt),
+        (Arith::Max, Size::Single) => Operation::Pick(Instruction::F32Gt),
+        (Arith::Add, Size::Double) => Operation::Binary(Instruction::F64Add),
+        (Arith::Sub, Size::Double) => Operation::Binary(Instruction::F64Sub),
+        (Arith::Mul, Size::Double) => Operation::Binary(Instruction::F64Mul),
+        (Arith::Div, Size::Double) => Operation::Binary(Instruction::F64Div),
+        (Arith::Sqrt, Size::Double) => Operation::Unary(Instruction::F64Sqrt),
+        (Arith::Min, Size::Double) => Operation::Pick(Instruction::F64Lt),
+        (Arith::Max, Size::Double) => Operation::Pick(Instruction::F64Gt),
     }
 }

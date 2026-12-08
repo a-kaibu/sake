@@ -24,6 +24,19 @@ pub enum Float {
         /// 二つ目のオペランドの上位 32 ビット (単精度では使わない)。
         high: Value,
     },
+    /// ADDPS・SUBPD・MULPS・DIVPD・SQRTPS・MINPS・MAXPD などのパックの形: XMM `dst` の全ての欄を、欄ごとに
+    /// `dst op src` (SQRT は `sqrt(src)`) にする。`src` は二つ目のオペランドの 32 ビットの欄 (下位から四つ。倍精度は
+    /// 二つずつで一つの値)。例外のフラグを変えうる欄が一つでもあれば、命令の前の状態で参照実行器へ抜ける。
+    Packed {
+        /// 演算。
+        op: Arith,
+        /// 単精度 (欄が四つ) か倍精度 (欄が二つ) か。
+        size: Size,
+        /// 書く XMM の番号 (一つ目のオペランド)。
+        dst: u8,
+        /// 二つ目のオペランドの 32 ビットの欄 (下位から)。
+        src: [Value; 4],
+    },
     /// CVTSI2SS・CVTSI2SD: XMM `dst` の最下位の欄を、符号つきの 32 ビットの整数 `value` を変換した値にする。
     FromInt {
         /// 単精度か倍精度か。
@@ -134,7 +147,7 @@ impl Chunk {
     }
 }
 
-/// 持ち上げるスカラーの浮動小数点の演算。
+/// 持ち上げる浮動小数点の演算 (スカラーとパック)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Arith {
     /// ADDSS・ADDSD。
@@ -147,6 +160,10 @@ pub enum Arith {
     Div,
     /// SQRTSS・SQRTSD。
     Sqrt,
+    /// MINSS・MINSD: `dst < src` なら `dst`、でなければ `src` (NaN と、0 どうしは `src`)。
+    Min,
+    /// MAXSS・MAXSD: `dst > src` なら `dst`、でなければ `src` (NaN と、0 どうしは `src`)。
+    Max,
 }
 
 impl Arith {
@@ -164,6 +181,8 @@ impl Arith {
             Arith::Mul => Op::Mul,
             Arith::Div => Op::Div,
             Arith::Sqrt => Op::Sqrt,
+            Arith::Min => Op::Min,
+            Arith::Max => Op::Max,
         }
     }
 }

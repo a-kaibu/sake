@@ -73,6 +73,7 @@ pub const FIXTURES: &[Fixture] = &[
         ],
         insts: 8,
     },
+    Fixture { name: "sse-packed", about: "movaps xmm0, xmm3; divps xmm0, xmm2; mulps xmm0, xmm2; addps xmm0, xmm2; addps xmm1, xmm0; movups [esp-32], xmm1; movups xmm1, [esp-32]; dec ecx; jnz 先頭: SSE のパックの浮動小数点のループ", code: &crate::synth::PACKED_BODY, insts: 9 },
     Fixture { name: "sse-move", about: "movaps xmm0, [esi]; xorps xmm1, xmm1; movdqu [edi], xmm0; movd eax, xmm2; jmp: 128 ビットの読み書きとビットの演算", code: &[0x0F, 0x28, 0x06, 0x0F, 0x57, 0xC9, 0xF3, 0x0F, 0x7F, 0x07, 0x66, 0x0F, 0x7E, 0xD0, 0xEB, 0x10], insts: 5 },
 ];
 

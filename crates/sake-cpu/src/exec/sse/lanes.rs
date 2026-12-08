@@ -179,8 +179,6 @@ pub(super) fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
     if left { a.checked_shl(by).unwrap_or(0) } else { a.checked_shr(by).unwrap_or(0) }
 }
 
-pub(super) use crate::sse::float;
-
 /// CMPPS などの述語。
 ///
 /// # 契約

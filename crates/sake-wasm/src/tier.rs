@@ -106,6 +106,12 @@ struct Tier<'a> {
     /// MXCSR を確かめたか (周の中で最初に確かめる計算の後は、MXCSR は既定と分かっている: ブロックは一本道で、MXCSR は
     /// ブロックの中で変わらない)。
     mxcsr_checked: bool,
+    /// XMM ごとに、v128 の写しの局所変数が二つの半分の局所変数と同じ値か (ビット xmm)。
+    vec_valid: u8,
+    /// XMM ごとに、全ての欄が (この周のパックの計算が作った) 正規化数か 0 と分かっている大きさ。
+    vec_known: [Option<sake_cpu::ieee::Size>; 8],
+    /// XMM ごとに、v128 の写しが半分の局所変数より新しいか (ビット xmm。vec_valid に含まれる)。
+    vec_stale: u8,
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
@@ -594,7 +600,7 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     let plan = xmm::plan(block, floats.saturating_add(float_count));
     let halves = plan.count;
     let mut tier =
-        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases, floats, fast_mxcsr, xmm: plan, xmm_dirty: 0, xmm_known: [None; xmm::HALVES], mxcsr_checked: false };
+        Tier { block, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases, floats, fast_mxcsr, xmm: plan, xmm_dirty: 0, xmm_known: [None; xmm::HALVES], mxcsr_checked: false, vec_valid: 0, vec_known: [None; 8], vec_stale: 0 };
     // 周を繰り返さないブロックでは、記憶のレジスタはどの抜け道でも入口の値なので、入口の値のままの欄は書かない。
     for ((index, _), value) in REG_SLOTS.into_iter().zip(last.after.regs) {
         let kept = !loops || tier.entry_value(index, value);
@@ -649,6 +655,8 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
         }
         before = Some(*step);
     }
+    // 周の終わり: 写しの方が新しい半分を局所変数へ戻す (次の周と後の抜け道は半分の局所変数を読む)。
+    tier.settle_mask(u16::MAX);
     tier.advance(&times, u32::MAX);
     if loops {
         tier.again(last, count);
@@ -658,5 +666,5 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
-    Some(crate::emit::wrap_with(head, &tier.code, i32_locals, has_floats, halves))
+    Some(crate::emit::wrap_with(head, &tier.code, i32_locals, has_floats, (halves, tier.xmm.vector_count)))
 }

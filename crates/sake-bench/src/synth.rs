@@ -156,6 +156,69 @@ pub fn sse_loop<const TIMES: u32>() -> Vec<u8> {
     program_after(&code, &[], &[])
 }
 
+/// SSE のパックの単精度 (四つの欄を一度に) の計算を `TIMES` 回行って終わる実行ファイル。四つの欄の式
+/// `和 += x / a * a + a` を DIVPS・MULPS・ADDPS・ADDPS で計算し、和を 16 バイトの書き込みと読み直しで運ぶ
+/// (1 / 3 は不正確なので、初めの周で MXCSR の PE が立つ)。
+///
+/// ```text
+///     mov eax, 3
+///     cvtsi2ss xmm2, eax
+///     shufps xmm2, xmm2, 0  ; a = 3.0 を四つの欄に
+///     xorps xmm1, xmm1      ; 和
+///     mov eax, 1
+///     cvtsi2ss xmm3, eax
+///     shufps xmm3, xmm3, 0  ; x = 1.0 を四つの欄に
+///     mov ecx, TIMES
+/// L:  movaps xmm0, xmm3
+///     divps xmm0, xmm2
+///     mulps xmm0, xmm2
+///     addps xmm0, xmm2
+///     addps xmm1, xmm0
+///     movups [esp-32], xmm1
+///     movups xmm1, [esp-32]
+///     dec ecx
+///     jnz L
+///     sqrtps xmm1, xmm1
+///     cvtss2si eax, xmm1
+/// ```
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 上の計算を TIMES 回行い、和 (約 4 * TIMES) の平方根を丸めた整数を終了コードにして ExitProcess を呼ぶ実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn packed_loop<const TIMES: u32>() -> Vec<u8> {
+    let mut code = vec![
+        0xB8, 3, 0, 0, 0, // mov eax, 3
+        0xF3, 0x0F, 0x2A, 0xD0, // cvtsi2ss xmm2, eax
+        0x0F, 0xC6, 0xD2, 0x00, // shufps xmm2, xmm2, 0
+        0x0F, 0x57, 0xC9, // xorps xmm1, xmm1
+        0xB8, 1, 0, 0, 0, // mov eax, 1
+        0xF3, 0x0F, 0x2A, 0xD8, // cvtsi2ss xmm3, eax
+        0x0F, 0xC6, 0xDB, 0x00, // shufps xmm3, xmm3, 0
+        0xB9,
+    ];
+    code.extend_from_slice(&times::<TIMES>().get().to_le_bytes());
+    code.extend_from_slice(&PACKED_BODY);
+    code.extend_from_slice(&[
+        0x0F, 0x51, 0xC9, // sqrtps xmm1, xmm1
+        0xF3, 0x0F, 0x2D, 0xC1, // cvtss2si eax, xmm1
+    ]);
+    program_after(&code, &[], &[])
+}
+
+/// [`packed_loop`] の繰り返しの本体 (生成物の表 `codegen.sse-packed` も同じ列を訳す)。
+pub const PACKED_BODY: [u8; 28] = [
+    0x0F, 0x28, 0xC3, // movaps xmm0, xmm3
+    0x0F, 0x5E, 0xC2, // divps xmm0, xmm2
+    0x0F, 0x59, 0xC2, // mulps xmm0, xmm2
+    0x0F, 0x58, 0xC2, // addps xmm0, xmm2
+    0x0F, 0x58, 0xC8, // addps xmm1, xmm0
+    0x0F, 0x11, 0x4C, 0x24, 0xE0, // movups [esp-32], xmm1
+    0x0F, 0x10, 0x4C, 0x24, 0xE0, // movups xmm1, [esp-32]
+    0x49, // dec ecx
+    0x75, 0xE4, // jnz L
+];
+
 /// 状態を読むだけの API (GetLastError と GetCurrentThreadId) を `TIMES` 回呼ぶ実行ファイル。
 ///
 /// # 契約

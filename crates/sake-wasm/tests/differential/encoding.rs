@@ -80,7 +80,8 @@ fn a_block_module_is_the_head_and_a_code_section_like_wasm_encoder() {
                         wasmparser::ValType::I64 => ValType::I64,
                         wasmparser::ValType::F32 => ValType::F32,
                         wasmparser::ValType::F64 => ValType::F64,
-                        other @ (wasmparser::ValType::V128 | wasmparser::ValType::Ref(_)) => panic!("種 {seed}: 局所変数の型 {other:?} は使わない"),
+                        wasmparser::ValType::V128 => ValType::V128,
+                        other @ wasmparser::ValType::Ref(_) => panic!("種 {seed}: 局所変数の型 {other:?} は使わない"),
                     };
                     (count, ty)
                 })

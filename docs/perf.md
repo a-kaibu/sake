@@ -45,6 +45,16 @@ XMM の欄で読み書きし、MXCSR が既定 (隠しが全て、最も近い�
 MXCSR を写すのは、XMM を触るブロックを読み込んだ後だけ (`abi::Sync`)。SSE を使わない場面の呼び出しの費用は
 増やさない (lint `sse-tier`)。生成物は `codegen.sse-loop`・`codegen.sse-move`。
 
+パックの SSE の費用は `floatpacked.1x.optimizing`・`floatpacked.2x.optimizing` (`synth::packed_loop`: MOVAPS・
+DIVPS・MULPS・ADDPS の式と、和への ADDPS、MOVUPS の書き込みと読み直しの繰り返し) が守る。最適化の段はパックの
+ADD・SUB・MUL・DIV・SQRT・MIN・MAX (PS・PD) を Wasm の v128 (f32x4・f64x2) で計算し、XMM ごとの v128 の写しを
+ブロックの中で持ち続ける (式の途中の結果を XMM の 64 ビットの半分へ戻さない。半分へ書き戻すのは、半分を読む作用の前と
+ブロックの出口だけ)。番人は欄ごとの入力と結果の検査を all_true でまとめ、一つでも外れれば命令の前の状態で参照実行器へ
+抜ける。MIN・MAX は SSE の向き (等しい・NaN なら二つ目) に合う pmin・pmax の引数を入れ替えた形だけを使い、Wasm の
+min・max と relaxed は使わない (lint `packed-simd`)。一回の繰り返しは約 2.8 万命令 (参照実行器へ抜けていた時) から
+約 1.8 千命令になった。wasmi の simd 機能で、どの場面も一度だけの費用が約 4.9 万命令増える (ほぼ全てがネイティブの
+ELF の再配置)。生成物は `codegen.sse-packed`。
+
 ## 生成した命令の数 (crates/sake-bench/src/codegen.rs)
 
 決まった命令の列 (fixture: 比較と条件分岐、ALU とフラグ、部分幅、読み書き、関数の入口と出口、短いループ、

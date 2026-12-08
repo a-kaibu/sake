@@ -85,8 +85,8 @@ verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 
 [[unlifted]]
 kind = "Sse"
-ops = "持ち上げない SSE・SSE2 の命令: パックの浮動小数点の演算、スカラーの MIN・MAX・RCP・RSQRT、比較 (CMPxx・COMISS・UCOMISS)、パックの変換、整数の欄の演算・シフト、並べ替え・混ぜ合わせ、MOVHPS などの半分の移動、PMOVMSKB・PEXTRW・PINSRW・MASKMOVDQU、LDMXCSR・STMXCSR・FXSAVE・FXRSTOR、PREFETCH・CLFLUSH (持ち上げる形は lift::sse_lifted: 移動・ビットの演算・スカラーの ADD・SUB・MUL・DIV・SQRT・整数との変換)"
-why = "持ち上げた形は XMM の 32 ビットの欄を状態の記憶で読み書きし、浮動小数点は MXCSR が既定のときだけ Wasm の f64・f32 で計算する。残りは欄ごとの演算 (整数の飽和・比較の全ビットのマスク・並べ替え) や MXCSR と状態の保存を SSA の作用で表しておらず、参照実行器 (sake_cpu::exec::sse) が MXCSR どおりに計算する。熱い所に来た形から、欄の演算を作用か値の演算として足して持ち上げる"
+ops = "持ち上げない SSE・SSE2 の命令: パックとスカラーの RCP・RSQRT、比較 (CMPxx・COMISS・UCOMISS)、パックの変換、整数の欄の演算・シフト、並べ替え・混ぜ合わせ、MOVHPS などの半分の移動、PMOVMSKB・PEXTRW・PINSRW・MASKMOVDQU、LDMXCSR・STMXCSR・FXSAVE・FXRSTOR、PREFETCH・CLFLUSH (持ち上げる形は lift::sse_lifted: 移動・ビットの演算・スカラーとパック (PS・PD) の ADD・SUB・MUL・DIV・SQRT・MIN・MAX・整数との変換)"
+why = "持ち上げた形は XMM の 32 ビットの欄を状態の記憶で読み書きし、浮動小数点は MXCSR が既定のときだけ Wasm の f64・f32 (パックは v128 の f32x4・f64x2) で計算する。残りは欄ごとの演算 (整数の飽和・比較の全ビットのマスク・並べ替え) や MXCSR と状態の保存を SSA の作用で表しておらず、参照実行器 (sake_cpu::exec::sse) が MXCSR どおりに計算する。熱い所に来た形から、欄の演算を作用か値の演算として足して持ち上げる"
 lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 

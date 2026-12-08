@@ -369,11 +369,11 @@ pub fn float_bits(rng: &mut Rng, double: bool) -> u64 {
     }
 }
 
-/// 持ち上げる SSE・SSE2 の命令 (と、ときどき持ち上げない ADDPS) を `count` 個並べた列。メモリのオペランドは
+/// 持ち上げる SSE・SSE2 の命令 (スカラーとパックの浮動小数点の演算を含む。ときどき持ち上げない UNPCKLPS) を `count` 個並べた列。メモリのオペランドは
 /// `[EBX + disp8]`。整数のレジスタを書く変換は EAX・ECX・EDX・ESI・EDI だけを書く (EBX・ESP・EBP は番地に使う)。
 pub fn sse_program(rng: &mut Rng, count: usize) -> Vec<u8> {
     // (接頭辞 (0 は無し)、2 バイト目、メモリだけか、レジスタの側が整数のレジスタか、r/m が整数のレジスタになりうるか)
-    const FORMS: [(u8, u8, bool, bool, bool); 40] = [
+    const FORMS: [(u8, u8, bool, bool, bool); 58] = [
         (0, 0x28, false, false, false),
         (0, 0x29, false, false, false),
         (0, 0x10, false, false, false),
@@ -413,7 +413,25 @@ pub fn sse_program(rng: &mut Rng, count: usize) -> Vec<u8> {
         (0xF2, 0x2A, false, false, true),
         (0xF3, 0x2D, false, true, false),
         (0xF2, 0x2C, false, true, false),
+        (0, 0x14, false, false, false),
+        (0xF3, 0x5D, false, false, false),
+        (0xF3, 0x5F, false, false, false),
+        (0xF2, 0x5D, false, false, false),
+        (0xF2, 0x5F, false, false, false),
         (0, 0x58, false, false, false),
+        (0, 0x59, false, false, false),
+        (0, 0x5C, false, false, false),
+        (0, 0x5E, false, false, false),
+        (0, 0x51, false, false, false),
+        (0, 0x5D, false, false, false),
+        (0, 0x5F, false, false, false),
+        (0x66, 0x58, false, false, false),
+        (0x66, 0x59, false, false, false),
+        (0x66, 0x5C, false, false, false),
+        (0x66, 0x5E, false, false, false),
+        (0x66, 0x51, false, false, false),
+        (0x66, 0x5D, false, false, false),
+        (0x66, 0x5F, false, false, false),
     ];
     const WRITABLE: [u8; 5] = [0, 1, 2, 6, 7];
     let mut bytes = Vec::new();

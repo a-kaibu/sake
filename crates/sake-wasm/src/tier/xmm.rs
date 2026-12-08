@@ -33,6 +33,15 @@ pub(crate) fn bit(half: usize) -> u16 {
     u32::try_from(half).ok().and_then(|half| 1u16.checked_shl(half)).unwrap_or(0)
 }
 
+/// パックの計算の二つ目のオペランドを直に読む所 ([`Plan::vector`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Vector {
+    /// XMM レジスタ (二つの半分の局所変数か、その v128 の写し)。
+    Xmm(u8),
+    /// 受け渡しの領域の 16 バイト (すぐ前の広い読み出しが写した)。
+    Scratch,
+}
+
 /// ブロックの XMM の局所変数の割り当てと、直に読む計算。
 #[derive(Debug)]
 pub(crate) struct Plan {
@@ -54,35 +63,58 @@ pub(crate) struct Plan {
     /// 8 バイトから。8 バイトの書き込みでは二つ目は使わない)。読み出しから書き込みまでの作用は XMM の欄の読み出し
     /// だけ (持ち上げが一つの命令の中で作る形) なので、その間に半分は変わらない。
     pub(crate) store_halves: Vec<Option<[usize; 2]>>,
-    /// 局所変数の数。
+    /// 作用ごとに、組の二つ目で、二つの値が一つの XMM の半分の下位と上位の欄の読み出し (128・64 ビットのレジスタの間の
+    /// 移動が作る形) なら、読む半分。半分は局所変数を丸ごと写す (欄に分けて組み直さない)。
+    pub(crate) copy: Vec<Option<usize>>,
+    /// 作用ごとに、パックの計算の二つ目のオペランドを直に読む所。
+    pub(crate) vector: Vec<Option<Vector>>,
+    /// XMM ごとの v128 の写しの局所変数 (パックの計算が読むか書く XMM だけ。半分の局所変数の後)。
+    pub(crate) vectors: [Option<u32>; 8],
+    /// パックの計算の作業用の v128 の局所変数の最初 (二つ目のオペランドと結果の二つ)。パックの計算が無ければ None。
+    pub(crate) work: Option<u32>,
+    /// 局所変数の数 (i64 の半分)。
     pub(crate) count: u32,
+    /// v128 の局所変数の数 (写しと作業用)。
+    pub(crate) vector_count: u32,
 }
 
-/// 作用 `effect` が書く半分。
+/// パックの計算の作業用の v128 の局所変数の数 (二つ目のオペランドと結果)。
+pub(crate) const VECTOR_WORK: u32 = 2;
+
+/// XMM `xmm` の二つの半分のビット。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: XMM を書かない作用 (整数への変換を含む) なら None
-/// - 後: XMM の欄の書き込みはその欄の半分、計算 (整数への変換を除く) は書く XMM の下位の半分
-fn writes(effect: Effect) -> Option<usize> {
+/// - 後: 欄 0・1 の半分と欄 2・3 の半分のビット
+fn both(xmm: u8) -> u16 {
+    bit(half(xmm, 0)) | bit(half(xmm, 2))
+}
+
+/// 作用 `effect` が書く半分のビット。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: XMM の欄の書き込みはその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算は書く XMM の二つの半分。他 (整数への変換を含む) は 0
+fn writes(effect: Effect) -> u16 {
     match effect {
-        Effect::XmmStore { xmm, lane, value: _ } => Some(half(xmm, lane)),
-        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => Some(half(dst, 0)),
-        Effect::Float(Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => None,
+        Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
+        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => bit(half(dst, 0)),
+        Effect::Float(Float::Packed { dst, op: _, size: _, src: _ }) => both(dst),
+        Effect::Float(Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => 0,
     }
 }
 
-/// 作用 `effect` が読む半分。
+/// 作用 `effect` が読む半分のビット。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: XMM の半分を読まない作用 (整数への変換を含む) なら None
-/// - 後: XMM の欄の読み出しと書き込み (書かない欄を残す) はその欄の半分、計算 (整数への変換を除く) は書く XMM の下位の半分
-fn reads(effect: Effect) -> Option<usize> {
+/// - 後: XMM の欄の読み出しと書き込み (書かない欄を残す) はその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算は書く XMM の二つの半分。他 (整数への変換を含む) は 0
+fn reads(effect: Effect) -> u16 {
     match effect {
-        Effect::XmmLoad { xmm, lane } | Effect::XmmStore { xmm, lane, value: _ } => Some(half(xmm, lane)),
-        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => Some(half(dst, 0)),
-        Effect::Float(Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => None,
+        Effect::XmmLoad { xmm, lane } | Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
+        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => bit(half(dst, 0)),
+        Effect::Float(Float::Packed { dst, op: _, size: _, src: _ }) => both(dst),
+        Effect::Float(Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => 0,
     }
 }
 
@@ -98,6 +130,41 @@ fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
     match block.effects.get(k).copied()? {
         Effect::XmmLoad { xmm, lane } => Some((k, half(xmm, lane), lane & 3)),
         Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(_) => None,
+    }
+}
+
+/// 作用 `k` のパックの計算の二つ目のオペランド `src` を直に読める所: すぐ前の四つの作用が一つの XMM の欄 0 から 3 の
+/// 読み出しならその XMM、すぐ前の四つの作用が 16 バイトの広い読み出し (その一つ前の作用) の欄 0 から 3 なら受け渡しの
+/// 領域 (持ち上げが計算の命令の中で作る形)。読み出しと計算の間に作用が無いので、その間に XMM も受け渡しの領域も
+/// 変わらない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 条件が成り立たなければ None
+/// - 後: 直に読める所
+fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
+    let first = k.checked_sub(4)?;
+    let mut xmm = None;
+    let mut wide = None;
+    for ((at, value), lane) in (first..k).zip(src).zip(0u8..) {
+        let Some(Node::Load(load)) = block.node(value) else { return None };
+        if usize::try_from(load).ok()? != at {
+            return None;
+        }
+        match block.effects.get(at).copied()? {
+            Effect::XmmLoad { xmm: reg, lane: read } if read == lane && xmm.is_none_or(|x| x == reg) => xmm = Some(reg),
+            Effect::LoadLane { of, lane: read } if read == lane && wide.is_none_or(|w| w == of) => wide = Some(of),
+            Effect::XmmLoad { .. } | Effect::LoadLane { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(_) => return None,
+        }
+    }
+    match (xmm, wide) {
+        (Some(reg), None) => Some(Vector::Xmm(reg)),
+        (None, Some(of)) => {
+            let of_at = usize::try_from(of).ok()?;
+            let sixteen = matches!(block.effects.get(of_at).copied(), Some(Effect::LoadWide { span: sake_ssa::ir::Span::Sixteen, addr: _ }));
+            (sixteen && of_at.checked_add(1) == Some(first)).then_some(Vector::Scratch)
+        }
+        (Some(_), Some(_)) | (None, None) => None,
     }
 }
 
@@ -120,6 +187,21 @@ fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> 
     (adjacent && lane & 1 == 0).then_some(half)
 }
 
+/// 作用 `k` が組の二つ目の XMM の欄の書き込みなら、組の一つ目の作用の番号と、二つの書き込みの値 (下位の欄から)。
+///
+/// # 契約
+/// - 前: `paired` は作用ごとの組の一つ目の印 @caller
+/// - 拒む: 作用 `k` が組の二つ目でなければ None
+/// - 後: (組の一つ目の番号、一つ目の値、二つ目の値)
+fn pair_values(block: &Block, paired: &[bool], k: usize) -> Option<(usize, Value, Value)> {
+    let first = k.checked_sub(1).filter(|first| paired.get(*first).copied().unwrap_or(false))?;
+    let value = |at: usize| match block.effects.get(at).copied() {
+        Some(Effect::XmmStore { value, xmm: _, lane: _ }) => Some(value),
+        Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
+    };
+    Some((first, value(first)?, value(k)?))
+}
+
 /// 作用 `k` が組の二つ目の XMM の欄の書き込みで、組の二つの値が同じ広い読み出しの欄 2j・2j+1 で、広い読み出しから
 /// `k` までの作用が欄の読み出しと XMM の欄の書き込みだけ (受け渡しの領域を書かない: 持ち上げが一つの命令の中で
 /// 作る形) なら、受け渡しの領域の中の 8 バイトの位置 4 * 2j。
@@ -129,11 +211,7 @@ fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> 
 /// - 拒む: 条件が成り立たなければ None
 /// - 後: 受け渡しの領域の中の 8 バイトの位置
 fn wide_pair(block: &Block, paired: &[bool], k: usize) -> Option<u32> {
-    let first = k.checked_sub(1).filter(|first| paired.get(*first).copied().unwrap_or(false))?;
-    let value = |at: usize| match block.effects.get(at).copied() {
-        Some(Effect::XmmStore { value, xmm: _, lane: _ }) => Some(value),
-        Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
-    };
+    let (_, low, high) = pair_values(block, paired, k)?;
     let lane_of = |value: Value| {
         let Some(Node::Load(at)) = block.node(value) else { return None };
         match block.effects.get(usize::try_from(at).ok()?).copied()? {
@@ -141,10 +219,36 @@ fn wide_pair(block: &Block, paired: &[bool], k: usize) -> Option<u32> {
             Effect::Load { .. } | Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => None,
         }
     };
-    let (of, low_lane) = lane_of(value(first)?)?;
-    let (high_of, high_lane) = lane_of(value(k)?)?;
+    let (of, low_lane) = lane_of(low)?;
+    let (high_of, high_lane) = lane_of(high)?;
     let only_lanes = block.effects.get(usize::try_from(of).ok()?.checked_add(1)?..=k)?.iter().all(|effect| matches!(effect, Effect::LoadLane { .. } | Effect::XmmStore { .. }));
     (high_of == of && low_lane & 1 == 0 && high_lane == low_lane.saturating_add(1) && only_lanes).then(|| u32::from(low_lane).saturating_mul(4))
+}
+
+/// 作用 `k` が組の二つ目の XMM の欄の書き込みで、組の二つの値が一つの半分の下位と上位の欄の読み出しで、読み出しから
+/// 組の一つ目までの作用が XMM の欄の読み書きだけで、その中にその半分への書き込みが無い (持ち上げが一つの移動の命令の
+/// 中で作る形: 読み出しが全て先) なら、読む半分。読み出しから `k` までの間に半分は変わらない (組の一つ目は命令を作らない)。
+///
+/// # 契約
+/// - 前: `paired` は作用ごとの組の一つ目の印 @caller
+/// - 拒む: 条件が成り立たなければ None
+/// - 後: 読む半分
+fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usize> {
+    let (first, low, high) = pair_values(block, paired, k)?;
+    let (low_at, source, low_lane) = xmm_read(block, low)?;
+    let (high_at, high_half, high_lane) = xmm_read(block, high)?;
+    if high_half != source || low_lane & 1 != 0 || high_lane != low_lane.saturating_add(1) {
+        return None;
+    }
+    let between = block.effects.get(low_at.min(high_at).checked_add(1)?..first)?;
+    between
+        .iter()
+        .all(|effect| match *effect {
+            Effect::XmmLoad { .. } => true,
+            Effect::XmmStore { xmm, lane, value: _ } => half(xmm, lane) != source,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Float(_) => false,
+        })
+        .then_some(source)
 }
 
 /// 作用 `k` が広い書き込みで、値が 8 バイトごとに一つの半分の下位と上位の欄の読み出しで、最初の読み出しから `k` までの
@@ -176,6 +280,15 @@ fn halves_stored(block: &Block, k: usize) -> Option<[usize; 2]> {
     between.iter().all(|effect| matches!(effect, Effect::XmmLoad { .. })).then_some(halves)
 }
 
+/// 作用 `k` か次の作用が、組の二つ目として `list` に印のある書き込みか (組の二つの値は直に読むので数えない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: list[k] か list[k + 1] が Some なら真
+fn in_pair<T: Copy>(list: &[Option<T>], k: usize) -> bool {
+    list.get(k).copied().flatten().is_some() || k.checked_add(1).and_then(|next| list.get(next)).copied().flatten().is_some()
+}
+
 /// ブロック `block` の XMM の局所変数を `first` から割り当てる。
 ///
 /// # 契約
@@ -185,17 +298,13 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
     let effects = &block.effects;
     // XMM を触らないブロック (ほとんど全て) は何も割り当てず、作用ごとの並びも作らない (確保しない)。
     if !effects.iter().any(|effect| effect.touches_xmm()) {
-        return Plan { locals: [None; HALVES], written: 0, direct: Vec::new(), silent: Vec::new(), paired: Vec::new(), wide: Vec::new(), store_halves: Vec::new(), count: 0 };
+        return Plan { locals: [None; HALVES], written: 0, direct: Vec::new(), silent: Vec::new(), paired: Vec::new(), wide: Vec::new(), copy: Vec::new(), store_halves: Vec::new(), vector: Vec::new(), vectors: [None; 8], work: None, count: 0, vector_count: 0 };
     }
     let mut touched = 0u16;
     let mut written = 0u16;
     for effect in effects {
-        for half in [reads(*effect), writes(*effect)].into_iter().flatten() {
-            touched |= bit(half);
-        }
-        if let Some(half) = writes(*effect) {
-            written |= bit(half);
-        }
+        touched |= reads(*effect) | writes(*effect);
+        written |= writes(*effect);
     }
     let mut locals = [None; HALVES];
     let mut count = 0u32;
@@ -210,9 +319,40 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         .enumerate()
         .map(|(k, effect)| match *effect {
             Effect::Float(Float::Scalar { size, low, high, op: _, dst: _ } | Float::ToInt { size, low, high, truncate: _ }) => direct_half(block, k, size, low, high),
-            Effect::Float(Float::FromInt { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => None,
+            Effect::Float(Float::FromInt { .. } | Float::Packed { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => None,
         })
         .collect();
+    let vector: Vec<Option<Vector>> = effects
+        .iter()
+        .enumerate()
+        .map(|(k, effect)| match *effect {
+            Effect::Float(Float::Packed { src, op: _, size: _, dst: _ }) => direct_vector(block, k, src),
+            Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => None,
+        })
+        .collect();
+    // v128 の写し: パックの計算が書く XMM と、直に読む XMM。
+    let mut packed = 0u8;
+    for (effect, source) in effects.iter().zip(&vector) {
+        if let Effect::Float(Float::Packed { dst, op: _, size: _, src: _ }) = *effect {
+            packed |= 1u8 << (dst & 7);
+            if let Some(Vector::Xmm(reg)) = source {
+                packed |= 1u8 << (reg & 7);
+            }
+        }
+    }
+    let mut vectors = [None; 8];
+    let mut vector_count = 0u32;
+    let vector_first = first.saturating_add(count);
+    for (xmm, slot) in vectors.iter_mut().enumerate() {
+        if packed & 1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0) != 0 {
+            *slot = Some(vector_first.saturating_add(vector_count));
+            vector_count = vector_count.saturating_add(1);
+        }
+    }
+    let work = (packed != 0).then(|| vector_first.saturating_add(vector_count));
+    if work.is_some() {
+        vector_count = vector_count.saturating_add(VECTOR_WORK);
+    }
     // 組の一つ目 (下位の欄) は何も作らず、二つ目 (上位の欄) が二つの値で半分を一度に書く。
     let paired: Vec<bool> = effects
         .iter()
@@ -228,6 +368,7 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         })
         .collect();
     let wide: Vec<Option<u32>> = (0..effects.len()).map(|k| wide_pair(block, &paired, k)).collect();
+    let copy: Vec<Option<usize>> = (0..effects.len()).map(|k| if wide.get(k).copied().flatten().is_some() { None } else { copy_pair(block, &paired, k) }).collect();
     // 値の使い道の数 (直に読む計算のオペランドと、受け渡しの領域から直に読む組の値は数えない)。
     let mut uses = vec![0u32; block.nodes.len()];
     let mut count_use = |value: Value| {
@@ -239,12 +380,12 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         crate::ops::operands(*node).into_iter().flatten().for_each(&mut count_use);
     }
     let store_halves: Vec<Option<[usize; 2]>> = (0..effects.len()).map(|k| halves_stored(block, k)).collect();
-    for (k, (effect, direct)) in effects.iter().zip(&direct).enumerate() {
-        let fused_pair = wide.get(k).copied().flatten().is_some() || k.checked_add(1).and_then(|next| wide.get(next)).copied().flatten().is_some();
+    for (k, ((effect, direct), source)) in effects.iter().zip(&direct).zip(&vector).enumerate() {
+        let fused_pair = in_pair(&wide, k) || in_pair(&copy, k);
         match (*effect, store_halves.get(k).copied().flatten()) {
             // 半分から書く広い書き込みは番地だけを使う。
             (Effect::StoreWide { addr, chunk: _ }, Some(_)) => count_use(addr),
-            _ if direct.is_none() && !fused_pair => effect.operands().for_each(&mut count_use),
+            _ if direct.is_none() && source.is_none() && !fused_pair => effect.operands().for_each(&mut count_use),
             _ => {}
         }
     }
@@ -260,7 +401,7 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
                 && u32::try_from(k).ok().and_then(|k| block.nodes.iter().position(|node| *node == Node::Load(k))).is_none_or(|at| uses.get(at).copied().unwrap_or(0) == 0)
         })
         .collect();
-    Plan { locals, written, direct, silent, paired, wide, store_halves, count }
+    Plan { locals, written, direct, silent, paired, wide, copy, store_halves, vector, vectors, work, count, vector_count }
 }
 
 impl super::Tier<'_> {
@@ -292,13 +433,15 @@ impl super::Tier<'_> {
         }
     }
 
-    /// 抜ける前に、書いた半分 (`xmm_dirty`) を局所変数から状態の記憶へ書く。
+    /// 抜ける前に、書いた半分 (`xmm_dirty`) を局所変数から状態の記憶へ書く。v128 の写しが新しい XMM
+    /// (`vec_stale`) の半分は写しから取り出して書く (抜け道の中だけで、局所変数は変えない)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: xmm_dirty の半分ごとに、局所変数を記憶の XMM の欄 2h・2h+1 へ書く命令を足す
+    /// - 後: xmm_dirty の半分ごとに、局所変数 (vec_stale の XMM なら写しの 64 ビットの欄) を記憶の XMM の欄 2h・2h+1 へ書く命令を足す
     /// - 変える: self
     pub(super) fn flush_halves(&mut self) {
+        use wasm_encoder::Instruction;
         if self.xmm_dirty == 0 {
             return;
         }
@@ -307,9 +450,83 @@ impl super::Tier<'_> {
                 && self.xmm_dirty & bit(half) != 0
             {
                 self.konst(0);
-                self.op(wasm_encoder::Instruction::LocalGet(local));
-                self.op(wasm_encoder::Instruction::I64Store(crate::emit::at(half_offset(half), 3)));
+                match self.stale_vector(half) {
+                    Some(vector) => {
+                        self.op(Instruction::LocalGet(vector));
+                        self.op(Instruction::I64x2ExtractLane(u8::from(half & 1 != 0)));
+                    }
+                    None => self.op(Instruction::LocalGet(local)),
+                }
+                self.op(Instruction::I64Store(crate::emit::at(half_offset(half), 3)));
             }
+        }
+    }
+
+    /// 半分 `half` の XMM の v128 の写しが半分の局所変数より新しければ、写しの局所変数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 写しが新しくなければ None
+    /// - 後: vec_stale の XMM の写しの局所変数
+    fn stale_vector(&self, half: usize) -> Option<u32> {
+        let xmm = half >> 1;
+        let stale = self.vec_stale & 1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0) != 0;
+        if stale { self.xmm.vectors.get(xmm).copied().flatten() } else { None }
+    }
+
+    /// 作用 `k` (パックの計算でない) が読むか書く半分のビット: XMM の欄の読み書き・スカラーの計算の書く半分と直に読む
+    /// 半分・半分から書く広い書き込みの半分・丸ごと写す半分。パックの計算は v128 の写しを使うので 0。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 作用 `k` の本体が局所変数を読むか書く半分のビット
+    fn halves_used(&self, k: u32, effect: Effect) -> u16 {
+        let at = usize::try_from(k).unwrap_or(usize::MAX);
+        let listed = |list: &[Option<usize>]| list.get(at).copied().flatten().map_or(0, bit);
+        let stored = self.xmm.store_halves.get(at).copied().flatten().map_or(0, |[low, high]| bit(low) | bit(high));
+        match effect {
+            Effect::Float(Float::Packed { .. }) => 0,
+            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } => {
+                reads(effect) | writes(effect) | listed(&self.xmm.direct) | listed(&self.xmm.copy) | stored
+            }
+        }
+    }
+
+    /// 作用 `k` の前に、その作用が使う半分の XMM で v128 の写しの方が新しいものを、写しから半分の局所変数へ戻す
+    /// (本筋で、どの道でも通る所に置く)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: halves_used の半分を含む vec_stale の XMM ごとに、写しの二つの 64 ビットの欄を半分の局所変数へ置く命令を足し、vec_stale から除く (写しは新しいまま)
+    /// - 変える: self
+    pub(super) fn settle_halves(&mut self, k: u32, effect: Effect) {
+        if self.vec_stale == 0 {
+            return;
+        }
+        let used = self.halves_used(k, effect);
+        self.settle_mask(used);
+    }
+
+    /// 半分のビット `used` を含む vec_stale の XMM を、写しから半分の局所変数へ戻す (`u16::MAX` なら全て)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 該当する XMM ごとに写しの二つの欄を半分の局所変数へ置く命令を足し、vec_stale から除く
+    /// - 変える: self
+    pub(super) fn settle_mask(&mut self, used: u16) {
+        use wasm_encoder::Instruction;
+        for xmm in 0u8..8 {
+            let mark = 1u8 << xmm;
+            if self.vec_stale & mark == 0 || used & both(xmm) == 0 {
+                continue;
+            }
+            let vector = self.xmm.vectors.get(usize::from(xmm)).copied().flatten().unwrap_or(u32::MAX);
+            for (lane, index) in [(0u8, 0u8), (2, 1)] {
+                self.op(Instruction::LocalGet(vector));
+                self.op(Instruction::I64x2ExtractLane(index));
+                self.op(Instruction::LocalSet(self.half_local(half(xmm, lane))));
+            }
+            self.vec_stale &= !mark;
         }
     }
 
@@ -356,6 +573,12 @@ impl super::Tier<'_> {
             self.op(Instruction::I64Load(crate::fast::at_scratch(offset)));
             self.op(Instruction::LocalSet(self.half_local(half)));
             self.wrote_half(half, None);
+        } else if let Some(source) = self.xmm.copy.get(at).copied().flatten() {
+            // 半分を丸ごと写す (値の種類も同じ)。
+            let known = self.xmm_known.get(source).copied().flatten();
+            self.op(Instruction::LocalGet(self.half_local(source)));
+            self.op(Instruction::LocalSet(self.half_local(half)));
+            self.wrote_half(half, known);
         } else if !paired(at) {
             match (first, lane & 1 == 0) {
                 (Some(low), _) => self.store_half(half, Some(low), Some(value)),
@@ -431,12 +654,18 @@ impl super::Tier<'_> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: xmm_dirty に half を足し、xmm_known[half] を known にする
-    /// - 変える: self.xmm_dirty, self.xmm_known
+    /// - 後: xmm_dirty に half を足し、xmm_known[half] を known にし、半分の XMM の v128 の写しを古いと記して全ての欄の種類を消す
+    /// - 変える: self.xmm_dirty, self.xmm_known, self.vec_valid, self.vec_known
     pub(super) fn wrote_half(&mut self, half: usize, known: Option<Size>) {
         self.xmm_dirty |= bit(half);
         if let Some(slot) = self.xmm_known.get_mut(half) {
             *slot = known;
+        }
+        // XMM の v128 の写しは古くなり、全ての欄の種類も分からなくなる (パックの計算は書いた後で記し直す)。
+        let xmm = half >> 1;
+        self.vec_valid &= !1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0);
+        if let Some(slot) = self.vec_known.get_mut(xmm) {
+            *slot = None;
         }
     }
 }

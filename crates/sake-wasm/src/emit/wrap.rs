@@ -10,24 +10,25 @@ use crate::head::Head;
 /// - 前: なし
 /// - 後: 頭 `head` の後に、関数 `run` (局所変数は i64 を一つと i32 を `i32_locals` 個、本体 `body`) の code section を足した module @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
 pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
-    wrap_with(head, body, i32_locals, false, 0)
+    wrap_with(head, body, i32_locals, false, (0, 0))
 }
 
 /// [`wrap`] と同じ。`floats` なら i32 の局所変数の後に f64 を [`FLOAT_LOCALS`] 個、f32 を [`FLOAT_LOCALS`] 個置く
-/// (最適化の段の SSE の計算の作業用)。その後に i64 を `halves` 個置く (最適化の段の XMM の半分)。
+/// (最適化の段の SSE の計算の作業用)。その後に i64 を `halves` 個 (最適化の段の XMM の半分)、v128 を `vectors` 個
+/// (パックの計算の XMM の写しと作業用) 置く。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: wrap と同じ module。`floats` なら i32 の局所変数の後に f64 と f32 を FLOAT_LOCALS 個ずつ、その後に i64 を halves 個宣言する @test(optimized_blocks_run_the_same_as_the_reference)
-pub(crate) fn wrap_with(head: &Head, body: &Body, i32_locals: u32, floats: bool, halves: u32) -> Vec<u8> {
+/// - 後: wrap と同じ module。`floats` なら i32 の局所変数の後に f64 と f32 を FLOAT_LOCALS 個ずつ、その後に i64 を halves 個、v128 を vectors 個宣言する @test(optimized_blocks_run_the_same_as_the_reference)
+pub(crate) fn wrap_with(head: &Head, body: &Body, i32_locals: u32, floats: bool, (halves, vectors): (u32, u32)) -> Vec<u8> {
     let code = body.bytes();
     let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);
     // 局所変数の宣言: 二組 (i64 を一つ、i32 を i32_locals 個)、floats なら二組 (f64 と f32 を FLOAT_LOCALS 個ずつ)、
-    // halves があれば一組 (i64 を halves 個)。
-    let groups: u64 = 2u64.saturating_add(if floats { 2 } else { 0 }).saturating_add(u64::from(halves > 0));
+    // halves があれば一組 (i64 を halves 個)、vectors があれば一組 (v128 を vectors 個)。
+    let groups: u64 = 2u64.saturating_add(if floats { 2 } else { 0 }).saturating_add(u64::from(halves > 0)).saturating_add(u64::from(vectors > 0));
     let float_len = if floats { 4 } else { 0 };
-    let halves_len = if halves > 0 { unsigned_len(u64::from(halves)).saturating_add(1) } else { 0 };
-    let locals_len = 4u64.saturating_add(unsigned_len(u64::from(i32_locals))).saturating_add(float_len).saturating_add(halves_len);
+    let group_len = |count: u32| if count > 0 { unsigned_len(u64::from(count)).saturating_add(1) } else { 0 };
+    let locals_len = 4u64.saturating_add(unsigned_len(u64::from(i32_locals))).saturating_add(float_len).saturating_add(group_len(halves)).saturating_add(group_len(vectors));
     let function_len = locals_len.saturating_add(code_len);
     let section_len = 1u64.saturating_add(unsigned_len(function_len)).saturating_add(function_len);
     let total = u64::try_from(head.bytes().len()).unwrap_or(u64::MAX).saturating_add(6).saturating_add(section_len);
@@ -52,6 +53,10 @@ pub(crate) fn wrap_with(head: &Head, body: &Body, i32_locals: u32, floats: bool,
         unsigned(&mut module, u64::from(halves));
         module.push(I64_TYPE);
     }
+    if vectors > 0 {
+        unsigned(&mut module, u64::from(vectors));
+        module.push(V128_TYPE);
+    }
     module.extend_from_slice(code);
     module
 }
@@ -68,3 +73,5 @@ const I32_TYPE: u8 = 0x7F;
 /// 値の型 f32 と f64 の符号。
 const F32_TYPE: u8 = 0x7D;
 const F64_TYPE: u8 = 0x7C;
+/// 値の型 v128 の符号。
+const V128_TYPE: u8 = 0x7B;

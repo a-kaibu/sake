@@ -2,6 +2,8 @@
 //! (状態の記憶の [`abi::xmm_lane`])、SSE の浮動小数点の計算 ([`float`])。
 
 mod float;
+mod guard;
+mod packed;
 
 use sake_ssa::ir::{Effect, Node, Step, Value};
 use wasm_encoder::Instruction;
@@ -19,6 +21,8 @@ impl Tier<'_> {
     /// - 後: 作用 `effect` を速い経路で、外れたら import で行う命令を足す。失敗したら命令の前の状態 `before` で Fault で抜け、書き込みが実行中のブロックの命令を変えたら命令の後の状態 `after` で Next で抜ける
     /// - 変える: self
     pub(super) fn effect(&mut self, k: u32, effect: Effect, before: Option<Step>, step: u32, after: Step) {
+        // 半分の局所変数を使う作用の前に、写しの方が新しい XMM を半分へ戻す (パックの計算の結果)。
+        self.settle_halves(k, effect);
         match effect {
             Effect::Load { addr, width } => {
                 let len = width.bytes();

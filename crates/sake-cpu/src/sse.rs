@@ -226,6 +226,37 @@ impl Sse {
         self.settle_low(size, dst, result)
     }
 
+    /// パックの演算 (ADDPS・MULPD・SQRTPS・MINPD など): XMM `dst` の全ての欄 (単精度は 32 ビットの四つ、倍精度は
+    /// 64 ビットの二つ) を、その欄と二つ目のオペランド `src` の同じ欄に演算 `op` を当てた値にする。例外は全ての欄の
+    /// 結果から [`Sse::settle`] が一度に決める。
+    ///
+    /// # 契約
+    /// - 前: RCP・RSQRT は単精度 @caller
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の欄ごとに結果にした @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr, self.xmm
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    pub fn packed(&mut self, op: Float, size: Size, dst: u8, src: u128) -> Result<(), Exceptions> {
+        let mask = lane_mask(size);
+        let (count, bits) = match size {
+            Size::Single => (4u32, 32u32),
+            Size::Double => (2, 64),
+        };
+        let a = self.reg(dst);
+        let mode = self.mode();
+        let mut results = [Ieee::exact(0, Exceptions::NONE); 4];
+        let mut value = 0u128;
+        for (index, result) in (0..count).zip(results.iter_mut()) {
+            let shift = bits.saturating_mul(index);
+            let lane = |x: u128| u64::try_from(x.checked_shr(shift).unwrap_or(0) & u128::from(mask)).unwrap_or(0);
+            *result = float(op, size, lane(a), lane(src), mode);
+            value |= u128::from(result.bits & mask).checked_shl(shift).unwrap_or(0);
+        }
+        self.settle(results.get(..usize::try_from(count).unwrap_or(0)).unwrap_or(&[]))?;
+        self.set_xmm(dst, value);
+        Ok(())
+    }
+
     /// CVTSI2SS・CVTSI2SD: XMM `dst` の最下位の欄を、符号付きの 32 ビットの整数 `value` を丸めた値にする。
     ///
     /// # 契約
