@@ -82,7 +82,7 @@ allocloop.1x.optimizing	host.sound_bytes	0
 allocloop.1x.optimizing	host.submit	0
 allocloop.1x.optimizing	host.wall	0
 allocloop.1x.optimizing	host.write_bytes	0
-allocloop.1x.optimizing	instructions	8030990
+allocloop.1x.optimizing	instructions	7720258
 allocloop.1x.optimizing	jit.calls	167
 allocloop.1x.optimizing	jit.compiled	723
 allocloop.1x.optimizing	jit.deduped	0
@@ -178,7 +178,7 @@ allocloop.2x.optimizing	host.sound_bytes	0
 allocloop.2x.optimizing	host.submit	0
 allocloop.2x.optimizing	host.wall	0
 allocloop.2x.optimizing	host.write_bytes	0
-allocloop.2x.optimizing	instructions	10307892
+allocloop.2x.optimizing	instructions	9997416
 allocloop.2x.optimizing	jit.calls	359
 allocloop.2x.optimizing	jit.compiled	1555
 allocloop.2x.optimizing	jit.deduped	0
@@ -270,7 +270,7 @@ apiloop.1x.optimizing	host.sound_bytes	0
 apiloop.1x.optimizing	host.submit	0
 apiloop.1x.optimizing	host.wall	0
 apiloop.1x.optimizing	host.write_bytes	0
-apiloop.1x.optimizing	instructions	6033305
+apiloop.1x.optimizing	instructions	5722423
 apiloop.1x.optimizing	jit.calls	167
 apiloop.1x.optimizing	jit.compiled	335
 apiloop.1x.optimizing	jit.deduped	0
@@ -362,7 +362,7 @@ apiloop.2x.optimizing	host.sound_bytes	0
 apiloop.2x.optimizing	host.submit	0
 apiloop.2x.optimizing	host.wall	0
 apiloop.2x.optimizing	host.write_bytes	0
-apiloop.2x.optimizing	instructions	7091071
+apiloop.2x.optimizing	instructions	6780445
 apiloop.2x.optimizing	jit.calls	359
 apiloop.2x.optimizing	jit.compiled	719
 apiloop.2x.optimizing	jit.deduped	0
@@ -485,7 +485,7 @@ audio.optimizing	host.sound_bytes	5600
 audio.optimizing	host.submit	0
 audio.optimizing	host.wall	0
 audio.optimizing	host.write_bytes	0
-audio.optimizing	instructions	53788352
+audio.optimizing	instructions	53477203
 audio.optimizing	jit.calls	838
 audio.optimizing	jit.compiled	36108
 audio.optimizing	jit.deduped	0
@@ -1398,7 +1398,7 @@ compute.baseline	host.sound_bytes	0
 compute.baseline	host.submit	0
 compute.baseline	host.wall	0
 compute.baseline	host.write_bytes	0
-compute.baseline	instructions	1622215946
+compute.baseline	instructions	1621904659
 compute.baseline	jit.calls	490
 compute.baseline	jit.compiled	2664012
 compute.baseline	jit.deduped	0
@@ -1497,7 +1497,7 @@ compute.optimizing	host.sound_bytes	0
 compute.optimizing	host.submit	0
 compute.optimizing	host.wall	0
 compute.optimizing	host.write_bytes	0
-compute.optimizing	instructions	521105303
+compute.optimizing	instructions	520794145
 compute.optimizing	jit.calls	736
 compute.optimizing	jit.compiled	2661053
 compute.optimizing	jit.deduped	0
@@ -1567,7 +1567,7 @@ compute.reference	host.sound_bytes	0
 compute.reference	host.submit	0
 compute.reference	host.wall	0
 compute.reference	host.write_bytes	0
-compute.reference	instructions	4060797391
+compute.reference	instructions	4060486237
 compute.reference	peak_guest_bytes	1142784
 compute.reference	steps	2664012
 crt.optimizing	alloc_bytes	17604471
@@ -1665,7 +1665,7 @@ crt.optimizing	host.sound_bytes	0
 crt.optimizing	host.submit	0
 crt.optimizing	host.wall	0
 crt.optimizing	host.write_bytes	0
-crt.optimizing	instructions	476716321
+crt.optimizing	instructions	476402774
 crt.optimizing	jit.calls	19288
 crt.optimizing	jit.compiled	3186709
 crt.optimizing	jit.deduped	0
@@ -1771,7 +1771,7 @@ ddraw.optimizing	host.sound_bytes	0
 ddraw.optimizing	host.submit	0
 ddraw.optimizing	host.wall	0
 ddraw.optimizing	host.write_bytes	0
-ddraw.optimizing	instructions	154304944
+ddraw.optimizing	instructions	153995384
 ddraw.optimizing	jit.calls	1413
 ddraw.optimizing	jit.compiled	468912
 ddraw.optimizing	jit.deduped	0
@@ -1855,7 +1855,7 @@ empty.baseline	host.sound_bytes	0
 empty.baseline	host.submit	0
 empty.baseline	host.wall	0
 empty.baseline	host.write_bytes	0
-empty.baseline	instructions	4388143
+empty.baseline	instructions	4077020
 empty.baseline	jit.calls	1
 empty.baseline	jit.compiled	2
 empty.baseline	jit.deduped	0
@@ -1928,7 +1928,7 @@ empty.optimizing	host.sound_bytes	0
 empty.optimizing	host.submit	0
 empty.optimizing	host.wall	0
 empty.optimizing	host.write_bytes	0
-empty.optimizing	instructions	3724352
+empty.optimizing	instructions	3413208
 empty.optimizing	jit.calls	0
 empty.optimizing	jit.compiled	0
 empty.optimizing	jit.deduped	0
@@ -2024,7 +2024,7 @@ floatloop.1x.optimizing	host.sound_bytes	0
 floatloop.1x.optimizing	host.submit	0
 floatloop.1x.optimizing	host.wall	0
 floatloop.1x.optimizing	host.write_bytes	0
-floatloop.1x.optimizing	instructions	177090997
+floatloop.1x.optimizing	instructions	176779922
 floatloop.1x.optimizing	jit.calls	28627
 floatloop.1x.optimizing	jit.compiled	12263
 floatloop.1x.optimizing	jit.deduped	0
@@ -2120,7 +2120,7 @@ floatloop.2x.optimizing	host.sound_bytes	0
 floatloop.2x.optimizing	host.submit	0
 floatloop.2x.optimizing	host.wall	0
 floatloop.2x.optimizing	host.write_bytes	0
-floatloop.2x.optimizing	instructions	346544700
+floatloop.2x.optimizing	instructions	346233625
 floatloop.2x.optimizing	jit.calls	57299
 floatloop.2x.optimizing	jit.compiled	24551
 floatloop.2x.optimizing	jit.deduped	0
@@ -2212,7 +2212,7 @@ floatpacked.1x.optimizing	host.sound_bytes	0
 floatpacked.1x.optimizing	host.submit	0
 floatpacked.1x.optimizing	host.wall	0
 floatpacked.1x.optimizing	host.write_bytes	0
-floatpacked.1x.optimizing	instructions	13397002
+floatpacked.1x.optimizing	instructions	13086026
 floatpacked.1x.optimizing	jit.calls	2
 floatpacked.1x.optimizing	jit.compiled	36791
 floatpacked.1x.optimizing	jit.deduped	0
@@ -2304,7 +2304,7 @@ floatpacked.2x.optimizing	host.sound_bytes	0
 floatpacked.2x.optimizing	host.submit	0
 floatpacked.2x.optimizing	host.wall	0
 floatpacked.2x.optimizing	host.write_bytes	0
-floatpacked.2x.optimizing	instructions	20860056
+floatpacked.2x.optimizing	instructions	20549086
 floatpacked.2x.optimizing	jit.calls	2
 floatpacked.2x.optimizing	jit.compiled	73655
 floatpacked.2x.optimizing	jit.deduped	0
@@ -2396,7 +2396,7 @@ floatsse.1x.optimizing	host.sound_bytes	0
 floatsse.1x.optimizing	host.submit	0
 floatsse.1x.optimizing	host.wall	0
 floatsse.1x.optimizing	host.write_bytes	0
-floatsse.1x.optimizing	instructions	8844046
+floatsse.1x.optimizing	instructions	8532912
 floatsse.1x.optimizing	jit.calls	2
 floatsse.1x.optimizing	jit.compiled	32703
 floatsse.1x.optimizing	jit.deduped	0
@@ -2488,7 +2488,7 @@ floatsse.2x.optimizing	host.sound_bytes	0
 floatsse.2x.optimizing	host.submit	0
 floatsse.2x.optimizing	host.wall	0
 floatsse.2x.optimizing	host.write_bytes	0
-floatsse.2x.optimizing	instructions	12215093
+floatsse.2x.optimizing	instructions	11903959
 floatsse.2x.optimizing	jit.calls	2
 floatsse.2x.optimizing	jit.compiled	65471
 floatsse.2x.optimizing	jit.deduped	0
@@ -2589,7 +2589,7 @@ frame.optimizing	host.sound_bytes	0
 frame.optimizing	host.submit	0
 frame.optimizing	host.wall	0
 frame.optimizing	host.write_bytes	0
-frame.optimizing	instructions	105769545
+frame.optimizing	instructions	105457989
 frame.optimizing	jit.calls	1831
 frame.optimizing	jit.compiled	45931
 frame.optimizing	jit.deduped	0
@@ -2689,7 +2689,7 @@ gdi.optimizing	host.sound_bytes	0
 gdi.optimizing	host.submit	0
 gdi.optimizing	host.wall	0
 gdi.optimizing	host.write_bytes	0
-gdi.optimizing	instructions	71344673
+gdi.optimizing	instructions	71033769
 gdi.optimizing	jit.calls	1913
 gdi.optimizing	jit.compiled	36952
 gdi.optimizing	jit.deduped	0
@@ -2818,7 +2818,7 @@ gui.optimizing	host.sound_bytes	400
 gui.optimizing	host.submit	0
 gui.optimizing	host.wall	0
 gui.optimizing	host.write_bytes	0
-gui.optimizing	instructions	156181100
+gui.optimizing	instructions	155869822
 gui.optimizing	jit.calls	3695
 gui.optimizing	jit.compiled	71889
 gui.optimizing	jit.deduped	0
@@ -2912,7 +2912,7 @@ headless.baseline	host.sound_bytes	0
 headless.baseline	host.submit	7
 headless.baseline	host.wall	0
 headless.baseline	host.write_bytes	20
-headless.baseline	instructions	731469521
+headless.baseline	instructions	731158757
 headless.baseline	jit.calls	502
 headless.baseline	jit.compiled	992726
 headless.baseline	jit.deduped	0
@@ -3017,7 +3017,7 @@ headless.optimizing	host.sound_bytes	0
 headless.optimizing	host.submit	7
 headless.optimizing	host.wall	0
 headless.optimizing	host.write_bytes	20
-headless.optimizing	instructions	86722471
+headless.optimizing	instructions	86411998
 headless.optimizing	jit.calls	344
 headless.optimizing	jit.compiled	991271
 headless.optimizing	jit.deduped	0
@@ -3122,7 +3122,7 @@ headless.optimizing.chunk16	host.sound_bytes	0
 headless.optimizing.chunk16	host.submit	9
 headless.optimizing.chunk16	host.wall	0
 headless.optimizing.chunk16	host.write_bytes	24
-headless.optimizing.chunk16	instructions	86724482
+headless.optimizing.chunk16	instructions	86414077
 headless.optimizing.chunk16	jit.calls	344
 headless.optimizing.chunk16	jit.compiled	991271
 headless.optimizing.chunk16	jit.deduped	0
@@ -3200,7 +3200,7 @@ headless.reference	host.sound_bytes	0
 headless.reference	host.submit	7
 headless.reference	host.wall	0
 headless.reference	host.write_bytes	20
-headless.reference	instructions	1450240579
+headless.reference	instructions	1449930807
 headless.reference	peak_guest_bytes	2199552
 headless.reference	steps	992726
 heap.optimizing	alloc_bytes	7856127
@@ -3289,7 +3289,7 @@ heap.optimizing	host.sound_bytes	0
 heap.optimizing	host.submit	0
 heap.optimizing	host.wall	0
 heap.optimizing	host.write_bytes	0
-heap.optimizing	instructions	726046549
+heap.optimizing	instructions	725751429
 heap.optimizing	jit.calls	54352
 heap.optimizing	jit.compiled	1677520
 heap.optimizing	jit.deduped	0
@@ -3402,7 +3402,7 @@ input.optimizing	host.sound_bytes	0
 input.optimizing	host.submit	0
 input.optimizing	host.wall	0
 input.optimizing	host.write_bytes	0
-input.optimizing	instructions	208847630
+input.optimizing	instructions	208535064
 input.optimizing	jit.calls	10153
 input.optimizing	jit.compiled	190766
 input.optimizing	jit.deduped	0
@@ -3486,7 +3486,7 @@ ramloop.1x.baseline	host.sound_bytes	0
 ramloop.1x.baseline	host.submit	0
 ramloop.1x.baseline	host.wall	0
 ramloop.1x.baseline	host.write_bytes	0
-ramloop.1x.baseline	instructions	20610207
+ramloop.1x.baseline	instructions	20299128
 ramloop.1x.baseline	jit.calls	3
 ramloop.1x.baseline	jit.compiled	24579
 ramloop.1x.baseline	jit.deduped	0
@@ -3578,7 +3578,7 @@ ramloop.1x.optimizing	host.sound_bytes	0
 ramloop.1x.optimizing	host.submit	0
 ramloop.1x.optimizing	host.wall	0
 ramloop.1x.optimizing	host.write_bytes	0
-ramloop.1x.optimizing	instructions	6352957
+ramloop.1x.optimizing	instructions	6041874
 ramloop.1x.optimizing	jit.calls	1
 ramloop.1x.optimizing	jit.compiled	24522
 ramloop.1x.optimizing	jit.deduped	0
@@ -3662,7 +3662,7 @@ ramloop.2x.baseline	host.sound_bytes	0
 ramloop.2x.baseline	host.submit	0
 ramloop.2x.baseline	host.wall	0
 ramloop.2x.baseline	host.write_bytes	0
-ramloop.2x.baseline	instructions	35478768
+ramloop.2x.baseline	instructions	35167689
 ramloop.2x.baseline	jit.calls	3
 ramloop.2x.baseline	jit.compiled	49155
 ramloop.2x.baseline	jit.deduped	0
@@ -3754,7 +3754,7 @@ ramloop.2x.optimizing	host.sound_bytes	0
 ramloop.2x.optimizing	host.submit	0
 ramloop.2x.optimizing	host.wall	0
 ramloop.2x.optimizing	host.write_bytes	0
-ramloop.2x.optimizing	instructions	8118371
+ramloop.2x.optimizing	instructions	7807288
 ramloop.2x.optimizing	jit.calls	1
 ramloop.2x.optimizing	jit.compiled	49098
 ramloop.2x.optimizing	jit.deduped	0
@@ -3858,7 +3858,7 @@ window.optimizing	host.sound_bytes	0
 window.optimizing	host.submit	0
 window.optimizing	host.wall	0
 window.optimizing	host.write_bytes	0
-window.optimizing	instructions	96186805
+window.optimizing	instructions	95875714
 window.optimizing	jit.calls	847
 window.optimizing	jit.compiled	25225
 window.optimizing	jit.deduped	0
@@ -3937,7 +3937,7 @@ write.full.chunk4k	host.sound_bytes	0
 write.full.chunk4k	host.submit	256
 write.full.chunk4k	host.wall	0
 write.full.chunk4k	host.write_bytes	134742016
-write.full.chunk4k	instructions	7563560
+write.full.chunk4k	instructions	7253026
 write.full.chunk4k	jit.calls	0
 write.full.chunk4k	jit.compiled	0
 write.full.chunk4k	jit.deduped	0
@@ -4016,7 +4016,7 @@ write.full.whole	host.sound_bytes	0
 write.full.whole	host.submit	1
 write.full.whole	host.wall	0
 write.full.whole	host.write_bytes	1048576
-write.full.whole	instructions	7388656
+write.full.whole	instructions	7078038
 write.full.whole	jit.calls	0
 write.full.whole	jit.compiled	0
 write.full.whole	jit.deduped	0
@@ -4095,7 +4095,7 @@ write.quarter.chunk4k	host.sound_bytes	0
 write.quarter.chunk4k	host.submit	64
 write.quarter.chunk4k	host.wall	0
 write.quarter.chunk4k	host.write_bytes	8519680
-write.quarter.chunk4k	instructions	5330783
+write.quarter.chunk4k	instructions	5020228
 write.quarter.chunk4k	jit.calls	0
 write.quarter.chunk4k	jit.compiled	0
 write.quarter.chunk4k	jit.deduped	0
@@ -4174,7 +4174,7 @@ write.quarter.whole	host.sound_bytes	0
 write.quarter.whole	host.submit	1
 write.quarter.whole	host.wall	0
 write.quarter.whole	host.write_bytes	262144
-write.quarter.whole	instructions	5493286
+write.quarter.whole	instructions	5182731
 write.quarter.whole	jit.calls	0
 write.quarter.whole	jit.compiled	0
 write.quarter.whole	jit.deduped	0
@@ -4274,7 +4274,7 @@ writeloop.1x.optimizing	host.sound_bytes	0
 writeloop.1x.optimizing	host.submit	64
 writeloop.1x.optimizing	host.wall	0
 writeloop.1x.optimizing	host.write_bytes	1024
-writeloop.1x.optimizing	instructions	11207504
+writeloop.1x.optimizing	instructions	10896359
 writeloop.1x.optimizing	jit.calls	223
 writeloop.1x.optimizing	jit.compiled	1168
 writeloop.1x.optimizing	jit.deduped	0
@@ -4374,7 +4374,7 @@ writeloop.2x.optimizing	host.sound_bytes	0
 writeloop.2x.optimizing	host.submit	128
 writeloop.2x.optimizing	host.wall	0
 writeloop.2x.optimizing	host.write_bytes	2048
-writeloop.2x.optimizing	instructions	15515714
+writeloop.2x.optimizing	instructions	15204953
 writeloop.2x.optimizing	jit.calls	479
 writeloop.2x.optimizing	jit.compiled	2512
 writeloop.2x.optimizing	jit.deduped	0

@@ -52,8 +52,10 @@ ADD・SUB・MUL・DIV・SQRT・MIN・MAX (PS・PD) を Wasm の v128 (f32x4・f6
 ブロックの出口だけ)。番人は欄ごとの入力と結果の検査を all_true でまとめ、一つでも外れれば命令の前の状態で参照実行器へ
 抜ける。MIN・MAX は SSE の向き (等しい・NaN なら二つ目) に合う pmin・pmax の引数を入れ替えた形だけを使い、Wasm の
 min・max と relaxed は使わない (lint `packed-simd`)。一回の繰り返しは約 2.8 万命令 (参照実行器へ抜けていた時) から
-約 1.8 千命令になった。wasmi の simd 機能で、どの場面も一度だけの費用が約 4.9 万命令増える (ほぼ全てがネイティブの
-ELF の再配置)。生成物は `codegen.sse-packed`。
+約 1.8 千命令になった。wasmi の simd 機能は PIE の起動の再配置 (R_X86_64_RELATIVE) を約 4 千個 (約 5.4 万命令) 増やしたが、
+wasmi を使う実行ファイル (sake・sake-prof・sake-bench) は Linux の x86-64 では non-PIE で link する
+(sake/build/no_pie.rs、lint `no-pie`) ので再配置そのものが無い。これで全ての場面の一度だけの費用が約 31 万命令減った
+(`empty.optimizing` 3,724,352 → 3,413,208、simd を入れる前の同じ環境の 3,667,618 より少ない)。生成物は `codegen.sse-packed`。
 
 ## 生成した命令の数 (crates/sake-bench/src/codegen.rs)
 

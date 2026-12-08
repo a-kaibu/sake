@@ -47,6 +47,7 @@ sake-bench tests::the_scenarios_of_shard_2_exit
 sake-bench tests::the_scenarios_of_shard_3_exit
 sake-bench tests::the_scenarios_of_shard_4_exit
 sake-bench tests::the_scenarios_of_shard_5_exit
+sake-bench::link the_bench_executable_is_linked_without_pie
 sake-census tests::every_kind_has_a_distinct_name
 sake-census tests::the_path_skips_exits_and_follows_branches_out
 sake-cpu context::tests::a_saved_context_restores_the_same_fpu

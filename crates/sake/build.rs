@@ -18,6 +18,8 @@
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden と guest/menu.rc から作る (build/menu.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //!
+//! 実行ファイル (sake の CLI) は Linux の x86-64 では non-PIE で link する (build/no_pie.rs。sake-bench・sake-prof も同じ)。
+//!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
 
@@ -31,6 +33,8 @@ mod ctype;
 mod indexed;
 #[path = "build/menu.rs"]
 mod menu;
+#[path = "build/no_pie.rs"]
+mod no_pie;
 #[path = "build/mixer.rs"]
 mod mixer;
 #[path = "build/oem.rs"]
@@ -46,6 +50,7 @@ use std::{
 };
 
 fn main() -> Result<(), Box<dyn Error>> {
+    no_pie::link_without_pie();
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?);
     let root = manifest.parent().and_then(Path::parent).ok_or("ワークスペースの根が無い")?;
     let crates = root.join("crates");
