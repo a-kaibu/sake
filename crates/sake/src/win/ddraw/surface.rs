@@ -562,8 +562,12 @@ fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>,
 /// - 失敗: 変えうる env — 引数か帯を読むために借りるか、書く途中で止まる
 pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y, source, from, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::BltFast";
-    if flags & !(DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY) != 0 {
-        return Err(unsupported(API, "DDBLTFAST_WAIT・DDBLTFAST_SRCCOLORKEY 以外のフラグ"));
+    if flags & !(DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
+        return Err(unsupported(API, "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ"));
+    }
+    // 実機: 宛先のキーは決められないので、DDBLTFAST_DESTCOLORKEY は DDERR_INVALIDPARAMS (ddraw.golden の fastdestkey)。
+    if flags & DDBLTFAST_DESTCOLORKEY != 0 {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
     let from = read_rect(win, env, API, from)?;
     let (target, origin) = pair(win, API, this, source)?;

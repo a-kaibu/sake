@@ -127,6 +127,9 @@ void entry(void) {
     put("p32=");
     put_hex(pixel(dst, 3, 2));
     put("\r\n");
+    /* BltFast: 転送元のキーは透かし、宛先のキーは DDERR_INVALIDPARAMS。 */
+    line("fast.srccolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, 0x11 /*SRCCOLORKEY|WAIT*/));
+    line("fast.destcolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, 0x12 /*DESTCOLORKEY|WAIT*/));
     /* キーを決めない転送なら全部写る。 */
     line("blt.plain", (DWORD)dst->vtbl->blt(dst, NULL, src, NULL, DDBLT_WAITF, NULL));
     put("plain00=");

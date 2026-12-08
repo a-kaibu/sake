@@ -1423,9 +1423,9 @@ verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill
 module = "ddraw"
 name = "IDirectDrawSurface7::BltFast"
 args = 6
-contract = "転送元の矩形 (NULL は全体) を (x, y) へ等倍で写す。DDBLTFAST_SRCCOLORKEY は転送元の色のキーと同じ画素を書かない。面の外へ出る位置は DDERR_INVALIDRECT。DD_OK。"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY は転送元の面のキーと同じ画素を写さない。DDBLTFAST_DESTCOLORKEY は DDERR_INVALIDPARAMS (宛先のキーは決められない)。"
 unsupported = [
-    "DDBLTFAST_WAIT・DDBLTFAST_SRCCOLORKEY 以外のフラグ",
+    "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ",
     "形式の違う面の間の BltFast",
     "空か面の外へ出る転送元の矩形",
     "色のキーを決めていない転送元",
@@ -1437,8 +1437,7 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "上の 8 ビットが 0 でない画素の色のキーでの転送",
 ]
-verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast"]
-
+verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::Flip"

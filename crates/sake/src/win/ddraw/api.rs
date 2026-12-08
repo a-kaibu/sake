@@ -62,6 +62,7 @@ pub(super) const DDBLT_KEYDEST: u32 = 0x2000;
 pub(super) const DDBLT_KEYSRC: u32 = 0x8000;
 pub(super) const DDERR_NOBLTHW: u32 = 0x8876_00dc;
 pub(super) const DDBLT_WAIT: u32 = 0x0100_0000;
+pub(super) const DDBLTFAST_DESTCOLORKEY: u32 = 0x2;
 pub(super) const DDBLTFAST_SRCCOLORKEY: u32 = 0x1;
 pub(super) const DDBLTFAST_WAIT: u32 = 0x10;
 pub(super) const DDCKEY_SRCBLT: u32 = 0x8;
