@@ -1394,9 +1394,9 @@ verified = ["ddraw.golden: odd32.release, indexed.release, primary.release, pale
 module = "ddraw"
 name = "IDirectDrawSurface7::Blt"
 args = 6
-contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、転送先の大きさが転送元の整数倍なら各画素を繰り返す。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。"
+contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、転送先の大きさが転送元の整数倍なら各画素を繰り返す。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。"
 unsupported = [
-    "DDBLT_WAIT・DDBLT_COLORFILL 以外のフラグ",
+    "DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ",
     "DDBLTFX を伴う転送",
     "32 ビットの面から 8 ビットの面への転送",
     "空か面の外へ出る転送元の矩形",
@@ -1417,7 +1417,7 @@ unsupported = [
     "DDBLTFX でない大きさ",
     "面の画素に収まらない塗りの色",
 ]
-verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc"]
+verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain"]
 
 [[api]]
 module = "ddraw"
@@ -1593,17 +1593,16 @@ verified = ["ddraw.golden: primary.set_clipper"]
 module = "ddraw"
 name = "IDirectDrawSurface7::SetColorKey"
 args = 3
-contract = "DDCKEY_SRCBLT の一つの色を決めて DD_OK。"
+contract = "転送元の色のキーを決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
 unsupported = [
-    "DDCKEY_SRCBLT 以外の色のキーか、キーを外す呼び出し",
+    "DDCKEY_SRCBLT 以外の色のキー",
     "範囲の色のキーか、色に使わないビットのある色のキー",
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
     "主面の画素への直のアクセス",
 ]
-verified = ["ddraw.golden: color_key"]
-
+verified = ["ddkey.golden: setkey.src, setkey.dest"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::SetPalette"

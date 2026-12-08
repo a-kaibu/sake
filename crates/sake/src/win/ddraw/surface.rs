@@ -227,8 +227,16 @@ pub(super) fn set_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     const API: &str = "IDirectDrawSurface7::SetColorKey";
     let current = surface(win, API, this)?;
     pixels_of(current, API)?;
-    if flags != DDCKEY_SRCBLT || key == 0 {
-        return Err(unsupported(API, "DDCKEY_SRCBLT 以外の色のキーか、キーを外す呼び出し"));
+    // 実機: DDCKEY_DESTBLT は 0x887600dc を返す (ddkey.golden)。キーに NULL はキーを外して DD_OK (ddraw.golden の keynone)。
+    if flags & DDCKEY_DESTBLT != 0 {
+        return Ok(Reply::Return(DDERR_NOBLTHW));
+    }
+    if flags != DDCKEY_SRCBLT {
+        return Err(unsupported(API, "DDCKEY_SRCBLT 以外の色のキー"));
+    }
+    if key == 0 {
+        surface_mut(win, API, this)?.key = None;
+        return Ok(Reply::Return(DD_OK));
     }
     let mask = current.format().mask();
     let ColorKey { low, high } = ColorKey::read(&read_in(win, env, API, key, ColorKey::LEN)?)?;
@@ -381,8 +389,12 @@ fn pair<'a>(win: &'a Windows, api: &'static str, this: u32, source: u32) -> Resu
 /// - 失敗: 変えうる env, win — 引数を読むために借りるか、書く途中で止まる
 pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, source, from, flags, fx]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
-    if flags & !(DDBLT_WAIT | DDBLT_COLORFILL) != 0 {
-        return Err(unsupported(API, "DDBLT_WAIT・DDBLT_COLORFILL 以外のフラグ"));
+    if flags & !(DDBLT_WAIT | DDBLT_COLORFILL | DDBLT_KEYSRC | DDBLT_KEYDEST) != 0 {
+        return Err(unsupported(API, "DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ"));
+    }
+    // 実機: 宛先のキーは SetColorKey が 0x887600dc で拒むので決まらず、転送は DDERR_INVALIDPARAMS (ddkey.golden)。
+    if flags & DDBLT_KEYDEST != 0 {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
     let to = read_rect(win, env, API, dest)?;
     if flags & DDBLT_COLORFILL != 0 {
@@ -417,7 +429,16 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
     {
         return Err(unsupported(API, "整数倍でない拡大か縮小"));
     }
-    let transfer = Transfer { from, to, key: None };
+    // 実機: DDBLT_KEYSRC は転送元の面のキーで透かす。キーを決めていなければ DDERR_INVALIDPARAMS (edge-key-unset)。
+    let key = if flags & DDBLT_KEYSRC != 0 {
+        match origin.key {
+            Some(key) => Some(key),
+            None => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
+        }
+    } else {
+        None
+    };
+    let transfer = Transfer { from, to, key };
     match target.role {
         Role::Primary => to_primary(win, env, this, source, transfer)?,
         Role::PrimaryChain { .. } | Role::Offscreen { .. } => copy(win, env, API, this, source, transfer)?,

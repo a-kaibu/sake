@@ -1,0 +1,17 @@
+ddkey: start
+create=0x00000000
+surfaces=0x00000001
+keysrc.nokey=0x80070057
+setkey.dest=0x887600dc
+setkey.src=0x00000000
+blt.keydest=0x80070057
+blt.keysrc=0x00000000
+p00=0x00222222
+p11=0x00111111
+p32=0x00222222
+blt.plain=0x00000000
+plain00=0x00ff00ff
+release.src=0x00000000
+release.dst=0x00000000
+release.dd=0x00000000
+ddkey: end
