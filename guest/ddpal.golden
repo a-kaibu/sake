@@ -1,0 +1,47 @@
+ddpal: start
+create=0x00000000
+pal1bit=0x00000000
+pal1bit.caps=0x00000100
+pal1bit.all2=0x00000000 first=0x005ac2f7 last=0x0085d055
+pal1bit.over=0x80070057
+pal1bit.late=0x80070057
+pal2bit=0x00000000
+pal2bit.caps=0x00000200
+pal2bit.all4=0x00000000 first=0x003de1ef last=0x001e923f
+pal2bit.over=0x80070057
+pal4bit=0x00000000
+pal4bit.caps=0x00000001
+pal4bit.all16=0x00000000 first=0x00630339 last=0x00a5aa97
+pal4bit.over=0x80070057
+pal8bit=0x00000000
+pal8bit.caps=0x00000004
+pal8bit.edge=0x00000000 first=0x00000000 last=0x00ffffff
+pal8bit.end=0x00000000 first=0x00ffffff last=0x00ffffff
+pal8allow=0x00000000
+pal8allow.caps=0x00000044
+pal8allow.edge=0x00000000 first=0x007bc3ff last=0x003306b2
+pal8alpha=0x00000000
+pal8alpha.caps=0x00000004
+pal4init=0x00000000
+pal4init.caps=0x00000003
+bad.nodepth=0x80070057
+bad.none=0x80070057
+bad.twodepth=0x80070057
+bad.primary=0x80070057
+bad.allow1bit=0x80070057
+bad.8entries8bit=0x80070057
+palset=0x00000000
+palset.caps=0x00000001
+palset.set=0x00000000
+palset.read=0x00000000 first=0x00806cc5 last=0x00e0ed3c
+palset.over=0x80070057
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release.dd=0x00000000
+ddpal: end

@@ -201,8 +201,22 @@ impl Surface {
 pub(crate) struct Palette {
     /// 作った DirectDraw。
     pub(crate) device: u32,
-    /// 256 色の PALETTEENTRY (赤・緑・青・フラグ)。
+    /// 作ったときの DDPCAPS_* (GetCaps はこれを返す)。
+    pub(crate) caps: u32,
+    /// 深さに応じた色数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256) の PALETTEENTRY (赤・緑・青・フラグ)。
     pub(crate) entries: Vec<[u8; 4]>,
+}
+
+impl Palette {
+    /// 深さのフラグに応じた色数。
+    ///
+    /// # 契約
+    /// - 前: `caps` は深さのフラグを 1 つだけ持つ
+    /// - 拒む: 失敗しない
+    /// - 後: 色数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256)
+    pub(crate) const fn colors(caps: u32) -> u32 {
+        if caps & 0x100 != 0 { 2 } else if caps & 0x200 != 0 { 4 } else if caps & 0x1 != 0 { 16 } else { 256 }
+    }
 }
 
 /// クリッパの状態。

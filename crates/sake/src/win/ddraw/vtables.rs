@@ -4,7 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, blt, blt_fast, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
+use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, blt, blt_fast, get_caps, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
 
@@ -142,7 +142,7 @@ pub static IDIRECTDRAWPALETTE: Interface = Interface {
         Slot::Missing("IDirectDrawPalette::QueryInterface"),
         Slot::Api(api!("ddraw", "IDirectDrawPalette::AddRef", add_ref, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawPalette::Release", release, 1)),
-        Slot::Missing("IDirectDrawPalette::GetCaps"),
+        Slot::Api(api!("ddraw", "IDirectDrawPalette::GetCaps", get_caps, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawPalette::GetEntries", get_entries, 5)),
         Slot::Missing("IDirectDrawPalette::Initialize"),
         Slot::Api(api!("ddraw", "IDirectDrawPalette::SetEntries", set_entries, 5)),

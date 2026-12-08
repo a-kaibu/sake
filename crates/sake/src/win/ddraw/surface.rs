@@ -4,7 +4,7 @@
 use super::api::*;
 use super::blit::{self, Format, Plane, Rect, Transfer};
 use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
-use super::{Chain, Clipper, Kind, Locked, Role, Surface};
+use super::{Chain, Clipper, Kind, Locked, Palette, Role, Surface};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::api::{At, unsupported};
@@ -509,30 +509,50 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y,
     Ok(Reply::Return(DD_OK))
 }
 
-/// 色表の範囲 `first..first+count` の、PALETTEENTRY の位置。
+/// 色表の範囲 `first..first+count` の、PALETTEENTRY の位置。色数を超えるなら DDERR_INVALIDPARAMS を返す側に回す (実機の応答)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 0 以外のフラグ、空の範囲、256 色を超える範囲なら `End`
-/// - 後: 色表の `first..first+count` の位置
+/// - 拒む: 0 以外のフラグか、空の範囲なら `End`
+/// - 後: 色数に収まる範囲ならその範囲の位置、超えるなら DDERR_INVALIDPARAMS
 /// - 失敗: 何も変えない
-fn entry_range(api: &'static str, flags: u32, first: u32, count: u32) -> Result<core::ops::Range<usize>, End> {
-    if flags != 0 || count == 0 || first.checked_add(count).is_none_or(|end| end > COLORS) {
-        return Err(unsupported(api, "0 以外のフラグか、空の範囲か、256 色を超える範囲"));
+fn entry_range(api: &'static str, flags: u32, first: u32, count: u32, colors: u32) -> Result<Result<core::ops::Range<usize>, u32>, End> {
+    if flags != 0 || count == 0 {
+        return Err(unsupported(api, "0 以外のフラグか、空の範囲"));
+    }
+    if first.checked_add(count).is_none_or(|end| end > colors) {
+        return Ok(Err(DDERR_INVALIDPARAMS));
     }
     let start = host_len(first);
-    Ok(start..start.checked_add(host_len(count)).ok_or(state("色表の範囲"))?)
+    Ok(Ok(start..start.checked_add(host_len(count)).ok_or(state("色表の範囲"))?))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 色表でないか、書けない出力先なら `End`
+/// - 後: 作ったときの DDPCAPS_* を書いて DD_OK
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawPalette::GetCaps";
+    let caps = palette_mut(win, API, this)?.caps;
+    write_out(win, env, API, out, &caps.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 色表でないか、`entry_range` の拒む範囲か、書けない出力先なら `End`
-/// - 後: 範囲の PALETTEENTRY を書いて DD_OK
+/// - 後: 範囲の PALETTEENTRY を書いて DD_OK。色数を超える範囲なら DDERR_INVALIDPARAMS
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, base, count, entries]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::GetEntries";
-    let range = entry_range(API, flags, base, count)?;
+    let count_colors = Palette::colors(palette_mut(win, API, this)?.caps);
+    let range = match entry_range(API, flags, base, count, count_colors)? {
+        Ok(range) => range,
+        Err(hr) => return Ok(Reply::Return(hr)),
+    };
     let colors = palette_mut(win, API, this)?.entries.get(range).ok_or(state("色表の範囲"))?.concat();
     write_out(win, env, API, entries, &colors)?;
     Ok(Reply::Return(DD_OK))
@@ -546,7 +566,11 @@ pub(super) fn get_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, fl
 /// - 失敗: 変えうる env — 入力を読むために借りる。色表は変えない
 pub(super) fn set_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, start, count, entries]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::SetEntries";
-    let range = entry_range(API, flags, start, count)?;
+    let count_colors = Palette::colors(palette_mut(win, API, this)?.caps);
+    let range = match entry_range(API, flags, start, count, count_colors)? {
+        Ok(range) => range,
+        Err(hr) => return Ok(Reply::Return(hr)),
+    };
     palette_mut(win, API, this)?;
     let bytes = read_in(win, env, API, entries, count.checked_mul(4).ok_or(state("色表の長さ"))?)?;
     let colors = bytes.as_chunks::<4>().0;

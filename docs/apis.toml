@@ -1267,15 +1267,16 @@ verified = ["ddraw.golden: clipper"]
 module = "ddraw"
 name = "IDirectDraw7::CreatePalette"
 args = 5
-contract = "256 色の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。"
+contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
 unsupported = [
-    "DDPCAPS_8BIT と DDPCAPS_ALLOW256 以外の色表か集約 (pUnkOuter)",
+    "知らない色表のフラグ",
+    "集約 (pUnkOuter)",
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["ddraw.golden: palette"]
+verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.twodepth, bad.primary, bad.allow1bit, bad.8entries8bit", "ddpal.golden: pal8bit.edge, pal8allow.edge"]
 
 [[api]]
 module = "ddraw"
@@ -1306,14 +1307,15 @@ verified = ["ddraw.golden: primary.before_level, primary, primary.second, image,
 module = "ddraw"
 name = "IDirectDraw7::SetCooperativeLevel"
 args = 3
-contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。排他レベルは主面の連鎖を作って Flip できる。"
+contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。DDSCL_NORMAL なら hWnd は NULL でよい。排他レベルは主面の連鎖を作って Flip できる。"
 unsupported = [
     "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル",
     "ウィンドウでない hWnd",
+    "排他レベルの NULL の hWnd",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["ddraw.golden: level.normal", "ddflip.golden: coop, coop.exclusive"]
+verified = ["ddraw.golden: level.normal", "ddflip.golden: coop, coop.exclusive", "ddpal.golden: create"]
 
 [[api]]
 module = "ddraw"
@@ -1625,6 +1627,18 @@ verified = ["ddraw.golden: indexed.got.release, palette.release"]
 
 [[api]]
 module = "ddraw"
+name = "IDirectDrawPalette::GetCaps"
+args = 2
+contract = "作ったときの DDPCAPS_* (INITIALIZE と ALPHA は落ちる) を書いて DD_OK。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddpal.golden: pal1bit.caps, pal8alpha.caps, pal4init.caps, pal8allow.caps"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDrawPalette::GetEntries"
 args = 5
 contract = "色 dwBase から dwNumEntries 個の PALETTEENTRY を書いて DD_OK。"
@@ -1632,9 +1646,9 @@ unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
-    "0 以外のフラグか、空の範囲か、256 色を超える範囲",
+    "0 以外のフラグか、空の範囲",
 ]
-verified = ["ddraw.golden: palette.get, palette.read"]
+verified = ["ddraw.golden: palette.get, palette.read", "ddpal.golden: pal1bit.all2, pal1bit.over, pal4bit.over"]
 
 [[api]]
 module = "ddraw"
@@ -1645,9 +1659,9 @@ unsupported = [
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
-    "0 以外のフラグか、空の範囲か、256 色を超える範囲",
+    "0 以外のフラグか、空の範囲",
 ]
-verified = ["ddraw.golden: palette.set"]
+verified = ["ddraw.golden: palette.set", "ddpal.golden: palset.set, palset.over"]
 
 [[api]]
 module = "ddraw"

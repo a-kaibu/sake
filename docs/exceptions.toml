@@ -74,3 +74,13 @@ covered_by = [
     "crates/sake-node/tests/node.rs#the_node_host_matches_windows_with_v8_compiled_blocks",
     "crates/sake-node/tests/node.rs#exiting_during_a_read_on_node_gives_the_same_run",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/ddraw/api.rs"
+reason = "DirectDraw の本体の方法 (作成・協調レベル・面と色表とクリッパを作る入口) を 1 か所に集めている。分けると入口と検査が離れて読めない"
+covered_by = [
+    "crates/sake/tests/ddraw.rs#the_ddraw_scenario_matches_windows",
+    "crates/sake/tests/ddflip.rs#the_ddflip_scenario_matches_windows",
+    "crates/sake/tests/ddpal.rs#the_ddpal_scenario_matches_windows",
+]

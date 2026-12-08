@@ -60,12 +60,17 @@ pub(super) const DDBLT_WAIT: u32 = 0x0100_0000;
 pub(super) const DDBLTFAST_SRCCOLORKEY: u32 = 0x1;
 pub(super) const DDBLTFAST_WAIT: u32 = 0x10;
 pub(super) const DDCKEY_SRCBLT: u32 = 0x8;
+const DDPCAPS_4BIT: u32 = 0x1;
+const DDPCAPS_8BITENTRIES: u32 = 0x2;
 const DDPCAPS_8BIT: u32 = 0x4;
+const DDPCAPS_INITIALIZE: u32 = 0x8;
+const DDPCAPS_PRIMARYSURFACE: u32 = 0x10;
 const DDPCAPS_ALLOW256: u32 = 0x40;
+const DDPCAPS_1BIT: u32 = 0x100;
+const DDPCAPS_2BIT: u32 = 0x200;
+const DDPCAPS_ALPHA: u32 = 0x400;
 
 pub(super) use super::desc::{DESC_LEN, FORMAT_LEN, FX_LEN};
-/// 色表の色の数。
-pub(super) const COLORS: u32 = 256;
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 ///
@@ -367,7 +372,7 @@ fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End>
             }
             orphan(win, api, surface.device)?;
         }
-        Kind::Palette(Palette { device, entries: _ }) | Kind::Clipper(Clipper { device, hwnd: _ }) => orphan(win, api, device)?,
+        Kind::Palette(Palette { device, caps: _, entries: _ }) | Kind::Clipper(Clipper { device, hwnd: _ }) => orphan(win, api, device)?,
     }
     win.com_free(env, this)?;
     Ok(0)
@@ -452,8 +457,12 @@ pub(super) fn set_cooperative_level(win: &mut Windows, _: &mut Env<'_>, _: At, [
         f if f == DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN => true,
         _ => return Err(unsupported(API, "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル")),
     };
-    if win.user.window(hwnd).is_none() {
+    // 実機: DDSCL_NORMAL なら hWnd は NULL でよい (ddpal.golden)。
+    if hwnd != 0 && win.user.window(hwnd).is_none() {
         return Err(unsupported(API, "ウィンドウでない hWnd"));
+    }
+    if hwnd == 0 && exclusive {
+        return Err(unsupported(API, "排他レベルの NULL の hWnd"));
     }
     let device = device_mut(win, API, this)?;
     device.level = Some(Hwnd(hwnd));
@@ -508,20 +517,49 @@ pub(super) fn create_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DirectDraw 本体でない、DDPCAPS_8BIT|DDPCAPS_ALLOW256 以外か集約、読めない色、書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: 256 色を読んだ色表を作って本体の子に数え、その番地を書いて DD_OK
+/// - 拒む: DirectDraw 本体でない、知らないフラグか集約、読めない色、書けない出力先なら `End`。区画が尽きれば `Limit`。
+///   深さが 1 つでない、PRIMARY、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS
+/// - 後: 深さに応じた色数を読んだ色表を作って本体の子に数え、その番地を書いて DD_OK。
+///   8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 色を読むために借りるか、作った後で書けずに止まる
 /// - 順序: 色を読んでから作り、子に数えて番地を書く
 pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, entries, out, outer]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreatePalette";
     device(win, API, this)?;
-    if flags != DDPCAPS_8BIT | DDPCAPS_ALLOW256 || outer != 0 {
-        return Err(unsupported(API, "DDPCAPS_8BIT と DDPCAPS_ALLOW256 以外の色表か集約 (pUnkOuter)"));
+    if outer != 0 {
+        return Err(unsupported(API, "集約 (pUnkOuter)"));
     }
-    let bytes = read_in(win, env, API, entries, COLORS.wrapping_mul(4))?;
-    let entries = bytes.as_chunks::<4>().0.to_vec();
-    let addr = new_object(win, env, &IDIRECTDRAWPALETTE, Kind::Palette(Palette { device: this, entries }))?;
+    const DEPTHS: u32 = DDPCAPS_1BIT | DDPCAPS_2BIT | DDPCAPS_4BIT | DDPCAPS_8BIT;
+    const KNOWN: u32 = DEPTHS | DDPCAPS_8BITENTRIES | DDPCAPS_INITIALIZE | DDPCAPS_PRIMARYSURFACE | DDPCAPS_ALLOW256 | DDPCAPS_ALPHA;
+    if flags & !KNOWN != 0 {
+        return Err(unsupported(API, "知らない色表のフラグ"));
+    }
+    // 実機 (ddpal.golden): 深さは 1 つだけ要る。PRIMARY は常に、ALLOW256 は 8 ビット以外で、
+    // 8BITENTRIES は 8 ビットで DDERR_INVALIDPARAMS。
+    let depths = flags & DEPTHS;
+    let invalid = depths.count_ones() != 1
+        || flags & DDPCAPS_PRIMARYSURFACE != 0
+        || (flags & DDPCAPS_ALLOW256 != 0 && flags & DDPCAPS_8BIT == 0)
+        || (flags & DDPCAPS_8BITENTRIES != 0 && flags & DDPCAPS_8BIT != 0);
+    if invalid {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
+    }
+    let colors = Palette::colors(flags);
+    let bytes = read_in(win, env, API, entries, colors.wrapping_mul(4))?;
+    let mut entries = bytes.as_chunks::<4>().0.to_vec();
+    // 実機: 8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。
+    if flags & DDPCAPS_8BIT != 0 && flags & DDPCAPS_ALLOW256 == 0 {
+        if let Some(first) = entries.first_mut() {
+            *first = [0, 0, 0, first[3]];
+        }
+        if let Some(last) = entries.last_mut() {
+            *last = [0xFF, 0xFF, 0xFF, last[3]];
+        }
+    }
+    // 実機 (ddpal.golden): GetCaps は INITIALIZE と ALPHA を落とす。作るときに落としておく。
+    let caps = flags & !(DDPCAPS_INITIALIZE | DDPCAPS_ALPHA);
+    let addr = new_object(win, env, &IDIRECTDRAWPALETTE, Kind::Palette(Palette { device: this, caps, entries }))?;
     adopt(win, API, this)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
