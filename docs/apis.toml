@@ -1465,15 +1465,13 @@ verified = ["ddflip.golden: next.front, next.back, next2.front, next2.back1, nex
 module = "ddraw"
 name = "IDirectDrawSurface7::GetColorKey"
 args = 3
-contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。"
+contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。それ以外のフラグは DDERR_INVALIDPARAMS、キーを決めていなければ DDERR_NOCOLORKEY (0x887600d7) を返す (実機: ddkey.golden)。"
 unsupported = [
-    "DDCKEY_SRCBLT 以外の色のキー",
-    "色のキーを決めていない面",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["ddraw.golden: color_key.get, color_key.low"]
+verified = ["ddraw.golden: color_key.get, color_key.low", "ddkey.golden: getkey.set, getkey.low, getkey.high, getkey.none, getkey.flags"]
 
 [[api]]
 module = "ddraw"

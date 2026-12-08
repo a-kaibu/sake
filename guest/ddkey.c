@@ -117,6 +117,20 @@ void entry(void) {
     /* 宛先のキーの転送は 0x887600dc。 */
     line("blt.keydest", (DWORD)dst->vtbl->blt(dst, NULL, src, NULL, DDBLT_WAITF | DDBLT_KEYDESTF, NULL));
     /* 転送元のキーで透かす: (0,0) と (3,2) は転送先のまま、他は写る。 */
+    {
+        DDCOLORKEY got;
+        got.low = 0xdeadbeefu;
+        got.high = 0xdeadbeefu;
+        line("getkey.set", (DWORD)src->vtbl->get_color_key(src, DDCKEY_SRCBLTF, &got));
+        put("getkey.low=");
+        put_hex(got.low);
+        put("\r\n");
+        put("getkey.high=");
+        put_hex(got.high);
+        put("\r\n");
+        line("getkey.none", (DWORD)dst->vtbl->get_color_key(dst, DDCKEY_SRCBLTF, &got));
+        line("getkey.flags", (DWORD)src->vtbl->get_color_key(src, 0, &got));
+    }
     line("blt.keysrc", (DWORD)dst->vtbl->blt(dst, NULL, src, NULL, DDBLT_WAITF | DDBLT_KEYSRCF, NULL));
     put("p00=");
     put_hex(pixel(dst, 0, 0));

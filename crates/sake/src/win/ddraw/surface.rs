@@ -255,10 +255,13 @@ pub(super) fn set_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, key]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetColorKey";
+    // 実機: 0 のフラグは DDERR_INVALIDPARAMS、キーを決めていなければ DDERR_NOCOLORKEY を返す (ddkey.golden)。
     if flags != DDCKEY_SRCBLT {
-        return Err(unsupported(API, "DDCKEY_SRCBLT 以外の色のキー"));
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    let value = surface(win, API, this)?.key.ok_or(unsupported(API, "色のキーを決めていない面"))?;
+    let Some(value) = surface(win, API, this)?.key else {
+        return Ok(Reply::Return(DDERR_NOCOLORKEY));
+    };
     write_out(win, env, API, key, &ColorKey { low: value, high: value }.bytes())?;
     Ok(Reply::Return(DD_OK))
 }
