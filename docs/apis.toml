@@ -1394,14 +1394,13 @@ verified = ["ddraw.golden: odd32.release, indexed.release, primary.release, pale
 module = "ddraw"
 name = "IDirectDrawSurface7::Blt"
 args = 6
-contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、転送先の大きさが転送元の整数倍なら各画素を繰り返す。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。 転送先にクリッパを付けていればその矩形の中だけに写し、クリッパにリストを決めていなければ DDERR_NOCLIPLIST (実機: ddclip.golden)。重なる矩形の並びの正規化は測っていない。"
+contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、大きさの違う矩形は拡大か縮小をする: 縮小は整数の商と剰余の誤差拡散 (実機: ddstretch.golden)、整数倍の拡大は画素を繰り返す (実機: ddstretch.golden)。非整数倍の拡大は実機の描画基盤で結果が変わるので、kikizake の計測機 (windows-2025) の規則 ((2x+1)×元 − 1) ÷ (2×先) の切り捨てに従う。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。 転送先にクリッパを付けていればその矩形の中だけに写し、クリッパにリストを決めていなければ DDERR_NOCLIPLIST (実機: ddclip.golden)。重なる矩形の並びの正規化は測っていない。"
 unsupported = [
     "DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ",
     "DDBLTFX を伴う転送",
     "32 ビットの面から 8 ビットの面への転送",
     "空か面の外へ出る転送元の矩形",
     "空か面の外へ出る転送先の矩形",
-    "整数倍でない拡大か縮小",
     "読めない引数",
     "Lock した面への転送か、Lock した面からの転送",
     "種類の違う DirectDraw のオブジェクト",
@@ -1416,7 +1415,7 @@ unsupported = [
     "DDBLTFX でない大きさ",
     "面の画素に収まらない塗りの色",
 ]
-verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag"]
+verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: 全部"]
 
 [[api]]
 module = "ddraw"

@@ -89,6 +89,8 @@ pub const DDKEY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddkey.exe"));
 pub const DDCLIP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddclip.exe"));
 /// DirectDraw の重なり合う転送のゲスト (`guest/ddover.c`)。
 pub const DDOVER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddover.exe"));
+/// DirectDraw の拡大と縮小の写像のゲスト (`guest/ddstretch.c`)。
+pub const DDSTRETCH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddstretch.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -108,6 +110,8 @@ pub const DDKEY_GOLDEN: &[u8] = include_bytes!("../../../guest/ddkey.golden");
 pub const DDCLIP_GOLDEN: &[u8] = include_bytes!("../../../guest/ddclip.golden");
 /// Windows の実機で測った ddover の出力。
 pub const DDOVER_GOLDEN: &[u8] = include_bytes!("../../../guest/ddover.golden");
+/// Windows の実機で測った ddstretch の出力。
+pub const DDSTRETCH_GOLDEN: &[u8] = include_bytes!("../../../guest/ddstretch.golden");
 /// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
 pub const DDDC_EXIT: u32 = 42;
 /// DirectDraw の Lock の矩形の意味論のゲストの終了コード。
@@ -118,6 +122,8 @@ pub const DDKEY_EXIT: u32 = 42;
 pub const DDCLIP_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。
 pub const DDOVER_EXIT: u32 = 42;
+/// DirectDraw の拡大と縮小の写像のゲストの終了コード。
+pub const DDSTRETCH_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;

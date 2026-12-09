@@ -11,6 +11,14 @@
 # (消し忘れも exceptions-ledger が拒む)。
 
 [[exception]]
+rule = "file-size"
+location = "crates/sake-testkit/src/lib.rs"
+reason = "ゲストの実行ファイルと golden と終了コードの定数を 1 か所に集めている。分けるとゲストごとの対応が離れて読めない"
+covered_by = [
+    "crates/sake/tests/ddstretch.rs#the_ddstretch_scenario_matches_windows",
+]
+
+[[exception]]
 rule = "required-lints"
 location = "crates/sake-cpu/Cargo.toml"
 omits = ["arithmetic_side_effects"]

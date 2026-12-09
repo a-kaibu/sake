@@ -10,7 +10,7 @@ mod ddraw {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
-    use sake::win::ddraw::blit::{Format, Plane, Rect, Transfer, copy, fill, has_high_bits, ratio};
+    use sake::win::ddraw::blit::{Format, Plane, Rect, Transfer, copy, fill, has_high_bits, scale_index};
     use sake_testkit::{DDRAW, DDRAW_EXIT, DDRAW_GOLDEN};
 
     #[test]
@@ -102,7 +102,9 @@ mod ddraw {
             let before: Vec<u8> = (0..dst_plane.bytes()).map(|at| seed.rotate_left(at).to_le_bytes()[0] ^ at.to_le_bytes()[0]).collect();
             let (left, top) = (u32::try_from(from.left).unwrap(), u32::try_from(from.top).unwrap());
             let key = keyed.then(|| src_plane.get(&source, left, top).unwrap());
-            prop_assert_eq!(ratio(fw, tw), Some(rx));
+            for x in 0..tw {
+                prop_assert_eq!(scale_index(fw, tw, x), x.checked_div(rx));
+            }
             let mut after = before.clone();
             copy(&mut after, dst_plane, &source, src_plane, Transfer { from, to, key }, None).unwrap();
             for y in 0..dst_plane.height() {
@@ -212,7 +214,7 @@ mod ddraw {
             prop_assert!(has_high_bits(&bytes, plane, negative));
         }
 
-        /// 整数倍でない大きさ、形式の違う面、面の外の矩形は転送しない。
+        /// 形式の違う面、面の外の矩形は転送しない。大きさの 0 は写像を決めない。
         #[test]
         fn transfers_refuse_what_they_cannot_do(w in 2u32..10, h in 1u32..6) {
             let a = Plane::surface(w, h, Format::Rgb32).unwrap();
@@ -221,14 +223,13 @@ mod ddraw {
             let src = vec![0u8; usize::try_from(a.bytes()).unwrap()];
             let mut dst = vec![0u8; usize::try_from(b.bytes()).unwrap()];
             let from = a.bounds();
-            let uneven = Transfer { from, to: Rect::at(0, 0, w.wrapping_add(1), h).unwrap(), key: None };
-            prop_assert!(copy(&mut dst, b, &src, a, uneven, None).is_none());
             let outside = Transfer { from, to: Rect::at(w.wrapping_add(2), 0, w, h).unwrap(), key: None };
             prop_assert!(copy(&mut dst, b, &src, a, outside, None).is_none());
             let mut small = vec![0u8; usize::try_from(c.bytes()).unwrap()];
             let crossed = Transfer { from, to: c.bounds(), key: None };
             prop_assert!(copy(&mut small, c, &src, a, crossed, None).is_none());
-            prop_assert!(ratio(w, w.wrapping_mul(2).wrapping_add(1)).is_none());
+            prop_assert!(scale_index(0, w, 0).is_none());
+            prop_assert!(scale_index(w, 0, 0).is_none());
         }
     }
 }

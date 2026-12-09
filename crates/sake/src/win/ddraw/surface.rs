@@ -388,8 +388,8 @@ fn pair<'a>(win: &'a Windows, api: &'static str, this: u32, source: u32) -> Resu
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: WAIT・COLORFILL 以外のフラグ、DDBLTFX を伴う転送、Lock した面、32 ビットから 8 ビット、空か面の外の矩形、整数倍でない拡大か縮小、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL。塗りつぶしは `color_fill` に従う
-/// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を整数倍で写して DD_OK
+/// - 拒む: WAIT・COLORFILL 以外のフラグ、DDBLTFX を伴う転送、Lock した面、32 ビットから 8 ビット、空か面の外の矩形、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL。塗りつぶしは `color_fill` に従う
+/// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を `scale_index` の規則で写して DD_OK
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 引数を読むために借りるか、書く途中で止まる
 pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, source, from, flags, fx]: [u32; 6]) -> Result<Reply, End> {
@@ -427,12 +427,6 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
     let to = to.unwrap_or(target.plane.bounds());
     if !target.plane.contains(to) {
         return Err(unsupported(API, "空か面の外へ出る転送先の矩形"));
-    }
-    if [(from.width(), to.width()), (from.height(), to.height())]
-        .into_iter()
-        .any(|(from, to)| from.zip(to).and_then(|(from, to)| blit::ratio(from, to)).is_none())
-    {
-        return Err(unsupported(API, "整数倍でない拡大か縮小"));
     }
     // 実機: DDBLT_KEYSRC は転送元の面のキーで透かす。キーを決めていなければ DDERR_INVALIDPARAMS (edge-key-unset)。
     let key = if flags & DDBLT_KEYSRC != 0 {

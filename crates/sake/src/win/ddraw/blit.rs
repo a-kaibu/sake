@@ -1,4 +1,4 @@
-//! DirectDraw の面の画素の規則: 行の幅、矩形の検査、塗りつぶし、転送 (整数倍の拡大と転送元の
+//! DirectDraw の面の画素の規則: 行の幅、矩形の検査、塗りつぶし、転送 (拡大と縮小、転送元の
 //! 色のキー)。
 //!
 //! ここはゲストのメモリに触れない。呼び出し側が面のメモリから行の帯を読み、ここで画素を書き換え、
@@ -353,18 +353,35 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
     Some(())
 }
 
-/// 転送の倍率。転送先の大きさが転送元の大きさの整数倍のときだけ決まる (等倍は 1)。
+/// 拡大か縮小の写像。転送先の番号 `i` の画素が、転送元のどの画素から来るか。
+///
+/// 実機の規則 (kikizake dd8 の 150 件あまりの測定で確認):
+/// - 等倍は同じ番号。
+/// - 拡大 (転送先が大きい) は ((2i+1)×元 − 1) ÷ (2×先) の切り捨て。
+/// - 縮小は整数の商と剰余に分けた誤差拡散。商を step・剰余を rem として、
+///   step÷2 の切り捨て + i×step + (先÷2 の切り捨て + i×rem) ÷ 先 の切り捨て。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: どちらかが 0 か、転送先が転送元の整数倍でなければ `None` @test(transfers_refuse_what_they_cannot_do)
-/// - 後: 転送先を転送元で割った数 @test(transfers_repeat_pixels)
+/// - 拒む: どちらかが 0 なら `None` @test(transfers_refuse_what_they_cannot_do)
+/// - 後: 転送元の画素の番号 (転送元の大きさより小さい) @test(transfers_repeat_pixels)
 #[must_use]
-pub fn ratio(from: u32, to: u32) -> Option<u32> {
-    if from == 0 || to == 0 || !to.is_multiple_of(from) {
+pub fn scale_index(from: u32, to: u32, i: u32) -> Option<u32> {
+    if from == 0 || to == 0 {
         return None;
     }
-    to.checked_div(from)
+    let (from, to, i) = (u64::from(from), u64::from(to), u64::from(i));
+    let index = if to > from {
+        // 拡大: 転送先の画素の中心に写る転送元の画素。ちょうど整数に載るときは一つ手前 (実機: dd8 の stretchx)。
+        let twice = i.checked_mul(2)?.checked_add(1)?.checked_mul(from)?.checked_sub(1)?;
+        twice.checked_div(to.checked_mul(2)?)?
+    } else {
+        // 縮小 (等倍を含む): 整数の商 step と剰余 rem の誤差拡散。誤差は 先÷2 の切り捨てから始まる (実機: dd8 の stretchx)。
+        let (step, rem) = (from.checked_div(to)?, from.checked_rem(to)?);
+        let crossed = (to.checked_div(2)?).checked_add(i.checked_mul(rem)?)?.checked_div(to)?;
+        (step.checked_div(2)?).checked_add(i.checked_mul(step)?)?.checked_add(crossed)?
+    };
+    u32::try_from(index).ok().filter(|&index| u64::from(index) < from)
 }
 
 /// 一つの転送。
@@ -378,28 +395,27 @@ pub struct Transfer {
     pub key: Option<u32>,
 }
 
-/// 転送元の矩形を転送先の矩形へ写す。転送先の大きさが転送元の整数倍なら、各画素を縦横に
-/// 倍率の数だけ繰り返す (実機: 16×12 を 32×24 へ)。形式の違う面、面の外の矩形、整数倍でない
-/// 大きさは `None`。
+/// 転送元の矩形を転送先の矩形へ写す。大きさが違えば `scale_index` の規則で拡大か縮小をする
+/// (実機: kikizake dd8)。形式の違う面、面の外の矩形は `None`。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 形式が違う、矩形が面の外、大きさが整数倍でなければ何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(transfers_refuse_what_they_cannot_do)
-/// - 後: 転送先の各画素を、転送元の (左上 + 差 ÷ 倍率) の画素にする。色のキーと同じ画素と矩形の外は変えない @test(transfers_repeat_pixels)
+/// - 拒む: 形式が違う、矩形が面の外なら何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(transfers_refuse_what_they_cannot_do)
+/// - 後: 転送先の各画素を、転送元の (左上 + `scale_index` の番号) の画素にする。色のキーと同じ画素と矩形の外は変えない @test(transfers_repeat_pixels)
 /// - 変える: dst
 pub fn copy(dst: &mut [u8], dst_plane: Plane, src: &[u8], src_plane: Plane, transfer: Transfer, clip: Option<&[Rect]>) -> Option<()> {
     let Transfer { from, to, key } = transfer;
     if dst_plane.format != src_plane.format || !dst_plane.contains(to) || !src_plane.contains(from) {
         return None;
     }
-    let rx = ratio(from.width()?, to.width()?)?;
-    let ry = ratio(from.height()?, to.height()?)?;
     let (left, top) = (u32::try_from(to.left).ok()?, u32::try_from(to.top).ok()?);
     let (src_left, src_top) = (u32::try_from(from.left).ok()?, u32::try_from(from.top).ok()?);
+    let (sw, sh) = (from.width()?, from.height()?);
+    let (dw, dh) = (to.width()?, to.height()?);
     for y in top..u32::try_from(to.bottom).ok()? {
-        let sy = src_top.checked_add(y.checked_sub(top)?.checked_div(ry)?)?;
+        let sy = src_top.checked_add(scale_index(sh, dh, y.checked_sub(top)?)?)?;
         for x in left..u32::try_from(to.right).ok()? {
-            let sx = src_left.checked_add(x.checked_sub(left)?.checked_div(rx)?)?;
+            let sx = src_left.checked_add(scale_index(sw, dw, x.checked_sub(left)?)?)?;
             let value = src_plane.get(src, sx, sy)?;
             // クリップの矩形があるとき、どれかに入る画素だけを写す (実機: ddclip)。
             let inside = match clip {
