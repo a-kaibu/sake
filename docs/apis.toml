@@ -952,6 +952,19 @@ verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right,
 
 [[api]]
 module = "gdi32"
+name = "GdiAlphaBlend"
+args = 11
+contract = "転送元の画素をアルファで転送先へ混ぜて TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE。フラグ無し (定数だけ) は 4 つの道のどれも (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は転送元をまず定数で (x*c + 127) / 255 に縮めてから、道ごとに (sp + (d*(255-sa) + 127) / 255) % 256 (はみ出ると回り込む)。縮めたアルファが 0 の画素は転送先のまま。大きさが違うときは整数の最近傍で写す。"
+unsupported = [
+    "ビットマップでない面",
+    "DIB でないビットマップ",
+    "32 ビットでない面",
+    "DC でないハンドル",
+]
+verified = ["gdiblend.golden: blend.perpixel, blend.both, repro, zero.width, neg.width, shrink, beyond, enlarge"]
+
+[[api]]
+module = "gdi32"
 name = "SetPixel"
 args = 4
 contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。装置のビットマップは、32 ビットなら COLORREF・PALETTERGB はそのまま、PALETTEINDEX は標準のパレットの色。白黒なら灰色の明るさ 0x80 以上を白、他を黒にする。最後のエラーは変えない。"

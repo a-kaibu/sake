@@ -153,29 +153,29 @@ fn area(api: &'static str, dc: &Dc, x: u32, y: u32, width: u32, height: u32) -> 
 
 /// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
 /// 網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる)。
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Pattern {
     Solid(u32),
     Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
     /// ビットマップの模様 (8x8 の生の値・ブラシの原点)。
-    Dib { cells: [u32; 64], origin: [i32; 2] },
+    Dib { cells: Box<[u32; 64]>, origin: [i32; 2] },
 }
 
 impl Pattern {
     /// # 契約
     /// - 前: なし
     /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値
-    fn at(self, x: u32, y: u32) -> u32 {
+    fn at(&self, x: u32, y: u32) -> u32 {
         match self {
-            Pattern::Solid(value) => value,
-            Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { even } else { odd },
+            Pattern::Solid(value) => *value,
+            Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { *even } else { *odd },
             Pattern::Hatch { fore, back, style, origin } => {
                 // 実機 (guest/gdihatch.golden): 横は y≡3、縦は x≡4、ななめは x%8=y%8 と x%8+y%8=7。原点の分だけ引く。
                 let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
                 let y = y.wrapping_sub(origin[1].cast_unsigned()) % 8;
-                let line = match style {
+                let line = match *style {
                     0 => y == 3,
                     1 => x == 4,
                     2 => x == y,
@@ -183,7 +183,7 @@ impl Pattern {
                     4 => x == 4 || y == 3,
                     _ => x == y || x.wrapping_add(y) == 7,
                 };
-                if line { fore } else { back }
+                if line { *fore } else { *back }
             }
             Pattern::Dib { cells, origin } => {
                 // 実機 (guest/gdipat.golden): 見た目の 8x8 の並びで、原点の分だけ引く。
@@ -226,7 +226,7 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
             for (cell, color) in cells.iter_mut().zip(pattern.iter()) {
                 *cell = color_of(*color)?;
             }
-            Ok(Pattern::Dib { cells, origin: attributes.brush_origin })
+            Ok(Pattern::Dib { cells: Box::new(cells), origin: attributes.brush_origin })
         }
     }
 }
