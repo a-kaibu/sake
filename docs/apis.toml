@@ -1694,8 +1694,8 @@ verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 module = "gdi32"
 name = "GetTextExtentPoint32A"
 args = 4
-contract = "文字列の幅 (ASCII の幅の表の和) と高さ (空でなければ 18、空なら 0) を SIZE に書く。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "ASCII の外の文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
+contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null"]
 
 [[api]]

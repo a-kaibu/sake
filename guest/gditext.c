@@ -100,6 +100,55 @@ int WINAPI entry(void) {
         }
         put("\r\n");
     }
+    /* cp932 の文字の幅: 2 バイト文字が一律か、半角カナはいくつか */
+    {
+        static const unsigned char samples[][2] = {
+            {0x82, 0xA0}, /* あ */
+            {0x88, 0xEA}, /* 亜 */
+            {0x83, 0x60}, /* fullwidth Ａ */
+            {0x81, 0x40}, /* fullwidth space */
+            {0xE5, 0xEB}, /* 麒 */
+            {0x98, 0x40}, /* 変わった lead */
+        };
+        static const unsigned char half[] = {0xB1, 0xA6, 0xB6, 0x8E, 0xFF};
+        DWORD sz[2];
+        int i;
+        char one82[2];
+        char a82a0[4];
+        one82[0] = (char)0x82;
+        one82[1] = 0;
+        a82a0[0] = 'A';
+        a82a0[1] = (char)0x82;
+        a82a0[2] = (char)0xA0;
+        a82a0[3] = 0;
+        put("mbw");
+        for (i = 0; i < 6; i++) {
+            GetTextExtentPoint32A(dc, (const char *)samples[i], 2, sz);
+            put_hex(sz[0]);
+        }
+        for (i = 0; i < 5; i++) {
+            char one[2];
+            one[0] = (char)half[i];
+            one[1] = 0;
+            GetTextExtentPoint32A(dc, one, 1, sz);
+            put_hex(sz[0]);
+        }
+        /* lead byte 単独と、ASCII+2バイトの合成で足し算になるか */
+        GetTextExtentPoint32A(dc, one82, 1, sz);
+        put_hex(sz[0]);
+        GetTextExtentPoint32A(dc, a82a0, 3, sz);
+        put_hex(sz[0]);
+        /* 0x80 から 0xFF までの単バイトの幅を全部測る */
+        put("hi");
+        for (i = 0x80; i < 0x100; i++) {
+            char one[2];
+            one[0] = (char)i;
+            one[1] = 0;
+            GetTextExtentPoint32A(dc, one, 1, sz);
+            put_hex(sz[0]);
+        }
+        put("\r\n");
+    }
     line("ext.null", (DWORD)GetTextExtentPoint32A(NULL, "A", 1, ent));
 
     /* SetPaletteEntries / GetCurrentObject */

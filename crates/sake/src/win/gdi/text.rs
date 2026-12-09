@@ -1,8 +1,9 @@
 //! テキストの計測: GetTextMetricsA と GetTextExtentPoint32A (guest/gditext.golden)。
 //!
 //! グリフは描けないが、既定のフォント (SYSTEM_FONT) の大きさと文字の幅は実機で測った。
-//! 幅は ASCII の表示可能な 95 文字を1文字ずつ測った表で、文字列の幅は幅の和、高さは
-//! 空でなければ tmHeight の 18 (空なら 0)。ASCII の外の文字と既定でないフォントは測っていないので拒む。
+//! 幅は文字ごとの和で、ASCII は 1 文字ずつ測った表、cp932 の 2 バイト文字 (lead byte に続く対) は
+//! 一律 16、0x80-0xFF の単バイト (半角カナなど) も 1 バイトずつ測った表。高さは空でなければ
+//! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
 use super::api::{dc_of, read_guest, write_guest};
 use super::Hgdi;
@@ -23,6 +24,21 @@ const SYSTEM_FONT: u32 = 13;
 const METRICS: [u32; 8] = [18, 16, 2, 0, 2, 8, 16, 400];
 /// 空でない文字列の高さ。
 const HEIGHT: u32 = 18;
+/// cp932 の lead byte の始まりと終わり 2 つ (0x81-0x9F と 0xE0-0xFC)。
+const LEAD: [(u8, u8); 2] = [(0x81, 0x9F), (0xE0, 0xFC)];
+/// 2 バイト文字の幅 (あ・亜・全角の Ａ・全角スペースなど測った全てで 16)。
+const DOUBLE: u32 = 16;
+/// 0x80 から 0xFF までの単バイトの幅 (ゲストが1バイトずつ測った。lead byte の単独は 16、半角カナは比例)。
+const HI_WIDTHS: [u32; 128] = [
+    5, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
+    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
+    8, 8, 7, 7, 6, 8, 9, 7, 7, 7, 7, 7, 8, 9, 7, 7,
+    7, 10, 8, 9, 10, 9, 10, 8, 9, 10, 9, 9, 9, 8, 9, 9,
+    9, 8, 9, 8, 7, 9, 9, 9, 10, 9, 10, 10, 8, 9, 10, 8,
+    7, 10, 8, 9, 9, 11, 9, 9, 9, 11, 9, 9, 9, 9, 6, 5,
+    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
+    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 8, 8, 8,
+];
 /// ASCII の 32 から 126 までの幅 (ゲストが1文字ずつ測った)。
 const WIDTHS: [u32; 95] = [
     6, 7, 8, 8, 8, 13, 9, 5, 6, 6, 11, 11, 5, 11, 5, 5,
@@ -75,8 +91,8 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、ASCII の外の文字、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字 (0x00-0x1F・0x7F)、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, text, len, out]: [u32; 4]) -> Result<Reply, End> {
@@ -92,12 +108,20 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     let mut width = 0u32;
     if len > 0 {
         let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
-        for byte in bytes.iter().take(len) {
-            let index = byte.wrapping_sub(32);
-            if *byte < 32 || usize::from(index) >= WIDTHS.len() {
-                return Err(unsupported(API, "ASCII の外の文字"));
+        let mut at = 0usize;
+        while at < len {
+            let byte = bytes.get(at).copied().unwrap_or_default();
+            if LEAD.iter().any(|&(lo, hi)| byte >= lo && byte <= hi) && at < len.saturating_sub(1) {
+                width = width.wrapping_add(DOUBLE);
+                at = at.saturating_add(2);
+                continue;
             }
-            width = width.wrapping_add(WIDTHS.get(usize::from(index)).copied().unwrap_or_default());
+            width = width.wrapping_add(match byte {
+                32..=126 => WIDTHS.get(usize::from(byte.wrapping_sub(32))).copied().unwrap_or_default(),
+                0x80..=0xFF => HI_WIDTHS.get(usize::from(byte.wrapping_sub(0x80))).copied().unwrap_or_default(),
+                _ => return Err(unsupported(API, "制御文字")),
+            });
+            at = at.saturating_add(1);
         }
     }
     let height = if len == 0 { 0 } else { HEIGHT };
