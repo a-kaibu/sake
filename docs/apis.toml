@@ -868,6 +868,16 @@ verified = ["gdi.golden: patcopy.inside, dib16.brush, dib8.patcopy.rows"]
 
 [[api]]
 module = "gdi32"
+name = "CreateHatchBrush"
+args = 2
+contract = "網かけのブラシを作る。形は 0 から 5 (横・縦・ななめ 2 種・十字・ななめの十字)。負の形は失敗で NULL、6 も作れる。塗るときの模様は 8 画素ごとの並びで、横は y÷8 の余り 3、縦は x÷8 の余り 4、ななめは x÷8 の余りと y÷8 の余りが等しいか和が 7 の画素が前景 (ブラシの色)、他は DC の背景の色。ブラシの原点の分だけずれる。TRANSPARENT の背景でも PatBlt は背景を塗る。"
+unsupported = [
+    "PALETTEINDEX・PALETTERGB の色",
+]
+verified = ["gdihatch.golden: hatch, style6, stylem1, logbrush"]
+
+[[api]]
+module = "gdi32"
 name = "GetStockObject"
 args = 1
 contract = "番号 0 から 21 (9 を除く) の標準のオブジェクトのハンドルを返す: ブラシ 0-5 と DC_BRUSH 18 (白)、ペン 6-8 と DC_PEN 19 (黒)、フォント 10-14・16・17、DEFAULT_PALETTE 15、既定の色空間 20、DEFAULT_BITMAP 21。中身は guest/stock.golden から build.rs が作る (フォントは 1252 の画面の値)。DC_BRUSH と DC_PEN は DC の色を使うブラシとペンで、SetDCBrushColor・SetDCPenColor を扱わないので既定の白と黒。番号 -1・9・0x7FFFFFFF は NULL。最後のエラーは変えない。"
@@ -889,6 +899,8 @@ unsupported = [
     "負の幅か高さ",
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
+    "白黒のビットマップへの網かけのブラシ",
+    "PALETTEINDEX・PALETTERGB の背景の色",
     "白黒のビットマップへの灰色でないブラシ",
     "白黒のビットマップへの測っていない灰色のブラシ",
 ]
@@ -909,6 +921,8 @@ unsupported = [
     "色表の外の番号の画素",
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
+    "白黒のビットマップへの網かけのブラシ",
+    "PALETTEINDEX・PALETTERGB の背景の色",
     "白黒のビットマップへの灰色でないブラシ",
     "白黒のビットマップへの測っていない灰色のブラシ",
     "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)",
@@ -1038,6 +1052,8 @@ unsupported = [
     "読めない RECT",
     "左と右か上と下が逆の矩形",
     "中空のブラシで塗る ROP",
+    "白黒のビットマップへの網かけのブラシ",
+    "PALETTEINDEX・PALETTERGB の背景の色",
     "色表が空の DIB",
 ]
 verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept"]

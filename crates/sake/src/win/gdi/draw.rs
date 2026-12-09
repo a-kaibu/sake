@@ -6,6 +6,7 @@
 
 use super::api::{dc_of, read_guest, write_guest};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
+use super::Attributes;
 use super::{Bitmap, Brush, Dc, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
@@ -150,11 +151,14 @@ fn area(api: &'static str, dc: &Dc, x: u32, y: u32, width: u32, height: u32) -> 
     Ok(Area::at(left, top, i64::from(width), i64::from(height)))
 }
 
-/// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値)。
+/// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
+/// 網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる)。
 #[derive(Clone, Copy)]
 enum Pattern {
     Solid(u32),
     Checker([u32; 2]),
+    /// 前景・背景・形 (0..=5)・ブラシの原点。
+    Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
 }
 
 impl Pattern {
@@ -165,6 +169,20 @@ impl Pattern {
         match self {
             Pattern::Solid(value) => value,
             Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { even } else { odd },
+            Pattern::Hatch { fore, back, style, origin } => {
+                // 実機 (guest/gdihatch.golden): 横は y≡3、縦は x≡4、ななめは x%8=y%8 と x%8+y%8=7。原点の分だけ引く。
+                let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
+                let y = y.wrapping_sub(origin[1].cast_unsigned()) % 8;
+                let line = match style {
+                    0 => y == 3,
+                    1 => x == 4,
+                    2 => x == y,
+                    3 => x.wrapping_add(y) == 7,
+                    4 => x == 4 || y == 3,
+                    _ => x == y || x.wrapping_add(y) == 7,
+                };
+                if line { fore } else { back }
+            }
         }
     }
 }
@@ -176,16 +194,23 @@ impl Pattern {
 /// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB、`device::mono_brush` の拒む色なら `End`
 /// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号) の一色。白黒の装置のビットマップは `device::mono_brush` の網かけ
 /// - 失敗: 何も変えない
-fn pattern(api: &'static str, brush: Brush, pixels: &Pixels) -> Result<Pattern, End> {
+fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Pattern, End> {
     let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
+    let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"));
     match brush {
         Brush::Solid(color) if mono => {
             let [even, odd] = device::mono_brush(api, color)?;
             Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
         }
-        Brush::Solid(color) => Ok(Pattern::Solid(to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?)),
+        Brush::Solid(color) => Ok(Pattern::Solid(color_of(color)?)),
         Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
+        Brush::Hatch(..) if mono => Err(unsupported(api, "白黒のビットマップへの網かけのブラシ")),
+        Brush::Hatch(color, style) => {
+            // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
+            let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
+            Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
+        }
     }
 }
 
@@ -324,7 +349,7 @@ fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target
     if clipped.is_empty() {
         return Ok(());
     }
-    let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels)? } else { Pattern::Solid(0) };
+    let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
     for part in clipped.areas() {
         paint(win, env, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
     }
@@ -402,7 +427,7 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
         return Err(unsupported(API, "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"));
     }
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
-    let pat = if uses_pattern(code) { pattern(API, brush, &target.pixels)? } else { Pattern::Solid(0) };
+    let pat = if uses_pattern(code) { pattern(API, brush, &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
     blit(win, env, API, &target, area, (&source.pixels, (sx.saturating_sub(area.left), sy.saturating_sub(area.top))), (code, &pat))?;
     Ok(Reply::Return(TRUE))
 }

@@ -13,13 +13,14 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 18] = [
     api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
     api!("gdi32", "DeleteDC", delete_dc, 1),
     api!("gdi32", "CreateDIBSection", create_dib_section, 6),
     api!("gdi32", "SelectObject", select_object, 2),
     api!("gdi32", "DeleteObject", delete_object, 1),
     api!("gdi32", "CreateSolidBrush", create_solid_brush, 1),
+    api!("gdi32", "CreateHatchBrush", create_hatch_brush, 2),
     api!("gdi32", "PatBlt", pat_blt, 6),
     api!("gdi32", "BitBlt", bit_blt, 9),
     api!("gdi32", "SetPixel", set_pixel, 4),
@@ -389,6 +390,22 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
 /// - 失敗: 何も変えない
 fn create_solid_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [color]: [u32; 1]) -> Result<Reply, End> {
     solid_brush(win, "CreateSolidBrush", color)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 網かけのブラシを作りハンドルを返す。負の形は NULL、6 も作れる (guest/gdihatch.golden)
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+fn create_hatch_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [style, color]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "CreateHatchBrush";
+    if style.cast_signed() < 0 {
+        return Ok(Reply::Return(0));
+    }
+    let color = Rgb::from_colorref(color).ok_or(unsupported(API, "PALETTEINDEX・PALETTERGB の色"))?;
+    let handle = win.gdi.insert(Object::Brush(Brush::Hatch(color, style))).ok_or(End::Limit(Resource::Objects))?;
+    Ok(Reply::Return(handle.0))
 }
 
 /// COLORREF の色の単色のブラシを作る。

@@ -59,6 +59,8 @@ pub enum Brush {
     Solid(Rgb),
     /// 何も塗らない (NULL_BRUSH)。
     Hollow,
+    /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
+    Hatch(Rgb, u32),
 }
 
 /// DIB セクション。

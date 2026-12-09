@@ -91,6 +91,8 @@ pub const DDCLIP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddclip.exe")
 pub const DDOVER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddover.exe"));
 /// DirectDraw の拡大と縮小の写像のゲスト (`guest/ddstretch.c`)。
 pub const DDSTRETCH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddstretch.exe"));
+/// GDI の網かけのブラシのゲスト (`guest/gdihatch.c`)。
+pub const GDIHATCH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdihatch.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -112,6 +114,8 @@ pub const DDCLIP_GOLDEN: &[u8] = include_bytes!("../../../guest/ddclip.golden");
 pub const DDOVER_GOLDEN: &[u8] = include_bytes!("../../../guest/ddover.golden");
 /// Windows の実機で測った ddstretch の出力。
 pub const DDSTRETCH_GOLDEN: &[u8] = include_bytes!("../../../guest/ddstretch.golden");
+/// Windows の実機で測った gdihatch の出力。
+pub const GDIHATCH_GOLDEN: &[u8] = include_bytes!("../../../guest/gdihatch.golden");
 /// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
 pub const DDDC_EXIT: u32 = 42;
 /// DirectDraw の Lock の矩形の意味論のゲストの終了コード。
@@ -124,6 +128,8 @@ pub const DDCLIP_EXIT: u32 = 42;
 pub const DDOVER_EXIT: u32 = 42;
 /// DirectDraw の拡大と縮小の写像のゲストの終了コード。
 pub const DDSTRETCH_EXIT: u32 = 42;
+/// GDI の網かけのブラシのゲストの終了コード。
+pub const GDIHATCH_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;
