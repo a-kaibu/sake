@@ -54,3 +54,4 @@ GdiTransparentBlt@44
     SetBitmapBits@12
     GetBitmapBits@12
     PlgBlt@40
+    GdiGradientFill@24

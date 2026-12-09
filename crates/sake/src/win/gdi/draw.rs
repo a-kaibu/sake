@@ -680,6 +680,105 @@ pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 1
     Ok(Reply::Return(TRUE))
 }
 
+/// GDI の GradientFill (msimg32 のものが呼ぶ gdi32 のもの): 矩形のグラデーション。
+///
+/// 実機で測った規則 (guest/gdigrad.golden):
+/// - 矩形は頂点の番号の組で、頂点の座標が矩形を決める。縦 (RECT_V) なら色は y だけで変わる。
+/// - 16 ビットの道は切り捨てで補間し (c0 + (c1-c0)×位置÷幅の床)、8 ビットはその上位のバイト。
+/// - 矩形は左上を含み右下を含まない。DC が NULL・番号が範囲の外・要素が NULL なら FALSE。
+///
+/// # 契約
+/// - 前: `vertices` に TRIVERTEX の並び、`elements` に GRADIENT_RECT の並びがゲストのメモリにある
+/// - 拒む: DC でないハンドル、読めない頂点か要素、三角形の要素、32 ビットでない面なら `End`
+/// - 後: 測った規則で塗って TRUE。DC が NULL・番号が範囲の外・要素か頂点が NULL なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "GdiGradientFill";
+    let [dc, vertices, nvertices, elements, nelements, mode] = args;
+    if dc == 0 || vertices == 0 || elements == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    if mode > 1 {
+        return Err(unsupported(API, "三角形の要素"));
+    }
+    // 頂点を全部読む: 1 つは 16 バイト (x, y, 赤・緑・青・アルファの 16 ビット)。
+    let count = usize::try_from(nvertices).map_err(|_| state("頂点の数"))?;
+    let mut verts = Vec::new();
+    for i in 0..count {
+        let addr = vertices.checked_add(u32::try_from(i).ok().and_then(|i| i.checked_mul(16)).ok_or(state("頂点の場所"))?).ok_or(state("頂点の場所"))?;
+        let bytes = read_guest(win, env, addr, 16)?.ok_or(unsupported(API, "読めない頂点"))?;
+        let word = |at: usize| -> Result<u32, End> {
+            let pair: [u8; 2] = bytes.get(at..at.checked_add(2).ok_or(state("頂点の並び"))?).and_then(|b| b.try_into().ok()).ok_or(state("頂点の並び"))?;
+            Ok(u32::from(u16::from_le_bytes(pair)))
+        };
+        let dword = |at: usize| -> Result<i64, End> {
+            let quad: [u8; 4] = bytes.get(at..at.checked_add(4).ok_or(state("頂点の並び"))?).and_then(|b| b.try_into().ok()).ok_or(state("頂点の並び"))?;
+            Ok(i64::from(i32::from_le_bytes(quad)))
+        };
+        verts.push((dword(0)?, dword(4)?, word(8)?, word(10)?, word(12)?, word(14)?));
+    }
+    let target = target(win, API, dc)?;
+    if !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
+        return Err(unsupported(API, "32 ビットでない面"));
+    }
+    // 矩形の要素ごとに塗る。
+    for i in 0..nelements {
+        let addr = elements.checked_add(i.checked_mul(8).ok_or(state("要素の場所"))?).ok_or(state("要素の場所"))?;
+        let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(API, "読めない要素"))?;
+        let pair: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
+        let upper = u32::from_le_bytes(pair);
+        let pair: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
+        let lower = u32::from_le_bytes(pair);
+        // 実機の検査は番号が頂点の数を「超える」ときだけ拒む (ちょうどの数は通る — gdigrad.golden の one.vertex)。
+        if upper > nvertices || lower > nvertices {
+            return Ok(Reply::Return(FALSE));
+        }
+        let last = count.saturating_sub(1);
+        let vertex = |index: u32| -> (i64, i64, u32, u32, u32, u32) {
+            usize::try_from(index).ok().map(|i| i.min(last)).and_then(|i| verts.get(i).copied()).unwrap_or_default()
+        };
+        let (ux, uy, ur, ug, ub, ua) = vertex(upper);
+        let (lx, ly, lr, lg, lb, la) = vertex(lower);
+        let (left, right) = (ux.min(lx), ux.max(lx));
+        let (top, bottom) = (uy.min(ly), uy.max(ly));
+        if left == right || top == bottom {
+            continue;
+        }
+        // 右下を含まない矩形で塗る。横なら x・縦なら y で補間する。
+        let width = right.checked_sub(left).ok_or(state("矩形の幅"))?;
+        let height = bottom.checked_sub(top).ok_or(state("矩形の高さ"))?;
+        let area = Area { left, top, right, bottom };
+        // 頂点の色は矩形の端ごとに対応する: 上左の頂点が小さい方の端とは限らない。
+        for part in target.clip.intersect(area).areas() {
+            let part = *part;
+            paint(win, env, &target.pixels, part, |x, y, _old| {
+                // 位置の比: 横なら x、縦なら y。頂点のどちらが始まりかで向きを決める。
+                let (pos, span, invert) = if mode == 0 {
+                    let pos = i64::from(x).checked_sub(left).ok_or(state("位置"))?;
+                    (pos, width, ux > lx)
+                } else {
+                    let pos = i64::from(y).checked_sub(top).ok_or(state("位置"))?;
+                    (pos, height, uy > ly)
+                };
+                let channel = |c0: u32, c1: u32| -> Result<u32, End> {
+                    let (c0, c1) = if invert { (c1, c0) } else { (c0, c1) };
+                    let diff = i64::from(c1).checked_sub(i64::from(c0)).ok_or(state("道の差"))?;
+                    let step = diff.checked_mul(pos).ok_or(state("道の積"))?;
+                    let value = i64::from(c0).checked_add(floor_div(step, span)).ok_or(state("道の値"))?;
+                    Ok(u32::try_from(value.clamp(0, 0xFFFF).cast_unsigned()).unwrap_or(0) >> 8 & 0xFF)
+                };
+                let r = channel(ur, lr)?;
+                let g = channel(ug, lg)?;
+                let b = channel(ub, lb)?;
+                let a = channel(ua, la)?;
+                Ok(r << 16 | g << 8 | b | a << 24)
+            })?;
+        }
+    }
+    Ok(Reply::Return(TRUE))
+}
+
 /// SRCCOPY。
 const SRCCOPY: u8 = 0xCC;
 

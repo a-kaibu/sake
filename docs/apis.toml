@@ -979,6 +979,20 @@ verified = ["gdimask.golden: basic, swapped, offset"]
 
 [[api]]
 module = "gdi32"
+name = "GdiGradientFill"
+args = 6
+contract = "矩形のグラデーション。矩形は頂点の番号の組で頂点の座標が矩形を決め、16 ビットの道は切り捨てで補間し (c0 + (c1-c0)×位置÷幅の床) 8 ビットはその上位のバイト。矩形は左上を含み右下を含まない。DC が NULL・要素か頂点が NULL・番号が頂点の数を超えるなら FALSE (ちょうどの数は通る)。"
+unsupported = [
+    "三角形の要素",
+    "32 ビットでない面",
+    "読めない頂点",
+    "読めない要素",
+    "DC でないハンドル",
+]
+verified = ["gdigrad.golden: vert, horz, null.dc, one.vertex, bad.index, no.elements"]
+
+[[api]]
+module = "gdi32"
 name = "PlgBlt"
 args = 10
 contract = "転送元の矩形を平行四辺形に写す。3 つの点は上左・上右・下左で、転送先の画素ごとに逆のアフィン写像で転送元の位置を求め切り捨てた画素を写す。内側の画素だけが写る。DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。写す画素は 32 ビットの面どうし。"

@@ -103,6 +103,8 @@ pub const GDITRANS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gditrans.e
 pub const GDIMASK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdimask.exe"));
 /// GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。
 pub const GDIPLG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiplg.exe"));
+/// GDI の GradientFill のゲスト (`guest/gdigrad.c`)。
+pub const GDIGRAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdigrad.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -136,6 +138,8 @@ pub const GDITRANS_GOLDEN: &[u8] = include_bytes!("../../../guest/gditrans.golde
 pub const GDIMASK_GOLDEN: &[u8] = include_bytes!("../../../guest/gdimask.golden");
 /// Windows の実機で測った gdiplg の出力。
 pub const GDIPLG_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiplg.golden");
+/// Windows の実機で測った gdigrad の出力。
+pub const GDIGRAD_GOLDEN: &[u8] = include_bytes!("../../../guest/gdigrad.golden");
 /// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
 pub const DDDC_EXIT: u32 = 42;
 /// DirectDraw の Lock の矩形の意味論のゲストの終了コード。
@@ -160,6 +164,8 @@ pub const GDITRANS_EXIT: u32 = 42;
 pub const GDIMASK_EXIT: u32 = 42;
 /// gdiplg のゲストの出る番号。
 pub const GDIPLG_EXIT: u32 = 42;
+/// gdigrad のゲストの出る番号。
+pub const GDIGRAD_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;
