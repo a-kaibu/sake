@@ -374,13 +374,10 @@ fn write_band(win: &Windows, env: &mut Env<'_>, band: &Band) -> Result<(), End> 
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 同じ面、どちらかが面でないか Lock しているなら `End`
-/// - 後: 転送先と転送元の面
+/// - 拒む: どちらかが面でないか Lock しているなら `End`
+/// - 後: 転送先と転送元の面 (同じ面もある。重なっても転送元は先に全て読むので正しく写る。実機: ddover.golden)
 /// - 失敗: 何も変えない
 fn pair<'a>(win: &'a Windows, api: &'static str, this: u32, source: u32) -> Result<(&'a Surface, &'a Surface), End> {
-    if source == this {
-        return Err(unsupported(api, "同じ面の中の転送"));
-    }
     let target = surface(win, api, this)?;
     let from = surface(win, api, source)?;
     if !target.locks.is_empty() || !from.locks.is_empty() {
@@ -391,7 +388,7 @@ fn pair<'a>(win: &'a Windows, api: &'static str, this: u32, source: u32) -> Resu
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: WAIT・COLORFILL 以外のフラグ、DDBLTFX を伴う転送、同じ面か Lock した面、32 ビットから 8 ビット、空か面の外の矩形、整数倍でない拡大か縮小、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL。塗りつぶしは `color_fill` に従う
+/// - 拒む: WAIT・COLORFILL 以外のフラグ、DDBLTFX を伴う転送、Lock した面、32 ビットから 8 ビット、空か面の外の矩形、整数倍でない拡大か縮小、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL。塗りつぶしは `color_fill` に従う
 /// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を整数倍で写して DD_OK
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 引数を読むために借りるか、書く途中で止まる

@@ -1403,7 +1403,6 @@ unsupported = [
     "空か面の外へ出る転送先の矩形",
     "整数倍でない拡大か縮小",
     "読めない引数",
-    "同じ面の中の転送",
     "Lock した面への転送か、Lock した面からの転送",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
@@ -1417,7 +1416,7 @@ unsupported = [
     "DDBLTFX でない大きさ",
     "面の画素に収まらない塗りの色",
 ]
-verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge"]
+verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag"]
 
 [[api]]
 module = "ddraw"
@@ -1431,13 +1430,12 @@ unsupported = [
     "色のキーを決めていない転送元",
     "読めない引数",
     "主面の画素への直のアクセス",
-    "同じ面の中の転送",
     "Lock した面への転送か、Lock した面からの転送",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
     "上の 8 ビットが 0 でない画素の色のキーでの転送",
 ]
-verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout"]
+verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::Flip"
