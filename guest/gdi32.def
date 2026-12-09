@@ -68,3 +68,10 @@ GdiTransparentBlt@44
     SetDIBits@28
     StretchDIBits@52
     SetDIBitsToDevice@48
+    GetBkColor@4
+    GetTextColor@4
+    GetBkMode@4
+    GetROP2@4
+    GetStretchBltMode@4
+    GetPolyFillMode@4
+    GetClipBox@8

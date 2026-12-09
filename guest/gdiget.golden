@@ -1,0 +1,26 @@
+gdiget: start
+setup=0x00000001
+bkcolor.def 0x00ffffff
+textcolor.def 0x00000000
+bkmode.def=0x00000002
+rop2.def=0x0000000d
+stretch.def=0x00000001
+polyfill.def=0x00000001
+bkcolor.set 0x00112233
+textcolor.set 0x00445566
+bkmode.old=0x00000002
+bkmode.get=0x00000001
+rop2.old=0x0000000d
+rop2.get=0x00000006
+stretch.old=0x00000001
+stretch.get=0x00000004
+polyfill.old=0x00000001
+polyfill.get=0x00000002
+clipbox=0x00000002
+cb 0x000000000x000000000x000000010x00000001
+clipbox.cut=0x00000001
+cc 0x000000000x000000000x000000000x00000000
+bkcolor.null 0xffffffff
+rop2.null=0x00000000
+clipbox.null=0x00000000
+gdiget: end

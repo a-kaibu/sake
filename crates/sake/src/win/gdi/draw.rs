@@ -1709,6 +1709,52 @@ pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     Ok(Reply::Return(COMPLEXREGION))
 }
 
+/// gdi32 の GetClipBox: clip の領域と面の全体の重なりを囲む矩形を返す (実機で測った規則)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない (NULL 以外)、書けない RECT なら `End`
+/// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3)。NULL の DC は 0
+/// - 変える: env
+/// - 失敗: 変えうる env — RECT を書く途中で止まる
+pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetClipBox";
+    if dc == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let current = dc_of(win, API, dc)?;
+    // 面の大きさ: 描画はできなくても読める (既定の 1x1 のビットマップでも)。
+    let bounds = match current.surface {
+        Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
+            Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
+            Some(Bitmap::Dib(_)) => win.gdi.dib_of(&current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
+            _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
+        },
+        Surface::Screen => return Err(unsupported(API, "画面の DC")),
+        Surface::Window(hwnd) => {
+            let layout = win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))?;
+            layout.bounds()
+        }
+    };
+    // clip の領域 (無ければ面の全体) と面の全体の重なり。
+    let region = clipped(&current, bounds);
+    let (code, area) = match region.bounds() {
+        None => (1, Area { left: 0, top: 0, right: 0, bottom: 0 }),
+        Some(area) => {
+            let complex = if region.areas().len() > 1 { 3 } else { 2 };
+            (complex, area)
+        }
+    };
+    let mut bytes = Vec::new();
+    for v in [area.left, area.top, area.right, area.bottom] {
+        bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
+    }
+    if !write_guest(win, env, rect, &bytes)? {
+        return Err(unsupported(API, "書けない RECT"));
+    }
+    Ok(Reply::Return(code))
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でないか、NULL でない領域なら `End`

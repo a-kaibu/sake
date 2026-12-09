@@ -123,6 +123,8 @@ pub const GDIBITS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdibits.exe
 pub const GDISTRETCH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdistretch.exe"));
 /// GDI の SetDIBitsToDevice のゲスト (`guest/gditodev.c`)。
 pub const GDITODEV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gditodev.exe"));
+/// GDI の属性を読む関数のゲスト (`guest/gdiget.c`)。
+pub const GDIGET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiget.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -176,6 +178,8 @@ pub const GDIBITS_GOLDEN: &[u8] = include_bytes!("../../../guest/gdibits.golden"
 pub const GDISTRETCH_GOLDEN: &[u8] = include_bytes!("../../../guest/gdistretch.golden");
 /// Windows の実機で測った gditodev の出力。
 pub const GDITODEV_GOLDEN: &[u8] = include_bytes!("../../../guest/gditodev.golden");
+/// Windows の実機で測った gdiget の出力。
+pub const GDIGET_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiget.golden");
 /// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
 pub const DDDC_EXIT: u32 = 42;
 /// DirectDraw の Lock の矩形の意味論のゲストの終了コード。
@@ -220,6 +224,8 @@ pub const GDIBITS_EXIT: u32 = 42;
 pub const GDISTRETCH_EXIT: u32 = 42;
 /// gditodev のゲストの出る番号。
 pub const GDITODEV_EXIT: u32 = 42;
+/// gdiget のゲストの出る番号。
+pub const GDIGET_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;

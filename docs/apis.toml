@@ -1154,6 +1154,54 @@ verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel
 
 [[api]]
 module = "gdi32"
+name = "GetBkColor"
+args = 1
+contract = "背景の色を返す (既定は白)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
+unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+verified = ["gdiget.golden: bkcolor.def, bkcolor.set, bkcolor.null"]
+
+[[api]]
+module = "gdi32"
+name = "GetStretchBltMode"
+args = 1
+contract = "伸縮のモードを返す (既定は BLACKONWHITE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+verified = ["gdiget.golden: stretch.def, stretch.get"]
+
+[[api]]
+module = "gdi32"
+name = "GetTextColor"
+args = 1
+contract = "文字の色を返す (既定は黒)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
+unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+verified = ["gdiget.golden: textcolor.def, textcolor.set"]
+
+[[api]]
+module = "gdi32"
+name = "GetBkMode"
+args = 1
+contract = "背景の形を返す (既定は OPAQUE の 2)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+verified = ["gdiget.golden: bkmode.def, bkmode.get"]
+
+[[api]]
+module = "gdi32"
+name = "GetPolyFillMode"
+args = 1
+contract = "多角形の塗りの形を返す (既定は ALTERNATE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+verified = ["gdiget.golden: polyfill.def, polyfill.get"]
+
+[[api]]
+module = "gdi32"
+name = "GetROP2"
+args = 1
+contract = "ペンの混ぜ方を返す (既定は R2_COPYPEN の 13)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+verified = ["gdiget.golden: rop2.def, rop2.get, rop2.null"]
+
+[[api]]
+module = "gdi32"
 name = "GetPixel"
 args = 3
 contract = "点の色。32 ビットの上の 8 ビットと 16 ビットの上の 1 ビットは含めず、5 ビットは上の 3 ビットを下へ繰り返して広げる。8 ビットは色表を引く。面か clip の外は CLR_INVALID。"
@@ -3879,6 +3927,14 @@ args = 4
 contract = "出力先が NULL でなければ前のペンの位置を書き、位置を替えて TRUE (作ったときは 0, 0)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で FALSE。"
 unsupported = ["DC でないハンドル"]
 verified = ["dcstate.golden: moveto, moveto.again, moveto.null_old, moveto.null_dc"]
+
+[[api]]
+module = "gdi32"
+name = "GetClipBox"
+args = 2
+contract = "clip の領域と面の全体の重なりを囲む矩形を返す。重なりが空なら NULLREGION で矩形は 0、1 つの矩形なら SIMPLEREGION、他は COMPLEXREGION。既定の 1x1 のビットマップでは箱は (0,0,1,1)。NULL の DC は 0。"
+unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+verified = ["gdiget.golden: clipbox, clipbox.cut, clipbox.null, cb, cc"]
 
 [[api]]
 module = "gdi32"

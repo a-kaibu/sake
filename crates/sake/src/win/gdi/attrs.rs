@@ -11,8 +11,14 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 
 /// DC の属性とブラシの関数。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 18] = [
     api!("gdi32", "SetBkColor", set_bk_color, 2),
+    api!("gdi32", "GetBkColor", get_bk_color, 1),
+    api!("gdi32", "GetTextColor", get_text_color, 1),
+    api!("gdi32", "GetBkMode", get_bk_mode, 1),
+    api!("gdi32", "GetROP2", get_rop2, 1),
+    api!("gdi32", "GetStretchBltMode", get_stretch_blt_mode, 1),
+    api!("gdi32", "GetPolyFillMode", get_poly_fill_mode, 1),
     api!("gdi32", "SetBkMode", set_bk_mode, 2),
     api!("gdi32", "SetStretchBltMode", set_stretch_blt_mode, 2),
     api!("gdi32", "SetPolyFillMode", set_poly_fill_mode, 2),
@@ -107,6 +113,96 @@ fn set_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_bk_color(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     set_value(win, env, at, "SetBkColor", args, Value::Background, CLR_INVALID)
+}
+
+/// 値の属性を読んで返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性の値。最後のエラーは変えない
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc]: [u32; 1], which: Value, fail: u32) -> Result<Reply, End> {
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
+    }
+    let current = dc_of(win, api, dc)?;
+    Ok(Reply::Return(*value_of_readonly(&current.attributes, which)))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 属性の `which` の値 (読むだけ)
+fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
+    match which {
+        Value::Background => &attributes.background,
+        Value::Mode => &attributes.mode,
+        Value::Text => &attributes.text,
+        Value::Stretch => &attributes.stretch,
+        Value::Polyfill => &attributes.polyfill,
+        Value::Rop2 => &attributes.rop2,
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_value` の拒むもの
+/// - 後: 背景の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID
+/// - 変える: env
+/// - 失敗: 変えうる env — `get_value` に従う
+fn get_bk_color(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 1]) -> Result<Reply, End> {
+    get_value(win, env, at, "GetBkColor", args, Value::Background, CLR_INVALID)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_value` の拒むもの
+/// - 後: 文字の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID
+/// - 変える: env
+/// - 失敗: 変えうる env — `get_value` に従う
+fn get_text_color(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 1]) -> Result<Reply, End> {
+    get_value(win, env, at, "GetTextColor", args, Value::Text, CLR_INVALID)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_value` の拒むもの
+/// - 後: 背景の形。NULL の DC は ERROR_INVALID_HANDLE で 0
+/// - 変える: env
+/// - 失敗: 変えうる env — `get_value` に従う
+fn get_bk_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 1]) -> Result<Reply, End> {
+    get_value(win, env, at, "GetBkMode", args, Value::Mode, 0)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_value` の拒むもの
+/// - 後: ペンの混ぜ方。NULL の DC は ERROR_INVALID_HANDLE で 0
+/// - 変える: env
+/// - 失敗: 変えうる env — `get_value` に従う
+fn get_rop2(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 1]) -> Result<Reply, End> {
+    get_value(win, env, at, "GetROP2", args, Value::Rop2, 0)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_value` の拒むもの
+/// - 後: 伸縮のモード。NULL の DC は ERROR_INVALID_HANDLE で 0
+/// - 変える: env
+/// - 失敗: 変えうる env — `get_value` に従う
+fn get_stretch_blt_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 1]) -> Result<Reply, End> {
+    get_value(win, env, at, "GetStretchBltMode", args, Value::Stretch, 0)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_value` の拒むもの
+/// - 後: 多角形の塗りの形。NULL の DC は ERROR_INVALID_HANDLE で 0
+/// - 変える: env
+/// - 失敗: 変えうる env — `get_value` に従う
+fn get_poly_fill_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 1]) -> Result<Reply, End> {
+    get_value(win, env, at, "GetPolyFillMode", args, Value::Polyfill, 0)
 }
 
 /// # 契約
