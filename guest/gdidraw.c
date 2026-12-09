@@ -268,6 +268,13 @@ int entry(void) {
     line("t.neg", ret);
     dump("tn:", dp);
 
+    /* 斜体 */
+    clear(dp);
+    setup(dc, 16, 700, 1);
+    ret = (DWORD)TextOutA(dc, 4, 2, "ABab", 4);
+    line("t.italic", ret);
+    dump("ti:", dp);
+
     /* 普通の太さ */
     clear(dp);
     setup(dc, 16, 400, 0);

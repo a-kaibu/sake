@@ -307,14 +307,17 @@ fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 }
 
 /// 斜体の合成の平行四辺形が灯す画素: 矩形の角を丸めた ppem の 1/64 ピクセルでずらして k 倍し、
-/// 画素の真ん中が辺を含めて入れば灯す。
+/// 画素の真ん中が辺を含めて入れば灯す。ドロップアウトは TrueType の simple dropout control の規則 3 に
+/// 従う: 走査線が画素の真ん中を外す行では両方の交差が同じ中心間の線分に入れば左の画素を、
+/// 列の中心を結ぶ垂直線分に両方の交点が入れば下の画素を灯す (どちらも両端が灯っていないとき)。
 ///
 /// # 契約
 /// - 前: k は正
 /// - 拒む: なし
-/// - 後: 升目の画素の集合 (走査線が画素の真ん中の間で平行四辺形を横切れば `None`。高さの無い線も `None`) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 後: 升目の画素の集合 (高さの無い線は `None`) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
 fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
     let mut lit = std::collections::BTreeSet::new();
+    let mut paras = Vec::new();
     for &(x0, y0, x1, y1) in rs {
         let ((a0, b0), (a1, b1)) = (z.point(x0, y0), z.point(x0, y1));
         let (c0, c1) = (z.point(x1, y0).0, z.point(x1, y1).0);
@@ -324,6 +327,7 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
             // この升目で高さの無い線: ドロップアウトは測っていない
             return None;
         }
+        paras.push((a0, b0, a1, b1, c0, c1));
         // 横の辺の y における x: x0 + dx (y - y0) / dy (dy を分母とする分数のまま)
         for j in ceil(b0.wrapping_sub(32), 64)..=b1.wrapping_sub(32).div_euclid(64) {
             let y = 64i64.wrapping_mul(j).wrapping_add(32);
@@ -334,21 +338,77 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
             // 画素 i の真ん中 64 i + 32 が [ln / dy, rn / dy] に入るもの
             let (i0, i1) = (ceil(ln.wrapping_sub(32i64.wrapping_mul(dy)), 64i64.wrapping_mul(dy)), rn.wrapping_sub(32i64.wrapping_mul(dy)).div_euclid(64i64.wrapping_mul(dy)));
             if i0 > i1 {
-                return None;
+                // 走査線が画素の真ん中を外す行のドロップアウト: 両方の交差が同じ中心間の線分に入るなら、
+                // その左の画素を灯す (simple dropout control の規則 3)。
+                let il = ln.wrapping_sub(32i64.wrapping_mul(dy)).div_euclid(64i64.wrapping_mul(dy));
+                if rn <= 64i64.wrapping_mul(il).wrapping_add(96).wrapping_mul(dy) {
+                    lit.insert((il, j));
+                }
+                continue;
             }
             for i in i0..=i1 {
                 lit.insert((i, j));
             }
         }
-        // 行の間で平行四辺形を横切る列: ドロップアウトは測っていない
-        for i in ceil(a0.min(a1).wrapping_sub(32), 64)..=c0.max(c1).wrapping_sub(32).div_euclid(64) {
+    }
+    // 垂直のドロップアウト: 列の中心 x = 64 i + 32 を結ぶ中心間の垂直線分が両方の遷移の輪郭に
+    // 交差し (平行四辺形との 2 つの交点が同じ線分に入り)、両端の画素が灯っていなければ下の画素を灯す。
+    let scan = lit.clone();
+    for &(a0, b0, a1, b1, c0, c1) in &paras {
+        let imin = a0.min(a1).wrapping_sub(32).div_euclid(64).wrapping_sub(1);
+        let imax = c0.max(c1).wrapping_sub(32).div_euclid(64).wrapping_add(1);
+        // 輪郭の 4 辺: (a0,b0)->(a1,b1) 左、(a1,b1)->(c1,b1) 上、(c1,b1)->(c0,b0) 右、(c0,b0)->(a0,b0) 底
+        let edges = [(a0, b0, a1, b1), (a1, b1, c1, b1), (c1, b1, c0, b0), (c0, b0, a0, b0)];
+        for i in imin..=imax {
             let x = 64i64.wrapping_mul(i).wrapping_add(32);
-            // 左の辺が x に届く y と右の辺が届く y
-            let top = if dx == 0 { b1 } else { b0.wrapping_add(x.wrapping_sub(c0).wrapping_mul(dy).checked_div(dx).unwrap_or(0)).max(b0) };
-            let hi = if dx == 0 { b1 } else { b0.wrapping_add(x.wrapping_sub(a0).wrapping_mul(dy).checked_div(dx).unwrap_or(0)).min(b1) };
-            let (lo, hi) = (top.max(b0), hi.min(b1));
-            if lo <= hi && !(ceil(lo.wrapping_sub(32), 64)..=hi.wrapping_sub(32).div_euclid(64)).any(|j| lit.contains(&(i, j))) {
-                return None;
+            // 各辺との交点の y (分子, 分母。分母は正に揃える)
+            let mut crossings: Vec<(i128, i128)> = Vec::new();
+            for &(ex1, ey1, ex2, ey2) in &edges {
+                let (lo_x, hi_x) = if ex1 < ex2 { (ex1, ex2) } else { (ex2, ex1) };
+                if ex1 == ex2 || x < lo_x || x > hi_x {
+                    continue;
+                }
+                // y = ey1 + (x - ex1) (ey2 - ey1) / (ex2 - ex1) を分子/分母で
+                let mut num = i128::from(ey1).wrapping_mul(i128::from(ex2.wrapping_sub(ex1))).wrapping_add(i128::from(x.wrapping_sub(ex1)).wrapping_mul(i128::from(ey2.wrapping_sub(ey1))));
+                let mut den = i128::from(ex2.wrapping_sub(ex1));
+                if den < 0 {
+                    num = num.wrapping_neg();
+                    den = den.wrapping_neg();
+                }
+                if den != 0 {
+                    crossings.push((num, den));
+                }
+            }
+            if crossings.len() < 2 {
+                continue;
+            }
+            // 最小と最大の交点
+            let (mut lo, mut hi) = if let (Some(&l), Some(&h)) = (crossings.first(), crossings.first()) { (l, h) } else { continue };
+            for &c in crossings.iter().skip(1) {
+                if c.0.wrapping_mul(lo.1) < lo.0.wrapping_mul(c.1) {
+                    lo = c;
+                }
+                if c.0.wrapping_mul(hi.1) > hi.0.wrapping_mul(c.1) {
+                    hi = c;
+                }
+            }
+            // lo の入る線分: 64 jj + 32 <= lo < 64 jj + 96 なる jj
+            // jj = floor((lo - 32) / 64)
+            let jj_num = lo.0.wrapping_sub(32i128.wrapping_mul(lo.1));
+            let jj_den = 64i128.wrapping_mul(lo.1);
+            let jj128 = jj_num.div_euclid(jj_den);
+            if jj128 < i128::from(i64::MIN) || jj128 > i128::from(i64::MAX) {
+                continue;
+            }
+            let jj = if let Ok(j) = i64::try_from(jj128) { j } else { continue };
+            // hi <= 64 jj + 96 か (両方の交点が同じ線分に入るか)
+            let rhs = i128::from(64i64.wrapping_mul(jj).wrapping_add(96));
+            if hi.0 > rhs.wrapping_mul(hi.1) {
+                continue;
+            }
+            // 両端の画素が走査線で灯っていなければ下を灯す
+            if !scan.contains(&(i, jj)) && !scan.contains(&(i, jj.wrapping_add(1))) {
+                lit.insert((i, jj));
             }
         }
     }
