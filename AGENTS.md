@@ -69,3 +69,11 @@ Arc/Chord/Pie は guest/gdiarc.golden に実機測定済み — 中点楕円の�
 Wine の Zingl アルゴリズム (win32u/region.c の CreateRoundRectRgn) は退化サイズでしか一致しない (71/256)。
 Windows は両端・下端を 1 縮めた内側で、行ごとの幅が Wine より狭い独自の走査をしている。
 guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) が作業ツリーに保全してある。
+
+## メモリフォント/TextOut アークの引き継ぎ (2026-02)
+
+- `target/textfont-scan-backup.rs`: 走査変換 (samples/slanted/pixels_mono/clip_rows/rects/extent_width) の kikizake 移植版。dead code だったためコミットから外した — TextOut アークで textfont.rs に戻す
+- `target/gdifont-full-measure.txt`: 高さ 0 (a0 ケース) と GetGlyphOutlineA を含む完全な実機測定。高さ 0 の既定サイズ規則 (実測 h=29/asc=20/desc=9、モデルは 26/18/8) と GLYPHMETRICS+ビットマップ出力は未実装
+- 罠: apis.toml の挿入は最初の `[[api]]` の前に書くと散文ヘッダを壊す — エントリは名前順で最初の実エントリの前に。sake-guest.rs にも exe の登録が必要 (lib.rs の const とは別)
+- 罠: LOGFONT の負の高さは u32 のビット列 — `i32::from_le_bytes(v.to_le_bytes())` でビットキャスト (try_from は失敗する)
+- memfont の文字は ASCII (0x20-0x7E) のみ対応・cp932 や extentex のメモリフォント経路は未測定で unsupported
