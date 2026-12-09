@@ -46,4 +46,25 @@ mono.blt.gray.row1 answer=0x00000001 error=0x000004d2 row=0x00000000,0x00ffffff,
 mono.blt.dark answer=0x00000001 error=0x000004d2 row=0x00ffffff,0x00000000,0x00ffffff,0x00000000
 mono.blt.dark.row1 answer=0x00000001 error=0x000004d2 row=0x00000000,0x00ffffff,0x00000000,0x00ffffff
 mono.blt.invert answer=0x00000001 error=0x000004d2 row=0x00000000,0x00ffffff,0x00ffffff,0x00000000
+bb.create=0x00000001
+bb.get8=0x00000004
+bb.bits=aa550ff0eeeeeeee
+bb.get32=0x00000004
+bb.bits32=aa550ff0eeeeeeeeeeeeeeee
+bb.get3=0x00000003
+bb.get0=0x00000000
+bb.getneg=0x00000004
+bb.set8=0x00000004
+bb.px0=0x00ffffff
+bb.px1=0x00ffffff
+bb.px8=0x00ffffff
+bb.px15=0x00ffffff
+bb.px16y1=0x00000000
+bb.set1=0x00000001
+bb.px0b=0x00000000
+bb.px3b=0x00ffffff
+bb.px8b=0x00ffffff
+bb.narrow=0x00000006
+bb.narrowbits=000000000000
+bb.null=0x00000000
 devbitmap: exit

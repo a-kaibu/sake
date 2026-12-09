@@ -1030,6 +1030,14 @@ verified = ["capture.golden: initial, set.first, set.second, release"]
 
 [[api]]
 module = "gdi32"
+name = "GetBitmapBits"
+args = 3
+contract = "ビットマップのビット列 (白黒は行を 16 ビットに揃え MSB 先で 1 が白) を読む。写すのはビットマップのバイト数と count の小さい方で、負の count は全部。NULL やビットマップでなければ 0。最後のエラーは変えない"
+unsupported = ["白黒でないビットマップ", "書けない出力先"]
+verified = ["devbitmap.golden: bb.get8, bb.bits, bb.get32, bb.bits32, bb.get3, bb.get0, bb.getneg, bb.narrow, bb.narrowbits, bb.null"]
+
+[[api]]
+module = "gdi32"
 name = "GetCharABCWidthsA"
 args = 4
 contract = "first から last までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
@@ -3783,6 +3791,14 @@ unsupported = [
     "読めない色",
 ]
 verified = ["gdi.golden: dib8.recolor, dib8.getpixel.recolored, dib8.recolored.rows"]
+
+[[api]]
+module = "gdi32"
+name = "SetBitmapBits"
+args = 3
+contract = "ビットマップのビット列を書く。使うのはビットマップのバイト数と count の小さい方で、書かれなかったバイトの画素はそのまま。NULL やビットマップでなければ 0。最後のエラーは変えない"
+unsupported = ["白黒でないビットマップ", "読めないビット列", "ビット列のメモリ"]
+verified = ["devbitmap.golden: bb.set8, bb.px0, bb.px1, bb.px8, bb.px15, bb.px16y1, bb.set1, bb.px0b, bb.px3b, bb.px8b"]
 
 [[api]]
 module = "gdi32"

@@ -17,11 +17,13 @@ use crate::win::state;
 use crate::win::{Env, Reply, Windows};
 
 /// 画面と同じ形式の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 8] = [
     api!("gdi32", "CreateBitmap", create_bitmap, 5),
     api!("gdi32", "CreateCompatibleBitmap", create_compatible_bitmap, 3),
     api!("gdi32", "GetDIBits", get_di_bits, 7),
     api!("gdi32", "SetDIBits", set_di_bits, 7),
+    api!("gdi32", "GetBitmapBits", get_bitmap_bits, 3),
+    api!("gdi32", "SetBitmapBits", set_bitmap_bits, 3),
     api!("gdi32", "GetDeviceGammaRamp", get_device_gamma_ramp, 2),
     api!("gdi32", "GetDeviceCaps", get_device_caps, 2),
 ];
@@ -412,4 +414,97 @@ fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, index]: [u
     }
     let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().unwrap_or(0);
     Ok(Reply::Return(value.cast_unsigned()))
+}
+
+/// 白黒のビットマップのビット列: 行は 16 ビットへ揃えたバイト数、ビットは MSB 先で 1 は白。
+///
+/// # 契約
+/// - 前: `pixels` は幅×高さの画素 @type(Device)
+/// - 拒む: なし
+/// - 後: ビット列 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+fn mono_bits(device: &Device) -> Vec<u8> {
+    let row_bytes = device.width.saturating_add(15).saturating_div(16).saturating_mul(2);
+    let mut bytes = vec![0u8; usize::try_from(row_bytes.saturating_mul(device.height)).unwrap_or(0)];
+    for y in 0..device.height {
+        for x in 0..device.width {
+            let index = usize::try_from(y.saturating_mul(device.width).saturating_add(x)).unwrap_or(0);
+            let white = device.pixels.get(index).is_some_and(|p| *p == WHITE);
+            if white {
+                let at = usize::try_from(y.saturating_mul(row_bytes).saturating_add(x / 8)).unwrap_or(0);
+                let bit = 7u32.saturating_sub(x % 8);
+                if let Some(byte) = bytes.get_mut(at) {
+                    *byte |= 1u8.checked_shl(bit).unwrap_or(0);
+                }
+            }
+        }
+    }
+    bytes
+}
+
+/// GetBitmapBits: ビットマップのビット列を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 白黒でないビットマップ、書けない出力先なら `End`
+/// - 後: 写したバイト数 (ビットマップのバイト数と `count` の小さい方。負の `count` は全部)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn get_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, bits]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "GetBitmapBits";
+    let Some(Bitmap::Device(device)) = win.gdi.bitmap(Hgdi(bitmap)) else {
+        return Ok(Reply::Return(0));
+    };
+    if device.format != Format::Mono {
+        return Err(unsupported(API, "白黒でないビットマップ"));
+    }
+    let bytes = mono_bits(device);
+    let total = bytes.len();
+    let want = if count.cast_signed() < 0 { total } else { usize::try_from(count).unwrap_or(usize::MAX).min(total) };
+    if bits != 0 && want > 0 && !write_guest(win, env, bits, bytes.get(..want).unwrap_or(&[]))? {
+        return Err(unsupported(API, "書けない出力先"));
+    }
+    Ok(Reply::Return(u32::try_from(want).unwrap_or(0)))
+}
+
+/// SetBitmapBits: ビットマップのビット列を書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 白黒でないビットマップ、読めないビット列なら `End`
+/// - 後: 使ったバイト数 (ビットマップのバイト数と `count` の小さい方)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn set_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, bits]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "SetBitmapBits";
+    let Some(Bitmap::Device(device)) = win.gdi.bitmap(Hgdi(bitmap)) else {
+        return Ok(Reply::Return(0));
+    };
+    if device.format != Format::Mono {
+        return Err(unsupported(API, "白黒でないビットマップ"));
+    }
+    let row_bytes = device.width.saturating_add(15).saturating_div(16).saturating_mul(2);
+    let total = usize::try_from(row_bytes.saturating_mul(device.height)).unwrap_or(0);
+    let want = usize::try_from(count).unwrap_or(usize::MAX).min(total);
+    let mut bytes = Vec::new();
+    for i in 0..want {
+        let Some(byte) = read_guest(win, env, bits.checked_add(u32::try_from(i).unwrap_or(0)).ok_or(state("ビット列のメモリ"))?, 1)? else { return Err(unsupported(API, "読めないビット列")) };
+        bytes.push(byte.first().copied().unwrap_or(0));
+    }
+    let Some(device) = win.gdi.device_mut(Hgdi(bitmap)) else {
+        return Err(state("ビットマップの参照"));
+    };
+    for y in 0..device.height {
+        for x in 0..device.width {
+            let at = usize::try_from(y.saturating_mul(row_bytes).saturating_add(x / 8)).unwrap_or(0);
+            // 書かれなかったバイトの画素はそのまま。
+            let Some(byte) = bytes.get(at) else { continue };
+            let bit = 7u32.saturating_sub(x % 8);
+            let white = byte.checked_shr(bit).unwrap_or(0) & 1 == 1;
+            let index = usize::try_from(y.saturating_mul(device.width).saturating_add(x)).unwrap_or(0);
+            if let Some(pixel) = device.pixels.get_mut(index) {
+                *pixel = if white { WHITE } else { BLACK };
+            }
+        }
+    }
+    Ok(Reply::Return(u32::try_from(want).unwrap_or(0)))
 }

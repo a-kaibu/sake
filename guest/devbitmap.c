@@ -12,6 +12,10 @@
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "out.h"
+#include "crt.h"
+IMPORT LONG WINAPI GetBitmapBits(HANDLE bmp, LONG count, void *bits);
+IMPORT LONG WINAPI SetBitmapBits(HANDLE bmp, DWORD count, const void *bits);
+IMPORT HANDLE WINAPI CreateBitmap(int w, int h, unsigned planes, unsigned bits, const void *data);
 
 typedef struct {
     LONG type;
@@ -234,6 +238,91 @@ void entry(void) {
     }
     SelectObject(memory, previous);
     DeleteObject(mono);
+
+
+    /* GetBitmapBits / SetBitmapBits: 白黒と色のビットマップのビット列の読み書き。 */
+    {
+        /* 白黒 16x2: 行は WORD 揃えのはず */
+        static const unsigned char mono_bits[8] = {0xAA, 0x55, 0x0F, 0xF0, 0xFF, 0x00, 0x81, 0x81};
+        unsigned char got[32];
+        unsigned char set_bits[8] = {0xFF, 0xFF, 0x00, 0x00, 0x0F, 0x0F, 0xF0, 0xF0};
+        HANDLE mb = CreateBitmap(16, 2, 1, 1, mono_bits);
+        int i;
+        LONG n;
+        char hex[3];
+        static const char hexd[] = "0123456789abcdef";
+        hex[2] = 0;
+
+        line("bb.create", mb != NULL);
+        memset(got, 0xee, sizeof(got));
+        SetLastError(MARK);
+        n = GetBitmapBits(mb, 8, got);
+        line("bb.get8", n);
+        put("bb.bits=");
+        for (i = 0; i < 8; i++) {
+            hex[0] = hexd[(got[i] >> 4) & 15];
+            hex[1] = hexd[got[i] & 15];
+            put(hex);
+        }
+        put("\r\n");
+        /* 大きすぎるバッファと小さいバッファと 0 */
+        memset(got, 0xee, sizeof(got));
+        n = GetBitmapBits(mb, 32, got);
+        line("bb.get32", n);
+        put("bb.bits32=");
+        for (i = 0; i < 12; i++) {
+            hex[0] = hexd[(got[i] >> 4) & 15];
+            hex[1] = hexd[got[i] & 15];
+            put(hex);
+        }
+        put("\r\n");
+        n = GetBitmapBits(mb, 3, got);
+        line("bb.get3", n);
+        n = GetBitmapBits(mb, 0, got);
+        line("bb.get0", n);
+        n = GetBitmapBits(mb, -1, got);
+        line("bb.getneg", n);
+        /* SetBitmapBits で書いて GetPixel で確かめる (MSB が左か) */
+        n = SetBitmapBits(mb, 8, set_bits);
+        line("bb.set8", n);
+        SelectObject(memory, mb);
+        line("bb.px0", GetPixel(memory, 0, 0));
+        line("bb.px1", GetPixel(memory, 1, 0));
+        line("bb.px8", GetPixel(memory, 8, 0));
+        line("bb.px15", GetPixel(memory, 15, 0));
+        line("bb.px16y1", GetPixel(memory, 0, 1));
+        /* 小さい数で書く */
+        {
+            unsigned char one[1] = {0x18};
+            n = SetBitmapBits(mb, 1, one);
+            line("bb.set1", n);
+        }
+        line("bb.px0b", GetPixel(memory, 0, 0));
+        line("bb.px3b", GetPixel(memory, 3, 0));
+        line("bb.px8b", GetPixel(memory, 8, 0));
+        SelectObject(memory, previous);
+        DeleteObject(mb);
+        /* 幅が 16 の倍数でない白黒: 行の揃え */
+        {
+            HANDLE nb = CreateBitmap(5, 3, 1, 1, NULL);
+            unsigned char nb2[16];
+            LONG m;
+            memset(nb2, 0xee, sizeof(nb2));
+            m = GetBitmapBits(nb, 16, nb2);
+            line("bb.narrow", m);
+            put("bb.narrowbits=");
+            for (i = 0; i < 6; i++) {
+                hex[0] = hexd[(nb2[i] >> 4) & 15];
+                hex[1] = hexd[nb2[i] & 15];
+                put(hex);
+            }
+            put("\r\n");
+            DeleteObject(nb);
+        }
+        /* NULL ビットマップ */
+        n = GetBitmapBits(NULL, 8, got);
+        line("bb.null", n);
+    }
 
     DeleteDC(other);
     DeleteDC(memory);
