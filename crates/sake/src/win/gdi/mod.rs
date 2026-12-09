@@ -15,6 +15,7 @@ pub mod fontlist;
 pub mod object;
 pub mod palette;
 pub mod pen;
+pub mod regions;
 pub mod surface;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
@@ -229,6 +230,8 @@ pub enum Object {
     Font(Font, Life),
     /// 既定の色空間 (標準のオブジェクトの番号 20)。
     ColorSpace,
+    /// 領域。常に正規の形 (走査線の分解) で持つ。
+    Region(Region),
 }
 
 /// ペンかフォントが消されたか。DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
@@ -364,7 +367,7 @@ impl Gdi {
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
             Some(Object::Palette(entries)) => Some(entries),
-            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
+            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
 
@@ -538,7 +541,7 @@ impl Gdi {
     pub fn dc(&self, handle: Hgdi) -> Option<Dc> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(dc.clone()),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
 
@@ -552,7 +555,7 @@ impl Gdi {
     pub fn dc_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
 
@@ -566,7 +569,23 @@ impl Gdi {
     pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
         match self.objects.get(&handle) {
             Some(Object::Brush(brush)) => Some(*brush),
-            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+        }
+    }
+
+    /// ハンドルの領域。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 領域でなければ `None`
+    /// - 後: 領域 @test(the_gdirgn_scenario_matches_windows)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    #[must_use]
+    pub fn region(&self, handle: Hgdi) -> Option<&Region> {
+        match self.objects.get(&handle) {
+            Some(Object::Region(region)) => Some(region),
+            _ => None,
         }
     }
 
@@ -593,7 +612,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
 
@@ -607,7 +626,7 @@ impl Gdi {
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
 
@@ -635,7 +654,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
 
@@ -661,7 +680,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
 

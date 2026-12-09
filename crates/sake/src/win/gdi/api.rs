@@ -4,7 +4,7 @@
 use kome::Resource;
 
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
-use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, polygon, polyline, gdi_flush, get_pixel, get_clip_box, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
+use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, polygon, polyline, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use super::{Bitmap, Brush, Dc, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
@@ -14,7 +14,7 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 33] = [
+pub static APIS: [Api; 36] = [
     api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
     api!("gdi32", "DeleteDC", delete_dc, 1),
     api!("gdi32", "CreateDIBSection", create_dib_section, 6),
@@ -45,6 +45,9 @@ pub static APIS: [Api; 33] = [
     api!("gdi32", "SetWindowOrgEx", set_window_org_ex, 4),
     api!("gdi32", "IntersectClipRect", intersect_clip_rect, 5),
     api!("gdi32", "SelectClipRgn", select_clip_rgn, 2),
+    api!("gdi32", "ExtSelectClipRgn", ext_select_clip_rgn, 3),
+    api!("gdi32", "GetClipRgn", get_clip_rgn, 2),
+    api!("gdi32", "FillRgn", fill_rgn, 3),
     api!("gdi32", "GdiFlush", gdi_flush, 0),
     api!("gdi32", "SetDIBColorTable", set_dib_color_table, 4),
     api!("gdi32", "GetDIBColorTable", get_dib_color_table, 4),
@@ -335,7 +338,7 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
         // 消したフォントは選べず、NULL を返して最後のエラーを変えない (guest/fontselect.golden の deleted.select)。
         Some(Object::Font(_, Life::Deleted)) => return Ok(Reply::Return(0)),
         Some(Object::Palette(_)) => return Err(unsupported(API, "パレット (SelectPalette で選ぶ)")),
-        Some(Object::Dc(_) | Object::ColorSpace) | None => return Err(unsupported(API, "選べないハンドル")),
+        Some(Object::Dc(_) | Object::ColorSpace | Object::Region(_)) | None => return Err(unsupported(API, "選べないハンドル")),
     };
     let old = match selected {
         Selected::Bitmap => {
@@ -381,7 +384,7 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
         Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, "DC に選んであるビットマップ")),
         Some(Object::Brush(_)) => win.gdi.brush_in_use(object).then(|| unsupported(API, "DC に選んであるブラシ")),
         Some(Object::Palette(_)) => win.gdi.palette_in_use(object).then(|| unsupported(API, "DC に選んであるパレット")),
-        Some(Object::Pen(_, Life::Live) | Object::Font(_, Life::Live)) => None,
+        Some(Object::Pen(_, Life::Live) | Object::Font(_, Life::Live) | Object::Region(_)) => None,
         Some(Object::ColorSpace) => Some(unsupported(API, "標準でない色空間")),
     };
     if let Some(end) = refusal {

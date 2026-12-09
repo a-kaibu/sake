@@ -34,6 +34,7 @@ const OBJ_BRUSH: u32 = 2;
 const OBJ_PAL: u32 = 5;
 const OBJ_FONT: u32 = 6;
 const OBJ_BITMAP: u32 = 7;
+const OBJ_REGION: u32 = 8;
 const OBJ_MEMDC: u32 = 10;
 const OBJ_COLORSPACE: u32 = 14;
 
@@ -85,6 +86,7 @@ fn kind_of(object: &Object) -> Option<u32> {
         Object::Font(..) => Some(OBJ_FONT),
         Object::Bitmap(..) => Some(OBJ_BITMAP),
         Object::ColorSpace => Some(OBJ_COLORSPACE),
+        Object::Region(_) => Some(OBJ_REGION),
         Object::Dc(dc) => match dc.surface {
             Surface::Bitmap(_) => Some(OBJ_MEMDC),
             Surface::Screen | Surface::Window(_) => None,
@@ -109,6 +111,7 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out
         Shape::Font(font) => return font::font_object(win, env, &font, size, out),
         Shape::Palette(entries) => return palette::palette_object(win, env, &entries, size, out),
         Shape::Brush(brush) => return brush_object(win, env, brush, size, out),
+        Shape::Region => return Err(unsupported(API, "領域の GetObjectA")),
         Shape::ColorSpace if MEASURED_COLORSPACE.contains(&size) => return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0),
         Shape::ColorSpace => return Err(unsupported(API, "既定の色空間に 0 と 124 以外の大きさ")),
         Shape::DefaultBitmap => return default_bitmap_object(win, env, size, out),
@@ -143,6 +146,8 @@ enum Shape {
     Brush(Brush),
     /// 既定の色空間。
     ColorSpace,
+    /// 領域 (GetObjectA は測っていない)。
+    Region,
     /// 既定のビットマップ。
     DefaultBitmap,
     /// DIB の BITMAP の 6 語。
@@ -173,6 +178,7 @@ fn shape_of(object: &Object) -> Shape {
             Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()])
         }
         Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object(bitmap)),
+        Object::Region(_) => Shape::Region,
     }
 }
 

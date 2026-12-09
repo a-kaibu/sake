@@ -3,7 +3,7 @@
 //! 矩形はゲストのメモリの 4 つの i32 (左・上・右・下)。幅か高さが 0 か負なら空。
 
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, read_bytes, unsupported, write_guest};
+use crate::win::api::{Api, At, FALSE, TRUE, api, read_rect_16, unsupported, write_guest};
 use crate::win::{Env, Reply, Windows};
 
 /// RECT の関数。
@@ -30,11 +30,8 @@ pub static APIS: [Api; 11] = [
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる
 fn read_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<[i32; 4], End> {
-    match read_bytes::<16>(win, env, at, addr)? {
-        Ok(bytes) => {
-            let word = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
-            Ok([word(0), word(1), word(2), word(3)])
-        }
+    match read_rect_16(win, env, at, addr)? {
+        Ok(words) => Ok(words),
         Err(_) => Err(unsupported(api, "読めない RECT")),
     }
 }

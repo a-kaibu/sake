@@ -100,7 +100,7 @@ pub static APIS: [Api; 17] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 80] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS, &super::atoms::APIS, &super::user::spi::APIS, &super::user::atoms::APIS, &super::user::monitors::APIS, &super::ctype::APIS, &super::gdi::font::APIS, &super::user::accel::APIS, &super::user::menu::APIS, &super::ole32::APIS, &super::codepage::bytemap::APIS, &super::user::menus::APIS, &super::affinity::APIS, &super::interlocked::APIS, &super::memstatus::APIS, &super::codepage::compare::APIS, &super::winmm::mixer::APIS, &super::winmm::mci::APIS, &super::fileversion::APIS, &super::special::APIS, &super::user::enumerate::APIS, &super::find::APIS, &super::open::APIS, &super::dostime::APIS, &super::user::wintext::APIS, &super::findres::APIS, &super::gdi::attrs::APIS, &super::user::syscolor::APIS, &super::user::menustate::APIS, &super::user::setmenu::APIS, &super::picture::APIS, &super::user::insertmenu::APIS, &super::gdi::fontlist::APIS, &super::user::rects::APIS];
+pub static TABLES: [&[Api]; 81] = [&APIS, &super::sync::APIS, &super::user::api::APIS, &super::gdi::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user::frame::APIS, &super::user::place::APIS, &super::gdi::device::APIS, &super::gdi::palette::APIS, &super::gdi::pen::APIS, &super::gdi::object::APIS, &super::user::display::APIS, &super::user::cursor::APIS, &super::user::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user::track::APIS, &super::user::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS, &super::atoms::APIS, &super::user::spi::APIS, &super::user::atoms::APIS, &super::user::monitors::APIS, &super::ctype::APIS, &super::gdi::font::APIS, &super::user::accel::APIS, &super::user::menu::APIS, &super::ole32::APIS, &super::codepage::bytemap::APIS, &super::user::menus::APIS, &super::affinity::APIS, &super::interlocked::APIS, &super::memstatus::APIS, &super::codepage::compare::APIS, &super::winmm::mixer::APIS, &super::winmm::mci::APIS, &super::fileversion::APIS, &super::special::APIS, &super::user::enumerate::APIS, &super::find::APIS, &super::open::APIS, &super::dostime::APIS, &super::user::wintext::APIS, &super::findres::APIS, &super::gdi::attrs::APIS, &super::user::syscolor::APIS, &super::user::menustate::APIS, &super::user::setmenu::APIS, &super::picture::APIS, &super::user::insertmenu::APIS, &super::gdi::fontlist::APIS, &super::user::rects::APIS, &super::gdi::regions::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -192,6 +192,24 @@ pub(crate) fn write_guest(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, b
 pub(crate) fn read_bytes<const N: usize>(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[u8; N], Reply>, End> {
     let mut bytes = [0u8; N];
     Ok(env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.map(|()| bytes).map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
+}
+
+/// ゲストの RECT `addr` から 4 つの語 [左, 上, 右, 下] を読む。読めなければ、呼び出し元のスレッドの
+/// アクセス違反の例外 (`Err` の返事)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::gdirect gdirect::the_gdirect_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+pub(crate) fn read_rect_16(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
+    let bytes = match read_bytes::<16>(win, env, at, addr)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let word = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
+    Ok(Ok([word(0), word(1), word(2), word(3)]))
 }
 
 pub(crate) const TRUE: u32 = 1;

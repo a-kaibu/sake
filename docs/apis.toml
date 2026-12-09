@@ -10,6 +10,14 @@
 #   出力の全体や終了コードなら「<名前>.golden: (<説明>)」。sake-lint の verified-lines が行の実在を確かめる。
 
 [[api]]
+module = "gdi32"
+name = "CombineRgn"
+args = 4
+contract = "2 つの領域をモードで組み合わせる。領域は走査線の分解で正規の形 (帯ごとに x の区間を演算し、同じ区間の続く帯は縦に繋げる)。結果の複雑さを返す。NULL か知らないモードなら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: or, and, xor, diff, copy, bad.mode, null.dst, null.a, data.or, data.and, data.xor, data.diff, data.copy"]
+
+[[api]]
 module = "user32"
 name = "CopyRect"
 args = 2
@@ -18,12 +26,76 @@ unsupported = ["読めない RECT", "書けない RECT"]
 verified = ["gdirect.golden: copyrect"]
 
 [[api]]
+module = "gdi32"
+name = "CreateRectRgn"
+args = 4
+contract = "矩形の領域を作る。幅か高さが 0 か負なら空の領域 (ハンドルはできる)。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: createrect, empty.w0"]
+
+[[api]]
+module = "gdi32"
+name = "CreateRectRgnIndirect"
+args = 1
+contract = "RECT から矩形の領域を作る。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: createrect"]
+
+[[api]]
 module = "user32"
 name = "EqualRect"
 args = 2
 contract = "4 つの欄が全て同じなら TRUE。NULL なら FALSE。"
 unsupported = ["読めない RECT", "書けない RECT"]
 verified = ["gdirect.golden: equal.yes, equal.no"]
+
+[[api]]
+module = "gdi32"
+name = "EqualRgn"
+args = 2
+contract = "2 つの領域が同じ点を持てば 1。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: equal.self, equal.other, equal.after"]
+
+[[api]]
+module = "gdi32"
+name = "ExtSelectClipRgn"
+args = 3
+contract = "clip と領域をモードで組み合わせて clip にし、複雑さを返す。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: extselect.or, ext:"]
+
+[[api]]
+module = "gdi32"
+name = "FillRgn"
+args = 3
+contract = "領域をブラシで PATCOPY する (clip の内側)。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: fillrgn, f:, null.fillrgn, null.rgn.fill"]
+
+[[api]]
+module = "gdi32"
+name = "GetClipRgn"
+args = 2
+contract = "clip を領域に写して 1。clip が無ければ 0。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: getclip, gc"]
+
+[[api]]
+module = "gdi32"
+name = "GetRegionData"
+args = 3
+contract = "RGNDATAHEADER と矩形の並びを書く。nRgnSize は矩形の並びだけの大きさ。0 か NULL なら必要な大きさ。NULL の領域なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: data.rect, got, hdr, null.data"]
+
+[[api]]
+module = "gdi32"
+name = "GetRgnBox"
+args = 2
+contract = "囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: box, rb, empty.box, eb, null.box"]
 
 [[api]]
 module = "kernel32"
@@ -64,6 +136,30 @@ args = 3
 contract = "dx・dy だけずらす。NULL なら FALSE。"
 unsupported = ["読めない RECT", "書けない RECT"]
 verified = ["gdirect.golden: offset, or"]
+
+[[api]]
+module = "gdi32"
+name = "OffsetRgn"
+args = 3
+contract = "領域をずらして複雑さを返す。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: offset, ob, null.offset"]
+
+[[api]]
+module = "gdi32"
+name = "PtInRegion"
+args = 3
+contract = "点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: pt.in, pt.edge, pt.left, pt.out, empty.pt, null.pt"]
+
+[[api]]
+module = "gdi32"
+name = "RectInRegion"
+args = 2
+contract = "矩形が領域と少しでも重なれば 1。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+verified = ["gdirgn.golden: rin.in, rin.part, rin.out"]
 
 [[api]]
 module = "user32"
@@ -1338,12 +1434,9 @@ verified = ["gdiframe.golden: invert, i0, i1, i2, null.inv"]
 module = "gdi32"
 name = "SelectClipRgn"
 args = 2
-contract = "NULL の領域で clip を外して SIMPLEREGION。"
-unsupported = [
-    "DC でないハンドル",
-    "領域の指定",
-]
-verified = ["gdi.golden: clip.reset, clip.reset.again, dib32.unclipped"]
+contract = "領域の写しを clip にする (選んだ後で元を変えても変わらない)。NULL なら clip を無くして SIMPLEREGION。他は clip の複雑さを返す。"
+unsupported = ["領域でないハンドル"]
+verified = ["gdi.golden: clip.reset, clip.reset.again, dib32.unclipped", "gdirgn.golden: selectclip, clip1:, clip2:"]
 
 [[api]]
 module = "gdi32"

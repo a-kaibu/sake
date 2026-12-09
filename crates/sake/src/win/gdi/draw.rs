@@ -1764,11 +1764,97 @@ pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rec
 pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SelectClipRgn";
     dc_of(win, API, dc)?;
-    if region != 0 {
-        return Err(unsupported(API, "領域の指定"));
+    if region == 0 {
+        win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
+        return Ok(Reply::Return(SIMPLEREGION));
     }
-    win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
-    Ok(Reply::Return(SIMPLEREGION))
+    // 領域は写しで持つ — 選んだ後で元の領域を変えても clip は変わらない (guest/gdirgn.golden)。
+    let clip = win.gdi.region(Hgdi(region)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let complexity = super::regions::complexity(&clip);
+    win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
+    Ok(Reply::Return(complexity))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、領域でないハンドル、測っていないモードなら `End`
+/// - 後: clip と領域をモードで組み合わせて clip にし、clip の複雑さを返す。NULL なら 0
+/// - 変える: win
+/// - 失敗: 何も変えない
+pub(super) fn ext_select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region, mode]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "ExtSelectClipRgn";
+    use super::regions::{Mode, combine_scanline, complexity};
+    dc_of(win, API, dc)?;
+    let mode = Mode::of(mode).ok_or(unsupported(API, "測っていないモード"))?;
+    if region == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let rgn = win.gdi.region(Hgdi(region)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let combined = match (&current.clip, mode) {
+        // clip が無ければ面の全体は無限なので、AND は領域そのもの、OR も無限 — 測っていないので領域をそのままにするのは COPY と同じ形に限る。
+        (None, Mode::Copy) => rgn,
+        (None, Mode::Or) => return Err(unsupported(API, "clip の無い DC への OR")),
+        (None, _) => rgn,
+        (Some(_), Mode::Copy) => rgn,
+        (Some(clip), _) => combine_scanline(clip.areas(), rgn.areas(), mode),
+    };
+    let complexity = complexity(&combined);
+    current.clip = Some(combined);
+    Ok(Reply::Return(complexity))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、領域でないハンドルなら `End`
+/// - 後: clip を領域に写して 1。clip が無ければ 0 で領域は変えない。NULL なら 0
+/// - 変える: win
+/// - 失敗: 何も変えない
+pub(super) fn get_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetClipRgn";
+    use crate::win::gdi::Object;
+    let current = dc_of(win, API, dc)?;
+    if region == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let clip = match &current.clip {
+        None => return Ok(Reply::Return(0)),
+        Some(clip) => clip.clone(),
+    };
+    match win.gdi.get_mut(Hgdi(region)) {
+        Some(Object::Region(into)) => *into = clip,
+        _ => return Err(unsupported(API, "領域でないハンドル")),
+    }
+    Ok(Reply::Return(1))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、領域でないかブラシでないハンドル、`fill` の拒むものは `End`
+/// - 後: 領域の矩形を論理の座標から装置の座標にし、ブラシで PATCOPY して 1。NULL なら 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `fill` に従う
+pub(super) fn fill_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, brush]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "FillRgn";
+    if dc == 0 || rgn == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let target = target(win, API, dc)?;
+    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let areas = region.areas().to_vec();
+    for area in areas {
+        // 領域の座標は論理の座標 — 矩形の両端を装置の座標にする。
+        let clamp32 = |v: i64| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+        let left = i32::try_from(clamp32(area.left)).map_err(|_| state("領域の座標"))?;
+        let top = i32::try_from(clamp32(area.top)).map_err(|_| state("領域の座標"))?;
+        let right = i32::try_from(clamp32(area.right)).map_err(|_| state("領域の座標"))?;
+        let bottom = i32::try_from(clamp32(area.bottom)).map_err(|_| state("領域の座標"))?;
+        let (x0, y0) = target.dc.device(left, top);
+        let (x1, y1) = target.dc.device(right, bottom);
+        fill(win, env, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)?;
+    }
+    Ok(Reply::Return(1))
 }
 
 /// # 契約

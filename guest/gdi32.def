@@ -75,3 +75,17 @@ GdiTransparentBlt@44
     GetStretchBltMode@4
     GetPolyFillMode@4
     GetClipBox@8
+    Arc@36
+    Chord@36
+    Pie@36
+    CreateRectRgn@16
+    CombineRgn@16
+    FillRgn@12
+    PtInRegion@12
+    RectInRegion@8
+    OffsetRgn@12
+    EqualRgn@8
+    GetRegionData@12
+    GetRgnBox@8
+    GetClipRgn@8
+    ExtSelectClipRgn@12

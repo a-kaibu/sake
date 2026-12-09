@@ -450,6 +450,7 @@ sake::gdipat gdipat::the_gdipat_scenario_matches_windows
 sake::gdiplg gdiplg::the_gdiplg_scenario_matches_windows
 sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows
 sake::gdirect gdirect::the_gdirect_scenario_matches_windows
+sake::gdirgn gdirgn::the_gdirgn_scenario_matches_windows
 sake::gdistr gdistr::the_gdistr_scenario_matches_windows
 sake::gdistretch gdistretch::the_gdistretch_scenario_matches_windows
 sake::gditodev gditodev::the_gditodev_scenario_matches_windows

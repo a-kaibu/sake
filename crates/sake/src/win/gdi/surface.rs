@@ -448,6 +448,35 @@ impl Region {
     pub fn contains(&self, x: i64, y: i64) -> bool {
         self.0.iter().any(|area| area.contains(x, y))
     }
+
+    /// 正規に並んだ矩形からそのまま作る (領域の演算の結果用)。
+    ///
+    /// # 契約
+    /// - 前: `areas` は互いに重ならない
+    /// - 後: その矩形の組の領域
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    #[must_use]
+    pub(crate) fn of_sorted(areas: Vec<Area>) -> Region {
+        Region(areas.into_iter().filter(|area| !area.is_empty()).collect())
+    }
+
+    /// ずらした領域。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 全ての矩形を dx・dy だけずらした領域
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    #[must_use]
+    pub fn offset(&self, dx: i64, dy: i64) -> Region {
+        Region(self.0.iter().map(|area| Area {
+            left: area.left.saturating_add(dx),
+            top: area.top.saturating_add(dy),
+            right: area.right.saturating_add(dx),
+            bottom: area.bottom.saturating_add(dy),
+        }).collect())
+    }
 }
 
 /// DIB の大きさと行の並び。作るときに行の幅と全体の大きさが 32 ビットに収まることを確かめる。
