@@ -37,6 +37,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - GradientFill: 16bit 道は切り捨て補間、8bit は上位バイト。番号検査は off-by-one で寛容 (>nvertices でのみ FALSE)
 - LineTo: 終点を含まない・位置は終点へ・浅い線は主軸に進め従軸は真ん中丸め (2i·minor+major)/(2·major)
 - Rectangle: [l,r)×[t,b) ブラシで塗り枠をペンで上書き
+- 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
 
 ## テキスト計測 (gditext.golden で確定)
