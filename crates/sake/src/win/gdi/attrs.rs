@@ -11,7 +11,7 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 
 /// DC の属性とブラシの関数。
-pub static APIS: [Api; 24] = [
+pub static APIS: [Api; 26] = [
     api!("gdi32", "SetBkColor", set_bk_color, 2),
     api!("gdi32", "GetBkColor", get_bk_color, 1),
     api!("gdi32", "GetTextColor", get_text_color, 1),
@@ -35,6 +35,8 @@ pub static APIS: [Api; 24] = [
     api!("gdi32", "SetTextCharacterExtra", set_text_character_extra, 2),
     api!("gdi32", "GetTextCharacterExtra", get_text_character_extra, 1),
     api!("gdi32", "SetArcDirection", set_arc_direction, 2),
+    api!("gdi32", "SaveDC", save_dc, 1),
+    api!("gdi32", "RestoreDC", restore_dc, 2),
     api!("gdi32", "GetArcDirection", get_arc_direction, 1),
 ];
 
@@ -479,4 +481,63 @@ fn unrealize_object(win: &mut Windows, _: &mut Env<'_>, _: At, [object]: [u32; 1
         Some(Object::Pen(..)) => Ok(Reply::Return(FALSE)),
         Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(..) | Object::ColorSpace | Object::Dc(_) | Object::Region(_)) | None => Err(unsupported("UnrealizeObject", "ブラシとペンでないハンドル")),
     }
+}
+
+/// GDI の SaveDC: DC の状態 (面と選んだオブジェクト・clip・属性、全部) をその DC の積み場に写して積み、深さ (1 始まり) を返す。
+///
+/// 実機で測った規則 (guest/gditext.golden): 最初は 1、続けて積むと 2。NULL の DC は 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドルなら `End`
+/// - 後: DC なら状態を積んで深さを返す。NULL の DC は 0。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: win
+/// - 失敗: 変えうる win — なし (unsupported は変えない)
+fn save_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "SaveDC";
+    if dc == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let snapshot = dc_of(win, API, dc)?;
+    win.gdi.saved_dcs.entry(Hgdi(dc)).or_default().push(snapshot);
+    let depth = win.gdi.saved_dcs.get(&Hgdi(dc)).map(Vec::len).unwrap_or(0);
+    Ok(Reply::Return(u32::try_from(depth).unwrap_or(u32::MAX)))
+}
+
+/// GDI の RestoreDC: 積んだ状態に戻す。負の数は今の深さからさかのぼる数、正の数は絶対の深さ。
+/// 戻すと、戻した深さとその上は捨てる (だから全部戻すと次の SaveDC はまた 1)。
+///
+/// 実機で測った規則 (guest/gditext.golden): -1 で一つ戻る。絶対の深さ 1 で最初に戻る。
+/// 無い深さ (99) と 0 は FALSE。NULL の DC は FALSE。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドルなら `End`
+/// - 後: DC で戻す先があれば状態を戻して TRUE。NULL の DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: win
+/// - 失敗: 変えうる win — なし (unsupported は変えない)
+fn restore_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc, level]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "RestoreDC";
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let _ = dc_of(win, API, dc)?;
+    let level = i32::from_le_bytes(level.to_le_bytes());
+    let stack = win.gdi.saved_dcs.get(&Hgdi(dc)).map_or(&[][..], Vec::as_slice);
+    let len = i64::try_from(stack.len()).unwrap_or(i64::MAX);
+    // 戻した後の積み場の深さ: 正なら level - 1、負なら len + level。
+    let rest = if level > 0 { i64::from(level).saturating_sub(1) } else { len.saturating_add(i64::from(level)) };
+    if level == 0 || rest < 0 || rest >= len {
+        return Ok(Reply::Return(FALSE));
+    }
+    let index = usize::try_from(rest).unwrap_or(usize::MAX);
+    let Some(snapshot) = stack.get(index).cloned() else {
+        return Ok(Reply::Return(FALSE));
+    };
+    win.gdi.saved_dcs.entry(Hgdi(dc)).or_default().truncate(index);
+    let Some(dc) = win.gdi.dc_mut(Hgdi(dc)) else {
+        return Err(state("DC が無い"));
+    };
+    *dc = snapshot;
+    Ok(Reply::Return(TRUE))
 }

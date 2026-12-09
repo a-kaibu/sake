@@ -29,6 +29,10 @@ IMPORT BOOL WINAPI GetCurrentPositionEx(HDC dc, void *pos);
 IMPORT BOOL WINAPI GetCharWidth32A(HDC dc, unsigned first, unsigned last, void *widths);
 IMPORT BOOL WINAPI GetCharABCWidthsA(HDC dc, unsigned first, unsigned last, void *abc);
 IMPORT BOOL WINAPI GetTextExtentExPointA(HDC dc, const char *text, int len, int maxwidth, int *fit, int *partial, void *size);
+IMPORT int WINAPI SaveDC(HDC dc);
+IMPORT BOOL WINAPI RestoreDC(HDC dc, int level);
+IMPORT COLORREF WINAPI SetTextColor(HDC dc, COLORREF color);
+IMPORT COLORREF WINAPI GetTextColor(HDC dc);
 
 static void showtm(HDC dc, const char *tag) {
     static DWORD tm[16];
@@ -331,6 +335,27 @@ int WINAPI entry(void) {
         }
         line("pp.null", (DWORD)PolyPolygon(NULL, pts, counts, 2));
         line("plt.null", (DWORD)PolylineTo(NULL, pts, 2));
+
+        /* SaveDC/RestoreDC: 深さと戻り値、属性の保存 */
+        line("sv.null", (DWORD)SaveDC(NULL));
+        SetTextColor(md, 0x00FF0000);
+        line("sv.first", (DWORD)SaveDC(md));
+        SetTextColor(md, 0x0000FF00);
+        SetTextAlign(md, 6);
+        line("sv.second", (DWORD)SaveDC(md));
+        SetTextColor(md, 0x000000FF);
+        line("sv.color", (DWORD)GetTextColor(md));
+        line("rs.back", (DWORD)RestoreDC(md, -1));
+        line("rs.color", (DWORD)GetTextColor(md));
+        line("rs.align", (DWORD)GetTextAlign(md));
+        line("rs.abs", (DWORD)RestoreDC(md, 1));
+        line("rs.color2", (DWORD)GetTextColor(md));
+        line("rs.align2", (DWORD)GetTextAlign(md));
+        line("rs.gone", (DWORD)RestoreDC(md, 99));
+        line("rs.zero", (DWORD)RestoreDC(md, 0));
+        line("rs.null", (DWORD)RestoreDC(NULL, -1));
+        line("sv.again", (DWORD)SaveDC(md));
+        RestoreDC(md, -1);
         (void)dp;
         (void)bits;
     }

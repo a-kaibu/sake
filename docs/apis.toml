@@ -3539,6 +3539,14 @@ unsupported = ["無いウィンドウ", "表に無い名前", "付けたとき�
 verified = ["atoms.golden: prop.remove, prop.remove.again, prop.remove.atom, prop.refs.removed, prop.refs.set_remove, prop.refs.atom_removed"]
 
 [[api]]
+module = "gdi32"
+name = "RestoreDC"
+args = 2
+contract = "積んだ DC の状態に戻す。負の数はさかのぼる数、正の数は絶対の深さ。戻した深さとその上は捨てる。無い深さと 0 は FALSE。NULL の DC は FALSE。"
+unsupported = ["DC でないハンドル"]
+verified = ["gditext.golden: rs.back, rs.abs, rs.gone, rs.zero, rs.null, rs.color, rs.align"]
+
+[[api]]
 module = "kernel32"
 name = "ResumeThread"
 args = 1
@@ -3561,6 +3569,14 @@ args = 4
 contract = "CSIDL_PERSONAL は C:\\Users\\sake\\Documents、CSIDL_APPDATA は C:\\Users\\sake\\AppData\\Roaming (利用者の名前は機械ごとなので sake) を書いて TRUE。成功しても最後のエラーは ERROR_NO_TOKEN。"
 unsupported = ["測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー", "作る指定", "書けない入れ物"]
 verified = ["krkrpaths.golden: personal, appdata"]
+
+[[api]]
+module = "gdi32"
+name = "SaveDC"
+args = 1
+contract = "DC の状態を積んで深さ (1 始まり) を返す。NULL の DC は 0。"
+unsupported = ["DC でないハンドル"]
+verified = ["gditext.golden: sv.first, sv.second, sv.again, sv.null"]
 
 [[api]]
 module = "user32"

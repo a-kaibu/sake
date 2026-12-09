@@ -100,6 +100,8 @@ GdiTransparentBlt@44
     InvertRgn@8
     FrameRgn@20
     SetTextAlign@8
+    SaveDC@4
+    RestoreDC@8
     GetTextAlign@4
     GetTextMetricsA@8
     GetTextExtentPoint32A@16

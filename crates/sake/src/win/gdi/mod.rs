@@ -261,12 +261,14 @@ pub struct Gdi {
     pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<fontlist::Walk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
+    /// SaveDC で積んだ DC の状態 (深さは 1 始まりで、積んだ数)。RestoreDC で戻すと、戻した深さとその上は捨てる。
+    pub(crate) saved_dcs: BTreeMap<Hgdi, Vec<Dc>>,
 }
 
 impl Default for Gdi {
     fn default() -> Gdi {
         let objects = stock_objects().into_iter().map(|(index, object)| (stock(index), object)).collect();
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new() }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), saved_dcs: BTreeMap::new() }
     }
 }
 
