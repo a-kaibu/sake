@@ -89,3 +89,8 @@ GdiTransparentBlt@44
     GetRgnBox@8
     GetClipRgn@8
     ExtSelectClipRgn@12
+    CreateEllipticRgn@16
+    CreatePolygonRgn@12
+    PaintRgn@8
+    InvertRgn@8
+    FrameRgn@20

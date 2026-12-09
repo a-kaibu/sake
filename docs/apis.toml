@@ -27,6 +27,14 @@ verified = ["gdirect.golden: copyrect"]
 
 [[api]]
 module = "gdi32"
+name = "CreatePolygonRgn"
+args = 3
+contract = "多角形の領域を作る。整数の走査線で辺との交差を対にし、整数の x で両端を含まない (描画の Polygon の画素の中心の規則とは違う)。NULL や頂数が 2 より小さいか知らない形なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない点", "ハンドルの番号が尽きた"]
+verified = ["gdirgn2.golden: polygon, data.tri, null.poly"]
+
+[[api]]
+module = "gdi32"
 name = "CreateRectRgn"
 args = 4
 contract = "矩形の領域を作る。幅か高さが 0 か負なら空の領域 (ハンドルはできる)。"
@@ -72,6 +80,14 @@ args = 3
 contract = "領域をブラシで PATCOPY する (clip の内側)。NULL なら 0。"
 unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
 verified = ["gdirgn.golden: fillrgn, f:, null.fillrgn, null.rgn.fill"]
+
+[[api]]
+module = "gdi32"
+name = "FrameRgn"
+args = 5
+contract = "領域の縁をブラシで塗る。縁は領域の画素で、左右 w・上下 h 以内の近傍に領域の外があるもの。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない点", "ハンドルの番号が尽きた"]
+verified = ["gdirgn2.golden: framergn, fr:, null.frame"]
 
 [[api]]
 module = "gdi32"
@@ -122,6 +138,14 @@ unsupported = ["読めない RECT", "書けない RECT"]
 verified = ["gdirect.golden: intersect, intersect.touch, intersect.apart, xr, xt, xa"]
 
 [[api]]
+module = "gdi32"
+name = "InvertRgn"
+args = 2
+contract = "領域の画素を反転する。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない点", "ハンドルの番号が尽きた"]
+verified = ["gdirgn2.golden: invertrgn, i:, null.invert"]
+
+[[api]]
 module = "user32"
 name = "IsRectEmpty"
 args = 1
@@ -144,6 +168,14 @@ args = 3
 contract = "領域をずらして複雑さを返す。NULL なら 0。"
 unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
 verified = ["gdirgn.golden: offset, ob, null.offset"]
+
+[[api]]
+module = "gdi32"
+name = "PaintRgn"
+args = 2
+contract = "領域を DC の選んであるブラシで PATCOPY する。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない点", "ハンドルの番号が尽きた"]
+verified = ["gdirgn2.golden: paintrgn, p:, null.paint, null.rgn.paint"]
 
 [[api]]
 module = "gdi32"

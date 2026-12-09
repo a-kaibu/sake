@@ -131,6 +131,8 @@ pub const GDIRECT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdirect.exe
 pub const GDIARC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiarc.exe"));
 /// GDI の領域のゲスト (`guest/gdirgn.c`)。
 pub const GDIRGN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdirgn.exe"));
+/// GDI の領域の残りのゲスト (`guest/gdirgn2.c`)。
+pub const GDIRGN2: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdirgn2.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -192,6 +194,8 @@ pub const GDIRECT_GOLDEN: &[u8] = include_bytes!("../../../guest/gdirect.golden"
 pub const GDIARC_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiarc.golden");
 /// Windows の実機で測った gdirgn の出力。
 pub const GDIRGN_GOLDEN: &[u8] = include_bytes!("../../../guest/gdirgn.golden");
+/// Windows の実機で測った gdirgn2 の出力。
+pub const GDIRGN2_GOLDEN: &[u8] = include_bytes!("../../../guest/gdirgn2.golden");
 /// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
 pub const DDDC_EXIT: u32 = 42;
 /// DirectDraw の Lock の矩形の意味論のゲストの終了コード。
@@ -244,6 +248,8 @@ pub const GDIRECT_EXIT: u32 = 42;
 pub const GDIARC_EXIT: u32 = 42;
 /// gdirgn のゲストの出る番号。
 pub const GDIRGN_EXIT: u32 = 42;
+/// gdirgn2 のゲストの出る番号。
+pub const GDIRGN2_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;

@@ -11,7 +11,7 @@ use crate::win::gdi::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows};
 
 /// 領域の関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 10] = [
     api!("gdi32", "CreateRectRgn", create_rect_rgn, 4),
     api!("gdi32", "CreateRectRgnIndirect", create_rect_rgn_indirect, 1),
     api!("gdi32", "CombineRgn", combine_rgn, 4),
@@ -21,6 +21,7 @@ pub static APIS: [Api; 9] = [
     api!("gdi32", "EqualRgn", equal_rgn, 2),
     api!("gdi32", "GetRegionData", get_region_data, 3),
     api!("gdi32", "GetRgnBox", get_rgn_box, 2),
+    api!("gdi32", "CreatePolygonRgn", create_polygon_rgn, 3),
 ];
 
 /// 領域の複雑さ: 空なら 1、1 つの矩形なら 2、他は 3。
@@ -454,4 +455,145 @@ fn get_rgn_box(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 
         return Err(unsupported(API, "書けない RECT"));
     }
     Ok(Reply::Return(complexity(&region)))
+}
+
+/// 床への除算 (b は正)。
+///
+/// # 契約
+/// - 前: b は正
+/// - 後: a ÷ b の床
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn floor_div(a: i64, b: i64) -> i64 {
+    let q = a.checked_div(b).unwrap_or(0);
+    if a.checked_rem(b).unwrap_or(0) != 0 && ((a < 0) != (b < 0)) {
+        q.saturating_sub(1)
+    } else {
+        q
+    }
+}
+
+/// 走査線の整数の交差 (分子と分母。x = num/den)。
+struct Crossing {
+    num: i64,
+    den: i64,
+    updown: i64,
+}
+
+/// 整数の走査線 `y` と多角形の辺の交差を、x の昇順で集める。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 辺をまたぐごとの交差 (x の昇順)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn crossings_at(verts: &[(i64, i64)], y: i64) -> Vec<Crossing> {
+    let mut crossings = Vec::new();
+    let n = verts.len();
+    for i in 0..n {
+        let next = if i.saturating_add(1) == n { 0 } else { i.saturating_add(1) };
+        let (Some(&(x1, y1)), Some(&(x2, y2))) = (verts.get(i), verts.get(next)) else { continue };
+        if y1 == y2 {
+            continue;
+        }
+        if y < y1.min(y2) || y >= y1.max(y2) {
+            continue;
+        }
+        let dy = y2.saturating_sub(y1);
+        let num = x1.saturating_mul(dy).saturating_add(y.saturating_sub(y1).saturating_mul(x2.saturating_sub(x1)));
+        let (num, den) = if dy < 0 { (num.saturating_neg(), dy.saturating_neg()) } else { (num, dy) };
+        crossings.push(Crossing { num, den, updown: if y2 > y1 { 1 } else { -1 } });
+    }
+    crossings.sort_by(|a, b| a.num.saturating_mul(b.den).cmp(&b.num.saturating_mul(a.den)));
+    crossings
+}
+
+/// 交差を対にする (塗りの形で)。
+///
+/// # 契約
+/// - 前: `crossings` は x の昇順
+/// - 後: 塗る区間の対。交互なら単に並んで対、巻数なら深さが 0 から入って 0 に戻るまで
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn pair_crossings(crossings: &[Crossing], winding: bool) -> Vec<(&Crossing, &Crossing)> {
+    let mut spans = Vec::new();
+    if winding {
+        let mut depth: i64 = 0;
+        let mut start: Option<&Crossing> = None;
+        for c in crossings {
+            let was = depth;
+            depth = depth.saturating_add(c.updown);
+            if was == 0 && depth != 0 {
+                start = Some(c);
+            } else if was != 0 && depth == 0 && let Some(lo) = start.take() {
+                spans.push((lo, c));
+            }
+        }
+    } else {
+        let mut iter = crossings.iter();
+        while let (Some(lo), Some(hi)) = (iter.next(), iter.next()) {
+            spans.push((lo, hi));
+        }
+    }
+    spans
+}
+
+/// 多角形の領域の走査線の矩形。整数の x で両端を含まない (guest/gdirgn2.golden。
+/// 画素の中心で塗る描画の Polygon とは規則が違う)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 行ごとの矩形の列 (正規化はしていない)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
+    let mut out = Vec::new();
+    let ymin = verts.iter().map(|v| v.1).min().unwrap_or(0);
+    let ymax = verts.iter().map(|v| v.1).max().unwrap_or(0);
+    let mut y = ymin;
+    while y <= ymax {
+        let crossings = crossings_at(verts, y);
+        for (lo, hi) in pair_crossings(&crossings, winding) {
+            // 整数の x で lo より大きく hi より小さい (両端を含まない — guest/gdirgn2.golden の頂点の行)。
+            // 左は floor(lo)+1、右は ceil(hi) (排他)。den は正に直してある。
+            let left = floor_div(lo.num, lo.den).saturating_add(1);
+            let right = floor_div(hi.num.saturating_add(hi.den).saturating_sub(1), hi.den);
+            if right > left {
+                out.push(Area { left, top: y, right, bottom: y.saturating_add(1) });
+            }
+        }
+        y = y.saturating_add(1);
+    }
+    out
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない点、ハンドルの番号が尽きたら `End`
+/// - 後: 多角形の領域を作ってハンドルを返す。整数の x で両端を含まない走査。NULL や頂数が 2 より小さいか知らない形なら 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読むために借りる
+fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, count, mode]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "CreatePolygonRgn";
+    if points == 0 || count < 2 {
+        return Ok(Reply::Return(0));
+    }
+    let winding = match mode {
+        1 => false,
+        2 => true,
+        _ => return Ok(Reply::Return(0)),
+    };
+    let mut verts = Vec::new();
+    for i in 0..count {
+        let addr = points.wrapping_add(i.wrapping_mul(8));
+        let [x, y, _, _] = match read_rect_16(win, env, at, addr)? {
+            Ok(words) => words,
+            Err(_) => return Err(unsupported(API, "読めない点")),
+        };
+        verts.push((i64::from(x), i64::from(y)));
+    }
+    let rows = polygon_rows(&verts, winding);
+    let region = combine_scanline(&rows, &[], Mode::Or);
+    let handle = insert_region(win, API, region)?;
+    Ok(Reply::Return(handle))
 }

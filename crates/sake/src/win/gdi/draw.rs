@@ -1828,6 +1828,29 @@ pub(super) fn get_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, regio
     Ok(Reply::Return(1))
 }
 
+/// 領域の矩形を装置の座標にした列。論理の座標の矩形を両端 `device` に通す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 座標が i32 に潰せなければ `End`
+/// - 後: 領域の矩形を装置の座標にした列
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn region_device_areas(dc: &Dc, region: &Region) -> Result<Vec<Area>, End> {
+    let mut out = Vec::new();
+    for area in region.areas() {
+        let clamp32 = |v: i64| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+        let left = i32::try_from(clamp32(area.left)).map_err(|_| state("領域の座標"))?;
+        let top = i32::try_from(clamp32(area.top)).map_err(|_| state("領域の座標"))?;
+        let right = i32::try_from(clamp32(area.right)).map_err(|_| state("領域の座標"))?;
+        let bottom = i32::try_from(clamp32(area.bottom)).map_err(|_| state("領域の座標"))?;
+        let (x0, y0) = dc.device(left, top);
+        let (x1, y1) = dc.device(right, bottom);
+        out.push(Area { left: x0, top: y0, right: x1, bottom: y1 });
+    }
+    Ok(out)
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でない、領域でないかブラシでないハンドル、`fill` の拒むものは `End`
@@ -1842,20 +1865,112 @@ pub(super) fn fill_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, br
     let target = target(win, API, dc)?;
     let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
     let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
-    let areas = region.areas().to_vec();
-    for area in areas {
-        // 領域の座標は論理の座標 — 矩形の両端を装置の座標にする。
-        let clamp32 = |v: i64| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
-        let left = i32::try_from(clamp32(area.left)).map_err(|_| state("領域の座標"))?;
-        let top = i32::try_from(clamp32(area.top)).map_err(|_| state("領域の座標"))?;
-        let right = i32::try_from(clamp32(area.right)).map_err(|_| state("領域の座標"))?;
-        let bottom = i32::try_from(clamp32(area.bottom)).map_err(|_| state("領域の座標"))?;
-        let (x0, y0) = target.dc.device(left, top);
-        let (x1, y1) = target.dc.device(right, bottom);
-        fill(win, env, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)?;
+    for area in region_device_areas(&target.dc, &region)? {
+        fill(win, env, API, &target, area, brush, PATCOPY)?;
     }
     Ok(Reply::Return(1))
 }
+
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、領域でないハンドル、実線でないか太いペン、`fill` の拒むものは `End`
+/// - 後: 領域を DC の選んであるブラシで PATCOPY して 1。NULL なら 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `fill` に従う
+pub(super) fn paint_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "PaintRgn";
+    if dc == 0 || rgn == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let target = target(win, API, dc)?;
+    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let brush = selected_brush(win, &target.dc)?;
+    for area in region_device_areas(&target.dc, &region)? {
+        fill(win, env, API, &target, area, brush, PATCOPY)?;
+    }
+    Ok(Reply::Return(1))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、領域でないハンドル、帯を読み書きできなければ `End`
+/// - 後: 領域の画素を反転して 1。NULL なら 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 読み書きの途中で止まる
+pub(super) fn invert_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "InvertRgn";
+    if dc == 0 || rgn == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let target = target(win, API, dc)?;
+    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    for device_area in region_device_areas(&target.dc, &region)? {
+        for part in target.clip.intersect(device_area).areas().to_vec() {
+            paint(win, env, &target.pixels, part, |_, _, old| Ok(!old))?;
+        }
+    }
+    Ok(Reply::Return(1))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、領域でないかブラシでないハンドル、帯を読み書きできなければ `End`
+/// - 後: 領域の縁をブラシで塗って 1。縁は領域の画素で、左右 w・上下 h 以内の近傍に領域の外があるもの (guest/gdirgn2.golden)。NULL なら 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 読み書きの途中で止まる
+pub(super) fn frame_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, brush, w, h]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "FrameRgn";
+    if dc == 0 || rgn == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let target = target(win, API, dc)?;
+    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let (w, h) = (i64::from(w.cast_signed()), i64::from(h.cast_signed()));
+    // 縁の判定は領域の座標 (論理) で行い、塗りは装置の座標に直す。原点のずらしだけなので形は変わらない。
+    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let rows: Vec<Area> = region.areas().to_vec();
+    let inside = |x: i64, y: i64| rows.iter().any(|a| x >= a.left && x < a.right && y >= a.top && y < a.bottom);
+    let bounds = match region.bounds() {
+        None => return Ok(Reply::Return(1)),
+        Some(bounds) => bounds,
+    };
+    let mut y = bounds.top;
+    while y < bounds.bottom {
+        let mut x = bounds.left;
+        while x < bounds.right {
+            if inside(x, y) {
+                let mut edge = false;
+                let mut dy = h.saturating_neg();
+                'outer: while dy <= h {
+                    let mut dx = w.saturating_neg();
+                    while dx <= w {
+                        if (dx != 0 || dy != 0) && !inside(x.saturating_add(dx), y.saturating_add(dy)) {
+                            edge = true;
+                            break 'outer;
+                        }
+                        dx = dx.saturating_add(1);
+                    }
+                    dy = dy.saturating_add(1);
+                }
+                if edge {
+                    let xi = i32::try_from(x.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).map_err(|_| state("領域の座標"))?;
+                    let yi = i32::try_from(y.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).map_err(|_| state("領域の座標"))?;
+                    let (px, py) = target.dc.device(xi, yi);
+                    let cell = Area { left: px, top: py, right: px.saturating_add(1), bottom: py.saturating_add(1) };
+                    for part in target.clip.intersect(cell).areas().to_vec() {
+                        paint(win, env, &target.pixels, part, |px_, py_, _| Ok(pat.at(px_, py_)))?;
+                    }
+                }
+            }
+            x = x.saturating_add(1);
+        }
+        y = y.saturating_add(1);
+    }
+    Ok(Reply::Return(1))
+}
+
 
 /// # 契約
 /// - 前: なし
