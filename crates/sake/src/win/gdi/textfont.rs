@@ -221,3 +221,184 @@ pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
     let b = right.checked_sub(a)?.max(1).checked_add(bold)?;
     Some((a, b, w.checked_sub(a)?.checked_sub(b)?))
 }
+
+/// グリフの矩形の列 (このフォントのグリフは全て矩形): 輪郭が角を時計回りに回る矩形なら (x0, y0, x1, y1)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 矩形でない輪郭があれば `None`、グリフが無ければ空 @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+fn rects(font: &Ttf, glyph: u16) -> Option<Vec<(i64, i64, i64, i64)>> {
+    let index = usize::from(glyph);
+    let slot = font.glyphs.get(index)?;
+    let Some((_, contours)) = slot else {
+        return Some(Vec::new());
+    };
+    let mut out = Vec::new();
+    for c in contours {
+        match c.as_slice() {
+            [(x0, y0), (xa, y1), (x1, yb), (xc, yc)] if *xa == *x0 && *yb == *y1 && *xc == *x1 && *yc == *y0 && x0 < x1 && y0 < y1 => {
+                out.push((i64::from(*x0), i64::from(*y0), i64::from(*x1), i64::from(*y1)));
+            }
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
+/// グリフの矩形が k 倍細かい升目で灯す画素の集合: アウトラインを丸めた ppem の 1/64 ピクセルに置いて
+/// k 倍し、画素の真ん中が辺を含めて入れば灯す。走査線が画素の真ん中の間で矩形を横切るときは
+/// ドロップアウトの画素を灯す (ただし横切りのもう片方が灯っていれば灯さない)。
+///
+/// # 契約
+/// - 前: k は正
+/// - 拒む: なし
+/// - 後: 升目の画素の集合 (両方向で画素の真ん中の間の矩形があれば `None`) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
+    if z.italic {
+        return slanted(z, rs, k);
+    }
+    let q = |v: i64| z.q(v).wrapping_mul(k);
+    let rs: Vec<(i64, i64, i64, i64)> = rs.iter().map(|&(a, b, c, d)| (q(a), q(b), q(c), q(d))).collect();
+    let mut lit = std::collections::BTreeSet::new();
+    let (Some(mx), Some(my)) = (rs.iter().map(|x| x.0).min(), rs.iter().map(|x| x.1).min()) else {
+        return Some(lit);
+    };
+    let (bx, by) = (ceil(mx.wrapping_sub(32), 64), ceil(my.wrapping_sub(32), 64));
+    // 横切りのドロップアウトの画素ともう片方: 矩形の辺のある画素の真ん中より左なら右の画素がドロップアウト、
+    // 黒い箱 (左辺を半分下に丸めた) より前なら左右が入れ替わる。
+    let drop = |lo: i64, b: i64| {
+        let p = lo.wrapping_sub(32).div_euclid(64);
+        if p < b { (p.wrapping_add(1), p) } else { (p, p.wrapping_add(1)) }
+    };
+    let mut across = Vec::new();
+    let mut down = Vec::new();
+    for &(x0, y0, x1, y1) in &rs {
+        let cols: Vec<i64> = (ceil(x0.wrapping_sub(32), 64)..=x1.wrapping_sub(32).div_euclid(64)).collect();
+        let rows: Vec<i64> = (ceil(y0.wrapping_sub(32), 64)..=y1.wrapping_sub(32).div_euclid(64)).collect();
+        for &i in &cols {
+            for &j in &rows {
+                lit.insert((i, j));
+            }
+        }
+        match (cols.is_empty(), rows.is_empty()) {
+            (false, false) => {}
+            (true, false) => across.extend(rows.iter().map(|&j| (drop(x0, bx), j))),
+            (false, true) => down.extend(cols.iter().map(|&i| (i, drop(y0, by)))),
+            // 両方向で画素の真ん中の間の矩形: 測っていない
+            (true, true) => return None,
+        }
+    }
+    // ドロップアウトはもう片方が灯っていれば灯さない: 行の横切りは走査線の画素だけを見て、
+    // 列の横切りはそれと行のドロップアウトを見る。
+    let spans = lit.clone();
+    for ((p, o), j) in across {
+        if !spans.contains(&(o, j)) {
+            lit.insert((p, j));
+        }
+    }
+    let rows = lit.clone();
+    for (i, (p, o)) in down {
+        if !rows.contains(&(i, o)) {
+            lit.insert((i, p));
+        }
+    }
+    Some(lit)
+}
+
+/// 斜体の合成の平行四辺形が灯す画素: 矩形の角を丸めた ppem の 1/64 ピクセルでずらして k 倍し、
+/// 画素の真ん中が辺を含めて入れば灯す。
+///
+/// # 契約
+/// - 前: k は正
+/// - 拒む: なし
+/// - 後: 升目の画素の集合 (走査線が画素の真ん中の間で平行四辺形を横切れば `None`。高さの無い線も `None`) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
+    let mut lit = std::collections::BTreeSet::new();
+    for &(x0, y0, x1, y1) in rs {
+        let ((a0, b0), (a1, b1)) = (z.point(x0, y0), z.point(x0, y1));
+        let (c0, c1) = (z.point(x1, y0).0, z.point(x1, y1).0);
+        let (a0, a1, c0, c1, b0, b1) = (a0.wrapping_mul(k), a1.wrapping_mul(k), c0.wrapping_mul(k), c1.wrapping_mul(k), b0.wrapping_mul(k), b1.wrapping_mul(k));
+        let (dx, dy) = (a1.wrapping_sub(a0), b1.wrapping_sub(b0));
+        if dy == 0 {
+            // この升目で高さの無い線: ドロップアウトは測っていない
+            return None;
+        }
+        // 横の辺の y における x: x0 + dx (y - y0) / dy (dy を分母とする分数のまま)
+        for j in ceil(b0.wrapping_sub(32), 64)..=b1.wrapping_sub(32).div_euclid(64) {
+            let y = 64i64.wrapping_mul(j).wrapping_add(32);
+            let (ln, rn) = (
+                a0.wrapping_mul(dy).wrapping_add(dx.wrapping_mul(y.wrapping_sub(b0))),
+                c0.wrapping_mul(dy).wrapping_add(dx.wrapping_mul(y.wrapping_sub(b0))),
+            );
+            // 画素 i の真ん中 64 i + 32 が [ln / dy, rn / dy] に入るもの
+            let (i0, i1) = (ceil(ln.wrapping_sub(32i64.wrapping_mul(dy)), 64i64.wrapping_mul(dy)), rn.wrapping_sub(32i64.wrapping_mul(dy)).div_euclid(64i64.wrapping_mul(dy)));
+            if i0 > i1 {
+                return None;
+            }
+            for i in i0..=i1 {
+                lit.insert((i, j));
+            }
+        }
+        // 行の間で平行四辺形を横切る列: ドロップアウトは測っていない
+        for i in ceil(a0.min(a1).wrapping_sub(32), 64)..=c0.max(c1).wrapping_sub(32).div_euclid(64) {
+            let x = 64i64.wrapping_mul(i).wrapping_add(32);
+            // 左の辺が x に届く y と右の辺が届く y
+            let top = if dx == 0 { b1 } else { b0.wrapping_add(x.wrapping_sub(c0).wrapping_mul(dy).checked_div(dx).unwrap_or(0)).max(b0) };
+            let hi = if dx == 0 { b1 } else { b0.wrapping_add(x.wrapping_sub(a0).wrapping_mul(dy).checked_div(dx).unwrap_or(0)).min(b1) };
+            let (lo, hi) = (top.max(b0), hi.min(b1));
+            if lo <= hi && !(ceil(lo.wrapping_sub(32), 64)..=hi.wrapping_sub(32).div_euclid(64)).any(|j| lit.contains(&(i, j))) {
+                return None;
+            }
+        }
+    }
+    Some(lit)
+}
+
+/// グリフの画素とその値 (mono なら 1): 太字の合成は各画素に左の隣の値を足す (ただし 1 まで)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 灯る画素と値の写し @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<std::collections::BTreeMap<(i64, i64), i64>> {
+    let mut v = std::collections::BTreeMap::new();
+    for (i, j) in samples(z, rs, 1)? {
+        v.insert((i, j), 1i64);
+    }
+    if !z.bold {
+        return Some(v);
+    }
+    let mut b = std::collections::BTreeMap::new();
+    for (&(i, j), &n) in &v {
+        for p in [(i, j), (i.wrapping_add(1), j)] {
+            let e = b.entry(p).or_insert(0i64);
+            *e = e.wrapping_add(n).min(1);
+        }
+    }
+    Some(b)
+}
+
+/// グリフの黒い箱と TextOut の描く行の範囲: ベースラインの下の下がり (符号付き) から上がりまで。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: (下行の限界、上行の限界) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+pub fn clip_rows(z: &Sized) -> (i64, i64) {
+    (z.px(z.descent).wrapping_neg(), z.px(z.ascent))
+}
+
+
+/// 1 文字のグリフが灯す画素 (升目の座標。ベースラインから上向きの y): 大きさの計算を使い回す版。
+///
+/// # 契約
+/// - 前: `z` はこのフォントと論理フォントの `sized` @type(Ttf, Font)
+/// - 拒む: なし
+/// - 後: 灯す画素の集合 (走査変換できなければ `None`) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+pub fn glyph_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<Vec<(i64, i64)>> {
+    let _ = logical;
+    let rs = rects(font, ttf::glyph_of(font, cp))?;
+    Some(pixels_mono(z, &rs)?.into_keys().collect())
+}
+

@@ -1,0 +1,269 @@
+//! GDI のテキスト描画: TextOutA と ExtTextOutA。選んだフォントがメモリのフォント
+//! (AddFontMemResourceEx) のときの画素の規則は Windows 実機 (guest/gdidraw.golden) で測った:
+//!
+//! - 画素はグリフのアウトラインの走査変換 (textfont.rs)。文字の色で、クリップと面の範囲で切る。
+//! - 揃え: TA_RIGHT なら x から幅を引き、TA_CENTER なら半分 (切り捨て) を引く。TA_BOTTOM なら
+//!   y から高さを、TA_BASELINE なら上がりを引く。
+//! - 不透明 (OPAQUE) なら文字の範囲 (x, y, 幅, 高さ) を先に背景の色で塗る。
+//! - ExtTextOutA の ETO_OPAQUE は渡した矩形を背景で塗り (角はどちらの順でも)、ETO_CLIPPED は
+//!   文字を矩形で切る。dx の列は文字ごとのペンの進みを取り替える。
+
+use super::api::{dc_of, read_guest};
+use super::draw::{fill, paint, target};
+use super::surface::{Area, Region, Rgb};
+use super::text::{memfont_extra, memfont_of};
+use super::{Brush, Hgdi};
+use crate::end::End;
+use crate::win::api::{Api, At, api, unsupported};
+use crate::win::{Env, Reply, Windows, WinError};
+
+/// GDI のテキスト描画の API。
+pub static APIS: [Api; 2] = [
+    api!("gdi32", "TextOutA", text_out_a, 5),
+    api!("gdi32", "ExtTextOutA", ext_text_out_a, 8),
+];
+
+/// 文字列のバイトを符号位置に (測ったのは ASCII)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ASCII (0x20 から 0x7E) でないバイトがあれば `None`
+/// - 後: 符号位置の列
+fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
+    let mut out = Vec::new();
+    for &b in bytes {
+        if !(0x20..=0x7E).contains(&b) {
+            return None;
+        }
+        out.push(u32::from(b));
+    }
+    Some(out)
+}
+
+/// 文字ごとのペンの進み: dx の列があればその値、無ければ幅に文字の間隔を足したもの。
+///
+/// # 契約
+/// - 前: `cps` は符号位置の列
+/// - 拒む: 大きさが決まらなければ `None`
+/// - 後: 文字ごとの進みの列
+fn advances(font: &super::ttf::Ttf, logical: &super::font::Font, cps: &[u32], extra: i64, dx: Option<&[i32]>) -> Option<Vec<i64>> {
+    let mut out = Vec::new();
+    for (at, &c) in cps.iter().enumerate() {
+        if let Some(dx) = dx {
+            out.push(i64::from(dx.get(at).copied().unwrap_or(0)));
+        } else {
+            let w = super::textfont::width(font, logical, c)?;
+            out.push(memfont_extra(w, extra));
+        }
+    }
+    Some(out)
+}
+
+/// 揃えを適用した描画の起点: (左上天揃えの x, y)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 起点
+fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
+    // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
+    let x = match align & 6 {
+        2 => x.wrapping_sub(width),
+        6 => x.wrapping_sub(width.wrapping_div(2)),
+        _ => x,
+    };
+    let y = match align & 24 {
+        8 => y.wrapping_sub(height),
+        24 => y.wrapping_sub(ascent),
+        _ => y,
+    };
+    (x, y)
+}
+
+/// テキスト描画の選択肢 (ExtTextOutA の拡張分)。
+struct Opts {
+    /// 背景で塗る矩形 (ETO_OPAQUE)。
+    opaque: Option<Area>,
+    /// 文字を切る矩形 (ETO_CLIPPED)。
+    clip: Option<Area>,
+    /// 文字ごとのペンの進み (dx の列)。
+    dx: Option<Vec<i32>>,
+}
+
+/// テキスト描画の本体: TextOutA と ExtTextOutA の共通。
+///
+/// # 契約
+/// - 前: `cps` は符号位置の列。`opts.dx` は文字の数の列か `None`
+/// - 拒む: 画素を読み書きできない、色が表せない、走査変換できないグリフなら `End`
+/// - 後: 不透明なら矩形 (ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲) を背景で塗り、文字の画素を文字の色で書く。TA_UPDATECP ならペンの位置を進める
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 塗った後で止まる
+fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle: u32, at: (i64, i64), cps: &[u32], opts: Opts) -> Result<(), End> {
+    let (x, y) = at;
+    let Opts { opaque: opaque_rect, clip: clip_rect, dx } = opts;
+    let (ttf, logical) = memfont_of(win, dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
+    let state = dc_of(win, api, dc_handle)?;
+    let extra = i64::from(state.attributes.extra);
+    let adv = advances(&ttf, &logical, cps, extra, dx.as_deref()).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+    let width = adv.iter().try_fold(0i64, |a, &b| a.checked_add(b)).ok_or(unsupported(api, "大きすぎる幅"))?;
+    let m = super::textfont::metrics(&ttf, &logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+    let height = m.first().copied().unwrap_or(0);
+    let ascent = m.get(1).copied().unwrap_or(0);
+    let align = state.attributes.align;
+
+    // TA_UPDATECP: 現在の位置から描いて進める (測っていないので替えない振る舞いだけ)。
+    let (x, y) = if align & 1 != 0 {
+        (i64::from(state.attributes.position[0]), i64::from(state.attributes.position[1]))
+    } else {
+        (x, y)
+    };
+    let (x, y) = aligned(align, x, y, width, height, ascent);
+    // 装置の座標に (原点のずれだけ。拡大は測っていない)。
+    let (dx0, dy0) = state.device(0, 0);
+    let (dx1, dy1) = state.device(1, 1);
+    if dx1.wrapping_sub(dx0) != 1 || dy1.wrapping_sub(dy0) != 1 {
+        return Err(unsupported(api, "拡大のある装置へのテキスト描画"));
+    }
+    let (ox, oy) = (x.wrapping_add(dx0), y.wrapping_add(dy0));
+
+    let target = target(win, api, dc_handle)?;
+    let mut clip = target.clip.clone();
+    if let Some(area) = clip_rect {
+        let (l, t) = (area.left.wrapping_add(dx0), area.top.wrapping_add(dy0));
+        let (r, b) = (area.right.wrapping_add(dx0), area.bottom.wrapping_add(dy0));
+        clip = clip.intersect_region(&Region::rect(Area { left: l, top: t, right: r, bottom: b }));
+    }
+
+    // 不透明: 背景の色で塗る。ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲。
+    let fill_area = match opaque_rect {
+        Some(area) => Some(area),
+        None if state.attributes.mode == 2 => Some(Area { left: x, top: y, right: x.wrapping_add(width), bottom: y.wrapping_add(height) }),
+        None => None,
+    };
+    if let Some(area) = fill_area {
+        let back = Rgb::from_colorref(state.attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
+        let (l, t) = (area.left.wrapping_add(dx0), area.top.wrapping_add(dy0));
+        let (r, b) = (area.right.wrapping_add(dx0), area.bottom.wrapping_add(dy0));
+        fill(win, env, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(back), super::draw::PATCOPY)?;
+    }
+
+    // 文字の画素: ペンは文字ごとの進みで進む。
+    let color = Rgb::from_colorref(state.attributes.text).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の文字の色"))?;
+    let raw = super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
+    let mut set = std::collections::BTreeSet::new();
+    if !cps.is_empty() {
+        let z = super::textfont::sized(&ttf, &logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+        let (lo, hi) = super::textfont::clip_rows(&z);
+        let mut pen = ox;
+        for (at, &c) in cps.iter().enumerate() {
+            let px = super::textfont::glyph_pixels(&ttf, &logical, &z, c).ok_or(unsupported(api, "走査変換できないグリフ"))?;
+            for (i, j) in px {
+                if (lo..hi).contains(&j) {
+                    set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));
+                }
+            }
+            pen = pen.wrapping_add(adv.get(at).copied().unwrap_or(0));
+        }
+    }
+
+    // クリップの矩形ごとに、灯す画素だけ書く。
+    for part in clip.areas() {
+        let bounds = *part;
+        if set.iter().any(|&(px, py)| px >= bounds.left && px < bounds.right && py >= bounds.top && py < bounds.bottom) {
+            paint(win, env, &target.pixels, bounds, |px, py, old| {
+                let (px, py) = (i64::from(px), i64::from(py));
+                if set.contains(&(px, py)) {
+                    Ok(raw)
+                } else {
+                    Ok(old)
+                }
+            })?;
+        }
+    }
+
+    // TA_UPDATECP なら位置を進める (論理の座標)。
+    if align & 1 != 0 {
+        let nx = x.wrapping_add(width);
+        if let Some(state) = win.gdi.dc_mut(Hgdi(dc_handle)) {
+            state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(y).unwrap_or(0)];
+        }
+    }
+    Ok(())
+}
+
+/// GDI の TextOutA: 文字列を描く。
+///
+/// 実機で測った規則 (guest/gdidraw.golden): NULL の DC は FALSE。長さ 0 は何も描かずに TRUE。
+/// 返り値は TRUE (1)。位置は TA_UPDATECP が無ければ進まない。
+///
+/// # 契約
+/// - 前: `text` に長さの分だけゲストのメモリがある
+/// - 拒む: メモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE。最後のエラーは変えない @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 読むために借りる。描きかけで止まることがある
+fn text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, text, len]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "TextOutA";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    if len & 0x8000_0000 != 0 {
+        return Err(unsupported(API, "負の長さ"));
+    }
+    if memfont_of(win, dc).is_none() {
+        return Err(unsupported(API, "メモリのフォントでないフォントの描画"));
+    }
+    let len = usize::try_from(len).unwrap_or_default();
+    let bytes = if len == 0 { Vec::new() } else { read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))? };
+    let cps = cps_of(&bytes).ok_or(unsupported(API, "ASCII でない文字"))?;
+    draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;
+    Ok(Reply::Return(1))
+}
+
+/// GDI の ExtTextOutA: 選択肢つきで文字列を描く。
+///
+/// 実機で測った規則 (guest/gdidraw.golden): ETO_OPAQUE (2) は渡した矩形を背景の色で塗り
+/// (角はどちらの順でも入れ替えて塗る)、ETO_CLIPPED (4) は文字を矩形で切る。
+/// dx の列は文字ごとのペンの進み。
+///
+/// # 契約
+/// - 前: `text` に長さの分だけゲストのメモリがある。`dx` が NULL でなければ文字の数の INT がある
+/// - 拒む: メモリのフォントでないフォント、ASCII でない文字、読めない文字列か矩形か dx、測っていない選択肢、拡大のある装置、走査変換できないグリフなら `End`
+/// - 後: 選択肢に従って文字列を描いて TRUE。最後のエラーは変えない @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 読むために借りる。描きかけで止まることがある
+fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, options, rect, text, len, dx]: [u32; 8]) -> Result<Reply, End> {
+    const API: &str = "ExtTextOutA";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    if options & !6 != 0 {
+        return Err(unsupported(API, "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢"));
+    }
+    if memfont_of(win, dc).is_none() {
+        return Err(unsupported(API, "メモリのフォントでないフォントの描画"));
+    }
+    let len = usize::try_from(len).unwrap_or_default();
+    let bytes = if len == 0 { Vec::new() } else { read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))? };
+    let cps = cps_of(&bytes).ok_or(unsupported(API, "ASCII でない文字"))?;
+    // 矩形: 角はどちらの順でも入れ替える (実機で測った)。
+    let area = if rect == 0 {
+        None
+    } else {
+        let bytes = read_guest(win, env, rect, 16)?.ok_or(unsupported(API, "読めない矩形"))?;
+        let v: Vec<i64> = bytes.as_chunks::<4>().0.iter().map(|w| i64::from(i32::from_le_bytes(*w))).collect();
+        let (l, r) = (v.first().copied().unwrap_or(0).min(v.get(2).copied().unwrap_or(0)), v.first().copied().unwrap_or(0).max(v.get(2).copied().unwrap_or(0)));
+        let (t, b) = (v.get(1).copied().unwrap_or(0).min(v.get(3).copied().unwrap_or(0)), v.get(1).copied().unwrap_or(0).max(v.get(3).copied().unwrap_or(0)));
+        Some(Area { left: l, top: t, right: r, bottom: b })
+    };
+    let opaque = if options & 2 != 0 { area } else { None };
+    let clipped = if options & 4 != 0 { area } else { None };
+    // dx の列。
+    let dxs = if dx == 0 {
+        None
+    } else {
+        let bytes = read_guest(win, env, dx, len.checked_mul(4).unwrap_or(0))?.ok_or(unsupported(API, "読めない dx の列"))?;
+        Some(bytes.as_chunks::<4>().0.iter().map(|w| i32::from_le_bytes(*w)).collect::<Vec<i32>>())
+    };
+    draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque, clip: clipped, dx: dxs })?;
+    Ok(Reply::Return(1))
+}

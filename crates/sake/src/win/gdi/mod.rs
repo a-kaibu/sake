@@ -19,6 +19,7 @@ pub mod regions;
 pub mod surface;
 pub(crate) mod text;
 pub mod ttf;
+pub(crate) mod textdraw;
 pub(crate) mod textfont;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};

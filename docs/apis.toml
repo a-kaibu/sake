@@ -817,6 +817,14 @@ verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept"]
 
 [[api]]
 module = "gdi32"
+name = "ExtTextOutA"
+args = 8
+contract = "選択肢つきで文字列を描いて TRUE: ETO_OPAQUE は渡した矩形を背景の色で塗り (角はどちらの順でも)、ETO_CLIPPED は文字を矩形で切る。dx の列は文字ごとのペンの進み。揃えと不透明は TextOutA と同じ。最後のエラーは変えない。"
+unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "読めない文字列", "読めない矩形", "読めない dx の列", "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "PALETTEINDEX・PALETTERGB の背景の色", "PALETTEINDEX・PALETTERGB の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
+verified = ["gdidraw.golden: e.plain, e.opaque, e.clipped, e.both, e.dx, x.extnull"]
+
+[[api]]
+module = "gdi32"
 name = "FillRgn"
 args = 3
 contract = "領域をブラシで PATCOPY する (clip の内側)。NULL なら 0。"
@@ -4612,4 +4620,12 @@ unsupported = [
     "返す前に読めなくなった WAVEHDR",
 ]
 verified = ["audio.golden: write, write.unprepared, write.again"]
+
+[[api]]
+module = "gdi32"
+name = "TextOutA"
+args = 5
+contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は FALSE、長さ 0 は何も描かずに TRUE。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。"
+unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "負の長さ", "読めない文字列", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "PALETTEINDEX・PALETTERGB の背景の色", "PALETTEINDEX・PALETTERGB の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
+verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc"]
 

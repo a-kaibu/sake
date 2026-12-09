@@ -107,7 +107,7 @@ fn charcode_width(code: u32) -> Option<u32> {
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: メモリのフォントに対応づいていれば写し、なければ `None` @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-fn memfont_of(win: &Windows, dc: u32) -> Option<(super::ttf::Ttf, super::font::Font)> {
+pub(super) fn memfont_of(win: &Windows, dc: u32) -> Option<(super::ttf::Ttf, super::font::Font)> {
     let state = win.gdi.dc(Hgdi(dc))?;
     let object = win.gdi.get(state.font)?;
     let super::Object::Font(logical, super::Life::Live) = object else {
@@ -126,7 +126,7 @@ fn memfont_of(win: &Windows, dc: u32) -> Option<(super::ttf::Ttf, super::font::F
 /// # 契約
 /// - 前: なし
 /// - 後: 間隔を足した幅
-fn memfont_extra(w: i64, extra: i64) -> i64 {
+pub(super) fn memfont_extra(w: i64, extra: i64) -> i64 {
     w.checked_add(extra).unwrap_or(w).max(w.min(1))
 }
 

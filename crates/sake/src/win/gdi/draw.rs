@@ -20,13 +20,13 @@ const CLR_INVALID: u32 = 0xFFFF_FFFF;
 const SIMPLEREGION: u32 = 2;
 const COMPLEXREGION: u32 = 3;
 /// PATCOPY の番号。
-const PATCOPY: u8 = 0xF0;
+pub(super) const PATCOPY: u8 = 0xF0;
 /// FillRect のブラシのうち、システムの色の番号 (COLOR_* + 1) として扱われる値の上限。
 const SYSTEM_COLORS: u32 = 0x1F;
 
 /// 画素の置き場所: ゲストのメモリの DIB か、ウィンドウのクライアントの面 (sake の中の 32 ビットの
 /// 上から下への行) か、装置のビットマップ (32 ビットの上から下への行として読み書きする)。
-enum Pixels {
+pub(super) enum Pixels {
     Guest(Dib),
     Window { hwnd: Hwnd, layout: Layout },
     Device { bitmap: Hgdi, layout: Layout, format: Format },
@@ -36,7 +36,7 @@ impl Pixels {
     /// # 契約
     /// - 前: なし
     /// - 後: DIB かウィンドウの面の並び
-    fn layout(&self) -> Layout {
+    pub(super) fn layout(&self) -> Layout {
         match self {
             Pixels::Guest(dib) => dib.layout,
             Pixels::Window { layout, .. } | Pixels::Device { layout, .. } => *layout,
@@ -46,7 +46,7 @@ impl Pixels {
     /// # 契約
     /// - 前: なし
     /// - 後: DIB の色表 (ウィンドウの面は空)
-    fn palette(&self) -> &[Quad] {
+    pub(super) fn palette(&self) -> &[Quad] {
         match self {
             Pixels::Guest(dib) => &dib.palette,
             Pixels::Window { .. } | Pixels::Device { .. } => &[],
@@ -55,10 +55,10 @@ impl Pixels {
 }
 
 /// 描く先: DC の状態、画素、面とシステムの領域と clip の重なり。
-struct Target {
-    dc: Dc,
-    pixels: Pixels,
-    clip: Region,
+pub(super) struct Target {
+    pub dc: Dc,
+    pub pixels: Pixels,
+    pub clip: Region,
 }
 
 /// DC と、その DC が描く画素。
@@ -68,7 +68,7 @@ struct Target {
 /// - 拒む: DC でない、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域
 /// - 失敗: 何も変えない
-fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
+pub(super) fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     let dc = dc_of(win, api, handle)?;
     let pixels = match dc.surface {
         Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
@@ -362,7 +362,7 @@ fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band,
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 帯を読むために借りるか、書く途中で止まる。`pixel` が拒めば書き戻さない
 /// - 順序: 帯を全て読み、全ての画素を決めてから一度に書き戻す
-fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area: Area, mut pixel: impl FnMut(u32, u32, u32) -> Result<u32, End>) -> Result<(), End> {
+pub(super) fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area: Area, mut pixel: impl FnMut(u32, u32, u32) -> Result<u32, End>) -> Result<(), End> {
     let band = band_of(pixels, area)?;
     let mut bytes = read_band(win, env, pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
@@ -385,7 +385,7 @@ fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area: Area, mut 
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 前の矩形を塗った後で止まる
 /// - 順序: 重なる矩形を順に塗る
-fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
+pub(super) fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
     let clipped = target.clip.intersect(area);
     if clipped.is_empty() {
         return Ok(());

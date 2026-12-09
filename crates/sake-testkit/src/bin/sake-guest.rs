@@ -82,6 +82,7 @@ const FILES: [(&str, &[u8]); 197] = [
     ("gdiellrgn.exe", sake_testkit::GDIELLRGN),
     ("gdiclip.exe", sake_testkit::GDICLIP),
     ("gdifont.exe", sake_testkit::GDIFONT),
+    ("gdidraw.exe", sake_testkit::GDIDRAW),
     ("gditext.exe", sake_testkit::GDITEXT),
     ("compute.exe", sake_testkit::COMPUTE),
     ("tls.exe", sake_testkit::TLS),

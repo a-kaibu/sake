@@ -120,3 +120,5 @@ GdiTransparentBlt@44
     SetArcDirection@8
     PolyPolygon@16
     PolylineTo@12
+    TextOutA@20
+    ExtTextOutA@32

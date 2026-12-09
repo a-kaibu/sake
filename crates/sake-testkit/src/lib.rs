@@ -142,6 +142,9 @@ pub const GDITEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gditext.exe
 
 /// GDI のフォントとテキストの計測のゲスト (`guest/gdifont.c`)。
 pub const GDIFONT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdifont.exe"));
+
+/// GDI のテキスト描画のゲスト (`guest/gdidraw.c`)。
+pub const GDIDRAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdidraw.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -211,6 +214,9 @@ pub const GDICLIP_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiclip.golden"
 pub const GDITEXT_GOLDEN: &[u8] = include_bytes!("../../../guest/gditext.golden");
 /// Windows の実機で測った gdifont の出力。
 pub const GDIFONT_GOLDEN: &[u8] = include_bytes!("../../../guest/gdifont.golden");
+
+/// Windows の実機で測った gdidraw の出力。
+pub const GDIDRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/gdidraw.golden");
 /// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
 pub const DDDC_EXIT: u32 = 42;
 /// DirectDraw の Lock の矩形の意味論のゲストの終了コード。
@@ -274,6 +280,9 @@ pub const GDITEXT_EXIT: u32 = 42;
 
 /// gdifont の実機での終了コード。
 pub const GDIFONT_EXIT: u32 = 42;
+
+/// gdidraw の実機での終了コード。
+pub const GDIDRAW_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;
