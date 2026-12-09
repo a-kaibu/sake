@@ -13,9 +13,12 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// テキストの計測の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 5] = [
     api!("gdi32", "GetTextMetricsA", get_text_metrics_a, 2),
     api!("gdi32", "GetTextExtentPoint32A", get_text_extent_point32_a, 4),
+    api!("gdi32", "GetCharWidth32A", get_char_width32_a, 4),
+    api!("gdi32", "GetCharABCWidthsA", get_char_abc_widths_a, 4),
+    api!("gdi32", "GetTextExtentExPointA", get_text_extent_ex_point_a, 7),
 ];
 
 /// SYSTEM_FONT の番号。
@@ -48,6 +51,54 @@ const WIDTHS: [u32; 95] = [
     4, 8, 8, 8, 8, 9, 5, 8, 8, 3, 4, 7, 3, 11, 8, 9,
     8, 8, 6, 7, 5, 8, 7, 9, 7, 7, 7, 5, 3, 5, 5,
 ];
+
+
+/// 1 バイトの幅。制御文字 (0x00-0x1F・0x7F) は `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: ASCII は測った表、0x80-0xFF は測った表 (lead byte の単独は 16)、制御文字は `None` @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn byte_width(byte: u8) -> Option<u32> {
+    match byte {
+        32..=126 => WIDTHS.get(usize::from(byte.wrapping_sub(32))).copied(),
+        0x80..=0xFF => HI_WIDTHS.get(usize::from(byte.wrapping_sub(0x80))).copied(),
+        _ => None,
+    }
+}
+
+/// lead byte か (cp932 の 0x81-0x9F と 0xE0-0xFC)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: lead byte なら true
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn is_lead(byte: u8) -> bool {
+    LEAD.iter().any(|&(lo, hi)| byte >= lo && byte <= hi)
+}
+
+/// 文字の番号の幅 (GetCharWidth32A・GetCharABCWidthsA の番号)。測った形でなければ `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 1 バイトの番号はそのバイトの幅、cp932 の lead byte と trail byte (0x40-0x7E・0x80-0xFC) の対は 16。制御文字と他は `None` @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn charcode_width(code: u32) -> Option<u32> {
+    if code < 0x100 {
+        return byte_width(u8::try_from(code).unwrap_or_default());
+    }
+    let [lo, hi, ..] = code.to_le_bytes();
+    let trail = matches!(lo, 0x40..=0x7E | 0x80..=0xFC);
+    if is_lead(hi) && trail {
+        return Some(DOUBLE);
+    }
+    None
+}
 
 /// 既定のフォントが選ばれているか。
 ///
@@ -111,16 +162,12 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         let mut at = 0usize;
         while at < len {
             let byte = bytes.get(at).copied().unwrap_or_default();
-            if LEAD.iter().any(|&(lo, hi)| byte >= lo && byte <= hi) && at < len.saturating_sub(1) {
+            if is_lead(byte) && at < len.saturating_sub(1) {
                 width = width.wrapping_add(DOUBLE);
                 at = at.saturating_add(2);
                 continue;
             }
-            width = width.wrapping_add(match byte {
-                32..=126 => WIDTHS.get(usize::from(byte.wrapping_sub(32))).copied().unwrap_or_default(),
-                0x80..=0xFF => HI_WIDTHS.get(usize::from(byte.wrapping_sub(0x80))).copied().unwrap_or_default(),
-                _ => return Err(unsupported(API, "制御文字")),
-            });
+            width = width.wrapping_add(byte_width(byte).ok_or(unsupported(API, "制御文字"))?);
             at = at.saturating_add(1);
         }
     }
@@ -129,6 +176,145 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     size.extend_from_slice(&width.to_le_bytes());
     size.extend_from_slice(&height.to_le_bytes());
     if !write_guest(win, env, out, &size)? {
+        return Err(unsupported(API, "書けない出力先"));
+    }
+    Ok(Reply::Return(1))
+}
+
+/// 幅の範囲を確かめて `first` から `last` までの数を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドルは `fail`、既定でないフォント、逆の範囲、測っていない文字の番号なら `End`
+/// - 後: 範囲の文字の数 (両端を含む)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn width_range(win: &Windows, api: &'static str, dc: u32, first: u32, last: u32) -> Result<u32, End> {
+    default_font(win, api, dc)?;
+    if last < first {
+        return Err(unsupported(api, "逆の範囲"));
+    }
+    let count = last.wrapping_sub(first).wrapping_add(1);
+    for code in first..=last {
+        if charcode_width(code).is_none() {
+            return Err(unsupported(api, "測っていない文字の番号"));
+        }
+    }
+    Ok(count)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、逆の範囲、測っていない文字の番号、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は `first` から `last` までの幅を DWORD の列に書いて TRUE (1 バイトはそのバイトの幅、cp932 の対は 16)。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, last, out]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "GetCharWidth32A";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    let count = width_range(win, API, dc, first, last)?;
+    let mut bytes = Vec::new();
+    for code in first..=last {
+        bytes.extend_from_slice(&charcode_width(code).unwrap_or_default().to_le_bytes());
+    }
+    let expect = usize::try_from(count).unwrap_or_default().saturating_mul(4);
+    if bytes.len() != expect || !write_guest(win, env, out, &bytes)? {
+        return Err(unsupported(API, "書けない出力先"));
+    }
+    Ok(Reply::Return(1))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、逆の範囲、測っていない文字の番号、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は `first` から `last` までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書いて TRUE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, last, out]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "GetCharABCWidthsA";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    let _count = width_range(win, API, dc, first, last)?;
+    let mut bytes = Vec::new();
+    for code in first..=last {
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&charcode_width(code).unwrap_or_default().to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+    }
+    if !write_guest(win, env, out, &bytes)? {
+        return Err(unsupported(API, "書けない出力先"));
+    }
+    Ok(Reply::Return(1))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。最大の幅に収まる文字の数 (累積の幅が最大を超えない最後の文字まで。2 バイト文字は 1 文字) を `fit` に、各文字までの累積の幅を収まる分だけ `partial` に、文字列全体の幅と高さを `size` に書いて TRUE。fit と partial は NULL でもよい。size が NULL なら FALSE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, text, len, maxwidth, fit, partial, size]: [u32; 7]) -> Result<Reply, End> {
+    const API: &str = "GetTextExtentExPointA";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    default_font(win, API, dc)?;
+    if size == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
+    if len & 0x8000_0000 != 0 {
+        return Err(unsupported(API, "負の長さ"));
+    }
+    let len = usize::try_from(len).unwrap_or_default();
+    let negative = maxwidth & 0x8000_0000 != 0;
+    let mut widths = Vec::new();
+    if len > 0 {
+        let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
+        let mut at = 0usize;
+        while at < len {
+            let byte = bytes.get(at).copied().unwrap_or_default();
+            if is_lead(byte) && at < len.saturating_sub(1) {
+                widths.push(DOUBLE);
+                at = at.saturating_add(2);
+                continue;
+            }
+            widths.push(byte_width(byte).ok_or(unsupported(API, "制御文字"))?);
+            at = at.saturating_add(1);
+        }
+    }
+    let mut cumulative = 0u32;
+    let mut fitted = 0u32;
+    let mut partials = Vec::new();
+    for width in widths.iter() {
+        cumulative = cumulative.wrapping_add(*width);
+        if !negative && cumulative <= maxwidth {
+            fitted = fitted.wrapping_add(1);
+            partials.push(cumulative);
+        } else {
+            break;
+        }
+    }
+    if fit != 0 && !write_guest(win, env, fit, &fitted.to_le_bytes())? {
+        return Err(unsupported(API, "書けない出力先"));
+    }
+    if partial != 0 {
+        let mut bytes = Vec::new();
+        for value in partials.iter() {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        if !write_guest(win, env, partial, &bytes)? {
+            return Err(unsupported(API, "書けない出力先"));
+        }
+    }
+    let total: u32 = widths.iter().fold(0u32, |acc, w| acc.wrapping_add(*w));
+    let height = if len == 0 { 0 } else { HEIGHT };
+    let mut size_bytes = Vec::with_capacity(8);
+    size_bytes.extend_from_slice(&total.to_le_bytes());
+    size_bytes.extend_from_slice(&height.to_le_bytes());
+    if !write_guest(win, env, size, &size_bytes)? {
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(1))

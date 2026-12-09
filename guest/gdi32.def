@@ -105,3 +105,6 @@ GdiTransparentBlt@44
     GetTextExtentPoint32A@16
     SetPaletteEntries@16
     GetCurrentObject@8
+    GetCharWidth32A@16
+    GetCharABCWidthsA@16
+    GetTextExtentExPointA@28

@@ -14,6 +14,9 @@ IMPORT unsigned WINAPI GetPaletteEntries(HGDIOBJ pal, unsigned first, unsigned c
 IMPORT HGDIOBJ WINAPI GetCurrentObject(HDC dc, unsigned type);
 IMPORT HGDIOBJ WINAPI CreatePalette(const void *pal);
 IMPORT HGDIOBJ WINAPI GetStockObject(int what);
+IMPORT BOOL WINAPI GetCharWidth32A(HDC dc, unsigned first, unsigned last, void *widths);
+IMPORT BOOL WINAPI GetCharABCWidthsA(HDC dc, unsigned first, unsigned last, void *abc);
+IMPORT BOOL WINAPI GetTextExtentExPointA(HDC dc, const char *text, int len, int maxwidth, int *fit, int *partial, void *size);
 
 static void showtm(HDC dc, const char *tag) {
     static DWORD tm[16];
@@ -181,6 +184,60 @@ int WINAPI entry(void) {
     line("gco.null", (DWORD)GetCurrentObject(NULL, 1));
     line("gco.bad", (DWORD)(GetCurrentObject(dc, 99) != 0));
 
+    /* GetCharWidth32A: ASCII と半角カナの幅 */
+    {
+        static DWORD cw[8];
+        static DWORD abc[24];
+        int fit;
+        static int partial[16];
+        DWORD sz[2];
+        BOOL ok = GetCharWidth32A(dc, 'A', 'C', cw);
+        line("cw.ABC", (DWORD)ok);
+        put_hex(cw[0]); put_hex(cw[1]); put_hex(cw[2]);
+        put("\r\n");
+        ok = GetCharWidth32A(dc, 0xB1, 0xB2, cw);
+        line("cw.kana", (DWORD)ok);
+        put_hex(cw[0]); put_hex(cw[1]);
+        put("\r\n");
+        /* 2 バイトの範囲はどうなる */
+        ok = GetCharWidth32A(dc, 0x82A0, 0x82A0, cw);
+        line("cw.dbl", (DWORD)ok);
+        put_hex(cw[0]);
+        put("\r\n");
+        line("cw.null", (DWORD)GetCharWidth32A(NULL, 'A', 'C', cw));
+        /* ABC 幅 */
+        ok = GetCharABCWidthsA(dc, 'A', 'B', abc);
+        line("abc.AB", (DWORD)ok);
+        put_hex(abc[0]); put_hex(abc[1]); put_hex(abc[2]);
+        put_hex(abc[3]); put_hex(abc[4]); put_hex(abc[5]);
+        put("\r\n");
+        line("abc.null", (DWORD)GetCharABCWidthsA(NULL, 'A', 'B', abc));
+        /* ExtentEx: 最大幅に収まる文字数と累積幅 */
+        fit = -1;
+        ok = GetTextExtentExPointA(dc, "Hello, world!", 13, 40, &fit, partial, sz);
+        line("ex.40", (DWORD)ok);
+        line("ex.40fit", (DWORD)fit);
+        line("ex.40sz", sz[0]);
+        line("ex.40szh", sz[1]);
+        put("\r\n");
+        put("ex.part");
+        for (fit = 0; fit < 13; fit++) put_hex((DWORD)partial[fit]);
+        put("\r\n");
+        fit = -1;
+        ok = GetTextExtentExPointA(dc, "Hello, world!", 13, 2000, &fit, partial, sz);
+        line("ex.wide", (DWORD)ok);
+        line("ex.widefit", (DWORD)fit);
+        put("\r\n");
+        fit = -1;
+        ok = GetTextExtentExPointA(dc, "Hello, world!", 13, 0, &fit, partial, sz);
+        line("ex.zero", (DWORD)ok);
+        line("ex.zerofit", (DWORD)fit);
+        put("\r\n");
+        line("ex.nullfit", (DWORD)GetTextExtentExPointA(dc, "Hello", 5, 40, NULL, partial, sz));
+        line("ex.nullpart", (DWORD)GetTextExtentExPointA(dc, "Hello", 5, 40, &fit, NULL, sz));
+        line("ex.nullsize", (DWORD)GetTextExtentExPointA(dc, "Hello", 5, 40, &fit, partial, NULL));
+        line("ex.nulldc", (DWORD)GetTextExtentExPointA(NULL, "Hello", 5, 40, &fit, partial, sz));
+    }
     line("gditext: end", 1);
     return 42;
 }
