@@ -184,6 +184,24 @@ void entry(void) {
     put_hex(pixel(dst, 6, 4));
     put("\r\n");
 
+    /* BltFast もクリップされるか。 */
+    {
+        DWORD x;
+        DWORD y;
+        for (y = 0; y < 8; y++) {
+            for (x = 0; x < 8; x++) {
+                poke(dst, x, y, 0x00222222u);
+            }
+        }
+    }
+    line("fast.clipped", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT));
+    put("fastin=");
+    put_hex(pixel(dst, 3, 2));
+    put("\r\n");
+    put("fastout=");
+    put_hex(pixel(dst, 0, 0));
+    put("\r\n");
+
     /* リストを決めていないクリッパを付けると DDERR_NOCLIPLIST。 */
     line("setempty", (DWORD)dst->vtbl->set_clipper(dst, empty));
     line("getlist.empty", (DWORD)empty->vtbl->get_clip_list(empty, NULL, NULL, &size));

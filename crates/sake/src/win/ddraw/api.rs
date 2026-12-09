@@ -62,6 +62,7 @@ pub(super) const DDBLT_KEYDEST: u32 = 0x2000;
 pub(super) const DDBLT_KEYSRC: u32 = 0x8000;
 pub(super) const DDERR_NOBLTHW: u32 = 0x8876_00dc;
 pub(super) const DDERR_NOCOLORKEY: u32 = 0x887600d7;
+pub(super) const DDERR_BLTFASTCANTCLIP: u32 = 0x8876_023e;
 pub(super) const DDERR_NOCLIPLIST: u32 = 0x8876_00cd;
 pub(super) const DDERR_NOCLIPPERATTACHED: u32 = 0x8876_0238;
 pub(super) const DDBLT_WAIT: u32 = 0x0100_0000;

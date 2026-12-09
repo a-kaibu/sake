@@ -589,6 +589,10 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y,
     let from = read_rect(win, env, API, from)?;
     let (target, origin) = pair(win, API, this, source)?;
     pixels_of(target, API)?;
+    // 実機: クリッパを付けた面への BltFast は DDERR_BLTFASTCANTCLIP で失敗し何も書かない (ddclip.golden の fast.clipped)。
+    if target.clipper.is_some() {
+        return Ok(Reply::Return(DDERR_BLTFASTCANTCLIP));
+    }
     if target.format() != origin.format() {
         return Err(unsupported(API, "形式の違う面の間の BltFast"));
     }
