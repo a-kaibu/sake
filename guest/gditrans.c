@@ -243,6 +243,57 @@ void entry(void) {
 
 
 
+    /* 縮小と拡大の写像: どの転送元の画素がどこに写るか。
+       device 行 0-1 に画素を並べ、2x1 に縮小・4x1 に拡大する。 */
+    {
+        int i;
+        /* device 行 0 (= メモリ行 15): x = 0..3 で B = 0x40+x。行 1 (行 14) は B = 0x50+x */
+        for (x = 0; x < 4; x++) {
+            sp[15 * 16 + x] = 0x00000040u + (DWORD)x;
+            sp[14 * 16 + x] = 0x00000050u + (DWORD)x;
+        }
+        for (i = 0; i < 16 * 16; i++) {
+            dp[i] = 0x44332211u;
+        }
+        /* 4x2 → 2x1 に縮小: どの画素が選ばれるか (キーは絶対に一致しない色) */
+        ret = (DWORD)GdiTransparentBlt(dstdc, 0, 0, 2, 1, srcdc, 0, 0, 4, 2, 0x00000001u);
+        line("shrink", ret);
+        for (x = 0; x < 2; x++) {
+            put("sh");
+            put_hex((DWORD)x);
+            put(" ");
+            put_hex(dp[15 * 16 + x]);
+            put("\r\n");
+        }
+        /* 2x1 → 4x1 に拡大: 画素の並び方 */
+        for (i = 0; i < 16 * 16; i++) {
+            dp[i] = 0x44332211u;
+        }
+        ret = (DWORD)GdiTransparentBlt(dstdc, 0, 0, 4, 1, srcdc, 0, 0, 2, 1, 0x00000001u);
+        line("grow", ret);
+        for (x = 0; x < 4; x++) {
+            put("gr");
+            put_hex((DWORD)x);
+            put(" ");
+            put_hex(dp[15 * 16 + x]);
+            put("\r\n");
+        }
+        /* 3x1 → 5x1 の非整数倍拡大 */
+        sp[15 * 16 + 2] = 0x00000042u;
+        for (i = 0; i < 16 * 16; i++) {
+            dp[i] = 0x44332211u;
+        }
+        ret = (DWORD)GdiTransparentBlt(dstdc, 0, 0, 5, 1, srcdc, 0, 0, 3, 1, 0x00000001u);
+        line("grow35", ret);
+        for (x = 0; x < 5; x++) {
+            put("g5");
+            put_hex((DWORD)x);
+            put(" ");
+            put_hex(dp[15 * 16 + x]);
+            put("\r\n");
+        }
+    }
+
     /* NULL の DC */
 
     ret = (DWORD)GdiTransparentBlt(NULL, 0, 0, 8, 8, srcdc, 0, 0, 8, 8, 0x00030201u);

@@ -954,7 +954,7 @@ verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right,
 module = "gdi32"
 name = "GdiAlphaBlend"
 args = 11
-contract = "転送元の画素をアルファで転送先へ混ぜて TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE。フラグ無し (定数だけ) は 4 つの道のどれも (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は転送元をまず定数で (x*c + 127) / 255 に縮めてから、道ごとに (sp + (d*(255-sa) + 127) / 255) % 256 (はみ出ると回り込む)。縮めたアルファが 0 の画素は転送先のまま。大きさが違うときは整数の最近傍で写す。"
+contract = "転送元の画素をアルファで転送先へ混ぜて TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE。フラグ無し (定数だけ) は 4 つの道のどれも (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は転送元をまず定数で (x*c + 127) / 255 に縮めてから、道ごとに (sp + (d*(255-sa) + 127) / 255) % 256 (はみ出ると回り込む)。縮めたアルファが 0 の画素は転送先のまま。大きさが違うときは転送先の画素の真ん中にいちばん近い画素を写す ((2×先+1)×元÷(2×先の数) の切り捨て)。"
 unsupported = [
     "ビットマップでない面",
     "DIB でないビットマップ",
@@ -1002,7 +1002,7 @@ unsupported = [
     "32 か 24 ビットでない転送元",
     "DC でないハンドル",
 ]
-verified = ["gditrans.golden: basic, bit24, zero.width, neg.width, enlarge, beyond, null.dc"]
+verified = ["gditrans.golden: basic, bit24, zero.width, neg.width, enlarge, beyond, null.dc, shrink, grow, grow35"]
 
 [[api]]
 module = "gdi32"

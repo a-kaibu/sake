@@ -148,9 +148,14 @@ fn blend_spots(layout: &Layout, bits: u32, stride: usize, area: &BlendArea) -> R
             if device_x < 0 || device_x >= tw || device_y < 0 || device_y >= th {
                 continue;
             }
-            // 転送元の画素: 大きさが違うときは端に近い方へ写す (整数の最近傍)。
-            let src_x = area.sx.checked_add(col.checked_mul(area.swidth).and_then(|v| v.checked_div(area.width)).ok_or(state("転送元の位置"))?).ok_or(state("転送元の位置"))?;
-            let src_y = area.sy.checked_add(row.checked_mul(area.sheight).and_then(|v| v.checked_div(area.height)).ok_or(state("転送元の位置"))?).ok_or(state("転送元の位置"))?;
+            // 転送元の画素: 大きさが違うときは転送先の画素の真ん中にいちばん近い画素
+            // (実機で測った規則: (2×先+1)×元÷(2×先の数) の切り捨て — guest/gditrans.golden の shrink・grow35)。
+            let src_x = area.sx.checked_add(
+                col.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(area.swidth)).and_then(|v| v.checked_div(area.width.checked_mul(2)?)).ok_or(state("転送元の位置"))?,
+            ).ok_or(state("転送元の位置"))?;
+            let src_y = area.sy.checked_add(
+                row.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(area.sheight)).and_then(|v| v.checked_div(area.height.checked_mul(2)?)).ok_or(state("転送元の位置"))?,
+            ).ok_or(state("転送元の位置"))?;
             let Some(mem_row) = memory_row_of(layout, device_y) else { continue };
             let Some(offset) = pixel_offset(mem_row, stride, device_x, 4) else { continue };
             let Some(addr) = usize::try_from(bits).ok().and_then(|bits| bits.checked_add(offset)).and_then(|addr| u32::try_from(addr).ok()) else { continue };
