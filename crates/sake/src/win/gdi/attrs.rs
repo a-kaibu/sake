@@ -11,7 +11,7 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 
 /// DC の属性とブラシの関数。
-pub static APIS: [Api; 18] = [
+pub static APIS: [Api; 20] = [
     api!("gdi32", "SetBkColor", set_bk_color, 2),
     api!("gdi32", "GetBkColor", get_bk_color, 1),
     api!("gdi32", "GetTextColor", get_text_color, 1),
@@ -30,6 +30,8 @@ pub static APIS: [Api; 18] = [
     api!("gdi32", "GetCurrentPositionEx", get_current_position_ex, 2),
     api!("gdi32", "CreateBrushIndirect", create_brush_indirect, 1),
     api!("gdi32", "UnrealizeObject", unrealize_object, 1),
+    api!("gdi32", "SetTextAlign", set_text_align, 2),
+    api!("gdi32", "GetTextAlign", get_text_align, 1),
 ];
 
 /// CLR_INVALID。
@@ -49,6 +51,7 @@ enum Value {
     Stretch,
     Polyfill,
     Rop2,
+    Align,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -70,6 +73,7 @@ fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
         Value::Stretch => &mut attributes.stretch,
         Value::Polyfill => &mut attributes.polyfill,
         Value::Rop2 => &mut attributes.rop2,
+        Value::Align => &mut attributes.align,
     }
 }
 
@@ -142,6 +146,7 @@ fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
         Value::Stretch => &attributes.stretch,
         Value::Polyfill => &attributes.polyfill,
         Value::Rop2 => &attributes.rop2,
+        Value::Align => &attributes.align,
     }
 }
 
@@ -364,6 +369,26 @@ fn create_brush_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [brush]: 
         BS_NULL => Ok(Reply::Return(win.gdi.stock(NULL_BRUSH).ok_or(state("標準の NULL_BRUSH"))?.0)),
         _ => Err(unsupported(API, "BS_SOLID と BS_NULL 以外のブラシの形")),
     }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_value` の拒むもの
+/// - 後: 文字の揃えを (確かめずに) 替えて前の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — `set_value` に従う
+fn set_text_align(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    set_value(win, env, at, "SetTextAlign", args, Value::Align, 0xFFFF_FFFF)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_value` の拒むもの
+/// - 後: 文字の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — `get_value` に従う
+fn get_text_align(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 1]) -> Result<Reply, End> {
+    get_value(win, env, at, "GetTextAlign", args, Value::Align, 0xFFFF_FFFF)
 }
 
 /// # 契約

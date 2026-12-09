@@ -17,6 +17,7 @@ pub mod palette;
 pub mod pen;
 pub mod regions;
 pub mod surface;
+pub(crate) mod text;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use draw::draw_bitmap;
@@ -168,6 +169,8 @@ pub struct Attributes {
     pub polyfill: u32,
     /// ペンの混ぜ方 (SetROP2 の値そのまま。作ったときは R2_COPYPEN = 13)。
     pub rop2: u32,
+    /// 文字の揃え (SetTextAlign の値そのまま。作ったときは 0。guest/gditext.golden)。
+    pub align: u32,
 }
 
 /// OPAQUE。
@@ -175,7 +178,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13 };
+    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, align: 0 };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。

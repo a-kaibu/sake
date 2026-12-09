@@ -137,6 +137,8 @@ pub const GDIRGN2: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdirgn2.exe
 pub const GDIELLRGN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiellrgn.exe"));
 /// GDI の切り抜きと領域まわりのゲスト (`guest/gdiclip.c`)。
 pub const GDICLIP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiclip.exe"));
+/// GDI のテキストの計測まわりのゲスト (`guest/gditext.c`)。
+pub const GDITEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gditext.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -202,6 +204,8 @@ pub const GDIRGN_GOLDEN: &[u8] = include_bytes!("../../../guest/gdirgn.golden");
 pub const GDIRGN2_GOLDEN: &[u8] = include_bytes!("../../../guest/gdirgn2.golden");
 /// Windows の実機で測った gdiclip の出力。
 pub const GDICLIP_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiclip.golden");
+/// Windows の実機で測った gditext の出力。
+pub const GDITEXT_GOLDEN: &[u8] = include_bytes!("../../../guest/gditext.golden");
 /// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
 pub const DDDC_EXIT: u32 = 42;
 /// DirectDraw の Lock の矩形の意味論のゲストの終了コード。
@@ -260,6 +264,8 @@ pub const GDIRGN2_EXIT: u32 = 42;
 pub const GDIELLRGN_EXIT: u32 = 42;
 /// gdiclip のゲストの出る番号。
 pub const GDICLIP_EXIT: u32 = 42;
+/// gditext のゲストの出る番号。
+pub const GDITEXT_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;

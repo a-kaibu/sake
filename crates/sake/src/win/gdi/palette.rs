@@ -14,11 +14,12 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// 論理パレットの関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!("gdi32", "CreatePalette", create_palette, 1),
     api!("gdi32", "GetPaletteEntries", get_palette_entries, 4),
     api!("gdi32", "SelectPalette", select_palette, 3),
     api!("gdi32", "RealizePalette", realize_palette, 1),
+    api!("gdi32", "SetPaletteEntries", set_palette_entries, 4),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/palette_table.rs"));
@@ -113,6 +114,41 @@ fn select_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, palette, _]: [
     let old = state.palette;
     state.palette = Hgdi(palette);
     Ok(Reply::Return(old.0))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: パレットでない GDI のオブジェクト、読めない項目なら `End`
+/// - 後: GDI のオブジェクトでないハンドルは 0 と ERROR_INVALID_HANDLE。他は始めの位置から項目を書き換え、パレットの終わりまでに収まった数を返す (終わりを超える分は書かない)。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読むために借りる
+fn set_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, start, count, entries]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "SetPaletteEntries";
+    if win.gdi.palette(Hgdi(palette)).is_none() {
+        if win.gdi.get(Hgdi(palette)).is_some() || win.gdi.is_stock(Hgdi(palette)) {
+            return Err(unsupported(API, "パレットでない GDI のオブジェクト"));
+        }
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    let total = u32::from(count_of(win.gdi.palette(Hgdi(palette)).unwrap_or(&[])));
+    let shown = count.min(total.saturating_sub(start));
+    let mut bytes = Vec::new();
+    for index in 0..shown {
+        let at_entry = entries.wrapping_add(index.wrapping_mul(4));
+        let word = read_guest(win, env, at_entry, 4)?.ok_or(unsupported(API, "読めない項目"))?;
+        bytes.push(u32::from_le_bytes(<[u8; 4]>::try_from(word.as_slice()).map_err(|_| unsupported(API, "読めない項目"))?));
+    }
+    let target = match win.gdi.get_mut(Hgdi(palette)) {
+        Some(Object::Palette(entries)) => entries,
+        _ => return Err(unsupported(API, "パレットでない GDI のオブジェクト")),
+    };
+    for (word, index) in bytes.iter().zip(0u32..) {
+        let slot = usize::try_from(start.wrapping_add(index)).unwrap_or(usize::MAX);
+        if let Some(cell) = target.get_mut(slot) {
+            *cell = *word;
+        }
+    }
+    Ok(Reply::Return(shown))
 }
 
 /// # 契約

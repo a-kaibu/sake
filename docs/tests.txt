@@ -455,6 +455,7 @@ sake::gdirgn gdirgn::the_gdirgn_scenario_matches_windows
 sake::gdirgn2 gdirgn2::the_gdirgn2_scenario_matches_windows
 sake::gdistr gdistr::the_gdistr_scenario_matches_windows
 sake::gdistretch gdistretch::the_gdistretch_scenario_matches_windows
+sake::gditext gditext::the_gditext_scenario_matches_windows
 sake::gditodev gditodev::the_gditodev_scenario_matches_windows
 sake::gditrans gditrans::the_gditrans_scenario_matches_windows
 sake::globalmem globalmem::any_working_host_matches_windows

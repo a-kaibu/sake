@@ -1,0 +1,137 @@
+/*
+ * GDI のテキストの計測まわり: SetTextAlign/GetTextAlign・GetTextMetricsA・GetTextExtentPoint32A・
+ * SetPaletteEntries・GetCurrentObject を測る。文字の幅は描かずに測るだけ。
+ */
+#include "out.h"
+#include "gdi.h"
+
+IMPORT unsigned WINAPI SetTextAlign(HDC dc, unsigned align);
+IMPORT unsigned WINAPI GetTextAlign(HDC dc);
+IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *metrics);
+IMPORT BOOL WINAPI GetTextExtentPoint32A(HDC dc, const char *text, int len, void *size);
+IMPORT unsigned WINAPI SetPaletteEntries(HGDIOBJ pal, unsigned first, unsigned count, const void *entries);
+IMPORT unsigned WINAPI GetPaletteEntries(HGDIOBJ pal, unsigned first, unsigned count, void *entries);
+IMPORT HGDIOBJ WINAPI GetCurrentObject(HDC dc, unsigned type);
+IMPORT HGDIOBJ WINAPI CreatePalette(const void *pal);
+IMPORT HGDIOBJ WINAPI GetStockObject(int what);
+
+static void showtm(HDC dc, const char *tag) {
+    static DWORD tm[16];
+    LONG *v = (LONG *)tm;
+    BOOL ok = GetTextMetricsA(dc, tm);
+    put(tag);
+    put(" ");
+    put_hex((DWORD)ok);
+    /* tmHeight tmAscent tmDescent tmInternalLeading tmExternalLeading tmAveCharWidth tmMaxCharWidth tmWeight */
+    put_hex((DWORD)v[0]);
+    put_hex((DWORD)v[1]);
+    put_hex((DWORD)v[2]);
+    put_hex((DWORD)v[3]);
+    put_hex((DWORD)v[4]);
+    put_hex((DWORD)v[5]);
+    put_hex((DWORD)v[6]);
+    put_hex((DWORD)v[7]);
+    put("\r\n");
+}
+
+static void extent(HDC dc, const char *tag, const char *text, int len) {
+    DWORD sz[2];
+    BOOL ok = GetTextExtentPoint32A(dc, text, len, sz);
+    put(tag);
+    put(" ");
+    put_hex((DWORD)ok);
+    put_hex(sz[0]);
+    put_hex(sz[1]);
+    put("\r\n");
+}
+
+int WINAPI entry(void) {
+    HDC dc;
+    unsigned prev;
+    static unsigned char pal[8 + 1024];
+    static unsigned char ent[16];
+    DWORD *palhead = (DWORD *)pal;
+    HGDIOBJ hp;
+    unsigned got;
+
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    line("gditext: start", 1);
+    dc = CreateCompatibleDC(NULL);
+
+    /* TextAlign: 既定と往復 */
+    line("align.default", (DWORD)GetTextAlign(dc));
+    prev = SetTextAlign(dc, 6); /* TA_CENTER | TA_BOTTOM */
+    line("align.prev", (DWORD)prev);
+    line("align.now", (DWORD)GetTextAlign(dc));
+    prev = SetTextAlign(dc, 2 | 16); /* TA_RIGHT | TA_BASELINE */
+    line("align.prev2", (DWORD)prev);
+    line("align.now2", (DWORD)GetTextAlign(dc));
+    prev = SetTextAlign(dc, 1); /* TA_UPDATECP 単独 — くっつくか */
+    line("align.ucp", (DWORD)GetTextAlign(dc));
+    line("align.null", (DWORD)SetTextAlign(NULL, 0));
+    line("align.nullget", (DWORD)GetTextAlign(NULL));
+
+    /* TextMetrics: 既定のフォント */
+    showtm(dc, "tm.default");
+    line("tm.null", (DWORD)GetTextMetricsA(NULL, ent));
+
+    /* Extent: 既定のフォントで ASCII を測る */
+    extent(dc, "ext.A", "A", 1);
+    extent(dc, "ext.i", "i", 1);
+    extent(dc, "ext.W", "W", 1);
+    extent(dc, "ext.space", " ", 1);
+    extent(dc, "ext.AAA", "AAA", 3);
+    extent(dc, "ext.hello", "Hello, world!", 13);
+    extent(dc, "ext.num", "0123456789", 10);
+    extent(dc, "ext.all", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 52);
+    extent(dc, "ext.empty", "", 0);
+    extent(dc, "ext.len", "ABC", 2);
+    /* ASCII の表示可能な全文字を1文字ずつ測る */
+    {
+        int c;
+        char one[2];
+        DWORD sz[2];
+        one[1] = 0;
+        put("widths");
+        for (c = 32; c < 127; c++) {
+            one[0] = (char)c;
+            GetTextExtentPoint32A(dc, one, 1, sz);
+            put_hex(sz[0]);
+        }
+        put("\r\n");
+    }
+    line("ext.null", (DWORD)GetTextExtentPoint32A(NULL, "A", 1, ent));
+
+    /* SetPaletteEntries / GetCurrentObject */
+    (void)palhead;
+    pal[0] = 0x00; pal[1] = 0x03; /* version 0x300 */
+    pal[2] = 3; pal[3] = 0; /* 3 entries */
+    pal[4] = 10; pal[5] = 20; pal[6] = 30; pal[7] = 0;
+    pal[8] = 40; pal[9] = 50; pal[10] = 60; pal[11] = 0;
+    pal[12] = 70; pal[13] = 80; pal[14] = 90; pal[15] = 0;
+    hp = CreatePalette(pal);
+    line("pal", (DWORD)(hp != 0));
+    ent[0] = 1; ent[1] = 2; ent[2] = 3; ent[3] = 0;
+    ent[4] = 4; ent[5] = 5; ent[6] = 6; ent[7] = 0;
+    line("spe", (DWORD)SetPaletteEntries(hp, 0, 2, ent));
+    got = GetPaletteEntries(hp, 0, 3, ent);
+    line("gpe", (DWORD)got);
+    put_hex(ent[0]); put_hex(ent[1]); put_hex(ent[2]); put_hex(ent[4]); put_hex(ent[5]); put_hex(ent[6]);
+    put("\r\n");
+    line("spe.over", (DWORD)SetPaletteEntries(hp, 2, 5, ent));
+    line("spe.null", (DWORD)SetPaletteEntries(NULL, 0, 1, ent));
+
+    /* GetCurrentObject: 選んでいるものを返す */
+    line("gco.pen", (DWORD)(GetCurrentObject(dc, 1) != 0));
+    line("gco.brush", (DWORD)(GetCurrentObject(dc, 2) != 0));
+    line("gco.font", (DWORD)(GetCurrentObject(dc, 6) != 0));
+    line("gco.bitmap", (DWORD)(GetCurrentObject(dc, 7) != 0));
+    line("gco.pal4", (DWORD)(GetCurrentObject(dc, 4) != 0));
+    line("gco.pal5", (DWORD)(GetCurrentObject(dc, 5) != 0));
+    line("gco.region", (DWORD)(GetCurrentObject(dc, 8) != 0));
+    line("gco.null", (DWORD)GetCurrentObject(NULL, 1));
+    line("gco.bad", (DWORD)(GetCurrentObject(dc, 99) != 0));
+
+    line("gditext: end", 1);
+    return 42;
+}

@@ -99,3 +99,9 @@ GdiTransparentBlt@44
     PaintRgn@8
     InvertRgn@8
     FrameRgn@20
+    SetTextAlign@8
+    GetTextAlign@4
+    GetTextMetricsA@8
+    GetTextExtentPoint32A@16
+    SetPaletteEntries@16
+    GetCurrentObject@8

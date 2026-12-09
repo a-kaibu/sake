@@ -14,10 +14,11 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// オブジェクトを問う関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!("gdi32", "GetStockObject", get_stock_object, 1),
     api!("gdi32", "GetObjectType", get_object_type, 1),
     api!("gdi32", "GetObjectA", get_object_a, 3),
+    api!("gdi32", "GetCurrentObject", get_current_object, 2),
 ];
 
 /// BITMAP の大きさ。
@@ -70,6 +71,32 @@ fn get_object_type(win: &mut Windows, env: &mut Env<'_>, at: At, [object]: [u32;
         Some(None) => Err(unsupported(API, "画面とウィンドウの DC")),
         Some(Some(kind)) => Ok(Reply::Return(kind)),
     }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドル、ビットマップの無い DC のビットマップなら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他は選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5 (メモリ DC は既定のパレットを返す)、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_current_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, kind]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetCurrentObject";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    let state = super::api::dc_of(win, API, dc)?;
+    let handle = match kind {
+        OBJ_PEN => state.pen.0,
+        OBJ_BRUSH => state.brush.0,
+        OBJ_PAL => state.palette.0,
+        OBJ_FONT => state.font.0,
+        OBJ_BITMAP => match state.bitmap() {
+            Some(bitmap) => bitmap.0,
+            None => return Err(unsupported(API, "ビットマップの無い DC")),
+        },
+        _ => 0,
+    };
+    Ok(Reply::Return(handle))
 }
 
 /// GetObjectType の種類。画面とウィンドウの DC (測っていない) は `None`。
