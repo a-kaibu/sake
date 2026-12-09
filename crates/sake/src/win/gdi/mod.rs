@@ -171,6 +171,10 @@ pub struct Attributes {
     pub rop2: u32,
     /// 文字の揃え (SetTextAlign の値そのまま。作ったときは 0。guest/gditext.golden)。
     pub align: u32,
+    /// 文字の間隔 (SetTextCharacterExtra の値そのまま。作ったときは 0。guest/gditext.golden)。
+    pub extra: i32,
+    /// 円弧の向き (SetArcDirection の 1 か 2。作ったときは反時計回りの 1。guest/gditext.golden)。
+    pub arc_direction: u32,
 }
 
 /// OPAQUE。
@@ -178,7 +182,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, align: 0 };
+    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1 };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。

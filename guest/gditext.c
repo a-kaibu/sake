@@ -14,6 +14,18 @@ IMPORT unsigned WINAPI GetPaletteEntries(HGDIOBJ pal, unsigned first, unsigned c
 IMPORT HGDIOBJ WINAPI GetCurrentObject(HDC dc, unsigned type);
 IMPORT HGDIOBJ WINAPI CreatePalette(const void *pal);
 IMPORT HGDIOBJ WINAPI GetStockObject(int what);
+IMPORT int WINAPI GetTextCharacterExtra(HDC dc);
+IMPORT int WINAPI SetTextCharacterExtra(HDC dc, int extra);
+IMPORT int WINAPI GetTextFaceA(HDC dc, int size, char *face);
+IMPORT int WINAPI GetArcDirection(HDC dc);
+IMPORT int WINAPI SetArcDirection(HDC dc, int dir);
+IMPORT BOOL WINAPI PolyPolygon(HDC dc, const void *points, const void *counts, int npoly);
+IMPORT BOOL WINAPI PolylineTo(HDC dc, const void *points, DWORD count);
+IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, void *prev);
+IMPORT HBITMAP WINAPI CreateDIBSection(HDC dc, const void *info, unsigned usage, void **bits, void *section, DWORD offset);
+IMPORT HBITMAP WINAPI CreateBitmap(int w, int h, unsigned planes, unsigned bits, const void *data);
+IMPORT COLORREF WINAPI GetPixel(HDC dc, int x, int y);
+IMPORT BOOL WINAPI GetCurrentPositionEx(HDC dc, void *pos);
 IMPORT BOOL WINAPI GetCharWidth32A(HDC dc, unsigned first, unsigned last, void *widths);
 IMPORT BOOL WINAPI GetCharABCWidthsA(HDC dc, unsigned first, unsigned last, void *abc);
 IMPORT BOOL WINAPI GetTextExtentExPointA(HDC dc, const char *text, int len, int maxwidth, int *fit, int *partial, void *size);
@@ -237,6 +249,90 @@ int WINAPI entry(void) {
         line("ex.nullpart", (DWORD)GetTextExtentExPointA(dc, "Hello", 5, 40, &fit, NULL, sz));
         line("ex.nullsize", (DWORD)GetTextExtentExPointA(dc, "Hello", 5, 40, &fit, partial, NULL));
         line("ex.nulldc", (DWORD)GetTextExtentExPointA(NULL, "Hello", 5, 40, &fit, partial, sz));
+    }
+    /* TextCharacterExtra: 既定と往復と幅への影響 */
+    line("tce.default", (DWORD)GetTextCharacterExtra(dc));
+    line("tce.prev", (DWORD)SetTextCharacterExtra(dc, 3));
+    line("tce.now", (DWORD)GetTextCharacterExtra(dc));
+    extent(dc, "ext.spacing", "AAA", 3);
+    line("tce.neg", (DWORD)SetTextCharacterExtra(dc, -1));
+    extent(dc, "ext.negsp", "AAA", 3);
+    line("tce.back", (DWORD)SetTextCharacterExtra(dc, 0));
+    line("tce.null", (DWORD)SetTextCharacterExtra(NULL, 2));
+    line("tce.nullget", (DWORD)GetTextCharacterExtra(NULL));
+
+    /* GetTextFaceA: 既定のフォントの名前 */
+    {
+        static char face[80];
+        int got;
+        int i;
+        for (i = 0; i < 80; i++) face[i] = 0x55;
+        got = GetTextFaceA(dc, 80, face);
+        line("face.len", (DWORD)got);
+        put("face:");
+        put(face);
+        put("\r\n");
+        for (i = 0; i < 80; i++) face[i] = 0x55;
+        got = GetTextFaceA(dc, 4, face);
+        line("face.short", (DWORD)got);
+        face[79] = 0;
+        put("face4:");
+        face[4] = 0;
+        put(face);
+        put("\r\n");
+        line("face.null", (DWORD)GetTextFaceA(NULL, 80, face));
+    }
+
+    /* ArcDirection: 既定と往復 */
+    line("ad.default", (DWORD)GetArcDirection(dc));
+    line("ad.prev", (DWORD)SetArcDirection(dc, 2));
+    line("ad.now", (DWORD)GetArcDirection(dc));
+    line("ad.bad", (DWORD)SetArcDirection(dc, 99));
+    line("ad.nownow", (DWORD)GetArcDirection(dc));
+    line("ad.null", (DWORD)SetArcDirection(NULL, 1));
+
+    /* PolyPolygon: 2 つの三角形を1度に */
+    {
+        static LONG pts[12];
+        static LONG counts[2];
+        HBITMAP bmp;
+        HDC md;
+        DWORD *dp;
+        BYTE *bits;
+        int x;
+        int y;
+        pts[0] = 2; pts[1] = 2; pts[2] = 8; pts[3] = 2; pts[4] = 5; pts[5] = 8;
+        pts[6] = 12; pts[7] = 2; pts[8] = 18; pts[9] = 2; pts[10] = 15; pts[11] = 8;
+        counts[0] = 3;
+        counts[1] = 3;
+        bmp = CreateBitmap(24, 12, 1, 1, NULL);
+        md = CreateCompatibleDC(NULL);
+        SelectObject(md, bmp);
+        SelectObject(md, GetStockObject(6)); /* WHITE_PEN */
+        SelectObject(md, GetStockObject(0)); /* WHITE_BRUSH */
+        line("pp", (DWORD)PolyPolygon(md, pts, counts, 2));
+        /* 1bpp のダンプ: 各行をビットで読む代わりに GetPixel で */
+        for (y = 0; y < 12; y++) {
+            put("pr");
+            for (x = 0; x < 24; x++) {
+                put(GetPixel(md, x, y) ? "#" : ".");
+            }
+            put("\r\n");
+        }
+        /* PolylineTo: 位置を更新するか */
+        MoveToEx(md, 2, 10, NULL);
+        pts[0] = 6; pts[1] = 10; pts[2] = 10; pts[3] = 11;
+        line("plt", (DWORD)PolylineTo(md, pts, 2));
+        {
+            DWORD pos[2];
+            GetCurrentPositionEx(md, pos);
+            line("plt.pos", pos[0]);
+            line("plt.posy", pos[1]);
+        }
+        line("pp.null", (DWORD)PolyPolygon(NULL, pts, counts, 2));
+        line("plt.null", (DWORD)PolylineTo(NULL, pts, 2));
+        (void)dp;
+        (void)bits;
     }
     line("gditext: end", 1);
     return 42;

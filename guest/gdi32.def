@@ -108,3 +108,10 @@ GdiTransparentBlt@44
     GetCharWidth32A@16
     GetCharABCWidthsA@16
     GetTextExtentExPointA@28
+    GetTextCharacterExtra@4
+    SetTextCharacterExtra@8
+    GetTextFaceA@12
+    GetArcDirection@4
+    SetArcDirection@8
+    PolyPolygon@16
+    PolylineTo@12

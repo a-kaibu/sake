@@ -63,4 +63,42 @@ ex.nullfit=0x00000001
 ex.nullpart=0x00000001
 ex.nullsize=0x00000000
 ex.nulldc=0x00000000
+tce.default=0x00000000
+tce.prev=0x00000000
+tce.now=0x00000003
+ext.spacing 0x000000010x0000002a0x00000012
+tce.neg=0x00000003
+ext.negsp 0x000000010x0000001e0x00000012
+tce.back=0xffffffff
+tce.null=0x80000000
+tce.nullget=0x80000000
+face.len=0x00000006
+face:System
+face.short=0x00000003
+face4:Sys
+face.null=0x00000000
+ad.default=0x00000001
+ad.prev=0x00000001
+ad.now=0x00000002
+ad.bad=0x00000000
+ad.nownow=0x00000002
+ad.null=0x00000000
+pp=0x00000001
+pr........................
+pr........................
+pr..#######...#######.....
+pr..######....######......
+pr...#####.....#####......
+pr...####......####.......
+pr....###.......###.......
+pr....##........##........
+pr.....#.........#........
+pr........................
+pr........................
+pr........................
+plt=0x00000001
+plt.pos=0x0000000a
+plt.posy=0x0000000b
+pp.null=0x00000000
+plt.null=0x00000000
 gditext: end=0x00000001

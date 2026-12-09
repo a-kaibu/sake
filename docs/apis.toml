@@ -953,6 +953,14 @@ unsupported = []
 verified = ["acp.golden: acp, acp.max"]
 
 [[api]]
+module = "gdi32"
+name = "GetArcDirection"
+args = 1
+contract = "円弧の向き (1 か 2。既定は反時計回りの 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gditext.golden: ad.default, ad.now, ad.nownow"]
+
+[[api]]
 module = "user32"
 name = "GetAsyncKeyState"
 args = 1
@@ -1700,6 +1708,14 @@ verified = ["gditext.golden: align.default, align.now, align.now2, align.ucp, al
 
 [[api]]
 module = "gdi32"
+name = "GetTextCharacterExtra"
+args = 1
+contract = "文字の間隔 (既定は 0)。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。"
+unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gditext.golden: tce.default, tce.now, tce.nullget"]
+
+[[api]]
+module = "gdi32"
 name = "GetTextColor"
 args = 1
 contract = "文字の色を返す (既定は黒)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
@@ -1721,6 +1737,14 @@ args = 4
 contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null"]
+
+[[api]]
+module = "gdi32"
+name = "GetTextFaceA"
+args = 3
+contract = "フォントの名前 (既定は System) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["DC でないハンドル", "既定でないフォント", "0 の大きさ", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gditext.golden: face.len, face.short, face.null"]
 
 [[api]]
 module = "gdi32"
@@ -3232,6 +3256,14 @@ verified = ["gdiplg.golden: axis, rot90, shear, null.dc, neg.width, zero.width"]
 
 [[api]]
 module = "gdi32"
+name = "PolyPolygon"
+args = 4
+contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。"
+unsupported = ["DC でないハンドル", "読めない点", "読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "実線でないペン", "太いペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gditext.golden: pp, pp.null"]
+
+[[api]]
+module = "gdi32"
 name = "Polygon"
 args = 3
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
@@ -3245,6 +3277,14 @@ args = 3
 contract = "点の列をペンで結ぶ。各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。"
 unsupported = ["読めない点", "実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
+
+[[api]]
+module = "gdi32"
+name = "PolylineTo"
+args = 3
+contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。点が 1 つも無ければ FALSE。NULL の DC は FALSE。"
+unsupported = ["DC でないハンドル", "読めない点", "実線でないペン", "太いペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null"]
 
 [[api]]
 module = "user32"
@@ -3593,6 +3633,14 @@ verified = ["window.golden: send.result, proc.inner.result, send.destroyed"]
 
 [[api]]
 module = "gdi32"
+name = "SetArcDirection"
+args = 2
+contract = "円弧の向きを 1 (反時計回り) か 2 (時計回り) に替えて前の向きを返す。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。"
+unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gditext.golden: ad.prev, ad.bad, ad.null"]
+
+[[api]]
+module = "gdi32"
 name = "SetBkColor"
 args = 2
 contract = "背景の色を (PALETTEINDEX も確かめずに) 替えて前の色を返す (作ったときは白)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
@@ -3857,6 +3905,14 @@ args = 2
 contract = "文字の揃えを (確かめずに) 替えて前の揃えを返す。NULL の DC は ERROR_INVALID_HANDLE で 0xffffffff。"
 unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: align.prev, align.prev2, align.null"]
+
+[[api]]
+module = "gdi32"
+name = "SetTextCharacterExtra"
+args = 2
+contract = "文字の間隔を (負も確かめずに) 替えて前の間隔を返す。幅の計算では文字ごとに間隔を足す。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。"
+unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gditext.golden: tce.prev, tce.neg, tce.back, tce.null, ext.spacing, ext.negsp"]
 
 [[api]]
 module = "gdi32"

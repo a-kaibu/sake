@@ -11,7 +11,7 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 
 /// DC の属性とブラシの関数。
-pub static APIS: [Api; 20] = [
+pub static APIS: [Api; 24] = [
     api!("gdi32", "SetBkColor", set_bk_color, 2),
     api!("gdi32", "GetBkColor", get_bk_color, 1),
     api!("gdi32", "GetTextColor", get_text_color, 1),
@@ -32,6 +32,10 @@ pub static APIS: [Api; 20] = [
     api!("gdi32", "UnrealizeObject", unrealize_object, 1),
     api!("gdi32", "SetTextAlign", set_text_align, 2),
     api!("gdi32", "GetTextAlign", get_text_align, 1),
+    api!("gdi32", "SetTextCharacterExtra", set_text_character_extra, 2),
+    api!("gdi32", "GetTextCharacterExtra", get_text_character_extra, 1),
+    api!("gdi32", "SetArcDirection", set_arc_direction, 2),
+    api!("gdi32", "GetArcDirection", get_arc_direction, 1),
 ];
 
 /// CLR_INVALID。
@@ -389,6 +393,75 @@ fn set_text_align(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) 
 /// - 失敗: 変えうる env — `get_value` に従う
 fn get_text_align(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 1]) -> Result<Reply, End> {
     get_value(win, env, at, "GetTextAlign", args, Value::Align, 0xFFFF_FFFF)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_value` の拒むもの
+/// - 後: 文字の間隔を (負も確かめずに) 替えて前の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000 @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — `set_value` に従う
+fn set_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, extra]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "SetTextCharacterExtra";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0x8000_0000);
+    }
+    dc_of(win, API, dc)?;
+    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let previous = current.attributes.extra;
+    current.attributes.extra = i32::from_le_bytes(extra.to_le_bytes());
+    Ok(Reply::Return(u32::from_le_bytes(previous.to_le_bytes())))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
+/// - 後: 文字の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "GetTextCharacterExtra";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0x8000_0000);
+    }
+    let current = dc_of(win, API, dc)?;
+    Ok(Reply::Return(u32::from_le_bytes(current.attributes.extra.to_le_bytes())))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
+/// - 後: 1 (反時計回り) か 2 (時計回り) なら向きを替えて前の向き。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn set_arc_direction(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, dir]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "SetArcDirection";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    dc_of(win, API, dc)?;
+    if dir != 1 && dir != 2 {
+        return Ok(Reply::Return(0));
+    }
+    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let previous = current.attributes.arc_direction;
+    current.attributes.arc_direction = dir;
+    Ok(Reply::Return(previous))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
+/// - 後: 円弧の向き (1 か 2)。NULL の DC は ERROR_INVALID_HANDLE で 0。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn get_arc_direction(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "GetArcDirection";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    let current = dc_of(win, API, dc)?;
+    Ok(Reply::Return(current.attributes.arc_direction))
 }
 
 /// # 契約

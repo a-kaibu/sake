@@ -1412,58 +1412,40 @@ fn in_span(x: i64, lo: &Crossing, hi: &Crossing) -> bool {
     twice.saturating_mul(lo.den) >= lo.num.saturating_mul(2) && twice.saturating_mul(hi.den) <= hi.num.saturating_mul(2)
 }
 
-/// GDI の Polygon: 多角形の中をブラシで塗り、辺をペンで引く。
-///
-/// 実機で測った規則 (guest/gdipoly.golden):
-/// - 走査線は整数の y で、辺との交点を集めて対にし、間を両端含めて画素の中心で塗る。
-/// - 辺は線の規則 (終点を含まない) で引く。閉じる辺も引く。
-/// - 頂点が 2 つより少なければ FALSE。DC が NULL なら FALSE。
+/// 多角形の走査線の塗り。全ての loop の辺を集めて整数の行で走査し、偶奇 (ALTERNATE) か向きの数 (WINDING) で
+/// 対にして、間を画素の中心で塗る。
 ///
 /// # 契約
-/// - 前: `points` に POINT の並びが count だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE
+/// - 前: `loops` の頂点は装置の座標
+/// - 拒む: `paint` の拒むものは `End`
+/// - 後: 測った規則で loop を塗る @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
 /// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
-    const API: &str = "Polygon";
-    let [dc, points, count] = args;
-    if dc == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    if count < 2 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let target = target(win, API, dc)?;
-    // 頂点を読んで装置の座標にする。
-    let verts = read_points(win, env, API, &target, points, count)?;
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
-    let brush = selected_brush(win, &target.dc)?;
-    let winding = target.dc.attributes.polyfill == 2;
+/// - 失敗: 変えうる env, win — `paint` に従う
+fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
     // 走査線の範囲。
-    let ymin = verts.iter().map(|v| v.1).min().unwrap_or(0);
-    let ymax = verts.iter().map(|v| v.1).max().unwrap_or(0);
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
-    let hollow = matches!(brush, Brush::Hollow);
+    let ymin = loops.iter().flat_map(|v| v.iter().map(|p| p.1)).min().unwrap_or(0);
+    let ymax = loops.iter().flat_map(|v| v.iter().map(|p| p.1)).max().unwrap_or(0);
     let mut y = ymin;
     while y <= ymax {
         // 交点を集める: min(y1,y2) ≦ y < max(y1,y2) の辺で、位置は有理数。
         let mut crossings = Vec::new();
-        let n = verts.len();
-        for i in 0..n {
-            let Some(&(x1, y1)) = verts.get(i) else { continue };
-            let next = if i.checked_add(1) == Some(n) { 0 } else { i.checked_add(1).unwrap_or(0) };
-            let Some(&(x2, y2)) = verts.get(next) else { continue };
-            if y1 == y2 {
-                continue;
+        for verts in loops {
+            let n = verts.len();
+            for i in 0..n {
+                let Some(&(x1, y1)) = verts.get(i) else { continue };
+                let next = if i.checked_add(1) == Some(n) { 0 } else { i.checked_add(1).unwrap_or(0) };
+                let Some(&(x2, y2)) = verts.get(next) else { continue };
+                if y1 == y2 {
+                    continue;
+                }
+                if y < y1.min(y2) || y >= y1.max(y2) {
+                    continue;
+                }
+                let dy = y2.saturating_sub(y1);
+                let num = x1.saturating_mul(dy).saturating_add(y.saturating_sub(y1).saturating_mul(x2.saturating_sub(x1)));
+                let (num, den) = if dy < 0 { (num.saturating_neg(), dy.saturating_neg()) } else { (num, dy) };
+                crossings.push(Crossing { num, den, updown: if y2 > y1 { 1 } else { -1 } });
             }
-            if y < y1.min(y2) || y >= y1.max(y2) {
-                continue;
-            }
-            let dy = y2.saturating_sub(y1);
-            let num = x1.saturating_mul(dy).saturating_add(y.saturating_sub(y1).saturating_mul(x2.saturating_sub(x1)));
-            let (num, den) = if dy < 0 { (num.saturating_neg(), dy.saturating_neg()) } else { (num, dy) };
-            crossings.push(Crossing { num, den, updown: if y2 > y1 { 1 } else { -1 } });
         }
         crossings.sort_by(|a, b| a.num.saturating_mul(b.den).cmp(&b.num.saturating_mul(a.den)));
         // 対にして塗る。ALTERNATE は偶奇、WINDING は向きの数が 0 でないところ。
@@ -1507,12 +1489,110 @@ pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
         }
         y = y.saturating_add(1);
     }
-    // 辺をペンで引く (閉じる辺も)。
+    Ok(())
+}
+
+/// loop の辺をペンで引く (閉じる辺も)。
+///
+/// # 契約
+/// - 前: `verts` は装置の座標
+/// - 拒む: `draw_line` の拒むものは `End`
+/// - 後: 辺を引く @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `draw_line` に従う
+fn draw_loop(win: &mut Windows, env: &mut Env<'_>, target: &Target, verts: &[(i64, i64)], color: u32) -> Result<(), End> {
     let n = verts.len();
     for i in 0..n {
         let next = if i.checked_add(1) == Some(n) { 0 } else { i.checked_add(1).unwrap_or(0) };
         let (Some(&from), Some(&to)) = (verts.get(i), verts.get(next)) else { continue };
-        draw_line(win, env, &target, from, to, color)?;
+        draw_line(win, env, target, from, to, color)?;
+    }
+    Ok(())
+}
+
+/// GDI の Polygon: 多角形の中をブラシで塗り、辺をペンで引く。
+///
+/// 実機で測った規則 (guest/gdipoly.golden):
+/// - 走査線は整数の y で、辺との交点を集めて対にし、間を両端含めて画素の中心で塗る。
+/// - 辺は線の規則 (終点を含まない) で引く。閉じる辺も引く。
+/// - 頂点が 2 つより少なければ FALSE。DC が NULL なら FALSE。
+///
+/// # 契約
+/// - 前: `points` に POINT の並びが count だけゲストのメモリにある
+/// - 拒む: DC でない、読めない点、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "Polygon";
+    let [dc, points, count] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    if count < 2 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let target = target(win, API, dc)?;
+    // 頂点を読んで装置の座標にする。
+    let verts = read_points(win, env, API, &target, points, count)?;
+    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let brush = selected_brush(win, &target.dc)?;
+    let winding = target.dc.attributes.polyfill == 2;
+    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let hollow = matches!(brush, Brush::Hollow);
+    scan_fill(win, env, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
+    draw_loop(win, env, &target, &verts, color)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// GDI の PolyPolygon: 複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う (重なりも偶奇か向きの数)。
+///
+/// # 契約
+/// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
+/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "PolyPolygon";
+    let [dc, points, counts, npoly] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    if npoly < 1 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let target = target(win, API, dc)?;
+    // 多角形ごとの頂点の数を読む。
+    let mut ns = Vec::new();
+    let mut total = 0u32;
+    for i in 0..npoly {
+        let addr = counts.checked_add(i.checked_mul(4).ok_or(state("数の場所"))?).ok_or(state("数の場所"))?;
+        let bytes = read_guest(win, env, addr, 4)?.ok_or(unsupported(API, "読めない数"))?;
+        let n = u32::from_le_bytes(<[u8; 4]>::try_from(bytes.as_slice()).map_err(|_| unsupported(API, "読めない数"))?);
+        if n < 2 {
+            return Err(unsupported(API, "頂点が 2 つより少ない多角形"));
+        }
+        total = total.checked_add(n).ok_or(unsupported(API, "多すぎる頂点"))?;
+        ns.push(n);
+    }
+    let all = read_points(win, env, API, &target, points, total)?;
+    // loop に分ける。
+    let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
+    let mut at = 0usize;
+    for n in &ns {
+        let len = usize::try_from(*n).unwrap_or_default();
+        loops.push(all.iter().skip(at).take(len).copied().collect());
+        at = at.saturating_add(len);
+    }
+    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let brush = selected_brush(win, &target.dc)?;
+    let winding = target.dc.attributes.polyfill == 2;
+    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let hollow = matches!(brush, Brush::Hollow);
+    scan_fill(win, env, &target, &loops, winding, &pat, hollow)?;
+    for verts in &loops {
+        draw_loop(win, env, &target, verts, color)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -1850,7 +1930,7 @@ pub(super) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, 
 /// - 前: なし
 /// - 拒む: DC でない (NULL 以外)、書けない RECT なら `End`
 /// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3)。NULL の DC は 0
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — RECT を書く途中で止まる
 pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetClipBox";
@@ -2155,6 +2235,45 @@ pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
         draw_line(win, env, &target, prev, *next, color)?;
         prev = *next;
     }
+    Ok(Reply::Return(TRUE))
+}
+
+/// GDI の PolylineTo: 今の位置から点の列までペンで結び、位置は最後の点に移る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
+/// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 点の列を読むために借りるか、`draw_line` に従う
+pub(super) fn polyline_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "PolylineTo";
+    let [dc, points, count] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    if count < 1 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let target = target(win, API, dc)?;
+    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let spots = read_points(win, env, API, &target, points, count)?;
+    let start = target.dc.attributes.position;
+    let (sx, sy) = target.dc.device(start[0], start[1]);
+    let mut prev = (sx, sy);
+    for next in spots.iter() {
+        draw_line(win, env, &target, prev, *next, color)?;
+        prev = *next;
+    }
+    // 位置は最後の点の論理の座標。
+    let last_index = count.checked_sub(1).ok_or(state("点の列"))?;
+    let addr = points.checked_add(last_index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
+    let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(API, "読めない点"))?;
+    let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
+    let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
+    let logical = [i32::from_le_bytes(xb), i32::from_le_bytes(yb)];
+    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    current.attributes.position = logical;
     Ok(Reply::Return(TRUE))
 }
 

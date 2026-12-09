@@ -13,12 +13,13 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// テキストの計測の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!("gdi32", "GetTextMetricsA", get_text_metrics_a, 2),
     api!("gdi32", "GetTextExtentPoint32A", get_text_extent_point32_a, 4),
     api!("gdi32", "GetCharWidth32A", get_char_width32_a, 4),
     api!("gdi32", "GetCharABCWidthsA", get_char_abc_widths_a, 4),
     api!("gdi32", "GetTextExtentExPointA", get_text_extent_ex_point_a, 7),
+    api!("gdi32", "GetTextFaceA", get_text_face_a, 3),
 ];
 
 /// SYSTEM_FONT の番号。
@@ -143,7 +144,7 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字 (0x00-0x1F・0x7F)、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, text, len, out]: [u32; 4]) -> Result<Reply, End> {
@@ -157,6 +158,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     }
     let len = usize::try_from(len).unwrap_or_default();
     let mut width = 0u32;
+    let mut chars = 0u32;
     if len > 0 {
         let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
         let mut at = 0usize;
@@ -165,11 +167,17 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
             if is_lead(byte) && at < len.saturating_sub(1) {
                 width = width.wrapping_add(DOUBLE);
                 at = at.saturating_add(2);
+                chars = chars.wrapping_add(1);
                 continue;
             }
             width = width.wrapping_add(byte_width(byte).ok_or(unsupported(API, "制御文字"))?);
             at = at.saturating_add(1);
+            chars = chars.wrapping_add(1);
         }
+    }
+    let extra = dc_of(win, API, dc)?.attributes.extra;
+    if extra != 0 {
+        width = width.wrapping_add(u32::from_le_bytes(extra.to_le_bytes()).wrapping_mul(chars));
     }
     let height = if len == 0 { 0 } else { HEIGHT };
     let mut size = Vec::with_capacity(8);
@@ -318,4 +326,31 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(1))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、0 の大きさ、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 ("System") を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
+fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "GetTextFaceA";
+    const FACE: &[u8] = b"System";
+    if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    default_font(win, API, dc)?;
+    if size == 0 {
+        return Err(unsupported(API, "0 の大きさ"));
+    }
+    let room = usize::try_from(size).unwrap_or_default().saturating_sub(1);
+    let shown = room.min(FACE.len());
+    let mut bytes = Vec::with_capacity(shown.saturating_add(1));
+    bytes.extend_from_slice(FACE.get(..shown).unwrap_or(&[]));
+    bytes.push(0);
+    if !write_guest(win, env, out, &bytes)? {
+        return Err(unsupported(API, "書けない出力先"));
+    }
+    Ok(Reply::Return(u32::try_from(shown).unwrap_or_default()))
 }
