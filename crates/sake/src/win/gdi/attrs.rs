@@ -535,9 +535,8 @@ fn restore_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc, level]: [u32;
         return Ok(Reply::Return(FALSE));
     };
     win.gdi.saved_dcs.entry(Hgdi(dc)).or_default().truncate(index);
-    let Some(dc) = win.gdi.dc_mut(Hgdi(dc)) else {
+    if !win.gdi.restore_dc(Hgdi(dc), snapshot) {
         return Err(state("DC が無い"));
-    };
-    *dc = snapshot;
+    }
     Ok(Reply::Return(TRUE))
 }

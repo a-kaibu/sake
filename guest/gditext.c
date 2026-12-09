@@ -37,7 +37,11 @@ IMPORT COLORREF WINAPI GetTextColor(HDC dc);
 static void showtm(HDC dc, const char *tag) {
     static DWORD tm[16];
     LONG *v = (LONG *)tm;
-    BOOL ok = GetTextMetricsA(dc, tm);
+    unsigned char *bytes = (unsigned char *)tm;
+    int i;
+    BOOL ok;
+    for (i = 0; i < 64; i++) bytes[i] = 0xaa;
+    ok = GetTextMetricsA(dc, tm);
     put(tag);
     put(" ");
     put_hex((DWORD)ok);
@@ -50,6 +54,8 @@ static void showtm(HDC dc, const char *tag) {
     put_hex((DWORD)v[5]);
     put_hex((DWORD)v[6]);
     put_hex((DWORD)v[7]);
+    put(" tm.bytes");
+    for (i = 44; i < 60; i++) put_hex((DWORD)bytes[i]);
     put("\r\n");
 }
 
@@ -253,6 +259,27 @@ int WINAPI entry(void) {
         line("ex.nullpart", (DWORD)GetTextExtentExPointA(dc, "Hello", 5, 40, &fit, NULL, sz));
         line("ex.nullsize", (DWORD)GetTextExtentExPointA(dc, "Hello", 5, 40, &fit, partial, NULL));
         line("ex.nulldc", (DWORD)GetTextExtentExPointA(NULL, "Hello", 5, 40, &fit, partial, sz));
+        /* ExtentEx の DBCS: fit と lpDx はバイト単位で、2 バイト文字の両バイトに同じ累積幅 */
+        {
+            static const char dbcs[] = {'A', (char)0x82, (char)0xa0, 'B'};
+            int j;
+            for (j = 0; j < 8; j++) partial[j] = -1;
+            fit = -1;
+            ok = GetTextExtentExPointA(dc, dbcs, 4, 32, &fit, partial, sz);
+            line("exdb.32", (DWORD)ok);
+            line("exdb.32fit", (DWORD)fit);
+            line("exdb.32sz", sz[0]);
+            put("exdb.32part");
+            for (j = 0; j < 5; j++) put_hex((DWORD)partial[j]);
+            put("\r\n");
+            for (j = 0; j < 8; j++) partial[j] = -1;
+            ok = GetTextExtentExPointA(dc, dbcs, 4, 0, NULL, partial, sz);
+            line("exdb.nullfit", (DWORD)ok);
+            line("exdb.nullsz", sz[0]);
+            put("exdb.nullpart");
+            for (j = 0; j < 5; j++) put_hex((DWORD)partial[j]);
+            put("\r\n");
+        }
     }
     /* TextCharacterExtra: 既定と往復と幅への影響 */
     line("tce.default", (DWORD)GetTextCharacterExtra(dc));

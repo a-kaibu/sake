@@ -315,8 +315,16 @@ impl Gdi {
     /// # 契約
     /// - 前: なし
     /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::fontselect fontselect::the_default_host_matches_windows)
-    /// - 変える: self.objects, self.dead_dcs
+    /// - 変える: self.objects, self.dead_dcs, self.saved_dcs
     pub fn retire_dc(&mut self, handle: Hgdi) {
+        let bitmap = match self.objects.get(&handle) {
+            Some(Object::Dc(dc)) => dc.bitmap(),
+            _ => None,
+        };
+        if let Some(bitmap) = bitmap {
+            self.set_owner(bitmap, None);
+        }
+        self.saved_dcs.remove(&handle);
         self.objects.remove(&handle);
         self.dead_dcs.insert(handle);
     }
@@ -672,6 +680,37 @@ impl Gdi {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
             Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
+    }
+
+    /// DC の状態を保存していた状態に戻し、ビットマップの持ち主も DC の描く先と一致させる。
+    ///
+    /// SelectObject と同じく、前のビットマップを放してから戻した先のビットマップをこの DC のものにする。
+    /// 標準のビットマップには持ち主を付けない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: DC でなければ `false` で何も変えない
+    /// - 後: DC なら状態を `snapshot` にして `true` @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+    /// - 変える: self.objects
+    pub fn restore_dc(&mut self, handle: Hgdi, snapshot: Dc) -> bool {
+        let previous = match self.objects.get(&handle) {
+            Some(Object::Dc(dc)) => dc.bitmap(),
+            _ => return false,
+        };
+        let next = snapshot.bitmap();
+        if previous != next {
+            if let Some(previous) = previous {
+                self.set_owner(previous, None);
+            }
+            if let Some(next) = next.filter(|next| !self.is_stock(*next)) {
+                self.set_owner(next, Some(handle));
+            }
+        }
+        let Some(Object::Dc(dc)) = self.objects.get_mut(&handle) else {
+            return false;
+        };
+        *dc = snapshot;
+        true
     }
 
     /// ビットマップを選んでいる DC を書き換える。

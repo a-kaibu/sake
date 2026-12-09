@@ -5,7 +5,7 @@
 //! 左から右へ並ぶ。GetRegionData の並びがこの正規の形。
 
 use crate::end::End;
-use crate::win::api::{Api, At, api, read_rect_16, unsupported, write_guest};
+use crate::win::api::{Api, At, api, read_bytes, read_rect_16, unsupported, write_guest};
 use crate::win::gdi::surface::{Area, Region};
 use crate::win::gdi::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows};
@@ -587,11 +587,12 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = points.wrapping_add(i.wrapping_mul(8));
-        let [x, y, _, _] = match read_rect_16(win, env, at, addr)? {
-            Ok(words) => words,
+        let bytes = match read_bytes::<8>(win, env, at, addr)? {
+            Ok(bytes) => bytes,
             Err(_) => return Err(unsupported(API, "読めない点")),
         };
-        verts.push((i64::from(x), i64::from(y)));
+        let word = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
+        verts.push((i64::from(word(0)), i64::from(word(1))));
     }
     let rows = polygon_rows(&verts, winding);
     let region = combine_scanline(&rows, &[], Mode::Or);

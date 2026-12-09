@@ -25,8 +25,27 @@ pub static APIS: [Api; 7] = [
 
 /// SYSTEM_FONT の番号。
 const SYSTEM_FONT: u32 = 13;
-/// 既定のフォントで測った高さと上がり・下がり・内外の行間・平均と最大の幅・太さ (この順)。
-const METRICS: [u32; 8] = [18, 16, 2, 0, 2, 8, 16, 400];
+/// 既定のフォントで測った高さと上がり・下がり・内外の行間・平均と最大の幅・太さ・overhang・digitized aspect (この順)。
+const METRICS: [u32; 11] = [18, 16, 2, 0, 2, 8, 16, 400, 0, 96, 96];
+/// 既定のフォントの TEXTMETRICA のバイト部: first, last, default, break, italic, underlined, struck out, pitch/family, charset。
+const METRIC_BYTES: [u8; 9] = [0x20, 0xff, 0x80, 0x20, 0, 0, 0, 1, 0x80];
+
+/// TEXTMETRICA の実測した書き込み形式。x86/x64 の構造体は 56 バイトだが、Windows は構造体の
+/// 末尾の padding を書かず、11 個の LONG (44 バイト) と 9 個の BYTE の 53 バイトだけを書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 11 個の LONG と 9 個の BYTE の 53 バイト @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn textmetrica_bytes(longs: [i64; 11], tail: [u8; 9]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(53);
+    for word in longs {
+        bytes.extend_from_slice(&i32::try_from(word).unwrap_or(0).to_le_bytes());
+    }
+    bytes.extend_from_slice(&tail);
+    bytes
+}
 /// 空でない文字列の高さ。
 const HEIGHT: u32 = 18;
 /// cp932 の lead byte の始まりと終わり 2 つ (0x81-0x9F と 0xE0-0xFC)。
@@ -93,6 +112,9 @@ fn is_lead(byte: u8) -> bool {
 fn charcode_width(code: u32) -> Option<u32> {
     if code < 0x100 {
         return byte_width(u8::try_from(code).unwrap_or_default());
+    }
+    if code > 0xffff {
+        return None;
     }
     let [lo, hi, ..] = code.to_le_bytes();
     let trail = matches!(lo, 0x40..=0x7E | 0x80..=0xFC);
@@ -161,7 +183,7 @@ fn default_font(win: &Windows, api: &'static str, dc: u32) -> Result<(), End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は TEXTMETRICA の 60 バイトを書いて TRUE: 高さ 18・上がり 16・下がり 2・内の行間 0・外の行間 2・平均の幅 8・最大の幅 16・太さ 400、残りは 0 (残りは測っていない)。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は TEXTMETRICA の 53 バイトを書いて TRUE: 11 個の LONG と 9 個の BYTE。構造体の末尾の padding (3 バイト) は書かない。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [u32; 2]) -> Result<Reply, End> {
@@ -171,22 +193,16 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
     }
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         let m = super::textfont::metrics(&ttf, &logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
-        let mut bytes = Vec::with_capacity(60);
-        for v in m {
-            bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
-        }
-        bytes.resize(60, 0);
+        let italic = u8::try_from(m[8]).unwrap_or(0);
+        let longs = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], 0, 96, 96];
+        let bytes = textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
         if !write_guest(win, env, out, &bytes)? {
             return Err(unsupported(API, "書けない出力先"));
         }
         return Ok(Reply::Return(1));
     }
     default_font(win, API, dc)?;
-    let mut bytes = Vec::with_capacity(60);
-    for word in METRICS {
-        bytes.extend_from_slice(&word.to_le_bytes());
-    }
-    bytes.resize(60, 0);
+    let bytes = textmetrica_bytes(METRICS.map(i64::from), METRIC_BYTES);
     if !write_guest(win, env, out, &bytes)? {
         return Err(unsupported(API, "書けない出力先"));
     }
@@ -379,7 +395,7 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。最大の幅に収まる文字の数 (累積の幅が最大を超えない最後の文字まで。2 バイト文字は 1 文字) を `fit` に、各文字までの累積の幅を収まる分だけ `partial` に、文字列全体の幅と高さを `size` に書いて TRUE。fit と partial は NULL でもよい。size が NULL なら FALSE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。fit が NULL でなければ最大の幅に収まるバイト数を `fit` に、各バイトまでの累積の幅 (2 バイト文字は両バイトに同じ値) を収まる分だけ `partial` に。fit が NULL なら最大の幅は無視する。文字列全体の幅と高さを `size` に書いて TRUE。fit と partial は NULL でもよい。size が NULL なら FALSE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, text, len, maxwidth, fit, partial, size]: [u32; 7]) -> Result<Reply, End> {
@@ -395,47 +411,54 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         return Err(unsupported(API, "負の長さ"));
     }
     let len = usize::try_from(len).unwrap_or_default();
-    let negative = maxwidth & 0x8000_0000 != 0;
-    let mut widths = Vec::new();
+    // cp932 の文字を (その文字のバイト数, 幅) で持つ。ANSI 版の fit と lpDx は文字数ではなく
+    // バイト単位で、2 バイト文字の各バイトにはその文字全体までの同じ累積幅が入る。lead byte に
+    // 続くバイトは trail byte の範囲外でも 2 バイト目として消費する (実機プローブ)。
+    let mut glyphs = Vec::new();
     if len > 0 {
         let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
         let mut at = 0usize;
         while at < len {
             let byte = bytes.get(at).copied().unwrap_or_default();
             if is_lead(byte) && at < len.saturating_sub(1) {
-                widths.push(DOUBLE);
+                glyphs.push((2usize, DOUBLE));
                 at = at.saturating_add(2);
                 continue;
             }
-            widths.push(byte_width(byte).ok_or(unsupported(API, "制御文字"))?);
+            glyphs.push((1usize, byte_width(byte).ok_or(unsupported(API, "制御文字"))?));
             at = at.saturating_add(1);
         }
     }
+    let mut cumulative_by_byte = Vec::new();
     let mut cumulative = 0u32;
-    let mut fitted = 0u32;
-    let mut partials = Vec::new();
-    for width in widths.iter() {
+    for (bytes, width) in glyphs.iter() {
         cumulative = cumulative.wrapping_add(*width);
-        if !negative && cumulative <= maxwidth {
-            fitted = fitted.wrapping_add(1);
-            partials.push(cumulative);
-        } else {
-            break;
+        for _ in 0..*bytes {
+            cumulative_by_byte.push(cumulative);
         }
     }
+    let negative = maxwidth & 0x8000_0000 != 0;
+    let fitted = if fit == 0 {
+        u32::try_from(len).unwrap_or(u32::MAX)
+    } else if negative {
+        0
+    } else {
+        u32::try_from(cumulative_by_byte.iter().take_while(|v| **v <= maxwidth).count()).unwrap_or(u32::MAX)
+    };
     if fit != 0 && !write_guest(win, env, fit, &fitted.to_le_bytes())? {
         return Err(unsupported(API, "書けない出力先"));
     }
     if partial != 0 {
+        let count = usize::try_from(fitted).unwrap_or_default();
         let mut bytes = Vec::new();
-        for value in partials.iter() {
+        for value in cumulative_by_byte.iter().take(count) {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
         if !write_guest(win, env, partial, &bytes)? {
             return Err(unsupported(API, "書けない出力先"));
         }
     }
-    let total: u32 = widths.iter().fold(0u32, |acc, w| acc.wrapping_add(*w));
+    let total = cumulative_by_byte.last().copied().unwrap_or(0);
     let height = if len == 0 { 0 } else { HEIGHT };
     let mut size_bytes = Vec::with_capacity(8);
     size_bytes.extend_from_slice(&total.to_le_bytes());
