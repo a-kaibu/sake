@@ -39,9 +39,18 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - Rectangle: [l,r)×[t,b) ブラシで塗り枠をペンで上書き
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
 
+## テキスト計測 (gditext.golden で確定)
+
+- 既定フォント (SYSTEM_FONT) の計測: 高さ 18・上がり 16・下がり 2・内行間 0・外行間 2・平均幅 8・最大幅 16・太さ 400。TEXTMETRICA の残りは未測定で 0 を書く
+- GetTextExtentPoint32A: 幅は ASCII 95 文字の実測表 (crates/sake/src/win/gdi/text.rs WIDTHS) の和、高さは空でなければ 18。ASCII 外と既定外フォントは unsupported — 日本語ゲームの文字列はここで止まるので、cp932 の幅の測定が次の課題
+- 実機では NULL の文字列を渡すとクラッシュする (プローブから外した)
+- SetTextAlign は値を確かめず覚えて前の値を返す。GetCurrentObject は選べない種類 (領域 8 など) に 0 を返す (unsupported ではない)
+- SetPaletteEntries はパレットの終わりまでに収まった数を返す
+
 ## 次の手 (lines.txt 残り)
 
 Ellipse 654 ケースが最大。他に Polygon/RoundRect/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。
+Arc/Chord/Pie は guest/gdiarc.golden に実機測定済み — 中点楕円の走査とは違う独自の弧走査で未解明。
 
 ## RoundRect の測定済みデータ (未実装 — guest/gdiround.golden)
 
