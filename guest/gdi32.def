@@ -48,3 +48,4 @@ SetBkMode@8
 SetBrushOrgEx@16
 CreateDIBPatternBrushPt@8
 GdiAlphaBlend@44
+GdiTransparentBlt@44

@@ -3,6 +3,7 @@
 
 use kome::Resource;
 
+use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
 use super::draw::{bit_blt, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use super::{Bitmap, Brush, Dc, Dib, Hgdi, Life, Object, Surface};
@@ -13,7 +14,7 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 20] = [
+pub static APIS: [Api; 21] = [
     api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
     api!("gdi32", "DeleteDC", delete_dc, 1),
     api!("gdi32", "CreateDIBSection", create_dib_section, 6),
@@ -25,6 +26,7 @@ pub static APIS: [Api; 20] = [
     api!("gdi32", "PatBlt", pat_blt, 6),
     api!("gdi32", "BitBlt", bit_blt, 9),
     api!("gdi32", "GdiAlphaBlend", gdi_alpha_blend, 11),
+    api!("gdi32", "GdiTransparentBlt", gdi_transparent_blt, 11),
     api!("gdi32", "SetPixel", set_pixel, 4),
     api!("gdi32", "GetPixel", get_pixel, 3),
     api!("gdi32", "SetViewportOrgEx", set_viewport_org_ex, 4),
@@ -553,140 +555,4 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, 
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(count))
-}
-
-/// 1 つの画素の 4 つの道を、割合 127/255 の丸めで混ぜる `(a*x + 127) / 255`。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: なし
-/// - 後: `(x*scale + 127) / 255` の整数の商
-fn scale255(x: u32, scale: u32) -> Option<u32> {
-    u32::try_from((u64::from(x).checked_mul(u64::from(scale))?.checked_add(127)?).checked_div(255)?).ok()
-}
-
-/// GDI の AlphaBlend (msimg32 の AlphaBlend が呼ぶ gdi32 のもの): 転送元の画素をアルファで転送先に混ぜる。
-///
-/// 実機で測った規則:
-/// - 転送元と転送先はどちらも 32 ビットの DIB の面に限る (それ以外は測っていない)。
-/// - 幅か高さが負なら FALSE、0 なら何もせず TRUE。大きさが違っても転写し、範囲の外でも TRUE。
-/// - フラグ無し (定数だけ): 4 つの道のどれも `(s*c + d*(255-c) + 127) / 255`。はみ出ない。
-/// - AC_SRC_ALPHA: 転送元をまず定数で `(x*c + 127) / 255` に縮めてから、道ごとに
-///   `(sp + (d*(255-sa) + 127) / 255) % 256` (はみ出ると回り込む)。縮めたアルファが 0 の画素は転送先のまま。
-///   アルファの道も同じ形で、`sp` に縮めたアルファを使う。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: DC でないハンドル、DIB でない面、32 ビットでない面、範囲を読み書きできなければ `End`
-/// - 後: 混ぜたら TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 11]) -> Result<Reply, End> {
-    const API: &str = "GdiAlphaBlend";
-    let [dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend] = args;
-    if width.cast_signed() < 0 || height.cast_signed() < 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    if width == 0 || height == 0 {
-        return Ok(Reply::Return(TRUE));
-    }
-    let target_dc = dc_of(win, API, dc)?;
-    let source_dc_ref = dc_of(win, API, source_dc)?;
-    let dib_of = |win: &Windows, dc: &super::Dc| -> Result<super::Dib, End> {
-        let super::Surface::Bitmap(handle) = dc.surface else { return Err(unsupported(API, "ビットマップでない面")) };
-        let Some(super::Bitmap::Dib(dib)) = win.gdi.bitmap(handle) else { return Err(unsupported(API, "DIB でないビットマップ")) };
-        Ok(dib.clone())
-    };
-    let target = dib_of(win, &target_dc)?;
-    let source = dib_of(win, &source_dc_ref)?;
-    if target.layout.depth() != Depth::Rgb32 || source.layout.depth() != Depth::Rgb32 {
-        return Err(unsupported(API, "32 ビットでない面"));
-    }
-    let constant = (blend >> 16) & 0xFF;
-    let perpixel = blend >> 24 & 1 == 1;
-    let row_bytes = |layout: &Layout| usize::try_from(layout.stride()).map_err(|_| state("行の幅"));
-    // 装置の行からメモリの行へ: 下から上なら裏返す。
-    let memory_row = |layout: &Layout, row: i64| -> Option<i64> {
-        let height = i64::from(layout.height());
-        if row < 0 || row >= height {
-            return None;
-        }
-        if layout.top_down() { Some(row) } else { height.checked_sub(1).and_then(|height| height.checked_sub(row)) }
-    };
-    // 転送先の矩形のうち面の内側だけを塗る。転送元の外は 0 とみなす。
-    let dx0 = i64::from(x.cast_signed());
-    let dy0 = i64::from(y.cast_signed());
-    let tw = i64::from(target.layout.width());
-    let th = i64::from(target.layout.height());
-    let stride_t = row_bytes(&target.layout)?;
-    let stride_s = row_bytes(&source.layout)?;
-    let sw = i64::from(source.layout.width());
-    let _sh = i64::from(source.layout.height());
-    let read_pixel = |win: &Windows, env: &mut Env<'_>, dib: &super::Dib, stride: usize, row: i64, col: i64, width: i64| -> Result<[u8; 4], End> {
-        if col < 0 || col >= width {
-            return Ok([0; 4]);
-        }
-        let Some(mem_row) = memory_row(&dib.layout, row) else { return Ok([0; 4]) };
-        let offset = usize::try_from(mem_row).ok().and_then(|row| row.checked_mul(stride)).and_then(|row| row.checked_add(usize::try_from(col).ok()?.checked_mul(4)?)).ok_or(state("画素の位置"))?;
-        let addr = usize::try_from(dib.bits.get()).ok().and_then(|bits| bits.checked_add(offset)).ok_or(state("画素のアドレス"))?;
-        let mut pixel = [0u8; 4];
-        let read = read_guest(win, env, u32::try_from(addr).map_err(|_| state("画素のアドレス"))?, 4)?;
-        if let Some(bytes) = read {
-            pixel.copy_from_slice(&bytes);
-        }
-        Ok(pixel)
-    };
-    let width = i64::from(width);
-    let height = i64::from(height);
-    let swidth = i64::from(swidth);
-    let sheight = i64::from(sheight);
-    for row in 0..height {
-        for col in 0..width {
-            let device_x = dx0.checked_add(col).ok_or(state("転送先の位置"))?;
-            let device_y = dy0.checked_add(row).ok_or(state("転送先の位置"))?;
-            if device_x < 0 || device_x >= tw || device_y < 0 || device_y >= th {
-                continue;
-            }
-            // 転送元の画素: 大きさが違うときは端に近い方へ写す (整数の最近傍)。
-            let src_x = i64::from(sx.cast_signed()).checked_add(col.checked_mul(swidth).and_then(|v| v.checked_div(width)).ok_or(state("転送元の位置"))?).ok_or(state("転送元の位置"))?;
-            let src_y = i64::from(sy.cast_signed()).checked_add(row.checked_mul(sheight).and_then(|v| v.checked_div(height)).ok_or(state("転送元の位置"))?).ok_or(state("転送元の位置"))?;
-            let spx = read_pixel(win, env, &source, stride_s, src_y, src_x, sw)?;
-            let Some(mem_row) = memory_row(&target.layout, device_y) else { continue };
-            let offset = usize::try_from(mem_row).ok().and_then(|row| row.checked_mul(stride_t)).and_then(|row| row.checked_add(usize::try_from(device_x).ok()?.checked_mul(4)?)).ok_or(state("画素の位置"))?;
-            let addr = usize::try_from(target.bits.get()).ok().and_then(|bits| bits.checked_add(offset)).ok_or(state("画素のアドレス"))?;
-            let addr = u32::try_from(addr).map_err(|_| state("画素のアドレス"))?;
-            let mut dpx = [0u8; 4];
-            if let Some(bytes) = read_guest(win, env, addr, 4)? {
-                dpx.copy_from_slice(&bytes);
-            }
-            let [sb, sg, sr, sa0] = spx;
-            let [db, dg, dr, da] = dpx;
-            let out = if perpixel {
-                // 転送元を定数で縮めてから、ピクセル毎のアルファで混ぜる。
-                let scale_ch = |v: u8| -> Result<u8, End> {
-                    u8::try_from(scale255(u32::from(v), constant).ok_or(state("画素の道"))? & 0xFF).map_err(|_| state("画素の道"))
-                };
-                let (sb, sg, sr, sa) = (scale_ch(sb)?, scale_ch(sg)?, scale_ch(sr)?, scale_ch(sa0)?);
-                if sa == 0 {
-                    continue;
-                }
-                let complement = 255u32.checked_sub(u32::from(sa)).ok_or(state("アルファの補"))?;
-                let blend_ch = |sc: u8, dch: u8| -> Result<u8, End> {
-                    let mixed = u32::from(sc).checked_add(scale255(u32::from(dch), complement).ok_or(state("画素の道"))?).ok_or(state("合成の和"))?;
-                    u8::try_from(mixed & 0xFF).map_err(|_| state("画素の道"))
-                };
-                [blend_ch(sb, db)?, blend_ch(sg, dg)?, blend_ch(sr, dr)?, blend_ch(sa, da)?]
-            } else {
-                let complement = 255u32.checked_sub(constant).ok_or(state("定数の補"))?;
-                let blend_ch = |sc: u8, dch: u8| -> Result<u8, End> {
-                    let weighted = u32::from(sc).checked_mul(constant).ok_or(state("合成の積"))?;
-                    let mixed = u32::from(dch).checked_mul(complement).and_then(|v| v.checked_add(weighted)).and_then(|v| v.checked_add(127)).and_then(|v| v.checked_div(255)).ok_or(state("合成の商"))?;
-                    u8::try_from(mixed & 0xFF).map_err(|_| state("画素の道"))
-                };
-                [blend_ch(sb, db)?, blend_ch(sg, dg)?, blend_ch(sr, dr)?, blend_ch(sa0, da)?]
-            };
-            write_guest(win, env, addr, &out)?;
-        }
-    }
-    Ok(Reply::Return(TRUE))
 }

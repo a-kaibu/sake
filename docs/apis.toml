@@ -965,6 +965,20 @@ verified = ["gdiblend.golden: blend.perpixel, blend.both, repro, zero.width, neg
 
 [[api]]
 module = "gdi32"
+name = "GdiTransparentBlt"
+args = 11
+contract = "転送元の画素の RGB (アルファは見ない) がキーの COLORREF と一致する画素は写さず、一致しない画素は RGB をそのまま写して 32 ビットの転送先のアルファを 0 にして TRUE。幅か高さが 0 か負、DC が NULL なら FALSE。縮小・拡大・範囲の外は TRUE。大きさが違うときは整数の最近傍で写す。"
+unsupported = [
+    "ビットマップでない面",
+    "DIB でないビットマップ",
+    "32 ビットでない転送先",
+    "32 か 24 ビットでない転送元",
+    "DC でないハンドル",
+]
+verified = ["gditrans.golden: basic, bit24, zero.width, neg.width, enlarge, beyond, null.dc"]
+
+[[api]]
+module = "gdi32"
 name = "SetPixel"
 args = 4
 contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。装置のビットマップは、32 ビットなら COLORREF・PALETTERGB はそのまま、PALETTEINDEX は標準のパレットの色。白黒なら灰色の明るさ 0x80 以上を白、他を黒にする。最後のエラーは変えない。"
