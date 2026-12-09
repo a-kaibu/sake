@@ -67,3 +67,4 @@ GdiTransparentBlt@44
     Polyline@12
     SetDIBits@28
     StretchDIBits@52
+    SetDIBitsToDevice@48

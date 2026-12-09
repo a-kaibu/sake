@@ -851,21 +851,7 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args:
     }
     let target = target(win, API, dc)?;
     // 見出しを読む。
-    let header = read_guest(win, env, info, 40)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
-    let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
-    if usize::try_from(word(0)) != Ok(40) {
-        return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
-    }
-    let src_width = word(4);
-    let src_height = word(8).cast_signed();
-    let depth = word(12) >> 16;
-    let compression = word(16);
-    if depth != 32 || compression != 0 {
-        return Err(unsupported(API, "32 ビットの BI_RGB 以外の形"));
-    }
-    if usage != 0 {
-        return Err(unsupported(API, "DIB_PAL_COLORS"));
-    }
+    let (src_width, src_height) = read_dib_header(win, env, API, info, usage)?;
     let image_height = src_height.unsigned_abs();
     let success = image_height;
     // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。
@@ -916,6 +902,87 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args:
     let job = ScaledBlit { target: &target, area, pat: &pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
     paint_scaled(win, env, &job)?;
     Ok(Reply::Return(success))
+}
+
+/// gdi32 の SetDIBitsToDevice: メモリの DIB を伸縮せず DC に写す (実機で測った規則)。
+///
+/// 走査線は画像の下から数える。写す行走用は [ys, ys+高さ) と [start, start+行数) の両方に入るもので、
+/// バッファのメモリの行 j は走査線 start+j を持つ (下向きの並び)。戻り値は
+/// min(start+行数, ys+高さ) - start (0 未満なら 0 — 実機で測った)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出しは `End`
+/// - 後: 行走用を写して上の式の数を返す。DC が NULL なら 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 画素か見出しを読むために借りるか、帯を借りる
+pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 12]) -> Result<Reply, End> {
+    const API: &str = "SetDIBitsToDevice";
+    let [dc, x, y, width, height, xs, ys, start, lines, bits, info, usage] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let target = target(win, API, dc)?;
+    let (src_width, _) = read_dib_header(win, env, API, info, usage)?;
+    // 戻り値: min(start+行数, ys+高さ) - start (0 未満なら 0)。
+    let end = start.saturating_add(lines).min(ys.cast_signed().checked_add(height.cast_signed()).and_then(|v| u32::try_from(v).ok()).unwrap_or(0));
+    let result = end.saturating_sub(start);
+    if width == 0 || height == 0 {
+        return Ok(Reply::Return(result));
+    }
+    // 写す行走用: [max(ys, start), min(ys+高さ, start+行数))。
+    let lo = ys.max(start);
+    let hi = ys.saturating_add(height).min(end);
+    let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
+    let (dx, dy) = target.dc.device(x.cast_signed(), y.cast_signed());
+    let mut scanline = lo;
+    while scanline < hi {
+        // 走査線 s の行は転送先の上から (ys+高さ-1-s) 番目。
+        let from_top = ys.checked_add(height).and_then(|v| v.checked_sub(1)).and_then(|v| v.checked_sub(scanline)).ok_or(state("走査線"))?;
+        let row_y = dy.checked_add(i64::from(from_top)).ok_or(state("行の位置"))?;
+        // バッファのメモリの行は scanline - start。
+        let memory = scanline.checked_sub(start).ok_or(state("走査線"))?;
+        let at = bits.checked_add(memory.checked_mul(row_bytes).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?;
+        let bytes = read_guest(win, env, at, usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?)?.ok_or(unsupported(API, "読めない画素"))?;
+        let xoff = i64::from(xs.cast_signed());
+        let w = i64::from(width);
+        let area = Area { left: dx, top: row_y, right: dx.checked_add(w).ok_or(state("矩形"))?, bottom: row_y.checked_add(1).ok_or(state("矩形"))? };
+        for part in target.clip.intersect(area).areas() {
+            paint(win, env, &target.pixels, *part, |px, _, _| {
+                let col = i64::from(px).checked_sub(dx).and_then(|c| c.checked_add(xoff)).ok_or(state("画素の位置"))?;
+                let offset = usize::try_from(col).ok().and_then(|c| c.checked_mul(4)).ok_or(state("画素の位置"))?;
+                let raw: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).unwrap_or([0, 0, 0, 0]);
+                Ok(u32::from_le_bytes(raw))
+            })?;
+        }
+        scanline = scanline.checked_add(1).ok_or(state("走査線"))?;
+    }
+    Ok(Reply::Return(result))
+}
+
+/// DIB の見出しを読んで検査する (32 ビットの BI_RGB の BITMAPINFOHEADER)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない、BITMAPINFOHEADER 以外、32 ビットの BI_RGB 以外、DIB_PAL_COLORS なら `End`
+/// - 後: (幅, 高さ) を返す
+/// - 変える: env
+/// - 失敗: 変えうる env — 見出しを読むために借りる
+fn read_dib_header(win: &Windows, env: &mut Env<'_>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
+    let header = read_guest(win, env, info, 40)?.ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+    let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
+    if usize::try_from(word(0)) != Ok(40) {
+        return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
+    }
+    let depth = word(12) >> 16;
+    let compression = word(16);
+    if depth != 32 || compression != 0 {
+        return Err(unsupported(api, "32 ビットの BI_RGB 以外の形"));
+    }
+    if usage != 0 {
+        return Err(unsupported(api, "DIB_PAL_COLORS"));
+    }
+    Ok((word(4), word(8).cast_signed()))
 }
 
 /// 伸縮の転送の注文。

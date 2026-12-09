@@ -1128,6 +1128,14 @@ verified = ["gdibits.golden: set.all, set.part, nulldc.set"]
 
 [[api]]
 module = "gdi32"
+name = "SetDIBitsToDevice"
+args = 12
+contract = "メモリの DIB を伸縮せず DC に写す。走査線は画像の下から数え、写す行走用は [ys, ys+高さ) と [start, start+行数) の両方に入るもの。バッファのメモリの行 j は走査線 start+j を持つ。戻り値は min(start+行数, ys+高さ) - start (0 未満なら 0)。DC が NULL なら 0。"
+unsupported = ["DC でないハンドル", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "32 ビットの BI_RGB 以外の形", "DIB_PAL_COLORS", "読めない画素"]
+verified = ["gditodev.golden: copy, part, start, null.dc, zero.w"]
+
+[[api]]
+module = "gdi32"
 name = "SetPixel"
 args = 4
 contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。装置のビットマップは、32 ビットなら COLORREF・PALETTERGB はそのまま、PALETTEINDEX は標準のパレットの色。白黒なら灰色の明るさ 0x80 以上を白、他を黒にする。最後のエラーは変えない。"
