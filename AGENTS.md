@@ -77,3 +77,14 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
 - 罠: apis.toml の挿入は最初の `[[api]]` の前に書くと散文ヘッダを壊す — エントリは名前順で最初の実エントリの前に。sake-guest.rs にも exe の登録が必要 (lib.rs の const とは別)
 - 罠: LOGFONT の負の高さは u32 のビット列 — `i32::from_le_bytes(v.to_le_bytes())` でビットキャスト (try_from は失敗する)
 - memfont の文字は ASCII (0x20-0x7E) のみ対応・cp932 や extentex のメモリフォント経路は未測定で unsupported
+
+## GetGlyphOutlineA の調査メモ (da027ff の後)
+
+- 走査変換は textfont.rs に検証済みで入った (TextOutA/ExtTextOutA が三者一致)。glyph のビットマップ化は kikizake gdifont.rs の glyph に規則がある: 黒い箱は上がりと下がりの範囲の行、ビットマップは上から下で行は DWORD 揃え、原点は (x0, r1+1)
+- **実装のパッチは target/handoff/glyphoutline-impl.patch に保全** (text.rs の API 本体 + textfont.rs の glyph_outline。コンパイルは通るが未検証)
+- **プローブの試行は target/handoff/gdifont-probe-glyph.c に保全** — ただし実機で GDI_ERROR (0xffffffff) が返る未解明の問題あり。target/gdifont-full-measure.txt の昔の測定では成功していた (a16: need=0x24, bx=8, by=9, ox=2, oy=7, inc=9, bits=f8×5+00×2+3f×2) ので、MAT2 の渡し方かフォントの状態に違いがあるはず。measure 内でフォントを選んだまま呼んでも失敗した
+- **罠1**: sake-testkit のビルドのハッシュのディレクトリはソースが変わると変わる。決め打ちのパスで exe を写すと古いバイナリで測定してしまう。mtime で最新を選ぶこと
+- **罠2**: ヒアドキュメント (<<'EOF') 経由の Python でも C ソースの 
+ が生の CR に壊れることがある。エスケープを含む C を生成するときは write ツールでスクリプトを書いてから実行すること。壊れたときは生の CR が文字列リテラルに混入するのでバイトレベルで修復する
+- 検証するときは: パッチを適用 → プローブを正しく動く形に直す → 実機測定が target/gdifont-full-measure.txt の値と合うことを確認 → golden に採用 → 三者一致
+
