@@ -101,6 +101,45 @@ fn charcode_width(code: u32) -> Option<u32> {
     None
 }
 
+/// DC に選んだフォントがメモリのフォントなら、(読んだフォントと論理フォント) の写し。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: メモリのフォントに対応づいていれば写し、なければ `None` @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+fn memfont_of(win: &Windows, dc: u32) -> Option<(super::ttf::Ttf, super::font::Font)> {
+    let state = win.gdi.dc(Hgdi(dc))?;
+    let object = win.gdi.get(state.font)?;
+    let super::Object::Font(logical, super::Life::Live) = object else {
+        return None;
+    };
+    if logical.memfont == 0 {
+        return None;
+    }
+    let index = usize::try_from(logical.memfont.checked_sub(1)?).ok()?;
+    let (_, ttf) = win.gdi.memfonts.get(index)?;
+    Some((ttf.clone(), *logical))
+}
+
+/// 文字の間隔を足した幅: 負でも 1 を残す (幅 0 の文字は 0 のまま)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 間隔を足した幅
+fn memfont_extra(w: i64, extra: i64) -> i64 {
+    w.checked_add(extra).unwrap_or(w).max(w.min(1))
+}
+
+/// メモリフォントの 1 文字の幅 (ASCII のバイトから。太字なら 1 を足したもの)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 大きさが決まらなければ `None`
+/// - 後: 文字の幅
+fn memfont_width(ttf: &super::ttf::Ttf, logical: &super::font::Font, byte: u8) -> Option<i64> {
+    super::textfont::width(ttf, logical, u32::from(byte))
+}
+
 /// 既定のフォントが選ばれているか。
 ///
 /// # 契約
@@ -129,6 +168,18 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
+    if let Some((ttf, logical)) = memfont_of(win, dc) {
+        let m = super::textfont::metrics(&ttf, &logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+        let mut bytes = Vec::with_capacity(60);
+        for v in m {
+            bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
+        }
+        bytes.resize(60, 0);
+        if !write_guest(win, env, out, &bytes)? {
+            return Err(unsupported(API, "書けない出力先"));
+        }
+        return Ok(Reply::Return(1));
+    }
     default_font(win, API, dc)?;
     let mut bytes = Vec::with_capacity(60);
     for word in METRICS {
@@ -151,6 +202,34 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     const API: &str = "GetTextExtentPoint32A";
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    if len & 0x8000_0000 != 0 {
+        return Err(unsupported(API, "負の長さ"));
+    }
+    if let Some((ttf, logical)) = memfont_of(win, dc) {
+        let len = usize::try_from(len).unwrap_or_default();
+        let mut width = 0i64;
+        let extra = i64::from(dc_of(win, API, dc)?.attributes.extra);
+        if len > 0 {
+            let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
+            for at in 0..len {
+                let byte = bytes.get(at).copied().unwrap_or_default();
+                if !(0x20..=0x7E).contains(&byte) {
+                    return Err(unsupported(API, "ASCII 外の文字"));
+                }
+                let w = memfont_width(&ttf, &logical, byte).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+                width = width.checked_add(memfont_extra(w, extra)).ok_or(unsupported(API, "大きすぎる幅"))?;
+            }
+        }
+        let m = super::textfont::metrics(&ttf, &logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+        let height = if len == 0 { 0 } else { m.first().copied().unwrap_or(0) };
+        let mut size = Vec::with_capacity(8);
+        size.extend_from_slice(&i32::try_from(width).unwrap_or(0).to_le_bytes());
+        size.extend_from_slice(&i32::try_from(height).unwrap_or(0).to_le_bytes());
+        if !write_guest(win, env, out, &size)? {
+            return Err(unsupported(API, "書けない出力先"));
+        }
+        return Ok(Reply::Return(1));
     }
     default_font(win, API, dc)?;
     if len & 0x8000_0000 != 0 {
@@ -222,6 +301,24 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
+    if let Some((ttf, logical)) = memfont_of(win, dc) {
+        if first > last {
+            return Ok(Reply::Return(1));
+        }
+        let mut bytes = Vec::new();
+        for code in first..=last {
+            let byte = u8::try_from(code).map_err(|_| unsupported(API, "ASCII 外の文字"))?;
+            if !(0x20..=0x7E).contains(&byte) {
+                return Err(unsupported(API, "ASCII 外の文字"));
+            }
+            let w = memfont_width(&ttf, &logical, byte).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+            bytes.extend_from_slice(&i32::try_from(w).unwrap_or(0).to_le_bytes());
+        }
+        if !write_guest(win, env, out, &bytes)? {
+            return Err(unsupported(API, "書けない出力先"));
+        }
+        return Ok(Reply::Return(1));
+    }
     let count = width_range(win, API, dc, first, last)?;
     let mut bytes = Vec::new();
     for code in first..=last {
@@ -244,6 +341,26 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
     const API: &str = "GetCharABCWidthsA";
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    if let Some((ttf, logical)) = memfont_of(win, dc) {
+        if first > last {
+            return Ok(Reply::Return(1));
+        }
+        let mut bytes = Vec::new();
+        for code in first..=last {
+            let byte = u8::try_from(code).map_err(|_| unsupported(API, "ASCII 外の文字"))?;
+            if !(0x20..=0x7E).contains(&byte) {
+                return Err(unsupported(API, "ASCII 外の文字"));
+            }
+            let (a, b, c) = super::textfont::abc(&ttf, &logical, u32::from(byte)).ok_or(unsupported(API, "アウトラインの無いグリフ"))?;
+            bytes.extend_from_slice(&i32::try_from(a).unwrap_or(0).to_le_bytes());
+            bytes.extend_from_slice(&i32::try_from(b).unwrap_or(0).to_le_bytes());
+            bytes.extend_from_slice(&i32::try_from(c).unwrap_or(0).to_le_bytes());
+        }
+        if !write_guest(win, env, out, &bytes)? {
+            return Err(unsupported(API, "書けない出力先"));
+        }
+        return Ok(Reply::Return(1));
     }
     let _count = width_range(win, API, dc, first, last)?;
     let mut bytes = Vec::new();

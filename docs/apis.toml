@@ -10,6 +10,14 @@
 #   出力の全体や終了コードなら「<名前>.golden: (<説明>)」。sake-lint の verified-lines が行の実在を確かめる。
 
 [[api]]
+module = "gdi32"
+name = "AddFontMemResourceEx"
+args = 4
+contract = "メモリにあるフォントを登録: NULL か大きさ 0 なら NULL、他は登録してハンドル、数の出力先にフォントの数 (TrueType は 1)。同じフォントを重ねて登録できる。最後のエラーは変えない。"
+unsupported = ["読めないフォントのバイト列", "TrueType でないか読めない表か複合のグリフのフォント", "NULL の数の出力先", "書けない出力先"]
+verified = ["gdifont.golden: mf.zero, mf.null, mf.ok, mf.count, mf.again, mf.count2, rm, gone.font, gone.h"]
+
+[[api]]
 module = "user32"
 name = "AdjustWindowRect"
 args = 3
@@ -3537,6 +3545,14 @@ args = 2
 contract = "プロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外すと、在ったときだけグローバルのアトムの参照の数を一つ減らす。アトムで外しても参照の数は変えない。"
 unsupported = ["無いウィンドウ", "表に無い名前", "付けたときと違う形の名前で外すプロパティ", "MAKEINTATOM(0) のプロパティ", "整数のアトムの形か誤りのあるプロパティの名前", "256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前"]
 verified = ["atoms.golden: prop.remove, prop.remove.again, prop.remove.atom, prop.refs.removed, prop.refs.set_remove, prop.refs.atom_removed"]
+
+[[api]]
+module = "gdi32"
+name = "RemoveFontMemResourceEx"
+args = 1
+contract = "登録したフォントを外す: 登録のあるハンドルなら外して TRUE (重ねた登録はその数だけ外すまで残る)、無ければ FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["gdifont.golden: rm, gone"]
 
 [[api]]
 module = "gdi32"

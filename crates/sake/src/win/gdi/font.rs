@@ -15,20 +15,22 @@
 //!   名前。CP932 の名前のバイトもそのまま覚える (1252 の画面で測った。932 の画面では CP932 として正しい名前だけを扱う)。
 //!   同じ引数からでも別のハンドルを作り、最後のエラーは変えない。
 
-use super::api::write_guest;
+use super::api::{read_guest, write_guest};
 use super::{Life, Object};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
-use crate::win::api::{Api, At, api, read_bytes, unsupported};
+use crate::win::api::{Api, At, FALSE, TRUE, api, read_bytes, unsupported};
 use crate::win::codepage::cp932::{self, Invalid};
 use crate::win::{Env, Reply, Windows};
 use kome::Resource;
 
 /// 論理フォントを作る関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 4] = [
     api!("gdi32", "CreateFontIndirectA", create_font_indirect_a, 1),
     api!("gdi32", "CreateFontA", create_font_a, 14),
+    api!("gdi32", "AddFontMemResourceEx", add_font_mem_resource_ex, 4),
+    api!("gdi32", "RemoveFontMemResourceEx", remove_font_mem_resource_ex, 1),
 ];
 
 /// LOGFONTA の大きさ。
@@ -50,6 +52,8 @@ pub struct Font {
     pub header: [u32; 7],
     /// 名前の 31 バイト (後ろを NUL で埋める。LOGFONTA の名前の欄の最後の NUL は含まない)。
     pub face: [u8; FACE_LEN - 1],
+    /// 対応づいたメモリのフォント (Gdi の memfonts の添字 + 1。無ければ 0)。作るときに名前が一致した登録があれば決まる。
+    pub memfont: u32,
 }
 
 impl Font {
@@ -90,7 +94,7 @@ impl Font {
             }
             *slot = byte;
         }
-        Font { header, face: kept }
+        Font { header, face: kept, memfont: 0 }
     }
 
     /// 名前の NUL までのバイトの数 (NUL を含む)。
@@ -111,6 +115,23 @@ impl Font {
     }
 }
 
+
+/// 登録したメモリのフォントの添字 + 1: 名前 (ASCII の範囲で大文字と小文字を区別しない) が一致するもの。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+fn match_memfont(win: &Windows, face: &[u8]) -> u32 {
+    let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
+    for (index, (_, ttf)) in win.gdi.memfonts.iter().enumerate() {
+        let have: Vec<u8> = ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
+        if !have.is_empty() && have == want {
+            return u32::try_from(index).unwrap_or(0).saturating_add(1);
+        }
+    }
+    0
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
@@ -125,7 +146,9 @@ fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let handle = win.gdi.insert(Object::Font(Font::from_logfont(&bytes), Life::Live)).ok_or(End::Limit(Resource::Objects))?;
+    let mut font = Font::from_logfont(&bytes);
+    font.memfont = match_memfont(win, &font.face);
+    let handle = win.gdi.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -157,7 +180,8 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
             *slot = byte[0];
         }
     }
-    let font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face };
+    let mut font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face, memfont: 0 };
+    font.memfont = match_memfont(win, &font.face);
     if win.code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, "932 の画面で CP932 として正しくない名前"));
     }
@@ -197,4 +221,51 @@ pub(super) fn font_object(win: &Windows, env: &mut Env<'_>, font: &Font, size: u
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(answer))
+}
+
+/// GDI の AddFontMemResourceEx: メモリにあるフォントを登録する。
+///
+/// 実機で測った規則 (guest/gdifont.golden): NULL か大きさ 0 なら NULL。登録できればハンドルと、
+/// 数の出力先にフォントの数 (TrueType のフォントは 1)。同じフォントを重ねて登録できる (外すのは登録の数だけ要る)。
+///
+/// # 契約
+/// - 前: `font` に大きさの分だけゲストのメモリがある
+/// - 拒む: 読めないフォントのバイト列、TrueType でないか読めない表、複合のグリフのあるフォント、NULL の数の出力先、書けない出力先なら `End`
+/// - 後: NULL か大きさ 0 なら NULL。他は登録してハンドルを返し、数にフォントの数 (1) を書く。最後のエラーは変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 読むために借りる
+fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font, size, _reserved, count]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "AddFontMemResourceEx";
+    if font == 0 || size == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let len = usize::try_from(size).unwrap_or(0);
+    let bytes = read_guest(win, env, font, len)?.ok_or(unsupported(API, "読めないフォントのバイト列"))?;
+    let parsed = super::ttf::parse(&bytes).ok_or(unsupported(API, "TrueType でないか読めない表か複合のグリフのフォント"))?;
+    if count == 0 {
+        return Err(unsupported(API, "NULL の数の出力先"));
+    }
+    let handle = win.gdi.next_memfont;
+    win.gdi.next_memfont = win.gdi.next_memfont.wrapping_add(1);
+    win.gdi.memfonts.push((handle, parsed));
+    if !write_guest(win, env, count, &1u32.to_le_bytes())? {
+        return Err(unsupported(API, "書けない出力先"));
+    }
+    Ok(Reply::Return(handle))
+}
+
+/// GDI の RemoveFontMemResourceEx: 登録したフォントを外す。重ねた登録はその数だけ外すまで残る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 登録のあるハンドルなら外して TRUE。無ければ FALSE。最後のエラーは変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 変える: win
+/// - 失敗: 変えうる win — なし
+fn remove_font_mem_resource_ex(win: &mut Windows, _env: &mut Env<'_>, _at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    if let Some(at) = win.gdi.memfonts.iter().position(|(h, _)| *h == handle) {
+        win.gdi.memfonts.remove(at);
+        return Ok(Reply::Return(TRUE));
+    }
+    Ok(Reply::Return(FALSE))
 }

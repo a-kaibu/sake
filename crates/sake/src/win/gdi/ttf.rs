@@ -1,0 +1,408 @@
+//! TrueType のフォントの読み出し。AddFontMemResourceEx で渡されるフォントのバイト列を読む。
+//!
+//! 読む表: head・hhea・maxp・hmtx・OS/2・post・loca・glyf (単純なグリフ。複合は断る)・name・cmap
+//! ((3, 10)・(3, 1)・(3, 0) の順で拾う。形式 4)。OpenType の仕様 (Microsoft Learn) に従う。
+//! バイト列は全てビッグエンディアン。
+
+/// OS/2 表の読む欄。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Os2 {
+    /// xAvgCharWidth。
+    pub avg: i16,
+    /// usWinAscent。
+    pub win_ascent: u16,
+    /// usWinDescent。
+    pub win_descent: u16,
+}
+
+/// 読んだフォント。
+/// グリフ: 外枠と輪郭ごとの点の列。
+pub type Glyph = ((i16, i16, i16, i16), Vec<Vec<(i16, i16)>>);
+
+/// 読んだ TrueType のフォント。
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Ttf {
+    /// head の unitsPerEm。
+    pub upm: u16,
+    /// head の xMin・yMin・xMax・yMax。
+    pub head_box: (i16, i16, i16, i16),
+    /// hhea の ascender・descender・lineGap。
+    pub hhea: Option<(i16, i16, i16)>,
+    /// maxp の numGlyphs。
+    pub num_glyphs: u16,
+    /// OS/2 表。
+    pub os2: Option<Os2>,
+    /// post の isFixedPitch。
+    pub fixed_pitch: bool,
+    /// hmtx の各グリフの advance。
+    pub advances: Vec<u16>,
+    /// glyf のグリフ: 境界の矩形と輪郭 (on-curve の点だけ。書き手の作るフォントは曲がらない)。
+    pub glyphs: Vec<Option<Glyph>>,
+
+    /// cmap の対応 (Unicode の符号位置からグリフの番号)。
+    pub cmap: Vec<(u32, u16)>,
+    /// 名前 1 (ファミリ。UTF-16 のまま保持)。
+    pub family: Vec<u16>,
+}
+
+impl Clone for Ttf {
+    fn clone(&self) -> Self {
+        Ttf {
+            upm: self.upm,
+            head_box: self.head_box,
+            hhea: self.hhea,
+            num_glyphs: self.num_glyphs,
+            os2: self.os2,
+            fixed_pitch: self.fixed_pitch,
+            advances: self.advances.clone(),
+            glyphs: self.glyphs.clone(),
+            cmap: self.cmap.clone(),
+            family: self.family.clone(),
+        }
+    }
+}
+
+/// ビッグエンディアンの読み出し。
+struct Reader<'a> {
+    bytes: &'a [u8],
+}
+
+impl Reader<'_> {
+    /// ビッグエンディアンの u16 を読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 読めれば値
+    fn u16(&self, at: usize) -> Option<u16> {
+        let pair: [u8; 2] = self.bytes.get(at..at.checked_add(2)?)?.try_into().ok()?;
+        Some(u16::from_be_bytes(pair))
+    }
+
+    /// ビッグエンディアンの i16 を読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 読めれば値
+    fn i16(&self, at: usize) -> Option<i16> {
+        Some(i16::from_be_bytes(self.u16(at)?.to_be_bytes()))
+    }
+
+    /// ビッグエンディアンの u32 を読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 読めれば値
+    fn u32(&self, at: usize) -> Option<u32> {
+        let quad: [u8; 4] = self.bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
+        Some(u32::from_be_bytes(quad))
+    }
+}
+
+/// 表の一覧: (タグ、表のバイト列) の並び。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ヘッダか一覧を読めなければ `None`
+/// - 後: 表のタグとバイト列の並び
+fn tables(bytes: &[u8]) -> Option<Vec<([u8; 4], Vec<u8>)>> {
+    let r = Reader { bytes };
+    if r.u32(0)? != 0x0001_0000 {
+        return None;
+    }
+    let count = usize::from(r.u16(4)?);
+    let mut out = Vec::new();
+    for i in 0..count {
+        let at = 12usize.checked_add(i.checked_mul(16)?)?;
+        let tag: [u8; 4] = bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
+        let offset = usize::try_from(r.u32(at.checked_add(8)?)?).ok()?;
+        let length = usize::try_from(r.u32(at.checked_add(12)?)?).ok()?;
+        out.push((tag, bytes.get(offset..offset.checked_add(length)?)?.to_vec()));
+    }
+    Some(out)
+}
+
+/// cmap の形式 4 の読み出し: 符号位置からグリフの番号への対応。
+///
+/// # 契約
+/// - 前: `bytes` は形式 4 の部分表
+/// - 拒む: 読めなければ `None`
+/// - 後: 対応の並び (符号位置順)
+fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
+    let r = Reader { bytes };
+    if r.u16(0)? != 4 {
+        return None;
+    }
+    let seg_count = usize::from(r.u16(6)?.checked_div(2)?);
+    let mut out = Vec::new();
+    let ends_at = 14usize;
+    let starts_at = ends_at.checked_add(seg_count.checked_mul(2)?)?.checked_add(2)?;
+    let deltas_at = starts_at.checked_add(seg_count.checked_mul(2)?)?;
+    let offsets_at = deltas_at.checked_add(seg_count.checked_mul(2)?)?;
+    for seg in 0..seg_count {
+        let end = u32::from(r.u16(ends_at.checked_add(seg.checked_mul(2)?)?)?);
+        let start = u32::from(r.u16(starts_at.checked_add(seg.checked_mul(2)?)?)?);
+        let delta = i32::from(r.i16(deltas_at.checked_add(seg.checked_mul(2)?)?)?);
+        let offset_at = offsets_at.checked_add(seg.checked_mul(2)?)?;
+        let offset = r.u16(offset_at)?;
+        if end < start {
+            continue;
+        }
+        for cp in start..=end.min(0xFFFF) {
+            if cp == 0xFFFF {
+                continue;
+            }
+            let glyph = if offset == 0 {
+                u16::try_from((i32::try_from(cp).ok()?).wrapping_add(delta) & 0xFFFF).ok()?
+            } else {
+                // idRangeOffset の位置からの相対で読む。
+                let at = offset_at
+                    .checked_add(usize::from(offset))?
+                    .checked_add(usize::try_from(cp.checked_sub(start)?).ok()?.checked_mul(2)?)?;
+                let value = r.u16(at)?;
+                if value == 0 {
+                    0
+                } else {
+                    u16::try_from((i32::from(value)).wrapping_add(delta) & 0xFFFF).ok()?
+                }
+            };
+            if glyph != 0 {
+                out.push((cp, glyph));
+            }
+        }
+    }
+    Some(out)
+}
+
+/// 単純なグリフの読み出し: 輪郭の点 (on-curve だけ) を復元する。
+///
+/// # 契約
+/// - 前: `bytes` はグリフのバイト列 (複合でない)
+/// - 拒む: 複合、読めない並び、繰り返しや 8 ビットや曲線の印なら `None`
+/// - 後: 境界の矩形と輪郭ごとの点の並び
+fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
+    let r = Reader { bytes };
+    let contours = r.i16(0)?;
+    if contours < 0 {
+        return None;
+    }
+    let bbox = (r.i16(2)?, r.i16(4)?, r.i16(6)?, r.i16(8)?);
+    let count = usize::try_from(contours).ok()?;
+    let mut ends = Vec::new();
+    for i in 0..count {
+        ends.push(usize::from(r.u16(10usize.checked_add(i.checked_mul(2)?)?)?));
+    }
+    let points = ends.last().map_or(0, |e| e.checked_add(1).unwrap_or(0));
+    let mut at = 10usize.checked_add(count.checked_mul(2)?)?;
+    // 命令のバイト列を読み飛ばす。
+    let instructions = usize::from(r.u16(at)?);
+    at = at.checked_add(2)?.checked_add(instructions)?;
+    // 印: 書き手のフォントは全て on-curve・繰り返しなし・16 ビットの差 (1)。
+    let mut flags = Vec::new();
+    let mut read = at;
+    while flags.len() < points {
+        let flag = *bytes.get(read)?;
+        read = read.checked_add(1)?;
+        let repeat = if flag & 8 != 0 {
+            let n = *bytes.get(read)?;
+            read = read.checked_add(1)?;
+            usize::from(n)
+        } else {
+            0
+        };
+        for _ in 0..=repeat {
+            flags.push(flag);
+        }
+    }
+    at = read;
+    // x の差の列。
+    let mut xs = Vec::new();
+    let mut x = 0i16;
+    for i in 0..points {
+        let flag = flags.get(i).copied()?;
+        let short = flag & 2 != 0;
+        let same = flag & 0x10 != 0;
+        let delta = if short {
+            let v = i16::from(*bytes.get(at)?);
+            at = at.checked_add(1)?;
+            if same { v } else { v.checked_neg()? }
+        } else if same {
+            0
+        } else {
+            let v = r.i16(at)?;
+            at = at.checked_add(2)?;
+            v
+        };
+        x = x.wrapping_add(delta);
+        xs.push(x);
+    }
+    // y の差の列。
+    let mut ys = Vec::new();
+    let mut y = 0i16;
+    for i in 0..points {
+        let flag = flags.get(i).copied()?;
+        let short = flag & 4 != 0;
+        let same = flag & 0x20 != 0;
+        let delta = if short {
+            let v = i16::from(*bytes.get(at)?);
+            at = at.checked_add(1)?;
+            if same { v } else { v.checked_neg()? }
+        } else if same {
+            0
+        } else {
+            let v = r.i16(at)?;
+            at = at.checked_add(2)?;
+            v
+        };
+        y = y.wrapping_add(delta);
+        ys.push(y);
+    }
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    for end in &ends {
+        let mut contour = Vec::new();
+        for i in start..=(*end) {
+            let (Some(&px), Some(&py)) = (xs.get(i), ys.get(i)) else {
+                return None;
+            };
+            let on = flags.get(i).copied().unwrap_or(0) & 1 != 0;
+            if on {
+                contour.push((px, py));
+            }
+        }
+        out.push(contour);
+        start = end.checked_add(1)?;
+    }
+    Some((bbox, out))
+}
+
+/// フォントのバイト列を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: TrueType でない、読めない表、複合のグリフがあれば `None`
+/// - 後: 読んだフォント @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+pub fn parse(bytes: &[u8]) -> Option<Ttf> {
+    let mut font = Ttf::default();
+    let mut found: Option<Vec<([u8; 4], Vec<u8>)>> = tables(bytes);
+    let list = found.take()?;
+    let get = |tag: &[u8; 4]| list.iter().find(|(t, _)| t == tag).map(|(_, data)| Reader { bytes: data.as_slice() });
+    let head = get(b"head")?;
+    if head.u32(12)? != 0x5F0F_3CF5 {
+        return None;
+    }
+    font.upm = head.u16(18)?;
+    font.head_box = (head.i16(36)?, head.i16(38)?, head.i16(40)?, head.i16(42)?);
+    let long_loca = head.i16(50)? == 1;
+    let maxp = get(b"maxp")?;
+    font.num_glyphs = maxp.u16(4)?;
+    font.hhea = match get(b"hhea") {
+        Some(hhea) => Some((hhea.i16(4)?, hhea.i16(6)?, hhea.i16(8)?)),
+        None => None,
+    };
+    if let (Some(hhea), Some(hmtx)) = (get(b"hhea"), get(b"hmtx")) {
+        let metrics = usize::from(hhea.u16(34)?);
+        let mut last = 0u16;
+        for g in 0..usize::from(font.num_glyphs) {
+            if g < metrics {
+                last = hmtx.u16(g.checked_mul(4)?)?;
+                font.advances.push(last);
+            } else {
+                font.advances.push(last);
+            }
+        }
+    } else {
+        font.num_glyphs = 0;
+    }
+    if let Some(os2) = get(b"OS/2") {
+        font.os2 = Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)? });
+    }
+    if let Some(post) = get(b"post") {
+        font.fixed_pitch = post.u32(12)? != 0;
+    }
+    // グリフの輪郭。
+    let loca = get(b"loca");
+    let glyf = get(b"glyf");
+    if let (Some(loca), Some(glyf)) = (loca, glyf) {
+        let glyf_bytes: &[u8] = glyf.bytes;
+        for g in 0..usize::from(font.num_glyphs) {
+            let (a, b) = if long_loca {
+                (usize::try_from(loca.u32(g.checked_mul(4)?)?).ok()?, usize::try_from(loca.u32(g.checked_mul(4)?.checked_add(4)?)?).ok()?)
+            } else {
+                (usize::from(loca.u16(g.checked_mul(2)?)?).checked_mul(2)?, usize::from(loca.u16(g.checked_mul(2)?.checked_add(2)?)?).checked_mul(2)?)
+            };
+            if a == b {
+                font.glyphs.push(None);
+                continue;
+            }
+            let data = glyf_bytes.get(a..b)?;
+            font.glyphs.push(Some(simple_glyph(data)?));
+        }
+    } else {
+        for _ in 0..usize::from(font.num_glyphs) {
+            font.glyphs.push(None);
+        }
+    }
+    // ファミリの名前 (3, 1, 0x409 の 1)。
+    if let Some(name) = get(b"name") {
+        let count = usize::from(name.u16(2)?);
+        let storage = usize::from(name.u16(4)?);
+        for i in 0..count {
+            let at = 6usize.checked_add(i.checked_mul(12)?)?;
+            let platform = name.u16(at)?;
+            let encoding = name.u16(at.checked_add(2)?)?;
+            let language = name.u16(at.checked_add(4)?)?;
+            let id = name.u16(at.checked_add(6)?)?;
+            if (platform, encoding, language, id) == (3, 1, 0x409, 1) {
+                let length = usize::from(name.u16(at.checked_add(8)?)?);
+                let offset = usize::from(name.u16(at.checked_add(10)?)?);
+                let base = storage.checked_add(offset)?;
+                let mut units = Vec::new();
+                for k in 0..length.checked_div(2)? {
+                    units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
+                }
+                font.family = units;
+            }
+        }
+    }
+    // cmap: (3, 10)・(3, 1)・(3, 0) の順。形式 4 だけ。
+    if let Some(cmap) = get(b"cmap") {
+        let subs = usize::from(cmap.u16(2)?);
+        let mut picked: Option<(u16, usize)> = None;
+        for i in 0..subs {
+            let at = 4usize.checked_add(i.checked_mul(8)?)?;
+            let platform = cmap.u16(at)?;
+            let encoding = cmap.u16(at.checked_add(2)?)?;
+            let offset = usize::try_from(cmap.u32(at.checked_add(4)?)?).ok()?;
+            if platform != 3 {
+                continue;
+            }
+            let rank = match encoding {
+                10 => 0,
+                1 => 1,
+                0 => 2,
+                _ => continue,
+            };
+            let better = picked.is_none_or(|(have, _)| rank < have);
+            if better {
+                picked = Some((rank, offset));
+            }
+        }
+        if let Some((_, offset)) = picked {
+            let data: &[u8] = cmap.bytes;
+            font.cmap = cmap4(data.get(offset..)?)?;
+        }
+    }
+    Some(font)
+}
+
+/// 符号位置のグリフの番号 (無ければ 0)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: cmap にあればその番号、無ければ 0 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
+    font.cmap.iter().find(|(c, _)| *c == cp).map(|(_, g)| *g).unwrap_or(0)
+}

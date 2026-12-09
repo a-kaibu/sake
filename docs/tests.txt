@@ -441,6 +441,7 @@ sake::gdibits gdibits::the_gdibits_scenario_matches_windows
 sake::gdiblend gdiblend::the_gdiblend_scenario_matches_windows
 sake::gdiclip gdiclip::the_gdiclip_scenario_matches_windows
 sake::gdicurve gdicurve::the_gdicurve_scenario_matches_windows
+sake::gdifont gdifont::the_gdifont_scenario_matches_windows
 sake::gdiframe gdiframe::the_gdiframe_scenario_matches_windows
 sake::gdiget gdiget::the_gdiget_scenario_matches_windows
 sake::gdigrad gdigrad::the_gdigrad_scenario_matches_windows

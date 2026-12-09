@@ -101,6 +101,9 @@ GdiTransparentBlt@44
     FrameRgn@20
     SetTextAlign@8
     SaveDC@4
+    AddFontMemResourceEx@16
+    RemoveFontMemResourceEx@4
+    GetGlyphOutlineA@28
     RestoreDC@8
     GetTextAlign@4
     GetTextMetricsA@8

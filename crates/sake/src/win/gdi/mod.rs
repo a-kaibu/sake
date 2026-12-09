@@ -18,6 +18,8 @@ pub mod pen;
 pub mod regions;
 pub mod surface;
 pub(crate) mod text;
+pub mod ttf;
+pub(crate) mod textfont;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use draw::draw_bitmap;
@@ -263,12 +265,16 @@ pub struct Gdi {
     dead_dcs: BTreeSet<Hgdi>,
     /// SaveDC で積んだ DC の状態 (深さは 1 始まりで、積んだ数)。RestoreDC で戻すと、戻した深さとその上は捨てる。
     pub(crate) saved_dcs: BTreeMap<Hgdi, Vec<Dc>>,
+    /// AddFontMemResourceEx で登録したフォント (ハンドルと読んだフォント)。同じフォントを重ねて登録できる (参照で数える)。
+    pub(crate) memfonts: Vec<(u32, ttf::Ttf)>,
+    /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
+    pub(crate) next_memfont: u32,
 }
 
 impl Default for Gdi {
     fn default() -> Gdi {
         let objects = stock_objects().into_iter().map(|(index, object)| (stock(index), object)).collect();
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), saved_dcs: BTreeMap::new() }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), saved_dcs: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1 }
     }
 }
 
