@@ -11,3 +11,5 @@ fragment	crates/sake/src/win/gdi/draw.rs#draw_line crates/sake/src/win/gdi/draw.
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rect crates/sake/src/win/gdi/draw.rs#frame_rect	RECT の検査と装置の座標への写しは矩形を扱う関数に共通の骨格で、塗り方 (全体と枠) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#frame_rect crates/sake/src/win/gdi/draw.rs#invert_rect	RECT の検査と装置の座標への写しは矩形を扱う関数に共通の骨格で、画素の変え方 (ブラシと反転) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#polygon crates/sake/src/win/gdi/draw.rs#polyline	入り口 (NULL の検査・個数の検査・DC・ペンの用意) は点の列を扱う関数に共通の骨格で、点の使い方 (塗りと線) は別。意図した写し
+fragment	crates/sake/src/win/user/rects.rs#inflate_rect crates/sake/src/win/user/rects.rs#offset_rect	矩形を読んで4つの語を書き戻す骨格は共通だが、語の変え方 (膨らませる符号とずらす) は別。意図した写し
+fragment	crates/sake/src/win/user/rects.rs#intersect_rect crates/sake/src/win/user/rects.rs#union_rect	2つの矩形を読む骨格は共通だが、組み立てる矩形 (重なりと囲み) と戻り値の規則は別。意図した写し

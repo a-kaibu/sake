@@ -10,12 +10,92 @@
 #   出力の全体や終了コードなら「<名前>.golden: (<説明>)」。sake-lint の verified-lines が行の実在を確かめる。
 
 [[api]]
+module = "user32"
+name = "CopyRect"
+args = 2
+contract = "矩形を複写する。NULL なら FALSE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: copyrect"]
+
+[[api]]
+module = "user32"
+name = "EqualRect"
+args = 2
+contract = "4 つの欄が全て同じなら TRUE。NULL なら FALSE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: equal.yes, equal.no"]
+
+[[api]]
 module = "kernel32"
 name = "GetStdHandle"
 args = 1
 contract = "STD_INPUT_HANDLE・STD_OUTPUT_HANDLE・STD_ERROR_HANDLE はコンソールのハンドルを返す。他の値は INVALID_HANDLE_VALUE と ERROR_INVALID_HANDLE。"
 unsupported = []
 verified = ["headless.golden: (出力の全て)"]
+
+[[api]]
+module = "user32"
+name = "InflateRect"
+args = 3
+contract = "左右に dx・上下に dy だけ膨らませる。NULL なら FALSE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: inflate, ir, null.inflate"]
+
+[[api]]
+module = "user32"
+name = "IntersectRect"
+args = 3
+contract = "重なりを書く。空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: intersect, intersect.touch, intersect.apart, xr, xt, xa"]
+
+[[api]]
+module = "user32"
+name = "IsRectEmpty"
+args = 1
+contract = "幅か高さが 0 か負なら TRUE。NULL なら TRUE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: isempty.yes, isempty.no, isempty.w0, isempty.neg, null.isempty"]
+
+[[api]]
+module = "user32"
+name = "OffsetRect"
+args = 3
+contract = "dx・dy だけずらす。NULL なら FALSE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: offset, or"]
+
+[[api]]
+module = "user32"
+name = "SetRect"
+args = 5
+contract = "矩形を立てる。NULL なら FALSE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: setrect, sr, null.set"]
+
+[[api]]
+module = "user32"
+name = "SetRectEmpty"
+args = 1
+contract = "矩形を 0 にする。NULL なら FALSE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: setempty, se"]
+
+[[api]]
+module = "user32"
+name = "SubtractRect"
+args = 3
+contract = "a から b を引く。残りが 2 つに分かれるときは a のまま。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: subtract.mid, subtract.edge, subtract.inside, subtract.apart, subtract.same, sbm, sbe, sbi, sba, sbs"]
+
+[[api]]
+module = "user32"
+name = "UnionRect"
+args = 3
+contract = "2 つを囲む矩形を書く (重ならなくても囲む)。NULL なら FALSE。"
+unsupported = ["読めない RECT", "書けない RECT"]
+verified = ["gdirect.golden: union, union.apart, ur, ura"]
 
 [[api]]
 module = "kernel32"

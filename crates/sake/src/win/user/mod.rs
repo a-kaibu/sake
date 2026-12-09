@@ -19,6 +19,7 @@ pub(crate) mod keyboard;
 pub mod keys;
 mod layout;
 pub mod msg;
+pub mod rects;
 pub mod paint;
 pub(crate) mod place;
 pub(crate) mod display;

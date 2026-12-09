@@ -115,3 +115,13 @@ SetMenu@8
 DrawMenuBar@4
     FrameRect@12
     InvertRect@8
+    SetRect@20
+    SetRectEmpty@4
+    CopyRect@8
+    InflateRect@12
+    OffsetRect@12
+    IsRectEmpty@4
+    UnionRect@12
+    IntersectRect@12
+    SubtractRect@12
+    EqualRect@8
