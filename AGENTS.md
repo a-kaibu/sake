@@ -42,3 +42,12 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 ## 次の手 (lines.txt 残り)
 
 Ellipse 654 ケースが最大。他に Polygon/RoundRect/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。
+
+## RoundRect の測定済みデータ (未実装 — guest/gdiround.golden)
+
+角の弧は中点楕円の 4 分弧で完全一致するが、まっすぐな辺の繋ぎ方に非対称がある:
+- 箱 (1,1)-(13,11) 角 6x4: 上辺 x3-10・下辺 x2-11 (下辺の方が両側に 1 画素ずつ長い)
+- 角 4x2 と 8x6 では上辺=下辺で対称 — 非対称は角の縦横比に依存するらしく規則は未解明
+- 角の弧そのものは両対象とも中点楕円 (ellipse と同じ) の象限切り出しで一致済み
+- null.dc=FALSE、角 0x0 は TRUE (直矩形になる)
+保留理由: 実ゲームでの使用が稀で費用対効果が悪い。再開するときは下辺の繋ぎ規則の仮説検証から。

@@ -1112,6 +1112,14 @@ verified = ["gditrans.golden: basic, bit24, zero.width, neg.width, enlarge, beyo
 
 [[api]]
 module = "gdi32"
+name = "SetDIBits"
+args = 7
+contract = "バッファの画素を DIB セクションに写す。走査線は画像の下から数え、写す行は詰めて並ぶ (GetDIBits と同じ規則)。32 ビット同士なら DC は色表の翻訳に要らず NULL でも写せる。戻り値は写した行の数 (高さまで)。ビットマップが NULL なら 0。"
+unsupported = ["DC でないハンドル", "DIB セクション以外", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "幅かビット数か圧縮が違う形", "高さが 0 の形", "読めない画素のメモリ", "書けない画素のメモリ"]
+verified = ["gdibits.golden: set.all, set.part, nulldc.set"]
+
+[[api]]
+module = "gdi32"
 name = "SetPixel"
 args = 4
 contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。装置のビットマップは、32 ビットなら COLORREF・PALETTERGB はそのまま、PALETTEINDEX は標準のパレットの色。白黒なら灰色の明るさ 0x80 以上を白、他を黒にする。最後のエラーは変えない。"
@@ -2676,9 +2684,9 @@ verified = ["screen.golden: compatible, delete", "devbitmap.golden: create.ok, c
 module = "gdi32"
 name = "GetDIBits"
 args = 7
-contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。"
-unsupported = ["DC でないハンドル", "画面と同じ形式の装置のビットマップ以外", "画素の読み出し", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO"]
-verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second"]
+contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): DIB セクションと同じ幅で 32 ビットの BI_RGB なら行走用を写す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。戻り値は写した行の数 (高さまで)。DC かビットマップが NULL なら 0。"
+unsupported = ["DC でないハンドル", "画面と同じ形式の装置のビットマップ以外", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO", "画素を読むのは DIB セクション以外", "幅かビット数か圧縮が違う形", "高さが 0 の形", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ"]
+verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get"]
 
 [[api]]
 module = "gdi32"

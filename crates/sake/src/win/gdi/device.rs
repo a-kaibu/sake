@@ -17,10 +17,11 @@ use crate::win::state;
 use crate::win::{Env, Reply, Windows};
 
 /// 画面と同じ形式の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!("gdi32", "CreateBitmap", create_bitmap, 5),
     api!("gdi32", "CreateCompatibleBitmap", create_compatible_bitmap, 3),
     api!("gdi32", "GetDIBits", get_di_bits, 7),
+    api!("gdi32", "SetDIBits", set_di_bits, 7),
     api!("gdi32", "GetDeviceGammaRamp", get_device_gamma_ramp, 2),
     api!("gdi32", "GetDeviceCaps", get_device_caps, 2),
 ];
@@ -204,16 +205,25 @@ const MONO_CHECKER_LIGHT: u8 = 0x80;
 /// - 失敗: 変えうる env — 見出しを読むために借りる。書く途中で止まる
 fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, lines, bits, info, usage]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "GetDIBits";
+    if dc == 0 || bitmap == 0 {
+        return Ok(Reply::Return(0));
+    }
     if win.gdi.dc(Hgdi(dc)).is_none() {
         return Err(unsupported(API, "DC でないハンドル"));
+    }
+    if bits != 0 {
+        // 画素の転送: DIB セクションの同じ形式への読み出し (実機で測った規則)。
+        let Some(super::Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
+            return Err(unsupported(API, "画素を読むのは DIB セクション以外"));
+        };
+        let dib = dib.clone();
+        let job = CopyJob { api: API, dib: &dib, start, lines, bits, info, usage, direction: Direction::Read, life: core::marker::PhantomData };
+        return copy_lines(win, env, &job);
     }
     let Some(Bitmap::Device(Device { width, height, format: Format::Screen, .. })) = win.gdi.bitmap(Hgdi(bitmap)) else {
         return Err(unsupported(API, "画面と同じ形式の装置のビットマップ以外"));
     };
     let (width, height) = (*width, *height);
-    if bits != 0 {
-        return Err(unsupported(API, "画素の読み出し"));
-    }
     if start != 0 {
         return Err(unsupported(API, "0 以外の始めの行"));
     }
@@ -238,6 +248,126 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
         return Err(unsupported(API, "書けない BITMAPINFO"));
     }
     Ok(Reply::Return(lines.min(height)))
+}
+
+/// 転送の向き。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Direction {
+    /// GetDIBits: ビットマップからバッファへ。
+    Read,
+    /// SetDIBits: バッファからビットマップへ。
+    Write,
+}
+
+/// 行走用の転送の注文。
+struct CopyJob<'a, 'b> {
+    /// 関数名 (エラーのため)。
+    api: &'static str,
+    /// 写す DIB セクション。
+    dib: &'a super::Dib,
+    /// 始めの走査線。
+    start: u32,
+    /// 行数。
+    lines: u32,
+    /// バッファ。
+    bits: u32,
+    /// 見出し。
+    info: u32,
+    /// 色表の使い方。
+    usage: u32,
+    /// 向き。
+    direction: Direction,
+    /// 借用の印。
+    life: core::marker::PhantomData<&'b ()>,
+}
+
+/// DIB セクションとバッファの間で行走用を写す。両方とも 32 ビットの BI_RGB (実機で測った規則)。
+///
+/// 走査線は画像の下から数える。始めの行と行数は走査線の番号で、写す行は詰めて並ぶ:
+/// 下向きの並び (高さが正) ならメモリの行 j は走査線 start+j、上向き (負) なら写す範囲の上から
+/// j 番目で走査線 start+(行数-1-j)。戻り値は写した行の数 (高さまでに切る)。
+///
+/// # 契約
+/// - 前: `dib` は 32 ビットの DIB セクション
+/// - 拒む: 読めないか書けない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、幅かビット数か圧縮が違う形、DIB_PAL_COLORS、読めないか書けない画素のメモリは `End`
+/// - 後: 行走用を写して写した行の数を返す
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 見出しか画素を読むために借りる。書く途中で止まる
+fn copy_lines(win: &mut Windows, env: &mut Env<'_>, job: &CopyJob<'_, '_>) -> Result<Reply, End> {
+    let CopyJob { api, dib, start, lines, bits, info, usage, direction, life: _ } = *job;
+    if usage != DIB_RGB_COLORS {
+        return Err(unsupported(api, "DIB_PAL_COLORS"));
+    }
+    let header = read_guest(win, env, info, HEADER_LEN)?.ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+    if usize::try_from(header_word(&header, 0)) != Ok(HEADER_LEN) {
+        return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
+    }
+    let width = header_word(&header, 4);
+    let height = header_word(&header, 8).cast_signed();
+    let depth = header_word(&header, 12) >> 16;
+    let compression = header_word(&header, 16);
+    if width != dib.layout.width() || depth != 32 || compression != 0 {
+        return Err(unsupported(api, "幅かビット数か圧縮が違う形"));
+    }
+    if height == 0 {
+        return Err(unsupported(api, "高さが 0 の形"));
+    }
+    let layout_height = dib.layout.height();
+    let count = lines.min(layout_height.saturating_sub(start));
+    let row = width.checked_mul(4).ok_or(state("行の長さ"))?;
+    let top_down = height < 0;
+    let mut copied = 0u32;
+    for j in 0..count {
+        let scanline = start.checked_add(j).ok_or(state("走査線"))?;
+        // 走査線は画像の下から数える: メモリの行は下向きならそのまま、上向きなら裏返す。
+        let source_memory = if dib.layout.top_down() { layout_height.checked_sub(scanline.checked_add(1).ok_or(state("走査線"))?).ok_or(state("走査線"))? } else { scanline };
+        // バッファのメモリの行: 下向きなら詰めて j、上向きなら写す範囲の上から j 番目 (走査線 start+(count-1-j))。
+        let buffer_memory = if top_down { count.checked_sub(j.checked_add(1).ok_or(state("行"))?).ok_or(state("行"))? } else { j };
+        // 読む側と書く側のメモリの行を向きに合わせる。
+        let (src, dst) = match direction {
+            Direction::Read => (source_memory, buffer_memory),
+            Direction::Write => (buffer_memory, source_memory),
+        };
+        let src_addr = match direction {
+            Direction::Read => dib.bits.get().checked_add(src.checked_mul(row).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?,
+            Direction::Write => bits.checked_add(src.checked_mul(row).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?,
+        };
+        let dst_addr = match direction {
+            Direction::Read => bits.checked_add(dst.checked_mul(row).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?,
+            Direction::Write => dib.bits.get().checked_add(dst.checked_mul(row).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?,
+        };
+        let bytes = read_guest(win, env, src_addr, usize::try_from(row).map_err(|_| state("行の長さ"))?)?.ok_or(unsupported(api, "読めない画素のメモリ"))?;
+        if !write_guest(win, env, dst_addr, &bytes)? {
+            return Err(unsupported(api, "書けない画素のメモリ"));
+        }
+        copied = copied.checked_add(1).ok_or(state("行"))?;
+    }
+    Ok(Reply::Return(copied))
+}
+
+/// gdi32 の SetDIBits: バッファの画素を DIB セクションに写す。DC は色表の翻訳にしか要らず、
+/// 32 ビット同士なら NULL でも写せる (実機で測った規則)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドル (NULL は除く)、DIB セクションでないビットマップ、`copy_lines` の拒むものは `End`
+/// - 後: 行走用を写して写した行の数を返す。ビットマップが NULL なら 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `copy_lines` に従う
+fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, lines, bits, info, usage]: [u32; 7]) -> Result<Reply, End> {
+    const API: &str = "SetDIBits";
+    if bitmap == 0 {
+        return Ok(Reply::Return(0));
+    }
+    if dc != 0 && win.gdi.dc(Hgdi(dc)).is_none() {
+        return Err(unsupported(API, "DC でないハンドル"));
+    }
+    let Some(super::Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
+        return Err(unsupported(API, "DIB セクション以外"));
+    };
+    let dib = dib.clone();
+    let job = CopyJob { api: API, dib: &dib, start, lines, bits, info, usage, direction: Direction::Write, life: core::marker::PhantomData };
+    copy_lines(win, env, &job)
 }
 
 /// # 契約

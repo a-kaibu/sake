@@ -65,3 +65,4 @@ GdiTransparentBlt@44
     SetROP2@8
     RoundRect@28
     Polyline@12
+    SetDIBits@28
