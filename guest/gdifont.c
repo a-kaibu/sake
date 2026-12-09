@@ -5,6 +5,8 @@
  * GetGlyphOutlineA を測る。
  */
 #include "out.h"
+#include "crt.h"
+#include "crt.h"
 #include "gdi.h"
 
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
@@ -320,6 +322,45 @@ static void measure(HDC dc, const char *face, int height, int weight, DWORD ital
     DeleteObject(f);
 }
 
+
+/* GetGlyphOutlineA の切り分け実験: どの条件で GDI_ERROR になるか。 */
+typedef struct tagEXPGM {
+    UINT bx;
+    UINT by;
+    LONG ox;
+    LONG oy;
+    short incx;
+    short incy;
+} EXPGM;
+
+static void glyphx(const char *tag, HDC dc, UINT ch, DWORD *mat) {
+    EXPGM gm;
+    BYTE buf[256];
+    DWORD need;
+    int i;
+    static const char hexd[] = "0123456789abcdef";
+    memset(&gm, 0xee, sizeof(gm));
+    memset(buf, 0xee, sizeof(buf));
+    need = GetGlyphOutlineA(dc, ch, 1, &gm, sizeof(buf), buf, mat);
+    put(tag); put(".need="); put_hex(need); put("\r\n");
+    put(tag); put(".bx="); put_hex(gm.bx); put("\r\n");
+    put(tag); put(".by="); put_hex(gm.by); put("\r\n");
+    put(tag); put(".ox="); put_hex((DWORD)gm.ox); put("\r\n");
+    put(tag); put(".oy="); put_hex((DWORD)gm.oy); put("\r\n");
+    put(tag); put(".inc="); put_hex((DWORD)(UINT)(unsigned short)gm.incx); put("\r\n");
+    put(tag); put(".bits=");
+    if (need != 0xFFFFFFFFu) {
+        char hex[3];
+        hex[2] = 0;
+        for (i = 0; i < (int)need && i < 100; i++) {
+            hex[0] = hexd[(buf[i] >> 4) & 15];
+            hex[1] = hexd[buf[i] & 15];
+            put(hex);
+        }
+    }
+    put("\r\n");
+}
+
 int WINAPI entry(void) {
     HANDLE h;
     DWORD count = 0;
@@ -344,6 +385,15 @@ int WINAPI entry(void) {
 
     /* OS/2 あり: 高さ 16・太さ 700 (mfont-0 と同じ) */
     measure(dc, "Kikizake 7e471000", 16, 700, 0, "a16");
+    {
+        DWORD matid[4] = {0x10000, 0, 0, 0x10000};
+        HGDIOBJ ef = CreateFontA(16, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "Kikizake 7e471000");
+        SelectObject(dc, ef);
+        glyphx("a16", dc, 65, matid);
+        glyphx("a16b", dc, 66, matid);
+        SelectObject(dc, GetStockObject(13));
+        DeleteObject(ef);
+    }
     /* 負の高さ -12 (mfont-1 は別フォントだが同じ骨格) */
     measure(dc, "Kikizake 7e471000", -12, 700, 0, "an12");
     /* 高さ 0 (既定) */

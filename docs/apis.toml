@@ -1033,7 +1033,7 @@ module = "gdi32"
 name = "GetCharABCWidthsA"
 args = 4
 contract = "first から last までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字", "アウトラインの無いグリフ"]
 verified = ["gditext.golden: abc.AB, abc.null"]
 
 [[api]]
@@ -1041,7 +1041,7 @@ module = "gdi32"
 name = "GetCharWidth32A"
 args = 4
 contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
 verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null"]
 
 [[api]]
@@ -1751,8 +1751,16 @@ module = "gdi32"
 name = "GetTextExtentPoint32A"
 args = 4
 contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
 verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null"]
+
+[[api]]
+module = "gdi32"
+name = "GetGlyphOutlineA"
+args = 7
+contract = "GGO_BITMAP では、黒い箱 (上がりと下がりの範囲の行) の寸法と原点 (x0, 範囲の最後の行+1) と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。最後のエラーは変えない。"
+unsupported = ["GGO_BITMAP でない形式", "メモリのフォントでないフォント", "ASCII 外の文字", "走査変換できないグリフ", "書けない GLYPHMETRICS", "書けないビットマップ"]
+verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits"]
 
 [[api]]
 module = "gdi32"

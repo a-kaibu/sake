@@ -13,13 +13,14 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// テキストの計測の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!("gdi32", "GetTextMetricsA", get_text_metrics_a, 2),
     api!("gdi32", "GetTextExtentPoint32A", get_text_extent_point32_a, 4),
     api!("gdi32", "GetCharWidth32A", get_char_width32_a, 4),
     api!("gdi32", "GetCharABCWidthsA", get_char_abc_widths_a, 4),
     api!("gdi32", "GetTextExtentExPointA", get_text_extent_ex_point_a, 7),
     api!("gdi32", "GetTextFaceA", get_text_face_a, 3),
+    api!("gdi32", "GetGlyphOutlineA", get_glyph_outline_a, 7),
 ];
 
 /// SYSTEM_FONT の番号。
@@ -470,4 +471,43 @@ fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(u32::try_from(shown).unwrap_or_default()))
+}
+
+/// GetGlyphOutlineA: グリフのアウトライン (GGO_BITMAP ではビットマップ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: GGO_BITMAP でない形式、メモリのフォントでないフォント、ASCII 外の文字、走査変換できないグリフ、書けない出力先なら `End`
+/// - 後: 必要なバイト数を返す。バッファが足りればビットマップを、gm が NULL でなければ GLYPHMETRICS を書く @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn get_glyph_outline_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ch, format, gm, size, buf, _mat]: [u32; 7]) -> Result<Reply, End> {
+    const API: &str = "GetGlyphOutlineA";
+    if format != 1 {
+        return Err(unsupported(API, "GGO_BITMAP でない形式"));
+    }
+    let Some((font, logical)) = memfont_of(win, dc) else {
+        return Err(unsupported(API, "メモリのフォントでないフォント"));
+    };
+    if ch > 0xFF {
+        return Err(unsupported(API, "ASCII 外の文字"));
+    }
+    let Some(outline) = super::textfont::glyph_outline(&font, &logical, ch) else {
+        return Err(unsupported(API, "走査変換できないグリフ"));
+    };
+    let super::textfont::Outline { need, bx, by, ox, oy, inc, bits } = outline;
+    let mut gmb = Vec::with_capacity(20);
+    gmb.extend(u32::try_from(bx).unwrap_or(0).to_le_bytes());
+    gmb.extend(u32::try_from(by).unwrap_or(0).to_le_bytes());
+    gmb.extend(i32::try_from(ox).unwrap_or(0).to_le_bytes());
+    gmb.extend(i32::try_from(oy).unwrap_or(0).to_le_bytes());
+    gmb.extend(i16::try_from(inc).unwrap_or(0).to_le_bytes());
+    gmb.extend(0i16.to_le_bytes());
+    if gm != 0 && !write_guest(win, env, gm, &gmb)? {
+        return Err(unsupported(API, "書けない GLYPHMETRICS"));
+    }
+    if buf != 0 && u64::from(size) >= u64::try_from(need).unwrap_or(0) && !bits.is_empty() && !write_guest(win, env, buf, &bits)? {
+        return Err(unsupported(API, "書けないビットマップ"));
+    }
+    win.fail(env, at.thread, WinError::SUCCESS, u32::try_from(need).unwrap_or(0))
 }

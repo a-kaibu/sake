@@ -402,3 +402,56 @@ pub fn glyph_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<Ve
     Some(pixels_mono(z, &rs)?.into_keys().collect())
 }
 
+
+/// GetGlyphOutlineA (GGO_BITMAP) の答え。
+pub struct Outline {
+    /// ビットマップのバイト数 (必要な大きさ)。
+    pub need: usize,
+    /// 黒い箱の幅。
+    pub bx: i64,
+    /// 黒い箱の高さ。
+    pub by: i64,
+    /// 原点の x。
+    pub ox: i64,
+    /// 原点の y。
+    pub oy: i64,
+    /// 文字の進み。
+    pub inc: i64,
+    /// ビットマップ (上から下の行で DWORD に揃える)。
+    pub bits: Vec<u8>,
+}
+
+/// GetGlyphOutlineA (GGO_BITMAP) の答え: (ビットマップの大きさ、黒い箱の幅と高さ、原点、進み、ビットマップ)。
+/// ビットマップは上から下の行で、行は DWORD に揃える。黒い箱は行が上がりと下がりの範囲に収まる部分。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 大きさの決まらないフォント、走査変換できないグリフ、行が全部範囲の外なら `None`
+/// - 後: 測った規則の答え @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
+    let z = sized(font, logical)?;
+    let rs = rects(font, ttf::glyph_of(font, cp))?;
+    let inc = width(font, logical, cp)?;
+    let v = pixels_mono(&z, &rs)?;
+    let (Some(x0), Some(x1), Some(y0), Some(y1)) = (v.keys().map(|k| k.0).min(), v.keys().map(|k| k.0).max(), v.keys().map(|k| k.1).min(), v.keys().map(|k| k.1).max()) else {
+        // 空のグリフ: 黒い箱 1x1、ビットマップ無し。
+        return Some(Outline { need: 0, bx: 1, by: 1, ox: 0, oy: 0, inc, bits: Vec::new() });
+    };
+    let w = x1.wrapping_sub(x0).wrapping_add(1);
+    let stride = w.wrapping_add(31).wrapping_div(32).wrapping_mul(4);
+    let rows = y1.wrapping_sub(y0).wrapping_add(1);
+    let mut bytes = vec![0u8; usize::try_from(stride.wrapping_mul(rows)).unwrap_or(0)];
+    for &(i, j) in v.keys() {
+        let at = usize::try_from(y1.wrapping_sub(j).wrapping_mul(stride)).unwrap_or(0);
+        let bit = i.wrapping_sub(x0);
+        let slot = at.wrapping_add(usize::try_from(bit.wrapping_div(8)).unwrap_or(0));
+        if let Some(b) = bytes.get_mut(slot) {
+            *b |= 0x80u8.wrapping_shr(u32::try_from(bit.wrapping_rem(8)).unwrap_or(0));
+        }
+    }
+    let (lo, hi) = clip_rows(&z);
+    let r0 = v.keys().map(|k| k.1).filter(|j| (lo..hi).contains(j)).min()?;
+    let r1 = v.keys().map(|k| k.1).filter(|j| (lo..hi).contains(j)).max()?;
+    let black_h = r1.wrapping_sub(r0).wrapping_add(1);
+    Some(Outline { need: bytes.len(), bx: w, by: black_h, ox: x0, oy: r1.wrapping_add(1), inc, bits: bytes })
+}
