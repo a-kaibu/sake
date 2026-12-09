@@ -829,11 +829,135 @@ pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
-    for part in input.target.clip.intersect(input.area).areas() {
+    let job = ScaledBlit { target: &input.target, area: input.area, pat: &input.pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
+    paint_scaled(win, env, &job)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// gdi32 の StretchDIBits: メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ規則
+/// (拡大は真ん中・縮小は伸縮のモードで畳む — 実機で測った)。走査線は画像の下から数える。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
+/// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 画素か見出しを読むために借りるか、帯を借りる
+pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 13]) -> Result<Reply, End> {
+    const API: &str = "StretchDIBits";
+    let [dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let target = target(win, API, dc)?;
+    // 見出しを読む。
+    let header = read_guest(win, env, info, 40)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+    let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
+    if usize::try_from(word(0)) != Ok(40) {
+        return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
+    }
+    let src_width = word(4);
+    let src_height = word(8).cast_signed();
+    let depth = word(12) >> 16;
+    let compression = word(16);
+    if depth != 32 || compression != 0 {
+        return Err(unsupported(API, "32 ビットの BI_RGB 以外の形"));
+    }
+    if usage != 0 {
+        return Err(unsupported(API, "DIB_PAL_COLORS"));
+    }
+    let image_height = src_height.unsigned_abs();
+    let success = image_height;
+    // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。
+    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
+        return Ok(Reply::Return(success));
+    }
+    let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
+    if sw <= 0 || sh <= 0 {
+        return Ok(Reply::Return(success));
+    }
+    let mode = target.dc.attributes.stretch;
+    if mode > 4 {
+        return Err(unsupported(API, "4 より大きい伸縮の形"));
+    }
+    // 転送元の画素を上の行から並べて読む (走査線は画像の下から数える)。
+    let mut pixels = Vec::new();
+    let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
+    let top_down = src_height < 0;
+    let mut v: i64 = 0;
+    while v < sh {
+        // 上から v 番目の行は走査線 ys+sh-1-v。
+        let scanline = i64::from(ys.cast_signed()).checked_add(sh.checked_sub(1).and_then(|w| w.checked_sub(v)).ok_or(state("走査線"))?).ok_or(state("走査線"))?;
+        // メモリの行: 下向きなら走査線のまま、上向きなら裏返す。
+        let memory = if top_down { i64::from(image_height).checked_sub(scanline.checked_add(1).ok_or(state("走査線"))?).ok_or(state("走査線"))? } else { scanline };
+        let at = bits.checked_add(u32::try_from(memory).ok().and_then(|m| m.checked_mul(row_bytes)).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?;
+        let bytes = read_guest(win, env, at, usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?)?.ok_or(unsupported(API, "読めない画素"))?;
+        let mut cx: i64 = 0;
+        while cx < sw {
+            let col = i64::from(xs.cast_signed()).checked_add(cx).ok_or(state("画素の位置"))?;
+            let offset = usize::try_from(col).ok().and_then(|c| c.checked_mul(4)).ok_or(state("画素の位置"))?;
+            let px: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).ok_or(unsupported(API, "読めない画素"))?;
+            pixels.push(u32::from_le_bytes(px));
+            cx = cx.checked_add(1).ok_or(state("画素の位置"))?;
+        }
+        v = v.checked_add(1).ok_or(state("走査線"))?;
+    }
+    // 転送先の矩形とパターン。
+    let code = rop_code(rop);
+    let (dx, dy) = target.dc.device(x.cast_signed(), y.cast_signed());
+    let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
+    let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
+    let brush = selected_brush(win, &target.dc)?;
+    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    if !uses_source(code) {
+        fill(win, env, API, &target, area, brush, code)?;
+        return Ok(Reply::Return(success));
+    }
+    let job = ScaledBlit { target: &target, area, pat: &pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
+    paint_scaled(win, env, &job)?;
+    Ok(Reply::Return(success))
+}
+
+/// 伸縮の転送の注文。
+struct ScaledBlit<'a> {
+    /// 転送先。
+    target: &'a Target,
+    /// 転送先の矩形。
+    area: Area,
+    /// パターン。
+    pat: &'a Pattern,
+    /// 転送元の画素 (上の行から、幅 sw)。
+    pixels: &'a [u32],
+    /// 転送元の幅と高さ。
+    sw: i64,
+    /// 転送元の高さ。
+    sh: i64,
+    /// 転送先の幅。
+    dw: i64,
+    /// 転送先の高さ。
+    dh: i64,
+    /// 伸縮のモード。
+    mode: u32,
+    /// ROP の番号。
+    code: u8,
+}
+
+/// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、縮む方向ではモードに従って畳む。
+/// `pixels` は転送元の矩形を上の行から並べたもの (幅 sw)。
+///
+/// # 契約
+/// - 前: `pixels` は sw × sh の並び、`target` は用意済み
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: 転送先の矩形を ROP で書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 帯を借りる
+fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> Result<(), End> {
+    let ScaledBlit { target, area, pat, pixels, sw, sh, dw, dh, mode, code } = *job;
+    for part in target.clip.intersect(area).areas() {
         let part = *part;
-        paint(win, env, &input.target.pixels, part, |px, py, old| {
-            let col = i64::from(px).checked_sub(input.area.left).ok_or(state("画素の位置"))?;
-            let row = i64::from(py).checked_sub(input.area.top).ok_or(state("画素の位置"))?;
+        paint(win, env, &target.pixels, part, |px, py, old| {
+            let col = i64::from(px).checked_sub(area.left).ok_or(state("画素の位置"))?;
+            let row = i64::from(py).checked_sub(area.top).ok_or(state("画素の位置"))?;
             // 1 つの方向の写像: 縮むときは畳む範囲 [lo, hi)、他は真ん中にいちばん近い 1 つ。
             let span = |at: i64, src: i64, dst: i64| -> Result<(i64, i64), End> {
                 if dst >= src {
@@ -891,10 +1015,11 @@ pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
                 }
             }
             let src = acc.unwrap_or(0);
-            Ok(rop3(code, input.pat.at(px, py), src, old))
+            Ok(rop3(code, pat.at(px, py), src, old))
         })?;
     }
-    Ok(Reply::Return(TRUE))
+
+    Ok(())
 }
 
 /// ペンの色を転送先の形式にする。

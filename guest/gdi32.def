@@ -66,3 +66,4 @@ GdiTransparentBlt@44
     RoundRect@28
     Polyline@12
     SetDIBits@28
+    StretchDIBits@52

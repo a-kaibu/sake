@@ -1049,6 +1049,14 @@ verified = ["gdistr.golden: grow14, grow35, shrink42, null.dc, zero.width, neg.w
 
 [[api]]
 module = "gdi32"
+name = "StretchDIBits"
+args = 13
+contract = "メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ (拡大は真ん中にいちばん近い 1 つ、縮小は伸縮のモードで畳む — 既定の BLACKONWHITE は AND)。走査線は画像の下から数え、転送元のメモリの並びは高さの符号に従う。成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功。"
+unsupported = ["DC でないハンドル", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "32 ビットの BI_RGB 以外の形", "DIB_PAL_COLORS", "読めない画素", "4 より大きい伸縮の形", "白黒と色の混ざった転送"]
+verified = ["gdistretch.golden: copy, expand, shrink, part, topdown, hshrink, hexpand, vshrink, ret.sh2, null.dc, zero.dw, neg.dw"]
+
+[[api]]
+module = "gdi32"
 name = "SetStretchBltMode"
 args = 2
 contract = "伸縮の形を確かめずに替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0。作ったときは BLACKONWHITE = 1。"

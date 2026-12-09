@@ -119,6 +119,8 @@ pub const GDIROUND: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiround.e
 pub const GDIFRAME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiframe.exe"));
 /// GDI の GetDIBits と SetDIBits のゲスト (`guest/gdibits.c`)。
 pub const GDIBITS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdibits.exe"));
+/// GDI の StretchDIBits のゲスト (`guest/gdistretch.c`)。
+pub const GDISTRETCH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdistretch.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -168,6 +170,8 @@ pub const GDIROUND_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiround.golde
 pub const GDIFRAME_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiframe.golden");
 /// Windows の実機で測った gdibits の出力。
 pub const GDIBITS_GOLDEN: &[u8] = include_bytes!("../../../guest/gdibits.golden");
+/// Windows の実機で測った gdistretch の出力。
+pub const GDISTRETCH_GOLDEN: &[u8] = include_bytes!("../../../guest/gdistretch.golden");
 /// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
 pub const DDDC_EXIT: u32 = 42;
 /// DirectDraw の Lock の矩形の意味論のゲストの終了コード。
@@ -208,6 +212,8 @@ pub const GDIROUND_EXIT: u32 = 42;
 pub const GDIFRAME_EXIT: u32 = 42;
 /// gdibits のゲストの出る番号。
 pub const GDIBITS_EXIT: u32 = 42;
+/// gdistretch のゲストの出る番号。
+pub const GDISTRETCH_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;
