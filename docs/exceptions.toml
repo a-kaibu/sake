@@ -103,3 +103,11 @@ covered_by = [
     "crates/sake/tests/ddpal.rs#the_ddpal_scenario_matches_windows",
     "crates/sake/tests/dddc.rs#the_dddc_scenario_matches_windows",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/gdi/draw.rs"
+reason = "ブリット系の転送 (BitBlt・MaskBlt) と共通部品は互いに密で、分けると写す順序の規則が読みにくい。上限を超えた分は MaskBlt の一式"
+covered_by = [
+    "crates/sake/tests/gdimask.rs#the_gdimask_scenario_matches_windows",
+]

@@ -13,10 +13,12 @@ use super::{Bitmap, Device, Format, Hgdi, Object, Surface};
 use crate::end::End;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
 use crate::win::error::WinError;
+use crate::win::state;
 use crate::win::{Env, Reply, Windows};
 
 /// 画面と同じ形式の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
+    api!("gdi32", "CreateBitmap", create_bitmap, 5),
     api!("gdi32", "CreateCompatibleBitmap", create_compatible_bitmap, 3),
     api!("gdi32", "GetDIBits", get_di_bits, 7),
     api!("gdi32", "GetDeviceGammaRamp", get_device_gamma_ramp, 2),
@@ -61,6 +63,63 @@ pub(super) fn object(bitmap: &Device) -> [u32; 6] {
 /// 装置のビットマップの画素の数の上限 (4096 × 4096)。
 const MAX_PIXELS: u32 = 1 << 24;
 
+/// 装置のビットマップを登録してハンドルを返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: ハンドルの返り値
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+fn insert_device(win: &mut Windows, bitmap: Device) -> Result<Reply, End> {
+    let handle = win.gdi.insert(Object::Bitmap(Bitmap::Device(bitmap), None)).ok_or(End::Limit(Resource::Objects))?;
+    Ok(Reply::Return(handle.0))
+}
+
+/// # 契約
+/// - 前: `data` が 0 でなければ、白黒なら行を 16 ビットへ揃えたビットの並び (MSB 先) がゲストのメモリにある
+/// - 拒む: 大きさが正でない、画素が多すぎる、planes・ビット数が白黒 (1, 1) でない、読めなければ `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 白黒の装置のビットマップを作りハンドルを返す。ビット 1 は白、0 は黒。`data` が 0 なら全部黒
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn create_bitmap(win: &mut Windows, env: &mut Env<'_>, _: At, [width, height, planes, bits, data]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "CreateBitmap";
+    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
+        return Err(unsupported(API, "正でない大きさ"));
+    }
+    if planes != 1 || bits != 1 {
+        return Err(unsupported(API, "白黒でないビットマップ"));
+    }
+    let count = width.saturating_mul(height);
+    if count > MAX_PIXELS {
+        return Err(unsupported(API, "画素が多すぎる大きさ"));
+    }
+    let mut pixels = vec![BLACK; usize::try_from(count).unwrap_or(0)];
+    if data != 0 {
+        // 行は 16 ビットへ揃えたバイト数、ビットは MSB 先。1 は白。
+        let row_bytes = width.saturating_add(15).saturating_div(16).saturating_mul(2);
+        let total = row_bytes.saturating_mul(height);
+        let mut bytes = Vec::new();
+        for i in 0..total {
+            let Some(byte) = read_guest(win, env, data.checked_add(i).ok_or(state("画素のメモリ"))?, 1)? else { return Err(unsupported(API, "画素を読めない")) };
+            bytes.push(byte.first().copied().unwrap_or(0));
+        }
+        for y in 0..height {
+            for x in 0..width {
+                let byte = usize::try_from(y.saturating_mul(row_bytes).saturating_add(x / 8)).map_err(|_| state("画素の位置"))?;
+                let bit = 7u32.checked_sub(x % 8).ok_or(state("画素の位置"))?;
+                if bytes.get(byte).is_some_and(|byte| byte >> bit & 1 == 1) {
+                    let index = usize::try_from(y.saturating_mul(width).saturating_add(x)).map_err(|_| state("画素の位置"))?;
+                    if let Some(pixel) = pixels.get_mut(index) {
+                        *pixel = WHITE;
+                    }
+                }
+            }
+        }
+    }
+    insert_device(win, Device { width, height, format: Format::Mono, pixels })
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でない、既定でないビットマップを選んだメモリ DC、大きさが正でない、画素が多すぎれば `End`。オブジェクトが尽きれば `Limit(Objects)`
@@ -84,9 +143,7 @@ fn create_compatible_bitmap(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, cx, 
         return Err(unsupported(API, "画素が多すぎる大きさ"));
     }
     let pixels = vec![BLACK; usize::try_from(count).unwrap_or(0)];
-    let bitmap = Device { width: cx, height: cy, format, pixels };
-    let handle = win.gdi.insert(Object::Bitmap(Bitmap::Device(bitmap), None)).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
+    insert_device(win, Device { width: cx, height: cy, format, pixels })
 }
 
 /// SetPixel の色 `value` を、形式 `format` の装置のビットマップの画素の色にする。

@@ -965,6 +965,33 @@ verified = ["gdiblend.golden: blend.perpixel, blend.both, repro, zero.width, neg
 
 [[api]]
 module = "gdi32"
+name = "CreateBitmap"
+args = 5
+contract = "白黒 (planes 1・ビット数 1) の装置のビットマップを作る。ビットは行を 16 ビットへ揃えて MSB 先に並び、1 は白・0 は黒。data が 0 なら全部黒。大きさが正でない、画素が多すぎる、白黒でないなら unsupported。"
+unsupported = [
+    "白黒でないビットマップ",
+    "正でない大きさ",
+    "画素が多すぎる大きさ",
+    "画素のメモリ",
+    "画素を読めない",
+]
+verified = ["gdimask.golden: basic, swapped, offset"]
+
+[[api]]
+module = "gdi32"
+name = "MaskBlt"
+args = 12
+contract = "マスクの画素ごとに 2 つの ROP のどちらかで写す。ROP4 は第 2 バイトが前景・第 3 バイトが背景の ROP3 の番号。マスクの白 (ビット 1) は前景、他は背景で、位置は (mx+x, my+y)。幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE、マスク NULL でも TRUE (全部背景)。"
+unsupported = [
+    "ビットマップでないマスク",
+    "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)",
+    "転送元のビットマップの外を含む転送",
+    "DC でないハンドル",
+]
+verified = ["gdimask.golden: basic, swapped, offset, zero.width, neg.width, null.mask, color.mask, null.dc, enlarge"]
+
+[[api]]
+module = "gdi32"
 name = "GdiTransparentBlt"
 args = 11
 contract = "転送元の画素の RGB (アルファは見ない) がキーの COLORREF と一致する画素は写さず、一致しない画素は RGB をそのまま写して 32 ビットの転送先のアルファを 0 にして TRUE。幅か高さが 0 か負、DC が NULL なら FALSE。縮小・拡大・範囲の外は TRUE。大きさが違うときは整数の最近傍で写す。"

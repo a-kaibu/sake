@@ -49,3 +49,7 @@ SetBrushOrgEx@16
 CreateDIBPatternBrushPt@8
 GdiAlphaBlend@44
 GdiTransparentBlt@44
+    MaskBlt@48
+    CreateBitmap@20
+    SetBitmapBits@12
+    GetBitmapBits@12

@@ -10,7 +10,7 @@ use super::Attributes;
 use super::{Bitmap, Brush, Dc, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
-use crate::win::api::{At, TRUE, unsupported};
+use crate::win::api::{At, FALSE, TRUE, unsupported};
 use crate::win::user::Hwnd;
 use crate::win::{Env, Reply, Windows, state};
 
@@ -420,6 +420,39 @@ fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u3
     to_raw(color, dest, to.palette()).ok_or(unsupported(api, "色表が空の DIB"))
 }
 
+/// ブリット系の転送の入り口で作るもの: 転送先と転送元の面、矩形、ずらし、パターン。
+struct BlitInput {
+    target: Target,
+    area: Area,
+    source: Target,
+    shift: (i64, i64),
+    pat: Pattern,
+}
+
+/// ブリット系の転送の入り口の処理: 面と矩形とパターンを作り、白黒と色の混ざりを拒む。
+///
+/// # 契約
+/// - 前: `args` は [転送先の DC, x, y, 幅, 高さ, 転送元の DC, 転送元の x, 転送元の y]
+/// - 拒む: DC でない、負の大きさ、DC でない転送元、白黒と色の混ざった転送、`pattern` の拒むものなら `End`
+/// - 後: 転送先と転送元の面と、矩形と、転送元の位置のずらしと、パターン
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn blit_input(win: &Windows, api: &'static str, args: [u32; 8], use_pattern: bool) -> Result<BlitInput, End> {
+    let [dc, x, y, width, height, source_dc, source_x, source_y] = args;
+    let target = target(win, api, dc)?;
+    let area = area(api, &target.dc, x, y, width, height)?;
+    let brush = selected_brush(win, &target.dc)?;
+    let source = target_of_source(win, api, source_dc)?;
+    let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
+    if mono(&source.pixels) != mono(&target.pixels) {
+        return Err(unsupported(api, "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"));
+    }
+    let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
+    let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
+    let pat = if use_pattern { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
+    Ok(BlitInput { target, area, source, shift, pat })
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
@@ -431,22 +464,34 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
     const API: &str = "BitBlt";
     let [dc, x, y, width, height, source_dc, source_x, source_y, rop] = args;
     let code = rop_code(rop);
-    let target = target(win, API, dc)?;
-    let area = area(API, &target.dc, x, y, width, height)?;
-    let brush = selected_brush(win, &target.dc)?;
+    let input = blit_input(win, API, [dc, x, y, width, height, source_dc, source_x, source_y], uses_pattern(code))?;
     if !uses_source(code) {
-        fill(win, env, API, &target, area, brush, code)?;
+        let brush = selected_brush(win, &input.target.dc)?;
+        fill(win, env, API, &input.target, input.area, brush, code)?;
         return Ok(Reply::Return(TRUE));
     }
-    let source = target_of_source(win, API, source_dc)?;
-    let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
-    if mono(&source.pixels) != mono(&target.pixels) {
-        return Err(unsupported(API, "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"));
-    }
-    let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
-    let pat = if uses_pattern(code) { pattern(API, brush, &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
-    blit(win, env, API, &target, area, (&source.pixels, (sx.saturating_sub(area.left), sy.saturating_sub(area.top))), (code, &pat))?;
+    blit(win, env, API, &input.target, input.area, (&input.source.pixels, input.shift), (code, &input.pat))?;
     Ok(Reply::Return(TRUE))
+}
+
+/// 転送の矩形の並びごとに、転送元の画素を全て読んだ並び (書くのは呼び出し側)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 転送元のビットマップの外を含む転送、`source_pixels` の拒むものなら `End`
+/// - 後: clip と重なる矩形ごとに、その矩形と、`shift` だけずらした転送元の画素を転送先の形式にして全て読んだ並び
+/// - 変える: env
+/// - 失敗: 変えうる env
+fn read_blit_parts(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End> {
+    let mut parts = Vec::new();
+    for part in target.clip.intersect(area).areas() {
+        let from = part.shift(dx, dy);
+        if from.intersect(source.layout().bounds()) != from {
+            return Err(unsupported(api, "転送元のビットマップの外を含む転送"));
+        }
+        parts.push((*part, source_pixels(win, env, api, source, from, &target.pixels)?));
+    }
+    Ok(parts)
 }
 
 /// 転送元の画素を ROP で転送先の clip と重なる矩形へ写す。
@@ -459,19 +504,77 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
 /// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
 fn blit(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
-    let mut parts = Vec::new();
-    for part in target.clip.intersect(area).areas() {
-        let from = part.shift(dx, dy);
-        if from.intersect(source.layout().bounds()) != from {
-            return Err(unsupported(api, "転送元のビットマップの外を含む転送"));
-        }
-        parts.push((*part, source_pixels(win, env, api, source, from, &target.pixels)?));
-    }
+    let parts = read_blit_parts(win, env, api, target, area, (source, (dx, dy)))?;
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
         paint(win, env, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
     }
     Ok(())
+}
+
+/// GDI の MaskBlt: マスクの画素ごとに 2 つの ROP のどちらかで写す。
+///
+/// 実機で測った規則 (guest/gdimask.golden):
+/// - ROP4 の並び: 第 2 バイト (16–23 ビット) が前景、第 3 バイト (24–31 ビット) が背景の ROP3 の番号。
+/// - マスクの白 (ビット 1) の画素は前景、他は背景の ROP で写す。位置は (mx+x, my+y) にずらす。
+/// - 幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE。マスクが NULL でも TRUE。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、白黒でないマスクの DIB、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
+/// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL、色のマスクなら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
+/// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
+pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 12]) -> Result<Reply, End> {
+    const API: &str = "MaskBlt";
+    let [dc, x, y, width, height, source_dc, source_x, source_y, mask, mx, my, rop] = args;
+    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
+        return Ok(Reply::Return(TRUE));
+    }
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let [_, _, fore, back] = rop.to_le_bytes();
+    let input = blit_input(win, API, [dc, x, y, width, height, source_dc, source_x, source_y], uses_pattern(fore) || uses_pattern(back))?;
+    let target = input.target;
+    let area = input.area;
+    let source = input.source;
+    let pat = input.pat;
+    let shift = input.shift;
+    // マスク: NULL なら全部背景。白黒の装置のビットマップならその画素、他は FALSE (実機と同じ)。
+    let mask_pixels = if mask == 0 {
+        None
+    } else {
+        match win.gdi.bitmap(Hgdi(mask)) {
+            Some(Bitmap::Device(device)) if matches!(device.format, Format::Mono) => Some(device.clone()),
+            Some(_) => return Ok(Reply::Return(FALSE)),
+            None => return Err(unsupported(API, "ビットマップでないマスク")),
+        }
+    };
+    // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
+    let parts = read_blit_parts(win, env, API, &target, area, (&source.pixels, shift))?;
+    let (origin_x, origin_y) = (area.left, area.top);
+    let (mx, my) = (i64::from(mx.cast_signed()), i64::from(my.cast_signed()));
+    for (part, pixels) in parts {
+        let mut next = pixels.into_iter();
+        paint(win, env, &target.pixels, part, |x, y, old| {
+            let s = next.next().ok_or(state("転送元の画素の数"))?;
+            // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
+            let foreground = mask_pixels.as_ref().is_some_and(|mask| {
+                let bit_x = i64::from(x).saturating_sub(origin_x).saturating_add(mx);
+                let bit_y = i64::from(y).saturating_sub(origin_y).saturating_add(my);
+                if bit_x < 0 || bit_x >= i64::from(mask.width.cast_signed()) || bit_y < 0 || bit_y >= i64::from(mask.height.cast_signed()) {
+                    return false;
+                }
+                let index = usize::try_from(bit_y).ok().and_then(|row| row.checked_mul(usize::try_from(mask.width).ok()?)).and_then(|base| base.checked_add(usize::try_from(bit_x).ok()?));
+                index.is_some_and(|index| mask.pixels.get(index) == Some(&device::WHITE))
+            });
+            let code = if foreground { fore } else { back };
+            Ok(rop3(code, pat.at(x, y), s, old))
+        })?;
+    }
+    Ok(Reply::Return(TRUE))
 }
 
 /// SRCCOPY。
