@@ -90,6 +90,11 @@ GdiTransparentBlt@44
     GetClipRgn@8
     ExtSelectClipRgn@12
     CreateEllipticRgn@16
+    ExcludeClipRect@20
+    OffsetClipRgn@12
+    RectVisible@8
+    PtVisible@12
+    ExtCreateRegion@12
     CreatePolygonRgn@12
     PaintRgn@8
     InvertRgn@8

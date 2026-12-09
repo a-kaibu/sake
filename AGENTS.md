@@ -51,3 +51,11 @@ Ellipse 654 ケースが最大。他に Polygon/RoundRect/Arc/Chord/ROP2。pen �
 - 角の弧そのものは両対象とも中点楕円 (ellipse と同じ) の象限切り出しで一致済み
 - null.dc=FALSE、角 0x0 は TRUE (直矩形になる)
 保留理由: 実ゲームでの使用が稀で費用対効果が悪い。再開するときは下辺の繋ぎ規則の仮説検証から。
+
+## 楕円領域 (CreateEllipticRgn) — 未解明で保留
+
+実機測定 256 サイズのオラクルは kikizake (`cases/region.txt` ellipse-1..16 + `golden/region-32/stdout.txt`) にある。
+解析済みの事実: 行数は h-1 (奇数幅ではさらに上下 1 行ずつ欠けることがある)、中央行は x0..w-2 の全幅、
+Wine の Zingl アルゴリズム (win32u/region.c の CreateRoundRectRgn) は退化サイズでしか一致しない (71/256)。
+Windows は両端・下端を 1 縮めた内側で、行ごとの幅が Wine より狭い独自の走査をしている。
+guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) が作業ツリーに保全してある。

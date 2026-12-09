@@ -106,6 +106,30 @@ fn clipped(dc: &Dc, bounds: Area) -> Region {
     clip
 }
 
+/// 面の大きさ。描画はできなくても読める (既定の 1x1 のビットマップでも)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 画面の DC、ウィンドウの面の大きさが分からなければ `End`
+/// - 後: DC の面の範囲 (装置の座標)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn surface_bounds(win: &Windows, api: &'static str, current: &Dc) -> Result<Area, End> {
+    let bounds = match current.surface {
+        Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
+            Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
+            Some(Bitmap::Dib(_)) => win.gdi.dib_of(current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
+            _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
+        },
+        Surface::Screen => return Err(unsupported(api, "画面の DC")),
+        Surface::Window(hwnd) => {
+            let layout = win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))?;
+            layout.bounds()
+        }
+    };
+    Ok(bounds)
+}
+
 /// DC が選んでいる装置のビットマップの、論理の点の画素の位置 (上の行からの番号)。
 ///
 /// # 契約
@@ -1709,6 +1733,117 @@ pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     Ok(Reply::Return(COMPLEXREGION))
 }
 
+/// gdi32 の PtVisible: 点が見えるか (clip と面の範囲の重なりの中か)。
+///
+/// 実機で測った規則 (guest/gdiclip.golden): 面の範囲と clip の重なりの中なら 1。左端・上端を含み、
+/// 右端・下端は含まない。NULL の DC は 0xffffffff (-1)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない (NULL 以外)、画面の DC、面の大きさが分からなければ `End`
+/// - 後: 点が見えるなら 1、見えなければ 0。NULL の DC は 0xffffffff
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn pt_visible(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, x, y]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "PtVisible";
+    if dc == 0 {
+        return Ok(Reply::Return(0xffffffff));
+    }
+    let current = dc_of(win, API, dc)?;
+    let bounds = surface_bounds(win, API, &current)?;
+    let region = clipped(&current, bounds);
+    let (px, py) = current.device(x.cast_signed(), y.cast_signed());
+    let inside = region.areas().iter().any(|a| px >= a.left && px < a.right && py >= a.top && py < a.bottom);
+    Ok(Reply::Return(u32::from(inside)))
+}
+
+/// gdi32 の RectVisible: 矩形が少しでも見えるか。
+///
+/// 実機で測った規則 (guest/gdiclip.golden): 重なりが少しでもあれば 1。NULL の DC は 0xffffffff、NULL の RECT なら 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない (NULL 以外)、読めない RECT、画面の DC、面の大きさが分からなければ `End`
+/// - 後: 少しでも見えるなら 1。NULL の DC は 0xffffffff、NULL の RECT なら 0
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる
+pub(super) fn rect_visible(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "RectVisible";
+    if dc == 0 {
+        return Ok(Reply::Return(0xffffffff));
+    }
+    if rect == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let [left, top, right, bottom] = match crate::win::api::read_rect_16(win, env, at, rect)? {
+        Ok(words) => words,
+        Err(_) => return Err(unsupported(API, "読めない RECT")),
+    };
+    let current = dc_of(win, API, dc)?;
+    let bounds = surface_bounds(win, API, &current)?;
+    let region = clipped(&current, bounds);
+    let (x0, y0) = current.device(left, top);
+    let (x1, y1) = current.device(right, bottom);
+    let query = Area { left: x0, top: y0, right: x1, bottom: y1 };
+    let hits = region.areas().iter().any(|a| a.left < query.right && a.right > query.left && a.top < query.bottom && a.bottom > query.top);
+    Ok(Reply::Return(u32::from(hits)))
+}
+
+/// gdi32 の OffsetClipRgn: clip をずらす。
+///
+/// 実機で測った規則 (guest/gdiclip.golden): ずらした後の複雑さを返す。NULL の DC は 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない (NULL 以外) なら `End`
+/// - 後: clip をずらして複雑さを返す。clip が無ければ 0。NULL の DC は 0
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+pub(super) fn offset_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, x, y]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "OffsetClipRgn";
+    if dc == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let current = dc_of(win, API, dc)?;
+    let Some(clip) = current.clip.clone() else { return Ok(Reply::Return(0)) };
+    let moved = clip.offset(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
+    let code = super::regions::complexity(&moved);
+    win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(moved);
+    Ok(Reply::Return(code))
+}
+
+/// gdi32 の ExcludeClipRect: clip から矩形を抜く。
+///
+/// 実機で測った規則 (guest/gdiclip.golden): 抜いた後の複雑さを返す。NULL の DC は 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない (NULL 以外)、画面の DC、面の大きさが分からなければ `End`
+/// - 後: clip (無ければ面の全体) から矩形を抜いて複雑さを返す。NULL の DC は 0
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+pub(super) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, left, top, right, bottom]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "ExcludeClipRect";
+    if dc == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let current = dc_of(win, API, dc)?;
+    let bounds = surface_bounds(win, API, &current)?;
+    let (x0, y0) = current.device(left.cast_signed(), top.cast_signed());
+    let (x1, y1) = current.device(right.cast_signed(), bottom.cast_signed());
+    let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
+    // 抜くのは clip そのもの (面と重ねない — guest/gdiclip.golden の exclude)。clip が無ければ面の全体。
+    let clip = current.clip.clone().unwrap_or_else(|| Region::rect(bounds));
+    let mut rows = Vec::new();
+    for area in clip.areas() {
+        rows.extend(area.subtract(rect));
+    }
+    let region = super::regions::combine_scanline(&rows, &[], super::regions::Mode::Or);
+    let code = super::regions::complexity(&region);
+    win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(region);
+    Ok(Reply::Return(code))
+}
+
 /// gdi32 の GetClipBox: clip の領域と面の全体の重なりを囲む矩形を返す (実機で測った規則)。
 ///
 /// # 契約
@@ -1723,19 +1858,7 @@ pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rec
         return Ok(Reply::Return(0));
     }
     let current = dc_of(win, API, dc)?;
-    // 面の大きさ: 描画はできなくても読める (既定の 1x1 のビットマップでも)。
-    let bounds = match current.surface {
-        Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
-            Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
-            Some(Bitmap::Dib(_)) => win.gdi.dib_of(&current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
-            _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
-        },
-        Surface::Screen => return Err(unsupported(API, "画面の DC")),
-        Surface::Window(hwnd) => {
-            let layout = win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))?;
-            layout.bounds()
-        }
-    };
+    let bounds = surface_bounds(win, API, &current)?;
     // clip の領域 (無ければ面の全体) と面の全体の重なり。
     let region = clipped(&current, bounds);
     let (code, area) = match region.bounds() {
@@ -1770,7 +1893,10 @@ pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, re
     }
     // 領域は写しで持つ — 選んだ後で元の領域を変えても clip は変わらない (guest/gdirgn.golden)。
     let clip = win.gdi.region(Hgdi(region)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
-    let complexity = super::regions::complexity(&clip);
+    // 答えの複雑さは面の範囲との重なりで測る (clip 自体は面に切らない — guest/gdiclip.golden の select)。
+    let current = dc_of(win, API, dc)?;
+    let bounds = surface_bounds(win, API, &current)?;
+    let complexity = super::regions::complexity(&clip.intersect(bounds));
     win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     Ok(Reply::Return(complexity))
 }

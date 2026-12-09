@@ -67,10 +67,26 @@ verified = ["gdirgn.golden: equal.self, equal.other, equal.after"]
 
 [[api]]
 module = "gdi32"
+name = "ExcludeClipRect"
+args = 5
+contract = "切り抜き (無ければ面の全体) から矩形を抜く。抜いた後の複雑さを返す。NULL の DC は 0。"
+unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gdiclip.golden: bmp.exclude, null.exclude"]
+
+[[api]]
+module = "gdi32"
+name = "ExtCreateRegion"
+args = 3
+contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら 0。xform は単位行列だけ。"
+unsupported = ["読めない RECT", "読めないデータ", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた", "読めない xform", "読めない矩形"]
+verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform"]
+
+[[api]]
+module = "gdi32"
 name = "ExtSelectClipRgn"
 args = 3
 contract = "clip と領域をモードで組み合わせて clip にし、複雑さを返す。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA", "測っていないモード"]
 verified = ["gdirgn.golden: extselect.or, ext:"]
 
 [[api]]
@@ -154,6 +170,14 @@ unsupported = ["読めない RECT", "書けない RECT"]
 verified = ["gdirect.golden: isempty.yes, isempty.no, isempty.w0, isempty.neg, null.isempty"]
 
 [[api]]
+module = "gdi32"
+name = "OffsetClipRgn"
+args = 3
+contract = "切り抜きをずらす。ずらした後の複雑さを返す。切り抜きが無ければ 0。NULL の DC は 0。"
+unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gdiclip.golden: bmp.offset, offset, null.offset"]
+
+[[api]]
 module = "user32"
 name = "OffsetRect"
 args = 3
@@ -187,11 +211,27 @@ verified = ["gdirgn.golden: pt.in, pt.edge, pt.left, pt.out, empty.pt, null.pt"]
 
 [[api]]
 module = "gdi32"
+name = "PtVisible"
+args = 3
+contract = "点が見えるか (切り抜きと面の範囲の重なりの中か)。左端・上端を含み右端・下端は含まない。NULL の DC は 0xffffffff。"
+unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gdiclip.golden: vis.in, bmp.vis.in, bmp.cvis.edge.l, bmp.cvis.excl.r, null.vis"]
+
+[[api]]
+module = "gdi32"
 name = "RectInRegion"
 args = 2
 contract = "矩形が領域と少しでも重なれば 1。NULL なら 0。"
 unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
 verified = ["gdirgn.golden: rin.in, rin.part, rin.out"]
+
+[[api]]
+module = "gdi32"
+name = "RectVisible"
+args = 2
+contract = "矩形が少しでも見えるか。NULL の DC は 0xffffffff、NULL の RECT なら 0。"
+unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
+verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis, rvis.null"]
 
 [[api]]
 module = "user32"

@@ -11,7 +11,7 @@ use crate::win::gdi::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows};
 
 /// 領域の関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 11] = [
     api!("gdi32", "CreateRectRgn", create_rect_rgn, 4),
     api!("gdi32", "CreateRectRgnIndirect", create_rect_rgn_indirect, 1),
     api!("gdi32", "CombineRgn", combine_rgn, 4),
@@ -22,6 +22,7 @@ pub static APIS: [Api; 10] = [
     api!("gdi32", "GetRegionData", get_region_data, 3),
     api!("gdi32", "GetRgnBox", get_rgn_box, 2),
     api!("gdi32", "CreatePolygonRgn", create_polygon_rgn, 3),
+    api!("gdi32", "ExtCreateRegion", ext_create_region, 3),
 ];
 
 /// 領域の複雑さ: 空なら 1、1 つの矩形なら 2、他は 3。
@@ -593,6 +594,67 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
         verts.push((i64::from(x), i64::from(y)));
     }
     let rows = polygon_rows(&verts, winding);
+    let region = combine_scanline(&rows, &[], Mode::Or);
+    let handle = insert_region(win, API, region)?;
+    Ok(Reply::Return(handle))
+}
+
+/// gdi32 の ExtCreateRegion: RGNDATA のバイト列から領域を作る。
+///
+/// 実機で測った規則 (guest/gdiclip.golden): ヘッダ (32 バイト) と矩形の並びを読む。数が足りなければ失敗、
+/// 0 や NULL なら NULL。xform は単位行列なら通る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めないデータ、単位行列でない xform、ハンドルの番号が尽きたら `End`
+/// - 後: データの矩形の領域を作ってハンドルを返す。0 や NULL、数の足りないデータなら 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読むために借りる
+fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count, data]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "ExtCreateRegion";
+    if data == 0 || count == 0 {
+        return Ok(Reply::Return(0));
+    }
+    if count < 32 {
+        return Ok(Reply::Return(0));
+    }
+    if xform != 0 {
+        // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
+        use crate::win::api::read_bytes;
+        let bytes = match read_bytes::<24>(win, env, at, xform)? {
+            Ok(bytes) => bytes,
+            Err(_) => return Err(unsupported(API, "読めない xform")),
+        };
+        let f32at = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(f32::from_le_bytes);
+        let identity = f32at(0) == Some(1.0) && f32at(3) == Some(1.0) && f32at(1) == Some(0.0) && f32at(2) == Some(0.0) && f32at(4) == Some(0.0) && f32at(5) == Some(0.0);
+        if !identity {
+            return Err(unsupported(API, "単位行列でない xform"));
+        }
+    }
+    use crate::win::api::read_bytes;
+    let header = match read_bytes::<32>(win, env, at, data)? {
+        Ok(bytes) => bytes,
+        Err(_) => return Err(unsupported(API, "読めないデータ")),
+    };
+    let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
+    let nrects = dword(&header, 2);
+    let need = 32u32.saturating_add(nrects.saturating_mul(16));
+    if count < need {
+        return Ok(Reply::Return(0));
+    }
+    let mut rows = Vec::new();
+    let mut i = 0u32;
+    while i < nrects {
+        let addr = data.wrapping_add(32).wrapping_add(i.wrapping_mul(16));
+        let [left, top, right, bottom] = match read_rect_16(win, env, at, addr)? {
+            Ok(words) => words,
+            Err(_) => return Err(unsupported(API, "読めない矩形")),
+        };
+        if right > left && bottom > top {
+            rows.push(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) });
+        }
+        i = i.saturating_add(1);
+    }
     let region = combine_scanline(&rows, &[], Mode::Or);
     let handle = insert_region(win, API, region)?;
     Ok(Reply::Return(handle))
