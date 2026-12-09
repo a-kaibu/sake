@@ -1776,7 +1776,7 @@ name = "GetTextMetricsA"
 args = 2
 contract = "TEXTMETRICA の 60 バイトを書く: 高さ 18・上がり 16・下がり 2・内の行間 0・外の行間 2・平均の幅 8・最大の幅 16・太さ 400、残りは 0 (残りは測っていない)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["DC でないハンドル", "既定でないフォント", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
-verified = ["gditext.golden: tm.default, tm.null"]
+verified = ["gditext.golden: tm.default, tm.null", "gdifont0.golden: u16.h, u16.asc, u16.int, u256.h, u500.asc, u1000.desc, u1024.h, u2000.h, u2048.h, u4096.h, u4096.int, u16.ave, u256.max, u16.x, u256.y"]
 
 [[api]]
 module = "kernel32"
@@ -4635,5 +4635,5 @@ name = "TextOutA"
 args = 5
 contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は FALSE、長さ 0 は何も描かずに TRUE。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。"
 unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "負の長さ", "読めない文字列", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "PALETTEINDEX・PALETTERGB の背景の色", "PALETTEINDEX・PALETTERGB の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
-verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc"]
+verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font"]
 

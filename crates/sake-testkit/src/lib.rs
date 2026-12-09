@@ -1489,3 +1489,9 @@ pub const FONTSELECT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/fontsele
 pub const FONTSELECT_GOLDEN: &[u8] = include_bytes!("../../../guest/fontselect.golden");
 /// `guest/fontselect.c` の終了コード。
 pub const FONTSELECT_EXIT: u32 = 42;
+/// 高さ 0 のフォントのゲスト (`guest/gdifont0.c`)。
+pub const GDIFONT0: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdifont0.exe"));
+/// `guest/gdifont0.c` を Windows 実機で動かしたときの標準出力。
+pub const GDIFONT0_GOLDEN: &[u8] = include_bytes!("../../../guest/gdifont0.golden");
+/// `guest/gdifont0.c` の終了コード。
+pub const GDIFONT0_EXIT: u32 = 42;

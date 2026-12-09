@@ -121,7 +121,7 @@ pub fn sized(font: &Ttf, logical: &Font) -> Option<Sized> {
         return None;
     }
     let height = i32::from_le_bytes(logical.header.first().copied().unwrap_or(0).to_le_bytes());
-    let h = if height == 0 { -16i64 } else { i64::from(height) };
+    let h = if height == 0 { -18i64 } else { i64::from(height) };
     let (num, den) = if h < 0 { (h.checked_neg()?, upm) } else { (h, cell) };
     let weight = logical.header.get(4).copied().unwrap_or(400);
     let marks = logical.header.get(5).copied().unwrap_or(0);

@@ -370,7 +370,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     // cmap: (3, 10)・(3, 1)・(3, 0) の順。形式 4 だけ。
     if let Some(cmap) = get(b"cmap") {
         let subs = usize::from(cmap.u16(2)?);
-        let mut picked: Option<(u16, usize)> = None;
+        let mut cands: Vec<(u16, usize)> = Vec::new();
         for i in 0..subs {
             let at = 4usize.checked_add(i.checked_mul(8)?)?;
             let platform = cmap.u16(at)?;
@@ -385,14 +385,16 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
                 0 => 2,
                 _ => continue,
             };
-            let better = picked.is_none_or(|(have, _)| rank < have);
-            if better {
-                picked = Some((rank, offset));
-            }
+            cands.push((rank, offset));
         }
-        if let Some((_, offset)) = picked {
-            let data: &[u8] = cmap.bytes;
-            font.cmap = cmap4(data.get(offset..)?)?;
+        cands.sort_unstable();
+        // 形式 4 を読めるものを優先順に試す ((3, 10) は形式 12 が多く、読めなければ次に進む)。
+        let data: &[u8] = cmap.bytes;
+        for (_, offset) in cands {
+            if let Some(parsed) = data.get(offset..).and_then(cmap4) {
+                font.cmap = parsed;
+                break;
+            }
         }
     }
     Some(font)
