@@ -7,5 +7,7 @@ fragment	crates/sake/src/win/gdi/draw.rs#line_to crates/sake/src/win/gdi/draw.rs
 fragment	crates/sake/src/win/gdi/blend.rs#gdi_alpha_blend crates/sake/src/win/gdi/blend.rs#gdi_transparent_blt	画素の並びは blend_spots に抽出済みで、残りの形は画素ごとに書く骨格が転送ごとに並行するだけ (合成と鍵の規則は別)。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs#polygon	入り口 (NULL の検査・DC・ペンとブラシの用意) と塗りの骨格は図形ごとに並行するだけで、画素の選び方 (楕円の中点の技法と多角形の走査線) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs#rectangle	入り口 (NULL の検査・DC・ペンとブラシの用意) は図形ごとに並行するだけで、画素の選び方は別。意図した写し
-fragment	crates/sake/src/win/gdi/draw.rs#plg_blt crates/sake/src/win/gdi/draw.rs#polygon	点の並びを読む断片は同じ形式 (POINT は同じ並び) だが、読んだ点の使い方 (写像と頂点) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#draw_line crates/sake/src/win/gdi/draw.rs#ellipse	画素を rop2 で書く断片はペンの描画に共通の骨格で、進める画素の選び方 (線と楕円) は別。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#fill_rect crates/sake/src/win/gdi/draw.rs#frame_rect	RECT の検査と装置の座標への写しは矩形を扱う関数に共通の骨格で、塗り方 (全体と枠) は別。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#frame_rect crates/sake/src/win/gdi/draw.rs#invert_rect	RECT の検査と装置の座標への写しは矩形を扱う関数に共通の骨格で、画素の変え方 (ブラシと反転) は別。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#polygon crates/sake/src/win/gdi/draw.rs#polyline	入り口 (NULL の検査・個数の検査・DC・ペンの用意) は点の列を扱う関数に共通の骨格で、点の使い方 (塗りと線) は別。意図した写し

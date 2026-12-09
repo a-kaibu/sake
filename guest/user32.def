@@ -113,3 +113,5 @@ InsertMenuItemA@16
 GetMenuStringA@20
 SetMenu@8
 DrawMenuBar@4
+    FrameRect@12
+    InvertRect@8

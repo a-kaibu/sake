@@ -17,7 +17,7 @@ pub mod palette;
 pub mod pen;
 pub mod surface;
 
-pub(crate) use draw::fill_rect;
+pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use draw::draw_bitmap;
 
 use std::collections::{BTreeMap, BTreeSet};

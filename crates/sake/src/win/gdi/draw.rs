@@ -631,18 +631,12 @@ pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 1
         return Err(unsupported(API, "マスクを使う転送"));
     }
     // 3 つの点を読む: 上左・上右・下左。
-    let mut pts = [(0i64, 0i64); 3];
-    for (i, pt) in pts.iter_mut().enumerate() {
-        let addr = points.checked_add(u32::try_from(i).ok().and_then(|i| i.checked_mul(8)).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-        let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(API, "読めない点"))?;
-        let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
-        let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
-        let x = i32::from_le_bytes(xb);
-        let y = i32::from_le_bytes(yb);
-        *pt = (i64::from(x), i64::from(y));
-    }
-    let [(x0, y0), (x1, y1), (x2, y2)] = pts;
     let target = target(win, API, dc)?;
+    let pts = read_points(win, env, API, &target, points, 3)?;
+    let [(x0, y0), (x1, y1), (x2, y2)] = match pts.as_slice() {
+        [a, b, c] => [*a, *b, *c],
+        _ => return Err(state("点の並び")),
+    };
     let source = target_of_source(win, API, source_dc)?;
     if !matches!(source.pixels.layout().depth(), Depth::Rgb32) || !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
         return Err(unsupported(API, "32 ビットでない面"));
@@ -1191,16 +1185,6 @@ struct Crossing {
     updown: i64,
 }
 
-/// 交点の大小: a < b なら負。
-///
-/// # 契約
-/// - 前: den は正
-/// - 拒む: なし
-/// - 後: 位置の比較
-fn crossing_lt(a: &Crossing, b: &Crossing) -> bool {
-    a.num.saturating_mul(b.den) < b.num.saturating_mul(a.den)
-}
-
 /// 画素 `x` が `[lo, hi]` に入るか: lo ≦ x+0.5 ≦ hi を整数で。
 ///
 /// # 契約
@@ -1236,14 +1220,7 @@ pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
     }
     let target = target(win, API, dc)?;
     // 頂点を読んで装置の座標にする。
-    let mut verts = Vec::new();
-    for i in 0..count {
-        let addr = points.checked_add(i.checked_mul(8).ok_or(state("頂点の場所"))?).ok_or(state("頂点の場所"))?;
-        let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(API, "読めない点"))?;
-        let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
-        let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
-        verts.push(target.dc.device(i32::from_le_bytes(xb), i32::from_le_bytes(yb)));
-    }
+    let verts = read_points(win, env, API, &target, points, count)?;
     let color = pen_color(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
@@ -1587,6 +1564,128 @@ pub(crate) fn erase_background(win: &mut Windows, env: &mut Env<'_>, dc: u32, br
     fill(win, env, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)
 }
 
+/// gdi32 の Polyline: 点の列をペンで結ぶ。各セグメントは終点を含まず、現在の位置は動かない (実機で測った規則)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
+/// - 後: 点が 2 つ未満なら FALSE。そうでなければ隣り合う点をペンで結んで TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 点の列を読むために借りるか、`draw_line` に従う
+pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "Polyline";
+    let [dc, points, count] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    if count < 2 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let target = target(win, API, dc)?;
+    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let spots = read_points(win, env, API, &target, points, count)?;
+    let mut iter = spots.iter();
+    let mut prev = *iter.next().ok_or(state("点の列"))?;
+    for next in iter {
+        draw_line(win, env, &target, prev, *next, color)?;
+        prev = *next;
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// user32 の FrameRect: 論理の矩形の枠を渡したブラシで塗る (幅は 1 画素、右と下の端は含まない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、ブラシでないハンドル、読めない RECT、左と右か上と下が逆の矩形、`fill` の拒むものは `End`
+/// - 後: 枠をブラシで PATCOPY して 1
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — RECT を読むために借りるか、`fill` に従う
+pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "FrameRect";
+    let target = target(win, API, dc)?;
+    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let [left, top, right, bottom] = read_rect(win, env, API, rect)?;
+    if right < left || bottom < top {
+        return Err(unsupported(API, "左と右か上と下が逆の矩形"));
+    }
+    let (l, t) = target.dc.device(left, top);
+    let (r, b) = target.dc.device(right, bottom);
+    let one = 1i64;
+    let areas = [
+        Area { left: l, top: t, right: r, bottom: t.checked_add(one).ok_or(state("矩形の枠"))? },
+        Area { left: l, top: b.checked_sub(one).ok_or(state("矩形の枠"))?, right: r, bottom: b },
+        Area { left: l, top: t.checked_add(one).ok_or(state("矩形の枠"))?, right: l.checked_add(one).ok_or(state("矩形の枠"))?, bottom: b.checked_sub(one).ok_or(state("矩形の枠"))? },
+        Area { left: r.checked_sub(one).ok_or(state("矩形の枠"))?, top: t.checked_add(one).ok_or(state("矩形の枠"))?, right: r, bottom: b.checked_sub(one).ok_or(state("矩形の枠"))? },
+    ];
+    for area in areas {
+        fill(win, env, API, &target, area, brush, PATCOPY)?;
+    }
+    Ok(Reply::Return(1))
+}
+
+/// user32 の InvertRect: 論理の矩形の画素を反転する (右と下の端は含まない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、読めない RECT、左と右か上と下が逆の矩形、`paint` の拒むものは `End`
+/// - 後: 矩形の画素をビットごとに反転して 1
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — RECT を読むために借りるか、`paint` に従う
+pub(crate) fn invert_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "InvertRect";
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let target = target(win, API, dc)?;
+    let [left, top, right, bottom] = read_rect(win, env, API, rect)?;
+    if right < left || bottom < top {
+        return Err(unsupported(API, "左と右か上と下が逆の矩形"));
+    }
+    let (l, t) = target.dc.device(left, top);
+    let (r, b) = target.dc.device(right, bottom);
+    let area = Area { left: l, top: t, right: r, bottom: b };
+    for part in target.clip.intersect(area).areas() {
+        paint(win, env, &target.pixels, *part, |_, _, old| Ok(!old))?;
+    }
+    Ok(Reply::Return(1))
+}
+
+/// RECT を読んで 4 つの語にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない RECT は `End`
+/// - 後: 左・上・右・下の並び
+/// - 変える: env
+/// - 失敗: 変えうる env — RECT を読むために借りる
+fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
+    let bytes = read_guest(win, env, rect, 16)?.ok_or(unsupported(api, "読めない RECT"))?;
+    let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
+    Ok([word(0), word(4), word(8), word(12)])
+}
+
+/// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
+///
+/// # 契約
+/// - 前: `target` は選ばれた DC
+/// - 拒む: 読めない点は `End`
+/// - 後: 装置の座標の点の並び
+/// - 変える: env
+/// - 失敗: 変えうる env — 点を読むために借りる
+fn read_points(win: &Windows, env: &mut Env<'_>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
+    let mut spots = Vec::new();
+    for i in 0..count {
+        let addr = points.checked_add(i.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
+        let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(api, "読めない点"))?;
+        let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
+        let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
+        spots.push(target.dc.device(i32::from_le_bytes(xb), i32::from_le_bytes(yb)));
+    }
+    Ok(spots)
+}
+
+/// user32 の FillRect:
 /// user32 の FillRect: 選んでいないブラシで論理の矩形を塗る (PATCOPY)。
 ///
 /// # 契約
@@ -1602,9 +1701,7 @@ pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect, 
         return Err(unsupported(API, "システムの色の番号のブラシ"));
     }
     let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
-    let bytes = read_guest(win, env, rect, 16)?.ok_or(unsupported(API, "読めない RECT"))?;
-    let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
-    let [left, top, right, bottom] = [word(0), word(4), word(8), word(12)];
+    let [left, top, right, bottom] = read_rect(win, env, API, rect)?;
     if right < left || bottom < top {
         return Err(unsupported(API, "左と右か上と下が逆の矩形"));
     }

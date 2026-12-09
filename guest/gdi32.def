@@ -63,3 +63,5 @@ GdiTransparentBlt@44
     Polygon@12
     SetPolyFillMode@8
     SetROP2@8
+    RoundRect@28
+    Polyline@12

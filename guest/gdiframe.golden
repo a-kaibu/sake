@@ -1,0 +1,26 @@
+gdiframe: start
+setup=0x00000001
+polyline=0x00000001
+l0x00000001 .........
+l0x00000002 .xxxxxxx.
+l0x00000003 .......x.
+l0x00000004 .......x.
+l0x00000005 .......x.
+l0x00000006 .........
+l0x00000007 .........
+pos 0x00000000 0x00000000
+frame=0x00000001
+f0x00000008 .........
+f0x00000009 .xxxxxx..
+f0x0000000a .x....x..
+f0x0000000b .x....x..
+f0x0000000c .xxxxxx..
+f0x0000000d .........
+invert=0x00000001
+i0 0xffeeddcc
+i1 0xff00ff00
+i2 0x00ff00ff
+null.poly=0x00000000
+null.inv=0x00000000
+one=0x00000000
+gdiframe: end

@@ -1003,6 +1003,14 @@ verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero"]
 
 [[api]]
 module = "gdi32"
+name = "Polyline"
+args = 3
+contract = "点の列をペンで結ぶ。各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。"
+unsupported = ["読めない点", "実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
+
+[[api]]
+module = "gdi32"
 name = "SetPolyFillMode"
 args = 2
 contract = "多角形の塗りの形を確かめずに替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0。作ったときは ALTERNATE = 1。"
@@ -1167,6 +1175,14 @@ unsupported = [
 verified = ["gdi.golden: clip.intersect, clip.inside, clip.outside.left, clip.outside.top, clip.fresh.inside, clip.again, clip.apart, clip.beyond, clip.cover"]
 
 [[api]]
+module = "user32"
+name = "InvertRect"
+args = 2
+contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。DC が NULL なら FALSE。"
+unsupported = ["読めない RECT", "左と右か上と下が逆の矩形", "DC でないハンドル"]
+verified = ["gdiframe.golden: invert, i0, i1, i2, null.inv"]
+
+[[api]]
 module = "gdi32"
 name = "SelectClipRgn"
 args = 2
@@ -1231,6 +1247,14 @@ unsupported = [
     "色表が空の DIB",
 ]
 verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept"]
+
+[[api]]
+module = "user32"
+name = "FrameRect"
+args = 3
+contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。"
+unsupported = ["ブラシでないハンドル", "読めない RECT", "左と右か上と下が逆の矩形", "DC でないハンドル"]
+verified = ["gdiframe.golden: frame"]
 
 [[api]]
 module = "kernel32"

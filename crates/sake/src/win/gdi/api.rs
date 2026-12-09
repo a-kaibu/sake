@@ -4,7 +4,7 @@
 use kome::Resource;
 
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
-use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, line_to, rectangle, ellipse, polygon, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
+use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, line_to, rectangle, ellipse, polygon, polyline, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use super::{Bitmap, Brush, Dc, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
@@ -14,7 +14,7 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 29] = [
+pub static APIS: [Api; 30] = [
     api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
     api!("gdi32", "DeleteDC", delete_dc, 1),
     api!("gdi32", "CreateDIBSection", create_dib_section, 6),
@@ -33,6 +33,7 @@ pub static APIS: [Api; 29] = [
     api!("gdi32", "Rectangle", rectangle, 5),
     api!("gdi32", "Ellipse", ellipse, 5),
     api!("gdi32", "Polygon", polygon, 3),
+    api!("gdi32", "Polyline", polyline, 3),
     api!("gdi32", "GdiAlphaBlend", gdi_alpha_blend, 11),
     api!("gdi32", "GdiTransparentBlt", gdi_transparent_blt, 11),
     api!("gdi32", "SetPixel", set_pixel, 4),

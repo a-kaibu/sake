@@ -8,7 +8,7 @@ use super::{Class, Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
-use crate::win::gdi::fill_rect;
+use crate::win::gdi::{fill_rect, frame_rect, invert_rect};
 use crate::win::callback::{Arg, Callback, CreateStep, DestroyStep, Then};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, access_violation, state};
@@ -16,7 +16,7 @@ use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 36] = [
+pub static APIS: [Api; 38] = [
     api!("user32", "RegisterClassA", register_class_a, 1),
     api!("user32", "UnregisterClassA", unregister_class_a, 2),
     api!("user32", "GetClassInfoA", get_class_info_a, 3),
@@ -36,6 +36,8 @@ pub static APIS: [Api; 36] = [
     api!("user32", "SetTimer", set_timer, 4),
     api!("user32", "KillTimer", kill_timer, 2),
     api!("user32", "FillRect", fill_rect, 3),
+    api!("user32", "FrameRect", frame_rect, 3),
+    api!("user32", "InvertRect", invert_rect, 2),
     api!("user32", "ShowWindow", show_window, 2),
     api!("user32", "SetForegroundWindow", set_foreground_window, 1),
     api!("user32", "GetForegroundWindow", get_foreground_window, 0),
