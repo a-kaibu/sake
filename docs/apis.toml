@@ -979,6 +979,20 @@ verified = ["gdimask.golden: basic, swapped, offset"]
 
 [[api]]
 module = "gdi32"
+name = "PlgBlt"
+args = 10
+contract = "転送元の矩形を平行四辺形に写す。3 つの点は上左・上右・下左で、転送先の画素ごとに逆のアフィン写像で転送元の位置を求め切り捨てた画素を写す。内側の画素だけが写る。DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。写す画素は 32 ビットの面どうし。"
+unsupported = [
+    "マスクを使う転送",
+    "32 ビットでない面",
+    "転送元のビットマップの外を含む転送",
+    "読めない点",
+    "DC でないハンドル",
+]
+verified = ["gdiplg.golden: axis, rot90, shear, null.dc, neg.width, zero.width"]
+
+[[api]]
+module = "gdi32"
 name = "MaskBlt"
 args = 12
 contract = "マスクの画素ごとに 2 つの ROP のどちらかで写す。ROP4 は第 2 バイトが前景・第 3 バイトが背景の ROP3 の番号。マスクの白 (ビット 1) は前景、他は背景で、位置は (mx+x, my+y)。幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE、マスク NULL でも TRUE (全部背景)。"

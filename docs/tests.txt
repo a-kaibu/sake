@@ -441,6 +441,7 @@ sake::gdiblend gdiblend::the_gdiblend_scenario_matches_windows
 sake::gdihatch gdihatch::the_gdihatch_scenario_matches_windows
 sake::gdimask gdimask::the_gdimask_scenario_matches_windows
 sake::gdipat gdipat::the_gdipat_scenario_matches_windows
+sake::gdiplg gdiplg::the_gdiplg_scenario_matches_windows
 sake::gditrans gditrans::the_gditrans_scenario_matches_windows
 sake::globalmem globalmem::any_working_host_matches_windows
 sake::globalmem globalmem::the_default_host_matches_windows

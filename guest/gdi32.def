@@ -53,3 +53,4 @@ GdiTransparentBlt@44
     CreateBitmap@20
     SetBitmapBits@12
     GetBitmapBits@12
+    PlgBlt@40

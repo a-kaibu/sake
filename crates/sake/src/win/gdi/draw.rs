@@ -577,6 +577,109 @@ pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
     Ok(Reply::Return(TRUE))
 }
 
+/// 床への除算 (負でも小さい方へ)。`b` は 0 でない。
+///
+/// # 契約
+/// - 前: `b` は 0 でない
+/// - 拒む: なし
+/// - 後: `a / b` の床 (余りがあって符号が違えば商を 1 下げる)
+fn floor_div(a: i64, b: i64) -> i64 {
+    let q = a.checked_div(b).unwrap_or(0);
+    let r = a.checked_rem(b).unwrap_or(0);
+    if r != 0 && (a < 0) != (b < 0) { q.wrapping_sub(1) } else { q }
+}
+
+/// GDI の PlgBlt: 転送元の矩形を平行四辺形に写す。
+///
+/// 実機で測った規則 (guest/gdiplg.golden):
+/// - 3 つの点は上左・上右・下左で、転送元の (0,0) が上左・(幅,0) 方向が上右・(0,高さ) 方向が下左へ写る。
+/// - 転送先の画素ごとに逆のアフィン写像で転送元の位置を求め、切り捨てた画素を写す。
+///   逆の位置が転送元の矩形の内側の画素だけが写る。
+/// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
+///
+/// # 契約
+/// - 前: `points` に POINT の 3 つの並びがゲストのメモリにある
+/// - 拒む: DC でないハンドル、読めない points、マスクを使う転送、32 ビットでない面なら `End`
+/// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 10]) -> Result<Reply, End> {
+    const API: &str = "PlgBlt";
+    let [dc, points, source_dc, sx, sy, swidth, sheight, mask, _mx, _my] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    if swidth.cast_signed() <= 0 || sheight.cast_signed() <= 0 {
+        return Ok(Reply::Return(TRUE));
+    }
+    if mask != 0 {
+        return Err(unsupported(API, "マスクを使う転送"));
+    }
+    // 3 つの点を読む: 上左・上右・下左。
+    let mut pts = [(0i64, 0i64); 3];
+    for (i, pt) in pts.iter_mut().enumerate() {
+        let addr = points.checked_add(u32::try_from(i).ok().and_then(|i| i.checked_mul(8)).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
+        let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(API, "読めない点"))?;
+        let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
+        let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
+        let x = i32::from_le_bytes(xb);
+        let y = i32::from_le_bytes(yb);
+        *pt = (i64::from(x), i64::from(y));
+    }
+    let [(x0, y0), (x1, y1), (x2, y2)] = pts;
+    let target = target(win, API, dc)?;
+    let source = target_of_source(win, API, source_dc)?;
+    if !matches!(source.pixels.layout().depth(), Depth::Rgb32) || !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
+        return Err(unsupported(API, "32 ビットでない面"));
+    }
+    // 転送元の矩形全体を読む。
+    let sw = i64::from(swidth.cast_signed());
+    let sh = i64::from(sheight.cast_signed());
+    let source_area = Area { left: i64::from(sx.cast_signed()), top: i64::from(sy.cast_signed()), right: i64::from(sx.cast_signed()).checked_add(sw).ok_or(state("転送元の矩形"))?, bottom: i64::from(sy.cast_signed()).checked_add(sh).ok_or(state("転送元の矩形"))? };
+    if source_area.intersect(source.pixels.layout().bounds()) != source_area {
+        return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
+    }
+    let pixels = source_pixels(win, env, API, &source.pixels, source_area, &target.pixels)?;
+    // 逆のアフィン写像を整数の有理数演算で: dst = p0 + (u/sw)(p1-p0) + (v/sh)(p2-p0) を
+    // u,v について解くと u = sw·sh·(dx·D - B·dy)/det (切り捨ては床)。実機で測った規則と一致する
+    // (guest/gdiplg.golden の shear: ちょうど半分の位置は下へ切り捨て)。
+    let a = x1.checked_sub(x0).and_then(|d| d.checked_mul(sh)).ok_or(state("写像の係数"))?;
+    let b = x2.checked_sub(x0).and_then(|d| d.checked_mul(sw)).ok_or(state("写像の係数"))?;
+    let c = y1.checked_sub(y0).and_then(|d| d.checked_mul(sh)).ok_or(state("写像の係数"))?;
+    let d = y2.checked_sub(y0).and_then(|d| d.checked_mul(sw)).ok_or(state("写像の係数"))?;
+    let det = a.checked_mul(d).and_then(|ad| b.checked_mul(c).and_then(|bc| ad.checked_sub(bc))).ok_or(state("写像の係数"))?;
+    if det == 0 {
+        return Ok(Reply::Return(TRUE));
+    }
+    let scale = sw.checked_mul(sh).ok_or(state("写像の係数"))?;
+    // 4 つの角を囲む矩形を走査する。
+    let x3 = x1.checked_sub(x0).and_then(|d| x2.checked_add(d)).ok_or(state("角の位置"))?;
+    let y3 = y1.checked_sub(y0).and_then(|d| y2.checked_add(d)).ok_or(state("角の位置"))?;
+    let left = x0.min(x1).min(x2).min(x3);
+    let right = x0.max(x1).max(x2).max(x3);
+    let top = y0.min(y1).min(y2).min(y3);
+    let bottom = y0.max(y1).max(y2).max(y3);
+    let bounds = Area { left, top, right: right.checked_add(1).ok_or(state("走査の矩形"))?, bottom: bottom.checked_add(1).ok_or(state("走査の矩形"))? };
+    for part in target.clip.intersect(bounds).areas() {
+        let part = *part;
+        paint(win, env, &target.pixels, part, |x, y, _old| {
+            let dx = i64::from(x).checked_sub(x0).ok_or(state("画素の位置"))?;
+            let dy = i64::from(y).checked_sub(y0).ok_or(state("画素の位置"))?;
+            let unum = dx.checked_mul(d).and_then(|xd| b.checked_mul(dy).and_then(|bd| xd.checked_sub(bd))).and_then(|v| v.checked_mul(scale)).ok_or(state("写像の分子"))?;
+            let vnum = a.checked_mul(dy).and_then(|ad| dx.checked_mul(c).and_then(|xc| ad.checked_sub(xc))).and_then(|v| v.checked_mul(scale)).ok_or(state("写像の分子"))?;
+            let su = floor_div(unum, det);
+            let sv = floor_div(vnum, det);
+            if su < 0 || su >= sw || sv < 0 || sv >= sh {
+                return Ok(_old);
+            }
+            let index = usize::try_from(sv).ok().and_then(|row| row.checked_mul(usize::try_from(sw).ok()?)).and_then(|base| base.checked_add(usize::try_from(su).ok()?));
+            let pixel = index.and_then(|index| pixels.get(index).copied()).unwrap_or(_old);
+            Ok(pixel)
+        })?;
+    }
+    Ok(Reply::Return(TRUE))
+}
+
 /// SRCCOPY。
 const SRCCOPY: u8 = 0xCC;
 
