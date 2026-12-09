@@ -46,3 +46,4 @@ CreateHatchBrush@8
 SetBkColor@8
 SetBkMode@8
 SetBrushOrgEx@16
+CreateDIBPatternBrushPt@8

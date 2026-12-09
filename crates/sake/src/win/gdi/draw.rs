@@ -159,6 +159,8 @@ enum Pattern {
     Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
+    /// ビットマップの模様 (8x8 の生の値・ブラシの原点)。
+    Dib { cells: [u32; 64], origin: [i32; 2] },
 }
 
 impl Pattern {
@@ -182,6 +184,13 @@ impl Pattern {
                     _ => x == y || x.wrapping_add(y) == 7,
                 };
                 if line { fore } else { back }
+            }
+            Pattern::Dib { cells, origin } => {
+                // 実機 (guest/gdipat.golden): 見た目の 8x8 の並びで、原点の分だけ引く。
+                let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
+                let y = y.wrapping_sub(origin[1].cast_unsigned()) % 8;
+                let index = usize::try_from(y).unwrap_or(0).wrapping_mul(8).wrapping_add(usize::try_from(x).unwrap_or(0));
+                cells.get(index).copied().unwrap_or(0)
             }
         }
     }
@@ -210,6 +219,14 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
             let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
+        }
+        Brush::Dib(..) if mono => Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ")),
+        Brush::Dib(pattern) => {
+            let mut cells = [0u32; 64];
+            for (cell, color) in cells.iter_mut().zip(pattern.iter()) {
+                *cell = color_of(*color)?;
+            }
+            Ok(Pattern::Dib { cells, origin: attributes.brush_origin })
         }
     }
 }

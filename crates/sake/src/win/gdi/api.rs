@@ -4,7 +4,7 @@
 use kome::Resource;
 
 use super::draw::{bit_blt, gdi_flush, get_pixel, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
-use super::surface::{Depth, Layout, Quad, Rgb};
+use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use super::{Bitmap, Brush, Dc, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
 use crate::win::error::WinError;
@@ -13,7 +13,7 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 18] = [
+pub static APIS: [Api; 19] = [
     api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
     api!("gdi32", "DeleteDC", delete_dc, 1),
     api!("gdi32", "CreateDIBSection", create_dib_section, 6),
@@ -21,6 +21,7 @@ pub static APIS: [Api; 18] = [
     api!("gdi32", "DeleteObject", delete_object, 1),
     api!("gdi32", "CreateSolidBrush", create_solid_brush, 1),
     api!("gdi32", "CreateHatchBrush", create_hatch_brush, 2),
+    api!("gdi32", "CreateDIBPatternBrushPt", create_dib_pattern_brush_pt, 2),
     api!("gdi32", "PatBlt", pat_blt, 6),
     api!("gdi32", "BitBlt", bit_blt, 9),
     api!("gdi32", "SetPixel", set_pixel, 4),
@@ -405,6 +406,81 @@ fn create_hatch_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [style, color]:
     }
     let color = Rgb::from_colorref(color).ok_or(unsupported(API, "PALETTEINDEX・PALETTERGB の色"))?;
     let handle = win.gdi.insert(Object::Brush(Brush::Hatch(color, style))).ok_or(End::Limit(Resource::Objects))?;
+    Ok(Reply::Return(handle.0))
+}
+
+/// ビットマップの模様の色 `index` (上から下の行順の行・列) を、詰めた DIB の画素から読む。
+///
+/// # 契約
+/// - 前: 画素は `layout` の並びで `bits` の先頭から置いてある
+/// - 拒む: 形式の読めない画素 (色表の外の番号) なら `None`
+/// - 後: 見た目の行 `index / 8`・列 `index % 8` の画素の色
+fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) -> Option<Rgb> {
+    let row = index / 8;
+    let column = index % 8;
+    let height = usize::try_from(layout.height()).ok()?;
+    let memory_row = if layout.top_down() { row } else { height.checked_sub(1)?.checked_sub(row)? };
+    let stride = usize::try_from(layout.stride()).ok()?;
+    let byte_len = usize::from(layout.depth().bits()).checked_add(7)? / 8;
+    let start = memory_row.checked_mul(stride)?.checked_add(column.checked_mul(byte_len)?)?;
+    let bytes = bits.get(start..start.checked_add(byte_len)?)?;
+    let mut raw: u32 = 0;
+    for (shift, byte) in bytes.iter().enumerate() {
+        let shift = u32::try_from(shift).ok()?.checked_mul(8)?;
+        raw |= u32::from(*byte).checked_shl(shift)?;
+    }
+    from_raw(raw, layout.depth(), palette)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DIB_PAL_COLORS、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、32 以外のビット数、BI_RGB 以外の圧縮、8x8 より小さいビットマップ、色表の外の番号の画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: NULL なら 0。他はビットマップの左上の 8x8 (見た目の行順) を写した模様のブラシを作りハンドルを返す。ブラシは写しなので元のビットマップを消しても残る (guest/gdipat.golden)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 見出しと画素を読むために借りる
+fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [packed, usage]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "CreateDIBPatternBrushPt";
+    if usage != DIB_RGB_COLORS {
+        return Err(unsupported(API, "DIB_PAL_COLORS"));
+    }
+    if packed == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let header = read_guest(win, env, packed, HEADER_LEN)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+    if header_word(&header, 0) != 40 {
+        return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
+    }
+    let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
+    if u16::from_le_bytes([planes_low, planes_high]) != 1 {
+        return Err(unsupported(API, "planes が 1 でない"));
+    }
+    let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(API, "8・16・24・32 以外のビット数"))?;
+    if header_word(&header, 16) != BI_RGB {
+        return Err(unsupported(API, "BI_RGB 以外の圧縮"));
+    }
+    let width = header_word(&header, 4).cast_signed();
+    let height = header_word(&header, 8).cast_signed();
+    let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
+    if layout.width() < 8 || layout.height() < 8 {
+        return Err(unsupported(API, "8x8 より小さいビットマップ"));
+    }
+    let (colors, table_len) = match depth {
+        Depth::Indexed8 => {
+            let used = header_word(&header, 32);
+            let count = if used == 0 { MAX_COLORS } else { used };
+            let table = packed.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+            let bytes = read_guest(win, env, table, host_len(count.saturating_mul(4)))?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+            (bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect::<Vec<Quad>>(), count)
+        }
+        Depth::Rgb555 | Depth::Rgb24 | Depth::Rgb32 => (Vec::new(), 0),
+    };
+    let bits_addr = packed.checked_add(40).and_then(|addr| addr.checked_add(table_len.saturating_mul(4))).ok_or(unsupported(API, "読めない画素"))?;
+    let bits = read_guest(win, env, bits_addr, host_len(layout.bytes()))?.ok_or(unsupported(API, "読めない画素"))?;
+    let mut pattern = [Rgb { red: 0, green: 0, blue: 0 }; 64];
+    for (index, cell) in pattern.iter_mut().enumerate() {
+        *cell = pattern_color(&bits, layout, &colors, index).ok_or(unsupported(API, "色表の外の番号の画素"))?;
+    }
+    let handle = win.gdi.insert(Object::Brush(Brush::Dib(pattern))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 

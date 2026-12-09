@@ -878,6 +878,25 @@ verified = ["gdihatch.golden: hatch, style6, stylem1, logbrush"]
 
 [[api]]
 module = "gdi32"
+name = "CreateDIBPatternBrushPt"
+args = 2
+contract = "ビットマップの左上の 8x8 (見た目の行順) を写した模様のブラシを作る。ブラシは写しなので元のビットマップを消しても残る。NULL なら 0。塗るときは見た目の 8x8 の並びで、ブラシの原点の分だけずれる。色は描く先の形式へ変える。"
+unsupported = [
+    "DIB_PAL_COLORS",
+    "読めない BITMAPINFO",
+    "BITMAPINFOHEADER 以外の見出し",
+    "planes が 1 でない",
+    "8・16・24・32 以外のビット数",
+    "BI_RGB 以外の圧縮",
+    "8x8 より小さいビットマップ",
+    "色表の外の番号の画素",
+    "読めない画素",
+    "幅が正でないか高さが 0 か大きすぎる DIB",
+]
+verified = ["gdipat.golden: brush, brush.nullbits, null"]
+
+[[api]]
+module = "gdi32"
 name = "GetStockObject"
 args = 1
 contract = "番号 0 から 21 (9 を除く) の標準のオブジェクトのハンドルを返す: ブラシ 0-5 と DC_BRUSH 18 (白)、ペン 6-8 と DC_PEN 19 (黒)、フォント 10-14・16・17、DEFAULT_PALETTE 15、既定の色空間 20、DEFAULT_BITMAP 21。中身は guest/stock.golden から build.rs が作る (フォントは 1252 の画面の値)。DC_BRUSH と DC_PEN は DC の色を使うブラシとペンで、SetDCBrushColor・SetDCPenColor を扱わないので既定の白と黒。番号 -1・9・0x7FFFFFFF は NULL。最後のエラーは変えない。"
@@ -900,6 +919,7 @@ unsupported = [
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
     "白黒のビットマップへの網かけのブラシ",
+    "白黒のビットマップへのビットマップのブラシ",
     "PALETTEINDEX・PALETTERGB の背景の色",
     "白黒のビットマップへの灰色でないブラシ",
     "白黒のビットマップへの測っていない灰色のブラシ",
@@ -922,6 +942,7 @@ unsupported = [
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
     "白黒のビットマップへの網かけのブラシ",
+    "白黒のビットマップへのビットマップのブラシ",
     "PALETTEINDEX・PALETTERGB の背景の色",
     "白黒のビットマップへの灰色でないブラシ",
     "白黒のビットマップへの測っていない灰色のブラシ",
@@ -1053,6 +1074,7 @@ unsupported = [
     "左と右か上と下が逆の矩形",
     "中空のブラシで塗る ROP",
     "白黒のビットマップへの網かけのブラシ",
+    "白黒のビットマップへのビットマップのブラシ",
     "PALETTEINDEX・PALETTERGB の背景の色",
     "色表が空の DIB",
 ]
@@ -1431,7 +1453,7 @@ unsupported = [
     "DDBLTFX でない大きさ",
     "面の画素に収まらない塗りの色",
 ]
-verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: 全部"]
+verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: x, y, xy"]
 
 [[api]]
 module = "ddraw"

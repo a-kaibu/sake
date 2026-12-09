@@ -533,6 +533,16 @@ impl Layout {
         self.stride
     }
 
+    /// 上から下の行順なら真 (負の高さの DIB)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 上から下の行順なら真 @test(sake::gdipat gdipat::the_gdipat_scenario_matches_windows)
+    #[must_use]
+    pub const fn top_down(self) -> bool {
+        self.top_down
+    }
+
     /// 全体のバイト数。
     ///
     /// # 契約

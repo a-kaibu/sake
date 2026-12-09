@@ -249,6 +249,7 @@ fn brush_object(win: &Windows, env: &mut Env<'_>, brush: Brush, size: u32, out: 
         Brush::Solid(color) => [0, color.colorref(), 0],
         Brush::Hollow => [1, 0, 0],
         Brush::Hatch(color, style) => [2, color.colorref(), style],
+        Brush::Dib(_) => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();
     if !write_guest(win, env, out, &bytes)? {
