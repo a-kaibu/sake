@@ -924,6 +924,33 @@ fn pen_color(win: &Windows, api: &'static str, pixels: &Pixels, dc: &Dc) -> Resu
     to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))
 }
 
+/// ペンの混ぜ方 (ROP2): ペンと転送先のビットごとの組合せ。実機で測った規則 (guest/gdiline.golden の x 行)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 混ぜた値 (1 BLACK から 16 WHITE の 2 項の真理値表)
+const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
+    match mode {
+        1 => 0,
+        2 => !(pen | dst),
+        3 => !pen & dst,
+        4 => !pen,
+        5 => pen & !dst,
+        6 => !dst,
+        7 => pen ^ dst,
+        8 => !(pen & dst),
+        9 => pen & dst,
+        10 => !(pen ^ dst),
+        11 => dst,
+        12 => !pen | dst,
+        14 => pen | !dst,
+        15 => pen | dst,
+        16 => 0xFFFF_FFFF,
+        _ => pen,
+    }
+}
+
 /// 線の画素を 1 つずつ `paint` で書く。終点は含まない (実機で測った規則)。
 ///
 /// # 契約
@@ -933,6 +960,7 @@ fn pen_color(win: &Windows, api: &'static str, pixels: &Pixels, dc: &Dc) -> Resu
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
 fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
+    let mode = target.dc.attributes.rop2;
     let dx = x1.checked_sub(x0).ok_or(state("線の長さ"))?;
     let dy = y1.checked_sub(y0).ok_or(state("線の長さ"))?;
     let adx = dx.unsigned_abs();
@@ -958,7 +986,7 @@ fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i
     for (x, y) in spots {
         let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("線の画素"))?, bottom: y.checked_add(1).ok_or(state("線の画素"))? };
         for part in target.clip.intersect(area).areas() {
-            paint(win, env, &target.pixels, *part, |_, _, _| Ok(color))?;
+            paint(win, env, &target.pixels, *part, |_, _, old| Ok(rop2(mode, color, old)))?;
         }
     }
     Ok(())
@@ -1142,8 +1170,9 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
     for (y, xs) in &rows {
         for x in xs {
             let area = Area { left: *x, top: *y, right: x.checked_add(1).ok_or(state("楕円の画素"))?, bottom: y.checked_add(1).ok_or(state("楕円の画素"))? };
+            let mode = target.dc.attributes.rop2;
             for part in target.clip.intersect(area).areas() {
-                paint(win, env, &target.pixels, *part, |_, _, _| Ok(color))?;
+                paint(win, env, &target.pixels, *part, |_, _, old| Ok(rop2(mode, color, old)))?;
             }
         }
     }

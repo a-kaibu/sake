@@ -62,3 +62,4 @@ GdiTransparentBlt@44
     Ellipse@20
     Polygon@12
     SetPolyFillMode@8
+    SetROP2@8

@@ -10,6 +10,7 @@ IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, void *old);
 IMPORT BOOL WINAPI Rectangle(HDC dc, int left, int top, int right, int bottom);
 IMPORT BOOL WINAPI GetCurrentPositionEx(HDC dc, void *pos);
 IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, DWORD color);
+IMPORT int WINAPI SetROP2(HDC dc, int mode);
 
 static BITMAPINFO256 info;
 
@@ -128,6 +129,26 @@ void entry(void) {
                 put("\r\n");
             }
         }
+    }
+    /* ROP2: 転送先を決まった値にして、線の画素がどう混ざるか。1 BLACK, 6 NOT, 7 XORPEN, 9 MASKPEN, 13 COPYPEN, 15 MERGEPEN */
+    for (i = 0; i < 16 * 16; i++) {
+        dp[i] = 0x00F0A5C3u;
+    }
+    {
+        int modes[6];
+        int mi;
+        modes[0] = 1; modes[1] = 6; modes[2] = 7; modes[3] = 9; modes[4] = 13; modes[5] = 15;
+        for (mi = 0; mi < 6; mi++) {
+            SetROP2(dstdc, modes[mi]);
+            MoveToEx(dstdc, 2, mi, NULL);
+            LineTo(dstdc, 5, mi);
+            put("x");
+            put_hex((DWORD)modes[mi]);
+            put(" ");
+            put_hex(dp[(15 - mi) * 16 + 2]);
+            put("\r\n");
+        }
+        SetROP2(dstdc, 13);
     }
     /* 検査 */
     ret = (DWORD)LineTo(NULL, 1, 1);
