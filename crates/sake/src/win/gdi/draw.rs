@@ -1026,6 +1026,130 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     Ok(Reply::Return(TRUE))
 }
 
+/// 楕円の輪郭の画素を並べる。整数の中心と半径で中点の楕円の技法 (実機で測った規則と一致)。
+///
+/// # 契約
+/// - 前: `rx`・`ry` は 0 以上
+/// - 拒む: なし (オーバーフローは空にする)
+/// - 後: 輪郭の画素の並び (行ごとにまとめたもの)
+fn ellipse_outline(cx: i64, cy: i64, rx: i64, ry: i64) -> Vec<(i64, i64)> {
+    let mut pixels = Vec::new();
+    if rx == 0 || ry == 0 {
+        return pixels;
+    }
+    let rx2 = rx.saturating_mul(rx);
+    let ry2 = ry.saturating_mul(ry);
+    // 領域 1。決定変数は 4 倍にして整数だけで (0.25・0.5 の項を避ける)。
+    let mut x: i64 = 0;
+    let mut y: i64 = ry;
+    let mut px: i64 = 0;
+    let mut py: i64 = rx2.saturating_mul(2).saturating_mul(ry);
+    let mut d1 = ry2.saturating_mul(4).saturating_sub(rx2.saturating_mul(4).saturating_mul(ry)).saturating_add(rx2);
+    while px < py {
+        pixels.push((x, y));
+        x = x.saturating_add(1);
+        px = px.saturating_add(ry2.saturating_mul(2));
+        if d1 < 0 {
+            d1 = d1.saturating_add(ry2.saturating_mul(4)).saturating_add(px.saturating_mul(4));
+        } else {
+            y = y.saturating_sub(1);
+            py = py.saturating_sub(rx2.saturating_mul(2));
+            d1 = d1.saturating_add(ry2.saturating_mul(4)).saturating_add(px.saturating_mul(4)).saturating_sub(py.saturating_mul(4));
+        }
+    }
+    // 領域 2。
+    let x2p1 = x.saturating_mul(2).saturating_add(1);
+    let ym1 = y.saturating_sub(1);
+    let mut d2 = ry2.saturating_mul(x2p1.saturating_mul(x2p1)).saturating_add(rx2.saturating_mul(4).saturating_mul(ym1.saturating_mul(ym1))).saturating_sub(rx2.saturating_mul(4).saturating_mul(ry2));
+    while y >= 0 {
+        pixels.push((x, y));
+        y = y.saturating_sub(1);
+        py = py.saturating_sub(rx2.saturating_mul(2));
+        if d2 > 0 {
+            d2 = d2.saturating_add(rx2.saturating_mul(4)).saturating_sub(py.saturating_mul(4));
+        } else {
+            x = x.saturating_add(1);
+            px = px.saturating_add(ry2.saturating_mul(2));
+            d2 = d2.saturating_add(rx2.saturating_mul(4)).saturating_sub(py.saturating_mul(4)).saturating_add(px.saturating_mul(4));
+        }
+    }
+    // 象限に広げる。
+    let mut out = Vec::new();
+    for (ox, oy) in pixels {
+        for (x, y) in [(ox, oy), (ox.saturating_neg(), oy), (ox, oy.saturating_neg()), (ox.saturating_neg(), oy.saturating_neg())] {
+            let px_ = cx.checked_add(x);
+            let py_ = cy.checked_add(y);
+            if let (Some(px_), Some(py_)) = (px_, py_) {
+                out.push((px_, py_));
+            }
+        }
+    }
+    out
+}
+
+/// GDI の Ellipse: 楕円の中をブラシで塗り、枠をペンで引く。
+///
+/// 実機で測った規則 (guest/gdicurve.golden):
+/// - 中心と半径は整数: 中心は (left+right)/2 の切り捨て側 (left+(right−left)÷2)、半径は (right−left)÷2。
+/// - 枠は中点の楕円の技法の画素。中は行ごとに枠の両端の間。右と下は半径に入るだけ。
+/// - DC が NULL なら FALSE。幅か高さが 0 でも TRUE。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で中を塗り枠を引いて TRUE。DC が NULL なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "Ellipse";
+    let [dc, left, top, right, bottom] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let target = target(win, API, dc)?;
+    let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
+    let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
+    let width = r.checked_sub(l).ok_or(state("楕円の大きさ"))?;
+    let height = b.checked_sub(t).ok_or(state("楕円の大きさ"))?;
+    if width <= 0 || height <= 0 {
+        return Ok(Reply::Return(TRUE));
+    }
+    let rx = width.checked_div(2).ok_or(state("楕円の半径"))?;
+    let ry = height.checked_div(2).ok_or(state("楕円の半径"))?;
+    let cx = l.checked_add(rx).ok_or(state("楕円の中心"))?;
+    let cy = t.checked_add(ry).ok_or(state("楕円の中心"))?;
+    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let brush = selected_brush(win, &target.dc)?;
+    let pixels = ellipse_outline(cx, cy, rx, ry);
+    // 行ごとに集める。
+    let mut rows: std::collections::BTreeMap<i64, Vec<i64>> = std::collections::BTreeMap::new();
+    for (x, y) in pixels {
+        rows.entry(y).or_default().push(x);
+    }
+    // 先に中をブラシで (Hollow なら塗らない)。
+    if !matches!(brush, Brush::Hollow) {
+        let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+        for (y, xs) in &rows {
+            let (Some(lo), Some(hi)) = (xs.iter().min(), xs.iter().max()) else { continue };
+            let area = Area { left: *lo, top: *y, right: hi.checked_add(1).ok_or(state("楕円の行"))?, bottom: y.checked_add(1).ok_or(state("楕円の行"))? };
+            for part in target.clip.intersect(area).areas() {
+                let part = *part;
+                paint(win, env, &target.pixels, part, |px, py, _| Ok(pat.at(px, py)))?;
+            }
+        }
+    }
+    // 枠をペンで。
+    for (y, xs) in &rows {
+        for x in xs {
+            let area = Area { left: *x, top: *y, right: x.checked_add(1).ok_or(state("楕円の画素"))?, bottom: y.checked_add(1).ok_or(state("楕円の画素"))? };
+            for part in target.clip.intersect(area).areas() {
+                paint(win, env, &target.pixels, *part, |_, _, _| Ok(color))?;
+            }
+        }
+    }
+    Ok(Reply::Return(TRUE))
+}
+
 /// SRCCOPY。
 const SRCCOPY: u8 = 0xCC;
 

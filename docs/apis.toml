@@ -979,6 +979,14 @@ verified = ["gdimask.golden: basic, swapped, offset"]
 
 [[api]]
 module = "gdi32"
+name = "Ellipse"
+args = 5
+contract = "楕円の中をブラシで塗り枠をペンで引く。中心と半径は整数 (left+(right−left)÷2、(right−left)÷2)。枠は中点の楕円の技法の画素で、中は行ごとに枠の両端の間。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
+unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero"]
+
+[[api]]
+module = "gdi32"
 name = "LineTo"
 args = 3
 contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進めて従う方向は真ん中に丸める ((2×歩み×差+主)÷(2×主))。DC が NULL なら FALSE。"

@@ -438,6 +438,7 @@ sake::gdi gdi::rop3_matches_the_named_operations
 sake::gdi gdi::the_gdi_scenario_matches_windows
 sake::gdi gdi::the_nearest_color_is_nearest
 sake::gdiblend gdiblend::the_gdiblend_scenario_matches_windows
+sake::gdicurve gdicurve::the_gdicurve_scenario_matches_windows
 sake::gdigrad gdigrad::the_gdigrad_scenario_matches_windows
 sake::gdihatch gdihatch::the_gdihatch_scenario_matches_windows
 sake::gdiline gdiline::the_gdiline_scenario_matches_windows
