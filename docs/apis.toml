@@ -979,6 +979,28 @@ verified = ["gdimask.golden: basic, swapped, offset"]
 
 [[api]]
 module = "gdi32"
+name = "StretchBlt"
+args = 11
+contract = "大きさの違う矩形を伸縮して写す。拡大は転送先の画素の真ん中にいちばん近い転送元の画素 ((2×先+1)×元÷(2×先の数) の切り捨て)。縮小はモードで変わる: BLACKONWHITE (作ったとき) は画素の積 (AND)、WHITEONBLACK は和 (OR)、COLORONCOLOR は真ん中にいちばん近い画素、HALFTONE は端を合わせる写像 (先×(元−1)÷(先の数−1))。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
+unsupported = [
+    "転送元のビットマップの外を含む転送",
+    "4 より大きい伸縮の形",
+    "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)",
+    "DC でないハンドル",
+    "負の幅か高さ",
+]
+verified = ["gdistr.golden: grow14, grow35, shrink42, null.dc, zero.width, neg.width"]
+
+[[api]]
+module = "gdi32"
+name = "SetStretchBltMode"
+args = 2
+contract = "伸縮の形を確かめずに替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0。作ったときは BLACKONWHITE = 1。"
+unsupported = ["DC でないハンドル"]
+verified = ["gdistr.golden: shrink42"]
+
+[[api]]
+module = "gdi32"
 name = "GdiGradientFill"
 args = 6
 contract = "矩形のグラデーション。矩形は頂点の番号の組で頂点の座標が矩形を決め、16 ビットの道は切り捨てで補間し (c0 + (c1-c0)×位置÷幅の床) 8 ビットはその上位のバイト。矩形は左上を含み右下を含まない。DC が NULL・要素か頂点が NULL・番号が頂点の数を超えるなら FALSE (ちょうどの数は通る)。"

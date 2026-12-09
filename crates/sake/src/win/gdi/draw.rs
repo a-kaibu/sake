@@ -463,15 +463,30 @@ fn blit_input(win: &Windows, api: &'static str, args: [u32; 8], use_pattern: boo
 pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
     const API: &str = "BitBlt";
     let [dc, x, y, width, height, source_dc, source_x, source_y, rop] = args;
-    let code = rop_code(rop);
-    let input = blit_input(win, API, [dc, x, y, width, height, source_dc, source_x, source_y], uses_pattern(code))?;
-    if !uses_source(code) {
-        let brush = selected_brush(win, &input.target.dc)?;
-        fill(win, env, API, &input.target, input.area, brush, code)?;
+    let Some((code, input)) = blit_entry(win, env, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
         return Ok(Reply::Return(TRUE));
-    }
+    };
     blit(win, env, API, &input.target, input.area, (&input.source.pixels, input.shift), (code, &input.pat))?;
     Ok(Reply::Return(TRUE))
+}
+
+/// BitBlt 系の入り口: ROP の番号を読み、入力を用意し、転送元を使わない番号なら塗りつぶす。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `blit_input`・`fill` の拒むもの
+/// - 後: 転送元を使う番号なら番号と入力。使わない番号なら塗りつぶして `None` (呼び出し側は TRUE で返る)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn blit_entry(win: &mut Windows, env: &mut Env<'_>, api: &'static str, rop: u32, args: [u32; 8]) -> Result<Option<(u8, BlitInput)>, End> {
+    let code = rop_code(rop);
+    let input = blit_input(win, api, args, uses_pattern(code))?;
+    if !uses_source(code) {
+        let brush = selected_brush(win, &input.target.dc)?;
+        fill(win, env, api, &input.target, input.area, brush, code)?;
+        return Ok(None);
+    }
+    Ok(Some((code, input)))
 }
 
 /// 転送の矩形の並びごとに、転送元の画素を全て読んだ並び (書くのは呼び出し側)。
@@ -775,6 +790,115 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [
                 Ok(r << 16 | g << 8 | b | a << 24)
             })?;
         }
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// GDI の StretchBlt: 大きさの違う矩形を伸縮して写す。
+///
+/// 実機で測った規則 (guest/gdistr.golden):
+/// - 拡大は転送先の画素の真ん中にいちばん近い転送元の画素 ((2×先+1)×元÷(2×先の数) の切り捨て — 3→5 は 0,0,1,2,2)。
+/// - 縮小はモードで変わる: BLACKONWHITE (作ったとき) は画素の積 (AND)、WHITEONBLACK は和 (OR)、COLORONCOLOR は真ん中にいちばん近い画素を選ぶ。
+/// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、転送元のビットマップの外を含む転送、4 より大きい伸縮の形、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
+/// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
+/// - 順序: 転送元の矩形を全部読んでから転送先を書く
+pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 11]) -> Result<Reply, End> {
+    const API: &str = "StretchBlt";
+    let [dc, x, y, width, height, source_dc, source_x, source_y, swidth, sheight, rop] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    // 幅か高さが 0 か負なら何もせず TRUE (実機で測った — guest/gdistr.golden の zero.width・neg.width)。
+    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
+        return Ok(Reply::Return(TRUE));
+    }
+    let Some((code, input)) = blit_entry(win, env, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
+        return Ok(Reply::Return(TRUE));
+    };
+    // 転送元の矩形を全部読む。形式の変換は転送先の形式で。
+    let mode = input.target.dc.attributes.stretch;
+    if mode > 4 {
+        return Err(unsupported(API, "4 より大きい伸縮の形"));
+    }
+    let (sx, sy) = input.source.dc.device(source_x.cast_signed(), source_y.cast_signed());
+    let srect = Area { left: sx, top: sy, right: sx.checked_add(i64::from(swidth.cast_signed())).ok_or(state("転送元の矩形"))?, bottom: sy.checked_add(i64::from(sheight.cast_signed())).ok_or(state("転送元の矩形"))? };
+    if swidth != 0 && sheight != 0 && width != 0 && height != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
+        return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
+    }
+    let pixels = if width != 0 && height != 0 && swidth != 0 && sheight != 0 { source_pixels(win, env, API, &input.source.pixels, srect, &input.target.pixels)? } else { Vec::new() };
+    // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
+    let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
+    let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
+    for part in input.target.clip.intersect(input.area).areas() {
+        let part = *part;
+        paint(win, env, &input.target.pixels, part, |px, py, old| {
+            let col = i64::from(px).checked_sub(input.area.left).ok_or(state("画素の位置"))?;
+            let row = i64::from(py).checked_sub(input.area.top).ok_or(state("画素の位置"))?;
+            // 1 つの方向の写像: 縮むときは畳む範囲 [lo, hi)、他は真ん中にいちばん近い 1 つ。
+            let span = |at: i64, src: i64, dst: i64| -> Result<(i64, i64), End> {
+                if dst >= src {
+                    let index = at.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(src)).and_then(|v| v.checked_div(dst.checked_mul(2)?)).ok_or(state("写像"))?;
+                    return Ok((index, index.checked_add(1).ok_or(state("写像"))?));
+                }
+                let lo = at.checked_mul(src).and_then(|v| v.checked_div(dst)).ok_or(state("写像"))?;
+                let hi = at.checked_add(1).and_then(|v| v.checked_mul(src)).and_then(|v| v.checked_div(dst)).ok_or(state("写像"))?;
+                Ok((lo, hi.max(lo.checked_add(1).ok_or(state("写像"))?)))
+            };
+            let (xlo, xhi) = span(col, sw, dw)?;
+            let (ylo, yhi) = span(row, sh, dh)?;
+            // 畳む: COLORONCOLOR (3) か HALFTONE (4) は真ん中の 1 つ、BLACKONWHITE (1) は AND、WHITEONBLACK (2) は OR。
+            let center = mode != 1 && mode != 2;
+            let mut acc: Option<u32> = None;
+            let mut yy = ylo;
+            while yy < yhi {
+                let mut xx = xlo;
+                while xx < xhi {
+                    let (cx, cy) = if mode == 4 {
+                        // HALFTONE は端を合わせる写像 (先×(元−1)÷(先の数−1) — 4→2 は 0,3) を実機で測った。
+                        let halftone = |at: i64, src: i64, dst: i64| -> Result<i64, End> {
+                            if dst <= 1 {
+                                return Ok(0);
+                            }
+                            let numerator = src.checked_sub(1).ok_or(state("写像"))?;
+                            let denominator = dst.checked_sub(1).ok_or(state("写像"))?;
+                            at.checked_mul(numerator).and_then(|v| v.checked_div(denominator)).ok_or(state("写像"))
+                        };
+                        (halftone(col, sw, dw)?, halftone(row, sh, dh)?)
+                    } else if center {
+                        // COLORONCOLOR は縮みでも真ん中にいちばん近い 1 つ ((2×先+1)×元÷(2×先の数) — 4→2 は 1,3)。
+                        let cx = col.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(sw)).and_then(|v| v.checked_div(dw.checked_mul(2)?)).ok_or(state("写像"))?;
+                        let cy = row.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(sh)).and_then(|v| v.checked_div(dh.checked_mul(2)?)).ok_or(state("写像"))?;
+                        (cx, cy)
+                    } else {
+                        (xx, yy)
+                    };
+                    let index = usize::try_from(cy).ok().and_then(|r| r.checked_mul(usize::try_from(sw).ok()?)).and_then(|base| base.checked_add(usize::try_from(cx).ok()?)).ok_or(state("転送元の画素"))?;
+                    let pixel = pixels.get(index).copied().unwrap_or(0);
+                    acc = Some(match (acc, mode) {
+                        (None, _) => pixel,
+                        (Some(a), 1) => a & pixel,
+                        (Some(a), 2) => a | pixel,
+                        (Some(a), _) => { let _ = a; pixel },
+                    });
+                    if center {
+                        break;
+                    }
+                    xx = xx.checked_add(1).ok_or(state("画素の位置"))?;
+                }
+                yy = yy.checked_add(1).ok_or(state("画素の位置"))?;
+                if center {
+                    break;
+                }
+            }
+            let src = acc.unwrap_or(0);
+            Ok(rop3(code, input.pat.at(px, py), src, old))
+        })?;
     }
     Ok(Reply::Return(TRUE))
 }

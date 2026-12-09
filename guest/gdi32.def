@@ -55,3 +55,5 @@ GdiTransparentBlt@44
     GetBitmapBits@12
     PlgBlt@40
     GdiGradientFill@24
+    StretchBlt@44
+    SetStretchBltMode@8
