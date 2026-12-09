@@ -903,6 +903,129 @@ pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
     Ok(Reply::Return(TRUE))
 }
 
+/// ペンの色を転送先の形式にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 色表が空の 8 ビット以下の DIB なら `End`
+/// - 後: ペンの COLORREF の転送先の画素の値
+fn pen_color(win: &Windows, api: &'static str, pixels: &Pixels, dc: &Dc) -> Result<u32, End> {
+    let Some(pen) = win.gdi.pen(dc.pen) else {
+        return Ok(0);
+    };
+    if pen.style != 0 {
+        return Err(unsupported(api, "実線でないペン"));
+    }
+    if pen.width > 1 {
+        return Err(unsupported(api, "太いペン"));
+    }
+    let byte = |shift: u32| u8::try_from(pen.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
+    let color = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
+    to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))
+}
+
+/// 線の画素を 1 つずつ `paint` で書く。終点は含まない (実機で測った規則)。
+///
+/// # 契約
+/// - 前: `target` は用意済み
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: (x0,y0) から (x1,y1) へ、終点を含まずに進めた画素を色で書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
+    let dx = x1.checked_sub(x0).ok_or(state("線の長さ"))?;
+    let dy = y1.checked_sub(y0).ok_or(state("線の長さ"))?;
+    let adx = dx.unsigned_abs();
+    let ady = dy.unsigned_abs();
+    let (major, minor) = if adx >= ady { (adx, ady) } else { (ady, adx) };
+    let steps = i64::try_from(major).map_err(|_| state("線の長さ"))?;
+    if steps == 0 {
+        return Ok(());
+    }
+    let sx: i64 = if dx < 0 { -1 } else { 1 };
+    let sy: i64 = if dy < 0 { -1 } else { 1 };
+    // 主な方向に 1 ずつ進め、従う方向は真ん中に丸める ((2×歩み×差 + 主) ÷ (2×主) — 実機で測った規則)。
+    let mut spots = Vec::new();
+    for i in 0..steps {
+        let along = minor.checked_mul(2).and_then(|v| v.checked_mul(u64::try_from(i).ok()?)).and_then(|v| v.checked_add(major)).and_then(|v| v.checked_div(major.checked_mul(2)?)).and_then(|v| i64::try_from(v).ok()).ok_or(state("線の画素"))?;
+        let (x, y) = if adx >= ady {
+            (x0.checked_add(sx.checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?, y0.checked_add(sy.checked_mul(along).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?)
+        } else {
+            (x0.checked_add(sx.checked_mul(along).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?, y0.checked_add(sy.checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?)
+        };
+        spots.push((x, y));
+    }
+    for (x, y) in spots {
+        let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("線の画素"))?, bottom: y.checked_add(1).ok_or(state("線の画素"))? };
+        for part in target.clip.intersect(area).areas() {
+            paint(win, env, &target.pixels, *part, |_, _, _| Ok(color))?;
+        }
+    }
+    Ok(())
+}
+
+/// GDI の LineTo: 現在の位置から線を引いて位置を終点にする。
+///
+/// 実機で測った規則 (guest/gdiline.golden):
+/// - 終点の画素は含まない。水平・垂直・斜めとも。位置は終点に移る。
+/// - 浅い線は主な方向に 1 ずつ進めて、従う方向は真ん中に丸める ((2×歩み×差+主)÷(2×主))。
+/// - DC が NULL なら FALSE。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で線を引き位置を終点にして TRUE。DC が NULL なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "LineTo";
+    let [dc, x, y] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let target = target(win, API, dc)?;
+    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
+    let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
+    draw_line(win, env, &target, (x0, y0), (x1, y1), color)?;
+    // 位置を終点に (装置の座標ではなく論理のまま)。
+    if let Some(current) = win.gdi.dc_mut(Hgdi(dc)) {
+        current.attributes.position = [x.cast_signed(), y.cast_signed()];
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// GDI の Rectangle: 枠をペンで、中をブラシで塗る。右と下は含まない。
+///
+/// 実機で測った規則 (guest/gdiline.golden): [left,right)×[top,bottom) の画素が塗られる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 枠をペンの色・中をブラシで塗って TRUE。DC が NULL なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "Rectangle";
+    let [dc, left, top, right, bottom] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let target = target(win, API, dc)?;
+    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
+    let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
+    // 中をブラシで: [l+1, r-1) × [t+1, b-1)。枠はペンで 4 辺 (右と下の端は含まない)。
+    let brush = selected_brush(win, &target.dc)?;
+    let area = Area { left: l, top: t, right: r, bottom: b };
+    // 先にブラシで全体を塗り、枠をペンで上書きする。
+    fill(win, env, API, &target, area, brush, PATCOPY)?;
+    for (x0, y0, x1, y1) in [(l, t, r, t), (l, b.checked_sub(1).ok_or(state("矩形"))?, r, b.checked_sub(1).ok_or(state("矩形"))?), (l, t, l, b), (r.checked_sub(1).ok_or(state("矩形"))?, t, r.checked_sub(1).ok_or(state("矩形"))?, b)] {
+        draw_line(win, env, &target, (x0, y0), (x1, y1), color)?;
+    }
+    Ok(Reply::Return(TRUE))
+}
+
 /// SRCCOPY。
 const SRCCOPY: u8 = 0xCC;
 

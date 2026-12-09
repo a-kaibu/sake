@@ -57,3 +57,5 @@ GdiTransparentBlt@44
     GdiGradientFill@24
     StretchBlt@44
     SetStretchBltMode@8
+    LineTo@12
+    Rectangle@20

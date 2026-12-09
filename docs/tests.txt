@@ -440,6 +440,7 @@ sake::gdi gdi::the_nearest_color_is_nearest
 sake::gdiblend gdiblend::the_gdiblend_scenario_matches_windows
 sake::gdigrad gdigrad::the_gdigrad_scenario_matches_windows
 sake::gdihatch gdihatch::the_gdihatch_scenario_matches_windows
+sake::gdiline gdiline::the_gdiline_scenario_matches_windows
 sake::gdimask gdimask::the_gdimask_scenario_matches_windows
 sake::gdipat gdipat::the_gdipat_scenario_matches_windows
 sake::gdiplg gdiplg::the_gdiplg_scenario_matches_windows

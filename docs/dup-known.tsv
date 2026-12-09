@@ -3,3 +3,4 @@ fragment	crates/sake/src/win/ddraw/api.rs#wanted crates/sake/src/win/ddraw/api.r
 fragment	crates/sake/src/win/ddraw/api.rs#create_chain crates/sake/src/win/ddraw/api.rs#create_surface	連鎖の面と通常の面は作り方が違うが登録の末尾 (本体の子に数え番地を書く) は同じ手順で、意図した写し。共通にすると連鎖でない経路に連鎖の場合分けが混ざる
 fragment	crates/sake/src/win/gdi/api.rs#create_dib_pattern_brush_pt crates/sake/src/win/gdi/api.rs#create_dib_section	DIB の見出しの検査は同じ規則だが、片方はビットマップを作り、片方は見出しの後ろに続く画素を読んでブラシを作る。使う値 (色表の扱い・大きさの検査) が違うので、共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#bit_blt crates/sake/src/win/gdi/draw.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
+fragment	crates/sake/src/win/gdi/draw.rs#line_to crates/sake/src/win/gdi/draw.rs#rectangle	入り口 (NULL の検査と DC とペンの色の用意) は描くものが違う API で並行するだけで、写す中身 (線と矩形) は別。小さい断片なので共通にすると読めない。意図した写し

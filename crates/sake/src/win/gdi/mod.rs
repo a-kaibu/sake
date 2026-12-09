@@ -566,6 +566,19 @@ impl Gdi {
         }
     }
 
+    /// ハンドルのペン。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::gdiline gdiline::the_gdiline_scenario_matches_windows)
+    pub fn pen(&self, handle: Hgdi) -> Option<Pen> {
+        match self.objects.get(&handle) {
+            Some(Object::Pen(pen, _)) => Some(*pen),
+            _ => None,
+        }
+    }
+
     /// ビットマップ。
     ///
     /// # 契約
