@@ -163,6 +163,8 @@ pub struct Attributes {
     pub position: [i32; 2],
     /// 伸縮の形 (SetStretchBltMode の値そのまま。作ったときは BLACKONWHITE = 1)。
     pub stretch: u32,
+    /// 多角形の塗りの形 (SetPolyFillMode の値そのまま。作ったときは ALTERNATE = 1)。
+    pub polyfill: u32,
 }
 
 /// OPAQUE。
@@ -170,7 +172,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1 };
+    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1 };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。

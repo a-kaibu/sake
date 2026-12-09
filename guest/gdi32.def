@@ -60,3 +60,5 @@ GdiTransparentBlt@44
     LineTo@12
     Rectangle@20
     Ellipse@20
+    Polygon@12
+    SetPolyFillMode@8

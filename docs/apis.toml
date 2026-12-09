@@ -987,6 +987,22 @@ verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero"]
 
 [[api]]
 module = "gdi32"
+name = "Polygon"
+args = 3
+contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
+unsupported = ["読めない点", "実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero"]
+
+[[api]]
+module = "gdi32"
+name = "SetPolyFillMode"
+args = 2
+contract = "多角形の塗りの形を確かめずに替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0。作ったときは ALTERNATE = 1。"
+unsupported = ["DC でないハンドル"]
+verified = ["gdipoly.golden: wind"]
+
+[[api]]
+module = "gdi32"
 name = "LineTo"
 args = 3
 contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進めて従う方向は真ん中に丸める ((2×歩み×差+主)÷(2×主))。DC が NULL なら FALSE。"

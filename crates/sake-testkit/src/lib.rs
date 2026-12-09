@@ -111,6 +111,8 @@ pub const GDISTR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdistr.exe")
 pub const GDILINE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiline.exe"));
 /// GDI の Ellipse のゲスト (`guest/gdicurve.c`)。
 pub const GDICURVE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdicurve.exe"));
+/// GDI の Polygon のゲスト (`guest/gdipoly.c`)。
+pub const GDIPOLY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdipoly.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
 pub const DDPAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddpal.exe"));
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。
@@ -152,6 +154,8 @@ pub const GDISTR_GOLDEN: &[u8] = include_bytes!("../../../guest/gdistr.golden");
 pub const GDILINE_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiline.golden");
 /// Windows の実機で測った gdicurve の出力。
 pub const GDICURVE_GOLDEN: &[u8] = include_bytes!("../../../guest/gdicurve.golden");
+/// Windows の実機で測った gdipoly の出力。
+pub const GDIPOLY_GOLDEN: &[u8] = include_bytes!("../../../guest/gdipoly.golden");
 /// DirectDraw の面の GetDC の縦断シナリオのゲストの終了コード。
 pub const DDDC_EXIT: u32 = 42;
 /// DirectDraw の Lock の矩形の意味論のゲストの終了コード。
@@ -184,6 +188,8 @@ pub const GDISTR_EXIT: u32 = 42;
 pub const GDILINE_EXIT: u32 = 42;
 /// gdicurve のゲストの出る番号。
 pub const GDICURVE_EXIT: u32 = 42;
+/// gdipoly のゲストの出る番号。
+pub const GDIPOLY_EXIT: u32 = 42;
 
 /// DirectDraw の Flip の連鎖の縦断シナリオのゲストの終了コード。
 pub const DDFLIP_EXIT: u32 = 42;

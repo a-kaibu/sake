@@ -11,10 +11,11 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 
 /// DC の属性とブラシの関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 11] = [
     api!("gdi32", "SetBkColor", set_bk_color, 2),
     api!("gdi32", "SetBkMode", set_bk_mode, 2),
     api!("gdi32", "SetStretchBltMode", set_stretch_blt_mode, 2),
+    api!("gdi32", "SetPolyFillMode", set_poly_fill_mode, 2),
     api!("gdi32", "SetTextColor", set_text_color, 2),
     api!("gdi32", "SetBrushOrgEx", set_brush_org_ex, 4),
     api!("gdi32", "GetBrushOrgEx", get_brush_org_ex, 2),
@@ -39,6 +40,7 @@ enum Value {
     Mode,
     Text,
     Stretch,
+    Polyfill,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -58,6 +60,7 @@ fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
         Value::Mode => &mut attributes.mode,
         Value::Text => &mut attributes.text,
         Value::Stretch => &mut attributes.stretch,
+        Value::Polyfill => &mut attributes.polyfill,
     }
 }
 
@@ -121,6 +124,16 @@ fn set_bk_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> 
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_stretch_blt_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     set_value(win, env, at, "SetStretchBltMode", args, Value::Stretch, 0)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_value` の拒むもの
+/// - 後: 多角形の塗りの形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — `set_value` に従う
+fn set_poly_fill_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    set_value(win, env, at, "SetPolyFillMode", args, Value::Polyfill, 0)
 }
 
 /// # 契約
