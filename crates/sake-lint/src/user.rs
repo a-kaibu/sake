@@ -131,7 +131,7 @@ fn no_clone(repo: &Repo, report: &mut Report, path: &str, name: &str, why: &str)
 pub fn no_bulk_copies(repo: &Repo, report: &mut Report) {
     no_clone(repo, report, WINDOW_RS, "Window", "面の画素ごと複製する。借りて読む");
     no_clone(repo, report, PE_RS, "Image", "イメージの内容ごと複製する。load::place へ渡す");
-    if !repo.text(LOAD_RS).contains("    image: Image,\n") {
+    if !repo.text(LOAD_RS).replace("\r\n", "\n").contains("    image: Image,\n") {
         report.add(LOAD_RS, 1, "load::place が Image を受け取っていない (内容を複製して書き換える)");
     }
     for (path, text) in repo.under("crates/sake/src/win/", ".rs") {
