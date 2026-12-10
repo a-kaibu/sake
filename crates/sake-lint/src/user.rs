@@ -161,11 +161,7 @@ const MOUSE_ROUTES: [(&str, &str, &str); 4] = [
 
 /// マウスの捕まえと離れの届き方が Windows 実機と同じ形を保つ。
 pub fn mouse_routes(repo: &Repo, report: &mut Report) {
-    for (path, keep, why) in MOUSE_ROUTES {
-        if !repo.text(path).contains(keep) {
-            report.add(path, 1, format!("`{keep}` が無い: {why}"));
-        }
-    }
+    report.keeps(repo, &MOUSE_ROUTES);
 }
 
 /// 自己試験: 捕まえたウィンドウが、ボタンを押していなくても全ての動きを受ける。

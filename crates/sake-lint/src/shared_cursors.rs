@@ -26,7 +26,7 @@ const ICONS_RS: &str = "crates/sake/src/win/user/icons.rs";
 
 /// 資源のカーソルを共有する。
 pub fn shared_cursors(repo: &Repo, report: &mut Report) {
-    let rescursor = repo.text(RESCURSOR_RS);
+    let rescursor = repo.text(RESCURSOR_RS).replace("\r\n", "\n");
     if !rescursor.contains(AGAIN) || !rescursor.contains(FRESH) {
         report.add(RESCURSOR_RS, 1, "資源のカーソルの LoadCursorA が成功で最後のエラーを 0 にしない (実機は 0)");
     }
