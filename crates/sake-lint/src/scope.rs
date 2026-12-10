@@ -44,7 +44,8 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     // 製品の crate (契約を求める範囲と同じ) は全て Flux で確かめる。
     for prefix in contract::SCOPE {
         let manifest = prefix.replace("src/", "Cargo.toml");
-        if !repo.text(&manifest).contains("[package.metadata.flux]\nenabled = true") {
+        let manifest_text = repo.text(&manifest).replace("\r\n", "\n");
+        if !manifest_text.contains("[package.metadata.flux]\nenabled = true") {
             report.add(&manifest, 1, "製品の crate で Flux の検査を有効にする ([package.metadata.flux] enabled = true)");
         }
     }
@@ -93,7 +94,8 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     if !flux.contains(FLUX_BREAK) || flux.contains("& 31") {
         report.add(FLUX_SH, 1, format!("検査器の効き目を、実際に桁あふれする変更 (`{FLUX_BREAK}`) で確かめていない"));
     }
-    if !repo.text(ALU_RS).contains("    let count = count % 32;\n    if count == 0 {\n        return (a, Update::NONE);") {
+    let alu = repo.text(ALU_RS).replace("\r\n", "\n");
+    if !alu.contains("    let count = count % 32;\n    if count == 0 {\n        return (a, Update::NONE);") {
         report.add(ALU_RS, 1, "flux.sh が壊す shift の回数 0 の扱いが無い (壊す変更を合わせる)");
     }
     let ledger = exceptions::exceptions(repo, report);
