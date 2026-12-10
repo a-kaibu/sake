@@ -6548,3 +6548,129 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
 verified = ["ddlegacy.golden: surf-blt-null"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::AddOverlayDirtyRect"
+args = 2
+contract = "オーバレイでない面なので E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: aodr"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::BltBatch"
+args = 4
+contract = "実機は E_NOTIMPL — 古い規格の名残。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: bb-null0, bb-flag"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::EnumAttachedSurfaces"
+args = 3
+contract = "呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK。"
+unsupported = [
+    "付けた面のある列挙",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: enumattach"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::EnumOverlayZOrders"
+args = 4
+contract = "呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: eoz-null, eoz-cb, eoz-flag"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::GetCaps"
+args = 2
+contract = "面の caps を書いて DD_OK。オフスクリーンのシステムメモリの面は 0x10004040。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: scaps"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::GetOverlayPosition"
+args = 3
+contract = "オーバレイでない面なので 0x88760244。x と y には 0 を書く。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: gop, gop-xy"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::Initialize"
+args = 3
+contract = "作ってある面なので DDERR_ALREADYINITIALIZED。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: sinit-null, sinit-dd"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::SetOverlayPosition"
+args = 3
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: sop"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::UpdateOverlay"
+args = 6
+contract = "引数の NULL は E_INVALIDARG。"
+unsupported = [
+    "オーバレイの実働",
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: uo-null"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::UpdateOverlayDisplay"
+args = 2
+contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: uod, uod-flag"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface::UpdateOverlayZOrder"
+args = 3
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: uoz, uoz-null"]

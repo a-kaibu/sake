@@ -134,6 +134,15 @@ void entry(void) {
         line("surf-unlock", (DWORD)((SLOT1)svt[32])(surf, 0));
         /* Blt — slot 5 (NULL dest, NULL src, NULL, 0, NULL) — 塗りつぶしは flags 0x200 (FILL) fx 要る。まず NULL の検証 */
         line("surf-blt-null", (DWORD)((HRESULT(WINAPI *)(void *, DWORD, DWORD, DWORD, DWORD, DWORD))svt[5])(surf, 0, 0, 0, 0, 0));
+        /* 残りの小さいスロット — vtable の位置で呼ぶ */
+        zero_bytes(caps, 0x20);
+        line("surf-getcaps", (DWORD)((SLOT1)svt[14])(surf, (DWORD)caps));
+        put("surf-getcaps-caps=");
+        put_hex(peek32(caps, 0));
+        put("\r\n");
+        line("surf-enum-attached", (DWORD)((SLOT2)svt[9])(surf, 0, 0));
+        line("surf-init-null", (DWORD)((SLOT2)svt[23])(surf, 0, 0));
+        /* surf-bltbatch: NULL では実機でクラッシュ — 測定不能 */
         line("surf-rel", (DWORD)((REL)svt[2])(surf));
     }
 
