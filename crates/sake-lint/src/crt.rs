@@ -72,7 +72,7 @@ fn row(repo: &Repo, report: &mut Report, at: usize, row: &Row) {
 /// C のランタイムが `CrtUnsupported("関数", "使い方")` で渡す組は、どれも互換層の CASES にある
 /// (無ければ、止めたつもりの所が「知らない使い方」で壊れる)。
 fn stop_cases(repo: &Repo, report: &mut Report) {
-    let known = repo.text(CASES_RS);
+    let known = repo.text(CASES_RS).replace("\r\n", "\n");
     let mut seen = 0usize;
     for (path, text) in repo.under(CRT_DIR, ".c") {
         for (at, line) in text.lines().enumerate() {
