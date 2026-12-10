@@ -266,7 +266,7 @@ const SMT_SPLIT: &str = "queries.chunks(size).map(|chunk| scope.spawn(|| z3_one(
 /// 試験の時間の予算を守る作り: 突き合わせの相手の crate を試験でも最適化し、z3 の問いはビット列用の
 /// 解き方 (qfbv) で解かせ、CPU の数に分けて並べる (外すと CI の試験が予算を超える)。
 fn fast_tests(repo: &Repo, report: &mut Report) {
-    let workspace = repo.text(WORKSPACE_TOML);
+    let workspace = repo.text(WORKSPACE_TOML).replace("\r\n", "\n");
     for name in HOT_DEV_DEPS {
         if !workspace.contains(&format!("[profile.test.package.{name}]\nopt-level = 2")) {
             report.add(WORKSPACE_TOML, 1, format!("{name} を試験で最適化していない ([profile.test.package.{name}] の opt-level = 2)"));
