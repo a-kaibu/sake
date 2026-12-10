@@ -4,7 +4,7 @@
 use kome::Resource;
 
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
-use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, polygon, polyline, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
+use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, polygon, polyline, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
@@ -14,7 +14,7 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 45] = [
+pub static APIS: [Api; 46] = [
     api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
     api!("gdi32", "DeleteDC", delete_dc, 1),
     api!("gdi32", "CreateDIBSection", create_dib_section, 6),
@@ -34,6 +34,7 @@ pub static APIS: [Api; 45] = [
     api!("gdi32", "LineTo", line_to, 3),
     api!("gdi32", "Rectangle", rectangle, 5),
     api!("gdi32", "Ellipse", ellipse, 5),
+    api!("gdi32", "RoundRect", round_rect, 7),
     api!("gdi32", "Polygon", polygon, 3),
     api!("gdi32", "Polyline", polyline, 3),
     api!("gdi32", "PolyPolygon", poly_polygon, 4),

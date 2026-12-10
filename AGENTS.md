@@ -63,17 +63,12 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 ## 次の手 (lines.txt 残り)
 
-Ellipse 654 ケースが最大。他に Polygon/RoundRect/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。
+Ellipse 654 ケースが最大。他に Polygon/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。
 Arc/Chord/Pie は guest/gdiarc.golden に実機測定済み — 中点楕円の走査とは違う独自の弧走査で未解明。
 
-## RoundRect の測定済みデータ (未実装 — guest/gdiround.golden)
+## RoundRect の測定済みデータ
 
-角の弧は中点楕円の 4 分弧で完全一致するが、まっすぐな辺の繋ぎ方に非対称がある:
-- 箱 (1,1)-(13,11) 角 6x4: 上辺 x3-10・下辺 x2-11 (下辺の方が両側に 1 画素ずつ長い)
-- 角 4x2 と 8x6 では上辺=下辺で対称 — 非対称は角の縦横比に依存するらしく規則は未解明
-- 角の弧そのものは両対象とも中点楕円 (ellipse と同じ) の象限切り出しで一致済み
-- null.dc=FALSE、角 0x0 は TRUE (直矩形になる)
-保留理由: 実ゲームでの使用が稀で費用対効果が悪い。再開するときは下辺の繋ぎ規則の仮説検証から。
+guest/gdiround.golden の 3 ケースは三者一致。角 6x4 では上辺 x3-10・下辺 x2-11 と下辺が両側に 1 画素ずつ長く、角 4x2 と 8x6 では上辺=下辺。null.dc=FALSE、角 0x0 は TRUE (直矩形になる)。角の大きさを変えた追加測定では、浅い角の行の連なり方と辺の繋ぎ方が縦横の両方に依存することを確認済み。
 
 ## 楕円領域 (CreateEllipticRgn) — 未解明で保留
 

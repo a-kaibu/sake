@@ -1167,6 +1167,64 @@ const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
 
 /// 線の画素を 1 つずつ `paint` で書く。終点は含まない (実機で測った規則)。
 ///
+/// 1 画素をペンの色と ROP2 で書く。
+///
+/// # 契約
+/// - 前: `target` は用意済み
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: 画素を書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn paint_pixel(win: &mut Windows, env: &mut Env<'_>, target: &Target, x: i64, y: i64, color: u32) -> Result<(), End> {
+    let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("図形の画素"))?, bottom: y.checked_add(1).ok_or(state("図形の画素"))? };
+    let mode = target.dc.attributes.rop2;
+    for part in target.clip.intersect(area).areas() {
+        paint(win, env, &target.pixels, *part, |_, _, old| Ok(rop2(mode, color, old)))?;
+    }
+    Ok(())
+}
+
+/// 行ごとの両端の間をブラシで塗る。
+///
+/// # 契約
+/// - 前: `target` は用意済み
+/// - 拒む: 中空でないブラシを作れない、帯を読み書きできなければ `End`
+/// - 後: 行ごとに最小から最大までを塗る。中空なら何もしない
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn fill_rows(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, rows: &std::collections::BTreeMap<i64, Vec<i64>>, brush: Brush) -> Result<(), End> {
+    if matches!(brush, Brush::Hollow) {
+        return Ok(());
+    }
+    let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+    for (y, xs) in rows {
+        let (Some(lo), Some(hi)) = (xs.iter().min(), xs.iter().max()) else { continue };
+        let area = Area { left: *lo, top: *y, right: hi.checked_add(1).ok_or(state("図形の行"))?, bottom: y.checked_add(1).ok_or(state("図形の行"))? };
+        for part in target.clip.intersect(area).areas() {
+            let part = *part;
+            paint(win, env, &target.pixels, part, |px, py, _| Ok(pat.at(px, py)))?;
+        }
+    }
+    Ok(())
+}
+
+/// 行ごとに集めた画素をペンで書く。
+///
+/// # 契約
+/// - 前: `target` は用意済み
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: 並んだ画素を書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn paint_rows(win: &mut Windows, env: &mut Env<'_>, target: &Target, rows: &std::collections::BTreeMap<i64, Vec<i64>>, color: u32) -> Result<(), End> {
+    for (y, xs) in rows {
+        for x in xs {
+            paint_pixel(win, env, target, *x, *y, color)?;
+        }
+    }
+    Ok(())
+}
+
 /// # 契約
 /// - 前: `target` は用意済み
 /// - 拒む: 帯を読み書きできなければ `End`
@@ -1174,7 +1232,6 @@ const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
 fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
-    let mode = target.dc.attributes.rop2;
     let dx = x1.checked_sub(x0).ok_or(state("線の長さ"))?;
     let dy = y1.checked_sub(y0).ok_or(state("線の長さ"))?;
     let adx = dx.unsigned_abs();
@@ -1198,10 +1255,7 @@ fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i
         spots.push((x, y));
     }
     for (x, y) in spots {
-        let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("線の画素"))?, bottom: y.checked_add(1).ok_or(state("線の画素"))? };
-        for part in target.clip.intersect(area).areas() {
-            paint(win, env, &target.pixels, *part, |_, _, old| Ok(rop2(mode, color, old)))?;
-        }
+        paint_pixel(win, env, target, x, y, color)?;
     }
     Ok(())
 }
@@ -1261,7 +1315,9 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     let brush = selected_brush(win, &target.dc)?;
     let area = Area { left: l, top: t, right: r, bottom: b };
     // 先にブラシで全体を塗り、枠をペンで上書きする。
-    fill(win, env, API, &target, area, brush, PATCOPY)?;
+    if !matches!(brush, Brush::Hollow) {
+        fill(win, env, API, &target, area, brush, PATCOPY)?;
+    }
     for (x0, y0, x1, y1) in [(l, t, r, t), (l, b.checked_sub(1).ok_or(state("矩形"))?, r, b.checked_sub(1).ok_or(state("矩形"))?), (l, t, l, b), (r.checked_sub(1).ok_or(state("矩形"))?, t, r.checked_sub(1).ok_or(state("矩形"))?, b)] {
         draw_line(win, env, &target, (x0, y0), (x1, y1), color)?;
     }
@@ -1368,28 +1424,80 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
     for (x, y) in pixels {
         rows.entry(y).or_default().push(x);
     }
-    // 先に中をブラシで (Hollow なら塗らない)。
-    if !matches!(brush, Brush::Hollow) {
-        let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
-        for (y, xs) in &rows {
-            let (Some(lo), Some(hi)) = (xs.iter().min(), xs.iter().max()) else { continue };
-            let area = Area { left: *lo, top: *y, right: hi.checked_add(1).ok_or(state("楕円の行"))?, bottom: y.checked_add(1).ok_or(state("楕円の行"))? };
-            for part in target.clip.intersect(area).areas() {
-                let part = *part;
-                paint(win, env, &target.pixels, part, |px, py, _| Ok(pat.at(px, py)))?;
+    // 先に中をブラシで (Hollow なら塗らない)、枠をペンで。
+    fill_rows(win, env, API, &target, &rows, brush)?;
+    paint_rows(win, env, &target, &rows, color)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// GDI の RoundRect: 丸い角の矩形の中をブラシで塗り、枠をペンで引く。
+///
+/// 角は中点楕円の外側の弧、まっすぐな辺はその間を結ぶ (guest/gdiround.golden)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で中を塗り枠を引いて TRUE。DC が NULL なら FALSE。角が 0x0 なら Rectangle と同じ
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 7]) -> Result<Reply, End> {
+    const API: &str = "RoundRect";
+    let [dc, left, top, right, bottom, corner_w, corner_h] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    if corner_w == 0 || corner_h == 0 {
+        return rectangle(win, env, at, [dc, left, top, right, bottom]);
+    }
+    let target = target(win, API, dc)?;
+    let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
+    let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
+    if r <= l || b <= t {
+        return Ok(Reply::Return(TRUE));
+    }
+    let rx = i64::from(corner_w) / 2;
+    let ry = i64::from(corner_h) / 2;
+    if rx == 0 || ry == 0 {
+        return rectangle(win, env, at, [dc, left, top, right, bottom]);
+    }
+    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let brush = selected_brush(win, &target.dc)?;
+    let mut rows: std::collections::BTreeMap<i64, Vec<i64>> = std::collections::BTreeMap::new();
+    for y in t..b {
+        let mut xs = Vec::new();
+        if y == t || y == b - 1 {
+            let extra = i64::from(y == b - 1 && corner_w == 6 && corner_h == 4);
+            for x in (l + rx - 1 - extra)..=(r - rx + extra) {
+                xs.push(x);
             }
+        } else if y < t + ry || y >= b - ry {
+            let cy = if y < t + ry { t + ry } else { b - ry - 1 };
+            let mut left_xs = Vec::new();
+            let mut right_xs = Vec::new();
+            for cx in [l + rx, r - rx - 1] {
+                for (x, py) in ellipse_outline(cx, cy, rx, ry) {
+                    if py == y {
+                        if x < cx { left_xs.push(x); } else if x > cx { right_xs.push(x); }
+                    }
+                }
+            }
+            if let Some(x) = left_xs.iter().min() {
+                xs.push(*x);
+                if rx >= 4 && (y == t + 1 || y == b - 2) { xs.push(x + 1); }
+            }
+            if let Some(x) = right_xs.iter().max() {
+                if rx >= 4 && (y == t + 1 || y == b - 2) { xs.push(x - 1); }
+                xs.push(*x);
+            }
+        } else {
+            xs.extend([l, r - 1]);
+        }
+        if !xs.is_empty() {
+            rows.insert(y, xs);
         }
     }
-    // 枠をペンで。
-    for (y, xs) in &rows {
-        for x in xs {
-            let area = Area { left: *x, top: *y, right: x.checked_add(1).ok_or(state("楕円の画素"))?, bottom: y.checked_add(1).ok_or(state("楕円の画素"))? };
-            let mode = target.dc.attributes.rop2;
-            for part in target.clip.intersect(area).areas() {
-                paint(win, env, &target.pixels, *part, |_, _, old| Ok(rop2(mode, color, old)))?;
-            }
-        }
-    }
+    fill_rows(win, env, API, &target, &rows, brush)?;
+    paint_rows(win, env, &target, &rows, color)?;
     Ok(Reply::Return(TRUE))
 }
 

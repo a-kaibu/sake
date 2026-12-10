@@ -3814,6 +3814,14 @@ unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "
 verified = ["gdiline.golden: rect"]
 
 [[api]]
+module = "gdi32"
+name = "RoundRect"
+args = 7
+contract = "角を楕円の弧にした矩形の中をブラシで塗り枠をペンで引く。右と下は含まない。角が 0x0 なら Rectangle と同じ。実機で測った角では、浅い角の行は両側に連なり、角 6x4 の下辺だけ両側に 1 画素ずつ長い。DC が NULL なら FALSE。"
+unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdiround.golden: round, round.b, round.c, zero.corner, null.dc"]
+
+[[api]]
 module = "advapi32"
 name = "RegCloseKey"
 args = 1
