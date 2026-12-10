@@ -209,6 +209,10 @@ pub(crate) enum Chain {
 pub(crate) struct Surface {
     /// 作った DirectDraw。
     pub(crate) device: u32,
+    /// 一意さの数 (GetUniquenessValue) — 1 から始めて ChangeUniquenessValue で増やす。
+    pub(crate) uniqueness: u32,
+    /// 貼り付けたユーザーのデータ (SetPrivateData) — GUID のバイト列を鍵に。
+    pub(crate) private_data: std::collections::BTreeMap<[u8; 16], Vec<u8>>,
     /// 役目。
     pub(crate) role: Role,
     /// 画素の並び。

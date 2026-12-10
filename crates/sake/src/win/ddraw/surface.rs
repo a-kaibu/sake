@@ -1056,3 +1056,292 @@ pub(super) fn wait_for_vertical_blank(win: &mut Windows, _: &mut Env<'_>, _: At,
         _ => DDERR_INVALIDPARAMS,
     }))
 }
+
+const E_NOINTERFACE: u32 = 0x8000_4002;
+const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
+const DDERR_NOTFOUND: u32 = 0x8876_00ff;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 面の画素の形式を DDPIXELFORMAT に書いて DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_pixel_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetPixelFormat";
+    let surface = surface(win, API, this)?;
+    let (bits, red, green, blue) = match surface.plane.format() {
+        Format::Rgb32 => (32u32, 0xff0000u32, 0xff00u32, 0xffu32),
+        Format::Rgb565 => (16, 0xf800, 0x7e0, 0x1f),
+        Format::Indexed8 => (8, 0, 0, 0),
+    };
+    let mut pf = [0u8; 0x20];
+    pf[0..4].copy_from_slice(&0x20u32.to_le_bytes());
+    // 実機: 32 ビットの面でも flags は 0x40 (DDPF_RGB) だけ (ddsurfq.golden)。
+    pf[4..8].copy_from_slice(&0x40u32.to_le_bytes());
+    pf[0xc..0x10].copy_from_slice(&bits.to_le_bytes());
+    pf[0x10..0x14].copy_from_slice(&red.to_le_bytes());
+    pf[0x14..0x18].copy_from_slice(&green.to_le_bytes());
+    pf[0x18..0x1c].copy_from_slice(&blue.to_le_bytes());
+    write_out(win, env, API, out, &pf)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 面の caps を書いて DD_OK — オフスクリーンのシステムメモリの面は 0x10004040 @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn surface_get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetCaps";
+    let surface = surface(win, API, this)?;
+    // 実機: 作ったときの caps にビデオメモリ等の実態のビットが足される (ddsurfq.golden — 0x40 で作って 0x10004040)。
+    let caps = if surface.texture { 0x1000u32 } else { 0x1000_4040u32 };
+    write_out(win, env, API, out, &caps.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機どおり flags 1 (DDBLT WAIT) か 2 なら DD_OK、0 なら E_INVALIDARG @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn get_blt_status(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetBltStatus";
+    surface(win, API, this)?;
+    // 転送は全部同期なので終わっている。実機: flags 0 は E_INVALIDARG (ddsurfq.golden の bltstat0)。
+    Ok(Reply::Return(if flags == 0 { E_INVALIDARG } else { DD_OK }))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 面の一意さの数 (1 から) を書いて DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_uniqueness_value(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetUniquenessValue";
+    let uniqueness = surface(win, API, this)?.uniqueness;
+    write_out(win, env, API, out, &uniqueness.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 一意さの数をひとつ増やして DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
+pub(super) fn change_uniqueness_value(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::ChangeUniquenessValue";
+    surface_mut(win, API, this)?.uniqueness = surface(win, API, this)?.uniqueness.wrapping_add(1);
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機どおり flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn page_lock(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::PageLock";
+    surface(win, API, this)?;
+    Ok(Reply::Return(if flags == 0 { DD_OK } else { E_INVALIDARG }))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機どおり flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn page_unlock(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::PageUnlock";
+    surface(win, API, this)?;
+    Ok(Reply::Return(if flags == 0 { DD_OK } else { E_INVALIDARG }))
+}
+
+/// LOD と Priority の共通 — テクスチャでなければ DDERR_INVALIDOBJECT、テクスチャでも実機は E_INVALIDARG。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機どおりのエラー @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn lod_or_priority(win: &Windows, api: &'static str, this: u32) -> Result<Reply, End> {
+    let surface = surface(win, api, this)?;
+    // 実機: オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG (ddsurfq.golden)。
+    Ok(Reply::Return(if surface.texture { E_INVALIDARG } else { DDERR_INVALIDOBJECT }))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機のエラーどおり @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn get_lod(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _out]: [u32; 2]) -> Result<Reply, End> {
+    lod_or_priority(win, "IDirectDrawSurface7::GetLOD", this)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機のエラーどおり @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn set_lod(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _lod]: [u32; 2]) -> Result<Reply, End> {
+    lod_or_priority(win, "IDirectDrawSurface7::SetLOD", this)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機のエラーどおり @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn get_priority(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _out]: [u32; 2]) -> Result<Reply, End> {
+    lod_or_priority(win, "IDirectDrawSurface7::GetPriority", this)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機のエラーどおり (オフスクリーンへの set は実機でクラッシュ — 測れないので同じエラーに寄せる)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn set_priority(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _priority]: [u32; 2]) -> Result<Reply, End> {
+    lod_or_priority(win, "IDirectDrawSurface7::SetPriority", this)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 面を作った DirectDraw のオブジェクトを書いて DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_dd_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetDDInterface";
+    let device = surface(win, API, this)?.device;
+    write_out(win, env, API, out, &device.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// GUID を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めなければ `End`
+/// - 後: 16 バイトの GUID を返す
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる
+fn read_guid(win: &Windows, env: &mut Env<'_>, api: &'static str, key: u32) -> Result<[u8; 16], End> {
+    read_in(win, env, api, key, 16)?.try_into().map_err(|_| crate::win::state("GUID の長さ"))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: ユーザーのデータを鍵に貼り付けて DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: env, win.ddraw
+/// - 失敗: 変えうる env — 読むために借りる。面は変えない
+pub(super) fn set_private_data(win: &mut Windows, env: &mut Env<'_>, _: At, [this, key, data, size, _flags]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::SetPrivateData";
+    surface(win, API, this)?;
+    let key_bytes = read_guid(win, env, API, key)?;
+    let bytes = read_in(win, env, API, data, size)?;
+    surface_mut(win, API, this)?.private_data.insert(key_bytes, bytes);
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 鍵のデータを写して DD_OK。無ければ 0x887600ff @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_private_data(win: &mut Windows, env: &mut Env<'_>, _: At, [this, key, out, size]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetPrivateData";
+    surface(win, API, this)?;
+    let key_bytes = read_guid(win, env, API, key)?;
+    let Some(bytes) = surface(win, API, this)?.private_data.get(&key_bytes) else {
+        return Ok(Reply::Return(DDERR_NOTFOUND));
+    };
+    let bytes = bytes.clone();
+    write_out(win, env, API, out, &bytes)?;
+    write_out(win, env, API, size, &u32::try_from(bytes.len()).unwrap_or(0).to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 鍵のデータを外して DD_OK。無ければ 0x887600ff @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: env, win.ddraw
+/// - 失敗: 変えうる env — 読むために借りる。面は変えない
+pub(super) fn free_private_data(win: &mut Windows, env: &mut Env<'_>, _: At, [this, key]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::FreePrivateData";
+    surface(win, API, this)?;
+    let key_bytes = read_guid(win, env, API, key)?;
+    if surface_mut(win, API, this)?.private_data.remove(&key_bytes).is_none() {
+        return Ok(Reply::Return(DDERR_NOTFOUND));
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機どおり付けた面の無い面 (NULL 指定) でも DD_OK。深度の面があれば外す @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
+pub(super) fn delete_attached_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _flags, attached]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::DeleteAttachedSurface";
+    surface(win, API, this)?;
+    if attached != 0 && surface(win, API, this)?.zbuf == Some(attached) {
+        surface_mut(win, API, this)?.zbuf = None;
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機どおり呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn enum_attached_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _ctx, target]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::EnumAttachedSurfaces";
+    surface(win, API, this)?;
+    if target == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if surface(win, API, this)?.zbuf.is_some() {
+        return Err(unsupported(API, "付けた面のある列挙"));
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: IID_IDirectDrawSurface7 なら自身の参照を増やして返し DD_OK、他は E_NOINTERFACE @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 変える: win.ddraw, env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn query_interface_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::QueryInterface";
+    surface(win, API, this)?;
+    // 実機: 面の IID なら自身を返し、DirectDraw や未知の IID は E_NOINTERFACE (ddsurfq.golden の qi-self/dd/bogus)。
+    let wanted = read_in(win, env, API, iid, 16)?;
+    const IID_IDIRECTDRAWSURFACE7: [u8; 16] = [0x80, 0x5a, 0x67, 0x06, 0x9b, 0x3b, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b];
+    if wanted != IID_IDIRECTDRAWSURFACE7 {
+        return Ok(Reply::Return(E_NOINTERFACE));
+    }
+    retain(win, API, this)?;
+    write_out(win, env, API, out, &this.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}

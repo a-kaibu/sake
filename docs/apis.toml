@@ -3221,6 +3221,215 @@ verified = ["ddraw.golden: palette.set", "ddpal.golden: palset.set, palset.over"
 
 [[api]]
 module = "ddraw"
+name = "IDirectDrawSurface7::ChangeUniquenessValue"
+args = 1
+contract = "面の一意さの数をひとつ増やして DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: uniqchg, uniqchg2"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::DeleteAttachedSurface"
+args = 3
+contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: delattach"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::EnumAttachedSurfaces"
+args = 3
+contract = "呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK。"
+unsupported = [
+    "付けた面のある列挙",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: enumattach"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::FreePrivateData"
+args = 2
+contract = "鍵のデータを外して DD_OK。無ければ 0x887600ff。"
+unsupported = [
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: pd-free, pd-free2"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetBltStatus"
+args = 2
+contract = "転送は同期なので flags 1 か 2 なら DD_OK。0 なら E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: bltstat1, bltstat2, bltstat0"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetCaps"
+args = 2
+contract = "面の caps を書いて DD_OK。オフスクリーンのシステムメモリの面は 0x10004040。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: scaps"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetDDInterface"
+args = 2
+contract = "面を作った DirectDraw のオブジェクトを書いて DD_OK。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: ddiface, ddiface-dd"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetLOD"
+args = 2
+contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: getlod, tex-getlod"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetPixelFormat"
+args = 2
+contract = "面の画素の形式を DDPIXELFORMAT に書いて DD_OK。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: pixfmt"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetPriority"
+args = 2
+contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: getpri, tex-getpri"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetPrivateData"
+args = 4
+contract = "鍵のデータを写して DD_OK。無ければ 0x887600ff。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: pd-get, pd-get2, pd-v, pd-size"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetUniquenessValue"
+args = 2
+contract = "面の一意さの数 (1 から) を書いて DD_OK。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: uniq, uniq2, uniq3"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::PageLock"
+args = 2
+contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: pglock, pglock1"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::PageUnlock"
+args = 2
+contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: pgunlock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::QueryInterface"
+args = 3
+contract = "IID_IDirectDrawSurface7 なら自身の参照を増やして返し DD_OK、他は E_NOINTERFACE。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: qi-self, qi-same, qi-dd, qi-bogus"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::SetLOD"
+args = 2
+contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: tex-setlod"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::SetPriority"
+args = 2
+contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: tex-setpri"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::SetPrivateData"
+args = 5
+contract = "ユーザーのデータを鍵に貼り付けて DD_OK。"
+unsupported = [
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddsurfq.golden: pd-set"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDrawSurface7::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"

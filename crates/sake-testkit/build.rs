@@ -7,7 +7,7 @@
 use sake_guestbuild::{compile, import_library, link_dll, link_exe};
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 231] = ["headless", "exit_during_read", "benchclick", "window", "gdi", "audio", "input", "gui", "ddraw", "ddcaps", "ddenum", "ddquery", "ddflip", "ddpal", "dddc", "ddlock", "ddkey", "ddclip", "ddover", "ddstretch", "gdihatch", "gdipat", "gdiblend", "gditrans", "gdimask", "gdiplg", "gdigrad", "gdistr", "gdiline", "gdicurve", "gdipoly", "gdiround", "gdiframe", "gdibits", "gdistretch", "gditodev", "gdiget", "gdirect", "gdiarc", "gdirgn", "gdiclip", "gditext", "gdifont", "gdidraw",
+const GUESTS: [&str; 232] = ["headless", "exit_during_read", "benchclick", "window", "gdi", "audio", "input", "gui", "ddraw", "ddcaps", "ddenum", "ddquery", "ddsurfq", "ddflip", "ddpal", "dddc", "ddlock", "ddkey", "ddclip", "ddover", "ddstretch", "gdihatch", "gdipat", "gdiblend", "gditrans", "gdimask", "gdiplg", "gdigrad", "gdistr", "gdiline", "gdicurve", "gdipoly", "gdiround", "gdiframe", "gdibits", "gdistretch", "gditodev", "gdiget", "gdirect", "gdiarc", "gdirgn", "gdiclip", "gditext", "gdifont", "gdidraw",
     "gdiellrgn", "d3d7dev", "d3d7enum", "d3d7draw", "d3d7tri", "d3d7line", "d3d7fmt", "d3d7rt", "d3d7tex", "d3d7vp", "d3d7idx", "d3d7blend", "d3d7atest", "d3d7tss", "d3d7tex32", "d3d7light", "d3d7zbuf",
     "d3d7vert",
     "d3d7xform", "d3d7vb", "d3d7ckey", "d3d7pv", "d3d7misc", "d3d7fog", "d3d7csv", "d3d7pvs", "d3d7sb", "d3d7clip", "d3d7dps", "d3d7load",

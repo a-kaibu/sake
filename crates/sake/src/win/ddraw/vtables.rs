@@ -7,7 +7,7 @@ use super::api::{query_interface, add_ref, release, create_clipper, create_palet
 use super::query::{enum_display_modes, enum_surfaces, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status};
 use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
-use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, set_clip_list, get_clip_list, get_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, add_attached_surface, get_flip_status, wait_for_vertical_blank};
+use super::surface::{add_attached_surface, blt, blt_fast, change_uniqueness_value, delete_attached_surface, enum_attached_surfaces, flip, free_private_data, get_attached_surface, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_surface, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
 
@@ -175,7 +175,7 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
     module: "ddraw",
     name: "IDirectDrawSurface7",
     slots: &[
-        Slot::Missing("IDirectDrawSurface7::QueryInterface"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::QueryInterface", query_interface_surface, 3)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::AddRef", add_ref, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::Release", release, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::AddAttachedSurface", add_attached_surface, 2)),
@@ -183,20 +183,20 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::Blt", blt, 6)),
         Slot::Missing("IDirectDrawSurface7::BltBatch"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::BltFast", blt_fast, 6)),
-        Slot::Missing("IDirectDrawSurface7::DeleteAttachedSurface"),
-        Slot::Missing("IDirectDrawSurface7::EnumAttachedSurfaces"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::DeleteAttachedSurface", delete_attached_surface, 3)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::EnumAttachedSurfaces", enum_attached_surfaces, 3)),
         Slot::Missing("IDirectDrawSurface7::EnumOverlayZOrders"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::Flip", flip, 3)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetAttachedSurface", get_attached_surface, 3)),
-        Slot::Missing("IDirectDrawSurface7::GetBltStatus"),
-        Slot::Missing("IDirectDrawSurface7::GetCaps"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetBltStatus", get_blt_status, 2)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetCaps", surface_get_caps, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetClipper", get_clipper, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetColorKey", get_color_key, 3)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetDC", get_dc, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetFlipStatus", get_flip_status, 2)),
         Slot::Missing("IDirectDrawSurface7::GetOverlayPosition"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetPalette", get_palette, 2)),
-        Slot::Missing("IDirectDrawSurface7::GetPixelFormat"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetPixelFormat", get_pixel_format, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetSurfaceDesc", get_surface_desc, 2)),
         Slot::Missing("IDirectDrawSurface7::Initialize"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::IsLost", is_lost, 1)),
@@ -211,19 +211,19 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
         Slot::Missing("IDirectDrawSurface7::UpdateOverlay"),
         Slot::Missing("IDirectDrawSurface7::UpdateOverlayDisplay"),
         Slot::Missing("IDirectDrawSurface7::UpdateOverlayZOrder"),
-        Slot::Missing("IDirectDrawSurface7::GetDDInterface"),
-        Slot::Missing("IDirectDrawSurface7::PageLock"),
-        Slot::Missing("IDirectDrawSurface7::PageUnlock"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetDDInterface", get_dd_interface, 2)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::PageLock", page_lock, 2)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::PageUnlock", page_unlock, 2)),
         Slot::Missing("IDirectDrawSurface7::SetSurfaceDesc"),
-        Slot::Missing("IDirectDrawSurface7::SetPrivateData"),
-        Slot::Missing("IDirectDrawSurface7::GetPrivateData"),
-        Slot::Missing("IDirectDrawSurface7::FreePrivateData"),
-        Slot::Missing("IDirectDrawSurface7::GetUniquenessValue"),
-        Slot::Missing("IDirectDrawSurface7::ChangeUniquenessValue"),
-        Slot::Missing("IDirectDrawSurface7::SetPriority"),
-        Slot::Missing("IDirectDrawSurface7::GetPriority"),
-        Slot::Missing("IDirectDrawSurface7::SetLOD"),
-        Slot::Missing("IDirectDrawSurface7::GetLOD"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::SetPrivateData", set_private_data, 5)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetPrivateData", get_private_data, 4)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::FreePrivateData", free_private_data, 2)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetUniquenessValue", get_uniqueness_value, 2)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::ChangeUniquenessValue", change_uniqueness_value, 1)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::SetPriority", set_priority, 2)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetPriority", get_priority, 2)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::SetLOD", set_lod, 2)),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::GetLOD", get_lod, 2)),
     ],
 };
 

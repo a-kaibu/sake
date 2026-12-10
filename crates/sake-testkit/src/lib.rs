@@ -515,6 +515,15 @@ pub const DDQUERY_GOLDEN: &[u8] = include_bytes!("../../../guest/ddquery.golden"
 
 /// `ddquery` の終了のコード。
 pub const DDQUERY_EXIT: u32 = 42;
+
+/// IDirectDrawSurface7 の照会のゲスト (`guest/ddsurfq.c`)。
+pub const DDSURFQ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddsurfq.exe"));
+
+/// `ddsurfq` の Windows での出力。
+pub const DDSURFQ_GOLDEN: &[u8] = include_bytes!("../../../guest/ddsurfq.golden");
+
+/// `ddsurfq` の終了のコード。
+pub const DDSURFQ_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。
 pub const DDOVER_EXIT: u32 = 42;
 /// DirectDraw の拡大と縮小の写像のゲストの終了コード。
