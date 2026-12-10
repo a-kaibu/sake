@@ -109,7 +109,7 @@ pub fn minimize_keeps(repo: &Repo, report: &mut Report) {
         (SCRIPTED_RS, "IoOutcome::Done { transferred } if reads =>", "書き込みの終端にも読んだ内容を求めている (短い書き込みをまとめられない)"),
         (FLIGHT_RS, "        self.transfer.after(self.done)", "ランタイムの続きの形が Transfer::after と別にある"),
     ] {
-        if !repo.text(path).contains(needle) {
+        if !repo.text(path).replace("\r\n", "\n").contains(needle) {
             report.add(path, 1, format!("{why} (縮めた記録が別の失敗を写す)"));
         }
     }
