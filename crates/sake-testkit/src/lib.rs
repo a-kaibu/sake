@@ -184,6 +184,15 @@ pub const D3D7TSS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7tss.exe
 /// `d3d7tss` の Windows での出力。
 pub const D3D7TSS_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7tss.golden");
 
+/// `d3d7tex32` の終了のコード。
+pub const D3D7TEX32_EXIT: u32 = 42;
+
+/// Direct3D 7 の 32 ビットのテクスチャとアルファのゲスト (`guest/d3d7tex32.c`)。
+pub const D3D7TEX32: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7tex32.exe"));
+
+/// `d3d7tex32` の Windows での出力。
+pub const D3D7TEX32_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7tex32.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 

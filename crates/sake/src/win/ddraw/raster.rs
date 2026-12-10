@@ -206,6 +206,9 @@ pub(super) struct Texture<'a> {
     /// 色の演算 — COLOROP (1 は DISABLE・2 は SELECTARG1・3 は SELECTARG2・4 は MODULATE・
     /// 5 は MODULATE2X・7 は ADD) と COLORARG1・COLORARG2 (0 は DIFFUSE・1 は CURRENT・2 は TEXTURE)。
     pub colorop: (u32, u32, u32),
+    /// アルファの演算 — ALPHAOP と ALPHAARG1・ALPHAARG2。画素のアルファはここから来る
+    /// (実機: d3d7tex32.golden — 既定の SELECTARG1 ではテクスチャのアルファ)。
+    pub alphaop: (u32, u32, u32),
     /// アドレッシング — ADDRESSU・ADDRESSV (1 は WRAP・2 は MIRROR・3 は CLAMP)。
     pub address: (u32, u32),
     /// MAGFILTER が線形 (2) なら true。
@@ -220,15 +223,16 @@ pub(super) struct Texture<'a> {
 /// - 拒む: 失敗しない (対応しない形式なら `None`)
 /// - 後: (赤, 緑, 青) の 8 ビット
 /// - 変える: なし
-fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32)> {
+fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32, u32)> {
     match format {
         Format::Rgb565 => {
             let r = (raw >> 11) & 0x1f;
             let g = (raw >> 5) & 0x3f;
             let b = raw & 0x1f;
-            Some((r << 3, g << 2, b << 3))
+            // 565 にアルファは無い — 不透明 (255)
+            Some((r << 3, g << 2, b << 3, 255))
         }
-        Format::Rgb32 => Some(((raw >> 16) & 0xff, (raw >> 8) & 0xff, raw & 0xff)),
+        Format::Rgb32 => Some(((raw >> 16) & 0xff, (raw >> 8) & 0xff, raw & 0xff, (raw >> 24) & 0xff)),
         Format::Indexed8 => None,
     }
 }
@@ -262,7 +266,7 @@ fn address_uv(mode: u32, u: i128) -> i128 {
 /// - 拒む: 失敗しない (対応しない形式なら `None`)
 /// - 後: テクセルの (赤, 緑, 青) の 8 ビット
 /// - 変える: なし
-fn texel_at(texture: &Texture<'_>, x: u32, y: u32) -> Option<(u32, u32, u32)> {
+fn texel_at(texture: &Texture<'_>, x: u32, y: u32) -> Option<(u32, u32, u32, u32)> {
     let raw = texture.plane.get(texture.bytes, x, y)?;
     expand(texture.format, raw)
 }
@@ -275,7 +279,7 @@ fn texel_at(texture: &Texture<'_>, x: u32, y: u32) -> Option<(u32, u32, u32)> {
 /// - 拒む: 失敗しない (溢れるか対応しない形式なら `None`)
 /// - 後: テクセルの (赤, 緑, 青) の 8 ビット
 /// - 変える: なし
-fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<(u32, u32, u32)> {
+fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<(u32, u32, u32, u32)> {
     // tu・tv は 2^32 の固定小数点、重みは 2^15 — 積を足して 2^15 で割り 2^32 のスケールに戻す
     let (mut u_acc, mut v_acc): (i128, i128) = (0, 0);
     for (vert, w) in v.iter().zip(weights.iter()) {
@@ -314,7 +318,7 @@ fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<
     const ONE_DIV: i128 = 1i128 << 32;
     let (xu, x1, fu) = tap(su, wide)?;
     let (yv, y1, fv) = tap(sv, high)?;
-    let mut acc = (0u32, 0u32, 0u32);
+    let mut acc = (0u32, 0u32, 0u32, 0u32);
     let mut total = 0i128;
     for (tx, wx) in [(xu, ONE_DIV.checked_sub(fu)?), (x1, fu)] {
         for (ty, wy) in [(yv, ONE_DIV.checked_sub(fv)?), (y1, fv)] {
@@ -323,8 +327,8 @@ fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<
                 continue;
             }
             let (x, y) = (u32::try_from(tx).ok()?, u32::try_from(ty).ok()?);
-            let (r, g, b) = texel_at(texture, x, y)?;
-            for (channel, part) in [(r, &mut acc.0), (g, &mut acc.1), (b, &mut acc.2)] {
+            let (r, g, b, a) = texel_at(texture, x, y)?;
+            for (channel, part) in [(r, &mut acc.0), (g, &mut acc.1), (b, &mut acc.2), (a, &mut acc.3)] {
                 *part = part.checked_add(u32::try_from(w.checked_mul(i128::from(channel))?.checked_shr(32)?).ok()?)?;
             }
             total = total.checked_add(w)?;
@@ -385,6 +389,27 @@ pub(super) fn combine(colorop: (u32, u32, u32), diffuse: (u32, u32, u32), texel:
     }
 }
 
+/// 画素のアルファ — ALPHAOP で拡散色とテクスチャのアルファから作る。
+/// SELECTARG1 (2) はテクスチャ (既定 — d3d7tex32.golden)、SELECTARG2 (3) は拡散色、
+/// MODULATE (4) は (ta×da)>>8、DISABLE (1) は拡散色。引数の選択は色と同じ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない — 未知の演算はテクスチャのアルファに倒す (既定と同じ)
+/// - 後: 0 から 255 のアルファ
+/// - 変える: なし
+pub(super) fn alpha_out(alphaop: (u32, u32, u32), diffuse_alpha: u32, tex_alpha: u32) -> u32 {
+    let (op, arg1, arg2) = alphaop;
+    let pick = |sel: u32| if sel == 2 { tex_alpha } else { diffuse_alpha };
+    match op {
+        1 => diffuse_alpha,
+        3 => pick(arg2),
+        4 => tex_alpha.checked_mul(diffuse_alpha).unwrap_or(0) >> 8,
+        // SELECTARG1 (2) と未知
+        _ => pick(arg1),
+    }
+}
+
 /// 拡散色とテクセルを変調して面の形式の生の値にする。チャンネルごとに (a×b)>>8 で
 /// 暗くなり (実機: d3d7tex.golden — 白同士でも最下位ビットが落ちる)、形式の桁は上の
 /// ビットを取る (切り捨て)。
@@ -409,21 +434,24 @@ pub(super) struct Blend {
     pub atest: (bool, u32, u32),
 }
 
-/// 画素のアルファ — 平たんなら頂点のそのまま、グーローなら重みで混合する。
-/// None は画素が読めないとき。
+/// 画素の拡散色のチャンネル — 平たんなら頂点のそのまま、グーローなら重みで混合する。
 ///
 /// # 契約
 /// - 前: 画素は走査の途中 (edges はその画素の辺の関数)
 /// - 拒む: 失敗しない — None は読めない画素の印
-/// - 後: アルファ (0 から 255) か None
+/// - 後: (赤, 緑, 青, アルファ) の 8 ビットか None
 /// - 変える: なし
-fn fragment_alpha(v: &[Vertex; 3], flatc: bool, edges: [i128; 3], area: i128) -> Option<u32> {
+fn diffuse_channels(v: &[Vertex; 3], flatc: bool, edges: [i128; 3], area: i128) -> Option<(u32, u32, u32, u32)> {
     if flatc {
-        return Some((v[0].color >> 24) & 0xff);
+        let c = v[0].color;
+        return Some(((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff, (c >> 24) & 0xff));
     }
     let weights = weights_of(edges, area)?;
     let parts = [(weights[0], v[0].color), (weights[1], v[1].color), (weights[2], v[2].color)];
-    mix8(&parts, 24)
+    match (mix8(&parts, 16), mix8(&parts, 8), mix8(&parts, 0), mix8(&parts, 24)) {
+        (Some(r), Some(g), Some(b), Some(a)) => Some((r, g, b, a)),
+        _ => None,
+    }
 }
 
 /// アルファテストの比較 (D3DCMP)。1 は NEVER、2 は LESS、3 は EQUAL、4 は LESSEQUAL、
@@ -499,8 +527,8 @@ fn blend_pixel(bytes: &[u8], plane: Plane, format: Format, blend: Blend, at: (u3
     let (x, y) = at;
     let (r, g, b, a) = channels;
     let raw = plane.get(bytes, x, y)?;
-    let (dr, dg, db) = expand(format, raw)?;
-    // 565・Rgb32 にはアルファが無い — 描画先のアルファは 255 とする (d3d7blend.golden の destalpha)
+    let (dr, dg, db, _) = expand(format, raw)?;
+    // 描画先のアルファは 255 とする (実機: d3d7blend.golden の destalpha — 565 の描画先で測定)
     let da = 255;
     // 色の因子 (SRCCOLOR・DESTCOLOR 系) はチャンネルごとに値が違う (d3d7blend.golden の srccolor)
     let (or, og, ob) = (
@@ -555,77 +583,59 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
             if !inside {
                 continue;
             }
-            let (test_on, atest_func, atest_ref) = blend.atest;
-            if test_on {
-                // アルファテスト: 画素のアルファが比較を通らなければ書かない (d3d7atest.golden)
-                if !matches!(fragment_alpha(v, flatc, edges, area), Some(alpha) if alpha_passes(atest_func, alpha, atest_ref)) {
-                    continue;
+            // テクスチャは一度だけ標本化する — アルファテストにも色にも同じテクセルが要る
+            let texel: Option<(u32, u32, u32, u32)> = match texture {
+                Some(tex) => {
+                    let weights = match weights_of(edges, area) {
+                        Some(weights) => weights,
+                        None => continue,
+                    };
+                    match sample(tex, v, weights) {
+                        Some(texel) => Some(texel),
+                        None => continue,
+                    }
                 }
+                None => None,
+            };
+            // 拡散色のチャンネル — テクスチャがあっても ALPHAOP・COLOROP の入力になる
+            let (dr, dg, db, diffuse_alpha) = match diffuse_channels(v, flatc, edges, area) {
+                Some(channels) => channels,
+                None => continue,
+            };
+            // 画素のアルファ — テクスチャがあるときは ALPHAOP で作る (d3d7tex32.golden)
+            let alpha = match (texture, texel) {
+                (Some(tex), Some(tx)) => alpha_out(tex.alphaop, diffuse_alpha, tx.3),
+                _ => diffuse_alpha,
+            };
+            let (test_on, atest_func, atest_ref) = blend.atest;
+            if test_on && !alpha_passes(atest_func, alpha, atest_ref) {
+                // アルファテスト: 比較を通らなければ書かない (d3d7atest.golden)
+                continue;
             }
             let raw = if blend.enable {
                 // ブレンドが効くときは 8 ビットのチャンネルを計算し、描画先と混ぜて書き戻す
-                let weights = if !flatc || texture.is_some() {
-                    match weights_of(edges, area) {
-                        Some(weights) => Some(weights),
-                        None => continue,
-                    }
-                } else {
-                    None
-                };
-                let parts = match weights {
-                    Some(w) => [(w[0], v[0].color), (w[1], v[1].color), (w[2], v[2].color)],
-                    None => [(0, 0); 3],
-                };
-                let (mut r, mut g, mut b, a) = if flatc {
-                    let c = v0.color;
-                    ((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff, (c >> 24) & 0xff)
-                } else {
-                    match (mix8(&parts, 16), mix8(&parts, 8), mix8(&parts, 0), mix8(&parts, 24)) {
-                        (Some(r), Some(g), Some(b), Some(a)) => (r, g, b, a),
-                        _ => continue,
-                    }
-                };
-                if let Some(tex) = texture {
-                    let w = match weights {
-                        Some(w) => w,
-                        None => continue,
-                    };
-                    let texel = match sample(tex, v, w) {
-                        Some(texel) => texel,
-                        None => continue,
-                    };
-                    (r, g, b) = combine(tex.colorop, (r, g, b), texel);
+                let (mut r, mut g, mut b) = (dr, dg, db);
+                if let (Some(tex), Some(tx)) = (texture, texel) {
+                    (r, g, b) = combine(tex.colorop, (r, g, b), (tx.0, tx.1, tx.2));
                 }
                 let (x32, y32) = match (u32::try_from(at_x).ok(), u32::try_from(cy).ok()) {
                     (Some(x32), Some(y32)) => (x32, y32),
                     _ => continue,
                 };
-                match blend_pixel(bytes, plane, format, blend, (x32, y32), (r, g, b, a)) {
+                match blend_pixel(bytes, plane, format, blend, (x32, y32), (r, g, b, alpha)) {
                     Some(raw) => raw,
                     None => continue,
                 }
             } else {
-                match texture {
-                    Some(tex) => {
-                        let weights = match weights_of(edges, area) {
-                            Some(weights) => weights,
-                            None => continue,
-                        };
-                        let parts = [(weights[0], v[0].color), (weights[1], v[1].color), (weights[2], v[2].color)];
-                        let (r, g, b) = match (mix8(&parts, 16), mix8(&parts, 8), mix8(&parts, 0)) {
-                            (Some(r), Some(g), Some(b)) => (r, g, b),
-                            _ => continue,
-                        };
-                        let texel = match sample(tex, v, weights) {
-                            Some(texel) => texel,
-                            None => continue,
-                        };
-                        match modulated(format, tex.colorop, (r, g, b), texel) {
+                match (texture, texel) {
+                    (Some(tex), Some(tx)) => {
+                        let (r, g, b) = (dr, dg, db);
+                        match modulated(format, tex.colorop, (r, g, b), (tx.0, tx.1, tx.2)) {
                             Some(raw) => raw,
                             None => continue,
                         }
                     }
-                    None => match flat {
+                    _ => match flat {
                         Some(raw) => raw,
                         None => match shade(format, v, edges, area) {
                             Some(raw) => raw,

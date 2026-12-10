@@ -57,6 +57,7 @@ pub(super) const DDSD_PIXELFORMAT: u32 = 0x1000;
 pub(super) const DDSD_BACKBUFFERCOUNT: u32 = 0x20;
 pub(super) const DDPF_PALETTEINDEXED8: u32 = 0x20;
 pub(super) const DDPF_RGB: u32 = 0x40;
+pub(super) const DDPF_ALPHAPIXELS: u32 = 0x1;
 pub(super) const DDLOCK_WAIT: u32 = 0x1;
 pub(super) const DDLOCK_READONLY: u32 = 0x10;
 pub(super) const DDLOCK_WRITEONLY: u32 = 0x20;
@@ -681,6 +682,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
             let PixelFormat { size, flags, four_cc, bits, masks } = desc.format;
             match (size, flags, four_cc, bits, masks) {
                 (FORMAT_LEN, DDPF_RGB, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]) => Format::Rgb32,
+                (FORMAT_LEN, flags, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000]) if flags == DDPF_RGB | DDPF_ALPHAPIXELS => Format::Rgb32,
                 (FORMAT_LEN, DDPF_RGB, 0, 16, [0xF800, 0x7E0, 0x1F, 0]) => Format::Rgb565,
                 (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
                 _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),
@@ -708,6 +710,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         let PixelFormat { size, flags, four_cc, bits, masks } = desc.format;
         match (size, flags, four_cc, bits, masks) {
             (FORMAT_LEN, DDPF_RGB, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]) => Format::Rgb32,
+            (FORMAT_LEN, flags, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000]) if flags == DDPF_RGB | DDPF_ALPHAPIXELS => Format::Rgb32,
             (FORMAT_LEN, DDPF_RGB, 0, 16, [0xF800, 0x7E0, 0x1F, 0]) => Format::Rgb565,
             (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
             _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),

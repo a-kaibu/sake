@@ -1,0 +1,14 @@
+createex=0x00000000
+coop=0x00000000
+qi=0x00000000
+surface=0x00000000
+tex32surface=0x00000000
+dev-rgb=0x00000000
+texlock=0x00000000
+mod-white=0x000064a6
+atest-diff0=0x000064a6
+atest-ref100=0x000064a6
+atest-ref250=0x00000000
+blend-texalpha=0x00006c68
+blend-alphaarg2=0x000064a6
+blend-alphamod=0x0000742c

@@ -681,7 +681,7 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
     };
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
     let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map(|(_, _, v)| *v).unwrap_or_else(|| super::texstate_default(0, index));
-    let stage_cfg = ((tss(1), tss(2), tss(3)), (tss(13), tss(14)), tss(16) == 2);
+    let stage_cfg = ((tss(1), tss(2), tss(3)), (tss(4), tss(5), tss(6)), (tss(13), tss(14)), tss(16) == 2);
     let mut segments: Vec<[Vertex; 2]> = Vec::new();
     if primtype == D3DPT_LINELIST {
         for pair in verts.as_chunks::<2>().0 {
@@ -757,8 +757,9 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
                 plane: *texplane,
                 format: *texformat,
                 colorop: stage_cfg.0,
-                address: stage_cfg.1,
-                linear: stage_cfg.2,
+                alphaop: stage_cfg.1,
+                address: stage_cfg.2,
+                linear: stage_cfg.3,
             });
             rasterize(&mut band.bytes, band.plane, format, triple, area, view.as_ref(), blend);
         }
