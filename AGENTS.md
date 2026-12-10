@@ -51,7 +51,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 ## ライティング (d3d7light) — 実装済みの規則
 
-- 方向光 (type 3) のみ実装。点光・スポットは unsupported
+- 方向光 (type 3) と点光 (type 1) を実装。スポットは unsupported
 - **法線は正規化しない** — 生の内積を使う (lit-nzhalf: (0,0,-0.5) は半分の明るさ)。
   **光の方向は正規化する** (lit-dirhalf: direction (0,0,0.5) でも白)
 - 拡散は max(0, n・-d) をチャンネルごとに 源×光の色×dot — 源はステート 145 で
@@ -81,7 +81,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - **D3DVIEWPORT7 の x・y・幅・高さは DWORD の整数** (z だけ浮動小数点ビット) —
   initial_viewport が整数で埋めることからも確定的。f32::from_bits すると全く描かれない罠
 - **ライティング (ステート 137) は既定で有効** — 法線の無い頂点は真っ黒になる。
-  プローブは必ず set_render_state(dev, 137, 0) せよ。法線つきのライティング本体は未実装 (unsupported)
+  プローブは必ず set_render_state(dev, 137, 0) せよ。法線つきのライティングは方向光・点光まで三者一致済み
 - DIFFUSE の無い XYZ 頂点は白で描かれる。SPECULAR はパースするが色には未適用
 - カリングは変換後の画面空間で効く (ndc-rev は消える)。z のクリッピングは未実装
 - 透視の確認: w=2z・z/w=0.5 で遠面を避けないと三角形ごと消える (proj-w の測定参照)
