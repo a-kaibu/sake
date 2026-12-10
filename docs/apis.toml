@@ -2247,7 +2247,7 @@ unsupported = [
     "読めない引数",
     "主面の画素への直のアクセス",
 ]
-verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw"]
+verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge"]
 
 [[api]]
 module = "ddraw"
@@ -2301,7 +2301,7 @@ unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999"]
+verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: srcblend-default, destblend-default, blend99set, blend99draw", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default"]
 
 [[api]]
 module = "ddraw"

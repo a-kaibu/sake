@@ -713,6 +713,11 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
         enable: dev.states.get(27).copied().unwrap_or(0) != 0,
         src: dev.states.get(19).copied().unwrap_or(2),
         dst: dev.states.get(20).copied().unwrap_or(1),
+        atest: (
+            dev.states.get(15).copied().unwrap_or(0) != 0,
+            dev.states.get(25).copied().unwrap_or(8),
+            dev.states.get(24).copied().unwrap_or(0),
+        ),
     };
     let mut segments: Vec<[Vertex; 2]> = Vec::new();
     if primtype == D3DPT_LINELIST {

@@ -279,6 +279,47 @@ pub(super) struct Blend {
     pub enable: bool,
     pub src: u32,
     pub dst: u32,
+    /// アルファテスト — ステート 15 (有効か)・25 (比較)・24 (参照)。
+    pub atest: (bool, u32, u32),
+}
+
+/// 画素のアルファ — 平たんなら頂点のそのまま、グーローなら重みで混合する。
+/// None は画素が読めないとき。
+///
+/// # 契約
+/// - 前: 画素は走査の途中 (edges はその画素の辺の関数)
+/// - 拒む: 失敗しない — None は読めない画素の印
+/// - 後: アルファ (0 から 255) か None
+/// - 変える: なし
+fn fragment_alpha(v: &[Vertex; 3], flatc: bool, edges: [i128; 3], area: i128) -> Option<u32> {
+    if flatc {
+        return Some((v[0].color >> 24) & 0xff);
+    }
+    let weights = weights_of(edges, area)?;
+    let parts = [(weights[0], v[0].color), (weights[1], v[1].color), (weights[2], v[2].color)];
+    mix8(&parts, 24)
+}
+
+/// アルファテストの比較 (D3DCMP)。1 は NEVER、2 は LESS、3 は EQUAL、4 は LESSEQUAL、
+/// 5 は GREATER、6 は NOTEQUAL、7 は GREATEREQUAL、8 は ALWAYS。参照は 255 に切り詰めない
+/// (実機: d3d7atest.golden の ref256 — 255 でも 256 以上には届かない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 画素を書くなら true
+/// - 変える: なし
+fn alpha_passes(func: u32, alpha: u32, reference: u32) -> bool {
+    match func {
+        1 => false,
+        2 => alpha < reference,
+        3 => alpha == reference,
+        4 => alpha <= reference,
+        5 => alpha > reference,
+        6 => alpha != reference,
+        7 => alpha >= reference,
+        _ => true,
+    }
 }
 
 /// ブレンドの因子の重み (0 から 255)。ZERO (1) は 0、ONE (2) は 255、SRCCOLOR (3) と
@@ -371,7 +412,8 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
     let high_x = floor_div(max_x).min(width.saturating_sub(1));
     let low_y = ceil_div(min_y).max(0);
     let high_y = floor_div(max_y).min(height.saturating_sub(1));
-    let flat = if v0.color == v1.color && v1.color == v2.color { flat_raw(format, v0.color) } else { None };
+    let flatc = v0.color == v1.color && v1.color == v2.color;
+    let flat = if flatc { flat_raw(format, v0.color) } else { None };
     for cy in low_y..=high_y {
         for at_x in low_x..=high_x {
             let (px, py) = match (at_x.checked_mul(unit), cy.checked_mul(unit)) {
@@ -387,9 +429,15 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
             if !inside {
                 continue;
             }
+            let (test_on, atest_func, atest_ref) = blend.atest;
+            if test_on {
+                // アルファテスト: 画素のアルファが比較を通らなければ書かない (d3d7atest.golden)
+                if !matches!(fragment_alpha(v, flatc, edges, area), Some(alpha) if alpha_passes(atest_func, alpha, atest_ref)) {
+                    continue;
+                }
+            }
             let raw = if blend.enable {
                 // ブレンドが効くときは 8 ビットのチャンネルを計算し、描画先と混ぜて書き戻す
-                let flatc = v0.color == v1.color && v1.color == v2.color;
                 let weights = if !flatc || texture.is_some() {
                     match weights_of(edges, area) {
                         Some(weights) => Some(weights),
