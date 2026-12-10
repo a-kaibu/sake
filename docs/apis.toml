@@ -2157,8 +2157,6 @@ verified = ["d3d7vp.golden: setvp, setvp-null, setvp-outside, setvp-zero, setvp-
 
 [[api]]
 module = "ddraw"
-[[api]]
-[[api]]
 name = "IDirect3DDevice7::DrawIndexedPrimitive"
 args = 8
 contract = "索引の示す頂点で描く — 並べ替えた頂点の列の DrawPrimitive と同じ。索引の数が 3 の倍数でなければ描ける分だけ。未知の種類は何もせず DD_OK (d3d7idx.golden) @test(sake::d3d7idx d3d7idx::the_d3d7idx_scenario_matches_windows)"
@@ -2171,8 +2169,10 @@ unsupported = [
     "主面の描画先",
     "頂点の数を超える索引",
 ]
+verified = ["d3d7idx.golden: list012, list210, count0, count4, strip, two, badtype"]
 
 [[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::SetTexture"
 args = 3
 contract = "段にテクスチャを据える — 実機は検査しないので NULL も面でないものも段 99 も DD_OK (d3d7tex.golden)。NULL は段を空にする @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)"
@@ -2180,8 +2180,33 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "IDirect3DDevice7 のオブジェクトでないポインタ",
 ]
+verified = ["d3d7tex.golden: settex-null, settex-nontexture, settex-stage99, settex-ok"]
 
 [[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::GetTextureStageState"
+args = 4
+contract = "段のステートの値を書く — 書いたもの、無ければ既定 (COLOROP は段 0 が MODULATE で他は DISABLE、ALPHAOP は段 0 が SELECTARG1、アドレッシングは WRAP、フィルタは POINT)。実機は検査しないので段 99 もステート 99 も 0 も DD_OK @test(sake::d3d7tss d3d7tss::the_d3d7tss_scenario_matches_windows)"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "NULL の出力先",
+]
+verified = ["d3d7tss.golden: def-colorop, def-alphaop, def-address, getss-stage99, getss-state99, getss-state0"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::SetTextureStageState"
+args = 4
+contract = "段のステートに値を覚える — 実機は検査しないので段 99 もステート 99 も DD_OK。ADDRESS (12) はレガシーで両軸 (13・14) に展開する @test(sake::d3d7tss d3d7tss::the_d3d7tss_scenario_matches_windows)"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7tss.golden: setss-stage99, setss-state99, setss-ok, uv-control, op-modulate, filter-lin-half"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::GetTexture"
 args = 3
 contract = "段のテクスチャのポインタを書く。据えていなければ 0 (d3d7tex.golden の gettex-default) @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)"
@@ -2189,8 +2214,10 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "IDirect3DDevice7 のオブジェクトでないポインタ",
 ]
+verified = ["d3d7tex.golden: gettex-default, gettex-null, gettex, gettex-is-tex"]
 
 [[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::SetTransform"
 args = 3
 contract = "種類 1 から 6 なら行列を写す。どんな種類でも DD_OK — 実機は未知の種類の書き込みを拒まない。"
@@ -2247,7 +2274,7 @@ unsupported = [
     "読めない引数",
     "主面の画素への直のアクセス",
 ]
-verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge"]
+verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half"]
 
 [[api]]
 module = "ddraw"

@@ -137,7 +137,7 @@ const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
 /// - 後: 装置の状態への参照
 /// - 失敗: 何も変えない
-fn device7<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
+pub(super) fn device7<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     match win.ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, "IDirect3DDevice7 のオブジェクトでないポインタ")),
@@ -153,7 +153,7 @@ fn device7<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a Dev
 /// - 後: 装置の状態への可変の参照
 /// - 変える: win.ddraw
 /// - 失敗: 何も変えない
-fn device7_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
+pub(super) fn device7_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
     match win.ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, "IDirect3DDevice7 のオブジェクトでないポインタ")),
@@ -199,7 +199,7 @@ pub(super) fn create_device(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     let states = core::array::from_fn(|index| STATE_DEFAULTS.get(index).copied().flatten().unwrap_or(0));
     let viewport = initial_viewport(win, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { device, surface, states, in_scene: false, viewport, transforms, textures: Vec::new() }));
+    let kind = Kind::Device7(Box::new(Device7State { device, surface, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new() }));
     let addr = new_object(win, env, &super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(win, API, device)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
@@ -540,49 +540,9 @@ pub(super) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, [this, count, r
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 前: なし
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
-/// - 後: 段にテクスチャを据える — 実機は検査しないので NULL も面でないものも段 99 も
-///   DD_OK (d3d7tex.golden)。NULL は段を空にする @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる win — 参照の貸し借りの途中で止まりうる
-pub(super) fn set_texture(win: &mut Windows, env: &mut Env<'_>, _: At, [this, stage, texture]: [u32; 3]) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::SetTexture";
-    let _ = device7(win, API, this)?;
-    let known = texture != 0 && win.ddraw.objects.contains_key(&texture);
-    if known {
-        retain(win, API, texture)?;
-    }
-    let dev = device7_mut(win, API, this)?;
-    let old = dev.textures.iter().position(|(at, _)| *at == stage).map(|at| dev.textures.remove(at).1);
-    if texture != 0 {
-        device7_mut(win, API, this)?.textures.push((stage, texture));
-    }
-    if let Some(old) = old
-        && win.ddraw.objects.contains_key(&old)
-    {
-        let _ = drop_ref(win, env, old)?;
-    }
-    Ok(Reply::Return(DD_OK))
-}
 
-/// # 契約
-/// - 前: なし
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
-/// - 後: 段のテクスチャのポインタを書く。据えていなければ 0 (d3d7tex.golden の gettex-default)
-///   @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 書き込みの途中で止まりうる
-pub(super) fn get_texture(win: &mut Windows, env: &mut Env<'_>, _: At, [this, stage, out]: [u32; 3]) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::GetTexture";
-    let texture = device7(win, API, this)?.textures.iter().find(|(at, _)| *at == stage).map(|(_, h)| *h).unwrap_or(0);
-    if texture != 0 && win.ddraw.objects.contains_key(&texture) {
-        retain(win, API, texture)?;
-    }
-    write_out(win, env, API, out, &texture.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}
+
+
 
 /// # 契約
 /// - 前: なし
@@ -719,6 +679,9 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
             dev.states.get(24).copied().unwrap_or(0),
         ),
     };
+    // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
+    let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map(|(_, _, v)| *v).unwrap_or_else(|| super::texstate_default(0, index));
+    let stage_cfg = ((tss(1), tss(2), tss(3)), (tss(13), tss(14)), tss(16) == 2);
     let mut segments: Vec<[Vertex; 2]> = Vec::new();
     if primtype == D3DPT_LINELIST {
         for pair in verts.as_chunks::<2>().0 {
@@ -789,7 +752,14 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
             _ => area > 0,
         };
         if draw {
-            let view = tex_band.as_ref().map(|(texband, texplane, texformat)| raster::Texture { bytes: texband.bytes.as_slice(), plane: *texplane, format: *texformat });
+            let view = tex_band.as_ref().map(|(texband, texplane, texformat)| raster::Texture {
+                bytes: texband.bytes.as_slice(),
+                plane: *texplane,
+                format: *texformat,
+                colorop: stage_cfg.0,
+                address: stage_cfg.1,
+                linear: stage_cfg.2,
+            });
             rasterize(&mut band.bytes, band.plane, format, triple, area, view.as_ref(), blend);
         }
     }

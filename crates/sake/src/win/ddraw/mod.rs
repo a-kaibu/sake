@@ -12,6 +12,7 @@ mod desc;
 mod raster;
 mod tables;
 mod surface;
+mod tex;
 pub mod vtables;
 
 use std::collections::BTreeMap;
@@ -72,6 +73,36 @@ pub(crate) struct Device7 {
     /// SetTexture で据えたテクスチャの面 (段, ポインタ)。実機は検査しないので何でも入る
     /// (d3d7tex.golden — NULL も面でないものも段 99 も DD_OK)。
     pub(crate) textures: Vec<(u32, u32)>,
+    /// SetTextureStageState で書いた値 (段, ステート, 値)。実機は検査しないので段 99 も
+    /// ステート 99 も DD_OK (d3d7tss.golden)。読みは既定に倒す。
+    pub(crate) texstates: Vec<(u32, u32, u32)>,
+}
+
+/// テクスチャのステージのステートの既定 (実機: d3d7tss.golden)。COLOROP (1) は段 0 が
+/// MODULATE (4) で他は DISABLE (1)、ALPHAOP (4) は段 0 が SELECTARG1 (2) で他は DISABLE、
+/// COLORARG1 (2) は TEXTURE (2)、COLORARG2 (3) は CURRENT (1)、ALPHAARG1 (5)・ALPHAARG2 (6) も
+/// 同じ形、アドレッシング (12 から 14) は WRAP (1)、フィルタ (16 から 18) は POINT (1)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 段とステートの既定の値
+/// - 変える: なし
+pub(crate) fn texstate_default(stage: u32, state: u32) -> u32 {
+    match state {
+        1 | 4 => {
+            if stage == 0 {
+                if state == 1 { 4 } else { 2 }
+            } else {
+                1
+            }
+        }
+        2 | 5 => 2,
+        3 | 6 => 1,
+        12..=14 => 1,
+        16..=18 => 1,
+        _ => 0,
+    }
 }
 
 /// DirectDraw の状態。

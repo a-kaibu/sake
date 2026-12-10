@@ -175,6 +175,15 @@ pub const D3D7ATEST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7atest
 /// `d3d7atest` の Windows での出力。
 pub const D3D7ATEST_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7atest.golden");
 
+/// `d3d7tss` の終了のコード。
+pub const D3D7TSS_EXIT: u32 = 42;
+
+/// Direct3D 7 のテクスチャのステージのステートのゲスト (`guest/d3d7tss.c`)。
+pub const D3D7TSS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7tss.exe"));
+
+/// `d3d7tss` の Windows での出力。
+pub const D3D7TSS_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7tss.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 

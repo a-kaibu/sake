@@ -203,6 +203,13 @@ pub(super) struct Texture<'a> {
     pub bytes: &'a [u8],
     pub plane: Plane,
     pub format: Format,
+    /// 色の演算 — COLOROP (1 は DISABLE・2 は SELECTARG1・3 は SELECTARG2・4 は MODULATE・
+    /// 5 は MODULATE2X・7 は ADD) と COLORARG1・COLORARG2 (0 は DIFFUSE・1 は CURRENT・2 は TEXTURE)。
+    pub colorop: (u32, u32, u32),
+    /// アドレッシング — ADDRESSU・ADDRESSV (1 は WRAP・2 は MIRROR・3 は CLAMP)。
+    pub address: (u32, u32),
+    /// MAGFILTER が線形 (2) なら true。
+    pub linear: bool,
 }
 
 /// 面の形式の生の値を 8 ビットのチャンネルへ広げる。565 は桁を左に詰めるだけ
@@ -226,6 +233,40 @@ fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32)> {
     }
 }
 
+/// uv をアドレッシングの規則で写す (2^32 の固定小数点のまま)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: WRAP (1) は小数部、MIRROR (2) は周期 2 の三角波、CLAMP (3) は 0 から 1 に止めた値
+///   (実機: d3d7tss.golden — 既定は WRAP、負の uv も切り上げ方向へ巻く)
+/// - 変える: なし
+fn address_uv(mode: u32, u: i128) -> i128 {
+    const ONE: i128 = 1i128 << 32;
+    match mode {
+        2 => {
+            // MIRROR: 周期 2 の三角波 — 負は正に写ってから反射する
+            let t = u.rem_euclid(ONE.checked_mul(2).unwrap_or(ONE));
+            if t >= ONE { ONE.checked_mul(2).unwrap_or(ONE).saturating_sub(t) } else { t }
+        }
+        3 => u.clamp(0, ONE),
+        // WRAP (既定) とそれ以外: 小数部だけ残す — rem_euclid で負も 0 以上に
+        _ => u.rem_euclid(ONE),
+    }
+}
+
+/// テクセルをひとつ読む。
+///
+/// # 契約
+/// - 前: 座標はテクスチャの中
+/// - 拒む: 失敗しない (対応しない形式なら `None`)
+/// - 後: テクセルの (赤, 緑, 青) の 8 ビット
+/// - 変える: なし
+fn texel_at(texture: &Texture<'_>, x: u32, y: u32) -> Option<(u32, u32, u32)> {
+    let raw = texture.plane.get(texture.bytes, x, y)?;
+    expand(texture.format, raw)
+}
+
 /// テクスチャを重みで標本化する。uv は頂点の値を重みで混ぜ、テクセルの番号は
 /// u×幅の切り捨て (実機: d3d7tex.golden — 中心への最近ではなく切り捨て)。
 ///
@@ -241,16 +282,107 @@ fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<
         u_acc = u_acc.checked_add(w.checked_mul(vert.tu)?)?;
         v_acc = v_acc.checked_add(w.checked_mul(vert.tv)?)?;
     }
-    let u = u_acc.checked_shr(WEIGHT_BITS)?;
-    let vv = v_acc.checked_shr(WEIGHT_BITS)?;
-    // テクセルの番号は u×幅の切り捨て。はみ出す分は端に止める (実機の巻き方は未測定)
+    let u = address_uv(texture.address.0, u_acc.checked_shr(WEIGHT_BITS)?);
+    let vv = address_uv(texture.address.1, v_acc.checked_shr(WEIGHT_BITS)?);
     let wide = i128::from(texture.plane.width());
     let high = i128::from(texture.plane.height());
-    let tx = u.checked_mul(wide)?.checked_shr(32)?.clamp(0, wide.saturating_sub(1));
-    let ty = vv.checked_mul(high)?.checked_shr(32)?.clamp(0, high.saturating_sub(1));
-    let (x, y) = (u32::try_from(tx).ok()?, u32::try_from(ty).ok()?);
-    let raw = texture.plane.get(texture.bytes, x, y)?;
-    expand(texture.format, raw)
+    // テクセルの番号は u×幅の切り捨て (実機: d3d7tex.golden — 中心への最近ではなく切り捨て)。
+    // ちょうど整数の境界では下のテクセルに倒れる (d3d7tss.golden の filter-point-half —
+    // 内挿の量子化がわずかに下に出るためと思われる。1 ulp 引いて再現する)
+    if !texture.linear {
+        let biased = u.checked_sub(1)?;
+        let biasedv = vv.checked_sub(1)?;
+        let tx = biased.checked_mul(wide)?.checked_shr(32)?.clamp(0, wide.saturating_sub(1));
+        let ty = biasedv.checked_mul(high)?.checked_shr(32)?.clamp(0, high.saturating_sub(1));
+        let (x, y) = (u32::try_from(tx).ok()?, u32::try_from(ty).ok()?);
+        return texel_at(texture, x, y);
+    }
+    // 線形: テクセルの中心は (i+0.5)/幅 — 間の位置で隣と混ぜる (実機: d3d7tss.golden の
+    // filter-lin-half — 真ん中では半々)。端のテクセルの番号は端に止める。精密な丸めは未測定。
+    const HALF: i128 = 1i128 << 31;
+    let su = u.checked_mul(wide)?.checked_sub(HALF)?;
+    let sv = vv.checked_mul(high)?.checked_sub(HALF)?;
+    let tap = |s: i128, len: i128| -> Option<(i128, i128, i128)> {
+        // 床への除法 (負も手前へ) — 分数は 0 以上 1 未満
+        let base = s.checked_div_euclid(ONE_DIV)?;
+        let frac = s.checked_rem_euclid(ONE_DIV)?;
+        let last = len.saturating_sub(1);
+        let t0 = base.clamp(0, last);
+        let t1 = base.checked_add(1)?.clamp(0, last);
+        Some((t0, t1, frac))
+    };
+    const ONE_DIV: i128 = 1i128 << 32;
+    let (xu, x1, fu) = tap(su, wide)?;
+    let (yv, y1, fv) = tap(sv, high)?;
+    let mut acc = (0u32, 0u32, 0u32);
+    let mut total = 0i128;
+    for (tx, wx) in [(xu, ONE_DIV.checked_sub(fu)?), (x1, fu)] {
+        for (ty, wy) in [(yv, ONE_DIV.checked_sub(fv)?), (y1, fv)] {
+            let w = wx.checked_mul(wy)?.checked_shr(32)?;
+            if w == 0 {
+                continue;
+            }
+            let (x, y) = (u32::try_from(tx).ok()?, u32::try_from(ty).ok()?);
+            let (r, g, b) = texel_at(texture, x, y)?;
+            for (channel, part) in [(r, &mut acc.0), (g, &mut acc.1), (b, &mut acc.2)] {
+                *part = part.checked_add(u32::try_from(w.checked_mul(i128::from(channel))?.checked_shr(32)?).ok()?)?;
+            }
+            total = total.checked_add(w)?;
+        }
+    }
+    if total == 0 {
+        return None;
+    }
+    Some(acc)
+}
+
+/// 8 ビットのチャンネルを面の形式の生の値に収める。桁は上のビットを取る (切り捨て)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (対応しない形式なら `None`)
+/// - 後: 形式に収まる生の値
+/// - 変える: なし
+fn pack(format: Format, r: u32, g: u32, b: u32) -> Option<u32> {
+    match format {
+        Format::Rgb565 => Some(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)),
+        Format::Rgb32 => Some((r << 16) | (g << 8) | b),
+        Format::Indexed8 => None,
+    }
+}
+
+/// テクスチャのステージの色の演算 (D3DTOP)。拡散色とテクセルから最後の 8 ビットの
+/// チャンネルを作る。MODULATE (4) は (a×b)>>8、MODULATE2X (5) はその二倍 (飽和)、
+/// ADD (7) は飽和の和、SELECTARG1 (2)・SELECTARG2 (3) は引数の片方、DISABLE (1) は
+/// 拡散色そのまま (実機: d3d7tss.golden)。引数の選択は DIFFUSE (0) と CURRENT (1) を
+/// 同じ拡散色、TEXTURE (2) をテクセルとみなす (段 0 では CURRENT は DIFFUSE に等しい)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない — 未知の演算は変調に倒す
+/// - 後: 0 から 255 のチャンネル
+/// - 変える: なし
+pub(super) fn combine(colorop: (u32, u32, u32), diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -> (u32, u32, u32) {
+    let (op, arg1, arg2) = colorop;
+    let pick = |sel: u32| if sel == 2 { texel } else { diffuse };
+    match op {
+        1 => diffuse,
+        2 => pick(arg1),
+        3 => pick(arg2),
+        5 => {
+            let m = |a: u32, b: u32| (a.checked_mul(b).unwrap_or(0) >> 8).checked_mul(2).unwrap_or(255).min(255);
+            (m(diffuse.0, texel.0), m(diffuse.1, texel.1), m(diffuse.2, texel.2))
+        }
+        7 => {
+            let a = |x: u32, y: u32| x.checked_add(y).unwrap_or(255).min(255);
+            (a(diffuse.0, texel.0), a(diffuse.1, texel.1), a(diffuse.2, texel.2))
+        }
+        // MODULATE (4) と未知: チャンネルごと (a×b)>>8
+        _ => {
+            let m = |a: u32, b: u32| a.checked_mul(b).unwrap_or(0) >> 8;
+            (m(diffuse.0, texel.0), m(diffuse.1, texel.1), m(diffuse.2, texel.2))
+        }
+    }
 }
 
 /// 拡散色とテクセルを変調して面の形式の生の値にする。チャンネルごとに (a×b)>>8 で
@@ -262,15 +394,9 @@ fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<
 /// - 拒む: 失敗しない (対応しない形式なら `None`)
 /// - 後: 形式に収まる生の値
 /// - 変える: なし
-fn modulated(format: Format, diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -> Option<u32> {
-    // チャンネルは 255 までなので積は溢れない — 尽きたときの 0 は到達しない
-    let m = |a: u32, b: u32| a.checked_mul(b).unwrap_or(0) >> 8;
-    let (r, g, b) = (m(diffuse.0, texel.0), m(diffuse.1, texel.1), m(diffuse.2, texel.2));
-    match format {
-        Format::Rgb565 => Some(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)),
-        Format::Rgb32 => Some((r << 16) | (g << 8) | b),
-        Format::Indexed8 => None,
-    }
+fn modulated(format: Format, colorop: (u32, u32, u32), diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -> Option<u32> {
+    let (r, g, b) = combine(colorop, diffuse, texel);
+    pack(format, r, g, b)
 }
 
 /// アルファブレンドの設定 — レンダーステート 27 (有効か)・19 (ソースの因子)・20 (描画先の因子)。
@@ -468,10 +594,7 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
                         Some(texel) => texel,
                         None => continue,
                     };
-                    // 変調はチャンネルごと (a×b)>>8 — modulated と同じ規則
-                    r = r.checked_mul(texel.0).unwrap_or(0) >> 8;
-                    g = g.checked_mul(texel.1).unwrap_or(0) >> 8;
-                    b = b.checked_mul(texel.2).unwrap_or(0) >> 8;
+                    (r, g, b) = combine(tex.colorop, (r, g, b), texel);
                 }
                 let (x32, y32) = match (u32::try_from(at_x).ok(), u32::try_from(cy).ok()) {
                     (Some(x32), Some(y32)) => (x32, y32),
@@ -497,7 +620,7 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
                             Some(texel) => texel,
                             None => continue,
                         };
-                        match modulated(format, (r, g, b), texel) {
+                        match modulated(format, tex.colorop, (r, g, b), texel) {
                             Some(raw) => raw,
                             None => continue,
                         }

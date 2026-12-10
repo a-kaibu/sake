@@ -140,6 +140,16 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   広げ、(s×fs + d×fd)>>8 — zero-alpha でも描画先は 1 暗くなる。加算は 255 に飽和。書き戻しは
   切り捨て。不正な因子 (99) は ONE と同じ。DESTALPHA は 565 にアルファが無いので 255。
   色の因子 (SRCCOLOR・INVSRCCOLOR・DESTCOLOR・INVDESTCOLOR) も同じ算術で説明できる (実装済み)。SAT 系 (11-14) は未測定。
+
+## テクスチャのステージのステート (d3d7tss)
+
+- Get/SetTextureStageState は完全に無検査 — 段 99・ステート 99・0 すべて DD_OK。NULL の出力先は実機でクラッシュ (測定不能なので unsupported)
+- 既定: COLOROP は段 0 = MODULATE (4)・他 = DISABLE (1)。ALPHAOP は段 0 = SELECTARG1 (2)。COLORARG1 = TEXTURE (2)・COLORARG2 = CURRENT (1)。アドレッシングは WRAP (1)、フィルタは POINT (1)
+- アドレッシング: WRAP は小数部 (rem_euclid で負も 0 以上に)、MIRROR は周期 2 の三角波 (負は正に写ってから反射)、CLAMP は [0,1]。ADDRESS (12) はレガシーで両軸に展開
+- COLOROP: MODULATE は (a×b)>>8、MODULATE2X はその二倍 (飽和)、ADD は飽和の和、SELECTARG1/2 は引数そのまま (変調の桁落ちなし)、DISABLE は拡散色
+- 線形フィルタ: テクセルの中心は (i+0.5)/幅 — 真ん中では半々に混ぜる。精密な丸め規則は未測定 (近似実装)
+- **点標本は整数の境界で下のテクセルに倒れる** (filter-point-half): u=0.5 ちょうどで x1 (x2 ではない)。内挿の量子化がわずかに下に出るためと思われ、1 ulp のバイアスで再現している — 厳密な機構は未解明
+- アルファのパイプライン (ALPHAOP SELECTARG1 → テクスチャのアルファ) は未実装 — 画素のアルファは今も拡散色から来る。565 テクスチャでのアルファテストの相互作用は未測定
   グーローのアルファ内挿・テクスチャ+ブレンドの組み合わせは未測定
 - **DrawIndexedPrimitive 実装済み** (三者一致 d3d7idx)。索引は頂点の並べ替えと同じ意味。
   索引の数が 3 の倍数でなければ描ける分だけ。未知の種類は DD_OK。**範囲外の索引と NULL の
