@@ -2810,7 +2810,6 @@ name = "IDirectDraw7::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
 unsupported = [
-    "知らない色表のフラグ",
     "集約 (pUnkOuter)",
     "読めない引数",
     "書けない出力先",
@@ -3005,7 +3004,6 @@ contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして
 unsupported = [
     "古い IDirectDraw を二度目に問い合わせる",
     "IDirect3D7 を二度目に問い合わせる",
-    "IDirectDraw7・IDirectDraw・IDirect3D7 以外のインターフェイス",
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
@@ -6019,7 +6017,6 @@ name = "IDirectDraw::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
 unsupported = [
-    "知らない色表のフラグ",
     "集約 (pUnkOuter)",
     "読めない引数",
     "書けない出力先",
@@ -6190,6 +6187,530 @@ unsupported = [
 ]
 verified = ["ddflip.golden: waitvb=0x80070057", "ddflip.golden: waitvb1=0x00000000", "ddflip.golden: waitvb2=0x80004001", "ddflip.golden: waitvb8=0x80070057"]
 
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-addref"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::Compact"
+args = 1
+contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-compact"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::CreateClipper"
+args = 4
+contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
+unsupported = [
+    "0 以外のフラグか集約 (pUnkOuter)",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-mkclip, dd2-mkclip-out"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::CreatePalette"
+args = 5
+contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
+unsupported = [
+    "集約 (pUnkOuter)",
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-mkpal, dd2-mkpal-out"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::CreateSurface"
+args = 4
+contract = "記述の大きさが 0x6c でなければ E_INVALIDARG — 0x7c は失敗 (実機: ddver.golden)。v1 と同じく小さい記述を広げて読み、v7 と同じ規則で面を作る。"
+unsupported = [
+    "集約 (pUnkOuter)",
+    "読めない引数",
+    "書けない出力先",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: cs0x0000006c"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::DuplicateSurface"
+args = 3
+contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-dup, dd2-dup-out"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::EnumDisplayModes"
+args = 5
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+unsupported = [
+    "旗か絞り込みの記述のある列挙",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-edm, dd2-edm-n"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::EnumSurfaces"
+args = 5
+contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-esu3, dd2-esu3-n, dd2-esu0"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::FlipToGDISurface"
+args = 1
+contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-flipgdi"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::GetCaps"
+args = 3
+contract = "DDCAPS の大きさが 0x13c・0x16c・0x17c のとき、参照機の能力の表 (装置側と HEL 側で別) を大きさに収まる欄まで書いて DD_OK。両方 NULL か大きさの合わない構造なら E_INVALIDARG。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-getcaps"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::GetDisplayMode"
+args = 2
+contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
+unsupported = [
+    "書けない出力先",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-getmode, dd2-mode-h, dd2-mode-w"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::GetFourCCCodes"
+args = 3
+contract = "実機どおり DD_OK を返すだけで個数を変えない。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-fourcc, dd2-fourcc-n"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::GetGDISurface"
+args = 2
+contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-gdisurf"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::GetMonitorFrequency"
+args = 2
+contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-monfreq"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::GetScanLine"
+args = 2
+contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-scanline"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::GetVerticalBlankStatus"
+args = 2
+contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-vblank"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::Initialize"
+args = 2
+contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-init"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::QueryInterface"
+args = 3
+contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) なら新しいインターフェイスを作って返して DD_OK。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-qi-dd7"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す (IDirectDraw7 は残る)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-rel-x"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::RestoreDisplayMode"
+args = 1
+contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-restoremode"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::SetCooperativeLevel"
+args = 3
+contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。DDSCL_NORMAL なら hWnd は NULL でよい。排他レベルは主面の連鎖を作って Flip できる。"
+unsupported = [
+    "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル",
+    "ウィンドウでない hWnd",
+    "排他レベルの NULL の hWnd",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-coop"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::SetDisplayMode"
+args = 6
+contract = "幅・高さ・深さの3引数で v7 の規則 (refresh・flags は 0) — 無いモードや 0 寸法は E_NOTIMPL (実機: ddlegacy.golden)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-setmode0x5"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::WaitForVerticalBlank"
+args = 3
+contract = "flags が 1 (DDWAITVB_BLOCKBEGIN) なら DD_OK、2 (BLOCKEND) なら E_NOTIMPL、それ以外は DDERR_INVALIDPARAMS。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd2-waitvb0"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-addref"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::Compact"
+args = 1
+contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-compact"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::CreateClipper"
+args = 4
+contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
+unsupported = [
+    "0 以外のフラグか集約 (pUnkOuter)",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-mkclip, dd4-mkclip-out"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::CreatePalette"
+args = 5
+contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
+unsupported = [
+    "集約 (pUnkOuter)",
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-mkpal, dd4-mkpal-out"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::CreateSurface"
+args = 4
+contract = "記述の大きさが 0x7c (v7 と同じ) でなければ E_INVALIDARG — 0x6c や 0x68 は失敗 (実機: ddver.golden)。v7 と同じ規則で面を作る。"
+unsupported = [
+    "集約 (pUnkOuter)",
+    "読めない引数",
+    "書けない出力先",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: cs0x0000007c"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::DuplicateSurface"
+args = 3
+contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-dup, dd4-dup-out"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::EnumDisplayModes"
+args = 5
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+unsupported = [
+    "旗か絞り込みの記述のある列挙",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-edm, dd4-edm-n"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::EnumSurfaces"
+args = 5
+contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-esu3, dd4-esu3-n, dd4-esu0"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::FlipToGDISurface"
+args = 1
+contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-flipgdi"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::GetCaps"
+args = 3
+contract = "DDCAPS の大きさが 0x13c・0x16c・0x17c のとき、参照機の能力の表 (装置側と HEL 側で別) を大きさに収まる欄まで書いて DD_OK。両方 NULL か大きさの合わない構造なら E_INVALIDARG。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-getcaps"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::GetDisplayMode"
+args = 2
+contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
+unsupported = [
+    "書けない出力先",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-getmode, dd4-mode-h, dd4-mode-w"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::GetFourCCCodes"
+args = 3
+contract = "実機どおり DD_OK を返すだけで個数を変えない。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-fourcc, dd4-fourcc-n"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::GetGDISurface"
+args = 2
+contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-gdisurf"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::GetMonitorFrequency"
+args = 2
+contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-monfreq"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::GetScanLine"
+args = 2
+contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-scanline"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::GetVerticalBlankStatus"
+args = 2
+contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-vblank"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::Initialize"
+args = 2
+contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-init"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::QueryInterface"
+args = 3
+contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) なら新しいインターフェイスを作って返して DD_OK。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-qi-dd7, dd4-qi-dd2, dd4-qi-dd4, dd4-same, dd4-qi-bogus"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す (IDirectDraw7 は残る)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-rel-x"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::RestoreDisplayMode"
+args = 1
+contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-restoremode"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::SetCooperativeLevel"
+args = 3
+contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。DDSCL_NORMAL なら hWnd は NULL でよい。排他レベルは主面の連鎖を作って Flip できる。"
+unsupported = [
+    "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル",
+    "ウィンドウでない hWnd",
+    "排他レベルの NULL の hWnd",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-coop"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::SetDisplayMode"
+args = 6
+contract = "幅・高さ・深さの3引数で v7 の規則 (refresh・flags は 0) — 無いモードや 0 寸法は E_NOTIMPL (実機: ddlegacy.golden)。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-setmode0"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::WaitForVerticalBlank"
+args = 3
+contract = "flags が 1 (DDWAITVB_BLOCKBEGIN) なら DD_OK、2 (BLOCKEND) なら E_NOTIMPL、それ以外は DDERR_INVALIDPARAMS。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddver.golden: dd4-waitvb0"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::AddRef"

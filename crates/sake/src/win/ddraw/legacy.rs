@@ -9,6 +9,10 @@ use super::desc::{Layout, SurfaceDesc};
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
 use super::{Device, Kind};
 
+/// IDirectDraw4 の IID。
+const IID_V4: [u8; 16] = super::api::guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
+/// IDirectDraw2 の IID。
+const IID_V2: [u8; 16] = super::api::guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
 /// IDirectDrawSurface (v1) の IID。
 const IID_SURF1: [u8; 16] = super::api::guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 use crate::end::End;
@@ -34,6 +38,23 @@ const IID_V7: [u8; 16] = super::api::guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x
 fn legacy_device(win: &Windows, api: &'static str, this: u32) -> Result<u32, End> {
     match win.ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Legacy { device }) => Ok(*device),
+        Some(Kind::LegacyVersioned { device, .. }) => Ok(*device),
+        Some(_) => Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")),
+        None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
+    }
+}
+
+/// 版のある古いインターフェイス (v2・v4) から本体を引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 版のある古いインターフェイスでなければ `End`
+/// - 後: 本体の番地
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn versioned_device(win: &Windows, api: &'static str, this: u32) -> Result<(u32, u8), End> {
+    match win.ddraw.objects.get(&this).map(|object| &object.kind) {
+        Some(Kind::LegacyVersioned { device, version }) => Ok((*device, *version)),
         Some(_) => Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")),
         None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
     }
@@ -121,6 +142,8 @@ delegate!(restore_display_mode_legacy, super::query::restore_display_mode, args,
 delegate!(set_cooperative_level_legacy, super::api::set_cooperative_level, args, 3, "IDirectDraw::SetCooperativeLevel");
 delegate!(wait_for_vertical_blank_legacy, super::surface::wait_for_vertical_blank, args, 3, "IDirectDraw::WaitForVerticalBlank");
 delegate!(create_clipper_legacy, super::api::create_clipper, args, 4, "IDirectDraw::CreateClipper");
+delegate!(get_display_mode4, super::query::get_display_mode, args, 2, "IDirectDraw4::GetDisplayMode");
+delegate!(set_display_mode4, super::query::set_display_mode, args, 6, "IDirectDraw4::SetDisplayMode");
 delegate!(create_palette_legacy, super::api::create_palette, args, 5, "IDirectDraw::CreatePalette");
 delegate!(enum_surfaces_legacy, super::query::enum_surfaces, args, 5, "IDirectDraw::EnumSurfaces");
 delegate!(enum_display_modes_legacy, super::query::enum_display_modes, args, 5, "IDirectDraw::EnumDisplayModes");
@@ -288,4 +311,95 @@ pub(super) fn blt1(win: &mut Windows, env: &mut Env<'_>, at: At, [this, dest, so
         return Ok(Reply::Return(E_INVALIDARG));
     }
     super::surface::blt(win, env, at, [this, dest, source, from, flags, fx])
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 版のある古いインターフェイスでない、読めない IID か書けない出力先なら `End`
+/// - 後: 出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、
+///   他の版なら新しいインターフェイスを作り、未知なら E_NOINTERFACE @test(sake::ddver ddver::the_ddver_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn query_interface_versioned(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw4::QueryInterface";
+    let (device, version) = versioned_device(win, API, this)?;
+    if out == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let wanted = read_in(win, env, API, iid, 16)?;
+    const E_NOINTERFACE: u32 = 0x8000_4002;
+    // 実機: 版をまたぐ問い合わせは全て通る (ddver.golden — dd4-qi-dd7/dd2/dd4・dd2-qi-dd7)。
+    let addr = if wanted == IID_V7 {
+        retain(win, API, device)?;
+        device
+    } else if wanted == IID_V4 {
+        // 実機: 同じ版なら同じポインタを参照を増やして返す (ddver.golden の dd4-same)。
+        if version == 4 {
+            retain(win, API, this)?;
+            this
+        } else {
+            new_object(win, env, &super::vtables::IDIRECTDRAW4, Kind::LegacyVersioned { device, version: 4 })?
+        }
+    } else if wanted == IID_V2 {
+        if version == 2 {
+            retain(win, API, this)?;
+            this
+        } else {
+            new_object(win, env, &super::vtables::IDIRECTDRAW2, Kind::LegacyVersioned { device, version: 2 })?
+        }
+    } else if wanted == IID_V1 {
+        // v1 は本体に一つだけ — 既にあれば二度目は測っていない。
+        if super::api::device(win, API, device)?.legacy.is_some() {
+            return Err(unsupported(API, "古い IDirectDraw を二度目に問い合わせる"));
+        }
+        let addr = new_object(win, env, &super::vtables::IDIRECTDRAW, Kind::Legacy { device })?;
+        device_mut(win, API, device)?.legacy = Some(addr);
+        addr
+    } else {
+        return Ok(Reply::Return(E_NOINTERFACE));
+    };
+    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 版のある古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
+/// - 後: v4 は記述の大きさが 0x7c でなければ E_INVALIDARG (ddver.golden — 0x6c/0x68/4 は失敗)。v7 と同じ規則で面を作る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
+pub(super) fn create_surface4(win: &mut Windows, env: &mut Env<'_>, at: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw4::CreateSurface";
+    let (device, _) = versioned_device(win, API, this)?;
+    if outer != 0 {
+        return Err(unsupported(API, "集約 (pUnkOuter)"));
+    }
+    // 実機: v4 の記述は v7 と同じ 0x7c で、他の大きさは E_INVALIDARG (ddver.golden — 0x6c/0x68/4 は失敗)。
+    if read_word(win, env, API, desc)? != super::desc::SurfaceDesc::LEN {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    super::api::create_surface(win, env, at, [device, desc, out, outer])
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 版のある古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
+/// - 後: v2 は記述の大きさが 0x6c でなければ E_INVALIDARG (ddver.golden — 0x7c は失敗)。v1 と同じく小さい記述を広げて作る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
+pub(super) fn create_surface2(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw2::CreateSurface";
+    let (device, _) = versioned_device(win, API, this)?;
+    if outer != 0 {
+        return Err(unsupported(API, "集約 (pUnkOuter)"));
+    }
+    // 実機: v2 の記述は 0x6c (ddver.golden — 0x7c は失敗) — v1 と同じく小さい記述を広げる。
+    if read_word(win, env, API, desc)? != DESC1_LEN {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let small = read_in(win, env, API, desc, DESC1_LEN)?;
+    let mut wide = small.clone();
+    wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
+    let parsed = SurfaceDesc::read(&wide)?;
+    super::api::create_surface_inner(win, env, API, device, &parsed, out, &IDIRECTDRAWSURFACE1)
 }

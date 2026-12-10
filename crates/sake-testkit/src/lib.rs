@@ -560,6 +560,15 @@ pub const DDOBJ_GOLDEN: &[u8] = include_bytes!("../../../guest/ddobj.golden");
 
 /// `ddobj` の終了のコード。
 pub const DDOBJ_EXIT: u32 = 42;
+
+/// DirectDraw の版の行列のゲスト (`guest/ddver.c`)。
+pub const DDVER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddver.exe"));
+
+/// `ddver` の Windows での出力。
+pub const DDVER_GOLDEN: &[u8] = include_bytes!("../../../guest/ddver.golden");
+
+/// `ddver` の終了のコード。
+pub const DDVER_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。
 pub const DDOVER_EXIT: u32 = 42;
 /// DirectDraw の拡大と縮小の写像のゲストの終了コード。

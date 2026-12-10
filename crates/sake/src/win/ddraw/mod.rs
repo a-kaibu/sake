@@ -42,6 +42,13 @@ pub(crate) enum Kind {
         /// IDirectDraw7 のオブジェクト。
         device: u32,
     },
+    /// 同じ DirectDraw の IDirectDraw2・IDirectDraw4。参照の数は別に数え、本体とは結ばない (実機: 個別に解放できる — ddver.golden)。
+    LegacyVersioned {
+        /// IDirectDraw7 のオブジェクト。
+        device: u32,
+        /// インターフェイスの版 — 2 か 4。
+        version: u8,
+    },
     /// IDirectDrawSurface7。
     Surface(Surface),
     /// IDirectDrawPalette。

@@ -104,6 +104,9 @@ pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> 
 
 const IID_IDIRECTDRAW7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
 const IID_IDIRECTDRAW: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+pub(super) const IID_IDIRECTDRAW4: [u8; 16] = guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
+pub(super) const IID_IDIRECTDRAW2: [u8; 16] = guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
+const E_NOINTERFACE_DD: u32 = 0x8000_4002;
 const IID_IDIRECT3D7: [u8; 16] = guid(0xF504_9E77, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 const IID_IDIRECT3DDEVICE7: [u8; 16] = guid(0xF504_9E79, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF504_9E7D, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
@@ -297,6 +300,10 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
         (Kind::Device(_), false) => "IDirectDraw7::Release",
         (Kind::Legacy { .. }, true) => "IDirectDraw::AddRef",
         (Kind::Legacy { .. }, false) => "IDirectDraw::Release",
+        (Kind::LegacyVersioned { version: 4, .. }, true) => "IDirectDraw4::AddRef",
+        (Kind::LegacyVersioned { version: 4, .. }, false) => "IDirectDraw4::Release",
+        (Kind::LegacyVersioned { .. }, true) => "IDirectDraw2::AddRef",
+        (Kind::LegacyVersioned { .. }, false) => "IDirectDraw2::Release",
         (Kind::Surface(_), true) => "IDirectDrawSurface7::AddRef",
         (Kind::Surface(_), false) => "IDirectDrawSurface7::Release",
         (Kind::Palette(_), true) => "IDirectDrawPalette::AddRef",
@@ -381,12 +388,14 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
         Kind::Device(device) if device.children > 0 || device.legacy.is_some() => {
             return Err(unsupported(api, "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放"));
         }
-                Kind::Device(_) | Kind::Legacy { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => {}
+                Kind::Device(_) | Kind::Legacy { .. } | Kind::LegacyVersioned { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => {}
     }
     let removed = win.ddraw.objects.remove(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     match removed.kind {
         Kind::Device(_) => {}
         Kind::Legacy { device } => device_mut(win, api, device)?.legacy = None,
+        // 版のある古いインターフェイスは本体と結ばない — 戻す場所が無い。
+        Kind::LegacyVersioned { .. } => {}
         Kind::Surface(surface) => {
             for attached in [surface.palette, surface.clipper].into_iter().flatten() {
                 drop_ref(win, env, attached)?;
@@ -531,8 +540,15 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
         device.d3d = Some(addr);
         device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
         addr
+    } else if wanted == IID_IDIRECTDRAW4 {
+        // 実機: v7 の本体に v4 を問い合わせると通る (ddver.golden の dd7-qi-dd4)。
+        new_object(win, env, &super::vtables::IDIRECTDRAW4, Kind::LegacyVersioned { device: this, version: 4 })?
+    } else if wanted == IID_IDIRECTDRAW2 {
+        // 実機: v7 の本体に v2 を問い合わせると通る (ddver.golden の dd7-qi-dd2)。
+        new_object(win, env, &super::vtables::IDIRECTDRAW2, Kind::LegacyVersioned { device: this, version: 2 })?
     } else {
-        return Err(unsupported(API, "IDirectDraw7・IDirectDraw・IDirect3D7 以外のインターフェイス"));
+        // 実機: 未知の IID は E_NOINTERFACE (ddver.golden の dd7-qi-bogus・dd4-qi-bogus)。
+        return Ok(Reply::Return(E_NOINTERFACE_DD));
     };
     write_out(win, env, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
@@ -626,14 +642,13 @@ pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
         return Err(unsupported(API, "集約 (pUnkOuter)"));
     }
     const DEPTHS: u32 = DDPCAPS_1BIT | DDPCAPS_2BIT | DDPCAPS_4BIT | DDPCAPS_8BIT;
-    const KNOWN: u32 = DEPTHS | DDPCAPS_8BITENTRIES | DDPCAPS_INITIALIZE | DDPCAPS_PRIMARYSURFACE | DDPCAPS_ALLOW256 | DDPCAPS_ALPHA;
-    if flags & !KNOWN != 0 {
-        return Err(unsupported(API, "知らない色表のフラグ"));
-    }
     // 実機 (ddpal.golden): 深さは 1 つだけ要る。PRIMARY は常に、ALLOW256 は 8 ビット以外で、
-    // 8BITENTRIES は 8 ビットで DDERR_INVALIDPARAMS。
+    // 8BITENTRIES は 8 ビットで DDERR_INVALIDPARAMS。知らない旗も同じく DDERR_INVALIDPARAMS
+    // (ddver.golden — 0x800 のみの呼び出しは v4・v2 とも 0x80070057)。
+    const KNOWN: u32 = DEPTHS | DDPCAPS_8BITENTRIES | DDPCAPS_INITIALIZE | DDPCAPS_PRIMARYSURFACE | DDPCAPS_ALLOW256 | DDPCAPS_ALPHA;
     let depths = flags & DEPTHS;
-    let invalid = depths.count_ones() != 1
+    let invalid = flags & !KNOWN != 0
+        || depths.count_ones() != 1
         || flags & DDPCAPS_PRIMARYSURFACE != 0
         || (flags & DDPCAPS_ALLOW256 != 0 && flags & DDPCAPS_8BIT == 0)
         || (flags & DDPCAPS_8BITENTRIES != 0 && flags & DDPCAPS_8BIT != 0);
