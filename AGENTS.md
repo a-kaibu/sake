@@ -104,3 +104,20 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
 ほぼ一致 (target/gditalic-measure.txt)。既知の未解明は 1 件だけ: i24.B の垂直ドロップアウトで
 実機は下ではなく上の画素を灯す (smart dropout control の中点規則に近い挙動) — 高さ 24 の
 特定の幾何でのみ出る。反復用の Python 検証系は target/slantms.py と target/slantfull.py。
+
+## Direct3D 7 の調査メモ (2026-02 測定済み・未実装)
+
+- **vtable 配列は実機で検証済み**: IDirectDraw7→QueryInterface(IID_IDirect3D7)→EnumDevices の一連が
+  このマシンで動き装置3つ (RGB Emulation・Direct3D HAL・Direct3D T&L HAL) を列挙できた。
+  プローブは target/handoff/d3d7enum-probe.c、実機測定は target/handoff/d3d7enum-measure.txt
+- **caps のマシン依存性**: RGB Emulation (ソフトウェア) の caps は kikizake の別マシンの golden と
+  完全一致 (マシン非依存)。HAL/T&L HAL はマシン依存で値が違う — golden は測定マシンの値を再現する
+  方針 (sake は測定マシンのふるまいを真似る仮想マシン)
+- kikizake の資産: `runner/d3d7.c` は測定ランナーの完全な参照実装 (COM の手続き全部)、
+  `golden/d3d7-32/stdout.txt` に列挙・装置作成・レンダーステート・Clear・三角形の golden。
+  ソフトウェア装置のレンダーステートの既定値はマシン非依存なので kikizake の値がそのままオラクル
+- 実装の足場: コールバックの反復は user/enumerate.rs の EnumWindows の型 (Reply::Call + Then)
+  をなぞる。ただし EnumDevices の呼び返しは文字列と構造体へのポインタを渡すので
+  ゲストメモリのスクラッチ領域の設計が先に要る (EnumWindows はスカラだけなので前例がない)
+- プローブの罠: ddraw.dll は Release しないと終了でハングすることがある (測定は出切るので実害なし)。
+  ヒアドキュメントで C を書くと \r\n が壊れる恒例の罠は write ツール回避が確実
