@@ -107,7 +107,7 @@ const PRINCIPLE: &str = "## 不正な操作を記述できない API\n";
 
 /// 範囲の中で、標準の内側の可変性とスレッドを使わない。原則を文書に書いておく。
 pub fn owned_state(repo: &Repo, report: &mut Report) {
-    if !repo.text(PRINCIPLES_DOC).contains(PRINCIPLE) {
+    if !repo.text(PRINCIPLES_DOC).replace("\r\n", "\n").contains(PRINCIPLE) {
         report.add(PRINCIPLES_DOC, 1, "設計の原則「不正な操作を記述できない API」(誤った使い方を書けない形にし、その形を lint で守る) が無い");
     }
     for prefix in OWNED {

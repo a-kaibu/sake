@@ -142,11 +142,7 @@ const FORBIDS: [(&str, &str, &str); 16] = [
 
 /// 表は測った出力から作る。
 pub fn measured_indices(repo: &Repo, report: &mut Report) {
-    for (path, needle, problem) in KEEPS {
-        if !repo.text(path).contains(needle) {
-            report.add(path, 1, problem);
-        }
-    }
+    report.keeps(repo, &KEEPS);
     for (path, needle, problem) in FORBIDS {
         for (at, line) in repo.text(path).lines().enumerate() {
             if line.contains(needle) && !line.trim_start().starts_with("//") {
