@@ -1,6 +1,5 @@
 # 意図した写し: 種類<TAB>場所 (パス#名前、空白で区切る)<TAB>理由。sake-lint の dup が照合する。
 fragment	crates/sake/src/win/ddraw/api.rs#wanted crates/sake/src/win/ddraw/api.rs#wanted	連鎖の記述と通常の面の記述はフラグの組と caps の表が違う別の解釈で、検査の順序が同じ形になるのは意図した写し。共通にすると分岐が増えて読めない
-fragment	crates/sake/src/win/ddraw/api.rs#create_chain crates/sake/src/win/ddraw/api.rs#create_surface	連鎖の面と通常の面は作り方が違うが登録の末尾 (本体の子に数え番地を書く) は同じ手順で、意図した写し。共通にすると連鎖でない経路に連鎖の場合分けが混ざる
 fragment	crates/sake/src/win/gdi/api.rs#create_dib_pattern_brush_pt crates/sake/src/win/gdi/api.rs#create_dib_section	DIB の見出しの検査は同じ規則だが、片方はビットマップを作り、片方は見出しの後ろに続く画素を読んでブラシを作る。使う値 (色表の扱い・大きさの検査) が違うので、共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#bit_blt crates/sake/src/win/gdi/draw.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
 fragment	crates/sake/src/win/gdi/draw.rs#line_to crates/sake/src/win/gdi/draw.rs#rectangle	入り口 (NULL の検査と DC とペンの色の用意) は描くものが違う API で並行するだけで、写す中身 (線と矩形) は別。小さい断片なので共通にすると読めない。意図した写し
@@ -27,3 +26,6 @@ fragment	crates/sake/src/win/gdi/ttf.rs#simple_glyph crates/sake/src/win/gdi/ttf
 fragment	crates/sake/src/win/gdi/textdraw.rs#draw_text crates/sake/src/win/gdi/textdraw.rs#draw_text	描画の中で、切る矩形と背景の矩形を装置の座標にずらす断片は同じ変換の並行。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/gdi/textdraw.rs#ext_text_out_a crates/sake/src/win/gdi/textdraw.rs#text_out_a	入り口 (NULL の検査とフォントの確かめと文字列の読み出しと ASCII の検査) と draw_text への委譲は描画関数として並行するだけで、ExtTextOutA は矩形と dx の列を読む。小さい骨格。意図した写し
 fragment	crates/sake/src/win/gdi/device.rs#get_bitmap_bits crates/sake/src/win/gdi/device.rs#set_bitmap_bits	ビットマップのオブジェクトの確かめと白黒の検査とバイト数の計算は読み書きで並行するだけ。小さい骨格。意図した写し
+fragment	crates/sake/src/win/ddraw/api.rs#create_chain crates/sake/src/win/ddraw/api.rs#create_surface crates/sake/src/win/ddraw/api.rs#create_surface	面の登録末尾 (参照と子への登録と番地の書き出し) は連鎖・通常面・深度面で同じ手順で、意図した写し。共通にすると面の種類の分岐が混ざる
+fragment	crates/sake/src/win/ddraw/api.rs#create_surface crates/sake/src/win/ddraw/api.rs#create_surface	通常面と深度面の構築は同じ代入の並びになるが、形式と印の意味が違う。小さい断片なので意図した写し
+fragment	crates/sake/src/win/ddraw/d3d/enumerate.rs#enum_devices crates/sake/src/win/ddraw/d3d/enumerate.rs#enum_zbuffer_formats	列挙の入口は呼び返しの検査と最初の呼び出しという同じ骨格だが、渡す値と個数が違う。意図した写し

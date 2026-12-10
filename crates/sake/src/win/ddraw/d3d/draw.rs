@@ -20,7 +20,7 @@ use crate::win::{Env, Reply, Windows, state};
 ///   (d3d7draw.golden) @test(sake::d3d7draw d3d7draw::the_d3d7draw_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 帯を読んだり書いたりする途中で止まる
-pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, [this, count, rects, flags, color, _z, _stencil]: [u32; 7]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, [this, count, rects, flags, color, z, _stencil]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::Clear";
     const D3DCLEAR_TARGET: u32 = 1;
     const D3DCLEAR_ZBUFFER: u32 = 2;
@@ -32,19 +32,40 @@ pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, 
     if flags & D3DCLEAR_STENCIL != 0 {
         return Err(unsupported(API, "ステンシルの消去"));
     }
-    let dev = device7(win, API, this)?;
-    if flags & D3DCLEAR_ZBUFFER != 0 {
-        return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT));
-    }
-    if flags & D3DCLEAR_TARGET == 0 {
+    if flags & (D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER) == 0 {
         // 実機: フラグ 0 は E_INVALIDARG (d3d7draw.golden の clear-noflags)。
         return Ok(Reply::Return(E_INVALIDARG));
     }
+    let dev = device7(win, API, this)?;
     let surface_id = dev.surface;
+    let zsurface_id = if flags & D3DCLEAR_ZBUFFER != 0 {
+        let zsurface = surface(win, API, surface_id)?.zbuf;
+        if zsurface.is_none() {
+            return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT));
+        }
+        zsurface
+    } else {
+        None
+    };
     let target = surface(win, API, surface_id)?;
-    let plane = target.plane;
-    let bounds = plane.bounds();
-    let raw = raster::clear_raw(target.format(), color).ok_or(unsupported(API, "対応しない形式の描画先の消去"))?;
+    let bounds = target.plane.bounds();
+    let color_raw = if flags & D3DCLEAR_TARGET != 0 {
+        Some(raster::clear_raw(target.format(), color).ok_or(unsupported(API, "対応しない形式の描画先の消去"))?)
+    } else {
+        None
+    };
+    // 深度は 0 から 1 を 65536 倍して切り捨て、両端に切り詰める
+    // (実機: d3d7zbuf.golden — 0.5 は 0x8000、1.0 は 0xffff、0.0 は 0)。
+    let zf = f32::from_bits(z);
+    let depth_raw = if zf >= 1.0 {
+        0xffff
+    } else if zf > 0.0 {
+        let scaled = (zf * 65536.0).to_bits();
+        let fixed = raster::fixed(scaled).unwrap_or(0).checked_shr(32).unwrap_or(0);
+        u32::try_from(fixed).unwrap_or(0xffff).min(0xffff)
+    } else {
+        0
+    };
     let mut areas = Vec::new();
     if count == 0 {
         // 実機: 矩形の数 0 は描画先の全体を塗る (d3d7draw.golden の clear-zero)。
@@ -68,13 +89,19 @@ pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, 
         }
     }
     for area in areas {
-        let mut band = read_band(win, env, API, surface(win, API, surface_id)?, area)?;
-        blit::fill(&mut band.bytes, band.plane, band.rect, raw).ok_or(crate::win::state("確かめた塗りつぶしができない"))?;
-        write_band(win, env, &band)?;
+        if let (Some(raw), true) = (color_raw, flags & D3DCLEAR_TARGET != 0) {
+            let mut band = read_band(win, env, API, surface(win, API, surface_id)?, area)?;
+            blit::fill(&mut band.bytes, band.plane, band.rect, raw).ok_or(crate::win::state("確かめた塗りつぶしができない"))?;
+            write_band(win, env, &band)?;
+        }
+        if let Some(zid) = zsurface_id {
+            let mut zband = read_band(win, env, API, surface(win, API, zid)?, area)?;
+            blit::fill(&mut zband.bytes, zband.plane, zband.rect, depth_raw).ok_or(crate::win::state("確かめた深度の塗りつぶしができない"))?;
+            write_band(win, env, &zband)?;
+        }
     }
     Ok(Reply::Return(DD_OK))
 }
-
 
 
 

@@ -113,3 +113,25 @@ pub fn returned_formats(_win: &mut Windows, _env: &mut Env<'_>, thread: ThreadId
     }
     call_format(thread, target, ctx, next)
 }
+
+/// 深度の形式 — このマシンの実機は 16 ビットのひとつだけ (d3d7zbuf.golden の zfmt)。
+/// 8 個の DWORD: size 32・flags 0x400 (ZBUFFER)・fourcc 0・深さ 16・0・0xffff・0・0。
+const ZFORMAT: [u32; 8] = [32, 0x400, 0, 16, 0, 0xffff, 0, 0];
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
+/// - 後: 深度の形式ひとつで呼び返しを呼ぶ。結果に関わらず DD_OK (形式はひとつだけ)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(in crate::win::ddraw) fn enum_zbuffer_formats(win: &mut Windows, _: &mut Env<'_>, at: At, [this, _guid, target, ctx]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirect3D7::EnumZBufferFormats";
+    let object = win.ddraw.objects.get(&this).ok_or(unsupported(API, "DirectDraw のオブジェクトでないポインタ"))?;
+    if !matches!(object.kind, Kind::D3d7 { .. }) {
+        return Err(unsupported(API, "IDirect3D7 のオブジェクトでないポインタ"));
+    }
+    let bytes: Vec<u8> = ZFORMAT.iter().flat_map(|dword| dword.to_le_bytes()).collect();
+    let args = vec![Arg::Block(bytes), Arg::Value(ctx)];
+    let _ = at;
+    Ok(Reply::Call(Callback { target, args, then: Then::Value(DD_OK) }))
+}

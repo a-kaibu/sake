@@ -630,8 +630,10 @@ enum Wanted {
     Chain { plane: Option<Plane>, backs: u32, primary: bool, video: bool },
     /// 面の種類の無い連鎖 (実機: DDERR_INVALIDCAPS)。
     InvalidCaps,
-    /// z の面 (実機: E_INVALIDARG — このマシンは z を作れない)。
+    /// z の面でない形式の指定 (実機: E_INVALIDARG)。
     InvalidParams,
+    /// 深度の面 (16 ビット — 記憶は Rgb565 の並びを借りる)。
+    Zbuffer { plane: Plane, video: bool },
 }
 
 /// DDSURFACEDESC2 を読んで、作る面を決める。
@@ -646,10 +648,21 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     const DDPF_ZBUFFER: u32 = 0x400;
     const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
     let SurfaceDesc { flags, caps: Caps2 { caps, caps2, caps3, caps4 }, .. } = *desc;
-    // 実機: z の面はどの深さ・どの記憶域でも E_INVALIDARG (このマシンはハードウェアの
-    // 3D が無く z を作れない — d3d7rt.golden の zvar・z-early)
+    // 深度の面 — 列挙される形式 (16 ビット) のみ。実機: 形式の指定が違えば E_INVALIDARG
+    // (d3d7zbuf.golden の zcreate — 列挙の形式をそのまま写したものは作れる)
     if caps & DDSCAPS_ZBUFFER != 0 || flags & DDSD_PIXELFORMAT != 0 && desc.format.flags & DDPF_ZBUFFER != 0 {
-        return Ok(Wanted::InvalidParams);
+        let ok = caps & DDSCAPS_ZBUFFER != 0
+            && flags & DDSD_PIXELFORMAT != 0
+            && desc.format.flags & DDPF_ZBUFFER != 0
+            && desc.format.bits == 16
+            && desc.width != 0
+            && desc.height != 0;
+        if !ok {
+            return Ok(Wanted::InvalidParams);
+        }
+        let plane = Plane::surface(desc.width, desc.height, Format::Rgb565).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        let video = caps & super::DDSCAPS_SYSTEMMEMORY == 0;
+        return Ok(Wanted::Zbuffer { plane, video });
     }
     if [caps2, caps3, caps4] != [0; 3] {
         return Err(unsupported(API, "DDSCAPS2 の caps2・caps3・caps4"));
@@ -763,7 +776,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
             };
             create_chain(win, env, this, ChainSpec { plane, backs, primary: chain_primary, video }, out)
         }
-        wanted @ (Wanted::Primary | Wanted::Offscreen { .. }) => {
+        wanted @ (Wanted::Primary | Wanted::Offscreen { .. } | Wanted::Zbuffer { .. }) => {
             let surface = match wanted {
                 Wanted::Primary => {
                     if level.is_none() {
@@ -773,7 +786,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
                     let plane = screen()?;
-                    Surface { device: this, role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false }
+                    Surface { device: this, role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: false, zbuf: None }
                 }
                 Wanted::Offscreen { plane, video, d3d } => {
                     // 実機: 協調レベルを決める前のオフスクリーン面も DDERR_NOCOOPERATIVELEVELSET (d3d7dev.golden の surface-nocoop)。
@@ -782,7 +795,15 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
-                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d }
+                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, zbuffer: false, zbuf: None }
+                }
+                Wanted::Zbuffer { plane, video } => {
+                    if level.is_none() {
+                        return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
+                    }
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+                    let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
+                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: true, zbuf: None }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::InvalidParams => return Err(state("連鎖は先に捌いた")),
             };
@@ -834,7 +855,7 @@ fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec
         } else {
             Chain::Back { next: 0 }
         };
-        let surface = Surface { device: this, role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false };
+        let surface = Surface { device: this, role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false, zbuffer: false, zbuf: None };
         let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
         adopt(win, API, this)?;
         addrs.push(addr);

@@ -150,6 +150,16 @@ pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, th
         let key = if key_enabled { texsurf.key } else { None };
         tex_band = read_band(win, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format(), key));
     }
+    // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む
+    let zbuf_id = surface(win, api, surface_id)?.zbuf;
+    let zenable = dev.states.get(7).copied().unwrap_or(0) != 0;
+    let zwrite = dev.states.get(14).copied().unwrap_or(1) != 0;
+    let zfunc = dev.states.get(23).copied().unwrap_or(4);
+    let mut zband = None;
+    if zenable && let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(win, api, zbuf) {
+        let zbounds = zsurface.plane.bounds();
+        zband = read_band(win, env, api, zsurface, zbounds).ok();
+    }
     let target = surface(win, api, surface_id)?;
     let plane = target.plane;
     let format = target.format();
@@ -192,9 +202,13 @@ pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, th
                 linear: stage_cfg.3,
                 key: *key,
             });
-            rasterize(&mut band.bytes, band.plane, format, triple, area, view.as_ref(), blend);
+            let mut depth = zband.as_mut().map(|zb| raster::Depth { bytes: zb.bytes.as_mut_slice(), plane: zb.plane, zwrite, zfunc });
+            rasterize(&mut band.bytes, band.plane, format, triple, area, raster::Pipe { texture: view.as_ref(), blend, depth: depth.as_mut() });
         }
     }
     write_band(win, env, &band)?;
+    if let Some(zb) = zband {
+        write_band(win, env, &zb)?;
+    }
     Ok(Reply::Return(DD_OK))
 }

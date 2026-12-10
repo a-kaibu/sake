@@ -45,6 +45,7 @@ pub(super) fn fixed(bits: u32) -> Option<i128> {
 pub(super) struct Vertex {
     pub x: i128,
     pub y: i128,
+    pub z: i128,
     pub color: u32,
     pub tu: i128,
     pub tv: i128,
@@ -59,7 +60,7 @@ pub(super) struct Vertex {
 /// - 変える: なし
 pub(super) fn vertex(bytes: &[u8]) -> Option<Vertex> {
     let raw = Tlvertex::read(bytes).ok()?;
-    Some(Vertex { x: fixed(raw.sx)?, y: fixed(raw.sy)?, color: raw.color, tu: fixed(raw.tu)?, tv: fixed(raw.tv)? })
+    Some(Vertex { x: fixed(raw.sx)?, y: fixed(raw.sy)?, z: fixed(raw.sz).unwrap_or(0), color: raw.color, tu: fixed(raw.tu)?, tv: fixed(raw.tv)? })
 }
 
 /// 辺の関数: 頂点 a・b の結ぶ線と点 (px, py) の、符号付きの面積の二倍 (値 × 2^64)。
@@ -559,15 +560,38 @@ fn blend_pixel(bytes: &[u8], plane: Plane, format: Format, blend: Blend, at: (u3
     }
 }
 
-/// 三角形ひとつを帯へラスタライズする。画素の中心は整数の座標で、中心が三角形の中か
-/// 境界の上なら灯る (実機: d3d7tri.golden — 整数の直角三角形は斜辺の画素も全て灯る)。
+/// 深度のテストの設定とバッファ — 面は 16 ビットの深度 (記憶は Rgb565 の並び)。
+/// 深度は頂点の固定小数点を画素で内挿し、0 から 1 を 65536 倍して切り捨てた 16 ビットで比べる
+/// (実機: d3d7zbuf.golden — zmem05 は 0x8000・zmem10 は 0xffff)。
+pub(super) struct Depth<'a> {
+    /// 深度の面の画素。
+    pub bytes: &'a mut [u8],
+    /// 深度の面の並び。
+    pub plane: Plane,
+    /// 書き込むか (ステート 14)。
+    pub zwrite: bool,
+    /// 比較の関数 (ステート 23 — 既定 4 の LESSEQUAL)。
+    pub zfunc: u32,
+}
+
+/// 画素の経路の設定 — テクスチャとブレンドと深度の束 (引数の数を抑える)。
+pub(super) struct Pipe<'a> {
+    /// テクスチャ (段 0)。
+    pub texture: Option<&'a Texture<'a>>,
+    /// ブレンドとアルファテスト。
+    pub blend: Blend,
+    /// 深度のテスト。
+    pub depth: Option<&'a mut Depth<'a>>,
+}
+
+/// 三角形ひとつを画素の経路 (色・テクスチャ・ブレンド・深度) で帯へ走査する。
 ///
 /// # 契約
 /// - 前: 帯は描画先の全体 (ずらし無し)。area は 0 でない
 /// - 拒む: 失敗しない — 面の外はクリップし、溢れる計算は画素を省く
-/// - 後: 灯る画素を書いた
+/// - 後: 色の条件と深度の比較を通る画素を書き、深度が有効で書き込みなら深度も書く
 /// - 変える: bytes
-pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Vertex; 3], area: i128, texture: Option<&Texture<'_>>, blend: Blend) {
+pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Vertex; 3], area: i128, mut pipe: Pipe<'_>) {
     let unit = 1i128.checked_shl(SHIFT).unwrap_or(0);
     let width = i128::from(plane.width());
     let height = i128::from(plane.height());
@@ -600,7 +624,7 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
                 continue;
             }
             // テクスチャは一度だけ標本化する — アルファテストにも色にも同じテクセルが要る
-            let texel: Option<(u32, u32, u32, u32)> = match texture {
+            let texel: Option<(u32, u32, u32, u32)> = match pipe.texture {
                 Some(tex) => {
                     let weights = match weights_of(edges, area) {
                         Some(weights) => weights,
@@ -619,31 +643,31 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
                 None => continue,
             };
             // 画素のアルファ — テクスチャがあるときは ALPHAOP で作る (d3d7tex32.golden)
-            let alpha = match (texture, texel) {
+            let alpha = match (pipe.texture, texel) {
                 (Some(tex), Some(tx)) => alpha_out(tex.alphaop, diffuse_alpha, tx.3),
                 _ => diffuse_alpha,
             };
-            let (test_on, atest_func, atest_ref) = blend.atest;
+            let (test_on, atest_func, atest_ref) = pipe.blend.atest;
             if test_on && !alpha_passes(atest_func, alpha, atest_ref) {
                 // アルファテスト: 比較を通らなければ書かない (d3d7atest.golden)
                 continue;
             }
-            let raw = if blend.enable {
+            let raw = if pipe.blend.enable {
                 // ブレンドが効くときは 8 ビットのチャンネルを計算し、描画先と混ぜて書き戻す
                 let (mut r, mut g, mut b) = (dr, dg, db);
-                if let (Some(tex), Some(tx)) = (texture, texel) {
+                if let (Some(tex), Some(tx)) = (pipe.texture, texel) {
                     (r, g, b) = combine(tex.colorop, (r, g, b), (tx.0, tx.1, tx.2));
                 }
                 let (x32, y32) = match (u32::try_from(at_x).ok(), u32::try_from(cy).ok()) {
                     (Some(x32), Some(y32)) => (x32, y32),
                     _ => continue,
                 };
-                match blend_pixel(bytes, plane, format, blend, (x32, y32), (r, g, b, alpha)) {
+                match blend_pixel(bytes, plane, format, pipe.blend, (x32, y32), (r, g, b, alpha)) {
                     Some(raw) => raw,
                     None => continue,
                 }
             } else {
-                match (texture, texel) {
+                match (pipe.texture, texel) {
                     (Some(tex), Some(tx)) => {
                         let (r, g, b) = (dr, dg, db);
                         match modulated(format, tex.colorop, (r, g, b), (tx.0, tx.1, tx.2)) {
@@ -661,7 +685,45 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
                 }
             };
             if let (Ok(x), Ok(y)) = (u32::try_from(at_x), u32::try_from(cy)) {
-                plane.put(bytes, x, y, raw);
+                // 深度のテスト — 比較を通れば書き、zwrite なら深度も書く (d3d7zbuf.golden)
+                if let Some(d) = pipe.depth.as_deref_mut() {
+                    let weights = match weights_of(edges, area) {
+                        Some(weights) => weights,
+                        None => continue,
+                    };
+                    let zsum = match weights.iter().zip([v0.z, v1.z, v2.z].iter()).try_fold(0i128, |acc, (w, z)| w.checked_mul(*z).and_then(|term| acc.checked_add(term))) {
+                        Some(zsum) => zsum,
+                        None => continue,
+                    };
+                    let zfixed = zsum.checked_shr(WEIGHT_BITS).unwrap_or(0);
+                    // z (値 × 2^SHIFT) を 16 ビットの深度に — 0 から 1 を 65536 倍の切り捨てで被る
+                    let depth16 = if zfixed <= 0 {
+                        0u32
+                    } else {
+                        let scaled = zfixed.checked_mul(0x1_0000).and_then(|n| n.checked_div(unit)).unwrap_or(i128::from(0x1_0000));
+                        u32::try_from(scaled).unwrap_or(0xffff).min(0xffff)
+                    };
+                    let buf = d.plane.get(d.bytes, x, y).unwrap_or(0);
+                    let pass = match d.zfunc {
+                        1 => false,
+                        2 => depth16 < buf,
+                        3 => depth16 == buf,
+                        5 => depth16 > buf,
+                        6 => depth16 != buf,
+                        7 => depth16 >= buf,
+                        8 => true,
+                        _ => depth16 <= buf,
+                    };
+                    if !pass {
+                        continue;
+                    }
+                    plane.put(bytes, x, y, raw);
+                    if d.zwrite {
+                        d.plane.put(d.bytes, x, y, depth16);
+                    }
+                } else {
+                    plane.put(bytes, x, y, raw);
+                }
             }
         }
     }

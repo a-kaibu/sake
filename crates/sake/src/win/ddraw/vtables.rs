@@ -4,9 +4,9 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::d3d::{begin_scene, clear, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, get_device_caps, get_render_state, get_render_target, get_transform, get_viewport, set_render_state, set_render_target, set_transform, set_viewport, draw_indexed_primitive, multiply_transform, vb_lock, vb_unlock, vb_get_desc, set_material, get_material, set_light, get_light, light_enable, get_light_enable};
+use super::d3d::{begin_scene, clear, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, get_device_caps, get_render_state, get_render_target, get_transform, get_viewport, set_render_state, set_render_target, set_transform, set_viewport, draw_indexed_primitive, multiply_transform, vb_lock, vb_unlock, vb_get_desc, set_material, get_material, set_light, get_light, light_enable, get_light_enable};
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
-use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, set_clip_list, get_clip_list, get_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
+use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, set_clip_list, get_clip_list, get_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, add_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
 
@@ -59,7 +59,7 @@ pub static IDIRECT3D7: Interface = Interface {
         Slot::Api(api!("ddraw", "IDirect3D7::EnumDevices", enum_devices, 3)),
         Slot::Api(api!("ddraw", "IDirect3D7::CreateDevice", create_device, 4)),
         Slot::Api(api!("ddraw", "IDirect3D7::CreateVertexBuffer", create_vertex_buffer, 4)),
-        Slot::Missing("IDirect3D7::EnumZBufferFormats"),
+        Slot::Api(api!("ddraw", "IDirect3D7::EnumZBufferFormats", enum_zbuffer_formats, 4)),
         Slot::Missing("IDirect3D7::EvictManagedTextures"),
     ],
 };
@@ -176,7 +176,7 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
         Slot::Missing("IDirectDrawSurface7::QueryInterface"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::AddRef", add_ref, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::Release", release, 1)),
-        Slot::Missing("IDirectDrawSurface7::AddAttachedSurface"),
+        Slot::Api(api!("ddraw", "IDirectDrawSurface7::AddAttachedSurface", add_attached_surface, 2)),
         Slot::Missing("IDirectDrawSurface7::AddOverlayDirtyRect"),
         Slot::Api(api!("ddraw", "IDirectDrawSurface7::Blt", blt, 6)),
         Slot::Missing("IDirectDrawSurface7::BltBatch"),

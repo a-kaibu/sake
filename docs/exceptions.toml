@@ -111,3 +111,15 @@ reason = "ブリット系の転送 (BitBlt・MaskBlt) と共通部品は互い�
 covered_by = [
     "crates/sake/tests/gdimask.rs#the_gdimask_scenario_matches_windows",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/ddraw/raster.rs"
+reason = "画素の走査・色の補間・テクスチャ・ブレンド・深度の規則が画素ごとに強く結び付いている。分けると一つの画素の計算が複数の場所に散る"
+covered_by = ["crates/sake/tests/d3d7zbuf.rs#the_d3d7zbuf_scenario_matches_windows"]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake/src/win/ddraw/raster.rs#rasterize"
+reason = "三角形の中の判定から色・テクスチャ・ブレンド・深度まで同じ画素ごとの重みと座標を使う一段の経路。分けると途中の値の受け渡しが増える"
+covered_by = ["crates/sake/tests/d3d7zbuf.rs#the_d3d7zbuf_scenario_matches_windows"]

@@ -62,7 +62,7 @@ pub(super) const STATE_DEFAULTS: [Option<u32>; 256] = [
     Some(0x00000001),
     None,
     None,
-    Some(0x00000000),
+    Some(0x00000001),
     Some(0x00000003),
     Some(0x00000002),
     Some(0x00000000),

@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use sake_testkit::synth;
 
 /// 書き出すゲストの実行ファイルと DLL とデータ (作った `synth.exe` の他)。
-const FILES: [(&str, &[u8]); 219] = [
+const FILES: [(&str, &[u8]); 220] = [
     ("insertmenu.exe", sake_testkit::INSERTMENU),
     ("createfont.exe", sake_testkit::CREATEFONT),
     ("translateaccel.exe", sake_testkit::TRANSLATEACCEL),
@@ -63,6 +63,7 @@ const FILES: [(&str, &[u8]); 219] = [
     ("d3d7tss.exe", sake_testkit::D3D7TSS),
     ("d3d7tex32.exe", sake_testkit::D3D7TEX32),
     ("d3d7light.exe", sake_testkit::D3D7LIGHT),
+    ("d3d7zbuf.exe", sake_testkit::D3D7ZBUF),
     ("d3d7vert.exe", sake_testkit::D3D7VERT),
     ("d3d7xform.exe", sake_testkit::D3D7XFORM),
     ("d3d7vb.exe", sake_testkit::D3D7VB),

@@ -198,7 +198,8 @@ fn project(v: &ClipVertex, viewport: &[u32; 6]) -> Option<Vertex> {
     let vph = small_f32(viewport.get(3).copied().unwrap_or(0));
     let sx = vpx + (ndc_x + 1.0) * vpw / 2.0;
     let sy = vpy + (1.0 - ndc_y) * vph / 2.0;
-    Some(Vertex { x: raster::fixed(sx.to_bits())?, y: raster::fixed(sy.to_bits())?, color: v.color, tu: raster::fixed(v.tu).unwrap_or(0), tv: fixed_or_zero(v.tv) })
+    let z_ndc = v.z / v.w;
+    Some(Vertex { x: raster::fixed(sx.to_bits())?, y: raster::fixed(sy.to_bits())?, z: raster::fixed(z_ndc.to_bits()).unwrap_or(0), color: v.color, tu: raster::fixed(v.tu).unwrap_or(0), tv: fixed_or_zero(v.tv) })
 }
 
 /// clip 空間の頂点列を、z で切って画面へ投影する。三角形は切った多角形を扇に分け、

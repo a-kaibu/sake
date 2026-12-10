@@ -2414,7 +2414,7 @@ verified = ["d3d7draw.golden: beginscene, beginscene-twice"]
 module = "ddraw"
 name = "IDirect3DDevice7::Clear"
 args = 7
-contract = "TARGET なら矩形の数だけ色で塗る — 数 0 は描画先の全体で、矩形は面で切り詰める。色の 8 ビットの桁は 565 では上のビットを取る切り捨て。フラグ 0 は E_INVALIDARG、ZBUFFER (z の面は付かない) は D3DERR_ZBUFFER_NOTPRESENT。"
+contract = "TARGET なら矩形の数だけ色で塗る — 数 0 は描画先の全体で、矩形は面で切り詰める。ZBUFFER は貼り付いた深度面を z で塗り、深度は 0 から 1 を 65536 倍して切り捨てて両端に被る。色の 8 ビットの桁は 565 では上のビットを取る切り捨て。フラグ 0 は E_INVALIDARG、深度面が無い ZBUFFER は D3DERR_ZBUFFER_NOTPRESENT。"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ",
@@ -2422,7 +2422,7 @@ unsupported = [
     "対応しない形式の描画先の消去",
     "読めない矩形",
 ]
-verified = ["d3d7draw.golden: clear-red, clear-r1, clear-mid, clear-part, clear-zero, clear-noflags, clear-z, clear-inscene"]
+verified = ["d3d7draw.golden: clear-red, clear-r1, clear-mid, clear-part, clear-zero, clear-noflags, clear-z, clear-inscene", "d3d7zbuf.golden: zclear"]
 
 [[api]]
 module = "ddraw"
@@ -5122,3 +5122,23 @@ contract = "文字列を描いて TRUE: メモリのフォントのグリフの�
 unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "負の長さ", "読めない文字列", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "PALETTEINDEX・PALETTERGB の背景の色", "PALETTEINDEX・PALETTERGB の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
 verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font"]
 
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D7::EnumZBufferFormats"
+args = 4
+contract = "このマシンの使える深度形式 (16 ビット) を1つだけ呼び返しへ渡す。呼び返しが 0 を返せばそこで止めて DD_OK"
+unsupported = [
+    "IDirect3D7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7zbuf.golden: zenum, zcount"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::AddAttachedSurface"
+args = 2
+contract = "深度面を描画先の面へ貼り付け、参照の数を増やして DD_OK"
+unsupported = [
+    "深度でない面の貼り付け",
+]
+verified = ["d3d7zbuf.golden: attach"]

@@ -208,6 +208,15 @@ pub const D3D7LIGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7light
 /// `d3d7light` の Windows での出力。
 pub const D3D7LIGHT_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7light.golden");
 
+/// `d3d7zbuf` の終了のコード。
+pub const D3D7ZBUF_EXIT: u32 = 42;
+
+/// Direct3D 7 の深度のゲスト (`guest/d3d7zbuf.c`)。
+pub const D3D7ZBUF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7zbuf.exe"));
+
+/// `d3d7zbuf` の Windows での出力。
+pub const D3D7ZBUF_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7zbuf.golden");
+
 /// Direct3D 7 の MultiplyTransform のゲスト (`guest/d3d7xform.c`)。
 pub const D3D7XFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7xform.exe"));
 

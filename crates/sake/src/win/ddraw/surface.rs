@@ -828,6 +828,24 @@ pub(super) fn chain_ring(win: &Windows, api: &'static str, front: u32) -> Result
 
 /// # 契約
 /// - 前: なし
+/// - 拒む: 面でない引数なら `End`
+/// - 後: 深度の面を貼り付けられる面なら貼り付けて DD_OK (実機: d3d7zbuf.golden の attach)。
+///   深度でない面を貼り付ける引数は拒む
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
+pub(super) fn add_attached_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this, attached]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::AddAttachedSurface";
+    let is_z = surface(win, API, attached)?.zbuffer;
+    if !is_z {
+        return Err(unsupported(API, "深度でない面の貼り付け"));
+    }
+    surface_mut(win, API, this)?.zbuf = Some(attached);
+    let _ = retain(win, API, attached);
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
 /// - 拒む: 面でない、読み書きできない引数なら `End`
 /// - 後: 連鎖の面で DDSCAPS_FLIP を指定すれば、連鎖の次の面 (参照を増やす) を書いて DD_OK。
 ///   さもなければ 0 を書いて DDERR_NOTFOUND
@@ -837,6 +855,17 @@ pub(super) fn get_attached_surface(win: &mut Windows, env: &mut Env<'_>, _: At, 
     const API: &str = "IDirectDrawSurface7::GetAttachedSurface";
     let bytes = read_in(win, env, API, caps, 4)?;
     let wanted = u32::from_le_bytes(*bytes.first_chunk::<4>().ok_or(state("DDSCAPS の読み出し"))?);
+    // 深度の面 — 貼り付けられた zbuffer を返す (d3d7zbuf)
+    const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
+    if wanted == DDSCAPS_ZBUFFER {
+        if let Some(zbuf) = surface(win, API, this)?.zbuf {
+            retain(win, API, zbuf)?;
+            write_out(win, env, API, out, &zbuf.to_le_bytes())?;
+            return Ok(Reply::Return(DD_OK));
+        }
+        write_out(win, env, API, out, &0u32.to_le_bytes())?;
+        return Ok(Reply::Return(super::api::DDERR_NOTFOUND));
+    }
     // 実機: 連鎖の面は DDSCAPS_FLIP で次の面を返す (先頭は最初の裏の面、最後の裏の面は先頭)。
     if wanted == super::DDSCAPS_FLIP && let Some(next) = chain_next(win, API, this)? {
         retain(win, API, next)?;

@@ -208,6 +208,10 @@ pub(crate) struct Surface {
     pub(crate) dc: Option<u32>,
     /// DDSCAPS_3DDEVICE を指定して作った面か。
     pub(crate) d3d: bool,
+    /// 深度の面として作られたか (DDSCAPS_ZBUFFER)。
+    pub(crate) zbuffer: bool,
+    /// 貼り付けられた深度の面 (AddAttachedSurface)。
+    pub(crate) zbuf: Option<u32>,
 }
 
 impl Surface {
@@ -263,7 +267,8 @@ impl Surface {
             Chain::Front { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_FRONTBUFFER,
             Chain::Back { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_BACKBUFFER,
         };
-        if self.d3d { chained | DDSCAPS_3DDEVICE } else { chained }
+        let with_d3d = if self.d3d { chained | DDSCAPS_3DDEVICE } else { chained };
+        if self.zbuffer { with_d3d | DDSCAPS_ZBUFFER } else { with_d3d }
     }
 
     /// 画素の形式。
@@ -317,6 +322,7 @@ pub struct Ddraw {
 }
 
 pub(crate) const DDSCAPS_BACKBUFFER: u32 = 0x4;
+pub(crate) const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
 pub(crate) const DDSCAPS_COMPLEX: u32 = 0x8;
 pub(crate) const DDSCAPS_FLIP: u32 = 0x10;
 pub(crate) const DDSCAPS_FRONTBUFFER: u32 = 0x20;

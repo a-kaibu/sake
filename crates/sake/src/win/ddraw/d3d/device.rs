@@ -39,7 +39,15 @@ pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>,
     }
     retain(win, API, surface)?;
     retain(win, API, this)?;
-    let states = core::array::from_fn(|index| STATE_DEFAULTS.get(index).copied().flatten().unwrap_or(0));
+    let mut states = core::array::from_fn(|index| STATE_DEFAULTS.get(index).copied().flatten().unwrap_or(0));
+    // 実機: 深度の面が貼り付いた描画先では ZENABLE (7) は 1 になる (d3d7zbuf.golden の rs7)
+    let has_zbuf = match win.ddraw.objects.get(&surface).map(|object| &object.kind) {
+        Some(Kind::Surface(target)) => target.zbuf.is_some(),
+        _ => false,
+    };
+    if has_zbuf && let Some(slot) = states.get_mut(7) {
+        *slot = 1;
+    }
     let viewport = initial_viewport(win, surface);
     let transforms = identity_transforms();
     let kind = Kind::Device7(Box::new(Device7State { device, surface, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new() }));
@@ -87,7 +95,11 @@ pub(in crate::win::ddraw) fn get_render_state(win: &mut Windows, env: &mut Env<'
         device7(win, API, this)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let value = device7(win, API, this)?.states.get(index).copied().ok_or(state("レンダーステートの番号"))?;
+    let dev = device7(win, API, this)?;
+    let mut value = dev.states.get(index).copied().ok_or(state("レンダーステートの番号"))?;
+    if index == 7 && surface(win, API, dev.surface)?.zbuf.is_none() {
+        value = 0;
+    }
     write_out(win, env, API, out, &value.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
