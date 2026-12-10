@@ -612,21 +612,103 @@ pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     if flags != 0 {
         return Err(unsupported(API, "0 でないフラグ"));
     }
-    let dev = device7(win, API, this)?;
+    let _ = device7(win, API, this)?;
     if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
         // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
         return Ok(Reply::Return(DD_OK));
     }
-    let cull = dev.states.get(22).copied().unwrap_or(3);
-    let surface_id = dev.surface;
     let bytes_len = count.checked_mul(32).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(win, env, API, vertices, bytes_len)?;
+    let verts = parse_vertices(&bytes, count)?;
+    render(win, env, API, this, primtype, &verts)
+}
+
+
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
+///   0 でないフラグ、読めない頂点か索引、頂点の数を超える索引なら `End`
+/// - 後: 索引の示す頂点で描く — 並べ替えた頂点の列の DrawPrimitive と同じ。索引の数が 3 の
+///   倍数でなければ描ける分だけ。それ以外の種類 (未知の 99 を含む) は何もせず DD_OK
+///   (d3d7idx.golden) @test(sake::d3d7idx d3d7idx::the_d3d7idx_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 頂点か索引か帯の読み書きの途中で止まる
+pub(super) fn draw_indexed_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, vertices, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DrawIndexedPrimitive";
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    const D3DFVF_TLVERTEX: u32 = 0x1c4;
+    const E_FAIL: u32 = 0x8000_4005;
+    if fvf == 0 {
+        device7(win, API, this)?;
+        return Ok(Reply::Return(E_FAIL));
+    }
+    if fvf != D3DFVF_TLVERTEX {
+        return Err(unsupported(API, "D3DFVF_TLVERTEX でない FVF"));
+    }
+    if flags != 0 {
+        return Err(unsupported(API, "0 でないフラグ"));
+    }
+    let _ = device7(win, API, this)?;
+    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+        // 実機: 未知の種類 99 は何もせず DD_OK (d3d7idx.golden の badtype)。
+        return Ok(Reply::Return(DD_OK));
+    }
+    let bytes_len = count.checked_mul(32).ok_or(state("頂点の大きさ"))?;
+    let bytes = read_in(win, env, API, vertices, bytes_len)?;
+    let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
+    let idx_bytes = read_in(win, env, API, indices, idx_len)?;
+    let verts = parse_vertices(&bytes, count)?;
+    // 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする
+    let mut remapped = Vec::new();
+    for at in 0..usize::try_from(index_count).unwrap_or(usize::MAX) {
+        let low = at.checked_mul(2).ok_or(state("索引の番号"))?;
+        let pair = idx_bytes.get(low..low.checked_add(2).ok_or(state("索引の大きさ"))?).ok_or(state("索引の読み"))?;
+        let mut two = [0u8; 2];
+        two.copy_from_slice(pair);
+        let pick = usize::from(u16::from_le_bytes(two));
+        remapped.push(*verts.get(pick).ok_or(unsupported(API, "頂点の数を超える索引"))?);
+    }
+    render(win, env, API, this, primtype, &remapped)
+}
+
+
+/// 頂点のバイト列を count 個の TLVERTEX として読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: バイトが足りなければ内部の不変条件の違反 (`End`)
+/// - 後: 読んだ頂点の列
+/// - 変える: なし
+fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, End> {
     let mut verts = Vec::new();
     for index in 0..usize::try_from(count).unwrap_or(usize::MAX) {
         let at = index.checked_mul(32).ok_or(state("頂点の番号"))?;
         let slice = bytes.get(at..at.checked_add(32).ok_or(state("頂点の大きさ"))?).ok_or(state("頂点の読み"))?;
         verts.push(vertex(slice).ok_or(state("頂点の読み"))?);
     }
+    Ok(verts)
+}
+
+/// 頂点の列を種類にしたがって帯へ描く。DrawPrimitive と DrawIndexedPrimitive の共有の尾部。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 主面の描画先なら `End`
+/// - 後: 描画先へプリミティブを塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 帯の読み書きの途中で止まる
+fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, primtype: u32, verts: &[Vertex]) -> Result<Reply, End> {
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    let dev = device7(win, api, this)?;
+    let cull = dev.states.get(22).copied().unwrap_or(3);
+    let surface_id = dev.surface;
     let mut segments: Vec<[Vertex; 2]> = Vec::new();
     if primtype == D3DPT_LINELIST {
         for pair in verts.as_chunks::<2>().0 {
@@ -660,16 +742,16 @@ pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, h)| *h).unwrap_or(0);
     let mut tex_band = None;
     if tex_handle != 0
-        && let Ok(texsurf) = surface(win, API, tex_handle)
+        && let Ok(texsurf) = surface(win, api, tex_handle)
         && texsurf.format() != Format::Indexed8
     {
-        tex_band = read_band(win, env, API, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format()));
+        tex_band = read_band(win, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format()));
     }
-    let target = surface(win, API, surface_id)?;
+    let target = surface(win, api, surface_id)?;
     let plane = target.plane;
     let format = target.format();
     let bounds = plane.bounds();
-    let mut band = read_band(win, env, API, target, bounds)?;
+    let mut band = read_band(win, env, api, target, bounds)?;
     for pair in &segments {
         raster::rasterize_line(&mut band.bytes, band.plane, format, &pair[0], &pair[1]);
     }

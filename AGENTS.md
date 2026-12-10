@@ -145,6 +145,9 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   テクスチャの形式は 10 個 (32・16 ビットの RGB・パレット 4/8・輝度 8・A8L8)。GetCaps は
   列挙の caps と同じバイト。SetRenderTarget はフラグを見ず、NULL は 0x88760082、
   3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE
+- **DrawIndexedPrimitive 実装済み** (三者一致 d3d7idx)。索引は頂点の並べ替えと同じ意味。
+  索引の数が 3 の倍数でなければ描ける分だけ。未知の種類は DD_OK。**範囲外の索引と NULL の
+  索引は実機でクラッシュする** (検証なし) — オラクルのプローブからは外してある
 - **テクスチャ実装済み** (三者一致 d3d7tex)。SetTexture・GetTexture は検査なし (NULL・面でないもの・
   段 99 でも DD_OK)。描画は: テクセルは u×幅の**切り捨て** (中心への最近ではない)、565 のテクセルは
   8 ビットへ桁を左に詰めるだけで広げ (下の桁は埋めない)、変調はチャンネルごと (a×b)>>8 — 白同士でも
