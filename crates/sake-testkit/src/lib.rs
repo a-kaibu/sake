@@ -79,6 +79,13 @@ pub const DDRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/ddraw.golden");
 /// DirectDraw の縦断シナリオのゲストの終了コード。
 pub const DDRAW_EXIT: u32 = 42;
 
+/// Direct3D の版の行列のゲスト (`guest/d3dver.c`)。
+pub const D3DVER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3dver.exe"));
+/// `d3dver` の終了コード。
+pub const D3DVER_EXIT: u32 = 42;
+/// `d3dver` の Windows での出力。
+pub const D3DVER_GOLDEN: &[u8] = include_bytes!("../../../guest/d3dver.golden");
+
 /// Direct3D 7 の装置の作成のゲスト (`guest/d3d7dev.c`)。
 pub const D3D7DEV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7dev.exe"));
 

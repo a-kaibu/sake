@@ -40,7 +40,8 @@ pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>,
         return Ok(Reply::Return(DDERR_INVALIDSURFACETYPE));
     }
     retain(win, API, surface)?;
-    retain(win, API, this)?;
+    // 実機: 装置の作成で IDirect3D7 の参照は増えない — 本体の持つ参照だけが残る
+    // (d3dver.golden — 装置を作らなくても d3d7-rel は 1 を返す)。
     let mut states = core::array::from_fn(|index| STATE_DEFAULTS.get(index).copied().flatten().unwrap_or(0));
     // 実機: 深度の面が貼り付いた描画先では ZENABLE (7) は 1 になる (d3d7zbuf.golden の rs7)
     let has_zbuf = match win.ddraw.objects.get(&surface).map(|object| &object.kind) {

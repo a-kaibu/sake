@@ -371,6 +371,15 @@ pub(super) fn release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32;
 /// - 失敗: 変えうる env, win — オブジェクトを外した後で、付けたものの解放やメモリの解放が止まる
 /// - 順序: オブジェクトを外してから、付けたものの参照を減らし、メモリを解放し、子の数を減らし、最後に区画を解放する
 pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<u32, End> {
+    // 実機: 本体の参照が尽きる時、本体の持つ IDirect3D7 の参照を先に手放す (d3dver.golden の dd7-rel=0)。
+    // 手放すと子の数も減るので、あとの検査はその結果で進む。
+    if let Some(object) = win.ddraw.objects.get(&this)
+        && object.refs == 1
+        && let Kind::Device(device) = &object.kind
+        && let Some(d3d) = device.d3d
+    {
+        drop_ref(win, env, d3d)?;
+    }
     let object = win.ddraw.objects.get_mut(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     let refs = object.refs.checked_sub(1).ok_or(state("参照の数が 0 のオブジェクト"))?;
     if refs > 0 {
@@ -536,6 +545,9 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
             return Err(unsupported(API, "IDirect3D7 を二度目に問い合わせる"));
         }
         let addr = new_object(win, env, &super::vtables::IDIRECT3D7, Kind::D3d7 { device: this })?;
+        // 実機: 本体は IDirect3D7 の参照を一つ持つ — 利用者の参照が尽きても 1 で残り、
+        // 本体が壊れる時に手放す (d3dver.golden の d3d7-rel=1)。
+        retain(win, API, addr)?;
         let device = device_mut(win, API, this)?;
         device.d3d = Some(addr);
         device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
