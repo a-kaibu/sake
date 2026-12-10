@@ -5,7 +5,7 @@
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。EnumSurfaces は DOESEXIST の
 //! 組み合わせを要し、面は作ったのと逆の順で列挙する。GetFourCCCodes は DD_OK で個数を変えない。
 
-use super::api::{DD_OK, E_INVALIDARG, device, read_word, write_out};
+use super::api::{DD_OK, E_INVALIDARG, device, device_mut, read_word, write_out};
 use super::surface::describe;
 use super::Kind;
 use crate::end::End;
@@ -139,15 +139,16 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, drive
 pub(super) fn get_display_mode(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetDisplayMode";
     device(win, API, this)?;
-    // 実機の答え (ddcaps.golden): dwFlags=0x4100e、縦横 2560×1440、形式の欄は bpp=32・flags=0x40 (RGB)。
+    // 実機の答え (ddcaps.golden): dwFlags=0x4100e。縦横と深さは SetDisplayMode で変わる (ddmode.golden)。
+    let (width, height, bpp) = device(win, API, this)?.mode;
     let mut out = [0u8; 0x7c];
     out[0..4].copy_from_slice(&0x7cu32.to_le_bytes());
     out[4..8].copy_from_slice(&0x4100eu32.to_le_bytes());
-    out[8..12].copy_from_slice(&0x5a0u32.to_le_bytes());
-    out[12..16].copy_from_slice(&0xa00u32.to_le_bytes());
+    out[8..12].copy_from_slice(&height.to_le_bytes());
+    out[12..16].copy_from_slice(&width.to_le_bytes());
     out[0x48..0x4c].copy_from_slice(&0x20u32.to_le_bytes());
     out[0x4c..0x50].copy_from_slice(&0x40u32.to_le_bytes());
-    out[0x54..0x58].copy_from_slice(&32u32.to_le_bytes());
+    out[0x54..0x58].copy_from_slice(&bpp.to_le_bytes());
     write_out(win, env, API, desc, &out)?;
     Ok(Reply::Return(DD_OK))
 }
@@ -471,5 +472,43 @@ pub(super) fn get_device_identifier(win: &mut Windows, env: &mut Env<'_>, _: At,
     let mut bytes = vec![0u8; usize::try_from(size).unwrap_or(0)];
     fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
     write_out(win, env, API, out, &bytes)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 実機の規則 — 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。
+///   無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::ddmode ddmode::the_ddmode_scenario_matches_windows)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない @test(sake::ddmode ddmode::the_ddmode_scenario_matches_windows)
+pub(super) fn set_display_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [this, width, height, bpp, refresh, flags]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::SetDisplayMode";
+    device(win, API, this)?;
+    // 実機: flags は STANDARDVGAMODE (1) まで通り、未知のビットは E_INVALIDARG (ddmode.golden の sdm-flagx)。
+    if flags & !1 != 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if refresh != 0 {
+        return Err(unsupported(API, "refresh のあるモード"));
+    }
+    // 実機: 列挙するモードに無い幅・高さ・深さは E_NOTIMPL (0x80004001 — sdm-w0/h0/bpp0/bpp12/huge/bogus)。
+    if !MODES.contains(&(width, height, bpp)) {
+        return Ok(Reply::Return(0x8000_4001));
+    }
+    device_mut(win, API, this)?.mode = (width, height, bpp);
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK @test(sake::ddmode ddmode::the_ddmode_scenario_matches_windows)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
+pub(super) fn restore_display_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::RestoreDisplayMode";
+    device(win, API, this)?;
+    device_mut(win, API, this)?.mode = (2560, 1440, 32);
     Ok(Reply::Return(DD_OK))
 }

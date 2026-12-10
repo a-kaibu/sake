@@ -524,6 +524,15 @@ pub const DDSURFQ_GOLDEN: &[u8] = include_bytes!("../../../guest/ddsurfq.golden"
 
 /// `ddsurfq` の終了のコード。
 pub const DDSURFQ_EXIT: u32 = 42;
+
+/// DirectDraw 7 の表示モードのゲスト (`guest/ddmode.c`)。
+pub const DDMODE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddmode.exe"));
+
+/// `ddmode` の Windows での出力。
+pub const DDMODE_GOLDEN: &[u8] = include_bytes!("../../../guest/ddmode.golden");
+
+/// `ddmode` の終了のコード。
+pub const DDMODE_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。
 pub const DDOVER_EXIT: u32 = 42;
 /// DirectDraw の拡大と縮小の写像のゲストの終了コード。

@@ -3037,6 +3037,29 @@ verified = ["ddraw.golden: restore_all"]
 
 [[api]]
 module = "ddraw"
+name = "IDirectDraw7::RestoreDisplayMode"
+args = 1
+contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddmode.golden: rdm-normal, rdm, rdm2"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::SetDisplayMode"
+args = 6
+contract = "列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG。STANDARDVGAMODE (1) は通る。"
+unsupported = [
+    "refresh のあるモード",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddmode.golden: sdm-normal, sdm-w0, sdm-h0, sdm-bpp0, sdm-bpp12, sdm-huge, sdm-bogus, sdm-same, sdm-flag1, sdm-flagx, mode-after"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDraw7::SetCooperativeLevel"
 args = 3
 contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。DDSCL_NORMAL なら hWnd は NULL でよい。排他レベルは主面の連鎖を作って Flip できる。"

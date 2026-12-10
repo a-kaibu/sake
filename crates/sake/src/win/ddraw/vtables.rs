@@ -4,7 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::query::{enum_display_modes, enum_surfaces, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status};
+use super::query::{enum_display_modes, enum_surfaces, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, restore_display_mode, set_display_mode};
 use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::surface::{add_attached_surface, blt, blt_fast, change_uniqueness_value, delete_attached_surface, enum_attached_surfaces, flip, free_private_data, get_attached_surface, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_surface, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
@@ -35,9 +35,9 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!("ddraw", "IDirectDraw7::GetScanLine", get_scan_line, 2)),
         Slot::Api(api!("ddraw", "IDirectDraw7::GetVerticalBlankStatus", get_vertical_blank_status, 2)),
         Slot::Missing("IDirectDraw7::Initialize"),
-        Slot::Missing("IDirectDraw7::RestoreDisplayMode"),
+        Slot::Api(api!("ddraw", "IDirectDraw7::RestoreDisplayMode", restore_display_mode, 1)),
         Slot::Api(api!("ddraw", "IDirectDraw7::SetCooperativeLevel", set_cooperative_level, 3)),
-        Slot::Missing("IDirectDraw7::SetDisplayMode"),
+        Slot::Api(api!("ddraw", "IDirectDraw7::SetDisplayMode", set_display_mode, 6)),
         Slot::Api(api!("ddraw", "IDirectDraw7::WaitForVerticalBlank", wait_for_vertical_blank, 3)),
         Slot::Api(api!("ddraw", "IDirectDraw7::GetAvailableVidMem", get_available_vid_mem, 4)),
         Slot::Api(api!("ddraw", "IDirectDraw7::GetSurfaceFromDC", get_surface_from_dc, 3)),

@@ -146,7 +146,7 @@ pub(crate) fn texstate_default(stage: u32, state: u32) -> u32 {
 }
 
 /// DirectDraw の状態。
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Device {
     /// SetCooperativeLevel (DDSCL_NORMAL) で決めたウィンドウ。
     pub(crate) level: Option<Hwnd>,
@@ -160,6 +160,15 @@ pub(crate) struct Device {
     pub(crate) d3d: Option<u32>,
     /// このオブジェクトから作った、生きている面・色表・クリッパの数。
     pub(crate) children: u32,
+    /// 表示モード (幅・高さ・深さ)。参照機の既定は 2560×1440・32 (ddcaps.golden)。
+    pub(crate) mode: (u32, u32, u32),
+}
+
+impl Default for Device {
+    /// 実機の既定 — 参照機の表示 2560×1440・32 ビット (ddcaps.golden)。
+    fn default() -> Self {
+        Self { level: None, exclusive: false, primary: None, legacy: None, d3d: None, children: 0, mode: (2560, 1440, 32) }
+    }
 }
 
 /// 面の役目。

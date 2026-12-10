@@ -786,7 +786,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
 /// - 順序: メモリを確保してから面を作り、子に数えて、主面を覚え、番地を書く
 pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
-    let Device { level, primary, legacy: _, d3d: _, children: _, exclusive } = *device(win, API, this)?;
+    let Device { level, primary, legacy: _, d3d: _, children: _, exclusive, mode: _ } = *device(win, API, this)?;
     if outer != 0 {
         return Err(unsupported(API, "集約 (pUnkOuter)"));
     }
