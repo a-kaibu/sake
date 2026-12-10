@@ -135,29 +135,34 @@ fn full_rect(plane: &super::blit::Plane) -> Result<Rect, End> {
     Ok(Rect { left: 0, top: 0, right: i32::try_from(plane.width()).map_err(|_| state("面の幅"))?, bottom: i32::try_from(plane.height()).map_err(|_| state("面の高さ"))? })
 }
 
+/// Lock の結果 — 失敗のエラーか、ロックできた記述 (v2 の並び)。
+pub(super) enum LockResult {
+    /// 検証に失敗したエラーの値。
+    Error(u32),
+    /// ロックできた — v2 の並びの記述。
+    Locked(Vec<u8>),
+}
+
+/// Lock の本体 — 大きさの検査と記述の書き込みは呼び出し側 (v1 は小さい記述)。
+///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 面でない、主面、WAIT・READONLY・WRITEONLY 以外のフラグか hEvent、DDSURFACEDESC2 でない大きさ、読み書きできない引数なら `End`。空か面の外へ出る矩形は DDERR_INVALIDPARAMS。開いている DC か重なる Lock があれば DDERR_SURFACEBUSY
-/// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ記述を書き、面の Lock に矩形を足して DD_OK。重ならない矩形は同時に Lock できる (ddlock.golden の tworects)
+/// - 拒む: 面でない、読めない矩形なら `End`。DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent は `End`
+/// - 後: 重なりや開いている DC があれば Error、ロックできれば記述を返し Lock の印を残す
 /// - 変える: env, win
-/// - 失敗: 変えうる env — 書く途中で止まる。Lock は足さない
-/// - 順序: 記述を書いてから Lock を足す
-pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::Lock";
-    let current = surface(win, API, this)?;
-    let pixels = pixels_of(current, API)?;
+/// - 失敗: 変えうる env — 矩形を読むために借りる。Lock の印は失敗では残さない
+pub(super) fn lock_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, rect: u32, flags: u32, event: u32) -> Result<LockResult, End> {
+    let current = surface(win, api, this)?;
+    let pixels = pixels_of(current, api)?;
     if event != 0 || flags & !(DDLOCK_WAIT | DDLOCK_READONLY | DDLOCK_WRITEONLY) != 0 {
-        return Err(unsupported(API, "DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent"));
+        return Err(unsupported(api, "DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent"));
     }
     // 実機: GetDC が開いている面の Lock は DDERR_SURFACEBUSY (dddc.golden の dc-lock)。
     if current.dc.is_some() {
-        return Ok(Reply::Return(DDERR_SURFACEBUSY));
+        return Ok(LockResult::Error(DDERR_SURFACEBUSY));
     }
-    if read_word(win, env, API, desc)? != DESC_LEN {
-        return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
-    }
-    let area = read_rect(win, env, API, rect)?;
-    let current = surface(win, API, this)?;
+    let area = read_rect(win, env, api, rect)?;
+    let current = surface(win, api, this)?;
     let full = full_rect(&current.plane)?;
     // 実機: 空か面の外へ出る矩形は DDERR_INVALIDPARAMS (ddlock.golden の rects-8)。
     // 実機: 空 (左と右が同じ) は通るが、裏返し・負・面の外は DDERR_INVALIDPARAMS (ddlock.golden の rects-8)。
@@ -172,19 +177,39 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, des
     let held = match area {
         None => full,
         Some(area) if valid(area) => area,
-        Some(_) => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
+        Some(_) => return Ok(LockResult::Error(DDERR_INVALIDPARAMS)),
     };
     // 実機: 重なる Lock があれば DDERR_SURFACEBUSY、重ならなければ同時に Lock できる (tworects)。
     if current.locks.iter().any(|lock| overlaps(*lock, held)) {
-        return Ok(Reply::Return(DDERR_SURFACEBUSY));
+        return Ok(LockResult::Error(DDERR_SURFACEBUSY));
     }
     let x = u32::try_from(held.left).map_err(|_| state("矩形の左"))?;
     let y = u32::try_from(held.top).map_err(|_| state("矩形の上"))?;
     let first = current.plane.offset(x, y).ok_or(state("矩形の位置"))?;
     let bytes = describe(current, pixels.checked_add(first).ok_or(state("画素の番地"))?);
-    write_out(win, env, API, desc, &bytes)?;
-    surface_mut(win, API, this)?.locks.push(held);
-    Ok(Reply::Return(DD_OK))
+    surface_mut(win, api, this)?.locks.push(held);
+    Ok(LockResult::Locked(bytes))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でない、主面、WAIT・READONLY・WRITEONLY 以外のフラグか hEvent、DDSURFACEDESC2 でない大きさ、読み書きできない引数なら `End`。空か面の外へ出る矩形は DDERR_INVALIDPARAMS。開いている DC か重なる Lock があれば DDERR_SURFACEBUSY
+/// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ記述を書き、面の Lock に矩形を足して DD_OK。重ならない矩形は同時に Lock できる (ddlock.golden の tworects) @test(sake::ddlock ddlock::the_ddlock_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる。Lock は足さない
+/// - 順序: 記述を書いてから Lock を足す
+pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::Lock";
+    if read_word(win, env, API, desc)? != DESC_LEN {
+        return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
+    }
+    match lock_core(win, env, API, this, rect, flags, event)? {
+        LockResult::Error(hr) => Ok(Reply::Return(hr)),
+        LockResult::Locked(bytes) => {
+            write_out(win, env, API, desc, &bytes)?;
+            Ok(Reply::Return(DD_OK))
+        }
+    }
 }
 
 /// # 契約

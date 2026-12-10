@@ -180,6 +180,19 @@ Windows は Wine の Zingl アルゴリズムとは違う走査をするので�
   呼び返し NULL も E_INVALIDARG。面は**作ったのと逆の順**で列挙する
 - GetFourCCCodes は DD_OK を返すだけで個数を変えない
 
+### レガシー DirectDraw v1 (2025-12-12 測定、ddlegacy.golden)
+
+- `DirectDrawCreate` (非 Ex・3引数) は v1 インターフェイスを返す。**v1 オブジェクトに v7 を問い合わせると通る** (qi-v7) — ただし
+  v7 の参照は別に数え、解放すると v1 が生きていても 0 に戻る (qi-v7-rel=0)。実装では本体の参照を内部扱い (0 始まり) にし、
+  古いインターフェイスの残る本体は壊さずに残す
+- **v1 の面の QueryInterface は v1 自身以外 (v7 の IID でも未知でも) 全て E_INVALIDARG** — E_NOINTERFACE ではない実機の癖
+- v1 の GetCaps は**引数が2つのポインタ** (driver と HEL) — 1つで呼ぶと実機でクラッシュする (0xc0000005)。
+  有効な大きさは v7 と同じ 0x13c/0x16c/0x17c
+- v1 の DDSURFACEDESC は **0x6c** — caps が1語で texture_stage 等がない。CreateSurface は大きさが 0x6c でなければ E_INVALIDARG、
+  Lock も小さい記述を要求し小さい記述を返す。GetSurfaceDesc は v2 の先頭 0x6c と同じ並び
+- v1 の Blt は転送元 NULL・塗りつぶし無しで E_INVALIDARG
+- プローブの教訓: **画素の生ポインタは出力に印刷しない** (実機とエミュレーションで番地が違うので三者一致しない) — nonzero の真偽にする
+
 ### Direct3D 7 — 状態ブロック (2025-12-10 測定、d3d7sb.golden)
 
 - トークンは **1 からの連番**で、begin/end と create が同じ番号を分け合う

@@ -13,11 +13,13 @@ use crate::win::com::Interface;
 use crate::win::user::Hwnd;
 use crate::win::{Env, Reply, Windows, state};
 
+use super::legacy::direct_draw_create;
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE, IDIRECTDRAWSURFACE7};
 use super::surface::screen;
 
 /// 実装している ddraw の関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
+    api!("ddraw", "DirectDrawCreate", direct_draw_create, 3),
     api!("ddraw", "DirectDrawCreateEx", direct_draw_create_ex, 4),
 ];
 
@@ -92,7 +94,7 @@ pub(super) use super::desc::{DESC_LEN, FORMAT_LEN, FX_LEN};
 /// # 契約
 /// - 前: なし
 /// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
-const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
+pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
     let [b0, b1] = data2.to_le_bytes();
     let [c0, c1] = data3.to_le_bytes();
@@ -370,6 +372,12 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
     }
     let api = method_name(&object.kind, false);
     match &object.kind {
+        // 実機: 古いインターフェイスの残る本体は、v7 の参照が尽きても状態を残す
+        // (ddlegacy.golden — qi-v7-rel で 0 を返すが、古い方はその後も動く)。
+        Kind::Device(device) if device.legacy.is_some() && device.children == 0 => {
+            object.refs = 0;
+            return Ok(0);
+        }
         Kind::Device(device) if device.children > 0 || device.legacy.is_some() => {
             return Err(unsupported(api, "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放"));
         }
@@ -790,7 +798,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
 /// - 順序: メモリを確保してから面を作り、子に数えて、主面を覚え、番地を書く
 pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
-    let Device { level, primary, legacy: _, d3d: _, children: _, exclusive, mode: _ } = *device(win, API, this)?;
+    device(win, API, this)?;
     if outer != 0 {
         return Err(unsupported(API, "集約 (pUnkOuter)"));
     }
@@ -798,7 +806,23 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
         return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
     }
     let bytes = read_in(win, env, API, desc, DESC_LEN)?;
-    match wanted(&SurfaceDesc::read(&bytes)?)? {
+    let parsed = SurfaceDesc::read(&bytes)?;
+    create_surface_inner(win, env, API, this, &parsed, out, &IDIRECTDRAWSURFACE7)
+}
+
+/// 面を作る本体 — DirectDraw の新しさ (v1・v7) で共用。記述は読み終わった形で受け取り、
+/// 作る面の vtable を `vtable` で選ぶ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`。場所が尽きれば `Limit`
+/// - 後: `wanted` の規則で面を作り、その番地を書いて DD_OK。失敗はそれぞれのエラー
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — メモリを確保した後や面を作った後で止まる
+/// - 順序: メモリを確保してから面を作り、子に数え、主面を覚え、番地を書く
+pub(super) fn create_surface_inner(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, parsed: &SurfaceDesc, out: u32, vtable: &'static crate::win::com::Interface) -> Result<Reply, End> {
+    let Device { level, primary, legacy: _, d3d: _, children: _, exclusive, mode: _ } = *device(win, api, this)?;
+    match wanted(parsed)? {
         Wanted::InvalidCaps => Ok(Reply::Return(DDERR_INVALIDCAPS)),
         Wanted::InvalidParams => Ok(Reply::Return(E_INVALIDARG_SURFACE)),
         Wanted::Chain { plane, backs, primary: chain_primary, video } => {
@@ -835,7 +859,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, texture, zbuffer: false, zbuf: None, owns_backing: true }
                 }
@@ -843,19 +867,19 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: true, zbuf: None, owns_backing: true }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::InvalidParams => return Err(state("連鎖は先に捌いた")),
             };
             let is_primary = surface.role == Role::Primary;
-            let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
-            adopt(win, API, this)?;
+            let addr = new_object(win, env, vtable, Kind::Surface(surface))?;
+            adopt(win, api, this)?;
             if is_primary {
-                device_mut(win, API, this)?.primary = Some(addr);
+                device_mut(win, api, this)?.primary = Some(addr);
             }
-            write_out(win, env, API, out, &addr.to_le_bytes())?;
+            write_out(win, env, api, out, &addr.to_le_bytes())?;
             Ok(Reply::Return(DD_OK))
         }
     }

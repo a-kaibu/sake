@@ -542,6 +542,15 @@ pub const DDREST_GOLDEN: &[u8] = include_bytes!("../../../guest/ddrest.golden");
 
 /// `ddrest` の終了のコード。
 pub const DDREST_EXIT: u32 = 42;
+
+/// 古い IDirectDraw (v1) のゲスト (`guest/ddlegacy.c`)。
+pub const DDLEGACY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddlegacy.exe"));
+
+/// `ddlegacy` の Windows での出力。
+pub const DDLEGACY_GOLDEN: &[u8] = include_bytes!("../../../guest/ddlegacy.golden");
+
+/// `ddlegacy` の終了のコード。
+pub const DDLEGACY_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。
 pub const DDOVER_EXIT: u32 = 42;
 /// DirectDraw の拡大と縮小の写像のゲストの終了コード。

@@ -10,6 +10,7 @@ pub mod d3d;
 pub mod blit;
 mod desc;
 pub(crate) mod query;
+mod legacy;
 mod raster;
 mod tables;
 mod surface;
