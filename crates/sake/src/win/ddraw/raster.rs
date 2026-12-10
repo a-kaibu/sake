@@ -17,7 +17,7 @@ const SHIFT: u32 = 32;
 /// - 拒む: 失敗しない (NaN・無限なら `None`)
 /// - 後: 値 × 2^32
 /// - 変える: なし
-fn fixed(bits: u32) -> Option<i128> {
+pub(super) fn fixed(bits: u32) -> Option<i128> {
     let sign = bits >> 31;
     let exp = (bits >> 23) & 0xff;
     let frac = bits & 0x7f_ffff;

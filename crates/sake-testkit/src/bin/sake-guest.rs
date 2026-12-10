@@ -62,6 +62,7 @@ const FILES: [(&str, &[u8]); 209] = [
     ("d3d7atest.exe", sake_testkit::D3D7ATEST),
     ("d3d7tss.exe", sake_testkit::D3D7TSS),
     ("d3d7tex32.exe", sake_testkit::D3D7TEX32),
+    ("d3d7vert.exe", sake_testkit::D3D7VERT),
     ("d3d7xform.exe", sake_testkit::D3D7XFORM),
     ("d3d7vb.exe", sake_testkit::D3D7VB),
     ("d3d7ckey.exe", sake_testkit::D3D7CKEY),

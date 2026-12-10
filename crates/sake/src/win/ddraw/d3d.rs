@@ -836,7 +836,7 @@ pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
         return Ok(Reply::Return(E_FAIL));
     }
     if fvf != D3DFVF_TLVERTEX {
-        return Err(unsupported(API, "D3DFVF_TLVERTEX でない FVF"));
+        return draw_primitive_xyz(win, env, this, DrawArgs { primtype, fvf, vertices, count, flags });
     }
     if flags != 0 {
         return Err(unsupported(API, "0 でないフラグ"));
@@ -850,6 +850,165 @@ pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     let bytes = read_in(win, env, API, vertices, bytes_len)?;
     let verts = parse_vertices(&bytes, count)?;
     render(win, env, API, this, primtype, &verts)
+}
+
+/// 行列の積 — 引数×現在 の順で、各演算を単精度で丸めながら左から順に足す
+/// (MultiplyTransform と同じ規則 — 実機: d3d7xform.golden)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: a × b の 16 個のビット
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn mat_mul(a: &[u32; 16], b: &[u32; 16]) -> [u32; 16] {
+    let mut collected = Vec::with_capacity(16);
+    for row in a.as_chunks::<4>().0 {
+        for j in 0..4usize {
+            let mut acc = 0.0f32;
+            let column = b.iter().skip(j).step_by(4);
+            for (x, y) in row.iter().zip(column) {
+                acc += f32::from_bits(*x) * f32::from_bits(*y);
+            }
+            collected.push(acc.to_bits());
+        }
+    }
+    let mut out = [0u32; 16];
+    for (slot, value) in out.iter_mut().zip(collected.iter()) {
+        *slot = *value;
+    }
+    out
+}
+
+/// 描画の引数の束 — 頂点の形と場所と数。
+struct DrawArgs {
+    primtype: u32,
+    fvf: u32,
+    vertices: u32,
+    count: u32,
+    flags: u32,
+}
+
+/// XYZ 系の頂点ひとつ — 変換前の座標と色と uv。
+struct XyzVertex {
+    x: u32,
+    y: u32,
+    z: u32,
+    color: u32,
+    tu: u32,
+    tv: u32,
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、法線のある頂点でライティングが有効、
+///   読めない頂点、0 でないフラグなら `End`
+/// - 後: XYZ 系の頂点を world・view・projection の順に写し、w で割ってビューポートに写して描く。
+///   ライティング (137) が有効で法線が無ければ黒 (実機: d3d7vert.golden)。
+///   DIFFUSE が無ければ白。未知の種類は何もせず DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 頂点の読み書きの途中で止まる
+fn draw_primitive_xyz(win: &mut Windows, env: &mut Env<'_>, this: u32, args: DrawArgs) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DrawPrimitive";
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    let DrawArgs { primtype, fvf, vertices, count, flags } = args;
+    if flags != 0 {
+        return Err(unsupported(API, "0 でないフラグ"));
+    }
+    // 位置の形は XYZ (0x2) だけ — XYZRHW は TLVERTEX 経路、それ以外は扱えない
+    if fvf & 0x0e != 0x02 {
+        return Err(unsupported(API, "D3DFVF_XYZ でない位置の形"));
+    }
+    let dev = device7(win, API, this)?;
+    let lighting = dev.states.get(137).copied().unwrap_or(1) != 0;
+    if lighting && fvf & 0x10 != 0 {
+        return Err(unsupported(API, "法線のある頂点のライティング"));
+    }
+    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+        return Ok(Reply::Return(DD_OK));
+    }
+    let stride = fvf_stride(fvf);
+    let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
+    let bytes = read_in(win, env, API, vertices, bytes_len)?;
+    // 頂点を読む — x・y・z、法線は読み飛ばし、diffuse・specular・uv の順
+    let mut raw_verts = Vec::new();
+    let has_diffuse = fvf & 0x40 != 0;
+    let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
+    for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
+        let bits = |index: usize| chunk.get(index).copied().map(u32::from_le_bytes).unwrap_or(0);
+        let normal_skip = if fvf & 0x10 != 0 { 3usize } else { 0 };
+        let diffuse_at = 3usize.saturating_add(normal_skip);
+        let specular_skip = if fvf & 0x80 != 0 { 1usize } else { 0 };
+        let uv_at = diffuse_at.saturating_add(if has_diffuse { 1 } else { 0 }).saturating_add(specular_skip);
+        let color = if has_diffuse { bits(diffuse_at) } else { 0xffff_ffff };
+        raw_verts.push(XyzVertex { x: bits(0), y: bits(1), z: bits(2), color, tu: if tex_pairs > 0 { bits(uv_at) } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1)) } else { 0 } });
+    }
+    // 変換 — world (1) × view (2) × projection (3) の合成行列を掛ける
+    let dev = device7(win, API, this)?;
+    let world = dev.transforms.get(1).copied().unwrap_or([0u32; 16]);
+    let view = dev.transforms.get(2).copied().unwrap_or([0u32; 16]);
+    let proj = dev.transforms.get(3).copied().unwrap_or([0u32; 16]);
+    let total = mat_mul(&mat_mul(&world, &view), &proj);
+    let viewport = dev.viewport;
+    let mut verts = Vec::new();
+    for rv in &raw_verts {
+        // 行ベクトル×行列 — clip[j] = x·m[0][j] + y·m[1][j] + z·m[2][j] + 1·m[3][j]
+        let mut clip = [0.0f32; 4];
+        for (j, slot) in clip.iter_mut().enumerate() {
+            let mut acc = 0.0f32;
+            for (i, component) in [rv.x, rv.y, rv.z, 0x3f80_0000].iter().enumerate() {
+                let row = i.checked_mul(4).unwrap_or(0);
+                acc += f32::from_bits(*component) * f32::from_bits(total.get(row.saturating_add(j)).copied().unwrap_or(0));
+            }
+            *slot = acc;
+        }
+        let w = clip.get(3).copied().unwrap_or(1.0);
+        if !w.is_finite() || w == 0.0 {
+            continue;
+        }
+        let ndc_x = clip.first().copied().unwrap_or(0.0) / w;
+        let ndc_y = clip.get(1).copied().unwrap_or(0.0) / w;
+        // ビューポート — x は [vpx, vpx+vpw] に [-1,1]、y は上下が反転
+        let vpx = small_f32(viewport.first().copied().unwrap_or(0));
+        let vpy = small_f32(viewport.get(1).copied().unwrap_or(0));
+        let vpw = small_f32(viewport.get(2).copied().unwrap_or(0));
+        let vph = small_f32(viewport.get(3).copied().unwrap_or(0));
+        let sx = vpx + (ndc_x + 1.0) * vpw / 2.0;
+        let sy = vpy + (1.0 - ndc_y) * vph / 2.0;
+        // ライティングが有効で法線が無ければ黒 (実機: d3d7vert.golden — ライティングの
+        // 既定は有効で、法線の無い頂点は黒くなる)
+        let color = if lighting { 0xff00_0000 } else { rv.color };
+        let (Some(fx), Some(fy)) = (raster::fixed(sx.to_bits()), raster::fixed(sy.to_bits())) else {
+            continue;
+        };
+        verts.push(raster::Vertex { x: fx, y: fy, color, tu: raster::fixed(rv.tu).unwrap_or(0), tv: fixed_or_zero(rv.tv) });
+    }
+    render(win, env, API, this, primtype, &verts)
+}
+
+/// 小さい正の整数を正確に浮動小数点へ — u16 に収まらなければ 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (大きければ 0)
+/// - 後: 値の等しい f32
+/// - 変える: なし
+fn small_f32(value: u32) -> f32 {
+    u16::try_from(value).map(f32::from).unwrap_or(0.0)
+}
+
+/// 0 なら 0、さもなければ固定小数点 — 失敗すれば 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (NaN・無限なら 0)
+/// - 後: 2^32 を 1 とする固定小数点の値
+/// - 変える: なし
+fn fixed_or_zero(bits: u32) -> i128 {
+    raster::fixed(bits).unwrap_or(0)
 }
 
 

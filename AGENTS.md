@@ -49,6 +49,18 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - SetTextAlign は値を確かめず覚えて前の値を返す。GetCurrentObject は選べない種類 (領域 8 など) に 0 を返す (unsupported ではない)
 - SetPaletteEntries はパレットの終わりまでに収まった数を返す
 
+## 変換のパイプライン (d3d7vert) — 実装済みの規則
+
+- XYZ 系の頂点 (位置ビット 0x2) は world(1)×view(2)×projection(3) の合成行列を掛け、w で割り
+  ビューポートに写す。合成は逐次単精度 (MultiplyTransform と同じ規則)
+- **D3DVIEWPORT7 の x・y・幅・高さは DWORD の整数** (z だけ浮動小数点ビット) —
+  initial_viewport が整数で埋めることからも確定的。f32::from_bits すると全く描かれない罠
+- **ライティング (ステート 137) は既定で有効** — 法線の無い頂点は真っ黒になる。
+  プローブは必ず set_render_state(dev, 137, 0) せよ。法線つきのライティング本体は未実装 (unsupported)
+- DIFFUSE の無い XYZ 頂点は白で描かれる。SPECULAR はパースするが色には未適用
+- カリングは変換後の画面空間で効く (ndc-rev は消える)。z のクリッピングは未実装
+- 透視の確認: w=2z・z/w=0.5 で遠面を避けないと三角形ごと消える (proj-w の測定参照)
+
 ## 次の手 (lines.txt 残り)
 
 Ellipse 654 ケースが最大。他に Polygon/RoundRect/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。

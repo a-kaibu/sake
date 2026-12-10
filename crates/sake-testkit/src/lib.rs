@@ -196,11 +196,20 @@ pub const D3D7TEX32_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7tex32.gol
 /// `d3d7xform` の終了のコード。
 pub const D3D7XFORM_EXIT: u32 = 42;
 
+/// `d3d7vert` の終了のコード。
+pub const D3D7VERT_EXIT: u32 = 42;
+
 /// Direct3D 7 の MultiplyTransform のゲスト (`guest/d3d7xform.c`)。
 pub const D3D7XFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7xform.exe"));
 
 /// `d3d7xform` の Windows での出力。
 pub const D3D7XFORM_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7xform.golden");
+
+/// Direct3D 7 の変換のパイプラインのゲスト (`guest/d3d7vert.c`)。
+pub const D3D7VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7vert.exe"));
+
+/// `d3d7vert` の Windows での出力。
+pub const D3D7VERT_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7vert.golden");
 
 /// `d3d7vb` の終了のコード。
 pub const D3D7VB_EXIT: u32 = 42;

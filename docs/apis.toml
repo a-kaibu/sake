@@ -2369,7 +2369,8 @@ args = 6
 contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛けて w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白 @test(sake::d3d7ckey d3d7ckey::the_d3d7ckey_scenario_matches_windows) @test(sake::d3d7vert d3d7vert::the_d3d7vert_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "D3DFVF_XYZ でない位置の形 (法線のある頂点のライティングを含む)",
+    "D3DFVF_XYZ でない位置の形",
+    "法線のある頂点のライティング",
     "0 でないフラグ",
     "読めない引数",
     "主面の画素への直のアクセス",
