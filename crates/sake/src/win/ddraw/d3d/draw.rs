@@ -5,7 +5,7 @@ use super::super::blit::{self, Rect};
 use super::super::raster;
 use super::super::surface::{read_band, write_band};
 use super::render::{parse_vertices, remap_by_indices, render};
-use super::xyz::{XyzDrawArgs, draw_xyz_primitive};
+use super::xyz::{XyzDrawArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
 use super::{E_INVALIDARG, device7};
 use crate::end::End;
 use crate::win::api::{At, unsupported};
@@ -198,4 +198,71 @@ pub(in crate::win::ddraw) fn draw_indexed_primitive(win: &mut Windows, env: &mut
         return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, flags, indices: Some((indices, index_count)) });
     }
     draw_tl_primitive(win, env, TlDrawArgs { api: API, this, primtype, vertices, count, flags, indices: Some((indices, index_count)) })
+}
+
+/// strided の描画に渡す引数の束。
+struct StridedDrawArgs {
+    api: &'static str,
+    this: u32,
+    primtype: u32,
+    fvf: u32,
+    data: u32,
+    count: u32,
+    flags: u32,
+    indices: Option<(u32, u32)>,
+}
+
+/// strided の XYZ 頂点を平らにして描く — DrawPrimitiveStrided と indexed で共有。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、0 でないフラグ、読めない構造や頂点か索引なら `End`
+/// - 後: 位置が XYZ でなければ 0x887602e1。XYZ なら配列を stride にしたがって読み、平らな頂点の
+///   描画と同じく変換して描く。ライティングが切れていれば法線の配列は読まない
+///   (実機: d3d7dps.golden) @test(sake::d3d7dps d3d7dps::the_d3d7dps_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読み書きの途中で止まる
+fn draw_strided_xyz(win: &mut Windows, env: &mut Env<'_>, args: StridedDrawArgs) -> Result<Reply, End> {
+    let StridedDrawArgs { api, this, primtype, fvf, data, count, flags, indices } = args;
+    const D3DERR_INVALIDVERTEXTYPE: u32 = 0x8876_02e1;
+    if flags != 0 {
+        return Err(unsupported(api, "0 でないフラグ"));
+    }
+    let dev = device7(win, api, this)?;
+    if fvf & 0x0e != 0x02 {
+        // 実機: TLVERTEX (XYZRHW) は変換済みなので strided では受けず、primitive の種類・
+        // シーン・頂点の数より先に 0x887602e1 (d3d7dps.golden の dps/dps-zero)。
+        return Ok(Reply::Return(D3DERR_INVALIDVERTEXTYPE));
+    }
+    let lighting = dev.states.get(137).copied().unwrap_or(1) != 0;
+    if count == 0 {
+        return Ok(Reply::Return(DD_OK));
+    }
+    let (bytes, build_fvf) = super::strided::read_strided_vertices(win, env, api, data, count, fvf, lighting)?;
+    draw_xyz_flat_bytes(win, env, super::xyz::XyzFlatArgs { api, this, primtype, fvf: build_fvf, bytes: &bytes, indices })
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、0 でないフラグ、読めない構造や頂点なら `End`
+/// - 後: XYZ 系の頂点を strided の配列から描く。TLVERTEX など変換済みの位置は 0x887602e1
+///   (実機: d3d7dps.golden) @test(sake::d3d7dps d3d7dps::the_d3d7dps_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読み書きの途中で止まる
+pub(in crate::win::ddraw) fn draw_primitive_strided(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, data, count, flags]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DrawPrimitiveStrided";
+    draw_strided_xyz(win, env, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: None })
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、0 でないフラグ、読めない構造や頂点か索引、
+///   頂点の数を超える索引なら `End`
+/// - 後: 索引の示す頂点で strided の配列から描く。TLVERTEX など変換済みの位置は 0x887602e1
+///   (実機: d3d7dps.golden) @test(sake::d3d7dps d3d7dps::the_d3d7dps_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読み書きの途中で止まる
+pub(in crate::win::ddraw) fn draw_indexed_primitive_strided(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, data, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveStrided";
+    draw_strided_xyz(win, env, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: Some((indices, index_count)) })
 }

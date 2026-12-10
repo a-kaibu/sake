@@ -236,6 +236,15 @@ pub const D3D7PVS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7pvs.exe
 pub const D3D7PVS_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7pvs.golden");
 
 /// `d3d7clip` の終了のコード。
+pub const D3D7DPS_EXIT: u32 = 42;
+
+/// Direct3D 7 の strided の描画のゲスト (`guest/d3d7dps.c`)。
+pub const D3D7DPS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7dps.exe"));
+
+/// `d3d7dps` の Windows での出力。
+pub const D3D7DPS_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7dps.golden");
+
+/// `d3d7dps` の終了のコード。
 pub const D3D7CLIP_EXIT: u32 = 42;
 
 /// Direct3D 7 のクリップの状態と面のゲスト (`guest/d3d7clip.c`)。

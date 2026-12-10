@@ -99,7 +99,7 @@ pub(in crate::win::ddraw) fn vb_get_desc(win: &mut Windows, env: &mut Env<'_>, _
 /// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: (diffuse, specular, uv) の位置。無いものは `None`
-fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
+pub(super) fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
     let position = match fvf & 0x0e {
         0x02 => 3usize,
         0x04 => 4,
@@ -297,7 +297,7 @@ fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str
 /// - 前: なし
 /// - 拒む: 頂点バッファでない、装置でない、読めない構造や頂点、書けない行き先なら `End`
 /// - 後: 頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
-/// - 変える: env, win
+/// - 変える: env, win, win
 /// - 失敗: 変えうる env — 読み書きの途中で止まる
 pub(in crate::win::ddraw) fn process_vertices_strided(win: &mut Windows, env: &mut Env<'_>, _: At, [this, op, dst_idx, count, data, fvf, device, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVerticesStrided";
@@ -307,73 +307,7 @@ pub(in crate::win::ddraw) fn process_vertices_strided(win: &mut Windows, env: &m
     if count == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    // 構造を読む — 12 対の {指し先, ストライド}
-    let desc = read_in(win, env, API, data, 96)?;
-    let pair = |index: usize| {
-        let at = index.saturating_mul(8);
-        let ptr = u32::from_le_bytes(desc.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]));
-        let stride = u32::from_le_bytes(desc.get(at.saturating_add(4)..at.saturating_add(8)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]));
-        (ptr, stride)
-    };
-    // 源の FVF の並びに平らなバイト列を組み立てる — 位置は FVF に無関係に XYZ として読む
-    let build_fvf = if fvf & 0x0e == 0 { fvf | 0x02 } else { fvf };
-    let stride = fvf_stride(build_fvf);
-    if stride == 0 {
-        return Err(unsupported(API, "位置の形のない源の頂点"));
-    }
-    let (diffuse_slot, specular_slot, uv_slot) = vertex_slots(build_fvf);
-    let tex_pairs = build_fvf.checked_shr(8).unwrap_or(0) & 0x0f;
-    let has_normal = build_fvf & 0x10 != 0;
-    let mut bytes = Vec::new();
-    for index in 0..count {
-        let mut words = vec![0u32; usize::try_from(stride.checked_div(4).unwrap_or(1)).unwrap_or(1)];
-        // 配列を読む小さな閉じかた — pair の番号・要素の大きさ・ずらしから
-        let read_element = |win: &mut Windows, env: &mut Env<'_>, array: usize, length: u32| -> Result<Vec<u8>, End> {
-            let (ptr, elem_stride) = pair(array);
-            let at = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
-            read_in(win, env, API, at, length)
-        };
-        // 位置 — 3 個の float
-        let pos = read_element(win, env, 0, 12)?;
-        for (slot, chunk) in pos.as_chunks::<4>().0.iter().enumerate() {
-            if let Some(word) = words.get_mut(slot) {
-                *word = u32::from_le_bytes(*chunk);
-            }
-        }
-        // 法線 — 位置の直後
-        if has_normal {
-            let normal = read_element(win, env, 1, 12)?;
-            for (at, chunk) in normal.as_chunks::<4>().0.iter().enumerate() {
-                if let Some(word) = words.get_mut(3usize.saturating_add(at)) {
-                    *word = u32::from_le_bytes(*chunk);
-                }
-            }
-        }
-        if let Some(slot) = diffuse_slot {
-            let diffuse = read_element(win, env, 2, 4)?;
-            if let Some(word) = words.get_mut(slot) {
-                *word = u32::from_le_bytes(diffuse.as_chunks::<4>().0.first().copied().unwrap_or([0; 4]));
-            }
-        }
-        if let Some(slot) = specular_slot {
-            let specular = read_element(win, env, 3, 4)?;
-            if let Some(word) = words.get_mut(slot) {
-                *word = u32::from_le_bytes(specular.as_chunks::<4>().0.first().copied().unwrap_or([0; 4]));
-            }
-        }
-        for tex in 0..tex_pairs {
-            let uv = read_element(win, env, usize::try_from(tex.saturating_add(4)).unwrap_or(4), 8)?;
-            let base = uv_slot.saturating_add(usize::try_from(tex).unwrap_or(0).saturating_mul(2));
-            for (at, chunk) in uv.as_chunks::<4>().0.iter().enumerate() {
-                if let Some(word) = words.get_mut(base.saturating_add(at)) {
-                    *word = u32::from_le_bytes(*chunk);
-                }
-            }
-        }
-        for word in words {
-            bytes.extend_from_slice(&word.to_le_bytes());
-        }
-    }
+    let (bytes, build_fvf) = super::strided::read_strided_vertices(win, env, API, data, count, fvf, true)?;
     process_vertices_core(win, env, API, &ProcessVerticesArgs { dst: dst_fields, op, dst_idx, device, flags, bytes: &bytes, src_fvf: build_fvf })
 }
 

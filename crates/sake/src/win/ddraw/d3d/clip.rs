@@ -199,8 +199,11 @@ fn project(v: &ClipVertex, viewport: &[u32; 6]) -> Option<Vertex> {
     let vpy = small_f32(viewport.get(1).copied().unwrap_or(0));
     let vpw = small_f32(viewport.get(2).copied().unwrap_or(0));
     let vph = small_f32(viewport.get(3).copied().unwrap_or(0));
-    let sx = vpx + (ndc_x + 1.0) * vpw / 2.0;
-    let sy = vpy + (1.0 - ndc_y) * vph / 2.0;
+    // 画面の座標には大きさに比例しない +2^-20 のバイアスが乗る (実機: d3d7dps.golden — ちょうど
+    // 整数の位置に来る頂点で、バイアスが無ければ灯るはずの左端の列が灯らない)
+    let bias = f32::from_bits(0x35800000);
+    let sx = vpx + (ndc_x + 1.0) * vpw / 2.0 + bias;
+    let sy = vpy + (1.0 - ndc_y) * vph / 2.0 + bias;
     let z_ndc = v.z / v.w;
     Some(Vertex { x: raster::fixed(sx.to_bits())?, y: raster::fixed(sy.to_bits())?, z: raster::fixed(z_ndc.to_bits()).unwrap_or(0), color: v.color, fog: v.fog, zbits: z_ndc.to_bits(), tu: raster::fixed(v.tu).unwrap_or(0), tv: fixed_or_zero(v.tv) })
 }

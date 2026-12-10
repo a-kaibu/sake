@@ -97,6 +97,37 @@ pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: Xyz
     if fvf & 0x0e != 0x02 {
         return Err(unsupported(api, "D3DFVF_XYZ・XYZRHW でない位置の形"));
     }
+    let stride = fvf_stride(fvf);
+    let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
+    let bytes = read_in(win, env, api, vertices, bytes_len)?;
+    draw_xyz_flat_bytes(win, env, XyzFlatArgs { api, this, primtype, fvf, bytes: &bytes, indices })
+}
+
+/// 平らな XYZ の描画に渡す引数の束。
+pub(super) struct XyzFlatArgs<'a> {
+    pub(super) api: &'static str,
+    pub(super) this: u32,
+    pub(super) primtype: u32,
+    pub(super) fvf: u32,
+    pub(super) bytes: &'a [u8],
+    pub(super) indices: Option<(u32, u32)>,
+}
+
+/// 平らなバイト列にした XYZ 系の頂点を描く — DrawPrimitive 系と strided 系で共有。
+///
+/// # 契約
+/// - 前: bytes は頂点のストライド幅の列。fvf の位置は XYZ
+/// - 拒む: 法線のある頂点で対応しないライティング、読めない索引なら `End`
+/// - 後: world・view・projection の順に写し、clip 空間で z を切り、w で割ってビューポートに写して描く。
+///   未知の種類は何もせず DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 索引か帯の読み書きの途中で止まる
+pub(super) fn draw_xyz_flat_bytes(win: &mut Windows, env: &mut Env<'_>, args: XyzFlatArgs<'_>) -> Result<Reply, End> {
+    let XyzFlatArgs { api, this, primtype, fvf, bytes, indices } = args;
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
     let dev = device7(win, api, this)?;
     let lighting = dev.states.get(137).copied().unwrap_or(1) != 0;
     let viewport = dev.viewport;
@@ -104,10 +135,7 @@ pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: Xyz
     if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
         return Ok(Reply::Return(DD_OK));
     }
-    let stride = fvf_stride(fvf);
-    let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(win, env, api, vertices, bytes_len)?;
-    let transformed = xyz_transform(win, api, this, &bytes, fvf, lighting)?;
+    let transformed = xyz_transform(win, api, this, bytes, fvf, lighting)?;
     let transformed = if let Some((indices, index_count)) = indices {
         let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
         let idx_bytes = read_in(win, env, api, indices, idx_len)?;

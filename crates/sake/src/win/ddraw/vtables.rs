@@ -4,7 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, draw_indexed_primitive, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
+use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, set_clip_list, get_clip_list, get_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, add_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
@@ -98,8 +98,8 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Api(api!("ddraw", "IDirect3DDevice7::DrawIndexedPrimitive", draw_indexed_primitive, 8)),
         Slot::Api(api!("ddraw", "IDirect3DDevice7::SetClipStatus", set_clip_status, 2)),
         Slot::Api(api!("ddraw", "IDirect3DDevice7::GetClipStatus", get_clip_status, 2)),
-        Slot::Missing("IDirect3DDevice7::DrawPrimitiveStrided"),
-        Slot::Missing("IDirect3DDevice7::DrawIndexedPrimitiveStrided"),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::DrawPrimitiveStrided", draw_primitive_strided, 6)),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::DrawIndexedPrimitiveStrided", draw_indexed_primitive_strided, 8)),
         Slot::Api(api!("ddraw", "IDirect3DDevice7::DrawPrimitiveVB", draw_primitive_vb, 6)),
         Slot::Api(api!("ddraw", "IDirect3DDevice7::DrawIndexedPrimitiveVB", draw_indexed_primitive_vb, 8)),
         Slot::Api(api!("ddraw", "IDirect3DDevice7::ComputeSphereVisibility", compute_sphere_visibility, 6)),
