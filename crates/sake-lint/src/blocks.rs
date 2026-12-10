@@ -43,10 +43,10 @@ pub fn neutral_region(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    if !repo.text(REGION_RS).contains(NOT_BLOCKS) {
+    if !repo.text(REGION_RS).replace("\r\n", "\n").contains(NOT_BLOCKS) {
         report.add(REGION_RS, 1, "参照実行器の領域が BlockRegion でないことを確かめる compile_fail の試験が無い");
     }
-    if !repo.text(EXECUTOR_RS).contains("    fn blocks(_: &VecRegion) -> Option<u32> {\n        None\n    }") {
+    if !repo.text(EXECUTOR_RS).replace("\r\n", "\n").contains("    fn blocks(_: &VecRegion) -> Option<u32> {\n        None\n    }") {
         report.add(EXECUTOR_RS, 1, "参照実行器が領域にブロックの記憶の中の番地を求めている (blocks は None)");
     }
     let fast = crate::syntax::functions(MEM_RS, repo.text(MEM_RS), "fast", report);
