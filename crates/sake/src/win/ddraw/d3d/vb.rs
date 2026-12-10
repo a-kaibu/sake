@@ -3,7 +3,7 @@
 use super::super::api::{DD_OK, adopt, new_object, read_in, retain, write_out};
 use super::super::Kind;
 use super::render::{parse_vertices, remap_by_indices, render};
-use super::xyz::{XyzDrawArgs, draw_xyz_primitive};
+use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
 use super::{d3d7_device, device7, fvf_stride, vertex_buffer};
 use crate::end::End;
 use crate::guest::{PAGE, align_up};
@@ -90,6 +90,161 @@ pub(in crate::win::ddraw) fn vb_get_desc(win: &mut Windows, env: &mut Env<'_>, _
     }
     let addr = desc.checked_add(4).ok_or(state("desc の番地"))?;
     write_out(win, env, API, addr, &bytes)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// 頂点バッファの中で、色とテクスチャ座標の始まる DWORD の位置。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: (diffuse, specular, uv) の位置。無いものは `None`
+fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
+    let position = match fvf & 0x0e {
+        0x02 => 3usize,
+        0x04 => 4,
+        _ => 0,
+    };
+    let normal = if fvf & 0x10 != 0 { 3usize } else { 0 };
+    let diffuse_at = position.saturating_add(normal);
+    let diffuse = if fvf & 0x40 != 0 { Some(diffuse_at) } else { None };
+    let specular_at = diffuse_at.saturating_add(usize::from(diffuse.is_some()));
+    let specular = if fvf & 0x80 != 0 { Some(specular_at) } else { None };
+    let uv = specular_at.saturating_add(usize::from(specular.is_some()));
+    (diffuse, specular, uv)
+}
+
+/// ProcessVertices で画面へ写した頂点。色はライティングを通した後の値。
+struct ProcessedVertex {
+    x: f32,
+    y: f32,
+    z: f32,
+    rhw: f32,
+    color: u32,
+}
+
+/// IDirect3DVertexBuffer7::ProcessVertices。XYZ 系の源を変換して行き先のバッファへ書く。
+///
+/// 実機 (RGB エミュレーション) は `op` の TRANSFORM・CLIP・EXTENTS の有無や、範囲の外れ・
+/// 行き先の FVF の不一致でエラーにせず DD_OK を返す (guest/d3d7pv.golden)。測った形では
+/// 画面の座標に 2^-20 の subpixel の重りが乗る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 頂点バッファでない、装置でない、読めない頂点、書けない行き先、対応しない位置の形なら `End`
+/// - 後: 読めた範囲の頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
+/// - 変える: env
+/// - 失敗: 変えうる env — 読み書きの途中で止まる
+pub(in crate::win::ddraw) fn process_vertices(win: &mut Windows, env: &mut Env<'_>, _: At, [this, op, dst_idx, count, src, src_idx, device, flags]: [u32; 8]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DVertexBuffer7::ProcessVertices";
+    const D3DVOP_LIGHT: u32 = 1u32 << 10;
+    let dst = vertex_buffer(win, API, this)?;
+    let source = vertex_buffer(win, API, src)?;
+    let _ = device7(win, API, device)?;
+    if count == 0 {
+        return Ok(Reply::Return(DD_OK));
+    }
+    let (dst_fvf, dst_memory, dst_stride, dst_numverts) = (dst.fvf, dst.memory, fvf_stride(dst.fvf), dst.numverts);
+    let (src_fvf, src_memory, src_numverts, src_stride) = (source.fvf, source.memory, source.numverts, fvf_stride(source.fvf));
+    if src_fvf & 0x0e != 0x02 {
+        return Err(unsupported(API, "XYZ でない源の頂点バッファ"));
+    }
+    if dst_stride == 0 || src_stride == 0 {
+        return Err(unsupported(API, "位置の形のない頂点バッファ"));
+    }
+    let available = src_numverts.saturating_sub(src_idx).min(count);
+    if available == 0 {
+        return Ok(Reply::Return(DD_OK));
+    }
+    let src_first = src_memory.checked_add(src_idx.checked_mul(src_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
+    let bytes_len = available.checked_mul(src_stride).ok_or(state("頂点の大きさ"))?;
+    let bytes = read_in(win, env, API, src_first, bytes_len)?;
+    let transformed = xyz_transform(win, API, device, &bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
+    let dev = device7(win, API, device)?;
+    let viewport = dev.viewport;
+    let vpx = u16::try_from(viewport.first().copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
+    let vpy = u16::try_from(viewport.get(1).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
+    let vpw = u16::try_from(viewport.get(2).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
+    let vph = u16::try_from(viewport.get(3).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
+    let minz = f32::from_bits(viewport.get(4).copied().unwrap_or(0));
+    let maxz = f32::from_bits(viewport.get(5).copied().unwrap_or(0x3f80_0000));
+    // 実機の出力は 2^-20 だけ上へずれる (d3d7pv.golden — 8→8+2^-20、0→2^-20、-2→-2+2^-20)。
+    let subpixel = f32::from_bits(0x3580_0000);
+    let mut processed = Vec::new();
+    for vertex in &transformed {
+        if !vertex.w.is_finite() || vertex.w == 0.0 {
+            continue;
+        }
+        let rhw = 1.0 / vertex.w;
+        let ndc_x = vertex.x / vertex.w;
+        let ndc_y = vertex.y / vertex.w;
+        let ndc_z = vertex.z / vertex.w;
+        processed.push(ProcessedVertex {
+            x: vpx + (ndc_x + 1.0) * vpw / 2.0 + subpixel,
+            y: vpy + (1.0 - ndc_y) * vph / 2.0 + subpixel,
+            z: minz + ndc_z * (maxz - minz),
+            rhw,
+            color: vertex.color,
+        });
+    }
+    let (src_diffuse, src_specular, src_uv) = vertex_slots(src_fvf);
+    let src_words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+    let src_stride_words = usize::try_from(src_stride.checked_div(4).unwrap_or(1)).unwrap_or(1);
+    let dst_stride_words = usize::try_from(dst_stride.checked_div(4).unwrap_or(1)).unwrap_or(1);
+    let (dst_diffuse, dst_specular, dst_uv) = vertex_slots(dst_fvf);
+    let tex_pairs = usize::try_from(dst_fvf.checked_shr(8).unwrap_or(0) & 0x0f).unwrap_or(0);
+    for (index, vertex) in processed.iter().enumerate() {
+        let at = dst_idx.checked_add(u32::try_from(index).map_err(|_| state("頂点の番号"))?).ok_or(state("頂点の番号"))?;
+        if at >= dst_numverts {
+            break;
+        }
+        let address = dst_memory.checked_add(at.checked_mul(dst_stride).ok_or(state("頂点の番地"))?).ok_or(state("頂点の番地"))?;
+        let mut words = vec![0u32; dst_stride_words];
+        if flags & 1 != 0 {
+            // D3DPV_DONOTCOPYDATA: 変換で決まる位置だけを書き、色や uv は行き先にあった値を残す。
+            let old = read_in(win, env, API, address, dst_stride)?;
+            for (slot, word) in words.iter_mut().zip(old.as_chunks::<4>().0.iter()) {
+                *slot = u32::from_le_bytes(*word);
+            }
+        }
+        let position = [vertex.x.to_bits(), vertex.y.to_bits(), vertex.z.to_bits(), vertex.rhw.to_bits()];
+        let length = match dst_fvf & 0x0e {
+            0x04 => 4,
+            0x02 => 3,
+            _ => return Err(unsupported(API, "XYZ か XYZRHW でない行き先の頂点バッファ")),
+        };
+        for (word, value) in words.iter_mut().zip(position.iter().take(length)) {
+            *word = *value;
+        }
+        let src_base = index.checked_mul(src_stride_words).unwrap_or(0);
+        let src_word = |slot: Option<usize>| slot.and_then(|at| src_words.get(src_base.saturating_add(at))).copied().unwrap_or(0);
+        if flags & 1 == 0 && let Some(word) = dst_diffuse.and_then(|slot| words.get_mut(slot)) {
+            *word = if op & D3DVOP_LIGHT != 0 || src_diffuse.is_none() { vertex.color } else { src_word(src_diffuse) };
+        }
+        // 源に specular が無ければ src_word は 0 — 初期値と同じなので書いても書かなくても同じ
+        if flags & 1 == 0 && let Some(word) = dst_specular.and_then(|slot| words.get_mut(slot)) {
+            *word = src_word(src_specular);
+        }
+        for pair in 0..if flags & 1 == 0 { tex_pairs } else { 0 } {
+            let dst_at = dst_uv.saturating_add(pair.saturating_mul(2));
+            let src_at = src_uv.saturating_add(pair.saturating_mul(2));
+            if dst_at.saturating_add(1) < words.len() {
+                let u = src_words.get(src_base.saturating_add(src_at)).copied().unwrap_or(0);
+                let v = src_words.get(src_base.saturating_add(src_at).saturating_add(1)).copied().unwrap_or(0);
+                if let Some(word) = words.get_mut(dst_at) {
+                    *word = u;
+                }
+                if let Some(word) = words.get_mut(dst_at.saturating_add(1)) {
+                    *word = v;
+                }
+            }
+        }
+        let mut bytes = Vec::with_capacity(usize::try_from(dst_stride).unwrap_or(0));
+        for word in words {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        write_out(win, env, API, address, &bytes)?;
+    }
     Ok(Reply::Return(DD_OK))
 }
 

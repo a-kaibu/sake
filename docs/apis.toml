@@ -2399,6 +2399,20 @@ verified = ["d3d7vb.golden: getdesc"]
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DVertexBuffer7::ProcessVertices"
+args = 8
+contract = "XYZ 系の源の頂点を world・view・projection で変換し、w で割ってビューポートへ写し、行き先のバッファへ書く。RGB エミュレーションの実機は TRANSFORM・CLIP・EXTENTS の有無や範囲の外れ・行き先の FVF の不一致でも DD_OK を返し、画面の座標には 2^-20 の subpixel の重りが乗る。D3DPV_DONOTCOPYDATA では位置だけを書き、色やテクスチャ座標は行き先にあった値を残す (実機測定) @test(sake::d3d7pv d3d7pv::the_d3d7pv_scenario_matches_windows)"
+unsupported = [
+    "XYZ でない源の頂点バッファ",
+    "XYZ か XYZRHW でない行き先の頂点バッファ",
+    "位置の形のない頂点バッファ",
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7pv.golden: pv-tr, pv-op0, pv-all, pv-unk, pv-dnc, pv-idx, pv-over, pv-srcover, pv-same, pv-zero, pv-xyzdst"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitiveVB"
 args = 6
 contract = "バッファの開始から数えた頂点で描く — DrawPrimitive と同じ規則。XYZ 系なら変換と z のクリッピングも同じ。未知の種類は E_FAIL、頂点の数 0 や範囲の外れも DD_OK で、はみ出す分は描かない (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"

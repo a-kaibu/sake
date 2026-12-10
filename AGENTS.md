@@ -243,6 +243,10 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   範囲の外れは描かず DD_OK。NULL のバッファ・NULL の desc は実機でクラッシュ。
   VB の vtable の並びは Lock・Unlock・ProcessVertices・GetVertexBufferDesc・Optimize —
   ProcessVertices が先 (並びを間違えると実機でクラッシュして調べにくい)。
+- **ProcessVertices 実装済み** (三者一致 d3d7pv)。実機は**何でも DD_OK** — 未知の演算ビット・
+  範囲の外れ・源と行き先が同じ・行き先の FVF の不一致でもエラーを返さない。画面の座標には
+  **+2^-20 の絶対バイアス**が乗る (8→8+2^-20・0→2^-20・-2→-2+2^-20・6→6+2^-20 で確認 —
+  大きさに比例しない加算)。z と rhw には乗らない。y は下向きで sy = (1-ndc_y)*h/2
   DrawIndexedPrimitiveVB は 7 引数 (start・count・indices・icount・flags) — D3D3 時代の
   5 引数と違うのでヘッダの見る場所に注意。索引はバッファ先頭からの絶対位置
 - **テクスチャのカラーキー実装済み** (三者一致 d3d7ckey)。COLORKEYENABLE はステート 41

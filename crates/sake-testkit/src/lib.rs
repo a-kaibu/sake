@@ -217,6 +217,15 @@ pub const D3D7ZBUF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7zbuf.e
 /// `d3d7zbuf` の Windows での出力。
 pub const D3D7ZBUF_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7zbuf.golden");
 
+/// `d3d7pv` の終了のコード。
+pub const D3D7PV_EXIT: u32 = 42;
+
+/// Direct3D 7 の ProcessVertices のゲスト (`guest/d3d7pv.c`)。
+pub const D3D7PV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7pv.exe"));
+
+/// `d3d7pv` の Windows での出力。
+pub const D3D7PV_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7pv.golden");
+
 /// Direct3D 7 の MultiplyTransform のゲスト (`guest/d3d7xform.c`)。
 pub const D3D7XFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7xform.exe"));
 
