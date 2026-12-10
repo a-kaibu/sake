@@ -362,3 +362,114 @@ pub(super) fn get_vertical_blank_status(win: &mut Windows, env: &mut Env<'_>, _:
     write_out(win, env, API, out, &0u32.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
+
+/// DEVICE_IDENTIFIER — 参照機の装置の識別 (ddquery.golden)。欄は DWORD の番号と値。
+/// 文字列は先頭に固定で入る: szDriver 512 バイト・szDescription 512 バイト。
+const DEVICE_IDENTIFIER: &[(usize, u32)] = &[
+    (0, 0x646c766e),
+    (1, 0x2e646d75),
+    (2, 0x006c6c64),
+    (3, 0x65747379),
+    (4, 0x5c32336d),
+    (5, 0x76697244),
+    (6, 0x74537265),
+    (7, 0x5c65726f),
+    (8, 0x656c6946),
+    (9, 0x6f706552),
+    (10, 0x6f746973),
+    (11, 0x6e5c7972),
+    (12, 0x69645f76),
+    (13, 0x67697073),
+    (14, 0x666e692e),
+    (15, 0x646d615f),
+    (16, 0x635f3436),
+    (17, 0x36323563),
+    (18, 0x33636363),
+    (19, 0x66373832),
+    (20, 0x5c646335),
+    (21, 0x646c766e),
+    (22, 0x2e646d75),
+    (23, 0x006c6c64),
+    (128, 0x4449564e),
+    (129, 0x47204149),
+    (130, 0x726f4665),
+    (131, 0x52206563),
+    (132, 0x32205854),
+    (133, 0x20303830),
+    (134, 0x00006954),
+    (258, 0x000010de),
+    (259, 0x00001e07),
+    (260, 0x37c41458),
+    (261, 0x000000a1),
+    (262, 0xd7b71e3e),
+    (263, 0x11cf5d47),
+    (264, 0x17c477e8),
+    (265, 0x35cdc20e),
+    (266, 0x00000001),];
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 実機の答え — 100 (0x64) Hz を書いて DD_OK @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_monitor_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::GetMonitorFrequency";
+    device(win, API, this)?;
+    write_out(win, env, API, out, &0x64u32.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 実機 (主面の無い・排他でない状態) は 0x887600ff で面を書かない @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn get_gdi_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _out]: [u32; 2]) -> Result<Reply, End> {
+    device(win, "IDirectDraw7::GetGDISurface", this)?;
+    Ok(Reply::Return(0x8876_00ff))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 実機 (主面の無い・排他でない状態) は 0x887600ff @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn flip_to_gdi_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    device(win, "IDirectDraw7::FlipToGDISurface", this)?;
+    Ok(Reply::Return(0x8876_00ff))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 実機 (NULL の DC) は 0x887600ff で面を書かない @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn get_surface_from_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _dc, _out]: [u32; 3]) -> Result<Reply, End> {
+    device(win, "IDirectDraw7::GetSurfaceFromDC", this)?;
+    Ok(Reply::Return(0x8876_00ff))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 実機は大きさを検査せず、参照機の識別 (nvldumd.dll・NVIDIA GeForce RTX 2080 Ti) を
+///   大きさに収まる欄まで書いて DD_OK。NULL なら E_INVALIDARG @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_device_identifier(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out, _flags]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::GetDeviceIdentifier";
+    device(win, API, this)?;
+    if out == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    // 実機: 大きさの欄は検査しない (0x20 から 0x7e0 まで全部通る — ddquery.golden)。
+    let size = read_word(win, env, API, out)?;
+    let mut bytes = vec![0u8; usize::try_from(size).unwrap_or(0)];
+    fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
+    write_out(win, env, API, out, &bytes)?;
+    Ok(Reply::Return(DD_OK))
+}

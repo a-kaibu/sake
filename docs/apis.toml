@@ -2941,6 +2941,64 @@ verified = ["ddcaps.golden: fourcc, fourcc-n"]
 
 [[api]]
 module = "ddraw"
+name = "IDirectDraw7::FlipToGDISurface"
+args = 1
+contract = "主面の無い・排他でない状態では 0x887600ff (実機の測定どおり)。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddquery.golden: flipgdi"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetDeviceIdentifier"
+args = 3
+contract = "大きさの欄を検査せず、参照機の識別 (nvldumd.dll・NVIDIA GeForce RTX 2080 Ti) を大きさに収まる欄まで書いて DD_OK。NULL なら E_INVALIDARG。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddquery.golden: did, did-null, did-scan-done"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetGDISurface"
+args = 2
+contract = "主面の無い・排他でない状態では 0x887600ff で面を書かない (実機の測定どおり)。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddquery.golden: gdisurf, gdisurf-null"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetMonitorFrequency"
+args = 2
+contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddquery.golden: freq"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetSurfaceFromDC"
+args = 3
+contract = "NULL の DC では 0x887600ff で面を書かない (実機の測定どおり)。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddquery.golden: fromdc"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDraw7::QueryInterface"
 args = 3
 contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw は参照の数を別に数える古い IDirectDraw を作って返す。DD_OK。"

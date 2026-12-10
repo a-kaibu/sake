@@ -506,6 +506,15 @@ pub const DDENUM_GOLDEN: &[u8] = include_bytes!("../../../guest/ddenum.golden");
 
 /// `ddenum` の終了のコード。
 pub const DDENUM_EXIT: u32 = 42;
+
+/// DirectDraw 7 の残りの照会のゲスト (`guest/ddquery.c`)。
+pub const DDQUERY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddquery.exe"));
+
+/// `ddquery` の Windows での出力。
+pub const DDQUERY_GOLDEN: &[u8] = include_bytes!("../../../guest/ddquery.golden");
+
+/// `ddquery` の終了のコード。
+pub const DDQUERY_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。
 pub const DDOVER_EXIT: u32 = 42;
 /// DirectDraw の拡大と縮小の写像のゲストの終了コード。
