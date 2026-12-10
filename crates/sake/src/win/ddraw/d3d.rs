@@ -714,10 +714,6 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
         src: dev.states.get(19).copied().unwrap_or(2),
         dst: dev.states.get(20).copied().unwrap_or(1),
     };
-    if blend.enable && (raster::uses_color_factor(blend.src) || raster::uses_color_factor(blend.dst)) {
-        // 色の因子 (SRCCOLOR 系) の算術は実機の測定が追いついていない (d3d7blend — 緑が 1 ずれる)
-        return Err(unsupported(api, "色を因子にするブレンド"));
-    }
     let mut segments: Vec<[Vertex; 2]> = Vec::new();
     if primtype == D3DPT_LINELIST {
         for pair in verts.as_chunks::<2>().0 {

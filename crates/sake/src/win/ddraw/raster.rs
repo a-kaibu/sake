@@ -281,30 +281,30 @@ pub(super) struct Blend {
     pub dst: u32,
 }
 
-/// ブレンドの因子の重み (0 から 255)。ZERO (1) は 0、ONE (2) は 255、SRCALPHA (5) と
-/// INVSRCALPHA (6) はソースのアルファ、DESTALPHA (7) と INVDESTALPHA (8) は描画先のアルファ
-/// (565 には無いので 255)。それ以外 — 実機は不正な値を ONE と同じに振る舞わせる
-/// (d3d7blend.golden の blend99draw)。
+/// ブレンドの因子の重み (0 から 255)。ZERO (1) は 0、ONE (2) は 255、SRCCOLOR (3) と
+/// INVSRCCOLOR (4) はソースのチャンネル、SRCALPHA (5) と INVSRCALPHA (6) はソースのアルファ、
+/// DESTALPHA (7) と INVDESTALPHA (8) は描画先のアルファ (565 には無いので 255)、DESTCOLOR (9) と
+/// INVDESTCOLOR (10) は描画先のチャンネル。それ以外 — 実機は不正な値を ONE と同じに振る舞わせる
+/// (d3d7blend.golden の blend99draw)。SAT 系 (11 から 14) は未測定。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 0 から 255 の重み
 /// - 変える: なし
-fn factor(kind: u32, src_alpha: u32, dst_alpha: u32) -> u32 {
+fn factor(kind: u32, src_alpha: u32, dst_alpha: u32, src_channel: u32, dst_channel: u32) -> u32 {
     match kind {
         1 => 0,
+        3 => src_channel,
+        4 => 255u32.saturating_sub(src_channel),
         5 => src_alpha,
         6 => 255u32.saturating_sub(src_alpha),
         7 => dst_alpha,
         8 => 255u32.saturating_sub(dst_alpha),
+        9 => dst_channel,
+        10 => 255u32.saturating_sub(dst_channel),
         _ => 255,
     }
-}
-
-/// ブレンドが色の因子 (SRCCOLOR 系) を必要とするか。実機の算術は未解明なので扱わない。
-pub(super) fn uses_color_factor(kind: u32) -> bool {
-    matches!(kind, 3 | 4 | 9 | 10 | 11 | 12 | 13 | 14)
 }
 
 /// チャンネルをひとつ混ぜる: (src×fs + dst×fd) >> 8 で、255 に飽和する
@@ -335,8 +335,12 @@ fn blend_pixel(bytes: &[u8], plane: Plane, format: Format, blend: Blend, at: (u3
     let (dr, dg, db) = expand(format, raw)?;
     // 565・Rgb32 にはアルファが無い — 描画先のアルファは 255 とする (d3d7blend.golden の destalpha)
     let da = 255;
-    let (fs, fd) = (factor(blend.src, a, da), factor(blend.dst, a, da));
-    let (or, og, ob) = (blend_channel(r, fs, dr, fd), blend_channel(g, fs, dg, fd), blend_channel(b, fs, db, fd));
+    // 色の因子 (SRCCOLOR・DESTCOLOR 系) はチャンネルごとに値が違う (d3d7blend.golden の srccolor)
+    let (or, og, ob) = (
+        blend_channel(r, factor(blend.src, a, da, r, dr), dr, factor(blend.dst, a, da, r, dr)),
+        blend_channel(g, factor(blend.src, a, da, g, dg), dg, factor(blend.dst, a, da, g, dg)),
+        blend_channel(b, factor(blend.src, a, da, b, db), db, factor(blend.dst, a, da, b, db)),
+    );
     match format {
         Format::Rgb565 => Some(((or >> 3) << 11) | ((og >> 2) << 5) | (ob >> 3)),
         Format::Rgb32 => Some((or << 16) | (og << 8) | ob),

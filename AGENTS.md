@@ -149,7 +149,7 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   ALPHATESTENABLE — 最初のプローブはこれを間違えた)。規則: 描画先を読んで形式の桁を左に詰めて
   広げ、(s×fs + d×fd)>>8 — zero-alpha でも描画先は 1 暗くなる。加算は 255 に飽和。書き戻しは
   切り捨て。不正な因子 (99) は ONE と同じ。DESTALPHA は 565 にアルファが無いので 255。
-  **SRCCOLOR 系の色因子は未解明** (測定で緑が 1 ずれる — 後続課題) で unsupported。
+  色の因子 (SRCCOLOR・INVSRCCOLOR・DESTCOLOR・INVDESTCOLOR) も同じ算術で説明できる (実装済み)。SAT 系 (11-14) は未測定。
   グーローのアルファ内挿・テクスチャ+ブレンドの組み合わせは未測定
 - **DrawIndexedPrimitive 実装済み** (三者一致 d3d7idx)。索引は頂点の並べ替えと同じ意味。
   索引の数が 3 の倍数でなければ描ける分だけ。未知の種類は DD_OK。**範囲外の索引と NULL の

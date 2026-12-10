@@ -85,6 +85,8 @@ typedef struct {
 #define D3DBLEND_INVSRCALPHA 6
 #define D3DBLEND_DESTALPHA 7
 #define D3DBLEND_INVDESTALPHA 8
+#define D3DBLEND_DESTCOLOR 9
+#define D3DBLEND_INVDESTCOLOR 10
 
 static const GUID IID_DD7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
 static const GUID IID_D3D7 = {0xf5049e77, 0x4861, 0x11d2, {0xa4, 0x07, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8}};
@@ -263,6 +265,10 @@ int WINAPI entry(void) {
     }
     /* 加算: ONE/ONE — 飽和するか回るか */
     blend_case(dev, rt, "add-saturate", 0x0064963c, 0xffc83219, 1, D3DBLEND_ONE, D3DBLEND_ONE);
+    /* SRCCOLOR/INVSRCCOLOR — 色で変調 */
+    blend_case(dev, rt, "srccolor", 0x0080ff80, 0xff804020, 1, D3DBLEND_SRCCOLOR, D3DBLEND_INVSRCCOLOR);
+    /* DESTCOLOR/INVDESTCOLOR — 描画先の色で変調 */
+    blend_case(dev, rt, "destcolor", 0x00804020, 0xff80ff80, 1, D3DBLEND_DESTCOLOR, D3DBLEND_INVDESTCOLOR);
     /* DESTALPHA — 565 の描画先にアルファは無い。何が起きるか */
     blend_case(dev, rt, "destalpha", 0x00646464, 0xffff0000, 1, D3DBLEND_DESTALPHA, D3DBLEND_INVDESTALPHA);
     /* ZERO/ZERO — 黒になるはず */
