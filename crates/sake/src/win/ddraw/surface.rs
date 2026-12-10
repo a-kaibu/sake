@@ -139,7 +139,7 @@ fn full_rect(plane: &super::blit::Plane) -> Result<Rect, End> {
 /// - 前: なし
 /// - 拒む: 面でない、主面、WAIT・READONLY・WRITEONLY 以外のフラグか hEvent、DDSURFACEDESC2 でない大きさ、読み書きできない引数なら `End`。空か面の外へ出る矩形は DDERR_INVALIDPARAMS。開いている DC か重なる Lock があれば DDERR_SURFACEBUSY
 /// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ記述を書き、面の Lock に矩形を足して DD_OK。重ならない矩形は同時に Lock できる (ddlock.golden の tworects)
-/// - 変える: env, win.ddraw
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる。Lock は足さない
 /// - 順序: 記述を書いてから Lock を足す
 pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
@@ -191,7 +191,7 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, des
 /// - 前: なし
 /// - 拒む: 面でないか、読めない矩形なら `End`。Lock していなければ DDERR_NOTLOCKED。矩形がどの Lock にも合わなければ DDERR_NOTLOCKED
 /// - 後: Lock の印を外して DD_OK
-/// - 変える: env, win.ddraw
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 矩形を読むために借りる。Lock の印は外さない
 pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Unlock";
@@ -568,7 +568,7 @@ fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>,
 /// - 前: なし
 /// - 拒む: WAIT・SRCCOLORKEY 以外のフラグ、同じ面か Lock した面、主面、形式の違う面、空か面の外の転送元、キーを決めていない転送元、読めない引数なら `End`。転送先が面の外へ出れば DDERR_INVALIDRECT
 /// - 後: 転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 引数か帯を読むために借りるか、書く途中で止まる
 pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y, source, from, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::BltFast";
