@@ -154,6 +154,14 @@ Windows は Wine の Zingl アルゴリズムとは違う走査をするので�
 実機は下ではなく上の画素を灯す (smart dropout control の中点規則に近い挙動) — 高さ 24 の
 特定の幾何でのみ出る。反復用の Python 検証系は target/slantms.py と target/slantfull.py。
 
+### Direct3D 7 — 小スロット群 (2025-12-10 測定、d3d7misc.golden)
+
+- ValidateDevice は既定の状態でパス 1。NULL の出力は実機でクラッシュ (プローブ不可)
+- GetDirect3D は装置を作った IDirect3D7 を返す
+- 装置の QueryInterface は IID_IDirect3DDevice7 のみ自身を返し、他は E_NOINTERFACE
+- VB の Optimize はフラグ 0 で DD_OK、NULL 装置は DDERR_INVALIDOBJECT、フラグ非零は E_INVALIDARG
+- PreLoad は NULL でも頂点バッファでも DD_OK
+
 ## Direct3D 7 の調査メモ (2026-02)
 
 - **実装済み**: EnumDevices (`086c478`)、CreateDevice+レンダーステート (`b3e54fa`)、

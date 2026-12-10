@@ -226,6 +226,15 @@ pub const D3D7PV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7pv.exe")
 /// `d3d7pv` の Windows での出力。
 pub const D3D7PV_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7pv.golden");
 
+/// `d3d7misc` の終了のコード。
+pub const D3D7MISC_EXIT: u32 = 42;
+
+/// Direct3D 7 の小さいスロット群のゲスト (`guest/d3d7misc.c`)。
+pub const D3D7MISC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7misc.exe"));
+
+/// `d3d7misc` の Windows での出力。
+pub const D3D7MISC_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7misc.golden");
+
 /// Direct3D 7 の MultiplyTransform のゲスト (`guest/d3d7xform.c`)。
 pub const D3D7XFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7xform.exe"));
 

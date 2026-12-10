@@ -62,6 +62,8 @@ pub(crate) enum Kind {
 pub(crate) struct Device7 {
     /// DirectDraw 本体 (子に数える)。
     pub(crate) device: u32,
+    /// この装置を作った IDirect3D7 のオブジェクト (GetDirect3D が返す)。
+    pub(crate) d3d: u32,
     /// 描画先の面 (参照を一つ持つ)。
     pub(crate) surface: u32,
     /// レンダーステート (0 から 255。無効なステートの値は読まない)。

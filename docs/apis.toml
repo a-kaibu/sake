@@ -2434,6 +2434,58 @@ verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badty
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::ValidateDevice"
+args = 2
+contract = "パスの数を書く。既定の状態では 1 (実機: d3d7misc.golden の vd-passes)。NULL の出力は実機でクラッシュする @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "書けない出力先",
+]
+verified = ["d3d7misc.golden: vd, vd-passes"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::GetDirect3D"
+args = 2
+contract = "この装置を作った IDirect3D7 のオブジェクトを返す (実機: d3d7misc.golden の gd3d-same) @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "書けない出力先",
+]
+verified = ["d3d7misc.golden: gd3d, gd3d-same"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::PreLoad"
+args = 2
+contract = "DD_OK を返すだけ (実機: d3d7misc.golden の preload — NULL でも頂点バッファでも DD_OK) @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7misc.golden: preload-null, preload-vb"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::QueryInterface"
+args = 3
+contract = "IID_IDirect3DDevice7 なら同じオブジェクトの参照を増やして返し、他は E_NOINTERFACE (実機: d3d7misc.golden の qidev・qiunk) @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
+unsupported = [
+]
+verified = ["d3d7misc.golden: qidev, qidev-same, qiunk"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DVertexBuffer7::Optimize"
+args = 3
+contract = "フラグ 0 なら DD_OK。装置が NULL なら DDERR_INVALIDOBJECT、フラグが 0 でなければ E_INVALIDARG (実機: d3d7misc.golden の opt・opt-null・opt-flags) @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7misc.golden: opt, opt-null, opt-flags"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::DrawIndexedPrimitiveVB"
 args = 8
 contract = "索引の示すバッファの頂点で描く — 索引はバッファの先頭からの絶対の位置。XYZ 系なら変換と z のクリッピングも DrawIndexedPrimitive と同じ。未知の種類は E_FAIL、索引の数 0 は DD_OK (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"

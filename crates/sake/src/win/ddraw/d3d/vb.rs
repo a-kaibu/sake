@@ -350,3 +350,23 @@ pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(win: &mut Windows, env: &
     let _ = (start, count, flags);
     render(win, env, API, this, primtype, &remapped)
 }
+/// # 契約
+/// - 前: なし
+/// - 拒む: 頂点バッファか装置のオブジェクトでないなら `End`
+/// - 後: フラグ 0 なら DD_OK。装置が NULL なら DDERR_INVALIDOBJECT、フラグが 0 でなければ
+///   E_INVALIDARG (実機: d3d7misc.golden の opt・opt-null・opt-flags)
+/// - 変える: なし
+pub(in crate::win::ddraw) fn optimize(win: &mut Windows, _: &mut Env<'_>, _: At, [this, device, flags]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DVertexBuffer7::Optimize";
+    const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
+    const E_INVALIDARG: u32 = 0x8007_0057;
+    let _ = vertex_buffer(win, API, this)?;
+    if device == 0 {
+        return Ok(Reply::Return(DDERR_INVALIDOBJECT));
+    }
+    let _ = device7(win, API, device)?;
+    if flags != 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    Ok(Reply::Return(DD_OK))
+}

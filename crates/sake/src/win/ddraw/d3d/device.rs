@@ -50,7 +50,7 @@ pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>,
     }
     let viewport = initial_viewport(win, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { device, surface, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new() }));
+    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new() }));
     let addr = new_object(win, env, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(win, API, device)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
@@ -363,5 +363,42 @@ pub(in crate::win::ddraw) fn set_render_target(win: &mut Windows, env: &mut Env<
     device7_mut(win, API, this)?.surface = surface;
     let _ = drop_ref(win, env, old)?;
     let _ = at;
+    Ok(Reply::Return(DD_OK))
+}
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
+/// - 後: パスの数 1 を書いて DD_OK (実機: d3d7misc.golden の vd — 既定の状態では 1 パス)
+/// - 変える: env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn validate_device(win: &mut Windows, env: &mut Env<'_>, _: At, [this, passes]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::ValidateDevice";
+    let _ = device7(win, API, this)?;
+    write_out(win, env, API, passes, &1u32.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
+/// - 後: この装置を作った IDirect3D7 のオブジェクトを書いて DD_OK (実機: d3d7misc.golden の gd3d-same)
+/// - 変える: env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn get_direct3d(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetDirect3D";
+    let dev = device7(win, API, this)?;
+    let d3d = dev.d3d;
+    write_out(win, env, API, out, &d3d.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
+/// - 後: DD_OK (実機: d3d7misc.golden の preload — NULL でも頂点バッファでも DD_OK)
+/// - 変える: なし
+pub(in crate::win::ddraw) fn pre_load(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _object]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::PreLoad";
+    let _ = device7(win, API, this)?;
     Ok(Reply::Return(DD_OK))
 }
