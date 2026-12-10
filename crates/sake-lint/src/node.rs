@@ -175,7 +175,8 @@ const WITHIN_RUNTIME: [&str; 5] = ["guest", "jit", "image", "audio", "trace"];
 
 /// CI が性能のゲートを走らせ、記憶の予算が全ての内訳に上限を持ち、基準が測った値を持つ。
 pub fn bench_gate(repo: &Repo, report: &mut Report) {
-    if !repo.text(crate::rules::CI).contains("        run: scripts/ci/bench.sh\n") {
+    let ci = repo.text(crate::rules::CI).replace("\r\n", "\n");
+    if !ci.contains("        run: scripts/ci/bench.sh\n") {
         report.add(crate::rules::CI, 1, "CI が性能のゲート (scripts/ci/bench.sh) を走らせていない");
     }
     let budget = repo.text(BUDGET);

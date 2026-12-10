@@ -240,7 +240,8 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
             report.add(TEST_SH, at.saturating_add(1), "正しさの試験を全体の時間で落としている (速さは scripts/ci/bench.sh が比べる条件を揃えて測る)");
         }
     }
-    if !repo.text(CI).contains("run: scripts/ci/bench.sh") {
+    let ci = repo.text(CI).replace("\r\n", "\n");
+    if !ci.contains("run: scripts/ci/bench.sh") {
         report.add(CI, 1, "CI に性能のゲート (scripts/ci/bench.sh) が無い: 速さの退行を判定する所が無い");
     }
     listed_tests(repo, report);
