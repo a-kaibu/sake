@@ -7,7 +7,7 @@
 
 use kome::ThreadId;
 
-use super::api::{DD_OK, adopt, new_object, read_in, retain, surface, write_out};
+use super::api::{DD_OK, adopt, new_object, read_in, retain, surface, write_out, drop_ref};
 use super::blit::{self, Rect};
 use super::raster::{self, Vertex, rasterize, vertex};
 use super::tables::{DEVICES, GUID_HAL, GUID_RGB, GUID_TNL, STATE_DEFAULTS, FORMATS};
@@ -293,6 +293,56 @@ pub(super) fn get_render_target(win: &mut Windows, env: &mut Env<'_>, _: At, [th
     let target = device7(win, API, this)?.surface;
     retain(win, API, target)?;
     write_out(win, env, API, out, &target.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
+/// - 後: D3DDEVICEDESC7 の 236 バイトを書く — このマシンで作れるのは RGB Emulation だけ
+///   なので RGB の caps (d3d7rt.golden — 列挙の caps と同じ) @test(sake::d3d7rt d3d7rt::the_d3d7rt_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書き込みの途中で止まりうる
+pub(super) fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetCaps";
+    let _ = device7(win, API, this)?;
+    write_out(win, env, API, caps, super::tables::RGB_CAPS)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// 実機: NULL の描画先 (d3d7rt.golden の setrt-null)。
+const DDERR_SETRT_NULL: u32 = 0x8876_0082;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`。面が DirectDraw の
+///   オブジェクトでなければ `End`
+/// - 後: NULL なら 0x88760082、DDSCAPS_3DDEVICE の無い面なら DDERR_INVALIDSURFACETYPE。
+///   さもなければ描画先を差し替える — フラグは見ない (実機は 1 でも 99 でも DD_OK)。
+///   新しい面に参照を一つ足し、古い面の参照を落とす
+///   (d3d7rt.golden) @test(sake::d3d7rt d3d7rt::the_d3d7rt_scenario_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 新しい面の参照を足した後で古い面を落とす途中で止まりうる
+pub(super) fn set_render_target(win: &mut Windows, env: &mut Env<'_>, at: At, [this, surface, _flags]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::SetRenderTarget";
+    let _ = device7(win, API, this)?;
+    if surface == 0 {
+        return Ok(Reply::Return(DDERR_SETRT_NULL));
+    }
+    let surface_d3d = match win.ddraw.objects.get(&surface).map(|object| &object.kind) {
+        Some(Kind::Surface(state)) => state.d3d,
+        Some(_) => return Err(unsupported(API, "面でないオブジェクト")),
+        None => return Err(unsupported(API, "DirectDraw のオブジェクトでないポインタ")),
+    };
+    if !surface_d3d {
+        return Ok(Reply::Return(DDERR_INVALIDSURFACETYPE));
+    }
+    retain(win, API, surface)?;
+    let old = device7_mut(win, API, this)?.surface;
+    device7_mut(win, API, this)?.surface = surface;
+    let _ = drop_ref(win, env, old)?;
+    let _ = at;
     Ok(Reply::Return(DD_OK))
 }
 

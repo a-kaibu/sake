@@ -2112,6 +2112,29 @@ verified = ["d3d7fmt.golden: fmt0x00000000, count, enum-cancel, cancel-count, en
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::GetCaps"
+args = 2
+contract = "D3DDEVICEDESC7 の 236 バイトを書く。このマシンで作れるのは RGB Emulation だけなので RGB の caps で、列挙の caps と同じ。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7rt.golden: getcaps, caps0x00000000"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::SetRenderTarget"
+args = 3
+contract = "描画先を差し替える。NULL なら 0x88760082、DDSCAPS_3DDEVICE の無い面なら DDERR_INVALIDSURFACETYPE (0x88760064)。フラグは見ない (実機は 1 でも 99 でも DD_OK)。新しい面に参照を一つ足し、古い面の参照を落とす。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "面でないオブジェクト",
+]
+verified = ["d3d7rt.golden: setrt-null, setrt-plain, setrt-ok, getrt, getrt-is-rt2, setrt-flags1, setrt-flags99"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
 args = 1
 contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"
@@ -2244,7 +2267,7 @@ verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.tw
 module = "ddraw"
 name = "IDirectDraw7::CreateSurface"
 args = 4
-contract = "主面 (DDSD_CAPS と DDSCAPS_PRIMARYSURFACE だけ): 協調レベルの前は DDERR_NOCOOPERATIVELEVELSET、既にあれば DDERR_PRIMARYSURFACEALREADYEXISTS、画面の大きさ 1024×768 の 32 ビット RGB で caps 0x1000C200。オフスクリーン面 (DDSD_CAPS・WIDTH・HEIGHT、任意で PIXELFORMAT。DDSCAPS_OFFSCREENPLAIN、任意で SYSTEMMEMORY): 画素の形式は 32 ビット RGB か 8 ビットの色表 (指定しなければ 32 ビット RGB)、行の幅は一行のバイト数を 8 の倍数に切り上げた数、内容は 0、caps はシステムメモリなら 0x840、そうでなければ 0x10004040。Flip の連鎖 (DDSCAPS_FLIP | DDSCAPS_COMPLEX と DDSD_BACKBUFFERCOUNT): 先頭と裏の面を輪につなぎ、それぞれ画素のメモリを持つ。種類 (主面・オフスクリーン・テクスチャ) が無いか DDSCAPS_3DDEVICE だけなら DDERR_INVALIDCAPS。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE、既に主面があれば DDERR_PRIMARYSURFACEALREADYEXISTS。DD_OK。"
+contract = "主面 (DDSD_CAPS と DDSCAPS_PRIMARYSURFACE だけ): 協調レベルの前は DDERR_NOCOOPERATIVELEVELSET、既にあれば DDERR_PRIMARYSURFACEALREADYEXISTS、画面の大きさ 1024×768 の 32 ビット RGB で caps 0x1000C200。オフスクリーン面 (DDSD_CAPS・WIDTH・HEIGHT、任意で PIXELFORMAT。DDSCAPS_OFFSCREENPLAIN、任意で SYSTEMMEMORY): 画素の形式は 32 ビット RGB か 8 ビットの色表 (指定しなければ 32 ビット RGB)、行の幅は一行のバイト数を 8 の倍数に切り上げた数、内容は 0、caps はシステムメモリなら 0x840、そうでなければ 0x10004040。Flip の連鎖 (DDSCAPS_FLIP | DDSCAPS_COMPLEX と DDSD_BACKBUFFERCOUNT): 先頭と裏の面を輪につなぎ、それぞれ画素のメモリを持つ。種類 (主面・オフスクリーン・テクスチャ) が無いか DDSCAPS_3DDEVICE だけなら DDERR_INVALIDCAPS。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE、既に主面があれば DDERR_PRIMARYSURFACEALREADYEXISTS。DD_OK。z の面 (DDSCAPS_ZBUFFER か DDPF_ZBUFFER) はどの深さ・記憶域でも E_INVALIDARG — このマシンはハードウェアの 3D が無く z を作れない。"
 unsupported = [
     "集約 (pUnkOuter)",
     "DDSURFACEDESC2 でない大きさ",

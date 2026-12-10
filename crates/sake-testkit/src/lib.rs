@@ -121,6 +121,15 @@ pub const D3D7FMT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7fmt.exe
 /// `d3d7fmt` の Windows での出力。
 pub const D3D7FMT_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7fmt.golden");
 
+/// `d3d7rt` の終了のコード。
+pub const D3D7RT_EXIT: u32 = 42;
+
+/// Direct3D 7 の描画先の差し替えと z バッファのゲスト (`guest/d3d7rt.c`)。
+pub const D3D7RT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7rt.exe"));
+
+/// `d3d7rt` の Windows での出力。
+pub const D3D7RT_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7rt.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 

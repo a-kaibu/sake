@@ -141,5 +141,13 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   ため実害は限られる。解くには端数の入力を体系的に変えた測定キャンペーンが要る
 - カリングのレンダーステート (22) は実装済み: 1=描く・2=時計回りのみ・3=反時計回りのみ。
   tcullnone・tcullcw で三者一致済み
+- **EnumTextureFormats・GetCaps・SetRenderTarget 実装済み** (三者一致 d3d7fmt・d3d7rt)。
+  テクスチャの形式は 10 個 (32・16 ビットの RGB・パレット 4/8・輝度 8・A8L8)。GetCaps は
+  列挙の caps と同じバイト。SetRenderTarget はフラグを見ず、NULL は 0x88760082、
+  3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE
+- **このマシンでは z の面は作れない** (ハードウェアの 3D が無い)。DDPF_ZBUFFER か
+  DDSCAPS_ZBUFFER の面は深さ・記憶域に関わらず E_INVALIDARG (d3d7rt.golden の zvar)。
+  kikizake の golden は別のマシンで測ったもの (HAL の caps が全然違う) — z バッファや
+  HAL 依存の測定は kikizake をオラクルに使えない
 - kikizake runner/d3d7.c にも描画測定が大量にある (d3dtri・z 順・wireframe)
 - レンダーステート既定値 256 個は kikizake 由来でマシン非依存 (d3d.rs の STATE_DEFAULTS)

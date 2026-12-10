@@ -36,6 +36,9 @@ pub(super) const DDERR_NOTFLIPPABLE: u32 = 0x8876_0246;
 pub(super) const DDERR_NODC: u32 = 0x8876_024A;
 pub(super) const DDERR_DCALREADYCREATED: u32 = 0x8876_026C;
 const DDERR_INVALIDCAPS: u32 = 0x8876_0064;
+
+/// 実機: z の面を作ろうとしたときの E_INVALIDARG (d3d7rt.golden)。
+const E_INVALIDARG_SURFACE: u32 = 0x8007_0057;
 pub(super) const DDERR_NOTFOUND: u32 = 0x8876_00FF;
 
 const DDSCL_NORMAL: u32 = 0x8;
@@ -620,6 +623,8 @@ enum Wanted {
     Chain { plane: Option<Plane>, backs: u32, primary: bool, video: bool },
     /// 面の種類の無い連鎖 (実機: DDERR_INVALIDCAPS)。
     InvalidCaps,
+    /// z の面 (実機: E_INVALIDARG — このマシンは z を作れない)。
+    InvalidParams,
 }
 
 /// DDSURFACEDESC2 を読んで、作る面を決める。
@@ -631,7 +636,14 @@ enum Wanted {
 /// - 失敗: 何も変えない
 fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
+    const DDPF_ZBUFFER: u32 = 0x400;
+    const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
     let SurfaceDesc { flags, caps: Caps2 { caps, caps2, caps3, caps4 }, .. } = *desc;
+    // 実機: z の面はどの深さ・どの記憶域でも E_INVALIDARG (このマシンはハードウェアの
+    // 3D が無く z を作れない — d3d7rt.golden の zvar・z-early)
+    if caps & DDSCAPS_ZBUFFER != 0 || flags & DDSD_PIXELFORMAT != 0 && desc.format.flags & DDPF_ZBUFFER != 0 {
+        return Ok(Wanted::InvalidParams);
+    }
     if [caps2, caps3, caps4] != [0; 3] {
         return Err(unsupported(API, "DDSCAPS2 の caps2・caps3・caps4"));
     }
@@ -723,6 +735,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     let bytes = read_in(win, env, API, desc, DESC_LEN)?;
     match wanted(&SurfaceDesc::read(&bytes)?)? {
         Wanted::InvalidCaps => Ok(Reply::Return(DDERR_INVALIDCAPS)),
+        Wanted::InvalidParams => Ok(Reply::Return(E_INVALIDARG_SURFACE)),
         Wanted::Chain { plane, backs, primary: chain_primary, video } => {
             if level.is_none() {
                 return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
@@ -761,7 +774,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
                     Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d }
                 }
-                Wanted::Chain { .. } | Wanted::InvalidCaps => return Err(state("連鎖は先に捌いた")),
+                Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::InvalidParams => return Err(state("連鎖は先に捌いた")),
             };
             let is_primary = surface.role == Role::Primary;
             let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
