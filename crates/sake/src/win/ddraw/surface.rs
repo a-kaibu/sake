@@ -37,6 +37,7 @@ fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
     let plane = surface.plane;
     let (flags, bits, masks) = match plane.format() {
         Format::Rgb32 => (DDPF_RGB, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]),
+        Format::Rgb565 => (DDPF_RGB, 16, [0xF800, 0x7E0, 0x1F, 0]),
         Format::Indexed8 => (DDPF_RGB | DDPF_PALETTEINDEXED8, 8, [0; 4]),
     };
     // 実機: 連鎖の先頭は DDSD_BACKBUFFERCOUNT を持ち、裏の面の数を報告する (裏の面は持たない)。
@@ -415,10 +416,11 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
     match (target.format(), origin.format()) {
-        (Format::Rgb32, Format::Rgb32) | (Format::Indexed8, Format::Indexed8) => {}
+        (Format::Rgb32, Format::Rgb32) | (Format::Rgb565, Format::Rgb565) | (Format::Indexed8, Format::Indexed8) => {}
         // 実機: 8 ビットの面から 32 ビットの面への Blt は E_NOTIMPL。
         (Format::Rgb32, Format::Indexed8) => return Ok(Reply::Return(E_NOTIMPL)),
         (Format::Indexed8, Format::Rgb32) => return Err(unsupported(API, "32 ビットの面から 8 ビットの面への転送")),
+        _other => return Err(unsupported(API, "16 ビットの面と違う形式の面の間の転送")),
     }
     let from = from.unwrap_or(origin.plane.bounds());
     if !origin.plane.contains(from) {
@@ -950,6 +952,7 @@ pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [
     let depth = match plane.format() {
         Format::Rgb32 => Depth::Rgb32,
         Format::Indexed8 => Depth::Indexed8,
+        Format::Rgb565 => return Err(unsupported(API, "16 ビットの面の DC")),
     };
     let layout = GdiLayout::borrowed(plane.width(), plane.height(), depth, plane.pitch()).ok_or(state("面の並び"))?;
     // 8 ビット: 付けた色表を写す。付けていない面の色の立方体は Windows の実機で測っていない。

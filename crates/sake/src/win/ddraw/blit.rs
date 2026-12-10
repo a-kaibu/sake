@@ -9,6 +9,8 @@
 pub enum Format {
     /// 32 ビット、赤 0xFF0000・緑 0xFF00・青 0xFF (上の 8 ビットは色に使わない)。
     Rgb32,
+    /// 16 ビット、赤 0xF800・緑 0x7E0・青 0x1F。
+    Rgb565,
     /// 8 ビット、色表の番号。
     Indexed8,
 }
@@ -23,6 +25,7 @@ impl Format {
     pub const fn bytes(self) -> u32 {
         match self {
             Format::Rgb32 => 4,
+            Format::Rgb565 => 2,
             Format::Indexed8 => 1,
         }
     }
@@ -36,6 +39,7 @@ impl Format {
     pub const fn mask(self) -> u32 {
         match self {
             Format::Rgb32 => 0xFFFF_FFFF,
+            Format::Rgb565 => 0xFFFF,
             Format::Indexed8 => 0xFF,
         }
     }
@@ -309,6 +313,11 @@ impl Plane {
                 four.copy_from_slice(bytes.get(at..at.checked_add(4)?)?);
                 Some(u32::from_le_bytes(four))
             }
+            Format::Rgb565 => {
+                let mut two = [0u8; 2];
+                two.copy_from_slice(bytes.get(at..at.checked_add(2)?)?);
+                Some(u32::from(u16::from_le_bytes(two)))
+            }
             Format::Indexed8 => bytes.get(at).copied().map(u32::from),
         }
     }
@@ -324,6 +333,10 @@ impl Plane {
         let at = usize::try_from(self.offset(x, y)?).ok()?;
         match self.format {
             Format::Rgb32 => bytes.get_mut(at..at.checked_add(4)?)?.copy_from_slice(&raw.to_le_bytes()),
+            Format::Rgb565 => {
+                let [low, high, ..] = raw.to_le_bytes();
+                bytes.get_mut(at..at.checked_add(2)?)?.copy_from_slice(&[low, high]);
+            }
             Format::Indexed8 => {
                 let [low, ..] = raw.to_le_bytes();
                 *bytes.get_mut(at)? = low;

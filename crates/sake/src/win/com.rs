@@ -35,9 +35,10 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`super::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 8] = [
+pub static INTERFACES: [&Interface; 9] = [
     &super::ddraw::vtables::IDIRECTDRAW7,
     &super::ddraw::vtables::IDIRECT3D7,
+    &super::ddraw::vtables::IDIRECT3DDEVICE7,
     &super::ddraw::vtables::IDIRECTDRAW,
     &super::ddraw::vtables::IDIRECTDRAWSURFACE7,
     &super::ddraw::vtables::IDIRECTDRAWPALETTE,

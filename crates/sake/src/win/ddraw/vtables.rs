@@ -4,7 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::d3d::enum_devices;
+use super::d3d::{create_device, enum_devices, get_render_state, set_render_state};
 use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, set_clip_list, get_clip_list, get_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
@@ -56,10 +56,66 @@ pub static IDIRECT3D7: Interface = Interface {
         Slot::Api(api!("ddraw", "IDirect3D7::AddRef", add_ref, 1)),
         Slot::Api(api!("ddraw", "IDirect3D7::Release", release, 1)),
         Slot::Api(api!("ddraw", "IDirect3D7::EnumDevices", enum_devices, 3)),
-        Slot::Missing("IDirect3D7::CreateDevice"),
+        Slot::Api(api!("ddraw", "IDirect3D7::CreateDevice", create_device, 4)),
         Slot::Missing("IDirect3D7::CreateVertexBuffer"),
         Slot::Missing("IDirect3D7::EnumZBufferFormats"),
         Slot::Missing("IDirect3D7::EvictManagedTextures"),
+    ],
+};
+
+/// IDirect3DDevice7。CreateDevice で作る Direct3D 7 の描画の装置。
+pub static IDIRECT3DDEVICE7: Interface = Interface {
+    module: "ddraw",
+    name: "IDirect3DDevice7",
+    slots: &[
+        Slot::Missing("IDirect3DDevice7::QueryInterface"),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::AddRef", add_ref, 1)),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::Release", release, 1)),
+        Slot::Missing("IDirect3DDevice7::GetCaps"),
+        Slot::Missing("IDirect3DDevice7::EnumTextureFormats"),
+        Slot::Missing("IDirect3DDevice7::BeginScene"),
+        Slot::Missing("IDirect3DDevice7::EndScene"),
+        Slot::Missing("IDirect3DDevice7::GetDirect3D"),
+        Slot::Missing("IDirect3DDevice7::SetRenderTarget"),
+        Slot::Missing("IDirect3DDevice7::GetRenderTarget"),
+        Slot::Missing("IDirect3DDevice7::Clear"),
+        Slot::Missing("IDirect3DDevice7::SetTransform"),
+        Slot::Missing("IDirect3DDevice7::GetTransform"),
+        Slot::Missing("IDirect3DDevice7::SetViewport"),
+        Slot::Missing("IDirect3DDevice7::MultiplyTransform"),
+        Slot::Missing("IDirect3DDevice7::GetViewport"),
+        Slot::Missing("IDirect3DDevice7::SetMaterial"),
+        Slot::Missing("IDirect3DDevice7::GetMaterial"),
+        Slot::Missing("IDirect3DDevice7::SetLight"),
+        Slot::Missing("IDirect3DDevice7::GetLight"),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::SetRenderState", set_render_state, 3)),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::GetRenderState", get_render_state, 3)),
+        Slot::Missing("IDirect3DDevice7::BeginStateBlock"),
+        Slot::Missing("IDirect3DDevice7::EndStateBlock"),
+        Slot::Missing("IDirect3DDevice7::PreLoad"),
+        Slot::Missing("IDirect3DDevice7::DrawPrimitive"),
+        Slot::Missing("IDirect3DDevice7::DrawIndexedPrimitive"),
+        Slot::Missing("IDirect3DDevice7::SetClipStatus"),
+        Slot::Missing("IDirect3DDevice7::GetClipStatus"),
+        Slot::Missing("IDirect3DDevice7::DrawPrimitiveStrided"),
+        Slot::Missing("IDirect3DDevice7::DrawIndexedPrimitiveStrided"),
+        Slot::Missing("IDirect3DDevice7::DrawPrimitiveVB"),
+        Slot::Missing("IDirect3DDevice7::DrawIndexedPrimitiveVB"),
+        Slot::Missing("IDirect3DDevice7::ComputeSphereVisibility"),
+        Slot::Missing("IDirect3DDevice7::GetTexture"),
+        Slot::Missing("IDirect3DDevice7::SetTexture"),
+        Slot::Missing("IDirect3DDevice7::GetTextureStageState"),
+        Slot::Missing("IDirect3DDevice7::SetTextureStageState"),
+        Slot::Missing("IDirect3DDevice7::ValidateDevice"),
+        Slot::Missing("IDirect3DDevice7::ApplyStateBlock"),
+        Slot::Missing("IDirect3DDevice7::CaptureStateBlock"),
+        Slot::Missing("IDirect3DDevice7::DeleteStateBlock"),
+        Slot::Missing("IDirect3DDevice7::CreateStateBlock"),
+        Slot::Missing("IDirect3DDevice7::Load"),
+        Slot::Missing("IDirect3DDevice7::LightEnable"),
+        Slot::Missing("IDirect3DDevice7::GetLightEnable"),
+        Slot::Missing("IDirect3DDevice7::GetClipPlane"),
+        Slot::Missing("IDirect3DDevice7::SetClipPlane"),
     ],
 };
 

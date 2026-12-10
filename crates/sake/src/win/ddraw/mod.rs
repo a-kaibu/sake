@@ -48,6 +48,21 @@ pub(crate) enum Kind {
         /// IDirectDraw7 のオブジェクト。
         device: u32,
     },
+    /// IDirect3DDevice7。Direct3D の描画の装置。
+    Device7(Box<Device7>),
+}
+
+/// IDirect3DDevice7 の状態。
+#[derive(Debug)]
+pub(crate) struct Device7 {
+    /// IDirect3D7 のオブジェクト。
+    pub(crate) d3d: u32,
+    /// DirectDraw 本体 (子に数える)。
+    pub(crate) device: u32,
+    /// 描画先の面 (参照を一つ持つ)。
+    pub(crate) surface: u32,
+    /// レンダーステート (0 から 255。無効なステートの値は読まない)。
+    pub(crate) states: [u32; 256],
 }
 
 /// DirectDraw の状態。
@@ -130,6 +145,8 @@ pub(crate) struct Surface {
     pub(crate) chain: Chain,
     /// GetDC が返した DC (開いていれば)。
     pub(crate) dc: Option<u32>,
+    /// DDSCAPS_3DDEVICE を指定して作った面か。
+    pub(crate) d3d: bool,
 }
 
 impl Surface {
@@ -180,11 +197,12 @@ impl Surface {
             Role::Offscreen { video: false, .. } => DDSCAPS_SYSTEMMEMORY | DDSCAPS_OFFSCREENPLAIN,
             Role::Offscreen { video: true, .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VIDEOMEMORY | DDSCAPS_OFFSCREENPLAIN,
         };
-        match self.chain {
+        let chained = match self.chain {
             Chain::None => base,
             Chain::Front { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_FRONTBUFFER,
             Chain::Back { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_BACKBUFFER,
-        }
+        };
+        if self.d3d { chained | DDSCAPS_3DDEVICE } else { chained }
     }
 
     /// 画素の形式。

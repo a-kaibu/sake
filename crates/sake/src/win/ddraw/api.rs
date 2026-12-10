@@ -173,7 +173,7 @@ pub(super) fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, add
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 区画を作る途中で止まる。オブジェクトは覚えない
 /// - 順序: 区画を作ってからオブジェクトを覚える
-fn new_object(win: &mut Windows, env: &mut Env<'_>, interface: &'static Interface, kind: Kind) -> Result<u32, End> {
+pub(super) fn new_object(win: &mut Windows, env: &mut Env<'_>, interface: &'static Interface, kind: Kind) -> Result<u32, End> {
     let addr = win.com_new(env, interface)?.map_err(End::Limit)?;
     win.ddraw.objects.insert(addr, Object { refs: 1, kind });
     Ok(addr)
@@ -272,7 +272,7 @@ pub(super) fn clipper_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32
 /// - 後: DirectDraw 本体の子の数を一つ増やした
 /// - 変える: win.ddraw
 /// - 失敗: 何も変えない
-fn adopt(win: &mut Windows, api: &'static str, this: u32) -> Result<(), End> {
+pub(super) fn adopt(win: &mut Windows, api: &'static str, this: u32) -> Result<(), End> {
     let device = device_mut(win, api, this)?;
     device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
     Ok(())
@@ -297,6 +297,8 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
         (Kind::Clipper(_), false) => "IDirectDrawClipper::Release",
         (Kind::D3d7 { .. }, true) => "IDirect3D7::AddRef",
         (Kind::D3d7 { .. }, false) => "IDirect3D7::Release",
+        (Kind::Device7(_), true) => "IDirect3DDevice7::AddRef",
+        (Kind::Device7(_), false) => "IDirect3DDevice7::Release",
     }
 }
 
@@ -363,7 +365,7 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
         Kind::Device(device) if device.children > 0 || device.legacy.is_some() => {
             return Err(unsupported(api, "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放"));
         }
-                Kind::Device(_) | Kind::Legacy { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } => {}
+                Kind::Device(_) | Kind::Legacy { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) => {}
     }
     let removed = win.ddraw.objects.remove(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     match removed.kind {
@@ -388,6 +390,14 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
         Kind::Palette(Palette { device, caps: _, entries: _ }) | Kind::Clipper(Clipper { device, hwnd: _, rects: _ }) => orphan(win, api, device)?,
         Kind::D3d7 { device } => {
             device_mut(win, api, device)?.d3d = None;
+            orphan(win, api, device)?;
+        }
+        Kind::Device7(device7) => {
+            // 実機: 装置を解放しても IDirect3D7 の参照は減らない (d3d7dev.golden — 装置を全部解放した後でも
+            // d7-addref は 3 を返す)。装置の作成で増えた参照はそのまま残る。
+            let device = device7.device;
+            let surface = device7.surface;
+            drop_ref(win, env, surface)?;
             orphan(win, api, device)?;
         }
     }
@@ -441,6 +451,17 @@ fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [driver, o
 /// - 順序: 参照を増やすか作ってから番地を書く
 pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::QueryInterface";
+    // 実機: IDirect3D7 に IID_IDirect3D7 を問い合わせると同じオブジェクトの参照を増やして返す
+    // (d3d7dev.golden の d7-qi-self・d7-qi-same・d7-qi-release)。
+    if matches!(win.ddraw.objects.get(&this).map(|object| &object.kind), Some(Kind::D3d7 { .. })) {
+        let wanted = read_in(win, env, API, iid, 16)?;
+        if wanted != IID_IDIRECT3D7 {
+            return Err(unsupported(API, "IDirect3D7 に IID_IDirect3D7 以外のインターフェイスを問い合わせる"));
+        }
+        retain(win, API, this)?;
+        write_out(win, env, API, out, &this.to_le_bytes())?;
+        return Ok(Reply::Return(DD_OK));
+    }
     let legacy = device(win, API, this)?.legacy;
     let wanted = read_in(win, env, API, iid, 16)?;
     let addr = if wanted == IID_IDIRECTDRAW7 {
@@ -594,7 +615,7 @@ pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
 /// CreateSurface の DDSURFACEDESC2 が求める面。
 enum Wanted {
     Primary,
-    Offscreen { plane: Plane, video: bool },
+    Offscreen { plane: Plane, video: bool, d3d: bool },
     /// Flip の連鎖 (先頭と `backs` 個の裏の面)。主面の連鎖は大きさを持たない。
     Chain { plane: Option<Plane>, backs: u32, primary: bool, video: bool },
     /// 面の種類の無い連鎖 (実機: DDERR_INVALIDCAPS)。
@@ -648,8 +669,9 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
             let PixelFormat { size, flags, four_cc, bits, masks } = desc.format;
             match (size, flags, four_cc, bits, masks) {
                 (FORMAT_LEN, DDPF_RGB, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]) => Format::Rgb32,
+                (FORMAT_LEN, DDPF_RGB, 0, 16, [0xF800, 0x7E0, 0x1F, 0]) => Format::Rgb565,
                 (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
-                _other => return Err(unsupported(API, "32 ビットの RGB と 8 ビットの色表以外の画素の形式")),
+                _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),
             }
         };
         let plane = Plane::surface(desc.width, desc.height, format).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
@@ -659,10 +681,12 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     if flags != sized && flags != sized | DDSD_PIXELFORMAT {
         return Err(unsupported(API, "主面とオフスクリーン面以外の DDSURFACEDESC2 のフラグ"));
     }
-    let video = match caps {
+    let d3d = caps & super::DDSCAPS_3DDEVICE != 0;
+    let plain = caps & !super::DDSCAPS_3DDEVICE;
+    let video = match plain {
         super::DDSCAPS_OFFSCREENPLAIN => true,
         both if both == super::DDSCAPS_OFFSCREENPLAIN | super::DDSCAPS_SYSTEMMEMORY => false,
-        _other => return Err(unsupported(API, "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY 以外の面の性質")),
+        _other => return Err(unsupported(API, "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_3DDEVICE 以外の面の性質")),
     };
     let format = if flags & DDSD_PIXELFORMAT == 0 {
         // 形式を指定しない面は表示の形式 (実機: 32 ビットの RGB)。
@@ -671,17 +695,18 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         let PixelFormat { size, flags, four_cc, bits, masks } = desc.format;
         match (size, flags, four_cc, bits, masks) {
             (FORMAT_LEN, DDPF_RGB, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]) => Format::Rgb32,
+            (FORMAT_LEN, DDPF_RGB, 0, 16, [0xF800, 0x7E0, 0x1F, 0]) => Format::Rgb565,
             (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
-            _other => return Err(unsupported(API, "32 ビットの RGB と 8 ビットの色表以外の画素の形式")),
+            _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),
         }
     };
     let plane = Plane::surface(desc.width, desc.height, format).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
-    Ok(Wanted::Offscreen { plane, video })
+    Ok(Wanted::Offscreen { plane, video, d3d })
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DirectDraw 本体でない、集約、DDSURFACEDESC2 でない大きさ、`wanted` の拒む記述、協調レベルを決める前のオフスクリーン面、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`。協調レベルを決める前の主面は DDERR_NOCOOPERATIVELEVELSET、二つ目の主面は DDERR_PRIMARYSURFACEALREADYEXISTS
+/// - 拒む: DirectDraw 本体でない、集約、DDSURFACEDESC2 でない大きさ、`wanted` の拒む記述、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`。協調レベルを決める前の面は DDERR_NOCOOPERATIVELEVELSET、二つ目の主面は DDERR_PRIMARYSURFACEALREADYEXISTS
 /// - 後: 主面なら画面の大きさの面、オフスクリーンならページへ揃えた読み書きできるメモリを確保した面を作り、本体の子に数えて (主面なら本体に覚えて)、その番地を書いて DD_OK
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
@@ -725,15 +750,16 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
                     let plane = screen()?;
-                    Surface { device: this, role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None }
+                    Surface { device: this, role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false }
                 }
-                Wanted::Offscreen { plane, video } => {
+                Wanted::Offscreen { plane, video, d3d } => {
+                    // 実機: 協調レベルを決める前のオフスクリーン面も DDERR_NOCOOPERATIVELEVELSET (d3d7dev.golden の surface-nocoop)。
                     if level.is_none() {
-                        return Err(unsupported(API, "協調レベルを決める前のオフスクリーン面"));
+                        return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
-                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None }
+                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps => return Err(state("連鎖は先に捌いた")),
             };
@@ -785,7 +811,7 @@ fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec
         } else {
             Chain::Back { next: 0 }
         };
-        let surface = Surface { device: this, role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None };
+        let surface = Surface { device: this, role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false };
         let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
         adopt(win, API, this)?;
         addrs.push(addr);
