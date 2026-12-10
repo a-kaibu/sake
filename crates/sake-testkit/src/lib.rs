@@ -324,6 +324,8 @@ pub const GDIRGN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdirgn.exe")
 pub const GDIRGN2: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdirgn2.exe"));
 /// GDI の楕円の領域のゲスト (`guest/gdiellrgn.c`)。
 pub const GDIELLRGN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiellrgn.exe"));
+/// gdiellrgn の Windows 実機の出力。
+pub const GDIELLRGN_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiellrgn.golden");
 /// GDI の切り抜きと領域まわりのゲスト (`guest/gdiclip.c`)。
 pub const GDICLIP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiclip.exe"));
 /// GDI のテキストの計測まわりのゲスト (`guest/gditext.c`)。

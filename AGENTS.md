@@ -111,13 +111,12 @@ Arc/Chord/Pie は guest/gdiarc.golden の実機測定と三者一致する実装
 
 guest/gdiround.golden の 3 ケースは三者一致。角 6x4 では上辺 x3-10・下辺 x2-11 と下辺が両側に 1 画素ずつ長く、角 4x2 と 8x6 では上辺=下辺。null.dc=FALSE、角 0x0 は TRUE (直矩形になる)。角の大きさを変えた追加測定では、浅い角の行の連なり方と辺の繋ぎ方が縦横の両方に依存することを確認済み。
 
-## 楕円領域 (CreateEllipticRgn) — 未解明で保留
+## 楕円領域 (CreateEllipticRgn)
 
-実機測定 256 サイズのオラクルは kikizake (`cases/region.txt` ellipse-1..16 + `golden/region-32/stdout.txt`) にある。
-解析済みの事実: 行数は h-1 (奇数幅ではさらに上下 1 行ずつ欠けることがある)、中央行は x0..w-2 の全幅、
-Wine の Zingl アルゴリズム (win32u/region.c の CreateRoundRectRgn) は退化サイズでしか一致しない (71/256)。
-Windows は両端・下端を 1 縮めた内側で、行ごとの幅が Wine より狭い独自の走査をしている。
-guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) が作業ツリーに保全してある。
+幅と高さが 1 から 16 の行ごとの区間は、kikizake の実機オラクル (`cases/region.txt` ellipse-1..16 +
+`golden/region-32/stdout.txt`) を `crates/sake/src/win/gdi/regions/elliptic.rs` の表に写して実装済み。
+`guest/gdiellrgn.golden` の代表的な大きさと三者一致する。17 以上の幅と高さは実機未測定で、整数の楕円式による近似。
+Windows は Wine の Zingl アルゴリズムとは違う走査をするので、大きいサイズを確かめるときは実機プローブを増やすこと。
 
 ## メモリフォント/TextOut の確定済みの規則
 

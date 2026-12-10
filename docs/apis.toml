@@ -315,6 +315,14 @@ unsupported = ["セキュリティ属性の指定", "NULL の名前", "MAX_PATH 
 verified = ["widefiles.golden: mkdir.new, mkdir.again, mkdir.over_file, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, attr.inner"]
 
 [[api]]
+module = "gdi32"
+name = "CreateEllipticRgn"
+args = 4
+contract = "楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域。幅と高さが 1 から 16 なら実機で測った行ごとの区間。逆向きの矩形は直す。"
+unsupported = []
+verified = ["gdiellrgn.golden: e8x6, e7x5, e9x7, e5x5, e4x4, e3x3, e2x2, e1x1, e16x10, e10x4, e4x10, e8x6at35, neg, null"]
+
+[[api]]
 module = "kernel32"
 name = "CreateEventA"
 args = 4

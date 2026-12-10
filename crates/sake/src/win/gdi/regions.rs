@@ -10,12 +10,14 @@ use crate::win::gdi::surface::{Area, Region};
 use crate::win::gdi::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows};
 
+mod elliptic;
 mod scanline;
 pub(crate) use scanline::{Mode, combine_scanline};
 use scanline::polygon_rows;
 
 /// 領域の関数。
-pub static APIS: [Api; 11] = [
+pub static APIS: [Api; 12] = [
+    api!("gdi32", "CreateEllipticRgn", create_elliptic_rgn, 4),
     api!("gdi32", "CreateRectRgn", create_rect_rgn, 4),
     api!("gdi32", "CreateRectRgnIndirect", create_rect_rgn_indirect, 1),
     api!("gdi32", "CombineRgn", combine_rgn, 4),
@@ -70,6 +72,45 @@ fn clamp32(v: i64) -> i32 {
 /// - 失敗: 何も変えない
 fn insert_region(win: &mut Windows, api: &'static str, region: Region) -> Result<u32, End> {
     Ok(win.gdi.insert(Object::Region(region)).ok_or(unsupported(api, "ハンドルの番号が尽きた"))?.0)
+}
+
+/// 楕円の領域を作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ハンドルの番号が尽きたら `End`
+/// - 後: 楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる)。幅と高さが 1 から 16 なら実機で測った行ごとの区間 @test(sake::gdiellrgn gdiellrgn::the_gdiellrgn_scenario_matches_windows)
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+fn create_elliptic_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: [u32; 4]) -> Result<Reply, End> {
+    let (mut left, mut right) = (i64::from(l.cast_signed()), i64::from(r.cast_signed()));
+    let (mut top, mut bottom) = (i64::from(t.cast_signed()), i64::from(b.cast_signed()));
+    if left > right {
+        std::mem::swap(&mut left, &mut right);
+    }
+    if top > bottom {
+        std::mem::swap(&mut top, &mut bottom);
+    }
+    let width = right.saturating_sub(left);
+    let height = bottom.saturating_sub(top);
+    let mut areas: Vec<Area> = Vec::new();
+    for (row, x0, x1) in elliptic::rows(width, height) {
+        let area = Area {
+            left: left.saturating_add(x0),
+            top: top.saturating_add(row),
+            right: left.saturating_add(x1),
+            bottom: top.saturating_add(row).saturating_add(1),
+        };
+        if let Some(last) = areas.last_mut()
+            && last.left == area.left && last.right == area.right && last.bottom == area.top
+        {
+            last.bottom = area.bottom;
+            continue;
+        }
+        areas.push(area);
+    }
+    let handle = insert_region(win, "CreateEllipticRgn", Region::of_sorted(areas))?;
+    Ok(Reply::Return(handle))
 }
 
 /// # 契約
