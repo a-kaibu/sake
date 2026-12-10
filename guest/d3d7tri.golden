@@ -1,5 +1,6 @@
 createex=0x00000000
-setup=0x03a1a9b8
+setup=0x00000000
+surface=0x00000001
 dev=0x00000000
 intccw=0x00000000
 intccw-lock=0x00000000

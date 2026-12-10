@@ -9,6 +9,8 @@ pub mod api;
 pub mod d3d;
 pub mod blit;
 mod desc;
+mod raster;
+mod tables;
 mod surface;
 pub mod vtables;
 
@@ -55,8 +57,6 @@ pub(crate) enum Kind {
 /// IDirect3DDevice7 の状態。
 #[derive(Debug)]
 pub(crate) struct Device7 {
-    /// IDirect3D7 のオブジェクト。
-    pub(crate) d3d: u32,
     /// DirectDraw 本体 (子に数える)。
     pub(crate) device: u32,
     /// 描画先の面 (参照を一つ持つ)。

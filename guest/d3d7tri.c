@@ -187,7 +187,8 @@ int WINAPI entry(void) {
     d7 = NULL;
     hr = dd7->vtbl->query_interface(dd7, &IID_D3D7, (void **)&d7);
     rt = render_target(dd7);
-    line("setup", (DWORD)hr + (DWORD)(size_t)rt);
+    line("setup", (DWORD)hr);
+    line("surface", (DWORD)(size_t)rt != 0);
     if (rt == NULL || hr != 0) return 42;
     dev = NULL;
     hr = d7->vtbl->create_device(d7, &GUID_RGB, rt, &dev);
@@ -245,5 +246,6 @@ int WINAPI entry(void) {
     draw_and_dump(dev, rt, "strip", tri, 4, D3DPT_TRIANGLESTRIP);
 
     line("dev-release", dev->vtbl->release(dev));
+    ExitProcess(42);
     return 42;
 }

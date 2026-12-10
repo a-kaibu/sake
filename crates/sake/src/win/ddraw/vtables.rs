@@ -4,7 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::d3d::{begin_scene, clear, create_device, end_scene, enum_devices, get_render_state, get_render_target, set_render_state};
+use super::d3d::{begin_scene, clear, create_device, draw_primitive, end_scene, enum_devices, get_render_state, get_render_target, set_render_state};
 use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, set_clip_list, get_clip_list, get_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
@@ -93,7 +93,7 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Missing("IDirect3DDevice7::BeginStateBlock"),
         Slot::Missing("IDirect3DDevice7::EndStateBlock"),
         Slot::Missing("IDirect3DDevice7::PreLoad"),
-        Slot::Missing("IDirect3DDevice7::DrawPrimitive"),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::DrawPrimitive", draw_primitive, 6)),
         Slot::Missing("IDirect3DDevice7::DrawIndexedPrimitive"),
         Slot::Missing("IDirect3DDevice7::SetClipStatus"),
         Slot::Missing("IDirect3DDevice7::GetClipStatus"),

@@ -320,6 +320,43 @@ impl Layout for BltFx {
     }
 }
 
+/// D3DFVF_TLVERTEX の頂点 (32 バイト): sx sy sz rhw color specular tu tv。
+/// 浮動小数点の欄は語の並びのまま持ち、読む側で意味を付ける。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Tlvertex {
+    pub sx: u32,
+    pub sy: u32,
+    pub sz: u32,
+    pub rhw: u32,
+    pub color: u32,
+    pub specular: u32,
+    pub tu: u32,
+    pub tv: u32,
+}
+
+impl Layout for Tlvertex {
+    const LEN: u32 = 32;
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 足りなければ内部の不変条件の違反
+    /// - 後: sx, sy, sz, rhw, color, specular, tu, tv を順に読んだ値
+    /// - 変える: from
+    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
+    fn take(from: &mut Reader<'_>) -> Result<Tlvertex, End> {
+        let [sx, sy, sz, rhw, color, specular, tu, tv] = from.words::<8>()?;
+        Ok(Tlvertex { sx, sy, sz, rhw, color, specular, tu, tv })
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: sx, sy, sz, rhw, color, specular, tu, tv を順に足す
+    /// - 変える: to
+    fn put(&self, to: &mut Writer) {
+        to.words(&[self.sx, self.sy, self.sz, self.rhw, self.color, self.specular, self.tu, self.tv]);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -438,6 +475,7 @@ mod tests {
             round_trips::<PixelFormat>(&bytes, short)?;
             round_trips::<Caps2>(&bytes, short)?;
             round_trips::<ColorKey>(&bytes, short)?;
+            round_trips::<Tlvertex>(&bytes, short)?;
         }
     }
 }

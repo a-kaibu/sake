@@ -1,0 +1,245 @@
+//! 三角形の走査変換 — IDirect3DDevice7::DrawPrimitive のラスタライザ。
+//!
+//! 画素の中心で標本を取り、中心が三角形の中か境界の上なら灯す (実機: d3d7tri.golden)。
+//! 色の内挿は辺の関数の比を WEIGHT_BITS の固定小数点へ量子化した重みで混ぜる
+//! (実機の固定小数点の振る舞い — 全画素で一致)。
+
+use super::blit::{Format, Plane};
+use super::desc::{Layout, Tlvertex};
+
+/// 座標の固定小数点: 値 × 2^32 を i128 で。f32 の座標は仮数 24 ビットなので正確に入る。
+const SHIFT: u32 = 32;
+
+/// f32 のビットから固定小数点 (値 × 2^32) へ。仮数の切り捨てが要るほど小さい値は丸める (実用の座標では起きない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (NaN・無限なら `None`)
+/// - 後: 値 × 2^32
+/// - 変える: なし
+fn fixed(bits: u32) -> Option<i128> {
+    let sign = bits >> 31;
+    let exp = (bits >> 23) & 0xff;
+    let frac = bits & 0x7f_ffff;
+    if exp == 0xff {
+        return None;
+    }
+    if exp == 0 && frac == 0 {
+        return Some(0);
+    }
+    let (mantissa, base) = if exp == 0 { (i128::from(frac), -149i32) } else { (i128::from((1u32 << 23) | frac), i32::try_from(exp).ok()?.checked_sub(150)?) };
+    let shift = base.checked_add(i32::try_from(SHIFT).ok()?)?;
+    let magnitude = if shift >= 0 {
+        mantissa.checked_shl(u32::try_from(shift).ok()?)?
+    } else {
+        let drop = u32::try_from(shift.checked_neg()?).ok()?;
+        // 桁落ちする分は切り捨てる (座標の絶対値が十分大きければ正確)
+        mantissa.checked_shr(drop)?
+    };
+    Some(if sign == 0 { magnitude } else { magnitude.checked_neg()? })
+}
+
+/// D3DFVF_TLVERTEX の頂点ひとつ (32 バイト): sx sy sz rhw color specular tu tv。
+/// z・rhw・specular・uv は今のところ読まない (z の面は付かず、テクスチャも無い)。
+#[derive(Clone, Copy)]
+pub(super) struct Vertex {
+    pub x: i128,
+    pub y: i128,
+    pub color: u32,
+}
+
+/// 頂点の 32 バイトから読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (32 バイトに足りないか NaN・無限の座標なら `None`)
+/// - 後: 固定小数点の座標と色
+/// - 変える: なし
+pub(super) fn vertex(bytes: &[u8]) -> Option<Vertex> {
+    let raw = Tlvertex::read(bytes).ok()?;
+    Some(Vertex { x: fixed(raw.sx)?, y: fixed(raw.sy)?, color: raw.color })
+}
+
+/// 辺の関数: 頂点 a・b の結ぶ線と点 (px, py) の、符号付きの面積の二倍 (値 × 2^64)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (溢れれば `None`)
+/// - 後: (ax-px)(by-py) - (bx-px)(ay-py)
+/// - 変える: なし
+fn edge(v: &[Vertex; 3], a: usize, b: usize, px: i128, py: i128) -> Option<i128> {
+    let (va, vb) = (v.get(a)?, v.get(b)?);
+    let first = va.x.checked_sub(px)?.checked_mul(vb.y.checked_sub(py)?)?;
+    let second = vb.x.checked_sub(px)?.checked_mul(va.y.checked_sub(py)?)?;
+    first.checked_sub(second)
+}
+
+/// 正の rational n/d を半分は下へ丸める (実機: d3d7tri.golden — 10.5 は 10、15.5 は 15)。
+///
+/// # 契約
+/// - 前: n >= 0, d > 0
+/// - 拒む: 失敗しない (溢れれば `None`)
+/// - 後: n/d の四捨五入 (ちょうど半分なら小さい方)
+/// - 変える: なし
+fn round_half_down(n: i128, d: i128) -> Option<u32> {
+    let twice = n.checked_mul(2)?.checked_add(d)?.checked_sub(1)?;
+    u32::try_from(twice.checked_div(d.checked_mul(2)?)?).ok()
+}
+
+/// 正の rational n/d を半分は上へ丸める (重みの量子化 — 実機: d3d7tri.golden の gouraud)。
+///
+/// # 契約
+/// - 前: n >= 0, d > 0
+/// - 拒む: 失敗しない (溢れれば `None`)
+/// - 後: n/d の四捨五入 (ちょうど半分なら大きい方)
+/// - 変える: なし
+fn round_half_up(n: i128, d: i128) -> Option<i128> {
+    let twice = n.checked_mul(2)?.checked_add(d)?;
+    twice.checked_div(d.checked_mul(2)?)
+}
+
+/// 色の内挿の重みの桁数。実機の固定小数点を真似る — 重みは辺の関数の比をこの桁へ
+/// 半分は上で丸めてから混ぜる。奇数であることが要る (d3d7tri.golden の gouraud: 重み 5/6 は
+/// 切り上がって緑が 52 ではなく 53 に入る)。この桁数では測定の全 28 画素に一致する。
+const WEIGHT_BITS: u32 = 15;
+
+/// 3 頂点の色を画素で内挿し、面の形式の生の値にする。重みは辺の関数の比を WEIGHT_BITS の
+/// 固定小数点へ半分は上で量子化し、8 ビットの桁を混ぜて幅へ半分は下で丸める
+/// (実機: d3d7tri.golden の gouraud — 全 28 画素で一致)。
+///
+/// # 契約
+/// - 前: edges は点での辺の関数 3 つ、area は三角形の面積。両方とも同じ符号にそろっている
+/// - 拒む: 失敗しない (対応しない形式か溢れれば `None`)
+/// - 後: 形式に収まる生の値
+/// - 変える: なし
+fn shade(format: Format, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option<u32> {
+    // 重みの量子化: w = round_half_up(edge × 2^WEIGHT_BITS / area)。edge と area は同じ 2^64 の
+    // スケールなので比は無次元。中か境界では符号はそろっている — 正に直す
+    let mut weights: [i128; 3] = [0; 3];
+    for (slot, e) in weights.iter_mut().zip(edges.iter()) {
+        let (num, den) = if area < 0 { (e.checked_neg()?, area.checked_neg()?) } else { (*e, area) };
+        *slot = round_half_up(num.checked_shl(WEIGHT_BITS)?, den)?;
+    }
+    let mix = |shift: u32, max: i128| {
+        let mut numerator: i128 = 0;
+        for (index, vert) in v.iter().enumerate() {
+            let channel = i128::from((vert.color >> shift) & 0xff);
+            numerator = numerator.checked_add(weights.get(index)?.checked_mul(channel)?)?;
+        }
+        // 混ぜた値は 8 ビット × 2^WEIGHT_BITS のスケール — 幅へ: numerator×max/(255×2^WEIGHT_BITS)、半分は下
+        round_half_down(numerator.checked_mul(max)?, 255i128.checked_shl(WEIGHT_BITS)?)
+    };
+    match format {
+        Format::Rgb565 => {
+            let (r, g, b) = (mix(16, 31)?, mix(8, 63)?, mix(0, 31)?);
+            r.checked_shl(11)?.checked_add(g.checked_shl(5)?)?.checked_add(b)
+        }
+        Format::Rgb32 => {
+            let (r, g, b) = (mix(16, 255)?, mix(8, 255)?, mix(0, 255)?);
+            r.checked_shl(16)?.checked_add(g.checked_shl(8)?)?.checked_add(b)
+        }
+        Format::Indexed8 => None,
+    }
+}
+
+/// 三角形ひとつを帯へラスタライズする。画素の中心は整数の座標で、中心が三角形の中か
+/// 境界の上なら灯る (実機: d3d7tri.golden — 整数の直角三角形は斜辺の画素も全て灯る)。
+///
+/// # 契約
+/// - 前: 帯は描画先の全体 (ずらし無し)。area は 0 でない
+/// - 拒む: 失敗しない — 面の外はクリップし、溢れる計算は画素を省く
+/// - 後: 灯る画素を書いた
+/// - 変える: bytes
+pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Vertex; 3], area: i128) {
+    let unit = 1i128.checked_shl(SHIFT).unwrap_or(0);
+    let width = i128::from(plane.width());
+    let height = i128::from(plane.height());
+    let [v0, v1, v2] = *v;
+    let (xs, ys) = ([v0.x, v1.x, v2.x], [v0.y, v1.y, v2.y]);
+    let (min_x, max_x) = (*xs.iter().min().unwrap_or(&0), *xs.iter().max().unwrap_or(&0));
+    let (min_y, max_y) = (*ys.iter().min().unwrap_or(&0), *ys.iter().max().unwrap_or(&0));
+    // 画素の中心は整数。端は切り上げ・切り捨てで候補を絞り、面で切り詰める
+    let ceil_div = |value: i128| value.checked_add(unit).and_then(|a| a.checked_sub(1)).and_then(|a| a.checked_div(unit)).unwrap_or(0);
+    let floor_div = |value: i128| value.checked_div(unit).unwrap_or(0);
+    let low_x = ceil_div(min_x).max(0);
+    let high_x = floor_div(max_x).min(width.saturating_sub(1));
+    let low_y = ceil_div(min_y).max(0);
+    let high_y = floor_div(max_y).min(height.saturating_sub(1));
+    let flat = if v0.color == v1.color && v1.color == v2.color { flat_raw(format, v0.color) } else { None };
+    for cy in low_y..=high_y {
+        for at_x in low_x..=high_x {
+            let (px, py) = match (at_x.checked_mul(unit), cy.checked_mul(unit)) {
+                (Some(px), Some(py)) => (px, py),
+                _ => continue,
+            };
+            let edges = match (edge(v, 1, 2, px, py), edge(v, 2, 0, px, py), edge(v, 0, 1, px, py)) {
+                (Some(e0), Some(e1), Some(e2)) => [e0, e1, e2],
+                _ => continue,
+            };
+            // 面積と同じ符号か 0 なら中か境界の上
+            let inside = edges.iter().all(|&e| e == 0 || (e > 0) == (area > 0));
+            if !inside {
+                continue;
+            }
+            let raw = match flat {
+                Some(raw) => raw,
+                None => match shade(format, v, edges, area) {
+                    Some(raw) => raw,
+                    None => continue,
+                },
+            };
+            if let (Ok(x), Ok(y)) = (u32::try_from(at_x), u32::try_from(cy)) {
+                plane.put(bytes, x, y, raw);
+            }
+        }
+    }
+}
+
+/// 一色の三角形の色 (0xAARRGGBB) を面の形式の生の値に直す。アルファは落ちる。
+///
+/// Clear とは違い、ソフトウェアラスタライザの三角形の色は桁の上のビットを取る (切り捨て)。
+/// 測定したプローブの一色は 0 か 255 なので丸め方は区別できないが、Gouraud の補間が
+/// 一色の頂点に同じ値を返すようにこちらを使う。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (対応しない形式は `None`)
+/// - 後: 形式に収まる生の値。対応しない形式なら `None`
+/// - 変える: なし
+fn flat_raw(format: Format, color: u32) -> Option<u32> {
+    match format {
+        Format::Rgb565 => {
+            let (r, g, b) = ((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff);
+            (r >> 3).checked_shl(11)?.checked_add((g >> 2).checked_shl(5)?)?.checked_add(b >> 3)
+        }
+        Format::Rgb32 => Some(color & 0x00ff_ffff),
+        Format::Indexed8 => None,
+    }
+}
+
+/// Clear の色 (0xAARRGGBB) を面の形式の生の値に直す。アルファは落ちる。
+///
+/// 実機 (d3d7draw.golden): 565 では 8 ビットの色を幅へ四捨五入する — 赤 8/255 は 1/31、
+/// 緑 4/255 は 1/63、青 16/255 は 2/31、赤 1/255 は 0。32 ビットでは桁はそのまま (kikizake color-7-rgb-32)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (対応しない形式は `None`)
+/// - 後: 形式に収まる生の値。対応しない形式なら `None`
+/// - 変える: なし
+pub(super) fn clear_raw(format: Format, color: u32) -> Option<u32> {
+    match format {
+        Format::Rgb565 => {
+            let round = |channel: u32, bits: u32| {
+                let scale = 1u32.checked_shl(bits)?.checked_sub(1)?;
+                channel.checked_mul(scale)?.checked_add(127)?.checked_div(255)
+            };
+            let r = round((color >> 16) & 0xff, 5)?;
+            let g = round((color >> 8) & 0xff, 6)?;
+            let b = round(color & 0xff, 5)?;
+            r.checked_shl(11)?.checked_add(g.checked_shl(5)?)?.checked_add(b)
+        }
+        Format::Rgb32 => Some(color & 0x00ff_ffff),
+        Format::Indexed8 => None,
+    }
+}

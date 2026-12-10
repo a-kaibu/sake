@@ -859,7 +859,7 @@ mod tests {
             }
             prop_assert!(matches!(wanted(&desc), Err(End::Unsupported(_))));
             let staged = SurfaceDesc { texture_stage: stage, ..offscreen(width, height) };
-            let Ok(Wanted::Offscreen { plane, video: false }) = wanted(&staged) else { return Err(TestCaseError::fail("面にならない")) };
+            let Ok(Wanted::Offscreen { plane, video: false, d3d: false }) = wanted(&staged) else { return Err(TestCaseError::fail("面にならない")) };
             prop_assert_eq!((plane.width(), plane.height()), (width, height));
         }
     }

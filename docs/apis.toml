@@ -2125,6 +2125,20 @@ verified = ["d3d7draw.golden: clear-red, clear-r1, clear-mid, clear-part, clear-
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::DrawPrimitive"
+args = 6
+contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "D3DFVF_TLVERTEX でない FVF",
+    "0 でないフラグ",
+    "読めない引数",
+    "主面の画素への直のアクセス",
+]
+verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::EndScene"
 args = 1
 contract = "シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE。"
