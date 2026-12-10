@@ -196,6 +196,18 @@ impl Clone for DcState {
 }
 
 impl DcState {
+    /// 領域を除いた現在の状態。描画の間に持つ写しでは、clip は描画先の `Target` が重ねたものを持つ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 領域以外は同じで、アプリとシステムの clip は `None` @test(the_gdi_scenario_matches_windows)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
+    #[must_use]
+    pub fn without_clips(&self) -> DcState {
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+    }
+
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
     ///
     /// # 契約

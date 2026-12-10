@@ -96,17 +96,6 @@ pub(super) fn write_guest(win: &Windows, env: &mut Env<'_>, addr: u32, bytes: &[
     Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.is_ok())
 }
 
-/// DC のハンドル。DC でなければ扱わない使い方。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: DC でないハンドルなら `End`
-/// - 後: そのハンドルの DC の写し
-/// - 失敗: 何も変えない
-pub(super) fn dc_of(win: &Windows, api: &'static str, handle: u32) -> Result<DcState, End> {
-    win.gdi.dc(Hgdi(handle)).ok_or(unsupported(api, "DC でないハンドル"))
-}
-
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でないハンドルなら `End`

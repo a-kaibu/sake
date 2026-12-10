@@ -1,6 +1,6 @@
 //! gdi32 のアルファとキーの転送 (GdiAlphaBlend・GdiTransparentBlt)。画素を直接読み書きする。
 
-use super::api::{dc_of, read_guest, write_guest};
+use super::api::{dc_ref_of, read_guest, write_guest};
 use super::surface::{Depth, Layout};
 use super::{Bitmap, DcState, Dib, Surface};
 use crate::end::End;
@@ -44,10 +44,8 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
     if width == 0 || height == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let target_dc = dc_of(win, API, dc)?;
-    let source_dc_ref = dc_of(win, API, source_dc)?;
-    let target = dib_for_blend(win, API, &target_dc)?;
-    let source = dib_for_blend(win, API, &source_dc_ref)?;
+    let target = dib_for_blend(win, API, dc_ref_of(win, API, dc)?)?;
+    let source = dib_for_blend(win, API, dc_ref_of(win, API, source_dc)?)?;
     if target.layout.depth() != Depth::Rgb32 || source.layout.depth() != Depth::Rgb32 {
         return Err(unsupported(API, "32 ビットでない面"));
     }
@@ -224,10 +222,8 @@ pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, a
     if dc == 0 || source_dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target_dc = dc_of(win, API, dc)?;
-    let source_dc_ref = dc_of(win, API, source_dc)?;
-    let target = dib_for_blend(win, API, &target_dc)?;
-    let source = dib_for_blend(win, API, &source_dc_ref)?;
+    let target = dib_for_blend(win, API, dc_ref_of(win, API, dc)?)?;
+    let source = dib_for_blend(win, API, dc_ref_of(win, API, source_dc)?)?;
     if target.layout.depth() != Depth::Rgb32 {
         return Err(unsupported(API, "32 ビットでない転送先"));
     }

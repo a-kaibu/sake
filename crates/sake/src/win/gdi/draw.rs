@@ -4,7 +4,7 @@
 //! 読み、書き換えて書き戻す (ゲストが直に書いた内容も、そのまま次の描画が見る)。ウィンドウの DC の
 //! 画素は、ウィンドウのクライアントの面 (32 ビット、上から下への行) にある。
 
-use super::api::{dc_of, dc_ref_of, read_guest, write_guest};
+use super::api::{dc_ref_of, read_guest, write_guest};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::Attributes;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
@@ -69,16 +69,17 @@ pub(super) struct Target {
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域
 /// - 失敗: 何も変えない
 pub(super) fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
-    let dc = dc_of(win, api, handle)?;
-    let pixels = match dc.surface {
+    let current = dc_ref_of(win, api, handle)?;
+    let pixels = match current.surface {
         Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
             Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
-            _ => Pixels::Guest(win.gdi.dib_of(&dc).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
-        },        Surface::Screen => return Err(unsupported(api, "画面の DC への描画")),
+            _ => Pixels::Guest(win.gdi.dib_of(current).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
+        },
+        Surface::Screen => return Err(unsupported(api, "画面の DC への描画")),
         Surface::Window(hwnd) => Pixels::Window { hwnd, layout: win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))? },
     };
-    let clip = clipped(&dc, pixels.layout().bounds());
-    Ok(Target { dc, pixels, clip })
+    let clip = clipped(current, pixels.layout().bounds());
+    Ok(Target { dc: current.without_clips(), pixels, clip })
 }
 
 /// 装置のビットマップの画素の置き場所 (32 ビットの上から下への行)。
