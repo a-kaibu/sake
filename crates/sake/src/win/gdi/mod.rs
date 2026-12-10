@@ -646,7 +646,7 @@ impl Gdi {
     /// - 拒む: 領域でなければ `None`
     /// - 後: 領域 @test(the_gdirgn_scenario_matches_windows)
     /// - 変える: なし
-    /// - 失敗: 何も変えない
+    /// - 失敗: 何も変えない @test(the_gdirgn_scenario_matches_windows)
     #[must_use]
     pub fn region(&self, handle: Hgdi) -> Option<&Region> {
         match self.objects.get(&handle) {
