@@ -163,6 +163,18 @@ Windows は Wine の Zingl アルゴリズムとは違う走査をするので�
 - 交わりの判定は二乗の比較 (d² < r²) と読める — 負の半径 -1 で前・奥が交わり扱いになる実機の癖を再現
 - 数 0・フラグ非零も DD_OK。中心は 12 バイト、半径は 4 バイトの配列
 
+### Direct3D 7 — 状態ブロック (2025-12-10 測定、d3d7sb.golden)
+
+- トークンは **1 からの連番**で、begin/end と create が同じ番号を分け合う
+- **録画の間は SetRenderState が装置に効かない** — ブロックにだけ録られる (sb-mid: 録画の最中に読んでも 0)
+- apply は録られたステートだけを戻し、録っていないステートは触らない (sb-unrec)
+- create/capture の種類: 1 (ALL) は全部、**3 (VERTEX) は頂点の系、2 (PIXEL) はそれ以外** — ambient (139) は VERTEX に入り PIXEL に入らない (sb-capvres vs sb-capres で決定的)
+- 種類 0 の create は DD_OK・4 以上は E_INVALIDARG
+- 消したトークンの apply は**何もせず DD_OK**・もう一度消すと 0x88760834。begin の重ねは 0x88760835・end だけは 0x88760836
+- **割り当てたことのないトークン (9999) の apply は実機でクラッシュ** — プローブに残せない。実装は契約違反として End
+- 頂点の系の分類 (29/32/137/139/140/141/145-148) は 139 だけ測定済みで、他はドキュメントベース — 要追測定
+- 変換・光・テクスチャステージの録画は未測定 — レンダーステートだけの実装
+
 ### Direct3D 7 — ProcessVerticesStrided (2025-12-10 測定、d3d7pvs.golden)
 
 - 第5引数は**源の FVF** — D3DDRAWPRIMITIVESTRIDEDDATA (position・normal・diffuse・specular・texture[8] の {指し先, ストライド} の 96 バイト) のどの配列を読むかを決める

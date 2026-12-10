@@ -235,6 +235,15 @@ pub const D3D7PVS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7pvs.exe
 /// `d3d7pvs` の Windows での出力。
 pub const D3D7PVS_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7pvs.golden");
 
+/// `d3d7sb` の終了のコード。
+pub const D3D7SB_EXIT: u32 = 42;
+
+/// Direct3D 7 の状態ブロックのゲスト (`guest/d3d7sb.c`)。
+pub const D3D7SB: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7sb.exe"));
+
+/// `d3d7sb` の Windows での出力。
+pub const D3D7SB_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7sb.golden");
+
 /// `d3d7misc` の終了のコード。
 pub const D3D7MISC_EXIT: u32 = 42;
 

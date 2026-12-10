@@ -32,3 +32,4 @@ fragment	crates/sake/src/win/ddraw/d3d/enumerate.rs#enum_devices crates/sake/src
 fragment	crates/sake/src/win/gdi/text/mod.rs#get_text_extent_ex_point_a crates/sake/src/win/gdi/text/mod.rs#get_text_extent_point32_a	どちらも計測して SIZE を書く入口だが、ExtentEx だけが fit と partial を書く。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/draw.rs#draw_tl_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	TLVERTEX と XYZRHW の入口は頂点を読み索引で並べ替えて render へ渡す骨格が並行するだけで、頂点の形式と変換の有無が違う。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	XYZRHW と XYZ の入口は同じ関数の中で頂点を読み索引で並べ替えて render へ渡す骨格が並行するだけで、座標の意味と変換が違う。意図した写し
+fragment	crates/sake/src/win/ddraw/d3d/stateblock.rs#create_state_block crates/sake/src/win/ddraw/d3d/stateblock.rs#end_state_block	ブロックを覚えてトークンを書く片付けは同じ規則だが、片方は種類で選んだ今の状態を撮り、片方は録画の列を閉じる。撮り方が別なので共通にすると分岐が増えて読めない。意図した写し

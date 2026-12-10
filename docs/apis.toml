@@ -2421,6 +2421,54 @@ verified = ["d3d7pv.golden: pv-tr, pv-op0, pv-all, pv-unk, pv-dnc, pv-idx, pv-ov
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::BeginStateBlock"
+args = 1
+contract = "レンダーステートの録画を始める。録画の最中は 0x88760835 (実機測定) @test(sake::d3d7sb d3d7sb::the_d3d7sb_scenario_matches_windows)"
+unsupported = ["IDirect3DDevice7 のオブジェクトでないポインタ"]
+verified = ["d3d7sb.golden: sb-begin, sb-double"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::EndStateBlock"
+args = 2
+contract = "録画を終えてトークン (1 からの連番) を書く。録画の外なら 0x88760836 で出力先は触らない (実機測定) @test(sake::d3d7sb d3d7sb::the_d3d7sb_scenario_matches_windows)"
+unsupported = ["IDirect3DDevice7 のオブジェクトでないポインタ"]
+verified = ["d3d7sb.golden: sb-end0, sb-end, sb-token1, sb-token2"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::CreateStateBlock"
+args = 3
+contract = "今の状態を種類で選んで撮りトークンを書く — 1 (ALL) は全部、3 (VERTEX) は頂点の系、2 (PIXEL) はそれ以外。種類 4 以上は E_INVALIDARG、種類 0 は空 (実機測定) @test(sake::d3d7sb d3d7sb::the_d3d7sb_scenario_matches_windows)"
+unsupported = ["IDirect3DDevice7 のオブジェクトでないポインタ"]
+verified = ["d3d7sb.golden: sb-c1, sb-c2, sb-c3, sb-c0, sb-c4"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::ApplyStateBlock"
+args = 2
+contract = "ブロックの状態を装置に戻す — 録られたステートだけを戻し、他は触らない。消されたブロックは何もせず DD_OK。割り当てたことのないトークンは実機でクラッシュする (実機測定) @test(sake::d3d7sb d3d7sb::the_d3d7sb_scenario_matches_windows)"
+unsupported = ["IDirect3DDevice7 のオブジェクトでないポインタ", "割り当てたことのない状態ブロックのトークン", "トークン 0 の状態ブロック"]
+verified = ["d3d7sb.golden: sb-apply, sb-applied, sb-unrec, sb-delapp2"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::CaptureStateBlock"
+args = 2
+contract = "今の状態をブロックに撮り直す — 種類のあるブロックは種類で選び、begin/end のブロックはステートの集合を保つ (実機測定) @test(sake::d3d7sb d3d7sb::the_d3d7sb_scenario_matches_windows)"
+unsupported = ["IDirect3DDevice7 のオブジェクトでないポインタ", "割り当てたことのない状態ブロックのトークン", "トークン 0 の状態ブロック"]
+verified = ["d3d7sb.golden: sb-capture, sb-capall, sb-capallres, sb-capv, sb-capvres"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::DeleteStateBlock"
+args = 2
+contract = "ブロックを消す。消されたブロックをもう一度消すと 0x88760834 (実機測定) @test(sake::d3d7sb d3d7sb::the_d3d7sb_scenario_matches_windows)"
+unsupported = ["IDirect3DDevice7 のオブジェクトでないポインタ", "割り当てたことのない状態ブロックのトークン", "トークン 0 の状態ブロック"]
+verified = ["d3d7sb.golden: sb-del, sb-del2"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DVertexBuffer7::ProcessVerticesStrided"
 args = 8
 contract = "ユーザーのメモリの頂点 (D3DDRAWPRIMITIVESTRIDEDDATA — position・normal・diffuse・specular・texture[8] の {指し先, ストライド}) を第5引数の FVF にしたがって読み、ProcessVertices と同じ変換で行き先のバッファへ書く。位置は FVF に無関係に必ず読み、色の無い源の行き先の色は 0xffffffff。構造や位置の指し先の NULL は実機でクラッシュする (実機測定) @test(sake::d3d7pvs d3d7pvs::the_d3d7pvs_scenario_matches_windows)"

@@ -1,0 +1,228 @@
+//! IDirect3DDevice7 の状態ブロック — Begin/End の録画と Create/Apply/Capture/Delete。
+//!
+//! 実機 (RGB エミュレーション) の規則 (guest/d3d7sb.golden):
+//! - トークンは 1 からの連番で、begin/end と create が同じ番号を分け合う
+//! - 録画の間は SetRenderState が装置に効かずブロックにだけ録られる
+//! - apply は録られたステートだけを戻し、録っていないステートは触らない
+//! - create/capture は種類で選ぶ — 1 (ALL) は全部、3 (VERTEX) は頂点の系、2 (PIXEL) はそれ以外
+//! - 消したトークンの apply は何もせず DD_OK、もう一度消すと 0x88760834
+//! - 割り当てたことのないトークンの apply は実機でクラッシュする — ここでは契約違反として終わる
+
+use super::super::api::{DD_OK, write_out};
+use super::super::tables::STATE_DEFAULTS;
+use super::{E_INVALIDARG, device7, device7_mut};
+use crate::end::End;
+use crate::win::api::{At, unsupported};
+use crate::win::{Env, Reply, Windows};
+
+/// begin を重ねたときのエラー (実機: d3d7sb.golden の sb-double)。
+const D3DERR_INBEGINSTATEBLOCK: u32 = 0x8876_0835;
+/// begin していないのに end したときのエラー (実機: sb-end0)。
+const D3DERR_NOTINBEGINSTATEBLOCK: u32 = 0x8876_0836;
+/// 消したトークンをもう一度消したときのエラー (実機: sb-del2)。
+const D3DERR_INVALIDSTATEBLOCK: u32 = 0x8876_0834;
+
+/// 頂点の系のレンダーステート — create/capture の VERTEX (3) に入る。
+/// ambient (139) が VERTEX に入り PIXEL に入らないことは実機で確かめた (sb-capvres/sb-capres)。
+/// 他は DirectX 7 のドキュメントの頂点処理の系 (照明・材料) で、測定はまだ無い。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 頂点の系なら真
+/// - 変える: なし
+fn is_vertex_state(state: u32) -> bool {
+    matches!(state, 29 | 32 | 137 | 139 | 140 | 141 | 145 | 146 | 147 | 148)
+}
+
+/// 種類で選んだステートを装置から撮る — 1 (ALL) は全部、3 (VERTEX) は頂点の系、
+/// 2 (PIXEL) はそれ以外。0 はどれにも合わず空になる (種類 0 の create は実機も DD_OK)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: (ステート, 値) の列 — 有効なステートだけを種類で選んだもの
+/// - 変える: なし
+fn capture_states(states: &[u32; 256], kind: u32) -> Vec<(u32, u32)> {
+    let mut pairs = Vec::new();
+    for (index, valid) in STATE_DEFAULTS.iter().enumerate() {
+        if valid.is_none() {
+            continue;
+        }
+        let st = u32::try_from(index).unwrap_or(0);
+        let vertex = is_vertex_state(st);
+        let wanted = match kind {
+            1 => true,
+            3 => vertex,
+            2 => !vertex,
+            _ => false,
+        };
+        if wanted {
+            pairs.push((st, states.get(index).copied().unwrap_or(0)));
+        }
+    }
+    pairs
+}
+
+/// トークンを配列の番号に引く — 0 は実機でクラッシュするので契約違反とする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: トークン 0 なら `End`
+/// - 後: 配列の番号 (範囲の外れは呼び出し側が none として扱う)
+/// - 変える: なし
+fn block_index(api: &'static str, token: u32) -> Result<usize, End> {
+    if token == 0 {
+        return Err(unsupported(api, "トークン 0 の状態ブロック"));
+    }
+    Ok(usize::try_from(token.saturating_sub(1)).unwrap_or(usize::MAX))
+}
+
+/// IDirect3DDevice7::BeginStateBlock。レンダーステートの録画を始める。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
+/// - 後: 録画の外なら録画を始めて DD_OK。録画の最中なら 0x88760835
+/// - 変える: win
+/// - 失敗: 何も変えない
+pub(in crate::win::ddraw) fn begin_state_block(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::BeginStateBlock";
+    let dev = device7_mut(win, API, this)?;
+    if dev.recording.is_some() {
+        return Ok(Reply::Return(D3DERR_INBEGINSTATEBLOCK));
+    }
+    dev.recording = Some(Vec::new());
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice7::EndStateBlock。録画を終えてトークンを出す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
+/// - 後: 録画の最中ならトークン (1 からの連番) を書いて DD_OK。録画の外なら 0x88760836 で出力先は触らない
+///   (d3d7sb.golden の sb-end0-t)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 出力先の検査で止まる
+pub(in crate::win::ddraw) fn end_state_block(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::EndStateBlock";
+    let dev = device7_mut(win, API, this)?;
+    let Some(recorded) = dev.recording.take() else {
+        return Ok(Reply::Return(D3DERR_NOTINBEGINSTATEBLOCK));
+    };
+    dev.state_blocks.push(Some(super::super::StateBlock(0, recorded)));
+    let token = u32::try_from(dev.state_blocks.len()).unwrap_or(0);
+    write_out(win, env, API, out, &token.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice7::CreateStateBlock。今の状態を種類で選んで撮り、トークンを出す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
+/// - 後: 種類 0 から 3 なら今の状態を種類で選んで撮りトークンを書いて DD_OK。4 以上は E_INVALIDARG
+///   (d3d7sb.golden の sb-c4)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 出力先の検査で止まる
+pub(in crate::win::ddraw) fn create_state_block(win: &mut Windows, env: &mut Env<'_>, _: At, [this, kind, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::CreateStateBlock";
+    let dev = device7_mut(win, API, this)?;
+    if kind >= 4 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let captured = capture_states(&dev.states, kind);
+    dev.state_blocks.push(Some(super::super::StateBlock(kind, captured)));
+    let token = u32::try_from(dev.state_blocks.len()).unwrap_or(0);
+    write_out(win, env, API, out, &token.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice7::ApplyStateBlock。ブロックの状態を装置に戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`。トークン 0 や割り当てたことのない
+///   トークンは実機でクラッシュするので `End`
+/// - 後: 生きているブロックなら録られたステートを装置に書いて DD_OK。消されたブロックは何もせず DD_OK
+///   (d3d7sb.golden の sb-delapp2)
+/// - 変える: win
+/// - 失敗: 何も変えない
+pub(in crate::win::ddraw) fn apply_state_block(win: &mut Windows, _: &mut Env<'_>, _: At, [this, token]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::ApplyStateBlock";
+    let index = block_index(API, token)?;
+    // 先に確かめて写すものを撮ってから書く — 失敗は書き込みより前に閉じる
+    let pairs = match device7(win, API, this)?.state_blocks.get(index) {
+        None => return Err(unsupported(API, "割り当てたことのない状態ブロックのトークン")),
+        Some(None) => return Ok(Reply::Return(DD_OK)),
+        Some(Some(super::super::StateBlock(_, pairs))) => pairs.clone(),
+    };
+    let dev = device7_mut(win, API, this)?;
+    for (st, value) in pairs.iter().copied() {
+        let at = usize::try_from(st).unwrap_or(usize::MAX);
+        if let Some(slot) = dev.states.get_mut(at) {
+            *slot = value;
+        }
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice7::CaptureStateBlock。今の状態をブロックに撮り直す。
+///
+/// 種類のあるブロック (create で作った) は種類で選んで撮り直す。begin/end のブロックは
+/// 録られているステートの集合を保って今の値に更新する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`。トークン 0 や割り当てたことのない
+///   トークンは `End`
+/// - 後: 生きているブロックなら撮り直して DD_OK。消されたブロックは何もせず DD_OK
+/// - 変える: win
+/// - 失敗: 何も変えない
+pub(in crate::win::ddraw) fn capture_state_block(win: &mut Windows, _: &mut Env<'_>, _: At, [this, token]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::CaptureStateBlock";
+    let index = block_index(API, token)?;
+    let dev = device7_mut(win, API, this)?;
+    let states = dev.states;
+    match dev.state_blocks.get_mut(index) {
+        None => Err(unsupported(API, "割り当てたことのない状態ブロックのトークン")),
+        Some(None) => Ok(Reply::Return(DD_OK)),
+        Some(Some(super::super::StateBlock(kind, pairs))) => {
+            if *kind == 0 {
+                // begin/end のブロック — ステートの集合を保って今の値に
+                for (st, value) in pairs.iter_mut() {
+                    let at = usize::try_from(*st).unwrap_or(usize::MAX);
+                    *value = states.get(at).copied().unwrap_or(0);
+                }
+            } else {
+                *pairs = capture_states(&states, *kind);
+            }
+            Ok(Reply::Return(DD_OK))
+        }
+    }
+}
+
+/// IDirect3DDevice7::DeleteStateBlock。ブロックを消す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`。トークン 0 や割り当てたことのない
+///   トークンは `End`
+/// - 後: 生きているブロックなら消して DD_OK。消されたブロックをもう一度消すと 0x88760834
+///   (d3d7sb.golden の sb-del2)
+/// - 変える: win
+/// - 失敗: 何も変えない
+pub(in crate::win::ddraw) fn delete_state_block(win: &mut Windows, _: &mut Env<'_>, _: At, [this, token]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DeleteStateBlock";
+    let index = block_index(API, token)?;
+    let dev = device7_mut(win, API, this)?;
+    match dev.state_blocks.get_mut(index) {
+        None => Err(unsupported(API, "割り当てたことのない状態ブロックのトークン")),
+        Some(None) => Ok(Reply::Return(D3DERR_INVALIDSTATEBLOCK)),
+        Some(slot) => {
+            *slot = None;
+            Ok(Reply::Return(DD_OK))
+        }
+    }
+}

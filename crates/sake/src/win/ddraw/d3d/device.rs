@@ -50,7 +50,7 @@ pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>,
     }
     let viewport = initial_viewport(win, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new() }));
+    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new() }));
     let addr = new_object(win, env, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(win, API, device)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
@@ -76,7 +76,17 @@ pub(in crate::win::ddraw) fn set_render_state(win: &mut Windows, _: &mut Env<'_>
         device7(win, API, this)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let slot = device7_mut(win, API, this)?.states.get_mut(index).ok_or(state("レンダーステートの番号"))?;
+    let dev = device7_mut(win, API, this)?;
+    if let Some(recording) = dev.recording.as_mut() {
+        // 実機: 録画の間は装置に効かずブロックにだけ録られる (d3d7sb.golden の sb-mid — 録画の最中も 0)
+        if let Some((_, slot)) = recording.iter_mut().find(|(at, _)| *at == st) {
+            *slot = value;
+        } else {
+            recording.push((st, value));
+        }
+        return Ok(Reply::Return(DD_OK));
+    }
+    let slot = dev.states.get_mut(index).ok_or(state("レンダーステートの番号"))?;
     *slot = value;
     Ok(Reply::Return(DD_OK))
 }

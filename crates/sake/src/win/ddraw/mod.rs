@@ -57,6 +57,10 @@ pub(crate) enum Kind {
     VertexBuffer7(VertexBuffer7),
 }
 
+/// 状態ブロックの中身 — (種類, (ステート, 値) の列)。種類 0 は begin/end の録画。
+#[derive(Debug)]
+pub(crate) struct StateBlock(pub(crate) u32, pub(crate) Vec<(u32, u32)>);
+
 /// IDirect3DDevice7 の状態。
 #[derive(Debug)]
 pub(crate) struct Device7 {
@@ -86,6 +90,12 @@ pub(crate) struct Device7 {
     /// SetLight で据えた光 (番号, 26 個のビット, 灯いているか)。D3DLIGHT7 は type・
     /// diffuse・specular・ambient・position・direction・range から phi まで。
     pub(crate) lights: Vec<(u32, [u32; 26], bool)>,
+    /// BeginStateBlock から EndStateBlock の間に録っている (ステート, 値) の列。
+    /// 録画の間は SetRenderState が装置でなくここに書く (実機: d3d7sb.golden の sb-mid)。
+    pub(crate) recording: Option<Vec<(u32, u32)>>,
+    /// 状態ブロック (トークンは番号 + 1)。消されたものは `None` — apply すると
+    /// 何もせず DD_OK、もう一度消すと 0x88760834 (d3d7sb.golden)。
+    pub(crate) state_blocks: Vec<Option<StateBlock>>,
 }
 
 /// IDirect3DVertexBuffer7 の状態。頂点の並びはゲストのメモリにあり、Lock はその番地を返す。
