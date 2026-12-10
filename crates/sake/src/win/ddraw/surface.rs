@@ -33,7 +33,7 @@ pub(super) fn screen() -> Result<Plane, End> {
 /// # 契約
 /// - 前: なし
 /// - 後: 面の大きさ・行の幅・形式・caps と、画素の番地 `pointer` を持つ DDSURFACEDESC2 のバイト列 (フラグは CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)
-fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
+pub(super) fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
     let plane = surface.plane;
     let (flags, bits, masks) = match plane.format() {
         Format::Rgb32 => (DDPF_RGB, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]),
@@ -459,7 +459,7 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
 /// - 変える: env
 /// - 失敗: 変えうる env — 帯を読むために借りるか、書く途中で止まる
 /// - 順序: 両方の帯を読んでから写し、最後に書き戻す
-fn copy(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, source: u32, transfer: Transfer) -> Result<u32, End> {
+pub(super) fn copy(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, source: u32, transfer: Transfer) -> Result<u32, End> {
     // 実機: クリッパを付けた面への転送は矩形の中だけを写す。リストを決めていなければ DDERR_NOCLIPLIST (ddclip.golden の empty)。
     let clip = match surface(win, api, this)?.clipper {
         None => None,

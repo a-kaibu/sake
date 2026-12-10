@@ -23,7 +23,7 @@ pub static APIS: [Api; 1] = [
 
 pub(super) const DD_OK: u32 = 0;
 pub(super) const E_NOTIMPL: u32 = 0x8000_4001;
-const E_INVALIDARG: u32 = 0x8007_0057;
+pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
 pub(super) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
 pub(super) const DDERR_SURFACEBUSY: u32 = 0x8876_01AE;
@@ -651,7 +651,7 @@ pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
 /// CreateSurface の DDSURFACEDESC2 が求める面。
 enum Wanted {
     Primary,
-    Offscreen { plane: Plane, video: bool, d3d: bool },
+    Offscreen { plane: Plane, video: bool, d3d: bool, texture: bool },
     /// Flip の連鎖 (先頭と `backs` 個の裏の面)。主面の連鎖は大きさを持たない。
     Chain { plane: Option<Plane>, backs: u32, primary: bool, video: bool },
     /// 面の種類の無い連鎖 (実機: DDERR_INVALIDCAPS)。
@@ -751,8 +751,15 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         super::DDSCAPS_OFFSCREENPLAIN => true,
         both if both == super::DDSCAPS_OFFSCREENPLAIN | super::DDSCAPS_SYSTEMMEMORY => false,
         both if both == super::DDSCAPS_TEXTURE | super::DDSCAPS_SYSTEMMEMORY => false,
+        super::DDSCAPS_TEXTURE => true,
         _other => return Err(unsupported(API, "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_TEXTURE と DDSCAPS_3DDEVICE 以外の面の性質")),
     };
+    let texture = caps & super::DDSCAPS_TEXTURE != 0;
+    // 実機: 明示しないメモリ (ビデオメモリ側) のテクスチャは幅と高さが 2 のべき乗でなければ作れない。
+    // SYSTEMMEMORY のテクスチャはこの制限が無い (d3d7load の切り分け)。
+    if texture && video && (desc.width == 0 || desc.height == 0 || desc.width & desc.width.wrapping_sub(1) != 0 || desc.height & desc.height.wrapping_sub(1) != 0) {
+        return Ok(Wanted::InvalidParams);
+    }
     let format = if flags & DDSD_PIXELFORMAT == 0 {
         // 形式を指定しない面は表示の形式 (実機: 32 ビットの RGB)。
         Format::Rgb32
@@ -767,7 +774,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         }
     };
     let plane = Plane::surface(desc.width, desc.height, format).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
-    Ok(Wanted::Offscreen { plane, video, d3d })
+    Ok(Wanted::Offscreen { plane, video, d3d, texture })
 }
 
 /// # 契約
@@ -817,16 +824,16 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
                     let plane = screen()?;
-                    Surface { device: this, role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: false, zbuf: None }
+                    Surface { device: this, role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: false, zbuf: None }
                 }
-                Wanted::Offscreen { plane, video, d3d } => {
+                Wanted::Offscreen { plane, video, d3d, texture } => {
                     // 実機: 協調レベルを決める前のオフスクリーン面も DDERR_NOCOOPERATIVELEVELSET (d3d7dev.golden の surface-nocoop)。
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
-                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, zbuffer: false, zbuf: None }
+                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, texture, zbuffer: false, zbuf: None }
                 }
                 Wanted::Zbuffer { plane, video } => {
                     if level.is_none() {
@@ -834,7 +841,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
-                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: true, zbuf: None }
+                    Surface { device: this, role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: true, zbuf: None }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::InvalidParams => return Err(state("連鎖は先に捌いた")),
             };
@@ -886,7 +893,7 @@ fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec
         } else {
             Chain::Back { next: 0 }
         };
-        let surface = Surface { device: this, role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false, zbuffer: false, zbuf: None };
+        let surface = Surface { device: this, role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false, texture: false, zbuffer: false, zbuf: None };
         let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
         adopt(win, API, this)?;
         addrs.push(addr);
@@ -934,7 +941,7 @@ mod tests {
             }
             prop_assert!(matches!(wanted(&desc), Err(End::Unsupported(_))));
             let staged = SurfaceDesc { texture_stage: stage, ..offscreen(width, height) };
-            let Ok(Wanted::Offscreen { plane, video: false, d3d: false }) = wanted(&staged) else { return Err(TestCaseError::fail("面にならない")) };
+            let Ok(Wanted::Offscreen { plane, video: false, d3d: false, texture: false }) = wanted(&staged) else { return Err(TestCaseError::fail("面にならない")) };
             prop_assert_eq!((plane.width(), plane.height()), (width, height));
         }
     }

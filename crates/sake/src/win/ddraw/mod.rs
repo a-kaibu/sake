@@ -9,6 +9,7 @@ pub mod api;
 pub mod d3d;
 pub mod blit;
 mod desc;
+pub(crate) mod query;
 mod raster;
 mod tables;
 mod surface;
@@ -226,6 +227,8 @@ pub(crate) struct Surface {
     pub(crate) dc: Option<u32>,
     /// DDSCAPS_3DDEVICE を指定して作った面か。
     pub(crate) d3d: bool,
+    /// DDSCAPS_TEXTURE を指定して作った面か。
+    pub(crate) texture: bool,
     /// 深度の面として作られたか (DDSCAPS_ZBUFFER)。
     pub(crate) zbuffer: bool,
     /// 貼り付けられた深度の面 (AddAttachedSurface)。

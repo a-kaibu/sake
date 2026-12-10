@@ -170,6 +170,16 @@ Windows は Wine の Zingl アルゴリズムとは違う走査をするので�
 - 交わりの判定は二乗の比較 (d² < r²) と読める — 負の半径 -1 で前・奥が交わり扱いになる実機の癖を再現
 - 数 0・フラグ非零も DD_OK。中心は 12 バイト、半径は 4 バイトの配列
 
+### DirectDraw 7 — 照会 (2025-12-11 測定、ddcaps.golden)
+
+- GetCaps は DDCAPS の大きさが **0x13c・0x16c・0x17c** (DX3/5/7 時代の構造) のときだけ成功 — 他の大きさ・NULL・
+  大きさ欄の合わない構造は全て E_INVALIDARG。装置側と HEL 側で能力の値が違う (参照機の表を query.rs に写した)
+- GetDisplayMode は参照機の表示 2560×1440・32bpp。dwFlags=0x4100e。形式は DDPIXELFORMAT が構造の **0x48** 始まり
+  (size@0x48・flags 0x40@0x4c・bpp 32@0x54) — 0x4c 始まりと勘違いすると pf flags がずれる
+- EnumSurfaces は探索の旗 (ALL/MATCH/NOMATCH) だけでは E_INVALIDARG — CANBECREATED か DOESEXIST の組み合わせが要る。
+  呼び返し NULL も E_INVALIDARG。面は**作ったのと逆の順**で列挙する
+- GetFourCCCodes は DD_OK を返すだけで個数を変えない
+
 ### Direct3D 7 — 状態ブロック (2025-12-10 測定、d3d7sb.golden)
 
 - トークンは **1 からの連番**で、begin/end と create が同じ番号を分け合う

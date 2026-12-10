@@ -2345,6 +2345,18 @@ verified = ["d3d7light.golden: geten-pre, geten"]
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::Load"
+args = 6
+contract = "転送元のテクスチャの矩形を同じ大きさで転送先の点へ写す。どちらかがテクスチャでない、上の面の大きさが違う、転送元の矩形が空か外、転送先が外なら DDERR_INVALIDPARAMS。point/rect が NULL なら原点と面全体。flags は立体テクスチャでない面では検査しない。"
+unsupported = [
+    "形式の違うテクスチャの間の Load",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "読めない引数",
+]
+verified = ["d3d7load.golden: (Load の各行)"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::MultiplyTransform"
 args = 3
 contract = "種類 1 から 6 なら行列を 引数×現在 の積で更新 — 積は逐次に単精度で丸め、単位行列との積は元のビットのまま。それ以外の種類は E_INVALIDARG @test(sake::d3d7xform d3d7xform::the_d3d7xform_scenario_matches_windows)"
@@ -2830,6 +2842,53 @@ unsupported = [
     "連鎖の性質として知らない caps",
 ]
 verified = ["ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy", "ddflip.golden: chain1, chain2, chain.notype, chain.3donly, chain.primary.normal, chain.primary.exclusive, plain.create"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::EnumSurfaces"
+args = 5
+contract = "探索の旗 (DDENUMSURFACES_ALL など) と実在の旗 (DDENUMSURFACES_CANBECREATED か DDENUMSURFACES_DOESEXIST) の組み合わせで、面を作ったのと逆の順にひとつずつ呼び返しを呼ぶ。呼び返しが 0 を返すか面を使い切ると DD_OK。呼び返しが NULL か、組み合わせでない旗なら E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddcaps.golden: enum-all, enum-n, enum-caps, enum-null"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetCaps"
+args = 3
+contract = "DDCAPS の大きさが 0x13c・0x16c・0x17c のとき、参照機の能力の表 (装置側と HEL 側で別) を大きさに収まる欄まで書いて DD_OK。両方 NULL か大きさの合わない構造なら E_INVALIDARG。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddcaps.golden: caps-ok-size=0x0000013c, caps-ok-size=0x0000016c, caps-ok-size=0x0000017c, caps-null, caps-nosize, caps7, caps7-hel"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetDisplayMode"
+args = 2
+contract = "参照機の表示 (2560×1440・32 ビット RGB) を構造に書いて DD_OK。dwFlags は 0x4100e。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddcaps.golden: mode"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetFourCCCodes"
+args = 3
+contract = "実機どおり DD_OK を返すだけで個数を変えない。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddcaps.golden: fourcc, fourcc-n"]
 
 [[api]]
 module = "ddraw"

@@ -1,6 +1,8 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
-use super::super::api::{DD_OK, adopt, drop_ref, new_object, read_in, retain, surface, write_out};
+use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, adopt, drop_ref, new_object, read_in, read_rect, retain, surface, write_out};
+use super::super::blit::Transfer;
+use super::super::surface::copy as copy_surface;
 use super::super::tables::{GUID_HAL, GUID_RGB, GUID_TNL, STATE_DEFAULTS};
 use super::super::{Device7 as Device7State, Kind};
 use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, d3d7_device, device7, device7_mut, mat_mul};
@@ -411,6 +413,69 @@ pub(in crate::win::ddraw) fn pre_load(win: &mut Windows, _: &mut Env<'_>, _: At,
     const API: &str = "IDirect3DDevice7::PreLoad";
     let _ = device7(win, API, this)?;
     Ok(Reply::Return(DD_OK))
+}
+
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、面でないポインタ、形式の違う面、読めない引数なら `End`
+/// - 後: どちらかがテクスチャでない、上の面の大きさが違う、転送元の矩形が空か外、転送先が外なら
+///   DDERR_INVALIDPARAMS。そうでなければ転送元の矩形を同じ大きさで転送先の点へ写す。point/rect が NULL なら
+///   原点と面全体。flags は立体テクスチャでない面では検査しない (実機: d3d7load.golden)
+///   @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 面の帯を読むために借りるか、書く途中で止まる
+pub(in crate::win::ddraw) fn load(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dst, point, src, rect, _flags]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::Load";
+    let _ = device7(win, API, this)?;
+    let (dst_plane, dst_texture) = {
+        let surface = surface(win, API, dst)?;
+        (surface.plane, surface.texture)
+    };
+    let (src_plane, src_texture) = {
+        let surface = surface(win, API, src)?;
+        (surface.plane, surface.texture)
+    };
+    if !dst_texture || !src_texture || dst_plane.width() != src_plane.width() || dst_plane.height() != src_plane.height() {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
+    }
+    if dst_plane.format() != src_plane.format() {
+        return Err(unsupported(API, "形式の違うテクスチャの間の Load"));
+    }
+    let from = match read_rect(win, env, API, rect)? {
+        Some(rect) => rect,
+        None => src_plane.bounds(),
+    };
+    if !src_plane.contains(from) {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
+    }
+    let (x, y) = if point == 0 {
+        (0, 0)
+    } else {
+        let bytes = read_in(win, env, API, point, 8)?;
+        let mut words = [0u32; 2];
+        for (word, part) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
+            *word = u32::from_le_bytes(*part);
+        }
+        (i32::from_le_bytes(words[0].to_le_bytes()), i32::from_le_bytes(words[1].to_le_bytes()))
+    };
+    let width = match i32::try_from(from.width().unwrap_or(0)) {
+        Ok(width) => width,
+        Err(_) => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
+    };
+    let height = match i32::try_from(from.height().unwrap_or(0)) {
+        Ok(height) => height,
+        Err(_) => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
+    };
+    let (Some(right), Some(bottom)) = (x.checked_add(width), y.checked_add(height)) else {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
+    };
+    let to = super::super::blit::Rect { left: x, top: y, right, bottom };
+    if !dst_plane.contains(to) {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
+    }
+    let result = copy_surface(win, env, API, dst, src, Transfer { from, to, key: None })?;
+    Ok(Reply::Return(result))
 }
 
 /// # 契約

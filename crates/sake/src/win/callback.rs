@@ -33,7 +33,7 @@ pub enum Arg {
 }
 
 /// 手続きが戻った後の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Then {
     /// 手続きの結果を関数の結果にする。
     Result,
@@ -60,6 +60,15 @@ pub enum Then {
         ctx: u32,
         /// 次に呼ぶ装置の番号。
         next: usize,
+    },
+    /// IDirectDraw7::EnumSurfaces の続き。
+    DDrawEnumSurfaces {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        ctx: u32,
+        /// 残りの面のアドレス。
+        rest: Vec<u32>,
     },
     /// IDirect3DDevice7::EnumTextureFormats の続き。
     D3dEnumFormats {

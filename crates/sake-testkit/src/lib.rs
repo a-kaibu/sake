@@ -488,6 +488,21 @@ pub const DDLOCK_EXIT: u32 = 42;
 pub const DDKEY_EXIT: u32 = 42;
 /// DirectDraw のクリッパの矩形のリストのゲストの終了コード。
 pub const DDCLIP_EXIT: u32 = 42;
+
+/// DirectDraw 7 の照会のゲスト (`guest/ddcaps.c`)。
+pub const DDCAPS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddcaps.exe"));
+
+/// `ddcaps` の Windows での出力。
+pub const DDCAPS_GOLDEN: &[u8] = include_bytes!("../../../guest/ddcaps.golden");
+
+/// `ddcaps` の終了のコード。
+pub const DDCAPS_EXIT: u32 = 42;
+
+/// DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)。
+pub const DDENUM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddenum.exe"));
+
+/// `ddenum` の終了のコード。
+pub const DDENUM_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。
 pub const DDOVER_EXIT: u32 = 42;
 /// DirectDraw の拡大と縮小の写像のゲストの終了コード。

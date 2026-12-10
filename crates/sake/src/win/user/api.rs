@@ -604,6 +604,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Enumerate => super::enumerate::returned(win, thread, result),
         Then::D3dEnum { target, ctx, next } => crate::win::ddraw::d3d::returned(win, env, thread, target, ctx, next, result),
         Then::D3dEnumFormats { target, ctx, next } => crate::win::ddraw::d3d::returned_formats(win, env, thread, target, ctx, next, result),
+        Then::DDrawEnumSurfaces { target, ctx, rest } => crate::win::ddraw::query::enum_surfaces_returned(win, env, target, ctx, rest, result),
         Then::Fonts => crate::win::gdi::fontlist::returned(win, thread, result),
         Then::Retrieve(retrieve) => super::retrieve::returned(win, env, thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),

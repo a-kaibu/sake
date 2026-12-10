@@ -8,6 +8,7 @@
 #include "ddraw.h"
 
 #define DDSCAPS_3DDEVICE 0x2000u
+#define DDSCAPS_TEXTURE 0x1000u
 
 typedef void *HMODULE;
 IMPORT HMODULE WINAPI LoadLibraryA(const char *name);
@@ -122,6 +123,57 @@ static void zero_bytes(void *bytes, DWORD len) {
     for (i = 0; i < len; i++) ((BYTE *)bytes)[i] = 0;
 }
 
+static void tex_desc_caps(DDSURFACEDESC2 *d, DWORD width, DWORD height, DWORD caps) {
+    zero_bytes(d, sizeof *d);
+    d->size = sizeof *d;
+    d->flags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT;
+    d->width = width;
+    d->height = height;
+    d->format.size = sizeof d->format;
+    d->format.flags = DDPF_RGB;
+    d->format.bit_count = 16;
+    d->format.red_mask = 0xf800;
+    d->format.green_mask = 0x7e0;
+    d->format.blue_mask = 0x1f;
+    d->caps.caps = caps;
+}
+
+static void tex_desc(DDSURFACEDESC2 *d, DWORD width, DWORD height) {
+    tex_desc_caps(d, width, height, DDSCAPS_TEXTURE);
+}
+
+static void paint_src(SURFACE *tex) {
+    DDSURFACEDESC2 d;
+    zero_bytes(&d, sizeof d);
+    d.size = sizeof d;
+    if (tex->vtbl->lock(tex, NULL, &d, 0, NULL) != 0) return;
+    {
+        BYTE *r0 = (BYTE *)d.surface;
+        BYTE *r1 = r0 + (DWORD)d.pitch;
+        r0[0] = 0x00; r0[1] = 0xf8; r0[2] = 0xe0; r0[3] = 0x07;
+        r1[0] = 0x1f; r1[1] = 0x00; r1[2] = 0xff; r1[3] = 0xff;
+    }
+    tex->vtbl->unlock(tex, NULL);
+}
+
+static void dump_tex(SURFACE *tex, const char *tag) {
+    DDSURFACEDESC2 d;
+    int x, y;
+    zero_bytes(&d, sizeof d);
+    d.size = sizeof d;
+    if (tex->vtbl->lock(tex, NULL, &d, 0, NULL) != 0) return;
+    for (y = 0; y < (int)d.height && y < 3; y++) {
+        BYTE *row = (BYTE *)d.surface + (DWORD)y * (DWORD)d.pitch;
+        put(tag); put(" ");
+        for (x = 0; x < (int)d.width && x < 3; x++) {
+            WORD px = (WORD)(row[x * 2] | ((DWORD)row[x * 2 + 1] << 8));
+            if (px != 0) { put_hex((DWORD)x); put(":"); put_hex(px); put(" "); }
+        }
+        put("\r\n");
+    }
+    tex->vtbl->unlock(tex, NULL);
+}
+
 int WINAPI entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
@@ -130,6 +182,10 @@ int WINAPI entry(void) {
     SURFACE *rt;
     DEV *dev;
     VB *vb;
+    SURFACE *tsrc;
+    SURFACE *tdst;
+    SURFACE *tsys;
+    SURFACE *tbig;
     DDSURFACEDESC2 desc;
     VBDesc vbdesc;
     HRESULT hr;
@@ -190,6 +246,64 @@ int WINAPI entry(void) {
     line("info1s16", (DWORD)dev->vtbl->get_info(dev, 1, info, 16));
 
     /* Load — NULL の組み合わせ */
+
+    /* Load — 2x2 のテクスチャを全体コピー、部分コピー、行き先の点つきでコピー */
+    tex_desc(&desc, 2, 2);
+    tsrc = NULL;
+    line("tsrc", (DWORD)dd7->vtbl->create_surface(dd7, &desc, &tsrc, NULL));
+    tex_desc(&desc, 2, 2);
+    tdst = NULL;
+    line("tdst", (DWORD)dd7->vtbl->create_surface(dd7, &desc, &tdst, NULL));
+    paint_src(tsrc);
+    {
+        DWORD pt[2];
+        DWORD rc[4];
+        pt[0] = 0; pt[1] = 0;
+        rc[0] = 0; rc[1] = 0; rc[2] = 2; rc[3] = 2;
+        line("load-full", (DWORD)dev->vtbl->load(dev, tdst, pt, tsrc, rc, 0));
+    }
+    dump_tex(tdst, "ldfull");
+    {
+        DWORD pt[2];
+        DWORD rc[4];
+        pt[0] = 1; pt[1] = 1;
+        rc[0] = 0; rc[1] = 0; rc[2] = 1; rc[3] = 1;
+        line("load-part", (DWORD)dev->vtbl->load(dev, tdst, pt, tsrc, rc, 0));
+    }
+    dump_tex(tdst, "ldpart");
+    /* NULL の座標では全体を写す。大きさが違えば invalid、明示した矩形が外なら invalid */
+    line("load-nullcoords", (DWORD)dev->vtbl->load(dev, tdst, NULL, tsrc, NULL, 0));
+    dump_tex(tdst, "ldnull");
+    tex_desc(&desc, 4, 4);
+    tbig = NULL;
+    line("tbig", (DWORD)dd7->vtbl->create_surface(dd7, &desc, &tbig, NULL));
+    line("load-size-null", (DWORD)dev->vtbl->load(dev, tbig, NULL, tsrc, NULL, 0));
+    {
+        DWORD pt[2];
+        DWORD rc[4];
+        pt[0] = 1; pt[1] = 1;
+        rc[0] = 0; rc[1] = 0; rc[2] = 2; rc[3] = 2;
+        line("load-big-fit", (DWORD)dev->vtbl->load(dev, tbig, pt, tsrc, rc, 0));
+    }
+    {
+        DWORD pt[2];
+        DWORD rc[4];
+        pt[0] = 2; pt[1] = 0;
+        rc[0] = 0; rc[1] = 0; rc[2] = 1; rc[3] = 1;
+        line("load-out", (DWORD)dev->vtbl->load(dev, tdst, pt, tsrc, rc, 0));
+    }
+    {
+        DWORD pt[2];
+        DWORD rc[4];
+        pt[0] = 0; pt[1] = 0;
+        rc[0] = 0; rc[1] = 0; rc[2] = 0; rc[3] = 0;
+        line("load-empty", (DWORD)dev->vtbl->load(dev, tdst, pt, tsrc, rc, 0));
+    }
+    tex_desc_caps(&desc, 2, 2, DDSCAPS_TEXTURE | DDSCAPS_SYSTEMMEMORY);
+    tsys = NULL;
+    line("tsys", (DWORD)dd7->vtbl->create_surface(dd7, &desc, &tsys, NULL));
+    line("load-sysmem", (DWORD)dev->vtbl->load(dev, tsys, NULL, tsrc, NULL, 0));
+    line("load-flag1ok", (DWORD)dev->vtbl->load(dev, tdst, NULL, tsrc, NULL, 1));
 
     /* 頂点バッファの QueryInterface */
     zero_bytes(&vbdesc, sizeof vbdesc);
