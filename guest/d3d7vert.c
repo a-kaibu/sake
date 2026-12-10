@@ -56,7 +56,7 @@ struct DEVV {
     void *end_state_block;
     void *pre_load;
     HRESULT(WINAPI *draw_primitive)(DEV *self, DWORD primtype, DWORD fvf, void *verts, DWORD count, DWORD flags);
-    void *draw_indexed_primitive;
+    HRESULT(WINAPI *draw_indexed_primitive)(DEV *self, DWORD primtype, DWORD fvf, void *verts, DWORD count, void *indices, DWORD icount, DWORD flags);
     void *set_clip_status;
     void *get_clip_status;
     void *draw_primitive_strided;
@@ -280,6 +280,28 @@ int WINAPI entry(void) {
         hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_SPECULAR, (void *)xyzds, 3, 0);
         dev->vtbl->end_scene(dev);
         put("draw-xyzds=");
+        put_hex((DWORD)hr);
+        put("-px");
+        put_hex(peek(rt, 1, 1));
+        put("\r\n");
+    }
+    /* 索引のある XYZ — 同じ小さい三角形を索引で指して描く */
+    {
+        static const DWORD xyzds[3][5] = {
+            {FM1, F10, F05, 0xff00ff00, 0},
+            {F10, F10, F05, 0xff00ff00, 0},
+            {FM1, FM1, F05, 0xff00ff00, 0},
+        };
+        unsigned short idx[3];
+        D3DRECT all = {0, 0, 8, 8};
+        idx[0] = 0;
+        idx[1] = 1;
+        idx[2] = 2;
+        dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
+        dev->vtbl->begin_scene(dev);
+        hr = dev->vtbl->draw_indexed_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_SPECULAR, (void *)xyzds, 3, idx, 3, 0);
+        dev->vtbl->end_scene(dev);
+        put("draw-idxxyz=");
         put_hex((DWORD)hr);
         put("-px");
         put_hex(peek(rt, 1, 1));

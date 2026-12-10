@@ -933,6 +933,20 @@ fn draw_primitive_xyz(win: &mut Windows, env: &mut Env<'_>, this: u32, args: Dra
     let stride = fvf_stride(fvf);
     let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(win, env, API, vertices, bytes_len)?;
+    let verts = xyz_vertices(win, API, this, &bytes, fvf, lighting)?;
+    render(win, env, API, this, primtype, &verts)
+}
+
+/// XYZ 系の頂点を読んで変換し、画面の固定小数点の頂点にする — DrawPrimitive と
+/// DrawIndexedPrimitive で共有。
+///
+/// # 契約
+/// - 前: bytes は頂点のストライド幅の列。this は IDirect3DDevice7 のオブジェクト
+/// - 拒む: 失敗しない
+/// - 後: 変換の済んだ頂点の列 — w が 0 か有限でない頂点は落ちる
+/// - 変える: なし
+fn xyz_vertices(win: &Windows, api: &'static str, this: u32, bytes: &[u8], fvf: u32, lighting: bool) -> Result<Vec<raster::Vertex>, End> {
+    let stride = fvf_stride(fvf);
     // 頂点を読む — x・y・z、法線は読み飛ばし、diffuse・specular・uv の順
     let mut raw_verts = Vec::new();
     let has_diffuse = fvf & 0x40 != 0;
@@ -947,7 +961,7 @@ fn draw_primitive_xyz(win: &mut Windows, env: &mut Env<'_>, this: u32, args: Dra
         raw_verts.push(XyzVertex { x: bits(0), y: bits(1), z: bits(2), color, tu: if tex_pairs > 0 { bits(uv_at) } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1)) } else { 0 } });
     }
     // 変換 — world (1) × view (2) × projection (3) の合成行列を掛ける
-    let dev = device7(win, API, this)?;
+    let dev = device7(win, api, this)?;
     let world = dev.transforms.get(1).copied().unwrap_or([0u32; 16]);
     let view = dev.transforms.get(2).copied().unwrap_or([0u32; 16]);
     let proj = dev.transforms.get(3).copied().unwrap_or([0u32; 16]);
@@ -986,7 +1000,7 @@ fn draw_primitive_xyz(win: &mut Windows, env: &mut Env<'_>, this: u32, args: Dra
         };
         verts.push(raster::Vertex { x: fx, y: fy, color, tu: raster::fixed(rv.tu).unwrap_or(0), tv: fixed_or_zero(rv.tv) });
     }
-    render(win, env, API, this, primtype, &verts)
+    Ok(verts)
 }
 
 /// 小さい正の整数を正確に浮動小数点へ — u16 に収まらなければ 0。
@@ -1034,22 +1048,27 @@ pub(super) fn draw_indexed_primitive(win: &mut Windows, env: &mut Env<'_>, _: At
         device7(win, API, this)?;
         return Ok(Reply::Return(E_FAIL));
     }
-    if fvf != D3DFVF_TLVERTEX {
-        return Err(unsupported(API, "D3DFVF_TLVERTEX でない FVF"));
+    let xyz = fvf != D3DFVF_TLVERTEX;
+    if xyz && fvf & 0x0e != 0x02 {
+        return Err(unsupported(API, "D3DFVF_XYZ でない位置の形"));
     }
     if flags != 0 {
         return Err(unsupported(API, "0 でないフラグ"));
     }
-    let _ = device7(win, API, this)?;
+    let lighting = device7(win, API, this)?.states.get(137).copied().unwrap_or(1) != 0;
+    if xyz && lighting && fvf & 0x10 != 0 {
+        return Err(unsupported(API, "法線のある頂点のライティング"));
+    }
     if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
         // 実機: 未知の種類 99 は何もせず DD_OK (d3d7idx.golden の badtype)。
         return Ok(Reply::Return(DD_OK));
     }
-    let bytes_len = count.checked_mul(32).ok_or(state("頂点の大きさ"))?;
+    let stride = if xyz { fvf_stride(fvf) } else { 32 };
+    let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(win, env, API, vertices, bytes_len)?;
     let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
     let idx_bytes = read_in(win, env, API, indices, idx_len)?;
-    let verts = parse_vertices(&bytes, count)?;
+    let verts = if xyz { xyz_vertices(win, API, this, &bytes, fvf, lighting)? } else { parse_vertices(&bytes, count)? };
     let remapped = remap_by_indices(API, &idx_bytes, index_count, &verts)?;
     render(win, env, API, this, primtype, &remapped)
 }

@@ -2159,17 +2159,18 @@ verified = ["d3d7vp.golden: setvp, setvp-null, setvp-outside, setvp-zero, setvp-
 module = "ddraw"
 name = "IDirect3DDevice7::DrawIndexedPrimitive"
 args = 8
-contract = "索引の示す頂点で描く — 並べ替えた頂点の列の DrawPrimitive と同じ。索引の数が 3 の倍数でなければ描ける分だけ。未知の種類は何もせず DD_OK (d3d7idx.golden) @test(sake::d3d7idx d3d7idx::the_d3d7idx_scenario_matches_windows)"
+contract = "索引の示す頂点で描く — 並べ替えた頂点の列の DrawPrimitive と同じ。索引の数が 3 の倍数でなければ描ける分だけ。未知の種類は何もせず DD_OK (d3d7idx.golden)。XYZ 系の頂点は DrawPrimitive と同じ変換のパイプラインを通る (d3d7vert.golden の draw-idxxyz) @test(sake::d3d7idx d3d7idx::the_d3d7idx_scenario_matches_windows) @test(sake::d3d7vert d3d7vert::the_d3d7vert_scenario_matches_windows)"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "D3DFVF_TLVERTEX でない FVF",
+    "D3DFVF_XYZ でない位置の形",
+    "法線のある頂点のライティング",
     "0 でないフラグ",
     "読めない頂点",
     "主面の画素への直のアクセス",
     "頂点の数を超える索引",
 ]
-verified = ["d3d7idx.golden: list012, list210, count0, count4, strip, two, badtype"]
+verified = ["d3d7idx.golden: list012, list210, count0, count4, strip, two, badtype", "d3d7vert.golden: draw-idxxyz"]
 
 [[api]]
 module = "ddraw"
