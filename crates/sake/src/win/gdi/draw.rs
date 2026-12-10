@@ -875,6 +875,9 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args:
         return Ok(Reply::Return(0));
     }
     let target = target(win, API, dc)?;
+    if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
+        return Err(unsupported(API, "白黒と色の混ざった転送"));
+    }
     // 見出しを読む。
     let (src_width, src_height) = read_dib_header(win, env, API, info, usage)?;
     let image_height = src_height.unsigned_abs();

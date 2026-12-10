@@ -2166,7 +2166,7 @@ unsupported = [
     "D3DFVF_TLVERTEX でない FVF",
     "0 でないフラグ",
     "読めない頂点",
-    "主面の描画先",
+    "主面の画素への直のアクセス",
     "頂点の数を超える索引",
 ]
 verified = ["d3d7idx.golden: list012, list210, count0, count4, strip, two, badtype"]
@@ -2328,7 +2328,7 @@ unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: srcblend-default, destblend-default, blend99set, blend99draw", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default"]
+verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default"]
 
 [[api]]
 module = "ddraw"
