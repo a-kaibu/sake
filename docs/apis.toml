@@ -2340,14 +2340,6 @@ verified = ["d3d7vb.golden: drawivb, drawivb-px, drawivb-badtype, drawivb-zero, 
 
 [[api]]
 module = "ddraw"
-name = "IDirectDrawSurface7::SetColorKey+IDirect3DDevice7"
-args = 0
-contract = "COLORKEYENABLE (ステート 41) が立っていて面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない — high は見ない (実機測定)。既定は無効 @test(sake::d3d7ckey d3d7ckey::the_d3d7ckey_scenario_matches_windows)"
-unsupported = []
-verified = ["d3d7ckey.golden: rs41-default, nokey, keyoff, keyon, keyblue, keyrange, keylow"]
-
-[[api]]
-module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
 args = 1
 contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"
@@ -2374,15 +2366,15 @@ verified = ["d3d7draw.golden: clear-red, clear-r1, clear-mid, clear-part, clear-
 module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitive"
 args = 6
-contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。"
+contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛けて w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白 @test(sake::d3d7ckey d3d7ckey::the_d3d7ckey_scenario_matches_windows) @test(sake::d3d7vert d3d7vert::the_d3d7vert_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "D3DFVF_TLVERTEX でない FVF",
+    "D3DFVF_XYZ でない位置の形 (法線のある頂点のライティングを含む)",
     "0 でないフラグ",
     "読めない引数",
     "主面の画素への直のアクセス",
 ]
-verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod"]
+verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left"]
 
 [[api]]
 module = "ddraw"
@@ -2956,7 +2948,7 @@ args = 3
 contract = "転送元の色のキーを決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
 unsupported = [
     "DDCKEY_SRCBLT 以外の色のキー",
-    "範囲の色のキーか、色に使わないビットのある色のキー",
+    "色に使わないビットのある色のキー",
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
