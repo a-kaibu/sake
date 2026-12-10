@@ -137,7 +137,7 @@ fn surface_bounds(win: &Windows, api: &'static str, current: &DcState) -> Result
 /// - 拒む: DC が装置のビットマップを選んでいなければ `None`
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
 fn device_point(win: &Windows, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
-    let dc = win.gdi.dc(Hgdi(handle))?;
+    let dc = win.gdi.dc_ref(Hgdi(handle))?;
     let bitmap = dc.bitmap()?;
     let Some(Bitmap::Device(device)) = win.gdi.bitmap(bitmap) else { return None };
     let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));

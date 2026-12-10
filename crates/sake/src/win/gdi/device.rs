@@ -132,7 +132,7 @@ fn create_bitmap(win: &mut Windows, env: &mut Env<'_>, _: At, [width, height, pl
 fn create_compatible_bitmap(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, cx, cy]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "CreateCompatibleBitmap";
     let default = win.gdi.default_bitmap();
-    let format = match win.gdi.dc(Hgdi(dc)).map(|dc| dc.surface) {
+    let format = match win.gdi.dc_ref(Hgdi(dc)).map(|dc| dc.surface) {
         Some(Surface::Screen | Surface::Window(_)) => Format::Screen,
         Some(Surface::Bitmap(bitmap)) if bitmap == default => Format::Mono,
         Some(Surface::Bitmap(_)) => return Err(unsupported(API, "既定でないビットマップを選んだメモリ DC と互換のビットマップ")),
@@ -210,7 +210,7 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
     if dc == 0 || bitmap == 0 {
         return Ok(Reply::Return(0));
     }
-    if win.gdi.dc(Hgdi(dc)).is_none() {
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return Err(unsupported(API, "DC でないハンドル"));
     }
     if bits != 0 {
@@ -361,7 +361,7 @@ fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
     if bitmap == 0 {
         return Ok(Reply::Return(0));
     }
-    if dc != 0 && win.gdi.dc(Hgdi(dc)).is_none() {
+    if dc != 0 && win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return Err(unsupported(API, "DC でないハンドル"));
     }
     let Some(super::Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
@@ -380,7 +380,7 @@ fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetDeviceGammaRamp";
-    if win.gdi.dc(Hgdi(dc)).is_none() {
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return Err(unsupported(API, "DC でないハンドル"));
     }
     let bytes: Vec<u8> = (0..RAMP_STEPS).flat_map(|step| u16::try_from((step % 256).saturating_mul(257)).unwrap_or(u16::MAX).to_le_bytes()).collect();

@@ -84,7 +84,7 @@ fn get_current_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, kind]: 
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
-    let state = super::api::dc_of(win, API, dc)?;
+    let state = super::api::dc_ref_of(win, API, dc)?;
     let handle = match kind {
         OBJ_PEN => state.pen.0,
         OBJ_BRUSH => state.brush.0,

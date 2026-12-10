@@ -495,7 +495,7 @@ impl Gdi {
     /// - 後: 画面の DC なら `true`、他の DC か DC でなければ `false` @test(the_screen_scenario_translated_matches_windows)
     #[must_use]
     pub fn is_screen(&self, handle: Hgdi) -> bool {
-        self.dc(handle).is_some_and(|dc| dc.surface == Surface::Screen)
+        self.dc_ref(handle).is_some_and(|dc| dc.surface == Surface::Screen)
     }
 
     /// ウィンドウの DC の描く先のウィンドウ。メモリ DC か DC でなければ `None`。
@@ -506,7 +506,7 @@ impl Gdi {
     /// - 後: ウィンドウの DC の描く先のウィンドウ @test(the_gui_scenario_matches_windows)
     #[must_use]
     pub fn window_of(&self, handle: Hgdi) -> Option<Hwnd> {
-        match self.dc(handle)?.surface {
+        match self.dc_ref(handle)?.surface {
             Surface::Window(hwnd) => Some(hwnd),
             Surface::Bitmap(_) | Surface::Screen => None,
         }
@@ -579,8 +579,20 @@ impl Gdi {
     /// - 後: DC の現在の状態の写し (SaveDC の積み場は写さない) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn dc(&self, handle: Hgdi) -> Option<DcState> {
+        self.dc_ref(handle).cloned()
+    }
+
+    /// DC の現在の状態。SaveDC の積み場は貸さない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: DC でなければ `None`
+    /// - 後: DC の現在の状態を貸す @test(the_gdi_scenario_matches_windows)
+    /// - 変える: なし
+    #[must_use]
+    pub fn dc_ref(&self, handle: Hgdi) -> Option<&DcState> {
         match self.objects.get(&handle) {
-            Some(Object::Dc(dc)) => Some(dc.state.clone()),
+            Some(Object::Dc(dc)) => Some(&dc.state),
             Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }

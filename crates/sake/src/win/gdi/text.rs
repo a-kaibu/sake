@@ -5,7 +5,7 @@
 //! 一律 16、0x80-0xFF の単バイト (半角カナなど) も 1 バイトずつ測った表。高さは空でなければ
 //! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
-use super::api::{dc_of, read_guest, write_guest};
+use super::api::{dc_ref_of, read_guest, write_guest};
 use super::Hgdi;
 use crate::end::End;
 use crate::win::api::{Api, At, api, unsupported};
@@ -131,7 +131,7 @@ fn charcode_width(code: u32) -> Option<u32> {
 /// - 拒む: なし
 /// - 後: メモリのフォントに対応づいていれば写し、なければ `None` @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 pub(super) fn memfont_of(win: &Windows, dc: u32) -> Option<(super::ttf::Ttf, super::font::Font)> {
-    let state = win.gdi.dc(Hgdi(dc))?;
+    let state = win.gdi.dc_ref(Hgdi(dc))?;
     let object = win.gdi.get(state.font)?;
     let super::Object::Font(logical, super::Life::Live) = object else {
         return None;
@@ -172,7 +172,7 @@ fn memfont_width(ttf: &super::ttf::Ttf, logical: &super::font::Font, byte: u8) -
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn default_font(win: &Windows, api: &'static str, dc: u32) -> Result<(), End> {
-    let state = dc_of(win, api, dc)?;
+    let state = dc_ref_of(win, api, dc)?;
     let stock = win.gdi.stock(SYSTEM_FONT).ok_or(crate::win::state("標準の SYSTEM_FONT"))?;
     if state.font != stock {
         return Err(unsupported(api, "既定でないフォント"));
@@ -226,7 +226,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         let len = usize::try_from(len).unwrap_or_default();
         let mut width = 0i64;
-        let extra = i64::from(dc_of(win, API, dc)?.attributes.extra);
+        let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
         if len > 0 {
             let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
             for at in 0..len {
@@ -271,7 +271,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
             chars = chars.wrapping_add(1);
         }
     }
-    let extra = dc_of(win, API, dc)?.attributes.extra;
+    let extra = dc_ref_of(win, API, dc)?.attributes.extra;
     if extra != 0 {
         width = width.wrapping_add(u32::from_le_bytes(extra.to_le_bytes()).wrapping_mul(chars));
     }

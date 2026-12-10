@@ -15,7 +15,7 @@
 
 use kome::ThreadId;
 
-use super::api::dc_of;
+use super::api::dc_ref_of;
 use crate::end::End;
 use crate::run::CodePage;
 use crate::win::api::{Api, At, api, read_bytes, unsupported};
@@ -190,7 +190,7 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 /// - 変える: env, win
 /// - 失敗: 変えうる win.gdi — 列挙を積んだ後で止まる
 fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, font, proc_addr, data, _flags]: [u32; 5]) -> Result<Reply, End> {
-    dc_of(win, API, dc)?;
+    dc_ref_of(win, API, dc)?;
     let Ok(bytes) = read_bytes::<LOGFONT_LEN>(win, env, at, font)? else {
         return Err(unsupported(API, "読めない LOGFONTA"));
     };

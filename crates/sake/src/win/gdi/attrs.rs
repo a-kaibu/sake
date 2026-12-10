@@ -3,7 +3,7 @@
 //!
 //! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は ERROR_INVALID_HANDLE で失敗の値を返す。
 
-use super::api::{dc_of, solid_brush};
+use super::api::{dc_ref_of, solid_brush};
 use super::{Attributes, Hgdi, Object};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, read_bytes, unsupported, write_guest};
@@ -107,7 +107,7 @@ fn set_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
     }
-    dc_of(win, api, dc)?;
+    dc_ref_of(win, api, dc)?;
     let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let slot = value_of(&mut current.attributes, which);
     let previous = *slot;
@@ -137,7 +137,7 @@ fn get_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
     }
-    let current = dc_of(win, api, dc)?;
+    let current = dc_ref_of(win, api, dc)?;
     Ok(Reply::Return(*value_of_readonly(&current.attributes, which)))
 }
 
@@ -279,7 +279,7 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     }
-    let mut attributes = dc_of(win, api, dc)?.attributes;
+    let mut attributes = dc_ref_of(win, api, dc)?.attributes;
     let previous = *point_of(&mut attributes, which);
     if old != 0
         && let Err(reply) = write_guest(win, env, at, old, &point_bytes(previous))?
@@ -300,7 +300,7 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc, out]: [u32; 2], which: Point) -> Result<Reply, End> {
-    let mut attributes = dc_of(win, api, dc)?.attributes;
+    let mut attributes = dc_ref_of(win, api, dc)?.attributes;
     if out == 0 {
         return Err(unsupported(api, "NULL の出力先"));
     }
@@ -408,7 +408,7 @@ fn set_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, e
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0x8000_0000);
     }
-    dc_of(win, API, dc)?;
+    dc_ref_of(win, API, dc)?;
     let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let previous = current.attributes.extra;
     current.attributes.extra = i32::from_le_bytes(extra.to_le_bytes());
@@ -426,7 +426,7 @@ fn get_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: 
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0x8000_0000);
     }
-    let current = dc_of(win, API, dc)?;
+    let current = dc_ref_of(win, API, dc)?;
     Ok(Reply::Return(u32::from_le_bytes(current.attributes.extra.to_le_bytes())))
 }
 
@@ -441,7 +441,7 @@ fn set_arc_direction(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, dir]: [u
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
-    dc_of(win, API, dc)?;
+    dc_ref_of(win, API, dc)?;
     if dir != 1 && dir != 2 {
         return Ok(Reply::Return(0));
     }
@@ -462,7 +462,7 @@ fn get_arc_direction(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [u32; 1
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
-    let current = dc_of(win, API, dc)?;
+    let current = dc_ref_of(win, API, dc)?;
     Ok(Reply::Return(current.attributes.arc_direction))
 }
 

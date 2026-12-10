@@ -109,6 +109,15 @@ pub(super) fn dc_of(win: &Windows, api: &'static str, handle: u32) -> Result<DcS
 
 /// # 契約
 /// - 前: なし
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: そのハンドルの DC の現在の状態
+/// - 失敗: 何も変えない
+pub(super) fn dc_ref_of<'a>(win: &'a Windows, api: &'static str, handle: u32) -> Result<&'a DcState, End> {
+    win.gdi.dc_ref(Hgdi(handle)).ok_or(unsupported(api, "DC でないハンドル"))
+}
+
+/// # 契約
+/// - 前: なし
 /// - 拒む: メモリ DC と互換の DC か DC でないハンドルなら `End`。DC を作れなければ `Limit(Objects)`
 /// - 後: NULL (画面)、画面かウィンドウの DC と互換の、既定のビットマップと白いブラシを選んだ DC を作り、そのハンドルを返す
 /// - 変える: win.gdi
@@ -136,8 +145,7 @@ fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn delete_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
-    let state = dc_of(win, "DeleteDC", dc)?;
-    let bitmap = state.bitmap().ok_or(unsupported("DeleteDC", "ウィンドウの DC (ReleaseDC・EndPaint で返す)"))?;
+    let bitmap = dc_ref_of(win, "DeleteDC", dc)?.bitmap().ok_or(unsupported("DeleteDC", "ウィンドウの DC (ReleaseDC・EndPaint で返す)"))?;
     win.gdi.set_owner(bitmap, None);
     win.gdi.retire_dc(Hgdi(dc));
     Ok(Reply::Return(TRUE))

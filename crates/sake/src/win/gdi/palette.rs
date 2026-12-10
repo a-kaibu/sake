@@ -159,7 +159,7 @@ fn set_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, s
 /// - 失敗: 何も変えない
 fn realize_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "RealizePalette";
-    match win.gdi.dc(Hgdi(dc)).map(|dc| dc.surface) {
+    match win.gdi.dc_ref(Hgdi(dc)).map(|dc| dc.surface) {
         Some(Surface::Screen) => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(bitmap)) if bitmap == win.gdi.default_bitmap() => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(_)) => Err(unsupported(API, "既定でないビットマップを選んだメモリ DC")),
