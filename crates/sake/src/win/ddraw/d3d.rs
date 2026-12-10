@@ -14,9 +14,9 @@ mod vb;
 mod xyz;
 
 pub use enumerate::{returned, returned_formats};
-pub(super) use device::{begin_scene, create_device, end_scene, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, multiply_transform, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
+pub(super) use device::{begin_scene, create_device, get_info, end_scene, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, multiply_transform, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
 pub(super) use draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
-pub(super) use enumerate::{enum_devices, enum_texture_formats, enum_zbuffer_formats};
+pub(super) use enumerate::{enum_devices, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures};
 pub(super) use stateblock::{apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block};
 pub(super) use vb::{create_vertex_buffer, draw_indexed_primitive_vb, draw_primitive_vb, optimize, process_vertices, process_vertices_strided, vb_get_desc, vb_lock, vb_unlock};
 pub(super) use xyz::{compute_sphere_visibility, get_light, get_light_enable, get_material, light_enable, set_light, set_material};

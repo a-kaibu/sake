@@ -434,6 +434,32 @@ pub(in crate::win::ddraw) fn get_clip_status(win: &mut Windows, env: &mut Env<'_
     Ok(Reply::Return(DD_OK))
 }
 
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
+/// - 後: size 0 は 0x88760082。それ以外は出力を 0 で埋め、info 1 から 3 は 1 (S_FALSE)、
+///   他は E_FAIL (実機: d3d7load.golden — RGB エミュレーションでは texture manager の情報を持たない)
+///   @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn get_info(win: &mut Windows, env: &mut Env<'_>, _: At, [this, info, out, size]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetInfo";
+    const E_FAIL: u32 = 0x8000_4005;
+    const DDERR_INVALIDPARAMS_82: u32 = 0x8876_0082;
+    let _ = device7(win, API, this)?;
+    if size == 0 {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS_82));
+    }
+    let zeros = vec![0u8; usize::try_from(size).unwrap_or(0)];
+    write_out(win, env, API, out, &zeros)?;
+    if (1..=3).contains(&info) {
+        Ok(Reply::Return(1))
+    } else {
+        Ok(Reply::Return(E_FAIL))
+    }
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない入力なら `End`

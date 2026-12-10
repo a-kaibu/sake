@@ -135,3 +135,19 @@ pub(in crate::win::ddraw) fn enum_zbuffer_formats(win: &mut Windows, _: &mut Env
     let _ = at;
     Ok(Reply::Call(Callback { target, args, then: Then::Value(DD_OK) }))
 }
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
+/// - 後: 管理テクスチャを持たない実装なので何もせず DD_OK (実機: d3d7load.golden の evict)
+///   @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)
+/// - 変える: なし
+pub(in crate::win::ddraw) fn evict_managed_textures(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    const API_EVICT: &str = "IDirect3D7::EvictManagedTextures";
+    let object = win.ddraw.objects.get(&this).ok_or(unsupported(API_EVICT, "DirectDraw のオブジェクトでないポインタ"))?;
+    if !matches!(object.kind, Kind::D3d7 { .. }) {
+        return Err(unsupported(API_EVICT, "IDirect3D7 のオブジェクトでないポインタ"));
+    }
+    Ok(Reply::Return(DD_OK))
+}
+

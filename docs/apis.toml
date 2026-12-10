@@ -2314,6 +2314,17 @@ verified = ["d3d7light.golden: getlight"]
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::GetInfo"
+args = 4
+contract = "size 0 は 0x88760082。それ以外は出力を 0 で埋め、info 1 から 3 は 1 (S_FALSE)、他は E_FAIL。RGB エミュレーションでは texture manager の情報を持たない (実機: d3d7load.golden) @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "書けない出力先",
+]
+verified = ["d3d7load.golden: info1, info0, info2, info3, info99, info1s0, info1s4, info1s16"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::LightEnable"
 args = 3
 contract = "光の番号を灯すか消すかにして DD_OK @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
@@ -2374,6 +2385,17 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
 verified = ["d3d7vb.golden: vb-release1, vb-release-final, vb-release-last"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D7::EvictManagedTextures"
+args = 1
+contract = "管理テクスチャを持たない RGB エミュレーションでは何もせず DD_OK (実機: d3d7load.golden) @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3D7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7load.golden: evict, evict2"]
 
 [[api]]
 module = "ddraw"
@@ -2590,6 +2612,17 @@ contract = "IID_IDirect3DDevice7 なら同じオブジェクトの参照を増�
 unsupported = [
 ]
 verified = ["d3d7misc.golden: qidev, qidev-same, qiunk"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DVertexBuffer7::QueryInterface"
+args = 3
+contract = "IID_IDirect3DVertexBuffer7 なら同じオブジェクトの参照を増やして返し、装置や未知の IID は E_NOINTERFACE (実機: d3d7load.golden) @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+]
+verified = ["d3d7load.golden: vbqi-self, vbqi-same, vbqi-dev, vbqi-bogus"]
 
 [[api]]
 module = "ddraw"

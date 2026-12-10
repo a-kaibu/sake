@@ -104,6 +104,7 @@ const IID_IDIRECTDRAW7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F
 const IID_IDIRECTDRAW: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 const IID_IDIRECT3D7: [u8; 16] = guid(0xF504_9E77, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 const IID_IDIRECT3DDEVICE7: [u8; 16] = guid(0xF504_9E79, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
+const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF504_9E7D, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 ///
@@ -479,6 +480,18 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
         const E_NOINTERFACE: u32 = 0x8000_4002;
         let wanted = read_in(win, env, API, iid, 16)?;
         if wanted != IID_IDIRECT3DDEVICE7 {
+            return Ok(Reply::Return(E_NOINTERFACE));
+        }
+        retain(win, API, this)?;
+        write_out(win, env, API, out, &this.to_le_bytes())?;
+        return Ok(Reply::Return(DD_OK));
+    }
+    // 実機: 頂点バッファに IID_IDirect3DVertexBuffer7 を問い合わせると同じオブジェクトを返し、
+    // 装置や未知の IID は E_NOINTERFACE (d3d7load.golden の vbqi-self/dev/bogus)
+    if matches!(win.ddraw.objects.get(&this).map(|object| &object.kind), Some(Kind::VertexBuffer7(_))) {
+        const E_NOINTERFACE: u32 = 0x8000_4002;
+        let wanted = read_in(win, env, API, iid, 16)?;
+        if wanted != IID_IDIRECT3DVERTEXBUFFER7 {
             return Ok(Reply::Return(E_NOINTERFACE));
         }
         retain(win, API, this)?;
