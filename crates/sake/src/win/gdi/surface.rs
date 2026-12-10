@@ -465,9 +465,9 @@ impl Region {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 全ての矩形を dx・dy だけずらした領域
+    /// - 後: 全ての矩形を dx・dy だけずらした領域 @test(regions_hold_exactly_their_points)
     /// - 変える: なし
-    /// - 失敗: 何も変えない
+    /// - 失敗: 何も変えない @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn offset(&self, dx: i64, dy: i64) -> Region {
         Region(self.0.iter().map(|area| Area {

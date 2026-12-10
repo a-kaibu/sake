@@ -177,6 +177,7 @@ mod gdi {
                     prop_assert_eq!(region.intersect(cut).contains(x, y), inside && cut.contains(x, y));
                     prop_assert_eq!(region.intersect_region(&other).contains(x, y), inside && cut.contains(x, y));
                     prop_assert_eq!(cut.shift(dx, dy).contains(x.wrapping_add(dx), y.wrapping_add(dy)), cut.contains(x, y));
+                    prop_assert_eq!(region.offset(dx, dy).contains(x + dx, y + dy), inside);
                     let first = areas.first().copied().unwrap_or(cut);
                     prop_assert_eq!(pieces.iter().filter(|piece| piece.contains(x, y)).count(), usize::from(cut.contains(x, y) && !first.contains(x, y)));
                     if inside {
