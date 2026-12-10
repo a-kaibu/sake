@@ -172,6 +172,21 @@ impl Plane {
         Plane::with_pitch(width, height, pitch, format)
     }
 
+    /// ビデオメモリ側の DirectDraw の面。行の幅は一行の画素のバイト数を 128 の倍数に切り上げた数
+    /// (実機: 2 画素・8 画素の 32 ビットは 128、40 画素は 256 — ddver.golden の pitch0-3。
+    /// SYSTEMMEMORY の面は 8 の倍数 — ddlock.golden)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None`
+    /// - 後: 行の幅が一行のバイト数を 128 の倍数に切り上げた数の面 @test(sake::ddver ddver::the_ddver_scenario_matches_windows)
+    #[must_use]
+    pub fn video(width: u32, height: u32, format: Format) -> Option<Plane> {
+        let row = width.checked_mul(format.bytes())?;
+        let pitch = row.checked_add(127)? & !127;
+        Plane::with_pitch(width, height, pitch, format)
+    }
+
     /// 行の間に隙間の無い並び (ウィンドウの面)。
     ///
     /// # 契約

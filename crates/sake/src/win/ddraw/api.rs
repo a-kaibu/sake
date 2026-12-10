@@ -718,8 +718,8 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         if !ok {
             return Ok(Wanted::InvalidParams);
         }
-        let plane = Plane::surface(desc.width, desc.height, Format::Rgb565).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
         let video = caps & super::DDSCAPS_SYSTEMMEMORY == 0;
+        let plane = plane_for(desc.width, desc.height, Format::Rgb565, video).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
         return Ok(Wanted::Zbuffer { plane, video });
     }
     if [caps2, caps3, caps4] != [0; 3] {
@@ -765,7 +765,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
                 _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),
             }
         };
-        let plane = Plane::surface(desc.width, desc.height, format).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
         return Ok(Wanted::Chain { plane: Some(plane), backs: desc.back_buffers, primary: false, video });
     }
     let sized = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
@@ -800,7 +800,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
             _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),
         }
     };
-    let plane = Plane::surface(desc.width, desc.height, format).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+    let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
     Ok(Wanted::Offscreen { plane, video, d3d, texture })
 }
 
@@ -823,6 +823,17 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     let bytes = read_in(win, env, API, desc, DESC_LEN)?;
     let parsed = SurfaceDesc::read(&bytes)?;
     create_surface_inner(win, env, API, this, &parsed, out, &IDIRECTDRAWSURFACE7)
+}
+
+/// 記憶域に合う行の幅で面を作る — ビデオメモリ側なら 128 の倍数、SYSTEMMEMORY なら 8 の倍数
+/// (実機: ddver.golden の pitch0-3 と ddlock.golden)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None`
+/// - 後: 記憶域に合う行の幅の面
+fn plane_for(width: u32, height: u32, format: Format, video: bool) -> Option<Plane> {
+    if video { Plane::video(width, height, format) } else { Plane::surface(width, height, format) }
 }
 
 /// 面を作る本体 — DirectDraw の新しさ (v1・v7) で共用。記述は読み終わった形で受け取り、

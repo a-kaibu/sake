@@ -15,6 +15,11 @@ static const GUID IID_DD4 = {0x9c59509a, 0x39bd, 0x11d1, {0x8c, 0x4a, 0x00, 0xc0
 static const GUID IID_DD2 = {0xb3a6f3e0, 0x2b43, 0x11cf, {0xa2, 0xde, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
 static const GUID IID_DD1 = {0x6c14db80, 0xa733, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}};
 static const GUID IID_BOGUS = {0xdeadbeef, 0x1234, 0x5678, {0x90, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67}};
+static const GUID IID_S1 = {0x6c14db81, 0xa733, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}};
+static const GUID IID_S2 = {0x22382021, 0x2e43, 0x11cf, {0xa2, 0xde, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
+static const GUID IID_S3 = {0xda044e00, 0x69b2, 0x11d0, {0xa4, 0x7d, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
+static const GUID IID_S4 = {0x0b2b8630, 0xad35, 0x11d0, {0x8e, 0xa6, 0x00, 0x60, 0x08, 0xad, 0x44, 0xcb}};
+static const GUID IID_S7 = {0x06675a80, 0x3b9b, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
 
 typedef HRESULT(WINAPI *QIFN)(void *self, const void *iid, void **out);
 typedef DWORD(WINAPI *RELF)(void *self);
@@ -124,6 +129,97 @@ static void cat_name(char *dst, const char *src) {
     dst[i] = 0;
 }
 
+
+static void copy_name(char *dst, const char *src);
+static void cat_name(char *dst, const char *src);
+
+/* 作った面の版の行列と Lock・GetSurfaceDesc の大きさの規則を測る。 */
+static void surf_rows(void *surf, const char *tag, int is_v4) {
+    char name[64];
+    void **svt = *(void ***)surf;
+    void *q;
+    HRESULT hr;
+    BYTE desc[0x80];
+    DWORD pitch;
+
+#define SROW(label, value)     zero(name, sizeof name);     copy_name(name, tag);     cat_name(name, label);     line(name, (DWORD)(value))
+
+#define SQ(iid, label)     q = NULL;     hr = ((QIFN)svt[0])(surf, iid, &q);     zero(name, sizeof name);     copy_name(name, tag);     cat_name(name, label);     line(name, (DWORD)hr);     zero(name, sizeof name);     copy_name(name, tag);     cat_name(name, label "-out");     line(name, (DWORD)(q != NULL));     if (q != NULL) { ((RELF)(*(void ***)q)[2])(q); }
+
+    SQ(&IID_S1, "s-qi1");
+    /* QI で手に入る v1 面インターフェイス経由の Lock — 大きさの規則が界面ごとか確かめる */
+    {
+        void *s1 = NULL;
+        hr = ((QIFN)svt[0])(surf, &IID_S1, &s1);
+        if (s1 != NULL) {
+            void **v1vt = *(void ***)s1;
+            zero(desc, sizeof desc);
+            poke32(desc, 0, 0x6c);
+            hr = ((HRESULT(WINAPI *)(void *, void *, void *, DWORD, void *))v1vt[25])(s1, NULL, desc, 1, NULL);
+            SROW("s1-lock6c", hr);
+            if (hr == 0) {
+                ((HRESULT(WINAPI *)(void *, void *))v1vt[32])(s1, NULL);
+            }
+            zero(desc, sizeof desc);
+            poke32(desc, 0, 0x7c);
+            hr = ((HRESULT(WINAPI *)(void *, void *, void *, DWORD, void *))v1vt[25])(s1, NULL, desc, 1, NULL);
+            SROW("s1-lock7c", hr);
+            if (hr == 0) {
+                ((HRESULT(WINAPI *)(void *, void *))v1vt[32])(s1, NULL);
+            }
+            ((RELF)v1vt[2])(s1);
+        }
+        /* v7 面インターフェイス経由でも */
+        s1 = NULL;
+        hr = ((QIFN)svt[0])(surf, &IID_S7, &s1);
+        if (s1 != NULL) {
+            void **v7vt = *(void ***)s1;
+            zero(desc, sizeof desc);
+            poke32(desc, 0, 0x6c);
+            hr = ((HRESULT(WINAPI *)(void *, void *, void *, DWORD, void *))v7vt[25])(s1, NULL, desc, 1, NULL);
+            SROW("s7-lock6c", hr);
+            if (hr == 0) {
+                ((HRESULT(WINAPI *)(void *, void *))v7vt[32])(s1, NULL);
+            }
+            ((RELF)v7vt[2])(s1);
+        }
+    }
+    SQ(&IID_S2, "s-qi2");
+    SQ(&IID_S3, "s-qi3");
+    SQ(&IID_S4, "s-qi4");
+    SQ(&IID_S7, "s-qi7");
+    SQ(&IID_BOGUS, "s-qibog");
+
+    /* Lock — 版に合う大きさと、もう一方の大きさ */
+    zero(desc, sizeof desc);
+    poke32(desc, 0, is_v4 ? 0x7c : 0x6c);
+    hr = ((HRESULT(WINAPI *)(void *, void *, void *, DWORD, void *))svt[25])(surf, NULL, desc, 1, NULL);
+    SROW("s-lock", hr);
+    SROW("s-lockptr", desc[0x24] != 0 || desc[0x25] != 0 || desc[0x26] != 0 || desc[0x27] != 0);
+    pitch = (DWORD)desc[0x10] | ((DWORD)desc[0x11] << 8);
+    SROW("s-lockpitch", pitch);
+    if (hr == 0) {
+        hr = ((HRESULT(WINAPI *)(void *, void *))svt[32])(surf, NULL);
+        SROW("s-unlock", hr);
+    }
+    zero(desc, sizeof desc);
+    poke32(desc, 0, is_v4 ? 0x6c : 0x7c);
+    hr = ((HRESULT(WINAPI *)(void *, void *, void *, DWORD, void *))svt[25])(surf, NULL, desc, 1, NULL);
+    SROW("s-lockother", hr);
+    if (hr == 0) {
+        ((HRESULT(WINAPI *)(void *, void *))svt[32])(surf, NULL);
+    }
+
+    /* GetSurfaceDesc — 版に合う大きさ */
+    zero(desc, sizeof desc);
+    poke32(desc, 0, is_v4 ? 0x7c : 0x6c);
+    hr = ((HRESULT(WINAPI *)(void *, void *))svt[22])(surf, desc);
+    SROW("s-getdesc", hr);
+
+#undef SQ
+#undef SROW
+}
+
 /* 版のある古いインターフェイスの各スロットを素朴な引数で測る。tag は dd4 か dd2。 */
 static void slot_rows(void *obj, void **vt, const char *tag, int is_v4) {
     char name[64];
@@ -193,6 +289,7 @@ static void slot_rows(void *obj, void **vt, const char *tag, int is_v4) {
     hr = ((CREATE)vt[6])(obj, (DWORD)desc, (DWORD)&surf, 0);
     ROW("-mkbase", hr);
     if (surf != NULL) {
+        surf_rows(surf, tag, is_v4);
         hr = ((HRESULT(WINAPI *)(void *, void *, void **))vt[7])(obj, surf, &dup);
         ROW("-dup", hr);
         ROW("-dup-out", dup != NULL);
@@ -200,6 +297,57 @@ static void slot_rows(void *obj, void **vt, const char *tag, int is_v4) {
             ((RELF)(*(void ***)dup)[2])(dup);
         }
         ((RELF)(*(void ***)surf)[2])(surf);
+    }
+
+    /* pitch の規則 — 幅を変えたビデオ記憶域の面で測る (SYSTEMMEMORY なし) */
+    {
+        DWORD widths[4];
+        int wi;
+        widths[0] = 2;
+        widths[1] = 8;
+        widths[2] = 40;
+        widths[3] = 64;
+        for (wi = 0; wi < 4; wi++) {
+            void *ws = NULL;
+            HRESULT hr2;
+            zero(desc, sizeof desc);
+            poke32(desc, 0, is_v4 ? 0x7c : 0x6c);
+            poke32(desc, 4, 0x1007);
+            poke32(desc, 8, 2);
+            poke32(desc, 12, widths[wi]);
+            poke32(desc, 0x68, 0x40);
+            poke32(desc, 0x48, 0x20);
+            poke32(desc, 0x4c, 0x40);
+            poke32(desc, 0x54, 32);
+            poke32(desc, 0x58, 0x00ff0000u);
+            poke32(desc, 0x5c, 0x0000ff00u);
+            poke32(desc, 0x60, 0x000000ffu);
+            hr2 = ((CREATE)vt[6])(obj, (DWORD)desc, (DWORD)&ws, 0);
+            if (hr2 == 0 && ws != NULL) {
+                BYTE ld[0x80];
+                HRESULT hr3;
+                void **wvt = *(void ***)ws;
+                zero(ld, sizeof ld);
+                poke32(ld, 0, is_v4 ? 0x7c : 0x6c);
+                hr3 = ((HRESULT(WINAPI *)(void *, void *, void *, DWORD, void *))wvt[25])(ws, NULL, ld, 1, NULL);
+                if (hr3 == 0) {
+                    DWORD pv = (DWORD)ld[0x10] | ((DWORD)ld[0x11] << 8);
+                    char nm[64];
+                    zero(nm, sizeof nm);
+                    copy_name(nm, tag);
+                    cat_name(nm, "-pitch");
+                    {
+                        char d8[2];
+                        d8[0] = (char)('0' + wi);
+                        d8[1] = 0;
+                        cat_name(nm, d8);
+                    }
+                    line(nm, pv);
+                    ((HRESULT(WINAPI *)(void *, void *))wvt[32])(ws, NULL);
+                }
+                ((RELF)wvt[2])(ws);
+            }
+        }
     }
 
     /* EnumDisplayModes — 数えるだけ */

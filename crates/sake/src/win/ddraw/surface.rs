@@ -69,11 +69,15 @@ pub(super) fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
 pub(super) fn get_surface_desc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetSurfaceDesc";
     surface(win, API, this)?;
-    if read_word(win, env, API, desc)? != DESC_LEN {
-        return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
+    // 実機: 記述は 0x6c (v1 型) でも 0x7c でも通る — Lock と同じ (ddver.golden の s-getdesc)。
+    let size = read_word(win, env, API, desc)?;
+    if size != DESC_LEN && size != 0x6c {
+        return Err(unsupported(API, "DDSURFACEDESC2・DDSURFACEDESC でない大きさ"));
     }
     let bytes = describe(surface(win, API, this)?, 0);
-    write_out(win, env, API, desc, &bytes)?;
+    let len = usize::try_from(size).map_err(|_| state("記述の大きさ"))?;
+    let part = bytes.get(..len).ok_or(state("記述の大きさ"))?;
+    write_out(win, env, API, desc, part)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -200,13 +204,18 @@ pub(super) fn lock_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str,
 /// - 順序: 記述を書いてから Lock を足す
 pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Lock";
-    if read_word(win, env, API, desc)? != DESC_LEN {
-        return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
+    // 実機: 記述は 0x6c (v1 型) でも 0x7c でも通る — どちらの界面から呼んでも同じ
+    // (ddver.golden の s-lock/s-lockother/s1-lock7c/s7-lock6c)。書き戻す大きさは入力に合わせる。
+    let size = read_word(win, env, API, desc)?;
+    if size != DESC_LEN && size != 0x6c {
+        return Err(unsupported(API, "DDSURFACEDESC2・DDSURFACEDESC でない大きさ"));
     }
     match lock_core(win, env, API, this, rect, flags, event)? {
         LockResult::Error(hr) => Ok(Reply::Return(hr)),
         LockResult::Locked(bytes) => {
-            write_out(win, env, API, desc, &bytes)?;
+            let len = usize::try_from(size).map_err(|_| state("記述の大きさ"))?;
+            let part = bytes.get(..len).ok_or(state("記述の大きさ"))?;
+            write_out(win, env, API, desc, part)?;
             Ok(Reply::Return(DD_OK))
         }
     }
@@ -1457,10 +1466,12 @@ pub(super) fn enum_attached_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, 
 pub(super) fn query_interface_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::QueryInterface";
     surface(win, API, this)?;
-    // 実機: 面の IID なら自身を返し、DirectDraw や未知の IID は E_NOINTERFACE (ddsurfq.golden の qi-self/dd/bogus)。
+    // 実機: v7・v1 の面の IID なら自身を返す (ddver.golden の s-qi1/s-qi7 — 版をまたいでも同じ振る舞い)。
+    // v2・v3・v4 の面の IID や未知なら E_NOINTERFACE (ddver.golden の s-qi2/3/4/qibog)。
     let wanted = read_in(win, env, API, iid, 16)?;
     const IID_IDIRECTDRAWSURFACE7: [u8; 16] = [0x80, 0x5a, 0x67, 0x06, 0x9b, 0x3b, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b];
-    if wanted != IID_IDIRECTDRAWSURFACE7 {
+    const IID_IDIRECTDRAWSURFACE1: [u8; 16] = [0x81, 0xdb, 0x14, 0x6c, 0x33, 0xa7, 0xce, 0x11, 0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60];
+    if wanted != IID_IDIRECTDRAWSURFACE7 && wanted != IID_IDIRECTDRAWSURFACE1 {
         return Ok(Reply::Return(E_NOINTERFACE));
     }
     retain(win, API, this)?;

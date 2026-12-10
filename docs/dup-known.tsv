@@ -32,3 +32,4 @@ fragment	crates/sake/src/win/ddraw/d3d/draw.rs#draw_tl_primitive crates/sake/src
 fragment	crates/sake/src/win/ddraw/d3d/stateblock.rs#create_state_block crates/sake/src/win/ddraw/d3d/stateblock.rs#end_state_block	ブロックを覚えてトークンを書く片付けは同じ規則だが、片方は種類で選んだ今の状態を撮り、片方は録画の列を閉じる。撮り方が別なので共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#create_surface_inner crates/sake/src/win/ddraw/api.rs#create_surface_inner	通常面と深度面の構築は同じ代入の並びになるが、形式と印の意味が違う。小さい断片なので意図した写し
 fragment	crates/sake/src/win/ddraw/legacy.rs#create_surface2 crates/sake/src/win/ddraw/legacy.rs#create_surface_legacy	v1 と v2 の記述変換は同じ手順 — 版の違いは外の大きさの検査だけ
+fragment	crates/sake/src/win/ddraw/surface.rs#get_surface_desc crates/sake/src/win/ddraw/surface.rs#lock	大きさを確かめて入力に合わせて切り詰めて書く形は同じだが、片方は面の記述を写し片方はロックの結果を書く。小さい断片なので意図した写し

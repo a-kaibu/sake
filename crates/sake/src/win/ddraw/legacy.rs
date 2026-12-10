@@ -401,5 +401,6 @@ pub(super) fn create_surface2(win: &mut Windows, env: &mut Env<'_>, _: At, [this
     let mut wide = small.clone();
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
-    super::api::create_surface_inner(win, env, API, device, &parsed, out, &IDIRECTDRAWSURFACE1)
+    // 実機: v2 経由で作った面は v7 型 — Lock が 0x6c・0x7c の両方を通す (ddver.golden)。
+    super::api::create_surface_inner(win, env, API, device, &parsed, out, &super::vtables::IDIRECTDRAWSURFACE7)
 }
