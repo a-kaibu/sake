@@ -213,6 +213,10 @@ pub(super) struct Texture<'a> {
     pub address: (u32, u32),
     /// MAGFILTER が線形 (2) なら true。
     pub linear: bool,
+    /// カラーキー — COLORKEYENABLE (ステート 41) が立っていて面にキーがあればその値。
+    /// 生のテクセルがこの値と一致すれば画素を描かない (実機: d3d7ckey.golden —
+    /// key.low との完全一致でのみ透け、high は見ない)。線形フィルタのタップでは未測定。
+    pub key: Option<u32>,
 }
 
 /// 面の形式の生の値を 8 ビットのチャンネルへ広げる。565 は桁を左に詰めるだけ
@@ -299,7 +303,13 @@ fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<
         let tx = biased.checked_mul(wide)?.checked_shr(32)?.clamp(0, wide.saturating_sub(1));
         let ty = biasedv.checked_mul(high)?.checked_shr(32)?.clamp(0, high.saturating_sub(1));
         let (x, y) = (u32::try_from(tx).ok()?, u32::try_from(ty).ok()?);
-        return texel_at(texture, x, y);
+        let raw = texture.plane.get(texture.bytes, x, y)?;
+        // 実機: キーにちょうど合うテクセルは画素を灯さない (d3d7ckey.golden の keyon —
+        // None は画素を描かない意味にそのままなる)
+        if texture.key == Some(raw) {
+            return None;
+        }
+        return expand(texture.format, raw);
     }
     // 線形: テクセルの中心は (i+0.5)/幅 — 間の位置で隣と混ぜる (実機: d3d7tss.golden の
     // filter-lin-half — 真ん中では半々)。端のテクセルの番号は端に止める。精密な丸めは未測定。

@@ -572,7 +572,7 @@ fn vertex_buffer<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&
 /// # 契約
 /// - 前: なし
 /// - 拒む: IDirect3D7 のオブジェクトでない、読めない desc、作れないメモリなら `End`
-/// - 後: 頂点バッファを作って番地を書く。頂点の数 0 は E_INVALIDARG、FVF 0・大きすぎる desc も
+/// - 後: 頂点バッファを参照の数 2 で作って番地を書く。頂点の数 0 は E_INVALIDARG、FVF 0・大きすぎる desc も
 ///   通る (実機: d3d7vb.golden)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 作る途中で止まる。オブジェクトは覚えない
@@ -596,6 +596,8 @@ pub(super) fn create_vertex_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, 
     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
     let kind = Kind::VertexBuffer7(super::VertexBuffer7 { device, fvf, numverts, memory: base.get() });
     let addr = new_object(win, env, &super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
+    // 実機: 頂点バッファは作られた時点で参照の数が 2 (d3d7vb.golden — AddRef は 3 を返す)。
+    retain(win, API, addr)?;
     adopt(win, API, device)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
     let _ = unused;
@@ -992,12 +994,15 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
         }
     }
     let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, h)| *h).unwrap_or(0);
+    let key_enabled = dev.states.get(41).copied().unwrap_or(0) != 0;
     let mut tex_band = None;
     if tex_handle != 0
         && let Ok(texsurf) = surface(win, api, tex_handle)
         && texsurf.format() != Format::Indexed8
     {
-        tex_band = read_band(win, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format()));
+        // 実機: COLORKEYENABLE (41) が立っていて面にキーがあれば、合うテクセルは透ける (d3d7ckey.golden)
+        let key = if key_enabled { texsurf.key } else { None };
+        tex_band = read_band(win, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format(), key));
     }
     let target = surface(win, api, surface_id)?;
     let plane = target.plane;
@@ -1031,7 +1036,7 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
             _ => area > 0,
         };
         if draw {
-            let view = tex_band.as_ref().map(|(texband, texplane, texformat)| raster::Texture {
+            let view = tex_band.as_ref().map(|(texband, texplane, texformat, key)| raster::Texture {
                 bytes: texband.bytes.as_slice(),
                 plane: *texplane,
                 format: *texformat,
@@ -1039,6 +1044,7 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
                 alphaop: stage_cfg.1,
                 address: stage_cfg.2,
                 linear: stage_cfg.3,
+                key: *key,
             });
             rasterize(&mut band.bytes, band.plane, format, triple, area, view.as_ref(), blend);
         }

@@ -2254,12 +2254,32 @@ verified = ["d3d7xform.golden: mult-world, mult-view, mult-kind0, mult-kind99, m
 module = "ddraw"
 name = "IDirect3D7::CreateVertexBuffer"
 args = 4
-contract = "頂点バッファを作る。頂点の数 0 は E_INVALIDARG、FVF 0 や大きな desc も通る (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+contract = "頂点バッファを参照の数 2 で作る。頂点の数 0 は E_INVALIDARG、FVF 0 や大きな desc も通る (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
     "IDirect3D7 のオブジェクトでないポインタ",
     "大きすぎる頂点バッファ",
 ]
 verified = ["d3d7vb.golden: cvb-ok, cvb-nonnull, cvb-bigsize, cvb-fvf0, cvb-zero-verts"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DVertexBuffer7::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。頂点バッファは作られた時点の参照の数が 2 (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["d3d7vb.golden: vb-addref"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DVertexBuffer7::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 になればバッファを解放する (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["d3d7vb.golden: vb-release1, vb-release-final, vb-release-last"]
 
 [[api]]
 module = "ddraw"
@@ -2317,6 +2337,14 @@ unsupported = [
     "頂点の数を超える索引",
 ]
 verified = ["d3d7vb.golden: drawivb, drawivb-px, drawivb-badtype, drawivb-zero, drawivb-four, drawivb-flag1"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::SetColorKey+IDirect3DDevice7"
+args = 0
+contract = "COLORKEYENABLE (ステート 41) が立っていて面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない — high は見ない (実機測定)。既定は無効 @test(sake::d3d7ckey d3d7ckey::the_d3d7ckey_scenario_matches_windows)"
+unsupported = []
+verified = ["d3d7ckey.golden: rs41-default, nokey, keyoff, keyon, keyblue, keyrange, keylow"]
 
 [[api]]
 module = "ddraw"

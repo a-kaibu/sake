@@ -188,3 +188,7 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   ProcessVertices が先 (並びを間違えると実機でクラッシュして調べにくい)。
   DrawIndexedPrimitiveVB は 7 引数 (start・count・indices・icount・flags) — D3D3 時代の
   5 引数と違うのでヘッダの見る場所に注意。索引はバッファ先頭からの絶対位置
+- **テクスチャのカラーキー実装済み** (三者一致 d3d7ckey)。COLORKEYENABLE はステート 41
+  (既定 0)。面のキーがあるとき生のテクセルが key.low と完全一致すれば画素を描かない —
+  high は見ない (範囲キーは low だけが効く)。比較は形式の生のビットで、広げる前。
+  線形フィルタのタップでは未測定。SetColorKey は範囲のキーも受理する (実機は DD_OK)

@@ -241,9 +241,12 @@ pub(super) fn set_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     }
     let mask = current.format().mask();
     let ColorKey { low, high } = ColorKey::read(&read_in(win, env, API, key, ColorKey::LEN)?)?;
-    if low != high || low & !mask != 0 || (mask == u32::MAX && low >> 24 != 0) {
-        return Err(unsupported(API, "範囲の色のキーか、色に使わないビットのある色のキー"));
+    // 実機: 範囲のキー (low ≠ high) も DD_OK で受理される — テクスチャでは high を見ず
+    // low との完全一致でだけ透ける (d3d7ckey.golden の keyrange・keylow)
+    if low & !mask != 0 || (mask == u32::MAX && low >> 24 != 0) {
+        return Err(unsupported(API, "色に使わないビットのある色のキー"));
     }
+    let _ = high;
     surface_mut(win, API, this)?.key = Some(low);
     Ok(Reply::Return(DD_OK))
 }

@@ -1,0 +1,11 @@
+dev=0x00000000
+rs41-default=0x00000000-v0x00000000
+tex-nonnull=0x00000001
+nokey-left=0x0000f000-right0x000007c0
+setkey=0x00000000
+keyoff-left=0x0000f000-right0x000007c0
+rs41-on=0x00000000
+keyon-left=0x0000f000-right0x00000086
+keyblue-left=0x0000f000-right0x000007c0
+keyrange-left=0x0000f000-right0x000007c0
+keylow-left=0x0000f000-right0x00000086

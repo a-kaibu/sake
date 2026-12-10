@@ -211,6 +211,15 @@ pub const D3D7VB: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7vb.exe")
 /// `d3d7vb` の Windows での出力。
 pub const D3D7VB_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7vb.golden");
 
+/// `d3d7ckey` の終了のコード。
+pub const D3D7CKEY_EXIT: u32 = 42;
+
+/// Direct3D 7 のテクスチャのカラーキーのゲスト (`guest/d3d7ckey.c`)。
+pub const D3D7CKEY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7ckey.exe"));
+
+/// `d3d7ckey` の Windows での出力。
+pub const D3D7CKEY_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7ckey.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 
