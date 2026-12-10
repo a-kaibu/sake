@@ -37,7 +37,7 @@ fn targets(manifest: &str) -> Vec<(String, String, usize)> {
 
 /// 週次のジョブが fuzz の全ての対象と変異試験を走らせ、結果を Issue にする。
 pub fn weekly_checks(repo: &Repo, report: &mut Report) {
-    let weekly = repo.text(WEEKLY);
+    let weekly = repo.text(WEEKLY).replace("\r\n", "\n");
     if !weekly.contains("\n  schedule:\n") || !weekly.contains("    - cron: ") {
         report.add(WEEKLY, 1, "週次のジョブに schedule (cron) が無い");
     }
@@ -78,7 +78,7 @@ pub fn weekly_checks(repo: &Repo, report: &mut Report) {
 /// 各 shard は manifest を残し、報告は全ての manifest と試した変異の数とジョブの結果を確かめる
 /// (欠けた・空の結果を「何も無い」としない)。
 fn shard_manifest(repo: &Repo, report: &mut Report) {
-    let weekly = repo.text(WEEKLY);
+    let weekly = repo.text(WEEKLY).replace("\r\n", "\n");
     let shards = weekly.lines().find_map(|line| line.trim().strip_prefix("shard: [")).and_then(|rest| rest.strip_suffix(']')).map_or(0, |list| list.split(',').filter(|item| !item.trim().is_empty()).count());
     for (step, what) in [(format!("run: {MUTANTS_SH} ${{{{ matrix.shard }}}} {shards}"), "mutants.sh"), (format!("run: {REPORT_SH} reports {shards}"), "weekly-report.sh")] {
         if shards == 0 || !weekly.contains(&step) {
