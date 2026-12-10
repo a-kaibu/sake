@@ -105,6 +105,7 @@ typedef struct {
 #define D3DCLEAR_TARGET 0x1
 #define D3DPT_TRIANGLELIST 4
 #define D3DFVF_TLVERTEX 0x1c4
+#define D3DFVF_XYZDIFFUSE 0x42
 
 static const GUID IID_DD7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
 static const GUID IID_D3D7 = {0xf5049e77, 0x4861, 0x11d2, {0xa4, 0x07, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8}};
@@ -124,6 +125,22 @@ typedef struct {
     DWORD tu;
     DWORD tv;
 } TLV;
+
+typedef struct {
+    DWORD x;
+    DWORD y;
+    DWORD z;
+    DWORD color;
+} XV;
+
+static XV xvert(DWORD x, DWORD y, DWORD z, DWORD color) {
+    XV v;
+    v.x = x;
+    v.y = y;
+    v.z = z;
+    v.color = color;
+    return v;
+}
 
 static TLV vert(DWORD x, DWORD y, DWORD color) {
     TLV v;
@@ -379,6 +396,60 @@ int WINAPI entry(void) {
     line("vb-release1", vb->vtbl->release(vb));
     line("vb-release-final", vb->vtbl->release(vb));
     line("vb-release-last", vb->vtbl->release(vb));
+    /* XYZ+DIFFUSE の頂点バッファ — 変換と z のクリッピングが VB でも効くか */
+    {
+        VB *xvbm;
+        XV *xv;
+        DWORD xsize = 0;
+        static const WORD xidx[3] = {0, 1, 2};
+        D3DRECT all = {0, 0, 8, 8};
+        zero_bytes(&vd, sizeof vd);
+        vd.size = sizeof vd;
+        vd.fvf = D3DFVF_XYZDIFFUSE;
+        vd.numverts = 4;
+        xvbm = NULL;
+        hr = d7->vtbl->create_vertex_buffer(d7, &vd, &xvbm, 0);
+        line("cvb-xyz", (DWORD)hr);
+        data = NULL;
+        hr = xvbm->vtbl->lock(xvbm, 0, &data, &xsize);
+        put("lockxyz=");
+        put_hex((DWORD)hr);
+        put("-size");
+        put_hex(xsize);
+        put("\r\n");
+        xv = (XV *)data;
+        xv[0] = xvert(0xbf800000ul, F10, F05, 0xffff0000); /* (-1,1,0.5) */
+        xv[1] = xvert(F10, F10, F05, 0xffff0000);
+        xv[2] = xvert(0xbf800000ul, 0xbf800000ul, F05, 0xffff0000);
+        xv[3] = xvert(0xbf800000ul, 0xbf800000ul, 0xbdcccccdul, 0xffff0000); /* z=-0.1 */
+        xvbm->vtbl->unlock(xvbm);
+        dev->vtbl->set_render_state(dev, 137, 0);
+        dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
+        dev->vtbl->begin_scene(dev);
+        hr = dev->vtbl->draw_primitive_vb(dev, D3DPT_TRIANGLELIST, xvbm, 0, 3, 0);
+        dev->vtbl->end_scene(dev);
+        line("drawxyzvb", (DWORD)hr);
+        put("drawxyzvb-px=");
+        put_hex(peek(rt));
+        put("\r\n");
+        /* z=-0.1 の頂点だけでは描けない — VB でも clip 空間の z で切る */
+        dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
+        dev->vtbl->begin_scene(dev);
+        hr = dev->vtbl->draw_primitive_vb(dev, D3DPT_TRIANGLELIST, xvbm, 3, 1, 0);
+        dev->vtbl->end_scene(dev);
+        line("drawxyzvb-zout", (DWORD)hr);
+        put("drawxyzvb-zout-px=");
+        put_hex(peek(rt));
+        put("\r\n");
+        dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
+        dev->vtbl->begin_scene(dev);
+        hr = dev->vtbl->draw_indexed_primitive_vb(dev, D3DPT_TRIANGLELIST, xvbm, 0, 3, (WORD *)xidx, 3, 0);
+        dev->vtbl->end_scene(dev);
+        line("drawixyzvb", (DWORD)hr);
+        put("drawixyzvb-px=");
+        put_hex(peek(rt));
+        put("\r\n");
+    }
     ExitProcess(42);
     return 0;
 }

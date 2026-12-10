@@ -2377,12 +2377,12 @@ verified = ["d3d7vb.golden: getdesc"]
 module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitiveVB"
 args = 6
-contract = "バッファの開始から数えた頂点で描く — DrawPrimitive と同じ規則。未知の種類は E_FAIL、頂点の数 0 や範囲の外れも DD_OK で、はみ出す分は描かない (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+contract = "バッファの開始から数えた頂点で描く — DrawPrimitive と同じ規則。XYZ 系なら変換と z のクリッピングも同じ。未知の種類は E_FAIL、頂点の数 0 や範囲の外れも DD_OK で、はみ出す分は描かない (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
     "NULL の頂点バッファ (実機はクラッシュする)",
-    "D3DFVF_TLVERTEX でない頂点バッファの描画",
+    "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画",
 ]
 verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badtype, drawvb-zero, drawvb-overrun, drawvb-flag1"]
 
@@ -2390,12 +2390,12 @@ verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badty
 module = "ddraw"
 name = "IDirect3DDevice7::DrawIndexedPrimitiveVB"
 args = 8
-contract = "索引の示すバッファの頂点で描く — 索引はバッファの先頭からの絶対の位置。未知の種類は E_FAIL、索引の数 0 は DD_OK (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+contract = "索引の示すバッファの頂点で描く — 索引はバッファの先頭からの絶対の位置。XYZ 系なら変換と z のクリッピングも DrawIndexedPrimitive と同じ。未知の種類は E_FAIL、索引の数 0 は DD_OK (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
     "NULL の頂点バッファ (実機はクラッシュする)",
-    "D3DFVF_TLVERTEX でない頂点バッファの描画",
+    "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画",
     "頂点の数を超える索引",
 ]
 verified = ["d3d7vb.golden: drawivb, drawivb-px, drawivb-badtype, drawivb-zero, drawivb-four, drawivb-flag1"]

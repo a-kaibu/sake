@@ -3,6 +3,7 @@
 use super::super::api::{DD_OK, adopt, new_object, read_in, retain, write_out};
 use super::super::Kind;
 use super::render::{parse_vertices, remap_by_indices, render};
+use super::xyz::{XyzDrawArgs, draw_xyz_primitive};
 use super::{d3d7_device, device7, fvf_stride, vertex_buffer};
 use crate::end::End;
 use crate::guest::{PAGE, align_up};
@@ -94,8 +95,8 @@ pub(in crate::win::ddraw) fn vb_get_desc(win: &mut Windows, env: &mut Env<'_>, _
 
 /// 頂点バッファの描画に入る前の検査の結果。
 enum VbDraw {
-    /// 描ける: (頂点の数, メモリの番地)。
-    Ready(u32, u32),
+    /// 描ける: (頂点の数, メモリの番地, FVF)。
+    Ready(u32, u32, u32),
     /// すぐ返す HRESULT。
     Reply(u32),
 }
@@ -127,10 +128,10 @@ fn vb_draw_parts(win: &Windows, api: &'static str, this: u32, vb: u32, primtype:
     if items == 0 {
         return Ok(VbDraw::Reply(DD_OK));
     }
-    if fvf != D3DFVF_TLVERTEX {
-        return Err(unsupported(api, "D3DFVF_TLVERTEX でない頂点バッファの描画"));
+    if fvf != D3DFVF_TLVERTEX && fvf & 0x0e != 0x02 {
+        return Err(unsupported(api, "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画"));
     }
-    Ok(VbDraw::Ready(numverts, memory))
+    Ok(VbDraw::Ready(numverts, memory, fvf))
 }
 
 /// # 契約
@@ -146,8 +147,8 @@ fn vb_draw_parts(win: &Windows, api: &'static str, this: u32, vb: u32, primtype:
 /// - 失敗: 変えうる env — 頂点の読み書きの途中で止まる
 pub(in crate::win::ddraw) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, vb, start, count, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitiveVB";
-    let (numverts, memory) = match vb_draw_parts(win, API, this, vb, primtype, count)? {
-        VbDraw::Ready(numverts, memory) => (numverts, memory),
+    let (numverts, memory, fvf) = match vb_draw_parts(win, API, this, vb, primtype, count)? {
+        VbDraw::Ready(numverts, memory, fvf) => (numverts, memory, fvf),
         VbDraw::Reply(code) => return Ok(Reply::Return(code)),
     };
     let available = numverts.saturating_sub(start);
@@ -155,7 +156,11 @@ pub(in crate::win::ddraw) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<
     if drawing == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    let first = memory.checked_add(start.checked_mul(32).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
+    let stride = if fvf == 0x1c4 { 32 } else { fvf_stride(fvf) };
+    let first = memory.checked_add(start.checked_mul(stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
+    if fvf != 0x1c4 {
+        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, this, primtype, fvf, vertices: first, count: drawing, flags, indices: None });
+    }
     let bytes_len = drawing.checked_mul(32).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(win, env, API, first, bytes_len)?;
     let verts = parse_vertices(&bytes, drawing)?;
@@ -174,10 +179,13 @@ pub(in crate::win::ddraw) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<
 /// - 失敗: 変えうる env — 頂点か索引の読み書きの途中で止まる
 pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, vb, start, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveVB";
-    let (numverts, memory) = match vb_draw_parts(win, API, this, vb, primtype, index_count)? {
-        VbDraw::Ready(numverts, memory) => (numverts, memory),
+    let (numverts, memory, fvf) = match vb_draw_parts(win, API, this, vb, primtype, index_count)? {
+        VbDraw::Ready(numverts, memory, fvf) => (numverts, memory, fvf),
         VbDraw::Reply(code) => return Ok(Reply::Return(code)),
     };
+    if fvf != 0x1c4 {
+        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, this, primtype, fvf, vertices: memory, count: numverts, flags, indices: Some((indices, index_count)) });
+    }
     let bytes_len = numverts.checked_mul(32).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(win, env, API, memory, bytes_len)?;
     let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
