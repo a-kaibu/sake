@@ -31,7 +31,7 @@ fn no_pie(repo: &Repo, report: &mut Report) {
             continue;
         }
         let build = format!("{krate}build.rs");
-        if !repo.has(&build) || !repo.text(&build).contains(CALL) {
+        if !repo.has(&build) || !repo.text(&build).replace("\r\n", "\n").contains(CALL) {
             report.add(&manifest, 1, format!("wasmi を使う実行ファイルなのに {build} が `no_pie::link_without_pie()` を呼ばない: 起動のたびに動的リンカが約 2.4 万個の番地を直す (bins-call)"));
         }
     }
