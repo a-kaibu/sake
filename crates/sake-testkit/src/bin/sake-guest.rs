@@ -92,6 +92,7 @@ const FILES: [(&str, &[u8]); 236] = [
     ("ddmode.exe", sake_testkit::DDMODE),
     ("ddrest.exe", sake_testkit::DDREST),
     ("ddlegacy.exe", sake_testkit::DDLEGACY),
+    ("ddobj.exe", sake_testkit::DDOBJ),
     ("ddover.exe", sake_testkit::DDOVER),
     ("ddstretch.exe", sake_testkit::DDSTRETCH),
     ("gdihatch.exe", sake_testkit::GDIHATCH),

@@ -10,7 +10,7 @@ use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
 use super::{Device, Kind};
 
 /// IDirectDrawSurface (v1) の IID。
-const IID_SURF1: [u8; 16] = super::api::guid(0x6C14_DB81, 0x87F3, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_SURF1: [u8; 16] = super::api::guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 use crate::end::End;
 use crate::win::api::{At, unsupported};
 use crate::win::{Env, Reply, Windows, state};

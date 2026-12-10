@@ -551,6 +551,15 @@ pub const DDLEGACY_GOLDEN: &[u8] = include_bytes!("../../../guest/ddlegacy.golde
 
 /// `ddlegacy` の終了のコード。
 pub const DDLEGACY_EXIT: u32 = 42;
+
+/// クリッパとパレットの小さいスロットのゲスト (`guest/ddobj.c`)。
+pub const DDOBJ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddobj.exe"));
+
+/// `ddobj` の Windows での出力。
+pub const DDOBJ_GOLDEN: &[u8] = include_bytes!("../../../guest/ddobj.golden");
+
+/// `ddobj` の終了のコード。
+pub const DDOBJ_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。
 pub const DDOVER_EXIT: u32 = 42;
 /// DirectDraw の拡大と縮小の写像のゲストの終了コード。

@@ -741,6 +741,11 @@ pub(super) fn set_clip_list(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     if flags != 0 {
         return Err(unsupported(API, "0 以外のフラグ"));
     }
+    // 実機: NULL のリストは DD_OK (ddobj.golden の clip-setlist) — リストを外す。
+    if list == 0 {
+        clipper_mut(win, API, this)?.rects = None;
+        return Ok(Reply::Return(DD_OK));
+    }
     let size = read_word(win, env, API, list)?;
     let kind = read_word(win, env, API, list.checked_add(4).ok_or(state("リストの番地"))?)?;
     let count = read_word(win, env, API, list.checked_add(8).ok_or(state("リストの番地"))?)?;
@@ -760,6 +765,91 @@ pub(super) fn set_clip_list(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     }
     clipper_mut(win, API, this)?.rects = Some(rects);
     Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: クリッパでない、読めない IID か書けない出力先なら `End`
+/// - 後: 出力先が NULL なら E_INVALIDARG。IDirectDrawClipper か IUnknown なら参照を増やして自らを返し DD_OK、
+///   他は E_NOINTERFACE @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+/// - 変える: win.ddraw, env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn query_interface_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawClipper::QueryInterface";
+    clipper_mut(win, API, this)?;
+    // 実機: NULL の出力先は E_INVALIDARG (ddobj.golden の clip-qi-null)。
+    if out == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let wanted = read_in(win, env, API, iid, 16)?;
+    if wanted != IID_CLIPPER && wanted != IID_IUNKNOWN {
+        return Ok(Reply::Return(E_NOINTERFACE));
+    }
+    retain(win, API, this)?;
+    write_out(win, env, API, out, &this.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: クリッパでなければ `End`
+/// - 後: 作ってあるクリッパなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn initialize_clipper(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _dd, _flags]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawClipper::Initialize";
+    clipper_mut(win, API, this)?;
+    // 実機: 引数に関わらず 0x88760005 (ddobj.golden の clip-init-null/dd)。
+    Ok(Reply::Return(0x8876_0005))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: クリッパでない、書けない出力先なら `End`
+/// - 後: 出力先が NULL なら E_INVALIDARG。1 を書いて DD_OK (実機: リストの無い新しいクリッパでも 1 — ddobj.golden) @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書くために借りる
+pub(super) fn is_clip_list_changed(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawClipper::IsClipListChanged";
+    clipper_mut(win, API, this)?;
+    if out == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    write_out(win, env, API, out, &1u32.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: パレットでない、読めない IID か書けない出力先なら `End`
+/// - 後: IDirectDrawPalette か IUnknown なら参照を増やして自らを返し DD_OK、他は E_FAIL
+///   (実機の癖 — E_NOINTERFACE でない。正しい IID に NULL の出力先は実機でクラッシュするので測っていない) @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+/// - 変える: win.ddraw, env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn query_interface_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawPalette::QueryInterface";
+    palette_mut(win, API, this)?;
+    let wanted = read_in(win, env, API, iid, 16)?;
+    // 実機: 知らない IID は E_NOINTERFACE でなく E_FAIL (ddobj.golden の pal-qi-bogus)。
+    if wanted != IID_PALETTE && wanted != IID_IUNKNOWN {
+        return Ok(Reply::Return(E_FAIL));
+    }
+    retain(win, API, this)?;
+    write_out(win, env, API, out, &this.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: パレットでなければ `End`
+/// - 後: 作ってあるパレットなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn initialize_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _dd, _flags, _entries]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawPalette::Initialize";
+    palette_mut(win, API, this)?;
+    // 実機: 引数に関わらず 0x88760005 (ddobj.golden の pal-init-null)。
+    Ok(Reply::Return(0x8876_0005))
 }
 
 /// # 契約
@@ -1083,6 +1173,13 @@ pub(super) fn wait_for_vertical_blank(win: &mut Windows, _: &mut Env<'_>, _: At,
 }
 
 const E_NOINTERFACE: u32 = 0x8000_4002;
+const E_FAIL: u32 = 0x8000_4005;
+/// IDirectDrawClipper の IID。
+const IID_CLIPPER: [u8; 16] = super::api::guid(0x6C14_DB85, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+/// IDirectDrawPalette の IID。
+const IID_PALETTE: [u8; 16] = super::api::guid(0x6C14_DB84, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+/// IUnknown の IID。
+const IID_IUNKNOWN: [u8; 16] = super::api::guid(0, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
 const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
 const DDERR_NOTFOUND: u32 = 0x8876_00ff;
 

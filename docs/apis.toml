@@ -6674,3 +6674,63 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
 verified = ["ddrest.golden: uoz, uoz-null"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawClipper::QueryInterface"
+args = 3
+contract = "出力先が NULL なら E_INVALIDARG。IDirectDrawClipper か IUnknown なら参照を増やして自らを返し DD_OK、他は E_NOINTERFACE (実機: ddobj.golden)。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddobj.golden: clip-qi-self, clip-qi-same, clip-qi-bogus, clip-qi-null, clip-qi-iunknown"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawClipper::Initialize"
+args = 3
+contract = "作ってあるクリッパなので DDERR_ALREADYINITIALIZED (0x88760005) — 引数に関わらず (実機: ddobj.golden)。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddobj.golden: clip-init-null, clip-init-dd"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawClipper::IsClipListChanged"
+args = 2
+contract = "出力先が NULL なら E_INVALIDARG。1 を書いて DD_OK — リストの無い新しいクリッパでも 1 (実機: ddobj.golden)。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddobj.golden: clip-changed0, clip-changed0-val, clip-changed1, clip-changed1-val, clip-changed-null"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawPalette::QueryInterface"
+args = 3
+contract = "IDirectDrawPalette か IUnknown なら参照を増やして自らを返し DD_OK、他は E_FAIL (実機の癖 — E_NOINTERFACE でない。正しい IID に NULL の出力先は実機でクラッシュするので測っていない) (実機: ddobj.golden)。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddobj.golden: pal-qi-self, pal-qi-same, pal-qi-bogus, pal-qi-iunknown"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawPalette::Initialize"
+args = 4
+contract = "作ってあるパレットなので DDERR_ALREADYINITIALIZED (0x88760005) — 引数に関わらず (実機: ddobj.golden)。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddobj.golden: pal-init-null"]

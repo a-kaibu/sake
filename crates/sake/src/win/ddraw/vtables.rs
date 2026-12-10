@@ -8,7 +8,7 @@ use super::query::{compact, duplicate_surface, enum_display_modes, enum_surfaces
 use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
 use super::legacy::{compact_legacy, create_clipper_legacy, create_palette_legacy, create_surface_legacy, duplicate_surface_legacy, enum_display_modes_legacy, enum_surfaces_legacy, flip_to_gdi_surface_legacy, get_caps_legacy, get_display_mode_legacy, get_four_cc_codes_legacy, get_gdi_surface_legacy, get_monitor_frequency_legacy, get_scan_line_legacy, get_vertical_blank_status_legacy, initialize_legacy, query_interface_legacy, restore_display_mode_legacy, set_cooperative_level_legacy, set_display_mode_legacy, wait_for_vertical_blank_legacy, query_interface_surface1, get_surface_desc1, lock1, blt1};
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
-use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, add_attached_surface, blt, blt_fast, change_uniqueness_value, delete_attached_surface, enum_attached_surfaces, flip, free_private_data, get_attached_surface, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_surface, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
+use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, add_attached_surface, blt, blt_fast, change_uniqueness_value, delete_attached_surface, enum_attached_surfaces, flip, free_private_data, get_attached_surface, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_surface, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
 
@@ -277,12 +277,12 @@ pub static IDIRECTDRAWPALETTE: Interface = Interface {
     module: "ddraw",
     name: "IDirectDrawPalette",
     slots: &[
-        Slot::Missing("IDirectDrawPalette::QueryInterface"),
+        Slot::Api(api!("ddraw", "IDirectDrawPalette::QueryInterface", query_interface_palette, 3)),
         Slot::Api(api!("ddraw", "IDirectDrawPalette::AddRef", add_ref, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawPalette::Release", release, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawPalette::GetCaps", get_caps, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawPalette::GetEntries", get_entries, 5)),
-        Slot::Missing("IDirectDrawPalette::Initialize"),
+        Slot::Api(api!("ddraw", "IDirectDrawPalette::Initialize", initialize_palette, 4)),
         Slot::Api(api!("ddraw", "IDirectDrawPalette::SetEntries", set_entries, 5)),
     ],
 };
@@ -292,13 +292,13 @@ pub static IDIRECTDRAWCLIPPER: Interface = Interface {
     module: "ddraw",
     name: "IDirectDrawClipper",
     slots: &[
-        Slot::Missing("IDirectDrawClipper::QueryInterface"),
+        Slot::Api(api!("ddraw", "IDirectDrawClipper::QueryInterface", query_interface_clipper, 3)),
         Slot::Api(api!("ddraw", "IDirectDrawClipper::AddRef", add_ref, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawClipper::Release", release, 1)),
         Slot::Api(api!("ddraw", "IDirectDrawClipper::GetClipList", get_clip_list, 4)),
         Slot::Api(api!("ddraw", "IDirectDrawClipper::GetHWnd", get_hwnd, 2)),
-        Slot::Missing("IDirectDrawClipper::Initialize"),
-        Slot::Missing("IDirectDrawClipper::IsClipListChanged"),
+        Slot::Api(api!("ddraw", "IDirectDrawClipper::Initialize", initialize_clipper, 3)),
+        Slot::Api(api!("ddraw", "IDirectDrawClipper::IsClipListChanged", is_clip_list_changed, 2)),
         Slot::Api(api!("ddraw", "IDirectDrawClipper::SetClipList", set_clip_list, 3)),
         Slot::Api(api!("ddraw", "IDirectDrawClipper::SetHWnd", set_hwnd, 3)),
     ],
