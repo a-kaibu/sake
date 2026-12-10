@@ -46,7 +46,11 @@ pub(super) struct Vertex {
     pub x: i128,
     pub y: i128,
     pub z: i128,
+    /// z の単精度のビット (フォグの係数を頂点ごとに計算するため)。
+    pub zbits: u32,
     pub color: u32,
+    /// 頂点フォグの係数 (specular の alpha。0 が霧いっぱい、255 が素通し)。
+    pub fog: u32,
     pub tu: i128,
     pub tv: i128,
 }
@@ -60,7 +64,7 @@ pub(super) struct Vertex {
 /// - 変える: なし
 pub(super) fn vertex(bytes: &[u8]) -> Option<Vertex> {
     let raw = Tlvertex::read(bytes).ok()?;
-    Some(Vertex { x: fixed(raw.sx)?, y: fixed(raw.sy)?, z: fixed(raw.sz).unwrap_or(0), color: raw.color, tu: fixed(raw.tu)?, tv: fixed(raw.tv)? })
+    Some(Vertex { x: fixed(raw.sx)?, y: fixed(raw.sy)?, z: fixed(raw.sz).unwrap_or(0), zbits: raw.sz, color: raw.color, fog: raw.specular.checked_shr(24).unwrap_or(0) & 0xff, tu: fixed(raw.tu)?, tv: fixed(raw.tv)? })
 }
 
 /// 辺の関数: 頂点 a・b の結ぶ線と点 (px, py) の、符号付きの面積の二倍 (値 × 2^64)。
@@ -574,7 +578,18 @@ pub(super) struct Depth<'a> {
     pub zfunc: u32,
 }
 
-/// 画素の経路の設定 — テクスチャとブレンドと深度の束 (引数の数を抑える)。
+/// フォグの設定 — レンダーステート 28 (有効か)・35 (表の様式)・34 (色)・36 (start)・37 (end)・38 (density)。
+#[derive(Clone, Copy)]
+pub(super) struct Fog {
+    pub enable: bool,
+    pub mode: u32,
+    pub color: u32,
+    pub start: u32,
+    pub end: u32,
+    pub density: u32,
+}
+
+/// 画素の経路の設定 — テクスチャとブレンドと深度とフォグの束 (引数の数を抑える)。
 pub(super) struct Pipe<'a> {
     /// テクスチャ (段 0)。
     pub texture: Option<&'a Texture<'a>>,
@@ -582,6 +597,106 @@ pub(super) struct Pipe<'a> {
     pub blend: Blend,
     /// 深度のテスト。
     pub depth: Option<&'a mut Depth<'a>>,
+    /// フォグ。
+    pub fog: Fog,
+}
+
+/// 0 以上の単精度の整数部 (切り捨て)。f32 のビットを組み立て直して `as` を避ける。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 整数部。NaN・負は 0、大きすぎる値は u32::MAX
+/// - 変える: なし
+pub(super) fn trunc_u32(value: f32) -> u32 {
+    if !value.is_finite() || value <= 0.0 {
+        return 0;
+    }
+    let bits = value.to_bits();
+    let exponent = i32::try_from((bits.checked_shr(23).unwrap_or(0)) & 0xff).unwrap_or(0).saturating_sub(127);
+    if exponent < 0 {
+        return 0;
+    }
+    if exponent >= 32 {
+        return u32::MAX;
+    }
+    let mantissa = (bits & 0x7f_ffff) | 0x80_0000;
+    if exponent >= 23 {
+        let shift = u32::try_from(exponent.saturating_sub(23)).unwrap_or(31);
+        mantissa.checked_shl(shift).unwrap_or(u32::MAX)
+    } else {
+        let shift = u32::try_from(23i32.saturating_sub(exponent)).unwrap_or(31);
+        mantissa.checked_shr(shift).unwrap_or(0)
+    }
+}
+
+/// 0 から 255 の小さい整数を単精度に。キャストを避ける。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 値の等しい f32
+/// - 変える: なし
+fn small_f32(value: u32) -> f32 {
+    f32::from(u16::try_from(value).unwrap_or(0))
+}
+
+/// 画素の頂点フォグか表フォグの係数。1 が元の色のまま、0 がフォグの色。
+///
+/// # 契約
+/// - 前: 画素は走査の途中。表フォグの z は投影後の値 (測定は恒等変換)
+/// - 拒む: 失敗しない (溢れれば `None`)
+/// - 後: 0 から 1 の係数
+/// - 変える: なし
+fn fog_factor(fog: Fog, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option<f32> {
+    let weights = weights_of(edges, area)?;
+    if fog.mode == 0 {
+        let mut sum = 0i128;
+        for (vert, weight) in v.iter().zip(weights.iter()) {
+            sum = sum.checked_add(weight.checked_mul(i128::from(vert.fog))?)?;
+        }
+        let numerator = sum.checked_shr(WEIGHT_BITS)?;
+        let value = u32::try_from(numerator.clamp(0, 255)).unwrap_or(0);
+        return Some(small_f32(value) / 255.0);
+    }
+    // 表フォグの係数は画素の z に関数を被せるのではなく、頂点ごとに計算して三角形の中で
+    // 補間する (実機: d3d7fog.golden の tes-0-1 — exp の傾斜は頂点補間の値になる)。
+    let start = f32::from_bits(fog.start);
+    let end = f32::from_bits(fog.end);
+    let density = f32::from_bits(fog.density);
+    let table = |vert: &Vertex| {
+        let z = f32::from_bits(vert.zbits);
+        match fog.mode {
+            1 => (-density * z).exp(),
+            2 => (-(density * z) * (density * z)).exp(),
+            3 => {
+                if end == start { 1.0 } else { (end - z) / (end - start) }
+            }
+            _ => 1.0,
+        }
+        .clamp(0.0, 1.0)
+    };
+    let mut factor = 0.0f32;
+    for (vert, weight) in v.iter().zip(weights.iter()) {
+        factor += table(vert) * small_f32(u32::try_from(*weight).unwrap_or(0)) / 32_768.0;
+    }
+    Some(factor.clamp(0.0, 1.0))
+}
+
+/// 色をフォグで混ぜる。実機の 565 の測定では各チャンネルを切り捨ててから形式へ収める
+/// (d3d7fog.golden — alpha 0x80 の緑フォグは 128 でなく 127 に落ちる)。
+///
+/// # 契約
+/// - 前: factor は 0 から 1
+/// - 拒む: 失敗しない
+/// - 後: フォグを混ぜた (赤, 緑, 青)
+/// - 変える: なし
+fn apply_fog(fog: Fog, channels: (u32, u32, u32), factor: f32) -> (u32, u32, u32) {
+    let one = |channel: u32, shift: u32| {
+        let fog_channel = small_f32(fog.color.checked_shr(shift).unwrap_or(0) & 0xff);
+        trunc_u32(small_f32(channel) * factor + fog_channel * (1.0 - factor))
+    };
+    (one(channels.0, 16), one(channels.1, 8), one(channels.2, 0))
 }
 
 /// 三角形ひとつを画素の経路 (色・テクスチャ・ブレンド・深度) で帯へ走査する。
@@ -652,19 +767,34 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
                 // アルファテスト: 比較を通らなければ書かない (d3d7atest.golden)
                 continue;
             }
-            let raw = if pipe.blend.enable {
-                // ブレンドが効くときは 8 ビットのチャンネルを計算し、描画先と混ぜて書き戻す
+            let raw = if pipe.fog.enable || pipe.blend.enable {
+                // ブレンドかフォグが効くときは 8 ビットのチャンネルを計算する。フォグはテクスチャの後、
+                // 描画先とのブレンドの前に掛かる (実機: d3d7fog.golden)
                 let (mut r, mut g, mut b) = (dr, dg, db);
                 if let (Some(tex), Some(tx)) = (pipe.texture, texel) {
                     (r, g, b) = combine(tex.colorop, (r, g, b), (tx.0, tx.1, tx.2));
                 }
-                let (x32, y32) = match (u32::try_from(at_x).ok(), u32::try_from(cy).ok()) {
-                    (Some(x32), Some(y32)) => (x32, y32),
-                    _ => continue,
-                };
-                match blend_pixel(bytes, plane, format, pipe.blend, (x32, y32), (r, g, b, alpha)) {
-                    Some(raw) => raw,
-                    None => continue,
+                if pipe.fog.enable {
+                    let factor = match fog_factor(pipe.fog, v, edges, area) {
+                        Some(factor) => factor,
+                        None => continue,
+                    };
+                    (r, g, b) = apply_fog(pipe.fog, (r, g, b), factor);
+                }
+                if pipe.blend.enable {
+                    let (x32, y32) = match (u32::try_from(at_x).ok(), u32::try_from(cy).ok()) {
+                        (Some(x32), Some(y32)) => (x32, y32),
+                        _ => continue,
+                    };
+                    match blend_pixel(bytes, plane, format, pipe.blend, (x32, y32), (r, g, b, alpha)) {
+                        Some(raw) => raw,
+                        None => continue,
+                    }
+                } else {
+                    match pack(format, r, g, b) {
+                        Some(raw) => raw,
+                        None => continue,
+                    }
                 }
             } else {
                 match (pipe.texture, texel) {

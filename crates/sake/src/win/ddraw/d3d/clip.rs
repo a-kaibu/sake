@@ -11,6 +11,7 @@ pub(super) struct ClipVertex {
     pub(super) z: f32,
     pub(super) w: f32,
     pub(super) color: u32,
+    pub(super) fog: u32,
     pub(super) tu: u32,
     pub(super) tv: u32,
 }
@@ -67,12 +68,14 @@ fn mix_vertex(a: &ClipVertex, b: &ClipVertex, t: f32) -> ClipVertex {
     let mix = |x: f32, y: f32| x + (y - x) * t;
     let tu = f32::from_bits(a.tu) + (f32::from_bits(b.tu) - f32::from_bits(a.tu)) * t;
     let tv = f32::from_bits(a.tv) + (f32::from_bits(b.tv) - f32::from_bits(a.tv)) * t;
+    let fog = raster::trunc_u32((f32::from(u16::try_from(a.fog).unwrap_or(0)) + (f32::from(u16::try_from(b.fog).unwrap_or(0)) - f32::from(u16::try_from(a.fog).unwrap_or(0))) * t).round().clamp(0.0, 255.0));
     ClipVertex {
         x: mix(a.x, b.x),
         y: mix(a.y, b.y),
         z: mix(a.z, b.z),
         w: mix(a.w, b.w),
         color: mix_color(a.color, b.color, t),
+        fog,
         tu: tu.to_bits(),
         tv: tv.to_bits(),
     }
@@ -199,7 +202,7 @@ fn project(v: &ClipVertex, viewport: &[u32; 6]) -> Option<Vertex> {
     let sx = vpx + (ndc_x + 1.0) * vpw / 2.0;
     let sy = vpy + (1.0 - ndc_y) * vph / 2.0;
     let z_ndc = v.z / v.w;
-    Some(Vertex { x: raster::fixed(sx.to_bits())?, y: raster::fixed(sy.to_bits())?, z: raster::fixed(z_ndc.to_bits()).unwrap_or(0), color: v.color, tu: raster::fixed(v.tu).unwrap_or(0), tv: fixed_or_zero(v.tv) })
+    Some(Vertex { x: raster::fixed(sx.to_bits())?, y: raster::fixed(sy.to_bits())?, z: raster::fixed(z_ndc.to_bits()).unwrap_or(0), color: v.color, fog: v.fog, zbits: z_ndc.to_bits(), tu: raster::fixed(v.tu).unwrap_or(0), tv: fixed_or_zero(v.tv) })
 }
 
 /// clip 空間の頂点列を、z で切って画面へ投影する。三角形は切った多角形を扇に分け、

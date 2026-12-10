@@ -134,6 +134,14 @@ pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, th
             dev.states.get(24).copied().unwrap_or(0),
         ),
     };
+    let fog = raster::Fog {
+        enable: dev.states.get(28).copied().unwrap_or(0) != 0,
+        mode: dev.states.get(35).copied().unwrap_or(0),
+        color: dev.states.get(34).copied().unwrap_or(0),
+        start: dev.states.get(36).copied().unwrap_or(0),
+        end: dev.states.get(37).copied().unwrap_or(0x3f80_0000),
+        density: dev.states.get(38).copied().unwrap_or(0x3f80_0000),
+    };
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
     let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map(|(_, _, v)| *v).unwrap_or_else(|| super::super::texstate_default(0, index));
     let stage_cfg = ((tss(1), tss(2), tss(3)), (tss(4), tss(5), tss(6)), (tss(13), tss(14)), tss(16) == 2);
@@ -203,7 +211,7 @@ pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, th
                 key: *key,
             });
             let mut depth = zband.as_mut().map(|zb| raster::Depth { bytes: zb.bytes.as_mut_slice(), plane: zb.plane, zwrite, zfunc });
-            rasterize(&mut band.bytes, band.plane, format, triple, area, raster::Pipe { texture: view.as_ref(), blend, depth: depth.as_mut() });
+            rasterize(&mut band.bytes, band.plane, format, triple, area, raster::Pipe { texture: view.as_ref(), blend, depth: depth.as_mut(), fog });
         }
     }
     write_band(win, env, &band)?;

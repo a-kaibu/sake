@@ -235,6 +235,15 @@ pub const D3D7MISC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7misc.e
 /// `d3d7misc` の Windows での出力。
 pub const D3D7MISC_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7misc.golden");
 
+/// `d3d7fog` の終了のコード。
+pub const D3D7FOG_EXIT: u32 = 42;
+
+/// Direct3D 7 のフォグのゲスト (`guest/d3d7fog.c`)。
+pub const D3D7FOG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7fog.exe"));
+
+/// `d3d7fog` の Windows での出力。
+pub const D3D7FOG_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7fog.golden");
+
 /// Direct3D 7 の MultiplyTransform のゲスト (`guest/d3d7xform.c`)。
 pub const D3D7XFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7xform.exe"));
 

@@ -18,6 +18,7 @@ struct XyzVertex {
     ny: u32,
     nz: u32,
     color: u32,
+    fog: u32,
     tu: u32,
     tv: u32,
 }
@@ -52,9 +53,48 @@ pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: Xyz
     if flags != 0 {
         return Err(unsupported(api, "0 でないフラグ"));
     }
-    // 位置の形は XYZ (0x2) だけ — XYZRHW は TLVERTEX 経路、それ以外は扱えない
+    // XYZRHW は変換済み — x・y・z・rhw、diffuse・specular・uv の順で読み、そのまま画面へ描く。
+    // 頂点フォグでは specular の alpha が係数になる (実機: d3d7fog.golden)
+    if fvf & 0x0e == 0x04 {
+        let _ = device7(win, api, this)?;
+        if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+            return Ok(Reply::Return(DD_OK));
+        }
+        let stride = fvf_stride(fvf);
+        let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
+        let bytes = read_in(win, env, api, vertices, bytes_len)?;
+        let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
+        let mut verts = Vec::new();
+        for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
+            let bits = |index: usize| chunk.get(index).copied().map(u32::from_le_bytes).unwrap_or(0);
+            let diffuse_at = 4usize;
+            let specular_at = diffuse_at.saturating_add(usize::from(fvf & 0x40 != 0));
+            let uv_at = specular_at.saturating_add(usize::from(fvf & 0x80 != 0));
+            let color = if fvf & 0x40 != 0 { bits(diffuse_at) } else { 0xffff_ffff };
+            let specular = if fvf & 0x80 != 0 { bits(specular_at) } else { 0 };
+            verts.push(raster::Vertex {
+                x: raster::fixed(bits(0)).unwrap_or(0),
+                y: raster::fixed(bits(1)).unwrap_or(0),
+                z: raster::fixed(bits(2)).unwrap_or(0),
+                zbits: bits(2),
+                color,
+                fog: specular.checked_shr(24).unwrap_or(0) & 0xff,
+                tu: if tex_pairs > 0 { raster::fixed(bits(uv_at)).unwrap_or(0) } else { 0 },
+                tv: if tex_pairs > 0 { raster::fixed(bits(uv_at.saturating_add(1))).unwrap_or(0) } else { 0 },
+            });
+        }
+        let verts = if let Some((indices, index_count)) = indices {
+            let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
+            let idx_bytes = read_in(win, env, api, indices, idx_len)?;
+            super::render::remap_by_indices(api, &idx_bytes, index_count, &verts)?
+        } else {
+            verts
+        };
+        return render(win, env, api, this, primtype, &verts);
+    }
+    // 位置の形は XYZ (0x2) だけ — それ以外は扱えない
     if fvf & 0x0e != 0x02 {
-        return Err(unsupported(api, "D3DFVF_XYZ でない位置の形"));
+        return Err(unsupported(api, "D3DFVF_XYZ・XYZRHW でない位置の形"));
     }
     let dev = device7(win, api, this)?;
     let lighting = dev.states.get(137).copied().unwrap_or(1) != 0;
@@ -99,8 +139,10 @@ pub(super) fn xyz_transform(win: &Windows, api: &'static str, this: u32, bytes: 
         let specular_skip = if fvf & 0x80 != 0 { 1usize } else { 0 };
         let uv_at = diffuse_at.saturating_add(if has_diffuse { 1 } else { 0 }).saturating_add(specular_skip);
         let color = if has_diffuse { bits(diffuse_at) } else { 0xffff_ffff };
+        let specular_at = diffuse_at.saturating_add(if has_diffuse { 1 } else { 0 });
+        let specular = if fvf & 0x80 != 0 { bits(specular_at) } else { 0 };
         let has_normal = fvf & 0x10 != 0;
-        raw_verts.push(XyzVertex { x: bits(0), y: bits(1), z: bits(2), nx: if has_normal { bits(3) } else { 0 }, ny: if has_normal { bits(4) } else { 0 }, nz: if has_normal { bits(5) } else { 0 }, color, tu: if tex_pairs > 0 { bits(uv_at) } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1)) } else { 0 } });
+        raw_verts.push(XyzVertex { x: bits(0), y: bits(1), z: bits(2), nx: if has_normal { bits(3) } else { 0 }, ny: if has_normal { bits(4) } else { 0 }, nz: if has_normal { bits(5) } else { 0 }, color, fog: specular.checked_shr(24).unwrap_or(0) & 0xff, tu: if tex_pairs > 0 { bits(uv_at) } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1)) } else { 0 } });
     }
     // 変換 — world (1) × view (2) × projection (3) の合成行列を掛ける
     let dev = device7(win, api, this)?;
@@ -127,7 +169,7 @@ pub(super) fn xyz_transform(win: &Windows, api: &'static str, this: u32, bytes: 
         // ライティングが有効なら灯す — 法線が無ければ黒 (実機: d3d7vert.golden)。
         // 法線があれば方向光・点光の拡散と環境光を足す (d3d7light.golden)
         let color = if lighting { light_vertex(win, api, this, rv, normal_matrix)? } else { rv.color };
-        verts.push(ClipVertex { x: clip[0], y: clip[1], z: clip[2], w: clip[3], color, tu: rv.tu, tv: rv.tv });
+        verts.push(ClipVertex { x: clip[0], y: clip[1], z: clip[2], w: clip[3], color, fog: rv.fog, tu: rv.tu, tv: rv.tv });
     }
     Ok(verts)
 }

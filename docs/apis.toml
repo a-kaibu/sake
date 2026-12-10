@@ -2195,7 +2195,7 @@ contract = "索引の示す頂点で描く — 並べ替えた頂点の列の Dr
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "D3DFVF_XYZ でない位置の形",
+    "D3DFVF_XYZ・XYZRHW でない位置の形",
     "0 でないフラグ",
     "読めない頂点",
     "主面の画素への直のアクセス",
@@ -2526,16 +2526,16 @@ verified = ["d3d7draw.golden: clear-red, clear-r1, clear-mid, clear-part, clear-
 module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitive"
 args = 6
-contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛け、clip 空間で 0<=z<=w に切ってから w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す。z の境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白。法線があれば灯す — 方向光は正規化した方向で max(0, n・-d) の拡散を足し (法線は正規化しない)。点光は頂点へのベクトルを正規化し、max(0, n・-d) を att0+att1・d+att2・d² で割る — 距離が range を超えるか分母が 0 なら灯かない (d3d7light.golden の pl- 系列)。鏡面はステート 29 で有効 — ハーフベクトルで max(0, n・h)^power を材料×光の specular に掛けて足し、放射は材料の emissive をそのまま足す (d3d7light.golden の spec-/emis- 系列)、環境光はステート 139 × 材料の ambient。拡散の源はステート 145 で既定は頂点の diffuse (COLOR1)。×256 の切り捨てで 255 に被る (d3d7light.golden) @test(sake::d3d7ckey d3d7ckey::the_d3d7ckey_scenario_matches_windows) @test(sake::d3d7vert d3d7vert::the_d3d7vert_scenario_matches_windows)"
+contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛け、clip 空間で 0<=z<=w に切ってから w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す。z の境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白。法線があれば灯す — 方向光は正規化した方向で max(0, n・-d) の拡散を足し (法線は正規化しない)。点光は頂点へのベクトルを正規化し、max(0, n・-d) を att0+att1・d+att2・d² で割る — 距離が range を超えるか分母が 0 なら灯かない (d3d7light.golden の pl- 系列)。鏡面はステート 29 で有効 — ハーフベクトルで max(0, n・h)^power を材料×光の specular に掛けて足し、放射は材料の emissive をそのまま足す (d3d7light.golden の spec-/emis- 系列)、環境光はステート 139 × 材料の ambient。拡散の源はステート 145 で既定は頂点の diffuse (COLOR1)。×256 の切り捨てで 255 に被る (d3d7light.golden)。XYZRHW は変換済みの頂点としてそのまま画面へ描く。フォグ (28) が効いていればテクスチャの後・ブレンドの前に混ぜる — 表フォグ linear/exp/exp2 の係数は頂点の画面深度 z から頂点ごとに計算して補間し、頂点フォグ (表の様式 0) では specular の alpha を補間する。色は切り捨てで形式へ収める (d3d7fog.golden) @test(sake::d3d7fog d3d7fog::the_d3d7fog_scenario_matches_windows) @test(sake::d3d7ckey d3d7ckey::the_d3d7ckey_scenario_matches_windows) @test(sake::d3d7vert d3d7vert::the_d3d7vert_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "D3DFVF_XYZ でない位置の形",
+    "D3DFVF_XYZ・XYZRHW でない位置の形",
     "方向光でも点光でもスポットでもない光",
     "0 でないフラグ",
     "読めない引数",
     "主面の画素への直のアクセス",
 ]
-verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz"]
+verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz", "d3d7fog.golden: vf-a00, vf-a40, vf-a80, vf-ac0, vf-aff, vf-nofog, vf-green, tl-z0, tl-z025, tl-z05, tl-z075, tl-z1, tl-z2, tls-0-1, te-z0, te-z05, te-z1, te2-z05, te2-z1, ted2-z05, tlproj-z025, tlw2-z05, tlrhw-z05, tlrhw2-z05, tes-0-1, tl-zneg, tl-nofog"]
 
 [[api]]
 module = "ddraw"
@@ -2557,7 +2557,7 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "書けない出力先",
 ]
-verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)"]
+verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)", "d3d7fog.golden: rs28, rs34, rs35, rs36, rs37, rs38"]
 
 [[api]]
 module = "ddraw"
@@ -2589,7 +2589,7 @@ unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default"]
+verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default", "d3d7fog.golden: vf-a00, tl-z05, te-z05, te2-z05"]
 
 [[api]]
 module = "ddraw"
