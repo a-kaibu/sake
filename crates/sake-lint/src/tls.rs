@@ -46,7 +46,7 @@ pub fn tls_notified(repo: &Repo, report: &mut Report) {
         report.add(CALLS, 1, "開始関数から戻ったスレッドを、end_thread を通さずに直に終わらせている");
     }
     let threads = repo.text(THREADS);
-    let ending = threads.find("fn end_thread(").and_then(|start| threads.get(start..)).and_then(|rest| rest.find("\n    }\n").and_then(|end| rest.get(..end)));
+    let ending = threads.find("fn end_thread(").and_then(|start| threads.get(start..)).and_then(|rest| rest.find("\n    }").and_then(|end| rest.get(..end)));
     if ending.is_none_or(|body| body.matches("env.kernel.terminate_thread(").count() != 1) {
         report.add(THREADS, 1, "end_thread が、知らせる関数の無いとき以外にも直にスレッドを終わらせている");
     }

@@ -41,7 +41,7 @@ pub fn mixer_measured(repo: &Repo, report: &mut Report) {
     if !body(repo.text(TABLE_BUILD), "text").contains(UNTOUCHED) {
         report.add(TABLE_BUILD, 1, "名前の 0 の後ろを Windows が書いていないことを確かめていない (sake はそこを書かない)");
     }
-    let set = body(mixer, "mixer_set_control_details");
+    let set = body(mixer, "mixer_set_control_details").replace("\r\n", "\n");
     let refused = set.find(OUT_OF_RANGE);
     let stored = set.find("mixers.values.insert(");
     if refused.is_none() || stored.is_none() || refused > stored {
