@@ -2164,7 +2164,6 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "D3DFVF_XYZ でない位置の形",
-    "法線のある頂点のライティング",
     "0 でないフラグ",
     "読めない頂点",
     "主面の画素への直のアクセス",
@@ -2238,6 +2237,68 @@ unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
 ]
 verified = ["d3d7vp.golden: gettr-world-default, world, gettr-view-default, gettr-proj-default, gettr-world, world2, gettr-99, gettr-0, gettr-256, gettr-4"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::SetMaterial"
+args = 2
+contract = "材料の 17 個のビット (diffuse・ambient・specular・emissive と power) を据えて DD_OK @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "読めない引数",
+]
+verified = ["d3d7light.golden: setmat, setmat-red"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::GetMaterial"
+args = 2
+contract = "材料の 17 個のビットを写して DD_OK @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7light.golden: getmat"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::SetLight"
+args = 3
+contract = "光を据える。方向光 (type 3) で方向が零なら E_INVALIDARG。enable は番号に紐づき据え直しても消えない (実機: lit-dirhalf) @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "読めない引数",
+]
+verified = ["d3d7light.golden: setlight, setlight-dhalf, setlight-half"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::GetLight"
+args = 3
+contract = "据えた光を写して DD_OK。無ければ零 @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7light.golden: getlight"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::LightEnable"
+args = 3
+contract = "光の番号を灯すか消すかにして DD_OK @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7light.golden: en, lit-noen"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::GetLightEnable"
+args = 3
+contract = "灯いていれば 0x80、消えていれば 0 — RGB エミュレーションは 1 でなく 0x80 を返す (実機測定) @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7light.golden: geten-pre, geten"]
 
 [[api]]
 module = "ddraw"
@@ -2367,11 +2428,11 @@ verified = ["d3d7draw.golden: clear-red, clear-r1, clear-mid, clear-part, clear-
 module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitive"
 args = 6
-contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛けて w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白 @test(sake::d3d7ckey d3d7ckey::the_d3d7ckey_scenario_matches_windows) @test(sake::d3d7vert d3d7vert::the_d3d7vert_scenario_matches_windows)"
+contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛けて w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白。法線があれば灯す — 方向光は正規化した方向で max(0, n・-d) の拡散を足し (法線は正規化しない)、環境光はステート 139 × 材料の ambient。拡散の源はステート 145 で既定は頂点の diffuse (COLOR1)。×256 の切り捨てで 255 に被る (d3d7light.golden) @test(sake::d3d7ckey d3d7ckey::the_d3d7ckey_scenario_matches_windows) @test(sake::d3d7vert d3d7vert::the_d3d7vert_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "D3DFVF_XYZ でない位置の形",
-    "法線のある頂点のライティング",
+    "方向光でない光",
     "0 でないフラグ",
     "読めない引数",
     "主面の画素への直のアクセス",

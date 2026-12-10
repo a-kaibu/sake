@@ -78,6 +78,12 @@ pub(crate) struct Device7 {
     /// SetTextureStageState で書いた値 (段, ステート, 値)。実機は検査しないので段 99 も
     /// ステート 99 も DD_OK (d3d7tss.golden)。読みは既定に倒す。
     pub(crate) texstates: Vec<(u32, u32, u32)>,
+    /// SetMaterial で据えた材料 (17 個のビット — diffuse・ambient・specular・emissive の
+    /// r,g,b,a と power)。既定は全部 0。
+    pub(crate) material: [u32; 17],
+    /// SetLight で据えた光 (番号, 26 個のビット, 灯いているか)。D3DLIGHT7 は type・
+    /// diffuse・specular・ambient・position・direction・range から phi まで。
+    pub(crate) lights: Vec<(u32, [u32; 26], bool)>,
 }
 
 /// IDirect3DVertexBuffer7 の状態。頂点の並びはゲストのメモリにあり、Lock はその番地を返す。

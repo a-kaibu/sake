@@ -1,0 +1,361 @@
+/*
+ * Direct3D 7 のライティング: 方向光と法線のある頂点の色を測る。
+ * SetMaterial・SetLight・LightEnable・環境光の規則。
+ *
+ * 出力には実行のたびに変わる値 (アドレス) を含めない。
+ */
+#include "out.h"
+#include "ddraw.h"
+
+#define DDSCAPS_3DDEVICE 0x2000u
+
+typedef void *HMODULE;
+IMPORT HMODULE WINAPI LoadLibraryA(const char *name);
+IMPORT void *WINAPI GetProcAddress(HMODULE mod, const char *name);
+
+typedef struct D7V D7V;
+typedef struct D7 D7;
+typedef struct DEVV DEVV;
+typedef struct DEV DEV;
+
+struct D7V {
+    UNKNOWN(D7);
+    METHOD(enum_devices, D7 *self, void *cb, void *ctx);
+    METHOD(create_device, D7 *self, const GUID *guid, SURFACE *surface, DEV **device);
+    void *create_vertex_buffer;
+    void *enum_zbuffer_formats;
+    void *evict_managed_textures;
+};
+
+struct D7 {
+    D7V *vtbl;
+};
+
+struct DEVV {
+    UNKNOWN(DEV);
+    void *get_caps;
+    void *enum_texture_formats;
+    HRESULT(WINAPI *begin_scene)(DEV *self);
+    HRESULT(WINAPI *end_scene)(DEV *self);
+    void *get_direct3d;
+    void *set_render_target;
+    void *get_render_target;
+    HRESULT(WINAPI *clear)(DEV *self, DWORD count, void *rects, DWORD flags, DWORD color, DWORD z, DWORD stencil);
+    void *set_transform;
+    void *get_transform;
+    void *set_viewport;
+    void *multiply_transform;
+    void *get_viewport;
+    HRESULT(WINAPI *set_material)(DEV *self, void *material);
+    HRESULT(WINAPI *get_material)(DEV *self, void *material);
+    HRESULT(WINAPI *set_light)(DEV *self, DWORD idx, void *light);
+    HRESULT(WINAPI *get_light)(DEV *self, DWORD idx, void *light);
+    HRESULT(WINAPI *set_render_state)(DEV *self, DWORD state, DWORD value);
+    HRESULT(WINAPI *get_render_state)(DEV *self, DWORD state, DWORD *value);
+    void *begin_state_block;
+    void *end_state_block;
+    void *pre_load;
+    HRESULT(WINAPI *draw_primitive)(DEV *self, DWORD primtype, DWORD fvf, void *verts, DWORD count, DWORD flags);
+    void *draw_indexed_primitive;
+    void *set_clip_status;
+    void *get_clip_status;
+    void *draw_primitive_strided;
+    void *draw_indexed_primitive_strided;
+    void *draw_primitive_vb;
+    void *draw_indexed_primitive_vb;
+    void *compute_sphere_visibility;
+    void *get_texture;
+    void *set_texture;
+    void *get_texture_stage_state;
+    void *set_texture_stage_state;
+    void *validate_device;
+    void *apply_state_block;
+    void *capture_state_block;
+    void *delete_state_block;
+    void *create_state_block;
+    void *load;
+    HRESULT(WINAPI *light_enable)(DEV *self, DWORD idx, DWORD enable);
+    HRESULT(WINAPI *get_light_enable)(DEV *self, DWORD idx, DWORD *enabled);
+};
+
+struct DEV {
+    DEVV *vtbl;
+};
+
+typedef struct {
+    long x1;
+    long y1;
+    long x2;
+    long y2;
+} D3DRECT;
+
+#define D3DCLEAR_TARGET 0x1
+#define D3DPT_TRIANGLELIST 4
+#define D3DFVF_XYZ 0x002
+#define D3DFVF_NORMAL 0x010
+#define D3DFVF_DIFFUSE 0x040
+#define D3DFVF_XYZND (D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE)
+
+static const GUID IID_DD7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
+static const GUID IID_D3D7 = {0xf5049e77, 0x4861, 0x11d2, {0xa4, 0x07, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8}};
+static const GUID GUID_RGB = {0xa4665c60, 0x2673, 0x11cf, {0xa3, 0x1a, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
+
+#define F00 0x00000000ul
+#define F10 0x3f800000ul
+#define F05 0x3f000000ul
+#define FM05 0xbf000000ul
+#define FM1 0xbf800000ul
+#define F07 0x3f3504f3ul /* 0.70710678 — 1/√2 の単精度 */
+#define FM07 0xbf3504f3ul
+
+/* XYZ + NORMAL + DIFFUSE の頂点 — 28 バイト */
+typedef struct {
+    DWORD x;
+    DWORD y;
+    DWORD z;
+    DWORD nx;
+    DWORD ny;
+    DWORD nz;
+    DWORD color;
+} NV;
+
+static NV nvert(DWORD x, DWORD y, DWORD z, DWORD nx, DWORD ny, DWORD nz, DWORD color) {
+    NV v;
+    v.x = x;
+    v.y = y;
+    v.z = z;
+    v.nx = nx;
+    v.ny = ny;
+    v.nz = nz;
+    v.color = color;
+    return v;
+}
+
+static void zero_bytes(void *bytes, DWORD len) {
+    DWORD i;
+    for (i = 0; i < len; i++) ((BYTE *)bytes)[i] = 0;
+}
+
+static DWORD peek(SURFACE *surface, DWORD x, DWORD y) {
+    DDSURFACEDESC2 d;
+    HRESULT hr;
+    DWORD px = 0xdead;
+    zero_bytes(&d, sizeof d);
+    d.size = sizeof d;
+    hr = surface->vtbl->lock(surface, NULL, &d, 0, NULL);
+    if (hr != 0) return 0xbeef;
+    {
+        const BYTE *row = (const BYTE *)d.surface + y * (DWORD)d.pitch;
+        px = (DWORD)(row[x * 2] | ((DWORD)row[x * 2 + 1] << 8));
+    }
+    surface->vtbl->unlock(surface, NULL);
+    return px;
+}
+
+/* 全面を覆う三角形を、一様な法線で描いて中央を読む */
+static void lit_case(DEV *dev, SURFACE *rt, const char *tag, DWORD nx, DWORD ny, DWORD nz, DWORD color) {
+    D3DRECT all = {0, 0, 8, 8};
+    NV verts[3];
+    HRESULT hr;
+    /* 全面を覆う大きな三角形 — NDC の (-1,1),(3,1),(-1,-3) */
+    verts[0] = nvert(FM1, F10, F05, nx, ny, nz, color);
+    verts[1] = nvert(0x40400000ul, F10, F05, nx, ny, nz, color);
+    verts[2] = nvert(FM1, 0xc0400000ul, F05, nx, ny, nz, color);
+    dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
+    dev->vtbl->begin_scene(dev);
+    hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_XYZND, verts, 3, 0);
+    dev->vtbl->end_scene(dev);
+    put(tag);
+    put("=");
+    put_hex((DWORD)hr);
+    put("-px");
+    put_hex(peek(rt, 3, 3));
+    put("\r\n");
+}
+
+static void rs_read(DEV *dev, const char *tag, DWORD state) {
+    DWORD value = 0xaa;
+    HRESULT hr = dev->vtbl->get_render_state(dev, state, &value);
+    put(tag);
+    put("=");
+    put_hex((DWORD)hr);
+    put("-v");
+    put_hex(value);
+    put("\r\n");
+}
+
+int WINAPI entry(void) {
+    HMODULE m;
+    HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
+    DD *dd7;
+    D7 *d7;
+    SURFACE *rt;
+    DEV *dev;
+    DDSURFACEDESC2 desc;
+    HRESULT hr;
+    /* D3DMATERIAL7: diffuse・ambient・specular・emissive (各 r,g,b,a の float) + power */
+    DWORD mat[17];
+    /* D3DLIGHT7: type + diffuse(4) + specular(4) + ambient(4) + position(3) + direction(3)
+       + range・falloff・att0・att1・att2・theta・phi — 26 個の DWORD */
+    DWORD light[26];
+    DWORD got;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    m = LoadLibraryA("ddraw.dll");
+    createex = (void *)GetProcAddress(m, "DirectDrawCreateEx");
+    dd7 = NULL;
+    createex(NULL, (void **)&dd7, &IID_DD7, NULL);
+    dd7->vtbl->set_cooperative_level(dd7, NULL, 8);
+    d7 = NULL;
+    dd7->vtbl->query_interface(dd7, &IID_D3D7, (void **)&d7);
+    zero_bytes(&desc, sizeof desc);
+    desc.size = sizeof desc;
+    desc.flags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT;
+    desc.width = 8;
+    desc.height = 8;
+    desc.format.size = sizeof desc.format;
+    desc.format.flags = DDPF_RGB;
+    desc.format.bit_count = 16;
+    desc.format.red_mask = 0xf800;
+    desc.format.green_mask = 0x7e0;
+    desc.format.blue_mask = 0x1f;
+    desc.caps.caps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY | DDSCAPS_3DDEVICE;
+    rt = NULL;
+    dd7->vtbl->create_surface(dd7, &desc, &rt, NULL);
+    dev = NULL;
+    hr = d7->vtbl->create_device(d7, &GUID_RGB, rt, &dev);
+    line("dev", (DWORD)hr);
+    /* 既定値 — ライティング・環境光・スペキュラ・マテリアルの源 */
+    rs_read(dev, "rs137", 137);
+    rs_read(dev, "rs139", 139);
+    rs_read(dev, "rs29", 29);
+    rs_read(dev, "rs145", 145);
+    /* ライティングは有効のまま — 何も灯さず法線を向けても黒いはず */
+    lit_case(dev, rt, "lit-none", F00, F00, FM1, 0xfffffffful);
+    /* マテリアル — diffuse を白に */
+    zero_bytes(mat, sizeof mat);
+    mat[0] = F10;
+    mat[1] = F10;
+    mat[2] = F10;
+    mat[3] = F10;
+    hr = dev->vtbl->set_material(dev, mat);
+    line("setmat", (DWORD)hr);
+    /* 方向光 — type 3、diffuse 白、direction (0,0,1) */
+    zero_bytes(light, sizeof light);
+    light[0] = 3;
+    light[1] = F10;
+    light[2] = F10;
+    light[3] = F10;
+    light[4] = F10;
+    light[16] = F00;
+    light[17] = F00;
+    light[18] = F10;
+    hr = dev->vtbl->set_light(dev, 0, light);
+    line("setlight", (DWORD)hr);
+    /* まだ enable していない — 法線を光に向けても黒いはず */
+    lit_case(dev, rt, "lit-noen", F00, F00, FM1, 0xfffffffful);
+    /* enable する前に読む — 0 のはず */
+    got = 0xdeadbeef;
+    hr = dev->vtbl->get_light_enable(dev, 0, &got);
+    put("geten-pre=");
+    put_hex((DWORD)hr);
+    put("-v");
+    put_hex(got);
+    put("\r\n");
+    /* enable する */
+    hr = dev->vtbl->light_enable(dev, 0, 1);
+    line("en", (DWORD)hr);
+    got = 0xdead0000;
+    hr = dev->vtbl->get_light_enable(dev, 0, &got);
+    put("geten=");
+    put_hex((DWORD)hr);
+    put("-v");
+    put_hex(got);
+    put("\r\n");
+    /* 法線の向き — 光は direction (0,0,1) */
+    lit_case(dev, rt, "lit-nzm1", F00, F00, FM1, 0xfffffffful);
+    lit_case(dev, rt, "lit-nzp1", F00, F00, F10, 0xfffffffful);
+    lit_case(dev, rt, "lit-nx", F10, F00, F00, 0xfffffffful);
+    /* 45 度 — n = (0, 0.7071, -0.7071) */
+    lit_case(dev, rt, "lit-diag", F00, F07, FM07, 0xfffffffful);
+    /* 半分の長さの法線 — (0,0,-0.5) — 正規化なら白、生の dot なら半分 */
+    lit_case(dev, rt, "lit-nzhalf", F00, F00, FM05, 0xfffffffful);
+    /* 正規化されていない法線 — (0,0,-2) */
+    lit_case(dev, rt, "lit-nzm2", F00, F00, 0xc0000000ul, 0xfffffffful);
+    /* 頂点の diffuse は効くか — 緑にしてみる (マテリアルは白) */
+    lit_case(dev, rt, "lit-green", F00, F00, FM1, 0xff00ff00ul);
+    /* マテリアルを赤だけに — 白い光で赤だけ返るはず */
+    zero_bytes(mat, sizeof mat);
+    mat[0] = F10;
+    mat[3] = F10;
+    hr = dev->vtbl->set_material(dev, mat);
+    line("setmat-red", (DWORD)hr);
+    lit_case(dev, rt, "lit-matred", F00, F00, FM1, 0xfffffffful);
+    /* 光の方向は正規化されるか — direction (0,0,0.5) にしてみる */
+    light[18] = F05;
+    hr = dev->vtbl->set_light(dev, 0, light);
+    line("setlight-dhalf", (DWORD)hr);
+    lit_case(dev, rt, "lit-dirhalf", F00, F00, FM1, 0xfffffffful);
+    light[18] = F10;
+    dev->vtbl->set_light(dev, 0, light);
+    /* 光を半分の明るさに — diffuse (0.5,0.5,0.5) */
+    light[1] = F05;
+    light[2] = F05;
+    light[3] = F05;
+    hr = dev->vtbl->set_light(dev, 0, light);
+    line("setlight-half", (DWORD)hr);
+    /* マテリアルは白に戻す */
+    zero_bytes(mat, sizeof mat);
+    mat[0] = F10;
+    mat[1] = F10;
+    mat[2] = F10;
+    mat[3] = F10;
+    dev->vtbl->set_material(dev, mat);
+    lit_case(dev, rt, "lit-half", F00, F00, FM1, 0xfffffffful);
+    /* 光を白に戻し、環境光 — rs139 を 0x80 のグレーに、マテリアルの ambient を白に */
+    light[1] = F10;
+    light[2] = F10;
+    light[3] = F10;
+    dev->vtbl->set_light(dev, 0, light);
+    hr = dev->vtbl->set_render_state(dev, 139, 0x00808080ul);
+    line("setamb", (DWORD)hr);
+    /* マテリアルの ambient を白に (mat[4..7]) — diffuse は 0 にして環境光だけ見る */
+    zero_bytes(mat, sizeof mat);
+    mat[4] = F10;
+    mat[5] = F10;
+    mat[6] = F10;
+    mat[7] = F10;
+    dev->vtbl->set_material(dev, mat);
+    lit_case(dev, rt, "lit-amb", F00, F00, FM1, 0xfffffffful);
+    /* 環境光だけで、法線を光に背かける — 同じ明るさのはず */
+    lit_case(dev, rt, "lit-amb-back", F00, F00, F10, 0xfffffffful);
+    /* GetMaterial の往復 — 今の材料 (ambient 白) が返るはず */
+    {
+        DWORD back[17];
+        DWORD i;
+        for (i = 0; i < 17; i = i + 1) back[i] = 0xaa;
+        hr = dev->vtbl->get_material(dev, back);
+        put("getmat=");
+        put_hex((DWORD)hr);
+        put("-a4");
+        put_hex(back[4]);
+        put("-a0");
+        put_hex(back[0]);
+        put("\r\n");
+    }
+    /* GetLight の往復 — type と direction の z が返るはず */
+    {
+        DWORD back[26];
+        DWORD i;
+        for (i = 0; i < 26; i = i + 1) back[i] = 0xaa;
+        hr = dev->vtbl->get_light(dev, 0, back);
+        put("getlight=");
+        put_hex((DWORD)hr);
+        put("-t");
+        put_hex(back[0]);
+        put("-dz");
+        put_hex(back[18]);
+        put("\r\n");
+    }
+    ExitProcess(42);
+    return 0;
+}

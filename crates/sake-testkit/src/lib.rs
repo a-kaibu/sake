@@ -199,6 +199,15 @@ pub const D3D7XFORM_EXIT: u32 = 42;
 /// `d3d7vert` の終了のコード。
 pub const D3D7VERT_EXIT: u32 = 42;
 
+/// `d3d7light` の終了のコード。
+pub const D3D7LIGHT_EXIT: u32 = 42;
+
+/// Direct3D 7 のライティングのゲスト (`guest/d3d7light.c`)。
+pub const D3D7LIGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7light.exe"));
+
+/// `d3d7light` の Windows での出力。
+pub const D3D7LIGHT_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7light.golden");
+
 /// Direct3D 7 の MultiplyTransform のゲスト (`guest/d3d7xform.c`)。
 pub const D3D7XFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7xform.exe"));
 

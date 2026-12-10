@@ -49,6 +49,21 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - SetTextAlign は値を確かめず覚えて前の値を返す。GetCurrentObject は選べない種類 (領域 8 など) に 0 を返す (unsupported ではない)
 - SetPaletteEntries はパレットの終わりまでに収まった数を返す
 
+## ライティング (d3d7light) — 実装済みの規則
+
+- 方向光 (type 3) のみ実装。点光・スポットは unsupported
+- **法線は正規化しない** — 生の内積を使う (lit-nzhalf: (0,0,-0.5) は半分の明るさ)。
+  **光の方向は正規化する** (lit-dirhalf: direction (0,0,0.5) でも白)
+- 拡散は max(0, n・-d) をチャンネルごとに 源×光の色×dot — 源はステート 145 で
+  既定 1 (COLOR1) = 頂点の diffuse。材料の diffuse は既定では使われない (lit-matred)
+- 環境光はステート 139 (既定 0) × 材料の ambient — 向きに無関係に加わる (lit-amb-back)
+- 8 ビットへの変換は ×256 の切り捨てで 255 に被る (0.5→128・1/√2→181 — ブレンドの
+  因子 ONE=256 と同じスケール)
+- **enable は番号に紐づく** — SetLight で据え直しても灯いたまま (lit-dirhalf)
+- GetLightEnable は灯いていれば **0x80** を返す (1 ではない — RGB エミュレーションの癖)
+- SetLight は方向光で方向が零なら E_INVALIDARG
+- 法線の変換 (回転部分)・specular (29)・emissive は未測定 — 精度の深井戸候補
+
 ## 変換のパイプライン (d3d7vert) — 実装済みの規則
 
 - XYZ 系の頂点 (位置ビット 0x2) は world(1)×view(2)×projection(3) の合成行列を掛け、w で割り
