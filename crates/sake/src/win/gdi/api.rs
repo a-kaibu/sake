@@ -327,7 +327,10 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
     if win.gdi.is_dead_dc(Hgdi(dc)) {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    let current = dc_of(win, API, dc)?;
+    let (surface, brush, pen, font) = {
+        let current = dc_ref_of(win, API, dc)?;
+        (current.surface, current.brush, current.pen, current.font)
+    };
     let (object, dc) = (Hgdi(object), Hgdi(dc));
     // 標準のパレットは選べず、ERROR_INVALID_FUNCTION で NULL (guest/fontselect.golden の memory.stock15)。
     if win.gdi.is_stock(object) && matches!(win.gdi.get(object), Some(Object::Palette(_))) {
@@ -359,16 +362,18 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
     };
     let old = match selected {
         Selected::Bitmap => {
-            let previous = current.bitmap().ok_or(unsupported(API, "ウィンドウの DC へのビットマップ"))?;
+            let Surface::Bitmap(previous) = surface else {
+                return Err(unsupported(API, "ウィンドウの DC へのビットマップ"));
+            };
             win.gdi.set_owner(previous, None);
             if !win.gdi.is_stock(object) {
                 win.gdi.set_owner(object, Some(dc));
             }
             previous
         }
-        Selected::Brush => current.brush,
-        Selected::Pen => current.pen,
-        Selected::Font => current.font,
+        Selected::Brush => brush,
+        Selected::Pen => pen,
+        Selected::Font => font,
     };
     let state = win.gdi.dc_state_mut(dc).ok_or(state("選んだ DC が無い"))?;
     match selected {
@@ -541,8 +546,8 @@ pub(super) fn solid_brush(win: &mut Windows, api: &'static str, color: u32) -> R
 /// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count`
 /// - 失敗: 何も変えない
 fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
-    let current = dc_of(win, api, dc)?;
-    let dib = win.gdi.dib_of(&current).ok_or(unsupported(api, "色表の無い DIB"))?;
+    let current = dc_ref_of(win, api, dc)?;
+    let dib = win.gdi.dib_of(current).ok_or(unsupported(api, "色表の無い DIB"))?;
     if dib.layout.depth() != Depth::Indexed8 {
         return Err(unsupported(api, "色表の無い DIB"));
     }

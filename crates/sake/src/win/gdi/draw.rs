@@ -4,7 +4,7 @@
 //! 読み、書き換えて書き戻す (ゲストが直に書いた内容も、そのまま次の描画が見る)。ウィンドウの DC の
 //! 画素は、ウィンドウのクライアントの面 (32 ビット、上から下への行) にある。
 
-use super::api::{dc_of, read_guest, write_guest};
+use super::api::{dc_of, dc_ref_of, read_guest, write_guest};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::Attributes;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
@@ -1750,10 +1750,12 @@ enum Origin {
 /// - 失敗: 変えうる env — 書く途中で止まる。原点は変えない
 /// - 順序: 前の原点を書いてから原点を変える
 fn set_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Origin, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
-    let current = dc_of(win, api, dc)?;
-    let previous = match which {
-        Origin::Viewport => current.viewport,
-        Origin::Window => current.window,
+    let previous = {
+        let current = dc_ref_of(win, api, dc)?;
+        match which {
+            Origin::Viewport => current.viewport,
+            Origin::Window => current.window,
+        }
     };
     if old != 0 {
         let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
@@ -1798,7 +1800,7 @@ pub(super) fn set_window_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, arg
 /// - 失敗: 何も変えない
 pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, left, top, right, bottom]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IntersectClipRect";
-    let current = dc_of(win, API, dc)?;
+    let current = dc_ref_of(win, API, dc)?;
     let [left, top, right, bottom] = [left, top, right, bottom].map(u32::cast_signed);
     if right < left || bottom < top {
         return Err(unsupported(API, "左と右か上と下が逆の矩形"));
@@ -1806,7 +1808,7 @@ pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     let (x0, y0) = current.device(left, top);
     let (x1, y1) = current.device(right, bottom);
     let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
-    let clip = current.clip.map_or_else(|| Region::rect(rect), |clip| clip.intersect(rect));
+    let clip = current.clip.as_ref().map_or_else(|| Region::rect(rect), |clip| clip.intersect(rect));
     win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     // 重なりが空でも、面の中の一つの矩形でも COMPLEXREGION を返す (Windows 実機、
     // guest/gdi.golden の clip.intersect・clip.fresh.inside・clip.apart・clip.cover)。
@@ -1829,9 +1831,9 @@ pub(super) fn pt_visible(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, x, y]: 
     if dc == 0 {
         return Ok(Reply::Return(0xffffffff));
     }
-    let current = dc_of(win, API, dc)?;
-    let bounds = surface_bounds(win, API, &current)?;
-    let region = clipped(&current, bounds);
+    let current = dc_ref_of(win, API, dc)?;
+    let bounds = surface_bounds(win, API, current)?;
+    let region = clipped(current, bounds);
     let (px, py) = current.device(x.cast_signed(), y.cast_signed());
     let inside = region.areas().iter().any(|a| px >= a.left && px < a.right && py >= a.top && py < a.bottom);
     Ok(Reply::Return(u32::from(inside)))
@@ -1859,9 +1861,9 @@ pub(super) fn rect_visible(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, re
         Ok(words) => words,
         Err(_) => return Err(unsupported(API, "読めない RECT")),
     };
-    let current = dc_of(win, API, dc)?;
-    let bounds = surface_bounds(win, API, &current)?;
-    let region = clipped(&current, bounds);
+    let current = dc_ref_of(win, API, dc)?;
+    let bounds = surface_bounds(win, API, current)?;
+    let region = clipped(current, bounds);
     let (x0, y0) = current.device(left, top);
     let (x1, y1) = current.device(right, bottom);
     let query = Area { left: x0, top: y0, right: x1, bottom: y1 };
@@ -1884,8 +1886,7 @@ pub(super) fn offset_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, x,
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let current = dc_of(win, API, dc)?;
-    let Some(clip) = current.clip.clone() else { return Ok(Reply::Return(0)) };
+    let Some(clip) = dc_ref_of(win, API, dc)?.clip.clone() else { return Ok(Reply::Return(0)) };
     let moved = clip.offset(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
     let code = super::regions::complexity(&moved);
     win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(moved);
@@ -1907,17 +1908,20 @@ pub(super) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, 
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let current = dc_of(win, API, dc)?;
-    let bounds = surface_bounds(win, API, &current)?;
-    let (x0, y0) = current.device(left.cast_signed(), top.cast_signed());
-    let (x1, y1) = current.device(right.cast_signed(), bottom.cast_signed());
-    let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
-    // 抜くのは clip そのもの (面と重ねない — guest/gdiclip.golden の exclude)。clip が無ければ面の全体。
-    let clip = current.clip.clone().unwrap_or_else(|| Region::rect(bounds));
-    let mut rows = Vec::new();
-    for area in clip.areas() {
-        rows.extend(area.subtract(rect));
-    }
+    let rows = {
+        let current = dc_ref_of(win, API, dc)?;
+        let bounds = surface_bounds(win, API, current)?;
+        let (x0, y0) = current.device(left.cast_signed(), top.cast_signed());
+        let (x1, y1) = current.device(right.cast_signed(), bottom.cast_signed());
+        let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
+        // 抜くのは clip そのもの (面と重ねない — guest/gdiclip.golden の exclude)。clip が無ければ面の全体。
+        let clip = current.clip.clone().unwrap_or_else(|| Region::rect(bounds));
+        let mut rows = Vec::new();
+        for area in clip.areas() {
+            rows.extend(area.subtract(rect));
+        }
+        rows
+    };
     let region = super::regions::combine_scanline(&rows, &[], super::regions::Mode::Or);
     let code = super::regions::complexity(&region);
     win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(region);
@@ -1937,10 +1941,10 @@ pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rec
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let current = dc_of(win, API, dc)?;
-    let bounds = surface_bounds(win, API, &current)?;
+    let current = dc_ref_of(win, API, dc)?;
+    let bounds = surface_bounds(win, API, current)?;
     // clip の領域 (無ければ面の全体) と面の全体の重なり。
-    let region = clipped(&current, bounds);
+    let region = clipped(current, bounds);
     let (code, area) = match region.bounds() {
         None => (1, Area { left: 0, top: 0, right: 0, bottom: 0 }),
         Some(area) => {
@@ -1966,7 +1970,7 @@ pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rec
 /// - 失敗: 何も変えない
 pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SelectClipRgn";
-    dc_of(win, API, dc)?;
+    dc_ref_of(win, API, dc)?;
     if region == 0 {
         win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
         return Ok(Reply::Return(SIMPLEREGION));
@@ -1974,8 +1978,8 @@ pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, re
     // 領域は写しで持つ — 選んだ後で元の領域を変えても clip は変わらない (guest/gdirgn.golden)。
     let clip = win.gdi.region(Hgdi(region)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
     // 答えの複雑さは面の範囲との重なりで測る (clip 自体は面に切らない — guest/gdiclip.golden の select)。
-    let current = dc_of(win, API, dc)?;
-    let bounds = surface_bounds(win, API, &current)?;
+    let current = dc_ref_of(win, API, dc)?;
+    let bounds = surface_bounds(win, API, current)?;
     let complexity = super::regions::complexity(&clip.intersect(bounds));
     win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     Ok(Reply::Return(complexity))
@@ -1990,7 +1994,7 @@ pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, re
 pub(super) fn ext_select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region, mode]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "ExtSelectClipRgn";
     use super::regions::{Mode, combine_scanline, complexity};
-    dc_of(win, API, dc)?;
+    dc_ref_of(win, API, dc)?;
     let mode = Mode::of(mode).ok_or(unsupported(API, "測っていないモード"))?;
     if region == 0 {
         return Ok(Reply::Return(0));
@@ -2019,7 +2023,7 @@ pub(super) fn ext_select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
 pub(super) fn get_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetClipRgn";
     use crate::win::gdi::Object;
-    let current = dc_of(win, API, dc)?;
+    let current = dc_ref_of(win, API, dc)?;
     if region == 0 {
         return Ok(Reply::Return(0));
     }
