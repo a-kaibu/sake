@@ -2239,6 +2239,16 @@ unsupported = [
 verified = ["d3d7vp.golden: gettr-world-default, world, gettr-view-default, gettr-proj-default, gettr-world, world2, gettr-99, gettr-0, gettr-256, gettr-4"]
 
 [[api]]
+name = "IDirect3DDevice7::MultiplyTransform"
+args = 3
+contract = "種類 1 から 6 なら行列を 引数×現在 の積で更新 — 積は逐次に単精度で丸め、単位行列との積は元のビットのまま。それ以外の種類は E_INVALIDARG @test(sake::d3d7xform d3d7xform::the_d3d7xform_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "NULL の行列",
+    "読めない行列",
+]
+
+[[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
 args = 1

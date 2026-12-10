@@ -193,6 +193,15 @@ pub const D3D7TEX32: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7tex32
 /// `d3d7tex32` の Windows での出力。
 pub const D3D7TEX32_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7tex32.golden");
 
+/// `d3d7xform` の終了のコード。
+pub const D3D7XFORM_EXIT: u32 = 42;
+
+/// Direct3D 7 の MultiplyTransform のゲスト (`guest/d3d7xform.c`)。
+pub const D3D7XFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7xform.exe"));
+
+/// `d3d7xform` の Windows での出力。
+pub const D3D7XFORM_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7xform.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 

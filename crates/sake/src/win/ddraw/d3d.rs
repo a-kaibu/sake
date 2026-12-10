@@ -441,6 +441,56 @@ pub(super) fn get_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     Ok(Reply::Return(DD_OK))
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、読めない入力なら `End`、
+///   NULL の行列なら `End` (実機はクラッシュする)
+/// - 後: 種類 1 から 6 なら行列を 引数×現在 の積で更新して DD_OK (積は逐次に単精度で丸める —
+///   実機: d3d7xform.golden で全 16 要素がビット一致)。それ以外の種類は E_INVALIDARG。
+///   単位行列との積は元のビットのまま
+/// - 変える: win.ddraw, env
+/// - 失敗: 変えうる env
+pub(super) fn multiply_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [this, st, matrix]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::MultiplyTransform";
+    const E_INVALIDARG: u32 = 0x8007_0057;
+    if matrix == 0 {
+        return Err(unsupported(API, "NULL の行列"));
+    }
+    let _ = device7(win, API, this)?;
+    if !(1..=6).contains(&st) {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let bytes = read_in(win, env, API, matrix, 64)?;
+    let mut arg = [0u32; 16];
+    for (slot, chunk) in arg.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
+        *slot = u32::from_le_bytes(*chunk);
+    }
+    let dev = device7_mut(win, API, this)?;
+    let Some(cur) = dev.transforms.get_mut(usize::try_from(st).unwrap_or(usize::MAX)) else {
+        return Ok(Reply::Return(E_INVALIDARG));
+    };
+    // 積は 引数×現在 — 各演算を単精度で丸めながら左から順に足す (実機: d3d7xform.golden。
+    // 拡張精度の蓄積ではない — 16 要素全部が逐次丸めでだけ一致する)
+    let current = *cur;
+    let mut collected = Vec::with_capacity(16);
+    for row in arg.as_chunks::<4>().0 {
+        for j in 0..4usize {
+            let mut acc = 0.0f32;
+            let column = current.iter().skip(j).step_by(4);
+            for (a, c) in row.iter().zip(column) {
+                acc += f32::from_bits(*a) * f32::from_bits(*c);
+            }
+            collected.push(acc.to_bits());
+        }
+    }
+    let mut out = [0u32; 16];
+    for (slot, value) in out.iter_mut().zip(collected.iter()) {
+        *slot = *value;
+    }
+    *cur = out;
+    Ok(Reply::Return(DD_OK))
+}
+
 /// 実機: NULL の描画先 (d3d7rt.golden の setrt-null)。
 const DDERR_SETRT_NULL: u32 = 0x8876_0082;
 
