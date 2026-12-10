@@ -7,7 +7,7 @@
 use super::api::{dc_of, read_guest, write_guest};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::Attributes;
-use super::{Bitmap, Brush, Dc, Dib, Format, Hgdi, Surface, device};
+use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::{At, FALSE, TRUE, unsupported};
@@ -56,7 +56,7 @@ impl Pixels {
 
 /// 描く先: DC の状態、画素、面とシステムの領域と clip の重なり。
 pub(super) struct Target {
-    pub dc: Dc,
+    pub dc: DcState,
     pub pixels: Pixels,
     pub clip: Region,
 }
@@ -98,7 +98,7 @@ fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
 /// # 契約
 /// - 前: なし
 /// - 後: `bounds` とシステムの clip と DC の clip (在るもの) の重なり @test(the_gdi_scenario_matches_windows)
-fn clipped(dc: &Dc, bounds: Area) -> Region {
+fn clipped(dc: &DcState, bounds: Area) -> Region {
     let mut clip = Region::rect(bounds);
     for limit in [&dc.system, &dc.clip].into_iter().flatten() {
         clip = clip.intersect_region(limit);
@@ -114,7 +114,7 @@ fn clipped(dc: &Dc, bounds: Area) -> Region {
 /// - 後: DC の面の範囲 (装置の座標)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn surface_bounds(win: &Windows, api: &'static str, current: &Dc) -> Result<Area, End> {
+fn surface_bounds(win: &Windows, api: &'static str, current: &DcState) -> Result<Area, End> {
     let bounds = match current.surface {
         Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
             Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
@@ -166,7 +166,7 @@ fn rop_code(rop: u32) -> u8 {
 /// - 拒む: 負の幅か高さなら `End`
 /// - 後: 論理の左上を装置の座標にし、その大きさの矩形
 /// - 失敗: 何も変えない
-fn area(api: &'static str, dc: &Dc, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
+fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let (width, height) = (width.cast_signed(), height.cast_signed());
     if width < 0 || height < 0 {
         return Err(unsupported(api, "負の幅か高さ"));
@@ -404,7 +404,7 @@ pub(super) fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
 /// - 拒む: DC のブラシが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の選んでいるブラシ
 /// - 失敗: 何も変えない
-fn selected_brush(win: &Windows, dc: &Dc) -> Result<Brush, End> {
+fn selected_brush(win: &Windows, dc: &DcState) -> Result<Brush, End> {
     win.gdi.brush(dc.brush).ok_or(state("DC のブラシが無い"))
 }
 
@@ -1119,7 +1119,7 @@ fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> R
 /// - 前: なし
 /// - 拒む: 色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値
-fn pen_color(win: &Windows, api: &'static str, pixels: &Pixels, dc: &Dc) -> Result<u32, End> {
+fn pen_color(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<u32, End> {
     let Some(pen) = win.gdi.pen(dc.pen) else {
         return Ok(0);
     };
@@ -1227,7 +1227,7 @@ pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
     let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
     draw_line(win, env, &target, (x0, y0), (x1, y1), color)?;
     // 位置を終点に (装置の座標ではなく論理のまま)。
-    if let Some(current) = win.gdi.dc_mut(Hgdi(dc)) {
+    if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
         current.attributes.position = [x.cast_signed(), y.cast_signed()];
     }
     Ok(Reply::Return(TRUE))
@@ -1761,7 +1761,7 @@ fn set_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Or
             return Err(unsupported(api, "書けない POINT"));
         }
     }
-    let slot = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let value = (x.cast_signed(), y.cast_signed());
     match which {
         Origin::Viewport => slot.viewport = value,
@@ -1807,7 +1807,7 @@ pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     let (x1, y1) = current.device(right, bottom);
     let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
     let clip = current.clip.map_or_else(|| Region::rect(rect), |clip| clip.intersect(rect));
-    win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
+    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     // 重なりが空でも、面の中の一つの矩形でも COMPLEXREGION を返す (Windows 実機、
     // guest/gdi.golden の clip.intersect・clip.fresh.inside・clip.apart・clip.cover)。
     Ok(Reply::Return(COMPLEXREGION))
@@ -1888,7 +1888,7 @@ pub(super) fn offset_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, x,
     let Some(clip) = current.clip.clone() else { return Ok(Reply::Return(0)) };
     let moved = clip.offset(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
     let code = super::regions::complexity(&moved);
-    win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(moved);
+    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(moved);
     Ok(Reply::Return(code))
 }
 
@@ -1920,7 +1920,7 @@ pub(super) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, 
     }
     let region = super::regions::combine_scanline(&rows, &[], super::regions::Mode::Or);
     let code = super::regions::complexity(&region);
-    win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(region);
+    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(region);
     Ok(Reply::Return(code))
 }
 
@@ -1968,7 +1968,7 @@ pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, re
     const API: &str = "SelectClipRgn";
     dc_of(win, API, dc)?;
     if region == 0 {
-        win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
+        win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
         return Ok(Reply::Return(SIMPLEREGION));
     }
     // 領域は写しで持つ — 選んだ後で元の領域を変えても clip は変わらない (guest/gdirgn.golden)。
@@ -1977,7 +1977,7 @@ pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, re
     let current = dc_of(win, API, dc)?;
     let bounds = surface_bounds(win, API, &current)?;
     let complexity = super::regions::complexity(&clip.intersect(bounds));
-    win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
+    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     Ok(Reply::Return(complexity))
 }
 
@@ -1996,7 +1996,7 @@ pub(super) fn ext_select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
         return Ok(Reply::Return(0));
     }
     let rgn = win.gdi.region(Hgdi(region)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
-    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let combined = match (&current.clip, mode) {
         // clip が無ければ面の全体は無限なので、AND は領域そのもの、OR も無限 — 測っていないので領域をそのままにするのは COPY と同じ形に限る。
         (None, Mode::Copy) => rgn,
@@ -2042,7 +2042,7 @@ pub(super) fn get_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, regio
 /// - 後: 領域の矩形を装置の座標にした列
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn region_device_areas(dc: &Dc, region: &Region) -> Result<Vec<Area>, End> {
+fn region_device_areas(dc: &DcState, region: &Region) -> Result<Vec<Area>, End> {
     let mut out = Vec::new();
     for area in region.areas() {
         let clamp32 = |v: i64| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
@@ -2272,7 +2272,7 @@ pub(super) fn polyline_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let logical = [i32::from_le_bytes(xb), i32::from_le_bytes(yb)];
-    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     current.attributes.position = logical;
     Ok(Reply::Return(TRUE))
 }

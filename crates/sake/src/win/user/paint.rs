@@ -54,7 +54,7 @@ fn own_dc(win: &mut Windows, hwnd: Hwnd, system: Region) -> Result<Option<Hgdi>,
             dc
         }
     };
-    let dc = win.gdi.dc_mut(handle).ok_or(state("ウィンドウの DC が無い"))?;
+    let dc = win.gdi.dc_state_mut(handle).ok_or(state("ウィンドウの DC が無い"))?;
     dc.system = Some(system);
     Ok(Some(handle))
 }
@@ -261,7 +261,7 @@ pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, pai
         Some(WindowDc { hwnd: owner, kind: DcKind::Paint }) if owner.0 == hwnd => {}
         Some(WindowDc { hwnd: owner, kind: DcKind::Own }) if owner.0 == hwnd => {
             let bounds = super::seq::window_bounds(win, Hwnd(hwnd))?;
-            win.gdi.dc_mut(dc).ok_or(state("ウィンドウの DC が無い"))?.system = Some(Region::rect(bounds));
+            win.gdi.dc_state_mut(dc).ok_or(state("ウィンドウの DC が無い"))?.system = Some(Region::rect(bounds));
             present(win, env, Hwnd(hwnd));
             return Ok(Reply::Return(TRUE));
         }

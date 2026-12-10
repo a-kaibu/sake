@@ -128,9 +128,9 @@ pub enum Surface {
     Screen,
 }
 
-/// DC の状態。
+/// SaveDC が保存する DC の状態。
 #[derive(Debug, PartialEq, Eq)]
-pub struct Dc {
+pub struct DcState {
     /// 描く先。
     pub surface: Surface,
     /// 選んでいるブラシ。
@@ -189,13 +189,13 @@ impl Attributes {
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
-impl Clone for Dc {
-    fn clone(&self) -> Dc {
-        Dc { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+impl Clone for DcState {
+    fn clone(&self) -> DcState {
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
     }
 }
 
-impl Dc {
+impl DcState {
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
     ///
     /// # 契約
@@ -219,6 +219,25 @@ impl Dc {
     pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
         let axis = |value: i32, window: i32, viewport: i32| i64::from(value).saturating_sub(i64::from(window)).saturating_add(i64::from(viewport));
         (axis(x, self.window.0, self.viewport.0), axis(y, self.window.1, self.viewport.1))
+    }
+}
+
+/// DC。現在の状態に加えて、SaveDC で積んだ状態をその DC 自身が持つ。
+///
+/// 積み場は DC の状態ではないので、SaveDC の写しには入らない。DC を消せば積み場も
+/// そのオブジェクトと一緒に消える。
+#[derive(Debug, PartialEq, Eq)]
+pub struct Dc {
+    /// 現在の状態。
+    pub state: DcState,
+    /// SaveDC で積んだ状態 (深さは 1 始まりで、積んだ数)。RestoreDC で戻すと、戻した深さとその上は捨てる。
+    pub saved: Vec<DcState>,
+}
+
+/// 現在の状態と積み場を写す。読むだけの API は [`Gdi::dc`] で積み場を写さない。
+impl Clone for Dc {
+    fn clone(&self) -> Dc {
+        Dc { state: self.state.clone(), saved: self.saved.clone() }
     }
 }
 
@@ -264,8 +283,6 @@ pub struct Gdi {
     pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<fontlist::Walk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
-    /// SaveDC で積んだ DC の状態 (深さは 1 始まりで、積んだ数)。RestoreDC で戻すと、戻した深さとその上は捨てる。
-    pub(crate) saved_dcs: BTreeMap<Hgdi, Vec<Dc>>,
     /// AddFontMemResourceEx で登録したフォント (ハンドルと読んだフォント)。同じフォントを重ねて登録できる (参照で数える)。
     pub(crate) memfonts: Vec<(u32, ttf::Ttf)>,
     /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
@@ -275,7 +292,7 @@ pub struct Gdi {
 impl Default for Gdi {
     fn default() -> Gdi {
         let objects = stock_objects().into_iter().map(|(index, object)| (stock(index), object)).collect();
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), saved_dcs: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1 }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), memfonts: Vec::new(), next_memfont: 1 }
     }
 }
 
@@ -315,16 +332,15 @@ impl Gdi {
     /// # 契約
     /// - 前: なし
     /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::fontselect fontselect::the_default_host_matches_windows)
-    /// - 変える: self.objects, self.dead_dcs, self.saved_dcs
+    /// - 変える: self.objects, self.dead_dcs
     pub fn retire_dc(&mut self, handle: Hgdi) {
         let bitmap = match self.objects.get(&handle) {
-            Some(Object::Dc(dc)) => dc.bitmap(),
+            Some(Object::Dc(dc)) => dc.state.bitmap(),
             _ => None,
         };
         if let Some(bitmap) = bitmap {
             self.set_owner(bitmap, None);
         }
-        self.saved_dcs.remove(&handle);
         self.objects.remove(&handle);
         self.dead_dcs.insert(handle);
     }
@@ -356,7 +372,7 @@ impl Gdi {
     /// - 後: ペン `handle` を選んでいる DC があるか @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn pen_in_use(&self, handle: Hgdi) -> bool {
-        self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.pen == handle))
+        self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.state.pen == handle))
     }
 
     /// ペンかフォントを、消したものにする (ハンドルは残る)。
@@ -402,7 +418,7 @@ impl Gdi {
     /// - 後: パレット `handle` を選んでいる DC があるか @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
     pub fn palette_in_use(&self, handle: Hgdi) -> bool {
-        self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.palette == handle))
+        self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.state.palette == handle))
     }
 
     /// 標準のオブジェクトか (消せない)。
@@ -469,7 +485,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }
+        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
     }
 
     /// 画面の DC か。
@@ -503,7 +519,7 @@ impl Gdi {
     /// - 後: ウィンドウ `hwnd` の DC を全て消す (他は残す) @test(the_gui_scenario_matches_windows)
     /// - 変える: self.objects
     pub fn forget_window(&mut self, hwnd: Hwnd) {
-        self.objects.retain(|_, object| !matches!(object, Object::Dc(Dc { surface: Surface::Window(owner), .. }) if *owner == hwnd));
+        self.objects.retain(|_, object| !matches!(object, Object::Dc(Dc { state: DcState { surface: Surface::Window(owner), .. }, .. }) if *owner == hwnd));
     }
 
     /// 登録してハンドルを返す。番号が尽きたら `None`。
@@ -560,25 +576,39 @@ impl Gdi {
     /// # 契約
     /// - 前: なし
     /// - 拒む: DC でなければ `None`
-    /// - 後: DC の状態の写し @test(the_gdi_scenario_matches_windows)
+    /// - 後: DC の現在の状態の写し (SaveDC の積み場は写さない) @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub fn dc(&self, handle: Hgdi) -> Option<Dc> {
+    pub fn dc(&self, handle: Hgdi) -> Option<DcState> {
         match self.objects.get(&handle) {
-            Some(Object::Dc(dc)) => Some(dc.clone()),
+            Some(Object::Dc(dc)) => Some(dc.state.clone()),
             Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
 
-    /// DC の状態を書き換える。
+    /// DC のオブジェクトを書き換える (現在の状態と SaveDC の積み場)。
     ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: DC でなければ `None`
-    /// - 後: 書き換えられる DC の状態を貸す @test(the_gdi_scenario_matches_windows)
+    /// - 後: 書き換えられる DC のオブジェクトを貸す @test(the_gdi_scenario_matches_windows)
     /// - 変える: self.objects
-    pub fn dc_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
+    fn dc_object_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+        }
+    }
+
+    /// DC の現在の状態を書き換える。SaveDC の積み場は貸さない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: DC でなければ `None`
+    /// - 後: 書き換えられる現在の状態を貸す @test(the_gdi_scenario_matches_windows)
+    /// - 変える: self.objects
+    pub fn dc_state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState> {
+        match self.objects.get_mut(&handle) {
+            Some(Object::Dc(dc)) => Some(&mut dc.state),
             Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
@@ -661,7 +691,7 @@ impl Gdi {
     /// - 拒む: DC が DIB を選んでいなければ `None`
     /// - 後: DC が選んでいる DIB @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub fn dib_of(&self, dc: &Dc) -> Option<&Dib> {
+    pub fn dib_of(&self, dc: &DcState) -> Option<&Dib> {
         match self.bitmap(dc.bitmap()?)? {
             Bitmap::Dib(dib) => Some(dib),
             Bitmap::Default | Bitmap::Device(_) => None,
@@ -682,22 +712,50 @@ impl Gdi {
         }
     }
 
-    /// DC の状態を保存していた状態に戻し、ビットマップの持ち主も DC の描く先と一致させる。
+    /// DC の現在の状態をその DC の積み場へ写し、深さ (1 始まり) を返す。
     ///
-    /// SelectObject と同じく、前のビットマップを放してから戻した先のビットマップをこの DC のものにする。
-    /// 標準のビットマップには持ち主を付けない。
+    /// 積み場は DC のオブジェクトの中にある。写しには積み場自身を入れないので、深さに関係なく
+    /// 1 段の大きさで済む。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: DC でなければ `false` で何も変えない
-    /// - 後: DC なら状態を `snapshot` にして `true` @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+    /// - 拒む: DC でなければ `None` で何も変えない
+    /// - 後: DC なら状態を積んで深さを返す @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
     /// - 変える: self.objects
-    pub fn restore_dc(&mut self, handle: Hgdi, snapshot: Dc) -> bool {
-        let previous = match self.objects.get(&handle) {
-            Some(Object::Dc(dc)) => dc.bitmap(),
-            _ => return false,
+    pub fn save_dc(&mut self, handle: Hgdi) -> Option<u32> {
+        let dc = self.dc_object_mut(handle)?;
+        dc.saved.push(dc.state.clone());
+        Some(u32::try_from(dc.saved.len()).unwrap_or(u32::MAX))
+    }
+
+    /// DC を保存していた状態に戻し、ビットマップの持ち主も DC の描く先と一致させる。
+    ///
+    /// SelectObject と同じく、前のビットマップを放してから戻した先のビットマップをこの DC のものにする。
+    /// 標準のビットマップには持ち主を付けない。戻した深さとその上は積み場から捨てる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: DC でなければ `None`、戻す先が無ければ `Some(false)` で何も変えない
+    /// - 後: 戻せれば状態を戻して `Some(true)` @test(sake::gditext gditext::the_gditext_scenario_matches_windows) @test(saved_states_restore_bitmap_owner)
+    /// - 変える: self.objects
+    pub fn restore_dc(&mut self, handle: Hgdi, level: i32) -> Option<bool> {
+        let (index, previous, next) = {
+            let Some(Object::Dc(dc)) = self.objects.get(&handle) else {
+                return None;
+            };
+            let len = i64::try_from(dc.saved.len()).unwrap_or(i64::MAX);
+            // 戻した後の積み場の深さ: 正なら level - 1、負なら len + level。
+            let rest = if level > 0 { i64::from(level).saturating_sub(1) } else { len.saturating_add(i64::from(level)) };
+            if level == 0 || rest < 0 || rest >= len {
+                return Some(false);
+            }
+            let index = usize::try_from(rest).unwrap_or(usize::MAX);
+            let snapshot = dc.saved.get(index)?;
+            (index, dc.state.bitmap(), snapshot.bitmap())
         };
-        let next = snapshot.bitmap();
+        let dc = self.dc_object_mut(handle)?;
+        let mut discarded = dc.saved.split_off(index);
+        dc.state = discarded.remove(0);
         if previous != next {
             if let Some(previous) = previous {
                 self.set_owner(previous, None);
@@ -706,11 +764,7 @@ impl Gdi {
                 self.set_owner(next, Some(handle));
             }
         }
-        let Some(Object::Dc(dc)) = self.objects.get_mut(&handle) else {
-            return false;
-        };
-        *dc = snapshot;
-        true
+        Some(true)
     }
 
     /// ビットマップを選んでいる DC を書き換える。
@@ -746,6 +800,9 @@ impl Gdi {
     /// - 後: ブラシ `handle` を選んでいる DC があるか @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn brush_in_use(&self, handle: Hgdi) -> bool {
-        self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.brush == handle))
+        self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.state.brush == handle))
     }
 }
+
+#[cfg(test)]
+mod state_tests;

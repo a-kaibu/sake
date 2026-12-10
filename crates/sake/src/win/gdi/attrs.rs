@@ -108,7 +108,7 @@ fn set_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
     }
     dc_of(win, api, dc)?;
-    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let slot = value_of(&mut current.attributes, which);
     let previous = *slot;
     *slot = value;
@@ -286,7 +286,7 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     {
         return Ok(reply);
     }
-    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     *point_of(&mut current.attributes, which) = [x.cast_signed(), y.cast_signed()];
     Ok(Reply::Return(TRUE))
 }
@@ -409,7 +409,7 @@ fn set_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, e
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0x8000_0000);
     }
     dc_of(win, API, dc)?;
-    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let previous = current.attributes.extra;
     current.attributes.extra = i32::from_le_bytes(extra.to_le_bytes());
     Ok(Reply::Return(u32::from_le_bytes(previous.to_le_bytes())))
@@ -445,7 +445,7 @@ fn set_arc_direction(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, dir]: [u
     if dir != 1 && dir != 2 {
         return Ok(Reply::Return(0));
     }
-    let current = win.gdi.dc_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let previous = current.attributes.arc_direction;
     current.attributes.arc_direction = dir;
     Ok(Reply::Return(previous))
@@ -498,10 +498,8 @@ fn save_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc]: [u32; 1]) -> Re
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let snapshot = dc_of(win, API, dc)?;
-    win.gdi.saved_dcs.entry(Hgdi(dc)).or_default().push(snapshot);
-    let depth = win.gdi.saved_dcs.get(&Hgdi(dc)).map(Vec::len).unwrap_or(0);
-    Ok(Reply::Return(u32::try_from(depth).unwrap_or(u32::MAX)))
+    let depth = win.gdi.save_dc(Hgdi(dc)).ok_or(unsupported(API, "DC でないハンドル"))?;
+    Ok(Reply::Return(depth))
 }
 
 /// GDI の RestoreDC: 積んだ状態に戻す。負の数は今の深さからさかのぼる数、正の数は絶対の深さ。
@@ -521,22 +519,7 @@ fn restore_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc, level]: [u32;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let _ = dc_of(win, API, dc)?;
     let level = i32::from_le_bytes(level.to_le_bytes());
-    let stack = win.gdi.saved_dcs.get(&Hgdi(dc)).map_or(&[][..], Vec::as_slice);
-    let len = i64::try_from(stack.len()).unwrap_or(i64::MAX);
-    // 戻した後の積み場の深さ: 正なら level - 1、負なら len + level。
-    let rest = if level > 0 { i64::from(level).saturating_sub(1) } else { len.saturating_add(i64::from(level)) };
-    if level == 0 || rest < 0 || rest >= len {
-        return Ok(Reply::Return(FALSE));
-    }
-    let index = usize::try_from(rest).unwrap_or(usize::MAX);
-    let Some(snapshot) = stack.get(index).cloned() else {
-        return Ok(Reply::Return(FALSE));
-    };
-    win.gdi.saved_dcs.entry(Hgdi(dc)).or_default().truncate(index);
-    if !win.gdi.restore_dc(Hgdi(dc), snapshot) {
-        return Err(state("DC が無い"));
-    }
-    Ok(Reply::Return(TRUE))
+    let restored = win.gdi.restore_dc(Hgdi(dc), level).ok_or(unsupported(API, "DC でないハンドル"))?;
+    Ok(Reply::Return(if restored { TRUE } else { FALSE }))
 }

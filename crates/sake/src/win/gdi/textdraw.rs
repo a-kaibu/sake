@@ -183,7 +183,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     // TA_UPDATECP なら位置を進める (論理の座標)。
     if align & 1 != 0 {
         let nx = x.wrapping_add(width);
-        if let Some(state) = win.gdi.dc_mut(Hgdi(dc_handle)) {
+        if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc_handle)) {
             state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(y).unwrap_or(0)];
         }
     }

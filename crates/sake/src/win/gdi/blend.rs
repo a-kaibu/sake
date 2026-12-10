@@ -2,7 +2,7 @@
 
 use super::api::{dc_of, read_guest, write_guest};
 use super::surface::{Depth, Layout};
-use super::{Bitmap, Dc, Dib, Surface};
+use super::{Bitmap, DcState, Dib, Surface};
 use crate::end::End;
 use crate::win::api::{At, FALSE, TRUE, unsupported};
 use crate::win::state;
@@ -171,7 +171,7 @@ fn blend_spots(layout: &Layout, bits: u32, stride: usize, area: &BlendArea) -> R
 /// - 前: なし
 /// - 拒む: DC でないハンドル、ビットマップでない面、DIB でないビットマップなら `End`
 /// - 後: その DC が選んでいるビットマップの DIB の写し
-fn dib_for_blend(win: &Windows, api: &'static str, dc: &Dc) -> Result<Dib, End> {
+fn dib_for_blend(win: &Windows, api: &'static str, dc: &DcState) -> Result<Dib, End> {
     let Surface::Bitmap(handle) = dc.surface else { return Err(unsupported(api, "ビットマップでない面")) };
     let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(handle) else { return Err(unsupported(api, "DIB でないビットマップ")) };
     Ok(dib.clone())

@@ -6,7 +6,7 @@ use kome::Resource;
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
 use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, polygon, polyline, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
-use super::{Bitmap, Brush, Dc, Dib, Hgdi, Life, Object, Surface};
+use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
 use crate::win::error::WinError;
 use crate::guest::{PAGE, Va, align_up, host_len};
@@ -103,7 +103,7 @@ pub(super) fn write_guest(win: &Windows, env: &mut Env<'_>, addr: u32, bytes: &[
 /// - 拒む: DC でないハンドルなら `End`
 /// - 後: そのハンドルの DC の写し
 /// - 失敗: 何も変えない
-pub(super) fn dc_of(win: &Windows, api: &'static str, handle: u32) -> Result<Dc, End> {
+pub(super) fn dc_of(win: &Windows, api: &'static str, handle: u32) -> Result<DcState, End> {
     win.gdi.dc(Hgdi(handle)).ok_or(unsupported(api, "DC でないハンドル"))
 }
 
@@ -362,7 +362,7 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
         Selected::Pen => current.pen,
         Selected::Font => current.font,
     };
-    let state = win.gdi.dc_mut(dc).ok_or(state("選んだ DC が無い"))?;
+    let state = win.gdi.dc_state_mut(dc).ok_or(state("選んだ DC が無い"))?;
     match selected {
         Selected::Bitmap => state.surface = Surface::Bitmap(object),
         Selected::Brush => state.brush = object,

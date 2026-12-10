@@ -107,7 +107,7 @@ fn select_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, palette, _]: [
     if win.gdi.palette(Hgdi(palette)).is_none() {
         return Err(unsupported(API, "パレットでないハンドル"));
     }
-    let state = win.gdi.dc_mut(Hgdi(dc)).ok_or(unsupported(API, "DC でないハンドル"))?;
+    let state = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(unsupported(API, "DC でないハンドル"))?;
     if let Surface::Window(_) = state.surface {
         return Err(unsupported(API, "ウィンドウの DC"));
     }
