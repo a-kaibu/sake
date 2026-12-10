@@ -13,7 +13,7 @@
 module = "gdi32"
 name = "AddFontMemResourceEx"
 args = 4
-contract = "メモリにあるフォントを登録: NULL か大きさ 0 なら NULL、他は登録してハンドル、数の出力先にフォントの数 (TrueType は 1)。同じフォントを重ねて登録できる。最後のエラーは変えない。"
+contract = "メモリにあるフォントを登録: NULL か大きさ 0 なら NULL、他は登録してハンドル、数の出力先にフォントの数 (cp932 のカバレッジの無い TrueType は 1、cp932 のカバレッジのある測定フォントは charset つきの face を数えて 2)。同じフォントを重ねて登録できる。最後のエラーは変えない。"
 unsupported = ["読めないフォントのバイト列", "TrueType でないか読めない表か複合のグリフのフォント", "NULL の数の出力先", "書けない出力先"]
 verified = ["gdifont.golden: mf.zero, mf.null, mf.ok, mf.count, mf.again, mf.count2, rm, gone.font, gone.h"]
 
@@ -1080,9 +1080,9 @@ verified = ["gditext.golden: abc.AB, abc.null"]
 module = "gdi32"
 name = "GetCharWidth32A"
 args = 4
-contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、0xFF を越える範囲は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は glyph 0 の幅、0xffff を越える番号は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
-verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana"]
+verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii"]
 
 [[api]]
 module = "user32"
@@ -1782,17 +1782,17 @@ verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 module = "gdi32"
 name = "GetTextExtentExPointA"
 args = 7
-contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでも ASCII を同じ規則で測る。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでは ASCII に加え、SHIFTJIS_CHARSET の cp932 も測る。累積幅はバイトの番号ごとで、2 バイト文字の両方のバイトに同じ値を書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
-verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit"]
+verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit, j16x.cp9.fit, j16x.cp13.fit, j16x.cp18.fit, j16x.cp27.fit, j16x.cp99.fit"]
 
 [[api]]
 module = "gdi32"
 name = "GetTextExtentPoint32A"
 args = 4
-contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
-verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null"]
+verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x"]
 
 [[api]]
 module = "gdi32"

@@ -44,6 +44,18 @@ impl Unit {
     pub fn first(self) -> u8 {
         self.first
     }
+
+    /// 2 バイト目。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 2 バイトの単位ならそのバイト、1 バイトなら `None` @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    /// - 変える: なし
+    #[must_use]
+    pub fn trail(self) -> Option<u8> {
+        self.trail
+    }
 }
 
 /// cp932 のバイト列を文字の単位に分ける反復子。

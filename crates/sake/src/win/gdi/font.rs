@@ -226,12 +226,12 @@ pub(super) fn font_object(win: &Windows, env: &mut Env<'_>, font: &Font, size: u
 /// GDI の AddFontMemResourceEx: メモリにあるフォントを登録する。
 ///
 /// 実機で測った規則 (guest/gdifont.golden): NULL か大きさ 0 なら NULL。登録できればハンドルと、
-/// 数の出力先にフォントの数 (TrueType のフォントは 1)。同じフォントを重ねて登録できる (外すのは登録の数だけ要る)。
+/// 数の出力先にフォントの数 (cp932 のカバレッジがなければ 1、あれば charset つきの face を数えて 2)。同じフォントを重ねて登録できる (外すのは登録の数だけ要る)。
 ///
 /// # 契約
 /// - 前: `font` に大きさの分だけゲストのメモリがある
 /// - 拒む: 読めないフォントのバイト列、TrueType でないか読めない表、複合のグリフのあるフォント、NULL の数の出力先、書けない出力先なら `End`
-/// - 後: NULL か大きさ 0 なら NULL。他は登録してハンドルを返し、数にフォントの数 (1) を書く。最後のエラーは変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: NULL か大きさ 0 なら NULL。他は登録してハンドルを返し、数にフォントの数 (cp932 のカバレッジがなければ 1、あれば 2) を書く。最後のエラーは変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 読むために借りる
 fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font, size, _reserved, count]: [u32; 4]) -> Result<Reply, End> {
@@ -247,8 +247,11 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font
     }
     let handle = win.gdi.next_memfont;
     win.gdi.next_memfont = win.gdi.next_memfont.wrapping_add(1);
+    // 実機では cp932 のカバレッジを持つこのフォントで、登録数が 2 になる
+    // (charset つきの face が別に数えられる。guest/gdifont.golden)。
+    let count_value: u32 = if parsed.os2.map(|os2| os2.cp932).unwrap_or(false) { 2 } else { 1 };
     win.gdi.memfonts.push((handle, parsed));
-    if !write_guest(win, env, count, &1u32.to_le_bytes())? {
+    if !write_guest(win, env, count, &count_value.to_le_bytes())? {
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(handle))

@@ -13,6 +13,8 @@ pub struct Os2 {
     pub win_ascent: u16,
     /// usWinDescent。
     pub win_descent: u16,
+    /// ulCodePageRange1 の bit 17 (cp932) が立っているか。
+    pub cp932: bool,
 }
 
 /// 読んだフォント。
@@ -317,7 +319,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
         font.num_glyphs = 0;
     }
     if let Some(os2) = get(b"OS/2") {
-        font.os2 = Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)? });
+        font.os2 = Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).map(|range| range & 0x0002_0000 != 0).unwrap_or(false) });
     }
     if let Some(post) = get(b"post") {
         font.fixed_pitch = post.u32(12)? != 0;

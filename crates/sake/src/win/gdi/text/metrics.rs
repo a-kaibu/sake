@@ -139,6 +139,70 @@ pub(super) enum MemfontError {
     NoOutline,
 }
 
+/// SHIFTJIS_CHARSET (128) の論理フォントか。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: lfCharSet が 128 なら true
+/// - 変える: なし
+fn shiftjis(logical: &crate::win::gdi::font::Font) -> bool {
+    logical.header.get(5).copied().unwrap_or(0).to_le_bytes()[3] == 0x80
+}
+
+/// 欠けた文字の幅 (cmap に無い番号を引いて glyph 0 の advance を使う)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 大きさが決まらなければ `Unsized`
+/// - 後: glyph 0 の幅
+/// - 変える: なし
+fn missing_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font) -> Result<i64, MemfontError> {
+    crate::win::gdi::textfont::width(ttf, logical, u32::MAX).ok_or(MemfontError::Unsized)
+}
+
+/// 読めた Unicode の番号の幅。
+///
+/// # 契約
+/// - 前: `decoded` は空でない
+/// - 拒む: 大きさが決まらなければ `Unsized`
+/// - 後: 最初の文字の幅
+/// - 変える: なし
+fn decoded_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, decoded: &[u16]) -> Result<i64, MemfontError> {
+    let cp = u32::from(decoded.first().copied().unwrap_or(0));
+    crate::win::gdi::textfont::width(ttf, logical, cp).ok_or(MemfontError::Unsized)
+}
+
+/// SHIFTJIS_CHARSET の GetCharWidth32A の番号の幅。0x82a0 は cp932 の 82 a0 (あ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 0xffff を越える番号か制御文字なら `NonAscii`、大きさが決まらなければ `Unsized`
+/// - 後: 文字の幅。cp932 として正しくない番号は glyph 0 の幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 変える: なし
+fn memfont_sjis_code_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, code: u32) -> Result<i64, MemfontError> {
+    use crate::win::codepage::cp932::{self, Invalid};
+    if code > 0xffff {
+        return Err(MemfontError::NonAscii);
+    }
+    if code < 0x100 {
+        let byte = u8::try_from(code).unwrap_or_default();
+        if byte < 0x20 || byte == 0x7f {
+            return Err(MemfontError::NonAscii);
+        }
+        if let Ok(decoded) = cp932::decode(&[byte], Invalid::Fail) {
+            return decoded_width(ttf, logical, &decoded);
+        }
+        return missing_width(ttf, logical);
+    }
+    let [lo, hi, ..] = code.to_le_bytes();
+    if encoding::is_lead(hi) && encoding::is_trail(lo)
+        && let Ok(decoded) = cp932::decode(&[hi, lo], Invalid::Fail)
+    {
+        return decoded_width(ttf, logical, &decoded);
+    }
+    missing_width(ttf, logical)
+}
+
 /// メモリフォントの ASCII の範囲の幅。
 ///
 /// # 契約
@@ -150,6 +214,10 @@ pub(super) enum MemfontError {
 pub(super) fn memfont_width_range(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, first: u32, last: u32) -> Result<Vec<i64>, MemfontError> {
     let mut widths = Vec::new();
     for code in first..=last {
+        if shiftjis(logical) {
+            widths.push(memfont_sjis_code_width(ttf, logical, code)?);
+            continue;
+        }
         let byte = u8::try_from(code).map_err(|_| MemfontError::NonAscii)?;
         if byte < 0x20 || byte == 0x7f {
             return Err(MemfontError::NonAscii);
@@ -194,12 +262,27 @@ pub(super) struct MemfontMeasure {
 /// - 拒む: 制御文字なら `NonAscii`
 /// - 後: Unicode の番号 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
-fn memfont_unit_code(unit: Unit) -> Result<u32, MemfontError> {
+fn memfont_unit_code(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
+    use crate::win::codepage::cp932::{self, Invalid};
     let first = unit.first();
-    if unit.is_double() || !(0x20..=0x7e).contains(&first) {
+    if !shiftjis(logical) {
+        if unit.is_double() || !(0x20..=0x7e).contains(&first) {
+            return Err(MemfontError::NonAscii);
+        }
+        return Ok(Some(u32::from(first)));
+    }
+    let mut bytes = vec![first];
+    if let Some(trail) = unit.trail() {
+        bytes.push(trail);
+    }
+    let Ok(decoded) = cp932::decode(&bytes, Invalid::Fail) else {
+        return Ok(None);
+    };
+    let cp = u32::from(decoded.first().copied().unwrap_or(0));
+    if cp > 0x7f && crate::win::gdi::ttf::glyph_of(ttf, cp) == 0 {
         return Err(MemfontError::NonAscii);
     }
-    Ok(u32::from(first))
+    Ok(Some(cp))
 }
 
 /// メモリフォントの文字列の幅。文字の間隔を 1 文字ごとに足す。
@@ -214,11 +297,15 @@ pub(super) fn measure_memfont(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::
     let mut width = 0i64;
     let mut cumulative_by_byte = Vec::with_capacity(bytes.len());
     for unit in encoding::units(bytes) {
-        let cp = memfont_unit_code(unit)?;
-        let base = crate::win::gdi::textfont::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?;
+        let base = match memfont_unit_code(ttf, logical, unit)? {
+            Some(cp) => crate::win::gdi::textfont::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?,
+            None => crate::win::gdi::textfont::metrics(ttf, logical).and_then(|m| m.get(5).copied()).ok_or(MemfontError::Unsized)?,
+        };
         let w = memfont_extra(base, extra);
         width = width.checked_add(w).ok_or(MemfontError::Overflow)?;
-        cumulative_by_byte.push(width);
+        for _ in 0..unit.byte_len() {
+            cumulative_by_byte.push(width);
+        }
     }
     Ok(MemfontMeasure { width, cumulative_by_byte })
 }

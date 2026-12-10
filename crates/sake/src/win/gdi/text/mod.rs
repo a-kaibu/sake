@@ -205,7 +205,8 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
         if first > last {
             return Ok(Reply::Return(1));
         }
-        if last > 0xff {
+        let sjis = logical.header.get(5).copied().unwrap_or(0).to_le_bytes()[3] == 0x80;
+        if last > if sjis { 0xffff } else { 0xff } {
             return Ok(Reply::Return(0));
         }
         let widths = metrics::memfont_width_range(&ttf, &logical, first, last).map_err(|error| memfont_error(API, error))?;
