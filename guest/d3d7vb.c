@@ -68,7 +68,7 @@ struct DEVV {
     void *get_material;
     void *set_light;
     void *get_light;
-    void *set_render_state;
+    HRESULT(WINAPI *set_render_state)(DEV *self, DWORD state, DWORD value);
     void *get_render_state;
     void *begin_state_block;
     void *end_state_block;
@@ -80,7 +80,7 @@ struct DEVV {
     void *draw_primitive_strided;
     void *draw_indexed_primitive_strided;
     HRESULT(WINAPI *draw_primitive_vb)(DEV *self, DWORD primtype, VB *vb, DWORD start, DWORD count, DWORD flags);
-    void *draw_indexed_primitive_vb;
+    HRESULT(WINAPI *draw_indexed_primitive_vb)(DEV *self, DWORD primtype, VB *vb, DWORD start, DWORD count, WORD *indices, DWORD icount, DWORD flags);
     void *compute_sphere_visibility;
 };
 
@@ -328,6 +328,32 @@ int WINAPI entry(void) {
     }
     hr = vb->vtbl->unlock(vb);
     line("unlock2", (DWORD)hr);
+    /* 索引のある描画 — 頂点 0・1・2 を 2・1・0 の順で */
+    {
+        static const WORD idx[3] = {0, 1, 2};
+        D3DRECT all = {0, 0, 8, 8};
+        dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
+        dev->vtbl->set_render_state(dev, 22, 1);
+        dev->vtbl->begin_scene(dev);
+        hr = dev->vtbl->draw_indexed_primitive_vb(dev, D3DPT_TRIANGLELIST, vb, 0, 3, (WORD *)idx, 3, 0);
+        dev->vtbl->end_scene(dev);
+        line("drawivb", (DWORD)hr);
+        put("drawivb-px=");
+        put_hex(peek(rt));
+        put("\r\n");
+        /* 検査 — 未知の種類・0 の索引数・奇数の索引数 */
+        dev->vtbl->begin_scene(dev);
+        hr = dev->vtbl->draw_indexed_primitive_vb(dev, 99, vb, 0, 3, (WORD *)idx, 3, 0);
+        line("drawivb-badtype", (DWORD)hr);
+        hr = dev->vtbl->draw_indexed_primitive_vb(dev, D3DPT_TRIANGLELIST, vb, 0, 3, (WORD *)idx, 0, 0);
+        line("drawivb-zero", (DWORD)hr);
+        hr = dev->vtbl->draw_indexed_primitive_vb(dev, D3DPT_TRIANGLELIST, vb, 0, 3, (WORD *)idx, 4, 0);
+        line("drawivb-four", (DWORD)hr);
+        hr = dev->vtbl->draw_indexed_primitive_vb(dev, D3DPT_TRIANGLELIST, vb, 0, 3, (WORD *)idx, 3, 1);
+        line("drawivb-flag1", (DWORD)hr);
+        dev->vtbl->end_scene(dev);
+        dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
+    }
     /* ロックしていないのに Unlock */
     hr = vb->vtbl->unlock(vb);
     line("unlock-bare", (DWORD)hr);

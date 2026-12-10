@@ -703,6 +703,48 @@ pub(super) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<'_>, _: At, [th
 
 /// # 契約
 /// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、頂点バッファでないポインタ、
+///   D3DFVF_TLVERTEX でないバッファ (描くとき)、頂点の数を超える索引なら `End`。
+///   NULL のバッファは実機でクラッシュするので `End`
+/// - 後: 索引の示すバッファの頂点で描く — 索引はバッファの先頭からの絶対の位置。
+///   未知の種類は E_FAIL。索引の数 0 は DD_OK (d3d7vb.golden)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 頂点か索引の読み書きの途中で止まる
+pub(super) fn draw_indexed_primitive_vb(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, vb, start, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveVB";
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    const D3DFVF_TLVERTEX: u32 = 0x1c4;
+    const E_FAIL: u32 = 0x8000_4005;
+    let _ = device7(win, API, this)?;
+    if vb == 0 {
+        return Err(unsupported(API, "NULL の頂点バッファ (実機はクラッシュする)"));
+    }
+    let buffer = vertex_buffer(win, API, vb)?;
+    let (fvf, numverts, memory) = (buffer.fvf, buffer.numverts, buffer.memory);
+    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+        return Ok(Reply::Return(E_FAIL));
+    }
+    if index_count == 0 {
+        return Ok(Reply::Return(DD_OK));
+    }
+    if fvf != D3DFVF_TLVERTEX {
+        return Err(unsupported(API, "D3DFVF_TLVERTEX でない頂点バッファの描画"));
+    }
+    let bytes_len = numverts.checked_mul(32).ok_or(state("頂点の大きさ"))?;
+    let bytes = read_in(win, env, API, memory, bytes_len)?;
+    let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
+    let idx_bytes = read_in(win, env, API, indices, idx_len)?;
+    let verts = parse_vertices(&bytes, numverts)?;
+    let remapped = remap_by_indices(API, &idx_bytes, index_count, &verts)?;
+    let _ = (start, count, flags);
+    render(win, env, API, this, primtype, &remapped)
+}
+
+/// # 契約
+/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ、
 ///   ステンシルの消去、対応しない形式の描画先、読めない矩形なら `End`
 /// - 後: フラグ 0 なら E_INVALIDARG、ZBUFFER (z の面は付かない) なら D3DERR_ZBUFFER_NOTPRESENT。
@@ -847,7 +889,19 @@ pub(super) fn draw_indexed_primitive(win: &mut Windows, env: &mut Env<'_>, _: At
     let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
     let idx_bytes = read_in(win, env, API, indices, idx_len)?;
     let verts = parse_vertices(&bytes, count)?;
-    // 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする
+    let remapped = remap_by_indices(API, &idx_bytes, index_count, &verts)?;
+    render(win, env, API, this, primtype, &remapped)
+}
+
+/// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 頂点の数を超える索引なら `End`
+/// - 後: 索引の示す頂点の列 — i 番目は verts[indices[i]]
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn remap_by_indices(api: &'static str, idx_bytes: &[u8], index_count: u32, verts: &[Vertex]) -> Result<Vec<Vertex>, End> {
     let mut remapped = Vec::new();
     for at in 0..usize::try_from(index_count).unwrap_or(usize::MAX) {
         let low = at.checked_mul(2).ok_or(state("索引の番号"))?;
@@ -855,9 +909,9 @@ pub(super) fn draw_indexed_primitive(win: &mut Windows, env: &mut Env<'_>, _: At
         let mut two = [0u8; 2];
         two.copy_from_slice(pair);
         let pick = usize::from(u16::from_le_bytes(two));
-        remapped.push(*verts.get(pick).ok_or(unsupported(API, "頂点の数を超える索引"))?);
+        remapped.push(*verts.get(pick).ok_or(unsupported(api, "頂点の数を超える索引"))?);
     }
-    render(win, env, API, this, primtype, &remapped)
+    Ok(remapped)
 }
 
 

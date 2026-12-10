@@ -185,4 +185,6 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   書かない。DrawPrimitiveVB は未知の種類が E_FAIL (DrawPrimitive の DD_OK と違う!)、
   範囲の外れは描かず DD_OK。NULL のバッファ・NULL の desc は実機でクラッシュ。
   VB の vtable の並びは Lock・Unlock・ProcessVertices・GetVertexBufferDesc・Optimize —
-  ProcessVertices が先 (並びを間違えると実機でクラッシュして調べにくい)
+  ProcessVertices が先 (並びを間違えると実機でクラッシュして調べにくい)。
+  DrawIndexedPrimitiveVB は 7 引数 (start・count・indices・icount・flags) — D3D3 時代の
+  5 引数と違うのでヘッダの見る場所に注意。索引はバッファ先頭からの絶対位置

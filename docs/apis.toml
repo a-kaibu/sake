@@ -2306,6 +2306,20 @@ verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badty
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::DrawIndexedPrimitiveVB"
+args = 8
+contract = "索引の示すバッファの頂点で描く — 索引はバッファの先頭からの絶対の位置。未知の種類は E_FAIL、索引の数 0 は DD_OK (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+    "NULL の頂点バッファ (実機はクラッシュする)",
+    "D3DFVF_TLVERTEX でない頂点バッファの描画",
+    "頂点の数を超える索引",
+]
+verified = ["d3d7vb.golden: drawivb, drawivb-px, drawivb-badtype, drawivb-zero, drawivb-four, drawivb-flag1"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
 args = 1
 contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"
