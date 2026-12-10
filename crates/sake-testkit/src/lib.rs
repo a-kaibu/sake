@@ -85,6 +85,15 @@ pub const D3D7DEV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7dev.exe
 /// Direct3D 7 の装置の作成のゲストが Windows で書く出力。
 pub const D3D7DEV_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7dev.golden");
 
+/// `d3d7draw` の終了のコード。
+pub const D3D7DRAW_EXIT: u32 = 42;
+
+/// Direct3D 7 の描画の基礎のゲスト (`guest/d3d7draw.c`)。
+pub const D3D7DRAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7draw.exe"));
+
+/// `d3d7draw` の Windows での出力。
+pub const D3D7DRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7draw.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 

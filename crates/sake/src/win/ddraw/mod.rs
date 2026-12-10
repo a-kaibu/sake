@@ -63,6 +63,8 @@ pub(crate) struct Device7 {
     pub(crate) surface: u32,
     /// レンダーステート (0 から 255。無効なステートの値は読まない)。
     pub(crate) states: [u32; 256],
+    /// BeginScene と EndScene の間か。
+    pub(crate) in_scene: bool,
 }
 
 /// DirectDraw の状態。

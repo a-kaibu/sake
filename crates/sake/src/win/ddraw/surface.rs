@@ -331,11 +331,11 @@ pub(super) fn set_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this, cl
 }
 
 /// 面の矩形の行の帯をゲストのメモリから読む: 帯の先頭の番地、帯の並び、帯の中の矩形、内容。
-struct Band {
+pub(super) struct Band {
     addr: u32,
-    plane: Plane,
-    rect: Rect,
-    bytes: Vec<u8>,
+    pub(super) plane: Plane,
+    pub(super) rect: Rect,
+    pub(super) bytes: Vec<u8>,
 }
 
 /// # 契約
@@ -344,7 +344,7 @@ struct Band {
 /// - 後: 矩形の行の帯の番地・並び・帯の中へ動かした矩形と、その画素のバイト列
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-fn read_band(win: &Windows, env: &mut Env<'_>, api: &'static str, surface: &Surface, rect: Rect) -> Result<Band, End> {
+pub(super) fn read_band(win: &Windows, env: &mut Env<'_>, api: &'static str, surface: &Surface, rect: Rect) -> Result<Band, End> {
     let pixels = pixels_of(surface, api)?;
     let top = u32::try_from(rect.top).map_err(|_| state("帯の上"))?;
     let bottom = u32::try_from(rect.bottom).map_err(|_| state("帯の下"))?;
@@ -364,7 +364,7 @@ fn read_band(win: &Windows, env: &mut Env<'_>, api: &'static str, surface: &Surf
 /// - 後: 帯のバイト列をその番地へ書いた
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn write_band(win: &Windows, env: &mut Env<'_>, band: &Band) -> Result<(), End> {
+pub(super) fn write_band(win: &Windows, env: &mut Env<'_>, band: &Band) -> Result<(), End> {
     if env.mem(win.process, |mem| mem.write(Va::new(band.addr), &band.bytes))?.is_err() {
         return Err(state("面の画素へ書けない"));
     }

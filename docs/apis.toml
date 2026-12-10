@@ -2101,6 +2101,40 @@ verified = ["d3d7dev.golden: dev-addref"]
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::BeginScene"
+args = 1
+contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7draw.golden: beginscene, beginscene-twice"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::Clear"
+args = 7
+contract = "TARGET なら矩形の数だけ色で塗る — 数 0 は描画先の全体で、矩形は面で切り詰める。色の 8 ビットの桁は 565 では幅へ四捨五入。フラグ 0 は E_INVALIDARG、ZBUFFER (z の面は付かない) は D3DERR_ZBUFFER_NOTPRESENT。"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ",
+    "ステンシルの消去",
+    "対応しない形式の描画先の消去",
+    "読めない矩形",
+]
+verified = ["d3d7draw.golden: clear-red, clear-r1, clear-mid, clear-part, clear-zero, clear-noflags, clear-z, clear-inscene"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::EndScene"
+args = 1
+contract = "シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE。"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7draw.golden: endscene, endscene-outside"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::GetRenderState"
 args = 3
 contract = "有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG。"
@@ -2110,6 +2144,17 @@ unsupported = [
     "書けない出力先",
 ]
 verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::GetRenderTarget"
+args = 2
+contract = "描画先の面の参照を一つ増やして書き、DD_OK。"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "書けない出力先",
+]
+verified = ["d3d7draw.golden: getrt, getrt-same, getrt-release"]
 
 [[api]]
 module = "ddraw"
