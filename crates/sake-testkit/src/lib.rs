@@ -533,6 +533,15 @@ pub const DDMODE_GOLDEN: &[u8] = include_bytes!("../../../guest/ddmode.golden");
 
 /// `ddmode` の終了のコード。
 pub const DDMODE_EXIT: u32 = 42;
+
+/// DirectDraw 7 の残りの小さいスロットのゲスト (`guest/ddrest.c`)。
+pub const DDREST: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddrest.exe"));
+
+/// `ddrest` の Windows での出力。
+pub const DDREST_GOLDEN: &[u8] = include_bytes!("../../../guest/ddrest.golden");
+
+/// `ddrest` の終了のコード。
+pub const DDREST_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。
 pub const DDOVER_EXIT: u32 = 42;
 /// DirectDraw の拡大と縮小の写像のゲストの終了コード。

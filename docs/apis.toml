@@ -3037,6 +3037,63 @@ verified = ["ddraw.golden: restore_all"]
 
 [[api]]
 module = "ddraw"
+name = "IDirectDraw7::Initialize"
+args = 2
+contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::Compact"
+args = 1
+contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: compact"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::DuplicateSurface"
+args = 3
+contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::StartModeTest"
+args = 4
+contract = "排他でなければ 0x887602b4。"
+unsupported = [
+    "排他でのモードの試験",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: smt-null, smt-flag"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::EvaluateMode"
+args = 3
+contract = "排他でなければ E_INVALIDARG で timeout を変えない。"
+unsupported = [
+    "排他での評価",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: em0, em0-t, em1, em1-t, em-null, em-flag"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDraw7::RestoreDisplayMode"
 args = 1
 contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
@@ -3241,6 +3298,121 @@ unsupported = [
     "0 以外のフラグか、空の範囲",
 ]
 verified = ["ddraw.golden: palette.set", "ddpal.golden: palset.set, palset.over"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::AddOverlayDirtyRect"
+args = 2
+contract = "オーバレイでない面なので E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: aodr"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::BltBatch"
+args = 4
+contract = "実機は E_NOTIMPL — 古い規格の名残。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: bb-null0, bb-flag"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::EnumOverlayZOrders"
+args = 4
+contract = "呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: eoz-null, eoz-cb, eoz-flag"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::GetOverlayPosition"
+args = 3
+contract = "オーバレイでない面なので 0x88760244。x と y には 0 を書く。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: gop, gop-xy"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::Initialize"
+args = 3
+contract = "作ってある面なので DDERR_ALREADYINITIALIZED。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: sinit-null, sinit-dd"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::SetOverlayPosition"
+args = 3
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: sop"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::SetSurfaceDesc"
+args = 3
+contract = "NULL か flags のある引数は E_INVALIDARG。"
+unsupported = [
+    "記述の差し替え",
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: ssd-null, ssd-flag"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::UpdateOverlay"
+args = 6
+contract = "引数の NULL は E_INVALIDARG。"
+unsupported = [
+    "オーバレイの実働",
+    "読めない引数",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: uo-null"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::UpdateOverlayDisplay"
+args = 2
+contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: uod, uod-flag"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::UpdateOverlayZOrder"
+args = 3
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddrest.golden: uoz, uoz-null"]
 
 [[api]]
 module = "ddraw"

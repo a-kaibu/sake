@@ -214,7 +214,7 @@ pub(crate) enum Chain {
 }
 
 /// 面の状態。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Surface {
     /// 作った DirectDraw。
     pub(crate) device: u32,
@@ -246,6 +246,8 @@ pub(crate) struct Surface {
     pub(crate) zbuffer: bool,
     /// 貼り付けられた深度の面 (AddAttachedSurface)。
     pub(crate) zbuf: Option<u32>,
+    /// 画素の確保を持つか。DuplicateSurface の写しは元の面に借りるので外さない。
+    pub(crate) owns_backing: bool,
 }
 
 impl Surface {

@@ -391,7 +391,11 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
                         device_mut(win, api, surface.device)?.primary = None;
                     }
                 }
-                Role::Offscreen { pixels, reserved: _, video: _ } => win.release(env, Va::new(pixels))?,
+                Role::Offscreen { pixels, reserved: _, video: _ } => {
+                    if surface.owns_backing {
+                        win.release(env, Va::new(pixels))?;
+                    }
+                }
             }
             orphan(win, api, surface.device)?;
         }
@@ -824,7 +828,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
                     let plane = screen()?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: false, zbuf: None }
+                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: false, zbuf: None, owns_backing: true }
                 }
                 Wanted::Offscreen { plane, video, d3d, texture } => {
                     // 実機: 協調レベルを決める前のオフスクリーン面も DDERR_NOCOOPERATIVELEVELSET (d3d7dev.golden の surface-nocoop)。
@@ -833,7 +837,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, texture, zbuffer: false, zbuf: None }
+                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, texture, zbuffer: false, zbuf: None, owns_backing: true }
                 }
                 Wanted::Zbuffer { plane, video } => {
                     if level.is_none() {
@@ -841,7 +845,7 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: true, zbuf: None }
+                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: true, zbuf: None, owns_backing: true }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::InvalidParams => return Err(state("連鎖は先に捌いた")),
             };
@@ -893,7 +897,7 @@ fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec
         } else {
             Chain::Back { next: 0 }
         };
-        let surface = Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false, texture: false, zbuffer: false, zbuf: None };
+        let surface = Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false, texture: false, zbuffer: false, zbuf: None, owns_backing: true };
         let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
         adopt(win, API, this)?;
         addrs.push(addr);

@@ -5,10 +5,12 @@
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。EnumSurfaces は DOESEXIST の
 //! 組み合わせを要し、面は作ったのと逆の順で列挙する。GetFourCCCodes は DD_OK で個数を変えない。
 
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, read_word, write_out};
+use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_word, surface, write_out};
+use super::vtables::IDIRECTDRAWSURFACE7;
 use super::surface::describe;
 use super::Kind;
 use crate::end::End;
+use kome::Resource;
 use crate::win::api::{At, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::{Env, Reply, Windows};
@@ -511,4 +513,84 @@ pub(super) fn restore_display_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [t
     device(win, API, this)?;
     device_mut(win, API, this)?.mode = (2560, 1440, 32);
     Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn initialize_dd(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _guid]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::Initialize";
+    device(win, API, this)?;
+    // 実機: GUID に関わらず 0x88760005 (ddrest.golden)。
+    Ok(Reply::Return(0x8876_0005))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 排他でなければ DDERR_NOEXCLUSIVEMODE (0x887600e1)。排他なら縮めるものの無いエミュレーションでは DD_OK @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn compact(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::Compact";
+    // 実機: 排他でないとき 0x887600e1 (ddrest.golden)。
+    if device(win, API, this)?.exclusive {
+        Ok(Reply::Return(DD_OK))
+    } else {
+        Ok(Reply::Return(0x8876_00e1))
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体か面でない、読めない引数か書けない出力先なら `End`
+/// - 後: 面か出力先が NULL なら E_INVALIDARG。面の写し — 同じ画素の番地を見るもう一つのオブジェクトを作って DD_OK @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 面を作った後や番地を書く途中で止まる @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+pub(super) fn duplicate_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, surf, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::DuplicateSurface";
+    device(win, API, this)?;
+    if surf == 0 || out == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let mut cloned = surface(win, API, surf)?.clone();
+    cloned.owns_backing = false;
+    let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(cloned))?;
+    let children = device(win, API, this)?.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+    device_mut(win, API, this)?.children = children;
+    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 排他でなければ 0x887602b4 @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn start_mode_test(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _modes, _count, _flags]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::StartModeTest";
+    // 実機: 排他でないとき NULL でも flags でも 0x887602b4 (ddrest.golden)。排他での試験は測っていない。
+    if device(win, API, this)?.exclusive {
+        return Err(unsupported(API, "排他でのモードの試験"));
+    }
+    Ok(Reply::Return(0x8876_02b4))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 排他でなければ E_INVALIDARG で timeout を変えない @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn evaluate_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _flags, _timeout]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::EvaluateMode";
+    // 実機: 排他でないとき flags 0 でも 1 でも E_INVALIDARG、timeout は変わらない (ddrest.golden)。排他での評価は測っていない。
+    if device(win, API, this)?.exclusive {
+        return Err(unsupported(API, "排他での評価"));
+    }
+    Ok(Reply::Return(E_INVALIDARG))
 }

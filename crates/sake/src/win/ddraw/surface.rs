@@ -1345,3 +1345,142 @@ pub(super) fn query_interface_surface(win: &mut Windows, env: &mut Env<'_>, _: A
     write_out(win, env, API, out, &this.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 作ってある面なので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn initialize_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _dd, _desc]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::Initialize";
+    surface(win, API, this)?;
+    // 実機: 引数に関わらず 0x88760005 (ddrest.golden)。
+    Ok(Reply::Return(0x8876_0005))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 記述の差し替えは測っていない。NULL か flags のある引数は E_INVALIDARG @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn set_surface_desc(win: &mut Windows, _: &mut Env<'_>, _: At, [this, desc, flags]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::SetSurfaceDesc";
+    surface(win, API, this)?;
+    if desc == 0 || flags != 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    Err(unsupported(API, "記述の差し替え"))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 実機は E_NOTIMPL (0x80004001) — 古い規格の名残 @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn blt_batch(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _batch, _count, _flags]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::BltBatch";
+    surface(win, API, this)?;
+    Ok(Reply::Return(0x8000_4001))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: オーバレイでない面なので E_INVALIDARG @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn add_overlay_dirty_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _rect]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::AddOverlayDirtyRect";
+    surface(win, API, this)?;
+    Ok(Reply::Return(E_INVALIDARG))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でない、書けない出力先なら `End`
+/// - 後: オーバレイでない面なので 0x88760244。x と y には 0 を書く @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書くために借りる
+pub(super) fn get_overlay_position(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::GetOverlayPosition";
+    surface(win, API, this)?;
+    // 実機: 失敗でも x と y に 0 を書く (ddrest.golden の gop-xy)。
+    write_out(win, env, API, x, &0u32.to_le_bytes())?;
+    write_out(win, env, API, y, &0u32.to_le_bytes())?;
+    Ok(Reply::Return(0x8876_0244))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: オーバレイでない面なので 0x88760244 @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn set_overlay_position(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _x, _y]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::SetOverlayPosition";
+    surface(win, API, this)?;
+    Ok(Reply::Return(0x8876_0244))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn enum_overlay_z_orders(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, _context, callback]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::EnumOverlayZOrders";
+    surface(win, API, this)?;
+    // 実機: flags 4 は E_INVALIDARG (ddrest.golden)。0 から 3 が正しい範囲。
+    if callback == 0 || flags > 3 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    // オーバレイの面はまだ無い — 一度も呼ばず DD_OK。
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: 引数の NULL は E_INVALIDARG @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn update_overlay(win: &mut Windows, _: &mut Env<'_>, _: At, [this, src, dst, _dstsurf, flags, _fx]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::UpdateOverlay";
+    surface(win, API, this)?;
+    if src == 0 || dst == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let _ = flags;
+    Err(unsupported(API, "オーバレイの実働"))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn update_overlay_display(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::UpdateOverlayDisplay";
+    surface(win, API, this)?;
+    if flags != 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 面でなければ `End`
+/// - 後: オーバレイでない面なので 0x88760244 @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn update_overlay_z_order(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _flags, _ref]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::UpdateOverlayZOrder";
+    surface(win, API, this)?;
+    Ok(Reply::Return(0x8876_0244))
+}
