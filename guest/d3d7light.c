@@ -490,6 +490,128 @@ int WINAPI entry(void) {
         /* 光 1 を消して方向光に戻す */
         dev->vtbl->light_enable(dev, 1, 0);
     }
+    /* ===== スポット光 (type 2) — 同じ幾何。光は (0,0,-0.5) から (0,0,1) へ向ける。
+       頂点へのベクトルと方向の cos は 0.577 (約 54.7 度) ===== */
+    {
+        DWORD sl[26];
+        zero_bytes(sl, sizeof sl);
+        sl[0] = 2; /* spot */
+        sl[1] = F10;
+        sl[2] = F10;
+        sl[3] = F10;
+        sl[4] = F10;
+        sl[13] = F00;
+        sl[14] = F00;
+        sl[15] = FM05;
+        sl[16] = F00;
+        sl[17] = F00;
+        sl[18] = F10; /* direction (0,0,1) */
+        sl[19] = 0x42c80000ul; /* range 100 */
+        sl[21] = F10; /* att0 1 — 減衰なし */
+        /* theta・phi は 24・25 — falloff は 20 */
+        /* 方向光を消して材料を白に (pl ブロックの後片付けは済んでいる) */
+        dev->vtbl->light_enable(dev, 0, 0);
+        zero_bytes(mat, sizeof mat);
+        mat[0] = F10;
+        mat[1] = F10;
+        mat[2] = F10;
+        mat[3] = F10;
+        dev->vtbl->set_material(dev, mat);
+        /* 広い cone — theta 60・phi 90 で頂点は内側: 点光と同じ明るさのはず */
+        sl[20] = F10; /* falloff 1 */
+        sl[24] = 0x3f860a92ul; /* theta 60 */
+        sl[25] = 0x3fc90fdbul; /* phi 90 */
+        hr = dev->vtbl->set_light(dev, 1, sl);
+        line("setsl", (DWORD)hr);
+        hr = dev->vtbl->light_enable(dev, 1, 1);
+        line("ensl", (DWORD)hr);
+        lit_small(dev, rt, "sl-in", F00, F00, FM1, 0xfffffffful);
+        /* 狭い cone — theta・phi 10 で頂点は外側: 黒のはず */
+        sl[24] = 0x3e32b8c2ul;
+        sl[25] = 0x3e32b8c2ul;
+        dev->vtbl->set_light(dev, 1, sl);
+        lit_small(dev, rt, "sl-out", F00, F00, FM1, 0xfffffffful);
+        /* 遷移帯 — theta 30・phi 60・falloff 1: 0.211 なら約 54 */
+        sl[24] = 0x3f060a92ul;
+        sl[25] = 0x3f860a92ul;
+        dev->vtbl->set_light(dev, 1, sl);
+        lit_small(dev, rt, "sl-mid", F00, F00, FM1, 0xfffffffful);
+        /* falloff 2 — 二乗で 0.0447 なら約 11 */
+        sl[20] = 0x40000000ul;
+        dev->vtbl->set_light(dev, 1, sl);
+        lit_small(dev, rt, "sl-fall2", F00, F00, FM1, 0xfffffffful);
+        /* falloff 0 — 遷移帯でも指数 0 なら全部 1? */
+        sl[20] = F00;
+        dev->vtbl->set_light(dev, 1, sl);
+        lit_small(dev, rt, "sl-fall0", F00, F00, FM1, 0xfffffffful);
+        /* theta = phi = 90 — 分母 0 の cone: 内側は灯くか */
+        sl[20] = F10;
+        sl[24] = 0x3fc90fdbul;
+        sl[25] = 0x3fc90fdbul;
+        dev->vtbl->set_light(dev, 1, sl);
+        lit_small(dev, rt, "sl-eq90", F00, F00, FM1, 0xfffffffful);
+        /* theta > phi の逆転 */
+        sl[24] = 0x3f860a92ul;
+        sl[25] = 0x3f060a92ul;
+        hr = dev->vtbl->set_light(dev, 1, sl);
+        line("sl-swapset", (DWORD)hr);
+        lit_small(dev, rt, "sl-swap", F00, F00, FM1, 0xfffffffful);
+        /* 方向を x へ倒す — 頂点は cone の外になる */
+        sl[24] = 0x3f060a92ul;
+        sl[25] = 0x3f860a92ul;
+        sl[16] = F10;
+        sl[18] = F00;
+        dev->vtbl->set_light(dev, 1, sl);
+        lit_small(dev, rt, "sl-dirx", F00, F00, FM1, 0xfffffffful);
+        /* 遷移帯の補間 — theta 60・phi 90 (実効 30・45) で falloff を変える */
+        sl[16] = F00;
+        sl[18] = F10;
+        sl[24] = 0x3f860a92ul;
+        sl[25] = 0x3fc90fdbul;
+        sl[20] = 0x40000000ul; /* falloff 2 */
+        dev->vtbl->set_light(dev, 1, sl);
+        lit_small(dev, rt, "sl-in2", F00, F00, FM1, 0xfffffffful);
+        sl[20] = F05; /* falloff 0.5 */
+        dev->vtbl->set_light(dev, 1, sl);
+        lit_small(dev, rt, "sl-inhalf", F00, F00, FM1, 0xfffffffful);
+        sl[20] = F10;
+        /* cone の境界を二分 — theta=phi で角度を掃引 (falloff 1) */
+        sl[16] = F00;
+        sl[18] = F10;
+        sl[20] = F10;
+        {
+            DWORD angles[7];
+            const char *tags[7];
+            DWORD bi;
+            angles[0] = 0x3eb2b8c2ul;
+            tags[0] = "sl-b20";
+            angles[1] = 0x3f060a92ul;
+            tags[1] = "sl-b30";
+            angles[2] = 0x3f1c61aaul;
+            tags[2] = "sl-b35";
+            angles[3] = 0x3f20d97cul;
+            tags[3] = "sl-b36";
+            angles[4] = 0x3f32b8c2ul;
+            tags[4] = "sl-b40";
+            angles[5] = 0x3f5f66f3ul;
+            tags[5] = "sl-b50";
+            angles[6] = 0x3f9c61aaul;
+            tags[6] = "sl-b70";
+            for (bi = 0; bi < 7; bi = bi + 1) {
+                sl[24] = angles[bi];
+                sl[25] = angles[bi];
+                hr = dev->vtbl->set_light(dev, 1, sl);
+                put("set-");
+                put(tags[bi] + 4);
+                put("=");
+                put_hex((DWORD)hr);
+                put("\r\n");
+                lit_small(dev, rt, tags[bi], F00, F00, FM1, 0xfffffffful);
+            }
+        }
+        /* 光 1 を消す */
+        dev->vtbl->light_enable(dev, 1, 0);
+    }
     /* 鏡面と放射 — 方向光 (0,0,1) は灯いたまま */
     rs_read(dev, "rs32", 32);
     rs_read(dev, "rs147", 147);

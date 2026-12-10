@@ -51,7 +51,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 ## ライティング (d3d7light) — 実装済みの規則
 
-- 方向光 (type 3) と点光 (type 1) を実装。スポットは unsupported
+- 方向光 (type 3) と点光 (type 1) とスポット (type 2) を実装
 - **法線は正規化しない** — 生の内積を使う (lit-nzhalf: (0,0,-0.5) は半分の明るさ)。
   **光の方向は正規化する** (lit-dirhalf: direction (0,0,0.5) でも白)
 - 拡散は max(0, n・-d) をチャンネルごとに 源×光の色×dot — 源はステート 145 で
@@ -89,6 +89,18 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 距離が range を超えると灯かない (pl-range15)。分母 0 でも灯かない (pl-attzero)
 - 測定の設計: ±0.5 の対称三角形は 3 頂点が光から等距離で補間を無効化できる。
   ±0.25 の小さい三角形は fill rule で画素が灯らない罠
+
+## スポット光 (d3d7light の sl- 系列) — 実装済みの規則
+
+- 型は type 2。位置・減衰・range は点光と同じで、cone の係数が掛かる
+- **theta・phi は半角にして効く** — 実効の半角は theta/2 (theta=phi の掃引で
+  70 度は灯かず 90 度で灯く境界が、頂点の角度 35.26 度の倍と一致)
+- 遷移帯は **cos の空間で補間**して falloff を指数に:
+  ((cos(a) - cos(phi/2))/(cos(theta/2) - cos(phi/2)))^falloff — 角度空間の補間は
+  falloff 1・2・0.5 の三点 (sl-in・sl-in2・sl-inhalf) で外れる。cos なら全て一致
+- theta > phi は SetLight が E_INVALIDARG で**据え直されない** (sl-swapset)
+- 測定の罠: プローブで光を据え直すたびに direction を戻すこと — sl-dirx が
+  倒したまま後続のケースを全部黒くした
 
 ## 変換のパイプライン (d3d7vert) — 実装済みの規則
 

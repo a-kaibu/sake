@@ -36,7 +36,7 @@ pub(super) struct XyzDrawArgs {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、方向光でも点光でもない灯った光、
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、方向光でも点光でもスポットでもない灯った光、
 ///   読めない頂点か索引、0 でないフラグなら `End`
 /// - 後: XYZ 系の頂点を world・view・projection の順に写し、clip 空間で z を切り、
 ///   w で割ってビューポートに写して描く。ライティング (137) が有効で法線が無ければ黒
@@ -211,6 +211,80 @@ fn channel_u8(value: f32) -> u32 {
     u32::try_from(fixed.checked_shr(32).unwrap_or(0)).unwrap_or(255)
 }
 
+/// 3 つの float のビット (オフセット at から) を正規化する — 零なら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない — 零なら `None`
+/// - 後: 長さ 1 のベクトル
+/// - 変える: なし
+fn normalized(data: &[u32; 26], at: usize) -> Option<(f32, f32, f32)> {
+    let dx = f32::from_bits(data.get(at).copied().unwrap_or(0));
+    let dy = f32::from_bits(data.get(at.saturating_add(1)).copied().unwrap_or(0));
+    let dz = f32::from_bits(data.get(at.saturating_add(2)).copied().unwrap_or(0));
+    let len = (dx * dx + dy * dy + dz * dz).sqrt();
+    if len == 0.0 {
+        return None;
+    }
+    Some((dx / len, dy / len, dz / len))
+}
+
+/// 光ひとつの向き (頂点から光へ) と減衰 — 方向光は direction の正規化、点光とスポットは
+/// 頂点へのベクトルの正規化と距離の減衰。スポットは cone の係数が掛かる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない — 届かない・分母 0 なら `None`
+/// - 後: 向き (x,y,z) と減衰。方向光の減衰は 1
+/// - 変える: なし
+fn light_terms(data: &[u32; 26], light_type: u32, rv: &XyzVertex) -> Option<(f32, f32, f32, f32)> {
+    if light_type == 3 {
+        let (ux, uy, uz) = normalized(data, 16)?;
+        return Some((ux, uy, uz, 1.0));
+    }
+    let px = f32::from_bits(data.get(13).copied().unwrap_or(0));
+    let py = f32::from_bits(data.get(14).copied().unwrap_or(0));
+    let pz = f32::from_bits(data.get(15).copied().unwrap_or(0));
+    let vx = f32::from_bits(rv.x) - px;
+    let vy = f32::from_bits(rv.y) - py;
+    let vz = f32::from_bits(rv.z) - pz;
+    let dist = (vx * vx + vy * vy + vz * vz).sqrt();
+    let range = f32::from_bits(data.get(19).copied().unwrap_or(0));
+    if dist > range {
+        return None;
+    }
+    let att0 = f32::from_bits(data.get(21).copied().unwrap_or(0));
+    let att1 = f32::from_bits(data.get(22).copied().unwrap_or(0));
+    let att2 = f32::from_bits(data.get(23).copied().unwrap_or(0));
+    let denom = att0 + att1 * dist + att2 * dist * dist;
+    if denom == 0.0 || dist == 0.0 {
+        return None;
+    }
+    // スポット (2) — cone の係数を減衰に掛ける。theta・phi は**半角にして**効く
+    // (実機: d3d7light.golden の sl-b 系列 — 70 度では灯かず 90 度で灯く境界が
+    // 頂点の角度 35.26 度の半分でなく一致)。遷移帯は cos の空間で補間し
+    // falloff を指数に (sl-in・sl-in2・sl-inhalf の三点で角度空間の補間と分かれる)
+    let cone = if light_type == 2 {
+        let (dx, dy, dz) = normalized(data, 16)?;
+        let cos_angle = (vx / dist) * dx + (vy / dist) * dy + (vz / dist) * dz;
+        let theta = f32::from_bits(data.get(24).copied().unwrap_or(0));
+        let phi = f32::from_bits(data.get(25).copied().unwrap_or(0));
+        let falloff = f32::from_bits(data.get(20).copied().unwrap_or(0));
+        let cos_inner = (theta / 2.0).cos();
+        let cos_outer = (phi / 2.0).cos();
+        if cos_angle >= cos_inner {
+            1.0
+        } else if cos_angle <= cos_outer {
+            return None;
+        } else {
+            ((cos_angle - cos_outer) / (cos_inner - cos_outer)).powf(falloff)
+        }
+    } else {
+        1.0
+    };
+    Some((vx / dist, vy / dist, vz / dist, cone / denom))
+}
+
 /// 法線のある頂点を灯す — 灯いている方向光それぞれで max(0, n・-d) の拡散を足し、
 /// 環境光 (ステート 139 × 材料の ambient) を足す。拡散の源はステート 145 — 1 (COLOR1)
 /// なら頂点の diffuse、0 なら材料の diffuse (実機: d3d7light.golden)。
@@ -243,40 +317,13 @@ fn light_vertex(win: &Windows, api: &'static str, this: u32, rv: &XyzVertex, nor
             continue;
         }
         let light_type = data.first().copied().unwrap_or(0);
-        if light_type != 3 && light_type != 1 {
-            return Err(unsupported(api, "方向光でも点光でもない光"));
+        if light_type != 3 && light_type != 1 && light_type != 2 {
+            return Err(unsupported(api, "方向光でも点光でもスポットでもない光"));
         }
         // 光の向きと減衰 — 方向光 (3) は direction を正規化、点光 (1) は頂点への
         // ベクトルを正規化し距離で減衰する (実機: d3d7light.golden の pl- 系列)
-        let (ux, uy, uz, attenuation) = if light_type == 3 {
-            let dx = f32::from_bits(data.get(16).copied().unwrap_or(0));
-            let dy = f32::from_bits(data.get(17).copied().unwrap_or(0));
-            let dz = f32::from_bits(data.get(18).copied().unwrap_or(0));
-            let len = (dx * dx + dy * dy + dz * dz).sqrt();
-            if len == 0.0 {
-                continue;
-            }
-            (dx / len, dy / len, dz / len, 1.0)
-        } else {
-            let px = f32::from_bits(data.get(13).copied().unwrap_or(0));
-            let py = f32::from_bits(data.get(14).copied().unwrap_or(0));
-            let pz = f32::from_bits(data.get(15).copied().unwrap_or(0));
-            let vx = f32::from_bits(rv.x) - px;
-            let vy = f32::from_bits(rv.y) - py;
-            let vz = f32::from_bits(rv.z) - pz;
-            let dist = (vx * vx + vy * vy + vz * vz).sqrt();
-            let range = f32::from_bits(data.get(19).copied().unwrap_or(0));
-            if dist > range {
-                continue;
-            }
-            let att0 = f32::from_bits(data.get(21).copied().unwrap_or(0));
-            let att1 = f32::from_bits(data.get(22).copied().unwrap_or(0));
-            let att2 = f32::from_bits(data.get(23).copied().unwrap_or(0));
-            let denom = att0 + att1 * dist + att2 * dist * dist;
-            if denom == 0.0 || dist == 0.0 {
-                continue;
-            }
-            (vx / dist, vy / dist, vz / dist, 1.0 / denom)
+        let Some((ux, uy, uz, attenuation)) = light_terms(data, light_type, rv) else {
+            continue;
         };
         let dot = nx * -ux + ny * -uy + nz * -uz;
         if dot <= 0.0 {
@@ -387,6 +434,16 @@ pub(in crate::win::ddraw) fn set_light(win: &mut Windows, env: &mut Env<'_>, _: 
     if bits.first().copied().unwrap_or(0) == 3 && bits.get(16).copied().unwrap_or(0) == 0 && bits.get(17).copied().unwrap_or(0) == 0 && bits.get(18).copied().unwrap_or(0) == 0 {
         let _ = device7(win, API, this)?;
         return Ok(Reply::Return(E_INVALIDARG));
+    }
+    // スポットで theta > phi なら弾く — 光は据え直されない (実機: d3d7light.golden の
+    // sl-swapset — 前の設定のまま灯る)
+    if bits.first().copied().unwrap_or(0) == 2 {
+        let theta = f32::from_bits(bits.get(24).copied().unwrap_or(0));
+        let phi = f32::from_bits(bits.get(25).copied().unwrap_or(0));
+        if theta > phi {
+            let _ = device7(win, API, this)?;
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
     }
     let dev = device7_mut(win, API, this)?;
     let was_enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx && *lit);

@@ -2295,12 +2295,12 @@ verified = ["d3d7light.golden: getmat"]
 module = "ddraw"
 name = "IDirect3DDevice7::SetLight"
 args = 3
-contract = "光を据える。方向光 (type 3) で方向が零なら E_INVALIDARG。enable は番号に紐づき据え直しても消えない (実機: lit-dirhalf) @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
+contract = "光を据える。方向光 (type 3) で方向が零なら、スポット (type 2) で theta > phi なら E_INVALIDARG (据え直されない)。enable は番号に紐づき据え直しても消えない (実機: lit-dirhalf) @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "読めない引数",
 ]
-verified = ["d3d7light.golden: setlight, setlight-dhalf, setlight-half"]
+verified = ["d3d7light.golden: setlight, setlight-dhalf, setlight-half, setsl, sl-swapset"]
 
 [[api]]
 module = "ddraw"
@@ -2478,7 +2478,7 @@ contract = "三角形リストとストリップは頂点を読んで描画先�
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "D3DFVF_XYZ でない位置の形",
-    "方向光でも点光でもない光",
+    "方向光でも点光でもスポットでもない光",
     "0 でないフラグ",
     "読めない引数",
     "主面の画素への直のアクセス",
