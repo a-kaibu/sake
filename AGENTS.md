@@ -154,6 +154,18 @@ Windows は Wine の Zingl アルゴリズムとは違う走査をするので�
 実機は下ではなく上の画素を灯す (smart dropout control の中点規則に近い挙動) — 高さ 24 の
 特定の幾何でのみ出る。反復用の Python 検証系は target/slantms.py と target/slantfull.py。
 
+### Direct3D 7 — フォグ (2025-12-10 測定、d3d7fog.golden)
+
+- 既定: FOGENABLE(28)=0・FOGCOLOR(34)=0・FOGTABLEMODE(35)=0・START(36)=0.0・END(37)=1.0・DENSITY(38)=1.0
+- 頂点フォグ (TABLEMODE=NONE): 係数は specular の alpha/255。0 は霧いっぱい・255 は素通し
+- 表フォグの z は**透視除算後の画面深度 z/w** — 視空間の z ではない (tlproj/tlw2 で決定的。
+  w を 2 に固定する投影で z/w=0.25 の係数になる)。XYZRHW では頂点の z がそのまま深度で、rhw は無関係
+- **係数は頂点ごとに計算して補間する** — 画素の z に関数を被せるのではない (tes-0-1 が決定的:
+  exp の傾斜で中央は w0*1+(1-w0)*exp(-1)≈0.76、画素ごとなら exp(-0.375)≈0.69 になるところ)
+- linear は (end-z)/(end-start)、exp は exp(-z*density)、exp2 は exp(-(z*density)^2)、[0,1] に被る
+- 適用はテクスチャの後・描画先とのブレンドの前。チャンネルは trunc(f*pixel+(1-f)*fog)
+- 表フォグの係数の補間は重みの量子化 (色と同じ 15 ビット) を通る
+
 ### Direct3D 7 — 小スロット群 (2025-12-10 測定、d3d7misc.golden)
 
 - ValidateDevice は既定の状態でパス 1。NULL の出力は実機でクラッシュ (プローブ不可)
