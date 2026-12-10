@@ -193,6 +193,16 @@ Windows は Wine の Zingl アルゴリズムとは違う走査をするので�
 - v1 の Blt は転送元 NULL・塗りつぶし無しで E_INVALIDARG
 - プローブの教訓: **画素の生ポインタは出力に印刷しない** (実機とエミュレーションで番地が違うので三者一致しない) — nonzero の真偽にする
 
+### DirectDraw のクリッパ・パレットの小さいスロット (2025-12-12 測定、ddobj.golden)
+
+- QueryInterface: クリッパは自身か IUnknown で参照を増やして返し NULL 出力は E_INVALIDARG・未知は E_NOINTERFACE。
+  **パレットは未知の IID で E_NOINTERFACE でなく E_FAIL**、正しい IID に NULL の出力先は実機でクラッシュ
+- Initialize は両方とも引数に関わらず DDERR_ALREADYINITIALIZED (0x88760005)
+- IsClipListChanged はリストの無い新しいクリッパでも **1** を書く
+- SetClipList に NULL は DD_OK でリストを外す。CreatePalette は協調レベルが要る
+- **ddraw.h の IID の第二フィールドは 0xA733** (0x87f3 は別系列で誤り) — IID_IDirectDraw/Palette/Clipper/Surface 全部
+- プローブの教訓: stdcall は callee が引数を掃除 — 型より多く積むと呼び出し後にスタックが壊れて後続がクラッシュする
+
 ### Direct3D 7 — 状態ブロック (2025-12-10 測定、d3d7sb.golden)
 
 - トークンは **1 からの連番**で、begin/end と create が同じ番号を分け合う
