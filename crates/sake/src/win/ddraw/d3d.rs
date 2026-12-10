@@ -3,6 +3,7 @@
 //! 列挙・装置の状態・頂点バッファ・XYZ 系の変換とライティング・走査に分ける。
 //! 列挙する装置と D3DDEVICEDESC7 (caps) はこのマシンの実機測定 (target/handoff/d3d7enum-measure.txt)。
 
+mod clip;
 mod device;
 mod draw;
 mod enumerate;

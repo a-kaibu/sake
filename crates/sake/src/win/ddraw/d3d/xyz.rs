@@ -2,20 +2,12 @@
 
 use super::super::api::{DD_OK, read_in, write_out};
 use super::super::raster;
+use super::clip::{ClipVertex, clip_project};
 use super::render::render;
 use super::{device7, device7_mut, fvf_stride, mat_mul};
 use crate::end::End;
 use crate::win::api::{At, unsupported};
 use crate::win::{Env, Reply, Windows, state};
-
-/// 描画の引数の束 — 頂点の形と場所と数。
-pub(super) struct DrawArgs {
-    pub(super) primtype: u32,
-    pub(super) fvf: u32,
-    pub(super) vertices: u32,
-    pub(super) count: u32,
-    pub(super) flags: u32,
-}
 
 /// XYZ 系の頂点ひとつ — 変換前の座標と色と uv。
 struct XyzVertex {
@@ -30,51 +22,71 @@ struct XyzVertex {
     tv: u32,
 }
 
+/// XYZ 系の描画に渡す引数の束 — メモリの頂点と、索引描画なら索引の場所と数。
+pub(super) struct XyzDrawArgs {
+    pub(super) api: &'static str,
+    pub(super) this: u32,
+    pub(super) primtype: u32,
+    pub(super) fvf: u32,
+    pub(super) vertices: u32,
+    pub(super) count: u32,
+    pub(super) flags: u32,
+    pub(super) indices: Option<(u32, u32)>,
+}
+
 /// # 契約
 /// - 前: なし
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、法線のある頂点でライティングが有効、
-///   読めない頂点、0 でないフラグなら `End`
-/// - 後: XYZ 系の頂点を world・view・projection の順に写し、w で割ってビューポートに写して描く。
-///   ライティング (137) が有効で法線が無ければ黒 (実機: d3d7vert.golden)。
-///   DIFFUSE が無ければ白。未知の種類は何もせず DD_OK
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、方向光でも点光でもない灯った光、
+///   読めない頂点か索引、0 でないフラグなら `End`
+/// - 後: XYZ 系の頂点を world・view・projection の順に写し、clip 空間で z を切り、
+///   w で割ってビューポートに写して描く。ライティング (137) が有効で法線が無ければ黒
+///   (実機: d3d7vert.golden)。DIFFUSE が無ければ白。未知の種類は何もせず DD_OK
 /// - 変える: env, win
-/// - 失敗: 変えうる env — 頂点の読み書きの途中で止まる
-pub(super) fn draw_primitive_xyz(win: &mut Windows, env: &mut Env<'_>, this: u32, args: DrawArgs) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::DrawPrimitive";
+/// - 失敗: 変えうる env — 頂点か索引か帯の読み書きの途中で止まる
+pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: XyzDrawArgs) -> Result<Reply, End> {
+    let XyzDrawArgs { api, this, primtype, fvf, vertices, count, flags, indices } = args;
     const D3DPT_LINELIST: u32 = 2;
     const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
     const D3DPT_TRIANGLESTRIP: u32 = 5;
-    let DrawArgs { primtype, fvf, vertices, count, flags } = args;
     if flags != 0 {
-        return Err(unsupported(API, "0 でないフラグ"));
+        return Err(unsupported(api, "0 でないフラグ"));
     }
     // 位置の形は XYZ (0x2) だけ — XYZRHW は TLVERTEX 経路、それ以外は扱えない
     if fvf & 0x0e != 0x02 {
-        return Err(unsupported(API, "D3DFVF_XYZ でない位置の形"));
+        return Err(unsupported(api, "D3DFVF_XYZ でない位置の形"));
     }
-    let dev = device7(win, API, this)?;
+    let dev = device7(win, api, this)?;
     let lighting = dev.states.get(137).copied().unwrap_or(1) != 0;
+    let viewport = dev.viewport;
 
     if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
         return Ok(Reply::Return(DD_OK));
     }
     let stride = fvf_stride(fvf);
     let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(win, env, API, vertices, bytes_len)?;
-    let verts = xyz_vertices(win, API, this, &bytes, fvf, lighting)?;
-    render(win, env, API, this, primtype, &verts)
+    let bytes = read_in(win, env, api, vertices, bytes_len)?;
+    let transformed = xyz_transform(win, api, this, &bytes, fvf, lighting)?;
+    let transformed = if let Some((indices, index_count)) = indices {
+        let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
+        let idx_bytes = read_in(win, env, api, indices, idx_len)?;
+        super::render::remap_by_indices(api, &idx_bytes, index_count, &transformed)?
+    } else {
+        transformed
+    };
+    let (primtype, verts) = clip_project(&transformed, primtype, viewport);
+    render(win, env, api, this, primtype, &verts)
 }
 
-/// XYZ 系の頂点を読んで変換し、画面の固定小数点の頂点にする — DrawPrimitive と
-/// DrawIndexedPrimitive で共有。
+/// XYZ 系の頂点を読み、world・view・projection の順に clip 空間へ変換する —
+/// DrawPrimitive と DrawIndexedPrimitive で共有。
 ///
 /// # 契約
 /// - 前: bytes は頂点のストライド幅の列。this は IDirect3DDevice7 のオブジェクト
-/// - 拒む: 失敗しない
-/// - 後: 変換の済んだ頂点の列 — w が 0 か有限でない頂点は落ちる
+/// - 拒む: 法線のある頂点で対応しないライティングなら `End`
+/// - 後: clip 空間の頂点の列 — 透視割りと z のクリッピングはまだ
 /// - 変える: なし
-pub(super) fn xyz_vertices(win: &Windows, api: &'static str, this: u32, bytes: &[u8], fvf: u32, lighting: bool) -> Result<Vec<raster::Vertex>, End> {
+pub(super) fn xyz_transform(win: &Windows, api: &'static str, this: u32, bytes: &[u8], fvf: u32, lighting: bool) -> Result<Vec<ClipVertex>, End> {
     let stride = fvf_stride(fvf);
     // 頂点を読む — x・y・z、法線は読み飛ばし、diffuse・specular・uv の順
     let mut raw_verts = Vec::new();
@@ -100,7 +112,6 @@ pub(super) fn xyz_vertices(win: &Windows, api: &'static str, this: u32, bytes: &
     // z を 2 倍にすると法線の z は 0.5 になる。正規化はしない)
     let wv = mat_mul(&world, &view);
     let normal_matrix = invert3([wv[0], wv[1], wv[2], wv[4], wv[5], wv[6], wv[8], wv[9], wv[10]]);
-    let viewport = dev.viewport;
     let mut verts = Vec::new();
     for rv in &raw_verts {
         // 行ベクトル×行列 — clip[j] = x·m[0][j] + y·m[1][j] + z·m[2][j] + 1·m[3][j]
@@ -113,26 +124,10 @@ pub(super) fn xyz_vertices(win: &Windows, api: &'static str, this: u32, bytes: &
             }
             *slot = acc;
         }
-        let w = clip.get(3).copied().unwrap_or(1.0);
-        if !w.is_finite() || w == 0.0 {
-            continue;
-        }
-        let ndc_x = clip.first().copied().unwrap_or(0.0) / w;
-        let ndc_y = clip.get(1).copied().unwrap_or(0.0) / w;
-        // ビューポート — x は [vpx, vpx+vpw] に [-1,1]、y は上下が反転
-        let vpx = small_f32(viewport.first().copied().unwrap_or(0));
-        let vpy = small_f32(viewport.get(1).copied().unwrap_or(0));
-        let vpw = small_f32(viewport.get(2).copied().unwrap_or(0));
-        let vph = small_f32(viewport.get(3).copied().unwrap_or(0));
-        let sx = vpx + (ndc_x + 1.0) * vpw / 2.0;
-        let sy = vpy + (1.0 - ndc_y) * vph / 2.0;
         // ライティングが有効なら灯す — 法線が無ければ黒 (実機: d3d7vert.golden)。
-        // 法線があれば方向光の拡散と環境光を足す (d3d7light.golden)
+        // 法線があれば方向光・点光の拡散と環境光を足す (d3d7light.golden)
         let color = if lighting { light_vertex(win, api, this, rv, normal_matrix)? } else { rv.color };
-        let (Some(fx), Some(fy)) = (raster::fixed(sx.to_bits()), raster::fixed(sy.to_bits())) else {
-            continue;
-        };
-        verts.push(raster::Vertex { x: fx, y: fy, color, tu: raster::fixed(rv.tu).unwrap_or(0), tv: fixed_or_zero(rv.tv) });
+        verts.push(ClipVertex { x: clip[0], y: clip[1], z: clip[2], w: clip[3], color, tu: rv.tu, tv: rv.tv });
     }
     Ok(verts)
 }
@@ -146,17 +141,6 @@ pub(super) fn xyz_vertices(win: &Windows, api: &'static str, this: u32, bytes: &
 /// - 変える: なし
 fn small_f32(value: u32) -> f32 {
     u16::try_from(value).map(f32::from).unwrap_or(0.0)
-}
-
-/// 0 なら 0、さもなければ固定小数点 — 失敗すれば 0。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: 失敗しない (NaN・無限なら 0)
-/// - 後: 2^32 を 1 とする固定小数点の値
-/// - 変える: なし
-fn fixed_or_zero(bits: u32) -> i128 {
-    raster::fixed(bits).unwrap_or(0)
 }
 
 /// 3x3 の逆行列 — 余因子の展開で、各演算は単精度で丸める。行列は行優先の 9 個。

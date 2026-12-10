@@ -17,7 +17,7 @@ use crate::win::{Env, Reply, Windows, state};
 /// - 後: 索引の示す頂点の列 — i 番目は verts[indices[i]]
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn remap_by_indices(api: &'static str, idx_bytes: &[u8], index_count: u32, verts: &[Vertex]) -> Result<Vec<Vertex>, End> {
+pub(super) fn remap_by_indices<T: Copy>(api: &'static str, idx_bytes: &[u8], index_count: u32, verts: &[T]) -> Result<Vec<T>, End> {
     let mut remapped = Vec::new();
     for at in 0..usize::try_from(index_count).unwrap_or(usize::MAX) {
         let low = at.checked_mul(2).ok_or(state("索引の番号"))?;
@@ -48,6 +48,61 @@ pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, En
     Ok(verts)
 }
 
+/// 頂点の列を線分へ分ける。
+///
+/// # 契約
+/// - 前: primtype は LINELIST か LINESTRIP
+/// - 拒む: 失敗しない
+/// - 後: 描く線分 — LIST は二つごと、STRIP は隣り合う対
+/// - 変える: なし
+pub(super) fn segments_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 2]> {
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    let mut segments = Vec::new();
+    if primtype == D3DPT_LINELIST {
+        for pair in verts.as_chunks::<2>().0 {
+            segments.push(*pair);
+        }
+    } else if primtype == D3DPT_LINESTRIP {
+        for window in verts.windows(2) {
+            if let [va, vb] = window {
+                segments.push([*va, *vb]);
+            }
+        }
+    }
+    segments
+}
+
+/// 頂点の列を三角形へ分ける。
+///
+/// # 契約
+/// - 前: primtype は TRIANGLELIST か TRIANGLESTRIP
+/// - 拒む: 失敗しない
+/// - 後: 描く三角形 — STRIP は奇数の三角形の後ろ二つを入れ替えて巻きを保つ
+/// - 変える: なし
+pub(super) fn triangles_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 3]> {
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    let mut triangles = Vec::new();
+    if primtype == D3DPT_TRIANGLELIST {
+        for triple in verts.as_chunks::<3>().0 {
+            triangles.push(*triple);
+        }
+    } else if primtype == D3DPT_TRIANGLESTRIP && verts.len() >= 3 {
+        for window in verts.windows(3) {
+            let odd = triangles.len() % 2 == 1;
+            if let [va, vb, vc] = window {
+                if odd {
+                    triangles.push([*va, *vc, *vb]);
+                } else {
+                    triangles.push([*va, *vb, *vc]);
+                }
+            }
+        }
+    }
+    triangles
+}
+
 /// 頂点の列を種類にしたがって帯へ描く。DrawPrimitive と DrawIndexedPrimitive の共有の尾部。
 ///
 /// # 契約
@@ -57,10 +112,6 @@ pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, En
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 帯の読み書きの途中で止まる
 pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, primtype: u32, verts: &[Vertex]) -> Result<Reply, End> {
-    const D3DPT_TRIANGLELIST: u32 = 4;
-    const D3DPT_TRIANGLESTRIP: u32 = 5;
-    const D3DPT_LINELIST: u32 = 2;
-    const D3DPT_LINESTRIP: u32 = 3;
     let dev = device7(win, api, this)?;
     let cull = dev.states.get(22).copied().unwrap_or(3);
     let surface_id = dev.surface;
@@ -86,36 +137,8 @@ pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, th
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
     let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map(|(_, _, v)| *v).unwrap_or_else(|| super::super::texstate_default(0, index));
     let stage_cfg = ((tss(1), tss(2), tss(3)), (tss(4), tss(5), tss(6)), (tss(13), tss(14)), tss(16) == 2);
-    let mut segments: Vec<[Vertex; 2]> = Vec::new();
-    if primtype == D3DPT_LINELIST {
-        for pair in verts.as_chunks::<2>().0 {
-            segments.push(*pair);
-        }
-    } else if primtype == D3DPT_LINESTRIP {
-        for window in verts.windows(2) {
-            if let [va, vb] = window {
-                segments.push([*va, *vb]);
-            }
-        }
-    }
-    let mut triangles: Vec<[Vertex; 3]> = Vec::new();
-    if primtype == D3DPT_TRIANGLELIST {
-        for triple in verts.as_chunks::<3>().0 {
-            triangles.push(*triple);
-        }
-    } else if primtype == D3DPT_TRIANGLESTRIP && verts.len() >= 3 {
-        for window in verts.windows(3) {
-            // ストリップ: 奇数の三角形は巻きを保つため後ろの二つを入れ替える
-            let odd = triangles.len() % 2 == 1;
-            if let [va, vb, vc] = window {
-                if odd {
-                    triangles.push([*va, *vc, *vb]);
-                } else {
-                    triangles.push([*va, *vb, *vc]);
-                }
-            }
-        }
-    }
+    let segments = segments_of(primtype, verts);
+    let triangles = triangles_of(primtype, verts);
     let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, h)| *h).unwrap_or(0);
     let key_enabled = dev.states.get(41).copied().unwrap_or(0) != 0;
     let mut tex_band = None;

@@ -164,6 +164,24 @@ static void draw_case(DEV *dev, SURFACE *rt, const char *tag, XV *verts, DWORD c
     put("\r\n");
 }
 
+/* 線分を描いて読む — z のクリッピングの確認用 */
+static void draw_line_case(DEV *dev, SURFACE *rt, const char *tag, XV *verts, DWORD x1, DWORD y1, DWORD x2, DWORD y2) {
+    D3DRECT all = {0, 0, 8, 8};
+    HRESULT hr;
+    dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
+    dev->vtbl->begin_scene(dev);
+    hr = dev->vtbl->draw_primitive(dev, 2, D3DFVF_XYZDIFFUSE, verts, 2, 0);
+    dev->vtbl->end_scene(dev);
+    put(tag);
+    put("=");
+    put_hex((DWORD)hr);
+    put("-a");
+    put_hex(peek(rt, x1, y1));
+    put("-b");
+    put_hex(peek(rt, x2, y2));
+    put("\r\n");
+}
+
 int WINAPI entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
@@ -251,6 +269,52 @@ int WINAPI entry(void) {
     /* 戻す */
     ident(mat);
     dev->vtbl->set_transform(dev, 3, mat);
+    /* z のクリッピング — 単位行列なので z がそのまま NDC の z。まず全部が外の三角形 */
+    verts[0] = vert(FM1, F10, 0xbdcccccdul, 0xffff0000); /* z=-0.1 */
+    verts[1] = vert(F10, F10, 0xbdcccccdul, 0xffff0000);
+    verts[2] = vert(FM1, FM1, 0xbdcccccdul, 0xffff0000);
+    draw_case(dev, rt, "znear-all", verts, 3, 1, 1, 1, 6);
+    verts[0] = vert(FM1, F10, 0x3f8ccccdul, 0xffff0000); /* z=1.1 */
+    verts[1] = vert(F10, F10, 0x3f8ccccdul, 0xffff0000);
+    verts[2] = vert(FM1, FM1, 0x3f8ccccdul, 0xffff0000);
+    draw_case(dev, rt, "zfar-all", verts, 3, 1, 1, 1, 6);
+    /* 境界 — z=0 と z=1 */
+    verts[0] = vert(FM1, F10, 0, 0xffff0000);
+    verts[1] = vert(F10, F10, 0, 0xffff0000);
+    verts[2] = vert(FM1, FM1, 0, 0xffff0000);
+    draw_case(dev, rt, "zzero", verts, 3, 1, 1, 1, 6);
+    verts[0] = vert(FM1, F10, F10, 0xffff0000);
+    verts[1] = vert(F10, F10, F10, 0xffff0000);
+    verts[2] = vert(FM1, FM1, F10, 0xffff0000);
+    draw_case(dev, rt, "zone", verts, 3, 1, 1, 1, 6);
+    /* 一部が外 — 上の二つは z=0.5、下の一つは z=-0.5 / 1.5。
+       切るなら下の (1,6) は灯らず、上の (1,1) は灯る */
+    verts[0] = vert(FM1, F10, F05, 0xffff0000);
+    verts[1] = vert(F10, F10, F05, 0xffff0000);
+    verts[2] = vert(FM1, FM1, FM05, 0xffff0000);
+    draw_case(dev, rt, "znear-part", verts, 3, 1, 1, 1, 6);
+    verts[0] = vert(FM1, F10, F05, 0xffff0000);
+    verts[1] = vert(F10, F10, F05, 0xffff0000);
+    verts[2] = vert(FM1, FM1, 0x3fc00000ul, 0xffff0000); /* z=1.5 */
+    draw_case(dev, rt, "zfar-part", verts, 3, 1, 1, 1, 6);
+    /* 透視のある clip — w=z+1。z=0 の切り口は clip 空間で補間しないとずれる */
+    ident(mat);
+    mat[11] = F10; /* w に z を足す */
+    mat[15] = F10; /* w に 1 を足す */
+    dev->vtbl->set_transform(dev, 3, mat);
+    verts[0] = vert(FM1, F10, F05, 0xffff0000);
+    verts[1] = vert(F10, F10, F05, 0xffff0000);
+    verts[2] = vert(FM1, FM1, FM05, 0xffff0000);
+    draw_case(dev, rt, "zpersp-part", verts, 3, 2, 2, 2, 6);
+    ident(mat);
+    dev->vtbl->set_transform(dev, 3, mat);
+    /* 線分も z で切る — 上は z=0.5、下は z=-0.5 / 1.5 */
+    verts[0] = vert(FM05, F10, F05, 0xffff0000);
+    verts[1] = vert(FM05, FM1, FM05, 0xffff0000);
+    draw_line_case(dev, rt, "zline-near", verts, 2, 1, 2, 6);
+    verts[0] = vert(FM05, F10, F05, 0xffff0000);
+    verts[1] = vert(FM05, FM1, 0x3fc00000ul, 0xffff0000);
+    draw_line_case(dev, rt, "zline-far", verts, 2, 1, 2, 6);
     /* 検査 — FVF の XYZ だけ (DIFFUSE なし) は？ */
     {
         static const DWORD xyzonly[3][3] = {

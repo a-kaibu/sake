@@ -5,8 +5,8 @@ use super::super::blit::{self, Rect};
 use super::super::raster;
 use super::super::surface::{read_band, write_band};
 use super::render::{parse_vertices, remap_by_indices, render};
-use super::xyz::{DrawArgs, draw_primitive_xyz, xyz_vertices};
-use super::{E_INVALIDARG, device7, fvf_stride};
+use super::xyz::{XyzDrawArgs, draw_xyz_primitive};
+use super::{E_INVALIDARG, device7};
 use crate::end::End;
 use crate::win::api::{At, unsupported};
 use crate::win::{Env, Reply, Windows, state};
@@ -79,6 +79,52 @@ pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, 
 
 
 
+/// TLVERTEX の描画の引数の束 — メモリの頂点と、索引描画なら索引の場所と数。
+struct TlDrawArgs {
+    api: &'static str,
+    this: u32,
+    primtype: u32,
+    vertices: u32,
+    count: u32,
+    flags: u32,
+    indices: Option<(u32, u32)>,
+}
+
+/// TLVERTEX の頂点を読み、必要なら索引で並べ替えて描く —
+/// DrawPrimitive と DrawIndexedPrimitive で共有。
+///
+/// # 契約
+/// - 前: this は IDirect3DDevice7 のオブジェクトとして API 層で確かめられる
+/// - 拒む: 0 でないフラグ、読めない頂点か索引、頂点の数を超える索引なら `End`
+/// - 後: 未知の primitive の種類は何もせず DD_OK。それ以外は画面座標の頂点を描く
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 頂点か索引か帯の読み書きの途中で止まる
+fn draw_tl_primitive(win: &mut Windows, env: &mut Env<'_>, args: TlDrawArgs) -> Result<Reply, End> {
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    let TlDrawArgs { api, this, primtype, vertices, count, flags, indices } = args;
+    if flags != 0 {
+        return Err(unsupported(api, "0 でないフラグ"));
+    }
+    let _ = device7(win, api, this)?;
+    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+        // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
+        return Ok(Reply::Return(DD_OK));
+    }
+    let bytes_len = count.checked_mul(32).ok_or(state("頂点の大きさ"))?;
+    let bytes = read_in(win, env, api, vertices, bytes_len)?;
+    let verts = parse_vertices(&bytes, count)?;
+    if let Some((indices, index_count)) = indices {
+        let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
+        let idx_bytes = read_in(win, env, api, indices, idx_len)?;
+        let remapped = remap_by_indices(api, &idx_bytes, index_count, &verts)?;
+        return render(win, env, api, this, primtype, &remapped);
+    }
+    render(win, env, api, this, primtype, &verts)
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
@@ -91,10 +137,6 @@ pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, 
 /// - 失敗: 変えうる env — 頂点か帯の読み書きの途中で止まる
 pub(in crate::win::ddraw) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, vertices, count, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitive";
-    const D3DPT_LINELIST: u32 = 2;
-    const D3DPT_LINESTRIP: u32 = 3;
-    const D3DPT_TRIANGLELIST: u32 = 4;
-    const D3DPT_TRIANGLESTRIP: u32 = 5;
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
     const E_FAIL: u32 = 0x8000_4005;
     if fvf == 0 {
@@ -102,20 +144,9 @@ pub(in crate::win::ddraw) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>
         return Ok(Reply::Return(E_FAIL));
     }
     if fvf != D3DFVF_TLVERTEX {
-        return draw_primitive_xyz(win, env, this, DrawArgs { primtype, fvf, vertices, count, flags });
+        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, flags, indices: None });
     }
-    if flags != 0 {
-        return Err(unsupported(API, "0 でないフラグ"));
-    }
-    let _ = device7(win, API, this)?;
-    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
-        // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
-        return Ok(Reply::Return(DD_OK));
-    }
-    let bytes_len = count.checked_mul(32).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(win, env, API, vertices, bytes_len)?;
-    let verts = parse_vertices(&bytes, count)?;
-    render(win, env, API, this, primtype, &verts)
+    draw_tl_primitive(win, env, TlDrawArgs { api: API, this, primtype, vertices, count, flags, indices: None })
 }
 
 /// # 契約
@@ -129,10 +160,6 @@ pub(in crate::win::ddraw) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>
 /// - 失敗: 変えうる env — 頂点か索引か帯の読み書きの途中で止まる
 pub(in crate::win::ddraw) fn draw_indexed_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, vertices, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitive";
-    const D3DPT_TRIANGLELIST: u32 = 4;
-    const D3DPT_TRIANGLESTRIP: u32 = 5;
-    const D3DPT_LINELIST: u32 = 2;
-    const D3DPT_LINESTRIP: u32 = 3;
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
     const E_FAIL: u32 = 0x8000_4005;
     if fvf == 0 {
@@ -140,24 +167,8 @@ pub(in crate::win::ddraw) fn draw_indexed_primitive(win: &mut Windows, env: &mut
         return Ok(Reply::Return(E_FAIL));
     }
     let xyz = fvf != D3DFVF_TLVERTEX;
-    if xyz && fvf & 0x0e != 0x02 {
-        return Err(unsupported(API, "D3DFVF_XYZ でない位置の形"));
+    if xyz {
+        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, flags, indices: Some((indices, index_count)) });
     }
-    if flags != 0 {
-        return Err(unsupported(API, "0 でないフラグ"));
-    }
-    let lighting = device7(win, API, this)?.states.get(137).copied().unwrap_or(1) != 0;
-
-    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
-        // 実機: 未知の種類 99 は何もせず DD_OK (d3d7idx.golden の badtype)。
-        return Ok(Reply::Return(DD_OK));
-    }
-    let stride = if xyz { fvf_stride(fvf) } else { 32 };
-    let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(win, env, API, vertices, bytes_len)?;
-    let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
-    let idx_bytes = read_in(win, env, API, indices, idx_len)?;
-    let verts = if xyz { xyz_vertices(win, API, this, &bytes, fvf, lighting)? } else { parse_vertices(&bytes, count)? };
-    let remapped = remap_by_indices(API, &idx_bytes, index_count, &verts)?;
-    render(win, env, API, this, primtype, &remapped)
+    draw_tl_primitive(win, env, TlDrawArgs { api: API, this, primtype, vertices, count, flags, indices: Some((indices, index_count)) })
 }
