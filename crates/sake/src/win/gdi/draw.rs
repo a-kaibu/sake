@@ -1385,6 +1385,235 @@ fn ellipse_outline(cx: i64, cy: i64, rx: i64, ry: i64) -> Vec<(i64, i64)> {
     out
 }
 
+/// Zingl の技法で楕円の第一象限の画素を集める (右端から上へ)。GDI の弧の元になる列。
+/// # 契約
+/// - 前: width・height は正
+/// - 拒む: 失敗しない
+/// - 後: 第一象限の点の列
+fn arc_ellipse_first_quadrant(width: i64, height: i64) -> Vec<(i64, i64)> {
+    let a = width.saturating_sub(1);
+    let b = height.saturating_sub(1);
+    let asq = a.saturating_mul(a).saturating_mul(8);
+    let bsq = b.saturating_mul(b).saturating_mul(8);
+    let mut dx = b.saturating_mul(b).saturating_mul(4).saturating_mul(1i64.saturating_sub(a));
+    let mut dy = a.saturating_mul(a).saturating_mul(4).saturating_mul(1i64.saturating_add(b.rem_euclid(2)));
+    let mut err = dx.saturating_add(dy).saturating_add(a.saturating_mul(a).saturating_mul(b.rem_euclid(2)));
+    let mut x = a;
+    let mut y = height.saturating_div(2);
+    let mut out = Vec::new();
+    while x >= width.saturating_div(2) {
+        let e2 = err.saturating_mul(2);
+        out.push((x, y));
+        if e2 >= dx {
+            x = x.saturating_sub(1);
+            dx = dx.saturating_add(bsq);
+            err = err.saturating_add(dx);
+        }
+        if e2 <= dy {
+            y = y.saturating_add(1);
+            dy = dy.saturating_add(asq);
+            err = err.saturating_add(dy);
+        }
+    }
+    out
+}
+
+/// 中心からの方向 (x,y) が楕円の一周のどの点に当たるか。
+/// # 契約
+/// - 前: points は第一象限の点の列
+/// - 拒む: 失敗しない
+/// - 後: 一周を数える位置
+fn arc_find_intersection(points: &[(i64, i64)], x: i64, y: i64) -> usize {
+    let count = points.len();
+    let at = |i: usize| points.get(i).copied().unwrap_or((0, 0));
+    let cross = |i: usize| (i128::from(at(i).0).saturating_mul(i128::from(y)), i128::from(at(i).1).saturating_mul(i128::from(x)));
+    if y >= 0 {
+        if x >= 0 {
+            for i in 0..count {
+                let (a, b) = cross(i);
+                if a <= b { return i; }
+            }
+            return count;
+        }
+        let mut i = 0;
+        while i < count {
+            let (a, b) = cross(i);
+            if a < b.saturating_neg() { break; }
+            i = i.saturating_add(1);
+        }
+        return count.saturating_mul(2).saturating_sub(i);
+    }
+    if x >= 0 {
+        for i in 0..count {
+            let (a, b) = cross(i);
+            if a.saturating_neg() <= b { return count.saturating_mul(4).saturating_sub(i); }
+        }
+        return count.saturating_mul(4);
+    }
+    let mut i = 0;
+    while i < count {
+        let (a, b) = cross(i);
+        if a.saturating_neg() < b.saturating_neg() { break; }
+        i = i.saturating_add(1);
+    }
+    count.saturating_mul(2).saturating_add(i)
+}
+
+/// 楕円の弧の画素の列。中心から始点・終点への方向で切り、ArcDirection にしたがって進める。
+/// # 契約
+/// - 前: 座標は装置の座標
+/// - 拒む: 失敗しない
+/// - 後: 弧の画素の列 @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
+fn arc_points(left: i64, top: i64, right: i64, bottom: i64, start: (i64, i64), end: (i64, i64), clockwise: bool) -> Vec<(i64, i64)> {
+    let width = right.saturating_sub(left);
+    let height = bottom.saturating_sub(top);
+    if width <= 0 || height <= 0 { return Vec::new(); }
+    let mut first = arc_ellipse_first_quadrant(width, height);
+    let count = first.len();
+    if count == 0 { return Vec::new(); }
+    for point in &mut first {
+        point.0 = point.0.saturating_sub(width.saturating_div(2));
+        point.1 = point.1.saturating_sub(height.saturating_div(2));
+    }
+    let cx = left.saturating_add(width.saturating_div(2));
+    let cy = top.saturating_add(height.saturating_div(2));
+    let mut sr = (start.0.saturating_sub(cx), start.1.saturating_sub(cy));
+    let mut er = (end.0.saturating_sub(cx), end.1.saturating_sub(cy));
+    if !clockwise {
+        sr.1 = sr.1.saturating_neg();
+        er.1 = er.1.saturating_neg();
+    }
+    let start_pos = arc_find_intersection(&first, sr.0, sr.1);
+    let mut end_pos = arc_find_intersection(&first, er.0, er.1);
+    if end_pos <= start_pos { end_pos = end_pos.saturating_add(count.saturating_mul(4)); }
+    let mut out = Vec::new();
+    for i in start_pos..end_pos {
+        let quadrant = i.checked_div(count).unwrap_or(0).rem_euclid(4);
+        let at = i.checked_rem(count).unwrap_or(0);
+        let forward = first.get(at).copied().unwrap_or((0, 0));
+        let backward = first.get(count.saturating_sub(1).saturating_sub(at)).copied().unwrap_or((0, 0));
+        let (x, y) = if clockwise {
+            match quadrant {
+                0 => forward,
+                1 => (backward.0.saturating_neg(), backward.1),
+                2 => (forward.0.saturating_neg(), forward.1.saturating_neg()),
+                _ => (backward.0, backward.1.saturating_neg()),
+            }
+        } else {
+            match quadrant {
+                0 => (forward.0, forward.1.saturating_neg()),
+                1 => (backward.0.saturating_neg(), backward.1.saturating_neg()),
+                2 => (forward.0.saturating_neg(), forward.1),
+                _ => backward,
+            }
+        };
+        out.push((cx.saturating_add(x), cy.saturating_add(y)));
+    }
+    // 偶数の高さでは楕円の中心が画素の境界に来る。実機の弧はその半分のずれで
+    // 上へ 1 行寄り、浅い上端の連なりは左へ 1 画素伸びる (guest/gdiarc.golden)。
+    if height.rem_euclid(2) == 0 {
+        for point in &mut out {
+            point.1 = point.1.saturating_sub(1);
+        }
+        if let Some(min_y) = out.iter().map(|point| point.1).min()
+            && let Some(min_x) = out.iter().filter(|point| point.1 == min_y).map(|point| point.0).min() {
+            let cap = (min_x.saturating_sub(1), min_y);
+            if !out.contains(&cap) {
+                out.push(cap);
+            }
+        }
+    }
+    out
+}
+
+/// Arc・Chord・Pie の共通の描画。kind は 0 が弧だけ、1 が弦、2 が中心への扇。
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
+/// - 後: 弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {
+    let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
+    if dc == 0 { return Ok(Reply::Return(FALSE)); }
+    let target = target(win, api, dc)?;
+    let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
+    let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
+    let (xs, ys) = target.dc.device(sx.cast_signed(), sy.cast_signed());
+    let (xe, ye) = target.dc.device(ex.cast_signed(), ey.cast_signed());
+    if r <= l || b <= t { return Ok(Reply::Return(TRUE)); }
+    let clockwise = target.dc.attributes.arc_direction == 2;
+    let points = arc_points(l, t, r, b, (xs, ys), (xe, ye), clockwise);
+    // 偶数幅の楕円では中心が画素の境界にあり、実機の扇の左の半径は
+    // 境界の左側の画素列へ向かう (guest/gdiarc.golden)。
+    let width = r.saturating_sub(l);
+    let center = (l.saturating_add(width.saturating_div(2)), t.saturating_add(b.saturating_sub(t).saturating_div(2)));
+    let color = pen_color(win, api, &target.pixels, &target.dc)?;
+    if kind != 0 && points.len() >= 2 {
+        let brush = selected_brush(win, &target.dc)?;
+        let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+        let hollow = matches!(brush, Brush::Hollow);
+        let mut interior = points.clone();
+        if kind == 2 {
+            interior.push(center);
+        }
+        scan_fill(win, env, &target, std::slice::from_ref(&interior), true, &pat, hollow)?;
+    }
+    if kind != 0 && points.len() >= 2 {
+        let first = points.first().copied().unwrap_or((0, 0));
+        let last = points.last().copied().unwrap_or((0, 0));
+        if kind == 1 {
+            draw_line(win, env, &target, last, first, color)?;
+        } else {
+            // 扇の半径は弧の走査点ではなく指定した起点・終点へ向かう。1 画素のペンは
+            // 論理の線の左上の画素列に乗る (guest/gdiarc.golden)。
+            let shift = |(x, y): (i64, i64)| (x.saturating_sub(1), y.saturating_sub(1));
+            draw_line(win, env, &target, shift(center), shift((xs, ys)), color)?;
+            draw_line(win, env, &target, ((xe).saturating_sub(1), ye), ((center.0).saturating_sub(1), center.1), color)?;
+        }
+    }
+    for (x, y) in points {
+        paint_pixel(win, env, &target, x, y, color)?;
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// GDI の Arc: 楕円の弧をペンで引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
+/// - 後: 弧を引いて TRUE。NULL の DC なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
+    draw_arc_shape(win, env, "Arc", args, 0)
+}
+
+/// GDI の Chord: 楕円の弧と弦で囲んだ中を塗り、輪郭をペンで引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn chord(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
+    draw_arc_shape(win, env, "Chord", args, 1)
+}
+
+/// GDI の Pie: 楕円の弧と中心への線で囲んだ中を塗り、輪郭をペンで引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn pie(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
+    draw_arc_shape(win, env, "Pie", args, 2)
+}
+
 /// GDI の Ellipse: 楕円の中をブラシで塗り、枠をペンで引く。
 ///
 /// 実機で測った規則 (guest/gdicurve.golden):

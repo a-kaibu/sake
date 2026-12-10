@@ -34,6 +34,30 @@ unsupported = ["測っていない様式の枠", "測っていない拡張の様
 verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
 
 [[api]]
+module = "gdi32"
+name = "Arc"
+args = 9
+contract = "楕円の弧をペンで引く。弧は矩形に内接する楕円を、中心から始点・終点への方向で切った列。偶数の高さでは中心が画素の境界に来るため上へ 1 行寄り、浅い上端は左へ 1 画素伸びる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
+unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdiarc.golden: arc, arc.small, null.arc"]
+
+[[api]]
+module = "gdi32"
+name = "Chord"
+args = 9
+contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
+unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdiarc.golden: chord, null.chord"]
+
+[[api]]
+module = "gdi32"
+name = "Pie"
+args = 9
+contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。半径は指定した起点・終点へ向かい、1 画素のペンは論理の線の左上の画素列に乗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
+unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdiarc.golden: pie, null.pie"]
+
+[[api]]
 module = "user32"
 name = "BeginPaint"
 args = 2

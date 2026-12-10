@@ -105,7 +105,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 ## 次の手 (lines.txt 残り)
 
 Ellipse 654 ケースが最大。他に Polygon/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。
-Arc/Chord/Pie は guest/gdiarc.golden に実機測定済み — 中点楕円の走査とは違う独自の弧走査で未解明。
+Arc/Chord/Pie は guest/gdiarc.golden の実機測定と三者一致する実装済み — Zingl 型の楕円走査に偶数サイズの画素中心補正を合わせた規則。残るEllipse多数ケースや未測定の角度・太いペンでは更なる測定が要る。
 
 ## RoundRect の測定済みデータ
 

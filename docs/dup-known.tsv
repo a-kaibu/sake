@@ -4,7 +4,7 @@ fragment	crates/sake/src/win/gdi/api.rs#create_dib_pattern_brush_pt crates/sake/
 fragment	crates/sake/src/win/gdi/draw.rs#bit_blt crates/sake/src/win/gdi/draw.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
 fragment	crates/sake/src/win/gdi/draw.rs#line_to crates/sake/src/win/gdi/draw.rs#rectangle	入り口 (NULL の検査と DC とペンの色の用意) は描くものが違う API で並行するだけで、写す中身 (線と矩形) は別。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/gdi/blend.rs#gdi_alpha_blend crates/sake/src/win/gdi/blend.rs#gdi_transparent_blt	画素の並びは blend_spots に抽出済みで、残りの形は画素ごとに書く骨格が転送ごとに並行するだけ (合成と鍵の規則は別)。意図した写し
-fragment	crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	入り口 (NULL の検査・DC・ペンとブラシの用意) は図形ごとに並行するだけで、画素の選び方は別。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#draw_arc_shape crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	入り口 (NULL の検査・DC・ペンとブラシの用意) は図形ごとに並行するだけで、画素の選び方は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs#round_rect	角や半径から行ごとの画素を集める骨格は曲線の図形に共通だが、画素の選び方 (楕円全体と丸い角の矩形) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rows crates/sake/src/win/gdi/draw.rs#scan_fill	行や区間の両端の間を模様で塗る骨格は共通だが、fill_rows は輪郭の画素の両端を使い、scan_fill は多角形の辺との有理数の交点を使う。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rect crates/sake/src/win/gdi/draw.rs#frame_rect	RECT の検査と装置の座標への写しは矩形を扱う関数に共通の骨格で、塗り方 (全体と枠) は別。意図した写し
