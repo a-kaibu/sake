@@ -1,0 +1,429 @@
+//! XYZ 系の頂点の変換と、material/light の状態とライティング。
+
+use super::super::api::{DD_OK, read_in, write_out};
+use super::super::raster;
+use super::render::render;
+use super::{device7, device7_mut, fvf_stride, mat_mul};
+use crate::end::End;
+use crate::win::api::{At, unsupported};
+use crate::win::{Env, Reply, Windows, state};
+
+/// 描画の引数の束 — 頂点の形と場所と数。
+pub(super) struct DrawArgs {
+    pub(super) primtype: u32,
+    pub(super) fvf: u32,
+    pub(super) vertices: u32,
+    pub(super) count: u32,
+    pub(super) flags: u32,
+}
+
+/// XYZ 系の頂点ひとつ — 変換前の座標と色と uv。
+struct XyzVertex {
+    x: u32,
+    y: u32,
+    z: u32,
+    nx: u32,
+    ny: u32,
+    nz: u32,
+    color: u32,
+    tu: u32,
+    tv: u32,
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、法線のある頂点でライティングが有効、
+///   読めない頂点、0 でないフラグなら `End`
+/// - 後: XYZ 系の頂点を world・view・projection の順に写し、w で割ってビューポートに写して描く。
+///   ライティング (137) が有効で法線が無ければ黒 (実機: d3d7vert.golden)。
+///   DIFFUSE が無ければ白。未知の種類は何もせず DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 頂点の読み書きの途中で止まる
+pub(super) fn draw_primitive_xyz(win: &mut Windows, env: &mut Env<'_>, this: u32, args: DrawArgs) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DrawPrimitive";
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    let DrawArgs { primtype, fvf, vertices, count, flags } = args;
+    if flags != 0 {
+        return Err(unsupported(API, "0 でないフラグ"));
+    }
+    // 位置の形は XYZ (0x2) だけ — XYZRHW は TLVERTEX 経路、それ以外は扱えない
+    if fvf & 0x0e != 0x02 {
+        return Err(unsupported(API, "D3DFVF_XYZ でない位置の形"));
+    }
+    let dev = device7(win, API, this)?;
+    let lighting = dev.states.get(137).copied().unwrap_or(1) != 0;
+
+    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+        return Ok(Reply::Return(DD_OK));
+    }
+    let stride = fvf_stride(fvf);
+    let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
+    let bytes = read_in(win, env, API, vertices, bytes_len)?;
+    let verts = xyz_vertices(win, API, this, &bytes, fvf, lighting)?;
+    render(win, env, API, this, primtype, &verts)
+}
+
+/// XYZ 系の頂点を読んで変換し、画面の固定小数点の頂点にする — DrawPrimitive と
+/// DrawIndexedPrimitive で共有。
+///
+/// # 契約
+/// - 前: bytes は頂点のストライド幅の列。this は IDirect3DDevice7 のオブジェクト
+/// - 拒む: 失敗しない
+/// - 後: 変換の済んだ頂点の列 — w が 0 か有限でない頂点は落ちる
+/// - 変える: なし
+pub(super) fn xyz_vertices(win: &Windows, api: &'static str, this: u32, bytes: &[u8], fvf: u32, lighting: bool) -> Result<Vec<raster::Vertex>, End> {
+    let stride = fvf_stride(fvf);
+    // 頂点を読む — x・y・z、法線は読み飛ばし、diffuse・specular・uv の順
+    let mut raw_verts = Vec::new();
+    let has_diffuse = fvf & 0x40 != 0;
+    let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
+    for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
+        let bits = |index: usize| chunk.get(index).copied().map(u32::from_le_bytes).unwrap_or(0);
+        let normal_skip = if fvf & 0x10 != 0 { 3usize } else { 0 };
+        let diffuse_at = 3usize.saturating_add(normal_skip);
+        let specular_skip = if fvf & 0x80 != 0 { 1usize } else { 0 };
+        let uv_at = diffuse_at.saturating_add(if has_diffuse { 1 } else { 0 }).saturating_add(specular_skip);
+        let color = if has_diffuse { bits(diffuse_at) } else { 0xffff_ffff };
+        let has_normal = fvf & 0x10 != 0;
+        raw_verts.push(XyzVertex { x: bits(0), y: bits(1), z: bits(2), nx: if has_normal { bits(3) } else { 0 }, ny: if has_normal { bits(4) } else { 0 }, nz: if has_normal { bits(5) } else { 0 }, color, tu: if tex_pairs > 0 { bits(uv_at) } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1)) } else { 0 } });
+    }
+    // 変換 — world (1) × view (2) × projection (3) の合成行列を掛ける
+    let dev = device7(win, api, this)?;
+    let world = dev.transforms.get(1).copied().unwrap_or([0u32; 16]);
+    let view = dev.transforms.get(2).copied().unwrap_or([0u32; 16]);
+    let proj = dev.transforms.get(3).copied().unwrap_or([0u32; 16]);
+    let total = mat_mul(&mat_mul(&world, &view), &proj);
+    // 法線は world×view の 3x3 の逆行列で変換する (実機: d3d7light.golden の lit-ztwo —
+    // z を 2 倍にすると法線の z は 0.5 になる。正規化はしない)
+    let wv = mat_mul(&world, &view);
+    let normal_matrix = invert3([wv[0], wv[1], wv[2], wv[4], wv[5], wv[6], wv[8], wv[9], wv[10]]);
+    let viewport = dev.viewport;
+    let mut verts = Vec::new();
+    for rv in &raw_verts {
+        // 行ベクトル×行列 — clip[j] = x·m[0][j] + y·m[1][j] + z·m[2][j] + 1·m[3][j]
+        let mut clip = [0.0f32; 4];
+        for (j, slot) in clip.iter_mut().enumerate() {
+            let mut acc = 0.0f32;
+            for (i, component) in [rv.x, rv.y, rv.z, 0x3f80_0000].iter().enumerate() {
+                let row = i.checked_mul(4).unwrap_or(0);
+                acc += f32::from_bits(*component) * f32::from_bits(total.get(row.saturating_add(j)).copied().unwrap_or(0));
+            }
+            *slot = acc;
+        }
+        let w = clip.get(3).copied().unwrap_or(1.0);
+        if !w.is_finite() || w == 0.0 {
+            continue;
+        }
+        let ndc_x = clip.first().copied().unwrap_or(0.0) / w;
+        let ndc_y = clip.get(1).copied().unwrap_or(0.0) / w;
+        // ビューポート — x は [vpx, vpx+vpw] に [-1,1]、y は上下が反転
+        let vpx = small_f32(viewport.first().copied().unwrap_or(0));
+        let vpy = small_f32(viewport.get(1).copied().unwrap_or(0));
+        let vpw = small_f32(viewport.get(2).copied().unwrap_or(0));
+        let vph = small_f32(viewport.get(3).copied().unwrap_or(0));
+        let sx = vpx + (ndc_x + 1.0) * vpw / 2.0;
+        let sy = vpy + (1.0 - ndc_y) * vph / 2.0;
+        // ライティングが有効なら灯す — 法線が無ければ黒 (実機: d3d7vert.golden)。
+        // 法線があれば方向光の拡散と環境光を足す (d3d7light.golden)
+        let color = if lighting { light_vertex(win, api, this, rv, normal_matrix)? } else { rv.color };
+        let (Some(fx), Some(fy)) = (raster::fixed(sx.to_bits()), raster::fixed(sy.to_bits())) else {
+            continue;
+        };
+        verts.push(raster::Vertex { x: fx, y: fy, color, tu: raster::fixed(rv.tu).unwrap_or(0), tv: fixed_or_zero(rv.tv) });
+    }
+    Ok(verts)
+}
+
+/// 小さい正の整数を正確に浮動小数点へ — u16 に収まらなければ 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (大きければ 0)
+/// - 後: 値の等しい f32
+/// - 変える: なし
+fn small_f32(value: u32) -> f32 {
+    u16::try_from(value).map(f32::from).unwrap_or(0.0)
+}
+
+/// 0 なら 0、さもなければ固定小数点 — 失敗すれば 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (NaN・無限なら 0)
+/// - 後: 2^32 を 1 とする固定小数点の値
+/// - 変える: なし
+fn fixed_or_zero(bits: u32) -> i128 {
+    raster::fixed(bits).unwrap_or(0)
+}
+
+/// 3x3 の逆行列 — 余因子の展開で、各演算は単精度で丸める。行列は行優先の 9 個。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (零行列なら零を返す)
+/// - 後: 逆行列の 9 個のビット
+/// - 変える: なし
+fn invert3(m: [u32; 9]) -> [u32; 9] {
+    // 標準の並び: m = [[a,b,c],[d,e,f],[g,h,i]] — 行優先
+    let f = |index: usize| f32::from_bits(m.get(index).copied().unwrap_or(0));
+    let (a, b, c) = (f(0), f(1), f(2));
+    let (d, e, ff) = (f(3), f(4), f(5));
+    let (g, h, ii) = (f(6), f(7), f(8));
+    let det = a * (e * ii - ff * h) - b * (d * ii - ff * g) + c * (d * h - e * g);
+    if det == 0.0 || !det.is_finite() {
+        return [0u32; 9];
+    }
+    let inv_det = 1.0 / det;
+    let cofactors = [
+        e * ii - ff * h,
+        c * h - b * ii,
+        b * ff - c * e,
+        ff * g - d * ii,
+        a * ii - c * g,
+        c * d - a * ff,
+        d * h - e * g,
+        b * g - a * h,
+        a * e - b * d,
+    ];
+    let mut out = [0u32; 9];
+    for (slot, cofactor) in out.iter_mut().zip(cofactors.iter()) {
+        *slot = (cofactor * inv_det).to_bits();
+    }
+    out
+}
+
+/// 8 ビットのチャンネルを 0 から 1 の浮動小数点に。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: value / 255
+/// - 変える: なし
+fn channel_f32(value: u32) -> f32 {
+    small_f32(value & 0xff) / small_f32(255)
+}
+
+/// 0 から 1 の浮動小数点を 8 ビットのチャンネルに — ×256 の切り捨てで 255 に被える
+/// (実機: d3d7light.golden — 0.5 は 128、1/√2 は 181)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 0 から 255 のチャンネル
+/// - 変える: なし
+fn channel_u8(value: f32) -> u32 {
+    if !value.is_finite() || value <= 0.0 {
+        return 0;
+    }
+    let scaled = value * 256.0;
+    if scaled >= 256.0 {
+        return 255;
+    }
+    // fixed は値 × 2^32 の切り捨て — さらに 32 落とすと整数部だけ残る
+    let fixed = raster::fixed(scaled.to_bits()).unwrap_or(0);
+    u32::try_from(fixed.checked_shr(32).unwrap_or(0)).unwrap_or(255)
+}
+
+/// 法線のある頂点を灯す — 灯いている方向光それぞれで max(0, n・-d) の拡散を足し、
+/// 環境光 (ステート 139 × 材料の ambient) を足す。拡散の源はステート 145 — 1 (COLOR1)
+/// なら頂点の diffuse、0 なら材料の diffuse (実機: d3d7light.golden)。
+/// 法線は正規化せず生の内積を被えずに使い、光の方向は正規化する。
+///
+/// # 契約
+/// - 前: rv は法線のある頂点
+/// - 拒む: 方向光でない灯った光があるなら `End`
+/// - 後: 灯した色 (alpha は頂点のもの)
+/// - 変える: なし
+fn light_vertex(win: &Windows, api: &'static str, this: u32, rv: &XyzVertex, normal_matrix: [u32; 9]) -> Result<u32, End> {
+    let dev = device7(win, api, this)?;
+    // 法線を逆行列で変換 — n' = n × M⁻¹ の行ベクトル。正規化はしない (実機: lit-nzhalf)
+    let (bx, by, bz) = (f32::from_bits(rv.nx), f32::from_bits(rv.ny), f32::from_bits(rv.nz));
+    let mf = |index: usize| f32::from_bits(normal_matrix.get(index).copied().unwrap_or(0));
+    let nx = bx * mf(0) + by * mf(3) + bz * mf(6);
+    let ny = bx * mf(1) + by * mf(4) + bz * mf(7);
+    let nz = bx * mf(2) + by * mf(5) + bz * mf(8);
+    // 拡散の源 — ステート 145 は 1 (COLOR1) が既定で頂点の diffuse
+    let source_vertex = dev.states.get(145).copied().unwrap_or(1) != 0;
+    let mut acc = [0.0f32; 3];
+    for (_, data, enabled) in &dev.lights {
+        if !enabled {
+            continue;
+        }
+        let light_type = data.first().copied().unwrap_or(0);
+        if light_type != 3 && light_type != 1 {
+            return Err(unsupported(api, "方向光でも点光でもない光"));
+        }
+        // 光の向きと減衰 — 方向光 (3) は direction を正規化、点光 (1) は頂点への
+        // ベクトルを正規化し距離で減衰する (実機: d3d7light.golden の pl- 系列)
+        let (ux, uy, uz, attenuation) = if light_type == 3 {
+            let dx = f32::from_bits(data.get(16).copied().unwrap_or(0));
+            let dy = f32::from_bits(data.get(17).copied().unwrap_or(0));
+            let dz = f32::from_bits(data.get(18).copied().unwrap_or(0));
+            let len = (dx * dx + dy * dy + dz * dz).sqrt();
+            if len == 0.0 {
+                continue;
+            }
+            (dx / len, dy / len, dz / len, 1.0)
+        } else {
+            let px = f32::from_bits(data.get(13).copied().unwrap_or(0));
+            let py = f32::from_bits(data.get(14).copied().unwrap_or(0));
+            let pz = f32::from_bits(data.get(15).copied().unwrap_or(0));
+            let vx = f32::from_bits(rv.x) - px;
+            let vy = f32::from_bits(rv.y) - py;
+            let vz = f32::from_bits(rv.z) - pz;
+            let dist = (vx * vx + vy * vy + vz * vz).sqrt();
+            let range = f32::from_bits(data.get(19).copied().unwrap_or(0));
+            if dist > range {
+                continue;
+            }
+            let att0 = f32::from_bits(data.get(21).copied().unwrap_or(0));
+            let att1 = f32::from_bits(data.get(22).copied().unwrap_or(0));
+            let att2 = f32::from_bits(data.get(23).copied().unwrap_or(0));
+            let denom = att0 + att1 * dist + att2 * dist * dist;
+            if denom == 0.0 || dist == 0.0 {
+                continue;
+            }
+            (vx / dist, vy / dist, vz / dist, 1.0 / denom)
+        };
+        let dot = nx * -ux + ny * -uy + nz * -uz;
+        if dot <= 0.0 {
+            continue;
+        }
+        let dot = dot * attenuation;
+        // 光の diffuse は 1 から 4 (r,g,b,a)
+        for (channel, slot) in acc.iter_mut().enumerate() {
+            let shift = [16u32, 8, 0].get(channel).copied().unwrap_or(0);
+            let src = if source_vertex { channel_f32(rv.color.checked_shr(shift).unwrap_or(0)) } else { f32::from_bits(dev.material.get(channel).copied().unwrap_or(0)) };
+            let light_at = [1usize, 2, 3].get(channel).copied().unwrap_or(1);
+            let light_color = f32::from_bits(data.get(light_at).copied().unwrap_or(0));
+            *slot += src * light_color * dot;
+        }
+    }
+    // 環境光 — ステート 139 の色 × 材料の ambient (4 から 7)
+    let ambient = dev.states.get(139).copied().unwrap_or(0);
+    for (channel, slot) in acc.iter_mut().enumerate() {
+        let shift = [16u32, 8, 0].get(channel).copied().unwrap_or(0);
+        let state_channel = channel_f32(ambient.checked_shr(shift).unwrap_or(0));
+        let ambient_at = [4usize, 5, 6].get(channel).copied().unwrap_or(4);
+        let mat_ambient = f32::from_bits(dev.material.get(ambient_at).copied().unwrap_or(0));
+        *slot += state_channel * mat_ambient;
+    }
+    let r = channel_u8(acc.first().copied().unwrap_or(0.0));
+    let g = channel_u8(acc.get(1).copied().unwrap_or(0.0));
+    let b = channel_u8(acc.get(2).copied().unwrap_or(0.0));
+    Ok((rv.color & 0xff00_0000) | r.checked_shl(16).unwrap_or(0) | g.checked_shl(8).unwrap_or(0) | b)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない引数なら `End`
+/// - 後: 材料の 17 個のビットを据えて DD_OK
+/// - 変える: win.ddraw, env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn set_material(win: &mut Windows, env: &mut Env<'_>, _: At, [this, data]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::SetMaterial";
+    let bytes = read_in(win, env, API, data, 68)?;
+    let mut bits = [0u32; 17];
+    for (slot, four) in bits.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
+        *slot = u32::from_le_bytes(*four);
+    }
+    device7_mut(win, API, this)?.material = bits;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力なら `End`
+/// - 後: 材料の 17 個のビットを写して DD_OK
+/// - 変える: env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn get_material(win: &mut Windows, env: &mut Env<'_>, _: At, [this, data]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetMaterial";
+    let material = device7(win, API, this)?.material;
+    let mut bytes = Vec::with_capacity(68);
+    for bits in material {
+        bytes.extend_from_slice(&bits.to_le_bytes());
+    }
+    write_out(win, env, API, data, &bytes)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない引数なら `End`
+/// - 後: 光を据える。方向光 (type 3) で方向が零なら E_INVALIDARG (d3d7light.golden の
+///   setlight — 最初のプローブで方向の位置を間違えた時に零になって弾かれた)
+/// - 変える: win.ddraw, env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn set_light(win: &mut Windows, env: &mut Env<'_>, _: At, [this, idx, data]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::SetLight";
+    const E_INVALIDARG: u32 = 0x8007_0057;
+    let bytes = read_in(win, env, API, data, 104)?;
+    let mut bits = [0u32; 26];
+    for (slot, four) in bits.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
+        *slot = u32::from_le_bytes(*four);
+    }
+    // 方向光で方向が零なら弾く
+    if bits.first().copied().unwrap_or(0) == 3 && bits.get(16).copied().unwrap_or(0) == 0 && bits.get(17).copied().unwrap_or(0) == 0 && bits.get(18).copied().unwrap_or(0) == 0 {
+        let _ = device7(win, API, this)?;
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let dev = device7_mut(win, API, this)?;
+    let was_enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx && *lit);
+    dev.lights.retain(|(number, _, _)| *number != idx);
+    dev.lights.push((idx, bits, was_enabled));
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力なら `End`
+/// - 後: 据えた光を写して DD_OK。無ければ零
+/// - 変える: env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn get_light(win: &mut Windows, env: &mut Env<'_>, _: At, [this, idx, data]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetLight";
+    let dev = device7(win, API, this)?;
+    let found = dev.lights.iter().find(|(number, _, _)| *number == idx).map(|(_, bits, _)| *bits).unwrap_or([0u32; 26]);
+    let mut bytes = Vec::with_capacity(104);
+    for bits in found {
+        bytes.extend_from_slice(&bits.to_le_bytes());
+    }
+    write_out(win, env, API, data, &bytes)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
+/// - 後: 光の番号を灯すか消すかにして DD_OK (d3d7light.golden の en)
+/// - 変える: win.ddraw
+/// - 失敗: 何も変えない
+pub(in crate::win::ddraw) fn light_enable(win: &mut Windows, _: &mut Env<'_>, _: At, [this, idx, enable]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::LightEnable";
+    let dev = device7_mut(win, API, this)?;
+    if let Some(entry) = dev.lights.iter_mut().find(|(number, _, _)| *number == idx) {
+        entry.2 = enable != 0;
+    } else {
+        dev.lights.push((idx, [0u32; 26], enable != 0));
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力なら `End`
+/// - 後: 灯いていれば 0x80、消えていれば 0 を書く — 実機の RGB エミュレーションは
+///   1 でなく 0x80 を返す (d3d7light.golden の geten)
+/// - 変える: env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn get_light_enable(win: &mut Windows, env: &mut Env<'_>, _: At, [this, idx, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetLightEnable";
+    let dev = device7(win, API, this)?;
+    let enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx && *lit);
+    write_out(win, env, API, out, &u32::from(enabled).checked_mul(0x80).unwrap_or(0).to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}

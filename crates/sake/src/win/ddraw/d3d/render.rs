@@ -1,0 +1,177 @@
+//! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
+
+use super::super::api::{DD_OK, surface};
+use super::super::blit::Format;
+use super::super::raster::{self, Vertex, rasterize, vertex};
+use super::super::surface::{read_band, write_band};
+use super::device7;
+use crate::end::End;
+use crate::win::api::unsupported;
+use crate::win::{Env, Reply, Windows, state};
+
+/// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 頂点の数を超える索引なら `End`
+/// - 後: 索引の示す頂点の列 — i 番目は verts[indices[i]]
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn remap_by_indices(api: &'static str, idx_bytes: &[u8], index_count: u32, verts: &[Vertex]) -> Result<Vec<Vertex>, End> {
+    let mut remapped = Vec::new();
+    for at in 0..usize::try_from(index_count).unwrap_or(usize::MAX) {
+        let low = at.checked_mul(2).ok_or(state("索引の番号"))?;
+        let pair = idx_bytes.get(low..low.checked_add(2).ok_or(state("索引の大きさ"))?).ok_or(state("索引の読み"))?;
+        let mut two = [0u8; 2];
+        two.copy_from_slice(pair);
+        let pick = usize::from(u16::from_le_bytes(two));
+        remapped.push(*verts.get(pick).ok_or(unsupported(api, "頂点の数を超える索引"))?);
+    }
+    Ok(remapped)
+}
+
+
+/// 頂点のバイト列を count 個の TLVERTEX として読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: バイトが足りなければ内部の不変条件の違反 (`End`)
+/// - 後: 読んだ頂点の列
+/// - 変える: なし
+pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, End> {
+    let mut verts = Vec::new();
+    for index in 0..usize::try_from(count).unwrap_or(usize::MAX) {
+        let at = index.checked_mul(32).ok_or(state("頂点の番号"))?;
+        let slice = bytes.get(at..at.checked_add(32).ok_or(state("頂点の大きさ"))?).ok_or(state("頂点の読み"))?;
+        verts.push(vertex(slice).ok_or(state("頂点の読み"))?);
+    }
+    Ok(verts)
+}
+
+/// 頂点の列を種類にしたがって帯へ描く。DrawPrimitive と DrawIndexedPrimitive の共有の尾部。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 主面の描画先なら `End`
+/// - 後: 描画先へプリミティブを塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 帯の読み書きの途中で止まる
+pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, primtype: u32, verts: &[Vertex]) -> Result<Reply, End> {
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    let dev = device7(win, api, this)?;
+    let cull = dev.states.get(22).copied().unwrap_or(3);
+    let surface_id = dev.surface;
+    // BOTHSRCALPHA (12)・BOTHINVSRCALPHA (13) を src に据えると dst の因子は据えた値に関わらず
+    // 連動する (実機: d3d7blend.golden の bothsrc — dst に ZERO を据えても INVSRCALPHA で混ざる)
+    let srcblend = dev.states.get(19).copied().unwrap_or(2);
+    let dstblend = dev.states.get(20).copied().unwrap_or(1);
+    let (srcblend, dstblend) = match srcblend {
+        12 => (5, 6),
+        13 => (6, 5),
+        other => (other, dstblend),
+    };
+    let blend = raster::Blend {
+        enable: dev.states.get(27).copied().unwrap_or(0) != 0,
+        src: srcblend,
+        dst: dstblend,
+        atest: (
+            dev.states.get(15).copied().unwrap_or(0) != 0,
+            dev.states.get(25).copied().unwrap_or(8),
+            dev.states.get(24).copied().unwrap_or(0),
+        ),
+    };
+    // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
+    let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map(|(_, _, v)| *v).unwrap_or_else(|| super::super::texstate_default(0, index));
+    let stage_cfg = ((tss(1), tss(2), tss(3)), (tss(4), tss(5), tss(6)), (tss(13), tss(14)), tss(16) == 2);
+    let mut segments: Vec<[Vertex; 2]> = Vec::new();
+    if primtype == D3DPT_LINELIST {
+        for pair in verts.as_chunks::<2>().0 {
+            segments.push(*pair);
+        }
+    } else if primtype == D3DPT_LINESTRIP {
+        for window in verts.windows(2) {
+            if let [va, vb] = window {
+                segments.push([*va, *vb]);
+            }
+        }
+    }
+    let mut triangles: Vec<[Vertex; 3]> = Vec::new();
+    if primtype == D3DPT_TRIANGLELIST {
+        for triple in verts.as_chunks::<3>().0 {
+            triangles.push(*triple);
+        }
+    } else if primtype == D3DPT_TRIANGLESTRIP && verts.len() >= 3 {
+        for window in verts.windows(3) {
+            // ストリップ: 奇数の三角形は巻きを保つため後ろの二つを入れ替える
+            let odd = triangles.len() % 2 == 1;
+            if let [va, vb, vc] = window {
+                if odd {
+                    triangles.push([*va, *vc, *vb]);
+                } else {
+                    triangles.push([*va, *vb, *vc]);
+                }
+            }
+        }
+    }
+    let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, h)| *h).unwrap_or(0);
+    let key_enabled = dev.states.get(41).copied().unwrap_or(0) != 0;
+    let mut tex_band = None;
+    if tex_handle != 0
+        && let Ok(texsurf) = surface(win, api, tex_handle)
+        && texsurf.format() != Format::Indexed8
+    {
+        // 実機: COLORKEYENABLE (41) が立っていて面にキーがあれば、合うテクセルは透ける (d3d7ckey.golden)
+        let key = if key_enabled { texsurf.key } else { None };
+        tex_band = read_band(win, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format(), key));
+    }
+    let target = surface(win, api, surface_id)?;
+    let plane = target.plane;
+    let format = target.format();
+    let bounds = plane.bounds();
+    let mut band = read_band(win, env, api, target, bounds)?;
+    for pair in &segments {
+        raster::rasterize_line(&mut band.bytes, band.plane, format, &pair[0], &pair[1]);
+    }
+    for triple in &triangles {
+        let [t0, t1, t2] = *triple;
+        let first = match t1.x.checked_sub(t0.x).and_then(|dx| t2.y.checked_sub(t0.y).and_then(|dy| dx.checked_mul(dy))) {
+            Some(first) => first,
+            None => continue,
+        };
+        let second = match t2.x.checked_sub(t0.x).and_then(|dx| t1.y.checked_sub(t0.y).and_then(|dy| dx.checked_mul(dy))) {
+            Some(second) => second,
+            None => continue,
+        };
+        let area = match first.checked_sub(second) {
+            Some(area) => area,
+            None => continue,
+        };
+        if area == 0 {
+            continue;
+        }
+        // 実機: 既定のカリング (3) では面積が負 (時計回り) を描かない (d3d7tri.golden の intcw)
+        let draw = match cull {
+            1 => true,
+            2 => area < 0,
+            _ => area > 0,
+        };
+        if draw {
+            let view = tex_band.as_ref().map(|(texband, texplane, texformat, key)| raster::Texture {
+                bytes: texband.bytes.as_slice(),
+                plane: *texplane,
+                format: *texformat,
+                colorop: stage_cfg.0,
+                alphaop: stage_cfg.1,
+                address: stage_cfg.2,
+                linear: stage_cfg.3,
+                key: *key,
+            });
+            rasterize(&mut band.bytes, band.plane, format, triple, area, view.as_ref(), blend);
+        }
+    }
+    write_band(win, env, &band)?;
+    Ok(Reply::Return(DD_OK))
+}

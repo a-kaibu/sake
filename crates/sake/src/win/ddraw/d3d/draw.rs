@@ -1,0 +1,163 @@
+//! IDirect3DDevice7 の Clear と、メモリの頂点の列からの DrawPrimitive 系。
+
+use super::super::api::{DD_OK, read_in, surface};
+use super::super::blit::{self, Rect};
+use super::super::raster;
+use super::super::surface::{read_band, write_band};
+use super::render::{parse_vertices, remap_by_indices, render};
+use super::xyz::{DrawArgs, draw_primitive_xyz, xyz_vertices};
+use super::{E_INVALIDARG, device7, fvf_stride};
+use crate::end::End;
+use crate::win::api::{At, unsupported};
+use crate::win::{Env, Reply, Windows, state};
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ、
+///   ステンシルの消去、対応しない形式の描画先、読めない矩形なら `End`
+/// - 後: フラグ 0 なら E_INVALIDARG、ZBUFFER (z の面は付かない) なら D3DERR_ZBUFFER_NOTPRESENT。
+///   TARGET なら矩形の数だけ色で塗る — 数 0 は描画先の全体。矩形は面で切り詰める
+///   (d3d7draw.golden) @test(sake::d3d7draw d3d7draw::the_d3d7draw_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 帯を読んだり書いたりする途中で止まる
+pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, [this, count, rects, flags, color, _z, _stencil]: [u32; 7]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::Clear";
+    const D3DCLEAR_TARGET: u32 = 1;
+    const D3DCLEAR_ZBUFFER: u32 = 2;
+    const D3DCLEAR_STENCIL: u32 = 4;
+    const D3DERR_ZBUFFER_NOTPRESENT: u32 = 0x8876_0816;
+    if flags & !(D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) != 0 {
+        return Err(unsupported(API, "D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ"));
+    }
+    if flags & D3DCLEAR_STENCIL != 0 {
+        return Err(unsupported(API, "ステンシルの消去"));
+    }
+    let dev = device7(win, API, this)?;
+    if flags & D3DCLEAR_ZBUFFER != 0 {
+        return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT));
+    }
+    if flags & D3DCLEAR_TARGET == 0 {
+        // 実機: フラグ 0 は E_INVALIDARG (d3d7draw.golden の clear-noflags)。
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let surface_id = dev.surface;
+    let target = surface(win, API, surface_id)?;
+    let plane = target.plane;
+    let bounds = plane.bounds();
+    let raw = raster::clear_raw(target.format(), color).ok_or(unsupported(API, "対応しない形式の描画先の消去"))?;
+    let mut areas = Vec::new();
+    if count == 0 {
+        // 実機: 矩形の数 0 は描画先の全体を塗る (d3d7draw.golden の clear-zero)。
+        areas.push(bounds);
+    } else {
+        let bytes = read_in(win, env, API, rects, count.checked_mul(16).ok_or(crate::win::state("矩形の大きさ"))?)?;
+        for index in 0..usize::try_from(count).unwrap_or(usize::MAX) {
+            let at = index.checked_mul(16).ok_or(crate::win::state("矩形の番号"))?;
+            let mut sixteen = [0u8; 16];
+            sixteen.copy_from_slice(bytes.get(at..at.checked_add(16).ok_or(crate::win::state("矩形の大きさ"))?).ok_or(crate::win::state("矩形の読み"))?);
+            let rect = Rect::from_bytes(sixteen);
+            let clipped = Rect {
+                left: rect.left.max(bounds.left),
+                top: rect.top.max(bounds.top),
+                right: rect.right.min(bounds.right),
+                bottom: rect.bottom.min(bounds.bottom),
+            };
+            if clipped.left < clipped.right && clipped.top < clipped.bottom {
+                areas.push(clipped);
+            }
+        }
+    }
+    for area in areas {
+        let mut band = read_band(win, env, API, surface(win, API, surface_id)?, area)?;
+        blit::fill(&mut band.bytes, band.plane, band.rect, raw).ok_or(crate::win::state("確かめた塗りつぶしができない"))?;
+        write_band(win, env, &band)?;
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+
+
+
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
+///   0 でないフラグ、読めない頂点、主面の描画先なら `End`
+/// - 後: 三角形リスト (4) とストリップ (5) は頂点を読んで描画先へ三角形を塗る — 画素の中心は整数で、
+///   中か境界の上なら灯る。カリング (ステート 22) は既定の 3 なら時計回りを描かない。
+///   それ以外の種類 (未知の 99 を含む) は何もせず DD_OK。頂点の数が足りなければ描ける分だけ。
+///   シーンの外でも描く (d3d7tri.golden)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 頂点か帯の読み書きの途中で止まる
+pub(in crate::win::ddraw) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, vertices, count, flags]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DrawPrimitive";
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    const D3DFVF_TLVERTEX: u32 = 0x1c4;
+    const E_FAIL: u32 = 0x8000_4005;
+    if fvf == 0 {
+        device7(win, API, this)?;
+        return Ok(Reply::Return(E_FAIL));
+    }
+    if fvf != D3DFVF_TLVERTEX {
+        return draw_primitive_xyz(win, env, this, DrawArgs { primtype, fvf, vertices, count, flags });
+    }
+    if flags != 0 {
+        return Err(unsupported(API, "0 でないフラグ"));
+    }
+    let _ = device7(win, API, this)?;
+    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+        // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
+        return Ok(Reply::Return(DD_OK));
+    }
+    let bytes_len = count.checked_mul(32).ok_or(state("頂点の大きさ"))?;
+    let bytes = read_in(win, env, API, vertices, bytes_len)?;
+    let verts = parse_vertices(&bytes, count)?;
+    render(win, env, API, this, primtype, &verts)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
+///   0 でないフラグ、読めない頂点か索引、頂点の数を超える索引なら `End`
+/// - 後: 索引の示す頂点で描く — 並べ替えた頂点の列の DrawPrimitive と同じ。索引の数が 3 の
+///   倍数でなければ描ける分だけ。それ以外の種類 (未知の 99 を含む) は何もせず DD_OK
+///   (d3d7idx.golden) @test(sake::d3d7idx d3d7idx::the_d3d7idx_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 頂点か索引か帯の読み書きの途中で止まる
+pub(in crate::win::ddraw) fn draw_indexed_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, vertices, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DrawIndexedPrimitive";
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    const D3DFVF_TLVERTEX: u32 = 0x1c4;
+    const E_FAIL: u32 = 0x8000_4005;
+    if fvf == 0 {
+        device7(win, API, this)?;
+        return Ok(Reply::Return(E_FAIL));
+    }
+    let xyz = fvf != D3DFVF_TLVERTEX;
+    if xyz && fvf & 0x0e != 0x02 {
+        return Err(unsupported(API, "D3DFVF_XYZ でない位置の形"));
+    }
+    if flags != 0 {
+        return Err(unsupported(API, "0 でないフラグ"));
+    }
+    let lighting = device7(win, API, this)?.states.get(137).copied().unwrap_or(1) != 0;
+
+    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+        // 実機: 未知の種類 99 は何もせず DD_OK (d3d7idx.golden の badtype)。
+        return Ok(Reply::Return(DD_OK));
+    }
+    let stride = if xyz { fvf_stride(fvf) } else { 32 };
+    let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
+    let bytes = read_in(win, env, API, vertices, bytes_len)?;
+    let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
+    let idx_bytes = read_in(win, env, API, indices, idx_len)?;
+    let verts = if xyz { xyz_vertices(win, API, this, &bytes, fvf, lighting)? } else { parse_vertices(&bytes, count)? };
+    let remapped = remap_by_indices(API, &idx_bytes, index_count, &verts)?;
+    render(win, env, API, this, primtype, &remapped)
+}
