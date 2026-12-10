@@ -231,7 +231,13 @@ fn light_vertex(win: &Windows, api: &'static str, this: u32, rv: &XyzVertex, nor
     let nz = bx * mf(2) + by * mf(5) + bz * mf(8);
     // 拡散の源 — ステート 145 は 1 (COLOR1) が既定で頂点の diffuse
     let source_vertex = dev.states.get(145).copied().unwrap_or(1) != 0;
+    let specular_on = dev.states.get(29).copied().unwrap_or(0) != 0;
+    let power = f32::from_bits(dev.material.get(16).copied().unwrap_or(0));
+    let power = if power <= 0.0 { 1.0 } else { power };
+    let (px, py, pz) = (f32::from_bits(rv.x), f32::from_bits(rv.y), f32::from_bits(rv.z));
+    let vlen = (px * px + py * py + pz * pz).sqrt();
     let mut acc = [0.0f32; 3];
+    let mut spec_acc = [0.0f32; 3];
     for (_, data, enabled) in &dev.lights {
         if !enabled {
             continue;
@@ -276,6 +282,28 @@ fn light_vertex(win: &Windows, api: &'static str, this: u32, rv: &XyzVertex, nor
         if dot <= 0.0 {
             continue;
         }
+        // 鏡面 — ハーフベクトル h = normalize(l + v) で max(0, n・h)^power。
+        // v は頂点から原点への正規化ベクトル (頂点ごとの視線 — 実機: d3d7light.golden
+        // の spec- 系列。平行視線や反射ベクトルでは値が合わない)
+        if specular_on && vlen != 0.0 {
+            let hx = -ux - px / vlen;
+            let hy = -uy - py / vlen;
+            let hz = -uz - pz / vlen;
+            let hlen = (hx * hx + hy * hy + hz * hz).sqrt();
+            if hlen != 0.0 {
+                let nh = nx * (hx / hlen) + ny * (hy / hlen) + nz * (hz / hlen);
+                if nh > 0.0 {
+                    let spec = nh.powf(power) * attenuation;
+                    for (channel, slot) in spec_acc.iter_mut().enumerate() {
+                        let mat_at = [8usize, 9, 10].get(channel).copied().unwrap_or(8);
+                        let light_at = [5usize, 6, 7].get(channel).copied().unwrap_or(5);
+                        let mat_spec = f32::from_bits(dev.material.get(mat_at).copied().unwrap_or(0));
+                        let light_spec = f32::from_bits(data.get(light_at).copied().unwrap_or(0));
+                        *slot += mat_spec * light_spec * spec;
+                    }
+                }
+            }
+        }
         let dot = dot * attenuation;
         // 光の diffuse は 1 から 4 (r,g,b,a)
         for (channel, slot) in acc.iter_mut().enumerate() {
@@ -294,6 +322,11 @@ fn light_vertex(win: &Windows, api: &'static str, this: u32, rv: &XyzVertex, nor
         let ambient_at = [4usize, 5, 6].get(channel).copied().unwrap_or(4);
         let mat_ambient = f32::from_bits(dev.material.get(ambient_at).copied().unwrap_or(0));
         *slot += state_channel * mat_ambient;
+    }
+    // 鏡面と放射 — 放射は材料の emissive (12 から 14) をそのまま足す (実機: emis-half)
+    for (channel, slot) in acc.iter_mut().enumerate() {
+        let emissive_at = [12usize, 13, 14].get(channel).copied().unwrap_or(12);
+        *slot += spec_acc.get(channel).copied().unwrap_or(0.0) + f32::from_bits(dev.material.get(emissive_at).copied().unwrap_or(0));
     }
     let r = channel_u8(acc.first().copied().unwrap_or(0.0));
     let g = channel_u8(acc.get(1).copied().unwrap_or(0.0));

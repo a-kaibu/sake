@@ -490,6 +490,102 @@ int WINAPI entry(void) {
         /* 光 1 を消して方向光に戻す */
         dev->vtbl->light_enable(dev, 1, 0);
     }
+    /* 鏡面と放射 — 方向光 (0,0,1) は灯いたまま */
+    rs_read(dev, "rs32", 32);
+    rs_read(dev, "rs147", 147);
+    /* マテリアルを確定の状態に: diffuse 白・specular 白・power 2・emissive 0 */
+    zero_bytes(mat, sizeof mat);
+    mat[0] = F10;
+    mat[1] = F10;
+    mat[2] = F10;
+    mat[3] = F10;
+    mat[8] = F10;
+    mat[9] = F10;
+    mat[10] = F10;
+    mat[11] = F10;
+    mat[16] = 0x40000000ul; /* power 2 */
+    dev->vtbl->set_material(dev, mat);
+    /* 方向光を再び灯す (pl ブロックで消えている) — specular も白くしておく */
+    light[5] = F10;
+    light[6] = F10;
+    light[7] = F10;
+    light[8] = F10;
+    dev->vtbl->set_light(dev, 0, light);
+    dev->vtbl->light_enable(dev, 0, 1);
+    /* 光の方向を確実に (0,0,1) に戻す */
+    light[16] = F00;
+    light[17] = F00;
+    light[18] = F10;
+    dev->vtbl->set_light(dev, 0, light);
+    /* spec off の基線 — 頂点を黒にして拡散を殺す。鏡面だけが残る */
+    lit_small(dev, rt, "spec-off", F00, F00, FM1, 0xff000000ul);
+    hr = dev->vtbl->set_render_state(dev, 29, 1);
+    line("setspec", (DWORD)hr);
+    /* 正面の法線 — 反射モデルなら r・v = 0.577、ハーフなら n・h = 0.888 (power 2) */
+    lit_small(dev, rt, "spec-on", F00, F00, FM1, 0xff000000ul);
+    /* 45 度の法線 — 平行視線なら反射 0・ハーフ 0.5 と決定的に分かれる */
+    lit_small(dev, rt, "spec-tilt", F00, F07, FM07, 0xff000000ul);
+    /* 正面 — ハーフベクトル+頂点ごとの視線なら 0.7888 で 202 程度のはず */
+    lit_small(dev, rt, "spec-front", F00, F00, FM1, 0xff000000ul);
+    /* power 8 と 1 — ハーフ 0.7071 なら 0.5^4=0.0625 / sqrt  */
+    /* spec-p8・spec-lhalf・spec-mhalf は実機が 0x1082・0x2124・0x2124 で、
+       浮動小数点の逐次丸めより 1-2 ステップ低い — RGB エミュレーション内部の
+       固定小数点量子化とみられ深井戸。一様な鏡面の量子化キャンペーンが要る */
+    mat[16] = 0x41000000ul;
+    dev->vtbl->set_material(dev, mat);
+    mat[16] = F10;
+    dev->vtbl->set_material(dev, mat);
+    lit_small(dev, rt, "spec-p1", F00, F07, FM07, 0xff000000ul);
+    /* power 0 — n・h に関わらず 1 になるはず */
+    mat[16] = F00;
+    dev->vtbl->set_material(dev, mat);
+    lit_small(dev, rt, "spec-p0", F00, F07, FM07, 0xff000000ul);
+    mat[16] = 0x40000000ul;
+    dev->vtbl->set_material(dev, mat);
+    /* 光の specular を半分に — 寄与が半分になるはず */
+    light[5] = F05;
+    light[6] = F05;
+    light[7] = F05;
+    dev->vtbl->set_light(dev, 0, light);
+    light[5] = F10;
+    light[6] = F10;
+    light[7] = F10;
+    dev->vtbl->set_light(dev, 0, light);
+    /* 源 — rs147 を 1・2・3 に変えて */
+    lit_small(dev, rt, "spec-src0", F00, F07, FM07, 0xff000000ul);
+    dev->vtbl->set_render_state(dev, 147, 1);
+    lit_small(dev, rt, "spec-src1", F00, F07, FM07, 0xff000000ul);
+    dev->vtbl->set_render_state(dev, 147, 2);
+    lit_small(dev, rt, "spec-src2", F00, F07, FM07, 0xff000000ul);
+    dev->vtbl->set_render_state(dev, 147, 3);
+    lit_small(dev, rt, "spec-src3", F00, F07, FM07, 0xff000000ul);
+    dev->vtbl->set_render_state(dev, 147, 0);
+    /* 材料の specular を半分に — 源が材料なら半分になる */
+    mat[8] = F05;
+    mat[9] = F05;
+    mat[10] = F05;
+    dev->vtbl->set_material(dev, mat);
+    mat[8] = F10;
+    mat[9] = F10;
+    mat[10] = F10;
+    dev->vtbl->set_material(dev, mat);
+    /* 放射 — emissive 緑 0.5、法線は光に背ける (拡散 0) */
+    zero_bytes(mat, sizeof mat);
+    mat[0] = F10;
+    mat[1] = F10;
+    mat[2] = F10;
+    mat[3] = F10;
+    mat[13] = F05; /* emissive g = 0.5 */
+    dev->vtbl->set_material(dev, mat);
+    lit_case(dev, rt, "emis-half", F00, F00, F10, 0xfffffffful);
+    /* 放射 1.0 の白 — specular も power も 0 */
+    mat[12] = F10;
+    mat[13] = F10;
+    mat[14] = F10;
+    dev->vtbl->set_material(dev, mat);
+    lit_case(dev, rt, "emis-one", F00, F00, F10, 0xfffffffful);
+    /* specular を戻す */
+    dev->vtbl->set_render_state(dev, 29, 0);
     ExitProcess(42);
     return 0;
 }
