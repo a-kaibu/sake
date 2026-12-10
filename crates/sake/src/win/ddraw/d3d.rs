@@ -162,6 +162,22 @@ pub(super) fn device7_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32
     }
 }
 
+/// IDirect3D7 のオブジェクトが持つ DirectDraw の装置の番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw のオブジェクトでない、または IDirect3D7 のオブジェクトでないなら `End`
+/// - 後: DirectDraw の装置の番号
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn d3d7_device(win: &Windows, api: &'static str, this: u32) -> Result<u32, End> {
+    match win.ddraw.objects.get(&this).map(|object| &object.kind) {
+        Some(Kind::D3d7 { device }) => Ok(*device),
+        Some(_) => Err(unsupported(api, "IDirect3D7 のオブジェクトでないポインタ")),
+        None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
+    }
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: IDirect3D7 のオブジェクトでない、読めない GUID、描画先が DirectDraw のオブジェクトでない、
@@ -174,11 +190,7 @@ pub(super) fn device7_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32
 /// - 順序: 面と IDirect3D7 の参照を増やしてから装置を作り、子に数え、番地を書く
 pub(super) fn create_device(win: &mut Windows, env: &mut Env<'_>, _: At, [this, guid, surface, out]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateDevice";
-    let device = match win.ddraw.objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::D3d7 { device }) => *device,
-        Some(_) => return Err(unsupported(API, "IDirect3D7 のオブジェクトでないポインタ")),
-        None => return Err(unsupported(API, "DirectDraw のオブジェクトでないポインタ")),
-    };
+    let device = d3d7_device(win, API, this)?;
     let wanted = read_in(win, env, API, guid, 16)?;
     if wanted == GUID_HAL || wanted == GUID_TNL {
         // 実機: HAL・T&L HAL の装置はこのマシンでは作れない (測定マシンは古いハードウェアの加速を持たない)。
@@ -579,11 +591,7 @@ fn vertex_buffer<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&
 /// - 順序: メモリを用意してからオブジェクトを覚える
 pub(super) fn create_vertex_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, unused]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateVertexBuffer";
-    let device = match win.ddraw.objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::D3d7 { device }) => *device,
-        Some(_) => return Err(unsupported(API, "IDirect3D7 のオブジェクトでないポインタ")),
-        None => return Err(unsupported(API, "DirectDraw のオブジェクトでないポインタ")),
-    };
+    let device = d3d7_device(win, API, this)?;
     let bytes = read_in(win, env, API, desc, 16)?;
     let numverts = crate::win::api::le_i32_at(&bytes, 3).cast_unsigned();
     let fvf = crate::win::api::le_i32_at(&bytes, 2).cast_unsigned();
@@ -656,6 +664,47 @@ pub(super) fn vb_get_desc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, de
     Ok(Reply::Return(DD_OK))
 }
 
+/// 頂点バッファの描画に入る前の検査の結果。
+enum VbDraw {
+    /// 描ける: (頂点の数, メモリの番地)。
+    Ready(u32, u32),
+    /// すぐ返す HRESULT。
+    Reply(u32),
+}
+
+/// 頂点バッファの描画に共通の検査。`items` は頂点か索引の数。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 装置か頂点バッファの種類が違う、NULL のバッファ、D3DFVF_TLVERTEX でないなら `End`
+/// - 後: 描けるならバッファの値。未知の種類は E_FAIL、数 0 は DD_OK
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn vb_draw_parts(win: &Windows, api: &'static str, this: u32, vb: u32, primtype: u32, items: u32) -> Result<VbDraw, End> {
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
+    const D3DPT_TRIANGLELIST: u32 = 4;
+    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    const D3DFVF_TLVERTEX: u32 = 0x1c4;
+    const E_FAIL: u32 = 0x8000_4005;
+    let _ = device7(win, api, this)?;
+    if vb == 0 {
+        return Err(unsupported(api, "NULL の頂点バッファ (実機はクラッシュする)"));
+    }
+    let buffer = vertex_buffer(win, api, vb)?;
+    let (fvf, numverts, memory) = (buffer.fvf, buffer.numverts, buffer.memory);
+    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+        return Ok(VbDraw::Reply(E_FAIL));
+    }
+    if items == 0 {
+        return Ok(VbDraw::Reply(DD_OK));
+    }
+    if fvf != D3DFVF_TLVERTEX {
+        return Err(unsupported(api, "D3DFVF_TLVERTEX でない頂点バッファの描画"));
+    }
+    Ok(VbDraw::Ready(numverts, memory))
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、頂点バッファでないポインタ、
@@ -669,27 +718,10 @@ pub(super) fn vb_get_desc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, de
 /// - 失敗: 変えうる env — 頂点の読み書きの途中で止まる
 pub(super) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, vb, start, count, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitiveVB";
-    const D3DPT_LINELIST: u32 = 2;
-    const D3DPT_LINESTRIP: u32 = 3;
-    const D3DPT_TRIANGLELIST: u32 = 4;
-    const D3DPT_TRIANGLESTRIP: u32 = 5;
-    const D3DFVF_TLVERTEX: u32 = 0x1c4;
-    const E_FAIL: u32 = 0x8000_4005;
-    let _ = device7(win, API, this)?;
-    if vb == 0 {
-        return Err(unsupported(API, "NULL の頂点バッファ (実機はクラッシュする)"));
-    }
-    let buffer = vertex_buffer(win, API, vb)?;
-    let (fvf, numverts, memory) = (buffer.fvf, buffer.numverts, buffer.memory);
-    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
-        return Ok(Reply::Return(E_FAIL));
-    }
-    if count == 0 {
-        return Ok(Reply::Return(DD_OK));
-    }
-    if fvf != D3DFVF_TLVERTEX {
-        return Err(unsupported(API, "D3DFVF_TLVERTEX でない頂点バッファの描画"));
-    }
+    let (numverts, memory) = match vb_draw_parts(win, API, this, vb, primtype, count)? {
+        VbDraw::Ready(numverts, memory) => (numverts, memory),
+        VbDraw::Reply(code) => return Ok(Reply::Return(code)),
+    };
     let available = numverts.saturating_sub(start);
     let drawing = count.min(available);
     if drawing == 0 {
@@ -714,27 +746,10 @@ pub(super) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<'_>, _: At, [th
 /// - 失敗: 変えうる env — 頂点か索引の読み書きの途中で止まる
 pub(super) fn draw_indexed_primitive_vb(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, vb, start, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveVB";
-    const D3DPT_LINELIST: u32 = 2;
-    const D3DPT_LINESTRIP: u32 = 3;
-    const D3DPT_TRIANGLELIST: u32 = 4;
-    const D3DPT_TRIANGLESTRIP: u32 = 5;
-    const D3DFVF_TLVERTEX: u32 = 0x1c4;
-    const E_FAIL: u32 = 0x8000_4005;
-    let _ = device7(win, API, this)?;
-    if vb == 0 {
-        return Err(unsupported(API, "NULL の頂点バッファ (実機はクラッシュする)"));
-    }
-    let buffer = vertex_buffer(win, API, vb)?;
-    let (fvf, numverts, memory) = (buffer.fvf, buffer.numverts, buffer.memory);
-    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
-        return Ok(Reply::Return(E_FAIL));
-    }
-    if index_count == 0 {
-        return Ok(Reply::Return(DD_OK));
-    }
-    if fvf != D3DFVF_TLVERTEX {
-        return Err(unsupported(API, "D3DFVF_TLVERTEX でない頂点バッファの描画"));
-    }
+    let (numverts, memory) = match vb_draw_parts(win, API, this, vb, primtype, index_count)? {
+        VbDraw::Ready(numverts, memory) => (numverts, memory),
+        VbDraw::Reply(code) => return Ok(Reply::Return(code)),
+    };
     let bytes_len = numverts.checked_mul(32).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(win, env, API, memory, bytes_len)?;
     let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
@@ -968,6 +983,10 @@ fn xyz_vertices(win: &Windows, api: &'static str, this: u32, bytes: &[u8], fvf: 
     let view = dev.transforms.get(2).copied().unwrap_or([0u32; 16]);
     let proj = dev.transforms.get(3).copied().unwrap_or([0u32; 16]);
     let total = mat_mul(&mat_mul(&world, &view), &proj);
+    // 法線は world×view の 3x3 の逆行列で変換する (実機: d3d7light.golden の lit-ztwo —
+    // z を 2 倍にすると法線の z は 0.5 になる。正規化はしない)
+    let wv = mat_mul(&world, &view);
+    let normal_matrix = invert3([wv[0], wv[1], wv[2], wv[4], wv[5], wv[6], wv[8], wv[9], wv[10]]);
     let viewport = dev.viewport;
     let mut verts = Vec::new();
     for rv in &raw_verts {
@@ -996,7 +1015,7 @@ fn xyz_vertices(win: &Windows, api: &'static str, this: u32, bytes: &[u8], fvf: 
         let sy = vpy + (1.0 - ndc_y) * vph / 2.0;
         // ライティングが有効なら灯す — 法線が無ければ黒 (実機: d3d7vert.golden)。
         // 法線があれば方向光の拡散と環境光を足す (d3d7light.golden)
-        let color = if lighting { light_vertex(win, api, this, rv)? } else { rv.color };
+        let color = if lighting { light_vertex(win, api, this, rv, normal_matrix)? } else { rv.color };
         let (Some(fx), Some(fy)) = (raster::fixed(sx.to_bits()), raster::fixed(sy.to_bits())) else {
             continue;
         };
@@ -1025,6 +1044,42 @@ fn small_f32(value: u32) -> f32 {
 /// - 変える: なし
 fn fixed_or_zero(bits: u32) -> i128 {
     raster::fixed(bits).unwrap_or(0)
+}
+
+/// 3x3 の逆行列 — 余因子の展開で、各演算は単精度で丸める。行列は行優先の 9 個。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (零行列なら零を返す)
+/// - 後: 逆行列の 9 個のビット
+/// - 変える: なし
+fn invert3(m: [u32; 9]) -> [u32; 9] {
+    // 標準の並び: m = [[a,b,c],[d,e,f],[g,h,i]] — 行優先
+    let f = |index: usize| f32::from_bits(m.get(index).copied().unwrap_or(0));
+    let (a, b, c) = (f(0), f(1), f(2));
+    let (d, e, ff) = (f(3), f(4), f(5));
+    let (g, h, ii) = (f(6), f(7), f(8));
+    let det = a * (e * ii - ff * h) - b * (d * ii - ff * g) + c * (d * h - e * g);
+    if det == 0.0 || !det.is_finite() {
+        return [0u32; 9];
+    }
+    let inv_det = 1.0 / det;
+    let cofactors = [
+        e * ii - ff * h,
+        c * h - b * ii,
+        b * ff - c * e,
+        ff * g - d * ii,
+        a * ii - c * g,
+        c * d - a * ff,
+        d * h - e * g,
+        b * g - a * h,
+        a * e - b * d,
+    ];
+    let mut out = [0u32; 9];
+    for (slot, cofactor) in out.iter_mut().zip(cofactors.iter()) {
+        *slot = (cofactor * inv_det).to_bits();
+    }
+    out
 }
 
 /// 8 ビットのチャンネルを 0 から 1 の浮動小数点に。
@@ -1069,11 +1124,14 @@ fn channel_u8(value: f32) -> u32 {
 /// - 拒む: 方向光でない灯った光があるなら `End`
 /// - 後: 灯した色 (alpha は頂点のもの)
 /// - 変える: なし
-fn light_vertex(win: &Windows, api: &'static str, this: u32, rv: &XyzVertex) -> Result<u32, End> {
+fn light_vertex(win: &Windows, api: &'static str, this: u32, rv: &XyzVertex, normal_matrix: [u32; 9]) -> Result<u32, End> {
     let dev = device7(win, api, this)?;
-    let nx = f32::from_bits(rv.nx);
-    let ny = f32::from_bits(rv.ny);
-    let nz = f32::from_bits(rv.nz);
+    // 法線を逆行列で変換 — n' = n × M⁻¹ の行ベクトル。正規化はしない (実機: lit-nzhalf)
+    let (bx, by, bz) = (f32::from_bits(rv.nx), f32::from_bits(rv.ny), f32::from_bits(rv.nz));
+    let mf = |index: usize| f32::from_bits(normal_matrix.get(index).copied().unwrap_or(0));
+    let nx = bx * mf(0) + by * mf(3) + bz * mf(6);
+    let ny = bx * mf(1) + by * mf(4) + bz * mf(7);
+    let nz = bx * mf(2) + by * mf(5) + bz * mf(8);
     // 拡散の源 — ステート 145 は 1 (COLOR1) が既定で頂点の diffuse
     let source_vertex = dev.states.get(145).copied().unwrap_or(1) != 0;
     let mut acc = [0.0f32; 3];

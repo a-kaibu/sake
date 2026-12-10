@@ -41,7 +41,7 @@ struct DEVV {
     void *set_render_target;
     void *get_render_target;
     HRESULT(WINAPI *clear)(DEV *self, DWORD count, void *rects, DWORD flags, DWORD color, DWORD z, DWORD stencil);
-    void *set_transform;
+    HRESULT(WINAPI *set_transform)(DEV *self, DWORD state, void *matrix);
     void *get_transform;
     void *set_viewport;
     void *multiply_transform;
@@ -328,6 +328,48 @@ int WINAPI entry(void) {
     lit_case(dev, rt, "lit-amb", F00, F00, FM1, 0xfffffffful);
     /* 環境光だけで、法線を光に背かける — 同じ明るさのはず */
     lit_case(dev, rt, "lit-amb-back", F00, F00, F10, 0xfffffffful);
+    /* world を 0.5 スケールに — 法線は変換されるか (view・projection は単位) */
+    {
+        DWORD mat2[16];
+        DWORD i;
+        for (i = 0; i < 16; i = i + 1) mat2[i] = 0;
+        mat2[0] = F05;
+        mat2[5] = F05;
+        mat2[10] = F05;
+        mat2[15] = F10;
+        hr = dev->vtbl->set_transform(dev, 1, mat2);
+        line("settr-scale", (DWORD)hr);
+        /* 環境光を消して純粋な拡散だけに — 材料の diffuse は 0 のまま、頂点は白 */
+        dev->vtbl->set_render_state(dev, 139, 0);
+        lit_case(dev, rt, "lit-scaled", F00, F00, FM1, 0xfffffffful);
+        /* 頂点の位置も半分になる — 三角形は小さくなるが中央 (3,3) は覆うはず */
+        /* z だけ 0.5 スケール — 法線 (1,0,-1) なら変換で (1,0,-0.5) になり
+           生なら dot は 0.5 (半分)、変換しないか正規化なら 1 (白) のまま。
+           位置の z は一様なので覆いは変わらない */
+        for (i = 0; i < 16; i = i + 1) mat2[i] = 0;
+        mat2[0] = F10;
+        mat2[5] = F10;
+        mat2[10] = F05;
+        mat2[15] = F10;
+        dev->vtbl->set_transform(dev, 1, mat2);
+        lit_case(dev, rt, "lit-zscale", F10, F00, FM1, 0xfffffffful);
+        /* z を 2 倍に — 逆転置なら z は 0.5 になり dot は 0.5 (半分)、
+           無変換か正規化なら白のまま */
+        for (i = 0; i < 16; i = i + 1) mat2[i] = 0;
+        mat2[0] = F10;
+        mat2[5] = F10;
+        mat2[10] = 0x40000000ul;
+        mat2[15] = F10;
+        dev->vtbl->set_transform(dev, 1, mat2);
+        lit_case(dev, rt, "lit-ztwo", F10, F00, FM1, 0xfffffffful);
+        /* 単位に戻す */
+        for (i = 0; i < 16; i = i + 1) mat2[i] = 0;
+        mat2[0] = F10;
+        mat2[5] = F10;
+        mat2[10] = F10;
+        mat2[15] = F10;
+        dev->vtbl->set_transform(dev, 1, mat2);
+    }
     /* GetMaterial の往復 — 今の材料 (ambient 白) が返るはず */
     {
         DWORD back[17];

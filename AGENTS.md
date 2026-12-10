@@ -62,7 +62,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - **enable は番号に紐づく** — SetLight で据え直しても灯いたまま (lit-dirhalf)
 - GetLightEnable は灯いていれば **0x80** を返す (1 ではない — RGB エミュレーションの癖)
 - SetLight は方向光で方向が零なら E_INVALIDARG
-- 法線の変換 (回転部分)・specular (29)・emissive は未測定 — 精度の深井戸候補
+- **法線は world×view の 3x3 の逆行列で変換される** (正規化なし — lit-ztwo: z を 2 倍にすると法線の z は 0.5 になり半分の明るさ)。余因子展開の逆行列で三者一致。specular (29)・emissive は未測定
 
 ## 変換のパイプライン (d3d7vert) — 実装済みの規則
 
