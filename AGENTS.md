@@ -64,6 +64,16 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - SetLight は方向光で方向が零なら E_INVALIDARG
 - **法線は world×view の 3x3 の逆行列で変換される** (正規化なし — lit-ztwo: z を 2 倍にすると法線の z は 0.5 になり半分の明るさ)。余因子展開の逆行列で三者一致。specular (29)・emissive は未測定
 
+## 点光 (d3d7light の pl- 系列) — 実装済みの規則
+
+- 点光 (type 1) は頂点へのベクトルを正規化し、方向光と同じく max(0, n・-d) —
+  ずれた頂点では cosine で落ちる (pl-att0 の 0.816 = 1/d が証拠)
+- 減衰は 1/(att0 + att1・d + att2・d²) — 生の距離 (range で正規化しない)。
+  att2 は d² を使うので正確な測定が効く (d² = 1.5・4.5 で一致)
+- 距離が range を超えると灯かない (pl-range15)。分母 0 でも灯かない (pl-attzero)
+- 測定の設計: ±0.5 の対称三角形は 3 頂点が光から等距離で補間を無効化できる。
+  ±0.25 の小さい三角形は fill rule で画素が灯らない罠
+
 ## 変換のパイプライン (d3d7vert) — 実装済みの規則
 
 - XYZ 系の頂点 (位置ビット 0x2) は world(1)×view(2)×projection(3) の合成行列を掛け、w で割り

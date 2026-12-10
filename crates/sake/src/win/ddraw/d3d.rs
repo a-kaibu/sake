@@ -1139,24 +1139,47 @@ fn light_vertex(win: &Windows, api: &'static str, this: u32, rv: &XyzVertex, nor
         if !enabled {
             continue;
         }
-        if data.first().copied().unwrap_or(0) != 3 {
-            return Err(unsupported(api, "方向光でない光"));
+        let light_type = data.first().copied().unwrap_or(0);
+        if light_type != 3 && light_type != 1 {
+            return Err(unsupported(api, "方向光でも点光でもない光"));
         }
-        // direction は 16・17・18 — 正規化する (実機: lit-dirhalf)
-        let dx = f32::from_bits(data.get(16).copied().unwrap_or(0));
-        let dy = f32::from_bits(data.get(17).copied().unwrap_or(0));
-        let dz = f32::from_bits(data.get(18).copied().unwrap_or(0));
-        let len = (dx * dx + dy * dy + dz * dz).sqrt();
-        if len == 0.0 {
-            continue;
-        }
-        let ux = dx / len;
-        let uy = dy / len;
-        let uz = dz / len;
+        // 光の向きと減衰 — 方向光 (3) は direction を正規化、点光 (1) は頂点への
+        // ベクトルを正規化し距離で減衰する (実機: d3d7light.golden の pl- 系列)
+        let (ux, uy, uz, attenuation) = if light_type == 3 {
+            let dx = f32::from_bits(data.get(16).copied().unwrap_or(0));
+            let dy = f32::from_bits(data.get(17).copied().unwrap_or(0));
+            let dz = f32::from_bits(data.get(18).copied().unwrap_or(0));
+            let len = (dx * dx + dy * dy + dz * dz).sqrt();
+            if len == 0.0 {
+                continue;
+            }
+            (dx / len, dy / len, dz / len, 1.0)
+        } else {
+            let px = f32::from_bits(data.get(13).copied().unwrap_or(0));
+            let py = f32::from_bits(data.get(14).copied().unwrap_or(0));
+            let pz = f32::from_bits(data.get(15).copied().unwrap_or(0));
+            let vx = f32::from_bits(rv.x) - px;
+            let vy = f32::from_bits(rv.y) - py;
+            let vz = f32::from_bits(rv.z) - pz;
+            let dist = (vx * vx + vy * vy + vz * vz).sqrt();
+            let range = f32::from_bits(data.get(19).copied().unwrap_or(0));
+            if dist > range {
+                continue;
+            }
+            let att0 = f32::from_bits(data.get(21).copied().unwrap_or(0));
+            let att1 = f32::from_bits(data.get(22).copied().unwrap_or(0));
+            let att2 = f32::from_bits(data.get(23).copied().unwrap_or(0));
+            let denom = att0 + att1 * dist + att2 * dist * dist;
+            if denom == 0.0 || dist == 0.0 {
+                continue;
+            }
+            (vx / dist, vy / dist, vz / dist, 1.0 / denom)
+        };
         let dot = nx * -ux + ny * -uy + nz * -uz;
         if dot <= 0.0 {
             continue;
         }
+        let dot = dot * attenuation;
         // 光の diffuse は 1 から 4 (r,g,b,a)
         for (channel, slot) in acc.iter_mut().enumerate() {
             let shift = [16u32, 8, 0].get(channel).copied().unwrap_or(0);

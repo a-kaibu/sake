@@ -173,6 +173,29 @@ static void lit_case(DEV *dev, SURFACE *rt, const char *tag, DWORD nx, DWORD ny,
     put("\r\n");
 }
 
+/* 小さい三角形 — v1 が画素 (3,3) にちょうど重なり、そこでは v1 の色が純粋に出る。
+   頂点は ndc ±0.25 (2 の冪で正確) */
+static void lit_small(DEV *dev, SURFACE *rt, const char *tag, DWORD nx, DWORD ny, DWORD nz, DWORD color) {
+    D3DRECT all = {0, 0, 8, 8};
+    NV verts[3];
+    HRESULT hr;
+    DWORD q = F05; /* 0.5 */
+    DWORD mq = FM05; /* -0.5 */
+    verts[0] = nvert(mq, q, F05, nx, ny, nz, color);
+    verts[1] = nvert(q, q, F05, nx, ny, nz, color);
+    verts[2] = nvert(mq, mq, F05, nx, ny, nz, color);
+    dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
+    dev->vtbl->begin_scene(dev);
+    hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_XYZND, verts, 3, 0);
+    dev->vtbl->end_scene(dev);
+    put(tag);
+    put("=");
+    put_hex((DWORD)hr);
+    put("-px");
+    put_hex(peek(rt, 3, 3));
+    put("\r\n");
+}
+
 static void rs_read(DEV *dev, const char *tag, DWORD state) {
     DWORD value = 0xaa;
     HRESULT hr = dev->vtbl->get_render_state(dev, state, &value);
@@ -397,6 +420,75 @@ int WINAPI entry(void) {
         put("-dz");
         put_hex(back[18]);
         put("\r\n");
+    }
+    /* ===== 点光 (type 1) — 位置 (-0.25, 0.25, -0.5) は v1 の真後ろ、距離 1.0 ちょうど ===== */
+    {
+        DWORD pl[26];
+        /* 対照 — 方向光のまま小さい三角形: カバレッジの確認 */
+        lit_small(dev, rt, "small-dir", F00, F00, FM1, 0xfffffffful);
+        /* 方向光を消す */
+        dev->vtbl->light_enable(dev, 0, 0);
+        /* 材料を白 diffuse に — 環境光は既に 0 */
+        zero_bytes(mat, sizeof mat);
+        mat[0] = F10;
+        mat[1] = F10;
+        mat[2] = F10;
+        mat[3] = F10;
+        dev->vtbl->set_material(dev, mat);
+        zero_bytes(pl, sizeof pl);
+        pl[0] = 1; /* point */
+        pl[1] = F10;
+        pl[2] = F10;
+        pl[3] = F10;
+        pl[4] = F10;
+        pl[13] = F00; /* x = 0 — 3 頂点から等距離 (x²+y² = 0.5) */
+        pl[14] = F00;
+        pl[15] = FM05; /* z = -0.5 — dz = 1 で d² = 1.5 */
+        pl[19] = 0x42c80000ul; /* range = 100 */
+        /* att0=1 のみ — 減衰なしで白のはず */
+        pl[21] = F10;
+        hr = dev->vtbl->set_light(dev, 1, pl);
+        line("setpl", (DWORD)hr);
+        hr = dev->vtbl->light_enable(dev, 1, 1);
+        line("en1", (DWORD)hr);
+        lit_small(dev, rt, "pl-att0", F00, F00, FM1, 0xfffffffful);
+        /* att0=2 — 1/2 で半分のはず */
+        pl[21] = 0x40000000ul;
+        dev->vtbl->set_light(dev, 1, pl);
+        lit_small(dev, rt, "pl-att0two", F00, F00, FM1, 0xfffffffful);
+        /* att0=0 att1=1 距離 1 — 1/(0+1) = 1 で白? それとも別の式? */
+        pl[21] = F00;
+        pl[22] = F10;
+        dev->vtbl->set_light(dev, 1, pl);
+        lit_small(dev, rt, "pl-att1", F00, F00, FM1, 0xfffffffful);
+        /* 距離 2 に (z = -1.5) — att1 なら 1/2、att2 なら 1/4 */
+        pl[15] = 0xbfc00000ul;
+        dev->vtbl->set_light(dev, 1, pl);
+        lit_small(dev, rt, "pl-att1d2", F00, F00, FM1, 0xfffffffful);
+        pl[22] = F00;
+        pl[23] = F10;
+        dev->vtbl->set_light(dev, 1, pl);
+        lit_small(dev, rt, "pl-att2d2", F00, F00, FM1, 0xfffffffful);
+        /* 減衰全部 0 — 除算はどうなる */
+        pl[23] = F00;
+        dev->vtbl->set_light(dev, 1, pl);
+        lit_small(dev, rt, "pl-attzero", F00, F00, FM1, 0xfffffffful);
+        /* range — 距離 2 で range 1.5 なら届かない */
+        pl[21] = F10;
+        pl[19] = 0x3fc00000ul; /* 1.5 */
+        dev->vtbl->set_light(dev, 1, pl);
+        lit_small(dev, rt, "pl-range15", F00, F00, FM1, 0xfffffffful);
+        /* range 2.5 なら届く */
+        pl[19] = 0x40200000ul;
+        dev->vtbl->set_light(dev, 1, pl);
+        lit_small(dev, rt, "pl-range25", F00, F00, FM1, 0xfffffffful);
+        /* 斜め — 光を x に 1 だけずらすと方向が 45 度に */
+        pl[13] = F10; /* x = 1.0 — 斜めに */
+        pl[19] = 0x42c80000ul;
+        dev->vtbl->set_light(dev, 1, pl);
+        lit_small(dev, rt, "pl-diag", F00, F00, FM1, 0xfffffffful);
+        /* 光 1 を消して方向光に戻す */
+        dev->vtbl->light_enable(dev, 1, 0);
     }
     ExitProcess(42);
     return 0;
