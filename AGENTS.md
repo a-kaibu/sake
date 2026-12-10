@@ -107,47 +107,15 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
 
 ## Direct3D 7 の調査メモ (2026-02)
 
-- **EnumDevices は実装済み** (`086c478`): IDirectDraw7→QueryInterface(IID_IDirect3D7)→EnumDevices
-  で装置3つ (RGB Emulation・Direct3D HAL・Direct3D T&L HAL) を列挙。caps は測定値 236 バイト、
-  呼び返しが 0 を返すと止まるが EnumDevices 自体は DD_OK。三者一致 (d3d7enum)
-- **CreateDevice は測定着手・ブロッカーあり**: プローブは target/handoff/d3d7dev-probe.c。
-  測定しようとすると create_surface が 0x887600d4 で失敗する — 32bpp・3DDEVICE なしの
-  プレーンな面でも同じ失敗で、dddc.c (成功する) とパラメータは同じに見える。違いの候補:
-  (1) dddc.c は DirectDrawCreateEx を直接 import、プローブは GetProcAddress 経由、
-  (2) プローブは先に IDirect3D7 へ QueryInterface している。次は最小プローブで
-  QI 前の create_surface が通るか確かめ、通るなら QI の副作用、通らないなら呼び出し経路の違いを詰める
-- **レンダーステートの既定値オラクルは確保済み**: kikizake `golden/d3d7-32/stdout.txt` の
-  `case rs-7` に全 256 ステートの既定値または hr 80070057 (E_INVALIDARG) — マシン非依存なので
-  そのまま使える。装置作成は rgb/hal 共に 565・32 で ok (kikizake dev-7 系)。z24 は失敗 88760091
-- IDirect3DDevice7 の vtable: SetRenderState はスロット 20・GetRenderState は 21 (0 起算、
-  d3dtypes.h の宣言順)。プローブの宣言のしかたは target/handoff/d3d7dev-probe.c にある
-- testkit 登録の罠: build.rs の GUESTS と sake-guest.rs の FILES は配列サイズを明示していて
-  増やすときは両方を実数に合わせる (FILES は exe だけでなく dll/txt も数える)。
-  windows.sh の guests に無い golden は lint の golden-on-windows に引っかかるので
-  測定が済むまで登録してはいけない
-- **vtable 配列は実機で検証済み**: IDirectDraw7→QueryInterface(IID_IDirect3D7)→EnumDevices の一連が
-  このマシンで動き装置3つ (RGB Emulation・Direct3D HAL・Direct3D T&L HAL) を列挙できた。
-  プローブは target/handoff/d3d7enum-probe.c、実機測定は target/handoff/d3d7enum-measure.txt
-- **caps のマシン依存性**: RGB Emulation (ソフトウェア) の caps は kikizake の別マシンの golden と
-  完全一致 (マシン非依存)。HAL/T&L HAL はマシン依存で値が違う — golden は測定マシンの値を再現する
-  方針 (sake は測定マシンのふるまいを真似る仮想マシン)
-- kikizake の資産: `runner/d3d7.c` は測定ランナーの完全な参照実装 (COM の手続き全部)、
-  `golden/d3d7-32/stdout.txt` に列挙・装置作成・レンダーステート・Clear・三角形の golden。
-  ソフトウェア装置のレンダーステートの既定値はマシン非依存なので kikizake の値がそのままオラクル
-- 実装の足場: コールバックの反復は user/enumerate.rs の EnumWindows の型 (Reply::Call + Then)
-  をなぞる。ただし EnumDevices の呼び返しは文字列と構造体へのポインタを渡すので
-  ゲストメモリのスクラッチ領域の設計が先に要る (EnumWindows はスカラだけなので前例がない)
-- プローブの罠: ddraw.dll は Release しないと終了でハングすることがある (測定は出切るので実害なし)。
-  ヒアドキュメントで C を書くと \r\n が壊れる恒例の罠は write ツール回避が確実
-- 楕円の塗りの追加制約 (2026-02 解析): 5x5 で行0 measured (1,3)・行1 (0,4)・行3 (1,3)。
-  行1と行3は左の交差が同じ 0.5 なのに包含が違う — 画素中心を通るポリライン交差の単純な規則ではない。
-  境界画素を [x0, x1) (左含む・右除く) で塗る仮説が有力 — ただし行ごとの境界抽出は
-  「その行を離れるときの最後の x」でなければならないはず (max 抽出は誤り)。
-  次: 歩行が行に滞在する間の x の系列を正確に追い、進入/退出のどちらが効くかを 5x5・6x6 の小サイズで手検証
-- **楕円の塗り規則の突破口 (2026-02)**: 5x5 と 6x6 で完全一致した規則 — (1) 上半分の各行は
-  Zingl 歩行の境界画素 (x0, x1) に対し **[x0, x1) で塗る (左の境界は含み右の境界は除く)**、
-  (2) 下半分は上半分の鏡像 (行は上下対称)、(3) 行数は h-1 (最下行は無い)。
-  検証: 5x5 walk (0,4,2,2),(0,4,3,1),(1,3,4,0),... → row0 [1,3) row1-2 [0,4) row3=row0 の鏡像 ✓。
-  6x6 も全行一致。**未解明は複数状態が同じ行を描く場合の x の選び方だけ**: 8x6 row0 は
-  状態 (2,5),(3,4),(4,3) が y1=0 を描くが measured [3,4) — 最初でも最後でも min/max でもない。
-  中央の状態? x0+x1 が一定 (2+5=3+4=7) のペアの選び方か。次: この1点だけを小サイズで割れば完成
+- **実装済み**: EnumDevices (`086c478`)、CreateDevice+レンダーステート (`b3e54fa`)、
+  BeginScene・EndScene・GetRenderTarget・Clear (`3d771d7`)。全て三者一致
+  (d3d7enum・d3d7dev・d3d7draw)
+- **装置作成の要点**: RGB Emulation のみ成功、HAL・T&L は測定マシンで DDERR_NO3D。
+  面には DDSCAPS_3DDEVICE が要る (無ければ DDERR_INVALIDSURFACETYPE)。装置を解放しても
+  IDirect3D7 の参照は減らない (実機のリーク的挙動)
+- **Clear の色変換**: 565 では 8 ビットの桁を幅へ四捨五入 ((c×scale+127)÷255)、
+  32 ビットでは桁はそのままアルファを落とす。矩形の数 0 は全面
+- **次の大物**: DrawPrimitive — kikizake runner/d3d7.c に実機検証済みの描画測定が大量にある
+  (d3dtri・d3dline・z 順・wireframe)。TLVERTEX のラスタライズ規則は楕円と同型の深井戸の恐れ。
+  測定資産は kikizake golden/d3d7dev-32/stdout.txt
+- レンダーステート既定値 256 個は kikizake 由来でマシン非依存 (d3d.rs の STATE_DEFAULTS)
