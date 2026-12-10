@@ -61,6 +61,15 @@ pub enum Then {
         /// 次に呼ぶ装置の番号。
         next: usize,
     },
+    /// IDirect3DDevice7::EnumTextureFormats の続き。
+    D3dEnumFormats {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        ctx: u32,
+        /// 次に呼ぶ形式の番号。
+        next: usize,
+    },
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi::fontlist`])。
     Fonts,
     /// 順に送るメッセージの列の続き ([`crate::win::user::seq`])。

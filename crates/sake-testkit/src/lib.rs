@@ -112,6 +112,15 @@ pub const D3D7LINE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7line.e
 /// `d3d7line` の Windows での出力。
 pub const D3D7LINE_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7line.golden");
 
+/// `d3d7fmt` の終了のコード。
+pub const D3D7FMT_EXIT: u32 = 42;
+
+/// Direct3D 7 のテクスチャの形式の列挙のゲスト (`guest/d3d7fmt.c`)。
+pub const D3D7FMT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7fmt.exe"));
+
+/// `d3d7fmt` の Windows での出力。
+pub const D3D7FMT_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7fmt.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 

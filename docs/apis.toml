@@ -2101,6 +2101,17 @@ verified = ["d3d7dev.golden: dev-addref"]
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::EnumTextureFormats"
+args = 3
+contract = "テクスチャの形式 (32・16 ビットの RGB・パレット・輝度の 10 個) を順に呼び返しへ渡す。呼び返しが 0 (D3DENUMRET_CANCEL) を返せばそこで止めて DD_OK、全部呼んでも DD_OK。呼び返しが NULL なら E_INVALIDARG。呼び返しには D3DPIXELFORMAT とデータを渡す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7fmt.golden: fmt0x00000000, count, enum-cancel, cancel-count, enum-null"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
 args = 1
 contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"

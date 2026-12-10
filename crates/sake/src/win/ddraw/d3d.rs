@@ -10,7 +10,7 @@ use kome::ThreadId;
 use super::api::{DD_OK, adopt, new_object, read_in, retain, surface, write_out};
 use super::blit::{self, Rect};
 use super::raster::{self, Vertex, rasterize, vertex};
-use super::tables::{DEVICES, GUID_HAL, GUID_RGB, GUID_TNL, STATE_DEFAULTS};
+use super::tables::{DEVICES, GUID_HAL, GUID_RGB, GUID_TNL, STATE_DEFAULTS, FORMATS};
 use super::surface::{read_band, write_band};
 use super::{Device7 as Device7State, Kind};
 use crate::end::End;
@@ -70,6 +70,55 @@ pub fn returned(_win: &mut Windows, _env: &mut Env<'_>, thread: ThreadId, target
     }
     let _ = thread;
     call_device(thread, target, ctx, next)
+}
+
+
+/// 一つの形式で呼び返しを呼ぶ。
+///
+/// # 契約
+/// - 前: `index` は FORMATS の中
+/// - 拒む: `index` が外なら `End` (前を破ったときだけ)
+/// - 後: 形式のブロックと ctx で呼び返しを呼ぶ
+/// - 失敗: 何も変えない
+fn call_format(thread: ThreadId, target: u32, ctx: u32, index: usize) -> Result<Reply, End> {
+    let format = FORMATS.get(index).ok_or(state("列挙の形式の番号"))?;
+    let args = vec![Arg::Block(format.to_vec()), Arg::Value(ctx)];
+    let then = Then::D3dEnumFormats { target, ctx, next: index.wrapping_add(1) };
+    let _ = thread;
+    Ok(Reply::Call(Callback { target, args, then }))
+}
+
+const API_ENUM_FORMATS: &str = "IDirect3DDevice7::EnumTextureFormats";
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`。呼び返しが NULL なら E_INVALIDARG
+///   @test(sake::d3d7fmt d3d7fmt::the_d3d7fmt_scenario_matches_windows)
+/// - 後: 最初の形式で呼び返しを呼ぶ @test(sake::d3d7fmt d3d7fmt::the_d3d7fmt_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn enum_texture_formats(win: &mut Windows, _: &mut Env<'_>, at: At, [this, target, ctx]: [u32; 3]) -> Result<Reply, End> {
+    let _ = device7(win, API_ENUM_FORMATS, this)?;
+    if target == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    call_format(at.thread, target, ctx, 0)
+}
+
+/// 呼び返しが戻った後。0 でなければ次の形式、0 か最後なら DD_OK。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `next` が FORMATS の外なら `End` (前を破ったときだけ)
+/// - 後: 結果が 0 (D3DENUMRET_CANCEL) ならそこで止めて DD_OK、さもなければ次の形式を呼ぶか
+///   (最後なら) DD_OK @test(sake::d3d7fmt d3d7fmt::the_d3d7fmt_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない @test(sake::d3d7fmt d3d7fmt::the_d3d7fmt_scenario_matches_windows)
+pub fn returned_formats(_win: &mut Windows, _env: &mut Env<'_>, thread: ThreadId, target: u32, ctx: u32, next: usize, result: u32) -> Result<Reply, End> {
+    if result == 0 || next >= FORMATS.len() {
+        return Ok(Reply::Return(DD_OK));
+    }
+    call_format(thread, target, ctx, next)
 }
 
 const E_INVALIDARG: u32 = 0x8007_0057;
