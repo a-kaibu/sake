@@ -244,7 +244,7 @@ impl Report {
     /// 守る約束 (道筋、行の断片、外したときに起きる誤り) が全て書かれているか確かめる。
     pub fn keeps(&mut self, repo: &Repo, keeps: &[(&str, &str, &str)]) {
         for (path, keep, why) in keeps {
-            if !repo.text(path).contains(keep) {
+            if !repo.text(path).replace("\r\n", "\n").contains(keep) {
                 self.add(path, 1, format!("`{keep}` が無い: {why}"));
             }
         }
