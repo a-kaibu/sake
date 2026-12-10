@@ -698,7 +698,8 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     let video = match plain {
         super::DDSCAPS_OFFSCREENPLAIN => true,
         both if both == super::DDSCAPS_OFFSCREENPLAIN | super::DDSCAPS_SYSTEMMEMORY => false,
-        _other => return Err(unsupported(API, "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_3DDEVICE 以外の面の性質")),
+        both if both == super::DDSCAPS_TEXTURE | super::DDSCAPS_SYSTEMMEMORY => false,
+        _other => return Err(unsupported(API, "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_TEXTURE と DDSCAPS_3DDEVICE 以外の面の性質")),
     };
     let format = if flags & DDSD_PIXELFORMAT == 0 {
         // 形式を指定しない面は表示の形式 (実機: 32 ビットの RGB)。

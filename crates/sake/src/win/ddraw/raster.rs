@@ -46,6 +46,8 @@ pub(super) struct Vertex {
     pub x: i128,
     pub y: i128,
     pub color: u32,
+    pub tu: i128,
+    pub tv: i128,
 }
 
 /// 頂点の 32 バイトから読む。
@@ -57,7 +59,7 @@ pub(super) struct Vertex {
 /// - 変える: なし
 pub(super) fn vertex(bytes: &[u8]) -> Option<Vertex> {
     let raw = Tlvertex::read(bytes).ok()?;
-    Some(Vertex { x: fixed(raw.sx)?, y: fixed(raw.sy)?, color: raw.color })
+    Some(Vertex { x: fixed(raw.sx)?, y: fixed(raw.sy)?, color: raw.color, tu: fixed(raw.tu)?, tv: fixed(raw.tv)? })
 }
 
 /// 辺の関数: 頂点 a・b の結ぶ線と点 (px, py) の、符号付きの面積の二倍 (値 × 2^64)。
@@ -103,6 +105,23 @@ fn round_half_up(n: i128, d: i128) -> Option<i128> {
 /// 切り上がって緑が 52 ではなく 53 に入る)。この桁数では測定の全 28 画素に一致する。
 const WEIGHT_BITS: u32 = 15;
 
+/// 画素での重み — 辺の関数の比を WEIGHT_BITS の固定小数点へ半分は上で量子化したもの。
+///
+/// # 契約
+/// - 前: edges は点での辺の関数 3 つ、area は三角形の面積
+/// - 拒む: 失敗しない (溢れれば `None`)
+/// - 後: 正にそろえた重み 3 つ (2^WEIGHT_BITS で 1)
+/// - 変える: なし
+fn weights_of(edges: [i128; 3], area: i128) -> Option<[i128; 3]> {
+    // edge と area は同じ 2^64 のスケールなので比は無次元。中か境界では符号はそろっている — 正に直す
+    let mut weights: [i128; 3] = [0; 3];
+    for (slot, e) in weights.iter_mut().zip(edges.iter()) {
+        let (num, den) = if area < 0 { (e.checked_neg()?, area.checked_neg()?) } else { (*e, area) };
+        *slot = round_half_up(num.checked_shl(WEIGHT_BITS)?, den)?;
+    }
+    Some(weights)
+}
+
 /// 3 頂点の色を画素で内挿し、面の形式の生の値にする。重みは辺の関数の比を WEIGHT_BITS の
 /// 固定小数点へ半分は上で量子化し、8 ビットの桁を混ぜて幅へ半分は下で丸める
 /// (実機: d3d7tri.golden の gouraud — 全 28 画素で一致)。
@@ -113,13 +132,7 @@ const WEIGHT_BITS: u32 = 15;
 /// - 後: 形式に収まる生の値
 /// - 変える: なし
 fn shade(format: Format, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option<u32> {
-    // 重みの量子化: w = round_half_up(edge × 2^WEIGHT_BITS / area)。edge と area は同じ 2^64 の
-    // スケールなので比は無次元。中か境界では符号はそろっている — 正に直す
-    let mut weights: [i128; 3] = [0; 3];
-    for (slot, e) in weights.iter_mut().zip(edges.iter()) {
-        let (num, den) = if area < 0 { (e.checked_neg()?, area.checked_neg()?) } else { (*e, area) };
-        *slot = round_half_up(num.checked_shl(WEIGHT_BITS)?, den)?;
-    }
+    let weights = weights_of(edges, area)?;
     let mut parts: [(i128, u32); 3] = [(0, 0); 3];
     for (slot, vert) in parts.iter_mut().zip(v.iter()) {
         slot.1 = vert.color;
@@ -140,11 +153,7 @@ fn shade(format: Format, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Optio
 /// - 変える: なし
 fn blend(format: Format, parts: &[(i128, u32)]) -> Option<u32> {
     let mix = |shift: u32, max: i128| {
-        let mut numerator: i128 = 0;
-        for (weight, color) in parts {
-            let channel = i128::from((color >> shift) & 0xff);
-            numerator = numerator.checked_add(weight.checked_mul(channel)?)?;
-        }
+        let numerator = mixed_numerator(parts, shift)?;
         // 混ぜた値は 8 ビット × 2^WEIGHT_BITS のスケール — 幅へ: numerator×max/(255×2^WEIGHT_BITS)、半分は下
         round_half_down(numerator.checked_mul(max)?, 255i128.checked_shl(WEIGHT_BITS)?)
     };
@@ -161,6 +170,109 @@ fn blend(format: Format, parts: &[(i128, u32)]) -> Option<u32> {
     }
 }
 
+/// 重みと色の対から、チャンネルの混合の分子 (重み × チャンネルの和。8 ビット × 2^WEIGHT_BITS の
+/// スケール) を計算する。
+///
+/// # 契約
+/// - 前: 重みは 0 以上
+/// - 拒む: 失敗しない (溢れれば `None`)
+/// - 後: 混合の分子
+/// - 変える: なし
+fn mixed_numerator(parts: &[(i128, u32)], shift: u32) -> Option<i128> {
+    let mut numerator: i128 = 0;
+    for (weight, color) in parts {
+        let channel = i128::from((color >> shift) & 0xff);
+        numerator = numerator.checked_add(weight.checked_mul(channel)?)?;
+    }
+    Some(numerator)
+}
+
+/// 重み付けられた 8 ビットのチャンネルを混ぜる。重みは WEIGHT_BITS の固定小数点。
+///
+/// # 契約
+/// - 前: 重みは 0 以上
+/// - 拒む: 失敗しない (溢れれば `None`)
+/// - 後: 0 から 255 の混ざった値 (半分は下で丸める)
+/// - 変える: なし
+fn mix8(parts: &[(i128, u32)], shift: u32) -> Option<u32> {
+    round_half_down(mixed_numerator(parts, shift)?, 1i128.checked_shl(WEIGHT_BITS)?)
+}
+
+/// テクスチャの面の見え — 画素のバイトと配置と形式。
+pub(super) struct Texture<'a> {
+    pub bytes: &'a [u8],
+    pub plane: Plane,
+    pub format: Format,
+}
+
+/// 面の形式の生の値を 8 ビットのチャンネルへ広げる。565 は桁を左に詰めるだけ
+/// (下の桁は埋めない — 実機: d3d7tex.golden で白い頂点色との変調が最下位ビットを落とす)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (対応しない形式なら `None`)
+/// - 後: (赤, 緑, 青) の 8 ビット
+/// - 変える: なし
+fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32)> {
+    match format {
+        Format::Rgb565 => {
+            let r = (raw >> 11) & 0x1f;
+            let g = (raw >> 5) & 0x3f;
+            let b = raw & 0x1f;
+            Some((r << 3, g << 2, b << 3))
+        }
+        Format::Rgb32 => Some(((raw >> 16) & 0xff, (raw >> 8) & 0xff, raw & 0xff)),
+        Format::Indexed8 => None,
+    }
+}
+
+/// テクスチャを重みで標本化する。uv は頂点の値を重みで混ぜ、テクセルの番号は
+/// u×幅の切り捨て (実機: d3d7tex.golden — 中心への最近ではなく切り捨て)。
+///
+/// # 契約
+/// - 前: 重みは 0 以上 (2^WEIGHT_BITS で 1)
+/// - 拒む: 失敗しない (溢れるか対応しない形式なら `None`)
+/// - 後: テクセルの (赤, 緑, 青) の 8 ビット
+/// - 変える: なし
+fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<(u32, u32, u32)> {
+    // tu・tv は 2^32 の固定小数点、重みは 2^15 — 積を足して 2^15 で割り 2^32 のスケールに戻す
+    let (mut u_acc, mut v_acc): (i128, i128) = (0, 0);
+    for (vert, w) in v.iter().zip(weights.iter()) {
+        u_acc = u_acc.checked_add(w.checked_mul(vert.tu)?)?;
+        v_acc = v_acc.checked_add(w.checked_mul(vert.tv)?)?;
+    }
+    let u = u_acc.checked_shr(WEIGHT_BITS)?;
+    let vv = v_acc.checked_shr(WEIGHT_BITS)?;
+    // テクセルの番号は u×幅の切り捨て。はみ出す分は端に止める (実機の巻き方は未測定)
+    let wide = i128::from(texture.plane.width());
+    let high = i128::from(texture.plane.height());
+    let tx = u.checked_mul(wide)?.checked_shr(32)?.clamp(0, wide.saturating_sub(1));
+    let ty = vv.checked_mul(high)?.checked_shr(32)?.clamp(0, high.saturating_sub(1));
+    let (x, y) = (u32::try_from(tx).ok()?, u32::try_from(ty).ok()?);
+    let raw = texture.plane.get(texture.bytes, x, y)?;
+    expand(texture.format, raw)
+}
+
+/// 拡散色とテクセルを変調して面の形式の生の値にする。チャンネルごとに (a×b)>>8 で
+/// 暗くなり (実機: d3d7tex.golden — 白同士でも最下位ビットが落ちる)、形式の桁は上の
+/// ビットを取る (切り捨て)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (対応しない形式なら `None`)
+/// - 後: 形式に収まる生の値
+/// - 変える: なし
+fn modulated(format: Format, diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -> Option<u32> {
+    // チャンネルは 255 までなので積は溢れない — 尽きたときの 0 は到達しない
+    let m = |a: u32, b: u32| a.checked_mul(b).unwrap_or(0) >> 8;
+    let (r, g, b) = (m(diffuse.0, texel.0), m(diffuse.1, texel.1), m(diffuse.2, texel.2));
+    match format {
+        Format::Rgb565 => Some(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)),
+        Format::Rgb32 => Some((r << 16) | (g << 8) | b),
+        Format::Indexed8 => None,
+    }
+}
+
 /// 三角形ひとつを帯へラスタライズする。画素の中心は整数の座標で、中心が三角形の中か
 /// 境界の上なら灯る (実機: d3d7tri.golden — 整数の直角三角形は斜辺の画素も全て灯る)。
 ///
@@ -169,7 +281,7 @@ fn blend(format: Format, parts: &[(i128, u32)]) -> Option<u32> {
 /// - 拒む: 失敗しない — 面の外はクリップし、溢れる計算は画素を省く
 /// - 後: 灯る画素を書いた
 /// - 変える: bytes
-pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Vertex; 3], area: i128) {
+pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Vertex; 3], area: i128, texture: Option<&Texture<'_>>) {
     let unit = 1i128.checked_shl(SHIFT).unwrap_or(0);
     let width = i128::from(plane.width());
     let height = i128::from(plane.height());
@@ -200,11 +312,32 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
             if !inside {
                 continue;
             }
-            let raw = match flat {
-                Some(raw) => raw,
-                None => match shade(format, v, edges, area) {
+            let raw = match texture {
+                Some(tex) => {
+                    let weights = match weights_of(edges, area) {
+                        Some(weights) => weights,
+                        None => continue,
+                    };
+                    let parts = [(weights[0], v[0].color), (weights[1], v[1].color), (weights[2], v[2].color)];
+                    let (r, g, b) = match (mix8(&parts, 16), mix8(&parts, 8), mix8(&parts, 0)) {
+                        (Some(r), Some(g), Some(b)) => (r, g, b),
+                        _ => continue,
+                    };
+                    let texel = match sample(tex, v, weights) {
+                        Some(texel) => texel,
+                        None => continue,
+                    };
+                    match modulated(format, (r, g, b), texel) {
+                        Some(raw) => raw,
+                        None => continue,
+                    }
+                }
+                None => match flat {
                     Some(raw) => raw,
-                    None => continue,
+                    None => match shade(format, v, edges, area) {
+                        Some(raw) => raw,
+                        None => continue,
+                    },
                 },
             };
             if let (Ok(x), Ok(y)) = (u32::try_from(at_x), u32::try_from(cy)) {

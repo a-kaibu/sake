@@ -69,6 +69,9 @@ pub(crate) struct Device7 {
     pub(crate) viewport: [u32; 6],
     /// 変換の行列 (種類 1 から 6 のそれぞれ 16 個のビット。既定は単位)。
     pub(crate) transforms: [[u32; 16]; 7],
+    /// SetTexture で据えたテクスチャの面 (段, ポインタ)。実機は検査しないので何でも入る
+    /// (d3d7tex.golden — NULL も面でないものも段 99 も DD_OK)。
+    pub(crate) textures: Vec<(u32, u32)>,
 }
 
 /// DirectDraw の状態。

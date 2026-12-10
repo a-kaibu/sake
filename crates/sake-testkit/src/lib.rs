@@ -139,6 +139,15 @@ pub const D3D7VP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7vp.exe")
 /// `d3d7vp` の Windows での出力。
 pub const D3D7VP_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7vp.golden");
 
+/// `d3d7tex` の終了のコード。
+pub const D3D7TEX_EXIT: u32 = 42;
+
+/// Direct3D 7 のテクスチャのゲスト (`guest/d3d7tex.c`)。
+pub const D3D7TEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7tex.exe"));
+
+/// `d3d7tex` の Windows での出力。
+pub const D3D7TEX_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7tex.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 

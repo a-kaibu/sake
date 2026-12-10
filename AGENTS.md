@@ -145,6 +145,10 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   テクスチャの形式は 10 個 (32・16 ビットの RGB・パレット 4/8・輝度 8・A8L8)。GetCaps は
   列挙の caps と同じバイト。SetRenderTarget はフラグを見ず、NULL は 0x88760082、
   3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE
+- **テクスチャ実装済み** (三者一致 d3d7tex)。SetTexture・GetTexture は検査なし (NULL・面でないもの・
+  段 99 でも DD_OK)。描画は: テクセルは u×幅の**切り捨て** (中心への最近ではない)、565 のテクセルは
+  8 ビットへ桁を左に詰めるだけで広げ (下の桁は埋めない)、変調はチャンネルごと (a×b)>>8 — 白同士でも
+  最下位ビットが落ちる、書き戻しは上のビットを取る切り捨て。uv は色と同じ重みの機構で混ぜる
 - **GetViewport・SetViewport・GetTransform・SetTransform 実装済み** (三者一致 d3d7vp)。
   ビューポートは D3DVIEWPORT7 (x・y・w・h・minz・maxz — size フィールドは無い)。既定は
   描画先いっぱい。幅・高さ 0 は入るがはみ出しは E_INVALIDARG。変換は種類 1 から 6 が読めて

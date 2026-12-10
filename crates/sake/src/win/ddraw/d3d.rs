@@ -9,6 +9,7 @@ use kome::ThreadId;
 
 use super::api::{DD_OK, adopt, new_object, read_in, retain, surface, write_out, drop_ref};
 use super::blit::{self, Rect};
+use super::blit::Format;
 use super::raster::{self, Vertex, rasterize, vertex};
 use super::tables::{DEVICES, GUID_HAL, GUID_RGB, GUID_TNL, STATE_DEFAULTS, FORMATS};
 use super::surface::{read_band, write_band};
@@ -198,7 +199,7 @@ pub(super) fn create_device(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     let states = core::array::from_fn(|index| STATE_DEFAULTS.get(index).copied().flatten().unwrap_or(0));
     let viewport = initial_viewport(win, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { device, surface, states, in_scene: false, viewport, transforms }));
+    let kind = Kind::Device7(Box::new(Device7State { device, surface, states, in_scene: false, viewport, transforms, textures: Vec::new() }));
     let addr = new_object(win, env, &super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(win, API, device)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
@@ -541,6 +542,50 @@ pub(super) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, [this, count, r
 
 /// # 契約
 /// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
+/// - 後: 段にテクスチャを据える — 実機は検査しないので NULL も面でないものも段 99 も
+///   DD_OK (d3d7tex.golden)。NULL は段を空にする @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる win — 参照の貸し借りの途中で止まりうる
+pub(super) fn set_texture(win: &mut Windows, env: &mut Env<'_>, _: At, [this, stage, texture]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::SetTexture";
+    let _ = device7(win, API, this)?;
+    let known = texture != 0 && win.ddraw.objects.contains_key(&texture);
+    if known {
+        retain(win, API, texture)?;
+    }
+    let dev = device7_mut(win, API, this)?;
+    let old = dev.textures.iter().position(|(at, _)| *at == stage).map(|at| dev.textures.remove(at).1);
+    if texture != 0 {
+        device7_mut(win, API, this)?.textures.push((stage, texture));
+    }
+    if let Some(old) = old
+        && win.ddraw.objects.contains_key(&old)
+    {
+        let _ = drop_ref(win, env, old)?;
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
+/// - 後: 段のテクスチャのポインタを書く。据えていなければ 0 (d3d7tex.golden の gettex-default)
+///   @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書き込みの途中で止まりうる
+pub(super) fn get_texture(win: &mut Windows, env: &mut Env<'_>, _: At, [this, stage, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetTexture";
+    let texture = device7(win, API, this)?.textures.iter().find(|(at, _)| *at == stage).map(|(_, h)| *h).unwrap_or(0);
+    if texture != 0 && win.ddraw.objects.contains_key(&texture) {
+        retain(win, API, texture)?;
+    }
+    write_out(win, env, API, out, &texture.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
 ///   0 でないフラグ、読めない頂点、主面の描画先なら `End`
 /// - 後: 三角形リスト (4) とストリップ (5) は頂点を読んで描画先へ三角形を塗る — 画素の中心は整数で、
@@ -612,6 +657,14 @@ pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
             }
         }
     }
+    let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, h)| *h).unwrap_or(0);
+    let mut tex_band = None;
+    if tex_handle != 0
+        && let Ok(texsurf) = surface(win, API, tex_handle)
+        && texsurf.format() != Format::Indexed8
+    {
+        tex_band = read_band(win, env, API, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format()));
+    }
     let target = surface(win, API, surface_id)?;
     let plane = target.plane;
     let format = target.format();
@@ -644,7 +697,8 @@ pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
             _ => area > 0,
         };
         if draw {
-            rasterize(&mut band.bytes, band.plane, format, triple, area);
+            let view = tex_band.as_ref().map(|(texband, texplane, texformat)| raster::Texture { bytes: texband.bytes.as_slice(), plane: *texplane, format: *texformat });
+            rasterize(&mut band.bytes, band.plane, format, triple, area, view.as_ref());
         }
     }
     write_band(win, env, &band)?;

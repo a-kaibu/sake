@@ -2157,6 +2157,25 @@ verified = ["d3d7vp.golden: setvp, setvp-null, setvp-outside, setvp-zero, setvp-
 
 [[api]]
 module = "ddraw"
+[[api]]
+name = "IDirect3DDevice7::SetTexture"
+args = 3
+contract = "段にテクスチャを据える — 実機は検査しないので NULL も面でないものも段 99 も DD_OK (d3d7tex.golden)。NULL は段を空にする @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+
+[[api]]
+name = "IDirect3DDevice7::GetTexture"
+args = 3
+contract = "段のテクスチャのポインタを書く。据えていなければ 0 (d3d7tex.golden の gettex-default) @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+
+[[api]]
 name = "IDirect3DDevice7::SetTransform"
 args = 3
 contract = "種類 1 から 6 なら行列を写す。どんな種類でも DD_OK — 実機は未知の種類の書き込みを拒まない。"
@@ -2322,7 +2341,7 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "DDSCAPS2 の caps2・caps3・caps4",
     "主面とオフスクリーン面以外の DDSURFACEDESC2 のフラグ",
-    "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_3DDEVICE 以外の面の性質",
+    "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_TEXTURE と DDSCAPS_3DDEVICE 以外の面の性質",
     "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式",
     "裏の面の数の無い連鎖",
     "主面の連鎖以外の DDSURFACEDESC2 のフラグ",
