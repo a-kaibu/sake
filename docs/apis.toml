@@ -2127,7 +2127,7 @@ verified = ["d3d7draw.golden: clear-red, clear-r1, clear-mid, clear-part, clear-
 module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitive"
 args = 6
-contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。"
+contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "D3DFVF_TLVERTEX でない FVF",
@@ -2135,7 +2135,7 @@ unsupported = [
     "読めない引数",
     "主面の画素への直のアクセス",
 ]
-verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip"]
+verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw"]
 
 [[api]]
 module = "ddraw"

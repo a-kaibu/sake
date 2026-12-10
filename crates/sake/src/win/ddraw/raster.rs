@@ -120,11 +120,30 @@ fn shade(format: Format, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Optio
         let (num, den) = if area < 0 { (e.checked_neg()?, area.checked_neg()?) } else { (*e, area) };
         *slot = round_half_up(num.checked_shl(WEIGHT_BITS)?, den)?;
     }
+    let mut parts: [(i128, u32); 3] = [(0, 0); 3];
+    for (slot, vert) in parts.iter_mut().zip(v.iter()) {
+        slot.1 = vert.color;
+    }
+    for (slot, w) in parts.iter_mut().zip(weights.iter()) {
+        slot.0 = *w;
+    }
+    blend(format, &parts)
+}
+
+/// 重みと色の対から画素の生の値を混ぜる。重みは WEIGHT_BITS の固定小数点 (2^WEIGHT_BITS で 1)。
+/// 8 ビットの桁を重みで混ぜて、形式の幅へ半分は下で丸める (実機: d3d7tri.golden の gouraud)。
+///
+/// # 契約
+/// - 前: 重みは 0 以上
+/// - 拒む: 失敗しない (対応しない形式か溢れれば `None`)
+/// - 後: 形式に収まる生の値
+/// - 変える: なし
+fn blend(format: Format, parts: &[(i128, u32)]) -> Option<u32> {
     let mix = |shift: u32, max: i128| {
         let mut numerator: i128 = 0;
-        for (index, vert) in v.iter().enumerate() {
-            let channel = i128::from((vert.color >> shift) & 0xff);
-            numerator = numerator.checked_add(weights.get(index)?.checked_mul(channel)?)?;
+        for (weight, color) in parts {
+            let channel = i128::from((color >> shift) & 0xff);
+            numerator = numerator.checked_add(weight.checked_mul(channel)?)?;
         }
         // 混ぜた値は 8 ビット × 2^WEIGHT_BITS のスケール — 幅へ: numerator×max/(255×2^WEIGHT_BITS)、半分は下
         round_half_down(numerator.checked_mul(max)?, 255i128.checked_shl(WEIGHT_BITS)?)
@@ -242,4 +261,115 @@ pub(super) fn clear_raw(format: Format, color: u32) -> Option<u32> {
         Format::Rgb32 => Some(color & 0x00ff_ffff),
         Format::Indexed8 => None,
     }
+}
+
+/// 正の denominator を持つ rational n/d を半分は下へ丸める (符号あり — 負の座標で使う)。
+/// ちょうど半分なら小さい方 (負の無限大の側)。
+///
+/// # 契約
+/// - 前: d > 0
+/// - 拒む: 失敗しない (溢れれば `None`)
+/// - 後: n/d の丸め
+/// - 変える: なし
+fn round_half_down_signed(n: i128, d: i128) -> Option<i128> {
+    let twice = n.checked_mul(2)?.checked_add(d)?.checked_sub(1)?;
+    twice.checked_div_euclid(d.checked_mul(2)?)
+}
+
+/// ライン 1 本を帯へラスタライズする。長い軸に沿って整数の位置を歩き、短い軸の座標を
+/// 正確な rational の補間で求めて半分は下で丸める (実機: d3d7line.golden — 両端の画素は
+/// 入り、端は ceil・floor の範囲。縮んだ線は何も描かない)。
+///
+/// # 契約
+/// - 前: 帯は描画先の全体 (ずらし無し)
+/// - 拒む: 失敗しない — 面の外はクリップし、溢れる計算は画素を省く
+/// - 後: 灯る画素を書いた
+/// - 変える: bytes
+pub(super) fn rasterize_line(bytes: &mut [u8], plane: Plane, format: Format, va: &Vertex, vb: &Vertex) {
+    let unit = 1i128.checked_shl(SHIFT).unwrap_or(0);
+    let dx = match vb.x.checked_sub(va.x) {
+        Some(dx) => dx,
+        None => return,
+    };
+    let dy = match vb.y.checked_sub(va.y) {
+        Some(dy) => dy,
+        None => return,
+    };
+    if dx == 0 && dy == 0 {
+        // 実機: 縮んだ線は画素をひとつも灯さない (d3d7line.golden の lzero)
+        return;
+    }
+    let x_major = dx.abs() >= dy.abs();
+    // 長い軸が増える向きに端点をそろえる
+    let backward = if x_major { dx < 0 } else { dy < 0 };
+    let (a, b) = if backward { (vb, va) } else { (va, vb) };
+    let (dx, dy) = if backward { (dx.checked_neg().unwrap_or(dx), dy.checked_neg().unwrap_or(dy)) } else { (dx, dy) };
+    let _ = (dx, dy);
+    let (a_major, a_minor, b_major, b_minor) = if x_major { (a.x, a.y, b.x, b.y) } else { (a.y, a.x, b.y, b.x) };
+    let span = match b_major.checked_sub(a_major) {
+        Some(span) if span > 0 => span,
+        _ => return,
+    };
+    let ceil_div = |value: i128| value.checked_add(unit).and_then(|v| v.checked_sub(1)).and_then(|v| v.checked_div_euclid(unit)).unwrap_or(0);
+    let floor_div = |value: i128| value.checked_div_euclid(unit).unwrap_or(0);
+    let lo = ceil_div(a_major).max(0);
+    let limit = if x_major { i128::from(plane.width()) } else { i128::from(plane.height()) };
+    let hi = floor_div(b_major).min(limit.saturating_sub(1));
+    let flat = if a.color == b.color { flat_raw(format, a.color) } else { None };
+    let minor_delta = match b_minor.checked_sub(a_minor) {
+        Some(d) => d,
+        None => return,
+    };
+    let other_limit = if x_major { i128::from(plane.height()) } else { i128::from(plane.width()) };
+    for p in lo..=hi {
+        let at_major = match p.checked_mul(unit) {
+            Some(at) => at,
+            None => continue,
+        };
+        let numer = match at_major.checked_sub(a_major) {
+            Some(n) => n,
+            None => continue,
+        };
+        // minor (画素) = (a_minor×span + numer×minor_delta) / (span×unit) — 半分は下で丸める
+        let num = match a_minor.checked_mul(span).and_then(|base| numer.checked_mul(minor_delta).and_then(|part| base.checked_add(part))) {
+            Some(n) => n,
+            None => continue,
+        };
+        let den = match span.checked_mul(unit) {
+            Some(d) => d,
+            None => continue,
+        };
+        let minor_int = match round_half_down_signed(num, den) {
+            Some(m) => m,
+            None => continue,
+        };
+        if minor_int < 0 || minor_int >= other_limit {
+            continue;
+        }
+        let (px, py) = if x_major { (p, minor_int) } else { (minor_int, p) };
+        let raw = match flat {
+            Some(raw) => raw,
+            None => match shade_line(format, a, b, numer, span) {
+                Some(raw) => raw,
+                None => continue,
+            },
+        };
+        if let (Ok(x), Ok(y)) = (u32::try_from(px), u32::try_from(py)) {
+            let _ = plane.put(bytes, x, y, raw);
+        }
+    }
+}
+
+/// 線分上の色を内挿する。t = numer/span (0 から span) で、重みは span-numer と numer を
+/// WEIGHT_BITS の固定小数点へ半分は上で量子化し、三角形と同じ二段階で幅へ丸める。
+///
+/// # 契約
+/// - 前: 0 <= numer <= span、span > 0
+/// - 拒む: 失敗しない (対応しない形式か溢れれば `None`)
+/// - 後: 形式に収まる生の値
+/// - 変える: なし
+fn shade_line(format: Format, a: &Vertex, b: &Vertex, numer: i128, span: i128) -> Option<u32> {
+    let weight_b = round_half_up(numer.checked_shl(WEIGHT_BITS)?, span)?;
+    let weight_a = round_half_up(span.checked_sub(numer)?.checked_shl(WEIGHT_BITS)?, span)?;
+    blend(format, &[(weight_a, a.color), (weight_b, b.color)])
 }

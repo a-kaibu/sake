@@ -323,6 +323,8 @@ pub(super) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, [this, count, r
 /// - 失敗: 変えうる env — 頂点か帯の読み書きの途中で止まる
 pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, vertices, count, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitive";
+    const D3DPT_LINELIST: u32 = 2;
+    const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
     const D3DPT_TRIANGLESTRIP: u32 = 5;
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
@@ -338,7 +340,7 @@ pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
         return Err(unsupported(API, "0 でないフラグ"));
     }
     let dev = device7(win, API, this)?;
-    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP {
+    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
         // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
         return Ok(Reply::Return(DD_OK));
     }
@@ -352,12 +354,24 @@ pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
         let slice = bytes.get(at..at.checked_add(32).ok_or(state("頂点の大きさ"))?).ok_or(state("頂点の読み"))?;
         verts.push(vertex(slice).ok_or(state("頂点の読み"))?);
     }
+    let mut segments: Vec<[Vertex; 2]> = Vec::new();
+    if primtype == D3DPT_LINELIST {
+        for pair in verts.as_chunks::<2>().0 {
+            segments.push(*pair);
+        }
+    } else if primtype == D3DPT_LINESTRIP {
+        for window in verts.windows(2) {
+            if let [va, vb] = window {
+                segments.push([*va, *vb]);
+            }
+        }
+    }
     let mut triangles: Vec<[Vertex; 3]> = Vec::new();
     if primtype == D3DPT_TRIANGLELIST {
         for triple in verts.as_chunks::<3>().0 {
             triangles.push(*triple);
         }
-    } else if verts.len() >= 3 {
+    } else if primtype == D3DPT_TRIANGLESTRIP && verts.len() >= 3 {
         for window in verts.windows(3) {
             // ストリップ: 奇数の三角形は巻きを保つため後ろの二つを入れ替える
             let odd = triangles.len() % 2 == 1;
@@ -375,6 +389,9 @@ pub(super) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     let format = target.format();
     let bounds = plane.bounds();
     let mut band = read_band(win, env, API, target, bounds)?;
+    for pair in &segments {
+        raster::rasterize_line(&mut band.bytes, band.plane, format, &pair[0], &pair[1]);
+    }
     for triple in &triangles {
         let [t0, t1, t2] = *triple;
         let first = match t1.x.checked_sub(t0.x).and_then(|dx| t2.y.checked_sub(t0.y).and_then(|dy| dx.checked_mul(dy))) {
