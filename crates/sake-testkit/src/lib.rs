@@ -130,6 +130,15 @@ pub const D3D7RT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7rt.exe")
 /// `d3d7rt` の Windows での出力。
 pub const D3D7RT_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7rt.golden");
 
+/// `d3d7vp` の終了のコード。
+pub const D3D7VP_EXIT: u32 = 42;
+
+/// Direct3D 7 のビューポートと変換のゲスト (`guest/d3d7vp.c`)。
+pub const D3D7VP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7vp.exe"));
+
+/// `d3d7vp` の Windows での出力。
+pub const D3D7VP_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7vp.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 

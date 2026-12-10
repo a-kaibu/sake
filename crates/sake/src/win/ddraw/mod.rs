@@ -65,6 +65,10 @@ pub(crate) struct Device7 {
     pub(crate) states: [u32; 256],
     /// BeginScene と EndScene の間か。
     pub(crate) in_scene: bool,
+    /// ビューポート (x・y・幅・高さ・minz・maxz のビット)。既定は描画先いっぱいで z は 0 から 1。
+    pub(crate) viewport: [u32; 6],
+    /// 変換の行列 (種類 1 から 6 のそれぞれ 16 個のビット。既定は単位)。
+    pub(crate) transforms: [[u32; 16]; 7],
 }
 
 /// DirectDraw の状態。

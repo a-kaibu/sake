@@ -145,6 +145,11 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   テクスチャの形式は 10 個 (32・16 ビットの RGB・パレット 4/8・輝度 8・A8L8)。GetCaps は
   列挙の caps と同じバイト。SetRenderTarget はフラグを見ず、NULL は 0x88760082、
   3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE
+- **GetViewport・SetViewport・GetTransform・SetTransform 実装済み** (三者一致 d3d7vp)。
+  ビューポートは D3DVIEWPORT7 (x・y・w・h・minz・maxz — size フィールドは無い)。既定は
+  描画先いっぱい。幅・高さ 0 は入るがはみ出しは E_INVALIDARG。変換は種類 1 から 6 が読めて
+  ビットそのまま往復 (正規化なし)、書き込みはどんな種類でも DD_OK。NULL の行列は実機で
+  クラッシュする (検証なし)
 - **このマシンでは z の面は作れない** (ハードウェアの 3D が無い)。DDPF_ZBUFFER か
   DDSCAPS_ZBUFFER の面は深さ・記憶域に関わらず E_INVALIDARG (d3d7rt.golden の zvar)。
   kikizake の golden は別のマシンで測ったもの (HAL の caps が全然違う) — z バッファや

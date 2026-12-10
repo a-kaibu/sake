@@ -196,7 +196,9 @@ pub(super) fn create_device(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     retain(win, API, surface)?;
     retain(win, API, this)?;
     let states = core::array::from_fn(|index| STATE_DEFAULTS.get(index).copied().flatten().unwrap_or(0));
-    let kind = Kind::Device7(Box::new(Device7State { device, surface, states, in_scene: false }));
+    let viewport = initial_viewport(win, surface);
+    let transforms = identity_transforms();
+    let kind = Kind::Device7(Box::new(Device7State { device, surface, states, in_scene: false, viewport, transforms }));
     let addr = new_object(win, env, &super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(win, API, device)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
@@ -308,6 +310,133 @@ pub(super) fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this
     const API: &str = "IDirect3DDevice7::GetCaps";
     let _ = device7(win, API, this)?;
     write_out(win, env, API, caps, super::tables::RGB_CAPS)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+
+/// 装置を作ったときのビューポート — 描画先いっぱいで z は 0 から 1 (d3d7vp.golden の vp)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 面の幅と高さのビューポート (面が無ければ 0)
+fn initial_viewport(win: &Windows, target: u32) -> [u32; 6] {
+    let Some(Kind::Surface(surface)) = win.ddraw.objects.get(&target).map(|object| &object.kind) else {
+        return [0, 0, 0, 0, 0, 0x3F80_0000];
+    };
+    [0, 0, surface.plane.width(), surface.plane.height(), 0, 0x3F80_0000]
+}
+
+/// 単位行列の並び (種類 1 から 6。0 は使わないが単位で埋める)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 7 個の単位行列
+fn identity_transforms() -> [[u32; 16]; 7] {
+    let mut transforms = [[0u32; 16]; 7];
+    for slot in transforms.iter_mut() {
+        slot[0] = 0x3F80_0000;
+        slot[5] = 0x3F80_0000;
+        slot[10] = 0x3F80_0000;
+        slot[15] = 0x3F80_0000;
+    }
+    transforms
+}
+
+const E_INVALIDARG_VP: u32 = 0x8007_0057;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
+/// - 後: ビューポート (x・y・幅・高さ・minz・maxz) の 24 バイトを書く
+///   (d3d7vp.golden) @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書き込みの途中で止まりうる
+pub(super) fn get_viewport(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetViewport";
+    let viewport = device7(win, API, this)?.viewport;
+    let mut bytes = Vec::with_capacity(24);
+    for value in viewport {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    write_out(win, env, API, out, &bytes)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、読めない入力なら `End`
+/// - 後: NULL なら E_INVALIDARG。x・y・幅・高さが描画先からはみ出す (幅・高さ 0 は入る) なら
+///   E_INVALIDARG。さもなければビューポートを写す
+///   (d3d7vp.golden) @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
+/// - 変える: win.ddraw, env
+/// - 失敗: 変えうる env
+pub(super) fn set_viewport(win: &mut Windows, env: &mut Env<'_>, _: At, [this, viewport]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::SetViewport";
+    let _ = device7(win, API, this)?;
+    if viewport == 0 {
+        return Ok(Reply::Return(E_INVALIDARG_VP));
+    }
+    let bytes = read_in(win, env, API, viewport, 24)?;
+    let mut values = [0u32; 6];
+    for (slot, chunk) in values.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
+        *slot = u32::from_le_bytes(*chunk);
+    }
+    let target = device7(win, API, this)?.surface;
+    let plane = surface(win, API, target)?.plane;
+    let fits = u64::from(values[0]).wrapping_add(u64::from(values[2])) <= u64::from(plane.width())
+        && u64::from(values[1]).wrapping_add(u64::from(values[3])) <= u64::from(plane.height());
+    if !fits {
+        return Ok(Reply::Return(E_INVALIDARG_VP));
+    }
+    device7_mut(win, API, this)?.viewport = values;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、読めない入力なら `End`
+/// - 後: 種類 1 から 6 なら行列を写す。どんな種類でも DD_OK (実機は未知の種類の書き込みを
+///   拒まない — d3d7vp.golden の settr-99・settr-0・settr-256)
+///   @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
+/// - 変える: win.ddraw, env
+/// - 失敗: 変えうる env
+pub(super) fn set_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [this, st, matrix]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::SetTransform";
+    let _ = device7(win, API, this)?;
+    let bytes = read_in(win, env, API, matrix, 64)?;
+    let mut values = [0u32; 16];
+    for (slot, chunk) in values.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
+        *slot = u32::from_le_bytes(*chunk);
+    }
+    if (1..=6).contains(&st)
+        && let Some(slot) = device7_mut(win, API, this)?.transforms.get_mut(usize::try_from(st).unwrap_or(usize::MAX))
+    {
+        *slot = values;
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
+/// - 後: 種類 1 から 6 なら行列 (ビットそのまま — 正規化しない) を書いて DD_OK、それ以外の
+///   種類なら E_INVALIDARG (d3d7vp.golden) @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書き込みの途中で止まりうる
+pub(super) fn get_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [this, st, matrix]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetTransform";
+    let _ = device7(win, API, this)?;
+    if !(1..=6).contains(&st) {
+        return Ok(Reply::Return(E_INVALIDARG_VP));
+    }
+    let values = *device7(win, API, this)?.transforms.get(usize::try_from(st).unwrap_or(usize::MAX)).ok_or(state("変換の種類の番号"))?;
+    let mut bytes = Vec::with_capacity(64);
+    for value in values {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    write_out(win, env, API, matrix, &bytes)?;
     Ok(Reply::Return(DD_OK))
 }
 

@@ -4,7 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::d3d::{begin_scene, clear, create_device, draw_primitive, end_scene, enum_devices, enum_texture_formats, get_device_caps, get_render_state, get_render_target, set_render_state, set_render_target};
+use super::d3d::{begin_scene, clear, create_device, draw_primitive, end_scene, enum_devices, enum_texture_formats, get_device_caps, get_render_state, get_render_target, get_transform, get_viewport, set_render_state, set_render_target, set_transform, set_viewport};
 use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, set_clip_list, get_clip_list, get_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
@@ -79,11 +79,11 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Api(api!("ddraw", "IDirect3DDevice7::SetRenderTarget", set_render_target, 3)),
         Slot::Api(api!("ddraw", "IDirect3DDevice7::GetRenderTarget", get_render_target, 2)),
         Slot::Api(api!("ddraw", "IDirect3DDevice7::Clear", clear, 7)),
-        Slot::Missing("IDirect3DDevice7::SetTransform"),
-        Slot::Missing("IDirect3DDevice7::GetTransform"),
-        Slot::Missing("IDirect3DDevice7::SetViewport"),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::SetTransform", set_transform, 3)),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::GetTransform", get_transform, 3)),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::SetViewport", set_viewport, 2)),
         Slot::Missing("IDirect3DDevice7::MultiplyTransform"),
-        Slot::Missing("IDirect3DDevice7::GetViewport"),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::GetViewport", get_viewport, 2)),
         Slot::Missing("IDirect3DDevice7::SetMaterial"),
         Slot::Missing("IDirect3DDevice7::GetMaterial"),
         Slot::Missing("IDirect3DDevice7::SetLight"),

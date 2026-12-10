@@ -2135,6 +2135,50 @@ verified = ["d3d7rt.golden: setrt-null, setrt-plain, setrt-ok, getrt, getrt-is-r
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::GetViewport"
+args = 2
+contract = "ビューポート (x・y・幅・高さ・minz・maxz) の 24 バイトを書く。既定は描画先いっぱいで z は 0 から 1。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7vp.golden: getvp-default, vp, getvp, vp2"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::SetViewport"
+args = 2
+contract = "ビューポートを写す。NULL なら E_INVALIDARG。x・y・幅・高さが描画先からはみ出すなら E_INVALIDARG (幅・高さ 0 は入る)。minz・maxz は検査しない。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7vp.golden: setvp, setvp-null, setvp-outside, setvp-zero, setvp-overflow, setvp-partial"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::SetTransform"
+args = 3
+contract = "種類 1 から 6 なら行列を写す。どんな種類でも DD_OK — 実機は未知の種類の書き込みを拒まない。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7vp.golden: settr-world, settr-99, settr-0, settr-256, settr-4"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::GetTransform"
+args = 3
+contract = "種類 1 から 6 なら行列 (ビットそのまま — 正規化しない) を書いて DD_OK、それ以外の種類なら E_INVALIDARG。既定は単位行列。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7vp.golden: gettr-world-default, world, gettr-view-default, gettr-proj-default, gettr-world, world2, gettr-99, gettr-0, gettr-256, gettr-4"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
 args = 1
 contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"
