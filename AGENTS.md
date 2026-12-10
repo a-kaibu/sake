@@ -105,8 +105,26 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
 実機は下ではなく上の画素を灯す (smart dropout control の中点規則に近い挙動) — 高さ 24 の
 特定の幾何でのみ出る。反復用の Python 検証系は target/slantms.py と target/slantfull.py。
 
-## Direct3D 7 の調査メモ (2026-02 測定済み・未実装)
+## Direct3D 7 の調査メモ (2026-02)
 
+- **EnumDevices は実装済み** (`086c478`): IDirectDraw7→QueryInterface(IID_IDirect3D7)→EnumDevices
+  で装置3つ (RGB Emulation・Direct3D HAL・Direct3D T&L HAL) を列挙。caps は測定値 236 バイト、
+  呼び返しが 0 を返すと止まるが EnumDevices 自体は DD_OK。三者一致 (d3d7enum)
+- **CreateDevice は測定着手・ブロッカーあり**: プローブは target/handoff/d3d7dev-probe.c。
+  測定しようとすると create_surface が 0x887600d4 で失敗する — 32bpp・3DDEVICE なしの
+  プレーンな面でも同じ失敗で、dddc.c (成功する) とパラメータは同じに見える。違いの候補:
+  (1) dddc.c は DirectDrawCreateEx を直接 import、プローブは GetProcAddress 経由、
+  (2) プローブは先に IDirect3D7 へ QueryInterface している。次は最小プローブで
+  QI 前の create_surface が通るか確かめ、通るなら QI の副作用、通らないなら呼び出し経路の違いを詰める
+- **レンダーステートの既定値オラクルは確保済み**: kikizake `golden/d3d7-32/stdout.txt` の
+  `case rs-7` に全 256 ステートの既定値または hr 80070057 (E_INVALIDARG) — マシン非依存なので
+  そのまま使える。装置作成は rgb/hal 共に 565・32 で ok (kikizake dev-7 系)。z24 は失敗 88760091
+- IDirect3DDevice7 の vtable: SetRenderState はスロット 20・GetRenderState は 21 (0 起算、
+  d3dtypes.h の宣言順)。プローブの宣言のしかたは target/handoff/d3d7dev-probe.c にある
+- testkit 登録の罠: build.rs の GUESTS と sake-guest.rs の FILES は配列サイズを明示していて
+  増やすときは両方を実数に合わせる (FILES は exe だけでなく dll/txt も数える)。
+  windows.sh の guests に無い golden は lint の golden-on-windows に引っかかるので
+  測定が済むまで登録してはいけない
 - **vtable 配列は実機で検証済み**: IDirectDraw7→QueryInterface(IID_IDirect3D7)→EnumDevices の一連が
   このマシンで動き装置3つ (RGB Emulation・Direct3D HAL・Direct3D T&L HAL) を列挙できた。
   プローブは target/handoff/d3d7enum-probe.c、実機測定は target/handoff/d3d7enum-measure.txt
