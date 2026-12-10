@@ -63,7 +63,7 @@ pub(crate) const EVAL_RS: &str = "crates/sake-ssa/src/eval.rs";
 /// ブロックの実行は、書き込みのたびにブロックの命令の範囲との重なりと、呼び出し側の書き換えの
 /// 問い (別名) を確かめ、書き換えたらその命令の後で止まる。`eval` は `eval_watched` を通る。
 pub fn ssa_rewrite(repo: &Repo, report: &mut Report) {
-    let text = repo.text(EVAL_RS);
+    let text = repo.text(EVAL_RS).replace("\r\n", "\n");
     for (needle, why) in [
         ("    eval_watched(block, cpu, bus, |_| false)", "eval が eval_watched を通らない"),
         ("changed = changed || overlaps(block, machine.value(addr)?, len) || rewritten(bus);", "書き込みのたびにブロックの命令の書き換えを確かめていない"),
@@ -98,7 +98,7 @@ pub fn ssa_atomic(repo: &Repo, report: &mut Report) {
         (DEDUPE_RS, "        if locked(k) {\n            // バリア: 前の読み出しを忘れ、この命令の読み出しも覚えない。\n            known.clear();\n            continue;", "重複の除去が不可分な命令をバリアにしていない"),
         (SMT_RS, "(x.first, x.end, x.atomicity) != (y.first, y.end, y.atomicity)", "翻訳の検証が命令の不可分さを比べていない"),
     ] {
-        if !repo.text(path).contains(needle) {
+        if !repo.text(path).replace("\r\n", "\n").contains(needle) {
             report.add(path, 1, format!("{why} (並列にしたときに不可分な読み書きが崩れる)"));
         }
     }
