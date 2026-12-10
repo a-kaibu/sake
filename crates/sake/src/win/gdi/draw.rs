@@ -142,7 +142,7 @@ fn device_point(win: &Windows, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Opt
     let Some(Bitmap::Device(device)) = win.gdi.bitmap(bitmap) else { return None };
     let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
     let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
-    if !clipped(&dc, bounds).contains(left, top) {
+    if !clipped(dc, bounds).contains(left, top) {
         return Some((bitmap, None));
     }
     let index = top.checked_mul(i64::from(device.width)).and_then(|row| row.checked_add(left)).and_then(|index| usize::try_from(index).ok());
