@@ -31,6 +31,8 @@ pub fn required_lints(repo: &Repo, report: &mut Report) {
     // 自分の表を持つ crate は、docs/exceptions.toml の例外が外した lint の他は全てを持つ。
     let ledger = exceptions::exceptions(repo, report);
     for (path, text) in repo.under("crates/", "/Cargo.toml") {
+        let normalized = text.replace("\r\n", "\n");
+        let text = normalized.as_str();
         let exception = exceptions::find(&ledger, "required-lints", path);
         if text.contains("[lints]\nworkspace = true") {
             if exception.is_some() {
