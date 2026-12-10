@@ -234,7 +234,7 @@ pub(crate) const FAKE_RS: &str = "crates/sake/src/host/fake.rs";
 /// 翻訳した実行の比較は、ホストから見えた全て (`FakeHost::seen`) を比べる。`seen` は偽のホストの
 /// 全ての欄を分けて読む (欄を足すと、扱うまでビルドが通らない)。
 pub fn translated_sees_all(repo: &Repo, report: &mut Report) {
-    if !repo.text(TRANSLATED_RS).contains("    (outcome, host.seen())\n") {
+    if !repo.text(TRANSLATED_RS).replace("\r\n", "\n").contains("    (outcome, host.seen())\n") {
         report.add(TRANSLATED_RS, 1, "翻訳した実行の比較が、ホストから見えた全て (host.seen()) を比べていない");
     }
     for path in [TRANSLATED_RS].into_iter().chain(TRANSLATED_TESTS) {
@@ -245,7 +245,7 @@ pub fn translated_sees_all(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    let fake = repo.text(FAKE_RS);
+    let fake = repo.text(FAKE_RS).replace("\r\n", "\n");
     let Some(fields) = fake.split("pub struct FakeHost {\n").nth(1).and_then(|rest| rest.split("\n}\n").next()) else {
         report.add(FAKE_RS, 1, "偽のホスト (pub struct FakeHost) が無い");
         return;

@@ -148,7 +148,7 @@ const EMPTY_ROOT: &str = "let root = if root.as_os_str().is_empty() { PathBuf::f
 /// 前の sake は空の道筋を根にし、起動で C:\Windows を作るときに記憶域を読めずに止まった
 /// (`sake run 名前.exe`)。試験 `sake::native_host native_host::an_empty_root_is_the_current_directory`。
 pub fn empty_root(repo: &Repo, report: &mut Report) {
-    let text = repo.text(NATIVE);
+    let text = repo.text(NATIVE).replace("\r\n", "\n");
     let new = text.split("    pub fn new(root: PathBuf) -> NativeHost {\n").nth(1).and_then(|rest| rest.split("\n    }\n").next()).unwrap_or("");
     if !new.contains(EMPTY_ROOT) {
         report.add(NATIVE, 1, "NativeHost::new が空の根を現在のディレクトリ (.) にしていない");
