@@ -1080,9 +1080,9 @@ verified = ["gditext.golden: abc.AB, abc.null"]
 module = "gdi32"
 name = "GetCharWidth32A"
 args = 4
-contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、0xFF を越える範囲は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
-verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null"]
+verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana"]
 
 [[api]]
 module = "user32"
@@ -1782,9 +1782,9 @@ verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 module = "gdi32"
 name = "GetTextExtentExPointA"
 args = 7
-contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
-verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc"]
+contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでも ASCII を同じ規則で測る。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
+verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit"]
 
 [[api]]
 module = "gdi32"

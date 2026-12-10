@@ -132,7 +132,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
         let width = if len > 0 {
             let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
-            metrics::measure_memfont_ascii(&ttf, &logical, &bytes, extra).map_err(|error| memfont_error(API, error))?
+            metrics::measure_memfont(&ttf, &logical, &bytes, extra).map_err(|error| memfont_error(API, error))?.width
         } else {
             0
         };
@@ -204,6 +204,9 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         if first > last {
             return Ok(Reply::Return(1));
+        }
+        if last > 0xff {
+            return Ok(Reply::Return(0));
         }
         let widths = metrics::memfont_width_range(&ttf, &logical, first, last).map_err(|error| memfont_error(API, error))?;
         let mut bytes = Vec::new();
@@ -278,7 +281,10 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
-    default_font(win, API, dc)?;
+    let memfont = memfont_of(win, dc);
+    if memfont.is_none() {
+        default_font(win, API, dc)?;
+    }
     if size == 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
@@ -286,6 +292,44 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         return Err(unsupported(API, "負の長さ"));
     }
     let len = usize::try_from(len).unwrap_or_default();
+    if let Some((ttf, logical)) = memfont {
+        let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
+        let measured = if len > 0 {
+            let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
+            metrics::measure_memfont(&ttf, &logical, &bytes, extra).map_err(|error| memfont_error(API, error))?
+        } else {
+            metrics::MemfontMeasure { width: 0, cumulative_by_byte: Vec::new() }
+        };
+        let negative = maxwidth & 0x8000_0000 != 0;
+        let fitted = if fit == 0 {
+            u32::try_from(len).unwrap_or(u32::MAX)
+        } else if negative {
+            0
+        } else {
+            let maxwidth = i64::from(maxwidth.cast_signed());
+            u32::try_from(measured.cumulative_by_byte.iter().take_while(|v| **v <= maxwidth).count()).unwrap_or(u32::MAX)
+        };
+        if fit != 0 && !write_guest(win, env, fit, &fitted.to_le_bytes())? {
+            return Err(unsupported(API, "書けない出力先"));
+        }
+        if partial != 0 {
+            let count = usize::try_from(fitted).unwrap_or_default();
+            let mut bytes = Vec::new();
+            for value in measured.cumulative_by_byte.iter().take(count) {
+                bytes.extend_from_slice(&i32::try_from(*value).unwrap_or(0).to_le_bytes());
+            }
+            if !write_guest(win, env, partial, &bytes)? {
+                return Err(unsupported(API, "書けない出力先"));
+            }
+        }
+        let m = super::textfont::metrics(&ttf, &logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+        let height = if len == 0 { 0 } else { m.first().copied().unwrap_or(0) };
+        let size_bytes = abi::size_bytes(i32::try_from(measured.width).unwrap_or(0), i32::try_from(height).unwrap_or(0));
+        if !write_guest(win, env, size, &size_bytes)? {
+            return Err(unsupported(API, "書けない出力先"));
+        }
+        return Ok(Reply::Return(1));
+    }
     // ANSI 版の fit と lpDx は文字数ではなくバイト単位で、2 バイト文字の各バイトにはその文字全体までの
     // 同じ累積幅が入る。lead byte に続くバイトは trail byte の範囲外でも 2 バイト目として消費する (実機プローブ)。
     let cumulative_by_byte = if len > 0 {

@@ -307,6 +307,50 @@ static void extent(HDC dc, const char *tag, const char *text, int len) {
 }
 
 
+static void width_pair(HDC dc, const char *tag, UINT first) {
+    DWORD w[2];
+    if (!GetCharWidth32A(dc, first, first, w)) {
+        put(tag); put(".fail=1\r\n");
+        return;
+    }
+    put(tag); put("="); put_hex(w[0]); put("\r\n");
+}
+
+static void extent_ex(HDC dc, const char *tag, const char *text, int len, int maxwidth) {
+    DWORD size[2];
+    int fit = 0xeeeeeeee;
+    int partial[8];
+    int i;
+    for (i = 0; i < 8; i++) {
+        partial[i] = 0xeeeeeeee;
+    }
+    if (!GetTextExtentExPointA(dc, text, len, maxwidth, &fit, partial, size)) {
+        put(tag); put(".fail=1\r\n");
+        return;
+    }
+    put(tag); put(".fit="); put_hex((DWORD)fit); put("\r\n");
+    put(tag); put(".part=");
+    for (i = 0; i < len && i < 8; i++) {
+        put_hex((DWORD)partial[i]);
+        put(" ");
+    }
+    put("\r\n");
+    put(tag); put(".x="); put_hex(size[0]); put("\r\n");
+    put(tag); put(".y="); put_hex(size[1]); put("\r\n");
+}
+
+static void cp932_cases(HDC dc, const char *tag) {
+    static const char ascii[] = {'A', 'B', 'a', 'b', '0', '1', 0};
+    (void)tag;
+    width_pair(dc, "a16w.be", 0x82a0);
+    width_pair(dc, "a16w.le", 0xa082);
+    width_pair(dc, "a16w.kana", 0xbb);
+    extent_ex(dc, "a16x.9", ascii, 6, 9);
+    extent_ex(dc, "a16x.18", ascii, 6, 18);
+    extent_ex(dc, "a16x.27", ascii, 6, 27);
+    extent_ex(dc, "a16x.99", ascii, 6, 99);
+}
+
 static void measure(HDC dc, const char *face, int height, int weight, DWORD italic, const char *tag) {
     HGDIOBJ f = CreateFontA(height, 0, 0, 0, weight, italic, 0, 0, 0, 0, 0, 0, 0, face);
     put(tag); put(".font="); put_hex((DWORD)(f != NULL)); put("\r\n");
@@ -368,7 +412,6 @@ int WINAPI entry(void) {
     HBITMAP bmp;
     out = GetStdHandle((DWORD)-11);
     line("gdifont: start", 1);
-
     /* 登録の挙動 */
     line("mf.zero", (DWORD)AddFontMemResourceEx(FONT_OS2, 0, NULL, &count));
     line("mf.null", (DWORD)AddFontMemResourceEx(NULL, (DWORD)sizeof(FONT_OS2), NULL, &count));
@@ -393,6 +436,13 @@ int WINAPI entry(void) {
         glyphx("a16b", dc, 66, matid);
         SelectObject(dc, GetStockObject(13));
         DeleteObject(ef);
+    }
+    {
+        HGDIOBJ cf = CreateFontA(16, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "Kikizake 7e471000");
+        SelectObject(dc, cf);
+        cp932_cases(dc, "a16cp");
+        SelectObject(dc, GetStockObject(13));
+        DeleteObject(cf);
     }
     /* 負の高さ -12 (mfont-1 は別フォントだが同じ骨格) */
     measure(dc, "Kikizake 7e471000", -12, 700, 0, "an12");

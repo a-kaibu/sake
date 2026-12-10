@@ -139,22 +139,6 @@ pub(super) enum MemfontError {
     NoOutline,
 }
 
-/// メモリフォントの ASCII 1 文字の幅。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: ASCII でなければ `NonAscii`、大きさが決まらなければ `Unsized`
-/// - 後: 文字の幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-fn memfont_ascii_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, code: u32) -> Result<i64, MemfontError> {
-    let byte = u8::try_from(code).map_err(|_| MemfontError::NonAscii)?;
-    if !(0x20..=0x7E).contains(&byte) {
-        return Err(MemfontError::NonAscii);
-    }
-    memfont_width(ttf, logical, byte).ok_or(MemfontError::Unsized)
-}
-
 /// メモリフォントの ASCII の範囲の幅。
 ///
 /// # 契約
@@ -166,7 +150,11 @@ fn memfont_ascii_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gd
 pub(super) fn memfont_width_range(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, first: u32, last: u32) -> Result<Vec<i64>, MemfontError> {
     let mut widths = Vec::new();
     for code in first..=last {
-        widths.push(memfont_ascii_width(ttf, logical, code)?);
+        let byte = u8::try_from(code).map_err(|_| MemfontError::NonAscii)?;
+        if byte < 0x20 || byte == 0x7f {
+            return Err(MemfontError::NonAscii);
+        }
+        widths.push(memfont_width(ttf, logical, byte).ok_or(MemfontError::Unsized)?);
     }
     Ok(widths)
 }
@@ -191,21 +179,48 @@ pub(super) fn memfont_abc_range(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate
     Ok(widths)
 }
 
-/// メモリフォントの ASCII の文字列の幅。文字の間隔を 1 文字ごとに足す。
+/// メモリフォントの文字列の計測。
+pub(super) struct MemfontMeasure {
+    /// 文字の幅の和 (文字の間隔を入れる)。
+    pub width: i64,
+    /// 各バイトまでの累積幅。
+    pub cumulative_by_byte: Vec<i64>,
+}
+
+/// メモリフォントで測る文字の番号。今は ASCII だけにする。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: ASCII でない文字があれば `NonAscii`、大きさが決まらなければ `Unsized`、和が大きすぎれば `Overflow`
-/// - 後: 文字列の幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 拒む: 制御文字なら `NonAscii`
+/// - 後: Unicode の番号 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 変える: なし
+fn memfont_unit_code(unit: Unit) -> Result<u32, MemfontError> {
+    let first = unit.first();
+    if unit.is_double() || !(0x20..=0x7e).contains(&first) {
+        return Err(MemfontError::NonAscii);
+    }
+    Ok(u32::from(first))
+}
+
+/// メモリフォントの文字列の幅。文字の間隔を 1 文字ごとに足す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 制御文字があれば `NonAscii`、大きさが決まらなければ `Unsized`、和が大きすぎれば `Overflow`
+/// - 後: 文字列の幅と、各バイトまでの累積幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-pub(super) fn measure_memfont_ascii(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, bytes: &[u8], extra: i64) -> Result<i64, MemfontError> {
+pub(super) fn measure_memfont(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, bytes: &[u8], extra: i64) -> Result<MemfontMeasure, MemfontError> {
     let mut width = 0i64;
-    for &byte in bytes {
-        let w = memfont_ascii_width(ttf, logical, u32::from(byte))?;
-        width = width.checked_add(memfont_extra(w, extra)).ok_or(MemfontError::Overflow)?;
+    let mut cumulative_by_byte = Vec::with_capacity(bytes.len());
+    for unit in encoding::units(bytes) {
+        let cp = memfont_unit_code(unit)?;
+        let base = crate::win::gdi::textfont::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?;
+        let w = memfont_extra(base, extra);
+        width = width.checked_add(w).ok_or(MemfontError::Overflow)?;
+        cumulative_by_byte.push(width);
     }
-    Ok(width)
+    Ok(MemfontMeasure { width, cumulative_by_byte })
 }
 
 /// 文字の間隔を足した幅: 負でも 1 を残す (幅 0 の文字は 0 のまま)。
