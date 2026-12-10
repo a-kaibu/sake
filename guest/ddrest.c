@@ -116,6 +116,9 @@ void entry(void) {
     line("uoz", (DWORD)((HRESULT(WINAPI *)(SURFACE *, DWORD, void *))((void **)surf->vtbl)[35])(surf, 0, NULL));
     line("uoz-null", (DWORD)((HRESULT(WINAPI *)(SURFACE *, DWORD, void *))((void **)surf->vtbl)[35])(surf, 4, NULL));
 
+    /* 複製の寿命: 元の面を先に手放すと実機では複製の Lock でプロセスが
+       落ちる (2025-12 測定 — rel-first=0 の次で停止)。ゲームはこの道を
+       使えないので、プローブはクラッシュする列を載せない。 */
     if (copy != NULL) {
         line("copy-rel", (DWORD)copy->vtbl->release(copy));
     }
