@@ -76,12 +76,8 @@ const EMITTED: [(&str, &str, &str); 16] = [
 /// ブロックは 1・2・4 バイトのアクセスを表で引き、書き込みは書き込みの側の印で照らし、頁を跨ぐ
 /// アクセスは遅い経路へ回す。実行器は遅い経路で答えた頁を表に載せ、wasmi は写しを新しく保つ。
 pub fn fast_path_emitted(repo: &Repo, report: &mut Report) {
-    for (path, keep, why) in EMITTED {
-        if !repo.text(path).contains(keep) {
-            report.add(path, 1, format!("`{keep}` が無い: {why}"));
-        }
-    }
-    if !repo.text(crate::jit::DISPATCH).contains("let protected = pages.iter().all(|(page, _)| bus.protect_code(*page));") {
+    report.keeps(repo, &EMITTED);
+    if !repo.text(crate::jit::DISPATCH).replace("\r\n", "\n").contains("let protected = pages.iter().all(|(page, _)| bus.protect_code(*page));") {
         report.add(crate::jit::DISPATCH, 1, "ブロックを置く前にその頁を翻訳したコードの頁にしていない (速い経路で命令のバイトを書かれる)");
     }
 }
@@ -124,7 +120,7 @@ const ISSUE_CODE: &str = "        let code = kernel.code_pages(PAGE)?;";
 /// 翻訳したコードの頁の集まりは実行の間に一つだけ発行し (Backings::new)、全てのコードを捨てるときは空にし、
 /// プロセスのメモリへのアクセスを作るたびにその表を合わせる (レビュー kome 3d324ba §2)。
 pub(crate) fn code_set_kept(repo: &Repo, report: &mut Report) {
-    let mem = repo.text(MEM_RS);
+    let mem = repo.text(MEM_RS).replace("\r\n", "\n");
     for (needle, why) in [
         (SYNC_BEFORE_USE, "Memory::new がプロセスの表を合わせていない (知らせ忘れた変更や差し替えた集まりの頁へ、ブロックが速い経路で書ける)"),
         (CLEAR_CODE, "release_code が翻訳したコードの頁の集まりを空にしていない (作り直すと、表が覚えた番号と識別が意味を失う)"),
