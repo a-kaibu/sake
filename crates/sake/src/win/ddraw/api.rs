@@ -303,6 +303,8 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
         (Kind::D3d7 { .. }, false) => "IDirect3D7::Release",
         (Kind::Device7(_), true) => "IDirect3DDevice7::AddRef",
         (Kind::Device7(_), false) => "IDirect3DDevice7::Release",
+        (Kind::VertexBuffer7(_), true) => "IDirect3DVertexBuffer7::AddRef",
+        (Kind::VertexBuffer7(_), false) => "IDirect3DVertexBuffer7::Release",
     }
 }
 
@@ -369,7 +371,7 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
         Kind::Device(device) if device.children > 0 || device.legacy.is_some() => {
             return Err(unsupported(api, "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放"));
         }
-                Kind::Device(_) | Kind::Legacy { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) => {}
+                Kind::Device(_) | Kind::Legacy { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => {}
     }
     let removed = win.ddraw.objects.remove(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     match removed.kind {
@@ -403,6 +405,10 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
             let surface = device7.surface;
             drop_ref(win, env, surface)?;
             orphan(win, api, device)?;
+        }
+        Kind::VertexBuffer7(vb) => {
+            win.release(env, Va::new(vb.memory))?;
+            orphan(win, api, vb.device)?;
         }
     }
     win.com_free(env, this)?;

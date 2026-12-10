@@ -4,7 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
-use super::d3d::{begin_scene, clear, create_device, draw_primitive, end_scene, enum_devices, enum_texture_formats, get_device_caps, get_render_state, get_render_target, get_transform, get_viewport, set_render_state, set_render_target, set_transform, set_viewport, draw_indexed_primitive, multiply_transform};
+use super::d3d::{begin_scene, clear, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, end_scene, enum_devices, enum_texture_formats, get_device_caps, get_render_state, get_render_target, get_transform, get_viewport, set_render_state, set_render_target, set_transform, set_viewport, draw_indexed_primitive, multiply_transform, vb_lock, vb_unlock, vb_get_desc};
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, set_clip_list, get_clip_list, get_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
@@ -58,7 +58,7 @@ pub static IDIRECT3D7: Interface = Interface {
         Slot::Api(api!("ddraw", "IDirect3D7::Release", release, 1)),
         Slot::Api(api!("ddraw", "IDirect3D7::EnumDevices", enum_devices, 3)),
         Slot::Api(api!("ddraw", "IDirect3D7::CreateDevice", create_device, 4)),
-        Slot::Missing("IDirect3D7::CreateVertexBuffer"),
+        Slot::Api(api!("ddraw", "IDirect3D7::CreateVertexBuffer", create_vertex_buffer, 4)),
         Slot::Missing("IDirect3D7::EnumZBufferFormats"),
         Slot::Missing("IDirect3D7::EvictManagedTextures"),
     ],
@@ -100,7 +100,7 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Missing("IDirect3DDevice7::GetClipStatus"),
         Slot::Missing("IDirect3DDevice7::DrawPrimitiveStrided"),
         Slot::Missing("IDirect3DDevice7::DrawIndexedPrimitiveStrided"),
-        Slot::Missing("IDirect3DDevice7::DrawPrimitiveVB"),
+        Slot::Api(api!("ddraw", "IDirect3DDevice7::DrawPrimitiveVB", draw_primitive_vb, 6)),
         Slot::Missing("IDirect3DDevice7::DrawIndexedPrimitiveVB"),
         Slot::Missing("IDirect3DDevice7::ComputeSphereVisibility"),
         Slot::Api(api!("ddraw", "IDirect3DDevice7::GetTexture", get_texture, 3)),
@@ -117,6 +117,23 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Missing("IDirect3DDevice7::GetLightEnable"),
         Slot::Missing("IDirect3DDevice7::GetClipPlane"),
         Slot::Missing("IDirect3DDevice7::SetClipPlane"),
+    ],
+};
+
+/// IDirect3DVertexBuffer7。CreateVertexBuffer で作る頂点バッファ。
+pub static IDIRECT3DVERTEXBUFFER7: Interface = Interface {
+    module: "ddraw",
+    name: "IDirect3DVertexBuffer7",
+    slots: &[
+        Slot::Missing("IDirect3DVertexBuffer7::QueryInterface"),
+        Slot::Api(api!("ddraw", "IDirect3DVertexBuffer7::AddRef", add_ref, 1)),
+        Slot::Api(api!("ddraw", "IDirect3DVertexBuffer7::Release", release, 1)),
+        Slot::Api(api!("ddraw", "IDirect3DVertexBuffer7::Lock", vb_lock, 4)),
+        Slot::Api(api!("ddraw", "IDirect3DVertexBuffer7::Unlock", vb_unlock, 1)),
+        Slot::Missing("IDirect3DVertexBuffer7::ProcessVertices"),
+        Slot::Api(api!("ddraw", "IDirect3DVertexBuffer7::GetVertexBufferDesc", vb_get_desc, 2)),
+        Slot::Missing("IDirect3DVertexBuffer7::Optimize"),
+        Slot::Missing("IDirect3DVertexBuffer7::ProcessVerticesStrided"),
     ],
 };
 

@@ -53,6 +53,8 @@ pub(crate) enum Kind {
     },
     /// IDirect3DDevice7。Direct3D の描画の装置。
     Device7(Box<Device7>),
+    /// IDirect3DVertexBuffer7。Direct3D の頂点バッファ。
+    VertexBuffer7(VertexBuffer7),
 }
 
 /// IDirect3DDevice7 の状態。
@@ -76,6 +78,19 @@ pub(crate) struct Device7 {
     /// SetTextureStageState で書いた値 (段, ステート, 値)。実機は検査しないので段 99 も
     /// ステート 99 も DD_OK (d3d7tss.golden)。読みは既定に倒す。
     pub(crate) texstates: Vec<(u32, u32, u32)>,
+}
+
+/// IDirect3DVertexBuffer7 の状態。頂点の並びはゲストのメモリにあり、Lock はその番地を返す。
+#[derive(Debug)]
+pub(crate) struct VertexBuffer7 {
+    /// DirectDraw 本体 (子に数える)。
+    pub(crate) device: u32,
+    /// 頂点の形 (FVF)。実機は 0 でも作れる (d3d7vb.golden の cvb-fvf0)。
+    pub(crate) fvf: u32,
+    /// 頂点の数。
+    pub(crate) numverts: u32,
+    /// 頂点の並びのゲストのメモリの番地。
+    pub(crate) memory: u32,
 }
 
 /// テクスチャのステージのステートの既定 (実機: d3d7tss.golden)。COLOROP (1) は段 0 が

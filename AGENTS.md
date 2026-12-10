@@ -174,3 +174,15 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   HAL 依存の測定は kikizake をオラクルに使えない
 - kikizake runner/d3d7.c にも描画測定が大量にある (d3dtri・z 順・wireframe)
 - レンダーステート既定値 256 個は kikizake 由来でマシン非依存 (d3d.rs の STATE_DEFAULTS)
+- **MultiplyTransform 実装済み** (三者一致 d3d7xform)。積は 引数×現在 の順で、
+  逐次に単精度で丸める (SSE semantics — 拡張精度では 16 要素中 5 がずれる)。単位行列との積は
+  ビットそのまま。種類の範囲外は E_INVALIDARG。workspace の arithmetic_side_effects lint は
+  浮動小数点の演算自体には掛からず、整数の添え字計算に掛かる — as_chunks・skip・step_by の
+  イテレータで書けば素の `*`/`+=` が通る
+- **頂点バッファ実装済み** (三者一致 d3d7vb)。CreateVertexBuffer は頂点の数 0 だけ
+  E_INVALIDARG で、FVF 0・大きな desc も通る。Lock はメモリの番地と 数×大きさ を返し、
+  重ねても DD_OK (状態なし)。Unlock はロックなしでも DD_OK。GetVertexBufferDesc は size を
+  書かない。DrawPrimitiveVB は未知の種類が E_FAIL (DrawPrimitive の DD_OK と違う!)、
+  範囲の外れは描かず DD_OK。NULL のバッファ・NULL の desc は実機でクラッシュ。
+  VB の vtable の並びは Lock・Unlock・ProcessVertices・GetVertexBufferDesc・Optimize —
+  ProcessVertices が先 (並びを間違えると実機でクラッシュして調べにくい)

@@ -2252,6 +2252,60 @@ verified = ["d3d7xform.golden: mult-world, mult-view, mult-kind0, mult-kind99, m
 
 [[api]]
 module = "ddraw"
+name = "IDirect3D7::CreateVertexBuffer"
+args = 4
+contract = "頂点バッファを作る。頂点の数 0 は E_INVALIDARG、FVF 0 や大きな desc も通る (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+unsupported = [
+    "IDirect3D7 のオブジェクトでないポインタ",
+    "大きすぎる頂点バッファ",
+]
+verified = ["d3d7vb.golden: cvb-ok, cvb-nonnull, cvb-bigsize, cvb-fvf0, cvb-zero-verts"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DVertexBuffer7::Lock"
+args = 4
+contract = "バッファのメモリの番地と大きさを返す。重ねてロックしても DD_OK — 状態は持たない (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7vb.golden: lock, lock2, lock-twice"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DVertexBuffer7::Unlock"
+args = 1
+contract = "なし — ロックしていなくても DD_OK (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7vb.golden: unlock, unlock2, unlock-bare"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DVertexBuffer7::GetVertexBufferDesc"
+args = 2
+contract = "caps・fvf・頂点の数を書く — size は書かない (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7vb.golden: getdesc"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::DrawPrimitiveVB"
+args = 6
+contract = "バッファの開始から数えた頂点で描く — DrawPrimitive と同じ規則。未知の種類は E_FAIL、頂点の数 0 や範囲の外れも DD_OK で、はみ出す分は描かない (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+    "NULL の頂点バッファ (実機はクラッシュする)",
+    "D3DFVF_TLVERTEX でない頂点バッファの描画",
+]
+verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badtype, drawvb-zero, drawvb-overrun, drawvb-flag1"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
 args = 1
 contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"

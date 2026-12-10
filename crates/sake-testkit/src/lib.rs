@@ -202,6 +202,15 @@ pub const D3D7XFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7xform
 /// `d3d7xform` の Windows での出力。
 pub const D3D7XFORM_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7xform.golden");
 
+/// `d3d7vb` の終了のコード。
+pub const D3D7VB_EXIT: u32 = 42;
+
+/// Direct3D 7 の頂点バッファのゲスト (`guest/d3d7vb.c`)。
+pub const D3D7VB: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7vb.exe"));
+
+/// `d3d7vb` の Windows での出力。
+pub const D3D7VB_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7vb.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 
