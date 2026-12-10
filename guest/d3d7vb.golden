@@ -29,3 +29,7 @@ drawivb-four=0x00000000
 drawivb-flag1=0x00000000
 unlock-bare=0x00000000
 getdesc=0x00000000-size0x00000000-caps0x00000000-fvf0x000001c4-numverts0x00000008
+vb-addref=0x00000003
+vb-release1=0x00000002
+vb-release-final=0x00000001
+vb-release-last=0x00000000

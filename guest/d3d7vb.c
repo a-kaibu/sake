@@ -374,6 +374,11 @@ int WINAPI entry(void) {
         put_hex(back.numverts);
         put("\r\n");
     }
+    /* 参照の数 — 実機では作ったとき 2。足すと 3、3 度減らすと 0 */
+    line("vb-addref", vb->vtbl->add_ref(vb));
+    line("vb-release1", vb->vtbl->release(vb));
+    line("vb-release-final", vb->vtbl->release(vb));
+    line("vb-release-last", vb->vtbl->release(vb));
     ExitProcess(42);
     return 0;
 }
