@@ -49,6 +49,7 @@ const FILES: [(&str, &[u8]); 200] = [
     ("audio.exe", sake_testkit::AUDIO),
     ("input.exe", sake_testkit::INPUT),
     ("gui.exe", sake_testkit::GUI),
+    ("d3d7enum.exe", sake_testkit::D3D7ENUM),
     ("ddraw.exe", sake_testkit::DDRAW),
     ("ddflip.exe", sake_testkit::DDFLIP),
     ("ddpal.exe", sake_testkit::DDPAL),

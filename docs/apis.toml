@@ -2036,6 +2036,47 @@ verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wand
 
 [[api]]
 module = "ddraw"
+name = "IDirect3D7::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = []
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D7::EnumDevices"
+args = 3
+contract = "装置 (RGB Emulation・Direct3D HAL・Direct3D T&L HAL) を順に呼び返しへ渡す。呼び返しが 0 (D3DENUMRET_CANCEL) を返せばそこで止めて DD_OK、全部呼んでも DD_OK。呼び返しには説明・名・D3DDEVICEDESC7 とデータを渡す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+    "IDirect3D7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7enum.golden: enum-all, enum-stop2, enum-stop1, seen"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D7::QueryInterface"
+args = 3
+contract = "参照の数を増やして自らを書いて DD_OK。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = []
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D7::Release"
+args = 1
+contract = "参照の数を一つ減らし、0 になればオブジェクトを解放する。減らした後の数を返す。"
+unsupported = [
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = []
+
+[[api]]
+module = "ddraw"
 name = "IDirectDraw7::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"

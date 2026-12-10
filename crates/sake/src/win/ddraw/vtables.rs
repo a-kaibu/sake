@@ -4,6 +4,7 @@
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
+use super::d3d::enum_devices;
 use super::surface::{get_surface_desc, is_lost, restore, lock, unlock, set_color_key, get_color_key, set_palette, get_palette, set_clipper, set_clip_list, get_clip_list, get_clipper, blt, blt_fast, get_caps, get_dc, release_dc, get_entries, set_entries, get_hwnd, set_hwnd, flip, get_attached_surface, get_flip_status, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
@@ -43,6 +44,22 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Missing("IDirectDraw7::GetDeviceIdentifier"),
         Slot::Missing("IDirectDraw7::StartModeTest"),
         Slot::Missing("IDirectDraw7::EvaluateMode"),
+    ],
+};
+
+/// IDirect3D7。DirectDraw7 のオブジェクトに QueryInterface で得る Direct3D 7 のインターフェイス。
+pub static IDIRECT3D7: Interface = Interface {
+    module: "ddraw",
+    name: "IDirect3D7",
+    slots: &[
+        Slot::Api(api!("ddraw", "IDirect3D7::QueryInterface", query_interface, 3)),
+        Slot::Api(api!("ddraw", "IDirect3D7::AddRef", add_ref, 1)),
+        Slot::Api(api!("ddraw", "IDirect3D7::Release", release, 1)),
+        Slot::Api(api!("ddraw", "IDirect3D7::EnumDevices", enum_devices, 3)),
+        Slot::Missing("IDirect3D7::CreateDevice"),
+        Slot::Missing("IDirect3D7::CreateVertexBuffer"),
+        Slot::Missing("IDirect3D7::EnumZBufferFormats"),
+        Slot::Missing("IDirect3D7::EvictManagedTextures"),
     ],
 };
 

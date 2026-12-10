@@ -79,6 +79,15 @@ pub const DDRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/ddraw.golden");
 /// DirectDraw の縦断シナリオのゲストの終了コード。
 pub const DDRAW_EXIT: u32 = 42;
 
+/// Direct3D 7 の装置の列挙のゲスト (`guest/d3d7enum.c`)。
+pub const D3D7ENUM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7enum.exe"));
+
+/// Direct3D 7 の装置の列挙のゲストが Windows 実機で書く標準出力。
+pub const D3D7ENUM_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7enum.golden");
+
+/// Direct3D 7 の装置の列挙のゲストの終了コード。
+pub const D3D7ENUM_EXIT: u32 = 42;
+
 /// DirectDraw の面の GetDC の縦断シナリオのゲスト (`guest/dddc.c`)。
 pub const DDDC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dddc.exe"));
 /// DirectDraw の Lock の矩形の意味論のゲスト (`guest/ddlock.c`)。

@@ -98,6 +98,7 @@ const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
 
 const IID_IDIRECTDRAW7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
 const IID_IDIRECTDRAW: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_IDIRECT3D7: [u8; 16] = guid(0xF504_9E77, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 ///
@@ -294,6 +295,8 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
         (Kind::Palette(_), false) => "IDirectDrawPalette::Release",
         (Kind::Clipper(_), true) => "IDirectDrawClipper::AddRef",
         (Kind::Clipper(_), false) => "IDirectDrawClipper::Release",
+        (Kind::D3d7 { .. }, true) => "IDirect3D7::AddRef",
+        (Kind::D3d7 { .. }, false) => "IDirect3D7::Release",
     }
 }
 
@@ -360,7 +363,7 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
         Kind::Device(device) if device.children > 0 || device.legacy.is_some() => {
             return Err(unsupported(api, "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放"));
         }
-                Kind::Device(_) | Kind::Legacy { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) => {}
+                Kind::Device(_) | Kind::Legacy { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } => {}
     }
     let removed = win.ddraw.objects.remove(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     match removed.kind {
@@ -383,6 +386,10 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
             orphan(win, api, surface.device)?;
         }
         Kind::Palette(Palette { device, caps: _, entries: _ }) | Kind::Clipper(Clipper { device, hwnd: _, rects: _ }) => orphan(win, api, device)?,
+        Kind::D3d7 { device } => {
+            device_mut(win, api, device)?.d3d = None;
+            orphan(win, api, device)?;
+        }
     }
     win.com_free(env, this)?;
     Ok(0)
@@ -446,8 +453,17 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
         let addr = new_object(win, env, &IDIRECTDRAW, Kind::Legacy { device: this })?;
         device_mut(win, API, this)?.legacy = Some(addr);
         addr
+    } else if wanted == IID_IDIRECT3D7 {
+        if device(win, API, this)?.d3d.is_some() {
+            return Err(unsupported(API, "IDirect3D7 を二度目に問い合わせる"));
+        }
+        let addr = new_object(win, env, &super::vtables::IDIRECT3D7, Kind::D3d7 { device: this })?;
+        let device = device_mut(win, API, this)?;
+        device.d3d = Some(addr);
+        device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+        addr
     } else {
-        return Err(unsupported(API, "IDirectDraw7・IDirectDraw 以外のインターフェイス"));
+        return Err(unsupported(API, "IDirectDraw7・IDirectDraw・IDirect3D7 以外のインターフェイス"));
     };
     write_out(win, env, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
@@ -672,7 +688,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
 /// - 順序: メモリを確保してから面を作り、子に数えて、主面を覚え、番地を書く
 pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
-    let Device { level, primary, legacy: _, children: _, exclusive } = *device(win, API, this)?;
+    let Device { level, primary, legacy: _, d3d: _, children: _, exclusive } = *device(win, API, this)?;
     if outer != 0 {
         return Err(unsupported(API, "集約 (pUnkOuter)"));
     }

@@ -602,6 +602,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Destroy { hwnd, step, done } => destroy_step(win, env, thread, hwnd, step, done),
         Then::Sequence => super::seq::returned(win, env, thread, result, contents),
         Then::Enumerate => super::enumerate::returned(win, thread, result),
+        Then::D3dEnum { target, ctx, next } => crate::win::ddraw::d3d::returned(win, env, thread, target, ctx, next, result),
         Then::Fonts => crate::win::gdi::fontlist::returned(win, thread, result),
         Then::Retrieve(retrieve) => super::retrieve::returned(win, env, thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),

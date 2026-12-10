@@ -6,6 +6,7 @@
 //! ホストへ見せる。返す値は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
 pub mod api;
+pub mod d3d;
 pub mod blit;
 mod desc;
 mod surface;
@@ -42,6 +43,11 @@ pub(crate) enum Kind {
     Palette(Palette),
     /// IDirectDrawClipper。
     Clipper(Clipper),
+    /// IDirect3D7。
+    D3d7 {
+        /// IDirectDraw7 のオブジェクト。
+        device: u32,
+    },
 }
 
 /// DirectDraw の状態。
@@ -55,6 +61,8 @@ pub(crate) struct Device {
     pub(crate) primary: Option<u32>,
     /// 古い IDirectDraw のオブジェクト。
     pub(crate) legacy: Option<u32>,
+    /// IDirect3D7 のオブジェクト。
+    pub(crate) d3d: Option<u32>,
     /// このオブジェクトから作った、生きている面・色表・クリッパの数。
     pub(crate) children: u32,
 }
