@@ -18,7 +18,7 @@ const STRIPPED: &str = "(flags & !LAST).to_le_bytes()";
 
 /// 関数 `name` の本体 (次の `\n}\n` まで)。
 pub(crate) fn body<'a>(text: &'a str, name: &str) -> &'a str {
-    text.split(&format!("fn {name}(")).nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or("")
+    text.split(&format!("fn {name}(")).nth(1).and_then(|rest| rest.find("\n}").map(|end| &rest[..end])).unwrap_or("")
 }
 
 /// LoadAcceleratorsA は資源を読む前に共有の表を引き、parse は終わりの印を除く。
