@@ -334,7 +334,8 @@ pub fn unsafe_code(repo: &Repo, report: &mut Report) {
         let manifest_path = format!("{}Cargo.toml", component.root());
         let manifest = repo.text(&manifest_path);
         let own = manifest.contains("unsafe_code = \"forbid\"");
-        let inherits = manifest.contains("[lints]\nworkspace = true") && workspace_forbids;
+        let normalized = manifest.replace("\r\n", "\n");
+        let inherits = normalized.contains("[lints]\nworkspace = true") && workspace_forbids;
         if !own && !inherits {
             report.add(&manifest_path, 1, format!("{}: unsafe = false なのに unsafe_code = \"forbid\" の表を使っていない", component.name));
         }
