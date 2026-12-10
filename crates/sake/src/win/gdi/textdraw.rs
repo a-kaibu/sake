@@ -8,7 +8,7 @@
 //! - ExtTextOutA の ETO_OPAQUE は渡した矩形を背景で塗り (角はどちらの順でも)、ETO_CLIPPED は
 //!   文字を矩形で切る。dx の列は文字ごとのペンの進みを取り替える。
 
-use super::api::{dc_of, read_guest};
+use super::api::{dc_ref_of, read_guest};
 use super::draw::{fill, paint, target};
 use super::surface::{Area, Region, Rgb};
 use super::text::{memfont_extra, memfont_of};
@@ -101,25 +101,28 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     let (x, y) = at;
     let Opts { opaque: opaque_rect, clip: clip_rect, dx } = opts;
     let (ttf, logical) = memfont_of(win, dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
-    let state = dc_of(win, api, dc_handle)?;
-    let extra = i64::from(state.attributes.extra);
+    let (attributes, dx0, dy0, dx1, dy1) = {
+        let state = dc_ref_of(win, api, dc_handle)?;
+        let (dx0, dy0) = state.device(0, 0);
+        let (dx1, dy1) = state.device(1, 1);
+        (state.attributes, dx0, dy0, dx1, dy1)
+    };
+    let extra = i64::from(attributes.extra);
     let adv = advances(&ttf, &logical, cps, extra, dx.as_deref()).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
     let width = adv.iter().try_fold(0i64, |a, &b| a.checked_add(b)).ok_or(unsupported(api, "大きすぎる幅"))?;
     let m = super::textfont::metrics(&ttf, &logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
     let height = m.first().copied().unwrap_or(0);
     let ascent = m.get(1).copied().unwrap_or(0);
-    let align = state.attributes.align;
+    let align = attributes.align;
 
     // TA_UPDATECP: 現在の位置から描いて進める (測っていないので替えない振る舞いだけ)。
     let (x, y) = if align & 1 != 0 {
-        (i64::from(state.attributes.position[0]), i64::from(state.attributes.position[1]))
+        (i64::from(attributes.position[0]), i64::from(attributes.position[1]))
     } else {
         (x, y)
     };
     let (x, y) = aligned(align, x, y, width, height, ascent);
     // 装置の座標に (原点のずれだけ。拡大は測っていない)。
-    let (dx0, dy0) = state.device(0, 0);
-    let (dx1, dy1) = state.device(1, 1);
     if dx1.wrapping_sub(dx0) != 1 || dy1.wrapping_sub(dy0) != 1 {
         return Err(unsupported(api, "拡大のある装置へのテキスト描画"));
     }
@@ -136,18 +139,18 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     // 不透明: 背景の色で塗る。ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲。
     let fill_area = match opaque_rect {
         Some(area) => Some(area),
-        None if state.attributes.mode == 2 => Some(Area { left: x, top: y, right: x.wrapping_add(width), bottom: y.wrapping_add(height) }),
+        None if attributes.mode == 2 => Some(Area { left: x, top: y, right: x.wrapping_add(width), bottom: y.wrapping_add(height) }),
         None => None,
     };
     if let Some(area) = fill_area {
-        let back = Rgb::from_colorref(state.attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
+        let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
         let (l, t) = (area.left.wrapping_add(dx0), area.top.wrapping_add(dy0));
         let (r, b) = (area.right.wrapping_add(dx0), area.bottom.wrapping_add(dy0));
         fill(win, env, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(back), super::draw::PATCOPY)?;
     }
 
     // 文字の画素: ペンは文字ごとの進みで進む。
-    let color = Rgb::from_colorref(state.attributes.text).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の文字の色"))?;
+    let color = Rgb::from_colorref(attributes.text).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の文字の色"))?;
     let raw = super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
     let mut set = std::collections::BTreeSet::new();
     if !cps.is_empty() {
