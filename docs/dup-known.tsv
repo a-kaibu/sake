@@ -14,13 +14,14 @@ fragment	crates/sake/src/win/user/rects.rs#inflate_rect crates/sake/src/win/user
 fragment	crates/sake/src/win/user/rects.rs#intersect_rect crates/sake/src/win/user/rects.rs#union_rect	2つの矩形を読む骨格は共通だが、組み立てる矩形 (重なりと囲み) と戻り値の規則は別。意図した写し
 fragment	crates/sake/src/win/gdi/regions.rs#create_rect_rgn_indirect crates/sake/src/win/gdi/regions.rs#rect_in_region	RECT を読んで矩形にする骨格は共通だが、片方は領域を作り片方は重なりを調べる。意図した写し
 fragment	crates/sake/src/win/gdi/regions.rs#get_rgn_box crates/sake/src/win/gdi/regions.rs#rect_in_region	領域を取り出す骨格は共通だが、片方は囲む矩形を書き片方は重なりを調べる。意図した写し
+fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
+fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rgn crates/sake/src/win/gdi/draw.rs#frame_rgn	領域を取り出して走る骨格は共通だが、片方は全面を塗り片方は縁だけを塗る。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rgn crates/sake/src/win/gdi/draw.rs#frame_rgn crates/sake/src/win/gdi/draw.rs#invert_rgn crates/sake/src/win/gdi/draw.rs#paint_rgn	領域を取り出して走る骨格は共通だが、塗り方がそれぞれ違う。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs#scan_fill	入り口 (DC・ペンとブラシの用意) と画素を書く骨格は図形ごとに並行するだけで、画素の選び方 (楕円の中点の技法と多角形の走査線) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#poly_polygon crates/sake/src/win/gdi/draw.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#polyline crates/sake/src/win/gdi/draw.rs#polyline_to	入り口 (NULL の検査と DC とペンの色の用意と点の列の読み出し) は線の引き方が同じで並行するだけで、始点と位置の扱いが違う。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#polyline_to crates/sake/src/win/gdi/draw.rs#read_points	最後の点の論理の座標を読む断片は点の並びの読み方として同じ骨格だが、片方は装置に変換して集め、片方は論理のまま1つだけ読む。意図した写し
-fragment	crates/sake/src/win/gdi/draw.rs#scan_fill crates/sake/src/win/gdi/regions.rs#crossings_at	辺との交点を集める計算は図形の走査に共通の骨格だが、片方は有理数と向きを保持して偶奇か向きの数で対にし、片方は領域用に整数の厳密な内側で切る。規則が違うので意図した写し
 fragment	crates/sake/src/win/gdi/font.rs#create_font_a crates/sake/src/win/gdi/font.rs#create_font_indirect_a	入り口 (NULL の検査と読み出しとメモリフォントの対応づけと挿入) は同じ骨格だが、片方は引数から LOGFONT を組み立て、片方は読むだけ。意図した写し
 fragment	crates/sake/src/win/gdi/text.rs#get_char_abc_widths_a crates/sake/src/win/gdi/text.rs#get_char_width32_a	メモリフォントの枝 (範囲の検査と ASCII の検査と書き出し) は同じ骨格だが、幅 1 つと ABC の 3 つで書くものが違う。意図した写し
 fragment	crates/sake/src/win/gdi/text.rs#get_char_width32_a crates/sake/src/win/gdi/text.rs#get_text_extent_point32_a	メモリフォントの枝の入口 (ASCII の検査と幅の計算) は似るが、片方は範囲ごと配列で書き、片方は和を取って大きさを書く。意図した写し
