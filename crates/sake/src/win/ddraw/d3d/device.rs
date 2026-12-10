@@ -50,7 +50,7 @@ pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>,
     }
     let viewport = initial_viewport(win, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new() }));
+    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01fff000, [0x45000000, 0, 0x45000000, 0]), clip_planes: Vec::new() }));
     let addr = new_object(win, env, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(win, API, device)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
@@ -410,5 +410,108 @@ pub(in crate::win::ddraw) fn get_direct3d(win: &mut Windows, env: &mut Env<'_>, 
 pub(in crate::win::ddraw) fn pre_load(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _object]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::PreLoad";
     let _ = device7(win, API, this)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
+/// - 後: flags 2・記憶した status・x/y の extents の 6 つの DWORD を書いて DD_OK。z の 2 つの DWORD は
+///   書かない (EXTENTS2 だけ。実機: d3d7clip.golden の cs0)
+/// - 変える: env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn get_clip_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetClipStatus";
+    let dev = device7(win, API, this)?;
+    let (status, extents) = dev.clip_status;
+    let mut bytes = Vec::with_capacity(24);
+    bytes.extend_from_slice(&2u32.to_le_bytes());
+    bytes.extend_from_slice(&status.to_le_bytes());
+    for value in extents {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    write_out(win, env, API, out, &bytes)?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない入力なら `End`
+/// - 後: flags に 0x3 の外のビットがあれば状態を変えず E_INVALIDARG。flags のビット 1 なら status を、
+///   ビット 2 なら x/y の extents を記憶して DD_OK。flags 0 は何も変えない。順序の逆転・NaN もそのまま入る
+///   (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn set_clip_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ptr]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::SetClipStatus";
+    let _ = device7(win, API, this)?;
+    let first = read_in(win, env, API, ptr, 8)?;
+    let word = |bytes: &[u8], index: usize| {
+        let at = index.saturating_mul(4);
+        u32::from_le_bytes(bytes.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]))
+    };
+    let flags = word(&first, 0);
+    let status = word(&first, 1);
+    if flags & !3 != 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let mut extents = [0u32; 4];
+    if flags & 2 != 0 {
+        let rest = read_in(win, env, API, ptr.saturating_add(8), 16)?;
+        for (index, slot) in extents.iter_mut().enumerate() {
+            *slot = word(&rest, index);
+        }
+    }
+    let dev = device7_mut(win, API, this)?;
+    if flags & 1 != 0 {
+        dev.clip_status.0 = status;
+    }
+    if flags & 2 != 0 {
+        dev.clip_status.1 = extents;
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない入力なら `End`
+/// - 後: index の面に 4 つの float のビットを記憶して DD_OK。実機は index を検査しない
+///   (d3d7clip.golden の cp-set99) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn set_clip_plane(win: &mut Windows, env: &mut Env<'_>, _: At, [this, index, ptr]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::SetClipPlane";
+    let _ = device7(win, API, this)?;
+    let bytes = read_in(win, env, API, ptr, 16)?;
+    let mut plane = [0u32; 4];
+    for (at, slot) in plane.iter_mut().enumerate() {
+        let byte = at.checked_mul(4).unwrap_or(0);
+        *slot = u32::from_le_bytes(bytes.get(byte..byte.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]));
+    }
+    let dev = device7_mut(win, API, this)?;
+    if let Some(entry) = dev.clip_planes.iter_mut().find(|(at, _)| *at == index) {
+        entry.1 = plane;
+    } else {
+        dev.clip_planes.push((index, plane));
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
+/// - 後: 記憶した index の面を書いて DD_OK。0 から 31 の未設定の面は 0 (実機: d3d7clip.golden の cpd*)。
+///   32 以上の未設定の面は実機では初期化されていないメモリなので、ここでは 0 に倒す
+/// - 変える: env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn get_clip_plane(win: &mut Windows, env: &mut Env<'_>, _: At, [this, index, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::GetClipPlane";
+    let dev = device7(win, API, this)?;
+    let plane = dev.clip_planes.iter().find(|(at, _)| *at == index).map(|(_, plane)| *plane).unwrap_or([0u32; 4]);
+    let mut bytes = Vec::with_capacity(16);
+    for value in plane {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    write_out(win, env, API, out, &bytes)?;
     Ok(Reply::Return(DD_OK))
 }

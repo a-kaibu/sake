@@ -114,6 +114,12 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - カリングは変換後の画面空間で効く (ndc-rev は消える)。z は clip 空間で 0<=z<=w に切る — 境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る (znear/zfar/zpersp/zline)
 - 透視の確認: w=2z・z/w=0.5 で遠面を避けないと三角形ごと消える (proj-w の測定参照)
 
+## Direct3D 7 のクリップ状態と面 (d3d7clip.golden で確定)
+
+- D3DCLIPSTATUS は 8 DWORD (flags/status + xyz の extents 6 つ) だが、RGB エミュレーションは EXTENTS2 だけを扱う。GetClipStatus は flags=2 と status と x/y の 4 つの extents だけを書き、z の 2 つは出力先に残る
+- 既定は status 0x01fff000・minx/miny=2048.0・maxx/maxy=0。SetClipStatus は flags のビット 1 で status・ビット 2 で x/y を選んで更新し、flags 0 は何もしない。flags に 0x3 の外のビットがあれば E_INVALIDARG。順序の逆転や NaN は検査しない
+- クリップ面の vtable は SetClipPlane が先・GetClipPlane が後。0 から 31 の未設定の面は 0。実機は index を検査しないが、32 以上の get は初期化されていないメモリを読むので oracle に入れない
+
 ## 次の手 (lines.txt 残り)
 
 Ellipse 654 ケースが最大。他に Polygon/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。

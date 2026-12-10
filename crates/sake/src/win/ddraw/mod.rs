@@ -96,6 +96,12 @@ pub(crate) struct Device7 {
     /// 状態ブロック (トークンは番号 + 1)。消されたものは `None` — apply すると
     /// 何もせず DD_OK、もう一度消すと 0x88760834 (d3d7sb.golden)。
     pub(crate) state_blocks: Vec<Option<StateBlock>>,
+    /// クリップの状態 — (status, x/y の extents のビット)。実機の既定は status 0x01fff000、
+    /// minx/miny が 2048.0・maxx/maxy が 0 (d3d7clip.golden の cs0)。z の extents は EXTENTS2 では書かない。
+    pub(crate) clip_status: (u32, [u32; 4]),
+    /// ユーザー定義のクリップ面 — index ごとの 4 つの float。
+    pub(crate) clip_planes: Vec<(u32, [u32; 4])>,
+
 }
 
 /// IDirect3DVertexBuffer7 の状態。頂点の並びはゲストのメモリにあり、Lock はその番地を返す。

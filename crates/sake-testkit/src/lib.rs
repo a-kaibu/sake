@@ -235,6 +235,15 @@ pub const D3D7PVS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7pvs.exe
 /// `d3d7pvs` の Windows での出力。
 pub const D3D7PVS_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7pvs.golden");
 
+/// `d3d7clip` の終了のコード。
+pub const D3D7CLIP_EXIT: u32 = 42;
+
+/// Direct3D 7 のクリップの状態と面のゲスト (`guest/d3d7clip.c`)。
+pub const D3D7CLIP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7clip.exe"));
+
+/// `d3d7clip` の Windows での出力。
+pub const D3D7CLIP_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7clip.golden");
+
 /// `d3d7sb` の終了のコード。
 pub const D3D7SB_EXIT: u32 = 42;
 

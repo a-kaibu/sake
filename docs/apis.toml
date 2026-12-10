@@ -2530,6 +2530,50 @@ verified = ["d3d7misc.golden: gd3d, gd3d-same"]
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::SetClipStatus"
+args = 2
+contract = "flags に 0x3 の外のビットがあれば状態を変えず E_INVALIDARG。ビット 1 で status・ビット 2 で x/y の extents を選んで記憶し DD_OK。flags 0 は何も変えず、順序の逆転や NaN もそのまま入る (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "読めない引数",
+]
+verified = ["d3d7clip.golden: csbad.set, cszero.set, cspart.set, csfl1bad.set, csfl4.set, csfl7.set, csinv.set, csnan.set"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::GetClipStatus"
+args = 2
+contract = "flags 2・記憶した status・x/y の extents の 6 つの DWORD を書いて DD_OK。EXTENTS3 は未実装なので z の 2 つの DWORD は書かない (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "書けない出力先",
+]
+verified = ["d3d7clip.golden: cs-get0, cs0, csbad.get, csfl3.get, csnan.get"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::SetClipPlane"
+args = 3
+contract = "index の面に 4 つの float のビットを記憶して DD_OK。実機は index を検査しない (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "読めない引数",
+]
+verified = ["d3d7clip.golden: cp-set0, cp-set99, cp-set1, cp-set31, cp-setmax"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DDevice7::GetClipPlane"
+args = 3
+contract = "記憶した index の面を書いて DD_OK。0 から 31 の未設定の面は 0 (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "書けない出力先",
+]
+verified = ["d3d7clip.golden: cpd0, cpd1, cpd31, cp0, cp1, cp31, cp0again"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::PreLoad"
 args = 2
 contract = "DD_OK を返すだけ (実機: d3d7misc.golden の preload — NULL でも頂点バッファでも DD_OK) @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
