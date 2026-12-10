@@ -220,10 +220,15 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   描画先いっぱい。幅・高さ 0 は入るがはみ出しは E_INVALIDARG。変換は種類 1 から 6 が読めて
   ビットそのまま往復 (正規化なし)、書き込みはどんな種類でも DD_OK。NULL の行列は実機で
   クラッシュする (検証なし)
-- **このマシンでは z の面は作れない** (ハードウェアの 3D が無い)。DDPF_ZBUFFER か
-  DDSCAPS_ZBUFFER の面は深さ・記憶域に関わらず E_INVALIDARG (d3d7rt.golden の zvar)。
-  kikizake の golden は別のマシンで測ったもの (HAL の caps が全然違う) — z バッファや
-  HAL 依存の測定は kikizake をオラクルに使えない
+- **z バッファ実装済み** (三者一致 d3d7zbuf)。かつて「z の面は作れない」と思っていたのは
+  誤り — 手で組んだ形式の推測では E_INVALIDARG だが、**EnumZBufferFormats の列挙した
+  形式をそのまま使えば作れる**。列挙は 1 つだけ: flags 0x400 (DDPF_ZBUFFER)・16 ビット。
+  貼り付けると rs7 (ZENABLE) の既定が 1 になり、rs14 (ZWRITEENABLE) 1・rs23 (ZFUNC) 4
+  (LESSEQUAL)。深度のクリア変換は浮動小数点を [0,1] に clamp して ×65536 切り捨て・
+  0xffff に被る (zmem05 は 0x8000・zmem10 は 0xffff)。深度の記憶は 16 ビットで
+  Rgb565 の並びの帯に乗る。Clear は z が無いと D3DERR_ZBUFFER_NOTPRESENT (0x88760816)。
+  kikizake の golden は別のマシンで測ったもの (HAL の caps が全然違う) — HAL 依存の測定は
+  kikizake をオラクルに使えない
 - kikizake runner/d3d7.c にも描画測定が大量にある (d3dtri・z 順・wireframe)
 - レンダーステート既定値 256 個は kikizake 由来でマシン非依存 (d3d.rs の STATE_DEFAULTS)
 - **MultiplyTransform 実装済み** (三者一致 d3d7xform)。積は 引数×現在 の順で、
