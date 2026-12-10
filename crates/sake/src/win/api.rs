@@ -194,6 +194,18 @@ pub(crate) fn read_bytes<const N: usize>(win: &Windows, env: &mut Env<'_>, at: A
     Ok(env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.map(|()| bytes).map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
 }
 
+/// バイト列の `index` 番目の little-endian の i32。範囲が無ければ 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `index * 4` からの 4 バイトの i32。4 バイト無ければ 0 @test(sake::gdirect gdirect::the_gdirect_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない @test(sake::gdirect gdirect::the_gdirect_scenario_matches_windows)
+pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
+    let at = index.saturating_mul(4);
+    bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes)
+}
+
 /// ゲストの RECT `addr` から 4 つの語 [左, 上, 右, 下] を読む。読めなければ、呼び出し元のスレッドの
 /// アクセス違反の例外 (`Err` の返事)。
 ///
@@ -208,8 +220,7 @@ pub(crate) fn read_rect_16(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) 
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };
-    let word = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
-    Ok(Ok([word(0), word(1), word(2), word(3)]))
+    Ok(Ok([le_i32_at(&bytes, 0), le_i32_at(&bytes, 1), le_i32_at(&bytes, 2), le_i32_at(&bytes, 3)]))
 }
 
 pub(crate) const TRUE: u32 = 1;

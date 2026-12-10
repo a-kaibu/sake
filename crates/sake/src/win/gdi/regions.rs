@@ -294,8 +294,7 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
             Ok(bytes) => bytes,
             Err(_) => return Err(unsupported(API, "読めない点")),
         };
-        let word = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
-        verts.push((i64::from(word(0)), i64::from(word(1))));
+        verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }
     let rows = polygon_rows(&verts, winding);
     let region = combine_scanline(&rows, &[], Mode::Or);
