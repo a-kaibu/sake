@@ -273,6 +273,15 @@ int WINAPI entry(void) {
     blend_case(dev, rt, "destalpha", 0x00646464, 0xffff0000, 1, D3DBLEND_DESTALPHA, D3DBLEND_INVDESTALPHA);
     /* ZERO/ZERO — 黒になるはず */
     blend_case(dev, rt, "zerozero", 0x00646464, 0xffff0000, 1, D3DBLEND_ZERO, D3DBLEND_ZERO);
+    /* SRCALPHASAT (11) — 565 では描画先のアルファが 255 なので min(srcA, 0) = 0 になるはず。
+       ソースのアルファ 0x80・dst は ONE で描画先がそのまま残れば掛けた側は 0 */
+    blend_case(dev, rt, "satsrc", 0x0064963c, 0x80c83219, 1, 11, D3DBLEND_ONE);
+    /* SAT を dst の因子にするとどうなるか */
+    blend_case(dev, rt, "satdst", 0x0064963c, 0x80c83219, 1, D3DBLEND_ONE, 11);
+    /* BOTHSRCALPHA (12) — src の因子がこれだと dst も連動するか */
+    blend_case(dev, rt, "bothsrc", 0x0064963c, 0x40c83219, 1, 12, D3DBLEND_ZERO);
+    /* BOTHINVSRCALPHA (13) */
+    blend_case(dev, rt, "bothinvsrc", 0x0064963c, 0x40c83219, 1, 13, D3DBLEND_ZERO);
     /* 不正なブレンドの値 */
     hr = dev->vtbl->set_render_state(dev, D3DRS_SRCBLEND, 99);
     line("srcblend99", (DWORD)hr);

@@ -139,7 +139,11 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   ALPHATESTENABLE — 最初のプローブはこれを間違えた)。規則: 描画先を読んで形式の桁を左に詰めて
   広げ、(s×fs + d×fd)>>8 — zero-alpha でも描画先は 1 暗くなる。加算は 255 に飽和。書き戻しは
   切り捨て。不正な因子 (99) は ONE と同じ。DESTALPHA は 565 にアルファが無いので 255。
-  色の因子 (SRCCOLOR・INVSRCCOLOR・DESTCOLOR・INVDESTCOLOR) も同じ算術で説明できる (実装済み)。SAT 系 (11-14) は未測定。
+  色の因子 (SRCCOLOR・INVSRCCOLOR・DESTCOLOR・INVDESTCOLOR) も同じ算術で説明できる (実装済み)。
+  SAT (11) は min(ソースα, 255-描画先α) — 565 では描画先αが 255 なので常に 0。
+  BOTHSRCALPHA (12)・BOTHINVSRCALPHA (13) を src に据えると dst の因子は据えた値に関わらず連動する。
+  **因子の ONE は 256 として掛かり正確に素通しする** — アルファの計算から来る 255 は最下位ビットを
+  落とすが、ONE では落ちない (satdst で決定的に区別できた)。14 は未測定
 
 ## テクスチャのステージのステート (d3d7tss)
 

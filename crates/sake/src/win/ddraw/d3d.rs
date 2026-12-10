@@ -950,10 +950,19 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
     let dev = device7(win, api, this)?;
     let cull = dev.states.get(22).copied().unwrap_or(3);
     let surface_id = dev.surface;
+    // BOTHSRCALPHA (12)・BOTHINVSRCALPHA (13) を src に据えると dst の因子は据えた値に関わらず
+    // 連動する (実機: d3d7blend.golden の bothsrc — dst に ZERO を据えても INVSRCALPHA で混ざる)
+    let srcblend = dev.states.get(19).copied().unwrap_or(2);
+    let dstblend = dev.states.get(20).copied().unwrap_or(1);
+    let (srcblend, dstblend) = match srcblend {
+        12 => (5, 6),
+        13 => (6, 5),
+        other => (other, dstblend),
+    };
     let blend = raster::Blend {
         enable: dev.states.get(27).copied().unwrap_or(0) != 0,
-        src: dev.states.get(19).copied().unwrap_or(2),
-        dst: dev.states.get(20).copied().unwrap_or(1),
+        src: srcblend,
+        dst: dstblend,
         atest: (
             dev.states.get(15).copied().unwrap_or(0) != 0,
             dev.states.get(25).copied().unwrap_or(8),

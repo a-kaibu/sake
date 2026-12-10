@@ -2436,7 +2436,7 @@ unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default"]
+verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default"]
 
 [[api]]
 module = "ddraw"

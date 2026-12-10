@@ -490,7 +490,7 @@ fn alpha_passes(func: u32, alpha: u32, reference: u32) -> bool {
 /// INVSRCCOLOR (4) はソースのチャンネル、SRCALPHA (5) と INVSRCALPHA (6) はソースのアルファ、
 /// DESTALPHA (7) と INVDESTALPHA (8) は描画先のアルファ (565 には無いので 255)、DESTCOLOR (9) と
 /// INVDESTCOLOR (10) は描画先のチャンネル。それ以外 — 実機は不正な値を ONE と同じに振る舞わせる
-/// (d3d7blend.golden の blend99draw)。SAT 系 (11 から 14) は未測定。
+/// (d3d7blend.golden の blend99draw)。14 は未測定。
 ///
 /// # 契約
 /// - 前: なし
@@ -500,6 +500,9 @@ fn alpha_passes(func: u32, alpha: u32, reference: u32) -> bool {
 fn factor(kind: u32, src_alpha: u32, dst_alpha: u32, src_channel: u32, dst_channel: u32) -> u32 {
     match kind {
         1 => 0,
+        // ONE は 256 として掛かる — 正確な素通し (実機: d3d7blend.golden の satdst。
+        // 255 だと最下位ビットが落ちるが、アルファの計算から来る 255 は落ちる)
+        2 => 256,
         3 => src_channel,
         4 => 255u32.saturating_sub(src_channel),
         5 => src_alpha,
@@ -508,6 +511,9 @@ fn factor(kind: u32, src_alpha: u32, dst_alpha: u32, src_channel: u32, dst_chann
         8 => 255u32.saturating_sub(dst_alpha),
         9 => dst_channel,
         10 => 255u32.saturating_sub(dst_channel),
+        // SRCALPHASAT — min(ソースのアルファ, 255 - 描画先のアルファ)。565 の描画先では
+        // アルファが 255 なので常に 0 (実機: d3d7blend.golden の satsrc・satdst)
+        11 => src_alpha.min(255u32.saturating_sub(dst_alpha)),
         _ => 255,
     }
 }
