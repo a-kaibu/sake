@@ -2225,7 +2225,7 @@ verified = ["d3d7draw.golden: beginscene, beginscene-twice"]
 module = "ddraw"
 name = "IDirect3DDevice7::Clear"
 args = 7
-contract = "TARGET なら矩形の数だけ色で塗る — 数 0 は描画先の全体で、矩形は面で切り詰める。色の 8 ビットの桁は 565 では幅へ四捨五入。フラグ 0 は E_INVALIDARG、ZBUFFER (z の面は付かない) は D3DERR_ZBUFFER_NOTPRESENT。"
+contract = "TARGET なら矩形の数だけ色で塗る — 数 0 は描画先の全体で、矩形は面で切り詰める。色の 8 ビットの桁は 565 では上のビットを取る切り捨て。フラグ 0 は E_INVALIDARG、ZBUFFER (z の面は付かない) は D3DERR_ZBUFFER_NOTPRESENT。"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ",

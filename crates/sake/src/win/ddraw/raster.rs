@@ -273,6 +273,77 @@ fn modulated(format: Format, diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -
     }
 }
 
+/// アルファブレンドの設定 — レンダーステート 27 (有効か)・19 (ソースの因子)・20 (描画先の因子)。
+#[derive(Clone, Copy)]
+pub(super) struct Blend {
+    pub enable: bool,
+    pub src: u32,
+    pub dst: u32,
+}
+
+/// ブレンドの因子の重み (0 から 255)。ZERO (1) は 0、ONE (2) は 255、SRCALPHA (5) と
+/// INVSRCALPHA (6) はソースのアルファ、DESTALPHA (7) と INVDESTALPHA (8) は描画先のアルファ
+/// (565 には無いので 255)。それ以外 — 実機は不正な値を ONE と同じに振る舞わせる
+/// (d3d7blend.golden の blend99draw)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 0 から 255 の重み
+/// - 変える: なし
+fn factor(kind: u32, src_alpha: u32, dst_alpha: u32) -> u32 {
+    match kind {
+        1 => 0,
+        5 => src_alpha,
+        6 => 255u32.saturating_sub(src_alpha),
+        7 => dst_alpha,
+        8 => 255u32.saturating_sub(dst_alpha),
+        _ => 255,
+    }
+}
+
+/// ブレンドが色の因子 (SRCCOLOR 系) を必要とするか。実機の算術は未解明なので扱わない。
+pub(super) fn uses_color_factor(kind: u32) -> bool {
+    matches!(kind, 3 | 4 | 9 | 10 | 11 | 12 | 13 | 14)
+}
+
+/// チャンネルをひとつ混ぜる: (src×fs + dst×fd) >> 8 で、255 に飽和する
+/// (実機: d3d7blend.golden — zero-alpha でも描画先は 1 暗くなる。加算は切り詰めず飽和)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 0 から 255 の値
+/// - 変える: なし
+fn blend_channel(src: u32, fs: u32, dst: u32, fd: u32) -> u32 {
+    let mixed = src.checked_mul(fs).unwrap_or(0).checked_add(dst.checked_mul(fd).unwrap_or(0)).unwrap_or(0) >> 8;
+    mixed.min(255)
+}
+
+/// ブレンドの有効な画素の書き戻し: 描画先を読み、形式の桁を左に詰めて広げ、チャンネルごとに
+/// 混ぜて、上のビットを取る切り捨てで書き戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (読めなければ `None`)
+/// - 後: 書き戻す生の値
+/// - 変える: なし
+fn blend_pixel(bytes: &[u8], plane: Plane, format: Format, blend: Blend, at: (u32, u32), channels: (u32, u32, u32, u32)) -> Option<u32> {
+    let (x, y) = at;
+    let (r, g, b, a) = channels;
+    let raw = plane.get(bytes, x, y)?;
+    let (dr, dg, db) = expand(format, raw)?;
+    // 565・Rgb32 にはアルファが無い — 描画先のアルファは 255 とする (d3d7blend.golden の destalpha)
+    let da = 255;
+    let (fs, fd) = (factor(blend.src, a, da), factor(blend.dst, a, da));
+    let (or, og, ob) = (blend_channel(r, fs, dr, fd), blend_channel(g, fs, dg, fd), blend_channel(b, fs, db, fd));
+    match format {
+        Format::Rgb565 => Some(((or >> 3) << 11) | ((og >> 2) << 5) | (ob >> 3)),
+        Format::Rgb32 => Some((or << 16) | (og << 8) | ob),
+        Format::Indexed8 => None,
+    }
+}
+
 /// 三角形ひとつを帯へラスタライズする。画素の中心は整数の座標で、中心が三角形の中か
 /// 境界の上なら灯る (実機: d3d7tri.golden — 整数の直角三角形は斜辺の画素も全て灯る)。
 ///
@@ -281,7 +352,7 @@ fn modulated(format: Format, diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -
 /// - 拒む: 失敗しない — 面の外はクリップし、溢れる計算は画素を省く
 /// - 後: 灯る画素を書いた
 /// - 変える: bytes
-pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Vertex; 3], area: i128, texture: Option<&Texture<'_>>) {
+pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Vertex; 3], area: i128, texture: Option<&Texture<'_>>, blend: Blend) {
     let unit = 1i128.checked_shl(SHIFT).unwrap_or(0);
     let width = i128::from(plane.width());
     let height = i128::from(plane.height());
@@ -312,33 +383,81 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
             if !inside {
                 continue;
             }
-            let raw = match texture {
-                Some(tex) => {
-                    let weights = match weights_of(edges, area) {
-                        Some(weights) => weights,
+            let raw = if blend.enable {
+                // ブレンドが効くときは 8 ビットのチャンネルを計算し、描画先と混ぜて書き戻す
+                let flatc = v0.color == v1.color && v1.color == v2.color;
+                let weights = if !flatc || texture.is_some() {
+                    match weights_of(edges, area) {
+                        Some(weights) => Some(weights),
+                        None => continue,
+                    }
+                } else {
+                    None
+                };
+                let parts = match weights {
+                    Some(w) => [(w[0], v[0].color), (w[1], v[1].color), (w[2], v[2].color)],
+                    None => [(0, 0); 3],
+                };
+                let (mut r, mut g, mut b, a) = if flatc {
+                    let c = v0.color;
+                    ((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff, (c >> 24) & 0xff)
+                } else {
+                    match (mix8(&parts, 16), mix8(&parts, 8), mix8(&parts, 0), mix8(&parts, 24)) {
+                        (Some(r), Some(g), Some(b), Some(a)) => (r, g, b, a),
+                        _ => continue,
+                    }
+                };
+                if let Some(tex) = texture {
+                    let w = match weights {
+                        Some(w) => w,
                         None => continue,
                     };
-                    let parts = [(weights[0], v[0].color), (weights[1], v[1].color), (weights[2], v[2].color)];
-                    let (r, g, b) = match (mix8(&parts, 16), mix8(&parts, 8), mix8(&parts, 0)) {
-                        (Some(r), Some(g), Some(b)) => (r, g, b),
-                        _ => continue,
-                    };
-                    let texel = match sample(tex, v, weights) {
+                    let texel = match sample(tex, v, w) {
                         Some(texel) => texel,
                         None => continue,
                     };
-                    match modulated(format, (r, g, b), texel) {
-                        Some(raw) => raw,
-                        None => continue,
-                    }
+                    // 変調はチャンネルごと (a×b)>>8 — modulated と同じ規則
+                    r = r.checked_mul(texel.0).unwrap_or(0) >> 8;
+                    g = g.checked_mul(texel.1).unwrap_or(0) >> 8;
+                    b = b.checked_mul(texel.2).unwrap_or(0) >> 8;
                 }
-                None => match flat {
+                let (x32, y32) = match (u32::try_from(at_x).ok(), u32::try_from(cy).ok()) {
+                    (Some(x32), Some(y32)) => (x32, y32),
+                    _ => continue,
+                };
+                match blend_pixel(bytes, plane, format, blend, (x32, y32), (r, g, b, a)) {
                     Some(raw) => raw,
-                    None => match shade(format, v, edges, area) {
+                    None => continue,
+                }
+            } else {
+                match texture {
+                    Some(tex) => {
+                        let weights = match weights_of(edges, area) {
+                            Some(weights) => weights,
+                            None => continue,
+                        };
+                        let parts = [(weights[0], v[0].color), (weights[1], v[1].color), (weights[2], v[2].color)];
+                        let (r, g, b) = match (mix8(&parts, 16), mix8(&parts, 8), mix8(&parts, 0)) {
+                            (Some(r), Some(g), Some(b)) => (r, g, b),
+                            _ => continue,
+                        };
+                        let texel = match sample(tex, v, weights) {
+                            Some(texel) => texel,
+                            None => continue,
+                        };
+                        match modulated(format, (r, g, b), texel) {
+                            Some(raw) => raw,
+                            None => continue,
+                        }
+                    }
+                    None => match flat {
                         Some(raw) => raw,
-                        None => continue,
+                        None => match shade(format, v, edges, area) {
+                            Some(raw) => raw,
+                            None => continue,
+                        },
                     },
-                },
+                }
             };
             if let (Ok(x), Ok(y)) = (u32::try_from(at_x), u32::try_from(cy)) {
                 plane.put(bytes, x, y, raw);
@@ -371,8 +490,9 @@ fn flat_raw(format: Format, color: u32) -> Option<u32> {
 
 /// Clear の色 (0xAARRGGBB) を面の形式の生の値に直す。アルファは落ちる。
 ///
-/// 実機 (d3d7draw.golden): 565 では 8 ビットの色を幅へ四捨五入する — 赤 8/255 は 1/31、
-/// 緑 4/255 は 1/63、青 16/255 は 2/31、赤 1/255 は 0。32 ビットでは桁はそのまま (kikizake color-7-rgb-32)。
+/// 実機 (d3d7blend.golden の r63dump で決定的): 565 では桁の上のビットを取る切り捨て — クリアした
+/// (240,18,90) は 30/4/11 で入る (四捨五入なら赤は 29、桁の丸めなら緑は 5)。d3d7draw の測定値
+/// (赤 8→1、緑 4→1、青 16→2) は切り捨てでも同じ。32 ビットでは桁はそのまま (kikizake color-7-rgb-32)。
 ///
 /// # 契約
 /// - 前: なし
@@ -382,13 +502,11 @@ fn flat_raw(format: Format, color: u32) -> Option<u32> {
 pub(super) fn clear_raw(format: Format, color: u32) -> Option<u32> {
     match format {
         Format::Rgb565 => {
-            let round = |channel: u32, bits: u32| {
-                let scale = 1u32.checked_shl(bits)?.checked_sub(1)?;
-                channel.checked_mul(scale)?.checked_add(127)?.checked_div(255)
-            };
-            let r = round((color >> 16) & 0xff, 5)?;
-            let g = round((color >> 8) & 0xff, 6)?;
-            let b = round(color & 0xff, 5)?;
+            // 桁の上のビットを取る切り捨て (実機: d3d7blend.golden — クリアした (240,18,90) は
+            // 30/4/11 で入る。四捨五入なら赤は 29、桁の丸めなら緑は 5 になる)
+            let r = ((color >> 16) & 0xff) >> 3;
+            let g = ((color >> 8) & 0xff) >> 2;
+            let b = (color & 0xff) >> 3;
             r.checked_shl(11)?.checked_add(g.checked_shl(5)?)?.checked_add(b)
         }
         Format::Rgb32 => Some(color & 0x00ff_ffff),

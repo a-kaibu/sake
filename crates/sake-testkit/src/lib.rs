@@ -157,6 +157,15 @@ pub const D3D7IDX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7idx.exe
 /// `d3d7idx` の Windows での出力。
 pub const D3D7IDX_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7idx.golden");
 
+/// `d3d7blend` の終了のコード。
+pub const D3D7BLEND_EXIT: u32 = 42;
+
+/// Direct3D 7 のアルファブレンドのゲスト (`guest/d3d7blend.c`)。
+pub const D3D7BLEND: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7blend.exe"));
+
+/// `d3d7blend` の Windows での出力。
+pub const D3D7BLEND_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7blend.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 

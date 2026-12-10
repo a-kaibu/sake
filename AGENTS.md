@@ -113,8 +113,8 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
 - **装置作成の要点**: RGB Emulation のみ成功、HAL・T&L は測定マシンで DDERR_NO3D。
   面には DDSCAPS_3DDEVICE が要る (無ければ DDERR_INVALIDSURFACETYPE)。装置を解放しても
   IDirect3D7 の参照は減らない (実機のリーク的挙動)
-- **Clear の色変換**: 565 では 8 ビットの桁を幅へ四捨五入 ((c×scale+127)÷255)、
-  32 ビットでは桁はそのままアルファを落とす。矩形の数 0 は全面
+- **Clear の色変換**: 565 では桁の上のビットを取る**切り捨て** (四捨五入ではない —
+  d3d7blend で決定的に判明。赤 240 は 29 ではなく 30)。32 ビットは桁そのまま
 - **DrawPrimitive 実装済み** (三角形リストとストリップ、TLVERTEX — 三者一致 d3d7tri)。
   走査変換は raster.rs、測定データテーブルは tables.rs (file-size の lint で d3d.rs から分離)
 - **塗り規則**: 頂点は画素中心の座標 (整数の座標が中心)。中心が中か境界上なら灯る —
@@ -145,6 +145,12 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   テクスチャの形式は 10 個 (32・16 ビットの RGB・パレット 4/8・輝度 8・A8L8)。GetCaps は
   列挙の caps と同じバイト。SetRenderTarget はフラグを見ず、NULL は 0x88760082、
   3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE
+- **アルファブレンド実装済み** (三者一致 d3d7blend)。ALPHABLENDENABLE はステート **27** (15 は
+  ALPHATESTENABLE — 最初のプローブはこれを間違えた)。規則: 描画先を読んで形式の桁を左に詰めて
+  広げ、(s×fs + d×fd)>>8 — zero-alpha でも描画先は 1 暗くなる。加算は 255 に飽和。書き戻しは
+  切り捨て。不正な因子 (99) は ONE と同じ。DESTALPHA は 565 にアルファが無いので 255。
+  **SRCCOLOR 系の色因子は未解明** (測定で緑が 1 ずれる — 後続課題) で unsupported。
+  グーローのアルファ内挿・テクスチャ+ブレンドの組み合わせは未測定
 - **DrawIndexedPrimitive 実装済み** (三者一致 d3d7idx)。索引は頂点の並べ替えと同じ意味。
   索引の数が 3 の倍数でなければ描ける分だけ。未知の種類は DD_OK。**範囲外の索引と NULL の
   索引は実機でクラッシュする** (検証なし) — オラクルのプローブからは外してある

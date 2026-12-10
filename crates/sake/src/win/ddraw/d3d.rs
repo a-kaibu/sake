@@ -709,6 +709,15 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
     let dev = device7(win, api, this)?;
     let cull = dev.states.get(22).copied().unwrap_or(3);
     let surface_id = dev.surface;
+    let blend = raster::Blend {
+        enable: dev.states.get(27).copied().unwrap_or(0) != 0,
+        src: dev.states.get(19).copied().unwrap_or(2),
+        dst: dev.states.get(20).copied().unwrap_or(1),
+    };
+    if blend.enable && (raster::uses_color_factor(blend.src) || raster::uses_color_factor(blend.dst)) {
+        // 色の因子 (SRCCOLOR 系) の算術は実機の測定が追いついていない (d3d7blend — 緑が 1 ずれる)
+        return Err(unsupported(api, "色を因子にするブレンド"));
+    }
     let mut segments: Vec<[Vertex; 2]> = Vec::new();
     if primtype == D3DPT_LINELIST {
         for pair in verts.as_chunks::<2>().0 {
@@ -780,7 +789,7 @@ fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, pr
         };
         if draw {
             let view = tex_band.as_ref().map(|(texband, texplane, texformat)| raster::Texture { bytes: texband.bytes.as_slice(), plane: *texplane, format: *texformat });
-            rasterize(&mut band.bytes, band.plane, format, triple, area, view.as_ref());
+            rasterize(&mut band.bytes, band.plane, format, triple, area, view.as_ref(), blend);
         }
     }
     write_band(win, env, &band)?;
