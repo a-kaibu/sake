@@ -96,7 +96,7 @@ fn license_text(repo: &Repo, report: &mut Report) {
         report.add(LICENSE, 1, "LICENSE が無い: Required Notice の行と PolyForm Noncommercial License 1.0.0 の本文を置く");
         return;
     }
-    let text = repo.text(LICENSE);
+    let text = repo.text(LICENSE).replace("\r\n", "\n");
     let Some(body) = text.strip_prefix(NOTICE).and_then(|rest| rest.strip_prefix("\n\n")) else {
         report.add(LICENSE, 1, format!("一行目が `{NOTICE}` で、その次が空行でない"));
         return;
