@@ -381,6 +381,21 @@ static void sjis_small_cases(HDC dc) {
     extent_ex(dc, "j16x.cp99", mix, 4, 99);
 }
 
+
+/* font linking 側になる不正な cp932 の単位の幅を、高さと太さごとに測る。 */
+static void linked_height_case(HDC dc, const char *tag, int height, int weight) {
+    static const char lead[] = {0x82};
+    HGDIOBJ f = CreateFontA(height, 0, 0, 0, weight, 0, 0, 0, 128, 0, 0, 0, 0, "Kikizake 7e471000");
+    put(tag); put(".font="); put_hex((DWORD)(f != NULL)); put("\r\n");
+    if (f == NULL) {
+        return;
+    }
+    SelectObject(dc, f);
+    extent(dc, tag, lead, 1);
+    SelectObject(dc, GetStockObject(13));
+    DeleteObject(f);
+}
+
 static void measure(HDC dc, const char *face, int height, int weight, DWORD italic, const char *tag) {
     HGDIOBJ f = CreateFontA(height, 0, 0, 0, weight, italic, 0, 0, 0, 0, 0, 0, 0, face);
     put(tag); put(".font="); put_hex((DWORD)(f != NULL)); put("\r\n");
@@ -489,6 +504,22 @@ int WINAPI entry(void) {
             DeleteObject(jf);
         }
     }
+    /* 不正な cp932 の単位の幅はフォント自身ではなく font linking 側の hinted な幅になる */
+    linked_height_case(dc, "lh8b", 8, 700);
+    linked_height_case(dc, "lh12b", 12, 700);
+    linked_height_case(dc, "lh16n", 16, 400);
+    linked_height_case(dc, "lh16b", 16, 700);
+    linked_height_case(dc, "lh20b", 20, 700);
+    linked_height_case(dc, "lh24b", 24, 700);
+    linked_height_case(dc, "lh32n", 32, 400);
+    linked_height_case(dc, "lh48b", 48, 700);
+    linked_height_case(dc, "ln16n", -16, 400);
+    linked_height_case(dc, "ln16b", -16, 700);
+    linked_height_case(dc, "ln32n", -32, 400);
+    linked_height_case(dc, "ln32b", -32, 700);
+    linked_height_case(dc, "lz16n", 0, 400);
+    linked_height_case(dc, "lz16b", 0, 700);
+
     /* 負の高さ -12 (mfont-1 は別フォントだが同じ骨格) */
     measure(dc, "Kikizake 7e471000", -12, 700, 0, "an12");
     /* 高さ 0 (既定) */
