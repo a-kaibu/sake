@@ -125,7 +125,7 @@ pub(crate) fn synth_chains(repo: &Repo, report: &mut Report) {
         (GATE_RS, "fn handle_lifecycles_keep_the_runtime_whole(calls in lifecycles())", "作る・使う・閉じるの列の性質試験が無い"),
         (GATE_RS, "fn a_built_program_passes_a_handle_from_one_call_to_the_next()", "作ったハンドルが次の呼び出しへ渡ることを確かめていない"),
     ] {
-        if !repo.text(path).contains(needle) {
+        if !repo.text(path).replace("\r\n", "\n").contains(needle) {
             report.add(path, 1, format!("{why} (ハンドルを作って使う列を試さない)"));
         }
     }
