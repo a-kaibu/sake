@@ -1462,19 +1462,30 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
     }
     let color = pen_color(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
+    let bottom_last = b.saturating_sub(1);
+    let top_corner = t.saturating_add(ry);
+    let bottom_corner = b.saturating_sub(ry);
+    let bottom_center_y = bottom_corner.saturating_sub(1);
+    let shallow_top = t.saturating_add(1);
+    let shallow_bottom = b.saturating_sub(2);
+    let right_edge = r.saturating_sub(1);
+    let left_center = l.saturating_add(rx);
+    let right_center = r.saturating_sub(rx).saturating_sub(1);
     let mut rows: std::collections::BTreeMap<i64, Vec<i64>> = std::collections::BTreeMap::new();
     for y in t..b {
         let mut xs = Vec::new();
-        if y == t || y == b - 1 {
-            let extra = i64::from(y == b - 1 && corner_w == 6 && corner_h == 4);
-            for x in (l + rx - 1 - extra)..=(r - rx + extra) {
+        if y == t || y == bottom_last {
+            let extra = i64::from(y == bottom_last && corner_w == 6 && corner_h == 4);
+            let start = l.saturating_add(rx).saturating_sub(1).saturating_sub(extra);
+            let end = r.saturating_sub(rx).saturating_add(extra);
+            for x in start..=end {
                 xs.push(x);
             }
-        } else if y < t + ry || y >= b - ry {
-            let cy = if y < t + ry { t + ry } else { b - ry - 1 };
+        } else if y < top_corner || y >= bottom_corner {
+            let cy = if y < top_corner { top_corner } else { bottom_center_y };
             let mut left_xs = Vec::new();
             let mut right_xs = Vec::new();
-            for cx in [l + rx, r - rx - 1] {
+            for cx in [left_center, right_center] {
                 for (x, py) in ellipse_outline(cx, cy, rx, ry) {
                     if py == y {
                         if x < cx { left_xs.push(x); } else if x > cx { right_xs.push(x); }
@@ -1483,14 +1494,14 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
             }
             if let Some(x) = left_xs.iter().min() {
                 xs.push(*x);
-                if rx >= 4 && (y == t + 1 || y == b - 2) { xs.push(x + 1); }
+                if rx >= 4 && (y == shallow_top || y == shallow_bottom) { xs.push(x.saturating_add(1)); }
             }
             if let Some(x) = right_xs.iter().max() {
-                if rx >= 4 && (y == t + 1 || y == b - 2) { xs.push(x - 1); }
+                if rx >= 4 && (y == shallow_top || y == shallow_bottom) { xs.push(x.saturating_sub(1)); }
                 xs.push(*x);
             }
         } else {
-            xs.extend([l, r - 1]);
+            xs.extend([l, right_edge]);
         }
         if !xs.is_empty() {
             rows.insert(y, xs);
