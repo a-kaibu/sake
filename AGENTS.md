@@ -115,7 +115,10 @@ guest/gdiellrgn.c (プローブ) と target/gdiellrgn-real.txt (実機測定) �
   IDirect3D7 の参照は減らない (実機のリーク的挙動)
 - **Clear の色変換**: 565 では 8 ビットの桁を幅へ四捨五入 ((c×scale+127)÷255)、
   32 ビットでは桁はそのままアルファを落とす。矩形の数 0 は全面
-- **次の大物**: DrawPrimitive — kikizake runner/d3d7.c に実機検証済みの描画測定が大量にある
-  (d3dtri・d3dline・z 順・wireframe)。TLVERTEX のラスタライズ規則は楕円と同型の深井戸の恐れ。
-  測定資産は kikizake golden/d3d7dev-32/stdout.txt
+- **次の大物**: DrawPrimitive — 測定プローブと実機オラクルはコミット済み (`15ab74d`、
+  guest/d3d7tri.c + golden)。確立済み: 頂点は画素中心の座標、中心が三角形の中か境界上なら
+  灯る (整数の直角三角形は斜辺も全て灯る)、時計回りは既定カリングで描かない、シーン外でも
+  DD_OK で描く、FVF 0 は E_FAIL。**残りの逆解析**: 境界の tie-break (共有辺の二重描き防止)、
+  グーロー内挿の正確な規則 (golden の gouraud 行 — 画素値から逆算)、ストリップの巻き。
+  kikizake runner/d3d7.c にも描画測定が大量にある (d3dtri・z 順・wireframe)
 - レンダーステート既定値 256 個は kikizake 由来でマシン非依存 (d3d.rs の STATE_DEFAULTS)
