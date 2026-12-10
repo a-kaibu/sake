@@ -226,6 +226,15 @@ pub const D3D7PV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7pv.exe")
 /// `d3d7pv` の Windows での出力。
 pub const D3D7PV_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7pv.golden");
 
+/// `d3d7pvs` の終了のコード。
+pub const D3D7PVS_EXIT: u32 = 42;
+
+/// Direct3D 7 の ProcessVerticesStrided のゲスト (`guest/d3d7pvs.c`)。
+pub const D3D7PVS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7pvs.exe"));
+
+/// `d3d7pvs` の Windows での出力。
+pub const D3D7PVS_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7pvs.golden");
+
 /// `d3d7misc` の終了のコード。
 pub const D3D7MISC_EXIT: u32 = 42;
 

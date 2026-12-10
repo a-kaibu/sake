@@ -137,14 +137,14 @@ struct ProcessedVertex {
 /// - 失敗: 変えうる env — 読み書きの途中で止まる
 pub(in crate::win::ddraw) fn process_vertices(win: &mut Windows, env: &mut Env<'_>, _: At, [this, op, dst_idx, count, src, src_idx, device, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVertices";
-    const D3DVOP_LIGHT: u32 = 1u32 << 10;
     let dst = vertex_buffer(win, API, this)?;
     let source = vertex_buffer(win, API, src)?;
     let _ = device7(win, API, device)?;
     if count == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    let (dst_fvf, dst_memory, dst_stride, dst_numverts) = (dst.fvf, dst.memory, fvf_stride(dst.fvf), dst.numverts);
+    let dst_stride = fvf_stride(dst.fvf);
+    let dst_fields = (dst.fvf, dst.memory, dst.numverts);
     let (src_fvf, src_memory, src_numverts, src_stride) = (source.fvf, source.memory, source.numverts, fvf_stride(source.fvf));
     if src_fvf & 0x0e != 0x02 {
         return Err(unsupported(API, "XYZ でない源の頂点バッファ"));
@@ -159,8 +159,46 @@ pub(in crate::win::ddraw) fn process_vertices(win: &mut Windows, env: &mut Env<'
     let src_first = src_memory.checked_add(src_idx.checked_mul(src_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
     let bytes_len = available.checked_mul(src_stride).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(win, env, API, src_first, bytes_len)?;
-    let transformed = xyz_transform(win, API, device, &bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
-    let dev = device7(win, API, device)?;
+    process_vertices_core(win, env, API, &ProcessVerticesArgs { dst: dst_fields, op, dst_idx, device, flags, bytes: &bytes, src_fvf })
+}
+
+/// process_vertices_core の引数の束ね。
+struct ProcessVerticesArgs<'a> {
+    /// 行き先の (fvf, メモリの番地, 頂点の数)。
+    dst: (u32, u32, u32),
+    /// 変換の演算のビット。
+    op: u32,
+    /// 行き先の最初の頂点の番号。
+    dst_idx: u32,
+    /// IDirect3DDevice7 のオブジェクト。
+    device: u32,
+    /// DONOTCOPYDATA などのフラグ。
+    flags: u32,
+    /// 源の頂点の平らなバイト列。
+    bytes: &'a [u8],
+    /// 源の FVF。
+    src_fvf: u32,
+}
+
+/// ProcessVertices の変換と書き戻し — 平らな源のバイト列から行き先へ。Strided と共有。
+///
+/// # 契約
+/// - 前: bytes は src_fvf の並びの頂点の列
+/// - 拒む: 対応しない位置の形・書けない行き先なら `End`
+/// - 後: 読めた範囲の頂点を変換して書き DD_OK
+/// - 変える: env
+/// - 失敗: 変えうる env — 読み書きの途中で止まる
+fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args: &ProcessVerticesArgs<'_>) -> Result<Reply, End> {
+    const D3DVOP_LIGHT: u32 = 1u32 << 10;
+    let ProcessVerticesArgs { dst, op, dst_idx, device, flags, bytes, src_fvf } = *args;
+    let (dst_fvf, dst_memory, dst_numverts) = dst;
+    let dst_stride = fvf_stride(dst_fvf);
+    let src_stride = fvf_stride(src_fvf);
+    if dst_stride == 0 || src_stride == 0 {
+        return Err(unsupported(api, "位置の形のない頂点バッファ"));
+    }
+    let transformed = xyz_transform(win, api, device, bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
+    let dev = device7(win, api, device)?;
     let viewport = dev.viewport;
     let vpx = u16::try_from(viewport.first().copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
     let vpy = u16::try_from(viewport.get(1).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
@@ -202,7 +240,7 @@ pub(in crate::win::ddraw) fn process_vertices(win: &mut Windows, env: &mut Env<'
         let mut words = vec![0u32; dst_stride_words];
         if flags & 1 != 0 {
             // D3DPV_DONOTCOPYDATA: 変換で決まる位置だけを書き、色や uv は行き先にあった値を残す。
-            let old = read_in(win, env, API, address, dst_stride)?;
+            let old = read_in(win, env, api, address, dst_stride)?;
             for (slot, word) in words.iter_mut().zip(old.as_chunks::<4>().0.iter()) {
                 *slot = u32::from_le_bytes(*word);
             }
@@ -211,7 +249,7 @@ pub(in crate::win::ddraw) fn process_vertices(win: &mut Windows, env: &mut Env<'
         let length = match dst_fvf & 0x0e {
             0x04 => 4,
             0x02 => 3,
-            _ => return Err(unsupported(API, "XYZ か XYZRHW でない行き先の頂点バッファ")),
+            _ => return Err(unsupported(api, "XYZ か XYZRHW でない行き先の頂点バッファ")),
         };
         for (word, value) in words.iter_mut().zip(position.iter().take(length)) {
             *word = *value;
@@ -243,9 +281,100 @@ pub(in crate::win::ddraw) fn process_vertices(win: &mut Windows, env: &mut Env<'
         for word in words {
             bytes.extend_from_slice(&word.to_le_bytes());
         }
-        write_out(win, env, API, address, &bytes)?;
+        write_out(win, env, api, address, &bytes)?;
     }
     Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DVertexBuffer7::ProcessVerticesStrided。ユーザーのメモリの頂点を変換して書く。
+///
+/// 源は D3DDRAWPRIMITIVESTRIDEDDATA — position・normal・diffuse・specular・texture[8] の
+/// {指し先, ストライド} の対の並び (96 バイト)。第5引数の FVF がどの配列を読むかを決める。
+/// 実機 (RGB エミュレーション): 位置は FVF に無関係に必ず読む、色の無い源の行き先の色は
+/// 0xffffffff、構造や位置の指し先の NULL はクラッシュする (guest/d3d7pvs.golden)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 頂点バッファでない、装置でない、読めない構造や頂点、書けない行き先なら `End`
+/// - 後: 頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読み書きの途中で止まる
+pub(in crate::win::ddraw) fn process_vertices_strided(win: &mut Windows, env: &mut Env<'_>, _: At, [this, op, dst_idx, count, data, fvf, device, flags]: [u32; 8]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DVertexBuffer7::ProcessVerticesStrided";
+    let dst = vertex_buffer(win, API, this)?;
+    let dst_fields = (dst.fvf, dst.memory, dst.numverts);
+    let _ = device7(win, API, device)?;
+    if count == 0 {
+        return Ok(Reply::Return(DD_OK));
+    }
+    // 構造を読む — 12 対の {指し先, ストライド}
+    let desc = read_in(win, env, API, data, 96)?;
+    let pair = |index: usize| {
+        let at = index.saturating_mul(8);
+        let ptr = u32::from_le_bytes(desc.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]));
+        let stride = u32::from_le_bytes(desc.get(at.saturating_add(4)..at.saturating_add(8)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]));
+        (ptr, stride)
+    };
+    // 源の FVF の並びに平らなバイト列を組み立てる — 位置は FVF に無関係に XYZ として読む
+    let build_fvf = if fvf & 0x0e == 0 { fvf | 0x02 } else { fvf };
+    let stride = fvf_stride(build_fvf);
+    if stride == 0 {
+        return Err(unsupported(API, "位置の形のない源の頂点"));
+    }
+    let (diffuse_slot, specular_slot, uv_slot) = vertex_slots(build_fvf);
+    let tex_pairs = build_fvf.checked_shr(8).unwrap_or(0) & 0x0f;
+    let has_normal = build_fvf & 0x10 != 0;
+    let mut bytes = Vec::new();
+    for index in 0..count {
+        let mut words = vec![0u32; usize::try_from(stride.checked_div(4).unwrap_or(1)).unwrap_or(1)];
+        // 配列を読む小さな閉じかた — pair の番号・要素の大きさ・ずらしから
+        let read_element = |win: &mut Windows, env: &mut Env<'_>, array: usize, length: u32| -> Result<Vec<u8>, End> {
+            let (ptr, elem_stride) = pair(array);
+            let at = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
+            read_in(win, env, API, at, length)
+        };
+        // 位置 — 3 個の float
+        let pos = read_element(win, env, 0, 12)?;
+        for (slot, chunk) in pos.as_chunks::<4>().0.iter().enumerate() {
+            if let Some(word) = words.get_mut(slot) {
+                *word = u32::from_le_bytes(*chunk);
+            }
+        }
+        // 法線 — 位置の直後
+        if has_normal {
+            let normal = read_element(win, env, 1, 12)?;
+            for (at, chunk) in normal.as_chunks::<4>().0.iter().enumerate() {
+                if let Some(word) = words.get_mut(3usize.saturating_add(at)) {
+                    *word = u32::from_le_bytes(*chunk);
+                }
+            }
+        }
+        if let Some(slot) = diffuse_slot {
+            let diffuse = read_element(win, env, 2, 4)?;
+            if let Some(word) = words.get_mut(slot) {
+                *word = u32::from_le_bytes(diffuse.as_chunks::<4>().0.first().copied().unwrap_or([0; 4]));
+            }
+        }
+        if let Some(slot) = specular_slot {
+            let specular = read_element(win, env, 3, 4)?;
+            if let Some(word) = words.get_mut(slot) {
+                *word = u32::from_le_bytes(specular.as_chunks::<4>().0.first().copied().unwrap_or([0; 4]));
+            }
+        }
+        for tex in 0..tex_pairs {
+            let uv = read_element(win, env, usize::try_from(tex.saturating_add(4)).unwrap_or(4), 8)?;
+            let base = uv_slot.saturating_add(usize::try_from(tex).unwrap_or(0).saturating_mul(2));
+            for (at, chunk) in uv.as_chunks::<4>().0.iter().enumerate() {
+                if let Some(word) = words.get_mut(base.saturating_add(at)) {
+                    *word = u32::from_le_bytes(*chunk);
+                }
+            }
+        }
+        for word in words {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+    }
+    process_vertices_core(win, env, API, &ProcessVerticesArgs { dst: dst_fields, op, dst_idx, device, flags, bytes: &bytes, src_fvf: build_fvf })
 }
 
 /// 頂点バッファの描画に入る前の検査の結果。

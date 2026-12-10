@@ -2421,6 +2421,20 @@ verified = ["d3d7pv.golden: pv-tr, pv-op0, pv-all, pv-unk, pv-dnc, pv-idx, pv-ov
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DVertexBuffer7::ProcessVerticesStrided"
+args = 8
+contract = "ユーザーのメモリの頂点 (D3DDRAWPRIMITIVESTRIDEDDATA — position・normal・diffuse・specular・texture[8] の {指し先, ストライド}) を第5引数の FVF にしたがって読み、ProcessVertices と同じ変換で行き先のバッファへ書く。位置は FVF に無関係に必ず読み、色の無い源の行き先の色は 0xffffffff。構造や位置の指し先の NULL は実機でクラッシュする (実機測定) @test(sake::d3d7pvs d3d7pvs::the_d3d7pvs_scenario_matches_windows)"
+unsupported = [
+    "位置の形のない源の頂点",
+    "位置の形のない頂点バッファ",
+    "XYZ か XYZRHW でない行き先の頂点バッファ",
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+]
+verified = ["d3d7pvs.golden: pvs-tr, pvs-op0, pvs-fvf0, pvs-xyz, pvs-idx, pvs-dnc, pvs-zero, pvs-tex"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitiveVB"
 args = 6
 contract = "バッファの開始から数えた頂点で描く — DrawPrimitive と同じ規則。XYZ 系なら変換と z のクリッピングも同じ。未知の種類は E_FAIL、頂点の数 0 や範囲の外れも DD_OK で、はみ出す分は描かない (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"

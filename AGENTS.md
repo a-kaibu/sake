@@ -163,6 +163,16 @@ Windows は Wine の Zingl アルゴリズムとは違う走査をするので�
 - 交わりの判定は二乗の比較 (d² < r²) と読める — 負の半径 -1 で前・奥が交わり扱いになる実機の癖を再現
 - 数 0・フラグ非零も DD_OK。中心は 12 バイト、半径は 4 バイトの配列
 
+### Direct3D 7 — ProcessVerticesStrided (2025-12-10 測定、d3d7pvs.golden)
+
+- 第5引数は**源の FVF** — D3DDRAWPRIMITIVESTRIDEDDATA (position・normal・diffuse・specular・texture[8] の {指し先, ストライド} の 96 バイト) のどの配列を読むかを決める
+- 変換・+2⁻²⁰ バイアス・DONOTCOPYDATA の規則は ProcessVertices と同じ — 出力のビットが dst0-3 で一致
+- **位置は FVF に無関係に必ず読む** — FVF 0 でも正しく変換される
+- **色の無い源 (FVF 0 や XYZ のみ) の行き先の diffuse は 0xffffffff** — 書き残しでなく白の既定
+- ストライドは要素ごとに効く (位置 16・色 8 のストライドで詰め物を読まないことを確認)
+- 構造や位置の指し先の NULL は実機で**クラッシュ** — プローブには残せない
+- 実装は Strided が平らなバイト列を組み立てて ProcessVertices のコアに渡す共有の形 (process_vertices_core)
+
 ### Direct3D 7 — フォグ (2025-12-10 測定、d3d7fog.golden)
 
 - 既定: FOGENABLE(28)=0・FOGCOLOR(34)=0・FOGTABLEMODE(35)=0・START(36)=0.0・END(37)=1.0・DENSITY(38)=1.0
