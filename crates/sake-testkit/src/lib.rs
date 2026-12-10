@@ -94,6 +94,15 @@ pub const D3D7DRAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7draw.e
 /// `d3d7draw` の Windows での出力。
 pub const D3D7DRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7draw.golden");
 
+/// `d3d7tri` の終了のコード。
+pub const D3D7TRI_EXIT: u32 = 42;
+
+/// Direct3D 7 の三角形のラスタライズのゲスト (`guest/d3d7tri.c`)。
+pub const D3D7TRI: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7tri.exe"));
+
+/// `d3d7tri` の Windows での出力。
+pub const D3D7TRI_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7tri.golden");
+
 /// Direct3D 7 の装置の作成のゲストの終了コード。
 pub const D3D7DEV_EXIT: u32 = 42;
 
