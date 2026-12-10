@@ -651,10 +651,15 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     // 深度の面 — 列挙される形式 (16 ビット) のみ。実機: 形式の指定が違えば E_INVALIDARG
     // (d3d7zbuf.golden の zcreate — 列挙の形式をそのまま写したものは作れる)
     if caps & DDSCAPS_ZBUFFER != 0 || flags & DDSD_PIXELFORMAT != 0 && desc.format.flags & DDPF_ZBUFFER != 0 {
+        // 形式は列挙されるものと厳密に一致する必要がある — zmask 0・stencildepth 0xffff の
+        // 並びで、赤マスクの位置に 0xffff を置いた手組みの形式は実機も E_INVALIDARG
+        // (d3d7rt.golden の z-early)
         let ok = caps & DDSCAPS_ZBUFFER != 0
             && flags & DDSD_PIXELFORMAT != 0
-            && desc.format.flags & DDPF_ZBUFFER != 0
+            && desc.format.flags == DDPF_ZBUFFER
+            && desc.format.four_cc == 0
             && desc.format.bits == 16
+            && desc.format.masks == [0, 0xffff, 0, 0]
             && desc.width != 0
             && desc.height != 0;
         if !ok {
