@@ -9,7 +9,7 @@ use super::api::{DD_OK, E_INVALIDARG, device, read_word, write_out};
 use super::surface::describe;
 use super::Kind;
 use crate::end::End;
-use crate::win::api::At;
+use crate::win::api::{At, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::{Env, Reply, Windows};
 
@@ -231,4 +231,134 @@ pub fn enum_surfaces_returned(win: &mut Windows, _: &mut Env<'_>, target: u32, c
         return Ok(Reply::Return(DD_OK));
     }
     call_surface(win, target, ctx, rest)
+}
+
+const API_MODES: &str = "IDirectDraw7::EnumDisplayModes";
+
+/// 参照機の表示モードの表 (ddenum.golden) — 幅・高さ・深さ。全部 32 ビット。
+const MODES: &[(u32, u32, u32)] = &[
+    (640, 480, 32),
+    (720, 480, 32),
+    (720, 576, 32),
+    (800, 600, 32),
+    (1024, 768, 32),
+    (1152, 864, 32),
+    (1176, 664, 32),
+    (1280, 720, 32),
+    (1280, 768, 32),
+    (1280, 800, 32),
+    (1280, 960, 32),
+    (1280, 1024, 32),
+    (1360, 768, 32),
+    (1366, 768, 32),
+    (1440, 1080, 32),
+    (1600, 900, 32),
+    (1600, 1024, 32),
+    (1600, 1200, 32),
+    (1680, 1050, 32),
+    (1920, 1080, 32),
+    (1920, 1200, 32),
+    (1920, 1440, 32),
+    (2560, 1440, 32),
+    (1440, 900, 32),
+    (1280, 1440, 32),];
+
+/// モードをひとつ列挙して呼び返しを呼ぶ。
+///
+/// # 契約
+/// - 前: `next` は MODES の範囲
+/// - 拒む: `next` が MODES の外なら `End` (前を破ったときだけ)
+/// - 後: モードの記述で呼び返しを呼び、続きは次のモード
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn call_mode(next: usize, target: u32, ctx: u32) -> Result<Reply, End> {
+    let &(width, height, bpp) = MODES.get(next).ok_or(crate::win::state("列挙のモードの番号"))?;
+    // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。
+    let mut desc = [0u8; 0x7c];
+    desc[0..4].copy_from_slice(&0x7cu32.to_le_bytes());
+    desc[4..8].copy_from_slice(&0x4100eu32.to_le_bytes());
+    desc[8..12].copy_from_slice(&height.to_le_bytes());
+    desc[12..16].copy_from_slice(&width.to_le_bytes());
+    desc[0x48..0x4c].copy_from_slice(&0x20u32.to_le_bytes());
+    desc[0x4c..0x50].copy_from_slice(&0x40u32.to_le_bytes());
+    desc[0x54..0x58].copy_from_slice(&bpp.to_le_bytes());
+    let args = vec![Arg::Block(desc.to_vec()), Arg::Value(ctx)];
+    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, ctx, next: next.wrapping_add(1) } }))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 実機どおり参照機のモードを小さい順に全部呼び返す。呼び返しが NULL なら E_INVALIDARG。
+///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n) @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+pub(super) fn enum_display_modes(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, desc, ctx, target]: [u32; 5]) -> Result<Reply, End> {
+    device(win, API_MODES, this)?;
+    if target == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if flags != 0 || desc != 0 {
+        return Err(unsupported(API_MODES, "旗か絞り込みの記述のある列挙"));
+    }
+    call_mode(0, target, ctx)
+}
+
+/// 呼び返しが戻った後。実機は結果に関わらず最後まで列挙する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `next` が MODES の外なら `End` (前を破ったときだけ)
+/// - 後: 結果に関わらず次のモードを呼び、最後なら DD_OK @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+pub fn enum_modes_returned(_win: &mut Windows, _: &mut Env<'_>, target: u32, ctx: u32, next: usize, _result: u32) -> Result<Reply, End> {
+    if next >= MODES.len() {
+        return Ok(Reply::Return(DD_OK));
+    }
+    call_mode(next, target, ctx)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 実機の答え — caps に 0x1000 (DDSCAPS_TEXTURE) があれば total 0xffff0000・free 0xff1e0000、
+///   なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_available_vid_mem(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps, total, free]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::GetAvailableVidMem";
+    device(win, API, this)?;
+    let caps_word = read_word(win, env, API, caps)?;
+    // 実機 (ddenum.golden): free は total よりちょうど 0xe10000 少ない。
+    let (total_v, free_v) = if caps_word & 0x1000 != 0 { (0xffff0000u32, 0xff1e0000u32) } else { (0xc0000000u32, 0xbf1f0000u32) };
+    write_out(win, env, API, total, &total_v.to_le_bytes())?;
+    write_out(win, env, API, free, &free_v.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 走査線の番号 (0 とする) を書いて DD_OK — 実機の値は時刻で変わるので戻り値だけ測定 @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_scan_line(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::GetScanLine";
+    device(win, API, this)?;
+    write_out(win, env, API, out, &0u32.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DirectDraw 本体でなければ `End`
+/// - 後: 垂直帰線の状態 (0 とする) を書いて DD_OK — 実機の値は時刻で変わるので戻り値だけ測定 @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_vertical_blank_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectDraw7::GetVerticalBlankStatus";
+    device(win, API, this)?;
+    write_out(win, env, API, out, &0u32.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
 }

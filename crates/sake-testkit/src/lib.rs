@@ -501,6 +501,9 @@ pub const DDCAPS_EXIT: u32 = 42;
 /// DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)。
 pub const DDENUM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ddenum.exe"));
 
+/// `ddenum` の Windows での出力。
+pub const DDENUM_GOLDEN: &[u8] = include_bytes!("../../../guest/ddenum.golden");
+
 /// `ddenum` の終了のコード。
 pub const DDENUM_EXIT: u32 = 42;
 /// DirectDraw の重なり合う転送のゲストの終了コード。

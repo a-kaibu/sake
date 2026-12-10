@@ -70,6 +70,15 @@ pub enum Then {
         /// 残りの面のアドレス。
         rest: Vec<u32>,
     },
+    /// IDirectDraw7::EnumDisplayModes の続き。
+    DDrawEnumModes {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        ctx: u32,
+        /// 次に呼ぶモードの番号。
+        next: usize,
+    },
     /// IDirect3DDevice7::EnumTextureFormats の続き。
     D3dEnumFormats {
         /// 呼び返しのアドレス。

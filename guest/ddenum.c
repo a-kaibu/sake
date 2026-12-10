@@ -14,12 +14,12 @@ IMPORT void *WINAPI GetProcAddress(HMODULE mod, const char *name);
 
 static const GUID IID_DD7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
 static DWORD modes_count;
-static DWORD modes_first[12];
+static DWORD modes_first[400];
 
 /* EnumDisplayModes のコールバック — 最初の 4 つの大きさと深さを記録する。 */
 static HRESULT WINAPI modes_cb(DDSURFACEDESC2 *desc, void *ctx) {
     (void)ctx;
-    if (modes_count < 4) {
+    if (modes_count < 128) {
         modes_first[modes_count * 3] = desc->width;
         modes_first[modes_count * 3 + 1] = desc->height;
         modes_first[modes_count * 3 + 2] = desc->format.bit_count;
@@ -59,7 +59,7 @@ int WINAPI entry(void) {
     modes_count = 0;
     line("edm", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, NULL, NULL, modes_cb));
     line("edm-n", modes_count);
-    for (i = 0; i < 4 && i < modes_count; i = i + 1) {
+    for (i = 0; i < modes_count && i < 128; i = i + 1) {
         put("edm.");
         put_hex(i);
         put("=");

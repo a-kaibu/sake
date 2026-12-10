@@ -2845,6 +2845,55 @@ verified = ["ddraw.golden: primary.before_level, primary, primary.second, image,
 
 [[api]]
 module = "ddraw"
+name = "IDirectDraw7::EnumDisplayModes"
+args = 5
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+unsupported = [
+    "旗か絞り込みの記述のある列挙",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetAvailableVidMem"
+args = 4
+contract = "caps に 0x1000 (DDSCAPS_TEXTURE) があれば total 0xffff0000・free 0xff1e0000、なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK (参照機の答え)。"
+unsupported = [
+    "読めない引数",
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddenum.golden: vidmem, vidmem0"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetScanLine"
+args = 2
+contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddenum.golden: scanline"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw7::GetVerticalBlankStatus"
+args = 2
+contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
+unsupported = [
+    "書けない出力先",
+    "種類の違う DirectDraw のオブジェクト",
+    "DirectDraw のオブジェクトでないポインタ",
+]
+verified = ["ddenum.golden: vblank"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDraw7::EnumSurfaces"
 args = 5
 contract = "探索の旗 (DDENUMSURFACES_ALL など) と実在の旗 (DDENUMSURFACES_CANBECREATED か DDENUMSURFACES_DOESEXIST) の組み合わせで、面を作ったのと逆の順にひとつずつ呼び返しを呼ぶ。呼び返しが 0 を返すか面を使い切ると DD_OK。呼び返しが NULL か、組み合わせでない旗なら E_INVALIDARG。"
