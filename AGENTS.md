@@ -30,6 +30,18 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - ゲストの登録: `crates/sake-testkit/src/lib.rs` に const 3 つ (実行ファイル・golden・終了コード)、
   `crates/sake/tests/<名前>.rs` にシナリオテスト、`scripts/ci/windows.sh` の guests 配列
 
+## DirectDraw の COM の同一性 (2025-12 測定 — ddver プローブで計測、実装は未対応)
+
+- 面の QI は版ごとに**別のポインタ**を返す: S7 を二度問い合わせると同じポインタ (安定)、
+  しかし S1 と S7 は別、S7 は元のインターフェイスとも別
+- v2 で作った面の元のインターフェイスは **S1 と同じポインタ** (dd2s1-orig=1)
+- v4 で作った面の元は S1 とも S7 とも別 — IID_IDirectDrawSurface4 での QI は失敗するのに
+  元の界面は存在する (おそらく S4 の vtable を持つが QI では辿れない)
+- 実装は全ての QI に同じオブジェクトを返す — 合わせるには面の状態を共有する界面ごとの
+  オブジェクトが要る大規模なオブジェクトモデルの変更。ゲームはポインタの同一性を
+  比較しないのが普通なので優先度は低い
+- IDirectDraw 本体の版の行列は実装済み — LegacyVersioned のオブジェクトが版ごとに別れる
+
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 
 - TransparentBlt/StretchBlt 拡大: 中央サンプル floor((2x+1)·sw/(2·dw))。StretchBlt 縮小: BLACKONWHITE=AND・WHITEONBLACK=OR・COLORONCOLOR=中央1画素・HALFTONE=端点写像 x·(sw−1)/(dw−1)
