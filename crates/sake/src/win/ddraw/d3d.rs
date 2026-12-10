@@ -16,7 +16,7 @@ pub(super) use device::{begin_scene, create_device, end_scene, get_device_caps, 
 pub(super) use draw::{clear, draw_indexed_primitive, draw_primitive};
 pub(super) use enumerate::{enum_devices, enum_texture_formats, enum_zbuffer_formats};
 pub(super) use vb::{create_vertex_buffer, draw_indexed_primitive_vb, draw_primitive_vb, optimize, process_vertices, vb_get_desc, vb_lock, vb_unlock};
-pub(super) use xyz::{get_light, get_light_enable, get_material, light_enable, set_light, set_material};
+pub(super) use xyz::{compute_sphere_visibility, get_light, get_light_enable, get_material, light_enable, set_light, set_material};
 
 use super::{Device7 as Device7State, Kind};
 use crate::end::End;

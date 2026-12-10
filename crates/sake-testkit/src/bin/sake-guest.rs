@@ -67,6 +67,7 @@ const FILES: [(&str, &[u8]); 223] = [
     ("d3d7pv.exe", sake_testkit::D3D7PV),
     ("d3d7misc.exe", sake_testkit::D3D7MISC),
     ("d3d7fog.exe", sake_testkit::D3D7FOG),
+    ("d3d7csv.exe", sake_testkit::D3D7CSV),
     ("d3d7vert.exe", sake_testkit::D3D7VERT),
     ("d3d7xform.exe", sake_testkit::D3D7XFORM),
     ("d3d7vb.exe", sake_testkit::D3D7VB),

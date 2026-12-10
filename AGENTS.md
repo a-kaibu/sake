@@ -154,6 +154,15 @@ Windows は Wine の Zingl アルゴリズムとは違う走査をするので�
 実機は下ではなく上の画素を灯す (smart dropout control の中点規則に近い挙動) — 高さ 24 の
 特定の幾何でのみ出る。反復用の Python 検証系は target/slantms.py と target/slantfull.py。
 
+### Direct3D 7 — ComputeSphereVisibility (2025-12-10 測定、d3d7csv.golden)
+
+- 球ごとに 1 DWORD。面は左・右・上・下・前・奥の順で idx 0-5: 交わりは 1<<idx、完全に外はさらに 0x1000<<idx
+  (外は union|intersect の両方が立つ — D3DSTATUS の CLIPUNION/CLIPINTERSECTION と同じ並び)
+- 錐台は world×view×projection の合成が効く — 平行移動を world/view/proj のどれに入れても同じ
+- 特異な行列 (零行列) でもエラーにならず全て内側 (0) — NaN の比較が全て偽になる振る舞いと一致
+- 交わりの判定は二乗の比較 (d² < r²) と読める — 負の半径 -1 で前・奥が交わり扱いになる実機の癖を再現
+- 数 0・フラグ非零も DD_OK。中心は 12 バイト、半径は 4 バイトの配列
+
 ### Direct3D 7 — フォグ (2025-12-10 測定、d3d7fog.golden)
 
 - 既定: FOGENABLE(28)=0・FOGCOLOR(34)=0・FOGTABLEMODE(35)=0・START(36)=0.0・END(37)=1.0・DENSITY(38)=1.0

@@ -1,6 +1,7 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
 use super::super::api::{DD_OK, read_in, write_out};
+use super::super::Device7 as Device7State;
 use super::super::raster;
 use super::clip::{ClipVertex, clip_project};
 use super::render::render;
@@ -118,6 +119,31 @@ pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: Xyz
     render(win, env, api, this, primtype, &verts)
 }
 
+/// world (1)・view (2)・projection (3) の行列を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 行優先 16 個のビットの行列3つ — 未設定なら零
+/// - 変える: なし
+fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16], [u32; 16]) {
+    let at = |index: usize| dev.transforms.get(index).copied().unwrap_or([0u32; 16]);
+    (at(1), at(2), at(3))
+}
+
+/// world (1) × view (2) × projection (3) の合成行列を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 行優先 16 個のビットの合成行列
+/// - 変える: なし
+fn combined_transform(dev: &Device7State) -> [u32; 16] {
+    let (world, view, proj) = read_transforms(dev);
+    mat_mul(&mat_mul(&world, &view), &proj)
+}
+
+
 /// XYZ 系の頂点を読み、world・view・projection の順に clip 空間へ変換する —
 /// DrawPrimitive と DrawIndexedPrimitive で共有。
 ///
@@ -146,13 +172,11 @@ pub(super) fn xyz_transform(win: &Windows, api: &'static str, this: u32, bytes: 
     }
     // 変換 — world (1) × view (2) × projection (3) の合成行列を掛ける
     let dev = device7(win, api, this)?;
-    let world = dev.transforms.get(1).copied().unwrap_or([0u32; 16]);
-    let view = dev.transforms.get(2).copied().unwrap_or([0u32; 16]);
-    let proj = dev.transforms.get(3).copied().unwrap_or([0u32; 16]);
-    let total = mat_mul(&mat_mul(&world, &view), &proj);
+    let (world, view, proj) = read_transforms(dev);
+    let wv = mat_mul(&world, &view);
+    let total = mat_mul(&wv, &proj);
     // 法線は world×view の 3x3 の逆行列で変換する (実機: d3d7light.golden の lit-ztwo —
     // z を 2 倍にすると法線の z は 0.5 になる。正規化はしない)
-    let wv = mat_mul(&world, &view);
     let normal_matrix = invert3([wv[0], wv[1], wv[2], wv[4], wv[5], wv[6], wv[8], wv[9], wv[10]]);
     let mut verts = Vec::new();
     for rv in &raw_verts {
@@ -541,5 +565,71 @@ pub(in crate::win::ddraw) fn get_light_enable(win: &mut Windows, env: &mut Env<'
     let dev = device7(win, API, this)?;
     let enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx && *lit);
     write_out(win, env, API, out, &u32::from(enabled).checked_mul(0x80).unwrap_or(0).to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+/// # 契約
+/// - 前: なし
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない中心か半径、書けない出力先なら `End`
+/// - 後: 球ごとにひとつの DWORD — 面 (左・右・上・下・前・奥) それぞれ、交わるなら 1<<idx、
+///   完全に外ならさらに 0x1000<<idx (実機: d3d7csv.golden)。変換は world×view×projection の
+///   合成が効き (moved-neg・projmoved-neg・viewmoved-neg)、特異な行列はエラーにならず全て内側
+///   (sing)。数 0・フラグ非零も DD_OK (count0・flags1)
+///   @test(sake::d3d7csv d3d7csv::the_d3d7csv_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env
+pub(in crate::win::ddraw) fn compute_sphere_visibility(win: &mut Windows, env: &mut Env<'_>, _: At, [this, centers, radii, count, _flags, out]: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::ComputeSphereVisibility";
+    let dev = device7(win, API, this)?;
+    let total = combined_transform(dev);
+    // 錐台の面をワールドの空間へ — 列の組み合わせ (v×m の行ベクトル規則)。
+    // 内側は a·x+b·y+c·z+d >= 0。並びは左・右・上・下・前・奥 (実機のビットの順)
+    let f = |index: usize| f32::from_bits(total.get(index).copied().unwrap_or(0));
+    // 列 c は total[c]・total[4+c]・total[8+c]・total[12+c]。面は列の和差
+    let combine = |c: usize, sc: f32, s3: f32| {
+        let at = |row: usize| f(row.saturating_mul(4).saturating_add(c));
+        let at3 = |row: usize| f(row.saturating_mul(4).saturating_add(3));
+        [sc * at(0) + s3 * at3(0), sc * at(1) + s3 * at3(1), sc * at(2) + s3 * at3(2), sc * at(3) + s3 * at3(3)]
+    };
+    let planes = [
+        combine(0, 1.0, 1.0),  // 左: x + w >= 0
+        combine(0, -1.0, 1.0), // 右: w - x >= 0
+        combine(1, -1.0, 1.0), // 上: w - y >= 0
+        combine(1, 1.0, 1.0),  // 下: y + w >= 0
+        combine(2, 1.0, 0.0),  // 前: z >= 0
+        combine(2, -1.0, 1.0), // 奥: w - z >= 0
+    ];
+    let n = usize::try_from(count).unwrap_or(0);
+    let cbytes = read_in(win, env, API, centers, count.checked_mul(12).unwrap_or(0))?;
+    let rbytes = read_in(win, env, API, radii, count.checked_mul(4).unwrap_or(0))?;
+    let mut results = Vec::new();
+    for at in 0..n {
+        let cstart = at.saturating_mul(12);
+        let cb = cbytes.get(cstart..cstart.saturating_add(12)).unwrap_or(&[0; 12]);
+        let bits = |index: usize| {
+            let at = index.saturating_mul(4);
+            u32::from_le_bytes(cb.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]))
+        };
+        let (cx, cy, cz) = (f32::from_bits(bits(0)), f32::from_bits(bits(1)), f32::from_bits(bits(2)));
+        let rstart = at.saturating_mul(4);
+        let rb = rbytes.get(rstart..rstart.saturating_add(4)).unwrap_or(&[0; 4]);
+        let radius = f32::from_bits(u32::from_le_bytes(rb.try_into().unwrap_or([0; 4])));
+        let mut dword = 0u32;
+        for (idx, plane) in planes.iter().enumerate() {
+            let norm = (plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2]).sqrt();
+            let distance = (plane[0] * cx + plane[1] * cy + plane[2] * cz + plane[3]) / norm;
+            // 交わりは二乗の比較 — 負の半径でも実機の並びを再現する (d3d7csv.golden の negr)
+            let shift = u32::try_from(idx).unwrap_or(0);
+            let bit = 1u32.checked_shl(shift).unwrap_or(0);
+            if distance * distance < radius * radius {
+                dword |= bit;
+            } else if distance < -radius {
+                dword |= bit | 0x1000u32.checked_shl(shift).unwrap_or(0);
+            }
+        }
+        results.push(dword);
+    }
+    for (at, dword) in results.iter().enumerate() {
+        write_out(win, env, API, out.checked_add(u32::try_from(at).unwrap_or(0).checked_mul(4).unwrap_or(0)).unwrap_or(0), &dword.to_le_bytes())?;
+    }
     Ok(Reply::Return(DD_OK))
 }

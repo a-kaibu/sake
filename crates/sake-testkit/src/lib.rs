@@ -244,6 +244,15 @@ pub const D3D7FOG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7fog.exe
 /// `d3d7fog` の Windows での出力。
 pub const D3D7FOG_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7fog.golden");
 
+/// `d3d7csv` の終了のコード。
+pub const D3D7CSV_EXIT: u32 = 42;
+
+/// Direct3D 7 の ComputeSphereVisibility のゲスト (`guest/d3d7csv.c`)。
+pub const D3D7CSV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7csv.exe"));
+
+/// `d3d7csv` の Windows での出力。
+pub const D3D7CSV_GOLDEN: &[u8] = include_bytes!("../../../guest/d3d7csv.golden");
+
 /// Direct3D 7 の MultiplyTransform のゲスト (`guest/d3d7xform.c`)。
 pub const D3D7XFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/d3d7xform.exe"));
 

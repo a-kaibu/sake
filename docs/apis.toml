@@ -2434,6 +2434,18 @@ verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badty
 
 [[api]]
 module = "ddraw"
+name = "IDirect3DDevice7::ComputeSphereVisibility"
+args = 6
+contract = "球ごとにひとつの DWORD — 面 (左・右・上・下・前・奥) それぞれ、交わるなら 1<<idx、完全に外ならさらに 0x1000<<idx。変換は world×view×projection の合成が効き、特異な行列はエラーにならず全て内側。数 0・フラグ非零も DD_OK (実機: d3d7csv.golden) @test(sake::d3d7csv d3d7csv::the_d3d7csv_scenario_matches_windows)"
+unsupported = [
+    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "読めない引数",
+    "書けない出力先",
+]
+verified = ["d3d7csv.golden: in, out-r, xsect-r, out-l, xsect-l, out-t, xsect-t, out-b, xsect-b, out-n, xsect-n, out-f, xsect-f, big, zero-r, zero-r-out, multi, count0, flags1, negr, moved-in, moved-out, moved-neg, projmoved-neg, viewmoved-neg, sing"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3DDevice7::ValidateDevice"
 args = 2
 contract = "パスの数を書く。既定の状態では 1 (実機: d3d7misc.golden の vd-passes)。NULL の出力は実機でクラッシュする @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
