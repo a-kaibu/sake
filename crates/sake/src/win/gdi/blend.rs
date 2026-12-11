@@ -230,7 +230,7 @@ pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, a
     let source_bytes = match source.layout.depth() {
         Depth::Rgb32 => 4usize,
         Depth::Rgb24 => 3usize,
-        Depth::Indexed8 | Depth::Rgb555 => return Err(unsupported(API, "32 か 24 ビットでない転送元")),
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb555 | Depth::Rgb565 => return Err(unsupported(API, "32 か 24 ビットでない転送元")),
     };
     let kr = key & 0xFF;
     let kg = key >> 8 & 0xFF;

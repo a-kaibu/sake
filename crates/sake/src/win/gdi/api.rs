@@ -72,8 +72,9 @@ pub(super) const HEADER_LEN: usize = 40;
 pub(super) const DIB_RGB_COLORS: u32 = 0;
 /// BI_RGB。
 pub(super) const BI_RGB: u32 = 0;
-/// 8 ビットの色表の最大の数。
-const MAX_COLORS: u32 = 256;
+
+/// BI_BITFIELDS (16 ビットの画素のマスクが見出しに続く)。
+pub(super) const BI_BITFIELDS: u32 = 3;
 
 /// ゲストのメモリを読む。読めなければ `None`。
 ///
@@ -155,7 +156,7 @@ pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、8・16・24・32 以外のビット数、BI_RGB 以外の圧縮、形の作れない大きさ、256 を超える色、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 拒む: DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: ページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す
 /// - 変える: env, win.gdi, win.allocations
 /// - 失敗: 変えうる env, win.allocations — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
@@ -176,25 +177,36 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
     if u16::from_le_bytes([planes_low, planes_high]) != 1 {
         return Err(unsupported(API, "planes が 1 でない"));
     }
-    let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(API, "8・16・24・32 以外のビット数"))?;
-    if header_word(&header, 16) != BI_RGB {
-        return Err(unsupported(API, "BI_RGB 以外の圧縮"));
-    }
+    let bits = u16::from_le_bytes([bits_low, bits_high]);
+    let compression = header_word(&header, 16);
+    let depth = if compression == BI_RGB {
+        Depth::from_bits(bits).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?
+    } else if compression == BI_BITFIELDS && bits == 16 {
+        // 5-6-5 のマスク (0xF800・0x07E0・0x001F) だけを扱う。マスクは見出しに続く 3 DWORD。
+        let masks = read_guest(win, env, info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?, 12)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+        if masks != [0x00, 0xF8, 0x00, 0x00, 0xE0, 0x07, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00] {
+            return Err(unsupported(API, "5-6-5 でないマスク"));
+        }
+        Depth::Rgb565
+    } else {
+        return Err(unsupported(API, "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮"));
+    };
     let width = header_word(&header, 4).cast_signed();
     let height = header_word(&header, 8).cast_signed();
     let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
     let palette = match depth {
-        Depth::Indexed8 => {
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
-            let count = if used == 0 { MAX_COLORS } else { used };
-            if count > MAX_COLORS {
-                return Err(unsupported(API, "256 を超える色の数"));
+            let cap = 1u32 << depth.bits();
+            let count = if used == 0 { cap } else { used };
+            if count > cap {
+                return Err(unsupported(API, "色数がビット数の色表を超える"));
             }
             let table = info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
             let bytes = read_guest(win, env, table, host_len(count.saturating_mul(4)))?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         }
-        Depth::Rgb555 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
+        Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
     };
     let bits = dib_bits(win, env, layout)?;
     if bits_out != 0 && !write_guest(win, env, bits_out, &bits.get().to_le_bytes())? {
@@ -487,7 +499,7 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
     if u16::from_le_bytes([planes_low, planes_high]) != 1 {
         return Err(unsupported(API, "planes が 1 でない"));
     }
-    let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(API, "8・16・24・32 以外のビット数"))?;
+    let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?;
     if header_word(&header, 16) != BI_RGB {
         return Err(unsupported(API, "BI_RGB 以外の圧縮"));
     }
@@ -498,14 +510,15 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
         return Err(unsupported(API, "8x8 より小さいビットマップ"));
     }
     let (colors, table_len) = match depth {
-        Depth::Indexed8 => {
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
-            let count = if used == 0 { MAX_COLORS } else { used };
+            let cap = 1u32 << depth.bits();
+            let count = if used == 0 { cap } else { used };
             let table = packed.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
             let bytes = read_guest(win, env, table, host_len(count.saturating_mul(4)))?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
             (bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect::<Vec<Quad>>(), count)
         }
-        Depth::Rgb555 | Depth::Rgb24 | Depth::Rgb32 => (Vec::new(), 0),
+        Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => (Vec::new(), 0),
     };
     let bits_addr = packed.checked_add(40).and_then(|addr| addr.checked_add(table_len.saturating_mul(4))).ok_or(unsupported(API, "読めない画素"))?;
     let bits = read_guest(win, env, bits_addr, host_len(layout.bytes()))?.ok_or(unsupported(API, "読めない画素"))?;
@@ -541,7 +554,7 @@ pub(super) fn solid_brush(win: &mut Windows, api: &'static str, color: u32) -> R
 fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
     let current = dc_ref_of(win, api, dc)?;
     let dib = win.gdi.dib_of(current).ok_or(unsupported(api, "色表の無い DIB"))?;
-    if dib.layout.depth() != Depth::Indexed8 {
+    if !matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
         return Err(unsupported(api, "色表の無い DIB"));
     }
     let first = host_len(start);

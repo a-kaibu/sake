@@ -1118,7 +1118,7 @@ pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [
             entries.iter().map(|entry| quad_of(u32::from_le_bytes(*entry))).collect()
         }
         (Depth::Indexed8, None) => return Err(unsupported(API, "色表を付けていない 8 ビットの面の DC")),
-        (Depth::Rgb32 | Depth::Rgb555 | Depth::Rgb24, _) => Vec::new(),
+        (Depth::Rgb32 | Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Indexed1 | Depth::Indexed4, _) => Vec::new(),
     };
     let dib = Dib { bits: Va::new(pixels), mapped: plane.bytes(), layout, palette: colors };
     let bitmap = win.gdi.insert(GdiObject::Bitmap(GdiBitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))?;

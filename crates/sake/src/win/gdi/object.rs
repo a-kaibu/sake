@@ -146,7 +146,11 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out
         Shape::Bitmap(words) => words,
     };
     if out == 0 {
-        return Err(unsupported(API, "出力先が NULL"));
+        if size == 0 {
+            // 出力先が NULL で大きさ 0 なら、何も書かずに BITMAP の大きさを返す (gdi.golden の dib565.getobject)。
+            return Ok(Reply::Return(BITMAP_LEN));
+        }
+        return Err(unsupported(API, "出力先が NULL で 0 でない大きさ"));
     }
     if size != BITMAP_LEN {
         return Err(unsupported(API, "DIB に BITMAP 以外の大きさ (DIBSECTION など)"));

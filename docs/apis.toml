@@ -265,7 +265,7 @@ unsupported = [
     "読めない BITMAPINFO",
     "BITMAPINFOHEADER 以外の見出し",
     "planes が 1 でない",
-    "8・16・24・32 以外のビット数",
+    "1・4・8・16・24・32 以外のビット数",
     "BI_RGB 以外の圧縮",
     "8x8 より小さいビットマップ",
     "色表の外の番号の画素",
@@ -278,20 +278,21 @@ verified = ["gdipat.golden: brush, brush.nullbits, null"]
 module = "gdi32"
 name = "CreateDIBSection"
 args = 6
-contract = "BI_RGB の 8・16・24・32 ビットの DIB を作り、0 で埋めた画素のメモリをプロセスの中に置いて *ppvBits へ書く。高さが負なら上から下。行の幅は 4 バイトの境へ揃える。8 ビットの色表は biClrUsed 個 (0 なら 256)。"
+contract = "BI_RGB の 1・4・8・16・24・32 ビットと、5-6-5 のマスクの BI_BITFIELDS の 16 ビットの DIB を作り、0 で埋めた画素のメモリをプロセスの中に置いて *ppvBits へ書く。高さが負なら上から下。行の幅は 4 バイトの境へ揃える。1・4・8 ビットの色表は biClrUsed 個 (0 ならビット数の色数まで)。1・4 ビットの画素はバイトの上のビットから詰まり、ROP は画素ごとに効いて行の詰めていないビットは変わらない。"
 unsupported = [
     "DIB_PAL_COLORS",
     "ファイルの写像の指定",
     "読めない BITMAPINFO",
     "BITMAPINFOHEADER 以外の見出し",
     "planes が 1 でない",
-    "8・16・24・32 以外のビット数",
-    "BI_RGB 以外の圧縮",
+    "1・4・8・16・24・32 以外のビット数",
+    "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮",
+    "5-6-5 でないマスク",
     "幅が正でないか高さが 0 か大きすぎる DIB",
-    "256 を超える色の数",
+    "色数がビット数の色表を超える",
     "書けない ppvBits",
 ]
-verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows"]
+verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows, dib1.ok, dib1.rows, dib1.whiteness.rows, dib1.dstinvert.rows, dib4.rows, dib4.whiteness.rows, dib565.ok, dib565.raw, dib565.getpixel"]
 
 [[api]]
 module = "kernel32"
@@ -1537,13 +1538,14 @@ verified = ["monitors.golden: info.40, info.72, info.0, info.39, info.44, info.7
 module = "gdi32"
 name = "GetObjectA"
 args = 3
-contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 60 と 92 なら名前の前の 28 バイトと名前を NUL まで書いて 60、他の 27 から 124 の大きさは LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、大きさ 0 は何も書かずに 0、NULL は大きさ 0 と 60 で 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションは大きさ 24 で BITMAP を書いて 24 (高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。CreateCompatibleBitmap の装置のビットマップは大きさ 24 以上 (DIBSECTION の 84 なども) なら BITMAP の 24 バイトだけを書いて 24、24 より小さければ何も書かずに 0 (32 ビット、行の幅は幅の 4 倍、bmBits は NULL。白黒は 1 ビット)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。"
+contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 60 と 92 なら名前の前の 28 バイトと名前を NUL まで書いて 60、他の 27 から 124 の大きさは LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、大きさ 0 は何も書かずに 0、NULL は大きさ 0 と 60 で 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションは大きさ 24 で BITMAP を書いて 24 (高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。ビットマップで出力先が NULL なら大きさ 0 で 24。CreateCompatibleBitmap の装置のビットマップは大きさ 24 以上 (DIBSECTION の 84 なども) なら BITMAP の 24 バイトだけを書いて 24、24 より小さければ何も書かずに 0 (32 ビット、行の幅は幅の 4 倍、bmBits は NULL。白黒は 1 ビット)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = [
     "DC か GDI のオブジェクトでない値",
     "選んだまま消したペン",
     "消したフォント",
     "既定の色空間に 0 と 124 以外の大きさ",
     "出力先が NULL",
+    "出力先が NULL で 0 でない大きさ",
     "DIB に BITMAP 以外の大きさ (DIBSECTION など)",
     "パレットに 124 より大きい大きさ",
     "パレットの出力先が NULL で 0 と 2 でない大きさ",
@@ -1552,7 +1554,7 @@ unsupported = [
     "ブラシに 8 より小さい大きさ",
     "書けない出力先",
 ]
-verified = ["gdi.golden: dib32, dib24, dib8", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61", "fonts.golden: size.null, size.null0, size.0, size.27, size.28, size.29, size.59, size.61, size.92, size.124", "devbitmap.golden: object.dibsection, object.size32, object.size100, object.size23, object.size1, object.size0"]
+verified = ["gdi.golden: dib32, dib24, dib8, dib565.getobject", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61", "fonts.golden: size.null, size.null0, size.0, size.27, size.28, size.29, size.59, size.61, size.92, size.124", "devbitmap.golden: object.dibsection, object.size32, object.size100, object.size23, object.size1, object.size0"]
 
 [[api]]
 module = "gdi32"

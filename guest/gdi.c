@@ -88,7 +88,7 @@ void entry(void) {
     HBRUSH brush, red;
     HGDIOBJ previous;
     DWORD *pixels, *source;
-    BYTE *bits, *bits8, *src8;
+    BYTE *bits, *bits8, *src8, *bits1, *bits4;
     WORD *words;
     POINT origin;
     RGBQUAD table[4];
@@ -290,6 +290,99 @@ void entry(void) {
     BitBlt(dc, 0, 0, 4, 1, other, 0, 0, SRCINVERT);
     dump("dib8.srcinvert.rows", bits8, 8);
     DeleteObject(red);
+
+    /* 1 ビット、2 色 (黒・白) の色表。画素はバイトの上のビットから詰まる。 */
+    {
+        static const RGBQUAD mono[2] = {{0, 0, 0, 0}, {255, 255, 255, 0}};
+        SelectObject(dc, old);
+        DeleteObject(second);
+        second = dib(9, 2, 1, 2, mono, &bits1);
+        line("dib1.ok", second != NULL && bits1 != NULL);
+        object("dib1", second, bits1);
+        line("dib1.zero", hash(bits1, 8));
+        SelectObject(dc, second);
+        line("dib1.setpixel.white0", SetPixel(dc, 0, 0, RGB(255, 255, 255)));
+        line("dib1.setpixel.white8", SetPixel(dc, 8, 0, RGB(255, 255, 255)));
+        dump("dib1.rows", bits1, 8);
+        line("dib1.getpixel.white", GetPixel(dc, 0, 0));
+        line("dib1.getpixel.black", GetPixel(dc, 1, 0));
+        line("dib1.setpixel.near", SetPixel(dc, 1, 0, RGB(200, 200, 200)));
+        line("dib1.setpixel.far", SetPixel(dc, 2, 0, RGB(10, 10, 10)));
+        dump("dib1.rows.near", bits1, 8);
+        red = CreateSolidBrush(RGB(255, 0, 0));
+        previous = SelectObject(dc, red);
+        line("dib1.patcopy", (DWORD)PatBlt(dc, 0, 1, 9, 1, PATCOPY));
+        dump("dib1.patcopy.rows", bits1, 8);
+        line("dib1.getpixel.red", GetPixel(dc, 0, 1));
+        SelectObject(dc, previous);
+        DeleteObject(red);
+        line("dib1.whiteness", (DWORD)PatBlt(dc, 0, 1, 9, 1, WHITENESS));
+        dump("dib1.whiteness.rows", bits1, 8);
+        line("dib1.dstinvert", (DWORD)PatBlt(dc, 0, 1, 9, 1, DSTINVERT));
+        dump("dib1.dstinvert.rows", bits1, 8);
+        line("dib1.blackness", (DWORD)PatBlt(dc, 0, 1, 9, 1, BLACKNESS));
+        dump("dib1.blackness.rows", bits1, 8);
+        line("dib1.table", GetDIBColorTable(dc, 0, 2, table));
+    }
+
+    /* 4 ビット、4 色の色表。画素はバイトの上のにぶるから詰まる。 */
+    SelectObject(dc, old);
+    DeleteObject(second);
+    second = dib(5, 1, 4, 4, four, &bits4);
+    line("dib4.ok", second != NULL && bits4 != NULL);
+    object("dib4", second, bits4);
+    line("dib4.zero", hash(bits4, 4));
+    SelectObject(dc, second);
+    line("dib4.setpixel.0", SetPixel(dc, 0, 0, RGB(10, 20, 30)));
+    line("dib4.setpixel.1", SetPixel(dc, 1, 0, RGB(255, 0, 0)));
+    line("dib4.setpixel.2", SetPixel(dc, 2, 0, RGB(0, 255, 0)));
+    line("dib4.setpixel.3", SetPixel(dc, 3, 0, RGB(0, 0, 0)));
+    dump("dib4.rows", bits4, 4);
+    line("dib4.getpixel.0", GetPixel(dc, 0, 0));
+    line("dib4.getpixel.3", GetPixel(dc, 3, 0));
+    line("dib4.whiteness", (DWORD)PatBlt(dc, 0, 0, 5, 1, WHITENESS));
+    dump("dib4.whiteness.rows", bits4, 4);
+    line("dib4.blackness", (DWORD)PatBlt(dc, 0, 0, 5, 1, BLACKNESS));
+    dump("dib4.blackness.rows", bits4, 4);
+
+    /* 16 ビット 565 (BI_BITFIELDS、マスクは見出しに続く 3 DWORD)。 */
+    {
+        struct {
+            BITMAPINFOHEADER header;
+            DWORD masks[3];
+        } bi565;
+        BYTE *bits565;
+        WORD *words565;
+        HBITMAP bmp565;
+        bi565.header.size = sizeof(BITMAPINFOHEADER);
+        bi565.header.width = 2;
+        bi565.header.height = 1;
+        bi565.header.planes = 1;
+        bi565.header.bit_count = 16;
+        bi565.header.compression = 3; /* BI_BITFIELDS */
+        bi565.header.size_image = 0;
+        bi565.header.x_per_meter = 0;
+        bi565.header.y_per_meter = 0;
+        bi565.header.clr_used = 0;
+        bi565.header.clr_important = 0;
+        bi565.masks[0] = 0xF800;
+        bi565.masks[1] = 0x07E0;
+        bi565.masks[2] = 0x001F;
+        bits565 = NULL;
+        bmp565 = CreateDIBSection(NULL, &bi565, DIB_RGB_COLORS, (LPVOID *)&bits565, NULL, 0);
+        line("dib565.ok", bmp565 != NULL && bits565 != NULL);
+        SelectObject(dc, bmp565);
+        words565 = (WORD *)bits565;
+        line("dib565.setpixel", SetPixel(dc, 0, 0, RGB(0xFF, 0x80, 0x07)));
+        line("dib565.raw", words565[0]);
+        line("dib565.getpixel", GetPixel(dc, 0, 0));
+        line("dib565.setpixel.green", SetPixel(dc, 1, 0, RGB(0, 0xFF, 0)));
+        line("dib565.raw.green", words565[1]);
+        line("dib565.getpixel.green", GetPixel(dc, 1, 0));
+        line("dib565.getobject", GetObjectA(bmp565, 0, NULL));
+        SelectObject(dc, old);
+        DeleteObject(bmp565);
+    }
 
     /* 後始末: 消したものは二度消せない。 */
     line("delete.dc.other", (DWORD)DeleteDC(other));

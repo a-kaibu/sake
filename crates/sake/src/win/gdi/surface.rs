@@ -6,10 +6,16 @@
 /// 画素の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Depth {
+    /// 1 ビット、色表の番号 (バイトの上のビットから詰まる)。
+    Indexed1,
+    /// 4 ビット、色表の番号 (バイトの上のにぶるから詰まる)。
+    Indexed4,
     /// 8 ビット、色表の番号。
     Indexed8,
     /// 16 ビット、5-5-5 (上の 1 ビットは色に使わない)。
     Rgb555,
+    /// 16 ビット、5-6-5 (BI_BITFIELDS のマスク 0xF800・0x07E0・0x001F)。
+    Rgb565,
     /// 24 ビット、青・緑・赤の順の 3 バイト。
     Rgb24,
     /// 32 ビット、青・緑・赤・上の 8 ビット。
@@ -21,11 +27,13 @@ impl Depth {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 8・16・24・32 以外なら `None` @test(depths_name_their_bits)
+    /// - 拒む: 1・4・8・16・24・32 以外なら `None` @test(depths_name_their_bits)
     /// - 後: そのビット数の形式 @test(depths_name_their_bits)
     #[must_use]
     pub const fn from_bits(bits: u16) -> Option<Depth> {
         match bits {
+            1 => Some(Depth::Indexed1),
+            4 => Some(Depth::Indexed4),
             8 => Some(Depth::Indexed8),
             16 => Some(Depth::Rgb555),
             24 => Some(Depth::Rgb24),
@@ -38,12 +46,14 @@ impl Depth {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 8・16・24・32 (`from_bits` の逆) @test(depths_name_their_bits)
+    /// - 後: 1・4・8・16・24・32 (`from_bits` の逆) @test(depths_name_their_bits)
     #[must_use]
     pub const fn bits(self) -> u16 {
         match self {
+            Depth::Indexed1 => 1,
+            Depth::Indexed4 => 4,
             Depth::Indexed8 => 8,
-            Depth::Rgb555 => 16,
+            Depth::Rgb555 | Depth::Rgb565 => 16,
             Depth::Rgb24 => 24,
             Depth::Rgb32 => 32,
         }
@@ -57,11 +67,22 @@ impl Depth {
     #[must_use]
     pub const fn bytes(self) -> usize {
         match self {
+            Depth::Indexed1 | Depth::Indexed4 => 0,
             Depth::Indexed8 => 1,
-            Depth::Rgb555 => 2,
+            Depth::Rgb555 | Depth::Rgb565 => 2,
             Depth::Rgb24 => 3,
             Depth::Rgb32 => 4,
         }
+    }
+
+    /// 画素がバイトの境に揃わない形式 (1・4 ビット) なら真。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 一画素のビット数が 8 を割り切らない (8 未満の) 形式なら真 @test(depths_name_their_bits)
+    #[must_use]
+    pub const fn packed(self) -> bool {
+        matches!(self, Depth::Indexed1 | Depth::Indexed4)
     }
 
     /// 生の画素の値のうち、メモリに書くビット。
@@ -71,8 +92,10 @@ impl Depth {
     /// - 後: 一画素のバイト数の幅の、全てのビットが立った値
     const fn mask(self) -> u32 {
         match self {
+            Depth::Indexed1 => 0x1,
+            Depth::Indexed4 => 0xF,
             Depth::Indexed8 => 0xFF,
-            Depth::Rgb555 => 0xFFFF,
+            Depth::Rgb555 | Depth::Rgb565 => 0xFFFF,
             Depth::Rgb24 => 0x00FF_FFFF,
             Depth::Rgb32 => 0xFFFF_FFFF,
         }
@@ -184,6 +207,17 @@ const fn widen5(value: u32) -> u8 {
     low
 }
 
+/// 6 ビットの値を 8 ビットへ広げる (上の 2 ビットを下へ繰り返す)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 下の 6 ビットを上へ寄せ、その上の 2 ビットを下へ繰り返した 8 ビット
+const fn widen6(value: u32) -> u8 {
+    let value = value & 0x3F;
+    let [low, ..] = ((value << 2) | (value >> 4)).to_le_bytes();
+    low
+}
+
 /// 色を `depth` の生の画素にする。8 ビットは `palette` の最も近い色の番号。
 ///
 /// # 契約
@@ -194,8 +228,9 @@ const fn widen5(value: u32) -> u8 {
 pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     let (red, green, blue) = (u32::from(color.red), u32::from(color.green), u32::from(color.blue));
     match depth {
-        Depth::Indexed8 => color.nearest(palette),
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
         Depth::Rgb555 => Some(((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3)),
+        Depth::Rgb565 => Some(((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)),
         Depth::Rgb24 | Depth::Rgb32 => Some((red << 16) | (green << 8) | blue),
     }
 }
@@ -211,8 +246,9 @@ pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
 pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
     let [blue, green, red, _] = raw.to_le_bytes();
     match depth {
-        Depth::Indexed8 => palette.get(usize::try_from(raw & 0xFF).ok()?).map(|quad| quad.rgb()),
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => palette.get(usize::try_from(raw & depth.mask()).ok()?).map(|quad| quad.rgb()),
         Depth::Rgb555 => Some(Rgb { red: widen5(raw >> 10), green: widen5(raw >> 5), blue: widen5(raw) }),
+        Depth::Rgb565 => Some(Rgb { red: widen5(raw >> 11), green: widen6(raw >> 5), blue: widen5(raw) }),
         Depth::Rgb24 | Depth::Rgb32 => Some(Rgb { red, green, blue }),
     }
 }
@@ -620,6 +656,17 @@ impl Layout {
             return None;
         }
         let row = self.band(y, y.checked_add(1)?)?;
+        if self.depth.packed() {
+            // バイトの境に揃わない画素: 帯は左端をバイトの境の画素へ丸め、バイト列は列の
+            // 範囲を含む全体。右端もバイトの境へ切り上げる (読み書きは画素ごとに正確)。
+            let per_byte = 8u32.checked_div(u32::from(self.depth.bits()))?;
+            let left = left.checked_div(per_byte)?.checked_mul(per_byte)?;
+            let right = right.checked_add(per_byte.checked_sub(1)?)?.checked_div(per_byte)?.checked_mul(per_byte)?.min(self.width);
+            let first = left.checked_mul(u32::from(self.depth.bits()))? / 8;
+            let last = right.checked_mul(u32::from(self.depth.bits()))?.checked_add(7)? / 8;
+            let offset = row.offset.checked_add(first)?;
+            return Some(Band { left, right, offset, len: last.checked_sub(first)?, ..row });
+        }
         let size = u32::try_from(self.depth.bytes()).ok()?;
         let offset = row.offset.checked_add(left.checked_mul(size)?)?;
         Some(Band { left, right, offset, len: right.checked_sub(left)?.checked_mul(size)?, ..row })
@@ -654,8 +701,32 @@ impl Band {
         }
         let row = if self.layout.top_down { y.checked_sub(self.top)? } else { self.bottom.checked_sub(1)?.checked_sub(y)? };
         let column = x.checked_sub(self.left)?;
-        let at = row.checked_mul(self.layout.stride)?.checked_add(column.checked_mul(u32::try_from(self.layout.depth.bytes()).ok()?)?)?;
-        usize::try_from(at).ok()
+        if self.layout.depth.packed() {
+            // バイトの境に揃わない画素: 帯の左端はバイトの境に揃えてある (span が丸める) ので、
+            // 画素のビットは帯の先頭から column・bits ビットの位置。画素はバイトをまたがない。
+            let bits = u32::from(self.layout.depth.bits());
+            let bit = row.checked_mul(self.layout.stride.checked_mul(8)?)?.checked_add(column.checked_mul(bits)?)?;
+            usize::try_from(bit.checked_add(7)? / 8).ok()
+        } else {
+            let at = row.checked_mul(self.layout.stride)?.checked_add(column.checked_mul(u32::try_from(self.layout.depth.bytes()).ok()?)?)?;
+            usize::try_from(at).ok()
+        }
+    }
+
+    /// 帯の先頭からの画素のビットの位置 (バイトの境に揃わない形式用。画素はバイトをまたがない)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 帯の外の画素なら `None`
+    /// - 後: 帯の先頭のバイトの最上位ビットを 0 とする、画素の最上位ビットの位置
+    fn bit_at(self, x: u32, y: u32) -> Option<u32> {
+        if x < self.left || x >= self.right || y < self.top || y >= self.bottom {
+            return None;
+        }
+        let column = x.checked_sub(self.left)?;
+        let row = if self.layout.top_down { y.checked_sub(self.top)? } else { self.bottom.checked_sub(1)?.checked_sub(y)? };
+        let bits = u32::from(self.layout.depth.bits());
+        row.checked_mul(self.layout.stride.checked_mul(8)?)?.checked_add(column.checked_mul(bits)?)
     }
 
     /// 帯 `bytes` から画素 (x, y) の生の値を読む。
@@ -666,6 +737,14 @@ impl Band {
     /// - 後: 画素の生の値 (形式の幅だけ) @test(bands_follow_the_row_order)
     #[must_use]
     pub fn get(self, bytes: &[u8], x: u32, y: u32) -> Option<u32> {
+        if self.layout.depth.packed() {
+            let bit = self.bit_at(x, y)?;
+            let byte = usize::try_from(bit / 8).ok()?;
+            let bits = u32::from(self.layout.depth.bits());
+            let shift = 8u32.checked_sub(bit % 8)?.checked_sub(bits)?;
+            let mask = self.layout.depth.mask();
+            return Some((u32::from(*bytes.get(byte)?) >> shift) & mask);
+        }
         let at = self.at(x, y)?;
         let part = bytes.get(at..at.checked_add(self.layout.depth.bytes())?)?;
         let mut word = [0u8; 4];
@@ -683,6 +762,18 @@ impl Band {
     #[must_use]
     pub fn put(self, bytes: &mut [u8], x: u32, y: u32, raw: u32) -> Option<()> {
         let depth = self.layout.depth;
+        if depth.packed() {
+            let bit = self.bit_at(x, y)?;
+            let byte = usize::try_from(bit / 8).ok()?;
+            let bits = u32::from(depth.bits());
+            let shift = 8u32.checked_sub(bit % 8)?.checked_sub(bits)?;
+            let mask = depth.mask();
+            let value = u8::try_from((raw & mask) << shift).ok()?;
+            let clearing = u8::try_from(mask << shift).ok()?;
+            let cell = bytes.get_mut(byte)?;
+            *cell = (*cell & !clearing) | value;
+            return Some(());
+        }
         let at = self.at(x, y)?;
         let word = (raw & depth.mask()).to_le_bytes();
         bytes.get_mut(at..at.checked_add(depth.bytes())?)?.copy_from_slice(word.get(..depth.bytes())?);
