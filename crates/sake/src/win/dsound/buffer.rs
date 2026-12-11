@@ -77,6 +77,7 @@ pub(super) fn query_interface_buffer(win: &mut Windows, env: &mut Env<'_>, this:
                 let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDNOTIFY, Kind::Notify { buffer: this })?;
                 let Kind::Buffer(buffer) = dobject_mut(win, API, this)? else { return Err(unsupported(API, "バッファでない DirectSound のオブジェクト")) };
                 buffer.notify_object = Some(addr);
+                buffer.notify_hold = true;
                 addr
             };
             dwrite(win, env, API, out, &addr.to_le_bytes())?;

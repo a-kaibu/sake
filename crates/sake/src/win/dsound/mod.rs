@@ -126,6 +126,8 @@ pub(crate) struct Buffer {
     pub(crate) notify_looping: bool,
     /// バッファから引いた IDirectSoundNotify (同じポインタを返すため)。
     pub(crate) notify_object: Option<u32>,
+    /// 生きている IDirectSoundNotify がバッファの存続を支えている。
+    pub(crate) notify_hold: bool,
     /// 通知のスレッドと起こす印。
     pub(crate) notify_service: Option<(ThreadId, ObjectId)>,
 }

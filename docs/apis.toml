@@ -7465,11 +7465,11 @@ verified = ["dsound.golden: ntfy-qi-self"]
 module = "dsound"
 name = "IDirectSoundNotify::Release"
 args = 1
-contract = "参照の数を一つ減らし、残りの数を返す。0 ならオブジェクトを外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "参照の数を一つ減らし、残りの数を返す。0 なら Notify を外し、その Notify が支えていたバッファの見せる参照も既に 0 ならバッファも外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
 ]
-verified = ["dsound.golden: ntfy-rel"]
+verified = ["dsound.golden: ntfy-rel, norel-release, life-nrel, use-nrel"]
 
 [[api]]
 module = "dsound"
@@ -7484,7 +7484,7 @@ unsupported = [
     "バッファでない通知対象",
     "大きすぎる通知の列",
 ]
-verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-dupevent, snp-playing-set, snp-playing-clear, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop, nat-wait-stop, pos0-wait, startpos-wait, loop-wait1, loop-wait2, jump-wait, back-wait1, back-wait2, norel-wait"]
+verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-dupevent, snp-playing-set, snp-playing-clear, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop, nat-wait-stop, pos0-wait, startpos-wait, loop-wait1, loop-wait2, jump-wait, back-wait1, back-wait2, norel-wait, use-clear, use-set"]
 
 [[api]]
 module = "dsound"
@@ -7512,11 +7512,11 @@ verified = ["dsound.golden: buf-qi-self"]
 module = "dsound"
 name = "IDirectSoundBuffer::Release"
 args = 1
-contract = "参照の数を一つ減らし、残りの数を返す。0 ならオブジェクトを外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "参照の数を一つ減らし、残りの数を返す。生きている Notify があれば、返す数が 0 でもバッファは Notify のために残る。無ければ 0 でオブジェクトを外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
 ]
-verified = ["dsound.golden: buf-rel"]
+verified = ["dsound.golden: buf-rel, life-bufrel, use-bufrel"]
 
 [[api]]
 module = "dsound"

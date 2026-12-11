@@ -852,6 +852,41 @@ void entry(void) {
         }
     }
 
+    /* バッファと通知の参照の数え方 */
+    {
+        void *lbuf = make_notify_buffer(ds, 17640);
+        if (lbuf != NULL) {
+            void *ln = notify_of(lbuf);
+            line("life-qi", ln != NULL ? 1 : 0);
+            line("life-bufrel", ((RELF)(*(void ***)lbuf)[2])(lbuf));
+            if (ln != NULL) {
+                line("life-nrel", ((RELF)(*(void ***)ln)[2])(ln));
+            }
+        }
+    }
+
+    /* バッファを先に手放した後の通知の interface */
+    {
+        void *ubuf = make_notify_buffer(ds, 17640);
+        if (ubuf != NULL) {
+            void *un = notify_of(ubuf);
+            line("use-qi", un != NULL ? 1 : 0);
+            line("use-bufrel", ((RELF)(*(void ***)ubuf)[2])(ubuf));
+            if (un != NULL) {
+                HANDLE uev = CreateEventA(NULL, 0, 0, NULL);
+                BYTE up[8];
+                DWORD iz;
+                for (iz = 0; iz < sizeof up; iz++) { up[iz] = 0; }
+                line("use-clear", (DWORD)((SNP)(*(void ***)un)[3])(un, 0, NULL));
+                poke32(up, 0, 4410);
+                poke32(up, 4, (DWORD)uev);
+                line("use-set", (DWORD)((SNP)(*(void ***)un)[3])(un, 1, up));
+                line("use-nrel", ((RELF)(*(void ***)un)[2])(un));
+                CloseHandle(uev);
+            }
+        }
+    }
+
     line("rel-main", ((RELF)vt[2])(ds));
 
     /* 参照の規則: 新しく作ってすぐ手放すと何が返るか。二つ作ると同じか。 */

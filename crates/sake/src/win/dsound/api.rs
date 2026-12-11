@@ -9,7 +9,7 @@ use crate::guest::{PAGE, Va, align_up};
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::com::Interface;
-use crate::win::{Env, Reply, Windows};
+use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している dsound の関数。
 pub static APIS: [Api; 2] = [
@@ -174,35 +174,63 @@ pub(super) fn dretain(win: &mut Windows, api: &'static str, this: u32) -> Result
     Ok(object.refs)
 }
 
+/// オブジェクトと区画を外す。バッファなら通知のスレッドを起こして終わらせる。
+///
+/// # 契約
+/// - 前: `this` は DirectSound のオブジェクト @caller
+/// - 拒む: オブジェクトが無いか、区画を空けられなければ `End`
+/// - 後: オブジェクトと区画が無い
+/// - 変える: win.dsound, win.com, env
+/// - 失敗: 変えうる win.dsound, env — オブジェクトを外した後で区画を空ける途中で止まる
+fn remove_object(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<(), End> {
+    let object = win.dsound.objects.remove(&this).ok_or(state("外す DirectSound のオブジェクトが無い"))?;
+    if let Kind::Buffer(buffer) = &object.kind
+        && let Some((_, wake)) = buffer.notify_service
+    {
+        env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+    }
+    win.com_free(env, this)?;
+    Ok(())
+}
+
 /// 参照を一つ手放す。0 になればオブジェクトと区画を外す。手放した後の数を返す。
+///
+/// Notify が生きているバッファは、見せる参照が 0 でも Notify のために残る。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`
-/// - 後: 参照を一つ減らし、0 になればオブジェクトを忘れて区画を空ける。減らした後の数を返す
+/// - 後: 参照を一つ減らし、0 でも Notify に支えられたバッファでなければオブジェクトを忘れて区画を空ける。減らした後の数を返す
 /// - 変える: win.dsound, win.com, env
 /// - 失敗: 変えうる win.dsound, env — オブジェクトを外した後で区画を空ける途中で止まる
 pub(super) fn ddrop(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32) -> Result<u32, End> {
     let object = win.dsound.objects.get_mut(&this).ok_or(unsupported(api, "DirectSound のオブジェクトでないポインタ"))?;
     object.refs = object.refs.saturating_sub(1);
     let refs = object.refs;
-    if refs == 0 {
-        if let Kind::Buffer(buffer) = &object.kind
-            && let Some((_, wake)) = buffer.notify_service
+    if refs != 0 {
+        return Ok(refs);
+    }
+    if matches!(&object.kind, Kind::Buffer(buffer) if buffer.notify_hold) {
+        return Ok(refs);
+    }
+    let mut destroy_owner = None;
+    if let Kind::Notify { buffer } = &object.kind {
+        let owner = *buffer;
+        if let Some(owner_object) = win.dsound.objects.get_mut(&owner)
+            && let Kind::Buffer(owner_buffer) = &mut owner_object.kind
         {
-            env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
-        }
-        if let Kind::Notify { buffer } = &object.kind {
-            let owner = *buffer;
-            if let Some(owner_object) = win.dsound.objects.get_mut(&owner)
-                && let Kind::Buffer(owner_buffer) = &mut owner_object.kind
-                && owner_buffer.notify_object == Some(this)
-            {
+            if owner_buffer.notify_object == Some(this) {
                 owner_buffer.notify_object = None;
             }
+            owner_buffer.notify_hold = false;
+            if owner_object.refs == 0 {
+                destroy_owner = Some(owner);
+            }
         }
-        win.dsound.objects.remove(&this);
-        win.com_free(env, this)?;
+    }
+    remove_object(win, env, this)?;
+    if let Some(owner) = destroy_owner {
+        remove_object(win, env, owner)?;
     }
     Ok(refs)
 }
@@ -521,6 +549,7 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
         notify_was_playing: false,
         notify_looping: false,
         notify_object: None,
+        notify_hold: false,
         notify_service: None,
     };
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(buffer))?;
