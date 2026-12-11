@@ -147,6 +147,13 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 既定は status 0x01fff000・minx/miny=2048.0・maxx/maxy=0。SetClipStatus は flags のビット 1 で status・ビット 2 で x/y を選んで更新し、flags 0 は何もしない。flags に 0x3 の外のビットがあれば E_INVALIDARG。順序の逆転や NaN は検査しない
 - クリップ面の vtable は SetClipPlane が先・GetClipPlane が後。0 から 31 の未設定の面は 0。実機は index を検査しないが、32 以上の get は初期化されていないメモリを読むので oracle に入れない
 
+## DirectSound の通知 (dsound.golden)
+
+- IDirectSoundNotify は DSBCAPS_CTRLPOSITIONNOTIFY 付きバッファだけから QueryInterface できる。Notify の自身は同じポインタ、IUnknown は別 facade。
+- SetNotificationPositions は count 0/NULL を許し、非 0 count の NULL、末尾ちょうどか範囲外の位置、NULL/不正イベント、重複位置を E_INVALIDARG。DSBPN_OFFSETSTOP は有効。
+- 通知は DirectSound のサービススレッドが再生位置を時計で追い、位置を越えるとイベントを signal する。明示の Stop では DSBPN_OFFSETSTOP を signal する (実機測定済み)。非ループ再生の自然な終わりも同じ経路で signal する実装だが、その境界は未測定。サービスの入口は winmm と同じ音サービスの gate を使い、thread 番号で winmm/dsound を振り分ける。
+- イベントを閉じた後の所有権・保持規則と、通知位置の張り替え中の境界条件は未測定。
+
 ## 次の手 (lines.txt 残り)
 
 Ellipse 654 ケースが最大。他に Polygon/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。

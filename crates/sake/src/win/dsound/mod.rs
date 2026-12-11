@@ -11,7 +11,7 @@ pub mod vtables;
 
 use std::collections::BTreeMap;
 
-use kome::Instant;
+use kome::{Instant, ObjectId, ThreadId};
 
 /// 一つのオブジェクト。
 #[derive(Debug)]
@@ -116,6 +116,10 @@ pub(crate) struct Buffer {
     pub(crate) notify_cursor: u32,
     /// 通知のために最後に確かめたとき再生していたか。
     pub(crate) notify_was_playing: bool,
+    /// 通知のために最後に確かめたときループしていたか。
+    pub(crate) notify_looping: bool,
+    /// 通知のスレッドと起こす印。
+    pub(crate) notify_service: Option<(ThreadId, ObjectId)>,
 }
 
 impl Buffer {
@@ -197,4 +201,6 @@ impl Buffer {
 pub struct Dsound {
     /// COM の区画の番地からオブジェクトへ。
     pub(crate) objects: BTreeMap<u32, Object>,
+    /// 通知のスレッドからバッファのオブジェクトへ。
+    pub(crate) services: BTreeMap<ThreadId, u32>,
 }

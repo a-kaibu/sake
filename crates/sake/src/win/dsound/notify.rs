@@ -82,6 +82,7 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _
         buffer.notifications.clear();
         buffer.notify_cursor = buffer.position(now);
         buffer.notify_was_playing = buffer.is_playing(now);
+        buffer.notify_looping = matches!(buffer.playing, Some(play) if play.looping);
         return Ok(Reply::Return(DS_OK));
     }
     if positions == 0 {
@@ -101,7 +102,7 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _
         if !valid_offset || !valid_event || found.iter().any(|entry: &Notification| entry.offset == offset) {
             return Ok(Reply::Return(E_INVALIDARG));
         }
-  
+
         found.push(Notification { offset, event });
     }
     let now = env.kernel.now();
@@ -109,12 +110,14 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _
     buffer.notifications = found;
     buffer.notify_cursor = buffer.position(now);
     buffer.notify_was_playing = buffer.is_playing(now);
+    buffer.notify_looping = matches!(buffer.playing, Some(play) if play.looping);
     scan(win, env, target)?;
+    wake_service(win, env, target)?;
     Ok(Reply::Return(DS_OK))
 }
 
-/// 今の再生位置までに越えた通知を合図する。非同期の通知スレッドはまだ無いので、
-/// バッファの操作の境で確かめる。
+/// 今の再生位置までに越えた通知を合図する。バッファの操作の境でも確かめ、
+/// 時間で進む分は通知のスレッドが確かめる。
 ///
 /// # 契約
 /// - 前: なし
@@ -131,6 +134,8 @@ pub(crate) fn scan(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<
         let playing = buffer.is_playing(now);
         let previous = buffer.notify_cursor;
         let looping = matches!(buffer.playing, Some(play) if play.looping);
+        let interval_looping = if playing { looping } else { buffer.notify_looping };
+        let interval_playing = playing || buffer.notify_was_playing;
         for note in &buffer.notifications {
             if note.offset == STOP {
                 if buffer.notify_was_playing && !playing {
@@ -138,7 +143,7 @@ pub(crate) fn scan(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<
                 }
                 continue;
             }
-            let crossed = if playing && looping && buffer.bytes != 0 {
+            let crossed = if interval_playing && interval_looping && buffer.bytes != 0 {
                 let size = buffer.bytes;
                 let elapsed = current.wrapping_add(size).wrapping_sub(previous).checked_rem(size).unwrap_or(0);
                 let at = note.offset.wrapping_add(size).wrapping_sub(previous).checked_rem(size).unwrap_or(0);
@@ -146,12 +151,13 @@ pub(crate) fn scan(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<
             } else {
                 previous < note.offset && note.offset <= current
             };
-            if playing && crossed {
+            if interval_playing && crossed {
                 fire.push(note.event);
             }
         }
         buffer.notify_cursor = current;
         buffer.notify_was_playing = playing;
+        buffer.notify_looping = looping;
     }
     for handle in fire {
         if let Some(Object::Event(object)) = win.handles.get(Handle(handle)) {
@@ -159,4 +165,136 @@ pub(crate) fn scan(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<
         }
     }
     Ok(())
+}
+
+
+/// 既にあれば通知のスレッドを起こす。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: バッファでないか kome の失敗なら `End`
+/// - 後: 通知のスレッドがあれば起こす印を立てる。無ければ何もしない
+/// - 変える: env
+/// - 失敗: 変えうる env — 合図の途中で止まる
+pub(crate) fn poke_service(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
+    let existing = {
+        let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
+        buffer.notify_service
+    };
+    if let Some((_, wake)) = existing {
+        env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+    }
+    Ok(())
+}
+
+const SERVICE_STACK: u32 = 0x1_0000;
+const RETRIES: usize = 8;
+
+/// 通知のスレッドを起こす。まだ無ければ作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: バッファでない、資源が尽きる、スレッドを作れないなら `End`
+/// - 後: 通知のスレッドがあり、起こす印が立つ
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 資源かスレッドを作る途中で止まる
+fn wake_service(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
+    let existing = {
+        let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
+        buffer.notify_service
+    };
+    if existing.is_some() {
+        return poke_service(win, env, target);
+    }
+    let wake = crate::end::or_limit(env.kernel.create_object(win.process, kome::SignalSpec::new(kome::SignalMode::Consume, 1)))?.map_err(End::Limit)?;
+    let gate = win.wave_service_gate();
+    let id = win.spawn(env, crate::guest::Va::new(gate), target, SERVICE_STACK, crate::win::TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
+    let service = win.records.thread(id).ok_or(crate::win::state("通知のスレッドが無い"))?;
+    win.dsound.services.insert(service, target);
+    {
+        let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
+        buffer.notify_service = Some((service, wake));
+    }
+    env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+    Ok(())
+}
+
+/// バイト数を鳴らすナノ秒 (切り上げ)。
+///
+/// # 契約
+/// - 前: `bytes_per_second` は 0 でない
+/// - 拒む: 失敗しない
+/// - 後: `bytes` を `bytes_per_second` で鳴らすナノ秒
+fn nanos_for(bytes: u64, bytes_per_second: u64) -> u64 {
+    let nanos = u128::from(bytes).saturating_mul(1_000_000_000).div_ceil(u128::from(bytes_per_second));
+    u64::try_from(nanos).unwrap_or(u64::MAX)
+}
+
+/// 次に通知を確かめる期限。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 再生中なら次の位置通知か停止通知を越える時刻。無ければ `None`
+fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant> {
+    if !buffer.is_playing(now) || buffer.bytes == 0 {
+        return None;
+    }
+    let speed = buffer.bytes_per_second();
+    if speed == 0 {
+        return None;
+    }
+    let current = buffer.notify_cursor;
+    let looping = matches!(buffer.playing, Some(play) if play.looping);
+    let mut best: Option<u64> = None;
+    for note in &buffer.notifications {
+        let delta = if note.offset == STOP {
+            if looping { continue; }
+            buffer.bytes.saturating_sub(current)
+        } else if looping {
+            let size = buffer.bytes;
+            let at = note.offset.wrapping_add(size).wrapping_sub(current).checked_rem(size).unwrap_or(0);
+            if at == 0 { size } else { at }
+        } else if note.offset > current {
+            note.offset.wrapping_sub(current)
+        } else {
+            continue;
+        };
+        let nanos = nanos_for(u64::from(delta), speed);
+        best = Some(best.map_or(nanos, |old| old.min(nanos)));
+    }
+    best.and_then(|nanos| now.checked_add(kome::Duration::from_nanos(nanos)))
+}
+
+/// 通知のスレッドの一回分: 越えた位置を合図し、次の期限か起こす印まで待つ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: スレッドに対応するバッファが無いか、scan の拒むものなら `End`
+/// - 後: 越えた通知を合図し、次の期限か起こす印まで待つ。バッファが無ければスレッドを終える
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 合図した後で止まる
+pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: kome::ThreadId) -> Result<Reply, End> {
+    let Some(&target) = win.dsound.services.get(&thread) else {
+        env.kernel.terminate_thread(thread, kome::ExitCode::new(0))?;
+        return Ok(Reply::Ended);
+    };
+    if !matches!(win.dsound.objects.get(&target).map(|object| &object.kind), Some(Kind::Buffer(_))) {
+        win.dsound.services.remove(&thread);
+        env.kernel.terminate_thread(thread, kome::ExitCode::new(0))?;
+        return Ok(Reply::Ended);
+    }
+    for _ in 0..RETRIES {
+        scan(win, env, target)?;
+        let now = env.kernel.now();
+        let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
+        let wake = buffer.notify_service.map(|(_, wake)| wake).ok_or(crate::win::state("通知の起こす印が無い"))?;
+        let deadline = next_due(buffer, now).map_or(kome::Deadline::Never, kome::Deadline::At);
+        match crate::end::or_limit(env.kernel.wait(thread, &[wake], kome::WaitMode::Any, deadline, kome::Interruptible::No))? {
+            Ok(kome::WaitStart::Blocked) => return Ok(Reply::Block(crate::win::Pending::Wave)),
+            Ok(kome::WaitStart::Done(_)) => {}
+            Err(resource) => return Err(End::Limit(resource)),
+        }
+    }
+    Err(crate::win::state("通知の待ちが何も無いのに解け続けた"))
 }

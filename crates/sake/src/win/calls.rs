@@ -4,6 +4,18 @@ use super::*;
 use crate::win::callback::After;
 
 impl Windows {
+    /// 音のサービスのスレッドを一件進める。
+    ///
+    /// # 契約
+    /// - 前: `thread` は音のサービスのスレッド @caller
+    /// - 拒む: 担当するサービスの拒むものなら `End`
+    /// - 後: DirectSound のスレッドなら通知を、winmm のスレッドなら音の通知を進める
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — サービスの途中で止まる
+    fn wave_service(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
+        if self.dsound.services.contains_key(&thread) { dsound::notify::service(self, env, thread) } else { winmm::api::service(self, env, thread) }
+    }
+
     /// 実行器が境界の `addr` で止まった。関数を処理するか、スレッドを終わらせる。
     ///
     /// # 契約
@@ -55,7 +67,7 @@ impl Windows {
             GateTarget::WaveService => {
                 // 戻る所の無いスレッド。待ちが解けたらまた入口から処理する。
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                let reply = winmm::api::service(self, env, thread)?;
+                let reply = self.wave_service(env, thread)?;
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::TimerService => {
@@ -134,7 +146,7 @@ impl Windows {
                 self.reply(env, thread, frame, reply)
             }
             Pending::Wave => {
-                let reply = winmm::api::service(self, env, thread)?;
+                let reply = self.wave_service(env, thread)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Timer => {

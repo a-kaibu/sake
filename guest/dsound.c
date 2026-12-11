@@ -585,7 +585,9 @@ void entry(void) {
                         poke32(posn, 12, (DWORD)ev2);
                         line("snp-signal-setup", (DWORD)((SNP)nv[3])(notify, 2, posn));
                         line("ntfy-play", (DWORD)((PLAY)nbv[12])(nbuf, 0, 0, 0));
+                        line("ntfy-wait-pos", WaitForSingleObject(ev1, 500) == 0 ? 1 : 0);
                         line("ntfy-stop", (DWORD)((STOPF)nbv[18])(nbuf));
+                        line("ntfy-wait-stop", WaitForSingleObject(ev2, 500) == 0 ? 1 : 0);
                         CloseHandle(ev1);
                         CloseHandle(ev2);
                         line("ntfy-rel", ((RELF)nv[2])(notify));

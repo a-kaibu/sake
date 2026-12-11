@@ -186,6 +186,11 @@ pub(super) fn ddrop(win: &mut Windows, env: &mut Env<'_>, api: &'static str, thi
     object.refs = object.refs.saturating_sub(1);
     let refs = object.refs;
     if refs == 0 {
+        if let Kind::Buffer(buffer) = &object.kind
+            && let Some((_, wake)) = buffer.notify_service
+        {
+            env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+        }
         win.dsound.objects.remove(&this);
         win.com_free(env, this)?;
     }
@@ -500,6 +505,8 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
         notifications: Vec::new(),
         notify_cursor: 0,
         notify_was_playing: false,
+        notify_looping: false,
+        notify_service: None,
     };
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(buffer))?;
     dwrite(win, env, API, out, &addr.to_le_bytes())?;

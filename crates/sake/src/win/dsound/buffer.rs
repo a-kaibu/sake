@@ -266,14 +266,26 @@ pub(super) fn get_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: win
-/// - 失敗: 何も変えない
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 周波数を変えた後で通知のスレッドの合図に失敗することがある
 pub(super) fn set_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, freq]: [u32; 2]) -> Result<Reply, End> {
-    let _ = env;
     if freq != 0 && !(100..=200000).contains(&freq) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    buffer_mut(win, API, this)?.freq = freq;
+    let target = super::api::resolve_buffer(win, API, this)?;
+    let now = env.kernel.now();
+    super::notify::scan(win, env, target)?;
+    {
+        let buffer = buffer_mut(win, API, this)?;
+        let current = buffer.position(now);
+        if let Some(play) = buffer.playing.as_mut() {
+            play.base = current;
+            play.anchor = now;
+        }
+        buffer.pos = current;
+        buffer.freq = freq;
+    }
+    super::notify::poke_service(win, env, target)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -321,14 +333,28 @@ pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, _p1, _b
     Ok(Reply::Return(DS_OK))
 }
 
+/// 通知を今の位置まで進めて、通知のスレッドを起こす。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: バッファでないか scan/poke の拒むものなら `End`
+/// - 後: 越えた通知を合図し、通知のスレッドがあれば起こす
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 合図の途中で止まる
+fn scan_and_poke(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<(), End> {
+    let target = super::api::resolve_buffer(win, API, this)?;
+    super::notify::scan(win, env, target)?;
+    super::notify::poke_service(win, env, target)
+}
+
 /// Play — 状態のビット 1 (ループなら 4 も)。位置は時計に錨を下ろして進む。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 再生の錨を現在時刻に据えて DS_OK。ループのビットを覚える @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: win
-/// - 失敗: 何も変えない
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 再生を始めた後で通知のスレッドの合図に失敗することがある
 pub(super) fn play(win: &mut Windows, env: &mut Env<'_>, _: At, [this, reserved, _priority, flags]: [u32; 4]) -> Result<Reply, End> {
     if reserved != 0 {
         return Err(unsupported(API, "Play の reserved が 0 でない"));
@@ -337,9 +363,12 @@ pub(super) fn play(win: &mut Windows, env: &mut Env<'_>, _: At, [this, reserved,
         return Err(unsupported(API, "DSBPLAY_LOOPING 以外のフラグ"));
     }
     let now = env.kernel.now();
-    let buffer = buffer_mut(win, API, this)?;
-    let base = buffer.pos;
-    buffer.playing = Some(Play { anchor: now, base, looping: flags & 1 != 0 });
+    {
+        let buffer = buffer_mut(win, API, this)?;
+        let base = buffer.pos;
+        buffer.playing = Some(Play { anchor: now, base, looping: flags & 1 != 0 });
+    }
+    scan_and_poke(win, env, this)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -349,15 +378,18 @@ pub(super) fn play(win: &mut Windows, env: &mut Env<'_>, _: At, [this, reserved,
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 再生を止めて位置を保ち DS_OK。止まっていても DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: win
-/// - 失敗: 何も変えない
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 再生を止めた後で通知のスレッドの合図に失敗することがある
 pub(super) fn stop(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
     let now = env.kernel.now();
-    let buffer = buffer_mut(win, API, this)?;
-    if buffer.playing.is_some() {
-        buffer.pos = buffer.position(now);
-        buffer.playing = None;
+    {
+        let buffer = buffer_mut(win, API, this)?;
+        if buffer.playing.is_some() {
+            buffer.pos = buffer.position(now);
+            buffer.playing = None;
+        }
     }
+    scan_and_poke(win, env, this)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -367,19 +399,30 @@ pub(super) fn stop(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 範囲の内なら位置を据えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: win
-/// - 失敗: 何も変えない
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 位置を変えた後で通知のスレッドの合図に失敗することがある
 pub(super) fn set_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, [this, pos]: [u32; 2]) -> Result<Reply, End> {
     let now = env.kernel.now();
-    let buffer = buffer_mut(win, API, this)?;
-    if pos > buffer.bytes {
-        return Ok(Reply::Return(E_INVALIDARG));
+    let target = super::api::resolve_buffer(win, API, this)?;
+    {
+        let buffer = buffer_mut(win, API, this)?;
+        if pos > buffer.bytes {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
     }
-    if let Some(play) = buffer.playing.as_mut() {
-        play.base = pos;
-        play.anchor = now;
+    super::notify::scan(win, env, target)?;
+    {
+        let buffer = buffer_mut(win, API, this)?;
+        if let Some(play) = buffer.playing.as_mut() {
+            play.base = pos;
+            play.anchor = now;
+        }
+        buffer.pos = pos;
+        buffer.notify_cursor = pos;
+        buffer.notify_was_playing = buffer.is_playing(now);
+        buffer.notify_looping = matches!(buffer.playing, Some(play) if play.looping);
     }
-    buffer.pos = pos;
+    super::notify::poke_service(win, env, target)?;
     Ok(Reply::Return(DS_OK))
 }
 
