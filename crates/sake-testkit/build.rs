@@ -7,7 +7,7 @@
 use sake_guestbuild::{compile, import_library, link_dll, link_exe};
 
 /// ビルドするゲスト。
-const GUESTS: [&str; 238] = ["headless", "exit_during_read", "benchclick", "window", "gdi", "audio", "input", "gui", "ddraw", "ddcaps", "ddenum", "ddquery", "ddsurfq", "ddmode", "ddrest", "ddlegacy", "ddobj", "ddver", "ddflip", "ddpal", "dddc", "ddlock", "ddkey", "ddclip", "ddover", "ddstretch", "gdihatch", "gdipat", "gdiblend", "gditrans", "gdimask", "gdiplg", "gdigrad", "gdistr", "gdiline", "gdicurve", "gdipoly", "gdiround", "gdiframe", "gdibits", "gdistretch", "gditodev", "gdiget", "gdirect", "gdiarc", "gdirgn", "gdiclip", "gditext", "gdifont", "gdidraw",
+const GUESTS: [&str; 239] = ["headless", "exit_during_read", "benchclick", "dsound", "window", "gdi", "audio", "input", "gui", "ddraw", "ddcaps", "ddenum", "ddquery", "ddsurfq", "ddmode", "ddrest", "ddlegacy", "ddobj", "ddver", "ddflip", "ddpal", "dddc", "ddlock", "ddkey", "ddclip", "ddover", "ddstretch", "gdihatch", "gdipat", "gdiblend", "gditrans", "gdimask", "gdiplg", "gdigrad", "gdistr", "gdiline", "gdicurve", "gdipoly", "gdiround", "gdiframe", "gdibits", "gdistretch", "gditodev", "gdiget", "gdirect", "gdiarc", "gdirgn", "gdiclip", "gditext", "gdifont", "gdidraw",
     "gdiellrgn", "d3dver", "d3d7dev", "d3d7enum", "d3d7draw", "d3d7tri", "d3d7line", "d3d7fmt", "d3d7rt", "d3d7tex", "d3d7vp", "d3d7idx", "d3d7blend", "d3d7atest", "d3d7tss", "d3d7tex32", "d3d7light", "d3d7zbuf",
     "d3d7vert",
     "d3d7xform", "d3d7vb", "d3d7ckey", "d3d7pv", "d3d7misc", "d3d7fog", "d3d7csv", "d3d7pvs", "d3d7sb", "d3d7clip", "d3d7dps", "d3d7load",
@@ -31,7 +31,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 12] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "version", "shell32", "mpr"];
+const DLLS: [&str; 13] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "version", "shell32", "mpr", "dsound"];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs()?;

@@ -26,6 +26,7 @@ mod crt;
 mod ctype;
 mod dynamic;
 pub mod ddraw;
+pub mod dsound;
 mod env;
 mod environ;
 mod folders;
@@ -385,6 +386,7 @@ pub struct Windows {
     com: com::Com,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
+    dsound: dsound::Dsound,
 }
 
 /// # 契約
@@ -521,6 +523,7 @@ impl Windows {
             winmm: winmm::Winmm::new(speakers),
             com: com::Com::default(),
             ddraw: ddraw::Ddraw::default(),
+            dsound: dsound::Dsound::default(),
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);

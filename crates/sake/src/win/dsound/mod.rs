@@ -1,0 +1,174 @@
+//! DirectSound: dsound.dll の `DirectSoundCreate` と、IDirectSound・IDirectSoundBuffer の方法。
+//!
+//! オブジェクトはゲストのメモリの COM の区画 ([`super::com`]) で、その番地から状態を引く。
+//! バッファの音のデータはゲストのメモリに置き、Lock はその番地を返す。再生の位置は時計に
+//! 錨を下ろして進める。返す値は Windows 実機の出力 (guest/dsound.golden) で確かめる。
+
+pub mod api;
+pub mod buffer;
+pub mod vtables;
+
+use std::collections::BTreeMap;
+
+use kome::Instant;
+
+/// 一つのオブジェクト。
+#[derive(Debug)]
+pub(crate) struct Object {
+    /// 参照の数。
+    pub(crate) refs: u32,
+    /// 種類と状態。
+    pub(crate) kind: Kind,
+}
+
+/// オブジェクトの種類。
+#[derive(Debug)]
+pub(crate) enum Kind {
+    /// IDirectSound。
+    Device(Device),
+    /// IDirectSound の IUnknown — 実機は本体とは別のポインタを返す (dsound.golden の qi-unk-same=0)。
+    /// 参照の数は別に数える。
+    DeviceUnknown {
+        /// IDirectSound のオブジェクト。
+        device: u32,
+    },
+    /// IDirectSoundBuffer。
+    Buffer(Buffer),
+    /// IDirectSoundBuffer の IUnknown — 本体とは別のポインタ (dsound.golden の buf-unk-same=0)。
+    BufferUnknown {
+        /// IDirectSoundBuffer のオブジェクト。
+        buffer: u32,
+    },
+}
+
+/// IDirectSound の状態。
+#[derive(Debug)]
+pub(crate) struct Device {
+    /// 協調レベル (0 はまだ据えていない)。
+    pub(crate) coop_level: u32,
+    /// 協調レベルを据えた窓。
+    pub(crate) coop_hwnd: u32,
+}
+
+/// 再生の状態 — 時計に錨を下ろした位置。
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Play {
+    /// 再生を始めた (または位置を据え直した) 時刻。
+    pub(crate) anchor: Instant,
+    /// 錨の時刻での位置 (バイト)。
+    pub(crate) base: u32,
+    /// ループするか。
+    pub(crate) looping: bool,
+}
+
+/// IDirectSoundBuffer の状態。
+#[derive(Debug)]
+pub(crate) struct Buffer {
+    /// 一次バッファか。
+    pub(crate) primary: bool,
+    /// 作ったときの制御のフラグ (DSBCAPS_CTRLFREQUENCY など)。
+    pub(crate) flags: u32,
+    /// バイト数。
+    pub(crate) bytes: u32,
+    /// 形式 — 一秒のバイト数・チャンネル数・ビット・ブロックの大きさ。
+    pub(crate) rate: u32,
+    /// チャンネル数。
+    pub(crate) channels: u16,
+    /// 一つの値のビット数。
+    pub(crate) bits: u16,
+    /// ブロックの大きさ (一つのフレームのバイト数)。
+    pub(crate) align: u16,
+    /// データの番地と確保した長さ。一次バッファは持たない。
+    pub(crate) memory: Option<(u32, u32)>,
+    /// 音量 (100 分の 1 デシベル、0 から -10000)。
+    pub(crate) volume: i32,
+    /// パン (100 分の 1 デシベル、-10000 から 10000)。
+    pub(crate) pan: i32,
+    /// 周波数 (0 は元の rate)。
+    pub(crate) freq: u32,
+    /// 再生の状態。止まっていれば `None`。
+    pub(crate) playing: Option<Play>,
+    /// 止まっている位置 (バイト)。
+    pub(crate) pos: u32,
+}
+
+impl Buffer {
+    /// 再生の周波数 — freq が 0 なら元の rate (dsound.golden の freq-after)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 失敗しない
+    /// - 後: 再生の一秒のサンプル数
+    pub(crate) const fn frequency(&self) -> u32 {
+        if self.freq == 0 { self.rate } else { self.freq }
+    }
+
+    /// 一秒のバイト数 — 周波数 × ブロックの大きさ。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 失敗しない
+    /// - 後: 再生の一秒のバイト数
+    pub(crate) fn bytes_per_second(&self) -> u64 {
+        u64::from(self.frequency()).saturating_mul(u64::from(self.align))
+    }
+
+    /// 錨から時刻 `now` までに進んだバイト数。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 失敗しない
+    /// - 後: 経過した時間に再生の速度を掛けたバイト数
+    fn advanced(&self, play: Play, now: Instant) -> u64 {
+        let elapsed = now.nanos().saturating_sub(play.anchor.nanos());
+        let scaled = u128::from(elapsed).saturating_mul(u128::from(self.bytes_per_second()));
+        let advanced = scaled.checked_div(1_000_000_000u128).unwrap_or(0);
+        u64::try_from(advanced).unwrap_or(u64::MAX)
+    }
+
+    /// 時刻 `now` の再生位置。ループならバイト数で回り、ループでなければ終わりで止まる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 失敗しない
+    /// - 後: 再生位置 (バイト)
+    pub(crate) fn position(&self, now: Instant) -> u32 {
+        match self.playing {
+            Some(play) => {
+                let pos = u64::from(play.base).saturating_add(self.advanced(play, now));
+                if play.looping {
+                    if self.bytes == 0 { 0 } else { pos.checked_rem(u64::from(self.bytes)).and_then(|pos| u32::try_from(pos).ok()).unwrap_or(0) }
+                } else {
+                    u32::try_from(pos.min(u64::from(self.bytes))).unwrap_or(self.bytes)
+                }
+            }
+            None => self.pos,
+        }
+    }
+
+    /// 再生しているか — ループでなければ終わりに着くと止まる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 失敗しない
+    /// - 後: 時刻 `now` に再生のビットが立つか
+    pub(crate) fn is_playing(&self, now: Instant) -> bool {
+        match self.playing {
+            Some(play) => {
+                if play.looping {
+                    true
+                } else {
+                    u64::from(play.base).saturating_add(self.advanced(play, now)) < u64::from(self.bytes)
+                }
+            }
+            None => false,
+        }
+    }
+}
+
+/// dsound.dll の状態。
+#[derive(Debug, Default)]
+pub struct Dsound {
+    /// COM の区画の番地からオブジェクトへ。
+    pub(crate) objects: BTreeMap<u32, Object>,
+}

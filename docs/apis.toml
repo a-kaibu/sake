@@ -7255,3 +7255,303 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
 verified = ["ddobj.golden: pal-init-null"]
+
+[[api]]
+module = "dsound"
+name = "DirectSoundCreate"
+args = 3
+contract = "規定の装置の IDirectSound を作る。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別のオブジェクト。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "規定でない装置の GUID",
+    "書けない出力先",
+]
+verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object"]
+
+[[api]]
+module = "dsound"
+name = "DirectSoundEnumerateA"
+args = 2
+contract = "callback が NULL なら E_INVALIDARG。列挙のコールバックはまだ扱わない。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "列挙のコールバック",
+]
+verified = ["dsound.golden: enum-null"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::QueryInterface"
+args = 3
+contract = "IID_IDirectSound は本体の同じポインタ、IID_IUnknown は別の facade、他は NULL と E_NOINTERFACE。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "読めない引数",
+    "書けない出力先",
+]
+verified = ["dsound.golden: qi-self, qi-unknown, qi-ds8, qi-notify, qi-bogus, qi-dsb, qi-self-same, qi-unk-same"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: qi-self"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 ならオブジェクトを外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: rel-main, rel-fresh-1, rel-second, rel-third-only"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::GetCaps"
+args = 2
+contract = "DSCAPS に実機の能力 (size 0x60・flags 0xf1f・100 から 200000) を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "読めない引数",
+    "書けない出力先",
+    "DSCAPS より小さい大きさ",
+]
+verified = ["dsound.golden: getcaps, caps-size, caps-flags, caps-minrate, caps-maxrate"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::SetCooperativeLevel"
+args = 3
+contract = "NULL の窓かレベル 1-4 の外は E_INVALIDARG。1-4 は覚えて DS_OK。据え直せる。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "装置でないオブジェクトの協調レベル",
+]
+verified = ["dsound.golden: coop-null-1, coop-win-1, coop-win-2, coop-win-3, coop-win-4, coop-win-0, coop-win-5, coop-win-ff, coop-back-2"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::CreateSoundBuffer"
+args = 4
+contract = "実機の行列どおり一次・二次バッファを作る。一次は PRIMARY のみ・bytes 0・形式 NULL。二次は形式と大きさが要る。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "読めない引数",
+    "書けない出力先",
+    "0x14 でない DSBUFFERDESC の大きさ",
+    "PCM でない形式",
+    "大きすぎる音のバッファ",
+]
+verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::QueryInterface"
+args = 3
+contract = "IID_IDirectSoundBuffer は本体の同じポインタ、IID_IUnknown は別の facade、他は NULL と E_NOINTERFACE。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "読めない引数",
+    "書けない出力先",
+]
+verified = ["dsound.golden: buf-qi-self, buf-qi-unknown, buf-qi-notify, buf-qi-bogus, buf-self-same, buf-unk-same"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: buf-qi-self"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 ならオブジェクトを外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: buf-rel"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::GetCaps"
+args = 2
+contract = "DSBCAPS に実機の flags (制御に LOCSOFTWARE を足す) と大きさを書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+    "書けない出力先",
+]
+verified = ["dsound.golden: buf-getcaps-hr, buf-caps-flags, buf-caps-bytes"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::GetCurrentPosition"
+args = 3
+contract = "再生位置を書く。write は再生中なら少し先、止まっていれば同じ位置。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+    "書けない出力先",
+]
+verified = ["dsound.golden: buf-pos0-hr, buf-pos0-play, buf-pos0-write, pos-advanced, pos-write-nonzero, pos-after-stop-zero"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::GetFormat"
+args = 4
+contract = "作ったときの PCM 形式を size の分だけ書き、written に 18 を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+    "書けない出力先",
+]
+verified = ["dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::GetStatus"
+args = 2
+contract = "再生 1・ループ 4 の状態を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+    "書けない出力先",
+]
+verified = ["dsound.golden: buf-status0-hr, buf-status0, status-playing, status-stopped, status-looping"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::GetVolume"
+args = 2
+contract = "音量を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+    "書けない出力先",
+]
+verified = ["dsound.golden: getvol-hr, vol0"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::SetVolume"
+args = 2
+contract = "音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+]
+verified = ["dsound.golden: setvol-0, setvol-neg, setvol-pos, setvol-min"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::GetPan"
+args = 2
+contract = "パンを書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+    "書けない出力先",
+]
+verified = ["dsound.golden: getpan0-hr, pan0"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::SetPan"
+args = 2
+contract = "パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+]
+verified = ["dsound.golden: setpan-0, setpan-neg, setpan-pos, setpan-over"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::GetFrequency"
+args = 2
+contract = "再生の周波数を書いて DS_OK。0 は元の rate として読む。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+    "書けない出力先",
+]
+verified = ["dsound.golden: getfreq-hr, freq0, freq-after"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::SetFrequency"
+args = 2
+contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+]
+verified = ["dsound.golden: setfreq-22050, setfreq-low, setfreq-high, setfreq-zero, freq-after"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::Lock"
+args = 8
+contract = "範囲を確かめ、終端を跨ぐときは二つの部分の番地と長さを書いて DS_OK。範囲の外・あふれ・0 は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+    "書けない出力先",
+    "一次バッファの Lock",
+]
+verified = ["dsound.golden: lock-hr, lock-b1, lock-b2, lock-p2null, lockw-hr, lockw-b1, lockw-b2, lockw-p2null, lock-outside, lock-overrun, lock-zero"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::Unlock"
+args = 5
+contract = "Lock の部分を返す。実機は DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+]
+verified = ["dsound.golden: unlock-hr, unlockw-hr"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::Play"
+args = 4
+contract = "再生の錨を現在時刻に据えて DS_OK。LOOPING なら状態に 4 が立つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+    "Play の reserved が 0 でない",
+    "DSBPLAY_LOOPING 以外のフラグ",
+]
+verified = ["dsound.golden: play-hr, status-playing, play-loop, status-looping"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::Stop"
+args = 1
+contract = "再生を止めて位置を保ち DS_OK。止まっていても DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+]
+verified = ["dsound.golden: stop-hr, status-stopped, pos-after-stop-zero, stop2-hr, stop-stopped"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::SetCurrentPosition"
+args = 2
+contract = "範囲の内なら再生位置を据えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでない DirectSound のオブジェクト",
+]
+verified = ["dsound.golden: setpos0-hr, setpos-outside"]

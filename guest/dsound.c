@@ -1,0 +1,431 @@
+/*
+ * DirectSound の縦の測定: 作成の行列 (NULL・集約・IID)、協調レベル、GetCaps、
+ * バッファの作成の行列 (一次・二次・形式・大きさ)、バッファの照会と操作。
+ *
+ * 出力には、実行のたびに変わる値 (アドレス、ハンドルの数値、再生位置の絶対値) を含めない。
+ */
+#include "out.h"
+#include "user.h"
+#include "ddraw.h"
+
+/* --- IID --- */
+static const GUID IID_UNKNOWN = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const GUID IID_DS = {0x279afa83, 0x4981, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}};
+static const GUID IID_DS8 = {0xc50a7e93, 0xf395, 0x4834, {0x9e, 0xf6, 0x7f, 0xa9, 0x9d, 0xe5, 0x09, 0x66}};
+static const GUID IID_DSB = {0x279afa85, 0x4981, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}};
+/* IID_DSB8 = 6825a449-7524-4d82-920f-50e36ab3ab1e — バッファの QI で使う */
+static const GUID IID_DSNOTIFY = {0xb0210783, 0x89cd, 0x11d0, {0xaf, 0x08, 0x00, 0xa0, 0xc9, 0x25, 0xcd, 0x16}};
+static const GUID IID_BOGUS = {0xdeadbeef, 0x1234, 0x5678, {0x90, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67}};
+
+IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
+IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
+
+typedef HRESULT(WINAPI *DSCREATE)(const void *guid, void **out, void *outer);
+typedef HRESULT(WINAPI *DSENUM)(void *callback, void *ctx);
+typedef HRESULT(WINAPI *QIFN)(void *self, const void *iid, void **out);
+typedef DWORD(WINAPI *RELF)(void *self);
+typedef DWORD(WINAPI *ADDF)(void *self);
+typedef HRESULT(WINAPI *COOP)(void *self, HWND hwnd, DWORD level);
+typedef HRESULT(WINAPI *GETCAPS)(void *self, void *caps);
+typedef HRESULT(WINAPI *CSB)(void *self, void *desc, void **out, void *outer);
+typedef HRESULT(WINAPI *PLAY)(void *self, DWORD r1, DWORD prio, DWORD flags);
+typedef HRESULT(WINAPI *STOPF)(void *self);
+typedef HRESULT(WINAPI *GETPOS)(void *self, DWORD *play, DWORD *write);
+typedef HRESULT(WINAPI *SETPOS)(void *self, DWORD pos);
+typedef HRESULT(WINAPI *GETSTATUS)(void *self, DWORD *status);
+typedef HRESULT(WINAPI *GETFMT)(void *self, void *wfx, DWORD size, DWORD *written);
+typedef HRESULT(WINAPI *SETVOL)(void *self, LONG vol);
+typedef HRESULT(WINAPI *GETVOL)(void *self, LONG *vol);
+typedef HRESULT(WINAPI *SETPAN)(void *self, LONG pan);
+typedef HRESULT(WINAPI *GETPAN)(void *self, LONG *pan);
+typedef HRESULT(WINAPI *SETFREQ)(void *self, DWORD freq);
+typedef HRESULT(WINAPI *GETFREQ)(void *self, DWORD *freq);
+typedef HRESULT(WINAPI *LOCKF)(void *self, DWORD off, DWORD bytes, void **p1, DWORD *b1, void **p2, DWORD *b2, DWORD flags);
+typedef HRESULT(WINAPI *UNLOCKF)(void *self, void *p1, DWORD b1, void *p2, DWORD b2);
+typedef HRESULT(WINAPI *GETBCAPS)(void *self, void *caps);
+IMPORT HANDLE WINAPI CreateEventA(void *attr, int manual, int initial, LPCSTR name);
+IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD millis);
+
+static HANDLE dsound;
+static DSCREATE create;
+
+static void poke16(void *bytes, DWORD at, DWORD value) {
+    WORD *p = (WORD *)((BYTE *)bytes + at);
+    *p = (WORD)value;
+}
+
+static void poke32(void *bytes, DWORD at, DWORD value) {
+    DWORD *p = (DWORD *)((BYTE *)bytes + at);
+    *p = value;
+}
+
+/* QueryInterface の行を書く。戻りは新しい参照 (無ければ NULL)。 */
+static void *qi_row(void *obj, const char *name, const GUID *iid) {
+    void **vt = *(void ***)obj;
+    void *outp = NULL;
+    HRESULT hr = ((QIFN)vt[0])(obj, iid, &outp);
+    put(name);
+    put("=");
+    put_hex((DWORD)hr);
+    put(",out");
+    put_hex((DWORD)(outp != NULL));
+    put("\r\n");
+    return outp;
+}
+
+/* PCM 16 ビットステレオ 44100 の形式を書く。 */
+static void waveformat(BYTE *wfx) {
+    DWORD i;
+    for (i = 0; i < 18; i++) {
+        wfx[i] = 0;
+    }
+    poke16(wfx, 0, 1);       /* WAVE_FORMAT_PCM */
+    poke16(wfx, 2, 2);       /* channels */
+    poke32(wfx, 4, 44100);
+    poke32(wfx, 8, 176400);
+    poke16(wfx, 12, 4);      /* block align */
+    poke16(wfx, 14, 16);     /* bits */
+}
+
+/* DSBUFFERDESC (0x14) を組み立てて CreateSoundBuffer の行を書く。 */
+static void csb_row(void *ds, const char *name, DWORD flags, DWORD bytes, int with_wfx) {
+    BYTE desc[0x18];
+    BYTE wfx[18];
+    void *buf;
+    HRESULT hr;
+    DWORD i;
+    void **vt = *(void ***)ds;
+    for (i = 0; i < sizeof desc; i++) {
+        desc[i] = 0;
+    }
+    buf = NULL;
+    waveformat(wfx);
+    poke32(desc, 0, 0x14);
+    poke32(desc, 4, flags);
+    poke32(desc, 8, bytes);
+    if (with_wfx) {
+        poke32(desc, 0x10, (DWORD)wfx);
+    }
+    hr = ((CSB)vt[3])(ds, desc, &buf, NULL);
+    put(name);
+    put("=");
+    put_hex((DWORD)hr);
+    put(",out");
+    put_hex((DWORD)(buf != NULL));
+    put("\r\n");
+    if (buf != NULL) {
+        void **bvt = *(void ***)buf;
+        ((RELF)bvt[2])(buf);
+    }
+}
+
+void entry(void) {
+    HINSTANCE instance = GetModuleHandleA(NULL);
+    HWND window;
+    WNDCLASSA wc;
+    void *ds = NULL;
+    HRESULT hr;
+    void **vt;
+    BYTE caps[64];
+    DWORD i;
+
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+
+    dsound = LoadLibraryA("dsound.dll");
+    line("load", dsound != NULL);
+    if (dsound == NULL) {
+        ExitProcess(42);
+    }
+    create = (DSCREATE)GetProcAddress(dsound, "DirectSoundCreate");
+    line("proc", create != NULL);
+    {
+        DSENUM enumerate = (DSENUM)GetProcAddress(dsound, "DirectSoundEnumerateA");
+        line("enum-null", enumerate != NULL ? (DWORD)enumerate(NULL, NULL) : 0xffffffff);
+    }
+
+    /* 窓 — 協調レベルの測定に要る */
+    wc.style = 0;
+    wc.proc = DefWindowProcA;
+    wc.class_extra = 0;
+    wc.window_extra = 0;
+    wc.instance = instance;
+    wc.icon = NULL;
+    wc.cursor = NULL;
+    wc.background = NULL;
+    wc.menu_name = NULL;
+    wc.class_name = "SakeDsound";
+    line("class", RegisterClassA(&wc) != 0);
+    window = CreateWindowExA(0, "SakeDsound", "dsound", WS_POPUP, 100, 100, 160, 120, NULL, NULL, instance, NULL);
+    line("window", window != NULL);
+
+    /* 作成の行列 */
+    line("create-null-out", create(NULL, NULL, NULL) == 0 ? 1 : (DWORD)create(NULL, NULL, NULL));
+    hr = create(NULL, &ds, NULL);
+    put("create=");
+    put_hex((DWORD)hr);
+    put(",out");
+    put_hex((DWORD)(ds != NULL));
+    put("\r\n");
+    {
+        void *ds2 = NULL;
+        HRESULT hr2 = create(NULL, &ds2, (void *)1);
+        put("create-outer=");
+        put_hex((DWORD)hr2);
+        put(",out");
+        put_hex((DWORD)(ds2 != NULL));
+        put("\r\n");
+        if (ds2 != NULL) {
+            void **vt2 = *(void ***)ds2;
+            ((RELF)vt2[2])(ds2);
+        }
+    }
+    if (ds == NULL) {
+        ExitProcess(42);
+    }
+    vt = *(void ***)ds;
+
+    /* QI の行列 */
+    {
+        void *self = qi_row(ds, "qi-self", &IID_DS);
+        void *unk = qi_row(ds, "qi-unknown", &IID_UNKNOWN);
+        void *ds8 = qi_row(ds, "qi-ds8", &IID_DS8);
+        void *notify = qi_row(ds, "qi-notify", &IID_DSNOTIFY);
+        void *bogus = qi_row(ds, "qi-bogus", &IID_BOGUS);
+        void *dsb = qi_row(ds, "qi-dsb", &IID_DSB);
+        if (self) {
+            void **v = *(void ***)self;
+            line("qi-self-same", self == ds);
+            ((RELF)v[2])(self);
+        }
+        if (unk) {
+            void **v = *(void ***)unk;
+            line("qi-unk-same", unk == ds);
+            ((RELF)v[2])(unk);
+        }
+        if (ds8) {
+            void **v = *(void ***)ds8;
+            ((RELF)v[2])(ds8);
+        }
+        if (notify) {
+            void **v = *(void ***)notify;
+            ((RELF)v[2])(notify);
+        }
+        if (bogus) {
+            void **v = *(void ***)bogus;
+            ((RELF)v[2])(bogus);
+        }
+        if (dsb) {
+            void **v = *(void ***)dsb;
+            ((RELF)v[2])(dsb);
+        }
+    }
+
+    /* 協調レベルの行列 — NULL 窓・正しい窓 × レベル 1..4・変な値 */
+    {
+        COOP coop = (COOP)vt[6];
+        line("coop-null-1", (DWORD)coop(ds, NULL, 1));
+        line("coop-win-1", (DWORD)coop(ds, window, 1));
+        line("coop-win-2", (DWORD)coop(ds, window, 2));
+        line("coop-win-3", (DWORD)coop(ds, window, 3));
+        line("coop-win-4", (DWORD)coop(ds, window, 4));
+        line("coop-win-0", (DWORD)coop(ds, window, 0));
+        line("coop-win-5", (DWORD)coop(ds, window, 5));
+        line("coop-win-ff", (DWORD)coop(ds, window, 0xff));
+        line("coop-back-2", (DWORD)coop(ds, window, 2));
+    }
+
+    /* GetCaps — DSCAPS は 0x60 バイト。実行ごとに変わらないはずの構造的な値だけ */
+    {
+        GETCAPS getcaps = (GETCAPS)vt[4];
+        for (i = 0; i < sizeof caps; i++) {
+            caps[i] = 0;
+        }
+        poke32(caps, 0, 0x60);
+        hr = getcaps(ds, caps);
+        line("getcaps", (DWORD)hr);
+        line("caps-size", *(DWORD *)(caps + 0));
+        line("caps-flags", *(DWORD *)(caps + 4));
+        line("caps-minrate", *(DWORD *)(caps + 8));
+        line("caps-maxrate", *(DWORD *)(caps + 0xc));
+    }
+
+    /* バッファの作成の行列 — 協調レベル 2 (priority) の後 */
+    csb_row(ds, "csb-primary", 1, 0, 0);
+    csb_row(ds, "csb-sec", 0, 17640, 1);
+    csb_row(ds, "csb-sec-nowfx", 0, 17640, 0);
+    csb_row(ds, "csb-sec-zero", 0, 0, 1);
+    csb_row(ds, "csb-sec-freq", 0x20, 17640, 1);
+    csb_row(ds, "csb-sec-allctl", 0xe0, 17640, 1);
+    csb_row(ds, "csb-primary-wfx", 1, 0, 1);
+    csb_row(ds, "csb-primary-bytes", 1, 17640, 0);
+    csb_row(ds, "csb-both", 1 | 0x20, 17640, 1);
+
+    /* 協調レベルを据えない装置ではバッファを作れるか */
+    {
+        void *plain = NULL;
+        if (create(NULL, &plain, NULL) == 0 && plain != NULL) {
+            csb_row(plain, "csb-nocoop", 0, 17640, 1);
+            ((RELF)(*(void ***)plain)[2])(plain);
+        }
+    }
+
+    /* バッファの振る舞い — 二次・制御つき (周波数・パン・音量) の 17640 バイト */
+    {
+        BYTE desc[0x18];
+        BYTE wfx[18];
+        void *buf = NULL;
+        void **bv;
+        HRESULT bhr;
+        DWORD st;
+        DWORD i2;
+        for (i2 = 0; i2 < sizeof desc; i2++) {
+            desc[i2] = 0;
+        }
+        waveformat(wfx);
+        poke32(desc, 0, 0x14);
+        poke32(desc, 4, 0xe0); /* CTRLFREQUENCY|CTRLPAN|CTRLVOLUME */
+        poke32(desc, 8, 17640);
+        poke32(desc, 0x10, (DWORD)wfx);
+        bhr = ((CSB)vt[3])(ds, desc, &buf, NULL);
+        line("buf-make", (DWORD)bhr);
+        if (buf != NULL) {
+            bv = *(void ***)buf;
+            {
+                void *bself = qi_row(buf, "buf-qi-self", &IID_DSB);
+                void *bunk = qi_row(buf, "buf-qi-unknown", &IID_UNKNOWN);
+                void *bnotify = qi_row(buf, "buf-qi-notify", &IID_DSNOTIFY);
+                void *bbogus = qi_row(buf, "buf-qi-bogus", &IID_BOGUS);
+                if (bself) { line("buf-self-same", bself == buf); ((RELF)(*(void ***)bself)[2])(bself); }
+                if (bunk) { line("buf-unk-same", bunk == buf); ((RELF)(*(void ***)bunk)[2])(bunk); }
+                if (bnotify) { ((RELF)(*(void ***)bnotify)[2])(bnotify); }
+                if (bbogus) { ((RELF)(*(void ***)bbogus)[2])(bbogus); }
+            }
+            st = 0xdead;
+            line("buf-status0-hr", (DWORD)((GETSTATUS)bv[9])(buf, &st));
+            line("buf-status0", st);
+            {
+                BYTE out_wfx[18];
+                DWORD written = 0;
+                DWORD bcaps[5];
+                for (i2 = 0; i2 < 18; i2++) { out_wfx[i2] = 0; }
+                line("buf-getfmt-hr", (DWORD)((GETFMT)bv[5])(buf, out_wfx, 18, &written));
+                line("buf-fmt-ch", *(unsigned short *)(out_wfx + 2));
+                line("buf-fmt-rate", *(DWORD *)(out_wfx + 4));
+                line("buf-fmt-bits", *(unsigned short *)(out_wfx + 14));
+                for (i2 = 0; i2 < 20; i2++) { ((BYTE *)bcaps)[i2] = 0; }
+                bcaps[0] = 20;
+                line("buf-getcaps-hr", (DWORD)((GETBCAPS)bv[3])(buf, bcaps));
+                line("buf-caps-flags", bcaps[1]);
+                line("buf-caps-bytes", bcaps[2]);
+            }
+            {
+                DWORD pp = 0xdead, wp = 0xdead;
+                line("buf-pos0-hr", (DWORD)((GETPOS)bv[4])(buf, &pp, &wp));
+                line("buf-pos0-play", pp);
+                line("buf-pos0-write", wp);
+            }
+            {
+                void *p1 = NULL, *p2 = NULL;
+                DWORD b1 = 0, b2 = 0;
+                line("lock-hr", (DWORD)((LOCKF)bv[11])(buf, 0, 880, &p1, &b1, &p2, &b2, 0));
+                line("lock-b1", b1);
+                line("lock-b2", b2);
+                line("lock-p2null", p2 == NULL ? 1 : 0);
+                line("unlock-hr", (DWORD)((UNLOCKF)bv[19])(buf, p1, b1, p2, b2));
+                p1 = NULL; p2 = NULL; b1 = 0; b2 = 0;
+                line("lockw-hr", (DWORD)((LOCKF)bv[11])(buf, 17000, 2000, &p1, &b1, &p2, &b2, 0));
+                line("lockw-b1", b1);
+                line("lockw-b2", b2);
+                line("lockw-p2null", p2 == NULL ? 1 : 0);
+                line("unlockw-hr", (DWORD)((UNLOCKF)bv[19])(buf, p1, b1, p2, b2));
+                p1 = NULL; p2 = NULL; b1 = 0; b2 = 0;
+                line("lock-outside", (DWORD)((LOCKF)bv[11])(buf, 20000, 100, &p1, &b1, &p2, &b2, 0));
+                line("lock-overrun", (DWORD)((LOCKF)bv[11])(buf, 0, 99999, &p1, &b1, &p2, &b2, 0));
+                line("lock-zero", (DWORD)((LOCKF)bv[11])(buf, 0, 0, &p1, &b1, &p2, &b2, 0));
+                if (b1 != 0 || b2 != 0) { ((UNLOCKF)bv[19])(buf, p1, b1, p2, b2); }
+            }
+            {
+                LONG v = 0x7fff;
+                DWORD f = 0;
+                line("getvol-hr", (DWORD)((GETVOL)bv[6])(buf, &v));
+                line("vol0", (DWORD)v);
+                line("setvol-0", (DWORD)((SETVOL)bv[15])(buf, 0));
+                line("setvol-neg", (DWORD)((SETVOL)bv[15])(buf, -10000));
+                line("setvol-pos", (DWORD)((SETVOL)bv[15])(buf, 100));
+                line("setvol-min", (DWORD)((SETVOL)bv[15])(buf, -20000));
+                line("getpan0-hr", (DWORD)((GETPAN)bv[7])(buf, &v));
+                line("pan0", (DWORD)v);
+                line("setpan-0", (DWORD)((SETPAN)bv[16])(buf, 0));
+                line("setpan-neg", (DWORD)((SETPAN)bv[16])(buf, -10000));
+                line("setpan-pos", (DWORD)((SETPAN)bv[16])(buf, 10000));
+                line("setpan-over", (DWORD)((SETPAN)bv[16])(buf, 20000));
+                line("getfreq-hr", (DWORD)((GETFREQ)bv[8])(buf, &f));
+                line("freq0", f);
+                line("setfreq-22050", (DWORD)((SETFREQ)bv[17])(buf, 22050));
+                line("setfreq-low", (DWORD)((SETFREQ)bv[17])(buf, 50));
+                line("setfreq-high", (DWORD)((SETFREQ)bv[17])(buf, 200000));
+                line("setfreq-zero", (DWORD)((SETFREQ)bv[17])(buf, 0));
+                ((GETFREQ)bv[8])(buf, &f);
+                line("freq-after", f);
+                ((SETFREQ)bv[17])(buf, 44100);
+            }
+            {
+                HANDLE idle = CreateEventA(NULL, 1, 0, NULL);
+                DWORD pp = 0, wp = 0;
+                line("play-hr", (DWORD)((PLAY)bv[12])(buf, 0, 0, 0));
+                st = 0;
+                ((GETSTATUS)bv[9])(buf, &st);
+                line("status-playing", st);
+                WaitForSingleObject(idle, 60);
+                ((GETPOS)bv[4])(buf, &pp, &wp);
+                line("pos-advanced", pp != 0 ? 1 : 0);
+                line("pos-write-nonzero", wp != 0 ? 1 : 0);
+                line("stop-hr", (DWORD)((STOPF)bv[18])(buf));
+                st = 0;
+                ((GETSTATUS)bv[9])(buf, &st);
+                line("status-stopped", st);
+                pp = 0; wp = 0;
+                ((GETPOS)bv[4])(buf, &pp, &wp);
+                line("pos-after-stop-zero", pp == 0 ? 1 : 0);
+                line("setpos0-hr", (DWORD)((SETPOS)bv[13])(buf, 0));
+                line("setpos-outside", (DWORD)((SETPOS)bv[13])(buf, 99999));
+                line("play-loop", (DWORD)((PLAY)bv[12])(buf, 0, 0, 1));
+                st = 0;
+                ((GETSTATUS)bv[9])(buf, &st);
+                line("status-looping", st);
+                line("stop2-hr", (DWORD)((STOPF)bv[18])(buf));
+                line("stop-stopped", (DWORD)((STOPF)bv[18])(buf));
+            }
+            line("buf-rel", ((RELF)bv[2])(buf));
+        }
+    }
+
+    line("rel-main", ((RELF)vt[2])(ds));
+
+    /* 参照の規則: 新しく作ってすぐ手放すと何が返るか。二つ作ると同じか。 */
+    {
+        void *fresh = NULL;
+        void *second = NULL;
+        HRESULT hr1 = create(NULL, &fresh, NULL);
+        HRESULT hr2 = create(NULL, &second, NULL);
+        line("create2", (DWORD)hr1 == 0 && (DWORD)hr2 == 0 ? 1 : 0);
+        line("same-object", fresh == second ? 1 : 0);
+        if (fresh != NULL) {
+            void **fv = *(void ***)fresh;
+            line("rel-fresh-1", ((RELF)fv[2])(fresh));
+        }
+        if (second != NULL && second != fresh) {
+            void **sv = *(void ***)second;
+            line("rel-second", ((RELF)sv[2])(second));
+        }
+        /* 作ってすぐの一度目の解放 — 内部参照が無ければ 0 */
+        {
+            void *third = NULL;
+            if (create(NULL, &third, NULL) == 0 && third != NULL) {
+                void **tv = *(void ***)third;
+                line("rel-third-only", ((RELF)tv[2])(third));
+            }
+        }
+    }
+    ExitProcess(42);
+}

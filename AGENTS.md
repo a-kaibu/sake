@@ -42,6 +42,16 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
   比較しないのが普通なので優先度は低い
 - IDirectDraw 本体の版の行列は実装済み — LegacyVersioned のオブジェクトが版ごとに別れる
 
+## DirectSound (dsound.golden で確定)
+
+- DirectSoundCreate は規定の装置だけ。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別オブジェクト
+- QueryInterface は本体の IID なら同じポインタ、IUnknown は本体とは別の facade。DirectSound8・Notify・バッファ IID などは E_NOINTERFACE
+- 協調レベルは窓 NULL と 1-4 の外が E_INVALIDARG。1-4 は据え直せる。GetCaps は size 0x60・flags 0xf1f・100 から 200000
+- CreateSoundBuffer: 一次は PRIMARY のみ・bytes 0・形式 NULL。二次は PCM 形式と 0 でない大きさが要る。制御フラグは通り、協調レベルを据えなくても作れる
+- 二次バッファの Lock は終端を跨ぐと二つに分ける。offset が長さ以上・要求が長さを超える・長さ 0 は E_INVALIDARG。データはゲストのメモリに置き、ページ単位に揃えて確保する (揃えないと Misaligned)
+- 音量は 0 から -10000、パンは ±10000、周波数は 100 から 200000。周波数 0 は元の rate に戻す
+- 再生位置は時計に錨を下ろして進める。Stop は位置を 0 に戻さない。status は再生 1・ループ 4
+
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 
 - TransparentBlt/StretchBlt 拡大: 中央サンプル floor((2x+1)·sw/(2·dw))。StretchBlt 縮小: BLACKONWHITE=AND・WHITEONBLACK=OR・COLORONCOLOR=中央1画素・HALFTONE=端点写像 x·(sw−1)/(dw−1)
