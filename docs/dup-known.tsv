@@ -38,3 +38,4 @@ fragment	crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs
 fragment	crates/sake/src/win/gdi/draw.rs#polyline crates/sake/src/win/gdi/draw.rs#rectangle	測った表の行のビットマスクを画素ごとにペンで塗る骨格は共通だが、片方は太いペンの折れ線、片方は PS_INSIDEFRAME の矩形。小さい断片なので意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	装置の座標への写しと正規化と測った表への分岐は矩形を扱う関数に共通の骨格で、描く中身は別。意図した写し
 fragment	crates/sake/src/win/gdi/regions/ellipseframe.rs#measured_frame_rows crates/sake/src/win/gdi/regions/ellipseframe.rs#measured_frame_twice_rows crates/sake/src/win/gdi/regions/ellipseframe.rs#measured_pen_fill_rows crates/sake/src/win/gdi/regions/elliptic.rs#measured_rows	生成した表を引く骨格は同じだが、表と返り値の形は別 (二度塗りの表は画素の組の列)。小さい断片なので意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#blit crates/sake/src/win/gdi/draw.rs#mask_blt	画素ごとの範囲の検査とずれの計算は両方とも転送元のビットマップの外に写る画素を書かない同じ規則で、骨格が並行するのは意図した写し (写す中身は mask_blt がマスクで 2 つの ROP を選ぶ別の規則)

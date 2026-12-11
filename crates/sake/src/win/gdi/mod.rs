@@ -61,7 +61,7 @@ const DEFAULT_PALETTE: u32 = 15;
 const SYSTEM_FONT: u32 = 13;
 
 /// ブラシ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Brush {
     /// 一色。
     Solid(Rgb),
@@ -69,8 +69,18 @@ pub enum Brush {
     Hollow,
     /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
     Hatch(Rgb, u32),
-    /// ビットマップの模様 (CreateDIBPatternBrushPt): 作ったときに写した上から下の行順の 8x8 の色。
-    Dib([Rgb; 64]),
+    /// ビットマップの模様 (CreateDIBPatternBrushPt): 作ったときに写した上から下の行順の色を
+    /// ビットマップの大きさで並べたもの (8x8 に切らない — 実機は大きさのままタイルに並べる)。
+    Dib {
+        /// 模様の幅 (ビットマップの幅)。
+        width: u32,
+        /// 模様の高さ (ビットマップの高さ)。
+        height: u32,
+        /// 上から下の行順の色。
+        cells: std::rc::Rc<[Rgb]>,
+        /// 4 バイト目 (32 ビットのビットマップだけ — 実機はブラシに残す bbprobe12)。他は空。
+        alpha: std::rc::Rc<[u8]>,
+    },
 }
 
 /// DIB セクション。
@@ -650,7 +660,7 @@ impl Gdi {
     #[must_use]
     pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
         match self.objects.get(&handle) {
-            Some(Object::Brush(brush)) => Some(*brush),
+            Some(Object::Brush(brush)) => Some(brush.clone()),
             Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }

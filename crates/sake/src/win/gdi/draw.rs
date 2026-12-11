@@ -18,6 +18,7 @@ use crate::win::{Env, Reply, Windows, state};
 const CLR_INVALID: u32 = 0xFFFF_FFFF;
 /// SIMPLEREGION・COMPLEXREGION。
 const SIMPLEREGION: u32 = 2;
+const NULLREGION: u32 = 1;
 const COMPLEXREGION: u32 = 3;
 /// PATCOPY の番号。
 pub(super) const PATCOPY: u8 = 0xF0;
@@ -160,20 +161,22 @@ fn rop_code(rop: u32) -> u8 {
     code
 }
 
-/// 論理の左上と大きさを装置の矩形にする。負の幅・高さは扱わない。
+/// 論理の左上と大きさを装置の矩形にする。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 負の幅か高さなら `End`
-/// - 後: 論理の左上を装置の座標にし、その大きさの矩形
-/// - 失敗: 何も変えない
-fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
+/// - 後: 論理の左上を装置の座標にし、その大きさの矩形。負の幅か高さは矩形を正規化するだけで反転はしない (転送元も同じ分だけずれる)
+fn area(dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Area {
     let (width, height) = (width.cast_signed(), height.cast_signed());
-    if width < 0 || height < 0 {
-        return Err(unsupported(api, "負の幅か高さ"));
+    // 負の幅か高さは矩形を正規化するだけで反転はしない (bbprobe6 — 転送元も同じ分だけずれる)。
+    let (mut left, mut top) = dc.device(x.cast_signed(), y.cast_signed());
+    if width < 0 {
+        left += i64::from(width);
     }
-    let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
-    Ok(Area::at(left, top, i64::from(width), i64::from(height)))
+    if height < 0 {
+        top += i64::from(height);
+    }
+    Area::at(left, top, i64::from(width).abs(), i64::from(height).abs())
 }
 
 /// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
@@ -184,8 +187,8 @@ enum Pattern {
     Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
-    /// ビットマップの模様 (8x8 の生の値・ブラシの原点)。
-    Dib { cells: Box<[u32; 64]>, origin: [i32; 2] },
+    /// ビットマップの模様 (ビットマップの大きさでタイルに並ぶ生の値・ブラシの原点)。
+    Dib { width: u32, height: u32, cells: Box<[u32]>, origin: [i32; 2] },
 }
 
 impl Pattern {
@@ -210,11 +213,13 @@ impl Pattern {
                 };
                 if line { *fore } else { *back }
             }
-            Pattern::Dib { cells, origin } => {
-                // 実機 (guest/gdipat.golden): 見た目の 8x8 の並びで、原点の分だけ引く。
-                let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
-                let y = y.wrapping_sub(origin[1].cast_unsigned()) % 8;
-                let index = usize::try_from(y).unwrap_or(0).wrapping_mul(8).wrapping_add(usize::try_from(x).unwrap_or(0));
+            Pattern::Dib { width, height, cells, origin } => {
+                // 実機 (pbprobe): ビットマップの大きさのままのタイルで、原点の分だけ引く。
+                // 負の位置でも位相は正の剰余 — 符号つきで引いてから正に取る (2^32 は幅で割り切れないので、
+                // 折り返したままの剰余は負の位相でずれる)。
+                let x = (x.cast_signed() - origin[0]).rem_euclid((*width).cast_signed()).cast_unsigned();
+                let y = (y.cast_signed() - origin[1]).rem_euclid((*height).cast_signed()).cast_unsigned();
+                let index = usize::try_from(y).unwrap_or(0).wrapping_mul(usize::try_from(*width).unwrap_or(1)).wrapping_add(usize::try_from(x).unwrap_or(0));
                 cells.get(index).copied().unwrap_or(0)
             }
         }
@@ -231,6 +236,7 @@ impl Pattern {
 fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Pattern, End> {
     let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
+    // ブラシの色の変換は最も近い色ではない (kikizake gdi の rop3-1-solid — 画素の変換とは規則が違う)。
     let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"));
     match brush {
         Brush::Solid(color) if mono => {
@@ -245,13 +251,28 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
             let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
         }
-        Brush::Dib(..) if mono => Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ")),
-        Brush::Dib(pattern) => {
-            let mut cells = [0u32; 64];
-            for (cell, color) in cells.iter_mut().zip(pattern.iter()) {
-                *cell = color_of(*color)?;
+        Brush::Dib { .. } if mono => Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ")),
+        Brush::Dib { width, height, cells, alpha } => {
+            // ビットマップのブラシの変換は画素の転送と同じ規則 (bbprobe10 — 逆引きの表に一致)。
+            // 単色のブラシの純白の規則とは違う。
+            let depth = pixels.layout().depth();
+            let inverse = depth == Depth::Indexed8 && super::colormap::is_runner_palette(pixels.palette());
+            let mut raw = Vec::with_capacity(cells.len());
+            for (index, color) in cells.iter().enumerate() {
+                let mut value = if inverse {
+                    super::colormap::inverse8_332(u32::from(color.red) >> 3, u32::from(color.green) >> 3, u32::from(color.blue) >> 3)
+                } else {
+                    to_raw_nearest(*color, depth, pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?
+                };
+                // 32 ビットどうしなら 4 バイト目も残る (bbprobe12)。
+                if depth == Depth::Rgb32 {
+                    if let Some(byte) = alpha.get(index) {
+                        value |= u32::from(*byte) << 24;
+                    }
+                }
+                raw.push(value);
             }
-            Ok(Pattern::Dib { cells: Box::new(cells), origin: attributes.brush_origin })
+            Ok(Pattern::Dib { width, height, cells: raw.into_boxed_slice(), origin: attributes.brush_origin })
         }
     }
 }
@@ -391,7 +412,7 @@ pub(super) fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
     if clipped.is_empty() {
         return Ok(());
     }
-    let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
+    let pat = if uses_pattern(code) { pattern(api, brush.clone(), &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
     for part in clipped.areas() {
         paint(win, env, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
     }
@@ -415,7 +436,7 @@ pub(super) fn fill_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str
     if clipped.is_empty() {
         return Ok(());
     }
-    let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(api, brush.clone(), &target.pixels, &target.dc.attributes)?;
     let mode = target.dc.attributes.rop2;
     for part in clipped.areas() {
         paint(win, env, &target.pixels, *part, |x, y, old| Ok(rop2(mode, pat.at(x, y), old)))?;
@@ -443,12 +464,18 @@ fn selected_brush(win: &Windows, dc: &DcState) -> Result<Brush, End> {
 pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, width, height, rop]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "PatBlt";
     let code = rop_code(rop);
+    // 転送元を使う ROP は失敗して FALSE を返し、何も書かない (pbprobe3)。
     if uses_source(code) {
-        return Err(unsupported(API, "転送元を使う ROP"));
+        return Ok(Reply::Return(FALSE));
     }
     let target = target(win, API, dc)?;
-    let area = area(API, &target.dc, x, y, width, height)?;
-    fill(win, env, API, &target, area, selected_brush(win, &target.dc)?, code)?;
+    let area = area(&target.dc, x, y, width, height);
+    let brush = selected_brush(win, &target.dc)?;
+    // 中空のブラシではパターンを使う ROP は無操作 (bbprobe8)。
+    if uses_pattern(code) && matches!(brush, Brush::Hollow) {
+        return Ok(Reply::Return(TRUE));
+    }
+    fill(win, env, API, &target, area, brush, code)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -462,12 +489,21 @@ pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, wi
 /// - 失敗: 何も変えない
 fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u32, End> {
     let (source, dest) = (from.layout().depth(), to.layout().depth());
-    let same_table = source != Depth::Indexed8 || from.palette() == to.palette();
+    // 色表つきの同じ深度どうしでも、色表が違えば色を通して写し直す (kikizake gdi の random-77 —
+    // 1 ビットどうしで片方だけ既定の色表だと写像が変わる)。
+    let same_table = !matches!(source, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) || from.palette() == to.palette();
     if source == dest && same_table {
         return Ok(raw);
     }
     let color = from_raw(raw, source, from.palette()).ok_or(unsupported(api, "色表の外の番号の画素"))?;
-    to_raw(color, dest, to.palette()).ok_or(unsupported(api, "色表が空の DIB"))
+    // 8 ビットへの変換は逆引きの表 (距離の近さではない — GetDIBits で実機を測った規則と同じ表)。
+    // 色表つきの転送元からは色表どうしの変換で最も近い色 (kikizake gdi の convert-8-from-4)。
+    if dest == Depth::Indexed8 && !matches!(source, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) && super::colormap::is_runner_palette(to.palette()) {
+        return Ok(super::colormap::inverse8_332(u32::from(color.red) >> 3, u32::from(color.green) >> 3, u32::from(color.blue) >> 3));
+    }
+    // 画素の変換は最も近い色の番号 (1 ビットも — kikizake gdi の mono-to で測った。
+    // 純白だけの規則はペンとブラシの丸めであって、画素の変換ではない)。
+    to_raw_nearest(color, dest, to.palette()).ok_or(unsupported(api, "色表が空の DIB"))
 }
 
 /// ブリット系の転送の入り口で作るもの: 転送先と転送元の面、矩形、ずらし、パターン。
@@ -490,16 +526,22 @@ struct BlitInput {
 fn blit_input(win: &Windows, api: &'static str, args: [u32; 8], use_pattern: bool) -> Result<BlitInput, End> {
     let [dc, x, y, width, height, source_dc, source_x, source_y] = args;
     let target = target(win, api, dc)?;
-    let area = area(api, &target.dc, x, y, width, height)?;
+    let area = area(&target.dc, x, y, width, height);
     let brush = selected_brush(win, &target.dc)?;
     let source = target_of_source(win, api, source_dc)?;
     let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     if mono(&source.pixels) != mono(&target.pixels) {
         return Err(unsupported(api, "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"));
     }
-    let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
+    let (mut sx, mut sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
+    if width.cast_signed() < 0 {
+        sx += i64::from(width.cast_signed());
+    }
+    if height.cast_signed() < 0 {
+        sy += i64::from(height.cast_signed());
+    }
     let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
-    let pat = if use_pattern { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
+    let pat = if use_pattern { pattern(api, brush.clone(), &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
     Ok(BlitInput { target, area, source, shift, pat })
 }
 
@@ -530,6 +572,13 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9
 /// - 失敗: 変えうる env, win
 fn blit_entry(win: &mut Windows, env: &mut Env<'_>, api: &'static str, rop: u32, args: [u32; 8]) -> Result<Option<(u8, BlitInput)>, End> {
     let code = rop_code(rop);
+    // 中空のブラシではパターンを使う ROP の転送は全体が無操作になる (bbprobe8 — 転送先は変わらない)。
+    if uses_pattern(code) {
+        let target = target(win, api, args[0])?;
+        if matches!(selected_brush(win, &target.dc)?, Brush::Hollow) {
+            return Ok(None);
+        }
+    }
     let input = blit_input(win, api, args, uses_pattern(code))?;
     if !uses_source(code) {
         let brush = selected_brush(win, &input.target.dc)?;
@@ -547,14 +596,19 @@ fn blit_entry(win: &mut Windows, env: &mut Env<'_>, api: &'static str, rop: u32,
 /// - 後: clip と重なる矩形ごとに、その矩形と、`shift` だけずらした転送元の画素を転送先の形式にして全て読んだ並び
 /// - 変える: env
 /// - 失敗: 変えうる env
-fn read_blit_parts(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End> {
+fn read_blit_parts(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64))) -> Result<Vec<(Area, Vec<u32>, Area)>, End> {
     let mut parts = Vec::new();
     for part in target.clip.intersect(area).areas() {
+        // 転送元のビットマップの外に写る画素は書かない (実機で測った — target/kz/bbprobe)。
+        // 読むのは重なる部分だけで、画素ごとに範囲を確かめるのは書く側。
         let from = part.shift(dx, dy);
-        if from.intersect(source.layout().bounds()) != from {
-            return Err(unsupported(api, "転送元のビットマップの外を含む転送"));
-        }
-        parts.push((*part, source_pixels(win, env, api, source, from, &target.pixels)?));
+        let clipped = from.intersect(source.layout().bounds());
+        let pixels = if clipped.left < clipped.right && clipped.top < clipped.bottom {
+            source_pixels(win, env, api, source, clipped, &target.pixels)?
+        } else {
+            Vec::new()
+        };
+        parts.push((*part, pixels, clipped));
     }
     Ok(parts)
 }
@@ -570,9 +624,20 @@ fn read_blit_parts(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
 fn blit(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
     let parts = read_blit_parts(win, env, api, target, area, (source, (dx, dy)))?;
-    for (part, pixels) in parts {
-        let mut next = pixels.into_iter();
-        paint(win, env, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
+    for (part, pixels, clipped) in parts {
+        let wide = clipped.right.checked_sub(clipped.left).ok_or(state("転送元の矩形"))?;
+        paint(win, env, &target.pixels, part, |x, y, old| {
+            // 転送元のビットマップの外に写る画素は書かない。
+            let (sx, sy) = (i64::from(x).checked_add(dx).ok_or(state("画素の位置"))?, i64::from(y).checked_add(dy).ok_or(state("画素の位置"))?);
+            if sx < clipped.left || sx >= clipped.right || sy < clipped.top || sy >= clipped.bottom {
+                return Ok(old);
+            }
+            let col = usize::try_from(sx.checked_sub(clipped.left).ok_or(state("画素の位置"))?).map_err(|_| state("画素の位置"))?;
+            let row = usize::try_from(sy.checked_sub(clipped.top).ok_or(state("画素の位置"))?).map_err(|_| state("画素の位置"))?;
+            let index = row.checked_mul(usize::try_from(wide).map_err(|_| state("転送元の矩形"))?).and_then(|base| base.checked_add(col)).ok_or(state("転送元の画素"))?;
+            let pixel = pixels.get(index).copied().ok_or(state("転送元の画素の数"))?;
+            Ok(rop3(code, pat.at(x, y), pixel, old))
+        })?;
     }
     Ok(())
 }
@@ -621,10 +686,19 @@ pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
     let parts = read_blit_parts(win, env, API, &target, area, (&source.pixels, shift))?;
     let (origin_x, origin_y) = (area.left, area.top);
     let (mx, my) = (i64::from(mx.cast_signed()), i64::from(my.cast_signed()));
-    for (part, pixels) in parts {
-        let mut next = pixels.into_iter();
+    let (sx_shift, sy_shift) = shift;
+    for (part, pixels, clipped) in parts {
+        let wide = clipped.right.checked_sub(clipped.left).ok_or(state("転送元の矩形"))?;
         paint(win, env, &target.pixels, part, |x, y, old| {
-            let s = next.next().ok_or(state("転送元の画素の数"))?;
+            // 転送元のビットマップの外に写る画素は書かない (blit と同じ規則)。
+            let (sx, sy) = (i64::from(x).checked_add(sx_shift).ok_or(state("画素の位置"))?, i64::from(y).checked_add(sy_shift).ok_or(state("画素の位置"))?);
+            if sx < clipped.left || sx >= clipped.right || sy < clipped.top || sy >= clipped.bottom {
+                return Ok(old);
+            }
+            let col = usize::try_from(sx.checked_sub(clipped.left).ok_or(state("画素の位置"))?).map_err(|_| state("画素の位置"))?;
+            let row = usize::try_from(sy.checked_sub(clipped.top).ok_or(state("画素の位置"))?).map_err(|_| state("画素の位置"))?;
+            let index = row.checked_mul(usize::try_from(wide).map_err(|_| state("転送元の矩形"))?).and_then(|base| base.checked_add(col)).ok_or(state("転送元の画素"))?;
+            let s = pixels.get(index).copied().ok_or(state("転送元の画素の数"))?;
             // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
             let foreground = mask_pixels.as_ref().is_some_and(|mask| {
                 let bit_x = i64::from(x).saturating_sub(origin_x).saturating_add(mx);
@@ -967,7 +1041,7 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args:
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
     let brush = selected_brush(win, &target.dc)?;
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(API, brush.clone(), &target.pixels, &target.dc.attributes)?;
     if !uses_source(code) {
         fill(win, env, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));
@@ -1362,7 +1436,7 @@ fn fill_rows(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &T
     if matches!(brush, Brush::Hollow) {
         return Ok(());
     }
-    let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(api, brush.clone(), &target.pixels, &target.dc.attributes)?;
     let mode = target.dc.attributes.rop2;
     for (y, xs) in rows {
         let (Some(lo), Some(hi)) = (xs.iter().min(), xs.iter().max()) else { continue };
@@ -1928,7 +2002,7 @@ fn arc_points(left: i64, top: i64, right: i64, bottom: i64, start: (i64, i64), e
 /// - 失敗: 変えうる env, win
 fn arc_measured_paint(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, frame_rows: &[(u8, u32)], fill_rows: &[(u8, u32)], frame: u32, brush: Brush) -> Result<(), End> {
     if !matches!(brush, Brush::Hollow) {
-        let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+        let pat = pattern(api, brush.clone(), &target.pixels, &target.dc.attributes)?;
         let mode = target.dc.attributes.rop2;
         for (row, mask) in fill_rows {
             let y = i64::from(*row);
@@ -1990,7 +2064,7 @@ fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args:
     let color = pen_color(win, api, &target.pixels, &target.dc)?;
     if kind != 0 && points.len() >= 2 {
         let brush = selected_brush(win, &target.dc)?;
-        let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+        let pat = pattern(api, brush.clone(), &target.pixels, &target.dc.attributes)?;
         let hollow = matches!(brush, Brush::Hollow);
         let mut interior = points.clone();
         if kind == 2 {
@@ -2343,7 +2417,7 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
     // ペンが NULL なら楕円の領域の走査と同じ区間、ペンがあれば枠の画素まで届く広い区間
     // (どちらも幅と高さ 40 までは実機で測った行 — 測った範囲で表が空なら塗らない)。右端は排他。
     if !matches!(brush, Brush::Hollow) {
-        let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+        let pat = pattern(API, brush.clone(), &target.pixels, &target.dc.attributes)?;
         let in_table = (1..=40).contains(&width) && (1..=40).contains(&height);
         let spans: Vec<(i64, i64, i64)> = if frame.is_some() && in_table {
             crate::win::gdi::regions::ellipseframe::measured_pen_fill_rows(width, height)
@@ -2467,7 +2541,7 @@ struct CornerRect {
 }
 
 /// 枠の色とブラシ (描くものの2つの色)。
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct FrameBrush {
     /// 枠の色 (PS_NULL なら `None`)。
     frame: Option<u32>,
@@ -2528,7 +2602,7 @@ fn round_rect_measured(win: &mut Windows, env: &mut Env<'_>, api: &'static str, 
         let (Some(lo), Some(hi)) = (xs.iter().min(), xs.iter().max()) else { continue };
         if hi > lo {
             let area = Area { left: lo.saturating_add(1), top: *y, right: *hi, bottom: y.saturating_add(1) };
-            fill_shape(win, env, api, target, area, brush)?;
+            fill_shape(win, env, api, target, area, brush.clone())?;
         }
         let _ = &spans;
     }
@@ -2555,7 +2629,7 @@ fn round_rect_overlap_measured(win: &mut Windows, env: &mut Env<'_>, api: &'stat
     let (frame_rows, fill_spans) = rows;
     let FrameBrush { frame, brush } = fb;
     if !matches!(brush, Brush::Hollow) {
-        let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+        let pat = pattern(api, brush.clone(), &target.pixels, &target.dc.attributes)?;
         let mode = target.dc.attributes.rop2;
         for (row, left, right) in fill_spans {
             let y = t.checked_add(i64::from(*row)).ok_or(state("角の矩形の行"))?;
@@ -2794,7 +2868,7 @@ pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
     let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(API, brush.clone(), &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(win, env, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
     if let Some(color) = frame {
@@ -2846,7 +2920,7 @@ pub(super) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u
     let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(API, brush.clone(), &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(win, env, &target, &loops, winding, &pat, hollow)?;
     if let Some(color) = frame {
@@ -2879,7 +2953,7 @@ pub(crate) fn draw_bitmap(win: &mut Windows, env: &mut Env<'_>, api: &'static st
     };
     let source = Pixels::Guest(dib.clone());
     let layout = source.layout();
-    let area = area(api, &target.dc, x.cast_unsigned(), y.cast_unsigned(), layout.width(), layout.height())?;
+    let area = area(&target.dc, x.cast_unsigned(), y.cast_unsigned(), layout.width(), layout.height());
     if target.clip.intersect(area).areas() != [area] {
         return Err(unsupported(api, "DC の clip で欠ける描画"));
     }
@@ -3061,18 +3135,26 @@ pub(super) fn set_window_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, arg
 pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, left, top, right, bottom]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IntersectClipRect";
     let current = dc_ref_of(win, API, dc)?;
-    let [left, top, right, bottom] = [left, top, right, bottom].map(u32::cast_signed);
-    if right < left || bottom < top {
-        return Err(unsupported(API, "左と右か上と下が逆の矩形"));
+    let [mut left, mut top, mut right, mut bottom] = [left, top, right, bottom].map(u32::cast_signed);
+    // 左と右・上と下が逆なら入れ替わる (kikizake edge-clip-unordered: clip 0 5 3 1 1 は
+    // (1,1,5,3) として効く)。
+    if right < left {
+        std::mem::swap(&mut left, &mut right);
+    }
+    if bottom < top {
+        std::mem::swap(&mut top, &mut bottom);
     }
     let (x0, y0) = current.device(left, top);
     let (x1, y1) = current.device(right, bottom);
     let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
+    let was_null = current.clip.as_ref().is_some_and(Region::is_empty);
     let clip = current.clip.as_ref().map_or_else(|| Region::rect(rect), |clip| clip.intersect(rect));
+    let is_null = clip.is_empty();
     win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     // 重なりが空でも、面の中の一つの矩形でも COMPLEXREGION を返す (Windows 実機、
     // guest/gdi.golden の clip.intersect・clip.fresh.inside・clip.apart・clip.cover)。
-    Ok(Reply::Return(COMPLEXREGION))
+    // ただし既に空の領域に重ねて空のままなら NULLREGION (kikizake edge-clip-twice)。
+    Ok(Reply::Return(if is_null && was_null { NULLREGION } else { COMPLEXREGION }))
 }
 
 /// gdi32 の PtVisible: 点が見えるか (clip と面の範囲の重なりの中か)。
@@ -3336,7 +3418,7 @@ pub(super) fn fill_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, br
     let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
     let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
     for area in region_device_areas(&target.dc, &region)? {
-        fill(win, env, API, &target, area, brush, PATCOPY)?;
+        fill(win, env, API, &target, area, brush.clone(), PATCOPY)?;
     }
     Ok(Reply::Return(1))
 }
@@ -3357,7 +3439,7 @@ pub(super) fn paint_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn]: 
     let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
     let brush = selected_brush(win, &target.dc)?;
     for area in region_device_areas(&target.dc, &region)? {
-        fill(win, env, API, &target, area, brush, PATCOPY)?;
+        fill(win, env, API, &target, area, brush.clone(), PATCOPY)?;
     }
     Ok(Reply::Return(1))
 }
@@ -3399,7 +3481,7 @@ pub(super) fn frame_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, b
     let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
     let (w, h) = (i64::from(w.cast_signed()), i64::from(h.cast_signed()));
     // 縁の判定は領域の座標 (論理) で行い、塗りは装置の座標に直す。原点のずらしだけなので形は変わらない。
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(API, brush.clone(), &target.pixels, &target.dc.attributes)?;
     let rows: Vec<Area> = region.areas().to_vec();
     let inside = |x: i64, y: i64| rows.iter().any(|a| x >= a.left && x < a.right && y >= a.top && y < a.bottom);
     let bounds = match region.bounds() {
@@ -3960,7 +4042,7 @@ pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect,
         Area { left: r.checked_sub(one).ok_or(state("矩形の枠"))?, top: t.checked_add(one).ok_or(state("矩形の枠"))?, right: r, bottom: b.checked_sub(one).ok_or(state("矩形の枠"))? },
     ];
     for area in areas {
-        fill(win, env, API, &target, area, brush, PATCOPY)?;
+        fill(win, env, API, &target, area, brush.clone(), PATCOPY)?;
     }
     Ok(Reply::Return(1))
 }

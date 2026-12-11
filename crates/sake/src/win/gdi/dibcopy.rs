@@ -272,7 +272,7 @@ fn copy_line(win: &mut Windows, env: &mut Env<'_>, plan: &LinePlan<'_>, j: u32) 
 /// - 前: なし
 /// - 拒む: 行の外の画素なら `None`
 /// - 後: 画素の生の値 (形式の幅だけ)
-fn row_pixel(row: &[u8], x: u32, depth: super::surface::Depth) -> Option<u32> {
+pub(super) fn row_pixel(row: &[u8], x: u32, depth: super::surface::Depth) -> Option<u32> {
     let bits = u32::from(depth.bits());
     if depth.packed() {
         let bit = x.checked_mul(bits)?;

@@ -57,6 +57,8 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 
+- kikizake gdi スイート (bbprobe 系列で実機測定): BitBlt/TransferImage は転送元のビットマップの外に写る画素を書かないだけ (全体は失敗しない)。負の幅か高さは矩形を正規化するだけで反転しない (転送元も同じ分だけずれる)。中空ブラシ＋パターンを使う ROP は全体無操作 (BLACKNESS/WHITENESS は塗る)。PatBlt に転送元を使う ROP を渡すと FALSE で何も描かない。CreateDIBPatternBrushPt はビットマップ自身の幅と高さでタイリングする (8x8 より小さくても大きくても)。ブラシの色の変換: 単色は純白だけ白の規則 (ペンと同じ)、ビットマップの画素は画素の変換規則 (8bpp は逆引き表)。32bpp のパターンで塗るとき転送先の alpha バイトは保たれる。IntersectClipRect は逆の矩形を入れ替えて正規化し、既に空の領域に重ねて空のままなら NULLREGION、他は空でも COMPLEXREGION。CreateDIBSection は 1・4・8・16・24・32 以外のビット数で失敗を返す (End ではない)
+- 深井戸 (gdi スイートの残り): mono の DIB ブラシへの変換は 8x8 の ordered ディザ (bbprobe16 で行列を測定済み、強度は輝度依存だが正確な重みは未解明 — rop3-1-pattern・random-276)。mono→mono の異なる色表の転送は bk 色に依存する変換 (bbprobe23 — random-87)。カスタム色表への 16bpp→8bpp 変換 (random-109)・24bpp の 1bpp ブラシ (random-281) は未解明
 - TransparentBlt/StretchBlt 拡大: 中央サンプル floor((2x+1)·sw/(2·dw))。StretchBlt 縮小: BLACKONWHITE=AND・WHITEONBLACK=OR・COLORONCOLOR=中央1画素
 - StretchBlt の範囲外と負の大きさ (target/kz/stprobe で実機測定): 正の大きさは元の枠で写像して範囲外に写る転送先を書かないだけ。負の大きさは正規化→切り詰め→転送先を比で調整→切り詰めた写像の反転。±1 の近似倍率は**両方向とも差が 1 以内**のときだけ 1 対 1 に対応する (端を落とすか繰り返す)
 - HALFTONE は縮小でテント型の補間 (混合する — 最近傍ではない)。拡大は中央サンプルと同じ並び。重み行列は stprobe10 で測定済みだが正規化と丸めは未解明

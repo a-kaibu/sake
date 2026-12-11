@@ -200,7 +200,7 @@ fn shape_of(object: &Object) -> Shape {
         Object::Font(font, Life::Live) => Shape::Font(*font),
         Object::Font(_, Life::Deleted) => Shape::DeletedFont,
         Object::Palette(entries) => Shape::Palette(entries.clone()),
-        Object::Brush(brush) => Shape::Brush(*brush),
+        Object::Brush(brush) => Shape::Brush(brush.clone()),
         Object::ColorSpace => Shape::ColorSpace,
         Object::Bitmap(Bitmap::Default, _) => Shape::DefaultBitmap,
         // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
@@ -286,7 +286,7 @@ fn brush_object(win: &Windows, env: &mut Env<'_>, brush: Brush, size: u32, out: 
         Brush::Solid(color) => [0, color.colorref(), 0],
         Brush::Hollow => [1, 0, 0],
         Brush::Hatch(color, style) => [2, color.colorref(), style],
-        Brush::Dib(_) => [5, 0, 0],
+        Brush::Dib { .. } => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();
     if !write_guest(win, env, out, &bytes)? {

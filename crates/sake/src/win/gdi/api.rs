@@ -159,7 +159,7 @@ pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 拒む: DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: ページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す
 /// - 変える: env, win.gdi, win.allocations
 /// - 失敗: 変えうる env, win.allocations — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
@@ -183,7 +183,11 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
     let bits = u16::from_le_bytes([bits_low, bits_high]);
     let compression = header_word(&header, 16);
     let depth = if compression == BI_RGB {
-        Depth::from_bits(bits).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?
+        // 1・4・8・16・24・32 以外のビット数は失敗を返す (kikizake edge-dib-2bpp)。
+        match Depth::from_bits(bits) {
+            Some(depth) => depth,
+            None => return Ok(Reply::Return(0)),
+        }
     } else if compression == BI_BITFIELDS && bits == 16 {
         // 5-6-5 のマスク (0xF800・0x07E0・0x001F) だけを扱う。マスクは見出しに続く 3 DWORD。
         let masks = read_guest(win, env, info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?, 12)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
@@ -457,33 +461,45 @@ fn create_hatch_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [style, color]:
     Ok(Reply::Return(handle.0))
 }
 
-/// ビットマップの模様の色 `index` (上から下の行順の行・列) を、詰めた DIB の画素から読む。
+/// 32 ビットのビットマップの画素 `index` (上から下の行順) の 4 バイト目 (alpha の位置) を読む。
+///
+/// # 契約
+/// - 前: 画素は `layout` の並びで `bits` の先頭から置いてある
+/// - 後: 見た目の行・列の画素の 4 バイト目。読めない位置なら 0
+fn pattern_alpha(bits: &[u8], layout: Layout, index: usize) -> u8 {
+    let width = usize::try_from(layout.width()).unwrap_or(1);
+    let row = index / width;
+    let column = index % width;
+    let height = usize::try_from(layout.height()).unwrap_or(0);
+    let memory_row = if layout.top_down() { row } else { height.saturating_sub(1).saturating_sub(row) };
+    let stride = usize::try_from(layout.stride()).unwrap_or(0);
+    let at = memory_row.wrapping_mul(stride).wrapping_add(column.wrapping_mul(4)).wrapping_add(3);
+    bits.get(at).copied().unwrap_or(0)
+}
+
+/// ビットマップの模様の色 `index` (上から下の行順) を、詰めた DIB の画素から読む。
 ///
 /// # 契約
 /// - 前: 画素は `layout` の並びで `bits` の先頭から置いてある
 /// - 拒む: 形式の読めない画素 (色表の外の番号) なら `None`
-/// - 後: 見た目の行 `index / 8`・列 `index % 8` の画素の色
+/// - 後: 見た目の行・列の画素の色
 fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) -> Option<Rgb> {
-    let row = index / 8;
-    let column = index % 8;
+    let width = usize::try_from(layout.width()).ok()?;
+    let row = index / width;
+    let column = u32::try_from(index % width).ok()?;
     let height = usize::try_from(layout.height()).ok()?;
     let memory_row = if layout.top_down() { row } else { height.checked_sub(1)?.checked_sub(row)? };
     let stride = usize::try_from(layout.stride()).ok()?;
-    let byte_len = usize::from(layout.depth().bits()).checked_add(7)? / 8;
-    let start = memory_row.checked_mul(stride)?.checked_add(column.checked_mul(byte_len)?)?;
-    let bytes = bits.get(start..start.checked_add(byte_len)?)?;
-    let mut raw: u32 = 0;
-    for (shift, byte) in bytes.iter().enumerate() {
-        let shift = u32::try_from(shift).ok()?.checked_mul(8)?;
-        raw |= u32::from(*byte).checked_shl(shift)?;
-    }
+    let start = memory_row.checked_mul(stride)?;
+    let bytes = bits.get(start..start.checked_add(stride)?)?;
+    let raw = super::dibcopy::row_pixel(bytes, column, layout.depth())?;
     from_raw(raw, layout.depth(), palette)
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DIB_PAL_COLORS、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、32 以外のビット数、BI_RGB 以外の圧縮、8x8 より小さいビットマップ、色表の外の番号の画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: NULL なら 0。他はビットマップの左上の 8x8 (見た目の行順) を写した模様のブラシを作りハンドルを返す。ブラシは写しなので元のビットマップを消しても残る (guest/gdipat.golden)
+/// - 拒む: DIB_PAL_COLORS、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB 以外の圧縮、幅が正でないか高さが 0 か大きすぎる DIB、大きすぎるビットマップ、色表の外の番号の画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: NULL なら 0。他はビットマップ全体 (見た目の行順) を写した模様のブラシを作りハンドルを返す。模様はビットマップ自身の幅と高さで並ぶ (kikizake gdi — 8x8 より小さくても大きくてもその大きさ)。ブラシは写しなので元のビットマップを消しても残る (guest/gdipat.golden)
 /// - 変える: env, win.gdi
 /// - 失敗: 変えうる env — 見出しと画素を読むために借りる
 fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [packed, usage]: [u32; 2]) -> Result<Reply, End> {
@@ -509,9 +525,6 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
     let width = header_word(&header, 4).cast_signed();
     let height = header_word(&header, 8).cast_signed();
     let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
-    if layout.width() < 8 || layout.height() < 8 {
-        return Err(unsupported(API, "8x8 より小さいビットマップ"));
-    }
     let (colors, table_len) = match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
@@ -525,11 +538,17 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
     };
     let bits_addr = packed.checked_add(40).and_then(|addr| addr.checked_add(table_len.saturating_mul(4))).ok_or(unsupported(API, "読めない画素"))?;
     let bits = read_guest(win, env, bits_addr, host_len(layout.bytes()))?.ok_or(unsupported(API, "読めない画素"))?;
-    let mut pattern = [Rgb { red: 0, green: 0, blue: 0 }; 64];
-    for (index, cell) in pattern.iter_mut().enumerate() {
-        *cell = pattern_color(&bits, layout, &colors, index).ok_or(unsupported(API, "色表の外の番号の画素"))?;
+    let count = layout.width().checked_mul(layout.height()).and_then(|cells| usize::try_from(cells).ok()).ok_or(unsupported(API, "大きすぎるビットマップ"))?;
+    let mut cells = Vec::with_capacity(count);
+    let mut alpha = Vec::with_capacity(count);
+    for index in 0..count {
+        cells.push(pattern_color(&bits, layout, &colors, index).ok_or(unsupported(API, "色表の外の番号の画素"))?);
+        if depth == Depth::Rgb32 {
+            alpha.push(pattern_alpha(&bits, layout, index));
+        }
     }
-    let handle = win.gdi.insert(Object::Brush(Brush::Dib(pattern))).ok_or(End::Limit(Resource::Objects))?;
+    let pattern = Brush::Dib { width: layout.width(), height: layout.height(), cells: cells.into(), alpha: alpha.into() };
+    let handle = win.gdi.insert(Object::Brush(pattern)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
