@@ -354,6 +354,8 @@ pub struct Windows {
     modules: Vec<modules::Module>,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
     sections: BTreeMap<u32, sync::Section>,
+    /// 名前つきイベント。
+    events: api::Events,
     /// mutex。
     mutexes: mutex::Mutexes,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
@@ -505,6 +507,7 @@ impl Windows {
             finds: find::Finds::default(),
             tls: None,
             sections: BTreeMap::new(),
+            events: api::Events::default(),
             mutexes: mutex::Mutexes::default(),
             table_modules: dynamic::TableModules::new(),
             slots: slots::Slots::default(),

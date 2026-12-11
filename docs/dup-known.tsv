@@ -36,3 +36,4 @@ fragment	crates/sake/src/win/ddraw/surface.rs#get_surface_desc crates/sake/src/w
 exact	crates/sake/src/win/ddraw/api.rs#guid crates/sake/src/win/dsound/api.rs#guid	GUID の小さい端の並べ方は COM の規格そのもので、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 exact	crates/sake/src/win/ddraw/api.rs#write_out crates/sake/src/win/dsound/api.rs#dwrite	ゲストメモリへの書き出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#read_in crates/sake/src/win/dsound/api.rs#dread	ゲストメモリの読み出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
+fragment	crates/sake/src/win/api.rs#create_event_a crates/sake/src/win/mutex.rs#create_mutex_a	同じ名前のオブジェクトを引く入口の骨格は並行するが、イベントは kome の ObjectId を直接保持して参照を増やし、mutex は鍵の表で所有と放棄を管理する。存続の規則が違うので意図した写し

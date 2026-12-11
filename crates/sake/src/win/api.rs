@@ -5,12 +5,15 @@
 //! (扱う使い方、返す値とエラー、扱わない使い方) は `docs/apis.toml` の台帳が持ち、sake-lint が
 //! 表と台帳の一致を確かめる。
 
+use std::collections::BTreeMap;
+
 use kome::{
     Deadline, Duration, Interruptible, IoLinks, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart,
 };
 
 use super::error::{INFINITE, INVALID_HANDLE_VALUE, STILL_ACTIVE, WAIT_FAILED, WinError};
 use super::handles::{Handle, Object};
+use super::mutex::{Name, read_name};
 use super::{Direction, Env, Outgoing, Pending, Reply, Windows, access_violation, state};
 use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{Va, host_len};
@@ -504,10 +507,89 @@ fn transfer(
     Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
 }
 
+/// 名前つきイベントの状態。名前の表は保持ではなく、最後のハンドルが閉じると消える。
+#[derive(Debug, Default)]
+pub(crate) struct Events {
+    /// イベントの ObjectId から名前とハンドルの数へ。
+    named: BTreeMap<kome::ObjectId, NamedEvent>,
+    /// 名前から ObjectId へ。
+    names: BTreeMap<Vec<u8>, kome::ObjectId>,
+}
+
+/// 一つの名前つきイベント。
+#[derive(Debug)]
+struct NamedEvent {
+    /// 名前 (終わりの 0 を含めない)。
+    name: Vec<u8>,
+    /// 開いているハンドルの数。
+    handles: u32,
+}
+
+impl Events {
+    /// 名前 `name` のイベント。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 名前の表にあればその ObjectId、無ければ None
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn named(&self, name: &[u8]) -> Option<kome::ObjectId> {
+        self.names.get(name).copied()
+    }
+
+    /// `object` のハンドルを一つ増やしたことを数える。
+    ///
+    /// # 契約
+    /// - 前: `object` は名前つきイベント @caller
+    /// - 拒む: 状態が無いか数が溢れれば `state` の失敗
+    /// - 後: ハンドルの数が一つ増える
+    /// - 変える: self.named
+    /// - 失敗: 何も変えない
+    fn opened(&mut self, object: kome::ObjectId) -> Result<(), End> {
+        let event = self.named.get_mut(&object).ok_or(state("開いたイベントの状態が無い"))?;
+        event.handles = event.handles.checked_add(1).ok_or(state("イベントのハンドルの数"))?;
+        Ok(())
+    }
+
+    /// 新しい名前つきイベントを登録する。
+    ///
+    /// # 契約
+    /// - 前: `object` の最初のハンドルは表に入れた @caller
+    /// - 拒む: なし
+    /// - 後: 名前から object を引け、ハンドルの数は 1
+    /// - 変える: self.named, self.names
+    /// - 失敗: 何も変えない
+    fn insert(&mut self, name: Vec<u8>, object: kome::ObjectId) {
+        self.names.insert(name.clone(), object);
+        self.named.insert(object, NamedEvent { name, handles: 1 });
+    }
+
+    /// ハンドルを一つ閉じたことを数え、最後なら名前を消す。合図そのものは caller が放す。
+    ///
+    /// # 契約
+    /// - 前: `object` のハンドルは表から外した @caller
+    /// - 拒む: 状態や数が合わなければ `state` の失敗
+    /// - 後: 名前つきならハンドルの数が一つ減り、0 なら名前の登録が無くなる
+    /// - 変える: self.named, self.names
+    /// - 失敗: 何も変えない
+    pub(crate) fn closed(&mut self, object: kome::ObjectId) -> Result<(), End> {
+        let Some(event) = self.named.get_mut(&object) else { return Ok(()); };
+        let handles = event.handles.checked_sub(1).ok_or(state("イベントのハンドルの数"))?;
+        if handles != 0 {
+            event.handles = handles;
+            return Ok(());
+        }
+        let Some(event) = self.named.remove(&object) else { return Err(state("数えた後でイベントの状態が無い")); };
+        self.names.remove(&event.name);
+        Ok(())
+    }
+}
+
 /// # 契約
 /// - 前: なし
-/// - 拒む: セキュリティ属性か名前つきのイベントなら `End`。ハンドルが尽きれば (イベントを放してから) `Limit`
-/// - 後: 手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
+/// - 拒む: セキュリティ属性の指定か `read_name` の拒む名前なら `End`。ハンドルが尽きれば (イベントを放してから) `Limit`
+/// - 後: 同じ名前のイベントがあれば新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS。無ければ手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env — イベントを作った後でハンドルが尽きれば放してから止まる。最後のエラーを書く途中で止まる
 fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manual, initial, name]: [u32; 4]) -> Result<Reply, End> {
@@ -515,12 +597,36 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
     if security != 0 {
         return Err(unsupported(API, "セキュリティ属性の指定"));
     }
-    if name != 0 {
-        return Err(unsupported(API, "名前つきのイベント"));
+    let name = match read_name(win, env, API, name)? {
+        Name::Null | Name::Empty => None,
+        Name::Text(text) => Some(text),
+    };
+    if let Some(object) = name.as_deref().and_then(|name| win.events.named(name)) {
+        match or_limit(env.kernel.retain_object(win.process, object))? {
+            Ok(()) => {}
+            Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, 0),
+        }
+        let Some(handle) = win.handles.insert(Object::Event(object)) else {
+            env.kernel.release_object(win.process, object)?;
+            return Err(End::Limit(Resource::HostMemory));
+        };
+        win.events.opened(object)?;
+        win.set_last_error(env, at.thread, WinError::ALREADY_EXISTS)?;
+        return Ok(Reply::Return(handle.0));
     }
     let mode = if manual != 0 { SignalMode::Keep } else { SignalMode::Consume };
     let spec = SignalSpec::new(mode, 1).starting_at(u64::from(initial != 0));
-    signal_handle(win, env, at, spec, Object::Event)
+    let made = signal_handle(win, env, at, spec, Object::Event)?;
+    if let (Some(name), Reply::Return(handle)) = (name, &made) {
+        let object = match win.handles.get(Handle(*handle)) {
+            Some(Object::Event(object)) => Some(object),
+            _ => None,
+        };
+        if let Some(object) = object {
+            win.events.insert(name, object);
+        }
+    }
+    Ok(made)
 }
 
 /// kome の合図を作り、`wrap` で包んだハンドルを返す (イベントとセマフォ)。

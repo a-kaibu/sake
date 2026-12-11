@@ -52,6 +52,11 @@ typedef HRESULT(WINAPI *DUPF)(void *self, void *buf, void **out);
 typedef HRESULT(WINAPI *SNP)(void *self, DWORD count, void *positions);
 IMPORT HANDLE WINAPI CreateEventA(void *attr, int manual, int initial, LPCSTR name);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD millis);
+IMPORT int WINAPI CloseHandle(HANDLE handle);
+IMPORT void WINAPI Sleep(DWORD millis);
+IMPORT DWORD WINAPI GetLastError(void);
+IMPORT void WINAPI SetLastError(DWORD error);
+IMPORT int WINAPI SetEvent(HANDLE handle);
 
 static HANDLE dsound;
 static DSCREATE create;
@@ -762,6 +767,48 @@ void entry(void) {
                 release_notify_buffer(jbuf, jn);
             }
             line("buf-rel", ((RELF)bv[2])(buf));
+        }
+    }
+
+    /* 通知イベントを閉じた後の所有権: 名前つきイベントで、DirectSound が対象を保持するか確かめる。 */
+    {
+        void *cbuf = make_notify_buffer(ds, 17640);
+        if (cbuf != NULL) {
+            void *cn = notify_of(cbuf);
+            if (cn != NULL) {
+                BYTE positions[8];
+                HANDLE cev = CreateEventA(NULL, FALSE, FALSE, "sake-dsound-close-event");
+                HANDLE reopened;
+                line("clv-create", (DWORD)(cev != NULL));
+                poke32(positions, 0, 882);
+                poke32(positions, 4, (DWORD)cev);
+                line("clv-setup", (DWORD)((SNP)(*(void ***)cn)[3])(cn, 1, positions));
+                {
+                    HANDLE again = CreateEventA(NULL, FALSE, FALSE, "sake-dsound-close-event");
+                    line("clv-again", (DWORD)(again != NULL));
+                    line("clv-againerr", GetLastError());
+                    line("clv-againset", (DWORD)SetEvent(cev));
+                    if (again != NULL) {
+                        line("clv-againwait", WaitForSingleObject(again, 0));
+                        CloseHandle(again);
+                    }
+                }
+                line("clv-close", (DWORD)CloseHandle(cev));
+                line("clv-play", (DWORD)((PLAY)(*(void ***)cbuf)[12])(cbuf, 0, 0, 0));
+                Sleep(30);
+                SetLastError(0);
+                reopened = CreateEventA(NULL, FALSE, FALSE, "sake-dsound-close-event");
+                line("clv-reopen", (DWORD)(reopened != NULL));
+                line("clv-reopenerr", GetLastError());
+                if (reopened != NULL) {
+                    line("clv-wait", WaitForSingleObject(reopened, 0));
+                    CloseHandle(reopened);
+                }
+                line("clv-stop", (DWORD)((STOPF)(*(void ***)cbuf)[18])(cbuf));
+                release_notify_buffer(cbuf, cn);
+            } else if (cbuf != NULL) {
+                ((RELF)(*(void ***)cbuf)[2])(cbuf);
+            }
         }
     }
 

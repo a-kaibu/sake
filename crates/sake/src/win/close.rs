@@ -29,7 +29,11 @@ fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
                 Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) => {}
                 Object::Key(_) => return Err(state("確かめた後で消したハンドルがキーになった")),
                 Object::File(key) => win.files.close(key, env.host),
-                Object::Event(object) | Object::Semaphore(object) => env.kernel.release_object(win.process, object)?,
+                Object::Event(object) => {
+                    win.events.closed(object)?;
+                    env.kernel.release_object(win.process, object)?;
+                }
+                Object::Semaphore(object) => env.kernel.release_object(win.process, object)?,
                 Object::Mutex(key) => super::mutex::close(win, env, key)?,
                 Object::Thread(id) => {
                     let last = win.records.close(id).ok_or(state("スレッドのハンドルの数"))?;

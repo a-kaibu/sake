@@ -106,7 +106,7 @@ impl Mutexes {
 }
 
 /// 名前つきの mutex の関数の名前の引数。
-enum Name {
+pub(super) enum Name {
     /// NULL。
     Null,
     /// 空の文字列。
@@ -123,7 +123,7 @@ enum Name {
 /// - 後: NULL・空・名前のバイト @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — kome の失敗
-fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
+pub(super) fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
     if name == 0 {
         return Ok(Name::Null);
     }

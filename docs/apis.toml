@@ -151,7 +151,7 @@ name = "CloseHandle"
 args = 1
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "スレッドが待っている mutex を閉じる", "レジストリのキーのハンドル", "レジストリのキーのハンドル", "レジストリのキーのハンドル"]
-verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close"]
+verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close"]
 
 [[api]]
 module = "ole32"
@@ -326,9 +326,9 @@ verified = ["gdiellrgn.golden: e8x6, e7x5, e9x7, e5x5, e4x4, e3x3, e2x2, e1x1, e
 module = "kernel32"
 name = "CreateEventA"
 args = 4
-contract = "名前の無いイベント。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。成功したら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["セキュリティ属性の指定", "名前つきのイベント"]
-verified = ["headless.golden: event.ok, wait.event, wait.event.again"]
+contract = "イベント。同じ名前があればそのイベントの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (手動か自動と初めの状態は見ない)。無ければ手動か自動の、初めの状態のイベントを作って最後のエラーを 0 にする。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
+unsupported = ["セキュリティ属性の指定", "読めない名前", "MAX_PATH を超える名前", "バックスラッシュを含む名前 (名前空間)"]
+verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.golden: clv-againerr, clv-againwait, clv-reopenerr"]
 
 [[api]]
 module = "kernel32"
