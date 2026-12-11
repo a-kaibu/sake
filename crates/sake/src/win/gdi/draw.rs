@@ -3147,14 +3147,33 @@ pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     let (x0, y0) = current.device(left, top);
     let (x1, y1) = current.device(right, bottom);
     let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
+    let rect_empty = x1 <= x0 || y1 <= y0;
     let was_null = current.clip.as_ref().is_some_and(Region::is_empty);
-    let clip = current.clip.as_ref().map_or_else(|| Region::rect(rect), |clip| clip.intersect(rect));
+    // 重ねた結果は走査線の正規の形に戻す — 接した帯は縦に繋がる (kikizake clip-34)。
+    let clip = current.clip.as_ref().map_or_else(|| Region::rect(rect), |clip| {
+        let pieces: Vec<Area> = clip.intersect(rect).areas().to_vec();
+        super::regions::combine_scanline(&pieces, &[], super::regions::Mode::Or)
+    });
     let is_null = clip.is_empty();
+    // 返り値は 1 か 3 だけ (rgprobe19/20/26/29):
+    // clip が無ければ結果に関わらず 3 (kikizake clip-7)。空の clip か、問い合わせの矩形が
+    // 縮退していれば 1。一枚の矩形の clip では結果を見ずに 3 (高速パス — 離れていても 3)。
+    // 複雑な clip では結果が空なら 1、他は 3。
+    let had_clip = current.clip.is_some();
+    let simple = current.clip.as_ref().is_some_and(|c| c.areas().len() == 1);
+    let code = if !had_clip {
+        COMPLEXREGION
+    } else if was_null || rect_empty {
+        NULLREGION
+    } else if simple {
+        COMPLEXREGION
+    } else if is_null {
+        NULLREGION
+    } else {
+        COMPLEXREGION
+    };
     win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
-    // 重なりが空でも、面の中の一つの矩形でも COMPLEXREGION を返す (Windows 実機、
-    // guest/gdi.golden の clip.intersect・clip.fresh.inside・clip.apart・clip.cover)。
-    // ただし既に空の領域に重ねて空のままなら NULLREGION (kikizake edge-clip-twice)。
-    Ok(Reply::Return(if is_null && was_null { NULLREGION } else { COMPLEXREGION }))
+    Ok(Reply::Return(code))
 }
 
 /// gdi32 の PtVisible: 点が見えるか (clip と面の範囲の重なりの中か)。
@@ -3208,7 +3227,8 @@ pub(super) fn rect_visible(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, re
     let region = clipped(current, bounds);
     let (x0, y0) = current.device(left, top);
     let (x1, y1) = current.device(right, bottom);
-    let query = Area { left: x0, top: y0, right: x1, bottom: y1 };
+    // 逆転した矩形は正規化する (kikizake clip-73)。
+    let query = Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) };
     let hits = region.areas().iter().any(|a| a.left < query.right && a.right > query.left && a.top < query.bottom && a.bottom > query.top);
     Ok(Reply::Return(u32::from(hits)))
 }
@@ -3228,7 +3248,8 @@ pub(super) fn offset_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, x,
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let Some(clip) = dc_ref_of(win, API, dc)?.clip.clone() else { return Ok(Reply::Return(0)) };
+    // clip が無ければ 2 を返すだけで何も変わらない (rgprobe18)。
+    let Some(clip) = dc_ref_of(win, API, dc)?.clip.clone() else { return Ok(Reply::Return(2)) };
     let moved = clip.offset(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
     let code = super::regions::complexity(&moved);
     win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(moved);
@@ -3255,7 +3276,8 @@ pub(super) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, 
         let bounds = surface_bounds(win, API, current)?;
         let (x0, y0) = current.device(left.cast_signed(), top.cast_signed());
         let (x1, y1) = current.device(right.cast_signed(), bottom.cast_signed());
-        let rect = Area { left: x0, top: y0, right: x1, bottom: y1 };
+        // 逆転した矩形は正規化する (rgprobe18)。
+        let rect = Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) };
         // 抜くのは clip そのもの (面と重ねない — guest/gdiclip.golden の exclude)。clip が無ければ面の全体。
         let clip = current.clip.clone().unwrap_or_else(|| Region::rect(bounds));
         let mut rows = Vec::new();
@@ -3265,7 +3287,8 @@ pub(super) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, 
         rows
     };
     let region = super::regions::combine_scanline(&rows, &[], super::regions::Mode::Or);
-    let code = super::regions::complexity(&region);
+    // 返り値は結果が空なら 1、他は 3 (rgprobe20)。
+    let code = if region.is_empty() { 1 } else { 3 };
     win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(region);
     Ok(Reply::Return(code))
 }
@@ -3287,10 +3310,13 @@ pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rec
     let bounds = surface_bounds(win, API, current)?;
     // clip の領域 (無ければ面の全体) と面の全体の重なり。
     let region = clipped(current, bounds);
-    let (code, area) = match region.bounds() {
+    // 複雑さは走査線の正規の形に戻してから数える — 接した帯は縦に繋がる (kikizake clip-53)。
+    let pieces: Vec<Area> = region.areas().to_vec();
+    let normalized = super::regions::combine_scanline(&pieces, &[], super::regions::Mode::Or);
+    let (code, area) = match normalized.bounds() {
         None => (1, Area { left: 0, top: 0, right: 0, bottom: 0 }),
         Some(area) => {
-            let complex = if region.areas().len() > 1 { 3 } else { 2 };
+            let complex = if normalized.areas().len() > 1 { 3 } else { 2 };
             (complex, area)
         }
     };
@@ -3337,23 +3363,34 @@ pub(super) fn ext_select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     const API: &str = "ExtSelectClipRgn";
     use super::regions::{Mode, combine_scanline, complexity};
     dc_ref_of(win, API, dc)?;
-    let mode = Mode::of(mode).ok_or(unsupported(API, "測っていないモード"))?;
+    // 範囲外のモードは 0 を返すだけで何も変わらない (kikizake selclip-mode)。
+    let Some(mode) = Mode::of(mode) else { return Ok(Reply::Return(0)) };
     if region == 0 {
+        // NULL は COPY だけが clip を外して SIMPLEREGION、他のモードは 0 (rgprobe17)。
+        if matches!(mode, Mode::Copy) {
+            win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
+            return Ok(Reply::Return(SIMPLEREGION));
+        }
         return Ok(Reply::Return(0));
     }
     let rgn = win.gdi.region(Hgdi(region)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let bounds = surface_bounds(win, API, dc_ref_of(win, API, dc)?)?;
     let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    // clip が無いとき: AND・COPY は領域をそのまま写す (rgprobe24)。OR・XOR・DIFF は
+    // 面の矩形を実効の clip として組み合わせる (rgprobe16)。
     let combined = match (&current.clip, mode) {
-        // clip が無ければ面の全体は無限なので、AND は領域そのもの、OR も無限 — 測っていないので領域をそのままにするのは COPY と同じ形に限る。
-        (None, Mode::Copy) => rgn,
-        (None, Mode::Or) => return Err(unsupported(API, "clip の無い DC への OR")),
-        (None, _) => rgn,
+        (None, Mode::Copy) | (None, Mode::And) => rgn,
+        (None, _) => combine_scanline(&[bounds], rgn.areas(), mode),
         (Some(_), Mode::Copy) => rgn,
         (Some(clip), _) => combine_scanline(clip.areas(), rgn.areas(), mode),
     };
-    let complexity = complexity(&combined);
+    // 複雑さは面の範囲との重なりで測るが、clip 自体は切らない (rgprobe17)。
+    // 重なりは走査線の正規の形に戻してから数える (kikizake clip-53)。
+    let overlap: Vec<Area> = combined.clone().intersect(bounds).areas().to_vec();
+    let normalized = combine_scanline(&overlap, &[], Mode::Or);
+    let code = complexity(&normalized);
     current.clip = Some(combined);
-    Ok(Reply::Return(complexity))
+    Ok(Reply::Return(code))
 }
 
 /// # 契約

@@ -409,8 +409,11 @@ impl Area {
 }
 
 /// 互いに重ならない空でない矩形の組 (更新の領域と描く範囲)。
+///
+/// 二つ目のフィールドは囲む矩形の上書き — 多角形の走査では底が頂点の ymax まで
+/// 伸びる (rgprobe25)。COPY と OffsetRgn はこの上書きを保ち、他の組み合わせは落とす。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Region(Vec<Area>);
+pub struct Region(Vec<Area>, Option<Area>);
 
 impl Region {
     /// 一つの矩形の領域 (空なら空の領域)。
@@ -420,7 +423,7 @@ impl Region {
     /// - 後: 空なら空の領域、そうでなければその矩形だけの領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn rect(area: Area) -> Region {
-        Region(if area.is_empty() { Vec::new() } else { vec![area] })
+        Region(if area.is_empty() { Vec::new() } else { vec![area] }, None)
     }
 
     /// 矩形 (互いに重ならない)。
@@ -455,6 +458,7 @@ impl Region {
             pieces = pieces.into_iter().flat_map(|piece| piece.subtract(*existing)).collect();
         }
         self.0.extend(pieces);
+        self.1 = None;
     }
 
     /// `area` との重なり。
@@ -464,7 +468,7 @@ impl Region {
     /// - 後: 領域と `area` の両方に含まれる点の領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn intersect(&self, area: Area) -> Region {
-        Region(self.0.iter().map(|part| part.intersect(area)).filter(|part| !part.is_empty()).collect())
+        Region(self.0.iter().map(|part| part.intersect(area)).filter(|part| !part.is_empty()).collect(), None)
     }
 
     /// 二つの領域の重なり。
@@ -474,7 +478,7 @@ impl Region {
     /// - 後: 二つの領域の両方に含まれる点の領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn intersect_region(&self, other: &Region) -> Region {
-        Region(other.0.iter().flat_map(|area| self.intersect(*area).0).collect())
+        Region(other.0.iter().flat_map(|area| self.intersect(*area).0).collect(), None)
     }
 
     /// 囲む矩形。空なら `None`。
@@ -485,13 +489,7 @@ impl Region {
     /// - 後: 全ての矩形を囲む最も小さい矩形 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn bounds(&self) -> Option<Area> {
-        let first = *self.0.first()?;
-        Some(self.0.iter().fold(first, |all, area| Area {
-            left: all.left.min(area.left),
-            top: all.top.min(area.top),
-            right: all.right.max(area.right),
-            bottom: all.bottom.max(area.bottom),
-        }))
+        self.1.or_else(|| self.tight_bounds())
     }
 
     /// 点を含むか。
@@ -513,7 +511,7 @@ impl Region {
     /// - 失敗: 何も変えない
     #[must_use]
     pub(crate) fn of_sorted(areas: Vec<Area>) -> Region {
-        Region(areas.into_iter().filter(|area| !area.is_empty()).collect())
+        Region(areas.into_iter().filter(|area| !area.is_empty()).collect(), None)
     }
 
     /// ずらした領域。
@@ -525,12 +523,47 @@ impl Region {
     /// - 失敗: 何も変えない @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn offset(&self, dx: i64, dy: i64) -> Region {
-        Region(self.0.iter().map(|area| Area {
+        let shift = |area: &Area| Area {
             left: area.left.saturating_add(dx),
             top: area.top.saturating_add(dy),
             right: area.right.saturating_add(dx),
             bottom: area.bottom.saturating_add(dy),
-        }).collect())
+        };
+        Region(self.0.iter().map(shift).collect(), self.1.map(|area| shift(&area)))
+    }
+
+    /// 底の辺を `ymax` まで伸ばした囲む矩形の上書きを足す (多角形の走査の規則)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 囲む矩形の底が `ymax` かタイトな底の大きい方になった領域
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    #[must_use]
+    pub(crate) fn with_extended_bottom(self, ymax: i64) -> Region {
+        let Some(tight) = self.tight_bounds() else { return self };
+        if ymax <= tight.bottom {
+            return self;
+        }
+        Region(self.0, Some(Area { bottom: ymax, ..tight }))
+    }
+
+    /// 矩形だけから測ったタイトな囲む矩形 (上書きを無視する)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 空の領域なら `None`
+    /// - 後: 全ての矩形を囲む最も小さい矩形 (囲む矩形の上書きは見ない)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn tight_bounds(&self) -> Option<Area> {
+        let first = *self.0.first()?;
+        Some(self.0.iter().fold(first, |all, area| Area {
+            left: all.left.min(area.left),
+            top: all.top.min(area.top),
+            right: all.right.max(area.right),
+            bottom: all.bottom.max(area.bottom),
+        }))
     }
 }
 

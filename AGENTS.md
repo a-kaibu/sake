@@ -217,6 +217,16 @@ guest/gdiround.golden の 3 ケースは三者一致。角 6x4 では上辺 x3-1
 `guest/gdiellrgn.golden` の代表的な大きさと三者一致する。17 以上の幅と高さは実機未測定で、整数の楕円式による近似。
 Windows は Wine の Zingl アルゴリズムとは違う走査をするので、大きいサイズを確かめるときは実機プローブを増やすこと。
 
+## 領域とクリップの規則 (kikizake region-32 — 655 件中 617 件一致、rgprobe 系列で実機測定)
+
+- 矩形の領域の API (CreateRectRgn・SetRectRgn・RectInRegion の問い合わせ・clip の矩形) は逆転した座標を正規化する。縮退した楕円 (幅か高さが 0) は 1 画素の帯で左か上に 1 ずれる (両方 0 なら 1 画素)
+- 多角形の走査: 走査線は整数の y。交差は左も右も ceil で、左は含み右は含まない。ALTERNATE/WINDING の対は実装済み。領域はキャッシュした囲む矩形を持ち、タイトでないことがある: 多角形の作製で底が頂点の ymax まで拡がることがあり (拡がる条件は未解明の mini-well — 頂点の回転・反転は無関係、底の頂点の x 位置で変わる)、COPY は拡がった bbox を保ち、自分との AND はタイトに戻し、OffsetRgn はずらす
+- RoundRect の領域: 角 1 以下なら右と下が 1 内側のただの矩形。角が両方の次元で箱以上なら箱の楕円そのもの。他は角の走査で、大きい箱 (600x600) で測った表が roundinsets.rs。走査は箱の大きさに依存し (同じ角 4x4 が箱 10 では [1,0..]・箱 22+ では [2,1,0..])、楕円の走査のどのサイズとも一致しない — 独立した走査の深井戸 (25 round + 4 rround ケースが残る)
+- ExtSelectClipRgn は clip が無ければ面を始点に組み合わせる (AND→領域・OR→面・XOR/DIFF→面引く領域・COPY→領域)。不正なモード (0・6・-1) は 0 で無操作。NULL 領域はモード 1-4 で 0、RGN_COPY で 2 (面の clip に戻る)。格納された clip は面で切られない (返り値の複雑さは面との重なりで測る)。既定の DC は GetClipRgn が 0 だが GetClipBox は面
+- ExcludeClipRect は clip が無ければ面から始めて clip を作る。OffsetClipRgn は clip が無ければ 2 を返すが clip は作らない。IntersectClipRect の返り値: 既に空なら 1、clip が無ければ 3、他は複雑さによる — 詳細は実装のコメント
+- GetClipBox・PtVisible・RectVisible は格納された clip と面の重なりで測り、複雑さは走査線の正規の形に戻してから数える (接した帯は縦に繋がる)。RectVisible は逆転した問い合わせを正規化する
+- 深井戸: 巨大な楕円 (edge-5・ellipse-size-9/10 の 3 件は近似が外れるので反復スイートから外してある)、多角形 bbox 拡張の条件 (7 poly + 2 loose)、RoundRect の走査 (25 round + 4 rround)
+
 ## メモリフォント/TextOut の確定済みの規則
 
 - TextOutA/ExtTextOutA のメモリフォント描画、高さ 0 の既定の大きさ、cmap の形式 12 の抜け、合成斜体のドロップアウト、GetGlyphOutlineA (GGO_BITMAP) は実装済みで三者一致。

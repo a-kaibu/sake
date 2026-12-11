@@ -65,7 +65,8 @@
         while y <= ymax {
             let crossings = naive_crossings_at(verts, y);
             for (lo, hi) in pair_crossings(&crossings, winding) {
-                let left = clamp64(floor_div128(lo.num, lo.den).saturating_add(1));
+                // 実機の規則: 両端 ceil で、左は含み右は含まない (kikizake region-32 の poly 群)。
+                let left = clamp64(floor_div128(lo.num.saturating_add(lo.den).saturating_sub(1), lo.den));
                 let right = clamp64(floor_div128(hi.num.saturating_add(hi.den).saturating_sub(1), hi.den));
                 if right > left {
                     out.push(Area { left, top: y, right, bottom: y.saturating_add(1) });

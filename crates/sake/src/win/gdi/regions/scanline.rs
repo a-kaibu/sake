@@ -422,9 +422,9 @@ pub(super) fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
         let ordered: Vec<Crossing> = crossings.into_iter().map(|(crossing, _)| crossing).collect();
         let mut spans = Vec::new();
         for (lo, hi) in pair_crossings(&ordered, winding) {
-            // 整数の x で lo より大きく hi より小さい (両端を含まない — guest/gdirgn2.golden の頂点の行)。
-            // 左は floor(lo)+1、右は ceil(hi) (排他)。den は正に直してある。
-            let left = clamp64(floor_div128(lo.num, lo.den).saturating_add(1));
+            // 整数の x で lo 以上 hi より小さい (左は整数の交差を含み右は含まない —
+            // kikizake region.txt の poly)。左は ceil(lo)、右は ceil(hi) (排他)。den は正に直してある。
+            let left = clamp64(floor_div128(lo.num.saturating_add(lo.den).saturating_sub(1), lo.den));
             let right = clamp64(floor_div128(hi.num.saturating_add(hi.den).saturating_sub(1), hi.den));
             if right > left {
                 spans.push((left, right));

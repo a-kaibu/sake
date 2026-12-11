@@ -11,6 +11,7 @@ use crate::win::gdi::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows};
 
 pub(crate) mod arcmeasured;
+pub(crate) mod roundinsets;
 pub(crate) mod ellipseframe;
 pub(crate) mod roundrect;
 pub(crate) mod wideline;
@@ -22,10 +23,12 @@ pub(crate) use scanline::{Mode, combine_scanline};
 use scanline::polygon_rows;
 
 /// 領域の関数。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 14] = [
     api!("gdi32", "CreateEllipticRgn", create_elliptic_rgn, 4),
     api!("gdi32", "CreateRectRgn", create_rect_rgn, 4),
     api!("gdi32", "CreateRectRgnIndirect", create_rect_rgn_indirect, 1),
+    api!("gdi32", "SetRectRgn", set_rect_rgn, 5),
+    api!("gdi32", "CreateRoundRectRgn", create_round_rect_rgn, 6),
     api!("gdi32", "CombineRgn", combine_rgn, 4),
     api!("gdi32", "PtInRegion", pt_in_region, 3),
     api!("gdi32", "RectInRegion", rect_in_region, 2),
@@ -99,36 +102,183 @@ fn create_elliptic_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: 
     }
     let width = right.saturating_sub(left);
     let height = bottom.saturating_sub(top);
-    let mut areas: Vec<Area> = Vec::new();
-    for (row, x0, x1) in elliptic::rows(width, height) {
-        let area = Area {
-            left: left.saturating_add(x0),
-            top: top.saturating_add(row),
-            right: left.saturating_add(x1),
-            bottom: top.saturating_add(row).saturating_add(1),
+    // 縮退の規則 (rgprobe2): 幅か高さが 0 でもう片方が 2 以上なら細い矩形が残る。
+    // 幅 0 なら左へ 1 ずれた幅 1 の列 (高さ−1 行)、高さ 0 なら上へ 1 ずれた高さ 1 の行 (幅−1 列)。
+    // 両方 0 なら左上へ 1 ずれた 1 画素。幅 1・高さ 1 は空。
+    if width == 0 || height == 0 {
+        let mut areas: Vec<Area> = Vec::new();
+        let degenerate = match (width, height) {
+            (0, 0) => Some(Area { left: left - 1, top: top - 1, right: left, bottom: top }),
+            (0, h) if h >= 2 => Some(Area { left: left - 1, top, right: left, bottom: top + h - 1 }),
+            (w, 0) if w >= 2 => Some(Area { left, top: top - 1, right: left + w - 1, bottom: top }),
+            _ => None,
         };
-        if let Some(last) = areas.last_mut()
-            && last.left == area.left && last.right == area.right && last.bottom == area.top
-        {
-            last.bottom = area.bottom;
+        if let Some(area) = degenerate {
+            areas.push(area);
+        }
+        let handle = insert_region(win, "CreateEllipticRgn", Region::of_sorted(areas))?;
+        return Ok(Reply::Return(handle));
+    }
+    let handle = insert_region(win, "CreateEllipticRgn", Region::of_sorted(elliptic_bands(width, height, left, top)))?;
+    Ok(Reply::Return(handle))
+}
+
+/// 楕円の走査の行を箱 (left, top) に置いて矩形の帯にする (接した行は縦に繋げる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 幅 `width`・高さ `height` の楕円の走査の行の帯 (空の行は無い)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn elliptic_bands(width: i64, height: i64, left: i64, top: i64) -> Vec<Area> {
+    merge_rows(elliptic::rows(width, height).into_iter().map(|(row, x0, x1)| Area {
+        left: left.saturating_add(x0),
+        top: top.saturating_add(row),
+        right: left.saturating_add(x1),
+        bottom: top.saturating_add(row).saturating_add(1),
+    }))
+}
+
+/// 行ごとの走査を矩形の帯に併合する — 空の行を落とし、左右の同じ接した行は縦に繋げる。
+///
+/// # 契約
+/// - 前: `scans` は上の行から順に並ぶ
+/// - 後: 空でない走査の帯 (接した同じ幅の行は一つの矩形)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn merge_rows(scans: impl Iterator<Item = Area>) -> Vec<Area> {
+    let mut areas: Vec<Area> = Vec::new();
+    for scan in scans {
+        if scan.right <= scan.left {
             continue;
         }
-        areas.push(area);
+        if let Some(last) = areas.last_mut()
+            && last.left == scan.left && last.right == scan.right && last.bottom == scan.top
+        {
+            last.bottom = scan.bottom;
+            continue;
+        }
+        areas.push(scan);
     }
-    let handle = insert_region(win, "CreateEllipticRgn", Region::of_sorted(areas))?;
+    areas
+}
+
+/// 一つの次元での重なり。縮退した区間 (`rl` == `rr`) は両端を含む線として測る (rgprobe21-23):
+/// 帯の右端や下端に接していても重なる。縮退していない区間は通常の半開き。
+///
+/// # 契約
+/// - 前: `rl` <= `rr`・`bl` <= `br`
+/// - 後: 区間が重なれば真。`rl` == `rr` なら両端を含む線として、他は半開きとして測る
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn overlaps_dim(rl: i64, rr: i64, bl: i64, br: i64) -> bool {
+    if rl == rr { rl <= br && rl >= bl } else { rl < br && rr > bl }
+}
+
+/// 逆転した矩形を正規化する (実機: CreateRectRgn(10,12,20,10) は [10,10,20,12] になる — rgprobe1)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: left <= right・top <= bottom の矩形 (同じ点の組)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn normalize_rect(l: i64, t: i64, r: i64, b: i64) -> Area {
+    Area { left: l.min(r), top: t.min(b), right: l.max(r), bottom: t.max(b) }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: ハンドルの番号が尽きたら `End`
+/// - 後: 角の丸い矩形の領域を作ってハンドルを返す。領域は右と下が 1 画素内側。角の走査は
+///   大きい箱で測った表 (roundinsets) で、表に無い大きさは楕円の走査で近似する。
+///   小さい箱での幅依存と角の縮小は未測定
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+fn create_round_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b, cw, ch]: [u32; 6]) -> Result<Reply, End> {
+    let area = normalize_rect(i64::from(l.cast_signed()), i64::from(t.cast_signed()), i64::from(r.cast_signed()), i64::from(b.cast_signed()));
+    let width = area.right.saturating_sub(area.left);
+    let height = area.bottom.saturating_sub(area.top);
+    // 角が 1 以下ならただの矩形 (右と下は 1 内側 — rgprobe3 の c0,0 と c1,1)。
+    let (cw, ch) = (i64::from(cw.cast_signed()).abs(), i64::from(ch.cast_signed()).abs());
+    if cw <= 1 || ch <= 1 || width <= 1 || height <= 1 {
+        let plain = Area { left: area.left, top: area.top, right: area.right - 1, bottom: area.bottom - 1 };
+        let handle = insert_region(win, "CreateRoundRectRgn", Region::rect(plain))?;
+        return Ok(Reply::Return(handle));
+    }
+    // 角が両方の次元で箱以上なら、領域は箱の楕円そのもの (rgprobe27 — c20x18・c30x25 とも
+    // ellipse 20x18 と一致した)。
+    if cw >= width && ch >= height {
+        let bands = elliptic_bands(width, height, area.left, area.top);
+        let handle = insert_region(win, "CreateRoundRectRgn", Region::of_sorted(bands))?;
+        return Ok(Reply::Return(handle));
+    }
+    // 角は箱を超えない大きさに縮む (rgprobe11)。走査は roundinsets の表、無ければ楕円で近似。
+    let corner_w = cw.min(width);
+    let corner_h = ch.min(height);
+    let rows = (height - 1).max(0);
+    let mut insets: Vec<i64> = Vec::with_capacity(usize::try_from(rows).unwrap_or(0));
+    let ell_rows: Vec<(i64, i64, i64)> = if roundinsets::corner_insets(corner_w, corner_h).is_none() {
+        elliptic::rows(corner_w.saturating_add(2), corner_h.saturating_add(2))
+    } else {
+        Vec::new()
+    };
+    for row in 0..rows {
+        let top_inset = roundinsets::corner_insets(corner_w, corner_h)
+            .and_then(|seq| seq.get(usize::try_from(row).unwrap_or(0)).copied())
+            .map(i64::from)
+            .or_else(|| {
+                ell_rows.iter().find(|(r, _, _)| *r == row).map(|(_, x0, _)| *x0)
+            })
+            .unwrap_or(0);
+        insets.push(top_inset);
+    }
+    // 上の角は行そのまま、下の角は行を逆に読む。重なるときは大きい方。
+    let scans = (0..rows).map(|row| {
+        let top = insets[usize::try_from(row).unwrap_or(0)];
+        let bottom = insets[usize::try_from(rows - 1 - row).unwrap_or(0)];
+        let inset = top.max(bottom).max(0);
+        Area {
+            left: area.left.saturating_add(inset),
+            top: area.top.saturating_add(row),
+            right: area.right.saturating_sub(1).saturating_sub(inset),
+            bottom: area.top.saturating_add(row).saturating_add(1),
+        }
+    });
+    let handle = insert_region(win, "CreateRoundRectRgn", Region::of_sorted(merge_rows(scans)))?;
     Ok(Reply::Return(handle))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: ハンドルの番号が尽きたら `End`
-/// - 後: 矩形の領域を作ってハンドルを返す。幅か高さが 0 か負なら空の領域 (ハンドルはできる)
+/// - 後: 矩形の領域を作ってハンドルを返す。逆転した矩形は正規化する。幅か高さが 0 なら空の領域 (ハンドルはできる)
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn create_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: [u32; 4]) -> Result<Reply, End> {
-    let area = Area { left: i64::from(l.cast_signed()), top: i64::from(t.cast_signed()), right: i64::from(r.cast_signed()), bottom: i64::from(b.cast_signed()) };
+    let area = normalize_rect(i64::from(l.cast_signed()), i64::from(t.cast_signed()), i64::from(r.cast_signed()), i64::from(b.cast_signed()));
     let handle = insert_region(win, "CreateRectRgn", Region::rect(area))?;
     Ok(Reply::Return(handle))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 領域でないハンドルなら `End`
+/// - 後: 領域を矩形に据え直す (逆転は正規化する)。NULL なら 0、他は 1
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+fn set_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, l, t, r, b]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "SetRectRgn";
+    if rgn == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let area = normalize_rect(i64::from(l.cast_signed()), i64::from(t.cast_signed()), i64::from(r.cast_signed()), i64::from(b.cast_signed()));
+    match win.gdi.get_mut(Hgdi(rgn)) {
+        Some(Object::Region(region)) => {
+            *region = Region::rect(area);
+            Ok(Reply::Return(1))
+        }
+        _ => Err(unsupported(API, "領域でないハンドル")),
+    }
 }
 
 /// # 契約
@@ -146,7 +296,7 @@ fn create_rect_rgn_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]
         Ok(words) => words,
         Err(_) => return Err(unsupported(API, "読めない RECT")),
     };
-    let area = Area { left: i64::from(l), top: i64::from(t), right: i64::from(r), bottom: i64::from(b) };
+    let area = normalize_rect(i64::from(l), i64::from(t), i64::from(r), i64::from(b));
     let handle = insert_region(win, API, Region::rect(area))?;
     Ok(Reply::Return(handle))
 }
@@ -209,8 +359,10 @@ fn rect_in_region(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u3
         Ok(words) => words,
         Err(_) => return Err(unsupported(API, "読めない RECT")),
     };
-    let area = Area { left: i64::from(l), top: i64::from(t), right: i64::from(r), bottom: i64::from(b) };
-    let overlaps = region.areas().iter().any(|part| !part.intersect(area).is_empty());
+    let area = normalize_rect(i64::from(l), i64::from(t), i64::from(r), i64::from(b));
+    let overlaps = region.areas().iter().any(|part| {
+        overlaps_dim(area.left, area.right, part.left, part.right) && overlaps_dim(area.top, area.bottom, part.top, part.bottom)
+    });
     Ok(Reply::Return(if overlaps { 1 } else { 0 }))
 }
 
@@ -344,7 +496,9 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
         verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }
     let rows = polygon_rows(&verts, winding);
-    let region = combine_scanline(&rows, &[], Mode::Or);
+    // 囲む矩形の底は頂点の ymax まで伸びる (rgprobe25 — 走査の終わりで空になる行も底に入る)。
+    let ymax = verts.iter().map(|v| v.1).max().unwrap_or(0);
+    let region = combine_scanline(&rows, &[], Mode::Or).with_extended_bottom(ymax);
     let handle = insert_region(win, API, region)?;
     Ok(Reply::Return(handle))
 }
