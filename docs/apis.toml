@@ -83,7 +83,6 @@ unsupported = [
     "画面の DC への描画",
     "DC でないハンドル",
     "転送元を使う ROP で転送元の DC が NULL",
-    "転送元のビットマップの外を含む転送",
     "色表の外の番号の画素",
     "色表が空の DIB",
     "中空のブラシで塗る ROP",
@@ -406,6 +405,14 @@ args = 3
 contract = "NULL と空の名前は名前の無い mutex。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
 unsupported = ["セキュリティ属性の指定", "MAX_PATH を超える名前", "読めない名前", "バックスラッシュを含む名前 (名前空間)"]
 verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again"]
+
+[[api]]
+module = "gdi32"
+name = "CreateHalftonePalette"
+args = 1
+contract = "固定の 256 色の論理パレットを作ってハンドルを返す (色は実機で測定 — htprobe)。DC は見ない。"
+unsupported = []
+verified = ["palette.golden: halftone.create, halftone.count, halftone.head, halftone.tail, halftone.object, halftone.delete, halftone.null"]
 
 [[api]]
 module = "gdi32"
@@ -970,11 +977,10 @@ verified = ["findres.golden: named.load, numbered.load, typed.load"]
 module = "gdi32"
 name = "GdiAlphaBlend"
 args = 11
-contract = "転送元の画素をアルファで転送先へ混ぜて TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE。フラグ無し (定数だけ) は 4 つの道のどれも (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は転送元をまず定数で (x*c + 127) / 255 に縮めてから、道ごとに (sp + (d*(255-sa) + 127) / 255) % 256 (はみ出ると回り込む)。縮めたアルファが 0 の画素は転送先のまま。大きさが違うときは転送先の画素の真ん中にいちばん近い画素を写す ((2×先+1)×元÷(2×先の数) の切り捨て)。"
+contract = "転送元の画素をアルファで転送先へ混ぜて TRUE。検証は大きさに 0 があれば空で TRUE、なければ負は FALSE、転送元の矩形が転送元の面から出れば FALSE、転送先の位置は検査しない (abprobe2)。形式は問わず色に変換して混ぜて転送先の形式に戻す。AC_SRC_ALPHA は 32 ビットの転送元に限り他は FALSE (abprobe1)。フラグ無し (定数だけ) は 4 つの道のどれも (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は乗算済みの規則: 転送元を定数で (x*c + 127) / 255 に縮め、道ごとに (sp + (d*(255-sa) + 127) / 255) % 256 (はみ出ると回り込む — ppprobe3)。縮めたアルファが 0 の画素は転送先のまま。大きさが違うときは転送先の画素の真ん中にいちばん近い画素を写す。残り数画素の ±1 は未解決 (ppprobe4/5 では単項は全て一致するが合成でずれる)。"
 unsupported = [
     "ビットマップでない面",
     "DIB でないビットマップ",
-    "32 ビットでない面",
     "DC でないハンドル",
 ]
 verified = ["gdiblend.golden: blend.perpixel, blend.both, repro, zero.width, neg.width, shrink, beyond, enlarge"]
@@ -991,13 +997,14 @@ verified = ["gdi.golden: gdiflush, direct.getpixel"]
 module = "gdi32"
 name = "GdiGradientFill"
 args = 6
-contract = "矩形のグラデーション。矩形は頂点の番号の組で頂点の座標が矩形を決め、16 ビットの道は切り捨てで補間し (c0 + (c1-c0)×位置÷幅の床) 8 ビットはその上位のバイト。矩形は左上を含み右下を含まない。DC が NULL・要素か頂点が NULL・番号が頂点の数を超えるなら FALSE (ちょうどの数は通る)。"
+contract = "矩形と三角形のグラデーション。矩形は頂点の番号の組で頂点の座標が矩形を決め、16 ビットの道は切り捨てで補間し (c0 + (c1-c0)×位置÷幅の床) 8 ビットはその上位のバイト。矩形は左上を含み右下を含まない。三角形は画素の整数の位置で重心座標を計算し道を重み付きで補間して切り捨て、右下側の辺は含めない (gtprobe1)。形式に応じて最も近い色に変換するが、16 ビット以下への有序ディザは未実装 (dtprobe1 に行列の構造は測定済み)。DC が NULL・要素か頂点が NULL・番号が頂点の数を超えるなら FALSE (ちょうどの数は通る)。"
 unsupported = [
-    "三角形の要素",
-    "32 ビットでない面",
     "読めない頂点",
     "読めない要素",
+    "三角形でも矩形でもない要素",
     "DC でないハンドル",
+    "色表が空の DIB",
+    "要素の大きさ",
 ]
 verified = ["gdigrad.golden: vert, horz, null.dc, one.vertex, bad.index, no.elements"]
 
@@ -1005,12 +1012,10 @@ verified = ["gdigrad.golden: vert, horz, null.dc, one.vertex, bad.index, no.elem
 module = "gdi32"
 name = "GdiTransparentBlt"
 args = 11
-contract = "転送元の画素の RGB (アルファは見ない) がキーの COLORREF と一致する画素は写さず、一致しない画素は RGB をそのまま写して 32 ビットの転送先のアルファを 0 にして TRUE。幅か高さが 0 か負、DC が NULL なら FALSE。縮小・拡大・範囲の外は TRUE。大きさが違うときは整数の最近傍で写す。"
+contract = "転送元の画素の色 (アルファは見ない) がキーの COLORREF と一致する画素は写さず、一致しない画素を形式に変換して写して TRUE。検証は大きさが 0 か負なら FALSE、転送元の矩形が転送元の面から出れば FALSE、転送先の位置は検査しない (tbprobe1)。大きさが違うときは転送先の画素の真ん中にいちばん近い画素を写す。面の外の転送元は RGB 0 とみなす。"
 unsupported = [
     "ビットマップでない面",
     "DIB でないビットマップ",
-    "32 ビットでない転送先",
-    "32 か 24 ビットでない転送元",
     "DC でないハンドル",
 ]
 verified = ["gditrans.golden: basic, bit24, zero.width, neg.width, enlarge, beyond, null.dc, shrink, grow, grow35"]
@@ -3938,7 +3943,6 @@ unsupported = [
     "DC でないハンドル",
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
-    "転送元のビットマップの外を含む転送",
 ]
 verified = ["olepicture.golden: pixels.width, memory"]
 
@@ -4370,11 +4374,10 @@ verified = ["keyboard.golden: map.vk_to_scan, map.scan_to_vk, map.vk_to_char, ma
 module = "gdi32"
 name = "MaskBlt"
 args = 12
-contract = "マスクの画素ごとに 2 つの ROP のどちらかで写す。ROP4 は第 2 バイトが前景・第 3 バイトが背景の ROP3 の番号。マスクの白 (ビット 1) は前景、他は背景で、位置は (mx+x, my+y)。幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE、マスク NULL でも TRUE (全部背景)。"
+contract = "マスクの画素ごとに 2 つの ROP のどちらかで写す。ROP4 は第 2 バイトが前景・第 3 バイトが背景の ROP3 の番号。マスクの白 (ビット 1) は前景、他は背景で、位置は (mx+x, my+y)。マスクは白黒 (1 ビット) の装置のビットマップか DIB。転送元のビットマップの外に写る画素は書かない (plgprobe2)。幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE、マスク NULL でも TRUE (全部背景)。"
 unsupported = [
     "ビットマップでないマスク",
     "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)",
-    "転送元のビットマップの外を含む転送",
     "DC でないハンドル",
 ]
 verified = ["gdimask.golden: basic, swapped, offset, zero.width, neg.width, null.mask, color.mask, null.dc, enlarge"]
@@ -4601,11 +4604,9 @@ verified = ["window.golden: peek.keep, peek, peek.empty, timer.none", "input.gol
 module = "gdi32"
 name = "PlgBlt"
 args = 10
-contract = "転送元の矩形を平行四辺形に写す。3 つの点は上左・上右・下左で、転送先の画素ごとに逆のアフィン写像で転送元の位置を求め切り捨てた画素を写す。内側の画素だけが写る。DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。写す画素は 32 ビットの面どうし。"
+contract = "転送元の矩形を平行四辺形に写す。3 つの点は上左・上右・下左で、転送先の画素ごとに逆のアフィン写像で転送元の位置を求め切り捨てた画素を写す。転送元のビットマップの外に写る画素は書かない (plgprobe2)。マスクは白黒で、黒い画素は写さない (位置は平行四辺形の原点からのずれ — 未測定の仮説)。DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。境界の画素の逆写像の丸めは残差あり。"
 unsupported = [
-    "マスクを使う転送",
-    "32 ビットでない面",
-    "転送元のビットマップの外を含む転送",
+    "ビットマップでないマスク",
     "読めない点",
     "DC でないハンドル",
 ]

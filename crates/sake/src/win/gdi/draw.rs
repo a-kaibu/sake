@@ -672,14 +672,13 @@ pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
     let source = input.source;
     let pat = input.pat;
     let shift = input.shift;
-    // マスク: NULL なら全部背景。白黒の装置のビットマップならその画素、他は FALSE (実機と同じ)。
+    // マスク: NULL なら全部背景。白黒のビットマップならその画素、他の形式なら FALSE (実機と同じ)。
     let mask_pixels = if mask == 0 {
         None
     } else {
-        match win.gdi.bitmap(Hgdi(mask)) {
-            Some(Bitmap::Device(device)) if matches!(device.format, Format::Mono) => Some(device.clone()),
-            Some(_) => return Ok(Reply::Return(FALSE)),
-            None => return Err(unsupported(API, "ビットマップでないマスク")),
+        match read_mono_mask(win, env, API, mask)? {
+            Some(mask) => Some(mask),
+            None => return Ok(Reply::Return(FALSE)),
         }
     };
     // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
@@ -703,17 +702,81 @@ pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
             let foreground = mask_pixels.as_ref().is_some_and(|mask| {
                 let bit_x = i64::from(x).saturating_sub(origin_x).saturating_add(mx);
                 let bit_y = i64::from(y).saturating_sub(origin_y).saturating_add(my);
-                if bit_x < 0 || bit_x >= i64::from(mask.width.cast_signed()) || bit_y < 0 || bit_y >= i64::from(mask.height.cast_signed()) {
-                    return false;
-                }
-                let index = usize::try_from(bit_y).ok().and_then(|row| row.checked_mul(usize::try_from(mask.width).ok()?)).and_then(|base| base.checked_add(usize::try_from(bit_x).ok()?));
-                index.is_some_and(|index| mask.pixels.get(index) == Some(&device::WHITE))
+                mask.at(bit_x, bit_y)
             });
             let code = if foreground { fore } else { back };
             Ok(rop3(code, pat.at(x, y), s, old))
         })?;
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// 白黒のマスクのビットの並び: 幅・高さと、上の行から並べたビット (1 が白)。
+struct MonoMask {
+    width: i64,
+    height: i64,
+    bits: Vec<bool>,
+}
+
+impl MonoMask {
+    /// 位置のビット。面の外は 0 (背景) とみなす。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 面の内側ならビット、外なら `false`
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn at(&self, x: i64, y: i64) -> bool {
+        if x < 0 || x >= self.width || y < 0 || y >= self.height {
+            return false;
+        }
+        usize::try_from(y).ok()
+            .and_then(|row| row.checked_mul(usize::try_from(self.width).ok()?))
+            .and_then(|base| base.checked_add(usize::try_from(x).ok()?))
+            .and_then(|index| self.bits.get(index).copied())
+            .unwrap_or(false)
+    }
+}
+
+/// マスクのビットマップを読む。白黒 (1 ビット) の装置のビットマップか DIB だけがマスクになれる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めなければ `End`、ビットマップでないハンドルなら `End`
+/// - 後: 白黒ならビットの並び、他の形式のビットマップなら `None` (呼び出しは FALSE にする)
+/// - 変える: env
+/// - 失敗: 変えうる env — 画素を読むために借りる
+fn read_mono_mask(win: &Windows, env: &mut Env<'_>, api: &'static str, mask: u32) -> Result<Option<MonoMask>, End> {
+    match win.gdi.bitmap(Hgdi(mask)) {
+        Some(Bitmap::Device(device)) if matches!(device.format, Format::Mono) => {
+            let width = i64::from(device.width.cast_signed());
+            let height = i64::from(device.height.cast_signed());
+            let bits = device.pixels.iter().map(|&p| p == device::WHITE).collect();
+            Ok(Some(MonoMask { width, height, bits }))
+        }
+        Some(Bitmap::Dib(dib)) if matches!(dib.layout.depth(), Depth::Indexed1) => {
+            let dib = dib.clone();
+            let pixels = Pixels::Guest(dib);
+            let bounds = pixels.layout().bounds();
+            let band = band_of(&pixels, bounds)?;
+            let bytes = read_band(win, env, &pixels, band)?;
+            let width = bounds.right.checked_sub(bounds.left).ok_or(state("マスクの幅"))?;
+            let height = bounds.bottom.checked_sub(bounds.top).ok_or(state("マスクの高さ"))?;
+            let mut bits = Vec::new();
+            let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
+            for row in coord(bounds.top)?..coord(bounds.bottom)? {
+                for column in coord(bounds.left)?..coord(bounds.right)? {
+                    let raw = band.get(&bytes, column, row).ok_or(state("帯の外の画素"))?;
+                    bits.push(raw & 1 != 0);
+                }
+            }
+            let _ = api;
+            Ok(Some(MonoMask { width, height, bits }))
+        }
+        Some(_) => Ok(None),
+        None => Err(unsupported(api, "ビットマップでないマスク")),
+    }
 }
 
 /// 床への除算 (負でも小さい方へ)。`b` は 0 でない。
@@ -744,16 +807,21 @@ fn floor_div(a: i64, b: i64) -> i64 {
 /// - 失敗: 変えうる env, win
 pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 10]) -> Result<Reply, End> {
     const API: &str = "PlgBlt";
-    let [dc, points, source_dc, sx, sy, swidth, sheight, mask, _mx, _my] = args;
+    let [dc, points, source_dc, sx, sy, swidth, sheight, mask, mx, my] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
     if swidth.cast_signed() <= 0 || sheight.cast_signed() <= 0 {
         return Ok(Reply::Return(TRUE));
     }
-    if mask != 0 {
-        return Err(unsupported(API, "マスクを使う転送"));
-    }
+    let mask_pixels = if mask == 0 {
+        None
+    } else {
+        match read_mono_mask(win, env, API, mask)? {
+            Some(mask) => Some(mask),
+            None => return Ok(Reply::Return(FALSE)),
+        }
+    };
     // 3 つの点を読む: 上左・上右・下左。
     let target = target(win, API, dc)?;
     let pts = read_points(win, env, API, &target, points, 3)?;
@@ -762,17 +830,19 @@ pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 1
         _ => return Err(state("点の並び")),
     };
     let source = target_of_source(win, API, source_dc)?;
-    if !matches!(source.pixels.layout().depth(), Depth::Rgb32) || !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
-        return Err(unsupported(API, "32 ビットでない面"));
-    }
     // 転送元の矩形全体を読む。
     let sw = i64::from(swidth.cast_signed());
     let sh = i64::from(sheight.cast_signed());
     let source_area = Area { left: i64::from(sx.cast_signed()), top: i64::from(sy.cast_signed()), right: i64::from(sx.cast_signed()).checked_add(sw).ok_or(state("転送元の矩形"))?, bottom: i64::from(sy.cast_signed()).checked_add(sh).ok_or(state("転送元の矩形"))? };
-    if source_area.intersect(source.pixels.layout().bounds()) != source_area {
-        return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
-    }
-    let pixels = source_pixels(win, env, API, &source.pixels, source_area, &target.pixels)?;
+    // 転送元のビットマップの外に写る画素は書かない (plgprobe2 — 転送先が残る)。読むのは内側だけ。
+    let sbounds = source.pixels.layout().bounds();
+    let clipped_src = source_area.intersect(sbounds);
+    let pixels = if clipped_src.right > clipped_src.left && clipped_src.bottom > clipped_src.top {
+        source_pixels(win, env, API, &source.pixels, clipped_src, &target.pixels)?
+    } else {
+        Vec::new()
+    };
+    let clipped_wide = clipped_src.right.checked_sub(clipped_src.left).ok_or(state("転送元の矩形"))?;
     // 逆のアフィン写像を整数の有理数演算で: dst = p0 + (u/sw)(p1-p0) + (v/sh)(p2-p0) を
     // u,v について解くと u = sw·sh·(dx·D - B·dy)/det (切り捨ては床)。実機で測った規則と一致する
     // (guest/gdiplg.golden の shear: ちょうど半分の位置は下へ切り捨て)。
@@ -805,12 +875,151 @@ pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 1
             if su < 0 || su >= sw || sv < 0 || sv >= sh {
                 return Ok(_old);
             }
-            let index = usize::try_from(sv).ok().and_then(|row| row.checked_mul(usize::try_from(sw).ok()?)).and_then(|base| base.checked_add(usize::try_from(su).ok()?));
+            // マスクの黒い画素は写さない。位置は平行四辺形の原点からのずれ (未測定の仮説)。
+            if let Some(mask) = &mask_pixels {
+                let bit_x = i64::from(x).saturating_sub(x0).saturating_add(i64::from(mx.cast_signed()));
+                let bit_y = i64::from(y).saturating_sub(y0).saturating_add(i64::from(my.cast_signed()));
+                if !mask.at(bit_x, bit_y) {
+                    return Ok(_old);
+                }
+            }
+            // 転送元のビットマップの外なら書かない。
+            let abs_sx = source_area.left.checked_add(su).ok_or(state("転送元の位置"))?;
+            let abs_sy = source_area.top.checked_add(sv).ok_or(state("転送元の位置"))?;
+            if abs_sx < clipped_src.left || abs_sx >= clipped_src.right || abs_sy < clipped_src.top || abs_sy >= clipped_src.bottom {
+                return Ok(_old);
+            }
+            let col = usize::try_from(abs_sx.checked_sub(clipped_src.left).ok_or(state("転送元の位置"))?).map_err(|_| state("転送元の位置"))?;
+            let row = usize::try_from(abs_sy.checked_sub(clipped_src.top).ok_or(state("転送元の位置"))?).map_err(|_| state("転送元の位置"))?;
+            let index = row.checked_mul(usize::try_from(clipped_wide).map_err(|_| state("転送元の矩形"))?).and_then(|base| base.checked_add(col));
             let pixel = index.and_then(|index| pixels.get(index).copied()).unwrap_or(_old);
             Ok(pixel)
         })?;
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// グラデーションの 16 ビットの道の値を面の形式の画素に量子化する。
+/// 16 ビットの面では有序ディザ (dtprobe1/2/3 で測定): 標準 Bayer 4x4 を縦に反転した順位 1-16 で、
+/// 画素の装置の座標に位相を合わせる。道の値 v は floor((v + (16-rank)×quantum/16) / quantum) に
+/// 切り上がりうる (境界は含む)。他の形式は 8 ビットに切り捨ててから最も近い色。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 面の形式の画素。色表が空なら `None`
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn gradient_quantize(x: u32, y: u32, r: u32, g: u32, b: u32, a: u32, depth: Depth, palette: &[super::surface::Quad]) -> Option<u32> {
+    const BAYER: [[u32; 4]; 4] = [
+        [16, 8, 14, 6],
+        [4, 12, 2, 10],
+        [13, 5, 15, 7],
+        [1, 9, 3, 11],
+    ];
+    if matches!(depth, Depth::Rgb555 | Depth::Rgb565) {
+        let rank = BAYER[usize::try_from(y % 4).unwrap_or(0)][usize::try_from(x % 4).unwrap_or(0)];
+        let wide = matches!(depth, Depth::Rgb565);
+        let dither = |v: u32, quantum: u32, cap: u32| -> u32 {
+            let bias = (16u32.checked_sub(rank).unwrap_or(0)).checked_mul(quantum / 16).unwrap_or(0);
+            v.checked_add(bias).unwrap_or(v).checked_div(quantum).unwrap_or(cap).min(cap)
+        };
+        let r5 = dither(r, 2048, 31);
+        let gg = dither(g, if wide { 1024 } else { 2048 }, if wide { 63 } else { 31 });
+        let b5 = dither(b, 2048, 31);
+        return Some(if wide { (r5 << 11) | (gg << 5) | b5 } else { (r5 << 10) | (gg << 5) | b5 });
+    }
+    let color = Rgb { red: u8::try_from(r >> 8 & 0xFF).unwrap_or(0), green: u8::try_from(g >> 8 & 0xFF).unwrap_or(0), blue: u8::try_from(b >> 8 & 0xFF).unwrap_or(0) };
+    let mut raw = to_raw_nearest(color, depth, palette)?;
+    if matches!(depth, Depth::Rgb32) {
+        raw |= (a >> 8 & 0xFF) << 24;
+    }
+    Some(raw)
+}
+
+/// グラデーションの三角形を塗る。画素の整数の位置で重心座標を計算し、16 ビットの道を
+/// 重み付きで補間して切り捨てる (gtprobe1 で測定: 8x8 の直角三角形で 255×7/8=223 の規則)。
+///
+/// # 契約
+/// - 前: `verts` は読み済みの頂点
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: 三角形の内側の画素を補間した色で塗る。縮退した三角形は何もしない
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn gradient_triangle(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, verts: &[(i64, i64, u32, u32, u32, u32)], i0: u32, i1: u32, i2: u32) -> Result<(), End> {
+    let last = verts.len().saturating_sub(1);
+    let vertex = |index: u32| -> (i64, i64, u32, u32, u32, u32) {
+        usize::try_from(index).ok().map(|i| i.min(last)).and_then(|i| verts.get(i).copied()).unwrap_or_default()
+    };
+    let (x0, y0, r0, g0, b0, a0) = vertex(i0);
+    let (x1, y1, r1, g1, b1, a1) = vertex(i1);
+    let (x2, y2, r2, g2, b2, a2) = vertex(i2);
+    // 正の向きにそろえる: 分母 (面積の 2 倍) が負なら頂点 1 と 2 を取り替える。
+    let mut denom = (y1.checked_sub(y2)).and_then(|d| d.checked_mul(x0.checked_sub(x2)?)).and_then(|u| (x2.checked_sub(x1)?).checked_mul(y0.checked_sub(y2)?)?.checked_add(u)).ok_or(state("三角形の面積"))?;
+    let (mut xa, mut ya, mut ca) = (x0, y0, (r0, g0, b0, a0));
+    let (mut xb, mut yb, mut cb) = (x1, y1, (r1, g1, b1, a1));
+    let (mut xc, mut yc, mut cc) = (x2, y2, (r2, g2, b2, a2));
+    if denom < 0 {
+        denom = denom.checked_neg().ok_or(state("三角形の面積"))?;
+        core::mem::swap(&mut xb, &mut xc);
+        core::mem::swap(&mut yb, &mut yc);
+        core::mem::swap(&mut cb, &mut cc);
+    }
+    if denom == 0 {
+        return Ok(());
+    }
+    let _ = (&mut xa, &mut ya, &mut ca);
+    let (x0, y0, (r0, g0, b0, a0)) = (xa, ya, ca);
+    let (x1, y1, (r1, g1, b1, a1)) = (xb, yb, cb);
+    let (x2, y2, (r2, g2, b2, a2)) = (xc, yc, cc);
+    let left = x0.min(x1).min(x2);
+    let right = x0.max(x1).max(x2).checked_add(1).ok_or(state("三角形の範囲"))?;
+    let top = y0.min(y1).min(y2);
+    let bottom = y0.max(y1).max(y2).checked_add(1).ok_or(state("三角形の範囲"))?;
+    let bounds = Area { left, top, right, bottom };
+    for part in target.clip.intersect(bounds).areas() {
+        let part = *part;
+        paint(win, env, &target.pixels, part, |x, y, _old| {
+            let x = i64::from(x);
+            let y = i64::from(y);
+            // 重心座標の分子 (分母は共通で正)。
+            let w0n = (y1.checked_sub(y2)).and_then(|d| d.checked_mul(x.checked_sub(x2)?)).and_then(|u| (x2.checked_sub(x1)?).checked_mul(y.checked_sub(y2)?)?.checked_add(u)).ok_or(state("重心の分子"))?;
+            let w1n = (y2.checked_sub(y0)).and_then(|d| d.checked_mul(x.checked_sub(x2)?)).and_then(|u| (x0.checked_sub(x2)?).checked_mul(y.checked_sub(y2)?)?.checked_add(u)).ok_or(state("重心の分子"))?;
+            let w2n = denom.checked_sub(w0n).and_then(|d| d.checked_sub(w1n)).ok_or(state("重心の分子"))?;
+            if w0n < 0 || w1n < 0 || w2n < 0 {
+                return Ok(_old);
+            }
+            // 辺の上の画素: 右下側の辺 (反時計回りで「下り」の辺) は含めない。
+            // 頂点 k の重みが 0 とは画素が他の 2 頂点を結ぶ辺の上にあること。
+            // 上・左の辺は含み、下・右の辺は外す (gtprobe1: 斜辺 x+y=8 は外れる)。
+            let edge_excluded = |wn: i64, xa: i64, ya: i64, xb: i64, yb: i64| -> bool {
+                if wn != 0 {
+                    return false;
+                }
+                // 辺 a→b が右や下へ向かうなら含めない。y が同じなら右へ向かう辺だけ含める。
+                let dx = xb.wrapping_sub(xa);
+                let dy = yb.wrapping_sub(ya);
+                if dy > 0 || (dy == 0 && dx < 0) { true } else { false }
+            };
+            if edge_excluded(w0n, x1, y1, x2, y2) || edge_excluded(w1n, x2, y2, x0, y0) || edge_excluded(w2n, x0, y0, x1, y1) {
+                return Ok(_old);
+            }
+            let channel = |c0: u32, c1: u32, c2: u32| -> Result<u32, End> {
+                let acc = i64::from(c0).checked_mul(w0n).and_then(|v| v.checked_add(i64::from(c1).checked_mul(w1n)?)).and_then(|v| v.checked_add(i64::from(c2).checked_mul(w2n)?)).ok_or(state("道の積"))?;
+                let value = floor_div(acc, denom);
+                Ok(u32::try_from(value.clamp(0, 0xFFFF).cast_unsigned()).unwrap_or(0))
+            };
+            let r = channel(r0, r1, r2)?;
+            let g = channel(g0, g1, g2)?;
+            let b = channel(b0, b1, b2)?;
+            let a = channel(a0, a1, a2)?;
+            let depth = target.pixels.layout().depth();
+            let (dx, dy) = (u32::try_from(x).unwrap_or(0), u32::try_from(y).unwrap_or(0));
+            let raw = gradient_quantize(dx, dy, r, g, b, a, depth, target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
+            Ok(raw)
+        })?;
+    }
+    Ok(())
 }
 
 /// GDI の GradientFill (msimg32 のものが呼ぶ gdi32 のもの): 矩形のグラデーション。
@@ -832,8 +1041,8 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [
     if dc == 0 || vertices == 0 || elements == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    if mode > 1 {
-        return Err(unsupported(API, "三角形の要素"));
+    if mode > 2 {
+        return Err(unsupported(API, "三角形でも矩形でもない要素"));
     }
     // 頂点を全部読む: 1 つは 16 バイト (x, y, 赤・緑・青・アルファの 16 ビット)。
     let count = usize::try_from(nvertices).map_err(|_| state("頂点の数"))?;
@@ -852,20 +1061,26 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [
         verts.push((dword(0)?, dword(4)?, word(8)?, word(10)?, word(12)?, word(14)?));
     }
     let target = target(win, API, dc)?;
-    if !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
-        return Err(unsupported(API, "32 ビットでない面"));
-    }
-    // 矩形の要素ごとに塗る。
+    // 要素ごとに塗る。矩形なら 8 バイト (番号 2 つ)、三角形なら 12 バイト (番号 3 つ)。
+    let tri = mode == 2;
+    let esize = if tri { 12 } else { 8 };
     for i in 0..nelements {
-        let addr = elements.checked_add(i.checked_mul(8).ok_or(state("要素の場所"))?).ok_or(state("要素の場所"))?;
-        let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(API, "読めない要素"))?;
-        let pair: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
-        let upper = u32::from_le_bytes(pair);
-        let pair: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
-        let lower = u32::from_le_bytes(pair);
+        let addr = elements.checked_add(i.checked_mul(esize).ok_or(state("要素の場所"))?).ok_or(state("要素の場所"))?;
+        let bytes = read_guest(win, env, addr, usize::try_from(esize).map_err(|_| state("要素の大きさ"))?)?.ok_or(unsupported(API, "読めない要素"))?;
+        let dword_at = |at: usize| -> Result<u32, End> {
+            let pair: [u8; 4] = bytes.get(at..at.checked_add(4).ok_or(state("要素の並び"))?).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
+            Ok(u32::from_le_bytes(pair))
+        };
+        let upper = dword_at(0)?;
+        let lower = dword_at(4)?;
+        let third = if tri { dword_at(8)? } else { 0 };
         // 実機の検査は番号が頂点の数を「超える」ときだけ拒む (ちょうどの数は通る — gdigrad.golden の one.vertex)。
-        if upper > nvertices || lower > nvertices {
+        if upper > nvertices || lower > nvertices || third > nvertices {
             return Ok(Reply::Return(FALSE));
+        }
+        if tri {
+            gradient_triangle(win, env, API, &target, &verts, upper, lower, third)?;
+            continue;
         }
         let last = count.saturating_sub(1);
         let vertex = |index: u32| -> (i64, i64, u32, u32, u32, u32) {
@@ -899,13 +1114,15 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [
                     let diff = i64::from(c1).checked_sub(i64::from(c0)).ok_or(state("道の差"))?;
                     let step = diff.checked_mul(pos).ok_or(state("道の積"))?;
                     let value = i64::from(c0).checked_add(floor_div(step, span)).ok_or(state("道の値"))?;
-                    Ok(u32::try_from(value.clamp(0, 0xFFFF).cast_unsigned()).unwrap_or(0) >> 8 & 0xFF)
+                    Ok(u32::try_from(value.clamp(0, 0xFFFF).cast_unsigned()).unwrap_or(0))
                 };
                 let r = channel(ur, lr)?;
                 let g = channel(ug, lg)?;
                 let b = channel(ub, lb)?;
                 let a = channel(ua, la)?;
-                Ok(r << 16 | g << 8 | b | a << 24)
+                let depth = target.pixels.layout().depth();
+                let raw = gradient_quantize(x, y, r, g, b, a, depth, target.pixels.palette()).ok_or(unsupported(API, "色表が空の DIB"))?;
+                Ok(raw)
             })?;
         }
     }

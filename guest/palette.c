@@ -19,6 +19,7 @@ IMPORT HPALETTE WINAPI CreatePalette(const void *palette);
 IMPORT UINT WINAPI GetPaletteEntries(HPALETTE palette, UINT start, UINT count, void *entries);
 IMPORT HPALETTE WINAPI SelectPalette(HDC dc, HPALETTE palette, BOOL background);
 IMPORT UINT WINAPI RealizePalette(HDC dc);
+IMPORT HPALETTE WINAPI CreateHalftonePalette(HDC dc);
 
 #define MARK 1234u
 #define DEFAULT_PALETTE 15
@@ -166,6 +167,24 @@ void entry(void) {
     select_realize("memory", memory, palette, standard);
     line("delete.dc", (DWORD)DeleteDC(memory));
     line("release", (DWORD)ReleaseDC(NULL, screen));
+
+    {
+        HPALETTE halftone;
+        HDC refdc = CreateCompatibleDC(NULL);
+        SetLastError(MARK);
+        halftone = CreateHalftonePalette(refdc);
+        result("halftone.create", halftone != NULL);
+        SetLastError(MARK);
+        result("halftone.count", GetPaletteEntries(halftone, 0, 0, NULL));
+        read_entries("halftone.head", halftone, 0, 12);
+        read_entries("halftone.tail", halftone, 244, 12);
+        object("halftone.object", halftone, 2);
+        SetLastError(MARK);
+        result("halftone.delete", DeleteObject(halftone));
+        SetLastError(MARK);
+        result("halftone.null", CreateHalftonePalette(NULL) != NULL);
+        line("halftone.deletedc", (DWORD)DeleteDC(refdc));
+    }
 
     SetLastError(MARK);
     result("delete", DeleteObject(palette));

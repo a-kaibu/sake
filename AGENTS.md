@@ -69,6 +69,16 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
 
+## ブレンド・グラデーションの測定規則 (kikizake blend スイートのセッションで確定)
+
+- GdiAlphaBlend の検証: 大きさに 0 があれば空で TRUE、なければ負は FALSE、転送元の矩形は転送元の面に全部入ること (端は含む)、転送先の位置は検査しない (abprobe2)。AC_SRC_ALPHA は 32 ビットの転送元に限り他は FALSE (abprobe1)。定数だけの混ぜは 4 つの道のどれも (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は乗算済み規則: 転送元を定数で縮め (x*c+127)/255、道ごとに (sp + (d*(255-sa) + 127)/255) % 256 で溢れは回り込む。定数 255 でフラグ無しは写しと同じで、アルファの無い転送元のアルファ出力は 0 (c<255 の混ぜでは 255 扱い — alpha-palette 系列で決定的)。残り数画素の ±1 は未解決の深井戸 (ppprobe4/5: 単項は全一致だが合成でずれる)。
+- GdiTransparentBlt の検証: 大きさが 0 か負なら FALSE (AlphaBlend と違い 0 でも FALSE)、転送元の矩形は面に全部入ること、転送先は検査しない (tbprobe1)。
+- **16 ビットの面へのグラデーションの量子化は有序ディザ**: 標準 Bayer 4x4 を縦に反転した順位 (y0: 16 8 14 6 / y1: 4 12 2 10 / y2: 13 5 15 7 / y3: 1 9 3 11)、画素の装置の座標に位相を合わせ (矩形の原点ではない)、道の値 v は floor((v + (16-rank)×quantum/16) / quantum)、quantum は 5 ビット 2048・6 ビット 1024、境界は含む (dtprobe1/2/3 で抽出・gradrect 24/24 で検証済み)。
+- 番号つき色表 (8/4/1 ビット) へのグラデーションのディザは未解決の深井戸: dtprobe4 で赤ランプは番号 00/80/e0 (級 0/4/7) だけに飛び中間の級が出ない。BitBlt の単色変換はディザ無しの最も近い色で全級が出る (dtprobe5) — 規則が違う。SetPixel は色表ではなく DC のパレットを通る別の道。
+- 三角形のグラデーション: 画素の整数の位置で重心座標を計算し道を重み付きで補間して切り捨て、右下側の辺は含めない。16 ビットの道は 8 ビットに落とさず 16 ビットのまま量子化する (gradtri-fmt の 16bpp は全て一致)。gradtri-hi (大きい道の値) の ±1 は走査線の固定小数点構造の深井戸。
+- MaskBlt/PlgBlt: 転送元のビットマップの外に写る画素は書かない (plgprobe2: 黒でなく転送先のまま)。ROP4 の前景は byte2 (ビット 16-23)・背景は byte3 (mbprobe1 — MSDN 通り)。PlgBlt の境界の画素の逆アフィンの丸めは残差の深井戸 (plgblt-more 65 件・1 画素単位の端のずれ)。
+- CreateHalftonePalette: 固定の 256 色 (palette.golden で三者一致)。
+
 ## テキスト計測 (gditext.golden で確定)
 
 - 既定フォント (SYSTEM_FONT) の計測: 高さ 18・上がり 16・下がり 2・内行間 0・外行間 2・平均幅 8・最大幅 16・太さ 400。TEXTMETRICA は実機では 53 バイトだけ書く (56 バイト構造体の末尾 padding は残る)。残りの LONG は overhang 0・digitized aspect 96/96、BYTE は first 0x20・last 0xff・default 0x80・break 0x20・italic/underline/strike 0・pitch 1・charset 0x80

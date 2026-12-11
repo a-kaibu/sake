@@ -295,7 +295,7 @@ pub(super) fn row_pixel(row: &[u8], x: u32, depth: super::surface::Depth) -> Opt
 /// - 拒む: なし (行の外の画素は書かない)
 /// - 後: 画素のバイトだけに形式の幅の値を書く
 /// - 変える: row
-fn row_pixel_put(row: &mut [u8], x: u32, depth: super::surface::Depth, raw: u32) {
+pub(super) fn row_pixel_put(row: &mut [u8], x: u32, depth: super::surface::Depth, raw: u32) {
     let bits = u32::from(depth.bits());
     if depth.packed() {
         let Some(bit) = x.checked_mul(bits) else { return };
