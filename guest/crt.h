@@ -43,6 +43,10 @@ IMPORT long long _strtoi64(const char *text, char **end, int base);
 IMPORT unsigned long long _strtoui64(const char *text, char **end, int base);
 IMPORT long long _atoi64(const char *text);
 IMPORT double atof(const char *text);
+IMPORT double strtod(const char *text, char **end);
+IMPORT char *strtok(char *text, const char *delims);
+IMPORT int sprintf(char *buffer, const char *format, ...);
+IMPORT int vsprintf(char *buffer, const char *format, void *args);
 IMPORT void qsort(void *base, size_t count, size_t width, int(__cdecl *compare)(const void *, const void *));
 
 /* 起動と終わり。 */

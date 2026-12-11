@@ -117,6 +117,12 @@ verified = ["crt.golden: strstr.found, strstr.empty, strstr.missing"]
 
 [[function]]
 module = "msvcrt"
+name = "strtok"
+contract = "列 (NULL なら前の続き、スレッドごと) の先頭の区切りを飛ばし、区切りか終端までを返す。区切りには終端を書いて続きをその次に覚え、終端までなら続きは終端。区切りだけか空の列なら NULL で、続きは飛ばし終えた終端。"
+verified = ["crt.golden: strtok.first.cmp, strtok.first.pos, strtok.second.cmp, strtok.second.pos, strtok.third.cmp, strtok.exhausted, strtok.only_delims, strtok.empty, strtok.whole.pos_zero, strtok.whole.then_null, strtok.change_first, strtok.change_second, strtok.runs_first, strtok.runs_second"]
+
+[[function]]
+module = "msvcrt"
 name = "_strdup"
 contract = "malloc で取った塊へ写して返す。取れなければ NULL。"
 verified = ["crt.golden: strdup.compare, strdup.distinct"]
@@ -483,6 +489,18 @@ verified = ["printf.golden: vfprintf"]
 
 [[function]]
 module = "msvcrt"
+name = "sprintf"
+contract = "fprintf と同じ規則で列へ書き、終端を置く。返す数は終端を数えない書いた文字の数。%n は書き込まずに -1。あふれる大きさは確かめない。"
+verified = ["crt.golden: sprintf.plain.result, sprintf.plain.cmp, sprintf.plain.nul, sprintf.int.result, sprintf.int.hash, sprintf.base.result, sprintf.base.hash, sprintf.text.result, sprintf.text.hash, sprintf.float.result, sprintf.float.hash, sprintf.sizes.result, sprintf.sizes.hash, sprintf.n.result, sprintf.n.zero, sprintf.null_s.result, sprintf.null_s.hash"]
+
+[[function]]
+module = "msvcrt"
+name = "vsprintf"
+contract = "sprintf と同じ規則で、束ねた可変引数を列へ書く。"
+verified = ["crt.golden: vsprintf.mixed.result, vsprintf.mixed.cmp"]
+
+[[function]]
+module = "msvcrt"
 name = "_beginthreadex"
 contract = "スレッドのデータ (errno と rand の種 1) を先に確保し、CreateThread で作ったスレッドのハンドルを返す。スレッドはデータを結んでから start(argument) を呼び、その値で _endthreadex する。作れなければ 0 と OS のエラーから移した errno (確保できなければ ENOMEM)。スレッドの中の例外は msvcrt の _XcptFilter (signal の関数) を通さずに、プロセスの例外の扱いへ渡る。"
 verified = ["threadexit.golden: begin.ok, begin.id, begin, begin.code, begin.errno.here, begin.rand.here"]
@@ -552,6 +570,12 @@ module = "msvcrt"
 name = "atof"
 contract = "空白 (isspace)、符号、小数点を含む数字の列、指数 (e・E・d・D、符号、数字) を読み、読めない続きは捨てる。数字が無ければ符号の無い 0。16 進数・inf・nan は読まない。msvcrt の __strgtold12 と同じく、有効数字の先頭 24 桁を 80 ビットの仮数にし、10 の指数が 0 でなければ下の 16 ビットを捨てて 10 の冪 (80 ビットで切り捨てた表) を 8 進数の桁ごとに掛け (掛け算は下の語の積を捨てて 80 ビットへ最も近い偶数に丸める)、double へは「ちょうど中は切り捨て」で丸める (非正規化数は先にずらし、96 ビットの外へ出たビットは捨てる)。あふれれば無限大、消えれば 0。errno は変えない。"
 verified = ["atof.golden: f00, f01, f05, f08, f09, f12, f15, f16, f20, f21, f24, f26, f28, f29, f30, f31, f33, f35, f39, f40, f41, f42, f46, f47, f53, f54, w, r"]
+
+[[function]]
+module = "msvcrt"
+name = "strtod"
+contract = "atof と同じ列を読み、end が NULL でなければ読み終えた位置を置く。数字が一つも無ければ変換は無く、終わりは列の先頭 (空白と符号の前)。指数に数字が無ければ指数は読みに入れない (終わりは e・E・d・D の前)。16 進数・inf・nan は読まない (0x10 は 0 と x の残り)。無限大になるあふれと 0 になる消える値は ERANGE。"
+verified = ["crt.golden: strtod.plain.high, strtod.plain.end, strtod.spaced.end, strtod.exponent_empty.end, strtod.exponent_sign.end, strtod.exponent_bad.end, strtod.exponent_no_digit.end, strtod.dot_only.end, strtod.no_digits.end, strtod.empty.end, strtod.sign_only.end, strtod.hex_like.end, strtod.over.errno, strtod.under.errno, strtod.trailing_space.end, strtod.dot_lead.end, strtod.dot_trail.end, strtod.d_exponent.end"]
 
 [[function]]
 module = "msvcrt"

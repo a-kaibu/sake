@@ -74,6 +74,8 @@ typedef struct {
     Handler actions[3];
     /* gmtime・localtime が書く struct tm (秒・分・時・日・月・年・曜日・年の中の日・夏時間の 9 欄)。 */
     int calendar[9];
+    /* strtok の続きの位置。 */
+    char *token;
 } ThreadData;
 ThreadData *thread_data(void);
 void set_errno(int value);

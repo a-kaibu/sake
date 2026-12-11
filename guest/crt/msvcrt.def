@@ -104,3 +104,7 @@ remove
 _setmbcp
 _getmbcp
 _ismbblead
+strtok
+strtod
+sprintf
+vsprintf

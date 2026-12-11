@@ -9,6 +9,9 @@
 #include "out.h"
 #include "crt.h"
 
+/* 浮動小数点数を使うオブジェクトが参照する印。 */
+int _fltused = 0;
+
 static void signed_line(const char *name, int value) {
     line(name, (DWORD)value);
 }
@@ -354,9 +357,163 @@ static void sorting(void) {
     line("qsort.empty.calls", comparisons);
 }
 
+
+/* strtod: 値のビット (上下)・読み終えた位置・errno を書く。 */
+static void double_lines(const char *name, const char *text) {
+    char *end = NULL;
+    double value;
+    DWORD bits[2];
+    char label[48];
+    DWORD n = 0;
+    *_errno() = 0;
+    value = strtod(text, &end);
+    memcpy(bits, &value, sizeof(bits));
+    while (name[n] != 0 && n < 40) {
+        label[n] = name[n];
+        n++;
+    }
+    label[n] = 0;
+    strcpy(label + n, ".high");
+    line(label, bits[1]);
+    strcpy(label + n, ".low");
+    line(label, bits[0]);
+    strcpy(label + n, ".end");
+    line(label, (DWORD)(end - text));
+    strcpy(label + n, ".errno");
+    line(label, (DWORD)*_errno());
+}
+
+static void float_reading(void) {
+    double_lines("strtod.plain", "12.5xyz");
+    double_lines("strtod.spaced", "  +2.5e2z");
+    double_lines("strtod.exponent_empty", "1e");
+    double_lines("strtod.exponent_sign", "1e+");
+    double_lines("strtod.exponent_bad", "1e-x");
+    double_lines("strtod.exponent_no_digit", "1ex");
+    double_lines("strtod.dot_only", ".");
+    double_lines("strtod.no_digits", "abc");
+    double_lines("strtod.empty", "");
+    double_lines("strtod.sign_only", "-");
+    double_lines("strtod.hex_like", "0x10");
+    double_lines("strtod.over", "1e309");
+    double_lines("strtod.under", "1e-400");
+    double_lines("strtod.trailing_space", "  1 2");
+    double_lines("strtod.dot_lead", ".5e1r");
+    double_lines("strtod.dot_trail", "5.e1r");
+    double_lines("strtod.d_exponent", "1d3x");
+}
+
+/* strtok: 切り出した列の位置と中身、使い果たした後の NULL、区切りだけの列。 */
+static void tokenizing(void) {
+    char input[64];
+    char *token;
+    strcpy(input, "  alpha,,beta gamma  ");
+    token = strtok(input, " ,");
+    signed_line("strtok.first.cmp", strcmp(token, "alpha"));
+    at_line("strtok.first.pos", token, input);
+    token = strtok(NULL, " ,");
+    signed_line("strtok.second.cmp", strcmp(token, "beta"));
+    at_line("strtok.second.pos", token, input);
+    token = strtok(NULL, " ,");
+    signed_line("strtok.third.cmp", strcmp(token, "gamma"));
+    token = strtok(NULL, " ,");
+    line("strtok.exhausted", (DWORD)(token == NULL));
+    strcpy(input, ",,");
+    line("strtok.only_delims", (DWORD)(strtok(input, ",") == NULL));
+    input[0] = 0;
+    line("strtok.empty", (DWORD)(strtok(input, ",") == NULL));
+    strcpy(input, "abc");
+    token = strtok(input, ",");
+    line("strtok.whole.pos_zero", (DWORD)(token == input));
+    line("strtok.whole.then_null", (DWORD)(strtok(NULL, ",") == NULL));
+    strcpy(input, "axb c");
+    token = strtok(input, "x");
+    signed_line("strtok.change_first", strcmp(token, "a"));
+    token = strtok(NULL, " ");
+    signed_line("strtok.change_second", strcmp(token, "b"));
+    strcpy(input, "a;;b");
+    token = strtok(input, ";");
+    signed_line("strtok.runs_first", strcmp(token, "a"));
+    token = strtok(NULL, ";");
+    signed_line("strtok.runs_second", strcmp(token, "b"));
+}
+
+/* 文字列の中身の乱雑さ (順に掛けて足す)。 */
+static DWORD text_hash(const char *text) {
+    DWORD hash = 0;
+    while (*text != 0) {
+        hash = hash * 31u + (DWORD)(unsigned char)*text;
+        text++;
+    }
+    return hash;
+}
+
+/* sprintf: 返す数と、書いた列の中身と終端。 */
+static void formatted(void) {
+    char buffer[160];
+    int result;
+    memset(buffer, 'X', sizeof(buffer));
+    result = sprintf(buffer, "abc");
+    signed_line("sprintf.plain.result", result);
+    signed_line("sprintf.plain.cmp", strcmp(buffer, "abc"));
+    line("sprintf.plain.nul", (DWORD)(unsigned char)buffer[3]);
+    memset(buffer, 'X', sizeof(buffer));
+    result = sprintf(buffer, "%d|%5d|%-5d|%05d|%+d|% d", 42, 42, 42, 42, 42, 42);
+    signed_line("sprintf.int.result", result);
+    line("sprintf.int.hash", text_hash(buffer));
+    memset(buffer, 'X', sizeof(buffer));
+    result = sprintf(buffer, "%x|%X|%#x|%o|%#o|%u", 0xabc, 0xabc, 0xabc, 511, 511, 4000000000u);
+    signed_line("sprintf.base.result", result);
+    line("sprintf.base.hash", text_hash(buffer));
+    memset(buffer, 'X', sizeof(buffer));
+    result = sprintf(buffer, "%.3s|%8s|%-8s|%c|%%", "abcdef", "xy", "xy", 'q');
+    signed_line("sprintf.text.result", result);
+    line("sprintf.text.hash", text_hash(buffer));
+    memset(buffer, 'X', sizeof(buffer));
+    result = sprintf(buffer, "%.1f|%.15g|%e", 0.5, 0.1, 12345.678);
+    signed_line("sprintf.float.result", result);
+    line("sprintf.float.hash", text_hash(buffer));
+    memset(buffer, 'X', sizeof(buffer));
+    result = sprintf(buffer, "%i|%I64d|%hd", -7, -1234567890123ll, 0x12345);
+    signed_line("sprintf.sizes.result", result);
+    line("sprintf.sizes.hash", text_hash(buffer));
+    memset(buffer, 'X', sizeof(buffer));
+    result = sprintf(buffer, "a%n", (void *)0);
+    signed_line("sprintf.n.result", result);
+    line("sprintf.n.zero", (DWORD)(unsigned char)buffer[0]);
+    memset(buffer, 'X', sizeof(buffer));
+    result = sprintf(buffer, "%s", (char *)0);
+    signed_line("sprintf.null_s.result", result);
+    line("sprintf.null_s.hash", text_hash(buffer));
+}
+
+/* vsprintf: 可変引数を束ねて渡す。 */
+static int vsprintf_wrap(char *buffer, const char *format, ...) {
+    int result;
+    __builtin_va_list args;
+    __builtin_va_start(args, format);
+    result = vsprintf(buffer, format, (void *)args);
+    __builtin_va_end(args);
+    return result;
+}
+
+static void formatted_va(void) {
+    char buffer[160];
+    int result;
+    memset(buffer, 'X', sizeof(buffer));
+    result = vsprintf_wrap(buffer, "%d-%s", 7, "va");
+    signed_line("vsprintf.mixed.result", result);
+    signed_line("vsprintf.mixed.cmp", strcmp(buffer, "7-va"));
+}
+
 void entry(void) {
+
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("crt: start\r\n");
+    float_reading();
+    tokenizing();
+    formatted();
+    formatted_va();
     strings();
     characters();
     allocation();

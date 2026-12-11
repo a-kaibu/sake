@@ -156,3 +156,41 @@ char *_strdup(const char *s) {
     }
     return copy;
 }
+
+/* 区切りの集合に入るか。 */
+static int in_delims(char c, const char *delims) {
+    for (; *delims != 0; delims++) {
+        if (*delims == c) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Windows の msvcrt の strtok: 続きの位置はスレッドごとのデータに覚える。先頭の区切りを飛ばし、
+ * 区切りか終端までを返す。区切りには終端を書いて続きをその次に覚える。列が無ければ NULL。 */
+char *strtok(char *text, const char *delims) {
+    ThreadData *data = thread_data();
+    char *start = text != NULL ? text : data->token;
+    char *end;
+    if (start == NULL) {
+        return NULL;
+    }
+    while (*start != 0 && in_delims(*start, delims)) {
+        start++;
+    }
+    if (*start == 0) {
+        data->token = start;
+        return NULL;
+    }
+    end = start;
+    while (*end != 0 && !in_delims(*end, delims)) {
+        end++;
+    }
+    if (*end != 0) {
+        *end = 0;
+        end++;
+    }
+    data->token = end;
+    return start;
+}

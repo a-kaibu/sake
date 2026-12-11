@@ -22,7 +22,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 28] = [
+static CASES: [Case; 30] = [
     Case {
         api: "__getmainargs",
         case: "ワイルドカードを含む引数の展開 (dowildcard)",
@@ -133,6 +133,14 @@ static CASES: [Case; 28] = [
     },
     Case {
         api: "vfprintf",
+        case: "広い文字の変換 (C・S・lc・ls・w)",
+    },
+    Case {
+        api: "vsprintf",
+        case: "512 を超える浮動小数点数の精度",
+    },
+    Case {
+        api: "vsprintf",
         case: "広い文字の変換 (C・S・lc・ls・w)",
     },
 ];

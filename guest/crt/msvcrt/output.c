@@ -24,14 +24,21 @@ typedef __builtin_va_list va_list;
 #define va_arg(list, type) __builtin_va_arg(list, type)
 #define va_end(list) __builtin_va_end(list)
 
-/* 書き出し先と、書いた文字の数 (失敗したら -1)。 */
+/* 書き出し先と、書いた文字の数 (失敗したら -1)。memory が NULL でなければ流れではなく memory の位置へ書く。 */
 typedef struct {
     FILE *stream;
+    char *memory;
     int count;
 } Sink;
 
 static void put_one(Sink *sink, char c) {
-    if (put_char((unsigned char)c, sink->stream) == EOF) {
+    if (sink->memory != NULL) {
+        *sink->memory = c;
+        sink->memory++;
+        if (sink->count >= 0) {
+            sink->count++;
+        }
+    } else if (put_char((unsigned char)c, sink->stream) == EOF) {
         sink->count = -1;
     } else if (sink->count >= 0) {
         sink->count++;
@@ -80,10 +87,11 @@ static unsigned int divide(unsigned long long *value, unsigned int radix) {
 #define FLOAT_BUFFER 900
 
 /* format を書き出す。書いた文字の数か -1。扱わない変換に出会ったら *stop にその種類を置いて止まる。 */
-static int output(FILE *stream, const char *format, va_list args, int *stop) {
+static int output(FILE *stream, char *memory, const char *format, va_list args, int *stop) {
     Sink sink;
     char c;
     sink.stream = stream;
+    sink.memory = memory;
     sink.count = 0;
     *stop = OUTPUT_OK;
     while ((c = *format++) != 0 && sink.count >= 0) {
@@ -346,7 +354,7 @@ int vfprintf(FILE *stream, const char *format, va_list args) {
     int stop;
     lock_stream(stream);
     lent = lend_buffer(stream);
-    result = output(stream, format, args, &stop);
+    result = output(stream, NULL, format, args, &stop);
     return_buffer(lent, stream);
     unlock_stream(stream);
     if (stop == OUTPUT_PRECISION) {
@@ -365,7 +373,7 @@ int fprintf(FILE *stream, const char *format, ...) {
     va_start(args, format);
     lock_stream(stream);
     lent = lend_buffer(stream);
-    result = output(stream, format, args, &stop);
+    result = output(stream, NULL, format, args, &stop);
     return_buffer(lent, stream);
     unlock_stream(stream);
     va_end(args);
@@ -374,5 +382,28 @@ int fprintf(FILE *stream, const char *format, ...) {
     } else if (stop == OUTPUT_WIDE) {
         CrtUnsupported("fprintf", "広い文字の変換 (C・S・lc・ls・w)");
     }
+    return result;
+}
+
+int vsprintf(char *buffer, const char *format, va_list args) {
+    int stop;
+    int result = output(NULL, buffer, format, args, &stop);
+    if (result >= 0) {
+        buffer[result] = 0;
+    }
+    if (stop == OUTPUT_PRECISION) {
+        CrtUnsupported("vsprintf", "512 を超える浮動小数点数の精度");
+    } else if (stop == OUTPUT_WIDE) {
+        CrtUnsupported("vsprintf", "広い文字の変換 (C・S・lc・ls・w)");
+    }
+    return result;
+}
+
+int sprintf(char *buffer, const char *format, ...) {
+    va_list args;
+    int result;
+    va_start(args, format);
+    result = vsprintf(buffer, format, args);
+    va_end(args);
     return result;
 }

@@ -182,7 +182,10 @@ static unsigned long long scale_decimal(const char *digits, int count, int power
     return ld12_to_double(&x);
 }
 
-double atof(const char *text) {
+/* 浮動小数点数の列を読む。読み終えた位置を *endpos に置く (NULL でなければ)。
+ * 数字が一つも無ければ変換は無かったことにし、終わりは列の先頭。指数の数字が無ければ
+ * 指数は読みに入れない (終わりは e・E・d・D の前)。 */
+static double read_float(const char *text, const unsigned char **endpos, int *range_error) {
     char digits[MANTISSA_DIGITS];
     int count = 0;
     int power = 0;
@@ -191,6 +194,10 @@ double atof(const char *text) {
     unsigned long long bits;
     double value;
     const unsigned char *p = (const unsigned char *)text;
+    const unsigned char *end;
+    if (range_error != NULL) {
+        *range_error = 0;
+    }
     while (isspace(*p)) {
         p++;
     }
@@ -222,29 +229,64 @@ double atof(const char *text) {
             }
         }
     }
+    end = p;
     if (seen && (*p == 'e' || *p == 'E' || *p == 'd' || *p == 'D')) {
         int exponent = 0;
         int exponent_negative = 0;
-        p++;
-        if (*p == '+' || *p == '-') {
-            exponent_negative = *p == '-';
-            p++;
+        const unsigned char *q = p + 1;
+        int exponent_digits = 0;
+        if (*q == '+' || *q == '-') {
+            exponent_negative = *q == '-';
+            q++;
         }
-        for (; *p >= '0' && *p <= '9'; p++) {
+        for (; *q >= '0' && *q <= '9'; q++) {
+            exponent_digits = 1;
             if (exponent < 100000) {
-                exponent = exponent * 10 + (*p - '0');
+                exponent = exponent * 10 + (*q - '0');
             }
         }
-        power += exponent_negative ? -exponent : exponent;
+        if (exponent_digits) {
+            power += exponent_negative ? -exponent : exponent;
+            end = q;
+        }
     }
     if (!seen) {
+        if (endpos != NULL) {
+            *endpos = (const unsigned char *)text;
+        }
         /* 数字の無い列は、符号を付けない 0。 */
         return 0.0;
+    }
+    if (endpos != NULL) {
+        *endpos = end;
     }
     bits = count == 0 ? 0 : scale_decimal(digits, count, power);
     if (negative) {
         bits |= 0x8000000000000000ull;
     }
+    /* strtod は、無限大になるあふれと 0 になる消える値で ERANGE (atof も同じ仕組みだが、
+     * errno は呼ぶ側が確かめるだけ)。 */
+    if (range_error != NULL && count != 0 &&
+        ((bits & 0x7FF0000000000000ull) == 0x7FF0000000000000ull || (bits & 0x7FFFFFFFFFFFFFFFull) == 0)) {
+        *range_error = 1;
+    }
     memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+double atof(const char *text) {
+    return read_float(text, NULL, NULL);
+}
+
+double strtod(const char *text, char **end) {
+    const unsigned char *endpos = NULL;
+    int range_error = 0;
+    double value = read_float(text, end != NULL ? &endpos : NULL, &range_error);
+    if (end != NULL) {
+        *end = (char *)endpos;
+    }
+    if (range_error) {
+        set_errno(ERANGE);
+    }
     return value;
 }
