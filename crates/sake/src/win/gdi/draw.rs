@@ -5,6 +5,7 @@
 //! 画素は、ウィンドウのクライアントの面 (32 ビット、上から下への行) にある。
 
 use super::api::{dc_ref_of, read_guest, write_guest};
+use super::arc;
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::Attributes;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
@@ -1117,20 +1118,6 @@ fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> R
     Ok(())
 }
 
-/// ペンの色を転送先の形式にする。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: 色表が空の 8 ビット以下の DIB なら `End`
-/// - 後: ペンの COLORREF の転送先の画素の値
-fn pen_color(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<u32, End> {
-    let pen = pen_draw(win, api, pixels, dc)?;
-    if pen.style != 0 {
-        return Err(unsupported(api, "実線でないペン"));
-    }
-    Ok(pen.color)
-}
-
 /// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
 ///
 /// # 契約
@@ -1233,47 +1220,6 @@ fn paint_pixel(win: &mut Windows, env: &mut Env<'_>, target: &Target, x: i64, y:
     Ok(())
 }
 
-/// 行ごとの両端の間をブラシで塗る。
-///
-/// # 契約
-/// - 前: `target` は用意済み
-/// - 拒む: 中空でないブラシを作れない、帯を読み書きできなければ `End`
-/// - 後: 行ごとに最小から最大までを塗る。中空なら何もしない
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-fn fill_rows(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, rows: &std::collections::BTreeMap<i64, Vec<i64>>, brush: Brush) -> Result<(), End> {
-    if matches!(brush, Brush::Hollow) {
-        return Ok(());
-    }
-    let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
-    for (y, xs) in rows {
-        let (Some(lo), Some(hi)) = (xs.iter().min(), xs.iter().max()) else { continue };
-        let area = Area { left: *lo, top: *y, right: hi.checked_add(1).ok_or(state("図形の行"))?, bottom: y.checked_add(1).ok_or(state("図形の行"))? };
-        for part in target.clip.intersect(area).areas() {
-            let part = *part;
-            paint(win, env, &target.pixels, part, |px, py, _| Ok(pat.at(px, py)))?;
-        }
-    }
-    Ok(())
-}
-
-/// 行ごとに集めた画素をペンで書く。
-///
-/// # 契約
-/// - 前: `target` は用意済み
-/// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: 並んだ画素を書く
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-fn paint_rows(win: &mut Windows, env: &mut Env<'_>, target: &Target, rows: &std::collections::BTreeMap<i64, Vec<i64>>, color: u32) -> Result<(), End> {
-    for (y, xs) in rows {
-        for x in xs {
-            paint_pixel(win, env, target, *x, *y, color)?;
-        }
-    }
-    Ok(())
-}
-
 /// # 契約
 /// - 前: `target` は用意済み
 /// - 拒む: 帯を読み書きできなければ `End`
@@ -1336,42 +1282,6 @@ fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<Vec<(i64, i6
 fn ceil_div(value: i64, divisor: i64) -> i64 {
     let answer = ceil_div128(i128::from(value), i128::from(divisor));
     i64::try_from(answer).unwrap_or(i64::MAX)
-}
-
-/// ArcTo の接続線の画素の並び。真ん中ちょうどでは通常の線と反対側へ丸める。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: 座標の引き算や歩みがあふれれば `End`
-/// - 後: 始点から終点の手前までの画素の並び (同じ点なら空)
-fn arc_line_spots((x0, y0): (i64, i64), (x1_2, y1_2): (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
-    let x0_2 = x0.checked_mul(2).ok_or(state("線の長さ"))?;
-    let y0_2 = y0.checked_mul(2).ok_or(state("線の長さ"))?;
-    let dx = x1_2.checked_sub(x0_2).ok_or(state("線の長さ"))?;
-    let dy = y1_2.checked_sub(y0_2).ok_or(state("線の長さ"))?;
-    let adx = dx.unsigned_abs();
-    let ady = dy.unsigned_abs();
-    let (major, minor) = if adx >= ady { (adx, ady) } else { (ady, adx) };
-    let steps = i64::try_from(major.saturating_add(1).saturating_div(2)).map_err(|_| state("線の長さ"))?;
-    if steps == 0 {
-        return Ok(Vec::new());
-    }
-    let sx: i64 = if dx < 0 { -1 } else { 1 };
-    let sy: i64 = if dy < 0 { -1 } else { 1 };
-    // 座標は 2 倍。主な方向に 1 画素 (2) ずつ進め、従う方向は真ん中ちょうどを
-    // 1 少ない側へ丸める (guest/gdiarc.golden)。
-    let bias = major.saturating_sub(1);
-    let mut spots = Vec::new();
-    for i in 0..steps {
-        let along = minor.checked_mul(2).and_then(|v| v.checked_mul(u64::try_from(i).ok()?)).and_then(|v| v.checked_add(bias)).and_then(|v| v.checked_div(major.checked_mul(2)?)).and_then(|v| i64::try_from(v).ok()).ok_or(state("線の画素"))?;
-        let (x, y) = if adx >= ady {
-            (x0.checked_add(sx.checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?, y0.checked_add(sy.checked_mul(along).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?)
-        } else {
-            (x0.checked_add(sx.checked_mul(along).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?, y0.checked_add(sy.checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?)
-        };
-        spots.push((x, y));
-    }
-    Ok(spots)
 }
 
 /// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
@@ -1533,208 +1443,6 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     Ok(Reply::Return(TRUE))
 }
 
-/// 楕円の輪郭の画素を並べる。整数の中心と半径で中点の楕円の技法 (実機で測った規則と一致)。
-///
-/// # 契約
-/// - 前: `rx`・`ry` は 0 以上
-/// - 拒む: なし (オーバーフローは空にする)
-/// - 後: 輪郭の画素の並び (行ごとにまとめたもの)
-fn ellipse_outline(cx: i64, cy: i64, rx: i64, ry: i64) -> Vec<(i64, i64)> {
-    let mut pixels = Vec::new();
-    if rx == 0 || ry == 0 {
-        return pixels;
-    }
-    let rx2 = rx.saturating_mul(rx);
-    let ry2 = ry.saturating_mul(ry);
-    // 領域 1。決定変数は 4 倍にして整数だけで (0.25・0.5 の項を避ける)。
-    let mut x: i64 = 0;
-    let mut y: i64 = ry;
-    let mut px: i64 = 0;
-    let mut py: i64 = rx2.saturating_mul(2).saturating_mul(ry);
-    let mut d1 = ry2.saturating_mul(4).saturating_sub(rx2.saturating_mul(4).saturating_mul(ry)).saturating_add(rx2);
-    while px < py {
-        pixels.push((x, y));
-        x = x.saturating_add(1);
-        px = px.saturating_add(ry2.saturating_mul(2));
-        if d1 < 0 {
-            d1 = d1.saturating_add(ry2.saturating_mul(4)).saturating_add(px.saturating_mul(4));
-        } else {
-            y = y.saturating_sub(1);
-            py = py.saturating_sub(rx2.saturating_mul(2));
-            d1 = d1.saturating_add(ry2.saturating_mul(4)).saturating_add(px.saturating_mul(4)).saturating_sub(py.saturating_mul(4));
-        }
-    }
-    // 領域 2。
-    let x2p1 = x.saturating_mul(2).saturating_add(1);
-    let ym1 = y.saturating_sub(1);
-    let mut d2 = ry2.saturating_mul(x2p1.saturating_mul(x2p1)).saturating_add(rx2.saturating_mul(4).saturating_mul(ym1.saturating_mul(ym1))).saturating_sub(rx2.saturating_mul(4).saturating_mul(ry2));
-    while y >= 0 {
-        pixels.push((x, y));
-        y = y.saturating_sub(1);
-        py = py.saturating_sub(rx2.saturating_mul(2));
-        if d2 > 0 {
-            d2 = d2.saturating_add(rx2.saturating_mul(4)).saturating_sub(py.saturating_mul(4));
-        } else {
-            x = x.saturating_add(1);
-            px = px.saturating_add(ry2.saturating_mul(2));
-            d2 = d2.saturating_add(rx2.saturating_mul(4)).saturating_sub(py.saturating_mul(4)).saturating_add(px.saturating_mul(4));
-        }
-    }
-    // 象限に広げる。
-    let mut out = Vec::new();
-    for (ox, oy) in pixels {
-        for (x, y) in [(ox, oy), (ox.saturating_neg(), oy), (ox, oy.saturating_neg()), (ox.saturating_neg(), oy.saturating_neg())] {
-            let px_ = cx.checked_add(x);
-            let py_ = cy.checked_add(y);
-            if let (Some(px_), Some(py_)) = (px_, py_) {
-                out.push((px_, py_));
-            }
-        }
-    }
-    out
-}
-
-/// Zingl の技法で楕円の第一象限の画素を集める (右端から上へ)。GDI の弧の元になる列。
-/// # 契約
-/// - 前: width・height は正
-/// - 拒む: 失敗しない
-/// - 後: 第一象限の点の列
-fn arc_ellipse_first_quadrant(width: i64, height: i64) -> Vec<(i64, i64)> {
-    let a = width.saturating_sub(1);
-    let b = height.saturating_sub(1);
-    let asq = a.saturating_mul(a).saturating_mul(8);
-    let bsq = b.saturating_mul(b).saturating_mul(8);
-    let mut dx = b.saturating_mul(b).saturating_mul(4).saturating_mul(1i64.saturating_sub(a));
-    let mut dy = a.saturating_mul(a).saturating_mul(4).saturating_mul(1i64.saturating_add(b.rem_euclid(2)));
-    let mut err = dx.saturating_add(dy).saturating_add(a.saturating_mul(a).saturating_mul(b.rem_euclid(2)));
-    let mut x = a;
-    let mut y = height.saturating_div(2);
-    let mut out = Vec::new();
-    while x >= width.saturating_div(2) {
-        let e2 = err.saturating_mul(2);
-        out.push((x, y));
-        if e2 >= dx {
-            x = x.saturating_sub(1);
-            dx = dx.saturating_add(bsq);
-            err = err.saturating_add(dx);
-        }
-        if e2 <= dy {
-            y = y.saturating_add(1);
-            dy = dy.saturating_add(asq);
-            err = err.saturating_add(dy);
-        }
-    }
-    out
-}
-
-/// 中心からの方向 (x,y) が楕円の一周のどの点に当たるか。
-/// # 契約
-/// - 前: points は第一象限の点の列
-/// - 拒む: 失敗しない
-/// - 後: 一周を数える位置
-fn arc_find_intersection(points: &[(i64, i64)], x: i64, y: i64) -> usize {
-    let count = points.len();
-    let at = |i: usize| points.get(i).copied().unwrap_or((0, 0));
-    let cross = |i: usize| (i128::from(at(i).0).saturating_mul(i128::from(y)), i128::from(at(i).1).saturating_mul(i128::from(x)));
-    if y >= 0 {
-        if x >= 0 {
-            for i in 0..count {
-                let (a, b) = cross(i);
-                if a <= b { return i; }
-            }
-            return count;
-        }
-        let mut i = 0;
-        while i < count {
-            let (a, b) = cross(i);
-            if a < b.saturating_neg() { break; }
-            i = i.saturating_add(1);
-        }
-        return count.saturating_mul(2).saturating_sub(i);
-    }
-    if x >= 0 {
-        for i in 0..count {
-            let (a, b) = cross(i);
-            if a.saturating_neg() <= b { return count.saturating_mul(4).saturating_sub(i); }
-        }
-        return count.saturating_mul(4);
-    }
-    let mut i = 0;
-    while i < count {
-        let (a, b) = cross(i);
-        if a.saturating_neg() < b.saturating_neg() { break; }
-        i = i.saturating_add(1);
-    }
-    count.saturating_mul(2).saturating_add(i)
-}
-
-/// 楕円の弧の画素の列。中心から始点・終点への方向で切り、ArcDirection にしたがって進める。
-/// # 契約
-/// - 前: 座標は装置の座標
-/// - 拒む: 失敗しない
-/// - 後: 弧の画素の列 @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
-fn arc_points(left: i64, top: i64, right: i64, bottom: i64, start: (i64, i64), end: (i64, i64), clockwise: bool) -> Vec<(i64, i64)> {
-    let width = right.saturating_sub(left);
-    let height = bottom.saturating_sub(top);
-    if width <= 0 || height <= 0 { return Vec::new(); }
-    let mut first = arc_ellipse_first_quadrant(width, height);
-    let count = first.len();
-    if count == 0 { return Vec::new(); }
-    for point in &mut first {
-        point.0 = point.0.saturating_sub(width.saturating_div(2));
-        point.1 = point.1.saturating_sub(height.saturating_div(2));
-    }
-    let cx = left.saturating_add(width.saturating_div(2));
-    let cy = top.saturating_add(height.saturating_div(2));
-    let mut sr = (start.0.saturating_sub(cx), start.1.saturating_sub(cy));
-    let mut er = (end.0.saturating_sub(cx), end.1.saturating_sub(cy));
-    if !clockwise {
-        sr.1 = sr.1.saturating_neg();
-        er.1 = er.1.saturating_neg();
-    }
-    let start_pos = arc_find_intersection(&first, sr.0, sr.1);
-    let mut end_pos = arc_find_intersection(&first, er.0, er.1);
-    if end_pos <= start_pos { end_pos = end_pos.saturating_add(count.saturating_mul(4)); }
-    let mut out = Vec::new();
-    for i in start_pos..end_pos {
-        let quadrant = i.checked_div(count).unwrap_or(0).rem_euclid(4);
-        let at = i.checked_rem(count).unwrap_or(0);
-        let forward = first.get(at).copied().unwrap_or((0, 0));
-        let backward = first.get(count.saturating_sub(1).saturating_sub(at)).copied().unwrap_or((0, 0));
-        let (x, y) = if clockwise {
-            match quadrant {
-                0 => forward,
-                1 => (backward.0.saturating_neg(), backward.1),
-                2 => (forward.0.saturating_neg(), forward.1.saturating_neg()),
-                _ => (backward.0, backward.1.saturating_neg()),
-            }
-        } else {
-            match quadrant {
-                0 => (forward.0, forward.1.saturating_neg()),
-                1 => (backward.0.saturating_neg(), backward.1.saturating_neg()),
-                2 => (forward.0.saturating_neg(), forward.1),
-                _ => backward,
-            }
-        };
-        out.push((cx.saturating_add(x), cy.saturating_add(y)));
-    }
-    // 偶数の高さでは楕円の中心が画素の境界に来る。実機の弧はその半分のずれで
-    // 上へ 1 行寄り、浅い上端の連なりは左へ 1 画素伸びる (guest/gdiarc.golden)。
-    if height.rem_euclid(2) == 0 {
-        for point in &mut out {
-            point.1 = point.1.saturating_sub(1);
-        }
-        if let Some(min_y) = out.iter().map(|point| point.1).min()
-            && let Some(min_x) = out.iter().filter(|point| point.1 == min_y).map(|point| point.0).min() {
-            let cap = (min_x.saturating_sub(1), min_y);
-            if !out.contains(&cap) {
-                out.push(cap);
-            }
-        }
-    }
-    out
-}
-
 /// Arc・Chord・Pie の共通の描画。kind は 0 が弧だけ、1 が弦、2 が中心への扇。
 /// # 契約
 /// - 前: なし
@@ -1744,45 +1452,39 @@ fn arc_points(left: i64, top: i64, right: i64, bottom: i64, start: (i64, i64), e
 /// - 失敗: 変えうる env, win
 fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {
     let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
-    if dc == 0 { return Ok(Reply::Return(FALSE)); }
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
     let target = target(win, api, dc)?;
     let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
     let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
     let (xs, ys) = target.dc.device(sx.cast_signed(), sy.cast_signed());
     let (xe, ye) = target.dc.device(ex.cast_signed(), ey.cast_signed());
-    if r <= l || b <= t { return Ok(Reply::Return(TRUE)); }
-    let clockwise = target.dc.attributes.arc_direction == 2;
-    let points = arc_points(l, t, r, b, (xs, ys), (xe, ye), clockwise);
-    // 偶数幅の楕円では中心が画素の境界にあり、実機の扇の左の半径は
-    // 境界の左側の画素列へ向かう (guest/gdiarc.golden)。
-    let width = r.saturating_sub(l);
-    let center = (l.saturating_add(width.saturating_div(2)), t.saturating_add(b.saturating_sub(t).saturating_div(2)));
-    let color = pen_color(win, api, &target.pixels, &target.dc)?;
-    if kind != 0 && points.len() >= 2 {
-        let brush = selected_brush(win, &target.dc)?;
-        let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
-        let hollow = matches!(brush, Brush::Hollow);
-        let mut interior = points.clone();
-        if kind == 2 {
-            interior.push(center);
-        }
-        scan_fill(win, env, &target, std::slice::from_ref(&interior), true, &pat, hollow)?;
+    if r <= l || b <= t {
+        return Ok(Reply::Return(TRUE));
     }
-    if kind != 0 && points.len() >= 2 {
-        let first = points.first().copied().unwrap_or((0, 0));
-        let last = points.last().copied().unwrap_or((0, 0));
-        if kind == 1 {
-            draw_line(win, env, &target, last, first, color)?;
-        } else {
-            // 扇の半径は弧の走査点ではなく指定した起点・終点へ向かう。1 画素のペンは
-            // 論理の線の左上の画素列に乗る (guest/gdiarc.golden)。
-            let shift = |(x, y): (i64, i64)| (x.saturating_sub(1), y.saturating_sub(1));
-            draw_line(win, env, &target, shift(center), shift((xs, ys)), color)?;
-            draw_line(win, env, &target, ((xe).saturating_sub(1), ye), ((center.0).saturating_sub(1), center.1), color)?;
+    let frame = pen_frame(win, api, &target.pixels, &target.dc)?;
+    let brush = selected_brush(win, &target.dc)?;
+    let (arc_start, arc_end) = if target.dc.attributes.arc_direction == 2 { ((xe, ye), (xs, ys)) } else { ((xs, ys), (xe, ye)) };
+    let mut geometry = arc::arc_geometry(api, l, t, r, b, arc_start, arc_end)?;
+    if target.dc.attributes.arc_direction == 2 {
+        geometry.flattened.reverse();
+    }
+    let mut outline = geometry.flattened.clone();
+    if kind == 2 {
+        outline.push(geometry.center);
+    }
+    if kind != 0 {
+        if let Some(&first) = geometry.flattened.first() {
+            outline.push(first);
+        }
+        if !matches!(brush, Brush::Hollow) {
+            let rows = fixed_polygon_rows(std::slice::from_ref(&outline), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+            fill_fixed_rows(win, env, api, &target, &rows, brush)?;
         }
     }
-    for (x, y) in points {
-        paint_pixel(win, env, &target, x, y, color)?;
+    if let Some(color) = frame {
+        paint_fixed_polyline(win, env, &target, &outline, color)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -1797,154 +1499,6 @@ fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args:
 /// - 失敗: 変えうる env, win
 pub(super) fn arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
     draw_arc_shape(win, env, "Arc", args, 0)
-}
-
-/// 整数の平方根 (floor)。Newton の反復を整数で。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: x² ≦ n を満たす最大の x。n が 0 なら 0 @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
-fn isqrt(n: i128) -> i128 {
-    if n <= 0 {
-        return 0;
-    }
-    let mut x = n;
-    let mut y = x.saturating_add(1).saturating_div(2);
-    while y < x {
-        x = y;
-        y = x.saturating_add(n.checked_div(x).unwrap_or(0)).saturating_div(2);
-    }
-    x
-}
-
-/// i128 の床への除算。
-///
-/// # 契約
-/// - 前: b は正
-/// - 後: a÷b の床 @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
-fn floor_div128_arc(a: i128, b: i128) -> i128 {
-    let q = a.checked_div(b).unwrap_or(0);
-    let r = a.checked_rem(b).unwrap_or(0);
-    if r != 0 && a < 0 { q.saturating_sub(1) } else { q }
-}
-
-/// 右と下を含まない箱いっぱいの楕円の外側の画素。第一象限の走査を箱の中で映す。
-///
-/// # 契約
-/// - 前: 座標は装置の座標
-/// - 拒む: 失敗しない
-/// - 後: 楕円の外側の画素の列。幅か高さが正でなければ空
-fn ellipse_outline_points(left: i64, top: i64, right: i64, bottom: i64) -> Vec<(i64, i64)> {
-    let width = right.saturating_sub(left);
-    let height = bottom.saturating_sub(top);
-    if width <= 0 || height <= 0 {
-        return Vec::new();
-    }
-    let first = arc_ellipse_first_quadrant(width, height);
-    let count = first.len();
-    if count == 0 {
-        return Vec::new();
-    }
-    let mut out = Vec::new();
-    for i in 0..count {
-        let forward = first.get(i).copied().unwrap_or((0, 0));
-        let backward = first.get(count.saturating_sub(1).saturating_sub(i)).copied().unwrap_or((0, 0));
-        let local = [
-            forward,
-            (width.saturating_sub(1).saturating_sub(backward.0), backward.1),
-            (width.saturating_sub(1).saturating_sub(forward.0), height.saturating_sub(1).saturating_sub(forward.1)),
-            (backward.0, height.saturating_sub(1).saturating_sub(backward.1)),
-        ];
-        for (x, y) in local {
-            out.push((left.saturating_add(x), top.saturating_add(y)));
-        }
-    }
-    out
-}
-
-/// 楕円の中心から指定の点へ向かう線と、ArcTo の内接する楕円の交わり。
-///
-/// `floor` は位置に使う切り捨て、`round` は接続線の終点に使う最も近い整数。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: 幅か高さが 1 以下か、方向が中心なら `None`。それ以外は交わりの整数の座標
-struct ArcRadial {
-    /// 床に丸めた座標。
-    floor: (i128, i128),
-    /// 最も近い整数に丸めた座標。
-    round: (i128, i128),
-    /// 接続線の終点の 2 倍の座標。中心の半画素は 0.5 のまま残し、それ以外は最も近い整数。
-    line2: (i128, i128),
-}
-
-/// ArcTo の径の点から楕円の交わりを求める。
-///
-/// 方向は整数の中心 (`left+幅÷2`) から読み、楕円は右と下を含まない箱
-/// (中心は `(left+right−1)/2`、半径は `(幅−1)/2`) と見る。実機のこの混合は
-/// guest/gdiarc.golden の arcto.sweep (角の方向が (14,4) になる) で確かめた。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: 失敗しない
-/// - 後: 幅か高さが 1 以下か、方向が中心なら `None`。それ以外は交わりの整数の座標
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn arc_radial(l: i64, t: i64, r: i64, b: i64, x: i64, y: i64) -> Option<ArcRadial> {
-    let width = i128::from(r).saturating_sub(i128::from(l));
-    let height = i128::from(b).saturating_sub(i128::from(t));
-    let rx2 = width.saturating_sub(1);
-    let ry2 = height.saturating_sub(1);
-    if width <= 1 || height <= 1 {
-        return None;
-    }
-    let icx = i128::from(l).saturating_add(width.saturating_div(2));
-    let icy = i128::from(t).saturating_add(height.saturating_div(2));
-    let dx2 = i128::from(x).saturating_sub(icx).saturating_mul(2);
-    let dy2 = i128::from(y).saturating_sub(icy).saturating_mul(2);
-    if dx2 == 0 && dy2 == 0 {
-        return None;
-    }
-    let cx2 = i128::from(l).saturating_add(i128::from(r)).saturating_sub(1);
-    let cy2 = i128::from(t).saturating_add(i128::from(b)).saturating_sub(1);
-    let exact = |v2: i128| (floor_div128_arc(v2, 2), floor_div128_arc(v2.saturating_add(1), 2));
-    // 水平・垂直では交わりが中心の半画素と境界の整数にちょうど乗る。固定小数点の
-    // 平方根で半分の誤りを起こさないよう、この形は整数のまま返す。
-    if dx2 == 0 {
-        let y2 = if dy2 < 0 { cy2.saturating_sub(ry2) } else { cy2.saturating_add(ry2) };
-        let (fx, rx) = exact(cx2);
-        let (fy, ry) = exact(y2);
-        return Some(ArcRadial { floor: (fx, fy), round: (rx, ry), line2: (cx2, y2) });
-    }
-    if dy2 == 0 {
-        let x2 = if dx2 < 0 { cx2.saturating_sub(rx2) } else { cx2.saturating_add(rx2) };
-        let (fx, rx) = exact(x2);
-        let (fy, ry) = exact(cy2);
-        return Some(ArcRadial { floor: (fx, fy), round: (rx, ry), line2: (x2, cy2) });
-    }
-    // k = rx2×ry2 ÷ √(dx2²ry2² + dy2²rx2²) で、交わりの 2 倍は c2 + d2×k。
-    let under = dx2.saturating_mul(dx2).saturating_mul(ry2).saturating_mul(ry2).saturating_add(dy2.saturating_mul(dy2).saturating_mul(rx2).saturating_mul(rx2));
-    // √u を 32 ビットの固定小数点で: isqrt(u≪64) ≈ √u×2³²。整数の √ だけだと
-    // 余りが切り捨てられて比が正確に 1 になり、実機が床で落とす画素と 1 ずれる。
-    let denom = isqrt(under.checked_shl(64).unwrap_or(i128::MAX));
-    if denom == 0 {
-        return None;
-    }
-    // floor/round は一度だけ: floor/round((c2×S + d2×rx2×ry2×2³²) ÷ (2×S))。
-    // 最も近い整数は分子に S を足す (0.5 個分)。
-    let scale = |num: i128, c2: i128, nearest: bool| {
-        let mut scaled_num = c2.saturating_mul(denom).saturating_add(num.saturating_mul(rx2).saturating_mul(ry2).checked_shl(32).unwrap_or(i128::MAX));
-        if nearest {
-            scaled_num = scaled_num.saturating_add(denom);
-        }
-        floor_div128_arc(scaled_num, denom.saturating_mul(2))
-    };
-    let round = (scale(dx2, cx2, true), scale(dy2, cy2, true));
-    Some(ArcRadial {
-        floor: (scale(dx2, cx2, false), scale(dy2, cy2, false)),
-        round,
-        line2: (round.0.saturating_mul(2), round.1.saturating_mul(2)),
-    })
 }
 
 /// GDI の ArcTo: 楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。
@@ -1964,63 +1518,31 @@ pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    // 弧の描画は Arc と同じ。先に弧の始点と終点を装置の座標で求める。
     let target0 = target(win, API, dc)?;
     let (l, t) = target0.dc.device(left.cast_signed(), top.cast_signed());
     let (r, b) = target0.dc.device(right.cast_signed(), bottom.cast_signed());
     let (xs, ys) = target0.dc.device(sx.cast_signed(), sy.cast_signed());
     let (xe, ye) = target0.dc.device(ex.cast_signed(), ey.cast_signed());
-    let clockwise = target0.dc.attributes.arc_direction == 2;
-    let start = arc_radial(l, t, r, b, xs, ys);
-    let end_radial = arc_radial(l, t, r, b, xe, ye);
-    let mut points = if (xs, ys) == (xe, ye) {
-        ellipse_outline_points(l, t, r, b)
-    } else {
-        arc_points(l, t, r, b, (xs, ys), (xe, ye), clockwise)
-    };
-    // 奇数の高さの下端では、走査した弧の端が連続する楕円の外側へ 1 画素はみ出す。
-    // 実機は径と楕円の交わりを丸めた点を端にする (guest/gdiarc.golden の arcto.k3)。
-    if let Some(start_radial) = &start
-        && start_radial.line2.0.rem_euclid(2) == 0
-        && start_radial.line2.1.rem_euclid(2) == 0
-        && let Some(first) = points.first().copied() {
-        let cx2 = l.saturating_add(r).saturating_sub(1);
-        let cy2 = t.saturating_add(b).saturating_sub(1);
-        let rx2 = r.saturating_sub(l).saturating_sub(1);
-        let ry2 = b.saturating_sub(t).saturating_sub(1);
-        let dx2 = first.0.saturating_mul(2).saturating_sub(cx2);
-        let dy2 = first.1.saturating_mul(2).saturating_sub(cy2);
-        let xterm = i128::from(dx2).saturating_mul(i128::from(ry2));
-        let yterm = i128::from(dy2).saturating_mul(i128::from(rx2));
-        let radius = i128::from(rx2).saturating_mul(i128::from(ry2));
-        let rounded = (i64::try_from(start_radial.round.0).unwrap_or(0), i64::try_from(start_radial.round.1).unwrap_or(0));
-        if first != rounded && xterm.saturating_mul(xterm).saturating_add(yterm.saturating_mul(yterm)) > radius.saturating_mul(radius) {
-            points.remove(0);
-        }
+    if r <= l || b <= t {
+        return Ok(Reply::Return(TRUE));
     }
-    let pos = target0.dc.attributes.position;
-    let (px, py) = target0.dc.device(pos[0], pos[1]);
-    if !points.is_empty() {
-        let color = pen_color(win, API, &target0.pixels, &target0.dc)?;
-        if let Some(start) = &start {
-            let end = (i64::try_from(start.line2.0).unwrap_or(0), i64::try_from(start.line2.1).unwrap_or(0));
-            for (x, y) in arc_line_spots((px, py), end)? {
-                paint_pixel(win, env, &target0, x, y, color)?;
-            }
-        }
-        for (x, y) in points {
-            paint_pixel(win, env, &target0, x, y, color)?;
-        }
-        for radial in [&start, &end_radial].into_iter().flatten() {
-            if radial.line2.0.rem_euclid(2) == 0 && radial.line2.1.rem_euclid(2) == 0 {
-                paint_pixel(win, env, &target0, i64::try_from(radial.round.0).unwrap_or(0), i64::try_from(radial.round.1).unwrap_or(0), color)?;
-            }
-        }
+    let (arc_start, arc_end) = if target0.dc.attributes.arc_direction == 2 { ((xe, ye), (xs, ys)) } else { ((xs, ys), (xe, ye)) };
+    let mut geometry = arc::arc_geometry(API, l, t, r, b, arc_start, arc_end)?;
+    if target0.dc.attributes.arc_direction == 2 {
+        geometry.flattened.reverse();
     }
-    if let Some(end) = end_radial {
+    if let Some(color) = pen_frame(win, API, &target0.pixels, &target0.dc)? {
+        let pos = target0.dc.attributes.position;
+        let (px, py) = target0.dc.device(pos[0], pos[1]);
+        let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
+        line.extend(geometry.flattened.iter().copied());
+        paint_fixed_polyline(win, env, &target0, &line, color)?;
+    }
+    let end_fixed = if target0.dc.attributes.arc_direction == 2 { geometry.controls.first() } else { geometry.controls.last() };
+    if let Some(&(xfix, yfix)) = end_fixed {
         let logical = [
-            i32::try_from(end.floor.0).unwrap_or(0).saturating_add(target0.dc.window.0).saturating_sub(target0.dc.viewport.0),
-            i32::try_from(end.floor.1).unwrap_or(0).saturating_add(target0.dc.window.1).saturating_sub(target0.dc.viewport.1),
+            i32::try_from(xfix.div_euclid(16).saturating_add(i64::from(target0.dc.window.0)).saturating_sub(i64::from(target0.dc.viewport.0))).unwrap_or(0),
+            i32::try_from(yfix.div_euclid(16).saturating_add(i64::from(target0.dc.window.1)).saturating_sub(i64::from(target0.dc.viewport.1))).unwrap_or(0),
         ];
         if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
             current.attributes.position = logical;
@@ -2184,9 +1706,9 @@ fn ceil_div128(value: i128, divisor: i128) -> i128 {
 /// - 後: 各閉じた loop の辺を順に並べ、水平の辺を除いた列
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn fixed_edges(polys: &[Vec<(i64, i64)>]) -> Vec<((i128, i128), (i128, i128))> {
+fn fixed_edges<P: AsRef<[(i64, i64)]>>(polys: &[P]) -> Vec<((i128, i128), (i128, i128))> {
     let mut edges = Vec::new();
-    for p in polys.iter().filter(|p| p.len() >= 2) {
+    for p in polys.iter().map(AsRef::as_ref).filter(|p| p.len() >= 2) {
         let mut push = |a: (i64, i64), b: (i64, i64)| {
             if a.1 != b.1 {
                 edges.push(((i128::from(a.0), i128::from(a.1)), (i128::from(b.0), i128::from(b.1))));
@@ -2210,7 +1732,7 @@ fn fixed_edges(polys: &[Vec<(i64, i64)>]) -> Vec<((i128, i128), (i128, i128))> {
 /// - 後: 行ごとの `[左, 右)` の区間。ALTERNATE は偶奇、WINDING は向きの数
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn fixed_polygon_rows(polys: &[Vec<(i64, i64)>], winding: bool, rows_to_draw: std::ops::Range<i64>) -> Vec<(i64, Vec<(i64, i64)>)> {
+fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: bool, rows_to_draw: std::ops::Range<i64>) -> Vec<(i64, Vec<(i64, i64)>)> {
     let edges = fixed_edges(polys);
     let Some(lo) = edges.iter().map(|e| e.0.1.min(e.1.1)).min() else { return Vec::new() };
     let hi = edges.iter().map(|e| e.0.1.max(e.1.1)).max().unwrap_or(lo);
@@ -2292,6 +1814,25 @@ fn fill_fixed_rows(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
     Ok(())
 }
 
+/// 28.4 の閉じた折れ線の中をブラシで塗り、輪郭をペンでなぞる。
+///
+/// # 契約
+/// - 前: `line` は 28.4 固定小数点の閉じた折れ線。`frame` はペンの色 (PS_NULL なら `None`)
+/// - 拒む: 中空でないブラシを作れない、座標の計算か帯の読み書きが失敗すれば `End`
+/// - 後: 平坦化した形を走査線で塗り、輪郭を grid intersect quantization の線で書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 前の画素を書いた後で止まる
+fn fill_and_stroke_fixed(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, line: &[(i64, i64)], brush: Brush, frame: Option<u32>) -> Result<(), End> {
+    if !matches!(brush, Brush::Hollow) {
+        let rows = fixed_polygon_rows(std::slice::from_ref(&line), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+        fill_fixed_rows(win, env, api, target, &rows, brush)?;
+    }
+    if let Some(color) = frame {
+        paint_fixed_polyline(win, env, target, line, color)?;
+    }
+    Ok(())
+}
+
 /// 28.4 の折れ線を化粧ペンでなぞる。
 ///
 /// # 契約
@@ -2362,13 +1903,7 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
         return Ok(Reply::Return(TRUE));
     };
     let line = flatten_ellipse_fixed(API, points)?;
-    if !matches!(brush, Brush::Hollow) {
-        let rows = fixed_polygon_rows(std::slice::from_ref(&line), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-        fill_fixed_rows(win, env, API, &target, &rows, brush)?;
-    }
-    if let Some(color) = frame {
-        paint_fixed_polyline(win, env, &target, &line, color)?;
-    }
+    fill_and_stroke_fixed(win, env, API, &target, &line, brush, frame)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -2397,62 +1932,14 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
     if r <= l || b <= t {
         return Ok(Reply::Return(TRUE));
     }
-    let rx = i64::from(corner_w) / 2;
-    let ry = i64::from(corner_h) / 2;
-    if rx == 0 || ry == 0 {
-        return rectangle(win, env, at, [dc, left, top, right, bottom]);
-    }
     let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
-    let bottom_last = b.saturating_sub(1);
-    let top_corner = t.saturating_add(ry);
-    let bottom_corner = b.saturating_sub(ry);
-    let bottom_center_y = bottom_corner.saturating_sub(1);
-    let shallow_top = t.saturating_add(1);
-    let shallow_bottom = b.saturating_sub(2);
-    let right_edge = r.saturating_sub(1);
-    let left_center = l.saturating_add(rx);
-    let right_center = r.saturating_sub(rx).saturating_sub(1);
-    let mut rows: std::collections::BTreeMap<i64, Vec<i64>> = std::collections::BTreeMap::new();
-    for y in t..b {
-        let mut xs = Vec::new();
-        if y == t || y == bottom_last {
-            let extra = i64::from(y == bottom_last && corner_w == 6 && corner_h == 4);
-            let start = l.saturating_add(rx).saturating_sub(1).saturating_sub(extra);
-            let end = r.saturating_sub(rx).saturating_add(extra);
-            for x in start..=end {
-                xs.push(x);
-            }
-        } else if y < top_corner || y >= bottom_corner {
-            let cy = if y < top_corner { top_corner } else { bottom_center_y };
-            let mut left_xs = Vec::new();
-            let mut right_xs = Vec::new();
-            for cx in [left_center, right_center] {
-                for (x, py) in ellipse_outline(cx, cy, rx, ry) {
-                    if py == y {
-                        if x < cx { left_xs.push(x); } else if x > cx { right_xs.push(x); }
-                    }
-                }
-            }
-            if let Some(x) = left_xs.iter().min() {
-                xs.push(*x);
-                if rx >= 4 && (y == shallow_top || y == shallow_bottom) { xs.push(x.saturating_add(1)); }
-            }
-            if let Some(x) = right_xs.iter().max() {
-                if rx >= 4 && (y == shallow_top || y == shallow_bottom) { xs.push(x.saturating_sub(1)); }
-                xs.push(*x);
-            }
-        } else {
-            xs.extend([l, right_edge]);
-        }
-        if !xs.is_empty() {
-            rows.insert(y, xs);
-        }
+    let line = arc::roundrect_geometry(API, l, t, r, b, (corner_w.cast_signed(), corner_h.cast_signed()))?;
+    let mut outline = line;
+    if let Some(first) = outline.first().copied() {
+        outline.push(first);
     }
-    fill_rows(win, env, API, &target, &rows, brush)?;
-    if let Some(color) = frame {
-        paint_rows(win, env, &target, &rows, color)?;
-    }
+    fill_and_stroke_fixed(win, env, API, &target, &outline, brush, frame)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -3481,7 +2968,7 @@ impl BezierBasis {
 /// - 後: 最初の点の次から終点までの 28.4 の点の列
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End> {
+pub(super) fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End> {
     let left = i128::from(p.iter().map(|q| q.0).min().unwrap_or(0)).saturating_sub(16);
     let top = i128::from(p.iter().map(|q| q.1).min().unwrap_or(0)).saturating_sub(16);
     let px = p.map(|q| i128::from(q.0).saturating_sub(left));

@@ -166,12 +166,12 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 ## 次の手 (lines.txt 残り)
 
-Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。kikizake lines の細いペンでは line/ROP2/style/rectangle/ellipse/polygon/fillrect/framerect/invertrect の各系列が全件一致する。残る大きい線分系の課題は Arc/Chord/Pie/ArcTo/RoundRect の角や弧の走査、太いペン、PS_INSIDEFRAME、そしてそれらを混ぜる random 系列。
-Arc/Chord/Pie は guest/gdiarc.golden の実機測定と三者一致する実装済み — Zingl 型の楕円走査に偶数サイズの画素中心補正を合わせた規則。未測定の角度・太いペンでは更なる測定が要る。
+Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。kikizake lines の細いペンでは line/ROP2/style/rectangle/ellipse/roundrect/arc/pie/chord/arcto/polygon/fillrect/framerect/invertrect の各系列が全件一致する (roundrect/arc 系は win32k の float32 の角度とベジェ + HFD + GIQ の移植)。残る大きい線分系の課題は random 系列、太いペン、PS_INSIDEFRAME。
+Arc/Chord/Pie/ArcTo は guest/gdiarc.golden の実機測定と三者一致する。径の角度は win32k の float32 の arctan 表、弧は円の象限ベジェを 28.4 固定小数点へ写して HFD で平坦化し、枠は GIQ、中は 28.4 の走査線。ArcDirection の反転と ArcTo の接続線・最終位置も実機掃引と一致する。
 
 ## RoundRect の測定済みデータ
 
-guest/gdiround.golden の 3 ケースは三者一致。角 6x4 では上辺 x3-10・下辺 x2-11 と下辺が両側に 1 画素ずつ長く、角 4x2 と 8x6 では上辺=下辺。null.dc=FALSE、角 0x0 は TRUE (直矩形になる)。角の大きさを変えた追加測定では、浅い角の行の連なり方と辺の繋ぎ方が縦横の両方に依存することを確認済み。
+guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..40 の 1600 件の枠掃引 (`target/kz/rrv2-real.txt`) と、44x44 固定箱の掃引 (`rr4-real.txt`)、`rrc2-real.txt` が全件 byte 完全一致。規則は win32k の `NtGdiRoundRect` の移植: 角の直径を矩形の幅・高さに対する比へ換算して 1 に制限し、楕円の半軸を float32 で縮めて最も近い 28.4 固定小数点へ丸め、4 つの象限ベジェと直線でパスを作って HFD/GIQ/走査線で描く。null.dc=FALSE、角 0x0 は TRUE (直矩形になる)。
 
 ## 楕円領域 (CreateEllipticRgn)
 

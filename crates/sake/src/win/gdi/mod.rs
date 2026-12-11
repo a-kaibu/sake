@@ -5,6 +5,7 @@
 //! DIB セクションへの描画を GdiFlush までに必ず終える)。
 
 pub mod api;
+mod arc;
 pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
