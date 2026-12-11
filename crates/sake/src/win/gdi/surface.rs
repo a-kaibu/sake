@@ -90,7 +90,7 @@ impl Depth {
     /// # 契約
     /// - 前: なし
     /// - 後: 一画素のバイト数の幅の、全てのビットが立った値
-    const fn mask(self) -> u32 {
+    pub(crate) const fn mask(self) -> u32 {
         match self {
             Depth::Indexed1 => 0x1,
             Depth::Indexed4 => 0xF,

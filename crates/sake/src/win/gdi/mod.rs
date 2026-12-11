@@ -12,6 +12,8 @@ mod draw;
 pub(crate) use draw::erase_background;
 pub mod font;
 pub mod fontlist;
+pub(crate) mod colormap;
+pub(crate) mod dibcopy;
 pub mod object;
 pub mod palette;
 pub mod pen;

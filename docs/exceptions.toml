@@ -160,6 +160,15 @@ covered_by = [
 
 [[exception]]
 rule = "file-size"
+location = "crates/sake/src/win/gdi/colormap.rs"
+reason = "Windows の色表の実機測定の表 (既定の 16・256 色と、32768 項目の逆引きを圧縮したもの 2 つ) は生成したデータで、1 か所に集めないと表の索引と実データが離れて読めない"
+covered_by = [
+    "crates/sake/src/win/gdi/colormap.rs#default_tables_match_windows",
+    "crates/sake/src/win/gdi/colormap.rs#inverse8_tables_match_windows",
+]
+
+[[exception]]
+rule = "file-size"
 location = "crates/sake/src/win/gdi/regions/roundrect.rs"
 reason = "実機で測った角の行の表 (角の幅と高さの組ごと) は生成したデータで、1 か所に集めないと表の索引と実データが離れて読めない"
 covered_by = [
