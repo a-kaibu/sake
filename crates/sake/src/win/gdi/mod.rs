@@ -22,6 +22,7 @@ pub(crate) mod text;
 pub mod ttf;
 pub(crate) mod textdraw;
 pub(crate) mod textfont;
+pub(crate) mod wide;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use draw::draw_bitmap;

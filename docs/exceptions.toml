@@ -141,3 +141,12 @@ covered_by = [
     "crates/sake/tests/headless.rs#the_default_host_matches_windows",
     "crates/sake/tests/vquery.rs#the_default_host_matches_windows",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/gdi/wide.rs"
+reason = "Hobby pen の頂点・キャップ・ジョイン・零長さ線の規則は同じ widened outline の一部として強く結び付いている。分けると頂点の順序と丸めの依存が複数の場所に散る"
+covered_by = [
+    "crates/sake/src/win/gdi/wide.rs#width5_square_miter_has_the_measured_outer_points",
+    "crates/sake/src/win/gdi/wide.rs#zero_length_round_pen_is_pulled_in_on_a_pixel",
+]

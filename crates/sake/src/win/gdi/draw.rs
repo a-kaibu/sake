@@ -7,6 +7,7 @@
 use super::api::{dc_ref_of, read_guest, write_guest};
 use super::arc;
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
+use super::wide;
 use super::Attributes;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
@@ -1150,6 +1151,12 @@ fn pen_frame(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) ->
     if pen.style == 5 {
         return Ok(None);
     }
+    if pen.width > 1 {
+        return Err(unsupported(api, "太いペン"));
+    }
+    if pen.style & 0x0001_0000 != 0 {
+        return Err(unsupported(api, "幾何のペン"));
+    }
     if pen.style != 0 && pen.style != 6 {
         return Err(unsupported(api, "破線のペンの枠"));
     }
@@ -1165,8 +1172,10 @@ fn pen_frame(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) ->
 struct PenDraw {
     /// 転送先の画素の値の色。
     color: u32,
-    /// 線の種類 (PS_SOLID 0 から PS_INSIDEFRAME 6)。
+    /// 線の種類 (CreatePen なら 0 から 6、ExtCreatePen ならキャップ・ジョイン・幾何の印も)。
     style: u32,
+    /// 太さ (0 は 1 画素と同じ)。
+    width: u32,
     /// ExtCreatePen で作ったペンなら真 (消灯の画素に背景を塗らない)。
     ext: bool,
 }
@@ -1179,18 +1188,12 @@ struct PenDraw {
 /// - 後: ペンの COLORREF の転送先の画素の値と線の種類
 fn pen_draw(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<PenDraw, End> {
     let Some(pen) = win.gdi.pen(dc.pen) else {
-        return Ok(PenDraw { color: 0, style: 0, ext: false });
+        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
     };
-    if pen.width > 1 {
-        return Err(unsupported(api, "太いペン"));
-    }
-    if pen.style & 0x0001_0000 != 0 {
-        return Err(unsupported(api, "幾何のペン"));
-    }
     let byte = |shift: u32| u8::try_from(pen.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let color = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
     let raw = to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
-    Ok(PenDraw { color: raw, style: pen.style, ext: pen.ext })
+    Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext })
 }
 
 /// ペンの混ぜ方 (ROP2): ペンと転送先のビットごとの組合せ。実機で測った規則 (guest/gdiline.golden の x 行)。
@@ -1342,6 +1345,165 @@ fn dash_lit(pattern: &[u32], phase: u32) -> bool {
     true
 }
 
+/// 太いペンの幅とキャップとジョイン。細い化粧ペンなら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 破線の太いペン、測っていないキャップかジョインの値なら `End`
+/// - 後: 太いか幾何のペンなら 28.4 の幅とキャップとジョイン。細い化粧ペンなら `None`
+/// - 失敗: 何も変えない
+fn wide_pen_spec(api: &'static str, pen: &PenDraw) -> Result<Option<(i64, wide::Cap, wide::Join)>, End> {
+    let geometric = pen.style & 0x0001_0000 != 0;
+    if pen.width <= 1 && !geometric {
+        return Ok(None);
+    }
+    let kind = pen.style & 0xF;
+    if kind != 0 && kind != 6 {
+        return Err(unsupported(api, "破線の太いペン"));
+    }
+    let cap = match pen.style.checked_shr(8).unwrap_or(0) & 3 {
+        0 => wide::Cap::Round,
+        1 => wide::Cap::Square,
+        2 => wide::Cap::Flat,
+        _ => return Err(unsupported(api, "測っていないキャップの値")),
+    };
+    let join = match pen.style.checked_shr(12).unwrap_or(0) & 3 {
+        0 => wide::Join::Round,
+        1 => wide::Join::Bevel,
+        2 => wide::Join::Miter,
+        _ => return Err(unsupported(api, "測っていないジョインの値")),
+    };
+    let width = i64::from(pen.width.max(1)).checked_mul(16).ok_or(state("ペンの幅"))?;
+    Ok(Some((width, cap, join)))
+}
+
+/// 開いた折れ線を太いペンで描く。細い化粧ペンなら何もせず `false`。
+///
+/// # 契約
+/// - 前: `points` は装置の座標。`pen` は PS_NULL でない
+/// - 拒む: 破線か 6.5 画素以上の太いペン、帯を読み書きできなければ `End`
+/// - 後: 太いか幾何のペンなら、widened outline を WINDING で走査してペンの色と ROP2 で塗り `true`
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn draw_wide_open(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, points: &[(i64, i64)], pen: &PenDraw) -> Result<bool, End> {
+    let Some((width, cap, join)) = wide_pen_spec(api, pen)? else {
+        return Ok(false);
+    };
+    let mut fixed = Vec::new();
+    for &(x, y) in points {
+        fixed.push((x.checked_mul(16).ok_or(state("太いペンの座標"))?, y.checked_mul(16).ok_or(state("太いペンの座標"))?));
+    }
+    let Some(figures) = wide::widen_open_fixed(&fixed, width, cap, join) else {
+        return Err(unsupported(api, "6.5 画素以上の太いペン"));
+    };
+    let rows = fixed_polygon_rows(&figures, true, 0..i64::from(target.pixels.layout().height()));
+    fill_fixed_rows_pattern(win, env, target, &rows, &Pattern::Solid(pen.color))?;
+    Ok(true)
+}
+
+/// 太いペンの widened outline をペンの色で塗る。
+///
+/// # 契約
+/// - 前: `figures` は 28.4 の閉じた輪郭。`pen` は PS_NULL でない
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: 輪郭を WINDING で走査し、DC の ROP2 で塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn fill_wide_figures(win: &mut Windows, env: &mut Env<'_>, target: &Target, figures: &[Vec<(i64, i64)>], pen: &PenDraw) -> Result<(), End> {
+    let rows = fixed_polygon_rows(figures, true, 0..i64::from(target.pixels.layout().height()));
+    fill_fixed_rows_pattern(win, env, target, &rows, &Pattern::Solid(pen.color))
+}
+
+/// 太い PS_INSIDEFRAME の矩形の枠の行ごとの区間。
+///
+/// 実機の規則 (insidesweep プローブ): 中心線の両方向の長さが残る限り、枠は外側の矩形へ
+/// ちょうどペンの太さだけ入った直角の帯になる。帯同士が重なる小さい矩形では全面を塗る。
+///
+/// # 契約
+/// - 前: `l < r`, `t < b`。`pen_width` は画素の太さ
+/// - 拒む: なし
+/// - 後: 装置の行ごとの `[左, 右)` の区間。行は表面の範囲だけ
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn inside_frame_rows(target: &Target, l: i64, t: i64, r: i64, b: i64, pen_width: i64) -> Vec<(i64, Vec<(i64, i64)>)> {
+    let height = b.saturating_sub(t);
+    let first = t.max(0);
+    let last = b.min(i64::from(target.pixels.layout().height()));
+    let mut rows = Vec::new();
+    for y in first..last {
+        let row = y.saturating_sub(t);
+        let mut spans = Vec::new();
+        if row < pen_width || row >= height.saturating_sub(pen_width) {
+            spans.push((l, r));
+        } else {
+            let left_end = l.saturating_add(pen_width).min(r);
+            let right_start = r.saturating_sub(pen_width).max(l);
+            if left_end >= right_start {
+                spans.push((l, r));
+            } else {
+                spans.push((l, left_end));
+                spans.push((right_start, r));
+            }
+        }
+        rows.push((y, spans));
+    }
+    rows
+}
+
+/// 太い PS_INSIDEFRAME の Rectangle を描く。
+///
+/// 実機の規則 (insidesweep プローブ 864 通り): 中はペンの太さだけ入った矩形。枠は通常、
+/// 外側の矩形へ太さだけ入った直角の帯。幅か高さがちょうどペンの太さで中心線が潰れるときは、
+/// 残った方向へ平らな端の太い線になる。両方向とも潰れるときは、中心に置いた丸いペンの点になる。
+/// 中心線の座標は半幅をそのまま引くので、奇数の太さでは半画素の座標になる。
+///
+/// # 契約
+/// - 前: `area` は空でない装置の座標の矩形。`width` は 28.4 のペンの幅。`pen` は PS_INSIDEFRAME
+/// - 拒む: 6.5 画素以上の太いペン、座標の計算か帯の読み書きが失敗すれば `End`
+/// - 後: 中をブラシで、枠をペンの色と ROP2 で塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn draw_insideframe_rectangle(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, pen: &PenDraw, width: i64) -> Result<(), End> {
+    let (l, t, r, b) = (area.left, area.top, area.right, area.bottom);
+    let pen_width = width.checked_div(16).ok_or(state("ペンの幅"))?;
+    let brush = selected_brush(win, &target.dc)?;
+    if !matches!(brush, Brush::Hollow) {
+        let area = Area {
+            left: l.saturating_add(pen_width),
+            top: t.saturating_add(pen_width),
+            right: r.saturating_sub(pen_width),
+            bottom: b.saturating_sub(pen_width),
+        };
+        fill_shape(win, env, api, target, area, brush)?;
+    }
+    let width_px = r.saturating_sub(l);
+    let height_px = b.saturating_sub(t);
+    let half = width.checked_div(2).ok_or(state("ペンの幅"))?;
+    let fixed = |value: i64| value.checked_mul(16).ok_or(state("矩形の座標"));
+    let mut figures = None;
+    if width_px == pen_width && height_px == pen_width {
+        let center = (fixed(l)?.checked_add(half).ok_or(state("矩形の中心"))?, fixed(t)?.checked_add(half).ok_or(state("矩形の中心"))?);
+        figures = Some(wide::widen_open_fixed(&[center], width, wide::Cap::Round, wide::Join::Round).ok_or(unsupported(api, "6.5 画素以上の太いペン"))?);
+    } else if width_px == pen_width && height_px > pen_width {
+        let x = fixed(l)?.checked_add(half).ok_or(state("矩形の中心"))?;
+        let y0 = fixed(t)?.checked_add(half).ok_or(state("矩形の中心線"))?;
+        let y1 = fixed(b)?.checked_sub(half).ok_or(state("矩形の中心線"))?;
+        figures = Some(wide::widen_open_fixed(&[(x, y0), (x, y1)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, "6.5 画素以上の太いペン"))?);
+    } else if height_px == pen_width && width_px > pen_width {
+        let y = fixed(t)?.checked_add(half).ok_or(state("矩形の中心"))?;
+        let x0 = fixed(l)?.checked_add(half).ok_or(state("矩形の中心線"))?;
+        let x1 = fixed(r)?.checked_sub(half).ok_or(state("矩形の中心線"))?;
+        figures = Some(wide::widen_open_fixed(&[(x0, y), (x1, y)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, "6.5 画素以上の太いペン"))?);
+    }
+    if let Some(figures) = figures {
+        fill_wide_figures(win, env, target, &figures, pen)?;
+    } else {
+        let rows = inside_frame_rows(target, l, t, r, b, pen_width);
+        fill_fixed_rows_pattern(win, env, target, &rows, &Pattern::Solid(pen.color))?;
+    }
+    Ok(())
+}
+
 /// 線の画素をペンの線の種類で書く。破線は位相を `target.dc` から読み、進んだ分を `dc` の属性へ書き戻す。
 /// 消灯の画素は、背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* で実機から測った規則)。
 ///
@@ -1411,7 +1573,10 @@ pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
     let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
     let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
-    draw_styled_line(win, env, &target, dc, (x0, y0), (x1, y1), &pen)?;
+    let wide = pen.style & 0xF != 5 && draw_wide_open(win, env, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
+    if !wide {
+        draw_styled_line(win, env, &target, dc, (x0, y0), (x1, y1), &pen)?;
+    }
     // 位置を終点に (装置の座標ではなく論理のまま)。
     if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
         current.attributes.position = [x.cast_signed(), y.cast_signed()];
@@ -1436,7 +1601,7 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
         return Ok(Reply::Return(FALSE));
     }
     let target = target(win, API, dc)?;
-    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
+    let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
     let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
     // 逆なら正規化する。幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
@@ -1445,6 +1610,11 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     if r == l || b == t {
         return Ok(Reply::Return(TRUE));
     }
+    if pen.style & 0xF == 6 && let Some((width, _, _)) = wide_pen_spec(API, &pen)? {
+        draw_insideframe_rectangle(win, env, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
+        return Ok(Reply::Return(TRUE));
+    }
+    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(win, &target.dc)?;
@@ -1840,6 +2010,18 @@ fn fill_fixed_rows(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
         return Ok(());
     }
     let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+    fill_fixed_rows_pattern(win, env, target, rows, &pat)
+}
+
+/// 28.4 の走査で得た行の区間を、用意済みの模様で塗る。
+///
+/// # 契約
+/// - 前: `target` は用意済み
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: 行ごとの区間を DC の ROP2 で塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn fill_fixed_rows_pattern(win: &mut Windows, env: &mut Env<'_>, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], pat: &Pattern) -> Result<(), End> {
     for (y, spans) in rows {
         for (left, right) in spans {
             let area = Area { left: *left, top: *y, right: *right, bottom: y.checked_add(1).ok_or(state("図形の行"))? };
@@ -2899,11 +3081,14 @@ pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
     let target = target(win, API, dc)?;
     let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     let spots = read_points(win, env, API, &target, points, count)?;
-    let mut iter = spots.iter();
-    let mut prev = *iter.next().ok_or(state("点の列"))?;
-    for next in iter {
-        draw_styled_line(win, env, &target, dc, prev, *next, &pen)?;
-        prev = *next;
+    let wide = pen.style & 0xF != 5 && draw_wide_open(win, env, API, &target, &spots, &pen)?;
+    if !wide {
+        let mut iter = spots.iter();
+        let mut prev = *iter.next().ok_or(state("点の列"))?;
+        for next in iter {
+            draw_styled_line(win, env, &target, dc, prev, *next, &pen)?;
+            prev = *next;
+        }
     }
     Ok(Reply::Return(TRUE))
 }
@@ -2930,10 +3115,15 @@ pub(super) fn polyline_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
     let spots = read_points(win, env, API, &target, points, count)?;
     let start = target.dc.attributes.position;
     let (sx, sy) = target.dc.device(start[0], start[1]);
-    let mut prev = (sx, sy);
-    for next in spots.iter() {
-        draw_styled_line(win, env, &target, dc, prev, *next, &pen)?;
-        prev = *next;
+    let mut whole = vec![(sx, sy)];
+    whole.extend(spots.iter().copied());
+    let wide = pen.style & 0xF != 5 && draw_wide_open(win, env, API, &target, &whole, &pen)?;
+    if !wide {
+        let mut prev = (sx, sy);
+        for next in spots.iter() {
+            draw_styled_line(win, env, &target, dc, prev, *next, &pen)?;
+            prev = *next;
+        }
     }
     // 位置は最後の点の論理の座標。
     let last_index = count.checked_sub(1).ok_or(state("点の列"))?;
@@ -3218,6 +3408,12 @@ fn draw_bezier(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: 
     } else {
         *iter.next().ok_or(state("点の列"))?
     };
+    if pen.width > 1 {
+        return Err(unsupported(api, "太いペン"));
+    }
+    if pen.style & 0x0001_0000 != 0 {
+        return Err(unsupported(api, "幾何のペン"));
+    }
     if !matches!(pen.style, 0 | 5 | 6) {
         return Err(unsupported(api, "破線のペン"));
     }

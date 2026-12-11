@@ -166,7 +166,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 ## 次の手 (lines.txt 残り)
 
-Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。kikizake lines の細いペンでは line/ROP2/style/rectangle/ellipse/roundrect/arc/pie/chord/arcto/polygon/fillrect/framerect/invertrect の各系列が全件一致する (roundrect/arc 系は win32k の float32 の角度とベジェ + HFD + GIQ の移植)。残る大きい線分系の課題は random 系列、太いペン、PS_INSIDEFRAME。
+Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。kikizake lines の細いペンでは line/ROP2/style/rectangle/ellipse/roundrect/arc/pie/chord/arcto/polygon/fillrect/framerect/invertrect の各系列が全件一致する (roundrect/arc 系は win32k の float32 の角度とベジェ + HFD + GIQ の移植)。random 系列を含む lines.txt 673 ケースは全件一致する (太いペンと PS_INSIDEFRAME も実装済み)。残る大きい線分系の課題は 6.5 画素以上の幾何ペン。
 Arc/Chord/Pie/ArcTo は guest/gdiarc.golden の実機測定と三者一致する。径の角度は win32k の float32 の arctan 表、弧は円の象限ベジェを 28.4 固定小数点へ写して HFD で平坦化し、枠は GIQ、中は 28.4 の走査線。ArcDirection の反転と ArcTo の接続線・最終位置も実機掃引と一致する。
 
 ## RoundRect の測定済みデータ
@@ -407,8 +407,16 @@ Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の
   線形フィルタのタップでは未測定。SetColorKey は範囲のキーも受理する (実機は DD_OK)
 ## GDI lines ベンチマークの残り規則 (2026-02 測定)
 
-- kikizake `cases/lines.txt` (wide/inside-frame を除く 660 ケース) は実機 golden と全画素一致する。
-  残り 13 ケースは太いペンと PS_INSIDEFRAME で、まだ unsupported。
+- kikizake `cases/lines.txt` 673 ケースは、このマシンで同じ executor を動かした実機出力と sake の出力が byte 完全一致する。
+  検証は target/kz/build-full.sh の `kikizake_full-32.exe` と `full-real.txt` / `full-sake.txt`。
+- 太いペン (6.5 画素未満) は 28.4 固定小数点の Hobby pen を使う。開いた折れ線は始点キャップ、
+  右側、終点キャップ、左側の順に輪郭を組み立て、WINDING で塗る。側線は drawVertices と
+  半画素格子の flat vector、丸いキャップ/ジョインは pen の頂点たどり、四角キャップは半幅の延長、
+  マイターは側線の交点と限度の検査。零長さ線では整数画素に置く頂点を 1/16 画素だけ内側へ寄せる。
+- PS_INSIDEFRAME の Rectangle は、幅・高さがペンの太さと違う限り外側から太さだけ入った直角の帯。
+  幅か高さがちょうど太さで中心線が潰れると、残った方向へ平らな端の太い線 (中心線は半幅をそのまま
+  引くので奇数幅では半画素の座標)。両方ともちょうどなら中心の丸いペンの点。中は太さだけ入った矩形。
+  幅 1..6 × 高さ 1..12 × ペン 1..6 の 864 通りは target/kz/insidesweep-cases.txt で実機と一致する。
 - 図形の中のブラシは PatBlt の PATCOPY ではなく DC の ROP2 で混ぜる。R2_NOP では初期化した
   DIB の内容が残る。Rectangle は枠があるとき内側だけ、PS_NULL では左と上の縁まで塗る。
 - 白黒だけの 1 bpp 色表では色を近い方へ寄せない。ちょうど白だけが 1 で、白でない色は 0。

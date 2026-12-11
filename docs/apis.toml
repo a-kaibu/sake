@@ -4161,8 +4161,8 @@ verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, le
 module = "gdi32"
 name = "LineTo"
 args = 3
-contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進め、従う方向の有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2))。DC が NULL なら FALSE。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。CreatePen の破線の消灯は OPAQUE なら背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE の消灯は塗らない。TRANSPARENT なら消灯を描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
-unsupported = ["太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進め、従う方向の有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2))。DC が NULL なら FALSE。太いペンでは Polyline と同じ widened outline を塗る。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。CreatePen の破線の消灯は OPAQUE なら背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE の消灯は塗らない。TRANSPARENT なら消灯を描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
+unsupported = ["破線の太いペン", "測っていないキャップの値", "測っていないジョインの値", "6.5 画素以上の太いペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e, pos, null.dc"]
 
 [[api]]
@@ -4644,16 +4644,16 @@ verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 module = "gdi32"
 name = "Polyline"
 args = 3
-contract = "点の列をペンで結ぶ。各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。"
-unsupported = ["読めない点", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+contract = "点の列をペンで結ぶ。細いペンでは各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。太いペンでは 28.4 固定小数点の Hobby pen でキャップとジョインを組み立て、widened outline を WINDING で塗る。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。"
+unsupported = ["読めない点", "破線の太いペン", "測っていないキャップの値", "測っていないジョインの値", "6.5 画素以上の太いペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
 
 [[api]]
 module = "gdi32"
 name = "PolylineTo"
 args = 3
-contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。点が 1 つも無ければ FALSE。NULL の DC は FALSE。"
-unsupported = ["DC でないハンドル", "読めない点", "太いペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
+contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。太いペンでは Polyline と同じ widened outline を開始位置を含む全体の折れ線に使う。点が 1 つも無ければ FALSE。NULL の DC は FALSE。"
+unsupported = ["DC でないハンドル", "読めない点", "破線の太いペン", "測っていないキャップの値", "測っていないジョインの値", "6.5 画素以上の太いペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null"]
 
 [[api]]
@@ -4747,8 +4747,8 @@ verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis
 module = "gdi32"
 name = "Rectangle"
 args = 5
-contract = "枠をペンで中をブラシで塗る。左右・上下が逆なら正規化し、幅か高さが 0 なら何も描かず TRUE。中は枠の内側の [left+1,right−1)×[top+1,bottom−1) で、枠は角を結ぶ閉じた折れ線。DC が NULL なら FALSE。PS_NULL なら枠を引かず、中は左と上の縁までの [left,right−1)×[top,bottom−1) に広がる。PS_INSIDEFRAME は太さ 1 まで実線と同じ。"
-unsupported = ["破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+contract = "枠をペンで中をブラシで塗る。左右・上下が逆なら正規化し、幅か高さが 0 なら何も描かず TRUE。中は枠の内側の [left+1,right−1)×[top+1,bottom−1) で、枠は角を結ぶ閉じた折れ線。DC が NULL なら FALSE。PS_NULL なら枠を引かず、中は左と上の縁までの [left,right−1)×[top,bottom−1) に広がる。PS_INSIDEFRAME の太さ 1 は実線と同じ。太い PS_INSIDEFRAME では中を太さだけ入った矩形に塗り、枠は外側から太さだけ入った直角の帯にする。幅か高さがちょうどペンの太さなら、潰れた中心線に沿う平らな端の太い線になり、両方ともちょうどなら中心の丸いペンの点になる (実機の掃引で測定)。"
+unsupported = ["破線のペンの枠", "太いペン", "幾何のペン", "破線の太いペン", "測っていないキャップの値", "測っていないジョインの値", "6.5 画素以上の太いペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiline.golden: rect, rect.inv, rect.nullpen"]
 
 [[api]]
