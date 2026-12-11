@@ -786,6 +786,26 @@ void entry(void) {
                 }
                 release_notify_buffer(bbuf, bn);
             }
+            /* 通知の interface を手放しても登録が残るか */
+            {
+                void *rbuf = make_notify_buffer(ds, 17640);
+                void *rn = rbuf != NULL ? notify_of(rbuf) : NULL;
+                if (rn != NULL) {
+                    HANDLE rev = CreateEventA(NULL, 0, 0, NULL);
+                    BYTE rp[8];
+                    for (i2 = 0; i2 < sizeof rp; i2++) { rp[i2] = 0; }
+                    poke32(rp, 0, 4410);
+                    poke32(rp, 4, (DWORD)rev);
+                    line("norel-setup", (DWORD)((SNP)(*(void ***)rn)[3])(rn, 1, rp));
+                    line("norel-play", (DWORD)((PLAY)(*(void ***)rbuf)[12])(rbuf, 0, 0, 0));
+                    line("norel-release", ((RELF)(*(void ***)rn)[2])(rn));
+                    line("norel-wait", WaitForSingleObject(rev, 100) == 0 ? 1 : 0);
+                    line("norel-stop", (DWORD)((STOPF)(*(void ***)rbuf)[18])(rbuf));
+                    CloseHandle(rev);
+                    rn = NULL;
+                }
+                release_notify_buffer(rbuf, rn);
+            }
             line("buf-rel", ((RELF)bv[2])(buf));
         }
     }
