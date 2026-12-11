@@ -6,7 +6,7 @@
 //! - 周波数は 100 から 200000、0 は元に戻す (freq-after=44100)
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
-use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
+use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Play};
 use crate::end::End;
 use crate::win::api::{At, unsupported};
@@ -36,7 +36,7 @@ fn buffer<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a supe
 fn buffer_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut super::Buffer, End> {
     let target = match dobject(win, api, this)? {
         Kind::BufferUnknown { buffer } => *buffer,
-        Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::Buffer(_) => this,
+        Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => this,
     };
     let Kind::Buffer(buffer) = dobject_mut(win, api, target)? else { return Err(unsupported(api, "バッファでない DirectSound のオブジェクト")) };
     Ok(buffer)
@@ -62,6 +62,11 @@ pub(super) fn query_interface_buffer(win: &mut Windows, env: &mut Env<'_>, this:
         }
         if wanted == IID_IUNKNOWN {
             let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER_UNKNOWN, Kind::BufferUnknown { buffer: this })?;
+            dwrite(win, env, API, out, &addr.to_le_bytes())?;
+            return Ok(Reply::Return(DS_OK));
+        }
+        if wanted == IID_IDIRECTSOUNDNOTIFY && matches!(dobject(win, API, this)?, Kind::Buffer(buffer) if buffer.flags & 0x100 != 0) {
+            let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDNOTIFY, Kind::Notify { buffer: this })?;
             dwrite(win, env, API, out, &addr.to_le_bytes())?;
             return Ok(Reply::Return(DS_OK));
         }

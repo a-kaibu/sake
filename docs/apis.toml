@@ -5186,6 +5186,14 @@ unsupported = []
 verified = ["headless.golden: open.missing.error"]
 
 [[api]]
+module = "kernel32"
+name = "SetErrorMode"
+args = 1
+contract = "プロセスのエラーモードを mode にし、前の値を返す。最後のエラーは変えない。初めは 0。"
+unsupported = []
+verified = ["kmisc.golden: errmode.after_zero, errmode.after_one, errmode.after_big, errmode.final_error, errmode.initial_error, errmode.reread"]
+
+[[api]]
 module = "user32"
 name = "SetMenu"
 args = 2
@@ -7430,6 +7438,53 @@ unsupported = [
     "DirectSound のオブジェクトでないポインタ",
 ]
 verified = ["dsound.golden: buf-restore, prim-restore"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundNotify::QueryInterface"
+args = 3
+contract = "IID_IDirectSoundNotify は本体の同じポインタ、IID_IUnknown は別の facade、他は NULL と E_NOINTERFACE。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "読めない引数",
+    "書けない出力先",
+]
+verified = ["dsound.golden: ntfy-qi-self, ntfy-qi-unknown, ntfy-self-same, ntfy-unk-same"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundNotify::AddRef"
+args = 1
+contract = "参照の数を一つ増やし、増やした後の数を返す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: ntfy-qi-self"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundNotify::Release"
+args = 1
+contract = "参照の数を一つ減らし、残りの数を返す。0 ならオブジェクトを外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: ntfy-rel"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundNotify::SetNotificationPositions"
+args = 3
+contract = "count 0 は通知を消す。positions NULL、範囲外か重複する位置、NULL/不正なイベントは E_INVALIDARG。正しければ位置を覚える。非同期の発火はまだ無い。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "読めない引数",
+    "Notify でないオブジェクト",
+    "Notify でない facade の本体",
+    "バッファでない通知対象",
+    "大きすぎる通知の列",
+]
+verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-signal-setup"]
 
 [[api]]
 module = "dsound"

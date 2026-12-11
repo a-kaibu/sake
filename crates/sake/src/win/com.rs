@@ -35,11 +35,13 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`super::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 17] = [
+pub static INTERFACES: [&Interface; 19] = [
     &super::dsound::vtables::IDIRECTSOUND,
     &super::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &super::dsound::vtables::IDIRECTSOUNDBUFFER,
     &super::dsound::vtables::IDIRECTSOUNDBUFFER_UNKNOWN,
+    &super::dsound::vtables::IDIRECTSOUNDNOTIFY,
+    &super::dsound::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN,
     &super::ddraw::vtables::IDIRECTDRAW7,
     &super::ddraw::vtables::IDIRECT3D7,
     &super::ddraw::vtables::IDIRECT3DDEVICE7,

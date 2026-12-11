@@ -41,6 +41,8 @@ pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> 
 pub(super) const IID_IDIRECTSOUND: [u8; 16] = guid(0x279A_FA83, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IID_IDirectSoundBuffer。
 pub(super) const IID_IDIRECTSOUNDBUFFER: [u8; 16] = guid(0x279A_FA85, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+/// IID_IDirectSoundNotify。
+pub(super) const IID_IDIRECTSOUNDNOTIFY: [u8; 16] = guid(0xB021_0783, 0x89CD, 0x11D0, [0xAF, 0x08, 0x00, 0xA0, 0xC9, 0x25, 0xCD, 0x16]);
 /// IID_IUnknown。
 pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
 
@@ -139,7 +141,7 @@ pub(super) fn dobject_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32
 pub(super) fn resolve_device(win: &Windows, api: &'static str, this: u32) -> Result<u32, End> {
     match dobject(win, api, this)? {
         Kind::DeviceUnknown { device } => Ok(*device),
-        Kind::Device(_) | Kind::Buffer(_) | Kind::BufferUnknown { .. } => Ok(this),
+        Kind::Device(_) | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => Ok(this),
     }
 }
 
@@ -153,7 +155,7 @@ pub(super) fn resolve_device(win: &Windows, api: &'static str, this: u32) -> Res
 pub(super) fn resolve_buffer(win: &Windows, api: &'static str, this: u32) -> Result<u32, End> {
     match dobject(win, api, this)? {
         Kind::BufferUnknown { buffer } => Ok(*buffer),
-        Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::Buffer(_) => Ok(this),
+        Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => Ok(this),
     }
 }
 
@@ -343,6 +345,7 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
             }
         }
         Kind::Buffer(_) | Kind::BufferUnknown { .. } => super::buffer::query_interface_buffer(win, env, this, iid, out),
+        Kind::Notify { .. } | Kind::NotifyUnknown { .. } => super::notify::query_interface_notify(win, env, this, iid, out),
     }
 }
 
@@ -494,6 +497,9 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
         freq: 0,
         playing: None,
         pos: 0,
+        notifications: Vec::new(),
+        notify_cursor: 0,
+        notify_was_playing: false,
     };
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(buffer))?;
     dwrite(win, env, API, out, &addr.to_le_bytes())?;

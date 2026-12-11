@@ -49,6 +49,7 @@ typedef HRESULT(WINAPI *TWOARG)(void *self, void *a, void *b);
 typedef HRESULT(WINAPI *GETDWORD)(void *self, DWORD *out);
 typedef HRESULT(WINAPI *SETDWORD)(void *self, DWORD value);
 typedef HRESULT(WINAPI *DUPF)(void *self, void *buf, void **out);
+typedef HRESULT(WINAPI *SNP)(void *self, DWORD count, void *positions);
 IMPORT HANDLE WINAPI CreateEventA(void *attr, int manual, int initial, LPCSTR name);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD millis);
 
@@ -530,6 +531,67 @@ void entry(void) {
                 line("status-looping", st);
                 line("stop2-hr", (DWORD)((STOPF)bv[18])(buf));
                 line("stop-stopped", (DWORD)((STOPF)bv[18])(buf));
+            }
+            {
+                BYTE ndesc[0x14];
+                BYTE nwfx[18];
+                void *nbuf = NULL;
+                HRESULT nhr;
+                for (i2 = 0; i2 < sizeof ndesc; i2++) { ndesc[i2] = 0; }
+                waveformat(nwfx);
+                poke32(ndesc, 0, 0x14);
+                poke32(ndesc, 4, 0x1e0); /* CTRLFREQUENCY|CTRLPAN|CTRLVOLUME|CTRLPOSITIONNOTIFY */
+                poke32(ndesc, 8, 17640);
+                poke32(ndesc, 0x10, (DWORD)nwfx);
+                nhr = ((CSB)vt[3])(ds, ndesc, &nbuf, NULL);
+                line("ntfy-make", (DWORD)nhr);
+                if (nbuf != NULL) {
+                    void **nbv = *(void ***)nbuf;
+                    void *notify = NULL;
+                    HRESULT qhr = ((QIFN)nbv[0])(nbuf, &IID_DSNOTIFY, &notify);
+                    line("ntfy-qi", (DWORD)qhr);
+                    line("ntfy-qi-out", notify != NULL);
+                    if (notify != NULL) {
+                        void **nv = *(void ***)notify;
+                        HANDLE ev1 = CreateEventA(NULL, 1, 0, NULL);
+                        HANDLE ev2 = CreateEventA(NULL, 1, 0, NULL);
+                        BYTE posn[16];
+                        void *nself = qi_row(notify, "ntfy-qi-self", &IID_DSNOTIFY);
+                        void *nunk = qi_row(notify, "ntfy-qi-unknown", &IID_UNKNOWN);
+                        if (nself) { line("ntfy-self-same", nself == notify); ((RELF)(*(void ***)nself)[2])(nself); }
+                        if (nunk) { line("ntfy-unk-same", nunk == notify); ((RELF)(*(void ***)nunk)[2])(nunk); }
+                        line("snp-null0", (DWORD)((SNP)nv[3])(notify, 0, NULL));
+                        line("snp-null1", (DWORD)((SNP)nv[3])(notify, 1, NULL));
+                        for (i2 = 0; i2 < sizeof posn; i2++) { posn[i2] = 0; }
+                        poke32(posn, 0, 100);
+                        poke32(posn, 4, (DWORD)ev1);
+                        line("snp-valid1", (DWORD)((SNP)nv[3])(notify, 1, posn));
+                        poke32(posn, 0, 17640);
+                        line("snp-end", (DWORD)((SNP)nv[3])(notify, 1, posn));
+                        poke32(posn, 0, 17641);
+                        line("snp-outside", (DWORD)((SNP)nv[3])(notify, 1, posn));
+                        poke32(posn, 0, 0xffffffff);
+                        line("snp-stoppos", (DWORD)((SNP)nv[3])(notify, 1, posn));
+                        poke32(posn, 0, 100);
+                        poke32(posn, 4, 0);
+                        line("snp-nullevent", (DWORD)((SNP)nv[3])(notify, 1, posn));
+                        poke32(posn, 4, (DWORD)ev1);
+                        poke32(posn, 8, 100);
+                        poke32(posn, 12, (DWORD)ev2);
+                        line("snp-dup", (DWORD)((SNP)nv[3])(notify, 2, posn));
+                        poke32(posn, 0, 882);
+                        poke32(posn, 4, (DWORD)ev1);
+                        poke32(posn, 8, 0xffffffff);
+                        poke32(posn, 12, (DWORD)ev2);
+                        line("snp-signal-setup", (DWORD)((SNP)nv[3])(notify, 2, posn));
+                        line("ntfy-play", (DWORD)((PLAY)nbv[12])(nbuf, 0, 0, 0));
+                        line("ntfy-stop", (DWORD)((STOPF)nbv[18])(nbuf));
+                        CloseHandle(ev1);
+                        CloseHandle(ev2);
+                        line("ntfy-rel", ((RELF)nv[2])(notify));
+                    }
+                    line("ntfy-buf-rel", ((RELF)nbv[2])(nbuf));
+                }
             }
             line("buf-rel", ((RELF)bv[2])(buf));
         }

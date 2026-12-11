@@ -5,6 +5,7 @@
 //! 集約の内側の不明 (IUnknown) として、方法は本体に委譲する。
 
 use super::api::{add_ref, compact, create_sound_buffer, duplicate_sound_buffer, get_caps as get_device_caps, get_speaker_config, initialize, query_interface, release, set_cooperative_level, set_speaker_config};
+use super::notify::set_notification_positions;
 use super::buffer::{get_caps, get_current_position, get_format, get_frequency, get_pan, get_status, get_volume, initialize as buffer_initialize, lock, play, restore, set_current_position, set_format, set_frequency, set_pan, set_volume, stop, unlock};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
@@ -103,5 +104,29 @@ pub static IDIRECTSOUNDBUFFER_UNKNOWN: Interface = Interface {
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Stop", stop, 1)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Unlock", unlock, 5)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Restore", restore, 1)),
+    ],
+};
+
+/// IDirectSoundNotify。
+pub static IDIRECTSOUNDNOTIFY: Interface = Interface {
+    module: "dsound",
+    name: "IDirectSoundNotify",
+    slots: &[
+        Slot::Api(api!("dsound", "IDirectSoundNotify::QueryInterface", query_interface, 3)),
+        Slot::Api(api!("dsound", "IDirectSoundNotify::AddRef", add_ref, 1)),
+        Slot::Api(api!("dsound", "IDirectSoundNotify::Release", release, 1)),
+        Slot::Api(api!("dsound", "IDirectSoundNotify::SetNotificationPositions", set_notification_positions, 3)),
+    ],
+};
+
+/// IDirectSoundNotify の IUnknown。
+pub static IDIRECTSOUNDNOTIFY_UNKNOWN: Interface = Interface {
+    module: "dsound",
+    name: "IDirectSoundNotifyUnknown",
+    slots: &[
+        Slot::Api(api!("dsound", "IDirectSoundNotify::QueryInterface", query_interface, 3)),
+        Slot::Api(api!("dsound", "IDirectSoundNotify::AddRef", add_ref, 1)),
+        Slot::Api(api!("dsound", "IDirectSoundNotify::Release", release, 1)),
+        Slot::Api(api!("dsound", "IDirectSoundNotify::SetNotificationPositions", set_notification_positions, 3)),
     ],
 };

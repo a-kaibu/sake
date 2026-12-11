@@ -6,6 +6,7 @@
 
 pub mod api;
 pub mod buffer;
+pub mod notify;
 pub mod vtables;
 
 use std::collections::BTreeMap;
@@ -39,6 +40,16 @@ pub(crate) enum Kind {
         /// IDirectSoundBuffer のオブジェクト。
         buffer: u32,
     },
+    /// IDirectSoundNotify。
+    Notify {
+        /// 通知する IDirectSoundBuffer のオブジェクト。
+        buffer: u32,
+    },
+    /// IDirectSoundNotify の IUnknown。
+    NotifyUnknown {
+        /// IDirectSoundNotify のオブジェクト。
+        notify: u32,
+    },
 }
 
 /// IDirectSound の状態。
@@ -59,6 +70,15 @@ pub(crate) struct Play {
     pub(crate) base: u32,
     /// ループするか。
     pub(crate) looping: bool,
+}
+
+/// 一つの通知の位置。
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Notification {
+    /// バッファの位置。0xffffffff は停止の通知。
+    pub(crate) offset: u32,
+    /// 知らせるイベントのハンドル。
+    pub(crate) event: u32,
 }
 
 /// IDirectSoundBuffer の状態。
@@ -90,6 +110,12 @@ pub(crate) struct Buffer {
     pub(crate) playing: Option<Play>,
     /// 止まっている位置 (バイト)。
     pub(crate) pos: u32,
+    /// 通知の位置。
+    pub(crate) notifications: Vec<Notification>,
+    /// 通知のために最後に確かめた位置。
+    pub(crate) notify_cursor: u32,
+    /// 通知のために最後に確かめたとき再生していたか。
+    pub(crate) notify_was_playing: bool,
 }
 
 impl Buffer {
