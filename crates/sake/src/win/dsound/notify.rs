@@ -1,6 +1,6 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
-use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dnew_object, dread, dretain, dwrite};
+use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Notification};
 use crate::end::End;
 use crate::win::api::{At, unsupported};
@@ -66,6 +66,22 @@ pub(super) fn query_interface_notify(win: &mut Windows, env: &mut Env<'_>, this:
     Ok(Reply::Return(E_NOINTERFACE))
 }
 
+/// 通知の走査の起点を今の状態へ戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 位置・速度・再生の状態を今のバッファから写す
+/// - 変える: buffer
+fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
+    buffer.notify_cursor = buffer.position(now);
+    buffer.notify_total = u64::from(buffer.notify_cursor);
+    buffer.notify_scan_time = now;
+    buffer.notify_speed = buffer.bytes_per_second();
+    buffer.notify_was_playing = buffer.is_playing(now);
+    buffer.notify_looping = matches!(buffer.playing, Some(play) if play.looping);
+}
+
 /// SetNotificationPositions — 実機の検査 (dsound.golden の snp-*)。
 ///
 /// # 契約
@@ -76,13 +92,19 @@ pub(super) fn query_interface_notify(win: &mut Windows, env: &mut Env<'_>, this:
 /// - 失敗: 変えうる env, win — 読むか、覚えた後で合図する途中で止まる
 pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _: At, [this, count, positions]: [u32; 3]) -> Result<Reply, End> {
     let target = notify_buffer(win, this)?;
+    let now = env.kernel.now();
+    let playing = {
+        let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
+        buffer.is_playing(now)
+    };
+    if playing {
+        return Ok(Reply::Return(DSERR_INVALIDCALL));
+    }
     if count == 0 {
         let now = env.kernel.now();
         let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
         buffer.notifications.clear();
-        buffer.notify_cursor = buffer.position(now);
-        buffer.notify_was_playing = buffer.is_playing(now);
-        buffer.notify_looping = matches!(buffer.playing, Some(play) if play.looping);
+        reset_tracking(buffer, now);
         return Ok(Reply::Return(DS_OK));
     }
     if positions == 0 {
@@ -108,9 +130,7 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _
     let now = env.kernel.now();
     let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
     buffer.notifications = found;
-    buffer.notify_cursor = buffer.position(now);
-    buffer.notify_was_playing = buffer.is_playing(now);
-    buffer.notify_looping = matches!(buffer.playing, Some(play) if play.looping);
+    reset_tracking(buffer, now);
     scan(win, env, target)?;
     wake_service(win, env, target)?;
     Ok(Reply::Return(DS_OK))
@@ -126,36 +146,73 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 合図の途中で止まる
 pub(crate) fn scan(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
+    scan_mode(win, env, target, false)
+}
+
+/// 明示の Stop による一回分を確かめる。
+///
+/// # 契約
+/// - 前: Stop の入口では再生していた @caller
+/// - 拒む: scan の拒むものなら `End`
+/// - 後: scan と同じで、STOP の通知も合図する
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 合図の途中で止まる
+pub(crate) fn scan_stop(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
+    scan_mode(win, env, target, true)
+}
+
+/// 通知の走査の本体。
+///
+/// # 契約
+/// - 前: `stop_fires` は明示の Stop で再生が終わるときだけ真 @caller
+/// - 拒む: バッファでない、kome の合図に失敗するなら `End`
+/// - 後: 越えた通知を合図する。`stop_fires` なら STOP も合図する
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 合図の途中で止まる
+fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool) -> Result<(), End> {
     let now = env.kernel.now();
     let mut fire = Vec::new();
     {
         let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
-        let current = buffer.position(now);
         let playing = buffer.is_playing(now);
-        let previous = buffer.notify_cursor;
         let looping = matches!(buffer.playing, Some(play) if play.looping);
         let interval_looping = if playing { looping } else { buffer.notify_looping };
         let interval_playing = playing || buffer.notify_was_playing;
+        let starting = playing && !buffer.notify_was_playing;
+        let elapsed = if buffer.notify_was_playing { now.nanos().saturating_sub(buffer.notify_scan_time.nanos()) } else { 0 };
+        let advanced = u128::from(elapsed).saturating_mul(u128::from(buffer.notify_speed)).checked_div(1_000_000_000u128).unwrap_or(0);
+        let mut total = buffer.notify_total.saturating_add(u64::try_from(advanced).unwrap_or(u64::MAX));
+        if interval_playing && !interval_looping {
+            total = total.min(u64::from(buffer.bytes));
+        }
+        let size = u64::from(buffer.bytes);
+        let current = if size == 0 { 0 } else if interval_looping { u32::try_from(total.checked_rem(size).unwrap_or(0)).unwrap_or(0) } else { u32::try_from(total.min(u64::from(u32::MAX))).unwrap_or(u32::MAX) };
+        let previous_total = buffer.notify_total;
+        let previous = buffer.notify_cursor;
+        let forward = total.saturating_sub(previous_total);
         for note in &buffer.notifications {
             if note.offset == STOP {
-                if buffer.notify_was_playing && !playing {
+                if stop_fires && !playing {
                     fire.push(note.event);
                 }
                 continue;
             }
-            let crossed = if interval_playing && interval_looping && buffer.bytes != 0 {
-                let size = buffer.bytes;
-                let elapsed = current.wrapping_add(size).wrapping_sub(previous).checked_rem(size).unwrap_or(0);
-                let at = note.offset.wrapping_add(size).wrapping_sub(previous).checked_rem(size).unwrap_or(0);
-                elapsed != 0 && at <= elapsed
+            let crossed = if interval_looping && buffer.bytes != 0 {
+                let size32 = buffer.bytes;
+                let at = note.offset.wrapping_add(size32).wrapping_sub(previous).checked_rem(size32).unwrap_or(0);
+                let at = if at == 0 { size32 } else { at };
+                forward != 0 && u64::from(at) <= forward
             } else {
-                previous < note.offset && note.offset <= current
+                previous < note.offset && u64::from(note.offset) <= u64::from(current) && u64::from(note.offset) <= total
             };
-            if interval_playing && crossed {
+            if interval_playing && (crossed || (starting && note.offset == current)) {
                 fire.push(note.event);
             }
         }
         buffer.notify_cursor = current;
+        buffer.notify_total = total;
+        buffer.notify_scan_time = now;
+        buffer.notify_speed = buffer.bytes_per_second();
         buffer.notify_was_playing = playing;
         buffer.notify_looping = looping;
     }

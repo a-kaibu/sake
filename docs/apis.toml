@@ -7449,7 +7449,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
 ]
-verified = ["dsound.golden: ntfy-qi-self, ntfy-qi-unknown, ntfy-self-same, ntfy-unk-same"]
+verified = ["dsound.golden: ntfy-qi-self, ntfy-qi-unknown, ntfy-self-same, ntfy-unk-same, ntfy-again-same, ntfy-rel2, ntfy-requery, ntfy-requery-same"]
 
 [[api]]
 module = "dsound"
@@ -7475,7 +7475,7 @@ verified = ["dsound.golden: ntfy-rel"]
 module = "dsound"
 name = "IDirectSoundNotify::SetNotificationPositions"
 args = 3
-contract = "count 0 は通知を消す。positions NULL、範囲外か重複する位置、NULL/不正なイベントは E_INVALIDARG。正しければ位置を覚え、再生が越えるとイベントを合図する。停止や再生終わりでは DSBPN_OFFSETSTOP を合図する。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "count 0 は通知を消す。positions NULL、範囲外か重複する位置、NULL/不正なイベントは E_INVALIDARG。再生中は DSERR_INVALIDCALL。正しければ位置を覚え、再生が越えるか再生位置へ進むとイベントを合図する。明示の Stop で再生が止まるときだけ DSBPN_OFFSETSTOP を合図する。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "読めない引数",
@@ -7484,7 +7484,7 @@ unsupported = [
     "バッファでない通知対象",
     "大きすぎる通知の列",
 ]
-verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop"]
+verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-dupevent, snp-playing-set, snp-playing-clear, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop, nat-wait-stop, pos0-wait, startpos-wait, loop-wait1, loop-wait2, jump-wait"]
 
 [[api]]
 module = "dsound"
@@ -7676,7 +7676,7 @@ verified = ["dsound.golden: play-hr, status-playing, play-loop, status-looping"]
 module = "dsound"
 name = "IDirectSoundBuffer::Stop"
 args = 1
-contract = "再生を止めて位置を保ち DS_OK。止まっていても DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "再生を止めて位置を保ち DS_OK。再生していたときは DSBPN_OFFSETSTOP を合図する。止まっていても DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
@@ -7687,7 +7687,7 @@ verified = ["dsound.golden: stop-hr, status-stopped, pos-after-stop-zero, stop2-
 module = "dsound"
 name = "IDirectSoundBuffer::SetCurrentPosition"
 args = 2
-contract = "範囲の内なら再生位置を据えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "範囲の内なら再生位置を据えて DS_OK、外は E_INVALIDARG。再生中に前へ飛ばしたときは飛び越えた通知位置も合図する。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",

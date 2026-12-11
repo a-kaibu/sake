@@ -1,7 +1,7 @@
 //! dsound の関数の表 (`DirectSoundCreate`・`DirectSoundEnumerateA`)、オブジェクトを引くことと
 //! 参照の数、IDirectSound の方法。バッファの方法は [`super::buffer`]、仮想関数の表は [`super::vtables`]。
 
-use kome::{Resource, ThreadId};
+use kome::{Instant, Resource, ThreadId};
 
 use super::{Buffer, Device, Kind, Object};
 use crate::end::End;
@@ -21,6 +21,7 @@ pub(super) const DS_OK: u32 = 0;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(super) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
+pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 
@@ -190,6 +191,15 @@ pub(super) fn ddrop(win: &mut Windows, env: &mut Env<'_>, api: &'static str, thi
             && let Some((_, wake)) = buffer.notify_service
         {
             env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+        }
+        if let Kind::Notify { buffer } = &object.kind {
+            let owner = *buffer;
+            if let Some(owner_object) = win.dsound.objects.get_mut(&owner)
+                && let Kind::Buffer(owner_buffer) = &mut owner_object.kind
+                && owner_buffer.notify_object == Some(this)
+            {
+                owner_buffer.notify_object = None;
+            }
         }
         win.dsound.objects.remove(&this);
         win.com_free(env, this)?;
@@ -505,8 +515,12 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
         pos: 0,
         notifications: Vec::new(),
         notify_cursor: 0,
+        notify_total: 0,
+        notify_scan_time: Instant::from_nanos(0),
+        notify_speed: 0,
         notify_was_playing: false,
         notify_looping: false,
+        notify_object: None,
         notify_service: None,
     };
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(buffer))?;

@@ -94,6 +94,37 @@ static void waveformat(BYTE *wfx) {
     poke16(wfx, 14, 16);     /* bits */
 }
 
+/* 通知を使える二次バッファを作る。失敗なら NULL。 */
+static void *make_notify_buffer(void *ds, DWORD bytes) {
+    BYTE desc[0x18];
+    BYTE wfx[18];
+    void *buf = NULL;
+    DWORD i;
+    void **vt = *(void ***)ds;
+    for (i = 0; i < sizeof desc; i++) { desc[i] = 0; }
+    waveformat(wfx);
+    poke32(desc, 0, 0x14);
+    poke32(desc, 4, 0x1e0);
+    poke32(desc, 8, bytes);
+    poke32(desc, 0x10, (DWORD)wfx);
+    if (((CSB)vt[3])(ds, desc, &buf, NULL) != 0) { return NULL; }
+    return buf;
+}
+
+/* バッファの IDirectSoundNotify を引く。失敗なら NULL。 */
+static void *notify_of(void *buf) {
+    void **vt = *(void ***)buf;
+    void *notify = NULL;
+    if (((QIFN)vt[0])(buf, &IID_DSNOTIFY, &notify) != 0) { return NULL; }
+    return notify;
+}
+
+/* バッファと通知を手放す。 */
+static void release_notify_buffer(void *buf, void *notify) {
+    if (notify != NULL) { ((RELF)(*(void ***)notify)[2])(notify); }
+    if (buf != NULL) { ((RELF)(*(void ***)buf)[2])(buf); }
+}
+
 /* DSBUFFERDESC (0x14) を組み立てて CreateSoundBuffer の行を書く。 */
 static void csb_row(void *ds, const char *name, DWORD flags, DWORD bytes, int with_wfx) {
     BYTE desc[0x18];
@@ -594,6 +625,141 @@ void entry(void) {
                     }
                     line("ntfy-buf-rel", ((RELF)nbv[2])(nbuf));
                 }
+            }
+            /* Notify の境界 — 重複イベント・二度目の QI・再生中の張り替え */
+            {
+                void *qb = make_notify_buffer(ds, 17640);
+                if (qb != NULL) {
+                    void *q1 = notify_of(qb);
+                    void *q2 = notify_of(qb);
+                    line("ntfy-again-same", q1 != NULL && q1 == q2 ? 1 : 0);
+                    if (q1 != NULL) { ((RELF)(*(void ***)q1)[2])(q1); }
+                    if (q2 != NULL) { line("ntfy-rel2", ((RELF)(*(void ***)q2)[2])(q2)); }
+                    {
+                        void *q3 = notify_of(qb);
+                        line("ntfy-requery", q3 != NULL ? 1 : 0);
+                        line("ntfy-requery-same", q3 != NULL && q3 == q1 ? 1 : 0);
+                        if (q3 != NULL) { ((RELF)(*(void ***)q3)[2])(q3); }
+                    }
+                    ((RELF)(*(void ***)qb)[2])(qb);
+                }
+            }
+            {
+                void *dbuf = make_notify_buffer(ds, 17640);
+                void *dn = dbuf != NULL ? notify_of(dbuf) : NULL;
+                if (dn != NULL) {
+                    HANDLE dev = CreateEventA(NULL, 1, 0, NULL);
+                    BYTE dp[16];
+                    for (i2 = 0; i2 < sizeof dp; i2++) { dp[i2] = 0; }
+                    poke32(dp, 0, 100);
+                    poke32(dp, 4, (DWORD)dev);
+                    poke32(dp, 8, 200);
+                    poke32(dp, 12, (DWORD)dev);
+                    line("snp-dupevent", (DWORD)((SNP)(*(void ***)dn)[3])(dn, 2, dp));
+                    line("snp-playing", (DWORD)((PLAY)(*(void ***)dbuf)[12])(dbuf, 0, 0, 0));
+                    line("snp-playing-set", (DWORD)((SNP)(*(void ***)dn)[3])(dn, 2, dp));
+                    line("snp-playing-clear", (DWORD)((SNP)(*(void ***)dn)[3])(dn, 0, NULL));
+                    line("snp-playing-stop", (DWORD)((STOPF)(*(void ***)dbuf)[18])(dbuf));
+                    CloseHandle(dev);
+                }
+                release_notify_buffer(dbuf, dn);
+            }
+            /* 自然な終わりの STOP 通知 */
+            {
+                void *ebuf = make_notify_buffer(ds, 1764);
+                void *en = ebuf != NULL ? notify_of(ebuf) : NULL;
+                if (en != NULL) {
+                    HANDLE eev = CreateEventA(NULL, 1, 0, NULL);
+                    BYTE ep[8];
+                    for (i2 = 0; i2 < sizeof ep; i2++) { ep[i2] = 0; }
+                    poke32(ep, 0, 0xffffffff);
+                    poke32(ep, 4, (DWORD)eev);
+                    line("nat-setup", (DWORD)((SNP)(*(void ***)en)[3])(en, 1, ep));
+                    line("nat-play", (DWORD)((PLAY)(*(void ***)ebuf)[12])(ebuf, 0, 0, 0));
+                    line("nat-wait-stop", WaitForSingleObject(eev, 500) == 0 ? 1 : 0);
+                    {
+                        DWORD nst = 0;
+                        line("nat-status-hr", (DWORD)((GETSTATUS)(*(void ***)ebuf)[9])(ebuf, &nst));
+                        line("nat-status", nst);
+                    }
+                    line("nat-stop-after", (DWORD)((STOPF)(*(void ***)ebuf)[18])(ebuf));
+                    line("nat-wait-after", WaitForSingleObject(eev, 100) == 0 ? 1 : 0);
+                    CloseHandle(eev);
+                }
+                release_notify_buffer(ebuf, en);
+            }
+            /* 位置 0 とループの通知 */
+            {
+                void *zbuf = make_notify_buffer(ds, 17640);
+                void *zn = zbuf != NULL ? notify_of(zbuf) : NULL;
+                if (zn != NULL) {
+                    HANDLE zev = CreateEventA(NULL, 1, 0, NULL);
+                    BYTE zp[8];
+                    for (i2 = 0; i2 < sizeof zp; i2++) { zp[i2] = 0; }
+                    poke32(zp, 0, 0);
+                    poke32(zp, 4, (DWORD)zev);
+                    line("pos0-setup", (DWORD)((SNP)(*(void ***)zn)[3])(zn, 1, zp));
+                    line("pos0-play", (DWORD)((PLAY)(*(void ***)zbuf)[12])(zbuf, 0, 0, 0));
+                    line("pos0-wait", WaitForSingleObject(zev, 150) == 0 ? 1 : 0);
+                    line("pos0-stop", (DWORD)((STOPF)(*(void ***)zbuf)[18])(zbuf));
+                    CloseHandle(zev);
+                }
+                release_notify_buffer(zbuf, zn);
+            }
+            {
+                void *xbuf = make_notify_buffer(ds, 17640);
+                void *xn = xbuf != NULL ? notify_of(xbuf) : NULL;
+                if (xn != NULL) {
+                    HANDLE xev = CreateEventA(NULL, 1, 0, NULL);
+                    BYTE xp[8];
+                    for (i2 = 0; i2 < sizeof xp; i2++) { xp[i2] = 0; }
+                    poke32(xp, 0, 1000);
+                    poke32(xp, 4, (DWORD)xev);
+                    line("startpos-setpos", (DWORD)((SETPOS)(*(void ***)xbuf)[13])(xbuf, 1000));
+                    line("startpos-setup", (DWORD)((SNP)(*(void ***)xn)[3])(xn, 1, xp));
+                    line("startpos-play", (DWORD)((PLAY)(*(void ***)xbuf)[12])(xbuf, 0, 0, 0));
+                    line("startpos-wait", WaitForSingleObject(xev, 150) == 0 ? 1 : 0);
+                    line("startpos-stop", (DWORD)((STOPF)(*(void ***)xbuf)[18])(xbuf));
+                    CloseHandle(xev);
+                }
+                release_notify_buffer(xbuf, xn);
+            }
+            {
+                void *lbuf = make_notify_buffer(ds, 17640);
+                void *ln = lbuf != NULL ? notify_of(lbuf) : NULL;
+                if (ln != NULL) {
+                    HANDLE lev = CreateEventA(NULL, 0, 0, NULL);
+                    BYTE lp[8];
+                    for (i2 = 0; i2 < sizeof lp; i2++) { lp[i2] = 0; }
+                    poke32(lp, 0, 882);
+                    poke32(lp, 4, (DWORD)lev);
+                    line("loop-setup", (DWORD)((SNP)(*(void ***)ln)[3])(ln, 1, lp));
+                    line("loop-play", (DWORD)((PLAY)(*(void ***)lbuf)[12])(lbuf, 0, 0, 1));
+                    line("loop-wait1", WaitForSingleObject(lev, 500) == 0 ? 1 : 0);
+                    line("loop-wait2", WaitForSingleObject(lev, 500) == 0 ? 1 : 0);
+                    line("loop-stop", (DWORD)((STOPF)(*(void ***)lbuf)[18])(lbuf));
+                    CloseHandle(lev);
+                }
+                release_notify_buffer(lbuf, ln);
+            }
+            /* 再生中に位置を越えて飛ばしたとき */
+            {
+                void *jbuf = make_notify_buffer(ds, 17640);
+                void *jn = jbuf != NULL ? notify_of(jbuf) : NULL;
+                if (jn != NULL) {
+                    HANDLE jev = CreateEventA(NULL, 1, 0, NULL);
+                    BYTE jp[8];
+                    for (i2 = 0; i2 < sizeof jp; i2++) { jp[i2] = 0; }
+                    poke32(jp, 0, 5000);
+                    poke32(jp, 4, (DWORD)jev);
+                    line("jump-setup", (DWORD)((SNP)(*(void ***)jn)[3])(jn, 1, jp));
+                    line("jump-play", (DWORD)((PLAY)(*(void ***)jbuf)[12])(jbuf, 0, 0, 0));
+                    line("jump-setpos", (DWORD)((SETPOS)(*(void ***)jbuf)[13])(jbuf, 6000));
+                    line("jump-wait", WaitForSingleObject(jev, 150) == 0 ? 1 : 0);
+                    line("jump-stop", (DWORD)((STOPF)(*(void ***)jbuf)[18])(jbuf));
+                    CloseHandle(jev);
+                }
+                release_notify_buffer(jbuf, jn);
             }
             line("buf-rel", ((RELF)bv[2])(buf));
         }

@@ -66,7 +66,19 @@ pub(super) fn query_interface_buffer(win: &mut Windows, env: &mut Env<'_>, this:
             return Ok(Reply::Return(DS_OK));
         }
         if wanted == IID_IDIRECTSOUNDNOTIFY && matches!(dobject(win, API, this)?, Kind::Buffer(buffer) if buffer.flags & 0x100 != 0) {
-            let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDNOTIFY, Kind::Notify { buffer: this })?;
+            let cached = match dobject(win, API, this)? {
+                Kind::Buffer(buffer) => buffer.notify_object,
+                Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => None,
+            };
+            let addr = if let Some(cached) = cached {
+                dretain(win, API, cached)?;
+                cached
+            } else {
+                let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDNOTIFY, Kind::Notify { buffer: this })?;
+                let Kind::Buffer(buffer) = dobject_mut(win, API, this)? else { return Err(unsupported(API, "バッファでない DirectSound のオブジェクト")) };
+                buffer.notify_object = Some(addr);
+                addr
+            };
             dwrite(win, env, API, out, &addr.to_le_bytes())?;
             return Ok(Reply::Return(DS_OK));
         }
@@ -284,6 +296,7 @@ pub(super) fn set_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
         }
         buffer.pos = current;
         buffer.freq = freq;
+        buffer.notify_speed = buffer.bytes_per_second();
     }
     super::notify::poke_service(win, env, target)?;
     Ok(Reply::Return(DS_OK))
@@ -341,9 +354,9 @@ pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, _p1, _b
 /// - 後: 越えた通知を合図し、通知のスレッドがあれば起こす
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 合図の途中で止まる
-fn scan_and_poke(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<(), End> {
+fn scan_and_poke(win: &mut Windows, env: &mut Env<'_>, this: u32, stop_fires: bool) -> Result<(), End> {
     let target = super::api::resolve_buffer(win, API, this)?;
-    super::notify::scan(win, env, target)?;
+    if stop_fires { super::notify::scan_stop(win, env, target)?; } else { super::notify::scan(win, env, target)?; }
     super::notify::poke_service(win, env, target)
 }
 
@@ -368,7 +381,7 @@ pub(super) fn play(win: &mut Windows, env: &mut Env<'_>, _: At, [this, reserved,
         let base = buffer.pos;
         buffer.playing = Some(Play { anchor: now, base, looping: flags & 1 != 0 });
     }
-    scan_and_poke(win, env, this)?;
+    scan_and_poke(win, env, this, false)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -382,14 +395,16 @@ pub(super) fn play(win: &mut Windows, env: &mut Env<'_>, _: At, [this, reserved,
 /// - 失敗: 変えうる env — 再生を止めた後で通知のスレッドの合図に失敗することがある
 pub(super) fn stop(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
     let now = env.kernel.now();
+    let was_playing;
     {
         let buffer = buffer_mut(win, API, this)?;
+        was_playing = buffer.is_playing(now);
         if buffer.playing.is_some() {
             buffer.pos = buffer.position(now);
             buffer.playing = None;
         }
     }
-    scan_and_poke(win, env, this)?;
+    scan_and_poke(win, env, this, was_playing)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -410,6 +425,10 @@ pub(super) fn set_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
             return Ok(Reply::Return(E_INVALIDARG));
         }
     }
+    let before = {
+        let buffer = buffer_mut(win, API, this)?;
+        buffer.position(now)
+    };
     super::notify::scan(win, env, target)?;
     {
         let buffer = buffer_mut(win, API, this)?;
@@ -418,10 +437,9 @@ pub(super) fn set_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
             play.anchor = now;
         }
         buffer.pos = pos;
-        buffer.notify_cursor = pos;
-        buffer.notify_was_playing = buffer.is_playing(now);
-        buffer.notify_looping = matches!(buffer.playing, Some(play) if play.looping);
+        if pos >= before { buffer.notify_total = buffer.notify_total.saturating_add(u64::from(pos.saturating_sub(before))); } else { buffer.notify_total = buffer.notify_total.saturating_sub(u64::from(before.saturating_sub(pos))); }
     }
+    super::notify::scan(win, env, target)?;
     super::notify::poke_service(win, env, target)?;
     Ok(Reply::Return(DS_OK))
 }

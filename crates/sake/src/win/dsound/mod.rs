@@ -114,10 +114,18 @@ pub(crate) struct Buffer {
     pub(crate) notifications: Vec<Notification>,
     /// 通知のために最後に確かめた位置。
     pub(crate) notify_cursor: u32,
+    /// 通知のために追う、折り返しを数える位置 (バイト)。
+    pub(crate) notify_total: u64,
+    /// 通知のために最後に確かめた時刻。
+    pub(crate) notify_scan_time: Instant,
+    /// 通知のために最後に確かめた速度 (一秒のバイト数)。
+    pub(crate) notify_speed: u64,
     /// 通知のために最後に確かめたとき再生していたか。
     pub(crate) notify_was_playing: bool,
     /// 通知のために最後に確かめたときループしていたか。
     pub(crate) notify_looping: bool,
+    /// バッファから引いた IDirectSoundNotify (同じポインタを返すため)。
+    pub(crate) notify_object: Option<u32>,
     /// 通知のスレッドと起こす印。
     pub(crate) notify_service: Option<(ThreadId, ObjectId)>,
 }

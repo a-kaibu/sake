@@ -150,9 +150,9 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 ## DirectSound の通知 (dsound.golden)
 
 - IDirectSoundNotify は DSBCAPS_CTRLPOSITIONNOTIFY 付きバッファだけから QueryInterface できる。Notify の自身は同じポインタ、IUnknown は別 facade。
-- SetNotificationPositions は count 0/NULL を許し、非 0 count の NULL、末尾ちょうどか範囲外の位置、NULL/不正イベント、重複位置を E_INVALIDARG。DSBPN_OFFSETSTOP は有効。
-- 通知は DirectSound のサービススレッドが再生位置を時計で追い、位置を越えるとイベントを signal する。明示の Stop では DSBPN_OFFSETSTOP を signal する (実機測定済み)。非ループ再生の自然な終わりも同じ経路で signal する実装だが、その境界は未測定。サービスの入口は winmm と同じ音サービスの gate を使い、thread 番号で winmm/dsound を振り分ける。
-- イベントを閉じた後の所有権・保持規則と、通知位置の張り替え中の境界条件は未測定。
+- SetNotificationPositions は count 0/NULL を許し、非 0 count の NULL、末尾ちょうどか範囲外の位置、NULL/不正イベント、重複位置を E_INVALIDARG。DSBPN_OFFSETSTOP は有効。同じイベントを複数の位置に使える。再生中の設定・解除は DSERR_INVALIDCALL。
+- 通知は DirectSound のサービススレッドが再生位置を時計で追い、位置を越えるとイベントを signal する。ループでは折り返しを数えて毎周 signal する。再生開始位置と同じ位置 (0 を含む) も再生開始で signal され、再生中に前へ位置を飛ばすと飛び越えた位置も signal される。明示の Stop で再生が止まるときだけ DSBPN_OFFSETSTOP を signal する。非ループ再生の自然な終わりでは signal されず、終わった後の Stop でも signal されない。サービスの入口は winmm と同じ音サービスの gate を使い、thread 番号で winmm/dsound を振り分ける。
+- イベントを閉じた後の所有権・保持規則、後ろへの位置の変更、通知オブジェクトを全部手放した後の厳密な存続は未測定。二度目の QueryInterface は同じポインタで、参照を 0 まで手放して引き直しても実機では同じポインタだった。
 
 ## 次の手 (lines.txt 残り)
 
