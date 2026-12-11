@@ -2025,11 +2025,270 @@ pub(super) fn pie(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -
     draw_arc_shape(win, env, "Pie", args, 2)
 }
 
+/// 楕円のベジェの制御点が辺から入る距離 `value × (7 − 4√2) / divisor` の床。
+///
+/// # 契約
+/// - 前: `value >= 0`, `divisor > 0`
+/// - 拒む: 失敗しない
+/// - 後: 無理数の正確な床。`value` が 0 なら 0
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn ellipse_inset_floor(value: i64, divisor: i64) -> i64 {
+    if value <= 0 || divisor <= 0 {
+        return 0;
+    }
+    let v = i128::from(value);
+    let square = v.saturating_mul(v).saturating_mul(32).isqrt();
+    let n = v.saturating_mul(7).saturating_sub(square);
+    i64::try_from(n.saturating_sub(1).div_euclid(i128::from(divisor))).unwrap_or(i64::MAX)
+}
+
+/// 符号つきの幅の制御点の距離。`up` なら正の側で天井にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 幅を 6 で割る距離の符号つきの丸め
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn ellipse_signed_inset(value: i64, up: bool) -> i64 {
+    let floor = if value >= 0 { ellipse_inset_floor(value, 6) } else { ellipse_inset_floor(value.saturating_neg(), 6).saturating_add(1).saturating_neg() };
+    floor.saturating_add(i64::from(up && value != 0))
+}
+
+/// i64 の下位 32 ビットを i32 のビット列として読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 32 ビットに折り返した値
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn wrap_i32(value: i64) -> i32 {
+    let masked = value & 0xffff_ffff;
+    let bits = u32::try_from(masked).unwrap_or(0);
+    bits.cast_signed()
+}
+
+/// Ellipse の 1 軸の 28.4 の両端。GDI と同じく 32 ビットで折り返す。
+/// 右と下は排他なので、正の幅では終端を 1 画素内へ入れる。
+///
+/// # 契約
+/// - 前: `lo <= hi`
+/// - 拒む: 失敗しない
+/// - 後: 28.4 の両端。幅が 0 か 32 ビットの半周なら `None`
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn ellipse_axis_fixed(lo: i64, hi: i64) -> Option<(i32, i32)> {
+    let a = wrap_i32(lo).wrapping_mul(16);
+    let b = wrap_i32(hi).wrapping_mul(16);
+    let width = b.wrapping_sub(a);
+    if width == 0 || width == i32::MIN {
+        return None;
+    }
+    if width > 0 {
+        return Some((a, b.wrapping_sub(16)));
+    }
+    Some((a.wrapping_sub(16), b))
+}
+
+/// Ellipse の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから反時計回り。
+///
+/// # 契約
+/// - 前: `l <= r`, `t <= b` の装置の画素の座標
+/// - 拒む: 失敗しない
+/// - 後: 13 の点。幅か高さが 0 か 32 ビットの半周なら `None`
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn ellipse_points_fixed(l: i64, t: i64, r: i64, b: i64) -> Option<[(i64, i64); 13]> {
+    let (fl, fr) = ellipse_axis_fixed(l, r)?;
+    let (ft, fb) = ellipse_axis_fixed(t, b)?;
+    let vx = fr.wrapping_sub(fl);
+    let vy = fb.wrapping_sub(ft);
+    let cx = fl.wrapping_add(vx.checked_div(2).unwrap_or(0));
+    let cy = ft.wrapping_add(vy.checked_div(2).unwrap_or(0));
+    let dx = i32::try_from(ellipse_signed_inset(i64::from(vx), false)).unwrap_or(i32::MAX);
+    let dy = i32::try_from(ellipse_signed_inset(i64::from(vy), true)).unwrap_or(i32::MAX);
+    let xp = fr.wrapping_sub(dx);
+    let xm = fl.wrapping_add(dx);
+    let ym = ft.wrapping_add(dy);
+    let yp = fb.wrapping_sub(dy);
+    let points = [(fr, cy), (fr, ym), (xp, ft), (cx, ft), (xm, ft), (fl, ym), (fl, cy), (fl, yp), (xm, fb), (cx, fb), (xp, fb), (fr, yp), (fr, cy)];
+    Some(points.map(|(x, y)| (i64::from(x), i64::from(y))))
+}
+
+/// 楕円の 4 つのベジェを平坦化し、最初の点を含む閉じた折れ線にする。
+///
+/// # 契約
+/// - 前: `points` は `ellipse_points_fixed` の 13 点
+/// - 拒む: `bezier_flatten_hfd` の拒むものは `End`
+/// - 後: 最初の点と各ベジェの終点までの点をつないだ列
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn flatten_ellipse_fixed(api: &'static str, points: [(i64, i64); 13]) -> Result<Vec<(i64, i64)>, End> {
+    let mut out = vec![points[0]];
+    for curve in 0usize..4 {
+        let at = curve.checked_mul(3).ok_or(state("楕円のベジェ"))?;
+        let point = |index: usize| points.get(index).copied().ok_or(state("楕円のベジェ"));
+        let q = [point(at)?, point(at.saturating_add(1))?, point(at.saturating_add(2))?, point(at.saturating_add(3))?];
+        out.extend(bezier_flatten_hfd(api, q)?);
+    }
+    Ok(out)
+}
+
+/// 正の除数での天井への除算。
+///
+/// # 契約
+/// - 前: `divisor > 0`
+/// - 後: `value / divisor` を天井へ丸めた値
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn ceil_div128(value: i128, divisor: i128) -> i128 {
+    let q = value.checked_div(divisor).unwrap_or(0);
+    let r = value.checked_rem(divisor).unwrap_or(0);
+    if r != 0 && value > 0 { q.saturating_add(1) } else { q }
+}
+
+/// 28.4 の多角形の水平でない辺。
+///
+/// # 契約
+/// - 前: 頂点は 28.4 固定小数点
+/// - 拒む: なし
+/// - 後: 各閉じた loop の辺を順に並べ、水平の辺を除いた列
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn fixed_edges(polys: &[Vec<(i64, i64)>]) -> Vec<((i128, i128), (i128, i128))> {
+    let mut edges = Vec::new();
+    for p in polys.iter().filter(|p| p.len() >= 2) {
+        let mut push = |a: (i64, i64), b: (i64, i64)| {
+            if a.1 != b.1 {
+                edges.push(((i128::from(a.0), i128::from(a.1)), (i128::from(b.0), i128::from(b.1))));
+            }
+        };
+        for pair in p.windows(2) {
+            let (Some(&a), Some(&b)) = (pair.first(), pair.get(1)) else { continue };
+            push(a, b);
+        }
+        let (Some(&first), Some(&last)) = (p.first(), p.last()) else { continue };
+        push(last, first);
+    }
+    edges
+}
+
+/// 28.4 の頂点の多角形を、画素の上端の走査線で塗る行ごとの区間にする。
+///
+/// # 契約
+/// - 前: 頂点は 28.4 固定小数点。`rows_to_draw` は装置の行の範囲
+/// - 拒む: なし
+/// - 後: 行ごとの `[左, 右)` の区間。ALTERNATE は偶奇、WINDING は向きの数
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn fixed_polygon_rows(polys: &[Vec<(i64, i64)>], winding: bool, rows_to_draw: std::ops::Range<i64>) -> Vec<(i64, Vec<(i64, i64)>)> {
+    let edges = fixed_edges(polys);
+    let Some(lo) = edges.iter().map(|e| e.0.1.min(e.1.1)).min() else { return Vec::new() };
+    let hi = edges.iter().map(|e| e.0.1.max(e.1.1)).max().unwrap_or(lo);
+    let first = lo.div_euclid(16).max(i128::from(rows_to_draw.start));
+    let end = hi.div_euclid(16).saturating_add(2).min(i128::from(rows_to_draw.end));
+    let mut rows = Vec::new();
+    for y128 in first..end {
+        let yc = y128.saturating_mul(16);
+        let mut xs: Vec<(i128, i128)> = Vec::new();
+        for &((x0, y0), (x1, y1)) in &edges {
+            if (y0 <= yc && yc < y1) || (y1 <= yc && yc < y0) {
+                let den0 = y1.saturating_sub(y0);
+                let num = x0.saturating_mul(den0).saturating_add(x1.saturating_sub(x0).saturating_mul(yc.saturating_sub(y0)));
+                let (num, den) = if den0 < 0 { (num.saturating_neg(), den0.saturating_neg()) } else { (num, den0) };
+                xs.push((ceil_div128(num, den.saturating_mul(16)), if y1 > y0 { 1 } else { -1 }));
+            }
+        }
+        xs.sort();
+        let mut spans: Vec<(i64, i64)> = Vec::new();
+        {
+            let spans_ref = &mut spans;
+            let mut push = |a: i128, b: i128| {
+                if b > a {
+                    let (a, b) = (i64::try_from(a).unwrap_or(i64::MIN), i64::try_from(b).unwrap_or(i64::MAX));
+                    match spans_ref.last_mut() {
+                        Some(last) if last.1 >= a => last.1 = last.1.max(b),
+                        _ => spans_ref.push((a, b)),
+                    }
+                }
+            };
+            if winding {
+                let mut depth = 0i128;
+                let mut from = 0i128;
+                for &(x, direction) in &xs {
+                    if depth == 0 {
+                        from = x;
+                    }
+                    depth = depth.saturating_add(direction);
+                    if depth == 0 {
+                        push(from, x);
+                    }
+                }
+            } else {
+                let (pairs, _) = xs.as_chunks::<2>();
+                for &[a, b] in pairs {
+                    push(a.0, b.0);
+                }
+            }
+        }
+        if !spans.is_empty() {
+            rows.push((i64::try_from(y128).unwrap_or(i64::MAX), spans));
+        }
+    }
+    rows
+}
+
+/// 28.4 の走査で得た行の区間をブラシで塗る。
+///
+/// # 契約
+/// - 前: `target` は用意済み
+/// - 拒む: 中空でないブラシを作れない、帯を読み書きできなければ `End`
+/// - 後: 行ごとの区間を塗る。中空なら何もしない
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn fill_fixed_rows(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], brush: Brush) -> Result<(), End> {
+    if matches!(brush, Brush::Hollow) {
+        return Ok(());
+    }
+    let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+    for (y, spans) in rows {
+        for (left, right) in spans {
+            let area = Area { left: *left, top: *y, right: *right, bottom: y.checked_add(1).ok_or(state("図形の行"))? };
+            for part in target.clip.intersect(area).areas() {
+                let part = *part;
+                paint(win, env, &target.pixels, part, |px, py, _| Ok(pat.at(px, py)))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// 28.4 の折れ線を化粧ペンでなぞる。
+///
+/// # 契約
+/// - 前: `points` は 28.4 固定小数点の連なった頂点
+/// - 拒む: 座標の計算か帯の読み書きが失敗すれば `End`
+/// - 後: 隣り合う点を grid intersect quantization の線で書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn paint_fixed_polyline(win: &mut Windows, env: &mut Env<'_>, target: &Target, points: &[(i64, i64)], color: u32) -> Result<(), End> {
+    for pair in points.windows(2) {
+        let (Some(&a), Some(&b)) = (pair.first(), pair.get(1)) else { continue };
+        for (x, y) in giq_line_spots(a, b)? {
+            paint_pixel(win, env, target, x, y, color)?;
+        }
+    }
+    Ok(())
+}
+
 /// GDI の Ellipse: 楕円の中をブラシで塗り、枠をペンで引く。
 ///
-/// 実機で測った規則 (guest/gdicurve.golden):
-/// - 中心と半径は整数: 中心は (left+right)/2 の切り捨て側 (left+(right−left)÷2)、半径は (right−left)÷2。
-/// - 枠は中点の楕円の技法の画素。中は行ごとに枠の両端の間。右と下は半径に入るだけ。
+/// 実機で測った規則 (guest/gdicurve.golden と kikizake の GDI.SHAPE.ELLIPSEPEN):
+/// - ペンがあるとき、楕円はパスの Ellipse と同じ 4 つの 3 次ベジェ (28.4) で、
+///   HFD に平坦化した折れ線を grid intersect quantization の化粧線でなぞる。
+/// - ブラシもあるとき、先に平坦化した形を 28.4 の走査で塗り、その輪郭をペンでなぞる。
+/// - PS_NULL では中だけを塗る。その中は CreateEllipticRgn と同じ行の区間。
 /// - DC が NULL なら FALSE。幅か高さが 0 でも TRUE。
 ///
 /// # 契約
@@ -2045,29 +2304,42 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
         return Ok(Reply::Return(FALSE));
     }
     let target = target(win, API, dc)?;
-    let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
-    let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
+    let (l0, t0) = target.dc.device(left.cast_signed(), top.cast_signed());
+    let (r0, b0) = target.dc.device(right.cast_signed(), bottom.cast_signed());
+    let (l, r) = (l0.min(r0), l0.max(r0));
+    let (t, b) = (t0.min(b0), t0.max(b0));
     let width = r.checked_sub(l).ok_or(state("楕円の大きさ"))?;
     let height = b.checked_sub(t).ok_or(state("楕円の大きさ"))?;
     if width <= 0 || height <= 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let rx = width.checked_div(2).ok_or(state("楕円の半径"))?;
-    let ry = height.checked_div(2).ok_or(state("楕円の半径"))?;
-    let cx = l.checked_add(rx).ok_or(state("楕円の中心"))?;
-    let cy = t.checked_add(ry).ok_or(state("楕円の中心"))?;
     let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
-    let pixels = ellipse_outline(cx, cy, rx, ry);
-    // 行ごとに集める。
-    let mut rows: std::collections::BTreeMap<i64, Vec<i64>> = std::collections::BTreeMap::new();
-    for (x, y) in pixels {
-        rows.entry(y).or_default().push(x);
+    if frame.is_none() {
+        if matches!(brush, Brush::Hollow) {
+            return Ok(Reply::Return(TRUE));
+        }
+        for (row, x0, x1) in super::regions::elliptic_rows(width, height) {
+            let area = Area {
+                left: l.saturating_add(x0),
+                top: t.saturating_add(row),
+                right: l.saturating_add(x1),
+                bottom: t.saturating_add(row).saturating_add(1),
+            };
+            fill(win, env, API, &target, area, brush, PATCOPY)?;
+        }
+        return Ok(Reply::Return(TRUE));
     }
-    // 先に中をブラシで (Hollow なら塗らない)、枠をペンで。PS_NULL なら枠を引かない。
-    fill_rows(win, env, API, &target, &rows, brush)?;
+    let Some(points) = ellipse_points_fixed(l, t, r, b) else {
+        return Ok(Reply::Return(TRUE));
+    };
+    let line = flatten_ellipse_fixed(API, points)?;
+    if !matches!(brush, Brush::Hollow) {
+        let rows = fixed_polygon_rows(std::slice::from_ref(&line), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+        fill_fixed_rows(win, env, API, &target, &rows, brush)?;
+    }
     if let Some(color) = frame {
-        paint_rows(win, env, &target, &rows, color)?;
+        paint_fixed_polyline(win, env, &target, &line, color)?;
     }
     Ok(Reply::Return(TRUE))
 }

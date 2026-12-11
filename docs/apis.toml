@@ -327,9 +327,9 @@ verified = ["widefiles.golden: mkdir.new, mkdir.again, mkdir.over_file, mkdir.mi
 module = "gdi32"
 name = "CreateEllipticRgn"
 args = 4
-contract = "楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域。幅と高さが 1 から 16 なら実機で測った行ごとの区間。逆向きの矩形は直す。"
+contract = "楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域。幅と高さが 1 から 40 なら実機で測った行ごとの区間。逆向きの矩形は直す。"
 unsupported = []
-verified = ["gdiellrgn.golden: e8x6, e7x5, e9x7, e5x5, e4x4, e3x3, e2x2, e1x1, e16x10, e10x4, e4x10, e8x6at35, neg, null"]
+verified = ["gdiellrgn.golden: e8x6, e7x5, e9x7, e5x5, e4x4, e3x3, e2x2, e1x1, e16x10, e10x4, e4x10, e17x17, e24x40, e40x24, e8x6at35, neg, null"]
 
 [[api]]
 module = "kernel32"
@@ -706,9 +706,9 @@ verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.go
 module = "gdi32"
 name = "Ellipse"
 args = 5
-contract = "楕円の中をブラシで塗り枠をペンで引く。中心と半径は整数 (left+(right−left)÷2、(right−left)÷2)。枠は中点の楕円の技法の画素で、中は行ごとに枠の両端の間。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
-verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero"]
+contract = "楕円の中をブラシで塗り枠をペンで引く。箱は左右・上下の順に整える。ペンがあるとき形はパスの Ellipse と同じ 4 つの 3 次ベジェを 28.4 固定小数点 (座標は 32 ビットに折り返す) で HFD に平坦化した折れ線で、枠は grid intersect quantization の化粧線。ブラシもあるとき先に平坦化した形を画素の上端の走査線で塗り、その輪郭を引く。PS_NULL では中だけを CreateEllipticRgn と同じ行の区間で塗り、幅と高さ 1 から 40 は実機で測った表を使う。幅か高さが 0 なら何もせず TRUE。DC が NULL なら FALSE。"
+unsupported = ["破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル", "32 ビットの平坦化器を越える大きい曲線"]
+verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero", "gdiellsweep.golden: cases, fr.sum.a, fr.sum.b, fi.sum.a, fi.sum.b, bo.sum.a, bo.sum.b"]
 
 [[api]]
 module = "user32"

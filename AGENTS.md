@@ -164,8 +164,8 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 ## 次の手 (lines.txt 残り)
 
-Ellipse 654 ケースが最大。他に Polygon/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。
-Arc/Chord/Pie は guest/gdiarc.golden の実機測定と三者一致する実装済み — Zingl 型の楕円走査に偶数サイズの画素中心補正を合わせた規則。残るEllipse多数ケースや未測定の角度・太いペンでは更なる測定が要る。
+Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。残る大きい線分系の課題は Polygon/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。
+Arc/Chord/Pie は guest/gdiarc.golden の実機測定と三者一致する実装済み — Zingl 型の楕円走査に偶数サイズの画素中心補正を合わせた規則。未測定の角度・太いペンでは更なる測定が要る。
 
 ## RoundRect の測定済みデータ
 
@@ -173,10 +173,12 @@ guest/gdiround.golden の 3 ケースは三者一致。角 6x4 では上辺 x3-1
 
 ## 楕円領域 (CreateEllipticRgn)
 
-幅と高さが 1 から 16 の行ごとの区間は、kikizake の実機オラクル (`cases/region.txt` ellipse-1..16 +
-`golden/region-32/stdout.txt`) を `crates/sake/src/win/gdi/regions/elliptic.rs` の表に写して実装済み。
-`guest/gdiellrgn.golden` の代表的な大きさと三者一致する。17 以上の幅と高さは実機未測定で、整数の楕円式による近似。
+幅と高さが 1 から 40 の行ごとの区間は、このマシンの実機掃引 (`target/kz/ellsweep40-real.txt` から生成) を
+`crates/sake/src/win/gdi/regions/elliptic40.hex` の packed hex 表に写して実装済み。1 から 16 は kikizake の実機オラクルとも一致する。
+`guest/gdiellrgn.golden` の代表的な大きさと三者一致する。41 以上の幅と高さは実機未測定で、整数の楕円式による近似。
 Windows は Wine の Zingl アルゴリズムとは違う走査をするので、大きいサイズを確かめるときは実機プローブを増やすこと。
+Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の 4 つのベジェを HFD で平坦化して GIQ の線でなぞる規則。
+ペンつきの塗りは先に平坦化した形を 28.4 の走査線で塗ってから輪郭を引く。この規則は幅・高さ 1..40 の全掃引で実機と一致した。
 
 ## メモリフォント/TextOut の確定済みの規則
 

@@ -388,6 +388,8 @@ pub const GDISTR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdistr.exe")
 pub const GDILINE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiline.exe"));
 /// GDI の Ellipse のゲスト (`guest/gdicurve.c`)。
 pub const GDICURVE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdicurve.exe"));
+/// GDI の Ellipse の走査のゲスト (`guest/gdiellsweep.c`)。
+pub const GDIELLSWEEP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiellsweep.exe"));
 /// GDI の Polygon のゲスト (`guest/gdipoly.c`)。
 pub const GDIPOLY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdipoly.exe"));
 /// GDI の RoundRect のゲスト (`guest/gdiround.c`)。
@@ -465,6 +467,8 @@ pub const GDISTR_GOLDEN: &[u8] = include_bytes!("../../../guest/gdistr.golden");
 pub const GDILINE_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiline.golden");
 /// Windows の実機で測った gdicurve の出力。
 pub const GDICURVE_GOLDEN: &[u8] = include_bytes!("../../../guest/gdicurve.golden");
+/// Windows の実機で測った gdiellsweep の出力。
+pub const GDIELLSWEEP_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiellsweep.golden");
 /// Windows の実機で測った gdipoly の出力。
 pub const GDIPOLY_GOLDEN: &[u8] = include_bytes!("../../../guest/gdipoly.golden");
 /// Windows の実機で測った gdiround の出力。
@@ -609,6 +613,8 @@ pub const GDISTR_EXIT: u32 = 42;
 pub const GDILINE_EXIT: u32 = 42;
 /// gdicurve のゲストの出る番号。
 pub const GDICURVE_EXIT: u32 = 42;
+/// gdiellsweep のゲストの出る番号。
+pub const GDIELLSWEEP_EXIT: u32 = 42;
 /// gdipoly のゲストの出る番号。
 pub const GDIPOLY_EXIT: u32 = 42;
 /// gdiround のゲストの出る番号。

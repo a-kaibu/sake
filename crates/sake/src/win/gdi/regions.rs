@@ -12,6 +12,7 @@ use crate::win::{Env, Reply, Windows};
 
 mod elliptic;
 mod scanline;
+pub(crate) use elliptic::rows as elliptic_rows;
 pub(crate) use scanline::{Mode, combine_scanline};
 use scanline::polygon_rows;
 
