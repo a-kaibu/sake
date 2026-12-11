@@ -62,7 +62,7 @@ pub(crate) struct Play {
 }
 
 /// IDirectSoundBuffer の状態。
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Buffer {
     /// 一次バッファか。
     pub(crate) primary: bool,

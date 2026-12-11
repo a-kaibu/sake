@@ -7350,6 +7350,59 @@ verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, c
 
 [[api]]
 module = "dsound"
+name = "IDirectSound::DuplicateSoundBuffer"
+args = 3
+contract = "NULL のバッファは出力 NULL と E_INVALIDARG。バッファは別ポインタに複写して DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "バッファでないオブジェクトの複写",
+    "書けない出力先",
+]
+verified = ["dsound.golden: dup-sec, dup-sec-out, dup-sec-same, dup-null, dup-null-out"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::Compact"
+args = 1
+contract = "何もせず DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: compact"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::GetSpeakerConfig"
+args = 2
+contract = "実機のこの環境の値 0x00140004 を返す。SetSpeakerConfig では変わらない。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "書けない出力先",
+]
+verified = ["dsound.golden: getspk-hr, spk0, getspk2-hr, spk-after0, getspk3-hr, spk-afterff"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::SetSpeakerConfig"
+args = 2
+contract = "0 は DS_OK だが値は変わらない。0xffffffff は E_INVALIDARG。他の値は未測定。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: setspk-0, spk-after0, setspk-ff, spk-afterff"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSound::Initialize"
+args = 2
+contract = "作成済みの装置なので DSERR_ALREADYINITIALIZED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: init-null"]
+
+[[api]]
+module = "dsound"
 name = "IDirectSoundBuffer::QueryInterface"
 args = 3
 contract = "IID_IDirectSoundBuffer は本体の同じポインタ、IID_IUnknown は別の facade、他は NULL と E_NOINTERFACE。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"

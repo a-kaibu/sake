@@ -4,7 +4,7 @@
 //! import として止まる。IUnknown の facade (実機は本体とは別のポインタを返す) は同じ表を指す —
 //! 集約の内側の不明 (IUnknown) として、方法は本体に委譲する。
 
-use super::api::{add_ref, create_sound_buffer, get_caps as get_device_caps, query_interface, release, set_cooperative_level};
+use super::api::{add_ref, compact, create_sound_buffer, duplicate_sound_buffer, get_caps as get_device_caps, get_speaker_config, initialize, query_interface, release, set_cooperative_level, set_speaker_config};
 use super::buffer::{get_caps, get_current_position, get_format, get_frequency, get_pan, get_status, get_volume, lock, play, set_current_position, set_frequency, set_pan, set_volume, stop, unlock};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
@@ -19,12 +19,12 @@ pub static IDIRECTSOUND: Interface = Interface {
         Slot::Api(api!("dsound", "IDirectSound::Release", release, 1)),
         Slot::Api(api!("dsound", "IDirectSound::CreateSoundBuffer", create_sound_buffer, 4)),
         Slot::Api(api!("dsound", "IDirectSound::GetCaps", get_device_caps, 2)),
-        Slot::Missing("IDirectSound::DuplicateSoundBuffer"),
+        Slot::Api(api!("dsound", "IDirectSound::DuplicateSoundBuffer", duplicate_sound_buffer, 3)),
         Slot::Api(api!("dsound", "IDirectSound::SetCooperativeLevel", set_cooperative_level, 3)),
-        Slot::Missing("IDirectSound::Compact"),
-        Slot::Missing("IDirectSound::GetSpeakerConfig"),
-        Slot::Missing("IDirectSound::SetSpeakerConfig"),
-        Slot::Missing("IDirectSound::Initialize"),
+        Slot::Api(api!("dsound", "IDirectSound::Compact", compact, 1)),
+        Slot::Api(api!("dsound", "IDirectSound::GetSpeakerConfig", get_speaker_config, 2)),
+        Slot::Api(api!("dsound", "IDirectSound::SetSpeakerConfig", set_speaker_config, 2)),
+        Slot::Api(api!("dsound", "IDirectSound::Initialize", initialize, 2)),
     ],
 };
 
@@ -39,12 +39,12 @@ pub static IDIRECTSOUND_UNKNOWN: Interface = Interface {
         Slot::Api(api!("dsound", "IDirectSound::Release", release, 1)),
         Slot::Api(api!("dsound", "IDirectSound::CreateSoundBuffer", create_sound_buffer, 4)),
         Slot::Api(api!("dsound", "IDirectSound::GetCaps", get_device_caps, 2)),
-        Slot::Missing("IDirectSound::DuplicateSoundBuffer"),
+        Slot::Api(api!("dsound", "IDirectSound::DuplicateSoundBuffer", duplicate_sound_buffer, 3)),
         Slot::Api(api!("dsound", "IDirectSound::SetCooperativeLevel", set_cooperative_level, 3)),
-        Slot::Missing("IDirectSound::Compact"),
-        Slot::Missing("IDirectSound::GetSpeakerConfig"),
-        Slot::Missing("IDirectSound::SetSpeakerConfig"),
-        Slot::Missing("IDirectSound::Initialize"),
+        Slot::Api(api!("dsound", "IDirectSound::Compact", compact, 1)),
+        Slot::Api(api!("dsound", "IDirectSound::GetSpeakerConfig", get_speaker_config, 2)),
+        Slot::Api(api!("dsound", "IDirectSound::SetSpeakerConfig", set_speaker_config, 2)),
+        Slot::Api(api!("dsound", "IDirectSound::Initialize", initialize, 2)),
     ],
 };
 

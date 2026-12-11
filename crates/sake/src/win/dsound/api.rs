@@ -20,6 +20,8 @@ pub(super) const DS_OK: u32 = 0;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(super) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
+pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
+pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 ///
@@ -427,6 +429,90 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
         pos: 0,
     };
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(buffer))?;
+    dwrite(win, env, API, out, &addr.to_le_bytes())?;
+    Ok(Reply::Return(DS_OK))
+}
+
+
+/// Compact — 実機は何もせず DS_OK (dsound.golden の compact)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 装置でなければ `End`
+/// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn compact(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    resolve_device(win, "IDirectSound::Compact", this)?;
+    Ok(Reply::Return(DS_OK))
+}
+
+/// Initialize — 既に初期化された装置では DSERR_ALREADYINITIALIZED。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 装置でなければ `End`
+/// - 後: 作成済みの装置なので DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn initialize(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _guid]: [u32; 2]) -> Result<Reply, End> {
+    resolve_device(win, "IDirectSound::Initialize", this)?;
+    Ok(Reply::Return(DSERR_ALREADYINITIALIZED))
+}
+
+/// GetSpeakerConfig — 実機のこの環境の値 0x00140004。SetSpeakerConfig で変わらない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 装置でない、出力が NULL、書けない出力先なら `End` または E_INVALIDARG
+/// - 後: 0x00140004 を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_speaker_config(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "IDirectSound::GetSpeakerConfig";
+    resolve_device(win, API, this)?;
+    if out == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    dwrite(win, env, API, out, &SPEAKER_CONFIG.to_le_bytes())?;
+    Ok(Reply::Return(DS_OK))
+}
+
+/// SetSpeakerConfig — 実機: 0 は DS_OK だが値は変わらず、0xffffffff は E_INVALIDARG。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 装置でなければ `End`
+/// - 後: 0 なら DS_OK (値は変えない)、0xffffffff なら E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn set_speaker_config(win: &mut Windows, _: &mut Env<'_>, _: At, [this, value]: [u32; 2]) -> Result<Reply, End> {
+    resolve_device(win, "IDirectSound::SetSpeakerConfig", this)?;
+    Ok(Reply::Return(if value == 0 { DS_OK } else { E_INVALIDARG }))
+}
+
+/// DuplicateSoundBuffer — 実機: 二次バッファを別のオブジェクトとして複写する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 装置・バッファでない、読めない/書けない出力先なら `End`
+/// - 後: NULL のバッファは出力 NULL と E_INVALIDARG。バッファは別ポインタに複写して DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — オブジェクトを作るか書く途中で止まる
+pub(super) fn duplicate_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [this, buf, out]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "IDirectSound::DuplicateSoundBuffer";
+    resolve_device(win, API, this)?;
+    if out == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if buf == 0 {
+        dwrite(win, env, API, out, &0u32.to_le_bytes())?;
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let target = resolve_buffer(win, API, buf)?;
+    let Kind::Buffer(buffer) = dobject(win, API, target)? else { return Err(unsupported(API, "バッファでないオブジェクトの複写")) };
+    let copied = buffer.clone();
+    let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(copied))?;
     dwrite(win, env, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DS_OK))
 }

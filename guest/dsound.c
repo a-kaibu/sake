@@ -43,6 +43,11 @@ typedef HRESULT(WINAPI *GETFREQ)(void *self, DWORD *freq);
 typedef HRESULT(WINAPI *LOCKF)(void *self, DWORD off, DWORD bytes, void **p1, DWORD *b1, void **p2, DWORD *b2, DWORD flags);
 typedef HRESULT(WINAPI *UNLOCKF)(void *self, void *p1, DWORD b1, void *p2, DWORD b2);
 typedef HRESULT(WINAPI *GETBCAPS)(void *self, void *caps);
+typedef HRESULT(WINAPI *NOARG)(void *self);
+typedef HRESULT(WINAPI *ONEARG)(void *self, void *arg);
+typedef HRESULT(WINAPI *GETDWORD)(void *self, DWORD *out);
+typedef HRESULT(WINAPI *SETDWORD)(void *self, DWORD value);
+typedef HRESULT(WINAPI *DUPF)(void *self, void *buf, void **out);
 IMPORT HANDLE WINAPI CreateEventA(void *attr, int manual, int initial, LPCSTR name);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD millis);
 
@@ -249,6 +254,23 @@ void entry(void) {
         line("caps-maxrate", *(DWORD *)(caps + 0xc));
     }
 
+    /* 装置の小さいスロット — compact・speaker config・initialize */
+    {
+        DWORD spk = 0xdead;
+        line("compact", (DWORD)((NOARG)vt[7])(ds));
+        line("init-null", (DWORD)((ONEARG)vt[10])(ds, NULL));
+        line("getspk-hr", (DWORD)((GETDWORD)vt[8])(ds, &spk));
+        line("spk0", spk);
+        line("setspk-0", (DWORD)((SETDWORD)vt[9])(ds, 0));
+        spk = 0xdead;
+        line("getspk2-hr", (DWORD)((GETDWORD)vt[8])(ds, &spk));
+        line("spk-after0", spk);
+        line("setspk-ff", (DWORD)((SETDWORD)vt[9])(ds, 0xffffffff));
+        spk = 0xdead;
+        line("getspk3-hr", (DWORD)((GETDWORD)vt[8])(ds, &spk));
+        line("spk-afterff", spk);
+    }
+
     /* バッファの作成の行列 — 協調レベル 2 (priority) の後 */
     csb_row(ds, "csb-primary", 1, 0, 0);
     csb_row(ds, "csb-sec", 0, 17640, 1);
@@ -299,6 +321,18 @@ void entry(void) {
                 if (bunk) { line("buf-unk-same", bunk == buf); ((RELF)(*(void ***)bunk)[2])(bunk); }
                 if (bnotify) { ((RELF)(*(void ***)bnotify)[2])(bnotify); }
                 if (bbogus) { ((RELF)(*(void ***)bbogus)[2])(bbogus); }
+            }
+            {
+                void *copy = (void *)0xdead;
+                line("dup-sec", (DWORD)((DUPF)vt[5])(ds, buf, &copy));
+                line("dup-sec-out", copy != NULL && copy != (void *)0xdead);
+                if (copy != NULL && copy != (void *)0xdead) {
+                    line("dup-sec-same", copy == buf);
+                    ((RELF)(*(void ***)copy)[2])(copy);
+                }
+                copy = (void *)0xdead;
+                line("dup-null", (DWORD)((DUPF)vt[5])(ds, NULL, &copy));
+                line("dup-null-out", copy != NULL && copy != (void *)0xdead);
             }
             st = 0xdead;
             line("buf-status0-hr", (DWORD)((GETSTATUS)bv[9])(buf, &st));
