@@ -11,6 +11,7 @@ GetStockObject@4
 PatBlt@24
 BitBlt@36
 SetPixel@16
+SetPixelV@16
 GetPixel@12
 SetViewportOrgEx@16
 SetWindowOrgEx@16

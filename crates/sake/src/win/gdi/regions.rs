@@ -10,7 +10,12 @@ use crate::win::gdi::surface::{Area, Region};
 use crate::win::gdi::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows};
 
+pub(crate) mod arcmeasured;
 pub(crate) mod ellipseframe;
+pub(crate) mod roundrect;
+pub(crate) mod wideline;
+pub(crate) mod insideframe;
+pub(crate) mod rroverlap;
 pub(crate) mod elliptic;
 mod scanline;
 pub(crate) use scanline::{Mode, combine_scanline};

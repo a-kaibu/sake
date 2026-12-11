@@ -228,10 +228,29 @@ const fn widen6(value: u32) -> u8 {
 pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     let (red, green, blue) = (u32::from(color.red), u32::from(color.green), u32::from(color.blue));
     match depth {
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
+        // 1 ビットは特別: 純白 (0xffffff) だけが白で、他はどんなに明るくても黒
+        // (guest/gdi1pen — 0xe0e0e0 や 0xfefefe も黒、距離の近さは見ない)。
+        Depth::Indexed1 => Some(u32::from(red == 0xff && green == 0xff && blue == 0xff)),
+        Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
         Depth::Rgb555 => Some(((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3)),
         Depth::Rgb565 => Some(((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)),
         Depth::Rgb24 | Depth::Rgb32 => Some((red << 16) | (green << 8) | blue),
+    }
+}
+
+/// 色を SetPixel の規則で `depth` の生の画素にする。1 ビットだけが `to_raw` と違い、
+/// ペンの純白だけの規則ではなく色表への距離で白か黒かを選ぶ
+/// (guest/gdi1sp — 0x808080 は白・0x606060 は黒。ペンはどちらも黒)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 8 ビット以下で色表が空なら `None`
+/// - 後: 1・4・8 ビットは最も近い色の番号、他は `to_raw` と同じ @test(sake::gdi gdi::the_gdi_scenario_matches_windows)
+#[must_use]
+pub fn to_raw_nearest(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
+    match depth {
+        Depth::Indexed1 => color.nearest(palette),
+        _ => to_raw(color, depth, palette),
     }
 }
 

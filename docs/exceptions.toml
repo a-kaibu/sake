@@ -157,3 +157,19 @@ reason = "楕円の領域の走査を幅と高さ 1..32 で実機測定した表
 covered_by = [
     "crates/sake/tests/gdiellrgn.rs#the_gdiellrgn_scenario_matches_windows",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/gdi/regions/roundrect.rs"
+reason = "実機で測った角の行の表 (角の幅と高さの組ごと) は生成したデータで、1 か所に集めないと表の索引と実データが離れて読めない"
+covered_by = [
+    "crates/sake/tests/gdiline.rs#the_gdiline_scenario_matches_windows",
+]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake/src/win/gdi/regions/roundrect.rs#corner_rows"
+reason = "実機で測った角の行の表を引く索引で、組ごとの行の列は生成したデータそのもの。分けると表の対応が離れて読めない"
+covered_by = [
+    "crates/sake/tests/gdiline.rs#the_gdiline_scenario_matches_windows",
+]
