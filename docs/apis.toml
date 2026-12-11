@@ -7403,6 +7403,38 @@ verified = ["dsound.golden: init-null"]
 
 [[api]]
 module = "dsound"
+name = "IDirectSoundBuffer::Initialize"
+args = 3
+contract = "装置か記述が NULL なら E_INVALIDARG。両方あれば作成済みなので DSERR_ALREADYINITIALIZED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: buf-init-null, buf-init-valid, buf-init-nods, buf-init-nodesc"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::SetFormat"
+args = 2
+contract = "NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL。一次バッファでは PCM 形式を覚えて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+    "読めない引数",
+    "PCM でない形式",
+]
+verified = ["dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, prim-setfmt"]
+
+[[api]]
+module = "dsound"
+name = "IDirectSoundBuffer::Restore"
+args = 1
+contract = "lost でないバッファでも DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = [
+    "DirectSound のオブジェクトでないポインタ",
+]
+verified = ["dsound.golden: buf-restore, prim-restore"]
+
+[[api]]
+module = "dsound"
 name = "IDirectSoundBuffer::QueryInterface"
 args = 3
 contract = "IID_IDirectSoundBuffer は本体の同じポインタ、IID_IUnknown は別の facade、他は NULL と E_NOINTERFACE。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"

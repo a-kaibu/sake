@@ -45,6 +45,7 @@ typedef HRESULT(WINAPI *UNLOCKF)(void *self, void *p1, DWORD b1, void *p2, DWORD
 typedef HRESULT(WINAPI *GETBCAPS)(void *self, void *caps);
 typedef HRESULT(WINAPI *NOARG)(void *self);
 typedef HRESULT(WINAPI *ONEARG)(void *self, void *arg);
+typedef HRESULT(WINAPI *TWOARG)(void *self, void *a, void *b);
 typedef HRESULT(WINAPI *GETDWORD)(void *self, DWORD *out);
 typedef HRESULT(WINAPI *SETDWORD)(void *self, DWORD value);
 typedef HRESULT(WINAPI *DUPF)(void *self, void *buf, void **out);
@@ -333,6 +334,44 @@ void entry(void) {
                 copy = (void *)0xdead;
                 line("dup-null", (DWORD)((DUPF)vt[5])(ds, NULL, &copy));
                 line("dup-null-out", copy != NULL && copy != (void *)0xdead);
+            }
+            line("buf-init-null", (DWORD)((TWOARG)bv[10])(buf, NULL, NULL));
+            line("buf-init-valid", (DWORD)((TWOARG)bv[10])(buf, ds, desc));
+            line("buf-init-nods", (DWORD)((TWOARG)bv[10])(buf, NULL, desc));
+            line("buf-init-nodesc", (DWORD)((TWOARG)bv[10])(buf, ds, NULL));
+            line("buf-restore", (DWORD)((NOARG)bv[20])(buf));
+            line("buf-setfmt-null", (DWORD)((ONEARG)bv[14])(buf, NULL));
+            {
+                void *fmtbuf = NULL;
+                if (((DUPF)vt[5])(ds, buf, &fmtbuf) == 0 && fmtbuf != NULL) {
+                    void **fv = *(void ***)fmtbuf;
+                    BYTE wfx2[18];
+                    DWORD written2 = 0;
+                    waveformat(wfx2);
+                    poke32(wfx2, 4, 22050);
+                    poke32(wfx2, 8, 88200);
+                    line("buf-setfmt-same", (DWORD)((ONEARG)fv[14])(fmtbuf, wfx));
+                    line("buf-setfmt-diff", (DWORD)((ONEARG)fv[14])(fmtbuf, wfx2));
+                    line("buf-getfmt2-hr", (DWORD)((GETFMT)fv[5])(fmtbuf, wfx2, 18, &written2));
+                    line("buf-fmt2-rate", *(DWORD *)(wfx2 + 4));
+                    ((RELF)fv[2])(fmtbuf);
+                }
+            }
+            {
+                BYTE pdesc[0x14];
+                void *prim = NULL;
+                HRESULT phr;
+                for (i2 = 0; i2 < sizeof pdesc; i2++) { pdesc[i2] = 0; }
+                poke32(pdesc, 0, 0x14);
+                poke32(pdesc, 4, 1);
+                phr = ((CSB)vt[3])(ds, pdesc, &prim, NULL);
+                line("prim-make", (DWORD)phr);
+                if (prim != NULL) {
+                    void **pv = *(void ***)prim;
+                    line("prim-setfmt", (DWORD)((ONEARG)pv[14])(prim, wfx));
+                    line("prim-restore", (DWORD)((NOARG)pv[20])(prim));
+                    ((RELF)pv[2])(prim);
+                }
             }
             st = 0xdead;
             line("buf-status0-hr", (DWORD)((GETSTATUS)bv[9])(buf, &st));

@@ -377,3 +377,70 @@ pub(super) fn set_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
     buffer.pos = pos;
     Ok(Reply::Return(DS_OK))
 }
+
+
+/// Initialize — 実機: 引数が揃っていれば作成済みなので DSERR_ALREADYINITIALIZED。
+/// 装置か記述が NULL なら E_INVALIDARG (dsound.golden の buf-init-*)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
+/// - 後: 装置か記述が NULL なら E_INVALIDARG、両方あれば DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn initialize(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ds, desc]: [u32; 3]) -> Result<Reply, End> {
+    let _ = env;
+    let _ = buffer(win, API, this)?;
+    if ds == 0 || desc == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    Ok(Reply::Return(0x8878_0082))
+}
+
+/// Restore — 実機は lost でないバッファでも DS_OK (dsound.golden の buf-restore)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
+/// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn restore(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    let _ = env;
+    let _ = buffer(win, API, this)?;
+    Ok(Reply::Return(DS_OK))
+}
+
+/// SetFormat — 実機: NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL。
+/// 一次バッファでは PCM 形式を覚えて DS_OK (dsound.golden の prim-setfmt)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: バッファでない DirectSound のオブジェクト、読めない形式、PCM でない形式なら `End`
+/// - 後: NULL は E_INVALIDARG、二次は DSERR_INVALIDCALL、一次は形式を覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読む途中で止まる。バッファの形式は変えない
+pub(super) fn set_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx]: [u32; 2]) -> Result<Reply, End> {
+    if wfx == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let primary = buffer(win, API, this)?.primary;
+    if !primary {
+        return Ok(Reply::Return(0x8878_0032));
+    }
+    let format = dread(win, env, API, wfx, 18)?;
+    let tag = super::api::u16_at(&format, 0);
+    if tag != 1 {
+        return Err(unsupported(API, "PCM でない形式"));
+    }
+    let channels = super::api::u16_at(&format, 2);
+    let rate = super::api::u32_at(&format, 4);
+    let align = super::api::u16_at(&format, 12);
+    let bits = super::api::u16_at(&format, 14);
+    let buffer = buffer_mut(win, API, this)?;
+    buffer.rate = rate;
+    buffer.channels = channels;
+    buffer.bits = bits;
+    buffer.align = align;
+    Ok(Reply::Return(DS_OK))
+}

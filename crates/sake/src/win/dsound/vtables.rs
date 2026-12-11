@@ -5,7 +5,7 @@
 //! 集約の内側の不明 (IUnknown) として、方法は本体に委譲する。
 
 use super::api::{add_ref, compact, create_sound_buffer, duplicate_sound_buffer, get_caps as get_device_caps, get_speaker_config, initialize, query_interface, release, set_cooperative_level, set_speaker_config};
-use super::buffer::{get_caps, get_current_position, get_format, get_frequency, get_pan, get_status, get_volume, lock, play, set_current_position, set_frequency, set_pan, set_volume, stop, unlock};
+use super::buffer::{get_caps, get_current_position, get_format, get_frequency, get_pan, get_status, get_volume, initialize as buffer_initialize, lock, play, restore, set_current_position, set_format, set_frequency, set_pan, set_volume, stop, unlock};
 use crate::win::api::{Api, api};
 use crate::win::com::{Interface, Slot};
 
@@ -63,17 +63,17 @@ pub static IDIRECTSOUNDBUFFER: Interface = Interface {
         Slot::Api(api!("dsound", "IDirectSoundBuffer::GetPan", get_pan, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::GetFrequency", get_frequency, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::GetStatus", get_status, 2)),
-        Slot::Missing("IDirectSoundBuffer::Initialize"),
+        Slot::Api(api!("dsound", "IDirectSoundBuffer::Initialize", buffer_initialize, 3)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Lock", lock, 8)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Play", play, 4)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::SetCurrentPosition", set_current_position, 2)),
-        Slot::Missing("IDirectSoundBuffer::SetFormat"),
+        Slot::Api(api!("dsound", "IDirectSoundBuffer::SetFormat", set_format, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::SetVolume", set_volume, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::SetPan", set_pan, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::SetFrequency", set_frequency, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Stop", stop, 1)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Unlock", unlock, 5)),
-        Slot::Missing("IDirectSoundBuffer::Restore"),
+        Slot::Api(api!("dsound", "IDirectSoundBuffer::Restore", restore, 1)),
     ],
 };
 
@@ -92,16 +92,16 @@ pub static IDIRECTSOUNDBUFFER_UNKNOWN: Interface = Interface {
         Slot::Api(api!("dsound", "IDirectSoundBuffer::GetPan", get_pan, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::GetFrequency", get_frequency, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::GetStatus", get_status, 2)),
-        Slot::Missing("IDirectSoundBuffer::Initialize"),
+        Slot::Api(api!("dsound", "IDirectSoundBuffer::Initialize", buffer_initialize, 3)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Lock", lock, 8)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Play", play, 4)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::SetCurrentPosition", set_current_position, 2)),
-        Slot::Missing("IDirectSoundBuffer::SetFormat"),
+        Slot::Api(api!("dsound", "IDirectSoundBuffer::SetFormat", set_format, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::SetVolume", set_volume, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::SetPan", set_pan, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::SetFrequency", set_frequency, 2)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Stop", stop, 1)),
         Slot::Api(api!("dsound", "IDirectSoundBuffer::Unlock", unlock, 5)),
-        Slot::Missing("IDirectSoundBuffer::Restore"),
+        Slot::Api(api!("dsound", "IDirectSoundBuffer::Restore", restore, 1)),
     ],
 };

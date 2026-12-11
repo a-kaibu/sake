@@ -79,7 +79,7 @@ pub(super) fn dwrite(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: 
 /// # 契約
 /// - 前: なし
 /// - 後: `at` からの 2 バイト。足りなければ 0
-fn u16_at(bytes: &[u8], at: usize) -> u16 {
+pub(super) fn u16_at(bytes: &[u8], at: usize) -> u16 {
     bytes.get(at..).and_then(|tail| tail.first_chunk::<2>()).map(|chunk| u16::from_le_bytes(*chunk)).unwrap_or(0)
 }
 
@@ -88,7 +88,7 @@ fn u16_at(bytes: &[u8], at: usize) -> u16 {
 /// # 契約
 /// - 前: なし
 /// - 後: `at` からの 4 バイト。足りなければ 0
-fn u32_at(bytes: &[u8], at: usize) -> u32 {
+pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..).and_then(|tail| tail.first_chunk::<4>()).map(|chunk| u32::from_le_bytes(*chunk)).unwrap_or(0)
 }
 
