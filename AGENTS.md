@@ -51,6 +51,9 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 二次バッファの Lock は終端を跨ぐと二つに分ける。offset が長さ以上・要求が長さを超える・長さ 0 は E_INVALIDARG。データはゲストのメモリに置き、ページ単位に揃えて確保する (揃えないと Misaligned)
 - 音量は 0 から -10000、パンは ±10000、周波数は 100 から 200000。周波数 0 は元の rate に戻す
 - 再生位置は時計に錨を下ろして進める。Stop は位置を 0 に戻さない。status は再生 1・ループ 4
+- DirectSoundEnumerateA は既定 (GUID NULL・cp932 の説明・module は空) と NVIDIA/Steam の endpoint を順に呼び返す。FALSE でも最後でも DS_OK。説明は cp932 の生バイト
+- DuplicateSoundBuffer は別ポインタに複写する。Compact は DS_OK、Initialize は作成済みで DSERR_ALREADYINITIALIZED、speaker config は 0x00140004 で SetSpeakerConfig は変えない
+- バッファの Initialize は引数が揃えば DSERR_ALREADYINITIALIZED。SetFormat は一次だけ通り、二次は DSERR_INVALIDCALL。Restore は lost でなくても DS_OK
 
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 

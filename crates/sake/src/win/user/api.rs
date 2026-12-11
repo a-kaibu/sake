@@ -602,6 +602,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Destroy { hwnd, step, done } => destroy_step(win, env, thread, hwnd, step, done),
         Then::Sequence => super::seq::returned(win, env, thread, result, contents),
         Then::Enumerate => super::enumerate::returned(win, thread, result),
+        Then::DsoundEnum { target, ctx, next } => crate::win::dsound::api::enumerate_returned(win, env, thread, target, ctx, next, result),
         Then::D3dEnum { target, ctx, next } => crate::win::ddraw::d3d::returned(win, env, thread, target, ctx, next, result),
         Then::D3dEnumFormats { target, ctx, next } => crate::win::ddraw::d3d::returned_formats(win, env, thread, target, ctx, next, result),
         Then::DDrawEnumSurfaces { target, ctx, rest } => crate::win::ddraw::query::enum_surfaces_returned(win, env, target, ctx, rest, result),

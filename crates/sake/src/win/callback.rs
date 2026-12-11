@@ -52,6 +52,15 @@ pub enum Then {
     },
     /// EnumWindows の次のウィンドウ ([`crate::win::user::enumerate`])。
     Enumerate,
+    /// DirectSoundEnumerateA の続き。
+    DsoundEnum {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        ctx: u32,
+        /// 次に呼ぶ装置の番号。
+        next: usize,
+    },
     /// IDirect3D7::EnumDevices の続き。
     D3dEnum {
         /// 呼び返しのアドレス。

@@ -7271,11 +7271,9 @@ verified = ["dsound.golden: create-null-out, create, create-outer, create2, same
 module = "dsound"
 name = "DirectSoundEnumerateA"
 args = 2
-contract = "callback が NULL なら E_INVALIDARG。列挙のコールバックはまだ扱わない。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
-unsupported = [
-    "列挙のコールバック",
-]
-verified = ["dsound.golden: enum-null"]
+contract = "callback が NULL なら E_INVALIDARG。実機の出力装置 (既定・NVIDIA・Steam の二つ) を順に呼び返し、FALSE で止められる。最後でも FALSE でも DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = []
+verified = ["dsound.golden: enum-null, enumcb, enum-all-hr, enum-all-count, enum-stop-hr, enum-stop-count"]
 
 [[api]]
 module = "dsound"

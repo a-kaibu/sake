@@ -125,6 +125,60 @@ static void csb_row(void *ds, const char *name, DWORD flags, DWORD bytes, int wi
     }
 }
 
+
+/* 1 バイトを 2 桁の 16 進で書く。 */
+static void put_hex8(unsigned char value) {
+    char digits[3];
+    digits[0] = (char)((value >> 4) < 10 ? '0' + (value >> 4) : 'a' + (value >> 4) - 10);
+    digits[1] = (char)((value & 15) < 10 ? '0' + (value & 15) : 'a' + (value & 15) - 10);
+    digits[2] = 0;
+    put(digits);
+}
+
+/* 0 終端の文字列を 16 進で書く。文字そのものではなくバイトを確かめるため。 */
+static void put_cstr_hex(const char *text) {
+    if (text == NULL) {
+        put("null");
+        return;
+    }
+    while (*text != 0) {
+        put_hex8((unsigned char)*text);
+        text++;
+    }
+}
+
+/* GUID の 16 バイトをそのまま 16 進で書く。 */
+static void put_guid_hex(void *guid) {
+    DWORD i;
+    for (i = 0; i < 16; i++) {
+        put_hex8(((unsigned char *)guid)[i]);
+    }
+}
+
+/* 列挙の呼び返し。文字列は実機の装置名なので、内容も確かめる。 */
+static DWORD enum_seen;
+static DWORD enum_cancel;
+
+static BOOL WINAPI enum_callback(void *guid, const char *desc, const char *module, void *ctx) {
+    put("enumcb=");
+    put_hex(enum_seen);
+    put(",guidnull");
+    put_hex((DWORD)(guid == NULL));
+    if (guid != NULL) {
+        put(",guid");
+        put_guid_hex(guid);
+    }
+    put(",deschex=");
+    put_cstr_hex(desc);
+    put(",modulehex=");
+    put_cstr_hex(module);
+    put(",ctx");
+    put_hex((DWORD)(ctx == (void *)0x12345678));
+    put("\r\n");
+    enum_seen++;
+    return enum_cancel ? FALSE : TRUE;
+}
+
 void entry(void) {
     HINSTANCE instance = GetModuleHandleA(NULL);
     HWND window;
@@ -147,6 +201,14 @@ void entry(void) {
     {
         DSENUM enumerate = (DSENUM)GetProcAddress(dsound, "DirectSoundEnumerateA");
         line("enum-null", enumerate != NULL ? (DWORD)enumerate(NULL, NULL) : 0xffffffff);
+        enum_seen = 0;
+        enum_cancel = 0;
+        line("enum-all-hr", enumerate != NULL ? (DWORD)enumerate(enum_callback, (void *)0x12345678) : 0xffffffff);
+        line("enum-all-count", enum_seen);
+        enum_seen = 0;
+        enum_cancel = 1;
+        line("enum-stop-hr", enumerate != NULL ? (DWORD)enumerate(enum_callback, (void *)0x12345678) : 0xffffffff);
+        line("enum-stop-count", enum_seen);
     }
 
     /* 窓 — 協調レベルの測定に要る */

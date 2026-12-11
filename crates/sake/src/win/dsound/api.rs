@@ -1,12 +1,13 @@
 //! dsound の関数の表 (`DirectSoundCreate`・`DirectSoundEnumerateA`)、オブジェクトを引くことと
 //! 参照の数、IDirectSound の方法。バッファの方法は [`super::buffer`]、仮想関数の表は [`super::vtables`]。
 
-use kome::Resource;
+use kome::{Resource, ThreadId};
 
 use super::{Buffer, Device, Kind, Object};
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up};
 use crate::win::api::{Api, At, api, unsupported};
+use crate::win::callback::{Arg, Callback, Then};
 use crate::win::com::Interface;
 use crate::win::{Env, Reply, Windows};
 
@@ -218,18 +219,84 @@ fn direct_sound_create(win: &mut Windows, env: &mut Env<'_>, _: At, [guid, out, 
 
 /// DirectSoundEnumerateA — 規定の装置一つだけを知らせる。
 ///
+/// 列挙する一つの音の出力装置。
+#[derive(Debug)]
+struct EnumDevice {
+    /// 装置の GUID。既定の装置では NULL。
+    guid: Option<[u8; 16]>,
+    /// 説明 (cp932)。終端の 0 は呼ぶときに足す。
+    desc: &'static [u8],
+    /// モジュールの名 (実機は endpoint の GUID)。終端の 0 は呼ぶときに足す。
+    module: &'static [u8],
+}
+
+/// このマシンの実機が列挙する装置 (dsound.golden の enumcb-*)。
+const ENUM_DEVICES: [EnumDevice; 4] = [
+    EnumDevice { guid: None, desc: b"\x83\x76\x83\x89\x83\x43\x83\x7d\x83\x8a\x20\x83\x54\x83\x45\x83\x93\x83\x68\x20\x83\x68\x83\x89\x83\x43\x83\x6f\x81\x5b", module: b"" },
+    EnumDevice { guid: Some(guid(0x2571_fc66, 0x5cb5, 0x4d97, [0xa4, 0x3c, 0xd0, 0x76, 0x01, 0xd2, 0x07, 0xb6])), desc: b"\x6d\x61\x69\x6e\x20\x28\x4e\x56\x49\x44\x49\x41\x20\x48\x69\x67\x68\x20\x44\x65\x66\x69\x6e\x69\x74\x69\x6f\x6e\x20\x41\x75\x64\x69\x6f\x29", module: b"\x7b\x30\x2e\x30\x2e\x30\x2e\x30\x30\x30\x30\x30\x30\x30\x30\x7d\x2e\x7b\x32\x35\x37\x31\x66\x63\x36\x36\x2d\x35\x63\x62\x35\x2d\x34\x64\x39\x37\x2d\x61\x34\x33\x63\x2d\x64\x30\x37\x36\x30\x31\x64\x32\x30\x37\x62\x36\x7d" },
+    EnumDevice { guid: Some(guid(0x4f03_083e, 0xa3c1, 0x4a9f, [0x80, 0xe4, 0x36, 0x4a, 0x21, 0xcc, 0xb5, 0xcc])), desc: b"\x83\x58\x83\x73\x81\x5b\x83\x4a\x81\x5b\x20\x28\x53\x74\x65\x61\x6d\x20\x53\x74\x72\x65\x61\x6d\x69\x6e\x67\x20\x4d\x69\x63\x72\x6f\x70\x68\x6f\x6e\x65\x29", module: b"\x7b\x30\x2e\x30\x2e\x30\x2e\x30\x30\x30\x30\x30\x30\x30\x30\x7d\x2e\x7b\x34\x66\x30\x33\x30\x38\x33\x65\x2d\x61\x33\x63\x31\x2d\x34\x61\x39\x66\x2d\x38\x30\x65\x34\x2d\x33\x36\x34\x61\x32\x31\x63\x63\x62\x35\x63\x63\x7d" },
+    EnumDevice { guid: Some(guid(0x5fb9_3532, 0xa765, 0x4cac, [0x9d, 0x14, 0x58, 0x65, 0x29, 0x1d, 0x8a, 0x10])), desc: b"\x83\x58\x83\x73\x81\x5b\x83\x4a\x81\x5b\x20\x28\x53\x74\x65\x61\x6d\x20\x53\x74\x72\x65\x61\x6d\x69\x6e\x67\x20\x53\x70\x65\x61\x6b\x65\x72\x73\x29", module: b"\x7b\x30\x2e\x30\x2e\x30\x2e\x30\x30\x30\x30\x30\x30\x30\x30\x7d\x2e\x7b\x35\x66\x62\x39\x33\x35\x33\x32\x2d\x61\x37\x36\x35\x2d\x34\x63\x61\x63\x2d\x39\x64\x31\x34\x2d\x35\x38\x36\x35\x32\x39\x31\x64\x38\x61\x31\x30\x7d" },
+];
+
+/// 終端の 0 を足したバイト列。
+///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 列挙のコールバックは `End`
-/// - 後: callback が NULL なら E_INVALIDARG
+/// - 拒む: 失敗しない
+/// - 後: `bytes` に 0 を足した列
+fn nulstr(bytes: &[u8]) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    out.push(0);
+    out
+}
+
+/// `index` 番目の音の出力装置で列挙の呼び返しを呼ぶ。
+///
+/// # 契約
+/// - 前: `index` は ENUM_DEVICES の範囲
+/// - 拒む: `index` が範囲の外なら `End` (前を破ったときだけ)
+/// - 後: GUID・説明・モジュール・ctx で呼び返しを呼び、続きは次の装置
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn direct_sound_enumerate_a(win: &mut Windows, env: &mut Env<'_>, _: At, [callback, _ctx]: [u32; 2]) -> Result<Reply, End> {
-    let _ = (win, env);
+fn call_enumerate_device(target: u32, ctx: u32, index: usize) -> Result<Reply, End> {
+    let device = ENUM_DEVICES.get(index).ok_or(crate::win::state("列挙の音の装置の番号"))?;
+    let guid_arg = match device.guid {
+        Some(bytes) => Arg::Block(bytes.to_vec()),
+        None => Arg::Value(0),
+    };
+    let args = vec![guid_arg, Arg::Block(nulstr(device.desc)), Arg::Block(nulstr(device.module)), Arg::Value(ctx)];
+    Ok(Reply::Call(Callback { target, args, then: Then::DsoundEnum { target, ctx, next: index.wrapping_add(1) } }))
+}
+
+/// DirectSoundEnumerateA — callback が NULL なら E_INVALIDARG。さもなければ実機の装置を順に返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 列挙の表が壊れていれば `End`
+/// - 後: callback が NULL なら E_INVALIDARG。最初の装置で呼び返しを呼ぶ @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn direct_sound_enumerate_a(_win: &mut Windows, _env: &mut Env<'_>, _: At, [callback, ctx]: [u32; 2]) -> Result<Reply, End> {
     if callback == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    Err(unsupported("DirectSoundEnumerateA", "列挙のコールバック"))
+    call_enumerate_device(callback, ctx, 0)
+}
+
+/// 列挙の呼び返しが戻った後。0 ならそこで止め、0 でなければ次の装置。最後まで呼べば DS_OK。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `next` が表の外なら `End` (前を破ったときだけ)
+/// - 後: 結果が 0 なら DS_OK、さもなければ次の装置を呼ぶか最後なら DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+pub fn enumerate_returned(_win: &mut Windows, _env: &mut Env<'_>, thread: ThreadId, target: u32, ctx: u32, next: usize, result: u32) -> Result<Reply, End> {
+    let _ = thread;
+    if result == 0 || next >= ENUM_DEVICES.len() {
+        return Ok(Reply::Return(DS_OK));
+    }
+    call_enumerate_device(target, ctx, next)
 }
 
 /// QueryInterface — 実機の行列 (dsound.golden):
