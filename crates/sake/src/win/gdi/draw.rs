@@ -672,7 +672,7 @@ pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
     let source = input.source;
     let pat = input.pat;
     let shift = input.shift;
-    // マスク: NULL なら全部背景。白黒のビットマップならその画素、他の形式なら FALSE (実機と同じ)。
+    // マスク: NULL なら全部前景 (mbprobe2)。白黒のビットマップならその画素、他の形式なら FALSE (実機と同じ)。
     let mask_pixels = if mask == 0 {
         None
     } else {
@@ -699,11 +699,15 @@ pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
             let index = row.checked_mul(usize::try_from(wide).map_err(|_| state("転送元の矩形"))?).and_then(|base| base.checked_add(col)).ok_or(state("転送元の画素"))?;
             let s = pixels.get(index).copied().ok_or(state("転送元の画素の数"))?;
             // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
-            let foreground = mask_pixels.as_ref().is_some_and(|mask| {
-                let bit_x = i64::from(x).saturating_sub(origin_x).saturating_add(mx);
-                let bit_y = i64::from(y).saturating_sub(origin_y).saturating_add(my);
-                mask.at(bit_x, bit_y)
-            });
+            // マスク NULL は全部前景、ビットマップのマスクは面の外が背景 (mbprobe2)。
+            let foreground = match mask_pixels.as_ref() {
+                None => true,
+                Some(mask) => {
+                    let bit_x = i64::from(x).saturating_sub(origin_x).saturating_add(mx);
+                    let bit_y = i64::from(y).saturating_sub(origin_y).saturating_add(my);
+                    mask.at(bit_x, bit_y)
+                }
+            };
             let code = if foreground { fore } else { back };
             Ok(rop3(code, pat.at(x, y), s, old))
         })?;
