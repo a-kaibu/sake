@@ -847,7 +847,7 @@ verified = ["clock.golden: civil.zero, civil.tick, civil.millisecond, civil.day_
 module = "user32"
 name = "FillRect"
 args = 3
-contract = "選んでいないブラシで論理の矩形を PATCOPY で塗って 1。DC のブラシは変わらない。"
+contract = "選んでいないブラシで論理の矩形を PATCOPY で塗って 1。左右・上下が逆なら正規化する。DC のブラシは変わらない。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
@@ -855,14 +855,13 @@ unsupported = [
     "システムの色の番号のブラシ",
     "ブラシでないハンドル",
     "読めない RECT",
-    "左と右か上と下が逆の矩形",
     "中空のブラシで塗る ROP",
     "白黒のビットマップへの網かけのブラシ",
     "白黒のビットマップへのビットマップのブラシ",
     "PALETTEINDEX・PALETTERGB の背景の色",
     "色表が空の DIB",
 ]
-verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept"]
+verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept", "gdiframe.golden: fill.inv, fin, fout"]
 
 [[api]]
 module = "gdi32"
@@ -916,9 +915,9 @@ verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, fin
 module = "user32"
 name = "FrameRect"
 args = 3
-contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。"
-unsupported = ["ブラシでないハンドル", "読めない RECT", "左と右か上と下が逆の矩形", "DC でないハンドル"]
-verified = ["gdiframe.golden: frame"]
+contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。左右・上下が逆なら FALSE で何も描かない。"
+unsupported = ["ブラシでないハンドル", "読めない RECT", "DC でないハンドル"]
+verified = ["gdiframe.golden: frame, frame.inv, fp"]
 
 [[api]]
 module = "gdi32"
@@ -4071,9 +4070,9 @@ verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, 
 module = "user32"
 name = "InvertRect"
 args = 2
-contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。DC が NULL なら FALSE。"
-unsupported = ["読めない RECT", "左と右か上と下が逆の矩形", "DC でないハンドル"]
-verified = ["gdiframe.golden: invert, i0, i1, i2, null.inv"]
+contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。左右・上下が逆なら正規化する。DC が NULL なら FALSE。"
+unsupported = ["読めない RECT", "DC でないハンドル"]
+verified = ["gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
 
 [[api]]
 module = "gdi32"
@@ -4162,9 +4161,9 @@ verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, le
 module = "gdi32"
 name = "LineTo"
 args = 3
-contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進めて従う方向は真ん中に丸める ((2×歩み×差+主)÷(2×主))。DC が NULL なら FALSE。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。消灯は OPAQUE なら背景の色で塗り、TRANSPARENT なら描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
+contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進め、従う方向の有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2))。DC が NULL なら FALSE。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。CreatePen の破線の消灯は OPAQUE なら背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE の消灯は塗らない。TRANSPARENT なら消灯を描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
 unsupported = ["太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
-verified = ["gdiline.golden: horz, pos, null.dc"]
+verified = ["gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e, pos, null.dc"]
 
 [[api]]
 module = "user32"
@@ -4637,9 +4636,9 @@ verified = ["gditext.golden: pp, pp.null"]
 module = "gdi32"
 name = "Polygon"
 args = 3
-contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
+contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、min(y1,y2)≦y<max(y1,y2) の辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、整数の画素 x は ceil(lo)≦x<ceil(hi) を塗る (ちょうどの右端は外す)。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
 unsupported = ["読めない点", "破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
-verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero"]
+verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]
 module = "gdi32"
@@ -4748,9 +4747,9 @@ verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis
 module = "gdi32"
 name = "Rectangle"
 args = 5
-contract = "枠をペンで中をブラシで塗る。右と下は含まない ([left,right)×[top,bottom))。DC が NULL なら FALSE。PS_NULL なら枠を引かず、PS_INSIDEFRAME は太さ 1 まで実線と同じ。"
+contract = "枠をペンで中をブラシで塗る。左右・上下が逆なら正規化し、幅か高さが 0 なら何も描かず TRUE。中は右と下の縁だけを除く [left,right−1)×[top,bottom−1) で、枠は角を結ぶ閉じた折れ線。DC が NULL なら FALSE。PS_NULL なら枠を引かず、左と上の縁にはブラシが残る。PS_INSIDEFRAME は太さ 1 まで実線と同じ。"
 unsupported = ["破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
-verified = ["gdiline.golden: rect"]
+verified = ["gdiline.golden: rect, rect.inv, rect.nullpen"]
 
 [[api]]
 module = "gdi32"
@@ -5289,9 +5288,9 @@ verified = ["atoms.golden: prop.set, prop.set.again, prop.atom.set, prop.int, pr
 module = "gdi32"
 name = "SetROP2"
 args = 2
-contract = "ペンの混ぜ方を確かめずに替えて前の形。混ぜ方は 2 項の真理値表 (1 BLACK から 16 WHITE)。作ったときは R2_COPYPEN = 13。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+contract = "ペンの混ぜ方を確かめずに替えて前の形。混ぜ方は 2 項の真理値表 (1 BLACK から 16 WHITE) で、0 も受理され白として効く。作ったときは R2_COPYPEN = 13。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["DC でないハンドル"]
-verified = ["gdiline.golden: x0x00000001, x0x00000006, x0x00000007, x0x00000009, x0x0000000d, x0x0000000f"]
+verified = ["gdiline.golden: x0x00000000, x0x00000001, x0x00000006, x0x00000007, x0x00000009, x0x0000000d, x0x0000000f"]
 
 [[api]]
 module = "user32"
