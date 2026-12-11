@@ -341,6 +341,8 @@ pub struct Windows {
     sorting: codepage::compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
     current_dir: crate::host::HostPath,
+    /// プロセスのエラーモード (SetErrorMode)。
+    error_mode: u32,
     /// スレッドごとの COM の初期化の回数。
     co_init: ole32::Com,
     pictures: picture::Pictures,
@@ -502,6 +504,7 @@ impl Windows {
             code_page,
             sorting: codepage::compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
+            error_mode: 0,
             co_init: ole32::Com::default(),
             pictures: picture::Pictures::default(),
             finds: find::Finds::default(),

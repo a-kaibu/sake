@@ -82,7 +82,7 @@ macro_rules! api {
 pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 18] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
@@ -96,6 +96,7 @@ pub static APIS: [Api; 17] = [
     api!("kernel32", "GetExitCodeThread", get_exit_code_thread, 2),
     api!("kernel32", "GetLastError", get_last_error, 0),
     api!("kernel32", "SetLastError", set_last_error, 1),
+    api!("kernel32", "SetErrorMode", set_error_mode, 1),
     api!("kernel32", "ExitProcess", exit_process, 1),
     api!("kernel32", "GetCurrentThreadId", get_current_thread_id, 0),
     api!("kernel32", "GetCurrentProcessId", get_current_process_id, 0),
@@ -316,6 +317,21 @@ fn get_last_error(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) ->
 fn set_last_error(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
     win.set_last_error(env, at.thread, WinError(code))?;
     Ok(Reply::Return(0))
+}
+
+/// SetErrorMode: プロセスのエラーモードを `mode` にし、前の値を返す。最後のエラーは変えない
+/// (guest/kmisc.golden)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: エラーモードを `mode` にし、前の値を返す
+/// - 変える: win.error_mode
+/// - 失敗: 何も変えない
+fn set_error_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [mode]: [u32; 1]) -> Result<Reply, End> {
+    let before = win.error_mode;
+    win.error_mode = mode;
+    Ok(Reply::Return(before))
 }
 
 /// # 契約

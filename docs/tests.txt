@@ -525,6 +525,8 @@ sake::keyboard keyboard::any_working_host_matches_windows
 sake::keyboard keyboard::the_default_host_matches_windows
 sake::killmenu killmenu::any_working_host_matches_windows
 sake::killmenu killmenu::the_default_host_matches_windows
+sake::kmisc kmisc::any_working_host_matches_windows
+sake::kmisc kmisc::the_default_host_matches_windows
 sake::krkrboot krkrboot::any_working_host_matches_windows
 sake::krkrboot krkrboot::the_default_host_matches_windows
 sake::krkrmisc krkrmisc::any_working_host_matches_windows

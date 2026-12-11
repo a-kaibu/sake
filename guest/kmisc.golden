@@ -1,0 +1,8 @@
+kmisc: start
+errmode.initial_error=0x000004d2
+errmode.after_zero=0x00000000
+errmode.after_one=0x00000001
+errmode.after_big=0x00008003
+errmode.final_error=0x000004d2
+errmode.reread=0x00000000
+kmisc: done

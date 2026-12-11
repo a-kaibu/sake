@@ -1610,6 +1610,13 @@ pub const KRKRMISC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/krkrmisc.e
 pub const KRKRMISC_GOLDEN: &[u8] = include_bytes!("../../../guest/krkrmisc.golden");
 /// `guest/krkrmisc.c` の終了コード。
 pub const KRKRMISC_EXIT: u32 = 42;
+
+/// kernel32 の小さな状態のゲスト (`guest/kmisc.c`)。
+pub const KMISC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kmisc.exe"));
+/// `guest/kmisc.c` を Windows 実機で動かしたときの標準出力。
+pub const KMISC_GOLDEN: &[u8] = include_bytes!("../../../guest/kmisc.golden");
+/// `guest/kmisc.c` の終了コード。
+pub const KMISC_EXIT: u32 = 42;
 /// W 版のファイルの関数 (GetFileAttributesW・CreateFileW) の縦断シナリオのゲスト (`guest/widefiles.c`)。
 pub const WIDEFILES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/widefiles.exe"));
 /// `guest/widefiles.c` を Windows 実機で動かしたときの標準出力。
