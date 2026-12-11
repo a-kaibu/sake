@@ -77,6 +77,7 @@ GdiTransparentBlt@44
     GetPolyFillMode@4
     GetClipBox@8
     Arc@36
+    ArcTo@36
     Chord@36
     Pie@36
     CreateRectRgn@16

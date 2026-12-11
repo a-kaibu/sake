@@ -65,6 +65,13 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
 
+## GDI の ArcTo (gdiarc.golden で確定)
+
+- 終了位置は、終点方向と「右下端を含まない楕円」の交点を床で整数化したもの。方向ベクトルの中心は整数中心 `(left+幅÷2, top+高さ÷2)`、楕円の中心は半画素 `(left+right−1)/2` という混合規則。角方向 `(18,2)` は `(14,4)`、真横は `(17,9)`、真上は `(9,2)`。
+- 接続線は通常の整数 LineTo ではなく、径と楕円の交点を半画素の精度で追う。中心に由来する半画素は残し、それ以外は最も近い整数へ寄せ、真ん中ちょうどは通常の線と反対側へ丸める。
+- 同じ始点と終点では、箱に内接する楕円全体を箱の中で対称に走査する。偶数幅・偶数高さでは中心が半画素なので、外周は上下左右に対称。
+- 奇数の高さの下端では、Zingl 型の走査が連続する楕円の外側へ 1 画素はみ出すことがあり、実機は径と楕円の交点を丸めた画素を端に使う。
+
 ## テキスト計測 (gditext.golden で確定)
 
 - 既定フォント (SYSTEM_FONT) の計測: 高さ 18・上がり 16・下がり 2・内行間 0・外行間 2・平均幅 8・最大幅 16・太さ 400。TEXTMETRICA は実機では 53 バイトだけ書く (56 バイト構造体の末尾 padding は残る)。残りの LONG は overhang 0・digitized aspect 96/96、BYTE は first 0x20・last 0xff・default 0x80・break 0x20・italic/underline/strike 0・pitch 1・charset 0x80

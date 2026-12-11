@@ -43,6 +43,14 @@ verified = ["gdiarc.golden: arc, arc.small, null.arc"]
 
 [[api]]
 module = "gdi32"
+name = "ArcTo"
+args = 9
+contract = "楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。弧の走査は Arc と同じ。終点の方向は整数の中心から読み、右と下を含まない箱の楕円 (半画素の中心) との交わりを床にしたものが位置。接続線は交わりを半画素の精度で追い、真ん中ちょうどは通常の LineTo と反対側へ丸める。同じ始点と終点なら箱に内接する楕円全体を対称に走査する。DC が NULL なら FALSE。"
+unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.sweep.0x00000000, arcto.sweep.0x00000001, arcto.sweep.0x00000002, arcto.sweep.0x00000003, arcto.sweep.0x00000004, arcto.sweep.0x00000005, arcto.sweep.0x00000006, arcto.sweep.0x00000007, arcto.same, arcto.same.pos, arcto.corner, arcto.corner.pos, null.arcto"]
+
+[[api]]
+module = "gdi32"
 name = "Chord"
 args = 9
 contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"

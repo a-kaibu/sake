@@ -1315,6 +1315,42 @@ fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<Vec<(i64, i6
     Ok(spots)
 }
 
+/// ArcTo の接続線の画素の並び。真ん中ちょうどでは通常の線と反対側へ丸める。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 座標の引き算や歩みがあふれれば `End`
+/// - 後: 始点から終点の手前までの画素の並び (同じ点なら空)
+fn arc_line_spots((x0, y0): (i64, i64), (x1_2, y1_2): (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
+    let x0_2 = x0.checked_mul(2).ok_or(state("線の長さ"))?;
+    let y0_2 = y0.checked_mul(2).ok_or(state("線の長さ"))?;
+    let dx = x1_2.checked_sub(x0_2).ok_or(state("線の長さ"))?;
+    let dy = y1_2.checked_sub(y0_2).ok_or(state("線の長さ"))?;
+    let adx = dx.unsigned_abs();
+    let ady = dy.unsigned_abs();
+    let (major, minor) = if adx >= ady { (adx, ady) } else { (ady, adx) };
+    let steps = i64::try_from(major.saturating_add(1).saturating_div(2)).map_err(|_| state("線の長さ"))?;
+    if steps == 0 {
+        return Ok(Vec::new());
+    }
+    let sx: i64 = if dx < 0 { -1 } else { 1 };
+    let sy: i64 = if dy < 0 { -1 } else { 1 };
+    // 座標は 2 倍。主な方向に 1 画素 (2) ずつ進め、従う方向は真ん中ちょうどを
+    // 1 少ない側へ丸める (guest/gdiarc.golden)。
+    let bias = major.saturating_sub(1);
+    let mut spots = Vec::new();
+    for i in 0..steps {
+        let along = minor.checked_mul(2).and_then(|v| v.checked_mul(u64::try_from(i).ok()?)).and_then(|v| v.checked_add(bias)).and_then(|v| v.checked_div(major.checked_mul(2)?)).and_then(|v| i64::try_from(v).ok()).ok_or(state("線の画素"))?;
+        let (x, y) = if adx >= ady {
+            (x0.checked_add(sx.checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?, y0.checked_add(sy.checked_mul(along).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?)
+        } else {
+            (x0.checked_add(sx.checked_mul(along).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?, y0.checked_add(sy.checked_mul(i).ok_or(state("線の画素"))?).ok_or(state("線の画素"))?)
+        };
+        spots.push((x, y));
+    }
+    Ok(spots)
+}
+
 /// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
 ///
 /// # 契約
@@ -1733,6 +1769,236 @@ fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args:
 /// - 失敗: 変えうる env, win
 pub(super) fn arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
     draw_arc_shape(win, env, "Arc", args, 0)
+}
+
+/// 整数の平方根 (floor)。Newton の反復を整数で。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: x² ≦ n を満たす最大の x。n が 0 なら 0 @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
+fn isqrt(n: i128) -> i128 {
+    if n <= 0 {
+        return 0;
+    }
+    let mut x = n;
+    let mut y = x.saturating_add(1).saturating_div(2);
+    while y < x {
+        x = y;
+        y = x.saturating_add(n.checked_div(x).unwrap_or(0)).saturating_div(2);
+    }
+    x
+}
+
+/// i128 の床への除算。
+///
+/// # 契約
+/// - 前: b は正
+/// - 後: a÷b の床 @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
+fn floor_div128_arc(a: i128, b: i128) -> i128 {
+    let q = a.checked_div(b).unwrap_or(0);
+    let r = a.checked_rem(b).unwrap_or(0);
+    if r != 0 && a < 0 { q.saturating_sub(1) } else { q }
+}
+
+/// 右と下を含まない箱いっぱいの楕円の外側の画素。第一象限の走査を箱の中で映す。
+///
+/// # 契約
+/// - 前: 座標は装置の座標
+/// - 拒む: 失敗しない
+/// - 後: 楕円の外側の画素の列。幅か高さが正でなければ空
+fn ellipse_outline_points(left: i64, top: i64, right: i64, bottom: i64) -> Vec<(i64, i64)> {
+    let width = right.saturating_sub(left);
+    let height = bottom.saturating_sub(top);
+    if width <= 0 || height <= 0 {
+        return Vec::new();
+    }
+    let first = arc_ellipse_first_quadrant(width, height);
+    let count = first.len();
+    if count == 0 {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for i in 0..count {
+        let forward = first.get(i).copied().unwrap_or((0, 0));
+        let backward = first.get(count.saturating_sub(1).saturating_sub(i)).copied().unwrap_or((0, 0));
+        let local = [
+            forward,
+            (width.saturating_sub(1).saturating_sub(backward.0), backward.1),
+            (width.saturating_sub(1).saturating_sub(forward.0), height.saturating_sub(1).saturating_sub(forward.1)),
+            (backward.0, height.saturating_sub(1).saturating_sub(backward.1)),
+        ];
+        for (x, y) in local {
+            out.push((left.saturating_add(x), top.saturating_add(y)));
+        }
+    }
+    out
+}
+
+/// 楕円の中心から指定の点へ向かう線と、ArcTo の内接する楕円の交わり。
+///
+/// `floor` は位置に使う切り捨て、`round` は接続線の終点に使う最も近い整数。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 幅か高さが 1 以下か、方向が中心なら `None`。それ以外は交わりの整数の座標
+struct ArcRadial {
+    /// 床に丸めた座標。
+    floor: (i128, i128),
+    /// 最も近い整数に丸めた座標。
+    round: (i128, i128),
+    /// 接続線の終点の 2 倍の座標。中心の半画素は 0.5 のまま残し、それ以外は最も近い整数。
+    line2: (i128, i128),
+}
+
+/// ArcTo の径の点から楕円の交わりを求める。
+///
+/// 方向は整数の中心 (`left+幅÷2`) から読み、楕円は右と下を含まない箱
+/// (中心は `(left+right−1)/2`、半径は `(幅−1)/2`) と見る。実機のこの混合は
+/// guest/gdiarc.golden の arcto.sweep (角の方向が (14,4) になる) で確かめた。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 幅か高さが 1 以下か、方向が中心なら `None`。それ以外は交わりの整数の座標
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn arc_radial(l: i64, t: i64, r: i64, b: i64, x: i64, y: i64) -> Option<ArcRadial> {
+    let width = i128::from(r).saturating_sub(i128::from(l));
+    let height = i128::from(b).saturating_sub(i128::from(t));
+    let rx2 = width.saturating_sub(1);
+    let ry2 = height.saturating_sub(1);
+    if width <= 1 || height <= 1 {
+        return None;
+    }
+    let icx = i128::from(l).saturating_add(width.saturating_div(2));
+    let icy = i128::from(t).saturating_add(height.saturating_div(2));
+    let dx2 = i128::from(x).saturating_sub(icx).saturating_mul(2);
+    let dy2 = i128::from(y).saturating_sub(icy).saturating_mul(2);
+    if dx2 == 0 && dy2 == 0 {
+        return None;
+    }
+    let cx2 = i128::from(l).saturating_add(i128::from(r)).saturating_sub(1);
+    let cy2 = i128::from(t).saturating_add(i128::from(b)).saturating_sub(1);
+    let exact = |v2: i128| (floor_div128_arc(v2, 2), floor_div128_arc(v2.saturating_add(1), 2));
+    // 水平・垂直では交わりが中心の半画素と境界の整数にちょうど乗る。固定小数点の
+    // 平方根で半分の誤りを起こさないよう、この形は整数のまま返す。
+    if dx2 == 0 {
+        let y2 = if dy2 < 0 { cy2.saturating_sub(ry2) } else { cy2.saturating_add(ry2) };
+        let (fx, rx) = exact(cx2);
+        let (fy, ry) = exact(y2);
+        return Some(ArcRadial { floor: (fx, fy), round: (rx, ry), line2: (cx2, y2) });
+    }
+    if dy2 == 0 {
+        let x2 = if dx2 < 0 { cx2.saturating_sub(rx2) } else { cx2.saturating_add(rx2) };
+        let (fx, rx) = exact(x2);
+        let (fy, ry) = exact(cy2);
+        return Some(ArcRadial { floor: (fx, fy), round: (rx, ry), line2: (x2, cy2) });
+    }
+    // k = rx2×ry2 ÷ √(dx2²ry2² + dy2²rx2²) で、交わりの 2 倍は c2 + d2×k。
+    let under = dx2.saturating_mul(dx2).saturating_mul(ry2).saturating_mul(ry2).saturating_add(dy2.saturating_mul(dy2).saturating_mul(rx2).saturating_mul(rx2));
+    // √u を 32 ビットの固定小数点で: isqrt(u≪64) ≈ √u×2³²。整数の √ だけだと
+    // 余りが切り捨てられて比が正確に 1 になり、実機が床で落とす画素と 1 ずれる。
+    let denom = isqrt(under.checked_shl(64).unwrap_or(i128::MAX));
+    if denom == 0 {
+        return None;
+    }
+    // floor/round は一度だけ: floor/round((c2×S + d2×rx2×ry2×2³²) ÷ (2×S))。
+    // 最も近い整数は分子に S を足す (0.5 個分)。
+    let scale = |num: i128, c2: i128, nearest: bool| {
+        let mut scaled_num = c2.saturating_mul(denom).saturating_add(num.saturating_mul(rx2).saturating_mul(ry2).checked_shl(32).unwrap_or(i128::MAX));
+        if nearest {
+            scaled_num = scaled_num.saturating_add(denom);
+        }
+        floor_div128_arc(scaled_num, denom.saturating_mul(2))
+    };
+    let round = (scale(dx2, cx2, true), scale(dy2, cy2, true));
+    Some(ArcRadial {
+        floor: (scale(dx2, cx2, false), scale(dy2, cy2, false)),
+        round,
+        line2: (round.0.saturating_mul(2), round.1.saturating_mul(2)),
+    })
+}
+
+/// GDI の ArcTo: 楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。
+///
+/// 接続線は径の点と楕円の交わりを最も近い整数へ丸めた点へ引く。線の真ん中ちょうどは
+/// 通常の LineTo と反対側へ丸める。位置は終点の交わりを切り捨てた整数 (guest/gdiarc.golden)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
+/// - 後: 線と弧を引いて位置を終点にして TRUE。NULL の DC なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
+    const API: &str = "ArcTo";
+    let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    // 弧の描画は Arc と同じ。先に弧の始点と終点を装置の座標で求める。
+    let target0 = target(win, API, dc)?;
+    let (l, t) = target0.dc.device(left.cast_signed(), top.cast_signed());
+    let (r, b) = target0.dc.device(right.cast_signed(), bottom.cast_signed());
+    let (xs, ys) = target0.dc.device(sx.cast_signed(), sy.cast_signed());
+    let (xe, ye) = target0.dc.device(ex.cast_signed(), ey.cast_signed());
+    let clockwise = target0.dc.attributes.arc_direction == 2;
+    let start = arc_radial(l, t, r, b, xs, ys);
+    let end_radial = arc_radial(l, t, r, b, xe, ye);
+    let mut points = if (xs, ys) == (xe, ye) {
+        ellipse_outline_points(l, t, r, b)
+    } else {
+        arc_points(l, t, r, b, (xs, ys), (xe, ye), clockwise)
+    };
+    // 奇数の高さの下端では、走査した弧の端が連続する楕円の外側へ 1 画素はみ出す。
+    // 実機は径と楕円の交わりを丸めた点を端にする (guest/gdiarc.golden の arcto.k3)。
+    if let Some(start_radial) = &start
+        && start_radial.line2.0.rem_euclid(2) == 0
+        && start_radial.line2.1.rem_euclid(2) == 0
+        && let Some(first) = points.first().copied() {
+        let cx2 = l.saturating_add(r).saturating_sub(1);
+        let cy2 = t.saturating_add(b).saturating_sub(1);
+        let rx2 = r.saturating_sub(l).saturating_sub(1);
+        let ry2 = b.saturating_sub(t).saturating_sub(1);
+        let dx2 = first.0.saturating_mul(2).saturating_sub(cx2);
+        let dy2 = first.1.saturating_mul(2).saturating_sub(cy2);
+        let xterm = i128::from(dx2).saturating_mul(i128::from(ry2));
+        let yterm = i128::from(dy2).saturating_mul(i128::from(rx2));
+        let radius = i128::from(rx2).saturating_mul(i128::from(ry2));
+        let rounded = (i64::try_from(start_radial.round.0).unwrap_or(0), i64::try_from(start_radial.round.1).unwrap_or(0));
+        if first != rounded && xterm.saturating_mul(xterm).saturating_add(yterm.saturating_mul(yterm)) > radius.saturating_mul(radius) {
+            points.remove(0);
+        }
+    }
+    let pos = target0.dc.attributes.position;
+    let (px, py) = target0.dc.device(pos[0], pos[1]);
+    if !points.is_empty() {
+        let color = pen_color(win, API, &target0.pixels, &target0.dc)?;
+        if let Some(start) = &start {
+            let end = (i64::try_from(start.line2.0).unwrap_or(0), i64::try_from(start.line2.1).unwrap_or(0));
+            for (x, y) in arc_line_spots((px, py), end)? {
+                paint_pixel(win, env, &target0, x, y, color)?;
+            }
+        }
+        for (x, y) in points {
+            paint_pixel(win, env, &target0, x, y, color)?;
+        }
+        for radial in [&start, &end_radial].into_iter().flatten() {
+            if radial.line2.0.rem_euclid(2) == 0 && radial.line2.1.rem_euclid(2) == 0 {
+                paint_pixel(win, env, &target0, i64::try_from(radial.round.0).unwrap_or(0), i64::try_from(radial.round.1).unwrap_or(0), color)?;
+            }
+        }
+    }
+    if let Some(end) = end_radial {
+        let logical = [
+            i32::try_from(end.floor.0).unwrap_or(0).saturating_add(target0.dc.window.0).saturating_sub(target0.dc.viewport.0),
+            i32::try_from(end.floor.1).unwrap_or(0).saturating_add(target0.dc.window.1).saturating_sub(target0.dc.viewport.1),
+        ];
+        if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+            current.attributes.position = logical;
+        }
+    }
+    Ok(Reply::Return(TRUE))
 }
 
 /// GDI の Chord: 楕円の弧と弦で囲んだ中を塗り、輪郭をペンで引く。

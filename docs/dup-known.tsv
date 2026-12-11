@@ -37,3 +37,4 @@ exact	crates/sake/src/win/ddraw/api.rs#write_out crates/sake/src/win/dsound/api.
 fragment	crates/sake/src/win/ddraw/api.rs#read_in crates/sake/src/win/dsound/api.rs#dread	ゲストメモリの読み出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 fragment	crates/sake/src/win/api.rs#create_event_a crates/sake/src/win/mutex.rs#create_mutex_a	同じ名前のオブジェクトを引く入口の骨格は並行するが、イベントは kome の ObjectId を直接保持して参照を増やし、mutex は鍵の表で所有と放棄を管理する。存続の規則が違うので意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	矩形の入口 (NULL の検査と装置の座標と空の検査) は RoundRect が角 0 のとき Rectangle へ委譲するのと同じ規則で並行する。枠の形は別なので意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#arc_line_spots crates/sake/src/win/gdi/draw.rs#line_spots	線の走査の骨格は同じだが、ArcTo は終点を半画素の精度で持ち、真ん中ちょうどの丸めも通常の線と逆方向に違う。共通にすると通常の LineTo の規則へ ArcTo だけの単位と ties が漏れるので意図した写し
