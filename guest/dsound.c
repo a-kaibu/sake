@@ -766,6 +766,26 @@ void entry(void) {
                 }
                 release_notify_buffer(jbuf, jn);
             }
+            /* 一度鳴らしてから後ろへ位置を戻したとき */
+            {
+                void *bbuf = make_notify_buffer(ds, 17640);
+                void *bn = bbuf != NULL ? notify_of(bbuf) : NULL;
+                if (bn != NULL) {
+                    HANDLE bev = CreateEventA(NULL, 0, 0, NULL);
+                    BYTE bp[8];
+                    for (i2 = 0; i2 < sizeof bp; i2++) { bp[i2] = 0; }
+                    poke32(bp, 0, 4410);
+                    poke32(bp, 4, (DWORD)bev);
+                    line("back-setup", (DWORD)((SNP)(*(void ***)bn)[3])(bn, 1, bp));
+                    line("back-play", (DWORD)((PLAY)(*(void ***)bbuf)[12])(bbuf, 0, 0, 0));
+                    line("back-wait1", WaitForSingleObject(bev, 100) == 0 ? 1 : 0);
+                    line("back-setpos", (DWORD)((SETPOS)(*(void ***)bbuf)[13])(bbuf, 0));
+                    line("back-wait2", WaitForSingleObject(bev, 100) == 0 ? 1 : 0);
+                    line("back-stop", (DWORD)((STOPF)(*(void ***)bbuf)[18])(bbuf));
+                    CloseHandle(bev);
+                }
+                release_notify_buffer(bbuf, bn);
+            }
             line("buf-rel", ((RELF)bv[2])(buf));
         }
     }

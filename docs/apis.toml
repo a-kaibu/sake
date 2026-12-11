@@ -7484,7 +7484,7 @@ unsupported = [
     "バッファでない通知対象",
     "大きすぎる通知の列",
 ]
-verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-dupevent, snp-playing-set, snp-playing-clear, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop, nat-wait-stop, pos0-wait, startpos-wait, loop-wait1, loop-wait2, jump-wait"]
+verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-dupevent, snp-playing-set, snp-playing-clear, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop, nat-wait-stop, pos0-wait, startpos-wait, loop-wait1, loop-wait2, jump-wait, back-wait1, back-wait2"]
 
 [[api]]
 module = "dsound"
@@ -7692,4 +7692,4 @@ unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
 ]
-verified = ["dsound.golden: setpos0-hr, setpos-outside"]
+verified = ["dsound.golden: setpos0-hr, setpos-outside, jump-setpos, jump-wait, back-setpos, back-wait2"]
