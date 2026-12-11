@@ -28,6 +28,7 @@ typedef struct {
 } Info;
 
 IMPORT DWORD WINAPI VirtualQuery(const void *address, Info *info, DWORD length);
+IMPORT BOOL WINAPI VirtualProtect(LPVOID address, DWORD size, DWORD protect, DWORD *old);
 IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
 
 #define MARK 1234u
@@ -185,6 +186,52 @@ static void edges(void) {
     VirtualFree((LPVOID)page, 0, MEM_RELEASE);
 }
 
+
+static void protect_result(const char *name, BOOL ret, DWORD old) {
+    put(name);
+    put(".ret=");
+    put_hex((DWORD)ret);
+    put(" error=");
+    put_hex(GetLastError());
+    put(" old=");
+    put_hex(old);
+    put("\r\n");
+}
+
+static void protecting(void) {
+    DWORD p = (DWORD)VirtualAlloc(NULL, 0x4000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    DWORD q = (DWORD)VirtualAlloc(NULL, 0x2000, MEM_RESERVE, PAGE_READWRITE);
+    DWORD old;
+    line("protect.allocated", (DWORD)(p != 0 && q != 0));
+    old = 0xdeadbeefu;
+    SetLastError(MARK);
+    { BOOL r = VirtualProtect((LPVOID)p, 0x1000, PAGE_READONLY, &old); protect_result("protect.readonly", r, old); }
+    query("protect.readonly.query", p, p);
+    old = 0xdeadbeefu;
+    SetLastError(MARK);
+    { BOOL r = VirtualProtect((LPVOID)(p + 0x1000), 0x1000, PAGE_EXECUTE_READWRITE, &old); protect_result("protect.exec", r, old); }
+    query("protect.exec.query", p + 0x1000, p);
+    old = 0xdeadbeefu;
+    SetLastError(MARK);
+    { BOOL r = VirtualProtect((LPVOID)p, 0x1800, PAGE_READWRITE, &old); protect_result("protect.span", r, old); }
+    query("protect.span.query", p + 0x1000, p);
+    old = 0xdeadbeefu;
+    SetLastError(MARK);
+    { BOOL r = VirtualProtect((LPVOID)p, 0x1000, 0, &old); protect_result("protect.invalid", r, old); }
+    old = 0xdeadbeefu;
+    SetLastError(MARK);
+    { BOOL r = VirtualProtect((LPVOID)p, 0, PAGE_READWRITE, &old); protect_result("protect.zero", r, old); }
+    old = 0xdeadbeefu;
+    SetLastError(MARK);
+    { BOOL r = VirtualProtect((LPVOID)q, 0x1000, PAGE_READWRITE, &old); protect_result("protect.reserved", r, old); }
+    old = 0xdeadbeefu;
+    SetLastError(MARK);
+    { BOOL r = VirtualProtect((LPVOID)(p + 0x2100), 0x100, PAGE_READONLY, &old); protect_result("protect.unaligned", r, old); }
+    query("protect.unaligned.query", p + 0x2000, p);
+    VirtualFree((LPVOID)p, 0, MEM_RELEASE);
+    VirtualFree((LPVOID)q, 0, MEM_RELEASE);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("vquery: start\r\n");
@@ -192,6 +239,7 @@ void entry(void) {
     regions();
     image();
     edges();
+    protecting();
     put("vquery: exit\r\n");
     ExitProcess(42);
 }

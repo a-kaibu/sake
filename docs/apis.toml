@@ -5641,6 +5641,14 @@ unsupported = [
 verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size_at_least, outside.top.error, outside.kernel.allocation, outside.kernel_last.size, outside.highest.error, length.short.error, length.long.ret, buffer.null.ret, buffer.readonly.error", "imgwrite.golden: data.before.size, data.before.protect, data.before_middle.base, zero.before.protect, data.guard.protect, data.untouched.size, data.written.protect, data.between.protect, data.by_api.protect, data.same_value.protect, zero.untouched.protect, zero.written.protect"]
 
 [[api]]
+module = "kernel32"
+name = "VirtualProtect"
+args = 4
+contract = "VirtualAlloc の領域の確定したページの権限を変え、受け取り先へ先頭のページの前の権限を書いて TRUE。アドレスと大きさはページの境へ広げる。無効な権限か大きさ 0 は ERROR_INVALID_PARAMETER で受け取り先は 0、予約だけのページを含む範囲は ERROR_INVALID_ADDRESS で受け取り先は PAGE_NOACCESS。成功でも失敗でも最後のエラーは変えるのは失敗のときだけ。"
+unsupported = ["VirtualAlloc で取っていない確保の中のアドレス", "PAGE_WRITECOPY、PAGE_EXECUTE_WRITECOPY", "PAGE_EXECUTE", "PAGE_GUARD、PAGE_NOCACHE、PAGE_WRITECOMBINE"]
+verified = ["vquery.golden: protect.readonly.ret, protect.exec.ret, protect.span.ret, protect.invalid.ret, protect.zero.ret, protect.reserved.ret, protect.unaligned.ret"]
+
+[[api]]
 module = "mpr"
 name = "WNetGetUniversalNameA"
 args = 4

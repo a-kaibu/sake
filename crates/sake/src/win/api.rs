@@ -82,13 +82,14 @@ macro_rules! api {
 pub(crate) use api;
 
 /// 実装している関数。
-pub static APIS: [Api; 18] = [
+pub static APIS: [Api; 19] = [
     api!("kernel32", "GetStdHandle", get_std_handle, 1),
     api!("kernel32", "WriteFile", write_file, 5),
     api!("kernel32", "ReadFile", read_file, 5),
     api!("kernel32", "VirtualAlloc", virtual_alloc, 4),
     api!("kernel32", "VirtualFree", virtual_free, 3),
     api!("kernel32", "VirtualQuery", virtual_query, 3),
+    api!("kernel32", "VirtualProtect", virtual_protect, 4),
     api!("kernel32", "CreateEventA", create_event_a, 4),
     api!("kernel32", "SetEvent", set_event, 1),
     api!("kernel32", "WaitForSingleObject", wait_for_single_object, 2),
@@ -389,6 +390,32 @@ fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, leng
         return win.fail(env, at.thread, WinError::NOACCESS, 0);
     }
     Ok(Reply::Return(super::vm::BasicInfo::LEN))
+}
+
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 権限を変える途中やメモリの操作の失敗なら `End`
+/// - 後: 権限を変えて受け取り先に前の権限を書き TRUE。できなければ最後のエラーを付けて FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::vquery vquery::the_default_host_matches_windows)
+fn virtual_protect(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, protect, old]: [u32; 4]) -> Result<Reply, End> {
+    match win.virtual_protect(env, addr, size, protect)? {
+        Ok(before) => {
+            match write_guest(win, env, at, old, &before.to_le_bytes())? {
+                Ok(()) => Ok(Reply::Return(TRUE)),
+                Err(reply) => Ok(reply),
+            }
+        }
+        Err(error) => {
+            // 実機は失敗でも受け取り先へ書く: 無効な指定は 0、確定していないページは PAGE_NOACCESS。
+            let reported: u32 = match error { WinError::INVALID_PARAMETER => 0, WinError::INVALID_ADDRESS => 1, _ => 0 };
+            match write_guest(win, env, at, old, &reported.to_le_bytes())? {
+                Ok(()) => win.fail(env, at.thread, error, FALSE),
+                Err(reply) => Ok(reply),
+            }
+        }
+    }
 }
 
 /// 同期の読み書きの、向きごとに違う部分。

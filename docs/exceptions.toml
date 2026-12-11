@@ -123,3 +123,21 @@ rule = "function-size"
 location = "crates/sake/src/win/ddraw/raster.rs#rasterize"
 reason = "三角形の中の判定から色・テクスチャ・ブレンド・深度まで同じ画素ごとの重みと座標を使う一段の経路。分けると途中の値の受け渡しが増える"
 covered_by = ["crates/sake/tests/d3d7zbuf.rs#the_d3d7zbuf_scenario_matches_windows"]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/api.rs"
+reason = "kernel32 の小さな関数は呼び出しの入口とエラーの付け方を 1 か所に集めている。分けると表と処理の対応が離れて読めない"
+covered_by = [
+    "crates/sake/tests/headless.rs#the_default_host_matches_windows",
+    "crates/sake/tests/vquery.rs#the_default_host_matches_windows",
+]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/vm.rs"
+reason = "仮想メモリの確保・解放・問合せ・保護は同じ領域の表とページの並びを使う。分けると不変条件が複数の場所に散る"
+covered_by = [
+    "crates/sake/tests/headless.rs#the_default_host_matches_windows",
+    "crates/sake/tests/vquery.rs#the_default_host_matches_windows",
+]

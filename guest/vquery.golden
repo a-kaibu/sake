@@ -227,4 +227,48 @@ buffer.null.ret=0x0000001c
 buffer.null.error=0x000004d2
 buffer.readonly.ret=0x00000000
 buffer.readonly.error=0x000003e6
+protect.allocated=0x00000001
+protect.readonly.ret=0x00000001 error=0x000004d2 old=0x00000004
+protect.readonly.query.ret=0x0000001c
+protect.readonly.query.error=0x000004d2
+protect.readonly.query.base=0x00000000
+protect.readonly.query.allocation=0x00000000
+protect.readonly.query.allocation_protect=0x00000004
+protect.readonly.query.size=0x00001000
+protect.readonly.query.state=0x00001000
+protect.readonly.query.protect=0x00000002
+protect.readonly.query.type=0x00020000
+protect.exec.ret=0x00000001 error=0x000004d2 old=0x00000004
+protect.exec.query.ret=0x0000001c
+protect.exec.query.error=0x000004d2
+protect.exec.query.base=0x00001000
+protect.exec.query.allocation=0x00000000
+protect.exec.query.allocation_protect=0x00000004
+protect.exec.query.size=0x00001000
+protect.exec.query.state=0x00001000
+protect.exec.query.protect=0x00000040
+protect.exec.query.type=0x00020000
+protect.span.ret=0x00000001 error=0x000004d2 old=0x00000002
+protect.span.query.ret=0x0000001c
+protect.span.query.error=0x000004d2
+protect.span.query.base=0x00001000
+protect.span.query.allocation=0x00000000
+protect.span.query.allocation_protect=0x00000004
+protect.span.query.size=0x00003000
+protect.span.query.state=0x00001000
+protect.span.query.protect=0x00000004
+protect.span.query.type=0x00020000
+protect.invalid.ret=0x00000000 error=0x00000057 old=0x00000000
+protect.zero.ret=0x00000000 error=0x00000057 old=0x00000000
+protect.reserved.ret=0x00000000 error=0x000001e7 old=0x00000001
+protect.unaligned.ret=0x00000001 error=0x000004d2 old=0x00000004
+protect.unaligned.query.ret=0x0000001c
+protect.unaligned.query.error=0x000004d2
+protect.unaligned.query.base=0x00002000
+protect.unaligned.query.allocation=0x00000000
+protect.unaligned.query.allocation_protect=0x00000004
+protect.unaligned.query.size=0x00001000
+protect.unaligned.query.state=0x00001000
+protect.unaligned.query.protect=0x00000002
+protect.unaligned.query.type=0x00020000
 vquery: exit

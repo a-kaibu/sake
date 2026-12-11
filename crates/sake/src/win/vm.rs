@@ -675,6 +675,48 @@ impl Windows {
         }
     }
 
+
+    /// `VirtualProtect`。成功すれば、変える前の先頭のページの権限 (`PAGE_*`)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 扱わない権限か確保なら `End`
+    /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域の中で確定していれば権限を変えて前の権限。違えば INVALID_ADDRESS @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::vquery vquery::the_default_host_matches_windows)
+    pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
+        const API: &str = "VirtualProtect";
+        let page_protect = match protect(protect_value) {
+            Protect::Valid(page_protect) => page_protect,
+            Protect::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
+            Protect::Unsupported(case) => return Err(End::Unsupported(Unsupported::Api { api: API, case })),
+        };
+        if size == 0 {
+            return Ok(Err(WinError::INVALID_PARAMETER));
+        }
+        let Some(pages) = Pages::covering(addr, size) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+        let Some((base, len)) = self.region_of(API, pages.first)? else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+        if !pages.within(base, len) {
+            return Ok(Err(WinError::INVALID_ADDRESS));
+        }
+        let runs = self.runs(env, pages)?;
+        let mut old = None;
+        for (_run, committed) in &runs {
+            let Some(prot) = committed else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+            if old.is_none() {
+                old = Some(PageProtect::from_prot(*prot).ok_or(state("PAGE_* に無い権限"))?.value());
+            }
+        }
+        for (run, committed) in runs {
+            let Some(current) = committed else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+            if current != page_protect.prot() {
+                let range = Va::new(run.first).range(u64::from(run.len())).ok_or(state("長さ 0 の並び"))?;
+                or_limit(env.protect(self.process, range, page_protect.prot()))?.map_err(End::Limit).map(|_| ())?;
+            }
+        }
+        Ok(Ok(old.unwrap_or(0)))
+    }
+
     /// 新しい領域を予約する。`commit` なら全体を確定する。
     ///
     /// # 契約
