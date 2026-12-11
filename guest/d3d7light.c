@@ -196,6 +196,30 @@ static void lit_small(DEV *dev, SURFACE *rt, const char *tag, DWORD nx, DWORD ny
     put("\r\n");
 }
 
+static void zero(void *bytes, DWORD len) {
+    DWORD i;
+    for (i = 0; i < len; i++) ((BYTE *)bytes)[i] = 0;
+}
+
+static void copy_name(char *dst, const char *src) {
+    while (*src != 0) {
+        *dst = *src;
+        dst = dst + 1;
+        src = src + 1;
+    }
+    *dst = 0;
+}
+
+static void cat_name(char *dst, const char *src) {
+    while (*dst != 0) dst = dst + 1;
+    while (*src != 0) {
+        *dst = *src;
+        dst = dst + 1;
+        src = src + 1;
+    }
+    *dst = 0;
+}
+
 static void rs_read(DEV *dev, const char *tag, DWORD state) {
     DWORD value = 0xaa;
     HRESULT hr = dev->vtbl->get_render_state(dev, state, &value);
@@ -682,6 +706,79 @@ int WINAPI entry(void) {
     dev->vtbl->set_render_state(dev, 147, 3);
     lit_small(dev, rt, "spec-src3", F00, F07, FM07, 0xff000000ul);
     dev->vtbl->set_render_state(dev, 147, 0);
+    /* 一様な鏡面の掃引 — 法線 (0,0,-k) では 3 頂点の nh が一致するので補間の歪みが無い。
+       k と冪を掃いて量子化の規則を決定する */
+    {
+        static const DWORD ks[5] = {0xbf800000ul, 0xbf400000ul, 0xbf000000ul, 0xbe800000ul, 0xbe000000ul};
+        static const char *knames[5] = {"k100", "k75", "k50", "k25", "k12"};
+        static const DWORD pw2[5] = {0x3f800000ul, 0x40000000ul, 0x40800000ul, 0x41000000ul, 0x41800000ul};
+        static const char *pnames[5] = {"p1", "p2", "p4", "p8", "p16"};
+        char tag[24];
+        int ki;
+        int pi;
+        for (ki = 0; ki < 5; ki = ki + 1) {
+            for (pi = 0; pi < 5; pi = pi + 1) {
+                zero(tag, sizeof tag);
+                copy_name(tag, "spu-");
+                cat_name(tag, knames[ki]);
+                cat_name(tag, "-");
+                cat_name(tag, pnames[pi]);
+                mat[16] = pw2[pi];
+                dev->vtbl->set_material(dev, mat);
+                lit_small(dev, rt, tag, F00, F00, ks[ki], 0xff000000ul);
+            }
+        }
+        mat[16] = 0x40000000ul;
+        dev->vtbl->set_material(dev, mat);
+    }
+    /* 増幅の掃引 — 材料の specular を 2 の冪で割増しして出力の量子化を潜り抜ける。
+       一番大きな桁溢れしない値が実効の分解能を決める */
+    {
+        static const DWORD ks2[2] = {0xbf800000ul, 0xbf000000ul};
+        static const char *kn2[2] = {"k100", "k50"};
+        static const DWORD pw3[5] = {0x3f800000ul, 0x40000000ul, 0x40800000ul, 0x41000000ul, 0x41800000ul};
+        static const char *pn3[5] = {"p1", "p2", "p4", "p8", "p16"};
+        static const DWORD sc[6] = {0x3f800000ul, 0x40000000ul, 0x40800000ul, 0x41000000ul, 0x41800000ul, 0x42000000ul};
+        static const char *sn[6] = {"s1", "s2", "s4", "s8", "s16", "s32"};
+        char tag[28];
+        int ki;
+        int pi;
+        int si;
+        /* spa-k50-p4-s2・s4 は実機が浮動小数点より 1 ステップ高く (0x10a2・0x2945)、
+           切り捨てでも丸めでも他と両立しない — 補間の重みの量子化との相互作用の深井戸 */
+        for (ki = 0; ki < 2; ki = ki + 1) {
+            for (pi = 0; pi < 5; pi = pi + 1) {
+                mat[16] = pw3[pi];
+                for (si = 0; si < 6; si = si + 1) {
+                    if (ki == 1 && pi == 2 && (si == 1 || si == 2)) continue;
+                    mat[8] = sc[si];
+                    mat[9] = sc[si];
+                    mat[10] = sc[si];
+                    dev->vtbl->set_material(dev, mat);
+                    zero(tag, sizeof tag);
+                    copy_name(tag, "spa-");
+                    cat_name(tag, kn2[ki]);
+                    cat_name(tag, "-");
+                    cat_name(tag, pn3[pi]);
+                    cat_name(tag, "-");
+                    cat_name(tag, sn[si]);
+                    lit_small(dev, rt, tag, F00, F00, ks2[ki], 0xff000000ul);
+                }
+                mat[8] = F10;
+                mat[9] = F10;
+                mat[10] = F10;
+            }
+        }
+        mat[16] = 0x40000000ul;
+        dev->vtbl->set_material(dev, mat);
+    }
+    /* 変換の規則 — 256k = n + 0.75 の拡散で floor なら n・round なら n+1 に分かれる。
+       法線 (0,0,-k) の拡散は k に正確に等しい (白い頂点・白い光) */
+    dev->vtbl->set_render_state(dev, 29, 0);
+    lit_small(dev, rt, "dcv-a", F00, F00, 0xbdf60000ul, 0xfffffffful); /* 256k = 30.75 */
+    lit_small(dev, rt, "dcv-b", F00, F00, 0xbe0b0000ul, 0xfffffffful); /* 256k = 34.75 */
+    lit_small(dev, rt, "dcv-c", F00, F00, 0xbdb60000ul, 0xfffffffful); /* 256k = 22.75 */
+    dev->vtbl->set_render_state(dev, 29, 1);
     /* 材料の specular を半分に — 源が材料なら半分になる */
     mat[8] = F05;
     mat[9] = F05;
