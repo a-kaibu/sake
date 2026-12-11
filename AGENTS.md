@@ -61,6 +61,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - PlgBlt: 逆アフィンを整数の有理数演算で (床への除算 floor_div、clippy の浮動小数点禁止を回避)
 - GradientFill: 16bit 道は切り捨て補間、8bit は上位バイト。番号検査は off-by-one で寛容 (>nvertices でのみ FALSE)
 - LineTo: 終点を含まない・位置は終点へ・浅い線は主軸に進め従軸は真ん中丸め (2i·minor+major)/(2·major)
+- PolyBezier/PolyBezierTo: 曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、頂点の間は grid intersect quantization (画素の菱形を横切るか、終点の菱形は外す) の化粧線で結ぶ。PolyBezier は 3n+1 個、PolyBezierTo は 3n 個の点が要る。
 - Rectangle: [l,r)×[t,b) ブラシで塗り枠をペンで上書き
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)

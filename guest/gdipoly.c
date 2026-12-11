@@ -8,6 +8,10 @@ IMPORT BOOL WINAPI Polygon(HDC dc, const void *points, int count);
 IMPORT int WINAPI SetPolyFillMode(HDC dc, int mode);
 IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, DWORD color);
 IMPORT HGDIOBJ WINAPI CreateSolidBrush(DWORD color);
+IMPORT BOOL WINAPI PolyBezier(HDC dc, const void *points, DWORD count);
+IMPORT BOOL WINAPI PolyBezierTo(HDC dc, const void *points, DWORD count);
+IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
+IMPORT BOOL WINAPI GetCurrentPositionEx(HDC dc, POINT *out);
 
 static BITMAPINFO256 info;
 
@@ -84,6 +88,54 @@ void entry(void) {
     ret = (DWORD)Polygon(dstdc, star, 5);
     line("wind", ret);
     dump(dp, 0, 9, 9, 15, 2);
+    /* PolyBezier: 1 区間 (2,2) (5,2) (8,5) (11,8) — 画素の並びを測る */
+    {
+        static LONG bez[8];
+        static LONG bez2[12];
+        POINT at;
+        bez[0] = 2; bez[1] = 2; bez[2] = 5; bez[3] = 2; bez[4] = 8; bez[5] = 5; bez[6] = 11; bez[7] = 8;
+        for (i = 0; i < 16 * 16; i++) {
+            dp[i] = 0;
+        }
+        ret = (DWORD)PolyBezier(dstdc, bez, 4);
+        line("bez", ret);
+        dump(dp, 1, 1, 12, 9, 3);
+        at.x = 777;
+        at.y = 777;
+        GetCurrentPositionEx(dstdc, &at);
+        put("bez.pos=");
+        put_hex((DWORD)at.x);
+        put(" ");
+        put_hex((DWORD)at.y);
+        put("\r\n");
+        /* PolyBezierTo: (1,10) から 2 区間分の点 6 個 — 位置は最後の点に移るか */
+        bez2[0] = 4; bez2[1] = 10; bez2[2] = 7; bez2[3] = 13; bez2[4] = 10; bez2[5] = 10;
+        bez2[6] = 13; bez2[7] = 10; bez2[8] = 13; bez2[9] = 13; bez2[10] = 10; bez2[11] = 13;
+        for (i = 0; i < 16 * 16; i++) {
+            dp[i] = 0;
+        }
+        MoveToEx(dstdc, 1, 10, NULL);
+        ret = (DWORD)PolyBezierTo(dstdc, bez2, 6);
+        line("bezto", ret);
+        dump(dp, 0, 9, 14, 14, 4);
+        at.x = 777;
+        at.y = 777;
+        GetCurrentPositionEx(dstdc, &at);
+        put("bezto.pos=");
+        put_hex((DWORD)at.x);
+        put(" ");
+        put_hex((DWORD)at.y);
+        put("\r\n");
+        /* 検査: 数が足りない・3 の倍数でない・NULL */
+        ret = (DWORD)PolyBezier(dstdc, bez, 3);
+        line("bez.few", ret);
+        ret = (DWORD)PolyBezier(dstdc, bez, 5);
+        line("bez.odd", ret);
+        ret = (DWORD)PolyBezier(NULL, bez, 4);
+        line("bez.null", ret);
+        ret = (DWORD)PolyBezierTo(dstdc, bez2, 2);
+        line("bezto.few", ret);
+    }
     /* 検査 */
     ret = (DWORD)Polygon(NULL, tri, 3);
     line("null.dc", ret);

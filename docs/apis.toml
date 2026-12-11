@@ -4611,6 +4611,22 @@ verified = ["gdiplg.golden: axis, rot90, shear, null.dc, neg.width, zero.width"]
 
 [[api]]
 module = "gdi32"
+name = "PolyBezier"
+args = 3
+contract = "3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。点の数が 3n+1 でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。"
+unsupported = ["読めない点", "32 ビットの平坦化器を越える大きい曲線", "破線のペン", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdipoly.golden: bez, bez.pos, bez.few, bez.odd, bez.null"]
+
+[[api]]
+module = "gdi32"
+name = "PolyBezierTo"
+args = 3
+contract = "現在の位置から 3 次のベジェ曲線をペンで引き、位置は最後に使った点に移る。点の数が 3 の倍数でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。"
+unsupported = ["読めない点", "32 ビットの平坦化器を越える大きい曲線", "破線のペン", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+verified = ["gdipoly.golden: bezto, bezto.pos, bezto.few"]
+
+[[api]]
+module = "gdi32"
 name = "PolyPolygon"
 args = 4
 contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。"
