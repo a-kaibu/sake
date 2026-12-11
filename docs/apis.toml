@@ -426,6 +426,14 @@ verified = ["stock.golden: solid.indirect, width0.indirect, width3.dash.indirect
 
 [[api]]
 module = "gdi32"
+name = "ExtCreatePen"
+args = 5
+contract = "LOGBRUSH (単色) の色でペンを作る。化粧のペンは線の種類 0 から 5 と 8 (PS_ALTERNATE) で太さは 1 のみ、6・7・9 と他の太さは NULL と ERROR_INVALID_PARAMETER (CreatePen のように直さない)。PS_GEOMETRIC (0x10000) の幾何のペンは太さに関わらず作れる。PS_NULL の色は 0 で GetObjectA は LOGPEN の形、他は EXTLOGPEN の形。最後のエラーは変えない。"
+unsupported = ["単色でないブラシ", "利用者の模様の指定"]
+verified = ["stock.golden: extstyle.0x00000000, extstyle.0x00000005, extstyle.0x00000006, extstyle.0x00000008, extpen.width2, extpen.geometric, extpen.null"]
+
+[[api]]
+module = "gdi32"
 name = "CreatePolygonRgn"
 args = 3
 contract = "多角形の領域を作る。整数の走査線で辺との交差を対にし、整数の x で両端を含まない (描画の Polygon の画素の中心の規則とは違う)。NULL や頂数が 2 より小さいか知らない形なら 0。"
@@ -691,7 +699,7 @@ module = "gdi32"
 name = "Ellipse"
 args = 5
 contract = "楕円の中をブラシで塗り枠をペンで引く。中心と半径は整数 (left+(right−left)÷2、(right−left)÷2)。枠は中点の楕円の技法の画素で、中は行ごとに枠の両端の間。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero"]
 
 [[api]]
@@ -4146,8 +4154,8 @@ verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, le
 module = "gdi32"
 name = "LineTo"
 args = 3
-contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進めて従う方向は真ん中に丸める ((2×歩み×差+主)÷(2×主))。DC が NULL なら FALSE。"
-unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進めて従う方向は真ん中に丸める ((2×歩み×差+主)÷(2×主))。DC が NULL なら FALSE。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。消灯は OPAQUE なら背景の色で塗り、TRANSPARENT なら描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
+unsupported = ["太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiline.golden: horz, pos, null.dc"]
 
 [[api]]
@@ -4598,7 +4606,7 @@ module = "gdi32"
 name = "PolyPolygon"
 args = 4
 contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。"
-unsupported = ["DC でないハンドル", "読めない点", "読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "実線でないペン", "太いペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["DC でないハンドル", "読めない点", "読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: pp, pp.null"]
 
 [[api]]
@@ -4606,7 +4614,7 @@ module = "gdi32"
 name = "Polygon"
 args = 3
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
-unsupported = ["読めない点", "実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["読めない点", "破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero"]
 
 [[api]]
@@ -4716,8 +4724,8 @@ verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis
 module = "gdi32"
 name = "Rectangle"
 args = 5
-contract = "枠をペンで中をブラシで塗る。右と下は含まない ([left,right)×[top,bottom))。DC が NULL なら FALSE。"
-unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+contract = "枠をペンで中をブラシで塗る。右と下は含まない ([left,right)×[top,bottom))。DC が NULL なら FALSE。PS_NULL なら枠を引かず、PS_INSIDEFRAME は太さ 1 まで実線と同じ。"
+unsupported = ["破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiline.golden: rect"]
 
 [[api]]
@@ -4725,7 +4733,7 @@ module = "gdi32"
 name = "RoundRect"
 args = 7
 contract = "角を楕円の弧にした矩形の中をブラシで塗り枠をペンで引く。右と下は含まない。角が 0x0 なら Rectangle と同じ。実機で測った角では、浅い角の行は両側に連なり、角 6x4 の下辺だけ両側に 1 画素ずつ長い。DC が NULL なら FALSE。"
-unsupported = ["実線でないペン", "太いペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiround.golden: round, round.b, round.c, zero.corner, null.dc"]
 
 [[api]]

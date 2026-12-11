@@ -172,6 +172,8 @@ pub struct Attributes {
     pub polyfill: u32,
     /// ペンの混ぜ方 (SetROP2 の値そのまま。作ったときは R2_COPYPEN = 13)。
     pub rop2: u32,
+    /// 破線の位相 (最後に位置を動かしてから線の主軸に進んだ画素数。MoveToEx で 0 に戻る)。
+    pub dash: u32,
     /// 文字の揃え (SetTextAlign の値そのまま。作ったときは 0。guest/gditext.golden)。
     pub align: u32,
     /// 文字の間隔 (SetTextCharacterExtra の値そのまま。作ったときは 0。guest/gditext.golden)。
@@ -185,7 +187,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1 };
+    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1 };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。

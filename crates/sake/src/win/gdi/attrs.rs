@@ -288,6 +288,10 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     }
     let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     *point_of(&mut current.attributes, which) = [x.cast_signed(), y.cast_signed()];
+    if matches!(which, Point::Position) {
+        // 破線の位相は位置を動かすと 0 に戻る (kikizake lines の style-* で測った規則)。
+        current.attributes.dash = 0;
+    }
     Ok(Reply::Return(TRUE))
 }
 

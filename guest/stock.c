@@ -28,6 +28,7 @@ typedef struct {
 IMPORT DWORD WINAPI GetObjectType(HGDIOBJ object);
 IMPORT HPEN WINAPI CreatePen(int style, int width, COLORREF color);
 IMPORT HPEN WINAPI CreatePenIndirect(const LOGPEN *pen);
+IMPORT HPEN WINAPI ExtCreatePen(DWORD style, DWORD width, const void *brush, DWORD style_count, const DWORD *user_style);
 
 #define MARK 1234u
 #define BLACK_PEN 7
@@ -223,6 +224,49 @@ void entry(void) {
     made("paletteindex", 0, 1, 0x01000005u);
     made("palettergb", 0, 1, 0x02112233u);
     made("highbyte", 0, 1, 0xFF112233u);
+
+    /* ExtCreatePen: 化粧のペンは線の種類 8 (PS_ALTERNATE) も作れる。幅と種類の規則を測る。 */
+    {
+        static const struct { UINT style; COLORREF color; DWORD hatch; } solid = { 0, RGB(0x11, 0x22, 0x33), 0 };
+        for (style = 0; style <= 9; style++) {
+            SetLastError(MARK);
+            pen = ExtCreatePen((DWORD)style, 1, &solid, 0, NULL);
+            indexed("extstyle", style, pen != NULL);
+            if (pen != NULL) {
+                dump("  object", pen, 16);
+                dump("  object.24", pen, 24);
+                DeleteObject(pen);
+            }
+        }
+        SetLastError(MARK);
+        pen = ExtCreatePen(0, 2, &solid, 0, NULL);
+        result("extpen.width2", pen != NULL);
+        if (pen != NULL) {
+            dump("  object", pen, 16);
+            DeleteObject(pen);
+        }
+        SetLastError(MARK);
+        pen = ExtCreatePen(0x00010000, 3, &solid, 0, NULL);
+        result("extpen.geometric", pen != NULL);
+        if (pen != NULL) {
+            dump("  object", pen, 16);
+            dump("  object.24", pen, 24);
+            DeleteObject(pen);
+        }
+        SetLastError(MARK);
+        pen = ExtCreatePen(0x00010001, 1, &solid, 0, NULL);
+        result("extpen.geo.dash", pen != NULL);
+        if (pen != NULL) {
+            DeleteObject(pen);
+        }
+        SetLastError(MARK);
+        pen = ExtCreatePen(5, 1, &solid, 0, NULL);
+        result("extpen.null", pen != NULL);
+        if (pen != NULL) {
+            dump("  object", pen, 16);
+            DeleteObject(pen);
+        }
+    }
 
     memory = CreateCompatibleDC(NULL);
     pen = CreatePen(0, 1, RGB(9, 8, 7));

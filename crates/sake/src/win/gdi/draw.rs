@@ -1124,18 +1124,63 @@ fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> R
 /// - 拒む: 色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値
 fn pen_color(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<u32, End> {
-    let Some(pen) = win.gdi.pen(dc.pen) else {
-        return Ok(0);
-    };
+    let pen = pen_draw(win, api, pixels, dc)?;
     if pen.style != 0 {
         return Err(unsupported(api, "実線でないペン"));
     }
+    Ok(pen.color)
+}
+
+/// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 破線 (1 から 4 と 8) か太いペンか幾何のペン、色表が空の 8 ビット以下の DIB なら `End`
+/// - 後: 枠の色 (PS_NULL なら `None`、PS_INSIDEFRAME は実線の色)
+fn pen_frame(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<Option<u32>, End> {
+    let pen = pen_draw(win, api, pixels, dc)?;
+    if pen.style == 5 {
+        return Ok(None);
+    }
+    if pen.style != 0 && pen.style != 6 {
+        return Err(unsupported(api, "破線のペンの枠"));
+    }
+    Ok(Some(pen.color))
+}
+
+/// 線を引くペン: 転送先の形式の色と線の種類。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
+/// - 後: ペンの COLORREF の転送先の画素の値と、ペンの線の種類 (0 から 6)
+struct PenDraw {
+    /// 転送先の画素の値の色。
+    color: u32,
+    /// 線の種類 (PS_SOLID 0 から PS_INSIDEFRAME 6)。
+    style: u32,
+}
+
+/// ペンの色を転送先の形式にし、線の種類とともに返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
+/// - 後: ペンの COLORREF の転送先の画素の値と線の種類
+fn pen_draw(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<PenDraw, End> {
+    let Some(pen) = win.gdi.pen(dc.pen) else {
+        return Ok(PenDraw { color: 0, style: 0 });
+    };
     if pen.width > 1 {
         return Err(unsupported(api, "太いペン"));
     }
+    if pen.style & 0x0001_0000 != 0 {
+        return Err(unsupported(api, "幾何のペン"));
+    }
     let byte = |shift: u32| u8::try_from(pen.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let color = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
-    to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))
+    let raw = to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
+    Ok(PenDraw { color: raw, style: pen.style })
 }
 
 /// ペンの混ぜ方 (ROP2): ペンと転送先のビットごとの組合せ。実機で測った規則 (guest/gdiline.golden の x 行)。
@@ -1232,6 +1277,19 @@ fn paint_rows(win: &mut Windows, env: &mut Env<'_>, target: &Target, rows: &std:
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
 fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
+    for (x, y) in line_spots((x0, y0), (x1, y1))? {
+        paint_pixel(win, env, target, x, y, color)?;
+    }
+    Ok(())
+}
+
+/// 線の画素の並び (終点は含まない。実機で測った規則: 主な方向に 1 ずつ進め、従う方向は真ん中に丸める)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 座標の引き算や歩みがあふれれば `End`
+/// - 後: 始点から終点の手前までの画素の並び (同じ点なら空)
+fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     let dx = x1.checked_sub(x0).ok_or(state("線の長さ"))?;
     let dy = y1.checked_sub(y0).ok_or(state("線の長さ"))?;
     let adx = dx.unsigned_abs();
@@ -1239,7 +1297,7 @@ fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i
     let (major, minor) = if adx >= ady { (adx, ady) } else { (ady, adx) };
     let steps = i64::try_from(major).map_err(|_| state("線の長さ"))?;
     if steps == 0 {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let sx: i64 = if dx < 0 { -1 } else { 1 };
     let sy: i64 = if dy < 0 { -1 } else { 1 };
@@ -1254,8 +1312,85 @@ fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i
         };
         spots.push((x, y));
     }
-    for (x, y) in spots {
-        paint_pixel(win, env, target, x, y, color)?;
+    Ok(spots)
+}
+
+/// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3。他は空
+fn dash_pattern(style: u32) -> &'static [u32] {
+    match style {
+        1 => &[18, 6],
+        2 => &[3, 3],
+        3 => &[9, 6, 3, 6],
+        4 => &[9, 3, 3, 3, 3, 3],
+        8 => &[1, 1],
+        _ => &[],
+    }
+}
+
+/// 破線の位相 `phase` (進んだ画素数) で画素が灯くか。点灯と消灯の帯を繰り返す。
+///
+/// # 契約
+/// - 前: `pattern` は点灯・消灯の画素数の交互の並び (点灯から始まる)、空でない
+/// - 拒む: なし
+/// - 後: 位相の画素が点灯の帯にあれば真
+fn dash_lit(pattern: &[u32], phase: u32) -> bool {
+    let period: u32 = pattern.iter().sum();
+    if period == 0 {
+        return true;
+    }
+    let mut rest = phase.checked_rem(period).unwrap_or(0);
+    for (index, run) in pattern.iter().enumerate() {
+        if rest < *run {
+            return index % 2 == 0;
+        }
+        rest = rest.saturating_sub(*run);
+    }
+    true
+}
+
+/// 線の画素をペンの線の種類で書く。破線は位相を `target.dc` から読み、進んだ分を `dc` の属性へ書き戻す。
+/// 消灯の画素は、背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* で実機から測った規則)。
+///
+/// # 契約
+/// - 前: `target` は用意済み
+/// - 拒む: `line_spots` か帯を読み書きできなければ `End`
+/// - 後: 画素を線の種類で書き、破線なら DC の位相を進める
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn draw_styled_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, dc: u32, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw) -> Result<(), End> {
+    let spots = line_spots((x0, y0), (x1, y1))?;
+    let pattern = dash_pattern(pen.style);
+    if pen.style == 5 {
+        // PS_NULL: 何も描かない (位置は呼び出し側が動かす)。
+        return Ok(());
+    }
+    if pattern.is_empty() {
+        // 実線 (PS_INSIDEFRAME は線では実線と同じ)。
+        for (x, y) in spots {
+            paint_pixel(win, env, target, x, y, pen.color)?;
+        }
+        return Ok(());
+    }
+    let mode = target.dc.attributes.mode;
+    let byte = |shift: u32| u8::try_from(target.dc.attributes.background.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
+    let back = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
+    let back = to_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", "色表が空の DIB"))?;
+    let start = target.dc.attributes.dash;
+    for (index, (x, y)) in spots.iter().enumerate() {
+        let phase = start.saturating_add(u32::try_from(index).unwrap_or(u32::MAX));
+        if dash_lit(pattern, phase) {
+            paint_pixel(win, env, target, *x, *y, pen.color)?;
+        } else if mode == 2 {
+            paint_pixel(win, env, target, *x, *y, back)?;
+        }
+    }
+    let steps = u32::try_from(spots.len()).unwrap_or(u32::MAX);
+    if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+        current.attributes.dash = start.saturating_add(steps);
     }
     Ok(())
 }
@@ -1280,10 +1415,10 @@ pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
         return Ok(Reply::Return(FALSE));
     }
     let target = target(win, API, dc)?;
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
     let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
-    draw_line(win, env, &target, (x0, y0), (x1, y1), color)?;
+    draw_styled_line(win, env, &target, dc, (x0, y0), (x1, y1), &pen)?;
     // 位置を終点に (装置の座標ではなく論理のまま)。
     if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
         current.attributes.position = [x.cast_signed(), y.cast_signed()];
@@ -1308,18 +1443,28 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
         return Ok(Reply::Return(FALSE));
     }
     let target = target(win, API, dc)?;
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
     let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
-    // 中をブラシで: [l+1, r-1) × [t+1, b-1)。枠はペンで 4 辺 (右と下の端は含まない)。
+    // 幅か高さが 0 か逆なら、実機は枠も中も描かず TRUE (kikizake lines の実機)。
+    if r <= l || b <= t {
+        return Ok(Reply::Return(TRUE));
+    }
+    // 中は枠の内側の [l+1, r-1) × [t+1, b-1) だけ。PS_NULL では縁にブラシが残らない
+    // (1x1 の矩形は内側が空なので何も描かれない — kikizake lines の実機)。
     let brush = selected_brush(win, &target.dc)?;
-    let area = Area { left: l, top: t, right: r, bottom: b };
-    // 先にブラシで全体を塗り、枠をペンで上書きする。
+    let area = Area { left: l.saturating_add(1), top: t.saturating_add(1), right: r.saturating_sub(1), bottom: b.saturating_sub(1) };
     if !matches!(brush, Brush::Hollow) {
         fill(win, env, API, &target, area, brush, PATCOPY)?;
     }
-    for (x0, y0, x1, y1) in [(l, t, r, t), (l, b.checked_sub(1).ok_or(state("矩形"))?, r, b.checked_sub(1).ok_or(state("矩形"))?), (l, t, l, b), (r.checked_sub(1).ok_or(state("矩形"))?, t, r.checked_sub(1).ok_or(state("矩形"))?, b)] {
-        draw_line(win, env, &target, (x0, y0), (x1, y1), color)?;
+    if let Some(color) = frame {
+        // 枠は角を結ぶ閉じた折れ線: (l,t)→(r-1,t)→(r-1,b-1)→(l,b-1)→(l,t)。
+        // 線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯る (kikizake lines の実機)。
+        let right_edge = r.saturating_sub(1);
+        let bottom_edge = b.saturating_sub(1);
+        for ((x0, y0), (x1, y1)) in [((l, t), (right_edge, t)), ((right_edge, t), (right_edge, bottom_edge)), ((right_edge, bottom_edge), (l, bottom_edge)), ((l, bottom_edge), (l, t))] {
+            draw_line(win, env, &target, (x0, y0), (x1, y1), color)?;
+        }
     }
     Ok(Reply::Return(TRUE))
 }
@@ -1645,7 +1790,7 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
     let ry = height.checked_div(2).ok_or(state("楕円の半径"))?;
     let cx = l.checked_add(rx).ok_or(state("楕円の中心"))?;
     let cy = t.checked_add(ry).ok_or(state("楕円の中心"))?;
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
     let pixels = ellipse_outline(cx, cy, rx, ry);
     // 行ごとに集める。
@@ -1653,9 +1798,11 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
     for (x, y) in pixels {
         rows.entry(y).or_default().push(x);
     }
-    // 先に中をブラシで (Hollow なら塗らない)、枠をペンで。
+    // 先に中をブラシで (Hollow なら塗らない)、枠をペンで。PS_NULL なら枠を引かない。
     fill_rows(win, env, API, &target, &rows, brush)?;
-    paint_rows(win, env, &target, &rows, color)?;
+    if let Some(color) = frame {
+        paint_rows(win, env, &target, &rows, color)?;
+    }
     Ok(Reply::Return(TRUE))
 }
 
@@ -1689,7 +1836,7 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
     if rx == 0 || ry == 0 {
         return rectangle(win, env, at, [dc, left, top, right, bottom]);
     }
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
     let bottom_last = b.saturating_sub(1);
     let top_corner = t.saturating_add(ry);
@@ -1737,7 +1884,9 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
         }
     }
     fill_rows(win, env, API, &target, &rows, brush)?;
-    paint_rows(win, env, &target, &rows, color)?;
+    if let Some(color) = frame {
+        paint_rows(win, env, &target, &rows, color)?;
+    }
     Ok(Reply::Return(TRUE))
 }
 
@@ -1887,13 +2036,15 @@ pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
     let target = target(win, API, dc)?;
     // 頂点を読んで装置の座標にする。
     let verts = read_points(win, env, API, &target, points, count)?;
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(win, env, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
-    draw_loop(win, env, &target, &verts, color)?;
+    if let Some(color) = frame {
+        draw_loop(win, env, &target, &verts, color)?;
+    }
     Ok(Reply::Return(TRUE))
 }
 
@@ -1937,14 +2088,16 @@ pub(super) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u
         loops.push(all.iter().skip(at).take(len).copied().collect());
         at = at.saturating_add(len);
     }
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(win, env, &target, &loops, winding, &pat, hollow)?;
-    for verts in &loops {
-        draw_loop(win, env, &target, verts, color)?;
+    if let Some(color) = frame {
+        for verts in &loops {
+            draw_loop(win, env, &target, verts, color)?;
+        }
     }
     Ok(Reply::Return(TRUE))
 }
@@ -2583,12 +2736,12 @@ pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
         return Ok(Reply::Return(FALSE));
     }
     let target = target(win, API, dc)?;
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     let spots = read_points(win, env, API, &target, points, count)?;
     let mut iter = spots.iter();
     let mut prev = *iter.next().ok_or(state("点の列"))?;
     for next in iter {
-        draw_line(win, env, &target, prev, *next, color)?;
+        draw_styled_line(win, env, &target, dc, prev, *next, &pen)?;
         prev = *next;
     }
     Ok(Reply::Return(TRUE))
@@ -2612,13 +2765,13 @@ pub(super) fn polyline_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
         return Ok(Reply::Return(FALSE));
     }
     let target = target(win, API, dc)?;
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     let spots = read_points(win, env, API, &target, points, count)?;
     let start = target.dc.attributes.position;
     let (sx, sy) = target.dc.device(start[0], start[1]);
     let mut prev = (sx, sy);
     for next in spots.iter() {
-        draw_line(win, env, &target, prev, *next, color)?;
+        draw_styled_line(win, env, &target, dc, prev, *next, &pen)?;
         prev = *next;
     }
     // 位置は最後の点の論理の座標。

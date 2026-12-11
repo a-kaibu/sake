@@ -2,7 +2,6 @@
 fragment	crates/sake/src/win/ddraw/api.rs#wanted crates/sake/src/win/ddraw/api.rs#wanted	連鎖の記述と通常の面の記述はフラグの組と caps の表が違う別の解釈で、検査の順序が同じ形になるのは意図した写し。共通にすると分岐が増えて読めない
 fragment	crates/sake/src/win/gdi/api.rs#create_dib_pattern_brush_pt crates/sake/src/win/gdi/api.rs#create_dib_section	DIB の見出しの検査は同じ規則だが、片方はビットマップを作り、片方は見出しの後ろに続く画素を読んでブラシを作る。使う値 (色表の扱い・大きさの検査) が違うので、共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#bit_blt crates/sake/src/win/gdi/draw.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
-fragment	crates/sake/src/win/gdi/draw.rs#line_to crates/sake/src/win/gdi/draw.rs#rectangle	入り口 (NULL の検査と DC とペンの色の用意) は描くものが違う API で並行するだけで、写す中身 (線と矩形) は別。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/gdi/blend.rs#gdi_alpha_blend crates/sake/src/win/gdi/blend.rs#gdi_transparent_blt	画素の並びは blend_spots に抽出済みで、残りの形は画素ごとに書く骨格が転送ごとに並行するだけ (合成と鍵の規則は別)。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#draw_arc_shape crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	入り口 (NULL の検査・DC・ペンとブラシの用意) は図形ごとに並行するだけで、画素の選び方は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs#round_rect	角や半径から行ごとの画素を集める骨格は曲線の図形に共通だが、画素の選び方 (楕円全体と丸い角の矩形) は別。意図した写し
@@ -37,3 +36,4 @@ exact	crates/sake/src/win/ddraw/api.rs#guid crates/sake/src/win/dsound/api.rs#gu
 exact	crates/sake/src/win/ddraw/api.rs#write_out crates/sake/src/win/dsound/api.rs#dwrite	ゲストメモリへの書き出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#read_in crates/sake/src/win/dsound/api.rs#dread	ゲストメモリの読み出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 fragment	crates/sake/src/win/api.rs#create_event_a crates/sake/src/win/mutex.rs#create_mutex_a	同じ名前のオブジェクトを引く入口の骨格は並行するが、イベントは kome の ObjectId を直接保持して参照を増やし、mutex は鍵の表で所有と放棄を管理する。存続の規則が違うので意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	矩形の入口 (NULL の検査と装置の座標と空の検査) は RoundRect が角 0 のとき Rectangle へ委譲するのと同じ規則で並行する。枠の形は別なので意図した写し

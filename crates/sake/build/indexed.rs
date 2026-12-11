@@ -505,7 +505,7 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
                 format!("Object::Brush(Brush::Solid(Rgb {{ red: {red}, green: {green}, blue: {blue} }}))")
             }
             (OBJ_BRUSH, [1, 0, 0], None) => "Object::Brush(Brush::Hollow)".to_owned(),
-            (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: {color:#x} }}, Life::Live)"),
+            (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: {color:#x}, ext: false }}, Life::Live)"),
             (OBJ_FONT, [a, b, c, d, e, f, g], Some(face)) if face.is_ascii() && face.len() < 32 => {
                 format!("Object::Font(Font {{ header: [{a:#x}, {b:#x}, {c:#x}, {d:#x}, {e:#x}, {f:#x}, {g:#x}], face: *b\"{padded}\", memfont: 0 }}, Life::Live)", padded = padded_face(face))
             }
