@@ -57,7 +57,9 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 
-- TransparentBlt/StretchBlt 拡大: 中央サンプル floor((2x+1)·sw/(2·dw))。StretchBlt 縮小: BLACKONWHITE=AND・WHITEONBLACK=OR・COLORONCOLOR=中央1画素・HALFTONE=端点写像 x·(sw−1)/(dw−1)
+- TransparentBlt/StretchBlt 拡大: 中央サンプル floor((2x+1)·sw/(2·dw))。StretchBlt 縮小: BLACKONWHITE=AND・WHITEONBLACK=OR・COLORONCOLOR=中央1画素
+- StretchBlt の範囲外と負の大きさ (target/kz/stprobe で実機測定): 正の大きさは元の枠で写像して範囲外に写る転送先を書かないだけ。負の大きさは正規化→切り詰め→転送先を比で調整→切り詰めた写像の反転。±1 の近似倍率は**両方向とも差が 1 以内**のときだけ 1 対 1 に対応する (端を落とすか繰り返す)
+- HALFTONE は縮小でテント型の補間 (混合する — 最近傍ではない)。拡大は中央サンプルと同じ並び。重み行列は stprobe10 で測定済みだが正規化と丸めは未解明
 - PlgBlt: 逆アフィンを整数の有理数演算で (床への除算 floor_div、clippy の浮動小数点禁止を回避)
 - GradientFill: 16bit 道は切り捨て補間、8bit は上位バイト。番号検査は off-by-one で寛容 (>nvertices でのみ FALSE)
 - LineTo: 終点を含まない・位置は終点へ・浅い線は主軸に進め従軸は真ん中丸め (2i·minor+major)/(2·major)

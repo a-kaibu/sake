@@ -871,15 +871,35 @@ pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
         return Err(unsupported(API, "4 より大きい伸縮の形"));
     }
     let (sx, sy) = input.source.dc.device(source_x.cast_signed(), source_y.cast_signed());
-    let srect = Area { left: sx, top: sy, right: sx.checked_add(i64::from(swidth.cast_signed())).ok_or(state("転送元の矩形"))?, bottom: sy.checked_add(i64::from(sheight.cast_signed())).ok_or(state("転送元の矩形"))? };
-    if swidth != 0 && sheight != 0 && width != 0 && height != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
-        return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
-    }
-    let pixels = if width != 0 && height != 0 && swidth != 0 && sheight != 0 { source_pixels(win, env, API, &input.source.pixels, srect, &input.target.pixels)? } else { Vec::new() };
-    // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
-    let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
+    let bounds = input.source.pixels.layout().bounds();
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
-    let job = ScaledBlit { target: &input.target, area: input.area, pat: &input.pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
+    let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
+    // 読む矩形: 方向ごとに正規化した転送元の矩形をビットマップに切り詰めたもの。
+    let read_area = |start: i64, size: i64, limit: i64| -> Option<(i64, i64)> {
+        if size == 0 {
+            return None;
+        }
+        let left = if size < 0 { start.checked_add(size)?.checked_add(1)? } else { start };
+        let clipped_start = left.max(0);
+        let clipped_end = left.checked_add(size.checked_abs()?)?.min(limit);
+        if clipped_end <= clipped_start {
+            return None;
+        }
+        Some((clipped_start, clipped_end - clipped_start))
+    };
+    // 両方向の大きさの差が 1 以内か (1 対 1 の写像の条件 — axis_map を参照)。
+    let near = (sw.checked_abs().unwrap_or(0) - dw).abs() <= 1 && (sh.checked_abs().unwrap_or(0) - dh).abs() <= 1;
+    let (xmap, ymap, pixels, wide) = if let (Some((x0, xw)), Some((y0, yh))) = (read_area(sx, sw, bounds.right), read_area(sy, sh, bounds.bottom)) {
+        let xmap = axis_map(sx, sw, dw, bounds.right, x0, mode, near);
+        let ymap = axis_map(sy, sh, dh, bounds.bottom, y0, mode, near);
+        let srect = Area { left: x0, top: y0, right: x0.checked_add(xw).ok_or(state("転送元の矩形"))?, bottom: y0.checked_add(yh).ok_or(state("転送元の矩形"))? };
+        let pixels = source_pixels(win, env, API, &input.source.pixels, srect, &input.target.pixels)?;
+        (xmap, ymap, pixels, xw)
+    } else {
+        (vec![None; usize::try_from(dw).unwrap_or(0)], vec![None; usize::try_from(dh).unwrap_or(0)], Vec::new(), 0)
+    };
+    // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
+    let job = ScaledBlit { target: &input.target, area: input.area, pat: &input.pat, pixels: &pixels, wide, xmap: &xmap, ymap: &ymap, mode, code };
     paint_scaled(win, env, &job)?;
     Ok(Reply::Return(TRUE))
 }
@@ -952,7 +972,11 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args:
         fill(win, env, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));
     }
-    let job = ScaledBlit { target: &target, area, pat: &pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
+    // 写像の表を作る。転送元はメモリの DIB — 位置は矩形の始めからの索引で、限界は DIB の幅と高さ。
+    let near = (sw - dw).abs() <= 1 && (sh - dh).abs() <= 1;
+    let xmap = axis_map(0, sw, dw, i64::from(src_width) - i64::from(xs.cast_signed()), 0, mode, near);
+    let ymap = axis_map(0, sh, dh, i64::from(image_height) - i64::from(ys.cast_signed()), 0, mode, near);
+    let job = ScaledBlit { target: &target, area, pat: &pat, pixels: &pixels, wide: sw, xmap: &xmap, ymap: &ymap, mode, code };
     paint_scaled(win, env, &job)?;
     Ok(Reply::Return(success))
 }
@@ -1038,6 +1062,108 @@ fn read_dib_header(win: &Windows, env: &mut Env<'_>, api: &'static str, info: u3
     Ok((word(4), word(8).cast_signed()))
 }
 
+/// 一つの方向の写像の表: 転送先の位置ごとに転送元のバッファの索引の畳む範囲 (半開)。
+/// `None` はその位置を写さない (転送先の元の値のまま)。
+///
+/// 実機で測った規則 (target/kz/stprobe):
+/// - 正の大きさ: 写像は元の (切り詰めない) 枠で計算し、範囲外に写る位置は写さない。
+/// - 負の大きさ: 矩形を正規化してビットマップに切り詰め、転送先を同じ比で縮めてずらし、
+///   切り詰めた幅の写像を反転して読む (stprobe2/3 の 12 ケースで一致)。
+type AxisMap = Vec<Option<(i64, i64)>>;
+
+/// 一つの方向の写像の表を作る。索引はバッファの中の位置 (読んだ矩形の始め `read_start` からの差)。
+/// `near` は両方の方向の大きさの差が 1 以内か (1 対 1 の写像の条件)。
+///
+/// # 契約
+/// - 前: `dst_size` は正、`mode` は伸縮のモード
+/// - 拒む: なし
+/// - 後: 転送先の位置ごとの範囲の表。`src_size` が 0 なら全部 `None`
+fn axis_map(src_start: i64, src_size: i64, dst_size: i64, limit: i64, read_start: i64, mode: u32, near: bool) -> AxisMap {
+    let mut out = vec![None; usize::try_from(dst_size).unwrap_or(0)];
+    if src_size == 0 {
+        return out;
+    }
+    let center = |at: i64, src: i64, dst: i64| -> i64 {
+        at.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(src)).and_then(|v| v.checked_div(dst.checked_mul(2)?)).unwrap_or(0)
+    };
+    let span = |at: i64, src: i64, dst: i64| -> (i64, i64) {
+        if dst >= src {
+            let index = center(at, src, dst);
+            return (index, index + 1);
+        }
+        let lo = at.checked_mul(src).and_then(|v| v.checked_div(dst)).unwrap_or(0);
+        let hi = at.checked_add(1).and_then(|v| v.checked_mul(src)).and_then(|v| v.checked_div(dst)).unwrap_or(0);
+        (lo, hi.max(lo + 1))
+    };
+    let single = |at: i64, src: i64, dst: i64| -> i64 {
+        if mode == 4 {
+            // HALFTONE は端を合わせる写像。
+            if dst <= 1 {
+                return 0;
+            }
+            return at.checked_mul(src - 1).and_then(|v| v.checked_div(dst - 1)).unwrap_or(0);
+        }
+        // COLORONCOLOR — 両方向の差が 1 以内なら 1 対 1 に対応する (stprobe7 で測った)。
+        if near && (src - dst).abs() == 1 {
+            return at.min(src - 1);
+        }
+        center(at, src, dst)
+    };
+    // 写像の範囲の位置をバッファの索引に変えて、範囲外を落として残った両端を返す。
+    let convert = |lo: i64, hi: i64, pos_of: &dyn Fn(i64) -> i64| -> Option<(i64, i64)> {
+        let mut first: Option<i64> = None;
+        let mut last: Option<i64> = None;
+        let mut idx = lo;
+        while idx < hi {
+            let pos = pos_of(idx);
+            if pos >= 0 && pos < limit {
+                let buf = pos - read_start;
+                first = first.or(Some(buf));
+                last = Some(buf);
+            }
+            idx += 1;
+        }
+        if let (Some(lo), Some(hi)) = (first, last) {
+            Some((lo, hi + 1))
+        } else {
+            None
+        }
+    };
+    let folding = mode == 1 || mode == 2;
+    if src_size > 0 {
+        // 正の大きさ: 元の枠で写像し、範囲外に写る位置は写さない。
+        for (i, entry) in out.iter_mut().enumerate() {
+            let at = i64::try_from(i).unwrap_or(0);
+            let (lo, hi) = if folding { span(at, src_size, dst_size) } else { let idx = single(at, src_size, dst_size); (idx, idx + 1) };
+            *entry = convert(lo, hi, &|idx| src_start + idx);
+        }
+    } else {
+        // 負の大きさ: 正規化・切り詰め・転送先の調整・反転 (stprobe2/3 の 12 ケースと一致)。
+        let size = src_size.checked_abs().unwrap_or(0);
+        let left = src_start.checked_add(src_size).and_then(|v| v.checked_add(1)).unwrap_or(0);
+        let clipped_start = left.max(0);
+        let clipped_end = left.checked_add(size).unwrap_or(0).min(limit);
+        let clipped_size = clipped_end - clipped_start;
+        if clipped_size > 0 {
+            let shift0 = (clipped_start - left).checked_mul(dst_size).and_then(|v| v.checked_div(size)).unwrap_or(0);
+            let shift1 = (clipped_end - left).checked_mul(dst_size).and_then(|v| v.checked_div(size)).unwrap_or(0);
+            let width = shift1 - shift0;
+            for j in 0..width.max(0) {
+                let di = shift0 + j;
+                if di < 0 || di >= dst_size {
+                    continue;
+                }
+                let (lo, hi) = if folding { span(j, clipped_size, width) } else { let idx = single(j, clipped_size, width); (idx, idx + 1) };
+                let entry = convert(lo, hi, &|idx| clipped_end - 1 - idx);
+                if let Some(slot) = usize::try_from(di).ok().and_then(|d| out.get_mut(d)) {
+                    *slot = entry;
+                }
+            }
+        }
+    }
+    out
+}
+
 /// 伸縮の転送の注文。
 struct ScaledBlit<'a> {
     /// 転送先。
@@ -1046,16 +1172,14 @@ struct ScaledBlit<'a> {
     area: Area,
     /// パターン。
     pat: &'a Pattern,
-    /// 転送元の画素 (上の行から、幅 sw)。
+    /// 転送元の画素 (上の行から、幅 wide)。
     pixels: &'a [u32],
-    /// 転送元の幅と高さ。
-    sw: i64,
-    /// 転送元の高さ。
-    sh: i64,
-    /// 転送先の幅。
-    dw: i64,
-    /// 転送先の高さ。
-    dh: i64,
+    /// 読んだ転送元の幅。
+    wide: i64,
+    /// 横の写像の表。
+    xmap: &'a AxisMap,
+    /// 縦の写像の表。
+    ymap: &'a AxisMap,
     /// 伸縮のモード。
     mode: u32,
     /// ROP の番号。
@@ -1072,51 +1196,25 @@ struct ScaledBlit<'a> {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 帯を借りる
 fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> Result<(), End> {
-    let ScaledBlit { target, area, pat, pixels, sw, sh, dw, dh, mode, code } = *job;
+    let ScaledBlit { target, area, pat, pixels, wide, xmap, ymap, mode, code } = *job;
     for part in target.clip.intersect(area).areas() {
         let part = *part;
         paint(win, env, &target.pixels, part, |px, py, old| {
             let col = i64::from(px).checked_sub(area.left).ok_or(state("画素の位置"))?;
             let row = i64::from(py).checked_sub(area.top).ok_or(state("画素の位置"))?;
-            // 1 つの方向の写像: 縮むときは畳む範囲 [lo, hi)、他は真ん中にいちばん近い 1 つ。
-            let span = |at: i64, src: i64, dst: i64| -> Result<(i64, i64), End> {
-                if dst >= src {
-                    let index = at.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(src)).and_then(|v| v.checked_div(dst.checked_mul(2)?)).ok_or(state("写像"))?;
-                    return Ok((index, index.checked_add(1).ok_or(state("写像"))?));
-                }
-                let lo = at.checked_mul(src).and_then(|v| v.checked_div(dst)).ok_or(state("写像"))?;
-                let hi = at.checked_add(1).and_then(|v| v.checked_mul(src)).and_then(|v| v.checked_div(dst)).ok_or(state("写像"))?;
-                Ok((lo, hi.max(lo.checked_add(1).ok_or(state("写像"))?)))
+            // 写像の表を引く — 範囲外に写る位置は表になく、転送先の元の値のまま残る。
+            let xspan = usize::try_from(col).ok().and_then(|c| xmap.get(c)).copied().flatten();
+            let yspan = usize::try_from(row).ok().and_then(|r| ymap.get(r)).copied().flatten();
+            let (Some((xlo, xhi)), Some((ylo, yhi))) = (xspan, yspan) else {
+                return Ok(old);
             };
-            let (xlo, xhi) = span(col, sw, dw)?;
-            let (ylo, yhi) = span(row, sh, dh)?;
-            // 畳む: COLORONCOLOR (3) か HALFTONE (4) は真ん中の 1 つ、BLACKONWHITE (1) は AND、WHITEONBLACK (2) は OR。
-            let center = mode != 1 && mode != 2;
+            // 畳む: BLACKONWHITE (1) は AND、WHITEONBLACK (2) は OR、他は範囲の 1 つ (表は 1 要素)。
             let mut acc: Option<u32> = None;
             let mut yy = ylo;
             while yy < yhi {
                 let mut xx = xlo;
                 while xx < xhi {
-                    let (cx, cy) = if mode == 4 {
-                        // HALFTONE は端を合わせる写像 (先×(元−1)÷(先の数−1) — 4→2 は 0,3) を実機で測った。
-                        let halftone = |at: i64, src: i64, dst: i64| -> Result<i64, End> {
-                            if dst <= 1 {
-                                return Ok(0);
-                            }
-                            let numerator = src.checked_sub(1).ok_or(state("写像"))?;
-                            let denominator = dst.checked_sub(1).ok_or(state("写像"))?;
-                            at.checked_mul(numerator).and_then(|v| v.checked_div(denominator)).ok_or(state("写像"))
-                        };
-                        (halftone(col, sw, dw)?, halftone(row, sh, dh)?)
-                    } else if center {
-                        // COLORONCOLOR は縮みでも真ん中にいちばん近い 1 つ ((2×先+1)×元÷(2×先の数) — 4→2 は 1,3)。
-                        let cx = col.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(sw)).and_then(|v| v.checked_div(dw.checked_mul(2)?)).ok_or(state("写像"))?;
-                        let cy = row.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(sh)).and_then(|v| v.checked_div(dh.checked_mul(2)?)).ok_or(state("写像"))?;
-                        (cx, cy)
-                    } else {
-                        (xx, yy)
-                    };
-                    let index = usize::try_from(cy).ok().and_then(|r| r.checked_mul(usize::try_from(sw).ok()?)).and_then(|base| base.checked_add(usize::try_from(cx).ok()?)).ok_or(state("転送元の画素"))?;
+                    let index = usize::try_from(yy).ok().and_then(|r| r.checked_mul(usize::try_from(wide).ok()?)).and_then(|base| base.checked_add(usize::try_from(xx).ok()?)).ok_or(state("転送元の画素"))?;
                     let pixel = pixels.get(index).copied().unwrap_or(0);
                     acc = Some(match (acc, mode) {
                         (None, _) => pixel,
@@ -1124,15 +1222,9 @@ fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> R
                         (Some(a), 2) => a | pixel,
                         (Some(a), _) => { let _ = a; pixel },
                     });
-                    if center {
-                        break;
-                    }
                     xx = xx.checked_add(1).ok_or(state("画素の位置"))?;
                 }
                 yy = yy.checked_add(1).ok_or(state("画素の位置"))?;
-                if center {
-                    break;
-                }
             }
             let src = acc.unwrap_or(0);
             Ok(rop3(code, pat.at(px, py), src, old))
