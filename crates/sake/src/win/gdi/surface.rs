@@ -228,7 +228,10 @@ const fn widen6(value: u32) -> u8 {
 pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     let (red, green, blue) = (u32::from(color.red), u32::from(color.green), u32::from(color.blue));
     match depth {
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
+        // 白黒だけの色表では、GDI は近い色へ寄せない。ちょうどある色だけをその番号にし、
+        // 外れは 0 へ落とす (kikizake lines の random-105 と mono probe で実測)。
+        Depth::Indexed1 => Some(u32::try_from(palette.iter().rposition(|quad| quad.rgb() == color).unwrap_or(0)).unwrap_or(0)),
+        Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
         Depth::Rgb555 => Some(((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3)),
         Depth::Rgb565 => Some(((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)),
         Depth::Rgb24 | Depth::Rgb32 => Some((red << 16) | (green << 8) | blue),

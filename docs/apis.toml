@@ -4636,7 +4636,7 @@ verified = ["gditext.golden: pp, pp.null"]
 module = "gdi32"
 name = "Polygon"
 args = 3
-contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、min(y1,y2)≦y<max(y1,y2) の辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、整数の画素 x は ceil(lo)≦x<ceil(hi) を塗る (ちょうどの右端は外す)。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
+contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺の x は有理数の交点ではなく X11 型の整数の増分規則で進め、ALTERNATE は active edge を x 順に対にし、WINDING は向きの数が 0 でない区間にする。各区間は左端を含み右端を含まず塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
 unsupported = ["読めない点", "破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
@@ -4747,7 +4747,7 @@ verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis
 module = "gdi32"
 name = "Rectangle"
 args = 5
-contract = "枠をペンで中をブラシで塗る。左右・上下が逆なら正規化し、幅か高さが 0 なら何も描かず TRUE。中は右と下の縁だけを除く [left,right−1)×[top,bottom−1) で、枠は角を結ぶ閉じた折れ線。DC が NULL なら FALSE。PS_NULL なら枠を引かず、左と上の縁にはブラシが残る。PS_INSIDEFRAME は太さ 1 まで実線と同じ。"
+contract = "枠をペンで中をブラシで塗る。左右・上下が逆なら正規化し、幅か高さが 0 なら何も描かず TRUE。中は枠の内側の [left+1,right−1)×[top+1,bottom−1) で、枠は角を結ぶ閉じた折れ線。DC が NULL なら FALSE。PS_NULL なら枠を引かず、中は左と上の縁までの [left,right−1)×[top,bottom−1) に広がる。PS_INSIDEFRAME は太さ 1 まで実線と同じ。"
 unsupported = ["破線のペンの枠", "太いペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiline.golden: rect, rect.inv, rect.nullpen"]
 
@@ -5288,7 +5288,7 @@ verified = ["atoms.golden: prop.set, prop.set.again, prop.atom.set, prop.int, pr
 module = "gdi32"
 name = "SetROP2"
 args = 2
-contract = "ペンの混ぜ方を確かめずに替えて前の形。混ぜ方は 2 項の真理値表 (1 BLACK から 16 WHITE) で、0 も受理され白として効く。作ったときは R2_COPYPEN = 13。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+contract = "ペンの混ぜ方を確かめずに替えて前の形。混ぜ方は 2 項の真理値表 (1 BLACK から 16 WHITE) で、0 も受理され白として効く。図形の中でもブラシの色をペンの項にしてこの真理値表で混ぜる。領域やパスの走査で塗る 16 ビットの面では、R2_NOTCOPYPEN (4) だけ偶数の x でブラシの画素を反転し奇数の x を白にする。作ったときは R2_COPYPEN = 13。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["DC でないハンドル"]
 verified = ["gdiline.golden: x0x00000000, x0x00000001, x0x00000006, x0x00000007, x0x00000009, x0x0000000d, x0x0000000f"]
 

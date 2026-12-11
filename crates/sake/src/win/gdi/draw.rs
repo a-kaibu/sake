@@ -399,6 +399,27 @@ pub(super) fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
     Ok(())
 }
 
+/// 図形の中をブラシで塗る。ブラシは PatBlt ではなく DC の ROP2 で混ぜる (kikizake lines の random 系列で実機から測った規則)。
+///
+/// # 契約
+/// - 前: `area` は装置の座標。右と下は含まない
+/// - 拒む: 色表が空の 8 ビット以下の DIB、帯を読み書きできなければ `End`
+/// - 後: 切り抜きの中の矩形をブラシと ROP2 で塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 前の矩形を書いた後で止まる
+fn fill_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, brush: Brush) -> Result<(), End> {
+    let clipped = target.clip.intersect(area);
+    if clipped.is_empty() {
+        return Ok(());
+    }
+    let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
+    let mode = target.dc.attributes.rop2;
+    for part in clipped.areas() {
+        paint(win, env, &target.pixels, *part, |x, y, old| Ok(rop2(mode, pat.at(x, y), old)))?;
+    }
+    Ok(())
+}
+
 /// DC が選んでいるブラシ。
 ///
 /// # 契約
@@ -1424,12 +1445,13 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     if r == l || b == t {
         return Ok(Reply::Return(TRUE));
     }
-    // 中は [l, r-1) × [t, b-1) — 右と下の縁を除く (ペンの枠はその上に描かれる。
-    // PS_NULL でも左と上の縁にはブラシが残る — kikizake lines-32 の rect-nopen で測定)。
+    // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
+    // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(win, &target.dc)?;
-    let area = Area { left: l, top: t, right: r.saturating_sub(1), bottom: b.saturating_sub(1) };
+    let inset = i64::from(frame.is_some());
+    let area = Area { left: l.saturating_add(inset), top: t.saturating_add(inset), right: r.saturating_sub(1), bottom: b.saturating_sub(1) };
     if !matches!(brush, Brush::Hollow) {
-        fill(win, env, API, &target, area, brush, PATCOPY)?;
+        fill_shape(win, env, API, &target, area, brush)?;
     }
     if let Some(color) = frame {
         // 枠は角を結ぶ閉じた折れ線: (l,t)→(r-1,t)→(r-1,b-1)→(l,b-1)→(l,t)。
@@ -1724,6 +1746,22 @@ fn fixed_edges<P: AsRef<[(i64, i64)]>>(polys: &[P]) -> Vec<((i128, i128), (i128,
     edges
 }
 
+/// 領域やパスの走査で塗る画素の値。16 ビットの面で R2_NOTCOPYPEN だけ、GDI は 2 画素の
+/// 上位側の色を 0 として混ぜるので、偶数 x ではブラシの反転、奇数 x では白になる
+/// (kikizake lines の random-34 と rop4 probe で実測)。Rectangle の中の塗りには無い規則。
+///
+/// # 契約
+/// - 前: `x` は装置の画素の列。`pattern` はブラシの転送先の画素の値
+/// - 拒む: なし
+/// - 後: DC の ROP2 で混ぜた値
+fn scan_fill_value(target: &Target, x: u32, pattern: u32, old: u32) -> u32 {
+    let mode = target.dc.attributes.rop2;
+    if mode == 4 && matches!(target.pixels.layout().depth(), Depth::Rgb555 | Depth::Rgb565) {
+        return if x & 1 == 0 { !pattern } else { !0 };
+    }
+    rop2(mode, pattern, old)
+}
+
 /// 28.4 の頂点の多角形を、画素の上端の走査線で塗る行ごとの区間にする。
 ///
 /// # 契約
@@ -1807,7 +1845,7 @@ fn fill_fixed_rows(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
             let area = Area { left: *left, top: *y, right: *right, bottom: y.checked_add(1).ok_or(state("図形の行"))? };
             for part in target.clip.intersect(area).areas() {
                 let part = *part;
-                paint(win, env, &target.pixels, part, |px, py, _| Ok(pat.at(px, py)))?;
+                paint(win, env, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
             }
         }
     }
@@ -1943,20 +1981,95 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
     Ok(Reply::Return(TRUE))
 }
 
-/// 整数の走査線での辺との交点。`num/den` (den > 0) の位置で、向きは下向きなら 1。
+/// X11 型の整数の走査変換で進める多角形の辺。GDI は有理数の交点を毎行求めるのではなく、
+/// 辺の x をこの増分規則で進める (kikizake lines-32 の polygon 60 件と random-34 で実測)。
+///
+/// # 契約
+/// - 前: `ymax` は辺の最後の走査線。`m`・`m1` は整数の傾きの床とその隣
+/// - 後: 現在の走査線の x と、次へ進めるための誤差
+struct ScanEdge {
+    ymax: i64,
+    x: i64,
+    m: i64,
+    m1: i64,
+    incr1: i64,
+    incr2: i64,
+    d: i64,
+    down: bool,
+}
+
+impl ScanEdge {
+    /// 上端から下端までの辺を作る。
+    ///
+    /// # 契約
+    /// - 前: `top.1 < bottom.1`。`down` は多角形の頂点の順でこの辺が下へ進むなら真
+    /// - 後: 上端の走査線の x を持つ辺
+    /// - 変える: なし
+    fn new(top: (i64, i64), bottom: (i64, i64), down: bool) -> ScanEdge {
+        let dy = bottom.1.saturating_sub(top.1);
+        let dx = bottom.0.saturating_sub(top.0);
+        // Rust の `/` は C と同じく 0 へ切り捨てる。
+        let m = if dy == 0 { 0 } else { dx.checked_div(dy).unwrap_or(0) };
+        let (m1, incr1, incr2, d) = if dx < 0 {
+            let m1 = m.saturating_sub(1);
+            (m1, dx.saturating_neg().saturating_mul(2).saturating_add(dy.saturating_mul(2).saturating_mul(m1)), dx.saturating_neg().saturating_mul(2).saturating_add(dy.saturating_mul(2).saturating_mul(m)), m.saturating_mul(2).saturating_mul(dy).saturating_sub(dx.saturating_mul(2)).saturating_sub(dy.saturating_mul(2)))
+        } else {
+            let m1 = m.saturating_add(1);
+            (m1, dx.saturating_mul(2).saturating_sub(dy.saturating_mul(2).saturating_mul(m1)), dx.saturating_mul(2).saturating_sub(dy.saturating_mul(2).saturating_mul(m)), m.saturating_neg().saturating_mul(2).saturating_mul(dy).saturating_add(dx.saturating_mul(2)))
+        };
+        ScanEdge { ymax: bottom.1.saturating_sub(1), x: top.0, m, m1, incr1, incr2, d, down }
+    }
+
+    /// 次の走査線へ進める。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: x と誤差を次の走査線の値にする
+    /// - 変える: self
+    fn step(&mut self) {
+        let up = if self.m1 > 0 { self.d > 0 } else { self.d >= 0 };
+        if up {
+            self.x = self.x.saturating_add(self.m1);
+            self.d = self.d.saturating_add(self.incr1);
+        } else {
+            self.x = self.x.saturating_add(self.m);
+            self.d = self.d.saturating_add(self.incr2);
+        }
+    }
+}
+
+/// x 順の active edge table へ入れる。同じ x では後から来た辺を先にする。
+///
+/// # 契約
+/// - 前: `active` は x 順
+/// - 後: `edge` を入れても x 順
+/// - 変える: active
+fn insert_scan_edge(active: &mut Vec<ScanEdge>, edge: ScanEdge) {
+    let at = active.iter().position(|other| other.x >= edge.x).unwrap_or(active.len());
+    active.insert(at, edge);
+}
+
+/// 走査線の区間を整える: 空を落とし、重なるか接する区間を畳む。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: なし
-/// - 後: 交点の位置と向き
-struct Crossing {
-    num: i64,
-    den: i64,
-    updown: i64,
+/// - 後: x 順の重ならない区間
+/// - 変える: spans
+fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
+    spans.retain(|&(l, r)| l < r);
+    spans.sort_unstable();
+    let mut out: Vec<(i64, i64)> = Vec::new();
+    for (l, r) in spans.iter().copied() {
+        match out.last_mut() {
+            Some(last) if l <= last.1 => last.1 = last.1.max(r),
+            _ => out.push((l, r)),
+        }
+    }
+    *spans = out;
 }
 
-/// 多角形の走査線の塗り。全ての loop の辺を集めて整数の行で走査し、偶奇 (ALTERNATE) か向きの数 (WINDING) で
-/// 対にして、間を ceil(lo)≦x<ceil(hi) で塗る。
+/// 多角形の走査線の塗り。全ての loop の辺を X11 型の整数走査で進め、偶奇 (ALTERNATE) か
+/// 向きの数 (WINDING) で対にして、間を左端を含み右端を含まず塗る。
 ///
 /// # 契約
 /// - 前: `loops` の頂点は装置の座標
@@ -1965,69 +2078,77 @@ struct Crossing {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `paint` に従う
 fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
-    // 走査線の範囲。
-    let ymin = loops.iter().flat_map(|v| v.iter().map(|p| p.1)).min().unwrap_or(0);
-    let ymax = loops.iter().flat_map(|v| v.iter().map(|p| p.1)).max().unwrap_or(0);
+    let mut buckets: std::collections::BTreeMap<i64, Vec<ScanEdge>> = std::collections::BTreeMap::new();
+    let mut ymax = i64::MIN;
+    for verts in loops.iter().filter(|verts| verts.len() >= 2) {
+        for (i, current) in verts.iter().copied().enumerate() {
+            let previous = if i == 0 { verts.last().copied().unwrap_or(current) } else { verts.get(i.saturating_sub(1)).copied().unwrap_or(current) };
+            if previous.1 == current.1 {
+                continue;
+            }
+            let (top, bottom, down) = if previous.1 > current.1 { (current, previous, false) } else { (previous, current, true) };
+            let edge = ScanEdge::new(top, bottom, down);
+            ymax = ymax.max(edge.ymax.saturating_add(1));
+            let bucket = buckets.entry(top.1).or_default();
+            let at = bucket.iter().position(|other| other.x >= edge.x).unwrap_or(bucket.len());
+            bucket.insert(at, edge);
+        }
+    }
+    let Some(ymin) = buckets.keys().next().copied() else { return Ok(()) };
+    if ymax == i64::MIN {
+        return Ok(());
+    }
+    let mut active: Vec<ScanEdge> = Vec::new();
     let mut y = ymin;
-    while y <= ymax {
-        // 交点を集める: min(y1,y2) ≦ y < max(y1,y2) の辺で、位置は有理数。
-        let mut crossings = Vec::new();
-        for verts in loops {
-            let n = verts.len();
-            for i in 0..n {
-                let Some(&(x1, y1)) = verts.get(i) else { continue };
-                let next = if i.checked_add(1) == Some(n) { 0 } else { i.checked_add(1).unwrap_or(0) };
-                let Some(&(x2, y2)) = verts.get(next) else { continue };
-                if y1 == y2 {
-                    continue;
-                }
-                if y < y1.min(y2) || y >= y1.max(y2) {
-                    continue;
-                }
-                let dy = y2.saturating_sub(y1);
-                let num = x1.saturating_mul(dy).saturating_add(y.saturating_sub(y1).saturating_mul(x2.saturating_sub(x1)));
-                let (num, den) = if dy < 0 { (num.saturating_neg(), dy.saturating_neg()) } else { (num, dy) };
-                crossings.push(Crossing { num, den, updown: if y2 > y1 { 1 } else { -1 } });
+    while y < ymax {
+        if let Some(bucket) = buckets.remove(&y) {
+            for edge in bucket {
+                insert_scan_edge(&mut active, edge);
             }
         }
-        crossings.sort_by(|a, b| a.num.saturating_mul(b.den).cmp(&b.num.saturating_mul(a.den)));
-        // 対にして塗る。ALTERNATE は偶奇、WINDING は向きの数が 0 でないところ。
-        let mut spans: Vec<(Crossing, Crossing)> = Vec::new();
+        let mut spans: Vec<(i64, i64)> = Vec::new();
         if winding {
             let mut depth: i64 = 0;
-            let mut start: Option<Crossing> = None;
-            for c in crossings {
-                let was = depth;
-                depth = depth.saturating_add(c.updown);
-                if was == 0 && depth != 0 {
-                    start = Some(Crossing { num: c.num, den: c.den, updown: c.updown });
-                } else if was != 0 && depth == 0 && let Some(lo) = start.take() {
-                    spans.push((lo, Crossing { num: c.num, den: c.den, updown: c.updown }));
+            let mut start: Option<i64> = None;
+            for edge in &active {
+                let was = depth != 0;
+                depth = depth.saturating_add(if edge.down { 1 } else { -1 });
+                match (was, depth != 0) {
+                    (false, true) => start = Some(edge.x),
+                    (true, false) => {
+                        if let Some(lo) = start.take() {
+                            spans.push((lo, edge.x));
+                        }
+                    }
+                    _ => {}
                 }
             }
         } else {
-            let mut iter = crossings.into_iter();
-            while let (Some(lo), Some(hi)) = (iter.next(), iter.next()) {
-                spans.push((lo, hi));
-            }
-        }
-        // 整数の画素 x で ceil(lo) 以上 ceil(hi) 未満を塗る (ちょうどの右端は外す —
-        // kikizake lines-32 の polygon 60 件で測った規則)。
-        if !hollow {
-            for (lo, hi) in &spans {
-                let xstart = ceil_div(lo.num, lo.den);
-                let xend = ceil_div(hi.num, hi.den);
-                let mut x = xstart;
-                while x < xend {
-                    let area = Area { left: x, top: y, right: x.saturating_add(1), bottom: y.saturating_add(1) };
-                    for part in target.clip.intersect(area).areas() {
-                        let part = *part;
-                        paint(win, env, &target.pixels, part, |px, py, _| Ok(pat.at(px, py)))?;
-                    }
-                    x = x.saturating_add(1);
+            for pair in active.chunks(2) {
+                if let [lo, hi] = pair {
+                    spans.push((lo.x, hi.x));
                 }
             }
         }
+        normalize_spans(&mut spans);
+        if !hollow {
+            for (left, right) in spans {
+                let area = Area { left, top: y, right, bottom: y.saturating_add(1) };
+                for part in target.clip.intersect(area).areas() {
+                    let part = *part;
+                    paint(win, env, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
+                }
+            }
+        }
+        active.retain_mut(|edge| {
+            if edge.ymax == y {
+                return false;
+            }
+            edge.step();
+            true
+        });
+        // x が入れ替わった分だけ安定な整列で戻す。
+        active.sort_by_key(|edge| edge.x);
         y = y.saturating_add(1);
     }
     Ok(())

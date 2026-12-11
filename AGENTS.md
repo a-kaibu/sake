@@ -405,3 +405,15 @@ Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の
   (既定 0)。面のキーがあるとき生のテクセルが key.low と完全一致すれば画素を描かない —
   high は見ない (範囲キーは low だけが効く)。比較は形式の生のビットで、広げる前。
   線形フィルタのタップでは未測定。SetColorKey は範囲のキーも受理する (実機は DD_OK)
+## GDI lines ベンチマークの残り規則 (2026-02 測定)
+
+- kikizake `cases/lines.txt` (wide/inside-frame を除く 660 ケース) は実機 golden と全画素一致する。
+  残り 13 ケースは太いペンと PS_INSIDEFRAME で、まだ unsupported。
+- 図形の中のブラシは PatBlt の PATCOPY ではなく DC の ROP2 で混ぜる。R2_NOP では初期化した
+  DIB の内容が残る。Rectangle は枠があるとき内側だけ、PS_NULL では左と上の縁まで塗る。
+- 白黒だけの 1 bpp 色表では色を近い方へ寄せない。ちょうど白だけが 1 で、白でない色は 0。
+- 領域やパスの走査で 16 bpp の面を R2_NOTCOPYPEN で塗るときだけ、偶数 x はブラシの画素を
+  反転し、奇数 x は白になる。Rectangle の矩形の塗りにはこの規則は無い。32 bpp では全画素に
+  COLORREF を反転した色が入る。probe は target/kz/rop4probe-real.txt と rop4shapes-real.txt。
+- Polygon の領域の走査は有理数の交点を毎行求めるのではなく、X11 型の整数 Bresenham の
+  active edge table。kikizake の GDI.RGN.POLYSCAN の規則どおり。sake 側も同じ整数走査にした。
