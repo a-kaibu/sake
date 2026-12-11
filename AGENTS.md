@@ -154,10 +154,30 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 通知は DirectSound のサービススレッドが再生位置を時計で追い、位置を越えるとイベントを signal する。ループでは折り返しを数えて毎周 signal する。再生開始位置と同じ位置 (0 を含む) も再生開始で signal され、再生中に前へ位置を飛ばすと飛び越えた位置も signal される。明示の Stop で再生が止まるときだけ DSBPN_OFFSETSTOP を signal する。非ループ再生の自然な終わりでは signal されず、終わった後の Stop でも signal されない。サービスの入口は winmm と同じ音サービスの gate を使い、thread 番号で winmm/dsound を振り分ける。
 - 通知イベントは DirectSound が保持しない。登録したハンドルを閉じると最後のハンドルならイベントは消え、通知の時刻を過ぎても合図されない。名前つきイベントを開き直しても新しいイベントになる (clv-*)。後ろへ位置を戻すと同じ通知は進み直したとき再度合図される (back-*)。通知の interface を全部手放しても登録は残り、通知は合図される (norel-*)。バッファを先に手放しても Notify は使え、最後の Notify を手放すとバッファも外れる (life-*・use-*)。二度目の QueryInterface は同じポインタで、参照を 0 まで手放して引き直しても実機では同じポインタだった。
 
-## 次の手 (lines.txt 残り)
+## kikizake lines の走査変換 — クラック済みの規則 (2026-02-11)
 
-Ellipse 654 ケースが最大。他に Polygon/Arc/Chord/ROP2。pen は style 0・width 1 のみ対応済み。
-Arc/Chord/Pie は guest/gdiarc.golden の実機測定と三者一致する実装済み — Zingl 型の楕円走査に偶数サイズの画素中心補正を合わせた規則。残るEllipse多数ケースや未測定の角度・太いペンでは更なる測定が要る。
+kikizake lines executor は sake で完走する (msvcrt リンクの最小構成 — target/kz/build-lines.sh)。
+case 単位の一致は 660/673 まで来ている。確定した規則:
+
+- **線の走査**: 主軸に 1 ずつ進め、従軸の座標は有理数の位置を**絶対の座標で真ん中ちょうどを下に**
+  丸める (ceil(v−1/2))。line-out/line-in の全 578 本で完全一致。方向で対称にならないのが正しい。
+- **多角形の塗り**: 走査線は整数の行 y。辺は min(y1,y2)≦y<max(y1,y2) で数え、交点を対にして
+  x は [ceil(lo), ceil(hi)) — ちょうどの右端は外す。polygon 全 60 件で完全一致。
+- **Rectangle**: 逆転は正規化する。塗りは [l, r−1)×[t, b−1) — 右と下の縁を除く。
+  枠は角を結ぶ閉じた折れ線 (終点を含まない線の規則)。rect 系全 192 件で一致。
+- **楕円**: 幅と高さ 1..32 は実機で測った行ごとの表 (guest/gdiellsweep.c で測定 — kikizake の
+  1..13・領域表の 1..16 と 256/256 で一致)。塗りはペンの有無で変わる。枠・ペン塗り・null 塗り
+  (領域走査と同じ) の 3 表は crates/sake/src/win/gdi/regions/ellipseframe.rs と elliptic.rs。
+- **PS_ALTERNATE (8)** は消灯の画素に背景を塗らない (OPAQUE でも)。破線 1..4 は OPAQUE なら塗る。
+- **FillRect** は逆転を正規化、**FrameRect** は逆転で FALSE・何も描かない、InvertRect は正規化。
+
+残る深井戸 (実機とまだずれる):
+- **ベジェの平坦化**: win32k 系の整数の適応分割に近いが 1-2 画素ずれる。真の走査は丸めた頂点の
+  折れ線ではない (固定小数点のまま走査するか直接ラスタ化の様相)。target/kz/bez*.py に解析。
+- **弧 (Arc/Chord/Pie/ArcTo) と RoundRect の角の走査**: 楕円の枠と同じ走査だが、端点の角度選択が
+  絡み、小さいサイズで枠が非対称になる構造が絡む。測定表はあるが象限ミラーリングでは再現できない。
+- **楕円 33 以上**: 表の外は近似。ellbig の 5 件がこれに当たる。
+
 
 ## RoundRect の測定済みデータ
 

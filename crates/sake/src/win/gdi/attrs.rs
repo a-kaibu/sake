@@ -253,6 +253,7 @@ fn set_poly_fill_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
 /// - 変える: env, win.gdi
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_rop2(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    // 0 も含めてどんな値でも覚える (kikizake lines-32 の rop2-zero — 0 は白として効く)。
     set_value(win, env, at, "SetROP2", args, Value::Rop2, 0)
 }
 

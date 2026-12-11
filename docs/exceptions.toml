@@ -141,3 +141,19 @@ covered_by = [
     "crates/sake/tests/headless.rs#the_default_host_matches_windows",
     "crates/sake/tests/vquery.rs#the_default_host_matches_windows",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/gdi/regions/ellipseframe.rs"
+reason = "楕円の枠とペン塗りの走査を幅と高さ 1..32 で実機測定した表。生成したデータなので行数が大きく、分けると索引が読めない"
+covered_by = [
+    "crates/sake/tests/gdicurve.rs#the_gdicurve_scenario_matches_windows",
+]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/gdi/regions/elliptic.rs"
+reason = "楕円の領域の走査を幅と高さ 1..32 で実機測定した表。生成したデータなので行数が大きく、分けると索引が読めない"
+covered_by = [
+    "crates/sake/tests/gdiellrgn.rs#the_gdiellrgn_scenario_matches_windows",
+]

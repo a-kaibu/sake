@@ -10,7 +10,8 @@ use crate::win::gdi::surface::{Area, Region};
 use crate::win::gdi::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows};
 
-mod elliptic;
+pub(crate) mod ellipseframe;
+pub(crate) mod elliptic;
 mod scanline;
 pub(crate) use scanline::{Mode, combine_scanline};
 use scanline::polygon_rows;

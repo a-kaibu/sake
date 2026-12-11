@@ -61,6 +61,8 @@ GdiTransparentBlt@44
     LineTo@12
     Rectangle@20
     Ellipse@20
+    PolyBezier@12
+    PolyBezierTo@12
     Polygon@12
     SetPolyFillMode@8
     SetROP2@8
@@ -77,6 +79,7 @@ GdiTransparentBlt@44
     GetPolyFillMode@4
     GetClipBox@8
     Arc@36
+    ArcTo@36
     Chord@36
     Pie@36
     CreateRectRgn@16
