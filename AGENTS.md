@@ -72,7 +72,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
 
-## GDI パスの測定済みの規則 (gdipath.golden で三者一致・kikizake path は 844/1009)
+## GDI パスの測定済みの規則 (gdipath.golden で三者一致・kikizake path は 975/1009)
 
 ### kikizake path-32 のキャンペーンで確定した規則 (2026-02、137 → 844/1009)
 
@@ -99,25 +99,43 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 円弧の逆アセンブリ資産: gdi32full.dll の AngleArc 本体は RVA 0x7c160 (ユーザーモードの
   バッチ機構、命令 0x29)。箱の円弧は win32kfull.sys の NtGdiArcInternal (深い解析は未着手)
 
-### 残りの深井戸 (kikizake path-32 未踏 165 件)
+### kikizake モデルの移植キャンペーンで確定した規則 (2026-02 後半、844 → 975/1009)
 
-- ellipsebig/bigpx/edge/wrap 81 件 — 巨大な箱の 32 ビット wrap の逐次算術。空に退化する
-  境界は単調でなく (2^31 前後で幅と高さが非対称)、角の座標の wrap が絡む
-- anglearc 残り — 分割規則の逆解析は進んだ (2026-02 後半):
-  - 掃引 0 では退化ベジェ 1 区画が出る (実装済み・anglearc-8)
-  - 基数角の格子で区切るのは中程度の掃引まで — 小さい区画 (0.75 度以下?) は出ない
-    (anglearc-11/12/14: oracle は区画を落とす)。1.0 度は出る (anglearc-3)
-  - 掃引が 360 の倍数ちょうどでは先頭と末尾に退化区画が出る (aa-4: D45 90 180 270 0 45 D45、
-    aa-5: 環ごとに D90 4象限 D90 で環の継ぎ目に D が重なる)
-  - 巨大な掃引 (4000 度) では環の中に余り角 (40 度) の区切りが現れる
-    — `41 90 180 270 0 D0` の 6 区画が環。span の計算が合わない (8 環 + 端で 2920 度
-    しか埋まらず 4000 に足りない) — win32k の掃引の処理そのものが変か、区画は 90 度を
-    超えられる。逆アセンブリなしでは限界がある
-  - rgndata の bounds は 112/118 で rects の tight な囲み — 例外 6 件は bottom が
-    拡張される (curve-76/80・loose-41 は拡張ありで一致、aa-1-2/3-1 は拡張なしが正しい)
-    — 拡張の規則は未解明で、現状の with_extended_bottom は over-trigger する
-- widen 21 件 — 幅広げの内外輪郭の構築 (継ぎ目の走査を含む)。oracle の解剖は済み
-- curve 残り 26 件 — stroke の端の画素と小さい領域の走査の精度
+**大域的な発見 — `C:\Users\kota\prj\kikizake\src\model\` は win32k のクリーンルームの
+振る舞いモデル (実機測定で golden 検証済み)。gdiarc.rs・gdipath.rs・rgn.rs・bezier.rs を
+読めば大半の規則は逆アセンブリなしで分かる。widen だけは作者も未解明**
+
+- **AngleArc は win32k の構築そのもの** — f32 の sin 表 (1/4 回転 32 段・線形補間) と
+  負の掃引の鏡映・`revs = trunc(sw/90)>>2` (最大 8) の追加の全周・往復で退化区画が生まれる
+  (`bx.partial(to, from)` のあと `bx.partial(from, to)`)。kikizake gdiarc.rs の移植で一致
+- **楕円の構築は 32 ビットの折り返し算術** — `ellipse_axis`: 両端を 16 倍 (wrap) し幅
+  W = hi-lo (wrap) が 0 か -2^31 なら図なし。W > 0 なら箱 (lo, hi-16)、W < 0 なら
+  (lo-16, hi)。中心は近い端 + 幅/2 (trunc)
+- **変換は縮尺のあるとき f32 を通る** — 前向き (論理→装置) も逆向き (GetPath) も、
+  写像の伸縮が恒等でなければ値は f32 の格子に丸まる (2^24 超で効く)。
+  ellipsebig-11/12/13 はこの規則でのみ説明できる。**ただし矛盾あり** — ellipsebig-3 の
+  y 軸 (±2^31 級) は厳密な算術を要求する。真の規則は未解明 (おそらく固定小数点の
+  段階と浮動小数点の段階が値の大きさで入れ替わる)
+- **StrokePath の線分は格子交差量子化 (GDI.LINE.GIQ)** — 画素は線分がその菱形
+  (開いた |dx|+|dy| < 1/2 に右と下の角を足したもの) を横切れば灯り、線分が菱形の中で
+  終われば灯らない。整数の端では方向つき DDA に一致する
+- **領域と塗りの走査は交差を画素に ceil してから対を組む** — 厳密な有理数の順では
+  なく ceil 後の画素位置の順で、同じ画素では辺の向きで並べる (rgn.rs fix_polygon_rows)
+- **整数の頂点の図は X11 式 Bresenham の整数走査** (移植済み) — ただし現行の測定では
+  発火しない (内部の平坦化済みの値は 1/16 の分数で、GetPath の出力が整数でも内部は
+  整数でない)。頂点が厳密に整数のときだけ有理数走査と分岐する可能性がある
+- **領域の下端は速い充填でなければ緩む** — 1 図形 40 点以下で y の転回が 2 回までなら
+  緩まない (GDI.RGN.LOOSE)。既存の with_extended_bottom に fast_fill のガードが要る
+
+### 残りの深井戸 (kikizake path-32 未踏 34 件)
+
+- ellipsebig 4 件 (3-1/3-2・14-1/14-2) — f32 と厳密の矛盾する軸。変換の段階の規則
+  (整数のまま掛ける経路と f32 に落ちる経路の分岐) の解明が要る
+- curve 8 件 — 領域の走査の残差。記録と平坦化は一致 (GetPath 出力で厳密)、走査だけが
+  ずれる。sliver 図形 (inverted box の pie など) で mine が空・oracle が 1 行など
+- arcflat 1 件 (51) — 反転箱の cw の径の角度
+- widen 21 件 — kikizake の作者も未解明の最深井戸。ペン掃引の輪郭構築。
+  内部の固定小数点の地証を取るには kikizake のモデル (lib crate) をハーネスにする手がある
 
 
 - 順序: パスが無いとき GetPath は -1、EndPath/FlattenPath/StrokePath/FillPath は FALSE、AbortPath は TRUE。記録の途中では GetPath は -1、描画系は記録され描画しない
