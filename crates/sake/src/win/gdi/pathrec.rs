@@ -294,7 +294,30 @@ fn ccw(win: &Windows, dc: u32) -> bool {
     win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.attributes.arc_direction != 2)
 }
 
+/// 制御点の遠さの乗数 — win32k の bEllipse の厳密な 64 ビット乗算
+/// (逆アセンブル: 成分ごとに `imul` で 0x729d7775 を掛けて算術的に 32 右へ — 床の規則。
+/// 1 - 0x729d7775/2^32 ≈ 0.5522847499 で馴染みの四分円の制御点の距離)。
+/// # 契約
+/// - 前: v は 28.4 固定小数点の成分
+/// - 拒む: 失敗しない
+/// - 後: floor(v·0x729d7775/2^32) の符号つきの値
+fn magic(v: i64) -> i64 {
+    (v * 0x729d7775) >> 32
+}
+
+/// 装置の整数の画素の値を 28.4 固定小数点にする。
+/// # 契約
+/// - 前: v は整数の値の小数
+/// - 拒む: 失敗しない
+/// - 後: 16 倍の整数
+fn fix16(v: f64) -> i64 {
+    (v as i64) * 16
+}
+
 /// 楕円の記録 — moveto + 4 ベジェ (最後は close)。始点は右。
+/// win32k の EBOX の構築の厳密な移植 (逆アセンブルと実機プローブで確定):
+/// 変換した箱の 3 角から基底ベクトルを差分で作り、(v+1)>>1 で半減し、
+/// 制御点の遠さは 64 ビットの床の乗算。全て 28.4 固定小数点の整数の算術。
 /// # 契約
 /// - 前: 記録の途中であること
 /// - 拒む: 失敗しない
@@ -307,15 +330,51 @@ pub(super) fn record_ellipse(win: &mut Windows, dc: u32, left: i32, top: i32, ri
     // (実機プローブ: 16 対 1 で ±1280 の箱は装置 ±80 の整数になり、中心は装置の -0.5 —
     // 論理で生成して変換すると中心は -0.5/16 になり合わない)
     let (dl, dt, dr, db) = device_box(win, dc, left, top, right, bottom);
-    let (cx, cy, rx, ry) = ellipse_geometry_f(dl, dt, dr, db);
-    let counterclockwise = ccw(win, dc);
-    let sign = if counterclockwise { 1.0 } else { -1.0 };
-    // 反時計回り: 右(0°)→上(90°)→左(180°)→下(270°)→右。時計回りは逆 (y を反転して同じ列を使う)
-    let start = (cx + rx, cy);
-    push(win, dc, ceil16(start.0), ceil16(start.1), PT_MOVETO);
-    // y を反転する代わりに角度を負に — 点(θ) = (cx + rx·cosθ, cy - sign·ry·sinθ) として 0..360
-    let segs = arc_beziers_signed(cx, cy, rx, ry * sign, 0.0, 360.0);
-    push_beziers(win, dc, &segs, true);
+    // 28.4 固定小数点の角 — [l,r) の 1 は装置の画素 (16 固定単位)。第 4 角は差分で作る
+    let (l, t) = (fix16(dl), fix16(dt));
+    let (rr, bb) = (fix16(dr) - 16, fix16(db) - 16);
+    let a = (rr, t);
+    let bc = (l, t);
+    let c = (l, bb);
+    let wf = (a.0 - bc.0, a.1 - bc.1);
+    let hf = (bc.0 - c.0, bc.1 - c.1);
+    // 半減は (v+1)>>1 の算術シフト (逆アセンブルの inc+sar)
+    let w = ((wf.0 + 1) >> 1, (wf.1 + 1) >> 1);
+    let h = ((hf.0 + 1) >> 1, (hf.1 + 1) >> 1);
+    // 第 4 角は全幅のベクトルで作る (逆アセンブル: D = BL + Wfull — 半減後の 2 倍では奇数でずれる)
+    let d = (c.0 + wf.0, c.1 + wf.1);
+    let center = (c.0 + w.0 + h.0, c.1 + w.1 + h.1);
+    let mw = (magic(w.0), magic(w.1));
+    let mh = (magic(h.0), magic(h.1));
+    let add = |p: (i64, i64), u: (i64, i64)| (p.0 + u.0, p.1 + u.1);
+    let sub = |p: (i64, i64), u: (i64, i64)| (p.0 - u.0, p.1 - u.1);
+    // 反時計回り: 右→上→左→下→右。制御点は角に ±mw/±mh (実機 oracle と厳密一致)
+    // 時計回り: 右→下→左→上→右 — magic は負めた h に掛ける (床の非対称で ±1 違う — 実機確定)
+    let mhn = (magic(-h.0), magic(-h.1));
+    let mut chain: Vec<(i64, i64)> = vec![add(center, w)];
+    if ccw(win, dc) {
+        chain.extend([sub(a, mh), sub(a, mw), sub(a, w)]);
+        chain.extend([add(bc, mw), sub(bc, mh), sub(bc, h)]);
+        chain.extend([add(c, mh), add(c, mw), add(c, w)]);
+        chain.extend([sub(d, mw), add(d, mh), add(d, h)]);
+    } else {
+        chain.extend([sub(d, mhn), sub(d, mw), add(c, w)]);
+        chain.extend([add(c, mw), sub(c, mhn), sub(bc, h)]);
+        chain.extend([add(bc, mhn), add(bc, mw), sub(a, w)]);
+        chain.extend([sub(a, mw), add(a, mhn), add(d, h)]);
+    }
+    let unfix = |v: i64| v as f64 / 16.0;
+    let n = chain.len();
+    for (i, (x, y)) in chain.iter().enumerate() {
+        let kind = if i == 0 {
+            PT_MOVETO
+        } else if i + 1 == n {
+            PT_BEZIERTO | PT_CLOSEFIGURE
+        } else {
+            PT_BEZIERTO
+        };
+        push(win, dc, unfix(*x), unfix(*y), kind);
+    }
 }
 
 /// 装置の箱の中心と半径 — ellipse_geometry の小数版 (変換済みの箱は整数の値だが f64 で来る)。
