@@ -1,0 +1,39 @@
+//! 通知の対象は再生中の位置。開始時の同位置の通知と明示的な Stop は別扱い。
+
+use super::{cursor, notify};
+
+/// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
+#[kani::proof]
+fn dsound_playback_cursor() {
+    let total: u64 = kani::any();
+    let end: u32 = kani::any();
+    let once = cursor(end, total, false);
+    if total < u64::from(end) {
+        assert_eq!(u64::from(once), total);
+    } else {
+        assert_eq!(once, end);
+    }
+    assert_eq!(cursor(0, total, true), 0);
+    let size = u32::from(kani::any::<u8>() & 31) + 1;
+    let laps = u32::from(kani::any::<u8>() & 31);
+    let offset = u32::from(kani::any::<u8>() & 31);
+    kani::assume(offset < size);
+    assert_eq!(cursor(size, u64::from(laps * size + offset), true), offset);
+}
+
+/// 正の距離を進んだ先は同じ周か直後の周の通知位置。距離が一周以下なので解は一意。
+#[kani::proof]
+fn dsound_notification_distance() {
+    let [size, from, note, to]: [u32; 4] = kani::any();
+    kani::assume(from < size && note < size && to < size);
+    let step = notify::distance(size, from, note, true).unwrap();
+    assert!(step > 0 && step <= size);
+    let reached = u64::from(from) + u64::from(step);
+    assert!(reached == u64::from(note) || reached == u64::from(size) + u64::from(note));
+    let once = notify::distance(size, from, note, false);
+    assert_eq!(once, (reached < u64::from(size)).then_some(step));
+    // 折り返しを含む通常の再生と違い、明示的に後ろへ戻しても通知しない。
+    let (start, total, forward) = notify::travel(kani::any(), kani::any(), kani::any(), Some((from, to)));
+    assert_eq!((start, total), (from, u64::from(to)));
+    assert_eq!(u64::from(step) <= forward, from < note && note <= to);
+}

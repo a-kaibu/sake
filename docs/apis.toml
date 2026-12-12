@@ -7397,7 +7397,7 @@ verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, c
 module = "dsound"
 name = "IDirectSound::DuplicateSoundBuffer"
 args = 3
-contract = "NULL のバッファは出力 NULL と E_INVALIDARG。バッファは別ポインタに複写して DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "NULL のバッファは出力 NULL と E_INVALIDARG。バッファは別ポインタに複写して DS_OK。音のデータを共有し、再生位置と通知先は別に持つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでないオブジェクトの複写",
@@ -7667,7 +7667,7 @@ verified = ["dsound.golden: getfreq-hr, freq0, freq-after"]
 module = "dsound"
 name = "IDirectSoundBuffer::SetFrequency"
 args = 2
-contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。再生中の実効周波数の変更時だけ出力を開き直す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
@@ -7702,12 +7702,13 @@ verified = ["dsound.golden: unlock-hr, unlockw-hr"]
 module = "dsound"
 name = "IDirectSoundBuffer::Play"
 args = 4
-contract = "再生の錨を現在時刻に据えて DS_OK。LOOPING なら状態に 4 が立つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "再生の錨を現在時刻に据えて DS_OK。LOOPING なら状態に 4 が立つ。二次バッファはモノラル・ステレオの 8/16 ビット PCM を仮想時計で消費した分だけホストへ渡す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
     "Play の reserved が 0 でない",
     "DSBPLAY_LOOPING 以外のフラグ",
+    "出力できない PCM 形式またはフレームに揃わない長さ",
 ]
 verified = ["dsound.golden: play-hr, status-playing, play-loop, status-looping"]
 
@@ -7715,7 +7716,7 @@ verified = ["dsound.golden: play-hr, status-playing, play-loop, status-looping"]
 module = "dsound"
 name = "IDirectSoundBuffer::Stop"
 args = 1
-contract = "再生を止めて位置を保ち DS_OK。再生していたときは DSBPN_OFFSETSTOP を合図する。止まっていても DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "消費した PCM を渡し、出力を閉じて位置を保ち DS_OK。再生していたときは DSBPN_OFFSETSTOP を合図する。止まっていても DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",

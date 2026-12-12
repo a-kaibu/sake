@@ -98,6 +98,20 @@ test = "sake win::user::geometry_tests::exhaustive_rect_byte_positions"
 domain = "共有する RECT の符号化・復号のみ。16 バイトのうち 1 バイトを 0..255、残りを 0 にした 4096 組。各 API の座標の選択、構造体の配置、ゲストメモリは除く"
 
 [[check]]
+apis = ["dsound!IDirectSoundBuffer::GetCurrentPosition", "dsound!IDirectSoundBuffer::Stop"]
+clauses = []
+kani = "dsound_playback_cursor"
+test = "sake win::dsound::cursor_tests::exhaustive_playback_cursors"
+domain = "再生位置の計算のみ。長さ 0..32 バイト、累計 0..2048 バイト、ループの有無を 1 バイトずつ進むモデルと照合。時計、書き込み位置、停止処理とホスト出力は除く"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::SetCurrentPosition", "dsound!IDirectSoundNotify::SetNotificationPositions"]
+clauses = []
+kani = "dsound_notification_distance"
+test = "sake win::dsound::cursor_tests::exhaustive_notification_ranges"
+domain = "長さ 1..16 の全バッファ内位置・通知位置・移動先 × ループの有無。次の通知までの距離と指定位置までの通過。開始時・停止時の通知、登録の可否、時計、イベント操作は除く"
+
+[[check]]
 apis = ["user32!GetMessageA", "user32!PeekMessageA"]
 clauses = []
 kani = "user_message_filter"

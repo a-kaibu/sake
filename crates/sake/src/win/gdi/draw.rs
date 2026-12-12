@@ -262,9 +262,10 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
         Brush::Dib(..) if mono => Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ")),
         Brush::Dib(pattern) => {
             let mut cells = [0u32; 64];
+            let colors = pattern.as_chunks::<3>().0;
             for (index, cell) in cells.iter_mut().enumerate() {
-                let color = pattern.get(index).ok_or(state("ブラシの画素"))?;
-                *cell = color_of(*color)?;
+                let &[red, green, blue] = colors.get(index).ok_or(state("ブラシの画素"))?;
+                *cell = color_of(Rgb { red, green, blue })?;
             }
             Ok(Pattern::Dib { cells: Box::new(cells), origin: attributes.brush_origin })
         }
@@ -1110,16 +1111,27 @@ fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32, End> {
     let row = i64::from(py).checked_sub(job.area.top).ok_or(state("画素の位置"))?;
     let columns = scaled_span(col, job.sw, job.dw, job.mode, job.sh == job.dh)?;
     let rows = scaled_span(row, job.sh, job.dh, job.mode, job.sw == job.dw)?;
-    let and = job.mode == 1;
-    let mut color = if and { u32::MAX } else { 0 };
-    for yy in rows {
-        let base = yy.checked_mul(job.sw).ok_or(state("転送元の画素"))?;
-        for xx in columns.start..columns.end {
-            let offset = base.checked_add(xx).ok_or(state("転送元の画素"))?;
-            let index = usize::try_from(offset).map_err(|_| state("転送元の画素"))?;
-            let pixel = job.pixels.get(index).copied().unwrap_or(0);
-            color = if and { color & pixel } else { color | pixel };
-        }
+    let coord = |n: i64| usize::try_from(n).map_err(|_| state("転送元の画素"));
+    // 単一点は直接読む。幅や高さが 0 のときも、負の添字は拒み、画素が無ければ黒。
+    if job.pixels.is_empty() || (columns.end.abs_diff(columns.start) == 1 && rows.end.abs_diff(rows.start) == 1) {
+        let offset = rows.start.checked_mul(job.sw).and_then(|base| base.checked_add(columns.start)).ok_or(state("転送元の画素"))?;
+        return Ok(job.pixels.get(coord(offset)?).copied().unwrap_or(0));
+    }
+    // 行の帯を先に確定し、画素ごとの乗算と添字検査を省く。
+    let stride = coord(job.sw)?;
+    let top = coord(rows.start)?.checked_mul(stride).ok_or(state("転送元の画素"))?;
+    let bottom = coord(rows.end)?.checked_mul(stride).ok_or(state("転送元の画素"))?;
+    let band = job.pixels.get(top..bottom).ok_or(state("転送元の画素"))?;
+    let left = coord(columns.start)?;
+    let right = coord(columns.end)?;
+    let mut color = if job.mode == 1 { u32::MAX } else { 0 };
+    for line in band.chunks_exact(stride.max(1)) {
+        let span = line.get(left..right).ok_or(state("転送元の画素"))?;
+        color = if job.mode == 1 {
+            span.iter().fold(color, |acc, pixel| acc & pixel)
+        } else {
+            span.iter().fold(color, |acc, pixel| acc | pixel)
+        };
     }
     Ok(color)
 }

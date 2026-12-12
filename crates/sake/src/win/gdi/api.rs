@@ -478,10 +478,10 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
     };
     let bits_addr = packed.checked_add(40).and_then(|addr| addr.checked_add(table_len.saturating_mul(4))).ok_or(unsupported(API, "読めない画素"))?;
     let bits = read_guest(win, env, bits_addr, host_len(layout.bytes()))?.ok_or(unsupported(API, "読めない画素"))?;
-    const BLACK_PATTERN: [Rgb; 64] = [Rgb { red: 0, green: 0, blue: 0 }; 64];
-    let mut pattern = BLACK_PATTERN;
-    for (index, cell) in pattern.iter_mut().enumerate() {
-        *cell = pattern_color(&bits, layout, &colors, index).ok_or(unsupported(API, "色表の外の番号の画素"))?;
+    let mut pattern = [0u8; 8 * 8 * 3];
+    for (index, cell) in pattern.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+        let Rgb { red, green, blue } = pattern_color(&bits, layout, &colors, index).ok_or(unsupported(API, "色表の外の番号の画素"))?;
+        *cell = [red, green, blue];
     }
     let handle = win.gdi.insert(Object::Brush(Brush::Dib(pattern))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))

@@ -300,6 +300,59 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
     Some((bbox, out))
 }
 
+/// hmtx は numberOfHMetrics までは幅と左余白の組、以降は左余白だけを持つ。
+///
+/// # 契約
+/// - 前: hhea と hmtx は同じフォントの表
+/// - 拒む: 幅の数又は使う幅を読めなければ `None`
+/// - 後: グリフごとの送り幅。幅の末尾を繰り返す。幅が一つもなければ 0
+fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Option<Vec<u16>> {
+    let metrics = hhea.u16(34)?.min(count);
+    let mut widths = Vec::with_capacity(usize::from(count));
+    for g in 0..metrics {
+        widths.push(hmtx.u16(usize::from(g).checked_mul(4)?)?);
+    }
+    let last = widths.last().copied().unwrap_or(0);
+    widths.resize(usize::from(count), last);
+    Some(widths)
+}
+
+/// # 契約
+/// - 前: loca はグリフの位置の表
+/// - 拒む: 表から位置を読めなければ `None`
+/// - 後: 長形式はバイト単位、短形式は 2 バイト単位で格納された位置をバイト単位にそろえる
+fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
+    if long {
+        usize::try_from(loca.u32(index.checked_mul(4)?)?).ok()
+    } else {
+        usize::from(loca.u16(index.checked_mul(2)?)?).checked_mul(2)
+    }
+}
+
+/// # 契約
+/// - 前: long は head の indexToLocFormat が 1 か
+/// - 拒む: 位置、範囲又は輪郭が読めなければ `None`
+/// - 後: 番号順のグリフ。表がない場合と長さ 0 のグリフは輪郭なし
+fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyph>>> {
+    let count = usize::from(count);
+    let (Some(loca), Some(glyf)) = (list.get(b"loca"), list.get(b"glyf")) else {
+        return Some(vec![None; count]);
+    };
+    let mut glyphs = Vec::with_capacity(count);
+    if count == 0 {
+        return Some(glyphs);
+    }
+    // ひとつ前の終端が次の始端。各位置は一度だけ読む。
+    let mut start = glyph_offset(&loca, 0, long)?;
+    for i in 1..=count {
+        let end = glyph_offset(&loca, i, long)?;
+        let glyph = if start == end { None } else { Some(simple_glyph(glyf.bytes.get(start..end)?)?) };
+        glyphs.push(glyph);
+        start = end;
+    }
+    Some(glyphs)
+}
+
 /// フォントのバイト列を読む。
 ///
 /// # 契約
@@ -307,69 +360,42 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
 /// - 拒む: TrueType でない、読めない表、複合のグリフがあれば `None`
 /// - 後: 読んだフォント @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
-    let mut font = Ttf::default();
     let list = tables(bytes)?;
     let head = list.get(b"head")?;
     if head.u32(12)? != 0x5F0F_3CF5 {
         return None;
     }
-    font.upm = head.u16(18)?;
-    font.head_box = (head.i16(36)?, head.i16(38)?, head.i16(40)?, head.i16(42)?);
+    let upm = head.u16(18)?;
+    let head_box = (head.i16(36)?, head.i16(38)?, head.i16(40)?, head.i16(42)?);
     let long_loca = head.i16(50)? == 1;
-    let maxp = list.get(b"maxp")?;
-    font.num_glyphs = maxp.u16(4)?;
-    font.hhea = match list.get(b"hhea") {
-        Some(hhea) => Some((hhea.i16(4)?, hhea.i16(6)?, hhea.i16(8)?)),
+    let declared = list.get(b"maxp")?.u16(4)?;
+    let header = list.get(b"hhea");
+    let hhea = match &header {
+        Some(h) => Some((h.i16(4)?, h.i16(6)?, h.i16(8)?)),
         None => None,
     };
-    if let (Some(hhea), Some(hmtx)) = (list.get(b"hhea"), list.get(b"hmtx")) {
-        let metrics = usize::from(hhea.u16(34)?);
-        let mut last = 0u16;
-        for g in 0..usize::from(font.num_glyphs) {
-            if g < metrics {
-                last = hmtx.u16(g.checked_mul(4)?)?;
-            }
-            font.advances.push(last);
-        }
-    } else {
-        font.num_glyphs = 0;
-    }
-    if let Some(os2) = list.get(b"OS/2") {
-        font.os2 = Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0 });
-    }
-    if let Some(post) = list.get(b"post") {
-        font.fixed_pitch = post.u32(12)? != 0;
-    }
-    // グリフの輪郭。
-    let loca = list.get(b"loca");
-    let glyf = list.get(b"glyf");
-    if let (Some(loca), Some(glyf)) = (loca, glyf) {
-        let glyf_bytes: &[u8] = glyf.bytes;
-        for g in 0..usize::from(font.num_glyphs) {
-            let (a, b) = if long_loca {
-                (usize::try_from(loca.u32(g.checked_mul(4)?)?).ok()?, usize::try_from(loca.u32(g.checked_mul(4)?.checked_add(4)?)?).ok()?)
-            } else {
-                (usize::from(loca.u16(g.checked_mul(2)?)?).checked_mul(2)?, usize::from(loca.u16(g.checked_mul(2)?.checked_add(2)?)?).checked_mul(2)?)
-            };
-            if a == b {
-                font.glyphs.push(None);
-                continue;
-            }
-            let data = glyf_bytes.get(a..b)?;
-            font.glyphs.push(Some(simple_glyph(data)?));
-        }
-    } else {
-        for _ in 0..usize::from(font.num_glyphs) {
-            font.glyphs.push(None);
-        }
-    }
-    if let Some(name) = list.get(b"name") {
-        font.family = family_name(name)?;
-    }
-    if let Some(cmap) = list.get(b"cmap") {
-        font.cmap = character_map(cmap)?;
-    }
-    Some(font)
+    let (num_glyphs, advances) = match (&header, list.get(b"hmtx")) {
+        (Some(h), Some(metrics)) => (declared, horizontal_advances(h, metrics, declared)?),
+        _ => (0, Vec::new()),
+    };
+    let os2 = match list.get(b"OS/2") {
+        Some(os2) => Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0 }),
+        None => None,
+    };
+    let fixed_pitch = match list.get(b"post") {
+        Some(post) => post.u32(12)? != 0,
+        None => false,
+    };
+    let glyphs = outlines(&list, num_glyphs, long_loca)?;
+    let family = match list.get(b"name") {
+        Some(name) => family_name(name)?,
+        None => Vec::new(),
+    };
+    let cmap = match list.get(b"cmap") {
+        Some(cmap) => character_map(cmap)?,
+        None => Vec::new(),
+    };
+    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family })
 }
 
 /// # 契約

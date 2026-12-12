@@ -26,7 +26,7 @@ MOVES = [
 ]
 
 
-def build(work, window):
+def build(work, variant):
     def tool(name, *args):
         subprocess.run([LLVM / name, *args], cwd=work, check=True)
 
@@ -54,10 +54,9 @@ struct termios {int c_lflag;};
 #define tcgetattr(fd, ptr) ((ptr)->c_lflag=0)
 #define tcsetattr(fd, action, ptr) ((void)(ptr))
 """)
-    platform = work / "platform.c"
-    if window:
-        platform = Path(__file__).with_name("sokoban_window.c").resolve()
-    else:
+    libraries = ["kernel32", "crt/msvcrt"]
+    if variant == "console":
+        platform = work / "platform.c"
         platform.write_text("""#include "win.h"
 #include "crt.h"
 #include "sokoban.c"
@@ -69,19 +68,32 @@ void entry(void) {
     ExitProcess(result);
 }
 """)
-    libraries = ["kernel32", "crt/msvcrt"]
-    if window:
-        libraries += ["user32", "gdi32", "winmm"]
+        sources = [platform]
+    else:
+        ci = Path(__file__).resolve().parent
+        sources = [ci / "sokoban_window.c"]
+        libraries.append("user32")
+        if variant == "window":
+            sources.append(ci / "sokoban_gdi.c")
+            libraries += ["gdi32", "winmm"]
+        elif variant == "directx":
+            sources += [ci / "sokoban_ddraw.c", ci / "sokoban_dsound.c"]
+            libraries += ["ddraw", "dsound"]
+        else:
+            raise ValueError(f"未知の倉庫番の版: {variant}")
     for library in libraries:
         tool("llvm-dlltool", "-m", "i386", "-k", "-d", GUEST / (library + ".def"),
              "-l", Path(library).name + ".lib")
-    tool("clang", "--target=i686-pc-windows-msvc", "-march=i686", "-mno-sse", "-Os",
-         "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-mno-stack-arg-probe",
-         "-nostdinc", "-I.", "-I", GUEST, "-c",
-         platform, "-o", "sokoban.obj")
+    objects = []
+    for src in sources:
+        obj = src.stem + ".obj"
+        tool("clang", "--target=i686-pc-windows-msvc", "-march=i686", "-mno-sse", "-Os",
+             "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-mno-stack-arg-probe",
+             "-nostdinc", "-I.", "-I", GUEST, "-c", src, "-o", obj)
+        objects.append(obj)
     tool("lld-link", "/machine:x86", "/subsystem:console", "/entry:entry", "/nodefaultlib",
          "/fixed:no", "/dynamicbase", "/Brepro", "/out:sokoban.exe",
-         "sokoban.obj", *(Path(name).name + ".lib" for name in libraries))
+         *objects, *(Path(name).name + ".lib" for name in libraries))
 
 
 def frame_hash(screen):
@@ -94,6 +106,14 @@ def frame_hash(screen):
     return sha256(pixels).hexdigest()
 
 
+def check_time(value, previous):
+    # 同じ仮想時刻に複数の画面・音声断片が届くことはある。
+    now = int(value)
+    if now < previous:
+        raise ValueError(f"画面と音の時刻が逆行した: {previous} → {now}")
+    return now
+
+
 def check_window(boards, trace):
     # 最後の祝辞には入力待ちがない。各面の「次へ」では同じ位置で確認音が鳴る。
     screens = boards.strip().split("\n\n")[:-1]
@@ -102,19 +122,26 @@ def check_window(boards, trace):
     pcm = b"".join(b"\x00\xf8" if i & 8 else b"\x00\x08" for i in range(400))
     with trace.open(encoding="utf-8") as lines:
         events = (line.split() for line in lines if line.startswith(("frame ", "sound ")))
+        hwnd = None
+        last_time = 0
         for index, screen in enumerate(screens, 1):
             frame = next(events, [])
-            if (len(frame) != 9 or frame[0] != "frame" or frame[4:6] != ["96", "80"]
+            if (len(frame) != 9 or frame[0] != "frame" or frame[2:6] != ["0", "0", "96", "80"]
                     or frame[7:] != ["30720", frame_hash(screen)]):
                 raise ValueError(f"{index} 枚目の画面が異なる: {frame}")
+            if hwnd is None:
+                hwnd = frame[1]
+            if frame[1] != hwnd or not re.fullmatch("[1-9][0-9]*", hwnd):
+                raise ValueError(f"{index} 枚目のウィンドウが異なる: {frame}")
+            last_time = check_time(frame[6], last_time)
             if "completed!" in screen:
-                check_sound(events, pcm)
+                last_time = check_sound(events, pcm, last_time)
         if next(events, None) is not None:
             raise ValueError("クリア後に余分な画面または音がある")
     print(f"全 {len(screens)} 画面と {len(MOVES)} 回の確認音が一致", flush=True)
 
 
-def check_sound(events, pcm):
+def check_sound(events, pcm, last_time):
     start = next(events, [])
     if start[:2] != ["sound", "open"] or start[3:] != ["8000", "1", "16"]:
         raise ValueError(f"確認音の開始が異なる: {start}")
@@ -124,6 +151,7 @@ def check_sound(events, pcm):
         play = next(events, [])
         if len(play) != 6 or play[:3] != ["sound", "play", start[2]]:
             raise ValueError(f"確認音が途中で途切れた: {play}")
+        last_time = check_time(play[3], last_time)
         size = int(play[4])
         part = pcm[offset:offset + size]
         if size <= 0 or size % 2 or size != len(part) or sha256(part).hexdigest() != play[5]:
@@ -131,10 +159,11 @@ def check_sound(events, pcm):
         offset += size
     if next(events, []) != ["sound", "close", start[2]]:
         raise ValueError("確認音が正しく終わらなかった")
+    return last_time
 
 
-def play(work, window):
-    build(work, window)
+def play(work, variant):
+    build(work, variant)
     # 面の末尾の空白はクリア後の「次へ」。終了操作は送らない。
     (work / "moves.txt").write_bytes("".join(m + " " for m in MOVES).encode())
     profiler = ROOT / "target/release" / ("sake-prof.exe" if os.name == "nt" else "sake-prof")
@@ -156,15 +185,16 @@ def play(work, window):
             text = re.sub(rb"\x1b\[\d+;\d+H", b"\n", output.replace(b"\x1b[2J", b"\n"))
             boards = re.sub(rb"\x1b\[[?\d;]*[a-zA-Z]", b"", text).strip() + b"\n"
             (work / "boards.txt").write_bytes(boards)
-            if window:
+            if variant != "console":
                 check_window(boards.decode("ascii"), work / trace)
         report = subprocess.check_output([profiler, "triage", profile], cwd=work)
         data = json.loads(report)
         if data["end"] != "Exited { code: 0, exception: None }":
             raise ValueError(f"{engine} が正常終了しなかった: {data['end']}")
-        print(f"{engine}: {data['end']} / {data['steps']} 命令 / {data['us']} µs", flush=True)
+        print(f"{variant} {engine}: {data['end']} / {data['steps']} 命令 / {data['us']} µs", flush=True)
 
 
 if __name__ == "__main__":
-    play(WORK, False)
-    play(WORK / "window", True)
+    play(WORK, "console")
+    play(WORK / "window", "window")
+    play(WORK / "directx", "directx")

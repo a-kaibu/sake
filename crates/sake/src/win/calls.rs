@@ -315,9 +315,14 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
-    /// - 変える: env, self.files, self.winmm
+    /// - 変える: env, self.files, self.winmm, self.dsound
     pub fn release_host(&mut self, env: &mut Env<'_>) {
         self.files.close_all(env.host);
+        for (target, object) in &mut self.dsound.objects {
+            if let dsound::Kind::Buffer(buffer) = &mut object.kind {
+                dsound::playback::close(buffer, env, *target);
+            }
+        }
         for (handle, wave) in &mut self.winmm.waves {
             if !wave.closed {
                 wave.closed = true;

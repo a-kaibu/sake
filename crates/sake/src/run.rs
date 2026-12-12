@@ -295,7 +295,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 前: なし
     /// - 後: ホストの資源 (開いたファイル・音の流れ) を返し、出している要求の取消を求め、出力を渡してから結果を返す
-    /// - 変える: win.files, win.winmm
+    /// - 変える: win.files, win.winmm, win.dsound
     /// - 順序: ホストの資源を返してから取消を求め、出力を渡す
     pub(crate) fn stop(mut self, win: &mut Windows, end: End) -> Stopped<H> {
         let open = self.enter(Frame::Phase(Phase::Finish));

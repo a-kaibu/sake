@@ -11,6 +11,11 @@ sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
 sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
 sake win::dostime::tests::the_round_trip_lands_on_the_next_even_second
+sake win::dsound::cursor_tests::exhaustive_notification_ranges
+sake win::dsound::cursor_tests::exhaustive_playback_cursors
+sake win::dsound::gain::tests::attenuation_matches_decibels
+sake win::dsound::gain::tests::mono_preserves_silence_and_ignores_pan
+sake win::dsound::gain::tests::stereo_applies_volume_and_pan
 sake win::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake win::gdi::device::dibits::tests::all_scanline_orders_and_offsets
 sake win::gdi::regions::scanline::tests::exhaustive_region_boolean_algebra

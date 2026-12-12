@@ -197,6 +197,8 @@ pub enum Origin {
     DibBits,
     /// DirectDraw の面の画素。
     Surface,
+    /// DirectSound が所有する二次バッファの PCM。
+    SoundBuffer,
 }
 
 impl Origin {
@@ -206,10 +208,10 @@ impl Origin {
     /// # 契約
     /// - 前: なし
     /// - 拒む: Windows と形の違う確保なら、扱わない場合の名前
-    /// - 後: VirtualAlloc とスタックは MEM_PRIVATE、イメージは MEM_IMAGE @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 後: VirtualAlloc、音のバッファとスタックは MEM_PRIVATE、イメージは MEM_IMAGE @test(sake::vquery vquery::the_default_host_matches_windows)
     const fn query_type(self) -> Shape {
         match self {
-            Origin::Virtual | Origin::Stack => Shape::Same(MEM_PRIVATE),
+            Origin::Virtual | Origin::SoundBuffer | Origin::Stack => Shape::Same(MEM_PRIVATE),
             Origin::Image => Shape::Same(MEM_IMAGE),
             Origin::Heap => Shape::Unsupported("ヒープの区画の中のアドレス"),
             Origin::Environment => Shape::Unsupported("環境の写しの中のアドレス"),
@@ -377,7 +379,7 @@ impl Windows {
         match self.allocation_of(addr) {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual })) => Ok(Some((base, len))),
-            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface, .. })) => {
+            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => {
                 Err(End::Unsupported(Unsupported::Api { api, case: "VirtualAlloc で取っていない確保の中のアドレス" }))
             }
         }
@@ -782,7 +784,7 @@ impl Windows {
                         self.release(env, Va::new(addr))?;
                         Ok(Ok(()))
                     }
-                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface, .. }) => {
+                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. }) => {
                         Err(End::Unsupported(Unsupported::Api { api: API_FREE, case: "VirtualAlloc で取っていない確保の解放" }))
                     }
                 }

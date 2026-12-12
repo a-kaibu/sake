@@ -77,7 +77,6 @@ fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
     buffer.notify_cursor = buffer.position(now);
     buffer.notify_total = u64::from(buffer.notify_cursor);
     buffer.notify_scan_time = now;
-    buffer.notify_speed = buffer.bytes_per_second();
     buffer.notify_was_playing = buffer.is_playing(now);
     buffer.notify_looping = buffer.is_looping();
 }
@@ -142,11 +141,11 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _
 /// # 契約
 /// - 前: なし
 /// - 拒む: バッファでない、kome の合図に失敗するなら `End`
-/// - 後: 前回の位置から今の位置までに越えた位置のイベントを合図し、再生から停止へ移っていれば STOP を合図する
+/// - 後: 前回の位置から今の位置までに越えた位置のイベントを合図する。自然な終了では STOP を合図しない
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 合図の途中で止まる
 pub(crate) fn scan(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
-    scan_mode(win, env, target, false)
+    scan_mode(win, env, target, false, None)
 }
 
 /// 明示の Stop による一回分を確かめる。
@@ -158,7 +157,46 @@ pub(crate) fn scan(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 合図の途中で止まる
 pub(crate) fn scan_stop(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
-    scan_mode(win, env, target, true)
+    scan_mode(win, env, target, true, None)
+}
+
+/// # 契約
+/// - 前: 移動直前まで走査済み @caller
+/// - 拒む: scan の拒むものなら `End`
+/// - 後: 再生位置を先へ移すと越えた通知を合図する。戻すときは周回と数えない @test(exhaustive_notification_ranges)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 合図の途中で止まる
+pub(super) fn scan_seek(win: &mut Windows, env: &mut Env<'_>, target: u32, from: u32, to: u32) -> Result<(), End> {
+    scan_mode(win, env, target, false, Some((from, to)))
+}
+
+/// 現在地は含めず、次に通知位置を踏むまでの距離。期限と通過判定に共通。
+///
+/// # 契約
+/// - 前: offset は停止通知以外の有効な位置、from は終端以下 @caller
+/// - 拒む: 周回せず既に通過した位置なら None
+/// - 後: 同じ位置は一周後。全長と位置を先に足さず 32 ビットに収める @test(exhaustive_notification_ranges)
+pub(super) fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Option<u32> {
+    let start = if looping && from == size { 0 } else { from };
+    if offset > start {
+        Some(offset.saturating_sub(start))
+    } else if looping {
+        Some(size.saturating_sub(start).saturating_add(offset))
+    } else {
+        None
+    }
+}
+
+/// 時計なら周回数を保つ。位置の指定なら、過去の周回数を捨てて移動の両端を同じ周に置く。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: (走査の起点、更新後の累計、前進距離)。後ろへ戻すときの前進距離は 0 @test(exhaustive_notification_ranges)
+pub(super) fn travel(cursor: u32, total: u64, advanced: u64, seek: Option<(u32, u32)>) -> (u32, u64, u64) {
+    match seek {
+        Some((from, to)) => (from, u64::from(to), u64::from(to.saturating_sub(from))),
+        None => (cursor, total.saturating_add(advanced), advanced),
+    }
 }
 
 /// 通知の走査の本体。
@@ -169,7 +207,7 @@ pub(crate) fn scan_stop(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Re
 /// - 後: 越えた通知を合図する。`stop_fires` なら STOP も合図する
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 合図の途中で止まる
-fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool) -> Result<(), End> {
+fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool, seek: Option<(u32, u32)>) -> Result<(), End> {
     let now = env.kernel.now();
     let mut fire = Vec::new();
     {
@@ -179,17 +217,16 @@ fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool
         let interval_looping = if playing { looping } else { buffer.notify_looping };
         let interval_playing = playing || buffer.notify_was_playing;
         let starting = playing && !buffer.notify_was_playing;
-        let elapsed = if buffer.notify_was_playing { now.nanos().saturating_sub(buffer.notify_scan_time.nanos()) } else { 0 };
-        let advanced = u128::from(elapsed).saturating_mul(u128::from(buffer.notify_speed)).checked_div(1_000_000_000u128).unwrap_or(0);
-        let mut total = buffer.notify_total.saturating_add(u64::try_from(advanced).unwrap_or(u64::MAX));
+        // 毎回の経過時間を個別に丸めると、11025 Hz 等で走査のたびに端数を失う。
+        let advanced = match buffer.playing {
+            Some(play) if buffer.notify_was_playing => buffer.advanced(play, now).saturating_sub(buffer.advanced(play, buffer.notify_scan_time)),
+            _ => 0,
+        };
+        let (previous, mut total, forward) = travel(buffer.notify_cursor, buffer.notify_total, advanced, seek);
         if interval_playing && !interval_looping {
             total = total.min(u64::from(buffer.bytes));
         }
-        let size = u64::from(buffer.bytes);
-        let current = if size == 0 { 0 } else if interval_looping { u32::try_from(total.checked_rem(size).unwrap_or(0)).unwrap_or(0) } else { u32::try_from(total.min(u64::from(u32::MAX))).unwrap_or(u32::MAX) };
-        let previous_total = buffer.notify_total;
-        let previous = buffer.notify_cursor;
-        let forward = total.saturating_sub(previous_total);
+        let current = super::cursor(buffer.bytes, total, interval_looping);
         for note in &buffer.notifications {
             if note.offset == STOP {
                 if stop_fires && !playing {
@@ -197,14 +234,7 @@ fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool
                 }
                 continue;
             }
-            let crossed = if interval_looping && buffer.bytes != 0 {
-                let size32 = buffer.bytes;
-                let at = note.offset.wrapping_add(size32).wrapping_sub(previous).checked_rem(size32).unwrap_or(0);
-                let at = if at == 0 { size32 } else { at };
-                forward != 0 && u64::from(at) <= forward
-            } else {
-                previous < note.offset && u64::from(note.offset) <= u64::from(current) && u64::from(note.offset) <= total
-            };
+            let crossed = distance(buffer.bytes, previous, note.offset, interval_looping).is_some_and(|at| u64::from(at) <= forward);
             if interval_playing && (crossed || (starting && note.offset == current)) {
                 fire.push(note.event);
             }
@@ -212,7 +242,6 @@ fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool
         buffer.notify_cursor = current;
         buffer.notify_total = total;
         buffer.notify_scan_time = now;
-        buffer.notify_speed = buffer.bytes_per_second();
         buffer.notify_was_playing = playing;
         buffer.notify_looping = looping;
     }
@@ -223,7 +252,6 @@ fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool
     }
     Ok(())
 }
-
 
 /// 既にあれば通知のスレッドを起こす。
 ///
@@ -255,7 +283,7 @@ const RETRIES: usize = 8;
 /// - 後: 通知のスレッドがあり、起こす印が立つ
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 資源かスレッドを作る途中で止まる
-fn wake_service(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
+pub(super) fn wake_service(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
     let existing = {
         let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
         buffer.notify_service
@@ -267,7 +295,7 @@ fn wake_service(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(),
     let gate = win.wave_service_gate();
     let id = win.spawn(env, crate::guest::Va::new(gate), target, SERVICE_STACK, crate::win::TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
     let service = win.records.thread(id).ok_or(crate::win::state("通知のスレッドが無い"))?;
-    win.dsound.services.insert(service, target);
+    win.dsound.services.insert(service, (target, wake));
     {
         let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
         buffer.notify_service = Some((service, wake));
@@ -292,7 +320,7 @@ fn nanos_for(bytes: u64, bytes_per_second: u64) -> u64 {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 失敗しない
-/// - 後: 再生中なら次の位置通知か停止通知を越える時刻。無ければ `None`
+/// - 後: 次の位置通知、停止通知、音の出力期限のうち最初の時刻。無ければ `None`
 fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant> {
     if !buffer.is_playing(now) || buffer.bytes == 0 {
         return None;
@@ -303,17 +331,18 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
     }
     let current = buffer.notify_cursor;
     let looping = buffer.is_looping();
-    let mut best: Option<u64> = None;
+    // 通知を使わないゲームでも音を届ける。最後の断片はバッファの終端で渡す。
+    let mut best = buffer.output.map(|_| {
+        let tick = 10_000_000;
+        let left = buffer.bytes.saturating_sub(buffer.position(now));
+        if looping { tick } else { tick.min(nanos_for(u64::from(left), speed)) }
+    });
     for note in &buffer.notifications {
         let delta = if note.offset == STOP {
             if looping { continue; }
             buffer.bytes.saturating_sub(current)
-        } else if looping {
-            let size = buffer.bytes;
-            let at = note.offset.wrapping_add(size).wrapping_sub(current).checked_rem(size).unwrap_or(0);
-            if at == 0 { size } else { at }
-        } else if note.offset > current {
-            note.offset.wrapping_sub(current)
+        } else if let Some(delta) = distance(buffer.bytes, current, note.offset, looping) {
+            delta
         } else {
             continue;
         };
@@ -332,20 +361,23 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 合図した後で止まる
 pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: kome::ThreadId) -> Result<Reply, End> {
-    let Some(&target) = win.dsound.services.get(&thread) else {
+    let Some(&(target, wake)) = win.dsound.services.get(&thread) else {
         env.kernel.terminate_thread(thread, kome::ExitCode::new(0))?;
         return Ok(Reply::Ended);
     };
-    if !matches!(win.dsound.objects.get(&target).map(|object| &object.kind), Some(Kind::Buffer(_))) {
+    // 解放した COM の番地を次のバッファが再利用しても、古いスレッドは引き継がない。
+    if !matches!(win.dsound.objects.get(&target).map(|object| &object.kind),
+        Some(Kind::Buffer(buffer)) if buffer.notify_service == Some((thread, wake))) {
         win.dsound.services.remove(&thread);
+        env.kernel.release_object(win.process, wake)?;
         env.kernel.terminate_thread(thread, kome::ExitCode::new(0))?;
         return Ok(Reply::Ended);
     }
     for _ in 0..RETRIES {
+        super::playback::advance(win, env, target)?;
         scan(win, env, target)?;
         let now = env.kernel.now();
         let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
-        let wake = buffer.notify_service.map(|(_, wake)| wake).ok_or(crate::win::state("通知の起こす印が無い"))?;
         let deadline = next_due(buffer, now).map_or(kome::Deadline::Never, kome::Deadline::At);
         match crate::end::or_limit(env.kernel.wait(thread, &[wake], kome::WaitMode::Any, deadline, kome::Interruptible::No))? {
             Ok(kome::WaitStart::Blocked) => return Ok(Reply::Block(crate::win::Pending::Wave)),

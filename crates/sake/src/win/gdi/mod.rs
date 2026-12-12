@@ -70,8 +70,8 @@ pub enum Brush {
     Hollow,
     /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
     Hatch(Rgb, u32),
-    /// ビットマップの模様 (CreateDIBPatternBrushPt): 作ったときに写した上から下の行順の 8x8 の色。
-    Dib([Rgb; 64]),
+    /// ビットマップの模様 (CreateDIBPatternBrushPt)。上から下の行順で 8×8 画素の RGB を詰める。
+    Dib([u8; 8 * 8 * 3]),
 }
 
 /// DIB セクション。

@@ -6,7 +6,13 @@
 
 pub mod api;
 pub mod buffer;
+mod gain;
 pub mod notify;
+pub(crate) mod playback;
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod cursor_tests;
 pub mod vtables;
 
 use std::collections::BTreeMap;
@@ -82,7 +88,7 @@ pub(crate) struct Notification {
 }
 
 /// IDirectSoundBuffer の状態。
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct Buffer {
     /// 一次バッファか。
     pub(crate) primary: bool,
@@ -108,6 +114,8 @@ pub(crate) struct Buffer {
     pub(crate) freq: u32,
     /// 再生の状態。止まっていれば `None`。
     pub(crate) playing: Option<Play>,
+    /// ホストへ渡し終えた位置。折り返しを含めたバイト数。閉じていれば None。
+    pub(crate) output: Option<u64>,
     /// 止まっている位置 (バイト)。
     pub(crate) pos: u32,
     /// 通知の位置。
@@ -118,8 +126,6 @@ pub(crate) struct Buffer {
     pub(crate) notify_total: u64,
     /// 通知のために最後に確かめた時刻。
     pub(crate) notify_scan_time: Instant,
-    /// 通知のために最後に確かめた速度 (一秒のバイト数)。
-    pub(crate) notify_speed: u64,
     /// 通知のために最後に確かめたとき再生していたか。
     pub(crate) notify_was_playing: bool,
     /// 通知のために最後に確かめたときループしていたか。
@@ -130,6 +136,17 @@ pub(crate) struct Buffer {
     pub(crate) notify_hold: bool,
     /// 通知のスレッドと起こす印。
     pub(crate) notify_service: Option<(ThreadId, ObjectId)>,
+}
+
+/// 再生位置と通知の走査で同じ終端の規則を使う。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ループは周回を除いた位置、それ以外は終端で停止。長さ 0 の位置は 0 @test(exhaustive_playback_cursors)
+fn cursor(size: u32, total: u64, looping: bool) -> u32 {
+    let end = u64::from(size);
+    let position = if looping { total.checked_rem(end).unwrap_or(0) } else { total.min(end) };
+    u32::try_from(position).unwrap_or(size)
 }
 
 impl Buffer {
@@ -183,11 +200,7 @@ impl Buffer {
         match self.playing {
             Some(play) => {
                 let pos = u64::from(play.base).saturating_add(self.advanced(play, now));
-                if play.looping {
-                    if self.bytes == 0 { 0 } else { pos.checked_rem(u64::from(self.bytes)).and_then(|pos| u32::try_from(pos).ok()).unwrap_or(0) }
-                } else {
-                    u32::try_from(pos.min(u64::from(self.bytes))).unwrap_or(self.bytes)
-                }
+                cursor(self.bytes, pos, play.looping)
             }
             None => self.pos,
         }
@@ -219,5 +232,5 @@ pub struct Dsound {
     /// COM の区画の番地からオブジェクトへ。
     pub(crate) objects: BTreeMap<u32, Object>,
     /// 通知のスレッドからバッファのオブジェクトへ。
-    pub(crate) services: BTreeMap<ThreadId, u32>,
+    pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }

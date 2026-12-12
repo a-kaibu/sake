@@ -180,14 +180,24 @@ pub(super) fn dretain(win: &mut Windows, api: &'static str, this: u32) -> Result
 /// - 前: `this` は DirectSound のオブジェクト @caller
 /// - 拒む: オブジェクトが無いか、区画を空けられなければ `End`
 /// - 後: オブジェクトと区画が無い
-/// - 変える: win.dsound, win.com, env
-/// - 失敗: 変えうる win.dsound, env — オブジェクトを外した後で区画を空ける途中で止まる
+/// - 変える: win.dsound, win.com, win.allocations, env
+/// - 失敗: 変えうる win.dsound, win.allocations, env — オブジェクトを外した後で区画を空ける途中で止まる
 fn remove_object(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<(), End> {
+    if matches!(win.dsound.objects.get(&this).map(|obj| &obj.kind), Some(Kind::Buffer(_))) {
+        super::playback::advance(win, env, this)?;
+    }
     let object = win.dsound.objects.remove(&this).ok_or(state("外す DirectSound のオブジェクトが無い"))?;
-    if let Kind::Buffer(buffer) = &object.kind
-        && let Some((_, wake)) = buffer.notify_service
-    {
-        env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+    if let Kind::Buffer(mut buffer) = object.kind {
+        super::playback::close(&mut buffer, env, this);
+        if let Some((_, wake)) = buffer.notify_service {
+            env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+        }
+        // DuplicateSoundBuffer が共有する PCM は最後のバッファで返す。
+        if let Some((base, _)) = buffer.memory
+            && !win.dsound.objects.values().any(|other| matches!(&other.kind, Kind::Buffer(b) if b.memory == buffer.memory))
+        {
+            win.release(env, Va::new(base))?;
+        }
     }
     win.com_free(env, this)?;
     Ok(())
@@ -201,8 +211,8 @@ fn remove_object(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<(), 
 /// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`
 /// - 後: 参照を一つ減らし、0 でも Notify に支えられたバッファでなければオブジェクトを忘れて区画を空ける。減らした後の数を返す
-/// - 変える: win.dsound, win.com, env
-/// - 失敗: 変えうる win.dsound, env — オブジェクトを外した後で区画を空ける途中で止まる
+/// - 変える: win.dsound, win.com, win.allocations, env
+/// - 失敗: 変えうる win.dsound, win.allocations, env — オブジェクトを外した後で区画を空ける途中で止まる
 pub(super) fn ddrop(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32) -> Result<u32, End> {
     let object = win.dsound.objects.get_mut(&this).ok_or(unsupported(api, "DirectSound のオブジェクトでないポインタ"))?;
     object.refs = object.refs.saturating_sub(1);
@@ -467,6 +477,38 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps]
     Ok(Reply::Return(DS_OK))
 }
 
+/// # 契約
+/// - 前: 一次バッファだけがメモリを持たない
+/// - 後: 新規作成・複製ともに、再生と通知を持たない先頭位置のバッファ
+fn new_buffer(flags: u32, bytes: u32, format: (u32, u16, u16, u16), memory: Option<(u32, u32)>) -> Buffer {
+    let (rate, channels, bits, align) = format;
+    Buffer {
+        primary: memory.is_none(),
+        flags,
+        bytes,
+        rate,
+        channels,
+        bits,
+        align,
+        memory,
+        volume: 0,
+        pan: 0,
+        freq: 0,
+        playing: None,
+        output: None,
+        pos: 0,
+        notifications: Vec::new(),
+        notify_cursor: 0,
+        notify_total: 0,
+        notify_scan_time: Instant::from_nanos(0),
+        notify_was_playing: false,
+        notify_looping: false,
+        notify_object: None,
+        notify_hold: false,
+        notify_service: None,
+    }
+}
+
 /// CreateSoundBuffer — 実機の行列 (dsound.golden):
 /// - 一次: flags PRIMARY(1)・bytes 0・形式 NULL でだけ作れる。形式や大きさや制御を足すと E_INVALIDARG
 /// - 二次: 形式が要る・大きさ 0 は E_INVALIDARG・制御のフラグは通る
@@ -524,34 +566,10 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
         None
     } else {
         let reserved = align_up(bytes, PAGE).ok_or(unsupported(API, "大きすぎる音のバッファ"))?;
-        let base = win.allocate(env, reserved, crate::win::vm::Origin::Virtual)?.map_err(End::Limit)?;
+        let base = win.allocate(env, reserved, crate::win::vm::Origin::SoundBuffer)?.map_err(End::Limit)?;
         Some((base.get(), bytes))
     };
-    let buffer = Buffer {
-        primary,
-        flags,
-        bytes,
-        rate,
-        channels,
-        bits,
-        align,
-        memory,
-        volume: 0,
-        pan: 0,
-        freq: 0,
-        playing: None,
-        pos: 0,
-        notifications: Vec::new(),
-        notify_cursor: 0,
-        notify_total: 0,
-        notify_scan_time: Instant::from_nanos(0),
-        notify_speed: 0,
-        notify_was_playing: false,
-        notify_looping: false,
-        notify_object: None,
-        notify_hold: false,
-        notify_service: None,
-    };
+    let buffer = new_buffer(flags, bytes, (rate, channels, bits, align), memory);
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(buffer))?;
     dwrite(win, env, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DS_OK))
@@ -635,7 +653,14 @@ pub(super) fn duplicate_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At
     }
     let target = resolve_buffer(win, API, buf)?;
     let Kind::Buffer(buffer) = dobject(win, API, target)? else { return Err(unsupported(API, "バッファでないオブジェクトの複写")) };
-    let copied = buffer.clone();
+    // PCM のみ共有し、複製に元の通知先・再生位置・出力を継承させない。
+    let format = (buffer.rate, buffer.channels, buffer.bits, buffer.align);
+    let copied = Buffer {
+        volume: buffer.volume,
+        pan: buffer.pan,
+        freq: buffer.freq,
+        ..new_buffer(buffer.flags, buffer.bytes, format, buffer.memory)
+    };
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(copied))?;
     dwrite(win, env, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DS_OK))
