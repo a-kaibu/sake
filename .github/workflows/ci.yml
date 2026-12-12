@@ -223,6 +223,9 @@ jobs:
             ~/.flux
             ~/.rustup/toolchains
       - name: flux
+        # 検査器自身が停止したときにも、検査中の関数名をログに残す。
+        env:
+          FLUXFLAGS: -Fcatch-bugs=yes
         run: scripts/ci/flux.sh
 
   windows:

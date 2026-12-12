@@ -18,7 +18,7 @@ target/release/sake-prof report target/games/sokoban/optimizing.sakeprof -o targ
 
 | 全面クリアまで | 改善前 | 改善後 |
 | --- | ---: | ---: |
-| ゲスト命令数 | 12,273,817 | 9,299,157 |
-| optimizing の JIT 呼び出し数 | 2,081,684 | 1,272,734 |
+| ゲスト命令数 | 12,273,817 | 7,931,615 |
+| optimizing の JIT 呼び出し数 | 2,081,684 | 1,137,801 |
 
-命令数はビルドに使うコンパイラでも変わる。実時間の改善率や他のゲームへの効果はこの数字から推定しない。生の出力は `target/games/sokoban/game.out`、再生記録は同じ場所の `game.trace` に残る。
+Windows 上の LLVM 20.1.8 で計測。命令数はビルドに使うコンパイラでも変わる。実時間の改善率や他のゲームへの効果はこの数字から推定しない。`target/games/sokoban/` に生の出力 `game.out`、制御文字を除いた全盤面 `boards.txt`、再生記録 `game.trace` が残る。

@@ -110,7 +110,10 @@ void entry(void) {
     fprintf(stdout, "i32=[%I32d][%Id][%Ix]\n", -3, 4, 0xffu);
     fprintf(stdout, "L=[%Ld]\n", 9);
     fprintf(stdout, "p=[%p][%#p][%12p]\n", (void *)0x1234u, (void *)0xabcu, (void *)0x1u);
-    printf("c=[%c][%3c][%-3c]\n", 'a', 'b', 'c');
+    if (printf("%c", 'c') != 1 || fprintf(stdout, "%c", '=') != 1 || forward("%c", '[') != 1) {
+        ExitProcess(1);
+    }
+    printf("%c][%3c][%-3c]\n", 'a', 'b', 'c');
     fprintf(stdout, "s=[%s][%.2s][%5s][%-5s][%5.1s][%s]\n", "sake", "sake", "ab", "ab", "xyz", "");
     fprintf(stdout, "s.null=[%s][%.3s]\n", (char *)NULL, (char *)NULL);
     fprintf(stdout, "percent=[%%][%5%][%-5%]\n");

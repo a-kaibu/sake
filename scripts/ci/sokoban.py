@@ -95,6 +95,9 @@ def play():
                 raise ValueError("全 3 面の順次クリアを確認できない")
             if b"You have completed all levels!" not in output or sha256(output).hexdigest() != OUTPUT_HASH:
                 raise ValueError("ゲーム終了または途中の盤面が Windows の記録と異なる")
+            # 端末の制御文字を取り除き、画面ごとの記録も読める形で残す。
+            text = re.sub(rb"\x1b\[\d+;\d+H", b"\n", output.replace(b"\x1b[2J", b"\n"))
+            (WORK / "boards.txt").write_bytes(re.sub(rb"\x1b\[[?\d;]*[a-zA-Z]", b"", text).strip() + b"\n")
         report = subprocess.check_output([profiler, "triage", profile], cwd=WORK)
         data = json.loads(report)
         if data["end"] != "Exited { code: 0, exception: None }":
