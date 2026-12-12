@@ -199,6 +199,19 @@ pub(super) fn travel(cursor: u32, total: u64, advanced: u64, seek: Option<(u32, 
     }
 }
 
+/// 毎回の経過時間を個別に丸めると、11025 Hz 等で走査のたびに端数を失う。
+///
+/// # 契約
+/// - 前: 再生の起点を変える前に走査する
+/// - 後: 同じ起点から計算した累計の差。前回停止中か再生の起点がなければ 0
+fn since_scan(buffer: &super::Buffer, now: kome::Instant) -> u64 {
+    if !buffer.notify_was_playing {
+        return 0;
+    }
+    let Some(play) = buffer.playing else { return 0 };
+    buffer.advanced(play, now).saturating_sub(buffer.advanced(play, buffer.notify_scan_time))
+}
+
 /// 通知の走査の本体。
 ///
 /// # 契約
@@ -217,11 +230,7 @@ fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool
         let interval_looping = if playing { looping } else { buffer.notify_looping };
         let interval_playing = playing || buffer.notify_was_playing;
         let starting = playing && !buffer.notify_was_playing;
-        // 毎回の経過時間を個別に丸めると、11025 Hz 等で走査のたびに端数を失う。
-        let advanced = match buffer.playing {
-            Some(play) if buffer.notify_was_playing => buffer.advanced(play, now).saturating_sub(buffer.advanced(play, buffer.notify_scan_time)),
-            _ => 0,
-        };
+        let advanced = since_scan(buffer, now);
         let (previous, mut total, forward) = travel(buffer.notify_cursor, buffer.notify_total, advanced, seek);
         if interval_playing && !interval_looping {
             total = total.min(u64::from(buffer.bytes));

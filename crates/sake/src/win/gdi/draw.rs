@@ -247,25 +247,30 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
     let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"));
     match brush {
-        Brush::Solid(color) if mono => {
-            let [even, odd] = device::mono_brush(api, color)?;
-            Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
+        Brush::Solid(color) => {
+            if mono {
+                let [even, odd] = device::mono_brush(api, color)?;
+                Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
+            } else {
+                Ok(Pattern::Solid(color_of(color)?))
+            }
         }
-        Brush::Solid(color) => Ok(Pattern::Solid(color_of(color)?)),
         Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
-        Brush::Hatch(..) if mono => Err(unsupported(api, "白黒のビットマップへの網かけのブラシ")),
         Brush::Hatch(color, style) => {
+            if mono {
+                return Err(unsupported(api, "白黒のビットマップへの網かけのブラシ"));
+            }
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
             let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
         }
-        Brush::Dib(..) if mono => Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ")),
         Brush::Dib(pattern) => {
+            if mono {
+                return Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ"));
+            }
             let mut cells = [0u32; 64];
-            let colors = pattern.as_chunks::<3>().0;
-            for (index, cell) in cells.iter_mut().enumerate() {
-                let &[red, green, blue] = colors.get(index).ok_or(state("ブラシの画素"))?;
-                *cell = color_of(Rgb { red, green, blue })?;
+            for (cell, color) in cells.iter_mut().zip(pattern.iter()) {
+                *cell = color_of(*color)?;
             }
             Ok(Pattern::Dib { cells: Box::new(cells), origin: attributes.brush_origin })
         }
