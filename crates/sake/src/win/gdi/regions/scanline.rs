@@ -448,11 +448,16 @@ pub(crate) fn polygon_rows_scaled(verts: &[(i64, i64)], winding: bool, shift: u3
     }
     while y < ymax {
         active.retain(|edge| edge.bottom > y);
+        // 走査線に終わる辺 (bottom <= y) は active にしない — 半開区間 [yt, bottom)
+        // (kikizake rgn.rs fix_polygon_rows の `y0 <= yc < y1` — curve-120 の sliver で確定:
+        // 頂点で終わる辺が重なって交差が倍になると対が潰れて領域が空になる)
         while let Some(edge) = edges.get(next_edge) {
             if edge.yt > y {
                 break;
             }
-            active.push(edge);
+            if edge.bottom > y {
+                active.push(edge);
+            }
             next_edge = next_edge.saturating_add(1);
         }
         // 交差は先に画素に ceil してから対を組む — 厳密な有理数の順ではなく
