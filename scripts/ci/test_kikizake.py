@@ -4,18 +4,39 @@ import unittest
 from unittest.mock import patch
 
 import api_evidence
-from kikizake import select
+from kikizake import blocks, compare_cases, select
 
 
 class Cases(unittest.TestCase):
     def test_preserve_order_and_content(self):
         data = b"case b\r\n1\r\ncase skip\r\n0\r\ncase a\r\n2\r\n"
-        self.assertEqual(select(data, "[ab]", 2), (["b", "a"], b"case b\n1\ncase a\n2\n"))
+        self.assertEqual(select(data, "[ab]", 2), {"b": b"case b\n1\n", "a": b"case a\n2\n"})
 
     def test_missing_or_repeated(self):
         for data in [b"case a\n", b"case a\ncase a\n"]:
             with self.subTest(data=data), self.assertRaises(ValueError):
                 select(data, ".+", 2)
+
+    def test_compare_cases_classifies_supported_and_unsupported(self):
+        expected = {"a": b"case a\n1\n", "b": b"case b\n2\n", "c": b"case c\n3\n"}
+        actual = {"a": b"case a\n1\n", "b": b"case b\nX\n", "c": b"case c\nY\n"}
+        # b は supported で不一致 —— 失敗。c は unsupported で不一致 —— 記録どおり。
+        failures, promotions, unsupported_failing = compare_cases(expected, actual, {"c": "理由"})
+        self.assertEqual((failures, promotions, unsupported_failing), (["b"], [], 1))
+        # c が一致し始めたら昇格を要求する。
+        actual["c"] = expected["c"]
+        failures, promotions, unsupported_failing = compare_cases(expected, actual, {"c": "理由"})
+        self.assertEqual((failures, promotions, unsupported_failing), (["b"], ["c"], 0))
+
+    def test_compare_cases_detects_missing_output(self):
+        # 出力が途切れてケースが消えても supported なら失敗、unsupported なら記録どおり。
+        expected = {"a": b"case a\n1\n", "b": b"case b\n2\n"}
+        failures, _, unsupported_failing = compare_cases(expected, {}, {"b": "理由"})
+        self.assertEqual((failures, unsupported_failing), (["a"], 1))
+
+    def test_blocks_reject_repeated_names(self):
+        with self.assertRaises(ValueError):
+            blocks(b"case a\n1\ncase a\n2\n")
 
 
 class Evidence(unittest.TestCase):

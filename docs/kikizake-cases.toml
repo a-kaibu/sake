@@ -1,0 +1,71 @@
+# kikizake との適合性試験のケース単位の台帳 (scripts/ci/kikizake.py が読む)。
+#
+# 既定は supported —— 一致しないケースは CI の失敗。
+# unsupported: 不一致を許すが、一致するようになったら昇格が必要 (そのままでは失敗)。
+#   値は理由 —— いつ・どこで詰まっているか分かるように書く。
+# count: 固定リビジョンを更新して増えたケースは件数が合わず失敗する —— 評価してから直すこと。
+
+[suite.pixel]
+# 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
+# 範囲外の変換のケースは sake が unsupported で止まるので、ファイル全体の埋め込みでは
+# 実行が続かない —— 各ケースは自分で dib を作る自己完結なので選んだものだけを埋め込む
+# (変換の実装か soft-unsupported ができたら full に戻すこと)。
+embed = "selected"
+scope = 'pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+'
+count = 48
+
+[suite.lines]
+module = "gdiline"
+embed = "selected"
+scope = '.+'
+count = 673
+
+[suite.region]
+module = "gdirgn"
+embed = "selected"
+scope = '(?:combine|draw|query|clip|selclip)-.+'
+count = 421
+
+[suite.stretch]
+embed = "selected"
+scope = 'scale-[xy]'
+count = 2
+
+[suite.path]
+# pen・arcdir は gdiline、pathrgn は gdirgn、mapmode・winext・vpext は gdixform の操作。
+module = "gdiline gdirgn gdixform gdipath"
+scope = '.+'
+count = 1031
+
+[suite.path.unsupported]
+# ペン掃引の輪郭構築は未解明 (AGENTS.md の widen の解剖 —— kikizake のモデルにも無い最深井戸)
+widen-0-2 = "ペン掃引の輪郭構築は未解明"
+widen-0-11 = "ペン掃引の輪郭構築は未解明"
+widen-0-4 = "ペン掃引の輪郭構築は未解明"
+widen-1-2 = "ペン掃引の輪郭構築は未解明"
+widen-1-11 = "ペン掃引の輪郭構築は未解明"
+widen-1-4 = "ペン掃引の輪郭構築は未解明"
+widen-2-2 = "ペン掃引の輪郭構築は未解明"
+widen-2-11 = "ペン掃引の輪郭構築は未解明"
+widen-2-4 = "ペン掃引の輪郭構築は未解明"
+widen-3-2 = "ペン掃引の輪郭構築は未解明"
+widen-3-11 = "ペン掃引の輪郭構築は未解明"
+widen-3-4 = "ペン掃引の輪郭構築は未解明"
+widen-4-2 = "ペン掃引の輪郭構築は未解明"
+widen-4-11 = "ペン掃引の輪郭構築は未解明"
+widen-4-4 = "ペン掃引の輪郭構築は未解明"
+widen-5-2 = "ペン掃引の輪郭構築は未解明"
+widen-5-11 = "ペン掃引の輪郭構築は未解明"
+widen-5-4 = "ペン掃引の輪郭構築は未解明"
+widen-6-2 = "ペン掃引の輪郭構築は未解明"
+widen-6-11 = "ペン掃引の輪郭構築は未解明"
+widen-6-4 = "ペン掃引の輪郭構築は未解明"
+# INT_MIN 幅での半減算術は wrap する逐次算術の解明が必要 (AGENTS.md)
+ellipsebig-3-1 = "INT_MIN 級の幅の半減算術が未解明"
+ellipsebig-3-2 = "INT_MIN 級の幅の半減算術が未解明"
+ellipsebig-14-1 = "INT_MIN 級の幅の半減算術が未解明"
+ellipsebig-14-2 = "INT_MIN 級の幅の半減算術が未解明"
+# 幅 2^27 級の巨大な箱は走査変換の端の丸めが未解明 —— 右端の画素が 1 つずれる
+# (測った範囲外の近似 —— 巨大な箱の走査は win32k の固定小数点の逐次算術の解明が必要)
+ellipse-outside-7-null = "幅 2^27 級の箱の走査変換は近似 —— 右端が 1 画素ずれる"
+ellipse-outside-7-solid = "幅 2^27 級の箱の走査変換は近似 —— 右端が 1 画素ずれる"
