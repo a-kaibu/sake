@@ -1,0 +1,755 @@
+//! 座標の対応付け: マッピングモードとウィンドウ/ビューポートの伸幅と原点、世界の変換、LPtoDP/DPtoLP。
+//! kikizake xform スイートの実機オラクルが規則の権威。
+
+use super::api::{read_guest, write_guest};
+use super::{DcState, Hgdi, Xform};
+use crate::win::api::{At, TRUE, unsupported};
+use crate::win::{Env, Reply, Windows, state};
+use crate::end::End;
+
+/// MM_TEXT。
+const MM_TEXT: i32 = 1;
+/// MM_ISOTROPIC。
+const MM_ISOTROPIC: i32 = 7;
+/// MM_ANISOTROPIC。
+const MM_ANISOTROPIC: i32 = 8;
+
+/// 固定モード (2-7) の伸幅 (kikizake xform の実機オラクル — 1024x768 の画面の値)。
+/// (ウィンドウ x, ウィンドウ y, ビューポート x, ビューポート y)。ビューポートの y は負 (画面の y は下向き)。
+const FIXED_EXTENTS: [(i32, i32, i32, i32); 6] = [
+    (2709, 2032, 1024, -768),
+    (27093, 20320, 1024, -768),
+    (1067, 800, 1024, -768),
+    (10667, 8000, 1024, -768),
+    (15360, 11520, 1024, -768),
+    (2709, 2032, 1024, -768),
+];
+
+/// 最近接に丸める割り算 (半は零から遠ざかる — MulDiv と同じ)。`den` が 0 なら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `den` が 0 なら `None`
+/// - 後: `num / den` を最近接に丸めた値 (半は零から遠ざかる)
+#[must_use]
+fn round_div(num: i64, den: i64) -> Option<i64> {
+    if den == 0 {
+        return None;
+    }
+    let negative = (num < 0) != (den < 0);
+    let mag = num.unsigned_abs();
+    let denmag = den.unsigned_abs();
+    let q = mag.saturating_add(denmag / 2) / denmag;
+    let max = u64::try_from(i64::MAX).unwrap_or(0);
+    let q = i64::try_from(q.min(max)).unwrap_or(i64::MAX);
+    Some(if negative { -q } else { q })
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: 1 から 8 の形なら前の形を返して形を変える。他は 0 を返して変えない。
+///   固定モード (2-7) では伸幅は画面から決まる値に、MM_TEXT では (1,1) に戻る (kikizake xform mapmode-*)
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+pub(super) fn set_map_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, mode]: [u32; 2]) -> Result<Reply, End> {
+    let mode = mode.cast_signed();
+    let Some(previous_state) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    let previous = previous_state.mapping.mode;
+    if !(1..=8).contains(&mode) {
+        return Ok(Reply::Return(0));
+    }
+    let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    slot.mapping.mode = mode;
+    match mode {
+        MM_TEXT | MM_ANISOTROPIC => {
+            slot.mapping.window_ext = (1, 1);
+            slot.mapping.viewport_ext = (1, 1);
+        }
+        _ => {
+            let (wx, wy, vx, vy) = FIXED_EXTENTS[usize::try_from(mode - 2).unwrap_or(0)];
+            slot.mapping.window_ext = (wx, wy);
+            slot.mapping.viewport_ext = (vx, vy);
+        }
+    }
+    Ok(Reply::Return(previous.cast_unsigned()))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 対応付けの形を返す。DC でないハンドルなら 0
+/// - 変える: なし
+pub(super) fn get_map_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    Ok(Reply::Return(current.mapping.mode.cast_unsigned()))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: 1 か 2 なら前の形を返して描画の形を変える。他は 0 を返して変えない
+/// - 変える: win.gdi
+/// - 失敗: 何も変えない
+pub(super) fn set_graphics_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, mode]: [u32; 2]) -> Result<Reply, End> {
+    let mode = mode.cast_signed();
+    let Some(previous_state) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    let previous = previous_state.mapping.graphics;
+    if !(1..=2).contains(&mode) {
+        return Ok(Reply::Return(0));
+    }
+    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.mapping.graphics = mode;
+    Ok(Reply::Return(previous.cast_unsigned()))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 描画の形を返す。DC でないハンドルなら 0
+/// - 変える: なし
+pub(super) fn get_graphics_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    Ok(Reply::Return(current.mapping.graphics.cast_unsigned()))
+}
+
+/// 伸幅の種類。
+#[derive(Clone, Copy)]
+enum Ext {
+    Window,
+    Viewport,
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、書けない SIZE なら `End`
+/// - 後: MM_ISOTROPIC か MM_ANISOTROPIC なら伸幅を変えて TRUE (ウィンドウの伸幅は
+///   どちらかの軸が 0 だと FALSE で変えない — capsprobe)。MM_TEXT と固定モードでは
+///   変えずに TRUE (kikizake xform mapmode-*)。前の伸幅は SIZE があれば書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env — SIZE だけ書く
+fn set_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Ext, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    let (mode, previous) = {
+        let current = current;
+        match which {
+            Ext::Window => (current.mapping.mode, current.mapping.window_ext),
+            Ext::Viewport => (current.mapping.mode, current.mapping.viewport_ext),
+        }
+    };
+    if old != 0 {
+        let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
+        if !write_guest(win, env, old, &bytes)? {
+            return Err(unsupported(api, "書けない SIZE"));
+        }
+    }
+    let (x, y) = (x.cast_signed(), y.cast_signed());
+    // MM_TEXT と固定モードでは TRUE を返すが変わらない (kikizake xform mapmode-*:
+    // mode 1 や 4 で ext 1 を返した後の getmap は元のまま)。
+    if mode != MM_ISOTROPIC && mode != MM_ANISOTROPIC {
+        return Ok(Reply::Return(TRUE));
+    }
+    if matches!(which, Ext::Window) && (x == 0 || y == 0) {
+        return Ok(Reply::Return(0));
+    }
+    let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    match which {
+        Ext::Window => slot.mapping.window_ext = (x, y),
+        Ext::Viewport => slot.mapping.viewport_ext = (x, y),
+    }
+    // MM_ISOTROPIC では比の大きい軸のビューポートの伸幅を小さい方に合わせる (kikizake xform iso-*)。
+    // タイミングは oracle の規則: ウィンドウとビューポートの両方の伸幅が自分で据えられてから、
+    // どちらかが据えられるたびに調整する (iso-0/iso-1/iso-3 で確定 — 片方だけ既定のままでは調整しない)。
+    if mode == MM_ISOTROPIC {
+        match which {
+            Ext::Viewport => slot.mapping.viewport_explicit = true,
+            Ext::Window => slot.mapping.window_explicit = true,
+        }
+        if slot.mapping.viewport_explicit && slot.mapping.window_explicit {
+            let (wx, wy) = slot.mapping.window_ext;
+            let (vx, vy) = slot.mapping.viewport_ext;
+            if wx != 0 && wy != 0 {
+                let cross_x = i64::from(vx).saturating_abs().saturating_mul(i64::from(wy).saturating_abs());
+                let cross_y = i64::from(vy).saturating_abs().saturating_mul(i64::from(wx).saturating_abs());
+                // 合わせる先の絶対値: |対象のウィンドウ| x |もう片方のビューポート| / |もう片方のウィンドウ|。
+                // 符号は調整される軸の元のまま (isoprobe: 負の y は負のまま)。
+                let fit = |target_win: i32, other_ext: i32, other_win: i32| -> i32 {
+                    let num = i64::from(target_win).saturating_abs().saturating_mul(i64::from(other_ext).saturating_abs());
+                    let den = i64::from(other_win).saturating_abs().max(1);
+                    i32::try_from(round_div(num, den).unwrap_or(0).min(i64::from(i32::MAX))).unwrap_or(i32::MAX)
+                };
+                if cross_x > cross_y {
+                    let mag = fit(wx, vy, wy);
+                    slot.mapping.viewport_ext.0 = if vx < 0 { -mag } else { mag };
+                } else if cross_y > cross_x {
+                    let mag = fit(wy, vx, wx);
+                    slot.mapping.viewport_ext.1 = if vy < 0 { -mag } else { mag };
+                }
+            }
+        }
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_extent` に従う
+/// - 後: ウィンドウの伸幅を変える (`set_extent`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `set_extent` に従う
+pub(super) fn set_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
+    set_extent(win, env, "SetWindowExtEx", Ext::Window, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `set_extent` に従う
+/// - 後: ビューポートの伸幅を変える (`set_extent`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `set_extent` に従う
+pub(super) fn set_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
+    set_extent(win, env, "SetViewportExtEx", Ext::Viewport, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、書けない SIZE なら `End`
+/// - 後: 伸幅を SIZE に書いて TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Ext, [dc, out]: [u32; 2]) -> Result<Reply, End> {
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    let extent = match which {
+        Ext::Window => current.mapping.window_ext,
+        Ext::Viewport => current.mapping.viewport_ext,
+    };
+    let bytes: Vec<u8> = [extent.0, extent.1].iter().flat_map(|value| value.to_le_bytes()).collect();
+    if out == 0 || !write_guest(win, env, out, &bytes)? {
+        return Ok(Reply::Return(0));
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_extent` に従う
+/// - 後: ウィンドウの伸幅を書く (`get_extent`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `get_extent` に従う
+pub(super) fn get_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_extent(win, env, "GetWindowExtEx", Ext::Window, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_extent` に従う
+/// - 後: ビューポートの伸幅を書く (`get_extent`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `get_extent` に従う
+pub(super) fn get_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_extent(win, env, "GetViewportExtEx", Ext::Viewport, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、書けない POINT なら `End`
+/// - 後: 前の原点を書き、原点を動かした値にして TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env
+fn offset_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, viewport: bool, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
+    let previous = {
+        let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+        if viewport { current.viewport } else { current.window }
+    };
+    if old != 0 {
+        let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
+        if !write_guest(win, env, old, &bytes)? {
+            return Err(unsupported(api, "書けない POINT"));
+        }
+    }
+    let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let origin = if viewport { &mut slot.viewport } else { &mut slot.window };
+    *origin = (origin.0.saturating_add(x.cast_signed()), origin.1.saturating_add(y.cast_signed()));
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `offset_origin` に従う
+/// - 後: ウィンドウの原点を動かす (`offset_origin`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `offset_origin` に従う
+pub(super) fn offset_window_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
+    offset_origin(win, env, "OffsetWindowOrgEx", false, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `offset_origin` に従う
+/// - 後: ビューポートの原点を動かす (`offset_origin`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `offset_origin` に従う
+pub(super) fn offset_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
+    offset_origin(win, env, "OffsetViewportOrgEx", true, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、書けない POINT なら `End`
+/// - 後: 原点を POINT に書いて TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, viewport: bool, [dc, out]: [u32; 2]) -> Result<Reply, End> {
+    let origin = {
+        let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+        if viewport { current.viewport } else { current.window }
+    };
+    let bytes: Vec<u8> = [origin.0, origin.1].iter().flat_map(|value| value.to_le_bytes()).collect();
+    if out == 0 || !write_guest(win, env, out, &bytes)? {
+        return Ok(Reply::Return(0));
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_origin` に従う
+/// - 後: ウィンドウの原点を書く (`get_origin`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `get_origin` に従う
+pub(super) fn get_window_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_origin(win, env, "GetWindowOrgEx", false, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `get_origin` に従う
+/// - 後: ビューポートの原点を書く (`get_origin`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `get_origin` に従う
+pub(super) fn get_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_origin(win, env, "GetViewportOrgEx", true, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、書けない SIZE なら `End`
+/// - 後: MM_ISOTROPIC か MM_ANISOTROPIC なら伸幅を比で拡大縮小して TRUE。
+///   分母が 0 か結果のウィンドウの伸幅が 0 なら FALSE で変えない。前の伸幅は SIZE があれば書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env
+fn scale_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Ext, [dc, xn, xd, yn, yd, old]: [u32; 6]) -> Result<Reply, End> {
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    let (mode, previous) = {
+        let current = current;
+        match which {
+            Ext::Window => (current.mapping.mode, current.mapping.window_ext),
+            Ext::Viewport => (current.mapping.mode, current.mapping.viewport_ext),
+        }
+    };
+    let (xn, xd, yn, yd) = (xn.cast_signed(), xd.cast_signed(), yn.cast_signed(), yd.cast_signed());
+    let write_old = |win: &mut Windows, env: &mut Env<'_>| -> Result<bool, End> {
+        if old == 0 {
+            return Ok(true);
+        }
+        let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
+        write_guest(win, env, old, &bytes)
+    };
+    // MM_TEXT と固定モードでは前の値を書いて TRUE で終わる — 伸幅は変わらない (kikizake xform scalemode-0)。
+    if mode != MM_ISOTROPIC && mode != MM_ANISOTROPIC {
+        if !write_old(win, env)? {
+            return Err(unsupported(api, "書けない SIZE"));
+        }
+        return Ok(Reply::Return(TRUE));
+    }
+    // ビューポートでは前の値を書いてから検査する (gdixform.golden: scale.zeroresult.old が 41 1 —
+    // 零の結果でも旧値が出る)。ウィンドウでは検査してから書く (scaleprobe: win 3/4 1/4 では旧値が出ない)。
+    if matches!(which, Ext::Viewport) && !write_old(win, env)? {
+        return Err(unsupported(api, "書けない SIZE"));
+    }
+    // ウィンドウでは失敗では書かない (kikizake xform scale-1: scalewin 0 0 5 0 は ext 0 -1 -1)。
+    if xd == 0 || yd == 0 {
+        return Ok(Reply::Return(0));
+    }
+    // 除算は零への切り捨て (scaleprobe: 65/3 = 21・1.5 = 1・-1.5 = -1)。
+    let scale = |value: i32, num: i32, den: i32| -> Option<i32> {
+        let product = i64::from(value) * i64::from(num);
+        i32::try_from(product / i64::from(den)).ok()
+    };
+    let (Some(nx), Some(ny)) = (scale(previous.0, xn, xd), scale(previous.1, yn, yd)) else {
+        return Ok(Reply::Return(0));
+    };
+    // 結果が 0 を含むと失敗する (kikizake xform scale-0/scale-2)。
+    if nx == 0 || ny == 0 {
+        return Ok(Reply::Return(0));
+    }
+    if matches!(which, Ext::Window) && !write_old(win, env)? {
+        return Err(unsupported(api, "書けない SIZE"));
+    }
+    let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    match which {
+        Ext::Window => slot.mapping.window_ext = (nx, ny),
+        Ext::Viewport => slot.mapping.viewport_ext = (nx, ny),
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `scale_extent` に従う
+/// - 後: ウィンドウの伸幅を拡大縮小する (`scale_extent`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `scale_extent` に従う
+pub(super) fn scale_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 6]) -> Result<Reply, End> {
+    scale_extent(win, env, "ScaleWindowExtEx", Ext::Window, args)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: `scale_extent` に従う
+/// - 後: ビューポートの伸幅を拡大縮小する (`scale_extent`)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — `scale_extent` に従う
+pub(super) fn scale_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 6]) -> Result<Reply, End> {
+    scale_extent(win, env, "ScaleViewportExtEx", Ext::Viewport, args)
+}
+
+/// ゲストの XFORM を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 読めれば行列、読めなければ `None`
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる
+fn read_xform(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Option<Xform>, End> {
+    let Some(bytes) = read_guest(win, env, addr, 24)? else {
+        return Ok(None);
+    };
+    let read = |i: usize| u32::from_le_bytes([bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3]]);
+    Ok(Some(Xform { m11: read(0), m12: read(1), m21: read(2), m22: read(3), dx: read(4), dy: read(5) }))
+}
+
+/// XFORM のバイト列。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 24 バイトの列
+#[must_use]
+fn xform_bytes(x: &Xform) -> Vec<u8> {
+    [x.m11, x.m12, x.m21, x.m22, x.dx, x.dy].iter().flat_map(|value| value.to_le_bytes()).collect()
+}
+
+/// 行列の積 (2x3 のアフィン): 左の行列に右の行列を続けた変換。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 積の行列
+#[must_use]
+fn multiply_xform(l: &Xform, r: &Xform) -> Xform {
+    let a = [l.m11, l.m12, l.m21, l.m22, l.dx, l.dy].map(f32::from_bits);
+    let b = [r.m11, r.m12, r.m21, r.m22, r.dx, r.dy].map(f32::from_bits);
+    // 行ベクトルの規約 ([x y 1] M): x' = x m11 + y m21 + dx。積は左の変換の後に右の変換
+    // (kikizake xform combinexform-0 — c.m11 = a.m11 b.m11 + a.m12 b.m21)。
+    let product = [
+        a[0] * b[0] + a[1] * b[2],
+        a[0] * b[1] + a[1] * b[3],
+        a[2] * b[0] + a[3] * b[2],
+        a[2] * b[1] + a[3] * b[3],
+        a[4] * b[0] + a[5] * b[2] + b[4],
+        a[4] * b[1] + a[5] * b[3] + b[5],
+    ];
+    Xform { m11: product[0].to_bits(), m12: product[1].to_bits(), m21: product[2].to_bits(), m22: product[3].to_bits(), dx: product[4].to_bits(), dy: product[5].to_bits() }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: 読めた行列で世界の変換を書き換えて TRUE。読めなければ FALSE
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn set_world_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, addr]: [u32; 2]) -> Result<Reply, End> {
+    // GM_ADVANCED でないと失敗する (kikizake xform world-0: 既定の GM_COMPATIBLE では setxform 0)。
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    if current.mapping.graphics != 2 {
+        return Ok(Reply::Return(0));
+    }
+    if addr == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let Some(xform) = read_xform(win, env, addr)? else {
+        return Ok(Reply::Return(0));
+    };
+    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.mapping.world = xform;
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないか、書けない XFORM なら `End`
+/// - 後: 世界の変換を XFORM に書いて TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn get_world_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, out]: [u32; 2]) -> Result<Reply, End> {
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    let world = current.mapping.world;
+    if out == 0 || !write_guest(win, env, out, &xform_bytes(&world))? {
+        return Ok(Reply::Return(0));
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: 形に従って世界の変換を変えて TRUE: 1 (MWT_IDENTITY) は単位行列、
+///   2 (MWT_LEFTMULTIPLY) は左から、3 (MWT_RIGHTMULTIPLY) は右から掛ける。他は 0
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn modify_world_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, addr, mode]: [u32; 3]) -> Result<Reply, End> {
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    if current.mapping.graphics != 2 {
+        return Ok(Reply::Return(0));
+    }
+    if mode == 1 {
+        win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.mapping.world = Xform::IDENTITY;
+        return Ok(Reply::Return(TRUE));
+    }
+    if mode != 2 && mode != 3 {
+        return Ok(Reply::Return(0));
+    }
+    if addr == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let Some(xform) = read_xform(win, env, addr)? else {
+        return Ok(Reply::Return(0));
+    };
+    let Some(current_dc) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    let current = current_dc.mapping.world;
+    let product = if mode == 2 { multiply_xform(&xform, &current) } else { multiply_xform(&current, &xform) };
+    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.mapping.world = product;
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 2 つの行列の積を out に書いて TRUE。読めなければ FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn combine_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [out, a_addr, b_addr]: [u32; 3]) -> Result<Reply, End> {
+    let (Some(a), Some(b)) = (read_xform(win, env, a_addr)?, read_xform(win, env, b_addr)?) else {
+        return Ok(Reply::Return(0));
+    };
+    if out == 0 || !write_guest(win, env, out, &xform_bytes(&multiply_xform(&a, &b)))? {
+        return Ok(Reply::Return(0));
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: 点の列を論理の座標から装置の座標に写して TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn lp_to_dp(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+    convert_points(win, env, "LPtoDP", args, true)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: 点の列を装置の座標から論理の座標に写して TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn dp_to_lp(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+    convert_points(win, env, "DPtoLP", args, false)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でないハンドルなら `End`
+/// - 後: 点の列を写して TRUE
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn convert_points(win: &mut Windows, env: &mut Env<'_>, api: &'static str, [dc, points, count]: [u32; 3], forward: bool) -> Result<Reply, End> {
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
+    let state_copy = current.clone();
+    let count = usize::try_from(count).unwrap_or(0);
+    if count == 0 {
+        return Ok(Reply::Return(TRUE));
+    }
+    if count > 1_000_000 || points == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let Some(buf) = read_guest(win, env, points, count * 8)? else {
+        return Ok(Reply::Return(0));
+    };
+    let mut out = Vec::with_capacity(count * 8);
+    for i in 0..count {
+        let x = i32::from_le_bytes([buf[i * 8], buf[i * 8 + 1], buf[i * 8 + 2], buf[i * 8 + 3]]);
+        let y = i32::from_le_bytes([buf[i * 8 + 4], buf[i * 8 + 5], buf[i * 8 + 6], buf[i * 8 + 7]]);
+        let (rx, ry) = if forward {
+            state_copy.device(x, y)
+        } else {
+            dp_to_logical(&state_copy, x, y)
+        };
+        let rx = i32::try_from(rx).unwrap_or(if rx < 0 { i32::MIN } else { i32::MAX });
+        let ry = i32::try_from(ry).unwrap_or(if ry < 0 { i32::MIN } else { i32::MAX });
+        out.extend_from_slice(&rx.to_le_bytes());
+        out.extend_from_slice(&ry.to_le_bytes());
+    }
+    if !write_guest(win, env, points, &out)? {
+        return Ok(Reply::Return(0));
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// 装置の座標を論理の座標に写す (逆写像):
+/// 論理 = round((装置 - ビューポートの原点) x ウィンドウの伸幅 / ビューポートの伸幅) + ウィンドウの原点。
+/// GM_ADVANCED では更に世界の変換の逆行列を掛ける。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 逆写像の座標 (飽和)
+#[must_use]
+fn dp_to_logical(state: &DcState, x: i32, y: i32) -> (i64, i64) {
+    // 逆変換も途中で丸めず最後に一度だけ丸める (順変換と同じ — kikizake xform worldorg-0)。
+    let m = &state.mapping;
+    let identity = m.world.m11 == 0x3F80_0000
+        && m.world.m22 == 0x3F80_0000
+        && m.world.m12 == 0
+        && m.world.m21 == 0
+        && m.world.dx == 0
+        && m.world.dy == 0;
+    if identity && m.viewport_ext == m.window_ext {
+        return (
+            i64::from(x).saturating_sub(i64::from(state.viewport.0)).saturating_add(i64::from(state.window.0)),
+            i64::from(y).saturating_sub(i64::from(state.viewport.1)).saturating_add(i64::from(state.window.1)),
+        );
+    }
+    let axis = |value: i32, viewport: i32, viewport_ext: i32, window_ext: i32, window: i32| -> f64 {
+        let shifted = f64::from(value) - f64::from(viewport);
+        let unscaled = if viewport_ext == window_ext {
+            shifted
+        } else if viewport_ext == 0 {
+            0.0
+        } else {
+            shifted * f64::from(window_ext) / f64::from(viewport_ext)
+        };
+        unscaled + f64::from(window)
+    };
+    let (mut lx, mut ly) = (axis(x, state.viewport.0, m.viewport_ext.0, m.window_ext.0, state.window.0), axis(y, state.viewport.1, m.viewport_ext.1, m.window_ext.1, state.window.1));
+    if !identity {
+        let w = &m.world;
+        let widen = |bits: u32| f64::from(f32::from_bits(bits));
+        let (m11, m12) = (widen(w.m11), widen(w.m12));
+        let (m21, m22) = (widen(w.m21), widen(w.m22));
+        let (dx, dy) = (widen(w.dx), widen(w.dy));
+        let det = m11 * m22 - m12 * m21;
+        if det != 0.0 {
+            let (xf, yf) = (lx - dx, ly - dy);
+            let rx = (xf * m22 - yf * m21) / det;
+            let ry = (yf * m11 - xf * m12) / det;
+            lx = rx;
+            ly = ry;
+        }
+    }
+    (round_half_up(lx), round_half_up(ly))
+}
+
+/// 浮動小数点を半は上への最近接の整数にする (floor(v + 0.5) — kikizake xform worldorg-0:
+/// 12.5 は 13 で -6.5 は -6)。`as` を使わずにビットの分解で求める — 桁落ちする分は床への
+/// 切り捨て (負でも床は二の補数のシフトと同じ)。値が i64 に入らなければ飽和する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない (NaN・無限なら 0)
+/// - 後: floor(v + 0.5) @test(sake::gdixform gdixform::the_gdixform_scenario_matches_windows)
+/// - 変える: なし
+#[must_use]
+pub fn round_half_up(v: f64) -> i64 {
+    let shifted = v + 0.5;
+    if !shifted.is_finite() {
+        return 0;
+    }
+    let bits = shifted.to_bits();
+    let sign = bits >> 63;
+    let exp = i64::try_from((bits >> 52) & 0x7ff).unwrap_or(0);
+    let frac = bits & 0x000f_ffff_ffff_ffff;
+    if exp == 0 {
+        // 非正規か 0 — 絶対値は 1 より小さい。床は 0 か -1。
+        return if sign == 0 || shifted == 0.0 { 0 } else { -1 };
+    }
+    // 値 = 毛髪x2^(exp-1075)、毛髪 = 2^52 + frac (正規)。
+    let mantissa = i128::from((1u64 << 52) | frac);
+    let power = exp - 1075;
+    // 大きすぎれば飽和 (2^63 なら符号の桁まで毛髪が届く)。
+    if power >= 11 {
+        return if sign == 0 { i64::MAX } else { i64::MIN };
+    }
+    let magnitude = if power >= 0 {
+        mantissa << u32::try_from(power).unwrap_or(0)
+    } else {
+        // 右へ落とす — 二の補数の負への床は、毛髪の絶対値を落としてから負にすると天井になる。
+        // 床が要るので、負なら落ちる分があれば 1 多く引く。
+        let drop = u32::try_from(power.checked_neg().unwrap_or(0)).unwrap_or(0);
+        if drop >= 64 {
+            return if sign == 0 { 0 } else { -1 };
+        }
+        let dropped = mantissa & ((1i128 << drop) - 1);
+        let mut mag = mantissa >> drop;
+        if sign != 0 && dropped != 0 {
+            mag += 1;
+        }
+        mag
+    };
+    let signed = if sign == 0 { magnitude } else { -magnitude };
+    i64::try_from(signed).unwrap_or(if sign == 0 { i64::MAX } else { i64::MIN })
+}
+
+/// 論理の座標に世界の変換を掛ける (行ベクトル x 行列)。丸めずに返す — 丸めは写像の最後に一度だけ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 変換の結果 (倍精度) @test(sake::gdixform gdixform::the_gdixform_scenario_matches_windows)
+/// - 変える: なし
+#[must_use]
+pub fn world_transform(m: &Xform, x: i32, y: i32) -> (f64, f64) {
+    // 倍精度で計算する — 単精度の逐次丸めとの差は深井戸 (kikizake xform world-* の残り)。
+    let (xf, yf) = (f64::from(x), f64::from(y));
+    let widen = |bits: u32| f64::from(f32::from_bits(bits));
+    let (m11, m12) = (widen(m.m11), widen(m.m12));
+    let (m21, m22) = (widen(m.m21), widen(m.m22));
+    let (dx, dy) = (widen(m.dx), widen(m.dy));
+    (xf * m11 + yf * m21 + dx, xf * m12 + yf * m22 + dy)
+}

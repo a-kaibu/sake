@@ -59,6 +59,110 @@ verified = ["gdiarc.golden: chord, null.chord"]
 
 [[api]]
 module = "gdi32"
+name = "CombineTransform"
+args = 3
+contract = "二つの変換の積 (行ベクトルで左から右へ掛ける — 平行移動は左の変換に右の回転とスケールが掛かってから右の平行移動が足される) を出力先に書いて TRUE。NULL なら FALSE。"
+unsupported = ["DC でないハンドル", "読めない xform"]
+verified = ["gdixform.golden: combine.ret, combine.c11, combine.null"]
+
+[[api]]
+module = "gdi32"
+name = "DPtoLP"
+args = 3
+contract = "装置の座標を論理の座標に直す — ビューポートの原点を引き伸幅の逆比でスケールしウィンドウの原点を足し、世界の変換の逆行列を掛ける。途中で丸めず最後に一度だけ半は上への最近接に丸める。数が 0 なら TRUE、点を読めなければ FALSE。"
+unsupported = ["DC でないハンドル"]
+verified = ["gdixform.golden: null.lptodp"]
+
+[[api]]
+module = "gdi32"
+name = "GetGraphicsMode"
+args = 1
+contract = "グラフィックスモード (1 か 2) を返す。"
+unsupported = ["DC でないハンドル"]
+verified = ["gdixform.golden: gmode.set"]
+
+[[api]]
+module = "gdi32"
+name = "GetMapMode"
+args = 1
+contract = "マッピングモードを返す。"
+unsupported = ["DC でないハンドル"]
+verified = ["gdixform.golden: map.default, null.getmapmode"]
+
+[[api]]
+module = "gdi32"
+name = "GetViewportExtEx"
+args = 2
+contract = "ビューポートの伸幅を SIZE に書いて TRUE。"
+unsupported = ["DC でないハンドル", "書けない POINT"]
+verified = ["gdixform.golden: scale.trunc.now"]
+
+[[api]]
+module = "gdi32"
+name = "GetViewportOrgEx"
+args = 2
+contract = "ビューポートの原点を POINT に書いて TRUE。"
+unsupported = ["DC でないハンドル", "書けない POINT"]
+verified = ["gdixform.golden: (出力の全体)"]
+
+[[api]]
+module = "gdi32"
+name = "GetWindowExtEx"
+args = 2
+contract = "ウィンドウの伸幅を SIZE に書いて TRUE。"
+unsupported = ["DC でないハンドル", "書けない POINT"]
+verified = ["gdixform.golden: aniso.wext.old"]
+
+[[api]]
+module = "gdi32"
+name = "GetWindowOrgEx"
+args = 2
+contract = "ウィンドウの原点を POINT に書いて TRUE。"
+unsupported = ["DC でないハンドル", "書けない POINT"]
+verified = ["gdixform.golden: (出力の全体)"]
+
+[[api]]
+module = "gdi32"
+name = "GetWorldTransform"
+args = 2
+contract = "世界の変換を書いて TRUE。"
+unsupported = ["DC でないハンドル"]
+verified = ["gdixform.golden: world.get, world.bits"]
+
+[[api]]
+module = "gdi32"
+name = "LPtoDP"
+args = 3
+contract = "論理の座標を装置の座標に直す — 世界の変換を掛け、ウィンドウの原点を引き、伸幅の比でスケールし、ビューポートの原点を足す。途中で丸めず最後に一度だけ半は上への最近接に丸める。世界の変換は GM_COMPATIBLE でも掛かる。数が 0 なら TRUE、点を読めなければ FALSE。"
+unsupported = ["DC でないハンドル"]
+verified = ["gdixform.golden: lptodp.p0, lptodp.p1, lptodp.p2, lptodp.p3, world.compatlptodp, null.lptodp"]
+
+[[api]]
+module = "gdi32"
+name = "ModifyWorldTransform"
+args = 3
+contract = "世界の変換を据え直す (MWT_IDENTITY) か左や右から掛ける。GM_ADVANCED でなければ FALSE。"
+unsupported = ["DC でないハンドル", "読めない xform"]
+verified = ["gdixform.golden: world.mwtident, world.mwtleft, world.mwtright, world.mwtbad"]
+
+[[api]]
+module = "gdi32"
+name = "OffsetViewportOrgEx"
+args = 4
+contract = "ビューポートの原点をずらして TRUE。前の原点を POINT へ書く (NULL なら書かない)。"
+unsupported = ["DC でないハンドル", "書けない POINT"]
+verified = ["gdixform.golden: (出力の全体)"]
+
+[[api]]
+module = "gdi32"
+name = "OffsetWindowOrgEx"
+args = 4
+contract = "ウィンドウの原点をずらして TRUE。前の原点を POINT へ書く (NULL なら書かない)。"
+unsupported = ["DC でないハンドル", "書けない POINT"]
+verified = ["gdixform.golden: (出力の全体)"]
+
+[[api]]
+module = "gdi32"
 name = "Pie"
 args = 9
 contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。半径は指定した起点・終点へ向かい、1 画素のペンは論理の線の左上の画素列に乗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
@@ -4969,6 +5073,22 @@ unsupported = ["DC でないハンドル"]
 verified = ["gditext.golden: sv.first, sv.second, sv.again, sv.null"]
 
 [[api]]
+module = "gdi32"
+name = "ScaleViewportExtEx"
+args = 6
+contract = "ビューポートの伸幅を比でスケールする — 除算は零への切り捨て。MM_TEXT と固定モードでは前の値を書いて TRUE で伸幅は変わらない。分母が 0 なら前の値を書いて FALSE、結果が 0 を含むなら書かずに FALSE。"
+unsupported = ["DC でないハンドル", "書けない SIZE"]
+verified = ["gdixform.golden: scale.trunc, scale.trunc.now, scale.zeroresult, scale.zeroresult.old, scale.zerodiv, scale.zerodiv.old"]
+
+[[api]]
+module = "gdi32"
+name = "ScaleWindowExtEx"
+args = 6
+contract = "ウィンドウの伸幅を比でスケールする — ScaleViewportExtEx と同じ規則。"
+unsupported = ["DC でないハンドル", "書けない SIZE"]
+verified = ["gdixform.golden: (出力の全体)"]
+
+[[api]]
 module = "user32"
 name = "ScreenToClient"
 args = 2
@@ -5207,6 +5327,14 @@ unsupported = ["隠れたウィンドウ", "他のアプリが前面のとき", 
 verified = ["input.golden: foreground, peer.foreground, back.foreground, back.focus", "sdlwindow.golden: (foreground: begin から foreground=0x00000001 まで)", "sdlwindow.golden: foreground"]
 
 [[api]]
+module = "gdi32"
+name = "SetGraphicsMode"
+args = 2
+contract = "グラフィックスモードを据えて前のモードを返す。1 か 2 以外は 0。"
+unsupported = ["DC でないハンドル"]
+verified = ["gdixform.golden: gmode.set"]
+
+[[api]]
 module = "kernel32"
 name = "SetHandleCount"
 args = 1
@@ -5229,6 +5357,14 @@ args = 1
 contract = "プロセスのエラーモードを mode にし、前の値を返す。最後のエラーは変えない。初めは 0。"
 unsupported = []
 verified = ["kmisc.golden: errmode.after_zero, errmode.after_one, errmode.after_big, errmode.final_error, errmode.initial_error, errmode.reread"]
+
+[[api]]
+module = "gdi32"
+name = "SetMapMode"
+args = 2
+contract = "マッピングモードを据えて前のモードを返す。固定モードでは伸幅が画面の画素と DPI から決まる値に据え直される。1 から 8 以外は 0。"
+unsupported = ["DC でないハンドル"]
+verified = ["gdixform.golden: map.default, map.set2, map.bad, map.text, null.setmapmode"]
 
 [[api]]
 module = "user32"
@@ -5386,6 +5522,14 @@ verified = ["modules.golden: filter.first, filter.second, filter.cleared, filter
 
 [[api]]
 module = "gdi32"
+name = "SetViewportExtEx"
+args = 4
+contract = "ビューポートの伸幅を置いて TRUE。前の伸幅を SIZE へ書く (NULL なら書かない)。MM_ISOTROPIC では両方の伸幅が自分で据えられていれば比の大きい軸を小さい方に合わせる。固定モードでは TRUE だが変わらない。0 を含むと MM_ANISOTROPIC では FALSE。"
+unsupported = ["DC でないハンドル", "書けない SIZE"]
+verified = ["gdixform.golden: iso.vext"]
+
+[[api]]
+module = "gdi32"
 name = "SetViewportOrgEx"
 args = 4
 contract = "ビューポートの原点を置いて TRUE。前の原点を POINT へ書く (NULL なら書かない)。装置 = 論理 - ウィンドウの原点 + ビューポートの原点。"
@@ -5394,6 +5538,14 @@ unsupported = [
     "書けない POINT",
 ]
 verified = ["gdi.golden: viewport, viewport.old.x, origin.moved, getpixel.logical"]
+
+[[api]]
+module = "gdi32"
+name = "SetWindowExtEx"
+args = 4
+contract = "ウィンドウの伸幅を置いて TRUE。前の伸幅を SIZE へ書く (NULL なら書かない)。MM_ISOTROPIC の調整は SetViewportExtEx と同じ規則。固定モードでは TRUE だが変わらない。0 を含むと FALSE。"
+unsupported = ["DC でないハンドル", "書けない SIZE"]
+verified = ["gdixform.golden: aniso.setwext, aniso.setwext.ret, aniso.wext.old, aniso.zero.x, aniso.zero.y, null.setwext, map2.setwext, map2.notfive"]
 
 [[api]]
 module = "user32"
@@ -5436,6 +5588,14 @@ args = 2
 contract = "WM_SETTEXT (0、文字列) だけを送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["別のスレッドのウィンドウ"]
 verified = ["sdlwindow.golden: settext"]
+
+[[api]]
+module = "gdi32"
+name = "SetWorldTransform"
+args = 2
+contract = "世界の変換を据えて TRUE。GM_ADVANCED でなければ FALSE。"
+unsupported = ["DC でないハンドル", "読めない xform"]
+verified = ["gdixform.golden: world.compat, world.adv, null.setworld"]
 
 [[api]]
 module = "user32"

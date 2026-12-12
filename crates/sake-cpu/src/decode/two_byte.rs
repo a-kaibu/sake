@@ -19,7 +19,10 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
         return Ok(op);
     }
     // F2・F3 つきの他の 2 バイト命令は別の命令 (POPCNT、TZCNT、LZCNT、SSE3 以降) を表す。
-    if prefixes.rep != Rep::None {
+    // TZCNT (F3 0F BC) は BSF と同じ符号化で、0 でない入力では同じ結果 — ひとまず BitScan として
+    // 実行する (入力が 0 のときだけ結果が違う: TZCNT は幅を書いて CF を立てる)。LZCNT (F3 0F BD) は
+    // BSR とは非零でも結果が違う (先頭の 0 の数を数える) ので unsupported のままにする。
+    if prefixes.rep != Rep::None && !(prefixes.rep == Rep::Rep && opcode == 0xBC) {
         return Err(DecodeError::Unsupported);
     }
     Ok(match opcode {

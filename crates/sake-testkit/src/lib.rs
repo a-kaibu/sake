@@ -410,6 +410,9 @@ pub const GDIARC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiarc.exe")
 pub const GDIRGN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdirgn.exe"));
 /// GDI の領域の残りのゲスト (`guest/gdirgn2.c`)。
 pub const GDIRGN2: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdirgn2.exe"));
+
+/// GDI の座標変換のゲスト (`guest/gdixform.c`)。
+pub const GDIXFORM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdixform.exe"));
 /// GDI の楕円の領域のゲスト (`guest/gdiellrgn.c`)。
 pub const GDIELLRGN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdiellrgn.exe"));
 /// gdiellrgn の Windows 実機の出力。
@@ -487,6 +490,9 @@ pub const GDIARC_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiarc.golden");
 pub const GDIRGN_GOLDEN: &[u8] = include_bytes!("../../../guest/gdirgn.golden");
 /// Windows の実機で測った gdirgn2 の出力。
 pub const GDIRGN2_GOLDEN: &[u8] = include_bytes!("../../../guest/gdirgn2.golden");
+
+/// Windows の実機で測った gdixform の出力。
+pub const GDIXFORM_GOLDEN: &[u8] = include_bytes!("../../../guest/gdixform.golden");
 /// Windows の実機で測った gdiclip の出力。
 pub const GDICLIP_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiclip.golden");
 /// Windows の実機で測った gditext の出力。
@@ -629,6 +635,8 @@ pub const GDIRECT_EXIT: u32 = 42;
 pub const GDIARC_EXIT: u32 = 42;
 /// gdirgn のゲストの出る番号。
 pub const GDIRGN_EXIT: u32 = 42;
+/// gdixform のゲストの出る番号。
+pub const GDIXFORM_EXIT: u32 = 42;
 /// gdirgn2 のゲストの出る番号。
 pub const GDIRGN2_EXIT: u32 = 42;
 /// gdiellrgn のゲストの出る番号。

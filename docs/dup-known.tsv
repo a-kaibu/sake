@@ -42,3 +42,6 @@ fragment	crates/sake/src/win/gdi/draw.rs#blit crates/sake/src/win/gdi/draw.rs#ma
 fragment	crates/sake/src/win/gdi/regions.rs#create_rect_rgn crates/sake/src/win/gdi/regions.rs#create_round_rect_rgn crates/sake/src/win/gdi/regions.rs#set_rect_rgn	矩形を正規化して領域にする一行は共通だが、作る領域 (そのまま・角を丸める・据え直し) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#mask_blt crates/sake/src/win/gdi/draw.rs#plg_blt	マスクの読み出しと画素の範囲の検査は両方とも転送元のビットマップの外に写る画素を書かない同じ規則で、骨格が並行するのは意図した写し (写す位置は mask_blt が矩形、plg_blt が逆アフィンの平行四辺形で別の規則)
 fragment	crates/sake/src/win/gdi/draw.rs#gradient_fill crates/sake/src/win/gdi/draw.rs#gradient_triangle	頂点と要素の読み出しと番号の検査はグラデーションの形に共通の骨格で、塗る中身 (矩形は軸の補間、三角形は重心座標) は別。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#set_origin crates/sake/src/win/gdi/xform.rs#offset_origin	原点を置く形とずらす形 — 返し方と検査が違う別の操作
+fragment	crates/sake/src/win/gdi/xform.rs#modify_world_transform crates/sake/src/win/gdi/xform.rs#set_world_transform	世界の変換を読んで据える形は同じでも、掛け方の分岐があるかないかで本文が違う
+fragment	crates/sake/src/win/gdi/xform.rs#scale_extent crates/sake/src/win/gdi/xform.rs#set_extent	伸幅を据える形と比でスケールする形 — 検査と計算が違う別の操作

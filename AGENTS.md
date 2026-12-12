@@ -230,6 +230,33 @@ guest/gdiround.golden の 3 ケースは三者一致。角 6x4 では上辺 x3-1
 `guest/gdiellrgn.golden` の代表的な大きさと三者一致する。17 以上の幅と高さは実機未測定で、整数の楕円式による近似。
 Windows は Wine の Zingl アルゴリズムとは違う走査をするので、大きいサイズを確かめるときは実機プローブを増やすこと。
 
+## 座標変換 (kikizake xform 384/731 で確定・残りは深井戸)
+
+- **写像のパイプラインは途中で丸めず最後に一度だけ丸める** — 世界の変換 (float) → ウィンドウの
+  原点を引く → 伸幅の比でスケール → ビューポートの原点を足す → 丸め。先に整数へ丸めると
+  原点の足し引きで ±1 ずれる (worldorg-0 の -3.5+16=12.5→13 が証拠)
+- **丸めは半は常に上 (floor(v+0.5))** — 12.5→13 かつ -6.5→-6 かつ -22.5→-22。零から遠ざかる
+  丸めでも偶数丸めでもない
+- CombineTransform は行ベクトルの積 A×B — 平行移動は Adx·B11+Ady·B21+Bdx
+- MM_ISOTROPIC の調整: 両方の伸幅が自分で据えられてから、据えるたびに比の大きい軸の
+  ビューポートを小さい方に合わせる (符号は元のまま・絶対値は最近接)。片方が既定のままでは調整しない
+- ScaleWindow/ViewportExtEx: 除算は零への切り捨て。分母 0 は旧値を書いて FALSE、結果が 0 を
+  含むと書かずに FALSE。MM_TEXT と固定モードでは旧値を書いて TRUE で変わらない
+- SetWorldTransform/ModifyWorldTransform は GM_ADVANCED でなければ FALSE
+- 世界の変換は GM_COMPATIBLE に戻した後でも LPtoDP と描画に掛かる (gmodeback-0)
+- 固定モードの SetWindow/ViewportExtEx は TRUE を返すが伸幅は変わらない
+- 固定モードの既定の伸幅はオラクル機 (1024x768・96 DPI) の値: mode2/7 は wext 2709 2032・
+  vext 1024 -768、mode3 は 27093 20320、mode4 は 1067 800、mode5 は 10667 8000、mode6 は 15360 11520
+- **深井戸**: DPtoLP の逆変換の丸めは順変換と微妙に違う (worldorg 残 39 件)、world 描画の
+  走査規則、diagline/draw の分数座標の線分走査、aniso の残り ±1。実機 (このマシンは 2560x1440) と
+  オラクル機では MM_ISOTROPIC の調整タイミングが違う — オラクルが権威
+- 変換の計算は倍精度 (f64) — 実機の逐次単精度との差は world-* の残件に含まれる可能性。
+  workspace は `as` キャストと float→int 変換を禁じるので、丸めはビット分解の round_half_up
+  (crates/sake/src/win/gdi/xform.rs) で求める
+- TZCNT (F3 0F BC) はデコードで BSF として実行する一時の措置 — 非零の入力では正しいが、
+  0 の入力では実機は幅を書いて CF を立てる (kikizake_xform-32.exe が要るために入れた。
+  LZCNT は非零でも BSR と違うので unsupported のまま)
+
 ## 領域とクリップの規則 (kikizake region-32 — 655 件中 617 件一致、rgprobe 系列で実機測定)
 
 - 矩形の領域の API (CreateRectRgn・SetRectRgn・RectInRegion の問い合わせ・clip の矩形) は逆転した座標を正規化する。縮退した楕円 (幅か高さが 0) は 1 画素の帯で左か上に 1 ずれる (両方 0 なら 1 画素)

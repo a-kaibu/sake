@@ -23,6 +23,7 @@ pub(crate) mod text;
 pub mod ttf;
 pub(crate) mod textdraw;
 pub(crate) mod textfont;
+pub(crate) mod xform;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use draw::draw_bitmap;
@@ -140,6 +141,54 @@ pub enum Surface {
     Screen,
 }
 
+/// 世界の変換の行列 (XFORM — 値は単精度浮動小数点のビット列)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Xform {
+    /// 1 行 1 列。
+    pub m11: u32,
+    /// 1 行 2 列。
+    pub m12: u32,
+    /// 2 行 1 列。
+    pub m21: u32,
+    /// 2 行 2 列。
+    pub m22: u32,
+    /// 平行移動の x。
+    pub dx: u32,
+    /// 平行移動の y。
+    pub dy: u32,
+}
+
+impl Xform {
+    /// 単位行列。
+    pub const IDENTITY: Xform = Xform { m11: 0x3F80_0000, m12: 0, m21: 0, m22: 0x3F80_0000, dx: 0, dy: 0 };
+}
+
+/// 写像の状態 (マッピングモード・伸幅・世界の変換)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mapping {
+    /// マッピングモード (SetMapMode の値。作ったときは MM_TEXT = 1)。
+    pub mode: i32,
+    /// ウィンドウの伸幅。
+    pub window_ext: (i32, i32),
+    /// ビューポートの伸幅。
+    pub viewport_ext: (i32, i32),
+    /// グラフィックスモード (SetGraphicsMode の値。作ったときは GM_COMPATIBLE = 1)。
+    pub graphics: i32,
+    /// 世界の変換 (作ったときは単位行列)。
+    pub world: Xform,
+    /// ビューポートの伸幅を自分で据えたか (MM_ISOTROPIC の調整のタイミングに使う)。
+    pub viewport_explicit: bool,
+    /// ウィンドウの伸幅を自分で据えたか (MM_ISOTROPIC の調整のタイミングに使う)。
+    pub window_explicit: bool,
+}
+
+impl Mapping {
+    /// 作ったときの写像 (MM_TEXT・1:1・GM_COMPATIBLE・単位行列)。
+    pub const INITIAL: Mapping = Mapping { mode: 1, window_ext: (1, 1), viewport_ext: (1, 1), graphics: 1, world: Xform::IDENTITY, viewport_explicit: false, window_explicit: false };
+}
+
+
+
 /// SaveDC が保存する DC の状態。
 #[derive(Debug, PartialEq, Eq)]
 pub struct DcState {
@@ -163,6 +212,8 @@ pub struct DcState {
     pub attributes: Attributes,
     /// 選んでいるフォント (作ったときは SYSTEM_FONT)。
     pub font: Hgdi,
+    /// 写像の状態。
+    pub mapping: Mapping,
 }
 
 /// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点と位置が 0)。値は確かめずに覚える。
@@ -205,7 +256,7 @@ impl Attributes {
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for DcState {
     fn clone(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font, mapping: self.mapping }
     }
 }
 
@@ -219,7 +270,7 @@ impl DcState {
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn without_clips(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font, mapping: self.mapping }
     }
 
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
@@ -236,15 +287,53 @@ impl DcState {
         }
     }
 
-    /// 論理の座標を装置の座標にする: 装置 = 論理 - ウィンドウの原点 + ビューポートの原点。
+    /// 論理の座標を装置の座標にする: 世界の変換を掛け、ウィンドウの原点を引き、伸幅の比で
+    /// スケールし、ビューポートの原点を足す。途中は丸めず最後に一度だけ最近接に丸める
+    /// (kikizake xform worldorg-0: 世界の変換の -3.5 を先に丸めると原点の +16 で 12 になるが、
+    /// 実機は最後の 12.5 を丸めて 13)。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 装置の座標 = 論理 - ウィンドウの原点 + ビューポートの原点 (あふれは飽和) @test(the_gdi_scenario_matches_windows)
+    /// - 後: 装置の座標 = 写像のパイプラインの出力 (あふれは飽和) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
-        let axis = |value: i32, window: i32, viewport: i32| i64::from(value).saturating_sub(i64::from(window)).saturating_add(i64::from(viewport));
-        (axis(x, self.window.0, self.viewport.0), axis(y, self.window.1, self.viewport.1))
+        // 単位行列では浮動小数点を経ない整数の近道を取る — 画素ごとに呼ばれるので、
+        // 大きい楕円で何倍も遅くなるのを避ける。
+        let identity = self.mapping.world.m11 == 0x3F80_0000
+            && self.mapping.world.m22 == 0x3F80_0000
+            && self.mapping.world.m12 == 0
+            && self.mapping.world.m21 == 0
+            && self.mapping.world.dx == 0
+            && self.mapping.world.dy == 0;
+        if identity && self.mapping.viewport_ext == self.mapping.window_ext {
+            return (
+                i64::from(x).saturating_sub(i64::from(self.window.0)).saturating_add(i64::from(self.viewport.0)),
+                i64::from(y).saturating_sub(i64::from(self.window.1)).saturating_add(i64::from(self.viewport.1)),
+            );
+        }
+        let (xf, yf) = if identity {
+            (f64::from(x), f64::from(y))
+        } else {
+            xform::world_transform(&self.mapping.world, x, y)
+        };
+        let axis = |value: f64, window: i32, viewport_ext: i32, window_ext: i32, viewport: i32| -> i64 {
+            let shifted = value - f64::from(window);
+            let scaled = if viewport_ext == window_ext {
+                shifted
+            } else if window_ext == 0 {
+                0.0
+            } else {
+                shifted * f64::from(viewport_ext) / f64::from(window_ext)
+            };
+            let total = scaled + f64::from(viewport);
+            // 最近接で半は常に上へ (floor(v + 0.5) — kikizake xform worldorg-0: 12.5 は 13 で -6.5 は -6、
+            // aniso-3 の -22.5 は -22)。
+            return xform::round_half_up(total);
+        };
+        (
+            axis(xf, self.window.0, self.mapping.viewport_ext.0, self.mapping.window_ext.0, self.viewport.0),
+            axis(yf, self.window.1, self.mapping.viewport_ext.1, self.mapping.window_ext.1, self.viewport.1),
+        )
     }
 }
 
@@ -511,7 +600,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT), mapping: Mapping::INITIAL }, saved: Vec::new() }
     }
 
     /// 画面の DC か。

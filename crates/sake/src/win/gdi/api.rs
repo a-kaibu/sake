@@ -6,6 +6,7 @@ use kome::Resource;
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
 use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
+use super::xform::{combine_transform, dp_to_lp, get_graphics_mode, get_map_mode, get_viewport_ext_ex, get_viewport_org_ex, get_window_ext_ex, get_window_org_ex, get_world_transform, lp_to_dp, modify_world_transform, offset_viewport_org_ex, offset_window_org_ex, scale_viewport_ext_ex, scale_window_ext_ex, set_graphics_mode, set_map_mode, set_viewport_ext_ex, set_window_ext_ex, set_world_transform};
 use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
 use crate::win::error::WinError;
@@ -14,7 +15,7 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 52] = [
+pub static APIS: [Api; 72] = [
     api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
     api!("gdi32", "DeleteDC", delete_dc, 1),
     api!("gdi32", "CreateDIBSection", create_dib_section, 6),
@@ -52,6 +53,26 @@ pub static APIS: [Api; 52] = [
     api!("gdi32", "GetClipBox", get_clip_box, 2),
     api!("gdi32", "SetViewportOrgEx", set_viewport_org_ex, 4),
     api!("gdi32", "SetWindowOrgEx", set_window_org_ex, 4),
+    api!("gdi32", "SetMapMode", set_map_mode, 2),
+    api!("gdi32", "GetMapMode", get_map_mode, 1),
+    api!("gdi32", "SetGraphicsMode", set_graphics_mode, 2),
+    api!("gdi32", "GetGraphicsMode", get_graphics_mode, 1),
+    api!("gdi32", "SetWindowExtEx", set_window_ext_ex, 4),
+    api!("gdi32", "SetViewportExtEx", set_viewport_ext_ex, 4),
+    api!("gdi32", "GetWindowExtEx", get_window_ext_ex, 2),
+    api!("gdi32", "GetViewportExtEx", get_viewport_ext_ex, 2),
+    api!("gdi32", "GetWindowOrgEx", get_window_org_ex, 2),
+    api!("gdi32", "GetViewportOrgEx", get_viewport_org_ex, 2),
+    api!("gdi32", "OffsetWindowOrgEx", offset_window_org_ex, 4),
+    api!("gdi32", "OffsetViewportOrgEx", offset_viewport_org_ex, 4),
+    api!("gdi32", "ScaleWindowExtEx", scale_window_ext_ex, 6),
+    api!("gdi32", "ScaleViewportExtEx", scale_viewport_ext_ex, 6),
+    api!("gdi32", "LPtoDP", lp_to_dp, 3),
+    api!("gdi32", "DPtoLP", dp_to_lp, 3),
+    api!("gdi32", "SetWorldTransform", set_world_transform, 2),
+    api!("gdi32", "GetWorldTransform", get_world_transform, 2),
+    api!("gdi32", "ModifyWorldTransform", modify_world_transform, 3),
+    api!("gdi32", "CombineTransform", combine_transform, 3),
     api!("gdi32", "IntersectClipRect", intersect_clip_rect, 5),
     api!("gdi32", "PtVisible", pt_visible, 3),
     api!("gdi32", "RectVisible", rect_visible, 2),
