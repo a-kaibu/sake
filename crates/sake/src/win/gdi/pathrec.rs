@@ -280,7 +280,18 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
         // 掃引 0 でも始点に制御点 3 つが並び、flatten で消える)
         push_beziers(win, dc, &[(sx, sy), (sx, sy), (sx, sy)], false);
     } else {
+        // 掃引が 360 の倍数ちょうどでは両端に退化した区画が出る (kikizake path anglearc-4:
+        // D45 90 180 270 0 45 D45 — 環の構築の端の区画が長さ 0 で残る)
+        let full_turns = sweep_deg != 0.0 && sweep_deg % 360.0 == 0.0;
+        if full_turns {
+            push_beziers(win, dc, &[(sx, sy), (sx, sy), (sx, sy)], false);
+        }
         push_beziers(win, dc, &segs, false);
+        if full_turns {
+            let (es, ec) = qtrig(start_deg + sweep_deg);
+            let (ex, ey) = (q16(dcx + dradius * ec), q16(dcy - dradius * es));
+            push_beziers(win, dc, &[(ex, ey), (ex, ey), (ex, ey)], false);
+        }
     }
 }
 
