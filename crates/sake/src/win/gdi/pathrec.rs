@@ -738,11 +738,22 @@ pub(super) fn record_polybezier(win: &mut Windows, env: &mut Env<'_>, dc: u32, p
 /// - 失敗: 変えうる env — 読む途中で止まる
 pub(super) fn record_polyto(win: &mut Windows, env: &mut Env<'_>, dc: u32, points: u32, count: u32, bezier: bool) -> Result<(), End> {
     let pts = read_guest_points(win, env, points, count)?;
-    let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
-    for (i, (x, y)) in pts.iter().enumerate() {
+    // 点は全て終点側 (LINETO/BEZIERTO) — アンカーは今の位置。記録が空で保留の移動も無ければ
+    // 位置の MOVETO を先に足す (LineTo と同じ — kikizake shape-14/15: moveto の後では点は全て終点側)
+    let needs_anchor = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| {
+        state.path.as_ref().is_none_or(|path| path.points.is_empty() && path.pending_move.is_none())
+    });
+    if needs_anchor {
+        let (px, py) = {
+            let Some(state) = win.gdi.dc_ref(Hgdi(dc)) else { return Ok(()) };
+            (state.attributes.position[0], state.attributes.position[1])
+        };
+        let (tx, ty) = transform_input(win, dc, px, py);
+        push(win, dc, tx, ty, PT_MOVETO);
+    }
+    for (x, y) in pts.iter() {
         let (tx, ty) = transform_input(win, dc, *x, *y);
-        let kind = if i == 0 && empty { PT_MOVETO } else if bezier { PT_BEZIERTO } else { PT_LINETO };
-        push(win, dc, tx, ty, kind);
+        push(win, dc, tx, ty, if bezier { PT_BEZIERTO } else { PT_LINETO });
     }
     Ok(())
 }
