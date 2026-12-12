@@ -283,14 +283,36 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
         // 掃引が 360 の倍数ちょうどでは両端に退化した区画が出る (kikizake path anglearc-4:
         // D45 90 180 270 0 45 D45 — 環の構築の端の区画が長さ 0 で残る)
         let full_turns = sweep_deg != 0.0 && sweep_deg % 360.0 == 0.0;
-        if full_turns {
-            push_beziers(win, dc, &[(sx, sy), (sx, sy), (sx, sy)], false);
-        }
-        push_beziers(win, dc, &segs, false);
-        if full_turns {
+        let turns = (sweep_deg / 360.0).abs() as i32;
+        if full_turns && turns >= 2 {
+            // 2 回転以上は回転ごとの構築が連なる — 各回転は [退化・区画・退化] で、
+            // 最後にさらに退化が 1 つ足りる (kikizake path anglearc-5-1: 掃引 720 で
+            // D 4区画 D D 4区画 D D — 連結部の退化が 2 つ・末尾にも 2 つ)
+            let step = if sweep_deg > 0.0 { 360.0 } else { -360.0 };
+            for turn in 0..turns {
+                let a0 = start_deg + step * turn as f64;
+                let (s0, c0) = qtrig(a0);
+                let (bx, by) = (q16(dcx + dradius * c0), q16(dcy - dradius * s0));
+                push_beziers(win, dc, &[(bx, by), (bx, by), (bx, by)], false);
+                let pieces: Vec<(f64, f64)> = arc_beziers_sweep(dcx, dcy, dradius, dradius, a0, a0 + step).into_iter().map(|(x, y)| (q16(x), q16(y))).collect();
+                push_beziers(win, dc, &pieces, false);
+                let (e0, f0) = qtrig(a0 + step);
+                let (ex, ey) = (q16(dcx + dradius * f0), q16(dcy - dradius * e0));
+                push_beziers(win, dc, &[(ex, ey), (ex, ey), (ex, ey)], false);
+            }
             let (es, ec) = qtrig(start_deg + sweep_deg);
-            let (ex, ey) = (q16(dcx + dradius * ec), q16(dcy - dradius * es));
-            push_beziers(win, dc, &[(ex, ey), (ex, ey), (ex, ey)], false);
+            let (fx, fy) = (q16(dcx + dradius * ec), q16(dcy - dradius * es));
+            push_beziers(win, dc, &[(fx, fy), (fx, fy), (fx, fy)], false);
+        } else {
+            if full_turns {
+                push_beziers(win, dc, &[(sx, sy), (sx, sy), (sx, sy)], false);
+            }
+            push_beziers(win, dc, &segs, false);
+            if full_turns {
+                let (es, ec) = qtrig(start_deg + sweep_deg);
+                let (ex, ey) = (q16(dcx + dradius * ec), q16(dcy - dradius * es));
+                push_beziers(win, dc, &[(ex, ey), (ex, ey), (ex, ey)], false);
+            }
         }
     }
 }
