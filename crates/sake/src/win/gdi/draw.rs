@@ -3175,6 +3175,44 @@ pub(super) fn scan_fill_scaled(win: &mut Windows, env: &mut Env<'_>, target: &Ta
     Ok(())
 }
 
+/// 整数の頂点の図を整数の走査 (X11 式 Bresenham) で塗る — 頂点が全部整数の画素のときの
+/// FillPath 系の規則 (kikizake rgn.rs — 厳密な有理数の交差とは別の進め方)。
+///
+/// # 契約
+/// - 前: `loops` の頂点は画素の整数
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: 図をブラシで塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 塗る途中で止まる
+pub(super) fn scan_fill_integer(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
+    if hollow {
+        return Ok(());
+    }
+    let areas = super::regions::polygon_rows_integer_pub(loops, winding);
+    let mode = target.dc.attributes.rop2;
+    // 16 ビットの R2_NOTCOPYPEN の奇数 x の黒は scan_fill_scaled と同じ名残
+    let alternate = matches!(target.pixels.layout().depth(), Depth::Rgb555 | Depth::Rgb565) && mode == 4;
+    for area in areas {
+        let mut y = area.top;
+        while y < area.bottom {
+            let mut x = area.left;
+            while x < area.right {
+                let one = Area { left: x, top: y, right: x.saturating_add(1), bottom: y.saturating_add(1) };
+                for part in target.clip.intersect(one).areas() {
+                    let part = *part;
+                    paint(win, env, &target.pixels, part, |px, py, old| {
+                        let operand = if alternate && px & 1 == 1 { 0 } else { pat.at(px, py) };
+                        Ok(rop2(mode, operand, old))
+                    })?;
+                }
+                x = x.saturating_add(1);
+            }
+            y = y.saturating_add(1);
+        }
+    }
+    Ok(())
+}
+
 /// loop の辺をペンで引く (閉じる辺も)。
 ///
 /// # 契約

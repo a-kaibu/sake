@@ -569,7 +569,13 @@ pub(super) fn fill_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u32;
     let hollow = matches!(brush, super::Brush::Hollow);
     let loops: Vec<Vec<(i64, i64)>> = figures.into_iter().filter(|figure| figure.len() >= 2).collect();
     if !loops.is_empty() {
-        super::draw::scan_fill_scaled(win, env, &target, &loops, winding, &pat, hollow, 4)?;
+        // 頂点が全部整数の画素なら整数の走査 (領域と同じく — kikizake rgn.rs)
+        if loops.iter().all(|f| f.iter().all(|v| v.0 % 16 == 0 && v.1 % 16 == 0)) {
+            let intloops: Vec<Vec<(i64, i64)>> = loops.iter().map(|f| f.iter().map(|v| (v.0 / 16, v.1 / 16)).collect()).collect();
+            super::draw::scan_fill_integer(win, env, &target, &intloops, winding, &pat, hollow)?;
+        } else {
+            super::draw::scan_fill_scaled(win, env, &target, &loops, winding, &pat, hollow, 4)?;
+        }
     }
     discard_path(win, dc);
     Ok(Reply::Return(TRUE))
@@ -730,18 +736,30 @@ fn region_of_path(win: &Windows, dc: u32) -> Option<super::surface::Region> {
     let winding = win.gdi.dc_ref(Hgdi(dc)).is_some_and(|state| state.attributes.polyfill == 2);
     let points = &closed_path(win, dc)?.points;
     let figures = figures_scaled(points);
-    use super::regions::{Mode, combine_scanline, polygon_rows_scaled_pub};
+    use super::regions::{Mode, combine_scanline, polygon_rows_integer_pub, polygon_rows_scaled_pub};
     use super::surface::Region;
     let mut region: Region = combine_scanline(&[], &[], Mode::Or);
     let mut ymax = i64::MIN;
-    for verts in &figures {
-        if verts.len() < 2 {
-            continue;
+    // 頂点が全部整数の画素なら整数の走査 (X11 式 Bresenham) — 図は一緒に走査する
+    // (kikizake rgn.rs: 厳密な有理数の交差とは別の規則。curve-120 群の sliver で確定)
+    let whole = figures.iter().all(|f| f.iter().all(|v| v.0 % 16 == 0 && v.1 % 16 == 0));
+    if whole {
+        let intfigs: Vec<Vec<(i64, i64)>> = figures.iter().map(|f| f.iter().map(|v| (v.0 / 16, v.1 / 16)).collect()).collect();
+        for verts in &figures {
+            ymax = ymax.max(verts.iter().map(|v| v.1).max().unwrap_or(0));
         }
-        ymax = ymax.max(verts.iter().map(|v| v.1).max().unwrap_or(0));
-        let rows = polygon_rows_scaled_pub(verts, winding, 4);
-        let piece = combine_scanline(&rows, &[], Mode::Or);
-        region = combine_scanline(region.areas(), piece.areas(), Mode::Or);
+        let rows = polygon_rows_integer_pub(&intfigs, winding);
+        region = combine_scanline(&rows, &[], Mode::Or);
+    } else {
+        for verts in &figures {
+            if verts.len() < 2 {
+                continue;
+            }
+            ymax = ymax.max(verts.iter().map(|v| v.1).max().unwrap_or(0));
+            let rows = polygon_rows_scaled_pub(verts, winding, 4);
+            let piece = combine_scanline(&rows, &[], Mode::Or);
+            region = combine_scanline(region.areas(), piece.areas(), Mode::Or);
+        }
     }
     if ymax > i64::MIN {
         // 下端は頂点の最大の切り上げまで緩むことがある — ただし速い充填の図形

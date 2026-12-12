@@ -513,5 +513,190 @@ fn ceil_div_scaled(v: i128, scale: i128) -> i128 {
 }
 
 
+
+/// 整数の頂点の走査の辺 — X11 式の整数 Bresenham で行ごとの x を進める
+/// (kikizake rgn.rs のモデルの移植 — GDI.RGN.POLYSCAN で実機測定済み)。
+/// 頂点が全部整数の画素なら、領域も塗りも厳密な有理数の交差ではなくこの進め方を使う。
+struct IntEdge {
+    ymax: i64,
+    x: i64,
+    m: i64,
+    m1: i64,
+    incr1: i64,
+    incr2: i64,
+    d: i64,
+    down: bool,
+}
+
+impl IntEdge {
+    /// 上の端から下の端までの辺を組み立てる。down は多角形の順で下へ向かうなら真。
+    ///
+    /// # 契約
+    /// - 前: top.y < bottom.y
+    /// - 後: 走査の初期状態 (x は上の端の x)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn new(top: (i64, i64), bottom: (i64, i64), down: bool) -> IntEdge {
+        let dy = bottom.1.saturating_sub(top.1);
+        let dx = bottom.0.saturating_sub(top.0);
+        // C と同じく零への切り捨て (負の dx で端数が出ると 1 違う)
+        let m = dx.checked_div(dy).unwrap_or(0);
+        let (m1, incr1, incr2, d) = if dx < 0 {
+            let m1 = m.saturating_sub(1);
+            (
+                m1,
+                dx.saturating_neg().saturating_mul(2).saturating_add(dy.saturating_mul(2).saturating_mul(m1)),
+                dx.saturating_neg().saturating_mul(2).saturating_add(dy.saturating_mul(2).saturating_mul(m)),
+                m.saturating_mul(2).saturating_mul(dy).saturating_sub(dx.saturating_mul(2)).saturating_sub(dy.saturating_mul(2)),
+            )
+        } else {
+            let m1 = m.saturating_add(1);
+            (
+                m1,
+                dx.saturating_mul(2).saturating_sub(dy.saturating_mul(2).saturating_mul(m1)),
+                dx.saturating_mul(2).saturating_sub(dy.saturating_mul(2).saturating_mul(m)),
+                m.saturating_mul(2).saturating_mul(dy).saturating_neg().saturating_add(dx.saturating_mul(2)),
+            )
+        };
+        IntEdge { ymax: bottom.1.saturating_sub(1), x: top.0, m, m1, incr1, incr2, d, down }
+    }
+
+    /// 次の走査線に進む — 誤差の符号で m か m1 だけ x が進む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: x と d が一行進む
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn step(&mut self) {
+        let up = if self.m1 > 0 { self.d > 0 } else { self.d >= 0 };
+        if up {
+            self.x = self.x.saturating_add(self.m1);
+            self.d = self.d.saturating_add(self.incr1);
+        } else {
+            self.x = self.x.saturating_add(self.m);
+            self.d = self.d.saturating_add(self.incr2);
+        }
+    }
+}
+
+/// 整数の頂点の多角形の走査 (全ての図を一緒に) — X11 の走査変換と同じ整数 Bresenham。
+/// 各行は辺の今の x を左含み・右排他で対にし、行を進めるたびに辺を step する。
+/// バケツと有効表への挿入は「同じ x なら後から来た辺が先」— この順が頂点の突き合わせる
+/// 行の区間に効く (kikizake path curve-120 群の sliver で確定)。
+///
+/// # 契約
+/// - 前: 頂点は画素の整数。各図は閉じて扱う
+/// - 拒む: 失敗しない
+/// - 後: 行ごとの矩形の列 (同じ区間の続く行は縦に繋げたもの)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(crate) fn polygon_rows_integer(figures: &[Vec<(i64, i64)>], winding: bool) -> Vec<Area> {
+    let mut table: Vec<(i64, IntEdge)> = Vec::new();
+    for figure in figures.iter().filter(|f| f.len() >= 2) {
+        let n = figure.len();
+        for i in 0..n {
+            let prev = figure[(i + n - 1) % n];
+            let cur = figure[i];
+            if prev.1 == cur.1 {
+                continue;
+            }
+            let (top, bottom, down) = if prev.1 > cur.1 { (cur, prev, false) } else { (prev, cur, true) };
+            table.push((top.1, IntEdge::new(top, bottom, down)));
+        }
+    }
+    if table.is_empty() {
+        return Vec::new();
+    }
+    let ymin = table.iter().map(|e| e.0).min().unwrap_or(0);
+    let ymax = table.iter().map(|e| e.1.ymax.saturating_add(1)).max().unwrap_or(0);
+    // 走査線ごとのバケツ — 同じ x なら後に挿したものが先に来る
+    let mut buckets: std::collections::BTreeMap<i64, Vec<IntEdge>> = std::collections::BTreeMap::new();
+    for (y, edge) in table {
+        let bucket = buckets.entry(y).or_default();
+        let at = bucket.iter().position(|o| o.x >= edge.x).unwrap_or(bucket.len());
+        bucket.insert(at, edge);
+    }
+    let mut active: Vec<IntEdge> = Vec::new();
+    let mut out: Vec<Area> = Vec::new();
+    let mut open: Vec<(i64, i64, i64)> = Vec::new();
+    let mut y = ymin;
+    while y < ymax {
+        if let Some(bucket) = buckets.remove(&y) {
+            for edge in bucket {
+                let at = active.iter().position(|o| o.x >= edge.x).unwrap_or(active.len());
+                active.insert(at, edge);
+            }
+        }
+        let mut spans: Vec<(i64, i64)> = Vec::new();
+        if winding {
+            let mut depth: i64 = 0;
+            let mut start: Option<i64> = None;
+            for edge in &active {
+                let was = depth != 0;
+                depth = depth.saturating_add(if edge.down { 1 } else { -1 });
+                match (was, depth != 0) {
+                    (false, true) => start = Some(edge.x),
+                    (true, false) => {
+                        if let Some(s) = start.take() {
+                            spans.push((s, edge.x));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        } else {
+            for pair in active.chunks(2) {
+                if let [a, b] = pair {
+                    spans.push((a.x, b.x));
+                }
+            }
+        }
+        // 区間の正規化 — 空を落とし、並べて接するものを繋げる
+        spans.retain(|&(l, r)| l < r);
+        spans.sort();
+        let mut merged: Vec<(i64, i64)> = Vec::new();
+        for (l, r) in spans {
+            match merged.last_mut() {
+                Some(last) if l <= last.1 => last.1 = last.1.max(r),
+                _ => merged.push((l, r)),
+            }
+        }
+        let same = open.len() == merged.len() && open.iter().zip(merged.iter()).all(|(&(ol, or_, _), &(rl, rr))| (ol, or_) == (rl, rr));
+        if !same {
+            for (l, r, top) in open.drain(..) {
+                out.push(Area { left: l, top, right: r, bottom: y });
+            }
+            for (l, r) in merged {
+                open.push((l, r, y));
+            }
+        }
+        // 行を進める — 終わる辺を落として残りを step し、x の順を安定に保つ
+        let mut kept: Vec<IntEdge> = Vec::new();
+        for mut edge in active.drain(..) {
+            if edge.ymax == y {
+                continue;
+            }
+            edge.step();
+            kept.push(edge);
+        }
+        active = kept;
+        let mut i = 1usize;
+        while i < active.len() {
+            let mut j = i;
+            while j > 0 && active[j - 1].x > active[j].x {
+                active.swap(j - 1, j);
+                j -= 1;
+            }
+            i = i.saturating_add(1);
+        }
+        y = y.saturating_add(1);
+    }
+    for (l, r, top) in open.drain(..) {
+        out.push(Area { left: l, top, right: r, bottom: ymax });
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests;

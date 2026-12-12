@@ -67,8 +67,16 @@ pub(super) fn untransform(win: &Windows, dc: u32, x: f64, y: f64) -> (f64, f64) 
         if viewport_ext == 0 {
             return value;
         }
-        let shifted = value - f64::from(viewport);
-        shifted * f64::from(window_ext) / f64::from(viewport_ext) + f64::from(window)
+        // 縮尺のある逆変換は固定小数点 (1/16) の値を f32 に落としてから掛ける —
+        // 2^24 を越える値は表の格子に丸まる (kikizake path ellipsebig-11: 固定 -1073741776 は
+        // f32 で -1073741760 になり実機の出力と一致)。恒等の写像では落ちない
+        // (ellipseedge/ellipsewrap: 2^27 の出力は厳密な整数のまま出る)
+        if viewport_ext == window_ext && viewport == window {
+            return value;
+        }
+        let fixed = f64::from((value * 16.0) as f32);
+        let scaled = fixed * f64::from(window_ext) / f64::from(viewport_ext) / 16.0;
+        scaled - f64::from(viewport) * f64::from(window_ext) / f64::from(viewport_ext) + f64::from(window)
     };
     let wx = axis(x, state.window.0, m.viewport_ext.0, m.window_ext.0, state.viewport.0);
     let wy = axis(y, state.window.1, m.viewport_ext.1, m.window_ext.1, state.viewport.1);
