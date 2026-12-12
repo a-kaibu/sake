@@ -1,0 +1,44 @@
+--- guest/ddver.golden
++++ windows-2025/ddver
+@@ -47 +47 @@
+-dd4s-lockpitch=0x00000080
++dd4s-lockpitch=0x00000008
+@@ -53,3 +53,3 @@
+-dd4-pitch0=0x00000080
+-dd4-pitch1=0x00000080
+-dd4-pitch2=0x00000100
++dd4-pitch0=0x00000008
++dd4-pitch1=0x00000020
++dd4-pitch2=0x000000a0
+@@ -58 +58 @@
+-dd4-edm-n=0x00000019
++dd4-edm-n=0x00000027
+@@ -65,2 +65,2 @@
+-dd4-mode-h=0x000005a0
+-dd4-mode-w=0x00000a00
++dd4-mode-h=0x00000300
++dd4-mode-w=0x00000400
+@@ -68 +68 @@
+-dd4-fourcc-n=0x00000008
++dd4-fourcc-n=0x00000002
+@@ -106 +106 @@
+-dd2s-lockpitch=0x00000080
++dd2s-lockpitch=0x00000008
+@@ -112,3 +112,3 @@
+-dd2-pitch0=0x00000080
+-dd2-pitch1=0x00000080
+-dd2-pitch2=0x00000100
++dd2-pitch0=0x00000008
++dd2-pitch1=0x00000020
++dd2-pitch2=0x000000a0
+@@ -117 +117 @@
+-dd2-edm-n=0x00000019
++dd2-edm-n=0x00000027
+@@ -124,2 +124,2 @@
+-dd2-mode-h=0x000005a0
+-dd2-mode-w=0x00000a00
++dd2-mode-h=0x00000300
++dd2-mode-w=0x00000400
+@@ -127 +127 @@
+-dd2-fourcc-n=0x00000008
++dd2-fourcc-n=0x00000002

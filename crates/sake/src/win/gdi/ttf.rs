@@ -363,59 +363,75 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
             font.glyphs.push(None);
         }
     }
-    // ファミリの名前 (3, 1, 0x409 の 1)。
     if let Some(name) = list.get(b"name") {
-        let count = usize::from(name.u16(2)?);
-        let storage = usize::from(name.u16(4)?);
-        for i in 0..count {
-            let at = 6usize.checked_add(i.checked_mul(12)?)?;
-            let platform = name.u16(at)?;
-            let encoding = name.u16(at.checked_add(2)?)?;
-            let language = name.u16(at.checked_add(4)?)?;
-            let id = name.u16(at.checked_add(6)?)?;
-            if (platform, encoding, language, id) == (3, 1, 0x409, 1) {
-                let length = usize::from(name.u16(at.checked_add(8)?)?);
-                let offset = usize::from(name.u16(at.checked_add(10)?)?);
-                let base = storage.checked_add(offset)?;
-                let mut units = Vec::new();
-                for k in 0..length.checked_div(2)? {
-                    units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
-                }
-                font.family = units;
-            }
-        }
+        font.family = family_name(name)?;
     }
-    // cmap: (3, 10)・(3, 1)・(3, 0) の順。形式 4 だけ。
     if let Some(cmap) = list.get(b"cmap") {
-        let subs = usize::from(cmap.u16(2)?);
-        let mut cands: Vec<(u16, usize)> = Vec::new();
-        for i in 0..subs {
-            let at = 4usize.checked_add(i.checked_mul(8)?)?;
-            let platform = cmap.u16(at)?;
-            let encoding = cmap.u16(at.checked_add(2)?)?;
-            let offset = usize::try_from(cmap.u32(at.checked_add(4)?)?).ok()?;
-            if platform != 3 {
-                continue;
-            }
-            let rank = match encoding {
-                10 => 0,
-                1 => 1,
-                0 => 2,
-                _ => continue,
-            };
-            cands.push((rank, offset));
-        }
-        cands.sort_unstable();
-        // 形式 4 を読めるものを優先順に試す ((3, 10) は形式 12 が多く、読めなければ次に進む)。
-        let data: &[u8] = cmap.bytes;
-        for (_, offset) in cands {
-            if let Some(subtable) = data.get(offset..) && let Some(parsed) = cmap4(subtable) {
-                font.cmap = parsed;
-                break;
-            }
-        }
+        font.cmap = character_map(cmap)?;
     }
     Some(font)
+}
+
+/// # 契約
+/// - 前: name は名前表
+/// - 拒む: レコードまたは名前を読み取れなければ `None`
+/// - 後: (3, 1, 0x409, 1) に一致する最後のファミリ名。無ければ空
+fn family_name(name: Reader<'_>) -> Option<Vec<u16>> {
+    let mut family = Vec::new();
+    let count = usize::from(name.u16(2)?);
+    let storage = usize::from(name.u16(4)?);
+    for i in 0..count {
+        let at = 6usize.checked_add(i.checked_mul(12)?)?;
+        let platform = name.u16(at)?;
+        let encoding = name.u16(at.checked_add(2)?)?;
+        let language = name.u16(at.checked_add(4)?)?;
+        let id = name.u16(at.checked_add(6)?)?;
+        if (platform, encoding, language, id) == (3, 1, 0x409, 1) {
+            let length = usize::from(name.u16(at.checked_add(8)?)?);
+            let offset = usize::from(name.u16(at.checked_add(10)?)?);
+            let base = storage.checked_add(offset)?;
+            let mut units = Vec::new();
+            for k in 0..length.checked_div(2)? {
+                units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
+            }
+            family = units;
+        }
+    }
+    Some(family)
+}
+
+/// # 契約
+/// - 前: cmap は文字対応表
+/// - 拒む: 見出しまたは副表の位置を読み取れなければ `None`
+/// - 後: (3, 10)・(3, 1)・(3, 0) の優先順で読めた最初の形式 4 の表。無ければ空
+fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
+    let subs = usize::from(cmap.u16(2)?);
+    let mut cands: Vec<(u16, usize)> = Vec::new();
+    for i in 0..subs {
+        let at = 4usize.checked_add(i.checked_mul(8)?)?;
+        let platform = cmap.u16(at)?;
+        let encoding = cmap.u16(at.checked_add(2)?)?;
+        let offset = usize::try_from(cmap.u32(at.checked_add(4)?)?).ok()?;
+        if platform != 3 {
+            continue;
+        }
+        let rank = match encoding {
+            10 => 0,
+            1 => 1,
+            0 => 2,
+            _ => continue,
+        };
+        cands.push((rank, offset));
+    }
+    cands.sort_unstable();
+    // 形式 4 を読めるものを優先順に試す ((3, 10) は形式 12 が多く、読めなければ次に進む)。
+    for (_, offset) in cands {
+        let Some(subtable) = cmap.bytes.get(offset..) else { continue };
+        if let Some(parsed) = cmap4(subtable) {
+            return Some(parsed);
+        }
+    }
+    Some(Vec::new())
 }
 
 /// 符号位置のグリフの番号 (無ければ 0)。

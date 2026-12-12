@@ -258,5 +258,9 @@ jobs:
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
           Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate
           Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
+      - name: 機種差の照合の自己試験
+        run: python -B scripts/ci/test_windows_profile.py
       - name: 実機と sake の比較 (guest/*.golden)
+        env:
+          SAKE_WINDOWS_PROFILE: windows-2025
         run: scripts/ci/windows.sh

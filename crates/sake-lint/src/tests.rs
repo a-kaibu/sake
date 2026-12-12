@@ -16,36 +16,59 @@ fn the_repository_is_clean() {
     assert!(findings.is_empty(), "違反がある:\n{}", shown.join("\n"));
 }
 
-/// 壊し方の多い contracts は別にし、残りは規則の順に四つの試験に振り分ける。
+/// 規則ごとに壊し方の数が違うので、contracts 以外は壊し方を一列にして配る。
+const GROUPS: usize = 8;
+
 #[test]
-fn every_rule_detects_each_of_its_breakages_in_quarter_0() {
+fn every_rule_detects_each_of_its_breakages_in_group_0() {
     rule_breakages_are_detected(0);
 }
 
 #[test]
-fn every_rule_detects_each_of_its_breakages_in_quarter_1() {
+fn every_rule_detects_each_of_its_breakages_in_group_1() {
     rule_breakages_are_detected(1);
 }
 
 #[test]
-fn every_rule_detects_each_of_its_breakages_in_quarter_2() {
+fn every_rule_detects_each_of_its_breakages_in_group_2() {
     rule_breakages_are_detected(2);
 }
 
 #[test]
-fn every_rule_detects_each_of_its_breakages_in_quarter_3() {
+fn every_rule_detects_each_of_its_breakages_in_group_3() {
     rule_breakages_are_detected(3);
 }
 
+#[test]
+fn every_rule_detects_each_of_its_breakages_in_group_4() {
+    rule_breakages_are_detected(4);
+}
+
+#[test]
+fn every_rule_detects_each_of_its_breakages_in_group_5() {
+    rule_breakages_are_detected(5);
+}
+
+#[test]
+fn every_rule_detects_each_of_its_breakages_in_group_6() {
+    rule_breakages_are_detected(6);
+}
+
+#[test]
+fn every_rule_detects_each_of_its_breakages_in_group_7() {
+    rule_breakages_are_detected(7);
+}
+
 /// 試験間の並列化は nextest に任せ、同じ試験の全規則で構文木を再利用する。
-fn rule_breakages_are_detected(quarter: usize) {
+fn rule_breakages_are_detected(group: usize) {
     let clean = repo();
     let mut trees = crate::Trees::new();
-    for rule in RULES.iter().filter(|rule| rule.id != CONTRACTS).skip(quarter).step_by(QUARTERS) {
+    let cases = RULES.iter().filter(|rule| rule.id != CONTRACTS).flat_map(|rule| {
         assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則", rule.id);
-        for (at, breakage) in rule.breaks.iter().enumerate() {
-            breakage_is_detected(rule, &clean, at, *breakage, &mut trees);
-        }
+        rule.breaks.iter().enumerate().map(move |(at, &breakage)| (rule, at, breakage))
+    });
+    for (rule, at, breakage) in cases.skip(group).step_by(GROUPS) {
+        breakage_is_detected(rule, &clean, at, breakage, &mut trees);
     }
 }
 

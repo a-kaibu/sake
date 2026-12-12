@@ -1619,7 +1619,7 @@ crt.optimizing	calls [参照実行] 冷たい入口	5252
 crt.optimizing	calls [参照実行] 周の入口への戻り	1
 crt.optimizing	calls [段] Effectの処理	3298
 crt.optimizing	calls [段] I/Oの終端	3297
-crt.optimizing	calls [段] つなぎ	22798
+crt.optimizing	calls [段] つなぎ	22824
 crt.optimizing	calls [段] サービス	3296
 crt.optimizing	calls [段] 入力	3297
 crt.optimizing	calls [段] 出力	6595
@@ -1670,7 +1670,7 @@ crt.optimizing	host.submit	0
 crt.optimizing	host.wall	0
 crt.optimizing	host.write_bytes	0
 crt.optimizing	instructions	643692067
-crt.optimizing	jit.calls	22798
+crt.optimizing	jit.calls	22824
 crt.optimizing	jit.compiled	3280428
 crt.optimizing	jit.deduped	1
 crt.optimizing	jit.flushes	0

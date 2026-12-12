@@ -2,7 +2,8 @@
 # Windows 実機で縦断シナリオのゲストを動かし、guest/<名前>.golden と終了コード (既定は 42、
 # exits に書いたゲストはその値) に一致することを確かめる。guest/<名前>.stderr があれば、標準エラーも
 # それと比べる。続けて同じ実行ファイルを sake (実ホスト) でも動かし、同じ結果になることを
-# 確かめる (実機・sake の実ホスト・sake の偽ホスト (cargo test) の三者が一致する)。
+# 確かめる。CI の実機には windows-2025 の測定差分を適用し、sake の実ホスト・偽ホスト
+# (cargo test) は共に元の golden と完全一致することを求める。
 #
 # 先に全てのゲストを実機で確かめてから sake を動かす (実機の出力が golden と違えば、その差を
 # 先に全て出す)。
@@ -27,6 +28,17 @@ cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
 cargo build -q --locked -p sake-testkit --bin exit-code
 failed=0
 
+# CI の仮想機で実測した差分は Windows 実機だけに適用する。sake は常に元の記録と比較する。
+matches_stdout() {
+    local who="$1" name="$2" golden="$3" got="$4"
+    local profile="scripts/ci/windows-2025/$name.diff"
+    if [[ "$who" == "Windows 実機" && "${SAKE_WINDOWS_PROFILE:-}" == windows-2025 && -f "$profile" ]]; then
+        python -B scripts/ci/windows_profile.py "$profile" "$golden" "$got"
+    else
+        cmp -s "$got" "$golden"
+    fi
+}
+
 check() {
     local who="$1" name="$2" got="$3" code="$4" err="$5"
     local golden="guest/$name.golden"
@@ -35,7 +47,7 @@ check() {
     if [ "$who" != "Windows 実機" ]; then
         want=$((want & 255))
     fi
-    if ! cmp -s "$got" "$golden"; then
+    if ! matches_stdout "$who" "$name" "$golden" "$got"; then
         echo "$who の $name の出力が $golden と違う:" >&2
         diff "$golden" "$got" >&2 || true
         echo "($who の $name の終了コード: $code)" >&2

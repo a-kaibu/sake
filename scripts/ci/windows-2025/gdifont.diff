@@ -1,0 +1,12 @@
+--- guest/gdifont.golden
++++ windows-2025/gdifont
+@@ -136,2 +136,2 @@
+-lz16n.x=0x0000000c
+-lz16n.y=0x0000001d
++lz16n.x=0x0000000b
++lz16n.y=0x0000001a
+@@ -139,2 +139,2 @@
+-lz16b.x=0x0000000d
+-lz16b.y=0x0000001d
++lz16b.x=0x0000000c
++lz16b.y=0x0000001a

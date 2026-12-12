@@ -262,7 +262,8 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
         Brush::Dib(..) if mono => Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ")),
         Brush::Dib(pattern) => {
             let mut cells = [0u32; 64];
-            for (cell, color) in cells.iter_mut().zip(pattern.iter()) {
+            for (index, cell) in cells.iter_mut().enumerate() {
+                let color = pattern.get(index).ok_or(state("ブラシの画素"))?;
                 *cell = color_of(*color)?;
             }
             Ok(Pattern::Dib { cells: Box::new(cells), origin: attributes.brush_origin })
@@ -1105,18 +1106,19 @@ fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> 
 /// - 拒む: 座標または添字の計算が溢れたら `End`
 /// - 後: BLACKONWHITE は AND、WHITEONBLACK は OR、他は対応する一画素
 fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32, End> {
-    let ScaledBlit { area, pixels, sw, sh, dw, dh, mode, .. } = *job;
-    let col = i64::from(px).checked_sub(area.left).ok_or(state("画素の位置"))?;
-    let row = i64::from(py).checked_sub(area.top).ok_or(state("画素の位置"))?;
-    let columns = scaled_span(col, sw, dw, mode, sh == dh)?;
-    let rows = scaled_span(row, sh, dh, mode, sw == dw)?;
-    let mut color = if mode == 1 { u32::MAX } else { 0 };
+    let col = i64::from(px).checked_sub(job.area.left).ok_or(state("画素の位置"))?;
+    let row = i64::from(py).checked_sub(job.area.top).ok_or(state("画素の位置"))?;
+    let columns = scaled_span(col, job.sw, job.dw, job.mode, job.sh == job.dh)?;
+    let rows = scaled_span(row, job.sh, job.dh, job.mode, job.sw == job.dw)?;
+    let and = job.mode == 1;
+    let mut color = if and { u32::MAX } else { 0 };
     for yy in rows {
-        let base = yy.checked_mul(sw).ok_or(state("転送元の画素"))?;
+        let base = yy.checked_mul(job.sw).ok_or(state("転送元の画素"))?;
         for xx in columns.start..columns.end {
-            let index = base.checked_add(xx).and_then(|i| usize::try_from(i).ok()).ok_or(state("転送元の画素"))?;
-            let pixel = pixels.get(index).copied().unwrap_or(0);
-            color = if mode == 1 { color & pixel } else { color | pixel };
+            let offset = base.checked_add(xx).ok_or(state("転送元の画素"))?;
+            let index = usize::try_from(offset).map_err(|_| state("転送元の画素"))?;
+            let pixel = job.pixels.get(index).copied().unwrap_or(0);
+            color = if and { color & pixel } else { color | pixel };
         }
     }
     Ok(color)

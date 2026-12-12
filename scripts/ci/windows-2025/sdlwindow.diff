@@ -1,0 +1,6 @@
+--- guest/sdlwindow.golden
++++ windows-2025/sdlwindow
+@@ -37 +36,0 @@
+-proc msg=0x00000282 wparam=0x00000002
+@@ -72 +70,0 @@
+-proc msg=0x00000282 wparam=0x00000001
