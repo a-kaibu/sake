@@ -2699,6 +2699,30 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     Ok(Reply::Return(TRUE))
 }
 
+/// 装置の箱の一軸を win32k の 28.4 の構築に写す — 両端を 16 倍して 32 ビットに回り込ませ、
+/// 幅 W = hi16 − lo16 の符号で内接の箱を決める (GDI.PATH.ELLIPSE: W > 0 なら lo から hi − 1、
+/// W < 0 なら lo − 1 から hi、W が 0 か −2^31 なら図を持たない)。返す両端は装置の画素で、
+/// 負の向きなら大きい端が先。
+///
+/// # 契約
+/// - 前: lo <= hi は装置の画素の整列した端
+/// - 拒む: 失敗しない
+/// - 後: 内接の箱の両端か None
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn ellipse_fixed_axis(lo: i64, hi: i64) -> Option<(i64, i64)> {
+    let a = (lo as i32).wrapping_mul(16);
+    let b = (hi as i32).wrapping_mul(16);
+    let w = b.wrapping_sub(a);
+    let (start, end) = match w {
+        0 | i32::MIN => return None,
+        w if w > 0 => (a, b.wrapping_sub(16)),
+        _ => (a.wrapping_sub(16), b),
+    };
+    // 両端は 16 の倍数 — 割り切れる
+    Some((i64::from(start / 16), i64::from(end / 16)))
+}
+
 /// GDI の Ellipse: 楕円の中をブラシで塗り、枠をペンで引く。
 ///
 /// 実機で測った規則 (kikizake lines-32 の ellipse-fill/ellipse-frame 群):
@@ -2726,15 +2750,25 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
     let (x0, y0) = target.dc.device(left.cast_signed(), top.cast_signed());
     let (x1, y1) = target.dc.device(right.cast_signed(), bottom.cast_signed());
     // 逆なら正規化する (guest/gdiinv: 水平・垂直・両方の逆転は正規と同じ形に描かれる)。
-    let l = x0.min(x1);
-    let r = x0.max(x1);
-    let t = y0.min(y1);
-    let b = y0.max(y1);
-    let width = r.checked_sub(l).ok_or(state("楕円の大きさ"))?;
-    let height = b.checked_sub(t).ok_or(state("楕円の大きさ"))?;
-    if width <= 0 || height <= 0 {
+    let (l0, r0) = (x0.min(x1), x0.max(x1));
+    let (t0, b0) = (y0.min(y1), y0.max(y1));
+    // win32k の構築は 28.4 固定小数点の 32 ビット算術 — 箱の両端は 16 倍で回り込み、
+    // 回り込んだ幅の符号で内接の箱の向きが決まる (kikizake path ellipse-outside —
+    // 直接の描画も path の Ellipse の構築を回す GDI.SHAPE.ELLIPSEPEN と同じ規則)。
+    let Some((xa, xb)) = ellipse_fixed_axis(l0, r0) else {
         return Ok(Reply::Return(TRUE));
-    }
+    };
+    let Some((ya, yb)) = ellipse_fixed_axis(t0, b0) else {
+        return Ok(Reply::Return(TRUE));
+    };
+    // 曲線の内接箱から描画の箱を組み直す — 入力の幅 w の楕円の曲線は w - 1 に内接する
+    // ので、内接箱の幅に 1 を足したものが描く幅。位置は内接箱の近い端。
+    let (xa, xb) = (xa.min(xb), xa.max(xb));
+    let (ya, yb) = (ya.min(yb), ya.max(yb));
+    let l = xa;
+    let t = ya;
+    let width = xb.checked_sub(xa).and_then(|w| w.checked_add(1)).ok_or(state("楕円の大きさ"))?;
+    let height = yb.checked_sub(ya).and_then(|h| h.checked_add(1)).ok_or(state("楕円の大きさ"))?;
     let rx = width.checked_div(2).ok_or(state("楕円の半径"))?;
     let ry = height.checked_div(2).ok_or(state("楕円の半径"))?;
     let cx = l.checked_add(rx).ok_or(state("楕円の中心"))?;
@@ -2788,6 +2822,22 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
                         let x = l.checked_add(bit).ok_or(state("楕円の枠"))?;
                         paint_pixel(win, env, &target, x, y, color)?;
                     }
+                }
+            }
+        } else if rx > 4096 || ry > 4096 {
+            // 巨大な楕円は周に比例する走査が破産する (kikizake path ellipse-outside-7 は
+            // 幅 2^27 級の箱) — 行ごとの端点の近似で、表面に届く行だけを辿る。
+            let bounds = target.pixels.layout().bounds();
+            let (rx2, ry2) = ((rx as f64) * (rx as f64), (ry as f64) * (ry as f64));
+            for y in bounds.top - 1..bounds.bottom + 1 {
+                let dy = (y - cy) as f64;
+                let q = 1.0 - dy * dy / ry2;
+                if q < 0.0 {
+                    continue;
+                }
+                let dx = (rx2 * q).sqrt() as i64;
+                for x in [cx - dx, cx + dx] {
+                    paint_pixel(win, env, &target, x, y, color)?;
                 }
             }
         } else {
