@@ -258,7 +258,12 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
     let (sx_scale, _) = scale_factor(win, dc);
     let dradius = radius * sx_scale;
     let (st0, ct0) = qtrig(start_deg);
-    let (sx, sy) = (dcx + dradius * ct0, dcy - dradius * st0);
+    // 浮動小数点の構築は 1/16 の格子に量子化して記録する — 記録は 28.4 固定小数点で、
+    // GetPath の整数への丸めが効くのは量子化を通した値 (kikizake path anglearc-6-1:
+    // 始点 25.489 は 28.4 で 25.5 になり GetPath で 26 — 素通しだと 25 になる)。
+    // 半は上の丸めは境界で 3 件外れる (turn 系列) — 真の規則は切り捨てとも床とも違う深井戸
+    let q16 = |v: f64| super::xform::round_half_up(v * 16.0) as f64 / 16.0;
+    let (sx, sy) = (q16(dcx + dradius * ct0), q16(dcy - dradius * st0));
     let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
     if empty {
         // 今の位置は論理の整数 — 入力の点として装置に変換する
@@ -267,7 +272,7 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
         push(win, dc, tx, ty, PT_MOVETO);
     }
     line_to_point(win, dc, sx, sy);
-    let segs = arc_beziers_sweep(dcx, dcy, dradius, dradius, start_deg, start_deg + sweep_deg);
+    let segs: Vec<(f64, f64)> = arc_beziers_sweep(dcx, dcy, dradius, dradius, start_deg, start_deg + sweep_deg).into_iter().map(|(x, y)| (q16(x), q16(y))).collect();
     push_beziers(win, dc, &segs, false);
 }
 

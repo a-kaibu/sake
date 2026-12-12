@@ -72,7 +72,42 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
 
-## GDI パスの測定済みの規則 (gdipath.golden で三者一致・kikizake path は 99/1009)
+## GDI パスの測定済みの規則 (gdipath.golden で三者一致・kikizake path は 844/1009)
+
+### kikizake path-32 のキャンペーンで確定した規則 (2026-02、137 → 844/1009)
+
+- **円弧・楕円・角丸の構築は 28.4 固定小数点の整数算術** — win32k の EBOX: 右下は箱に入らず
+  (r-1, b-1)、半幅のベクトルは `(diff+1)/2` の床、制御点の遠さは `imul` の上位 32 ビット
+  (0x729d7775/2^32 ≈ 1-κ) の床 — 算術シフトなので負で対称でない
+- **時計回り (ArcDirection=2) の構築**: 反時計回りの鎖を逆順にたどるとき、鉛直の magic は
+  `magic(-h)` に符号を入れて構築する (床の非対称を厳密に写す)。逆順はベジェの制御点 2 つを
+  入れ替える。この規則で arcfix・rrgrid は全件一致
+- **角の直径に 0 がある丸い矩形は弧を出さず 4 点の矩形** (arcpath-25/48/90)。
+  幅か高さがちょうど 0 の箱は空のパス
+- **StrokePath の走査は方向つきの分数 DDA** — 28.4 のまま主軸を整数画素で進め従軸を線形補間、
+  半は下で丸める (半は上では整数の折れ線で外れる)。閉じ印のある図だけ閉じる辺を引くが、
+  StrokeAndFillPath は全ての図を閉じる
+- **FillPath は領域と同じ走査規則** — 固定小数点のまま ceil の端点・右は開く。
+  ベジェは HFD で展開してから走査する
+- **HFD の平坦化に MAX_ERROR の上限は無い** — 大きい曲線も同じ TEST_INITIAL/TEST_NORMAL で割る
+- **SelectClipPath は clip が無いとき面の大きさの領域と組み合わせる** — XOR・DIFF は暗黙の
+  clip (面の全体) から引く (clip-4/6/7: 弧の形が抜けた複雑な領域)
+- **PolylineTo/PolyBezierTo の記録は点が全て終点側** — moveto は保留なので空の判定に
+  騙されてはいけない。空で保留も無いときだけ位置の MOVETO を先に足す
+- **AngleArc の記録は 1/16 の格子に量子化する** — 浮動小数点の構築を 28.4 に半は上で丸めて
+  記録し、GetPath の整数丸めはその値に掛かる (25.489 → 25.5 → 26)。境界の 3 件は外れる深井戸
+- 円弧の逆アセンブリ資産: gdi32full.dll の AngleArc 本体は RVA 0x7c160 (ユーザーモードの
+  バッチ機構、命令 0x29)。箱の円弧は win32kfull.sys の NtGdiArcInternal (深い解析は未着手)
+
+### 残りの深井戸 (kikizake path-32 未踏 165 件)
+
+- ellipsebig/bigpx/edge/wrap 81 件 — 巨大な箱の 32 ビット wrap の逐次算術。空に退化する
+  境界は単調でなく (2^31 前後で幅と高さが非対称)、角の座標の wrap が絡む
+- anglearc 35 件 — 分割は象限の格子だが小さい掃引の併合と端の退化区間の規則が未解明
+  (掃引 360 では両端に退化区間、90 ちょうどでは終わりに退化区間)。逆アセンブリが要る
+- widen 21 件 — 幅広げの内外輪郭の構築 (継ぎ目の走査を含む)。oracle の解剖は済み
+- curve 残り 26 件 — stroke の端の画素と小さい領域の走査の精度
+
 
 - 順序: パスが無いとき GetPath は -1、EndPath/FlattenPath/StrokePath/FillPath は FALSE、AbortPath は TRUE。記録の途中では GetPath は -1、描画系は記録され描画しない
 - **move は遅延** — MoveToEx は点を記録せず留め置き、線や図形が錨になるとき PT_MOVETO として流す。move だけのパスは空 (begin.again.count=0、trailing.move.count=2)

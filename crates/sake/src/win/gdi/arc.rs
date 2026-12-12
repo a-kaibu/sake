@@ -684,19 +684,3 @@ pub(super) fn arc_geometry_dir(api: &'static str, l: i64, t: i64, r: i64, b: i64
     }
     Ok(ArcGeometry { controls, flattened, center: arcbox.center })
 }
-
-
-#[cfg(test)]
-mod arcdebug {
-    /// 解析用 — arcfix-45 の構築を固定小数点で出力する (解析後に消す)
-    #[test]
-    fn dump_arcfix45() {
-        // arcfix-45: arc 0 -16 112 48 -80 16 0 -32 -80 — 時計回りは径の点を入れ替える
-        let g = super::arc_geometry("probe", -16, -80, 48, 112, (-32, -80), (16, 0));
-        if let Ok(g) = g {
-            for (i, p) in g.controls.iter().enumerate() {
-                println!("CTRL {} {} {}", i, p.0, p.1);
-            }
-        }
-    }
-}
