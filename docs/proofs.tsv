@@ -17,3 +17,6 @@ gdi_rop3_bit	10	GDI.ROP3.TRUTH: rop3 の全 256 番号、任意の 32 ビット 
 gdi_rop2_bit	1	GDI.ROP2.TRUTH / ZERO: rop2 のモード 0..16、任意の 32 ビット P,D と各出力ビット。描画処理を除く
 gdi_rect_membership	6	GDI.RGN.RECT: 任意の i32 の対角二点と判定点。正規化後の半開区間と空判定。ハンドル操作を除く
 gdi_restore_index	1	RestoreDC の添字計算。任意の usize 深さと i32 引数。オブジェクト寿命と状態の書き換えを除く
+user_client_coordinates	1	任意の i32 の RECT と点。原点の加減算を 32 ビットで折り返し、二方向の往復と各軸の変位を検査。ウィンドウ検索とゲストの読み書きを除く
+user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
+user_window_edges	1	任意の i32 の RECT と上下左右の枠幅 (左右と下は共通)。四辺の変位を 32 ビットで検査。様式の選択とゲストの読み書きを除く

@@ -1,12 +1,12 @@
 //! 枠つきのウィンドウの大きさ: GetSystemMetrics・AdjustWindowRectEx・AdjustWindowRect・GetWindowRect・
 //! GetClientRect・ClientToScreen・ScreenToClient・GetMenu と、枠の幅 ([`insets`])・WM_GETMINMAXINFO の初めの値 ([`min_max`])。
 //!
-//! 値は 96 DPI の Windows 実機 (guest/frame.golden) から。題名の欄か太い枠のあるウィンドウの枠は
-//! 左右と下が 8 (SM_CXFRAME + SM_CXPADDEDBORDER)、上が 8 + 題名の欄の 23。
+//! 96 DPI の Windows 実機で、題名の欄のある枠は左右と下が 8、上が 8 + 題名の欄の 23。
+//! WS_THICKFRAME だけの枠は 7。点の移動と枠の拡張は 32 ビットで回る。
 
 use super::api::{words, window_or_fail};
 use super::input::SCREEN;
-use super::{Rect, Window};
+use super::{Point, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
@@ -33,8 +33,12 @@ const WS_VISIBLE: u32 = 0x1000_0000;
 pub const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 /// WS_CLIPCHILDREN。
 const WS_CLIPCHILDREN: u32 = 0x0200_0000;
-/// WS_CAPTION (WS_BORDER | WS_DLGFRAME)。
-pub const WS_CAPTION: u32 = 0x00C0_0000;
+/// WS_BORDER。
+const WS_BORDER: u32 = 0x0080_0000;
+/// WS_DLGFRAME。
+const WS_DLGFRAME: u32 = 0x0040_0000;
+/// WS_CAPTION。
+pub const WS_CAPTION: u32 = WS_BORDER | WS_DLGFRAME;
 /// WS_SYSMENU。
 pub const WS_SYSMENU: u32 = 0x0008_0000;
 /// WS_THICKFRAME。
@@ -216,7 +220,7 @@ impl MetricsOnce {
     }
 }
 
-/// SM_CXFRAME・SM_CYFRAME (SM_CXPADDEDBORDER を足したものが、題名の欄か太い枠のある枠の幅)。
+/// SM_CXFRAME・SM_CYFRAME。
 const FRAME: i32 = SM_CXFRAME;
 /// SM_CXPADDEDBORDER。
 const PADDED_BORDER: i32 = SM_CXPADDEDBORDER;
@@ -258,14 +262,14 @@ impl Insets {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: [`Insets::client`] の逆に広げた長方形 (飽和する) @test(the_frame_scenario_translated_matches_windows)
+    /// - 後: 枠の幅だけ外へ広げた長方形 (32 ビットで回る) @test(the_frame_scenario_translated_matches_windows)
     #[must_use]
     pub fn window(self, rect: Rect) -> Rect {
         Rect {
-            left: rect.left.saturating_sub(self.border),
-            top: rect.top.saturating_sub(self.top),
-            right: rect.right.saturating_add(self.border),
-            bottom: rect.bottom.saturating_add(self.border),
+            left: rect.left.wrapping_sub(self.border),
+            top: rect.top.wrapping_sub(self.top),
+            right: rect.right.wrapping_add(self.border),
+            bottom: rect.bottom.wrapping_add(self.border),
         }
     }
 }
@@ -275,8 +279,8 @@ impl Insets {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 測っていない様式 (WS_BORDER か WS_DLGFRAME の片方だけ、WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE と WS_EX_CLIENTEDGE 以外の拡張の様式など) は `api` の `End`
-/// - 後: 太い枠か題名の欄なら SM_CXFRAME + SM_CXPADDEDBORDER、他は 0 の枠。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE と WS_EX_CLIENTEDGE 以外の拡張の様式など) は `api` の `End`
+/// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
     if style & !KNOWN_STYLES != 0 {
@@ -285,14 +289,17 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE) != 0 {
         return Err(unsupported(api, "測っていない拡張の様式の枠"));
     }
-    let caption = match style & WS_CAPTION {
-        0 => false,
-        WS_CAPTION => true,
-        _ => return Err(unsupported(api, "WS_BORDER か WS_DLGFRAME の片方だけの枠")),
+    let edges = style & WS_CAPTION;
+    let full = FRAME.saturating_add(PADDED_BORDER);
+    let mut border = match (edges, style & WS_THICKFRAME != 0) {
+        (0, false) => 0,
+        (0, true) => full.saturating_sub(SM_CXBORDER),
+        (WS_BORDER, false) => SM_CXBORDER,
+        (WS_DLGFRAME, false) => SM_CXFIXEDFRAME,
+        _ => full,
     };
-    let mut border = if caption || style & WS_THICKFRAME != 0 { FRAME.saturating_add(PADDED_BORDER) } else { 0 };
     let mut top = border;
-    if caption {
+    if edges == WS_CAPTION {
         top = top.saturating_add(CAPTION);
     }
     if menu {
@@ -495,7 +502,7 @@ fn get_client_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn client_to_screen(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, point]: [u32; 2]) -> Result<Reply, End> {
-    move_point(win, env, at, hwnd, point, 1)
+    move_point(win, env, at, hwnd, point, Rect::to_screen)
 }
 
 /// # 契約
@@ -505,27 +512,28 @@ fn client_to_screen(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, point]:
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn screen_to_client(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, point]: [u32; 2]) -> Result<Reply, End> {
-    move_point(win, env, at, hwnd, point, -1)
+    move_point(win, env, at, hwnd, point, Rect::to_client)
 }
 
-/// 点をクライアントの左上の画面の座標の `sign` 倍だけ動かす (ClientToScreen は 1、ScreenToClient は -1)。
+/// クライアントの左上を原点として点の座標を変換する。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 点を動かして TRUE (あふれは飽和)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
+/// - 後: 点を動かして TRUE (32 ビットで回る)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn move_point(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, point: u32, sign: i32) -> Result<Reply, End> {
-    let origin = match window_or_fail(win, env, at, hwnd, 0)? {
-        Ok(window) => (window.client.left.saturating_mul(sign), window.client.top.saturating_mul(sign)),
+fn move_point(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, point: u32, convert: fn(Rect, Point) -> Point) -> Result<Reply, End> {
+    let client = match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window.client,
         Err(reply) => return Ok(reply),
     };
     let [x, y] = match words::<2>(win, env, point)? {
         Ok(words) => words.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    write_point(win, env, at, point, [x.saturating_add(origin.0), y.saturating_add(origin.1)])
+    let moved = convert(client, Point { x, y });
+    write_point(win, env, at, point, [moved.x, moved.y])
 }
 
 /// POINT を書いて TRUE。書けなければ access violation。

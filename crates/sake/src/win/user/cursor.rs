@@ -245,6 +245,7 @@ fn pt_in_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, x, y]: [u32; 
         Ok(words) => words.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let (x, y) = (x.cast_signed(), y.cast_signed());
-    Ok(Reply::Return(u32::from(left <= x && x < right && top <= y && y < bottom)))
+    let area = super::Rect { left, top, right, bottom };
+    let point = super::Point { x: x.cast_signed(), y: y.cast_signed() };
+    Ok(Reply::Return(u32::from(area.contains(point))))
 }

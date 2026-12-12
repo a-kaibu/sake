@@ -30,3 +30,42 @@ kani = "gdi_rect_membership"
 apis = ["gdi32!RestoreDC"]
 clauses = []
 kani = "gdi_restore_index"
+
+[[check]]
+apis = ["gdi32!SaveDC", "gdi32!RestoreDC", "gdi32!SelectObject", "gdi32!DeleteDC"]
+clauses = []
+test = "sake win::gdi::state_tests::exhaustive_dc_bitmap_lifetimes"
+domain = "メモリ DC 2 個、既定と装置ビットマップ 2 個。各 DC で選択 3 通り・保存・復元 (1, -1)・破棄の計 14 操作を長さ 5 まで全列挙。戻り値・現在と保存状態・予約・破棄済みを比較。ABI と DeleteObject は除く"
+
+[[check]]
+apis = ["gdi32!GetDIBits", "gdi32!SetDIBits"]
+clauses = ["GDI.DIBITS.GET", "GDI.DIBITS.SET", "GDI.FMT.LAYOUT"]
+test = "sake win::gdi::device::dibits::tests::all_scanline_orders_and_offsets"
+domain = "高さ 1..4、全ての開始行 0..高さ と行数 0..高さ+1、両向きの走査線を 7 形式 × 7 形式で照合。色変換・ゲストメモリは除く"
+
+[[check]]
+apis = ["user32!ClientToScreen", "user32!ScreenToClient"]
+clauses = []
+kani = "user_client_coordinates"
+test = "sake win::user::geometry_tests::exhaustive_client_coordinates"
+domain = "原点と点の各軸が i32 の両端・-1・0・1 の全 625 組。画面とクライアント間の 32 ビット変換と往復"
+
+[[check]]
+apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]
+clauses = []
+kani = "user_rect_geometry"
+test = "sake win::user::geometry_tests::exhaustive_rect_geometry"
+domain = "矩形四辺と点の各軸が i32 の両端・-1・0・1 の全 15625 組。Rect::size と Rect::contains のみ。WM_NCHITTEST の振り分けは除く"
+
+[[check]]
+apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx"]
+clauses = []
+kani = "user_window_edges"
+test = "sake win::user::geometry_tests::exhaustive_adjust_window_styles"
+domain = "96 DPI の対象様式 1024 × 拡張 4 × メニュー 2 × 矩形 4 の 32768 組。実測値を使う枠幅と 32 ビット座標計算。メモリ操作と最後のエラーは除く"
+
+[[check]]
+apis = ["user32!UnionRect", "user32!IntersectRect", "user32!SubtractRect", "user32!IsRectEmpty"]
+clauses = []
+test = "sake win::user::geometry_tests::exhaustive_rect_sets"
+domain = "矩形の各辺 -1..=2 の 256 種の空判定と、全 65536 対の和・積・差の外接矩形。3×3 点集合で照合。ゲストメモリは除く"

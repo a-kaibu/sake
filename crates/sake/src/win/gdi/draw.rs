@@ -928,7 +928,8 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args:
         // メモリの行: 下向きなら走査線のまま、上向きなら裏返す。
         let memory = if top_down { i64::from(image_height).checked_sub(scanline.checked_add(1).ok_or(state("走査線"))?).ok_or(state("走査線"))? } else { scanline };
         let at = bits.checked_add(u32::try_from(memory).ok().and_then(|m| m.checked_mul(row_bytes)).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?;
-        let bytes = read_guest(win, env, at, usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?)?.ok_or(unsupported(API, "読めない画素"))?;
+        let len = usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?;
+        let bytes = read_guest(win, env, at, len)?.ok_or(unsupported(API, "読めない画素"))?;
         let mut cx: i64 = 0;
         while cx < sw {
             let col = i64::from(xs.cast_signed()).checked_add(cx).ok_or(state("画素の位置"))?;
@@ -994,7 +995,8 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, _: At,
         // バッファのメモリの行は scanline - start。
         let memory = scanline.checked_sub(start).ok_or(state("走査線"))?;
         let at = bits.checked_add(memory.checked_mul(row_bytes).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?;
-        let bytes = read_guest(win, env, at, usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?)?.ok_or(unsupported(API, "読めない画素"))?;
+        let len = usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?;
+        let bytes = read_guest(win, env, at, len)?.ok_or(unsupported(API, "読めない画素"))?;
         let xoff = i64::from(xs.cast_signed());
         let w = i64::from(width);
         let area = Area { left: dx, top: row_y, right: dx.checked_add(w).ok_or(state("矩形"))?, bottom: row_y.checked_add(1).ok_or(state("矩形"))? };

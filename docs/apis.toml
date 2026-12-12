@@ -22,15 +22,15 @@ module = "user32"
 name = "AdjustWindowRect"
 args = 3
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
-unsupported = ["測っていない様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
+unsupported = ["測っていない様式の枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
 verified = ["frame.golden: adjust.short"]
 
 [[api]]
 module = "user32"
 name = "AdjustWindowRectEx"
 args = 4
-contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。題名の欄か太い枠なら四辺に SM_CXFRAME + SM_CXPADDEDBORDER (8)、他は 0。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
-unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
+contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
+unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
 verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
 
 [[api]]
@@ -149,7 +149,7 @@ verified = ["oemchar.golden: charbuff.0, charbuff.3"]
 module = "user32"
 name = "ClientToScreen"
 args = 2
-contract = "点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
+contract = "点にクライアントの左上の画面の座標を 32 ビットで足して TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
 unsupported = []
 verified = ["frame.golden: sdl, placed, screen.gone"]
 
@@ -571,7 +571,6 @@ unsupported = [
     "wParam が 0 と 1 でない WM_NCCALCSIZE",
     "測っていない様式の枠",
     "測っていない拡張の様式の枠",
-    "WS_BORDER か WS_DLGFRAME の片方だけの枠",
     "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE",
     "幅を測っていない文字",
     "壊したメニュー",
@@ -1245,8 +1244,8 @@ verified = ["gdi.golden: dib8.table, dib8.table.3"]
 module = "gdi32"
 name = "GetDIBits"
 args = 7
-contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): DIB セクションと同じ幅で 32 ビットの BI_RGB なら行走用を写す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。戻り値は写した行の数 (高さまで)。DC かビットマップが NULL なら 0。"
-unsupported = ["DC でないハンドル", "画面と同じ形式の装置のビットマップ以外", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO", "画素を読むのは DIB セクション以外", "幅かビット数か圧縮が違う形", "高さが 0 の形", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ"]
+contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): 同じ幅の 1/4/8/16 (555, 565)/24/32 ビット間で各走査線の画素を変換する (16/24/32 から 8 への変換は除く)。16 ビットの BI_BITFIELDS は元が 565 の場合だけ 565、他は 555 でマスクも返す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。画像全体のバイト数を biSizeImage に書き、biClrUsed と biClrImportant を 0 にする。戻り値は写した行数 (0 行でも 1)。DC かビットマップが NULL なら 0。"
+unsupported = ["DC でないハンドル", "画面と同じ形式の装置のビットマップ以外", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO", "画素を読むのは DIB セクション以外", "幅かビット数か圧縮が違う形", "高さが 0 の形", "読めない画素のメモリ", "書けない画素のメモリ", "色表の外の番号の画素", "色数がビット数の色表を超える", "真の色から 8 ビット色表への変換"]
 verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get"]
 
 [[api]]
@@ -4968,7 +4967,7 @@ verified = ["gditext.golden: sv.first, sv.second, sv.again, sv.null"]
 module = "user32"
 name = "ScreenToClient"
 args = 2
-contract = "点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
+contract = "点からクライアントの左上の画面の座標を 32 ビットで引いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
 unsupported = []
 verified = ["frame.golden: sdl, placed, screen.gone"]
 
@@ -5150,8 +5149,8 @@ verified = ["devbitmap.golden: bb.set8, bb.px0, bb.px1, bb.px8, bb.px15, bb.px16
 module = "gdi32"
 name = "SetDIBits"
 args = 7
-contract = "バッファの画素を DIB セクションに写す。走査線は画像の下から数え、写す行は詰めて並ぶ (GetDIBits と同じ規則)。32 ビット同士なら DC は色表の翻訳に要らず NULL でも写せる。戻り値は写した行の数 (高さまで)。ビットマップが NULL なら 0。"
-unsupported = ["DC でないハンドル", "DIB セクション以外", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "幅かビット数か圧縮が違う形", "高さが 0 の形", "読めない画素のメモリ", "書けない画素のメモリ"]
+contract = "バッファの画素を DIB セクションに写す。同じ幅の 1/4/8/16 (555, 565)/24/32 ビット間で各走査線の画素を変換する (16/24/32 から 8 への変換は除く)。走査線は画像の下から数え、写す行は詰めて並ぶ (GetDIBits と同じ規則)。32 ビット同士なら DC は色表の翻訳に要らず NULL でも写せる。高さが負のバッファでは要求行数を返し、超過分を先頭から飛ばす。正なら高さまでの転送行数を返す。ビットマップが NULL なら 0。"
+unsupported = ["DC でないハンドル", "DIB セクション以外", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "幅かビット数か圧縮が違う形", "高さが 0 の形", "読めない画素のメモリ", "書けない画素のメモリ", "色表の外の番号の画素", "色数がビット数の色表を超える", "真の色から 8 ビット色表への変換", "5-5-5 でも 5-6-5 でもないマスク"]
 verified = ["gdibits.golden: set.all, set.part, nulldc.set"]
 
 [[api]]
@@ -5491,7 +5490,7 @@ verified = ["gdistretch.golden: copy, expand, shrink, part, topdown, hshrink, he
 module = "user32"
 name = "SubtractRect"
 args = 3
-contract = "a から b を引く。残りが 2 つに分かれるときは a のまま。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。"
+contract = "a から b を引く。a が空なら a のまま FALSE。残りが 2 つに分かれるときは a のまま。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。"
 unsupported = ["読めない RECT", "書けない RECT"]
 verified = ["gdirect.golden: subtract.mid, subtract.edge, subtract.inside, subtract.apart, subtract.same, sbm, sbe, sbi, sba, sbs"]
 
@@ -5587,7 +5586,7 @@ verified = ["critsec.golden: try.own, try.own.fields.recursion_count, worker.tri
 module = "user32"
 name = "UnionRect"
 args = 3
-contract = "2 つを囲む矩形を書く (重ならなくても囲む)。NULL なら FALSE。"
+contract = "2 つを囲む矩形を書く。片方が空なら他方、両方空なら 0 矩形を書き FALSE。NULL なら FALSE。"
 unsupported = ["読めない RECT", "書けない RECT"]
 verified = ["gdirect.golden: union, union.apart, ur, ura"]
 

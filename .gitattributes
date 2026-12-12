@@ -1,2 +1,2 @@
-*.golden -text
+*.golden -text whitespace=cr-at-eol
 guest/data.txt -text

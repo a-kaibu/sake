@@ -14,7 +14,8 @@ OUT = ROOT / "target/kikizake"
 REV = (ROOT / "docs/kikizake.rev").read_text().strip()
 # スイート、gdi.c 以外のモジュール、採用するケース名の正規表現、固定件数
 SUITES = {
-    "pixel": ("", r"pixel-\d+", 7),
+    # 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
+    "pixel": ("", r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
     "lines": ("gdiline", r".+", 673),
     "region": ("gdirgn", r"combine-\d+", 200),
 }
@@ -63,6 +64,10 @@ def compare(repo, suite, module, pattern, count):
     )
     # CRT の初期化を経由せず、引数なしで本物の runner の main に入る。
     (work / "start.c").write_text(
+        # Ubuntu の MinGW は stdlib.h で strtod を __strtod へ振り替える。
+        # CRT 起動をリンクしないので、Windows の strtod を明示的に呼ぶ。
+        "__declspec(dllimport) double strtod(const char *, char **);\n"
+        "double __strtod(const char *s, char **end) { return strtod(s, end); }\n"
         "extern int kz_main(int, char **);\n"
         "__declspec(dllimport) void __stdcall ExitProcess(unsigned);\n"
         "void start(void) { ExitProcess(kz_main(0, 0)); }\n"

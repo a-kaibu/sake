@@ -57,7 +57,10 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
         let inner = line.trim().trim_end_matches(',').trim_end_matches(')');
         let args = inner.rsplit(',').next().unwrap_or("").trim().to_owned();
         if let [module, name, ..] = quoted.as_slice() {
-            table.insert(((*module).to_owned(), (*name).to_owned(), args));
+            // 継承した COM のメソッドは複数の仮想関数表に載る。通常の import は一意。
+            if !table.insert(((*module).to_owned(), (*name).to_owned(), args)) && !line.trim_start().starts_with("Slot::Api(") {
+                report.add(API_RS, 1, format!("{module}!{name} が実装の表に重複している"));
+            }
         }
     }
     if table.is_empty() {
@@ -109,6 +112,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "実装している関数の表と docs/apis.toml が一致し、扱わない使い方は全て台帳にある",
     check: api_ledger,
     breaks: &[
+        |repo| repo.append(API_RS, "\napi!(\"user32\", \"PtInRect\", pt_in_rect, 3),\n"),
         |repo| repo.edit(APIS_TOML, |text| {
             let last = text.rsplit_once("[[api]]").map_or("", |(_, entry)| entry);
             format!("{text}\n[[api]]{last}")

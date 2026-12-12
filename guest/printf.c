@@ -110,7 +110,7 @@ void entry(void) {
     fprintf(stdout, "i32=[%I32d][%Id][%Ix]\n", -3, 4, 0xffu);
     fprintf(stdout, "L=[%Ld]\n", 9);
     fprintf(stdout, "p=[%p][%#p][%12p]\n", (void *)0x1234u, (void *)0xabcu, (void *)0x1u);
-    fprintf(stdout, "c=[%c][%3c][%-3c]\n", 'a', 'b', 'c');
+    printf("c=[%c][%3c][%-3c]\n", 'a', 'b', 'c');
     fprintf(stdout, "s=[%s][%.2s][%5s][%-5s][%5.1s][%s]\n", "sake", "sake", "ab", "ab", "xyz", "");
     fprintf(stdout, "s.null=[%s][%.3s]\n", (char *)NULL, (char *)NULL);
     fprintf(stdout, "percent=[%%][%5%][%-5%]\n");
@@ -120,7 +120,7 @@ void entry(void) {
     fprintf(stdout, "=%d|%d|%d\n", count, n, *_errno());
     fprintf(stdout, "hn=[abc%hn]", &small);
     fprintf(stdout, "=%d\n", (int)small);
-    n = fprintf(stdout, "count=[%s%d]", "abc", 12345);
+    n = printf("count=[%s%d]", "abc", 12345);
     fprintf(stdout, "=%d\n", n);
     n = forward("vfprintf=[%d|%s|%x]", 1, "two", 3u);
     fprintf(stdout, "=%d\n", n);

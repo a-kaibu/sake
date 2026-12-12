@@ -42,6 +42,10 @@ pub(crate) mod wintext;
 pub(crate) mod syscolor;
 pub mod retrieve;
 pub mod seq;
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod geometry_tests;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU64;
@@ -242,6 +246,27 @@ pub struct Rect {
 }
 
 impl Rect {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 点が長方形の中か。左と上の辺を含み、右と下は含まない @test(exhaustive_rect_geometry)
+    const fn contains(self, pt: Point) -> bool {
+        self.left <= pt.x && pt.x < self.right && self.top <= pt.y && pt.y < self.bottom
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: クライアントの左上を足して画面の座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
+    const fn to_screen(self, pt: Point) -> Point {
+        Point { x: pt.x.wrapping_add(self.left), y: pt.y.wrapping_add(self.top) }
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: クライアントの左上を引いてクライアントの座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
+    const fn to_client(self, pt: Point) -> Point {
+        Point { x: pt.x.wrapping_sub(self.left), y: pt.y.wrapping_sub(self.top) }
+    }
+
     /// RECT の 16 バイト。
     ///
     /// # 契約

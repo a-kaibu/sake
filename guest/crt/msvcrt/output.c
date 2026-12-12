@@ -64,6 +64,11 @@ static unsigned int divide(unsigned long long *value, unsigned int radix) {
     unsigned int parts[4];
     unsigned int rest = 0;
     int i;
+    /* 上位が空なら i686 の除算一回で商と余りを得る。 */
+    if (high == 0) {
+        *value = low / radix;
+        return low % radix;
+    }
     parts[0] = high >> 16;
     parts[1] = high & 0xFFFFu;
     parts[2] = low >> 16;
@@ -108,6 +113,12 @@ static int output(FILE *stream, char *memory, const char *format, va_list args, 
         int hex_add = 0;
         if (c != '%') {
             put_one(&sink, c);
+            continue;
+        }
+        /* 単独の文字には幅も精度もない。通常の出力先・エラー処理を通す。 */
+        if (*format == 'c') {
+            format++;
+            put_one(&sink, (char)va_arg(args, int));
             continue;
         }
         for (;;) {
@@ -362,6 +373,15 @@ int vfprintf(FILE *stream, const char *format, va_list args) {
     } else if (stop == OUTPUT_WIDE) {
         CrtUnsupported("vfprintf", "広い文字の変換 (C・S・lc・ls・w)");
     }
+    return result;
+}
+
+int printf(const char *format, ...) {
+    va_list args;
+    int result;
+    va_start(args, format);
+    result = vfprintf(&_iob[1], format, args);
+    va_end(args);
     return result;
 }
 

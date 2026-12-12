@@ -160,6 +160,10 @@ int fgetc(FILE *stream) {
     return c;
 }
 
+int getchar(void) {
+    return fgetc(&_iob[0]);
+}
+
 int getc(FILE *stream) {
     return fgetc(stream);
 }

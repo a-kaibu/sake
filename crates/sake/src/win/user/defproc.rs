@@ -195,11 +195,10 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         }
         WM_NCHITTEST => {
             let pt = point(lparam);
-            let inside = |rect: super::Rect| rect.left <= pt.x && pt.x < rect.right && rect.top <= pt.y && pt.y < rect.bottom;
-            if inside(client_rect) {
+            if client_rect.contains(pt) {
                 return Ok(Reply::Return(HTCLIENT));
             }
-            if inside(frame) {
+            if frame.contains(pt) {
                 return Err(unsupported(API, "枠の上の WM_NCHITTEST"));
             }
             Ok(Reply::Return(HTNOWHERE))

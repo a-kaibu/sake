@@ -308,7 +308,11 @@ pub struct Gdi {
 
 impl Default for Gdi {
     fn default() -> Gdi {
-        let objects = stock_objects().into_iter().map(|(index, object)| (stock(index), object)).collect();
+        // 大きな Object を並べ直すための中間配列を作らず、順に登録する。
+        let mut objects = BTreeMap::new();
+        for (index, object) in stock_objects() {
+            objects.insert(stock(index), object);
+        }
         Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), memfonts: Vec::new(), next_memfont: 1 }
     }
 }

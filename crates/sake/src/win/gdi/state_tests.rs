@@ -1,6 +1,6 @@
 //! DC の状態の所有権の試験。
 
-use super::{Bitmap, Device, Format, Gdi, Object, Surface};
+use super::{Bitmap, Device, Format, Gdi, Hgdi, Object, Surface};
 use crate::win::gdi::surface::Rgb;
 
 /// SaveDC の積み場は DC のオブジェクトの中にあり、RestoreDC は深さの規則と
@@ -64,6 +64,113 @@ fn restore_checks_references_before_consuming_the_stack() {
     gdi.objects.insert(brush, removed);
     assert_eq!(gdi.restore_dc(dc, 1), Some(true));
     assert_eq!(gdi.dc_ref(dc).expect("DC").brush, brush);
+}
+
+/// 参照側は各 DC をビットマップの列だけで表す。末尾は現在、それ以前は保存した順、
+/// 空列は破棄済み。持ち主の表を置かず、予約の有無は毎回この列から求める。
+#[test]
+fn exhaustive_dc_bitmap_lifetimes() {
+    #[derive(Clone, Copy, Debug)]
+    enum Op {
+        Select(usize),
+        Save,
+        Restore(i32),
+        Delete,
+    }
+
+    const OPS: [Op; 7] = [Op::Select(0), Op::Select(1), Op::Select(2), Op::Save, Op::Restore(1), Op::Restore(-1), Op::Delete];
+    // 2 DC × 7 操作の長さ 5 の全列。共通の先頭部分は一度だけ実行し、
+    // 枝を戻るときは操作した DC とビットマップの予約だけを元に戻す。
+    fn visit(
+        gdi: &mut Gdi,
+        dcs: [Hgdi; 2],
+        bitmaps: [Hgdi; 3],
+        histories: &mut [Vec<Hgdi>; 2],
+        trace: &mut Vec<(usize, Op)>,
+    ) {
+        let [stock, a, b] = bitmaps;
+        let owners = [gdi.owner(a), gdi.owner(b)];
+        for (i, dc) in dcs.into_iter().enumerate() {
+            let before = gdi.get(dc).cloned();
+            let saved = histories[i].clone();
+            for op in OPS {
+                trace.push((i, op));
+                match op {
+                    Op::Select(slot) => {
+                        let bitmap = bitmaps[slot];
+                        let conflict = bitmap != stock && histories[i ^ 1].contains(&bitmap);
+                        let expected = if conflict { None } else {
+                            histories[i].last_mut().map(|old| std::mem::replace(old, bitmap))
+                        };
+                        assert_eq!(gdi.select_bitmap(dc, bitmap), expected, "{trace:?}");
+                    }
+                    Op::Save => {
+                        let history = &mut histories[i];
+                        let expected = history.last().copied().map(|current| {
+                            let depth = u32::try_from(history.len()).expect("長さは 5 以下");
+                            history.push(current);
+                            depth
+                        });
+                        assert_eq!(gdi.save_dc(dc), expected, "{trace:?}");
+                    }
+                    Op::Restore(level) => {
+                        let history = &mut histories[i];
+                        let expected = match history.len() {
+                            0 => None,
+                            1 => Some(false),
+                            _ => {
+                                if level == 1 { history.truncate(1); } else { history.pop(); }
+                                Some(true)
+                            }
+                        };
+                        assert_eq!(gdi.restore_dc(dc, level), expected, "{trace:?}");
+                    }
+                    Op::Delete => {
+                        histories[i].clear();
+                        gdi.retire_dc(dc);
+                    }
+                }
+                for (handle, history) in dcs.into_iter().zip(histories.iter()) {
+                    assert_eq!(gdi.is_dead_dc(handle), history.is_empty(), "{trace:?}");
+                    if history.is_empty() {
+                        assert!(gdi.get(handle).is_none(), "{trace:?}");
+                    } else {
+                        let Some(Object::Dc(obj)) = gdi.get(handle) else { panic!("{trace:?}") };
+                        let actual = obj.saved.iter().chain([&obj.state]).map(|s| s.surface);
+                        assert!(actual.eq(history.iter().copied().map(Surface::Bitmap)), "{trace:?}");
+                    }
+                }
+                assert_eq!(gdi.owner(stock), None, "{trace:?}");
+                for bitmap in [a, b] {
+                    assert!(gdi.bitmap(bitmap).is_some(), "{trace:?}");
+                    let owner = histories.iter().position(|h| h.contains(&bitmap)).map(|n| dcs[n]);
+                    assert_eq!(gdi.owner(bitmap), owner, "{trace:?}");
+                }
+                if trace.len() < 5 {
+                    visit(gdi, dcs, bitmaps, histories, trace);
+                }
+                trace.pop();
+                histories[i].clone_from(&saved);
+                if let Some(obj) = &before {
+                    gdi.objects.insert(dc, obj.clone());
+                    gdi.dead_dcs.remove(&dc);
+                }
+                for (bitmap, owner) in [a, b].into_iter().zip(owners) {
+                    gdi.set_owner(bitmap, owner);
+                }
+            }
+        }
+    }
+
+    let mut gdi = Gdi::default();
+    let stock = gdi.default_bitmap();
+    let dcs = [(); 2].map(|_| gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(stock), None))).expect("DC"));
+    let [a, b] = [(); 2].map(|_| {
+        let device = Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }] };
+        gdi.insert(Object::Bitmap(Bitmap::Device(device), None)).expect("ビットマップ")
+    });
+    let mut histories = [vec![stock], vec![stock]];
+    visit(&mut gdi, dcs, [stock, a, b], &mut histories, &mut Vec::with_capacity(5));
 }
 
 /// kikizake GDI.ROP2.TRUTH と 0 の特例。下位 4 ビットに P,D の全組を並べる。

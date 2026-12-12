@@ -12,9 +12,11 @@ sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_document
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
 sake win::dostime::tests::the_round_trip_lands_on_the_next_even_second
 sake win::fileversion::tests::the_measured_tree_answers_the_measured_queries
+sake win::gdi::device::dibits::tests::all_scanline_orders_and_offsets
 sake win::gdi::regions::scanline::tests::exhaustive_region_boolean_algebra
 sake win::gdi::regions::scanline::tests::polygon_rows_match_scanline_crossings
 sake win::gdi::regions::scanline::tests::scanline_combination_matches_point_sets
+sake win::gdi::state_tests::exhaustive_dc_bitmap_lifetimes
 sake win::gdi::state_tests::exhaustive_rop2_truth_table
 sake win::gdi::state_tests::restore_checks_references_before_consuming_the_stack
 sake win::gdi::state_tests::saved_states_restore_bitmap_owner
@@ -31,6 +33,10 @@ sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::seh::tests::a_context_round_trips_the_thread_state
 sake win::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::seh::tests::each_disposition_leads_where_windows_goes
+sake win::user::geometry_tests::exhaustive_adjust_window_styles
+sake win::user::geometry_tests::exhaustive_client_coordinates
+sake win::user::geometry_tests::exhaustive_rect_geometry
+sake win::user::geometry_tests::exhaustive_rect_sets
 sake win::vm::tests::alloc_kinds_accept_only_reserve_and_commit
 sake win::vm::tests::every_protect_value_has_one_meaning
 sake win::vm::tests::pages_cover_partial_pages_on_both_ends

@@ -13,6 +13,9 @@ mkdir -p "$cache" "$work"
 cargo build --release --locked -p sake-prof
 prof="$(pwd)/target/release/sake-prof"
 
+# 全面クリアと終了が必須の試験。終了方法を問わない下記の差分試験とは分ける。
+python3 -B scripts/ci/sokoban.py
+
 fail=0
 while IFS=$'\t' read -r sha codepage steps about; do
   case "$sha" in '#'* | '') continue ;; esac

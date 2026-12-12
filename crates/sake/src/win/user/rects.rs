@@ -7,13 +7,12 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, read_rect_16, unsupported, writ
 use crate::win::{Env, Reply, Windows};
 
 /// RECT の関数。
-pub static APIS: [Api; 11] = [
+pub static APIS: [Api; 10] = [
     api!("user32", "SetRect", set_rect, 5),
     api!("user32", "SetRectEmpty", set_rect_empty, 1),
     api!("user32", "CopyRect", copy_rect, 2),
     api!("user32", "InflateRect", inflate_rect, 3),
     api!("user32", "OffsetRect", offset_rect, 3),
-    api!("user32", "PtInRect", pt_in_rect, 3),
     api!("user32", "IsRectEmpty", is_rect_empty, 1),
     api!("user32", "UnionRect", union_rect, 3),
     api!("user32", "IntersectRect", intersect_rect, 3),
@@ -60,7 +59,7 @@ fn write_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, ad
 /// - 後: 空なら true
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn empty([l, t, r, b]: [i32; 4]) -> bool {
+pub(super) fn empty([l, t, r, b]: [i32; 4]) -> bool {
     r <= l || b <= t
 }
 
@@ -146,22 +145,6 @@ fn offset_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, dx, dy]: [u3
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない RECT なら `End`
-/// - 後: 点が入るか (左と上は含み右と下は含まない)。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn pt_in_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, x, y]: [u32; 3]) -> Result<Reply, End> {
-    if rect == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let [l, t, r, b] = read_rect_at(win, env, at, "PtInRect", rect)?;
-    let (x, y) = (x.cast_signed(), y.cast_signed());
-    let inside = x >= l && x < r && y >= t && y < b;
-    Ok(Reply::Return(if inside { TRUE } else { FALSE }))
-}
-
-/// # 契約
-/// - 前: なし
-/// - 拒む: 読めない RECT なら `End`
 /// - 後: 幅か高さが 0 か負なら TRUE。NULL なら TRUE (実機で測った)
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読み書きするために借りる
@@ -172,21 +155,88 @@ fn is_rect_empty(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]: [u32; 1])
     Ok(Reply::Return(if empty(read_rect_at(win, env, at, "IsRectEmpty", rect)?) { TRUE } else { FALSE }))
 }
 
+/// 二つの矩形を両方とも読み終えてから結果を書き戻す。出力先と入力の番地が同じでもよい。
+///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: 2 つを囲む矩形を書いて TRUE (重ならなくても囲む — 実機で測った)。NULL なら FALSE
+/// - 後: 結果を書き、空なら FALSE。NULL があれば書かずに FALSE
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn union_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dst, a, b]: [u32; 3]) -> Result<Reply, End> {
-    const API: &str = "UnionRect";
+fn combine(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, [dst, a, b]: [u32; 3], op: fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End> {
     if dst == 0 || a == 0 || b == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let [al, at_, ar, ab] = read_rect_at(win, env, at, API, a)?;
-    let [bl, bt, br, bb] = read_rect_at(win, env, at, API, b)?;
-    write_rect_at(win, env, at, API, dst, [al.min(bl), at_.min(bt), ar.max(br), ab.max(bb)])?;
-    Ok(Reply::Return(TRUE))
+    let first = read_rect_at(win, env, at, api, a)?;
+    let second = read_rect_at(win, env, at, api, b)?;
+    let out = op(first, second);
+    write_rect_at(win, env, at, api, dst, out)?;
+    Ok(Reply::Return(u32::from(!empty(out))))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 空でない入力を囲む最小の矩形。両方空なら 0 の矩形 @test(exhaustive_rect_sets)
+pub(super) fn union(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
+    let [al, at, ar, ab] = a;
+    let [bl, bt, br, bb] = b;
+    match (empty(a), empty(b)) {
+        (true, true) => [0; 4],
+        (true, false) => b,
+        (false, true) => a,
+        (false, false) => [al.min(bl), at.min(bt), ar.max(br), ab.max(bb)],
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 重なりの矩形。接するだけなら空で、空なら 0 の矩形 @test(exhaustive_rect_sets)
+pub(super) fn intersection([al, at, ar, ab]: [i32; 4], [bl, bt, br, bb]: [i32; 4]) -> [i32; 4] {
+    let overlap = [al.max(bl), at.max(bt), ar.min(br), ab.min(bb)];
+    if empty(overlap) { [0; 4] } else { overlap }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: a から b を引いた点を囲む最小の矩形。a が初めから空ならそのまま、全部引かれたら 0 @test(exhaustive_rect_sets)
+pub(super) fn difference(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
+    let overlap = intersection(a, b);
+    if empty(overlap) {
+        return a;
+    }
+    if overlap == a {
+        return [0; 4];
+    }
+    // 端の帯が一辺を覆うときだけ、残る部分を囲む矩形が小さくなる。
+    let [l, t, r, bottom] = a;
+    let [ol, ot, right, ob] = overlap;
+    if ot == t && ob == bottom {
+        if ol == l {
+            return [right, t, r, bottom];
+        }
+        if right == r {
+            return [l, t, ol, bottom];
+        }
+    }
+    if ol == l && right == r {
+        if ot == t {
+            return [l, ob, r, bottom];
+        }
+        if ob == bottom {
+            return [l, t, r, ot];
+        }
+    }
+    a
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めないか書けない RECT なら `End`
+/// - 後: 空でない入力を囲む矩形を書いて TRUE。両方空なら 0 を書いて FALSE。NULL なら FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — メモリを読み書きするために借りる
+fn union_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
+    combine(win, env, at, "UnionRect", args, union)
 }
 
 /// # 契約
@@ -195,80 +245,18 @@ fn union_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dst, a, b]: [u32; 3
 /// - 後: 重なりを書く。重なりが空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn intersect_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dst, a, b]: [u32; 3]) -> Result<Reply, End> {
-    const API: &str = "IntersectRect";
-    if dst == 0 || a == 0 || b == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let [al, at_, ar, ab] = read_rect_at(win, env, at, API, a)?;
-    let [bl, bt, br, bb] = read_rect_at(win, env, at, API, b)?;
-    let rect = [al.max(bl), at_.max(bt), ar.min(br), ab.min(bb)];
-    if empty(rect) {
-        write_rect_at(win, env, at, API, dst, [0, 0, 0, 0])?;
-        return Ok(Reply::Return(FALSE));
-    }
-    write_rect_at(win, env, at, API, dst, rect)?;
-    Ok(Reply::Return(TRUE))
+fn intersect_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
+    combine(win, env, at, "IntersectRect", args, intersection)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: a から b を引いた残りを書く。残りが 2 つに分かれるときは a のまま (実機で測った)。
-///   全部引かれるなら 0 を書いて FALSE。NULL なら FALSE
+/// - 後: a から b を引いた残りを囲む矩形を書く。初めから a が空ならそのまま FALSE。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn subtract_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dst, a, b]: [u32; 3]) -> Result<Reply, End> {
-    const API: &str = "SubtractRect";
-    if dst == 0 || a == 0 || b == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let ra = read_rect_at(win, env, at, API, a)?;
-    let rb = read_rect_at(win, env, at, API, b)?;
-    let [al, at_, ar, ab] = ra;
-    let [bl, bt, br, bb] = rb;
-    // 重なり。無ければ a のまま。
-    let overlap = [al.max(bl), at_.max(bt), ar.min(br), ab.min(bb)];
-    if empty(overlap) || empty(ra) {
-        write_rect_at(win, env, at, API, dst, ra)?;
-        return Ok(Reply::Return(if empty(ra) { FALSE } else { TRUE }));
-    }
-    let [ol, ot, or_, ob] = overlap;
-    // 重なりが a の一方の辺から反対の辺まで届くときだけ残りは 1 つの矩形。
-    let full_height = ot == at_ && ob == ab;
-    let full_width = ol == al && or_ == ar;
-    let remaining = if full_height && full_width {
-        None
-    } else if full_height {
-        // 左右のどちらかの帯が残る (両方残るときは a のまま — 実機の規則)。
-        if ol == al {
-            Some([or_, at_, ar, ab])
-        } else if or_ == ar {
-            Some([al, at_, ol, ab])
-        } else {
-            Some(ra)
-        }
-    } else if full_width {
-        if ot == at_ {
-            Some([al, ob, ar, ab])
-        } else if ob == ab {
-            Some([al, at_, ar, ot])
-        } else {
-            Some(ra)
-        }
-    } else {
-        Some(ra)
-    };
-    match remaining {
-        None => {
-            write_rect_at(win, env, at, API, dst, [0, 0, 0, 0])?;
-            Ok(Reply::Return(FALSE))
-        }
-        Some(rect) => {
-            write_rect_at(win, env, at, API, dst, rect)?;
-            Ok(Reply::Return(TRUE))
-        }
-    }
+fn subtract_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
+    combine(win, env, at, "SubtractRect", args, difference)
 }
 
 /// # 契約

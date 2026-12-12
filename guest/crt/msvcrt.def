@@ -65,6 +65,7 @@ fclose
 ferror
 fflush
 fgetc
+getchar
 getc
 fgets
 fputc
@@ -78,6 +79,7 @@ setbuf
 setvbuf
 _fileno
 _setmode
+printf
 fprintf
 vfprintf
 _beginthreadex

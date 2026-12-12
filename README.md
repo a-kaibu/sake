@@ -6,6 +6,7 @@
 - 実装している API と契約: [docs/apis.toml](docs/apis.toml)
 - masu の既存コードの扱い: [docs/masu-inventory.md](docs/masu-inventory.md)
 - [拡張前レビューと kikizake の実行方法](docs/review-2026-12-12.md)
+- [倉庫番の全 3 面を Windows の結果と比較する](docs/sokoban.md)
 - プロファイラー: [docs/profiler.md](docs/profiler.md)
 
 ```sh

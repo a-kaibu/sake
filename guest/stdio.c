@@ -229,6 +229,14 @@ void entry(void) {
     seeking();
     failures();
     buffers();
+    if (freopen("stdio2.txt", "rb", stdin) == NULL) {
+        ExitProcess(1);
+    }
+    signed_line("stdin.getchar", getchar());
+    signed_line("stdin.second", getchar());
+    signed_line("stdin.cr", getchar());
+    signed_line("stdin.lf", getchar());
+    signed_line("stdin.eof", getchar());
     signed_line("stdout.fputs", fputs("stdout=via stdio\n", stdout));
     signed_line("stdout.fflush", fflush(stdout));
     put("stdio: done\r\n");

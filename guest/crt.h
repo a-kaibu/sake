@@ -108,6 +108,7 @@ IMPORT int fclose(FILE *stream);
 IMPORT int ferror(FILE *stream);
 IMPORT int fflush(FILE *stream);
 IMPORT int fgetc(FILE *stream);
+IMPORT int getchar(void);
 IMPORT int getc(FILE *stream);
 IMPORT char *fgets(char *text, int count, FILE *stream);
 IMPORT int fputc(int c, FILE *stream);
@@ -124,6 +125,7 @@ IMPORT int _setmode(int fd, int mode);
 typedef __builtin_va_list va_list;
 #define va_start(list, last) __builtin_va_start(list, last)
 #define va_end(list) __builtin_va_end(list)
+IMPORT int printf(const char *format, ...);
 IMPORT int fprintf(FILE *stream, const char *format, ...);
 IMPORT int vfprintf(FILE *stream, const char *format, va_list args);
 
