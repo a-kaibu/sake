@@ -234,7 +234,9 @@ fn arc_beziers_sweep(cx: f64, cy: f64, rx: f64, ry: f64, start_deg: f64, end_deg
     while if forward { a0 < end_deg - 1e-9 } else { a0 > end_deg + 1e-9 } {
         let boundary = if forward { (a0 / 90.0).floor() * 90.0 + 90.0 } else { (a0 / 90.0).ceil() * 90.0 - 90.0 };
         let a1 = if forward { end_deg.min(boundary) } else { end_deg.max(boundary) };
-        if (a1 - a0).abs() > 1e-9 {
+        // 角度の小さい区画は出ない (実験 — kikizake path anglearc-11/12/14: 0.75 度以下は無く
+        // 1.0 度はある)。0.9 は仮の閾値 — 真の規則は量子化の格子と絡むかもしれない
+        if (a1 - a0).abs() >= 0.9 {
             arc_segment(cx, cy, rx, ry, a0, a1, &mut out);
         }
         a0 = a1;

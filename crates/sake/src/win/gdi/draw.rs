@@ -2655,10 +2655,12 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     let r = f64::from(radius);
     let start = f64::from(f32::from_bits(start_bits));
     let sweep = f64::from(f32::from_bits(sweep_bits));
-    // 位置は終点の正確な値の床 (kikizake path anglearc-1-1: -2.899 → -3、写像つきは未測定)
+    // 位置は終点を 1/16 の格子に量子化してから床 (kikizake path anglearc-11-1:
+    // 終点 39.998 は量子化で 40.0 になり床で 40 — 素の床は 39。anglearc-1-1: -2.899 → -3)
     let (es, ec) = super::pathrec::qtrig(start + sweep);
-    let end_x = cx + r * ec;
-    let end_y = cy - r * es;
+    let q16 = |v: f64| super::xform::round_half_up(v * 16.0) as f64 / 16.0;
+    let end_x = q16(cx + r * ec);
+    let end_y = q16(cy - r * es);
     // 床は round_half_up(v - 0.5) = floor(v - 0.5 + 0.5) = floor(v)
     let floor_i32 = |v: f64| -> i32 { i32::try_from(super::xform::round_half_up(v - 0.5)).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX }) };
     let logical_end = [floor_i32(end_x), floor_i32(end_y)];
