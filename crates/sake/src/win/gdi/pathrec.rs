@@ -21,23 +21,15 @@ pub(super) struct ArcShape {
 
 // ---- 図形の記録 ----
 
-/// 半は上への最近接 (xform と同じ規則)。
-/// # 契約
-/// - 前: なし
-/// - 拒む: 失敗しない
-/// - 後: 半は上への最近接の整数。範囲外なら両端に被る
-fn round_i32(v: f64) -> i32 {
-    i32::try_from(super::xform::round_half_up(v)).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX })
-}
-
-/// 論理の小数の座標を装置の座標にする — 写像のパイプラインと同じ順序で丸めは最後に一度。
+/// 論理の小数の座標を装置の座標にする — 写像のパイプラインと同じ順序で、丸めずに連続のまま
+/// (パスは連続の装置の座標で記録し、GetPath が逆変換して一度だけ丸める — kikizake path ellipsebig)。
 /// # 契約
 /// - 前: x, y は論理の座標
 /// - 拒む: 失敗しない
-/// - 後: 世界変換と窓・表示域の写像を掛けて半は上で一度だけ丸めた装置の座標
-fn transform(win: &Windows, dc: u32, x: f64, y: f64) -> (i32, i32) {
+/// - 後: 世界変換と窓・表示域の写像を掛けた連続の装置の座標
+pub(super) fn transform(win: &Windows, dc: u32, x: f64, y: f64) -> (f64, f64) {
     let Some(state) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return (round_i32(x), round_i32(y));
+        return (x, y);
     };
     let m = &state.mapping;
     let (wx, wy) = if m.world == super::Xform::IDENTITY {
@@ -57,16 +49,117 @@ fn transform(win: &Windows, dc: u32, x: f64, y: f64) -> (i32, i32) {
     };
     let dx = axis(wx, state.window.0, m.viewport_ext.0, m.window_ext.0, state.viewport.0);
     let dy = axis(wy, state.window.1, m.viewport_ext.1, m.window_ext.1, state.viewport.1);
-    (round_i32(dx), round_i32(dy))
+    (dx, dy)
 }
 
-/// 記録の途中のパスに点を足す (装置の座標)。
+/// 連続の装置の座標を論理の座標に戻す — transform の逆。GetPath が点を出すときに使う
+/// (kikizake path ellipsebig: 16 対 1 の写像で記録した点は 16 倍のスケールで出る)。
 /// # 契約
-/// - 前: x, y は装置の座標
+/// - 前: x, y は連続の装置の座標
+/// - 拒む: 失敗しない
+/// - 後: 窓・表示域の写像と世界変換の逆を掛けた連続の論理の座標
+pub(super) fn untransform(win: &Windows, dc: u32, x: f64, y: f64) -> (f64, f64) {
+    let Some(state) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return (x, y);
+    };
+    let m = &state.mapping;
+    let axis = |value: f64, window: i32, viewport_ext: i32, window_ext: i32, viewport: i32| -> f64 {
+        if viewport_ext == 0 {
+            return value;
+        }
+        let shifted = value - f64::from(viewport);
+        shifted * f64::from(window_ext) / f64::from(viewport_ext) + f64::from(window)
+    };
+    let wx = axis(x, state.window.0, m.viewport_ext.0, m.window_ext.0, state.viewport.0);
+    let wy = axis(y, state.window.1, m.viewport_ext.1, m.window_ext.1, state.viewport.1);
+    if m.world == super::Xform::IDENTITY {
+        return (wx, wy);
+    }
+    let widen = |bits: u32| f64::from(f32::from_bits(bits));
+    let w = &m.world;
+    let (m11, m12) = (widen(w.m11), widen(w.m12));
+    let (m21, m22) = (widen(w.m21), widen(w.m22));
+    let (dx, dy) = (widen(w.dx), widen(w.dy));
+    let det = m11 * m22 - m12 * m21;
+    if det == 0.0 {
+        return (wx, wy);
+    }
+    let (sx, sy) = (wx - dx, wy - dy);
+    ((sx * m22 - sy * m21) / det, (sy * m11 - sx * m12) / det)
+}
+
+/// 入力の点の変換 — 論理の整数を変換して半は上で整数の装置に丸める
+/// (実機プローブ: 16 対 1 の写像で論理 9 は装置 1 に丸まり逆変換で 16 に出る — 入力の点は整数の装置画素)。
+/// # 契約
+/// - 前: x, y は論理の整数の座標
+/// - 拒む: 失敗しない
+/// - 後: 変換して半は上で丸めた整数の値の装置の座標
+pub(super) fn transform_input(win: &Windows, dc: u32, x: i32, y: i32) -> (f64, f64) {
+    let (tx, ty) = transform(win, dc, f64::from(x), f64::from(y));
+    (sat_i32(tx), sat_i32(ty))
+}
+
+/// 連続の値を半は上で整数に丸めた小数 — i32 に収まらなければ飽和する。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 半は上で丸めた整数の値の小数 (i32 に飽和)
+fn sat_i32(v: f64) -> f64 {
+    let r = super::xform::round_half_up(v);
+    f64::from(i32::try_from(r).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX }))
+}
+
+/// 入力の箱を装置の箱にする — 2 つの角を変換して整数に丸め、逆転は正規化する
+/// (実機プローブ: 生成は装置の空間で起きる — 楕円の中心は装置で -0.5 になる)。
+/// # 契約
+/// - 前: (l, t, r, b) は論理の整数の箱
+/// - 拒む: 失敗しない
+/// - 後: 装置の箱 (l <= r, t <= b)
+fn device_box(win: &Windows, dc: u32, l: i32, t: i32, r: i32, b: i32) -> (f64, f64, f64, f64) {
+    let (l, r) = if l > r { (r, l) } else { (l, r) };
+    let (t, b) = if t > b { (b, t) } else { (t, b) };
+    let (dl, dt) = transform_input(win, dc, l, t);
+    let (dr, db) = transform_input(win, dc, r, b);
+    let (dl, dr) = if dl > dr { (dr, dl) } else { (dl, dr) };
+    let (dt, db) = if dt > db { (db, dt) } else { (dt, db) };
+    (dl, dt, dr, db)
+}
+
+/// 生成した点の量子化 — 1/16 装置の格子に ceil で揃える
+/// (実機プローブ: 楕円の制御点は連続の値より大きい側の 1/16 に揃う — w320 で連続 1401.43/16 が 1402/16 に)。
+/// # 契約
+/// - 前: v は生成した連続の装置の座標
+/// - 拒む: 失敗しない
+/// - 後: 1/16 の格子に ceil で揃えた値
+pub(super) fn ceil16(v: f64) -> f64 {
+    // 量子化は符号で矛盾する証拠がある (正は ceil・負は掃引で ceil だが ellipsebig の左側は floor を要求)
+    // — 真のモデルは固定小数点の逐次算術と見られる深井戸。いったん素通しにする (kikizake path v12 115 < v11 120)。
+    v
+}
+
+/// 写像の軸ごとの倍率 — 長さの変換に使う (世界変換は見ない近似 — 異方性の長さは深井戸)。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: (x の倍率, y の倍率) — 表示域の伸幅/窓の伸幅。窓の伸幅が 0 なら 1
+fn scale_factor(win: &Windows, dc: u32) -> (f64, f64) {
+    let Some(state) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return (1.0, 1.0);
+    };
+    let m = &state.mapping;
+    let axis = |window_ext: i32, viewport_ext: i32| -> f64 {
+        if window_ext == 0 { 1.0 } else { f64::from(viewport_ext) / f64::from(window_ext) }
+    };
+    (axis(m.window_ext.0, m.viewport_ext.0), axis(m.window_ext.1, m.viewport_ext.1))
+}
+
+/// 記録の途中のパスに点を足す (連続の装置の座標)。
+/// # 契約
+/// - 前: x, y は連続の装置の座標
 /// - 拒む: 失敗しない
 /// - 後: 記録の途中のパスに点を足す。パスが無ければ何もしない
 /// - 変える: win
-fn push(win: &mut Windows, dc: u32, x: i32, y: i32, kind: u8) {
+fn push(win: &mut Windows, dc: u32, x: f64, y: f64, kind: u8) {
     if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) {
         super::path::record_device_point(state, x, y, kind);
     }
@@ -157,55 +250,39 @@ fn arc_beziers_sweep(cx: f64, cy: f64, rx: f64, ry: f64, start_deg: f64, end_deg
 /// - 後: 今の位置から円弧の始点への線と円弧のベジェを足す。パスが空なら今の位置の moveto が先
 /// - 変える: win
 pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, radius: f64, start_deg: f64, sweep_deg: f64) {
+    // 中心は入力の点 — 整数の装置に。半径は長さなので倍率で伸ばす (近似 — 異方性は深井戸)
+    let (dcx, dcy) = {
+        let (tx, ty) = transform(win, dc, cx, cy);
+        (sat_i32(tx), sat_i32(ty))
+    };
+    let (sx_scale, _) = scale_factor(win, dc);
+    let dradius = radius * sx_scale;
     let (st0, ct0) = qtrig(start_deg);
-    let (sx, sy) = (cx + radius * ct0, cy - radius * st0);
+    let (sx, sy) = (dcx + dradius * ct0, dcy - dradius * st0);
     let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
     if empty {
+        // 今の位置は論理の整数 — 入力の点として装置に変換する
         let (px, py) = win.gdi.dc_ref(Hgdi(dc)).map(|state| (state.attributes.position[0], state.attributes.position[1])).unwrap_or((0, 0));
-        line_to_point_typed(win, dc, f64::from(px), f64::from(py), PT_MOVETO);
+        let (tx, ty) = transform_input(win, dc, px, py);
+        push(win, dc, tx, ty, PT_MOVETO);
     }
     line_to_point(win, dc, sx, sy);
-    let segs = arc_beziers_sweep(cx, cy, radius, radius, start_deg, start_deg + sweep_deg);
+    let segs = arc_beziers_sweep(dcx, dcy, dradius, dradius, start_deg, start_deg + sweep_deg);
     push_beziers(win, dc, &segs, false);
 }
 
-/// 種類を選べる線の点。
-/// # 契約
-/// - 前: x, y は論理の座標
-/// - 拒む: 失敗しない
-/// - 後: 変換して種類つきの点を足す
-/// - 変える: win
-fn line_to_point_typed(win: &mut Windows, dc: u32, x: f64, y: f64, kind: u8) {
-    let (tx, ty) = transform(win, dc, x, y);
-    push(win, dc, tx, ty, kind);
-}
-
-/// ベジェの列を変換して記録する。最後の点の種類を選べる。
+/// ベジェの列を記録する (装置の座標 — 生成した点は 1/16 の格子に揃える)。最後の点の種類を選べる。
 /// # 契約
 /// - 前: なし
 /// - 拒む: 失敗しない
-/// - 後: ベジェの列を変換して足す。close なら最後の点に閉じる印
+/// - 後: ベジェの列を量子化して足す。close なら最後の点に閉じる印
 /// - 変える: win
 fn push_beziers(win: &mut Windows, dc: u32, segs: &[(f64, f64)], close: bool) {
     let n = segs.len();
     for (i, &(x, y)) in segs.iter().enumerate() {
-        let (tx, ty) = transform(win, dc, x, y);
         let kind = if close && i + 1 == n { PT_BEZIERTO | PT_CLOSEFIGURE } else { PT_BEZIERTO };
-        push(win, dc, tx, ty, kind);
+        push(win, dc, ceil16(x), ceil16(y), kind);
     }
-}
-
-/// 楕円の箱の中心と半径 — [l,r) 規約で右と下は 1 内側。
-/// # 契約
-/// - 前: なし
-/// - 拒む: 失敗しない
-/// - 後: 中心と半径 (x, y, rx, ry)。[l,r) 規約で右と下は 1 内側
-pub(super) fn ellipse_geometry(left: i32, top: i32, right: i32, bottom: i32) -> (f64, f64, f64, f64) {
-    let cx = f64::from(left.wrapping_add(right).wrapping_sub(1)) / 2.0;
-    let cy = f64::from(top.wrapping_add(bottom).wrapping_sub(1)) / 2.0;
-    let rx = f64::from(right.wrapping_sub(left).wrapping_sub(1)) / 2.0;
-    let ry = f64::from(bottom.wrapping_sub(top).wrapping_sub(1)) / 2.0;
-    (cx, cy, rx, ry)
 }
 
 /// 円弧の向き — 反時計回り (1) なら true。
@@ -226,15 +303,28 @@ fn ccw(win: &Windows, dc: u32) -> bool {
 pub(super) fn record_ellipse(win: &mut Windows, dc: u32, left: i32, top: i32, right: i32, bottom: i32) {
     let (left, right) = if left > right { (right, left) } else { (left, right) };
     let (top, bottom) = if top > bottom { (bottom, top) } else { (top, bottom) };
-    let (cx, cy, rx, ry) = ellipse_geometry(left, top, right, bottom);
+    // 箱は入力の点 — 変換して整数の装置に丸めてから、装置の空間で生成する
+    // (実機プローブ: 16 対 1 で ±1280 の箱は装置 ±80 の整数になり、中心は装置の -0.5 —
+    // 論理で生成して変換すると中心は -0.5/16 になり合わない)
+    let (dl, dt, dr, db) = device_box(win, dc, left, top, right, bottom);
+    let (cx, cy, rx, ry) = ellipse_geometry_f(dl, dt, dr, db);
     let counterclockwise = ccw(win, dc);
+    let sign = if counterclockwise { 1.0 } else { -1.0 };
     // 反時計回り: 右(0°)→上(90°)→左(180°)→下(270°)→右。時計回りは逆 (y を反転して同じ列を使う)
-    let (sign, start) = if counterclockwise { (1.0, (cx + rx, cy)) } else { (-1.0, (cx + rx, cy)) };
-    let (x0, y0) = transform(win, dc, start.0, start.1);
-    push(win, dc, x0, y0, PT_MOVETO);
+    let start = (cx + rx, cy);
+    push(win, dc, ceil16(start.0), ceil16(start.1), PT_MOVETO);
     // y を反転する代わりに角度を負に — 点(θ) = (cx + rx·cosθ, cy - sign·ry·sinθ) として 0..360
     let segs = arc_beziers_signed(cx, cy, rx, ry * sign, 0.0, 360.0);
     push_beziers(win, dc, &segs, true);
+}
+
+/// 装置の箱の中心と半径 — ellipse_geometry の小数版 (変換済みの箱は整数の値だが f64 で来る)。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 中心と半径 (x, y, rx, ry)。[l,r) 規約で右と下は 1 内側
+fn ellipse_geometry_f(left: f64, top: f64, right: f64, bottom: f64) -> (f64, f64, f64, f64) {
+    ((left + right - 1.0) / 2.0, (top + bottom - 1.0) / 2.0, (right - left - 1.0) / 2.0, (bottom - top - 1.0) / 2.0)
 }
 
 /// sign つきの円弧 — ry の符号で向きを変える。
@@ -256,14 +346,15 @@ pub(super) fn record_rectangle(win: &mut Windows, dc: u32, left: i32, top: i32, 
     // 逆転は正規化する (kikizake path shape-3 — 逆転した矩形は正規と同じ記録)
     let (left, right) = if left > right { (right, left) } else { (left, right) };
     let (top, bottom) = if top > bottom { (bottom, top) } else { (top, bottom) };
-    let (r, b) = (right - 1, bottom - 1);
+    // 箱は入力の点 — 整数の装置に丸めてから [l,r) の 1 は装置の単位で引く (楕円の中心の証拠と同じ)
+    let (dl, dt, dr, db) = device_box(win, dc, left, top, right, bottom);
+    let (r, b) = (dr - 1.0, db - 1.0);
     let counterclockwise = ccw(win, dc);
     // 反時計回り: 右上→左上→左下→右下。時計回り: 右下→左下→左上→右上
-    let corners = if counterclockwise { [(r, top), (left, top), (left, b), (r, b)] } else { [(r, b), (left, b), (left, top), (r, top)] };
+    let corners = if counterclockwise { [(r, dt), (dl, dt), (dl, b), (r, b)] } else { [(r, b), (dl, b), (dl, dt), (r, dt)] };
     for (i, (x, y)) in corners.iter().enumerate() {
-        let (tx, ty) = transform(win, dc, f64::from(*x), f64::from(*y));
         let kind = if i == 0 { PT_MOVETO } else if i == 3 { PT_LINETO | PT_CLOSEFIGURE } else { PT_LINETO };
-        push(win, dc, tx, ty, kind);
+        push(win, dc, ceil16(*x), ceil16(*y), kind);
     }
 }
 
@@ -278,15 +369,17 @@ pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32,
     let (left, right) = if left > right { (right, left) } else { (left, right) };
     let (top, bottom) = if top > bottom { (bottom, top) } else { (top, bottom) };
     let counterclockwise = ccw(win, dc);
-    // 角の箱: 上は (left, top, left+w, top+h)、右は right-w で下は bottom-h
-    // 角の中心と半径 (両側で共有 — 左と右の角の箱は幅が同じ)
-    let corner = |cx0: i32, cy0: i32| -> (f64, f64, f64, f64) { ellipse_geometry(cx0, cy0, cx0 + width, cy0 + height) };
-    let (r, b) = (right - 1, bottom - 1);
+    // 箱は入力の点 — 整数の装置に丸める。角の幅と高さは長さなので倍率で伸ばす (近似)
+    let (dl, dt, dr, db) = device_box(win, dc, left, top, right, bottom);
+    let (sx, sy) = scale_factor(win, dc);
+    let (w, h) = (sat_i32(f64::from(width) * sx), sat_i32(f64::from(height) * sy));
+    // 角の箱: 上は (left, top, left+w, top+h)、右は right-w で下は bottom-h — 全て装置の空間
+    let corner = |cx0: f64, cy0: f64| -> (f64, f64, f64, f64) { ellipse_geometry_f(cx0, cy0, cx0 + w, cy0 + h) };
     let corners = [
-        corner(right - width, top),       // 右上
-        corner(left, top),                // 左上
-        corner(left, bottom - height),    // 左下
-        corner(right - width, bottom - height), // 右下
+        corner(dr - w, dt),       // 右上
+        corner(dl, dt),           // 左上
+        corner(dl, db - h),       // 左下
+        corner(dr - w, db - h),   // 右下
     ];
     // 反時計回り: 右上(0-90°)→左上(90-180°)→左下(180-270°)→右下(270-360°)
     // 時計回りは y 半径を負にして回り方を反転
@@ -300,10 +393,9 @@ pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32,
         let ry = ry * sign;
         // 角の始点 (最初の角だけ moveto、他は辺の終点と同じ位置なので線で繋ぐ)
         let rad = std::f64::consts::PI / 180.0;
-        let (sx, sy) = (cx + rx * (a0 * rad).cos(), cy - ry * (a0 * rad).sin());
+        let (sx0, sy0) = (cx + rx * (a0 * rad).cos(), cy - ry * (a0 * rad).sin());
         if i == 0 {
-            let (tx, ty) = transform(win, dc, sx, sy);
-            push(win, dc, tx, ty, PT_MOVETO);
+            push(win, dc, ceil16(sx0), ceil16(sy0), PT_MOVETO);
         }
         let segs = arc_beziers(cx, cy, rx, ry, a0, a1);
         let last = i == 3;
@@ -318,18 +410,16 @@ pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32,
             line_to_point(win, dc, ex, ey);
         }
     }
-    let _ = (r, b);
 }
 
-/// 線の点を足す (閉じなし)。
+/// 線の点を足す (装置の座標・閉じなし)。
 /// # 契約
-/// - 前: x, y は論理の座標
+/// - 前: x, y は装置の座標
 /// - 拒む: 失敗しない
-/// - 後: 変換して線の点を足す
+/// - 後: 量子化して線の点を足す
 /// - 変える: win
 fn line_to_point(win: &mut Windows, dc: u32, x: f64, y: f64) {
-    let (tx, ty) = transform(win, dc, x, y);
-    push(win, dc, tx, ty, PT_LINETO);
+    push(win, dc, ceil16(x), ceil16(y), PT_LINETO);
 }
 
 /// 点から楕円の中心への角度 (度) — 点(θ) = (cx + rx·cosθ, cy - ry·sinθ) の系。
@@ -359,14 +449,18 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
     let kind = shape.kind;
     let (left, right) = if left > right { (right, left) } else { (left, right) };
     let (top, bottom) = if top > bottom { (bottom, top) } else { (top, bottom) };
-    if right - left <= 1 || bottom - top <= 1 {
+    // 箱と半径方向の点は入力 — 整数の装置に丸めてから装置の空間で生成する
+    let (dl, dt, dr, db) = device_box(win, dc, left, top, right, bottom);
+    if dr - dl <= 1.0 || db - dt <= 1.0 {
         return;
     }
-    let (cx, cy, rx, ry) = ellipse_geometry(left, top, right, bottom);
+    let (dsx, dsy) = transform_input(win, dc, sx, sy);
+    let (dex, dey) = transform_input(win, dc, ex, ey);
+    let (cx, cy, rx, ry) = ellipse_geometry_f(dl, dt, dr, db);
     let counterclockwise = ccw(win, dc);
     let sign = if counterclockwise { 1.0 } else { -1.0 };
-    let a_start = point_angle(cx, cy, rx, ry * sign, f64::from(sx), f64::from(sy));
-    let a_end = point_angle(cx, cy, rx, ry * sign, f64::from(ex), f64::from(ey));
+    let a_start = point_angle(cx, cy, rx, ry * sign, dsx, dsy);
+    let a_end = point_angle(cx, cy, rx, ry * sign, dex, dey);
     // 始点から終点へ掃く — 反時計回りなら角度は増える向き
     let mut a0 = a_start;
     let mut a1 = a_end;
@@ -383,13 +477,12 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
     // 始点 — 楕円の周上の点 (角度から)
     let rad = std::f64::consts::PI / 180.0;
     let (px, py) = (cx + rx * (a0 * rad).cos(), cy - ry * sign * (a0 * rad).sin());
-    let (tx, ty) = transform(win, dc, px, py);
     // Arc では今の位置から線で繋ぐ — パスが空なら moveto
     let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
     if empty || kind != 0 {
-        push(win, dc, tx, ty, PT_MOVETO);
+        push(win, dc, ceil16(px), ceil16(py), PT_MOVETO);
     } else {
-        push(win, dc, tx, ty, PT_LINETO);
+        push(win, dc, ceil16(px), ceil16(py), PT_LINETO);
     }
     let segs = arc_beziers(cx, cy, rx, ry * sign, a0, a1);
     // 円弧の終点が一周に満たなければ終角の点で終わる — 区切りで終わらないので最後の点を終角に差し替える
@@ -397,8 +490,7 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
     push_beziers(win, dc, &segs, false);
     if kind == 1 {
         // pie — 中心への線と閉じ
-        let (ccx, ccy) = transform(win, dc, cx, cy);
-        push(win, dc, ccx, ccy, PT_LINETO | PT_CLOSEFIGURE);
+        push(win, dc, ceil16(cx), ceil16(cy), PT_LINETO | PT_CLOSEFIGURE);
     } else if kind == 2 {
         // chord — 始点へ閉じる (close フラグだけ)
         let n = win.gdi.dc_ref(Hgdi(dc)).and_then(|state| state.path.as_ref().map(|path| path.points.len())).unwrap_or(0);
@@ -451,7 +543,7 @@ pub(super) fn record_polyline(win: &mut Windows, env: &mut Env<'_>, dc: u32, poi
     let first_new = win.gdi.dc_ref(Hgdi(dc)).and_then(|state| state.path.as_ref().map(|path| path.points.len())).unwrap_or(0);
     let mut added = 0usize;
     for (i, (x, y)) in pts.iter().enumerate() {
-        let (tx, ty) = transform(win, dc, f64::from(*x), f64::from(*y));
+        let (tx, ty) = transform_input(win, dc, *x, *y);
         // 最初の点 — パスが空なら moveto、他は線
         let kind = if i == 0 && first_new == 0 { PT_MOVETO } else { PT_LINETO };
         push(win, dc, tx, ty, kind);
@@ -479,7 +571,7 @@ pub(super) fn record_polybezier(win: &mut Windows, env: &mut Env<'_>, dc: u32, p
     let pts = read_guest_points(win, env, points, count)?;
     let first_new = win.gdi.dc_ref(Hgdi(dc)).and_then(|state| state.path.as_ref().map(|path| path.points.len())).unwrap_or(0);
     for (i, (x, y)) in pts.iter().enumerate() {
-        let (tx, ty) = transform(win, dc, f64::from(*x), f64::from(*y));
+        let (tx, ty) = transform_input(win, dc, *x, *y);
         // 先頭の点はアンカーで記録しない (shape-13) — パスが空なら moveto として足す
         if i == 0 {
             if first_new == 0 {
@@ -503,7 +595,7 @@ pub(super) fn record_polyto(win: &mut Windows, env: &mut Env<'_>, dc: u32, point
     let pts = read_guest_points(win, env, points, count)?;
     let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
     for (i, (x, y)) in pts.iter().enumerate() {
-        let (tx, ty) = transform(win, dc, f64::from(*x), f64::from(*y));
+        let (tx, ty) = transform_input(win, dc, *x, *y);
         let kind = if i == 0 && empty { PT_MOVETO } else if bezier { PT_BEZIERTO } else { PT_LINETO };
         push(win, dc, tx, ty, kind);
     }

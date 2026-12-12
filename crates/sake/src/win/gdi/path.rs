@@ -18,17 +18,30 @@ pub const PT_BEZIERTO: u8 = 4;
 /// 図の先頭。
 pub const PT_MOVETO: u8 = 6;
 
-/// 記録したパス — 装置の座標の点と種類の列。
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// 記録したパス — 連続の装置の座標の点と種類の列 (GetPath が逆変換して一度だけ丸める)。
+#[derive(Clone, Debug)]
 pub struct PathData {
-    /// 点の列 (装置の座標と種類)。
-    pub points: Vec<(i32, i32, u8)>,
+    // 比較はビット単位 — クローンの同一性のためで浮動小数点の意味論は要らない
+    /// 点の列 (連続の装置の座標と種類)。
+    pub points: Vec<(f64, f64, u8)>,
     /// 記録の途中か (BeginPath から EndPath/AbortPath まで)。
     pub recording: bool,
     /// まだ図に入っていない move — move は線や図形が錨になるまで記録に出ない
     /// (gdipath.golden: begin.again.count — move だけのパスは空)。
-    pub pending_move: Option<(i32, i32)>,
+    pub pending_move: Option<(f64, f64)>,
 }
+
+impl PartialEq for PathData {
+    /// ビット単位の比較 — クローンの同一性を確かめるためで、浮動小数点の意味論は要らない。
+    fn eq(&self, other: &Self) -> bool {
+        let bits = |p: &[(f64, f64, u8)]| -> Vec<(u64, u64, u8)> { p.iter().map(|&(x, y, k)| (x.to_bits(), y.to_bits(), k)).collect() };
+        self.recording == other.recording
+            && bits(&self.points) == bits(&other.points)
+            && self.pending_move.map(|(x, y)| (x.to_bits(), y.to_bits())) == other.pending_move.map(|(x, y)| (x.to_bits(), y.to_bits()))
+    }
+}
+
+impl Eq for PathData {}
 
 /// 記録の途中なら点を足す — 描画の関数の先頭で呼ぶ。記録したら `true` (描画はしない)。
 /// # 契約
@@ -37,15 +50,13 @@ pub struct PathData {
 /// - 後: 記録の途中なら点を足して true。記録していなければ何もせず false
 /// - 変える: win.gdi
 pub(super) fn record_point(win: &mut Windows, dc: u32, x: i32, y: i32, kind: u8) -> bool {
+    if win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| !path.recording)) {
+        return false;
+    }
+    let (dx, dy) = super::pathrec::transform_input(win, dc, x, y);
     let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) else {
         return false;
     };
-    if state.path.as_ref().is_none_or(|path| !path.recording) {
-        return false;
-    }
-    let (dx, dy) = state.device(x, y);
-    let dx = i32::try_from(dx).unwrap_or(if dx < 0 { i32::MIN } else { i32::MAX });
-    let dy = i32::try_from(dy).unwrap_or(if dy < 0 { i32::MIN } else { i32::MAX });
     record_device_point(state, dx, dy, kind);
     true
 }
@@ -57,7 +68,7 @@ pub(super) fn record_point(win: &mut Windows, dc: u32, x: i32, y: i32, kind: u8)
 /// - 拒む: 失敗しない
 /// - 後: move なら留め置く。他なら留め置いた move を先に流してから点を足す
 /// - 変える: state
-pub(crate) fn record_device_point(state: &mut DcState, dx: i32, dy: i32, kind: u8) {
+pub(crate) fn record_device_point(state: &mut DcState, dx: f64, dy: f64, kind: u8) {
     let Some(path) = state.path.as_mut() else {
         return;
     };
@@ -185,10 +196,18 @@ pub(super) fn get_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, points,
     }
     let mut pts = Vec::with_capacity(have * 8);
     let mut tys = Vec::with_capacity(have);
+    // 連続の装置の座標を逆変換して論理に戻し、半は上で一度だけ丸める
+    // (kikizake path ellipsebig: 16 対 1 の写像で記録した点は 16 倍のスケールで出る)
+    let round = |v: f64| -> i32 { i32::try_from(super::xform::round_half_up(v)).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX }) };
+    let mut out_pts: Vec<(i32, i32, u8)> = Vec::with_capacity(have);
     for &(x, y, kind) in &path.points {
+        let (lx, ly) = super::pathrec::untransform(win, dc, x, y);
+        out_pts.push((round(lx), round(ly), kind));
+    }
+    for (x, y, kind) in &out_pts {
         pts.extend_from_slice(&x.to_le_bytes());
         pts.extend_from_slice(&y.to_le_bytes());
-        tys.push(kind);
+        tys.push(*kind);
     }
     if points != 0 && !write_guest(win, env, points, &pts)? {
         return Ok(Reply::Return(fail));
@@ -219,14 +238,14 @@ pub(super) fn flatten_path(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32
     Ok(Reply::Return(TRUE))
 }
 
-/// ベジェを de Casteljau の二分で直線に展開する — 点は整数に丸めてから分ける (kikizake path
-/// arcpath-0: 角のベジェは一回分かれて中点は丸めた値と一致)。平らさの判定は深井戸 (arcflat)。
+/// ベジェを de Casteljau の二分で直線に展開する — 連続のまま分ける (丸めは GetPath が一度だけ)。
+/// 平らさの判定は深井戸 (arcflat)。
 /// # 契約
 /// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: ベジェを直線に展開した点の列 (種類の閉じる印は保つ)
-fn flatten_points(points: &[(i32, i32, u8)]) -> Vec<(i32, i32, u8)> {
-    let mut out: Vec<(i32, i32, u8)> = Vec::new();
+fn flatten_points(points: &[(f64, f64, u8)]) -> Vec<(f64, f64, u8)> {
+    let mut out: Vec<(f64, f64, u8)> = Vec::new();
     let mut i = 0usize;
     while i < points.len() {
         let (x, y, kind) = points[i];
@@ -256,27 +275,19 @@ fn flatten_points(points: &[(i32, i32, u8)]) -> Vec<(i32, i32, u8)> {
 /// - 拒む: 失敗しない
 /// - 後: 平らなら終点を line で足し、そうでなければ半分に分けて再帰する
 /// - 変える: out
-fn flatten_bezier(p0: (i32, i32), p1: (i32, i32), p2: (i32, i32), p3: (i32, i32), close: u8, out: &mut Vec<(i32, i32, u8)>, depth: u32) {
-    // 平らさ — 制御点の列の二次差分が 2/3 画素より小さければ線分にする (kikizake path arcflat-0 の
-    // 区切りの配置で fitting — 実機の内部は固定小数点で値が微妙に違うので厳密ではない)
-    let f0 = (f64::from(p0.0), f64::from(p0.1));
-    let f1 = (f64::from(p1.0), f64::from(p1.1));
-    let f2 = (f64::from(p2.0), f64::from(p2.1));
-    let f3 = (f64::from(p3.0), f64::from(p3.1));
-    flatten_bezier_f(f0, f1, f2, f3, close, out, depth);
+fn flatten_bezier(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f64), close: u8, out: &mut Vec<(f64, f64, u8)>, depth: u32) {
+    flatten_bezier_f(p0, p1, p2, p3, close, out, depth);
 }
 
-/// 実数の再帰の分割 — 中間では丸めず、葉の終点だけを半は上で丸める。
+/// 実数の再帰の分割 — 連続のまま分け、葉の終点も連続のまま足す (丸めは GetPath が一度だけ)。
 /// # 契約
 /// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 平らなら終点を line で足し、そうでなければ半分に分けて再帰する
 /// - 変える: out
-fn flatten_bezier_f(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f64), close: u8, out: &mut Vec<(i32, i32, u8)>, depth: u32) {
+fn flatten_bezier_f(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f64), close: u8, out: &mut Vec<(f64, f64, u8)>, depth: u32) {
     if bezier_flat_f(p0, p1, p2, p3) || depth >= 20 {
-        let rx = i32::try_from(super::xform::round_half_up(p3.0)).unwrap_or(0);
-        let ry = i32::try_from(super::xform::round_half_up(p3.1)).unwrap_or(0);
-        out.push((rx, ry, PT_LINETO | close));
+        out.push((p3.0, p3.1, PT_LINETO | close));
         return;
     }
     let mid = |a: (f64, f64), b: (f64, f64)| -> (f64, f64) { ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0) };
@@ -325,14 +336,15 @@ pub(super) fn widen_path(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 
 /// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: ベジェを直線に展開し、move で区切った図ごとの頂点の列
-fn figures_of(points: &[(i32, i32, u8)]) -> Vec<Vec<(i64, i64)>> {
+fn figures_of(points: &[(f64, f64, u8)]) -> Vec<Vec<(i64, i64)>> {
     let flat = flatten_points(points);
+    let round = |v: f64| -> i64 { super::xform::round_half_up(v) };
     let mut figures: Vec<Vec<(i64, i64)>> = Vec::new();
     for (x, y, kind) in flat {
         if kind & 6 == PT_MOVETO || figures.is_empty() {
             figures.push(Vec::new());
         }
-        figures.last_mut().unwrap().push((i64::from(x), i64::from(y)));
+        figures.last_mut().unwrap().push((round(x), round(y)));
     }
     figures
 }

@@ -74,7 +74,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 順序: パスが無いとき GetPath は -1、EndPath/FlattenPath/StrokePath/FillPath は FALSE、AbortPath は TRUE。記録の途中では GetPath は -1、描画系は記録され描画しない
 - **move は遅延** — MoveToEx は点を記録せず留め置き、線や図形が錨になるとき PT_MOVETO として流す。move だけのパスは空 (begin.again.count=0、trailing.move.count=2)
 - BeginPath は記録の途中でも TRUE で前の記録を捨ててやり直す
-- 消費: FillPath/StrokePath/StrokeAndFillPath/SelectClipPath/PathToRegion はパスを消費する (後の GetPath は -1)。**WidenPath は消費せず展開した輪郭に置き換える** (展開は未実装 — 深井戸)
+- 消費: FillPath/StrokePath/StrokeAndFillPath/SelectClipPath/PathToRegion はパスを消費する (後の GetPath は -1)。**WidenPath は消費せず展開した輪郭に置き換える** (展開の走査は深井戸)
 - 楕円の記録は 13 点 (12 ベジェ+move) で右の真ん中から反時計回りに始まり最後は閉じる印。[l,r) 規約の中心と半径が正しい。矩形は右上から 4 点で最後は閉じる印、右と下は r-1・b-1
 - **象限の境界 (90 の倍数の角度) では cos/sin を正確な値に吸着する** — 浮動小数点の cos(270°) の微小な負で中心の .5 の丸めが上下で割れるのを防ぐ (rec.ellipse.9: 下端も x=7)。qtrig として実装
 - AngleArc は今の位置から円弧の始点への線を引き、円弧は象限で区切ったベジェ (k=4/3·tan(δ/4))。**位置は終点の正確な値の床** (anglearc-1-1: y -2.899 → -3)。記録の点は半は上。半径を符号つきで読んで負なら FALSE
