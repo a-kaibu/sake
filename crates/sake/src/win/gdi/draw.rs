@@ -102,15 +102,23 @@ fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
 fn clipped(dc: &DcState, bounds: Area) -> Region {
     let mut clip = Region::rect(bounds);
     for limit in [&dc.system, &dc.clip].into_iter().flatten() {
-        // 面の外で分かれていた帯が、切った後には一つの矩形になることがある。
-        // GetClipBox は帯をつなぎ直した後の複雑さを返す。
-        clip = if clip.areas().len() <= 1 && limit.areas().len() <= 1 {
-            clip.intersect_region(limit)
-        } else {
-            combine_scanline(clip.areas(), limit.areas(), Mode::And)
-        };
+        clip = clip.intersect_region(limit);
     }
     clip
+}
+
+/// クリップを保存・照会するときは、切った後でつながる帯を一つにする。
+/// 描画だけなら帯をつなぎ直す必要はない。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 領域と矩形の重なりを正規化したもの
+fn clip_to_rect(region: &Region, rect: Area) -> Region {
+    if region.areas().len() <= 1 {
+        region.intersect(rect)
+    } else {
+        combine_scanline(region.areas(), &[rect], Mode::And)
+    }
 }
 
 /// 面の大きさ。描画はできなくても読める (既定の 1x1 のビットマップでも)。
@@ -1090,7 +1098,31 @@ fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> 
     Ok(index..index.checked_add(1).ok_or(state("写像"))?)
 }
 
-/// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、縮む方向ではモードに従って畳む。
+/// 転送先の一点に対応する色を求める。縮む方向ではモードに従って畳む。
+///
+/// # 契約
+/// - 前: 転送先の矩形内の点、転送元は上の行から幅 sw で並ぶ
+/// - 拒む: 座標または添字の計算が溢れたら `End`
+/// - 後: BLACKONWHITE は AND、WHITEONBLACK は OR、他は対応する一画素
+fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32, End> {
+    let ScaledBlit { area, pixels, sw, sh, dw, dh, mode, .. } = *job;
+    let col = i64::from(px).checked_sub(area.left).ok_or(state("画素の位置"))?;
+    let row = i64::from(py).checked_sub(area.top).ok_or(state("画素の位置"))?;
+    let columns = scaled_span(col, sw, dw, mode, sh == dh)?;
+    let rows = scaled_span(row, sh, dh, mode, sw == dw)?;
+    let mut color = if mode == 1 { u32::MAX } else { 0 };
+    for yy in rows {
+        let base = yy.checked_mul(sw).ok_or(state("転送元の画素"))?;
+        for xx in columns.start..columns.end {
+            let index = base.checked_add(xx).and_then(|i| usize::try_from(i).ok()).ok_or(state("転送元の画素"))?;
+            let pixel = pixels.get(index).copied().unwrap_or(0);
+            color = if mode == 1 { color & pixel } else { color | pixel };
+        }
+    }
+    Ok(color)
+}
+
+/// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、ROP を適用する。
 /// `pixels` は転送元の矩形を上の行から並べたもの (幅 sw)。
 ///
 /// # 契約
@@ -1100,28 +1132,11 @@ fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> 
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 帯を借りる
 fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> Result<(), End> {
-    let ScaledBlit { target, area, pat, pixels, sw, sh, dw, dh, mode, code } = *job;
+    let ScaledBlit { target, area, pat, code, .. } = *job;
     for part in target.clip.intersect(area).areas() {
         let part = *part;
         paint(win, env, &target.pixels, part, |px, py, old| {
-            let col = i64::from(px).checked_sub(area.left).ok_or(state("画素の位置"))?;
-            let row = i64::from(py).checked_sub(area.top).ok_or(state("画素の位置"))?;
-            let columns = scaled_span(col, sw, dw, mode, sh == dh)?;
-            let rows = scaled_span(row, sh, dh, mode, sw == dw)?;
-            let mut acc: Option<u32> = None;
-            for yy in rows {
-                let base = yy.checked_mul(sw).ok_or(state("転送元の画素"))?;
-                for xx in columns.clone() {
-                    let index = base.checked_add(xx).and_then(|i| usize::try_from(i).ok()).ok_or(state("転送元の画素"))?;
-                    let pixel = pixels.get(index).copied().unwrap_or(0);
-                    acc = Some(match acc {
-                        None => pixel,
-                        Some(a) if mode == 1 => a & pixel,
-                        Some(a) => a | pixel,
-                    });
-                }
-            }
-            let src = acc.unwrap_or(0);
+            let src = scaled_pixel(job, px, py)?;
             Ok(rop3(code, pat.at(px, py), src, old))
         })?;
     }
@@ -2654,7 +2669,7 @@ pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
     let rect = clip_rect(current, [left, top, right, bottom].map(u32::cast_signed));
     // kikizake GDI.CLIP.AGAIN — 戻り値には更新前の clip の形も効く。
     let (clip, code) = if let Some(old) = &current.clip {
-        let clip = combine_scanline(old.areas(), &[rect], Mode::And);
+        let clip = clip_to_rect(old, rect);
         let null = clip.is_empty() && (rect.is_empty() || complexity(old) != SIMPLEREGION);
         (clip, if null { NULLREGION } else { COMPLEXREGION })
     } else {
@@ -2783,7 +2798,7 @@ pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rec
     let bounds = surface_bounds(win, API, current)?;
     // clip の領域 (無ければ面の全体) と面の全体の重なり。
     let region = clipped(current, bounds);
-    let code = complexity(&region);
+    let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
     let area = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
     let mut bytes = Vec::new();
     for v in [area.left, area.top, area.right, area.bottom] {
@@ -2839,7 +2854,7 @@ fn select_clip(win: &mut Windows, api: &'static str, dc: u32, region: u32, mode:
         (Some(old), _) => combine_scanline(old.areas(), rgn.areas(), mode),
     };
     // GetClipRgn と OffsetClipRgn は面の外も使う。戻り値だけ面との重なりで測る。
-    let code = complexity(&combine_scanline(clip.areas(), &[bounds], Mode::And));
+    let code = complexity(&clip_to_rect(&clip, bounds));
     win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     Ok(Reply::Return(code))
 }

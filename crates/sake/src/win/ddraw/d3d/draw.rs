@@ -147,9 +147,9 @@ fn draw_tl_primitive(win: &mut Windows, env: &mut Env<'_>, args: TlDrawArgs) -> 
         let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
         let idx_bytes = read_in(win, env, api, indices, idx_len)?;
         let remapped = remap_by_indices(api, &idx_bytes, index_count, &verts)?;
-        return render(win, env, api, this, primtype, &remapped);
+        return render(win, env, api, this, primtype, &remapped, None);
     }
-    render(win, env, api, this, primtype, &verts)
+    render(win, env, api, this, primtype, &verts, None)
 }
 
 /// # 契約

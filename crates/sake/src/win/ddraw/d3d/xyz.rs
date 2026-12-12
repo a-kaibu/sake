@@ -91,7 +91,7 @@ pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: Xyz
         } else {
             verts
         };
-        return render(win, env, api, this, primtype, &verts);
+        return render(win, env, api, this, primtype, &verts, None);
     }
     // 位置の形は XYZ (0x2) だけ — それ以外は扱えない
     if fvf & 0x0e != 0x02 {
@@ -144,7 +144,7 @@ pub(super) fn draw_xyz_flat_bytes(win: &mut Windows, env: &mut Env<'_>, args: Xy
         transformed
     };
     let (primtype, verts) = clip_project(&transformed, primtype, viewport);
-    render(win, env, api, this, primtype, &verts)
+    render(win, env, api, this, primtype, &verts, None)
 }
 
 /// world (1)・view (2)・projection (3) の行列を読む。

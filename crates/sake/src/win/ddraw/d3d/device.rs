@@ -53,7 +53,7 @@ pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>,
     }
     let viewport = initial_viewport(win, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01fff000, [0x45000000, 0, 0x45000000, 0]), clip_planes: Vec::new() }));
+    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01fff000, [0x45000000, 0, 0x45000000, 0]), clip_planes: Vec::new() }));
     let addr = new_object(win, env, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(win, API, device)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;

@@ -493,10 +493,27 @@ pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     let rs = rects(font, ttf::glyph_of(font, cp))?;
     let inc = width(font, logical, cp)?;
     let v = pixels_mono(&z, &rs)?;
-    let (Some(x0), Some(x1), Some(y0), Some(y1)) = (v.keys().map(|k| k.0).min(), v.keys().map(|k| k.0).max(), v.keys().map(|k| k.1).min(), v.keys().map(|k| k.1).max()) else {
+    let Some(&(x, y)) = v.keys().next() else {
         // 空のグリフ: 黒い箱 1x1、ビットマップ無し。
         return Some(Outline { need: 0, bx: 1, by: 1, ox: 0, oy: 0, inc, bits: Vec::new() });
     };
+    // ビットマップには全画素を含め、黒い箱の高さと原点には行の範囲内だけを使う。
+    let (lo, hi) = clip_rows(&z);
+    let (mut x0, mut x1, mut y0, mut y1) = (x, x, y, y);
+    let (mut r0, mut r1) = (i64::MAX, i64::MIN);
+    for &(i, j) in v.keys() {
+        x0 = x0.min(i);
+        x1 = x1.max(i);
+        y0 = y0.min(j);
+        y1 = y1.max(j);
+        if (lo..hi).contains(&j) {
+            r0 = r0.min(j);
+            r1 = r1.max(j);
+        }
+    }
+    if r0 > r1 {
+        return None;
+    }
     let w = x1.wrapping_sub(x0).wrapping_add(1);
     let stride = w.wrapping_add(31).wrapping_div(32).wrapping_mul(4);
     let rows = y1.wrapping_sub(y0).wrapping_add(1);
@@ -509,9 +526,6 @@ pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
             *b |= 0x80u8.wrapping_shr(u32::try_from(bit.wrapping_rem(8)).unwrap_or(0));
         }
     }
-    let (lo, hi) = clip_rows(&z);
-    let r0 = v.keys().map(|k| k.1).filter(|j| (lo..hi).contains(j)).min()?;
-    let r1 = v.keys().map(|k| k.1).filter(|j| (lo..hi).contains(j)).max()?;
     let black_h = r1.wrapping_sub(r0).wrapping_add(1);
     Some(Outline { need: bytes.len(), bx: w, by: black_h, ox: x0, oy: r1.wrapping_add(1), inc, bits: bytes })
 }

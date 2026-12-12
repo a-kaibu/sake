@@ -1,10 +1,10 @@
 //! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
 
-use super::super::api::{DD_OK, surface};
+use super::super::api::{DD_OK, drop_ref, retain, surface};
 use super::super::blit::Format;
 use super::super::raster::{self, Vertex, rasterize, vertex};
 use super::super::surface::{read_band, write_band};
-use super::device7;
+use super::{device7, device7_mut};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::{Env, Reply, Windows, state};
@@ -103,15 +103,39 @@ pub(super) fn triangles_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 3]> {
     triangles
 }
 
+/// 変換済み頂点を直接使うときだけ、装置が最後のバッファを保持する。
+/// XYZ は変換後の頂点を使うので、元のバッファを保持しない。
+///
+/// # 契約
+/// - 前: this は装置、next は描画に使った頂点バッファまたは None
+/// - 拒む: 参照の増減や装置の取得に失敗すると End
+/// - 後: 同じバッファなら何もせず、切り替えたときは前の参照を返す
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 古いバッファを解放する途中で止まる
+fn bind_vertices(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, next: Option<u32>) -> Result<(), End> {
+    let previous = device7(win, api, this)?.vertex_buffer;
+    if previous == next {
+        return Ok(());
+    }
+    if let Some(buffer) = next {
+        retain(win, api, buffer)?;
+    }
+    device7_mut(win, api, this)?.vertex_buffer = next;
+    if let Some(buffer) = previous {
+        drop_ref(win, env, buffer)?;
+    }
+    Ok(())
+}
+
 /// 頂点の列を種類にしたがって帯へ描く。DrawPrimitive と DrawIndexedPrimitive の共有の尾部。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 主面の描画先なら `End`
-/// - 後: 描画先へプリミティブを塗る
+/// - 後: 描画先へプリミティブを塗り、直接使った頂点バッファを装置が保持する
 /// - 変える: env, win
-/// - 失敗: 変えうる env — 帯の読み書きの途中で止まる
-pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, primtype: u32, verts: &[Vertex]) -> Result<Reply, End> {
+/// - 失敗: 変えうる env, win — 帯の読み書きや前の頂点バッファの解放の途中で止まる
+pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, primtype: u32, verts: &[Vertex], buffer: Option<u32>) -> Result<Reply, End> {
     let dev = device7(win, api, this)?;
     let cull = dev.states.get(22).copied().unwrap_or(3);
     let surface_id = dev.surface;
@@ -218,5 +242,6 @@ pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, th
     if let Some(zb) = zband {
         write_band(win, env, &zb)?;
     }
+    bind_vertices(win, env, api, this, buffer)?;
     Ok(Reply::Return(DD_OK))
 }

@@ -2387,7 +2387,7 @@ verified = ["d3d7xform.golden: mult-world, mult-view, mult-kind0, mult-kind99, m
 module = "ddraw"
 name = "IDirect3D7::CreateVertexBuffer"
 args = 4
-contract = "頂点バッファを参照の数 2 で作る。頂点の数 0 は E_INVALIDARG、FVF 0 や大きな desc も通る (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+contract = "頂点バッファを参照の数 1 で作る。頂点の数 0 は E_INVALIDARG、FVF 0 や大きな desc も通る (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
     "IDirect3D7 のオブジェクトでないポインタ",
     "大きすぎる頂点バッファ",
@@ -2398,11 +2398,11 @@ verified = ["d3d7vb.golden: cvb-ok, cvb-nonnull, cvb-bigsize, cvb-fvf0, cvb-zero
 module = "ddraw"
 name = "IDirect3DVertexBuffer7::AddRef"
 args = 1
-contract = "参照の数を一つ増やし、増やした後の数を返す。頂点バッファは作られた時点の参照の数が 2 (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+contract = "参照の数を一つ増やし、増やした後の数を返す。頂点バッファの作成直後の参照の数は 1、変換済み頂点を直接描画した後は装置が 1 増やす。再使用で重ねて増やさず、XYZ の描画に切り替えると返す (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["d3d7vb.golden: vb-addref"]
+verified = ["d3d7vb.golden: vb-first, vb-bound, vb-addref"]
 
 [[api]]
 module = "ddraw"
@@ -2412,7 +2412,7 @@ contract = "参照の数を一つ減らし、残りの数を返す。0 になれ
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["d3d7vb.golden: vb-release1, vb-release-final, vb-release-last"]
+verified = ["d3d7vb.golden: vb-before, vb-after, vb-release1, vb-release-final, xyz-release"]
 
 [[api]]
 module = "ddraw"

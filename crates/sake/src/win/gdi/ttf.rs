@@ -103,13 +103,33 @@ impl Reader<'_> {
     }
 }
 
+/// 表のバイト列はフォント本体から借りる。一覧の順序は重複したタグの選択に使う。
+struct Tables<'a> {
+    entries: Vec<([u8; 4], &'a [u8])>,
+}
+
+impl Tables<'_> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 指定したタグの表がなければ `None`
+    /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    fn get(&self, tag: &[u8; 4]) -> Option<Reader<'_>> {
+        for &(key, bytes) in &self.entries {
+            if key == *tag {
+                return Some(Reader { bytes });
+            }
+        }
+        None
+    }
+}
+
 /// 表の一覧: (タグ、表のバイト列) の並び。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: ヘッダか一覧を読めなければ `None`
 /// - 後: 表のタグとバイト列の並び
-fn tables(bytes: &[u8]) -> Option<Vec<([u8; 4], Vec<u8>)>> {
+fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
     let r = Reader { bytes };
     if r.u32(0)? != 0x0001_0000 {
         return None;
@@ -121,9 +141,9 @@ fn tables(bytes: &[u8]) -> Option<Vec<([u8; 4], Vec<u8>)>> {
         let tag: [u8; 4] = bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         let offset = usize::try_from(r.u32(at.checked_add(8)?)?).ok()?;
         let length = usize::try_from(r.u32(at.checked_add(12)?)?).ok()?;
-        out.push((tag, bytes.get(offset..offset.checked_add(length)?)?.to_vec()));
+        out.push((tag, bytes.get(offset..offset.checked_add(length)?)?));
     }
-    Some(out)
+    Some(Tables { entries: out })
 }
 
 /// cmap の形式 4 の読み出し: 符号位置からグリフの番号への対応。
@@ -288,45 +308,41 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
 /// - 後: 読んだフォント @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     let mut font = Ttf::default();
-    let mut found: Option<Vec<([u8; 4], Vec<u8>)>> = tables(bytes);
-    let list = found.take()?;
-    let get = |tag: &[u8; 4]| list.iter().find(|(t, _)| t == tag).map(|(_, data)| Reader { bytes: data.as_slice() });
-    let head = get(b"head")?;
+    let list = tables(bytes)?;
+    let head = list.get(b"head")?;
     if head.u32(12)? != 0x5F0F_3CF5 {
         return None;
     }
     font.upm = head.u16(18)?;
     font.head_box = (head.i16(36)?, head.i16(38)?, head.i16(40)?, head.i16(42)?);
     let long_loca = head.i16(50)? == 1;
-    let maxp = get(b"maxp")?;
+    let maxp = list.get(b"maxp")?;
     font.num_glyphs = maxp.u16(4)?;
-    font.hhea = match get(b"hhea") {
+    font.hhea = match list.get(b"hhea") {
         Some(hhea) => Some((hhea.i16(4)?, hhea.i16(6)?, hhea.i16(8)?)),
         None => None,
     };
-    if let (Some(hhea), Some(hmtx)) = (get(b"hhea"), get(b"hmtx")) {
+    if let (Some(hhea), Some(hmtx)) = (list.get(b"hhea"), list.get(b"hmtx")) {
         let metrics = usize::from(hhea.u16(34)?);
         let mut last = 0u16;
         for g in 0..usize::from(font.num_glyphs) {
             if g < metrics {
                 last = hmtx.u16(g.checked_mul(4)?)?;
-                font.advances.push(last);
-            } else {
-                font.advances.push(last);
             }
+            font.advances.push(last);
         }
     } else {
         font.num_glyphs = 0;
     }
-    if let Some(os2) = get(b"OS/2") {
-        font.os2 = Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).map(|range| range & 0x0002_0000 != 0).unwrap_or(false) });
+    if let Some(os2) = list.get(b"OS/2") {
+        font.os2 = Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0 });
     }
-    if let Some(post) = get(b"post") {
+    if let Some(post) = list.get(b"post") {
         font.fixed_pitch = post.u32(12)? != 0;
     }
     // グリフの輪郭。
-    let loca = get(b"loca");
-    let glyf = get(b"glyf");
+    let loca = list.get(b"loca");
+    let glyf = list.get(b"glyf");
     if let (Some(loca), Some(glyf)) = (loca, glyf) {
         let glyf_bytes: &[u8] = glyf.bytes;
         for g in 0..usize::from(font.num_glyphs) {
@@ -348,7 +364,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
         }
     }
     // ファミリの名前 (3, 1, 0x409 の 1)。
-    if let Some(name) = get(b"name") {
+    if let Some(name) = list.get(b"name") {
         let count = usize::from(name.u16(2)?);
         let storage = usize::from(name.u16(4)?);
         for i in 0..count {
@@ -370,7 +386,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
         }
     }
     // cmap: (3, 10)・(3, 1)・(3, 0) の順。形式 4 だけ。
-    if let Some(cmap) = get(b"cmap") {
+    if let Some(cmap) = list.get(b"cmap") {
         let subs = usize::from(cmap.u16(2)?);
         let mut cands: Vec<(u16, usize)> = Vec::new();
         for i in 0..subs {
@@ -393,7 +409,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
         // 形式 4 を読めるものを優先順に試す ((3, 10) は形式 12 が多く、読めなければ次に進む)。
         let data: &[u8] = cmap.bytes;
         for (_, offset) in cands {
-            if let Some(parsed) = data.get(offset..).and_then(cmap4) {
+            if let Some(subtable) = data.get(offset..) && let Some(parsed) = cmap4(subtable) {
                 font.cmap = parsed;
                 break;
             }

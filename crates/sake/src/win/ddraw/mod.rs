@@ -79,6 +79,8 @@ pub(crate) struct Device7 {
     pub(crate) d3d: u32,
     /// 描画先の面 (参照を一つ持つ)。
     pub(crate) surface: u32,
+    /// 描画時に直接使う変換済み頂点バッファ。装置が参照を一つ持つ。
+    pub(crate) vertex_buffer: Option<u32>,
     /// レンダーステート (0 から 255。無効なステートの値は読まない)。
     pub(crate) states: [u32; 256],
     /// BeginScene と EndScene の間か。

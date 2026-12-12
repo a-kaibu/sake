@@ -435,6 +435,9 @@ pub(super) fn drop_ref(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Resul
             // d7-addref は 3 を返す)。装置の作成で増えた参照はそのまま残る。
             let device = device7.device;
             let surface = device7.surface;
+            if let Some(vb) = device7.vertex_buffer {
+                drop_ref(win, env, vb)?;
+            }
             drop_ref(win, env, surface)?;
             orphan(win, api, device)?;
         }

@@ -419,13 +419,13 @@ fn partial_controls(p0: (f32, f32), a0: f32, p3: (f32, f32), a3: f32) -> [(f32, 
 /// - 後: 4 点のベジェを固定小数点で足した列
 /// - 変える: chain
 fn append_partial(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, p0: (f32, f32), a0: f32, p3: (f32, f32), a3: f32) {
-    let controls = partial_controls(p0, a0, p3, a3);
-    let fixed: Vec<(i64, i64)> = controls.iter().map(|&point| arcbox.xform(point)).collect();
+    let [start, first, second, end] = partial_controls(p0, a0, p3, a3);
     if chain.is_empty() {
-        chain.extend(fixed);
-    } else {
-        chain.extend(fixed.iter().skip(1).copied());
+        chain.push(arcbox.xform(start));
     }
+    chain.push(arcbox.xform(first));
+    chain.push(arcbox.xform(second));
+    chain.push(arcbox.xform(end));
 }
 
 /// 28.4 の点へベクトルを足す。

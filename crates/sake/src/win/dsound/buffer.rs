@@ -187,7 +187,7 @@ pub(super) fn get_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, sta
     let mut value = 0u32;
     if buffer.is_playing(now) {
         value |= 1;
-        if matches!(buffer.playing, Some(play) if play.looping) {
+        if buffer.is_looping() {
             value |= 4;
         }
     }

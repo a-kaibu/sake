@@ -133,6 +133,13 @@ pub(crate) struct Buffer {
 }
 
 impl Buffer {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 再生中の設定にループの指定があるか
+    fn is_looping(&self) -> bool {
+        self.playing.as_ref().is_some_and(|play| play.looping)
+    }
+
     /// 再生の周波数 — freq が 0 なら元の rate (dsound.golden の freq-after)。
     ///
     /// # 契約

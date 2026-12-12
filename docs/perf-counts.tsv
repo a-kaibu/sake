@@ -3771,14 +3771,14 @@ ramloop.2x.optimizing	jit.translated	1
 ramloop.2x.optimizing	jit.wasm_bytes	1098
 ramloop.2x.optimizing	peak_guest_bytes	1081344
 ramloop.2x.optimizing	steps	49155
-window.optimizing	alloc_bytes	6333633
-window.optimizing	alloc_bytes [API]	18021
+window.optimizing	alloc_bytes	6334333
+window.optimizing	alloc_bytes [API]	18313
 window.optimizing	alloc_bytes [入口] 呼び出しの復帰	1968
 window.optimizing	alloc_bytes [段] Effectの処理	11793
 window.optimizing	alloc_bytes [段] つなぎ	48
 window.optimizing	alloc_bytes [段] サービス	9440
 window.optimizing	alloc_bytes [段] 初回呼び出し	504022
-window.optimizing	alloc_bytes [段] 実行	114042
+window.optimizing	alloc_bytes [段] 実行	114450
 window.optimizing	alloc_bytes [段] 待ち	544
 window.optimizing	alloc_bytes [段] 持ち上げ(SSA)	1093472
 window.optimizing	alloc_bytes [段] 生成(最適化の段)	601309
@@ -3786,14 +3786,14 @@ window.optimizing	alloc_bytes [段] 簡約	823849
 window.optimizing	alloc_bytes [段] 読み込み(instantiate)	838454
 window.optimizing	alloc_bytes [段] 起動	1349848
 window.optimizing	alloc_bytes [段] 重複ロードの削減	9463
-window.optimizing	allocs	15932
-window.optimizing	allocs [API]	533
+window.optimizing	allocs	15977
+window.optimizing	allocs [API]	575
 window.optimizing	allocs [入口] 呼び出しの復帰	26
 window.optimizing	allocs [段] Effectの処理	11
 window.optimizing	allocs [段] つなぎ	2
 window.optimizing	allocs [段] サービス	5
 window.optimizing	allocs [段] 初回呼び出し	143
-window.optimizing	allocs [段] 実行	231
+window.optimizing	allocs [段] 実行	234
 window.optimizing	allocs [段] 待ち	1
 window.optimizing	allocs [段] 持ち上げ(SSA)	841
 window.optimizing	allocs [段] 生成(最適化の段)	1874
@@ -3801,23 +3801,23 @@ window.optimizing	allocs [段] 簡約	732
 window.optimizing	allocs [段] 読み込み(instantiate)	10926
 window.optimizing	allocs [段] 起動	280
 window.optimizing	allocs [段] 重複ロードの削減	79
-window.optimizing	calls [API]	546
-window.optimizing	calls [kome] advance	567
-window.optimizing	calls [kome] complete	476
-window.optimizing	calls [kome] grant	566
-window.optimizing	calls [kome] poll_effect	1537
-window.optimizing	calls [kome] publish_io	476
-window.optimizing	calls [kome] relinquish	561
+window.optimizing	calls [API]	595
+window.optimizing	calls [kome] advance	616
+window.optimizing	calls [kome] complete	518
+window.optimizing	calls [kome] grant	615
+window.optimizing	calls [kome] poll_effect	1670
+window.optimizing	calls [kome] publish_io	518
+window.optimizing	calls [kome] relinquish	610
 window.optimizing	calls [入口] 呼び出しの復帰	15
-window.optimizing	calls [参照実行] 冷たい入口	1020
-window.optimizing	calls [段] Effectの処理	567
-window.optimizing	calls [段] I/Oの終端	566
-window.optimizing	calls [段] つなぎ	847
-window.optimizing	calls [段] サービス	561
-window.optimizing	calls [段] 入力	566
-window.optimizing	calls [段] 出力	1133
+window.optimizing	calls [参照実行] 冷たい入口	1040
+window.optimizing	calls [段] Effectの処理	616
+window.optimizing	calls [段] I/Oの終端	615
+window.optimizing	calls [段] つなぎ	967
+window.optimizing	calls [段] サービス	610
+window.optimizing	calls [段] 入力	615
+window.optimizing	calls [段] 出力	1231
 window.optimizing	calls [段] 初回呼び出し	82
-window.optimizing	calls [段] 実行	561
+window.optimizing	calls [段] 実行	610
 window.optimizing	calls [段] 待ち	5
 window.optimizing	calls [段] 後始末	1
 window.optimizing	calls [段] 持ち上げ(SSA)	82
@@ -3832,7 +3832,7 @@ window.optimizing	experience.peak.guest_bytes	1085440
 window.optimizing	experience.peak.handles	3
 window.optimizing	experience.peak.objects	3
 window.optimizing	experience.peak.threads	1
-window.optimizing	fallback.cold	1020
+window.optimizing	fallback.cold	1040
 window.optimizing	fallback.inside	0
 window.optimizing	fallback.short	0
 window.optimizing	fallback.unplaced	0
@@ -3841,20 +3841,20 @@ window.optimizing	host.begin	1
 window.optimizing	host.cancel	0
 window.optimizing	host.change	2
 window.optimizing	host.close	0
-window.optimizing	host.console	476
-window.optimizing	host.console_bytes	3245
+window.optimizing	host.console	518
+window.optimizing	host.console_bytes	3537
 window.optimizing	host.finished_bytes	0
 window.optimizing	host.frame	0
 window.optimizing	host.frame_bytes	0
-window.optimizing	host.halted	566
-window.optimizing	host.input	566
+window.optimizing	host.halted	615
+window.optimizing	host.input	615
 window.optimizing	host.list	0
 window.optimizing	host.next_input	5
 window.optimizing	host.next_ready	5
-window.optimizing	host.now	568
+window.optimizing	host.now	617
 window.optimizing	host.open	0
-window.optimizing	host.poll	566
-window.optimizing	host.ran	561
+window.optimizing	host.poll	615
+window.optimizing	host.ran	610
 window.optimizing	host.read_bytes	0
 window.optimizing	host.sleep	5
 window.optimizing	host.sound	0
@@ -3863,18 +3863,18 @@ window.optimizing	host.submit	0
 window.optimizing	host.wall	0
 window.optimizing	host.write_bytes	0
 window.optimizing	instructions	95875714
-window.optimizing	jit.calls	847
-window.optimizing	jit.compiled	25225
+window.optimizing	jit.calls	967
+window.optimizing	jit.compiled	28189
 window.optimizing	jit.deduped	0
 window.optimizing	jit.flushes	0
-window.optimizing	jit.interpreted	8570
+window.optimizing	jit.interpreted	8658
 window.optimizing	jit.invalidated	0
 window.optimizing	jit.optimized	82
-window.optimizing	jit.optimized_steps	25225
+window.optimizing	jit.optimized_steps	28189
 window.optimizing	jit.translated	82
 window.optimizing	jit.wasm_bytes	106603
 window.optimizing	peak_guest_bytes	1085440
-window.optimizing	steps	33795
+window.optimizing	steps	36847
 write.full.chunk4k	alloc_bytes	8910045
 write.full.chunk4k	alloc_bytes [API]	4460552
 write.full.chunk4k	alloc_bytes [段] Effectの処理	6032

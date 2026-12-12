@@ -79,7 +79,7 @@ fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
     buffer.notify_scan_time = now;
     buffer.notify_speed = buffer.bytes_per_second();
     buffer.notify_was_playing = buffer.is_playing(now);
-    buffer.notify_looping = matches!(buffer.playing, Some(play) if play.looping);
+    buffer.notify_looping = buffer.is_looping();
 }
 
 /// SetNotificationPositions — 実機の検査 (dsound.golden の snp-*)。
@@ -175,7 +175,7 @@ fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool
     {
         let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
         let playing = buffer.is_playing(now);
-        let looping = matches!(buffer.playing, Some(play) if play.looping);
+        let looping = buffer.is_looping();
         let interval_looping = if playing { looping } else { buffer.notify_looping };
         let interval_playing = playing || buffer.notify_was_playing;
         let starting = playing && !buffer.notify_was_playing;
@@ -302,7 +302,7 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
         return None;
     }
     let current = buffer.notify_cursor;
-    let looping = matches!(buffer.playing, Some(play) if play.looping);
+    let looping = buffer.is_looping();
     let mut best: Option<u64> = None;
     for note in &buffer.notifications {
         let delta = if note.offset == STOP {
