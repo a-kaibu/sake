@@ -273,7 +273,13 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
     }
     line_to_point(win, dc, sx, sy);
     let segs: Vec<(f64, f64)> = arc_beziers_sweep(dcx, dcy, dradius, dradius, start_deg, start_deg + sweep_deg).into_iter().map(|(x, y)| (q16(x), q16(y))).collect();
-    push_beziers(win, dc, &segs, false);
+    if segs.is_empty() {
+        // 掃引が無くても退化したベジェを 1 区画だけ出す (kikizake path anglearc-8/12:
+        // 掃引 0 でも始点に制御点 3 つが並び、flatten で消える)
+        push_beziers(win, dc, &[(sx, sy), (sx, sy), (sx, sy)], false);
+    } else {
+        push_beziers(win, dc, &segs, false);
+    }
 }
 
 /// ベジェの列を記録する (装置の座標 — 生成した点は 1/16 の格子に揃える)。最後の点の種類を選べる。
