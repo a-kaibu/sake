@@ -587,6 +587,24 @@ pub(super) fn stroke_and_fill_path(win: &mut Windows, env: &mut Env<'_>, at: At,
     stroke_path(win, env, at, [dc])
 }
 
+/// DC の面の大きさ (装置の座標) — 暗黙の clip の実体化に使う。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: ビットマップか DIB の大きさ。分からなければ None
+/// - 変える: なし
+fn surface_bounds(win: &Windows, dc: u32) -> Option<super::surface::Area> {
+    let state = win.gdi.dc_ref(Hgdi(dc))?;
+    let super::Surface::Bitmap(handle) = state.surface else {
+        return None;
+    };
+    match win.gdi.bitmap(handle)? {
+        super::Bitmap::Dib(dib) => Some(dib.layout.bounds()),
+        super::Bitmap::Device(device) => Some(super::surface::Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height.cast_signed().abs()) }),
+        super::Bitmap::Default => None,
+    }
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
@@ -604,6 +622,9 @@ pub(super) fn select_clip_path(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, m
     let Some(mode) = Mode::of(mode) else {
         return Ok(Reply::Return(FALSE));
     };
+    // clip が無いときの XOR・DIFF は面の全体から引く — 暗黙の clip は面の大きさ
+    // (kikizake path clip-4/6/7: 弧の形が抜けた複雑な領域になり clipbox は 3)
+    let implicit = surface_bounds(win, dc);
     let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) else {
         return Ok(Reply::Return(FALSE));
     };
@@ -617,8 +638,11 @@ pub(super) fn select_clip_path(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, m
     let combined = match (&current.clip, mode) {
         (None, Mode::Copy) | (None, Mode::And) => rgn,
         (None, _) => {
-            consume(win);
-            return Ok(Reply::Return(TRUE));
+            let Some(bounds) = implicit else {
+                consume(win);
+                return Ok(Reply::Return(TRUE));
+            };
+            combine_scanline(&[bounds], rgn.areas(), mode)
         },
         (Some(_), Mode::Copy) => rgn,
         (Some(clip), _) => combine_scanline(clip.areas(), rgn.areas(), mode),
