@@ -256,6 +256,9 @@ pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
     }
 }
 
+/// 転送元をそのまま写す三項の ROP の番号。
+pub(super) const SRCCOPY: u8 = 0xCC;
+
 /// 三項の ROP の番号 (ROP の値の 16..24 ビット) を、ブラシ `p`・転送元 `s`・転送先 `d` の
 /// ビットごとに適用する。番号の第 (p<<2 | s<<1 | d) ビットが結果のビット。
 ///
@@ -264,6 +267,9 @@ pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
 /// - 後: ビットごとに、番号の第 (p<<2 | s<<1 | d) ビットを結果のビットにした値 @test(rop3_matches_the_named_operations)
 #[must_use]
 pub fn rop3(code: u8, p: u32, s: u32, d: u32) -> u32 {
+    if code == SRCCOPY {
+        return s;
+    }
     let pick = |set: bool, value: u32| if set { value } else { !value };
     // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
     let mut result = 0;

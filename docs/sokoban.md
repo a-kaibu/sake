@@ -32,3 +32,16 @@ target/release/sake-prof report target/games/sokoban/optimizing.sakeprof -o targ
 | optimizing の JIT 呼び出し数 | 2,081,684 | 1,137,801 |
 
 Windows 上の LLVM 20.1.8 で計測。命令数はビルドに使うコンパイラでも変わる。実時間の改善率や他のゲームへの効果はこの数字から推定しない。`target/games/sokoban/` に生の出力 `game.out`、制御文字を除いた全盤面 `boards.txt`、再生記録 `game.trace` が残る。
+
+### ウィンドウ版を使った追加計測
+
+`a6bee2a` のウィンドウ版ではゲストの命令の 81.8% が msvcrt.dll にあり、API ごとの所要時間は StretchDIBits が最も長かった。すでに緩衝を持つ流れへの出力でファイル記述子の表を引かず、SRCCOPY では三項の論理演算を展開せずに転送元を返すようにした。ロック、緩衝の貸し借り、画素の選択は共通の処理を使う。
+
+| 全面クリアまで | a6bee2a | 追加の変更後 |
+| --- | ---: | ---: |
+| コンソール版の命令数 | 7,931,615 | 7,788,626 |
+| ウィンドウ版の命令数 | 8,721,752 | 8,578,763 |
+| ウィンドウ版の optimizing の JIT 呼び出し数 | 1,152,461 | 1,141,987 |
+| StretchDIBits 300 回の合計時間の中央値 | 110.04 ms | 100.44 ms |
+
+同じゲストを使い、各ビルドで採った記録を optimizing で 5 回ずつ、毎組の先後を入れ替えて再生した。時間はこの Windows ホストでの参考値。CI では `python -B scripts/ci/test_sokoban.py` で、画面の抜け、音の破損、クリア順の違い、各実行器の異常終了を見逃さないことも確かめる。

@@ -1,6 +1,7 @@
-//! user32 の座標計算。ゲストの読み書きとウィンドウの検索は範囲外。
+//! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
-use super::{Point, Rect, frame::Insets, monitors, rects};
+use super::{Filter, Hwnd, Point, Rect, Target, frame::Insets, keys, monitors, rects};
+use crate::host::Vk;
 
 /// # 契約
 /// - 前: なし
@@ -100,4 +101,44 @@ fn user_monitor_overlap() {
     let overlap = l < r && t < b;
     assert_eq!(monitors::clipped(rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
     assert_eq!(monitors::on_screen(rect), if left < right && top < bottom { overlap } else { inside });
+}
+
+/// 実機の PeekMessageA で確認した番号の規則。閉区間への射影が元の番号と一致するかを
+/// 調べ、両端の順で内側と外側を選ぶ。上限なしなら最大番号までとする。
+#[kani::proof]
+fn user_message_filter() {
+    let [first, last, number, hwnd, window]: [u32; 5] = kani::any();
+    let upper = if last == 0 { u32::MAX } else { last };
+    let inside = number.clamp(first.min(upper), first.max(upper)) == number;
+    let selected = inside == (first <= upper);
+    let accepts = |target| Filter::new(target, first, last).accepts(hwnd, number);
+    assert_eq!(accepts(Target::Any), selected);
+    assert_eq!(accepts(Target::Thread), selected && hwnd == 0);
+    assert_eq!(accepts(Target::Window(Hwnd(window))), selected && hwnd == window);
+}
+
+/// guest/keyboard.golden の A と空白の例を英字全体へ広げた ASCII の規則。
+/// Ctrl は下位 5 ビット、大小文字は 0x20 の差。各修飾の無関係なビットも任意。
+#[kani::proof]
+#[kani::unwind(14)]
+fn user_us_letters_and_space() {
+    let code: u8 = kani::any();
+    kani::assume(code == b' ' || code.is_ascii_uppercase());
+    let [shift, ctrl, alt, caps]: [u8; 4] = kani::any();
+    let mut bytes = [0u8; 256];
+    bytes[0x10] = shift;
+    bytes[0x11] = ctrl;
+    bytes[0x12] = alt;
+    bytes[0x14] = caps;
+    let expected = if ctrl >= 128 && alt >= 128 {
+        None
+    } else if code == b' ' {
+        Some(b' ')
+    } else if ctrl >= 128 {
+        Some(code & 0x1f)
+    } else {
+        let lower = matches!((shift >= 128, caps % 2), (false, 0) | (true, 1));
+        Some(if lower { code | 0x20 } else { code })
+    };
+    assert_eq!(keys::us_char(Vk(code), &keys::Keys::from_bytes(bytes)), expected);
 }

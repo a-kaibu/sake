@@ -1512,7 +1512,7 @@ verified = ["insertmenu.golden: string.null, string.full, string.short, string.o
 module = "user32"
 name = "GetMessageA"
 args = 4
-contract = "PeekMessageA (PM_REMOVE) と同じ順で取り出す。無ければ、列に何か入るか、選び方に合うタイマの次の期限まで待つ。WM_QUIT なら 0、他は TRUE。無いウィンドウは -1 と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "PeekMessageA (PM_REMOVE) と同じ宛先・番号の選び方と順で取り出す。無ければ、列に何か入るか、選び方に合うタイマの次の期限まで待つ。WM_QUIT なら 0、他は TRUE。無いウィンドウは -1 と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
 verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread, get.quit", "input.golden: quit"]
 
@@ -4588,7 +4588,7 @@ verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstin
 module = "user32"
 name = "PeekMessageA"
 args = 5
-contract = "先に他から送られた活性化の変化を手続きへ渡し、それから投函したメッセージ (古い順)、WM_QUIT、入力のメッセージ (届いた順)、描き直しの WM_PAINT、期限を過ぎたタイマの WM_TIMER の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG (時刻とカーソルの位置を含む) へ書いて TRUE。マウスとホイールの入力は見るたびに WM_NCHITTEST を送り、取り除くマウスの入力は続けて WM_SETCURSOR (HIWORD は元のメッセージ) を送る。取り除くときに二度押しを判定し (CS_DBLCLKS、500 ミリ秒、4×4)、同期のキーの状態を変える。PM_REMOVE なら取り出す (タイマは次の期限へ進む。WM_PAINT は描き直すまで残る)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "先に他から送られた活性化の変化を手続きへ渡し、それから投函したメッセージ (古い順)、WM_QUIT、入力のメッセージ (届いた順)、描き直しの WM_PAINT、期限を過ぎたタイマの WM_TIMER の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG (時刻とカーソルの位置を含む) へ書いて TRUE。番号の上限 0 は下限以上を選び、他は両端を含む区間の内側 (逆順なら外側) を選ぶ。マウスとホイールの入力は見るたびに WM_NCHITTEST を送り、取り除くマウスの入力は続けて WM_SETCURSOR (HIWORD は元のメッセージ) を送る。取り除くときに二度押しを判定し (CS_DBLCLKS、500 ミリ秒、4×4)、同期のキーの状態を変える。PM_REMOVE なら取り出す (タイマは次の期限へ進む。WM_PAINT は描き直すまで残る)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["PM_QS_* の指定", "クライアントの外の当たり (WM_NCHITTEST が HTCLIENT 以外)"]
 verified = ["window.golden: peek.keep, peek, peek.empty, timer.none", "input.golden: peek.keep, peek.keep.msg"]
 

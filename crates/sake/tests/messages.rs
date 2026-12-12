@@ -64,6 +64,31 @@ mod messages {
         Filter::new(target, first, last)
     }
 
+    /// 実機でスレッド宛てに 1 件ずつ投函し PeekMessageA (PM_NOREMOVE) で測定。
+    /// 行が下限、列が上限。下位ビットから順に messages の各番号を選ぶかを表す。
+    #[test]
+    fn exhaustive_message_ranges() {
+        let bounds = [0, 0x100, 0x101, 0x102, 0x400, 0xffff];
+        let messages = [0, 0x100, 0x101, 0x102, 0x400, 0x8000, 0xfffe, 0xffff];
+        let measured: [[u8; 6]; 6] = [
+            [0xff, 0x03, 0x07, 0x0f, 0x1f, 0xff],
+            [0xfe, 0x02, 0x06, 0x0e, 0x1e, 0xfe],
+            [0xfc, 0xf9, 0x04, 0x0c, 0x1c, 0xfc],
+            [0xf8, 0xf1, 0xf3, 0x08, 0x18, 0xf8],
+            [0xf0, 0xe1, 0xe3, 0xe7, 0x10, 0xf0],
+            [0x80, 0x01, 0x03, 0x07, 0x0f, 0x80],
+        ];
+        for (first, row) in bounds.into_iter().zip(measured) {
+            for (last, mut mask) in bounds.into_iter().zip(row) {
+                let filter = Filter::new(Target::Thread, first, last);
+                for number in messages {
+                    assert_eq!(filter.accepts(0, number), mask & 1 != 0, "{first:#x}..={last:#x} message={number:#x}");
+                    mask >>= 1;
+                }
+            }
+        }
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig { cases: 400, ..ProptestConfig::default() })]
 

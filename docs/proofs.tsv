@@ -24,3 +24,5 @@ user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_client_edges	1	任意の i32 の四辺と枠幅について窓への拡張とクライアントへの縮小の合成が逆転を補正した元の矩形。様式選択・メニュー・ゲストメモリを除く
 user_monitor_overlap	1	任意の i32 の点・矩形と仮想の単一画面 1024×768。画面内の点、交差領域、空の矩形を左上の点として検索する規則。旗・窓の検索・呼び返し・ゲストメモリを除く
+user_message_filter	1	任意の u32 のメッセージ番号、上下限、宛先に対する Filter の判定。全宛先・スレッド・指定窓の 3 種と上限なし・逆順を含む。窓の有効性、終了コード、取り出し順と待機を除く
+user_us_letters_and_space	14	米国配列の英字 26 キーと空白。Shift・Ctrl・Alt・Caps Lock の各状態は任意の u8、残りは 0。us_char の ASCII 値か変換なしを検査。キーの解放、列への投函、ゲストメモリを除く

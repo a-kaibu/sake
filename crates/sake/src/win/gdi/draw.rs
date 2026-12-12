@@ -7,7 +7,7 @@
 use super::api::{dc_ref_of, read_guest, write_guest};
 use super::arc;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
-use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
+use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::wide;
 use super::Attributes;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
@@ -2448,11 +2448,6 @@ pub(super) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u
     }
     Ok(Reply::Return(TRUE))
 }
-
-/// GDI の SetPolyFillMode の塗りの形の番号。
-///
-/// SRCCOPY。
-const SRCCOPY: u8 = 0xCC;
 
 /// DC の論理の (x, y) へ、DIB のビットマップ `bitmap` の全体をそのまま写す (IPicture::Render の、絵と同じ大きさで
 /// 上下を返さない描画)。

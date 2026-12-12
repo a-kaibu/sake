@@ -227,7 +227,8 @@ int _flsbuf(int c, FILE *stream) {
 /* stdout と stderr が端末なら、一つの呼び出しの間だけ緩衝を貸す (msvcrt の _stbuf)。 */
 int lend_buffer(FILE *stream) {
     int which;
-    if (!fd_is_device(stream->_file)) {
+    /* 緩衝を持つ流れには貸さない。文字を出すたびに fd の表を引かずに済む。 */
+    if (any_buffer(stream) || !fd_is_device(stream->_file)) {
         return 0;
     }
     if (stream == &_iob[1]) {
@@ -235,9 +236,6 @@ int lend_buffer(FILE *stream) {
     } else if (stream == &_iob[2]) {
         which = 1;
     } else {
-        return 0;
-    }
-    if (any_buffer(stream)) {
         return 0;
     }
     if (std_buffers[which] == NULL && (std_buffers[which] = (char *)malloc(INTERNAL_BUFSIZ)) == NULL) {

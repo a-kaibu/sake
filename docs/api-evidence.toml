@@ -98,6 +98,18 @@ test = "sake win::user::geometry_tests::exhaustive_rect_byte_positions"
 domain = "共有する RECT の符号化・復号のみ。16 バイトのうち 1 バイトを 0..255、残りを 0 にした 4096 組。各 API の座標の選択、構造体の配置、ゲストメモリは除く"
 
 [[check]]
+apis = ["user32!GetMessageA", "user32!PeekMessageA"]
+clauses = []
+kani = "user_message_filter"
+test = "sake::messages messages::exhaustive_message_ranges"
+domain = "スレッド宛ての投函。上下限各 6 値 × 番号 8 値の全 288 組を実機の PeekMessageA の選択結果と照合。Filter のみで、待機・取り出し順・ゲストメモリを除く"
+
+[[check]]
+apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]
+clauses = []
+kani = "user_us_letters_and_space"
+
+[[check]]
 apis = ["user32!MonitorFromPoint", "user32!MonitorFromRect", "user32!MonitorFromWindow", "user32!EnumDisplayMonitors"]
 clauses = []
 kani = "user_monitor_overlap"

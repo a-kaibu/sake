@@ -635,6 +635,7 @@ sake::menuicon menuicon::any_working_host_matches_windows
 sake::menuicon menuicon::the_default_host_matches_windows
 sake::menustate menustate::any_working_host_matches_windows
 sake::menustate menustate::the_default_host_matches_windows
+sake::messages messages::exhaustive_message_ranges
 sake::messages messages::taking_follows_the_windows_order
 sake::metricfirst metricfirst::any_working_host_matches_windows
 sake::metricfirst metricfirst::the_default_host_matches_windows
