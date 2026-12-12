@@ -144,7 +144,12 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
     入力のプローブを書き、前向き変換の段階 (整数のままか f32 か) を直接測る
 - curve 8 件 — 領域の走査の残差。記録と平坦化は一致 (GetPath 出力で厳密)、走査だけが
   ずれる。sliver 図形 (inverted box の pie など) で mine が空・oracle が 1 行など
-- arcflat 1 件 (51) — 反転箱の cw の径の角度
+- arcflat 1 件 (51) — 反転箱の cw の径の角度。機構は特定済み: 径の始点 (159,-136) は
+  箱の中心の水平線上 (dy=0) で角度は象限境界ちょうど 0 度。縦反転の箱では ay の符号が
+  角度の向きを反転し、sake は始めに退化トリプルを出すが oracle は出さない。
+  モデル (gdiarc.rs arc()) は cw なら構築前に t/b を swap して正順化し、径の角度は
+  論理の箱で `arctan((x-cx)/ax, (y-cy)/ay)` — ay=(t-b)/2 は swap 後の値で負になりうる。
+  直すには arc() の構築をモデルに移植するのが筋 (arcfix/arcpath/rrgrid の回帰検証つき)
 - widen 21 件 — kikizake の作者も未解明の最深井戸。ペン掃引の輪郭構築。
   内部の固定小数点の地証を取るには kikizake のモデル (lib crate) をハーネスにする手がある
   - 解剖済みの構造: 出力は外側レールの図 + 内側レールの図の 2 図形。角はマイタ/ベベルの
