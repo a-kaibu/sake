@@ -544,6 +544,16 @@ pub(super) enum RoundRectSeg {
 /// - 失敗: 何も変えない
 pub(super) fn roundrect_controls_dir(l: i64, t: i64, r: i64, b: i64, corner: (i32, i32), cw: bool) -> ((i64, i64), Vec<RoundRectSeg>) {
     let arcbox = ArcBox::new(l, t, r, b);
+    // 角の直径に 0 があると丸めは消えてただの矩形になる — 角の弧は出ず辺の線だけ
+    // (kikizake path arcpath-25/48/90: 角 21x0 や 0x17 でも 4 点の矩形)
+    if corner.0 == 0 || corner.1 == 0 {
+        let _ = cw;
+        return (arcbox.a, vec![
+            RoundRectSeg::Line(arcbox.b),
+            RoundRectSeg::Line(arcbox.c),
+            RoundRectSeg::Line(arcbox.d),
+        ]);
+    }
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let half_w = ef_half_diff(ir, il);
     let half_h = ef_half_diff(ib, it);
