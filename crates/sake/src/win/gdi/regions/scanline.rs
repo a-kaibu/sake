@@ -374,6 +374,21 @@ fn clamp64(v: i128) -> i64 {
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(crate) fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
+    polygon_rows_scaled(verts, winding, 0)
+}
+
+/// 2^shift にスケールした頂点の走査 — 走査線は 1 画素ごと (スケールで 2^shift)。
+/// PathToRegion は 1/16 精度の頂点を shift 4 で渡す (実機の RGNDATA プローブで確定:
+/// 走査線は整数の画素・両端は ceil・右は排他)。
+///
+/// # 契約
+/// - 前: 頂点は 2^shift 倍の整数
+/// - 拒む: 失敗しない
+/// - 後: 行ごとの矩形の列 (画素の単位、同じ区間の続く行は縦に繋げたもの)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(crate) fn polygon_rows_scaled(verts: &[(i64, i64)], winding: bool, shift: u32) -> Vec<Area> {
+    let step: i64 = 1i64 << shift;
     let mut out = Vec::new();
     let ymin = verts.iter().map(|v| v.1).min().unwrap_or(0);
     let ymax = verts.iter().map(|v| v.1).max().unwrap_or(0);
@@ -403,7 +418,12 @@ pub(crate) fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
     let mut next_edge = 0usize;
     let mut active: Vec<&PolyEdge> = Vec::new();
     let mut open: Vec<(i64, i64, i64)> = Vec::new();
+    // 最初の走査線は ymin を含む最小のグリッド (ymin ちょうどならそれ自身)
     let mut y = ymin;
+    let rem = y.checked_rem(step).unwrap_or(0);
+    if rem != 0 {
+        y = y.saturating_add(if rem < 0 { -rem } else { step - rem });
+    }
     while y < ymax {
         active.retain(|edge| edge.bottom > y);
         while let Some(edge) = edges.get(next_edge) {
@@ -422,29 +442,52 @@ pub(crate) fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
         let ordered: Vec<Crossing> = crossings.into_iter().map(|(crossing, _)| crossing).collect();
         let mut spans = Vec::new();
         for (lo, hi) in pair_crossings(&ordered, winding) {
-            // 整数の x で lo 以上 hi より小さい (左は整数の交差を含み右は含まない —
-            // kikizake region.txt の poly)。左は ceil(lo)、右は ceil(hi) (排他)。den は正に直してある。
-            let left = clamp64(floor_div128(lo.num.saturating_add(lo.den).saturating_sub(1), lo.den));
-            let right = clamp64(floor_div128(hi.num.saturating_add(hi.den).saturating_sub(1), hi.den));
+            // 左は ceil(lo)、右は ceil(hi) (排他) — 交差の有理数をスケールのまま ceil する。
+            // den は正に直してある。画素への換算はあとの ceil_div_scaled が一度だけ行う。
+            let left = floor_div128(lo.num.saturating_add(lo.den).saturating_sub(1), lo.den);
+            let right = floor_div128(hi.num.saturating_add(hi.den).saturating_sub(1), hi.den);
             if right > left {
                 spans.push((left, right));
             }
         }
-        let same = open.len() == spans.len() && open.iter().zip(spans.iter()).all(|(&(ol, or_, _), &(rl, rr))| (ol, or_) == (rl, rr));
-        if !same {
-            for (l, r, top) in open.drain(..) {
-                out.push(Area { left: l, top, right: r, bottom: y });
-            }
-            for (l, r) in spans {
-                open.push((l, r, y));
+        // 行は画素の単位 — y は step の倍数なので割り切れる。区間の両端は 2^shift で ceil
+        let ydev = y.checked_div(step).unwrap_or(0);
+        let scale = i128::from(step);
+        let mut spans_dev = Vec::new();
+        for (l, r) in spans {
+            let ld = clamp64(ceil_div_scaled(l, scale));
+            let rd = clamp64(ceil_div_scaled(r, scale));
+            if rd > ld {
+                spans_dev.push((ld, rd));
             }
         }
-        y = y.saturating_add(1);
+        let same = open.len() == spans_dev.len() && open.iter().zip(spans_dev.iter()).all(|(&(ol, or_, _), &(rl, rr))| (ol, or_) == (rl, rr));
+        if !same {
+            for (l, r, top) in open.drain(..) {
+                out.push(Area { left: l, top, right: r, bottom: ydev });
+            }
+            for (l, r) in spans_dev {
+                open.push((l, r, ydev));
+            }
+        }
+        y = y.saturating_add(step);
     }
+    let bottom = clamp64(ceil_div_scaled(i128::from(ymax), i128::from(step)));
     for (l, r, top) in open.drain(..) {
-        out.push(Area { left: l, top, right: r, bottom: ymax });
+        out.push(Area { left: l, top, right: r, bottom });
     }
     out
+}
+
+/// スケールした x を画素に切り上げる — ceil(v / scale) (scale は正)。
+///
+/// # 契約
+/// - 前: scale は正
+/// - 後: ceil(v/scale)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn ceil_div_scaled(v: i128, scale: i128) -> i128 {
+    floor_div128(v.saturating_add(scale).saturating_sub(1), scale)
 }
 
 

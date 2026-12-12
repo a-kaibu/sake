@@ -17,6 +17,7 @@ pub(crate) mod dibcopy;
 pub mod object;
 pub mod palette;
 mod path;
+mod pathflat;
 pub(crate) mod pathrec;
 pub mod pen;
 pub mod regions;

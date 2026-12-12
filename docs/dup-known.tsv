@@ -7,8 +7,8 @@ fragment	crates/sake/src/win/user/rects.rs#inflate_rect crates/sake/src/win/user
 fragment	crates/sake/src/win/user/rects.rs#intersect_rect crates/sake/src/win/user/rects.rs#union_rect	2つの矩形を読む骨格は共通だが、組み立てる矩形 (重なりと囲み) と戻り値の規則は別。意図した写し
 fragment	crates/sake/src/win/gdi/regions.rs#create_rect_rgn_indirect crates/sake/src/win/gdi/regions.rs#rect_in_region	RECT を読んで矩形にする骨格は共通だが、片方は領域を作り片方は重なりを調べる。意図した写し
 fragment	crates/sake/src/win/gdi/regions.rs#get_rgn_box crates/sake/src/win/gdi/regions.rs#rect_in_region	領域を取り出す骨格は共通だが、片方は囲む矩形を書き片方は重なりを調べる。意図した写し
-fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
-fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
+fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows_scaled crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
+fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows_scaled crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rgn crates/sake/src/win/gdi/draw.rs#frame_rgn	領域を取り出して走る骨格は共通だが、片方は全面を塗り片方は縁だけを塗る。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rgn crates/sake/src/win/gdi/draw.rs#frame_rgn crates/sake/src/win/gdi/draw.rs#invert_rgn crates/sake/src/win/gdi/draw.rs#paint_rgn	領域を取り出して走る骨格は共通だが、塗り方がそれぞれ違う。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#poly_polygon crates/sake/src/win/gdi/draw.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し

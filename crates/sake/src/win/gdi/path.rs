@@ -3,6 +3,7 @@
 //! AbortPath はいつでも TRUE で記録も閉じたパスも捨てる。
 
 use super::api::write_guest;
+use super::pathflat::hfd32_flatten;
 use super::DcState;
 use super::Hgdi;
 use crate::end::End;
@@ -269,17 +270,25 @@ fn flatten_points(points: &[(f64, f64, u8)]) -> Vec<(f64, f64, u8)> {
     out
 }
 
-/// ベジェの再帰の分割 — 中点を整数に丸めながら (実機の走査に合わせる)。深さの上限つき。
+/// ベジェを win32k の HFD32 で直線に展開する。座標が境界を外れるときだけ旧来の二分に退く。
 /// # 契約
 /// - 前: なし
 /// - 拒む: 失敗しない
-/// - 後: 平らなら終点を line で足し、そうでなければ半分に分けて再帰する
+/// - 後: 平らに展開した点を line として足す (種類の閉じる印は最後に保つ)
 /// - 変える: out
 fn flatten_bezier(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f64), close: u8, out: &mut Vec<(f64, f64, u8)>, depth: u32) {
+    if let Some(pts) = hfd32_flatten([p0, p1, p2, p3]) {
+        let n = pts.len();
+        for (i, (x, y)) in pts.into_iter().enumerate() {
+            let c = if i + 1 == n { close } else { 0 };
+            out.push((x, y, PT_LINETO | c));
+        }
+        return;
+    }
     flatten_bezier_f(p0, p1, p2, p3, close, out, depth);
 }
 
-/// 実数の再帰の分割 — 連続のまま分け、葉の終点も連続のまま足す (丸めは GetPath が一度だけ)。
+/// 実数の再帰の分割 — HFD32 の境界を外れたときの退避。連続のまま分ける。
 /// # 契約
 /// - 前: なし
 /// - 拒む: 失敗しない
@@ -317,7 +326,6 @@ fn bezier_flat_f(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f64))
     n1.max(n2) < (2.0 / 3.0) * (2.0 / 3.0)
 }
 
-
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
@@ -345,6 +353,24 @@ fn figures_of(points: &[(f64, f64, u8)]) -> Vec<Vec<(i64, i64)>> {
             figures.push(Vec::new());
         }
         figures.last_mut().unwrap().push((round(x), round(y)));
+    }
+    figures
+}
+
+/// パスを 16 倍の固定小数点の図に分ける — 領域の走査用 (実機は POINTFIX のまま走査する)。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: ベジェを直線に展開し、move で区切った図ごとの 16 倍の頂点の列
+fn figures_scaled(points: &[(f64, f64, u8)]) -> Vec<Vec<(i64, i64)>> {
+    let flat = flatten_points(points);
+    let scale = |v: f64| -> i64 { super::xform::round_half_up(v * 16.0) };
+    let mut figures: Vec<Vec<(i64, i64)>> = Vec::new();
+    for (x, y, kind) in flat {
+        if kind & 6 == PT_MOVETO || figures.is_empty() {
+            figures.push(Vec::new());
+        }
+        figures.last_mut().unwrap().push((scale(x), scale(y)));
     }
     figures
 }
@@ -529,8 +555,8 @@ pub(super) fn path_to_region(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u
 fn region_of_path(win: &Windows, dc: u32) -> Option<super::surface::Region> {
     let winding = win.gdi.dc_ref(Hgdi(dc)).is_some_and(|state| state.attributes.polyfill == 2);
     let points = &closed_path(win, dc)?.points;
-    let figures = figures_of(points);
-    use super::regions::{Mode, combine_scanline, polygon_rows_pub};
+    let figures = figures_scaled(points);
+    use super::regions::{Mode, combine_scanline, polygon_rows_scaled_pub};
     use super::surface::Region;
     let mut region: Region = combine_scanline(&[], &[], Mode::Or);
     let mut ymax = i64::MIN;
@@ -539,12 +565,14 @@ fn region_of_path(win: &Windows, dc: u32) -> Option<super::surface::Region> {
             continue;
         }
         ymax = ymax.max(verts.iter().map(|v| v.1).max().unwrap_or(0));
-        let rows = polygon_rows_pub(verts, winding);
+        let rows = polygon_rows_scaled_pub(verts, winding, 4);
         let piece = combine_scanline(&rows, &[], Mode::Or);
         region = combine_scanline(region.areas(), piece.areas(), Mode::Or);
     }
     if ymax > i64::MIN {
-        region = region.with_extended_bottom(ymax);
+        // ymax は 16 倍 — 画素には切り上げ (実機の rcBound は ceil)
+        let bottom = ymax.div_euclid(16) + i64::from(ymax.rem_euclid(16) != 0);
+        region = region.with_extended_bottom(bottom);
     }
     Some(region)
 }

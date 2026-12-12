@@ -22,7 +22,7 @@ mod scanline;
 pub(crate) use scanline::{Mode, combine_scanline};
 use scanline::polygon_rows;
 
-pub(crate) use scanline::polygon_rows as polygon_rows_pub;
+pub(crate) use scanline::polygon_rows_scaled as polygon_rows_scaled_pub;
 
 /// 領域の関数。
 pub static APIS: [Api; 14] = [
