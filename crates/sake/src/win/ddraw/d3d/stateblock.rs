@@ -184,23 +184,20 @@ pub(in crate::win::ddraw) fn capture_state_block(win: &mut Windows, _: &mut Env<
     const API: &str = "IDirect3DDevice7::CaptureStateBlock";
     let index = block_index(API, token)?;
     let dev = device7_mut(win, API, this)?;
-    let states = dev.states;
-    match dev.state_blocks.get_mut(index) {
-        None => Err(unsupported(API, "割り当てたことのない状態ブロックのトークン")),
-        Some(None) => Ok(Reply::Return(DD_OK)),
-        Some(Some(super::super::StateBlock(kind, pairs))) => {
-            if *kind == 0 {
-                // begin/end のブロック — ステートの集合を保って今の値に
-                for (st, value) in pairs.iter_mut() {
-                    let at = usize::try_from(*st).unwrap_or(usize::MAX);
-                    *value = states.get(at).copied().unwrap_or(0);
-                }
-            } else {
-                *pairs = capture_states(&states, *kind);
-            }
-            Ok(Reply::Return(DD_OK))
+    let slot = dev.state_blocks.get_mut(index).ok_or(unsupported(API, "割り当てたことのない状態ブロックのトークン"))?;
+    let Some(block) = slot.as_mut() else {
+        return Ok(Reply::Return(DD_OK));
+    };
+    if block.0 == 0 {
+        // begin/end のブロック — ステートの集合を保って今の値に
+        for (st, value) in &mut block.1 {
+            let at = usize::try_from(*st).unwrap_or(usize::MAX);
+            *value = dev.states.get(at).copied().unwrap_or(0);
         }
+    } else {
+        block.1 = capture_states(&dev.states, block.0);
     }
+    Ok(Reply::Return(DD_OK))
 }
 
 /// IDirect3DDevice7::DeleteStateBlock。ブロックを消す。
@@ -217,12 +214,6 @@ pub(in crate::win::ddraw) fn delete_state_block(win: &mut Windows, _: &mut Env<'
     const API: &str = "IDirect3DDevice7::DeleteStateBlock";
     let index = block_index(API, token)?;
     let dev = device7_mut(win, API, this)?;
-    match dev.state_blocks.get_mut(index) {
-        None => Err(unsupported(API, "割り当てたことのない状態ブロックのトークン")),
-        Some(None) => Ok(Reply::Return(D3DERR_INVALIDSTATEBLOCK)),
-        Some(slot) => {
-            *slot = None;
-            Ok(Reply::Return(DD_OK))
-        }
-    }
+    let slot = dev.state_blocks.get_mut(index).ok_or(unsupported(API, "割り当てたことのない状態ブロックのトークン"))?;
+    Ok(Reply::Return(if slot.take().is_some() { DD_OK } else { D3DERR_INVALIDSTATEBLOCK }))
 }

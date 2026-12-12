@@ -228,6 +228,8 @@ int WINAPI entry(void) {
     hr = d7->vtbl->create_vertex_buffer(d7, &vd, &vb, 0);
     line("cvb-ok", (DWORD)hr);
     line("cvb-nonnull", vb != NULL ? 1 : 0);
+    line("vb-first", vb->vtbl->add_ref(vb));
+    line("vb-before", vb->vtbl->release(vb));
     /* サイズの違う desc */
     zero_bytes(&vd, sizeof vd);
     vd.size = sizeof vd + 4;
@@ -303,6 +305,8 @@ int WINAPI entry(void) {
         hr = dev->vtbl->draw_primitive_vb(dev, D3DPT_TRIANGLELIST, vb, 0, 3, 0);
         dev->vtbl->end_scene(dev);
         line("drawvb", (DWORD)hr);
+        line("vb-bound", vb->vtbl->add_ref(vb));
+        line("vb-after", vb->vtbl->release(vb));
         put("drawvb-px=");
         put_hex(peek(rt));
         put("\r\n");
@@ -345,9 +349,9 @@ int WINAPI entry(void) {
     }
     hr = vb->vtbl->unlock(vb);
     line("unlock2", (DWORD)hr);
-    /* 索引のある描画 — 頂点 0・1・2 を 2・1・0 の順で */
+    /* 索引のある描画 — drawivb-four で読む 4 個目の索引も用意する */
     {
-        static const WORD idx[3] = {0, 1, 2};
+        static const WORD idx[4] = {0, 1, 2, 0};
         D3DRECT all = {0, 0, 8, 8};
         dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
         dev->vtbl->set_render_state(dev, 22, 1);
@@ -358,7 +362,7 @@ int WINAPI entry(void) {
         put("drawivb-px=");
         put_hex(peek(rt));
         put("\r\n");
-        /* 検査 — 未知の種類・0 の索引数・奇数の索引数 */
+        /* 検査 — 未知の種類・0 の索引数・3 の倍数でない索引数 */
         dev->vtbl->begin_scene(dev);
         hr = dev->vtbl->draw_indexed_primitive_vb(dev, 99, vb, 0, 3, (WORD *)idx, 3, 0);
         line("drawivb-badtype", (DWORD)hr);
@@ -391,11 +395,9 @@ int WINAPI entry(void) {
         put_hex(back.numverts);
         put("\r\n");
     }
-    /* 参照の数 — 実機では作ったとき 2。足すと 3、3 度減らすと 0 */
+    /* 同じ頂点バッファを何度使っても、装置が持つ参照は 1 個。 */
     line("vb-addref", vb->vtbl->add_ref(vb));
     line("vb-release1", vb->vtbl->release(vb));
-    line("vb-release-final", vb->vtbl->release(vb));
-    line("vb-release-last", vb->vtbl->release(vb));
     /* XYZ+DIFFUSE の頂点バッファ — 変換と z のクリッピングが VB でも効くか */
     {
         VB *xvbm;
@@ -429,6 +431,8 @@ int WINAPI entry(void) {
         hr = dev->vtbl->draw_primitive_vb(dev, D3DPT_TRIANGLELIST, xvbm, 0, 3, 0);
         dev->vtbl->end_scene(dev);
         line("drawxyzvb", (DWORD)hr);
+        /* XYZ の描画で以前のバッファが外れた後、作成した本人の参照を返す。 */
+        line("vb-release-final", vb->vtbl->release(vb));
         put("drawxyzvb-px=");
         put_hex(peek(rt));
         put("\r\n");
@@ -449,6 +453,7 @@ int WINAPI entry(void) {
         put("drawixyzvb-px=");
         put_hex(peek(rt));
         put("\r\n");
+        line("xyz-release", xvbm->vtbl->release(xvbm));
     }
     ExitProcess(42);
     return 0;

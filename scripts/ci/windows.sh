@@ -2,7 +2,8 @@
 # Windows 実機で縦断シナリオのゲストを動かし、guest/<名前>.golden と終了コード (既定は 42、
 # exits に書いたゲストはその値) に一致することを確かめる。guest/<名前>.stderr があれば、標準エラーも
 # それと比べる。続けて同じ実行ファイルを sake (実ホスト) でも動かし、同じ結果になることを
-# 確かめる (実機・sake の実ホスト・sake の偽ホスト (cargo test) の三者が一致する)。
+# 確かめる。CI の実機には windows-2025 の測定差分を適用し、sake の実ホスト・偽ホスト
+# (cargo test) は共に元の golden と完全一致することを求める。
 #
 # 先に全てのゲストを実機で確かめてから sake を動かす (実機の出力が golden と違えば、その差を
 # 先に全て出す)。
@@ -11,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # 実機と比べるゲスト。guest/ の全ての .golden がここにある (sake-lint の golden-on-windows)。
-guests=(headless window gdi audio dsound input gui ddraw ddflip ddpal dddc ddlock ddkey ddclip ddcaps ddenum ddquery ddsurfq ddmode ddrest ddlegacy ddobj ddver ddover ddstretch gdihatch gdipat gdiblend gditrans gdimask gdiplg gdigrad gdistr gdiline gdicurve gdipoly gdiround gdiframe gdibits gdistretch gditodev gdiget gdirect gdiarc gdirgn gdirgn2 gdixform gdipath gdiellrgn gdiclip gdifont gdifont0 gdidraw gditext compute tls critsec dll x87 crt slots process environ crtstart seek cp932 stdio printf threadexit jump locale locks atof signal abort amsgexit modules mutex clock dynamic mmtimer image owndc keyboard acp mbcs nls version frame sdlwindow screen cursor joystick heap semaphore track capture calendar tangent folders wavetext mfstack mfinvalid mfzero mfdenormal mfoverflow mfunderflow mfinexact seh sehunhandled sehsearch sehrefuse sehdisposition sehsafe sehnoseh sehbottom vmfail addr16 vquery globalmem registry lstr lcdump loadex imgwrite loadstr metrics devcaps metricfirst sehunwindro sehbadtarget palette stock icons muldiv atoms spi heapcreate envw rescursor spifirst monitors ctype compcheck procid casemap namedmutex fonts curdir spikrkr windir sse xmunhandled resicon oemchar accel menu coinit timecaps charlower delphiapp suspended affinity krkrboot mixer tickcount mcistring filesec findfile krkrpaths devbitmap krkrmisc kmisc widefiles wndthread dostime wintext findres dcstate exename menustate setmenu setmenuerr killmenu showframed menuicon createerr iconerr onceadjust oncemetrics oncemenu iconfirst onceinfo oncepopup onceadjustex oncemisc iconadjust oncesetitem onceinput oncedraw oncepeek olepicture dibcaps translateaccel createfont insertmenu fontenum fontselect d3d7enum d3dver d3d7dev d3d7draw d3d7tri d3d7line d3d7fmt d3d7rt d3d7vp d3d7tex d3d7idx d3d7blend d3d7atest d3d7tss d3d7tex32 d3d7xform d3d7vb d3d7ckey d3d7vert d3d7light d3d7zbuf d3d7pv d3d7misc d3d7fog d3d7csv d3d7pvs d3d7sb d3d7clip d3d7dps d3d7load)
+guests=(headless window gdi audio dsound input gui ddraw ddflip ddpal dddc ddlock ddkey ddclip ddcaps ddenum ddquery ddsurfq ddmode ddrest ddlegacy ddobj ddver ddover ddstretch gdihatch gdipat gdiblend gditrans gdimask gdiplg gdigrad gdistr gdiline gdicurve gdiellsweep gdipoly gdiround gdiframe gdibits gdistretch gditodev gdiget gdirect gdiarc gdirgn gdirgn2 gdipath gdixform gdiellrgn gdiclip gdifont gdifont0 gdidraw gditext compute tls critsec dll x87 crt slots process environ crtstart seek cp932 stdio printf threadexit jump locale locks atof signal abort amsgexit modules mutex clock dynamic mmtimer image owndc keyboard acp mbcs nls version frame sdlwindow screen cursor joystick heap semaphore track capture calendar tangent folders wavetext mfstack mfinvalid mfzero mfdenormal mfoverflow mfunderflow mfinexact seh sehunhandled sehsearch sehrefuse sehdisposition sehsafe sehnoseh sehbottom vmfail addr16 vquery globalmem registry lstr lcdump loadex imgwrite loadstr metrics devcaps metricfirst sehunwindro sehbadtarget palette stock icons muldiv atoms spi heapcreate envw rescursor spifirst monitors ctype compcheck procid casemap namedmutex fonts curdir spikrkr windir sse xmunhandled resicon oemchar accel menu coinit timecaps charlower delphiapp suspended affinity krkrboot mixer tickcount mcistring filesec findfile krkrpaths devbitmap krkrmisc kmisc widefiles wndthread dostime wintext findres dcstate exename menustate setmenu setmenuerr killmenu showframed menuicon createerr iconerr onceadjust oncemetrics oncemenu iconfirst onceinfo oncepopup onceadjustex oncemisc iconadjust oncesetitem onceinput oncedraw oncepeek olepicture dibcaps translateaccel createfont insertmenu fontenum fontselect d3d7enum d3dver d3d7dev d3d7draw d3d7tri d3d7line d3d7fmt d3d7rt d3d7vp d3d7tex d3d7idx d3d7blend d3d7atest d3d7tss d3d7tex32 d3d7xform d3d7vb d3d7ckey d3d7vert d3d7light d3d7zbuf d3d7pv d3d7misc d3d7fog d3d7csv d3d7pvs d3d7sb d3d7clip d3d7dps d3d7load)
 # sake (実ホスト) へ渡すゲストごとの設定。CI の Windows には仮想の音声装置を入れる
 # (scripts/ci/audio-device.ps1) ので、どのゲストも既定の設定 (仮想の装置が一つ) で比べる。
 # CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは
@@ -27,6 +28,17 @@ cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
 cargo build -q --locked -p sake-testkit --bin exit-code
 failed=0
 
+# CI の仮想機で実測した差分は Windows 実機だけに適用する。sake は常に元の記録と比較する。
+matches_stdout() {
+    local who="$1" name="$2" golden="$3" got="$4"
+    local profile="scripts/ci/windows-2025/$name.diff"
+    if [[ "$who" == "Windows 実機" && "${SAKE_WINDOWS_PROFILE:-}" == windows-2025 && -f "$profile" ]]; then
+        python -B scripts/ci/windows_profile.py "$profile" "$golden" "$got"
+    else
+        cmp -s "$got" "$golden"
+    fi
+}
+
 check() {
     local who="$1" name="$2" got="$3" code="$4" err="$5"
     local golden="guest/$name.golden"
@@ -35,7 +47,7 @@ check() {
     if [ "$who" != "Windows 実機" ]; then
         want=$((want & 255))
     fi
-    if ! cmp -s "$got" "$golden"; then
+    if ! matches_stdout "$who" "$name" "$golden" "$got"; then
         echo "$who の $name の出力が $golden と違う:" >&2
         diff "$golden" "$got" >&2 || true
         echo "($who の $name の終了コード: $code)" >&2
@@ -75,10 +87,7 @@ for name in "${guests[@]}"; do
     code="${code:-時間切れか動かせない}"
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
 done
-if [ "$failed" -ne 0 ]; then
-    exit 1
-fi
-
+# 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
 cargo build -q --locked --release -p sake
 for name in "${guests[@]}"; do
     set +e

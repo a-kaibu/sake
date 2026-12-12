@@ -3,22 +3,15 @@ fragment	crates/sake/src/win/ddraw/api.rs#wanted crates/sake/src/win/ddraw/api.r
 fragment	crates/sake/src/win/gdi/api.rs#create_dib_pattern_brush_pt crates/sake/src/win/gdi/api.rs#create_dib_section	DIB の見出しの検査は同じ規則だが、片方はビットマップを作り、片方は見出しの後ろに続く画素を読んでブラシを作る。使う値 (色表の扱い・大きさの検査) が違うので、共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#bit_blt crates/sake/src/win/gdi/draw.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
 fragment	crates/sake/src/win/gdi/blend.rs#gdi_alpha_blend crates/sake/src/win/gdi/blend.rs#gdi_transparent_blt	画素の並びは blend_spots に抽出済みで、残りの形は画素ごとに書く骨格が転送ごとに並行するだけ (合成と鍵の規則は別)。意図した写し
-fragment	crates/sake/src/win/user/rects.rs#inflate_rect crates/sake/src/win/user/rects.rs#offset_rect	矩形を読んで4つの語を書き戻す骨格は共通だが、語の変え方 (膨らませる符号とずらす) は別。意図した写し
-fragment	crates/sake/src/win/user/rects.rs#intersect_rect crates/sake/src/win/user/rects.rs#union_rect	2つの矩形を読む骨格は共通だが、組み立てる矩形 (重なりと囲み) と戻り値の規則は別。意図した写し
-fragment	crates/sake/src/win/gdi/regions.rs#create_rect_rgn_indirect crates/sake/src/win/gdi/regions.rs#rect_in_region	RECT を読んで矩形にする骨格は共通だが、片方は領域を作り片方は重なりを調べる。意図した写し
-fragment	crates/sake/src/win/gdi/regions.rs#get_rgn_box crates/sake/src/win/gdi/regions.rs#rect_in_region	領域を取り出す骨格は共通だが、片方は囲む矩形を書き片方は重なりを調べる。意図した写し
-fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows_scaled crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
-fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows_scaled crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rgn crates/sake/src/win/gdi/draw.rs#frame_rgn	領域を取り出して走る骨格は共通だが、片方は全面を塗り片方は縁だけを塗る。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rgn crates/sake/src/win/gdi/draw.rs#frame_rgn crates/sake/src/win/gdi/draw.rs#invert_rgn crates/sake/src/win/gdi/draw.rs#paint_rgn	領域を取り出して走る骨格は共通だが、塗り方がそれぞれ違う。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#draw_arc_shape crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	入り口 (NULL の検査・DC・ペンとブラシの用意) は図形ごとに並行するだけで、画素の選び方は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#poly_polygon crates/sake/src/win/gdi/draw.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し
 fragment	crates/sake/src/win/gdi/font.rs#create_font_a crates/sake/src/win/gdi/font.rs#create_font_indirect_a	入り口 (NULL の検査と読み出しとメモリフォントの対応づけと挿入) は同じ骨格だが、片方は引数から LOGFONT を組み立て、片方は読むだけ。意図した写し
 fragment	crates/sake/src/win/gdi/ttf.rs#simple_glyph crates/sake/src/win/gdi/ttf.rs#simple_glyph	グリフの点の x と y の読み出しは同じフラグの規則の座標ごとの並行で、圧縮の仕組み上同じ形になる。意図した写し
 fragment	crates/sake/src/win/gdi/textdraw.rs#draw_text crates/sake/src/win/gdi/textdraw.rs#draw_text	描画の中で、切る矩形と背景の矩形を装置の座標にずらす断片は同じ変換の並行。小さい断片なので共通にすると読めない。意図した写し
-fragment	crates/sake/src/win/gdi/textdraw.rs#ext_text_out_a crates/sake/src/win/gdi/textdraw.rs#text_out_a	入り口 (NULL の検査とフォントの確かめと文字列の読み出しと ASCII の検査) と draw_text への委譲は描画関数として並行するだけで、ExtTextOutA は矩形と dx の列を読む。小さい骨格。意図した写し
 fragment	crates/sake/src/win/gdi/device.rs#get_bitmap_bits crates/sake/src/win/gdi/device.rs#set_bitmap_bits	ビットマップのオブジェクトの確かめと白黒の検査とバイト数の計算は読み書きで並行するだけ。小さい骨格。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/enumerate.rs#enum_devices crates/sake/src/win/ddraw/d3d/enumerate.rs#enum_zbuffer_formats	列挙の入口は呼び返しの検査と最初の呼び出しという同じ骨格だが、渡す値と個数が違う。意図した写し
-fragment	crates/sake/src/win/gdi/text/mod.rs#get_text_extent_ex_point_a crates/sake/src/win/gdi/text/mod.rs#get_text_extent_point32_a	どちらも計測して SIZE を書く入口だが、ExtentEx だけが fit と partial を書く。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/draw.rs#draw_tl_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	TLVERTEX と XYZRHW の入口は頂点を読み索引で並べ替えて render へ渡す骨格が並行するだけで、頂点の形式と変換の有無が違う。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/stateblock.rs#create_state_block crates/sake/src/win/ddraw/d3d/stateblock.rs#end_state_block	ブロックを覚えてトークンを書く片付けは同じ規則だが、片方は種類で選んだ今の状態を撮り、片方は録画の列を閉じる。撮り方が別なので共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#create_surface_inner crates/sake/src/win/ddraw/api.rs#create_surface_inner	通常面と深度面の構築は同じ代入の並びになるが、形式と印の意味が違う。小さい断片なので意図した写し
@@ -38,7 +31,6 @@ fragment	crates/sake/src/win/gdi/draw.rs#polyline crates/sake/src/win/gdi/draw.r
 fragment	crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	装置の座標への写しと正規化と測った表への分岐は矩形を扱う関数に共通の骨格で、描く中身は別。意図した写し
 fragment	crates/sake/src/win/gdi/regions/ellipseframe.rs#measured_frame_rows crates/sake/src/win/gdi/regions/ellipseframe.rs#measured_frame_twice_rows crates/sake/src/win/gdi/regions/ellipseframe.rs#measured_pen_fill_rows crates/sake/src/win/gdi/regions/elliptic.rs#measured_rows	生成した表を引く骨格は同じだが、表と返り値の形は別 (二度塗りの表は画素の組の列)。小さい断片なので意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#blit crates/sake/src/win/gdi/draw.rs#mask_blt	画素ごとの範囲の検査とずれの計算は両方とも転送元のビットマップの外に写る画素を書かない同じ規則で、骨格が並行するのは意図した写し (写す中身は mask_blt がマスクで 2 つの ROP を選ぶ別の規則)
-fragment	crates/sake/src/win/gdi/regions.rs#create_rect_rgn crates/sake/src/win/gdi/regions.rs#create_round_rect_rgn crates/sake/src/win/gdi/regions.rs#set_rect_rgn	矩形を正規化して領域にする一行は共通だが、作る領域 (そのまま・角を丸める・据え直し) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#mask_blt crates/sake/src/win/gdi/draw.rs#plg_blt	マスクの読み出しと画素の範囲の検査は両方とも転送元のビットマップの外に写る画素を書かない同じ規則で、骨格が並行するのは意図した写し (写す位置は mask_blt が矩形、plg_blt が逆アフィンの平行四辺形で別の規則)
 fragment	crates/sake/src/win/gdi/draw.rs#gradient_fill crates/sake/src/win/gdi/draw.rs#gradient_triangle	頂点と要素の読み出しと番号の検査はグラデーションの形に共通の骨格で、塗る中身 (矩形は軸の補間、三角形は重心座標) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#set_origin crates/sake/src/win/gdi/xform.rs#offset_origin	原点を置く形とずらす形 — 返し方と検査が違う別の操作
@@ -54,3 +46,6 @@ fragment	crates/sake/src/win/gdi/draw.rs#line_to crates/sake/src/win/gdi/draw.rs
 fragment	crates/sake/src/win/gdi/pathrec.rs#record_arc_shape crates/sake/src/win/gdi/pathrec.rs#record_polyline	円弧の記録と折れ線の記録は点の出どころ (計算とゲストの列) が違い、パスの状態の照会と点を足す骨格だけが並行する。意図した写し
 fragment	crates/sake/src/win/gdi/pathrec.rs#record_arc_shape crates/sake/src/win/gdi/pathrec.rs#record_ellipse crates/sake/src/win/gdi/pathrec.rs#record_rectangle	図形ごとに幾何の式が違う記録で、箱の取得は device_box に抽出済み。パスの状態の照会と点を足す骨格だけが並行する。意図した写し
 fragment	crates/sake/src/win/gdi/pathrec.rs#transform crates/sake/src/win/gdi/pathrec.rs#untransform crates/sake/src/win/gdi/xform.rs#dp_to_logical	写像のパイプラインは同じ規則だが、向き (論理→装置・装置→論理) と戻りの形 (小数・整数) が違う。共通にすると分岐が増えて読めない。意図した写し
+fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows_scaled crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
+fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows_scaled crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
+fragment	crates/sake/src/win/gdi/regions.rs#create_round_rect_rgn crates/sake/src/win/gdi/regions.rs#set_rect_rgn	矩形の正規化と領域の挿入の骨格は共通だが、片方は角を丸めて作り、片方は既存の領域へ矩形を据え直す。意図した写し

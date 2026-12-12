@@ -194,12 +194,12 @@ fn in_test_binary(repo: &Repo, binary: &str, function: &str) -> bool {
     main.contains(&wanted) || included.into_iter().any(|path| repo.text(&format!("{dir}{path}")).contains(&wanted))
 }
 
-/// 縦断シナリオの試験 (crates/sake/tests/<名前>.rs の、common/scenario.rs を使うもの) の `#[test]` の
+/// 縦断シナリオの試験 (crates/sake/tests/<名前>.rs の先頭のモジュール) の `#[test]` の
 /// 関数は、どれも docs/tests.txt にある (足し忘れを CI の試験の照合より先に見つける)。
 fn scenario_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
     for (path, text) in repo.under("crates/sake/tests/", ".rs") {
         let Some(file) = path.strip_prefix("crates/sake/tests/").and_then(|rest| rest.strip_suffix(".rs")) else { continue };
-        if file.contains('/') || !text.contains("common/scenario.rs") {
+        if file.contains('/') {
             continue;
         }
         let Some(module) = text.lines().find_map(|line| line.strip_prefix("mod ").and_then(|rest| rest.strip_suffix(" {"))) else { continue };
@@ -306,6 +306,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
         |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
         |repo| repo.edit(TESTS_TXT, |text| text.replace("sake::translated_api translated_api::the_muldiv_scenario", "sake::translated translated_api::the_muldiv_scenario")),
+        |repo| repo.append("crates/sake/tests/d3d7clip.rs", "#[test]\nfn new_scenario_not_listed() {}\n"),
         |repo| repo.append("crates/sake/tests/frame.rs", "#[test]\nfn not_listed() {}\n"),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),

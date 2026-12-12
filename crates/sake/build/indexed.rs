@@ -293,8 +293,10 @@ fn first_probes(golden: &str, table: &[(i32, i32, i32, u32)]) -> Result<Vec<(i32
 }
 
 /// sake の他の所が使う、名前を付けて書き出す番号 (表に無ければビルドを失敗させる)。
-const NAMED: [(&str, i32); 9] = [
+const NAMED: [(&str, i32); 11] = [
     ("SM_CYCAPTION", 4),
+    ("SM_CXBORDER", 5),
+    ("SM_CXFIXEDFRAME", 7),
     ("SM_CYMENU", 15),
     ("SM_CXFRAME", 32),
     ("SM_CXMINTRACK", 34),

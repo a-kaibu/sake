@@ -120,13 +120,9 @@ pub fn sized(font: &Ttf, logical: &Font) -> Option<Sized> {
     if upm <= 0 || cell <= 0 {
         return None;
     }
-    let height = i32::from_le_bytes(logical.header.first().copied().unwrap_or(0).to_le_bytes());
-    let h = if height == 0 { -18i64 } else { i64::from(height) };
+    let h = i64::from(logical.effective_height());
     let (num, den) = if h < 0 { (h.checked_neg()?, upm) } else { (h, cell) };
-    let weight = logical.header.get(4).copied().unwrap_or(400);
-    let marks = logical.header.get(5).copied().unwrap_or(0);
-    let italic = marks & 0xFF != 0;
-    Some(Sized { num, den, ppem: rnd(num.checked_mul(upm)?, den), upm, ascent, descent, bold: weight >= 700, italic })
+    Some(Sized { num, den, ppem: rnd(num.checked_mul(upm)?, den), upm, ascent, descent, bold: logical.is_bold(), italic: logical.is_italic() })
 }
 
 /// TEXTMETRIC のフォントによる欄 (高さ・上がり・下がり・内外の行間・平均と最大の幅・太さ・斜体の順)。
@@ -160,8 +156,7 @@ pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
     .checked_add(bold)?;
     let max = z.px(box_width).checked_add(bold)?;
     let italic = if z.italic { 255 } else { 0 };
-    let weight = logical.header.get(4).copied().unwrap_or(400);
-    Some([height, ascent, descent, height.checked_sub(z.ppem)?, external, ave, max, i64::from(weight), italic])
+    Some([height, ascent, descent, height.checked_sub(z.ppem)?, external, ave, max, i64::from(logical.weight()), italic])
 }
 
 /// 符号位置の文字の幅 (GetCharWidth32A): advance を大きさで割って半分上に丸め、太字なら 1 を足す。
@@ -493,10 +488,27 @@ pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     let rs = rects(font, ttf::glyph_of(font, cp))?;
     let inc = width(font, logical, cp)?;
     let v = pixels_mono(&z, &rs)?;
-    let (Some(x0), Some(x1), Some(y0), Some(y1)) = (v.keys().map(|k| k.0).min(), v.keys().map(|k| k.0).max(), v.keys().map(|k| k.1).min(), v.keys().map(|k| k.1).max()) else {
+    let Some(&(x, y)) = v.keys().next() else {
         // 空のグリフ: 黒い箱 1x1、ビットマップ無し。
         return Some(Outline { need: 0, bx: 1, by: 1, ox: 0, oy: 0, inc, bits: Vec::new() });
     };
+    // ビットマップには全画素を含め、黒い箱の高さと原点には行の範囲内だけを使う。
+    let (lo, hi) = clip_rows(&z);
+    let (mut x0, mut x1, mut y0, mut y1) = (x, x, y, y);
+    let (mut r0, mut r1) = (i64::MAX, i64::MIN);
+    for &(i, j) in v.keys() {
+        x0 = x0.min(i);
+        x1 = x1.max(i);
+        y0 = y0.min(j);
+        y1 = y1.max(j);
+        if (lo..hi).contains(&j) {
+            r0 = r0.min(j);
+            r1 = r1.max(j);
+        }
+    }
+    if r0 > r1 {
+        return None;
+    }
     let w = x1.wrapping_sub(x0).wrapping_add(1);
     let stride = w.wrapping_add(31).wrapping_div(32).wrapping_mul(4);
     let rows = y1.wrapping_sub(y0).wrapping_add(1);
@@ -509,9 +521,6 @@ pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
             *b |= 0x80u8.wrapping_shr(u32::try_from(bit.wrapping_rem(8)).unwrap_or(0));
         }
     }
-    let (lo, hi) = clip_rows(&z);
-    let r0 = v.keys().map(|k| k.1).filter(|j| (lo..hi).contains(j)).min()?;
-    let r1 = v.keys().map(|k| k.1).filter(|j| (lo..hi).contains(j)).max()?;
     let black_h = r1.wrapping_sub(r0).wrapping_add(1);
     Some(Outline { need: bytes.len(), bx: w, by: black_h, ox: x0, oy: r1.wrapping_add(1), inc, bits: bytes })
 }

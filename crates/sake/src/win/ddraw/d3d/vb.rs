@@ -1,6 +1,6 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
-use super::super::api::{DD_OK, adopt, new_object, read_in, retain, write_out};
+use super::super::api::{DD_OK, adopt, new_object, read_in, write_out};
 use super::super::Kind;
 use super::render::{parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
@@ -13,7 +13,7 @@ use crate::win::{Env, Reply, Windows, state};
 /// # 契約
 /// - 前: なし
 /// - 拒む: IDirect3D7 のオブジェクトでない、読めない desc、作れないメモリなら `End`
-/// - 後: 頂点バッファを参照の数 2 で作って番地を書く。頂点の数 0 は E_INVALIDARG、FVF 0・大きすぎる desc も
+/// - 後: 頂点バッファを参照の数 1 で作って番地を書く。頂点の数 0 は E_INVALIDARG、FVF 0・大きすぎる desc も
 ///   通る (実機: d3d7vb.golden)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 作る途中で止まる。オブジェクトは覚えない
@@ -33,8 +33,6 @@ pub(in crate::win::ddraw) fn create_vertex_buffer(win: &mut Windows, env: &mut E
     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
     let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { device, fvf, numverts, memory: base.get() });
     let addr = new_object(win, env, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
-    // 実機: 頂点バッファは作られた時点で参照の数が 2 (d3d7vb.golden — AddRef は 3 を返す)。
-    retain(win, API, addr)?;
     adopt(win, API, device)?;
     write_out(win, env, API, out, &addr.to_le_bytes())?;
     let _ = unused;
@@ -383,7 +381,7 @@ pub(in crate::win::ddraw) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<
     let bytes = read_in(win, env, API, first, bytes_len)?;
     let verts = parse_vertices(&bytes, drawing)?;
     let _ = flags;
-    render(win, env, API, this, primtype, &verts)
+    render(win, env, API, this, primtype, &verts, Some(vb))
 }
 
 /// # 契約
@@ -411,7 +409,7 @@ pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(win: &mut Windows, env: &
     let verts = parse_vertices(&bytes, numverts)?;
     let remapped = remap_by_indices(API, &idx_bytes, index_count, &verts)?;
     let _ = (start, count, flags);
-    render(win, env, API, this, primtype, &remapped)
+    render(win, env, API, this, primtype, &remapped, Some(vb))
 }
 /// # 契約
 /// - 前: なし

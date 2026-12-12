@@ -238,8 +238,7 @@ pub(crate) fn combine_scanline(a: &[Area], b: &[Area], mode: Mode) -> Region {
     let mut ys: Vec<i64> = a.iter().chain(b.iter()).flat_map(|rect| [rect.top, rect.bottom]).collect();
     ys.sort_unstable();
     ys.dedup();
-    let mut open: Vec<(i64, i64, i64)> = Vec::new();
-    let mut out: Vec<Area> = Vec::new();
+    let mut bands = Bands::default();
     let mut ca = BandCursor::new(a);
     let mut cb = BandCursor::new(b);
     for pair in ys.windows(2) {
@@ -251,28 +250,51 @@ pub(crate) fn combine_scanline(a: &[Area], b: &[Area], mode: Mode) -> Region {
             continue;
         }
         let runs = combine_runs(&ca.runs(y0), &cb.runs(y0), mode);
-        let same = open.len() == runs.len() && open.iter().zip(runs.iter()).all(|((ol, or_, _), &(rl, rr))| (*ol, *or_) == (rl, rr));
-        if same {
-            continue;
-        }
-        for (l, r, top) in open.drain(..) {
-            out.push(Area { left: l, top, right: r, bottom: y0 });
-        }
-        for (l, r) in runs {
-            open.push((l, r, y0));
-        }
+        bands.push(y0, runs);
     }
-    if let Some(&last) = ys.last() {
-        for (l, r, top) in open.drain(..) {
-            out.push(Area { left: l, top, right: r, bottom: last });
-        }
-    }
-    out.sort_by_key(|area| (area.top, area.left));
-    Region::of_sorted(out)
+    Region::of_sorted(bands.finish(ys.last().copied().unwrap_or(0)))
 }
 
+/// y の昇順で渡す。区間列が同じ間は一つの帯にまとめる。
+#[derive(Default)]
+struct Bands {
+    top: i64,
+    runs: Vec<(i64, i64)>,
+    areas: Vec<Area>,
+}
 
+impl Bands {
+    /// # 契約
+    /// - 前: 行は昇順、各行の区間は左から重ならず並ぶ
+    /// - 後: 区間の列が変わる行で直前の帯を閉じ、新しい帯を始める
+    /// - 変える: self.areas, self.runs, self.top
+    fn push(&mut self, y: i64, runs: Vec<(i64, i64)>) {
+        if self.runs != runs {
+            self.close(y);
+            self.runs = runs;
+        }
+    }
 
+    /// # 契約
+    /// - 前: 行は昇順、各行の区間は左から重ならず並ぶ
+    /// - 後: 直前の帯を矩形にして出力に加える
+    /// - 変える: self.areas, self.runs, self.top
+    fn close(&mut self, bottom: i64) {
+        for (left, right) in self.runs.drain(..) {
+            self.areas.push(Area { left, top: self.top, right, bottom });
+        }
+        self.top = bottom;
+    }
+
+    /// # 契約
+    /// - 前: 行は昇順、各行の区間は左から重ならず並ぶ
+    /// - 後: 最後の帯まで閉じた順の矩形の列を返す
+    /// - 変える: なし
+    fn finish(mut self, bottom: i64) -> Vec<Area> {
+        self.close(bottom);
+        self.areas
+    }
+}
 
 /// 走査線の整数の交差 (分子と分母。x = num/den)。
 struct Crossing {
@@ -393,7 +415,7 @@ pub(crate) fn polygon_rows_scaled(verts: &[(i64, i64)], winding: bool, shift: u3
     let ymin = verts.iter().map(|v| v.1).min().unwrap_or(0);
     let ymax = verts.iter().map(|v| v.1).max().unwrap_or(0);
     if ymax <= ymin {
-        return out;
+        return Vec::new();
     }
     let mut edges = Vec::new();
     let n = verts.len();

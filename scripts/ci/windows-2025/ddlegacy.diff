@@ -1,0 +1,8 @@
+--- guest/ddlegacy.golden
++++ windows-2025/ddlegacy
+@@ -37 +37 @@
+-mode-wh=0x00000a00,0x000005a0
++mode-wh=0x00000400,0x00000300
+@@ -39 +39 @@
+-sdm-same=0x00000000
++sdm-same=0x80004001

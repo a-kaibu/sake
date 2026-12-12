@@ -23,6 +23,18 @@ mod gdi {
         assert!(host.stderr().is_empty());
     }
 
+    /// kikizake GDI.ROP3.TRUTH / NOSRC。全 256 番号で 8 通りの入力を各ビットに並べる。
+    #[test]
+    fn exhaustive_rop3_truth_table() {
+        for code in 0u8..=255 {
+            let truth = u32::from_le_bytes([code; 4]);
+            assert_eq!(rop3(code, 0xf0f0_f0f0, 0xcccc_cccc, 0xaaaa_aaaa), truth);
+            let changes = |bit| (0..8).any(|i| (truth >> i) & 1u32 != (truth >> (i ^ bit)) & 1u32);
+            assert_eq!(uses_source(code), changes(2));
+            assert_eq!(uses_pattern(code), changes(4));
+        }
+    }
+
     fn depth() -> impl Strategy<Value = Depth> {
         prop_oneof![Just(Depth::Indexed8), Just(Depth::Rgb555), Just(Depth::Rgb24), Just(Depth::Rgb32)]
     }
@@ -169,15 +181,20 @@ mod gdi {
             prop_assert!(pieces.len() <= 4);
             let mut any = false;
             let (mut low_x, mut low_y, mut high_x, mut high_y) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
+            let intersection = region.intersect(cut);
+            let common = region.intersect_region(&other);
+            let shifted = region.offset(dx, dy);
+            let shifted_cut = cut.shift(dx, dy);
             for y in -40i64..60 {
                 for x in -40i64..60 {
                     let inside = areas.iter().any(|each| each.contains(x, y));
                     prop_assert_eq!(region.contains(x, y), inside);
                     prop_assert!(region.areas().iter().filter(|each| each.contains(x, y)).count() <= 1);
-                    prop_assert_eq!(region.intersect(cut).contains(x, y), inside && cut.contains(x, y));
-                    prop_assert_eq!(region.intersect_region(&other).contains(x, y), inside && cut.contains(x, y));
-                    prop_assert_eq!(cut.shift(dx, dy).contains(x.wrapping_add(dx), y.wrapping_add(dy)), cut.contains(x, y));
-                    prop_assert_eq!(region.offset(dx, dy).contains(x + dx, y + dy), inside);
+                    prop_assert_eq!(intersection.contains(x, y), inside && cut.contains(x, y));
+                    prop_assert_eq!(common.contains(x, y), inside && cut.contains(x, y));
+                    let (tx, ty) = (x.wrapping_add(dx), y.wrapping_add(dy));
+                    prop_assert_eq!(shifted_cut.contains(tx, ty), cut.contains(x, y));
+                    prop_assert_eq!(shifted.contains(tx, ty), inside);
                     let first = areas.first().copied().unwrap_or(cut);
                     prop_assert_eq!(pieces.iter().filter(|piece| piece.contains(x, y)).count(), usize::from(cut.contains(x, y) && !first.contains(x, y)));
                     if inside {

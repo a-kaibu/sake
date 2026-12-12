@@ -42,6 +42,10 @@ pub(crate) mod wintext;
 pub(crate) mod syscolor;
 pub mod retrieve;
 pub mod seq;
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod geometry_tests;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU64;
@@ -144,7 +148,7 @@ impl Message {
 pub struct Filter {
     /// 宛先。
     pub target: Target,
-    /// 番号の範囲 (両端を含む)。`None` なら全て。
+    /// 番号の範囲。上限 0 は上限なし、逆順は両端を含む区間の外側。`None` なら全て。
     pub range: Option<(u32, u32)>,
 }
 
@@ -164,7 +168,7 @@ impl Filter {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `first` と `last` が両方 0 なら全ての番号、他は `first..=last` を選ぶ選び方 @test(taking_follows_the_windows_order)
+    /// - 後: `first` と `last` が両方 0 なら全ての番号、他は指定した両端の順を保つ @test(exhaustive_message_ranges)
     #[must_use]
     pub const fn new(target: Target, first: u32, last: u32) -> Filter {
         Filter { target, range: if first == 0 && last == 0 { None } else { Some((first, last)) } }
@@ -174,7 +178,7 @@ impl Filter {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 宛先 (全て、スレッド宛て、そのウィンドウ) と番号の範囲の両方に合うか @test(taking_follows_the_windows_order)
+    /// - 後: 宛先と番号の範囲の両方に合うか。上限 0 は下限以上。逆順は閉区間の外側、順方向は閉区間の内側 @test(exhaustive_message_ranges)
     #[must_use]
     pub const fn accepts(&self, hwnd: u32, message: u32) -> bool {
         let target = match self.target {
@@ -184,6 +188,8 @@ impl Filter {
         };
         let range = match self.range {
             None => true,
+            Some((first, 0)) => first <= message,
+            Some((first, last)) if first > last => message < last || first < message,
             Some((first, last)) => first <= message && message <= last,
         };
         target && range
@@ -242,6 +248,27 @@ pub struct Rect {
 }
 
 impl Rect {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 点が長方形の中か。左と上の辺を含み、右と下は含まない @test(exhaustive_rect_geometry)
+    const fn contains(self, pt: Point) -> bool {
+        self.left <= pt.x && pt.x < self.right && self.top <= pt.y && pt.y < self.bottom
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: クライアントの左上を足して画面の座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
+    const fn to_screen(self, pt: Point) -> Point {
+        Point { x: pt.x.wrapping_add(self.left), y: pt.y.wrapping_add(self.top) }
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: クライアントの左上を引いてクライアントの座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
+    const fn to_client(self, pt: Point) -> Point {
+        Point { x: pt.x.wrapping_sub(self.left), y: pt.y.wrapping_sub(self.top) }
+    }
+
     /// RECT の 16 バイト。
     ///
     /// # 契約

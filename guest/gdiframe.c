@@ -106,6 +106,35 @@ void entry(void) {
     put("i2 ");
     put_hex(dp[(15 - 5) * 16 + 4]);
     put("\r\n");
+    /* 逆転した矩形: FrameRect は FALSE で何も描かず、InvertRect と FillRect は正規化する */
+    for (i = 0; i < 16 * 16; i++) {
+        dp[i] = 0;
+    }
+    rc[0] = 6; rc[1] = 4; rc[2] = 3; rc[3] = 1;
+    ret = (DWORD)FrameRect(dstdc, rc, GetStockObject(0));
+    line("frame.inv", ret);
+    put("fp ");
+    put_hex(dp[(15 - 1) * 16 + 3]);
+    put("\r\n");
+    for (i = 0; i < 16 * 16; i++) {
+        dp[i] = 0x00FF00FFu;
+    }
+    ret = (DWORD)InvertRect(dstdc, rc);
+    line("invert.inv", ret);
+    put("ip ");
+    put_hex(dp[(15 - 1) * 16 + 3]);
+    put("\r\n");
+    for (i = 0; i < 16 * 16; i++) {
+        dp[i] = 0;
+    }
+    ret = (DWORD)FillRect(dstdc, (const RECT *)rc, (HBRUSH)GetStockObject(0));
+    line("fill.inv", ret);
+    put("fin ");
+    put_hex(dp[(15 - 1) * 16 + 3]);
+    put("\r\n");
+    put("fout ");
+    put_hex(dp[(15 - 1) * 16 + 6]);
+    put("\r\n");
     /* 検査 */
     ret = (DWORD)Polyline(NULL, pts, 3);
     line("null.poly", ret);

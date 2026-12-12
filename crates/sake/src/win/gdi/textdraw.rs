@@ -108,9 +108,9 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
         (state.attributes, dx0, dy0, dx1, dy1)
     };
     let extra = i64::from(attributes.extra);
-    let adv = advances(&ttf, &logical, cps, extra, dx.as_deref()).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+    let adv = advances(ttf, logical, cps, extra, dx.as_deref()).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
     let width = adv.iter().try_fold(0i64, |a, &b| a.checked_add(b)).ok_or(unsupported(api, "大きすぎる幅"))?;
-    let m = super::textfont::metrics(&ttf, &logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+    let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
     let height = m.first().copied().unwrap_or(0);
     let ascent = m.get(1).copied().unwrap_or(0);
     let align = attributes.align;
@@ -154,11 +154,12 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     let raw = super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
     let mut set = std::collections::BTreeSet::new();
     if !cps.is_empty() {
-        let z = super::textfont::sized(&ttf, &logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+        let (ttf, logical) = memfont_of(win, dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
+        let z = super::textfont::sized(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
         let (lo, hi) = super::textfont::clip_rows(&z);
         let mut pen = ox;
         for (at, &c) in cps.iter().enumerate() {
-            let px = super::textfont::glyph_pixels(&ttf, &logical, &z, c).ok_or(unsupported(api, "走査変換できないグリフ"))?;
+            let px = super::textfont::glyph_pixels(ttf, logical, &z, c).ok_or(unsupported(api, "走査変換できないグリフ"))?;
             for (i, j) in px {
                 if (lo..hi).contains(&j) {
                     set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));
@@ -193,6 +194,21 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     Ok(())
 }
 
+/// # 契約
+/// - 前: なし
+/// - 拒む: メモリのフォントでないか、読めない文字列か ASCII 外なら End
+/// - 後: 描画する文字の番号の列
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる
+fn drawing_codes(win: &Windows, env: &mut Env<'_>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u32>, End> {
+    if memfont_of(win, dc).is_none() {
+        return Err(unsupported(api, "メモリのフォントでないフォントの描画"));
+    }
+    let len = usize::try_from(len).unwrap_or_default();
+    let bytes = if len == 0 { Vec::new() } else { read_guest(win, env, text, len)?.ok_or(unsupported(api, "読めない文字列"))? };
+    cps_of(&bytes).ok_or(unsupported(api, "ASCII でない文字"))
+}
+
 /// GDI の TextOutA: 文字列を描く。
 ///
 /// 実機で測った規則 (guest/gdidraw.golden): NULL の DC は FALSE。長さ 0 は何も描かずに TRUE。
@@ -212,12 +228,7 @@ fn text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, text, len
     if len & 0x8000_0000 != 0 {
         return Err(unsupported(API, "負の長さ"));
     }
-    if memfont_of(win, dc).is_none() {
-        return Err(unsupported(API, "メモリのフォントでないフォントの描画"));
-    }
-    let len = usize::try_from(len).unwrap_or_default();
-    let bytes = if len == 0 { Vec::new() } else { read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))? };
-    let cps = cps_of(&bytes).ok_or(unsupported(API, "ASCII でない文字"))?;
+    let cps = drawing_codes(win, env, API, dc, text, len)?;
     draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;
     Ok(Reply::Return(1))
 }
@@ -242,12 +253,7 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     if options & !6 != 0 {
         return Err(unsupported(API, "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢"));
     }
-    if memfont_of(win, dc).is_none() {
-        return Err(unsupported(API, "メモリのフォントでないフォントの描画"));
-    }
-    let len = usize::try_from(len).unwrap_or_default();
-    let bytes = if len == 0 { Vec::new() } else { read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))? };
-    let cps = cps_of(&bytes).ok_or(unsupported(API, "ASCII でない文字"))?;
+    let cps = drawing_codes(win, env, API, dc, text, len)?;
     // 矩形: 角はどちらの順でも入れ替える (実機で測った)。
     let area = if rect == 0 {
         None
@@ -264,7 +270,7 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     let dxs = if dx == 0 {
         None
     } else {
-        let bytes = read_guest(win, env, dx, len.checked_mul(4).unwrap_or(0))?.ok_or(unsupported(API, "読めない dx の列"))?;
+        let bytes = read_guest(win, env, dx, usize::try_from(len).unwrap_or_default().saturating_mul(4))?.ok_or(unsupported(API, "読めない dx の列"))?;
         Some(bytes.as_chunks::<4>().0.iter().map(|w| i32::from_le_bytes(*w)).collect::<Vec<i32>>())
     };
     draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque, clip: clipped, dx: dxs })?;

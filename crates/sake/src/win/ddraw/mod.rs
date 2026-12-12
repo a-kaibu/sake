@@ -79,6 +79,8 @@ pub(crate) struct Device7 {
     pub(crate) d3d: u32,
     /// 描画先の面 (参照を一つ持つ)。
     pub(crate) surface: u32,
+    /// 描画時に直接使う変換済み頂点バッファ。装置が参照を一つ持つ。
+    pub(crate) vertex_buffer: Option<u32>,
     /// レンダーステート (0 から 255。無効なステートの値は読まない)。
     pub(crate) states: [u32; 256],
     /// BeginScene と EndScene の間か。
@@ -281,13 +283,12 @@ impl Surface {
     /// - 変える: self.role
     pub(crate) fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
         let old = self.backing();
-        match (&mut self.role, backing) {
-            (Role::PrimaryChain { pixels, reserved }, Some((p, r)))
-            | (Role::Offscreen { pixels, reserved, video: _ }, Some((p, r))) => {
-                *pixels = p;
-                *reserved = r;
-            }
-            _ => {}
+        if let Some((pixels, reserved)) = backing {
+            self.role = match self.role {
+                Role::Primary => Role::Primary,
+                Role::PrimaryChain { .. } => Role::PrimaryChain { pixels, reserved },
+                Role::Offscreen { video, .. } => Role::Offscreen { pixels, reserved, video },
+            };
         }
         old
     }

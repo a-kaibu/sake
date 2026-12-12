@@ -88,6 +88,19 @@ void entry(void) {
     ret = (DWORD)Polygon(dstdc, star, 5);
     line("wind", ret);
     dump(dp, 0, 9, 9, 15, 2);
+    /* 境界が分数になる三角形 (2,2) (9,2) (9,8): NULL ペンで塗りの両端だけを測る */
+    {
+        static LONG frac[6];
+        frac[0] = 2; frac[1] = 2; frac[2] = 9; frac[3] = 2; frac[4] = 9; frac[5] = 8;
+        for (i = 0; i < 16 * 16; i++) {
+            dp[i] = 0;
+        }
+        SelectObject(dstdc, GetStockObject(8));
+        ret = (DWORD)Polygon(dstdc, frac, 3);
+        line("frac", ret);
+        dump(dp, 1, 1, 10, 9, 5);
+        SelectObject(dstdc, CreatePen(0, 1, 0x00FFFFFFu));
+    }
     /* PolyBezier: 1 区間 (2,2) (5,2) (8,5) (11,8) — 画素の並びを測る */
     {
         static LONG bez[8];

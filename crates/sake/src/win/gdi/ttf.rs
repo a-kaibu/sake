@@ -103,13 +103,33 @@ impl Reader<'_> {
     }
 }
 
+/// 表のバイト列はフォント本体から借りる。一覧の順序は重複したタグの選択に使う。
+struct Tables<'a> {
+    entries: Vec<([u8; 4], &'a [u8])>,
+}
+
+impl Tables<'_> {
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 指定したタグの表がなければ `None`
+    /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    fn get(&self, tag: &[u8; 4]) -> Option<Reader<'_>> {
+        for &(key, bytes) in &self.entries {
+            if key == *tag {
+                return Some(Reader { bytes });
+            }
+        }
+        None
+    }
+}
+
 /// 表の一覧: (タグ、表のバイト列) の並び。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: ヘッダか一覧を読めなければ `None`
 /// - 後: 表のタグとバイト列の並び
-fn tables(bytes: &[u8]) -> Option<Vec<([u8; 4], Vec<u8>)>> {
+fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
     let r = Reader { bytes };
     if r.u32(0)? != 0x0001_0000 {
         return None;
@@ -121,9 +141,9 @@ fn tables(bytes: &[u8]) -> Option<Vec<([u8; 4], Vec<u8>)>> {
         let tag: [u8; 4] = bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         let offset = usize::try_from(r.u32(at.checked_add(8)?)?).ok()?;
         let length = usize::try_from(r.u32(at.checked_add(12)?)?).ok()?;
-        out.push((tag, bytes.get(offset..offset.checked_add(length)?)?.to_vec()));
+        out.push((tag, bytes.get(offset..offset.checked_add(length)?)?));
     }
-    Some(out)
+    Some(Tables { entries: out })
 }
 
 /// cmap の形式 4 の読み出し: 符号位置からグリフの番号への対応。
@@ -280,6 +300,59 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
     Some((bbox, out))
 }
 
+/// hmtx は numberOfHMetrics までは幅と左余白の組、以降は左余白だけを持つ。
+///
+/// # 契約
+/// - 前: hhea と hmtx は同じフォントの表
+/// - 拒む: 幅の数又は使う幅を読めなければ `None`
+/// - 後: グリフごとの送り幅。幅の末尾を繰り返す。幅が一つもなければ 0
+fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Option<Vec<u16>> {
+    let metrics = hhea.u16(34)?.min(count);
+    let mut widths = Vec::with_capacity(usize::from(count));
+    for g in 0..metrics {
+        widths.push(hmtx.u16(usize::from(g).checked_mul(4)?)?);
+    }
+    let last = widths.last().copied().unwrap_or(0);
+    widths.resize(usize::from(count), last);
+    Some(widths)
+}
+
+/// # 契約
+/// - 前: loca はグリフの位置の表
+/// - 拒む: 表から位置を読めなければ `None`
+/// - 後: 長形式はバイト単位、短形式は 2 バイト単位で格納された位置をバイト単位にそろえる
+fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
+    if long {
+        usize::try_from(loca.u32(index.checked_mul(4)?)?).ok()
+    } else {
+        usize::from(loca.u16(index.checked_mul(2)?)?).checked_mul(2)
+    }
+}
+
+/// # 契約
+/// - 前: long は head の indexToLocFormat が 1 か
+/// - 拒む: 位置、範囲又は輪郭が読めなければ `None`
+/// - 後: 番号順のグリフ。表がない場合と長さ 0 のグリフは輪郭なし
+fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyph>>> {
+    let count = usize::from(count);
+    let (Some(loca), Some(glyf)) = (list.get(b"loca"), list.get(b"glyf")) else {
+        return Some(vec![None; count]);
+    };
+    let mut glyphs = Vec::with_capacity(count);
+    if count == 0 {
+        return Some(glyphs);
+    }
+    // ひとつ前の終端が次の始端。各位置は一度だけ読む。
+    let mut start = glyph_offset(&loca, 0, long)?;
+    for i in 1..=count {
+        let end = glyph_offset(&loca, i, long)?;
+        let glyph = if start == end { None } else { Some(simple_glyph(glyf.bytes.get(start..end)?)?) };
+        glyphs.push(glyph);
+        start = end;
+    }
+    Some(glyphs)
+}
+
 /// フォントのバイト列を読む。
 ///
 /// # 契約
@@ -287,119 +360,104 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
 /// - 拒む: TrueType でない、読めない表、複合のグリフがあれば `None`
 /// - 後: 読んだフォント @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
-    let mut font = Ttf::default();
-    let mut found: Option<Vec<([u8; 4], Vec<u8>)>> = tables(bytes);
-    let list = found.take()?;
-    let get = |tag: &[u8; 4]| list.iter().find(|(t, _)| t == tag).map(|(_, data)| Reader { bytes: data.as_slice() });
-    let head = get(b"head")?;
+    let list = tables(bytes)?;
+    let head = list.get(b"head")?;
     if head.u32(12)? != 0x5F0F_3CF5 {
         return None;
     }
-    font.upm = head.u16(18)?;
-    font.head_box = (head.i16(36)?, head.i16(38)?, head.i16(40)?, head.i16(42)?);
+    let upm = head.u16(18)?;
+    let head_box = (head.i16(36)?, head.i16(38)?, head.i16(40)?, head.i16(42)?);
     let long_loca = head.i16(50)? == 1;
-    let maxp = get(b"maxp")?;
-    font.num_glyphs = maxp.u16(4)?;
-    font.hhea = match get(b"hhea") {
-        Some(hhea) => Some((hhea.i16(4)?, hhea.i16(6)?, hhea.i16(8)?)),
+    let declared = list.get(b"maxp")?.u16(4)?;
+    let header = list.get(b"hhea");
+    let hhea = match &header {
+        Some(h) => Some((h.i16(4)?, h.i16(6)?, h.i16(8)?)),
         None => None,
     };
-    if let (Some(hhea), Some(hmtx)) = (get(b"hhea"), get(b"hmtx")) {
-        let metrics = usize::from(hhea.u16(34)?);
-        let mut last = 0u16;
-        for g in 0..usize::from(font.num_glyphs) {
-            if g < metrics {
-                last = hmtx.u16(g.checked_mul(4)?)?;
-                font.advances.push(last);
-            } else {
-                font.advances.push(last);
+    let (num_glyphs, advances) = match (&header, list.get(b"hmtx")) {
+        (Some(h), Some(metrics)) => (declared, horizontal_advances(h, metrics, declared)?),
+        _ => (0, Vec::new()),
+    };
+    let os2 = match list.get(b"OS/2") {
+        Some(os2) => Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0 }),
+        None => None,
+    };
+    let fixed_pitch = match list.get(b"post") {
+        Some(post) => post.u32(12)? != 0,
+        None => false,
+    };
+    let glyphs = outlines(&list, num_glyphs, long_loca)?;
+    let family = match list.get(b"name") {
+        Some(name) => family_name(name)?,
+        None => Vec::new(),
+    };
+    let cmap = match list.get(b"cmap") {
+        Some(cmap) => character_map(cmap)?,
+        None => Vec::new(),
+    };
+    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family })
+}
+
+/// # 契約
+/// - 前: name は名前表
+/// - 拒む: レコードまたは名前を読み取れなければ `None`
+/// - 後: (3, 1, 0x409, 1) に一致する最後のファミリ名。無ければ空
+fn family_name(name: Reader<'_>) -> Option<Vec<u16>> {
+    let mut family = Vec::new();
+    let count = usize::from(name.u16(2)?);
+    let storage = usize::from(name.u16(4)?);
+    for i in 0..count {
+        let at = 6usize.checked_add(i.checked_mul(12)?)?;
+        let platform = name.u16(at)?;
+        let encoding = name.u16(at.checked_add(2)?)?;
+        let language = name.u16(at.checked_add(4)?)?;
+        let id = name.u16(at.checked_add(6)?)?;
+        if (platform, encoding, language, id) == (3, 1, 0x409, 1) {
+            let length = usize::from(name.u16(at.checked_add(8)?)?);
+            let offset = usize::from(name.u16(at.checked_add(10)?)?);
+            let base = storage.checked_add(offset)?;
+            let mut units = Vec::new();
+            for k in 0..length.checked_div(2)? {
+                units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
             }
-        }
-    } else {
-        font.num_glyphs = 0;
-    }
-    if let Some(os2) = get(b"OS/2") {
-        font.os2 = Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).map(|range| range & 0x0002_0000 != 0).unwrap_or(false) });
-    }
-    if let Some(post) = get(b"post") {
-        font.fixed_pitch = post.u32(12)? != 0;
-    }
-    // グリフの輪郭。
-    let loca = get(b"loca");
-    let glyf = get(b"glyf");
-    if let (Some(loca), Some(glyf)) = (loca, glyf) {
-        let glyf_bytes: &[u8] = glyf.bytes;
-        for g in 0..usize::from(font.num_glyphs) {
-            let (a, b) = if long_loca {
-                (usize::try_from(loca.u32(g.checked_mul(4)?)?).ok()?, usize::try_from(loca.u32(g.checked_mul(4)?.checked_add(4)?)?).ok()?)
-            } else {
-                (usize::from(loca.u16(g.checked_mul(2)?)?).checked_mul(2)?, usize::from(loca.u16(g.checked_mul(2)?.checked_add(2)?)?).checked_mul(2)?)
-            };
-            if a == b {
-                font.glyphs.push(None);
-                continue;
-            }
-            let data = glyf_bytes.get(a..b)?;
-            font.glyphs.push(Some(simple_glyph(data)?));
-        }
-    } else {
-        for _ in 0..usize::from(font.num_glyphs) {
-            font.glyphs.push(None);
+            family = units;
         }
     }
-    // ファミリの名前 (3, 1, 0x409 の 1)。
-    if let Some(name) = get(b"name") {
-        let count = usize::from(name.u16(2)?);
-        let storage = usize::from(name.u16(4)?);
-        for i in 0..count {
-            let at = 6usize.checked_add(i.checked_mul(12)?)?;
-            let platform = name.u16(at)?;
-            let encoding = name.u16(at.checked_add(2)?)?;
-            let language = name.u16(at.checked_add(4)?)?;
-            let id = name.u16(at.checked_add(6)?)?;
-            if (platform, encoding, language, id) == (3, 1, 0x409, 1) {
-                let length = usize::from(name.u16(at.checked_add(8)?)?);
-                let offset = usize::from(name.u16(at.checked_add(10)?)?);
-                let base = storage.checked_add(offset)?;
-                let mut units = Vec::new();
-                for k in 0..length.checked_div(2)? {
-                    units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
-                }
-                font.family = units;
-            }
+    Some(family)
+}
+
+/// # 契約
+/// - 前: cmap は文字対応表
+/// - 拒む: 見出しまたは副表の位置を読み取れなければ `None`
+/// - 後: (3, 10)・(3, 1)・(3, 0) の優先順で読めた最初の形式 4 の表。無ければ空
+fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
+    let subs = usize::from(cmap.u16(2)?);
+    let mut cands: Vec<(u16, usize)> = Vec::new();
+    for i in 0..subs {
+        let at = 4usize.checked_add(i.checked_mul(8)?)?;
+        let platform = cmap.u16(at)?;
+        let encoding = cmap.u16(at.checked_add(2)?)?;
+        let offset = usize::try_from(cmap.u32(at.checked_add(4)?)?).ok()?;
+        if platform != 3 {
+            continue;
+        }
+        let rank = match encoding {
+            10 => 0,
+            1 => 1,
+            0 => 2,
+            _ => continue,
+        };
+        cands.push((rank, offset));
+    }
+    cands.sort_unstable();
+    // 形式 4 を読めるものを優先順に試す ((3, 10) は形式 12 が多く、読めなければ次に進む)。
+    for (_, offset) in cands {
+        let Some(subtable) = cmap.bytes.get(offset..) else { continue };
+        if let Some(parsed) = cmap4(subtable) {
+            return Some(parsed);
         }
     }
-    // cmap: (3, 10)・(3, 1)・(3, 0) の順。形式 4 だけ。
-    if let Some(cmap) = get(b"cmap") {
-        let subs = usize::from(cmap.u16(2)?);
-        let mut cands: Vec<(u16, usize)> = Vec::new();
-        for i in 0..subs {
-            let at = 4usize.checked_add(i.checked_mul(8)?)?;
-            let platform = cmap.u16(at)?;
-            let encoding = cmap.u16(at.checked_add(2)?)?;
-            let offset = usize::try_from(cmap.u32(at.checked_add(4)?)?).ok()?;
-            if platform != 3 {
-                continue;
-            }
-            let rank = match encoding {
-                10 => 0,
-                1 => 1,
-                0 => 2,
-                _ => continue,
-            };
-            cands.push((rank, offset));
-        }
-        cands.sort_unstable();
-        // 形式 4 を読めるものを優先順に試す ((3, 10) は形式 12 が多く、読めなければ次に進む)。
-        let data: &[u8] = cmap.bytes;
-        for (_, offset) in cands {
-            if let Some(parsed) = data.get(offset..).and_then(cmap4) {
-                font.cmap = parsed;
-                break;
-            }
-        }
-    }
-    Some(font)
+    Some(Vec::new())
 }
 
 /// 符号位置のグリフの番号 (無ければ 0)。

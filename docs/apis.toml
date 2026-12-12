@@ -29,15 +29,15 @@ module = "user32"
 name = "AdjustWindowRect"
 args = 3
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
-unsupported = ["測っていない様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
+unsupported = ["測っていない様式の枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
 verified = ["frame.golden: adjust.short"]
 
 [[api]]
 module = "user32"
 name = "AdjustWindowRectEx"
 args = 4
-contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。題名の欄か太い枠なら四辺に SM_CXFRAME + SM_CXPADDEDBORDER (8)、他は 0。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
-unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "WS_BORDER か WS_DLGFRAME の片方だけの枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
+contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
+unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
 verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
 
 [[api]]
@@ -52,7 +52,7 @@ module = "gdi32"
 name = "Arc"
 args = 9
 contract = "楕円の弧をペンで引く。弧は矩形に内接する楕円を、中心から始点・終点への方向で切った列。偶数の高さでは中心が画素の境界に来るため上へ 1 行寄り、浅い上端は左へ 1 画素伸びる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル", "破線のペンの枠"]
 verified = ["gdiarc.golden: arc, arc.small, null.arc"]
 
 [[api]]
@@ -60,8 +60,8 @@ module = "gdi32"
 name = "ArcTo"
 args = 9
 contract = "楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。弧の走査は Arc と同じ。位置は内接するボックスの中心から終点の方向への半直線と楕円の交わりを整数で求めて床にしたもの (gdiarc.golden の実機と一致)。幅か高さが 0 か負なら弧だけ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル"]
-verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3.pos"]
+unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル", "破線のペンの枠"]
+verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3.pos", "gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.sweep.0x00000000, arcto.sweep.0x00000001, arcto.sweep.0x00000002, arcto.sweep.0x00000003, arcto.sweep.0x00000004, arcto.sweep.0x00000005, arcto.sweep.0x00000006, arcto.sweep.0x00000007, arcto.same, arcto.same.pos, arcto.corner, arcto.corner.pos, null.arcto"]
 
 [[api]]
 module = "gdi32"
@@ -75,7 +75,7 @@ module = "gdi32"
 name = "Chord"
 args = 9
 contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル", "破線のペンの枠"]
 verified = ["gdiarc.golden: chord, null.chord"]
 
 [[api]]
@@ -236,7 +236,7 @@ module = "gdi32"
 name = "Pie"
 args = 9
 contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。半径は指定した起点・終点へ向かい、1 画素のペンは論理の線の左上の画素列に乗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル", "破線のペンの枠"]
 verified = ["gdiarc.golden: pie, null.pie"]
 
 [[api]]
@@ -252,21 +252,7 @@ module = "gdi32"
 name = "BitBlt"
 args = 9
 contract = "転送元の DC の論理の点からの矩形を、三項の ROP で転送先へ描いて TRUE。転送元は先に全て読む (同じ DIB の中で重なっても)。同じ形式 (8 ビットは同じ色表) なら生の画素のまま、違えば色を通し、8 ビットの転送先は最も近い色の番号にする。転送元を使わない ROP は PatBlt と同じ。"
-unsupported = [
-    "既定の 1 ビットのビットマップへの描画",
-    "画面の DC への描画",
-    "DC でないハンドル",
-    "転送元を使う ROP で転送元の DC が NULL",
-    "色表の外の番号の画素",
-    "色表が空の DIB",
-    "中空のブラシで塗る ROP",
-    "白黒のビットマップへの網かけのブラシ",
-    "白黒のビットマップへのビットマップのブラシ",
-    "PALETTEINDEX・PALETTERGB の背景の色",
-    "白黒のビットマップへの灰色でないブラシ",
-    "白黒のビットマップへの測っていない灰色のブラシ",
-    "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)",
-]
+unsupported = ["既定の 1 ビットのビットマップへの描画", "画面の DC への描画", "DC でないハンドル", "転送元を使う ROP で転送元の DC が NULL", "色表の外の番号の画素", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "PALETTEINDEX・PALETTERGB の背景の色", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
 
 [[api]]
@@ -321,7 +307,7 @@ verified = ["oemchar.golden: charbuff.0, charbuff.3"]
 module = "user32"
 name = "ClientToScreen"
 args = 2
-contract = "点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
+contract = "点にクライアントの左上の画面の座標を 32 ビットで足して TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
 unsupported = []
 verified = ["frame.golden: sdl, placed, screen.gone"]
 
@@ -440,18 +426,7 @@ module = "gdi32"
 name = "CreateDIBPatternBrushPt"
 args = 2
 contract = "ビットマップ全体 (見た目の行順) を写した模様のブラシを作る。ブラシは写しなので元のビットマップを消しても残る。NULL なら 0。塗るときはビットマップ自身の幅と高さで並び (8x8 より小さくても大きくてもその大きさ — kikizake gdi)、ブラシの原点の分だけずれる。色は描く先の形式へ変える。"
-unsupported = [
-    "DIB_PAL_COLORS",
-    "読めない BITMAPINFO",
-    "BITMAPINFOHEADER 以外の見出し",
-    "planes が 1 でない",
-    "1・4・8・16・24・32 以外のビット数",
-    "BI_RGB 以外の圧縮",
-    "色表の外の番号の画素",
-    "読めない画素",
-    "幅が正でないか高さが 0 か大きすぎる DIB",
-    "大きすぎるビットマップ",
-]
+unsupported = ["DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "planes が 1 でない", "1・4・8・16・24・32 以外のビット数", "BI_RGB 以外の圧縮", "色表の外の番号の画素", "読めない画素", "幅が正でないか高さが 0 か大きすぎる DIB", "大きすぎるビットマップ"]
 verified = ["gdipat.golden: brush, brush.nullbits, null"]
 
 [[api]]
@@ -501,7 +476,7 @@ name = "CreateEllipticRgn"
 args = 4
 contract = "楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域。幅と高さが 1 から 16 なら実機で測った行ごとの区間。逆向きの矩形は直す。"
 unsupported = []
-verified = ["gdiellrgn.golden: e8x6, e7x5, e9x7, e5x5, e4x4, e3x3, e2x2, e1x1, e16x10, e10x4, e4x10, e8x6at35, neg, null"]
+verified = ["gdiellrgn.golden: e8x6, e7x5, e9x7, e5x5, e4x4, e3x3, e2x2, e1x1, e16x10, e10x4, e4x10, e8x6at35, neg, null", "gdiellrgn.golden: e8x6, e7x5, e9x7, e5x5, e4x4, e3x3, e2x2, e1x1, e16x10, e10x4, e4x10, e17x17, e24x40, e40x24, e8x6at35, neg, null"]
 
 [[api]]
 module = "kernel32"
@@ -730,49 +705,8 @@ verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い�
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシで塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
-unsupported = [
-    "2 バイト文字を含む題名の切り詰め",
-    "ICON_BIG の他か NULL のアイコンの WM_SETICON",
-    "WM_SETICON で替えた大きいアイコンから作る ICON_SMALL2 の WM_GETICON",
-    "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON",
-    "上に挙げていない WM_USER より下のメッセージ",
-    "資源の番号の題名",
-    "256 バイトを超える名前",
-    "作成か破棄の途中のウィンドウの破棄",
-    "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED",
-    "活性でないウィンドウの活性化の WM_ACTIVATE",
-    "システムの色の番号のクラスのブラシ",
-    "ブラシでないクラスのブラシ",
-    "メニューの行のある隠れたウィンドウの WM_NCACTIVATE",
-    "メニューの行のあるウィンドウの一部の WM_NCPAINT",
-    "メニューの行のある活性でないウィンドウの WM_NCPAINT",
-    "メニューの行の無いウィンドウを描く",
-    "壊したメニューの行を描く",
-    "並べていないメニューの行を描く",
-    "印のある最上段の項目を描く",
-    "灰色の最上段の項目を描く",
-    "灰色の最上段の項目を並べる",
-    "範囲の外の項目を描く",
-    "クラスのカーソルを使う WM_SETCURSOR",
-    "枠の上の WM_NCHITTEST",
-    "wParam が 0 と 1 でない WM_NCCALCSIZE",
-    "測っていない様式の枠",
-    "測っていない拡張の様式の枠",
-    "WS_BORDER か WS_DLGFRAME の片方だけの枠",
-    "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE",
-    "幅を測っていない文字",
-    "壊したメニュー",
-    "項目の無いメニュー",
-    "一つで行に収まらない項目",
-    "多すぎる項目",
-    "計る途中で壊したウィンドウ",
-    "計る途中で外したメニュー",
-    "メニューでない UAHMEASUREMENUITEM",
-    "範囲の外の UAHMEASUREMENUITEM",
-    "既定の処理と違う答えを返す手続き",
-    "手続きが既定の処理と違えた UAHMEASUREMENUITEM",
-]
+contract = "WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシで塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+unsupported = ["2 バイト文字を含む題名の切り詰め", "ICON_BIG の他か NULL のアイコンの WM_SETICON", "WM_SETICON で替えた大きいアイコンから作る ICON_SMALL2 の WM_GETICON", "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON", "上に挙げていない WM_USER より下のメッセージ", "資源の番号の題名", "256 バイトを超える名前", "作成か破棄の途中のウィンドウの破棄", "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED", "活性でないウィンドウの活性化の WM_ACTIVATE", "システムの色の番号のクラスのブラシ", "ブラシでないクラスのブラシ", "メニューの行のある隠れたウィンドウの WM_NCACTIVATE", "メニューの行のあるウィンドウの一部の WM_NCPAINT", "メニューの行のある活性でないウィンドウの WM_NCPAINT", "メニューの行の無いウィンドウを描く", "壊したメニューの行を描く", "並べていないメニューの行を描く", "印のある最上段の項目を描く", "灰色の最上段の項目を描く", "灰色の最上段の項目を並べる", "範囲の外の項目を描く", "クラスのカーソルを使う WM_SETCURSOR", "枠の上の WM_NCHITTEST", "wParam が 0 と 1 でない WM_NCCALCSIZE", "測っていない様式の枠", "測っていない拡張の様式の枠", "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE", "幅を測っていない文字", "壊したメニュー", "項目の無いメニュー", "一つで行に収まらない項目", "多すぎる項目", "計る途中で壊したウィンドウ", "計る途中で外したメニュー", "メニューでない UAHMEASUREMENUITEM", "範囲の外の UAHMEASUREMENUITEM", "既定の処理と違う答えを返す手続き", "手続きが既定の処理と違えた UAHMEASUREMENUITEM"]
 verified = ["translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small"]
 
 [[api]]
@@ -895,8 +829,8 @@ module = "gdi32"
 name = "Ellipse"
 args = 5
 contract = "楕円の中をブラシで塗り枠をペンで引く。逆転は正規化する (guest/gdiinv)。枠と塗りは幅と高さ 40 までは実機で測った行ごとの表 (guest/gdiellsweep — 塗りはペンの有無で変わる)、それより大きければ近似。測った範囲で表が空なら塗らない。幅か高さが 0 なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
-verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero"]
+unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル", "32 ビットの平坦化器を越える大きい曲線"]
+verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero", "gdiellsweep.golden: cases, fr.sum.a, fr.sum.b, fi.sum.a, fi.sum.b, bo.sum.a, bo.sum.b"]
 
 [[api]]
 module = "user32"
@@ -919,7 +853,7 @@ module = "user32"
 name = "EnumDisplayMonitors"
 args = 4
 contract = "DC 無しだけ。画面は一つ (0x00010001、0,0-1024,768)。画面と範囲 (NULL なら画面全体) の重なりが空でなければ呼び返しを (画面、NULL、重なりの RECT、データ) で一度呼び、呼び返しの答えをそのまま返す (FALSE は FALSE、5 は 5)。重なりが空 (逆さの範囲も) なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation。"
-unsupported = ["DC を渡した列挙", "画面の外の重なり"]
+unsupported = ["DC を渡した列挙"]
 verified = ["monitors.golden: enum.plain, enum.stop, enum.clip.inside, enum.clip.outside, enum.clip.across, enum.clip.inverted, enum.answer5"]
 
 [[api]]
@@ -1035,7 +969,7 @@ verified = ["clock.golden: civil.zero, civil.tick, civil.millisecond, civil.day_
 module = "user32"
 name = "FillRect"
 args = 3
-contract = "選んでいないブラシで論理の矩形を PATCOPY で塗って 1。逆の矩形は正規化する。DC のブラシは変わらない。"
+contract = "選んでいないブラシで論理の矩形を PATCOPY で塗って 1。左右・上下が逆なら正規化する。DC のブラシは変わらない。"
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
@@ -1049,7 +983,7 @@ unsupported = [
     "PALETTEINDEX・PALETTERGB の背景の色",
     "色表が空の DIB",
 ]
-verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept"]
+verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept", "gdiframe.golden: fill.inv, fin, fout"]
 
 [[api]]
 module = "gdi32"
@@ -1103,9 +1037,9 @@ verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, fin
 module = "user32"
 name = "FrameRect"
 args = 3
-contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。逆の矩形なら FALSE で何も描かない。"
+contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。左右・上下が逆なら FALSE で何も描かない。"
 unsupported = ["ブラシでないハンドル", "読めない RECT", "DC でないハンドル"]
-verified = ["gdiframe.golden: frame"]
+verified = ["gdiframe.golden: frame", "gdiframe.golden: frame, frame.inv, fp"]
 
 [[api]]
 module = "gdi32"
@@ -1152,11 +1086,7 @@ module = "gdi32"
 name = "GdiAlphaBlend"
 args = 11
 contract = "転送元の画素をアルファで転送先へ混ぜて TRUE。検証は大きさに 0 があれば空で TRUE、なければ負は FALSE、転送元の矩形が転送元の面から出れば FALSE、転送先の位置は検査しない (abprobe2)。形式は問わず色に変換して混ぜて転送先の形式に戻す。AC_SRC_ALPHA は 32 ビットの転送元に限り他は FALSE (abprobe1)。フラグ無し (定数だけ) は 4 つの道のどれも (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は乗算済みの規則: 転送元を定数で (x*c + 127) / 255 に縮め、道ごとに (sp + (d*(255-sa) + 127) / 255) % 256 (はみ出ると回り込む — ppprobe3)。縮めたアルファが 0 の画素は転送先のまま。大きさが違うときは転送先の画素の真ん中にいちばん近い画素を写す。残り数画素の ±1 は未解決 (ppprobe4/5 では単項は全て一致するが合成でずれる)。"
-unsupported = [
-    "ビットマップでない面",
-    "DIB でないビットマップ",
-    "DC でないハンドル",
-]
+unsupported = ["ビットマップでない面", "DIB でないビットマップ", "DC でないハンドル"]
 verified = ["gdiblend.golden: blend.perpixel, blend.both, repro, zero.width, neg.width, shrink, beyond, enlarge"]
 
 [[api]]
@@ -1172,14 +1102,7 @@ module = "gdi32"
 name = "GdiGradientFill"
 args = 6
 contract = "矩形と三角形のグラデーション。矩形は頂点の番号の組で頂点の座標が矩形を決め、16 ビットの道は切り捨てで補間し (c0 + (c1-c0)×位置÷幅の床) 8 ビットはその上位のバイト。矩形は左上を含み右下を含まない。三角形は画素の整数の位置で重心座標を計算し道を重み付きで補間して切り捨て、右下側の辺は含めない (gtprobe1)。形式に応じて最も近い色に変換するが、16 ビット以下への有序ディザは未実装 (dtprobe1 に行列の構造は測定済み)。DC が NULL・要素か頂点が NULL・番号が頂点の数を超えるなら FALSE (ちょうどの数は通る)。"
-unsupported = [
-    "読めない頂点",
-    "読めない要素",
-    "三角形でも矩形でもない要素",
-    "DC でないハンドル",
-    "色表が空の DIB",
-    "要素の大きさ",
-]
+unsupported = ["読めない頂点", "読めない要素", "三角形でも矩形でもない要素", "DC でないハンドル", "色表が空の DIB", "要素の大きさ"]
 verified = ["gdigrad.golden: vert, horz, null.dc, one.vertex, bad.index, no.elements"]
 
 [[api]]
@@ -1187,11 +1110,7 @@ module = "gdi32"
 name = "GdiTransparentBlt"
 args = 11
 contract = "転送元の画素の色 (アルファは見ない) がキーの COLORREF と一致する画素は写さず、一致しない画素を形式に変換して写して TRUE。検証は大きさが 0 か負なら FALSE、転送元の矩形が転送元の面から出れば FALSE、転送先の位置は検査しない (tbprobe1)。大きさが違うときは転送先の画素の真ん中にいちばん近い画素を写す。面の外の転送元は RGB 0 とみなす。"
-unsupported = [
-    "ビットマップでない面",
-    "DIB でないビットマップ",
-    "DC でないハンドル",
-]
+unsupported = ["ビットマップでない面", "DIB でないビットマップ", "DC でないハンドル"]
 verified = ["gditrans.golden: basic, bit24, zero.width, neg.width, enlarge, beyond, null.dc, shrink, grow, grow35"]
 
 [[api]]
@@ -1432,7 +1351,7 @@ module = "gdi32"
 name = "GetDIBits"
 args = 7
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): DIB セクションと同じ幅なら行走用を写し、形式の違いは画素ごとに色へ翻訳する (kikizake pixel-32 の 56 件 — 同じ形式はビットの写し、16 ビットの書き込みは BI_BITFIELDS の 5-6-5 を求めても 5-5-5 の並び、番号の形式への変換は色表も書き換える: 同じ形式なら写す側の表の写し、違う形式なら Windows の既定の表。8 ビットへの変換は各チャンネル上 5 ビットに量子化した色を既定の 256 色の表への逆引きの表で引き、1・4 ビットは書いた色表への最も近い色)。幅の外の詰め物のビットは転送先の行の元の値のまま。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。戻り値は写した行の数 (高さまで)。DC かビットマップが NULL なら 0。"
-unsupported = ["DC でないハンドル", "画面と同じ形式の装置のビットマップ以外", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO", "画素を読むのは DIB セクション以外", "幅が違う形", "高さが 0 の形", "5-6-5 でないマスク", "BI_RGB でも BI_BITFIELDS でもない圧縮", "1・4・8・16・24・32 以外のビット数", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ"]
+unsupported = ["DC でないハンドル", "画面と同じ形式の装置のビットマップ以外", "0 以外の始めの行", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO", "画素を読むのは DIB セクション以外", "幅が違う形", "高さが 0 の形", "5-6-5 でないマスク", "BI_RGB でも BI_BITFIELDS でもない圧縮", "1・4・8・16・24・32 以外のビット数", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ", "幅かビット数か圧縮が違う形", "色表の外の番号の画素", "色数がビット数の色表を超える", "真の色から 8 ビット色表への変換"]
 verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get"]
 
 [[api]]
@@ -1699,7 +1618,7 @@ verified = ["insertmenu.golden: string.null, string.full, string.short, string.o
 module = "user32"
 name = "GetMessageA"
 args = 4
-contract = "PeekMessageA (PM_REMOVE) と同じ順で取り出す。無ければ、列に何か入るか、選び方に合うタイマの次の期限まで待つ。WM_QUIT なら 0、他は TRUE。無いウィンドウは -1 と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "PeekMessageA (PM_REMOVE) と同じ宛先・番号の選び方と順で取り出す。無ければ、列に何か入るか、選び方に合うタイマの次の期限まで待つ。WM_QUIT なら 0、他は TRUE。無いウィンドウは -1 と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
 verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread, get.quit", "input.golden: quit"]
 
@@ -2574,7 +2493,7 @@ verified = ["d3d7xform.golden: mult-world, mult-view, mult-kind0, mult-kind99, m
 module = "ddraw"
 name = "IDirect3D7::CreateVertexBuffer"
 args = 4
-contract = "頂点バッファを参照の数 2 で作る。頂点の数 0 は E_INVALIDARG、FVF 0 や大きな desc も通る (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+contract = "頂点バッファを参照の数 1 で作る。頂点の数 0 は E_INVALIDARG、FVF 0 や大きな desc も通る (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
     "IDirect3D7 のオブジェクトでないポインタ",
     "大きすぎる頂点バッファ",
@@ -2585,11 +2504,11 @@ verified = ["d3d7vb.golden: cvb-ok, cvb-nonnull, cvb-bigsize, cvb-fvf0, cvb-zero
 module = "ddraw"
 name = "IDirect3DVertexBuffer7::AddRef"
 args = 1
-contract = "参照の数を一つ増やし、増やした後の数を返す。頂点バッファは作られた時点の参照の数が 2 (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
+contract = "参照の数を一つ増やし、増やした後の数を返す。頂点バッファの作成直後の参照の数は 1、変換済み頂点を直接描画した後は装置が 1 増やす。再使用で重ねて増やさず、XYZ の描画に切り替えると返す (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["d3d7vb.golden: vb-addref"]
+verified = ["d3d7vb.golden: vb-addref", "d3d7vb.golden: vb-first, vb-bound, vb-addref"]
 
 [[api]]
 module = "ddraw"
@@ -2599,7 +2518,7 @@ contract = "参照の数を一つ減らし、残りの数を返す。0 になれ
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
 ]
-verified = ["d3d7vb.golden: vb-release1, vb-release-final, vb-release-last"]
+verified = ["d3d7vb.golden: vb-release1, vb-release-final", "d3d7vb.golden: vb-before, vb-after, vb-release1, vb-release-final, xyz-release"]
 
 [[api]]
 module = "ddraw"
@@ -4108,16 +4027,7 @@ module = "oleaut32"
 name = "IPicture::Render"
 args = 11
 contract = "絵と同じ画素の大きさで、転送先の上下を返して転送元をそのまま (x, y, w, -h, 0, 0, W, H) か、転送先をそのままで転送元の上下を返す (x, y, w, h, 0, H, W, -H) 描画は、絵をそのまま DC の論理の座標へ写して S_OK。最後のエラーは変えない。"
-unsupported = [
-    "絵でないポインタ",
-    "NULL でない prcWBounds (メタファイルの DC)",
-    "絵と違う大きさ・絵の一部・左右か上下を返す描画",
-    "DIB でない絵のビットマップ",
-    "DC の clip で欠ける描画",
-    "DC でないハンドル",
-    "既定の 1 ビットのビットマップへの描画",
-    "画面の DC への描画",
-]
+unsupported = ["絵でないポインタ", "NULL でない prcWBounds (メタファイルの DC)", "絵と違う大きさ・絵の一部・左右か上下を返す描画", "DIB でない絵のビットマップ", "DC の clip で欠ける描画", "DC でないハンドル", "既定の 1 ビットのビットマップへの描画", "画面の DC への描画"]
 verified = ["olepicture.golden: pixels.width, memory"]
 
 [[api]]
@@ -4253,9 +4163,9 @@ verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, 
 module = "user32"
 name = "InvertRect"
 args = 2
-contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。逆の矩形は正規化する。DC が NULL なら FALSE。"
+contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。左右・上下が逆なら正規化する。DC が NULL なら FALSE。"
 unsupported = ["読めない RECT", "DC でないハンドル"]
-verified = ["gdiframe.golden: invert, i0, i1, i2, null.inv"]
+verified = ["gdiframe.golden: invert, i0, i1, i2, null.inv", "gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
 
 [[api]]
 module = "gdi32"
@@ -4346,7 +4256,7 @@ name = "LineTo"
 args = 3
 contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。主な方向に 1 ずつ進め、従う方向の座標は有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2) — kikizake lines-32 の line-out・line-in の全 578 本で一致)。DC が NULL なら FALSE。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。消灯は CreatePen の破線なら OPAQUE で背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE は塗らない (kikizake lines-32 の style-7/8 群)。TRANSPARENT なら描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ。太いペンは細いペンとして引く (太い走査は実機未検証)。"
 unsupported = ["幾何のペン", "色表が空の DIB", "DC でないハンドル"]
-verified = ["gdiline.golden: horz, pos, null.dc"]
+verified = ["gdiline.golden: horz, pos, null.dc", "gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e, pos, null.dc"]
 
 [[api]]
 module = "user32"
@@ -4549,11 +4459,7 @@ module = "gdi32"
 name = "MaskBlt"
 args = 12
 contract = "マスクの画素ごとに 2 つの ROP のどちらかで写す。ROP4 は第 2 バイトが前景・第 3 バイトが背景の ROP3 の番号。マスクの白 (ビット 1) は前景、他は背景で、位置は (mx+x, my+y)。マスクは白黒 (1 ビット) の装置のビットマップか DIB。転送元のビットマップの外に写る画素は書かない (plgprobe2)。幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE、マスク NULL でも TRUE (全部前景 — mbprobe2)。"
-unsupported = [
-    "ビットマップでないマスク",
-    "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)",
-    "DC でないハンドル",
-]
+unsupported = ["ビットマップでないマスク", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)", "DC でないハンドル"]
 verified = ["gdimask.golden: basic, swapped, offset, zero.width, neg.width, null.mask, color.mask, null.dc, enlarge"]
 
 [[api]]
@@ -4752,25 +4658,14 @@ module = "gdi32"
 name = "PatBlt"
 args = 6
 contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗る。白黒のものへは黒と白のブラシはその色、0x7F7F7F と 0x808080 の灰色のブラシは装置の座標の x + y が偶数なら白、奇数なら黒の市松で塗る。"
-unsupported = [
-    "既定の 1 ビットのビットマップへの描画",
-    "画面の DC への描画",
-    "DC でないハンドル",
-    "色表が空の DIB",
-    "中空のブラシで塗る ROP",
-    "白黒のビットマップへの網かけのブラシ",
-    "白黒のビットマップへのビットマップのブラシ",
-    "PALETTEINDEX・PALETTERGB の背景の色",
-    "白黒のビットマップへの灰色でないブラシ",
-    "白黒のビットマップへの測っていない灰色のブラシ",
-]
+unsupported = ["既定の 1 ビットのビットマップへの描画", "画面の DC への描画", "DC でないハンドル", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "PALETTEINDEX・PALETTERGB の背景の色", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ"]
 verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert"]
 
 [[api]]
 module = "user32"
 name = "PeekMessageA"
 args = 5
-contract = "先に他から送られた活性化の変化を手続きへ渡し、それから投函したメッセージ (古い順)、WM_QUIT、入力のメッセージ (届いた順)、描き直しの WM_PAINT、期限を過ぎたタイマの WM_TIMER の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG (時刻とカーソルの位置を含む) へ書いて TRUE。マウスとホイールの入力は見るたびに WM_NCHITTEST を送り、取り除くマウスの入力は続けて WM_SETCURSOR (HIWORD は元のメッセージ) を送る。取り除くときに二度押しを判定し (CS_DBLCLKS、500 ミリ秒、4×4)、同期のキーの状態を変える。PM_REMOVE なら取り出す (タイマは次の期限へ進む。WM_PAINT は描き直すまで残る)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+contract = "先に他から送られた活性化の変化を手続きへ渡し、それから投函したメッセージ (古い順)、WM_QUIT、入力のメッセージ (届いた順)、描き直しの WM_PAINT、期限を過ぎたタイマの WM_TIMER の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG (時刻とカーソルの位置を含む) へ書いて TRUE。番号の上限 0 は下限以上を選び、他は両端を含む区間の内側 (逆順なら外側) を選ぶ。マウスとホイールの入力は見るたびに WM_NCHITTEST を送り、取り除くマウスの入力は続けて WM_SETCURSOR (HIWORD は元のメッセージ) を送る。取り除くときに二度押しを判定し (CS_DBLCLKS、500 ミリ秒、4×4)、同期のキーの状態を変える。PM_REMOVE なら取り出す (タイマは次の期限へ進む。WM_PAINT は描き直すまで残る)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["PM_QS_* の指定", "クライアントの外の当たり (WM_NCHITTEST が HTCLIENT 以外)"]
 verified = ["window.golden: peek.keep, peek, peek.empty, timer.none", "input.golden: peek.keep, peek.keep.msg"]
 
@@ -4779,11 +4674,7 @@ module = "gdi32"
 name = "PlgBlt"
 args = 10
 contract = "転送元の矩形を平行四辺形に写す。3 つの点は上左・上右・下左で、転送先の画素ごとに逆のアフィン写像で転送元の位置を求め切り捨てた画素を写す。転送元のビットマップの外に写る画素は書かない (plgprobe2)。マスクは白黒で、黒い画素は写さない (位置は平行四辺形の原点からのずれ — 未測定の仮説)。DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。境界の画素の逆写像の丸めは残差あり。"
-unsupported = [
-    "ビットマップでないマスク",
-    "読めない点",
-    "DC でないハンドル",
-]
+unsupported = ["ビットマップでないマスク", "読めない点", "DC でないハンドル"]
 verified = ["gdiplg.golden: axis, rot90, shear, null.dc, neg.width, zero.width"]
 
 [[api]]
@@ -4800,7 +4691,7 @@ name = "Polygon"
 args = 3
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
 unsupported = ["読めない点", "破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
-verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero"]
+verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero", "gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]
 module = "gdi32"
@@ -4839,8 +4730,8 @@ module = "user32"
 name = "PostMessageA"
 args = 4
 contract = "ウィンドウの持ち主のスレッドの列 (hwnd が NULL なら呼んだスレッドの列) の後ろへ積み、待っている GetMessageA を起こして TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["HWND_BROADCAST", "WM_NULL・WM_CLOSE・WM_QUIT 以外の WM_USER より下か 0xFFFF より上のメッセージ"]
-verified = ["window.golden: post, proc.post.inside, post.destroyed"]
+unsupported = ["HWND_BROADCAST", "WM_NULL・WM_CLOSE・WM_QUIT・WM_KEYDOWN・WM_KEYUP 以外の WM_USER より下か 0xFFFF より上のメッセージ"]
+verified = ["window.golden: post, proc.post.inside, post.destroyed", "window.golden: post, proc.post.inside, post.destroyed, post.down, post.up, post.key"]
 
 [[api]]
 module = "user32"
@@ -4927,7 +4818,7 @@ name = "Rectangle"
 args = 5
 contract = "枠をペンで中をブラシで塗る。右と下は含まない ([left,right)×[top,bottom))。DC が NULL なら FALSE。PS_NULL なら枠を引かず、PS_INSIDEFRAME は太さ 1 まで実線と同じ。太いペンは細いペンとして引く (太い走査は実機未検証)。"
 unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
-verified = ["gdiline.golden: rect"]
+verified = ["gdiline.golden: rect", "gdiline.golden: rect, rect.inv, rect.nullpen"]
 
 [[api]]
 module = "gdi32"
@@ -5162,7 +5053,7 @@ verified = ["gdixform.golden: (出力の全体)"]
 module = "user32"
 name = "ScreenToClient"
 args = 2
-contract = "点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
+contract = "点からクライアントの左上の画面の座標を 32 ビットで引いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
 unsupported = []
 verified = ["frame.golden: sdl, placed, screen.gone"]
 
@@ -5352,7 +5243,7 @@ module = "gdi32"
 name = "SetDIBits"
 args = 7
 contract = "バッファの画素を DIB セクションに写す。形式の違いは画素ごとに色へ翻訳する (GetDIBits と同じ規則だが、16 ビットの読み込みはマスクに従う — 5-6-5 は正しく 5-6-5 として読む。番号の形式への変換は転送先の DIB の色表が効く: 8 ビットへはその表への逆引きの表 — kikizake pixel-32 の 3-3-2 の表で実測、1・4 ビットへはその表への最も近い色)。走査線は画像の下から数え、写す行は詰めて並ぶ (GetDIBits と同じ規則)。32 ビット同士なら DC は色表の翻訳に要らず NULL でも写せる。戻り値は写した行の数 (高さまで)。ビットマップが NULL なら 0。"
-unsupported = ["DC でないハンドル", "DIB セクション以外", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "幅が違う形", "高さが 0 の形", "5-6-5 でないマスク", "BI_RGB でも BI_BITFIELDS でもない圧縮", "1・4・8・16・24・32 以外のビット数", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ"]
+unsupported = ["DC でないハンドル", "DIB セクション以外", "DIB_PAL_COLORS", "読めない BITMAPINFO", "BITMAPINFOHEADER 以外の見出し", "幅が違う形", "高さが 0 の形", "5-6-5 でないマスク", "BI_RGB でも BI_BITFIELDS でもない圧縮", "1・4・8・16・24・32 以外のビット数", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ", "幅かビット数か圧縮が違う形", "色表の外の番号の画素", "色数がビット数の色表を超える", "真の色から 8 ビット色表への変換", "5-5-5 でも 5-6-5 でもないマスク"]
 verified = ["gdibits.golden: set.all, set.part, nulldc.set"]
 
 [[api]]
@@ -5514,7 +5405,7 @@ name = "SetROP2"
 args = 2
 contract = "ペンの混ぜ方を確かめずに替えて前の形。混ぜ方は 2 項の真理値表 (1 BLACK から 16 WHITE) で、0 も覚えて白として効く (kikizake lines-32 の rop2-zero)。作ったときは R2_COPYPEN = 13。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["DC でないハンドル"]
-verified = ["gdiline.golden: x0x00000001, x0x00000006, x0x00000007, x0x00000009, x0x0000000d, x0x0000000f"]
+verified = ["gdiline.golden: x0x00000001, x0x00000006, x0x00000007, x0x00000009, x0x0000000d, x0x0000000f", "gdiline.golden: x0x00000000, x0x00000001, x0x00000006, x0x00000007, x0x00000009, x0x0000000d, x0x0000000f"]
 
 [[api]]
 module = "user32"
@@ -5726,11 +5617,7 @@ module = "gdi32"
 name = "StretchBlt"
 args = 11
 contract = "大きさの違う矩形を伸縮して写す。拡大は転送先の画素の真ん中にいちばん近い転送元の画素 ((2×先+1)×元÷(2×先の数) の切り捨て)。縮小はモードで変わる: BLACKONWHITE (作ったとき) は画素の積 (AND)、WHITEONBLACK は和 (OR)、COLORONCOLOR は真ん中にいちばん近い画素、HALFTONE は端を合わせる写像 (先×(元−1)÷(先の数−1))。両方向の大きさの差が 1 以内なら 1 対 1 に対応して端を落とすか繰り返す。転送元のビットマップの外に写る転送先の画素は書かない (正の大きさ)。負の幅か高さは矩形を正規化してビットマップに切り詰め、転送先を同じ比で縮めてずらし、写像を反転して読む。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。kikizake stretch-32: scale-x/scale-y と random の一部が一致。"
-unsupported = [
-    "4 より大きい伸縮の形",
-    "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)",
-    "DC でないハンドル",
-]
+unsupported = ["4 より大きい伸縮の形", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)", "DC でないハンドル"]
 verified = ["gdistr.golden: grow14, grow35, shrink42, null.dc, zero.width, neg.width"]
 
 [[api]]
@@ -5745,7 +5632,7 @@ verified = ["gdistretch.golden: copy, expand, shrink, part, topdown, hshrink, he
 module = "user32"
 name = "SubtractRect"
 args = 3
-contract = "a から b を引く。残りが 2 つに分かれるときは a のまま。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。"
+contract = "a から b を引く。a が空なら a のまま FALSE。残りが 2 つに分かれるときは a のまま。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。"
 unsupported = ["読めない RECT", "書けない RECT"]
 verified = ["gdirect.golden: subtract.mid, subtract.edge, subtract.inside, subtract.apart, subtract.same, sbm, sbe, sbi, sba, sbs"]
 
@@ -5841,7 +5728,7 @@ verified = ["critsec.golden: try.own, try.own.fields.recursion_count, worker.tri
 module = "user32"
 name = "UnionRect"
 args = 3
-contract = "2 つを囲む矩形を書く (重ならなくても囲む)。NULL なら FALSE。"
+contract = "2 つを囲む矩形を書く。片方が空なら他方、両方空なら 0 矩形を書き FALSE。NULL なら FALSE。"
 unsupported = ["読めない RECT", "書けない RECT"]
 verified = ["gdirect.golden: union, union.apart, ur, ura"]
 
@@ -7667,7 +7554,7 @@ verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, c
 module = "dsound"
 name = "IDirectSound::DuplicateSoundBuffer"
 args = 3
-contract = "NULL のバッファは出力 NULL と E_INVALIDARG。バッファは別ポインタに複写して DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "NULL のバッファは出力 NULL と E_INVALIDARG。バッファは別ポインタに複写して DS_OK。音のデータを共有し、再生位置と通知先は別に持つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでないオブジェクトの複写",
@@ -7937,7 +7824,7 @@ verified = ["dsound.golden: getfreq-hr, freq0, freq-after"]
 module = "dsound"
 name = "IDirectSoundBuffer::SetFrequency"
 args = 2
-contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。再生中の実効周波数の変更時だけ出力を開き直す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
@@ -7972,20 +7859,15 @@ verified = ["dsound.golden: unlock-hr, unlockw-hr"]
 module = "dsound"
 name = "IDirectSoundBuffer::Play"
 args = 4
-contract = "再生の錨を現在時刻に据えて DS_OK。LOOPING なら状態に 4 が立つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
-unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
-    "バッファでない DirectSound のオブジェクト",
-    "Play の reserved が 0 でない",
-    "DSBPLAY_LOOPING 以外のフラグ",
-]
+contract = "再生の錨を現在時刻に据えて DS_OK。LOOPING なら状態に 4 が立つ。二次バッファはモノラル・ステレオの 8/16 ビット PCM を仮想時計で消費した分だけホストへ渡す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+unsupported = ["DirectSound のオブジェクトでないポインタ", "バッファでない DirectSound のオブジェクト", "Play の reserved が 0 でない", "DSBPLAY_LOOPING 以外のフラグ", "出力できない PCM 形式またはフレームに揃わない長さ"]
 verified = ["dsound.golden: play-hr, status-playing, play-loop, status-looping"]
 
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::Stop"
 args = 1
-contract = "再生を止めて位置を保ち DS_OK。再生していたときは DSBPN_OFFSETSTOP を合図する。止まっていても DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "消費した PCM を渡し、出力を閉じて位置を保ち DS_OK。再生していたときは DSBPN_OFFSETSTOP を合図する。止まっていても DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",

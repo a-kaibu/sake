@@ -1,0 +1,8 @@
+--- guest/showframed.golden
++++ windows-2025/showframed
+@@ -66,2 +65,0 @@
+-      proc msg=0x00000282 error=0x00000000 wparam=0x00000002 lparam=0x00000000
+-      ret msg=0x00000282 result=0x00000000
+@@ -123,2 +120,0 @@
+-  proc msg=0x00000282 error=0x00000000 wparam=0x00000001 lparam=0x00000000
+-  ret msg=0x00000282 result=0x00000000

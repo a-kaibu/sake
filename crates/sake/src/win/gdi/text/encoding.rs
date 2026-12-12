@@ -58,33 +58,20 @@ impl Unit {
     }
 }
 
-/// cp932 のバイト列を文字の単位に分ける反復子。
-pub struct Units<'a> {
-    bytes: &'a [u8],
-    at: usize,
-}
-
-impl Iterator for Units<'_> {
-    type Item = Unit;
-
-    fn next(&mut self) -> Option<Unit> {
-        let first = *self.bytes.get(self.at)?;
-        // lead byte に続くバイトは、trail byte の範囲を確かめずに 2 バイト目として消費する。
-        let has_trail = is_lead(first) && self.at < self.bytes.len().saturating_sub(1);
-        let trail = if has_trail { Some(self.bytes.get(self.at.saturating_add(1)).copied().unwrap_or_default()) } else { None };
-        self.at = self.at.saturating_add(if has_trail { 2 } else { 1 });
-        Some(Unit { first, trail })
-    }
-}
-
 /// cp932 のバイト列を文字の単位に分ける。
 ///
 /// # 契約
 /// - 前: なし
 /// - 後: 先頭から、lead byte と続くバイトを 1 単位にした反復子 @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
 /// - 変える: なし
-pub fn units(bytes: &[u8]) -> Units<'_> {
-    Units { bytes, at: 0 }
+pub fn units(bytes: &[u8]) -> impl Iterator<Item = Unit> + '_ {
+    let mut iter = bytes.iter();
+    std::iter::from_fn(move || {
+        let first = *iter.next()?;
+        // lead byte の直後は範囲外の値でも消費し、末尾の lead byte は単独で返す。
+        let trail = if is_lead(first) { iter.next().copied() } else { None };
+        Some(Unit { first, trail })
+    })
 }
 
 /// lead byte か (cp932 の 0x81-0x9F と 0xE0-0xFC)。

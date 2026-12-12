@@ -55,6 +55,10 @@ int WINAPI entry(void) {
     /* 平たい・縦長 */
     data("e10x4", CreateEllipticRgn(0, 0, 10, 4));
     data("e4x10", CreateEllipticRgn(0, 0, 4, 10));
+    /* 実測表を広げた大きさ (非対称の行を持つものを含む) */
+    data("e17x17", CreateEllipticRgn(0, 0, 17, 17));
+    data("e24x40", CreateEllipticRgn(0, 0, 24, 40));
+    data("e40x24", CreateEllipticRgn(0, 0, 40, 24));
     /* 位置のずらし (形は同じはず) */
     data("e8x6at35", CreateEllipticRgn(3, 5, 11, 11));
     /* 負の大きさ・空 */

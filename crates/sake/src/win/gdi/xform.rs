@@ -226,7 +226,7 @@ pub(super) fn set_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, a
 /// - 後: 伸幅を SIZE に書いて TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Ext, [dc, out]: [u32; 2]) -> Result<Reply, End> {
+fn get_extent(win: &mut Windows, env: &mut Env<'_>, _api: &'static str, which: Ext, [dc, out]: [u32; 2]) -> Result<Reply, End> {
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
         return Ok(Reply::Return(0));
     };
@@ -312,7 +312,7 @@ pub(super) fn offset_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At
 /// - 後: 原点を POINT に書いて TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, viewport: bool, [dc, out]: [u32; 2]) -> Result<Reply, End> {
+fn get_origin(win: &mut Windows, env: &mut Env<'_>, _api: &'static str, viewport: bool, [dc, out]: [u32; 2]) -> Result<Reply, End> {
     let origin = {
         let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
         return Ok(Reply::Return(0));
@@ -598,7 +598,7 @@ pub(super) fn dp_to_lp(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
 /// - 後: 点の列を写して TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn convert_points(win: &mut Windows, env: &mut Env<'_>, api: &'static str, [dc, points, count]: [u32; 3], forward: bool) -> Result<Reply, End> {
+fn convert_points(win: &mut Windows, env: &mut Env<'_>, _api: &'static str, [dc, points, count]: [u32; 3], forward: bool) -> Result<Reply, End> {
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
         return Ok(Reply::Return(0));
     };

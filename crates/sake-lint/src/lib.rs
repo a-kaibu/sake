@@ -122,7 +122,8 @@ pub use rules::RULES;
 /// リポジトリの中の、文字として読めるファイル。パスは `/` 区切りの相対パス。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Repo {
-    files: BTreeMap<String, String>,
+    // 自己試験は一箇所を壊すごとに Repo を複製する。未変更の本文は全てのスレッドで共有する。
+    files: BTreeMap<String, std::sync::Arc<str>>,
 }
 
 /// 読まないディレクトリ (生成物と外から取ってきたもの)。
@@ -146,7 +147,14 @@ impl Repo {
                     self.walk(&entry.path(), &path)?;
                 }
             } else if let Ok(text) = std::fs::read_to_string(entry.path()) {
-                self.files.insert(path, text);
+                // Git の autocrlf によらず、複数行の規則と自己試験は LF のソースを読む。
+                // 実機の記録やゲストのデータの改行はそのまま残す。
+                let text = if !path.ends_with(".golden") && path != "guest/data.txt" && text.contains("\r\n") {
+                    text.replace("\r\n", "\n")
+                } else {
+                    text
+                };
+                self.files.insert(path, text.into());
             }
         }
         Ok(())
@@ -155,7 +163,7 @@ impl Repo {
     /// ファイルの内容。無ければ空。
     #[must_use]
     pub fn text(&self, path: &str) -> &str {
-        self.files.get(path).map_or("", String::as_str)
+        self.files.get(path).map_or("", AsRef::as_ref)
     }
 
     /// ファイルがあるか。
@@ -169,13 +177,13 @@ impl Repo {
         self.files
             .iter()
             .filter(move |(path, _)| path.starts_with(prefix) && path.ends_with(suffix))
-            .map(|(path, text)| (path.as_str(), text.as_str()))
+            .map(|(path, text)| (path.as_str(), text.as_ref()))
     }
 
     /// ファイルを書き換える (無ければ作る)。
     pub fn edit(&mut self, path: &str, change: impl FnOnce(&str) -> String) {
         let changed = change(self.text(path));
-        self.files.insert(path.to_owned(), changed);
+        self.files.insert(path.to_owned(), changed.into());
     }
 
     /// ファイルの末尾へ足す。
@@ -329,7 +337,8 @@ pub(crate) fn each_in_parallel<T: Sync>(items: &[T], f: impl Fn(usize, &T) + Syn
 /// 引き継げる)。どれかが panic すればその panic を続ける。
 #[cfg(test)]
 pub(crate) fn each_in_groups<T: Sync>(items: &[T], f: impl Fn(&[(usize, &T)]) + Sync) {
-    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZeroUsize::get);
+    // 各組が構文木を保持する。nextest が複数の自己試験を同時に動かすため、組は最大 4 つ。
+    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZeroUsize::get).min(4).min(items.len());
     let groups: Vec<Vec<(usize, &T)>> =
         (0..threads).map(|group| items.iter().enumerate().skip(group).step_by(threads).collect()).collect();
     each_in_parallel(&groups, |_, group| f(group));

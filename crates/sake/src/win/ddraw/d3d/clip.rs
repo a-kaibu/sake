@@ -224,10 +224,9 @@ pub(super) fn clip_project(vertices: &[ClipVertex], primtype: u32, viewport: [u3
         let mut out = Vec::new();
         for pair in segments_of(primtype, vertices) {
             if let Some(clipped) = clip_line_z(pair[0], pair[1]) {
-                let projected = [project(&clipped[0], &viewport), project(&clipped[1], &viewport)];
-                if let [Some(a), Some(b)] = projected {
-                    out.extend([a, b]);
-                }
+                let Some(a) = project(&clipped[0], &viewport) else { continue };
+                let Some(b) = project(&clipped[1], &viewport) else { continue };
+                out.extend([a, b]);
             }
         }
         return (D3DPT_LINELIST, out);

@@ -302,7 +302,19 @@ fn ccw(win: &Windows, dc: u32) -> bool {
 /// - 拒む: 失敗しない
 /// - 後: floor(v·0x729d7775/2^32) の符号つきの値
 fn magic(v: i64) -> i64 {
-    (v * 0x729d7775) >> 32
+    // 入力は 32 ビットの POINTFIX の値 — 符号を広げてから 64 ビットで掛けると溢れない
+    (i64::from(v as i32) * 0x729d7775) >> 32
+}
+
+/// 32 ビットの POINTFIX の値に丸める — win32k は 32 ビットの整数で回し、巨大な箱は回り込む。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 下位 32 ビットを符号つきに広げた値
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn wrap32(v: i64) -> i64 {
+    i64::from(v as i32)
 }
 
 /// 装置の整数の画素の値を 28.4 固定小数点にする。
@@ -311,7 +323,10 @@ fn magic(v: i64) -> i64 {
 /// - 拒む: 失敗しない
 /// - 後: 16 倍の整数
 fn fix16(v: f64) -> i64 {
-    (v as i64) * 16
+    // win32k は cvttsd2si で整数にする — 範囲外は 0x80000000 (integer indefinite)。
+    // 28.4 への倍は 32 ビットで回り込む
+    let i = if v >= -2147483648.0 && v < 2147483648.0 { v as i32 } else { i32::MIN };
+    i64::from(i.wrapping_mul(16))
 }
 
 /// 楕円の記録 — moveto + 4 ベジェ (最後は close)。始点は右。
@@ -336,18 +351,18 @@ pub(super) fn record_ellipse(win: &mut Windows, dc: u32, left: i32, top: i32, ri
     let a = (rr, t);
     let bc = (l, t);
     let c = (l, bb);
-    let wf = (a.0 - bc.0, a.1 - bc.1);
-    let hf = (bc.0 - c.0, bc.1 - c.1);
+    let wf = (wrap32(a.0 - bc.0), wrap32(a.1 - bc.1));
+    let hf = (wrap32(bc.0 - c.0), wrap32(bc.1 - c.1));
     // 半減は (v+1)>>1 の算術シフト (逆アセンブルの inc+sar)
-    let w = ((wf.0 + 1) >> 1, (wf.1 + 1) >> 1);
-    let h = ((hf.0 + 1) >> 1, (hf.1 + 1) >> 1);
+    let w = (wrap32(wf.0 + 1) >> 1, wrap32(wf.1 + 1) >> 1);
+    let h = (wrap32(hf.0 + 1) >> 1, wrap32(hf.1 + 1) >> 1);
     // 第 4 角は全幅のベクトルで作る (逆アセンブル: D = BL + Wfull — 半減後の 2 倍では奇数でずれる)
-    let d = (c.0 + wf.0, c.1 + wf.1);
-    let center = (c.0 + w.0 + h.0, c.1 + w.1 + h.1);
+    let d = (wrap32(c.0 + wf.0), wrap32(c.1 + wf.1));
+    let center = (wrap32(wrap32(c.0 + w.0) + h.0), wrap32(wrap32(c.1 + w.1) + h.1));
     let mw = (magic(w.0), magic(w.1));
     let mh = (magic(h.0), magic(h.1));
-    let add = |p: (i64, i64), u: (i64, i64)| (p.0 + u.0, p.1 + u.1);
-    let sub = |p: (i64, i64), u: (i64, i64)| (p.0 - u.0, p.1 - u.1);
+    let add = |p: (i64, i64), u: (i64, i64)| (wrap32(p.0 + u.0), wrap32(p.1 + u.1));
+    let sub = |p: (i64, i64), u: (i64, i64)| (wrap32(p.0 - u.0), wrap32(p.1 - u.1));
     // 反時計回り: 右→上→左→下→右。制御点は角に ±mw/±mh (実機 oracle と厳密一致)
     // 時計回り: 右→下→左→上→右 — magic は負めた h に掛ける (床の非対称で ±1 違う — 実機確定)
     let mhn = (magic(-h.0), magic(-h.1));

@@ -64,6 +64,11 @@ static unsigned int divide(unsigned long long *value, unsigned int radix) {
     unsigned int parts[4];
     unsigned int rest = 0;
     int i;
+    /* 上位が空なら i686 の除算一回で商と余りを得る。 */
+    if (high == 0) {
+        *value = low / radix;
+        return low % radix;
+    }
     parts[0] = high >> 16;
     parts[1] = high & 0xFFFFu;
     parts[2] = low >> 16;
@@ -348,15 +353,26 @@ static int output(FILE *stream, char *memory, const char *format, va_list args, 
     return sink.count;
 }
 
-int vfprintf(FILE *stream, const char *format, va_list args) {
+static int print_stream(FILE *stream, const char *format, va_list args, int *stop) {
     int result;
     int lent;
-    int stop;
     lock_stream(stream);
     lent = lend_buffer(stream);
-    result = output(stream, NULL, format, args, &stop);
+    /* 文字一つのときは変換用の作業領域が不要。ロックと緩衝の扱いは共通。 */
+    if (format[0] == '%' && format[1] == 'c' && format[2] == 0) {
+        *stop = OUTPUT_OK;
+        result = put_char((unsigned char)va_arg(args, int), stream) == EOF ? -1 : 1;
+    } else {
+        result = output(stream, NULL, format, args, stop);
+    }
     return_buffer(lent, stream);
     unlock_stream(stream);
+    return result;
+}
+
+int vfprintf(FILE *stream, const char *format, va_list args) {
+    int stop;
+    int result = print_stream(stream, format, args, &stop);
     if (stop == OUTPUT_PRECISION) {
         CrtUnsupported("vfprintf", "512 を超える浮動小数点数の精度");
     } else if (stop == OUTPUT_WIDE) {
@@ -365,17 +381,21 @@ int vfprintf(FILE *stream, const char *format, va_list args) {
     return result;
 }
 
+int printf(const char *format, ...) {
+    va_list args;
+    int result;
+    va_start(args, format);
+    result = vfprintf(&_iob[1], format, args);
+    va_end(args);
+    return result;
+}
+
 int fprintf(FILE *stream, const char *format, ...) {
     va_list args;
     int result;
-    int lent;
     int stop;
     va_start(args, format);
-    lock_stream(stream);
-    lent = lend_buffer(stream);
-    result = output(stream, NULL, format, args, &stop);
-    return_buffer(lent, stream);
-    unlock_stream(stream);
+    result = print_stream(stream, format, args, &stop);
     va_end(args);
     if (stop == OUTPUT_PRECISION) {
         CrtUnsupported("fprintf", "512 を超える浮動小数点数の精度");

@@ -6,7 +6,7 @@
 //! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH を知らせる。終わるときは
 //! 逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
-use std::rc::Rc;
+use std::borrow::Cow;
 
 use super::*;
 use crate::pe::{Export, Exports};
@@ -56,10 +56,11 @@ impl Module {
 pub(super) type Libraries = BTreeMap<String, Library>;
 
 /// 読み込める DLL 一つ: ゲストから見えるパス (GetModuleFileNameA) と中身。
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(super) struct Library {
     path: String,
-    bytes: Rc<[u8]>,
+    // 組み込みの DLL は全プロセスで共有し、呼び出し元から受け取った DLL だけを所有する。
+    bytes: Cow<'static, [u8]>,
 }
 
 /// sake の C のランタイムを置いたことにする所 (Windows の 32 ビットのシステムの DLL と同じ)。
@@ -84,10 +85,10 @@ pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
 pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     let mut libraries: Libraries = beside
         .iter()
-        .map(|library| (file_name(library.name), Library { path: format!("C:\\{}", library.name), bytes: Rc::from(library.bytes) }))
+        .map(|library| (file_name(library.name), Library { path: format!("C:\\{}", library.name), bytes: Cow::Owned(library.bytes.to_vec()) }))
         .collect();
     for (name, bytes) in sake_crt::RUNTIMES {
-        libraries.insert(name.to_owned(), Library { path: format!("{SYSTEM_DIR}{name}"), bytes: Rc::from(bytes) });
+        libraries.insert(name.to_owned(), Library { path: format!("{SYSTEM_DIR}{name}"), bytes: Cow::Borrowed(bytes) });
     }
     libraries
 }
@@ -139,8 +140,8 @@ impl Windows {
         if chain.contains(&name) {
             return Err(End::Unsupported(Unsupported::ImportCycle(name)));
         }
-        let Library { path, bytes } = self.libraries.get(&name).cloned().ok_or(state("読み込む DLL の中身が無い"))?;
-        let mut image = match crate::pe::parse_dll(&bytes) {
+        let library = self.libraries.get(&name).ok_or(state("読み込む DLL の中身が無い"))?;
+        let mut image = match crate::pe::parse_dll(&library.bytes) {
             Ok(image) => image,
             Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
             Err(error @ (crate::pe::PeError::Truncated(_) | crate::pe::PeError::Malformed(_))) => return Err(End::BadImage(error)),
@@ -148,6 +149,7 @@ impl Windows {
         if image.tls.is_some() {
             return Err(End::Unsupported(Unsupported::DllTls(name)));
         }
+        let path = library.path.clone();
         chain.push(name.clone());
         let mut needed: Vec<String> = Vec::new();
         for import in &image.imports {

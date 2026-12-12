@@ -1,0 +1,10 @@
+--- guest/ddmode.golden
++++ windows-2025/ddmode
+@@ -14 +14 @@
+-sdm-same=0x00000000
++sdm-same=0x80004001
+@@ -16,2 +16,2 @@
+-mode-after=0x00000a00,0x000005a0,0x00000020
+-sdm-flag1=0x00000000
++mode-after=0x00000400,0x00000300,0x00000020
++sdm-flag1=0x80004001

@@ -11,6 +11,7 @@ IMPORT BOOL WINAPI Rectangle(HDC dc, int left, int top, int right, int bottom);
 IMPORT BOOL WINAPI GetCurrentPositionEx(HDC dc, void *pos);
 IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, DWORD color);
 IMPORT int WINAPI SetROP2(HDC dc, int mode);
+IMPORT HGDIOBJ WINAPI ExtCreatePen(DWORD style, DWORD width, const void *brush, DWORD style_count, const DWORD *user_style);
 
 static BITMAPINFO256 info;
 
@@ -101,6 +102,22 @@ void entry(void) {
             }
         }
     }
+    /* 浅い斜め (2,1)-(6,3): 従軸がちょうど半分になる結び目 */
+    for (i = 0; i < 16 * 16; i++) {
+        dp[i] = 0;
+    }
+    MoveToEx(dstdc, 2, 1, NULL);
+    LineTo(dstdc, 6, 3);
+    for (x = 1; x <= 7; x++) {
+        for (y = 0; y <= 4; y++) {
+            if (dp[(15 - y) * 16 + x] != 0) {
+                put("t");
+                put_hex((DWORD)x);
+                put_hex((DWORD)y);
+                put("\r\n");
+            }
+        }
+    }
     /* 現在の位置 */
     {
         LONG pos[2];
@@ -130,15 +147,54 @@ void entry(void) {
             }
         }
     }
-    /* ROP2: 転送先を決まった値にして、線の画素がどう混ざるか。1 BLACK, 6 NOT, 7 XORPEN, 9 MASKPEN, 13 COPYPEN, 15 MERGEPEN */
+    /* 逆転した矩形 (6,15)-(2,13): 正規化されるか */
+    for (i = 0; i < 16 * 16; i++) {
+        dp[i] = 0;
+    }
+    ret = (DWORD)Rectangle(dstdc, 6, 15, 2, 13);
+    line("rect.inv", ret);
+    for (y = 12; y <= 15; y++) {
+        for (x = 1; x <= 7; x++) {
+            if (dp[(15 - y) * 16 + x] != 0) {
+                put("v");
+                put_hex((DWORD)x);
+                put_hex((DWORD)y);
+                put(" ");
+                put_hex(dp[(15 - y) * 16 + x]);
+                put("\r\n");
+            }
+        }
+    }
+    /* NULL ペンの矩形: 左と上の縁にブラシが残るか */
+    SelectObject(dstdc, GetStockObject(8));
+    SelectObject(dstdc, GetStockObject(0));
+    for (i = 0; i < 16 * 16; i++) {
+        dp[i] = 0;
+    }
+    ret = (DWORD)Rectangle(dstdc, 2, 13, 6, 15);
+    line("rect.nullpen", ret);
+    for (y = 12; y <= 15; y++) {
+        for (x = 1; x <= 7; x++) {
+            if (dp[(15 - y) * 16 + x] != 0) {
+                put("n");
+                put_hex((DWORD)x);
+                put_hex((DWORD)y);
+                put(" ");
+                put_hex(dp[(15 - y) * 16 + x]);
+                put("\r\n");
+            }
+        }
+    }
+    SelectObject(dstdc, pen);
+    /* ROP2: 転送先を決まった値にして、線の画素がどう混ざるか。0 は白、1 BLACK, 6 NOT, 7 XORPEN, 9 MASKPEN, 13 COPYPEN, 15 MERGEPEN */
     for (i = 0; i < 16 * 16; i++) {
         dp[i] = 0x00F0A5C3u;
     }
     {
-        int modes[6];
+        int modes[7];
         int mi;
-        modes[0] = 1; modes[1] = 6; modes[2] = 7; modes[3] = 9; modes[4] = 13; modes[5] = 15;
-        for (mi = 0; mi < 6; mi++) {
+        modes[0] = 0; modes[1] = 1; modes[2] = 6; modes[3] = 7; modes[4] = 9; modes[5] = 13; modes[6] = 15;
+        for (mi = 0; mi < 7; mi++) {
             SetROP2(dstdc, modes[mi]);
             MoveToEx(dstdc, 2, mi, NULL);
             LineTo(dstdc, 5, mi);
@@ -149,6 +205,47 @@ void entry(void) {
             put("\r\n");
         }
         SetROP2(dstdc, 13);
+    }
+    /* 破線の消灯: CreatePen は背景で塗り、ExtCreatePen は塗らない */
+    for (i = 0; i < 16 * 16; i++) {
+        dp[i] = 0;
+    }
+    {
+        DWORD lb[3];
+        HGDIOBJ normaldot;
+        HGDIOBJ extdot;
+        HGDIOBJ extalt;
+        lb[0] = 0; lb[1] = 0x000000ffu; lb[2] = 0;
+        normaldot = CreatePen(2, 1, 0x000000ffu);
+        extdot = ExtCreatePen(2, 1, lb, 0, NULL);
+        extalt = ExtCreatePen(8, 1, lb, 0, NULL);
+        SelectObject(dstdc, normaldot);
+        MoveToEx(dstdc, 1, 7, NULL);
+        LineTo(dstdc, 13, 7);
+        SelectObject(dstdc, extdot);
+        MoveToEx(dstdc, 1, 9, NULL);
+        LineTo(dstdc, 13, 9);
+        SelectObject(dstdc, extalt);
+        MoveToEx(dstdc, 1, 11, NULL);
+        LineTo(dstdc, 13, 11);
+        put("dlit.n ");
+        put_hex(dp[(15 - 7) * 16 + 1]);
+        put("\r\n");
+        put("dgap.n ");
+        put_hex(dp[(15 - 7) * 16 + 4]);
+        put("\r\n");
+        put("dlit.e ");
+        put_hex(dp[(15 - 9) * 16 + 1]);
+        put("\r\n");
+        put("dgap.e ");
+        put_hex(dp[(15 - 9) * 16 + 4]);
+        put("\r\n");
+        put("alit.e ");
+        put_hex(dp[(15 - 11) * 16 + 1]);
+        put("\r\n");
+        put("agap.e ");
+        put_hex(dp[(15 - 11) * 16 + 2]);
+        put("\r\n");
     }
     /* 検査 */
     ret = (DWORD)LineTo(NULL, 1, 1);

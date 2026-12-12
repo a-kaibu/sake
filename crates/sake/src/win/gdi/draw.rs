@@ -239,20 +239,27 @@ pub(super) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attribut
     // ブラシの色の変換は最も近い色ではない (kikizake gdi の rop3-1-solid — 画素の変換とは規則が違う)。
     let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"));
     match brush {
-        Brush::Solid(color) if mono => {
-            let [even, odd] = device::mono_brush(api, color)?;
-            Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
+        Brush::Solid(color) => {
+            if mono {
+                let [even, odd] = device::mono_brush(api, color)?;
+                Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
+            } else {
+                Ok(Pattern::Solid(color_of(color)?))
+            }
         }
-        Brush::Solid(color) => Ok(Pattern::Solid(color_of(color)?)),
         Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
-        Brush::Hatch(..) if mono => Err(unsupported(api, "白黒のビットマップへの網かけのブラシ")),
         Brush::Hatch(color, style) => {
+            if mono {
+                return Err(unsupported(api, "白黒のビットマップへの網かけのブラシ"));
+            }
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
             let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
         }
-        Brush::Dib { .. } if mono => Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ")),
         Brush::Dib { width, height, cells, alpha } => {
+            if mono {
+                return Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ"));
+            }
             // ビットマップのブラシの変換は画素の転送と同じ規則 (bbprobe10 — 逆引きの表に一致)。
             // 単色のブラシの純白の規則とは違う。
             let depth = pixels.layout().depth();
@@ -2649,7 +2656,6 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     let start = f64::from(f32::from_bits(start_bits));
     let sweep = f64::from(f32::from_bits(sweep_bits));
     // 位置は終点の正確な値の床 (kikizake path anglearc-1-1: -2.899 → -3、写像つきは未測定)
-    let rad = std::f64::consts::PI / 180.0;
     let (es, ec) = super::pathrec::qtrig(start + sweep);
     let end_x = cx + r * ec;
     let end_y = cy - r * es;
@@ -4160,7 +4166,7 @@ impl BezierBasis {
 /// - 後: 最初の点の次から終点までの 28.4 の点の列
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End> {
+pub(super) fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End> {
     let left = i128::from(p.iter().map(|q| q.0).min().unwrap_or(0)).saturating_sub(16);
     let top = i128::from(p.iter().map(|q| q.1).min().unwrap_or(0)).saturating_sub(16);
     let px = p.map(|q| i128::from(q.0).saturating_sub(left));

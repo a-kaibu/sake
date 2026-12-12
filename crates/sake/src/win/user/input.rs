@@ -233,10 +233,7 @@ impl Windows {
     #[must_use]
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
         self.user.desktop.zorder.iter().copied().find(|hwnd| {
-            self.user.window(hwnd.0).is_some_and(|window| {
-                let rect = window.window;
-                window.visible && rect.left <= pt.x && pt.x < rect.right && rect.top <= pt.y && pt.y < rect.bottom
-            })
+            self.user.window(hwnd.0).is_some_and(|window| window.visible && window.window.contains(pt))
         })
     }
 
@@ -269,7 +266,7 @@ impl Windows {
 /// - 失敗: 何も変えない
 fn client_lparam(win: &Windows, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
     let client = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
-    Ok(point_lparam(Point { x: pt.x.wrapping_sub(client.left), y: pt.y.wrapping_sub(client.top) }))
+    Ok(point_lparam(client.to_client(pt)))
 }
 
 /// 点の lParam (下位 16 ビットが横、上位が縦)。

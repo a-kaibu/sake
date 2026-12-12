@@ -10,6 +10,8 @@
 //!   (`Life::Deleted`、GetObjectType は OBJ_FONT のまま、選べない) にする。除くと、DC が無いハンドルを指したまま残り、
 //!   実機の GetObjectType の 6 とも違う。
 
+use syn::visit::Visit;
+
 use crate::{Repo, Report, Rule};
 
 const FONT_RS: &str = "crates/sake/src/win/gdi/font.rs";
@@ -26,6 +28,22 @@ const KEEP_FONT: &str = "if let Some(Object::Pen(_, life) | Object::Font(_, life
 /// GDI のオブジェクトの表。
 const GDI_MOD_RS: &str = "crates/sake/src/win/gdi/mod.rs";
 
+/// 名前・欄の順・改行に左右されず、式だけを調べる。分解の型紙やコメントは対象外。
+#[derive(Default)]
+struct FontLiterals(Vec<usize>);
+
+impl<'ast> Visit<'ast> for FontLiterals {
+    fn visit_expr_struct(&mut self, node: &'ast syn::ExprStruct) {
+        if let Some(last) = node.path.segments.last()
+            && last.ident == "Font"
+            && node.fields.iter().any(|f| matches!(&f.member, syn::Member::Named(n) if n == "header" || n == "face"))
+        {
+            self.0.push(last.ident.span().start().line);
+        }
+        syn::visit::visit_expr_struct(self, node);
+    }
+}
+
 /// 作った論理フォントの扱い。
 pub fn logical_fonts(repo: &Repo, report: &mut Report) {
     let font = repo.text(FONT_RS);
@@ -37,13 +55,14 @@ pub fn logical_fonts(repo: &Repo, report: &mut Report) {
         report.add(GDI_API_RS, 1, "DeleteObject がフォントを表から除く (実機は消したフォントも GetObjectType が 6 のまま、DC が指したまま残る)");
     }
     for (path, text) in repo.under("crates/sake/src/", ".rs") {
-        if path == FONT_RS {
+        if path == FONT_RS || !text.contains("Font") {
             continue;
         }
-        for (at, line) in text.lines().enumerate() {
-            if line.contains("Font { header") {
-                report.add(path, at.saturating_add(1), "フォントを Font::from_logfont の外で組み立てる (名前を NUL で切り 31 バイトに収めない)");
-            }
+        let Ok(file) = report.parsed(text) else { continue };
+        let mut literals = FontLiterals::default();
+        literals.visit_file(&file);
+        for line in literals.0 {
+            report.add(path, line, "font.rs の外で論理フォントを組み立てている (LOGFONTA は Font::from_logfont で名前を NUL までの 31 バイト以内に収める)");
         }
     }
 }
@@ -60,7 +79,7 @@ fn selectable(repo: &mut Repo) {
 
 /// 自己試験: 名前を切らずにフォントを作る。
 fn own_font(repo: &mut Repo) {
-    repo.append(GDI_API_RS, "\nfn _font(face: [u8; 31]) -> Font { Font { header: [0; 7], face } }\n");
+    repo.append(GDI_API_RS, "\nfn _font(face: [u8; 31]) -> Font { super::font::Font {\n    face, memfont: 0, header: [0; 7],\n} }\n");
 }
 
 /// 自己試験の壊し方。
@@ -69,7 +88,29 @@ pub(crate) const BREAKS: [fn(&mut Repo); 3] = [whole_logfont, selectable, own_fo
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "logical-fonts",
-    about: "作った論理フォントは LOGFONTA の名前を NUL で切って Font::from_logfont だけで作り、GetObjectA は大きさ 60 と 92 で名前を NUL まで書き、DeleteObject はフォントを表から除かずに消したものにする",
+    about: "論理フォントの組み立てを font.rs に集め、GetObjectA は大きさ 60 と 92 で名前を NUL まで書き、DeleteObject はフォントを表から除かずに消したものにする",
     check: logical_fonts,
     breaks: &BREAKS,
 };
+
+
+#[cfg(test)]
+mod tests {
+    use super::{FontLiterals, Visit};
+
+    #[test]
+    fn font_literals_ignore_comments_and_destructuring() {
+        let file = syn::parse_file(r#"fn f() {
+    // Font { header, face, memfont }
+    let Font { header, .. } = old;
+    let _ = OtherFont { header };
+    let _ = font::Font {
+        face, memfont: 0, header
+    };
+    let _ = Font { face, ..old };
+}"#).unwrap();
+        let mut hits = FontLiterals::default();
+        hits.visit_file(&file);
+        assert_eq!(hits.0, [5, 8]);
+    }
+}

@@ -228,9 +228,9 @@ const fn widen6(value: u32) -> u8 {
 pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     let (red, green, blue) = (u32::from(color.red), u32::from(color.green), u32::from(color.blue));
     match depth {
-        // 1 ビットは特別: 純白 (0xffffff) だけが白で、他はどんなに明るくても黒
-        // (guest/gdi1pen — 0xe0e0e0 や 0xfefefe も黒、距離の近さは見ない)。
-        Depth::Indexed1 => Some(u32::from(red == 0xff && green == 0xff && blue == 0xff)),
+        // 白黒だけの色表では、GDI は近い色へ寄せない。ちょうどある色だけをその番号にし、
+        // 外れは 0 へ落とす (kikizake lines の random-105 と mono probe で実測)。
+        Depth::Indexed1 => Some(u32::try_from(palette.iter().rposition(|quad| quad.rgb() == color).unwrap_or(0)).unwrap_or(0)),
         Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
         Depth::Rgb555 => Some(((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3)),
         Depth::Rgb565 => Some(((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)),
@@ -272,6 +272,9 @@ pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
     }
 }
 
+/// 転送元をそのまま写す三項の ROP の番号。
+pub(super) const SRCCOPY: u8 = 0xCC;
+
 /// 三項の ROP の番号 (ROP の値の 16..24 ビット) を、ブラシ `p`・転送元 `s`・転送先 `d` の
 /// ビットごとに適用する。番号の第 (p<<2 | s<<1 | d) ビットが結果のビット。
 ///
@@ -280,6 +283,9 @@ pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
 /// - 後: ビットごとに、番号の第 (p<<2 | s<<1 | d) ビットを結果のビットにした値 @test(rop3_matches_the_named_operations)
 #[must_use]
 pub fn rop3(code: u8, p: u32, s: u32, d: u32) -> u32 {
+    if code == SRCCOPY {
+        return s;
+    }
     let pick = |set: bool, value: u32| if set { value } else { !value };
     // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
     let mut result = 0;
@@ -500,6 +506,17 @@ impl Region {
     #[must_use]
     pub fn contains(&self, x: i64, y: i64) -> bool {
         self.0.iter().any(|area| area.contains(x, y))
+    }
+
+    /// RectInRegion・RectVisible の照会は、幅や高さが 0 でも辺が内部に入れば真。
+    /// 空の矩形を捨てる描画用の intersect とは区別する (kikizake query-12・clip-26)。
+    ///
+    /// # 契約
+    /// - 前: 照会の対角は左上と右下にそろえてある
+    /// - 後: どれかの矩形と縦横の両方で端が互いの反対側の端を越えていれば真
+    #[must_use]
+    pub(super) fn overlaps_rect(&self, rect: Area) -> bool {
+        self.0.iter().any(|a| a.left < rect.right && rect.left < a.right && a.top < rect.bottom && rect.top < a.bottom)
     }
 
     /// 正規に並んだ矩形からそのまま作る (領域の演算の結果用)。

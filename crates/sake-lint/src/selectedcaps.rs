@@ -27,7 +27,13 @@ pub fn selected_caps(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 既定でないビットマップを選んだメモリ DC を拒む。
 pub(crate) fn refuses_selected(repo: &mut Repo) {
-    repo.edit(DEVICE, |text| text.replacen("    if surface.is_none()", "    if let Some(Surface::Bitmap(bitmap)) = surface\n        && bitmap != win.gdi.default_bitmap()\n    {\n        return Err(unsupported(API, \"既定でないビットマップを選んだメモリ DC\"));\n    }\n    if surface.is_none()", 1));
+    repo.edit(DEVICE, |text| {
+        text.replacen(
+            "    if object.is_none() {",
+            "    if matches!(object, Some(Object::Dc(dc)) if matches!(dc.state.surface, Surface::Bitmap(bitmap) if bitmap != win.gdi.default_bitmap())) {\n        return Err(unsupported(API, \"既定でないビットマップを選んだメモリ DC\"));\n    }\n    if object.is_none() {",
+            1,
+        )
+    });
 }
 
 /// 自己試験: 根拠の golden を確かめない。

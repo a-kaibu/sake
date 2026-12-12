@@ -168,22 +168,22 @@ pub(super) fn get_four_cc_codes(win: &mut Windows, _: &mut Env<'_>, _: At, [this
 
 const API_ENUM: &str = "IDirectDraw7::EnumSurfaces";
 
-/// 面をひとつ列挙して呼び返しを呼ぶ。`rest` は残りの面のアドレス (先頭が今呼ぶ面)。
+/// 面をひとつ列挙して呼び返しを呼ぶ。`rest` は残りの面のアドレス (末尾が今呼ぶ面)。
 ///
 /// # 契約
-/// - 前: `rest` の先頭は面のオブジェクト
-/// - 拒む: `rest` が空か先頭が面でなければ `End` (前を破ったときだけ)
+/// - 前: `rest` の末尾は面のオブジェクト
+/// - 拒む: `rest` が空か末尾が面でなければ `End` (前を破ったときだけ)
 /// - 後: 面と説明で呼び返しを呼び、続きは残りの面
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn call_surface(win: &Windows, target: u32, ctx: u32, rest: Vec<u32>) -> Result<Reply, End> {
-    let (&surface, remaining) = rest.split_first().ok_or(crate::win::state("列挙の面の並び"))?;
+fn call_surface(win: &Windows, target: u32, ctx: u32, mut rest: Vec<u32>) -> Result<Reply, End> {
+    let surface = rest.pop().ok_or(crate::win::state("列挙の面の並び"))?;
     let object = win.ddraw.objects.get(&surface).ok_or(crate::win::state("列挙の面のオブジェクト"))?;
     let Kind::Surface(surface_object) = &object.kind else {
         return Err(crate::win::state("列挙の面の種類"));
     };
     let args = vec![Arg::Value(surface), Arg::Block(describe(surface_object, 0)), Arg::Value(ctx)];
-    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumSurfaces { target, ctx, rest: remaining.to_vec() } }))
+    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumSurfaces { target, ctx, rest } }))
 }
 
 /// # 契約
@@ -205,16 +205,13 @@ pub(super) fn enum_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, [this, fl
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // 実機: 面は作ったのと逆の順で並ぶ (ddcaps.golden — 先に 3D の面)。
-    let surfaces: Vec<u32> = win
-        .ddraw
-        .objects
-        .iter()
-        .filter(|(_, object)| matches!(object.kind, Kind::Surface(_)))
-        .map(|(&at, _)| at)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect();
+    // 小さいアドレスから積み、呼び返しごとに末尾から取り出す。
+    let mut surfaces = Vec::new();
+    for (&at, object) in &win.ddraw.objects {
+        if matches!(object.kind, Kind::Surface(_)) {
+            surfaces.push(at);
+        }
+    }
     if surfaces.is_empty() {
         return Ok(Reply::Return(DD_OK));
     }
@@ -225,7 +222,7 @@ pub(super) fn enum_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, [this, fl
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: `rest` の先頭が面でなければ `End` (前を破ったときだけ)
+/// - 拒む: `rest` の末尾が面でなければ `End` (前を破ったときだけ)
 /// - 後: 結果が 0 か残りが無ければ DD_OK、さもなければ次の面を呼ぶ @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
