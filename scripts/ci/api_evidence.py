@@ -20,10 +20,11 @@ def entries(repo, path):
 
 
 def model_evidence(repo):
-    # 固定版の spec::FILES にある全条項を母集団にし、法則の無い条項も残す。
-    registry = source(repo, "src/spec.rs").decode()
-    files = re.findall(r'include_str!\("\.\./spec/(\w+)\.txt"\)', registry)
-    if not files or len(files) != registry.count('include_str!("../spec/'):
+    # 固定版の clause_files::FILES にある全条項を母集団にし、法則の無い条項も残す。
+    # 一覧は build.rs が定数を生成する元なので、コンパイルされる条項と必ず一致する。
+    registry = source(repo, "src/clause_files.rs").decode()
+    files = re.findall(r'file!\("(\w+)"\)', registry)
+    if not files or len(files) != registry.count('file!("'):
         raise ValueError("kikizake の仕様ファイル一覧を読めない")
     specs = {}
     for file in files:
@@ -33,7 +34,8 @@ def model_evidence(repo):
             specs[name] = (file, status)
     laws = defaultdict(set)
     for _, kind, *clauses in entries(repo, "laws"):
-        if kind not in FORMAL | {"native", "pbt"}:
+        # bitexact は参照計算とのビット単位の一致で、形式証明には数えない (kikizake 1826fd7f)。
+        if kind not in FORMAL | {"native", "pbt", "bitexact"}:
             raise ValueError(f"未分類の検査: {kind}")
         for clause in clauses:
             if clause not in specs:
