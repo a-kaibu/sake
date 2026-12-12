@@ -2655,19 +2655,12 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     let r = f64::from(radius);
     let start = f64::from(f32::from_bits(start_bits));
     let sweep = f64::from(f32::from_bits(sweep_bits));
-    // 位置は終点を 1/16 の格子に量子化してから床 (kikizake path anglearc-11-1:
-    // 終点 39.998 は量子化で 40.0 になり床で 40 — 素の床は 39。anglearc-1-1: -2.899 → -3)
-    let (es, ec) = super::pathrec::qtrig(start + sweep);
-    let q16 = |v: f64| super::xform::round_half_up(v * 16.0) as f64 / 16.0;
-    let end_x = q16(cx + r * ec);
-    let end_y = q16(cy - r * es);
-    // 床は round_half_up(v - 0.5) = floor(v - 0.5 + 0.5) = floor(v)
-    let floor_i32 = |v: f64| -> i32 { i32::try_from(super::xform::round_half_up(v - 0.5)).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX }) };
-    let logical_end = [floor_i32(end_x), floor_i32(end_y)];
     if super::path::is_recording(win, dc) {
-        super::pathrec::record_angle_arc(win, dc, cx, cy, r, start, sweep);
-        if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
-            current.attributes.position = logical_end;
+        // 位置は構築した最後の点 (28.4) の床 — モデルの規則 (kikizake path anglearc 系列)
+        if let Some((ex, ey)) = super::pathrec::record_angle_arc(win, dc, cx, cy, r, start, sweep) {
+            if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+                current.attributes.position = [ex, ey];
+            }
         }
         return Ok(Reply::Return(TRUE));
     }
@@ -2689,6 +2682,13 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     let (rb, bb) = target.dc.device(x.cast_signed().saturating_add(ri).saturating_add(1), y.cast_signed().saturating_add(ri).saturating_add(1));
     let clockwise = sweep < 0.0;
     let ex_pt = (i64::from(dsx), i64::from(dsy));
+    // 描画の近似は浮動小数点の終点 — 量子化してから床 (記録とは別の近似)
+    let (es, ec) = super::pathrec::qtrig(start + sweep);
+    let q16 = |v: f64| super::xform::round_half_up(v * 16.0) as f64 / 16.0;
+    let end_x = q16(cx + r * ec);
+    let end_y = q16(cy - r * es);
+    let floor_i32 = |v: f64| -> i32 { i32::try_from(super::xform::round_half_up(v - 0.5)).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX }) };
+    let logical_end = [floor_i32(end_x), floor_i32(end_y)];
     let ee = target.dc.device(floor_i32(end_x), floor_i32(end_y));
     for (ax, ay) in arc_points(l, t, rb, bb, ex_pt, (i64::from(ee.0), i64::from(ee.1)), clockwise) {
         paint_pixel(win, env, &target, ax, ay, color)?;

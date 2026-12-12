@@ -251,7 +251,7 @@ fn arc_beziers_sweep(cx: f64, cy: f64, rx: f64, ry: f64, start_deg: f64, end_deg
 /// - 拒む: 失敗しない
 /// - 後: 今の位置から円弧の始点への線と円弧のベジェを足す。パスが空なら今の位置の moveto が先
 /// - 変える: win
-pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, radius: f64, start_deg: f64, sweep_deg: f64) {
+pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, radius: f64, start_deg: f64, sweep_deg: f64) -> Option<(i32, i32)> {
     // 中心は入力の点 — 整数の装置に。半径は長さなので倍率で伸ばす (近似 — 異方性は深井戸)
     let (dcx, dcy) = {
         let (tx, ty) = transform(win, dc, cx, cy);
@@ -259,13 +259,12 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
     };
     let (sx_scale, _) = scale_factor(win, dc);
     let dradius = radius * sx_scale;
-    let (st0, ct0) = qtrig(start_deg);
-    // 浮動小数点の構築は 1/16 の格子に量子化して記録する — 記録は 28.4 固定小数点で、
-    // GetPath の整数への丸めが効くのは量子化を通した値 (kikizake path anglearc-6-1:
-    // 始点 25.489 は 28.4 で 25.5 になり GetPath で 26 — 素通しだと 25 になる)。
-    // 半は上の丸めは境界で 3 件外れる (turn 系列) — 真の規則は切り捨てとも床とも違う深井戸
-    let q16 = |v: f64| super::xform::round_half_up(v * 16.0) as f64 / 16.0;
-    let (sx, sy) = (q16(dcx + dradius * ct0), q16(dcy - dradius * st0));
+    // win32kfull の AngleArc の構築 (kikizake のモデル) — 28.4 固定小数点で、表の三角と
+    // 往復の回転。範囲外なら None で何も記録しない
+    let ix = dcx as i32;
+    let iy = dcy as i32;
+    let iradius = u32::try_from(dradius as i64).unwrap_or(u32::MAX);
+    let built = super::arc::anglearc_beziers(ix, iy, iradius, start_deg as f32, sweep_deg as f32);
     let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
     if empty {
         // 今の位置は論理の整数 — 入力の点として装置に変換する
@@ -273,48 +272,21 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
         let (tx, ty) = transform_input(win, dc, px, py);
         push(win, dc, tx, ty, PT_MOVETO);
     }
+    let (start, beziers) = built?;
+    // 28.4 の点は 16 で割ると f64 に正確に乗る (2^-4 の倍数)
+    let fx = |p: (i64, i64)| (p.0 as f64 / 16.0, p.1 as f64 / 16.0);
+    let (sx, sy) = fx(start);
     line_to_point(win, dc, sx, sy);
-    let segs: Vec<(f64, f64)> = arc_beziers_sweep(dcx, dcy, dradius, dradius, start_deg, start_deg + sweep_deg).into_iter().map(|(x, y)| (q16(x), q16(y))).collect();
-    if segs.is_empty() {
-        // 掃引が無くても退化したベジェを 1 区画だけ出す (kikizake path anglearc-8/12:
-        // 掃引 0 でも始点に制御点 3 つが並び、flatten で消える)
-        push_beziers(win, dc, &[(sx, sy), (sx, sy), (sx, sy)], false);
-    } else {
-        // 掃引が 360 の倍数ちょうどでは両端に退化した区画が出る (kikizake path anglearc-4:
-        // D45 90 180 270 0 45 D45 — 環の構築の端の区画が長さ 0 で残る)
-        let full_turns = sweep_deg != 0.0 && sweep_deg % 360.0 == 0.0;
-        let turns = (sweep_deg / 360.0).abs() as i32;
-        if full_turns && turns >= 2 {
-            // 2 回転以上は回転ごとの構築が連なる — 各回転は [退化・区画・退化] で、
-            // 最後にさらに退化が 1 つ足りる (kikizake path anglearc-5-1: 掃引 720 で
-            // D 4区画 D D 4区画 D D — 連結部の退化が 2 つ・末尾にも 2 つ)
-            let step = if sweep_deg > 0.0 { 360.0 } else { -360.0 };
-            for turn in 0..turns {
-                let a0 = start_deg + step * turn as f64;
-                let (s0, c0) = qtrig(a0);
-                let (bx, by) = (q16(dcx + dradius * c0), q16(dcy - dradius * s0));
-                push_beziers(win, dc, &[(bx, by), (bx, by), (bx, by)], false);
-                let pieces: Vec<(f64, f64)> = arc_beziers_sweep(dcx, dcy, dradius, dradius, a0, a0 + step).into_iter().map(|(x, y)| (q16(x), q16(y))).collect();
-                push_beziers(win, dc, &pieces, false);
-                let (e0, f0) = qtrig(a0 + step);
-                let (ex, ey) = (q16(dcx + dradius * f0), q16(dcy - dradius * e0));
-                push_beziers(win, dc, &[(ex, ey), (ex, ey), (ex, ey)], false);
-            }
-            let (es, ec) = qtrig(start_deg + sweep_deg);
-            let (fx, fy) = (q16(dcx + dradius * ec), q16(dcy - dradius * es));
-            push_beziers(win, dc, &[(fx, fy), (fx, fy), (fx, fy)], false);
-        } else {
-            if full_turns {
-                push_beziers(win, dc, &[(sx, sy), (sx, sy), (sx, sy)], false);
-            }
-            push_beziers(win, dc, &segs, false);
-            if full_turns {
-                let (es, ec) = qtrig(start_deg + sweep_deg);
-                let (ex, ey) = (q16(dcx + dradius * ec), q16(dcy - dradius * es));
-                push_beziers(win, dc, &[(ex, ey), (ex, ey), (ex, ey)], false);
-            }
+    let mut last = start;
+    for g in &beziers {
+        for &q in g {
+            let (qx, qy) = fx(q);
+            push(win, dc, qx, qy, PT_BEZIERTO);
+            last = q;
         }
     }
+    // 位置は最後の点の床 (28.4 の算術シフト — kikizake path anglearc 系列)
+    Some(((last.0 >> 4) as i32, (last.1 >> 4) as i32))
 }
 
 /// ベジェの列を記録する (装置の座標 — 生成した点は 1/16 の格子に揃える)。最後の点の種類を選べる。
@@ -395,40 +367,14 @@ pub(super) fn record_ellipse(win: &mut Windows, dc: u32, left: i32, top: i32, ri
         // 空の箱は何も記録しない (kikizake path arcfix-0: 幅 0 の ellipse は path 0)
         return;
     }
-    // 28.4 固定小数点の角 — [l,r) の 1 は装置の画素 (16 固定単位)。第 4 角は差分で作る
-    let (l, t) = (fix16(dl), fix16(dt));
-    let (rr, bb) = (fix16(dr) - 16, fix16(db) - 16);
-    let a = (rr, t);
-    let bc = (l, t);
-    let c = (l, bb);
-    let wf = (wrap32(a.0 - bc.0), wrap32(a.1 - bc.1));
-    let hf = (wrap32(bc.0 - c.0), wrap32(bc.1 - c.1));
-    // 半減は (v+1)>>1 の算術シフト (逆アセンブルの inc+sar)
-    let w = (wrap32(wf.0 + 1) >> 1, wrap32(wf.1 + 1) >> 1);
-    let h = (wrap32(hf.0 + 1) >> 1, wrap32(hf.1 + 1) >> 1);
-    // 第 4 角は全幅のベクトルで作る (逆アセンブル: D = BL + Wfull — 半減後の 2 倍では奇数でずれる)
-    let d = (wrap32(c.0 + wf.0), wrap32(c.1 + wf.1));
-    let center = (wrap32(wrap32(c.0 + w.0) + h.0), wrap32(wrap32(c.1 + w.1) + h.1));
-    let mw = (magic(w.0), magic(w.1));
-    let mh = (magic(h.0), magic(h.1));
-    let add = |p: (i64, i64), u: (i64, i64)| (wrap32(p.0 + u.0), wrap32(p.1 + u.1));
-    let sub = |p: (i64, i64), u: (i64, i64)| (wrap32(p.0 - u.0), wrap32(p.1 - u.1));
-    // 反時計回り: 右→上→左→下→右。制御点は角に ±mw/±mh (実機 oracle と厳密一致)
-    // 時計回り: 右→下→左→上→右 — magic は負めた h に掛ける (床の非対称で ±1 違う — 実機確定)
-    let mhn = (magic(-h.0), magic(-h.1));
-    let mut chain: Vec<(i64, i64)> = vec![add(center, w)];
-    if ccw(win, dc) {
-        chain.extend([sub(a, mh), sub(a, mw), sub(a, w)]);
-        chain.extend([add(bc, mw), sub(bc, mh), sub(bc, h)]);
-        chain.extend([add(c, mh), add(c, mw), add(c, w)]);
-        chain.extend([sub(d, mw), add(d, mh), add(d, h)]);
-    } else {
-        chain.extend([sub(d, mhn), sub(d, mw), add(c, w)]);
-        chain.extend([add(c, mw), sub(c, mhn), sub(bc, h)]);
-        chain.extend([add(bc, mhn), add(bc, mw), sub(a, w)]);
-        chain.extend([sub(a, mw), add(a, mhn), add(d, h)]);
-    }
-    let unfix = |v: i64| v as f64 / 16.0;
+    // win32k の構築は 32 ビットの折り返し算術 — 幅が 2^31 に触れる箱は図を持たない
+    // (kikizake path ellipsebig/edge/wrap — kikizake のモデルそのまま)
+    let (il, it, ir, ib) = (dl as i32, dt as i32, dr as i32, db as i32);
+    let cw = !ccw(win, dc);
+    let Some(chain) = super::arc::ellipse_points_model(il, it, ir, ib, cw) else {
+        return;
+    };
+    let unfix = |v: i32| f64::from(v) / 16.0;
     let n = chain.len();
     for (i, (x, y)) in chain.iter().enumerate() {
         let kind = if i == 0 {

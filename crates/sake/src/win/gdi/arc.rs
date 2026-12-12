@@ -366,6 +366,26 @@ impl ArcBox {
         Self { a, b: bp, c, d, w, h, center }
     }
 
+    /// 28.4 の角から直接作る — AngleArc の円の箱 (排他の端の調整は無い)。
+    ///
+    /// # 契約
+    /// - 前: `fr`/`fl` は左右、`tt`/`bb` は上下の 28.4 の座標
+    /// - 後: 角と半分のベクトルと中心
+    fn from_fix(fr: i32, tt: i32, fl: i32, bb: i32) -> Self {
+        let (rr, ll) = (i64::from(fr), i64::from(fl));
+        let (tt, bb) = (i64::from(tt), i64::from(bb));
+        let a = (rr, tt);
+        let bp = (ll, tt);
+        let c = (ll, bb);
+        let d = (rr, bb);
+        let raw_w = (a.0 - bp.0, a.1 - bp.1);
+        let raw_h = (bp.0 - c.0, bp.1 - c.1);
+        let w = ((raw_w.0 + 1) >> 1, (raw_w.1 + 1) >> 1);
+        let h = ((raw_h.0 + 1) >> 1, (raw_h.1 + 1) >> 1);
+        let center = (c.0 + w.0 + h.0, c.1 + w.1 + h.1);
+        Self { a, b: bp, c, d, w, h, center }
+    }
+
     /// 単位円の座標を箱の 28.4 固定小数点へ写す。乗算と加算は単精度で行い、それから整数へ丸める。
     ///
     /// # 契約
@@ -683,4 +703,217 @@ pub(super) fn arc_geometry_dir(api: &'static str, l: i64, t: i64, r: i64, b: i64
         }
     }
     Ok(ArcGeometry { controls, flattened, center: arcbox.center })
+}
+
+/// AngleArc の円の箱 (28.4) と掃引の構造 — kikizake のモデル (win32kfull の AngleArc) に忠実な
+/// 構築。負の掃引は角度を反転し箱を上下に鏡写しして反時計回りに組み立て、最初の部分弧のあと
+/// 残りの回転は終点から始点への一周と始点から終点への一周の往復で重ねる (往復の折り返しで
+/// 退化した区画が生まれる — kikizake path anglearc-5/13)。
+///
+/// 三角は win32k の表 (大きい掃引) か級数 (3 度未満)、3600 度を超える角度は単位円の座標から
+/// 逆正切で角度を引き直す。半径と座標の検査に落ちたら None (何も記録しない)。
+///
+/// # 契約
+/// - 前: `(x, y)` は装置の円の中心、`radius` は装置の半径 (どちらも論理の整数が来る想定)
+/// - 後: 弧の始点 (28.4) とベジェの区画の列 (各 3 点・28.4)。構築できなければ None
+pub(super) fn anglearc_beziers(x: i32, y: i32, radius: u32, start: f32, sweep: f32) -> Option<((i64, i64), Vec<[(i64, i64); 3]>)> {
+    let rad = i32::try_from(radius).ok()?;
+    let (l, t, r, b) = (x.checked_sub(rad)?, y.checked_sub(rad)?, x.checked_add(rad)?, y.checked_add(rad)?);
+    // 28.4 へ — win32k の 28 ビットの座標の検査つき
+    let fix = |v: i32| v.checked_mul(16).filter(|v| (-(1i64 << 31)..(1i64 << 31) - 16).contains(&i64::from(*v)));
+    let (mut tt, mut bb) = (fix(t)?, fix(b)?);
+    let (fl, fr) = (fix(l)?, fix(r)?);
+    let (mut st, mut sw) = (start, sweep);
+    if negative(sw) {
+        st = -st;
+        sw = -sw;
+        std::mem::swap(&mut tt, &mut bb);
+    }
+    let arcbox = ArcBox::from_fix(fr, tt, fl, bb);
+    let mut n = trunc_i32(sw * (1.0 / 90.0));
+    let revs = (n >> 2).min(8);
+    let mut en = st + sw;
+    let d = en - st;
+    let precise = d != 0.0 && d - FP_3_0 < 0.0;
+    let trig = if precise { cos_sin_precise } else { cos_sin };
+    let (sv, ev) = (trig(st), trig(en));
+    let mut sq = unit_quadrant(sv);
+    if !(-3600.0..=3600.0).contains(&st) {
+        let (a, q) = v_arctan(sv.0, sv.1);
+        st = a;
+        sq = q;
+    }
+    let mut eq = unit_quadrant(ev);
+    if !(-3600.0..=3600.0).contains(&en) {
+        let (a, q) = v_arctan(ev.0, ev.1);
+        en = a;
+        eq = q;
+        n = (eq + 4 - sq) & 3;
+        if n == 0 && st > en {
+            n = 3;
+        }
+    }
+    let multi = n & 3;
+    let from = (sv, sq, st);
+    let to = (ev, eq, en);
+    let mut beziers = Vec::new();
+    append_model_partial(&arcbox, &mut beziers, from, to, multi != 0);
+    for _ in 0..revs {
+        append_model_partial(&arcbox, &mut beziers, to, from, 3 - multi != 0);
+        append_model_partial(&arcbox, &mut beziers, from, to, multi != 0);
+    }
+    Some((arcbox.xform(sv), beziers))
+}
+
+/// 単位円の座標の象限 — AngleArc の規則 (x > 0 かつ y >= 0 が 0、反時計回り)。
+///
+/// # 契約
+/// - 前: `p` は単位円の `(cos, sin)`
+/// - 後: 象限 0 から 3
+fn unit_quadrant(p: (f32, f32)) -> i32 {
+    if negative(p.1) {
+        if negative(p.0) { 2 } else { 3 }
+    } else if negative(p.0) || p.0 == 0.0 {
+        if p.1 == 0.0 { 2 } else { 1 }
+    } else {
+        0
+    }
+}
+
+/// 部分弧をモデルの規則で足す — multi なら次の軸までの部分・全象限・軸からの部分に分け、
+/// そうでなければ始点から終点への 1 区画。区画は 3 点 (2 制御点と終点)。
+///
+/// # 契約
+/// - 前: `s` と `e` は `(単位円の座標, 象限, 角度)`
+/// - 後: 区画を足した列
+/// - 変える: out
+fn append_model_partial(arcbox: &ArcBox, out: &mut Vec<[(i64, i64); 3]>, s: ((f32, f32), i32, f32), e: ((f32, f32), i32, f32), multi: bool) {
+    if !multi {
+        out.push(model_part(arcbox, s.0, s.2, e.0, e.2));
+        return;
+    }
+    let mut q = s.1.checked_add(1).unwrap_or(0).rem_euclid(4);
+    let (u, d) = (axis_vector(q), AXIS_ANGLE[usize::try_from(q.rem_euclid(4)).unwrap_or(0)]);
+    out.push(model_part(arcbox, s.0, s.2, u, d));
+    while q != e.1 {
+        out.push(model_quarter(arcbox, q));
+        q = q.checked_add(1).unwrap_or(0).rem_euclid(4);
+    }
+    let (u, d) = (axis_vector(e.1), AXIS_ANGLE[usize::try_from(e.1.rem_euclid(4)).unwrap_or(0)]);
+    out.push(model_part(arcbox, u, d, e.0, e.2));
+}
+
+/// 1 区画のベジェ — 端点がほぼ同じ方向なら退化。制御点は単位円で接線に沿って組み立てて
+/// 箱に写す (kikizake path anglearc の構造)。
+///
+/// # 契約
+/// - 前: `s` と `e` は単位円の座標、`a0` と `a1` はその角度
+/// - 後: 2 制御点と終点 (28.4)
+fn model_part(arcbox: &ArcBox, s: (f32, f32), a0: f32, e: (f32, f32), a1: f32) -> [(i64, i64); 3] {
+    let cross = s.0 * e.1 - s.1 * e.0;
+    let across = cross.abs();
+    let (p1, p2) = if across <= FP_EPSILON {
+        (s, e)
+    } else {
+        let tx = (e.1 - s.1) / across;
+        let ty = (s.0 - e.0) / across;
+        let cosine = ef_cos((a1 - a0) * 0.5).abs();
+        let k = FP_4DIV3 * cosine / (cosine + 1.0);
+        let m = 1.0 - k;
+        let (kx, ky) = (k * tx, k * ty);
+        ((m * s.0 + kx, m * s.1 + ky), (m * e.0 + kx, m * e.1 + ky))
+    };
+    [arcbox.xform(p1), arcbox.xform(p2), arcbox.xform(e)]
+}
+
+/// 全象限のベジェ 3 点 — 整数の magic 規則。
+///
+/// # 契約
+/// - 前: `quadrant` は 0 から 3
+/// - 後: 2 制御点と終点 (28.4)
+fn model_quarter(arcbox: &ArcBox, quadrant: i32) -> [(i64, i64); 3] {
+    full_quadrant_points(arcbox, arcbox.w, arcbox.h, quadrant)
+}
+
+/// v(7 - 4√2)/q の床 (v >= 0, q > 0) — ベジェの制御点の入れ子 (1 - 4/3(√2 - 1))。
+/// 無理数の厳密な床: s = √(32v²) は v > 0 で無理数、N = 7v - isqrt(32v²) とすると
+/// 7v - s は (N-1, N) に入り q の倍数を含まないので床は (N-1) のもの (kikizake path
+/// ellipsebig 系列 — 0.5522847498 の近似は大きい箱で 1 画素狂う)。
+///
+/// # 契約
+/// - 前: `v` >= 0, `q` > 0
+/// - 後: 入れ子の整数
+pub(super) fn inset_floor(v: i32, q: i32) -> i32 {
+    if v <= 0 || q <= 0 {
+        return 0;
+    }
+    let v = i128::from(v);
+    let n = v.saturating_mul(7).saturating_sub(v.saturating_mul(v).saturating_mul(32).isqrt());
+    i32::try_from(n.saturating_sub(1).div_euclid(i128::from(q))).unwrap_or(i32::MAX)
+}
+
+/// 切り上げ — 床に 1 を足す (値は無理数) ただし 0 では 0。
+///
+/// # 契約
+/// - 前: `v` >= 0, `q` > 0
+/// - 後: 入れ子の整数の切り上げ
+pub(super) fn inset_ceil(v: i32, q: i32) -> i32 {
+    inset_floor(v, q).saturating_add(i32::from(v > 0))
+}
+
+/// 符号つきの入れ子 — 負の幅 (32 ビットの折り返し) は折り返して戻す。
+///
+/// # 契約
+/// - 前: `v` は箱の辺 (符号つき)
+/// - 後: v(7 - 4√2)/6 の床か (`up` なら) 切り上げ
+fn signed_inset(v: i32, up: bool) -> i32 {
+    let floor = if v >= 0 {
+        inset_floor(v, 6)
+    } else {
+        inset_floor(v.saturating_neg(), 6).saturating_add(1).saturating_neg()
+    };
+    floor.saturating_add(i32::from(up && v != 0))
+}
+
+/// Ellipse の箱の 1 軸 — 両端を 16 倍して 32 ビットに折り返し、幅 W = 16hi - 16lo を
+/// 32 ビットで引く。W > 0 なら (16lo, 16hi - 16)、W < 0 なら (16lo - 16, 16hi)、
+/// W が 0 か -2^31 なら None (図を記録しない — kikizake path ellipseedge/bigpx/wrap)。
+///
+/// # 契約
+/// - 前: `lo` <= `hi` は整列した論理の端
+/// - 後: 28.4 の箱の両端か None
+fn ellipse_axis(lo: i32, hi: i32) -> Option<(i32, i32)> {
+    let (a, b) = (lo.wrapping_mul(16), hi.wrapping_mul(16));
+    let w = b.wrapping_sub(a);
+    match w {
+        0 | i32::MIN => None,
+        w if w > 0 => Some((a, b.wrapping_sub(16))),
+        _ => Some((a.wrapping_sub(16), b)),
+    }
+}
+
+/// Ellipse の 13 点 (28.4) — 中央の行の右端から 4 つの象限。win32k の算術は 32 ビットで
+/// 折り返す (kikizake path ellipsebig/edge/wrap — 中心は近い端に幅の半分 (切り捨て) を足す)。
+/// cw なら鉛直を鏡写しする。箱が図を持たなければ None。
+///
+/// # 契約
+/// - 前: `l` <= `r`, `t` <= `bt` は整列した論理の箱
+/// - 後: 13 点 (最初と最後は同じ) か None
+pub(super) fn ellipse_points_model(l: i32, t: i32, r: i32, bt: i32, cw: bool) -> Option<[(i32, i32); 13]> {
+    let ((fl, fr), (ft, fb)) = (ellipse_axis(l, r)?, ellipse_axis(t, bt)?);
+    let (vx, vy) = (fr.wrapping_sub(fl), fb.wrapping_sub(ft));
+    let (cx, cy) = (fl.wrapping_add(vx / 2), ft.wrapping_add(vy / 2));
+    // 制御点の入れ子 — 半分の軸の係数は全軸の 1/6
+    let (dx, dy) = (signed_inset(vx, false), signed_inset(vy, !cw));
+    let (xp, xm, ym, yp) = (fr.wrapping_sub(dx), fl.wrapping_add(dx), ft.wrapping_add(dy), fb.wrapping_sub(dy));
+    let mut c = [
+        (fr, cy), (fr, ym), (xp, ft), (cx, ft), (xm, ft), (fl, ym), (fl, cy),
+        (fl, yp), (xm, fb), (cx, fb), (xp, fb), (fr, yp), (fr, cy),
+    ];
+    if cw {
+        for q in c.iter_mut() {
+            q.1 = ft.wrapping_add(fb).wrapping_sub(q.1);
+        }
+    }
+    Some(c)
 }
