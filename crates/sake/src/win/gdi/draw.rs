@@ -3074,11 +3074,30 @@ struct Crossing {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `paint` に従う
 pub(super) fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
-    // 走査線の範囲。
+    scan_fill_scaled(win, env, target, loops, winding, pat, hollow, 0)
+}
+
+/// scan_fill を 2^shift 倍の座標で行う — FillPath は 1/16 精度の頂点を shift 4 で渡す。
+/// 走査線は画素の格子 (2^shift ごと) に乗せ、両端の ceil は画素に直すとき一度だけ効く
+/// (ceil(ceil(a/b)/s) == ceil(a/(b·s)) — PathToRegion と同じ規則で実機の fill と一致)。
+///
+/// # 契約
+/// - 前: `loops` の頂点は装置の座標の 2^shift 倍
+/// - 拒む: `paint` の拒むものは `End`
+/// - 後: 測った規則で loop を塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — `paint` に従う
+pub(super) fn scan_fill_scaled(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool, shift: u32) -> Result<(), End> {
+    let step: i64 = 1i64 << shift;
+    // 走査線の範囲 — 最初の走査線は ymin を含む最小の格子 (ちょうどならそれ自身)
     let ymin = loops.iter().flat_map(|v| v.iter().map(|p| p.1)).min().unwrap_or(0);
     let ymax = loops.iter().flat_map(|v| v.iter().map(|p| p.1)).max().unwrap_or(0);
     let mut y = ymin;
-    while y <= ymax {
+    let rem = y.checked_rem(step).unwrap_or(0);
+    if rem != 0 {
+        y = y.saturating_add(if rem < 0 { -rem } else { step - rem });
+    }
+    while y < ymax || (shift == 0 && y == ymax) {
         // 交点を集める: min(y1,y2) ≦ y < max(y1,y2) の辺で、位置は有理数。
         let mut crossings = Vec::new();
         for verts in loops {
@@ -3131,11 +3150,13 @@ pub(super) fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, l
             // 16 ビットの色が下の半分にしか入らない名残と読める。
             let alternate = matches!(target.pixels.layout().depth(), Depth::Rgb555 | Depth::Rgb565) && mode == 4;
             for (lo, hi) in &spans {
-                let xstart = ceil_div(lo.num, lo.den);
-                let xend = ceil_div(hi.num, hi.den);
+                // 交差の有理数 (2^shift スケール) を画素に — ceil(ceil(num/den)/step) == ceil(num/(den·step))
+                let xstart = ceil_div(ceil_div(lo.num, lo.den), step);
+                let xend = ceil_div(ceil_div(hi.num, hi.den), step);
+                let ydev = y.checked_div(step).unwrap_or(0);
                 let mut x = xstart;
                 while x < xend {
-                    let area = Area { left: x, top: y, right: x.saturating_add(1), bottom: y.saturating_add(1) };
+                    let area = Area { left: x, top: ydev, right: x.saturating_add(1), bottom: ydev.saturating_add(1) };
                     for part in target.clip.intersect(area).areas() {
                         let part = *part;
                         paint(win, env, &target.pixels, part, |px, py, old| {
@@ -3147,7 +3168,7 @@ pub(super) fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, l
                 }
             }
         }
-        y = y.saturating_add(1);
+        y = y.saturating_add(step);
     }
     Ok(())
 }

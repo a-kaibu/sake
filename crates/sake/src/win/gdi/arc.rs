@@ -500,15 +500,24 @@ fn append_flat_bezier(api: &'static str, chain: &mut Vec<(i64, i64)>, controls: 
     Ok(())
 }
 
-/// RoundRect の輪郭を 28.4 固定小数点で平坦化する。角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
+/// 丸い矩形の輪郭の一区間 — 角の 3 次ベジェか辺の線分。
+pub(super) enum RoundRectSeg {
+    /// 角の 3 次ベジェの制御点 2 つと終点 (始点は前の区間の終わり)。
+    Bezier([(i64, i64); 3]),
+    /// 辺の終点 (始点は前の区間の終わり)。
+    Line((i64, i64)),
+}
+
+/// RoundRect の輪郭の制御点を 28.4 固定小数点で作る — 平坦化せずベジェのまま返す (パスの記録用)。
+/// 角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
 ///
 /// # 契約
 /// - 前: 座標は装置の画素。`corner` は API の楕円の直径
-/// - 拒む: 32 ビットの平坦化器の届かない大きさなら `End`
-/// - 後: 右辺の上の角の終わりから反時計回りに回る開いた折れ線 (閉路の重ねた最後の点は含まない)
+/// - 拒む: 失敗しない
+/// - 後: 始点 (右辺の上の角の終わり) と反時計回りの区間の列。最後の区間の終点は始点と同じ位置
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn roundrect_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
+pub(super) fn roundrect_controls(l: i64, t: i64, r: i64, b: i64, corner: (i32, i32)) -> ((i64, i64), Vec<RoundRectSeg>) {
     let arcbox = ArcBox::new(l, t, r, b);
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let half_w = ef_half_diff(ir, il);
@@ -528,22 +537,43 @@ pub(super) fn roundrect_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i
     let rounded = |v: f32| round_fixed(v);
     let w = (rounded(small(arcbox.w.0) * sx), rounded(small(arcbox.w.1) * sx));
     let h = (rounded(small(arcbox.h.0) * sy), rounded(small(arcbox.h.1) * sy));
-    let mut chain = vec![fixed_sub(arcbox.a, h)];
-    let push_bezier = |chain: &mut Vec<(i64, i64)>, c1: (i64, i64), c2: (i64, i64), end: (i64, i64)| -> Result<(), End> {
-        let start = chain.last().copied().ok_or(state("丸い矩形の角"))?;
-        append_flat_bezier(api, chain, [start, c1, c2, end])
-    };
-    let q = full_quadrant_points(&arcbox, w, h, 0);
-    push_bezier(&mut chain, q[0], q[1], q[2])?;
-    chain.push(fixed_add(arcbox.b, w));
-    let q = full_quadrant_points(&arcbox, w, h, 1);
-    push_bezier(&mut chain, q[0], q[1], q[2])?;
-    chain.push(fixed_add(arcbox.c, h));
-    let q = full_quadrant_points(&arcbox, w, h, 2);
-    push_bezier(&mut chain, q[0], q[1], q[2])?;
-    chain.push(fixed_sub(arcbox.d, w));
-    let q = full_quadrant_points(&arcbox, w, h, 3);
-    push_bezier(&mut chain, q[0], q[1], q[2])?;
+    let start = fixed_sub(arcbox.a, h);
+    let q0 = full_quadrant_points(&arcbox, w, h, 0);
+    let q1 = full_quadrant_points(&arcbox, w, h, 1);
+    let q2 = full_quadrant_points(&arcbox, w, h, 2);
+    let q3 = full_quadrant_points(&arcbox, w, h, 3);
+    let segments = vec![
+        RoundRectSeg::Bezier(q0),
+        RoundRectSeg::Line(fixed_add(arcbox.b, w)),
+        RoundRectSeg::Bezier(q1),
+        RoundRectSeg::Line(fixed_add(arcbox.c, h)),
+        RoundRectSeg::Bezier(q2),
+        RoundRectSeg::Line(fixed_sub(arcbox.d, w)),
+        RoundRectSeg::Bezier(q3),
+    ];
+    (start, segments)
+}
+
+/// RoundRect の輪郭を 28.4 固定小数点で平坦化する。角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
+///
+/// # 契約
+/// - 前: 座標は装置の画素。`corner` は API の楕円の直径
+/// - 拒む: 32 ビットの平坦化器の届かない大きさなら `End`
+/// - 後: 右辺の上の角の終わりから反時計回りに回る開いた折れ線 (閉路の重ねた最後の点は含まない)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn roundrect_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
+    let (start, segments) = roundrect_controls(l, t, r, b, corner);
+    let mut chain = vec![start];
+    for segment in segments {
+        match segment {
+            RoundRectSeg::Bezier(q) => {
+                let begin = chain.last().copied().ok_or(state("丸い矩形の角"))?;
+                append_flat_bezier(api, &mut chain, [begin, q[0], q[1], q[2]])?;
+            }
+            RoundRectSeg::Line(end) => chain.push(end),
+        }
+    }
     Ok(chain)
 }
 
@@ -606,3 +636,4 @@ pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, st
     }
     Ok(ArcGeometry { controls, flattened, center: arcbox.center })
 }
+

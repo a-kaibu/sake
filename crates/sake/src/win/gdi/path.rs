@@ -165,8 +165,12 @@ pub(super) fn close_figure(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32
     let Some(path) = state.path.as_mut() else {
         return Ok(Reply::Return(FALSE));
     };
-    if !path.recording || path.points.is_empty() {
+    if !path.recording {
         return Ok(Reply::Return(FALSE));
+    }
+    // 空のパスや図の無い状態でも TRUE を返す (order-4 — 実機は記録の途中なら常に成功)
+    if path.points.is_empty() {
+        return Ok(Reply::Return(TRUE));
     }
     let last = path.points.len() - 1;
     let (_, _, kind) = path.points[last];
@@ -449,7 +453,9 @@ pub(super) fn fill_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u32;
     if closed_path(win, dc).is_none() {
         return Ok(Reply::Return(FALSE));
     }
-    let figures = figures_of(&closed_path(win, dc).unwrap().points);
+    // 固定小数点 (1/16) のまま走査する — 実機の FillPath は領域と同じ走査規則
+    // (draw-4-fillpath: 楕円の行の区間が RGNDATA と一致)。整数に丸めると左端がずれる
+    let figures = figures_scaled(&closed_path(win, dc).unwrap().points);
     let winding = win.gdi.dc_ref(Hgdi(dc)).is_some_and(|state| state.attributes.polyfill == 2);
     let target = super::draw::target(win, API, dc)?;
     let brush = super::draw::selected_brush(win, &target.dc)?;
@@ -457,7 +463,7 @@ pub(super) fn fill_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u32;
     let hollow = matches!(brush, super::Brush::Hollow);
     let loops: Vec<Vec<(i64, i64)>> = figures.into_iter().filter(|figure| figure.len() >= 2).collect();
     if !loops.is_empty() {
-        super::draw::scan_fill(win, env, &target, &loops, winding, &pat, hollow)?;
+        super::draw::scan_fill_scaled(win, env, &target, &loops, winding, &pat, hollow, 4)?;
     }
     discard_path(win, dc);
     Ok(Reply::Return(TRUE))
@@ -474,9 +480,18 @@ pub(super) fn stroke_and_fill_path(win: &mut Windows, env: &mut Env<'_>, at: At,
     if closed_path(win, dc).is_none() {
         return Ok(Reply::Return(FALSE));
     }
-    let points = closed_path(win, dc).unwrap().points.clone();
+    let mut points = closed_path(win, dc).unwrap().points.clone();
     fill_path(win, env, at, [dc])?;
-    // 塗りでパスは消えた — 輪郭は取っておいた点で引く
+    // 塗りでパスは消えた — 輪郭は取っておいた点で引く。
+    // StrokeAndFillPath の輪郭は全ての図を閉じる (draw-0-strokefill: 閉じ印の無い三角形でも
+    // 閉じる辺が出る — StrokePath 単独では出ない)。図の終わり (次が moveto か終端) に印を足す
+    let n = points.len();
+    for i in 0..n {
+        let figure_end = if i + 1 == n { true } else { points[i + 1].2 & 6 == PT_MOVETO };
+        if figure_end {
+            points[i].2 |= PT_CLOSEFIGURE;
+        }
+    }
     if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) {
         state.path = Some(PathData { points, recording: false, pending_move: None });
     }
@@ -532,7 +547,9 @@ pub(super) fn select_clip_path(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, m
 /// - 失敗: 何も変えない
 pub(super) fn path_to_region(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "PathToRegion";
-    if closed_path(win, dc).is_none() {
+    if closed_path(win, dc).is_none_or(|path| path.points.is_empty()) {
+        // 空のパスは領域を作らず 0 — それでもパスは消費される (order-3)
+        discard_path(win, dc);
         return Ok(Reply::Return(0));
     }
     let Some(region) = region_of_path(win, dc) else {
@@ -584,6 +601,10 @@ fn region_of_path(win: &Windows, dc: u32) -> Option<super::surface::Region> {
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn set_miter_limit(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, limit, old]: [u32; 3]) -> Result<Reply, End> {
+    if f32::from_bits(limit) < 1.0 {
+        // 限界は 1.0 未満を拒む — 前の値は書かれない (miter ケース)
+        return Ok(Reply::Return(FALSE));
+    }
     let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) else {
         return Ok(Reply::Return(FALSE));
     };
