@@ -1,6 +1,6 @@
 # 篩型 (Flux)
 
-製品の crate (sake、sake-cpu、sake-crt、sake-node、sake-ssa、sake-wasm、sake-wasmi) は全て
+製品の crate (sake、sake-cpu、sake-crt、sake-meter、sake-node、sake-ssa、sake-wasm、sake-wasmi) は全て
 `[package.metadata.flux] enabled = true` を持ち、`scripts/ci/flux.sh` が CI で `cargo flux` を走らせる。
 sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、検査を外す属性が
 `docs/exceptions.toml` の例外だけなこと、Flux が確かめられない trait object の持ち主
@@ -28,6 +28,8 @@ sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、�
 | 組の欄 (`(i32, i32)`) を持つ型の導いた `Clone` | 写せる欄は写して作る `Clone` の実装 |
 | 可変の借りを含む組の型紙 (`if let (Stream::Out, Some(b)) = (stream, &mut self.bench)`) | 条件を分けて `matches!(..) && let Some(b) = self.bench.as_mut()` |
 | 借りた欄を `match` で読みながら、同じ欄へ書く | 先に `let owner = section.owner;` で写す |
+| 同じ値の別の欄を `Some` の条件で読み、腕の本体でその値のメソッドを呼ぶ (`match b.playing { Some(p) if b.active => b.advance(p), .. }`) | 条件を先に判定し、`let Some(p) = b.playing else { .. };` で取り出す。通知走査は読み取りだけの関数に分けた (lint flux-ice) |
+| 同じ列挙型の複数の種類を同じ条件の有無で二度ずつ分ける (`Brush::Solid(c) if mono` と `Brush::Solid(c)` など) | 種類を一度ずつ分け、各腕の中で `if mono` を判定する。ブラシの配列をバイト列に変えても型の合流で止まった (lint flux-ice) |
 | 写せる値の待ちを `&mut` で型紙に分けて、枝を進めた後で書く | 写して書き換えた全体を置き直す |
 | `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let stack = win.default_stack;` |
 | 同じ関数の中で、`self` の欄を腕の条件 (`Lazy(lazy) if !self.loop_full`) で読み、後で `self.op(.. local(self.block, v) ..)` | 欄を先に写し (`let block = self.block;`)、積む局所変数を集めてから `self.op` を呼ぶ |

@@ -18,6 +18,8 @@ sake win::dsound::gain::tests::mono_preserves_silence_and_ignores_pan
 sake win::dsound::gain::tests::stereo_applies_volume_and_pan
 sake win::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake win::gdi::device::dibits::tests::all_scanline_orders_and_offsets
+sake win::gdi::draw::tests::scaled_pixels_match_pointwise_reduction
+sake win::gdi::draw::tests::scaled_spans_cover_rounding_boundaries
 sake win::gdi::regions::scanline::tests::exhaustive_region_boolean_algebra
 sake win::gdi::regions::scanline::tests::polygon_rows_match_scanline_crossings
 sake win::gdi::regions::scanline::tests::scanline_combination_matches_point_sets
@@ -121,6 +123,8 @@ sake-harness::scratch concurrent_scratches_never_share_a_directory
 sake-harness::scratch leftover_names_are_skipped_and_kept
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
+sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
+sake-lint logical_fonts::tests::font_literals_ignore_comments_and_destructuring
 sake-lint tests::a_one_line_function_ends_on_its_own_line
 sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_0
 sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_1

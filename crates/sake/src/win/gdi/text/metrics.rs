@@ -137,16 +137,6 @@ pub(super) enum MemfontError {
     NoOutline,
 }
 
-/// SHIFTJIS_CHARSET (128) の論理フォントか。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: lfCharSet が 128 なら true
-/// - 変える: なし
-fn shiftjis(logical: &crate::win::gdi::font::Font) -> bool {
-    logical.header.get(5).copied().unwrap_or(0).to_le_bytes()[3] == 0x80
-}
-
 /// 欠けた文字の幅 (cmap に無い番号を引いて glyph 0 の advance を使う)。
 ///
 /// # 契約
@@ -212,7 +202,7 @@ fn memfont_sjis_code_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win
 pub(super) fn memfont_width_range(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, first: u32, last: u32) -> Result<Vec<i64>, MemfontError> {
     let mut widths = Vec::new();
     for code in first..=last {
-        if shiftjis(logical) {
+        if logical.is_shiftjis() {
             widths.push(memfont_sjis_code_width(ttf, logical, code)?);
             continue;
         }
@@ -263,7 +253,7 @@ pub(super) struct MemfontMeasure {
 fn memfont_unit_code(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
     use crate::win::codepage::cp932::{self, Invalid};
     let first = unit.first();
-    if !shiftjis(logical) {
+    if !logical.is_shiftjis() {
         if unit.is_double() || !(0x20..=0x7e).contains(&first) {
             return Err(MemfontError::NonAscii);
         }
@@ -336,9 +326,7 @@ const LINKED_INVALID_NEGATIVE: [u8; 256] = [
 /// - 後: 論理フォントの高さと太さに対応する幅
 /// - 変える: なし
 fn linked_invalid_width(logical: &crate::win::gdi::font::Font) -> i64 {
-    let raw = logical.header.first().copied().unwrap_or(0);
-    let height = i32::from_le_bytes(raw.to_le_bytes());
-    let height = if height == 0 { -18 } else { height };
+    let height = logical.effective_height();
     let negative = height < 0;
     let magnitude = i64::from(height).abs();
     let table = if negative { &LINKED_INVALID_NEGATIVE } else { &LINKED_INVALID_POSITIVE };
@@ -349,8 +337,7 @@ fn linked_invalid_width(logical: &crate::win::gdi::font::Font) -> i64 {
         let end = i64::from(*table.last().unwrap_or(&0));
         magnitude.saturating_mul(end).saturating_mul(2).saturating_add(256).div_euclid(512)
     };
-    let weight = logical.header.get(4).copied().unwrap_or(400);
-    base.saturating_add(i64::from(weight >= 700))
+    base.saturating_add(i64::from(logical.is_bold()))
 }
 
 /// メモリフォントの文字列の幅。文字の間隔を 1 文字ごとに足す。

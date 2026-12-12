@@ -8,8 +8,6 @@ fragment	crates/sake/src/win/gdi/draw.rs#fill_fixed_rows_pattern crates/sake/src
 fragment	crates/sake/src/win/gdi/draw.rs#polygon crates/sake/src/win/gdi/draw.rs#polyline	入り口 (NULL の検査・個数の検査・DC・ペンの用意) は点の列を扱う関数に共通の骨格で、点の使い方 (塗りと線) は別。意図した写し
 fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
-fragment	crates/sake/src/win/gdi/draw.rs#fill_rgn crates/sake/src/win/gdi/draw.rs#frame_rgn	領域を取り出して走る骨格は共通だが、片方は全面を塗り片方は縁だけを塗る。意図した写し
-fragment	crates/sake/src/win/gdi/draw.rs#fill_rgn crates/sake/src/win/gdi/draw.rs#frame_rgn crates/sake/src/win/gdi/draw.rs#invert_rgn crates/sake/src/win/gdi/draw.rs#paint_rgn	領域を取り出して走る骨格は共通だが、塗り方がそれぞれ違う。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#poly_polygon crates/sake/src/win/gdi/draw.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#polyline crates/sake/src/win/gdi/draw.rs#polyline_to	入り口 (NULL の検査と DC とペンの色の用意と点の列の読み出し) は線の引き方が同じで並行するだけで、始点と位置の扱いが違う。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/gdi/font.rs#create_font_a crates/sake/src/win/gdi/font.rs#create_font_indirect_a	入り口 (NULL の検査と読み出しとメモリフォントの対応づけと挿入) は同じ骨格だが、片方は引数から LOGFONT を組み立て、片方は読むだけ。意図した写し

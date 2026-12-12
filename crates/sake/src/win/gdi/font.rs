@@ -57,6 +57,51 @@ pub struct Font {
 }
 
 impl Font {
+    /// メモリフォントの計測と描画に使う高さ。GetObjectA に返す元の値は変えない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 符号付きの lfHeight。0 は em 高さ 18 を指定する -18 として扱う @test(sake::gdifont0 gdifont0::the_gdifont0_scenario_matches_windows)
+    #[must_use]
+    pub(super) const fn effective_height(&self) -> i32 {
+        match self.header[0].cast_signed() {
+            0 => -18,
+            height => height,
+        }
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: lfWeight の 32 ビットの値 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    #[must_use]
+    pub(super) const fn weight(&self) -> u32 {
+        self.header[4]
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 太字を合成する太さ (700 以上) なら真 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    #[must_use]
+    pub(super) const fn is_bold(&self) -> bool {
+        self.weight() >= 700
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: lfItalic が 0 以外なら真 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    #[must_use]
+    pub(super) const fn is_italic(&self) -> bool {
+        self.header[5].to_le_bytes()[0] != 0
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: lfCharSet が SHIFTJIS_CHARSET (128) なら真 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    #[must_use]
+    pub(super) const fn is_shiftjis(&self) -> bool {
+        self.header[5].to_le_bytes()[3] == 0x80
+    }
+
     /// LOGFONTA の 60 バイト (名前の NUL の後ろは 0)。
     ///
     /// # 契約

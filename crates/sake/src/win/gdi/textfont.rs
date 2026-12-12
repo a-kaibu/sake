@@ -120,13 +120,9 @@ pub fn sized(font: &Ttf, logical: &Font) -> Option<Sized> {
     if upm <= 0 || cell <= 0 {
         return None;
     }
-    let height = i32::from_le_bytes(logical.header.first().copied().unwrap_or(0).to_le_bytes());
-    let h = if height == 0 { -18i64 } else { i64::from(height) };
+    let h = i64::from(logical.effective_height());
     let (num, den) = if h < 0 { (h.checked_neg()?, upm) } else { (h, cell) };
-    let weight = logical.header.get(4).copied().unwrap_or(400);
-    let marks = logical.header.get(5).copied().unwrap_or(0);
-    let italic = marks & 0xFF != 0;
-    Some(Sized { num, den, ppem: rnd(num.checked_mul(upm)?, den), upm, ascent, descent, bold: weight >= 700, italic })
+    Some(Sized { num, den, ppem: rnd(num.checked_mul(upm)?, den), upm, ascent, descent, bold: logical.is_bold(), italic: logical.is_italic() })
 }
 
 /// TEXTMETRIC のフォントによる欄 (高さ・上がり・下がり・内外の行間・平均と最大の幅・太さ・斜体の順)。
@@ -160,8 +156,7 @@ pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
     .checked_add(bold)?;
     let max = z.px(box_width).checked_add(bold)?;
     let italic = if z.italic { 255 } else { 0 };
-    let weight = logical.header.get(4).copied().unwrap_or(400);
-    Some([height, ascent, descent, height.checked_sub(z.ppem)?, external, ave, max, i64::from(weight), italic])
+    Some([height, ascent, descent, height.checked_sub(z.ppem)?, external, ave, max, i64::from(logical.weight()), italic])
 }
 
 /// 符号位置の文字の幅 (GetCharWidth32A): advance を大きさで割って半分上に丸め、太字なら 1 を足す。
