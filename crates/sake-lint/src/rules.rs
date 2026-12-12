@@ -417,10 +417,10 @@ pub const RULES: &[Rule] = &[
         check: com::com_vtables,
         breaks: &[
             com::swapped,
-            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("Slot::Missing(\"IDirectDrawSurface7::Flip\")", "Slot::Missing(\"IDirectDraw7::Flip\")", 1)),
+            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Flip\"", "\"IDirectDraw7::Flip\"", 1)),
             |repo| repo.edit(com::COM_RS, |text| text.replacen("    &super::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
             |repo| repo.edit(com::DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
-            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("        Slot::Missing(\"IDirectDrawClipper::SetClipList\"),\n", "", 1)),
+            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("        Slot::Api(api!(\"ddraw\", \"IDirectDrawClipper::SetClipList\", set_clip_list, 3)),\n", "", 1)),
         ],
     },
     Rule {
@@ -450,15 +450,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(crate::weekly::WEEKLY, |text| text.replace("          command -v z3 || sudo apt-get install -y --no-install-recommends z3\n", "")),
         ],
     },
-    Rule {
-        id: "proofs-listed",
-        about: "Kani の証明と docs/proofs.tsv (検証条件と範囲) が一致する",
-        check: evidence::proofs_listed,
-        breaks: &[
-            |repo| repo.append(evidence::PROOFS_RS, "#[kani::proof]\nfn another() {}"),
-            |repo| repo.edit(evidence::PROOFS_TSV, |text| text.lines().skip(1).map(|line| format!("{line}\n")).collect()),
-        ],
-    },
+    evidence::PROOFS_RULE,
     Rule {
         id: "bench-hosts",
         about: "ネイティブと Node のホストが同じベンチの台本の駆動を入力の機器にし、台本の終わりで止め、両方で試す",

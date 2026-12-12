@@ -42,7 +42,7 @@ pub(super) struct SystemMeasure {
     /// cp932 の文字の単位の数。
     pub chars: u32,
     /// 各バイトまでの累積幅。2 バイト文字の両バイトには同じ値が入る。
-    pub cumulative_by_byte: Vec<u32>,
+    pub cumulative_by_byte: Vec<i64>,
 }
 
 /// 1 バイトの幅。制御文字 (0x00-0x1F・0x7F) は `None`。
@@ -87,16 +87,14 @@ fn unit_width(unit: Unit) -> Option<u32> {
 pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMeasure> {
     let mut width = 0u32;
     let mut chars = 0u32;
-    let mut at_width = 0u32;
     let mut cumulative_by_byte = Vec::new();
     for unit in encoding::units(bytes) {
         let w = unit_width(unit)?;
         width = width.wrapping_add(w);
         chars = chars.wrapping_add(1);
         if cumulative {
-            at_width = at_width.wrapping_add(w);
             for _ in 0..unit.byte_len() {
-                cumulative_by_byte.push(at_width);
+                cumulative_by_byte.push(i64::from(width));
             }
         }
     }
@@ -363,9 +361,9 @@ fn linked_invalid_width(logical: &crate::win::gdi::font::Font) -> i64 {
 /// - 後: 文字列の幅と、各バイトまでの累積幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-pub(super) fn measure_memfont(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, bytes: &[u8], extra: i64) -> Result<MemfontMeasure, MemfontError> {
+pub(super) fn measure_memfont(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
     let mut width = 0i64;
-    let mut cumulative_by_byte = Vec::with_capacity(bytes.len());
+    let mut cumulative_by_byte = if cumulative { Vec::with_capacity(bytes.len()) } else { Vec::new() };
     for unit in encoding::units(bytes) {
         let base = match memfont_unit_code(ttf, logical, unit)? {
             Some(cp) => crate::win::gdi::textfont::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?,
@@ -373,8 +371,10 @@ pub(super) fn measure_memfont(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::
         };
         let w = memfont_extra(base, extra);
         width = width.checked_add(w).ok_or(MemfontError::Overflow)?;
-        for _ in 0..unit.byte_len() {
-            cumulative_by_byte.push(width);
+        if cumulative {
+            for _ in 0..unit.byte_len() {
+                cumulative_by_byte.push(width);
+            }
         }
     }
     Ok(MemfontMeasure { width, cumulative_by_byte })

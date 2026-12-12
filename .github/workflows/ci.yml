@@ -65,6 +65,45 @@ jobs:
       - name: test
         run: scripts/ci/test.sh
 
+  kikizake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: pin
+        run: echo "rev=$(cat docs/kikizake.rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: komodaru/kikizake
+          ref: ${{ steps.pin.outputs.rev }}
+          path: target/kikizake-src
+          persist-credentials: false
+      - name: 照合と台帳の自己試験
+        run: python3 -B scripts/ci/test_kikizake.py
+      - name: API ごとの検証範囲
+        shell: bash
+        run: |
+          python3 -B scripts/ci/api_evidence.py target/kikizake-src | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            echo '### 検証範囲を登録した API'
+            echo '全 API は target/kikizake/api-evidence.tsv に出力。未登録は未検証として扱う。'
+            echo '~~~'
+            awk -F '\t' '$3 != "-" || $5 != "-"' target/kikizake/api-evidence.tsv
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: api-evidence
+          path: target/kikizake/*.tsv
+          if-no-files-found: error
+      - name: x86 の Windows ゲスト用ツール
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld mingw-w64-i686-dev
+      - run: cargo build --release --locked -p sake
+      - name: Windows の記録と sake の照合
+        run: python3 scripts/ci/kikizake.py target/kikizake-src
+
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
     name: bench
@@ -83,7 +122,11 @@ jobs:
       - name: Node と wasm32
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: Cachegrind (数のゲートのホストの CPU の命令の数)
-        run: command -v valgrind || sudo apt-get install -y --no-install-recommends valgrind
+        run: |
+          if ! command -v valgrind; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends valgrind
+          fi
       - name: bench
         run: scripts/ci/bench.sh
 
@@ -204,5 +247,13 @@ jobs:
         shell: pwsh
         timeout-minutes: 8
         run: scripts/ci/audio-device.ps1
+      - name: 実機比較の環境を記録
+        shell: pwsh
+        run: |
+          Get-WinSystemLocale
+          Get-Culture
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
+          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate
+          Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
       - name: 実機と sake の比較 (guest/*.golden)
         run: scripts/ci/windows.sh

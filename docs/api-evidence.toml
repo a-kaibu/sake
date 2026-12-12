@@ -1,0 +1,32 @@
+# 同じ条項のモデルに対する検査と、sake の実装を直接呼ぶ有限領域の全数検査。
+# API 全体の証明を意味しない。domain は実際に検査した入力と観測対象を書く。
+
+[[check]]
+apis = ["gdi32!BitBlt", "gdi32!PatBlt"]
+clauses = ["GDI.ROP3.TRUTH", "GDI.ROP3.NOSRC"]
+kani = "gdi_rop3_bit"
+test = "sake::gdi gdi::exhaustive_rop3_truth_table"
+domain = "ROP3 全 256 番号 × P,S,D 各 1 bit の全 8 入力。出力ビットと S,P への依存性。転送・クリップを除く"
+
+[[check]]
+apis = ["gdi32!CombineRgn"]
+clauses = ["GDI.RGN.COMBINE", "GDI.RGN.COPY"]
+test = "sake win::gdi::regions::scanline::tests::exhaustive_region_boolean_algebra"
+domain = "2×2 の単位矩形の部分集合 16×16 対 × 5 モード。走査線演算の点集合と矩形の順序・非重複。ハンドル操作を除く"
+
+[[check]]
+apis = ["gdi32!LineTo", "gdi32!Polyline", "gdi32!Polygon", "gdi32!Rectangle", "gdi32!Ellipse"]
+clauses = ["GDI.ROP2.TRUTH", "GDI.ROP2.ZERO"]
+kani = "gdi_rop2_bit"
+test = "sake win::gdi::state_tests::exhaustive_rop2_truth_table"
+domain = "ROP2 0..16 × P,D 各 1 bit の全 4 入力。描画の混色関数に限り、形状・座標を除く"
+
+[[check]]
+apis = ["gdi32!CreateRectRgn", "gdi32!CreateRectRgnIndirect"]
+clauses = ["GDI.RGN.RECT"]
+kani = "gdi_rect_membership"
+
+[[check]]
+apis = ["gdi32!RestoreDC"]
+clauses = []
+kani = "gdi_restore_index"

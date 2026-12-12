@@ -1202,7 +1202,7 @@ fn pen_draw(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> 
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: 混ぜた値 (1 BLACK から 16 WHITE の 2 項の真理値表)
-const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
+pub(super) const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
     match mode {
         1 => 0,
         2 => !(pen | dst),
@@ -2552,7 +2552,9 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, 
     let wanted = color(API, value)?;
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
-    let raw = to_raw(wanted, depth, palette).ok_or(unsupported(API, "色表が空の DIB"))?;
+    // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
+    let raw = if depth == Depth::Indexed1 { wanted.nearest(palette) } else { to_raw(wanted, depth, palette) };
+    let raw = raw.ok_or(unsupported(API, "色表が空の DIB"))?;
     paint(win, env, &target.pixels, at, |_, _, _| Ok(raw))?;
     // 返すのは書いた画素の色 (形式で表せる色へ丸めた後)。
     let written = from_raw(raw, depth, palette).ok_or(state("書いた画素の色"))?;

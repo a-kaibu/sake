@@ -399,13 +399,12 @@ fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, index]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetDeviceCaps";
-    // 借りた DC の型紙の枝の中から抜けると Flux が止まるので (docs/flux.md)、先に写してから比べる。
-    // 選んだビットマップは値を変えない (guest/dibcaps.golden)。
-    let surface = win.gdi.dc(Hgdi(dc)).map(|dc| dc.surface);
-    if surface.is_none() && (win.gdi.get(Hgdi(dc)).is_some() || win.gdi.is_stock(Hgdi(dc))) {
+    // 選んだビットマップは値を変えない (guest/dibcaps.golden)。DC の有無だけを調べる。
+    let object = win.gdi.get(Hgdi(dc));
+    if object.is_some() && !matches!(object, Some(Object::Dc(_))) {
         return Err(unsupported(API, "DC でない GDI のオブジェクト"));
     }
-    if surface.is_none() {
+    if object.is_none() {
         return win.fail(env, at.thread, NOT_DC_ERROR, 0);
     }
     let index = index.cast_signed();

@@ -16,7 +16,7 @@ fn the_repository_is_clean() {
     assert!(findings.is_empty(), "違反がある:\n{}", shown.join("\n"));
 }
 
-/// 規則ごとに別のスレッドで壊して確かめる (全ての壊し方を一つずつ順に回すと CI の 30 秒を超える)。
+/// 規則を組に分けて壊して確かめる (全ての壊し方を一つずつ順に回すと CI の 30 秒を超える)。
 /// 壊し方の多い contracts は別の試験にする (一つの試験にまとめると CI で 30 秒を超えた、2026-12-02)。残りの規則は
 /// 並びの偶数番目と奇数番目の二つの試験に分ける (一つでは全ての試験と並べて 30 秒を超えた、2026-12-06)。
 #[test]
@@ -34,7 +34,16 @@ fn every_rule_detects_each_of_its_breakages_in_half_1() {
 fn rule_breakages_are_detected(half: usize) {
     let clean = repo();
     let rules: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id != CONTRACTS).enumerate().filter(|(at, _)| at % 2 == half).map(|(_, rule)| rule).collect();
-    crate::each_in_parallel(&rules, |_, rule| breakages_are_detected(rule, &clean));
+    // 規則ごとの並列化と壊し方ごとの並列化を重ねない。組の中では木を再利用する。
+    crate::each_in_groups(&rules, |group| {
+        let mut trees = crate::Trees::new();
+        for &(_, rule) in group {
+            assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則", rule.id);
+            for (at, breakage) in rule.breaks.iter().enumerate() {
+                breakage_is_detected(rule, &clean, at, *breakage, &mut trees);
+            }
+        }
+    });
 }
 
 /// 規則 contracts の壊し方の 1 つ目の四半分 ([`every_rule_detects_each_of_its_breakages_in_half_0`] から分けたもの。半分ずつでは
@@ -85,22 +94,11 @@ fn contract_breakages_are_detected(quarter: usize) {
 /// 別の試験で確かめる、壊し方の多い規則。
 const CONTRACTS: &str = "contracts";
 
-fn breakages_are_detected(rule: &crate::Rule, clean: &Repo) {
-    assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則は、検出できるか分からない", rule.id);
-    // 壊し方を CPU の数の組に分け、組ごとに別のスレッドで順に確かめる (contracts は壊し方が 40 を超え、一つの
-    // スレッドで順に回すと CI の 30 秒を超える)。同じ組の壊し方は、変わらないファイルの構文木を読み直さない。
-    crate::each_in_groups(rule.breaks, |group| {
-        let mut trees = crate::Trees::new();
-        for &(at, breakage) in group {
-            breakage_is_detected(rule, clean, at, *breakage, &mut trees);
-        }
-    });
-}
-
 fn breakage_is_detected(rule: &crate::Rule, clean: &Repo, at: usize, breakage: fn(&mut Repo), trees: &mut crate::Trees) {
     let mut broken = clean.clone();
     breakage(&mut broken);
-    assert_ne!(&broken, clean, "{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id);
+    // 失敗時にリポジトリ全体を二度出力しない。
+    assert!(&broken != clean, "{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id);
     let findings = crate::check_reusing(rule, &broken, trees);
     assert!(!findings.is_empty(), "{} が壊し方 {at} を検出しなかった", rule.id);
     // 壊し方が構文を壊しただけなら、規則そのものを確かめたことにならない。

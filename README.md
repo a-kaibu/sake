@@ -5,6 +5,7 @@
 - 構成と責務: [docs/architecture.md](docs/architecture.md)
 - 実装している API と契約: [docs/apis.toml](docs/apis.toml)
 - masu の既存コードの扱い: [docs/masu-inventory.md](docs/masu-inventory.md)
+- [拡張前レビューと kikizake の実行方法](docs/review-2026-12-12.md)
 - プロファイラー: [docs/profiler.md](docs/profiler.md)
 
 ```sh

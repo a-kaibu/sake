@@ -76,10 +76,7 @@ for name in "${guests[@]}"; do
     code="${code:-時間切れか動かせない}"
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
 done
-if [ "$failed" -ne 0 ]; then
-    exit 1
-fi
-
+# 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
 cargo build -q --locked --release -p sake
 for name in "${guests[@]}"; do
     set +e

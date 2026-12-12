@@ -19,10 +19,8 @@ fragment	crates/sake/src/win/gdi/draw.rs#polyline crates/sake/src/win/gdi/draw.r
 fragment	crates/sake/src/win/gdi/font.rs#create_font_a crates/sake/src/win/gdi/font.rs#create_font_indirect_a	入り口 (NULL の検査と読み出しとメモリフォントの対応づけと挿入) は同じ骨格だが、片方は引数から LOGFONT を組み立て、片方は読むだけ。意図した写し
 fragment	crates/sake/src/win/gdi/ttf.rs#simple_glyph crates/sake/src/win/gdi/ttf.rs#simple_glyph	グリフの点の x と y の読み出しは同じフラグの規則の座標ごとの並行で、圧縮の仕組み上同じ形になる。意図した写し
 fragment	crates/sake/src/win/gdi/textdraw.rs#draw_text crates/sake/src/win/gdi/textdraw.rs#draw_text	描画の中で、切る矩形と背景の矩形を装置の座標にずらす断片は同じ変換の並行。小さい断片なので共通にすると読めない。意図した写し
-fragment	crates/sake/src/win/gdi/textdraw.rs#ext_text_out_a crates/sake/src/win/gdi/textdraw.rs#text_out_a	入り口 (NULL の検査とフォントの確かめと文字列の読み出しと ASCII の検査) と draw_text への委譲は描画関数として並行するだけで、ExtTextOutA は矩形と dx の列を読む。小さい骨格。意図した写し
 fragment	crates/sake/src/win/gdi/device.rs#get_bitmap_bits crates/sake/src/win/gdi/device.rs#set_bitmap_bits	ビットマップのオブジェクトの確かめと白黒の検査とバイト数の計算は読み書きで並行するだけ。小さい骨格。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/enumerate.rs#enum_devices crates/sake/src/win/ddraw/d3d/enumerate.rs#enum_zbuffer_formats	列挙の入口は呼び返しの検査と最初の呼び出しという同じ骨格だが、渡す値と個数が違う。意図した写し
-fragment	crates/sake/src/win/gdi/text/mod.rs#get_text_extent_ex_point_a crates/sake/src/win/gdi/text/mod.rs#get_text_extent_point32_a	どちらも計測して SIZE を書く入口だが、ExtentEx だけが fit と partial を書く。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/draw.rs#draw_tl_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	TLVERTEX と XYZRHW の入口は頂点を読み索引で並べ替えて render へ渡す骨格が並行するだけで、頂点の形式と変換の有無が違う。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/stateblock.rs#create_state_block crates/sake/src/win/ddraw/d3d/stateblock.rs#end_state_block	ブロックを覚えてトークンを書く片付けは同じ規則だが、片方は種類で選んだ今の状態を撮り、片方は録画の列を閉じる。撮り方が別なので共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#create_surface_inner crates/sake/src/win/ddraw/api.rs#create_surface_inner	通常面と深度面の構築は同じ代入の並びになるが、形式と印の意味が違う。小さい断片なので意図した写し

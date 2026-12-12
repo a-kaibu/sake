@@ -1127,8 +1127,6 @@ pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [
         win.gdi.remove(bitmap);
         return Err(End::Limit(Resource::Objects));
     };
-    // DC に選んであるビットマップは DeleteObject できない (画素のメモリは面のもので、解放してはいけない)。
-    win.gdi.set_owner(bitmap, Some(dc));
     write_out(win, env, API, out, &dc.0.to_le_bytes())?;
     surface_mut(win, API, this)?.dc = Some(dc.0);
     Ok(Reply::Return(DD_OK))
@@ -1149,7 +1147,7 @@ pub(super) fn release_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [this, hdc]:
         Some(dc) if dc != hdc => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
         Some(_) => {}
     }
-    let Some(GdiSurface::Bitmap(bitmap)) = win.gdi.dc(Hgdi(hdc)).map(|dc| dc.surface) else {
+    let Some(bitmap) = win.gdi.dc_ref(Hgdi(hdc)).and_then(|dc| dc.bitmap()) else {
         return Err(unsupported(API, "面の DC でないハンドル"));
     };
     surface_mut(win, API, this)?;

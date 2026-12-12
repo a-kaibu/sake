@@ -104,10 +104,34 @@
         #[test]
         fn polygon_rows_match_scanline_crossings(verts in prop::collection::vec((-8i64..8, -8i64..8), 3..9), winding: bool) {
             let fast = polygon_rows(&verts, winding);
+            let normalized = combine_scanline(&fast, &[], Mode::Or);
+            prop_assert_eq!(fast.as_slice(), normalized.areas());
             let naive = naive_polygon_rows(&verts, winding);
             for y in -10i64..10 {
                 for x in -12i64..12 {
                     prop_assert_eq!(rows_cover(&fast, x, y), rows_cover(&naive, x, y), "point ({}, {}) winding {} verts {:?}", x, y, winding, verts);
+                }
+            }
+        }
+    }
+
+    /// kikizake GDI.RGN.COMBINE / COPY。2×2 の全ての部分集合対と 5 モード。
+    #[test]
+    fn exhaustive_region_boolean_algebra() {
+        let cells = [(0i64, 0i64), (1, 0), (0, 1), (1, 1)];
+        let rects = |mask: u8| cells.iter().enumerate().filter_map(|(bit, &(left, top))| {
+            (mask & (1 << bit) != 0).then_some(Area {
+                left, top, right: left.saturating_add(1), bottom: top.saturating_add(1),
+            })
+        }).collect::<Vec<_>>();
+        for a in 0u8..16 {
+            for b in 0u8..16 {
+                for (mode, want) in [(Mode::And, a & b), (Mode::Or, a | b), (Mode::Xor, a ^ b), (Mode::Diff, a & !b), (Mode::Copy, a)] {
+                    let region = combine_scanline(&rects(a), &rects(b), mode);
+                    assert_normal(&region);
+                    for (i, &(x, y)) in cells.iter().enumerate() {
+                        assert_eq!(region.contains(x, y), want & (1 << i) != 0, "{a} {mode:?} {b}");
+                    }
                 }
             }
         }

@@ -2,23 +2,40 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Repo, Report};
+use crate::{Repo, Report, Rule};
 
 /// Kani の証明。
 pub(crate) const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
 /// 証明の検証条件と範囲の表。
 pub(crate) const PROOFS_TSV: &str = "docs/proofs.tsv";
 
+/// 証明の範囲と照合の自己試験。
+pub(crate) const PROOFS_RULE: Rule = Rule {
+    id: "proofs-listed",
+    about: "Kani の証明と docs/proofs.tsv (検証条件と範囲) が一致する",
+    check: proofs_listed,
+    breaks: &[
+        |repo| repo.append("crates/sake/src/win/gdi/proofs.rs", "#[kani::proof]\nfn unlisted_gdi_proof() {}"),
+        |repo| repo.append(PROOFS_RS, "#[kani::proof]\nfn another() {}"),
+        |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).map(|line| format!("{line}\n")).collect()),
+    ],
+};
+
 /// 全ての証明が表にあり、表の全ての行が証明を指す。
 pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     let mut proofs = BTreeSet::new();
-    let mut marked = false;
-    for line in repo.text(PROOFS_RS).lines() {
-        if line.trim() == "#[kani::proof]" {
-            marked = true;
-        } else if marked && let Some(rest) = line.strip_prefix("fn ") {
-            proofs.insert(rest.split('(').next().unwrap_or("").to_owned());
-            marked = false;
+    for (path, text) in repo.under("crates/", "/proofs.rs") {
+        let mut marked = false;
+        for line in text.lines() {
+            if line.trim() == "#[kani::proof]" {
+                marked = true;
+            } else if marked && let Some(rest) = line.strip_prefix("fn ") {
+                let name = rest.split('(').next().unwrap_or("");
+                if !proofs.insert(name.to_owned()) {
+                    report.add(path, 1, format!("証明の名前が重複している: {name}"));
+                }
+                marked = false;
+            }
         }
     }
     let listed: BTreeSet<String> =

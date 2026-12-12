@@ -84,14 +84,7 @@ fn insert_region(win: &mut Windows, api: &'static str, region: Region) -> Result
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn create_elliptic_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: [u32; 4]) -> Result<Reply, End> {
-    let (mut left, mut right) = (i64::from(l.cast_signed()), i64::from(r.cast_signed()));
-    let (mut top, mut bottom) = (i64::from(t.cast_signed()), i64::from(b.cast_signed()));
-    if left > right {
-        std::mem::swap(&mut left, &mut right);
-    }
-    if top > bottom {
-        std::mem::swap(&mut top, &mut bottom);
-    }
+    let Area { left, top, right, bottom } = ordered_box([l, t, r, b].map(u32::cast_signed));
     let width = right.saturating_sub(left);
     let height = bottom.saturating_sub(top);
     let mut areas: Vec<Area> = Vec::new();
@@ -114,14 +107,25 @@ fn create_elliptic_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: 
     Ok(Reply::Return(handle))
 }
 
+/// 領域の対角の二点はどの順でもよい (kikizake region の combine 系列)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 各軸の小さい方が左上、大きい方が右下
+/// - 変える: なし
+pub(super) fn ordered_box(points: [i32; 4]) -> Area {
+    let [x, y, u, v] = points.map(i64::from);
+    Area { left: x.min(u), top: y.min(v), right: x.max(u), bottom: y.max(v) }
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: ハンドルの番号が尽きたら `End`
-/// - 後: 矩形の領域を作ってハンドルを返す。幅か高さが 0 か負なら空の領域 (ハンドルはできる)
+/// - 後: 矩形の領域を作ってハンドルを返す。対角の二点の順は任意。幅か高さが 0 なら空の領域 (ハンドルはできる)
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn create_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: [u32; 4]) -> Result<Reply, End> {
-    let area = Area { left: i64::from(l.cast_signed()), top: i64::from(t.cast_signed()), right: i64::from(r.cast_signed()), bottom: i64::from(b.cast_signed()) };
+    let area = ordered_box([l, t, r, b].map(u32::cast_signed));
     let handle = insert_region(win, "CreateRectRgn", Region::rect(area))?;
     Ok(Reply::Return(handle))
 }
@@ -141,7 +145,7 @@ fn create_rect_rgn_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]
         Ok(words) => words,
         Err(_) => return Err(unsupported(API, "読めない RECT")),
     };
-    let area = Area { left: i64::from(l), top: i64::from(t), right: i64::from(r), bottom: i64::from(b) };
+    let area = ordered_box([l, t, r, b]);
     let handle = insert_region(win, API, Region::rect(area))?;
     Ok(Reply::Return(handle))
 }
@@ -149,7 +153,7 @@ fn create_rect_rgn_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]
 /// # 契約
 /// - 前: なし
 /// - 拒む: 領域でないハンドルなら `End`
-/// - 後: 2 つの領域をモードで組み合わせて dst に入れ、結果の複雑さを返す。NULL か知らないモードなら 0
+/// - 後: 2 つの領域をモードで組み合わせて dst に入れ、結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn combine_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dst, a, b, mode]: [u32; 4]) -> Result<Reply, End> {
@@ -159,12 +163,16 @@ fn combine_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dst, a, b, mode]: [u3
         None => return Ok(Reply::Return(0)),
         Some(mode) => mode,
     };
-    if dst == 0 || a == 0 || b == 0 {
+    if dst == 0 || a == 0 || (mode != Mode::Copy && b == 0) {
         return Ok(Reply::Return(0));
     }
-    let ra = win.gdi.region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
-    let rb = win.gdi.region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
-    let combined = combine_scanline(ra.areas(), rb.areas(), mode);
+    let ra = win.gdi.region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    let combined = if mode == Mode::Copy {
+        ra.clone()
+    } else {
+        let rb = win.gdi.region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?;
+        combine_scanline(ra.areas(), rb.areas(), mode)
+    };
     let complexity = complexity(&combined);
     match win.gdi.get_mut(Hgdi(dst)) {
         Some(Object::Region(region)) => *region = combined,
@@ -338,8 +346,7 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
         };
         verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }
-    let rows = polygon_rows(&verts, winding);
-    let region = combine_scanline(&rows, &[], Mode::Or);
+    let region = Region::of_sorted(polygon_rows(&verts, winding));
     let handle = insert_region(win, API, region)?;
     Ok(Reply::Return(handle))
 }

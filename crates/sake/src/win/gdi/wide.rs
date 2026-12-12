@@ -800,4 +800,22 @@ mod tests {
         assert_eq!(rows, 6);
         assert!(figure.first().map(|f| f.contains(&(39, 177))).unwrap_or(false));
     }
+
+    #[test]
+    fn whole_pixel_translations_preserve_wide_outlines() {
+        let shift = |&(x, y): &(i64, i64)| (x.wrapping_sub(480), y.wrapping_add(80));
+        let path = bench();
+        let moved = path.iter().map(shift).collect::<Vec<_>>();
+        // Hobby pen の上限 6.5 画素は含まない (幅は 28.4)。
+        assert!(widen_open_fixed(&path, 104, Cap::Round, Join::Round).is_none());
+        for width in [16, 32, 48, 64, 80, 96, 103] {
+            for cap in [Cap::Round, Cap::Square, Cap::Flat] {
+                for join in [Join::Round, Join::Miter, Join::Bevel] {
+                    let original = widen_open_fixed(&path, width, cap, join).expect("輪郭");
+                    let expected: Vec<Vec<_>> = original.iter().map(|f| f.iter().map(shift).collect()).collect();
+                    assert_eq!(widen_open_fixed(&moved, width, cap, join), Some(expected));
+                }
+            }
+        }
+    }
 }

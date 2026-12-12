@@ -196,7 +196,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
 /// 自己試験: 借りたオブジェクトの match の条件付きの腕から win.fail で抜ける。
 fn guarded_fail(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/gdi/api.rs", |text| {
-        text.replacen("        Some(Object::Font(_, Life::Live)) => Selected::Font,", "        Some(Object::Palette(_)) if win.gdi.is_stock(object) => return win.fail(env, at.thread, WinError::INVALID_FUNCTION, 0),\n        Some(Object::Font(_, Life::Live)) => Selected::Font,", 1)
+        text.replacen("        Some(Object::Font(_, Life::Live)) =>", "        Some(Object::Palette(_)) if win.gdi.is_stock(object) => return win.fail(env, at.thread, WinError::INVALID_FUNCTION, 0),\n        Some(Object::Font(_, Life::Live)) =>", 1)
     });
 }
 
