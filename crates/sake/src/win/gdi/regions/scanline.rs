@@ -455,32 +455,44 @@ pub(crate) fn polygon_rows_scaled(verts: &[(i64, i64)], winding: bool, shift: u3
             active.push(edge);
             next_edge = next_edge.saturating_add(1);
         }
-        let mut crossings: Vec<(Crossing, usize)> = active.iter().map(|edge| (edge.crossing(y), edge.index)).collect();
-        crossings.sort_by(|(a, ai), (b, bi)| {
-            let left = a.num.saturating_mul(b.den);
-            let right = b.num.saturating_mul(a.den);
-            left.cmp(&right).then_with(|| ai.cmp(bi))
-        });
-        let ordered: Vec<Crossing> = crossings.into_iter().map(|(crossing, _)| crossing).collect();
-        let mut spans = Vec::new();
-        for (lo, hi) in pair_crossings(&ordered, winding) {
-            // 左は ceil(lo)、右は ceil(hi) (排他) — 交差の有理数をスケールのまま ceil する。
-            // den は正に直してある。画素への換算はあとの ceil_div_scaled が一度だけ行う。
-            let left = floor_div128(lo.num.saturating_add(lo.den).saturating_sub(1), lo.den);
-            let right = floor_div128(hi.num.saturating_add(hi.den).saturating_sub(1), hi.den);
-            if right > left {
-                spans.push((left, right));
-            }
-        }
-        // 行は画素の単位 — y は step の倍数なので割り切れる。区間の両端は 2^shift で ceil
+        // 交差は先に画素に ceil してから対を組む — 厳密な有理数の順ではなく
+        // ceil 後の画素位置の順で、同じ画素では辺の向き (下りが後) で並べる
+        // (kikizake rgn.rs fix_polygon_rows — curve-120 群の sliver で確定)
+        let scale128 = i128::from(step);
+        let mut xs: Vec<(i64, i64)> = active
+            .iter()
+            .map(|edge| {
+                let crossing = edge.crossing(y);
+                let pixel = clamp64(ceil_div_scaled(crossing.num, crossing.den.saturating_mul(scale128)));
+                (pixel, i64::from(edge.updown))
+            })
+            .collect();
+        xs.sort();
         let ydev = y.checked_div(step).unwrap_or(0);
-        let scale = i128::from(step);
-        let mut spans_dev = Vec::new();
-        for (l, r) in spans {
-            let ld = clamp64(ceil_div_scaled(l, scale));
-            let rd = clamp64(ceil_div_scaled(r, scale));
-            if rd > ld {
-                spans_dev.push((ld, rd));
+        let mut spans_dev: Vec<(i64, i64)> = Vec::new();
+        let mut push_span = |a: i64, b: i64, spans_dev: &mut Vec<(i64, i64)>| {
+            if b > a {
+                match spans_dev.last_mut() {
+                    Some(last) if last.1 >= a => last.1 = last.1.max(b),
+                    _ => spans_dev.push((a, b)),
+                }
+            }
+        };
+        if winding {
+            let mut depth: i64 = 0;
+            let mut from: i64 = 0;
+            for &(x, d) in &xs {
+                if depth == 0 {
+                    from = x;
+                }
+                depth = depth.saturating_add(d);
+                if depth == 0 {
+                    push_span(from, x, &mut spans_dev);
+                }
+            }
+        } else {
+            for pair in xs.chunks_exact(2) {
+                push_span(pair[0].0, pair[1].0, &mut spans_dev);
             }
         }
         let same = open.len() == spans_dev.len() && open.iter().zip(spans_dev.iter()).all(|(&(ol, or_, _), &(rl, rr))| (ol, or_) == (rl, rr));

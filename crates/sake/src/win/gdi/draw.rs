@@ -3120,25 +3120,46 @@ pub(super) fn scan_fill_scaled(win: &mut Windows, env: &mut Env<'_>, target: &Ta
                 crossings.push(Crossing { num, den, updown: if y2 > y1 { 1 } else { -1 } });
             }
         }
-        crossings.sort_by(|a, b| a.num.saturating_mul(b.den).cmp(&b.num.saturating_mul(a.den)));
+        // 交差は先に画素に ceil してから対を組む — 厳密な有理数の順ではなく ceil 後の
+        // 画素位置の順で、同じ画素では辺の向きで並べる (kikizake rgn.rs fix_polygon_rows)
+        let scale128 = i128::from(step);
+        let mut xs: Vec<(i64, i64)> = crossings
+            .iter()
+            .map(|c| {
+                let num = i128::from(c.num).saturating_add(i128::from(c.den).saturating_mul(scale128)).saturating_sub(1);
+                let den = i128::from(c.den).saturating_mul(scale128);
+                let q = num.checked_div(den).unwrap_or(0);
+                let floor = if num.checked_rem(den).unwrap_or(0) != 0 && ((num < 0) != (den < 0)) { q.saturating_sub(1) } else { q };
+                let pixel = i64::try_from(floor.clamp(i128::from(i64::MIN), i128::from(i64::MAX))).unwrap_or(0);
+                (pixel, c.updown)
+            })
+            .collect();
+        xs.sort();
         // 対にして塗る。ALTERNATE は偶奇、WINDING は向きの数が 0 でないところ。
-        let mut spans: Vec<(Crossing, Crossing)> = Vec::new();
+        let mut spans: Vec<(i64, i64)> = Vec::new();
+        let mut push_span = |a: i64, b: i64, spans: &mut Vec<(i64, i64)>| {
+            if b > a {
+                match spans.last_mut() {
+                    Some(last) if last.1 >= a => last.1 = last.1.max(b),
+                    _ => spans.push((a, b)),
+                }
+            }
+        };
         if winding {
             let mut depth: i64 = 0;
-            let mut start: Option<Crossing> = None;
-            for c in crossings {
-                let was = depth;
-                depth = depth.saturating_add(c.updown);
-                if was == 0 && depth != 0 {
-                    start = Some(Crossing { num: c.num, den: c.den, updown: c.updown });
-                } else if was != 0 && depth == 0 && let Some(lo) = start.take() {
-                    spans.push((lo, Crossing { num: c.num, den: c.den, updown: c.updown }));
+            let mut from: i64 = 0;
+            for &(x, d) in &xs {
+                if depth == 0 {
+                    from = x;
+                }
+                depth = depth.saturating_add(d);
+                if depth == 0 {
+                    push_span(from, x, &mut spans);
                 }
             }
         } else {
-            let mut iter = crossings.into_iter();
-            while let (Some(lo), Some(hi)) = (iter.next(), iter.next()) {
-                spans.push((lo, hi));
+            for pair in xs.chunks_exact(2) {
+                push_span(pair[0].0, pair[1].0, &mut spans);
             }
         }
         // 整数の画素 x で ceil(lo) 以上 ceil(hi) 未満を塗る (ちょうどの右端は外す —
@@ -3151,10 +3172,7 @@ pub(super) fn scan_fill_scaled(win: &mut Windows, env: &mut Env<'_>, target: &Ta
             // 転送先を見ない ROP は色を 32 ビットに一度だけ計算して対の画素に写す実装で、
             // 16 ビットの色が下の半分にしか入らない名残と読める。
             let alternate = matches!(target.pixels.layout().depth(), Depth::Rgb555 | Depth::Rgb565) && mode == 4;
-            for (lo, hi) in &spans {
-                // 交差の有理数 (2^shift スケール) を画素に — ceil(ceil(num/den)/step) == ceil(num/(den·step))
-                let xstart = ceil_div(ceil_div(lo.num, lo.den), step);
-                let xend = ceil_div(ceil_div(hi.num, hi.den), step);
+            for &(xstart, xend) in &spans {
                 let ydev = y.checked_div(step).unwrap_or(0);
                 let mut x = xstart;
                 while x < xend {

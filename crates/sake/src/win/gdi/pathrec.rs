@@ -45,6 +45,12 @@ pub(super) fn transform(win: &Windows, dc: u32, x: f64, y: f64) -> (f64, f64) {
     let axis = |value: f64, window: i32, viewport_ext: i32, window_ext: i32, viewport: i32| -> f64 {
         let shifted = value - f64::from(window);
         let scaled = if window_ext == 0 { shifted } else { shifted * f64::from(viewport_ext) / f64::from(window_ext) };
+        // 縮尺のある変換は f32 を通る — 2^24 を越える入力は表の格子に丸まってから
+        // 縮尺が掛かる (kikizake path ellipsebig-12/13: f32 に落ちると幅が 2^31 を外れて
+        // 図の有無が変わる — 厳密な算術では説明できない)。恒等では落ちない
+        if window_ext != 0 && viewport_ext != window_ext {
+            return f64::from((scaled as f32) + viewport as f32);
+        }
         scaled + f64::from(viewport)
     };
     let dx = axis(wx, state.window.0, m.viewport_ext.0, m.window_ext.0, state.viewport.0);
