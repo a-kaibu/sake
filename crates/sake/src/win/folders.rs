@@ -9,7 +9,7 @@
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
 use super::api::write_guest;
-use super::path::{MAX_PATH_CHARS, PathError, current_name, full_name, resolve, resolve_wide};
+use super::path::{PathError, current_name, full_name, resolve, resolve_wide};
 use super::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
 use crate::guest::Va;
@@ -140,9 +140,6 @@ pub(crate) fn read_path_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'stat
         if unit == 0 {
             break;
         }
-        if units.len() >= MAX_PATH_CHARS {
-            return Err(unsupported(api, "MAX_PATH を超える名前"));
-        }
         units.push(unit);
     }
     let text = String::from_utf16(&units).map_err(|_| unsupported(api, "対にならないサロゲート"))?;
@@ -181,17 +178,18 @@ pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
 /// - 後: 名前のバイト。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — kome の失敗
-pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, _api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if name == 0 {
         // NULL の名前は空の名前と同じく ERROR_PATH_NOT_FOUND (guest/pathcases.golden の attr.null・
         // create.null・delete.null・find.null — 実機はクラッシュしない)。SetCurrentDirectoryA は
         // ERROR_INVALID_PARAMETER と違うので、そちらは呼び出し元で扱う。
         return Ok(Ok(Vec::new()));
     }
-    let limit = MAX_PATH_CHARS.saturating_add(1);
-    match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
+    // 長さの会計は解決の中で行う (resolve の check_length — guest/pathcases.golden の abs_*)。
+    // 読みは終わりの 0 まで素直に読む。読めなければ例外になる。
+    match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), usize::MAX))? {
         Ok(Some(text)) => Ok(Ok(text)),
-        Ok(None) => Err(unsupported(api, "MAX_PATH を超える名前")),
+        Ok(None) => Ok(Ok(Vec::new())),
         // 名前の変換は呼び出し元のスレッドの中で行うので、読めなければ例外になる。
         Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
     }

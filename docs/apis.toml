@@ -456,8 +456,6 @@ args = 2
 contract = "C:\\ を記憶域の根とする ASCII の名前のディレクトリを作って TRUE を返す (成功は最後のエラーを変えない)。既にあれば (ファイルでも、大文字と小文字だけ違っても) ERROR_ALREADY_EXISTS、途中のディレクトリが無いかファイルなら ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で FALSE。名前を読めなければアクセス違反の例外。"
 unsupported = [
     "セキュリティ属性の指定",
-    "NULL の名前",
-    "MAX_PATH を超える名前",
     "名前の無い道筋 (根か現在のディレクトリ)",
 ]
 verified = ["folders.golden: mkdir.new, mkdir.again, mkdir.other_case, mkdir.inner, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, mkdir.over_file, mkdir.under_file"]
@@ -467,7 +465,7 @@ module = "kernel32"
 name = "CreateDirectoryW"
 args = 2
 contract = "CreateDirectoryA と同じ (名前は UTF-16)。"
-unsupported = ["セキュリティ属性の指定", "NULL の名前", "MAX_PATH を超える名前", "対にならないサロゲート", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前", "名前の無い道筋 (根か現在のディレクトリ)"]
+unsupported = ["セキュリティ属性の指定", "対にならないサロゲート", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前", "名前の無い道筋 (根か現在のディレクトリ)"]
 verified = ["widefiles.golden: mkdir.new, mkdir.again, mkdir.over_file, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, attr.inner"]
 
 [[api]]
@@ -500,8 +498,6 @@ unsupported = [
     "GENERIC_READ と GENERIC_WRITE 以外のアクセス",
     "FILE_SHARE_* 以外の共有の指定",
     "GENERIC_WRITE の無い TRUNCATE_EXISTING",
-    "NULL の名前",
-    "MAX_PATH を超える名前",
     "1252 で ASCII 以外の文字を含む名前",
     "932 で読めない名前",
     "932 の表のサロゲート",
@@ -515,7 +511,7 @@ module = "kernel32"
 name = "CreateFileW"
 args = 7
 contract = "CreateFileA と同じ (名前は UTF-16)。"
-unsupported = ["読めないセキュリティ属性", "セキュリティ記述子の指定", "0 と 1 の他の継承の印", "テンプレートのファイル", "FILE_ATTRIBUTE_NORMAL 以外の属性とフラグ", "GENERIC_READ と GENERIC_WRITE 以外のアクセス", "FILE_SHARE_* 以外の共有の指定", "GENERIC_WRITE の無い TRUNCATE_EXISTING", "NULL の名前", "MAX_PATH を超える名前", "対にならないサロゲート", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前"]
+unsupported = ["読めないセキュリティ属性", "セキュリティ記述子の指定", "0 と 1 の他の継承の印", "テンプレートのファイル", "FILE_ATTRIBUTE_NORMAL 以外の属性とフラグ", "GENERIC_READ と GENERIC_WRITE 以外のアクセス", "FILE_SHARE_* 以外の共有の指定", "GENERIC_WRITE の無い TRUNCATE_EXISTING", "対にならないサロゲート", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前"]
 verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir"]
 
 [[api]]
@@ -731,8 +727,6 @@ name = "DeleteFileA"
 args = 1
 contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。名前は CreateDirectoryA と同じ。"
 unsupported = [
-    "NULL の名前",
-    "MAX_PATH を超える名前",
     "名前の無い道筋 (根か現在のディレクトリ)",
     "FILE_SHARE_DELETE で開いているファイル",
 ]
@@ -1011,7 +1005,7 @@ module = "kernel32"
 name = "FindFirstFileA"
 args = 2
 contract = "名前の最後の部分を DOS の型紙 (`*.*` は `*`、`?` は DOS_QM、`?`・`*` の前の `.` は DOS_DOT、`.` の前の `*` は DOS_STAR) で、根でないディレクトリは `.`・`..` を先に、後は NTFS の名前の順 (大文字にして比べる) で探す。見つかれば WIN32_FIND_DATAA (ファイルは FILE_ATTRIBUTE_ARCHIVE、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、時刻は三つとも今、長さ、0 の予約、置かれた綴りの名前、空の 8.3 の名前) を書いて検索のハンドルを返し、最後のエラーは変えない。合うものが無ければ ERROR_FILE_NOT_FOUND、無いディレクトリと空の名前は ERROR_PATH_NOT_FOUND、区切りで終わる名前は ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE、何も書かない。"
-unsupported = ["NULL の名前", "MAX_PATH を超える名前", "1252 で ASCII 以外の文字を含む名前", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前", "区切りの無いドライブの名前", "型紙の使えない文字", "点または空白で終わる型紙", "ファイルの中を探す道筋", "根のディレクトリの . と .. に合う型紙", "ANSI にできない名前", "尽きた検索のハンドル", "長すぎる名前", "書けない出力先"]
+unsupported = ["1252 で ASCII 以外の文字を含む名前", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前", "区切りの無いドライブの名前", "型紙の使えない文字", "ファイルの中を探す道筋", "根のディレクトリの . と .. に合う型紙", "ANSI にできない名前", "尽きた検索のハンドル", "長すぎる名前", "書けない出力先"]
 verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry, five.entry, dotted.entry, none"]
 
 [[api]]
@@ -1413,8 +1407,6 @@ name = "GetFileAttributesA"
 args = 1
 contract = "根 (C:\\) は隠し・システム・ディレクトリ (0x16)、ディレクトリは FILE_ATTRIBUTE_DIRECTORY (0x10)、ファイルは FILE_ATTRIBUTE_ARCHIVE (0x20、sake の記憶域は属性を持たず、どのファイルも Windows で新しく作ったファイルと同じ) を返し、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前は CreateFileA と同じ (終わりの先頭のバイトだけの名前は空の名前で ERROR_PATH_NOT_FOUND)。"
 unsupported = [
-    "NULL の名前",
-    "MAX_PATH を超える名前",
 ]
 verified = ["widefiles.golden: attr.root_a", "sjispath.ja-golden: attr.soft, attr.soft_lead, attr.soft_table, attr.soft_table_lead, attr.small_a, attr.lone_lead, attr.bad_pair_other, attr.bad_pair_replaced, attr.low_trail_kept, attr.soft.gone"]
 
@@ -1423,7 +1415,7 @@ module = "kernel32"
 name = "GetFileAttributesW"
 args = 1
 contract = "GetFileAttributesA と同じ (名前は UTF-16): ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES。"
-unsupported = ["NULL の名前", "MAX_PATH を超える名前", "対にならないサロゲート", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前"]
+unsupported = ["対にならないサロゲート", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前"]
 verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.missing, attr.missing_dir, attr.empty, attr.invalid, attr.root"]
 
 [[api]]
@@ -4964,8 +4956,6 @@ name = "RemoveDirectoryA"
 args = 1
 contract = "空のディレクトリを消して TRUE を返す (成功は最後のエラーを変えない)。空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で FALSE。名前は CreateDirectoryA と同じ。"
 unsupported = [
-    "NULL の名前",
-    "MAX_PATH を超える名前",
     "名前の無い道筋 (根か現在のディレクトリ)",
     "現在のディレクトリを消す",
 ]
@@ -5181,8 +5171,6 @@ name = "SetCurrentDirectoryA"
 args = 1
 contract = "名前を CreateFileA と同じく現在のディレクトリから読み (C:名前 も現在のディレクトリから)、ディレクトリ (根を含む) なら現在のディレクトリにして TRUE、最後のエラーは変えない。以後の相対名はそこから読む。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前と使えない文字は ERROR_INVALID_NAME で FALSE (現在のディレクトリは変えない)。"
 unsupported = [
-    "NULL の名前",
-    "MAX_PATH を超える名前",
     "文字にすると空になる名前",
     "1252 で ASCII 以外の文字を含む名前",
     "932 で読めない名前",

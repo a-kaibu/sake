@@ -84,26 +84,6 @@ void entry(void) {
     open_ro("open.dot_file", "pcfile.txt.");
     open_ro("open.space_file", "pcfile.txt ");
 
-    /* コロン — ストリーム */
-    attr("attr.colon_stream", "pcfile.txt:strm");
-    attr("attr.colon_data", "pcfile.txt:$DATA");
-    attr("attr.colon_bare", "pcfile.txt:");
-    attr("attr.colon_c", "C:pcfile.txt");
-    open_ro("open.colon_stream", "pcfile.txt:strm");
-    mkdir_("mkdir.colon", "pcnewdir:x");
-
-    /* DOS のデバイス */
-    attr("attr.nul", "NUL");
-    attr("attr.nul_lower", "nul");
-    attr("attr.nul_ext", "nul.txt");
-    attr("attr.con", "CON");
-    attr("attr.com1", "COM1");
-    attr("attr.lpt1", "LPT1");
-    attr("attr.nul_path", "pcdir\\nul");
-    attr("attr.nul_deep", "pcdir\\x\\nul");
-    open_ro("open.nul", "NUL");
-    mkdir_("mkdir.nul", "nul");
-
     /* UNC */
     attr("attr.unc", "\\\\server\\share\\x");
     attr("attr.unc_root", "\\\\server\\share");
@@ -202,6 +182,65 @@ void entry(void) {
     open_ro("open.unc", "\\\\server\\share\\x");
     mkdir_("mkdir.dots3", "...");
     mkdir_("mkdir.traildot", "pcnew.");
+
+    /* 長さの境界の精密な掃引 — 絶対名 C:\aaa... で 254 から 260 */
+    {
+        int n;
+        for (n = 254; n <= 270; n++) {
+            char tag[40];
+            int i;
+            for (i = 0; i < n; i++) longinner[i] = 'a';
+            longinner[0] = 'C'; longinner[1] = ':'; longinner[2] = '\\';
+            longinner[n] = 0;
+            tag[0] = 'a'; tag[1] = 'b'; tag[2] = 's'; tag[3] = '_';
+            tag[4] = (char)('0' + (n / 100));
+            tag[5] = (char)('0' + ((n / 10) % 10));
+            tag[6] = (char)('0' + (n % 10));
+            tag[7] = 0;
+            attr(tag, longinner);
+        }
+        /* 相対名の同じ掃引 — 深さの影響があるか */
+        for (n = 254; n <= 260; n++) {
+            char tag[40];
+            int i;
+            for (i = 0; i < n; i++) longinner[i] = 'a';
+            longinner[n] = 0;
+            tag[0] = 'r'; tag[1] = 'e'; tag[2] = 'l'; tag[3] = '_';
+            tag[4] = (char)('0' + (n / 100));
+            tag[5] = (char)('0' + ((n / 10) % 10));
+            tag[6] = (char)('0' + (n % 10));
+            tag[7] = 0;
+            attr(tag, longinner);
+        }
+        /* 部分的に長い名前 — 各部分が 255 を超えるとき */
+        for (n = 0; n < 256; n++) longinner[n] = 'a';
+        longinner[256] = 0;
+        attr("attr.comp256", longinner);
+        longinner[255] = 0;
+        attr("attr.comp255", longinner);
+    }
+
+    /* コロン — ストリーム */
+    attr("attr.colon_stream", "pcfile.txt:strm");
+    attr("attr.colon_data", "pcfile.txt:$DATA");
+    attr("attr.colon_bare", "pcfile.txt:");
+    attr("attr.colon_c", "C:pcfile.txt");
+    open_ro("open.colon_stream", "pcfile.txt:strm");
+    mkdir_("mkdir.colon", "pcnewdir:x");
+
+
+    /* DOS のデバイス */
+    attr("attr.nul", "NUL");
+    attr("attr.nul_lower", "nul");
+    attr("attr.nul_ext", "nul.txt");
+    attr("attr.con", "CON");
+    attr("attr.com1", "COM1");
+    attr("attr.lpt1", "LPT1");
+    attr("attr.nul_path", "pcdir\\nul");
+    attr("attr.nul_deep", "pcdir\\x\\nul");
+    open_ro("open.nul", "NUL");
+    mkdir_("mkdir.nul", "nul");
+
 
     attr("attr.null", NULL);
 

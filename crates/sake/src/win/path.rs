@@ -91,14 +91,36 @@ pub const MAX_PATH_CHARS: usize = 259;
 /// - 後: `code_page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、部分の末尾の点と空白を剥がした (剥がす前の点だけの部分は点の数だけ戻る)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
 pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<HostPath, PathError> {
-    if name.len() > MAX_PATH_CHARS {
-        return Err(PathError::Unsupported("MAX_PATH を超える名前"));
-    }
     let decoded = decode(name, code_page)?;
     if decoded.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
-    resolve_text(&decoded, current)
+    let resolved = resolve_text(&decoded, current);
+    if decoded.starts_with("\\\\?\\") {
+        return resolved;
+    }
+    resolved.and_then(check_length)
+}
+
+/// 解決した絶対の道筋の長さの縁 (MAX_PATH の会計)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: C:\ からの長さがちょうど 259 なら INVALID_NAME、260 以上なら PATH_NOT_FOUND (ゲストへ返す)
+/// - 後: 258 以下の道筋はそのまま (guest/pathcases.golden の abs_254-270 — 相対名も現在の
+///   ディレクトリを畳んだ絶対の長さで同じ会計とみえる、同 rel_254-260)
+/// - 失敗: 何も変えない
+fn check_length(path: HostPath) -> Result<HostPath, PathError> {
+    // C:\a\b の長さ: 3 (C:\) + 部分の長さの和 + 区切り (部分 - 1)。根だけなら 3。
+    let inner: usize = path.parts().iter().map(|part| part.chars().count()).sum();
+    let total = if path.parts().is_empty() { 3 } else { 3 + inner + path.parts().len() - 1 };
+    if total == 259 {
+        return Err(PathError::Guest(WinError::INVALID_NAME));
+    }
+    if total >= 260 {
+        return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+    }
+    Ok(path)
 }
 
 /// UTF-16 の名前 (W 版の関数) を文字にした `text` を、現在のディレクトリ `current` から解釈する。
@@ -112,7 +134,12 @@ pub fn resolve_wide(text: &str, current: &HostPath) -> Result<HostPath, PathErro
     if text.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
-    resolve_text(text, current)
+    let resolved = resolve_text(text, current);
+    // \\?\ の拡張の名前は長さの会計を抜ける (実機の拡張の名前の意味そのもの)。
+    if text.starts_with("\\\\?\\") {
+        return resolved;
+    }
+    resolved.and_then(check_length)
 }
 
 /// 文字にした空でない名前 `text` を、現在のディレクトリ `current` から解釈する。
@@ -155,22 +182,32 @@ fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
     let mut parts: Vec<String> = if rest.starts_with(separator) { Vec::new() } else { current.parts().to_vec() };
     for part in rest.split(separator) {
         // 末尾の点と空白は Windows が部分ごとに剥がす (guest/pathcases.golden の attr.dot_*・
-        // attr.space_*・attr.dotspace — 剥がした名前で既存のファイルに着く)。点だけの部分は
-        // 剥がす前に読む: . は現在、点が一つ増えるごとに一つ上 (`...` は 2 つ上 — guest/pathcases.golden
-        // の attr.in_dots3 は pcdir\pcfile.txt に着かず PATH_NOT_FOUND)。剥がすと空になる部分は
-        // INVALID_NAME (実機未測定 — 測ったら見直す)。
-        if !part.is_empty() && part.bytes().all(|byte| byte == b'.') {
-            for _ in 1..part.len() {
-                parts.pop();
-            }
-            continue;
-        }
+        // attr.space_*・attr.dotspace — 剥がした名前で既存のファイルに着く)。点だけの部分 (剥がした
+        // 残りが点だけのものも — `.. ` は親、同 attr.dotdot_sp) は点の数だけ上る (`...` は 2 つ上 — 同
+        // attr.in_dots3 は pcdir\pcfile.txt に着かず PATH_NOT_FOUND)。空白だけなど空に剥がれる部分は
+        // PATH_NOT_FOUND (同 attr.only_spaces)。
         match part {
             "" => {}
             _ => {
                 let stripped = part.trim_end_matches(['.', ' ']);
                 if stripped.is_empty() {
-                    return Err(PathError::Guest(WinError::INVALID_NAME));
+                    // 全部剥がれた — 先頭が点ならその連なりは航海の部分として残る
+                    // (`.. ` は親 — guest/pathcases.golden の attr.dotdot_sp)。空白だけなら
+                    // PATH_NOT_FOUND (同 attr.only_spaces)。
+                    let dots = part.bytes().take_while(|byte| *byte == b'.').count();
+                    if dots > 0 {
+                        for _ in 1..dots {
+                            parts.pop();
+                        }
+                        continue;
+                    }
+                    return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+                }
+                if stripped.bytes().all(|byte| byte == b'.') {
+                    for _ in 1..stripped.len() {
+                        parts.pop();
+                    }
+                    continue;
                 }
                 if stripped.chars().any(forbidden) {
                     return Err(PathError::Guest(WinError::INVALID_NAME));
@@ -274,9 +311,6 @@ pub struct Search {
 /// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows)
 /// - 失敗: 何も変えない @test(search_names_split_like_windows)
 pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Search, PathError> {
-    if name.len() > MAX_PATH_CHARS {
-        return Err(PathError::Unsupported("MAX_PATH を超える名前"));
-    }
     let text = decode(name, code_page)?;
     if text.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
@@ -293,11 +327,18 @@ pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Se
     if pattern.is_empty() {
         return Err(PathError::Guest(WinError::INVALID_PARAMETER));
     }
-    if pattern.chars().any(|c| c != '*' && c != '?' && forbidden(c)) || pattern.contains(':') {
+    // 型紙のコロンは ERROR_INVALID_NAME (guest/pathcases.golden の find.colon)。
+    if pattern.contains(':') {
+        return Err(PathError::Guest(WinError::INVALID_NAME));
+    }
+    if pattern.chars().any(|c| c != '*' && c != '?' && forbidden(c)) {
         return Err(PathError::Unsupported("型紙の使えない文字"));
     }
-    if pattern.ends_with(['.', ' ']) {
-        return Err(PathError::Unsupported("点または空白で終わる型紙"));
+    // 型紙も末尾の点と空白は剥がれる (guest/pathcases.golden の find.dot — pcfile.txt. は
+    // pcfile.txt に合う)。
+    let pattern = pattern.trim_end_matches(['.', ' ']);
+    if pattern.is_empty() {
+        return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
     Ok(Search { dir, pattern: pattern.to_owned() })
 }
