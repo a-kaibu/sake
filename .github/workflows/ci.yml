@@ -27,6 +27,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # 複数コミットの push でも変更前の API 台帳と比較する。
+          fetch-depth: 0
+      - name: 新規 API・契約変更の Kani 登録と既存の検査の維持
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+        run: python3 -B scripts/ci/api_evidence.py --base "$BASE"
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18

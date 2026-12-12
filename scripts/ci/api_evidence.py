@@ -1,9 +1,11 @@
 """全 API について kikizake の条項と sake の実装の検査を別々に表示する。"""
 
+import argparse
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 import re
-import sys
+import subprocess
 import tomllib
 
 from kikizake import OUT, ROOT, source
@@ -58,63 +60,132 @@ def model_evidence(repo):
     return result
 
 
-def report(repo):
+@dataclass
+class Api:
+    # 実測例の追加と、実装が引き受ける契約の変更を区別する。
+    contract: tuple
+    checks: list = field(default_factory=list)
+
+    def coverage(self):
+        return {
+            "kani": {c["kani"] for c in self.checks if c.get("kani")},
+            "test": {c["test"] for c in self.checks if c.get("test")},
+            "clauses": {clause for c in self.checks for clause in c["clauses"]},
+        }
+
+
+def implementation(read):
     # docs/apis.toml と docs/crt.toml を母集団にする。検査の無い API も省かない。
-    docs = ROOT / "docs"
     apis = {}
     for file, key in [("apis", "api"), ("crt", "function")]:
-        for row in tomllib.loads((docs / f"{file}.toml").read_text("utf-8"))[key]:
+        for row in tomllib.loads(read(f"{file}.toml"))[key]:
             name = row["module"] + "!" + row["name"]
             if name in apis:
                 raise ValueError(f"重複した API: {name}")
-            apis[name] = []
-    tests = set((docs / "tests.txt").read_text("utf-8").splitlines())
+            apis[name] = Api((row.get("args"), row["contract"], frozenset(row.get("unsupported", []))))
+    tests = set(read("tests.txt").splitlines())
     harnesses = {}
-    for line in (docs / "proofs.tsv").read_text("utf-8").splitlines():
+    for line in read("proofs.tsv").splitlines():
         if line and not line.startswith("#"):
             name, bound, domain = line.split("\t")
-            if name in harnesses or not domain.strip() or int(bound) <= 0:
+            if not name.strip() or name in harnesses or not domain.strip() or int(bound) <= 0:
                 raise ValueError(f"不正な証明の登録: {line}")
             harnesses[name] = f"unwind={bound}, {domain}"
-    model = model_evidence(repo)
-    related = defaultdict(set)
-    links = tomllib.loads((docs / "api-evidence.toml").read_text("utf-8"))
+    links = tomllib.loads(read("api-evidence.toml"))
     for link in links["check"]:
         test = link.get("test")
         harness = link.get("kani")
-        if not link["apis"] or not (test or harness):
+        names = link.pop("apis")
+        if not isinstance(names, list) or not names or not (test or harness) or not isinstance(link["clauses"], list):
             raise ValueError(f"空の登録: {link}")
-        if test and (test not in tests or not link["domain"].strip()):
+        if len(set(link["clauses"])) != len(link["clauses"]) or link.keys() - {"kani", "test", "domain", "clauses"}:
+            raise ValueError(f"重複した条項または未知の欄: {link}")
+        if "test" in link and (not test or test not in tests or not link.get("domain", "").strip()):
             raise ValueError(f"検査名か範囲が不正: {link}")
-        if harness and harness not in harnesses:
+        if "kani" in link and harness not in harnesses:
             raise ValueError(f"docs/proofs.tsv に無いハーネス: {harness}")
-        # 条項ごとのモデルの証拠と、API の一部に対する実装の検査は別の列にする。
-        clauses = []
-        for clause in link["clauses"]:
-            if clause not in model:
-                raise ValueError(f"kikizake の仕様に無い条項: {clause}")
-            _, status, formal, _, limit = model[clause]
-            related[clause].update(link["apis"])
-            clauses.append(f"{clause} ({status}, formal={formal}, limitation={limit})")
-        fields = [" / ".join(clauses) or "-", test or "-", link.get("domain", "-"),
-                  harness or "-", harnesses.get(harness, "-")]
-        for api in link["apis"]:
-            if api not in apis or fields in apis[api]:
+        for api in names:
+            if api not in apis or link in apis[api].checks:
                 raise ValueError(f"台帳に無い API または重複した登録: {api}")
-            apis[api].append(fields)
+            apis[api].checks.append(link)
+    return apis, harnesses
+
+
+def working_copy(name):
+    return (ROOT / "docs" / name).read_text("utf-8")
+
+
+def baseline(ref):
+    # checkout せずに比較元の台帳だけを読む。履歴不足を空の台帳として扱わない。
+    commit = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], cwd=ROOT
+    ).decode().strip()
+
+    def read(name):
+        return subprocess.check_output(["git", "show", f"{commit}:docs/{name}"], cwd=ROOT).decode()
+
+    return implementation(read)[0]
+
+
+def lint(current, previous):
+    # 既存分も一度検査を登録したら、他の API で件数を埋め合わせることはできない。
+    errors = []
+    for api, entry in sorted(current.items()):
+        old = previous.get(api)
+        now = entry.coverage()
+        if (old is None or old.contract != entry.contract) and not now["kani"]:
+            errors.append(f"{api}: Kani の実装検査が未登録")
+        if old is None:
+            continue
+        for kind, names in old.coverage().items():
+            for name in sorted(names - now[kind]):
+                errors.append(f"{api}: {kind} の登録が消えた ({name})")
+    if errors:
+        raise ValueError("docs/api-evidence.toml の検査不足\n" + "\n".join(errors))
+
+
+def report(repo, apis, harnesses):
+    model = model_evidence(repo)
+    related = defaultdict(set)
     rows = ["API\tkikizake clauses\tsake exhaustive test\ttest domain\tsake Kani harness\tKani domain"]
-    for api, checks in sorted(apis.items()):
-        for fields in checks or [["-"] * 5]:
-            rows.append("\t".join([api, *fields]))
+    for api, entry in sorted(apis.items()):
+        if not entry.checks:
+            rows.append("\t".join([api] + ["-"] * 5))
+        for link in entry.checks:
+            test = link.get("test")
+            harness = link.get("kani")
+            clauses = []
+            for clause in link["clauses"]:
+                if clause not in model:
+                    raise ValueError(f"kikizake の仕様に無い条項: {clause}")
+                _, status, formal, _, limit = model[clause]
+                related[clause].add(api)
+                clauses.append(f"{clause} ({status}, formal={formal}, limitation={limit})")
+            rows.append("\t".join([api, " / ".join(clauses) or "-", test or "-", link.get("domain", "-"),
+                                   harness or "-", harnesses.get(harness, "-")]))
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "api-evidence.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
     clauses = ["clause\tfile\tstatus\tformal laws\tother tests\tmodel limitation\trelated sake APIs"]
     for name, values in sorted(model.items()):
         clauses.append("\t".join([name, *values, ",".join(sorted(related[name])) or "-"]))
     (OUT / "kikizake-clauses.tsv").write_text("\n".join(clauses) + "\n", encoding="utf-8")
-    linked = sum(map(bool, apis.values()))
-    print(f"全 {len(apis)} API、検査の登録あり {linked}、未登録 {len(apis) - linked}。登録数は証明済み件数を示さない。")
 
 
 if __name__ == "__main__":
-    report(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repo", type=Path, nargs="?", help="TSV を出力する場合の kikizake リポジトリ")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--base", help="新規 API と検査の後退を判定する Git の比較元。既定は HEAD")
+    mode.add_argument("--strict", action="store_true", help="既存分を含め全 API の Kani 登録を要求")
+    args = parser.parse_args()
+    try:
+        apis, harnesses = implementation(working_copy)
+        if args.repo:
+            report(args.repo.resolve(), apis, harnesses)
+        linked = sum(bool(entry.checks) for entry in apis.values())
+        kani = sum(bool(entry.coverage()["kani"]) for entry in apis.values())
+        print(f"全 {len(apis)} API、検査の登録あり {linked}、未登録 {len(apis) - linked}。"
+              f"Kani 登録あり {kani}、なし {len(apis) - kani}。登録数は証明済み件数を示さない。")
+        lint(apis, {} if args.strict else baseline(args.base or "HEAD"))
+    except (ValueError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"api-evidence: {error}\n")

@@ -49,5 +49,90 @@ class Evidence(unittest.TestCase):
             self.model()
 
 
+class ApiCoverage(unittest.TestCase):
+    def setUp(self):
+        self.docs = {
+            "apis.toml": ('api = [{module="win", name="A", contract="a"}, '
+                          '{module="com", name="I::B", args=2, contract="b", unsupported=["x","y"]}]'),
+            "crt.toml": 'function = [{module="crt", name="C", contract="c"}]',
+            "tests.txt": "sake test_a\n",
+            "proofs.tsv": "first\t1\tbit\nsecond\t2\tbyte\n",
+            "api-evidence.toml": (
+                '[[check]]\napis = ["win!A"]\nclauses = ["A"]\n'
+                'kani = "first"\ntest = "sake test_a"\ndomain = "all bits"\n'
+            ),
+        }
+        self.before = self.read()
+
+    def read(self):
+        return api_evidence.implementation(self.docs.__getitem__)[0]
+
+    def test_all_three_inventories_and_strict_mode(self):
+        api_evidence.lint(self.before, self.before)
+        for api in ("win!A", "com!I::B", "crt!C"):
+            with self.subTest(api=api):
+                with self.assertRaisesRegex(ValueError, api):
+                    api_evidence.lint({api: api_evidence.Api(())}, {})
+        with self.assertRaisesRegex(ValueError, "com!I::B") as caught:
+            api_evidence.lint(self.before, {})
+        self.assertIn("crt!C", str(caught.exception))
+        self.assertNotIn("win!A", str(caught.exception))
+
+    def test_new_api_needs_implementation_proof_even_with_test_and_clause(self):
+        self.docs["api-evidence.toml"] += (
+            '[[check]]\napis = ["crt!C"]\nclauses = ["C"]\n'
+            'test = "sake test_a"\ndomain = "all bytes"\n'
+        )
+        previous = self.before.copy()
+        del previous["crt!C"]
+        with self.assertRaisesRegex(ValueError, "crt!C"):
+            api_evidence.lint(self.read(), previous)
+        self.docs["api-evidence.toml"] += 'kani = "second"\n'
+        api_evidence.lint(self.read(), previous)
+
+    def test_changes_to_existing_contracts_require_kani(self):
+        for file, old, new, api in [
+            ("apis.toml", "args=2", "args=3", "com!I::B"),
+            ("apis.toml", '["x","y"]', '["x"]', "com!I::B"),
+            ("crt.toml", 'contract="c"', 'contract="updated"', "crt!C"),
+        ]:
+            original = self.docs[file]
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, api):
+                self.docs[file] = original.replace(old, new)
+                api_evidence.lint(self.read(), self.before)
+            self.docs[file] = original
+        self.docs["apis.toml"] = self.docs["apis.toml"].replace('["x","y"]', '["y","x"]')
+        self.docs["crt.toml"] += '\n# 補足\n'
+        api_evidence.lint(self.read(), self.before)
+
+    def test_moving_a_check_to_another_api_cannot_hide_a_regression(self):
+        self.docs["api-evidence.toml"] = self.docs["api-evidence.toml"].replace("win!A", "com!I::B")
+        with self.assertRaisesRegex(ValueError, "win!A") as caught:
+            api_evidence.lint(self.read(), self.before)
+        for kind in ("test", "kani", "clauses"):
+            self.assertIn(kind, str(caught.exception))
+
+    def test_additions_cannot_be_rolled_back_or_replaced(self):
+        self.docs["api-evidence.toml"] += '[[check]]\napis = ["win!A"]\nclauses = []\nkani = "second"\n'
+        after = self.read()
+        api_evidence.lint(after, self.before)
+        with self.assertRaisesRegex(ValueError, "second"):
+            api_evidence.lint(self.before, after)
+        with self.assertRaisesRegex(ValueError, "first"):
+            after["win!A"].checks.pop(0)
+            api_evidence.lint(after, self.before)
+
+    def test_invalid_evidence_fails_before_comparison(self):
+        original = self.docs["api-evidence.toml"]
+        for old, new in [("win!A", "win!unknown"), ("first", "absent"), ("test_a", "absent"),
+                         ("all bits", " "), ('"A"', '"A", "A"'), ("kani =", "kanl =")]:
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                self.docs["api-evidence.toml"] = original.replace(old, new)
+                self.read()
+        self.docs["api-evidence.toml"] = original + original.replace('"win!A"', '"win!A", "crt!C"')
+        with self.assertRaises(ValueError):
+            self.read()
+
+
 if __name__ == "__main__":
     unittest.main()
