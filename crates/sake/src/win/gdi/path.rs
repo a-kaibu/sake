@@ -389,24 +389,113 @@ pub(super) fn stroke_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u3
     if closed_path(win, dc).is_none() {
         return Ok(Reply::Return(FALSE));
     }
-    let figures = figures_of(&closed_path(win, dc).unwrap().points);
+    // 固定小数点のまま引く — 実機の StrokePath は主軸を整数の画素で進めて従軸を線形補間し
+    // 半は上で丸める (draw-4-strokepath: 楕円の輪郭 20 画素で厳密一致)。整数に丸めてから引くと
+    // 曲線の画素がずれる
+    let figures = figures_scaled(&closed_path(win, dc).unwrap().points);
     let closed_flags = close_flags(win, dc);
     let target = super::draw::target(win, "StrokePath", dc)?;
     let color = super::draw::pen_color(win, "StrokePath", &target.pixels, &target.dc)?;
     for (figure, closed) in figures.iter().zip(closed_flags.iter().chain(std::iter::repeat(&false))) {
         for i in 0..figure.len().saturating_sub(1) {
-            super::draw::draw_line(win, env, &target, figure[i], figure[i + 1], color)?;
+            stroke_segment_fixed(win, env, &target, figure[i], figure[i + 1], color)?;
         }
         if *closed && figure.len() >= 2 {
             let last = figure[figure.len() - 1];
             let first = figure[0];
             if last != first {
-                super::draw::draw_line(win, env, &target, last, first, color)?;
+                stroke_segment_fixed(win, env, &target, last, first, color)?;
             }
         }
     }
     discard_path(win, dc);
     Ok(Reply::Return(TRUE))
+}
+
+/// 床への除算 (負でも床)。
+/// # 契約
+/// - 前: `b > 0`
+/// - 後: a/b の床
+fn floor_div_fixed(a: i128, b: i128) -> i128 {
+    let q = a / b;
+    if a % b != 0 && (a < 0) != (b < 0) { q - 1 } else { q }
+}
+
+/// 28.4 固定小数点の線分を画素にする — 主軸を整数の画素で進め、従軸は厳密な有理数の
+/// 補間で半は下に丸める (ceil(v-0.5))。向きは線分に従い、終わりの端は排他。
+/// kikizake path random-0 (整数の折れ線) と draw-4-strokepath (分数の楕円) の両方で厳密一致。
+///
+/// # 契約
+/// - 前: 座標は装置の 16 倍
+/// - 拒む: 画素を書けなければ `End`
+/// - 後: 線分の画素をペンで塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 塗る途中で止まる
+fn stroke_segment_fixed(win: &mut Windows, env: &mut Env<'_>, target: &super::draw::Target, p0: (i64, i64), p1: (i64, i64), color: u32) -> Result<(), End> {
+    let dx = p1.0.saturating_sub(p0.0);
+    let dy = p1.1.saturating_sub(p0.1);
+    if dx == 0 && dy == 0 {
+        return Ok(());
+    }
+    let xmajor = dx.saturating_abs() >= dy.saturating_abs();
+    // 主軸に沿って線分の向きに進める — (along, across) の組。 da は符号つき
+    let (a0, c0, a1, c1) = if xmajor { (p0.0, p0.1, p1.0, p1.1) } else { (p0.1, p0.0, p1.1, p1.0) };
+    let da = i128::from(a1.saturating_sub(a0));
+    if da == 0 {
+        return Ok(());
+    }
+    let dc = i128::from(c1.saturating_sub(c0));
+    let forward = da > 0;
+    // 最初の画素 — 進行方向の整数の位置: 正なら ceil(a0/16)・負なら floor(a0/16)
+    let first = if forward {
+        floor_div_fixed(i128::from(a0) + 15, 16)
+    } else {
+        floor_div_fixed(i128::from(a0), 16)
+    };
+    let mut apx = first;
+    // 終わりの端は排他 — (apx*16 - a1) の向きつき符号が負の間進む
+    loop {
+        let along_fixed = apx.saturating_mul(16);
+        let past_end = if forward { along_fixed >= i128::from(a1) } else { along_fixed <= i128::from(a1) };
+        if past_end {
+            break;
+        }
+        // 従軸 — c0 + (along - a0)・dc/da を厳密な有理数で。画素は半は下: ceil((v-8)/16)
+        let num = i128::from(c0) * da + (along_fixed - i128::from(a0)) * dc;
+        // v[固定] = num/da — 画素 = ceil((v - 8)/16) = ceil((num - 8*da)/(16*da))
+        let cpx = ceil_div_general(num - da * 8, da * 16);
+        let (x, y) = if xmajor { (apx, cpx) } else { (cpx, apx) };
+        let xi = i64::try_from(x).unwrap_or(if x < 0 { i64::MIN } else { i64::MAX });
+        let yi = i64::try_from(y).unwrap_or(if y < 0 { i64::MIN } else { i64::MAX });
+        paint_stroke_pixel(win, env, target, xi, yi, color)?;
+        apx = if forward { apx.saturating_add(1) } else { apx.saturating_sub(1) };
+    }
+    Ok(())
+}
+
+/// 切り上げの除算 (符号つき・分母は 0 以外)。
+/// # 契約
+/// - 前: `b != 0`
+/// - 後: a/b の切り上げ
+fn ceil_div_general(a: i128, b: i128) -> i128 {
+    let q = a / b;
+    if a % b != 0 && (a < 0) == (b < 0) { q + 1 } else { q }
+}
+
+/// 輪郭の 1 画素をペンで塗る — クリップで切って色を書く。
+/// # 契約
+/// - 前: 座標は装置の画素
+/// - 拒む: 画素を書けなければ `End`
+/// - 後: 画素をペンの色で塗る
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn paint_stroke_pixel(win: &mut Windows, env: &mut Env<'_>, target: &super::draw::Target, x: i64, y: i64, color: u32) -> Result<(), End> {
+    use super::surface::Area;
+    let area = Area { left: x, top: y, right: x.saturating_add(1), bottom: y.saturating_add(1) };
+    for part in target.clip.intersect(area).areas().to_vec() {
+        super::draw::paint(win, env, &target.pixels, part, |_, _, _| Ok(color))?;
+    }
+    Ok(())
 }
 
 /// 図ごとの閉じの印 — 図の最後の点が CLOSEFIGURE を持てば true。

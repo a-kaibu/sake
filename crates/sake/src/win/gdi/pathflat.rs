@@ -13,7 +13,6 @@ const ROUND: i32 = 1 << (SHIFT - 1);
 const TEST_INITIAL: i32 = 6 * 0x2aa0;
 const TEST_NORMAL: i32 = TEST_INITIAL << ADD_SHIFT;
 // mozilla 版は 24 << 6 — 発火したら呼び出し側の退避が走る
-const MAX_ERROR: i32 = 24 << ((2 * INIT_SHIFT) / 3);
 
 #[derive(Default, Clone, Copy)]
 struct Hfd {
@@ -48,10 +47,10 @@ impl Hfd {
     fn value(&self) -> i32 {
         (self.e0 + ROUND) >> SHIFT
     }
-    /// 28.4 の 4 つの制御点のひとつの座標で初期化。MAX_ERROR を超えたら false。
+    /// 28.4 の 4 つの制御点のひとつの座標で初期化。
     /// # 契約
     /// - 前: p1..p4 は 28.4 固定小数点
-    /// - 拒む: 初期の誤差が MAX_ERROR を超えたら false (呼び出し側は 64 ビットパス相当に退く)
+    /// - 拒む: 失敗しない
     /// - 後: e0..e3 を前進差分の初期値に据える
     /// - 変える: self
     fn init(&mut self, p1: i32, p2: i32, p3: i32, p4: i32) -> bool {
@@ -59,9 +58,6 @@ impl Hfd {
         self.e1 = (p4 - p1) << INIT_SHIFT;
         self.e2 = 6 * (p2 - p3 - p3 + p4);
         self.e3 = 6 * (p1 - p2 - p2 + p3);
-        if self.error() >= MAX_ERROR {
-            return false;
-        }
         self.e2 <<= INIT_SHIFT;
         self.e3 <<= INIT_SHIFT;
         true

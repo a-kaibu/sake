@@ -1608,7 +1608,7 @@ fn pen_draw(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> 
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: 混ぜた値 (1 BLACK から 16 WHITE の 2 項の真理値表)
-const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
+pub(crate) const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
     match mode {
         1 => 0,
         2 => !(pen | dst),
