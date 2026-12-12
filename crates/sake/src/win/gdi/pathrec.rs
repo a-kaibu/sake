@@ -1,0 +1,511 @@
+//! パスへの図形の記録 — 描画のプリミティブを装置の座標の点と種類の列にする。
+//! 楕円と円弧はベジェに展開する (kikizake path: 制御点は k = 4/3·tan(π/8) の四分円モデルで実機と一致)。
+//! 座標は論理の小数のまま世界変換と写像を掛け、半は上で一度だけ丸める (xform と同じ規則)。
+
+use super::path::{PT_BEZIERTO, PT_CLOSEFIGURE, PT_LINETO, PT_MOVETO};
+use super::Hgdi;
+use crate::end::End;
+use crate::win::{Env, Windows};
+
+/// 円弧の図形の引数 — 箱と半径方向の2点と種類。
+pub(super) struct ArcShape {
+    /// 箱 (左・上・右・下)。
+    pub bx: (i32, i32, i32, i32),
+    /// 始点の方向。
+    pub start: (i32, i32),
+    /// 終点の方向。
+    pub end: (i32, i32),
+    /// 種類 — 0 は弧・1 は弓形・2 は扇・3 は ArcTo。
+    pub kind: u32,
+}
+
+// ---- 図形の記録 ----
+
+/// 半は上への最近接 (xform と同じ規則)。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 半は上への最近接の整数。範囲外なら両端に被る
+fn round_i32(v: f64) -> i32 {
+    i32::try_from(super::xform::round_half_up(v)).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX })
+}
+
+/// 論理の小数の座標を装置の座標にする — 写像のパイプラインと同じ順序で丸めは最後に一度。
+/// # 契約
+/// - 前: x, y は論理の座標
+/// - 拒む: 失敗しない
+/// - 後: 世界変換と窓・表示域の写像を掛けて半は上で一度だけ丸めた装置の座標
+fn transform(win: &Windows, dc: u32, x: f64, y: f64) -> (i32, i32) {
+    let Some(state) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return (round_i32(x), round_i32(y));
+    };
+    let m = &state.mapping;
+    let (wx, wy) = if m.world == super::Xform::IDENTITY {
+        (x, y)
+    } else {
+        let widen = |bits: u32| f64::from(f32::from_bits(bits));
+        let w = &m.world;
+        let (m11, m12) = (widen(w.m11), widen(w.m12));
+        let (m21, m22) = (widen(w.m21), widen(w.m22));
+        let (dx, dy) = (widen(w.dx), widen(w.dy));
+        (x * m11 + y * m21 + dx, x * m12 + y * m22 + dy)
+    };
+    let axis = |value: f64, window: i32, viewport_ext: i32, window_ext: i32, viewport: i32| -> f64 {
+        let shifted = value - f64::from(window);
+        let scaled = if window_ext == 0 { shifted } else { shifted * f64::from(viewport_ext) / f64::from(window_ext) };
+        scaled + f64::from(viewport)
+    };
+    let dx = axis(wx, state.window.0, m.viewport_ext.0, m.window_ext.0, state.viewport.0);
+    let dy = axis(wy, state.window.1, m.viewport_ext.1, m.window_ext.1, state.viewport.1);
+    (round_i32(dx), round_i32(dy))
+}
+
+/// 記録の途中のパスに点を足す (装置の座標)。
+/// # 契約
+/// - 前: x, y は装置の座標
+/// - 拒む: 失敗しない
+/// - 後: 記録の途中のパスに点を足す。パスが無ければ何もしない
+/// - 変える: win
+fn push(win: &mut Windows, dc: u32, x: i32, y: i32, kind: u8) {
+    if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) {
+        super::path::record_device_point(state, x, y, kind);
+    }
+}
+
+/// 円弧をベジェの列にする — 角度は度で、点は (cx + rx·cosθ, cy - ry·sinθ)。
+/// start から end へ (end > start) を 90 度ごとに区切る。返す列は (制御点1, 制御点2, 終点) の繰り返し。
+/// # 契約
+/// - 前: end_deg は start_deg 以上
+/// - 拒む: 失敗しない
+/// - 後: 90 度ごとに区切った円弧のベジェの列 (制御点1, 制御点2, 終点 の繰り返し)
+fn arc_beziers(cx: f64, cy: f64, rx: f64, ry: f64, start_deg: f64, end_deg: f64) -> Vec<(f64, f64)> {
+    arc_beziers_sweep(cx, cy, rx, ry, start_deg, end_deg)
+}
+
+/// 度の三角関数 — 90 の倍数では正確な値に吸着する。浮動小数点の cos(270°) は 0 でなく微小な負で、
+/// 中心の .5 の丸めが上下で割れるのを防ぐ (gdipath.golden rec.ellipse.9 — 下端も上端も x は 7)。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: (sin, cos) — deg が 90 の倍数なら正確な値
+pub(super) fn qtrig(deg: f64) -> (f64, f64) {
+    if deg % 90.0 == 0.0 {
+        let q = (deg / 90.0).rem_euclid(4.0);
+        if q == 0.0 {
+            return (0.0, 1.0);
+        }
+        if q == 1.0 {
+            return (1.0, 0.0);
+        }
+        if q == 2.0 {
+            return (0.0, -1.0);
+        }
+        return (-1.0, 0.0);
+    }
+    let rad = deg * (std::f64::consts::PI / 180.0);
+    (rad.sin(), rad.cos())
+}
+
+/// 1 区切りの円弧のベジェ (制御点1, 制御点2, 終点) を足す。delta の符号が進行の向きを担う
+/// (kikizake path anglearc — 負の掃引でも同じ quantization)。
+/// # 契約
+/// - 前: a0 と a1 は度
+/// - 拒む: 失敗しない
+/// - 後: 区切りの 3 点を out に足す
+/// - 変える: out
+fn arc_segment(cx: f64, cy: f64, rx: f64, ry: f64, a0: f64, a1: f64, out: &mut Vec<(f64, f64)>) {
+    let rad = std::f64::consts::PI / 180.0;
+    let delta = a1 - a0;
+    let k = 4.0 / 3.0 * ((delta / 4.0) * rad).tan();
+    let (s0, c0) = qtrig(a0);
+    let (s1, c1) = qtrig(a1);
+    let (p0x, p0y) = (cx + rx * c0, cy - ry * s0);
+    let (p3x, p3y) = (cx + rx * c1, cy - ry * s1);
+    let (t0x, t0y) = (-rx * s0, -ry * c0);
+    let (t1x, t1y) = (-rx * s1, -ry * c1);
+    out.push((p0x + k * t0x, p0y + k * t0y));
+    out.push((p3x - k * t1x, p3y - k * t1y));
+    out.push((p3x, p3y));
+}
+
+/// 掃引つきの円弧 — end < start なら角度の減る向きに区切る。k の符号が進行の向きを担うので
+/// 制御点の式は増える向きと同じ (kikizake path anglearc — 負の掃引でも同じ quantization)。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 掃引の向きに区切った円弧のベジェの列
+fn arc_beziers_sweep(cx: f64, cy: f64, rx: f64, ry: f64, start_deg: f64, end_deg: f64) -> Vec<(f64, f64)> {
+    let forward = end_deg >= start_deg;
+    let mut out = Vec::new();
+    let mut a0 = start_deg;
+    while if forward { a0 < end_deg - 1e-9 } else { a0 > end_deg + 1e-9 } {
+        let boundary = if forward { (a0 / 90.0).floor() * 90.0 + 90.0 } else { (a0 / 90.0).ceil() * 90.0 - 90.0 };
+        let a1 = if forward { end_deg.min(boundary) } else { end_deg.max(boundary) };
+        if (a1 - a0).abs() > 1e-9 {
+            arc_segment(cx, cy, rx, ry, a0, a1, &mut out);
+        }
+        a0 = a1;
+    }
+    out
+}
+
+/// AngleArc の記録 — 今の位置から円弧の始点への線と、円弧のベジェ (kikizake path anglearc)。
+/// 半径は円なので楕円の箱の規約は関係ない。角度は度で掃引の正は反時計回り (y 下向き)。
+/// # 契約
+/// - 前: 記録の途中であること
+/// - 拒む: 失敗しない
+/// - 後: 今の位置から円弧の始点への線と円弧のベジェを足す。パスが空なら今の位置の moveto が先
+/// - 変える: win
+pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, radius: f64, start_deg: f64, sweep_deg: f64) {
+    let (st0, ct0) = qtrig(start_deg);
+    let (sx, sy) = (cx + radius * ct0, cy - radius * st0);
+    let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
+    if empty {
+        let (px, py) = win.gdi.dc_ref(Hgdi(dc)).map(|state| (state.attributes.position[0], state.attributes.position[1])).unwrap_or((0, 0));
+        line_to_point_typed(win, dc, f64::from(px), f64::from(py), PT_MOVETO);
+    }
+    line_to_point(win, dc, sx, sy);
+    let segs = arc_beziers_sweep(cx, cy, radius, radius, start_deg, start_deg + sweep_deg);
+    push_beziers(win, dc, &segs, false);
+}
+
+/// 種類を選べる線の点。
+/// # 契約
+/// - 前: x, y は論理の座標
+/// - 拒む: 失敗しない
+/// - 後: 変換して種類つきの点を足す
+/// - 変える: win
+fn line_to_point_typed(win: &mut Windows, dc: u32, x: f64, y: f64, kind: u8) {
+    let (tx, ty) = transform(win, dc, x, y);
+    push(win, dc, tx, ty, kind);
+}
+
+/// ベジェの列を変換して記録する。最後の点の種類を選べる。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: ベジェの列を変換して足す。close なら最後の点に閉じる印
+/// - 変える: win
+fn push_beziers(win: &mut Windows, dc: u32, segs: &[(f64, f64)], close: bool) {
+    let n = segs.len();
+    for (i, &(x, y)) in segs.iter().enumerate() {
+        let (tx, ty) = transform(win, dc, x, y);
+        let kind = if close && i + 1 == n { PT_BEZIERTO | PT_CLOSEFIGURE } else { PT_BEZIERTO };
+        push(win, dc, tx, ty, kind);
+    }
+}
+
+/// 楕円の箱の中心と半径 — [l,r) 規約で右と下は 1 内側。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 中心と半径 (x, y, rx, ry)。[l,r) 規約で右と下は 1 内側
+pub(super) fn ellipse_geometry(left: i32, top: i32, right: i32, bottom: i32) -> (f64, f64, f64, f64) {
+    let cx = f64::from(left.wrapping_add(right).wrapping_sub(1)) / 2.0;
+    let cy = f64::from(top.wrapping_add(bottom).wrapping_sub(1)) / 2.0;
+    let rx = f64::from(right.wrapping_sub(left).wrapping_sub(1)) / 2.0;
+    let ry = f64::from(bottom.wrapping_sub(top).wrapping_sub(1)) / 2.0;
+    (cx, cy, rx, ry)
+}
+
+/// 円弧の向き — 反時計回り (1) なら true。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 円弧の向きが反時計回り (ArcDirection が 1 か未設定) なら true
+fn ccw(win: &Windows, dc: u32) -> bool {
+    win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.attributes.arc_direction != 2)
+}
+
+/// 楕円の記録 — moveto + 4 ベジェ (最後は close)。始点は右。
+/// # 契約
+/// - 前: 記録の途中であること
+/// - 拒む: 失敗しない
+/// - 後: 楕円の moveto と 4 ベジェを足す (最後は閉じる印つき)。始点は右で向きは ArcDirection
+/// - 変える: win
+pub(super) fn record_ellipse(win: &mut Windows, dc: u32, left: i32, top: i32, right: i32, bottom: i32) {
+    let (left, right) = if left > right { (right, left) } else { (left, right) };
+    let (top, bottom) = if top > bottom { (bottom, top) } else { (top, bottom) };
+    let (cx, cy, rx, ry) = ellipse_geometry(left, top, right, bottom);
+    let counterclockwise = ccw(win, dc);
+    // 反時計回り: 右(0°)→上(90°)→左(180°)→下(270°)→右。時計回りは逆 (y を反転して同じ列を使う)
+    let (sign, start) = if counterclockwise { (1.0, (cx + rx, cy)) } else { (-1.0, (cx + rx, cy)) };
+    let (x0, y0) = transform(win, dc, start.0, start.1);
+    push(win, dc, x0, y0, PT_MOVETO);
+    // y を反転する代わりに角度を負に — 点(θ) = (cx + rx·cosθ, cy - sign·ry·sinθ) として 0..360
+    let segs = arc_beziers_signed(cx, cy, rx, ry * sign, 0.0, 360.0);
+    push_beziers(win, dc, &segs, true);
+}
+
+/// sign つきの円弧 — ry の符号で向きを変える。
+/// # 契約
+/// - 前: end_deg は start_deg 以上
+/// - 拒む: 失敗しない
+/// - 後: ry の符号で向きを変えた円弧のベジェの列
+fn arc_beziers_signed(cx: f64, cy: f64, rx: f64, ry: f64, start_deg: f64, end_deg: f64) -> Vec<(f64, f64)> {
+    arc_beziers(cx, cy, rx, ry, start_deg, end_deg)
+}
+
+/// 矩形の記録 — 4 点。[l,r) 規約。向きで始点と回り方が変わる (kikizake path shape-2)。
+/// # 契約
+/// - 前: 記録の途中であること
+/// - 拒む: 失敗しない
+/// - 後: 矩形の 4 点を足す。逆転は正規化し、向きで始点と回り方が変わる
+/// - 変える: win
+pub(super) fn record_rectangle(win: &mut Windows, dc: u32, left: i32, top: i32, right: i32, bottom: i32) {
+    // 逆転は正規化する (kikizake path shape-3 — 逆転した矩形は正規と同じ記録)
+    let (left, right) = if left > right { (right, left) } else { (left, right) };
+    let (top, bottom) = if top > bottom { (bottom, top) } else { (top, bottom) };
+    let (r, b) = (right - 1, bottom - 1);
+    let counterclockwise = ccw(win, dc);
+    // 反時計回り: 右上→左上→左下→右下。時計回り: 右下→左下→左上→右上
+    let corners = if counterclockwise { [(r, top), (left, top), (left, b), (r, b)] } else { [(r, b), (left, b), (left, top), (r, top)] };
+    for (i, (x, y)) in corners.iter().enumerate() {
+        let (tx, ty) = transform(win, dc, f64::from(*x), f64::from(*y));
+        let kind = if i == 0 { PT_MOVETO } else if i == 3 { PT_LINETO | PT_CLOSEFIGURE } else { PT_LINETO };
+        push(win, dc, tx, ty, kind);
+    }
+}
+
+/// 角丸の矩形の記録 — 辺は線、角は 90 度のベジェ (kikizake path arcpath-0)。
+/// 角の楕円は corner x corner の箱を [l,r) 規約で — 中心と半径は ellipse_geometry と同じ。
+/// # 契約
+/// - 前: 記録の途中であること
+/// - 拒む: 失敗しない
+/// - 後: 角をベジェ・辺を線として一周分足す (最後は閉じる印つき)
+/// - 変える: win
+pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32, right: i32, bottom: i32, width: i32, height: i32) {
+    let (left, right) = if left > right { (right, left) } else { (left, right) };
+    let (top, bottom) = if top > bottom { (bottom, top) } else { (top, bottom) };
+    let counterclockwise = ccw(win, dc);
+    // 角の箱: 上は (left, top, left+w, top+h)、右は right-w で下は bottom-h
+    // 角の中心と半径 (両側で共有 — 左と右の角の箱は幅が同じ)
+    let corner = |cx0: i32, cy0: i32| -> (f64, f64, f64, f64) { ellipse_geometry(cx0, cy0, cx0 + width, cy0 + height) };
+    let (r, b) = (right - 1, bottom - 1);
+    let corners = [
+        corner(right - width, top),       // 右上
+        corner(left, top),                // 左上
+        corner(left, bottom - height),    // 左下
+        corner(right - width, bottom - height), // 右下
+    ];
+    // 反時計回り: 右上(0-90°)→左上(90-180°)→左下(180-270°)→右下(270-360°)
+    // 時計回りは y 半径を負にして回り方を反転
+    let sign = if counterclockwise { 1.0 } else { -1.0 };
+    // 角の順序 — 反時計回りは右上から。時計回りは右下から逆順 (実機の証拠はまだ無い — 対称と仮定)
+    let order: [usize; 4] = if counterclockwise { [0, 1, 2, 3] } else { [3, 2, 1, 0] };
+    let angles: [(f64, f64); 4] = if counterclockwise { [(0.0, 90.0), (90.0, 180.0), (180.0, 270.0), (270.0, 360.0)] } else { [(270.0, 360.0), (180.0, 270.0), (90.0, 180.0), (0.0, 90.0)] };
+    for (i, &ci) in order.iter().enumerate() {
+        let (cx, cy, rx, ry) = corners[ci];
+        let (a0, a1) = angles[i];
+        let ry = ry * sign;
+        // 角の始点 (最初の角だけ moveto、他は辺の終点と同じ位置なので線で繋ぐ)
+        let rad = std::f64::consts::PI / 180.0;
+        let (sx, sy) = (cx + rx * (a0 * rad).cos(), cy - ry * (a0 * rad).sin());
+        if i == 0 {
+            let (tx, ty) = transform(win, dc, sx, sy);
+            push(win, dc, tx, ty, PT_MOVETO);
+        }
+        let segs = arc_beziers(cx, cy, rx, ry, a0, a1);
+        let last = i == 3;
+        push_beziers(win, dc, &segs, last);
+        // 辺 — 次の角の始点まで線 (最後の角の後は閉じるので要らない)
+        if !last {
+            let ni = order[i + 1];
+            let (ncx, ncy, nrx, nry) = corners[ni];
+            let (na0, _) = angles[i + 1];
+            let nry = nry * sign;
+            let (ex, ey) = (ncx + nrx * (na0 * rad).cos(), ncy - nry * (na0 * rad).sin());
+            line_to_point(win, dc, ex, ey);
+        }
+    }
+    let _ = (r, b);
+}
+
+/// 線の点を足す (閉じなし)。
+/// # 契約
+/// - 前: x, y は論理の座標
+/// - 拒む: 失敗しない
+/// - 後: 変換して線の点を足す
+/// - 変える: win
+fn line_to_point(win: &mut Windows, dc: u32, x: f64, y: f64) {
+    let (tx, ty) = transform(win, dc, x, y);
+    push(win, dc, tx, ty, PT_LINETO);
+}
+
+/// 点から楕円の中心への角度 (度) — 点(θ) = (cx + rx·cosθ, cy - ry·sinθ) の系。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: 点から中心への角度 (度)。半径が 0 なら 0
+fn point_angle(cx: f64, cy: f64, rx: f64, ry: f64, x: f64, y: f64) -> f64 {
+    if rx == 0.0 || ry == 0.0 {
+        return 0.0;
+    }
+    let nx = (x - cx) / rx;
+    let ny = (cy - y) / ry;
+    ny.atan2(nx) * 180.0 / std::f64::consts::PI
+}
+
+/// 円弧の記録 — Arc/Pie/Chord の共通。kind: 0=arc (開放)、1=pie (中心へ閉じる)、2=chord (弦で閉じる)。
+/// # 契約
+/// - 前: 記録の途中であること
+/// - 拒む: 失敗しない
+/// - 後: 円弧をベジェで足す。kind: 0 は弧 (今の位置から線で繋ぐ)・1 は弓形 (弦で閉じる)・2 は扇 (中心へ閉じる)・3 は ArcTo (弧と同じ)
+/// - 変える: win
+pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
+    let (left, top, right, bottom) = shape.bx;
+    let (sx, sy) = shape.start;
+    let (ex, ey) = shape.end;
+    let kind = shape.kind;
+    let (left, right) = if left > right { (right, left) } else { (left, right) };
+    let (top, bottom) = if top > bottom { (bottom, top) } else { (top, bottom) };
+    if right - left <= 1 || bottom - top <= 1 {
+        return;
+    }
+    let (cx, cy, rx, ry) = ellipse_geometry(left, top, right, bottom);
+    let counterclockwise = ccw(win, dc);
+    let sign = if counterclockwise { 1.0 } else { -1.0 };
+    let a_start = point_angle(cx, cy, rx, ry * sign, f64::from(sx), f64::from(sy));
+    let a_end = point_angle(cx, cy, rx, ry * sign, f64::from(ex), f64::from(ey));
+    // 始点から終点へ掃く — 反時計回りなら角度は増える向き
+    let mut a0 = a_start;
+    let mut a1 = a_end;
+    // 正規化: a1 を a0 より大きく (一周以内)
+    while a1 < a0 {
+        a1 += 360.0;
+    }
+    while a1 >= a0 + 360.0 {
+        a1 -= 360.0;
+    }
+    if a1 < a0 {
+        a1 += 360.0;
+    }
+    // 始点 — 楕円の周上の点 (角度から)
+    let rad = std::f64::consts::PI / 180.0;
+    let (px, py) = (cx + rx * (a0 * rad).cos(), cy - ry * sign * (a0 * rad).sin());
+    let (tx, ty) = transform(win, dc, px, py);
+    // Arc では今の位置から線で繋ぐ — パスが空なら moveto
+    let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
+    if empty || kind != 0 {
+        push(win, dc, tx, ty, PT_MOVETO);
+    } else {
+        push(win, dc, tx, ty, PT_LINETO);
+    }
+    let segs = arc_beziers(cx, cy, rx, ry * sign, a0, a1);
+    // 円弧の終点が一周に満たなければ終角の点で終わる — 区切りで終わらないので最後の点を終角に差し替える
+    let close = kind != 0;
+    push_beziers(win, dc, &segs, false);
+    if kind == 1 {
+        // pie — 中心への線と閉じ
+        let (ccx, ccy) = transform(win, dc, cx, cy);
+        push(win, dc, ccx, ccy, PT_LINETO | PT_CLOSEFIGURE);
+    } else if kind == 2 {
+        // chord — 始点へ閉じる (close フラグだけ)
+        let n = win.gdi.dc_ref(Hgdi(dc)).and_then(|state| state.path.as_ref().map(|path| path.points.len())).unwrap_or(0);
+        if n > 0 {
+            if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) {
+                if let Some(path) = state.path.as_mut() {
+                    let last = path.points.len() - 1;
+                    path.points[last].2 |= PT_CLOSEFIGURE;
+                }
+            }
+        }
+    }
+    let _ = close;
+}
+
+/// ゲストの点の列 (x, y の i32 対) を読む。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めなければ `End`
+/// - 後: 点の列。0 個か読めなければ空。100 万を超える数も空 (巨大な読み出しを避ける)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読む途中で止まる
+fn read_guest_points(win: &mut Windows, env: &mut Env<'_>, points: u32, count: u32) -> Result<Vec<(i32, i32)>, End> {
+    use super::api::read_guest;
+    let n = usize::try_from(count).unwrap_or(0);
+    if n == 0 || n > 1_000_000 {
+        return Ok(Vec::new());
+    }
+    let Some(buf) = read_guest(win, env, points, n.saturating_mul(8))? else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for i in 0..n {
+        let x = i32::from_le_bytes([buf[i * 8], buf[i * 8 + 1], buf[i * 8 + 2], buf[i * 8 + 3]]);
+        let y = i32::from_le_bytes([buf[i * 8 + 4], buf[i * 8 + 5], buf[i * 8 + 6], buf[i * 8 + 7]]);
+        out.push((x, y));
+    }
+    Ok(out)
+}
+
+/// 折れ線/多角形の記録 — ゲストの点の列を読んで変換して足す。close なら最後に閉じる。
+/// # 契約
+/// - 前: 記録の途中であること
+/// - 拒む: 読めなければ `End`
+/// - 後: 点の列を読んで変換して足す。close なら最後に閉じる印
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読む途中で止まる
+pub(super) fn record_polyline(win: &mut Windows, env: &mut Env<'_>, dc: u32, points: u32, count: u32, close: bool) -> Result<(), End> {
+    let pts = read_guest_points(win, env, points, count)?;
+    let first_new = win.gdi.dc_ref(Hgdi(dc)).and_then(|state| state.path.as_ref().map(|path| path.points.len())).unwrap_or(0);
+    let mut added = 0usize;
+    for (i, (x, y)) in pts.iter().enumerate() {
+        let (tx, ty) = transform(win, dc, f64::from(*x), f64::from(*y));
+        // 最初の点 — パスが空なら moveto、他は線
+        let kind = if i == 0 && first_new == 0 { PT_MOVETO } else { PT_LINETO };
+        push(win, dc, tx, ty, kind);
+        added += 1;
+    }
+    if close && added > 0 {
+        if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) {
+            if let Some(path) = state.path.as_mut() {
+                let last = path.points.len() - 1;
+                path.points[last].2 |= PT_CLOSEFIGURE;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// ベジェの記録 — 3 つずつ制御点 2 つと終点。最初の点は今の位置 (パスが空なら moveto)。
+/// # 契約
+/// - 前: 記録の途中であること
+/// - 拒む: 読めなければ `End`
+/// - 後: ベジェの列を読んで変換して足す (先頭の点は今の位置として重複して足さない)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読む途中で止まる
+pub(super) fn record_polybezier(win: &mut Windows, env: &mut Env<'_>, dc: u32, points: u32, count: u32) -> Result<(), End> {
+    let pts = read_guest_points(win, env, points, count)?;
+    let first_new = win.gdi.dc_ref(Hgdi(dc)).and_then(|state| state.path.as_ref().map(|path| path.points.len())).unwrap_or(0);
+    for (i, (x, y)) in pts.iter().enumerate() {
+        let (tx, ty) = transform(win, dc, f64::from(*x), f64::from(*y));
+        // 先頭の点はアンカーで記録しない (shape-13) — パスが空なら moveto として足す
+        if i == 0 {
+            if first_new == 0 {
+                push(win, dc, tx, ty, PT_MOVETO);
+            }
+            continue;
+        }
+        push(win, dc, tx, ty, PT_BEZIERTO);
+    }
+    Ok(())
+}
+
+/// PolylineTo/PolyBezierTo の記録 — 点は全て終点側 (アンカーは今の位置)。
+/// # 契約
+/// - 前: 記録の途中であること
+/// - 拒む: 読めなければ `End`
+/// - 後: 点の列を読んで変換して足し、今の位置から記録を始める
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読む途中で止まる
+pub(super) fn record_polyto(win: &mut Windows, env: &mut Env<'_>, dc: u32, points: u32, count: u32, bezier: bool) -> Result<(), End> {
+    let pts = read_guest_points(win, env, points, count)?;
+    let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
+    for (i, (x, y)) in pts.iter().enumerate() {
+        let (tx, ty) = transform(win, dc, f64::from(*x), f64::from(*y));
+        let kind = if i == 0 && empty { PT_MOVETO } else if bezier { PT_BEZIERTO } else { PT_LINETO };
+        push(win, dc, tx, ty, kind);
+    }
+    Ok(())
+}

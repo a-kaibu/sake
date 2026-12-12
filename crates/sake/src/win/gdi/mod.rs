@@ -16,6 +16,8 @@ pub(crate) mod colormap;
 pub(crate) mod dibcopy;
 pub mod object;
 pub mod palette;
+mod path;
+pub(crate) mod pathrec;
 pub mod pen;
 pub mod regions;
 pub mod surface;
@@ -214,6 +216,10 @@ pub struct DcState {
     pub font: Hgdi,
     /// 写像の状態。
     pub mapping: Mapping,
+    /// パス (BeginPath の記録か EndPath の後の閉じたもの)。
+    pub path: Option<path::PathData>,
+    /// ミターの限界 (f32 のビット。作ったときは 10.0)。
+    pub miter_limit: u32,
 }
 
 /// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点と位置が 0)。値は確かめずに覚える。
@@ -256,7 +262,7 @@ impl Attributes {
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for DcState {
     fn clone(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font, mapping: self.mapping }
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font, mapping: self.mapping, path: self.path.clone(), miter_limit: self.miter_limit }
     }
 }
 
@@ -270,7 +276,7 @@ impl DcState {
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn without_clips(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font, mapping: self.mapping }
+        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font, mapping: self.mapping, path: self.path.clone(), miter_limit: self.miter_limit }
     }
 
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
@@ -600,7 +606,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT), mapping: Mapping::INITIAL }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT), mapping: Mapping::INITIAL, path: None, miter_limit: 0x4120_0000 }, saved: Vec::new() }
     }
 
     /// 画面の DC か。

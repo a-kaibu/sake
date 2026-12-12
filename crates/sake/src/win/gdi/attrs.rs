@@ -349,6 +349,11 @@ fn get_brush_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]
 /// - 変える: env, win
 /// - 失敗: 変えうる env — `set_point` に従う
 fn move_to_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
+    // パスの記録の途中なら MOVETO の点を足す (位置も替わる)
+    let [dc, x, y, _old] = args;
+    if super::path::is_recording(win, dc) {
+        super::path::record_point(win, dc, x.cast_signed(), y.cast_signed(), super::path::PT_MOVETO);
+    }
     set_point(win, env, at, "MoveToEx", args, Point::Position)
 }
 

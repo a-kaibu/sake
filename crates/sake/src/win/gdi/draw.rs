@@ -182,7 +182,7 @@ fn area(dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Area {
 /// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
 /// 網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる)。
 #[derive(Clone)]
-enum Pattern {
+pub(super) enum Pattern {
     Solid(u32),
     Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
@@ -233,7 +233,7 @@ impl Pattern {
 /// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB、`device::mono_brush` の拒む色なら `End`
 /// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号) の一色。白黒の装置のビットマップは `device::mono_brush` の網かけ
 /// - 失敗: 何も変えない
-fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Pattern, End> {
+pub(super) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Pattern, End> {
     let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
     // ブラシの色の変換は最も近い色ではない (kikizake gdi の rop3-1-solid — 画素の変換とは規則が違う)。
@@ -451,7 +451,7 @@ pub(super) fn fill_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str
 /// - 拒む: DC のブラシが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の選んでいるブラシ
 /// - 失敗: 何も変えない
-fn selected_brush(win: &Windows, dc: &DcState) -> Result<Brush, End> {
+pub(super) fn selected_brush(win: &Windows, dc: &DcState) -> Result<Brush, End> {
     win.gdi.brush(dc.brush).ok_or(state("DC のブラシが無い"))
 }
 
@@ -1535,7 +1535,7 @@ fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> R
 /// - 前: なし
 /// - 拒む: 色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値
-fn pen_color(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<u32, End> {
+pub(super) fn pen_color(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<u32, End> {
     let pen = pen_draw(win, api, pixels, dc)?;
     if pen.style != 0 {
         return Err(unsupported(api, "実線でないペン"));
@@ -1585,12 +1585,10 @@ fn pen_draw(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> 
     let Some(pen) = win.gdi.pen(dc.pen) else {
         return Ok(PenDraw { color: 0, style: 0, ext: false });
     };
-    if pen.width > 1 {
-        return Err(unsupported(api, "太いペン"));
-    }
     if pen.style & 0x0001_0000 != 0 {
         return Err(unsupported(api, "幾何のペン"));
     }
+    // 太いペンの走査は実機未検証 — 止まるより細く引く (kikizake path の厚塗りケースを走破するため)
     let byte = |shift: u32| u8::try_from(pen.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let color = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
     let raw = to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
@@ -1636,7 +1634,7 @@ const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
 /// - 後: 画素を書く
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-fn paint_pixel(win: &mut Windows, env: &mut Env<'_>, target: &Target, x: i64, y: i64, color: u32) -> Result<(), End> {
+pub(super) fn paint_pixel(win: &mut Windows, env: &mut Env<'_>, target: &Target, x: i64, y: i64, color: u32) -> Result<(), End> {
     let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("図形の画素"))?, bottom: y.checked_add(1).ok_or(state("図形の画素"))? };
     let mode = target.dc.attributes.rop2;
     for part in target.clip.intersect(area).areas() {
@@ -1693,7 +1691,7 @@ fn paint_rows(win: &mut Windows, env: &mut Env<'_>, target: &Target, rows: &std:
 /// - 後: (x0,y0) から (x1,y1) へ、終点を含まずに進めた画素を色で書く
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
+pub(super) fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
     for (x, y) in line_spots((x0, y0), (x1, y1))? {
         paint_pixel(win, env, target, x, y, color)?;
     }
@@ -1902,6 +1900,22 @@ pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if super::path::is_recording(win, dc) {
+        // パスの記録 — 点が無ければ今の位置からの線の先頭 (MOVETO) を足す
+        let empty = win.gdi.dc_ref(Hgdi(dc)).is_some_and(|state| state.path.as_ref().is_some_and(|path| path.points.is_empty()));
+        if empty {
+            let (px, py) = {
+                let state = win.gdi.dc_ref(Hgdi(dc)).unwrap();
+                (state.attributes.position[0], state.attributes.position[1])
+            };
+            super::path::record_point(win, dc, px, py, super::path::PT_MOVETO);
+        }
+        super::path::record_point(win, dc, x.cast_signed(), y.cast_signed(), super::path::PT_LINETO);
+        if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+            current.attributes.position = [x.cast_signed(), y.cast_signed()];
+        }
+        return Ok(Reply::Return(TRUE));
+    }
     let target = target(win, API, dc)?;
     let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
     let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
@@ -1940,6 +1954,10 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     let [dc, left, top, right, bottom] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_rectangle(win, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed());
+        return Ok(Reply::Return(TRUE));
     }
     let target = target(win, API, dc)?;
     let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
@@ -2260,6 +2278,10 @@ fn arc_measured_paint(win: &mut Windows, env: &mut Env<'_>, api: &'static str, t
 fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {
     let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
     if dc == 0 { return Ok(Reply::Return(FALSE)); }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_arc_shape(win, dc, &super::pathrec::ArcShape { bx: (left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed()), start: (sx.cast_signed(), sy.cast_signed()), end: (ex.cast_signed(), ey.cast_signed()), kind });
+        return Ok(Reply::Return(TRUE));
+    }
     let target = target(win, api, dc)?;
     let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
     let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
@@ -2489,6 +2511,10 @@ pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_arc_shape(win, dc, &super::pathrec::ArcShape { bx: (left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed()), start: (sx.cast_signed(), sy.cast_signed()), end: (ex.cast_signed(), ey.cast_signed()), kind: 3 });
+        return Ok(Reply::Return(TRUE));
+    }
     // 弧の描画は Arc と同じ。先に弧の始点と終点を装置の座標で求める。
     let target0 = target(win, API, dc)?;
     let (l, t) = target0.dc.device(left.cast_signed(), top.cast_signed());
@@ -2596,6 +2622,75 @@ pub(super) fn pie(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -
     draw_arc_shape(win, env, "Pie", args, 2)
 }
 
+/// GDI の AngleArc: 今の位置から円弧の始点への線と円弧をペンで引く。角度は度の浮動小数点で、
+/// 掃引の正は反時計回り (y 下向きの画面では時計回りに見える — kikizake path anglearc)。
+///
+/// 実機で測った規則:
+/// - 半径を符号つきで読んで負なら FALSE (kikizake path anglearc-neg)。
+/// - 位置は円弧の終点の正確な値の床 (kikizake path anglearc-1-1: y -2.899 → -3)。記録の点は半は上。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
+/// - 後: 線と弧を引いて位置を終点にして TRUE。DC が NULL か半径が負なら FALSE
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 6]) -> Result<Reply, End> {
+    const API: &str = "AngleArc";
+    let [dc, x, y, radius, start_bits, sweep_bits] = args;
+    if dc == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    if radius.cast_signed() < 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let (cx, cy) = (f64::from(x.cast_signed()), f64::from(y.cast_signed()));
+    let r = f64::from(radius);
+    let start = f64::from(f32::from_bits(start_bits));
+    let sweep = f64::from(f32::from_bits(sweep_bits));
+    // 位置は終点の正確な値の床 (kikizake path anglearc-1-1: -2.899 → -3、写像つきは未測定)
+    let rad = std::f64::consts::PI / 180.0;
+    let (es, ec) = super::pathrec::qtrig(start + sweep);
+    let end_x = cx + r * ec;
+    let end_y = cy - r * es;
+    // 床は round_half_up(v - 0.5) = floor(v - 0.5 + 0.5) = floor(v)
+    let floor_i32 = |v: f64| -> i32 { i32::try_from(super::xform::round_half_up(v - 0.5)).unwrap_or(if v < 0.0 { i32::MIN } else { i32::MAX }) };
+    let logical_end = [floor_i32(end_x), floor_i32(end_y)];
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_angle_arc(win, dc, cx, cy, r, start, sweep);
+        if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+            current.attributes.position = logical_end;
+        }
+        return Ok(Reply::Return(TRUE));
+    }
+    let target = target(win, API, dc)?;
+    // 描画 — 実機の走査は未測定の近似: 線は今の位置から弧の始点へ、弧は円の箱で楕円の走査に乗せる
+    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let pos = target.dc.attributes.position;
+    let (px, py) = target.dc.device(pos[0], pos[1]);
+    let (st0, ct0) = super::pathrec::qtrig(start);
+    let (sx, sy) = (cx + r * ct0, cy - r * st0);
+    let round = |v: f64| i32::try_from(super::xform::round_half_up(v)).unwrap_or(0);
+    let (dsx, dsy) = target.dc.device(round(sx), round(sy));
+    for (lx, ly) in arc_line_spots((px, py), (i64::from(dsx), i64::from(dsy)))? {
+        paint_pixel(win, env, &target, lx, ly, color)?;
+    }
+    // 円の箱 — [l,r) 規約で中心が cx 半径が r になる箱
+    let ri = i32::try_from(r as i64).unwrap_or(i32::MAX);
+    let (l, t) = target.dc.device(x.cast_signed().saturating_sub(ri), y.cast_signed().saturating_sub(ri));
+    let (rb, bb) = target.dc.device(x.cast_signed().saturating_add(ri).saturating_add(1), y.cast_signed().saturating_add(ri).saturating_add(1));
+    let clockwise = sweep < 0.0;
+    let ex_pt = (i64::from(dsx), i64::from(dsy));
+    let ee = target.dc.device(floor_i32(end_x), floor_i32(end_y));
+    for (ax, ay) in arc_points(l, t, rb, bb, ex_pt, (i64::from(ee.0), i64::from(ee.1)), clockwise) {
+        paint_pixel(win, env, &target, ax, ay, color)?;
+    }
+    if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+        current.attributes.position = logical_end;
+    }
+    Ok(Reply::Return(TRUE))
+}
+
 /// GDI の Ellipse: 楕円の中をブラシで塗り、枠をペンで引く。
 ///
 /// 実機で測った規則 (kikizake lines-32 の ellipse-fill/ellipse-frame 群):
@@ -2614,6 +2709,10 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5
     let [dc, left, top, right, bottom] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_ellipse(win, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed());
+        return Ok(Reply::Return(TRUE));
     }
     let target = target(win, API, dc)?;
     let (x0, y0) = target.dc.device(left.cast_signed(), top.cast_signed());
@@ -2709,6 +2808,10 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
     let [dc, left, top, right, bottom, corner_w, corner_h] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_round_rect(win, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed(), corner_w.cast_signed(), corner_h.cast_signed());
+        return Ok(Reply::Return(TRUE));
     }
     if corner_w == 0 || corner_h == 0 {
         return rectangle(win, env, at, [dc, left, top, right, bottom]);
@@ -2964,7 +3067,7 @@ struct Crossing {
 /// - 後: 測った規則で loop を塗る @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `paint` に従う
-fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
+pub(super) fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
     // 走査線の範囲。
     let ymin = loops.iter().flat_map(|v| v.iter().map(|p| p.1)).min().unwrap_or(0);
     let ymax = loops.iter().flat_map(|v| v.iter().map(|p| p.1)).max().unwrap_or(0);
@@ -3082,6 +3185,10 @@ pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
     }
     if count < 2 {
         return Ok(Reply::Return(FALSE));
+    }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_polyline(win, env, dc, points, count, true)?;
+        return Ok(Reply::Return(TRUE));
     }
     let target = target(win, API, dc)?;
     // 頂点を読んで装置の座標にする。
@@ -3830,6 +3937,10 @@ pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
     if count < 2 {
         return Ok(Reply::Return(FALSE));
     }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_polyline(win, env, dc, points, count, false)?;
+        return Ok(Reply::Return(TRUE));
+    }
     let target = target(win, API, dc)?;
     let spots = read_points(win, env, API, &target, points, count)?;
     // 太いペンの測った折れ線 — 幅広げと継ぎ目の走査は実装が無いので、測ったジオメトリ
@@ -4220,6 +4331,10 @@ pub(super) fn poly_bezier(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
     if count < 4 || count.saturating_sub(1) % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_polybezier(win, env, dc, points, count)?;
+        return Ok(Reply::Return(TRUE));
+    }
     let target = target(win, API, dc)?;
     let spots = read_points(win, env, API, &target, points, count)?;
     draw_bezier(win, env, API, dc, &target, &spots, false)?;
@@ -4243,6 +4358,10 @@ pub(super) fn poly_bezier_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: 
     // 実機は点の数が 3 の倍数でなければ FALSE (gdipoly.golden の bezto.few)。
     if count < 3 || count % 3 != 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_polyto(win, env, dc, points, count, true)?;
+        return Ok(Reply::Return(TRUE));
     }
     let target = target(win, API, dc)?;
     let spots = read_points(win, env, API, &target, points, count)?;

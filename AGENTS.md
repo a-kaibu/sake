@@ -69,6 +69,21 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
 
+## GDI パスの測定済みの規則 (gdipath.golden で三者一致・kikizake path は 99/1009)
+
+- 順序: パスが無いとき GetPath は -1、EndPath/FlattenPath/StrokePath/FillPath は FALSE、AbortPath は TRUE。記録の途中では GetPath は -1、描画系は記録され描画しない
+- **move は遅延** — MoveToEx は点を記録せず留め置き、線や図形が錨になるとき PT_MOVETO として流す。move だけのパスは空 (begin.again.count=0、trailing.move.count=2)
+- BeginPath は記録の途中でも TRUE で前の記録を捨ててやり直す
+- 消費: FillPath/StrokePath/StrokeAndFillPath/SelectClipPath/PathToRegion はパスを消費する (後の GetPath は -1)。**WidenPath は消費せず展開した輪郭に置き換える** (展開は未実装 — 深井戸)
+- 楕円の記録は 13 点 (12 ベジェ+move) で右の真ん中から反時計回りに始まり最後は閉じる印。[l,r) 規約の中心と半径が正しい。矩形は右上から 4 点で最後は閉じる印、右と下は r-1・b-1
+- **象限の境界 (90 の倍数の角度) では cos/sin を正確な値に吸着する** — 浮動小数点の cos(270°) の微小な負で中心の .5 の丸めが上下で割れるのを防ぐ (rec.ellipse.9: 下端も x=7)。qtrig として実装
+- AngleArc は今の位置から円弧の始点への線を引き、円弧は象限で区切ったベジェ (k=4/3·tan(δ/4))。**位置は終点の正確な値の床** (anglearc-1-1: y -2.899 → -3)。記録の点は半は上。半径を符号つきで読んで負なら FALSE
+- マイタの限界: 既定 10.0 (0x41200000)、SetMiterLimit/GetMiterLimit は生のビットで往復
+- FlattenPath は深井戸 — 実数の再帰分割で二次差分 2/3 画素の基準が arcflat-0 の区切り数と合うが、arcflat-39 では緩すぎる方向に外れる。実機は固定小数点の入力精度 (整数に丸める前の値) で平らさを決めるとみられ、整数の点だけでは再現できない。塗り/領域/展開の全てに波及する
+- RoundRect の角は深井戸 — 実機プローブ (target/kz/rrprobe) で w/h 1-8 を測定。角の中心は整数で cx = r - (w+1)//2・cy = t + max(1, h//2) に近いが制御点を含めた完全なモデルは未確立。h=1 は h=2 と同じ (垂直は最小 2 にクランプされる様子)
+- プローブの罠: float を使うゲストは CRT の `int _fltused = 1;` (アンダースコア 1 つ — 名前の飾りで 2 つになる) が要る。`./exe && cp` は終了コード 42 で短絡する — golden のコピーは別に実行すること
+
+
 ## ブレンド・グラデーションの測定規則 (kikizake blend スイートのセッションで確定)
 
 - GdiAlphaBlend の検証: 大きさに 0 があれば空で TRUE、なければ負は FALSE、転送元の矩形は転送元の面に全部入ること (端は含む)、転送先の位置は検査しない (abprobe2)。AC_SRC_ALPHA は 32 ビットの転送元に限り他は FALSE (abprobe1)。定数だけの混ぜは 4 つの道のどれも (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は乗算済み規則: 転送元を定数で縮め (x*c+127)/255、道ごとに (sp + (d*(255-sa) + 127)/255) % 256 で溢れは回り込む。定数 255 でフラグ無しは写しと同じで、アルファの無い転送元のアルファ出力は 0 (c<255 の混ぜでは 255 扱い — alpha-palette 系列で決定的)。残り数画素の ±1 は未解決の深井戸 (ppprobe4/5: 単項は全一致だが合成でずれる)。

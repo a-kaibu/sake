@@ -4,7 +4,8 @@
 use kome::Resource;
 
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
-use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
+use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, angle_arc, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
+use super::path::{abort_path, begin_path, close_figure, end_path, fill_path, flatten_path, get_miter_limit, get_path, path_to_region, select_clip_path, set_miter_limit, stroke_and_fill_path, stroke_path, widen_path};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use super::xform::{combine_transform, dp_to_lp, get_graphics_mode, get_map_mode, get_viewport_ext_ex, get_viewport_org_ex, get_window_ext_ex, get_window_org_ex, get_world_transform, lp_to_dp, modify_world_transform, offset_viewport_org_ex, offset_window_org_ex, scale_viewport_ext_ex, scale_window_ext_ex, set_graphics_mode, set_map_mode, set_viewport_ext_ex, set_window_ext_ex, set_world_transform};
 use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
@@ -15,7 +16,21 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 72] = [
+pub static APIS: [Api; 87] = [
+    api!("gdi32", "BeginPath", begin_path, 1),
+    api!("gdi32", "EndPath", end_path, 1),
+    api!("gdi32", "AbortPath", abort_path, 1),
+    api!("gdi32", "CloseFigure", close_figure, 1),
+    api!("gdi32", "GetPath", get_path, 4),
+    api!("gdi32", "FlattenPath", flatten_path, 1),
+    api!("gdi32", "WidenPath", widen_path, 1),
+    api!("gdi32", "StrokePath", stroke_path, 1),
+    api!("gdi32", "FillPath", fill_path, 1),
+    api!("gdi32", "StrokeAndFillPath", stroke_and_fill_path, 1),
+    api!("gdi32", "SelectClipPath", select_clip_path, 2),
+    api!("gdi32", "PathToRegion", path_to_region, 1),
+    api!("gdi32", "SetMiterLimit", set_miter_limit, 3),
+    api!("gdi32", "GetMiterLimit", get_miter_limit, 2),
     api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
     api!("gdi32", "DeleteDC", delete_dc, 1),
     api!("gdi32", "CreateDIBSection", create_dib_section, 6),
@@ -35,6 +50,7 @@ pub static APIS: [Api; 72] = [
     api!("gdi32", "LineTo", line_to, 3),
     api!("gdi32", "Rectangle", rectangle, 5),
     api!("gdi32", "Ellipse", ellipse, 5),
+    api!("gdi32", "AngleArc", angle_arc, 6),
     api!("gdi32", "Arc", arc, 9),
     api!("gdi32", "ArcTo", arc_to, 9),
     api!("gdi32", "Chord", chord, 9),

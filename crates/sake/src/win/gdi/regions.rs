@@ -22,6 +22,8 @@ mod scanline;
 pub(crate) use scanline::{Mode, combine_scanline};
 use scanline::polygon_rows;
 
+pub(crate) use scanline::polygon_rows as polygon_rows_pub;
+
 /// 領域の関数。
 pub static APIS: [Api; 14] = [
     api!("gdi32", "CreateEllipticRgn", create_elliptic_rgn, 4),
@@ -79,7 +81,7 @@ fn clamp32(v: i64) -> i32 {
 /// - 後: 領域を登録してハンドルを返す
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
-fn insert_region(win: &mut Windows, api: &'static str, region: Region) -> Result<u32, End> {
+pub(crate) fn insert_region(win: &mut Windows, api: &'static str, region: Region) -> Result<u32, End> {
     Ok(win.gdi.insert(Object::Region(region)).ok_or(unsupported(api, "ハンドルの番号が尽きた"))?.0)
 }
 

@@ -373,7 +373,7 @@ fn clamp64(v: i128) -> i64 {
 /// - 後: 行ごとの矩形の列 (同じ区間の続く行は縦に繋げたもの) @test(polygon_rows_match_scanline_crossings)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
+pub(crate) fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
     let mut out = Vec::new();
     let ymin = verts.iter().map(|v| v.1).min().unwrap_or(0);
     let ymax = verts.iter().map(|v| v.1).max().unwrap_or(0);

@@ -3,7 +3,6 @@ fragment	crates/sake/src/win/ddraw/api.rs#wanted crates/sake/src/win/ddraw/api.r
 fragment	crates/sake/src/win/gdi/api.rs#create_dib_pattern_brush_pt crates/sake/src/win/gdi/api.rs#create_dib_section	DIB の見出しの検査は同じ規則だが、片方はビットマップを作り、片方は見出しの後ろに続く画素を読んでブラシを作る。使う値 (色表の扱い・大きさの検査) が違うので、共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#bit_blt crates/sake/src/win/gdi/draw.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
 fragment	crates/sake/src/win/gdi/blend.rs#gdi_alpha_blend crates/sake/src/win/gdi/blend.rs#gdi_transparent_blt	画素の並びは blend_spots に抽出済みで、残りの形は画素ごとに書く骨格が転送ごとに並行するだけ (合成と鍵の規則は別)。意図した写し
-fragment	crates/sake/src/win/gdi/draw.rs#polygon crates/sake/src/win/gdi/draw.rs#polyline	入り口 (NULL の検査・個数の検査・DC・ペンの用意) は点の列を扱う関数に共通の骨格で、点の使い方 (塗りと線) は別。意図した写し
 fragment	crates/sake/src/win/user/rects.rs#inflate_rect crates/sake/src/win/user/rects.rs#offset_rect	矩形を読んで4つの語を書き戻す骨格は共通だが、語の変え方 (膨らませる符号とずらす) は別。意図した写し
 fragment	crates/sake/src/win/user/rects.rs#intersect_rect crates/sake/src/win/user/rects.rs#union_rect	2つの矩形を読む骨格は共通だが、組み立てる矩形 (重なりと囲み) と戻り値の規則は別。意図した写し
 fragment	crates/sake/src/win/gdi/regions.rs#create_rect_rgn_indirect crates/sake/src/win/gdi/regions.rs#rect_in_region	RECT を読んで矩形にする骨格は共通だが、片方は領域を作り片方は重なりを調べる。意図した写し
@@ -45,3 +44,10 @@ fragment	crates/sake/src/win/gdi/draw.rs#gradient_fill crates/sake/src/win/gdi/d
 fragment	crates/sake/src/win/gdi/draw.rs#set_origin crates/sake/src/win/gdi/xform.rs#offset_origin	原点を置く形とずらす形 — 返し方と検査が違う別の操作
 fragment	crates/sake/src/win/gdi/xform.rs#modify_world_transform crates/sake/src/win/gdi/xform.rs#set_world_transform	世界の変換を読んで据える形は同じでも、掛け方の分岐があるかないかで本文が違う
 fragment	crates/sake/src/win/gdi/xform.rs#scale_extent crates/sake/src/win/gdi/xform.rs#set_extent	伸幅を据える形と比でスケールする形 — 検査と計算が違う別の操作
+fragment	crates/sake/src/win/gdi/pathrec.rs#record_arc_shape crates/sake/src/win/gdi/pathrec.rs#record_ellipse crates/sake/src/win/gdi/pathrec.rs#record_rectangle crates/sake/src/win/gdi/pathrec.rs#record_round_rect	図形ごとに幾何の式が違う記録で、箱の正規化と円弧の向きの照会の骨格だけが並行する。共通にすると分岐が増えて読めない。意図した写し
+fragment	crates/sake/src/win/gdi/pathrec.rs#record_polybezier crates/sake/src/win/gdi/pathrec.rs#record_polyline	折れ線とベジェは点の種類と先頭の扱いが違い、列を読んで変換して足す骨格だけが並行する。読み出しは read_guest_points に抽出済み。意図した写し
+fragment	crates/sake/src/win/gdi/pathrec.rs#read_guest_points crates/sake/src/win/gdi/xform.rs#convert_points	点の列を読む骨格は並行するが、片方はパスの記録のために集め、片方は座標変換してゲストに書き戻す。行き先が違うので共通にすると分岐が増える。意図した写し
+fragment	crates/sake/src/win/gdi/pathrec.rs#transform crates/sake/src/win/gdi/xform.rs#dp_to_logical	写像のパイプラインは同じ規則だが、片方は論理の小数から装置へ、片方は装置から論理への逆向き。方向が違うので共通にすると分岐が増えて読めない。意図した写し
+fragment	crates/sake/src/win/gdi/path.rs#close_figure crates/sake/src/win/gdi/path.rs#end_path crates/sake/src/win/gdi/path.rs#flatten_path	パスの状態を確かめてから変える API の骨格が並行するだけで、確かめる条件と変える中身は各々別 (閉じる印・記録を閉じる・ベジェの展開)。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#line_to crates/sake/src/win/gdi/draw.rs#line_to	記録の経路と描画の経路で位置の読み方と終点への更新が同じ形に並行する。片方は点の記録、片方は画素の走査で中身は別。意図した写し
+fragment	crates/sake/src/win/gdi/pathrec.rs#record_arc_shape crates/sake/src/win/gdi/pathrec.rs#record_polyline	円弧の記録と折れ線の記録は点の出どころ (計算とゲストの列) が違い、パスの状態の照会と点を足す骨格だけが並行する。意図した写し
