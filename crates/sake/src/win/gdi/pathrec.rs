@@ -45,11 +45,14 @@ pub(super) fn transform(win: &Windows, dc: u32, x: f64, y: f64) -> (f64, f64) {
     let axis = |value: f64, window: i32, viewport_ext: i32, window_ext: i32, viewport: i32| -> f64 {
         let shifted = value - f64::from(window);
         let scaled = if window_ext == 0 { shifted } else { shifted * f64::from(viewport_ext) / f64::from(window_ext) };
-        // 縮尺のある変換は f32 を通る — 2^24 を越える入力は表の格子に丸まってから
-        // 縮尺が掛かる (kikizake path ellipsebig-12/13: f32 に落ちると幅が 2^31 を外れて
-        // 図の有無が変わる — 厳密な算術では説明できない)。恒等では落ちない
+        // 縮尺のある変換は入力が f32 に落ちてから f32 の算術で縮尺が掛かる
+        // (実機プローブ xformprobe2/3: 2^24+1 の奇数は偶数に丸まり、±2^31 級では
+        // f32 の格子に吸着する — 厳密な算術では説明できない)。恒等では落ちない。
+        // 記録はこのあと半は上で整数の装置画素に丸まる (transform_input の sat_i32 —
+        // 同プローブ: 62.5 画素は 63 に、-62.5 は -62 に — 半は +inf 側)
         if window_ext != 0 && viewport_ext != window_ext {
-            return f64::from((scaled as f32) + viewport as f32);
+            let v32 = shifted as f32 * viewport_ext as f32 / window_ext as f32;
+            return f64::from(v32 + viewport as f32);
         }
         scaled + f64::from(viewport)
     };
