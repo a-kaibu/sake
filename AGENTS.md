@@ -134,6 +134,14 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 - ellipsebig 4 件 (3-1/3-2・14-1/14-2) — f32 と厳密の矛盾する軸。変換の段階の規則
   (整数のまま掛ける経路と f32 に落ちる経路の分岐) の解明が要る
+  - **kikizake のモデルは mapped (非 MM_TEXT) のパスをカバーしない** — gdipath.rs の
+    `if sl.ext.mapped() { return Unmodeled }` — golden は実機の出力なので存在するが
+    モデルの説明はない。gdixform.rs の測定済み規則は LPtoDP/DPtoLP のもの:
+    前向きは厳密な整数有理数 (`fix(a*v, w)` で 28.4・最後に +8/16 の半は上)、
+    逆向きは f32 の逆行列 (`d as f32 * inv` を f64 で丸める) — パスの記録が
+    この規則に従うかは未検証
+  - 次の一手: **このマシン自体が Windows 実機** — ellipsebig と同じ変換で制御した
+    入力のプローブを書き、前向き変換の段階 (整数のままか f32 か) を直接測る
 - curve 8 件 — 領域の走査の残差。記録と平坦化は一致 (GetPath 出力で厳密)、走査だけが
   ずれる。sliver 図形 (inverted box の pie など) で mine が空・oracle が 1 行など
 - arcflat 1 件 (51) — 反転箱の cw の径の角度
