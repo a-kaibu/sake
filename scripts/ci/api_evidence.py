@@ -100,8 +100,10 @@ def implementation(read):
         names = link.pop("apis")
         if not isinstance(names, list) or not names or not (test or harness) or not isinstance(link["clauses"], list):
             raise ValueError(f"空の登録: {link}")
-        if len(set(link["clauses"])) != len(link["clauses"]) or link.keys() - {"kani", "test", "domain", "clauses"}:
+        if len(set(link["clauses"])) != len(link["clauses"]) or link.keys() - {"kani", "test", "domain", "clauses", "cases"}:
             raise ValueError(f"重複した条項または未知の欄: {link}")
+        if "cases" in link and (not isinstance(link["cases"], int) or link["cases"] <= 0):
+            raise ValueError(f"入力の件数が不正: {link}")
         if "test" in link and (not test or test not in tests or not link.get("domain", "").strip()):
             raise ValueError(f"検査名か範囲が不正: {link}")
         if "kani" in link and harness not in harnesses:
@@ -129,9 +131,16 @@ def baseline(ref):
     return implementation(read)[0]
 
 
+def artifact(link):
+    # 検査はそれを実行する成果物 (Kani のハーネスかテスト) で同一視する。
+    return link.get("kani") or link.get("test") or ""
+
+
 def lint(current, previous):
     # 既存分も一度検査を登録したら、他の API で件数を埋め合わせることはできない。
     errors = []
+    for api in sorted(previous.keys() - current.keys()):
+        errors.append(f"{api}: API の登録自体が消えた")
     for api, entry in sorted(current.items()):
         old = previous.get(api)
         now = entry.coverage()
@@ -142,6 +151,25 @@ def lint(current, previous):
         for kind, names in old.coverage().items():
             for name in sorted(names - now[kind]):
                 errors.append(f"{api}: {kind} の登録が消えた ({name})")
+        # 契約の変更は検査の見直しを要求する。無関係な検査が登録済みでも通過しない ——
+        # 件数・範囲・条項・成果物のいずれかが変わらなければ失敗 (レビュー指摘 P1)。
+        if old.contract != entry.contract and old.checks:
+            def shape(checks):
+                return sorted((artifact(c), c.get("cases"), c.get("domain", ""), tuple(c["clauses"])) for c in checks)
+            if shape(old.checks) == shape(entry.checks):
+                errors.append(f"{api}: 契約が変わったが検査の登録が変わっていない")
+    # 入力領域の縮小は成果物ごとに検出する (ハーネス名を保ったまま絞る逃げを防ぐ)。
+    def enumerated(checks_by_api):
+        result = {}
+        for entry in checks_by_api.values():
+            for link in entry.checks:
+                if "cases" in link:
+                    result.setdefault(artifact(link), set()).add(link["cases"])
+        return {k: v for k, v in result.items() if len(v) == 1}
+    before, after = enumerated(previous), enumerated(current)
+    for name in sorted(before.keys() & after.keys()):
+        if max(after[name]) < max(before[name]):
+            errors.append(f"{name}: 入力の件数が減った ({max(before[name])} → {max(after[name])})")
     if errors:
         raise ValueError("docs/api-evidence.toml の検査不足\n" + "\n".join(errors))
 

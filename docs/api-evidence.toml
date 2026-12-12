@@ -1,17 +1,22 @@
 # 同じ条項のモデルに対する検査と、sake の実装を直接呼ぶ有限領域の全数検査。
 # API 全体の証明を意味しない。domain は実際に検査した入力と観測対象を書く。
+# cases は列挙した入力の組の総数 (省略可)。api_evidence.py がリビジョン間で
+# cases の減少・検査の消失・契約だけの変更を退行として拒否する —— 数は領域の
+# 証明ではなく、縮小を検出するための杭。
 
 [[check]]
 apis = ["gdi32!BitBlt", "gdi32!PatBlt"]
 clauses = ["GDI.ROP3.TRUTH", "GDI.ROP3.NOSRC"]
 kani = "gdi_rop3_bit"
 test = "sake::gdi gdi::exhaustive_rop3_truth_table"
+cases = 2048
 domain = "ROP3 全 256 番号 × P,S,D 各 1 bit の全 8 入力。出力ビットと S,P への依存性。転送・クリップを除く"
 
 [[check]]
 apis = ["gdi32!CombineRgn"]
 clauses = ["GDI.RGN.COMBINE", "GDI.RGN.COPY"]
 test = "sake win::gdi::regions::scanline::tests::exhaustive_region_boolean_algebra"
+cases = 1280
 domain = "2×2 の単位矩形の部分集合 16×16 対 × 5 モード。走査線演算の点集合と矩形の順序・非重複。ハンドル操作を除く"
 
 [[check]]
@@ -19,6 +24,7 @@ apis = ["gdi32!LineTo", "gdi32!Polyline", "gdi32!Polygon", "gdi32!Rectangle", "g
 clauses = ["GDI.ROP2.TRUTH", "GDI.ROP2.ZERO"]
 kani = "gdi_rop2_bit"
 test = "sake win::gdi::state_tests::exhaustive_rop2_truth_table"
+cases = 64
 domain = "ROP2 0..16 × P,D 各 1 bit の全 4 入力。描画の混色関数に限り、形状・座標を除く"
 
 [[check]]
@@ -35,6 +41,7 @@ kani = "gdi_restore_index"
 apis = ["gdi32!SaveDC", "gdi32!RestoreDC", "gdi32!SelectObject", "gdi32!DeleteDC"]
 clauses = []
 test = "sake win::gdi::state_tests::exhaustive_dc_bitmap_lifetimes"
+cases = 537824
 domain = "メモリ DC 2 個、既定と装置ビットマップ 2 個。各 DC で選択 3 通り・保存・復元 (1, -1)・破棄の計 14 操作を長さ 5 まで全列挙。戻り値・現在と保存状態・予約・破棄済みを比較。ABI と DeleteObject は除く"
 
 [[check]]
@@ -48,6 +55,7 @@ apis = ["user32!ClientToScreen", "user32!ScreenToClient"]
 clauses = []
 kani = "user_client_coordinates"
 test = "sake win::user::geometry_tests::exhaustive_client_coordinates"
+cases = 625
 domain = "原点と点の各軸が i32 の両端・-1・0・1 の全 625 組。画面とクライアント間の 32 ビット変換と往復"
 
 [[check]]
@@ -55,6 +63,7 @@ apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]
 clauses = []
 kani = "user_rect_geometry"
 test = "sake win::user::geometry_tests::exhaustive_rect_geometry"
+cases = 15625
 domain = "矩形四辺と点の各軸が i32 の両端・-1・0・1 の全 15625 組。Rect::size と Rect::contains のみ。WM_NCHITTEST の振り分けは除く"
 
 [[check]]
@@ -62,12 +71,14 @@ apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx"]
 clauses = []
 kani = "user_window_edges"
 test = "sake win::user::geometry_tests::exhaustive_adjust_window_styles"
+cases = 32768
 domain = "96 DPI の対象様式 1024 × 拡張 4 × メニュー 2 × 矩形 4 の 32768 組。実測値を使う枠幅と 32 ビット座標計算。メモリ操作と最後のエラーは除く"
 
 [[check]]
 apis = ["user32!UnionRect", "user32!IntersectRect", "user32!SubtractRect", "user32!IsRectEmpty"]
 clauses = []
 test = "sake win::user::geometry_tests::exhaustive_rect_sets"
+cases = 65792
 domain = "矩形の各辺 -1..=2 の 256 種の空判定と、全 65536 対の和・積・差の外接矩形。3×3 点集合で照合。ゲストメモリは除く"
 
 [[check]]
@@ -75,6 +86,7 @@ apis = ["user32!InflateRect", "user32!OffsetRect"]
 clauses = []
 kani = "user_rect_displacements"
 test = "sake win::user::geometry_tests::exhaustive_rect_displacements"
+cases = 15625
 domain = "矩形の四辺と変位の各軸が i32 の両端・-1・0・1 の全 15625 組。平行移動・拡張の折り返しと逆転を検査。ゲストメモリは除く"
 
 [[check]]
@@ -82,6 +94,7 @@ apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_client_edges"
 test = "sake win::user::geometry_tests::exhaustive_client_edges"
+cases = 1250
 domain = "WM_NCCALCSIZE の Insets::client。各辺が i32 の両端・-1・0・1 の 625 組 × 枠なしと題名つきの 2 通り。メニュー・メッセージ配送を除く"
 
 [[check]]
@@ -95,6 +108,7 @@ apis = [
 clauses = []
 kani = "user_rect_byte_order"
 test = "sake win::user::geometry_tests::exhaustive_rect_byte_positions"
+cases = 4096
 domain = "共有する RECT の符号化・復号のみ。16 バイトのうち 1 バイトを 0..255、残りを 0 にした 4096 組。各 API の座標の選択、構造体の配置、ゲストメモリは除く"
 
 [[check]]
@@ -102,6 +116,7 @@ apis = ["dsound!IDirectSoundBuffer::GetCurrentPosition", "dsound!IDirectSoundBuf
 clauses = []
 kani = "dsound_playback_cursor"
 test = "sake win::dsound::cursor_tests::exhaustive_playback_cursors"
+cases = 67617
 domain = "再生位置の計算のみ。長さ 0..32 バイト、累計 0..2048 バイト、ループの有無を 1 バイトずつ進むモデルと照合。時計、書き込み位置、停止処理とホスト出力は除く"
 
 [[check]]
@@ -109,6 +124,7 @@ apis = ["dsound!IDirectSoundBuffer::SetCurrentPosition", "dsound!IDirectSoundNot
 clauses = []
 kani = "dsound_notification_distance"
 test = "sake win::dsound::cursor_tests::exhaustive_notification_ranges"
+cases = 18496
 domain = "長さ 1..16 の全バッファ内位置・通知位置・移動先 × ループの有無。次の通知までの距離と指定位置までの通過。開始時・停止時の通知、登録の可否、時計、イベント操作は除く"
 
 [[check]]
@@ -116,6 +132,7 @@ apis = ["user32!GetMessageA", "user32!PeekMessageA"]
 clauses = []
 kani = "user_message_filter"
 test = "sake::messages messages::exhaustive_message_ranges"
+cases = 288
 domain = "スレッド宛ての投函。上下限各 6 値 × 番号 8 値の全 288 組を実機の PeekMessageA の選択結果と照合。Filter のみで、待機・取り出し順・ゲストメモリを除く"
 
 [[check]]
@@ -128,4 +145,5 @@ apis = ["user32!MonitorFromPoint", "user32!MonitorFromRect", "user32!MonitorFrom
 clauses = []
 kani = "user_monitor_overlap"
 test = "sake win::user::geometry_tests::exhaustive_monitor_edges"
+cases = 4160
 domain = "単一画面 1024×768 の境界前後と i32 の両端から選ぶ点 64 個と矩形 4096 個。各軸の画素列と交差を照合し、空の場合の検索と列挙を区別。旗・窓の検索・呼び返し・ゲストメモリを除く"

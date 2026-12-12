@@ -21,9 +21,9 @@ class Cases(unittest.TestCase):
 class Evidence(unittest.TestCase):
     def setUp(self):
         self.files = {
-            "src/spec.rs": b'include_str!("../spec/gdi.txt")',
+            "src/clause_files.rs": b'file!("gdi"),',
             "spec/gdi.txt": b"A doc | x | a\nB measured | x | b\nC open | x | c\n",
-            "spec/laws.txt": b"probe native A\nrandom pbt A\nlemma lean B\n",
+            "spec/laws.txt": b"probe native A\nrandom pbt A\nlemma lean B\noracle bitexact A\n",
             "spec/sampled.txt": b"B spec-only\n",
             "spec/unproven.txt": b"A\n",
         }
@@ -34,7 +34,7 @@ class Evidence(unittest.TestCase):
 
     def test_native_and_random_are_not_proofs(self):
         model = self.model()
-        self.assertEqual(model["A"], ("gdi", "doc", "-", "native,pbt", "unproven"))
+        self.assertEqual(model["A"], ("gdi", "doc", "-", "bitexact,native,pbt", "unproven"))
         self.assertEqual(model["B"], ("gdi", "measured", "lean", "-", "spec-only"))
         self.assertEqual(model["C"], ("gdi", "open", "-", "-", "-"))
 
@@ -132,6 +132,38 @@ class ApiCoverage(unittest.TestCase):
         self.docs["api-evidence.toml"] = original + original.replace('"win!A"', '"win!A", "crt!C"')
         with self.assertRaises(ValueError):
             self.read()
+
+    def test_deleted_api_is_reported(self):
+        after = {k: v for k, v in self.before.items() if k != "win!A"}
+        with self.assertRaisesRegex(ValueError, "win!A.*登録自体が消えた"):
+            api_evidence.lint(after, self.before)
+
+    def test_contract_change_requires_evidence_reconsideration(self):
+        # win!A には検査がある — 契約だけを変えると無関係な登録では通らない。
+        self.docs["apis.toml"] = self.docs["apis.toml"].replace('contract="a"', 'contract="changed"')
+        with self.assertRaisesRegex(ValueError, "検査の登録が変わっていない"):
+            api_evidence.lint(self.read(), self.before)
+        # 検査の範囲を見直せば通る。
+        self.docs["api-evidence.toml"] = self.docs["api-evidence.toml"].replace("all bits", "all bits, reviewed")
+        api_evidence.lint(self.read(), self.before)
+
+    def test_cases_shrinkage_is_detected_growth_is_not(self):
+        evidence = self.docs["api-evidence.toml"]
+        self.docs["api-evidence.toml"] = evidence.replace('domain = "all bits"', 'cases = 2048\ndomain = "all bits"')
+        before = self.read()
+        self.docs["api-evidence.toml"] = self.docs["api-evidence.toml"].replace("2048", "1024")
+        with self.assertRaisesRegex(ValueError, "件数が減った"):
+            api_evidence.lint(self.read(), before)
+        self.docs["api-evidence.toml"] = self.docs["api-evidence.toml"].replace("1024", "4096")
+        api_evidence.lint(self.read(), before)
+
+    def test_invalid_cases_count_is_rejected(self):
+        evidence = self.docs["api-evidence.toml"]
+        for bad in ("0", "-1", '"many"'):
+            with self.subTest(cases=bad), self.assertRaises(ValueError):
+                self.docs["api-evidence.toml"] = evidence.replace('domain = "all bits"', f'cases = {bad}\ndomain = "all bits"')
+                self.read()
+            self.docs["api-evidence.toml"] = evidence
 
 
 if __name__ == "__main__":
