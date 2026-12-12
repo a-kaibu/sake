@@ -8,7 +8,7 @@
  * (ハンドル、アトム、時刻) を含めない。
  */
 #include "out.h"
-#include "user.h"
+#include "input.h"
 
 #define WM_NEST (WM_APP + 0)
 #define WM_INNER (WM_APP + 1)
@@ -183,6 +183,13 @@ void entry(void) {
         line("dispatch", (DWORD)DispatchMessageA(&msg));
     }
     line("peek.empty", (DWORD)PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE));
+
+    /* 投函された同じキーは一つにまとめず、押し・離しの引数と順序を保つ。 */
+    line("post.down", (DWORD)PostMessageA(window, WM_KEYDOWN, 'A', 0x001E0001));
+    line("post.down", (DWORD)PostMessageA(window, WM_KEYDOWN, 'A', 0x001E0001));
+    line("post.up", (DWORD)PostMessageA(window, WM_KEYUP, 'A', (LPARAM)0xC01E0001));
+    while (PeekMessageA(&msg, window, WM_KEYDOWN, WM_KEYUP, PM_REMOVE))
+        show("post.key", &msg, window);
 
     /* 範囲の指定: 範囲の中のメッセージが先に取り出される。 */
     PostMessageA(window, WM_FIRST, 1, 0);

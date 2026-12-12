@@ -3,6 +3,7 @@
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 use super::api::{WM_CLOSE, WM_NULL, WM_USER, send, window_or_fail};
+use super::input::{WM_KEYDOWN, WM_KEYUP};
 use super::retrieve::{How, Retrieve, retrieve_with};
 use super::{Filter, Hwnd, Message, Queue, Target, WM_QUIT, WM_TIMER, millis};
 use crate::end::{End, or_limit};
@@ -131,9 +132,10 @@ pub(super) fn post_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd
     if hwnd == HWND_BROADCAST {
         return Err(unsupported(API, "HWND_BROADCAST"));
     }
-    let postable = matches!(message, WM_NULL | WM_CLOSE | WM_QUIT) || (WM_USER..0x1_0000).contains(&message);
+    // 投函されたキーは機器入力と違い、キーの状態を変えず、繰り返しをまとめない。
+    let postable = matches!(message, WM_NULL | WM_CLOSE | WM_QUIT | WM_KEYDOWN | WM_KEYUP) || (WM_USER..0x1_0000).contains(&message);
     if !postable {
-        return Err(unsupported(API, "WM_NULL・WM_CLOSE・WM_QUIT 以外の WM_USER より下か 0xFFFF より上のメッセージ"));
+        return Err(unsupported(API, "WM_NULL・WM_CLOSE・WM_QUIT・WM_KEYDOWN・WM_KEYUP 以外の WM_USER より下か 0xFFFF より上のメッセージ"));
     }
     let owner = if hwnd == 0 {
         at.thread

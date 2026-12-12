@@ -345,9 +345,9 @@ int WINAPI entry(void) {
     }
     hr = vb->vtbl->unlock(vb);
     line("unlock2", (DWORD)hr);
-    /* 索引のある描画 — 頂点 0・1・2 を 2・1・0 の順で */
+    /* 索引のある描画 — drawivb-four で読む 4 個目の索引も用意する */
     {
-        static const WORD idx[3] = {0, 1, 2};
+        static const WORD idx[4] = {0, 1, 2, 0};
         D3DRECT all = {0, 0, 8, 8};
         dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0, 0, 0);
         dev->vtbl->set_render_state(dev, 22, 1);
@@ -358,7 +358,7 @@ int WINAPI entry(void) {
         put("drawivb-px=");
         put_hex(peek(rt));
         put("\r\n");
-        /* 検査 — 未知の種類・0 の索引数・奇数の索引数 */
+        /* 検査 — 未知の種類・0 の索引数・3 の倍数でない索引数 */
         dev->vtbl->begin_scene(dev);
         hr = dev->vtbl->draw_indexed_primitive_vb(dev, 99, vb, 0, 3, (WORD *)idx, 3, 0);
         line("drawivb-badtype", (DWORD)hr);

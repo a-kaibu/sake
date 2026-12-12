@@ -190,7 +190,7 @@ module = "gdi32"
 name = "CombineRgn"
 args = 4
 contract = "2 つの領域をモードで組み合わせる。領域は走査線の分解で正規の形 (帯ごとに x の区間を演算し、同じ区間の続く帯は縦に繋げる)。結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: or, and, xor, diff, copy, bad.mode, null.dst, null.a, data.or, data.and, data.xor, data.diff, data.copy"]
 
 [[api]]
@@ -453,7 +453,7 @@ module = "gdi32"
 name = "CreateRectRgn"
 args = 4
 contract = "対角の二点を並べ直して矩形の領域を作る。幅か高さが 0 なら空の領域 (ハンドルはできる)。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: createrect, empty.w0"]
 
 [[api]]
@@ -461,7 +461,7 @@ module = "gdi32"
 name = "CreateRectRgnIndirect"
 args = 1
 contract = "RECT の対角の二点を並べ直して矩形の領域を作る。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: createrect"]
 
 [[api]]
@@ -542,7 +542,7 @@ verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い�
 module = "user32"
 name = "DefWindowProcA"
 args = 4
-contract = "WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシで塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
+contract = "WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシで塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
 unsupported = [
     "2 バイト文字を含む題名の切り詰め",
     "ICON_BIG の他か NULL のアイコンの WM_SETICON",
@@ -730,7 +730,7 @@ module = "user32"
 name = "EnumDisplayMonitors"
 args = 4
 contract = "DC 無しだけ。画面は一つ (0x00010001、0,0-1024,768)。画面と範囲 (NULL なら画面全体) の重なりが空でなければ呼び返しを (画面、NULL、重なりの RECT、データ) で一度呼び、呼び返しの答えをそのまま返す (FALSE は FALSE、5 は 5)。重なりが空 (逆さの範囲も) なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation。"
-unsupported = ["DC を渡した列挙", "画面の外の重なり"]
+unsupported = ["DC を渡した列挙"]
 verified = ["monitors.golden: enum.plain, enum.stop, enum.clip.inside, enum.clip.outside, enum.clip.across, enum.clip.inverted, enum.answer5"]
 
 [[api]]
@@ -775,14 +775,14 @@ module = "gdi32"
 name = "EqualRgn"
 args = 2
 contract = "2 つの領域が同じ点を持てば 1。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: equal.self, equal.other, equal.after"]
 
 [[api]]
 module = "gdi32"
 name = "ExcludeClipRect"
 args = 5
-contract = "切り抜き (無ければ面の全体) から矩形を抜く。抜いた後の複雑さを返す。NULL の DC は 0。"
+contract = "切り抜き (無ければ面の全体) から、対角の順序をそろえた矩形を抜く。残りが空なら NULLREGION、他は COMPLEXREGION。NULL の DC は 0。"
 unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gdiclip.golden: bmp.exclude, null.exclude"]
 
@@ -814,8 +814,8 @@ verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform"]
 module = "gdi32"
 name = "ExtSelectClipRgn"
 args = 3
-contract = "clip と領域をモードで組み合わせて clip にし、複雑さを返す。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA", "測っていないモード"]
+contract = "clip と領域を組み合わせ、面との重なりの複雑さを返す。clip の無い OR・XOR・DIFF は面全体と組み合わせる。領域が NULL なら COPY だけ clip を外す。他のモードでの NULL と不明なモードは 0 で変更なし。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: extselect.or, ext:"]
 
 [[api]]
@@ -875,7 +875,7 @@ module = "gdi32"
 name = "FillRgn"
 args = 3
 contract = "領域をブラシで PATCOPY する (clip の内側)。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: fillrgn, f:, null.fillrgn, null.rgn.fill"]
 
 [[api]]
@@ -1136,7 +1136,7 @@ module = "gdi32"
 name = "GetClipRgn"
 args = 2
 contract = "clip を領域に写して 1。clip が無ければ 0。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: getclip, gc"]
 
 [[api]]
@@ -1660,7 +1660,7 @@ module = "gdi32"
 name = "GetRegionData"
 args = 3
 contract = "RGNDATAHEADER と矩形の並びを書く。nRgnSize は矩形の並びだけの大きさ。0 か NULL なら必要な大きさ。NULL の領域なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: data.rect, got, hdr, null.data"]
 
 [[api]]
@@ -1668,7 +1668,7 @@ module = "gdi32"
 name = "GetRgnBox"
 args = 2
 contract = "囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: box, rb, empty.box, eb, null.box"]
 
 [[api]]
@@ -4042,10 +4042,9 @@ verified = ["krkrboot.golden: increment, increment.wrap, increment.odd"]
 module = "gdi32"
 name = "IntersectClipRect"
 args = 5
-contract = "論理の矩形を呼んだときの原点で装置の座標にし、clip をそれとの重なりにする。返す値は、重なりが空でも一つの矩形でも COMPLEXREGION。"
+contract = "対角をそろえて装置の座標にし、clip を矩形との重なりにする。初回は COMPLEXREGION。既存の clip との重なりが空で、矩形が空か既存の clip が単一矩形でなければ NULLREGION、それ以外は COMPLEXREGION。"
 unsupported = [
     "DC でないハンドル",
-    "左と右か上と下が逆の矩形",
 ]
 verified = ["gdi.golden: clip.intersect, clip.inside, clip.outside.left, clip.outside.top, clip.fresh.inside, clip.again, clip.apart, clip.beyond, clip.cover"]
 
@@ -4451,7 +4450,7 @@ verified = ["oemchar.golden: oembuff.0, oembuff.3"]
 module = "gdi32"
 name = "OffsetClipRgn"
 args = 3
-contract = "切り抜きをずらす。ずらした後の複雑さを返す。切り抜きが無ければ 0。NULL の DC は 0。"
+contract = "切り抜きをずらして複雑さを返す。切り抜きが無ければ SIMPLEREGION、NULL の DC は 0。"
 unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gdiclip.golden: bmp.offset, offset, null.offset"]
 
@@ -4468,7 +4467,7 @@ module = "gdi32"
 name = "OffsetRgn"
 args = 3
 contract = "領域をずらして複雑さを返す。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: offset, ob, null.offset"]
 
 [[api]]
@@ -4660,8 +4659,8 @@ module = "user32"
 name = "PostMessageA"
 args = 4
 contract = "ウィンドウの持ち主のスレッドの列 (hwnd が NULL なら呼んだスレッドの列) の後ろへ積み、待っている GetMessageA を起こして TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["HWND_BROADCAST", "WM_NULL・WM_CLOSE・WM_QUIT 以外の WM_USER より下か 0xFFFF より上のメッセージ"]
-verified = ["window.golden: post, proc.post.inside, post.destroyed"]
+unsupported = ["HWND_BROADCAST", "WM_NULL・WM_CLOSE・WM_QUIT・WM_KEYDOWN・WM_KEYUP 以外の WM_USER より下か 0xFFFF より上のメッセージ"]
+verified = ["window.golden: post, proc.post.inside, post.destroyed, post.down, post.up, post.key"]
 
 [[api]]
 module = "user32"
@@ -4684,7 +4683,7 @@ module = "gdi32"
 name = "PtInRegion"
 args = 3
 contract = "点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: pt.in, pt.edge, pt.left, pt.out, empty.pt, null.pt"]
 
 [[api]]
@@ -4730,15 +4729,15 @@ verified = ["palette.golden: realize, realize.default"]
 module = "gdi32"
 name = "RectInRegion"
 args = 2
-contract = "矩形が領域と少しでも重なれば 1。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "clip の無い DC への OR", "領域の GetObjectA"]
+contract = "対角の順序をそろえた矩形が領域と重なれば 1。幅や高さが 0 でも辺が領域の内側を通れば 1。NULL なら 0。"
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: rin.in, rin.part, rin.out"]
 
 [[api]]
 module = "gdi32"
 name = "RectVisible"
 args = 2
-contract = "矩形が少しでも見えるか。NULL の DC は 0xffffffff、NULL の RECT なら 0。"
+contract = "対角の順序をそろえた矩形が少しでも見えるか。幅や高さが 0 でも辺が可視領域の内側を通れば 1。NULL の DC は 0xffffffff、NULL の RECT なら 0。"
 unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis, rvis.null"]
 
@@ -4975,7 +4974,7 @@ verified = ["frame.golden: sdl, placed, screen.gone"]
 module = "gdi32"
 name = "SelectClipRgn"
 args = 2
-contract = "領域の写しを clip にする (選んだ後で元を変えても変わらない)。NULL なら clip を無くして SIMPLEREGION。他は clip の複雑さを返す。"
+contract = "領域の写しを clip にして面との重なりの複雑さを返す。NULL は clip を外して SIMPLEREGION。"
 unsupported = ["領域でないハンドル"]
 verified = ["gdi.golden: clip.reset, clip.reset.again, dib32.unclipped", "gdirgn.golden: selectclip, clip1:, clip2:"]
 
@@ -5468,7 +5467,7 @@ verified = ["semaphore.golden: woken.before, release.thread"]
 module = "gdi32"
 name = "StretchBlt"
 args = 11
-contract = "大きさの違う矩形を伸縮して写す。拡大は転送先の画素の真ん中にいちばん近い転送元の画素 ((2×先+1)×元÷(2×先の数) の切り捨て)。縮小はモードで変わる: BLACKONWHITE (作ったとき) は画素の積 (AND)、WHITEONBLACK は和 (OR)、COLORONCOLOR は真ん中にいちばん近い画素、HALFTONE は端を合わせる写像 (先×(元−1)÷(先の数−1))。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
+contract = "大きさの違う矩形を伸縮して写す。拡大は転送先の画素の真ん中にいちばん近い転送元の画素 ((2×先+1)×元÷(2×先の数) の切り捨て)。縮小はモードで変わる: BLACKONWHITE (作ったとき) は画素の積 (AND)、WHITEONBLACK は和 (OR)、COLORONCOLOR は真ん中にいちばん近い画素、HALFTONE は端を合わせる写像 (先×(元−1)÷(先の数−1))。COLORONCOLOR で一軸だけ 1 画素伸縮するときは末尾の画素を繰り返すか落とす。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
 unsupported = [
     "転送元のビットマップの外を含む転送",
     "4 より大きい伸縮の形",

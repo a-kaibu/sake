@@ -69,3 +69,37 @@ apis = ["user32!UnionRect", "user32!IntersectRect", "user32!SubtractRect", "user
 clauses = []
 test = "sake win::user::geometry_tests::exhaustive_rect_sets"
 domain = "矩形の各辺 -1..=2 の 256 種の空判定と、全 65536 対の和・積・差の外接矩形。3×3 点集合で照合。ゲストメモリは除く"
+
+[[check]]
+apis = ["user32!InflateRect", "user32!OffsetRect"]
+clauses = []
+kani = "user_rect_displacements"
+test = "sake win::user::geometry_tests::exhaustive_rect_displacements"
+domain = "矩形の四辺と変位の各軸が i32 の両端・-1・0・1 の全 15625 組。平行移動・拡張の折り返しと逆転を検査。ゲストメモリは除く"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_client_edges"
+test = "sake win::user::geometry_tests::exhaustive_client_edges"
+domain = "WM_NCCALCSIZE の Insets::client。各辺が i32 の両端・-1・0・1 の 625 組 × 枠なしと題名つきの 2 通り。メニュー・メッセージ配送を除く"
+
+[[check]]
+apis = [
+    "user32!SetRect", "user32!SetRectEmpty", "user32!CopyRect", "user32!InflateRect", "user32!OffsetRect",
+    "user32!UnionRect", "user32!IntersectRect", "user32!SubtractRect",
+    "user32!GetWindowRect", "user32!GetClientRect", "user32!AdjustWindowRect", "user32!AdjustWindowRectEx",
+    "user32!GetMenuItemRect", "user32!BeginPaint", "user32!InvalidateRect",
+    "user32!GetMonitorInfoA", "user32!EnumDisplayMonitors", "user32!MonitorFromRect",
+]
+clauses = []
+kani = "user_rect_byte_order"
+test = "sake win::user::geometry_tests::exhaustive_rect_byte_positions"
+domain = "共有する RECT の符号化・復号のみ。16 バイトのうち 1 バイトを 0..255、残りを 0 にした 4096 組。各 API の座標の選択、構造体の配置、ゲストメモリは除く"
+
+[[check]]
+apis = ["user32!MonitorFromPoint", "user32!MonitorFromRect", "user32!MonitorFromWindow", "user32!EnumDisplayMonitors"]
+clauses = []
+kani = "user_monitor_overlap"
+test = "sake win::user::geometry_tests::exhaustive_monitor_edges"
+domain = "単一画面 1024×768 の境界前後と i32 の両端から選ぶ点 64 個と矩形 4096 個。各軸の画素列と交差を照合し、空の場合の検索と列挙を区別。旗・窓の検索・呼び返し・ゲストメモリを除く"

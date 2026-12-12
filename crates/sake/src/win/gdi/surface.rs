@@ -488,6 +488,17 @@ impl Region {
         self.0.iter().any(|area| area.contains(x, y))
     }
 
+    /// RectInRegion・RectVisible の照会は、幅や高さが 0 でも辺が内部に入れば真。
+    /// 空の矩形を捨てる描画用の intersect とは区別する (kikizake query-12・clip-26)。
+    ///
+    /// # 契約
+    /// - 前: 照会の対角は左上と右下にそろえてある
+    /// - 後: どれかの矩形と縦横の両方で端が互いの反対側の端を越えていれば真
+    #[must_use]
+    pub(super) fn overlaps_rect(&self, rect: Area) -> bool {
+        self.0.iter().any(|a| a.left < rect.right && rect.left < a.right && a.top < rect.bottom && rect.top < a.bottom)
+    }
+
     /// 正規に並んだ矩形からそのまま作る (領域の演算の結果用)。
     ///
     /// # 契約

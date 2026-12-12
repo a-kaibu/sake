@@ -51,18 +51,35 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     }
 }
 
+const WINDOWS_SH: &str = "scripts/ci/windows.sh";
+
+/// Bash では後の代入が有効になる。検査した一覧が上書きされないよう、定義は一度だけにする。
+fn windows_array<'a>(repo: &'a Repo, report: &mut Report, declaration: &str) -> &'a str {
+    let name = declaration.strip_prefix("declare -A ").unwrap_or(declaration);
+    let mut values = None;
+    for (at, line) in repo.text(WINDOWS_SH).lines().enumerate() {
+        let Some((key, array)) = line.trim().split_once("=(") else {
+            continue;
+        };
+        if key != declaration && key != name {
+            continue;
+        }
+        if key != declaration {
+            report.add(WINDOWS_SH, at.saturating_add(1), format!("{name} は {declaration}=(...) で定義する"));
+        }
+        if values.replace(array.trim_end_matches(')')).is_some() {
+            report.add(WINDOWS_SH, at.saturating_add(1), format!("{name} の定義が重複している"));
+        }
+    }
+    values.unwrap_or_default()
+}
+
 /// 全ての golden が Windows 実機の比較の一覧にある。
 pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
-    const WINDOWS_SH: &str = "scripts/ci/windows.sh";
     if !repo.text(crate::rules::CI).contains(&format!("run: {WINDOWS_SH}")) {
         report.add(crate::rules::CI, 1, format!("CI の Windows のジョブが {WINDOWS_SH} を走らせていない"));
     }
-    let listed: Vec<&str> = repo
-        .text(WINDOWS_SH)
-        .lines()
-        .find_map(|line| line.strip_prefix("guests=("))
-        .map(|list| list.trim_end_matches(')').split_whitespace().collect())
-        .unwrap_or_default();
+    let listed: Vec<&str> = windows_array(repo, report, "guests").split_whitespace().collect();
     let goldens: Vec<&str> = repo.under("guest/", ".golden").map(|(path, _)| path).collect();
     if goldens.is_empty() {
         report.add("guest", 1, "Windows 実機の出力 (*.golden) が一つも無い");
@@ -73,7 +90,7 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
             report.add(golden, 1, format!("{WINDOWS_SH} の guests=(...) に無く、実機の出力と比べていない"));
         }
     }
-    let options = repo.text(WINDOWS_SH).lines().find_map(|line| line.strip_prefix("declare -A options=(")).unwrap_or("");
+    let options = windows_array(repo, report, "declare -A options");
     for name in TRANSLATED_RS.iter().flat_map(|path| western_scenarios(repo.text(path))) {
         if !options.contains(&format!("[{name}]=\"--codepage 1252\"")) {
             report.add(WINDOWS_SH, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) の options に --codepage 1252 が無い"));

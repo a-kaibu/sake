@@ -207,14 +207,12 @@ fn rect_in_region(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u3
     if rgn == 0 || rect == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
-    let [l, t, r, b] = match read_rect_16(win, env, at, rect)? {
-        Ok(words) => words,
+    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    let area = match read_rect_16(win, env, at, rect)? {
+        Ok(words) => ordered_box(words),
         Err(_) => return Err(unsupported(API, "読めない RECT")),
     };
-    let area = Area { left: i64::from(l), top: i64::from(t), right: i64::from(r), bottom: i64::from(b) };
-    let overlaps = region.areas().iter().any(|part| !part.intersect(area).is_empty());
-    Ok(Reply::Return(if overlaps { 1 } else { 0 }))
+    Ok(Reply::Return(u32::from(region.overlaps_rect(area))))
 }
 
 /// # 契約

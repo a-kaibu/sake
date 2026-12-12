@@ -16,38 +16,40 @@ fn the_repository_is_clean() {
     assert!(findings.is_empty(), "違反がある:\n{}", shown.join("\n"));
 }
 
-/// 規則を組に分けて壊して確かめる (全ての壊し方を一つずつ順に回すと CI の 30 秒を超える)。
-/// 壊し方の多い contracts は別の試験にする (一つの試験にまとめると CI で 30 秒を超えた、2026-12-02)。残りの規則は
-/// 並びの偶数番目と奇数番目の二つの試験に分ける (一つでは全ての試験と並べて 30 秒を超えた、2026-12-06)。
+/// 壊し方の多い contracts は別にし、残りは規則の順に四つの試験に振り分ける。
 #[test]
-fn every_rule_detects_each_of_its_breakages_in_half_0() {
+fn every_rule_detects_each_of_its_breakages_in_quarter_0() {
     rule_breakages_are_detected(0);
 }
 
-/// 残りの規則の奇数番目 ([`every_rule_detects_each_of_its_breakages_in_half_0`] の続き)。
 #[test]
-fn every_rule_detects_each_of_its_breakages_in_half_1() {
+fn every_rule_detects_each_of_its_breakages_in_quarter_1() {
     rule_breakages_are_detected(1);
 }
 
-/// contracts を除く規則の並びの、2 で割った余りが `half` の番目の規則の壊し方を確かめる。
-fn rule_breakages_are_detected(half: usize) {
-    let clean = repo();
-    let rules: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id != CONTRACTS).enumerate().filter(|(at, _)| at % 2 == half).map(|(_, rule)| rule).collect();
-    // 規則ごとの並列化と壊し方ごとの並列化を重ねない。組の中では木を再利用する。
-    crate::each_in_groups(&rules, |group| {
-        let mut trees = crate::Trees::new();
-        for &(_, rule) in group {
-            assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則", rule.id);
-            for (at, breakage) in rule.breaks.iter().enumerate() {
-                breakage_is_detected(rule, &clean, at, *breakage, &mut trees);
-            }
-        }
-    });
+#[test]
+fn every_rule_detects_each_of_its_breakages_in_quarter_2() {
+    rule_breakages_are_detected(2);
 }
 
-/// 規則 contracts の壊し方の 1 つ目の四半分 ([`every_rule_detects_each_of_its_breakages_in_half_0`] から分けたもの。半分ずつでは
-/// CI の 30 秒を超えた)。
+#[test]
+fn every_rule_detects_each_of_its_breakages_in_quarter_3() {
+    rule_breakages_are_detected(3);
+}
+
+/// 試験間の並列化は nextest に任せ、同じ試験の全規則で構文木を再利用する。
+fn rule_breakages_are_detected(quarter: usize) {
+    let clean = repo();
+    let mut trees = crate::Trees::new();
+    for rule in RULES.iter().filter(|rule| rule.id != CONTRACTS).skip(quarter).step_by(QUARTERS) {
+        assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則", rule.id);
+        for (at, breakage) in rule.breaks.iter().enumerate() {
+            breakage_is_detected(rule, &clean, at, *breakage, &mut trees);
+        }
+    }
+}
+
+/// 規則 contracts の壊し方の 1 つ目の四半分。
 #[test]
 fn the_contracts_rule_detects_the_first_quarter_of_its_breakages() {
     contract_breakages_are_detected(0);

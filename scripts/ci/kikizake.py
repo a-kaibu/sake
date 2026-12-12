@@ -17,7 +17,8 @@ SUITES = {
     # 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
     "pixel": ("", r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
     "lines": ("gdiline", r".+", 673),
-    "region": ("gdirgn", r"combine-\d+", 200),
+    "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
+    "stretch": ("", r"scale-[xy]", 2),
 }
 
 

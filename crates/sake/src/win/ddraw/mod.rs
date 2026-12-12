@@ -281,13 +281,12 @@ impl Surface {
     /// - 変える: self.role
     pub(crate) fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
         let old = self.backing();
-        match (&mut self.role, backing) {
-            (Role::PrimaryChain { pixels, reserved }, Some((p, r)))
-            | (Role::Offscreen { pixels, reserved, video: _ }, Some((p, r))) => {
-                *pixels = p;
-                *reserved = r;
-            }
-            _ => {}
+        if let Some((pixels, reserved)) = backing {
+            self.role = match self.role {
+                Role::Primary => Role::Primary,
+                Role::PrimaryChain { .. } => Role::PrimaryChain { pixels, reserved },
+                Role::Offscreen { video, .. } => Role::Offscreen { pixels, reserved, video },
+            };
         }
         old
     }

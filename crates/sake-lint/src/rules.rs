@@ -468,6 +468,8 @@ pub const RULES: &[Rule] = &[
         check: evidence::golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
+            |repo| repo.append("scripts/ci/windows.sh", "guests=(headless)"),
+            |repo| repo.append("scripts/ci/windows.sh", "declare -A options=()"),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replacen(" x87", "", 1)),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("[nls]=\"--codepage 1252\" ", "")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),

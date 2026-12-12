@@ -52,28 +52,45 @@ fn simplify_and_dedupe_are_equivalent_on_sse_blocks() {
 /// XMM の模型つきの問いは違いを見逃さない: XMM の欄の書き込みの書く先を変えた、浮動小数点の作用の書く XMM を
 /// 変えた、広い読み出しの欄を変えたブロックは、同じ結果にならない。崩すのは最初の例外の作用 (揃っていない番地の #GP) より
 /// 前の作用だけ: 例外の条件どうしが両立しない (二つの番地が共に 16 の倍数にはなれない) と、後の命令には届かず違いが
-/// 現れない。
+/// 現れない。200 個の種を 25 個ずつに分け、各組で四つの崩し方を確かめる。
 #[test]
 fn outcome_finds_a_wrong_sse_transformation_in_shard_0() {
-    wrong_sse_transformations_are_found(0..50);
+    wrong_sse_transformations_are_found(0..25);
 }
 
-/// [`outcome_finds_a_wrong_sse_transformation_in_shard_0`] の次の種 (一つの試験の時間の上限のため分ける)。
 #[test]
 fn outcome_finds_a_wrong_sse_transformation_in_shard_1() {
-    wrong_sse_transformations_are_found(50..100);
+    wrong_sse_transformations_are_found(25..50);
 }
 
-/// [`outcome_finds_a_wrong_sse_transformation_in_shard_0`] の次の種。
 #[test]
 fn outcome_finds_a_wrong_sse_transformation_in_shard_2() {
-    wrong_sse_transformations_are_found(100..150);
+    wrong_sse_transformations_are_found(50..75);
 }
 
-/// [`outcome_finds_a_wrong_sse_transformation_in_shard_0`] の次の種。
 #[test]
 fn outcome_finds_a_wrong_sse_transformation_in_shard_3() {
-    wrong_sse_transformations_are_found(150..200);
+    wrong_sse_transformations_are_found(75..100);
+}
+
+#[test]
+fn outcome_finds_a_wrong_sse_transformation_in_shard_4() {
+    wrong_sse_transformations_are_found(100..125);
+}
+
+#[test]
+fn outcome_finds_a_wrong_sse_transformation_in_shard_5() {
+    wrong_sse_transformations_are_found(125..150);
+}
+
+#[test]
+fn outcome_finds_a_wrong_sse_transformation_in_shard_6() {
+    wrong_sse_transformations_are_found(150..175);
+}
+
+#[test]
+fn outcome_finds_a_wrong_sse_transformation_in_shard_7() {
+    wrong_sse_transformations_are_found(175..200);
 }
 
 /// 種 `seeds` の SSE のブロックで、四つの崩し方が全て現れ、全て見つかる。
@@ -145,12 +162,6 @@ fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, block_of: impl 
     kinds
 }
 
-/// 試験用の実行ファイルの .text を、そのアドレスで実行だけできるメモリ。
-struct Text {
-    base: u32,
-    bytes: Vec<u8>,
-}
-
 fn u16_at(image: &[u8], at: usize) -> usize {
     usize::from(u16::from_le_bytes(image[at..at.checked_add(2).unwrap()].try_into().unwrap()))
 }
@@ -160,7 +171,7 @@ fn u32_at(image: &[u8], at: usize) -> u32 {
 }
 
 /// PE の .text の (アドレス、内容)。
-fn text(image: &[u8]) -> Text {
+fn text(image: &[u8]) -> sake_harness::Code<'_> {
     let pe = usize::try_from(u32_at(image, 0x3C)).unwrap();
     let sections = u16_at(image, pe.checked_add(6).unwrap());
     let optional = u16_at(image, pe.checked_add(20).unwrap());
@@ -172,8 +183,8 @@ fn text(image: &[u8]) -> Text {
             let rva = u32_at(image, at.checked_add(12).unwrap());
             let size = usize::try_from(u32_at(image, at.checked_add(16).unwrap())).unwrap();
             let raw = usize::try_from(u32_at(image, at.checked_add(20).unwrap())).unwrap();
-            let bytes = image[raw..raw.checked_add(size).unwrap()].to_vec();
-            return Text { base: image_base.checked_add(rva).unwrap(), bytes };
+            let bytes = &image[raw..raw.checked_add(size).unwrap()];
+            return sake_harness::Code { base: image_base.checked_add(rva).unwrap(), bytes };
         }
     }
     panic!(".text が無い");
@@ -184,8 +195,7 @@ fn text(image: &[u8]) -> Text {
 fn guest_blocks() -> Vec<(String, Block)> {
     let mut blocks = Vec::new();
     for (name, image) in [("headless", sake_testkit::HEADLESS), ("gdi", sake_testkit::GDI), ("ddraw", sake_testkit::DDRAW)] {
-        let text = text(image);
-        let mut text = sake_harness::Code { base: text.base, bytes: &text.bytes };
+        let mut text = text(image);
         let end = text.base.checked_add(u32::try_from(text.bytes.len()).unwrap()).unwrap();
         let mut at = text.base;
         while at < end {
@@ -246,15 +256,25 @@ fn dedupe_loads_is_equivalent_on_stack_blocks() {
 
 /// メモリの模型つきの問いは違いを見逃さない: 読み出しを定数にした、書き込みを除いた、書き込みの
 /// 番地を変えたブロックは、同じ結果にならない。同じブロックどうしは同じ結果になる。
+/// 20 個の種を 5 個ずつに分け、各組で三つの崩し方を確かめる。
 #[test]
 fn outcome_finds_a_wrong_transformation_in_shard_0() {
-    wrong_memory_transformations_are_found(0..10);
+    wrong_memory_transformations_are_found(0..5);
 }
 
-/// [`outcome_finds_a_wrong_transformation_in_shard_0`] の次の種 (一つの試験の時間の上限のため分ける)。
 #[test]
 fn outcome_finds_a_wrong_transformation_in_shard_1() {
-    wrong_memory_transformations_are_found(10..20);
+    wrong_memory_transformations_are_found(5..10);
+}
+
+#[test]
+fn outcome_finds_a_wrong_transformation_in_shard_2() {
+    wrong_memory_transformations_are_found(10..15);
+}
+
+#[test]
+fn outcome_finds_a_wrong_transformation_in_shard_3() {
+    wrong_memory_transformations_are_found(15..20);
 }
 
 /// 種 `seeds` のスタックを使うブロックで、三つの崩し方が全て現れ、全て見つかる。

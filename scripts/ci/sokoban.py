@@ -26,12 +26,11 @@ MOVES = [
 ]
 
 
-def tool(name, *args):
-    subprocess.run([LLVM / name, *args], cwd=WORK, check=True)
+def build(work, window):
+    def tool(name, *args):
+        subprocess.run([LLVM / name, *args], cwd=work, check=True)
 
-
-def build():
-    WORK.mkdir(parents=True, exist_ok=True)
+    work.mkdir(parents=True, exist_ok=True)
     path = WORK / "sokoban.c"
     if path.exists():
         source = path.read_bytes()
@@ -40,13 +39,13 @@ def build():
             source = response.read()
     if sha256(source).hexdigest() != SOURCE_HASH:
         raise ValueError("sokoban.c が固定した版と一致しない")
-    path.write_bytes(source)
+    (work / "sokoban.c").write_bytes(source)
     # 入力は端末でなくバイナリファイル。端末のエコーと行編集の設定だけ不要になる。
     # ゲームの原本には手を加えず、標準入出力と割り当ては sake の CRT に接続する。
-    (WORK / "sys").mkdir(exist_ok=True)
+    (work / "sys").mkdir(exist_ok=True)
     for header in ["stdio.h", "stdlib.h", "string.h", "unistd.h", "sys/ioctl.h"]:
-        (WORK / header).write_bytes(b"")
-    (WORK / "termios.h").write_text("""
+        (work / header).write_bytes(b"")
+    (work / "termios.h").write_text("""
 struct termios {int c_lflag;};
 #define STDIN_FILENO 0
 #define ICANON 2
@@ -55,7 +54,11 @@ struct termios {int c_lflag;};
 #define tcgetattr(fd, ptr) ((ptr)->c_lflag=0)
 #define tcsetattr(fd, action, ptr) ((void)(ptr))
 """)
-    (WORK / "platform.c").write_text("""#include "win.h"
+    platform = work / "platform.c"
+    if window:
+        platform = Path(__file__).with_name("sokoban_window.c").resolve()
+    else:
+        platform.write_text("""#include "win.h"
 #include "crt.h"
 #include "sokoban.c"
 
@@ -66,20 +69,74 @@ void entry(void) {
     ExitProcess(result);
 }
 """)
-    for library in ["kernel32", "crt/msvcrt"]:
+    libraries = ["kernel32", "crt/msvcrt"]
+    if window:
+        libraries += ["user32", "gdi32", "winmm"]
+    for library in libraries:
         tool("llvm-dlltool", "-m", "i386", "-k", "-d", GUEST / (library + ".def"),
              "-l", Path(library).name + ".lib")
     tool("clang", "--target=i686-pc-windows-msvc", "-march=i686", "-mno-sse", "-Os",
          "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-mno-stack-arg-probe",
-         "-nostdinc", "-I.", "-I", GUEST, "-c", "platform.c", "-o", "sokoban.obj")
+         "-nostdinc", "-I.", "-I", GUEST, "-c",
+         platform, "-o", "sokoban.obj")
     tool("lld-link", "/machine:x86", "/subsystem:console", "/entry:entry", "/nodefaultlib",
          "/fixed:no", "/dynamicbase", "/Brepro", "/out:sokoban.exe",
-         "sokoban.obj", "kernel32.lib", "msvcrt.lib")
+         "sokoban.obj", *(Path(name).name + ".lib" for name in libraries))
 
 
-def play():
+def frame_hash(screen):
+    # Windows の文字出力を基準に、一画素 4 バイト (青・緑・赤・0) の期待値を作る。
+    colors = {"#": "83735900", ".": "c5db6c00", "B": "54aaf000", "@": "dcf5ff00", " ": "33231500"}
+    rows = [line for line in screen.splitlines() if not line.startswith("Level")]
+    pixels = bytearray()
+    for row in rows + [""] * (10 - len(rows)):
+        pixels.extend(b"".join(bytes.fromhex(colors[c]) * 8 for c in row.ljust(12)) * 8)
+    return sha256(pixels).hexdigest()
+
+
+def check_window(boards, trace):
+    # 最後の祝辞には入力待ちがない。各面の「次へ」では同じ位置で確認音が鳴る。
+    screens = boards.strip().split("\n\n")[:-1]
+    if len(screens) != sum(len(m) + 1 for m in MOVES):
+        raise ValueError("入力待ちと盤面の数が違う")
+    pcm = b"".join(b"\x00\xf8" if i & 8 else b"\x00\x08" for i in range(400))
+    with trace.open(encoding="utf-8") as lines:
+        events = (line.split() for line in lines if line.startswith(("frame ", "sound ")))
+        for index, screen in enumerate(screens, 1):
+            frame = next(events, [])
+            if (len(frame) != 9 or frame[0] != "frame" or frame[4:6] != ["96", "80"]
+                    or frame[7:] != ["30720", frame_hash(screen)]):
+                raise ValueError(f"{index} 枚目の画面が異なる: {frame}")
+            if "completed!" in screen:
+                check_sound(events, pcm)
+        if next(events, None) is not None:
+            raise ValueError("クリア後に余分な画面または音がある")
+    print(f"全 {len(screens)} 画面と {len(MOVES)} 回の確認音が一致", flush=True)
+
+
+def check_sound(events, pcm):
+    start = next(events, [])
+    if start[:2] != ["sound", "open"] or start[3:] != ["8000", "1", "16"]:
+        raise ValueError(f"確認音の開始が異なる: {start}")
+    # 仮想時計の進み方によって一回に再生する長さが違う。各断片を同じ位置の PCM と照合する。
+    offset = 0
+    while offset < len(pcm):
+        play = next(events, [])
+        if len(play) != 6 or play[:3] != ["sound", "play", start[2]]:
+            raise ValueError(f"確認音が途中で途切れた: {play}")
+        size = int(play[4])
+        part = pcm[offset:offset + size]
+        if size <= 0 or size % 2 or size != len(part) or sha256(part).hexdigest() != play[5]:
+            raise ValueError(f"確認音の PCM が異なる: {offset} + {size}")
+        offset += size
+    if next(events, []) != ["sound", "close", start[2]]:
+        raise ValueError("確認音が正しく終わらなかった")
+
+
+def play(work, window):
+    build(work, window)
     # 面の末尾の空白はクリア後の「次へ」。終了操作は送らない。
-    (WORK / "moves.txt").write_bytes("".join(m + " " for m in MOVES).encode())
+    (work / "moves.txt").write_bytes("".join(m + " " for m in MOVES).encode())
     profiler = ROOT / "target/release" / ("sake-prof.exe" if os.name == "nt" else "sake-prof")
     for engine in ["reference", "baseline", "optimizing"]:
         trace = "game.trace"
@@ -87,18 +144,21 @@ def play():
                 if engine == "reference" else ["replay", "sokoban.exe", trace, "--cross"])
         profile = f"{engine}.sakeprof"
         result = subprocess.run([profiler, *args, "--engine", engine, "-o", profile],
-                                cwd=WORK, stdout=subprocess.PIPE, timeout=180, check=True)
+                                cwd=work, stdout=subprocess.PIPE, timeout=180, check=True)
         if engine == "reference":
             output = result.stdout
-            (WORK / "game.out").write_bytes(output)
+            (work / "game.out").write_bytes(output)
             if re.findall(rb"Level (\d+) completed!", output) != [b"1", b"2", b"3"]:
                 raise ValueError("全 3 面の順次クリアを確認できない")
             if b"You have completed all levels!" not in output or sha256(output).hexdigest() != OUTPUT_HASH:
                 raise ValueError("ゲーム終了または途中の盤面が Windows の記録と異なる")
             # 端末の制御文字を取り除き、画面ごとの記録も読める形で残す。
             text = re.sub(rb"\x1b\[\d+;\d+H", b"\n", output.replace(b"\x1b[2J", b"\n"))
-            (WORK / "boards.txt").write_bytes(re.sub(rb"\x1b\[[?\d;]*[a-zA-Z]", b"", text).strip() + b"\n")
-        report = subprocess.check_output([profiler, "triage", profile], cwd=WORK)
+            boards = re.sub(rb"\x1b\[[?\d;]*[a-zA-Z]", b"", text).strip() + b"\n"
+            (work / "boards.txt").write_bytes(boards)
+            if window:
+                check_window(boards.decode("ascii"), work / trace)
+        report = subprocess.check_output([profiler, "triage", profile], cwd=work)
         data = json.loads(report)
         if data["end"] != "Exited { code: 0, exception: None }":
             raise ValueError(f"{engine} が正常終了しなかった: {data['end']}")
@@ -106,5 +166,5 @@ def play():
 
 
 if __name__ == "__main__":
-    build()
-    play()
+    play(WORK, False)
+    play(WORK / "window", True)

@@ -249,13 +249,13 @@ impl Insets {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (飽和する)。枠より小さいウィンドウは、右を左より、下を上より
+    /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (32 ビットで回る)。その後で右を左より、下を上より
     ///   小さくせず左・上に揃える (実機の大きさ 0x0 のウィンドウ、guest/delphiapp.golden) @test(the_frame_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
     #[must_use]
     pub fn client(self, rect: Rect) -> Rect {
-        let left = rect.left.saturating_add(self.border);
-        let top = rect.top.saturating_add(self.top);
-        Rect { left, top, right: rect.right.saturating_sub(self.border).max(left), bottom: rect.bottom.saturating_sub(self.border).max(top) }
+        let left = rect.left.wrapping_add(self.border);
+        let top = rect.top.wrapping_add(self.top);
+        Rect { left, top, right: rect.right.wrapping_sub(self.border).max(left), bottom: rect.bottom.wrapping_sub(self.border).max(top) }
     }
 
     /// `rect` (クライアントの長方形) を囲むウィンドウの長方形。

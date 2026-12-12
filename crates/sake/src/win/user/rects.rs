@@ -5,6 +5,7 @@
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, read_rect_16, unsupported, write_guest};
 use crate::win::{Env, Reply, Windows};
+use super::Rect;
 
 /// RECT の関数。
 pub static APIS: [Api; 10] = [
@@ -43,8 +44,8 @@ fn read_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, add
 /// - 後: 4 つの語を書く
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn write_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32, rect: [i32; 4]) -> Result<(), End> {
-    let bytes: Vec<u8> = rect.iter().flat_map(|v| v.to_le_bytes()).collect();
+fn write_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32, [left, top, right, bottom]: [i32; 4]) -> Result<(), End> {
+    let bytes = Rect { left, top, right, bottom }.bytes();
     if write_guest(win, env, at, addr, &bytes)?.is_err() {
         return Err(unsupported(api, "書けない RECT"));
     }
@@ -109,19 +110,41 @@ fn copy_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dst, src]: [u32; 2])
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: 左右に dx・上下に dy だけ膨らませて TRUE。NULL なら FALSE
+/// - 後: 4 辺を変換して書き戻し TRUE。NULL なら FALSE
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn inflate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, dx, dy]: [u32; 3]) -> Result<Reply, End> {
-    const API: &str = "InflateRect";
+fn transform(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, [rect, dx, dy]: [u32; 3], op: fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End> {
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let [l, t, r, b] = read_rect_at(win, env, at, API, rect)?;
-    let (dx, dy) = (dx.cast_signed(), dy.cast_signed());
-    let out = [l.wrapping_sub(dx), t.wrapping_sub(dy), r.wrapping_add(dx), b.wrapping_add(dy)];
-    write_rect_at(win, env, at, API, rect, out)?;
+    let original = read_rect_at(win, env, at, api, rect)?;
+    let out = op(original, dx.cast_signed(), dy.cast_signed());
+    write_rect_at(win, env, at, api, rect, out)?;
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 左右に dx、上下に dy だけ広げる。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements)
+pub(super) const fn inflate([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4] {
+    [l.wrapping_sub(dx), t.wrapping_sub(dy), r.wrapping_add(dx), b.wrapping_add(dy)]
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 全体を dx・dy だけ平行移動する。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements)
+pub(super) const fn offset([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4] {
+    [l.wrapping_add(dx), t.wrapping_add(dy), r.wrapping_add(dx), b.wrapping_add(dy)]
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めないか書けない RECT なら `End`
+/// - 後: 左右に dx・上下に dy だけ膨らませて TRUE。NULL なら FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — メモリを読み書きするために借りる
+fn inflate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
+    transform(win, env, at, "InflateRect", args, inflate)
 }
 
 /// # 契約
@@ -130,16 +153,8 @@ fn inflate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, dx, dy]: [u
 /// - 後: dx・dy だけずらして TRUE。NULL なら FALSE
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn offset_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, dx, dy]: [u32; 3]) -> Result<Reply, End> {
-    const API: &str = "OffsetRect";
-    if rect == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let [l, t, r, b] = read_rect_at(win, env, at, API, rect)?;
-    let (dx, dy) = (dx.cast_signed(), dy.cast_signed());
-    let out = [l.wrapping_add(dx), t.wrapping_add(dy), r.wrapping_add(dx), b.wrapping_add(dy)];
-    write_rect_at(win, env, at, API, rect, out)?;
-    Ok(Reply::Return(TRUE))
+fn offset_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
+    transform(win, env, at, "OffsetRect", args, offset)
 }
 
 /// # 契約

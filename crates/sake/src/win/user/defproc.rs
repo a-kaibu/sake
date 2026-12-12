@@ -312,7 +312,7 @@ fn icon_message(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, mess
 /// # 契約
 /// - 前: なし
 /// - 拒む: wParam が 0 と 1 でないか、メニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていなければ `End`
-/// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウの wParam 0 は最後のエラーを 0 にする。枠の無いウィンドウは長方形を変えずに 0。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮めて書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
+/// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウの wParam 0 は最後のエラーを 0 にする。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮め、枠がなくても逆転した辺を補正して書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 最後のエラーを書いた後、書く途中か、計る DC を作った後で止まる
 fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
@@ -327,9 +327,6 @@ fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam
     // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
     if wparam == 0 && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
         win.set_last_error(env, at.thread, WinError::SUCCESS)?;
-    }
-    if menu.is_none() && insets == (super::frame::Insets { border: 0, top: 0 }) {
-        return Ok(Reply::Return(0));
     }
     let [left, top, right, bottom] = match words::<4>(win, env, lparam)? {
         Ok(fields) => fields.map(u32::cast_signed),

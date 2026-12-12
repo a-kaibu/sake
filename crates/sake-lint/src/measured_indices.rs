@@ -84,7 +84,7 @@ const KEEPS: [(&str, &str, &str); 61] = [
     (BUILD_RS, "guest.join(\"oemchar.golden\")", "OEM と ANSI の写しの表を guest/oemchar.golden から作らない"),
     (OEM_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/oem_table.rs\"));", "oem.rs が測った OEM と ANSI の写しの表を読まない"),
     (OEM_RS, "cp932::decode_one(byte, &[], Invalid::Fail)", "日本語の設定の OEM の写しを測った 932 の表で読まない (そのまま写すと思い込む)"),
-    (FRAME_RS, "right: rect.right.saturating_sub(self.border).max(left), bottom: rect.bottom.saturating_sub(self.border).max(top)", "枠より小さいウィンドウのクライアントを左・上に揃えない (実機は右を左より、下を上より小さくしない、guest/delphiapp.golden)"),
+    (FRAME_RS, "right: rect.right.wrapping_sub(self.border).max(left), bottom: rect.bottom.wrapping_sub(self.border).max(top)", "枠より小さいウィンドウのクライアントを左・上に揃えない (実機は右を左より、下を上より小さくしない、guest/delphiapp.golden)"),
     (FRAME_RS, "CAPTIONED_POPUP => WS_EX_WINDOWEDGE,", "題名の欄のあるポップアップに WS_EX_WINDOWEDGE を足さない (guest/delphiapp.golden)"),
     (USER_API_RS, "class.cursor, class.background, 0, class_name];", "GetClassInfoA が WNDCLASSA の名前に問うたポインタを書かない (guest/delphiapp.golden)"),
     (MENUS_RS, "const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];", "システムメニューの項目を実機 (guest/delphiapp.golden) の 7 つと違えた"),
@@ -246,7 +246,7 @@ fn ascii_lower(repo: &mut Repo) {
 
 /// 自己試験: 枠より小さいウィンドウのクライアントを揃えない。
 fn unclamped_client(repo: &mut Repo) {
-    repo.edit(FRAME_RS, |text| text.replace("right: rect.right.saturating_sub(self.border).max(left)", "right: rect.right.saturating_sub(self.border)"));
+    repo.edit(FRAME_RS, |text| text.replace("right: rect.right.wrapping_sub(self.border).max(left)", "right: rect.right.wrapping_sub(self.border)"));
 }
 
 /// 自己試験: GetClassInfoA が登録した名前のポインタを書く。

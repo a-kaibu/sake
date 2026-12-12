@@ -1,6 +1,6 @@
 //! user32 の座標計算。入力の端と、96 DPI の Windows で測った枠の大きさを確かめる。
 
-use super::{Point, Rect, frame, rects};
+use super::{Point, Rect, frame, monitors, rects};
 
 const COORDS: [i32; 5] = [i32::MIN, -1, 0, 1, i32::MAX];
 
@@ -9,6 +9,13 @@ const COORDS: [i32; 5] = [i32::MIN, -1, 0, 1, i32::MAX];
 /// - 後: 各軸に i32 の両端・-1・0・1 を取る 25 点を一度ずつ返す
 fn points() -> impl Iterator<Item = Point> {
     COORDS.into_iter().flat_map(|x| COORDS.into_iter().map(move |y| Point { x, y }))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 25 点から独立に選んだ対角二点を、順序と逆転を保って一度ずつ返す
+fn rectangles() -> impl Iterator<Item = Rect> {
+    points().flat_map(|a| points().map(move |b| Rect { left: a.x, top: a.y, right: b.x, bottom: b.y }))
 }
 
 /// i64 上で正確な和を求め、下位の 4 バイトを読む。
@@ -36,17 +43,85 @@ fn exhaustive_client_coordinates() {
 
 #[test]
 fn exhaustive_rect_geometry() {
-    for Point { x: left, y: top } in points() {
-        for Point { x: right, y: bottom } in points() {
+    for rect in rectangles() {
+        let Rect { left, top, right, bottom } = rect;
+        let width = left.abs_diff(left.max(right));
+        let height = top.abs_diff(top.max(bottom));
+        assert_eq!(rect.size(), (width, height));
+        for pt in points() {
+            let x = i64::from(pt.x).saturating_sub(i64::from(left));
+            let y = i64::from(pt.y).saturating_sub(i64::from(top));
+            assert_eq!(rect.contains(pt), (0..i64::from(width)).contains(&x) && (0..i64::from(height)).contains(&y));
+        }
+    }
+}
+
+/// 各バイト位置に 0 から 255 を一つずつ立て、同じ位置へ戻るだけでなく各辺の値も確認する。
+#[test]
+fn exhaustive_rect_byte_positions() {
+    for index in 0usize..16 {
+        for byte in 0..=u8::MAX {
+            let mut bytes = [0u8; 16];
+            bytes[index] = byte;
+            let mut words = [0i32; 4];
+            let shift = u32::try_from(index % 4).unwrap().wrapping_mul(8);
+            words[index / 4] = i32::from(byte).wrapping_shl(shift);
+            let [left, top, right, bottom] = words;
             let rect = Rect { left, top, right, bottom };
-            let width = left.abs_diff(left.max(right));
-            let height = top.abs_diff(top.max(bottom));
-            assert_eq!(rect.size(), (width, height));
-            for pt in points() {
-                let x = i64::from(pt.x).saturating_sub(i64::from(left));
-                let y = i64::from(pt.y).saturating_sub(i64::from(top));
-                assert_eq!(rect.contains(pt), (0..i64::from(width)).contains(&x) && (0..i64::from(height)).contains(&y));
-            }
+            assert_eq!(Rect::from_bytes(bytes), rect);
+            assert_eq!(rect.bytes(), bytes);
+        }
+    }
+}
+
+#[test]
+fn exhaustive_rect_displacements() {
+    for Rect { left, top, right, bottom } in rectangles() {
+        let edges = [left, top, right, bottom];
+        for Point { x, y } in points() {
+            let (dx, dy) = (i64::from(x), i64::from(y));
+            let (r, b) = (shifted(right, dx), shifted(bottom, dy));
+            assert_eq!(rects::offset(edges, x, y), [shifted(left, dx), shifted(top, dy), r, b]);
+            assert_eq!(rects::inflate(edges, x, y), [shifted(left, dx.saturating_neg()), shifted(top, dy.saturating_neg()), r, b]);
+        }
+    }
+}
+
+/// 題名つきと枠なしの WM_NCCALCSIZE。折り返した後の座標で逆転を調べる。
+#[test]
+fn exhaustive_client_edges() {
+    for rect in rectangles() {
+        for (border, upper) in [(0, 0), (8, 31)] {
+            let insets = frame::Insets { border, top: upper };
+            let left = shifted(rect.left, i64::from(border));
+            let top = shifted(rect.top, i64::from(upper));
+            let right = shifted(rect.right, i64::from(border).saturating_neg()).max(left);
+            let bottom = shifted(rect.bottom, i64::from(border).saturating_neg()).max(top);
+            assert_eq!(insets.client(rect), Rect { left, top, right, bottom });
+        }
+    }
+}
+
+/// 画面の各軸を整数の画素列として走査し、実際に残る最初と最後の画素を調べる。
+#[test]
+fn exhaustive_monitor_edges() {
+    let coords = |end: i32| [i32::MIN, -1, 0, 1, end.saturating_sub(1), end, end.saturating_add(1), i32::MAX];
+    let corners = || coords(1024).into_iter().flat_map(|x| coords(768).into_iter().map(move |y| Point { x, y }));
+    let pixels = |lo, hi, limit: i32| {
+        let mut hits = (0..limit).filter(|p| (lo..hi).contains(p));
+        let first = hits.next()?;
+        Some((first, hits.next_back().unwrap_or(first).saturating_add(1)))
+    };
+    for a in corners() {
+        let inside = (0..1024).contains(&a.x) && (0..768).contains(&a.y);
+        assert_eq!(monitors::screen().contains(a), inside);
+        for b in corners() {
+            let rect = Rect { left: a.x, top: a.y, right: b.x, bottom: b.y };
+            let overlap = pixels(a.x, b.x, 1024).zip(pixels(a.y, b.y, 768));
+            let expected = overlap.map(|((left, right), (top, bottom))| Rect { left, top, right, bottom });
+            assert_eq!(monitors::clipped(rect), expected, "{rect:?}");
+            let found = if a.x < b.x && a.y < b.y { expected.is_some() } else { inside };
+            assert_eq!(monitors::on_screen(rect), found, "{rect:?}");
         }
     }
 }

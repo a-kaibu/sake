@@ -13,13 +13,12 @@
 //!   (隠れていても) で決め、無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。NULL の窓は旗 0 で NULL、他は画面。
 //!   旗は窓や矩形より先に確かめる。見つかったときも見つからないときも最後のエラーは変えない。
 
-use super::Rect;
 use super::input::SCREEN;
+use super::{Point, Rect, rects};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, read_bytes, unsupported, write_guest};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
-use crate::win::gdi::surface::Area;
 use crate::win::{Env, Reply, Windows};
 
 /// 画面の関数。
@@ -69,28 +68,34 @@ const fn default_of(flags: u32) -> Option<Default> {
 /// # 契約
 /// - 前: なし
 /// - 後: (0, 0) から画面の大きさまで @test(the_monitors_scenario_translated_matches_windows)
-const fn screen() -> Rect {
+pub(super) const fn screen() -> Rect {
     Rect { left: 0, top: 0, right: SCREEN.x, bottom: SCREEN.y }
 }
 
-/// 矩形の範囲。
+/// 列挙と検索に共通する画面内の範囲。列挙では空を点に読み替えない。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 同じ四辺の範囲 @test(the_monitors_scenario_translated_matches_windows)
-fn area(rect: Rect) -> Area {
-    Area { left: i64::from(rect.left), top: i64::from(rect.top), right: i64::from(rect.right), bottom: i64::from(rect.bottom) }
+/// - 拒む: 画面との交差が空なら `None` @test(exhaustive_monitor_edges)
+/// - 後: 画面と重なる部分 @test(exhaustive_monitor_edges)
+pub(super) fn clipped(rect: Rect) -> Option<Rect> {
+    let edges = |r: Rect| [r.left, r.top, r.right, r.bottom];
+    let overlap = rects::intersection(edges(rect), edges(screen()));
+    let [left, top, right, bottom] = overlap;
+    (!rects::empty(overlap)).then_some(Rect { left, top, right, bottom })
 }
 
 /// 矩形が画面と重なるか。空の矩形は左上の点が画面にあるか。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 空でなければ画面との重なりが空でないか、空なら左上の点を画面が含むか @test(the_monitors_scenario_translated_matches_windows)
-fn on_screen(rect: Rect) -> bool {
-    let rect = area(rect);
-    let screen = area(screen());
-    if rect.is_empty() { screen.contains(rect.left, rect.top) } else { !screen.intersect(rect).is_empty() }
+/// - 後: 空でなければ画面との重なりが空でないか、空なら左上の点を画面が含むか @test(exhaustive_monitor_edges)
+pub(super) fn on_screen(rect: Rect) -> bool {
+    if rects::empty([rect.left, rect.top, rect.right, rect.bottom]) {
+        screen().contains(Point { x: rect.left, y: rect.top })
+    } else {
+        clipped(rect).is_some()
+    }
 }
 
 /// 見つかったかと旗から、MonitorFrom* の答え (最後のエラーは変えない)。
@@ -116,18 +121,17 @@ fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip
     if dc != 0 {
         return Err(unsupported(API, "DC を渡した列挙"));
     }
-    let mut reach = area(screen());
-    if clip != 0 {
+    let rect = if clip == 0 {
+        screen()
+    } else {
         match read_bytes::<16>(win, env, at, clip)? {
-            Ok(bytes) => reach = reach.intersect(area(Rect::from_bytes(bytes))),
+            Ok(bytes) => match clipped(Rect::from_bytes(bytes)) {
+                Some(rect) => rect,
+                None => return Ok(Reply::Return(TRUE)),
+            },
             Err(reply) => return Ok(reply),
         }
-    }
-    if reach.is_empty() {
-        return Ok(Reply::Return(TRUE));
-    }
-    let side = |value: i64| i32::try_from(value).map_err(|_| unsupported(API, "画面の外の重なり"));
-    let rect = Rect { left: side(reach.left)?, top: side(reach.top)?, right: side(reach.right)?, bottom: side(reach.bottom)? };
+    };
     let args = vec![Arg::Value(PRIMARY), Arg::Value(0), Arg::Block(rect.bytes().to_vec()), Arg::Value(data)];
     Ok(Reply::Call(Callback { target: proc, args, then: Then::Result }))
 }
@@ -186,7 +190,7 @@ fn answer(win: &mut Windows, env: &mut Env<'_>, at: At, found: bool, flags: u32)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn monitor_from_point(win: &mut Windows, env: &mut Env<'_>, at: At, [x, y, flags]: [u32; 3]) -> Result<Reply, End> {
-    let found = area(screen()).contains(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
+    let found = screen().contains(Point { x: x.cast_signed(), y: y.cast_signed() });
     answer(win, env, at, found, flags)
 }
 
