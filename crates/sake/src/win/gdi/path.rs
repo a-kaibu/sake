@@ -432,43 +432,60 @@ fn floor_div_fixed(a: i128, b: i128) -> i128 {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 塗る途中で止まる
 fn stroke_segment_fixed(win: &mut Windows, env: &mut Env<'_>, target: &super::draw::Target, p0: (i64, i64), p1: (i64, i64), color: u32) -> Result<(), End> {
-    let dx = p1.0.saturating_sub(p0.0);
-    let dy = p1.1.saturating_sub(p0.1);
+    // 格子交差量子化 (GDI.LINE.GIQ — kikizake のモデル): 画素は線分がその菱形
+    // (開いた |dx|+|y| < 1/2 に右と下の角を足したもの) を横切れば灯り、線分が菱形の
+    // 中で終わるなら灯らない。ちょうど対角に沿う線は下の辺の規則
+    let (dx, dy) = (i128::from(p1.0 - p0.0), i128::from(p1.1 - p0.1));
     if dx == 0 && dy == 0 {
         return Ok(());
     }
-    let xmajor = dx.saturating_abs() >= dy.saturating_abs();
-    // 主軸に沿って線分の向きに進める — (along, across) の組。 da は符号つき
-    let (a0, c0, a1, c1) = if xmajor { (p0.0, p0.1, p1.0, p1.1) } else { (p0.1, p0.0, p1.1, p1.0) };
-    let da = i128::from(a1.saturating_sub(a0));
-    if da == 0 {
+    let px = |v: i64| v.div_euclid(16);
+    let (x0, x1) = (px(p0.0.min(p1.0)) - 1, px(p0.0.max(p1.0)) + 2);
+    let (y0, y1) = (px(p0.1.min(p1.1)) - 1, px(p0.1.max(p1.1)) + 2);
+    let (ax, ay) = (i128::from(p0.0), i128::from(p0.1));
+    let end = (i128::from(p1.0), i128::from(p1.1));
+    let diagonal = dx.abs() == dy.abs() && (p0.0 + if dx == dy { -p0.1 } else { p0.1 }).rem_euclid(16) == 8;
+    // 角 (x, y) が線分の上 — 共線で両端の間
+    let on = |x: i128, y: i128| -> bool {
+        let (ux, uy) = (x - ax, y - ay);
+        dx * uy - dy * ux == 0 && (0..=dx * dx + dy * dy).contains(&(ux * dx + uy * dy))
+    };
+    let inside = |p: (i128, i128), c: (i128, i128)| -> bool { (p.0 - c.0).abs() + (p.1 - c.1).abs() < 8 || p == (c.0 + 8, c.1) || p == (c.0, c.1 + 8) };
+    // 線分から c への最小の L1 距離は端か x/y が c を横切るところ — t = n/d で比較
+    let crosses = |c: (i128, i128)| -> bool {
+        let (ox, oy) = (ax - c.0, ay - c.1);
+        let mut ts: Vec<(i128, i128)> = vec![(0, 1), (1, 1)];
+        if dx != 0 {
+            ts.push(if dx > 0 { (-ox, dx) } else { (ox, -dx) });
+        }
+        if dy != 0 {
+            ts.push(if dy > 0 { (-oy, dy) } else { (oy, -dy) });
+        }
+        ts.iter().any(|&(n, d)| (0..=d).contains(&n) && (ox * d + n * dx).abs() + (oy * d + n * dy).abs() < 8 * d) || on(c.0 + 8, c.1) || on(c.0, c.1 + 8)
+    };
+    if diagonal {
+        // 対角はどの開いた菱形にも触れない — 下の辺 (x-y なら左下・x+y なら右下) に
+        // 沿う画素を灯す。ただし端を持つ画素は除く
+        let (lo, hi) = (p0.0.min(p1.0), p0.0.max(p1.0));
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let (cx, cy) = (i64::from(x) * 16, i64::from(y) * 16);
+                let (ex0, ex1) = if dx == dy { (cx - 8, cx) } else { (cx, cx + 8) };
+                let on_line = dx * i128::from(cy - p0.1) == dy * i128::from(if dx == dy { cx - 8 } else { cx + 8 } - p0.0);
+                if on_line && lo.max(ex0) <= hi.min(ex1) && !(ex0..=ex1).contains(&p1.0) {
+                    paint_stroke_pixel(win, env, target, x, y, color)?;
+                }
+            }
+        }
         return Ok(());
     }
-    let dc = i128::from(c1.saturating_sub(c0));
-    let forward = da > 0;
-    // 最初の画素 — 進行方向の整数の位置: 正なら ceil(a0/16)・負なら floor(a0/16)
-    let first = if forward {
-        floor_div_fixed(i128::from(a0) + 15, 16)
-    } else {
-        floor_div_fixed(i128::from(a0), 16)
-    };
-    let mut apx = first;
-    // 終わりの端は排他 — (apx*16 - a1) の向きつき符号が負の間進む
-    loop {
-        let along_fixed = apx.saturating_mul(16);
-        let past_end = if forward { along_fixed >= i128::from(a1) } else { along_fixed <= i128::from(a1) };
-        if past_end {
-            break;
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let c = (i128::from(x) * 16, i128::from(y) * 16);
+            if crosses(c) && !inside(end, c) {
+                paint_stroke_pixel(win, env, target, x, y, color)?;
+            }
         }
-        // 従軸 — c0 + (along - a0)・dc/da を厳密な有理数で。画素は半は下: ceil((v-8)/16)
-        let num = i128::from(c0) * da + (along_fixed - i128::from(a0)) * dc;
-        // v[固定] = num/da — 画素 = ceil((v - 8)/16) = ceil((num - 8*da)/(16*da))
-        let cpx = ceil_div_general(num - da * 8, da * 16);
-        let (x, y) = if xmajor { (apx, cpx) } else { (cpx, apx) };
-        let xi = i64::try_from(x).unwrap_or(if x < 0 { i64::MIN } else { i64::MAX });
-        let yi = i64::try_from(y).unwrap_or(if y < 0 { i64::MIN } else { i64::MAX });
-        paint_stroke_pixel(win, env, target, xi, yi, color)?;
-        apx = if forward { apx.saturating_add(1) } else { apx.saturating_sub(1) };
     }
     Ok(())
 }
@@ -682,6 +699,33 @@ pub(super) fn path_to_region(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u
 /// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: パスの領域 (図は暗に閉じ、ベジェは展開し、塗りの規則で走査)。閉じたパスが無ければ None
+/// 速い充填の図形か — 1 図形で 40 点以下、y の向きが上がって下がる転回を 2 回までしか
+/// しない (GDI.RGN.LOOSE — kikizake のモデル)。転回のない図形は領域の下端が緩まない。
+/// # 契約
+/// - 前: `figures` は 28.4 の頂点列
+/// - 後: 速い充填なら true
+fn fast_fill_figures(figures: &[Vec<(i64, i64)>]) -> bool {
+    let [p] = figures else { return false };
+    if p.len() > 40 {
+        return false;
+    }
+    let ys: Vec<i64> = p.iter().map(|q| q.1).collect();
+    let n = ys.len();
+    if n == 0 {
+        return true;
+    }
+    // y の増減の符号の列 (水平は除く)
+    let d: Vec<bool> = (0..n).filter_map(|i| {
+        let (a, b) = (ys[i], ys[(i + 1) % n]);
+        (a != b).then_some(b > a)
+    }).collect();
+    if d.is_empty() {
+        return true;
+    }
+    let turns = (0..d.len()).filter(|&i| d[i] != d[(i + 1) % d.len()]).count();
+    turns <= 2
+}
+
 fn region_of_path(win: &Windows, dc: u32) -> Option<super::surface::Region> {
     let winding = win.gdi.dc_ref(Hgdi(dc)).is_some_and(|state| state.attributes.polyfill == 2);
     let points = &closed_path(win, dc)?.points;
@@ -700,9 +744,13 @@ fn region_of_path(win: &Windows, dc: u32) -> Option<super::surface::Region> {
         region = combine_scanline(region.areas(), piece.areas(), Mode::Or);
     }
     if ymax > i64::MIN {
-        // ymax は 16 倍 — 画素には切り上げ (実機の rcBound は ceil)
+        // 下端は頂点の最大の切り上げまで緩むことがある — ただし速い充填の図形
+        // (1 図形で 40 点以下・y の向きの転回が 2 回まで) では緩まない
+        // (kikizake path loose-41・curve-76/80 と rgn のモデル — GDI.RGN.LOOSE)
         let bottom = ymax.div_euclid(16) + i64::from(ymax.rem_euclid(16) != 0);
-        region = region.with_extended_bottom(bottom);
+        if !fast_fill_figures(&figures) {
+            region = region.with_extended_bottom(bottom);
+        }
     }
     Some(region)
 }
