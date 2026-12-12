@@ -455,8 +455,23 @@ fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
 /// - 後: 反時計回りの象限 `quadrant` の 3 点
 /// - 変える: なし
 fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant: i32) -> [(i64, i64); 3] {
+    full_quadrant_points_dir(arcbox, w, h, quadrant, false)
+}
+
+/// `cw` が立つと鉛直の magic は負めた h に掛けて符号を戻す — 時計回りの構築を逆順にたどると
+/// 反時計回りの `±magic(h)` は `∓magic(-h)` になる (床の非対称で ±1 違う — 楕円の実機確定と同じ機構)。
+///
+/// # 契約
+/// - 前: `w` と `h` はこの象限の楕円の半分のベクトル
+/// - 後: 反時計回りの象限 `quadrant` の 3 点 (cw なら時計回りを逆順にした構築)
+/// - 変える: なし
+fn full_quadrant_points_dir(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant: i32, cw: bool) -> [(i64, i64); 3] {
     let mw = (inset_magic(w.0), inset_magic(w.1));
-    let mh = (inset_magic(h.0), inset_magic(h.1));
+    let mh = if cw {
+        (inset_magic(h.0.wrapping_neg()).wrapping_neg(), inset_magic(h.1.wrapping_neg()).wrapping_neg())
+    } else {
+        (inset_magic(h.0), inset_magic(h.1))
+    };
     match quadrant.rem_euclid(4) {
         0 => [fixed_sub(arcbox.a, mh), fixed_sub(arcbox.a, mw), fixed_sub(arcbox.a, w)],
         1 => [fixed_add(arcbox.b, mw), fixed_sub(arcbox.b, mh), fixed_sub(arcbox.b, h)],
@@ -473,6 +488,16 @@ fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant:
 /// - 変える: chain
 fn append_full_quadrant(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, quadrant: i32) {
     chain.extend(full_quadrant_points(arcbox, arcbox.w, arcbox.h, quadrant));
+}
+
+/// cw 版 — `full_quadrant_points_dir` に渡す。
+///
+/// # 契約
+/// - 前: `chain` の最後はこの象限の始点
+/// - 後: 象限の 3 点を足した列
+/// - 変える: chain
+fn append_full_quadrant_dir(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, quadrant: i32, cw: bool) {
+    chain.extend(full_quadrant_points_dir(arcbox, arcbox.w, arcbox.h, quadrant, cw));
 }
 
 /// 象限の始まりの単位ベクトル。
@@ -517,7 +542,7 @@ pub(super) enum RoundRectSeg {
 /// - 後: 始点 (右辺の上の角の終わり) と反時計回りの区間の列。最後の区間の終点は始点と同じ位置
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn roundrect_controls(l: i64, t: i64, r: i64, b: i64, corner: (i32, i32)) -> ((i64, i64), Vec<RoundRectSeg>) {
+pub(super) fn roundrect_controls_dir(l: i64, t: i64, r: i64, b: i64, corner: (i32, i32), cw: bool) -> ((i64, i64), Vec<RoundRectSeg>) {
     let arcbox = ArcBox::new(l, t, r, b);
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let half_w = ef_half_diff(ir, il);
@@ -538,10 +563,10 @@ pub(super) fn roundrect_controls(l: i64, t: i64, r: i64, b: i64, corner: (i32, i
     let w = (rounded(small(arcbox.w.0) * sx), rounded(small(arcbox.w.1) * sx));
     let h = (rounded(small(arcbox.h.0) * sy), rounded(small(arcbox.h.1) * sy));
     let start = fixed_sub(arcbox.a, h);
-    let q0 = full_quadrant_points(&arcbox, w, h, 0);
-    let q1 = full_quadrant_points(&arcbox, w, h, 1);
-    let q2 = full_quadrant_points(&arcbox, w, h, 2);
-    let q3 = full_quadrant_points(&arcbox, w, h, 3);
+    let q0 = full_quadrant_points_dir(&arcbox, w, h, 0, cw);
+    let q1 = full_quadrant_points_dir(&arcbox, w, h, 1, cw);
+    let q2 = full_quadrant_points_dir(&arcbox, w, h, 2, cw);
+    let q3 = full_quadrant_points_dir(&arcbox, w, h, 3, cw);
     let segments = vec![
         RoundRectSeg::Bezier(q0),
         RoundRectSeg::Line(fixed_add(arcbox.b, w)),
@@ -563,7 +588,7 @@ pub(super) fn roundrect_controls(l: i64, t: i64, r: i64, b: i64, corner: (i32, i
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn roundrect_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
-    let (start, segments) = roundrect_controls(l, t, r, b, corner);
+    let (start, segments) = roundrect_controls_dir(l, t, r, b, corner, false);
     let mut chain = vec![start];
     for segment in segments {
         match segment {
@@ -596,6 +621,19 @@ pub(super) struct ArcGeometry {
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64, i64)) -> Result<ArcGeometry, End> {
+    arc_geometry_dir(api, l, t, r, b, start, end, false)
+}
+
+/// 方向つきの弧の構築 — `cw` は鉛直の magic の符号を反転するだけで、径の点の解釈と象限の
+/// たどりは同じ (時計回りの弧は径の点を入れ替えてこの関数を呼び逆順にたどる — pathrec)。
+///
+/// # 契約
+/// - 前: 座標は装置の画素。`start` と `end` は中心から径を引く点
+/// - 拒む: 32 ビットの平坦化器の届かない大きさなら `End`
+/// - 後: 弧の制御点と折れ線と中心
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn arc_geometry_dir(api: &'static str, l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64, i64), cw: bool) -> Result<ArcGeometry, End> {
     let arcbox = ArcBox::new(l, t, r, b);
     let (a0, q0) = radial_angle(l, t, r, b, start);
     let (a1, q1) = radial_angle(l, t, r, b, end);
@@ -617,7 +655,7 @@ pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, st
         append_partial(&mut controls, &arcbox, v0, a0, axis_vector(qnext), boundary_angle);
         let mut quadrant = qnext;
         while quadrant != q1 {
-            append_full_quadrant(&mut controls, &arcbox, quadrant);
+            append_full_quadrant_dir(&mut controls, &arcbox, quadrant, cw);
             quadrant = quadrant.checked_add(1).unwrap_or(0).rem_euclid(4);
         }
         let start_angle = AXIS_ANGLE.get(usize::try_from(q1).unwrap_or(0)).copied().unwrap_or(0.0);

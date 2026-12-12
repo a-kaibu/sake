@@ -4023,6 +4023,12 @@ pub(super) fn polyline_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
     if count < 1 {
         return Ok(Reply::Return(FALSE));
     }
+    if super::path::is_recording(win, dc) {
+        super::pathrec::record_polyto(win, env, dc, points, count, false)?;
+        // 位置は最後の点に移る
+        set_position_to_point(win, env, API, dc, points, count.saturating_sub(1))?;
+        return Ok(Reply::Return(TRUE));
+    }
     let target = target(win, API, dc)?;
     let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     let spots = read_points(win, env, API, &target, points, count)?;

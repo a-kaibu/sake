@@ -444,7 +444,7 @@ pub(super) fn record_rectangle(win: &mut Windows, dc: u32, left: i32, top: i32, 
 /// - 後: 角をベジェ・辺を線として一周分足す (最後は閉じる印つき)
 /// - 変える: win
 pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32, right: i32, bottom: i32, width: i32, height: i32) {
-    use super::arc::{RoundRectSeg, roundrect_controls};
+    use super::arc::{RoundRectSeg, roundrect_controls_dir};
     let counterclockwise = ccw(win, dc);
     // 箱の入力の点は整数の装置に丸める — 角の構築は win32k の整数規則 (arc.rs) をそのまま使う
     let (dl, dt, dr, db) = device_box(win, dc, left, top, right, bottom);
@@ -454,7 +454,7 @@ pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32,
     if ir - il == 0 || ib - it == 0 {
         return;
     }
-    let (start, segments) = roundrect_controls(il, it, ir, ib, (width, height));
+    let (start, segments) = roundrect_controls_dir(il, it, ir, ib, (width, height), !counterclockwise);
     // 28.4 固定小数点を連続の装置の座標に戻す (16 で割るだけ — 値は正確)
     let px = |p: (i64, i64)| (p.0 as f64 / 16.0, p.1 as f64 / 16.0);
     // 区間の列を点の列にほぐす: (点, 種類) — ベジェは 3 点ずつ
@@ -566,7 +566,7 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
     // win32k は反時計回りにだけ構築する — 時計回りは径の点を入れ替えて構築し逆順にたどる
     // (upstream の描画が gdiarc.golden で三者一致した規則)
     let (arc_start, arc_end) = if counterclockwise { ((dsx, dsy), (dex, dey)) } else { ((dex, dey), (dsx, dsy)) };
-    let geometry = super::arc::arc_geometry(
+    let geometry = super::arc::arc_geometry_dir(
         "Arc",
         as_i64(dl),
         as_i64(dt),
@@ -574,6 +574,7 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
         as_i64(db),
         (as_i64(arc_start.0), as_i64(arc_start.1)),
         (as_i64(arc_end.0), as_i64(arc_end.1)),
+        !counterclockwise,
     );
     let geometry = match geometry {
         Ok(g) => g,
