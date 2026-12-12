@@ -21,6 +21,8 @@ impl WinError {
     pub const NOT_ENOUGH_MEMORY: WinError = WinError(8);
     /// ERROR_NO_MORE_FILES (FindNextFileA の終わり)
     pub const NO_MORE_FILES: WinError = WinError(18);
+    /// ERROR_BAD_NETPATH (UNC の名前 — ネットワークに繋がないので道筋は常に無い)
+    pub const BAD_NETPATH: WinError = WinError(53);
     /// ERROR_BAD_LENGTH
     pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION

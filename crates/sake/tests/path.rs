@@ -111,7 +111,9 @@ mod path {
                     }
                 }
                 Err(PathError::Guest(error)) => {
-                    prop_assert!(error == WinError::INVALID_NAME || (error == WinError::PATH_NOT_FOUND && name.is_empty()));
+                    // INVALID_NAME は使えない文字、PATH_NOT_FOUND は空の名前と C: 以外のドライブ、
+                    // BAD_NETPATH は UNC、FILE_NOT_FOUND は \\.\ と \\?\ の残り。
+                    prop_assert!([WinError::INVALID_NAME, WinError::PATH_NOT_FOUND, WinError::BAD_NETPATH, WinError::FILE_NOT_FOUND].contains(&error), "{error:?} in {name:?}");
                 }
                 Err(PathError::Unsupported(_)) => {}
             }
@@ -122,7 +124,23 @@ mod path {
     fn refused_forms_are_refused() {
         assert_eq!(resolve(b"", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
         assert_eq!(resolve(b"a<b", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::INVALID_NAME)));
-        for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a:b", b"a.", b"a ", b"CON", b"com1.txt", b"\xE3\x81\x82"] {
+        // guest/pathcases.golden の実機の答え: UNC は BAD_NETPATH、C: 以外のドライブは PATH_NOT_FOUND。
+        assert_eq!(resolve(b"\\\\server\\share", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::BAD_NETPATH)));
+        assert_eq!(resolve(b"D:\\a", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        assert_eq!(resolve(b"Q:\\x", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        // 末尾の点と空白は剥がれる (guest/pathcases.golden の attr.dot_*・attr.space_*)。
+        assert_eq!(resolve(b"a.", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["a".to_owned()]));
+        assert_eq!(resolve(b"a ", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["a".to_owned()]));
+        assert_eq!(resolve(b"a. . ", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["a".to_owned()]));
+        // 点だけの部分は点の数だけ戻る (guest/pathcases.golden の attr.in_dots3)。
+        assert_eq!(resolve(b"a\\...\\b", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["b".to_owned()]));
+        assert_eq!(resolve(b"a\\b\\....\\c", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["c".to_owned()]));
+        // \\?\C: は剥がして解決する。
+        assert_eq!(resolve(b"\\\\?\\C:\\x\\y", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["x".to_owned(), "y".to_owned()]));
+        assert_eq!(resolve(b"\\\\.\\C:\\x", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::FILE_NOT_FOUND)));
+        // `a:b` はドライブ A: からの相対名と読むので、ドライブの失敗になる (ストリームではない)。
+        assert_eq!(resolve(b"a:b", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        for name in [&b"x.y:z"[..], b"CON", b"com1.txt", b"\xE3\x81\x82"] {
             assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Unsupported(_))), "{name:?}");
         }
     }

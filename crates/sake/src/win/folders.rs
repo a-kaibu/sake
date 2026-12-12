@@ -125,7 +125,9 @@ pub(crate) fn read_path_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'stat
         return read_path(win, env, at, api, name);
     }
     if name == 0 {
-        return Err(unsupported(api, "NULL の名前"));
+        // NULL の名前はファイルの関数では空の名前と同じく ERROR_PATH_NOT_FOUND (guest/pathcases.golden
+        // の attr.null — 実機はクラッシュしない)。
+        return Ok(Named::Fail(WinError::PATH_NOT_FOUND));
     }
     let mut units = Vec::new();
     loop {
@@ -181,7 +183,10 @@ pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
 /// - 失敗: 変えうる env — kome の失敗
 pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if name == 0 {
-        return Err(unsupported(api, "NULL の名前"));
+        // NULL の名前は空の名前と同じく ERROR_PATH_NOT_FOUND (guest/pathcases.golden の attr.null・
+        // create.null・delete.null・find.null — 実機はクラッシュしない)。SetCurrentDirectoryA は
+        // ERROR_INVALID_PARAMETER と違うので、そちらは呼び出し元で扱う。
+        return Ok(Ok(Vec::new()));
     }
     let limit = MAX_PATH_CHARS.saturating_add(1);
     match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
@@ -208,6 +213,11 @@ fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name:
         Named::Raise(reply) => return Ok(reply),
     };
     if path.parts().is_empty() {
+        // 名前の無い道筋は根か現在のディレクトリ — CreateDirectory では既にあるので
+        // ERROR_ALREADY_EXISTS (guest/pathcases.golden の mkdir.dot・mkdir.root)。消す方は未測定。
+        if matches!(change, Change::CreateDirectory) {
+            return win.fail(env, at.thread, WinError::ALREADY_EXISTS, FALSE);
+        }
         return Err(unsupported(api, "名前の無い道筋 (根か現在のディレクトリ)"));
     }
     if matches!(change, Change::RemoveDirectory) && path.folded() == win.current_dir.folded() {
@@ -448,6 +458,11 @@ fn get_windows_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [buffer
 /// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
 fn set_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "SetCurrentDirectoryA";
+    if name == 0 {
+        // NULL の名前だけは ERROR_INVALID_PARAMETER — ファイルの関数の ERROR_PATH_NOT_FOUND と違う
+        // (guest/pathcases.golden の setdir.null)。
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    }
     let text = match read_name(win, env, at, API, name)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),

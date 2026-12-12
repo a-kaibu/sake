@@ -87,8 +87,8 @@ pub const MAX_PATH_CHARS: usize = 259;
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
-/// - 後: `code_page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
+/// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME、UNC は BAD_NETPATH、`\\?\` は剥がして解決・`\\.\` は FILE_NOT_FOUND、C: 以外のドライブは PATH_NOT_FOUND (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、ストリーム、DOS のデバイスの名前は扱わない
+/// - 後: `code_page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、部分の末尾の点と空白を剥がした (剥がす前の点だけの部分は点の数だけ戻る)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
 pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<HostPath, PathError> {
     if name.len() > MAX_PATH_CHARS {
@@ -125,14 +125,28 @@ pub fn resolve_wide(text: &str, current: &HostPath) -> Result<HostPath, PathErro
 fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
     let separator = |c: char| c == '\\' || c == '/';
     if text.starts_with(separator) && text.chars().nth(1).is_some_and(separator) {
-        return Err(PathError::Unsupported("UNC とデバイスの名前空間"));
+        // UNC は ERROR_BAD_NETPATH (guest/pathcases.golden の attr.unc_*)。\\?\C:\... は拡張の
+        // 名前で、実機は prefix を剥がして普通に解決する — 剥がして続ける (ただし実機では拡張の
+        // 名前では末尾の点・空白の剥がしが効かない — その差は扱わない)。\\.\ はデバイスの
+        // 名前空間そのもので、sake は扱わないので問い合わせの失敗 (ERROR_FILE_NOT_FOUND) として返す。
+        if text.chars().nth(2) == Some('.') {
+            return Err(PathError::Guest(WinError::FILE_NOT_FOUND));
+        }
+        if text.chars().nth(2) == Some('?') && text.chars().nth(3).is_some_and(separator) {
+            let inner = &text[4..];
+            if inner.len() >= 3 && inner.as_bytes()[1] == b':' && separator(inner.chars().nth(2).unwrap_or(' ')) {
+                return resolve_text(inner, current);
+            }
+            return Err(PathError::Guest(WinError::FILE_NOT_FOUND));
+        }
+        return Err(PathError::Guest(WinError::BAD_NETPATH));
     }
     // 残りの切れ端の型紙 (`[drive, b':', tail @ ..]`) は Flux が扱えないので、位置で読む。
     let bytes = text.as_bytes();
     let rest = match (bytes.first(), bytes.get(1)) {
         (Some(drive), Some(b':')) if drive.is_ascii_alphabetic() => {
             if !drive.eq_ignore_ascii_case(&b'C') {
-                return Err(PathError::Unsupported("C: 以外のドライブ"));
+                return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
             }
             text.get(2..).unwrap_or_default()
         }
@@ -140,25 +154,34 @@ fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
     };
     let mut parts: Vec<String> = if rest.starts_with(separator) { Vec::new() } else { current.parts().to_vec() };
     for part in rest.split(separator) {
-        match part {
-            "" | "." => {}
-            ".." => {
+        // 末尾の点と空白は Windows が部分ごとに剥がす (guest/pathcases.golden の attr.dot_*・
+        // attr.space_*・attr.dotspace — 剥がした名前で既存のファイルに着く)。点だけの部分は
+        // 剥がす前に読む: . は現在、点が一つ増えるごとに一つ上 (`...` は 2 つ上 — guest/pathcases.golden
+        // の attr.in_dots3 は pcdir\pcfile.txt に着かず PATH_NOT_FOUND)。剥がすと空になる部分は
+        // INVALID_NAME (実機未測定 — 測ったら見直す)。
+        if !part.is_empty() && part.bytes().all(|byte| byte == b'.') {
+            for _ in 1..part.len() {
                 parts.pop();
             }
+            continue;
+        }
+        match part {
+            "" => {}
             _ => {
-                if part.chars().any(forbidden) {
+                let stripped = part.trim_end_matches(['.', ' ']);
+                if stripped.is_empty() {
                     return Err(PathError::Guest(WinError::INVALID_NAME));
                 }
-                if part.contains(':') {
+                if stripped.chars().any(forbidden) {
+                    return Err(PathError::Guest(WinError::INVALID_NAME));
+                }
+                if stripped.contains(':') {
                     return Err(PathError::Unsupported("名前の中のコロン (ストリーム)"));
                 }
-                if part.ends_with(['.', ' ']) {
-                    return Err(PathError::Unsupported("点または空白で終わる名前"));
-                }
-                if is_device(part) {
+                if is_device(stripped) {
                     return Err(PathError::Unsupported("DOS のデバイスの名前"));
                 }
-                parts.push(part.to_owned());
+                parts.push(stripped.to_owned());
             }
         }
     }
