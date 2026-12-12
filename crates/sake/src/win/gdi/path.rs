@@ -700,16 +700,14 @@ pub(super) fn path_to_region(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u
     Ok(Reply::Return(handle))
 }
 
-/// パスから領域を組み立てる — 図は暗に閉じ、ベジェは展開し、塗りの規則で走査する。
-/// # 契約
-/// - 前: なし
-/// - 拒む: 失敗しない
-/// - 後: パスの領域 (図は暗に閉じ、ベジェは展開し、塗りの規則で走査)。閉じたパスが無ければ None
 /// 速い充填の図形か — 1 図形で 40 点以下、y の向きが上がって下がる転回を 2 回までしか
 /// しない (GDI.RGN.LOOSE — kikizake のモデル)。転回のない図形は領域の下端が緩まない。
 /// # 契約
 /// - 前: `figures` は 28.4 の頂点列
+/// - 拒む: 失敗しない
 /// - 後: 速い充填なら true
+/// - 変える: なし
+/// - 失敗: 何も変えない
 fn fast_fill_figures(figures: &[Vec<(i64, i64)>]) -> bool {
     let [p] = figures else { return false };
     if p.len() > 40 {
@@ -732,6 +730,13 @@ fn fast_fill_figures(figures: &[Vec<(i64, i64)>]) -> bool {
     turns <= 2
 }
 
+/// パスから領域を組み立てる — 図は暗に閉じ、ベジェは展開し、塗りの規則で走査する。
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: パスの領域。閉じたパスが無ければ None
+/// - 変える: なし
+/// - 失敗: 何も変えない
 fn region_of_path(win: &Windows, dc: u32) -> Option<super::surface::Region> {
     let winding = win.gdi.dc_ref(Hgdi(dc)).is_some_and(|state| state.attributes.polyfill == 2);
     let points = &closed_path(win, dc)?.points;

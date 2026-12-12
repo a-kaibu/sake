@@ -715,7 +715,10 @@ pub(super) fn arc_geometry_dir(api: &'static str, l: i64, t: i64, r: i64, b: i64
 ///
 /// # 契約
 /// - 前: `(x, y)` は装置の円の中心、`radius` は装置の半径 (どちらも論理の整数が来る想定)
+/// - 拒む: 失敗しない
 /// - 後: 弧の始点 (28.4) とベジェの区画の列 (各 3 点・28.4)。構築できなければ None
+/// - 変える: なし
+/// - 失敗: 何も変えない
 pub(super) fn anglearc_beziers(x: i32, y: i32, radius: u32, start: f32, sweep: f32) -> Option<((i64, i64), Vec<[(i64, i64); 3]>)> {
     let rad = i32::try_from(radius).ok()?;
     let (l, t, r, b) = (x.checked_sub(rad)?, y.checked_sub(rad)?, x.checked_add(rad)?, y.checked_add(rad)?);
@@ -881,7 +884,10 @@ fn signed_inset(v: i32, up: bool) -> i32 {
 ///
 /// # 契約
 /// - 前: `lo` <= `hi` は整列した論理の端
+/// - 拒む: 失敗しない
 /// - 後: 28.4 の箱の両端か None
+/// - 変える: なし
+/// - 失敗: 何も変えない
 fn ellipse_axis(lo: i32, hi: i32) -> Option<(i32, i32)> {
     let (a, b) = (lo.wrapping_mul(16), hi.wrapping_mul(16));
     let w = b.wrapping_sub(a);
@@ -898,7 +904,10 @@ fn ellipse_axis(lo: i32, hi: i32) -> Option<(i32, i32)> {
 ///
 /// # 契約
 /// - 前: `l` <= `r`, `t` <= `bt` は整列した論理の箱
+/// - 拒む: 失敗しない
 /// - 後: 13 点 (最初と最後は同じ) か None
+/// - 変える: なし
+/// - 失敗: 何も変えない
 pub(super) fn ellipse_points_model(l: i32, t: i32, r: i32, bt: i32, cw: bool) -> Option<[(i32, i32); 13]> {
     let ((fl, fr), (ft, fb)) = (ellipse_axis(l, r)?, ellipse_axis(t, bt)?);
     let (vx, vy) = (fr.wrapping_sub(fl), fb.wrapping_sub(ft));

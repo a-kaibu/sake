@@ -577,8 +577,9 @@ impl IntEdge {
     ///
     /// # 契約
     /// - 前: なし
+    /// - 拒む: 失敗しない
     /// - 後: x と d が一行進む
-    /// - 変える: なし
+    /// - 変える: self.x, self.d
     /// - 失敗: 何も変えない
     fn step(&mut self) {
         let up = if self.m1 > 0 { self.d > 0 } else { self.d >= 0 };

@@ -198,3 +198,19 @@ covered_by = [
     "crates/sake/src/win/gdi/wide.rs#width5_square_miter_has_the_measured_outer_points",
     "crates/sake/src/win/gdi/wide.rs#zero_length_round_pen_is_pulled_in_on_a_pixel",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/gdi/arc.rs"
+reason = "円弧の構築 (AngleArc の往復の回転・楕円と角丸の点列・象限と径の角度) は win32k の 1 つの算術体系で、分けると表の三角と折り返し算術の対応が離れて読めない"
+covered_by = [
+    "crates/sake/tests/gdipath.rs#the_gdipath_scenario_matches_windows",
+]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/gdi/path.rs"
+reason = "パスの記録の消費 (Fill・Stroke・領域・クリップ・GetPath) は図の分解と走査の分岐を共有していて、分けると固定小数点の規約が跨いで読めない"
+covered_by = [
+    "crates/sake/tests/gdipath.rs#the_gdipath_scenario_matches_windows",
+]

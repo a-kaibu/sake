@@ -47,3 +47,4 @@ fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows_scaled crates/
 fragment	crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows_scaled crates/sake/src/win/gdi/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi/regions.rs#create_round_rect_rgn crates/sake/src/win/gdi/regions.rs#set_rect_rgn	矩形の正規化と領域の挿入の骨格は共通だが、片方は角を丸めて作り、片方は既存の領域へ矩形を据え直す。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#scan_fill_scaled crates/sake/src/win/gdi/regions/scanline.rs#polygon_rows_scaled	走査の規則は同じだが、draw 側は行ごとに rop2 とブラシの模様で画素を塗り、regions 側は矩形の列を縦に繋いで領域にする。出力の形が違うので写し
+fragment	crates/sake/src/win/gdi/draw.rs#scan_fill_integer crates/sake/src/win/gdi/draw.rs#scan_fill_scaled	走査の規則が違う (整数の頂点は X11 式 Bresenham、固定小数点は有理数の交差 — kikizake rgn.rs の別々のモデル)。塗りの骨格は同じだが走査の本体が違うので写し
