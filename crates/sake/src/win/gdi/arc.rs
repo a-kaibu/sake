@@ -689,7 +689,12 @@ pub(super) fn arc_geometry_dir(api: &'static str, l: i64, t: i64, r: i64, b: i64
             quadrant = quadrant.checked_add(1).unwrap_or(0).rem_euclid(4);
         }
         let start_angle = AXIS_ANGLE.get(usize::try_from(q1).unwrap_or(0)).copied().unwrap_or(0.0);
-        append_partial(&mut controls, &arcbox, axis_vector(q1), start_angle, v1, a1);
+        // 時計回りで終点が象限の軸ちょうどに乗ると幅 0 の区画になる —— 実機は出さない
+        // (kikizake path arcflat-51)。反時計回りでは出る (arcpath-2/77) —— 実機の構築は
+        // 時計回りを上下に鏡写しした箱で組み立てるので、退化の出る角度が系と異なる。
+        if a1 != start_angle || !cw {
+            append_partial(&mut controls, &arcbox, axis_vector(q1), start_angle, v1, a1);
+        }
     }
     let mut flattened = Vec::new();
     if let Some(&first) = controls.first() {
