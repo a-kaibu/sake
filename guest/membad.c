@@ -3205,9 +3205,6 @@ void entry(void) {
             measure("regclosed.query", 213, k, 0, 0);
         }
     }
-    measure("comarg.flip_dd", 230, (DWORD)dd7, 0, 0);
-    measure("comarg.setpalette_dd", 273, (DWORD)dd7, 0, 0);
-    measure("comarg.attach_dd", 229, (DWORD)dd7, 0, 0);
     measure("ipic.width_control", 274, 1, (DWORD)(pages + 0x600), 0);
     measure("ipic.width_null", 274, 0, (DWORD)(pages + 0x600), 0);
     measure("ipic.width_outnull", 274, 1, 0, 0);
@@ -3306,9 +3303,7 @@ void entry(void) {
     measure("defbmp.fillrect", 296, (DWORD)freshdc, 0, 0);
     measure("defbmp.bitblt", 297, (DWORD)freshdc, 0, 0);
     measure("comarg.flip_null", 230, 0, 0, 0);
-    measure("comarg.blt_dd", 240, (DWORD)dd7, 0, 0);
     measure("comarg.blt_null", 240, 0, 0, 0);
-    measure("comarg.delattach_dd", 271, 0, (DWORD)dd7, 0);
     measure("getdib.brush", 62, (DWORD)brush, (DWORD)(pages + 0xd00), 0);
     /* 照会形 (lpvBits が NULL): 見出しだけを書く呼び出し。入力の見出しは pages+0x100 (全部 0 — ビット数 0) */
     measure("getdibq.mono", 291, 0, 0, 0);
@@ -3318,7 +3313,6 @@ void entry(void) {
     measure("getdibq.scr_content", 292, 0, 0, 0);
     measure("comsig.attach_control", 226, (DWORD)surf, 0, 0);
     measure("comarg.bltfast_null", 241, 0, 0, 0);
-    measure("comarg.setclipper_dd", 272, (DWORD)dd7, 0, 0);
     measure("crclipper.control", 314, 0, 0, 0);
     measure("crclipper.flags1", 314, 1, 0, 0);
     measure("crclipper.outer", 314, 0, 1, 0);
@@ -3535,7 +3529,6 @@ void entry(void) {
     measure("cursor.num_arrow", 261, 32512, 0, 0);
     measure("cursor.num_ibeam", 261, 32513, 0, 0);
     measure("cursor.num_wait", 261, 32514, 0, 0);
-    measure("comarg.bltfast_dd", 241, (DWORD)dd7, 0, 0);
     measure("getdibq.v4", 290, 0, (DWORD)(pages + 0xd40), 0);
     measure("regkey.len255", 40, (DWORD)(pages2 + 0x500), 0, 0);
     measure("regopen.hkcu", 212, 0x80000001, 0, 0);
@@ -3578,6 +3571,13 @@ void entry(void) {
     measure("heapalloc.exe", 258, 0x400000, 0, 0);
     measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
     measure("ipic.width_zeros", 274, (DWORD)(pages + 0x700), (DWORD)(pages + 0x600), 0);
+    measure("comarg.flip_dd", 230, (DWORD)dd7, 0, 0);
+    measure("comarg.setpalette_dd", 273, (DWORD)dd7, 0, 0);
+    measure("comarg.attach_dd", 229, (DWORD)dd7, 0, 0);
+    measure("comarg.blt_dd", 240, (DWORD)dd7, 0, 0);
+    measure("comarg.delattach_dd", 271, 0, (DWORD)dd7, 0);
+    measure("comarg.setclipper_dd", 272, (DWORD)dd7, 0, 0);
+    measure("comarg.bltfast_dd", 241, (DWORD)dd7, 0, 0);
     measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
     measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
     measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);

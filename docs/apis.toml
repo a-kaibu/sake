@@ -292,7 +292,7 @@ module = "user32"
 name = "CharToOemA"
 args = 2
 contract = "元の終わりの 0 まで (0 も) バイトごとに ANSI から OEM へ写して TRUE。同じ場所へも写せる。元か先か両方が NULL なら FALSE。最後のエラーは変えない。西欧の設定 (ANSI 1252・OEM 437) の表は guest/oemchar.golden から build.rs が作る。日本語の設定 (どちらも 932) は 932 の一バイトの文字を測った 932 の表で読んで戻す。"
-unsupported = ["日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = []
 verified = ["oemchar.golden: (char.0x00000000 から char.0x000000f0 の 16 行の表)", "oemchar.golden: char.same, char.empty, char.null_from, char.null_to, char.null_both"]
 
 [[api]]
@@ -300,7 +300,7 @@ module = "user32"
 name = "CharToOemBuffA"
 args = 3
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を CharToOemA と同じ表で写して TRUE。長さ 0 は何も書かずに TRUE。最後のエラーは変えない。"
-unsupported = ["日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = []
 verified = ["oemchar.golden: charbuff.0, charbuff.3"]
 
 [[api]]
@@ -3831,7 +3831,7 @@ module = "user32"
 name = "OemToCharA"
 args = 2
 contract = "元の終わりの 0 まで (0 も) バイトごとに OEM から ANSI へ写して TRUE。同じ場所へも写せる。元か先か両方が NULL なら FALSE。最後のエラーは変えない。西欧の設定 (OEM 437・ANSI 1252) の表は guest/oemchar.golden から build.rs が作る。日本語の設定 (どちらも 932) は 932 の一バイトの文字を測った 932 の表で読んで戻す。"
-unsupported = ["日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = []
 verified = ["oemchar.golden: (oem.0x00000000 から oem.0x000000f0 の 16 行の表)", "oemchar.golden: oem.same, oem.empty, oem.null_from, oem.null_to, oem.null_both"]
 
 [[api]]
@@ -3839,7 +3839,7 @@ module = "user32"
 name = "OemToCharBuffA"
 args = 3
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を OemToCharA と同じ表で写して TRUE。長さ 0 は何も書かずに TRUE。最後のエラーは変えない。"
-unsupported = ["日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = []
 verified = ["oemchar.golden: oembuff.0, oembuff.3"]
 
 [[api]]
@@ -4079,7 +4079,7 @@ module = "advapi32"
 name = "RegCreateKeyExA"
 args = 9
 contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドル、*disposition に REG_CREATED_NEW_KEY (1) か REG_OPENED_EXISTING_KEY (2) を書いて 0。同じキーを開くたびに別のハンドル。最後のエラーは変えない。"
-unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子"]
+unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "空の区切りのあるキーの名前"]
 verified = ["registry.golden: create, create.disposition, create.again, create.again.disposition, create.again.distinct, order"]
 
 [[api]]
@@ -4087,7 +4087,7 @@ module = "advapi32"
 name = "RegDeleteKeyA"
 args = 2
 contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。"
-unsupported = ["空の名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "Windows の持つキーの値と並び"]
+unsupported = ["空の名前", "空の区切りのあるキーの名前", "Windows の持つキーの値と並び"]
 verified = ["registry.golden: delete.parent, delete.inner, delete.outer, delete.gone"]
 
 [[api]]
@@ -4119,7 +4119,7 @@ module = "advapi32"
 name = "RegOpenKeyExA"
 args = 5
 contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
-unsupported = ["KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子"]
+unsupported = ["KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の区切りのあるキーの名前"]
 verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order"]
 
 [[api]]

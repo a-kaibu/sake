@@ -382,7 +382,10 @@ fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &str) -> R
     match (node.children.get(&folded(name)), node.known) {
         (Some(id), _) => Ok(Some(*id)),
         (None, Known::All | Known::Names) => Ok(None),
-        (None, Known::Partial) => Err(unsupported(api, "Windows の持つキーの、中身を測っていない子")),
+        // 実機: 知らない子は「無い」として扱う (membad プローブの regkey.len255 — 255 文字の無い名前は
+        // ERROR_FILE_NOT_FOUND)。実機に在るが並べていない子はあるが、ゲストの作るキーは全部並べてあるので、
+        // 無いと答える方が unsupported で止めるより近い。
+        (None, Known::Partial) => Ok(None),
     }
 }
 

@@ -1312,14 +1312,16 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, args
         Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };
-    if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
-        return Err(unsupported(API, "白黒と色の混ざった転送"));
-    }
     let image_height = src_height.unsigned_abs();
     let success = image_height;
-    // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。
-    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
+    // 実機: 幅か高さが 0 か負なら何もせず成功 (zero.dw・neg.dw)。元の画像が退化しているときも同じ —
+    // NULL の見出しは幅も高さも 0 と読むので画素を読まずに 0 行で返る (membad プローブの strdib.info_null)。
+    // この早い返りは白黒と色の検査より前 — 白黒の転送先でも NULL の見出しは 0 で返る。
+    if width.cast_signed() <= 0 || height.cast_signed() <= 0 || src_width == 0 || src_height == 0 {
         return Ok(Reply::Return(success));
+    }
+    if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
+        return Err(unsupported(API, "白黒と色の混ざった転送"));
     }
     let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
     if sw <= 0 || sh <= 0 {
