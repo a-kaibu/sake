@@ -526,8 +526,11 @@ pub(super) fn translate_message(win: &mut Windows, env: &mut Env<'_>, at: At, [m
     let unit = if wparam == u32::from(VK_PACKET.0) {
         Some(queue.packet)
     } else {
-        let vk = u8::try_from(wparam).map_err(|_| unsupported(API, "256 以上の仮想キー"))?;
-        us_char(Vk(vk), &queue.keys).map(u16::from)
+        // 256 以上の仮想キーは物理的にありえない — 文字にならないキーと同じく何も投稿しない (toascii.vk* の測定と同じ規則)。
+        match u8::try_from(wparam) {
+            Ok(vk) => us_char(Vk(vk), &queue.keys).map(u16::from),
+            Err(_) => None,
+        }
     };
     if let Some(unit) = unit {
         if unit > 0x7F {

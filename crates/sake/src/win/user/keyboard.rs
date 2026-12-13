@@ -157,12 +157,14 @@ fn map_virtual_key_ex_a(_: &mut Windows, _: &mut Env<'_>, _: At, [code, kind, hk
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 256 以上の仮想キー、読めない状態は `Unsupported`
-/// - 後: 押したキーが米国の配列の文字になればその文字、離したキーか文字にならなければ `None`
+/// - 拒む: 読めない状態は `Unsupported`
+/// - 後: 押したキーが米国の配列の文字になればその文字、離したキーか 256 以上の仮想キーか文字にならなければ `None`
 /// - 変える: env
 /// - 失敗: 変えうる env — 状態を読む途中で止まる
 fn translate(win: &Windows, env: &mut Env<'_>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported(api, "256 以上の仮想キー"))?;
+    // 実機は 256 以上の仮想キーを無音で翻訳しない (membad プローブの toascii.vk256/vk300/vkwild — 0 を返す)。
+    // キーの状態の表は 256 バイトで、それ以上の番号のキーは物理的にありえない。
+    let Ok(vk) = u8::try_from(vk) else { return Ok(None) };
     let mut bytes = [0u8; 256];
     env.mem(win.process, |mem| mem.read(Va::new(state), &mut bytes))?.map_err(|_| unsupported(api, "読めないキーの状態"))?;
     if scan & KEY_UP != 0 {

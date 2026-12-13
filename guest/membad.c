@@ -278,6 +278,7 @@ IMPORT DWORD WINAPI CreateFontA(int h, int w, int esc, int ori, int weight, DWOR
 IMPORT DWORD WINAPI LoadKeyboardLayoutA(LPCSTR name, DWORD flags);
 IMPORT int WINAPI GetKeyboardState(void *out);
 IMPORT int WINAPI ToAsciiEx(DWORD vk, DWORD scan, const void *state, void *buf, DWORD flags, DWORD hkl);
+IMPORT int WINAPI TranslateMessage(const void *msg);
 IMPORT HANDLE WINAPI GetForegroundWindow(void);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT long WINAPI DirectDrawCreateEx(void *guid, void **out, const void *iid, void *outer);
@@ -990,6 +991,20 @@ static void body(void) {
         long (WINAPI *fn)(void *) = vtbl ? (long (WINAPI *)(void *))vtbl[7] : 0;
         long hr = fn ? fn((void *)call_args[0]) : (long)0xdead0000;
         call_result = (DWORD)hr;
+        break;
+    }
+    case 318: {
+        /* TranslateMessage — wparam=args0。MSG は pages+0xc60: hwnd=0・msg=WM_KEYDOWN(0x100) */
+        DWORD *msg = (DWORD *)(pages + 0xc60);
+        msg[0] = mainhwnd; msg[1] = 0x100; msg[2] = call_args[0]; msg[3] = 0x1e0001; msg[4] = 0; msg[5] = 0; msg[6] = 0;
+        call_result = (DWORD)TranslateMessage((const void *)(pages + 0xc60));
+        break;
+    }
+    case 317: {
+        /* ToAsciiEx — vk=args0。state は pages+0xc80 の 256 バイトで、使う前にゼロにする */
+        int zi;
+        for (zi = 0; zi < 256; zi = zi + 1) pages[0xc80 + zi] = 0;
+        call_result = (DWORD)ToAsciiEx(call_args[0], 0x1e, (const void *)(pages + 0xc80), (void *)(pages + 0xc40), 0, 0);
         break;
     }
     case 316: {
@@ -2510,6 +2525,14 @@ void entry(void) {
     measure("cdibbrush.core", 316, (DWORD)(pages + 0xdc0), 0, 0);
     measure("cdibbrush.size39", 316, (DWORD)(pages2 + 0xa40), 0, 0);
     measure("cdibbrush.size44", 316, (DWORD)(pages + 0xe80), 0, 0);
+    measure("toascii.control", 317, 0x41, 0, 0);
+    measure("toascii.vk255", 317, 0xff, 0, 0);
+    measure("toascii.vk256", 317, 0x100, 0, 0);
+    measure("toascii.vk300", 317, 0x12c, 0, 0);
+    measure("toascii.vkwild", 317, 0xffff, 0, 0);
+    measure("tm.control", 318, 0x41, 0, 0);
+    measure("tm.vk256", 318, 0x100, 0, 0);
+    measure("tm.vkwild", 318, 0xffff, 0, 0);
     measure("cdibsect.core", 279, 0, (DWORD)(pages + 0xdc0), 0);
     measure("screen.bkcolor", 280, (DWORD)screendc, 0, 0);
     measure("screen.bkmode", 281, (DWORD)screendc, 0, 0);
