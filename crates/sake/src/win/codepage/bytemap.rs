@@ -324,19 +324,21 @@ fn char_lower_buff_a(win: &mut Windows, env: &mut Env<'_>, at: At, [text, length
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerW と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 写した単位を書けなければ止める
-fn char_lower_w(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
+fn char_lower_w(win: &mut Windows, env: &mut Env<'_>, at: At, [text]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "CharLowerW";
     if let Some(unit) = single(text) {
         return Ok(Reply::Return(u32::from(lower(unit))));
     }
-    let Some(units) = read_units(win, env, text, Length::Terminated)? else {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+    // 実機は読めない・書けないメモリを access violation とする (membad プローブの clower.wild/ro)。
+    let units = match super::read_units_raising(win, env, at, text, Length::Terminated)? {
+        Ok(units) => units,
+        Err(reply) => return Ok(reply),
     };
     let data: Vec<u8> = units.iter().flat_map(|unit| lower(*unit).to_le_bytes()).collect();
-    if env.mem(win.process, |mem| mem.write(Va::new(text), &data))?.is_err() {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, text, &data)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(text))
 }

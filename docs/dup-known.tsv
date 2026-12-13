@@ -78,3 +78,4 @@ fragment	crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive crates/sake/src
 fragment	crates/sake/src/win/ddraw/legacy.rs#create_surface2 crates/sake/src/win/ddraw/legacy.rs#create_surface4	版ごとの記述の大きさの検査 — 2 つの写し。意図した写し
 fragment	crates/sake/src/win/api.rs#create_event_a crates/sake/src/win/mutex.rs#create_mutex_a	イベントとミューテックスの名前の読みは同じ規則 — 意図した写し
 fragment	crates/sake/src/win/user/insertmenu.rs#insert_menu_a crates/sake/src/win/user/insertmenu.rs#insert_menu_item_a	古い形と新しい形で同じ項目を入れる — 意図した写し
+fragment	crates/sake/src/win/ctype.rs#get_string_type_w crates/sake/src/win/ctype.rs#lc_map_string_w	種類の照会と小文字の写像は読む列と書く値の意味が違う別の操作で、読み書きの検証の順序が同じ形になるのは意図した写し。共通にすると分岐が増えて読めない

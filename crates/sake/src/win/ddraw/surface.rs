@@ -1060,6 +1060,11 @@ pub(super) fn chain_ring(win: &Windows, api: &'static str, front: u32) -> Result
 /// - 失敗: 何も変えない
 pub(super) fn add_attached_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this, attached]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::AddAttachedSurface";
+    // 実機は登録の無い面の引数を E_INVALIDARG で graceful に失敗させる (membad プローブの
+    // comarg.attach_null/zeros は 0x80070057)。
+    if win.ddraw.objects.get(&attached).is_none() {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     let is_z = surface(win, API, attached)?.zbuffer;
     if !is_z {
         return Err(unsupported(API, "深度でない面の貼り付け"));
@@ -1124,6 +1129,12 @@ pub(super) fn get_attached_surface(win: &mut Windows, env: &mut Env<'_>, at: At,
 pub(super) fn flip(win: &mut Windows, _: &mut Env<'_>, _: At, [this, target, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Flip";
     use super::api::{E_INVALIDARG, DDERR_NOEXCLUSIVEMODE, DDERR_NOTFLIPPABLE, DDFLIP_EVEN, DDFLIP_INTERVAL2, DDFLIP_NOVSYNC, DDFLIP_ODD, DDFLIP_WAIT};
+    // 実機は登録の無い面の引数を E_INVALIDARG で graceful に失敗させる (membad プローブの
+    // comarg.flip_zeros は 0x80070057)。0 は連鎖の先頭へめくる指定なので対象外。検査は旗や
+    // 連鎖の検査より先 — flip_zeros ではめくれる面でも E_INVALIDARG が返る。
+    if target != 0 && win.ddraw.objects.get(&target).is_none() {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     // 実機: DDFLIP_* の組み合わせは待ちや同期の制御で、描画の意味は変わらない。
     let known = DDFLIP_WAIT | DDFLIP_EVEN | DDFLIP_ODD | DDFLIP_NOVSYNC | DDFLIP_INTERVAL2;
     if flags & !known != 0 {

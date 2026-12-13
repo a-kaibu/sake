@@ -68,9 +68,9 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: 
         Ok(Err(id)) => return Ok(Name::Key(Key::Id(id))),
         Err(reply) => return Ok(Name::Raise(reply)),
     };
-    if !text.is_ascii() {
-        return Err(unsupported(api, "ASCII でない資源の名前"));
-    }
+    // 実機は ASCII 以外のバイトの名前も引いて、普通は無いので graceful に失敗させる
+    // (membad プローブの frn.highbytes は 0)。バイトをそのまま UTF-16 の単位に広げる — 資源の名前と
+    // 一致することはないので、正確な字の写像は動作に出ない。
     if let Some(digits) = text.strip_prefix(b"#") {
         let hashed = match hash {
             Hash::Number => hashed_id(digits).map(Some).ok_or(unsupported(api, "# の後が 16 ビットの十進の数でない資源の名前")),

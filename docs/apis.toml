@@ -260,7 +260,7 @@ module = "user32"
 name = "CharLowerA"
 args = 1
 contract = "上位の語が 0 の引数は一つの文字で、その小文字を返す (NULL は 0)。他は終わりの 0 まで同じ場所で小文字にして元のポインタを返す。一バイトの小文字は ANSI のバイトを文字へ読み、LCMapStringW の LCMAP_LOWERCASE の写し (guest/casemap.golden) で小文字にしてバイトへ戻したもの (1252 の 256 バイトの全てで実機と同じ)。日本語の設定は 932 の一バイトの文字だけを測った 932 の表で読んで戻す。最後のエラーは変えない。"
-unsupported = ["実機で測っていない 0x100 以上の一つの文字", "日本語の設定の、932 の二バイトの文字か文字の無いバイト", "読めない・書けないメモリ"]
+unsupported = ["実機で測っていない 0x100 以上の一つの文字", "日本語の設定の、932 の二バイトの文字か文字の無いバイト", ]
 verified = ["charlower.golden: (a1.0x00000000 から a1.0x000000f0 と as.0x00000000 から as.0x000000f0 の 16 行ずつの表)", "charlower.golden: a1.high, as.answer, one.null, str.empty, str.four"]
 
 [[api]]
@@ -276,7 +276,7 @@ module = "user32"
 name = "CharLowerW"
 args = 1
 contract = "上位の語が 0 の引数は一つの文字で、その小文字を返す。他は終わりの 0 まで同じ場所で小文字にして元のポインタを返す。小文字は全ての単位で LCMapStringW の LCMAP_LOWERCASE (guest/casemap.golden) と同じ。最後のエラーは変えない。"
-unsupported = ["読めない・書けないメモリ"]
+unsupported = []
 verified = ["charlower.golden: w1.high, ws.answer, wone.null"]
 
 [[api]]
@@ -965,7 +965,7 @@ module = "kernel32"
 name = "FindResourceA"
 args = 3
 contract = "モジュール (NULL は実行ファイル) の資源を種類と名前 (番号、大文字と小文字を区別しない名前、または # に続く十進の番号) で引き、在れば葉 (IMAGE_RESOURCE_DATA_ENTRY) の番地を返して最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。"
-unsupported = ["ASCII でない資源の名前", "# の後が 16 ビットの十進の数でない資源の名前", "実行ファイルとゲストの DLL でないハンドル", "複数の言語のある資源"]
+unsupported = ["# の後が 16 ビットの十進の数でない資源の名前", "実行ファイルとゲストの DLL でないハンドル", "複数の言語のある資源"]
 verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, find.hash_name, find.string_type, find.string_type_lower, find.null_module, find.missing_name, find.missing_id, find.missing_type, find.missing_string_type"]
 
 [[api]]
@@ -1520,7 +1520,7 @@ module = "user32"
 name = "GetMenuState"
 args = 3
 contract = "MF_BYCOMMAND は位置の順にサブメニューの中を先に探した番号の項目、MF_BYPOSITION はその位置の項目。番号の項目は印 (MF_CHECKED か 0)、サブメニューの項目は (項目の数 << 8) | MF_POPUP。無い番号と範囲の外の位置は -1 で最後のエラーを変えない。メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。"
-unsupported = ["MF_BYCOMMAND と MF_BYPOSITION の他の旗", "16 ビットを超える番号", "負の位置", "印のあるサブメニューの項目", "255 を超える項目のサブメニュー", "灰色の項目"]
+unsupported = ["MF_BYCOMMAND と MF_BYPOSITION の他の旗", "負の位置", "印のあるサブメニューの項目", "255 を超える項目のサブメニュー", "灰色の項目"]
 verified = ["menustate.golden: state.checked, state.plain, state.nested, state.top, state.missing, state.position.command, state.position.popup, state.position.nested_popup, state.position.out, state.bad"]
 
 [[api]]
@@ -1731,7 +1731,7 @@ module = "kernel32"
 name = "GetStringTypeW"
 args = 4
 contract = "CT_CTYPE1・CT_CTYPE2・CT_CTYPE3 (1・2・4) の、列の単位ごとの種類の値を書いて TRUE (Windows 実機で測った 0000..FFFF の表。サロゲートも一単位ずつ。長さ -1・-2 は終わりの 0 まで、0 の値も書く。最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・列と同じ出力先は FALSE と ERROR_INVALID_PARAMETER、測った誤った種類 (0・3・5・6・7・8・0x10) は FALSE と ERROR_INVALID_FLAGS (何も書かない)。"
-unsupported = ["測っていない種類", "測っていない誤りの組", "-2 より小さい入力の長さ", "読めない・書けないメモリ", "一部だけ重なる入れ物"]
+unsupported = ["測っていない種類", "測っていない誤りの組", "-2 より小さい入力の長さ", "一部だけ重なる入れ物"]
 verified = ["ctype.golden: gst.probe, gst.probe.value, gst.minus1, gst.minus1.types, gst.zero, gst.minus2, gst.minus2.types, gst.null_text, gst.null_types, gst.type.00, gst.type.03, gst.type.10, gst.same, gst.same.types, c1.0000-0008, c2.0000-0008, c3.0000-0008"]
 
 [[api]]
@@ -2059,7 +2059,7 @@ module = "kernel32"
 name = "HeapAlloc"
 args = 3
 contract = "プロセスのヒープか HeapCreate で作ったヒープから、8 バイトの境の、少なくとも要求の大きさのブロックを返す (大きさ 0 も別のブロック。HEAP_ZERO_MEMORY なら中身は 0。最後のエラーは変えない)。確保できなければ (最大の大きさを決めたヒープで足りなければ) NULL と ERROR_NOT_ENOUGH_MEMORY。"
-unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"]
+unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", ]
 verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.zero, empty, empty.distinct, huge, huge.error, many.alloc", "heapcreate.golden: alloc.nonzero, alloc.align, zero.nonzero, zero.zero, other.kept, fixed.over, fixed.inside"]
 
 [[api]]
@@ -2083,7 +2083,7 @@ module = "kernel32"
 name = "HeapFree"
 args = 3
 contract = "ブロックを解放して TRUE。NULL は何もせず TRUE (最後のエラーは変えない)。"
-unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "このヒープのブロックでない"]
 verified = ["heap.golden: free.null, free.null.error, free, free.error, many.free", "heapcreate.golden: free"]
 
 [[api]]
@@ -2091,7 +2091,7 @@ module = "kernel32"
 name = "HeapReAlloc"
 args = 4
 contract = "ブロックを伸縮して先頭を返す。縮めればその場、伸ばせば後ろが空いていればその場で、他は新しいブロックへ前の中身を写す。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら前に頼まれた大きさから新しい大きさまでを 0 にする (内部の容量が変わらなくても)。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY (前のブロックは残る)。"
-unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "このヒープのブロックでない"]
 verified = ["heap.golden: grown.kept, far, far.kept, far.align, shrunk.same, shrunk.kept, zeroed.grown, many.realloc, many.intact, regrow.first, regrow.zero, regrow.byte1, regrow.far.first, regrow.far.zero, wander.mismatch", "heapcreate.golden: grow.nonzero, grow.kept, grow.other"]
 
 [[api]]
@@ -2099,7 +2099,7 @@ module = "kernel32"
 name = "HeapSize"
 args = 3
 contract = "ブロックに最後に頼まれた大きさを返す (8 バイトに揃えた内部の容量ではない)。"
-unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "このヒープのブロックでない"]
 verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wander.mismatch", "heapcreate.golden: alloc.size, grow.size"]
 
 [[api]]
@@ -3586,7 +3586,7 @@ module = "kernel32"
 name = "LCMapStringW"
 args = 6
 contract = "LCMAP_LOWERCASE・LCMAP_UPPERCASE で、列の単位ごとに Windows 実機で測った写し (0000..FFFF の表。ロケール 0・0x400・0x409・0x411・0x800 で同じ) をして、入れ物の長さ 0 なら要る数を、他は書いた数を返す (長さ -1・-2 は終わりの 0 まで、0 も含む。最後のエラーは変えない。列と同じ入れ物にも書ける)。入れ物が足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。NULL の列・長さ 0・負の入れ物の長さ・NULL の入れ物・測った誤ったロケール (0x12345) は 0 と ERROR_INVALID_PARAMETER、測った誤ったフラグ (0・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
-unsupported = ["測っていないフラグ", "測っていないロケール", "測っていない誤りの組", "大きさを問わない 0 の入れ物", "-2 より小さい入力の長さ", "読めない・書けないメモリ", "4 GiB を超える列", "一部だけ重なる入れ物"]
+unsupported = ["測っていないフラグ", "測っていないロケール", "測っていない誤りの組", "大きさを問わない 0 の入れ物", "-2 より小さい入力の長さ", "4 GiB を超える列", "一部だけ重なる入れ物"]
 verified = ["casemap.golden: lcm.probe, lcm.size, lcm.size_minus1, lcm.minus1, lcm.minus1.dest, lcm.short, lcm.short.dest, lcm.short_minus1, lcm.zero, lcm.minus2, lcm.minus2.dest, lcm.null_text, lcm.null_dest, lcm.negative_dest, lcm.flags.00000000, lcm.flags.80000000, lcm.mixed.00000100, lcm.bad_locale, lcm.bad_locale_size, lcm.same, lcm.same.dest, lower.0041, upper.0061"]
 
 [[api]]
@@ -3610,7 +3610,7 @@ module = "user32"
 name = "LoadAcceleratorsA"
 args = 2
 contract = "モジュールが NULL なら実行ファイル。資源のアクセラレータの表を名前 (大文字と小文字を区別しない) か番号で引き、(モジュール, 名前) ごとに一つの共有のハンドルを返す (何度読んでも同じ)。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
-unsupported = ["ASCII でない資源の名前", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎる表の資源", "読めない表の資源", "尽きたアクセラレータの表のハンドル"]
+unsupported = ["複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎる表の資源", "読めない表の資源", "尽きたアクセラレータの表のハンドル"]
 verified = ["accel.golden: load.named, load.named.again, load.lower, load.null_module, load.id, load.missing, load.missing_id"]
 
 [[api]]
@@ -3618,7 +3618,7 @@ module = "user32"
 name = "LoadCursorA"
 args = 2
 contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う)最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル"]
+unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル"]
 verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form"]
 
 [[api]]
@@ -3626,7 +3626,7 @@ module = "user32"
 name = "LoadIconA"
 args = 2
 contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。アイコンの組 (RT_GROUP_ICON) の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。アイコンの組のあるモジュールは組の名前 (大文字と小文字を区別しない) か番号で引き、在れば最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (番号の名前は別のハンドル) を返し、無い名前と像 (RT_ICON) の番号は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "複数の言語のある資源", "尽きたアイコンのハンドル"]
+unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "複数の言語のある資源", "尽きたアイコンのハンドル"]
 verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon", "rescursor.golden: icon, icon.error", "resicon.golden: main, main.again, main.lower, number, missing, image.id"]
 
 [[api]]
@@ -3666,7 +3666,7 @@ module = "user32"
 name = "LoadMenuA"
 args = 2
 contract = "モジュールが NULL なら実行ファイル。資源のメニュー (版 0 の形) を名前 (大文字と小文字を区別しない) か番号で引き、読むたびに新しいメニュー (サブメニューも新しく) を作ってハンドルを返す。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。項目の印は MF_GRAYED (灰色) と MF_CHECKED を覚える。"
-unsupported = ["ASCII でない資源の名前", "複数の言語のある資源", "大きすぎる表の資源", "読めない表の資源", "拡張の形のメニューの資源", "壊れたメニューの資源", "深すぎるサブメニューの入れ子", "測っていないメニューの項目の印", "名前の空のメニューの項目 (区切り)", "尽きたメニューのハンドル"]
+unsupported = ["複数の言語のある資源", "大きすぎる表の資源", "読めない表の資源", "拡張の形のメニューの資源", "壊れたメニューの資源", "深すぎるサブメニューの入れ子", "測っていないメニューの項目の印", "名前の空のメニューの項目 (区切り)", "尽きたメニューのハンドル"]
 verified = ["menu.golden: load.named, load.lower, load.null_module, load.missing, load.number, top.count, top.item, bar.count, bar.item"]
 
 [[api]]
@@ -5104,7 +5104,7 @@ module = "winmm"
 name = "mixerGetDevCapsA"
 args = 3
 contract = "装置の番号 0 か開いている HMIXER に、Windows 実機の MIXERCAPSA (guest/mixer.golden の caps から build/mixer.rs が作る表) の初めの「大きさ」バイトを書いて MMSYSERR_NOERROR。szPname の 0 の後ろは Windows 実機では winmm の内側の入れ物の残り (実行ごとに変わる) で、sake は 0 を書く。最後のエラーは変えない。"
-unsupported = ["音の装置の無い機械のミキサー", "開いていないミキサーのハンドルか装置の番号", "測っていない大きさの MIXERCAPSA", "書けない MIXERCAPSA"]
+unsupported = ["音の装置の無い機械のミキサー", "測っていない大きさの MIXERCAPSA", "書けない MIXERCAPSA"]
 verified = ["mixer.golden: caps.small, caps, caps.handle"]
 
 [[api]]

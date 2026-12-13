@@ -197,14 +197,19 @@ fn get_string_type_w(win: &mut Windows, env: &mut Env<'_>, at: At, [kind, text, 
         return win.fail(env, at.thread, error, 0);
     }
     let kind = known.ok_or(super::state("確かめた種類"))?;
-    let units = read_units(win, env, text, length(API, len)?)?.ok_or(unsupported(API, "読めない・書けないメモリ"))?;
+    // 実機は読めないメモリを access violation とする (membad プローブの文字系の規則)。
+    let units = match super::codepage::read_units_raising(win, env, at, text, length(API, len)?)? {
+        Ok(units) => units,
+        Err(reply) => return Ok(reply),
+    };
     let bytes = units.len().saturating_mul(2);
     if overlaps(text, bytes, types, bytes) {
         return Err(unsupported(API, "一部だけ重なる入れ物"));
     }
     let values: Vec<u16> = units.iter().map(|&unit| look(kind.table(), unit)).collect();
-    if !write_units(win, env, types, &values)? {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+    // 実機は書けない入れ物を access violation とする。
+    if let Err(reply) = super::codepage::write_units_raising(win, env, at, types, &values)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
 }
@@ -242,7 +247,11 @@ fn lc_map_string_w(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags,
     if dest != 0 && room == 0 {
         return Err(unsupported(API, "大きさを問わない 0 の入れ物"));
     }
-    let units = read_units(win, env, text, length(API, len)?)?.ok_or(unsupported(API, "読めない・書けないメモリ"))?;
+    // 実機は読めないメモリを access violation とする (membad プローブの文字系の規則)。
+    let units = match super::codepage::read_units_raising(win, env, at, text, length(API, len)?)? {
+        Ok(units) => units,
+        Err(reply) => return Ok(reply),
+    };
     let mapped: Vec<u16> = units.iter().map(|&unit| map(case, unit)).collect();
     let count = u32::try_from(mapped.len()).map_err(|_| unsupported(API, "4 GiB を超える列"))?;
     let Ok(room) = usize::try_from(room) else { return Err(unsupported(API, "4 GiB を超える列")) };
@@ -256,8 +265,9 @@ fn lc_map_string_w(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags,
     if dest != text && overlaps(text, bytes, dest, bytes) {
         return Err(unsupported(API, "一部だけ重なる入れ物"));
     }
-    if !write_units(win, env, dest, &mapped)? {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+    // 実機は書けない入れ物を access violation とする。
+    if let Err(reply) = super::codepage::write_units_raising(win, env, at, dest, &mapped)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(count))
 }

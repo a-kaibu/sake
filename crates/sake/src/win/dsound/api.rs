@@ -689,6 +689,10 @@ pub(super) fn duplicate_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At
         }
         return Ok(Reply::Return(E_INVALIDARG));
     }
+    // 実機は登録の無いバッファの引数を E_INVALIDARG で graceful に失敗させる (COM の引数の規則)。
+    if win.dsound.objects.get(&buf).is_none() {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     let target = resolve_buffer(win, API, buf)?;
     let Kind::Buffer(buffer) = dobject(win, API, target)? else { return Err(unsupported(API, "バッファでないオブジェクトの複写")) };
     // PCM のみ共有し、複製に元の通知先・再生位置・出力を継承させない。

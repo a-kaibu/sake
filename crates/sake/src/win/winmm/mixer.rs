@@ -345,15 +345,19 @@ fn mixer_close(win: &mut Windows, _: &mut Env<'_>, _: At, [mixer]: [u32; 1]) -> 
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 音の装置の無い機械、0 でも開いている HMIXER でもない番号、48 と 4 以外の大きさ、書けない入れ物は `Unsupported`
-/// - 後: MIXERCAPSA の初めの「大きさ」バイトを書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 拒む: 音の装置の無い機械、48 と 4 以外の大きさ、書けない入れ物は `Unsupported`
+/// - 後: MIXERCAPSA の初めの「大きさ」バイトを書いて MMSYSERR_NOERROR。0 でも開いている HMIXER でもない番号は MMSYSERR_BADDEVICEID (2)。最後のエラーは変えない @test(sake::mixer mixer::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn mixer_get_dev_caps_a(win: &mut Windows, env: &mut Env<'_>, _: At, [id, caps, size]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "mixerGetDevCapsA";
     speakers(win, API)?;
     if id != 0 {
-        opened(win, API, id)?;
+        // 実機は開いていないハンドルか範囲の外の番号を MMSYSERR_BADDEVICEID (2) で graceful に失敗させる
+        // (membad プローブの mixer.badid/wild は両方 2)。
+        if !win.winmm.mixers.open.contains(&id) {
+            return Ok(Reply::Return(2));
+        }
     }
     if size != CAPS_LEN && size != CAPS_SHORT {
         return Err(unsupported(API, "測っていない大きさの MIXERCAPSA"));

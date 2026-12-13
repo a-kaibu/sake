@@ -204,24 +204,24 @@ pub(crate) fn decode_into(bytes: &[u8], how: Decoding, capacity: Option<usize>) 
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 読めない番地と、先頭のバイトで始まる既定の文字は `Unsupported`
-/// - 後: `at` が 0 なら CPINFO の既定の文字、それ以外なら `at` の最初のバイト @test(sake::cp932 cp932::the_default_host_matches_windows)
+/// - 拒む: 先頭のバイトで始まる既定の文字は `Unsupported`
+/// - 後: `addr` が 0 なら CPINFO の既定の文字、それ以外なら `addr` の最初のバイト。読めなければ access violation の答え @test(sake::cp932 cp932::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-fn default_byte(api: &'static str, win: &Windows, env: &mut Env<'_>, at: u32) -> Result<u8, End> {
+fn default_byte(api: &'static str, win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<u8, Reply>, End> {
     let [byte, _] = CP932_INFO.default_char;
-    if at == 0 {
-        return Ok(byte);
+    if addr == 0 {
+        return Ok(Ok(byte));
     }
-    let mut byte = [0];
-    if env.mem(win.process, |mem| mem.read(Va::new(at), &mut byte))?.is_err() {
-        return Err(unsupported(api, "読めない・書けないメモリ"));
-    }
-    let [byte] = byte;
+    // 実機は読めない既定の文字の指し先を access violation とする (membad プローブの wcmb.defc_wild)。
+    let [byte] = match crate::win::api::read_bytes::<1>(win, env, at, addr)? {
+        Ok(byte) => byte,
+        Err(reply) => return Ok(Err(reply)),
+    };
     if cp932::is_lead(byte) {
         return Err(unsupported(api, "先頭のバイトで始まる既定の文字"));
     }
-    Ok(byte)
+    Ok(Ok(byte))
 }
 
 /// UTF-16 の列を、`capacity` バイト (`None` なら大きさを問う) の入れ物へ一文字ずつ変換する。
@@ -354,7 +354,10 @@ fn wide_char_to_multi_byte(
         Err(reply) => return Ok(reply),
     };
     let best_fit = flags.best_fit(API, &units)?;
-    let default = default_byte(API, win, env, default_char)?;
+    let default = match default_byte(API, win, env, at, default_char)? {
+        Ok(byte) => byte,
+        Err(reply) => return Ok(reply),
+    };
     let capacity = if text_room == 0 { None } else { Some(usize::try_from(text_room).map_err(|_| unsupported(API, "4 GiB を超える変換"))?) };
     if let Some(room) = capacity {
         overlap(API, wide, units.len().saturating_mul(2), text, room)?;
@@ -445,6 +448,22 @@ pub(super) fn read_units_raising(win: &Windows, env: &mut Env<'_>, at: At, addr:
         }
     };
     Ok(Ok(bytes.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect()))
+}
+
+/// 単位の列をゲストへ書く。書けなければ access violation の答え。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 書ければ `Ok(())`、書けなければ access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(super) fn write_units_raising(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, units: &[u16]) -> Result<Result<(), Reply>, End> {
+    let packed: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+    match crate::win::api::write_guest(win, env, at, addr, &packed)? {
+        Ok(()) => Ok(Ok(())),
+        Err(reply) => Ok(Err(reply)),
+    }
 }
 
 /// ゲストのバイト列 (終わりの 0 まで読むなら、終わりの 0 を含む)。読めなければ `None`。

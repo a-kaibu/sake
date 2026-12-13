@@ -52,7 +52,7 @@ const INFO_HEAD: usize = 4;
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、16 ビットを超える番号、負の位置、印のあるサブメニューの項目、255 を超える項目のサブメニュー、灰色の項目、番号で読むときに印のあるサブメニュー、kome の失敗なら `End`
+/// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、負の位置、印のあるサブメニューの項目、255 を超える項目のサブメニュー、灰色の項目、番号で読むときに印のあるサブメニュー、kome の失敗なら `End`
 /// - 後: 番号の項目は印 (MF_CHECKED か 0)、位置で読むサブメニューの項目は (項目の数 << 8) | MF_POPUP、無い番号と範囲の外の位置は -1 (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::menustate menustate::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
@@ -64,8 +64,12 @@ fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, fla
     }
     let found = match flags {
         MF_BYCOMMAND => {
-            let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
-            menus.find_command(menu, id).flatten()
+            // 実機は 16 ビットを超える番号をそのまま引いて見付けずに -1 を返す (membad プローブの
+            // menustate.id64k/idbig)。u16 に収まらない番号はどの項目の番号でもないので見付からない。
+            match u16::try_from(item) {
+                Ok(id) => menus.find_command(menu, id).flatten(),
+                Err(_) => None,
+            }
         }
         MF_BYPOSITION => {
             if item.cast_signed() < 0 {
