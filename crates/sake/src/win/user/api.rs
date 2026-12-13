@@ -376,7 +376,7 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         win.set_last_error(env, at.thread, error)?;
     }
     if placement.overlapped {
-        let insets = super::frame::insets(API, placement.style, placement.ex_style, false)?;
+        let insets = super::frame::insets(placement.style, placement.ex_style, false);
         let info = super::frame::min_max(insets);
         return send(win, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
     }

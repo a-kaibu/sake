@@ -320,7 +320,7 @@ fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam
         return Err(unsupported(API, "wParam が 0 と 1 でない WM_NCCALCSIZE"));
     }
     let Some(window) = win.user.window(hwnd.0) else { return Ok(Reply::Return(0)) };
-    let insets = super::frame::window_insets(API, window)?;
+    let insets = super::frame::window_insets(window);
     let menu = window.menu.as_ref().map(|menu| menu.handle);
     let current = window.window;
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の

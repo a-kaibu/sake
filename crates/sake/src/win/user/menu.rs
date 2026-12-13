@@ -771,7 +771,7 @@ pub(super) fn placed(win: &mut Windows, env: &mut Env<'_>, placing: Placing) -> 
     win.gdi.remove(placing.dc);
     let window = win.user.window(placing.hwnd.0).ok_or(unsupported(LAYOUT, "計る途中で壊したウィンドウ"))?;
     let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, "計る途中で外したメニュー"))?;
-    let insets = super::frame::window_insets("DefWindowProcA", window)?;
+    let insets = super::frame::window_insets(window);
     let width = placing.rect.right.saturating_sub(placing.rect.left);
     let item_widths: Vec<i32> = widths(win, handle)?.into_iter().map(|(_, item)| item).collect();
     let (items, height) = layout(&item_widths, insets.border, insets.top, width.saturating_sub(insets.border))?;

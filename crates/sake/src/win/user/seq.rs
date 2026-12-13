@@ -465,7 +465,7 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
             }
             Param::MinMax(hwnd) => {
                 let window = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                Arg::Block(super::frame::min_max(super::frame::window_insets(API, window)?))
+                Arg::Block(super::frame::min_max(super::frame::window_insets(window)))
             }
             Param::CalcSize { hwnd, after, flags } => {
                 let window = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;

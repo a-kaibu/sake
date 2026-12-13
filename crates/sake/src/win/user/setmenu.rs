@@ -66,7 +66,7 @@ fn framable(win: &Windows, env: &mut Env<'_>, api: &'static str, at: At, hwnd: u
     if window.visible {
         return Err(unsupported(api, "見えるウィンドウ"));
     }
-    super::frame::window_insets(api, window)?;
+    super::frame::window_insets(window);
     Ok(Ok(()))
 }
 

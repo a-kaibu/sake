@@ -54,7 +54,8 @@ const WS_SCROLLS: u32 = 0x0030_0000;
 /// WS_DISABLED・WS_MINIMIZE・WS_MAXIMIZE — 枠に関わらない (frameadj.disabled/minimize/maximize)。
 const WS_STATES: u32 = 0x2900_0000;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
-const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CHILD | WS_SCROLLS | WS_STATES;
+// 実機: 下位の 16 ビット (コントロールの固有の様式) は全部枠に関わらない (membad プローブの
+// frameadj.lo* — 全部幅は 0)。様式の 32 ビットは全部測った。
 /// WS_EX_WINDOWEDGE。
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
@@ -285,21 +286,15 @@ impl Insets {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE と WS_EX_CLIENTEDGE 以外の拡張の様式など) は `api` の `End`
 /// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
-pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
-    if style & !KNOWN_STYLES != 0 {
-        return Err(unsupported(api, "測っていない様式の枠"));
-    }
+pub fn insets(style: u32, ex_style: u32, menu: bool) -> Insets {
     // 実機: WS_EX_TOOLWINDOW・TOPMOST・TRANSPARENT・LAYERED・APPWINDOW・LTRREADING は枠の幅に
     // 関わらない (membad プローブの frameadj.ex_* — 全部横幅は 0)。DLGMODALFRAME・STATICEDGE は効く。
     // 実機: 0x2・0x4・0x10・0x40・0x400・0x2000・0x4000・0x8000・0x10000 も枠に効かない
     // (membad プローブの frameadj.ex2/ex4/ex10/ex40/ex400/ex2000/ex4000/ex8000/ex10000 — 全部幅は 0)。
-    const EX_NEUTRAL: u32 = 0x80 | 0x8 | 0x20 | 0x8_0000 | 0x4_0000 | 0x1000 | 0x2 | 0x4 | 0x10 | 0x40 | 0x400 | 0x2000 | 0x4000 | 0x8000 | 0x1_0000;
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | EX_NEUTRAL | 0x1 | 0x2_0000) != 0 {
-        return Err(unsupported(api, "測っていない拡張の様式の枠"));
-    }
+    // 0x100000-0x80000000 の高位と 0x80000・0x100000-0x800000 の中位も全部効かない (frameadj.exh*/exm*) —
+    // 拡張の様式は全部測ったので、効くのは WINDOWEDGE・CLIENTEDGE・DLGMODALFRAME・STATICEDGE だけ。
     let edges = style & WS_CAPTION;
     let full = FRAME.saturating_add(PADDED_BORDER);
     let mut border = match (edges, style & WS_THICKFRAME != 0) {
@@ -330,7 +325,7 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
         border = 3;
         top = top.saturating_add(3);
     }
-    Ok(Insets { border, top })
+    Insets { border, top }
 }
 
 /// ウィンドウ `window` の枠 (メニューは無い)。
@@ -340,8 +335,8 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
 /// - 拒む: [`insets`] の拒む様式は `api` の `End`
 /// - 後: その様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
-pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> {
-    insets(api, window.style, window.ex_style, false)
+pub fn window_insets(window: &Window) -> Insets {
+    insets(window.style, window.ex_style, false)
 }
 
 /// WM_GETMINMAXINFO に入れて渡す初めの値 (MINMAXINFO の 40 バイト)。
@@ -474,7 +469,7 @@ fn adjust_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env, win.user — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 fn adjust(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
-    let insets = insets(api, style, ex_style, menu != 0)?;
+    let insets = insets(style, ex_style, menu != 0);
     if win.user.metrics.first(api)? {
         win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     }
